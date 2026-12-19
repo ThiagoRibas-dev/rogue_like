@@ -1,0 +1,117 @@
+{
+  "lizardfolk": {
+    "id": "lizardfolk",
+    "name": "Lizardfolk",
+    "sourceOrigin": "srd",
+    "isPlayableRace": true,
+    "creatureType": "humanoid",
+    "subtypes": [
+      "reptilian"
+    ],
+    "size": "medium",
+    "baseLandSpeedFt": 30,
+    "movementModes": {
+      "land": 30,
+      "swim": 15
+    },
+    "unencumberedSpeedInHeavyArmor": false,
+    "abilityAdjustments": {
+      "str": 2,
+      "dex": 0,
+      "con": 2,
+      "int": -2,
+      "wis": 0,
+      "cha": 0
+    },
+    "defaultAbilityScores": {
+      "str": 13,
+      "dex": 10,
+      "con": 13,
+      "int": 9,
+      "wis": 10,
+      "cha": 10
+    },
+    "naturalArmorBonus": 5,
+    "rhdProgression": {
+      "baseHdCount": 2,
+      "saveCurveOverrides": {
+        "fortCurve": "poor",
+        "refCurve": "good",
+        "willCurve": "poor"
+      },
+      "tiers": []
+    },
+    "defaultClassLevels": [],
+    "levelAdjustment": 1,
+    "favoredClass": "druid",
+    "bonusFeatAtFirstLevel": false,
+    "extraSkillPointsFirstLevel": 0,
+    "extraSkillPointsPerLevel": 0,
+    "energyResistances": {},
+    "immunities": [],
+    "vulnerabilities": [],
+    "conditionalModifiers": [],
+    "traitBundles": [
+      {
+        "bundleId": "lizardfolk_hold_breath",
+        "name": "Hold Breath",
+        "category": "ex",
+        "usageMode": "passive",
+        "modifiers": [],
+        "ruleOverrides": [],
+        "grantedTags": [
+          "trait:hold_breath"
+        ],
+        "grantedFeats": [],
+        "virtualFeatGrants": [],
+        "classSkillsAdded": [],
+        "immunities": [],
+        "vulnerabilities": [],
+        "energyResistances": {},
+        "activatedAbilities": []
+      }
+    ],
+    "weaponFamiliarityIds": [],
+    "automaticLanguages": [
+      "draconic"
+    ],
+    "naturalWeapons": [
+      {
+        "id": "claw",
+        "name": "Claw",
+        "naturalType": "claw",
+        "isPrimary": true,
+        "count": 2,
+        "damageDice": "1d4",
+        "damageType": "slashing",
+        "critThreatMin": 20,
+        "critMultiplier": 2
+      },
+      {
+        "id": "bite",
+        "name": "Bite",
+        "naturalType": "bite",
+        "isPrimary": false,
+        "count": 1,
+        "damageDice": "1d4",
+        "damageType": "piercing",
+        "critThreatMin": 20,
+        "critMultiplier": 2
+      }
+    ],
+    "defaultEquipment": [],
+    "armorBonus": 0,
+    "shieldBonus": 0,
+    "feats": [
+      "multiattack"
+    ],
+    "skillRanks": {
+      "balance": 4,
+      "jump": 4,
+      "swim": 4
+    },
+    "hasPounce": false,
+    "singleActionsOnly": false,
+    "cr": 1
+  }
+}

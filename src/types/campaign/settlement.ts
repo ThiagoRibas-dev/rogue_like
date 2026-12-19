@@ -92,7 +92,9 @@ export const HusbandryYieldSchema = z.object({
   itemId: zRef('item', { inlineCreateTarget: 'item', workbenchGroup: 'settlement_workbench' }).min(1),
   intervalTurns: z.number().int().positive().default(400),
   baseCount: z.number().int().positive().default(1),
-  requiresFed: z.boolean().default(true)
+  requiresFed: z.boolean().default(true),
+  requiredSelfTagsAll: zTagArray().optional(),
+  requiredSelfTagsNone: zTagArray().optional()
 });
 
 /** Inferred single livestock product entry. */

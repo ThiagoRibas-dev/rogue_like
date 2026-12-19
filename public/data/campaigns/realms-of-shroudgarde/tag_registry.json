@@ -1058,5 +1058,35 @@
     "category": "item",
     "color": "#eab308",
     "description": "Requires a DC 16 Wisdom check to shape or maintain."
+  },
+  "produce": {
+    "category": "item",
+    "color": "#4ade80",
+    "description": "Harvested agricultural or pastoral produce eligible for trade or shipping."
+  },
+  "dairy": {
+    "category": "item",
+    "color": "#f8fafc",
+    "description": "Fresh dairy produce harvested from milk-bearing livestock."
+  },
+  "textile": {
+    "category": "item",
+    "color": "#cbd5e1",
+    "description": "Raw fiber or woven cloth usable for tailoring and commerce."
+  },
+  "haulable": {
+    "category": "item",
+    "color": "#95a5a6",
+    "description": "Loose item eligible for autonomous stockpile hauling."
+  },
+  "egg": {
+    "category": "item",
+    "color": "#fde68a",
+    "description": "Fertilized biological egg capable of hatching into a living creature."
+  },
+  "incubating": {
+    "category": "item",
+    "color": "#f59e0b",
+    "description": "Actively incubating toward hatching over in-world days."
   }
 }

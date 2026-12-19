@@ -1,0 +1,186 @@
+{
+  "nightwalker": {
+    "id": "nightwalker",
+    "name": "Nightwalker",
+    "sourceOrigin": "srd",
+    "isPlayableRace": false,
+    "creatureType": "undead",
+    "subtypes": [
+      "extraplanar"
+    ],
+    "size": "huge",
+    "baseLandSpeedFt": 40,
+    "movementModes": {
+      "land": 40,
+      "fly": 20,
+      "maneuverability": "poor"
+    },
+    "unencumberedSpeedInHeavyArmor": false,
+    "abilityAdjustments": {
+      "str": 28,
+      "dex": 4,
+      "con": null,
+      "int": 10,
+      "wis": 10,
+      "cha": 8
+    },
+    "defaultAbilityScores": {
+      "str": 38,
+      "dex": 14,
+      "con": null,
+      "int": 20,
+      "wis": 20,
+      "cha": 18
+    },
+    "senses": {
+      "darkvisionRangeFt": 60
+    },
+    "darkvisionFt": 60,
+    "naturalArmorBonus": 16,
+    "rhdProgression": {
+      "baseHdCount": 21,
+      "saveCurveOverrides": {
+        "fortCurve": "poor",
+        "refCurve": "poor",
+        "willCurve": "good"
+      },
+      "tiers": []
+    },
+    "defaultClassLevels": [],
+    "levelAdjustment": 0,
+    "favoredClass": "any",
+    "bonusFeatAtFirstLevel": false,
+    "extraSkillPointsFirstLevel": 0,
+    "extraSkillPointsPerLevel": 0,
+    "spellResistance": 29,
+    "damageReduction": {
+      "amount": 15,
+      "bypassTags": [
+        "silver",
+        "magic"
+      ],
+      "requireAllTags": true
+    },
+    "energyResistances": {},
+    "immunities": [
+      "cold"
+    ],
+    "vulnerabilities": [],
+    "conditionalModifiers": [],
+    "traitBundles": [],
+    "slaUnlocksByTier": {
+      "21": [
+        {
+          "spellId": "contagion",
+          "usesPerDay": 3,
+          "casterLevel": 21,
+          "casterLevelFormula": "fixed",
+          "scalingAbility": "cha"
+        },
+        {
+          "spellId": "detect_magic",
+          "usesPerDay": 3,
+          "casterLevel": 21,
+          "casterLevelFormula": "fixed",
+          "scalingAbility": "cha"
+        },
+        {
+          "spellId": "haste",
+          "usesPerDay": 3,
+          "casterLevel": 21,
+          "casterLevelFormula": "fixed",
+          "scalingAbility": "cha"
+        },
+        {
+          "spellId": "see_invisibility",
+          "usesPerDay": 3,
+          "casterLevel": 21,
+          "casterLevelFormula": "fixed",
+          "scalingAbility": "cha"
+        },
+        {
+          "spellId": "confusion",
+          "usesPerDay": 3,
+          "casterLevel": 21,
+          "casterLevelFormula": "fixed",
+          "scalingAbility": "cha"
+        },
+        {
+          "spellId": "hold_monster",
+          "usesPerDay": 3,
+          "casterLevel": 21,
+          "casterLevelFormula": "fixed",
+          "scalingAbility": "cha"
+        },
+        {
+          "spellId": "invisibility",
+          "usesPerDay": 3,
+          "casterLevel": 21,
+          "casterLevelFormula": "fixed",
+          "scalingAbility": "cha"
+        },
+        {
+          "spellId": "cone_of_cold",
+          "usesPerDay": 1,
+          "casterLevel": 21,
+          "casterLevelFormula": "fixed",
+          "scalingAbility": "cha"
+        },
+        {
+          "spellId": "finger_of_death",
+          "usesPerDay": 1,
+          "casterLevel": 21,
+          "casterLevelFormula": "fixed",
+          "scalingAbility": "cha"
+        }
+      ]
+    },
+    "weaponFamiliarityIds": [],
+    "automaticLanguages": [
+      "abyssal",
+      "common",
+      "infernal"
+    ],
+    "naturalWeapons": [
+      {
+        "id": "slam",
+        "name": "Slam",
+        "naturalType": "slam",
+        "isPrimary": true,
+        "count": 2,
+        "damageDice": "2d6",
+        "damageType": "bludgeoning",
+        "critThreatMin": 20,
+        "critMultiplier": 2
+      }
+    ],
+    "defaultEquipment": [],
+    "armorBonus": 0,
+    "shieldBonus": 0,
+    "feats": [
+      "cleave",
+      "combat_expertise",
+      "combat_reflexes",
+      "great_fortitude",
+      "improved_critical",
+      "improved_initiative",
+      "iron_will",
+      "power_attack"
+    ],
+    "skillRanks": {
+      "concentration": 24,
+      "diplomacy": 12,
+      "hide": 16,
+      "knowledge_arcana": 24,
+      "listen": 24,
+      "move_silently": 24,
+      "search": 24,
+      "sense_motive": 24,
+      "spellcraft": 24,
+      "spot": 24
+    },
+    "hasPounce": false,
+    "singleActionsOnly": false,
+    "cr": 16
+  }
+}

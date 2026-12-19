@@ -5,7 +5,7 @@
     "creatureType": "ooze",
     "subtypes": [],
     "size": "large",
-    "baseLandSpeedFt": 30,
+    "baseLandSpeedFt": 15,
     "unencumberedSpeedInHeavyArmor": false,
     "abilityAdjustments": {
       "str": 0,
@@ -55,9 +55,7 @@
     "conditionalModifiers": [],
     "traitBundles": [],
     "weaponFamiliarityIds": [],
-    "automaticLanguages": [
-      "common"
-    ],
+    "automaticLanguages": [],
     "naturalWeapons": [
       {
         "id": "slam",
@@ -96,6 +94,12 @@
     "hasPounce": false,
     "singleActionsOnly": false,
     "isCompletelyFillingSpace": true,
-    "cr": 3
+    "cr": 3,
+    "movementModes": {
+      "land": 15
+    },
+    "senses": {
+      "blindsightRangeFt": 60
+    }
   }
 }

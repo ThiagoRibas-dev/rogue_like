@@ -1,0 +1,21 @@
+{
+  "fertilized_egg": {
+    "id": "fertilized_egg",
+    "name": "Fertilized Egg",
+    "unidentifiedName": "Warm Egg",
+    "description": "A warm fertilized egg incubating toward hatching.",
+    "glyph": "o",
+    "fg": "#fde68a",
+    "bg": "transparent",
+    "category": "tool",
+    "weight": 0.5,
+    "baseValue": 25,
+    "currencyUnit": "cp",
+    "tags": [
+      "egg",
+      "incubating",
+      "haulable"
+    ],
+    "spriteId": "item_apple"
+  }
+}

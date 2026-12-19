@@ -194,6 +194,9 @@ function matchesSpeciesPattern(pattern: string, speciesKey: string, actorTags: R
   if (pattern.startsWith(TAG_PREFIX_SPECIES) && pattern.slice(TAG_PREFIX_SPECIES.length) === speciesKey) {
     return true;
   }
+  if (!pattern.startsWith(TAG_PREFIX_SPECIES) && actorTags.includes(`${TAG_PREFIX_SPECIES}${pattern}`)) {
+    return true;
+  }
   return actorTags.includes(pattern);
 }
 

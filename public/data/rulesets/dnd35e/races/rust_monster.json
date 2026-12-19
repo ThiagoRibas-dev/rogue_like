@@ -5,7 +5,7 @@
     "creatureType": "aberration",
     "subtypes": [],
     "size": "medium",
-    "baseLandSpeedFt": 30,
+    "baseLandSpeedFt": 40,
     "unencumberedSpeedInHeavyArmor": false,
     "abilityAdjustments": {
       "str": 0,
@@ -45,9 +45,7 @@
     "conditionalModifiers": [],
     "traitBundles": [],
     "weaponFamiliarityIds": [],
-    "automaticLanguages": [
-      "common"
-    ],
+    "automaticLanguages": [],
     "naturalWeapons": [
       {
         "id": "antennae",
@@ -91,6 +89,14 @@
     },
     "hasPounce": false,
     "singleActionsOnly": false,
-    "cr": 3
+    "cr": 3,
+    "movementModes": {
+      "land": 40
+    },
+    "senses": {
+      "darkvisionRangeFt": 60,
+      "scentRangeFt": 30
+    },
+    "darkvisionFt": 60
   }
 }

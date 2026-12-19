@@ -5,7 +5,7 @@
     "creatureType": "animal",
     "subtypes": [],
     "size": "medium",
-    "baseLandSpeedFt": 30,
+    "baseLandSpeedFt": 50,
     "unencumberedSpeedInHeavyArmor": false,
     "abilityAdjustments": {
       "str": 2,
@@ -32,10 +32,22 @@
         "willCurve": "poor"
       },
       "advancementByHd": {
-        "3": { "sizeCategory": "medium", "crAdjustment": 0 },
-        "4": { "sizeCategory": "large", "crAdjustment": 1 },
-        "5": { "sizeCategory": "large", "crAdjustment": 1 },
-        "6": { "sizeCategory": "large", "crAdjustment": 1 }
+        "3": {
+          "sizeCategory": "medium",
+          "crAdjustment": 0
+        },
+        "4": {
+          "sizeCategory": "large",
+          "crAdjustment": 1
+        },
+        "5": {
+          "sizeCategory": "large",
+          "crAdjustment": 1
+        },
+        "6": {
+          "sizeCategory": "large",
+          "crAdjustment": 1
+        }
       },
       "tiers": []
     },
@@ -51,12 +63,22 @@
     "energyResistances": {},
     "immunities": [],
     "vulnerabilities": [],
-    "conditionalModifiers": [],
+    "conditionalModifiers": [
+      {
+        "id": "wolf_scent_tracking",
+        "target": "skill:survival",
+        "value": 4,
+        "type": "racial",
+        "condition": {
+          "effectTagsAny": [
+            "tracking:scent"
+          ]
+        }
+      }
+    ],
     "traitBundles": [],
     "weaponFamiliarityIds": [],
-    "automaticLanguages": [
-      "common"
-    ],
+    "automaticLanguages": [],
     "naturalWeapons": [
       {
         "id": "bite",
@@ -90,6 +112,15 @@
     },
     "hasPounce": false,
     "singleActionsOnly": false,
-    "cr": 1
+    "cr": 1,
+    "movementModes": {
+      "land": 50
+    },
+    "senses": {
+      "lowLightVision": true,
+      "scentRangeFt": 30
+    },
+    "lowLightVision": true,
+    "stageTableId": "wolf"
   }
 }

@@ -1118,6 +1118,18 @@ function evaluateDnD35eEntityDAGInternal(
         }
       }
     }
+    for (const subId of dndData.subtypes ?? []) {
+      const subDef = sysContent.subtypes?.[subId];
+      if (!subDef || suppressedIds.includes(subId)) continue;
+      if (subDef.ruleOverrides && subDef.ruleOverrides.length > 0) {
+        raceAndTemplateRuleOverrides.push(...subDef.ruleOverrides);
+      }
+      for (const tb of subDef.traitBundles ?? []) {
+        if (!suppressedIds.includes(tb.bundleId) && tb.ruleOverrides.length > 0) {
+          raceAndTemplateRuleOverrides.push(...tb.ruleOverrides);
+        }
+      }
+    }
   }
   const preLifeStageRuleOverrides: ReadonlyArray<DnD35RuleOverrideEntry> = [
     ...featRuleOverrides,

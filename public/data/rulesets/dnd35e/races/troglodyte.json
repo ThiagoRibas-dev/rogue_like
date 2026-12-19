@@ -1,0 +1,112 @@
+{
+  "troglodyte": {
+    "id": "troglodyte",
+    "name": "Troglodyte",
+    "sourceOrigin": "srd",
+    "isPlayableRace": true,
+    "creatureType": "humanoid",
+    "subtypes": [
+      "reptilian"
+    ],
+    "size": "medium",
+    "baseLandSpeedFt": 30,
+    "movementModes": {
+      "land": 30
+    },
+    "unencumberedSpeedInHeavyArmor": false,
+    "abilityAdjustments": {
+      "str": 0,
+      "dex": -2,
+      "con": 4,
+      "int": -2,
+      "wis": 0,
+      "cha": 0
+    },
+    "defaultAbilityScores": {
+      "str": 10,
+      "dex": 9,
+      "con": 14,
+      "int": 8,
+      "wis": 10,
+      "cha": 10
+    },
+    "senses": {
+      "darkvisionRangeFt": 90
+    },
+    "darkvisionFt": 90,
+    "naturalArmorBonus": 6,
+    "rhdProgression": {
+      "baseHdCount": 2,
+      "saveCurveOverrides": {
+        "fortCurve": "good",
+        "refCurve": "poor",
+        "willCurve": "poor"
+      },
+      "tiers": []
+    },
+    "defaultClassLevels": [],
+    "levelAdjustment": 2,
+    "favoredClass": "cleric",
+    "bonusFeatAtFirstLevel": false,
+    "extraSkillPointsFirstLevel": 0,
+    "extraSkillPointsPerLevel": 0,
+    "energyResistances": {},
+    "immunities": [],
+    "vulnerabilities": [],
+    "conditionalModifiers": [],
+    "traitBundles": [],
+    "weaponFamiliarityIds": [],
+    "automaticLanguages": [
+      "draconic"
+    ],
+    "naturalWeapons": [
+      {
+        "id": "claw",
+        "name": "Claw",
+        "naturalType": "claw",
+        "isPrimary": true,
+        "count": 2,
+        "damageDice": "1d4",
+        "damageType": "slashing",
+        "critThreatMin": 20,
+        "critMultiplier": 2
+      },
+      {
+        "id": "bite",
+        "name": "Bite",
+        "naturalType": "bite",
+        "isPrimary": false,
+        "count": 1,
+        "damageDice": "1d4",
+        "damageType": "piercing",
+        "critThreatMin": 20,
+        "critMultiplier": 2,
+        "riders": [
+          {
+            "riderId": "troglodyte_stench",
+            "type": "poison",
+            "delivery": "contact",
+            "saveType": "fort",
+            "dc": 13,
+            "initialEffectDescription": "Stench (sickened for 10 rounds)",
+            "appliedConditionId": "sickened",
+            "durationRounds": 10
+          }
+        ]
+      }
+    ],
+    "defaultEquipment": [],
+    "armorBonus": 0,
+    "shieldBonus": 0,
+    "feats": [
+      "multiattack"
+    ],
+    "skillRanks": {
+      "hide": 4,
+      "listen": 3
+    },
+    "hasPounce": false,
+    "singleActionsOnly": false,
+    "cr": 1
+  }
+}

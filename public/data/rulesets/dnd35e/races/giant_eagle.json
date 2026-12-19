@@ -1,0 +1,118 @@
+{
+  "giant_eagle": {
+    "id": "giant_eagle",
+    "name": "Giant Eagle",
+    "sourceOrigin": "srd",
+    "isPlayableRace": false,
+    "creatureType": "magical_beast",
+    "subtypes": [],
+    "size": "large",
+    "baseLandSpeedFt": 10,
+    "movementModes": {
+      "land": 10,
+      "fly": 80,
+      "maneuverability": "average"
+    },
+    "unencumberedSpeedInHeavyArmor": false,
+    "abilityAdjustments": {
+      "str": 8,
+      "dex": 6,
+      "con": 2,
+      "int": 0,
+      "wis": 4,
+      "cha": 0
+    },
+    "defaultAbilityScores": {
+      "str": 18,
+      "dex": 17,
+      "con": 12,
+      "int": 10,
+      "wis": 14,
+      "cha": 10
+    },
+    "senses": {
+      "lowLightVision": true
+    },
+    "lowLightVision": true,
+    "naturalArmorBonus": 3,
+    "rhdProgression": {
+      "baseHdCount": 4,
+      "advancementByHd": {
+        "5": {
+          "sizeCategory": "large",
+          "crAdjustment": 0
+        },
+        "8": {
+          "sizeCategory": "large",
+          "crAdjustment": 1
+        },
+        "9": {
+          "sizeCategory": "huge",
+          "crAdjustment": 2
+        },
+        "12": {
+          "sizeCategory": "huge",
+          "crAdjustment": 3
+        }
+      },
+      "tiers": []
+    },
+    "defaultClassLevels": [],
+    "levelAdjustment": 0,
+    "favoredClass": "any",
+    "bonusFeatAtFirstLevel": false,
+    "extraSkillPointsFirstLevel": 0,
+    "extraSkillPointsPerLevel": 0,
+    "energyResistances": {},
+    "immunities": [],
+    "vulnerabilities": [],
+    "conditionalModifiers": [],
+    "traitBundles": [],
+    "weaponFamiliarityIds": [],
+    "automaticLanguages": [
+      "common",
+      "auran"
+    ],
+    "anatomyBodyPlan": "avian",
+    "naturalWeapons": [
+      {
+        "id": "claw",
+        "name": "Claw",
+        "naturalType": "claw",
+        "isPrimary": true,
+        "count": 2,
+        "damageDice": "1d6",
+        "damageType": "slashing",
+        "critThreatMin": 20,
+        "critMultiplier": 2
+      },
+      {
+        "id": "bite",
+        "name": "Bite",
+        "naturalType": "bite",
+        "isPrimary": false,
+        "count": 1,
+        "damageDice": "1d8",
+        "damageType": "piercing",
+        "critThreatMin": 20,
+        "critMultiplier": 2
+      }
+    ],
+    "defaultEquipment": [],
+    "armorBonus": 0,
+    "shieldBonus": 0,
+    "feats": [
+      "alertness",
+      "flyby_attack"
+    ],
+    "skillRanks": {
+      "listen": 5,
+      "sense_motive": 4,
+      "spot": 7,
+      "survival": 2
+    },
+    "hasPounce": false,
+    "singleActionsOnly": false,
+    "cr": 3
+  }
+}

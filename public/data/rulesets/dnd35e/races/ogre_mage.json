@@ -1,0 +1,159 @@
+{
+  "ogre_mage": {
+    "id": "ogre_mage",
+    "name": "Ogre Mage",
+    "sourceOrigin": "srd",
+    "isPlayableRace": false,
+    "creatureType": "giant",
+    "subtypes": [],
+    "size": "large",
+    "baseLandSpeedFt": 40,
+    "movementModes": {
+      "land": 40,
+      "fly": 40,
+      "maneuverability": "good"
+    },
+    "unencumberedSpeedInHeavyArmor": false,
+    "abilityAdjustments": {
+      "str": 10,
+      "dex": 0,
+      "con": 6,
+      "int": 4,
+      "wis": 4,
+      "cha": 6
+    },
+    "defaultAbilityScores": {
+      "str": 21,
+      "dex": 10,
+      "con": 17,
+      "int": 14,
+      "wis": 14,
+      "cha": 17
+    },
+    "senses": {
+      "darkvisionRangeFt": 90,
+      "lowLightVision": true
+    },
+    "darkvisionFt": 90,
+    "lowLightVision": true,
+    "naturalArmorBonus": 5,
+    "rhdProgression": {
+      "baseHdCount": 5,
+      "saveCurveOverrides": {
+        "fortCurve": "good",
+        "refCurve": "poor",
+        "willCurve": "poor"
+      },
+      "tiers": []
+    },
+    "defaultClassLevels": [],
+    "levelAdjustment": 7,
+    "favoredClass": "any",
+    "bonusFeatAtFirstLevel": false,
+    "extraSkillPointsFirstLevel": 0,
+    "extraSkillPointsPerLevel": 0,
+    "spellResistance": 19,
+    "energyResistances": {},
+    "immunities": [],
+    "vulnerabilities": [],
+    "conditionalModifiers": [],
+    "traitBundles": [
+      {
+        "bundleId": "ogre_mage_regeneration",
+        "name": "Regeneration 5",
+        "category": "ex",
+        "usageMode": "passive",
+        "modifiers": [
+          {
+            "id": "ogre_mage_regen",
+            "target": "natural_healing_per_round",
+            "value": 5,
+            "type": "base"
+          }
+        ],
+        "ruleOverrides": [],
+        "grantedTags": [],
+        "grantedFeats": [],
+        "virtualFeatGrants": [],
+        "classSkillsAdded": [],
+        "immunities": [],
+        "vulnerabilities": [],
+        "energyResistances": {},
+        "activatedAbilities": []
+      }
+    ],
+    "slaUnlocksByTier": {
+      "5": [
+        {
+          "spellId": "darkness",
+          "usesPerDay": 3,
+          "casterLevel": 9,
+          "casterLevelFormula": "fixed",
+          "scalingAbility": "cha"
+        },
+        {
+          "spellId": "invisibility",
+          "usesPerDay": 3,
+          "casterLevel": 9,
+          "casterLevelFormula": "fixed",
+          "scalingAbility": "cha"
+        },
+        {
+          "spellId": "charm_person",
+          "usesPerDay": 1,
+          "casterLevel": 9,
+          "casterLevelFormula": "fixed",
+          "scalingAbility": "cha"
+        },
+        {
+          "spellId": "cone_of_cold",
+          "usesPerDay": 1,
+          "casterLevel": 9,
+          "casterLevelFormula": "fixed",
+          "scalingAbility": "cha"
+        },
+        {
+          "spellId": "gaseous_form",
+          "usesPerDay": 1,
+          "casterLevel": 9,
+          "casterLevelFormula": "fixed",
+          "scalingAbility": "cha"
+        },
+        {
+          "spellId": "sleep",
+          "usesPerDay": 1,
+          "casterLevel": 9,
+          "casterLevelFormula": "fixed",
+          "scalingAbility": "cha"
+        }
+      ]
+    },
+    "weaponFamiliarityIds": [],
+    "automaticLanguages": [
+      "giant",
+      "common"
+    ],
+    "naturalWeapons": [],
+    "defaultEquipment": [
+      {
+        "itemId": "greatsword",
+        "equipSlot": "main_hand"
+      }
+    ],
+    "armorBonus": 0,
+    "shieldBonus": 0,
+    "feats": [
+      "combat_expertise",
+      "improved_initiative"
+    ],
+    "skillRanks": {
+      "concentration": 8,
+      "listen": 5,
+      "spellcraft": 8,
+      "spot": 5
+    },
+    "hasPounce": false,
+    "singleActionsOnly": false,
+    "cr": 8
+  }
+}

@@ -846,6 +846,15 @@
     "faction": "town",
     "attitude": "friendly",
     "tags": ["actor", "creature:animal", "livestock", "species:bovine"],
+    "rulesetData": {
+      "raceId": "cow"
+    },
+    "lifeCycle": {
+      "stageTableId": "bovine",
+      "initialStageId": "adult",
+      "genderId": "female",
+      "speciesTag": "species:bovine"
+    },
     "husbandryProfile": {
       "speciesTag": "species:bovine",
       "feedTags": ["feed:livestock", "grain"],
@@ -857,7 +866,8 @@
           "itemId": "fresh_milk",
           "intervalTurns": 240,
           "baseCount": 2,
-          "requiresFed": true
+          "requiresFed": true,
+          "requiredSelfTagsAll": ["gender:female", "lifecycle:adult"]
         }
       ]
     }
@@ -879,6 +889,14 @@
     "faction": "town",
     "attitude": "friendly",
     "tags": ["actor", "creature:animal", "livestock", "species:ovine"],
+    "rulesetData": {
+      "raceId": "sheep"
+    },
+    "lifeCycle": {
+      "stageTableId": "ovine",
+      "initialStageId": "adult",
+      "speciesTag": "species:ovine"
+    },
     "husbandryProfile": {
       "speciesTag": "species:ovine",
       "feedTags": ["feed:livestock", "grain"],
@@ -890,7 +908,8 @@
           "itemId": "raw_wool",
           "intervalTurns": 720,
           "baseCount": 2,
-          "requiresFed": true
+          "requiresFed": true,
+          "requiredSelfTagsAll": ["lifecycle:adult"]
         }
       ]
     }
@@ -912,6 +931,15 @@
     "faction": "town",
     "attitude": "friendly",
     "tags": ["actor", "creature:animal", "livestock", "species:poultry"],
+    "rulesetData": {
+      "raceId": "chicken"
+    },
+    "lifeCycle": {
+      "stageTableId": "poultry",
+      "initialStageId": "adult",
+      "genderId": "female",
+      "speciesTag": "species:poultry"
+    },
     "husbandryProfile": {
       "speciesTag": "species:poultry",
       "feedTags": ["feed:livestock", "grain"],
@@ -923,9 +951,119 @@
           "itemId": "barn_egg",
           "intervalTurns": 240,
           "baseCount": 2,
-          "requiresFed": true
+          "requiresFed": true,
+          "requiredSelfTagsAll": ["gender:female", "lifecycle:adult"]
         }
       ]
+    }
+  },
+  "farm_goat": {
+    "spriteId": "actor_shopkeep",
+    "id": "farm_goat",
+    "name": "Homestead Goat",
+    "glyph": "g",
+    "fg": "#d6d3d1",
+    "bg": "transparent",
+    "isActor": true,
+    "speed": 90,
+    "fighter": {
+      "maxHp": 10,
+      "attack": 2,
+      "defense": 1
+    },
+    "faction": "town",
+    "attitude": "friendly",
+    "tags": ["actor", "creature:animal", "livestock", "species:caprine"],
+    "rulesetData": {
+      "raceId": "goat"
+    },
+    "lifeCycle": {
+      "stageTableId": "caprine",
+      "initialStageId": "adult",
+      "genderId": "female",
+      "speciesTag": "species:caprine"
+    },
+    "husbandryProfile": {
+      "speciesTag": "species:caprine",
+      "feedTags": ["feed:livestock", "grain"],
+      "feedIntervalTurns": 300,
+      "forageConsumptionPerDay": 4,
+      "yields": [
+        {
+          "verb": "milk",
+          "itemId": "fresh_milk",
+          "intervalTurns": 240,
+          "baseCount": 1,
+          "requiresFed": true,
+          "requiredSelfTagsAll": ["gender:female", "lifecycle:adult"]
+        }
+      ]
+    }
+  },
+  "farm_pig": {
+    "spriteId": "actor_shopkeep",
+    "id": "farm_pig",
+    "name": "Farm Pig",
+    "glyph": "p",
+    "fg": "#f9a8d4",
+    "bg": "transparent",
+    "isActor": true,
+    "speed": 85,
+    "fighter": {
+      "maxHp": 11,
+      "attack": 1,
+      "defense": 1
+    },
+    "faction": "town",
+    "attitude": "friendly",
+    "tags": ["actor", "creature:animal", "livestock", "species:porcine"],
+    "rulesetData": {
+      "raceId": "pig"
+    },
+    "lifeCycle": {
+      "stageTableId": "porcine",
+      "initialStageId": "adult",
+      "speciesTag": "species:porcine"
+    },
+    "husbandryProfile": {
+      "speciesTag": "species:porcine",
+      "feedTags": ["feed:livestock", "grain", "food"],
+      "feedIntervalTurns": 260,
+      "forageConsumptionPerDay": 4,
+      "yields": []
+    }
+  },
+  "farm_horse": {
+    "spriteId": "actor_shopkeep",
+    "id": "farm_horse",
+    "name": "Homestead Horse",
+    "glyph": "H",
+    "fg": "#b45309",
+    "bg": "transparent",
+    "isActor": true,
+    "speed": 120,
+    "fighter": {
+      "maxHp": 19,
+      "attack": 3,
+      "defense": 2
+    },
+    "faction": "town",
+    "attitude": "friendly",
+    "tags": ["actor", "creature:animal", "livestock", "species:equine"],
+    "rulesetData": {
+      "raceId": "light_horse"
+    },
+    "lifeCycle": {
+      "stageTableId": "horse",
+      "initialStageId": "adult",
+      "speciesTag": "species:equine"
+    },
+    "husbandryProfile": {
+      "speciesTag": "species:equine",
+      "feedTags": ["feed:livestock", "grain"],
+      "feedIntervalTurns": 300,
+      "forageConsumptionPerDay": 8,
+      "yields": []
     }
   },
   "capture_snare": {

@@ -47,6 +47,7 @@ export interface NaturalWeaponLimbEntry {
   readonly critThreatMin?: number | undefined;
   readonly critMultiplier?: number | undefined;
   readonly reachFt?: number | undefined;
+  readonly autoHit?: boolean | undefined;
   readonly riders?: ReadonlyArray<OnHitRiderDescriptor> | undefined;
 }
 

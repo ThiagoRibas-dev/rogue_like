@@ -5,7 +5,7 @@
     "creatureType": "magical_beast",
     "subtypes": [],
     "size": "tiny",
-    "baseLandSpeedFt": 30,
+    "baseLandSpeedFt": 10,
     "unencumberedSpeedInHeavyArmor": false,
     "abilityAdjustments": {
       "str": -8,
@@ -45,9 +45,7 @@
     "conditionalModifiers": [],
     "traitBundles": [],
     "weaponFamiliarityIds": [],
-    "automaticLanguages": [
-      "common"
-    ],
+    "automaticLanguages": [],
     "naturalWeapons": [
       {
         "id": "touch_proboscis",
@@ -81,6 +79,17 @@
     },
     "hasPounce": false,
     "singleActionsOnly": false,
-    "cr": 0.5
+    "cr": 0.5,
+    "movementModes": {
+      "land": 10,
+      "fly": 40,
+      "maneuverability": "average"
+    },
+    "senses": {
+      "darkvisionRangeFt": 60,
+      "lowLightVision": true
+    },
+    "darkvisionFt": 60,
+    "lowLightVision": true
   }
 }

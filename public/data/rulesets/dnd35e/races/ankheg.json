@@ -1,0 +1,115 @@
+{
+  "ankheg": {
+    "id": "ankheg",
+    "name": "Ankheg",
+    "sourceOrigin": "srd",
+    "isPlayableRace": false,
+    "creatureType": "magical_beast",
+    "subtypes": [],
+    "size": "large",
+    "baseLandSpeedFt": 30,
+    "movementModes": {
+      "land": 30,
+      "burrow": 20
+    },
+    "unencumberedSpeedInHeavyArmor": false,
+    "abilityAdjustments": {
+      "str": 10,
+      "dex": 0,
+      "con": 6,
+      "int": -10,
+      "wis": 2,
+      "cha": -4
+    },
+    "defaultAbilityScores": {
+      "str": 21,
+      "dex": 10,
+      "con": 17,
+      "int": 1,
+      "wis": 13,
+      "cha": 6
+    },
+    "senses": {
+      "darkvisionRangeFt": 60,
+      "tremorsenseRangeFt": 60,
+      "lowLightVision": true
+    },
+    "darkvisionFt": 60,
+    "lowLightVision": true,
+    "naturalArmorBonus": 9,
+    "rhdProgression": {
+      "baseHdCount": 3,
+      "advancementByHd": {
+        "4": {
+          "sizeCategory": "large",
+          "crAdjustment": 1
+        },
+        "5": {
+          "sizeCategory": "huge",
+          "crAdjustment": 2
+        },
+        "9": {
+          "sizeCategory": "huge",
+          "crAdjustment": 3
+        }
+      },
+      "tiers": []
+    },
+    "defaultClassLevels": [],
+    "levelAdjustment": 0,
+    "favoredClass": "any",
+    "bonusFeatAtFirstLevel": false,
+    "extraSkillPointsFirstLevel": 0,
+    "extraSkillPointsPerLevel": 0,
+    "energyResistances": {},
+    "immunities": [],
+    "vulnerabilities": [],
+    "conditionalModifiers": [],
+    "traitBundles": [],
+    "breathWeapons": [
+      {
+        "modeId": "acid_spit",
+        "name": "Spit Acid",
+        "effectKind": "damage",
+        "shape": "line",
+        "baseRangeFt": 30,
+        "damageTypes": [
+          "acid"
+        ],
+        "dieType": "d4",
+        "diceCountOverride": 4,
+        "saveType": "ref"
+      }
+    ],
+    "weaponFamiliarityIds": [],
+    "automaticLanguages": [],
+    "naturalWeapons": [
+      {
+        "id": "bite",
+        "name": "Bite",
+        "naturalType": "bite",
+        "isPrimary": true,
+        "count": 1,
+        "damageDice": "2d6",
+        "damageType": "slashing",
+        "critThreatMin": 20,
+        "critMultiplier": 2
+      }
+    ],
+    "defaultEquipment": [],
+    "armorBonus": 0,
+    "shieldBonus": 0,
+    "feats": [
+      "alertness",
+      "toughness"
+    ],
+    "skillRanks": {
+      "climb": 2,
+      "listen": 4,
+      "spot": 2
+    },
+    "hasPounce": false,
+    "singleActionsOnly": false,
+    "cr": 3
+  }
+}

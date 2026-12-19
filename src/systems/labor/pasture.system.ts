@@ -20,8 +20,10 @@ import {
   type TemplateComponent
 } from '../../types/components.types.ts';
 import type { EntityId, GameState } from '../../types/game-state.types.ts';
+import { getActiveRuleset } from '../../rulesets/registry.ts';
 import { updateControllerLink } from '../companion_commands.system.ts';
 import { resolveCurrencyConfig, resolveItemBaseValueInBaseUnits } from '../currency.system.ts';
+import { collectActiveLifeStageEffects } from '../lifecycle/age_stage.system.ts';
 import { addMessage, MessageLogCategory } from '../message.system.ts';
 import { processQuestEvent } from '../quest.system.ts';
 import { getTurnsPerDay } from '../world_clock.system.ts';
@@ -74,14 +76,57 @@ export interface PastureCatchUpResult {
   readonly surplusTreasuryUnits: number;
 }
 
-/** Resolves an actor's declarative `HusbandryProfile` from its `EntityTemplate`. */
+/**
+ * Resolves an actor's declarative `HusbandryProfile` from its `EntityTemplate`,
+ * falling back to the active ruleset cartridge (`RulesetContract.resolveActorHusbandryProfile`)
+ * for race-hydrated actors.
+ */
 export function resolveActorHusbandryProfile(
   state: Readonly<GameState>,
   entityId: EntityId
 ): HusbandryProfile | undefined {
   const tplComp = getComponent(state, entityId, ComponentType.Template) as TemplateComponent | undefined;
-  if (!tplComp) return undefined;
-  return state.campaign.entities[tplComp.templateId]?.husbandryProfile;
+  const templateProfile = tplComp ? state.campaign.entities[tplComp.templateId]?.husbandryProfile : undefined;
+  if (templateProfile) return templateProfile;
+  return getActiveRuleset(state as GameState).resolveActorHusbandryProfile?.(state, entityId);
+}
+
+/**
+ * Collects live Layer-A semantic tags for husbandry predicate evaluation across
+ * ECS tags, `HusbandryComponent.speciesTag`, `HusbandryProfile.speciesTag`,
+ * active life-stage `grantedTags`, and ruleset-projected effective tags.
+ */
+function collectActorHusbandryTags(
+  state: Readonly<GameState>,
+  entityId: EntityId,
+  husbandry?: HusbandryComponent,
+  profile?: HusbandryProfile
+): ReadonlySet<string> {
+  const tags = new Set<string>(
+    (getComponent(state, entityId, ComponentType.Tags) as TagsComponent | undefined)?.tags ?? []
+  );
+  if (husbandry?.speciesTag) tags.add(husbandry.speciesTag);
+  if (profile?.speciesTag) tags.add(profile.speciesTag);
+  const stageProj = collectActiveLifeStageEffects(state, entityId);
+  if (stageProj) {
+    for (const t of stageProj.grantedTags) tags.add(t);
+  }
+  const rulesetTags = getActiveRuleset(state as GameState).resolveActorEffectiveTags?.(state, entityId);
+  if (rulesetTags) {
+    for (const t of rulesetTags) tags.add(t);
+  }
+  return tags;
+}
+
+/** Evaluates declarative `requiredSelfTagsAll` and `requiredSelfTagsNone` predicates against live actor tags. */
+function matchesHusbandryTagPredicates(
+  actorTags: ReadonlySet<string>,
+  requiredAll?: ReadonlyArray<string>,
+  requiredNone?: ReadonlyArray<string>
+): boolean {
+  if (requiredAll && requiredAll.some((t) => !actorTags.has(t))) return false;
+  if (requiredNone && requiredNone.some((t) => actorTags.has(t))) return false;
+  return true;
 }
 
 /** Registers or updates a `PastureZone` inside `ColonySimulationState.pastures`. */
@@ -275,11 +320,18 @@ function isCustomHusbandryVerbApplicable(
   toolEntityId?: EntityId
 ): boolean {
   if (verbDef.requiresFed === true && !husbandry.isFed) return false;
-  if (verbDef.speciesTags && verbDef.speciesTags.length > 0) {
-    const actorTags =
-      (getComponent(state, animalEntityId, ComponentType.Tags) as TagsComponent | undefined)?.tags ?? [];
-    const candidateTags = new Set<string>([husbandry.speciesTag, profile.speciesTag, ...actorTags]);
-    if (!verbDef.speciesTags.some((t) => candidateTags.has(t))) {
+  const needsTags =
+    (verbDef.speciesTags !== undefined && verbDef.speciesTags.length > 0) ||
+    (verbDef.requiredSelfTagsAll !== undefined && verbDef.requiredSelfTagsAll.length > 0) ||
+    (verbDef.requiredSelfTagsNone !== undefined && verbDef.requiredSelfTagsNone.length > 0);
+  if (needsTags) {
+    const candidateTags = collectActorHusbandryTags(state, animalEntityId, husbandry, profile);
+    if (verbDef.speciesTags && verbDef.speciesTags.length > 0) {
+      if (!verbDef.speciesTags.some((t) => candidateTags.has(t))) {
+        return false;
+      }
+    }
+    if (!matchesHusbandryTagPredicates(candidateTags, verbDef.requiredSelfTagsAll, verbDef.requiredSelfTagsNone)) {
       return false;
     }
   }
@@ -332,7 +384,11 @@ export function getValidHusbandryVerbsForEntity(
   }
 
   const turn = state.globalTurn ?? 0;
+  const actorTags = collectActorHusbandryTags(state, animalEntityId, husbandry, profile);
   for (const yieldDef of profile.yields) {
+    if (!matchesHusbandryTagPredicates(actorTags, yieldDef.requiredSelfTagsAll, yieldDef.requiredSelfTagsNone)) {
+      continue;
+    }
     const elapsed = turn - (husbandry.lastYieldTurnByVerb[yieldDef.verb] ?? 0);
     const isReady = husbandry.readyYieldByVerb[yieldDef.verb] === true || elapsed >= yieldDef.intervalTurns;
     if (isReady && (!yieldDef.requiresFed || husbandry.isFed)) {
@@ -438,10 +494,21 @@ export function executeHusbandryVerb(
           itemId: customVerbDef.yieldItemId,
           intervalTurns: customVerbDef.intervalTurns ?? customVerbDef.cooldownTurns ?? 100,
           baseCount: customVerbDef.yieldCount ?? 1,
-          requiresFed: customVerbDef.requiresFed ?? false
+          requiresFed: customVerbDef.requiresFed ?? false,
+          ...(customVerbDef.requiredSelfTagsAll !== undefined
+            ? { requiredSelfTagsAll: customVerbDef.requiredSelfTagsAll }
+            : {}),
+          ...(customVerbDef.requiredSelfTagsNone !== undefined
+            ? { requiredSelfTagsNone: customVerbDef.requiredSelfTagsNone }
+            : {})
         }
       : undefined);
   if (!yieldDef) return { state, success: false, producedItemIds: [] };
+
+  const actorTags = collectActorHusbandryTags(state, animalEntityId, husbandry, profile);
+  if (!matchesHusbandryTagPredicates(actorTags, yieldDef.requiredSelfTagsAll, yieldDef.requiredSelfTagsNone)) {
+    return { state, success: false, producedItemIds: [] };
+  }
 
   const elapsed = turn - (husbandry.lastYieldTurnByVerb[verb] ?? 0);
   const isReady = husbandry.readyYieldByVerb[verb] === true || elapsed >= yieldDef.intervalTurns;
@@ -597,8 +664,13 @@ export function applyPastureHusbandryCatchUp(
 
     const nextLastYield: Record<string, number> = { ...husbandry.lastYieldTurnByVerb };
     const nextReady: Record<string, boolean> = { ...husbandry.readyYieldByVerb };
+    const actorTags = collectActorHusbandryTags(nextState, animalId, husbandry, profile);
 
     for (const yieldDef of profile.yields) {
+      if (!matchesHusbandryTagPredicates(actorTags, yieldDef.requiredSelfTagsAll, yieldDef.requiredSelfTagsNone)) {
+        nextReady[yieldDef.verb] = false;
+        continue;
+      }
       if (yieldDef.requiresFed && !isFed) continue;
       const lastYieldTurn = nextLastYield[yieldDef.verb] ?? husbandry.lastUpdatedTurn;
       const elapsedForYield = currentTurn - lastYieldTurn;

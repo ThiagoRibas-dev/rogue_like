@@ -1,23 +1,37 @@
 # DIRE WOLF
-*(Animal (&mdash;) — MMI)*
+*(Large Animal — MMI)*
 
 ## Stats
 
-| Stat | Value |
-|------|-------|
-| **Size/Type** | Large Animal (&mdash;) |
-| **Challenge Rating** | 03 |
-| **Source** | MMI |
+- **Size/Type:** Large Animal
+- **Hit Dice:** 6d8+18 (45 hp)
+- **Initiative:** +2
+- **Speed:** 50 ft. (10 squares)
+- **Armor Class:** 14 (-1 size, +2 Dex, +3 natural), touch 11, flat-footed 12
+- **Base Attack/Grapple:** +4/+15
+- **Attack:** Bite +11 melee (1d8+10)
+- **Full Attack:** Bite +11 melee (1d8+10)
+- **Space/Reach:** 10 ft./5 ft.
+- **Special Attacks:** Trip
+- **Special Qualities:** Low-light vision, scent
+- **Saves:** Fort +8, Ref +7, Will +6
+- **Abilities:** Str 25, Dex 15, Con 17, Int 2, Wis 12, Cha 10
+- **Skills:** Hide +0, Listen +7, Move Silently +4, Spot +7, Survival +2 (+6 tracking by scent)
+- **Feats:** Alertness, Run, Track, Weapon Focus (bite)
+- **Environment:** Temperate forests
+- **Challenge Rating:** 3
+- **Alignment:** Always neutral
+- **Advancement:** 7-18 HD (Large)
 
 ---
 
 ## Description
 
-The DIRE WOLF is a creature from the MMI sourcebook.
+Dire wolves are huge, savage relatives of common wolves capable of running down horses and armed warriors.
 
 ---
 
 ## Source Reference
 
-- Extracted from: 🌐 SRD Website
+- Extracted from: 📄 PDF
 - Original source: MMI

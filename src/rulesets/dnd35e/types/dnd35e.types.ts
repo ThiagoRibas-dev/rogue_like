@@ -13,11 +13,16 @@ import type {
   StatResolutionBreakdown
 } from './stats.types.ts';
 
-import type { DnD35DamageType, NaturalWeaponDescriptor, OnHitRiderDescriptor } from './system/base_system.types.ts';
+import type {
+  DnD35ConditionId,
+  DnD35DamageType,
+  NaturalWeaponDescriptor,
+  OnHitRiderDescriptor
+} from './system/base_system.types.ts';
 
 // Re-export all stats, modifier, and shared combat descriptor types
 export * from './stats.types.ts';
-export type { DnD35DamageType, NaturalWeaponDescriptor, OnHitRiderDescriptor };
+export type { DnD35ConditionId, DnD35DamageType, NaturalWeaponDescriptor, OnHitRiderDescriptor };
 
 /** Complete resolved state of an actor across the 4-Stage Sub-Stat DAG. */
 export interface DnD35ResolvedActorStats {
@@ -167,55 +172,6 @@ export interface DamageReductionRule {
 /** Vitality state tracking lethal HP, nonlethal damage, and `-1..-9 / -10` status. */
 export type VitalityStatus = 'healthy' | 'staggered' | 'disabled' | 'dying' | 'stable' | 'dead';
 
-/** Canonical D&D 3.5e condition identifiers. */
-export type DnD35ConditionId =
-  | 'ability_damaged'
-  | 'ability_drained'
-  | 'asleep'
-  | 'blinded'
-  | 'blown_away'
-  | 'bound'
-  | 'calmed'
-  | 'charging'
-  | 'charmed'
-  | 'checked'
-  | 'confused'
-  | 'cowering'
-  | 'dazed'
-  | 'dazzled'
-  | 'dead'
-  | 'deafened'
-  | 'disabled'
-  | 'diseased'
-  | 'dominated'
-  | 'dying'
-  | 'energy_drained'
-  | 'entangled'
-  | 'exhausted'
-  | 'fascinated'
-  | 'fatigued'
-  | 'flat_footed'
-  | 'frightened'
-  | 'grappled'
-  | 'helpless'
-  | 'incorporeal'
-  | 'invisible'
-  | 'knocked_down'
-  | 'nauseated'
-  | 'panicked'
-  | 'paralyzed'
-  | 'petrified'
-  | 'pinned'
-  | 'prone'
-  | 'shaken'
-  | 'sickened'
-  | 'slowed'
-  | 'stable'
-  | 'staggered'
-  | 'stunned'
-  | 'turned'
-  | 'unconscious';
-
 /** Capability classification governing Antimagic, SR, AoO, and Concentration rules. */
 export type CapabilityClassification = 'spell' | 'ex' | 'sp' | 'su';
 
@@ -262,7 +218,13 @@ export interface DnD35EntityData {
   readonly immunities: ReadonlyArray<string>;
   readonly vulnerabilities: ReadonlyArray<string>;
   readonly incomingDamageMultipliers?:
-    ReadonlyArray<{ readonly effectTagsAny: ReadonlyArray<string>; readonly multiplier: number }> | undefined;
+    | ReadonlyArray<{
+        readonly effectTagsAny: ReadonlyArray<string>;
+        readonly effectTagsAll?: ReadonlyArray<string> | undefined;
+        readonly effectTagsNone?: ReadonlyArray<string> | undefined;
+        readonly multiplier: number;
+      }>
+    | undefined;
   readonly nonlethalDamage: number;
   readonly tempHp: number;
   readonly isStable: boolean;

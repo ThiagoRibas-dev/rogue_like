@@ -505,6 +505,7 @@ export function buildActorNaturalWeaponLimbs(
           critThreatMin: nw.critThreatMin,
           critMultiplier: nw.critMultiplier,
           ...(nw.reachFt !== undefined ? { reachFt: nw.reachFt } : {}),
+          ...(nw.autoHit !== undefined ? { autoHit: nw.autoHit } : {}),
           ...(nw.riders !== undefined ? { riders: nw.riders } : {})
         });
       }
@@ -530,6 +531,7 @@ export function buildActorNaturalWeaponLimbs(
       critThreatMin: nw.critThreatMin,
       critMultiplier: nw.critMultiplier,
       ...(nw.reachFt !== undefined ? { reachFt: nw.reachFt } : {}),
+      ...(nw.autoHit !== undefined ? { autoHit: nw.autoHit } : {}),
       ...(nw.riders !== undefined ? { riders: nw.riders } : {})
     });
   }

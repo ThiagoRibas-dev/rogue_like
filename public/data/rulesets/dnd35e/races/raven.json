@@ -75,6 +75,12 @@
         "critThreatMin": 20,
         "critMultiplier": 2
       }
-    ]
+    ],
+    "automaticLanguages": [],
+    "cr": 0.16,
+    "senses": {
+      "lowLightVision": true
+    },
+    "lowLightVision": true
   }
 }

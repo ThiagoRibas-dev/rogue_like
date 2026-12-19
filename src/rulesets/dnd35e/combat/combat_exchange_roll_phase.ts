@@ -164,6 +164,7 @@ export function resolveStrikeExchangeRollPhase(params: {
       ? { fortificationPercent: defenderEval.dagResult.fortificationPercent }
       : {}),
     ...(concealmentMissChance > 0 ? { concealmentMissChancePercent: concealmentMissChance } : {}),
+    ...(strike.autoHit === true ? { autoHit: true } : {}),
     ...(forcedAttackRoll !== undefined ? { forcedAttackRoll } : {})
   });
 

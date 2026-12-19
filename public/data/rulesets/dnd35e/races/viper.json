@@ -69,6 +69,18 @@
         "critThreatMin": 20,
         "critMultiplier": 2
       }
-    ]
+    ],
+    "automaticLanguages": [],
+    "cr": 0.33,
+    "movementModes": {
+      "land": 15,
+      "climb": 15,
+      "swim": 15
+    },
+    "senses": {
+      "scentRangeFt": 30,
+      "lowLightVision": true
+    },
+    "lowLightVision": true
   }
 }

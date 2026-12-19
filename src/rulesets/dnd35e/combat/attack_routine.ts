@@ -76,6 +76,7 @@ export interface DnD35ResolvedStrikeProfile {
   readonly isEnergyAttack?: boolean | undefined;
   readonly isProficient?: boolean | undefined;
   readonly isRanged?: boolean | undefined;
+  readonly autoHit?: boolean | undefined;
 }
 
 /**
@@ -629,7 +630,8 @@ export function resolveActorAttackRoutine(params: {
         naturalWeaponId: entry.naturalWeaponId,
         reachFt: (natLimb?.reachFt ?? params.defaultNaturalReachFt ?? 5) + strikeNaturalReachBonus,
         strikesAdjacent: true,
-        isProficient: true
+        isProficient: true,
+        ...(natLimb?.autoHit !== undefined ? { autoHit: natLimb.autoHit } : {})
       });
     }
   }

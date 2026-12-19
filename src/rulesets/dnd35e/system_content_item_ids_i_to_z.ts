@@ -66,6 +66,7 @@ export const ITEM_IDS_I_TO_Z: ReadonlyArray<string> = [
   'quarterstaff',
   'ranseur',
   'rapier',
+  'raw_wool',
   'reliquary_holy_symbol',
   'ring_of_blinking',
   'ring_of_climbing',

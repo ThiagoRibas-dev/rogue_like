@@ -119,10 +119,62 @@ export const DnD35DamageReductionSchema = z.object({
 /** Inferred type for Damage Reduction rules. */
 export type DnD35DamageReduction = z.infer<typeof DnD35DamageReductionSchema>;
 
-/** Zod schema for an on-hit poison, disease, or curse rider. */
+/** Zod schema for canonical D&D 3.5e condition identifiers. */
+export const DnD35ConditionIdSchema = z.enum([
+  'ability_damaged',
+  'ability_drained',
+  'asleep',
+  'blinded',
+  'blown_away',
+  'bound',
+  'calmed',
+  'charging',
+  'charmed',
+  'checked',
+  'confused',
+  'cowering',
+  'dazed',
+  'dazzled',
+  'dead',
+  'deafened',
+  'disabled',
+  'diseased',
+  'dominated',
+  'dying',
+  'energy_drained',
+  'entangled',
+  'exhausted',
+  'fascinated',
+  'fatigued',
+  'flat_footed',
+  'frightened',
+  'grappled',
+  'helpless',
+  'incorporeal',
+  'invisible',
+  'knocked_down',
+  'nauseated',
+  'panicked',
+  'paralyzed',
+  'petrified',
+  'pinned',
+  'prone',
+  'shaken',
+  'sickened',
+  'slowed',
+  'stable',
+  'staggered',
+  'stunned',
+  'turned',
+  'unconscious'
+]);
+/** Inferred type for canonical D&D 3.5e condition identifiers. */
+export type DnD35ConditionId = z.infer<typeof DnD35ConditionIdSchema>;
+
+/** Zod schema for an on-hit poison, disease, curse, paralysis, or condition rider. */
 export const OnHitRiderDescriptorSchema = z.object({
   riderId: z.string(),
-  type: z.enum(['poison', 'disease', 'energy_drain', 'curse', 'paralysis', 'ravage']),
+  type: z.enum(['poison', 'disease', 'energy_drain', 'curse', 'paralysis', 'ravage', 'condition']),
   delivery: z.enum(['injury', 'contact']),
   saveType: z.enum(['fort', 'ref', 'will']),
   dc: z.number().int().positive(),
@@ -136,7 +188,9 @@ export const OnHitRiderDescriptorSchema = z.object({
   initialDamageDice: z.string().optional(),
   secondaryDamageDice: z.string().optional(),
   addSourceCharismaToPrimaryDamage: z.boolean().default(false),
-  flatPrimaryBonusDamage: z.number().int().nonnegative().default(0)
+  flatPrimaryBonusDamage: z.number().int().nonnegative().default(0),
+  appliedConditionId: DnD35ConditionIdSchema.optional(),
+  durationRounds: z.number().int().positive().optional()
 });
 /** Inferred type for on-hit rider descriptors. */
 export type OnHitRiderDescriptor = z.infer<typeof OnHitRiderDescriptorSchema>;
@@ -156,7 +210,9 @@ export const NaturalWeaponDescriptorSchema = z.object({
     'tail_slap',
     'wings',
     'crush',
-    'tail_sweep'
+    'tail_sweep',
+    'hoof',
+    'swarm'
   ]),
   isPrimary: z.boolean().default(false),
   count: z.number().int().positive().default(1),
@@ -166,6 +222,7 @@ export const NaturalWeaponDescriptorSchema = z.object({
   critMultiplier: z.number().int().min(2).max(4).default(2),
   reachFt: z.number().int().positive().optional(),
   limbGroupId: z.string().optional(),
+  autoHit: z.boolean().optional(),
   riders: z.array(OnHitRiderDescriptorSchema).optional()
 });
 /** Inferred type for natural weapon descriptors. */

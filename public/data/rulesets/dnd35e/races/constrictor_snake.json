@@ -1,0 +1,110 @@
+{
+  "constrictor_snake": {
+    "id": "constrictor_snake",
+    "name": "Constrictor Snake",
+    "sourceOrigin": "srd",
+    "isPlayableRace": false,
+    "creatureType": "animal",
+    "subtypes": [],
+    "size": "medium",
+    "baseLandSpeedFt": 20,
+    "movementModes": {
+      "land": 20,
+      "climb": 20,
+      "swim": 20
+    },
+    "unencumberedSpeedInHeavyArmor": false,
+    "abilityAdjustments": {
+      "str": 6,
+      "dex": 6,
+      "con": 2,
+      "int": -10,
+      "wis": 2,
+      "cha": -8
+    },
+    "defaultAbilityScores": {
+      "str": 17,
+      "dex": 17,
+      "con": 13,
+      "int": 1,
+      "wis": 12,
+      "cha": 2
+    },
+    "senses": {
+      "scentRangeFt": 30,
+      "lowLightVision": true
+    },
+    "lowLightVision": true,
+    "naturalArmorBonus": 2,
+    "rhdProgression": {
+      "baseHdCount": 3,
+      "advancementByHd": {
+        "4": {
+          "sizeCategory": "medium",
+          "crAdjustment": 0
+        },
+        "5": {
+          "sizeCategory": "medium",
+          "crAdjustment": 1
+        },
+        "6": {
+          "sizeCategory": "large",
+          "crAdjustment": 1
+        },
+        "10": {
+          "sizeCategory": "large",
+          "crAdjustment": 2
+        }
+      },
+      "tiers": []
+    },
+    "defaultClassLevels": [],
+    "levelAdjustment": 0,
+    "favoredClass": "any",
+    "bonusFeatAtFirstLevel": false,
+    "extraSkillPointsFirstLevel": 0,
+    "extraSkillPointsPerLevel": 0,
+    "energyResistances": {},
+    "immunities": [],
+    "vulnerabilities": [],
+    "conditionalModifiers": [],
+    "traitBundles": [],
+    "weaponFamiliarityIds": [],
+    "automaticLanguages": [],
+    "anatomyBodyPlan": "serpentine",
+    "companionTags": [
+      "animal_companion"
+    ],
+    "naturalWeapons": [
+      {
+        "id": "bite",
+        "name": "Bite",
+        "naturalType": "bite",
+        "isPrimary": true,
+        "count": 1,
+        "damageDice": "1d3",
+        "damageType": "piercing",
+        "critThreatMin": 20,
+        "critMultiplier": 2
+      }
+    ],
+    "defaultEquipment": [],
+    "armorBonus": 0,
+    "shieldBonus": 0,
+    "feats": [
+      "alertness",
+      "toughness"
+    ],
+    "skillRanks": {
+      "balance": 2,
+      "climb": 2,
+      "hide": 4,
+      "listen": 4,
+      "spot": 4,
+      "swim": 2
+    },
+    "hasPounce": false,
+    "singleActionsOnly": false,
+    "cr": 2
+  }
+}

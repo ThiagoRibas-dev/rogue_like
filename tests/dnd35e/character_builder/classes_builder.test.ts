@@ -658,9 +658,9 @@ describe('Phase 23: D&D 3.5e Core 11 Classes, 5 NPC Classes, Prestige Classes, A
     expect(sys).not.toBeNull();
     if (!sys) return;
 
-    // 1. 64 Playable Races (14 base/monster + 3 playable dragons + 47 UA variant races) tagged with isPlayableRace === true, while monstrous races default to false
+    // 1. 66 Playable Races (14 base/monster + 3 playable dragons + 47 UA variant races + lizardfolk & troglodyte) tagged with isPlayableRace === true, while monstrous races default to false
     const playableRaces = Object.values(sys.races).filter((r) => r.isPlayableRace);
-    expect(playableRaces.length).toBe(64);
+    expect(playableRaces.length).toBe(66);
     expect(sys.races['human']?.isPlayableRace).toBe(true);
     expect(sys.races['dwarf']?.isPlayableRace).toBe(true);
     expect(sys.races['tiefling']?.isPlayableRace).toBe(true);

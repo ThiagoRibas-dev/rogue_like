@@ -32,6 +32,7 @@ export interface AttackRollParams {
   readonly forcedConfirmRoll?: number;
   readonly forcedFortificationRoll?: number;
   readonly take10OnAttackRoll?: boolean | undefined;
+  readonly autoHit?: boolean | undefined;
   readonly rerollOnMiss?:
     | {
         readonly bonusDelta?: number | undefined;
@@ -123,11 +124,16 @@ export function resolveAttackRoll(params: AttackRollParams): AttackResolutionRes
   }
 
   const effectiveForcedRoll = params.take10OnAttackRoll === true ? 10 : params.forcedAttackRoll;
-  let atkRoll = rollD20('attack', params.attackBonus, effectiveForcedRoll);
+  let atkRoll =
+    params.autoHit === true
+      ? { naturalRoll: 0, total: params.targetAC, isAutoFailure: false, isAutoSuccess: true }
+      : rollD20('attack', params.attackBonus, effectiveForcedRoll);
   let hit =
-    params.take10OnAttackRoll === true
-      ? atkRoll.total >= params.targetAC
-      : !atkRoll.isAutoFailure && (atkRoll.isAutoSuccess || atkRoll.total >= params.targetAC);
+    params.autoHit === true
+      ? true
+      : params.take10OnAttackRoll === true
+        ? atkRoll.total >= params.targetAC
+        : !atkRoll.isAutoFailure && (atkRoll.isAutoSuccess || atkRoll.total >= params.targetAC);
   let rerolledMiss = false;
   let initialNaturalRoll: number | undefined;
 
@@ -156,6 +162,7 @@ export function resolveAttackRoll(params: AttackRollParams): AttackResolutionRes
   }
 
   let isThreat =
+    params.autoHit !== true &&
     params.take10OnAttackRoll !== true &&
     atkRoll.naturalRoll >= params.critThreatMin &&
     params.targetImmuneToCrits !== true;

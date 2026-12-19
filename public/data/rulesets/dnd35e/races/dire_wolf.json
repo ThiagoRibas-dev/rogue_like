@@ -5,7 +5,7 @@
     "creatureType": "animal",
     "subtypes": [],
     "size": "large",
-    "baseLandSpeedFt": 30,
+    "baseLandSpeedFt": 50,
     "unencumberedSpeedInHeavyArmor": false,
     "abilityAdjustments": {
       "str": 14,
@@ -45,9 +45,7 @@
     "conditionalModifiers": [],
     "traitBundles": [],
     "weaponFamiliarityIds": [],
-    "automaticLanguages": [
-      "common"
-    ],
+    "automaticLanguages": [],
     "naturalWeapons": [
       {
         "id": "bite",
@@ -82,6 +80,15 @@
     },
     "hasPounce": false,
     "singleActionsOnly": false,
-    "cr": 3
+    "cr": 3,
+    "movementModes": {
+      "land": 50
+    },
+    "senses": {
+      "lowLightVision": true,
+      "scentRangeFt": 30
+    },
+    "lowLightVision": true,
+    "stageTableId": "wolf"
   }
 }

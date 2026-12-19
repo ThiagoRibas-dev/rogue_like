@@ -123,6 +123,29 @@ const ITEM_FAMILY_ALIASES: readonly ExplicitAlias[] = [
   { sourceTitle: 'Amulet of Mighty Fists', artifactId: 'amulet_of_mighty_fists_plus3' }
 ];
 
+const MONSTER_ALIASES: readonly ExplicitAlias[] = [
+  { sourceTitle: 'SWARM RAT', artifactId: 'rat_swarm' },
+  { sourceTitle: 'EAGLE GIANT', artifactId: 'giant_eagle' },
+  { sourceTitle: 'GOLEM IRON', artifactId: 'iron_golem' },
+  { sourceTitle: 'GOLEM STONE', artifactId: 'stone_golem' },
+  { sourceTitle: 'GOLEM FLESH', artifactId: 'flesh_golem' },
+  { sourceTitle: 'GOLEM CLAY', artifactId: 'clay_golem' },
+  { sourceTitle: 'DEMON BALOR', artifactId: 'balor' },
+  { sourceTitle: 'DEVIL PIT FIEND', artifactId: 'pit_fiend' },
+  { sourceTitle: 'DEMON MARILITH', artifactId: 'marilith' },
+  { sourceTitle: 'DWARF DUERGAR', artifactId: 'duergar' },
+  { sourceTitle: 'ELF DROW', artifactId: 'drow' },
+  { sourceTitle: 'Drow', artifactId: 'drow' },
+  { sourceTitle: 'GIANT HILL', artifactId: 'hill_giant' },
+  { sourceTitle: 'DEVIL BEARDED BARBAZU', artifactId: 'bearded_devil' },
+  { sourceTitle: 'DEMON VROCK', artifactId: 'vrock' },
+  { sourceTitle: 'DEMON DRETCH', artifactId: 'dretch' },
+  { sourceTitle: 'ARCHON LANTERN', artifactId: 'lantern_archon' },
+  { sourceTitle: 'OOZE GELATINOUS CUBE', artifactId: 'gelatinous_cube' },
+  { sourceTitle: 'Monstrous Spider', artifactId: 'giant_spider' },
+  { sourceTitle: 'Monstrous Scorpion', artifactId: 'monstrous_scorpion' }
+];
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
@@ -281,6 +304,7 @@ function resolveAliasesForDomain(domain: AuditDomainId): readonly ExplicitAlias[
   if (domain === 'spells') return SPELL_ALIASES;
   if (domain === 'psionics') return PSIONIC_ALIASES;
   if (domain === 'races') return RACE_ALIASES;
+  if (domain === 'monsters') return MONSTER_ALIASES;
   if (domain === 'items') return ITEM_FAMILY_ALIASES;
   return [];
 }
@@ -301,7 +325,7 @@ function domainToRegistry(domain: AuditDomainId): string | null {
   if (domain === 'feats') return 'feats';
   if (domain === 'items') return 'items';
   if (domain === 'psionics') return 'psionic_powers';
-  if (domain === 'races') return 'races';
+  if (domain === 'races' || domain === 'monsters') return 'races';
   if (domain === 'rules') return 'skills';
   return null;
 }

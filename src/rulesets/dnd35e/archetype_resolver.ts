@@ -202,6 +202,22 @@ export function hydrateArchetypeData(
   const allStatModifiers = [...providerMods, ...racialMods.statModifiers, ...advancementMods, ...classAndDomainMods];
   const subtypesDict = systemContent?.['subtypes'] as Record<string, DnD35SubtypeDefinition> | undefined;
   const incomingDamageMultipliers = collectRaceIncomingDamageMultipliers(raceDef, subtypes, subtypesDict);
+  const subtypeImmunities: string[] = [];
+  const subtypeVulnerabilities: string[] = [];
+  if (subtypesDict) {
+    for (const subId of subtypes) {
+      const subDef = subtypesDict[subId];
+      if (!subDef) continue;
+      subtypeImmunities.push(...(subDef.immunities ?? []));
+      subtypeVulnerabilities.push(...(subDef.vulnerabilities ?? []));
+      for (const tb of subDef.traitBundles ?? []) {
+        subtypeImmunities.push(...(tb.immunities ?? []));
+        subtypeVulnerabilities.push(...(tb.vulnerabilities ?? []));
+      }
+    }
+  }
+  const mergedImmunities = Array.from(new Set([...(archetype.immunities ?? []), ...subtypeImmunities]));
+  const mergedVulnerabilities = Array.from(new Set([...(archetype.vulnerabilities ?? []), ...subtypeVulnerabilities]));
   const autoLangs = raceDef ? resolveRaceAutomaticLanguages(raceDef, creatureTypeDef) : undefined;
 
   return {
@@ -220,8 +236,8 @@ export function hydrateArchetypeData(
     naturalArmorBonus: archetype.naturalArmorBonus,
     ...(normalizedDr !== undefined ? { damageReduction: normalizedDr } : {}),
     energyResistance: archetype.energyResistance,
-    immunities: archetype.immunities,
-    vulnerabilities: archetype.vulnerabilities,
+    immunities: mergedImmunities,
+    vulnerabilities: mergedVulnerabilities,
     ...(incomingDamageMultipliers.length > 0 ? { incomingDamageMultipliers } : {}),
     ...(archetype.spellResistance !== undefined ? { spellResistance: archetype.spellResistance } : {}),
     ...(spellLikeAbilities !== undefined ? { spellLikeAbilities } : {}),

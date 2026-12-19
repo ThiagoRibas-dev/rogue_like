@@ -1,0 +1,26 @@
+{
+  "fresh_milk": {
+    "id": "fresh_milk",
+    "name": "Pail of Fresh Milk",
+    "unidentifiedName": "Milk",
+    "description": "Rich dairy milk collected from a well-fed homestead cow or goat.",
+    "glyph": "!",
+    "fg": "#f8fafc",
+    "bg": "transparent",
+    "category": "consumable",
+    "weight": 1,
+    "baseValue": 24,
+    "currencyUnit": "cp",
+    "tags": [
+      "produce",
+      "food",
+      "dairy",
+      "haulable"
+    ],
+    "consumable": {
+      "effectId": "food_ration",
+      "charges": 1
+    },
+    "spriteId": "item_red_potion"
+  }
+}

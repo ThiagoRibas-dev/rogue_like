@@ -3,6 +3,7 @@ import { addComponent, getComponent } from '../../../core/ecs/ecs_core.ts';
 import { resolveEntityDisplayName } from '../../../core/ecs/ecs_display.ts';
 import { canAttackHarmTarget } from '../../../systems/combat/friendly_fire.ts';
 import { addMessage, MessageLogCategory } from '../../../systems/message.system.ts';
+import { applyStatusEffect } from '../../../systems/status/status_apply.ts';
 import {
   ComponentType,
   type DamageComponent,
@@ -25,7 +26,12 @@ import {
 import { isActorDusted } from '../spatial/stealth_resolver.ts';
 import { getDnD35EntityData, resolveDnD35eRulesetOptions, setDnD35EntityData } from '../srd_registry.ts';
 import { DND35E_TRAIT_TAG } from '../constants/protocol_keys.constants.ts';
-import type { DnD35DamageType, DnD35EntityData, OnHitRiderDescriptor } from '../types/dnd35e.types.ts';
+import type {
+  DnD35ConditionId,
+  DnD35DamageType,
+  DnD35EntityData,
+  OnHitRiderDescriptor
+} from '../types/dnd35e.types.ts';
 import { evaluateDnD35eEntityDAG, type DnD35EntityDAGResult } from '../cartridge/dnd35e_dag_adapter.ts';
 import { resolveAttackRoll } from './attack_roll.ts';
 import type { DnD35ResolvedStrikeProfile } from './attack_routine.ts';
@@ -326,6 +332,7 @@ export function resolveNaturalWeaponOnHitRiders(params: {
     const isImmune =
       defenderData.immunities.includes(rider.type) ||
       defenderData.immunities.includes(rider.riderId) ||
+      (rider.appliedConditionId !== undefined && defenderData.immunities.includes(rider.appliedConditionId)) ||
       (rider.saveType === 'fort' && defenderConNull);
     if (isImmune) {
       runningState = addMessage(
@@ -375,16 +382,35 @@ export function resolveNaturalWeaponOnHitRiders(params: {
         negativeLevels: (curDefData.negativeLevels ?? 0) + 1
       });
     } else if (
+      rider.appliedConditionId !== undefined ||
       rider.type === 'paralysis' ||
       rider.type === 'poison' ||
       rider.type === 'disease' ||
-      rider.type === 'curse'
+      rider.type === 'curse' ||
+      rider.type === 'condition'
     ) {
-      const nextCondition = rider.type === 'paralysis' ? 'paralyzed' : 'sickened';
+      const nextCondition: DnD35ConditionId =
+        rider.appliedConditionId ?? (rider.type === 'paralysis' ? 'paralyzed' : 'sickened');
       runningState = setDnD35EntityData(runningState, params.defenderId, {
         ...curDefData,
         conditions: applyConditionWithEscalation(curDefData.conditions, nextCondition)
       });
+      if (rider.durationRounds !== undefined) {
+        runningState = applyStatusEffect(
+          runningState,
+          params.defenderId,
+          `on_hit_rider:${rider.riderId}:${nextCondition}`,
+          rider.durationRounds,
+          undefined,
+          undefined,
+          {
+            displayName: rider.initialEffectDescription,
+            linkedConditionId: nextCondition,
+            replaceExisting: true,
+            polarity: 'debuff'
+          }
+        );
+      }
     }
   }
 

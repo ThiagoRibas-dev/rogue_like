@@ -38,6 +38,15 @@ export interface ExtractedSourceEntry {
 const EXCLUDED_SOURCE_DIRECTORIES = new Set(['sources', '_class_lists', '_source']);
 const EXCLUDED_READMES = new Set(['README.md']);
 
+const MONSTER_STATBLOCK_FIELDS: readonly { readonly label: string; readonly pattern: RegExp }[] = [
+  { label: 'Hit Dice:', pattern: /(?:\*\*)?Hit Dice(?:\*\*)?:/im },
+  { label: 'Armor Class:', pattern: /(?:\*\*)?Armor Class(?:\*\*)?:/im },
+  { label: 'Attack:', pattern: /(?:\*\*)?(?:Full )?Attack(?:\*\*)?:/im },
+  { label: 'Saves:', pattern: /(?:\*\*)?Saves(?:\*\*)?:/im },
+  { label: 'Abilities:', pattern: /(?:\*\*)?Abilities(?:\*\*)?:/im },
+  { label: 'Challenge Rating:', pattern: /(?:\*\*)?Challenge Rating(?:\*\*)?:/im }
+];
+
 const DOMAIN_SOURCES: readonly DomainSourceDefinition[] = [
   {
     id: 'classes',
@@ -327,11 +336,22 @@ function classifyBaseDocumentQuality(
       for (const field of missingFields) limitations.push(`Canonical psionic metadata field missing: ${field}`);
       return { quality: missingFields.length === 0 ? 'complete' : 'partial', limitations };
     }
-    case 'monsters':
+    case 'monsters': {
+      const missingFields = MONSTER_STATBLOCK_FIELDS.filter(({ pattern }) => !pattern.test(text)).map(
+        ({ label }) => label
+      );
+      if (missingFields.length === 0) {
+        return { quality: 'complete', limitations };
+      }
+      if (missingFields.length <= 3) {
+        limitations.push(`Partial SRD stat block; missing core field(s): ${missingFields.join(', ')}.`);
+        return { quality: 'partial', limitations };
+      }
       limitations.push(
         'Sparse extracted stat-block stub; complete ability scores, attacks, saves, skills, feats, and special qualities are unavailable.'
       );
       return { quality: 'stub', limitations };
+    }
     case 'races':
       limitations.push(
         'Race is named in an aggregate index; its linked legacy race description is not present in this canonical compendium file.'
@@ -440,11 +460,17 @@ function extractPsionicEntries(documents: readonly SourceDocument[]): readonly E
 }
 
 function extractMonsterEntries(documents: readonly SourceDocument[]): readonly ExtractedSourceEntry[] {
-  return documents.map((document) =>
-    makeExtractedEntry(document, document.heading, [], parseSourceQualifier(document, document.heading), 'stub', [
-      'Sparse extracted stat-block stub; complete ability scores, attacks, saves, skills, feats, and special qualities are unavailable.'
-    ])
-  );
+  return documents.map((document) => {
+    const classification = classifyBaseDocumentQuality('monsters', document);
+    return makeExtractedEntry(
+      document,
+      document.heading,
+      [],
+      parseSourceQualifier(document, document.heading),
+      classification.quality,
+      classification.limitations
+    );
+  });
 }
 
 function extractRaceEntries(documents: readonly SourceDocument[]): readonly ExtractedSourceEntry[] {

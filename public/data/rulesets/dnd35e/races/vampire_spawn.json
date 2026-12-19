@@ -1,0 +1,138 @@
+{
+  "vampire_spawn": {
+    "id": "vampire_spawn",
+    "name": "Vampire Spawn",
+    "sourceOrigin": "srd",
+    "isPlayableRace": false,
+    "creatureType": "undead",
+    "subtypes": [],
+    "size": "medium",
+    "baseLandSpeedFt": 30,
+    "movementModes": {
+      "land": 30
+    },
+    "unencumberedSpeedInHeavyArmor": false,
+    "abilityAdjustments": {
+      "str": 6,
+      "dex": 4,
+      "con": null,
+      "int": 2,
+      "wis": 2,
+      "cha": 4
+    },
+    "defaultAbilityScores": {
+      "str": 16,
+      "dex": 14,
+      "con": null,
+      "int": 13,
+      "wis": 13,
+      "cha": 14
+    },
+    "senses": {
+      "darkvisionRangeFt": 60
+    },
+    "darkvisionFt": 60,
+    "naturalArmorBonus": 3,
+    "rhdProgression": {
+      "baseHdCount": 4,
+      "saveCurveOverrides": {
+        "fortCurve": "poor",
+        "refCurve": "poor",
+        "willCurve": "good"
+      },
+      "tiers": []
+    },
+    "defaultClassLevels": [],
+    "levelAdjustment": 0,
+    "favoredClass": "any",
+    "bonusFeatAtFirstLevel": false,
+    "extraSkillPointsFirstLevel": 0,
+    "extraSkillPointsPerLevel": 0,
+    "damageReduction": {
+      "amount": 5,
+      "bypassTags": [
+        "silver"
+      ]
+    },
+    "energyResistances": {
+      "cold": 10,
+      "electricity": 10
+    },
+    "immunities": [],
+    "vulnerabilities": [],
+    "conditionalModifiers": [],
+    "traitBundles": [
+      {
+        "bundleId": "vampire_spawn_fast_healing",
+        "name": "Fast Healing 2",
+        "category": "ex",
+        "usageMode": "passive",
+        "modifiers": [
+          {
+            "id": "vampire_spawn_fh",
+            "target": "natural_healing_per_round",
+            "value": 2,
+            "type": "base"
+          }
+        ],
+        "ruleOverrides": [],
+        "grantedTags": [],
+        "grantedFeats": [],
+        "virtualFeatGrants": [],
+        "classSkillsAdded": [],
+        "immunities": [],
+        "vulnerabilities": [],
+        "energyResistances": {},
+        "activatedAbilities": []
+      }
+    ],
+    "weaponFamiliarityIds": [],
+    "automaticLanguages": [
+      "common"
+    ],
+    "naturalWeapons": [
+      {
+        "id": "slam",
+        "name": "Slam",
+        "naturalType": "slam",
+        "isPrimary": true,
+        "count": 1,
+        "damageDice": "1d6",
+        "damageType": "bludgeoning",
+        "critThreatMin": 20,
+        "critMultiplier": 2,
+        "riders": [
+          {
+            "riderId": "vampire_spawn_energy_drain",
+            "type": "energy_drain",
+            "delivery": "injury",
+            "saveType": "fort",
+            "dc": 14,
+            "initialEffectDescription": "Energy Drain (1 negative level)"
+          }
+        ]
+      }
+    ],
+    "defaultEquipment": [],
+    "armorBonus": 0,
+    "shieldBonus": 0,
+    "feats": [
+      "improved_initiative",
+      "lightning_reflexes"
+    ],
+    "skillRanks": {
+      "bluff": 6,
+      "climb": 5,
+      "diplomacy": 2,
+      "hide": 6,
+      "listen": 7,
+      "move_silently": 6,
+      "search": 6,
+      "sense_motive": 6,
+      "spot": 7
+    },
+    "hasPounce": false,
+    "singleActionsOnly": false,
+    "cr": 4
+  }
+}

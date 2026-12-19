@@ -23,7 +23,7 @@ import {
 import type { EntityId, GameState } from '../../../types/game-state.types.ts';
 import { processDnD35eDamage } from '../cartridge/dnd35e_damage_processor.ts';
 import { evaluateDnD35eEntityDAG } from '../cartridge/dnd35e_dag_adapter.ts';
-import { DND35E_BREATH_KEY, DND35E_FEATURE_TAG } from '../constants/protocol_keys.constants.ts';
+import { DND35E_BREATH_KEY, DND35E_DELIVERY_TAG, DND35E_FEATURE_TAG } from '../constants/protocol_keys.constants.ts';
 import { resolveEffectiveItemDefinition } from '../equipment/item_inheritance.ts';
 import {
   BREATH_WEAPON_POOL_PREFIX,
@@ -508,7 +508,7 @@ export function executeDragonBreathWeaponMode(
           .map((dType, idx) => ({
             amount: perType + (idx === 0 ? remainder : 0),
             sourceEntityId: actorId,
-            tags: ['breath_weapon', `breath:${mode.modeId}`, dType]
+            tags: ['breath_weapon', `breath:${mode.modeId}`, DND35E_DELIVERY_TAG.Area, dType]
           }))
           .filter((inst) => inst.amount > 0);
         nextState = addComponent(nextState, tid, {

@@ -1,0 +1,56 @@
+{
+  "swarm": {
+    "subtypeId": "swarm",
+    "name": "Swarm Subtype",
+    "description": "A collection of Fine, Diminutive, or Tiny creatures that acts as a single creature. Immune to critical hits, flanking, trip, bull rush, grapple, and single-target spells; takes 50% more damage from spells or effects that affect an area.",
+    "immunities": [],
+    "vulnerabilities": [],
+    "incomingDamageMultipliers": [
+      {
+        "effectTagsAny": [
+          "delivery:area",
+          "splash"
+        ],
+        "multiplier": 1.5
+      }
+    ],
+    "grantedTags": [
+      "subtype:swarm"
+    ],
+    "modifiers": [],
+    "ruleOverrides": [],
+    "traitBundles": [
+      {
+        "bundleId": "subtype_swarm_traits",
+        "name": "Swarm Subtype Traits",
+        "category": "ex",
+        "usageMode": "passive",
+        "modifiers": [],
+        "ruleOverrides": [
+          {
+            "id": "swarm_immune_single_target_spells",
+            "ruleKey": "immune_to_single_target_spells",
+            "value": true,
+            "priority": 20
+          }
+        ],
+        "grantedTags": [
+          "subtype:swarm"
+        ],
+        "grantedFeats": [],
+        "virtualFeatGrants": [],
+        "classSkillsAdded": [],
+        "immunities": [
+          "critical_hits",
+          "flanking",
+          "trip",
+          "bull_rush",
+          "grapple"
+        ],
+        "vulnerabilities": [],
+        "energyResistances": {},
+        "activatedAbilities": []
+      }
+    ]
+  }
+}

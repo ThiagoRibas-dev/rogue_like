@@ -1,0 +1,87 @@
+{
+  "mule": {
+    "id": "mule",
+    "name": "Mule",
+    "sourceOrigin": "srd",
+    "isPlayableRace": false,
+    "creatureType": "animal",
+    "subtypes": [],
+    "size": "large",
+    "baseLandSpeedFt": 30,
+    "movementModes": {
+      "land": 30
+    },
+    "unencumberedSpeedInHeavyArmor": false,
+    "abilityAdjustments": {
+      "str": 6,
+      "dex": 2,
+      "con": 6,
+      "int": -8,
+      "wis": 0,
+      "cha": -4
+    },
+    "defaultAbilityScores": {
+      "str": 16,
+      "dex": 13,
+      "con": 17,
+      "int": 2,
+      "wis": 11,
+      "cha": 6
+    },
+    "senses": {
+      "lowLightVision": true,
+      "scentRangeFt": 30
+    },
+    "lowLightVision": true,
+    "naturalArmorBonus": 3,
+    "rhdProgression": {
+      "baseHdCount": 3,
+      "tiers": []
+    },
+    "defaultClassLevels": [],
+    "levelAdjustment": 0,
+    "favoredClass": "any",
+    "bonusFeatAtFirstLevel": false,
+    "extraSkillPointsFirstLevel": 0,
+    "extraSkillPointsPerLevel": 0,
+    "energyResistances": {},
+    "immunities": [],
+    "vulnerabilities": [],
+    "conditionalModifiers": [],
+    "traitBundles": [],
+    "weaponFamiliarityIds": [],
+    "automaticLanguages": [],
+    "stageTableId": "horse",
+    "anatomyBodyPlan": "quadruped",
+    "companionTags": [
+      "mount"
+    ],
+    "naturalWeapons": [
+      {
+        "id": "hoof",
+        "name": "Hoof",
+        "naturalType": "hoof",
+        "isPrimary": true,
+        "count": 2,
+        "damageDice": "1d4",
+        "damageType": "bludgeoning",
+        "critThreatMin": 20,
+        "critMultiplier": 2
+      }
+    ],
+    "defaultEquipment": [],
+    "armorBonus": 0,
+    "shieldBonus": 0,
+    "feats": [
+      "alertness",
+      "endurance"
+    ],
+    "skillRanks": {
+      "listen": 4,
+      "spot": 4
+    },
+    "hasPounce": false,
+    "singleActionsOnly": false,
+    "cr": 1
+  }
+}

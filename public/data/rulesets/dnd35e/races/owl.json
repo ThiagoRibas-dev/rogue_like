@@ -69,6 +69,17 @@
         "critThreatMin": 20,
         "critMultiplier": 2
       }
-    ]
+    ],
+    "automaticLanguages": [],
+    "cr": 0.25,
+    "movementModes": {
+      "land": 10,
+      "fly": 40,
+      "maneuverability": "average"
+    },
+    "senses": {
+      "lowLightVision": true
+    },
+    "lowLightVision": true
   }
 }

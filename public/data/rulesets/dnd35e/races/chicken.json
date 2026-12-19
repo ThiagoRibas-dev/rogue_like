@@ -1,0 +1,106 @@
+{
+  "chicken": {
+    "id": "chicken",
+    "name": "Chicken",
+    "sourceOrigin": "non_srd",
+    "isPlayableRace": false,
+    "creatureType": "animal",
+    "subtypes": [],
+    "size": "tiny",
+    "baseLandSpeedFt": 20,
+    "movementModes": {
+      "land": 20,
+      "fly": 10,
+      "maneuverability": "clumsy"
+    },
+    "unencumberedSpeedInHeavyArmor": false,
+    "abilityAdjustments": {
+      "str": -8,
+      "dex": 4,
+      "con": 0,
+      "int": -10,
+      "wis": 0,
+      "cha": -6
+    },
+    "defaultAbilityScores": {
+      "str": 3,
+      "dex": 14,
+      "con": 10,
+      "int": 1,
+      "wis": 10,
+      "cha": 4
+    },
+    "senses": {
+      "lowLightVision": true
+    },
+    "lowLightVision": true,
+    "naturalArmorBonus": 0,
+    "rhdProgression": {
+      "baseHdCount": 1,
+      "tiers": []
+    },
+    "defaultClassLevels": [],
+    "levelAdjustment": 0,
+    "favoredClass": "any",
+    "bonusFeatAtFirstLevel": false,
+    "extraSkillPointsFirstLevel": 0,
+    "extraSkillPointsPerLevel": 0,
+    "energyResistances": {},
+    "immunities": [],
+    "vulnerabilities": [],
+    "conditionalModifiers": [],
+    "traitBundles": [],
+    "weaponFamiliarityIds": [],
+    "automaticLanguages": [],
+    "stageTableId": "poultry",
+    "defaultHusbandryProfile": {
+      "speciesTag": "species:poultry",
+      "feedTags": [
+        "feed:livestock",
+        "grain"
+      ],
+      "feedIntervalTurns": 240,
+      "forageConsumptionPerDay": 2,
+      "yields": [
+        {
+          "verb": "collect_egg",
+          "itemId": "barn_egg",
+          "intervalTurns": 240,
+          "baseCount": 2,
+          "requiresFed": true,
+          "requiredSelfTagsAll": [
+            "gender:female",
+            "lifecycle:adult"
+          ]
+        }
+      ]
+    },
+    "anatomyBodyPlan": "avian",
+    "naturalWeapons": [
+      {
+        "id": "bite",
+        "name": "Peck",
+        "naturalType": "bite",
+        "isPrimary": true,
+        "count": 1,
+        "damageDice": "1d2",
+        "damageType": "piercing",
+        "critThreatMin": 20,
+        "critMultiplier": 2
+      }
+    ],
+    "defaultEquipment": [],
+    "armorBonus": 0,
+    "shieldBonus": 0,
+    "feats": [
+      "alertness"
+    ],
+    "skillRanks": {
+      "listen": 2,
+      "spot": 2
+    },
+    "hasPounce": false,
+    "singleActionsOnly": false,
+    "cr": 0.125
+  }
+}

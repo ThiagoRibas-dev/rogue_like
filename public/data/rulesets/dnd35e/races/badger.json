@@ -61,6 +61,21 @@
         "critThreatMin": 20,
         "critMultiplier": 2
       }
+    ],
+    "movementModes": {
+      "land": 30,
+      "burrow": 10
+    },
+    "cr": 0.5,
+    "senses": {
+      "lowLightVision": true,
+      "scentRangeFt": 30
+    },
+    "lowLightVision": true,
+    "automaticLanguages": [],
+    "feats": [
+      "track",
+      "weapon_finesse"
     ]
   }
 }

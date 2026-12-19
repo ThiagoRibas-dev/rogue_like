@@ -5,7 +5,7 @@
     "creatureType": "vermin",
     "subtypes": [],
     "size": "medium",
-    "baseLandSpeedFt": 30,
+    "baseLandSpeedFt": 40,
     "unencumberedSpeedInHeavyArmor": false,
     "abilityAdjustments": {
       "str": -2,
@@ -47,9 +47,7 @@
     "conditionalModifiers": [],
     "traitBundles": [],
     "weaponFamiliarityIds": [],
-    "automaticLanguages": [
-      "common"
-    ],
+    "automaticLanguages": [],
     "naturalWeapons": [
       {
         "id": "bite",
@@ -94,10 +92,27 @@
     "hasPounce": false,
     "singleActionsOnly": false,
     "footprintsBySize": {
-      "large": { "width": 1, "height": 2 },
-      "huge": { "width": 1, "height": 3 },
-      "gargantuan": { "width": 1, "height": 4 }
+      "large": {
+        "width": 1,
+        "height": 2
+      },
+      "huge": {
+        "width": 1,
+        "height": 3
+      },
+      "gargantuan": {
+        "width": 1,
+        "height": 4
+      }
     },
-    "cr": 0.5
+    "cr": 0.5,
+    "movementModes": {
+      "land": 40,
+      "climb": 40
+    },
+    "senses": {
+      "darkvisionRangeFt": 60
+    },
+    "darkvisionFt": 60
   }
 }

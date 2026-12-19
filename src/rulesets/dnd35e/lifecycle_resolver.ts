@@ -33,6 +33,7 @@ import {
 } from '../../types/components.types.ts';
 import type { EntityId, GameState } from '../../types/game-state.types.ts';
 import type { LifeStageTable, SpeciesCompatibilityRule } from '../../types/lifecycle.types.ts';
+import type { HusbandryProfile } from '../../types/campaign/settlement.ts';
 import type {
   DemographicProfileDefinition,
   SettlementCategoryDefinition
@@ -182,6 +183,37 @@ export function hasDnD35eActiveRuleOverride(state: Readonly<GameState>, entityId
  */
 export function resolveDnD35eActorEffectiveTags(state: Readonly<GameState>, entityId: EntityId): ReadonlyArray<string> {
   return evaluateDnD35eEntityDAG(state as GameState, entityId)?.selfTags ?? [];
+}
+
+/**
+ * Resolves a race-hydrated D&D 3.5e actor's default `HusbandryProfile` from its `raceId`
+ * (`races/<id>.json#defaultHusbandryProfile`) when its `EntityTemplate` omits an explicit override.
+ *
+ * @param state Current readonly GameState.
+ * @param entityId Actor EntityId.
+ * @returns Default `HusbandryProfile` or `undefined`.
+ */
+export function resolveDnD35eActorHusbandryProfile(
+  state: Readonly<GameState>,
+  entityId: EntityId
+): HusbandryProfile | undefined {
+  let raceId: string | undefined;
+  if (hasExplicitDnD35EntityData(state, entityId)) {
+    const rawRaceId = getDnD35EntityData(state, entityId).raceId;
+    if (rawRaceId && rawRaceId.trim().length > 0) {
+      raceId = rawRaceId;
+    }
+  }
+  if (!raceId) {
+    const tplComp = getComponent(state, entityId, ComponentType.Template) as TemplateComponent | undefined;
+    const tplRulesetData = tplComp ? state.campaign.entities[tplComp.templateId]?.rulesetData : undefined;
+    const tplRaceId = tplRulesetData?.['raceId'];
+    if (typeof tplRaceId === 'string' && tplRaceId.trim().length > 0) {
+      raceId = tplRaceId;
+    }
+  }
+  if (!raceId) return undefined;
+  return getDnD35Race(state.campaign.systemContent, raceId)?.defaultHusbandryProfile;
 }
 
 function resolveActorDnD35eSpeciesKey(state: Readonly<GameState>, entityId: EntityId): string {

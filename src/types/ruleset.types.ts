@@ -2,6 +2,7 @@ import { z } from 'zod';
 import type { FriendlyFirePolicy } from '../constants/friendly_fire.constants.ts';
 import type { Verb } from '../constants/verbs.constants.ts';
 import type { CampaignData, CurrencyConfig, StatusEffectDefinition, WorldClockConfig } from './campaign.types.ts';
+import type { HusbandryProfile } from './campaign/settlement.ts';
 import type { DemographicProfileDefinition, SettlementCategoryDefinition } from './campaign/settlement_demographics.ts';
 import type { DeityDefinition, SocialActionDefinition } from './campaign/social.ts';
 import type { SettlementRoleDefinition } from './campaign/vocabularies.ts';
@@ -1162,6 +1163,12 @@ export interface RulesetContract {
    * Optional hook providing ruleset-specific settlement civic role definitions (`M219`).
    */
   getSettlementRoleDefinitions?(campaign: Readonly<CampaignData>): Readonly<Record<string, SettlementRoleDefinition>>;
+
+  /**
+   * Optional hook resolving a cartridge-backed default `HusbandryProfile` (e.g. from an actor's race)
+   * when its `EntityTemplate` omits an explicit `husbandryProfile`.
+   */
+  resolveActorHusbandryProfile?(state: Readonly<GameState>, entityId: EntityId): HusbandryProfile | undefined;
 }
 
 /** Input payload passed to `RulesetContract.resolveActorControlContest` (`M219`). */

@@ -47,9 +47,7 @@
     "conditionalModifiers": [],
     "traitBundles": [],
     "weaponFamiliarityIds": [],
-    "automaticLanguages": [
-      "common"
-    ],
+    "automaticLanguages": [],
     "naturalWeapons": [
       {
         "id": "bite",
@@ -93,6 +91,14 @@
     },
     "hasPounce": false,
     "singleActionsOnly": false,
-    "cr": 1
+    "cr": 1,
+    "movementModes": {
+      "land": 30,
+      "climb": 20
+    },
+    "senses": {
+      "darkvisionRangeFt": 60
+    },
+    "darkvisionFt": 60
   }
 }

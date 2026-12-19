@@ -1,0 +1,104 @@
+{
+  "sheep": {
+    "id": "sheep",
+    "name": "Sheep",
+    "sourceOrigin": "non_srd",
+    "isPlayableRace": false,
+    "creatureType": "animal",
+    "subtypes": [],
+    "size": "medium",
+    "baseLandSpeedFt": 30,
+    "movementModes": {
+      "land": 30
+    },
+    "unencumberedSpeedInHeavyArmor": false,
+    "abilityAdjustments": {
+      "str": 0,
+      "dex": 2,
+      "con": 2,
+      "int": -8,
+      "wis": 0,
+      "cha": -6
+    },
+    "defaultAbilityScores": {
+      "str": 10,
+      "dex": 12,
+      "con": 12,
+      "int": 2,
+      "wis": 11,
+      "cha": 4
+    },
+    "senses": {
+      "lowLightVision": true,
+      "scentRangeFt": 30
+    },
+    "lowLightVision": true,
+    "naturalArmorBonus": 0,
+    "rhdProgression": {
+      "baseHdCount": 1,
+      "tiers": []
+    },
+    "defaultClassLevels": [],
+    "levelAdjustment": 0,
+    "favoredClass": "any",
+    "bonusFeatAtFirstLevel": false,
+    "extraSkillPointsFirstLevel": 0,
+    "extraSkillPointsPerLevel": 0,
+    "energyResistances": {},
+    "immunities": [],
+    "vulnerabilities": [],
+    "conditionalModifiers": [],
+    "traitBundles": [],
+    "weaponFamiliarityIds": [],
+    "automaticLanguages": [],
+    "stageTableId": "ovine",
+    "defaultHusbandryProfile": {
+      "speciesTag": "species:ovine",
+      "feedTags": [
+        "feed:livestock",
+        "grain"
+      ],
+      "feedIntervalTurns": 300,
+      "forageConsumptionPerDay": 5,
+      "yields": [
+        {
+          "verb": "shear",
+          "itemId": "raw_wool",
+          "intervalTurns": 720,
+          "baseCount": 2,
+          "requiresFed": true,
+          "requiredSelfTagsAll": [
+            "lifecycle:adult"
+          ]
+        }
+      ]
+    },
+    "anatomyBodyPlan": "quadruped",
+    "naturalWeapons": [
+      {
+        "id": "slam",
+        "name": "Headbutt",
+        "naturalType": "slam",
+        "isPrimary": true,
+        "count": 1,
+        "damageDice": "1d3",
+        "damageType": "bludgeoning",
+        "critThreatMin": 20,
+        "critMultiplier": 2
+      }
+    ],
+    "defaultEquipment": [],
+    "armorBonus": 0,
+    "shieldBonus": 0,
+    "feats": [
+      "alertness"
+    ],
+    "skillRanks": {
+      "listen": 2,
+      "spot": 2
+    },
+    "hasPounce": false,
+    "singleActionsOnly": false,
+    "cr": 0.25
+  }
+}

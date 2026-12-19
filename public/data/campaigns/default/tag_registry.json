@@ -374,6 +374,21 @@
     "color": "#e2e8f0",
     "description": "Sheep and wool-bearing ovine livestock species."
   },
+  "species:caprine": {
+    "category": "entity",
+    "color": "#cbd5e1",
+    "description": "Goat and caprine livestock species."
+  },
+  "species:porcine": {
+    "category": "entity",
+    "color": "#fda4af",
+    "description": "Pig and porcine livestock species."
+  },
+  "species:equine": {
+    "category": "entity",
+    "color": "#b45309",
+    "description": "Horse, pony, mule, and donkey equine livestock species."
+  },
   "species:poultry": {
     "category": "entity",
     "color": "#fde047",

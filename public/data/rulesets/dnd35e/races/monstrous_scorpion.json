@@ -1,0 +1,123 @@
+{
+  "monstrous_scorpion": {
+    "id": "monstrous_scorpion",
+    "name": "Monstrous Scorpion (Medium)",
+    "sourceOrigin": "srd",
+    "isPlayableRace": false,
+    "creatureType": "vermin",
+    "subtypes": [],
+    "size": "medium",
+    "baseLandSpeedFt": 40,
+    "movementModes": {
+      "land": 40
+    },
+    "unencumberedSpeedInHeavyArmor": false,
+    "abilityAdjustments": {
+      "str": 2,
+      "dex": 0,
+      "con": 4,
+      "int": null,
+      "wis": 0,
+      "cha": -8
+    },
+    "defaultAbilityScores": {
+      "str": 13,
+      "dex": 10,
+      "con": 14,
+      "int": null,
+      "wis": 10,
+      "cha": 2
+    },
+    "senses": {
+      "darkvisionRangeFt": 60,
+      "tremorsenseRangeFt": 60
+    },
+    "darkvisionFt": 60,
+    "naturalArmorBonus": 4,
+    "rhdProgression": {
+      "baseHdCount": 2,
+      "advancementByHd": {
+        "3": {
+          "sizeCategory": "medium",
+          "crAdjustment": 0
+        },
+        "4": {
+          "sizeCategory": "medium",
+          "crAdjustment": 1
+        },
+        "5": {
+          "sizeCategory": "large",
+          "crAdjustment": 2
+        },
+        "8": {
+          "sizeCategory": "large",
+          "crAdjustment": 3
+        }
+      },
+      "tiers": []
+    },
+    "defaultClassLevels": [],
+    "levelAdjustment": 0,
+    "favoredClass": "any",
+    "bonusFeatAtFirstLevel": false,
+    "extraSkillPointsFirstLevel": 0,
+    "extraSkillPointsPerLevel": 0,
+    "energyResistances": {},
+    "immunities": [],
+    "vulnerabilities": [],
+    "conditionalModifiers": [],
+    "traitBundles": [],
+    "weaponFamiliarityIds": [],
+    "automaticLanguages": [],
+    "naturalWeapons": [
+      {
+        "id": "claw",
+        "name": "Claw",
+        "naturalType": "claw",
+        "isPrimary": true,
+        "count": 2,
+        "damageDice": "1d4",
+        "damageType": "bludgeoning",
+        "critThreatMin": 20,
+        "critMultiplier": 2
+      },
+      {
+        "id": "sting",
+        "name": "Sting",
+        "naturalType": "sting",
+        "isPrimary": false,
+        "count": 1,
+        "damageDice": "1d4",
+        "damageType": "piercing",
+        "critThreatMin": 20,
+        "critMultiplier": 2,
+        "riders": [
+          {
+            "riderId": "scorpion_poison",
+            "type": "poison",
+            "delivery": "injury",
+            "saveType": "fort",
+            "dc": 12,
+            "initialEffectDescription": "1d3 Con damage",
+            "secondaryEffectDescription": "1d3 Con damage",
+            "abilityDamageStat": "con",
+            "initialDamageDice": "1d3",
+            "secondaryDamageDice": "1d3"
+          }
+        ]
+      }
+    ],
+    "defaultEquipment": [],
+    "armorBonus": 0,
+    "shieldBonus": 0,
+    "feats": [],
+    "skillRanks": {
+      "climb": 4,
+      "hide": 4,
+      "spot": 4
+    },
+    "hasPounce": false,
+    "singleActionsOnly": false,
+    "cr": 1
+  }
+}

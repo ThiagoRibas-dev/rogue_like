@@ -1,0 +1,25 @@
+{
+  "barn_egg": {
+    "id": "barn_egg",
+    "name": "Fresh Barn Egg",
+    "unidentifiedName": "Egg",
+    "description": "A speckled farm egg gathered from the coop.",
+    "glyph": "o",
+    "fg": "#fef3c7",
+    "bg": "transparent",
+    "category": "consumable",
+    "weight": 0.3,
+    "baseValue": 14,
+    "currencyUnit": "cp",
+    "tags": [
+      "produce",
+      "food",
+      "haulable"
+    ],
+    "consumable": {
+      "effectId": "food_ration",
+      "charges": 1
+    },
+    "spriteId": "item_apple"
+  }
+}

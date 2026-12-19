@@ -101,7 +101,13 @@ export function mitigateIncomingDamage(options: {
   readonly immunities?: ReadonlyArray<string>;
   readonly vulnerabilities?: ReadonlyArray<string>;
   readonly incomingDamageMultipliers?:
-    ReadonlyArray<{ readonly effectTagsAny: ReadonlyArray<string>; readonly multiplier: number }> | undefined;
+    | ReadonlyArray<{
+        readonly effectTagsAny: ReadonlyArray<string>;
+        readonly effectTagsAll?: ReadonlyArray<string> | undefined;
+        readonly effectTagsNone?: ReadonlyArray<string> | undefined;
+        readonly multiplier: number;
+      }>
+    | undefined;
   readonly objectHardness?: number;
 }): {
   readonly finalDamage: number;
@@ -144,24 +150,34 @@ export function mitigateIncomingDamage(options: {
   if (options.vulnerabilities?.includes(options.damageType) === true) {
     workingDamage = dndFloor(workingDamage * VULNERABILITY_MULTIPLIER);
   }
+  const isPhysical = PHYSICAL_DAMAGE_TYPES.includes(options.damageType);
+  const effectiveAttackTags = new Set<string>([
+    ...options.attackBypassTags,
+    options.damageType,
+    ...(isPhysical ? ['physical'] : [])
+  ]);
   for (const multRule of options.incomingDamageMultipliers ?? []) {
-    if (multRule.effectTagsAny.some((tag) => options.attackBypassTags.includes(tag))) {
-      workingDamage = dndFloor(workingDamage * multRule.multiplier);
-      if (workingDamage <= 0) {
-        return {
-          finalDamage: 0,
-          drAbsorbed: 0,
-          resistanceAbsorbed: options.rawDamage,
-          absorptionAbsorbed: 0,
-          suppressSecondaryInjuryRiders: true
-        };
-      }
+    const matchesAny = multRule.effectTagsAny.some((tag) => effectiveAttackTags.has(tag));
+    if (!matchesAny) continue;
+    const matchesAll = !multRule.effectTagsAll || multRule.effectTagsAll.every((tag) => effectiveAttackTags.has(tag));
+    if (!matchesAll) continue;
+    const matchesNone =
+      !multRule.effectTagsNone || multRule.effectTagsNone.every((tag) => !effectiveAttackTags.has(tag));
+    if (!matchesNone) continue;
+    workingDamage = dndFloor(workingDamage * multRule.multiplier);
+    if (workingDamage <= 0) {
+      return {
+        finalDamage: 0,
+        drAbsorbed: 0,
+        resistanceAbsorbed: options.rawDamage,
+        absorptionAbsorbed: 0,
+        suppressSecondaryInjuryRiders: true
+      };
     }
   }
 
   let drAbsorbed = 0;
   let suppressSecondaryInjuryRiders = false;
-  const isPhysical = PHYSICAL_DAMAGE_TYPES.includes(options.damageType);
 
   const DR_REDUCE_TAG_PREFIX = 'dr_reduce:';
   let drReductionAmount = 0;

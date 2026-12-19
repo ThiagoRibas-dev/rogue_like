@@ -1103,5 +1103,20 @@
     "category": "item",
     "color": "#22c55e",
     "description": "Spell item tag: spell:dimensional_anchor."
+  },
+  "produce": {
+    "category": "item",
+    "color": "#4ade80",
+    "description": "Harvested agricultural or pastoral produce eligible for trade or shipping."
+  },
+  "dairy": {
+    "category": "item",
+    "color": "#f8fafc",
+    "description": "Fresh dairy produce harvested from milk-bearing livestock."
+  },
+  "textile": {
+    "category": "item",
+    "color": "#cbd5e1",
+    "description": "Raw fiber or woven cloth usable for tailoring and commerce."
   }
 }

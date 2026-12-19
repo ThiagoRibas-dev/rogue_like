@@ -433,7 +433,7 @@ describe('Companion AI, Stances, Focus-Target Directives & Corridor Swap', () =>
     expect(moveCost.energyCost).toBe(0);
     const budgetAfterMove = getDnD35EntityData(moveCost.state, companionId).actionBudget;
     expect(budgetAfterMove?.moveRemaining).toBe(0);
-    expect(budgetAfterMove?.movementRemainingFt).toBe(25);
+    expect(budgetAfterMove?.movementRemainingFt).toBe(45);
     expect(budgetAfterMove?.standardRemaining).toBe(1);
 
     // Attacking after moving spends the remaining Standard action (and forfeits leftover feet) -> round complete (100)
@@ -481,7 +481,7 @@ describe('Companion AI, Stances, Focus-Target Directives & Corridor Swap', () =>
       100
     );
     expect(wolfBaseCost.energyCost).toBe(0);
-    expect(getDnD35EntityData(wolfBaseCost.state, companionId!).actionBudget?.movementRemainingFt).toBe(25);
+    expect(getDnD35EntityData(wolfBaseCost.state, companionId!).actionBudget?.movementRemainingFt).toBe(45);
 
     const fastWolfState = setDnD35EntityData(wolfTurnState, companionId!, {
       ...getDnD35EntityData(wolfTurnState, companionId!),

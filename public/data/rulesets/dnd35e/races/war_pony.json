@@ -1,0 +1,87 @@
+{
+  "war_pony": {
+    "id": "war_pony",
+    "name": "War Pony",
+    "sourceOrigin": "srd",
+    "isPlayableRace": false,
+    "creatureType": "animal",
+    "subtypes": [],
+    "size": "medium",
+    "baseLandSpeedFt": 40,
+    "movementModes": {
+      "land": 40
+    },
+    "unencumberedSpeedInHeavyArmor": false,
+    "abilityAdjustments": {
+      "str": 4,
+      "dex": 2,
+      "con": 4,
+      "int": -8,
+      "wis": 0,
+      "cha": -6
+    },
+    "defaultAbilityScores": {
+      "str": 15,
+      "dex": 13,
+      "con": 14,
+      "int": 2,
+      "wis": 11,
+      "cha": 4
+    },
+    "senses": {
+      "lowLightVision": true,
+      "scentRangeFt": 30
+    },
+    "lowLightVision": true,
+    "naturalArmorBonus": 2,
+    "rhdProgression": {
+      "baseHdCount": 2,
+      "tiers": []
+    },
+    "defaultClassLevels": [],
+    "levelAdjustment": 0,
+    "favoredClass": "any",
+    "bonusFeatAtFirstLevel": false,
+    "extraSkillPointsFirstLevel": 0,
+    "extraSkillPointsPerLevel": 0,
+    "energyResistances": {},
+    "immunities": [],
+    "vulnerabilities": [],
+    "conditionalModifiers": [],
+    "traitBundles": [],
+    "weaponFamiliarityIds": [],
+    "automaticLanguages": [],
+    "stageTableId": "horse",
+    "anatomyBodyPlan": "quadruped",
+    "companionTags": [
+      "mount",
+      "animal_companion"
+    ],
+    "naturalWeapons": [
+      {
+        "id": "hoof",
+        "name": "Hoof",
+        "naturalType": "hoof",
+        "isPrimary": true,
+        "count": 2,
+        "damageDice": "1d3",
+        "damageType": "bludgeoning",
+        "critThreatMin": 20,
+        "critMultiplier": 2
+      }
+    ],
+    "defaultEquipment": [],
+    "armorBonus": 0,
+    "shieldBonus": 0,
+    "feats": [
+      "endurance"
+    ],
+    "skillRanks": {
+      "listen": 3,
+      "spot": 3
+    },
+    "hasPounce": false,
+    "singleActionsOnly": false,
+    "cr": 0.5
+  }
+}

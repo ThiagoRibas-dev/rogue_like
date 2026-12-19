@@ -94,6 +94,7 @@ import {
   hasDnD35eActiveRuleOverride,
   onDnD35eOffspringSynthesized,
   resolveDnD35eActorEffectiveTags,
+  resolveDnD35eActorHusbandryProfile,
   resolveDnD35eAllDemographicProfiles,
   resolveDnD35eAllSettlementCategories,
   resolveDnD35eDemographicProfile,
@@ -521,6 +522,7 @@ export const dnd35eRulesetContract: RulesetContract = {
   resolveTamingCheck: resolveDnD35eTamingCheck,
   hasActiveRuleOverride: hasDnD35eActiveRuleOverride,
   resolveActorEffectiveTags: resolveDnD35eActorEffectiveTags,
+  resolveActorHusbandryProfile: resolveDnD35eActorHusbandryProfile,
   resolveActorVitalityProfile(state, actorId) {
     const evaluated = evaluateDnD35eEntityDAG(state as GameState, actorId);
     if (!evaluated) {

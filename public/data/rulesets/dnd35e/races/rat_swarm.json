@@ -1,0 +1,130 @@
+{
+  "rat_swarm": {
+    "id": "rat_swarm",
+    "name": "Rat Swarm",
+    "sourceOrigin": "srd",
+    "isPlayableRace": false,
+    "creatureType": "animal",
+    "subtypes": [
+      "swarm"
+    ],
+    "size": "tiny",
+    "baseLandSpeedFt": 15,
+    "movementModes": {
+      "land": 15,
+      "climb": 15,
+      "swim": 15
+    },
+    "unencumberedSpeedInHeavyArmor": false,
+    "abilityAdjustments": {
+      "str": -8,
+      "dex": 4,
+      "con": 0,
+      "int": -8,
+      "wis": 2,
+      "cha": -8
+    },
+    "defaultAbilityScores": {
+      "str": 2,
+      "dex": 15,
+      "con": 10,
+      "int": 2,
+      "wis": 12,
+      "cha": 2
+    },
+    "senses": {
+      "lowLightVision": true,
+      "scentRangeFt": 30
+    },
+    "lowLightVision": true,
+    "naturalArmorBonus": 0,
+    "rhdProgression": {
+      "baseHdCount": 4,
+      "tiers": []
+    },
+    "defaultClassLevels": [],
+    "levelAdjustment": 0,
+    "favoredClass": "any",
+    "bonusFeatAtFirstLevel": false,
+    "extraSkillPointsFirstLevel": 0,
+    "extraSkillPointsPerLevel": 0,
+    "energyResistances": {},
+    "immunities": [],
+    "vulnerabilities": [],
+    "incomingDamageMultipliers": [
+      {
+        "effectTagsAny": [
+          "piercing",
+          "slashing"
+        ],
+        "effectTagsAll": [
+          "physical"
+        ],
+        "effectTagsNone": [
+          "delivery:area",
+          "splash"
+        ],
+        "multiplier": 0.5
+      }
+    ],
+    "conditionalModifiers": [],
+    "traitBundles": [],
+    "weaponFamiliarityIds": [],
+    "automaticLanguages": [],
+    "naturalWeapons": [
+      {
+        "id": "swarm",
+        "name": "Swarm",
+        "naturalType": "swarm",
+        "isPrimary": true,
+        "count": 1,
+        "damageDice": "1d6",
+        "damageType": "piercing",
+        "critThreatMin": 20,
+        "critMultiplier": 2,
+        "autoHit": true,
+        "riders": [
+          {
+            "riderId": "filth_fever",
+            "type": "disease",
+            "delivery": "injury",
+            "saveType": "fort",
+            "dc": 12,
+            "initialEffectDescription": "Filth Fever (1d3 Dex and 1d3 Con damage after incubation)",
+            "abilityDamageStat": "dex",
+            "initialDamageDice": "1d3",
+            "secondaryDamageDice": "1d3"
+          },
+          {
+            "riderId": "distraction",
+            "type": "condition",
+            "delivery": "injury",
+            "saveType": "fort",
+            "dc": 12,
+            "initialEffectDescription": "Distraction (nauseated for 1 round)",
+            "appliedConditionId": "nauseated",
+            "durationRounds": 1
+          }
+        ]
+      }
+    ],
+    "defaultEquipment": [],
+    "armorBonus": 0,
+    "shieldBonus": 0,
+    "feats": [
+      "alertness",
+      "weapon_finesse"
+    ],
+    "skillRanks": {
+      "balance": 2,
+      "climb": 2,
+      "hide": 4,
+      "listen": 4,
+      "spot": 4,
+      "swim": 2
+    },
+    "hasPounce": false,
+    "singleActionsOnly": false,
+    "cr": 2
+  }
+}

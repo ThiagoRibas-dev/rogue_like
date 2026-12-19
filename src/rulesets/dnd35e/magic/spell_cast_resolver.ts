@@ -1077,6 +1077,21 @@ function resolveSpellDeliveryAfterCounterspell(params: {
       const targetDag = evaluateDnD35eEntityDAG(runningState, targetId);
       const hasExplicitCategories = (spell.targeting?.validTargetCategories?.length ?? 0) > 0;
       if (!targetDag && !hasExplicitCategories) continue;
+      if (
+        spell.aoeShape === 'single' &&
+        spell.aoeRadiusFt <= 0 &&
+        targetId !== casterId &&
+        targetDag?.ruleOverrides?.some(
+          (ov) => ov.ruleKey === DND35E_RULE_KEY.ImmuneToSingleTargetSpells && ov.value === true
+        ) === true
+      ) {
+        runningState = addMessage(
+          runningState,
+          `Target is immune to single-target spells (${spell.name})!`,
+          MessageLogCategory.CombatMiss
+        );
+        continue;
+      }
       const relationalTags = buildCasterTargetRelationalTags(runningState, casterId, targetId);
       const targetEffectTags =
         relationalTags.length > 0 ? Array.from(new Set([...spellEffectTags, ...relationalTags])) : spellEffectTags;

@@ -17,6 +17,7 @@ import { evaluateDiceExpression } from '../math/dice.ts';
 import { resolveTypedModifiers } from '../modifiers/stacking_engine.ts';
 import { aggregateProgressionChassis, getIterativeBabSequence } from '../progression.ts';
 import { getDnD35EntityData, getDnD35ItemDefinition } from '../srd_registry.ts';
+import type { DnD35DamageType } from '../types/dnd35e.types.ts';
 import { evaluateDnD35eEntityDAG } from './dnd35e_dag_adapter.ts';
 import { processDnD35eDamage } from './dnd35e_damage_processor.ts';
 
@@ -94,6 +95,7 @@ export function resolveDnD35eRangedAttack(
     readonly rangeIncrementFt: number;
     readonly weaponCategory: 'projectile' | 'thrown' | 'crossbow';
     readonly weaponDice: string;
+    readonly damageType?: DnD35DamageType | undefined;
     readonly critThreatMin?: number | undefined;
     readonly critMultiplier?: number | undefined;
     readonly maxStrengthBonus?: number | undefined;
@@ -384,7 +386,7 @@ export function resolveDnD35eRangedAttack(
       const inst = {
         amount: shotDamage,
         sourceEntityId: attackerId,
-        tags: [DND35E_COMBAT_EFFECT_TAG.Ranged, 'physical', 'piercing']
+        tags: [DND35E_COMBAT_EFFECT_TAG.Ranged, 'physical', options.damageType ?? 'piercing']
       };
       nextState = addComponent(nextState, defenderId, {
         type: ComponentType.Damage,

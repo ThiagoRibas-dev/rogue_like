@@ -151,6 +151,70 @@
       { "stageId": "elder", "label": "Elder", "minAgeDays": 1200, "isJuvenile": false, "canReproduce": false, "modifiers": [], "grantedTags": [] }
     ]
   },
+  "ovine": {
+    "id": "ovine",
+    "label": "Sheep",
+    "provenance": "simulation_assumption",
+    "progressionMode": "standard",
+    "mortalityEnabled": true,
+    "maxAgeBaseDays": 1200,
+    "maxAgeDice": "1d80",
+    "defaultBirthMode": "live",
+    "defaultGestationDays": 60,
+    "stages": [
+      { "stageId": "lamb", "label": "Lamb", "minAgeDays": 0, "isJuvenile": true, "canReproduce": false, "modifiers": [], "grantedTags": ["species:ovine"] },
+      { "stageId": "adult", "label": "Adult", "minAgeDays": 120, "isJuvenile": false, "canReproduce": true, "modifiers": [], "grantedTags": ["species:ovine"] },
+      { "stageId": "elder", "label": "Elder", "minAgeDays": 900, "isJuvenile": false, "canReproduce": false, "modifiers": [], "grantedTags": ["species:ovine"] }
+    ]
+  },
+  "caprine": {
+    "id": "caprine",
+    "label": "Goat",
+    "provenance": "simulation_assumption",
+    "progressionMode": "standard",
+    "mortalityEnabled": true,
+    "maxAgeBaseDays": 1200,
+    "maxAgeDice": "1d80",
+    "defaultBirthMode": "live",
+    "defaultGestationDays": 60,
+    "stages": [
+      { "stageId": "kid", "label": "Kid", "minAgeDays": 0, "isJuvenile": true, "canReproduce": false, "modifiers": [], "grantedTags": ["species:caprine"] },
+      { "stageId": "adult", "label": "Adult", "minAgeDays": 120, "isJuvenile": false, "canReproduce": true, "modifiers": [], "grantedTags": ["species:caprine"] },
+      { "stageId": "elder", "label": "Elder", "minAgeDays": 900, "isJuvenile": false, "canReproduce": false, "modifiers": [], "grantedTags": ["species:caprine"] }
+    ]
+  },
+  "porcine": {
+    "id": "porcine",
+    "label": "Pig",
+    "provenance": "simulation_assumption",
+    "progressionMode": "standard",
+    "mortalityEnabled": true,
+    "maxAgeBaseDays": 1000,
+    "maxAgeDice": "1d80",
+    "defaultBirthMode": "live",
+    "defaultGestationDays": 45,
+    "stages": [
+      { "stageId": "piglet", "label": "Piglet", "minAgeDays": 0, "isJuvenile": true, "canReproduce": false, "modifiers": [], "grantedTags": ["species:porcine"] },
+      { "stageId": "adult", "label": "Adult", "minAgeDays": 90, "isJuvenile": false, "canReproduce": true, "modifiers": [], "grantedTags": ["species:porcine"] },
+      { "stageId": "elder", "label": "Elder", "minAgeDays": 750, "isJuvenile": false, "canReproduce": false, "modifiers": [], "grantedTags": ["species:porcine"] }
+    ]
+  },
+  "horse": {
+    "id": "horse",
+    "label": "Horse",
+    "provenance": "simulation_assumption",
+    "progressionMode": "standard",
+    "mortalityEnabled": true,
+    "maxAgeBaseDays": 2400,
+    "maxAgeDice": "2d120",
+    "defaultBirthMode": "live",
+    "defaultGestationDays": 110,
+    "stages": [
+      { "stageId": "foal", "label": "Foal", "minAgeDays": 0, "isJuvenile": true, "canReproduce": false, "modifiers": [], "grantedTags": ["species:equine"] },
+      { "stageId": "adult", "label": "Adult", "minAgeDays": 240, "isJuvenile": false, "canReproduce": true, "modifiers": [], "grantedTags": ["species:equine"] },
+      { "stageId": "elder", "label": "Elder", "minAgeDays": 1800, "isJuvenile": false, "canReproduce": false, "modifiers": [], "grantedTags": ["species:equine"] }
+    ]
+  },
   "ageless": {
     "id": "ageless",
     "label": "Ageless",

@@ -396,6 +396,7 @@
         "id": "barn_chick",
         "weight": 100,
         "templateId": "barn_chicken",
+        "raceId": "chicken",
         "speciesTag": "poultry",
         "stageTableId": "poultry",
         "appliedTemplateIds": [],
@@ -425,8 +426,129 @@
         "id": "dairy_calf",
         "weight": 100,
         "templateId": "dairy_cow",
+        "raceId": "cow",
         "speciesTag": "bovine",
         "stageTableId": "bovine",
+        "appliedTemplateIds": [],
+        "grantedTags": []
+      }
+    ]
+  },
+  "ovine_lamb": {
+    "id": "ovine_lamb",
+    "provenance": "simulation_assumption",
+    "speciesA": "ovine",
+    "speciesB": "ovine",
+    "compatible": true,
+    "baseConceptionChance": 0.4,
+    "birthMode": "live",
+    "gestationDays": 75,
+    "genderMatrix": [
+      {
+        "id": "female_male",
+        "gendersA": ["female"],
+        "gendersB": ["male"],
+        "carrierSlot": "A"
+      }
+    ],
+    "outcomes": [
+      {
+        "id": "meadow_lamb",
+        "weight": 100,
+        "templateId": "wool_sheep",
+        "raceId": "sheep",
+        "speciesTag": "ovine",
+        "stageTableId": "ovine",
+        "appliedTemplateIds": [],
+        "grantedTags": []
+      }
+    ]
+  },
+  "caprine_kid": {
+    "id": "caprine_kid",
+    "provenance": "simulation_assumption",
+    "speciesA": "caprine",
+    "speciesB": "caprine",
+    "compatible": true,
+    "baseConceptionChance": 0.4,
+    "birthMode": "live",
+    "gestationDays": 75,
+    "genderMatrix": [
+      {
+        "id": "female_male",
+        "gendersA": ["female"],
+        "gendersB": ["male"],
+        "carrierSlot": "A"
+      }
+    ],
+    "outcomes": [
+      {
+        "id": "farm_goat_kid",
+        "weight": 100,
+        "templateId": "farm_goat",
+        "raceId": "goat",
+        "speciesTag": "caprine",
+        "stageTableId": "caprine",
+        "appliedTemplateIds": [],
+        "grantedTags": []
+      }
+    ]
+  },
+  "porcine_litter": {
+    "id": "porcine_litter",
+    "provenance": "simulation_assumption",
+    "speciesA": "porcine",
+    "speciesB": "porcine",
+    "compatible": true,
+    "baseConceptionChance": 0.45,
+    "birthMode": "live",
+    "gestationDays": 60,
+    "genderMatrix": [
+      {
+        "id": "female_male",
+        "gendersA": ["female"],
+        "gendersB": ["male"],
+        "carrierSlot": "A"
+      }
+    ],
+    "outcomes": [
+      {
+        "id": "farm_piglet",
+        "weight": 100,
+        "templateId": "farm_pig",
+        "raceId": "pig",
+        "speciesTag": "porcine",
+        "stageTableId": "porcine",
+        "appliedTemplateIds": [],
+        "grantedTags": []
+      }
+    ]
+  },
+  "horse_foal": {
+    "id": "horse_foal",
+    "provenance": "simulation_assumption",
+    "speciesA": "equine",
+    "speciesB": "equine",
+    "compatible": true,
+    "baseConceptionChance": 0.3,
+    "birthMode": "live",
+    "gestationDays": 110,
+    "genderMatrix": [
+      {
+        "id": "female_male",
+        "gendersA": ["female"],
+        "gendersB": ["male"],
+        "carrierSlot": "A"
+      }
+    ],
+    "outcomes": [
+      {
+        "id": "light_horse_foal",
+        "weight": 100,
+        "templateId": "farm_horse",
+        "raceId": "light_horse",
+        "speciesTag": "equine",
+        "stageTableId": "horse",
         "appliedTemplateIds": [],
         "grantedTags": []
       }

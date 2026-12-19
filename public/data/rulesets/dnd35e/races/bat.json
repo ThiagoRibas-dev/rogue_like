@@ -57,6 +57,18 @@
         }
       ]
     },
-    "naturalWeapons": []
+    "naturalWeapons": [],
+    "automaticLanguages": [],
+    "cr": 0.1,
+    "movementModes": {
+      "land": 5,
+      "fly": 40,
+      "maneuverability": "good"
+    },
+    "senses": {
+      "blindsenseRangeFt": 20,
+      "lowLightVision": true
+    },
+    "lowLightVision": true
   }
 }

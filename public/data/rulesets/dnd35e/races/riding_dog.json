@@ -9,9 +9,9 @@
     "baseLandSpeedFt": 40,
     "naturalArmorBonus": 4,
     "abilityAdjustments": {
-      "str": 5,
-      "dex": 5,
-      "con": 5,
+      "str": 4,
+      "dex": 4,
+      "con": 4,
       "int": -8,
       "wis": 2,
       "cha": -4
@@ -51,6 +51,27 @@
         "critThreatMin": 20,
         "critMultiplier": 2
       }
-    ]
+    ],
+    "cr": 1,
+    "movementModes": {
+      "land": 40
+    },
+    "senses": {
+      "lowLightVision": true,
+      "scentRangeFt": 30
+    },
+    "lowLightVision": true,
+    "stageTableId": "riding_dog",
+    "automaticLanguages": [],
+    "feats": [
+      "alertness",
+      "track"
+    ],
+    "skillRanks": {
+      "jump": 3,
+      "listen": 4,
+      "spot": 4,
+      "swim": 3
+    }
   }
 }

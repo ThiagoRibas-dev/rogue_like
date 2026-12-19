@@ -1,0 +1,21 @@
+{
+  "raw_wool": {
+    "id": "raw_wool",
+    "name": "Fleece of Raw Wool",
+    "unidentifiedName": "Wool",
+    "description": "Thick, clean fleece shorn from a pasture sheep.",
+    "glyph": "*",
+    "fg": "#f1f5f9",
+    "bg": "transparent",
+    "category": "tool",
+    "weight": 2,
+    "baseValue": 32,
+    "currencyUnit": "cp",
+    "tags": [
+      "produce",
+      "textile",
+      "haulable"
+    ],
+    "spriteId": "tile_large_rock_1"
+  }
+}

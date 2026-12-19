@@ -45,8 +45,8 @@
         "partial": 29
       },
       "presence": {
-        "exact": 29,
-        "none": 331
+        "exact": 50,
+        "none": 310
       }
     },
     {
@@ -93,8 +93,8 @@
         "partial": 763
       },
       "presence": {
-        "none": 4367,
-        "exact": 284,
+        "none": 4195,
+        "exact": 456,
         "alias": 3
       }
     },
@@ -157,8 +157,8 @@
         "partial": 556
       },
       "presence": {
-        "none": 1707,
-        "exact": 259
+        "none": 1552,
+        "exact": 414
       }
     },
     {
@@ -180,10 +180,10 @@
         "partial": 39
       },
       "presence": {
-        "none": 388,
+        "none": 352,
+        "exact": 44,
         "alias": 2,
-        "related": 7,
-        "exact": 8
+        "related": 7
       }
     },
     {
@@ -204,22 +204,22 @@
         "complete": 39
       },
       "presence": {
-        "none": 407,
-        "exact": 23
+        "exact": 42,
+        "none": 388
       }
     },
     {
       "domain": "monsters",
-      "sourceDocuments": 975,
-      "canonicalSourceDocuments": 975,
-      "canonicalEntries": 975,
+      "sourceDocuments": 987,
+      "canonicalSourceDocuments": 987,
+      "canonicalEntries": 987,
       "aggregateExpandedEntries": 0,
       "aggregateOnlyDocuments": 0,
       "referenceOnlySourceDocuments": 0,
       "excludedDocuments": 0,
-      "bytes": 335175,
+      "bytes": 406493,
       "subdivisions": {
-        "cr_1": 82,
+        "cr_1": 88,
         "cr_10": 29,
         "cr_11": 25,
         "cr_12": 21,
@@ -230,7 +230,7 @@
         "cr_17": 8,
         "cr_18": 8,
         "cr_19": 6,
-        "cr_2": 69,
+        "cr_2": 72,
         "cr_20": 7,
         "cr_21": 6,
         "cr_22": 4,
@@ -249,7 +249,7 @@
         "cr_35": 4,
         "cr_36": 1,
         "cr_39": 1,
-        "cr_4": 82,
+        "cr_4": 83,
         "cr_41": 1,
         "cr_42": 1,
         "cr_5": 114,
@@ -260,14 +260,16 @@
         "cr_8": 49,
         "cr_9": 50,
         "template": 62,
-        "under_1": 24
+        "under_1": 26
       },
       "sourceQuality": {
-        "stub": 975
+        "stub": 902,
+        "complete": 85
       },
       "presence": {
-        "none": 911,
-        "exact": 64
+        "none": 876,
+        "exact": 93,
+        "alias": 18
       }
     },
     {
@@ -288,8 +290,8 @@
       },
       "presence": {
         "alias": 27,
-        "none": 367,
-        "exact": 1
+        "none": 366,
+        "exact": 2
       }
     },
     {
@@ -351,8 +353,8 @@
       }
     }
   ],
-  "totalCanonicalEntries": 9473,
-  "totalReverseGameOnlyArtifacts": 366,
-  "totalCampaignActorEvidenceRecords": 813,
-  "runtimeFingerprint": "7c3550f1c490538741c6d67b278e9e5bc534f06ac52a5a4a27ff0453ae6f424a"
+  "totalCanonicalEntries": 9485,
+  "totalReverseGameOnlyArtifacts": 427,
+  "totalCampaignActorEvidenceRecords": 815,
+  "runtimeFingerprint": "c3c2b7d07cd82a83ccab334a8ec97c660044e29e61ebbf302fc08bac74bc6ff3"
 }

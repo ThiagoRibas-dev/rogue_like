@@ -1,0 +1,118 @@
+{
+  "griffon": {
+    "id": "griffon",
+    "name": "Griffon",
+    "sourceOrigin": "srd",
+    "isPlayableRace": false,
+    "creatureType": "magical_beast",
+    "subtypes": [],
+    "size": "large",
+    "baseLandSpeedFt": 30,
+    "movementModes": {
+      "land": 30,
+      "fly": 80,
+      "maneuverability": "average"
+    },
+    "unencumberedSpeedInHeavyArmor": false,
+    "abilityAdjustments": {
+      "str": 8,
+      "dex": 4,
+      "con": 6,
+      "int": -6,
+      "wis": 2,
+      "cha": -2
+    },
+    "defaultAbilityScores": {
+      "str": 18,
+      "dex": 15,
+      "con": 16,
+      "int": 5,
+      "wis": 13,
+      "cha": 8
+    },
+    "senses": {
+      "darkvisionRangeFt": 60,
+      "lowLightVision": true,
+      "scentRangeFt": 30
+    },
+    "darkvisionFt": 60,
+    "lowLightVision": true,
+    "naturalArmorBonus": 6,
+    "rhdProgression": {
+      "baseHdCount": 7,
+      "advancementByHd": {
+        "8": {
+          "sizeCategory": "large",
+          "crAdjustment": 0
+        },
+        "10": {
+          "sizeCategory": "large",
+          "crAdjustment": 1
+        },
+        "11": {
+          "sizeCategory": "huge",
+          "crAdjustment": 2
+        },
+        "21": {
+          "sizeCategory": "huge",
+          "crAdjustment": 5
+        }
+      },
+      "tiers": []
+    },
+    "defaultClassLevels": [],
+    "levelAdjustment": 0,
+    "favoredClass": "any",
+    "bonusFeatAtFirstLevel": false,
+    "extraSkillPointsFirstLevel": 0,
+    "extraSkillPointsPerLevel": 0,
+    "energyResistances": {},
+    "immunities": [],
+    "vulnerabilities": [],
+    "conditionalModifiers": [],
+    "traitBundles": [],
+    "weaponFamiliarityIds": [],
+    "automaticLanguages": [],
+    "anatomyBodyPlan": "quadruped",
+    "naturalWeapons": [
+      {
+        "id": "bite",
+        "name": "Bite",
+        "naturalType": "bite",
+        "isPrimary": true,
+        "count": 1,
+        "damageDice": "2d6",
+        "damageType": "piercing",
+        "critThreatMin": 20,
+        "critMultiplier": 2
+      },
+      {
+        "id": "claw",
+        "name": "Claw",
+        "naturalType": "claw",
+        "isPrimary": false,
+        "count": 2,
+        "damageDice": "1d4",
+        "damageType": "slashing",
+        "critThreatMin": 20,
+        "critMultiplier": 2
+      }
+    ],
+    "defaultEquipment": [],
+    "armorBonus": 0,
+    "shieldBonus": 0,
+    "feats": [
+      "iron_will",
+      "multiattack",
+      "weapon_focus:bite"
+    ],
+    "skillRanks": {
+      "jump": 4,
+      "listen": 5,
+      "spot": 7
+    },
+    "hasPounce": false,
+    "singleActionsOnly": false,
+    "cr": 4
+  }
+}

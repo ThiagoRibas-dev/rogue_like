@@ -1,0 +1,121 @@
+{
+  "boar": {
+    "id": "boar",
+    "name": "Boar",
+    "sourceOrigin": "srd",
+    "isPlayableRace": false,
+    "creatureType": "animal",
+    "subtypes": [],
+    "size": "medium",
+    "baseLandSpeedFt": 40,
+    "movementModes": {
+      "land": 40
+    },
+    "unencumberedSpeedInHeavyArmor": false,
+    "abilityAdjustments": {
+      "str": 4,
+      "dex": 0,
+      "con": 6,
+      "int": -8,
+      "wis": 2,
+      "cha": -6
+    },
+    "defaultAbilityScores": {
+      "str": 15,
+      "dex": 10,
+      "con": 17,
+      "int": 2,
+      "wis": 13,
+      "cha": 4
+    },
+    "senses": {
+      "lowLightVision": true,
+      "scentRangeFt": 30
+    },
+    "lowLightVision": true,
+    "naturalArmorBonus": 6,
+    "rhdProgression": {
+      "baseHdCount": 3,
+      "advancementByHd": {
+        "4": {
+          "sizeCategory": "medium",
+          "crAdjustment": 0
+        },
+        "5": {
+          "sizeCategory": "medium",
+          "crAdjustment": 1
+        }
+      },
+      "tiers": []
+    },
+    "defaultClassLevels": [],
+    "levelAdjustment": 0,
+    "favoredClass": "any",
+    "bonusFeatAtFirstLevel": false,
+    "extraSkillPointsFirstLevel": 0,
+    "extraSkillPointsPerLevel": 0,
+    "energyResistances": {},
+    "immunities": [],
+    "vulnerabilities": [],
+    "conditionalModifiers": [],
+    "traitBundles": [
+      {
+        "bundleId": "boar_ferocity",
+        "name": "Ferocity",
+        "category": "ex",
+        "usageMode": "passive",
+        "modifiers": [],
+        "ruleOverrides": [
+          {
+            "id": "boar_act_neg_hp",
+            "ruleKey": "act_while_negative_hp",
+            "value": true,
+            "priority": 20
+          }
+        ],
+        "grantedTags": [],
+        "grantedFeats": [],
+        "virtualFeatGrants": [],
+        "classSkillsAdded": [],
+        "immunities": [],
+        "vulnerabilities": [],
+        "energyResistances": {},
+        "activatedAbilities": []
+      }
+    ],
+    "weaponFamiliarityIds": [],
+    "automaticLanguages": [],
+    "stageTableId": "porcine",
+    "anatomyBodyPlan": "quadruped",
+    "companionTags": [
+      "animal_companion"
+    ],
+    "naturalWeapons": [
+      {
+        "id": "gore",
+        "name": "Gore",
+        "naturalType": "gore",
+        "isPrimary": true,
+        "count": 1,
+        "damageDice": "1d8",
+        "damageType": "piercing",
+        "critThreatMin": 20,
+        "critMultiplier": 2
+      }
+    ],
+    "defaultEquipment": [],
+    "armorBonus": 0,
+    "shieldBonus": 0,
+    "feats": [
+      "alertness",
+      "toughness"
+    ],
+    "skillRanks": {
+      "listen": 5,
+      "spot": 4
+    },
+    "hasPounce": false,
+    "singleActionsOnly": false,
+    "cr": 2
+  }
+}

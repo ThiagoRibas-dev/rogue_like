@@ -1,0 +1,124 @@
+{
+  "lantern_archon": {
+    "id": "lantern_archon",
+    "name": "Lantern Archon",
+    "sourceOrigin": "srd",
+    "isPlayableRace": false,
+    "creatureType": "outsider",
+    "subtypes": [
+      "extraplanar",
+      "good",
+      "lawful"
+    ],
+    "size": "small",
+    "baseLandSpeedFt": 0,
+    "movementModes": {
+      "land": 0,
+      "fly": 60,
+      "maneuverability": "perfect"
+    },
+    "unencumberedSpeedInHeavyArmor": false,
+    "abilityAdjustments": {
+      "str": -10,
+      "dex": 0,
+      "con": 2,
+      "int": -4,
+      "wis": 0,
+      "cha": 0
+    },
+    "defaultAbilityScores": {
+      "str": 1,
+      "dex": 11,
+      "con": 12,
+      "int": 6,
+      "wis": 11,
+      "cha": 10
+    },
+    "senses": {
+      "darkvisionRangeFt": 60,
+      "lowLightVision": true
+    },
+    "darkvisionFt": 60,
+    "lowLightVision": true,
+    "naturalArmorBonus": 4,
+    "rhdProgression": {
+      "baseHdCount": 1,
+      "saveCurveOverrides": {
+        "fortCurve": "good",
+        "refCurve": "good",
+        "willCurve": "good"
+      },
+      "tiers": []
+    },
+    "defaultClassLevels": [],
+    "levelAdjustment": 0,
+    "favoredClass": "any",
+    "bonusFeatAtFirstLevel": false,
+    "extraSkillPointsFirstLevel": 0,
+    "extraSkillPointsPerLevel": 0,
+    "damageReduction": {
+      "amount": 10,
+      "bypassTags": [
+        "evil",
+        "magic"
+      ],
+      "requireAllTags": true
+    },
+    "energyResistances": {},
+    "immunities": [
+      "electricity",
+      "petrification"
+    ],
+    "vulnerabilities": [],
+    "conditionalModifiers": [],
+    "traitBundles": [],
+    "slaUnlocksByTier": {
+      "1": [
+        {
+          "spellId": "aid",
+          "usesPerDay": 3,
+          "casterLevel": 3,
+          "casterLevelFormula": "fixed",
+          "scalingAbility": "cha"
+        }
+      ]
+    },
+    "weaponFamiliarityIds": [],
+    "automaticLanguages": [
+      "celestial",
+      "draconic",
+      "infernal"
+    ],
+    "naturalWeapons": [
+      {
+        "id": "light_ray",
+        "name": "Light Ray",
+        "naturalType": "slam",
+        "isPrimary": true,
+        "count": 2,
+        "damageDice": "1d6",
+        "damageType": "force",
+        "critThreatMin": 20,
+        "critMultiplier": 2,
+        "reachFt": 30
+      }
+    ],
+    "defaultEquipment": [],
+    "armorBonus": 0,
+    "shieldBonus": 0,
+    "feats": [
+      "improved_initiative"
+    ],
+    "skillRanks": {
+      "concentration": 4,
+      "diplomacy": 4,
+      "knowledge_the_planes": 4,
+      "listen": 4,
+      "sense_motive": 4,
+      "spot": 4
+    },
+    "hasPounce": false,
+    "singleActionsOnly": false,
+    "cr": 2
+  }
+}

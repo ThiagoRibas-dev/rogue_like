@@ -5,7 +5,7 @@
     "creatureType": "animal",
     "subtypes": [],
     "size": "medium",
-    "baseLandSpeedFt": 30,
+    "baseLandSpeedFt": 40,
     "unencumberedSpeedInHeavyArmor": false,
     "abilityAdjustments": {
       "str": 8,
@@ -48,9 +48,7 @@
     "conditionalModifiers": [],
     "traitBundles": [],
     "weaponFamiliarityIds": [],
-    "automaticLanguages": [
-      "common"
-    ],
+    "automaticLanguages": [],
     "naturalWeapons": [
       {
         "id": "claw",
@@ -95,6 +93,14 @@
     },
     "hasPounce": false,
     "singleActionsOnly": false,
-    "cr": 2
+    "cr": 2,
+    "movementModes": {
+      "land": 40
+    },
+    "senses": {
+      "lowLightVision": true,
+      "scentRangeFt": 30
+    },
+    "lowLightVision": true
   }
 }

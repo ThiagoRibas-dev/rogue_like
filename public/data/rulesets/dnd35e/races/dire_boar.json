@@ -1,0 +1,139 @@
+{
+  "dire_boar": {
+    "id": "dire_boar",
+    "name": "Dire Boar",
+    "sourceOrigin": "srd",
+    "isPlayableRace": false,
+    "creatureType": "animal",
+    "subtypes": [],
+    "size": "large",
+    "baseLandSpeedFt": 40,
+    "movementModes": {
+      "land": 40
+    },
+    "unencumberedSpeedInHeavyArmor": false,
+    "abilityAdjustments": {
+      "str": 16,
+      "dex": 0,
+      "con": 6,
+      "int": -8,
+      "wis": 2,
+      "cha": -2
+    },
+    "defaultAbilityScores": {
+      "str": 27,
+      "dex": 10,
+      "con": 17,
+      "int": 2,
+      "wis": 13,
+      "cha": 8
+    },
+    "senses": {
+      "lowLightVision": true,
+      "scentRangeFt": 30
+    },
+    "lowLightVision": true,
+    "naturalArmorBonus": 6,
+    "rhdProgression": {
+      "baseHdCount": 7,
+      "saveCurveOverrides": {
+        "fortCurve": "good",
+        "refCurve": "good",
+        "willCurve": "good"
+      },
+      "advancementByHd": {
+        "8": {
+          "sizeCategory": "large",
+          "crAdjustment": 0
+        },
+        "12": {
+          "sizeCategory": "large",
+          "crAdjustment": 2
+        },
+        "16": {
+          "sizeCategory": "large",
+          "crAdjustment": 3
+        },
+        "17": {
+          "sizeCategory": "huge",
+          "crAdjustment": 4
+        },
+        "21": {
+          "sizeCategory": "huge",
+          "crAdjustment": 5
+        }
+      },
+      "tiers": []
+    },
+    "defaultClassLevels": [],
+    "levelAdjustment": 0,
+    "favoredClass": "any",
+    "bonusFeatAtFirstLevel": false,
+    "extraSkillPointsFirstLevel": 0,
+    "extraSkillPointsPerLevel": 0,
+    "energyResistances": {},
+    "immunities": [],
+    "vulnerabilities": [],
+    "conditionalModifiers": [],
+    "traitBundles": [
+      {
+        "bundleId": "dire_boar_ferocity",
+        "name": "Ferocity",
+        "category": "ex",
+        "usageMode": "passive",
+        "modifiers": [],
+        "ruleOverrides": [
+          {
+            "id": "dire_boar_act_neg_hp",
+            "ruleKey": "act_while_negative_hp",
+            "value": true,
+            "priority": 20
+          }
+        ],
+        "grantedTags": [],
+        "grantedFeats": [],
+        "virtualFeatGrants": [],
+        "classSkillsAdded": [],
+        "immunities": [],
+        "vulnerabilities": [],
+        "energyResistances": {},
+        "activatedAbilities": []
+      }
+    ],
+    "weaponFamiliarityIds": [],
+    "automaticLanguages": [],
+    "stageTableId": "porcine",
+    "anatomyBodyPlan": "quadruped",
+    "companionTags": [
+      "animal_companion"
+    ],
+    "naturalWeapons": [
+      {
+        "id": "gore",
+        "name": "Gore",
+        "naturalType": "gore",
+        "isPrimary": true,
+        "count": 1,
+        "damageDice": "1d8",
+        "damageType": "piercing",
+        "critThreatMin": 20,
+        "critMultiplier": 2
+      }
+    ],
+    "defaultEquipment": [],
+    "armorBonus": 0,
+    "shieldBonus": 0,
+    "feats": [
+      "alertness",
+      "endurance",
+      "iron_will"
+    ],
+    "skillRanks": {
+      "listen": 7,
+      "spot": 6
+    },
+    "hasPounce": false,
+    "singleActionsOnly": false,
+    "cr": 4
+  }
+}

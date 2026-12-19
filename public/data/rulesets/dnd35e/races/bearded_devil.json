@@ -1,0 +1,119 @@
+{
+  "bearded_devil": {
+    "id": "bearded_devil",
+    "name": "Bearded Devil",
+    "sourceOrigin": "srd",
+    "isPlayableRace": false,
+    "creatureType": "outsider",
+    "subtypes": [
+      "evil",
+      "extraplanar",
+      "lawful"
+    ],
+    "size": "medium",
+    "baseLandSpeedFt": 40,
+    "movementModes": {
+      "land": 40
+    },
+    "unencumberedSpeedInHeavyArmor": false,
+    "abilityAdjustments": {
+      "str": 4,
+      "dex": 4,
+      "con": 6,
+      "int": -4,
+      "wis": 0,
+      "cha": 0
+    },
+    "defaultAbilityScores": {
+      "str": 15,
+      "dex": 15,
+      "con": 17,
+      "int": 6,
+      "wis": 10,
+      "cha": 10
+    },
+    "senses": {
+      "darkvisionRangeFt": 60
+    },
+    "darkvisionFt": 60,
+    "naturalArmorBonus": 7,
+    "rhdProgression": {
+      "baseHdCount": 6,
+      "saveCurveOverrides": {
+        "fortCurve": "good",
+        "refCurve": "good",
+        "willCurve": "good"
+      },
+      "tiers": []
+    },
+    "defaultClassLevels": [],
+    "levelAdjustment": 0,
+    "favoredClass": "any",
+    "bonusFeatAtFirstLevel": false,
+    "extraSkillPointsFirstLevel": 0,
+    "extraSkillPointsPerLevel": 0,
+    "spellResistance": 17,
+    "damageReduction": {
+      "amount": 5,
+      "bypassTags": [
+        "silver",
+        "good"
+      ]
+    },
+    "energyResistances": {
+      "acid": 10,
+      "cold": 10
+    },
+    "immunities": [
+      "fire",
+      "poison"
+    ],
+    "vulnerabilities": [],
+    "conditionalModifiers": [],
+    "traitBundles": [],
+    "weaponFamiliarityIds": [],
+    "automaticLanguages": [
+      "infernal",
+      "celestial",
+      "draconic"
+    ],
+    "naturalWeapons": [
+      {
+        "id": "claw",
+        "name": "Claw",
+        "naturalType": "claw",
+        "isPrimary": true,
+        "count": 2,
+        "damageDice": "1d6",
+        "damageType": "slashing",
+        "critThreatMin": 20,
+        "critMultiplier": 2
+      }
+    ],
+    "defaultEquipment": [
+      {
+        "itemId": "glaive",
+        "equipSlot": "main_hand"
+      }
+    ],
+    "armorBonus": 0,
+    "shieldBonus": 0,
+    "feats": [
+      "improved_initiative",
+      "power_attack",
+      "weapon_focus:glaive"
+    ],
+    "skillRanks": {
+      "climb": 9,
+      "diplomacy": 2,
+      "hide": 9,
+      "listen": 9,
+      "move_silently": 9,
+      "sense_motive": 9,
+      "spot": 9
+    },
+    "hasPounce": false,
+    "singleActionsOnly": false,
+    "cr": 5
+  }
+}

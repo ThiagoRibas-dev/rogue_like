@@ -146,6 +146,7 @@ const SUBTYPE_IDS: ReadonlyArray<string> = [
   'lawful',
   'orc',
   'reptilian',
+  'swarm',
   'water'
 ];
 

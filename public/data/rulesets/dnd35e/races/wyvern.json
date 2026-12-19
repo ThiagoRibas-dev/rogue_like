@@ -1,0 +1,161 @@
+{
+  "wyvern": {
+    "id": "wyvern",
+    "name": "Wyvern",
+    "sourceOrigin": "srd",
+    "isPlayableRace": false,
+    "creatureType": "dragon",
+    "subtypes": [],
+    "size": "huge",
+    "baseLandSpeedFt": 20,
+    "movementModes": {
+      "land": 20,
+      "fly": 60,
+      "maneuverability": "poor"
+    },
+    "unencumberedSpeedInHeavyArmor": false,
+    "abilityAdjustments": {
+      "str": 8,
+      "dex": 2,
+      "con": 4,
+      "int": -4,
+      "wis": 2,
+      "cha": -2
+    },
+    "defaultAbilityScores": {
+      "str": 19,
+      "dex": 12,
+      "con": 15,
+      "int": 6,
+      "wis": 12,
+      "cha": 9
+    },
+    "senses": {
+      "darkvisionRangeFt": 60,
+      "lowLightVision": true,
+      "scentRangeFt": 30
+    },
+    "darkvisionFt": 60,
+    "lowLightVision": true,
+    "naturalArmorBonus": 9,
+    "rhdProgression": {
+      "baseHdCount": 7,
+      "saveCurveOverrides": {
+        "fortCurve": "good",
+        "refCurve": "good",
+        "willCurve": "good"
+      },
+      "advancementByHd": {
+        "8": {
+          "sizeCategory": "huge",
+          "crAdjustment": 0
+        },
+        "10": {
+          "sizeCategory": "huge",
+          "crAdjustment": 1
+        },
+        "11": {
+          "sizeCategory": "gargantuan",
+          "crAdjustment": 2
+        },
+        "21": {
+          "sizeCategory": "gargantuan",
+          "crAdjustment": 7
+        }
+      },
+      "tiers": []
+    },
+    "defaultClassLevels": [],
+    "levelAdjustment": 0,
+    "favoredClass": "any",
+    "bonusFeatAtFirstLevel": false,
+    "extraSkillPointsFirstLevel": 0,
+    "extraSkillPointsPerLevel": 0,
+    "energyResistances": {},
+    "immunities": [],
+    "vulnerabilities": [],
+    "conditionalModifiers": [],
+    "traitBundles": [],
+    "weaponFamiliarityIds": [],
+    "automaticLanguages": [
+      "draconic"
+    ],
+    "naturalWeapons": [
+      {
+        "id": "sting",
+        "name": "Sting",
+        "naturalType": "sting",
+        "isPrimary": true,
+        "count": 1,
+        "damageDice": "1d6",
+        "damageType": "piercing",
+        "critThreatMin": 20,
+        "critMultiplier": 2,
+        "riders": [
+          {
+            "riderId": "wyvern_poison",
+            "type": "poison",
+            "delivery": "injury",
+            "saveType": "fort",
+            "dc": 17,
+            "initialEffectDescription": "2d6 Con damage",
+            "secondaryEffectDescription": "2d6 Con damage",
+            "abilityDamageStat": "con",
+            "initialDamageDice": "2d6",
+            "secondaryDamageDice": "2d6"
+          }
+        ]
+      },
+      {
+        "id": "bite",
+        "name": "Bite",
+        "naturalType": "bite",
+        "isPrimary": false,
+        "count": 1,
+        "damageDice": "2d8",
+        "damageType": "piercing",
+        "critThreatMin": 20,
+        "critMultiplier": 2
+      },
+      {
+        "id": "wings",
+        "name": "Wing",
+        "naturalType": "wings",
+        "isPrimary": false,
+        "count": 2,
+        "damageDice": "1d8",
+        "damageType": "bludgeoning",
+        "critThreatMin": 20,
+        "critMultiplier": 2
+      },
+      {
+        "id": "talon",
+        "name": "Talon",
+        "naturalType": "talon",
+        "isPrimary": false,
+        "count": 2,
+        "damageDice": "2d6",
+        "damageType": "slashing",
+        "critThreatMin": 20,
+        "critMultiplier": 2
+      }
+    ],
+    "defaultEquipment": [],
+    "armorBonus": 0,
+    "shieldBonus": 0,
+    "feats": [
+      "alertness",
+      "flyby_attack",
+      "multiattack"
+    ],
+    "skillRanks": {
+      "hide": 5,
+      "listen": 8,
+      "move_silently": 8,
+      "spot": 8
+    },
+    "hasPounce": false,
+    "singleActionsOnly": false,
+    "cr": 6
+  }
+}

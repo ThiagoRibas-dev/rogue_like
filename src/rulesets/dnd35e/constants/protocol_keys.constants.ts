@@ -153,7 +153,8 @@ export const DND35E_SUBTYPE_TAG = {
   Evil: 'subtype:evil',
   Cold: 'subtype:cold',
   Fire: 'subtype:fire',
-  Shapechanger: 'subtype:shapechanger'
+  Shapechanger: 'subtype:shapechanger',
+  Swarm: 'subtype:swarm'
 } as const;
 
 /** Union of canonical D&D 3.5e creature subtype tags. */
@@ -491,7 +492,8 @@ export const DND35E_RULE_KEY = {
   IgnoreMediumArmorSpeedPenalty: 'ignore_medium_armor_speed_penalty',
   NoRangedAoo: 'no_provoke_ranged_aoo',
   HalveCoverAcBonus: 'halve_cover_ac_bonus',
-  RangedPrecisionRangeFt: 'ranged_precision_range_ft'
+  RangedPrecisionRangeFt: 'ranged_precision_range_ft',
+  ImmuneToSingleTargetSpells: 'immune_to_single_target_spells'
 } as const;
 
 /** Canonical D&D 3.5e actor ground/terrain occupation semantic tags (`terrain:*`). */

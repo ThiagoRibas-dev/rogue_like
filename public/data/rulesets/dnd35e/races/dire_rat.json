@@ -5,7 +5,7 @@
     "creatureType": "animal",
     "subtypes": [],
     "size": "small",
-    "baseLandSpeedFt": 30,
+    "baseLandSpeedFt": 40,
     "unencumberedSpeedInHeavyArmor": false,
     "abilityAdjustments": {
       "str": 0,
@@ -48,9 +48,7 @@
     "conditionalModifiers": [],
     "traitBundles": [],
     "weaponFamiliarityIds": [],
-    "automaticLanguages": [
-      "common"
-    ],
+    "automaticLanguages": [],
     "naturalWeapons": [
       {
         "id": "bite",
@@ -93,6 +91,15 @@
     },
     "hasPounce": false,
     "singleActionsOnly": false,
-    "cr": 0.33
+    "cr": 0.33,
+    "movementModes": {
+      "land": 40,
+      "climb": 20
+    },
+    "senses": {
+      "lowLightVision": true,
+      "scentRangeFt": 30
+    },
+    "lowLightVision": true
   }
 }

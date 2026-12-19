@@ -152,6 +152,8 @@ export const HusbandryVerbDefinitionSchema = z.object({
   yieldItemId: zRef('item', { inlineCreateTarget: 'item' }).optional(),
   yieldCount: z.number().int().positive().optional(),
   speciesTags: zTagArray().optional(),
+  requiredSelfTagsAll: zTagArray().optional(),
+  requiredSelfTagsNone: zTagArray().optional(),
   requiredToolTag: zRef('tag').optional(),
   logMessage: z.string().optional()
 });

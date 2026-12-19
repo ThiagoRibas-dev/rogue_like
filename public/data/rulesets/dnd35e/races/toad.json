@@ -57,6 +57,15 @@
         }
       ]
     },
-    "naturalWeapons": []
+    "naturalWeapons": [],
+    "automaticLanguages": [],
+    "cr": 0.06,
+    "movementModes": {
+      "land": 5
+    },
+    "senses": {
+      "lowLightVision": true
+    },
+    "lowLightVision": true
   }
 }
