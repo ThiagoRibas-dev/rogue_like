@@ -147,6 +147,7 @@ export function buildMacroSimContext(
   const hostilePairs: Array<readonly [string, string]> = [];
   const raiderFactionSet = new Set<string>();
   const configuredRaiderTags = campaign.rules.macroWorld?.raiderFactionTags ?? [];
+  const civilizedSet = new Set<string>(campaign.rules.macroWorld?.civilizedFactionIds ?? []);
 
   for (const a of factions) {
     const row = campaign.factions[a];
@@ -166,7 +167,10 @@ export function buildMacroSimContext(
       Object.values(campaign.entities).some(
         (tpl) => tpl.faction === a && Boolean(tpl.tags?.some((t) => configuredRaiderTags.includes(t)))
       );
-    if (matchesTag || nonPlayerEnemies >= 1 || hostileCount >= Math.max(1, Math.floor(factions.length / 2))) {
+    if (
+      !civilizedSet.has(a) &&
+      (matchesTag || nonPlayerEnemies >= 1 || hostileCount >= Math.max(1, Math.floor(factions.length / 2)))
+    ) {
       raiderFactionSet.add(a);
     }
   }
@@ -229,6 +233,8 @@ export function buildMacroSimContext(
     factions,
     hostilePairs,
     raiderFactionIds,
+    ...(macroCfg?.civilizedFactionIds !== undefined ? { civilizedFactionIds: macroCfg.civilizedFactionIds } : {}),
+    ...(macroCfg?.authoredSites !== undefined ? { authoredSites: macroCfg.authoredSites } : {}),
     enableWeatherFronts: macroCfg?.enableWeatherFronts ?? true,
     secondsPerGlobalTurn: campaign.rules.worldClock?.secondsPerGlobalTurn ?? DEFAULT_MACRO_SECONDS_PER_TURN,
     hoursPerDay: campaign.rules.worldClock?.hoursPerDay ?? DEFAULT_MACRO_HOURS_PER_DAY,

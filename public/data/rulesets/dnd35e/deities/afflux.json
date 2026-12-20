@@ -1,0 +1,77 @@
+{
+  "afflux": {
+    "id": "afflux",
+    "name": "Afflux",
+    "title": "Bloodfather, The Unsatisfied Questioner",
+    "description": "Deity of inquiry, necromancy, and death through blood and forbidden dissection.",
+    "patronKind": "deity",
+    "sourceOrigin": "non_srd",
+    "deityAlignment": "NE",
+    "oneStepAlignmentRule": true,
+    "domains": [
+      "evil",
+      "knowledge"
+    ],
+    "favoredWeaponId": "short_sword",
+    "acceptUnmatchedOfferings": true,
+    "tagAffinities": {
+      "necromancy": 65,
+      "knowledge": 50,
+      "type:undead": 45,
+      "deity:vecna": 20,
+      "deity:pelor": -80
+    },
+    "tabooTags": [
+      "healing",
+      "charity"
+    ],
+    "deedReactionRules": [
+      {
+        "id": "afflux_edict",
+        "polarity": "edict",
+        "deedTagsAny": [
+          "necromancy",
+          "research"
+        ],
+        "favorDelta": 15,
+        "whisperText": "Afflux notes your devotion."
+      },
+      {
+        "id": "afflux_anathema",
+        "polarity": "anathema",
+        "deedTagsAny": [
+          "mercy"
+        ],
+        "favorDelta": -25,
+        "penanceAdded": 20,
+        "whisperText": "Afflux withdraws favor in quiet rebuke."
+      }
+    ],
+    "favorTierBoons": {
+      "favored": {
+        "dnd35eModifiers": [
+          {
+            "targetStat": "save_will",
+            "value": 1,
+            "bonusType": "profane"
+          }
+        ],
+        "grantedTags": [
+          "boon:afflux_favored"
+        ]
+      },
+      "chosen": {
+        "dnd35eModifiers": [
+          {
+            "targetStat": "save_will",
+            "value": 2,
+            "bonusType": "profane"
+          }
+        ],
+        "grantedTags": [
+          "boon:afflux_chosen"
+        ]
+      }
+    }
+  }
+}

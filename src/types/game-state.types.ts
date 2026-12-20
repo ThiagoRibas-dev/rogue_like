@@ -318,6 +318,7 @@ export interface TelemetryMetrics {
 
 /** Discriminated reference to a sub-target owned by a targeted actor (item, natural limb, class bulk, or batch). */
 export type SubTargetRef =
+  | { readonly kind: 'entity'; readonly entityId: EntityId }
   | { readonly kind: 'item'; readonly itemEntityId: EntityId }
   | { readonly kind: 'natural_limb'; readonly limbId: string; readonly limbIndex?: number | undefined }
   | { readonly kind: 'all_matching'; readonly filterKey: string }

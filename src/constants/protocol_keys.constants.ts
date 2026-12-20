@@ -285,5 +285,28 @@ export const MAX_EXPIRED_STATUS_HISTORY = 20 as const;
 /** Coarse spatial bucket edge dimension (in tiles) for radius acceleration queries. */
 export const SPATIAL_BUCKET_SIZE = 8 as const;
 
+/** Generic Tier 1 item concealment semantic tags evaluated by crime confiscation & customs inspection. */
+export const CONSOLE_CONCEALMENT_TAG = {
+  Invisible: 'invisible',
+  Visual: 'concealed:visual',
+  Physical: 'concealed:physical',
+  Extradimensional: 'concealed:extradimensional',
+  Absolute: 'concealed:absolute'
+} as const;
+
+/** Union of canonical Tier 1 item concealment semantic tags. */
+export type ConsoleConcealmentTag = (typeof CONSOLE_CONCEALMENT_TAG)[keyof typeof CONSOLE_CONCEALMENT_TAG];
+
+/** Generic Tier 1 sense-piercing semantic tags checked on inspectors/guards against concealed items. */
+export const CONSOLE_INSPECTION_SENSE_TAG = {
+  SeeInvisibility: 'senses:see_invisibility',
+  DetectMagic: 'senses:detect_magic',
+  TrueSeeing: 'senses:true_seeing'
+} as const;
+
+/** Union of canonical Tier 1 inspection sense-piercing tags. */
+export type ConsoleInspectionSenseTag =
+  (typeof CONSOLE_INSPECTION_SENSE_TAG)[keyof typeof CONSOLE_INSPECTION_SENSE_TAG];
+
 /** Default baseline Console turn energy cost when no ruleset cost override applies. */
 export const DEFAULT_CONSOLE_ACTION_ENERGY = 100 as const;

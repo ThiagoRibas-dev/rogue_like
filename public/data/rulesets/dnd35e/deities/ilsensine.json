@@ -1,0 +1,77 @@
+{
+  "ilsensine": {
+    "id": "ilsensine",
+    "name": "Ilsensine",
+    "title": "The Great Brain",
+    "description": "Illithid greater deity of mental dominion, forbidden lore, and magic.",
+    "patronKind": "deity",
+    "sourceOrigin": "non_srd",
+    "deityAlignment": "LE",
+    "oneStepAlignmentRule": true,
+    "domains": [
+      "evil",
+      "knowledge",
+      "law",
+      "magic"
+    ],
+    "favoredWeaponId": "unarmed_strike",
+    "acceptUnmatchedOfferings": true,
+    "tagAffinities": {
+      "knowledge": 75,
+      "magic": 70,
+      "deity:vecna": 25,
+      "deity:pelor": -70
+    },
+    "tabooTags": [
+      "chaos"
+    ],
+    "deedReactionRules": [
+      {
+        "id": "ilsensine_edict",
+        "polarity": "edict",
+        "deedTagsAny": [
+          "research",
+          "slavery"
+        ],
+        "favorDelta": 15,
+        "whisperText": "Ilsensine notes your devotion."
+      },
+      {
+        "id": "ilsensine_anathema",
+        "polarity": "anathema",
+        "deedTagsAny": [
+          "charity"
+        ],
+        "favorDelta": -25,
+        "penanceAdded": 20,
+        "whisperText": "Ilsensine withdraws favor in quiet rebuke."
+      }
+    ],
+    "favorTierBoons": {
+      "favored": {
+        "dnd35eModifiers": [
+          {
+            "targetStat": "save_will",
+            "value": 1,
+            "bonusType": "profane"
+          }
+        ],
+        "grantedTags": [
+          "boon:ilsensine_favored"
+        ]
+      },
+      "chosen": {
+        "dnd35eModifiers": [
+          {
+            "targetStat": "save_will",
+            "value": 2,
+            "bonusType": "profane"
+          }
+        ],
+        "grantedTags": [
+          "boon:ilsensine_chosen"
+        ]
+      }
+    }
+  }
+}

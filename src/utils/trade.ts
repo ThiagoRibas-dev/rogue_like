@@ -11,10 +11,18 @@ import {
   type ShopEconomyProfile
 } from '../systems/macro/settlement_registry.ts';
 import { ComponentType } from '../types/components.types.ts';
-import type { ShopComponent, MemoryComponent } from '../types/components.types.ts';
+import type {
+  FactionComponent,
+  MemoryComponent,
+  ShopComponent,
+  TagsComponent,
+  TemplateComponent
+} from '../types/components.types.ts';
 import { getEffectiveStandingBetween } from './faction.ts';
 import { FacetBindingKey, RelationshipAxisKey } from '../constants/personality.constants.ts';
+import { CONTRABAND_FENCE_TAGS } from '../constants/social.constants.ts';
 import { MerchantBuybackRejectionReason } from '../constants/macro_world.constants.ts';
+import { getMatchedContrabandTags, resolveJurisdictionLawProfile } from '../systems/crime.system.ts';
 import { getDirectedSocialAxes } from '../systems/social/social_graph.system.ts';
 import { resolveBoundFacetValue } from './psychology_facets.ts';
 
@@ -196,10 +204,41 @@ export function filterItemsBySettlementGpLimit(
 export function evaluateMerchantBuybackEligibility(
   state: Readonly<GameState>,
   shopEntityId: EntityId,
-  itemDef: Pick<ItemDefinition, 'baseValue' | 'currencyUnit' | 'name' | 'id'>,
+  itemDef: Pick<ItemDefinition, 'baseValue' | 'currencyUnit' | 'name' | 'id' | 'tags'>,
   effectiveSellPrice: number,
-  sellerId?: EntityId
+  sellerId?: EntityId,
+  itemEntityId?: EntityId
 ): MerchantBuybackEligibility {
+  const shopFaction = (getComponent(state, shopEntityId, ComponentType.Faction) as FactionComponent | undefined)
+    ?.factionId;
+  const shopTags = new Set<string>(
+    (getComponent(state, shopEntityId, ComponentType.Tags) as TagsComponent | undefined)?.tags ?? []
+  );
+  const shopTemplate = getComponent(state, shopEntityId, ComponentType.Template) as TemplateComponent | undefined;
+  if (shopTemplate) {
+    for (const tag of state.campaign.entities[shopTemplate.templateId]?.tags ?? []) {
+      shopTags.add(tag);
+    }
+  }
+  let isFence = false;
+  for (const fenceTag of CONTRABAND_FENCE_TAGS) {
+    if (shopTags.has(fenceTag)) {
+      isFence = true;
+      break;
+    }
+  }
+  if (!isFence) {
+    const lawProfile = resolveJurisdictionLawProfile(state, shopFaction, state.currentAreaId);
+    const contrabandTags = getMatchedContrabandTags(state, itemDef, lawProfile, itemEntityId);
+    if (contrabandTags.length > 0) {
+      return {
+        allowed: false,
+        rejectionCode: MerchantBuybackRejectionReason.ContrabandRefused,
+        reason: `Merchant refuses contraband (${contrabandTags.join(', ')}).`
+      };
+    }
+  }
+
   const shop = getComponent(state, shopEntityId, ComponentType.Shop) as ShopComponent | undefined;
   const economyProfile = resolveShopEconomyProfile(state, shop, state.currentAreaId, sellerId, 'sell');
   if (!economyProfile) {

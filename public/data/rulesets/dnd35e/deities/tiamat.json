@@ -1,0 +1,84 @@
+{
+  "tiamat": {
+    "id": "tiamat",
+    "name": "Tiamat",
+    "title": "The Chromatic Dragon",
+    "description": "Queen of evil dragons, conquest, greed, and ruthless tyranny.",
+    "patronKind": "deity",
+    "sourceOrigin": "non_srd",
+    "deityAlignment": "LE",
+    "oneStepAlignmentRule": true,
+    "domains": [
+      "destruction",
+      "evil",
+      "law",
+      "trickery"
+    ],
+    "favoredWeaponId": "heavy_pick",
+    "acceptUnmatchedOfferings": true,
+    "tagAffinities": {
+      "valuable": 75,
+      "gold": 75,
+      "deity:bahamut": -100,
+      "deity:kurtulmak": 35,
+      "alignment:good": -80
+    },
+    "tabooTags": [
+      "charity",
+      "mercy"
+    ],
+    "deedReactionRules": [
+      {
+        "id": "tiamat_edict",
+        "polarity": "edict",
+        "deedTagsAny": [
+          "murder",
+          "conspiracy"
+        ],
+        "favorDelta": 15,
+        "whisperText": "Tiamat notes your devotion."
+      },
+      {
+        "id": "tiamat_anathema",
+        "polarity": "anathema",
+        "deedTagsAny": [
+          "charity"
+        ],
+        "favorDelta": -25,
+        "penanceAdded": 20,
+        "whisperText": "Tiamat withdraws favor in quiet rebuke."
+      }
+    ],
+    "favorTierBoons": {
+      "favored": {
+        "dnd35eModifiers": [
+          {
+            "targetStat": "save_will",
+            "value": 1,
+            "bonusType": "profane"
+          }
+        ],
+        "grantedTags": [
+          "boon:tiamat_favored"
+        ]
+      },
+      "chosen": {
+        "dnd35eModifiers": [
+          {
+            "targetStat": "save_will",
+            "value": 2,
+            "bonusType": "profane"
+          }
+        ],
+        "grantedTags": [
+          "boon:tiamat_chosen"
+        ]
+      }
+    },
+    "allowedAlignments": [
+      "LE",
+      "NE",
+      "CE"
+    ]
+  }
+}

@@ -53,7 +53,10 @@
         "direction": "edge",
         "placementSide": "left"
       }
-    ]
+    ],
+    "macroSiteId": "site_shroudgarde",
+    "settlementCategoryId": "small_town",
+    "demographicProfileId": "human_frontier"
   },
   "shroudgarde_gate": {
     "id": "shroudgarde_gate",
@@ -76,6 +79,11 @@
       {
         "templateId": "constable_derek",
         "x": 40,
+        "y": 24
+      },
+      {
+        "templateId": "civic_notice_board",
+        "x": 36,
         "y": 24
       }
     ],
@@ -124,6 +132,11 @@
         "templateId": "dwarf_laurent",
         "x": 43,
         "y": 24
+      },
+      {
+        "templateId": "altar_pelor",
+        "x": 40,
+        "y": 20
       }
     ],
     "connections": [
@@ -269,6 +282,11 @@
         "targetAreaId": "wizard_tower_f1",
         "direction": "edge",
         "placementSide": "left"
+      },
+      {
+        "targetAreaId": "sylvanmere_enclave",
+        "direction": "edge",
+        "placementSide": "bottom"
       }
     ]
   },
@@ -306,6 +324,16 @@
         "targetAreaId": "marsh_mirrored",
         "direction": "edge",
         "placementSide": "right"
+      },
+      {
+        "targetAreaId": "hearthvale_homestead",
+        "direction": "edge",
+        "placementSide": "top"
+      },
+      {
+        "targetAreaId": "saltwind_port",
+        "direction": "edge",
+        "placementSide": "bottom"
       }
     ]
   },
@@ -584,6 +612,11 @@
       {
         "targetAreaId": "watchtower_f2",
         "direction": "up"
+      },
+      {
+        "targetAreaId": "ironhearth_hold",
+        "direction": "edge",
+        "placementSide": "right"
       }
     ]
   },
@@ -1077,7 +1110,10 @@
         "targetAreaId": "moathouse_dungeons",
         "direction": "down"
       }
-    ]
+    ],
+    "macroSiteId": "site_moathouse",
+    "settlementCategoryId": "thorp",
+    "demographicProfileId": "orcish_war_camp"
   },
   "moathouse_dungeons": {
     "id": "moathouse_dungeons",
@@ -2313,6 +2349,254 @@
       },
       {
         "targetAreaId": "incursion_lesser_vault_2",
+        "direction": "edge",
+        "placementSide": "left"
+      }
+    ]
+  },
+  "ironhearth_hold": {
+    "id": "ironhearth_hold",
+    "name": "Ironhearth Hold",
+    "generatorType": "digger",
+    "dangerRating": 0,
+    "tags": [
+      "town",
+      "dwarven",
+      "fortress"
+    ],
+    "crBudget": 20,
+    "encounterProfileId": "town_encounter",
+    "environmentType": "underground",
+    "macroSiteId": "site_ironhearth",
+    "settlementCategoryId": "small_town",
+    "demographicProfileId": "dwarven_hold",
+    "proceduralPalette": {
+      "floor": "stone_floor",
+      "wall": "stone_wall",
+      "door": "iron_gate",
+      "water": "shallow_water"
+    },
+    "placedEntities": [
+      {
+        "templateId": "thane_borin",
+        "x": 40,
+        "y": 24
+      },
+      {
+        "templateId": "altar_moradin",
+        "x": 34,
+        "y": 22
+      },
+      {
+        "templateId": "civic_notice_board",
+        "x": 46,
+        "y": 22
+      }
+    ],
+    "connections": [
+      {
+        "targetAreaId": "watchtower_f1",
+        "direction": "edge",
+        "placementSide": "left"
+      }
+    ]
+  },
+  "sylvanmere_enclave": {
+    "id": "sylvanmere_enclave",
+    "name": "Sylvanmere Enclave",
+    "generatorType": "cellular",
+    "dangerRating": 0,
+    "tags": [
+      "town",
+      "elven",
+      "sanctuary"
+    ],
+    "crBudget": 15,
+    "encounterProfileId": "town_encounter",
+    "environmentType": "outdoors",
+    "macroSiteId": "site_sylvanmere",
+    "settlementCategoryId": "village",
+    "demographicProfileId": "elven_enclave",
+    "proceduralPalette": {
+      "floor": "grass_floor",
+      "wall": "dense_trees",
+      "door": "wooden_door",
+      "water": "shallow_water"
+    },
+    "placedEntities": [
+      {
+        "templateId": "lady_sylvaris",
+        "x": 40,
+        "y": 24
+      },
+      {
+        "templateId": "altar_corellon",
+        "x": 34,
+        "y": 20
+      }
+    ],
+    "connections": [
+      {
+        "targetAreaId": "forest_haunted",
+        "direction": "edge",
+        "placementSide": "bottom"
+      }
+    ]
+  },
+  "hearthvale_homestead": {
+    "id": "hearthvale_homestead",
+    "name": "Hearthvale Homestead",
+    "generatorType": "digger",
+    "dangerRating": 0,
+    "tags": [
+      "town",
+      "homestead",
+      "farming"
+    ],
+    "crBudget": 10,
+    "encounterProfileId": "town_encounter",
+    "environmentType": "outdoors",
+    "macroSiteId": "site_hearthvale",
+    "settlementCategoryId": "thorp",
+    "demographicProfileId": "halfling_shire",
+    "proceduralPalette": {
+      "floor": "grass_floor",
+      "wall": "town_wall",
+      "door": "wooden_door",
+      "water": "shallow_water"
+    },
+    "placedEntities": [
+      {
+        "templateId": "homestead_hearthstone",
+        "x": 40,
+        "y": 22
+      },
+      {
+        "templateId": "civic_notice_board",
+        "x": 35,
+        "y": 22
+      },
+      {
+        "templateId": "homestead_farmer",
+        "x": 44,
+        "y": 24
+      },
+      {
+        "templateId": "rowan_homesteader",
+        "x": 36,
+        "y": 26
+      },
+      {
+        "templateId": "dairy_cow",
+        "x": 48,
+        "y": 24
+      },
+      {
+        "templateId": "wool_sheep",
+        "x": 49,
+        "y": 26
+      },
+      {
+        "templateId": "barn_chicken",
+        "x": 47,
+        "y": 27
+      }
+    ],
+    "connections": [
+      {
+        "targetAreaId": "orlane_east",
+        "direction": "edge",
+        "placementSide": "top"
+      }
+    ]
+  },
+  "saltwind_port": {
+    "id": "saltwind_port",
+    "name": "Saltwind Port",
+    "generatorType": "digger",
+    "dangerRating": 0,
+    "tags": [
+      "town",
+      "coastal",
+      "port"
+    ],
+    "crBudget": 20,
+    "encounterProfileId": "town_encounter",
+    "environmentType": "outdoors",
+    "macroSiteId": "site_saltwind",
+    "settlementCategoryId": "small_town",
+    "demographicProfileId": "coastal_port",
+    "proceduralPalette": {
+      "floor": "town_floor",
+      "wall": "town_wall",
+      "door": "wooden_door",
+      "water": "shallow_water"
+    },
+    "placedEntities": [
+      {
+        "templateId": "harbor_captain_mira",
+        "x": 40,
+        "y": 24
+      },
+      {
+        "templateId": "customs_inspector_vance",
+        "x": 46,
+        "y": 24
+      },
+      {
+        "templateId": "altar_bahamut",
+        "x": 34,
+        "y": 20
+      },
+      {
+        "templateId": "civic_notice_board",
+        "x": 36,
+        "y": 26
+      }
+    ],
+    "connections": [
+      {
+        "targetAreaId": "orlane_east",
+        "direction": "edge",
+        "placementSide": "bottom"
+      },
+      {
+        "targetAreaId": "saltwind_dockside",
+        "direction": "edge",
+        "placementSide": "right"
+      }
+    ]
+  },
+  "saltwind_dockside": {
+    "id": "saltwind_dockside",
+    "name": "Saltwind Smuggler's Wharf",
+    "generatorType": "digger",
+    "dangerRating": 1,
+    "tags": [
+      "town",
+      "coastal",
+      "docks",
+      "underworld"
+    ],
+    "crBudget": 20,
+    "encounterProfileId": "town_encounter",
+    "environmentType": "outdoors",
+    "proceduralPalette": {
+      "floor": "wood_floor",
+      "wall": "town_wall",
+      "door": "wooden_door",
+      "water": "shallow_water"
+    },
+    "placedEntities": [
+      {
+        "templateId": "kestrel_fence",
+        "x": 40,
+        "y": 24
+      }
+    ],
+    "connections": [
+      {
+        "targetAreaId": "saltwind_port",
         "direction": "edge",
         "placementSide": "left"
       }

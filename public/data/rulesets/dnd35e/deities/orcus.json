@@ -1,0 +1,83 @@
+{
+  "orcus": {
+    "id": "orcus",
+    "name": "Orcus",
+    "title": "Demon Prince of the Undead",
+    "description": "Lord of undeath, necromantic tyranny, and relentless vengeance.",
+    "patronKind": "deity",
+    "sourceOrigin": "non_srd",
+    "deityAlignment": "CE",
+    "oneStepAlignmentRule": true,
+    "domains": [
+      "chaos",
+      "death",
+      "evil"
+    ],
+    "favoredWeaponId": "heavy_mace",
+    "acceptUnmatchedOfferings": true,
+    "tagAffinities": {
+      "corpse": 85,
+      "necromancy": 85,
+      "type:undead": 90,
+      "deity:doresain": 45,
+      "deity:pelor": -100,
+      "deity:nerull": -40
+    },
+    "tabooTags": [
+      "sun",
+      "healing",
+      "good"
+    ],
+    "deedReactionRules": [
+      {
+        "id": "orcus_edict",
+        "polarity": "edict",
+        "deedTagsAny": [
+          "necromancy",
+          "murder",
+          "desecration"
+        ],
+        "favorDelta": 15,
+        "whisperText": "Orcus notes your devotion."
+      },
+      {
+        "id": "orcus_anathema",
+        "polarity": "anathema",
+        "deedTagsAny": [
+          "charity",
+          "mercy",
+          "heal"
+        ],
+        "favorDelta": -25,
+        "penanceAdded": 20,
+        "whisperText": "Orcus withdraws favor in quiet rebuke."
+      }
+    ],
+    "favorTierBoons": {
+      "favored": {
+        "dnd35eModifiers": [
+          {
+            "targetStat": "save_will",
+            "value": 1,
+            "bonusType": "profane"
+          }
+        ],
+        "grantedTags": [
+          "boon:orcus_favored"
+        ]
+      },
+      "chosen": {
+        "dnd35eModifiers": [
+          {
+            "targetStat": "save_will",
+            "value": 2,
+            "bonusType": "profane"
+          }
+        ],
+        "grantedTags": [
+          "boon:orcus_chosen"
+        ]
+      }
+    }
+  }
+}

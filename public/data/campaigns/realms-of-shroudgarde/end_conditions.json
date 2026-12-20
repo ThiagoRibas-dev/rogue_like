@@ -1,0 +1,168 @@
+{
+  "victory_elemental_scourge": {
+    "id": "victory_elemental_scourge",
+    "title": "Scourge of the Elemental Temple",
+    "subtitle": "The Fungal Shadow Breaks",
+    "kind": "victory",
+    "priority": 100,
+    "allowContinueAfter": true,
+    "allowHeirSuccession": true,
+    "bannerTone": "good",
+    "summaryText": "With the Temple of Elemental Evil cleansed and the realms secured, the people of Shroudgarde breathe free.",
+    "conditions": [
+      {
+        "type": "quest_status",
+        "target": "quest_temple_of_elemental_evil",
+        "operator": "==",
+        "value": 1
+      }
+    ],
+    "epilogueFragments": [
+      {
+        "id": "epilogue_homestead_flourish",
+        "heading": "The Hearthvale Sanctuary",
+        "body": "Settlers and caravans flocked to your flourishing homestead, turning humble pastureland into a beacon of prosperity.",
+        "priority": 90,
+        "conditions": [
+          { "type": "homestead_rank", "operator": ">=", "value": 2 }
+        ]
+      },
+      {
+        "id": "epilogue_household_legacy",
+        "heading": "Kin Around the Hearth",
+        "body": "Your household gathered in peace, passing down stories of spore, steel, and hard-won dawn.",
+        "priority": 80,
+        "conditions": [
+          { "type": "household_members_count", "operator": ">=", "value": 2 }
+        ]
+      },
+      {
+        "id": "epilogue_chosen_faith",
+        "heading": "Blessed by the Pantheon",
+        "body": "A silver-lit shrine bore your sigil as your patron's chosen champion across the borderlands.",
+        "priority": 70,
+        "conditions": [
+          { "type": "deity_favor_threshold", "operator": ">=", "value": 60 }
+        ]
+      }
+    ]
+  },
+  "victory_lord_of_hearthvale": {
+    "id": "victory_lord_of_hearthvale",
+    "title": "Warden of Hearthvale",
+    "subtitle": "A Prosperous Frontier Seat",
+    "kind": "victory",
+    "priority": 95,
+    "allowContinueAfter": true,
+    "allowHeirSuccession": true,
+    "bannerTone": "good",
+    "summaryText": "Through harvest, trade, and wise governance, your settlement rose to stand beside the great towns of the realm.",
+    "conditions": [
+      { "type": "homestead_rank", "operator": ">=", "value": 3 }
+    ],
+    "epilogueFragments": [
+      {
+        "id": "epilogue_lord_dynasty",
+        "heading": "Founders of the Vale",
+        "body": "Generations remembered the warmth of your hearthstone and the fairness of your laws.",
+        "priority": 85,
+        "conditions": [
+          { "type": "household_members_count", "operator": ">=", "value": 2 }
+        ]
+      },
+      {
+        "id": "epilogue_lord_relic",
+        "heading": "Heirloom of the Charter",
+        "body": "Your consecrated heirloom hung above the great hall mantle as a pledge of enduring peace.",
+        "priority": 75,
+        "conditions": [
+          { "type": "has_legacy_item", "minGeneration": 1 }
+        ]
+      }
+    ]
+  },
+  "victory_herald_of_faith": {
+    "id": "victory_herald_of_faith",
+    "title": "Herald of the Divine",
+    "subtitle": "A Living Covenant",
+    "kind": "victory",
+    "priority": 90,
+    "allowContinueAfter": true,
+    "allowHeirSuccession": true,
+    "bannerTone": "good",
+    "summaryText": "Your unwavering devotion united pilgrims across Shroudgarde, Ironhearth, Sylvanmere, and Saltwind.",
+    "conditions": [
+      { "type": "deity_favor_threshold", "operator": ">=", "value": 60 },
+      { "type": "renown_threshold", "axis": "fame", "operator": ">=", "value": 100 }
+    ],
+    "epilogueFragments": [
+      {
+        "id": "epilogue_faith_hearth",
+        "heading": "Temple & Hearth",
+        "body": "Pilgrims journeyed through your prosperous estate on their way to receive blessings.",
+        "priority": 70,
+        "conditions": [
+          { "type": "homestead_rank", "operator": ">=", "value": 2 }
+        ]
+      }
+    ]
+  },
+  "victory_shadow_broker": {
+    "id": "victory_shadow_broker",
+    "title": "Master of Saltwind's Shadows",
+    "subtitle": "Every Manifest Has a Price",
+    "kind": "victory",
+    "priority": 85,
+    "allowContinueAfter": true,
+    "allowHeirSuccession": true,
+    "bannerTone": "crimson",
+    "summaryText": "From Smuggler's Wharf to the Moathouse vaults, nothing moved unseen across the borderlands without your tribute.",
+    "conditions": [
+      { "type": "renown_threshold", "axis": "infamy", "operator": ">=", "value": 100 }
+    ],
+    "epilogueFragments": [
+      {
+        "id": "epilogue_shadow_relic",
+        "heading": "The Veiled Vault",
+        "body": "Hidden beneath an illusioned seal, your consecrated keepsake guarded the secrets of every guild.",
+        "priority": 70,
+        "conditions": [
+          { "type": "has_legacy_item", "minGeneration": 1 }
+        ]
+      }
+    ]
+  },
+  "retirement_golden_years": {
+    "id": "retirement_golden_years",
+    "title": "Golden Years in the Realms",
+    "subtitle": "A Life Well Lived",
+    "kind": "retire",
+    "manualOnly": true,
+    "priority": 50,
+    "allowContinueAfter": false,
+    "allowHeirSuccession": true,
+    "bannerTone": "info",
+    "summaryText": "Setting aside steel and charter alike, you entrusted the future of the Realms of Shroudgarde to the next generation.",
+    "conditions": [],
+    "epilogueFragments": [
+      {
+        "id": "epilogue_retire_homestead",
+        "heading": "Quiet Lanterns",
+        "body": "The homestead fields whispered softly in the evening wind as your heirs took up the lantern.",
+        "priority": 80,
+        "conditions": [
+          { "type": "homestead_rank", "operator": ">=", "value": 1 }
+        ]
+      },
+      {
+        "id": "epilogue_retire_kin",
+        "heading": "Passing the Torch",
+        "body": "Your companions and family gathered around the hearthstone to hear your last tales of the borderlands.",
+        "priority": 70,
+        "conditions": [
+          { "type": "household_members_count", "operator": ">=", "value": 2 }
+        ]
+      }
+    ]
+  }
+}

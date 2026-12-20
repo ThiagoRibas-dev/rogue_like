@@ -1,1 +1,55 @@
-{}
+{
+  "cult_hierarchy": {
+    "id": "cult_hierarchy",
+    "factionId": "cultists",
+    "ranks": [
+      {
+        "rankId": "acolyte",
+        "displayName": "Acolyte of Rot",
+        "tier": 0,
+        "maxSlots": 4,
+        "titlePool": ["the Spore-Touched", "the Whispering", "the Veiled"]
+      },
+      {
+        "rankId": "high_cultist",
+        "displayName": "Elemental Chosen",
+        "tier": 1,
+        "maxSlots": 2,
+        "statMultipliers": {
+          "maxHp": 1.35
+        },
+        "titlePool": ["the Blighted", "the Rotbearer"]
+      }
+    ],
+    "scarPool": [
+      { "id": "spore_burn", "description": "mottled fungal scarring" },
+      { "id": "ember_brand", "description": "seared temple brand" }
+    ]
+  },
+  "goblin_hierarchy": {
+    "id": "goblin_hierarchy",
+    "factionId": "goblins",
+    "ranks": [
+      {
+        "rankId": "skirmisher",
+        "displayName": "Skirmisher",
+        "tier": 0,
+        "maxSlots": 4,
+        "titlePool": ["the Sneaky", "the Scarred", "the Swift"]
+      },
+      {
+        "rankId": "warchief",
+        "displayName": "Warchief",
+        "tier": 1,
+        "maxSlots": 1,
+        "statMultipliers": {
+          "maxHp": 1.4
+        },
+        "titlePool": ["the Fang", "the Iron-Tooth"]
+      }
+    ],
+    "scarPool": [
+      { "id": "raider_slash", "description": "jagged blade scar" }
+    ]
+  }
+}

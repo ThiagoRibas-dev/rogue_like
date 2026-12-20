@@ -1,0 +1,99 @@
+{
+  "prosperous_homestead": {
+    "id": "prosperous_homestead",
+    "name": "Build a Prosperous Homestead",
+    "description": "Grow Hearthvale Homestead (or any owned settlement) to Rank 2.",
+    "category": "homestead",
+    "availableAtCreation": true,
+    "completionConditions": [
+      {
+        "type": "homestead_rank",
+        "operator": ">=",
+        "value": 2
+      }
+    ],
+    "rewardMoodDelta": 20,
+    "epilogueText": "Through patient stewardship, Hearthvale blossomed into a thriving sanctuary on the Shroudgarde frontier."
+  },
+  "found_a_dynasty": {
+    "id": "found_a_dynasty",
+    "name": "Found a Dynasty",
+    "description": "Build a household of at least two members united beneath your roof.",
+    "category": "family",
+    "availableAtCreation": true,
+    "completionConditions": [
+      {
+        "type": "household_members_count",
+        "operator": ">=",
+        "value": 2
+      }
+    ],
+    "rewardMoodDelta": 25,
+    "epilogueText": "Around the warm hearth of your household, love and kinship took root to endure beyond a single lifetime."
+  },
+  "consecrate_family_relic": {
+    "id": "consecrate_family_relic",
+    "name": "Consecrate an Heirloom Relic",
+    "description": "Consecrate a legacy item that carries your deeds to future generations.",
+    "category": "heirloom",
+    "availableAtCreation": true,
+    "completionConditions": [
+      {
+        "type": "has_legacy_item",
+        "minGeneration": 1
+      }
+    ],
+    "rewardMoodDelta": 15,
+    "epilogueText": "Your consecrated heirloom passed from hand to hand, humming with the echoes of your triumphs."
+  },
+  "herald_of_the_pantheon": {
+    "id": "herald_of_the_pantheon",
+    "name": "Herald of the Pantheon",
+    "description": "Attain the highest divine favor with your chosen patron deity.",
+    "category": "faith",
+    "availableAtCreation": true,
+    "completionConditions": [
+      {
+        "type": "deity_favor_threshold",
+        "operator": ">=",
+        "value": 60
+      }
+    ],
+    "rewardMoodDelta": 30,
+    "epilogueText": "Songs of your devotion echoed through the sanctuaries of Shroudgarde, Ironhearth, Sylvanmere, and Saltwind."
+  },
+  "shadow_of_saltwind": {
+    "id": "shadow_of_saltwind",
+    "name": "Shadow of Saltwind Wharf",
+    "description": "Accumulate notoriety across the realm's harbors and underworlds.",
+    "category": "renown",
+    "availableAtCreation": true,
+    "completionConditions": [
+      {
+        "type": "renown_threshold",
+        "axis": "infamy",
+        "operator": ">=",
+        "value": 50
+      }
+    ],
+    "rewardMoodDelta": 15,
+    "epilogueText": "Customs inspectors checked every manifest twice whenever whispers of your name drifted off the tide."
+  },
+  "legend_of_the_realms": {
+    "id": "legend_of_the_realms",
+    "name": "Living Legend of Shroudgarde",
+    "description": "Earn renown as a celebrated hero of the borderlands.",
+    "category": "renown",
+    "availableAtCreation": true,
+    "completionConditions": [
+      {
+        "type": "renown_threshold",
+        "axis": "fame",
+        "operator": ">=",
+        "value": 100
+      }
+    ],
+    "rewardMoodDelta": 30,
+    "epilogueText": "Bards in every tavern from Saltwind Port to Ironhearth Hold toasted your name."
+  }
+}

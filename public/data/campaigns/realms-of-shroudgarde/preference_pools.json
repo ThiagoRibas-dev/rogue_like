@@ -1,0 +1,49 @@
+{
+  "humanoid_baseline": {
+    "id": "humanoid_baseline",
+    "layer": "species",
+    "matchTagsAny": ["actor"],
+    "baseAffinities": {},
+    "baseTabooTags": [],
+    "baseAttractionTags": [],
+    "baseExcludedAttractionTags": [],
+    "rollCountRange": [1, 2],
+    "rollCandidates": [
+      { "tag": "material:stone", "kind": "affinity", "weightRange": [10, 40] },
+      { "tag": "job:building", "kind": "affinity", "weightRange": [10, 35] },
+      { "tag": "job:hauling", "kind": "affinity", "weightRange": [-15, 25] },
+      { "tag": "hobby:carving", "kind": "affinity", "weightRange": [15, 45] }
+    ]
+  },
+  "town_guild_culture": {
+    "id": "town_guild_culture",
+    "layer": "culture",
+    "matchTagsAny": ["town"],
+    "matchFactionIds": ["town"],
+    "baseAffinities": {
+      "job:crafting": 10
+    },
+    "baseTabooTags": [],
+    "baseAttractionTags": [],
+    "baseExcludedAttractionTags": [],
+    "rollCountRange": [0, 1],
+    "rollCandidates": [
+      { "tag": "valuable", "kind": "affinity", "weightRange": [15, 45] }
+    ]
+  },
+  "artisan_temperament": {
+    "id": "artisan_temperament",
+    "layer": "individual",
+    "matchTagsAny": ["colonist"],
+    "matchFactionIds": [],
+    "baseAffinities": {},
+    "baseTabooTags": [],
+    "baseAttractionTags": [],
+    "baseExcludedAttractionTags": [],
+    "rollCountRange": [1, 1],
+    "rollCandidates": [
+      { "tag": "workshop:masonry", "kind": "affinity", "weightRange": [20, 50] },
+      { "tag": "hobby:carving", "kind": "affinity", "weightRange": [20, 50] }
+    ]
+  }
+}

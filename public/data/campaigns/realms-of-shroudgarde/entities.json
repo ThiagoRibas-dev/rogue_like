@@ -2550,5 +2550,561 @@
         "chance": 0.85
       }
     ]
+  },
+  "homestead_hearthstone": {
+    "spriteId": "tile_pressure_plate_up",
+    "id": "homestead_hearthstone",
+    "name": "Homestead Hearthstone",
+    "glyph": "H",
+    "fg": "#f59e0b",
+    "bg": "transparent",
+    "isActor": false,
+    "dialogueId": "__hearthstone__",
+    "tags": [
+      "settlement:hearthstone",
+      "interactable"
+    ]
+  },
+  "civic_notice_board": {
+    "spriteId": "tile_chest_closed",
+    "id": "civic_notice_board",
+    "name": "Civic Notice Board",
+    "glyph": "B",
+    "fg": "#fbbf24",
+    "bg": "transparent",
+    "isActor": false,
+    "dialogueId": "__notice_board__",
+    "tags": [
+      "settlement:notice_board",
+      "interactable"
+    ]
+  },
+  "homestead_farmer": {
+    "spriteId": "actor_shopkeep",
+    "id": "homestead_farmer",
+    "name": "Homestead Farmer",
+    "glyph": "f",
+    "fg": "#86efac",
+    "bg": "transparent",
+    "isActor": true,
+    "speed": 100,
+    "inventoryConfig": {
+      "baseCapacity": 6
+    },
+    "ai": {
+      "profileId": "colony_laborer",
+      "aggroRadius": 6,
+      "wanders": true
+    },
+    "faction": "citizens",
+    "attitude": "friendly",
+    "tags": [
+      "actor",
+      "town",
+      "colonist",
+      "farmer"
+    ],
+    "enablePsychology": true,
+    "occupationId": "farmer",
+    "hobbyId": "botany",
+    "needs": {
+      "rest": 85,
+      "comfort": 80
+    },
+    "laborPriorities": {
+      "farming": 1,
+      "ranching": 2,
+      "hauling": 2
+    },
+    "memory": {
+      "factionStandings": {},
+      "grudges": [],
+      "facts": [],
+      "knowledge": {}
+    }
+  },
+  "dairy_cow": {
+    "spriteId": "actor_shopkeep",
+    "id": "dairy_cow",
+    "name": "Dairy Cow",
+    "glyph": "C",
+    "fg": "#f8fafc",
+    "bg": "transparent",
+    "isActor": true,
+    "speed": 80,
+    "ai": {
+      "profileId": "pasture_grazer",
+      "wanders": true
+    },
+    "fighter": {
+      "maxHp": 18,
+      "attack": 2,
+      "defense": 1
+    },
+    "faction": "neutral",
+    "attitude": "friendly",
+    "tags": [
+      "actor",
+      "creature:animal",
+      "livestock",
+      "species:bovine"
+    ],
+    "rulesetData": {
+      "raceId": "cow"
+    },
+    "lifeCycle": {
+      "stageTableId": "bovine",
+      "initialStageId": "adult",
+      "genderId": "female",
+      "speciesTag": "species:bovine"
+    },
+    "husbandryProfile": {
+      "speciesTag": "species:bovine",
+      "feedTags": [
+        "feed:livestock",
+        "grain"
+      ],
+      "feedIntervalTurns": 300,
+      "forageConsumptionPerDay": 8,
+      "yields": [
+        {
+          "verb": "milk",
+          "itemId": "fresh_milk",
+          "intervalTurns": 240,
+          "baseCount": 2,
+          "requiresFed": true,
+          "requiredSelfTagsAll": [
+            "gender:female",
+            "lifecycle:adult"
+          ]
+        }
+      ]
+    }
+  },
+  "wool_sheep": {
+    "spriteId": "actor_shopkeep",
+    "id": "wool_sheep",
+    "name": "Meadow Sheep",
+    "glyph": "s",
+    "fg": "#e2e8f0",
+    "bg": "transparent",
+    "isActor": true,
+    "speed": 85,
+    "ai": {
+      "profileId": "pasture_grazer",
+      "wanders": true
+    },
+    "fighter": {
+      "maxHp": 12,
+      "attack": 1,
+      "defense": 1
+    },
+    "faction": "neutral",
+    "attitude": "friendly",
+    "tags": [
+      "actor",
+      "creature:animal",
+      "livestock",
+      "species:ovine"
+    ],
+    "rulesetData": {
+      "raceId": "sheep"
+    },
+    "lifeCycle": {
+      "stageTableId": "ovine",
+      "initialStageId": "adult",
+      "speciesTag": "species:ovine"
+    },
+    "husbandryProfile": {
+      "speciesTag": "species:ovine",
+      "feedTags": [
+        "feed:livestock",
+        "grain"
+      ],
+      "feedIntervalTurns": 300,
+      "forageConsumptionPerDay": 5,
+      "yields": [
+        {
+          "verb": "shear",
+          "itemId": "raw_wool",
+          "intervalTurns": 720,
+          "baseCount": 2,
+          "requiresFed": true,
+          "requiredSelfTagsAll": [
+            "lifecycle:adult"
+          ]
+        }
+      ]
+    }
+  },
+  "barn_chicken": {
+    "spriteId": "actor_shopkeep",
+    "id": "barn_chicken",
+    "name": "Barn Hen",
+    "glyph": "c",
+    "fg": "#fde68a",
+    "bg": "transparent",
+    "isActor": true,
+    "speed": 95,
+    "ai": {
+      "profileId": "pasture_grazer",
+      "wanders": true
+    },
+    "fighter": {
+      "maxHp": 6,
+      "attack": 1,
+      "defense": 0
+    },
+    "faction": "neutral",
+    "attitude": "friendly",
+    "tags": [
+      "actor",
+      "creature:animal",
+      "livestock",
+      "species:poultry"
+    ],
+    "rulesetData": {
+      "raceId": "chicken"
+    },
+    "lifeCycle": {
+      "stageTableId": "poultry",
+      "initialStageId": "adult",
+      "genderId": "female",
+      "speciesTag": "species:poultry"
+    },
+    "husbandryProfile": {
+      "speciesTag": "species:poultry",
+      "feedTags": [
+        "feed:livestock",
+        "grain"
+      ],
+      "feedIntervalTurns": 240,
+      "forageConsumptionPerDay": 2,
+      "yields": [
+        {
+          "verb": "collect_egg",
+          "itemId": "barn_egg",
+          "intervalTurns": 240,
+          "baseCount": 2,
+          "requiresFed": true,
+          "requiredSelfTagsAll": [
+            "gender:female",
+            "lifecycle:adult"
+          ]
+        }
+      ]
+    }
+  },
+  "altar_pelor": {
+    "id": "altar_pelor",
+    "name": "Altar of Pelor",
+    "glyph": "_",
+    "fg": "#f1c40f",
+    "bg": "transparent",
+    "spriteId": "tile_sarcophagus_closed",
+    "isActor": false,
+    "renderable": true,
+    "tags": [
+      "altar",
+      "divine",
+      "deity:pelor",
+      "terrain"
+    ]
+  },
+  "altar_moradin": {
+    "id": "altar_moradin",
+    "name": "Anvil-Altar of Moradin",
+    "glyph": "_",
+    "fg": "#b2bec3",
+    "bg": "transparent",
+    "spriteId": "tile_sarcophagus_closed",
+    "isActor": false,
+    "renderable": true,
+    "tags": [
+      "altar",
+      "divine",
+      "deity:moradin",
+      "terrain"
+    ]
+  },
+  "altar_corellon": {
+    "id": "altar_corellon",
+    "name": "Crescent Shrine of Corellon",
+    "glyph": "_",
+    "fg": "#74b9ff",
+    "bg": "transparent",
+    "spriteId": "tile_sarcophagus_closed",
+    "isActor": false,
+    "renderable": true,
+    "tags": [
+      "altar",
+      "divine",
+      "deity:corellon_larethian",
+      "terrain"
+    ]
+  },
+  "altar_bahamut": {
+    "id": "altar_bahamut",
+    "name": "Platinum Shrine of Bahamut",
+    "glyph": "_",
+    "fg": "#dfe6e9",
+    "bg": "transparent",
+    "spriteId": "tile_sarcophagus_closed",
+    "isActor": false,
+    "renderable": true,
+    "tags": [
+      "altar",
+      "divine",
+      "deity:bahamut",
+      "terrain"
+    ]
+  },
+  "customs_inspector_vance": {
+    "id": "customs_inspector_vance",
+    "name": "Customs Inspector Vance",
+    "glyph": "@",
+    "fg": "#0984e3",
+    "bg": "transparent",
+    "spriteId": "actor_shield_knight",
+    "isActor": true,
+    "speed": 100,
+    "fighter": {
+      "maxHp": 45,
+      "attack": 6,
+      "defense": 4
+    },
+    "archetypeId": "human",
+    "ai": {
+      "profileId": "stationary_vendor",
+      "wanders": false
+    },
+    "faction": "saltwind_guild",
+    "tags": [
+      "actor",
+      "npc",
+      "role:guard",
+      "guard",
+      "customs"
+    ],
+    "memory": {
+      "factionStandings": {},
+      "grudges": [],
+      "facts": [],
+      "knowledge": {}
+    },
+    "dialogueId": "customs_inspector_vance_tree"
+  },
+  "kestrel_fence": {
+    "id": "kestrel_fence",
+    "name": "Kestrel the Wharf Fence",
+    "glyph": "@",
+    "fg": "#636e72",
+    "bg": "transparent",
+    "spriteId": "actor_rogue",
+    "isActor": true,
+    "speed": 100,
+    "fighter": {
+      "maxHp": 35,
+      "attack": 5,
+      "defense": 3
+    },
+    "archetypeId": "human",
+    "ai": {
+      "profileId": "stationary_vendor",
+      "wanders": false
+    },
+    "faction": "saltwind_guild",
+    "tags": [
+      "actor",
+      "npc",
+      "merchant",
+      "role:fence",
+      "black_market"
+    ],
+    "memory": {
+      "factionStandings": {},
+      "grudges": [],
+      "facts": [],
+      "knowledge": {}
+    },
+    "shop": {
+      "markupMultiplier": 1.15,
+      "inventory": [
+        "contraband_black_lotus",
+        "saltwind_exotic_spice",
+        "smuggled_spire_dust"
+      ],
+      "buyTags": []
+    }
+  },
+  "thane_borin": {
+    "id": "thane_borin",
+    "name": "Thane Borin Ironhearth",
+    "glyph": "@",
+    "fg": "#e17055",
+    "bg": "transparent",
+    "spriteId": "actor_blacksmith",
+    "isActor": true,
+    "speed": 90,
+    "fighter": {
+      "maxHp": 60,
+      "attack": 8,
+      "defense": 6
+    },
+    "archetypeId": "human",
+    "ai": {
+      "profileId": "stationary_vendor",
+      "wanders": false
+    },
+    "faction": "ironhearth_clan",
+    "tags": [
+      "actor",
+      "npc",
+      "noble",
+      "dwarf",
+      "cohort_eligible"
+    ],
+    "memory": {
+      "factionStandings": {},
+      "grudges": [],
+      "facts": [],
+      "knowledge": {}
+    },
+    "shop": {
+      "markupMultiplier": 1.05,
+      "inventory": [
+        "key_iron",
+        "ration_iron"
+      ],
+      "buyTags": []
+    }
+  },
+  "lady_sylvaris": {
+    "id": "lady_sylvaris",
+    "name": "Warden-Singer Sylvaris",
+    "glyph": "@",
+    "fg": "#55efc4",
+    "bg": "transparent",
+    "spriteId": "actor_female_war_cleric",
+    "isActor": true,
+    "speed": 110,
+    "fighter": {
+      "maxHp": 40,
+      "attack": 6,
+      "defense": 4
+    },
+    "archetypeId": "human",
+    "ai": {
+      "profileId": "stationary_vendor",
+      "wanders": false
+    },
+    "faction": "sylvanmere_court",
+    "tags": [
+      "actor",
+      "npc",
+      "clergy",
+      "elf",
+      "romanceable",
+      "cohort_eligible"
+    ],
+    "memory": {
+      "factionStandings": {},
+      "grudges": [],
+      "facts": [],
+      "knowledge": {}
+    },
+    "shop": {
+      "markupMultiplier": 1,
+      "inventory": [
+        "moonleaf_seed",
+        "moonleaf_herb"
+      ],
+      "buyTags": []
+    }
+  },
+  "rowan_homesteader": {
+    "id": "rowan_homesteader",
+    "name": "Rowan of Hearthvale",
+    "glyph": "@",
+    "fg": "#fab1a0",
+    "bg": "transparent",
+    "spriteId": "actor_peasant",
+    "isActor": true,
+    "speed": 100,
+    "fighter": {
+      "maxHp": 28,
+      "attack": 3,
+      "defense": 2
+    },
+    "archetypeId": "human",
+    "ai": {
+      "profileId": "stationary_vendor",
+      "wanders": false
+    },
+    "faction": "citizens",
+    "tags": [
+      "actor",
+      "npc",
+      "farmer",
+      "romanceable",
+      "cohort_eligible"
+    ],
+    "memory": {
+      "factionStandings": {},
+      "grudges": [],
+      "facts": [],
+      "knowledge": {}
+    },
+    "shop": {
+      "markupMultiplier": 1,
+      "inventory": [
+        "ration_fresh_bread",
+        "hearthvale_family_locket"
+      ],
+      "buyTags": []
+    }
+  },
+  "harbor_captain_mira": {
+    "id": "harbor_captain_mira",
+    "name": "Harbor Captain Mira",
+    "glyph": "@",
+    "fg": "#00cec9",
+    "bg": "transparent",
+    "spriteId": "actor_fencer",
+    "isActor": true,
+    "speed": 105,
+    "fighter": {
+      "maxHp": 48,
+      "attack": 7,
+      "defense": 4
+    },
+    "archetypeId": "human",
+    "ai": {
+      "profileId": "stationary_vendor",
+      "wanders": false
+    },
+    "faction": "saltwind_guild",
+    "tags": [
+      "actor",
+      "npc",
+      "merchant",
+      "romanceable",
+      "cohort_eligible"
+    ],
+    "memory": {
+      "factionStandings": {},
+      "grudges": [],
+      "facts": [],
+      "knowledge": {}
+    },
+    "shop": {
+      "markupMultiplier": 1.1,
+      "inventory": [
+        "ration_iron",
+        "key_bronze",
+        "moonleaf_herb"
+      ],
+      "buyTags": []
+    }
   }
 }

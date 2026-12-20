@@ -1,0 +1,76 @@
+{
+  "kurtulmak": {
+    "id": "kurtulmak",
+    "name": "Kurtulmak",
+    "title": "Gnomesmasher, The Watcher",
+    "description": "Intermediate deity of kobolds, trapmaking, mining, and disciplined war.",
+    "patronKind": "deity",
+    "sourceOrigin": "non_srd",
+    "deityAlignment": "LE",
+    "oneStepAlignmentRule": true,
+    "domains": [
+      "evil",
+      "law",
+      "luck",
+      "trickery"
+    ],
+    "favoredWeaponId": "spear",
+    "acceptUnmatchedOfferings": true,
+    "tagAffinities": {
+      "trap": 55,
+      "ore": 50,
+      "deity:tiamat": 40,
+      "deity:garl_glittergold": -100
+    },
+    "tabooTags": [
+      "mercy"
+    ],
+    "deedReactionRules": [
+      {
+        "id": "kurtulmak_edict",
+        "polarity": "edict",
+        "deedTagsAny": [
+          "quest_complete"
+        ],
+        "favorDelta": 15,
+        "whisperText": "Kurtulmak notes your devotion."
+      },
+      {
+        "id": "kurtulmak_anathema",
+        "polarity": "anathema",
+        "deedTagsAny": [
+          "betrayal"
+        ],
+        "favorDelta": -25,
+        "penanceAdded": 20,
+        "whisperText": "Kurtulmak withdraws favor in quiet rebuke."
+      }
+    ],
+    "favorTierBoons": {
+      "favored": {
+        "dnd35eModifiers": [
+          {
+            "targetStat": "save_will",
+            "value": 1,
+            "bonusType": "profane"
+          }
+        ],
+        "grantedTags": [
+          "boon:kurtulmak_favored"
+        ]
+      },
+      "chosen": {
+        "dnd35eModifiers": [
+          {
+            "targetStat": "save_will",
+            "value": 2,
+            "bonusType": "profane"
+          }
+        ],
+        "grantedTags": [
+          "boon:kurtulmak_chosen"
+        ]
+      }
+    }
+  }
+}

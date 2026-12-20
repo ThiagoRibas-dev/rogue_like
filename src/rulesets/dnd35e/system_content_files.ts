@@ -177,25 +177,43 @@ const MANEUVER_IDS: ReadonlyArray<string> = [
 ];
 
 const DEITY_IDS: ReadonlyArray<string> = [
+  'aasterinian',
+  'afflux',
+  'astilabor',
+  'bahamut',
   'boccob',
+  'chronepsis',
   'corellon_larethian',
+  'doresain',
   'ehlonna',
   'erythnul',
+  'evening_glory',
+  'falazure',
   'fharlanghn',
   'garl_glittergold',
+  'garyx',
   'gruumsh',
   'heironeous',
   'hextor',
+  'hlal',
+  'ilsensine',
+  'io',
   'kord',
+  'kurtulmak',
+  'lolth',
   'moradin',
   'nerull',
   'obad_hai',
   'olidammara',
+  'orcus',
   'pelor',
   'st_cuthbert',
+  'tamara',
+  'tiamat',
   'vecna',
   'wee_jas',
-  'yondalla'
+  'yondalla',
+  'zuoken'
 ];
 
 const VESTIGE_IDS: ReadonlyArray<string> = ['amon', 'naberius'];

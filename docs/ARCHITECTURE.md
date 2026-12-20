@@ -1644,6 +1644,19 @@ Per `AGENTS.md` Rule 21 (Zero Content-ID or Bespoke-Property Branching) and [`do
 
 ---
 
+### 9.62 Unified Living-World Campaign Primitives, Deity Leaf SPOC & Contraband Concealment (Milestone 223)
+
+1. **Authored Continent Sites & Civilized Factions (`src/types/campaign/meta.ts`, `src/map/worldgen_continent.ts`, `src/systems/macro/macro_world.system.ts`)**:
+   - `macroWorld.authoredSites` places named cultural hubs with biome preferences and preset categories/demographics before procedural sites fill remaining slots; `macroWorld.civilizedFactionIds` prevents peaceful cultural factions from being auto-flagged into `raiderFactionIds`.
+2. **Acyclic Deity Registry Leaf SPOC (`src/systems/religion/deity_registry.ts`, `src/rulesets/dnd35e/dnd35e_ruleset.ts`, `DeityLawWorkbench.tsx`)**:
+   - Centralizes `resolveDeityDefinition`, `resolveMergedDeitiesForCampaign`, and `resolveAllDeities` across campaign overrides and `RulesetContract.resolveAllDeities?` (37 ruleset deities + campaign overrides).
+3. **3-Level Contraband, Item Concealment & Dual Creature-or-Item Sub-Targeting (`src/systems/crime.system.ts`, `src/utils/trade.ts`, `src/rulesets/dnd35e/magic/spell_subtarget.ts`, `spell_cast_effects.ts`)**:
+   - Evaluates `LawProfileDefinition.contrabandItemTags` against `collectEffectiveItemTags` (respecting `PropertyOverlayComponent.suppressedTags`), skips concealed items unless inspector `senses:*` tags pierce the item's `concealed:*` tags, enforces L2 merchant refusal (`black_market` / `role:fence` bypass), exposes L3 `inspect_contraband`, and supports `allowCreatureTarget: true` on `item_overlay` `effectUnits` (`SubTargetRef.kind === 'entity'`).
+4. **Unified Primary Settlement SPOC (`src/systems/labor/settlement.system.ts`)**:
+   - Routes `homestead_rank` ending predicates and legacy chronicle summaries through `resolveActorPrimarySettlement` (explicit → owned → household home → current → first).
+
+---
+
 ## Cross-Reference Index
 
 | Topic | See Also |

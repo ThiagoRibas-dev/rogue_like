@@ -258,5 +258,348 @@
       "charges": 1
     },
     "isArtifact": false
+  },
+  "wheat_seed": {
+    "spriteId": "item_bread",
+    "id": "wheat_seed",
+    "name": "Wheat Seeds",
+    "unidentifiedName": "Seeds",
+    "description": "A pouch of golden wheat seed suitable for sowing in tilled earth.",
+    "glyph": ".",
+    "fg": "#facc15",
+    "bg": "transparent",
+    "category": "tool",
+    "weight": 0.2,
+    "baseValue": 6,
+    "tags": [
+      "seed",
+      "crop:wheat",
+      "haulable"
+    ]
+  },
+  "wheat_grain": {
+    "spriteId": "item_bread",
+    "id": "wheat_grain",
+    "name": "Sheaf of Golden Wheat",
+    "unidentifiedName": "Wheat",
+    "description": "Freshly harvested wheat grain prized by bakers and merchants.",
+    "glyph": "%",
+    "fg": "#eab308",
+    "bg": "transparent",
+    "category": "consumable",
+    "weight": 1,
+    "baseValue": 18,
+    "tags": [
+      "produce",
+      "food",
+      "grain",
+      "haulable"
+    ],
+    "consumable": {
+      "effectId": "food_ration",
+      "charges": 1
+    }
+  },
+  "turnip_seed": {
+    "spriteId": "item_apple",
+    "id": "turnip_seed",
+    "name": "Turnip Seeds",
+    "unidentifiedName": "Seeds",
+    "description": "Fast-growing hardy turnip seeds.",
+    "glyph": ".",
+    "fg": "#a3e635",
+    "bg": "transparent",
+    "category": "tool",
+    "weight": 0.2,
+    "baseValue": 4,
+    "tags": [
+      "seed",
+      "crop:turnip",
+      "haulable"
+    ]
+  },
+  "turnip_root": {
+    "spriteId": "item_apple",
+    "id": "turnip_root",
+    "name": "Hearth Turnip",
+    "unidentifiedName": "Turnip",
+    "description": "A crisp, hearty root vegetable.",
+    "glyph": "%",
+    "fg": "#bef264",
+    "bg": "transparent",
+    "category": "consumable",
+    "weight": 1,
+    "baseValue": 12,
+    "tags": [
+      "produce",
+      "food",
+      "vegetable",
+      "haulable"
+    ],
+    "consumable": {
+      "effectId": "food_ration",
+      "charges": 1
+    }
+  },
+  "hearth_berry_seed": {
+    "spriteId": "item_apple",
+    "id": "hearth_berry_seed",
+    "name": "Hearth Berry Cuttings",
+    "unidentifiedName": "Cuttings",
+    "description": "Perennial berry cuttings that regrow fruit after each harvest.",
+    "glyph": ".",
+    "fg": "#fb7185",
+    "bg": "transparent",
+    "category": "tool",
+    "weight": 0.2,
+    "baseValue": 14,
+    "tags": [
+      "seed",
+      "crop:hearth_berry",
+      "haulable"
+    ]
+  },
+  "hearth_berry": {
+    "spriteId": "item_apple",
+    "id": "hearth_berry",
+    "name": "Hearth Berries",
+    "unidentifiedName": "Berries",
+    "description": "Sweet crimson berries that command a fine price in town.",
+    "glyph": "%",
+    "fg": "#f43f5e",
+    "bg": "transparent",
+    "category": "consumable",
+    "weight": 0.5,
+    "baseValue": 26,
+    "tags": [
+      "produce",
+      "food",
+      "fruit",
+      "haulable"
+    ],
+    "consumable": {
+      "effectId": "food_ration",
+      "charges": 1
+    }
+  },
+  "winter_root_seed": {
+    "spriteId": "item_apple",
+    "id": "winter_root_seed",
+    "name": "Frostcap Spores",
+    "unidentifiedName": "Spores",
+    "description": "Cold-hardy root spores that thrive through autumn and winter.",
+    "glyph": ".",
+    "fg": "#67e8f9",
+    "bg": "transparent",
+    "category": "tool",
+    "weight": 0.2,
+    "baseValue": 10,
+    "tags": [
+      "seed",
+      "crop:winter_root",
+      "haulable"
+    ]
+  },
+  "winter_root_harvest": {
+    "spriteId": "item_apple",
+    "id": "winter_root_harvest",
+    "name": "Frostcap Root",
+    "unidentifiedName": "Root",
+    "description": "An icy-sweet root prized by winter caravans.",
+    "glyph": "%",
+    "fg": "#22d3ee",
+    "bg": "transparent",
+    "category": "consumable",
+    "weight": 1,
+    "baseValue": 22,
+    "tags": [
+      "produce",
+      "food",
+      "vegetable",
+      "haulable"
+    ],
+    "consumable": {
+      "effectId": "food_ration",
+      "charges": 1
+    }
+  },
+  "fresh_milk": {
+    "spriteId": "item_red_potion",
+    "id": "fresh_milk",
+    "name": "Pail of Fresh Milk",
+    "unidentifiedName": "Milk",
+    "description": "Rich dairy milk collected from a well-fed homestead cow.",
+    "glyph": "!",
+    "fg": "#f8fafc",
+    "bg": "transparent",
+    "category": "consumable",
+    "weight": 1,
+    "baseValue": 24,
+    "tags": [
+      "produce",
+      "food",
+      "dairy",
+      "haulable"
+    ],
+    "consumable": {
+      "effectId": "food_ration",
+      "charges": 1
+    }
+  },
+  "raw_wool": {
+    "spriteId": "tile_large_rock_1",
+    "id": "raw_wool",
+    "name": "Fleece of Raw Wool",
+    "unidentifiedName": "Wool",
+    "description": "Thick, clean fleece shorn from a pasture sheep.",
+    "glyph": "*",
+    "fg": "#f1f5f9",
+    "bg": "transparent",
+    "category": "tool",
+    "weight": 2,
+    "baseValue": 32,
+    "tags": [
+      "produce",
+      "textile",
+      "haulable"
+    ]
+  },
+  "barn_egg": {
+    "spriteId": "item_apple",
+    "id": "barn_egg",
+    "name": "Fresh Barn Egg",
+    "unidentifiedName": "Egg",
+    "description": "A speckled farm egg gathered from the coop.",
+    "glyph": "o",
+    "fg": "#fef3c7",
+    "bg": "transparent",
+    "category": "consumable",
+    "weight": 0.3,
+    "baseValue": 14,
+    "tags": [
+      "produce",
+      "food",
+      "haulable"
+    ],
+    "consumable": {
+      "effectId": "food_ration",
+      "charges": 1
+    }
+  },
+  "moonleaf_seed": {
+    "id": "moonleaf_seed",
+    "name": "Moonleaf Spores",
+    "unidentifiedName": "Pale Seeds",
+    "description": "Silvery nocturnal herb seeds prized by Sylvanmere herbalists.",
+    "glyph": ",",
+    "fg": "#a8e6cf",
+    "bg": "transparent",
+    "spriteId": "item_apple",
+    "weight": 0.1,
+    "baseValue": 2,
+    "category": "tool",
+    "tags": [
+      "seed",
+      "herb"
+    ],
+    "isArtifact": false
+  },
+  "moonleaf_herb": {
+    "id": "moonleaf_herb",
+    "name": "Sylvan Moonleaf",
+    "unidentifiedName": "Silver Herb",
+    "description": "A luminous herb used in restorative poultices and elven tea.",
+    "glyph": "%",
+    "fg": "#81ecec",
+    "bg": "transparent",
+    "spriteId": "item_green_potion",
+    "weight": 0.2,
+    "baseValue": 8,
+    "category": "consumable",
+    "tags": [
+      "herb",
+      "consumable",
+      "healing"
+    ],
+    "consumable": {
+      "effectId": "satiate_500",
+      "charges": 1
+    },
+    "isArtifact": false
+  },
+  "contraband_black_lotus": {
+    "id": "contraband_black_lotus",
+    "name": "Vial of Black Lotus Extract",
+    "unidentifiedName": "Dark Vial",
+    "description": "Outlawed poison distillate smuggled through Saltwind docks.",
+    "glyph": "!",
+    "fg": "#6c5ce7",
+    "bg": "transparent",
+    "spriteId": "item_green_potion",
+    "weight": 0.3,
+    "baseValue": 180,
+    "category": "tool",
+    "tags": [
+      "contraband",
+      "poison",
+      "smuggled_spice"
+    ],
+    "isArtifact": false
+  },
+  "smuggled_spire_dust": {
+    "id": "smuggled_spire_dust",
+    "name": "Smuggled Spire Dust",
+    "unidentifiedName": "Pouch of Ash",
+    "description": "Illicit occult reagent bound for the cultists beneath the Moathouse.",
+    "glyph": "?",
+    "fg": "#e17055",
+    "bg": "transparent",
+    "spriteId": "item_coin_purse",
+    "weight": 0.4,
+    "baseValue": 150,
+    "category": "tool",
+    "tags": [
+      "contraband",
+      "cult_relic",
+      "necromancy"
+    ],
+    "isArtifact": false
+  },
+  "saltwind_exotic_spice": {
+    "id": "saltwind_exotic_spice",
+    "name": "Untaxed Crimson Saffron",
+    "unidentifiedName": "Spice Tin",
+    "description": "High-duty eastern spice subject to strict Saltwind Harbor customs seizure.",
+    "glyph": "%",
+    "fg": "#d63031",
+    "bg": "transparent",
+    "spriteId": "item_orange_potion",
+    "weight": 0.5,
+    "baseValue": 95,
+    "category": "tool",
+    "tags": [
+      "contraband",
+      "smuggled_spice"
+    ],
+    "isArtifact": false
+  },
+  "hearthvale_family_locket": {
+    "id": "hearthvale_family_locket",
+    "name": "Hearthvale Sun Locket",
+    "unidentifiedName": "Brass Locket",
+    "description": "An ancestral keepsake waiting to be consecrated for a rising dynasty.",
+    "glyph": "=",
+    "fg": "#f9ca24",
+    "bg": "transparent",
+    "spriteId": "item_crystal_pendant",
+    "weight": 0.1,
+    "baseValue": 120,
+    "category": "tool",
+    "tags": [
+      "valuable",
+      "heirloom",
+      "relic"
+    ],
+    "isArtifact": false
   }
 }

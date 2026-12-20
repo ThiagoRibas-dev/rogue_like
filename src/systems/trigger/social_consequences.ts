@@ -13,7 +13,9 @@ import { resolveDialogueTree, startDialogue } from '../dialogue.system.ts';
 import {
   getActiveBountiesForActor,
   getEffectiveActorBountiesForGuard,
-  resolveGuardBountySettlement
+  inspectActorForContraband,
+  resolveGuardBountySettlement,
+  resolveJurisdictionLawProfile
 } from '../crime.system.ts';
 import { addEntityCurrency, formatCurrency, resolveCurrencyConfig, toBaseUnits } from '../currency.system.ts';
 import { assignSettlementRole, claimSettlementTreasury, toggleSettlementPolicy } from '../labor/settlement.system.ts';
@@ -519,6 +521,48 @@ export const socialConsequences = {
       activeDialogue: {
         ...nextState.activeDialogue,
         ...(res.reason ? { textOverride: res.reason } : {})
+      }
+    };
+  },
+
+  inspect_contraband: (
+    state: GameState,
+    _event: GameEvent,
+    consequence: Extract<ConsequenceAction, { type: 'inspect_contraband' }>
+  ): GameState => {
+    const actorId = consequence._playerEntityId ?? getPlayerEntityId(state);
+    const inspectorId = consequence._npcEntityId ?? state.activeDialogue?.npcEntityId;
+    if (actorId === undefined) return state;
+
+    const lawProfile = consequence.jurisdictionId
+      ? state.campaign.lawProfiles[consequence.jurisdictionId]
+      : resolveJurisdictionLawProfile(state, undefined, state.currentAreaId);
+    const res = inspectActorForContraband(state, actorId, inspectorId, lawProfile, {
+      confiscate: consequence.confiscate,
+      allowConcealmentCheck: consequence.allowConcealmentCheck
+    });
+    const nextState = res.state;
+    if (!nextState.activeDialogue) return nextState;
+
+    const targetNodeId = res.foundCount > 0 ? consequence.onCaughtNodeId : consequence.onCleanNodeId;
+    const dialogueTree = nextState.campaign.dialogues[nextState.activeDialogue.treeId];
+    const resolvedNodeId =
+      targetNodeId !== undefined && dialogueTree?.nodes[targetNodeId] !== undefined
+        ? targetNodeId
+        : nextState.activeDialogue.currentNodeId;
+
+    const textOverride =
+      res.foundCount > 0
+        ? `Contraband detected! ${res.confiscatedCount > 0 ? `${res.confiscatedCount} item(s) seized and fined.` : 'A warrant has been logged.'}`
+        : res.evadedBySkillCheck
+          ? 'Your sleight of hand keeps the contraband out of sight. Move along.'
+          : 'Your packs appear clean. Move along.';
+    return {
+      ...nextState,
+      activeDialogue: {
+        ...nextState.activeDialogue,
+        currentNodeId: resolvedNodeId,
+        ...(resolvedNodeId === nextState.activeDialogue.currentNodeId ? { textOverride } : {})
       }
     };
   },

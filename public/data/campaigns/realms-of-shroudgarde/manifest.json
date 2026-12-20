@@ -13,5 +13,10 @@
     "megadungeon",
     "srd35"
   ],
+  "features": {
+    "lifeSim": true,
+    "schedules": true,
+    "ecology": true
+  },
   "schemaVersion": 1
 }

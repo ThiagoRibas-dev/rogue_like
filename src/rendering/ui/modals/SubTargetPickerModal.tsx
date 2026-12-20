@@ -125,19 +125,21 @@ export function SubTargetPickerModal(): JSX.Element | null {
         {pending.candidates.map((cand, index) => {
           const hotkey = index < ALPHABET_KEYS.length ? ALPHABET_KEYS[index]! : String(index + 1);
           const key =
-            cand.ref.kind === 'item'
-              ? `item:${cand.ref.itemEntityId}`
-              : cand.ref.kind === 'natural_limb'
-                ? `limb:${cand.ref.limbId}:${cand.ref.limbIndex ?? 0}`
-                : cand.ref.kind === 'all_matching'
-                  ? `all:${cand.ref.filterKey}:${index}`
-                  : cand.ref.kind === 'spell_choice'
-                    ? `spell:${cand.ref.classId}:${cand.ref.spellId}:${cand.ref.slotId ?? index}`
-                    : cand.ref.kind === 'energy_type'
-                      ? `energy:${cand.ref.energyType}`
-                      : cand.ref.kind === 'breath_mode'
-                        ? `breath:${cand.ref.modeId}`
-                        : `batch:${index}`;
+            cand.ref.kind === 'entity'
+              ? `entity:${cand.ref.entityId}`
+              : cand.ref.kind === 'item'
+                ? `item:${cand.ref.itemEntityId}`
+                : cand.ref.kind === 'natural_limb'
+                  ? `limb:${cand.ref.limbId}:${cand.ref.limbIndex ?? 0}`
+                  : cand.ref.kind === 'all_matching'
+                    ? `all:${cand.ref.filterKey}:${index}`
+                    : cand.ref.kind === 'spell_choice'
+                      ? `spell:${cand.ref.classId}:${cand.ref.spellId}:${cand.ref.slotId ?? index}`
+                      : cand.ref.kind === 'energy_type'
+                        ? `energy:${cand.ref.energyType}`
+                        : cand.ref.kind === 'breath_mode'
+                          ? `breath:${cand.ref.modeId}`
+                          : `batch:${index}`;
           return (
             <Button key={key} variant="ghost" onClick={() => handleSelect(cand)}>
               <Keycap fallbackLabel={hotkey} />

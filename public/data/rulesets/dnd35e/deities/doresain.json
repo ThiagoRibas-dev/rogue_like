@@ -1,0 +1,79 @@
+{
+  "doresain": {
+    "id": "doresain",
+    "name": "Doresain",
+    "title": "King of the Ghouls",
+    "description": "Demon lord of necromancy, hunger, and the undead courts of ghouls.",
+    "patronKind": "deity",
+    "sourceOrigin": "non_srd",
+    "deityAlignment": "CE",
+    "oneStepAlignmentRule": true,
+    "domains": [
+      "chaos",
+      "evil"
+    ],
+    "favoredWeaponId": "scimitar",
+    "acceptUnmatchedOfferings": true,
+    "tagAffinities": {
+      "corpse": 80,
+      "necromancy": 70,
+      "type:undead": 75,
+      "deity:orcus": 45,
+      "deity:pelor": -95
+    },
+    "tabooTags": [
+      "sun",
+      "healing",
+      "good"
+    ],
+    "deedReactionRules": [
+      {
+        "id": "doresain_edict",
+        "polarity": "edict",
+        "deedTagsAny": [
+          "necromancy",
+          "murder"
+        ],
+        "favorDelta": 15,
+        "whisperText": "Doresain notes your devotion."
+      },
+      {
+        "id": "doresain_anathema",
+        "polarity": "anathema",
+        "deedTagsAny": [
+          "charity",
+          "mercy"
+        ],
+        "favorDelta": -25,
+        "penanceAdded": 20,
+        "whisperText": "Doresain withdraws favor in quiet rebuke."
+      }
+    ],
+    "favorTierBoons": {
+      "favored": {
+        "dnd35eModifiers": [
+          {
+            "targetStat": "save_will",
+            "value": 1,
+            "bonusType": "profane"
+          }
+        ],
+        "grantedTags": [
+          "boon:doresain_favored"
+        ]
+      },
+      "chosen": {
+        "dnd35eModifiers": [
+          {
+            "targetStat": "save_will",
+            "value": 2,
+            "bonusType": "profane"
+          }
+        ],
+        "grantedTags": [
+          "boon:doresain_chosen"
+        ]
+      }
+    }
+  }
+}

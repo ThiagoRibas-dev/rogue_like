@@ -1,0 +1,48 @@
+{
+  "villager_daily": {
+    "id": "villager_daily",
+    "name": "Villager Daily Routine",
+    "blocks": [
+      {
+        "startHour": 0,
+        "endHour": 6,
+        "activityId": "sleep",
+        "placeTag": "place:home",
+        "priority": 1,
+        "label": "Night Rest"
+      },
+      {
+        "startHour": 6,
+        "endHour": 8,
+        "activityId": "eat",
+        "placeTag": "place:tavern",
+        "priority": 2,
+        "label": "Morning Meal"
+      },
+      {
+        "startHour": 8,
+        "endHour": 17,
+        "activityId": "work",
+        "placeTag": "place:workplace",
+        "priority": 1,
+        "label": "Work Shift"
+      },
+      {
+        "startHour": 17,
+        "endHour": 22,
+        "activityId": "socialize",
+        "placeTag": "place:tavern",
+        "priority": 1,
+        "label": "Evening Gathering"
+      },
+      {
+        "startHour": 22,
+        "endHour": 24,
+        "activityId": "sleep",
+        "placeTag": "place:home",
+        "priority": 1,
+        "label": "Night Rest"
+      }
+    ]
+  }
+}

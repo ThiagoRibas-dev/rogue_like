@@ -392,6 +392,14 @@ export const ConsequenceActionSchema = z.discriminatedUnion('type', [
     jurisdictionId: zRef('lawProfile').optional()
   }),
   z.object({
+    type: z.literal('inspect_contraband'),
+    jurisdictionId: zRef('lawProfile').optional(),
+    confiscate: z.boolean().default(true),
+    allowConcealmentCheck: z.boolean().default(true),
+    onCleanNodeId: z.string().optional(),
+    onCaughtNodeId: z.string().optional()
+  }),
+  z.object({
     type: z.literal('heal'),
     targetId: z.string().optional(),
     target: z.string().optional(),

@@ -1,0 +1,80 @@
+{
+  "lolth": {
+    "id": "lolth",
+    "name": "Lolth",
+    "title": "Queen of the Demonweb Pits",
+    "description": "Goddess of the drow, spiders, shadow, deceit, and ruthless chaos.",
+    "patronKind": "deity",
+    "sourceOrigin": "non_srd",
+    "deityAlignment": "CE",
+    "oneStepAlignmentRule": true,
+    "domains": [
+      "chaos",
+      "destruction",
+      "evil",
+      "trickery"
+    ],
+    "favoredWeaponId": "whip",
+    "acceptUnmatchedOfferings": true,
+    "tagAffinities": {
+      "poison": 70,
+      "darkness": 65,
+      "deity:corellon_larethian": -100,
+      "deity:ehlonna": -70
+    },
+    "tabooTags": [
+      "light",
+      "mercy"
+    ],
+    "deedReactionRules": [
+      {
+        "id": "lolth_edict",
+        "polarity": "edict",
+        "deedTagsAny": [
+          "betrayal",
+          "murder",
+          "poison_use"
+        ],
+        "favorDelta": 15,
+        "whisperText": "Lolth notes your devotion."
+      },
+      {
+        "id": "lolth_anathema",
+        "polarity": "anathema",
+        "deedTagsAny": [
+          "charity",
+          "mercy"
+        ],
+        "favorDelta": -25,
+        "penanceAdded": 20,
+        "whisperText": "Lolth withdraws favor in quiet rebuke."
+      }
+    ],
+    "favorTierBoons": {
+      "favored": {
+        "dnd35eModifiers": [
+          {
+            "targetStat": "save_will",
+            "value": 1,
+            "bonusType": "profane"
+          }
+        ],
+        "grantedTags": [
+          "boon:lolth_favored"
+        ]
+      },
+      "chosen": {
+        "dnd35eModifiers": [
+          {
+            "targetStat": "save_will",
+            "value": 2,
+            "bonusType": "profane"
+          }
+        ],
+        "grantedTags": [
+          "boon:lolth_chosen"
+        ]
+      }
+    }
+  }
+}

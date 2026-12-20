@@ -1,0 +1,77 @@
+{
+  "aasterinian": {
+    "id": "aasterinian",
+    "name": "Aasterinian",
+    "title": "Messenger of Io",
+    "description": "Draconic goddess of learning, invention, pleasure, and bold travel.",
+    "patronKind": "deity",
+    "sourceOrigin": "non_srd",
+    "deityAlignment": "CN",
+    "oneStepAlignmentRule": true,
+    "domains": [
+      "chaos",
+      "luck",
+      "travel",
+      "trickery"
+    ],
+    "favoredWeaponId": "scimitar",
+    "acceptUnmatchedOfferings": true,
+    "tagAffinities": {
+      "magic": 50,
+      "valuable": 45,
+      "deity:io": 50,
+      "deity:hlal": 35,
+      "deity:tiamat": -50
+    },
+    "tabooTags": [
+      "slavery"
+    ],
+    "deedReactionRules": [
+      {
+        "id": "aasterinian_edict",
+        "polarity": "edict",
+        "deedTagsAny": [
+          "quest_complete"
+        ],
+        "favorDelta": 15,
+        "whisperText": "Aasterinian notes your devotion."
+      },
+      {
+        "id": "aasterinian_anathema",
+        "polarity": "anathema",
+        "deedTagsAny": [
+          "slavery"
+        ],
+        "favorDelta": -25,
+        "penanceAdded": 20,
+        "whisperText": "Aasterinian withdraws favor in quiet rebuke."
+      }
+    ],
+    "favorTierBoons": {
+      "favored": {
+        "dnd35eModifiers": [
+          {
+            "targetStat": "save_will",
+            "value": 1,
+            "bonusType": "sacred"
+          }
+        ],
+        "grantedTags": [
+          "boon:aasterinian_favored"
+        ]
+      },
+      "chosen": {
+        "dnd35eModifiers": [
+          {
+            "targetStat": "save_will",
+            "value": 2,
+            "bonusType": "sacred"
+          }
+        ],
+        "grantedTags": [
+          "boon:aasterinian_chosen"
+        ]
+      }
+    }
+  }
+}

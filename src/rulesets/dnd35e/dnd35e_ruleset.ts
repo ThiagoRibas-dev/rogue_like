@@ -507,6 +507,9 @@ export const dnd35eRulesetContract: RulesetContract = {
   resolveDeityDefinition(state, deityId) {
     return getDnD35SystemContent(state.campaign)?.deities[deityId];
   },
+  resolveAllDeities(campaign) {
+    return getDnD35SystemContent(campaign)?.deities ?? {};
+  },
   resolveCommandAuthority: resolveDnD35eCommandAuthority,
   resolveCommandAuthorityProfile: resolveDnD35eCommandAuthorityProfile,
   resolveLifeStageTable: resolveDnD35eLifeStageTable,

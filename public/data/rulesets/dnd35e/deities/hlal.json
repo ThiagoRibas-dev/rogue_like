@@ -1,0 +1,79 @@
+{
+  "hlal": {
+    "id": "hlal",
+    "name": "Hlal",
+    "title": "The Jester, Keeper of Tales",
+    "description": "Draconic goddess of humor, storytelling, freedom, and inspiration.",
+    "patronKind": "deity",
+    "sourceOrigin": "non_srd",
+    "deityAlignment": "CG",
+    "oneStepAlignmentRule": true,
+    "domains": [
+      "chaos",
+      "good",
+      "trickery"
+    ],
+    "favoredWeaponId": "short_sword",
+    "acceptUnmatchedOfferings": true,
+    "tagAffinities": {
+      "good": 50,
+      "music": 60,
+      "deity:olidammara": 45,
+      "deity:garl_glittergold": 40,
+      "deity:tiamat": -80
+    },
+    "tabooTags": [
+      "slavery",
+      "torture"
+    ],
+    "deedReactionRules": [
+      {
+        "id": "hlal_edict",
+        "polarity": "edict",
+        "deedTagsAny": [
+          "charity",
+          "quest_complete"
+        ],
+        "favorDelta": 15,
+        "whisperText": "Hlal notes your devotion."
+      },
+      {
+        "id": "hlal_anathema",
+        "polarity": "anathema",
+        "deedTagsAny": [
+          "slavery",
+          "torture"
+        ],
+        "favorDelta": -25,
+        "penanceAdded": 20,
+        "whisperText": "Hlal withdraws favor in quiet rebuke."
+      }
+    ],
+    "favorTierBoons": {
+      "favored": {
+        "dnd35eModifiers": [
+          {
+            "targetStat": "save_will",
+            "value": 1,
+            "bonusType": "sacred"
+          }
+        ],
+        "grantedTags": [
+          "boon:hlal_favored"
+        ]
+      },
+      "chosen": {
+        "dnd35eModifiers": [
+          {
+            "targetStat": "save_will",
+            "value": 2,
+            "bonusType": "sacred"
+          }
+        ],
+        "grantedTags": [
+          "boon:hlal_chosen"
+        ]
+      }
+    }
+  }
+}

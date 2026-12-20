@@ -1,0 +1,73 @@
+{
+  "astilabor": {
+    "id": "astilabor",
+    "name": "Astilabor",
+    "title": "The Acquisitor, Hoardmistress",
+    "description": "Draconic goddess of acquisitiveness, status, hoards, and wealth.",
+    "patronKind": "deity",
+    "sourceOrigin": "non_srd",
+    "deityAlignment": "N",
+    "oneStepAlignmentRule": true,
+    "domains": [
+      "protection"
+    ],
+    "favoredWeaponId": "scimitar",
+    "acceptUnmatchedOfferings": true,
+    "tagAffinities": {
+      "valuable": 75,
+      "gem": 70,
+      "gold": 70,
+      "deity:io": 35
+    },
+    "tabooTags": [
+      "charity"
+    ],
+    "deedReactionRules": [
+      {
+        "id": "astilabor_edict",
+        "polarity": "edict",
+        "deedTagsAny": [
+          "quest_complete"
+        ],
+        "favorDelta": 15,
+        "whisperText": "Astilabor notes your devotion."
+      },
+      {
+        "id": "astilabor_anathema",
+        "polarity": "anathema",
+        "deedTagsAny": [
+          "theft"
+        ],
+        "favorDelta": -25,
+        "penanceAdded": 20,
+        "whisperText": "Astilabor withdraws favor in quiet rebuke."
+      }
+    ],
+    "favorTierBoons": {
+      "favored": {
+        "dnd35eModifiers": [
+          {
+            "targetStat": "save_will",
+            "value": 1,
+            "bonusType": "sacred"
+          }
+        ],
+        "grantedTags": [
+          "boon:astilabor_favored"
+        ]
+      },
+      "chosen": {
+        "dnd35eModifiers": [
+          {
+            "targetStat": "save_will",
+            "value": 2,
+            "bonusType": "sacred"
+          }
+        ],
+        "grantedTags": [
+          "boon:astilabor_chosen"
+        ]
+      }
+    }
+  }
+}

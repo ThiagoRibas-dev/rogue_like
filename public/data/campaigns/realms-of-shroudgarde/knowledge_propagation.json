@@ -1,1 +1,16 @@
-[]
+[
+  {
+    "id": "boss_death_rumor",
+    "eventType": "EntityDied",
+    "eligibleTags": [],
+    "eligibleFactions": ["citizens", "ironhearth_clan", "sylvanmere_court", "saltwind_guild"],
+    "requireAreaProximity": true,
+    "delay": 40,
+    "knowledgeTemplate": {
+      "id": "death_{eventId}",
+      "type": "rumor",
+      "description": "Word spreads across the borderlands that a dreaded champion has fallen.",
+      "tags": ["combat", "boss"]
+    }
+  }
+]

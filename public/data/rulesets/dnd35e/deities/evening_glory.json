@@ -1,0 +1,76 @@
+{
+  "evening_glory": {
+    "id": "evening_glory",
+    "name": "Evening Glory",
+    "title": "The Deathless Beauty",
+    "description": "Goddess of love, beauty, and devotion preserved beyond mortality.",
+    "patronKind": "deity",
+    "sourceOrigin": "non_srd",
+    "deityAlignment": "N",
+    "oneStepAlignmentRule": true,
+    "domains": [
+      "magic",
+      "protection"
+    ],
+    "favoredWeaponId": "dagger",
+    "acceptUnmatchedOfferings": true,
+    "tagAffinities": {
+      "valuable": 45,
+      "relic": 50,
+      "deity:wee_jas": 25
+    },
+    "tabooTags": [
+      "betrayal",
+      "torture"
+    ],
+    "deedReactionRules": [
+      {
+        "id": "evening_glory_edict",
+        "polarity": "edict",
+        "deedTagsAny": [
+          "charity",
+          "mercy"
+        ],
+        "favorDelta": 15,
+        "whisperText": "Evening Glory notes your devotion."
+      },
+      {
+        "id": "evening_glory_anathema",
+        "polarity": "anathema",
+        "deedTagsAny": [
+          "betrayal",
+          "torture"
+        ],
+        "favorDelta": -25,
+        "penanceAdded": 20,
+        "whisperText": "Evening Glory withdraws favor in quiet rebuke."
+      }
+    ],
+    "favorTierBoons": {
+      "favored": {
+        "dnd35eModifiers": [
+          {
+            "targetStat": "save_will",
+            "value": 1,
+            "bonusType": "sacred"
+          }
+        ],
+        "grantedTags": [
+          "boon:evening_glory_favored"
+        ]
+      },
+      "chosen": {
+        "dnd35eModifiers": [
+          {
+            "targetStat": "save_will",
+            "value": 2,
+            "bonusType": "sacred"
+          }
+        ],
+        "grantedTags": [
+          "boon:evening_glory_chosen"
+        ]
+      }
+    }
+  }
+}

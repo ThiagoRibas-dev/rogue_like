@@ -1,1 +1,14 @@
-{}
+{
+  "temple_awakening": {
+    "id": "temple_awakening",
+    "villainArchetypeId": "zuggtmoy",
+    "phaseLength": 2,
+    "phaseTags": ["cultist", "spore"]
+  },
+  "moathouse_smuggling": {
+    "id": "moathouse_smuggling",
+    "villainArchetypeId": "lareth",
+    "phaseLength": 2,
+    "phaseTags": ["cultist", "contraband"]
+  }
+}

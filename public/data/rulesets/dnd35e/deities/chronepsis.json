@@ -1,0 +1,73 @@
+{
+  "chronepsis": {
+    "id": "chronepsis",
+    "name": "Chronepsis",
+    "title": "The Silent, The Watcher",
+    "description": "Draconic deity of fate, death, and impassive cosmic judgment.",
+    "patronKind": "deity",
+    "sourceOrigin": "non_srd",
+    "deityAlignment": "N",
+    "oneStepAlignmentRule": true,
+    "domains": [
+      "death",
+      "knowledge"
+    ],
+    "favoredWeaponId": "scimitar",
+    "acceptUnmatchedOfferings": true,
+    "tagAffinities": {
+      "knowledge": 55,
+      "relic": 45,
+      "deity:io": 30
+    },
+    "tabooTags": [
+      "desecration"
+    ],
+    "deedReactionRules": [
+      {
+        "id": "chronepsis_edict",
+        "polarity": "edict",
+        "deedTagsAny": [
+          "quest_complete"
+        ],
+        "favorDelta": 15,
+        "whisperText": "Chronepsis notes your devotion."
+      },
+      {
+        "id": "chronepsis_anathema",
+        "polarity": "anathema",
+        "deedTagsAny": [
+          "desecration"
+        ],
+        "favorDelta": -25,
+        "penanceAdded": 20,
+        "whisperText": "Chronepsis withdraws favor in quiet rebuke."
+      }
+    ],
+    "favorTierBoons": {
+      "favored": {
+        "dnd35eModifiers": [
+          {
+            "targetStat": "save_will",
+            "value": 1,
+            "bonusType": "sacred"
+          }
+        ],
+        "grantedTags": [
+          "boon:chronepsis_favored"
+        ]
+      },
+      "chosen": {
+        "dnd35eModifiers": [
+          {
+            "targetStat": "save_will",
+            "value": 2,
+            "bonusType": "sacred"
+          }
+        ],
+        "grantedTags": [
+          "boon:chronepsis_chosen"
+        ]
+      }
+    }
+  }
+}

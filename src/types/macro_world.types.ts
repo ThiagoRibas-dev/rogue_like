@@ -341,6 +341,25 @@ export interface MacroSimCampaignContext {
   readonly factions: ReadonlyArray<string>;
   readonly hostilePairs: ReadonlyArray<readonly [string, string]>;
   readonly raiderFactionIds: ReadonlyArray<string>;
+  readonly civilizedFactionIds?: ReadonlyArray<string> | undefined;
+  readonly authoredSites?:
+    | ReadonlyArray<{
+        readonly siteId: string;
+        readonly name: string;
+        readonly archetype: MacroSiteArchetype;
+        readonly factionId: string;
+        readonly preferredBiomes?: ReadonlyArray<MacroBiomeKind> | undefined;
+        readonly isCapital?: boolean | undefined;
+        readonly population?: number | undefined;
+        readonly prosperity?: number | undefined;
+        readonly garrison?: number | undefined;
+        readonly settlementCategoryId?: string | undefined;
+        readonly demographicProfileId?: string | undefined;
+        readonly nearOrigin?: boolean | undefined;
+        readonly status?: MacroSiteStatus | undefined;
+        readonly requireCoast?: boolean | undefined;
+      }>
+    | undefined;
   readonly enableWeatherFronts: boolean;
   readonly secondsPerGlobalTurn?: number | undefined;
   readonly hoursPerDay?: number | undefined;

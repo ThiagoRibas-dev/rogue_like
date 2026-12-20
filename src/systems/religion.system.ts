@@ -65,9 +65,22 @@ import {
   evaluateItemTagAffinity,
   type ItemAffinityTier
 } from './social/tag_affinity.ts';
+import {
+  resolveAllDeities,
+  resolveDeityDefinition,
+  resolveMergedDeitiesForCampaign
+} from './religion/deity_registry.ts';
 import { executeConsequenceAction } from './trigger/consequence_executor.ts';
 
-export { canActorOfficiateRite, isActorClergy, performClergyAtonementRite, type RiteOfficiantEligibilityResult };
+export {
+  canActorOfficiateRite,
+  isActorClergy,
+  performClergyAtonementRite,
+  resolveAllDeities,
+  resolveDeityDefinition,
+  resolveMergedDeitiesForCampaign,
+  type RiteOfficiantEligibilityResult
+};
 
 /** Qualitative diegetic tier describing an actor's standing with their patron deity. */
 export type DeityFavorTier = 'anathema' | 'disfavored' | 'neutral' | 'favored' | 'chosen';
@@ -112,20 +125,6 @@ export function upsertActorReligion(state: GameState, actorId: EntityId, deityOr
     penanceDebt: existing?.penanceDebt ?? 0,
     taboosViolated: existing?.taboosViolated ?? []
   });
-}
-
-/**
- * Resolves a `DeityDefinition` by ID from `state.campaign.deities` or falls back to
- * the active Cartridge's `RulesetContract.resolveDeityDefinition?` hook (`Rule #23`).
- */
-export function resolveDeityDefinition(
-  state: Readonly<GameState>,
-  deityId: string | undefined
-): DeityDefinition | undefined {
-  if (!deityId) return undefined;
-  const campaignDeity = state.campaign?.deities?.[deityId];
-  if (campaignDeity) return campaignDeity;
-  return getActiveRuleset(state as GameState)?.resolveDeityDefinition?.(state, deityId);
 }
 
 /**

@@ -1,0 +1,85 @@
+{
+  "tamara": {
+    "id": "tamara",
+    "name": "Tamara",
+    "title": "Her Beneficence, Her Mercy",
+    "description": "Draconic goddess of life, light, healing, and merciful deliverance.",
+    "patronKind": "deity",
+    "sourceOrigin": "non_srd",
+    "deityAlignment": "NG",
+    "oneStepAlignmentRule": true,
+    "domains": [
+      "good",
+      "healing",
+      "strength",
+      "sun"
+    ],
+    "favoredWeaponId": "scimitar",
+    "acceptUnmatchedOfferings": true,
+    "tagAffinities": {
+      "healing": 75,
+      "light": 65,
+      "good": 65,
+      "deity:pelor": 50,
+      "deity:bahamut": 45,
+      "deity:falazure": -100,
+      "type:undead": -90
+    },
+    "tabooTags": [
+      "corpse",
+      "necromancy",
+      "evil"
+    ],
+    "deedReactionRules": [
+      {
+        "id": "tamara_edict",
+        "polarity": "edict",
+        "deedTagsAny": [
+          "charity",
+          "mercy",
+          "heal"
+        ],
+        "favorDelta": 15,
+        "whisperText": "Tamara notes your devotion."
+      },
+      {
+        "id": "tamara_anathema",
+        "polarity": "anathema",
+        "deedTagsAny": [
+          "murder",
+          "necromancy",
+          "torture"
+        ],
+        "favorDelta": -25,
+        "penanceAdded": 20,
+        "whisperText": "Tamara withdraws favor in quiet rebuke."
+      }
+    ],
+    "favorTierBoons": {
+      "favored": {
+        "dnd35eModifiers": [
+          {
+            "targetStat": "save_will",
+            "value": 1,
+            "bonusType": "sacred"
+          }
+        ],
+        "grantedTags": [
+          "boon:tamara_favored"
+        ]
+      },
+      "chosen": {
+        "dnd35eModifiers": [
+          {
+            "targetStat": "save_will",
+            "value": 2,
+            "bonusType": "sacred"
+          }
+        ],
+        "grantedTags": [
+          "boon:tamara_chosen"
+        ]
+      }
+    }
+  }
+}

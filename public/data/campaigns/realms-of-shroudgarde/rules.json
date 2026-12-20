@@ -149,5 +149,207 @@
       "gem_chalcedony": 5
     },
     "lootDropChance": 0.35
+  },
+  "macroWorld": {
+    "enabled": true,
+    "worldWidth": 32,
+    "worldHeight": 32,
+    "historyYears": 150,
+    "siteCount": 14,
+    "macroTickIntervalTurns": 100,
+    "enableWeatherFronts": true,
+    "raiderFactionTags": [
+      "raider",
+      "bandit",
+      "goblin",
+      "orc",
+      "cultist"
+    ],
+    "civilizedFactionIds": [
+      "citizens",
+      "ironhearth_clan",
+      "sylvanmere_court",
+      "saltwind_guild"
+    ],
+    "defaultSettlementCategoryId": "village",
+    "defaultDemographicProfileId": "human_frontier",
+    "authoredSites": [
+      {
+        "siteId": "site_shroudgarde",
+        "name": "Shroudgarde",
+        "archetype": "capital",
+        "factionId": "citizens",
+        "preferredBiomes": [
+          "plains",
+          "hills"
+        ],
+        "isCapital": true,
+        "population": 1200,
+        "prosperity": 78,
+        "garrison": 42,
+        "settlementCategoryId": "small_town",
+        "demographicProfileId": "human_frontier",
+        "nearOrigin": true
+      },
+      {
+        "siteId": "site_ironhearth",
+        "name": "Ironhearth Hold",
+        "archetype": "fortress",
+        "factionId": "ironhearth_clan",
+        "preferredBiomes": [
+          "hills",
+          "mountain"
+        ],
+        "population": 980,
+        "prosperity": 72,
+        "garrison": 55,
+        "settlementCategoryId": "small_town",
+        "demographicProfileId": "dwarven_hold"
+      },
+      {
+        "siteId": "site_sylvanmere",
+        "name": "Sylvanmere Enclave",
+        "archetype": "shrine",
+        "factionId": "sylvanmere_court",
+        "preferredBiomes": [
+          "forest"
+        ],
+        "population": 560,
+        "prosperity": 68,
+        "garrison": 24,
+        "settlementCategoryId": "village",
+        "demographicProfileId": "elven_enclave"
+      },
+      {
+        "siteId": "site_hearthvale",
+        "name": "Hearthvale Homestead",
+        "archetype": "hamlet",
+        "factionId": "citizens",
+        "preferredBiomes": [
+          "plains"
+        ],
+        "population": 48,
+        "prosperity": 58,
+        "garrison": 6,
+        "settlementCategoryId": "thorp",
+        "demographicProfileId": "halfling_shire",
+        "nearOrigin": true
+      },
+      {
+        "siteId": "site_saltwind",
+        "name": "Saltwind Port",
+        "archetype": "town",
+        "factionId": "saltwind_guild",
+        "preferredBiomes": [
+          "coast"
+        ],
+        "population": 1450,
+        "prosperity": 84,
+        "garrison": 34,
+        "settlementCategoryId": "small_town",
+        "demographicProfileId": "coastal_port",
+        "requireCoast": true
+      },
+      {
+        "siteId": "site_moathouse",
+        "name": "Ruined Moathouse",
+        "archetype": "ruin",
+        "status": "ruined",
+        "factionId": "cultists",
+        "preferredBiomes": [
+          "swamp",
+          "forest"
+        ],
+        "population": 45,
+        "prosperity": 20,
+        "garrison": 18,
+        "settlementCategoryId": "thorp",
+        "demographicProfileId": "orcish_war_camp"
+      }
+    ],
+    "areaSiteBindings": {
+      "shroudgarde_courtyard": "site_shroudgarde",
+      "ironhearth_hold": "site_ironhearth",
+      "sylvanmere_enclave": "site_sylvanmere",
+      "hearthvale_homestead": "site_hearthvale",
+      "saltwind_port": "site_saltwind",
+      "moathouse_surface": "site_moathouse"
+    },
+    "wildEcologyRules": [
+      {
+        "id": "plains_deer_herd",
+        "speciesId": "deer",
+        "trophicRole": "prey",
+        "biomes": [
+          "plains",
+          "forest",
+          "hills"
+        ],
+        "baseCarryingCapacity": 180,
+        "initialFillRatio": 0.65,
+        "naturalGrowthRate": 0.1,
+        "predationRate": 0.03,
+        "preySpeciesIds": [],
+        "minRecoveryFloor": 4,
+        "settlementPressureWeight": 0.15
+      },
+      {
+        "id": "woodland_wolf_pack",
+        "speciesId": "wolf",
+        "trophicRole": "predator",
+        "biomes": [
+          "forest",
+          "hills",
+          "tundra",
+          "plains"
+        ],
+        "baseCarryingCapacity": 48,
+        "initialFillRatio": 0.55,
+        "naturalGrowthRate": 0.06,
+        "predationRate": 0.08,
+        "preySpeciesIds": [
+          "deer"
+        ],
+        "minRecoveryFloor": 2,
+        "settlementPressureWeight": 0.2
+      },
+      {
+        "id": "marsh_boar_sounder",
+        "speciesId": "boar",
+        "trophicRole": "scavenger",
+        "biomes": [
+          "swamp",
+          "forest",
+          "coast"
+        ],
+        "baseCarryingCapacity": 90,
+        "initialFillRatio": 0.6,
+        "naturalGrowthRate": 0.09,
+        "predationRate": 0.04,
+        "preySpeciesIds": [],
+        "minRecoveryFloor": 3,
+        "settlementPressureWeight": 0.1
+      }
+    ]
+  },
+  "reputation": {
+    "enabled": true,
+    "attackStandingPenalty": 5,
+    "killStandingPenalty": 25,
+    "hostileStandingThreshold": -50,
+    "friendlyStandingThreshold": 50,
+    "requireWitness": true,
+    "witnessRadiusTiles": 10,
+    "penalizeHostileFactions": false,
+    "applyWitnessGrudge": true,
+    "alliedFactionRippleRatio": 0.15
+  },
+  "lifeSim": {
+    "intimacyMode": "systemic_intimacy",
+    "fertilityMode": "biological_simulation",
+    "privacyMode": "strict_spatial_los",
+    "autonomyMode": "background_autonomous",
+    "allowHeirContinuation": true,
+    "retireMinAgeYears": 45
   }
 }

@@ -4960,17 +4960,33 @@
       "DEFAULT_ALTAR_PRAYER_FAVOR_BONUS",
       "RiteOfficiantEligibilityResult",
       "classifyDeityFavorTier",
-      "resolveDeityDefinition",
       "canActorOfficiateRite",
       "isActorClergy",
       "performClergyAtonementRite"
     ],
     "ownershipBoundary": {
-      "includes": "Clergy qualification checks, patron compatibility validation, deity definition lookup, and atonement restoration.",
-      "excludes": "Ruleset-specific alignment or domain spell tables."
+      "includes": "Clergy qualification checks, patron compatibility validation, and atonement restoration.",
+      "excludes": "Deity registry merging (owned by deity_registry.ts) and ruleset-specific alignment or domain spell tables."
     },
     "antiPatterns": [
       "Do not inline role/occupation clergy checks in dialogue or trigger handlers; route through clergy_rites.ts."
+    ]
+  },
+  "src/systems/religion/deity_registry.ts": {
+    "domain": "Core Console: ECS Systems & Simulation",
+    "tier": "tier1_console",
+    "responsibility": "Acyclic leaf SPOC registry merging campaign deity overrides with active ruleset deity registries.",
+    "canonicalEntryPoints": [
+      "resolveDeityDefinition",
+      "resolveMergedDeitiesForCampaign",
+      "resolveAllDeities"
+    ],
+    "ownershipBoundary": {
+      "includes": "Single-deity and merged deity-record lookup across campaign overrides and active RulesetContract hooks.",
+      "excludes": "Favor mutation, clergy rite authorization, or ruleset-specific deity authoring."
+    },
+    "antiPatterns": [
+      "Do not duplicate deity lookup helpers in clergy_rites.ts, religion.system.ts, UI pickers, or ending chronicles."
     ]
   },
   "src/systems/rest.system.ts": {

@@ -1264,6 +1264,9 @@ function applySingleSpellUnit(
       if (!chosenRef && ctx.targetItemEntityId !== undefined) {
         chosenRef = { kind: 'item', itemEntityId: ctx.targetItemEntityId };
       }
+      if (unit.allowCreatureTarget === true && (!chosenRef || chosenRef.kind === 'entity')) {
+        return runningState;
+      }
       if (!chosenRef) {
         const autoCandidates = collectActorSubTargetCandidates(runningState, targetId, unit.targetItemFilter, {
           spellId: spell.id,
@@ -1643,7 +1646,14 @@ function applySingleSpellUnit(
  */
 export function applyResolvedSpellEffectsToTarget(ctx: ApplySpellEffectsContext): GameState {
   let runningState = ctx.state;
-  const topToggleAct = ctx.spell.effectBundle?.activatedAbilities.find((a) => a.toggleGroup !== undefined);
+  const hasDualCreatureItemOverlay = ctx.units.some((u) => u.type === 'item_overlay' && u.allowCreatureTarget === true);
+  const isItemSubTargetSelected =
+    ctx.subTarget?.kind === 'item' || ctx.subTarget?.kind === 'all_matching' || ctx.targetItemEntityId !== undefined;
+  const skipTopLevelCreatureBundle = hasDualCreatureItemOverlay && isItemSubTargetSelected;
+
+  const topToggleAct = !skipTopLevelCreatureBundle
+    ? ctx.spell.effectBundle?.activatedAbilities.find((a) => a.toggleGroup !== undefined)
+    : undefined;
   const topDefaultAct = topToggleAct
     ? (ctx.spell.effectBundle?.activatedAbilities.find(
         (a) => a.toggleGroup === topToggleAct.toggleGroup && a.isDefaultInGroup === true
@@ -1651,37 +1661,47 @@ export function applyResolvedSpellEffectsToTarget(ctx: ApplySpellEffectsContext)
     : undefined;
   const tracker: AppliedTargetSpellEffectsTracker = {
     modifiers: [],
-    grantedTags: [...(ctx.spell.effectBundle?.grantedTags ?? [])],
+    grantedTags: skipTopLevelCreatureBundle ? [] : [...(ctx.spell.effectBundle?.grantedTags ?? [])],
     appliedConditions: [],
     hasAbilityHarm: false,
     ...(topToggleAct !== undefined ? { modalSpellId: ctx.spell.id, activeModeId: topDefaultAct?.abilityId } : {})
   };
 
-  const topEnergyAbs = ctx.spell.effectBundle?.energyAbsorption;
-  if (topEnergyAbs) {
-    for (const [el, amt] of Object.entries(topEnergyAbs)) {
-      if (amt <= 0) continue;
-      const prevAbs = tracker.energyAbsorptionRemaining ?? {};
-      tracker.energyAbsorptionRemaining = {
-        ...prevAbs,
-        [el]: Math.max(prevAbs[el] ?? 0, amt)
-      };
+  if (!skipTopLevelCreatureBundle) {
+    const topEnergyAbs = ctx.spell.effectBundle?.energyAbsorption;
+    if (topEnergyAbs) {
+      for (const [el, amt] of Object.entries(topEnergyAbs)) {
+        if (amt <= 0) continue;
+        const prevAbs = tracker.energyAbsorptionRemaining ?? {};
+        tracker.energyAbsorptionRemaining = {
+          ...prevAbs,
+          [el]: Math.max(prevAbs[el] ?? 0, amt)
+        };
+      }
+    }
+
+    const topMods = materializeTopLevelSpellModifiers(ctx.spell, ctx.castId);
+    if (topMods.length > 0) {
+      tracker.modifiers.push(...topMods);
+      runningState = appendTargetModifiers(runningState, ctx.targetId, ctx.spell.id, ctx.castId, topMods);
+    }
+    const topDr = ctx.spell.effectBundle ? extractEffectBundleDamageReduction(ctx.spell.effectBundle) : undefined;
+    if (topDr !== undefined) {
+      const topDrSourcePath = ctx.sourcePathOverride ?? `spell:${ctx.spell.id}:${ctx.castId}`;
+      runningState = appendSpellTemporaryDamageReduction(runningState, ctx.targetId, topDrSourcePath, topDr);
+      tracker.hasTemporaryDr = true;
     }
   }
 
-  const topMods = materializeTopLevelSpellModifiers(ctx.spell, ctx.castId);
-  if (topMods.length > 0) {
-    tracker.modifiers.push(...topMods);
-    runningState = appendTargetModifiers(runningState, ctx.targetId, ctx.spell.id, ctx.castId, topMods);
-  }
-  const topDr = ctx.spell.effectBundle ? extractEffectBundleDamageReduction(ctx.spell.effectBundle) : undefined;
-  if (topDr !== undefined) {
-    const topDrSourcePath = ctx.sourcePathOverride ?? `spell:${ctx.spell.id}:${ctx.castId}`;
-    runningState = appendSpellTemporaryDamageReduction(runningState, ctx.targetId, topDrSourcePath, topDr);
-    tracker.hasTemporaryDr = true;
-  }
-
   for (const unit of ctx.units) {
+    if (
+      hasDualCreatureItemOverlay &&
+      !isItemSubTargetSelected &&
+      unit.type === 'item_overlay' &&
+      unit.allowCreatureTarget === true
+    ) {
+      continue;
+    }
     const saved = ctx.saveResultByUnitId[unit.unitId] === true;
     runningState = applySingleSpellUnit({ ...ctx, state: runningState }, unit, saved, tracker);
   }

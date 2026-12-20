@@ -307,9 +307,51 @@ export function generateContinentalMacroWorld(input: LegendsWorldgenInput): Macr
     }
   }
 
-  // Place named sites across habitable cells, anchoring showcase sites near world chunk center (0, 0)
-  const factions = input.context.factions.length > 0 ? input.context.factions : ['town'];
+  // Place named sites across habitable cells, honoring context.authoredSites with biome-aware selection first
+  const PLAYER_FACTION_ID = 'player';
+  const FALLBACK_TOWN_FACTION_ID = 'town';
+  const DEFAULT_SITE_ARCHETYPE_STATS: Readonly<
+    Record<MacroSiteArchetype, { readonly population: number; readonly prosperity: number; readonly garrison: number }>
+  > = {
+    capital: { population: 420, prosperity: 78, garrison: 40 },
+    town: { population: 210, prosperity: 64, garrison: 20 },
+    fortress: { population: 140, prosperity: 52, garrison: 48 },
+    hamlet: { population: 90, prosperity: 52, garrison: 20 },
+    homestead: { population: 90, prosperity: 52, garrison: 20 },
+    shrine: { population: 90, prosperity: 52, garrison: 20 },
+    ruin: { population: 90, prosperity: 52, garrison: 20 }
+  };
+
+  const raiderSet = new Set(input.context.raiderFactionIds);
+  const civilizedCandidates = (input.context.civilizedFactionIds ?? []).filter(
+    (fid) => fid !== PLAYER_FACTION_ID && !raiderSet.has(fid)
+  );
+  const fallbackFactions = input.context.factions.filter((fid) => fid !== PLAYER_FACTION_ID && !raiderSet.has(fid));
+  const proceduralFactions: ReadonlyArray<string> =
+    civilizedCandidates.length > 0
+      ? civilizedCandidates
+      : fallbackFactions.length > 0
+        ? fallbackFactions
+        : [FALLBACK_TOWN_FACTION_ID];
+
   const habitable = cells.filter((c) => c.elevation >= CONTINENT_COAST_MAX_ELEV && c.biome !== 'mountain');
+  const allLand = cells.filter((c) => c.biome !== 'ocean');
+  const isCoastalLand = (c: MacroContinentCell): boolean => {
+    if (c.biome === 'coast') return true;
+    for (const [ox, oy] of [
+      [1, 0],
+      [-1, 0],
+      [0, 1],
+      [0, -1]
+    ] as const) {
+      const nx = c.x + ox;
+      const ny = c.y + oy;
+      if (nx < 0 || nx >= width || ny < 0 || ny >= height) continue;
+      const neighbor = cells[ny * width + nx];
+      if (neighbor && (neighbor.biome === 'ocean' || neighbor.biome === 'coast')) return true;
+    }
+    return false;
+  };
   const nearCenter = habitable.filter(
     (c) =>
       Math.max(Math.abs(c.x - centerX), Math.abs(c.y - centerY)) >= 2 &&
@@ -319,48 +361,144 @@ export function generateContinentalMacroWorld(input: LegendsWorldgenInput): Macr
   const chosenCoords: Array<MacroContinentCell> = [];
   const isFarEnough = (c: MacroContinentCell, minSep: number): boolean =>
     chosenCoords.every((other) => Math.max(Math.abs(c.x - other.x), Math.abs(c.y - other.y)) >= minSep);
+  const isCoordUsed = (c: MacroContinentCell): boolean => chosenCoords.some((o) => o.x === c.x && o.y === c.y);
+
+  const authoredSites = input.context.authoredSites ?? [];
+  const authoredPresetBySiteId = new Map<
+    string,
+    { readonly settlementCategoryId?: string | undefined; readonly demographicProfileId?: string | undefined }
+  >();
+  const siteList: MacroSiteRecord[] = [];
+  const sitesRecord: Record<string, MacroSiteRecord> = {};
+  const boundEntries = Object.entries(input.areaSiteBindings);
+  const usedNames = new Set<string>();
+  const usedSiteIds = new Set<string>();
+
+  const shuffledAllLand = [...allLand].sort((a, b) => hash2D(seed, a.x, a.y) - hash2D(seed, b.x, b.y));
+  const shuffledPool = [...habitable].sort((a, b) => hash2D(seed, a.x, a.y) - hash2D(seed, b.x, b.y));
+
+  for (let i = 0; i < authoredSites.length && i < input.siteCount; i++) {
+    const auth = authoredSites[i]!;
+    const biomeSet =
+      auth.preferredBiomes && auth.preferredBiomes.length > 0 ? new Set(auth.preferredBiomes) : undefined;
+    const basePool = auth.nearOrigin
+      ? [...nearCenter, ...shuffledPool]
+      : biomeSet || auth.requireCoast
+        ? shuffledAllLand
+        : shuffledPool;
+    const pickFrom = (pool: ReadonlyArray<MacroContinentCell>, minSep: number): MacroContinentCell | undefined =>
+      pool.find((cand) => !isCoordUsed(cand) && isFarEnough(cand, minSep));
+
+    let chosenCell: MacroContinentCell | undefined;
+    if (auth.requireCoast) {
+      const coastalAll = shuffledAllLand.filter(isCoastalLand);
+      const coastalBiome = biomeSet ? coastalAll.filter((c) => biomeSet.has(c.biome)) : coastalAll;
+      chosenCell =
+        pickFrom(coastalBiome, SITE_MIN_SEPARATION_CELLS) ??
+        pickFrom(coastalBiome, 1) ??
+        pickFrom(coastalAll, SITE_MIN_SEPARATION_CELLS) ??
+        pickFrom(coastalAll, 1);
+    }
+    if (!chosenCell && biomeSet) {
+      const biomePool = basePool.filter((c) => biomeSet.has(c.biome));
+      chosenCell =
+        pickFrom(biomePool, SITE_MIN_SEPARATION_CELLS) ??
+        pickFrom(biomePool, 1) ??
+        pickFrom(
+          shuffledAllLand.filter((c) => biomeSet.has(c.biome)),
+          1
+        );
+    }
+    if (!chosenCell) {
+      chosenCell =
+        pickFrom(basePool, SITE_MIN_SEPARATION_CELLS) ?? pickFrom(shuffledPool, 1) ?? pickFrom(shuffledAllLand, 1);
+    }
+    if (!chosenCell) continue;
+
+    chosenCoords.push(chosenCell);
+    usedSiteIds.add(auth.siteId);
+    usedNames.add(auth.name);
+    if (auth.settlementCategoryId !== undefined || auth.demographicProfileId !== undefined) {
+      authoredPresetBySiteId.set(auth.siteId, {
+        ...(auth.settlementCategoryId !== undefined ? { settlementCategoryId: auth.settlementCategoryId } : {}),
+        ...(auth.demographicProfileId !== undefined ? { demographicProfileId: auth.demographicProfileId } : {})
+      });
+    }
+    const boundArea = boundEntries.find(([, sId]) => sId === auth.siteId)?.[0];
+    const defaults = DEFAULT_SITE_ARCHETYPE_STATS[auth.archetype];
+    const site: MacroSiteRecord = {
+      id: auth.siteId,
+      name: auth.name,
+      archetype: auth.archetype,
+      status: auth.status ?? 'intact',
+      x: chosenCell.x,
+      y: chosenCell.y,
+      chunkX: chosenCell.x - centerX,
+      chunkY: chosenCell.y - centerY,
+      factionId: auth.factionId,
+      population: auth.population ?? defaults.population,
+      prosperity: auth.prosperity ?? defaults.prosperity,
+      foodStock: SITE_INITIAL_FOOD_STOCK,
+      garrison: auth.garrison ?? defaults.garrison,
+      isCapital: auth.isCapital ?? auth.archetype === 'capital',
+      foundedYear: 1,
+      connectedSiteIds: [],
+      residentFigureIds: [],
+      artifactIds: [],
+      ...(boundArea !== undefined ? { boundAreaId: boundArea } : {})
+    };
+    sitesRecord[auth.siteId] = site;
+    siteList.push(site);
+  }
 
   // First guarantee at least 2 nearby sites within streaming distance of (0,0)
+  const extraCoords: Array<MacroContinentCell> = [];
   for (const cand of nearCenter) {
     if (chosenCoords.length >= Math.min(2, input.siteCount)) break;
-    if (isFarEnough(cand, SITE_MIN_SEPARATION_CELLS)) {
+    if (!isCoordUsed(cand) && isFarEnough(cand, SITE_MIN_SEPARATION_CELLS)) {
       chosenCoords.push(cand);
+      extraCoords.push(cand);
     }
   }
 
   // Fill remaining sites spread cleanly across the continent
-  const shuffledPool = [...habitable].sort((a, b) => hash2D(seed, a.x, a.y) - hash2D(seed, b.x, b.y));
   for (const cand of shuffledPool) {
     if (chosenCoords.length >= input.siteCount) break;
-    if (isFarEnough(cand, SITE_MIN_SEPARATION_CELLS)) {
+    if (!isCoordUsed(cand) && isFarEnough(cand, SITE_MIN_SEPARATION_CELLS)) {
       chosenCoords.push(cand);
+      extraCoords.push(cand);
     }
   }
   for (const cand of shuffledPool) {
     if (chosenCoords.length >= input.siteCount) break;
-    if (!chosenCoords.some((o) => o.x === cand.x && o.y === cand.y)) {
+    if (!isCoordUsed(cand)) {
       chosenCoords.push(cand);
+      extraCoords.push(cand);
     }
   }
 
   const archetypes: ReadonlyArray<MacroSiteArchetype> = ['capital', 'town', 'fortress', 'hamlet', 'shrine', 'town'];
-  const sitesRecord: Record<string, MacroSiteRecord> = {};
-  const siteList: MacroSiteRecord[] = [];
-  const boundEntries = Object.entries(input.areaSiteBindings);
-  const usedNames = new Set<string>();
+  let nextProceduralIdx = 1;
+  for (let i = 0; i < extraCoords.length; i++) {
+    const cell = extraCoords[i]!;
+    let siteId = `site_${nextProceduralIdx}`;
+    while (usedSiteIds.has(siteId)) {
+      nextProceduralIdx += 1;
+      siteId = `site_${nextProceduralIdx}`;
+    }
+    usedSiteIds.add(siteId);
+    nextProceduralIdx += 1;
 
-  for (let i = 0; i < chosenCoords.length; i++) {
-    const cell = chosenCoords[i]!;
-    const siteId = `site_${i + 1}`;
-    const archetype = archetypes[i % archetypes.length] ?? 'hamlet';
-    const factionId = factions[i % factions.length] ?? 'town';
+    const archetype = archetypes[siteList.length % archetypes.length] ?? 'hamlet';
+    const factionId = proceduralFactions[siteList.length % proceduralFactions.length] ?? FALLBACK_TOWN_FACTION_ID;
     let name = buildSiteName(rngFn, input.context.nameFirstPool, archetype);
     if (usedNames.has(name)) {
-      name = `${name} ${i + 1}`;
+      name = `${name} ${siteList.length + 1}`;
     }
     usedNames.add(name);
 
     const boundArea = boundEntries.find(([, sId]) => sId === siteId)?.[0];
+    const defaults = DEFAULT_SITE_ARCHETYPE_STATS[archetype];
     const site: MacroSiteRecord = {
       id: siteId,
       name,
@@ -371,11 +509,11 @@ export function generateContinentalMacroWorld(input: LegendsWorldgenInput): Macr
       chunkX: cell.x - centerX,
       chunkY: cell.y - centerY,
       factionId,
-      population: archetype === 'capital' ? 420 : archetype === 'town' ? 210 : archetype === 'fortress' ? 140 : 90,
-      prosperity: archetype === 'capital' ? 78 : archetype === 'town' ? 64 : 52,
+      population: defaults.population,
+      prosperity: defaults.prosperity,
       foodStock: SITE_INITIAL_FOOD_STOCK,
-      garrison: archetype === 'fortress' ? 48 : archetype === 'capital' ? 40 : 20,
-      isCapital: i < factions.length && archetype === 'capital',
+      garrison: defaults.garrison,
+      isCapital: siteList.length < proceduralFactions.length && archetype === 'capital',
       foundedYear: 1,
       connectedSiteIds: [],
       residentFigureIds: [],
@@ -414,8 +552,9 @@ export function generateContinentalMacroWorld(input: LegendsWorldgenInput): Macr
       ...s,
       connectedSiteIds: Array.from(linkMap.get(s.id) ?? [])
     };
-    const preset = input.context.sitePresets?.[s.id];
-    const presetCatId = preset?.settlementCategoryId;
+    const preset = input.context.sitePresets?.[s.id] ?? authoredPresetBySiteId.get(s.id);
+    const presetCatId = preset?.settlementCategoryId ?? authoredPresetBySiteId.get(s.id)?.settlementCategoryId;
+    const presetProfId = preset?.demographicProfileId ?? authoredPresetBySiteId.get(s.id)?.demographicProfileId;
     const presetCat = presetCatId ? input.context.settlementCategories?.[presetCatId] : undefined;
     const seededAdults =
       presetCat &&
@@ -428,7 +567,7 @@ export function generateContinentalMacroWorld(input: LegendsWorldgenInput): Macr
       population: seededAdults,
       adultPopulation: seededAdults,
       ...(presetCatId !== undefined ? { settlementCategoryId: presetCatId } : {}),
-      ...(preset?.demographicProfileId !== undefined ? { demographicProfileId: preset.demographicProfileId } : {})
+      ...(presetProfId !== undefined ? { demographicProfileId: presetProfId } : {})
     };
     const hydrated = hydrateSiteDemographics(preHydrate, input.context, rngFn);
     sitesRecord[s.id] = hydrated;

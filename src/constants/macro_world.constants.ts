@@ -10,7 +10,8 @@ export enum WildTrophicRoleKind {
 /** Canonical machine-readable rejection codes when a merchant declines player item buyback. */
 export enum MerchantBuybackRejectionReason {
   ExceedsGpLimit = 'exceeds_gp_limit',
-  InsufficientReadyCash = 'insufficient_ready_cash'
+  InsufficientReadyCash = 'insufficient_ready_cash',
+  ContrabandRefused = 'contraband_refused'
 }
 
 /** Canonical fallback biological cohort stage identifiers when no explicit species table is loaded. */

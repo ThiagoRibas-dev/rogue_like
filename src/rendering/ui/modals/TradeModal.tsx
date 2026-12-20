@@ -46,6 +46,8 @@ function formatBuybackRejectionLabel(code: MerchantBuybackRejectionReason | unde
       return 'Exceeds Limit';
     case MerchantBuybackRejectionReason.InsufficientReadyCash:
       return 'No Cash';
+    case MerchantBuybackRejectionReason.ContrabandRefused:
+      return 'Contraband';
     default:
       return assertNever(code);
   }
@@ -230,7 +232,7 @@ export function TradeModal(): JSX.Element | null {
                 const sellPrice = getEffectiveItemPriceInBaseUnits(state, def, npcId, playerId, true);
                 const buybackEligibility =
                   isBuyable && sellPrice > 0
-                    ? evaluateMerchantBuybackEligibility(state, npcId, def, sellPrice, playerId)
+                    ? evaluateMerchantBuybackEligibility(state, npcId, def, sellPrice, playerId, itemEntityId)
                     : { allowed: false };
                 const sellDisabled = isEquipped || !buybackEligibility.allowed;
                 const sellButtonLabel = isEquipped

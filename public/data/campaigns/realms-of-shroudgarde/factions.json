@@ -9,7 +9,10 @@
     "cultists": "hostile",
     "goblins": "hostile",
     "orcs": "hostile",
-    "undead": "hostile"
+    "undead": "hostile",
+    "ironhearth_clan": "friendly",
+    "sylvanmere_court": "friendly",
+    "saltwind_guild": "friendly"
   },
   "citizens": {
     "player": "friendly",
@@ -21,7 +24,10 @@
     "cultists": "hostile",
     "goblins": "hostile",
     "orcs": "hostile",
-    "undead": "hostile"
+    "undead": "hostile",
+    "ironhearth_clan": "friendly",
+    "sylvanmere_court": "friendly",
+    "saltwind_guild": "friendly"
   },
   "monster": {
     "player": "hostile",
@@ -33,7 +39,10 @@
     "cultists": "neutral",
     "goblins": "neutral",
     "orcs": "neutral",
-    "undead": "neutral"
+    "undead": "neutral",
+    "ironhearth_clan": "hostile",
+    "sylvanmere_court": "hostile",
+    "saltwind_guild": "hostile"
   },
   "neutral": {
     "player": "neutral",
@@ -45,7 +54,10 @@
     "cultists": "neutral",
     "goblins": "neutral",
     "orcs": "neutral",
-    "undead": "neutral"
+    "undead": "neutral",
+    "ironhearth_clan": "friendly",
+    "sylvanmere_court": "friendly",
+    "saltwind_guild": "friendly"
   },
   "bandits": {
     "player": "hostile",
@@ -57,7 +69,10 @@
     "cultists": "neutral",
     "goblins": "neutral",
     "orcs": "neutral",
-    "undead": "hostile"
+    "undead": "hostile",
+    "ironhearth_clan": "hostile",
+    "sylvanmere_court": "hostile",
+    "saltwind_guild": "hostile"
   },
   "beasts": {
     "player": "hostile",
@@ -69,7 +84,10 @@
     "cultists": "hostile",
     "goblins": "hostile",
     "orcs": "hostile",
-    "undead": "neutral"
+    "undead": "neutral",
+    "ironhearth_clan": "hostile",
+    "sylvanmere_court": "hostile",
+    "saltwind_guild": "hostile"
   },
   "cultists": {
     "player": "hostile",
@@ -81,7 +99,10 @@
     "cultists": "friendly",
     "goblins": "friendly",
     "orcs": "friendly",
-    "undead": "friendly"
+    "undead": "friendly",
+    "ironhearth_clan": "hostile",
+    "sylvanmere_court": "hostile",
+    "saltwind_guild": "hostile"
   },
   "goblins": {
     "player": "hostile",
@@ -93,7 +114,10 @@
     "cultists": "friendly",
     "goblins": "friendly",
     "orcs": "hostile",
-    "undead": "neutral"
+    "undead": "neutral",
+    "ironhearth_clan": "hostile",
+    "sylvanmere_court": "hostile",
+    "saltwind_guild": "hostile"
   },
   "orcs": {
     "player": "hostile",
@@ -105,7 +129,10 @@
     "cultists": "friendly",
     "goblins": "hostile",
     "orcs": "friendly",
-    "undead": "neutral"
+    "undead": "neutral",
+    "ironhearth_clan": "hostile",
+    "sylvanmere_court": "hostile",
+    "saltwind_guild": "hostile"
   },
   "undead": {
     "player": "hostile",
@@ -117,6 +144,54 @@
     "cultists": "friendly",
     "goblins": "neutral",
     "orcs": "neutral",
-    "undead": "friendly"
+    "undead": "friendly",
+    "ironhearth_clan": "hostile",
+    "sylvanmere_court": "hostile",
+    "saltwind_guild": "hostile"
+  },
+  "ironhearth_clan": {
+    "player": "friendly",
+    "citizens": "friendly",
+    "monster": "hostile",
+    "neutral": "friendly",
+    "bandits": "hostile",
+    "beasts": "hostile",
+    "cultists": "hostile",
+    "goblins": "hostile",
+    "orcs": "hostile",
+    "undead": "hostile",
+    "ironhearth_clan": "friendly",
+    "sylvanmere_court": "friendly",
+    "saltwind_guild": "friendly"
+  },
+  "sylvanmere_court": {
+    "player": "friendly",
+    "citizens": "friendly",
+    "monster": "hostile",
+    "neutral": "friendly",
+    "bandits": "hostile",
+    "beasts": "hostile",
+    "cultists": "hostile",
+    "goblins": "hostile",
+    "orcs": "hostile",
+    "undead": "hostile",
+    "ironhearth_clan": "friendly",
+    "sylvanmere_court": "friendly",
+    "saltwind_guild": "friendly"
+  },
+  "saltwind_guild": {
+    "player": "friendly",
+    "citizens": "friendly",
+    "monster": "hostile",
+    "neutral": "friendly",
+    "bandits": "hostile",
+    "beasts": "hostile",
+    "cultists": "hostile",
+    "goblins": "hostile",
+    "orcs": "hostile",
+    "undead": "hostile",
+    "ironhearth_clan": "friendly",
+    "sylvanmere_court": "friendly",
+    "saltwind_guild": "friendly"
   }
 }

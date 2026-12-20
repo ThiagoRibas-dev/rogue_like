@@ -1088,5 +1088,245 @@
     "category": "item",
     "color": "#f59e0b",
     "description": "Actively incubating toward hatching over in-world days."
+  },
+  "place:home": {
+    "category": "terrain",
+    "color": "#d97706",
+    "description": "Residential sleeping anchor for scheduled rest."
+  },
+  "place:workplace": {
+    "category": "terrain",
+    "color": "#94a3b8",
+    "description": "Artisan bench or work station anchor."
+  },
+  "place:shop": {
+    "category": "terrain",
+    "color": "#f59e0b",
+    "description": "Merchant shop counter or market stall anchor."
+  },
+  "place:tavern": {
+    "category": "terrain",
+    "color": "#e67e22",
+    "description": "Tavern hearth or dining hall anchor."
+  },
+  "place:shrine": {
+    "category": "terrain",
+    "color": "#f1c40f",
+    "description": "Consecrated shrine or temple anchor."
+  },
+  "place:patrol_route": {
+    "category": "terrain",
+    "color": "#38bdf8",
+    "description": "Guard patrol route waypoint anchor."
+  },
+  "place:guest_room": {
+    "category": "terrain",
+    "color": "#f59e0b",
+    "description": "Designated guest lodging room or quality inn bed anchor."
+  },
+  "settlement:hearthstone": {
+    "category": "terrain",
+    "color": "#fbbf24",
+    "description": "Settlement Hearthstone anchor controlling policies, roles, and treasury."
+  },
+  "settlement:notice_board": {
+    "category": "terrain",
+    "color": "#d97706",
+    "description": "Civic notice board posting repeatable deliveries, work shifts, and bounties."
+  },
+  "interactable": {
+    "category": "terrain",
+    "color": "#38bdf8",
+    "description": "Interactive prop or civic fixture supporting direct player use."
+  },
+  "colonist": {
+    "category": "entity",
+    "color": "#f1c40f",
+    "description": "A settlement laborer executing designated work orders."
+  },
+  "farmer": {
+    "category": "entity",
+    "color": "#84cc16",
+    "description": "Homestead agricultural worker tending tilled plots and pastures."
+  },
+  "creature:animal": {
+    "category": "entity",
+    "color": "#a3e635",
+    "description": "Living beast or domesticated animal sharing universal Actor rules."
+  },
+  "livestock": {
+    "category": "entity",
+    "color": "#eab308",
+    "description": "Domesticated pasture animal eligible for husbandry care and produce yields."
+  },
+  "species:bovine": {
+    "category": "entity",
+    "color": "#f8fafc",
+    "description": "Cattle and bovine livestock species."
+  },
+  "species:ovine": {
+    "category": "entity",
+    "color": "#e2e8f0",
+    "description": "Sheep and wool-bearing ovine livestock species."
+  },
+  "species:poultry": {
+    "category": "entity",
+    "color": "#fde047",
+    "description": "Egg-laying barnyard poultry species."
+  },
+  "deity:pelor": {
+    "category": "magic",
+    "color": "#f1c40f",
+    "description": "Consecrated to Pelor, deity of light and the sun."
+  },
+  "deity:moradin": {
+    "category": "magic",
+    "color": "#94a3b8",
+    "description": "Consecrated to Moradin, the Soulforger."
+  },
+  "deity:corellon_larethian": {
+    "category": "magic",
+    "color": "#38bdf8",
+    "description": "Consecrated to Corellon Larethian, protector of the elves."
+  },
+  "deity:bahamut": {
+    "category": "magic",
+    "color": "#e2e8f0",
+    "description": "Consecrated to Bahamut, the Platinum Dragon."
+  },
+  "role:guard": {
+    "category": "entity",
+    "color": "#95a5a6",
+    "description": "Authorized watch guard or customs officer."
+  },
+  "customs": {
+    "category": "entity",
+    "color": "#38bdf8",
+    "description": "Harbor or gate official authorized to inspect cargo for contraband."
+  },
+  "role:fence": {
+    "category": "entity",
+    "color": "#7c3aed",
+    "description": "Underworld broker who buys and sells restricted contraband."
+  },
+  "black_market": {
+    "category": "entity",
+    "color": "#6b21a8",
+    "description": "Operates outside civic contraband bans."
+  },
+  "noble": {
+    "category": "entity",
+    "color": "#f59e0b",
+    "description": "Holder of noble title or clan authority."
+  },
+  "dwarf": {
+    "category": "entity",
+    "color": "#b45309",
+    "description": "Member of the dwarven people."
+  },
+  "elf": {
+    "category": "entity",
+    "color": "#34d399",
+    "description": "Member of the elven people."
+  },
+  "clergy": {
+    "category": "entity",
+    "color": "#fde047",
+    "description": "Ordained minister authorized to perform sacred rites."
+  },
+  "romanceable": {
+    "category": "entity",
+    "color": "#fb7185",
+    "description": "Open to developing romantic bonds and household partnership."
+  },
+  "cohort_eligible": {
+    "category": "entity",
+    "color": "#60a5fa",
+    "description": "Eligible to be recruited as an allied companion or follower."
+  },
+  "seed": {
+    "category": "item",
+    "color": "#a3e635",
+    "description": "Viable agricultural seed packet sowable onto tilled farmland."
+  },
+  "crop:wheat": {
+    "category": "item",
+    "color": "#facc15",
+    "description": "Golden wheat cultivar seed lineage."
+  },
+  "crop:turnip": {
+    "category": "item",
+    "color": "#c084fc",
+    "description": "Hardy turnip cultivar seed lineage."
+  },
+  "crop:hearth_berry": {
+    "category": "item",
+    "color": "#fb7185",
+    "description": "Sweet hearth berry cultivar seed lineage."
+  },
+  "crop:winter_root": {
+    "category": "item",
+    "color": "#60a5fa",
+    "description": "Frost-hardy winter root cultivar seed lineage."
+  },
+  "grain": {
+    "category": "item",
+    "color": "#eab308",
+    "description": "Harvested cereal grain usable for milling, cooking, or livestock feed."
+  },
+  "vegetable": {
+    "category": "item",
+    "color": "#16a34a",
+    "description": "Harvested edible root or garden vegetable."
+  },
+  "fruit": {
+    "category": "item",
+    "color": "#f43f5e",
+    "description": "Fresh orchard or berry fruit."
+  },
+  "herb": {
+    "category": "item",
+    "color": "#22c55e",
+    "description": "Medicinal, culinary, or arcane herb."
+  },
+  "healing": {
+    "category": "item",
+    "color": "#4ade80",
+    "description": "Restorative or curative substance."
+  },
+  "contraband": {
+    "category": "item",
+    "color": "#dc2626",
+    "description": "Restricted goods banned under regional law profiles."
+  },
+  "poison": {
+    "category": "item",
+    "color": "#7e22ce",
+    "description": "Toxic substance illegal in civilized jurisdictions."
+  },
+  "smuggled_spice": {
+    "category": "item",
+    "color": "#f97316",
+    "description": "Untaxed exotic spice subject to harbor customs seizure."
+  },
+  "cult_relic": {
+    "category": "item",
+    "color": "#991b1b",
+    "description": "Forbidden artifact linked to malignant cults."
+  },
+  "necromancy": {
+    "category": "magic",
+    "color": "#581c87",
+    "description": "Associated with necromantic magic or undead rites."
+  },
+  "valuable": {
+    "category": "item",
+    "color": "#f39c12",
+    "description": "High-value crafted or artistic item."
+  },
+  "heirloom": {
+    "category": "item",
+    "color": "#fbbf24",
+    "description": "Cherished family keepsake suited for generational legacy."
   }
 }

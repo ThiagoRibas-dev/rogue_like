@@ -256,15 +256,20 @@ describe('Phase 40: Milestone 146 — Realms of Shroudgarde Flagship Campaign', 
     expect(manifest.startingAreaId).toBe('shroudgarde_courtyard');
   });
 
-  it('contains 75 interconnected areas with valid referential bidirectional graphs', () => {
+  it('contains 80 interconnected areas with valid referential bidirectional graphs', () => {
     const areasPath = join(campaignDir, 'areas.json');
     expect(existsSync(areasPath)).toBe(true);
     const areas = JSON.parse(readFileSync(areasPath, 'utf-8'));
     const areaIds = Object.keys(areas);
-    expect(areaIds.length).toBe(75);
+    expect(areaIds.length).toBe(80);
 
     // Verify key landmark areas exist
     expect(areaIds).toContain('shroudgarde_courtyard');
+    expect(areaIds).toContain('ironhearth_hold');
+    expect(areaIds).toContain('sylvanmere_enclave');
+    expect(areaIds).toContain('hearthvale_homestead');
+    expect(areaIds).toContain('saltwind_port');
+    expect(areaIds).toContain('saltwind_dockside');
     expect(areaIds).toContain('outer_crossroads');
     expect(areaIds).toContain('forest_haunted');
     expect(areaIds).toContain('ravine_chaos');

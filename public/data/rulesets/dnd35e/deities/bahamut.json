@@ -1,0 +1,85 @@
+{
+  "bahamut": {
+    "id": "bahamut",
+    "name": "Bahamut",
+    "title": "The Platinum Dragon",
+    "description": "King of the good dragons, champion of justice, wind, mercy, and protection.",
+    "patronKind": "deity",
+    "sourceOrigin": "non_srd",
+    "deityAlignment": "LG",
+    "oneStepAlignmentRule": true,
+    "domains": [
+      "air",
+      "good",
+      "luck",
+      "protection"
+    ],
+    "favoredWeaponId": "unarmed_strike",
+    "acceptUnmatchedOfferings": true,
+    "tagAffinities": {
+      "good": 65,
+      "law": 55,
+      "alignment:good": 50,
+      "deity:pelor": 40,
+      "deity:heironeous": 40,
+      "deity:tiamat": -100,
+      "alignment:evil": -85
+    },
+    "tabooTags": [
+      "evil",
+      "necromancy",
+      "murder"
+    ],
+    "deedReactionRules": [
+      {
+        "id": "bahamut_edict",
+        "polarity": "edict",
+        "deedTagsAny": [
+          "mercy",
+          "protect_innocent",
+          "quest_complete"
+        ],
+        "favorDelta": 15,
+        "whisperText": "Bahamut notes your devotion."
+      },
+      {
+        "id": "bahamut_anathema",
+        "polarity": "anathema",
+        "deedTagsAny": [
+          "murder",
+          "slavery",
+          "betrayal"
+        ],
+        "favorDelta": -25,
+        "penanceAdded": 20,
+        "whisperText": "Bahamut withdraws favor in quiet rebuke."
+      }
+    ],
+    "favorTierBoons": {
+      "favored": {
+        "dnd35eModifiers": [
+          {
+            "targetStat": "save_will",
+            "value": 1,
+            "bonusType": "sacred"
+          }
+        ],
+        "grantedTags": [
+          "boon:bahamut_favored"
+        ]
+      },
+      "chosen": {
+        "dnd35eModifiers": [
+          {
+            "targetStat": "save_will",
+            "value": 2,
+            "bonusType": "sacred"
+          }
+        ],
+        "grantedTags": [
+          "boon:bahamut_chosen"
+        ]
+      }
+    }
+  }
+}

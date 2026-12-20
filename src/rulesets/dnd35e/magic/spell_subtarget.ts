@@ -59,7 +59,7 @@ export function formatEquipmentSlotLabel(slot: EquipmentSlotInstance): string {
  */
 export function itemMatchesOverlayFilter(def: DnD35ItemDefinition, filter: DnD35SubTargetFilter): boolean {
   if (filter === 'natural_weapon') return false;
-  if (filter === 'any') return true;
+  if (filter === 'any' || filter === 'item') return true;
   if (filter === 'weapon' || filter === 'weapon_or_natural') {
     return def.category === 'weapon' || def.weaponStats !== undefined;
   }
@@ -139,6 +139,8 @@ export function collectActorNaturalLimbCandidates(
 
 function formatFilterClassLabel(filter: DnD35SubTargetFilter): string {
   switch (filter) {
+    case 'item':
+      return 'All Items';
     case 'natural_weapon':
       return 'All Natural Weapons';
     case 'weapon':
@@ -168,6 +170,7 @@ export function collectActorSubTargetCandidates(
   options?: {
     readonly spellId?: string | undefined;
     readonly singleBonusPreview?: number | undefined;
+    readonly allowCreatureTarget?: boolean | undefined;
     readonly allMatchingOption?:
       | {
           readonly label?: string | undefined;
@@ -264,7 +267,17 @@ export function collectActorSubTargetCandidates(
     }
   }
 
-  const singleCandidates = [...unbuffedEquipped, ...buffedEquipped, ...unbuffedCarried, ...buffedCarried];
+  const rawSingleCandidates = [...unbuffedEquipped, ...buffedEquipped, ...unbuffedCarried, ...buffedCarried];
+  const entityCandidate: SubTargetCandidateDTO | undefined = options?.allowCreatureTarget
+    ? {
+        ref: { kind: 'entity', entityId: targetEntityId },
+        label: resolveEntityDisplayName(state, targetEntityId, 'Creature'),
+        categoryLabel: 'Creature',
+        detail: 'Target the creature itself',
+        isEquippedOrNatural: true
+      }
+    : undefined;
+  const singleCandidates = entityCandidate ? [entityCandidate, ...rawSingleCandidates] : rawSingleCandidates;
   const allOpt = options?.allMatchingOption;
   if (!allOpt) {
     return singleCandidates;
@@ -278,14 +291,14 @@ export function collectActorSubTargetCandidates(
     ref: { kind: 'all_matching', filterKey: effectiveAllFilter },
     label: allLabel,
     categoryLabel: 'All Matching',
-    detail: `Applies to all ${singleCandidates.length} matching target(s)`,
+    detail: `Applies to all ${rawSingleCandidates.length} matching target(s)`,
     isEquippedOrNatural: true
   };
 
   if (allOpt.exclusive === true) {
-    return singleCandidates.length > 0 ? [allDto] : [];
+    return rawSingleCandidates.length > 0 ? [allDto] : [];
   }
-  if (singleCandidates.length > 1) {
+  if (rawSingleCandidates.length > 1) {
     return [...singleCandidates, allDto];
   }
   return singleCandidates;
@@ -485,6 +498,7 @@ export function collectDnD35eSpellSubTargetCandidates(
   const candidates = collectActorSubTargetCandidates(state, targetEntityId, overlayUnit.targetItemFilter, {
     spellId: spell.id,
     singleBonusPreview: previewBonus,
+    ...(overlayUnit.allowCreatureTarget === true ? { allowCreatureTarget: true } : {}),
     ...(overlayUnit.allMatchingOption !== undefined ? { allMatchingOption: overlayUnit.allMatchingOption } : {})
   });
   const targetName = resolveEntityDisplayName(state, targetEntityId, 'Target');

@@ -17,7 +17,7 @@ import { assertNever } from '../../utils/assert.ts';
 import { computeActorWantedSummary } from '../crime.system.ts';
 import { hasCompletedAmbition, unlockActorAmbition } from '../ending/ambition_state.ts';
 import { collectActorLegacyItems, consecrateItemLegacy } from '../ending/item_legacy.system.ts';
-import { resolveAreaSettlement } from '../labor/settlement.system.ts';
+import { resolveActorPrimarySettlement } from '../labor/settlement.system.ts';
 import { getEffectiveFame, getEffectiveInfamy } from '../reputation.system.ts';
 import { getActorHousehold } from '../social/household.system.ts';
 import { getTurnsPerDay } from '../world_clock.system.ts';
@@ -62,7 +62,8 @@ export const endingConditions = {
     _event: GameEvent,
     condition: Extract<ConditionPredicate, { type: 'homestead_rank' }>
   ): boolean => {
-    const rank = resolveAreaSettlement(state, condition.areaId ?? state.currentAreaId)?.rank ?? 0;
+    const actorId = resolveActorId(state, condition);
+    const rank = resolveActorPrimarySettlement(state, actorId, condition.areaId)?.rank ?? 0;
     return compareNum(rank, condition.operator, condition.value);
   },
 

@@ -281,5 +281,46 @@
     "defaultExclusivityClauses": [],
     "culturalTabooTags": ["taboo:cowardice_in_duel"],
     "eligibleSiteArchetypes": ["fortress", "hamlet"]
+  },
+  "coastal_port": {
+    "id": "coastal_port",
+    "label": "Cosmopolitan Coastal Port",
+    "speciesWeights": {
+      "human": 0.56,
+      "halfling": 0.16,
+      "half_elf": 0.12,
+      "gnome": 0.08,
+      "dwarf": 0.05,
+      "elf": 0.03
+    },
+    "occupationWeights": {
+      "shopkeeper": 0.3,
+      "innkeeper": 0.18,
+      "builder": 0.16,
+      "farmer": 0.14,
+      "rancher": 0.12,
+      "mason": 0.1
+    },
+    "highestLevelNpcTable": {
+      "adept": "1d6",
+      "aristocrat": "1d6",
+      "barbarian": "1d4",
+      "bard": "1d8",
+      "cleric": "1d6",
+      "commoner": "4d4",
+      "druid": "1d4",
+      "expert": "3d4",
+      "fighter": "1d8",
+      "monk": "1d4",
+      "paladin": "1d3",
+      "ranger": "1d4",
+      "rogue": "1d10",
+      "sorcerer": "1d6",
+      "warrior": "2d4",
+      "wizard": "1d6"
+    },
+    "defaultExclusivityClauses": [],
+    "culturalTabooTags": ["taboo:piracy_against_charter", "taboo:shortweight_scales"],
+    "eligibleSiteArchetypes": ["town", "capital"]
   }
 }

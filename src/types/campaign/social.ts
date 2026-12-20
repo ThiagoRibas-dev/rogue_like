@@ -581,6 +581,7 @@ export const LawProfileDefinitionSchema = z
     bribeBaseDc: z.number().int().positive().default(DEFAULT_BRIBE_BASE_DC),
     jailTurnsPerFineUnit: z.number().nonnegative().default(DEFAULT_JAIL_TURNS_PER_FINE_UNIT),
     minJailTurns: z.number().int().positive().default(DEFAULT_MIN_JAIL_TURNS),
+    contrabandItemTags: zTagArray().default([]),
     offenses: z.array(CrimeOffenseRuleSchema).default([]),
     deedReactionRules: z.array(DeedReactionRuleSchema).default([])
   })

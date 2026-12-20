@@ -1,0 +1,57 @@
+{
+  "zuggtmoy_patron": {
+    "id": "zuggtmoy_patron",
+    "name": "Zuggtmoy",
+    "title": "Demon Queen of Fungi, Lady of Rot",
+    "patronKind": "patron",
+    "description": "Abyssal sovereign of decay, mold, and spore-borne trances worshipped in the sunken Temple of Elemental Evil.",
+    "portfolio": "Fungi, rot, decay, fungal possession",
+    "domains": ["chaos", "evil", "plant"],
+    "favoredWeaponId": "orb_of_elements",
+    "deityAlignment": "CE",
+    "oneStepAlignmentRule": false,
+    "homePlane": "The Abyss",
+    "tagAffinities": {
+      "fungus": 85,
+      "spore": 80,
+      "poison": 65,
+      "contraband": 40,
+      "deity:pelor": -95,
+      "deity:ehlonna": -85,
+      "fire": -70
+    },
+    "tabooTags": ["sun", "light", "fire"],
+    "acceptUnmatchedOfferings": true,
+    "offeringValueWeight": 1,
+    "deedReactionRules": [
+      {
+        "id": "zuggtmoy_rot_edict",
+        "label": "Spread Corruption",
+        "polarity": "edict",
+        "deedTagsAny": ["poison_use", "desecration", "contraband"],
+        "favorDelta": 20
+      },
+      {
+        "id": "zuggtmoy_purity_anathema",
+        "label": "Defilement of Spore",
+        "polarity": "anathema",
+        "deedTagsAny": ["charity", "mercy", "atonement"],
+        "favorDelta": -25,
+        "penanceAdded": 20
+      }
+    ],
+    "favorTierBoons": {
+      "favored": {
+        "label": "Spore-Touched Resilience",
+        "dnd35eModifiers": [{ "targetStat": "save_fortitude", "value": 1, "bonusType": "profane" }],
+        "grantedTags": ["boon:zuggtmoy_favored"]
+      },
+      "chosen": {
+        "label": "Vessel of the Mycelium",
+        "dnd35eModifiers": [{ "targetStat": "save_fortitude", "value": 2, "bonusType": "profane" }],
+        "grantedTags": ["boon:zuggtmoy_chosen"]
+      }
+    },
+    "whisperSnippets": []
+  }
+}

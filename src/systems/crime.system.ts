@@ -20,11 +20,13 @@ import {
   WANTED_TIER_PETTY_THRESHOLD,
   WANTED_TIER_WANTED_THRESHOLD
 } from '../constants/reputation.constants.ts';
+import { CONSOLE_CONCEALMENT_TAG, CONSOLE_INSPECTION_SENSE_TAG } from '../constants/protocol_keys.constants.ts';
 import { DEED_TAG } from '../constants/social.constants.ts';
 import { addComponent, getComponent, removeEntity } from '../core/ecs/ecs_core.ts';
 import { resolveEntityDisplayName } from '../core/ecs/ecs_display.ts';
 import { rng } from '../core/rng.ts';
 import { getActiveRuleset } from '../rulesets/registry.ts';
+import type { ItemDefinition } from '../types/campaign.types.ts';
 import type { LawProfileDefinition } from '../types/campaign/social.ts';
 import {
   ComponentType,
@@ -35,6 +37,8 @@ import {
   type ItemComponent,
   type LaborProfileComponent,
   type MemoryComponent,
+  type PropertyOverlayComponent,
+  type StatusEffectsComponent,
   type TagsComponent,
   type TemplateComponent
 } from '../types/components.types.ts';
@@ -403,44 +407,171 @@ export function computeActorWantedSummary(
   };
 }
 
-function isStolenTaggedItem(state: Readonly<GameState>, itemEntityId: EntityId): boolean {
-  const itemTags = getComponent(state, itemEntityId, ComponentType.Tags) as TagsComponent | undefined;
-  if (itemTags?.tags.includes(STOLEN_ITEM_TAG)) return true;
-
+/**
+ * Collects effective semantic tags for an item entity by unioning template tags, instance
+ * `TagsComponent.tags`, `ItemComponent.itemOverlays[].grantedTags`, and `PropertyOverlayComponent.grantedTags`,
+ * then removing any tags suppressed by `PropertyOverlayComponent.suppressedTags`.
+ */
+export function collectEffectiveItemTags(
+  state: Readonly<GameState>,
+  itemEntityId: EntityId,
+  itemDef?: Pick<ItemDefinition, 'tags'>
+): ReadonlySet<string> {
+  const tags = new Set<string>();
   const itemComp = getComponent(state, itemEntityId, ComponentType.Item) as ItemComponent | undefined;
-  if (!itemComp) return false;
-  const def = state.campaign.items[itemComp.itemId];
-  return Boolean(def?.tags?.includes(STOLEN_ITEM_TAG));
-}
-
-function confiscateTaggedStolenItems(
-  state: GameState,
-  actorId: EntityId
-): { readonly state: GameState; readonly confiscatedCount: number } {
-  const inv = getComponent(state, actorId, ComponentType.Inventory) as InventoryComponent | undefined;
-  if (!inv || inv.items.length === 0) {
-    return { state, confiscatedCount: 0 };
+  const resolvedDef = itemDef ?? (itemComp ? state.campaign.items[itemComp.itemId] : undefined);
+  for (const tag of resolvedDef?.tags ?? []) {
+    tags.add(tag);
   }
-
-  const kept: EntityId[] = [];
-  const confiscated: EntityId[] = [];
-  for (const itemId of inv.items) {
-    if (isStolenTaggedItem(state, itemId)) {
-      confiscated.push(itemId);
-    } else {
-      kept.push(itemId);
+  const itemTags = getComponent(state, itemEntityId, ComponentType.Tags) as TagsComponent | undefined;
+  for (const tag of itemTags?.tags ?? []) {
+    tags.add(tag);
+  }
+  for (const overlay of itemComp?.itemOverlays ?? []) {
+    for (const tag of overlay.grantedTags ?? []) {
+      tags.add(tag);
     }
   }
-  if (confiscated.length === 0) {
-    return { state, confiscatedCount: 0 };
+  const propOverlay = getComponent(state, itemEntityId, ComponentType.PropertyOverlay) as
+    PropertyOverlayComponent | undefined;
+  for (const tag of propOverlay?.grantedTags ?? []) {
+    tags.add(tag);
+  }
+  for (const tag of propOverlay?.suppressedTags ?? []) {
+    tags.delete(tag);
+  }
+  return tags;
+}
+
+function collectInspectorSenseTags(
+  state: Readonly<GameState>,
+  inspectorEntityId: EntityId | undefined
+): ReadonlySet<string> {
+  const senses = new Set<string>();
+  if (inspectorEntityId === undefined) return senses;
+
+  const instanceTags = getComponent(state, inspectorEntityId, ComponentType.Tags) as TagsComponent | undefined;
+  for (const tag of instanceTags?.tags ?? []) {
+    senses.add(tag);
+  }
+  const templateComp = getComponent(state, inspectorEntityId, ComponentType.Template) as TemplateComponent | undefined;
+  if (templateComp) {
+    for (const tag of state.campaign.entities[templateComp.templateId]?.tags ?? []) {
+      senses.add(tag);
+    }
+  }
+  const statusComp = getComponent(state, inspectorEntityId, ComponentType.StatusEffects) as
+    StatusEffectsComponent | undefined;
+  for (const eff of statusComp?.activeEffects ?? []) {
+    for (const tag of eff.grantedTags ?? []) {
+      senses.add(tag);
+    }
+  }
+  const propOverlay = getComponent(state, inspectorEntityId, ComponentType.PropertyOverlay) as
+    PropertyOverlayComponent | undefined;
+  for (const tag of propOverlay?.grantedTags ?? []) {
+    senses.add(tag);
+  }
+  const ruleset = getActiveRuleset(state as GameState);
+  const effectiveTags = ruleset?.resolveActorEffectiveTags?.(state, inspectorEntityId) ?? [];
+  for (const tag of effectiveTags) {
+    senses.add(tag);
+  }
+  const projectedTags = ruleset?.projectActorSemanticTags?.(state, inspectorEntityId) ?? [];
+  for (const tag of projectedTags) {
+    senses.add(tag);
+  }
+  return senses;
+}
+
+/**
+ * Checks whether an item carrying `effectiveTags` is concealed from `inspectorEntityId`
+ * during `'inspect'` (customs pat-down) or `'confiscate'` (fine/jail seizure).
+ * Visual invisibility blocks inspection unless the inspector has `senses:see_invisibility` or `senses:true_seeing`,
+ * while physical/extradimensional wards block unless pierced by `senses:detect_magic` or `senses:true_seeing`.
+ * `concealed:absolute` blocks both inspection and confiscation unconditionally.
+ */
+export function isItemConcealedFromInspector(
+  state: Readonly<GameState>,
+  effectiveTags: ReadonlySet<string>,
+  inspectorEntityId: EntityId | undefined,
+  mode: 'inspect' | 'confiscate'
+): boolean {
+  if (effectiveTags.has(CONSOLE_CONCEALMENT_TAG.Absolute)) {
+    return true;
+  }
+  const senses = collectInspectorSenseTags(state, inspectorEntityId);
+  if (senses.has(CONSOLE_INSPECTION_SENSE_TAG.TrueSeeing)) {
+    return false;
   }
 
-  const confiscateSet = new Set(confiscated);
+  if (effectiveTags.has(CONSOLE_CONCEALMENT_TAG.Extradimensional)) {
+    if (!senses.has(CONSOLE_INSPECTION_SENSE_TAG.DetectMagic)) {
+      return true;
+    }
+  }
+
+  if (mode === 'inspect') {
+    if (effectiveTags.has(CONSOLE_CONCEALMENT_TAG.Physical)) {
+      if (!senses.has(CONSOLE_INSPECTION_SENSE_TAG.DetectMagic)) {
+        return true;
+      }
+    }
+    if (effectiveTags.has(CONSOLE_CONCEALMENT_TAG.Invisible) || effectiveTags.has(CONSOLE_CONCEALMENT_TAG.Visual)) {
+      if (!senses.has(CONSOLE_INSPECTION_SENSE_TAG.SeeInvisibility)) {
+        return true;
+      }
+    }
+  }
+
+  return false;
+}
+
+/**
+ * Returns contraband tags on an item that match `lawProfile.contrabandItemTags`.
+ * When `itemEntityId` is provided, honors live overlay `grantedTags` and `suppressedTags` masking.
+ */
+export function getMatchedContrabandTags(
+  state: Readonly<GameState>,
+  itemDef: Pick<ItemDefinition, 'tags'>,
+  lawProfile: LawProfileDefinition | undefined,
+  itemEntityId?: EntityId
+): ReadonlyArray<string> {
+  const contrabandTags = lawProfile?.contrabandItemTags;
+  if (!contrabandTags || contrabandTags.length === 0) return [];
+  const effectiveTags =
+    itemEntityId !== undefined
+      ? collectEffectiveItemTags(state, itemEntityId, itemDef)
+      : new Set<string>(itemDef.tags ?? []);
+  return contrabandTags.filter((tag) => effectiveTags.has(tag));
+}
+
+function isJurisdictionConfiscatableItem(
+  state: Readonly<GameState>,
+  itemEntityId: EntityId,
+  lawProfile: LawProfileDefinition | undefined,
+  inspectorEntityId: EntityId | undefined
+): boolean {
+  const effectiveTags = collectEffectiveItemTags(state, itemEntityId);
+  const matchesStolen = effectiveTags.has(STOLEN_ITEM_TAG);
+  const matchesContraband = Boolean(lawProfile?.contrabandItemTags?.some((tag) => effectiveTags.has(tag)));
+  if (!matchesStolen && !matchesContraband) return false;
+  return !isItemConcealedFromInspector(state, effectiveTags, inspectorEntityId, 'confiscate');
+}
+
+function removeConfiscatedItemsFromActor(
+  state: GameState,
+  actorId: EntityId,
+  itemIds: ReadonlyArray<EntityId>
+): GameState {
+  if (itemIds.length === 0) return state;
+  const itemSet = new Set(itemIds);
   let nextState = state;
+
   const equip = getComponent(nextState, actorId, ComponentType.Equipment) as EquipmentComponent | undefined;
   if (equip) {
     for (const slot of equip.slots) {
-      if (slot.equippedItem !== null && confiscateSet.has(slot.equippedItem)) {
+      if (slot.equippedItem !== null && itemSet.has(slot.equippedItem)) {
         nextState = processUnequipItemIntent(nextState, actorId, slot.id).state;
       }
     }
@@ -450,15 +581,219 @@ function confiscateTaggedStolenItems(
   if (latestInv) {
     nextState = addComponent(nextState, actorId, {
       ...latestInv,
-      items: latestInv.items.filter((id) => !confiscateSet.has(id))
+      items: latestInv.items.filter((id) => !itemSet.has(id))
     });
   }
 
-  for (const itemId of confiscated) {
+  for (const itemId of itemIds) {
     nextState = removeEntity(nextState, itemId);
   }
+  return nextState;
+}
 
-  return { state: nextState, confiscatedCount: confiscated.length };
+/**
+ * Confiscates all unconcealed stolen and jurisdiction-contraband items from `actorId`.
+ */
+export function confiscateJurisdictionItems(
+  state: GameState,
+  actorId: EntityId,
+  lawProfile: LawProfileDefinition | undefined,
+  inspectorEntityId?: EntityId
+): {
+  readonly state: GameState;
+  readonly confiscatedCount: number;
+  readonly confiscatedItemIds: ReadonlyArray<EntityId>;
+} {
+  const inv = getComponent(state, actorId, ComponentType.Inventory) as InventoryComponent | undefined;
+  if (!inv || inv.items.length === 0) {
+    return { state, confiscatedCount: 0, confiscatedItemIds: [] };
+  }
+
+  const confiscated: EntityId[] = [];
+  for (const itemId of inv.items) {
+    if (isJurisdictionConfiscatableItem(state, itemId, lawProfile, inspectorEntityId)) {
+      confiscated.push(itemId);
+    }
+  }
+  if (confiscated.length === 0) {
+    return { state, confiscatedCount: 0, confiscatedItemIds: [] };
+  }
+
+  const nextState = removeConfiscatedItemsFromActor(state, actorId, confiscated);
+  return { state: nextState, confiscatedCount: confiscated.length, confiscatedItemIds: confiscated };
+}
+
+/** Result returned by `inspectActorForContraband`. */
+export interface ContrabandInspectionResult {
+  readonly state: GameState;
+  readonly foundCount: number;
+  readonly foundItemIds: ReadonlyArray<EntityId>;
+  readonly concealedSkippedCount: number;
+  readonly confiscatedCount: number;
+  readonly bountyRecorded: boolean;
+  readonly evadedBySkillCheck: boolean;
+  readonly actorCheckTotal?: number | undefined;
+  readonly inspectorCheckTotal?: number | undefined;
+}
+
+/**
+ * Inspects `actorId`'s inventory for unconcealed items matching `lawProfile.contrabandItemTags`.
+ * Skips items concealed from `inspectorId` (e.g. via `invisible`, `concealed:visual`, `concealed:extradimensional`,
+ * or `concealed:absolute` unless pierced by inspector sense tags).
+ * When `options.allowConcealmentCheck` is enabled and an inspector is present, resolves an opposed
+ * Sleight of Hand / Bluff vs. Spot / Search check before logging a bounty (honoring active disguise mask alias isolation).
+ */
+export function inspectActorForContraband(
+  state: GameState,
+  actorId: EntityId,
+  inspectorId: EntityId | undefined,
+  lawProfile: LawProfileDefinition | undefined,
+  options?: {
+    readonly confiscate?: boolean | undefined;
+    readonly allowConcealmentCheck?: boolean | undefined;
+    readonly forcedActorRoll?: number | undefined;
+    readonly forcedGuardRoll?: number | undefined;
+  }
+): ContrabandInspectionResult {
+  if (!lawProfile || lawProfile.contrabandItemTags.length === 0) {
+    return {
+      state,
+      foundCount: 0,
+      foundItemIds: [],
+      concealedSkippedCount: 0,
+      confiscatedCount: 0,
+      bountyRecorded: false,
+      evadedBySkillCheck: false
+    };
+  }
+
+  const inv = getComponent(state, actorId, ComponentType.Inventory) as InventoryComponent | undefined;
+  if (!inv || inv.items.length === 0) {
+    return {
+      state,
+      foundCount: 0,
+      foundItemIds: [],
+      concealedSkippedCount: 0,
+      confiscatedCount: 0,
+      bountyRecorded: false,
+      evadedBySkillCheck: false
+    };
+  }
+
+  const foundItemIds: EntityId[] = [];
+  let concealedSkippedCount = 0;
+
+  for (const itemId of inv.items) {
+    const effectiveTags = collectEffectiveItemTags(state, itemId);
+    const hasContraband = lawProfile.contrabandItemTags.some((tag) => effectiveTags.has(tag));
+    if (!hasContraband) continue;
+
+    if (isItemConcealedFromInspector(state, effectiveTags, inspectorId, 'inspect')) {
+      concealedSkippedCount += 1;
+      continue;
+    }
+    foundItemIds.push(itemId);
+  }
+
+  if (foundItemIds.length === 0) {
+    return {
+      state,
+      foundCount: 0,
+      foundItemIds: [],
+      concealedSkippedCount,
+      confiscatedCount: 0,
+      bountyRecorded: false,
+      evadedBySkillCheck: false
+    };
+  }
+
+  let actorCheckTotal: number | undefined;
+  let inspectorCheckTotal: number | undefined;
+  const shouldRollSkillCheck =
+    inspectorId !== undefined &&
+    (options?.allowConcealmentCheck === true ||
+      options?.forcedActorRoll !== undefined ||
+      options?.forcedGuardRoll !== undefined);
+
+  if (shouldRollSkillCheck && inspectorId !== undefined) {
+    const ruleset = getActiveRuleset(state);
+    const sleightMod = ruleset.getActorSkillModifier?.(state, actorId, 'sleight_of_hand') ?? 0;
+    const bluffMod = ruleset.getActorSkillModifier?.(state, actorId, 'bluff') ?? 0;
+    const actorMod = Math.max(sleightMod, bluffMod);
+
+    const spotMod = ruleset.getActorSkillModifier?.(state, inspectorId, 'spot') ?? 0;
+    const searchMod = ruleset.getActorSkillModifier?.(state, inspectorId, 'search') ?? 0;
+    const guardMod = Math.max(spotMod, searchMod);
+
+    const actorRoll = options?.forcedActorRoll ?? rng.getUniformInt(1, D20_SIDES);
+    const guardRoll = options?.forcedGuardRoll ?? rng.getUniformInt(1, D20_SIDES);
+    actorCheckTotal = actorRoll + actorMod;
+    inspectorCheckTotal = guardRoll + guardMod;
+
+    if (actorCheckTotal >= inspectorCheckTotal) {
+      const inspectorName = resolveEntityDisplayName(state, inspectorId, 'The inspector');
+      const evadedState = addMessage(
+        state,
+        `${inspectorName} glances over your packs without spotting your hidden contraband (${actorCheckTotal} vs ${inspectorCheckTotal}).`,
+        MessageLogCategory.System
+      );
+      return {
+        state: evadedState,
+        foundCount: 0,
+        foundItemIds: [],
+        concealedSkippedCount,
+        confiscatedCount: 0,
+        bountyRecorded: false,
+        evadedBySkillCheck: true,
+        actorCheckTotal,
+        inspectorCheckTotal
+      };
+    }
+  }
+
+  let nextState = state;
+  const mask = getComponent(nextState, actorId, ComponentType.IdentityMask) as IdentityMaskComponent | undefined;
+  const isUnblownMasked = mask !== undefined && mask.suspicion < mask.maxSuspicion && Boolean(mask.aliasId);
+  const bountyRes = recordCrimeBounty(nextState, {
+    jurisdictionId: lawProfile.id,
+    factionId: lawProfile.factionId,
+    ...(isUnblownMasked && mask?.aliasId
+      ? {
+          aliasId: mask.aliasId,
+          ...(mask.aliasDisplayName !== undefined ? { aliasDisplayName: mask.aliasDisplayName } : {})
+        }
+      : { offenderEntityId: actorId }),
+    deedTags: [DEED_TAG.Contraband]
+  });
+  nextState = bountyRes.state;
+
+  let confiscatedCount = 0;
+  if (options?.confiscate !== false) {
+    nextState = removeConfiscatedItemsFromActor(nextState, actorId, foundItemIds);
+    confiscatedCount = foundItemIds.length;
+  }
+
+  const inspectorName =
+    inspectorId !== undefined ? resolveEntityDisplayName(nextState, inspectorId, 'The inspector') : 'The inspector';
+  nextState = addMessage(
+    nextState,
+    confiscatedCount > 0
+      ? `${inspectorName} uncovers and confiscates ${confiscatedCount} contraband item(s) under ${lawProfile.name}!`
+      : `${inspectorName} uncovers ${foundItemIds.length} contraband item(s) under ${lawProfile.name}!`,
+    MessageLogCategory.System
+  );
+
+  return {
+    state: nextState,
+    foundCount: foundItemIds.length,
+    foundItemIds,
+    concealedSkippedCount,
+    confiscatedCount,
+    bountyRecorded: bountyRes.recorded,
+    evadedBySkillCheck: false,
+    ...(actorCheckTotal !== undefined ? { actorCheckTotal } : {}),
+    ...(inspectorCheckTotal !== undefined ? { inspectorCheckTotal } : {})
+  };
 }
 
 /**
@@ -540,7 +875,7 @@ export function resolveGuardBountySettlement(
 
       let confiscatedCount = 0;
       if (warrant.confiscateStolen) {
-        const confiscateRes = confiscateTaggedStolenItems(nextState, actorId);
+        const confiscateRes = confiscateJurisdictionItems(nextState, actorId, lawProfile, guardId);
         nextState = confiscateRes.state;
         confiscatedCount = confiscateRes.confiscatedCount;
       }
@@ -722,7 +1057,7 @@ export function resolveGuardBountySettlement(
 
       let confiscatedCount = 0;
       if (warrant.confiscateStolen) {
-        const confiscateRes = confiscateTaggedStolenItems(nextState, actorId);
+        const confiscateRes = confiscateJurisdictionItems(nextState, actorId, lawProfile, guardId);
         nextState = confiscateRes.state;
         confiscatedCount = confiscateRes.confiscatedCount;
       }

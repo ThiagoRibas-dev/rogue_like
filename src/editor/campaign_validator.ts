@@ -30,6 +30,7 @@ import { isDeletableCampaignCategory } from '../utils/campaign_mod_merge.ts';
 import { FarmingVerbEffectHandlerSchema, HusbandryVerbEffectHandlerSchema } from '../types/campaign/vocabularies.ts';
 import { resolveCommandAuthorityDomains } from '../systems/companion_commands.system.ts';
 import { resolveSettlementRoles } from '../systems/labor/settlement.system.ts';
+import { resolveMergedDeitiesForCampaign } from '../systems/religion/deity_registry.ts';
 
 const KNOWN_COMPONENT_TYPE_MAP: Readonly<Record<ComponentType, true>> = {
   [ComponentType.Position]: true,
@@ -800,6 +801,52 @@ export async function validateCampaign(campaign: Readonly<CampaignData>): Promis
       });
     }
 
+    if (macroCfg?.civilizedFactionIds) {
+      macroCfg.civilizedFactionIds.forEach((fid, idx) => {
+        if (!campaign.factions[fid]) {
+          farmErrs.push({
+            path: `rules.macroWorld.civilizedFactionIds[${idx}]`,
+            message: `macroWorld.civilizedFactionIds references unknown faction "${fid}".`,
+            severity: 'error'
+          });
+        }
+      });
+    }
+    if (macroCfg?.authoredSites) {
+      const seenAuthSiteIds = new Set<string>();
+      macroCfg.authoredSites.forEach((site, idx) => {
+        if (seenAuthSiteIds.has(site.siteId)) {
+          farmErrs.push({
+            path: `rules.macroWorld.authoredSites[${idx}].siteId`,
+            message: `Duplicate authored siteId "${site.siteId}".`,
+            severity: 'error'
+          });
+        }
+        seenAuthSiteIds.add(site.siteId);
+        if (!campaign.factions[site.factionId]) {
+          farmErrs.push({
+            path: `rules.macroWorld.authoredSites[${idx}].factionId`,
+            message: `Authored site "${site.siteId}" references unknown factionId "${site.factionId}".`,
+            severity: 'error'
+          });
+        }
+        if (site.settlementCategoryId && !mergedCategories[site.settlementCategoryId]) {
+          farmErrs.push({
+            path: `rules.macroWorld.authoredSites[${idx}].settlementCategoryId`,
+            message: `Authored site "${site.siteId}" references unknown settlementCategoryId "${site.settlementCategoryId}".`,
+            severity: 'error'
+          });
+        }
+        if (site.demographicProfileId && !mergedProfiles[site.demographicProfileId]) {
+          farmErrs.push({
+            path: `rules.macroWorld.authoredSites[${idx}].demographicProfileId`,
+            message: `Authored site "${site.siteId}" references unknown demographicProfileId "${site.demographicProfileId}".`,
+            severity: 'error'
+          });
+        }
+      });
+    }
+
     return farmErrs;
   }
 
@@ -880,6 +927,42 @@ export async function validateCampaign(campaign: Readonly<CampaignData>): Promis
           message: `Deity "${legacyDeityId}" uses deprecated rules.religion.deityTenets; migrate to campaign.deities.`,
           severity: 'warning'
         });
+      }
+    }
+    const mergedDeities = resolveMergedDeitiesForCampaign(target);
+    const hasDeityRegistry = Object.keys(mergedDeities).length > 0;
+    if (hasDeityRegistry) {
+      for (const [endId, endDef] of Object.entries(target.endConditions ?? {})) {
+        endDef.conditions.forEach((cond, idx) => {
+          if (cond.type === 'deity_favor_threshold' && cond.deityId && !mergedDeities[cond.deityId]) {
+            errs.push({
+              path: `endConditions.${endId}.conditions[${idx}].deityId`,
+              message: `End condition "${endId}" references unknown deityId "${cond.deityId}".`,
+              severity: 'error'
+            });
+          }
+        });
+      }
+      for (const [ambId, ambDef] of Object.entries(target.ambitions ?? {})) {
+        ambDef.completionConditions.forEach((cond, idx) => {
+          if (cond.type === 'deity_favor_threshold' && cond.deityId && !mergedDeities[cond.deityId]) {
+            errs.push({
+              path: `ambitions.${ambId}.completionConditions[${idx}].deityId`,
+              message: `Ambition "${ambId}" references unknown deityId "${cond.deityId}".`,
+              severity: 'error'
+            });
+          }
+        });
+      }
+      for (const [entityId, tpl] of Object.entries(target.entities ?? {})) {
+        const deityId = typeof tpl.rulesetData?.['deityId'] === 'string' ? tpl.rulesetData['deityId'] : undefined;
+        if (deityId && !mergedDeities[deityId]) {
+          errs.push({
+            path: `entities.${entityId}.rulesetData.deityId`,
+            message: `Entity "${entityId}" references unknown deityId "${deityId}".`,
+            severity: 'error'
+          });
+        }
       }
     }
     return errs;

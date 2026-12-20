@@ -1,0 +1,77 @@
+{
+  "garyx": {
+    "id": "garyx",
+    "name": "Garyx",
+    "title": "Firelord, All-Destroyer",
+    "description": "Draconic deity of fire, destruction, and cataclysmic renewal.",
+    "patronKind": "deity",
+    "sourceOrigin": "non_srd",
+    "deityAlignment": "CE",
+    "oneStepAlignmentRule": true,
+    "domains": [
+      "chaos",
+      "destruction",
+      "evil",
+      "fire"
+    ],
+    "favoredWeaponId": "sickle",
+    "acceptUnmatchedOfferings": true,
+    "tagAffinities": {
+      "fire": 75,
+      "magic": 35,
+      "deity:erythnul": 35,
+      "deity:bahamut": -75
+    },
+    "tabooTags": [
+      "charity"
+    ],
+    "deedReactionRules": [
+      {
+        "id": "garyx_edict",
+        "polarity": "edict",
+        "deedTagsAny": [
+          "murder",
+          "desecration"
+        ],
+        "favorDelta": 15,
+        "whisperText": "Garyx notes your devotion."
+      },
+      {
+        "id": "garyx_anathema",
+        "polarity": "anathema",
+        "deedTagsAny": [
+          "mercy"
+        ],
+        "favorDelta": -25,
+        "penanceAdded": 20,
+        "whisperText": "Garyx withdraws favor in quiet rebuke."
+      }
+    ],
+    "favorTierBoons": {
+      "favored": {
+        "dnd35eModifiers": [
+          {
+            "targetStat": "save_will",
+            "value": 1,
+            "bonusType": "profane"
+          }
+        ],
+        "grantedTags": [
+          "boon:garyx_favored"
+        ]
+      },
+      "chosen": {
+        "dnd35eModifiers": [
+          {
+            "targetStat": "save_will",
+            "value": 2,
+            "bonusType": "profane"
+          }
+        ],
+        "grantedTags": [
+          "boon:garyx_chosen"
+        ]
+      }
+    }
+  }
+}

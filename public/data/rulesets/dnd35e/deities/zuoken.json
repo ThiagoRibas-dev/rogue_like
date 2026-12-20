@@ -1,0 +1,74 @@
+{
+  "zuoken": {
+    "id": "zuoken",
+    "name": "Zuoken",
+    "title": "Master of Da'Shon and Edel",
+    "description": "Demigod of monks, physical discipline, and psionic mastery.",
+    "patronKind": "deity",
+    "sourceOrigin": "non_srd",
+    "deityAlignment": "N",
+    "oneStepAlignmentRule": true,
+    "domains": [
+      "knowledge",
+      "strength",
+      "war"
+    ],
+    "favoredWeaponId": "unarmed_strike",
+    "acceptUnmatchedOfferings": true,
+    "tagAffinities": {
+      "knowledge": 50,
+      "discipline": 60,
+      "deity:st_cuthbert": 20
+    },
+    "tabooTags": [
+      "poison_use"
+    ],
+    "deedReactionRules": [
+      {
+        "id": "zuoken_edict",
+        "polarity": "edict",
+        "deedTagsAny": [
+          "quest_complete"
+        ],
+        "favorDelta": 15,
+        "whisperText": "Zuoken notes your devotion."
+      },
+      {
+        "id": "zuoken_anathema",
+        "polarity": "anathema",
+        "deedTagsAny": [
+          "betrayal"
+        ],
+        "favorDelta": -25,
+        "penanceAdded": 20,
+        "whisperText": "Zuoken withdraws favor in quiet rebuke."
+      }
+    ],
+    "favorTierBoons": {
+      "favored": {
+        "dnd35eModifiers": [
+          {
+            "targetStat": "save_will",
+            "value": 1,
+            "bonusType": "sacred"
+          }
+        ],
+        "grantedTags": [
+          "boon:zuoken_favored"
+        ]
+      },
+      "chosen": {
+        "dnd35eModifiers": [
+          {
+            "targetStat": "save_will",
+            "value": 2,
+            "bonusType": "sacred"
+          }
+        ],
+        "grantedTags": [
+          "boon:zuoken_chosen"
+        ]
+      }
+    }
+  }
+}

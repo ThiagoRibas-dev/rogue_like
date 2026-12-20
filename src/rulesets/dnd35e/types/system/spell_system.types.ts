@@ -136,6 +136,7 @@ const SpellEffectUnitBaseSchema = z.object({
 
 /** Filter classifying which sub-targets (items and/or natural weapon limbs) a spell overlay can target. */
 export const DnD35SubTargetFilterSchema = z.enum([
+  'item',
   'weapon',
   'armor_or_shield',
   'armor',
@@ -343,6 +344,7 @@ export const DnD35SpellEffectUnitSchema = z.discriminatedUnion('type', [
   SpellEffectUnitBaseSchema.extend({
     type: z.literal('item_overlay'),
     targetItemFilter: DnD35SubTargetFilterSchema.default('any'),
+    allowCreatureTarget: z.boolean().optional(),
     enhancementScaling: DnD35SpellScalingRuleSchema.optional(),
     allMatchingOption: DnD35AllMatchingSubTargetOptionSchema.optional(),
     effectBundle: DnD35EffectBundleSchema.optional(),

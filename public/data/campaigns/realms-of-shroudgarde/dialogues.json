@@ -1224,5 +1224,57 @@
         ]
       }
     }
+  },
+  "customs_inspector_vance_tree": {
+    "id": "customs_inspector_vance_tree",
+    "title": "Customs Inspector Vance",
+    "startNodeId": "root",
+    "nodes": {
+      "root": {
+        "id": "root",
+        "text": "Saltwind Harbor Charter requires all captains and travelers to declare restricted cargo before entering the upper market.",
+        "options": [
+          {
+            "id": "submit_inspection",
+            "text": "Open your pack for customs inspection.",
+            "nextNodeId": "inspected_clean",
+            "consequences": [
+              {
+                "type": "inspect_contraband",
+                "jurisdictionId": "saltwind_harbor_law",
+                "confiscate": true,
+                "allowConcealmentCheck": true,
+                "onCleanNodeId": "inspected_clean",
+                "onCaughtNodeId": "inspected_caught"
+              }
+            ]
+          },
+          {
+            "id": "leave",
+            "text": "Step back onto the quay."
+          }
+        ]
+      },
+      "inspected_clean": {
+        "id": "inspected_clean",
+        "text": "Everything looks in order, traveler. Mind the harbor tariff and enjoy Saltwind's markets.",
+        "options": [
+          {
+            "id": "done_clean",
+            "text": "Understood."
+          }
+        ]
+      },
+      "inspected_caught": {
+        "id": "inspected_caught",
+        "text": "Hold right there! Restricted contraband under the Saltwind Charter! The watch is logging a warrant and seizing these goods.",
+        "options": [
+          {
+            "id": "done_caught",
+            "text": "Step back slowly."
+          }
+        ]
+      }
+    }
   }
 }

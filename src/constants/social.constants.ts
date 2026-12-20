@@ -547,7 +547,8 @@ export const DEED_TAG = {
   Slavery: 'act:slavery',
   Betrayal: 'act:betrayal',
   Apostasy: 'act:apostasy',
-  AbandonAlly: 'act:abandon_ally'
+  AbandonAlly: 'act:abandon_ally',
+  Contraband: 'act:contraband'
 } as const;
 
 /** Standing thresholds classifying qualitative diegetic standing tiers for `DialogueContextFactBag`. */
@@ -627,3 +628,6 @@ export const DEITY_ALLY_HARMED_AUTO_FAVOR_PENALTY = -12;
 
 /** Automatic penance debt added when a worshiper harms a non-hostile target matching their patron's favored tags (`10`). */
 export const DEITY_ALLY_HARMED_AUTO_PENANCE = 10;
+
+/** Merchant tags designating black-market fences willing to buy jurisdictional contraband. */
+export const CONTRABAND_FENCE_TAGS: ReadonlySet<string> = new Set(['black_market', 'role:fence']);

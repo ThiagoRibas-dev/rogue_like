@@ -63,7 +63,12 @@
       "startingAreaId": "shroudgarde_courtyard",
       "source": "builtin",
       "author": "D&D 3.5e Realms Team",
-      "rulesetId": "dnd35e"
+      "rulesetId": "dnd35e",
+      "features": {
+        "lifeSim": true,
+        "schedules": true,
+        "ecology": true
+      }
     }
   ]
 }

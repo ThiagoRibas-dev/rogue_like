@@ -23,8 +23,9 @@ import { GameEventType, type GameEvent } from '../../types/events.types.ts';
 import { type EntityId, type GameState, UIMode } from '../../types/game-state.types.ts';
 import type { ConditionPredicate } from '../../types/trigger.types.ts';
 import { computeActorWantedSummary } from '../crime.system.ts';
-import { resolveAreaSettlement } from '../labor/settlement.system.ts';
+import { resolveActorPrimarySettlement } from '../labor/settlement.system.ts';
 import { getAgingDaysPerYear } from '../lifecycle/age_stage.system.ts';
+import { resolveDeityDefinition } from '../religion/deity_registry.ts';
 import { getEffectiveFame, getEffectiveInfamy } from '../reputation.system.ts';
 import { getActorHousehold } from '../social/household.system.ts';
 import { evaluateCondition } from '../trigger.system.ts';
@@ -194,9 +195,7 @@ export function buildLegacySummaryDTO(
       ? (getActorHousehold(state, playerId) ??
         Object.values(state.households ?? {}).find((h) => h.formerHeadEntityId === playerId))
       : undefined;
-  const settlement =
-    resolveAreaSettlement(state, household?.homeAreaId ?? state.currentAreaId) ??
-    Object.values(state.colonyState?.settlements ?? {})[0];
+  const settlement = resolveActorPrimarySettlement(state, playerId);
 
   const fame = playerId !== undefined ? getEffectiveFame(state, playerId) : 0;
   const infamy = playerId !== undefined ? getEffectiveInfamy(state, playerId) : 0;
@@ -206,7 +205,7 @@ export function buildLegacySummaryDTO(
     playerId !== undefined
       ? (getComponent(state, playerId, ComponentType.Religion) as ReligionComponent | undefined)
       : undefined;
-  const deityDef = religion?.deityOrPatronId ? state.campaign.deities[religion.deityOrPatronId] : undefined;
+  const deityDef = resolveDeityDefinition(state, religion?.deityOrPatronId);
 
   const ambitionComp = playerId !== undefined ? getActorAmbitions(state, playerId) : undefined;
   const completedAmbitions: LegacyAmbitionSummaryEntry[] = [];

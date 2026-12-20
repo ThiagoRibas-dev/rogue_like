@@ -8,6 +8,7 @@ import {
 } from '../../systems/macro/settlement_registry.ts';
 import { resolveNeedDefinitions } from '../../systems/psychology/needs.system.ts';
 import type { CampaignData } from '../../types/campaign.types.ts';
+import { resolveMergedDeitiesForCampaign } from '../../systems/religion/deity_registry.ts';
 import { GameEventType } from '../../types/events.types.ts';
 import { assertNever } from '../../utils/assert.ts';
 import { resolveThemeSpriteSheets } from '../../utils/sprite_pack.ts';
@@ -180,7 +181,10 @@ function resolveOptionsByKind(
     case 'lawProfile':
       return mapRecordOptions(doc.lawProfiles, (k, obj) => `Law Profile: ${String(obj?.name ?? obj?.label ?? k)} [ST]`);
     case 'deity':
-      return mapRecordOptions(doc.deities, (k, obj) => `Deity: ${String(obj?.name ?? k)} [ST]`);
+      return Object.entries(resolveMergedDeitiesForCampaign(doc)).map(([k, obj]) => ({
+        value: k,
+        label: `Deity: ${String(obj?.name ?? k)}${doc.deities?.[k] ? ' [ST]' : ' [RS]'}`
+      }));
     case 'socialAction':
       return mapRecordOptions(doc.socialActions, (k, obj) => `Social Action: ${String(obj?.label ?? k)} [ST]`);
     case 'dialoguePool':

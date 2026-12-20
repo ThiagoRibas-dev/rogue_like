@@ -15,7 +15,6 @@ import {
 import { addComponent, getComponent } from '../../core/ecs/ecs_core.ts';
 import { resolveEntityDisplayName } from '../../core/ecs/ecs_display.ts';
 import { getActiveRuleset } from '../../rulesets/registry.ts';
-import type { DeityDefinition } from '../../types/campaign/social.ts';
 import {
   ComponentType,
   type IdentityComponent,
@@ -29,6 +28,7 @@ import { atoneInvariantTrack, getActorInvariantTracks } from '../invariant_track
 import { addMessage, MessageLogCategory } from '../message.system.ts';
 import { evaluateWitnessedDeed } from '../reputation.system.ts';
 import { evaluateDeityRelationPolarity } from '../social/tag_affinity.ts';
+import { resolveDeityDefinition } from './deity_registry.ts';
 
 /** Qualitative diegetic tier describing an actor's standing with their patron deity. */
 export type DeityFavorTier = 'anathema' | 'disfavored' | 'neutral' | 'favored' | 'chosen';
@@ -58,20 +58,6 @@ export function classifyDeityFavorTier(religion: ReligionComponent | undefined):
   if (religion.favorScore >= DEITY_FAVOR_CHOSEN_THRESHOLD) return 'chosen';
   if (religion.favorScore >= DEITY_FAVOR_FAVORED_THRESHOLD) return 'favored';
   return 'neutral';
-}
-
-/**
- * Resolves a `DeityDefinition` by ID from `state.campaign.deities` or falls back to
- * the active Cartridge's `RulesetContract.resolveDeityDefinition?` hook (`Rule #23`).
- */
-export function resolveDeityDefinition(
-  state: Readonly<GameState>,
-  deityId: string | undefined
-): DeityDefinition | undefined {
-  if (!deityId) return undefined;
-  const campaignDeity = state.campaign?.deities?.[deityId];
-  if (campaignDeity) return campaignDeity;
-  return getActiveRuleset(state as GameState)?.resolveDeityDefinition?.(state, deityId);
 }
 
 /**

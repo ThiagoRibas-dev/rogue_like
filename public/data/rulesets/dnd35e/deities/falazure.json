@@ -1,0 +1,78 @@
+{
+  "falazure": {
+    "id": "falazure",
+    "name": "Falazure",
+    "title": "The Night Dragon",
+    "description": "Draconic deity of decay, undeath, darkness, and exhaustion.",
+    "patronKind": "deity",
+    "sourceOrigin": "non_srd",
+    "deityAlignment": "NE",
+    "oneStepAlignmentRule": true,
+    "domains": [
+      "death",
+      "evil"
+    ],
+    "favoredWeaponId": "scimitar",
+    "acceptUnmatchedOfferings": true,
+    "tagAffinities": {
+      "corpse": 65,
+      "necromancy": 70,
+      "type:undead": 65,
+      "deity:bahamut": -85,
+      "deity:tamara": -90
+    },
+    "tabooTags": [
+      "sun",
+      "light",
+      "healing"
+    ],
+    "deedReactionRules": [
+      {
+        "id": "falazure_edict",
+        "polarity": "edict",
+        "deedTagsAny": [
+          "necromancy",
+          "murder"
+        ],
+        "favorDelta": 15,
+        "whisperText": "Falazure notes your devotion."
+      },
+      {
+        "id": "falazure_anathema",
+        "polarity": "anathema",
+        "deedTagsAny": [
+          "mercy"
+        ],
+        "favorDelta": -25,
+        "penanceAdded": 20,
+        "whisperText": "Falazure withdraws favor in quiet rebuke."
+      }
+    ],
+    "favorTierBoons": {
+      "favored": {
+        "dnd35eModifiers": [
+          {
+            "targetStat": "save_will",
+            "value": 1,
+            "bonusType": "profane"
+          }
+        ],
+        "grantedTags": [
+          "boon:falazure_favored"
+        ]
+      },
+      "chosen": {
+        "dnd35eModifiers": [
+          {
+            "targetStat": "save_will",
+            "value": 2,
+            "bonusType": "profane"
+          }
+        ],
+        "grantedTags": [
+          "boon:falazure_chosen"
+        ]
+      }
+    }
+  }
+}

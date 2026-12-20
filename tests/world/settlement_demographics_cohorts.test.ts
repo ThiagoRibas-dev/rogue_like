@@ -133,9 +133,9 @@ describe('Phase 59 M214: Settlement Categories, Demographic Profiles, Trade Caps
       const defaultCats = resolveAllSettlementCategories(defaultState);
       expect(defaultCats['small_town']?.gpLimitInBaseUnits).toBe(800);
 
-      // Unbound campaign merchants stay unconstrained
+      // Unbound wilderness areas stay unconstrained even though Shroudgarde hub is now bound to site_shroudgarde
       const shroudState = buildGameState(getCampaignFixture('realms-of-shroudgarde'), 21404);
-      expect(resolveShopEconomyProfile(shroudState)).toBeUndefined();
+      expect(resolveShopEconomyProfile(shroudState, undefined, 'forest_haunted')).toBeUndefined();
     },
     20000
   );

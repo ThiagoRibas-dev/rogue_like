@@ -4,6 +4,7 @@ import type { EditorController } from '../../../../editor/campaign_editor.ts';
 import { buildDefaultCampaignRecord } from '../../../../editor/default_record_builder.ts';
 import type { ValidationError } from '../../../../editor/validator/validator.types.ts';
 import { DeityDefinitionSchema, LawProfileDefinitionSchema } from '../../../../types/campaign/social.ts';
+import { resolveMergedDeitiesForCampaign } from '../../../../systems/religion/deity_registry.ts';
 import { Button } from '../../primitives/Button.tsx';
 import { dialogService } from '../../primitives/dialog_service.ts';
 import { editorStore, escapeJsonPointerSegment, useEditorSelector } from '../editor_store.ts';
@@ -38,6 +39,7 @@ const LAW_JURISDICTION_FIELDS: ReadonlyArray<WorkbenchFieldSpec<LawFieldKey>> = 
   { key: 'factionId', label: 'Enforcing Faction' },
   { key: 'areaIds', label: 'Covered Areas' },
   { key: 'guardTagsAny', label: 'Guard Tags' },
+  { key: 'contrabandItemTags', label: 'Contraband Item Tags' },
   { key: 'bribeMultiplier', label: 'Bribe Multiplier' },
   { key: 'bribeBaseDc', label: 'Bribe Base DC' }
 ];
@@ -70,17 +72,21 @@ export function DeityLawWorkbench({ controller, errors }: DeityLawWorkbenchProps
     () => Object.keys(doc.lawProfiles ?? {})[0] ?? null
   );
 
-  const deities = doc.deities ?? {};
+  const campaignDeities = doc.deities ?? {};
+  const deities = useMemo(() => resolveMergedDeitiesForCampaign(doc), [doc]);
   const lawProfiles = doc.lawProfiles ?? {};
 
   const items = useMemo<ReadonlyArray<WorkbenchListItem>>(() => {
     if (mode === 'deities') {
       return Object.entries(deities)
-        .map(([id, d]) => ({
-          id,
-          label: d.name || id,
-          subtitle: [d.patronKind, d.deityAlignment].filter(Boolean).join(' · ')
-        }))
+        .map(([id, d]) => {
+          const isOverride = id in campaignDeities;
+          return {
+            id,
+            label: isOverride ? d.name || id : `${d.name || id} [Ruleset]`,
+            subtitle: [d.patronKind, d.deityAlignment, isOverride ? 'Campaign' : 'Ruleset'].filter(Boolean).join(' · ')
+          };
+        })
         .sort((a, b) => a.label.localeCompare(b.label));
     }
     return Object.entries(lawProfiles)
@@ -189,7 +195,42 @@ export function DeityLawWorkbench({ controller, errors }: DeityLawWorkbenchProps
       {mode === 'deities' && activeId && deities[activeId] ? (
         (() => {
           const deity = deities[activeId]!;
+          const isRulesetOnly = !(activeId in campaignDeities);
           const basePath = `/deities/${escapeJsonPointerSegment(activeId)}`;
+          const handleOverrideInCampaign = (): void => {
+            controller.applyOperations([{ op: 'add', path: basePath, value: structuredClone(deity) }]);
+          };
+          if (isRulesetOnly) {
+            return (
+              <div className="ui-editor-workbench__grid">
+                <section className="ui-editor-workbench__card">
+                  <div className="ui-editor-workbench__card-header">
+                    <h4>{deity.name || activeId} (Ruleset Default)</h4>
+                    <Button size="sm" variant="primary" onClick={handleOverrideInCampaign}>
+                      Override in Campaign
+                    </Button>
+                  </div>
+                  <p className="ui-editor-muted">
+                    Inherited from active ruleset ({doc.manifest.rulesetId}). Override to customize tenets, taboos,
+                    offerings, or prayer interventions for this campaign.
+                  </p>
+                  <div className="ui-stack-sm">
+                    <div>
+                      <strong>Alignment:</strong> {deity.deityAlignment ?? 'Unspecified'}
+                    </div>
+                    <div>
+                      <strong>Kind:</strong> {deity.patronKind}
+                    </div>
+                    {deity.title ? (
+                      <div>
+                        <strong>Title:</strong> {deity.title}
+                      </div>
+                    ) : null}
+                  </div>
+                </section>
+              </div>
+            );
+          }
           return (
             <div className="ui-editor-workbench__grid">
               <section className="ui-editor-workbench__card">

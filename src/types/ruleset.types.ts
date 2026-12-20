@@ -943,6 +943,11 @@ export interface RulesetContract {
   resolveDeityDefinition?(state: Readonly<GameState>, deityId: string): DeityDefinition | undefined;
 
   /**
+   * Optional hook returning all ruleset-authored `DeityDefinition` entries keyed by deity ID (`M223`).
+   */
+  resolveAllDeities?(campaign: Readonly<CampaignData>): Readonly<Record<string, DeityDefinition>>;
+
+  /**
    * Optional hook resolving the 5-tier command authority level (`'none' | 'broad_delegation' | 'schedule_and_policy' | 'tactical_directive' | 'direct_control'`)
    * that `leaderId` currently exercises over `targetId` (`§S.1 #5`, `§S.2 #2`, `M211`).
    */

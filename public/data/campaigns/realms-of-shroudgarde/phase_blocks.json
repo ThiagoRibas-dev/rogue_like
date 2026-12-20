@@ -1,1 +1,30 @@
-{}
+{
+  "spore_whisper": {
+    "id": "spore_whisper",
+    "requiredAgreements": 1,
+    "missionIntents": ["scout_area"],
+    "mutations": [
+      {
+        "targetAreaId": "forest_haunted",
+        "addedTags": ["corrupted"],
+        "budgetModifier": 10
+      }
+    ],
+    "narrativeVerb": "seed fungal spores along the borderlands",
+    "evidenceTags": ["spore", "cultist"]
+  },
+  "moathouse_drop": {
+    "id": "moathouse_drop",
+    "requiredAgreements": 1,
+    "missionIntents": ["scout_area"],
+    "mutations": [
+      {
+        "targetAreaId": "road_to_nulb",
+        "addedTags": ["smuggling"],
+        "budgetModifier": 10
+      }
+    ],
+    "narrativeVerb": "run contraband between the Moathouse and Saltwind docks",
+    "evidenceTags": ["contraband", "ledger"]
+  }
+}

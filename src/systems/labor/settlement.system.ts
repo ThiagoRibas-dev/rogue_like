@@ -33,6 +33,7 @@ import { resolveMergedVocabulary } from '../../utils/vocabulary_registry.ts';
 import { resolveActorCommandAuthorityProfile } from '../companion_commands.system.ts';
 import { addEntityCurrency } from '../currency.system.ts';
 import { addMessage, MessageLogCategory } from '../message.system.ts';
+import { getActorHousehold } from '../social/household.system.ts';
 import { getDirectedSocialEdge } from '../social/social_graph.system.ts';
 import { getTurnsPerDay } from '../world_clock.system.ts';
 import { isHostile } from '../../utils/faction.ts';
@@ -80,6 +81,47 @@ export function resolveAreaSettlement(
   areaId: string = state.currentAreaId
 ): SettlementSiteState | undefined {
   return state.colonyState?.settlements[areaId];
+}
+
+/**
+ * Resolves an actor's primary settlement (for ending predicates and legacy chronicles):
+ * explicit `areaId` → household `homeAreaId` → owned settlement (`ownerEntityId === actorId`)
+ * → `state.currentAreaId` only when unowned or owned by `actorId`.
+ * Never falls back to an unrelated NPC-owned settlement.
+ */
+export function resolveActorPrimarySettlement(
+  state: Readonly<GameState>,
+  actorId?: EntityId,
+  explicitAreaId?: string
+): SettlementSiteState | undefined {
+  if (explicitAreaId !== undefined) {
+    return resolveAreaSettlement(state, explicitAreaId);
+  }
+  const settlements = state.colonyState?.settlements;
+  if (!settlements) return undefined;
+
+  if (actorId !== undefined) {
+    const household =
+      getActorHousehold(state, actorId) ??
+      Object.values(state.households ?? {}).find((h) => h.formerHeadEntityId === actorId);
+    if (household?.homeAreaId) {
+      const home = settlements[household.homeAreaId];
+      if (home && (home.ownerEntityId === undefined || home.ownerEntityId === actorId)) {
+        return home;
+      }
+    }
+
+    const owned = Object.values(settlements).find((s) => s.ownerEntityId === actorId);
+    if (owned) return owned;
+
+    const current = settlements[state.currentAreaId];
+    if (current && (current.ownerEntityId === undefined || current.ownerEntityId === actorId)) {
+      return current;
+    }
+    return undefined;
+  }
+
+  return settlements[state.currentAreaId];
 }
 
 /**

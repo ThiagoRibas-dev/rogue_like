@@ -226,7 +226,14 @@ export function executeSellItem(
     };
   }
 
-  const eligibility = evaluateMerchantBuybackEligibility(state, shopEntityId, itemDef, sellPrice, sellerId);
+  const eligibility = evaluateMerchantBuybackEligibility(
+    state,
+    shopEntityId,
+    itemDef,
+    sellPrice,
+    sellerId,
+    itemEntityId
+  );
   if (!eligibility.allowed) {
     return {
       state: addMessage(

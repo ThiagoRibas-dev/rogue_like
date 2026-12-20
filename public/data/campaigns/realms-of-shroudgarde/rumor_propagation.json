@@ -1,1 +1,28 @@
-[]
+[
+  {
+    "id": "rumor_moathouse_smuggling",
+    "eventType": "Talk",
+    "eligibleTags": ["town"],
+    "eligibleFactions": ["citizens", "saltwind_guild"],
+    "requireAreaProximity": true,
+    "delay": 10,
+    "rumorTemplate": {
+      "id": "rumor_moathouse_smuggling",
+      "text": "Merchants whisper that crates from the Ruined Moathouse slip past Saltwind Wharf at dusk.",
+      "persistent": true
+    }
+  },
+  {
+    "id": "rumor_ironhearth_forge",
+    "eventType": "Talk",
+    "eligibleTags": ["town"],
+    "eligibleFactions": ["ironhearth_clan", "citizens"],
+    "requireAreaProximity": true,
+    "delay": 15,
+    "rumorTemplate": {
+      "id": "rumor_ironhearth_forge",
+      "text": "Ironhearth Hold seeks mastercrafted steel and rare ores to hold back deep-road raiders.",
+      "persistent": true
+    }
+  }
+]

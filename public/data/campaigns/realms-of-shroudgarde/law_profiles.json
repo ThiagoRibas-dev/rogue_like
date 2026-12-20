@@ -1,0 +1,221 @@
+{
+  "shroudgarde_watch_law": {
+    "id": "shroudgarde_watch_law",
+    "name": "Shroudgarde Watch Charter",
+    "factionId": "citizens",
+    "areaIds": ["shroudgarde_courtyard", "shroudgarde_gate", "shroudgarde_inner_keep", "golden_grain_inn"],
+    "guardTagsAny": ["role:guard", "guard", "watch", "constable"],
+    "bribeMultiplier": 0.7,
+    "bribeBaseDc": 15,
+    "jailTurnsPerFineUnit": 4,
+    "minJailTurns": 120,
+    "contrabandItemTags": ["contraband", "poison", "necromancy", "cult_relic"],
+    "offenses": [
+      {
+        "id": "theft",
+        "label": "Theft",
+        "deedTagsAny": ["act:theft"],
+        "targetTagsNone": [],
+        "baseFineUnits": 50,
+        "infamyDelta": 10,
+        "arrestable": true,
+        "confiscateStolen": true,
+        "allowFineSettlement": true,
+        "allowBribe": true
+      },
+      {
+        "id": "contraband",
+        "label": "Possession of Contraband",
+        "deedTagsAny": ["act:contraband"],
+        "targetTagsNone": [],
+        "baseFineUnits": 120,
+        "infamyDelta": 15,
+        "arrestable": true,
+        "confiscateStolen": true,
+        "allowFineSettlement": true,
+        "allowBribe": true
+      },
+      {
+        "id": "assault",
+        "label": "Assault",
+        "deedTagsAny": ["act:assault", "act:attack_nonhostile"],
+        "targetTagsNone": [],
+        "baseFineUnits": 100,
+        "infamyDelta": 15,
+        "arrestable": true,
+        "confiscateStolen": false,
+        "allowFineSettlement": true,
+        "allowBribe": true
+      },
+      {
+        "id": "murder",
+        "label": "Murder",
+        "deedTagsAny": ["act:murder", "act:kill_nonhostile"],
+        "targetTagsNone": [],
+        "baseFineUnits": 500,
+        "infamyDelta": 40,
+        "arrestable": true,
+        "confiscateStolen": true,
+        "allowFineSettlement": false,
+        "allowBribe": true
+      }
+    ],
+    "deedReactionRules": []
+  },
+  "ironhearth_clan_law": {
+    "id": "ironhearth_clan_law",
+    "name": "Ironhearth Clan Compact",
+    "factionId": "ironhearth_clan",
+    "areaIds": ["ironhearth_hold"],
+    "guardTagsAny": ["role:guard", "guard", "warden"],
+    "bribeMultiplier": 1.2,
+    "bribeBaseDc": 20,
+    "jailTurnsPerFineUnit": 5,
+    "minJailTurns": 160,
+    "contrabandItemTags": ["contraband", "stolen_dwarven", "necromancy"],
+    "offenses": [
+      {
+        "id": "contraband",
+        "label": "Forbidden Smuggled Goods",
+        "deedTagsAny": ["act:contraband"],
+        "targetTagsNone": [],
+        "baseFineUnits": 150,
+        "infamyDelta": 20,
+        "arrestable": true,
+        "confiscateStolen": true,
+        "allowFineSettlement": true,
+        "allowBribe": false
+      },
+      {
+        "id": "theft",
+        "label": "Hold Theft",
+        "deedTagsAny": ["act:theft"],
+        "targetTagsNone": [],
+        "baseFineUnits": 100,
+        "infamyDelta": 15,
+        "arrestable": true,
+        "confiscateStolen": true,
+        "allowFineSettlement": true,
+        "allowBribe": false
+      }
+    ],
+    "deedReactionRules": []
+  },
+  "sylvanmere_warden_law": {
+    "id": "sylvanmere_warden_law",
+    "name": "Sylvanmere Grove Law",
+    "factionId": "sylvanmere_court",
+    "areaIds": ["sylvanmere_enclave"],
+    "guardTagsAny": ["role:guard", "guard", "warden", "ranger"],
+    "bribeMultiplier": 1.0,
+    "bribeBaseDc": 19,
+    "jailTurnsPerFineUnit": 4,
+    "minJailTurns": 140,
+    "contrabandItemTags": ["contraband", "necromancy", "cult_relic", "blight_item"],
+    "offenses": [
+      {
+        "id": "contraband",
+        "label": "Blighted Contraband",
+        "deedTagsAny": ["act:contraband"],
+        "targetTagsNone": [],
+        "baseFineUnits": 130,
+        "infamyDelta": 18,
+        "arrestable": true,
+        "confiscateStolen": true,
+        "allowFineSettlement": true,
+        "allowBribe": false
+      },
+      {
+        "id": "desecration",
+        "label": "Desecration of the Grove",
+        "deedTagsAny": ["act:desecration", "act:desecrate_nature"],
+        "targetTagsNone": [],
+        "baseFineUnits": 250,
+        "infamyDelta": 30,
+        "arrestable": true,
+        "confiscateStolen": true,
+        "allowFineSettlement": true,
+        "allowBribe": false
+      }
+    ],
+    "deedReactionRules": []
+  },
+  "hearthvale_moot_law": {
+    "id": "hearthvale_moot_law",
+    "name": "Hearthvale Shire Moot",
+    "factionId": "citizens",
+    "areaIds": ["hearthvale_homestead"],
+    "guardTagsAny": ["role:guard", "guard", "militia"],
+    "bribeMultiplier": 0.65,
+    "bribeBaseDc": 13,
+    "jailTurnsPerFineUnit": 3,
+    "minJailTurns": 80,
+    "contrabandItemTags": ["contraband", "poison", "cult_relic"],
+    "offenses": [
+      {
+        "id": "contraband",
+        "label": "Smuggled Contraband",
+        "deedTagsAny": ["act:contraband"],
+        "targetTagsNone": [],
+        "baseFineUnits": 80,
+        "infamyDelta": 10,
+        "arrestable": true,
+        "confiscateStolen": true,
+        "allowFineSettlement": true,
+        "allowBribe": true
+      },
+      {
+        "id": "theft",
+        "label": "Homestead Theft",
+        "deedTagsAny": ["act:theft"],
+        "targetTagsNone": [],
+        "baseFineUnits": 40,
+        "infamyDelta": 8,
+        "arrestable": true,
+        "confiscateStolen": true,
+        "allowFineSettlement": true,
+        "allowBribe": true
+      }
+    ],
+    "deedReactionRules": []
+  },
+  "saltwind_harbor_law": {
+    "id": "saltwind_harbor_law",
+    "name": "Saltwind Harbor Customs Code",
+    "factionId": "saltwind_guild",
+    "areaIds": ["saltwind_port", "saltwind_dockside"],
+    "guardTagsAny": ["role:guard", "guard", "customs", "watch"],
+    "bribeMultiplier": 0.55,
+    "bribeBaseDc": 12,
+    "jailTurnsPerFineUnit": 3,
+    "minJailTurns": 100,
+    "contrabandItemTags": ["contraband", "poison", "cult_relic", "smuggled_spice"],
+    "offenses": [
+      {
+        "id": "contraband",
+        "label": "Customs Smuggling Violation",
+        "deedTagsAny": ["act:contraband"],
+        "targetTagsNone": [],
+        "baseFineUnits": 140,
+        "infamyDelta": 12,
+        "arrestable": true,
+        "confiscateStolen": true,
+        "allowFineSettlement": true,
+        "allowBribe": true
+      },
+      {
+        "id": "bribery",
+        "label": "Attempted Customs Bribery",
+        "deedTagsAny": ["act:bribery"],
+        "targetTagsNone": [],
+        "baseFineUnits": 60,
+        "infamyDelta": 5,
+        "arrestable": true,
+        "confiscateStolen": false,
+        "allowFineSettlement": true,
+        "allowBribe": true
+      }
+    ],
+    "deedReactionRules": []
+  }
+}

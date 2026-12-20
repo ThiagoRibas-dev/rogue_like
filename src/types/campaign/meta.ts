@@ -463,6 +463,38 @@ export const ReputationConfigSchema = z.object({
 /** Inferred type for campaign reputation configuration. */
 export type ReputationConfig = z.infer<typeof ReputationConfigSchema>;
 
+/** Zod schema describing a campaign-authored Ring 2 macro settlement/site placement. */
+export const AuthoredSiteConfigSchema = z.object({
+  siteId: z.string().min(1),
+  name: z.string().min(1),
+  archetype: z.enum(['capital', 'town', 'fortress', 'hamlet', 'shrine', 'ruin']),
+  factionId: zRef('faction', { workbenchGroup: 'settlement_workbench' }).min(1),
+  preferredBiomes: z
+    .array(z.enum(['coast', 'plains', 'forest', 'hills', 'mountain', 'desert', 'tundra', 'swamp']))
+    .optional(),
+  isCapital: z.boolean().optional(),
+  population: z.number().int().positive().optional(),
+  prosperity: z.number().int().min(0).max(100).optional(),
+  garrison: z.number().int().nonnegative().optional(),
+  settlementCategoryId: zRef('settlementCategory', {
+    inlineCreateTarget: 'settlementCategory',
+    workbenchGroup: 'settlement_workbench'
+  })
+    .min(1)
+    .optional(),
+  demographicProfileId: zRef('demographicProfile', {
+    inlineCreateTarget: 'demographicProfile',
+    workbenchGroup: 'settlement_workbench'
+  })
+    .min(1)
+    .optional(),
+  nearOrigin: z.boolean().optional(),
+  status: z.enum(['intact', 'besieged', 'raided', 'burned', 'ruined', 'abandoned']).optional(),
+  requireCoast: z.boolean().optional()
+});
+/** Inferred type for a campaign-authored Ring 2 macro site. */
+export type AuthoredSiteConfig = z.infer<typeof AuthoredSiteConfigSchema>;
+
 /** Zod schema for Ring 2 macro-world simulation and offline Legends worldgen configuration. */
 export const MacroWorldConfigSchema = z.object({
   enabled: z.boolean().default(false),
@@ -474,6 +506,8 @@ export const MacroWorldConfigSchema = z.object({
   macroTickIntervalTurns: z.number().int().min(10).max(1000).default(100),
   enableWeatherFronts: z.boolean().default(true),
   raiderFactionTags: zTagArray({ workbenchGroup: 'settlement_workbench' }).optional(),
+  civilizedFactionIds: zRefArray('faction', { workbenchGroup: 'settlement_workbench' }).optional(),
+  authoredSites: z.array(AuthoredSiteConfigSchema).optional(),
   areaSiteBindings: z.record(z.string(), z.string()).optional(),
   defaultSettlementCategoryId: zRef('settlementCategory', {
     inlineCreateTarget: 'settlementCategory',

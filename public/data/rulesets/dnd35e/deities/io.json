@@ -1,0 +1,78 @@
+{
+  "io": {
+    "id": "io",
+    "name": "Io",
+    "title": "The Concordant Dragon",
+    "description": "Intermediate creator deity encompassing all dragonkind, balance, and cosmic lore.",
+    "patronKind": "deity",
+    "sourceOrigin": "non_srd",
+    "deityAlignment": "N",
+    "oneStepAlignmentRule": true,
+    "domains": [
+      "knowledge",
+      "magic",
+      "strength",
+      "travel"
+    ],
+    "favoredWeaponId": "scimitar",
+    "acceptUnmatchedOfferings": true,
+    "tagAffinities": {
+      "knowledge": 60,
+      "magic": 55,
+      "relic": 55,
+      "deity:bahamut": 30,
+      "deity:astilabor": 30,
+      "deity:tiamat": 10
+    },
+    "tabooTags": [
+      "desecration"
+    ],
+    "deedReactionRules": [
+      {
+        "id": "io_edict",
+        "polarity": "edict",
+        "deedTagsAny": [
+          "quest_complete"
+        ],
+        "favorDelta": 15,
+        "whisperText": "Io notes your devotion."
+      },
+      {
+        "id": "io_anathema",
+        "polarity": "anathema",
+        "deedTagsAny": [
+          "desecration"
+        ],
+        "favorDelta": -25,
+        "penanceAdded": 20,
+        "whisperText": "Io withdraws favor in quiet rebuke."
+      }
+    ],
+    "favorTierBoons": {
+      "favored": {
+        "dnd35eModifiers": [
+          {
+            "targetStat": "save_will",
+            "value": 1,
+            "bonusType": "sacred"
+          }
+        ],
+        "grantedTags": [
+          "boon:io_favored"
+        ]
+      },
+      "chosen": {
+        "dnd35eModifiers": [
+          {
+            "targetStat": "save_will",
+            "value": 2,
+            "bonusType": "sacred"
+          }
+        ],
+        "grantedTags": [
+          "boon:io_chosen"
+        ]
+      }
+    }
+  }
+}
