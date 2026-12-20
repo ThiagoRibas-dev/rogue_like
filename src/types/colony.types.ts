@@ -149,6 +149,7 @@ export interface PastureZone {
   readonly forageLevel: number;
   readonly assignedEntityIds: ReadonlyArray<EntityId>;
   readonly lastUpdatedTurn: number;
+  readonly lastBreedingAttemptDay?: number | undefined;
 }
 
 /** Per-area civic Notice-Board rotation ledger tracking deterministic repeatable quest slots. */

@@ -57,7 +57,7 @@ export function followBehavior(
   params: Readonly<Record<string, unknown>>
 ): Intent | null {
   const link = getComponent(state, entityId, ComponentType.ControllerLink);
-  if (!link || link.stance === 'hold') return null;
+  if (!link || link.stance === 'hold' || link.assignedZoneId !== undefined) return null;
 
   const pos = getComponent(state, entityId, ComponentType.Position);
   const controllerPos = getComponent(state, link.controllerEntityId, ComponentType.Position);
@@ -139,7 +139,7 @@ export function syncShareInitiativeCompanionsOnMove(state: GameState, controller
     if (companionId === controllerId) continue;
     const link = getComponent(runningState, companionId, ComponentType.ControllerLink);
     if (!link || link.controllerEntityId !== controllerId) continue;
-    if (link.shareInitiative === false || link.stance === 'hold') continue;
+    if (link.shareInitiative === false || link.stance === 'hold' || link.assignedZoneId !== undefined) continue;
 
     const fighter = getComponent(runningState, companionId, ComponentType.Fighter);
     if (fighter && fighter.hp <= 0) continue;

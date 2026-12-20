@@ -6,10 +6,15 @@
 import {
   DEFAULT_BASELINE_FERTILITY,
   DEFAULT_BASELINE_VIRILITY,
+  HYBRID_BLEND_OVERLAY_LAYER_ID,
+  HYBRID_BLEND_OVERLAY_PRIORITY,
+  HYBRID_BLEND_OVERLAY_SOURCE,
+  MAX_HYBRID_NATURAL_WEAPONS,
   REARED_BEAST_INITIAL_BOND_STRENGTH,
   STAT_TARGET_FERTILITY,
   STAT_TARGET_VIRILITY,
   TAG_CAPABILITY_WILD_EMPATHY,
+  TAG_LIFECYCLE_HYBRID,
   TAG_PREFIX_SPECIES,
   WILD_EMPATHY_BASE_DC,
   WILD_EMPATHY_BOND_GAIN,
@@ -18,7 +23,9 @@ import {
 } from '../../constants/lifecycle.constants.ts';
 import { addComponent, getComponent } from '../../core/ecs/ecs_core.ts';
 import { resolveEntityDisplayName } from '../../core/ecs/ecs_display.ts';
+import { upsertPropertyOverlayLayer } from '../../core/ecs/property_overlay.ts';
 import { rng } from '../../core/rng.ts';
+import { buildAnatomyEquipmentSlots } from '../../systems/inventory.system.ts';
 import { collectActiveLifeStageEffects } from '../../systems/lifecycle/age_stage.system.ts';
 import {
   resolveActorSpeciesKey,
@@ -27,12 +34,24 @@ import {
 import { addMessage, MessageLogCategory } from '../../systems/message.system.ts';
 import {
   ComponentType,
+  type EquipmentComponent,
+  type FighterComponent,
+  type IdentityComponent,
+  type ItemComponent,
+  type MovementModes,
+  type PropertyOverlayComponent,
+  type PropertyOverlayLayer,
   type RulesetDataComponent,
   type TagsComponent,
   type TemplateComponent
 } from '../../types/components.types.ts';
 import type { EntityId, GameState } from '../../types/game-state.types.ts';
-import type { LifeStageTable, SpeciesCompatibilityRule } from '../../types/lifecycle.types.ts';
+import type {
+  LifeStageTable,
+  ParentOffspringSnapshot,
+  RuntimeSpeciesCompatibilityRuleEntry,
+  SpeciesCompatibilityRule
+} from '../../types/lifecycle.types.ts';
 import type { HusbandryProfile } from '../../types/campaign/settlement.ts';
 import type {
   DemographicProfileDefinition,
@@ -43,12 +62,18 @@ import type {
   RulesetReproductionParams,
   RulesetTamingCheckOutcome
 } from '../../types/ruleset.types.ts';
-import { getDnD35Archetype, hydrateArchetypeData, hydrateRaceAsArchetype } from './archetype_resolver.ts';
+import {
+  buildAbilityScoresRecord,
+  getDnD35Archetype,
+  hydrateArchetypeData,
+  hydrateRaceAsArchetype
+} from './archetype_resolver.ts';
 import { evaluateDnD35eEntityDAG } from './cartridge/dnd35e_dag_adapter.ts';
 import { DND35E_SCALING_POOL_KEY, DND35E_TAG_PREFIX } from './constants/protocol_keys.constants.ts';
 import { rearWildCreatureCheck } from './handle_animal_resolver.ts';
 import { resolveTypedModifiersWithBreakdown } from './modifiers.ts';
 import { evaluateDnD35eInterpersonalEligibility } from './skills/attitude_projection.ts';
+import { syncDnD35eActorSpatialFootprint } from './spatial/footprint_resolver.ts';
 import {
   getDnD35EntityData,
   getDnD35Race,
@@ -57,8 +82,16 @@ import {
   setDnD35EntityData
 } from './srd_registry.ts';
 import { applyCreatureTemplate } from './templates.ts';
-import type { DnD35EntityData } from './types/dnd35e.types.ts';
+import type {
+  AbilityScoresRecord,
+  CreatureSizeCategory,
+  DnD35EntityData,
+  HitDieTrack,
+  NaturalWeaponDescriptor,
+  SensoryProfile
+} from './types/dnd35e.types.ts';
 import { getDnD35SystemContent } from './types/dnd35e_system.types.ts';
+import { resolveEffectiveEntityDataWithOverlays } from './wild_shape.ts';
 
 /** SRD PHB p. 75 Handle Animal rank threshold granting +2 synergy bonus on Wild Empathy checks. */
 const HANDLE_ANIMAL_WILD_EMPATHY_SYNERGY_RANKS = 5;
@@ -74,6 +107,18 @@ const D20_MIN = 1;
 
 /** Standard 20-sided die maximum roll. */
 const D20_MAX = 20;
+
+const CREATURE_SIZE_ORDER: ReadonlyArray<CreatureSizeCategory> = [
+  'fine',
+  'diminutive',
+  'tiny',
+  'small',
+  'medium',
+  'large',
+  'huge',
+  'gargantuan',
+  'colossal'
+];
 
 function hasExplicitDnD35EntityData(state: Readonly<GameState>, entityId: EntityId): boolean {
   const rc = getComponent(state, entityId, ComponentType.RulesetData) as RulesetDataComponent | undefined;
@@ -272,17 +317,19 @@ function resolveActorDnD35eFertilityAndVirility(
  * @param state Current readonly GameState.
  * @param parentAId First parent EntityId.
  * @param parentBId Second parent EntityId.
+ * @param options Optional ontology-gate override context (`bypassOntologyGate`).
  * @returns Resolved `RulesetReproductionParams`.
  */
 export function resolveDnD35eReproductionParams(
   state: Readonly<GameState>,
   parentAId: EntityId,
-  parentBId: EntityId
+  parentBId: EntityId,
+  options?: Readonly<{ readonly bypassOntologyGate?: boolean | undefined }>
 ): RulesetReproductionParams {
   const speciesKeyA = resolveActorDnD35eSpeciesKey(state, parentAId);
   const speciesKeyB = resolveActorDnD35eSpeciesKey(state, parentBId);
 
-  const eligibility = evaluateDnD35eInterpersonalEligibility(state, parentAId, parentBId, 'reproduction');
+  const eligibility = evaluateDnD35eInterpersonalEligibility(state, parentAId, parentBId, 'reproduction', options);
   if (!eligibility.allowed) {
     return {
       fertilityA: 0,
@@ -311,8 +358,311 @@ export function resolveDnD35eReproductionParams(
 }
 
 /**
- * Hydrates a newly born/hatched D&D 3.5e offspring's `raceId` and applies any inherited SRD creature
- * templates (e.g., `half_dragon_red`, `half_celestial`) declared on `context.outcome.appliedTemplateIds`.
+ * Resolves Layer-3 runtime {@link SpeciesCompatibilityRule} entries from equipped D&D 3.5e
+ * system-content items (`public/data/rulesets/dnd35e/items/*.json`) not already overridden in `campaign.items`.
+ */
+export function resolveDnD35eRuntimeSpeciesCompatibilityRules(
+  state: Readonly<GameState>,
+  parentAId?: EntityId,
+  parentBId?: EntityId
+): ReadonlyArray<RuntimeSpeciesCompatibilityRuleEntry> {
+  const sysItems = getDnD35SystemContent(state.campaign)?.items;
+  if (!sysItems) return [];
+
+  const entries: RuntimeSpeciesCompatibilityRuleEntry[] = [];
+  const actorIds = [parentAId, parentBId].filter((id): id is EntityId => id !== undefined);
+  for (const actorId of actorIds) {
+    const equip = getComponent(state, actorId, ComponentType.Equipment) as EquipmentComponent | undefined;
+    if (!equip) continue;
+    for (const slot of equip.slots) {
+      if (slot.equippedItem === null || slot.suppressed === true) continue;
+      const itemComp = getComponent(state, slot.equippedItem, ComponentType.Item) as ItemComponent | undefined;
+      if (!itemComp) continue;
+      // Campaign items with overrides are already collected by Tier-1 collectActorRuntimeCompatibilityEntries
+      if (state.campaign.items?.[itemComp.itemId]?.speciesCompatibilityOverrides !== undefined) continue;
+      const sysDef = sysItems[itemComp.itemId];
+      if (!sysDef?.speciesCompatibilityOverrides) continue;
+      for (const rule of sysDef.speciesCompatibilityOverrides) {
+        entries.push({
+          sourcePath: `actor:${actorId}/sys_item:${itemComp.itemId}`,
+          rule,
+          ...(rule.bypassOntologyGate ? { bypassOntologyGate: true } : {}),
+          ...(rule.priority !== undefined && rule.priority !== 0 ? { priority: rule.priority } : {}),
+          ...(rule.overridesRuleId !== undefined ? { overridesRuleId: rule.overridesRuleId } : {})
+        });
+      }
+    }
+  }
+  return entries;
+}
+
+function resolveParentEffectiveDnD35Data(
+  state: GameState,
+  parentId: EntityId,
+  snap?: ParentOffspringSnapshot
+): DnD35EntityData | undefined {
+  if (state.components.has(parentId)) {
+    const baseData = getDnD35EntityData(state, parentId);
+    const overlay = getComponent(state, parentId, ComponentType.PropertyOverlay) as
+      PropertyOverlayComponent | undefined;
+    return resolveEffectiveEntityDataWithOverlays(baseData, overlay);
+  }
+  const sysContentRaw = state.campaign.systemContent;
+  if (snap?.raceId) {
+    const raceDef = getDnD35Race(sysContentRaw, snap.raceId);
+    if (raceDef) {
+      const hydrated = hydrateRaceAsArchetype(sysContentRaw, raceDef, { classLevels: [] });
+      return {
+        ...hydrateArchetypeData(hydrated, undefined, sysContentRaw),
+        raceId: snap.raceId,
+        archetypeId: snap.raceId
+      };
+    }
+  }
+  if (snap?.templateId) {
+    const tpl = state.campaign.entities[snap.templateId];
+    const tplRaceId = tpl?.rulesetData?.['raceId'];
+    if (typeof tplRaceId === 'string') {
+      const raceDef = getDnD35Race(sysContentRaw, tplRaceId);
+      if (raceDef) {
+        const hydrated = hydrateRaceAsArchetype(sysContentRaw, raceDef, { classLevels: [] });
+        return {
+          ...hydrateArchetypeData(hydrated, undefined, sysContentRaw),
+          raceId: tplRaceId,
+          archetypeId: tplRaceId
+        };
+      }
+    }
+  }
+  return undefined;
+}
+
+function blendAbilityScores(parents: ReadonlyArray<DnD35EntityData>): AbilityScoresRecord {
+  const avgOrNull = (key: 'str' | 'dex' | 'con' | 'int' | 'wis' | 'cha'): number | null => {
+    const values = parents.map((p) => p.abilityScores[key].base).filter((v): v is number => v !== null);
+    if (values.length === 0) return null;
+    const sum = values.reduce((acc, v) => acc + v, 0);
+    return Math.floor(sum / values.length);
+  };
+  return buildAbilityScoresRecord({
+    str: avgOrNull('str'),
+    dex: avgOrNull('dex'),
+    con: avgOrNull('con'),
+    int: avgOrNull('int'),
+    wis: avgOrNull('wis'),
+    cha: avgOrNull('cha')
+  });
+}
+
+function mergeNaturalWeapons(
+  parents: ReadonlyArray<DnD35EntityData>,
+  limit: number
+): ReadonlyArray<NaturalWeaponDescriptor> {
+  const merged: NaturalWeaponDescriptor[] = [];
+  const seenKeys = new Set<string>();
+  for (const p of parents) {
+    for (const nw of p.naturalWeapons ?? []) {
+      const dedupeKey = `${nw.naturalType}:${nw.damageDice}`;
+      if (seenKeys.has(dedupeKey)) continue;
+      seenKeys.add(dedupeKey);
+      merged.push({
+        ...nw,
+        isPrimary: merged.length === 0
+      });
+      if (merged.length >= limit) {
+        return merged;
+      }
+    }
+  }
+  return merged;
+}
+
+function mergeMovementModes(parents: ReadonlyArray<DnD35EntityData>): MovementModes | undefined {
+  const modes = parents.map((p) => p.movementModes).filter((m): m is MovementModes => m !== undefined);
+  if (modes.length === 0) return undefined;
+  const maxDefined = (vals: ReadonlyArray<number | undefined>): number | undefined => {
+    const present = vals.filter((v): v is number => v !== undefined);
+    return present.length > 0 ? Math.max(...present) : undefined;
+  };
+  const land = Math.max(...modes.map((m) => m.land));
+  const burrow = maxDefined(modes.map((m) => m.burrow));
+  const climb = maxDefined(modes.map((m) => m.climb));
+  const fly = maxDefined(modes.map((m) => m.fly));
+  const swim = maxDefined(modes.map((m) => m.swim));
+  const maneuverability = modes.find((m) => m.maneuverability !== undefined)?.maneuverability;
+  return {
+    land,
+    ...(burrow !== undefined ? { burrow } : {}),
+    ...(climb !== undefined ? { climb } : {}),
+    ...(fly !== undefined ? { fly } : {}),
+    ...(swim !== undefined ? { swim } : {}),
+    ...(maneuverability !== undefined ? { maneuverability } : {})
+  };
+}
+
+function mergeSenses(parents: ReadonlyArray<DnD35EntityData>): SensoryProfile | undefined {
+  const senses = parents.map((p) => p.senses).filter((s): s is SensoryProfile => s !== undefined);
+  if (senses.length === 0) return undefined;
+  return {
+    lowLightVision: senses.some((s) => s.lowLightVision === true),
+    darkvisionRangeFt: Math.max(...senses.map((s) => s.darkvisionRangeFt)),
+    blindsenseRangeFt: Math.max(...senses.map((s) => s.blindsenseRangeFt)),
+    blindsightRangeFt: Math.max(...senses.map((s) => s.blindsightRangeFt)),
+    tremorsenseRangeFt: Math.max(...senses.map((s) => s.tremorsenseRangeFt)),
+    scentRangeFt: Math.max(...senses.map((s) => s.scentRangeFt))
+  };
+}
+
+function blendDnD35eParentData(
+  parents: ReadonlyArray<DnD35EntityData>,
+  context: OffspringSynthesisContext
+): {
+  readonly data: DnD35EntityData;
+  readonly grantedOverlayTags: ReadonlyArray<string>;
+} {
+  const primary = parents[0]!;
+  const sizeIndices = parents.map((p) => {
+    const idx = CREATURE_SIZE_ORDER.indexOf(p.sizeCategory);
+    return idx >= 0 ? idx : 4;
+  });
+  const avgSizeIdx = Math.floor(sizeIndices.reduce((a, b) => a + b, 0) / sizeIndices.length);
+  const blendedSize = CREATURE_SIZE_ORDER[avgSizeIdx] ?? primary.sizeCategory;
+
+  const parentTypes = parents.map((p) => p.creatureType).filter((t): t is string => t !== undefined && t.length > 0);
+  const allSameType = parentTypes.length > 0 && parentTypes.every((t) => t === parentTypes[0]);
+  const blendedType =
+    context.outcome.blendConfig?.creatureTypeOverride ?? (allSameType ? parentTypes[0]! : 'magical_beast');
+
+  const mergedSubtypes = [...new Set(parents.flatMap((p) => p.subtypes ?? []))];
+  const inheritNaturalWeapons = context.outcome.blendConfig?.inheritNaturalWeapons !== false;
+  const mergedWeapons = inheritNaturalWeapons
+    ? mergeNaturalWeapons(parents, MAX_HYBRID_NATURAL_WEAPONS)
+    : (primary.naturalWeapons ?? []);
+  const mergedMovement = mergeMovementModes(parents);
+  const mergedSenses = mergeSenses(parents);
+
+  const avgNatArmor = Math.round(
+    parents.reduce((sum, p) => sum + p.naturalArmorBonus, 0) / Math.max(1, parents.length)
+  );
+  const baseTrack = primary.tracks[0];
+  const avgHd = Math.max(
+    1,
+    Math.round(
+      parents.reduce((sum, p) => sum + p.tracks.reduce((tSum, t) => tSum + t.levels, 0), 0) /
+        Math.max(1, parents.length)
+    )
+  );
+  const tracks: ReadonlyArray<HitDieTrack> = baseTrack
+    ? [{ ...baseTrack, levels: avgHd }]
+    : [
+        {
+          trackId: 'racial_hd',
+          levels: avgHd,
+          hitDieSides: 8,
+          babCurve: 'three_quarters',
+          fortCurve: 'good',
+          refCurve: 'good',
+          willCurve: 'poor',
+          skillPointsPerLevel: 2,
+          trackCategory: 'racial_hd'
+        }
+      ];
+
+  const mergedFeats = [...new Set(parents.flatMap((p) => p.feats))];
+  const skillKeys = new Set<string>(parents.flatMap((p) => Object.keys(p.skillRanks)));
+  const mergedSkills: Record<string, number> = {};
+  for (const key of skillKeys) {
+    const vals = parents.map((p) => p.skillRanks[key]).filter((v): v is number => v !== undefined);
+    if (vals.length > 0) {
+      mergedSkills[key] = Math.max(1, Math.floor(vals.reduce((a, b) => a + b, 0) / vals.length));
+    }
+  }
+
+  const unionedSpeciesTags = [...new Set((context.outcome.parentSnapshots ?? []).flatMap((snap) => snap.speciesTags))];
+
+  const data: DnD35EntityData = {
+    ...primary,
+    archetypeId: context.outcome.raceId ?? primary.archetypeId,
+    ...(context.outcome.raceId !== undefined ? { raceId: context.outcome.raceId } : {}),
+    sizeCategory: blendedSize,
+    abilityScores: blendAbilityScores(parents),
+    tracks,
+    naturalArmorBonus: avgNatArmor,
+    creatureType: blendedType,
+    subtypes: mergedSubtypes,
+    feats: mergedFeats,
+    skillRanks: mergedSkills,
+    ...(mergedWeapons.length > 0 ? { naturalWeapons: mergedWeapons } : {}),
+    ...(mergedMovement !== undefined ? { movementModes: mergedMovement } : {}),
+    ...(mergedSenses !== undefined ? { senses: mergedSenses } : {})
+  };
+
+  return {
+    data,
+    grantedOverlayTags: [TAG_LIFECYCLE_HYBRID, ...unionedSpeciesTags]
+  };
+}
+
+function syncOffspringCombatAndIdentity(
+  state: GameState,
+  offspringId: EntityId,
+  options?: {
+    readonly preferredDisplayName?: string | undefined;
+    readonly anatomyBodyPlan?: string | undefined;
+    readonly isSyntheticShell?: boolean | undefined;
+  }
+): GameState {
+  let nextState = state;
+  const existingEquip = getComponent(nextState, offspringId, ComponentType.Equipment) as EquipmentComponent | undefined;
+  if (existingEquip === undefined || (options?.isSyntheticShell === true && options.anatomyBodyPlan !== undefined)) {
+    const hasEquippedItems = existingEquip?.slots.some((s) => s.equippedItem !== null) ?? false;
+    if (!hasEquippedItems) {
+      nextState = addComponent(nextState, offspringId, {
+        type: ComponentType.Equipment,
+        slots: buildAnatomyEquipmentSlots(options?.anatomyBodyPlan ?? 'humanoid_biped', nextState.campaign)
+      });
+    }
+  }
+
+  nextState = syncDnD35eActorSpatialFootprint(nextState, offspringId);
+  const evaluated = evaluateDnD35eEntityDAG(nextState, offspringId);
+  const fighter = getComponent(nextState, offspringId, ComponentType.Fighter) as FighterComponent | undefined;
+  if (fighter && evaluated) {
+    const computedMaxHp = Math.max(1, evaluated.dagResult.maxHp);
+    if (fighter.maxHp !== computedMaxHp || fighter.attack !== evaluated.dagResult.attackBonus) {
+      nextState = addComponent(nextState, offspringId, {
+        ...fighter,
+        maxHp: computedMaxHp,
+        hp: computedMaxHp,
+        attack: evaluated.dagResult.attackBonus
+      });
+    }
+  }
+
+  const preferredDisplayName = options?.preferredDisplayName;
+  if (preferredDisplayName !== undefined && preferredDisplayName.length > 0) {
+    const identity = getComponent(nextState, offspringId, ComponentType.Identity) as IdentityComponent | undefined;
+    if (identity === undefined) {
+      nextState = addComponent(nextState, offspringId, {
+        type: ComponentType.Identity,
+        name: preferredDisplayName,
+        mannerisms: []
+      });
+    } else if (identity.name.startsWith('Offspring')) {
+      nextState = addComponent(nextState, offspringId, {
+        ...identity,
+        name: preferredDisplayName
+      });
+    }
+  }
+
+  return nextState;
+}
+
+/**
+ * Hydrates a newly born/hatched D&D 3.5e offspring's `raceId`, handles `synthesisMode: 'blend_parents'`
+ * parent crossbreeding synthesis (including permanent {@link PropertyOverlayLayer} attachment), and applies
+ * any inherited SRD creature templates (e.g., `half_dragon_red`, `half_celestial`).
  *
  * @param state Current GameState after Tier 1 spawned the newborn actor.
  * @param offspringId Newly spawned offspring EntityId.
@@ -328,17 +678,63 @@ export function onDnD35eOffspringSynthesized(
   const parsedSysContent = getDnD35SystemContent(state.campaign);
   const targetRaceId = context.outcome.raceId;
   const templateIds = context.outcome.appliedTemplateIds ?? [];
+  const isBlendMode = context.outcome.synthesisMode === 'blend_parents';
 
-  if (targetRaceId === undefined && templateIds.length === 0) {
-    return state;
+  if (!isBlendMode && targetRaceId === undefined && templateIds.length === 0) {
+    return hasExplicitDnD35EntityData(state, offspringId) ? syncDnD35eActorSpatialFootprint(state, offspringId) : state;
+  }
+
+  const rulesetOptions = resolveDnD35eRulesetOptions(state.campaign);
+
+  if (isBlendMode) {
+    const snapshots = context.outcome.parentSnapshots ?? [];
+    const parentDataList: DnD35EntityData[] = [];
+    for (let i = 0; i < context.parentEntityIds.length; i++) {
+      const pid = context.parentEntityIds[i]!;
+      const snap = snapshots.find((s) => s.entityId === pid) ?? snapshots[i];
+      const resolved = resolveParentEffectiveDnD35Data(state, pid, snap);
+      if (resolved) parentDataList.push(resolved);
+    }
+
+    if (parentDataList.length > 0) {
+      const blended = blendDnD35eParentData(parentDataList, context);
+      let dndData = blended.data;
+      for (const tplId of templateIds) {
+        const tplDef = getDnD35Template(sysContentRaw, tplId);
+        if (!tplDef) continue;
+        dndData = applyCreatureTemplate(dndData, tplDef, {
+          ...(parsedSysContent ? { sysContent: parsedSysContent } : {}),
+          rulesetOptions
+        });
+      }
+
+      let nextState = setDnD35EntityData(state, offspringId, dndData);
+      const hybridLayer: PropertyOverlayLayer = {
+        layerId: HYBRID_BLEND_OVERLAY_LAYER_ID,
+        source: HYBRID_BLEND_OVERLAY_SOURCE,
+        priority: HYBRID_BLEND_OVERLAY_PRIORITY,
+        sizeCategoryOverride: dndData.sizeCategory,
+        ...(dndData.creatureType !== undefined ? { creatureTypeOverride: dndData.creatureType } : {}),
+        ...(dndData.movementModes !== undefined ? { movementModesOverride: dndData.movementModes } : {}),
+        ...(dndData.naturalWeapons !== undefined ? { naturalWeaponsOverride: dndData.naturalWeapons } : {}),
+        grantedTags: blended.grantedOverlayTags
+      };
+      nextState = upsertPropertyOverlayLayer(nextState, offspringId, hybridLayer);
+      return syncOffspringCombatAndIdentity(nextState, offspringId, {
+        anatomyBodyPlan: dndData.anatomyBodyPlan,
+        isSyntheticShell: context.outcome.templateId === undefined
+      });
+    }
   }
 
   let dndData: DnD35EntityData;
+  let resolvedRaceDisplayName: string | undefined;
   if (hasExplicitDnD35EntityData(state, offspringId)) {
     dndData = getDnD35EntityData(state, offspringId);
     if (targetRaceId !== undefined && dndData.raceId !== targetRaceId) {
       const raceDef = getDnD35Race(sysContentRaw, targetRaceId);
       if (raceDef) {
+        resolvedRaceDisplayName = raceDef.name;
         const hydratedArch = hydrateRaceAsArchetype(sysContentRaw, raceDef, {
           classLevels: []
         });
@@ -355,6 +751,7 @@ export function onDnD35eOffspringSynthesized(
   } else {
     const raceDef = targetRaceId !== undefined ? getDnD35Race(sysContentRaw, targetRaceId) : undefined;
     if (raceDef) {
+      resolvedRaceDisplayName = raceDef.name;
       const hydratedArch = hydrateRaceAsArchetype(sysContentRaw, raceDef, { classLevels: [] });
       dndData = {
         ...hydrateArchetypeData(hydratedArch, undefined, sysContentRaw),
@@ -371,7 +768,6 @@ export function onDnD35eOffspringSynthesized(
     }
   }
 
-  const rulesetOptions = resolveDnD35eRulesetOptions(state.campaign);
   for (const tplId of templateIds) {
     const tplDef = getDnD35Template(sysContentRaw, tplId);
     if (!tplDef) continue;
@@ -394,7 +790,11 @@ export function onDnD35eOffspringSynthesized(
     }
   }
 
-  return nextState;
+  return syncOffspringCombatAndIdentity(nextState, offspringId, {
+    preferredDisplayName: context.outcome.templateId === undefined ? resolvedRaceDisplayName : undefined,
+    anatomyBodyPlan: dndData.anatomyBodyPlan,
+    isSyntheticShell: context.outcome.templateId === undefined
+  });
 }
 
 function classifyTargetBeastCategory(

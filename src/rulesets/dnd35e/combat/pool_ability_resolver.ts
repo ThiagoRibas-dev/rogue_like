@@ -3,6 +3,7 @@ import { CONSOLE_EFFECT_TAG } from '../../../constants/protocol_keys.constants.t
 import { addComponent, getComponent, removeComponent, removeEntity } from '../../../core/ecs/ecs_core.ts';
 import { resolveEntityDisplayName } from '../../../core/ecs/ecs_display.ts';
 import { consumeResourcePool } from '../../../core/ecs/ecs_lifecycle.ts';
+import { hasPropertyOverlaySource } from '../../../core/ecs/property_overlay.ts';
 import { canAttackHarmTarget } from '../../../systems/combat/friendly_fire.ts';
 import { resolveAreaVesselContext } from '../../../systems/environment_tags.ts';
 import { addFloatingText } from '../../../systems/damage.system.ts';
@@ -2592,10 +2593,7 @@ export function executeDnD35eResourcePoolAbility(
           : undefined) ??
         getEffectiveActorLevel(dndData)
     );
-    const hadWildOverlay =
-      (
-        getComponent(state, actorId, ComponentType.PropertyOverlay) as { readonly source?: string } | undefined
-      )?.source?.startsWith('wild_shape:') === true;
+    const hadWildOverlay = hasPropertyOverlaySource(state, actorId, 'wild_shape:');
     const wsResult = executeWildShapePoolActivation({
       state,
       actorId,

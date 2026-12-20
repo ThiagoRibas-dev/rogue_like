@@ -12,7 +12,6 @@ import {
   type EquipmentComponent,
   type InventoryComponent,
   type ItemComponent,
-  type PropertyOverlayComponent,
   type ResourcePoolComponent,
   type ResourcePoolEntry,
   type ResourceRefreshCycle,
@@ -20,6 +19,7 @@ import {
 } from '../../types/components.types.ts';
 import type { EntityId, GameState } from '../../types/game-state.types.ts';
 import { addComponent, getComponent, removeComponent, removeEntity } from './ecs_core.ts';
+import { tickEntityPropertyOverlayLayers } from './property_overlay.ts';
 
 /** Computes the 1-based calendar day index from `GameState.globalTurn` and campaign `worldClock` settings. */
 export function computeCalendarDayFromState(state: Readonly<GameState>): number {
@@ -115,19 +115,10 @@ export function tickControllerLinksAndOverlays(state: GameState, elapsedTurns = 
   for (const entityId of nextState.entities) {
     nextState = tickEntityItemOverlays(nextState, entityId, elapsedTurns);
 
-    const overlay = getComponent(nextState, entityId, ComponentType.PropertyOverlay) as
-      PropertyOverlayComponent | undefined;
-    if (overlay && overlay.durationTurns !== undefined) {
-      const nextDuration = overlay.durationTurns - elapsedTurns;
-      if (nextDuration <= 0) {
-        nextState = removeComponent(nextState, entityId, ComponentType.PropertyOverlay);
-        nextState = restoreSuppressedEquipmentSlots(nextState, entityId);
-      } else {
-        nextState = addComponent(nextState, entityId, {
-          ...overlay,
-          durationTurns: nextDuration
-        });
-      }
+    const overlayTick = tickEntityPropertyOverlayLayers(nextState, entityId, elapsedTurns);
+    nextState = overlayTick.state;
+    if (overlayTick.expiredAnySuppressedLayer) {
+      nextState = restoreSuppressedEquipmentSlots(nextState, entityId);
     }
 
     const link = getComponent(nextState, entityId, ComponentType.ControllerLink) as ControllerLinkComponent | undefined;

@@ -3,6 +3,7 @@ import {
   DEFAULT_HUMANOID_STAGE_TABLE_ID,
   OFFSPRING_FACET_MUTATION_RANGE,
   OFFSPRING_KIN_BOND_STRENGTH,
+  TAG_LIFECYCLE_HYBRID,
   TAG_PREFIX_SPECIES
 } from '../../constants/lifecycle.constants.ts';
 import {
@@ -15,6 +16,7 @@ import {
   PREFERENCE_MIN_AFFINITY
 } from '../../constants/personality.constants.ts';
 import { BOND_ROLE_TAG_KIN, BOND_ROLE_TAG_POLARITY_POSITIVE } from '../../constants/social.constants.ts';
+import { withEcsBatch } from '../../core/ecs/ecs_batch.ts';
 import { addComponent, getComponent, removeEntity } from '../../core/ecs/ecs_core.ts';
 import { createDefaultMemoryComponent, resolveEntityDisplayName } from '../../core/ecs/ecs_display.ts';
 import { spawnItem } from '../../core/ecs/ecs_item_promoter.ts';
@@ -23,25 +25,39 @@ import { spawnEntity } from '../../core/ecs/ecs_spawner.ts';
 import { rng } from '../../core/rng.ts';
 import { getTileDefAt, isInMapBounds } from '../../map/map_accessor.ts';
 import { getActiveRuleset } from '../../rulesets/registry.ts';
+import type { HusbandryProfile, HusbandryYieldDefinition } from '../../types/campaign/settlement.ts';
 import {
+  type AIComponent,
+  type ActorComponent,
   ComponentType,
+  type ControllerLinkComponent,
+  type EquipmentComponent,
   type FactionComponent,
   type FighterComponent,
+  type HusbandryComponent,
   type IdentityComponent,
   type InventoryComponent,
   type LifeCycleComponent,
   type MemoryComponent,
   type PositionComponent,
   type PreferencesComponent,
-  type TagsComponent
+  type RenderableComponent,
+  type TagsComponent,
+  type TemplateComponent
 } from '../../types/components.types.ts';
 import type { EntityId, GameState } from '../../types/game-state.types.ts';
-import type { EggIncubationRecord, GestationOutcomeSnapshot } from '../../types/lifecycle.types.ts';
+import type {
+  EggIncubationRecord,
+  GestationOutcomeSnapshot,
+  ParentOffspringSnapshot
+} from '../../types/lifecycle.types.ts';
+import { buildAnatomyEquipmentSlots } from '../inventory.system.ts';
 import { addMessage, MessageLogCategory } from '../message.system.ts';
 import { addHouseholdLivestock, addHouseholdMember } from '../social/household.system.ts';
 import { addOrUpdateSocialBond } from '../social/social_graph.system.ts';
 import { getTurnsPerDay } from '../world_clock.system.ts';
 import { collectActiveLifeStageEffects, createLifeCycleComponentForActor } from './age_stage.system.ts';
+import { recordGenealogyBirth } from './genealogy.system.ts';
 
 const ADJACENT_OFFSETS: ReadonlyArray<readonly [number, number]> = [
   [1, 0],
@@ -55,7 +71,10 @@ const ADJACENT_OFFSETS: ReadonlyArray<readonly [number, number]> = [
   [0, 0]
 ];
 
-const LIVESTOCK_TAGS: ReadonlyArray<string> = ['animal', 'beast', 'livestock', 'type:animal'];
+const LIVESTOCK_TAGS: ReadonlyArray<string> = ['animal', 'beast', 'livestock', 'type:animal', 'creature:animal'];
+
+const DEFAULT_FALLBACK_OFFSPRING_HP = 10;
+const DEFAULT_FALLBACK_OFFSPRING_SPEED = 100;
 
 /** Result of delivering a due gestation (either live newborn or incubating egg item). */
 export interface DeliveryResult {
@@ -279,6 +298,336 @@ export function spawnIncubatingEggItem(
   };
 }
 
+function formatSpeciesOrRaceToken(raw: string): string {
+  return raw
+    .split(/[_-]+/)
+    .filter((w) => w.length > 0)
+    .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+    .join(' ');
+}
+
+function extractShortNoun(rawName: string): string {
+  const words = rawName.trim().split(/\s+/);
+  return words[words.length - 1] ?? rawName;
+}
+
+function buildSynthesizedOffspringDisplayName(
+  state: Readonly<GameState>,
+  outcome: Readonly<GestationOutcomeSnapshot>,
+  parentEntityIds: ReadonlyArray<EntityId>
+): string {
+  if (outcome.synthesisMode === 'blend_parents') {
+    const cfg = outcome.blendConfig;
+    if (cfg?.nameFormat === 'custom' && cfg.customName) {
+      return cfg.customName;
+    }
+    const snaps = outcome.parentSnapshots ?? [];
+    const nameA =
+      snaps[0]?.displayName ??
+      (parentEntityIds[0] !== undefined ? resolveEntityDisplayName(state, parentEntityIds[0], '') : '');
+    const nameB =
+      snaps[1]?.displayName ??
+      (parentEntityIds[1] !== undefined ? resolveEntityDisplayName(state, parentEntityIds[1], '') : '');
+    const tokenA = extractShortNoun(nameA || formatSpeciesOrRaceToken(snaps[0]?.speciesKey ?? 'Hybrid'));
+    const tokenB = extractShortNoun(nameB || formatSpeciesOrRaceToken(snaps[1]?.speciesKey ?? 'Offspring'));
+    if (tokenA.toLowerCase() === tokenB.toLowerCase()) {
+      return tokenA;
+    }
+    return cfg?.nameFormat === 'carrier_first' ? `${tokenA}-${tokenB} Hybrid` : `${tokenA}-${tokenB}`;
+  }
+  if (outcome.raceId) {
+    return formatSpeciesOrRaceToken(outcome.raceId);
+  }
+  if (outcome.speciesTag) {
+    return formatSpeciesOrRaceToken(outcome.speciesTag);
+  }
+  return 'Offspring';
+}
+
+/**
+ * Checks whether an {@link OffspringOutcomeEntry} / {@link GestationOutcomeSnapshot} can be delivered
+ * either via a campaign template, a ruleset `raceId`, or dynamic `synthesisMode: 'blend_parents'`.
+ */
+export function canDeliverOffspringOutcome(
+  state: Readonly<GameState>,
+  outcome: Readonly<GestationOutcomeSnapshot>
+): boolean {
+  if (outcome.templateId !== undefined) {
+    return state.campaign.entities[outcome.templateId] !== undefined;
+  }
+  if (outcome.synthesisMode === 'blend_parents') {
+    return true;
+  }
+  return outcome.raceId !== undefined && outcome.raceId.length > 0;
+}
+
+function resolveLiveOrSnapshotHusbandryProfile(
+  state: Readonly<GameState>,
+  parentId: EntityId | undefined,
+  snapshot: ParentOffspringSnapshot | undefined
+): HusbandryProfile | undefined {
+  if (parentId !== undefined) {
+    const husb = getComponent(state, parentId, ComponentType.Husbandry) as HusbandryComponent | undefined;
+    if (husb?.customProfile) return husb.customProfile;
+    const tplComp = getComponent(state, parentId, ComponentType.Template) as TemplateComponent | undefined;
+    const tplProfile = tplComp ? state.campaign.entities[tplComp.templateId]?.husbandryProfile : undefined;
+    if (tplProfile) return tplProfile;
+    const rulesetProfile = getActiveRuleset(state as GameState).resolveActorHusbandryProfile?.(state, parentId);
+    if (rulesetProfile) return rulesetProfile;
+  }
+  return snapshot?.husbandryProfile;
+}
+
+function spawnSyntheticOffspringShell(
+  state: GameState,
+  outcome: Readonly<GestationOutcomeSnapshot>,
+  parentEntityIds: ReadonlyArray<EntityId>,
+  coord: Readonly<{ readonly x: number; readonly y: number; readonly z: number }>
+): [GameState, EntityId] {
+  const primaryParentId = parentEntityIds[0];
+  const parentRender =
+    primaryParentId !== undefined
+      ? (getComponent(state, primaryParentId, ComponentType.Renderable) as RenderableComponent | undefined)
+      : undefined;
+  const parentActor =
+    primaryParentId !== undefined
+      ? (getComponent(state, primaryParentId, ComponentType.Actor) as ActorComponent | undefined)
+      : undefined;
+  const parentFighter =
+    primaryParentId !== undefined
+      ? (getComponent(state, primaryParentId, ComponentType.Fighter) as FighterComponent | undefined)
+      : undefined;
+  const parentAi =
+    primaryParentId !== undefined
+      ? (getComponent(state, primaryParentId, ComponentType.AI) as AIComponent | undefined)
+      : undefined;
+  const parentFaction =
+    primaryParentId !== undefined
+      ? (getComponent(state, primaryParentId, ComponentType.Faction) as FactionComponent | undefined)
+      : undefined;
+  const parentEquip =
+    primaryParentId !== undefined
+      ? (getComponent(state, primaryParentId, ComponentType.Equipment) as EquipmentComponent | undefined)
+      : undefined;
+
+  const displayName = buildSynthesizedOffspringDisplayName(state, outcome, parentEntityIds);
+  const baseTags: string[] = ['actor'];
+  if (outcome.speciesTag) {
+    baseTags.push(`${TAG_PREFIX_SPECIES}${outcome.speciesTag}`);
+  }
+  if (outcome.synthesisMode === 'blend_parents') {
+    baseTags.push(TAG_LIFECYCLE_HYBRID);
+  }
+  for (const tag of outcome.grantedTags) {
+    if (!baseTags.includes(tag)) baseTags.push(tag);
+  }
+
+  const batched = withEcsBatch(state, (batch) => {
+    const offspringId = batch.createEntity();
+    batch.addComponent(offspringId, {
+      type: ComponentType.Position,
+      x: coord.x,
+      y: coord.y,
+      ...(coord.z !== 0 ? { z: coord.z } : {})
+    });
+    batch.addComponent(offspringId, {
+      type: ComponentType.Renderable,
+      glyph: parentRender?.glyph ?? displayName.charAt(0).toLowerCase(),
+      fg: parentRender?.fg ?? '#f8fafc',
+      bg: parentRender?.bg ?? 'transparent',
+      ...(parentRender?.spriteId !== undefined ? { spriteId: parentRender.spriteId } : {})
+    });
+    batch.addComponent(offspringId, {
+      type: ComponentType.Actor,
+      speed: parentActor?.speed ?? DEFAULT_FALLBACK_OFFSPRING_SPEED
+    });
+    batch.addComponent(offspringId, {
+      type: ComponentType.Fighter,
+      maxHp: parentFighter?.maxHp ?? DEFAULT_FALLBACK_OFFSPRING_HP,
+      hp: parentFighter?.maxHp ?? DEFAULT_FALLBACK_OFFSPRING_HP,
+      attack: parentFighter?.attack ?? 1,
+      defense: parentFighter?.defense ?? 0,
+      xp: 0,
+      level: 1,
+      xpGiven: 0
+    });
+    batch.addComponent(offspringId, {
+      type: ComponentType.Identity,
+      name: displayName,
+      mannerisms: []
+    });
+    batch.addComponent(offspringId, {
+      type: ComponentType.Tags,
+      tags: baseTags
+    });
+    batch.addComponent(offspringId, {
+      type: ComponentType.Inventory,
+      items: [],
+      baseCapacity: 4
+    });
+    const inheritedSlots =
+      parentEquip && parentEquip.slots.length > 0
+        ? parentEquip.slots.map((slot) => ({
+            id: slot.id,
+            slotType: slot.slotType,
+            equippedItem: null,
+            ...(slot.limbGroupId !== undefined ? { limbGroupId: slot.limbGroupId } : {})
+          }))
+        : buildAnatomyEquipmentSlots('humanoid_biped', state.campaign);
+    batch.addComponent(offspringId, {
+      type: ComponentType.Equipment,
+      slots: inheritedSlots
+    });
+    if (parentFaction) {
+      batch.addComponent(offspringId, {
+        type: ComponentType.Faction,
+        factionId: parentFaction.factionId
+      });
+    }
+    const pastureGrazerExists = state.campaign.ai['pasture_grazer'] !== undefined;
+    if (parentAi) {
+      batch.addComponent(offspringId, {
+        type: ComponentType.AI,
+        profileId: parentAi.profileId,
+        ...(parentAi.aggroRadius !== undefined ? { aggroRadius: parentAi.aggroRadius } : {}),
+        wanders: parentAi.wanders ?? true
+      });
+    } else if (pastureGrazerExists && (outcome.parentSnapshots ?? []).some((p) => p.husbandryProfile !== undefined)) {
+      batch.addComponent(offspringId, {
+        type: ComponentType.AI,
+        profileId: 'pasture_grazer',
+        wanders: true
+      });
+    }
+    return offspringId;
+  });
+
+  return [batched.state, batched.result];
+}
+
+function spawnOffspringActorFromOutcome(
+  state: GameState,
+  outcome: Readonly<GestationOutcomeSnapshot>,
+  parentEntityIds: ReadonlyArray<EntityId>,
+  coord: Readonly<{ readonly x: number; readonly y: number; readonly z: number }>
+): [GameState, EntityId] {
+  if (outcome.templateId !== undefined && state.campaign.entities[outcome.templateId] !== undefined) {
+    return spawnEntity(state, outcome.templateId, coord.x, coord.y, undefined, undefined, coord.z);
+  }
+  return spawnSyntheticOffspringShell(state, outcome, parentEntityIds, coord);
+}
+
+function applyParentBlendConsoleTraits(
+  state: GameState,
+  offspringId: EntityId,
+  parentEntityIds: ReadonlyArray<EntityId>,
+  outcome: Readonly<GestationOutcomeSnapshot>,
+  birthTurn: number
+): GameState {
+  let nextState = state;
+  const snapshots = outcome.parentSnapshots ?? [];
+  const inheritSpeciesTags = outcome.blendConfig?.inheritSpeciesTags !== false;
+  const inheritYields = outcome.blendConfig?.inheritYields !== false;
+
+  // 1. Union species:* tags + lifecycle:hybrid onto TagsComponent
+  const existingTags =
+    (getComponent(nextState, offspringId, ComponentType.Tags) as TagsComponent | undefined)?.tags ?? [];
+  const tagSet = new Set<string>(existingTags);
+  tagSet.add(TAG_LIFECYCLE_HYBRID);
+
+  const parentProfiles: HusbandryProfile[] = [];
+  for (let i = 0; i < Math.max(parentEntityIds.length, snapshots.length); i++) {
+    const pid = parentEntityIds[i];
+    const snap = (pid !== undefined ? snapshots.find((s) => s.entityId === pid) : undefined) ?? snapshots[i];
+    if (inheritSpeciesTags) {
+      if (pid !== undefined) {
+        for (const t of collectProjectedTags(nextState, pid)) {
+          if (t.startsWith(TAG_PREFIX_SPECIES) || LIVESTOCK_TAGS.includes(t)) {
+            tagSet.add(t);
+          }
+        }
+      }
+      if (snap) {
+        for (const t of snap.speciesTags) {
+          tagSet.add(t);
+        }
+      }
+    }
+    const profile = resolveLiveOrSnapshotHusbandryProfile(nextState, pid, snap);
+    if (profile) {
+      parentProfiles.push(profile);
+    }
+  }
+
+  nextState = addComponent(nextState, offspringId, {
+    type: ComponentType.Tags,
+    tags: [...tagSet]
+  });
+
+  // 2. Synthesize blended display name if spawned from an existing template or shell
+  const blendedName = buildSynthesizedOffspringDisplayName(nextState, outcome, parentEntityIds);
+  const existingIdentity = getComponent(nextState, offspringId, ComponentType.Identity) as
+    IdentityComponent | undefined;
+  nextState = addComponent(nextState, offspringId, {
+    type: ComponentType.Identity,
+    name: blendedName,
+    ...(existingIdentity?.title !== undefined ? { title: existingIdentity.title } : {}),
+    ...(existingIdentity?.role !== undefined ? { role: existingIdentity.role } : {}),
+    mannerisms: existingIdentity?.mannerisms ?? [],
+    ...(existingIdentity?.colorOverride !== undefined ? { colorOverride: existingIdentity.colorOverride } : {})
+  });
+
+  // 3. Union HusbandryComponent yields & feedTags via persisted customProfile
+  if (inheritYields && parentProfiles.length > 0) {
+    const yieldByVerb = new Map<string, HusbandryYieldDefinition>();
+    const feedTagSet = new Set<string>();
+    let intervalSum = 0;
+    let forageSum = 0;
+
+    for (const prof of parentProfiles) {
+      for (const ft of prof.feedTags) feedTagSet.add(ft);
+      intervalSum += prof.feedIntervalTurns;
+      forageSum += prof.forageConsumptionPerDay;
+      for (const y of prof.yields) {
+        if (!yieldByVerb.has(y.verb)) {
+          yieldByVerb.set(y.verb, y);
+        }
+      }
+    }
+
+    const blendedYields = [...yieldByVerb.values()];
+    const primarySpeciesTag = parentProfiles[0]!.speciesTag;
+    const blendedProfile: HusbandryProfile = {
+      speciesTag: primarySpeciesTag,
+      feedTags: feedTagSet.size > 0 ? [...feedTagSet] : ['feed:livestock'],
+      feedIntervalTurns: Math.max(1, Math.round(intervalSum / parentProfiles.length)),
+      forageConsumptionPerDay: Math.max(1, Math.round(forageSum / parentProfiles.length)),
+      yields: blendedYields
+    };
+
+    const lastYieldTurnByVerb: Record<string, number> = {};
+    const readyYieldByVerb: Record<string, boolean> = {};
+    for (const y of blendedYields) {
+      lastYieldTurnByVerb[y.verb] = birthTurn;
+      readyYieldByVerb[y.verb] = false;
+    }
+
+    nextState = addComponent(nextState, offspringId, {
+      type: ComponentType.Husbandry,
+      speciesTag: blendedProfile.speciesTag,
+      lastFedTurn: birthTurn,
+      isFed: true,
+      quality: 1.0,
+      lastYieldTurnByVerb,
+      readyYieldByVerb,
+      lastUpdatedTurn: birthTurn,
+      customProfile: blendedProfile
+    });
+  }
+
+  return nextState;
+}
+
 function finalizeNewbornOffspring(
   state: GameState,
   offspringId: EntityId,
@@ -291,11 +640,16 @@ function finalizeNewbornOffspring(
   let nextState = state;
 
   // 1. Attach newborn LifeCycleComponent starting at birthTurn (age 0 = earliest juvenile stage) with rolled gender
+  const templateStageTable =
+    outcome.templateId !== undefined
+      ? nextState.campaign.entities[outcome.templateId]?.lifeCycle?.stageTableId
+      : undefined;
   const stageTableId =
     outcome.stageTableId ??
     outcome.raceId ??
     outcome.speciesTag ??
-    nextState.campaign.entities[outcome.templateId]?.lifeCycle?.stageTableId ??
+    templateStageTable ??
+    outcome.parentSnapshots?.[0]?.stageTableId ??
     DEFAULT_HUMANOID_STAGE_TABLE_ID;
   const newbornLifeCycle = createLifeCycleComponentForActor(nextState, stageTableId, {
     birthTurn,
@@ -321,10 +675,15 @@ function finalizeNewbornOffspring(
     tags: [...tagSet]
   });
 
+  // 2b. Apply Tier-1 parent-blended traits when synthesisMode === 'blend_parents'
+  if (outcome.synthesisMode === 'blend_parents') {
+    nextState = applyParentBlendConsoleTraits(nextState, offspringId, parentEntityIds, outcome, birthTurn);
+  }
+
   // 3. Inherit household / parental surname onto non-livestock newborn IdentityComponent
   const offspringTags = collectProjectedTags(nextState, offspringId);
   const isLivestock = offspringTags.some((t) => LIVESTOCK_TAGS.includes(t));
-  if (!isLivestock) {
+  if (!isLivestock && outcome.synthesisMode !== 'blend_parents') {
     const surname = extractParentSurname(nextState, parentEntityIds, householdId);
     if (surname !== undefined) {
       const existingIdentity = getComponent(nextState, offspringId, ComponentType.Identity) as
@@ -381,7 +740,7 @@ function finalizeNewbornOffspring(
     }
   }
 
-  // 7. Delegate Cartridge offspring synthesis (e.g. D&D 3.5e raceId + applyCreatureTemplate)
+  // 7. Delegate Cartridge offspring synthesis (e.g. D&D 3.5e raceId + blend_parents + applyCreatureTemplate)
   const ruleset = getActiveRuleset(nextState);
   if (ruleset.onOffspringSynthesized) {
     nextState = ruleset.onOffspringSynthesized(nextState, offspringId, {
@@ -406,22 +765,80 @@ function finalizeNewbornOffspring(
   }
 
   // 9. Enroll offspring into household (as livestock if beast, else member)
+  const finalTags = collectProjectedTags(nextState, offspringId);
+  const enrollAsLivestock = finalTags.some((t) => LIVESTOCK_TAGS.includes(t));
   if (householdId !== undefined) {
-    const finalTags = collectProjectedTags(nextState, offspringId);
-    const enrollAsLivestock = finalTags.some((t) => LIVESTOCK_TAGS.includes(t));
     nextState = enrollAsLivestock
       ? addHouseholdLivestock(nextState, householdId, offspringId)
       : addHouseholdMember(nextState, householdId, offspringId);
   }
+
+  // 9b. Auto-enroll pasture livestock into the carrier parent's PastureZone (without circular pasture.system import)
+  if (primaryParentId !== undefined) {
+    const carrierLink = getComponent(nextState, primaryParentId, ComponentType.ControllerLink) as
+      ControllerLinkComponent | undefined;
+    const zoneId = carrierLink?.assignedZoneId;
+    const pasture = zoneId !== undefined ? nextState.colonyState?.pastures[zoneId] : undefined;
+    if (
+      carrierLink &&
+      zoneId !== undefined &&
+      pasture !== undefined &&
+      (enrollAsLivestock || carrierLink.role === 'livestock')
+    ) {
+      nextState = addComponent(nextState, offspringId, {
+        type: ComponentType.ControllerLink,
+        controllerEntityId: carrierLink.controllerEntityId,
+        tags: ['livestock'],
+        role: 'livestock',
+        assignedZoneId: zoneId,
+        stance: 'passive',
+        followsAcrossAreas: false
+      });
+      const offspringHusb = getComponent(nextState, offspringId, ComponentType.Husbandry) as
+        HusbandryComponent | undefined;
+      if (offspringHusb) {
+        nextState = addComponent(nextState, offspringId, {
+          ...offspringHusb,
+          pastureId: zoneId
+        });
+      }
+      if (!pasture.assignedEntityIds.includes(offspringId) && nextState.colonyState) {
+        nextState = {
+          ...nextState,
+          colonyState: {
+            ...nextState.colonyState,
+            pastures: {
+              ...nextState.colonyState.pastures,
+              [zoneId]: {
+                ...pasture,
+                assignedEntityIds: [...pasture.assignedEntityIds, offspringId]
+              }
+            }
+          }
+        };
+      }
+    }
+  }
+
+  // 10. Append immutable biological parentage record to GameState.genealogy (after Cartridge synthesis)
+  const speciesKey = outcome.speciesTag ?? outcome.raceId ?? stageTableId;
+  nextState = recordGenealogyBirth(nextState, offspringId, parentEntityIds, {
+    birthTurn,
+    speciesKey,
+    ...(outcome.raceId !== undefined ? { raceId: outcome.raceId } : {}),
+    ...(outcome.grantedTags.length > 0 ? { extraBloodlineTags: outcome.grantedTags } : {}),
+    ...(outcome.parentSnapshots !== undefined ? { parentFallbackSnapshots: outcome.parentSnapshots } : {})
+  });
 
   return nextState;
 }
 
 /**
  * Resolves a due `GestationRecord` on `carrierId` at `targetTurn`:
- * - Validates target egg item / offspring entity template BEFORE clearing gestation so missing content never erases a pregnancy.
- * - `'live'`: spawns newborn adjacent to carrier, blends parental psychology, calls `onOffspringSynthesized`, wires `parent`/`child` bonds, and enrolls in household.
- * - `'egg'`: lays a physical carryable `ItemComponent` egg carrying `LifeCycleComponent.eggIncubation` (with pre-blended parental facets/values).
+ * - Validates target egg item / offspring outcome BEFORE clearing gestation so missing content never erases a pregnancy.
+ * - `'live'`: spawns newborn adjacent to carrier (from template, `raceId`, or `blend_parents`), blends parental psychology,
+ *   calls `onOffspringSynthesized`, wires `parent`/`child` bonds, auto-enrolls pasture/household, and updates `genealogy`.
+ * - `'egg'`: lays a physical carryable `ItemComponent` egg carrying `LifeCycleComponent.eggIncubation`.
  *
  * @param state Current immutable GameState.
  * @param carrierId Carrying parent EntityId.
@@ -438,13 +855,13 @@ export function deliverDueGestation(state: GameState, carrierId: EntityId, targe
   const carrierPos = getComponent(state, carrierId, ComponentType.Position) as PositionComponent | undefined;
   if (!carrierPos) return { state, delivered: false };
 
-  // Validate target egg item / entity template BEFORE clearing gestation from the carrier
+  // Validate target egg item / offspring outcome BEFORE clearing gestation from the carrier
   const eggItemId = gestation.eggItemId ?? 'fertilized_egg';
   if (gestation.birthMode === 'egg') {
     if (state.campaign.items[eggItemId] === undefined) {
       return { state, delivered: false };
     }
-  } else if (state.campaign.entities[gestation.outcome.templateId] === undefined) {
+  } else if (!canDeliverOffspringOutcome(state, gestation.outcome)) {
     return { state, delivered: false };
   }
 
@@ -492,14 +909,11 @@ export function deliverDueGestation(state: GameState, carrierId: EntityId, targe
   }
 
   const coord = findBirthSpawnCoord(nextState, carrierPos);
-  const [spawnedState, offspringId] = spawnEntity(
+  const [spawnedState, offspringId] = spawnOffspringActorFromOutcome(
     nextState,
-    gestation.outcome.templateId,
-    coord.x,
-    coord.y,
-    undefined,
-    undefined,
-    coord.z
+    gestation.outcome,
+    parentEntityIds,
+    coord
   );
   nextState = finalizeNewbornOffspring(
     spawnedState,
@@ -536,8 +950,7 @@ export function hatchIncubatingEgg(state: GameState, eggEntityId: EntityId, carr
   const eggIncubation = lifeCycle?.eggIncubation;
   if (!eggIncubation) return { state, hatched: false };
 
-  const templateId = eggIncubation.outcome.templateId;
-  if (!state.campaign.entities[templateId]) {
+  if (!canDeliverOffspringOutcome(state, eggIncubation.outcome)) {
     return { state, hatched: false };
   }
 
@@ -550,14 +963,11 @@ export function hatchIncubatingEgg(state: GameState, eggEntityId: EntityId, carr
   if (!anchorPos) return { state, hatched: false };
 
   const spawnCoord = findBirthSpawnCoord(state, anchorPos);
-  const [spawnedState, offspringId] = spawnEntity(
+  const [spawnedState, offspringId] = spawnOffspringActorFromOutcome(
     state,
-    templateId,
-    spawnCoord.x,
-    spawnCoord.y,
-    undefined,
-    undefined,
-    spawnCoord.z
+    eggIncubation.outcome,
+    eggIncubation.parentEntityIds,
+    spawnCoord
   );
 
   const blended: BlendedOffspringPsychology = {

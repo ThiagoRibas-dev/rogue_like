@@ -1,8 +1,9 @@
+import { rng } from '../core/rng.ts';
 import { canActorPerformIntent, hasActorActedThisTurn } from '../systems/lifecycle.system.ts';
 import { type GameState, type EntityId } from '../types/game-state.types.ts';
 import { type Intent } from '../types/intents/intent.union.ts';
 import { IntentType } from '../types/intents/intent.enum.ts';
-import * as ROT from 'rot-js';
+import { resolveAssignedPastureForActor, selectPastureBoundedWanderIntent } from './pasture_navigation.ts';
 
 const DIRECTIONS = [
   { dx: 0, dy: -1 }, // up
@@ -17,8 +18,9 @@ const DIRECTIONS = [
 
 /**
  * Wander behavior: picks a random adjacent direction once at the start of an idle actor's turn.
- * Respects `wanders: false`, prevents multi-step random drifting within the same round, and
- * validates movement eligibility against the active ruleset budget.
+ * Respects `wanders: false`, keeps pastured livestock bounded inside their assigned `PastureZone`,
+ * prevents multi-step random drifting within the same round, and validates movement eligibility
+ * against the active ruleset budget.
  */
 export function wanderBehavior(
   state: GameState,
@@ -28,7 +30,11 @@ export function wanderBehavior(
   if (params.wanders === false) return null;
   if (hasActorActedThisTurn(state, entityId)) return null;
 
-  const randomDir = ROT.RNG.getItem(DIRECTIONS);
+  if (resolveAssignedPastureForActor(state, entityId) !== undefined) {
+    return selectPastureBoundedWanderIntent(state, entityId);
+  }
+
+  const randomDir = rng.getItem(DIRECTIONS);
   if (!randomDir) return null;
 
   const moveIntent: Intent = {

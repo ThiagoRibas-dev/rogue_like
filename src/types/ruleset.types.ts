@@ -23,7 +23,12 @@ import type { MeleeAttackIntent, UseAbilityIntent } from './intents/combat.inten
 import type { ApplyIntent, ApplyIntentTarget } from './intents/interaction.intents.ts';
 import type { Intent } from './intents/intent.union.ts';
 import type { InteractionChain, InteractionFrame } from './interaction_provenance.types.ts';
-import type { GestationOutcomeSnapshot, LifeStageTable, SpeciesCompatibilityRule } from './lifecycle.types.ts';
+import type {
+  GestationOutcomeSnapshot,
+  LifeStageTable,
+  RuntimeSpeciesCompatibilityRuleEntry,
+  SpeciesCompatibilityRule
+} from './lifecycle.types.ts';
 
 /**
  * Describes a campaign verification warning or error containing pathway keys and details.
@@ -895,7 +900,8 @@ export interface RulesetContract {
     state: Readonly<GameState>,
     initiatorId: EntityId,
     targetId: EntityId,
-    category: 'general' | 'romance' | 'intimacy' | 'reproduction' | 'taming'
+    category: 'general' | 'romance' | 'intimacy' | 'reproduction' | 'taming',
+    options?: Readonly<{ readonly bypassOntologyGate?: boolean | undefined }>
   ): InterpersonalEligibilityResult;
 
   /**
@@ -963,6 +969,16 @@ export interface RulesetContract {
   resolveSpeciesCompatibilityRules?(state: Readonly<GameState>): ReadonlyArray<SpeciesCompatibilityRule>;
 
   /**
+   * Optional hook returning dynamically active Layer-3 runtime `SpeciesCompatibilityRule` overrides
+   * projected by active ruleset abilities, curses, or templates (`Task 222.6`).
+   */
+  resolveRuntimeSpeciesCompatibilityRules?(
+    state: Readonly<GameState>,
+    parentAId?: EntityId,
+    parentBId?: EntityId
+  ): ReadonlyArray<RuntimeSpeciesCompatibilityRuleEntry>;
+
+  /**
    * Optional hook returning actor-scoped settlement economy adjustments (e.g. category GP-limit step shifts
    * from *Resourceful Buyer* / regional feats) without mutating shared area state (`Gap 34`).
    */
@@ -1013,7 +1029,8 @@ export interface RulesetContract {
   resolveReproductionParams?(
     state: Readonly<GameState>,
     parentAId: EntityId,
-    parentBId: EntityId
+    parentBId: EntityId,
+    options?: Readonly<{ readonly bypassOntologyGate?: boolean | undefined }>
   ): RulesetReproductionParams;
 
   /**

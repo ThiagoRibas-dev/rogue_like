@@ -7,6 +7,7 @@ import type { UtilityConsiderationKind, WeekdayKind } from '../../constants/sche
 import type { DeedReactionRule } from '../campaign/social.ts';
 import type { CompanionGambitRule, MountCoverMode, MountSaddleKind } from '../command_authority.types.ts';
 import type { EggIncubationRecord, GestationRecord } from '../lifecycle.types.ts';
+import type { HusbandryProfile } from '../campaign/settlement.ts';
 import type { ActivationBudgetState } from './item_components.types.ts';
 
 /**
@@ -1068,6 +1069,8 @@ export interface HusbandryComponent {
   /** Ready flag per yield verb indicating an active physical harvest is currently available on the actor. */
   readonly readyYieldByVerb: Readonly<Record<string, boolean>>;
   readonly lastUpdatedTurn: number;
+  /** Optional dynamically blended husbandry profile (yields/feed tags) attached on cross-species hybrids (`Task 222.6`). */
+  readonly customProfile?: HusbandryProfile | undefined;
 }
 
 /**

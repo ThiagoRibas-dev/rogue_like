@@ -79,8 +79,9 @@ export function onDnD35eEntitySpawned(state: GameState, entityId: EntityId): Gam
   }
 
   const sysContent = state.campaign.systemContent;
-  const archetypeKey = template.archetypeId ?? template.id;
   const rawRulesetData = template.rulesetData;
+  const explicitRaceId = typeof rawRulesetData?.['raceId'] === 'string' ? rawRulesetData['raceId'] : undefined;
+  const archetypeKey = template.archetypeId ?? explicitRaceId ?? template.id;
   const classLevels = Array.isArray(rawRulesetData?.['classLevels'])
     ? (rawRulesetData['classLevels'] as ReadonlyArray<RawClassLevelSpec>)
     : undefined;

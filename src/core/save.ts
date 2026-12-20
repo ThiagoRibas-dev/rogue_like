@@ -50,6 +50,8 @@ import {
 } from '../constants/save.constants.ts';
 import { collectDeceasedArchiveEntityIds, pruneDeceasedArchiveOnSave } from '../systems/deceased_archive.system.ts';
 import { collectBountyEntityIds, pruneBountiesOnSave } from '../systems/crime.system.ts';
+import { collectGenealogyEntityIds } from '../systems/lifecycle/genealogy.system.ts';
+import { pruneExpiredRuntimeSpeciesCompatibilityRules } from '../systems/lifecycle/reproduction.system.ts';
 import { collectDemotedDeltaEntityIds, pruneDemotedDeltasOnSave } from '../systems/macro/population_bridge.ts';
 import { pruneHouseholdsOnSave } from '../systems/social/household.system.ts';
 import { collectSecretsAndHooksEntityIds, pruneSecretsAndHooksOnSave } from '../systems/social/secrets_hooks.system.ts';
@@ -406,6 +408,7 @@ export function pruneOrphanEntities(state: GameState): GameState {
     const { households: _oldHouseholds, ...restPrunedHh } = prunedState;
     prunedState = prunedHouseholds ? { ...restPrunedHh, households: prunedHouseholds } : restPrunedHh;
   }
+  prunedState = pruneExpiredRuntimeSpeciesCompatibilityRules(prunedState);
   return prunedState;
 }
 
@@ -524,7 +527,11 @@ export function serializeGameState(state: GameState): SerializedGameState {
       : {}),
     ...(sanitized.lineageHistory && sanitized.lineageHistory.length > 0
       ? { lineageHistory: sanitized.lineageHistory }
-      : {})
+      : {}),
+    ...(sanitized.runtimeSpeciesCompatibilityRules && sanitized.runtimeSpeciesCompatibilityRules.length > 0
+      ? { runtimeSpeciesCompatibilityRules: sanitized.runtimeSpeciesCompatibilityRules }
+      : {}),
+    ...(sanitized.genealogy && Object.keys(sanitized.genealogy).length > 0 ? { genealogy: sanitized.genealogy } : {})
   };
 }
 
@@ -592,6 +599,7 @@ function computeSafeNextEntityId(
   for (const entry of sState.lineageHistory ?? []) {
     recordId(entry.entityId);
   }
+  collectGenealogyEntityIds(sState.genealogy, recordId);
 
   return Math.max(sState.nextEntityId, maxId + 1);
 }
@@ -903,7 +911,11 @@ export function deserializeGameState(
     ...(sState.completedEndConditionIds && sState.completedEndConditionIds.length > 0
       ? { completedEndConditionIds: sState.completedEndConditionIds }
       : {}),
-    ...(sState.lineageHistory && sState.lineageHistory.length > 0 ? { lineageHistory: sState.lineageHistory } : {})
+    ...(sState.lineageHistory && sState.lineageHistory.length > 0 ? { lineageHistory: sState.lineageHistory } : {}),
+    ...(sState.runtimeSpeciesCompatibilityRules && sState.runtimeSpeciesCompatibilityRules.length > 0
+      ? { runtimeSpeciesCompatibilityRules: sState.runtimeSpeciesCompatibilityRules }
+      : {}),
+    ...(sState.genealogy && Object.keys(sState.genealogy).length > 0 ? { genealogy: sState.genealogy } : {})
   };
 
   setTelemetryStore(stateWithoutIndex.telemetry);

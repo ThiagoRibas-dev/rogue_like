@@ -3,6 +3,8 @@ import {
   DEFAULT_BASELINE_VIRILITY,
   DEFAULT_EGG_INCUBATION_DAYS,
   DEFAULT_EGG_LAYING_DAYS,
+  DEFAULT_RUNTIME_COMPATIBILITY_PRIORITY,
+  DEFAULT_STATIC_COMPATIBILITY_PRIORITY,
   GENDER_WILDCARD,
   MIN_VIABLE_REPRODUCTION_SCORE,
   STAT_TARGET_FERTILITY,
@@ -15,9 +17,13 @@ import { rng } from '../../core/rng.ts';
 import { getActiveRuleset } from '../../rulesets/registry.ts';
 import {
   ComponentType,
+  type EquipmentComponent,
+  type FighterComponent,
   type HusbandryComponent,
+  type ItemComponent,
   type LifeCycleComponent,
   type PositionComponent,
+  type RulesetDataComponent,
   type StatusEffectsComponent,
   type TagsComponent,
   type TemplateComponent
@@ -29,6 +35,8 @@ import type {
   GestationOutcomeSnapshot,
   GestationRecord,
   OffspringOutcomeEntry,
+  ParentOffspringSnapshot,
+  RuntimeSpeciesCompatibilityRuleEntry,
   SlotFertilityStat,
   SpeciesCompatibilityRule
 } from '../../types/lifecycle.types.ts';
@@ -42,6 +50,7 @@ import {
   resolveActorGenderId,
   resolveGenderDefinition
 } from './age_stage.system.ts';
+import { extractActorBloodlineTags } from './genealogy.system.ts';
 import { blendOffspringPsychology, spawnIncubatingEggItem } from './gestation_egg.system.ts';
 
 /** Evaluated biological fertility & virility totals for an actor. */
@@ -175,16 +184,183 @@ export function resolveEffectiveFertilityAndVirility(
   return { fertility, virility };
 }
 
-function collectAllSpeciesCompatibilityRules(state: Readonly<GameState>): ReadonlyArray<SpeciesCompatibilityRule> {
+/**
+ * Registers or updates a scoped, `sourcePath`-revocable Layer-3 runtime {@link SpeciesCompatibilityRule}
+ * override in `GameState.runtimeSpeciesCompatibilityRules` (`Task 222.6`).
+ */
+export function registerRuntimeSpeciesCompatibilityRule(
+  state: GameState,
+  entry: RuntimeSpeciesCompatibilityRuleEntry
+): GameState {
+  const existing = state.runtimeSpeciesCompatibilityRules ?? [];
+  const filtered = existing.filter((e) => !(e.sourcePath === entry.sourcePath && e.rule.id === entry.rule.id));
+  return {
+    ...state,
+    runtimeSpeciesCompatibilityRules: [...filtered, entry]
+  };
+}
+
+/**
+ * Revokes all Layer-3 runtime {@link SpeciesCompatibilityRule} overrides in `GameState.runtimeSpeciesCompatibilityRules`
+ * whose `sourcePath` starts with `sourcePathPrefix` (`Rule #19`).
+ */
+export function revokeRuntimeSpeciesCompatibilityRulesByPathPrefix(
+  state: GameState,
+  sourcePathPrefix: string
+): GameState {
+  const existing = state.runtimeSpeciesCompatibilityRules;
+  if (!existing || existing.length === 0) return state;
+
+  const remaining = existing.filter((e) => !e.sourcePath.startsWith(sourcePathPrefix));
+  if (remaining.length === existing.length) return state;
+
+  if (remaining.length === 0) {
+    const { runtimeSpeciesCompatibilityRules: _cleared, ...rest } = state;
+    return rest;
+  }
+  return {
+    ...state,
+    runtimeSpeciesCompatibilityRules: remaining
+  };
+}
+
+/**
+ * Prunes expired Layer-3 runtime compatibility overrides whose `expiresAtTurn <= currentTurn`.
+ */
+export function pruneExpiredRuntimeSpeciesCompatibilityRules(
+  state: GameState,
+  currentTurn: number = state.globalTurn ?? 0
+): GameState {
+  const existing = state.runtimeSpeciesCompatibilityRules;
+  if (!existing || existing.length === 0) return state;
+
+  const remaining = existing.filter((e) => e.expiresAtTurn === undefined || currentTurn < e.expiresAtTurn);
+  if (remaining.length === existing.length) return state;
+
+  if (remaining.length === 0) {
+    const { runtimeSpeciesCompatibilityRules: _cleared, ...rest } = state;
+    return rest;
+  }
+  return {
+    ...state,
+    runtimeSpeciesCompatibilityRules: remaining
+  };
+}
+
+function collectActorRuntimeCompatibilityEntries(
+  state: Readonly<GameState>,
+  entityId: EntityId | undefined
+): ReadonlyArray<RuntimeSpeciesCompatibilityRuleEntry> {
+  if (entityId === undefined) return [];
+  const entries: RuntimeSpeciesCompatibilityRuleEntry[] = [];
+
+  const statuses = getComponent(state, entityId, ComponentType.StatusEffects) as StatusEffectsComponent | undefined;
+  if (statuses) {
+    for (const active of statuses.activeEffects) {
+      const def = state.campaign.status?.[active.effectId];
+      if (!def?.speciesCompatibilityOverrides) continue;
+      for (const rule of def.speciesCompatibilityOverrides) {
+        entries.push({
+          sourcePath: `actor:${entityId}/status:${active.effectId}`,
+          rule,
+          ...(rule.bypassOntologyGate ? { bypassOntologyGate: true } : {}),
+          ...(rule.priority !== undefined && rule.priority !== 0 ? { priority: rule.priority } : {}),
+          ...(rule.overridesRuleId !== undefined ? { overridesRuleId: rule.overridesRuleId } : {})
+        });
+      }
+    }
+  }
+
+  const equip = getComponent(state, entityId, ComponentType.Equipment) as EquipmentComponent | undefined;
+  if (equip) {
+    for (const slot of equip.slots) {
+      if (slot.equippedItem === null || slot.suppressed === true) continue;
+      const itemComp = getComponent(state, slot.equippedItem, ComponentType.Item) as ItemComponent | undefined;
+      if (!itemComp) continue;
+      const itemDef = state.campaign.items?.[itemComp.itemId];
+      if (!itemDef?.speciesCompatibilityOverrides) continue;
+      for (const rule of itemDef.speciesCompatibilityOverrides) {
+        entries.push({
+          sourcePath: `actor:${entityId}/item:${itemComp.itemId}`,
+          rule,
+          ...(rule.bypassOntologyGate ? { bypassOntologyGate: true } : {}),
+          ...(rule.priority !== undefined && rule.priority !== 0 ? { priority: rule.priority } : {}),
+          ...(rule.overridesRuleId !== undefined ? { overridesRuleId: rule.overridesRuleId } : {})
+        });
+      }
+    }
+  }
+
+  return entries;
+}
+
+function normalizeRuntimeCompatibilityRule(entry: RuntimeSpeciesCompatibilityRuleEntry): SpeciesCompatibilityRule {
+  const basePriority = entry.rule.priority ?? 0;
+  const effectivePriority =
+    entry.priority ?? (basePriority !== 0 ? basePriority : DEFAULT_RUNTIME_COMPATIBILITY_PRIORITY);
+  const effectiveBypass = entry.bypassOntologyGate ?? entry.rule.bypassOntologyGate ?? false;
+  const effectiveOverridesId = entry.overridesRuleId ?? entry.rule.overridesRuleId;
+
+  return {
+    ...entry.rule,
+    priority: effectivePriority,
+    bypassOntologyGate: effectiveBypass,
+    ...(effectiveOverridesId !== undefined ? { overridesRuleId: effectiveOverridesId } : {})
+  };
+}
+
+/**
+ * Merges all three layers of {@link SpeciesCompatibilityRule} providers:
+ * - Layer 1: active ruleset (`resolveSpeciesCompatibilityRules`)
+ * - Layer 2: campaign data (`campaign.speciesCompatibility`)
+ * - Layer 3: active runtime providers (`GameState.runtimeSpeciesCompatibilityRules`,
+ *   parent active `StatusEffects`, parent equipped `Item`s, and `ruleset.resolveRuntimeSpeciesCompatibilityRules`),
+ *   honoring `areaId` scoping, `expiresAtTurn`, `overridesRuleId`, and `priority`.
+ */
+export function collectAllSpeciesCompatibilityRules(
+  state: Readonly<GameState>,
+  parentAId?: EntityId,
+  parentBId?: EntityId
+): ReadonlyArray<SpeciesCompatibilityRule> {
   const ruleset = getActiveRuleset(state as GameState);
   const rulesetRules = ruleset.resolveSpeciesCompatibilityRules?.(state) ?? [];
   const campaignRules = Object.values(state.campaign?.speciesCompatibility ?? {});
-  if (campaignRules.length === 0) return rulesetRules;
-  if (rulesetRules.length === 0) return campaignRules;
 
   const merged = new Map<string, SpeciesCompatibilityRule>();
-  for (const r of rulesetRules) merged.set(r.id, r);
-  for (const r of campaignRules) merged.set(r.id, r);
+  for (const r of rulesetRules) {
+    merged.set(r.id, {
+      ...r,
+      priority: r.priority ?? DEFAULT_STATIC_COMPATIBILITY_PRIORITY
+    });
+  }
+  for (const r of campaignRules) {
+    merged.set(r.id, {
+      ...r,
+      priority: r.priority ?? DEFAULT_STATIC_COMPATIBILITY_PRIORITY
+    });
+  }
+
+  const currentTurn = state.globalTurn ?? 0;
+  const runtimeCandidates: RuntimeSpeciesCompatibilityRuleEntry[] = [
+    ...(state.runtimeSpeciesCompatibilityRules ?? []),
+    ...collectActorRuntimeCompatibilityEntries(state, parentAId),
+    ...(parentBId !== undefined && parentBId !== parentAId
+      ? collectActorRuntimeCompatibilityEntries(state, parentBId)
+      : []),
+    ...(ruleset.resolveRuntimeSpeciesCompatibilityRules?.(state, parentAId, parentBId) ?? [])
+  ];
+
+  for (const entry of runtimeCandidates) {
+    if (entry.areaId !== undefined && entry.areaId !== state.currentAreaId) continue;
+    if (entry.expiresAtTurn !== undefined && currentTurn >= entry.expiresAtTurn) continue;
+
+    const normalized = normalizeRuntimeCompatibilityRule(entry);
+    if (normalized.overridesRuleId !== undefined) {
+      merged.delete(normalized.overridesRuleId);
+    }
+    merged.set(normalized.id, normalized);
+  }
+
   return [...merged.values()];
 }
 
@@ -217,7 +393,7 @@ function matchGenderPatternScore(allowedGenders: ReadonlyArray<string>, genderId
 
 /**
  * Finds the best matching symmetric `SpeciesCompatibilityRule` for `(parentA, parentB)` by species/tags alone,
- * prioritizing exact species matches over wildcard/tag matches.
+ * prioritizing higher rule `priority`, then exact species matches over wildcard/tag matches.
  *
  * @param state Current readonly GameState.
  * @param speciesKeyA Parent A's canonical species key.
@@ -235,6 +411,7 @@ export function matchSpeciesCompatibilityRule(
 ): SpeciesCompatibilityRule | undefined {
   const rules = collectAllSpeciesCompatibilityRules(state);
   let bestRule: SpeciesCompatibilityRule | undefined;
+  let bestPriority = -Infinity;
   let bestSpecificity = -1;
 
   for (const rule of rules) {
@@ -246,8 +423,10 @@ export function matchSpeciesCompatibilityRule(
       matchesSpeciesPattern(rule.speciesB, speciesKeyA, actorATags);
     if (!directMatch && !reverseMatch) continue;
 
+    const priority = rule.priority ?? 0;
     const specificity = scoreSpeciesPattern(rule.speciesA) + scoreSpeciesPattern(rule.speciesB);
-    if (specificity > bestSpecificity) {
+    if (priority > bestPriority || (priority === bestPriority && specificity >= bestSpecificity)) {
+      bestPriority = priority;
       bestSpecificity = specificity;
       bestRule = rule;
     }
@@ -259,13 +438,13 @@ export function matchSpeciesCompatibilityRule(
 /**
  * Orientation-aware strict species + configurable multi-gender matrix matcher.
  * Evaluates both `(parentA -> slotA, parentB -> slotB)` and `(parentB -> slotA, parentA -> slotB)` across
- * all `SpeciesCompatibilityRule.genderMatrix` rows, selecting the highest-specificity match.
+ * all merged Layer 1/2/3 `SpeciesCompatibilityRule.genderMatrix` rows, selecting the highest-`(priority, specificity)` match.
  * Pairings absent from the matrix return `undefined` (strict matrix invariant: not in the matrix, no offspring).
  *
  * @param state Current readonly GameState.
  * @param parentA First parent descriptor (`entityId`, `speciesKey`, `tags`, `genderId`).
  * @param parentB Second parent descriptor (`entityId`, `speciesKey`, `tags`, `genderId`).
- * @returns Highest-specificity `MatchedReproductionMatrixResult`, or `undefined`.
+ * @returns Highest-precedence `MatchedReproductionMatrixResult`, or `undefined`.
  */
 export function matchReproductionMatrixEntry(
   state: Readonly<GameState>,
@@ -282,11 +461,18 @@ export function matchReproductionMatrixEntry(
     readonly genderId?: string | undefined;
   }
 ): MatchedReproductionMatrixResult | undefined {
-  const rules = collectAllSpeciesCompatibilityRules(state);
+  const rules = collectAllSpeciesCompatibilityRules(state, parentA.entityId, parentB.entityId);
   let bestMatch: MatchedReproductionMatrixResult | undefined;
+  let bestPriority = -Infinity;
   let bestSpecificity = -1;
+  let bestRuleIndex = -1;
 
-  const evaluateOrientation = (rule: SpeciesCompatibilityRule, slotA: typeof parentA, slotB: typeof parentB): void => {
+  const evaluateOrientation = (
+    rule: SpeciesCompatibilityRule,
+    ruleIndex: number,
+    slotA: typeof parentA,
+    slotB: typeof parentB
+  ): void => {
     if (
       !matchesSpeciesPattern(rule.speciesA, slotA.speciesKey, slotA.tags) ||
       !matchesSpeciesPattern(rule.speciesB, slotB.speciesKey, slotB.tags)
@@ -295,6 +481,7 @@ export function matchReproductionMatrixEntry(
     }
     if (rule.genderMatrix.length === 0) return;
 
+    const priority = rule.priority ?? 0;
     const speciesSpecificity = scoreSpeciesPattern(rule.speciesA) + scoreSpeciesPattern(rule.speciesB);
     for (const entry of rule.genderMatrix) {
       const genderScoreA = matchGenderPatternScore(entry.gendersA, slotA.genderId);
@@ -303,8 +490,15 @@ export function matchReproductionMatrixEntry(
       if (genderScoreB === null) continue;
 
       const specificity = speciesSpecificity * 10 + genderScoreA + genderScoreB;
-      if (specificity > bestSpecificity) {
+      const isBetter =
+        priority > bestPriority ||
+        (priority === bestPriority && specificity > bestSpecificity) ||
+        (priority === bestPriority && specificity === bestSpecificity && ruleIndex > bestRuleIndex);
+
+      if (isBetter) {
+        bestPriority = priority;
         bestSpecificity = specificity;
+        bestRuleIndex = ruleIndex;
         bestMatch = {
           rule,
           matrixEntry: entry,
@@ -319,9 +513,10 @@ export function matchReproductionMatrixEntry(
     }
   };
 
-  for (const rule of rules) {
-    evaluateOrientation(rule, parentA, parentB);
-    evaluateOrientation(rule, parentB, parentA);
+  for (let i = 0; i < rules.length; i++) {
+    const rule = rules[i]!;
+    evaluateOrientation(rule, i, parentA, parentB);
+    evaluateOrientation(rule, i, parentB, parentA);
   }
 
   return bestMatch;
@@ -385,12 +580,49 @@ function readSlotStatValue(
   return statKind === 'fertility' ? stats.fertility : stats.virility;
 }
 
+function captureParentSnapshot(
+  state: Readonly<GameState>,
+  entityId: EntityId,
+  speciesKey: string
+): ParentOffspringSnapshot {
+  const tplComp = getComponent(state, entityId, ComponentType.Template) as TemplateComponent | undefined;
+  const tpl = tplComp ? state.campaign.entities[tplComp.templateId] : undefined;
+  const rulesetComp = getComponent(state, entityId, ComponentType.RulesetData) as RulesetDataComponent | undefined;
+  const raceRaw = rulesetComp?.payload?.['raceId'] ?? tpl?.rulesetData?.['raceId'];
+  const raceId = typeof raceRaw === 'string' && raceRaw.length > 0 ? raceRaw : undefined;
+  const lc = getComponent(state, entityId, ComponentType.LifeCycle) as LifeCycleComponent | undefined;
+  const stageTableId = lc?.stageTableId ?? tpl?.lifeCycle?.stageTableId;
+  const husbandry = getComponent(state, entityId, ComponentType.Husbandry) as HusbandryComponent | undefined;
+  const husbandryProfile =
+    husbandry?.customProfile ??
+    tpl?.husbandryProfile ??
+    getActiveRuleset(state as GameState).resolveActorHusbandryProfile?.(state, entityId);
+  const rawTags = collectActorTags(state, entityId);
+  const speciesTags = [
+    ...new Set([`${TAG_PREFIX_SPECIES}${speciesKey}`, ...rawTags.filter((t) => t.startsWith(TAG_PREFIX_SPECIES))])
+  ];
+  const bloodlineTags = extractActorBloodlineTags(state, entityId, speciesTags);
+  const displayName = resolveEntityDisplayName(state, entityId, tpl?.name ?? raceId ?? speciesKey);
+
+  return {
+    entityId,
+    speciesKey,
+    ...(raceId !== undefined ? { raceId } : {}),
+    displayName,
+    speciesTags,
+    bloodlineTags,
+    ...(tplComp?.templateId !== undefined ? { templateId: tplComp.templateId } : {}),
+    ...(stageTableId !== undefined ? { stageTableId } : {}),
+    ...(husbandryProfile !== undefined ? { husbandryProfile } : {})
+  };
+}
+
 /**
- * Canonical Tier 1 Reproduction SPOC (`M212`).
- * Evaluates interpersonal/reproduction eligibility, campaign `lifeSim.fertilityMode`,
- * strict configurable multi-gender `species_compatibility.json` `genderMatrix` matching,
- * cartridge-controlled additive `fertility`/`virility` `StatModifier` scores (`<= 0` strictly guarantees contraception),
- * and attaches `GestationRecord`(s) to carrying parent(s) (or spawns external incubating eggs).
+ * Canonical Tier 1 Reproduction SPOC (`M212`, extended `Task 222.6`).
+ * Evaluates campaign `lifeSim.fertilityMode`, Layer 1–3 compatibility rules (including scoped
+ * `sourcePath`-revocable overrides), strict configurable multi-gender `genderMatrix` matching,
+ * `bypassOntologyGate` (strictly preserving `fertilityMode === 'off'`, juvenile protection, and
+ * `fertility/virility <= 0` contraception), and attaches `GestationRecord`(s) or external egg clutches.
  *
  * @param state Current immutable GameState.
  * @param parentAId First parent EntityId.
@@ -420,14 +652,15 @@ export function resolveReproductionAttempt(
     };
   }
 
-  // Gate through canonical interpersonal/reproduction eligibility SPOC (allows beast+beast & sentient+sentient)
-  const eligibility = evaluateActorInterpersonalEligibility(state, parentAId, parentBId, 'reproduction');
-  if (!eligibility.allowed) {
-    return {
-      state,
-      conceived: false,
-      blockedReason: eligibility.reason ?? 'Ineligible for reproduction.'
-    };
+  const fighterA = getComponent(state, parentAId, ComponentType.Fighter) as FighterComponent | undefined;
+  const fighterB = getComponent(state, parentBId, ComponentType.Fighter) as FighterComponent | undefined;
+  if (
+    getComponent(state, parentAId, ComponentType.Death) !== undefined ||
+    getComponent(state, parentBId, ComponentType.Death) !== undefined ||
+    (fighterA !== undefined && fighterA.hp <= 0) ||
+    (fighterB !== undefined && fighterB.hp <= 0)
+  ) {
+    return { state, conceived: false, blockedReason: 'Deceased or dying actors cannot reproduce.' };
   }
 
   const stageA = collectActiveLifeStageEffects(state, parentAId);
@@ -437,10 +670,10 @@ export function resolveReproductionAttempt(
   }
 
   const ruleset = getActiveRuleset(state);
-  const rulesetParams = ruleset.resolveReproductionParams?.(state, parentAId, parentBId);
-  if (rulesetParams?.blockedReason !== undefined) {
-    return { state, conceived: false, blockedReason: rulesetParams.blockedReason };
-  }
+  // Pre-resolve Cartridge species keys, tags, and fertility scores before matrix matching
+  const rulesetParams = ruleset.resolveReproductionParams?.(state, parentAId, parentBId, {
+    bypassOntologyGate: true
+  });
 
   const tagsA = collectActorTags(state, parentAId);
   const tagsB = collectActorTags(state, parentBId);
@@ -451,7 +684,7 @@ export function resolveReproductionAttempt(
   const genderA = resolveActorGenderId(state, parentAId);
   const genderB = resolveActorGenderId(state, parentBId);
 
-  // Strict gender-matrix matching: not in the matrix, no offspring
+  // Match merged Layer 1/2/3 compatibility matrix FIRST so active `bypassOntologyGate: true` overrides are detected
   const matched = matchReproductionMatrixEntry(
     state,
     {
@@ -474,6 +707,27 @@ export function resolveReproductionAttempt(
       conceived: false,
       blockedReason: 'Parent species and gender pairing is not compatible in the reproduction matrix.'
     };
+  }
+
+  const allowOntologyBypass = matched.rule.bypassOntologyGate === true;
+  const eligibility = evaluateActorInterpersonalEligibility(state, parentAId, parentBId, 'reproduction', {
+    bypassOntologyGate: allowOntologyBypass
+  });
+  if (!eligibility.allowed) {
+    return {
+      state,
+      conceived: false,
+      blockedReason: eligibility.reason ?? 'Ineligible for reproduction.'
+    };
+  }
+
+  if (!allowOntologyBypass && ruleset.resolveReproductionParams) {
+    const strictParams = ruleset.resolveReproductionParams(state, parentAId, parentBId, {
+      bypassOntologyGate: false
+    });
+    if (strictParams.blockedReason !== undefined) {
+      return { state, conceived: false, blockedReason: strictParams.blockedReason };
+    }
   }
 
   const { rule, matrixEntry } = matched;
@@ -554,17 +808,26 @@ export function resolveReproductionAttempt(
   }
 
   const chosen = pickWeightedOutcome(effectiveOutcomes);
+  const parentSnapshots: ReadonlyArray<ParentOffspringSnapshot> = [
+    captureParentSnapshot(state, matched.slotAEntityId, matched.slotASpeciesKey),
+    captureParentSnapshot(state, matched.slotBEntityId, matched.slotBSpeciesKey)
+  ];
   const outcomeSnapshot: GestationOutcomeSnapshot = {
     outcomeId: chosen.id,
-    templateId: chosen.templateId,
+    ...(chosen.templateId !== undefined ? { templateId: chosen.templateId } : {}),
     ...(chosen.raceId !== undefined ? { raceId: chosen.raceId } : {}),
     ...(chosen.speciesTag !== undefined ? { speciesTag: chosen.speciesTag } : {}),
     ...(chosen.stageTableId !== undefined ? { stageTableId: chosen.stageTableId } : {}),
+    ...(chosen.synthesisMode !== undefined && chosen.synthesisMode !== 'template'
+      ? { synthesisMode: chosen.synthesisMode }
+      : {}),
+    ...(chosen.blendConfig !== undefined ? { blendConfig: chosen.blendConfig } : {}),
     appliedTemplateIds: [...chosen.appliedTemplateIds],
     grantedTags: [...chosen.grantedTags],
     ...(chosen.offspringGenderDistribution !== undefined
       ? { offspringGenderDistribution: chosen.offspringGenderDistribution }
-      : {})
+      : {}),
+    parentSnapshots
   };
 
   const currentTurn = state.globalTurn ?? 0;

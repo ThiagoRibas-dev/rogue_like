@@ -685,5 +685,63 @@
     "weight": 10,
     "baseValue": 500,
     "tags": ["egg", "incubating", "draconic", "haulable"]
+  },
+  "chimera_charm": {
+    "spriteId": "item_ankh",
+    "id": "chimera_charm",
+    "name": "Charm of Chimeric Kinship",
+    "unidentifiedName": "Braided Horn Talisman",
+    "description": "A carved horn-and-tusk fetish that unlocks cross-species livestock breeding while worn.",
+    "glyph": "\"",
+    "fg": "#a855f7",
+    "bg": "transparent",
+    "category": "equipment",
+    "weight": 0.5,
+    "baseValue": 250,
+    "tags": ["valuable", "divine", "haulable"],
+    "equippable": {
+      "slot": "neck",
+      "attackBonus": 0,
+      "defenseBonus": 0,
+      "maxHpBonus": 0,
+      "carryBonus": 0
+    },
+    "speciesCompatibilityOverrides": [
+      {
+        "id": "charm_porcine_bovine",
+        "provenance": "homebrew",
+        "speciesA": "bovine",
+        "speciesB": "porcine",
+        "compatible": true,
+        "baseConceptionChance": 0.75,
+        "birthMode": "live",
+        "gestationDays": 45,
+        "priority": 110,
+        "bypassOntologyGate": false,
+        "genderMatrix": [
+          {
+            "id": "female_male",
+            "gendersA": ["female"],
+            "gendersB": ["male"],
+            "carrierSlot": "A"
+          }
+        ],
+        "outcomes": [
+          {
+            "id": "charm_cow_pig_hybrid",
+            "weight": 100,
+            "synthesisMode": "blend_parents",
+            "blendConfig": {
+              "nameFormat": "hyphenated",
+              "inheritNaturalWeapons": true,
+              "inheritYields": true,
+              "inheritSpeciesTags": true
+            },
+            "appliedTemplateIds": [],
+            "grantedTags": []
+          }
+        ]
+      }
+    ]
   }
 }

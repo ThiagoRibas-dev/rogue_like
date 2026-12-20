@@ -1,10 +1,16 @@
 import {
+  DEFAULT_MANUAL_BREED_SEARCH_RADIUS,
+  DEFAULT_PASTURE_BREEDING_INTERVAL_DAYS,
+  MAX_PASTURE_CATCHUP_BREEDING_PASSES
+} from '../../constants/lifecycle.constants.ts';
+import {
   DEFAULT_PASTURE_FORAGE_LEVEL,
   FALLBACK_LIVESTOCK_UNIT_PRICE,
   MIN_GRAZING_FORAGE_LEVEL,
   PASTURE_DAILY_FORAGE_REGEN
 } from '../../constants/settlement.constants.ts';
 import { addComponent, getComponent } from '../../core/ecs/ecs_core.ts';
+import { resolveEntityDisplayName } from '../../core/ecs/ecs_display.ts';
 import { spawnItem } from '../../core/ecs/ecs_item_promoter.ts';
 import { isInMapBounds } from '../../map/map_accessor.ts';
 import type { HusbandryProfile, HusbandryYieldVerb } from '../../types/campaign/settlement.ts';
@@ -12,9 +18,11 @@ import type { PastureZone, VoxelCoord } from '../../types/colony.types.ts';
 import {
   ComponentType,
   type ControllerLinkComponent,
+  type FighterComponent,
   type HusbandryComponent,
   type InventoryComponent,
   type ItemComponent,
+  type LifeCycleComponent,
   type PositionComponent,
   type TagsComponent,
   type TemplateComponent
@@ -23,10 +31,17 @@ import type { EntityId, GameState } from '../../types/game-state.types.ts';
 import { getActiveRuleset } from '../../rulesets/registry.ts';
 import { updateControllerLink } from '../companion_commands.system.ts';
 import { resolveCurrencyConfig, resolveItemBaseValueInBaseUnits } from '../currency.system.ts';
-import { collectActiveLifeStageEffects } from '../lifecycle/age_stage.system.ts';
+import { collectActiveLifeStageEffects, resolveActorGenderId } from '../lifecycle/age_stage.system.ts';
+import {
+  matchReproductionMatrixEntry,
+  type ReproductionAttemptResult,
+  resolveActorSpeciesKey,
+  resolveReproductionAttempt
+} from '../lifecycle/reproduction.system.ts';
 import { addMessage, MessageLogCategory } from '../message.system.ts';
 import { processQuestEvent } from '../quest.system.ts';
-import { getTurnsPerDay } from '../world_clock.system.ts';
+import { evaluateActorInterpersonalEligibility } from '../social/exclusivity.ts';
+import { getTurnsPerDay, readWorldClock } from '../world_clock.system.ts';
 import { addTileDesignation, completeDesignationAt } from './designation.system.ts';
 import { destroyItemEntity } from './farming.system.ts';
 import { ensureColonyState } from './job_blackboard.ts';
@@ -37,10 +52,10 @@ import { collectStockpileItemEntities, findStockpilesByRole } from './stockpile.
 import type { HusbandryVerbDefinition } from '../../types/campaign/vocabularies.ts';
 
 /** Canonical livestock husbandry verbs dispatched via `apply.system.ts`. */
-export type HusbandryVerb = 'feed' | HusbandryYieldVerb | string;
+export type HusbandryVerb = 'feed' | 'breed' | HusbandryYieldVerb | string;
 
 /** Set of all built-in livestock husbandry verbs. */
-export const HUSBANDRY_VERBS: ReadonlySet<string> = new Set<string>(['feed', 'milk', 'shear', 'collect_egg']);
+export const HUSBANDRY_VERBS: ReadonlySet<string> = new Set<string>(['feed', 'milk', 'shear', 'collect_egg', 'breed']);
 
 /** Builds a fresh `HusbandryComponent` from a declarative `HusbandryProfile` at `spawnTurn`. */
 export function createHusbandryComponentFromProfile(profile: HusbandryProfile, spawnTurn: number): HusbandryComponent {
@@ -77,14 +92,16 @@ export interface PastureCatchUpResult {
 }
 
 /**
- * Resolves an actor's declarative `HusbandryProfile` from its `EntityTemplate`,
- * falling back to the active ruleset cartridge (`RulesetContract.resolveActorHusbandryProfile`)
- * for race-hydrated actors.
+ * Resolves an actor's declarative `HusbandryProfile` from `HusbandryComponent.customProfile`
+ * (for dynamically blended hybrid livestock), then `EntityTemplate`, falling back to
+ * `RulesetContract.resolveActorHusbandryProfile` for race-hydrated actors.
  */
 export function resolveActorHusbandryProfile(
   state: Readonly<GameState>,
   entityId: EntityId
 ): HusbandryProfile | undefined {
+  const husbandry = getComponent(state, entityId, ComponentType.Husbandry) as HusbandryComponent | undefined;
+  if (husbandry?.customProfile) return husbandry.customProfile;
   const tplComp = getComponent(state, entityId, ComponentType.Template) as TemplateComponent | undefined;
   const templateProfile = tplComp ? state.campaign.entities[tplComp.templateId]?.husbandryProfile : undefined;
   if (templateProfile) return templateProfile;
@@ -154,7 +171,8 @@ export function createPastureZone(
     speciesTags: input.speciesTags ?? [],
     forageLevel: input.initialForageLevel ?? existing?.forageLevel ?? DEFAULT_PASTURE_FORAGE_LEVEL,
     assignedEntityIds: existing?.assignedEntityIds ?? [],
-    lastUpdatedTurn: state.globalTurn ?? 0
+    lastUpdatedTurn: state.globalTurn ?? 0,
+    lastBreedingAttemptDay: existing?.lastBreedingAttemptDay ?? readWorldClock(state).day
   };
   return {
     ...state,
@@ -355,10 +373,140 @@ function isCustomHusbandryVerbApplicable(
   return true;
 }
 
+function isActorEligibleForPastureBreeding(state: Readonly<GameState>, entityId: EntityId): boolean {
+  if (getComponent(state, entityId, ComponentType.Death) !== undefined) return false;
+  const fighter = getComponent(state, entityId, ComponentType.Fighter) as FighterComponent | undefined;
+  if (fighter !== undefined && fighter.hp <= 0) return false;
+  const stage = collectActiveLifeStageEffects(state, entityId);
+  if (stage?.canReproduce === false) return false;
+  const lc = getComponent(state, entityId, ComponentType.LifeCycle) as LifeCycleComponent | undefined;
+  return lc?.gestation === undefined;
+}
+
+function buildMatrixDescriptorForActor(
+  state: Readonly<GameState>,
+  entityId: EntityId
+): {
+  readonly entityId: EntityId;
+  readonly speciesKey: string;
+  readonly tags: ReadonlyArray<string>;
+  readonly genderId?: string | undefined;
+} {
+  const husbandry = getComponent(state, entityId, ComponentType.Husbandry) as HusbandryComponent | undefined;
+  const profile = resolveActorHusbandryProfile(state, entityId);
+  const tags = [...collectActorHusbandryTags(state, entityId, husbandry, profile)];
+  const speciesKey = resolveActorSpeciesKey(state, entityId);
+  const genderId = resolveActorGenderId(state, entityId);
+  return {
+    entityId,
+    speciesKey,
+    tags,
+    ...(genderId !== undefined ? { genderId } : {})
+  };
+}
+
+function isCompatiblePasturePair(state: Readonly<GameState>, animalAId: EntityId, animalBId: EntityId): boolean {
+  if (animalAId === animalBId) return false;
+  if (!isActorEligibleForPastureBreeding(state, animalAId) || !isActorEligibleForPastureBreeding(state, animalBId)) {
+    return false;
+  }
+
+  const ruleset = getActiveRuleset(state as GameState);
+  const rulesetParams = ruleset.resolveReproductionParams?.(state, animalAId, animalBId, {
+    bypassOntologyGate: true
+  });
+  const baseDescA = buildMatrixDescriptorForActor(state, animalAId);
+  const baseDescB = buildMatrixDescriptorForActor(state, animalBId);
+  const descA = {
+    ...baseDescA,
+    speciesKey: rulesetParams?.speciesKeyA ?? baseDescA.speciesKey,
+    tags: rulesetParams?.tagsA ? [...new Set([...baseDescA.tags, ...rulesetParams.tagsA])] : baseDescA.tags
+  };
+  const descB = {
+    ...baseDescB,
+    speciesKey: rulesetParams?.speciesKeyB ?? baseDescB.speciesKey,
+    tags: rulesetParams?.tagsB ? [...new Set([...baseDescB.tags, ...rulesetParams.tagsB])] : baseDescB.tags
+  };
+
+  const matched = matchReproductionMatrixEntry(state, descA, descB);
+  if (!matched || !matched.rule.compatible || !matched.matrixEntry.compatible) {
+    return false;
+  }
+  const allowOntologyBypass = matched.rule.bypassOntologyGate === true;
+  if (!allowOntologyBypass) {
+    const strictParams = ruleset.resolveReproductionParams?.(state, animalAId, animalBId, {
+      bypassOntologyGate: false
+    });
+    if (strictParams?.blockedReason !== undefined) {
+      return false;
+    }
+  }
+  const eligibility = evaluateActorInterpersonalEligibility(state, animalAId, animalBId, 'reproduction', {
+    bypassOntologyGate: allowOntologyBypass
+  });
+  return eligibility.allowed;
+}
+
 /**
- * Projects contextually valid husbandry verbs (`feed`, `milk`, `shear`, `collect_egg`, custom `husbandryProfile.yields`,
- * and declarative `campaign.husbandryVerbs`) for a living livestock Actor so the UI action menu
- * (`getValidVerbsForTarget`) exposes care/harvest options cleanly.
+ * Resolves the closest living, non-gestating, reproductively compatible mate for `animalEntityId`
+ * inside its assigned `PastureZone` (or within `DEFAULT_MANUAL_BREED_SEARCH_RADIUS` tiles when unassigned),
+ * honoring Layer 1–3 compatibility overrides and `explicitPartnerId` when supplied.
+ */
+export function findCompatiblePastureMate(
+  state: Readonly<GameState>,
+  animalEntityId: EntityId,
+  explicitPartnerId?: EntityId
+): EntityId | undefined {
+  const fertilityMode = state.campaign?.rules?.lifeSim?.fertilityMode ?? 'biological_simulation';
+  if (fertilityMode === 'off') return undefined;
+  if (!isActorEligibleForPastureBreeding(state, animalEntityId)) return undefined;
+
+  if (explicitPartnerId !== undefined) {
+    return isCompatiblePasturePair(state, animalEntityId, explicitPartnerId) ? explicitPartnerId : undefined;
+  }
+
+  const pos = getComponent(state, animalEntityId, ComponentType.Position) as PositionComponent | undefined;
+  const link = getComponent(state, animalEntityId, ComponentType.ControllerLink) as ControllerLinkComponent | undefined;
+  const husbandry = getComponent(state, animalEntityId, ComponentType.Husbandry) as HusbandryComponent | undefined;
+  const pastureId = link?.assignedZoneId ?? husbandry?.pastureId;
+  const pasture = pastureId !== undefined ? state.colonyState?.pastures[pastureId] : undefined;
+
+  let candidateIds: ReadonlyArray<EntityId>;
+  if (pasture && pasture.areaId === state.currentAreaId) {
+    candidateIds = pasture.assignedEntityIds.filter((id) => id !== animalEntityId && state.entities.includes(id));
+  } else if (pos) {
+    const posZ = pos.z ?? 0;
+    candidateIds = state.entities.filter((id) => {
+      if (id === animalEntityId) return false;
+      const otherPos = getComponent(state, id, ComponentType.Position) as PositionComponent | undefined;
+      if (!otherPos || (otherPos.z ?? 0) !== posZ) return false;
+      return Math.max(Math.abs(otherPos.x - pos.x), Math.abs(otherPos.y - pos.y)) <= DEFAULT_MANUAL_BREED_SEARCH_RADIUS;
+    });
+  } else {
+    return undefined;
+  }
+
+  let bestMateId: EntityId | undefined;
+  let bestDist = Infinity;
+
+  for (const candId of candidateIds) {
+    if (!isCompatiblePasturePair(state, animalEntityId, candId)) continue;
+    const candPos = getComponent(state, candId, ComponentType.Position) as PositionComponent | undefined;
+    const dist =
+      pos && candPos ? Math.max(Math.abs(candPos.x - pos.x), Math.abs(candPos.y - pos.y)) : Number.MAX_SAFE_INTEGER;
+    if (dist < bestDist || (dist === bestDist && (bestMateId === undefined || candId < bestMateId))) {
+      bestDist = dist;
+      bestMateId = candId;
+    }
+  }
+
+  return bestMateId;
+}
+
+/**
+ * Projects contextually valid husbandry verbs (`feed`, `milk`, `shear`, `collect_egg`, `breed`,
+ * custom `husbandryProfile.yields`, and declarative `campaign.husbandryVerbs`) for a living livestock
+ * Actor so the UI action menu (`getValidVerbsForTarget`) exposes care/harvest/breeding options cleanly.
  */
 export function getValidHusbandryVerbsForEntity(
   state: Readonly<GameState>,
@@ -396,6 +544,10 @@ export function getValidHusbandryVerbsForEntity(
     }
   }
 
+  if (findCompatiblePastureMate(state, animalEntityId) !== undefined) {
+    verbs.push('breed');
+  }
+
   for (const verbDef of Object.values(state.campaign.husbandryVerbs ?? {})) {
     if (verbs.includes(verbDef.id)) continue;
     if (isCustomHusbandryVerbApplicable(state, actorId, animalEntityId, husbandry, profile, verbDef, toolEntityId)) {
@@ -407,7 +559,7 @@ export function getValidHusbandryVerbsForEntity(
 }
 
 /**
- * Executes a manual or autonomous rancher husbandry verb (`feed`, `milk`, `shear`, `collect_egg`,
+ * Executes a manual or autonomous rancher husbandry verb (`feed`, `milk`, `shear`, `collect_egg`, `breed`,
  * custom `husbandryProfile.yields`, or declarative `campaign.husbandryVerbs`) against a live livestock Actor (`Rule #18`).
  */
 export function executeHusbandryVerb(
@@ -415,7 +567,8 @@ export function executeHusbandryVerb(
   actorId: EntityId,
   verb: HusbandryVerb,
   animalEntityId: EntityId,
-  toolEntityId?: EntityId
+  toolEntityId?: EntityId,
+  partnerEntityId?: EntityId
 ): HusbandryVerbResult {
   if (getComponent(state, animalEntityId, ComponentType.Death) !== undefined) {
     return { state, success: false, producedItemIds: [] };
@@ -428,6 +581,45 @@ export function executeHusbandryVerb(
 
   const pos = getComponent(state, animalEntityId, ComponentType.Position) as PositionComponent | undefined;
   const turn = state.globalTurn ?? 0;
+
+  if (verb === 'breed') {
+    const mateId = findCompatiblePastureMate(state, animalEntityId, partnerEntityId);
+    if (mateId === undefined) {
+      return {
+        state: addMessage(
+          state,
+          'No compatible breeding mate available in pasture or nearby.',
+          MessageLogCategory.System
+        ),
+        success: false,
+        producedItemIds: []
+      };
+    }
+
+    const reproRes: ReproductionAttemptResult = resolveReproductionAttempt(state, animalEntityId, mateId);
+    if (!reproRes.conceived) {
+      const reason = reproRes.blockedReason ?? 'The breeding pairing did not result in conception.';
+      return {
+        state: addMessage(reproRes.state, reason, MessageLogCategory.System),
+        success: false,
+        producedItemIds: []
+      };
+    }
+
+    let nextState = reproRes.state;
+    if (pos) {
+      nextState = completeDesignationAt(nextState, state.currentAreaId, pos.x, pos.y, pos.z ?? 0);
+    }
+    nextState = processQuestEvent(nextState, 'work_shift', 'farmhand', 1);
+    const nameA = resolveEntityDisplayName(nextState, animalEntityId, 'Livestock');
+    const nameB = resolveEntityDisplayName(nextState, mateId, 'Mate');
+    nextState = addMessage(
+      nextState,
+      `Arranged breeding between ${nameA} and ${nameB} succeeded.`,
+      MessageLogCategory.System
+    );
+    return { state: nextState, success: true, producedItemIds: [] };
+  }
 
   if (verb === 'feed' || state.campaign.husbandryVerbs?.[verb]?.effectHandler === 'feed') {
     let feedRes = tryConsumeFeedFromActorInventory(state, actorId, profile.feedTags, toolEntityId);
@@ -581,9 +773,11 @@ export function applyPastureHusbandryCatchUp(
   let animalsUpdated = 0;
   let surplusTreasuryUnits = 0;
 
-  // 1. Update pasture forage regeneration vs grazing load (ignoring dead/missing animals)
+  // 1. Update pasture forage regeneration vs grazing load (snapshot prior lastUpdatedTurn for Step 3 legacy fallback)
+  const priorLastUpdatedTurnByPasture = new Map<string, number>();
   for (const [pastureId, pasture] of Object.entries(colony.pastures)) {
     if (pasture.areaId !== areaId) continue;
+    priorLastUpdatedTurnByPasture.set(pastureId, pasture.lastUpdatedTurn);
     const deltaTurns = currentTurn - pasture.lastUpdatedTurn;
     if (deltaTurns <= 0) continue;
     const deltaDays = deltaTurns / turnsPerDay;
@@ -708,6 +902,90 @@ export function applyPastureHusbandryCatchUp(
       lastUpdatedTurn: currentTurn
     });
     animalsUpdated += 1;
+  }
+
+  // 3. Bounded, idempotent, carrying-capacity-capped autonomous pasture breeding catch-up
+  const fertilityMode = nextState.campaign?.rules?.lifeSim?.fertilityMode ?? 'biological_simulation';
+  const currentDay = readWorldClock(nextState).day;
+  const pasturesAfterFeed = nextState.colonyState?.pastures ?? {};
+  let breedingPasturePatches: Record<string, PastureZone> | undefined;
+
+  for (const [pastureId, pasture] of Object.entries(pasturesAfterFeed)) {
+    if (pasture.areaId !== areaId) continue;
+    const priorTurn = priorLastUpdatedTurnByPasture.get(pastureId) ?? pasture.lastUpdatedTurn;
+    const fallbackDay = readWorldClock({ ...nextState, globalTurn: priorTurn }).day;
+    const lastBreedingDay = pasture.lastBreedingAttemptDay ?? fallbackDay;
+    const daysElapsed = currentDay - lastBreedingDay;
+    if (daysElapsed < DEFAULT_PASTURE_BREEDING_INTERVAL_DAYS) continue;
+
+    if (fertilityMode === 'biological_simulation') {
+      const livingAssigned = pasture.assignedEntityIds.filter(
+        (id) =>
+          nextState.entities.includes(id) &&
+          getComponent(nextState, id, ComponentType.Death) === undefined &&
+          ((getComponent(nextState, id, ComponentType.Fighter) as FighterComponent | undefined)?.hp ?? 1) > 0
+      );
+      let pendingGestations = livingAssigned.filter((id) => {
+        const lc = getComponent(nextState, id, ComponentType.LifeCycle) as LifeCycleComponent | undefined;
+        return lc?.gestation !== undefined;
+      }).length;
+
+      const maxPasses = Math.min(daysElapsed, MAX_PASTURE_CATCHUP_BREEDING_PASSES);
+      for (let pass = 0; pass < maxPasses; pass++) {
+        if (livingAssigned.length + pendingGestations >= pasture.carryingCapacity) break;
+
+        let attemptedInPass = false;
+        const usedInPass = new Set<EntityId>();
+        for (let i = 0; i < livingAssigned.length; i++) {
+          if (livingAssigned.length + pendingGestations >= pasture.carryingCapacity) break;
+          const animalA = livingAssigned[i]!;
+          if (usedInPass.has(animalA)) continue;
+          const husbA = getComponent(nextState, animalA, ComponentType.Husbandry) as HusbandryComponent | undefined;
+          if (husbA && !husbA.isFed) continue;
+          if (!isActorEligibleForPastureBreeding(nextState, animalA)) continue;
+
+          for (let j = i + 1; j < livingAssigned.length; j++) {
+            const animalB = livingAssigned[j]!;
+            if (usedInPass.has(animalB)) continue;
+            const husbB = getComponent(nextState, animalB, ComponentType.Husbandry) as HusbandryComponent | undefined;
+            if (husbB && !husbB.isFed) continue;
+            if (!isCompatiblePasturePair(nextState, animalA, animalB)) continue;
+
+            attemptedInPass = true;
+            const reproRes = resolveReproductionAttempt(nextState, animalA, animalB);
+            if (reproRes.conceived) {
+              nextState = reproRes.state;
+              usedInPass.add(animalA);
+              usedInPass.add(animalB);
+              const conceivedCount =
+                reproRes.carrierEntityIds !== undefined && reproRes.carrierEntityIds.length > 0
+                  ? reproRes.carrierEntityIds.length
+                  : 1;
+              pendingGestations += conceivedCount;
+              break;
+            }
+          }
+        }
+        if (!attemptedInPass) break;
+      }
+    }
+
+    const latestPasture = nextState.colonyState?.pastures[pastureId] ?? pasture;
+    if (!breedingPasturePatches) breedingPasturePatches = { ...(nextState.colonyState?.pastures ?? {}) };
+    breedingPasturePatches[pastureId] = {
+      ...latestPasture,
+      lastBreedingAttemptDay: currentDay
+    };
+  }
+
+  if (breedingPasturePatches) {
+    nextState = {
+      ...nextState,
+      colonyState: {
+        ...ensureColonyState(nextState),
+        pastures: breedingPasturePatches
+      }
+    };
   }
 
   if (surplusTreasuryUnits > 0) {

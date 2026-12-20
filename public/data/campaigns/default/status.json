@@ -123,5 +123,89 @@
     "statModifiers": {
       "speed": -50
     }
+  },
+  "chimeric_blessing": {
+    "id": "chimeric_blessing",
+    "name": "Chimeric Blessing",
+    "description": "Attunes beasts to cross-species hybridization, weaving both parental bloodlines into blended offspring.",
+    "color": "#a855f7",
+    "detrimental": false,
+    "speciesCompatibilityOverrides": [
+      {
+        "id": "chimeric_porcine_bovine",
+        "provenance": "homebrew",
+        "speciesA": "bovine",
+        "speciesB": "porcine",
+        "compatible": true,
+        "baseConceptionChance": 0.6,
+        "birthMode": "live",
+        "gestationDays": 45,
+        "priority": 100,
+        "bypassOntologyGate": false,
+        "genderMatrix": [
+          {
+            "id": "female_male",
+            "gendersA": ["female"],
+            "gendersB": ["male"],
+            "carrierSlot": "A"
+          }
+        ],
+        "outcomes": [
+          {
+            "id": "porcine_bovine_hybrid",
+            "weight": 100,
+            "synthesisMode": "blend_parents",
+            "blendConfig": {
+              "creatureTypeOverride": "magical_beast",
+              "nameFormat": "hyphenated",
+              "inheritNaturalWeapons": true,
+              "inheritYields": true,
+              "inheritSpeciesTags": true
+            },
+            "appliedTemplateIds": [],
+            "grantedTags": []
+          }
+        ]
+      }
+    ]
+  },
+  "minotaur_curse": {
+    "id": "minotaur_curse",
+    "name": "Curse of the Labyrinth",
+    "description": "An ancient labyrinthine hex that warps incompatible mortal-and-bovine unions into horned minotaur progeny.",
+    "color": "#dc2626",
+    "detrimental": true,
+    "speciesCompatibilityOverrides": [
+      {
+        "id": "labyrinth_human_bovine",
+        "provenance": "homebrew",
+        "speciesA": "human",
+        "speciesB": "bovine",
+        "compatible": true,
+        "baseConceptionChance": 0.35,
+        "birthMode": "live",
+        "gestationDays": 90,
+        "priority": 120,
+        "bypassOntologyGate": true,
+        "genderMatrix": [
+          {
+            "id": "female_male",
+            "gendersA": ["female"],
+            "gendersB": ["male"],
+            "carrierSlot": "A"
+          }
+        ],
+        "outcomes": [
+          {
+            "id": "cursed_minotaur_birth",
+            "weight": 100,
+            "raceId": "minotaur",
+            "stageTableId": "human",
+            "appliedTemplateIds": [],
+            "grantedTags": []
+          }
+        ]
+      }
+    ]
   }
 }

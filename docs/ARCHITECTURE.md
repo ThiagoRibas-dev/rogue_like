@@ -1629,6 +1629,21 @@ Per `AGENTS.md` Rule 21 (Zero Content-ID or Bespoke-Property Branching) and [`do
 
 ---
 
+### 9.61 Emergent Reproduction Overrides, Hybrid Synthesis, Pasture AI & Genealogy Graph (Task 222.6)
+
+1. **Layered `PropertyOverlayComponent` SPOC (`src/core/ecs/property_overlay.ts`, `wild_shape.ts`, `shapeshift.ts`, `ecs_lifecycle.ts`)**:
+   - Upgrades `PropertyOverlayComponent` with a canonical `layers: PropertyOverlayLayer[]` stack composed by `upsertPropertyOverlayLayer` / `removePropertyOverlayLayersBySource` / `tickEntityPropertyOverlayLayers`, ensuring temporary shapeshift overlays (`wild_shape:*`, `shapeshift:*`) stack above and expire independently of permanent biological layers (`lifecycle:hybrid_blend`) without mutating base entity data.
+2. **Layer-3 Runtime Compatibility Map Overrides (`reproduction.system.ts`, `exclusivity.ts`, `attitude_projection.ts`, `lifecycle_resolver.ts`)**:
+   - Extends `collectAllSpeciesCompatibilityRules` across Layer 1 (ruleset), Layer 2 (`campaign.speciesCompatibility`), and Layer 3 (`GameState.runtimeSpeciesCompatibilityRules` with `sourcePath`/`areaId`/`expiresAtTurn`, parent active `StatusEffects`, parent equipped `Items`, and optional `RulesetContract.resolveRuntimeSpeciesCompatibilityRules`), honoring `(priority, specificity)` precedence and `overridesRuleId`.
+   - Orders `resolveReproductionAttempt` to resolve species/tags and match Layer 1–3 compatibility rules before creature-ontology filtering so `bypassOntologyGate: true` permits mythic/magical crossbreeding while strictly preserving `fertilityMode === 'off'`, juvenile protection (`canReproduce: false`), and additive contraception (`fertility/virility <= 0`).
+3. **Race-Only Delivery & Dynamic Parent-Blending Offspring Synthesis (`gestation_egg.system.ts`, `lifecycle_resolver.ts`)**:
+   - Removes the hard `campaign.entities[templateId]` gate so `deliverDueGestation` and `hatchIncubatingEgg` deliver `raceId`-only outcomes (`minotaur`) via D&D 3.5e race hydration and `synthesisMode: 'blend_parents'` hybrids via synthetic Console actor shells (unioned `species:*` tags, `lifecycle:hybrid`, inherited `HusbandryComponent.customProfile` yields/feed tags) plus blended D&D 3.5e abilities, natural weapons, movement modes, senses, and permanent `PropertyOverlayLayer`.
+4. **Immutable Genealogy DAG & Pasture AI/Breeding (`genealogy.system.ts`, `pasture_navigation.ts`, `{wander,routine,follow}.behavior.ts`, `pasture.system.ts`, `save.ts`)**:
+   - Persists compact `GenealogyRecord` entries (`GameState.genealogy`) lazily registering Gen-0 founders across death, entity removal, and severed `SocialGraphComponent` bonds, with cycle-safe BFS queries (`getAncestors`, `getDescendants`, `getBloodRelatives`, `getBloodRelativeDetails`) and Save v5 round-trip safety (`computeSafeNextEntityId`).
+   - Keeps `assignedZoneId` livestock bounded inside `PastureZone.cells` (replacing `ROT.RNG` in `wander.behavior.ts` with deterministic `rng`), exempts pastured animals from companion `followBehavior`, auto-enrolls pasture newborns, and adds manual `'breed'` + bounded capacity-capped `applyPastureHusbandryCatchUp` autonomous breeding.
+
+---
+
 ## Cross-Reference Index
 
 | Topic | See Also |

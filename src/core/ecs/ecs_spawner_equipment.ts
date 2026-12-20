@@ -90,7 +90,9 @@ export function initializeActorEquipmentAndInventory(
     };
     nextState = addComponent(nextState, entityId, equipmentCmp);
   } else if (template.isActor) {
-    const archetypeKey = template.archetypeId ?? templateId;
+    const explicitRaceId =
+      typeof template.rulesetData?.['raceId'] === 'string' ? (template.rulesetData['raceId'] as string) : undefined;
+    const archetypeKey = template.archetypeId ?? explicitRaceId ?? templateId;
     const sysRaces = state.campaign.systemContent?.['races'] as
       Record<string, { anatomyBodyPlan?: AnatomyBodyPlan }> | undefined;
     const sysArchetypes = state.campaign.systemContent?.['archetypes'] as

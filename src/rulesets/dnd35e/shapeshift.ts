@@ -4,12 +4,13 @@
  * via PropertyOverlayComponent and TacticalDoctrineComponent stance groups.
  */
 
-import { addComponent, getComponent, removeComponent } from '../../core/ecs/ecs_core.ts';
+import { addComponent, getComponent } from '../../core/ecs/ecs_core.ts';
+import { removePropertyOverlayLayersBySource, upsertPropertyOverlayLayer } from '../../core/ecs/property_overlay.ts';
 import { addMessage, MessageLogCategory } from '../../systems/message.system.ts';
 import { toggleConsoleStanceGroup } from '../../systems/stance.system.ts';
 import {
   ComponentType,
-  type PropertyOverlayComponent,
+  type PropertyOverlayLayer,
   type TacticalDoctrineComponent
 } from '../../types/components.types.ts';
 import { EngineMode, type EntityId, type GameState } from '../../types/game-state.types.ts';
@@ -113,11 +114,11 @@ export function isDruidShapeshiftEligible(
   return druidLevel >= (match.ability.minClassLevel ?? 1);
 }
 
-function buildShapeshiftOverlayFromDescriptor(
+function buildShapeshiftLayerFromDescriptor(
   formKey: string,
   abilityId: string,
   formOverlay: DnD35FormOverlayDescriptor
-): PropertyOverlayComponent {
+): PropertyOverlayLayer {
   const statModifiers: StatModifier[] = formOverlay.modifiers.map((m) => ({
     targetStat: m.target as StatModifier['targetStat'],
     value: m.value,
@@ -130,7 +131,7 @@ function buildShapeshiftOverlayFromDescriptor(
   }));
 
   return {
-    type: ComponentType.PropertyOverlay,
+    layerId: SHAPESHIFT_OVERLAY_SOURCE,
     source: SHAPESHIFT_OVERLAY_SOURCE,
     priority: SHAPESHIFT_OVERLAY_PRIORITY,
     ...(formOverlay.sizeCategory !== undefined ? { sizeCategoryOverride: formOverlay.sizeCategory } : {}),
@@ -222,17 +223,12 @@ export function executeDruidShapeshift(
     });
   }
 
-  // Update or clear PropertyOverlayComponent
-  const existingOverlay = getComponent(nextState, actorId, ComponentType.PropertyOverlay) as
-    PropertyOverlayComponent | undefined;
-
+  // Update or clear Shapeshift layer inside PropertyOverlayComponent (preserving permanent layers)
   if (formKey === 'normal') {
-    if (existingOverlay && existingOverlay.source === SHAPESHIFT_OVERLAY_SOURCE) {
-      nextState = removeComponent(nextState, actorId, ComponentType.PropertyOverlay);
-    }
+    nextState = removePropertyOverlayLayersBySource(nextState, actorId, SHAPESHIFT_OVERLAY_SOURCE);
   } else if (ability?.formOverlay) {
-    const newOverlay = buildShapeshiftOverlayFromDescriptor(formKey, ability.abilityId, ability.formOverlay);
-    nextState = addComponent(nextState, actorId, newOverlay);
+    const newLayer = buildShapeshiftLayerFromDescriptor(formKey, ability.abilityId, ability.formOverlay);
+    nextState = upsertPropertyOverlayLayer(nextState, actorId, newLayer);
   }
   nextState = syncDnD35eActorSpatialFootprint(nextState, actorId);
 

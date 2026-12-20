@@ -157,3 +157,42 @@ export const DEFAULT_GENDER_CATALOG: Readonly<Record<string, GenderDefinition>> 
     reproductiveRoles: []
   }
 };
+
+/** Default numeric precedence for static Layer-1/Layer-2 `SpeciesCompatibilityRule` entries (`0`). */
+export const DEFAULT_STATIC_COMPATIBILITY_PRIORITY = 0;
+
+/** Default numeric precedence for Layer-3 runtime `SpeciesCompatibilityRule` overrides (`100`). */
+export const DEFAULT_RUNTIME_COMPATIBILITY_PRIORITY = 100;
+
+/** Prefix identifying permanent biological `PropertyOverlayLayer` sources preserved across alternate-form reversions. */
+export const LIFECYCLE_OVERLAY_SOURCE_PREFIX = 'lifecycle:' as const;
+
+/** Canonical `PropertyOverlayLayer.layerId` for permanent dynamic parent-blended offspring traits. */
+export const HYBRID_BLEND_OVERLAY_LAYER_ID = 'lifecycle:hybrid_blend' as const;
+
+/** Canonical `PropertyOverlayLayer.source` for permanent dynamic parent-blended offspring traits. */
+export const HYBRID_BLEND_OVERLAY_SOURCE = 'lifecycle:hybrid_blend' as const;
+
+/** Priority of permanent hybrid blend overlay layer (`20`, below temporary Wild Shape `100` / Shapeshift `120`). */
+export const HYBRID_BLEND_OVERLAY_PRIORITY = 20;
+
+/** Semantic tag marking dynamically synthesized cross-species hybrid offspring. */
+export const TAG_LIFECYCLE_HYBRID = 'lifecycle:hybrid' as const;
+
+/** Semantic tag prefix identifying persistent heritable bloodline markers (`bloodline:<id>`). */
+export const TAG_PREFIX_BLOODLINE = 'bloodline:' as const;
+
+/** Semantic tag prefix identifying persistent ancestral heritage markers (`heritage:<id>`). */
+export const TAG_PREFIX_HERITAGE = 'heritage:' as const;
+
+/** Maximum number of deduplicated natural weapons inherited on a dynamically blended hybrid offspring (`4`). */
+export const MAX_HYBRID_NATURAL_WEAPONS = 4;
+
+/** Default minimum interval in calendar days between autonomous pasture catch-up breeding passes (`1`). */
+export const DEFAULT_PASTURE_BREEDING_INTERVAL_DAYS = 1;
+
+/** Hard upper bound on autonomous breeding passes evaluated per pasture during a multi-day catch-up jump (`3`). */
+export const MAX_PASTURE_CATCHUP_BREEDING_PASSES = 3;
+
+/** Default Chebyshev search radius (tiles) when looking up a nearby mate for unassigned `'breed'` verb invocations (`3`). */
+export const DEFAULT_MANUAL_BREED_SEARCH_RADIUS = 3;

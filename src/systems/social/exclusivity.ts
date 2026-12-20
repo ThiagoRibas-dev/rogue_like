@@ -375,13 +375,15 @@ export function isBeastOrNonVerbalCreature(state: Readonly<GameState>, entityId:
  * @param initiatorId Initiating actor EntityId.
  * @param targetId Target actor EntityId.
  * @param category Eligibility category (`'general' | 'romance' | 'intimacy' | 'reproduction' | 'taming'`).
+ * @param options Optional ontology bypass options for authorized Layer-3 reproduction rules.
  * @returns Structured `InterpersonalEligibilityResult`.
  */
 export function evaluateBaselineInterpersonalEligibility(
   state: Readonly<GameState>,
   initiatorId: EntityId,
   targetId: EntityId,
-  category: InterpersonalEligibilityCategory
+  category: InterpersonalEligibilityCategory,
+  options?: Readonly<{ readonly bypassOntologyGate?: boolean | undefined }>
 ): InterpersonalEligibilityResult {
   if (initiatorId === targetId) {
     return { allowed: false, reason: 'Cannot target self.' };
@@ -404,7 +406,7 @@ export function evaluateBaselineInterpersonalEligibility(
   if (category === 'intimacy' && lifeSim?.intimacyMode === 'off') {
     return { allowed: false, reason: 'Intimacy interactions are disabled in campaign rules.' };
   }
-  if (category === 'reproduction' && (lifeSim?.intimacyMode === 'off' || lifeSim?.fertilityMode === 'off')) {
+  if (category === 'reproduction' && lifeSim?.fertilityMode === 'off') {
     return { allowed: false, reason: 'Reproduction interactions are disabled in campaign rules.' };
   }
 
@@ -417,13 +419,15 @@ export function evaluateBaselineInterpersonalEligibility(
     return { allowed: true };
   }
 
+  const bypassOntology = category === 'reproduction' && options?.bypassOntologyGate === true;
   const initiatorTags = (getComponent(state, initiatorId, ComponentType.Tags) as TagsComponent | undefined)?.tags ?? [];
   const targetTags = (getComponent(state, targetId, ComponentType.Tags) as TagsComponent | undefined)?.tags ?? [];
   if (
-    targetTags.includes('trait:mindless') ||
-    targetTags.includes('mindless') ||
-    initiatorTags.includes('trait:mindless') ||
-    initiatorTags.includes('mindless')
+    !bypassOntology &&
+    (targetTags.includes('trait:mindless') ||
+      targetTags.includes('mindless') ||
+      initiatorTags.includes('trait:mindless') ||
+      initiatorTags.includes('mindless'))
   ) {
     return { allowed: false, reason: 'Mindless creatures cannot engage in interpersonal relationships.' };
   }
@@ -433,13 +437,14 @@ export function evaluateBaselineInterpersonalEligibility(
       return { allowed: false, reason: 'Juvenile actors are not eligible for romance, intimacy, or reproduction.' };
     }
     if (category === 'reproduction') {
-      if (initiatorIsBeast !== targetIsBeast) {
+      if (!bypassOntology && initiatorIsBeast !== targetIsBeast) {
         return {
           allowed: false,
           reason: 'Sentient actors and non-sentient beasts cannot biologically reproduce together.'
         };
       }
       if (
+        !bypassOntology &&
         lifeSim?.fertilityMode !== 'narrative_only' &&
         (targetTags.some((t) => NON_REPRODUCTIVE_TAGS.has(t.toLowerCase())) ||
           initiatorTags.some((t) => NON_REPRODUCTIVE_TAGS.has(t.toLowerCase())))
@@ -462,19 +467,21 @@ export function evaluateBaselineInterpersonalEligibility(
  * @param initiatorId Initiating actor EntityId.
  * @param targetId Target actor EntityId.
  * @param category Eligibility category (`'general' | 'romance' | 'intimacy' | 'reproduction' | 'taming'`).
+ * @param options Optional ontology bypass options for authorized Layer-3 reproduction rules.
  * @returns Structured `InterpersonalEligibilityResult`.
  */
 export function evaluateActorInterpersonalEligibility(
   state: Readonly<GameState>,
   initiatorId: EntityId,
   targetId: EntityId,
-  category: InterpersonalEligibilityCategory
+  category: InterpersonalEligibilityCategory,
+  options?: Readonly<{ readonly bypassOntologyGate?: boolean | undefined }>
 ): InterpersonalEligibilityResult {
   const ruleset = getActiveRuleset(state as GameState);
   if (ruleset.evaluateInterpersonalEligibility) {
-    return ruleset.evaluateInterpersonalEligibility(state, initiatorId, targetId, category);
+    return ruleset.evaluateInterpersonalEligibility(state, initiatorId, targetId, category, options);
   }
-  return evaluateBaselineInterpersonalEligibility(state, initiatorId, targetId, category);
+  return evaluateBaselineInterpersonalEligibility(state, initiatorId, targetId, category, options);
 }
 
 function resolveEffectiveBondExclusivityScope(

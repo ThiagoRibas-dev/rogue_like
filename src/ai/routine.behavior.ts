@@ -36,6 +36,11 @@ import { IntentType } from '../types/intents/intent.enum.ts';
 import type { Intent } from '../types/intents/intent.union.ts';
 import { findEdibleInventoryItemId, selectAndReserveLaborAction } from './labor.behavior.ts';
 import { computeHpaStepForActor } from './pathfinding_hpa.ts';
+import {
+  isCoordInPasture,
+  resolveAssignedPastureForActor,
+  selectPastureBoundedWanderIntent
+} from './pasture_navigation.ts';
 import { wanderBehavior } from './wander.behavior.ts';
 
 function chebDist2D(a: Readonly<{ x: number; y: number }>, b: Readonly<{ x: number; y: number }>): number {
@@ -134,7 +139,16 @@ export function selectRoutineActionWithState(
   let nextState = bindActorSchedulePlaces(state, entityId);
   const schedule = getComponent(nextState, entityId, ComponentType.Schedule) as ScheduleComponent | undefined;
   const pos = getComponent(nextState, entityId, ComponentType.Position) as PositionComponent | undefined;
-  if (!schedule || !pos) {
+  if (!pos) {
+    return { state: nextState, intent: null };
+  }
+
+  const assignedPasture = resolveAssignedPastureForActor(nextState, entityId);
+  if (assignedPasture && !isCoordInPasture(pos, assignedPasture)) {
+    return { state: nextState, intent: selectPastureBoundedWanderIntent(nextState, entityId) };
+  }
+
+  if (!schedule) {
     return { state: nextState, intent: null };
   }
 
@@ -255,6 +269,9 @@ export function selectRoutineActionWithState(
     }
 
     case ScheduleActivityKind.Patrol: {
+      if (assignedPasture) {
+        return { state: nextState, intent: selectPastureBoundedWanderIntent(nextState, entityId) };
+      }
       const routeTag = block.placeTag ?? PLACE_TAG_PATROL_ROUTE;
       const waypoints = getAreaPlaceAnchors(nextState, nextState.currentAreaId, routeTag);
       if (waypoints.length > 0) {
@@ -293,6 +310,9 @@ export function selectRoutineActionWithState(
 
     case ScheduleActivityKind.Socialize:
     case ScheduleActivityKind.Leisure: {
+      if (assignedPasture) {
+        return { state: nextState, intent: selectPastureBoundedWanderIntent(nextState, entityId) };
+      }
       const socialAnchor = resolveScheduleTargetAnchor(nextState, entityId, block, [PLACE_TAG_TAVERN]);
       if (socialAnchor) {
         const fromZ = pos.z ?? 0;
@@ -319,6 +339,9 @@ export function selectRoutineActionWithState(
     }
 
     default: {
+      if (assignedPasture) {
+        return { state: nextState, intent: selectPastureBoundedWanderIntent(nextState, entityId) };
+      }
       const customAnchor = resolveScheduleTargetAnchor(nextState, entityId, block);
       if (customAnchor) {
         const nav = navigateTowardAnchor(nextState, entityId, pos, customAnchor, true);

@@ -838,6 +838,10 @@
     "bg": "transparent",
     "isActor": true,
     "speed": 80,
+    "ai": {
+      "profileId": "pasture_grazer",
+      "wanders": true
+    },
     "fighter": {
       "maxHp": 18,
       "attack": 2,
@@ -881,6 +885,10 @@
     "bg": "transparent",
     "isActor": true,
     "speed": 85,
+    "ai": {
+      "profileId": "pasture_grazer",
+      "wanders": true
+    },
     "fighter": {
       "maxHp": 12,
       "attack": 1,
@@ -923,6 +931,10 @@
     "bg": "transparent",
     "isActor": true,
     "speed": 95,
+    "ai": {
+      "profileId": "pasture_grazer",
+      "wanders": true
+    },
     "fighter": {
       "maxHp": 6,
       "attack": 1,
@@ -966,6 +978,10 @@
     "bg": "transparent",
     "isActor": true,
     "speed": 90,
+    "ai": {
+      "profileId": "pasture_grazer",
+      "wanders": true
+    },
     "fighter": {
       "maxHp": 10,
       "attack": 2,
@@ -1009,6 +1025,10 @@
     "bg": "transparent",
     "isActor": true,
     "speed": 85,
+    "ai": {
+      "profileId": "pasture_grazer",
+      "wanders": true
+    },
     "fighter": {
       "maxHp": 11,
       "attack": 1,
@@ -1042,6 +1062,10 @@
     "bg": "transparent",
     "isActor": true,
     "speed": 120,
+    "ai": {
+      "profileId": "pasture_grazer",
+      "wanders": true
+    },
     "fighter": {
       "maxHp": 19,
       "attack": 3,
@@ -1115,6 +1139,82 @@
       "juvenileDomesticationThreshold": 50,
       "careNeedIds": ["satiation", "shelter"],
       "defaultRoleOnTame": "companion"
+    }
+  },
+  "homestead_bull": {
+    "spriteId": "actor_shopkeep",
+    "id": "homestead_bull",
+    "name": "Homestead Bull",
+    "glyph": "B",
+    "fg": "#d97706",
+    "bg": "transparent",
+    "isActor": true,
+    "speed": 80,
+    "ai": {
+      "profileId": "pasture_grazer",
+      "wanders": true
+    },
+    "fighter": {
+      "maxHp": 24,
+      "attack": 4,
+      "defense": 2
+    },
+    "faction": "town",
+    "attitude": "friendly",
+    "tags": ["actor", "creature:animal", "livestock", "species:bovine"],
+    "rulesetData": {
+      "raceId": "cow"
+    },
+    "lifeCycle": {
+      "stageTableId": "bovine",
+      "initialStageId": "adult",
+      "genderId": "male",
+      "speciesTag": "species:bovine"
+    },
+    "husbandryProfile": {
+      "speciesTag": "species:bovine",
+      "feedTags": ["feed:livestock", "grain"],
+      "feedIntervalTurns": 300,
+      "forageConsumptionPerDay": 9,
+      "yields": []
+    }
+  },
+  "farm_boar": {
+    "spriteId": "actor_shopkeep",
+    "id": "farm_boar",
+    "name": "Farm Boar",
+    "glyph": "p",
+    "fg": "#f472b6",
+    "bg": "transparent",
+    "isActor": true,
+    "speed": 85,
+    "ai": {
+      "profileId": "pasture_grazer",
+      "wanders": true
+    },
+    "fighter": {
+      "maxHp": 14,
+      "attack": 2,
+      "defense": 1
+    },
+    "faction": "town",
+    "attitude": "friendly",
+    "tags": ["actor", "creature:animal", "livestock", "species:porcine"],
+    "rulesetData": {
+      "raceId": "pig"
+    },
+    "lifeCycle": {
+      "stageTableId": "porcine",
+      "initialStageId": "adult",
+      "genderId": "male",
+      "speciesTag": "species:porcine"
+    },
+    "husbandryProfile": {
+      "speciesTag": "species:porcine",
+      "feedTags": ["feed:livestock", "grain", "food"],
+      "feedIntervalTurns": 260,
+      "forageConsumptionPerDay": 5,
+      "yields": []
     }
   }
 }

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { zColor, zRef, zTagArray } from '../editor_metadata.types.ts';
+import { SpeciesCompatibilityRuleSchema } from '../lifecycle.types.ts';
 import { ContentSourceOriginSchema, ResourcePoolSpecSchema } from './meta.ts';
 import { FactionRelationEnum } from './world.ts';
 
@@ -109,6 +110,7 @@ export const ItemDefinitionSchema = z.object({
   vitalityModifiers: VitalityModifiersSchema.optional(),
   handsRequired: z.number().int().nonnegative().optional(),
   resourcePools: z.array(ResourcePoolSpecSchema).optional(),
+  speciesCompatibilityOverrides: z.array(SpeciesCompatibilityRuleSchema).optional(),
   freshnessTurns: z.number().int().positive().optional(),
   spoiled: z.boolean().optional(),
   consumable: z

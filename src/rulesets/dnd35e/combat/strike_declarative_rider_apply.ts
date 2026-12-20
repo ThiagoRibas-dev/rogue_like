@@ -1,6 +1,6 @@
-import { getComponent, removeComponent } from '../../../core/ecs/ecs_core.ts';
+import { removeAlternateFormPropertyOverlayLayers } from '../../../core/ecs/property_overlay.ts';
 import { applyStatusEffect } from '../../../systems/status-effect.system.ts';
-import { ComponentType, type DamageInstance, type InteractionChain } from '../../../types/components.types.ts';
+import type { DamageInstance, InteractionChain } from '../../../types/components.types.ts';
 import type { EntityId, GameState } from '../../../types/game-state.types.ts';
 import type { DnD35EntityDAGResult } from '../cartridge/dnd35e_dag_adapter.ts';
 import { getDnD35EntityData, setDnD35EntityData } from '../srd_registry.ts';
@@ -116,9 +116,9 @@ export function applyDeclarativeWeaponStrikeRidersOnHit(params: {
   }
 
   if (riderEval.clearAlternateFormStatuses) {
-    const existingOverlay = getComponent(runningState, defenderId, ComponentType.PropertyOverlay);
-    if (existingOverlay !== undefined) {
-      runningState = removeComponent(runningState, defenderId, ComponentType.PropertyOverlay);
+    const revertRes = removeAlternateFormPropertyOverlayLayers(runningState, defenderId);
+    if (revertRes.removedAny) {
+      runningState = revertRes.state;
       riderText += ' [REVERTED FORM]';
     }
   }

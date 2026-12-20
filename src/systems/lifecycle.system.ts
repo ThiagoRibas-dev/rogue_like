@@ -28,6 +28,7 @@ import { syncAnchoredFieldsForEntity } from './field.system.ts';
 import { processNaturalHealingAndBleedTick } from './healing.system.ts';
 import { createInteractionChain } from './interaction_provenance.system.ts';
 import { processLedgerSystem } from './ledger.system.ts';
+import { pruneExpiredRuntimeSpeciesCompatibilityRules } from './lifecycle/reproduction.system.ts';
 import { processActorLightEmittersTick } from './light_emitter.system.ts';
 import { addMessage, MessageLogCategory } from './message.system.ts';
 import { tickAIAlertnessDecay } from './sound.system.ts';
@@ -136,6 +137,7 @@ export function runActorTurnStart(state: GameState, entityId: EntityId): GameSta
   // If this is the Player's turn start, advance the world clock & macro cadences by 1 world turn (TB + RTwP)
   if (isPlayerEntity(nextState, entityId)) {
     nextState = tickControllerLinksAndOverlays(nextState);
+    nextState = pruneExpiredRuntimeSpeciesCompatibilityRules(nextState);
     nextState = processCrossingsTick(nextState);
     nextState = tickCorpseDecay(nextState);
     nextState = processTier2LocalCadence(nextState, true);

@@ -100,6 +100,7 @@ import {
   resolveDnD35eDemographicProfile,
   resolveDnD35eLifeStageTable,
   resolveDnD35eReproductionParams,
+  resolveDnD35eRuntimeSpeciesCompatibilityRules,
   resolveDnD35eSettlementCategory,
   resolveDnD35eSpeciesCompatibilityRules,
   resolveDnD35eTamingCheck
@@ -510,6 +511,7 @@ export const dnd35eRulesetContract: RulesetContract = {
   resolveCommandAuthorityProfile: resolveDnD35eCommandAuthorityProfile,
   resolveLifeStageTable: resolveDnD35eLifeStageTable,
   resolveSpeciesCompatibilityRules: resolveDnD35eSpeciesCompatibilityRules,
+  resolveRuntimeSpeciesCompatibilityRules: resolveDnD35eRuntimeSpeciesCompatibilityRules,
   resolveSettlementCategory: resolveDnD35eSettlementCategory,
   resolveAllSettlementCategories: resolveDnD35eAllSettlementCategories,
   resolveActorSettlementEconomyModifiers: resolveDnD35eActorSettlementEconomyModifiers,

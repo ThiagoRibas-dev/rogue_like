@@ -9854,5 +9854,65 @@
       "Never advance world time before validating negative currency affordability.",
       "Never hardcode D&D skill IDs or DC ladders inside src/systems/downtime_activity.system.ts."
     ]
+  },
+  "src/core/ecs/property_overlay.ts": {
+    "domain": "Core Console: ECS, Loop, RNG & Loader",
+    "tier": "tier1_console",
+    "responsibility": "Canonical Tier 1 Console SPOC for layered, priority-sorted PropertyOverlayLayer extraction, composition, sourcePrefix revocation, and selective timed-layer expiration preserving permanent layers (e.g. hybrid blends).",
+    "canonicalEntryPoints": [
+      "extractPropertyOverlayLayers",
+      "composePropertyOverlayComponent",
+      "upsertPropertyOverlayLayer",
+      "removePropertyOverlayLayersBySource",
+      "hasPropertyOverlaySource",
+      "tickEntityPropertyOverlayLayers"
+    ],
+    "ownershipBoundary": {
+      "includes": "Multi-layer PropertyOverlayComponent normalization, layer upsert/removal by sourcePrefix, and per-layer duration ticking.",
+      "excludes": "Ruleset-specific Wild Shape or Shapeshift eligibility, slot melding, or stat evaluation."
+    },
+    "antiPatterns": [
+      "Never overwrite the entire PropertyOverlayComponent directly when adding temporary shapeshift forms or permanent hybrid overlays; always compose via upsertPropertyOverlayLayer and remove via removePropertyOverlayLayersBySource."
+    ]
+  },
+  "src/systems/lifecycle/genealogy.system.ts": {
+    "domain": "Core Console: Gameplay Systems",
+    "tier": "tier1_console",
+    "responsibility": "Canonical Tier 1 Console SPOC for immutable, JSON-serializable biological GenealogyRecord persistence across death, area unloading, and severed social bonds, with cycle-safe BFS ancestor/descendant/bloodline queries.",
+    "canonicalEntryPoints": [
+      "extractActorBloodlineTags",
+      "ensureGenealogyFounder",
+      "recordGenealogyBirth",
+      "getGenealogyRecord",
+      "getAncestors",
+      "getDescendants",
+      "getBloodRelativeDetails",
+      "getBloodRelatives",
+      "collectGenealogyEntityIds"
+    ],
+    "ownershipBoundary": {
+      "includes": "Persistent biological lineage DAG storage, lazy Gen-0 founder registration, inherited bloodline/heritage tag propagation, and cycle-safe BFS pedigree traversal.",
+      "excludes": "Social feelings or household membership (owned by social_graph.system.ts and household.system.ts)."
+    },
+    "antiPatterns": [
+      "Never derive biological parentage from mutable SocialGraphComponent kin bonds or prune deceased founder genealogy records on save."
+    ]
+  },
+  "src/ai/pasture_navigation.ts": {
+    "domain": "Core Console: AI Behavior Trees & Tactics",
+    "tier": "tier1_console",
+    "responsibility": "PastureZone containment and return navigation for assigned livestock actors during AI wandering and routine evaluation.",
+    "canonicalEntryPoints": [
+      "resolveAssignedPastureForActor",
+      "isCoordInPasture",
+      "selectPastureBoundedWanderIntent"
+    ],
+    "ownershipBoundary": {
+      "includes": "Resolving ControllerLink.assignedZoneId / HusbandryComponent.pastureId PastureZone membership and selecting bounded pasture moves or 3D HPA* return steps.",
+      "excludes": "Pasture feeding, yield harvesting, or breeding simulation (owned by pasture.system.ts)."
+    },
+    "antiPatterns": [
+      "Never use ROT.RNG or unguarded wander steps for actors bound to a PastureZone."
+    ]
   }
 }

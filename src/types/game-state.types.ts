@@ -16,7 +16,7 @@ import type { ColonySimulationState } from './colony.types.ts';
 import type { MacroWorldState } from './macro_world.types.ts';
 import type { ChunkedWorldGrid, SerializedStreamingWorldState } from './world-chunk.types.ts';
 import type { AutomapNote } from './automap3d.types.ts';
-import type { HouseholdRecord } from './lifecycle.types.ts';
+import type { GenealogyRecord, HouseholdRecord, RuntimeSpeciesCompatibilityRuleEntry } from './lifecycle.types.ts';
 import type { ActiveCampaignEndingState, LegacyLineageEntry } from './ending.types.ts';
 
 /**
@@ -605,6 +605,10 @@ export interface GameState {
   readonly completedEndConditionIds?: ReadonlyArray<string> | undefined;
   /** Chronological snapshots of previous protagonist generations across heir successions (`M213`). */
   readonly lineageHistory?: ReadonlyArray<LegacyLineageEntry> | undefined;
+  /** Scoped, `sourcePath`-revocable Layer-3 runtime species compatibility rules (`Task 222.6`). */
+  readonly runtimeSpeciesCompatibilityRules?: ReadonlyArray<RuntimeSpeciesCompatibilityRuleEntry> | undefined;
+  /** Immutable biological parentage DAG persisting across death, unloading, and severed social bonds (`Task 222.6`). */
+  readonly genealogy?: Readonly<Record<string, GenealogyRecord>> | undefined;
 }
 
 /**
@@ -706,4 +710,6 @@ export interface SerializedGameState {
   readonly activeCampaignEnding?: ActiveCampaignEndingState | undefined;
   readonly completedEndConditionIds?: ReadonlyArray<string> | undefined;
   readonly lineageHistory?: ReadonlyArray<LegacyLineageEntry> | undefined;
+  readonly runtimeSpeciesCompatibilityRules?: ReadonlyArray<RuntimeSpeciesCompatibilityRuleEntry> | undefined;
+  readonly genealogy?: Readonly<Record<string, GenealogyRecord>> | undefined;
 }

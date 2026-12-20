@@ -6,8 +6,9 @@
  */
 
 import { CONSOLE_EFFECT_TAG } from '../../../constants/protocol_keys.constants.ts';
-import { addComponent, getComponent, removeComponent } from '../../../core/ecs/ecs_core.ts';
+import { addComponent, getComponent } from '../../../core/ecs/ecs_core.ts';
 import { resolveEntityDisplayName } from '../../../core/ecs/ecs_display.ts';
+import { removeAlternateFormPropertyOverlayLayers } from '../../../core/ecs/property_overlay.ts';
 import { addMessage, MessageLogCategory } from '../../../systems/message.system.ts';
 import { matchesEntityTagCondition } from '../../../systems/reaction.system.ts';
 import { applyStatusEffect } from '../../../systems/status-effect.system.ts';
@@ -16,8 +17,7 @@ import {
   type DamageComponent,
   type InteractionChain,
   type ItemComponent,
-  type ItemOverlayTriggerDescriptor,
-  type PropertyOverlayComponent
+  type ItemOverlayTriggerDescriptor
 } from '../../../types/components.types.ts';
 import type { EntityId, GameState } from '../../../types/game-state.types.ts';
 import { evaluateDnD35eEntityDAG } from '../cartridge/dnd35e_dag_adapter.ts';
@@ -203,10 +203,9 @@ export function resolveItemOverlayContactTriggers(
     }
 
     if (trig.revertsShapechanger) {
-      const propOverlay = getComponent(runningState, contactingEntityId, ComponentType.PropertyOverlay) as
-        PropertyOverlayComponent | undefined;
-      if (propOverlay) {
-        runningState = removeComponent(runningState, contactingEntityId, ComponentType.PropertyOverlay);
+      const revertRes = removeAlternateFormPropertyOverlayLayers(runningState, contactingEntityId);
+      if (revertRes.removedAny) {
+        runningState = revertRes.state;
         riderText += ' [Form Reverted]';
       }
     }

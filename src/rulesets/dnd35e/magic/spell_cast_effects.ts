@@ -6,6 +6,7 @@
 import { CONSOLE_EFFECT_TAG } from '../../../constants/protocol_keys.constants.ts';
 import { addComponent, getComponent, queryEntities, removeComponent } from '../../../core/ecs/ecs_core.ts';
 import { resolveEntityDisplayName } from '../../../core/ecs/ecs_display.ts';
+import { upsertPropertyOverlayLayer } from '../../../core/ecs/property_overlay.ts';
 import { addFloatingText } from '../../../systems/damage.system.ts';
 import { addMessage, MessageLogCategory } from '../../../systems/message.system.ts';
 import { isHostile } from '../../../utils/faction.ts';
@@ -25,7 +26,7 @@ import {
   type ItemOverlayTriggerDescriptor,
   type MovementModes,
   type PositionComponent,
-  type PropertyOverlayComponent,
+  type PropertyOverlayLayer,
   type StatusEffectsComponent
 } from '../../../types/components.types.ts';
 import type { EntityId, GameState, SubTargetRef } from '../../../types/game-state.types.ts';
@@ -1192,8 +1193,8 @@ function applySingleSpellUnit(
       };
       const isPermanent = spell.duration === 'instantaneous' || unit.overlayMode === 'baleful_polymorph';
       const durationTurns = Math.max(1, casterLevel) * (metamagic.extend ? 2 : 1);
-      const overlay: PropertyOverlayComponent = {
-        type: ComponentType.PropertyOverlay,
+      const overlayLayer: PropertyOverlayLayer = {
+        layerId: `spell:${unit.overlayMode}`,
         source: `spell:${spell.id}:${castId}`,
         priority: unit.overlayMode === 'shapechange' ? SHAPECHANGE_OVERLAY_PRIORITY : POLYMORPH_OVERLAY_PRIORITY,
         ...(!isPermanent ? { durationTurns } : {}),
@@ -1218,7 +1219,7 @@ function applySingleSpellUnit(
           unit.overlayMode === 'baleful_polymorph' ? 'baleful_polymorphed' : 'polymorphed'
         ]
       };
-      runningState = addComponent(runningState, targetId, overlay);
+      runningState = upsertPropertyOverlayLayer(runningState, targetId, overlayLayer);
       runningState = addFloatingText(runningState, targetId, chosen.name.toUpperCase(), '#a855f7');
       return addMessage(
         runningState,

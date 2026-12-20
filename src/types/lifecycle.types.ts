@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { zRef, zRefArray, zTagArray } from './editor_metadata.types.ts';
 import type { EntityId } from './game-state.types.ts';
+import type { HusbandryProfile } from './campaign/settlement.ts';
 
 /** Reproductive role hint attached to a configurable `GenderDefinition`. */
 export const GenderReproductiveRoleSchema = z.enum(['carrier', 'fertilizer', 'catalyst', 'self_fertile']);
@@ -144,19 +145,47 @@ export const LifeStageTableSchema = z.object({
 /** Inferred type for a species life-stage table. */
 export type LifeStageTable = z.infer<typeof LifeStageTableSchema>;
 
-/** Single weighted offspring template/race/hybrid outcome inside `SpeciesCompatibilityRule` or `GenderPairingMatrixEntry`. */
-export const OffspringOutcomeEntrySchema = z.object({
-  id: z.string().min(1),
-  weight: z.number().positive(),
-  templateId: zRef('entity', { inlineCreateTarget: 'entity' }).min(1),
-  raceId: z.string().min(1).optional(),
-  speciesTag: zRef('tag').min(1).optional(),
-  stageTableId: zRef('stageTable', { inlineCreateTarget: 'stageTable' }).min(1).optional(),
-  appliedTemplateIds: z.array(z.string().min(1)).default([]),
-  grantedTags: zTagArray().default([]),
-  /** Optional gender weight distribution overriding the offspring species' default `LifeStageTable.genderDistribution`. */
-  offspringGenderDistribution: z.array(WeightedGenderEntrySchema).optional()
+/** Synthesis strategy for resolving a born or hatched offspring actor (`'template'` vs `'blend_parents'`). */
+export const OffspringSynthesisModeSchema = z.enum(['template', 'blend_parents']);
+/** Inferred type for offspring synthesis strategy. */
+export type OffspringSynthesisMode = z.infer<typeof OffspringSynthesisModeSchema>;
+
+/** Declarative configuration guiding dynamic parent-blending offspring synthesis (`synthesisMode: 'blend_parents'`). */
+export const OffspringBlendConfigSchema = z.object({
+  nameFormat: z.enum(['hyphenated', 'carrier_first', 'custom']).default('hyphenated'),
+  customName: z.string().min(1).optional(),
+  inheritNaturalWeapons: z.boolean().default(true),
+  inheritYields: z.boolean().default(true),
+  inheritSpeciesTags: z.boolean().default(true),
+  creatureTypeOverride: z.string().min(1).optional()
 });
+/** Inferred type for parent-blending offspring configuration. */
+export type OffspringBlendConfig = z.infer<typeof OffspringBlendConfigSchema>;
+
+/** Single weighted offspring template/race/hybrid outcome inside `SpeciesCompatibilityRule` or `GenderPairingMatrixEntry`. */
+export const OffspringOutcomeEntrySchema = z
+  .object({
+    id: z.string().min(1),
+    weight: z.number().positive(),
+    templateId: zRef('entity', { inlineCreateTarget: 'entity' }).min(1).optional(),
+    raceId: z.string().min(1).optional(),
+    speciesTag: zRef('tag').min(1).optional(),
+    stageTableId: zRef('stageTable', { inlineCreateTarget: 'stageTable' }).min(1).optional(),
+    synthesisMode: OffspringSynthesisModeSchema.default('template'),
+    blendConfig: OffspringBlendConfigSchema.optional(),
+    appliedTemplateIds: z.array(z.string().min(1)).default([]),
+    grantedTags: zTagArray().default([]),
+    /** Optional gender weight distribution overriding the offspring species' default `LifeStageTable.genderDistribution`. */
+    offspringGenderDistribution: z.array(WeightedGenderEntrySchema).optional()
+  })
+  .superRefine((val, ctx) => {
+    if (!val.templateId && !val.raceId && val.synthesisMode !== 'blend_parents') {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'OffspringOutcomeEntry requires templateId, raceId, or synthesisMode: "blend_parents".'
+      });
+    }
+  });
 /** Inferred type for a weighted offspring outcome entry. */
 export type OffspringOutcomeEntry = z.infer<typeof OffspringOutcomeEntrySchema>;
 
@@ -208,6 +237,15 @@ export const SpeciesCompatibilityRuleSchema = z.object({
   incubationDays: z.number().positive().optional(),
   eggItemId: zRef('item', { inlineCreateTarget: 'item' }).min(1).optional(),
   gestationDaysMultiplier: z.number().positive().default(1),
+  /** Numeric rule matching precedence (`priority` beats lower-priority rules even on identical specificity). */
+  priority: z.number().int().default(0),
+  /**
+   * When `true`, allows this rule to bypass creature-ontology barriers (e.g. sentient+beast or non-biological types)
+   * without disabling campaign `fertilityMode === 'off'`, juvenile protection, or contraception (`<= 0`).
+   */
+  bypassOntologyGate: z.boolean().default(false),
+  /** Optional static/campaign rule ID explicitly replaced by this rule when evaluated as an override. */
+  overridesRuleId: z.string().min(1).optional(),
   /** Strict gender-pairing matrix: a parent pair must match a `compatible !== false` entry here to conceive. */
   genderMatrix: z.array(GenderPairingMatrixEntrySchema).default([]),
   /** Default weighted offspring outcomes inherited by `genderMatrix` rows that omit row-specific `outcomes`. */
@@ -215,6 +253,17 @@ export const SpeciesCompatibilityRuleSchema = z.object({
 });
 /** Inferred type for a species compatibility & crossbreeding rule. */
 export type SpeciesCompatibilityRule = z.infer<typeof SpeciesCompatibilityRuleSchema>;
+
+/** Scoped, `sourcePath`-revocable Layer-3 runtime species compatibility override registered in `GameState` or projected by status/items/ruleset (`Task 222.6`). */
+export interface RuntimeSpeciesCompatibilityRuleEntry {
+  readonly sourcePath: string;
+  readonly rule: SpeciesCompatibilityRule;
+  readonly areaId?: string | undefined;
+  readonly expiresAtTurn?: number | undefined;
+  readonly bypassOntologyGate?: boolean | undefined;
+  readonly priority?: number | undefined;
+  readonly overridesRuleId?: string | undefined;
+}
 
 /** Declarative non-lethal capture profile attached to a snare/net `TrapComponent`. */
 export const TrapCaptureProfileSchema = z.object({
@@ -281,16 +330,54 @@ export interface HouseholdRecord {
   readonly livestockEntityIds: ReadonlyArray<EntityId>;
 }
 
+/** Compact parent lineage snapshot captured at conception so delivery/hatching works even if a parent dies beforehand. */
+export interface ParentOffspringSnapshot {
+  readonly entityId: EntityId;
+  readonly speciesKey: string;
+  readonly raceId?: string | undefined;
+  readonly displayName: string;
+  readonly speciesTags: ReadonlyArray<string>;
+  readonly bloodlineTags: ReadonlyArray<string>;
+  readonly templateId?: string | undefined;
+  readonly stageTableId?: string | undefined;
+  readonly husbandryProfile?: HusbandryProfile | undefined;
+}
+
 /** Serializable snapshot of the resolved offspring outcome stored during gestation or egg incubation. */
 export interface GestationOutcomeSnapshot {
   readonly outcomeId: string;
-  readonly templateId: string;
+  readonly templateId?: string | undefined;
   readonly raceId?: string | undefined;
   readonly speciesTag?: string | undefined;
   readonly stageTableId?: string | undefined;
+  readonly synthesisMode?: OffspringSynthesisMode | undefined;
+  readonly blendConfig?: OffspringBlendConfig | undefined;
   readonly appliedTemplateIds: ReadonlyArray<string>;
   readonly grantedTags: ReadonlyArray<string>;
   readonly offspringGenderDistribution?: ReadonlyArray<WeightedGenderEntry> | undefined;
+  readonly parentSnapshots?: ReadonlyArray<ParentOffspringSnapshot> | undefined;
+}
+
+/**
+ * Compact, JSON-serializable biological parentage node persisted in `GameState.genealogy` (`Task 222.6`).
+ * Survives death, area unloading, and severed social bonds.
+ */
+export interface GenealogyRecord {
+  readonly entityId: EntityId;
+  readonly parentIds: ReadonlyArray<EntityId>;
+  readonly birthTurn: number;
+  readonly speciesKey: string;
+  readonly raceId?: string | undefined;
+  readonly bloodlineTags: ReadonlyArray<string>;
+  readonly displayName?: string | undefined;
+}
+
+/** Detailed kin-distance measurement returned by `getBloodRelativeDetails` (`Task 222.6`). */
+export interface BloodRelativeDetail {
+  readonly entityId: EntityId;
+  readonly upwardSteps: number;
+  readonly downwardSteps: number;
+  readonly degree: number;
 }
 
 /** Active pregnancy / egg-laying gestation record stored on a carrying parent's `LifeCycleComponent`. */

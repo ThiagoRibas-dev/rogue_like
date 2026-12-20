@@ -31,6 +31,7 @@ import { cullStaleAndConfirmedRumors, processRumorPropagationEvents, tickPending
 import { processNaturalHealingAndBleedTick } from './healing.system.ts';
 import { processHungerTick } from './hunger.system.ts';
 import { processKnowledgePropagationEvents, tickPendingKnowledge } from './knowledge.system.ts';
+import { pruneExpiredRuntimeSpeciesCompatibilityRules } from './lifecycle/reproduction.system.ts';
 import { advanceActorLightEmittersByTurns } from './light_emitter.system.ts';
 import { processNemesisSystem } from './nemesis.system.ts';
 import { processPersonalitySystem } from './personality.system.ts';
@@ -147,6 +148,7 @@ export function advanceLocalElapsedTimeByTurns(
   nextState = tickTimedTerrainReverts(nextState);
   nextState = tickCorpseDecay(nextState);
   nextState = tickControllerLinksAndOverlays(nextState, turnsElapsed);
+  nextState = pruneExpiredRuntimeSpeciesCompatibilityRules(nextState);
 
   if (queryEntities(nextState, [ComponentType.Damage]).length > 0) {
     nextState = processDamageSystem(nextState);

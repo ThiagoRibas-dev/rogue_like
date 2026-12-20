@@ -3,6 +3,7 @@ import {
   EntityTemplateLifeCycleSchema,
   EntityTemplateTamingProfileSchema,
   LifeStageStatModifierSchema,
+  SpeciesCompatibilityRuleSchema,
   TrapCaptureProfileSchema
 } from '../lifecycle.types.ts';
 import { FriendlyFireDisposition } from '../../constants/friendly_fire.constants.ts';
@@ -279,7 +280,8 @@ export const StatusEffectDefinitionSchema = z.object({
       skipTurn: z.boolean().optional(),
       confused: z.boolean().optional()
     })
-    .optional()
+    .optional(),
+  speciesCompatibilityOverrides: z.array(SpeciesCompatibilityRuleSchema).optional()
 });
 /** Inferred type for a status effect definition. */
 export type StatusEffectDefinition = z.infer<typeof StatusEffectDefinitionSchema>;

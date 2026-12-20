@@ -147,5 +147,18 @@
         "utilityWeight": 10
       }
     ]
+  },
+  "pasture_grazer": {
+    "id": "pasture_grazer",
+    "followsControllerAcrossAreas": false,
+    "behaviors": [
+      {
+        "behaviorId": "flee",
+        "hpThreshold": 0.25
+      },
+      {
+        "behaviorId": "wander"
+      }
+    ]
   }
 }

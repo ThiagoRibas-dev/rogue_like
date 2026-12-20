@@ -549,7 +549,8 @@ export function evaluateDnD35eInterpersonalEligibility(
   state: Readonly<GameState>,
   initiatorId: EntityId,
   targetId: EntityId,
-  category: InterpersonalEligibilityCategory
+  category: InterpersonalEligibilityCategory,
+  options?: Readonly<{ readonly bypassOntologyGate?: boolean | undefined }>
 ): InterpersonalEligibilityResult {
   const targetDnd = getDnD35EntityData(state as GameState, targetId);
   const initiatorDnd = getDnD35EntityData(state as GameState, initiatorId);
@@ -601,7 +602,7 @@ export function evaluateDnD35eInterpersonalEligibility(
     }
   }
 
-  if (category === 'reproduction') {
+  if (category === 'reproduction' && options?.bypassOntologyGate !== true) {
     const fertilityMode = state.campaign?.rules?.lifeSim?.fertilityMode ?? 'biological_simulation';
     const initiatorType = initiatorDnd.creatureType;
     if (fertilityMode !== 'narrative_only') {
@@ -621,7 +622,7 @@ export function evaluateDnD35eInterpersonalEligibility(
     }
   }
 
-  return evaluateBaselineInterpersonalEligibility(state, initiatorId, targetId, category);
+  return evaluateBaselineInterpersonalEligibility(state, initiatorId, targetId, category, options);
 }
 
 /**

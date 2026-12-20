@@ -8,7 +8,13 @@ import type {
   PropertyOverlayComponent,
   PropertyOverlayLayer
 } from '../../types/components.types.ts';
-import { addComponent, getComponent, removeComponent } from '../../core/ecs/ecs_core.ts';
+import { addComponent, getComponent } from '../../core/ecs/ecs_core.ts';
+import {
+  extractPropertyOverlayLayers,
+  hasPropertyOverlaySource,
+  removePropertyOverlayLayersBySource,
+  upsertPropertyOverlayLayer
+} from '../../core/ecs/property_overlay.ts';
 import type {
   CreatureSizeCategory,
   DnD35EntityData,
@@ -98,6 +104,7 @@ export function applyWildShapeForm(
 
   // 1. Meld equipment: mark slots with suppressed: true unless item has 'wild' or 'wild_melds_active' tag
   const equipCmp = getComponent(nextState, entityId, ComponentType.Equipment) as EquipmentComponent | undefined;
+  let suppressedSlots: ReadonlyArray<string> | undefined;
   if (equipCmp) {
     const meldedSlots: EquipmentSlotInstance[] = equipCmp.slots.map((slot) => {
       if (slot.equippedItem !== null) {
@@ -113,6 +120,7 @@ export function applyWildShapeForm(
         suppressed: true
       };
     });
+    suppressedSlots = meldedSlots.filter((s) => s.suppressed === true).map((s) => s.slotType);
     nextState = addComponent(nextState, entityId, {
       ...equipCmp,
       slots: meldedSlots
@@ -126,10 +134,11 @@ export function applyWildShapeForm(
     ...(form.swimSpeedFt !== undefined ? { swim: form.swimSpeedFt } : {})
   };
 
-  // 3. Attach PropertyOverlayComponent
+  // 3. Attach layered Wild Shape overlay (preserving permanent layers such as hybrid blends)
+  nextState = removePropertyOverlayLayersBySource(nextState, entityId, 'wild_shape:');
   const durationTurns = Math.max(1, Math.round(druidLevel * getTurnsPerHour(getEffectiveWorldClockConfig(nextState))));
-  const overlay: PropertyOverlayComponent = {
-    type: ComponentType.PropertyOverlay,
+  const wildShapeLayer: PropertyOverlayLayer = {
+    layerId: 'wild_shape',
     source: `wild_shape:${form.formId}`,
     priority: WILD_SHAPE_OVERLAY_PRIORITY,
     durationTurns,
@@ -145,10 +154,11 @@ export function applyWildShapeForm(
       con: form.physicalScores.con,
       naturalArmorBonus: form.naturalArmorBonus
     },
-    grantedTags: ['wild_shape', `form:${form.formId}`, form.creatureType]
+    grantedTags: ['wild_shape', `form:${form.formId}`, form.creatureType],
+    ...(suppressedSlots && suppressedSlots.length > 0 ? { suppressedSlots } : {})
   };
 
-  nextState = addComponent(nextState, entityId, overlay);
+  nextState = upsertPropertyOverlayLayer(nextState, entityId, wildShapeLayer);
   return nextState;
 }
 
@@ -247,9 +257,7 @@ export function executeWildShapePoolActivation(params: {
   ) => { readonly state: GameState; readonly allowed: boolean };
 }): { readonly state: GameState; readonly success: boolean } {
   const { state, actorId, druidLevel, races, label, allowedCreatureTypes, consumeActionAndCharge } = params;
-  const existingOverlay = getComponent(state, actorId, ComponentType.PropertyOverlay) as
-    PropertyOverlayComponent | undefined;
-  const isReverting = existingOverlay?.source.startsWith('wild_shape:') === true;
+  const isReverting = hasPropertyOverlaySource(state, actorId, 'wild_shape:');
 
   if (isReverting) {
     const step = consumeActionAndCharge(state, false);
@@ -294,8 +302,8 @@ export function executeWildShapePoolActivation(params: {
 export function revertWildShapeForm(state: GameState, entityId: EntityId): GameState {
   let nextState = state;
 
-  // 1. Remove overlay
-  nextState = removeComponent(nextState, entityId, ComponentType.PropertyOverlay);
+  // 1. Remove only the Wild Shape layer, preserving permanent layers (e.g. hybrid blends)
+  nextState = removePropertyOverlayLayersBySource(nextState, entityId, 'wild_shape:');
 
   // 2. Un-suppress equipment slots
   const equipCmp = getComponent(nextState, entityId, ComponentType.Equipment) as EquipmentComponent | undefined;
@@ -324,33 +332,7 @@ export function resolveEffectiveEntityDataWithOverlays(
 ): DnD35EntityData {
   if (!overlay) return baseData;
 
-  const layersToApply: PropertyOverlayLayer[] = [
-    {
-      layerId: overlay.source,
-      source: overlay.source,
-      priority: overlay.priority,
-      ...(overlay.durationTurns !== undefined ? { durationTurns: overlay.durationTurns } : {}),
-      ...(overlay.statOverrides !== undefined ? { statOverrides: overlay.statOverrides } : {}),
-      ...(overlay.statModifiers !== undefined ? { statModifiers: overlay.statModifiers } : {}),
-      ...(overlay.sizeCategoryOverride !== undefined ? { sizeCategoryOverride: overlay.sizeCategoryOverride } : {}),
-      ...(overlay.creatureTypeOverride !== undefined ? { creatureTypeOverride: overlay.creatureTypeOverride } : {}),
-      ...(overlay.movementModesOverride !== undefined ? { movementModesOverride: overlay.movementModesOverride } : {}),
-      ...(overlay.footprintOverride !== undefined ? { footprintOverride: overlay.footprintOverride } : {}),
-      ...(overlay.footprintsBySizeOverride !== undefined
-        ? { footprintsBySizeOverride: overlay.footprintsBySizeOverride }
-        : {}),
-      ...(overlay.naturalWeaponsOverride !== undefined
-        ? { naturalWeaponsOverride: overlay.naturalWeaponsOverride }
-        : {}),
-      ...(overlay.grantedTags !== undefined ? { grantedTags: overlay.grantedTags } : {}),
-      ...(overlay.suppressedTags !== undefined ? { suppressedTags: overlay.suppressedTags } : {}),
-      ...(overlay.suppressedSlots !== undefined ? { suppressedSlots: overlay.suppressedSlots } : {})
-    },
-    ...(overlay.layers ?? [])
-  ];
-
-  // Sort ascending by priority so higher-priority layers override lower-priority layers
-  layersToApply.sort((a, b) => a.priority - b.priority);
+  const layersToApply: PropertyOverlayLayer[] = [...extractPropertyOverlayLayers(overlay)];
 
   const nextScores = { ...baseData.abilityScores };
   let naturalArmorBonus = baseData.naturalArmorBonus;
