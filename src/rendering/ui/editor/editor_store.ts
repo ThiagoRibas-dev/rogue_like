@@ -3,9 +3,10 @@ import type { EditorController } from '../../../editor/campaign_editor.ts';
 import { validateCampaign } from '../../../editor/campaign_validator.ts';
 import { resetValidationNavigatorState, revealField } from '../../../editor/validation_navigator.ts';
 import { splitPath, toFormPathString } from '../../../editor/validation_path.ts';
-import type { ValidationReport } from '../../../editor/validator/validator.types.ts';
+import type { ValidationError, ValidationReport } from '../../../editor/validator/validator.types.ts';
 import { getRuleset } from '../../../rulesets/registry.ts';
 import type { CampaignData } from '../../../types/campaign.types.ts';
+import { runFuzzerOffload } from '../../../worker/worker_bridge.ts';
 import { resolveCategoryPanelType, VIEW_GROUPS } from '../../editor/editor_config.ts';
 import {
   createInitialEditorSnapshot,
@@ -34,12 +35,19 @@ export {
   type WhereUsedTarget
 };
 
+const DEEP_VALIDATION_DEBOUNCE_MS = 200;
+const EDITOR_FUZZER_QA_RUNS = 5;
+const EDITOR_FUZZER_QA_MAX_TURNS = 100;
+const EDITOR_FUZZER_QA_MAX_ACTOR_TURNS_PER_RUN = 1500;
+
 /** Reactive singleton store driving `<EditorShell />` and all sub-editors. */
 export class EditorStore {
   private snapshot: EditorStoreSnapshot = createInitialEditorSnapshot();
   private readonly listeners = new Set<() => void>();
   private boundController: EditorController | null = null;
   private deepValidationSeq = 0;
+  private fuzzerSeq = 0;
+  private deepValidationTimer: ReturnType<typeof setTimeout> | null = null;
 
   /** Returns the current immutable store snapshot. */
   public getSnapshot(): EditorStoreSnapshot {
@@ -56,8 +64,11 @@ export class EditorStore {
 
   /** Resets store state cleanly (primarily for unit tests). */
   public reset(): void {
+    this.clearDeepValidationTimer();
+    this.boundController?.dispose?.();
     this.boundController = null;
     this.deepValidationSeq += 1;
+    this.fuzzerSeq += 1;
     resetValidationNavigatorState();
     this.snapshot = createInitialEditorSnapshot();
     this.notify();
@@ -68,7 +79,10 @@ export class EditorStore {
     if (this.boundController === controller) {
       return;
     }
+    this.clearDeepValidationTimer();
+    this.boundController?.dispose?.();
     this.boundController = controller;
+    this.fuzzerSeq += 1;
 
     const doc = controller.getDocument();
     const activeGroups = getRuleset(doc.manifest?.rulesetId).getEditorViewGroups(VIEW_GROUPS);
@@ -106,24 +120,46 @@ export class EditorStore {
         documentVersion: this.snapshot.documentVersion + 1
       });
       if (!isCoalesced) {
-        void this.runDeepValidation(updatedDoc, controller);
+        this.scheduleDeepValidation(updatedDoc, controller);
       }
     });
 
     void this.runDeepValidation(doc, controller);
   }
 
-  /** Runs asynchronous deep validation while discarding stale out-of-order responses. */
+  private clearDeepValidationTimer(): void {
+    if (this.deepValidationTimer !== null) {
+      clearTimeout(this.deepValidationTimer);
+      this.deepValidationTimer = null;
+    }
+  }
+
+  private scheduleDeepValidation(doc: CampaignData, controller: EditorController): void {
+    this.clearDeepValidationTimer();
+    this.deepValidationTimer = setTimeout(() => {
+      this.deepValidationTimer = null;
+      if (this.boundController !== controller) return;
+      void this.runDeepValidation(doc, controller);
+    }, DEEP_VALIDATION_DEBOUNCE_MS);
+  }
+
+  /** Runs asynchronous deep validation (without synchronous fuzzer) while discarding stale out-of-order responses. */
   public async runDeepValidation(doc: CampaignData, controller: EditorController): Promise<ValidationReport | null> {
+    this.clearDeepValidationTimer();
     const seq = ++this.deepValidationSeq;
     this.commit({ isValidatingDeep: true });
     try {
-      const report = await validateCampaign(doc);
+      const report = await validateCampaign(doc, { includeFuzzer: false });
       if (seq !== this.deepValidationSeq || this.boundController !== controller) {
         return null;
       }
-      this.commit({ deepReport: report, isValidatingDeep: false });
-      return report;
+      const existingFuzzerErrors = (this.snapshot.deepReport?.errors ?? []).filter((e) => e.path.startsWith('fuzzer.'));
+      const mergedReport: ValidationReport =
+        existingFuzzerErrors.length > 0
+          ? { errors: [...report.errors, ...existingFuzzerErrors], warnings: report.warnings }
+          : report;
+      this.commit({ deepReport: mergedReport, isValidatingDeep: false });
+      return mergedReport;
     } catch (err) {
       console.error('Deep campaign validation error:', err);
       if (seq === this.deepValidationSeq) {
@@ -131,6 +167,45 @@ export class EditorStore {
       }
       return null;
     }
+  }
+
+  /** Executes the narrative fuzzer batch off the UI thread (Web Worker with fallback) and merges diagnostics. */
+  public async runFuzzerQA(controller: EditorController): Promise<ReadonlyArray<ValidationError>> {
+    const seq = ++this.fuzzerSeq;
+    this.commit({ isRunningFuzzer: true });
+    const fuzzerErrors: ValidationError[] = [];
+    try {
+      const fuzzerReport = await runFuzzerOffload(controller.getDocument(), {
+        runs: EDITOR_FUZZER_QA_RUNS,
+        maxTurns: EDITOR_FUZZER_QA_MAX_TURNS,
+        maxActorTurnsPerRun: EDITOR_FUZZER_QA_MAX_ACTOR_TURNS_PER_RUN,
+        stopOnFirstError: false
+      });
+      for (const res of fuzzerReport.results) {
+        if (res.error) {
+          fuzzerErrors.push({
+            path: `fuzzer.${res.error.type}`,
+            message: `Fuzzer Seed ${res.seed} failed at Turn ${res.error.turn}: ${res.error.message}`,
+            severity: 'error'
+          });
+        }
+      }
+    } catch (err) {
+      fuzzerErrors.push({
+        path: 'fuzzer.crash',
+        message: `Fuzzer crashed during QA run: ${err instanceof Error ? err.message : String(err)}`,
+        severity: 'error'
+      });
+    }
+    if (seq === this.fuzzerSeq && this.boundController === controller) {
+      const baseReport = this.snapshot.deepReport ?? { errors: [], warnings: [] };
+      const nonFuzzerErrors = baseReport.errors.filter((e) => !e.path.startsWith('fuzzer.'));
+      this.commit({
+        deepReport: { errors: [...nonFuzzerErrors, ...fuzzerErrors], warnings: baseReport.warnings },
+        isRunningFuzzer: false
+      });
+    }
+    return fuzzerErrors;
   }
 
   /** Forces an immediate UI refresh of document-derived views (e.g. accordion toggle updates). */

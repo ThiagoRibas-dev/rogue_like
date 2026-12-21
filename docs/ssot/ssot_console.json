@@ -9676,6 +9676,7 @@
       "isDeletableCampaignCategory",
       "isPlainObject",
       "deepMergeRecord",
+      "deepEqualJson",
       "applyCampaignModLayer",
       "extractCampaignModDelta"
     ],
@@ -9685,6 +9686,76 @@
     },
     "antiPatterns": [
       "Never duplicate mod patch merge or delta extraction logic across loader.ts or workspace_file_service.ts."
+    ]
+  },
+  "src/constants/campaign_manifest.constants.ts": {
+    "domain": "Core Console: Campaign Manifest",
+    "tier": "tier1_console",
+    "responsibility": "Single canonical TypeScript-exhaustive manifest of every top-level CampaignData category, disk filename, optionality, fallback shape, storage tier, and Campaign Editor visibility.",
+    "canonicalEntryPoints": [
+      "CAMPAIGN_AUXILIARY_FILES",
+      "CAMPAIGN_SCHEMA_REGISTRY",
+      "getCampaignFileDescriptors",
+      "getRequiredCampaignFileDescriptors",
+      "getOptionalCampaignFileDescriptors"
+    ],
+    "ownershipBoundary": {
+      "includes": "Static metadata descriptors for CampaignData categories and auxiliary campaign JSON files.",
+      "excludes": "Zod schemas, runtime fetchers, or UI components."
+    },
+    "antiPatterns": [
+      "Never duplicate hardcoded CampaignData file lists or editor visibility exclusions outside CAMPAIGN_SCHEMA_REGISTRY."
+    ]
+  },
+  "src/core/loader/campaign_hydration.ts": {
+    "domain": "Core Console: Campaign Loader",
+    "tier": "tier1_console",
+    "responsibility": "Canonical SPOC for normalizing optional CampaignData registries, rebuilding triggerBuckets, hydrating active ruleset base/system content and sprite packs, and dehydrating/stripping unmodified ruleset base records for ZIP, IDB, and playtest transfers.",
+    "canonicalEntryPoints": [
+      "buildTriggerBuckets",
+      "normalizeOptionalCampaignRegistries",
+      "stripUnmodifiedRulesetBaseRecords",
+      "dehydrateCampaignForTransfer",
+      "hydrateCampaignForRuleset"
+    ],
+    "ownershipBoundary": {
+      "includes": "Pure transfer dehydration, ruleset base diff-stripping, and async ruleset/sprite hydration orchestration.",
+      "excludes": "ZIP compression, IndexedDB I/O, or sessionStorage persistence."
+    },
+    "antiPatterns": [
+      "Never write partial ad-hoc hydration helpers in workspace_file_service.ts or editor components."
+    ]
+  },
+  "src/editor/faction_matrix_ops.ts": {
+    "domain": "Core Console: Campaign Editor",
+    "tier": "tier1_console",
+    "responsibility": "Pure RFC 6902 patch builders for symmetric Faction Matrix row/column creation and sparse-safe relation updates.",
+    "canonicalEntryPoints": [
+      "buildAddFactionOps",
+      "buildSetFactionRelationOps"
+    ],
+    "ownershipBoundary": {
+      "includes": "Deterministic JSON Pointer patch generation for faction matrix edits.",
+      "excludes": "UI dialogs, controller state, or validation orchestration."
+    },
+    "antiPatterns": [
+      "Never emit asymmetric faction stubs or fragile op:'replace' updates on sparse matrix cells."
+    ]
+  },
+  "src/utils/campaign_defaults.ts": {
+    "domain": "Core Console: Utility Helpers",
+    "tier": "tier1_console",
+    "responsibility": "Pure resolver deriving default walkable/wall tile IDs, player/hostile actor template IDs, and asset base paths directly from a live CampaignData document.",
+    "canonicalEntryPoints": [
+      "resolveCampaignAssetBasePath",
+      "resolveCampaignDefaults"
+    ],
+    "ownershipBoundary": {
+      "includes": "Dynamic tile, actor, and asset-path fallback resolution.",
+      "excludes": "Hardcoded content IDs such as 'floor', 'orc', or hostile director 'protein' role-tag assumptions for the player."
+    },
+    "antiPatterns": [
+      "Never hardcode 'floor' or 'orc' or search roleTags.includes('protein') to identify the player template."
     ]
   },
   "src/utils/footprint_geometry.ts": {

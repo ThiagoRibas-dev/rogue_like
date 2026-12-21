@@ -6,6 +6,7 @@ import type { EditorController } from '../../../../editor/campaign_editor.ts';
 import { runEncounterArena } from '../../../../editor/simulation/ai_arena.ts';
 import { runEncounterDirector } from '../../../../map/encounter_director.ts';
 import { generateArea, type GeneratedArea } from '../../../../map/generator.ts';
+import { resolveCampaignDefaults } from '../../../../utils/campaign_defaults.ts';
 import { Button } from '../../primitives/Button.tsx';
 import { FormField, NumberInput, Select, TextInput } from '../../primitives/FormControls.tsx';
 import { Tabs } from '../../primitives/Tabs.tsx';
@@ -134,10 +135,7 @@ export function DirectorSandbox({ controller }: DirectorSandboxProps): JSX.Eleme
     if (!generated?.placedEntities?.length) return;
     setIsSimulating(true);
     setSimError(null);
-    const playerTemplateId =
-      Object.entries(doc.entities).find(([, e]) => e.tags?.includes('actor') && e.roleTags?.includes('protein'))?.[0] ??
-      Object.keys(doc.entities)[0] ??
-      'goblin';
+    const playerTemplateId = resolveCampaignDefaults(doc).playerTemplateId ?? Object.keys(doc.entities)[0] ?? 'player';
 
     setTimeout(() => {
       try {
@@ -160,7 +158,11 @@ export function DirectorSandbox({ controller }: DirectorSandboxProps): JSX.Eleme
 
   const handlePlayEncounter = (): void => {
     if (!generated) return;
-    window.dispatchEvent(new CustomEvent('PlaySandboxEncounter', { detail: { generatedArea: generated } }));
+    window.dispatchEvent(
+      new CustomEvent('PlaySandboxEncounter', {
+        detail: { generatedArea: generated, campaign: controller.getDocument() }
+      })
+    );
   };
 
   const jsonPreviewText = useMemo(() => {

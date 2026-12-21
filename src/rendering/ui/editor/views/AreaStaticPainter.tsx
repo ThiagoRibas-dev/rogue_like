@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type * as ROT from 'rot-js';
 import type { EditorController } from '../../../../editor/campaign_editor.ts';
 import type { AreaDefinition, CampaignData } from '../../../../types/campaign.types.ts';
+import { resolveCampaignAssetBasePath, resolveCampaignDefaults } from '../../../../utils/campaign_defaults.ts';
 import { createDisplay, drawCell } from '../../../display.ts';
 import { isEffectiveSpriteMode } from '../../../procedural_sprites.ts';
 import { Button } from '../../primitives/Button.tsx';
@@ -243,7 +244,8 @@ export function AreaStaticPainter({ controller, doc, area, basePath }: AreaStati
     };
 
     const win = window;
-    createDisplay(doc, basePath, { width, height, bg: '#000000' })
+    const assetBasePath = resolveCampaignAssetBasePath(doc);
+    createDisplay(doc, assetBasePath, { width, height, bg: '#000000' })
       .then((display) => {
         if (cancelled) return;
         displayRef.current = display;
@@ -274,7 +276,7 @@ export function AreaStaticPainter({ controller, doc, area, basePath }: AreaStati
       displayRef.current = null;
       container.replaceChildren();
     };
-  }, [Boolean(staticMap), basePath, width, height]);
+  }, [Boolean(staticMap), doc.manifest.id, doc.manifest.baseCampaignId, width, height]);
 
   useEffect(() => {
     const display = displayRef.current;
@@ -291,11 +293,12 @@ export function AreaStaticPainter({ controller, doc, area, basePath }: AreaStati
           onClick={() => {
             const w = doc.rules.map.width || 40;
             const h = doc.rules.map.height || 20;
+            const defaultFloorTileId = resolveCampaignDefaults(doc).walkableTileId ?? 'stone_floor';
             controller.applyOperations([
               {
                 op: 'add',
                 path: `${basePath}/staticMap`,
-                value: { layout: Array(h).fill(' '.repeat(w)), legend: { ' ': 'floor' } }
+                value: { layout: Array(h).fill(' '.repeat(w)), legend: { ' ': defaultFloorTileId } }
               }
             ]);
           }}
@@ -359,12 +362,13 @@ export function AreaStaticPainter({ controller, doc, area, basePath }: AreaStati
           walkable={contextMenu.walkable}
           onClose={() => setContextMenu(null)}
           onSelectPlaytest={(spawnAreaId, spawnX, spawnY, spawnZ) => {
-            stageEditorPlaytestLaunch(controller.getDocument(), {
+            void stageEditorPlaytestLaunch(controller.getDocument(), {
               activeTabId,
               activeItemId,
               spawnOverride: { areaId: spawnAreaId, x: spawnX, y: spawnY, z: spawnZ }
+            }).then(() => {
+              window.location.reload();
             });
-            window.location.reload();
           }}
         />
       ) : null}

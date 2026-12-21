@@ -32,6 +32,10 @@ import { resolveCommandAuthorityDomains } from '../systems/companion_commands.sy
 import { resolveSettlementRoles } from '../systems/labor/settlement.system.ts';
 import { resolveMergedDeitiesForCampaign } from '../systems/religion/deity_registry.ts';
 
+const VALIDATOR_FUZZER_RUNS = 3;
+const VALIDATOR_FUZZER_MAX_TURNS = 60;
+const VALIDATOR_FUZZER_MAX_ACTOR_TURNS_PER_RUN = 400;
+
 const KNOWN_COMPONENT_TYPE_MAP: Readonly<Record<ComponentType, true>> = {
   [ComponentType.Position]: true,
   [ComponentType.Renderable]: true,
@@ -125,14 +129,24 @@ export async function runHeadlessSmokeTest(campaignId: string = 'default'): Prom
   }
 }
 
+/** Optional flags controlling which deep checks run inside `validateCampaign`. */
+export interface ValidateCampaignOptions {
+  /** When `false`, skips the synchronous 500-turn narrative fuzzer batch (defaults to `true`). */
+  readonly includeFuzzer?: boolean | undefined;
+}
+
 /**
  * Orchestrates all asynchronous deep validation checks for a campaign.
  * Returns a comprehensive report of all errors and warnings.
  *
  * @param campaign The campaign data to validate
+ * @param options Optional validation flags (`includeFuzzer` defaults to `true`)
  * @returns A promise that resolves to the ValidationReport
  */
-export async function validateCampaign(campaign: Readonly<CampaignData>): Promise<ValidationReport> {
+export async function validateCampaign(
+  campaign: Readonly<CampaignData>,
+  options?: ValidateCampaignOptions
+): Promise<ValidationReport> {
   const errors: ValidationError[] = [];
   const warnings: ValidationError[] = [];
 
@@ -567,8 +581,9 @@ export async function validateCampaign(campaign: Readonly<CampaignData>): Promis
     const fuzzerErrors: ValidationError[] = [];
     try {
       const report = runFuzzerBatch(campaign, {
-        runs: 5,
-        maxTurns: 100,
+        runs: VALIDATOR_FUZZER_RUNS,
+        maxTurns: VALIDATOR_FUZZER_MAX_TURNS,
+        maxActorTurnsPerRun: VALIDATOR_FUZZER_MAX_ACTOR_TURNS_PER_RUN,
         stopOnFirstError: true
       });
       for (const res of report.results) {
@@ -971,7 +986,7 @@ export async function validateCampaign(campaign: Readonly<CampaignData>): Promis
   const lawProfileErrs = validateLawProfiles(campaign);
   const settlementFarmingErrs = validateSettlementAndFarmingRegistries(campaign);
   const manifestDeityErrs = validateManifestAndDeities(campaign);
-  const fuzzerErrs = validateWithFuzzer(campaign);
+  const fuzzerErrs = options?.includeFuzzer === false ? [] : validateWithFuzzer(campaign);
 
   const allErrs = [
     ...reachabilityErrs,

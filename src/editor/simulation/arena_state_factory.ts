@@ -5,6 +5,7 @@ import { ComponentType } from '../../types/components.types.ts';
 import { EngineMode, UIMode, type EntityId, type GameState } from '../../types/game-state.types.ts';
 import { DEFAULT_ZOOM_LEVEL } from '../../constants/display.constants.ts';
 import { DEFAULT_GLOBAL_DRAMA_BUDGET } from '../../constants/pacing.constants.ts';
+import { resolveCampaignDefaults } from '../../utils/campaign_defaults.ts';
 import { runAIArena } from './ai_arena.ts';
 
 /**
@@ -139,9 +140,10 @@ export function createArenaMockState(
       tiles.push({ tileId: t.tileId, explored: t.explored ?? true, x: t.x, y: t.y });
     }
   } else {
+    const defaultWalkableTile = resolveCampaignDefaults(campaign).walkableTileId ?? 'stone_floor';
     for (let y = 0; y < mapHeight; y++) {
       for (let x = 0; x < mapWidth; x++) {
-        tiles.push({ tileId: 'floor', explored: true, x, y });
+        tiles.push({ tileId: defaultWalkableTile, explored: true, x, y });
       }
     }
   }

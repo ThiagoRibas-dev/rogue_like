@@ -53,6 +53,7 @@ export interface EditorStoreSnapshot {
   readonly errors: ReadonlyArray<ValidationError>;
   readonly deepReport: ValidationReport | null;
   readonly isValidatingDeep: boolean;
+  readonly isRunningFuzzer: boolean;
 }
 
 /** Creates the clean baseline snapshot for `EditorStore`. */
@@ -73,7 +74,8 @@ export function createInitialEditorSnapshot(): EditorStoreSnapshot {
     documentVersion: 0,
     errors: [],
     deepReport: null,
-    isValidatingDeep: false
+    isValidatingDeep: false,
+    isRunningFuzzer: false
   };
 }
 

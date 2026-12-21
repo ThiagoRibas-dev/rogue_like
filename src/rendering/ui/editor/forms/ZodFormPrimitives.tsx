@@ -1,7 +1,8 @@
 import type { JSX } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
 import { z } from 'zod';
-import { loadRulesetSystemContent } from '../../../../core/loader.ts';
+import { loadRulesetBaseContent, loadRulesetSystemContent } from '../../../../core/loader.ts';
+import { buildRulesetSwitchOperations } from '../../../../core/loader/campaign_hydration.ts';
 import type { EditorController } from '../../../../editor/campaign_editor.ts';
 import { resolveFieldReferenceKind } from '../../../../editor/reference_index.ts';
 import type { ValidationError } from '../../../../editor/validator/validator.types.ts';
@@ -13,6 +14,7 @@ import {
 } from '../../../../types/editor_metadata.types.ts';
 import type { RulesetId } from '../../../../types/ruleset.types.ts';
 import { Button, IconButton } from '../../primitives/Button.tsx';
+import { toastService } from '../../primitives/dialog_service.ts';
 import {
   Checkbox,
   FormField,
@@ -291,16 +293,31 @@ export function ZodPrimitiveField({
           options={enumOpts}
           ariaLabel={label}
           onChange={(next) => {
-            commitValue(next);
-            if (basePath.endsWith('rulesetId')) {
-              loadRulesetSystemContent(next as RulesetId)
-                .then((sysContent) => {
-                  if (Object.keys(sysContent).length > 0) {
-                    controller.applyOperations([{ op: 'add', path: '/systemContent', value: sysContent }]);
-                  }
+            const prevRulesetId: RulesetId = doc.manifest.rulesetId ?? 'classic';
+            if (basePath === '/manifest/rulesetId' && next !== prevRulesetId) {
+              const nextRulesetId = next as RulesetId;
+              void Promise.all([
+                loadRulesetBaseContent(prevRulesetId),
+                loadRulesetSystemContent(prevRulesetId),
+                loadRulesetBaseContent(nextRulesetId),
+                loadRulesetSystemContent(nextRulesetId)
+              ])
+                .then(([oldBase, oldSys, newBase, newSys]) => {
+                  const currentDoc = controller.getDocument();
+                  if ((currentDoc.manifest.rulesetId ?? 'classic') !== prevRulesetId) return;
+                  const ops = buildRulesetSwitchOperations(currentDoc, nextRulesetId, oldBase, oldSys, newBase, newSys);
+                  controller.applyOperations(ops, false);
                 })
-                .catch(console.error);
+                .catch((err) => {
+                  console.error('Failed to switch campaign ruleset:', err);
+                  toastService.push(
+                    `Failed to load ruleset "${nextRulesetId}" content. Ruleset was not changed.`,
+                    'danger'
+                  );
+                });
+              return;
             }
+            commitValue(next, false);
           }}
         />
       </FormField>

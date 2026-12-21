@@ -8,6 +8,7 @@ import type { GeneratedArea } from '../../../../map/generator.ts';
 import { getMapZBounds, getTileAt } from '../../../../map/map_accessor.ts';
 import { parseStaticMap } from '../../../../map/static-parser.ts';
 import { type AreaDefinition, AreaDefinitionSchema } from '../../../../types/campaign.types.ts';
+import { resolveCampaignAssetBasePath } from '../../../../utils/campaign_defaults.ts';
 import { buildAreaVoxelScene3D } from '../../../automap3d/automap3d_scene.ts';
 import { createDisplay, drawCell } from '../../../display.ts';
 import { isEffectiveSpriteMode } from '../../../procedural_sprites.ts';
@@ -56,7 +57,8 @@ export function AreaEditor({ controller, area, basePath, errors }: AreaEditorPro
     if (!container) return;
 
     let cancelled = false;
-    createDisplay(doc, basePath, { width, height, bg: '#000000' })
+    const assetBasePath = resolveCampaignAssetBasePath(doc);
+    createDisplay(doc, assetBasePath, { width, height, bg: '#000000' })
       .then((display) => {
         if (cancelled) return;
         displayRef.current = display;
@@ -71,7 +73,7 @@ export function AreaEditor({ controller, area, basePath, errors }: AreaEditorPro
       displayRef.current = null;
       container.replaceChildren();
     };
-  }, [area.generatorType, area.id, basePath, width, height, viewMode]);
+  }, [area.generatorType, area.id, doc.manifest.id, doc.manifest.baseCampaignId, width, height, viewMode]);
 
   // Effect 1: Generate procedural sandbox area (only when area/seed changes, never on Z-slice step)
   useEffect(() => {

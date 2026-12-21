@@ -1,7 +1,9 @@
-import type { CampaignData } from '../types/campaign.types.ts';
+import { z } from 'zod';
+import { type CampaignData, CampaignDataSchema, unwrapZodSchema } from '../types/campaign.types.ts';
 import { EDITOR_REFERENCE_TO_CATEGORY, type EditorReferenceKind } from '../types/editor_metadata.types.ts';
 import type { PatchOperation } from '../utils/json-patch.ts';
 import { buildDefaultCampaignRecord } from './default_record_builder.ts';
+import { buildAddFactionOps } from './faction_matrix_ops.ts';
 import { resolveFieldReferenceKind } from './reference_index.ts';
 import { getCampaignSchemaMetaIndex, resolveSchemaFieldMetaForPath } from './schema_metadata_index.ts';
 import { splitPath, toFormPathString } from './validation_path.ts';
@@ -45,6 +47,11 @@ function resolveCreatableCategory(kind: string): keyof CampaignData | undefined 
   if (!cat || cat === 'manifest' || cat === 'rules' || cat === 'theme' || cat === 'worldEvents') {
     return undefined;
   }
+  const shape = CampaignDataSchema.shape as Record<string, z.ZodTypeAny | undefined>;
+  const fieldSchema = shape[cat];
+  if (!fieldSchema || !(unwrapZodSchema(fieldSchema) instanceof z.ZodRecord)) {
+    return undefined;
+  }
   return cat as keyof CampaignData;
 }
 
@@ -53,6 +60,9 @@ function buildCreateRecordOps(
   categoryKey: keyof CampaignData,
   newId: string
 ): ReadonlyArray<PatchOperation> {
+  if (categoryKey === 'factions') {
+    return buildAddFactionOps(doc, '/factions', newId);
+  }
   const existingCategory = (doc as unknown as Record<string, unknown>)[categoryKey];
   const newEntry = buildDefaultCampaignRecord(categoryKey, newId);
   if (existingCategory === undefined) {

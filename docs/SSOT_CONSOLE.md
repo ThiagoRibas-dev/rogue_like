@@ -7,7 +7,10 @@
 - [Core Console: AI Behavior Trees & Tactics (12 files)](#core-console-ai-behavior-trees-tactics)
 - [Core Console: Action Pipeline & Commands (10 files)](#core-console-action-pipeline-commands)
 - [Core Console: App Entry & Wiring (2 files)](#core-console-app-entry-wiring)
+- [Core Console: Campaign Editor (1 files)](#core-console-campaign-editor)
 - [Core Console: Campaign Editor Subsystem (32 files)](#core-console-campaign-editor-subsystem)
+- [Core Console: Campaign Loader (1 files)](#core-console-campaign-loader)
+- [Core Console: Campaign Manifest (1 files)](#core-console-campaign-manifest)
 - [Core Console: Combat & Tactical Action Primitives (4 files)](#core-console-combat-tactical-action-primitives)
 - [Core Console: Constants & Dictionaries (26 files)](#core-console-constants-dictionaries)
 - [Core Console: Constants & Protocols (1 files)](#core-console-constants-protocols)
@@ -40,7 +43,7 @@
 - [Core Console: Types & Schemas (1 files)](#core-console-types-schemas)
 - [Core Console: Types & World Chunk Contracts (1 files)](#core-console-types-world-chunk-contracts)
 - [Core Console: UI & Rendering (1 files)](#core-console-ui-rendering)
-- [Core Console: Utility Helpers (18 files)](#core-console-utility-helpers)
+- [Core Console: Utility Helpers (19 files)](#core-console-utility-helpers)
 - [Core Console: Web Workers & Async Simulation (6 files)](#core-console-web-workers-async-simulation)
 
 ---
@@ -90,6 +93,14 @@
 | `src/main.ts` | `tier1_console` | Module implementation for src/main.ts | *None (Internal / Leaf / Ambient)* | **Includes:** Pure implementation and exports for src/main.ts.<br>**Excludes:** External state mutation or unrelated subsystem logic. | • Do not duplicate or bypass exports from src/main.ts. |
 | `src/vite-env.d.ts` | `tier1_console` | Module implementation for src/vite-env.d.ts | *None (Internal / Leaf / Ambient)* | **Includes:** Pure implementation and exports for src/vite-env.d.ts.<br>**Excludes:** External state mutation or unrelated subsystem logic. | • Do not duplicate or bypass exports from src/vite-env.d.ts. |
 
+## Core Console: Campaign Editor
+
+**Modules in this domain:** 1
+
+| File | Tier | Responsibility | Canonical Entry Points | Ownership Boundary (Includes / Excludes) | Anti-Patterns |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| `src/editor/faction_matrix_ops.ts` | `tier1_console` | Pure RFC 6902 patch builders for symmetric Faction Matrix row/column creation and sparse-safe relation updates. | `buildAddFactionOps`, `buildSetFactionRelationOps` | **Includes:** Deterministic JSON Pointer patch generation for faction matrix edits.<br>**Excludes:** UI dialogs, controller state, or validation orchestration. | • Never emit asymmetric faction stubs or fragile op:'replace' updates on sparse matrix cells. |
+
 ## Core Console: Campaign Editor Subsystem
 
 **Modules in this domain:** 32
@@ -128,6 +139,22 @@
 | `src/editor/validator/trigger.validator.ts` | `tier1_console` | Helper to analyze and report a cycle. Only reports errors if the cycle lacks gating conditions. | `validateTriggers` | **Includes:** Pure implementation and exports for src/editor/validator/trigger.validator.ts.<br>**Excludes:** External state mutation or unrelated subsystem logic. | • Do not duplicate or bypass exports from src/editor/validator/trigger.validator.ts. |
 | `src/editor/validator/validator.types.ts` | `tier1_console` | Module implementation for src/editor/validator/validator.types.ts | *None (Internal / Leaf / Ambient)* | **Includes:** Coordinating facade and primary orchestration exports declared directly in src/editor/validator/validator.types.ts.<br>**Excludes:** Underlying primitive symbols re-exported from leaf modules (e.g. src/types/ruleset.types.ts). | • Do not duplicate or bypass exports from src/editor/validator/validator.types.ts. |
 | `src/editor/workspace_file_service.ts` | `tier1_console` | Parses, imports, and packages full campaigns and sparse layered-mod ZIP archives. | `CAMPAIGN_FILES`, `readCampaignFromZip`, `writeCampaignToZip`, `writeCampaignModPatchToZip` | **Includes:** Coordinating facade and primary orchestration exports declared directly in src/editor/workspace_file_service.ts.<br>**Excludes:** Underlying primitive symbols re-exported from leaf modules (e.g. src/editor/blank_slate_campaign.ts). | • Do not duplicate or bypass exports from src/editor/workspace_file_service.ts. |
+
+## Core Console: Campaign Loader
+
+**Modules in this domain:** 1
+
+| File | Tier | Responsibility | Canonical Entry Points | Ownership Boundary (Includes / Excludes) | Anti-Patterns |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| `src/core/loader/campaign_hydration.ts` | `tier1_console` | Canonical SPOC for normalizing optional CampaignData registries, rebuilding triggerBuckets, hydrating active ruleset base/system content and sprite packs, and dehydrating/stripping unmodified ruleset base records for ZIP, IDB, and playtest transfers. | `buildTriggerBuckets`, `normalizeOptionalCampaignRegistries`, `stripUnmodifiedRulesetBaseRecords`, `dehydrateCampaignForTransfer`, `hydrateCampaignForRuleset` | **Includes:** Pure transfer dehydration, ruleset base diff-stripping, and async ruleset/sprite hydration orchestration.<br>**Excludes:** ZIP compression, IndexedDB I/O, or sessionStorage persistence. | • Never write partial ad-hoc hydration helpers in workspace_file_service.ts or editor components. |
+
+## Core Console: Campaign Manifest
+
+**Modules in this domain:** 1
+
+| File | Tier | Responsibility | Canonical Entry Points | Ownership Boundary (Includes / Excludes) | Anti-Patterns |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| `src/constants/campaign_manifest.constants.ts` | `tier1_console` | Single canonical TypeScript-exhaustive manifest of every top-level CampaignData category, disk filename, optionality, fallback shape, storage tier, and Campaign Editor visibility. | `CAMPAIGN_AUXILIARY_FILES`, `CAMPAIGN_SCHEMA_REGISTRY`, `getCampaignFileDescriptors`, `getRequiredCampaignFileDescriptors`, `getOptionalCampaignFileDescriptors` | **Includes:** Static metadata descriptors for CampaignData categories and auxiliary campaign JSON files.<br>**Excludes:** Zod schemas, runtime fetchers, or UI components. | • Never duplicate hardcoded CampaignData file lists or editor visibility exclusions outside CAMPAIGN_SCHEMA_REGISTRY. |
 
 ## Core Console: Combat & Tactical Action Primitives
 
@@ -805,12 +832,13 @@
 
 ## Core Console: Utility Helpers
 
-**Modules in this domain:** 18
+**Modules in this domain:** 19
 
 | File | Tier | Responsibility | Canonical Entry Points | Ownership Boundary (Includes / Excludes) | Anti-Patterns |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | `src/utils/assert.ts` | `tier1_console` | Asserts that a value is not null or undefined. | `assertDefined`, `assertNever` | **Includes:** Pure implementation and exports for src/utils/assert.ts.<br>**Excludes:** External state mutation or unrelated subsystem logic. | • Do not duplicate or bypass exports from src/utils/assert.ts. |
-| `src/utils/campaign_mod_merge.ts` | `tier1_console` | Pure layered-mod deep-merge and sparse delta extraction engine supporting baseCampaignId inheritance, deletedRecords tombstones, theme hydration stripping, and triggerBuckets rebuild. | `MAX_MOD_LAYER_DEPTH`, `isDeletableCampaignCategory`, `isPlainObject`, `deepMergeRecord`, `applyCampaignModLayer`, `extractCampaignModDelta` | **Includes:** Pure JSON record deep-merging, sparse delta diffing, and deletedRecords tombstone application.<br>**Excludes:** Network fetching, IndexedDB storage, or ZIP archive reading/writing. | • Never duplicate mod patch merge or delta extraction logic across loader.ts or workspace_file_service.ts. |
+| `src/utils/campaign_defaults.ts` | `tier1_console` | Pure resolver deriving default walkable/wall tile IDs, player/hostile actor template IDs, and asset base paths directly from a live CampaignData document. | `resolveCampaignAssetBasePath`, `resolveCampaignDefaults` | **Includes:** Dynamic tile, actor, and asset-path fallback resolution.<br>**Excludes:** Hardcoded content IDs such as 'floor', 'orc', or hostile director 'protein' role-tag assumptions for the player. | • Never hardcode 'floor' or 'orc' or search roleTags.includes('protein') to identify the player template. |
+| `src/utils/campaign_mod_merge.ts` | `tier1_console` | Pure layered-mod deep-merge and sparse delta extraction engine supporting baseCampaignId inheritance, deletedRecords tombstones, theme hydration stripping, and triggerBuckets rebuild. | `MAX_MOD_LAYER_DEPTH`, `isDeletableCampaignCategory`, `isPlainObject`, `deepMergeRecord`, `deepEqualJson`, `applyCampaignModLayer`, `extractCampaignModDelta` | **Includes:** Pure JSON record deep-merging, sparse delta diffing, and deletedRecords tombstone application.<br>**Excludes:** Network fetching, IndexedDB storage, or ZIP archive reading/writing. | • Never duplicate mod patch merge or delta extraction logic across loader.ts or workspace_file_service.ts. |
 | `src/utils/dice.ts` | `tier1_console` | Worker-safe deterministic Mulberry32 hash floats and dice expression evaluator shared across lifecycle aging, Legends worldgen, and Ring-2 demographic rolls. | `deterministicUnitFloat`, `rollDeterministicDice` | **Includes:** Pure deterministic hash float and NdS+B dice evaluation functions.<br>**Excludes:** Ruleset-specific d20 crit/fumble logic or Math.random() calls. | • Never duplicate NdS+B dice regex parsing or use Math.random() in simulation or worker threads. |
 | `src/utils/direction.ts` | `tier1_console` | Enum of possible movement directions. | `Direction`, `DirectionDelta`, `getDirectionDelta` | **Includes:** Pure implementation and exports for src/utils/direction.ts.<br>**Excludes:** External state mutation or unrelated subsystem logic. | • Do not duplicate or bypass exports from src/utils/direction.ts. |
 | `src/utils/duration.ts` | `tier1_console` | Clock-scale parameterized turn-to-time conversion helpers and monotonic compact/verbose duration UI formatting (Perm, Xd, Xh, Xm, X<turnUnit>). | `TurnDurationScale`, `getTurnsPerMinute`, `getTurnsPerHour`, `getTurnsPerDay`, `formatTurnDurationCompact`, `formatTurnDurationVerbose` | **Includes:** Pure implementation and exports for src/utils/duration.ts.<br>**Excludes:** Ruleset spell duration string parsing or ECS state mutation. | • Do not duplicate or bypass exports from src/utils/duration.ts. |

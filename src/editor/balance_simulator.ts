@@ -10,6 +10,13 @@ import { toEntityId, type GameState, EngineMode, UIMode } from '../types/game-st
 import { DEFAULT_GLOBAL_DRAMA_BUDGET } from '../constants/pacing.constants.ts';
 import { compilePhases } from '../systems/scheme_compiler.ts';
 import { processSchemeTurn } from '../systems/scheme.system.ts';
+import { resolveCampaignDefaults } from '../utils/campaign_defaults.ts';
+
+/** Optional combatant template overrides for `runBalanceSimulations`. */
+export interface BalanceSimulationOptions {
+  readonly playerTemplateId?: string | undefined;
+  readonly enemyTemplateId?: string | undefined;
+}
 
 export interface BalanceReport {
   combat: {
@@ -28,10 +35,27 @@ export interface BalanceReport {
 
 /**
  * Runs a suite of headless automated simulations to test combat, hunger, and scheme balance.
+ *
+ * @param campaign Active campaign data document.
+ * @param runs Number of Monte Carlo runs per simulation bucket.
+ * @param options Optional combatant template overrides (defaults resolved via `resolveCampaignDefaults`).
+ * @returns Aggregated combat, hunger, and scheme balance metrics.
  */
-export function runBalanceSimulations(campaign: CampaignData, runs: number): BalanceReport {
+export function runBalanceSimulations(
+  campaign: CampaignData,
+  runs: number,
+  options?: BalanceSimulationOptions
+): BalanceReport {
   // Set deterministic seed for the balance run
   initRNG(42);
+  const defaults = resolveCampaignDefaults(campaign);
+  const playerTemplateId =
+    options?.playerTemplateId || defaults.playerTemplateId || Object.keys(campaign.entities)[0] || 'player';
+  const enemyTemplateId =
+    options?.enemyTemplateId ||
+    defaults.hostileTemplateId ||
+    Object.keys(campaign.entities).find((id) => id !== playerTemplateId) ||
+    playerTemplateId;
 
   let combatWins = 0;
   let totalCombatTurns = 0;
@@ -45,9 +69,9 @@ export function runBalanceSimulations(campaign: CampaignData, runs: number): Bal
   // 1. COMBAT SIMULATION (Headless AI Arena fights)
   for (let i = 0; i < runs; i++) {
     // Setup a mock mini combat state
-    let state = createMockGameState(campaign);
-    const [state1, player] = spawnEntity(state, 'player', 5, 5);
-    const [state2, monster] = spawnEntity(state1, 'orc', 5, 6);
+    let state = createMockGameState(campaign, defaults.walkableTileId ?? 'stone_floor');
+    const [state1, player] = spawnEntity(state, playerTemplateId, 5, 5);
+    const [state2, monster] = spawnEntity(state1, enemyTemplateId, 5, 6);
     state = state2;
 
     let turns = 0;
@@ -101,8 +125,8 @@ export function runBalanceSimulations(campaign: CampaignData, runs: number): Bal
 
   // 2. HUNGER SIMULATION
   for (let i = 0; i < runs; i++) {
-    let state = createMockGameState(campaign);
-    const [state1, player] = spawnEntity(state, 'player', 5, 5);
+    let state = createMockGameState(campaign, defaults.walkableTileId ?? 'stone_floor');
+    const [state1, player] = spawnEntity(state, playerTemplateId, 5, 5);
     state = state1;
 
     let turns = 0;
@@ -127,7 +151,7 @@ export function runBalanceSimulations(campaign: CampaignData, runs: number): Bal
   const firstSchemeRecipeId = Object.keys(campaign.schemeRecipes)[0];
   if (firstSchemeRecipeId !== undefined) {
     for (let i = 0; i < runs; i++) {
-      let state = createMockGameState(campaign);
+      let state = createMockGameState(campaign, defaults.walkableTileId ?? 'stone_floor');
       const mastermindId = toEntityId(state.nextEntityId);
       state = {
         ...state,
@@ -196,9 +220,9 @@ export function runBalanceSimulations(campaign: CampaignData, runs: number): Bal
   };
 }
 
-function createMockGameState(campaign: CampaignData): GameState {
+function createMockGameState(campaign: CampaignData, defaultWalkableTileId: string): GameState {
   return {
-    campaignId: 'default',
+    campaignId: campaign.manifest.id || 'default',
     campaign,
     dynamicQuests: {},
     entities: [],
@@ -207,7 +231,7 @@ function createMockGameState(campaign: CampaignData): GameState {
       width: 10,
       height: 10,
       tiles: Array.from({ length: 100 }, (_, i) => ({
-        tileId: 'floor',
+        tileId: defaultWalkableTileId,
         x: i % 10,
         y: Math.floor(i / 10),
         explored: true

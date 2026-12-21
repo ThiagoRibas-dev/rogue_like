@@ -1,6 +1,7 @@
 import type { JSX } from 'preact';
 import type { EditorController } from '../../../../editor/campaign_editor.ts';
-import { FactionRelationEnum } from '../../../../types/campaign.types.ts';
+import { buildAddFactionOps, buildSetFactionRelationOps } from '../../../../editor/faction_matrix_ops.ts';
+import { type FactionRelation, FactionRelationEnum } from '../../../../types/campaign.types.ts';
 import type { PatchOperation } from '../../../../utils/json-patch.ts';
 import { Button, IconButton } from '../../primitives/Button.tsx';
 import { Select } from '../../primitives/FormControls.tsx';
@@ -33,22 +34,10 @@ export function FactionMatrixEditor({ controller, basePath }: FactionMatrixEdito
       }
     });
     if (!newId) return;
-    const cleanId = newId.trim();
-    const ops: PatchOperation[] = [];
-    const newRow: Record<string, string> = {};
-    for (const existingId of factionIds) {
-      newRow[existingId] = 'neutral';
+    const ops = buildAddFactionOps(doc, basePath, newId);
+    if (ops.length > 0) {
+      controller.applyOperations(ops);
     }
-    newRow[cleanId] = 'friendly';
-    ops.push({ op: 'add', path: `${basePath}/${escapeJsonPointerSegment(cleanId)}`, value: newRow });
-    for (const existingId of factionIds) {
-      ops.push({
-        op: 'add',
-        path: `${basePath}/${escapeJsonPointerSegment(existingId)}/${escapeJsonPointerSegment(cleanId)}`,
-        value: 'neutral'
-      });
-    }
-    controller.applyOperations(ops);
   };
 
   const handleRemoveFaction = async (rowId: string): Promise<void> => {
@@ -131,13 +120,9 @@ export function FactionMatrixEditor({ controller, basePath }: FactionMatrixEdito
                           options={relationOptions}
                           ariaLabel={`Relation ${rowId} to ${colId}`}
                           onChange={(next) =>
-                            controller.applyOperations([
-                              {
-                                op: 'replace',
-                                path: `${basePath}/${escapeJsonPointerSegment(rowId)}/${escapeJsonPointerSegment(colId)}`,
-                                value: next
-                              }
-                            ])
+                            controller.applyOperations(
+                              buildSetFactionRelationOps(basePath, rowId, colId, next as FactionRelation)
+                            )
                           }
                         />
                       </td>

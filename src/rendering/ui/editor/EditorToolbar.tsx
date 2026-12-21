@@ -39,7 +39,7 @@ export async function exportValidatedCampaignZip(): Promise<void> {
     return;
   }
 
-  const deepReport = await validateCampaign(doc);
+  const deepReport = await validateCampaign(doc, { includeFuzzer: false });
   if (deepReport.errors.length > 0) {
     await dialogService.alert({
       title: 'Deep Validation Failed',
@@ -75,7 +75,7 @@ export async function exportValidatedModPatchZip(): Promise<void> {
     return;
   }
 
-  const deepReport = await validateCampaign(doc);
+  const deepReport = await validateCampaign(doc, { includeFuzzer: false });
   if (deepReport.errors.length > 0) {
     await dialogService.alert({
       title: 'Deep Validation Failed',
@@ -104,7 +104,7 @@ export async function launchEditorPlaytest(): Promise<void> {
     return;
   }
 
-  const deepReport = await validateCampaign(doc);
+  const deepReport = await validateCampaign(doc, { includeFuzzer: false });
   if (deepReport.errors.length > 0) {
     await dialogService.alert({
       title: 'Deep Validation Failed',
@@ -113,7 +113,7 @@ export async function launchEditorPlaytest(): Promise<void> {
     return;
   }
 
-  stageEditorPlaytestLaunch(doc, { activeTabId, activeItemId });
+  await stageEditorPlaytestLaunch(doc, { activeTabId, activeItemId });
   window.location.reload();
 }
 

@@ -51,6 +51,10 @@ import {
   VALID_DR_BYPASS_KEYS
 } from '../src/rulesets/dnd35e/constants/protocol_keys.constants.ts';
 import { isValidConsoleLangTag } from '../src/constants/protocol_keys.constants.ts';
+import {
+  CAMPAIGN_AUXILIARY_FILES,
+  getCampaignFileDescriptors
+} from '../src/constants/campaign_manifest.constants.ts';
 import type { RulesetId } from '../src/types/ruleset.types.ts';
 import { validateSsotRegistries } from './ssot_parity.ts';
 
@@ -58,26 +62,8 @@ import { validateSsotRegistries } from './ssot_parity.ts';
 // Helpers
 // ──────────────────────────────────────────────
 
-function toSnakeCase(str: string): string {
-  return str.replace(/[A-Z]/g, (letter) => `_${letter.toLowerCase()}`);
-}
-
 function isCampaignDir(dirPath: string): boolean {
   return existsSync(join(dirPath, 'manifest.json'));
-}
-
-/**
- * Category keys whose on-disk JSON filename diverges from the snake_case
- * convention. `schemeRecipes` is persisted as `schemes.json` — the filename
- * the runtime loader fetches (`src/core/loader.ts`) — not `scheme_recipes.json`.
- */
-const CATEGORY_FILE_OVERRIDES: Partial<Record<keyof CampaignData, string>> = {
-  schemeRecipes: 'schemes.json'
-};
-
-/** Resolves the on-disk campaign JSON filename for a category key. */
-function resolveCategoryFilename(key: keyof CampaignData): string {
-  return CATEGORY_FILE_OVERRIDES[key] ?? `${toSnakeCase(key)}.json`;
 }
 
 // ──────────────────────────────────────────────
@@ -232,10 +218,10 @@ function validateAiPromptKitParity(): ParityResult {
     return result;
   }
 
-  const expectedFiles = (Object.keys(CampaignCategorySchemas) as (keyof CampaignData)[])
-    .filter((key) => key !== 'triggerBuckets' && key !== 'systemContent')
-    .map((key) => resolveCategoryFilename(key));
-  expectedFiles.push('keybinds.json');
+  const expectedFiles: string[] = [
+    ...getCampaignFileDescriptors().map((d) => d.filename),
+    ...CAMPAIGN_AUXILIARY_FILES
+  ];
 
   for (const file of expectedFiles) {
     const campaignPath = join(DEFAULT_CAMPAIGN_ROOT, file);
@@ -315,36 +301,11 @@ function loadAndValidateZod(dir: string): { data?: CampaignData; errors: number;
   const campaignData: Record<string, unknown> = {};
   let missingCount = 0;
 
-  const noDefaultFallbackKeys: ReadonlySet<keyof CampaignData> = new Set([
-    'needDefinitions',
-    'jobTypes',
-    'occupations',
-    'schedules',
-    'preferencePools',
-    'personalityGeneration',
-    'socialActions',
-    'dialoguePools',
-    'bondTypes',
-    'lawProfiles',
-    'deities',
-    'policies',
-    'crops',
-    'stageTables',
-    'speciesCompatibility',
-    'genders',
-    'settlementCategories',
-    'demographicProfiles',
-    'ambitions',
-    'endConditions'
-  ]);
-
-  const keys = Object.keys(CampaignCategorySchemas) as (keyof CampaignData)[];
-  for (const key of keys) {
-    if (key === 'triggerBuckets' || key === 'systemContent') continue;
-
-    const filename = resolveCategoryFilename(key);
+  for (const desc of getCampaignFileDescriptors()) {
+    const key = desc.key;
+    const filename = desc.filename;
     let filePath = join(dir, filename);
-    if (!existsSync(filePath) && basename(dir) !== 'default' && !noDefaultFallbackKeys.has(key)) {
+    if (!existsSync(filePath) && basename(dir) !== 'default' && !desc.optional) {
       const defaultPath = join(CAMPAIGNS_ROOT, 'default', filename);
       if (existsSync(defaultPath)) {
         filePath = defaultPath;

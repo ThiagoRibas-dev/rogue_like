@@ -2,6 +2,7 @@ import * as ROT from 'rot-js';
 import { CURRENT_SCHEMA_VERSION } from '../constants/campaign.constants.ts';
 import { loadEditorWorkspace, saveEditorWorkspace } from '../core/campaign_store.ts';
 import { loadCampaign } from '../core/loader.ts';
+import { hydrateCampaignForRuleset } from '../core/loader/campaign_hydration.ts';
 import { hydrateCampaignSpritePacks } from '../core/loader/sprite_pack_loader.ts';
 import { runEncounterDirector } from '../map/encounter_director.ts';
 import { generateArea, type GeneratedArea } from '../map/generator.ts';
@@ -10,9 +11,17 @@ import { type CampaignData, CampaignDataSchema } from '../types/campaign.types.t
 import { applyPatch, generateInversePatch, type PatchOperation } from '../utils/json-patch.ts';
 import { auditCampaignLinks, getValueAtPath } from './campaign_link_auditor.ts';
 import type { ValidationError } from './validator/validator.types.ts';
-import { readCampaignFromZip, writeCampaignModPatchToZip, writeCampaignToZip } from './workspace_file_service.ts';
+import {
+  getPreservedAuxiliaryFiles,
+  readCampaignFromZip,
+  writeCampaignModPatchToZip,
+  writeCampaignToZip
+} from './workspace_file_service.ts';
 
 export * from './campaign_link_auditor.ts';
+
+const COALESCING_WINDOW_MS = 800;
+const VALIDATION_DEBOUNCE_MS = 250;
 
 /**
  * Controls operations in the Campaign Editor, handling workspace save/load, validation, undo/redo, and sandbox generation.
@@ -39,6 +48,7 @@ export interface EditorController {
     overrides?: { crBudget?: number; encounterProfileId?: string }
   ): GeneratedArea;
   onChange(listener: (doc: CampaignData, errors: ReadonlyArray<ValidationError>, isCoalesced: boolean) => void): void;
+  dispose?(): void;
 }
 
 /**
@@ -53,6 +63,9 @@ export class CampaignEditor implements EditorController {
   private lastEditedPath: string | null = null;
   private lastEditedTime = 0;
   private coalescedOriginalValue: unknown = undefined;
+  private cachedErrors: ReadonlyArray<ValidationError> = [];
+  private pendingValidationTimer: ReturnType<typeof setTimeout> | null = null;
+  private preservedAuxiliaryFiles: Readonly<Record<string, string>> | undefined = undefined;
 
   private onChangeListeners: Array<
     (doc: CampaignData, errors: ReadonlyArray<ValidationError>, isCoalesced: boolean) => void
@@ -93,6 +106,7 @@ export class CampaignEditor implements EditorController {
     this.isDirty = false;
     this.lastEditedPath = null;
     this.coalescedOriginalValue = undefined;
+    this.preservedAuxiliaryFiles = undefined;
     this.emitChange();
   }
 
@@ -157,7 +171,7 @@ export class CampaignEditor implements EditorController {
     try {
       const newDoc = await loadEditorWorkspace(workspaceId);
       if (!newDoc) throw new Error('Workspace not found in database.');
-      const hydratedDoc = await hydrateCampaignSpritePacks(newDoc);
+      const hydratedDoc = await hydrateCampaignForRuleset(newDoc, { normalize: true, hydrateSprites: true });
       this.doc = hydratedDoc;
       this.workspaceId = workspaceId;
       this.undoStack = [];
@@ -165,6 +179,7 @@ export class CampaignEditor implements EditorController {
       this.isDirty = false;
       this.lastEditedPath = null;
       this.coalescedOriginalValue = undefined;
+      this.preservedAuxiliaryFiles = undefined;
       this.emitChange();
     } catch (err) {
       console.error('Failed to load workspace:', err);
@@ -208,6 +223,7 @@ export class CampaignEditor implements EditorController {
       this.redoStack = [];
       this.lastEditedPath = null;
       this.coalescedOriginalValue = undefined;
+      this.preservedAuxiliaryFiles = getPreservedAuxiliaryFiles(newDoc);
       this.emitChange();
       toastService.push(`Imported "${newDoc.manifest.name}"`, 'success');
     } catch (err) {
@@ -240,7 +256,9 @@ export class CampaignEditor implements EditorController {
     }
 
     try {
-      const blob = await writeCampaignToZip(this.doc);
+      const blob = await writeCampaignToZip(this.doc, {
+        ...(this.preservedAuxiliaryFiles ? { auxiliaryFiles: this.preservedAuxiliaryFiles } : {})
+      });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
@@ -272,7 +290,7 @@ export class CampaignEditor implements EditorController {
 
     this.doc.manifest.schemaVersion = CURRENT_SCHEMA_VERSION;
     try {
-      const baseCampaign = await loadCampaign(baseCampaignId);
+      const baseCampaign = await loadCampaign(baseCampaignId, { ignoreEditorSessionOverride: true });
       const blob = await writeCampaignModPatchToZip(baseCampaign, this.doc);
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
@@ -302,7 +320,7 @@ export class CampaignEditor implements EditorController {
     const path = primaryOp?.path ?? '';
 
     if (coalesce && primaryOp) {
-      if (this.lastEditedPath === path && now - this.lastEditedTime < 800) {
+      if (this.lastEditedPath === path && now - this.lastEditedTime < COALESCING_WINDOW_MS) {
         try {
           this.doc = applyPatch(this.doc, ops);
           this.lastEditedTime = now;
@@ -329,7 +347,7 @@ export class CampaignEditor implements EditorController {
       this.undoStack.push(inverse);
       this.redoStack = [];
 
-      this.emitChange();
+      this.emitChange(coalesce);
       this.refreshSpritePacksIfNeeded(ops);
     } catch (err) {
       console.error('Failed to apply patch operations:', err);
@@ -382,6 +400,7 @@ export class CampaignEditor implements EditorController {
 
   /** Validates the current document against the Zod schema and returns any errors. */
   public validate(): ReadonlyArray<ValidationError> {
+    this.clearPendingValidationTimer();
     const errors: ValidationError[] = [];
     const result = CampaignDataSchema.safeParse(this.doc);
 
@@ -396,8 +415,13 @@ export class CampaignEditor implements EditorController {
     }
 
     auditCampaignLinks(this.doc, errors);
-
+    this.cachedErrors = errors;
     return errors;
+  }
+
+  /** Cancels any pending debounced validation timer. */
+  public dispose(): void {
+    this.clearPendingValidationTimer();
   }
 
   private flushCoalescedEdit(): void {
@@ -440,8 +464,14 @@ export class CampaignEditor implements EditorController {
       .catch(console.error);
   }
 
-  private emitChange(isCoalesced = false): void {
-    const errors = this.validate();
+  private clearPendingValidationTimer(): void {
+    if (this.pendingValidationTimer !== null) {
+      clearTimeout(this.pendingValidationTimer);
+      this.pendingValidationTimer = null;
+    }
+  }
+
+  private notifyListeners(errors: ReadonlyArray<ValidationError>, isCoalesced: boolean): void {
     for (const listener of this.onChangeListeners) {
       try {
         listener(this.doc, errors, isCoalesced);
@@ -449,5 +479,20 @@ export class CampaignEditor implements EditorController {
         console.error('Error in change listener:', err);
       }
     }
+  }
+
+  private emitChange(isCoalesced = false): void {
+    if (isCoalesced) {
+      this.notifyListeners(this.cachedErrors, true);
+      this.clearPendingValidationTimer();
+      this.pendingValidationTimer = setTimeout(() => {
+        this.pendingValidationTimer = null;
+        const freshErrors = this.validate();
+        this.notifyListeners(freshErrors, false);
+      }, VALIDATION_DEBOUNCE_MS);
+      return;
+    }
+    const freshErrors = this.validate();
+    this.notifyListeners(freshErrors, false);
   }
 }

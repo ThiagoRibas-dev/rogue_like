@@ -3,12 +3,59 @@ import { useState } from 'preact/hooks';
 import type { EditorController } from '../../../../editor/campaign_editor.ts';
 import type { ValidationError } from '../../../../editor/validator/validator.types.ts';
 import { evaluateCondition } from '../../../../systems/trigger.system.ts';
-import { ComponentType } from '../../../../types/components.types.ts';
+import type { CampaignData } from '../../../../types/campaign.types.ts';
+import { type Component, ComponentType } from '../../../../types/components.types.ts';
 import type { DialogueTree } from '../../../../types/dialogue.types.ts';
 import { type GameEvent, GameEventType } from '../../../../types/events.types.ts';
-import type { EntityId, GameState } from '../../../../types/game-state.types.ts';
+import { type EntityId, type GameState, toEntityId } from '../../../../types/game-state.types.ts';
 import { Button } from '../../primitives/Button.tsx';
 import { FormField, TextInput } from '../../primitives/FormControls.tsx';
+
+/**
+ * Constructs a minimal valid `GameState` stub with component-keyed record bags (NOT arrays)
+ * so `evaluateCondition()` resolves NPC memory facts, knowledge, and faction standings accurately.
+ *
+ * @param campaign Active campaign document.
+ * @param factsArr Simulated NPC memory fact IDs.
+ * @param knowledgeIds Simulated NPC knowledge IDs.
+ * @param factionStandings Simulated NPC faction standing scores.
+ * @returns Mock `GameState` suitable for `evaluateCondition()`.
+ */
+export function buildDialogueSimMockState(
+  campaign: Readonly<CampaignData>,
+  factsArr: ReadonlyArray<string>,
+  knowledgeIds: ReadonlyArray<string>,
+  factionStandings: Record<string, number>
+): GameState {
+  const knowledgeDict: Record<string, { id: string; type: 'secret'; description: string; tags: string[] }> = {};
+  for (const k of knowledgeIds) {
+    knowledgeDict[k] = { id: k, type: 'secret', description: '', tags: [] };
+  }
+
+  const playerBag: Readonly<Record<string, Component>> = {
+    [ComponentType.Player]: { type: ComponentType.Player }
+  };
+  const npcBag: Readonly<Record<string, Component>> = {
+    [ComponentType.Memory]: {
+      type: ComponentType.Memory,
+      facts: [...factsArr],
+      factionStandings: { ...factionStandings },
+      grudges: [],
+      knowledge: knowledgeDict
+    }
+  };
+
+  return {
+    campaign: { ...campaign },
+    entities: [toEntityId(1), toEntityId(2)],
+    events: [],
+    globalTurn: 0,
+    components: new Map<EntityId, Readonly<Record<string, Component>>>([
+      [toEntityId(1), playerBag],
+      [toEntityId(2), npcBag]
+    ])
+  } as unknown as GameState;
+}
 
 interface SimNodeResult {
   readonly nodeId: string;
@@ -57,32 +104,11 @@ export function DialogueSimulatorPanel({
       .split(',')
       .map((s) => s.trim())
       .filter(Boolean);
-    const knowledgeDict: Record<string, { id: string; type: 'secret'; description: string; tags: string[] }> = {};
-    for (const k of knowledgeText
+    const knowledgeIds = knowledgeText
       .split(',')
       .map((s) => s.trim())
-      .filter(Boolean)) {
-      knowledgeDict[k] = { id: k, type: 'secret', description: '', tags: [] };
-    }
-
-    const mockState = {
-      campaign: { ...controller.getDocument() },
-      components: new Map([
-        [1 as EntityId, [{ type: ComponentType.Player }]],
-        [
-          2 as EntityId,
-          [
-            {
-              type: ComponentType.Memory,
-              facts: factsArr,
-              factionStandings: factionsObj,
-              grudges: [],
-              knowledge: knowledgeDict
-            }
-          ]
-        ]
-      ])
-    } as unknown as GameState;
+      .filter(Boolean);
+    const mockState = buildDialogueSimMockState(controller.getDocument(), factsArr, knowledgeIds, factionsObj);
 
     const dummyEvent = { type: GameEventType.EntityMoved } as unknown as GameEvent;
     const nodeResults: SimNodeResult[] = [];

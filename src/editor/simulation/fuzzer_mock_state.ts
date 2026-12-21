@@ -23,6 +23,7 @@ import { spawnEntity } from '../../core/ecs/ecs_spawner.ts';
 import { generateArea } from '../../map/generator.ts';
 import { compilePhases } from '../../systems/scheme_compiler.ts';
 import { DEFAULT_GLOBAL_DRAMA_BUDGET } from '../../constants/pacing.constants.ts';
+import { resolveCampaignDefaults } from '../../utils/campaign_defaults.ts';
 
 /**
  * Creates the initial mock GameState for a headless fuzzer run.
@@ -169,11 +170,8 @@ export function createMockFuzzerState(campaignConfig: Readonly<CampaignData>): G
     }
   };
 
-  // Spawn the player
-  const playerTemplateId =
-    Object.entries(campaign.entities).find(
-      ([, e]) => e.tags?.includes('actor') && e.roleTags?.includes('protein')
-    )?.[0] ?? 'player';
+  // Spawn the player using dynamic campaign defaults (never hostile director 'protein' tag)
+  const playerTemplateId = resolveCampaignDefaults(campaign).playerTemplateId ?? 'player';
   const finalPlayerTemplate = campaign.entities[playerTemplateId] ? playerTemplateId : 'player';
 
   // Make sure we have a player template of some kind, even if it's default

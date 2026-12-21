@@ -1,7 +1,8 @@
 import type { JSX } from 'preact';
+import { useState } from 'preact/hooks';
 import { getRuleset } from '../../../rulesets/registry.ts';
 import { type CampaignData, CampaignCategorySchemas, CampaignDataSchema } from '../../../types/campaign.types.ts';
-import { getCategoryAuthoringLevel, VIEW_GROUPS } from '../../editor/editor_config.ts';
+import { getCategoryAuthoringLevel, isCategoryReadOnly, VIEW_GROUPS } from '../../editor/editor_config.ts';
 import { Button } from '../primitives/Button.tsx';
 import { Badge, type BadgeTone } from '../primitives/DataDisplay.tsx';
 import { Tabs } from '../primitives/Tabs.tsx';
@@ -36,6 +37,34 @@ function getAuthoringBadgeMeta(level: 'Static' | 'Blueprint' | 'Dynamic'): {
     case 'Dynamic':
       return { code: 'DYN', tone: 'accent' };
   }
+}
+
+function ReadOnlyReferenceBucket({
+  bucketKey,
+  bucketVal
+}: {
+  readonly bucketKey: string;
+  readonly bucketVal: unknown;
+}): JSX.Element {
+  const [isOpen, setIsOpen] = useState(false);
+  const count =
+    bucketVal && typeof bucketVal === 'object'
+      ? Array.isArray(bucketVal)
+        ? bucketVal.length
+        : Object.keys(bucketVal).length
+      : 0;
+  return (
+    <details
+      className="ui-editor-collapsible"
+      open={isOpen}
+      onToggle={(evt) => setIsOpen((evt.currentTarget as HTMLDetailsElement).open)}
+    >
+      <summary>
+        {bucketKey} ({count})
+      </summary>
+      {isOpen ? <pre className="ui-editor-json-preview">{JSON.stringify(bucketVal, null, 2)}</pre> : null}
+    </details>
+  );
 }
 
 /**
@@ -206,6 +235,37 @@ export function EditorWorkspace(): JSX.Element | null {
 
     const level = getCategoryAuthoringLevel(categoryKey);
     const levelMeta = getAuthoringBadgeMeta(level);
+    if (isCategoryReadOnly(categoryKey)) {
+      const refValue = doc[categoryKey];
+      const refBuckets =
+        refValue && typeof refValue === 'object' && !Array.isArray(refValue)
+          ? Object.entries(refValue as Record<string, unknown>)
+          : [];
+      return (
+        <div className="ui-editor-item-view">
+          <div className="ui-editor-workspace__header">
+            <div className="ui-editor-workspace__title-row">
+              <h2 className="ui-editor-workspace__title">{resolvedTab.label}</h2>
+              <Badge tone="info">Read-Only</Badge>
+            </div>
+          </div>
+          <p className="ui-editor-muted">
+            Loaded automatically from the active ruleset ({doc.manifest.rulesetId ?? 'classic'}). Override entries by
+            authoring matching records in your campaign registries instead of editing this view.
+          </p>
+          {refBuckets.length === 0 ? (
+            <p className="ui-editor-muted">No external ruleset reference tables for this ruleset.</p>
+          ) : (
+            <div className="ui-editor-readonly-ref-list">
+              {refBuckets.map(([bucketKey, bucketVal]) => (
+                <ReadOnlyReferenceBucket key={bucketKey} bucketKey={bucketKey} bucketVal={bucketVal} />
+              ))}
+            </div>
+          )}
+        </div>
+      );
+    }
+
     const singletonSchema = CampaignDataSchema.shape[categoryKey];
 
     return (

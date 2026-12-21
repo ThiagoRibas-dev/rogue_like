@@ -1,10 +1,11 @@
 import type { JSX } from 'preact';
-import { useState } from 'preact/hooks';
+import { useMemo, useState } from 'preact/hooks';
 import { type BalanceReport, runBalanceSimulations } from '../../../../editor/balance_simulator.ts';
 import type { EditorController } from '../../../../editor/campaign_editor.ts';
+import { resolveCampaignDefaults } from '../../../../utils/campaign_defaults.ts';
 import { Button } from '../../primitives/Button.tsx';
 import { Badge } from '../../primitives/DataDisplay.tsx';
-import { FormField, NumberInput } from '../../primitives/FormControls.tsx';
+import { FormField, NumberInput, Select } from '../../primitives/FormControls.tsx';
 import { dialogService } from '../../primitives/dialog_service.ts';
 
 const DEFAULT_BALANCE_RUNS = 50;
@@ -24,15 +25,36 @@ export interface BalanceLabProps {
  * Automated Balance QA simulator computing combat win-rates, hunger survival pressure, and scheme pacing.
  */
 export function BalanceLab({ controller }: BalanceLabProps): JSX.Element {
+  const doc = controller.getDocument();
+  const defaults = useMemo(() => resolveCampaignDefaults(doc), [doc]);
+  const actorOptions = useMemo(() => {
+    const entries = Object.entries(doc.entities ?? {}).filter(([, e]) => e.isActor !== false);
+    const source = entries.length > 0 ? entries : Object.entries(doc.entities ?? {});
+    return source.map(([id, entity]) => ({
+      value: id,
+      label: entity.name ? `${entity.name} (${id})` : id
+    }));
+  }, [doc.entities]);
+
   const [runs, setRuns] = useState<number>(DEFAULT_BALANCE_RUNS);
+  const [playerTemplateId, setPlayerTemplateId] = useState<string>(() => defaults.playerTemplateId ?? '');
+  const [enemyTemplateId, setEnemyTemplateId] = useState<string>(() => defaults.hostileTemplateId ?? '');
   const [isRunning, setIsRunning] = useState<boolean>(false);
   const [report, setReport] = useState<BalanceReport | null>(null);
+
+  const resolvedPlayerId =
+    playerTemplateId && doc.entities[playerTemplateId] ? playerTemplateId : (defaults.playerTemplateId ?? '');
+  const resolvedEnemyId =
+    enemyTemplateId && doc.entities[enemyTemplateId] ? enemyTemplateId : (defaults.hostileTemplateId ?? '');
 
   const handleRun = (): void => {
     setIsRunning(true);
     setTimeout(() => {
       try {
-        const nextReport = runBalanceSimulations(controller.getDocument(), runs);
+        const nextReport = runBalanceSimulations(controller.getDocument(), runs, {
+          ...(resolvedPlayerId ? { playerTemplateId: resolvedPlayerId } : {}),
+          ...(resolvedEnemyId ? { enemyTemplateId: resolvedEnemyId } : {})
+        });
         setReport(nextReport);
       } catch (err: unknown) {
         void dialogService.alert({
@@ -66,6 +88,22 @@ export function BalanceLab({ controller }: BalanceLabProps): JSX.Element {
   return (
     <div className="ui-editor-lab-pane">
       <div className="ui-editor-lab-controls">
+        <FormField label="Combatant A (Player)">
+          <Select
+            value={resolvedPlayerId}
+            options={actorOptions}
+            ariaLabel="Balance Combatant A"
+            onChange={setPlayerTemplateId}
+          />
+        </FormField>
+        <FormField label="Enemy (Combatant B)">
+          <Select
+            value={resolvedEnemyId}
+            options={actorOptions}
+            ariaLabel="Balance Enemy"
+            onChange={setEnemyTemplateId}
+          />
+        </FormField>
         <FormField label="Simulation Runs">
           <NumberInput
             value={runs}
@@ -76,7 +114,7 @@ export function BalanceLab({ controller }: BalanceLabProps): JSX.Element {
           />
         </FormField>
         <div className="ui-editor-lab-actions">
-          <Button variant="primary" disabled={isRunning} onClick={handleRun}>
+          <Button variant="primary" disabled={isRunning || !resolvedPlayerId || !resolvedEnemyId} onClick={handleRun}>
             {isRunning ? '⏳ Running Sim...' : '▶ Run Balance Pass'}
           </Button>
         </div>

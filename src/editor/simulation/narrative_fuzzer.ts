@@ -90,14 +90,21 @@ export function tickHeadlessTurn(state: GameState, entityId: EntityId): GameStat
  */
 export function runFuzzerBatch(campaign: Readonly<CampaignData>, options: FuzzerOptions): FuzzerReport {
   const results: FuzzerTelemetry[] = [];
+  let totalActorTurns = 0;
+  const maxActorTurns = options.maxActorTurns;
+  const maxActorTurnsPerRun = options.maxActorTurnsPerRun;
 
   for (let i = 0; i < options.runs; i++) {
+    if (maxActorTurns !== undefined && totalActorTurns >= maxActorTurns) {
+      break;
+    }
     const seed = options.seedOverride || Math.floor(rng.getUniform() * 1000000).toString();
     ROT.RNG.setSeed(Number(seed));
 
     let state = createMockFuzzerState(campaign);
 
     let turns = 0;
+    let runActorTurns = 0;
     let error: FuzzerError | null = null;
     const timeline: string[] = [];
 
@@ -125,6 +132,8 @@ export function runFuzzerBatch(campaign: Readonly<CampaignData>, options: Fuzzer
       try {
         for (const actorId of allActors) {
           state = tickHeadlessTurn(state, actorId);
+          totalActorTurns++;
+          runActorTurns++;
         }
       } catch (err) {
         const type: FuzzerErrorType =
@@ -173,6 +182,8 @@ export function runFuzzerBatch(campaign: Readonly<CampaignData>, options: Fuzzer
       }
 
       if (options.stopOnFirstError && error) break;
+      if (maxActorTurnsPerRun !== undefined && runActorTurns >= maxActorTurnsPerRun) break;
+      if (maxActorTurns !== undefined && totalActorTurns >= maxActorTurns) break;
     }
 
     results.push({

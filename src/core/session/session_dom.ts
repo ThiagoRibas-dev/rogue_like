@@ -8,12 +8,14 @@ import { applySettingsToDOM } from '../../rendering/ui/core/apply_settings.ts';
 import { uiStore } from '../../rendering/ui/core/ui_store.ts';
 import {
   clearEditorPlaytestActive,
+  EDITOR_PLAYTEST_CAMPAIGN_ID_KEY,
   EDITOR_PLAYTEST_LAUNCH_KEY,
   EDITOR_PLAYTEST_SEED_KEY,
   EDITOR_PLAYTEST_SPAWN_KEY,
   markEditorPlaytestActive
 } from '../../rendering/ui/editor/playtest_bridge.ts';
 import { dialogService } from '../../rendering/ui/primitives/dialog_service.ts';
+import type { CampaignData } from '../../types/campaign.types.ts';
 import { type EntityId, UIMode } from '../../types/game-state.types.ts';
 import type { RulesetId } from '../../types/ruleset.types.ts';
 import { continueGame, startNewGame } from '../bootstrap.ts';
@@ -353,12 +355,17 @@ export function bindDOMControls(display: ROT.Display): void {
       }
       sessionStorage.removeItem(EDITOR_PLAYTEST_SPAWN_KEY);
     }
+    const stagedCampaignId = sessionStorage.getItem(EDITOR_PLAYTEST_CAMPAIGN_ID_KEY)?.trim() || 'default';
     setTimeout(() => {
       startNewGame(
-        'default',
+        stagedCampaignId,
         getGameState(),
         display,
-        (newState) => setGameState(newState),
+        (newState) => {
+          setGameState(applyCartridgeNewGameHook(newState));
+          applySettingsToDOM();
+          markAllDomainsDirty();
+        },
         undefined,
         spawnOverride
       ).catch(console.error);
@@ -366,12 +373,26 @@ export function bindDOMControls(display: ROT.Display): void {
   }
 
   window.addEventListener('PlaySandboxEncounter', (e: Event) => {
-    const customEvent = e as CustomEvent;
-    const generatedArea = customEvent.detail.generatedArea;
+    const customEvent = e as CustomEvent<{
+      generatedArea?: Parameters<typeof startSandboxEncounter>[3];
+      campaign?: CampaignData;
+    }>;
+    const generatedArea = customEvent.detail?.generatedArea;
     if (!generatedArea) return;
+    const preloadedCampaign = customEvent.detail?.campaign;
+    const campaignId = preloadedCampaign?.manifest.id || 'default';
     clearScheduler();
-    startSandboxEncounter('default', getGameState(), display, generatedArea, (newState) =>
-      setGameState(newState)
+    startSandboxEncounter(
+      campaignId,
+      getGameState(),
+      display,
+      generatedArea,
+      (newState) => {
+        setGameState(newState);
+        applySettingsToDOM();
+        markAllDomainsDirty();
+      },
+      preloadedCampaign
     ).catch(console.error);
   });
 }

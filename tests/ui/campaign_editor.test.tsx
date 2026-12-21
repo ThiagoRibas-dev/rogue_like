@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it } from 'bun:test';
 import { Window } from 'happy-dom';
 import { render } from 'preact';
 import { z } from 'zod';
+import { CAMPAIGN_SCHEMA_REGISTRY } from '../../src/constants/campaign_manifest.constants.ts';
 import { inputScopeManager } from '../../src/core/input/input_scope_manager.ts';
 import { PresentationDomain } from '../../src/core/presentation_queue.ts';
 import { CampaignEditor } from '../../src/editor/campaign_editor.ts';
@@ -105,7 +106,8 @@ describe('Phase 44 Preact Campaign Editor & Schema Auto-Discovery', () => {
     for (const key of schemaKeys) {
       expect(CAMPAIGN_CATEGORY_META[key]).toBeDefined();
       expect(CampaignCategorySchemas[key]).toBeDefined();
-      expect(viewGroupTabIds.has(key)).toBe(true);
+      const visibility = CAMPAIGN_SCHEMA_REGISTRY[key].editorVisibility;
+      expect(viewGroupTabIds.has(key)).toBe(visibility !== 'hidden');
     }
 
     expect(resolveCategoryPanelType('items')).toBe('dictionary');

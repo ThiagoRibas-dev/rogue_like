@@ -18,6 +18,7 @@ export function ValidationDock(): JSX.Element | null {
   const errors = useEditorSelector((s) => s.errors);
   const deepReport = useEditorSelector((s) => s.deepReport);
   const isValidatingDeep = useEditorSelector((s) => s.isValidatingDeep);
+  const isRunningFuzzer = useEditorSelector((s) => s.isRunningFuzzer);
   const docVersion = useEditorSelector((s) => s.documentVersion);
   void docVersion;
 
@@ -47,7 +48,11 @@ export function ValidationDock(): JSX.Element | null {
             Problems · {errorCount} Error{errorCount === 1 ? '' : 's'} · {warningCount} Warning
             {warningCount === 1 ? '' : 's'}
           </strong>
-          {isValidatingDeep ? <span className="ui-editor-muted">Checking references...</span> : null}
+          {isRunningFuzzer ? (
+            <span className="ui-editor-muted">Running Fuzzer QA...</span>
+          ) : isValidatingDeep ? (
+            <span className="ui-editor-muted">Checking references...</span>
+          ) : null}
           <div className="ui-editor-segmented" role="tablist" aria-label="Filter problems by severity">
             <button
               type="button"
@@ -96,6 +101,25 @@ export function ValidationDock(): JSX.Element | null {
             }}
           >
             Re-run Check
+          </Button>
+          <Button
+            size="sm"
+            variant="secondary"
+            disabled={isRunningFuzzer}
+            onClick={() => {
+              const ctrl = editorStore.getSnapshot().controller;
+              if (!ctrl) return;
+              void editorStore.runFuzzerQA(ctrl).then((errs) => {
+                toastService.push(
+                  errs.length === 0
+                    ? 'Fuzzer QA passed (0 failures).'
+                    : `Fuzzer QA found ${errs.length} issue${errs.length === 1 ? '' : 's'}.`,
+                  errs.length === 0 ? 'success' : 'danger'
+                );
+              });
+            }}
+          >
+            Run Fuzzer QA
           </Button>
           <IconButton ariaLabel="Close validation dock" onClick={() => editorStore.setValidationDockOpen(false)}>
             ✕

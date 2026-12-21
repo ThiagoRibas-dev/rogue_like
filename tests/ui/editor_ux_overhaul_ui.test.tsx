@@ -470,7 +470,7 @@ describe('Milestone 217 — Campaign Editor UX Overhaul UI Integration', () => {
         }
       } as unknown as typeof doc;
 
-      stageEditorPlaytestLaunch(hydratedDoc, {
+      await stageEditorPlaytestLaunch(hydratedDoc, {
         seed: '4242',
         spawnOverride: { areaId: 'town', x: 3, y: 4, z: 0 }
       });

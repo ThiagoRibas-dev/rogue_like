@@ -79,8 +79,12 @@ function stripNullTombstones(val: unknown): unknown {
 
 /**
  * Deep structural equality check across plain JSON values (objects, arrays, primitives).
+ *
+ * @param a First JSON value to compare.
+ * @param b Second JSON value to compare.
+ * @returns `true` if both values are structurally identical.
  */
-function deepEqualJson(a: unknown, b: unknown): boolean {
+export function deepEqualJson(a: unknown, b: unknown): boolean {
   if (Object.is(a, b)) return true;
   if (a === null || b === null || typeof a !== typeof b) return false;
 

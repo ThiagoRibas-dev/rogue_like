@@ -1,115 +1,98 @@
 import JSZip from 'jszip';
 import { CURRENT_SCHEMA_VERSION } from '../constants/campaign.constants.ts';
+import { CAMPAIGN_AUXILIARY_FILES, getCampaignFileDescriptors } from '../constants/campaign_manifest.constants.ts';
 import { type CampaignData, CampaignDataSchema } from '../types/campaign.types.ts';
-import { loadCampaign, loadRulesetSystemContent } from '../core/loader.ts';
-import { hydrateCampaignSpritePacks } from '../core/loader/sprite_pack_loader.ts';
+import { loadCampaign, loadRulesetBaseContent, loadRulesetSystemContent } from '../core/loader.ts';
+import {
+  dehydrateCampaignForTransfer,
+  hydrateCampaignForRuleset,
+  type RulesetBaseBuckets
+} from '../core/loader/campaign_hydration.ts';
+import { getRuleset } from '../rulesets/registry.ts';
 import { applyCampaignModLayer, extractCampaignModDelta, isPlainObject } from '../utils/campaign_mod_merge.ts';
-import { stripTransientThemeHydration } from '../utils/sprite_pack.ts';
 import type { RulesetId } from '../types/ruleset.types.ts';
 
 export * from './blank_slate_campaign.ts';
 
-// List of the JSON files making up the campaign data package
+/** Derived flat JSON file descriptors making up a campaign package (`CAMPAIGN_SCHEMA_REGISTRY` SPOC). */
 export const CAMPAIGN_FILES: ReadonlyArray<{
   readonly key: keyof CampaignData;
   readonly filename: string;
   readonly optional?: boolean;
-}> = [
-  { key: 'manifest', filename: 'manifest.json' },
-  { key: 'rules', filename: 'rules.json' },
-  { key: 'theme', filename: 'theme.json' },
-  { key: 'advancement', filename: 'advancement.json' },
-  { key: 'areas', filename: 'areas.json' },
-  { key: 'items', filename: 'items.json' },
-  { key: 'effects', filename: 'effects.json' },
-  { key: 'entities', filename: 'entities.json' },
-  { key: 'status', filename: 'status.json' },
-  { key: 'tiles', filename: 'tiles.json' },
-  { key: 'factions', filename: 'factions.json' },
-  { key: 'ai', filename: 'ai.json' },
-  { key: 'dialogues', filename: 'dialogues.json' },
-  { key: 'quests', filename: 'quests.json' },
-  { key: 'questTemplates', filename: 'quest_templates.json' },
-  { key: 'triggers', filename: 'triggers.json' },
-  { key: 'triggerTemplates', filename: 'trigger_templates.json' },
-  { key: 'villains', filename: 'villains.json' },
-  { key: 'schemeRecipes', filename: 'schemes.json' },
-  { key: 'phaseBlocks', filename: 'phase_blocks.json' },
-  { key: 'agreements', filename: 'agreements.json' },
-  { key: 'tagRegistry', filename: 'tag_registry.json' },
-  { key: 'reactions', filename: 'reactions.json' },
-  { key: 'fields', filename: 'fields.json', optional: true },
-  { key: 'spawnPools', filename: 'spawn_pools.json', optional: true },
-  { key: 'encounterProfiles', filename: 'encounter_profiles.json', optional: true },
-  { key: 'traitRegistry', filename: 'trait_registry.json', optional: true },
-  { key: 'identityGeneration', filename: 'identity_generation.json', optional: true },
-  { key: 'personalityGeneration', filename: 'personality_generation.json', optional: true },
-  { key: 'needDefinitions', filename: 'need_definitions.json', optional: true },
-  { key: 'jobTypes', filename: 'job_types.json', optional: true },
-  { key: 'occupations', filename: 'occupations.json', optional: true },
-  { key: 'schedules', filename: 'schedules.json', optional: true },
-  { key: 'preferencePools', filename: 'preference_pools.json', optional: true },
-  { key: 'socialActions', filename: 'social_actions.json', optional: true },
-  { key: 'dialoguePools', filename: 'dialogue_pools.json', optional: true },
-  { key: 'bondTypes', filename: 'bond_types.json', optional: true },
-  { key: 'lawProfiles', filename: 'law_profiles.json', optional: true },
-  { key: 'deities', filename: 'deities.json', optional: true },
-  { key: 'policies', filename: 'policies.json', optional: true },
-  { key: 'crops', filename: 'crops.json', optional: true },
-  { key: 'knowledgePropagation', filename: 'knowledge_propagation.json', optional: true },
-  { key: 'rumorPropagation', filename: 'rumor_propagation.json', optional: true },
-  { key: 'nemesisHierarchies', filename: 'nemesis_hierarchies.json', optional: true },
-  { key: 'relationshipThresholds', filename: 'relationship_thresholds.json', optional: true },
-  { key: 'worldEvents', filename: 'world_events.json', optional: true },
-  { key: 'stageTables', filename: 'stage_tables.json', optional: true },
-  { key: 'speciesCompatibility', filename: 'species_compatibility.json', optional: true },
-  { key: 'genders', filename: 'genders.json', optional: true },
-  { key: 'ambitions', filename: 'ambitions.json', optional: true },
-  { key: 'endConditions', filename: 'end_conditions.json', optional: true },
-  { key: 'settlementCategories', filename: 'settlement_categories.json', optional: true },
-  { key: 'demographicProfiles', filename: 'demographic_profiles.json', optional: true },
-  { key: 'triggerPredicates', filename: 'trigger_predicates.json', optional: true },
-  { key: 'triggerConsequences', filename: 'trigger_consequences.json', optional: true },
-  { key: 'commandDomains', filename: 'command_domains.json', optional: true },
-  { key: 'commandAuthorityRules', filename: 'command_authority_rules.json', optional: true },
-  { key: 'gambitVocabulary', filename: 'gambit_vocabulary.json', optional: true },
-  { key: 'farmingVerbs', filename: 'farming_verbs.json', optional: true },
-  { key: 'husbandryVerbs', filename: 'husbandry_verbs.json', optional: true },
-  { key: 'settlementRoles', filename: 'settlement_roles.json', optional: true },
-  { key: 'stanceGroups', filename: 'stance_groups.json', optional: true },
-  { key: 'anatomyBodyPlans', filename: 'anatomy_body_plans.json', optional: true },
-  { key: 'slotAliases', filename: 'slot_aliases.json', optional: true },
-  { key: 'slotOverlayOwners', filename: 'slot_overlay_owners.json', optional: true },
-  { key: 'needRecoveryDrivers', filename: 'need_recovery_drivers.json', optional: true },
-  { key: 'languages', filename: 'languages.json', optional: true },
-  { key: 'scheduleActivityKinds', filename: 'schedule_activity_kinds.json', optional: true },
-  { key: 'utilityConsiderations', filename: 'utility_considerations.json', optional: true },
-  { key: 'conditionFlags', filename: 'condition_flags.json', optional: true },
-  { key: 'aiBehaviors', filename: 'ai_behaviors.json', optional: true },
-  { key: 'mentalBreakKinds', filename: 'mental_break_kinds.json', optional: true },
-  { key: 'inspirationKinds', filename: 'inspiration_kinds.json', optional: true },
-  { key: 'investigationRules', filename: 'investigation_rules.json', optional: true }
-];
+}> = getCampaignFileDescriptors();
 
-async function hydrateImportedCampaign(campaign: CampaignData): Promise<CampaignData> {
-  const rulesetId = (campaign.manifest.rulesetId as RulesetId | undefined) ?? 'classic';
-  if (!campaign.systemContent) {
-    try {
-      const sysContent = await loadRulesetSystemContent(rulesetId);
-      if (Object.keys(sysContent).length > 0) {
-        campaign.systemContent = sysContent;
-      }
-    } catch (err) {
-      console.warn(`Could not hydrate system content for ruleset "${rulesetId}":`, err);
-    }
+/** Options for `writeCampaignToZip` (primarily to supply preloaded ruleset base buckets or preserved auxiliary files). */
+export interface WriteCampaignZipOptions {
+  readonly rulesetBase?: RulesetBaseBuckets | undefined;
+  readonly systemContentItems?: Record<string, unknown> | undefined;
+  readonly auxiliaryFiles?: Readonly<Record<string, string>> | undefined;
+}
+
+const preservedAuxiliaryByDoc = new WeakMap<CampaignData, Readonly<Record<string, string>>>();
+
+/**
+ * Returns any preserved auxiliary JSON files (such as `keybinds.json`) captured when `doc`
+ * was imported from a ZIP archive.
+ *
+ * @param doc CampaignData returned by `readCampaignFromZip`.
+ * @returns Map of auxiliary filename to raw text, or `undefined` if none were captured.
+ */
+export function getPreservedAuxiliaryFiles(doc: CampaignData): Readonly<Record<string, string>> | undefined {
+  return preservedAuxiliaryByDoc.get(doc);
+}
+
+async function captureAuxiliaryFiles(loadedZip: JSZip, doc: CampaignData): Promise<void> {
+  const captured: Record<string, string> = {};
+  for (const filename of CAMPAIGN_AUXILIARY_FILES) {
+    const entry = loadedZip.file(filename);
+    if (!entry) continue;
+    captured[filename] = await entry.async('string');
   }
-  return hydrateCampaignSpritePacks(campaign);
+  if (Object.keys(captured).length > 0) {
+    preservedAuxiliaryByDoc.set(doc, captured);
+  }
+}
+
+async function resolveRulesetBaseForExport(
+  data: Readonly<CampaignData>,
+  options?: WriteCampaignZipOptions
+): Promise<{
+  readonly rulesetBase?: RulesetBaseBuckets | undefined;
+  readonly systemContentItems?: Record<string, unknown> | undefined;
+}> {
+  if (options?.rulesetBase) {
+    return {
+      rulesetBase: options.rulesetBase,
+      systemContentItems: options.systemContentItems
+    };
+  }
+  const rulesetId: RulesetId = data.manifest.rulesetId ?? 'classic';
+  const ruleset = getRuleset(rulesetId);
+  const hasBaseFiles = (ruleset.getBaseContentFiles?.().length ?? 0) > 0;
+  const hasSystemFiles = (ruleset.getSystemContentFiles?.().length ?? 0) > 0;
+  if (!hasBaseFiles && !hasSystemFiles) {
+    return {};
+  }
+  try {
+    const [rulesetBase, sysContentRaw] = await Promise.all([
+      hasBaseFiles
+        ? loadRulesetBaseContent(rulesetId)
+        : Promise.resolve({ items: {}, entities: {}, status: {}, effects: {} }),
+      hasSystemFiles ? loadRulesetSystemContent(rulesetId) : Promise.resolve({})
+    ]);
+    const sysContent = sysContentRaw as Record<string, unknown>;
+    const sysItems = isPlainObject(sysContent['items']) ? sysContent['items'] : undefined;
+    return { rulesetBase, systemContentItems: sysItems };
+  } catch {
+    return {};
+  }
 }
 
 /**
  * Parses and extracts a campaign or layered mod patch from a flat ZIP container.
- * When `manifest.json` specifies `baseCampaignId`, resolves the base campaign and applies
- * sparse deep merge + `deletedRecords` tombstones prior to schema validation.
+ * When `manifest.json` specifies `baseCampaignId`, resolves the base campaign (ignoring any
+ * active editor playtest session override) and applies sparse deep merge + `deletedRecords`
+ * tombstones prior to schema validation and ruleset hydration.
  *
  * @param file The ZIP file or Blob.
  * @param resolveBaseCampaign Optional resolver overriding `loadCampaign(baseCampaignId)` for tests or workspace previews.
@@ -174,14 +157,16 @@ export async function readCampaignFromZip(
 
     const baseCampaign = await (resolveBaseCampaign
       ? resolveBaseCampaign(baseCampaignId)
-      : loadCampaign(baseCampaignId));
+      : loadCampaign(baseCampaignId, { ignoreEditorSessionOverride: true }));
     const merged = applyCampaignModLayer(baseCampaign, sparsePatch);
     const mergedResult = CampaignDataSchema.safeParse(merged);
     if (!mergedResult.success) {
       console.error('Layered mod ZIP validation failed:', mergedResult.error);
       throw new Error(`Layered mod ZIP validation failed: ${mergedResult.error.message}`);
     }
-    return hydrateImportedCampaign(mergedResult.data);
+    const hydrated = await hydrateCampaignForRuleset(mergedResult.data, { normalize: true, hydrateSprites: true });
+    await captureAuxiliaryFiles(loadedZip, hydrated);
+    return hydrated;
   }
 
   const data: Partial<CampaignData> = {
@@ -211,22 +196,43 @@ export async function readCampaignFromZip(
     throw new Error(`ZIP campaign validation failed: ${result.error.message}`);
   }
 
-  return hydrateImportedCampaign(result.data);
+  const hydrated = await hydrateCampaignForRuleset(result.data, { normalize: true, hydrateSprites: true });
+  await captureAuxiliaryFiles(loadedZip, hydrated);
+  return hydrated;
 }
 
 /**
- * Packages full `CampaignData` into a flat ZIP archive blob.
+ * Packages full `CampaignData` into a flat ZIP archive blob, stripping transient hydration caches,
+ * `triggerBuckets`, `systemContent`, and unmodified ruleset base records while preserving any
+ * imported auxiliary `keybinds.json`.
  *
  * @param data The CampaignData to compress.
+ * @param options Optional preloaded ruleset base buckets used when stripping base records.
  * @returns A promise resolving to the compressed ZIP Blob.
  */
-export async function writeCampaignToZip(data: CampaignData): Promise<Blob> {
+export async function writeCampaignToZip(data: CampaignData, options?: WriteCampaignZipOptions): Promise<Blob> {
+  const { rulesetBase, systemContentItems } = await resolveRulesetBaseForExport(data, options);
+  const compactData = dehydrateCampaignForTransfer(data, {
+    rulesetBase,
+    systemContentItems,
+    keepSystemContent: false
+  });
   const zip = new JSZip();
 
   for (const fileItem of CAMPAIGN_FILES) {
-    const fileContent = fileItem.key === 'theme' ? stripTransientThemeHydration(data.theme) : data[fileItem.key];
+    const fileContent = compactData[fileItem.key];
     if (fileContent === undefined && fileItem.optional) continue;
     zip.file(fileItem.filename, JSON.stringify(fileContent, null, 2));
+  }
+
+  const auxiliaryFiles = options?.auxiliaryFiles ?? preservedAuxiliaryByDoc.get(data);
+  if (auxiliaryFiles) {
+    for (const filename of CAMPAIGN_AUXILIARY_FILES) {
+      const content = auxiliaryFiles[filename];
+      if (content !== undefined) {
+        zip.file(filename, content);
+      }
+    }
   }
 
   try {

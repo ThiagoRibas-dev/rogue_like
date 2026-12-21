@@ -4,7 +4,9 @@ import { syncDisplayLayout, configureDisplayForCampaign } from '../rendering/dis
 import { updateExploredTiles } from '../systems/map.system.ts';
 import { addMessage, MessageLogCategory } from '../systems/message.system.ts';
 import { ComponentType } from '../types/components.types.ts';
+import type { CampaignData } from '../types/campaign.types.ts';
 import { type GameState, UIMode } from '../types/game-state.types.ts';
+import { resolveCampaignAssetBasePath, resolveCampaignDefaults } from '../utils/campaign_defaults.ts';
 import { getComponent } from './ecs/ecs_core.ts';
 import { spawnItem } from './ecs/ecs_item_promoter.ts';
 import { spawnEntity } from './ecs/ecs_spawner.ts';
@@ -25,15 +27,17 @@ import { createFreshGameState } from './bootstrap/world_entities_bootstrap.ts';
  * @param display The ROT.js display instance to attach.
  * @param generatedArea The generated area data to place entities in.
  * @param setGlobalState State setter callback for the session controller.
+ * @param preloadedCampaign Optional active campaign document to avoid re-fetching from disk.
  */
 export async function startSandboxEncounter(
   campaignId: string,
   currentState: GameState,
   display: ROT.Display,
   generatedArea: GeneratedArea,
-  setGlobalState: (s: GameState) => void
+  setGlobalState: (s: GameState) => void,
+  preloadedCampaign?: CampaignData
 ): Promise<void> {
-  const newCampaign = await loadCampaign(campaignId);
+  const newCampaign = preloadedCampaign ?? (await loadCampaign(campaignId));
 
   let state: GameState = {
     ...currentState,
@@ -42,8 +46,7 @@ export async function startSandboxEncounter(
     isSandbox: true
   };
 
-  const basePrefix = import.meta.env?.BASE_URL ?? '/';
-  const basePath = `${basePrefix}data/campaigns/${campaignId}`;
+  const basePath = resolveCampaignAssetBasePath(newCampaign);
   await configureDisplayForCampaign(display, newCampaign, basePath);
 
   display.setOptions({
@@ -68,7 +71,7 @@ export async function startSandboxEncounter(
       campaign: newCampaign,
       uiMode: UIMode.Game,
       map,
-      currentAreaId: state.campaign.rules.map.startingAreaId,
+      currentAreaId: newCampaign.rules.map.startingAreaId,
       activeRooms: rooms ?? [],
       worldEntities,
       isRotated: state.isRotated,
@@ -80,17 +83,12 @@ export async function startSandboxEncounter(
     engineMode: state.engineMode
   };
 
-  // Spawn the player entity
-  const playerTemplateId =
-    Object.entries(newCampaign.entities).find(
-      ([, e]) => e.tags?.includes('actor') && e.roleTags?.includes('protein')
-    )?.[0] ?? 'player';
-  const [stateAfterPlayerSpawn] = spawnEntity(
-    state,
-    newCampaign.entities[playerTemplateId] ? playerTemplateId : 'player',
-    startPos.x,
-    startPos.y
-  );
+  // Spawn the player entity using dynamic campaign defaults (never hostile director 'protein' tag)
+  const resolvedPlayerId = resolveCampaignDefaults(newCampaign).playerTemplateId;
+  if (!resolvedPlayerId || !newCampaign.entities[resolvedPlayerId]) {
+    throw new Error(`Sandbox encounter cannot start: campaign "${campaignId}" has no player entity template.`);
+  }
+  const [stateAfterPlayerSpawn] = spawnEntity(state, resolvedPlayerId, startPos.x, startPos.y);
   state = stateAfterPlayerSpawn;
 
   if (placedEntities) {

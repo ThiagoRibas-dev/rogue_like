@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { CAMPAIGN_SCHEMA_REGISTRY } from '../constants/campaign_manifest.constants.ts';
 import { type CampaignData, CampaignDataSchema, unwrapZodSchema } from '../types/campaign.types.ts';
 import { scoreFuzzyTextMatch } from '../utils/fuzzy_match.ts';
 import { toFormPathString } from './validation_path.ts';
@@ -84,17 +85,19 @@ export function buildCommandPaletteItems(
   }
 
   for (const [categoryKey, fieldSchema] of Object.entries(CampaignDataSchema.shape)) {
-    if (categoryKey === 'triggerBuckets' || categoryKey === 'systemContent') continue;
+    const desc = CAMPAIGN_SCHEMA_REGISTRY[categoryKey as keyof CampaignData];
+    if (!desc || desc.editorVisibility === 'hidden') continue;
     if (!seenTabIds.has(categoryKey)) {
       items.push({
         id: `cat:${categoryKey}`,
         kind: 'category',
-        title: categoryKey,
-        subtitle: 'Category',
-        searchText: categoryKey,
+        title: desc.label,
+        subtitle: desc.editorVisibility === 'readonly' ? 'Read-Only Reference' : 'Category',
+        searchText: `${desc.label} ${categoryKey}`,
         action: { type: 'select_tab', tabId: categoryKey }
       });
     }
+    if (desc.editorVisibility === 'readonly') continue;
 
     const unwrapped = unwrapZodSchema(fieldSchema);
     if (!(unwrapped instanceof z.ZodRecord)) continue;

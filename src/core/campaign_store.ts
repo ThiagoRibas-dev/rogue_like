@@ -222,11 +222,13 @@ export async function listEditorWorkspaces(): Promise<
       request.onsuccess = () => {
         const records: WorkspaceRecord[] = request.result;
         resolve(
-          records.map((r) => ({
-            id: r.id,
-            name: r.name,
-            lastModified: r.lastModified
-          }))
+          records
+            .filter((r) => r.id !== '__playtest_staging__')
+            .map((r) => ({
+              id: r.id,
+              name: r.name,
+              lastModified: r.lastModified
+            }))
         );
       };
 

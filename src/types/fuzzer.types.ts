@@ -1,6 +1,10 @@
 export interface FuzzerOptions {
   readonly runs: number;
   readonly maxTurns: number;
+  /** Optional deterministic cap on total actor turns across the entire batch. */
+  readonly maxActorTurns?: number | undefined;
+  /** Optional deterministic cap on actor turns per individual run (prevents dense town maps from starving later seeds). */
+  readonly maxActorTurnsPerRun?: number | undefined;
   readonly seedOverride?: string | undefined;
   readonly stopOnFirstError?: boolean | undefined;
 }

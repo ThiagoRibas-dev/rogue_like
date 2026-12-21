@@ -69,7 +69,7 @@ export function NarrativeFuzzer({ controller }: NarrativeFuzzerProps): JSX.Eleme
     });
     if (!confirmed) return;
 
-    stageEditorPlaytestLaunch(controller.getDocument(), { seed });
+    await stageEditorPlaytestLaunch(controller.getDocument(), { seed });
     window.location.reload();
   };
 

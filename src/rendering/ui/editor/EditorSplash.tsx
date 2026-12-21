@@ -70,7 +70,7 @@ export function EditorSplash(): JSX.Element | null {
   const handleOpenBundled = async (entry: CampaignRegistryEntry): Promise<void> => {
     setLoadingId(entry.id);
     try {
-      const campaignDoc = await loadCampaign(entry.id);
+      const campaignDoc = await loadCampaign(entry.id, { ignoreEditorSessionOverride: true });
       controller.resetDocument(campaignDoc);
       editorStore.selectGroup('core');
       toastService.push(`Opened "${entry.name}".`, 'success');
