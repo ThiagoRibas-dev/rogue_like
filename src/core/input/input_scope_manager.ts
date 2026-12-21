@@ -59,6 +59,11 @@ export interface PlaytestReturnHook {
   readonly onReturnToEditor: () => void;
 }
 
+/** Hook contract for `UIMode.CampaignEnding` modal keyboard dismissal. */
+export interface CampaignEndingHook {
+  readonly onEscape: () => void;
+}
+
 /**
  * Single priority-ordered global keyboard dispatcher across Gameplay, Modals, HUD Focus, Help, Dialogs, and Editor.
  */
@@ -69,6 +74,7 @@ export class InputScopeManager {
   private hudFocusHook: HudFocusHook | null = null;
   private editorHook: EditorInputHook | null = null;
   private playtestReturnHook: PlaytestReturnHook | null = null;
+  private campaignEndingHook: CampaignEndingHook | null = null;
   private windowListener: ((event: KeyboardEvent) => void) | null = null;
 
   /** Registers or clears the active key-capture session (Priority 1). */
@@ -101,6 +107,11 @@ export class InputScopeManager {
     this.playtestReturnHook = hook;
   }
 
+  /** Registers or clears the `UIMode.CampaignEnding` Escape/primary-confirm hook. */
+  public setCampaignEndingHook(hook: CampaignEndingHook | null): void {
+    this.campaignEndingHook = hook;
+  }
+
   /** Computes active scopes ordered from highest priority to lowest for Help & diagnostics. */
   public getActiveScopes(state: GameState): ReadonlyArray<InputScopeId> {
     if (this.rebindCapture !== null) return ['rebind_capture'];
@@ -108,6 +119,7 @@ export class InputScopeManager {
     if (this.helpOverlayHook?.isOpen()) return ['help_overlay'];
     if (
       isModalUIMode(state.uiMode) ||
+      state.uiMode === UIMode.CampaignEnding ||
       state.pendingSubTargetSelection !== undefined ||
       state.pendingReactionPrompt !== undefined
     ) {
@@ -181,12 +193,23 @@ export class InputScopeManager {
       return this.handleHelpOverlay(event, this.helpOverlayHook, isTextInput, overrides, activeRulesetId);
     }
 
-    // Main Menu / Selection / GameOver / CampaignEnding overlays manage their own component-local Escape & navigation
+    // CampaignEnding routes Escape through the registered hook so Victory continues and Defeat returns cleanly
+    if (state.uiMode === UIMode.CampaignEnding) {
+      if (this.isCommandBound(event, 'system.escape_or_pause', overrides, isTextInput, activeRulesetId)) {
+        if (this.campaignEndingHook) {
+          event.preventDefault();
+          this.campaignEndingHook.onEscape();
+          return true;
+        }
+      }
+      return false;
+    }
+
+    // Main Menu / Selection / GameOver overlays manage their own component-local Escape & navigation
     if (
       state.uiMode === UIMode.MainMenu ||
       state.uiMode === UIMode.RulesetSelect ||
       state.uiMode === UIMode.GameOver ||
-      state.uiMode === UIMode.CampaignEnding ||
       state.uiMode === UIMode.CampaignSelect
     ) {
       return false;

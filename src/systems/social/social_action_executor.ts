@@ -36,7 +36,7 @@ import {
   OPINION_MOD_SECRET_EXPOSED_VALUE
 } from '../../constants/social.constants.ts';
 import { MINUTES_PER_HOUR, SECONDS_PER_MINUTE } from '../../constants/world_clock.constants.ts';
-import { addComponent, getComponent, removeComponent, removeEntity } from '../../core/ecs/ecs_core.ts';
+import { addComponent, getComponent, isPlayerEntity, removeComponent, removeEntity } from '../../core/ecs/ecs_core.ts';
 import { resolveEntityDisplayName } from '../../core/ecs/ecs_display.ts';
 import { rng } from '../../core/rng.ts';
 import { getActiveRuleset } from '../../rulesets/registry.ts';
@@ -74,6 +74,7 @@ import { clampSessionMarkup } from '../../utils/trade.ts';
 import { updateControllerLink } from '../companion_commands.system.ts';
 import { isActorJuvenileByLifeCycle } from '../lifecycle/age_stage.system.ts';
 import { resolveReproductionAttempt } from '../lifecycle/reproduction.system.ts';
+import { reportActorActionBlocked } from '../feedback.system.ts';
 import { addMessage, MessageLogCategory } from '../message.system.ts';
 import { linkAliasBountiesToTrueActor } from '../crime.system.ts';
 import { addTimedThought, resolveConfiguredThought } from '../psychology/thoughts.system.ts';
@@ -118,6 +119,26 @@ import { evaluateItemTagAffinity } from './tag_affinity.ts';
 
 const SOCIAL_RNG_ROLL_RANGE = 20;
 const SOCIAL_FAVORABLE_MARKUP_DELTA = -0.2;
+
+function reportSocialBlocked(
+  state: GameState,
+  initiatorId: EntityId,
+  targetId: EntityId,
+  headText: string,
+  logMessage: string,
+  logCategory: MessageLogCategory,
+  updateReply = false
+): GameState {
+  const withReply = updateReply ? updateActiveDialogueReplyIfPresent(state, targetId, logMessage) : state;
+  if (isPlayerEntity(withReply, initiatorId)) {
+    return reportActorActionBlocked(withReply, initiatorId, {
+      headText,
+      logMessage,
+      logCategory
+    });
+  }
+  return addMessage(withReply, logMessage, logCategory);
+}
 const SOCIAL_UNFAVORABLE_MARKUP_DELTA = 0.2;
 const DEFAULT_GIFT_OPINION_DECAY_PER_DAY = 2;
 const EXCLUSIVITY_BREACH_SECRET_SEVERITY = 65;
@@ -1202,7 +1223,7 @@ export function executeSocialAction(
   if (!actionDef) {
     const msg = `Unknown social action "${actionId}".`;
     return {
-      state: addMessage(state, msg, MessageLogCategory.System),
+      state: reportSocialBlocked(state, initiatorId, targetId, 'Unavailable', msg, MessageLogCategory.System),
       success: false,
       outcome: 'blocked',
       replyText: msg,
@@ -1215,7 +1236,7 @@ export function executeSocialAction(
   if (actionDef.eligibilityCategory === 'intimacy' && state.campaign?.rules?.lifeSim?.intimacyMode === 'off') {
     const reason = 'Intimacy actions are disabled in this campaign.';
     return {
-      state: addMessage(state, reason, MessageLogCategory.System),
+      state: reportSocialBlocked(state, initiatorId, targetId, 'Blocked', reason, MessageLogCategory.System),
       success: false,
       outcome: 'blocked',
       replyText: reason,
@@ -1233,7 +1254,7 @@ export function executeSocialAction(
   if (!eligibility.allowed) {
     const reason = eligibility.reason ?? 'That social action is not possible with this target.';
     return {
-      state: addMessage(state, reason, MessageLogCategory.System),
+      state: reportSocialBlocked(state, initiatorId, targetId, 'Blocked', reason, MessageLogCategory.System),
       success: false,
       outcome: 'blocked',
       replyText: reason,
@@ -1246,7 +1267,7 @@ export function executeSocialAction(
   if (!contextGate.allowed) {
     const reason = contextGate.blockedReason ?? 'That social action is not currently available.';
     return {
-      state: addMessage(state, reason, MessageLogCategory.System),
+      state: reportSocialBlocked(state, initiatorId, targetId, 'Blocked', reason, MessageLogCategory.System),
       success: false,
       outcome: 'blocked',
       replyText: reason,
@@ -1262,8 +1283,15 @@ export function executeSocialAction(
       socialActionId: actionId,
       actionOutcome: 'rejected'
     });
-    let nextState = updateActiveDialogueReplyIfPresent(state, targetId, composed.text);
-    nextState = addMessage(nextState, composed.text, MessageLogCategory.Flavor);
+    const nextState = reportSocialBlocked(
+      state,
+      initiatorId,
+      targetId,
+      'No Patience',
+      composed.text,
+      MessageLogCategory.Flavor,
+      true
+    );
     return {
       state: nextState,
       success: false,
@@ -1279,8 +1307,15 @@ export function executeSocialAction(
   if (cooldownUntil !== undefined && patienceState.currentHour < cooldownUntil) {
     const remaining = cooldownUntil - patienceState.currentHour;
     const reason = `${actionDef.name} is on cooldown (${remaining}h remaining).`;
-    let nextState = updateActiveDialogueReplyIfPresent(state, targetId, reason);
-    nextState = addMessage(nextState, reason, MessageLogCategory.System);
+    const nextState = reportSocialBlocked(
+      state,
+      initiatorId,
+      targetId,
+      'On Cooldown',
+      reason,
+      MessageLogCategory.System,
+      true
+    );
     return {
       state: nextState,
       success: false,
@@ -1307,8 +1342,15 @@ export function executeSocialAction(
         socialActionId: actionId,
         actionOutcome: 'rejected'
       });
-      let nextState = updateActiveDialogueReplyIfPresent(state, targetId, composed.text);
-      nextState = addMessage(nextState, composed.text, MessageLogCategory.Flavor);
+      const nextState = reportSocialBlocked(
+        state,
+        initiatorId,
+        targetId,
+        'Not Private',
+        composed.text,
+        MessageLogCategory.Flavor,
+        true
+      );
       return {
         state: nextState,
         success: false,
@@ -1328,8 +1370,15 @@ export function executeSocialAction(
         socialActionId: actionId,
         actionOutcome: 'rejected'
       });
-      let nextState = updateActiveDialogueReplyIfPresent(state, targetId, composed.text);
-      nextState = addMessage(nextState, composed.text, MessageLogCategory.Flavor);
+      const nextState = reportSocialBlocked(
+        state,
+        initiatorId,
+        targetId,
+        'Low Rapport',
+        composed.text,
+        MessageLogCategory.Flavor,
+        true
+      );
       return {
         state: nextState,
         success: false,
@@ -1347,8 +1396,15 @@ export function executeSocialAction(
       socialActionId: actionId,
       actionOutcome: 'rejected'
     });
-    let nextState = updateActiveDialogueReplyIfPresent(state, targetId, composed.text);
-    nextState = addMessage(nextState, composed.text, MessageLogCategory.Flavor);
+    const nextState = reportSocialBlocked(
+      state,
+      initiatorId,
+      targetId,
+      'Not Trusted',
+      composed.text,
+      MessageLogCategory.Flavor,
+      true
+    );
     return {
       state: nextState,
       success: false,
@@ -1367,8 +1423,15 @@ export function executeSocialAction(
           socialActionId: actionId,
           actionOutcome: 'rejected'
         });
-        let nextState = updateActiveDialogueReplyIfPresent(state, targetId, composed.text);
-        nextState = addMessage(nextState, composed.text, MessageLogCategory.Flavor);
+        const nextState = reportSocialBlocked(
+          state,
+          initiatorId,
+          targetId,
+          'Blocked',
+          composed.text,
+          MessageLogCategory.Flavor,
+          true
+        );
         return {
           state: nextState,
           success: false,
@@ -1389,8 +1452,15 @@ export function executeSocialAction(
           socialActionId: actionId,
           actionOutcome: 'rejected'
         });
-        let nextState = updateActiveDialogueReplyIfPresent(state, targetId, composed.text);
-        nextState = addMessage(nextState, composed.text, MessageLogCategory.Flavor);
+        const nextState = reportSocialBlocked(
+          state,
+          initiatorId,
+          targetId,
+          'Blocked',
+          composed.text,
+          MessageLogCategory.Flavor,
+          true
+        );
         return {
           state: nextState,
           success: false,
@@ -1410,8 +1480,15 @@ export function executeSocialAction(
     !actionDef.requiredBondsAny.some((b) => currentBonds.includes(b))
   ) {
     const reason = `Requires an existing bond (${actionDef.requiredBondsAny.join(' or ')}).`;
-    let nextState = updateActiveDialogueReplyIfPresent(state, targetId, reason);
-    nextState = addMessage(nextState, reason, MessageLogCategory.System);
+    const nextState = reportSocialBlocked(
+      state,
+      initiatorId,
+      targetId,
+      'No Bond',
+      reason,
+      MessageLogCategory.System,
+      true
+    );
     return {
       state: nextState,
       success: false,
@@ -1435,8 +1512,15 @@ export function executeSocialAction(
       knownSecrets[0];
     if (!chosenSecret) {
       const reason = 'You know no unexposed secret about them.';
-      nextState = updateActiveDialogueReplyIfPresent(nextState, targetId, reason);
-      nextState = addMessage(nextState, reason, MessageLogCategory.System);
+      nextState = reportSocialBlocked(
+        nextState,
+        initiatorId,
+        targetId,
+        'No Secret',
+        reason,
+        MessageLogCategory.System,
+        true
+      );
       return {
         state: nextState,
         success: false,
@@ -1456,8 +1540,15 @@ export function executeSocialAction(
       getStrongestUsableHook(nextState, initiatorId, targetId);
     if (!chosenHook) {
       const reason = 'You hold no usable leverage over them.';
-      nextState = updateActiveDialogueReplyIfPresent(nextState, targetId, reason);
-      nextState = addMessage(nextState, reason, MessageLogCategory.System);
+      nextState = reportSocialBlocked(
+        nextState,
+        initiatorId,
+        targetId,
+        'No Leverage',
+        reason,
+        MessageLogCategory.System,
+        true
+      );
       return {
         state: nextState,
         success: false,
@@ -1497,8 +1588,15 @@ export function executeSocialAction(
         actionId === 'feed_wild_beast'
           ? 'You have no suitable food item to feed this creature.'
           : 'You have no suitable gift item in your inventory.';
-      nextState = updateActiveDialogueReplyIfPresent(nextState, targetId, reason);
-      nextState = addMessage(nextState, reason, MessageLogCategory.System);
+      nextState = reportSocialBlocked(
+        nextState,
+        initiatorId,
+        targetId,
+        actionId === 'feed_wild_beast' ? 'No Food' : 'No Gift',
+        reason,
+        MessageLogCategory.System,
+        true
+      );
       return {
         state: nextState,
         success: false,
@@ -1545,8 +1643,15 @@ export function executeSocialAction(
       nextState = tamingRes.state;
       if (tamingRes.allowed === false) {
         const reason = tamingRes.blockedReason ?? tamingRes.message ?? 'Cannot perform this taming action.';
-        nextState = updateActiveDialogueReplyIfPresent(nextState, targetId, reason);
-        nextState = addMessage(nextState, reason, MessageLogCategory.System);
+        nextState = reportSocialBlocked(
+          nextState,
+          initiatorId,
+          targetId,
+          'Cannot Tame',
+          reason,
+          MessageLogCategory.System,
+          true
+        );
         return {
           state: nextState,
           success: false,
@@ -1562,8 +1667,15 @@ export function executeSocialAction(
       rulesetTamingDomesticated = tamingRes.domesticated;
     } else if (actionId === 'wild_empathy') {
       const reason = 'This ruleset does not support Wild Empathy.';
-      nextState = updateActiveDialogueReplyIfPresent(nextState, targetId, reason);
-      nextState = addMessage(nextState, reason, MessageLogCategory.System);
+      nextState = reportSocialBlocked(
+        nextState,
+        initiatorId,
+        targetId,
+        'Cannot Tame',
+        reason,
+        MessageLogCategory.System,
+        true
+      );
       return {
         state: nextState,
         success: false,

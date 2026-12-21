@@ -1,5 +1,5 @@
 import { type EntityId, type GameState, UIMode } from '../../types/game-state.types.ts';
-import { isAction, getCommandBindings, getDebugModeEnabled, type ActionType } from '../settings.ts';
+import { getCommandBindings, getDebugModeEnabled } from '../settings.ts';
 import { queuePlayerIntent, setGameState } from '../game-loop.ts';
 import { commandRegistry, matchesChord, parseLegacyKeyString } from './command_registry.ts';
 import { createApplyAction } from '../../actions/interaction.actions.ts';
@@ -32,7 +32,6 @@ import { handleInventoryKey } from './inventory_input.ts';
 interface ModalBinding {
   readonly mode: UIMode;
   readonly buildToggleIntent: (playerEntityId: EntityId) => Intent;
-  readonly shortcut?: ActionType;
   readonly commandId?: string;
 }
 
@@ -47,38 +46,24 @@ const MAX_NUMERIC_DIALOGUE_SHORTCUT = 9;
 const MODAL_BINDINGS: ReadonlyArray<ModalBinding> = [
   { mode: UIMode.Debug, buildToggleIntent: createToggleDebugAction, commandId: 'panel.debug' },
   { mode: UIMode.Settings, buildToggleIntent: createToggleSettingsAction },
-  { mode: UIMode.Factions, buildToggleIntent: createToggleFactionsAction, shortcut: 'factions' },
-  { mode: UIMode.Quests, buildToggleIntent: createToggleQuestsAction, shortcut: 'quests' },
-  { mode: UIMode.Investigation, buildToggleIntent: createToggleInvestigationAction, shortcut: 'investigation' },
-  { mode: UIMode.Dossier, buildToggleIntent: createToggleDossierAction, shortcut: 'dossier' },
-  { mode: UIMode.Ledger, buildToggleIntent: createToggleLedgerAction, shortcut: 'ledger' },
+  { mode: UIMode.Factions, buildToggleIntent: createToggleFactionsAction, commandId: 'panel.factions' },
+  { mode: UIMode.Quests, buildToggleIntent: createToggleQuestsAction, commandId: 'panel.quests' },
+  { mode: UIMode.Investigation, buildToggleIntent: createToggleInvestigationAction, commandId: 'panel.investigation' },
+  { mode: UIMode.Dossier, buildToggleIntent: createToggleDossierAction, commandId: 'panel.dossier' },
+  { mode: UIMode.Ledger, buildToggleIntent: createToggleLedgerAction, commandId: 'panel.ledger' },
   { mode: UIMode.Legends, buildToggleIntent: createToggleLegendsAction, commandId: 'panel.legends' },
-  {
-    mode: UIMode.Automap,
-    buildToggleIntent: createToggleAutomapAction,
-    shortcut: 'automap',
-    commandId: 'panel.automap'
-  },
-  {
-    mode: UIMode.Homestead,
-    buildToggleIntent: createToggleHomesteadAction,
-    commandId: 'panel.homestead'
-  }
+  { mode: UIMode.Automap, buildToggleIntent: createToggleAutomapAction, commandId: 'panel.automap' },
+  { mode: UIMode.Homestead, buildToggleIntent: createToggleHomesteadAction, commandId: 'panel.homestead' }
 ];
 
 function matchesModalBinding(event: KeyboardEvent, candidate: ModalBinding): boolean {
-  if (candidate.commandId !== undefined) {
-    const cmdDef = commandRegistry.getCommand(candidate.commandId);
-    if (cmdDef?.requiresDebugMode === true && !getDebugModeEnabled()) {
-      return false;
-    }
+  if (candidate.commandId === undefined) return false;
+  const cmdDef = commandRegistry.getCommand(candidate.commandId);
+  if (cmdDef?.requiresDebugMode === true && !getDebugModeEnabled()) {
+    return false;
   }
-  if (candidate.shortcut !== undefined && isAction(event, candidate.shortcut)) return true;
-  if (candidate.commandId !== undefined) {
-    const chords = commandRegistry.getEffectiveBindings(candidate.commandId, getCommandBindings());
-    return chords.some((chord) => matchesChord(event, chord));
-  }
-  return false;
+  const chords = commandRegistry.getEffectiveBindings(candidate.commandId, getCommandBindings());
+  return chords.some((chord) => matchesChord(event, chord));
 }
 
 /**

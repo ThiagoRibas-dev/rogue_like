@@ -4,6 +4,7 @@ import { commandRegistry, formatKeyChord } from '../../../core/input/command_reg
 import { inputScopeManager } from '../../../core/input/input_scope_manager.ts';
 import {
   applyKeybindPreset,
+  clearCommandBindings,
   clearCommandSlot,
   getBindingsForCommand,
   getCommandBindings,
@@ -34,6 +35,7 @@ const CATEGORY_OPTIONS: ReadonlyArray<SelectOption> = [
   { value: 'cartridge', label: 'Character & Abilities' },
   { value: 'hud_camera', label: 'Camera & RTwP' },
   { value: 'navigation', label: 'UI Navigation' },
+  { value: 'editor', label: 'Editor' },
   { value: 'system', label: 'System & Help' }
 ];
 
@@ -248,8 +250,7 @@ export function KeybindMatrix(): JSX.Element {
                     size="sm"
                     title={`Clear bindings for ${cmd.label}`}
                     onClick={(): void => {
-                      clearCommandSlot(cmd.id, 0);
-                      clearCommandSlot(cmd.id, 0);
+                      clearCommandBindings(cmd.id);
                     }}
                   >
                     Clear

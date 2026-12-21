@@ -24,16 +24,18 @@ This is the game-to-compendium view. It inventories the live Tier-3 registries u
 | Item enhancements | 21 | [Item enhancements](game/item_enhancements.md) | Auxiliary item enhancement registry (`item_enhancements.json`). |
 | Stage tables | 15 | [`stage_tables.json`](../../../../public/data/rulesets/dnd35e/stage_tables.json) | M212 life-stage/aging tables (PHB Table 6-5 races + extra animal/dragon_external/ageless tables). |
 | Species compatibility | 11 | [`species_compatibility.json`](../../../../public/data/rulesets/dnd35e/species_compatibility.json) | M212 simulation-only reproduction compatibility rules (`cartridge:noncanonical-reproduction-parameter-provenance`). |
-| Campaign actors | 802 records | [`campaign-actor-evidence.jsonl`](audit/campaign-actor-evidence.jsonl) | `710` `campaign-only`, `75` `canonical-and-ruleset`, `17` `ruleset-artifact`, `0` `canonical-source-backed`; legacy [Crypt actors](game/campaign_actors.md) lists 17 NPCs (`18` total `dnd35e-crypt` evidence records). |
+| Campaign actors | 828 records | [`campaign-actor-evidence.jsonl`](audit/campaign-actor-evidence.jsonl) | `725` `campaign-only`, `100` `canonical-and-ruleset`, `3` `ruleset-artifact`, `0` `canonical-source-backed` (`default`: `28`, `dnd35e-crypt`: `20`, `megacampaign`: `677`, `realms-of-shroudgarde`: `67`, `shroudgarde`: `36`); legacy [Crypt actors](game/campaign_actors.md) lists 17 NPCs. |
 | Effects / status / crafting | Auxiliary registries | [Auxiliary registries](game/auxiliary.md) | Shared configuration/data files (`crafting_rules.json`, status/effect metadata). |
 
 **Total reverse game-only artifacts validated (`reverse-gaps.jsonl`):** **311** (`items` `226`, `races` `28`, `domains` `22`, `spells` `19`, `classes` `7`, `templates` `7`, `feats` `2`, `psionic_powers` `0`).
+
+> **Note:** The registry artifact rows and `311` reverse-gap total above reflect the **M217 baseline snapshot** before Waves 222A–222D and M223 expanded `public/data/rulesets/dnd35e/` to **1,689** JSON files (`1,679` ruleset files validated by `run-validator.ts`; live `validate-audit-catalogue.ts` reports **`356`** reverse game-only artifacts). The **Campaign actors** row reflects the live `campaign-actor-evidence.jsonl` ledger (`828` records).
 
 ## Interpretation
 
 - A **game-only (`reverse-gaps.jsonl`)** entry means the current extracted compendium does not contain a matching canonical row at that registry's granularity—it is a source-coverage boundary, not necessarily an engine defect.
 - **Mechanical fields on JSON artifacts are necessary, not sufficient, for `verified-implemented`:** live-pipeline test evidence covering the canonical source clauses is required (`AUDIT_CONTRACT.md`).
-- **Campaign actor records** (`802` total across `default`, `dnd35e-crypt`, `megacampaign`, `realms-of-shroudgarde`, and `shroudgarde`) use conservative exact-ID/archetype matching (`75` match both a canonical source and a ruleset artifact, `17` match a ruleset artifact only, `710` are campaign-only). Their presence never counts as full canonical D&D stat-block parity.
+- **Campaign actor records** (`828` total across `default`, `dnd35e-crypt`, `megacampaign`, `realms-of-shroudgarde`, and `shroudgarde`) use conservative exact-ID/archetype matching (`100` match both a canonical source and a ruleset artifact, `3` match a ruleset artifact only, `725` are campaign-only). Their presence never counts as full canonical D&D stat-block parity.
 
 ## Canonical loading and schema references
 

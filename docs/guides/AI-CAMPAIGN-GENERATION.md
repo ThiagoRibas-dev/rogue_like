@@ -216,7 +216,9 @@ Generate these first. They depend on nothing.
 | `fields.json` | Field type definitions (fire, `smoke`-tagged fields, etc.) |
 | `trait_registry.json` | Dynamic trait definitions (elite, regenerating) |
 | `encounter_profiles.json` | Budget allocation profiles (protein/appetizer/side/dessert) |
-| `rules.json` | Game rules (map size, hunger, worldClock, spawn weights, optional materials/blueprints/crafting/psychology/`macroWorld`) — references tile/area IDs |
+| `rules.json` | Game rules (map size, hunger, worldClock, spawn weights, optional materials/blueprints/crafting/psychology/`macroWorld` incl. `civilizedFactionIds` & `authoredSites`) — references tile/area IDs |
+| `law_profiles.json` | Optional regional law & `contrabandItemTags` enforcement profiles |
+| `keybinds.json` | Optional keybind overrides (default `{}` — leave empty unless intentionally remapping Core Console defaults) |
 
 ### Phase 1: Entity Definitions (Depend on Phase 0)
 These reference Phase 0 IDs.
@@ -257,6 +259,8 @@ These reference Phase 0 IDs.
 | `knowledge_propagation.json` | `factions.json`, `tag_registry.json` |
 | `rumor_propagation.json` | `factions.json`, `tag_registry.json` |
 | `relationship_thresholds.json` | `triggers.json` (consequences) |
+| `end_conditions.json` | Optional victory/retirement conditions and conditional epilogue fragments |
+| `ambitions.json` | Optional personal ambition goals linked to endings/legacy |
 
 ---
 
@@ -429,4 +433,4 @@ bun scripts/run-validator.ts --campaign-dir ./my-campaign --json
 
 ---
 
-*Last updated: 2026-11-25*
+*Last updated: 2026-12-21*

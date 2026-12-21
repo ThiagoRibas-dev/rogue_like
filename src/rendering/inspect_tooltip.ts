@@ -2,7 +2,15 @@ import { getComponent, getPlayerEntityId } from '../core/ecs/ecs_core.ts';
 import { resolveEntityDisplayName } from '../core/ecs/ecs_display.ts';
 import { getEntitiesAtPosition } from '../core/ecs/ecs_spatial.ts';
 import { getHoverState } from '../core/hover_state.ts';
+import { getDebugModeEnabled } from '../core/settings.ts';
+import {
+  AttackDeliveryKind,
+  FF_WARNING_COLOR_AMBER,
+  FF_WARNING_COLOR_CRIMSON,
+  FF_WARNING_CRITICAL_ALLY_COUNT
+} from '../constants/friendly_fire.constants.ts';
 import { getActiveRuleset } from '../rulesets/registry.ts';
+import { evaluateTargetingModeFriendlyFire } from '../systems/combat/friendly_fire.ts';
 import { getEffectiveWorldClockConfig } from '../systems/world_clock.system.ts';
 import {
   ComponentType,
@@ -25,7 +33,7 @@ import {
   type StatusEffectPolarity
 } from '../types/components.types.ts';
 import type { ActiveEffectDisplayDTO } from '../types/ruleset.types.ts';
-import { type EntityId, type GameState, UIMode } from '../types/game-state.types.ts';
+import type { EntityId, GameState } from '../types/game-state.types.ts';
 import { formatTurnDurationCompact } from '../utils/duration.ts';
 import { getFluidByteAt, getTemperatureAt, getTileAt, isMultiZMap } from '../map/map_accessor.ts';
 import { unpackFluidCell } from '../systems/physics/fluid_codec.ts';
@@ -47,6 +55,15 @@ import { evaluateActorSocialInsight, resolveEffectiveActorAttitude } from '../sy
 import { getDirectedSocialEdge } from '../systems/social/social_graph.system.ts';
 import { getEffectiveStats } from '../utils/stats.ts';
 import { resolveActiveViewZ, resolveRenderedCellZAt } from './camera.ts';
+import {
+  formatDiegeticDurationState,
+  formatDiegeticFacetTrait,
+  formatDiegeticLowNeed,
+  formatDiegeticMood,
+  formatDiegeticPatience,
+  formatDiegeticStress,
+  formatDiegeticTask
+} from './diegetic_descriptors.ts';
 import type { InspectSectionDTO, InspectTooltipDTO } from './viewport_snapshot.types.ts';
 
 export { resolveEntityDisplayName };
@@ -269,10 +286,12 @@ function appendEntityComponentSections(state: GameState, entityId: EntityId, sec
     sections.push({ type: 'stat', label: 'Merchant Stock', value: `${shop.inventory.length} items` });
   }
 
+  const debugMode = getDebugModeEnabled();
   const memory = getComponent(state, entityId, ComponentType.Memory) as MemoryComponent | undefined;
   if (memory) {
     if (memory.stress !== undefined && memory.stress > 0) {
-      sections.push({ type: 'stat', label: 'Stress', value: `${Math.floor(memory.stress)}`, color: '#ffaa00' });
+      const stressDisplay = formatDiegeticStress(memory.stress, debugMode);
+      sections.push({ type: 'stat', label: 'Stress', value: stressDisplay.label, color: stressDisplay.color });
     }
     if (memory.facets) {
       const dominant = Object.entries(memory.facets).filter(
@@ -281,13 +300,13 @@ function appendEntityComponentSections(state: GameState, entityId: EntityId, sec
       if (dominant.length > 0) {
         sections.push({
           type: 'desc',
-          value: 'Traits: ' + dominant.map(([k, v]) => `${k} (${v})`).join(', '),
+          value: 'Traits: ' + dominant.map(([k, v]) => formatDiegeticFacetTrait(k, v, debugMode)).join(', '),
           color: '#ff6666'
         });
       }
     }
 
-    if (state.uiMode === UIMode.Debug) {
+    if (debugMode) {
       sections.push({
         type: 'stat',
         label: 'Talk/Trd/Intm/Hlp/Btr',
@@ -298,28 +317,34 @@ function appendEntityComponentSections(state: GameState, entityId: EntityId, sec
 
     const threshold = memory.patienceThreshold ?? DEFAULT_PATIENCE_THRESHOLD;
     const remainingPatience = threshold - (memory.timesTalked ?? 0);
-    sections.push({ type: 'stat', label: 'Patience', value: `${remainingPatience}/${threshold}` });
+    sections.push({
+      type: 'stat',
+      label: 'Patience',
+      value: formatDiegeticPatience(remainingPatience, threshold, debugMode)
+    });
 
     if ((memory.annoyedDuration ?? 0) > 0) {
-      sections.push({ type: 'desc', value: `Annoyed (${memory.annoyedDuration} turns remaining)`, color: '#ffaa00' });
+      sections.push({
+        type: 'desc',
+        value: formatDiegeticDurationState('annoyed', memory.annoyedDuration ?? 0, debugMode),
+        color: '#ffaa00'
+      });
     }
     if ((memory.gratefulDuration ?? 0) > 0) {
-      sections.push({ type: 'desc', value: `Grateful (${memory.gratefulDuration} turns remaining)`, color: '#00ffaa' });
+      sections.push({
+        type: 'desc',
+        value: formatDiegeticDurationState('grateful', memory.gratefulDuration ?? 0, debugMode),
+        color: '#00ffaa'
+      });
     }
 
     const knowledgeKeys = Object.keys(memory.knowledge ?? {});
-    if (knowledgeKeys.length > 0) {
+    if (debugMode && knowledgeKeys.length > 0) {
       sections.push({ type: 'desc', value: 'Knowledge: ' + knowledgeKeys.join(', '), color: '#55ff55' });
     }
     if (memory.mood !== undefined && memory.moodTier !== undefined) {
-      const tierColor =
-        memory.moodTier === 'ecstatic' || memory.moodTier === 'happy'
-          ? '#2ed573'
-          : memory.moodTier === 'breaking' || memory.moodTier === 'catatonic'
-            ? '#ff4757'
-            : '#f1c40f';
-      const label = memory.moodTier.charAt(0).toUpperCase() + memory.moodTier.slice(1);
-      sections.push({ type: 'stat', label: 'Mood', value: `${label} (${memory.mood})`, color: tierColor });
+      const moodDisplay = formatDiegeticMood(memory.moodTier, memory.mood, debugMode);
+      sections.push({ type: 'stat', label: 'Mood', value: moodDisplay.label, color: moodDisplay.color });
     }
     if (memory.activeInspiration) {
       sections.push({
@@ -341,7 +366,7 @@ function appendEntityComponentSections(state: GameState, entityId: EntityId, sec
   if (needs) {
     const lowNeeds = Object.entries(needs.needs)
       .filter(([, m]) => m.current <= NEED_LOW_THRESHOLD)
-      .map(([k, m]) => `${k} ${m.current}%`);
+      .map(([k, m]) => formatDiegeticLowNeed(k, m.current, debugMode));
     if (lowNeeds.length > 0) {
       sections.push({ type: 'stat', label: 'Low Needs', value: lowNeeds.join(', '), color: '#fb923c' });
     }
@@ -363,7 +388,12 @@ function appendEntityComponentSections(state: GameState, entityId: EntityId, sec
       sections.push({
         type: 'stat',
         label: 'Task',
-        value: `${laborProfile.activeJob.kind} (${laborProfile.activeJob.targetCoord.x},${laborProfile.activeJob.targetCoord.y})`,
+        value: formatDiegeticTask(
+          laborProfile.activeJob.kind,
+          laborProfile.activeJob.targetCoord.x,
+          laborProfile.activeJob.targetCoord.y,
+          debugMode
+        ),
         color: '#a3e635'
       });
     }
@@ -472,6 +502,24 @@ export function buildInspectTooltip(
   }
 
   const sections: InspectSectionDTO[] = [];
+  if (state.targetingMode?.active) {
+    const exposure = evaluateTargetingModeFriendlyFire(state);
+    if (exposure && (exposure.allyIds.length > 0 || exposure.neutralIds.length > 0 || exposure.hitsSelf)) {
+      const allyCount = exposure.allyIds.length;
+      const neutralCount = exposure.neutralIds.length;
+      const critical = exposure.hitsSelf || allyCount >= FF_WARNING_CRITICAL_ALLY_COUNT;
+      const contextLabel = exposure.deliveryKind === AttackDeliveryKind.LineOfFire ? 'in line of fire' : 'in blast';
+      const parts: string[] = [];
+      if (allyCount > 0) parts.push(`${allyCount} ${allyCount === 1 ? 'ally' : 'allies'}`);
+      if (neutralCount > 0) parts.push(`${neutralCount} ${neutralCount === 1 ? 'neutral' : 'neutrals'}`);
+      if (exposure.hitsSelf) parts.push('yourself');
+      sections.push({
+        type: 'desc',
+        value: `⚠ Friendly Fire: ${parts.join(' + ')} ${contextLabel}`,
+        color: critical ? FF_WARNING_COLOR_CRIMSON : FF_WARNING_COLOR_AMBER
+      });
+    }
+  }
   const entitiesAt = getEntitiesAtPosition(state, ix, iy, viewZ);
 
   const sortedEntities = [...entitiesAt].sort((a, b) => {

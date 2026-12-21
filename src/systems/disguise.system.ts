@@ -1,4 +1,4 @@
-import { addComponent, getComponent, removeComponent, removeEntity } from '../core/ecs/ecs_core.ts';
+import { addComponent, getComponent, isPlayerEntity, removeComponent, removeEntity } from '../core/ecs/ecs_core.ts';
 import { resolveEntityDisplayName } from '../core/ecs/ecs_display.ts';
 import { getActiveRuleset } from '../rulesets/registry.ts';
 import type { DisguiseObserverModifierRule } from '../types/campaign/meta.ts';
@@ -18,6 +18,7 @@ import {
 import type { EntityId, GameState } from '../types/game-state.types.ts';
 import type { ApplyIntentTarget } from '../types/intents/interaction.intents.ts';
 import { linkAliasBountiesToTrueActor } from './crime.system.ts';
+import { reportActorActionBlocked } from './feedback.system.ts';
 import { addMessage, MessageLogCategory } from './message.system.ts';
 
 /** Declarative tag identifying disguise kit / costume tools (`disguise_kit`). */
@@ -103,7 +104,16 @@ export function applyDisguiseFromTool(
   toolEntityId: EntityId
 ): { readonly state: GameState; readonly success: boolean } {
   if (!isDisguiseToolItem(state, toolEntityId)) {
-    return { state, success: false };
+    return {
+      state: isPlayerEntity(state, actorId)
+        ? reportActorActionBlocked(state, actorId, {
+            headText: 'Needs Kit',
+            logMessage: 'That item cannot be used as a disguise kit.',
+            logCategory: MessageLogCategory.System
+          })
+        : state,
+      success: false
+    };
   }
   const activeRuleset = getActiveRuleset(state);
   const disguiseMod = activeRuleset.getActorSkillModifier?.(state, actorId, 'disguise') ?? 0;

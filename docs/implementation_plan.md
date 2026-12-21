@@ -1,399 +1,326 @@
-# Milestone 223 — Implementation Plan (Phase 2)
+# Milestone 224 Implementation Plan — Final Controls, Keybind & Diegetic UX Coherence Audit (Phase 62)
 
-> **Milestone:** **Milestone 223 — Flagship Unified D&D 3.5e Living-World Campaign** (`docs/MILESTONES.md:2961–2966`, Tasks `223.1`–`223.4`)
-> **Host Campaign:** `public/data/campaigns/realms-of-shroudgarde/` (upgraded in place; `dnd35e-crypt` untouched)
-> **Confirmed Research Baseline:** `docs/research_notes.md` (Gate 1 Approved)
+*Phase 2 Implementation Plan (`AGENTS.md` §1) built from confirmed Phase 1 Research (`./docs/research_notes.md`) and Gate 1 User decisions. **Awaiting explicit User approval at Gate 2 before modifying any codebase files.***
 
 ---
 
-## 1. Phase 2 Checklist (AGENTS.md Mandate)
+## 1. Re-Evaluated Console Generalizations, Reuse Contracts & Explicit Non-Goals
 
-- [x] **Re-Evaluate Generalizations Against Concrete Design** (Section 2)
-- [x] **SPOC & Reuse Table + Old-Brain Eviction** (Section 3)
-- [x] **Declarative Purity & Canonical Schema Audit** (Section 4)
-- [x] **Cascading Effects & Dependency Check** (Section 5)
-- [x] **Authentic Live-Pipeline Test Strategy** (Section 6)
-- [x] **Task-Specific Planning Considerations *(Self-Extending)*** (Section 7)
-- [x] **Concrete Step-by-Step Implementation & Code/JSON Snippets** (Section 8)
+| Primitive / Extension | File Location | Reuse Contract | Explicit Non-Goals | Still Valid at Code Level? |
+| --- | --- | --- | --- | --- |
+| **Verb Presentation & Category Registry** (`VerbCategory`, `VerbPresentation`, `VERB_METADATA`, `resolveVerbPresentation`) | `src/constants/verbs.constants.ts` | Single source of truth for verb `label`, `category`, and display `order` across all 67 built-in verbs plus open campaign-defined verbs (`farmingVerbs`, `husbandryVerbs`, `socialActions`, custom yield verbs). Automatically title-cases unknown snake_case verbs (`shear_alpaca` → `"Shear Alpaca"`). | Pure presentation metadata only — NO reach checks, NO action costs, NO execution dispatch, NO `CommandRegistry` duplication. | **Yes.** Keeps `VerbMenuPopover` thin and makes custom campaign verbs pass the "New Content Mod" Litmus Test. |
+| **Diegetic Descriptor Formatter** (`diegetic_descriptors.ts`) | `src/rendering/diegetic_descriptors.ts` | Tier 1 read-only formatting SPOC converting hidden social/psychology/morality numbers into diegetic prose bands (`formatDiegeticStress`, `formatDiegeticMood`, `formatDiegeticPatience`, `formatDiegeticFacetTrait`, `formatDiegeticNeed`, `formatDiegeticLoyalty`, `formatDiegeticProminence`, `formatDiegeticStanding`, `formatDiegeticReputationTier`, `formatDiegeticFavor`), appending raw numeric parentheticals **strictly** when `debugMode === true`. | Does NOT own simulation thresholds — imports canonical thresholds from `src/constants/` (`reputation.constants.ts`, `social.constants.ts`, `psychology.constants.ts`, `command_authority.constants.ts`). Never mutates state. | **Yes.** Eliminates drift across `inspect_tooltip.ts`, `HomesteadModal`, `NemesisDossierModal`, `FactionsModal`, and `CampaignEndingModal`. |
+| **Preset-Aware Keybind Materialization & Revision Upgrade** | `src/core/settings.ts`, `src/core/input/keybind_migration.ts` | `migrateSettingsPayload` materializes `baseV2` from `presetId` (`modern` or `classic_vi`) instead of assuming `DEFAULT_SETTINGS.commandBindings` (`modern`), and upgrades untouched pre-M224 `panel.homestead` (`[o, p]` → `[o]`) at `CURRENT_KEYBIND_REVISION = 4`. | Does NOT touch save-game schemas or break existing v1→v2 migration for user/third-party campaigns. | **Yes.** Directly eliminates the empirically proven `classic_vi` collision regression. |
+| **CampaignEnding Input Scope & Modal Unification** | `src/core/input/input_scope_manager.ts`, `src/core/input/modal_input.ts` | Routes `UIMode.CampaignEnding` through `InputScopeManager` (`active_modal` / `campaign_ending` scope) for `F1` help and `Escape` close/continue without duplicating `window` listeners in `ModalShell`. Unifies `MODAL_BINDINGS` on `commandId`. | Does NOT add a second `window.addEventListener('keydown')` inside `ModalShell.tsx` (prevents double-close races). | **Yes.** Single keyboard SPOC across all modals. |
+| **Player-Facing Blocked-Action Feedback** (`reportActorActionBlocked`) | Existing `src/systems/feedback.system.ts` | Reused directly across Phases 53–61 living-world systems with `isPlayerOrPlayerCompanion` guard so autonomous ambient resident AI ticks never emit spam. | No per-domain wrapper helpers (`reportSocialBlocked`, etc.). Zero `ROT.RNG` calls. | **Yes.** Pure reuse of existing Tier 1 SPOC. |
+| **Friendly-Fire Targeting Indicator in HUD** | Existing `evaluateTargetingModeFriendlyFire` → `src/rendering/inspect_tooltip.ts` → `TacticalScannerCard.tsx` | `buildInspectTooltip` projects active targeting friendly-fire warning (amber/crimson) into `InspectTooltipData.sections` so `TacticalScannerCard` mirrors the Canvas overlay automatically. | Zero duplicate friendly-fire math in Preact components. | **Yes.** Reuses existing tactical/combat SPOC. |
 
 ---
 
-## 2. Re-Evaluation of Console Generalizations Against Concrete Design
+## 2. SPOC & Reuse Table (Step 1 Scheduled First)
 
-Every Tier 1 Console extension approved at Gate 1 has been stress-tested against exact Zod schemas, Ring-2 worker serialization boundaries, `lint:arch` layering, and existing campaign fixtures.
-
-| Generalization | Concrete Code-Level Verdict | Reuse Contract | Explicit Non-Goals (Where We Stop) |
+| Operation / Concern | Canonical SPOC Unit (Reuse / Extend / Create) | Call Sites Routed Through It | Bypass / Duplication Prevented |
 | --- | --- | --- | --- |
-| **1. `MacroWorldConfigSchema.authoredSites` & `civilizedFactionIds`** (`src/types/campaign/meta.ts`, `src/types/macro_world.types.ts`, `src/map/worldgen_continent.ts`, `src/systems/macro/macro_world.system.ts`) | **Keep & Implement.** Cleanly extends `MacroSimCampaignContext.sitePresets` (already serializable JSON passed into `legends_worldgen.worker.ts`) with optional `name`, `archetype`, `factionId`, `status`, `preferredBiomes`, `requireCoast`, and `initialPopulation`/`initialProsperity`/`initialGarrison`. Any campaign (Classic, 3.5e, or user mod) can author culturally distinct biome-anchored settlements without hardcoding coordinates or writing TS. | Campaigns bind `areaId -> siteId` in `areaSiteBindings` (or `area.macroSiteId`) and declare optional `authoredSites[siteId]` in `rules.json`. `worldgen_continent.ts` places authored sites *first* using biome/coast scoring and deterministic seed tie-breaking, then fills remaining procedural sites from `civilizedFactionIds` (defaulting to non-raider, non-`'player'` factions). | **No** hardcoded `(x, y)` map grids, **no** manual river/road geometry authoring, and **no** mutation of existing campaigns (`default`, `shroudgarde`, `dnd35e-crypt`) that omit `authoredSites` — when omitted, worldgen output stays byte-for-byte compatible. |
-| **2. Unified Deity Registry SPOC (`resolveDeityDefinition`, `resolveAllDeities`, `resolveMergedDeitiesForCampaign`)** (`src/types/ruleset.types.ts`, `src/rulesets/dnd35e/dnd35e_ruleset.ts`, `src/systems/religion.system.ts`, `src/systems/religion/clergy_rites.ts`, `src/systems/ending/end_condition.system.ts`, `src/rendering/ui/ui_utils.ts`, `src/rendering/ui/editor/workbenches/DeityLawWorkbench.tsx`, `src/editor/campaign_validator.ts`) | **Keep & Implement.** Mirrors the exact proven pattern of `resolveMergedSettlementCategoriesForCampaign` and `resolveMergedDemographicProfilesForCampaign` in `src/systems/macro/settlement_registry.ts:97–120`. Eliminates the 4-way split where runtime religion knew ruleset deities but endings, editor UI, dropdowns, and validator only saw `campaign.deities`. | `RulesetContract.resolveAllDeities?(state)` returns ruleset-authored deities; `resolveAllDeities(state)` and `resolveMergedDeitiesForCampaign(campaign)` overlay `campaign.deities` on top (campaign overrides ruleset). `DeityLawWorkbench` displays ruleset deities read-only with a one-click **"Override in Campaign"** copy action (never mutates ruleset JSON). | **No** automatic copying of all 37 ruleset deities into campaign JSON files (keeps saves & campaign files lean). **No** ruleset-ID branching in `DeityLawWorkbench.tsx` or `ui_utils.ts` (strict IoC via `RulesetContract`). |
-| **3. `resolveActorPrimarySettlement` SPOC** (`src/systems/labor/settlement.system.ts`, `src/systems/trigger/ending_predicates.ts`, `src/systems/ending/end_condition.system.ts`) | **Keep & Implement.** Tiny 12-line pure helper in `settlement.system.ts` unifying how homestead rank and legacy summaries find an actor's home settlement even when the player finishes a quest in a distant dungeon. | Precedence: (1) explicit `explicitAreaId` if provided, (2) `household.homeAreaId` for `actorId`, (3) any settlement where `ownerEntityId === actorId`, (4) `state.currentAreaId` settlement. | **No** multi-settlement aggregation or taxation math inside this helper (strictly resolves the actor's primary settlement record). |
-| **4. `LawProfileDefinitionSchema.contrabandItemTags` (All 3 Enforcement Levels + Generic Item Concealment Bypass)** (`src/types/campaign/social.ts`, `src/constants/protocol_keys.constants.ts`, `src/constants/macro_world.constants.ts`, `src/constants/social.constants.ts`, `src/systems/crime.system.ts`, `src/utils/trade.ts`, `src/systems/shop.system.ts`, `src/rendering/ui/modals/TradeModal.tsx`, `src/types/trigger.types.ts`, `src/systems/trigger/social_consequences.ts`) | **Keep & Implement.** Pure tag-driven Console primitive. Jurisdictions declare banned item tags (`contrabandItemTags`), merchants declare fence status (`role:fence`, `black_market`), and spells/items/glamers declare concealment or tag suppression via existing `ItemComponent.itemOverlays[].grantedTags` and `PropertyOverlayComponent`. | **Item Tag SPOC:** `collectEffectiveItemTags(state, itemEntityId, itemDef)` unions template `tags`, `TagsComponent.tags`, `ItemComponent.itemOverlays[].grantedTags`, and `PropertyOverlayComponent.grantedTags` (minus `suppressedTags`). **Concealment vs. Senses:** `isItemConcealedFromInspector(state, itemTags, inspectorId, mode)` honors `invisible`/`concealed:visual` (pierced by `senses:see_invisibility` / `senses:true_seeing`), `concealed:extradimensional`/`concealed:physical` (pierced by `senses:detect_magic` / `senses:true_seeing`), and `concealed:absolute`. **L1:** `confiscateJurisdictionItems` seizes `'stolen'` + contraband on `pay_fine`/`serve_jail` (skipping extradimensional/absolute concealment; bribe skips seizure). **L2:** `evaluateMerchantBuybackEligibility` rejects contraband with `MerchantBuybackRejectionReason.ContrabandRefused` unless fence or suppressed tag. **L3:** `inspectActorForContraband` rolls Sleight of Hand/Bluff vs. guard Spot/Search on non-concealed contraband and files an `act:contraband` warrant; exposed via `inspect_contraband` consequence. | **No** automatic per-step AI guard search loop (avoids turn-loop spam & fuzzer lockups; inspections fire cleanly from gate/customs dialogue or explicit area triggers). **No** hardcoded spell IDs or item IDs in crime/trade code. |
-| **5. Dual Creature-or-Item Spell Sub-Targeting (`SubTargetRef` `'entity'` + `item_overlay.allowCreatureTarget` + `invisibility.json`)** (`src/types/game-state.types.ts`, `src/rendering/ui/modals/SubTargetPickerModal.tsx`, `src/rulesets/dnd35e/types/system/spell_system.types.ts`, `src/rulesets/dnd35e/magic/spell_subtarget.ts`, `src/rulesets/dnd35e/magic/spell_cast_effects.ts`, `public/data/rulesets/dnd35e/spells/invisibility.json`) | **Keep & Implement.** Generalizes D&D 3.5e's "creature or object touched" targeting without breaking creature-only defaults or hardcoding spell IDs. Adds `'item'` filter (carried/equipped items only, excluding natural weapon limbs) to `DnD35SubTargetFilterSchema` and `allowCreatureTarget?: boolean` to `item_overlay` units. | When `allowCreatureTarget: true` on a spell that also has a creature `effectBundle`, `collectDnD35eSpellSubTargetCandidates` prepends `{ kind: 'entity', entityId }` (the creature itself, preserving AI/Enter defaults) followed by eligible carried/equipped items. Selecting an item executes only the `item_overlay` unit (attaching `ItemOverlayEntry.grantedTags` onto the item); selecting the creature (or omitting `subTarget`) executes only the creature `effectBundle`. | **No** separate ground-object entity targeting pipeline (covers held/carried/equipped inventory items cleanly via existing `SubTargetPickerModal` + `ItemComponent.itemOverlays`). **No** breaking changes to existing `invisibility` creature-cast tests. |
+| Diegetic social/morality/psychology labels + debug numeric suffix | **Create** `src/rendering/diegetic_descriptors.ts` (Step 1) | `inspect_tooltip.ts`, `HomesteadModal.tsx`, `NemesisDossierModal.tsx`, `FactionsModal.tsx`, `CampaignEndingModal.tsx` | Prevents 5 UI files from hardcoding raw `Stress 60/100`, `Loyalty 62`, `PIS 45`, `Friendly (42)`, `Fame 120` leaks or inventing inconsistent tier strings. |
+| Verb labels, categories & dynamic verb inclusion | **Extend** `src/constants/verbs.constants.ts` + `getVerbOptionsForTarget` in `src/systems/apply.system.ts` (Step 1) | `VerbMenuPopover.tsx`, `apply.system.ts`, `modal_input.ts` | Evicts raw `snake_case` verb display and fixes static `VERBS`-only filtering that dropped custom campaign verbs. |
+| Preset-aware keybind migration & binding formatting | **Extend** `src/core/settings.ts` & `src/core/input/keybind_migration.ts` (Step 2) | `initSettings`, `migrateSettingsPayload`, `KeybindMatrix.tsx`, `TacticalScannerCard.tsx`, `HelpModal.tsx`, `dnd35e_ui_registration.tsx`, `classic_ui_registration.tsx` | Evicts `modern`-only backfill bug for `classic_vi`, hardcoded `[U]`/`[X]`/`[V]` strings, and false `Backspace`/`[` `]` help claims. |
+| Modal Escape / Shortcut / Tab Navigation | **Extend** `src/core/input/input_scope_manager.ts` & `src/core/input/modal_input.ts`; **Reuse** `<Tabs />` (`src/rendering/ui/primitives/Tabs.tsx`) (Step 3) | `CampaignEndingModal.tsx`, `HomesteadModal.tsx`, `VerbMenuPopover.tsx`, all `MODAL_BINDINGS` | Evicts legacy `isAction` bypasses in `modal_input.ts`, dead `Escape` on `CampaignEnding`, raw `<Button>` tab bar in `HomesteadModal`, and `VerbMenu` search-focus hijack of `1–9`. |
+| Player-facing blocked-action above-head text + Chronicle log | **Reuse** `reportActorActionBlocked` (`src/systems/feedback.system.ts`) + tiny `isPlayerControlledActor` helper check (Step 4) | `social_action_executor.ts`, `religion.system.ts`, `clergy_rites.ts`, `companion_commands.system.ts`, `labor/{farming,pasture,settlement,settlement_policy,workshop}.system.ts`, `construction.system.ts`, `corpse.system.ts`, `disguise.system.ts`, `light_emitter.system.ts`, `resurrection_resolver.ts`, `apply.system.ts`, `gameplay_input.ts` | Eliminates ~90+ silent or log-only blocked-action paths across Phases 53–61 without causing AI background tick spam. |
+| Targeting friendly-fire HUD projection | **Reuse** `evaluateTargetingModeFriendlyFire` inside `src/rendering/inspect_tooltip.ts` (Step 3) | `TacticalScannerCard.tsx` (via `InspectTooltipData`) | Keeps HUD card and Canvas `tactical_overlay.ui.ts` 100% synchronized from a single friendly-fire resolver. |
+
+**Old-Brain Eviction Map:**
+- `inspect_tooltip.ts:290`: Evict broken `state.uiMode === UIMode.Debug` check → replace with `getDebugModeEnabled()`.
+- `modal_input.ts:50–61`: Evict legacy `shortcut: ActionType` dual-path on `MODAL_BINDINGS` → unify all modal toggles on v2 `commandId` (`panel.factions`, `panel.quests`, `panel.investigation`, `panel.dossier`, `panel.ledger`, `panel.automap`, `panel.homestead`, `panel.legends`, `panel.debug`).
+- `HomesteadModal.tsx:714–741`: Evict raw `<Button>` tab strip → replace with `<Tabs />` primitive.
+- `public/data/campaigns/{default,shroudgarde,dnd35e-crypt}/keybinds.json`: Evict legacy v1 boilerplate overrides → normalize to `{}` matching `realms-of-shroudgarde/keybinds.json`.
 
 ---
 
-## 3. SPOC & Reuse Table (Plus Old-Brain Eviction)
+## 3. Declarative Purity & Canonical Schema Audit
 
-> **Execution Order:** All Step 1 SPOC units and Old-Brain Evictions are implemented and type-checked **before** authoring campaign content or tests.
-
-| Operation / Concern | Canonical SPOC Unit (Reuse / Extend / Create) | Call Sites Routed Through It | Bypass / Duplication Prevented (Old-Brain Eviction) |
+| Behavior | Rejected Imperative Shortcut | Chosen Declarative Schema / Mechanism | Passes "New Content Mod" Litmus Test? |
 | --- | --- | --- | --- |
-| Single Deity Lookup | `resolveDeityDefinition(state, deityId)` in `src/systems/religion.system.ts:121` (**Reuse**) | `religion.system.ts`, `clergy_rites.ts`, `end_condition.system.ts:209`, `apply.system.ts`, `opinion_calculator.ts`, `deceased_soul_dialogue.ts` | **Evict** duplicate `resolveDeityDefinition` in `src/systems/religion/clergy_rites.ts:67` (re-export or import from `../religion.system.ts`) and **replace** direct `state.campaign.deities[id]` lookup in `src/systems/ending/end_condition.system.ts:209`. |
-| Merged Pantheon Lookup | `resolveAllDeities(state)` & `resolveMergedDeitiesForCampaign(campaign)` in `src/systems/religion.system.ts` (**Create**, backed by new `RulesetContract.resolveAllDeities?`) | `DeityLawWorkbench.tsx`, `src/rendering/ui/ui_utils.ts:183`, `src/editor/campaign_validator.ts:826` | Eliminates invisible ruleset deities in editor pickers, `DeityLawWorkbench`, and validator cross-reference checks (`deityId` in altars/NPCs/end conditions). |
-| Actor's Primary Settlement | `resolveActorPrimarySettlement(state, actorId, explicitAreaId?)` in `src/systems/labor/settlement.system.ts` (**Create**) | `src/systems/trigger/ending_predicates.ts:65` (`homestead_rank`), `src/systems/ending/end_condition.system.ts:197` (`buildLegacySummary`) | Eliminates divergence where `homestead_rank` only checked `state.currentAreaId` while `buildLegacySummary` checked `household.homeAreaId`. |
-| Effective Item Tag & Concealment Projection | `collectEffectiveItemTags(state, itemEntityId, itemDef)` & `isItemConcealedFromInspector(state, effectiveTags, inspectorId, mode)` in `src/systems/crime.system.ts` (**Create**) | `confiscateJurisdictionItems` (L1), `evaluateMerchantBuybackEligibility` (L2), `inspectActorForContraband` (L3) | **Evict** narrow `isStolenTaggedItem` (`crime.system.ts:406`) that ignored `ItemComponent.itemOverlays[].grantedTags` and `PropertyOverlayComponent.grantedTags`/`suppressedTags`. |
-| Jurisdictional Item Seizure (L1 Contraband) | `confiscateJurisdictionItems(state, actorId, lawProfile)` + `getMatchedContrabandTags(state, itemEntityId, itemDef, lawProfile)` in `src/systems/crime.system.ts` (**Extend**) | `resolveGuardBountySettlement` (`pay_fine` & `serve_jail`), `evaluateMerchantBuybackEligibility` (L2), `inspectActorForContraband` (L3) | **Evict** narrow `confiscateTaggedStolenItems` (stolen-only) so stolen + contraband matching uses one canonical effective-tag & concealment check. |
-| Lawful Merchant Buyback Check (L2 Contraband) | `evaluateMerchantBuybackEligibility(state, shopEntityId, itemDef, effectiveSellPrice, sellerId?, itemEntityId?)` in `src/utils/trade.ts:196` (**Extend**) | `src/systems/shop.system.ts:229`, `src/rendering/ui/modals/TradeModal.tsx:233` | Single check shared by runtime sell validation and UI button disable/tooltip (`Contraband` label via exhaustive `formatBuybackRejectionLabel`), honoring `suppressedTags` masking and `role:fence`. |
-| Guard Smuggling / Contraband Inspection (L3 Contraband) | `inspectActorForContraband(state, actorId, guardId, options?)` in `src/systems/crime.system.ts` (**Create**) | `social_consequences.ts` (`inspect_contraband` handler), customs/gate guard dialogues, tests | Prevents ad-hoc dialogue `skill_check` hacks that bypass `contrabandItemTags`, item concealment vs. guard senses, disguise/alias bounty isolation, or `recordCrimeBounty`. |
-| Dual Creature-or-Item Spell Sub-Targeting | `collectDnD35eSpellSubTargetCandidates` (`spell_subtarget.ts`) + `applyResolvedSpellEffectsToTarget` (`spell_cast_effects.ts`) (**Extend**) | `SubTargetPickerModal.tsx`, `invisibility.json`, any future "creature or object touched" spell | Eliminates need to split one SRD spell into duplicate `invisibility` / `invisibility_object` spell IDs or hardcode spell IDs in targeting/crime systems. |
-| Biome-Aware Authored Site Placement | `generateContinentalMacroWorld` (`src/map/worldgen_continent.ts`) fed by `buildMacroSimContext` (`src/systems/macro/macro_world.system.ts`) (**Extend**) | `simulateWorldLegendsAsync`, `generateLegendsWorldSync`, `legends_worldgen.worker.ts` | Replaces round-robin site naming, random faction assignment (including `'player'`/`'beasts'`), and biome-blind placement for authored campaign settlements. |
+| VerbMenu display labels & grouping | Hardcoding `if (verb === 'harvest_crop') return 'Harvest Crop'` inside `VerbMenuPopover.tsx` | `VERB_METADATA: Record<KnownVerb, VerbPresentation>` in `src/constants/verbs.constants.ts` + `resolveVerbPresentation(verb, campaign)` checking `campaign.farmingVerbs`, `campaign.husbandryVerbs`, `campaign.socialActions` first, then `VERB_METADATA`, then automatic title-case fallback (`'world'`/`'other'`). | **YES** — any brand-new campaign JSON verb appears in `VerbMenu`, gets its JSON display label (or auto-formatted label), and executes cleanly with zero `.ts` edits. |
+| Diegetic reputation/stress/mood/loyalty bands | Inline magic numbers (`if (stress > 80) ...`) scattered across 5 TSX/TS views | Pure `diegetic_descriptors.ts` reading canonical constants from `src/constants/*` (`reputation.constants.ts`, `command_authority.constants.ts`, etc.) and `getDebugModeEnabled()`. | **YES** — campaign threshold rules (`friendlyStandingThreshold`, `hostileStandingThreshold`, etc.) are passed in or read from `state.campaign.rules`. |
+| Keybind badges in UI & Cartridges | Hardcoding `[U]`, `[X]`, `[V]`, `Alt+R` in strings | `<Keycap commandId="..." />` in TSX and `formatPrimaryCommandBinding(commandId)` in Cartridge/HUD text builders. | **YES** — works for `modern`, `classic_vi`, and any user or campaign custom keybinding. |
+| Hot-loop Zod Discipline | Calling `.parse()` inside `buildInspectTooltip` or `VerbMenuPopover` | Zero Zod `.parse()` calls in any rendering, input, or feedback path. All data read from already-validated `CampaignData` / ECS components. | **YES** |
 
 ---
 
-## 4. Declarative Purity & Canonical Schema Audit
+## 4. Cascading Effects & Dependency Verification
 
-| Behavior | Rejected Imperative Shortcut | Chosen Declarative Schema / JSON Mechanism | Passes "New Content Mod" Litmus Test? |
-| --- | --- | --- | --- |
-| Placing 6 culturally distinct settlements on matching biomes (coastal port on coast, dwarf hold in mountains, elven enclave in forest) | `if (campaign.id === 'realms-of-shroudgarde') placeDwarfHoldOnMountain()` in `worldgen_continent.ts` | `MacroWorldConfigSchema.authoredSites[siteId]` (`name`, `archetype`, `factionId`, `status`, `preferredBiomes`, `requireCoast`, `settlementCategoryId`, `demographicProfileId`, `initialPopulation`, `initialProsperity`, `initialGarrison`) + `civilizedFactionIds` in `rules.json` | **Yes.** Any mod author defines biome-anchored settlements purely in `rules.json`. |
-| Regional contraband laws, black-market fences & magical smuggling bypass | `if (itemId === 'poison_vial' && !hasSpell(item, 'invisibility')) blockSell()` | `LawProfileDefinitionSchema.contrabandItemTags` + merchant `role:fence`/`black_market` tags + `CONSOLE_CONCEALMENT_TAG` (`invisible`, `concealed:visual`, `concealed:extradimensional`, `concealed:physical`, `concealed:absolute`) evaluated against guard sense tags (`senses:see_invisibility`, `senses:detect_magic`, `senses:true_seeing`) + `PropertyOverlayComponent.suppressedTags` | **Yes.** Any spell, enchantment, glamer, or container that grants concealment tags or suppresses contraband tags automatically interacts with crime & trade without touching TS. |
-| Casting *Invisibility* on either a creature or a carried object | Hardcoding `if (spell.id === 'invisibility')` in targeting & casting | Generic `item_overlay.allowCreatureTarget: true` + `targetItemFilter: "item"` on `invisibility.json` + `SubTargetRef` `{ kind: 'entity' }` | **Yes.** Any mod or SRD spell (*Nondetection*, *Light*, *Darkness*, *Silence*) can declare dual creature/object targeting purely in JSON. |
-| 37 D&D 3.5e deities + campaign patron shrines (Zuggtmoy) | Hardcoding deity domains/favored weapons/edicts in TS | Individual JSON files in `public/data/rulesets/dnd35e/deities/<id>.json` registered in `DEITY_IDS` + campaign overrides/Zuggtmoy in `realms-of-shroudgarde/deities.json` using existing `DeityDefinitionSchema` | **Yes.** New deities require zero resolver changes. |
-| 4 distinct victory paths + voluntary retirement + AwSW epilogues | Hardcoded win-condition checks in `end_condition.system.ts` | `public/data/campaigns/realms-of-shroudgarde/end_conditions.json` & `ambitions.json` composing existing `ConditionPredicate`s (`quest_status`, `actor_level`, `renown_threshold`, `homestead_rank`, `household_members_count`, `has_social_bond`, `ambition_completed`, `faction_standing`, `deity_favor_threshold`, `has_legacy_item`) | **Yes.** Any mod adds new victory paths purely in `end_conditions.json`. |
-| Livestock breeding, crops, Leadership cohorts, 4-quadrant romance, notice-board civic jobs | Custom campaign TS scripts | Standard M201–M222 JSON registries (`crops.json`, `policies.json`, `job_types.json`, `occupations.json`, `schedules.json`, `social_actions.json`, `bond_types.json`, `relationship_thresholds.json`, `preference_pools.json`, `dialogue_pools.json`, `quest_templates.json`, `villains.json`, `schemes.json`, `phase_blocks.json`, `nemesis_hierarchies.json`, `rumor_propagation.json`, `knowledge_propagation.json`) | **Yes.** Zero campaign-specific TS branches. |
-
-- **Canonical Field Names:** Zero alias fields added. All schemas use `.strict()` where existing schemas use `.strict()`, and zero uncached Zod `.parse()` calls are added to hot loops (only load/editor-time validation).
-
----
-
-## 5. Cascading Effects & Dependency Check
-
-### 5.1 Cascading Effects Matrix (Verified Against Exact Planned Edits)
-
-| Planned Change | Upstream Callers / Fixtures / Data | Downstream Consumers / UI / Validators / Saves | Lateral Mirrors / Tests / Docs |
-| --- | --- | --- | --- |
-| Extend `MacroWorldConfigSchema` (`authoredSites`, `civilizedFactionIds`) + `MacroSimCampaignContext` | `rules.json` in `realms-of-shroudgarde`; `buildMacroSimContext`; `buildLegendsInputFromCampaign` | `worldgen_continent.ts`; `legends_worldgen.worker.ts` (pure JSON serializable — zero `Map`/`Set`/functions); `campaign_validator.ts` (validate `authoredSites` keys, `factionId`, `settlementCategoryId`, `demographicProfileId`) | `tests/world/macro_world*.test.ts` (unaffected when `authoredSites` omitted); `docs/SSOT_CONSOLE.md` |
-| Add `RulesetContract.resolveAllDeities?` + `resolveAllDeities` + `resolveMergedDeitiesForCampaign` | `dnd35e_ruleset.ts` implements `resolveAllDeities`; `clergy_rites.ts` imports `resolveDeityDefinition` from `../religion.system.ts` | `end_condition.system.ts:209` (`buildLegacySummary` resolves ruleset deities cleanly); `DeityLawWorkbench.tsx` shows ruleset deities read-only + Override button; `ui_utils.ts:183` deity dropdown includes ruleset deities; `campaign_validator.ts` checks deity refs against merged deities | `tests/social/m209_religion_worship.test.ts` (remains green); `tests/ending/` tests gain ruleset deity names automatically |
-| Add `resolveActorPrimarySettlement` in `settlement.system.ts` | `ending_predicates.ts:65` (`homestead_rank`) and `end_condition.system.ts:197` (`buildLegacySummary`) | Homestead victory paths evaluate cleanly even when the player is outside their homestead area | `tests/ending/` & new `tests/integration/unified_dnd35e_campaign.test.ts` |
-| Add `contrabandItemTags` (L1/L2/L3 + generic concealment/sense bypass) + `MerchantBuybackRejectionReason.ContrabandRefused` + `DEED_TAG.Contraband` + `CONSOLE_CONCEALMENT_TAG` + `inspect_contraband` consequence | `LawProfileDefinitionSchema` (defaults `[]`); `TriggerConsequenceSchema` (`inspect_contraband`); `realms-of-shroudgarde/law_profiles.json` & customs guard dialogues | `crime.system.ts` (`collectEffectiveItemTags`, `isItemConcealedFromInspector`, `confiscateJurisdictionItems`, `inspectActorForContraband`); `utils/trade.ts:196` (`evaluateMerchantBuybackEligibility`); `shop.system.ts:229`; `TradeModal.tsx:42` (`formatBuybackRejectionLabel` exhaustive switch!); `social_consequences.ts`; `DeityLawWorkbench.tsx` (`contrabandItemTags` field) | `isSupportedConsequenceActionType` picks up `inspect_contraband` automatically; `campaign_validator.ts` accepts `inspect_contraband` automatically! |
-| Add dual Creature-or-Item sub-targeting (`SubTargetRef` `'entity'`, `DnD35SubTargetFilterSchema` `'item'`, `item_overlay.allowCreatureTarget`) + update `invisibility.json` | `src/types/game-state.types.ts`; `src/rulesets/dnd35e/types/system/spell_system.types.ts`; `public/data/rulesets/dnd35e/spells/invisibility.json` | `SubTargetPickerModal.tsx` (handle `kind === 'entity'` badge/key); `spell_subtarget.ts` (prepend creature candidate when `allowCreatureTarget: true`, filter `'item'` without natural limbs); `spell_cast_effects.ts` (mutually exclusive creature bundle vs. item overlay) | Existing `invisibility` creature-cast tests stay 100% identical (omitted `subTarget` defaults to creature); refresh `invisibility` runtime fingerprint in `docs/dnd35e/corpus/catalogue/audit/spells.jsonl` via `scripts/audit-dnd35e-corpus.ts` + `scripts/validate-audit-catalogue.ts`! |
-| Add 18 deferred corpus deities (`public/data/rulesets/dnd35e/deities/*.json` + `DEITY_IDS`) | `system_content_files.ts` (`DEITY_IDS` 19 → 37); `loader.ts` & `tests/_helpers/fixtures.ts` load automatically via `DND35E_SYSTEM_CONTENT_FILES` | Character creation deity picker, `resolveAllDeities`, altar consecration, `DeityLawWorkbench`, `campaign_validator` | **Wave 222E Audit Catalogue (`docs/dnd35e/corpus/catalogue/audit/deities.jsonl`):** Must recompute fingerprints and promote all 37 verified deities via `scripts/audit-dnd35e-corpus.ts` / `scripts/validate-audit-catalogue.ts` (keeping `lendys` `source-blocked`) so `verify.sh` / audit validation stays clean! |
-| Upgrade `realms-of-shroudgarde` (`areas.json` 75 → 80 areas, `rules.json`, `entities.json`, `items.json`, `factions.json`, `status.json`, + 25 living-world JSONs) | `public/data/campaigns.json` & `manifest.json` (`features: ["lifeSim", "schedules", "ecology"]`); `public/data/rulesets/dnd35e/demographic_profiles.json` (+`coastal_port`) | **`tests/economy/currency_trade_campaign.test.ts:264`** (`expect(areaIds.length).toBe(75)` → update to exact new count `80` and verify all 4 new cultural settlements exist); **`tests/economy/currency_trade_campaign.test.ts:688–697`** (do **not** add extra `placedEntities` directly into `shroudgarde_courtyard`, OR keep `shroudgarde_courtyard` with only `silas_merchant` + `elena_scholar` and place new Shroudgarde hub NPCs/altars/boards in `shroudgarde_gate`, `shroudgarde_inner_keep`, `golden_grain_inn`, and the 4 new settlement areas — **zero** test breakage on line 697!); **`tests/world/settlement_demographics_cohorts.test.ts:137`** (`shroudgarde_courtyard` becomes bound, so update that test to check an unbound wilderness area like `forest_haunted`!) | `scripts/run-validator.ts` (runs Zod + cross-ref + `validateWithFuzzer` 5×100 turns on `realms-of-shroudgarde`); `docs/dnd35e/UNIFIED_CAMPAIGN_DESIGN.md`; `docs/MILESTONES.md`; `docs/DECISIONS.md`; `docs/ARCHITECTURE.md`; `docs/SSOT_*.md` |
-
-### 5.2 Downward Dependency (`lint:arch`) Verification
-- `src/utils/trade.ts` already imports from `../systems/currency.system.ts`, `../systems/macro/settlement_registry.ts`, and `../systems/social/social_graph.system.ts`.
-- `src/systems/crime.system.ts` does **not** import `src/utils/trade.ts` (verified via grep: 0 matches). Importing `resolveJurisdictionLawProfile` and `getMatchedContrabandTags` from `../systems/crime.system.ts` into `src/utils/trade.ts` introduces **zero** cycles.
-- `src/systems/religion/clergy_rites.ts` importing `resolveDeityDefinition` from `../religion.system.ts` — verify `religion.system.ts` does NOT import `clergy_rites.ts` (if it does, extract the tiny `resolveDeityDefinition`/`resolveAllDeities`/`resolveMergedDeitiesForCampaign` into a leaf `src/systems/religion/deity_registry.ts` imported by both!). We will check `grep clergy_rites src/systems/religion.system.ts` at Step 1 start and place the SPOC in `deity_registry.ts` if needed to guarantee zero cycles.
-- `src/systems/trigger/ending_predicates.ts` and `src/systems/ending/end_condition.system.ts` already import `resolveAreaSettlement` from `../labor/settlement.system.ts` — adding `resolveActorPrimarySettlement` to that import adds zero new edges.
+- **Downward Dependency Check (`lint:arch`):**
+  - `src/constants/verbs.constants.ts` depends ONLY on types (or zero imports; `resolveVerbPresentation` takes an optional minimal structural interface `{ readonly farmingVerbs?: Readonly<Record<string, { readonly label?: string | undefined }>>; readonly husbandryVerbs?: ...; readonly socialActions?: ... }` so `constants/` never imports `types/campaign.types.ts` — zero upward dependency!).
+  - `src/rendering/diegetic_descriptors.ts` sits in `src/rendering/` and imports ONLY from `src/constants/` and `src/types/` (downward-clean!).
+  - `src/rendering/inspect_tooltip.ts` imports `evaluateTargetingModeFriendlyFire` from `src/systems/combat/friendly_fire.ts` — wait: let's verify `lint:arch` allows `rendering -> systems`! Yes! `src/rendering/viewport_snapshot.ts:13` and `src/rendering/tactical_snapshot.ts:11` ALREADY import `evaluateTargetingModeFriendlyFire` from `../systems/combat/friendly_fire.ts`, and `inspect_tooltip.ts` already imports from `../systems/`.
+  - `src/core/input/modal_input.ts` calling `continueAfterCampaignEnding` / `returnToMainMenu`? **CHECK `lint:arch`!** `src/core/input/` is in `core/` — let's avoid importing `systems/ending/` or `rendering/` into `core/input/` if `lint:arch` restricts `core -> systems`! Instead, for `UIMode.CampaignEnding`, we can either register a lightweight `CampaignEndingHook` on `InputScopeManager` (just like `HelpOverlayHook`, `SystemDialogHook`, `HudFocusHook`, and `EditorInputHook`!) wired by `CampaignEndingModal` on mount/unmount! That is **100% consistent** with `InputScopeManager`'s existing hook pattern and guarantees zero `lint:arch` violations!
+- **Existing Test Impacts Identified:**
+  - `tests/ui/ux_languages_keybinds.test.tsx:544`: Currently asserts `expect(upgraded.keybindRevision).toBe(3);` → update to `expect(upgraded.keybindRevision).toBe(4);` (or import `CURRENT_KEYBIND_REVISION`) and assert `panel.homestead` migrates `[o, p]` → `[o]`.
+  - `tests/ui/inspect_reach_verbmenu.test.ts:100`: Asserts `patienceTooltip.sections.some((s) => s.type === 'stat' && s.label === 'Patience')` → preserved (`label: 'Patience'`, diegetic `value: 'Wary'` in normal mode, `'Wary (3/5)'` in debug mode).
+  - `tests/ui/inspect_reach_verbmenu.test.ts:273–294`: Tests `filterFuzzyVerbOptions` & `scoreFuzzyVerbMatch` → preserve exported function signatures and exact ranking semantics while also matching against display labels!
+- **SSOT & Docs Parity:**
+  - Add `src/rendering/diegetic_descriptors.ts` to `docs/ssot/ssot_console.json`, regenerate `docs/SSOT_*.md` via `bun scripts/map-codebase.ts`, update `docs/ARCHITECTURE.md` (Input/Diegetic UX section), and check `bun scripts/validate-audit-catalogue.ts` (zero drift).
 
 ---
 
-## 6. Authentic Live-Pipeline Test Strategy (Rule #22)
+## 5. Step-by-Step Implementation Plan (Concrete Interfaces & Diffs)
 
-**Target File:** `tests/integration/unified_dnd35e_campaign.test.ts`
+### Step 1 — Tier 1 SPOC Foundations: Verb Metadata Registry & Diegetic Descriptor Formatter
 
-Every integration test boots the **real** `realms-of-shroudgarde` campaign via `loadCampaignFromDisk('realms-of-shroudgarde')` + `buildGameState`, builds the player through `applyCharacterCreationToPlayer` and chronological `applyLevelUpToActor`, equips real items, generates the continental macro-world via `generateLegendsWorldSync` + `buildMacroSimContextWithRuleset`, and drives live Console/Cartridge systems:
-
-1. **Test 1 — Worldgen, 6 Cultural Settlements, DMG Table 5–2/5–3 Economy & Wild Ecology (223.1):**
-   - Run `generateLegendsWorldSync` with `buildLegendsInputFromCampaign(campaign, seed, buildMacroSimContextWithRuleset(campaign))`.
-   - Assert deterministic continent repeatability across identical seeds; assert all 6 bound settlements (`shroudgarde_courtyard`, `ironhearth_hold`, `sylvanmere_enclave`, `hearthvale_homestead`, `saltwind_port`, `moathouse_surface`) exist with authored names, distinct factions, matching biomes (`coast` for `saltwind_port`, `mountain`/`hills` for `ironhearth_hold`, `forest` for `sylvanmere_enclave`), valid DMG Table 5–2 GP limits & ready cash caps, valid Table 5–3 highest-level NPC rosters, and seeded M222D `wildPopulations` buckets (`deer`, `wolf`, `boar`, `brown_bear`, `griffon`, `stirge`, `vulture_carrion`, etc.) advancing cleanly over Ring-2 ticks.
-2. **Test 2 — Full 37-Deity Pantheon, Clergy Rites, Favor Boons, Apostasy & 3-Level Contraband Law (223.2):**
-   - Assert `resolveAllDeities(state)` exposes all 37 D&D 3.5e ruleset deities (19 core + 18 newly authored deferred corpus deities) plus campaign patron overrides (`zuggtmoy_patron`), and `DeityDefinitionSchema` passes on every single entry.
-   - Drive live altar offering, favor promotion to `favored`/`chosen` (verifying Layer B sacred/profane `StatModifier` projection in DAG), apostasy wrath + penance debt, and ordained clergy `performAtonementRite`.
-   - Drive all **3 levels of `contrabandItemTags` + generic item concealment bypass** across Shroudgarde & Saltwind:
-     - **L3 (Mundane & Magical Smuggling):** Customs guard runs `inspectActorForContraband` while player carries `illicit_black_lotus` (`tags: ['contraband', 'poison']`) → forced failed Sleight of Hand files an `act:contraband` warrant; forced high roll smuggles undetected.
-     - **L3 (Invisibility Item-Subtarget & Sense Piercing):** Cast real D&D 3.5e *Invisibility* targeting `illicit_black_lotus` via `subTarget: { kind: 'item', itemEntityId }` (verifying player creature does *not* become invisible while the item receives `ItemOverlayEntry` with `invisible` + `concealed:visual`); verify mundane customs guard inspection passes cleanly even on a forced roll of `1`; then grant guard `senses:see_invisibility` and verify the guard pierces the visual concealment and files the warrant! Also verify `invisibility` cast without `subTarget` (or `{ kind: 'entity' }`) still turns the creature invisible as before.
-     - **L2 (Lawful Trade Refusal + Fence + Tag-Suppression Glamer):** Lawful merchant (`silas_merchant`) rejects buyback with `MerchantBuybackRejectionReason.ContrabandRefused` (even if the item is merely `invisible`!); fence (`kestrel_fence`, tagged `role:fence`) accepts buyback cleanly; attaching a `PropertyOverlayComponent` with `suppressedTags: ['contraband', 'poison']` (e.g. *Magic Aura* / disguise illusion) also masks the item cleanly for inspection and trade.
-     - **L1 (Confiscation + Extradimensional Concealment):** `resolveGuardBountySettlement(..., 'pay_fine')` confiscates mundane contraband + stolen items (while skipping an item carrying `concealed:extradimensional`); `'bribe'` (forced success) clears the warrant while preserving all carried contraband.
-   - Advance Villain Schemes & Nemesis promotion (`zuggtmoy` / `lareth`) and verify rumor propagation.
-3. **Test 3 — Homestead Claiming, Farming, M222D Husbandry & Breeding, Leadership Cohorts, 4-Quadrant Social & Notice-Board Jobs (223.3):**
-   - Travel to `hearthvale_homestead`, claim homestead via `foundOrBindAreaSettlement` (verifying Hearthstone policy toggle, crop plot planting & harvest tick, pasture registration with M222D `dairy_cow` & `wool_sheep` producing `fresh_milk`/`raw_wool`, and biological reproduction via `resolveReproductionAttempt` + `species_compatibility.json`).
-   - Level player to L6 + grant `leadership` feat via `applyLevelUpToActor`, verify `resolveCommandAuthority` projects real Leadership cohort/follower caps and `CommandGranularityTier`.
-   - Drive live 4-quadrant social actions (`social_actions.json` + `bond_types.json`), courtship → marriage bond, and verify repeatable notice-board civic jobs (`quest_templates.json`) instantiate cleanly.
-4. **Test 4 — All 4 Declarative Victory Paths + Voluntary Retirement + AwSW Epilogue Projection (223.4):**
-   - Verify `evaluatePlayerEndConditions` triggers each of the 4 victory paths independently (`victory_martial_conqueror`, `victory_homestead_dynasty` even while standing outside `hearthvale_homestead` via `resolveActorPrimarySettlement`, `victory_faction_ascendant`, `victory_pantheon_champion` using a ruleset deity resolved via `resolveDeityDefinition`), plus `retirement_golden_years`, and projects rich `LegacySummaryDTO` epilogue cards.
-5. **Test 5 — Deterministic Multi-Seed Headless 5-Pillar Fuzzer (223.4):**
-   - Run 3 deterministic seeds × 120 turns via `tickHeadlessTurn` exercising movement, combat/AI, Ring-2 macro-world ticks, schedules/needs, crime/deed evaluation, and homestead/pasture ticks; assert zero uncaught exceptions, zero `NaN` stats/currency/prosperity, bounded entity/rumor/memory budgets, and clean JSON save/load round-trip serialization (`JSON.stringify` / `JSON.parse`).
-
----
-
-## 7. Task-Specific Planning Considerations *(Self-Extending)*
-
-1. **Protecting `currency_trade_campaign.test.ts:688–697` (`shroudgarde_courtyard` Placed Entities Invariant):**
-   - *Trap:* `tests/economy/currency_trade_campaign.test.ts:688–697` asserts that every `placedEntities` entry in `shroudgarde_courtyard` is either `silas_merchant` or `elena_scholar`.
-   - *Resolution:* Keep `shroudgarde_courtyard.placedEntities` strictly `[silas_merchant, elena_scholar]`! Place the Shroudgarde customs inspector, notice board, Pelor altar, and fence in adjacent Shroudgarde areas (`shroudgarde_gate`, `shroudgarde_inner_keep`, `golden_grain_inn`, `shroudgarde_inn_cellar`) and place all new regional settlement NPCs/altars/hearthstones in the 4 new settlement areas (`ironhearth_hold`, `sylvanmere_enclave`, `hearthvale_homestead`, `saltwind_port`). Update only line `264` (`expect(areaIds.length).toBe(80)` + checks for the 4 new hubs) and `settlement_demographics_cohorts.test.ts:137` (check unbound `forest_haunted` instead of newly bound `shroudgarde_courtyard`).
-2. **Wave 222E Audit Catalogue Lineage & Fingerprint Integrity (`docs/dnd35e/corpus/catalogue/audit/deities.jsonl` & `spells.jsonl`):**
-   - *Trap:* Adding 18 deity JSONs to `public/data/rulesets/dnd35e/deities/` and updating `public/data/rulesets/dnd35e/spells/invisibility.json` changes artifact fingerprints for `deities` and `spells:invisibility`. If audit JSONL files are not updated, `scripts/validate-audit-catalogue.ts` will flag stale fingerprints or unpromoted entries.
-   - *Resolution:* In Step 3/5, run `bun scripts/audit-dnd35e-corpus.ts` and `bun scripts/validate-audit-catalogue.ts` to refresh the `invisibility` spell fingerprint and promote all 37 verified deities (`in-both` + `verified`) while keeping `lendys` `source-blocked`.
-6. **Preventing Accidental Item Auto-Selection When Casting Dual-Target *Invisibility* on a Creature:**
-   - *Trap:* In `spell_cast_effects.ts:1267`, pure `item_overlay` spells (like *Sacred Item*) auto-pick `autoCandidates[0]` when `ctx.subTarget` is omitted. If *Invisibility* did that, existing AI/test casts omitting `subTarget` would make a sword invisible instead of the caster!
-   - *Resolution:* Gate `item_overlay` auto-selection on `unit.allowCreatureTarget !== true`: when `allowCreatureTarget: true`, omitted `subTarget` (or `{ kind: 'entity' }`) applies strictly the creature `effectBundle`, while `{ kind: 'item', itemEntityId }` (or `ctx.targetItemEntityId`) applies strictly the `item_overlay` unit and skips the creature `effectBundle`. Also update `SubTargetPickerModal.tsx` to render the `entity` option cleanly as the first choice (`Creature`).
-3. **Validator Cross-Reference Traps on New Settlement/Living-World Registries:**
-   - *Trap:* `campaign_validator.ts` strictly enforces: (a) every `husbandryProfile.yields[i].itemId` exists in `campaign.items`, (b) every `demographicProfiles.*.cohortTemplateByOccupation` exists in `campaign.entities`, (c) every `deity.favoredWeaponId` exists in `campaign.items` (note: system items are merged into `campaign.items` by loader for `dnd35e`, and we omit `favoredWeaponId` for natural-weapon-only `bahamut` / `ilsensine`), (d) every `town`-tagged area MUST NOT also carry `outdoor` or `frontier` tags (verified by `currency_trade_campaign.test.ts:287–290`!), (e) every area connection MUST point to an existing bidirectional area ID and define both `environmentType` and `proceduralPalette`.
-   - *Resolution:* Enforce all 5 constraints during JSON authoring and verify via `bun scripts/run-validator.ts` (Stage 8 of `./verify.sh`).
-4. **Faction Hostility & `civilizedFactionIds` Safeguard for Ring-2 Caravans:**
-   - *Trap:* In `src/systems/macro/macro_world.system.ts:169`, any faction with `nonPlayerEnemies >= 1` is auto-classified into `raiderFactionIds`! In `realms-of-shroudgarde`, `citizens` is hostile to `goblins`, `orcs`, `bandits`, `cultists`, `undead`, `monster` — so currently `citizens` would be misclassified as a raider faction unless `civilizedFactionIds` excludes civilized factions from `raiderFactionIds`!
-   - *Resolution:* In `buildMacroSimContext`, when `macroCfg.civilizedFactionIds` is specified (e.g. `["citizens", "ironhearth_clan", "sylvanmere_court", "saltwind_guild"]`), explicitly exclude those IDs from `raiderFactionSet` AND prefer them for procedural town ownership. This ensures Shroudgarde, Ironhearth, Sylvanmere, and Saltwind dispatch friendly overland merchant caravans rather than raiding each other!
-5. **`validateWithFuzzer` (`run-validator.ts`) Determinism & Speed:**
-   - *Trap:* `validateWithFuzzer` runs 5×100 turns on `realms-of-shroudgarde` during every `./verify.sh`. Heavy schedules or hostile spawns in `shroudgarde_courtyard` could kill the fuzzer actor or slow Stage 8.
-   - *Resolution:* Keep `shroudgarde_courtyard` (`dangerRating: 0`, `town`) safe with friendly NPCs; attach `inspect_contraband` to dialogue options / gate checks (not instant-hostile spawns); keep `macroTickIntervalTurns: 100` so Ring-2 ticks fire cleanly without per-turn overhead.
-
----
-
-## 8. Detailed Step-by-Step Implementation & Code/JSON Snippets
-
-### Step 1 — Tier 1 Console SPOCs, Schema Extensions & Old-Brain Eviction
-
-#### 1A. `MacroWorldConfigSchema.authoredSites` & `civilizedFactionIds`
-- **`src/types/campaign/meta.ts`** (inside `MacroWorldConfigSchema`):
+#### 1A. `src/constants/verbs.constants.ts`
+Extend `verbs.constants.ts` with canonical categories, presentation metadata for all 67 `KnownVerb`s, and campaign-aware lookup:
 ```ts
-/** Authored Ring-2 continental settlement preset overriding procedural site generation. */
-export const MacroAuthoredSitePresetSchema = z
-  .object({
-    name: z.string().min(1),
-    archetype: z.enum(['capital', 'town', 'fortress', 'hamlet', 'shrine', 'ruin', 'homestead']),
-    factionId: zRef('faction').min(1),
-    status: z.enum(['intact', 'besieged', 'raided', 'burned', 'ruined', 'abandoned']).default('intact'),
-    preferredBiomes: z.array(z.enum(['ocean', 'coast', 'plains', 'forest', 'hills', 'mountain', 'desert', 'tundra', 'swamp'])).optional(),
-    requireCoast: z.boolean().optional(),
-    settlementCategoryId: zRef('settlementCategory').min(1).optional(),
-    demographicProfileId: zRef('demographicProfile').min(1).optional(),
-    initialPopulation: z.number().int().positive().optional(),
-    initialProsperity: z.number().int().min(0).max(100).optional(),
-    initialGarrison: z.number().int().nonnegative().optional()
-  })
-  .strict();
+export type VerbCategory =
+  | 'combat'
+  | 'social'
+  | 'companion'
+  | 'worship'
+  | 'world'
+  | 'farming_husbandry'
+  | 'craft_labor'
+  | 'skills';
 
-// Added to MacroWorldConfigSchema:
-civilizedFactionIds: zRefArray('faction').optional(),
-authoredSites: z.record(z.string().min(1), MacroAuthoredSitePresetSchema).optional()
-```
-- **`src/types/macro_world.types.ts`**: Extend `MacroSimCampaignContext` with optional `civilizedFactionIds?: ReadonlyArray<string>` and enrich `sitePresets` value shape with optional `name`, `archetype`, `factionId`, `status`, `preferredBiomes`, `requireCoast`, `initialPopulation`, `initialProsperity`, `initialGarrison`.
-- **`src/systems/macro/macro_world.system.ts`** (`buildMacroSimContext`):
-  - Honor `macroCfg?.civilizedFactionIds`: exclude them from `raiderFactionSet` and pass `civilizedFactionIds` into `MacroSimCampaignContext`.
-  - Merge `macroCfg?.authoredSites` with `areaDef.settlementCategoryId` / `areaDef.demographicProfileId` into `sitePresets`.
-- **`src/map/worldgen_continent.ts`** (`generateContinentalMacroWorld`):
-  - Place authored site IDs (`Object.entries(input.context.sitePresets ?? {})` that carry `name`/`archetype`/`preferredBiomes`) **first**: score habitable cells by `preferredBiomes` match (`+100`), `requireCoast` coastal-adjacency match (`+80`), min-separation (`SITE_MIN_SEPARATION_CELLS`), and deterministic `hash2D` tie-break.
-  - Use `civilizedFactionIds` (falling back to non-`'player'`, non-raider factions, then `factions`) for remaining procedural sites.
-  - Preserve existing deterministic behavior 100% when `authoredSites` and `civilizedFactionIds` are omitted.
-- **`src/editor/campaign_validator.ts`**: Validate `rules.macroWorld.civilizedFactionIds` and `rules.macroWorld.authoredSites` references (`factionId`, `settlementCategoryId`, `demographicProfileId`).
-
-#### 1B. Unified Deity Registry SPOC (`resolveDeityDefinition`, `resolveAllDeities`, `resolveMergedDeitiesForCampaign`)
-- **`src/types/ruleset.types.ts`** (`RulesetContract`):
-```ts
-resolveAllDeities?(state: Readonly<GameState>): Readonly<Record<string, DeityDefinition>>;
-```
-- **`src/rulesets/dnd35e/dnd35e_ruleset.ts`**:
-```ts
-resolveAllDeities(state) {
-  return getDnD35SystemContent(state.campaign)?.deities ?? {};
-},
-```
-- **`src/systems/religion/deity_registry.ts`** (or directly in `src/systems/religion.system.ts` if `religion.system.ts` does not import `clergy_rites.ts` — verified at Step 1 start):
-```ts
-export function resolveAllDeities(state: Readonly<GameState>): Readonly<Record<string, DeityDefinition>> {
-  const rulesetAll = getActiveRuleset(state as GameState)?.resolveAllDeities?.(state) ?? {};
-  return { ...rulesetAll, ...(state.campaign?.deities ?? {}) };
+export interface VerbPresentation {
+  readonly verb: Verb;
+  readonly label: string;
+  readonly category: VerbCategory;
+  readonly order: number;
 }
 
-export function resolveMergedDeitiesForCampaign(
-  campaign: Readonly<CampaignData>
-): Readonly<Record<string, DeityDefinition>> {
-  const contract = getRuleset(campaign.manifest?.rulesetId);
-  const pseudoState = { campaign } as Readonly<GameState>;
-  return { ...(contract.resolveAllDeities?.(pseudoState) ?? {}), ...(campaign.deities ?? {}) };
-}
-```
-- **Old-Brain Evictions & Callers Wired:**
-  - `src/systems/religion/clergy_rites.ts:67`: remove duplicate `resolveDeityDefinition`; import from canonical SPOC.
-  - `src/systems/ending/end_condition.system.ts:209`: replace `state.campaign.deities[religion.deityOrPatronId]` with `resolveDeityDefinition(state, religion.deityOrPatronId)`.
-  - `src/rendering/ui/ui_utils.ts:183`: use `resolveMergedDeitiesForCampaign(doc)` for `case 'deity':`.
-  - `src/rendering/ui/editor/workbenches/DeityLawWorkbench.tsx`: list merged deities from `resolveMergedDeitiesForCampaign(doc)`, tagging ruleset-only entries with `[Ruleset]` badge and showing a read-only preview + **"Override in Campaign"** button that clones the deity into `doc.deities[id]`. Also expose `contrabandItemTags` in `LAW_JURISDICTION_FIELDS`.
-  - `src/editor/campaign_validator.ts:826`: validate both campaign deities and cross-references (`deityId` in conditions/altars/entities) against `resolveMergedDeitiesForCampaign(target)`.
+export const VERB_CATEGORY_LABELS: Readonly<Record<VerbCategory, string>> = {
+  combat: 'Combat & Tactics',
+  social: 'Social & Trade',
+  companion: 'Companion Orders',
+  worship: 'Worship & Faith',
+  world: 'World & Items',
+  farming_husbandry: 'Farming & Husbandry',
+  craft_labor: 'Craft & Construction',
+  skills: 'Skills & Fieldcraft'
+};
 
-#### 1C. Unified `resolveActorPrimarySettlement` SPOC
-- **`src/systems/labor/settlement.system.ts`**:
+export const VERB_CATEGORY_ORDER: ReadonlyArray<VerbCategory> = [
+  'combat',
+  'social',
+  'companion',
+  'worship',
+  'world',
+  'farming_husbandry',
+  'craft_labor',
+  'skills'
+];
+
+export const VERB_METADATA: Readonly<Record<KnownVerb, Omit<VerbPresentation, 'verb'>>> = {
+  // All 67 KnownVerbs explicitly mapped with clean human labels & categories
+  attack: { label: 'Attack', category: 'combat', order: 10 },
+  charge: { label: 'Charge', category: 'combat', order: 12 },
+  // ...
+  harvest_crop: { label: 'Harvest Crop', category: 'farming_husbandry', order: 55 },
+  collect_egg: { label: 'Collect Eggs', category: 'farming_husbandry', order: 65 },
+  // ...
+};
+
+export interface VerbLabelLookupSources {
+  readonly farmingVerbs?: Readonly<Record<string, { readonly label?: string | undefined }>> | undefined;
+  readonly husbandryVerbs?: Readonly<Record<string, { readonly label?: string | undefined }>> | undefined;
+  readonly socialActions?: Readonly<Record<string, { readonly label?: string | undefined; readonly name?: string | undefined }>> | undefined;
+}
+
+export function formatFallbackVerbLabel(verb: string): string {
+  return verb
+    .split('_')
+    .filter((p) => p.length > 0)
+    .map((p) => p.charAt(0).toUpperCase() + p.slice(1))
+    .join(' ');
+}
+
+export function resolveVerbPresentation(verb: Verb, sources?: VerbLabelLookupSources): VerbPresentation { /* ... */ }
+```
+
+#### 1B. `src/systems/apply.system.ts` (`getVerbOptionsForTarget`, lines 1249–1257)
+Preserve dynamic campaign/ruleset verbs returned by `getValidVerbsForTarget`:
 ```ts
-export function resolveActorPrimarySettlement(
-  state: Readonly<GameState>,
-  actorId: EntityId | undefined,
-  explicitAreaId?: string
-): SettlementSiteState | undefined {
-  if (explicitAreaId !== undefined) {
-    return resolveAreaSettlement(state, explicitAreaId);
-  }
-  if (actorId !== undefined) {
-    const household =
-      Object.values(state.households ?? {}).find(
-        (h) => h.headEntityId === actorId || h.memberEntityIds.includes(actorId)
-      ) ?? Object.values(state.households ?? {}).find((h) => h.formerHeadEntityId === actorId);
-    if (household?.homeAreaId) {
-      const homeSettlement = resolveAreaSettlement(state, household.homeAreaId);
-      if (homeSettlement) return homeSettlement;
+export function getVerbOptionsForTarget(
+  state: GameState,
+  sourceEntityId: EntityId,
+  target: ApplyIntentTarget
+): VerbOption[] {
+  const validList = getValidVerbsForTarget(state, sourceEntityId, target);
+  const validVerbs = new Set<Verb>(validList);
+  const options: VerbOption[] = VERBS.map((verb) => ({ verb, valid: validVerbs.has(verb) }));
+  const builtInSet = new Set<string>(VERBS);
+  for (const dynamicVerb of validList) {
+    if (!builtInSet.has(dynamicVerb)) {
+      options.push({ verb: dynamicVerb, valid: true });
     }
-    const owned = Object.values(state.colonyState?.settlements ?? {}).find((s) => s.ownerEntityId === actorId);
-    if (owned) return owned;
   }
-  return resolveAreaSettlement(state, state.currentAreaId);
+  return options;
 }
 ```
-- Wire `src/systems/trigger/ending_predicates.ts:65` (`homestead_rank`) and `src/systems/ending/end_condition.system.ts:197` (`buildLegacySummary`) through `resolveActorPrimarySettlement`.
 
-#### 1D. Three-Level `contrabandItemTags` Enforcement + Generic Item Concealment & Sense Bypass
-- **`src/constants/protocol_keys.constants.ts`**: Add canonical Tier 1 concealment & sense-piercing protocol keys (zero spell IDs!):
+#### 1C. `src/rendering/diegetic_descriptors.ts` (New File)
+Create a cohesive Tier 1 diegetic formatting helper module:
 ```ts
-/** Canonical Tier 1 item concealment tags honored by inspection & confiscation resolvers. */
-export const CONSOLE_CONCEALMENT_TAG = {
-  Invisible: 'invisible',
-  Visual: 'concealed:visual',
-  Physical: 'concealed:physical',
-  Extradimensional: 'concealed:extradimensional',
-  Absolute: 'concealed:absolute'
-} as const;
-
-/** Canonical Tier 1 inspector sense tags capable of piercing magical/visual item concealment. */
-export const CONSOLE_INSPECTION_SENSE_TAG = {
-  SeeInvisibility: 'senses:see_invisibility',
-  TrueSeeing: 'senses:true_seeing',
-  DetectMagic: 'senses:detect_magic'
-} as const;
+export function formatDiegeticStress(stress: number, debugMode: boolean): { readonly label: string; readonly color: string }
+export function formatDiegeticMood(moodTier: string, moodScore: number, debugMode: boolean): { readonly label: string; readonly color: string }
+export function formatDiegeticPatience(remaining: number, threshold: number, debugMode: boolean): string
+export function formatDiegeticDurationState(kind: 'annoyed' | 'grateful', turns: number, debugMode: boolean): string
+export function formatDiegeticFacetTrait(facetKey: string, value: number, debugMode: boolean): string
+export function formatDiegeticLowNeed(needKey: string, currentPct: number, debugMode: boolean): string
+export function formatDiegeticTask(jobKind: string, x: number, y: number, debugMode: boolean): string
+export function formatDiegeticLoyalty(loyalty: number, debugMode: boolean): string
+export function formatDiegeticBedQuality(bedMult: number, debugMode: boolean): string
+export function formatDiegeticProminence(pis: number, debugMode: boolean): string
+export function formatDiegeticFactionStanding(
+  standing: number,
+  friendlyThreshold: number,
+  hostileThreshold: number,
+  debugMode: boolean
+): { readonly label: string; readonly tone: 'success' | 'info' | 'neutral' | 'warning' | 'danger' }
+export function formatDiegeticFameTier(fame: number, debugMode: boolean): string
+export function formatDiegeticInfamyTier(infamy: number, debugMode: boolean): string
+export function formatDiegeticWantedTier(wanted: number, debugMode: boolean): string
+export function formatDiegeticDivineFavor(favor: number, debugMode: boolean): string
 ```
-- **`src/types/campaign/social.ts`** (`LawProfileDefinitionSchema`):
-```ts
-contrabandItemTags: zTagArray({ workbenchGroup: 'deity_law_workbench' }).default([]),
-```
-- **`src/constants/macro_world.constants.ts`** (`MerchantBuybackRejectionReason`):
-```ts
-export enum MerchantBuybackRejectionReason {
-  ExceedsGpLimit = 'exceeds_gp_limit',
-  InsufficientReadyCash = 'insufficient_ready_cash',
-  ContrabandRefused = 'contraband_refused'
-}
-```
-- **`src/constants/social.constants.ts`**: Add `Contraband: 'act:contraband'` to `DEED_TAG`, plus named constants `CONTRABAND_FENCE_TAGS = ['role:fence', 'black_market']`, `DEFAULT_CONTRABAND_INSPECTION_BASE_DC = 12`, `CONTRABAND_INSPECTION_SKILL_IDS = ['sleight_of_hand', 'bluff']`, `GUARD_INSPECTION_SKILL_IDS = ['spot', 'search']`.
-- **`src/systems/crime.system.ts`**:
-  - Export `collectEffectiveItemTags(state, itemEntityId, itemDef)`: unions `itemDef?.tags`, instance `TagsComponent.tags`, active `ItemComponent.itemOverlays[].grantedTags`, and `PropertyOverlayComponent.grantedTags` (filtering out `PropertyOverlayComponent.suppressedTags`).
-  - Export `isItemConcealedFromInspector(state, effectiveTags, inspectorId, mode: 'inspect' | 'confiscate')`:
-    - Reads inspector's active sense tags via `getActiveRuleset(state)?.resolveActorEffectiveTags?.(state, inspectorId)` + `TagsComponent` + `StatusEffectsComponent.grantedTags`.
-    - `concealed:absolute` → concealed in both `'inspect'` and `'confiscate'`.
-    - `concealed:extradimensional` → concealed in both `'inspect'` and `'confiscate'` unless inspector has `senses:detect_magic` or `senses:true_seeing`.
-    - `concealed:physical` → concealed during `'inspect'` unless inspector has `senses:detect_magic` or `senses:true_seeing` (physical frisk during `'confiscate'` still finds it).
-    - `invisible` / `concealed:visual` → concealed during `'inspect'` unless inspector has `senses:see_invisibility` or `senses:true_seeing` (physical frisk during `'confiscate'` still finds it unless also extradimensional/absolute).
-  - Export `getMatchedContrabandTags(state, itemEntityId, itemDef, lawProfile)` backed by `collectEffectiveItemTags`.
-  - **Level 1:** Replace `confiscateTaggedStolenItems` with `confiscateJurisdictionItems(state, actorId, lawProfile, guardId?)` seizing items matching `STOLEN_ITEM_TAG` OR `lawProfile?.contrabandItemTags` (skipping items where `isItemConcealedFromInspector(..., 'confiscate')` is true). Called by `pay_fine` and `serve_jail` (skipped by `bribe`).
-  - **Level 3:** Export `inspectActorForContraband(state, actorId, guardId, options?)`:
-    1. Resolves active `lawProfile` for guard's faction & `state.currentAreaId`. If `contrabandItemTags.length === 0`, returns `{ state, checked: false, foundContrabandIds: [], concealedContrabandIds: [], detected: false }`.
-    2. Scans actor's inventory & equipped items via `getMatchedContrabandTags`, partitioning into `concealedContrabandIds` (`isItemConcealedFromInspector(..., 'inspect') === true`) and `detectableIds`. If `detectableIds.length === 0`, logs clean inspection and returns cleanly!
-    3. Rolls actor concealment (`max(sleight_of_hand, bluff)` + `d20`) vs. guard detection (`max(DEFAULT_CONTRABAND_INSPECTION_BASE_DC, 10 + max(spot, search))`). Optional `forcedActorRoll` / `forcedGuardRoll` for deterministic testing.
-    4. On detection: respects active `IdentityMaskComponent` alias isolation, calls `recordCrimeBounty(state, { jurisdictionId: lawProfile.id, factionId: lawProfile.factionId, ..., deedTags: [DEED_TAG.Contraband] })`, logs diegetic guard accusation, and returns `{ state, checked: true, foundContrabandIds: detectableIds, concealedContrabandIds, detected: true, bountyRecorded }`.
-- **`src/utils/trade.ts:196`** (**Level 2**):
-  - Extend `evaluateMerchantBuybackEligibility` parameter `itemDef` to accept optional `tags?: ReadonlyArray<string>` and optional 6th parameter `itemEntityId?: EntityId`.
-  - Resolve merchant faction & active `lawProfile = resolveJurisdictionLawProfile(state, merchantFaction, state.currentAreaId)`.
-  - Uses `getMatchedContrabandTags(state, itemEntityId, itemDef, lawProfile)` (which automatically honors `PropertyOverlayComponent.suppressedTags` masking, while NOT letting mere `invisible` bypass merchant inspection!). If matched and merchant lacks `CONTRABAND_FENCE_TAGS`, returns `{ allowed: false, rejectionCode: MerchantBuybackRejectionReason.ContrabandRefused, reason: 'Refused: contraband prohibited under local law.', economyProfile }`.
-  - Update `src/systems/shop.system.ts:229` and `src/rendering/ui/modals/TradeModal.tsx:233` to pass `itemEntityId`, and add `case MerchantBuybackRejectionReason.ContrabandRefused: return 'Contraband';` to `TradeModal.tsx:42`.
-- **`src/types/trigger.types.ts`** & **`src/systems/trigger/social_consequences.ts`**:
-  - Add `z.object({ type: z.literal('inspect_contraband'), jurisdictionId: zRef('lawProfile').optional(), onCleanNodeId: z.string().optional(), onCaughtNodeId: z.string().optional() })` to `ConsequenceActionSchema` and implement handler in `social_consequences.ts`.
-
-#### 1E. Dual Creature-or-Item Spell Sub-Targeting & `invisibility.json`
-- **`src/types/game-state.types.ts:320`** (`SubTargetRef`):
-  - Add `| { readonly kind: 'entity'; readonly entityId: EntityId }`.
-- **`src/rendering/ui/modals/SubTargetPickerModal.tsx`**:
-  - Handle `cand.ref.kind === 'entity'` in key generation (`entity:${cand.ref.entityId}`) and badge display (`Creature`).
-- **`src/rulesets/dnd35e/types/system/spell_system.types.ts`**:
-  - Add `'item'` to `DnD35SubTargetFilterSchema` (matches any carried/equipped item, excluding natural weapon limbs).
-  - Add `allowCreatureTarget: z.boolean().optional()` to the `item_overlay` variant of `DnD35SpellEffectUnitSchema`.
-- **`src/rulesets/dnd35e/magic/spell_subtarget.ts`**:
-  - Update `itemMatchesOverlayFilter` (`if (filter === 'any' || filter === 'item') return true;`) and `formatFilterClassLabel` (`case 'item': return 'All Carried Items';`).
-  - Keep natural-limb enumeration out when `filter === 'item'` (line `239` stays `'natural_weapon' | 'weapon_or_natural' | 'any'`).
-  - In `collectDnD35eSpellSubTargetCandidates` (line `485`): when `overlayUnit.allowCreatureTarget === true`, prepend `{ ref: { kind: 'entity', entityId: targetEntityId }, label: `${targetName} (Creature)`, categoryLabel: 'Creature', detail: 'Apply directly to creature', isEquippedOrNatural: true }` before the item candidates.
-- **`src/rulesets/dnd35e/magic/spell_cast_effects.ts`**:
-  - In `applyResolvedSpellEffectsToTarget` (line `1644`): detect `hasDualCreatureItemOverlay` and `isItemSubTargetSelected` (`ctx.subTarget?.kind === 'item' || ctx.subTarget?.kind === 'all_matching' || ctx.targetItemEntityId !== undefined`). When `isItemSubTargetSelected`, skip applying the creature-level top-level `ctx.spell.effectBundle` so only the `item_overlay` unit runs; when false, apply creature `effectBundle` and skip `item_overlay` units with `allowCreatureTarget === true`.
-- **`public/data/rulesets/dnd35e/spells/invisibility.json`**:
-  - Keep existing top-level `effectBundle` untouched for creature casting, and add `"effectUnits": [{ "type": "item_overlay", "unitId": "invisibility_object_overlay", "targetRole": "primary_target", "targetItemFilter": "item", "allowCreatureTarget": true, "effectBundle": { "bundleId": "invisibility_object_bundle", "name": "Invisibility (Object)", "category": "trait", "usageMode": "passive", "modifiers": [], "ruleOverrides": [], "grantedTags": ["invisible", "concealment:total", "concealed:visual"], "immunities": [], "vulnerabilities": [], "energyResistances": {}, "activatedAbilities": [], "classSkillsAdded": [], "grantedFeats": [], "virtualFeatGrants": [] } }]`.
 
 ---
 
-### Step 2 — Task 223.1: World Bible + Multi-Biome Continent + 6 Cultural Settlements + Ecology
+### Step 2 — Keybind Presets, Migration, Revision 4 (`panel.homestead` → `O`), KeybindMatrix & Copy Hygiene
 
-1. **Author World Bible (`docs/dnd35e/UNIFIED_CAMPAIGN_DESIGN.md`):**
-   - Continental geography (The Shroudgarde Marches), 6 cultural settlements matrix (biome, archetype, DMG Table 5–2 category, demographic profile, GP limit, faction, patron deity, law profile & contraband tags, local quest/dungeon hooks), regional CR progression curve (L1–L20), 37-deity pantheon & shrine map, competing faction & Villain Scheme dynamics, homestead/husbandry/Leadership/4-quadrant social loop, and the 4 declarative victory paths.
-2. **Add `coastal_port` Demographic Profile (`public/data/rulesets/dnd35e/demographic_profiles.json`):**
-   - Maritime mixed demographics (`human 62%`, `halfling 14%`, `half_elf 10%`, `gnome 8%`, `dwarf 6%`), DMG Table 5–3 class rolls favoring `rogue`, `bard`, `fighter`, `cleric`, `wizard`, `expert`, `commoner`, and coastal occupations (`sailor`, `merchant`, `guard`, `innkeeper`, `crafter`, `farmer`).
-3. **Expand `realms-of-shroudgarde/areas.json` (75 → 80 areas; preserving all 75 existing areas & `shroudgarde_courtyard` placedEntities intact):**
-   - **`ironhearth_hold`** (`town`, `underground`, `large_town`, `dwarven_hold`, linked north from `outer_crossroads` / `mountain_pass`): Dwarven Mountain Hold of Clan Ironhearth (Moradin altar, Thane Borin Ironhearth, Dwarven Master Smith, Clan Law Guard).
-   - **`sylvanmere_enclave`** (`town`, `outdoors`, `small_town`, `elven_enclave`, linked west from `forest_haunted`): Elven Forest Enclave of the Sylvanmere Court (Corellon Larethian & Ehlonna shrines, Lorekeeper Aelindra, Warden Thalanil, Herbalist).
-   - **`hearthvale_homestead`** (`homestead`, `outdoors`, `thorp`, `human_frontier`, linked east from `orlane_east`): Claimable Frontier Thorp & Player Homestead featuring `__hearthstone__`, `__notice_board__`, arable soil plots, pasture enclosures, M222D livestock (`dairy_cow`, `wool_sheep`, `farm_goat`, `farm_pig`, `farm_horse`, `barn_chicken`), `homestead_farmer`, and Reeve Maren.
-   - **`saltwind_port`** (`town`, `outdoors`, `small_city`, `coastal_port`, linked south from `outer_crossroads`): Coastal Port of the Saltwind Admiralty Guild (Fharlanghn & Olidammara shrines, Harbor Master Corvus, Customs Inspector Vance with `inspect_contraband` dialogue, black-market fence `kestrel_fence` tagged `role:fence`, shipwright, notice board).
-   - **`saltwind_dockside`** (`docks`, `outdoors`, linked east from `saltwind_port`): Dockside pier & moored vessel connecting maritime rumors, contraband smuggling encounters, and sea-coast access.
-   - **6th Cultural Site (`moathouse_surface`, existing area):** Bound to `site_moathouse` (`archetype: 'ruin'`, `status: 'ruined'`, `factionId: 'cultists'`, `preferredBiomes: ['swamp', 'plains']`) representing the Ancient Ruins & Temple of Elemental Evil surface approach!
-4. **Configure `realms-of-shroudgarde/rules.json`, `manifest.json`, and `public/data/campaigns.json`:**
-   - `rules.macroWorld`: `enabled: true`, `worldSeed: 350223`, `worldWidth: 32`, `worldHeight: 32`, `historyYears: 150`, `siteCount: 12`, `macroTickIntervalTurns: 100`, `enableWeatherFronts: true`, `civilizedFactionIds: ["citizens", "ironhearth_clan", "sylvanmere_court", "saltwind_guild"]`, `raiderFactionTags: ["bandits", "goblins", "orcs", "cultists", "undead", "monster"]`, `areaSiteBindings` mapping all 6 settlements (`shroudgarde_courtyard` → `site_shroudgarde`, `ironhearth_hold` → `site_ironhearth`, `sylvanmere_enclave` → `site_sylvanmere`, `hearthvale_homestead` → `site_hearthvale`, `saltwind_port` → `site_saltwind`, `moathouse_surface` → `site_moathouse`), `authoredSites` presets for all 6, and `wildEcologyRules` populated from M222D SRD bestiary (`deer`, `boar`, `wolf`, `dire_wolf`, `brown_bear`, `black_bear`, `griffon`, `owlbear`, `stirge`, `giant_spider`, `vulture_carrion`, `goblin_forager`) across `plains`, `forest`, `hills`, `mountain`, `swamp`, `coast`.
-   - `rules.lifeSim`: `enabled: true`, `intimacyMode: "systemic_intimacy"`, `fertilityMode: "biological_simulation"`, `privacyMode: "strict_spatial_los"`, `autonomyMode: "background_autonomous"`, `allowHeirContinuation: true`, `daysPerYear: 365`.
-   - `rules.psychology`, `rules.workRate`, `rules.worldClock`, `rules.calendarFestivals` (Solstice of Pelor, Midwinter Hearth, Harvest Faire, Founders' Forge).
-   - `manifest.json` & `public/data/campaigns.json`: `features: ["lifeSim", "schedules", "ecology"]`, updated flagship description.
-
----
-
-### Step 3 — Task 223.2: 37-Deity Pantheon, Jurisdictional Law Profiles & Competing Faction/Villain Hierarchies
-
-1. **Author 18 Deferred Corpus Deities (`public/data/rulesets/dnd35e/deities/<id>.json` + `src/rulesets/dnd35e/system_content_files.ts` `DEITY_IDS`):**
-   - All 18 `authorable-now` entries verified directly against `docs/dnd35e/corpus/compendium/deities/gods.md`:
-     `afflux`, `aasterinian`, `astilabor`, `bahamut`, `chronepsis`, `doresain`, `evening_glory`, `falazure`, `garyx`, `hlal`, `ilsensine`, `io`, `kurtulmak`, `lolth`, `orcus`, `tamara`, `tiamat`, `zuoken`.
-   - Each file strictly conforms to `DeityDefinitionSchema` with corpus-accurate `deityAlignment`, `domains` (canonical SRD intersection), `favoredWeaponId` (verified against `ITEM_IDS`, omitted for natural-weapon-only `bahamut`/`ilsensine`), `tagAffinities`, `tabooTags`, `deedReactionRules` (edicts + anathemas), `favorTierBoons` (`favored` & `chosen` Layer B `StatModifier`s), `prayerInterventions`, `apostasyWrath`, and `whisperSnippets`.
-2. **Campaign Pantheon Overrides (`realms-of-shroudgarde/deities.json`):**
-   - Author campaign-local cult patron `zuggtmoy_patron` (Demoness Lady of Fungi, CE, linked to `avatarTemplateId: "zuggtmoy_queen"`) + regional shrine overrides/whispers as needed while inheriting all 37 D&D 3.5e deities cleanly via `resolveAllDeities`.
-   - Place altars (`altar_pelor`, `altar_moradin`, `altar_corellon`, `altar_fharlanghn`, `altar_zuggtmoy`) and ordained clergy (`isabelle_cleric` updated with Pelor clergy tags/atonement, plus clergy of Moradin, Corellon, and Fharlanghn in their respective settlements).
-3. **5 Distinct Regional Law Profiles (`realms-of-shroudgarde/law_profiles.json`):**
-   - `shroudgarde_law` (`citizens`, `shroudgarde_*`): strict theft/assault/murder/contraband tariffs; `contrabandItemTags: ["contraband", "necromancy", "poison"]`.
-   - `ironhearth_clan_law` (`ironhearth_clan`, `ironhearth_hold`): stern honor/oath/smuggling code, high bribe DC (`18`), `contrabandItemTags: ["contraband", "stolen_relic", "goblin_taint"]`.
-   - `sylvanmere_compact` (`sylvanmere_court`, `sylvanmere_enclave`): bans nature desecration & dark necromancy, high fine/no bribe on desecration, `contrabandItemTags: ["contraband", "desecrate_nature", "necromancy"]`.
-   - `saltwind_admiralty` (`saltwind_guild`, `saltwind_port`, `saltwind_dockside`): mercantile customs charter, lower bribe DC (`12`), customs inspections (`inspect_contraband`), `contrabandItemTags: ["contraband", "untaxed_cargo", "poison"]`.
-   - `hearthvale_charter` (`citizens`, `hearthvale_homestead`): lenient frontier charter protecting livestock/homestead property, `contrabandItemTags: ["contraband", "necromancy"]`.
-4. **Expanded Factions, Villains, Schemes, Nemesis & Rumor Graphs (`realms-of-shroudgarde/`):**
-   - `factions.json`: preserve all 10 existing factions + add `ironhearth_clan`, `sylvanmere_court`, `saltwind_guild` with rich diplomatic matrix.
-   - `villains.json`, `schemes.json`, `phase_blocks.json`: active multi-phase Villain Schemes for `zuggtmoy` (*The Fungal Bloom*, corrupting outer regions & escalating ToEE) and `lareth` (*Shadow Over the Moathouse*, raiding trade roads & abducting frontier villagers).
-   - `nemesis_hierarchies.json`: `elemental_evil_cult` (Cult Acolytes → War-Priests → High Lieutenants under Lareth/Zuggtmoy) & `shroudgarde_underworld` (Bandit Cutpurses → Smuggler Captains).
-   - `rumor_propagation.json` & `knowledge_propagation.json`: cross-settlement rumor spread for Villain Schemes, bounties, contraband busts, and deity miracles.
+1. **`src/core/input/command_catalog.ts`:**
+   - Change `panel.homestead.defaultBindings` from `[{ key: 'o' }, { key: 'p' }]` to `[{ key: 'o' }]`.
+   - Verify all `CONSOLE_COMMANDS` + `EDITOR_COMMANDS` have valid `tier` (`primary | secondary | tertiary`).
+2. **`src/rendering/ui/hud_dock.ui.ts:155`:**
+   - Update `panel.homestead` `fallbackBadge` from `'O/P'` to `'O'`.
+3. **`src/core/settings.ts` & `src/core/input/keybind_migration.ts`:**
+   - Export `CURRENT_KEYBIND_REVISION = 4` (from `settings.ts`).
+   - Fix `migrateSettingsPayload` (`src/core/settings.ts:194–215`):
+     ```ts
+     const presetId: KeybindPresetId =
+       raw['keybindPreset'] === 'classic_vi' ? 'classic_vi' : (defaults.keybindPreset ?? 'modern');
+     const defaultPresetId: KeybindPresetId = defaults.keybindPreset ?? 'modern';
+     const baseV2 =
+       presetId === defaultPresetId && defaults.commandBindings
+         ? defaults.commandBindings
+         : createInitialCommandBindings(presetId);
+     ```
+   - Add Revision 4 lossless upgrade in `upgradePrePhase50CommandBindings` (or `upgradeCommandBindingsForRevision(bindings, rawRev, presetId)`):
+     - If `rawRev < 3`: run existing Phase 50 upgrades.
+     - If `rawRev < 4`: if `panel.homestead` matches legacy stock `[{ key: 'o' }, { key: 'p' }]`, upgrade to `[{ key: 'o' }]` (preserving any custom user binding!).
+   - Add convenience helper `formatPrimaryCommandBinding(commandId: string, fallback: string): string` (or reuse `commandRegistry.formatPrimaryBinding`) so cartridge/HUD builders never hardcode keycaps.
+4. **`src/rendering/ui/menus/KeybindMatrix.tsx`:**
+   - Add `{ id: 'editor', label: 'Editor' }` to `CATEGORY_OPTIONS`.
+   - Fix Clear button (`lines 250–253`): loop while `chords.length > 0` (or add `clearAllCommandSlots(cmd.id)` in `settings.ts`) so 3-chord commands clear completely in one click.
+5. **Fix stale/hardcoded keycap copy:**
+   - `src/rendering/ui/cartridges/classic/classic_ui_registration.tsx:134,150`: Remove false `Backspace` RTwP toggle and false `[`/`]` hotbar-bank claims; accurately state `[`/`]` peeks Z-levels and top-bar Chronos Strip toggles Turn-Based / RTwP.
+   - `src/rendering/ui/cartridges/dnd35e/dnd35e_ui_registration.tsx:255`: Replace hardcoded `[U]` with live binding for `'dnd35e:level_up'` (`Shift+U` in `classic_vi`, `U` in `modern`, or user custom rebind).
+   - `src/rendering/ui/hud/TacticalScannerCard.tsx:48`: Replace hardcoded `[X]` and `[V]` with live `<Keycap commandId="action.inspect" fallbackLabel="X" />` and `<Keycap commandId="action.verb_menu" fallbackLabel="V" />`.
+   - `src/rendering/ui/modals/HelpModal.tsx:328`: Render live bindings for `debug.reveal_map`, `debug.god_mode`, `debug.spawn_entity`, `panel.debug` instead of hardcoded `(Alt+R, Alt+G, Alt+E, Alt+\`)`.
+6. **Stock campaign `keybinds.json` normalization:**
+   - Set `public/data/campaigns/{default,shroudgarde,dnd35e-crypt}/keybinds.json` to `{}` (matching `realms-of-shroudgarde/keybinds.json`).
 
 ---
 
-### Step 4 — Task 223.3: Homesteads, Husbandry/Farming, Leadership Cohorts, 4-Quadrant Social & Notice-Board Jobs
+### Step 3 — Unified VerbMenu Grouping & Focus, Modal Input Scope Hygiene, `<Tabs />` in Homestead & Friendly-Fire HUD Mirror
 
-1. **Entities (`realms-of-shroudgarde/entities.json` — preserving all 65 existing entities):**
-   - Add all species-compatibility & husbandry livestock templates (`homestead_farmer`, `dairy_cow`, `wool_sheep`, `farm_goat`, `farm_pig`, `farm_horse`, `barn_chicken`, `wolf_pup`) with `husbandryProfile` yields, M222D race/archetype links, and reproduction tags.
-   - Add interactables (`__hearthstone__`, `__notice_board__`, regional altars).
-   - Add cultural settlement NPCs (rulers, ordained clergy, customs guard `customs_inspector_vance`, black-market fence `kestrel_fence` with `role:fence` + `black_market`, recruitable Leadership cohorts/followers `squire_rowan`, `scout_lyra`, `acolyte_tomas`, romanceable townsfolk across all 4 settlements, and regional shopkeepers/innkeepers).
-2. **Items (`realms-of-shroudgarde/items.json` — preserving all 14 existing items):**
-   - Add husbandry yields (`fresh_milk`, `raw_wool`, `goat_milk`, `truffle_meat`, `farm_egg`, `fertilized_egg`, `dragon_egg`), crop seeds & harvests (`wheat_seed`, `wheat_bundle`, `barley_seed`, `barley_sheaf`, `moonherb_seed`, `moonherb_leaf`), contraband items (`illicit_black_lotus`, `untaxed_spices`, `forbidden_bone_fetish`), and consecrated heirloom relic (`sunblade_relic` / `shroudgarde_heirloom`).
-3. **Living-World Registries (`realms-of-shroudgarde/`):**
-   - `crops.json` (wheat, barley, silver-turnip, moonherb — tied to seasons & soil fertility).
-   - `policies.json` (Open Trade Charter, Militia Levy, Sanctuary Tithe, Agricultural Subsidy, Free Tavern Lodging).
-   - `job_types.json`, `occupations.json`, `schedules.json`, `need_definitions.json`.
-   - `preference_pools.json`, `personality_generation.json`, `identity_generation.json` (culturally flavored human, dwarf, elf, halfling, gnome pools).
-   - `social_actions.json` (conversation, gift, court, praise, spar, confess, propose_marriage, intimate_rendezvous, intimidate, blackmail — covering all 4 quadrants), `bond_types.json` (`friend`, `rival`, `lover`, `spouse`, `sworn_shield`, `nemesis`, `cohort` with declarative cultural exclusivity clauses), `relationship_thresholds.json`.
-   - `dialogue_pools.json` (Stage-2 procedural Ruskin snippets for greetings, customs inspections, deity whispers, bounties, romance, and regional gossip).
-   - `dialogues.json`: preserve all 16 existing quest dialogues + add dialogues for Thane Borin, Lorekeeper Aelindra, Harbor Master Corvus, Customs Inspector Vance (`inspect_contraband`), Kestrel the Fence, Reeve Maren, ordained clergy (`perform_atonement`), and recruitable Leadership cohorts.
-   - `quest_templates.json`: repeatable notice-board civic jobs (bounty hunting bandits/undead, delivering grain/ore between settlements, escort/patrol shifts, gathering moonherb, clearing dungeon pests).
-
----
-
-### Step 5 — Task 223.4: 4 Victory Paths, Ambitions, Integration Suite, Audit Promotion & 8-Stage Verification
-
-1. **Author `realms-of-shroudgarde/ambitions.json` & `end_conditions.json`:**
-   - **Ambitions:** `conquer_elemental_evil`, `found_a_dynasty`, `prosperous_homestead`, `unifier_of_the_marches`, `champion_of_faith`, `master_of_coin`.
-   - **4 Victory Paths + Voluntary Retirement (`end_conditions.json`):**
-     1. `victory_martial_conqueror` — Dungeon & Martial Conqueror (`quest_status` on ToEE/Crypts/Dragon + `actor_level >= 10` / `renown_threshold fame >= 60`).
-     2. `victory_homestead_dynasty` — Homestead & Dynasty Founder (`homestead_rank >= 3` + `household_members_count >= 3` + `has_social_bond spouse >= 1` + `ambition_completed found_a_dynasty`).
-     3. `victory_faction_ascendant` — Faction & Political Ascendant (`faction_standing citizens >= 60` + `faction_standing ironhearth_clan >= 50` + `faction_standing saltwind_guild >= 50` + `renown_threshold fame >= 80`).
-     4. `victory_pantheon_champion` — Champion of the Pantheon (`deity_favor_threshold >= 100` for any of the 37+ deities + `ambition_completed champion_of_faith`).
-     5. `retirement_golden_years` — Voluntary Retirement (`manualOnly: true`, preserves heir succession & full `LegacySummaryDTO`).
-   - Each ending defines rich conditional AwSW `epilogueFragments` reacting to quests, dynasty/spouse, faction standings, patron deity, wanted status, and legacy heirlooms.
-2. **Write `tests/integration/unified_dnd35e_campaign.test.ts`** (Section 6 live-pipeline suite + deterministic 3-seed headless 5-pillar fuzzer) & update the 2 coupled test assertions (`tests/economy/currency_trade_campaign.test.ts:264`, `tests/world/settlement_demographics_cohorts.test.ts:137`).
-3. **Sync Audit Catalogue, SSOT & Project Docs:**
-   - Promote all 37 verified deities in `docs/dnd35e/corpus/catalogue/audit/deities.jsonl` and validate via `bun scripts/validate-audit-catalogue.ts`.
-   - Regenerate `docs/SSOT_*.md` via `bun scripts/map-codebase.ts` if any `.ts` files were added/changed.
-   - Update `docs/MILESTONES.md`, `docs/DECISIONS.md`, and `docs/ARCHITECTURE.md`.
-4. **Full 8-Stage Verification:** Run `./verify.sh` (`tsc`, `format`, `lint`, `lint:arch`, `lint:deadcode`, `bun test`, `build`, `scripts/run-validator.ts`) to 0 errors!
+1. **`src/rendering/ui/hud/VerbMenuPopover.tsx`:**
+   - Group filtered valid verbs by `VerbCategory` (in `VERB_CATEGORY_ORDER`) with semantic category headers (`VERB_CATEGORY_LABELS`), showing human-readable labels from `resolveVerbPresentation(option.verb, state.campaign)` AND `1–9` `<Keycap />` badges on the first 9 flat visible items!
+   - Enhance `filterFuzzyVerbOptions(options, query, lookupSources?)` (preserving backward-compatible 2-arg call signature for existing tests!) so fuzzy search matches **both** human display label (`"Harvest Crop"`) and raw verb ID (`"harvest_crop"`), ranking by `Math.max(scoreLabel, scoreId)`.
+   - **Focus & `1–9` Fix:** On open, focus the popover list container (`listContainerRef`) instead of `searchInputRef` so bare `1–9`, `ArrowUp`/`ArrowDown`, and `Enter` work immediately! Handle `/` or printable letter (`a–z`) on the list container to focus `searchInputRef` (and seed the typed character cleanly); handle `Escape` in `searchInputRef` to clear non-empty query first and return focus to list, or close the menu when query is empty!
+   - Replace hardcoded `Cancel [Esc]` with `Cancel ` + `<Keycap commandId="system.escape_or_pause" fallbackLabel="Esc" />`.
+   - Ensure `modal_input.ts#handleVerbMenuKey` uses the exact same visible verb ordering as `VerbMenuPopover` (or let `VerbMenuPopover` handle `1–9` when focused while `handleVerbMenuKey` handles fallback when popover is unmounted in headless unit tests — both sorted via the same `orderVerbOptionsForDisplay(options, campaign)` helper!).
+2. **`src/core/input/input_scope_manager.ts` & `src/core/input/modal_input.ts`:**
+   - Unify all `MODAL_BINDINGS` in `modal_input.ts` to use `commandId` (`panel.factions`, `panel.quests`, `panel.investigation`, `panel.dossier`, `panel.ledger`, `panel.automap`, `panel.homestead`, `panel.legends`, `panel.debug`) so `classic_vi` and custom v2 rebinds always close their modal cleanly.
+   - Add `CampaignEndingHook` (`{ readonly onEscape: () => void; readonly onConfirmPrimary?: () => void }`) to `InputScopeManager` (matching `HelpOverlayHook` / `SystemDialogHook`), wire `UIMode.CampaignEnding` in `getActiveScopes` → `['active_modal']` (so `F1` Contextual Help shows active modal controls!), and dispatch `Escape` to `campaignEndingHook.onEscape()`!
+   - Register/unregister `campaignEndingHook` inside `CampaignEndingModal.tsx` (`useEffect`) so pressing `Escape` continues (if `canContinueCurrentCharacter`) or returns to Main Menu cleanly.
+3. **`src/rendering/ui/modals/HomesteadModal.tsx`:**
+   - Replace the 5 raw `<Button>` tab triggers (lines 714–741) with the shared accessible `<Tabs />` primitive (`src/rendering/ui/primitives/Tabs.tsx`), giving `role="tablist"` and roving `ArrowLeft`/`ArrowRight`/`Home`/`End` keyboard navigation.
+4. **Targeting Friendly-Fire Indicator in `TacticalScannerCard`:**
+   - In `src/rendering/inspect_tooltip.ts` (`buildInspectTooltip`): when `state.targetingMode?.active` is true, invoke `evaluateTargetingModeFriendlyFire(state, playerId, ...)` (using the exact same parameters as `tactical_snapshot.ts:306–356`!) and insert a prominent diegetic warning section (amber/crimson color) right after the header (`⚠ Friendly Fire: ...`), so `TacticalScannerCard` displays it live alongside the Canvas bracket & `!` glyphs!
 
 ---
 
-*End of Phase 2 Implementation Plan — Awaiting explicit User approval at Gate 2 before modifying any codebase files.*
+### Step 4 — Diegetic-Only Gating Across Inspect Tooltip & All 4 Modals (`debugModeEnabled`)
+
+Using `src/rendering/diegetic_descriptors.ts` and `getDebugModeEnabled()`:
+1. **`src/rendering/inspect_tooltip.ts`:**
+   - Replace dead `state.uiMode === UIMode.Debug` (line 290) with `const debugMode = getDebugModeEnabled();`.
+   - `Stress`: diegetic label (`Strained`, `Frayed`, `Breaking`, etc.) — raw number only when `debugMode`.
+   - `Traits` (personality facets): diegetic descriptors (`Altruistic`, `Greedy`, `Cautious`, etc.) — raw `(85)` only when `debugMode`.
+   - `Patience`: keep `label: 'Patience'` (preserves `inspect_reach_verbmenu.test.ts:100`!) with diegetic `value` (`Patient` / `Wary` / `Short-tempered` / `Out of Patience`), appending `(remaining/threshold)` only when `debugMode`.
+   - `Annoyed` / `Grateful`: diegetic (`Appears annoyed`, `Feels grateful`) — exact `(${turns} turns remaining)` only when `debugMode`.
+   - `Knowledge` raw keys (`secret_murder_duke`): **gate completely behind `debugMode`** (secrets/knowledge keys are internal debug inspector data; players see discovered evidence via the Investigation Board!).
+   - `Mood`: diegetic tier label (`Happy`, `Content`, `Stressed`, etc.) — raw `(${memory.mood})` only when `debugMode`.
+   - `Low Needs`: diegetic severity (`Hungry`, `Starving`, `Exhausted`) — raw `${m.current}%` only when `debugMode`.
+   - `Task`: diegetic activity (`Working: Hauling` / `Tending Crops`) — raw `(${x},${y})` coordinates only when `debugMode`.
+2. **`src/rendering/ui/modals/HomesteadModal.tsx` (line 145):**
+   - Subscribe to `settingsVersion` via `useUiSelector((s) => s.settingsVersion)`.
+   - Replace raw `Loyalty ${auth.loyalty} • INT ${auth.intScore} • Bed Mult x${bedMult.toFixed(2)}` with diegetic `${auth.reason} • ${formatDiegeticLoyalty(auth.loyalty, debugMode)} • ${formatDiegeticBedQuality(bedMult, debugMode)}` (appending `• INT ${auth.intScore}` / raw numbers when `debugMode` is true).
+3. **`src/rendering/ui/modals/NemesisDossierModal.tsx` (lines 157, 214–215, 239):**
+   - Subscribe to `settingsVersion`.
+   - Replace raw `PIS: ${pis}` → `formatDiegeticProminence(pis, debugMode)`.
+   - Replace raw `Stress ${stress}/${MAX_STRESS}` → `formatDiegeticStress(stress, debugMode).label`.
+   - Replace raw `(+${t.stressDelta} Stress)` in Recent Thoughts → omit delta suffix unless `debugMode` is true.
+4. **`src/rendering/ui/modals/FactionsModal.tsx` (line 82):**
+   - Subscribe to `settingsVersion`.
+   - Replace `${relationText} (${standing})` → `formatDiegeticFactionStanding(standing, friendlyThreshold, hostileThreshold, debugMode)` (shows `Friendly` normally, `Friendly (42)` in Debug Mode).
+5. **`src/rendering/ui/menus/CampaignEndingModal.tsx` (lines 128–131):**
+   - Subscribe to `settingsVersion`.
+   - Replace raw `Fame ${summary.fame} · Infamy ${summary.infamy} · Wanted ${summary.wanted} · Faith: ${summary.deityName} (Favor ${summary.deityFavor})` with diegetic reputation/notoriety/bounty/devotion bands (`formatDiegeticFameTier`, `formatDiegeticInfamyTier`, `formatDiegeticWantedTier`, `formatDiegeticDivineFavor`), appending raw numbers only when `debugMode` is true!
+
+---
+
+### Step 5 — Player-Facing Blocked-Action Above-Actor Feedback (`reportActorActionBlocked`) Rollout
+
+Use a clean helper pattern (reusing existing `isPlayerEntity` + `ControllerLinkComponent` check, or gating at the call site via `isPlayerEntity(state, actorId)`) so autonomous resident AI background ticks stay quiet while every player-initiated blocked/cooldown/insufficient-authority/refusal/failed-taming/failed-resurrection action emits **both** Chronicle message and above-actor floating text (`reportActorActionBlocked`):
+
+| System File | Specific Blocked / Failure Paths Wired | Compact `headText` Examples |
+| --- | --- | --- |
+| `src/systems/social/social_action_executor.ts` | Cooldown, patience depleted, language barrier, bond required, no known secret, no usable hook, no gift/food, romance exclusivity, wild empathy / rear wild beast blocked or refused | `"On Cooldown"`, `"No Patience"`, `"No Gift"`, `"No Leverage"`, `"Cannot Tame"`, `"Refused"` |
+| `src/systems/religion.system.ts` & `src/systems/religion/clergy_rites.ts` & `src/systems/apply.system.ts:622` | No altar/shrine, no offering in pack, cannot offer item, unknown patron, taboo/rejected offering, prayer cooldown, divine wrath, insufficient clergy authority / penance unmet, usurp forbidden | `"No Altar"`, `"No Offering"`, `"Taboo Offering"`, `"Prayer Cooldown"`, `"No Authority"` |
+| `src/systems/companion_commands.system.ts` | Refuses order (insufficient `CommandGranularityTier`), no active companions, no hostile target, gambit editing blocked, invalid target for stance/attack | `"Order Refused"`, `"No Companions"`, `"No Target"`, `"Gambits Locked"` |
+| `src/systems/labor/settlement.system.ts` & `settlement_policy.system.ts` & `workshop.system.ts` | Unknown/locked policy, insufficient settlement rank/authority, cannot assign occupation/hobby/bed, missing workshop materials/bill | `"Rank Too Low"`, `"No Authority"`, `"Missing Materials"` |
+| `src/systems/labor/farming.system.ts` & `src/systems/labor/pasture.system.ts` | Not arable, no seeds, already planted, not mature, no weeds, no feed, breeding blocked/cooldown/juvenile, yield depleted/cooldown | `"Not Arable"`, `"No Seeds"`, `"Not Mature"`, `"No Feed"`, `"Yield Cooldown"`, `"Breeding Blocked"` |
+| `src/systems/construction.system.ts` | Cannot mine, missing tool tag, unknown blueprint, no floor support, missing materials | `"Cannot Mine"`, `"Need Tool"`, `"No Support"`, `"Missing Materials"` |
+| `src/systems/corpse.system.ts`, `disguise.system.ts`, `light_emitter.system.ts` | No harvestable corpse, corpse depleted, disguise blocked, cannot ignite / no fuel / already lit | `"No Corpse"`, `"Depleted"`, `"No Fuel"`, `"Cannot Ignite"` |
+| `src/rulesets/dnd35e/magic/resurrection_resolver.ts` | No archived soul, soul ineligible/expired, missing corpse, unwilling soul, speak-with-dead cooldown | `"Soul Ineligible"`, `"Soul Unwilling"`, `"No Corpse"` |
+| `src/systems/apply.system.ts:928` & `src/core/input/gameplay_input.ts:58` | Activation action-budget exhausted (`apply.system.ts:928`) & smart-interact out-of-reach (`gameplay_input.ts:58`) | `"No Action"`, `"Out of Reach"` |
+
+*(Invariant: Every existing `logMessage` text string is preserved verbatim inside `reportActorActionBlocked(..., { headText, logMessage })` so zero existing log assertions break!)*
+
+---
+
+### Step 6 — Authentic Live-Pipeline Test Suite (`tests/ui/controls_ux_hygiene.test.tsx`), Docs & 8-Stage Verification
+
+1. **Create `tests/ui/controls_ux_hygiene.test.tsx`:**
+   - **Real live-pipeline tests** (loading real `default`, `dnd35e-crypt`, `realms-of-shroudgarde` campaigns via `loadCampaignFromDisk` + `buildGameState`, real `registerClassicUIAdapter` / `registerDnD35eUIAdapter`, real `InputScopeManager`, real `processApplyIntent` / `executeSocialAction` / `prayAtAltarOrShrine` / `issueCompanionOrder` / `sowCrop` / `resolveResurrectionSpell`):
+     1. **Keybind & Preset Zero-Collision Matrix:** Verifies 0 conflicts across all 4 `(classic | dnd35e) × (modern | classic_vi)` matrices, every command carries a valid `tier`, `panel.homestead` defaults to `[O]` and migrates legacy `[O, P]` losslessly at revision 4, `migrateSettingsPayload` preserves `classic_vi` bindings when backfilling missing slots (no `d`/`j`/`b` collision!), stock campaign `keybinds.json` files are clean `{}` without v1 overrides, and `KeybindMatrix` Clear wipes 3-chord commands completely.
+     2. **VerbMenu Grouping, Custom Campaign Verb Preservation & `1–9` Focus:** Spawns a target with a custom campaign verb (`shear_alpaca` / custom farming/husbandry verb) and verifies `getVerbOptionsForTarget` preserves it, `VerbMenuPopover` renders grouped category headers + human-readable labels + `1–9` keycaps, and `handleVerbMenuKey` / focus routing dispatches `1–9` cleanly.
+     3. **Modal Accessibility & Friendly-Fire HUD Parity:** Verifies `UIMode.CampaignEnding` has active `InputScopeManager` scope (`F1` contextual help + `Escape` triggers `onClose`), `HomesteadModal` renders `role="tablist"` via `<Tabs />`, `TacticalScannerCard` renders dynamic `<Keycap />` labels + active friendly-fire warning when `targetingMode.active` covers an ally, and `classic_ui_registration` / `dnd35e_ui_registration` have zero stale `Backspace` / `[ ]` / hardcoded `[U]` copy.
+     4. **Strict Diegetic Gating (`debugModeEnabled` Off vs On):** Verifies `buildInspectTooltip`, `HomesteadModal`, `NemesisDossierModal`, `FactionsModal`, and `CampaignEndingModal` expose **zero** raw Stress, Personality facet numbers, Mood integers, raw Knowledge IDs, Patience ratios, Low Needs %, Task `(x,y)`, Loyalty, PIS, Faction numeric standing, or Fame/Infamy/Favor integers when `debugModeEnabled === false`, and expose all of them immediately when `setDebugModeEnabled(true)`.
+     5. **Blocked-Action Above-Actor Feedback Across Living-World Systems:** Exercises real player-initiated blocked actions across Social (cooldown/no gift), Worship (no altar/no offering), Companion Command (order refused / no companions), Farming/Husbandry (no seeds / yield cooldown), Construction (missing tool), Resurrection (no archived soul), and verifies each produces both Chronicle log entry AND `visualEffects` entry with `anchor: 'above_actor'` (with zero PRNG drift), while an autonomous non-player resident AI failure does NOT spawn player floating text.
+2. **Update existing test:** `tests/ui/ux_languages_keybinds.test.tsx:544` (`keybindRevision` `3` → `4` + assert `panel.homestead` migration).
+3. **Update SSOT & Docs:**
+   - Update `docs/ssot/ssot_console.json` (register `src/rendering/diegetic_descriptors.ts`), run `bun scripts/map-codebase.ts` to regenerate `docs/SSOT_*.md`.
+   - Update `docs/ARCHITECTURE.md` (document Diegetic UX & Verb Metadata Presentation Registry).
+   - Refresh audit catalogue fingerprints if any tracked file changes (`bun scripts/validate-audit-catalogue.ts`).
+   - Run full 8-stage `./verify.sh` (`tsc`, `format`, `lint`, `lint:arch`, `lint:deadcode`, `bun test`, `build`, `scripts/run-validator.ts`).
+   - Mark Milestone 224 complete in `docs/MILESTONES.md` only after all 8 stages pass with 0 errors.
+
+---
+
+## 6. Task-Specific Planning Considerations *(Self-Extending)*
+
+1. **Ordering Consistency Between `VerbMenuPopover` (`1–9` Badges) and `handleVerbMenuKey` (`1–9` Execution):**
+   - *Trap:* If `VerbMenuPopover` sorts/groups verbs by `VERB_CATEGORY_ORDER` while `state.verbMenu.availableVerbs` remains in raw `VERBS` order, pressing `2` would execute a different verb than badge `[2]`!
+   - *Resolution:* Sort `availableVerbs` (and `verbOptions`) through the single canonical `sortVerbsForDisplay(verbs, state.campaign)` helper at `VerbMenu` open time (in `gameplay_input.ts` / `apply.system.ts`) AND in `VerbMenuPopover` when rendering — guaranteeing badge `[N]` and key `N` always match 1-to-1!
+2. **`KeybindMatrix` 3-Chord Clear Without Losing Preset Reset:**
+   - *Trap:* Calling `clearCommandSlot(id, 0)` in a loop inside a Preact click handler using stale `chords` length works only if `settings.ts` mutates synchronously; better to add a clean `clearCommandBindings(commandId: string): void` export in `src/core/settings.ts` that sets `commandBindings[commandId] = []`, persists, and emits settings change once (single re-render instead of 3!).
+3. **`CampaignEndingModal` `Escape` Behavior on Defeat vs Victory:**
+   - *Trap:* On a fatal defeat ending (`canContinueCurrentCharacter === false`), blindly closing `UIMode.CampaignEnding` to `UIMode.Game` would leave the player staring at a dead protagonist!
+   - *Resolution:* `CampaignEndingModal` already computes `onClose = summary.canContinueCurrentCharacter ? handleContinueCurrentCharacter : handleReturnMainMenu`. Routing `InputScopeManager`'s `campaignEndingHook.onEscape` to that exact `onClose` callback guarantees Victory/Retire continues cleanly and Defeat returns safely to Main Menu.
+4. **Silent `success: false` Farming/Pasture/Companion Paths Called by Autonomous Resident AI:**
+   - *Trap:* Resident labor AI calls `sowCrop`, `harvestCrop`, `tendPasture`, `collectAnimalYield`, and `attemptBreeding` during background ticks. Calling `reportActorActionBlocked` unconditionally would spam the player's Chronicle when an NPC farmer waits for a crop to mature!
+   - *Resolution:* Guard every `reportActorActionBlocked` in dual-use systems (farming, pasture, construction, settlement, social, corpse, disguise, light) with `isPlayerEntity(state, actorId)` (or player-issued companion intent check). Autonomous AI callers still receive clean `{ state, success: false }` with zero log/VFX noise.
+5. **Preserving `tests/ui/inspect_reach_verbmenu.test.ts` & `tests/social/deed_reactions_fame_crime.test.tsx` Compatibility:**
+   - *Trap:* Changing `Patience` label or `filterFuzzyVerbOptions` signature could silently break existing M166 / M208 tests.
+   - *Resolution:* Keep `label: 'Patience'` in `inspect_tooltip.ts` (making only its *value* diegetic in non-debug mode), keep `filterFuzzyVerbOptions(options, query, lookupSources?)` backward-compatible with 2 arguments, and double-check both test suites early during Phase 3.

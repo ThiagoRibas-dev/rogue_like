@@ -6,6 +6,7 @@ import { locateEntityInWorld } from '../../../core/ecs/ecs_world_storage.ts';
 import { forEachWorldEntity } from '../../../core/ecs/ecs_world_traversal.ts';
 import { queuePlayerIntent } from '../../../core/game-loop.ts';
 import { PresentationDomain } from '../../../core/presentation_queue.ts';
+import { getDebugModeEnabled } from '../../../core/settings.ts';
 import { formatLedgerEventLabel } from '../../../systems/ledger_queries.ts';
 import {
   ComponentType,
@@ -17,6 +18,7 @@ import {
   type TagsComponent
 } from '../../../types/components.types.ts';
 import { type EntityId, UIMode } from '../../../types/game-state.types.ts';
+import { formatDiegeticProminence, formatDiegeticStress } from '../../diegetic_descriptors.ts';
 import { useUiSelector } from '../core/ui_store.ts';
 import { Button } from '../primitives/Button.tsx';
 import { Badge, type BadgeTone } from '../primitives/DataDisplay.tsx';
@@ -30,10 +32,6 @@ interface NotableChronicleEntry {
   readonly isAlive: boolean;
 }
 
-const STRESS_HIGH = 80;
-const STRESS_MEDIUM = 40;
-const MAX_STRESS = 100;
-
 /**
  * Nemesis Hierarchies, Player Chronicle Timeline, and Notable Entity Chronicles modal
  * with zero `.innerHTML` and semantic status tones.
@@ -41,12 +39,15 @@ const MAX_STRESS = 100;
 export function NemesisDossierModal(): JSX.Element | null {
   const state = useUiSelector((s) => s.gameState);
   const modalsVer = useUiSelector((s) => s.domainVersions[PresentationDomain.Modals]);
+  const settingsVersion = useUiSelector((s) => s.settingsVersion);
   void modalsVer;
+  void settingsVersion;
 
   if (!state || state.uiMode !== UIMode.Dossier) {
     return null;
   }
 
+  const debugMode = getDebugModeEnabled();
   const playerId = getPlayerEntityId(state);
   if (playerId === undefined) return null;
 
@@ -154,7 +155,9 @@ export function NemesisDossierModal(): JSX.Element | null {
                                 <div style={{ fontWeight: 700, marginBottom: '4px' }}>{name}</div>
                                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                                   <Badge tone={statusTone}>{statusText}</Badge>
-                                  <span style={{ color: 'var(--ui-text-muted)' }}>{`PIS: ${chronicle?.pis ?? 0}`}</span>
+                                  <span style={{ color: 'var(--ui-text-muted)' }}>
+                                    {formatDiegeticProminence(chronicle?.pis ?? 0, debugMode)}
+                                  </span>
                                 </div>
                                 {chronicle && chronicle.scars.length > 0 ? (
                                   <div
@@ -202,17 +205,15 @@ export function NemesisDossierModal(): JSX.Element | null {
           ) : (
             notableEntries.map((entry) => {
               const nameStr = resolveEntityDisplayName(state, entry.id, `Unknown Entity #${entry.id}`);
-              const stress = Math.min(MAX_STRESS, Math.max(0, entry.memory?.stress ?? 0));
-              const stressTone: BadgeTone =
-                stress >= STRESS_HIGH ? 'danger' : stress >= STRESS_MEDIUM ? 'warning' : 'success';
+              const stressDisplay = formatDiegeticStress(entry.memory?.stress ?? 0, debugMode);
 
               return (
                 <article key={entry.id} className="ui-quest-card">
                   <div className="ui-quest-card__head">
                     <h4 className="ui-quest-card__title">{nameStr}</h4>
                     <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
-                      <Badge tone={stressTone}>{`Stress ${stress}/${MAX_STRESS}`}</Badge>
-                      <Badge tone="neutral">{`PIS ${entry.chronicle.pis}`}</Badge>
+                      <Badge tone={stressDisplay.tone}>{stressDisplay.label}</Badge>
+                      <Badge tone="neutral">{formatDiegeticProminence(entry.chronicle.pis, debugMode)}</Badge>
                       <Badge tone={entry.isAlive ? 'success' : 'danger'}>{entry.isAlive ? 'Alive' : 'Dead'}</Badge>
                     </div>
                   </div>
@@ -234,9 +235,10 @@ export function NemesisDossierModal(): JSX.Element | null {
                     <strong>Recent Thoughts:</strong>{' '}
                     {entry.memory?.thoughts && entry.memory.thoughts.length > 0
                       ? entry.memory.thoughts
-                          .map(
-                            (t) =>
-                              `[T${t.turn}] ${t.eventSummary} (${t.stressDelta >= 0 ? '+' : ''}${t.stressDelta} Stress)`
+                          .map((t) =>
+                            debugMode
+                              ? `[T${t.turn}] ${t.eventSummary} (${t.stressDelta >= 0 ? '+' : ''}${t.stressDelta} Stress)`
+                              : `[T${t.turn}] ${t.eventSummary}`
                           )
                           .join(' · ')
                       : 'No transient thoughts.'}

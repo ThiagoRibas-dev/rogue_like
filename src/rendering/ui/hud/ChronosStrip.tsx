@@ -99,7 +99,7 @@ export function ChronosStrip({ state, playerId, isHudFocused }: ChronosStripProp
       <Button
         variant={state.engineMode === EngineMode.RTwP ? 'primary' : 'secondary'}
         size="sm"
-        title="Toggle Turn-Based vs Real-Time with Pause (Backspace)"
+        title="Toggle Turn-Based vs Real-Time with Pause"
         onClick={(): void => queuePlayerIntent(createToggleEngineModeAction(playerId))}
       >
         {state.engineMode === EngineMode.TurnBased ? 'Turn-Based' : 'RTwP'}

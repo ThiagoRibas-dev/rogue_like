@@ -16,6 +16,7 @@ import { getComponent } from '../../../../core/ecs/ecs_core.ts';
 import { queuePlayerIntent } from '../../../../core/game-loop.ts';
 import { openModal } from '../../../../core/modal_manager.ts';
 import { markAllDomainsDirty } from '../../../../core/presentation_queue.ts';
+import { formatPrimaryCommandBinding } from '../../../../core/settings.ts';
 import {
   DND35E_INCARNUM_KEY,
   DND35E_MANEUVER_KEY,
@@ -249,10 +250,11 @@ export const dnd35eUIDefinition: CartridgeUIDefinition = {
 
   projectHudAlerts(state: GameState, playerId: EntityId) {
     if (canPlayerLevelUpDnD35e(state, playerId)) {
+      const levelUpKey = formatPrimaryCommandBinding('dnd35e:level_up', 'U');
       return [
         {
           label: 'Level Up Available!',
-          detail: 'Your hero has acquired enough XP to advance in level. Press [U] to open advancement.',
+          detail: `Your hero has acquired enough XP to advance in level. Press [${levelUpKey}] to open advancement.`,
           severity: 'warning' as const
         }
       ];

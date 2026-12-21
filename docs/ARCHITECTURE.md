@@ -1657,6 +1657,21 @@ Per `AGENTS.md` Rule 21 (Zero Content-ID or Bespoke-Property Branching) and [`do
 
 ---
 
+### 9.63 Controls, Keybind Rev 4 & Diegetic UX Coherence Audit (Phase 62, Milestone 224)
+
+1. **Verb Presentation Registry & List-First `VerbMenuPopover` (`src/constants/verbs.constants.ts`, `src/systems/apply.system.ts`, `src/rendering/ui/hud/VerbMenuPopover.tsx`, `src/core/input/{gameplay_input,mouse_input}.ts`)**:
+   - Centralizes `VerbCategory`, `VERB_CATEGORY_ORDER`, `VERB_CATEGORY_LABELS`, `VERB_METADATA` (covering all `KnownVerb` IDs), `resolveVerbPresentation` (campaign custom-verb aware), and `sortVerbsForDisplay`.
+   - `getVerbOptionsForTarget` preserves dynamic campaign/ruleset verbs returned by `getValidVerbsForTarget` and sorts canonically so `availableVerbs`, `handleVerbMenuKey`, and `<VerbMenuPopover />` stay synchronized.
+   - `<VerbMenuPopover />` groups verbs under category headers with human-readable labels, `1–9` `<Keycap />` quick-pick badges, list-first keyboard focus (`/` or letter jumps to fuzzy filter, `Escape` clears non-empty filter before closing), and dynamic Cancel `<Keycap />`.
+2. **Keybind Revision 4, Unified Modal Scopes & Dynamic Copy (`src/core/input/command_catalog.ts`, `src/core/input/keybind_migration.ts`, `src/core/settings.ts`, `src/core/input/{modal_input,input_scope_manager}.ts`, `public/data/campaigns/*/keybinds.json`)**:
+   - Bumps `CURRENT_KEYBIND_REVISION = 4`, upgrading untouched `panel.homestead` `[o, p]` → `[o]`, fixing `classic_vi` migration backfill, adding `clearCommandBindings(commandId)` so 3-chord bindings clear cleanly, normalizing stock campaign `keybinds.json` files to `{}`, removing legacy `shortcut?: ActionType` paths from `modal_input.ts`, and registering `UIMode.CampaignEnding` inside `InputScopeManager` (`active_modal` + `Escape` hook).
+   - Replaces stale hardcoded key labels (`Backspace`, `[`/`]`, `[U]`, `O/P`) with live `formatPrimaryCommandBinding` / `<Keycap />` lookups and migrates `HomesteadModal` tabs onto accessible `<Tabs />`.
+3. **Diegetic Descriptors SPOC & Blocked-Action Feedback Rollout (`src/rendering/diegetic_descriptors.ts`, `src/rendering/inspect_tooltip.ts`, `src/rendering/ui/modals/{Factions,NemesisDossier,Homestead}Modal.tsx`, `src/rendering/ui/menus/CampaignEndingModal.tsx`)**:
+   - Introduces `diegetic_descriptors.ts` (aligned to canonical `DEITY_FAVOR_*`, `*_LOYALTY_*`, `STRESS_CORE_MEMORY_THRESHOLD`, and `FERTILITY_STRAINED_GROWTH_THRESHOLD` constants) to format all player-facing social, psychology, morality, husbandry, crop, loyalty, bed-quality, heirloom fame, and faction states qualitatively outside `getDebugModeEnabled()`, while mirroring active targeting friendly-fire warnings inside `buildInspectTooltip`.
+   - Routes player-initiated blocked, cooldown, exhausted-resource, authority-refused, invalid-tool/fuel, and ineligible actions across `apply.system.ts`, `gameplay_input.ts`, `social_action_executor.ts`, `religion.system.ts`, `clergy_rites.ts`, `companion_commands.system.ts`, `settlement.system.ts`, `farming.system.ts`, `pasture.system.ts`, `construction.system.ts`, `corpse.system.ts`, `light_emitter.system.ts` (including `refuelLightEmitter`), `disguise.system.ts` (`applyDisguiseFromTool`), and `resurrection_resolver.ts` through `reportActorActionBlocked` while keeping autonomous background AI ticks silent.
+
+---
+
 ## Cross-Reference Index
 
 | Topic | See Also |

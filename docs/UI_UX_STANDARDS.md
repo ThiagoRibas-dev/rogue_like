@@ -110,7 +110,9 @@ All gameplay UI views mount inside `#ui-root` (`<AppUiRoot />`) using shared sem
   5. `active_modal` (modal shortcuts, `Tab` focus trap, `Escape` LIFO close)
   6. `hud_focus` (`F6` / `Shift+F6` cycles the 6 HUD landmarks; `Escape` returns focus immediately to map)
   7. `world_gameplay` (movement, combat, targeting, verb menu, hotbar slots, bank cycling, panel toggles)
-- **Declarative Command Registry (`CommandRegistry`)**: All gameplay and cartridge bindings are registered as structured `KeyChord`s (`key`, `code`, `ctrl`, `alt`, `shift`, `meta`) with `preventDefault` handling for browser-reserved function keys (`F1`, `F6`, etc.) and conflict detection in Settings. Core Console defaults include Z-elevation traversal (`<` / `>`), non-moving camera Z-peeking (`PageUp`/`[`, `PageDown`/`]`, `Home`), and modal toggles including World Ledger (`Shift+L`) and the 5-tab World Legends browser (`panel.legends`, bound to `Shift+H` and accessible from the Command Dock `🗺️ Legends` button as well as Ledger/Dossier cross-links).
+- **Declarative Command Registry (`CommandRegistry`) & Keybind Revision 4 (`CURRENT_KEYBIND_REVISION = 4`)**: All gameplay and cartridge bindings are registered as structured `KeyChord`s (`key`, `code`, `ctrl`, `alt`, `shift`, `meta`) with `preventDefault` handling for browser-reserved function keys (`F1`, `F6`, etc.) and conflict detection in Settings. Core Console defaults include Z-elevation traversal (`<` / `>`), non-moving camera Z-peeking (`PageUp`/`[`, `PageDown`/`]`, `Home`), and modal toggles including World Ledger (`Shift+L`), the 5-tab World Legends browser (`panel.legends`, `Shift+H`), and Homestead management (`panel.homestead`, `o`). Stock campaign `keybinds.json` files stay normalized to `{}` unless overriding defaults. `UIMode.CampaignEnding` participates in `InputScopeManager` (`active_modal` + `Escape` hook), and `modal_input.ts` routes actions strictly by `commandId` (no legacy `ActionType` shortcut paths).
+- **Dynamic Key Copy**: Never hardcode key labels (`Backspace`, `[`/`]`, `[U]`, `O/P`) in tooltips, headers, or help copy; format them live via `formatPrimaryCommandBinding` or `<Keycap />`.
+- **List-First `VerbMenuPopover` & `VERB_METADATA` (`src/constants/verbs.constants.ts`)**: All 67 `KnownVerb` IDs declare category grouping, human-readable labels, and sorting priority (with campaign custom-verb overrides). `<VerbMenuPopover />` opens with list-first keyboard focus (`initialFocusRef: listRef`), displays `1–9` quick-pick `<Keycap />` badges, jumps to fuzzy search on `/` or typing, and clears non-empty search text on `Escape` before closing.
 - **`F1` Contextual Help & Reminder Chip**: `HelpModal.tsx` renders searchable, live-bound keybindings grouped by Console + active Cartridge `helpSections`. `HelpReminderChip.tsx` provides an unobtrusive `F1 Help` indicator in the bottom-right corner.
 
 ---
@@ -125,4 +127,13 @@ Ruleset cartridges register via `registerCartridgeUI` (`src/rendering/ui/cartrid
 - `dockCommands`, `projectHudAlerts`, `getHotbarData`, `onToggleStance`, `onStepStance`, `onExecuteHotbarSlot`
 
 ---
+
+## 7. Diegetic Descriptors & Blocked-Action Feedback (Milestone 224)
+
+- **Diegetic Descriptors SPOC (`src/rendering/diegetic_descriptors.ts`)**: Player-facing views (`inspect_tooltip.ts`, `FactionsModal`, `NemesisDossierModal`, `HomesteadModal`, `CampaignEndingModal`) must present social standing, deity favor, loyalty, stress, morality, soil fertility, bed quality, crop/livestock readiness, and heirloom fame qualitatively when `getDebugModeEnabled()` is `false`. Raw numbers and multipliers are gated behind debug mode and thresholds derive from canonical constants (`DEITY_FAVOR_*`, `*_LOYALTY_*`, `STRESS_CORE_MEMORY_THRESHOLD`, `FERTILITY_STRAINED_GROWTH_THRESHOLD`).
+- **Active Targeting Safety**: `buildInspectTooltip` mirrors active targeting friendly-fire warnings directly in the inspected target card.
+- **Player-Guarded Blocked-Action Feedback**: Player-initiated blocked, invalid-tool/fuel, cooldown, resource-exhausted, unready, or authority-refused actions route through `reportActorActionBlocked` (guarded with `isPlayerEntity`) while autonomous background AI ticks remain silent.
+
+---
 *Maintained by the Core Console Engine Team.*
+

@@ -5,10 +5,11 @@
  * *Reincarnate* body-table swaps, and *Speak with Dead* corpse-imprint communion.
  */
 
-import { addComponent, getComponent } from '../../../core/ecs/ecs_core.ts';
+import { addComponent, getComponent, isPlayerEntity } from '../../../core/ecs/ecs_core.ts';
 import { getEntitiesAtPosition } from '../../../core/ecs/ecs_spatial.ts';
 import { rng } from '../../../core/rng.ts';
 import { getDeceasedActorRecord, restoreDeceasedActorToWorld } from '../../../systems/deceased_archive.system.ts';
+import { reportActorActionBlocked } from '../../../systems/feedback.system.ts';
 import { addMessage, MessageLogCategory } from '../../../systems/message.system.ts';
 import {
   evaluateDeceasedSoulWillingness,
@@ -43,6 +44,23 @@ type ResurrectionUnit = Extract<DnD35SpellEffectUnit, { type: 'resurrection' }>;
 type CorpseCommuneUnit = Extract<DnD35SpellEffectUnit, { type: 'corpse_commune' }>;
 
 const DAYS_PER_YEAR = 365;
+
+function reportCasterBlocked(
+  state: GameState,
+  casterId: EntityId,
+  headText: string,
+  logMessage: string,
+  logCategory: MessageLogCategory
+): GameState {
+  if (isPlayerEntity(state, casterId)) {
+    return reportActorActionBlocked(state, casterId, {
+      headText,
+      logMessage,
+      logCategory
+    });
+  }
+  return addMessage(state, logMessage, logCategory);
+}
 const D100_MIN = 1;
 const D100_MAX = 100;
 const BASE_SPELL_SAVE_DC = 10;
@@ -286,12 +304,18 @@ function applyResurrectionMechanics(
   const { casterId, deceasedId, spell, unit, casterLevel, targetPos, sysContent } = params;
   const record = getDeceasedActorRecord(state, deceasedId);
   if (!record) {
-    return addMessage(state, `${spell.name} fails: no deceased soul record found.`, MessageLogCategory.System);
+    return reportCasterBlocked(
+      state,
+      casterId,
+      'No Soul',
+      `${spell.name} fails: no deceased soul record found.`,
+      MessageLogCategory.System
+    );
   }
 
   const eligibilityErr = validateResurrectionEligibility(state, record, spell, unit, casterLevel);
   if (eligibilityErr) {
-    return addMessage(state, eligibilityErr, MessageLogCategory.CombatMiss);
+    return reportCasterBlocked(state, casterId, 'Cannot Revive', eligibilityErr, MessageLogCategory.CombatMiss);
   }
 
   const restoreRes = restoreDeceasedActorToWorld(state, deceasedId, targetPos, {
@@ -299,8 +323,10 @@ function applyResurrectionMechanics(
     removeCorpse: true
   });
   if (!restoreRes.restored) {
-    return addMessage(
+    return reportCasterBlocked(
       restoreRes.state,
+      casterId,
+      'Cannot Revive',
       restoreRes.reason ?? `${spell.name} fails to restore ${record.displayName}.`,
       MessageLogCategory.System
     );
@@ -401,17 +427,29 @@ export function resolveDnD35eResurrectionUnit(params: {
   const allowWithoutRemains = !unit.requiresAnyRemains && !unit.requiresIntactCorpse;
   const deceasedId = resolveTargetDeceasedId(state, targetPos, targetEntityId, allowWithoutRemains);
   if (deceasedId === undefined) {
-    return addMessage(state, `${spell.name} finds no eligible deceased target here.`, MessageLogCategory.System);
+    return reportCasterBlocked(
+      state,
+      casterId,
+      'No Target',
+      `${spell.name} finds no eligible deceased target here.`,
+      MessageLogCategory.System
+    );
   }
 
   const record = getDeceasedActorRecord(state, deceasedId);
   if (!record) {
-    return addMessage(state, `${spell.name} finds no archived soul for that creature.`, MessageLogCategory.System);
+    return reportCasterBlocked(
+      state,
+      casterId,
+      'No Soul',
+      `${spell.name} finds no archived soul for that creature.`,
+      MessageLogCategory.System
+    );
   }
 
   const eligibilityErr = validateResurrectionEligibility(state, record, spell, unit, casterLevel);
   if (eligibilityErr) {
-    return addMessage(state, eligibilityErr, MessageLogCategory.CombatMiss);
+    return reportCasterBlocked(state, casterId, 'Cannot Revive', eligibilityErr, MessageLogCategory.CombatMiss);
   }
 
   if (!unit.bypassWillingnessCheck) {
@@ -517,13 +555,21 @@ export function resolveDnD35eCorpseCommuneUnit(params: {
       : undefined);
 
   if (!corpseEntityId || !corpseComp || !targetRecord) {
-    return addMessage(state, `${spell.name} finds no intact corpse to question.`, MessageLogCategory.System);
+    return reportCasterBlocked(
+      state,
+      casterId,
+      'No Corpse',
+      `${spell.name} finds no intact corpse to question.`,
+      MessageLogCategory.System
+    );
   }
 
   const archivedDnd = readArchivedDnDData(targetRecord);
   if (archivedDnd?.creatureType && CORPSE_COMMUNE_EXCLUDED_CREATURE_TYPES.has(archivedDnd.creatureType)) {
-    return addMessage(
+    return reportCasterBlocked(
       state,
+      casterId,
+      'No Effect',
       `${spell.name} cannot affect a ${archivedDnd.creatureType} corpse.`,
       MessageLogCategory.CombatMiss
     );
@@ -532,8 +578,10 @@ export function resolveDnD35eCorpseCommuneUnit(params: {
   const currentTurn = state.globalTurn ?? 0;
   const cooldownTurns = unit.cooldownDays * getTurnsPerDay(state);
   if (corpseComp.lastSpokenWithTurn !== undefined && currentTurn - corpseComp.lastSpokenWithTurn < cooldownTurns) {
-    return addMessage(
+    return reportCasterBlocked(
       state,
+      casterId,
+      'On Cooldown',
       `${targetRecord.displayName}'s corpse cannot be questioned again within ${unit.cooldownDays} days.`,
       MessageLogCategory.CombatMiss
     );
@@ -558,8 +606,10 @@ export function resolveDnD35eCorpseCommuneUnit(params: {
       dc
     });
     if (saveRes.success) {
-      return addMessage(
+      return reportCasterBlocked(
         stampedState,
+        casterId,
+        'Resisted',
         `${targetRecord.displayName}'s corpse resists ${spell.name} (Will ${saveRes.total} vs DC ${dc}).`,
         MessageLogCategory.CombatMiss
       );

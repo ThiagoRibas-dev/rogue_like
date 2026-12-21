@@ -13,6 +13,7 @@ import {
 import type { EntityId, GameState } from '../types/game-state.types.ts';
 import { assertNever } from '../utils/assert.ts';
 import { has3DLineOfSight } from '../map/fov_3d.ts';
+import { reportActorActionBlocked } from './feedback.system.ts';
 import { addMessage, MessageLogCategory } from './message.system.ts';
 
 /** Standard grid square length in feet (`5` ft). */
@@ -368,28 +369,41 @@ export function igniteLightEmitter(
 ): { readonly state: GameState; readonly success: boolean } {
   const emitter = buildLightEmitterFromItem(state, targetItemEntityId);
   if (!emitter) {
+    const msg = 'That item cannot be ignited as a light source.';
     return {
-      state: addMessage(state, 'That item cannot be ignited as a light source.', MessageLogCategory.System),
+      state: isPlayerEntity(state, actorId)
+        ? reportActorActionBlocked(state, actorId, {
+            headText: 'Cannot Ignite',
+            logMessage: msg,
+            logCategory: MessageLogCategory.System
+          })
+        : addMessage(state, msg, MessageLogCategory.System),
       success: false
     };
   }
   if (emitter.fuelTurns !== undefined && emitter.fuelTurns <= 0) {
+    const msg = 'The light source is out of fuel and must be refueled first.';
     return {
-      state: addMessage(
-        state,
-        'The light source is out of fuel and must be refueled first.',
-        MessageLogCategory.System
-      ),
+      state: isPlayerEntity(state, actorId)
+        ? reportActorActionBlocked(state, actorId, {
+            headText: 'No Fuel',
+            logMessage: msg,
+            logCategory: MessageLogCategory.System
+          })
+        : addMessage(state, msg, MessageLogCategory.System),
       success: false
     };
   }
   if (emitter.requiresIgnition !== false && !actorHasFireStarter(state, actorId, igniterItemEntityId)) {
+    const msg = 'You need a fire-starting tool (such as flint and steel or a tindertwig) to ignite that.';
     return {
-      state: addMessage(
-        state,
-        'You need a fire-starting tool (such as flint and steel or a tindertwig) to ignite that.',
-        MessageLogCategory.System
-      ),
+      state: isPlayerEntity(state, actorId)
+        ? reportActorActionBlocked(state, actorId, {
+            headText: 'Needs Tinder',
+            logMessage: msg,
+            logCategory: MessageLogCategory.System
+          })
+        : addMessage(state, msg, MessageLogCategory.System),
       success: false
     };
   }
@@ -427,14 +441,32 @@ export function refuelLightEmitter(
   const fuelItem = getComponent(state, fuelItemEntityId, ComponentType.Item) as ItemComponent | undefined;
   const fuelDef = fuelItem ? getItemDefinitionRecord(state, fuelItem.itemId) : undefined;
   if (!fuelItem || !fuelDef?.tags?.includes(LAMP_FUEL_ITEM_TAG)) {
-    return { state, success: false };
+    return {
+      state: isPlayerEntity(state, actorId)
+        ? reportActorActionBlocked(state, actorId, {
+            headText: 'Not Fuel',
+            logMessage: 'That item cannot be used as lamp oil.',
+            logCategory: MessageLogCategory.System
+          })
+        : state,
+      success: false
+    };
   }
 
   const targetItem = getComponent(state, targetItemEntityId, ComponentType.Item) as ItemComponent | undefined;
   const targetDef = targetItem ? getItemDefinitionRecord(state, targetItem.itemId) : undefined;
   const emitter = buildLightEmitterFromItem(state, targetItemEntityId);
   if (!emitter || !targetDef?.tags?.includes(REFUELABLE_OIL_ITEM_TAG)) {
-    return { state, success: false };
+    return {
+      state: isPlayerEntity(state, actorId)
+        ? reportActorActionBlocked(state, actorId, {
+            headText: 'Cannot Refuel',
+            logMessage: 'That light source cannot be refueled with oil.',
+            logCategory: MessageLogCategory.System
+          })
+        : state,
+      success: false
+    };
   }
 
   const maxFuel = emitter.maxFuelTurns ?? DEFAULT_OIL_REFUEL_TURNS;

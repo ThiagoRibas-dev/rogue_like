@@ -152,7 +152,7 @@ export const DOCK_COMMANDS: ReadonlyArray<DockCommandSpec> = [
     label: 'Homestead',
     icon: '🏡',
     commandId: 'panel.homestead',
-    fallbackBadge: 'O/P',
+    fallbackBadge: 'O',
     activeMode: UIMode.Homestead,
     onTrigger: (_s, pId) => queuePlayerIntent(createToggleHomesteadAction(pId))
   },

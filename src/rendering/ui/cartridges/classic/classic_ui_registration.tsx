@@ -131,7 +131,7 @@ export const classicUIDefinition: CartridgeUIDefinition = {
         {
           title: 'Context Verbs & RTwP',
           summary:
-            'Press V for context interactions on adjacent tiles, or Backspace to toggle Turn-Based vs Real-Time with Pause.'
+            'Press V (or right-click) for context interactions on adjacent tiles, and use the top-bar Chronos Strip to toggle Turn-Based vs Real-Time with Pause.'
         }
       ]
     },
@@ -146,8 +146,9 @@ export const classicUIDefinition: CartridgeUIDefinition = {
             'Press C or I to open your Character Sheet, equip items across body slots, and inspect stats with ? or Alt+I.'
         },
         {
-          title: 'Multi-Bank Hotbar',
-          summary: 'Trigger slots 1–0 on the active hotbar bank and cycle banks 1–10 with [ and ] or Shift+Up/Down.'
+          title: 'Multi-Bank Hotbar & Elevation Peeking',
+          summary:
+            'Trigger slots 1–0 on the active hotbar bank, cycle banks with Shift+Up/Down, and peek Z-levels with [ and ].'
         }
       ]
     }

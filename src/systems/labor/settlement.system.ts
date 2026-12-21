@@ -11,7 +11,7 @@ import {
   TAG_PLACE_GUEST_ROOM
 } from '../../constants/settlement.constants.ts';
 import { PLACE_TAG_HOME } from '../../constants/schedule.constants.ts';
-import { addComponent, getComponent, getPlayerEntityId } from '../../core/ecs/ecs_core.ts';
+import { addComponent, getComponent, getPlayerEntityId, isPlayerEntity } from '../../core/ecs/ecs_core.ts';
 import { resolveEntityDisplayName } from '../../core/ecs/ecs_display.ts';
 import { getRuleset } from '../../rulesets/registry.ts';
 import type { CampaignData } from '../../types/campaign.types.ts';
@@ -32,6 +32,7 @@ import type { MacroSiteRecord } from '../../types/macro_world.types.ts';
 import { resolveMergedVocabulary } from '../../utils/vocabulary_registry.ts';
 import { resolveActorCommandAuthorityProfile } from '../companion_commands.system.ts';
 import { addEntityCurrency } from '../currency.system.ts';
+import { reportActorActionBlocked } from '../feedback.system.ts';
 import { addMessage, MessageLogCategory } from '../message.system.ts';
 import { getActorHousehold } from '../social/household.system.ts';
 import { getDirectedSocialEdge } from '../social/social_graph.system.ts';
@@ -315,8 +316,17 @@ export function toggleSettlementPolicy(
   const policies = resolveSettlementPolicies(state.campaign);
   const policyDef = policies[policyId];
   if (!policyDef) {
+    const playerId = getPlayerEntityId(state);
+    const msg = `Unknown settlement policy "${policyId}".`;
     return {
-      state: addMessage(state, `Unknown settlement policy "${policyId}".`, MessageLogCategory.System),
+      state:
+        playerId !== undefined
+          ? reportActorActionBlocked(state, playerId, {
+              headText: 'Unknown Policy',
+              logMessage: msg,
+              logCategory: MessageLogCategory.System
+            })
+          : addMessage(state, msg, MessageLogCategory.System),
       enabled: false
     };
   }
@@ -324,12 +334,17 @@ export function toggleSettlementPolicy(
   const bound = foundOrBindAreaSettlement(state, { areaId });
   const currentlyActive = bound.settlement.activePolicies.includes(policyId);
   if (!currentlyActive && bound.settlement.rank < policyDef.minSettlementRank) {
+    const playerId = getPlayerEntityId(bound.state);
+    const msg = `${policyDef.name} requires Settlement Rank ${policyDef.minSettlementRank}.`;
     return {
-      state: addMessage(
-        bound.state,
-        `${policyDef.name} requires Settlement Rank ${policyDef.minSettlementRank}.`,
-        MessageLogCategory.System
-      ),
+      state:
+        playerId !== undefined
+          ? reportActorActionBlocked(bound.state, playerId, {
+              headText: `Rank ${policyDef.minSettlementRank} Req`,
+              logMessage: msg,
+              logCategory: MessageLogCategory.System
+            })
+          : addMessage(bound.state, msg, MessageLogCategory.System),
       enabled: false
     };
   }
@@ -387,11 +402,14 @@ export function assignSettlementRole(
       const actorName = resolveEntityDisplayName(state, actorEntityId, `Resident #${actorEntityId}`);
 
       if (isDeadOrHostile || hasBrokenLoyalty || (isControlledOrResident && !authority.canAssignBroadWorkRole)) {
-        return addMessage(
-          state,
-          `Cannot assign ${actorName} as ${role} (${isControlledOrResident ? `work authority tier: ${authority.domains['work'] ?? 'none'}` : 'hostile, deceased, or broken loyalty'}).`,
-          MessageLogCategory.System
-        );
+        const msg = `Cannot assign ${actorName} as ${role} (${isControlledOrResident ? `work authority tier: ${authority.domains['work'] ?? 'none'}` : 'hostile, deceased, or broken loyalty'}).`;
+        return isPlayerEntity(state, resolvedLeaderId)
+          ? reportActorActionBlocked(state, resolvedLeaderId, {
+              headText: 'Role Denied',
+              logMessage: msg,
+              logCategory: MessageLogCategory.System
+            })
+          : addMessage(state, msg, MessageLogCategory.System);
       }
     }
   }
@@ -711,12 +729,15 @@ export function assignResidentOccupation(
   const authority = resolveActorCommandAuthorityProfile(state, leaderId, residentId);
   const residentName = resolveEntityDisplayName(state, residentId, 'Resident');
   if (!authority.canAssignOccupationAndPriorities) {
+    const msg = `Cannot assign an occupation to ${residentName} (work authority tier: ${authority.domains.work}).`;
     return {
-      state: addMessage(
-        state,
-        `Cannot assign an occupation to ${residentName} (work authority tier: ${authority.domains.work}).`,
-        MessageLogCategory.System
-      ),
+      state: isPlayerEntity(state, leaderId)
+        ? reportActorActionBlocked(state, leaderId, {
+            headText: 'Order Refused',
+            logMessage: msg,
+            logCategory: MessageLogCategory.System
+          })
+        : addMessage(state, msg, MessageLogCategory.System),
       success: false
     };
   }
@@ -768,12 +789,15 @@ export function assignResidentHobby(
   const authority = resolveActorCommandAuthorityProfile(state, leaderId, residentId);
   const residentName = resolveEntityDisplayName(state, residentId, 'Resident');
   if (!authority.canAssignHobbyAndBed) {
+    const msg = `Cannot assign a hobby to ${residentName} (schedule authority tier: ${authority.domains.schedule}).`;
     return {
-      state: addMessage(
-        state,
-        `Cannot assign a hobby to ${residentName} (schedule authority tier: ${authority.domains.schedule}).`,
-        MessageLogCategory.System
-      ),
+      state: isPlayerEntity(state, leaderId)
+        ? reportActorActionBlocked(state, leaderId, {
+            headText: 'Order Refused',
+            logMessage: msg,
+            logCategory: MessageLogCategory.System
+          })
+        : addMessage(state, msg, MessageLogCategory.System),
       success: false
     };
   }

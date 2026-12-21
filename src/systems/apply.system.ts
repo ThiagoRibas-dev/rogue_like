@@ -10,7 +10,7 @@ import { processWandZap } from './zap.system.ts';
 import { executeBuyItem, executeSellItem, executeTradeSocialAction } from './shop.system.ts';
 import { processSocialIntent } from './social.system.ts';
 import { processReactions, getValidReactionsForTarget } from './reaction.system.ts';
-import { VERBS, type Verb } from '../constants/verbs.constants.ts';
+import { sortVerbsForDisplay, VERBS, type Verb } from '../constants/verbs.constants.ts';
 import {
   ComponentType,
   type EquipmentComponent,
@@ -618,8 +618,15 @@ export function processApplyIntent(
 
     const offerableItems = getGiftableInventoryItems(state, intent.entityId);
     if (offerableItems.length === 0) {
+      const msg = 'You have no unequipped items in your pack to offer.';
       return {
-        state: addMessage(state, 'You have no unequipped items in your pack to offer.', MessageLogCategory.System),
+        state: isPlayerEntity(state, intent.entityId)
+          ? reportActorActionBlocked(state, intent.entityId, {
+              headText: 'No Offering',
+              logMessage: msg,
+              logCategory: MessageLogCategory.System
+            })
+          : addMessage(state, msg, MessageLogCategory.System),
         success: false
       };
     }
@@ -925,7 +932,13 @@ export function processApplyIntent(
           if (!budgetRes.allowed) {
             const reason = budgetRes.reason ?? `The ${itemName} cannot be activated right now.`;
             return {
-              state: addMessage(nextState, reason, MessageLogCategory.System),
+              state: isPlayer
+                ? reportActorActionBlocked(nextState, intent.entityId, {
+                    headText: 'Cannot Activate',
+                    logMessage: reason,
+                    logCategory: MessageLogCategory.System
+                  })
+                : addMessage(nextState, reason, MessageLogCategory.System),
               success: false
             };
           }
@@ -1252,6 +1265,15 @@ export function getVerbOptionsForTarget(
   target: ApplyIntentTarget,
   toolEntityId?: EntityId
 ): ReadonlyArray<VerbOption> {
-  const validVerbs = new Set<Verb>(getValidVerbsForTarget(state, sourceEntityId, target, toolEntityId));
-  return VERBS.map((verb) => ({ verb, valid: validVerbs.has(verb) }));
+  const validList = getValidVerbsForTarget(state, sourceEntityId, target, toolEntityId);
+  const validVerbs = new Set<Verb>(validList);
+  const builtInSet = new Set<string>(VERBS);
+  const allVerbs: Verb[] = [...VERBS];
+  for (const dynamicVerb of validList) {
+    if (!builtInSet.has(String(dynamicVerb))) {
+      allVerbs.push(dynamicVerb);
+    }
+  }
+  const ordered = sortVerbsForDisplay(allVerbs, state.campaign);
+  return ordered.map((verb) => ({ verb, valid: validVerbs.has(verb) }));
 }

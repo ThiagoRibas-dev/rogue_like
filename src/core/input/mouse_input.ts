@@ -16,7 +16,7 @@ import {
 import { getCameraOffset, resolveActiveViewZ, resolveRenderedCellZAt } from '../../rendering/camera.ts';
 import { uiStore } from '../../rendering/ui/core/ui_store.ts';
 import { setHudDockDisplayRef } from '../../rendering/ui/hud_dock.ui.ts';
-import { getValidVerbsForTarget, getVerbOptionsForTarget } from '../../systems/apply.system.ts';
+import { getVerbOptionsForTarget } from '../../systems/apply.system.ts';
 import { computeRectNearestDelta } from '../../systems/movement_footprint.ts';
 import { ComponentType, type PositionComponent } from '../../types/components.types.ts';
 import { type EntityId, type GameState, UIMode } from '../../types/game-state.types.ts';
@@ -132,8 +132,8 @@ function openContextVerbMenuAtTile(
     target = { type: 'tile', x: mapX, y: mapY, ...(viewZ !== 0 ? { z: viewZ } : {}) };
   }
 
-  const validVerbs = getValidVerbsForTarget(state, playerEntityId, target);
   const verbOptions = getVerbOptionsForTarget(state, playerEntityId, target);
+  const orderedAvailableVerbs = verbOptions.filter((opt) => opt.valid).map((opt) => opt.verb);
 
   setContextMenuAnchor({ x: clientX, y: clientY });
   setGameState({
@@ -141,7 +141,7 @@ function openContextVerbMenuAtTile(
     uiMode: UIMode.VerbMenu,
     verbMenu: {
       target,
-      availableVerbs: validVerbs,
+      availableVerbs: orderedAvailableVerbs,
       verbOptions
     }
   });

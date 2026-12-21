@@ -8,13 +8,19 @@ import { DEFAULT_PREFERRED_SPRITE_PACK } from '../utils/sprite_pack.ts';
 import type { ConsoleThemePreference } from '../types/ui_adapter.types.ts';
 import type { KeyChord, KeybindPresetId } from '../types/input.types.ts';
 import { getKeybindPresetPatch } from './input/command_catalog.ts';
-import { areChordsEqual, commandRegistry, matchesChord, normalizeChord } from './input/command_registry.ts';
+import {
+  areChordsEqual,
+  commandRegistry,
+  formatKeyChord,
+  matchesChord,
+  normalizeChord
+} from './input/command_registry.ts';
 import {
   ACTION_TO_COMMAND_ID,
   buildDefaultCommandBindings,
   migrateV1KeybindsToV2,
   projectV2BindingsToLegacyStrings,
-  upgradePrePhase50CommandBindings
+  upgradeCommandBindingsForRevision
 } from './input/keybind_migration.ts';
 
 /**
@@ -100,7 +106,8 @@ export interface PlayerSettings {
 }
 
 const CURRENT_SETTINGS_VERSION = 2;
-const CURRENT_KEYBIND_REVISION = 3;
+/** Active v2 keybind revision (bumped to 4 for M224 `panel.homestead` `[o, p]` -> `[o]`). */
+export const CURRENT_KEYBIND_REVISION = 4;
 
 function createInitialCommandBindings(presetId: KeybindPresetId = 'modern'): Record<string, KeyChord[]> {
   return buildDefaultCommandBindings(presetId);
@@ -193,7 +200,11 @@ export function migrateSettingsPayload(
 ): PlayerSettings {
   const presetId: KeybindPresetId =
     raw['keybindPreset'] === 'classic_vi' ? 'classic_vi' : (defaults.keybindPreset ?? 'modern');
-  const baseV2 = defaults.commandBindings ?? createInitialCommandBindings(presetId);
+  const defaultPresetId: KeybindPresetId = defaults.keybindPreset ?? 'modern';
+  const baseV2 =
+    presetId === defaultPresetId && defaults.commandBindings
+      ? defaults.commandBindings
+      : createInitialCommandBindings(presetId);
 
   let commandBindings: Record<string, KeyChord[]>;
   if (
@@ -211,7 +222,7 @@ export function migrateSettingsPayload(
     }
     const rawRev = typeof raw['keybindRevision'] === 'number' ? raw['keybindRevision'] : 0;
     if (rawRev < CURRENT_KEYBIND_REVISION) {
-      commandBindings = upgradePrePhase50CommandBindings(commandBindings, presetId);
+      commandBindings = upgradeCommandBindingsForRevision(commandBindings, rawRev, presetId);
     }
   } else if (raw['keybinds'] && typeof raw['keybinds'] === 'object') {
     commandBindings = migrateV1KeybindsToV2(
@@ -441,6 +452,24 @@ export function clearCommandSlot(commandId: string, slotIndex: number): void {
   }
   currentMap[commandId] = existing;
   updateSettings({ commandBindings: currentMap });
+}
+
+/**
+ * Removes all KeyChord bindings (including 3rd/overflow slots) from `commandId` in one state update.
+ */
+export function clearCommandBindings(commandId: string): void {
+  const currentMap: Record<string, KeyChord[]> = { ...getCommandBindings() } as Record<string, KeyChord[]>;
+  currentMap[commandId] = [];
+  updateSettings({ commandBindings: currentMap });
+}
+
+/**
+ * Returns the formatted primary active keybinding label for `commandId` (or `fallback` when unbound).
+ */
+export function formatPrimaryCommandBinding(commandId: string, fallback: string): string {
+  const chords = getBindingsForCommand(commandId);
+  const first = chords[0];
+  return first !== undefined ? formatKeyChord(first) : fallback;
 }
 
 /**

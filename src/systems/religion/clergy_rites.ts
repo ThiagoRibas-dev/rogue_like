@@ -12,7 +12,7 @@ import {
   DEITY_FAVOR_DISFAVORED_THRESHOLD,
   DEITY_FAVOR_FAVORED_THRESHOLD
 } from '../../constants/social.constants.ts';
-import { addComponent, getComponent } from '../../core/ecs/ecs_core.ts';
+import { addComponent, getComponent, isPlayerEntity } from '../../core/ecs/ecs_core.ts';
 import { resolveEntityDisplayName } from '../../core/ecs/ecs_display.ts';
 import { getActiveRuleset } from '../../rulesets/registry.ts';
 import {
@@ -25,6 +25,7 @@ import {
 } from '../../types/components.types.ts';
 import type { EntityId, GameState } from '../../types/game-state.types.ts';
 import { atoneInvariantTrack, getActorInvariantTracks } from '../invariant_track.system.ts';
+import { reportActorActionBlocked } from '../feedback.system.ts';
 import { addMessage, MessageLogCategory } from '../message.system.ts';
 import { evaluateWitnessedDeed } from '../reputation.system.ts';
 import { evaluateDeityRelationPolarity } from '../social/tag_affinity.ts';
@@ -188,8 +189,20 @@ export function performClergyAtonementRite(
     const msg =
       eligibility.reason ??
       '"Only an ordained priest of your faith or an allied temple may administer the Rite of Atonement."';
+    const feedbackActorId = isPlayerEntity(state, penitentEntityId)
+      ? penitentEntityId
+      : isPlayerEntity(state, clergyEntityId)
+        ? clergyEntityId
+        : undefined;
     return {
-      state: addMessage(state, msg, MessageLogCategory.System),
+      state:
+        feedbackActorId !== undefined
+          ? reportActorActionBlocked(state, feedbackActorId, {
+              headText: 'Rite Refused',
+              logMessage: msg,
+              logCategory: MessageLogCategory.System
+            })
+          : addMessage(state, msg, MessageLogCategory.System),
       success: false,
       restoredTrackIds: [],
       message: msg
@@ -248,8 +261,20 @@ export function performClergyAtonementRite(
     const msg = stillViolated
       ? `"The rite cannot restore your ${stillViolated.label} while its condition remains broken (${stillViolated.violationReason ?? 'unresolved breach'})."`
       : '"Your soul bears no penance or broken vow requiring absolution."';
+    const feedbackActorId = isPlayerEntity(nextState, penitentEntityId)
+      ? penitentEntityId
+      : isPlayerEntity(nextState, clergyEntityId)
+        ? clergyEntityId
+        : undefined;
     return {
-      state: addMessage(nextState, msg, MessageLogCategory.System),
+      state:
+        feedbackActorId !== undefined
+          ? reportActorActionBlocked(nextState, feedbackActorId, {
+              headText: stillViolated ? 'Vow Broken' : 'No Penance',
+              logMessage: msg,
+              logCategory: MessageLogCategory.System
+            })
+          : addMessage(nextState, msg, MessageLogCategory.System),
       success: false,
       restoredTrackIds: [],
       message: msg

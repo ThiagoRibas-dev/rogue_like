@@ -307,3 +307,6 @@ Engine changes compile check:
 ```bash
 bun x tsc --noEmit
 ```
+
+> **Newer Campaign Systems (Milestones 222–224):** For `law_profiles.json` (`contrabandItemTags`, `inspect_contraband`), merged `deity_registry.ts` pantheons, `macroWorld.authoredSites` / `civilizedFactionIds`, `end_conditions.json`, `ambitions.json`, and normalized `keybinds.json`, see [`MODDING.md`](./MODDING.md) §4.2.5 and [`CREATOR_GUIDE.md`](./CREATOR_GUIDE.md).
+

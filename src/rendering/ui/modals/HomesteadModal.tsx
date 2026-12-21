@@ -13,6 +13,7 @@ import { getComponent, getPlayerEntityId } from '../../../core/ecs/ecs_core.ts';
 import { resolveEntityDisplayName } from '../../../core/ecs/ecs_display.ts';
 import { queuePlayerIntent, setGameState } from '../../../core/game-loop.ts';
 import { PresentationDomain } from '../../../core/presentation_queue.ts';
+import { getDebugModeEnabled } from '../../../core/settings.ts';
 import {
   removeCompanionGambitRule,
   resolveActorCommandAuthorityProfile,
@@ -64,13 +65,29 @@ import {
   type ScheduleComponent
 } from '../../../types/components.types.ts';
 import { type EntityId, type GameState, UIMode } from '../../../types/game-state.types.ts';
+import {
+  formatDiegeticBedQuality,
+  formatDiegeticCropStatus,
+  formatDiegeticFameTier,
+  formatDiegeticForageLevel,
+  formatDiegeticLoyalty
+} from '../../diegetic_descriptors.ts';
 import { getActiveCartridgeUI } from '../cartridge_ui_registry.ts';
 import { uiStore, useUiSelector } from '../core/ui_store.ts';
 import { Button } from '../primitives/Button.tsx';
 import { Badge } from '../primitives/DataDisplay.tsx';
 import { ModalShell } from '../primitives/ModalShell.tsx';
+import { type TabItem, Tabs } from '../primitives/Tabs.tsx';
 
 type HomesteadTabId = 'residents' | 'policies' | 'agriculture' | 'leadership' | 'legacy';
+
+const HOMESTEAD_TABS: ReadonlyArray<TabItem> = [
+  { id: 'residents', label: 'Residents & Gambits' },
+  { id: 'policies', label: 'Policies & Treasury' },
+  { id: 'agriculture', label: 'Crops & Pastures' },
+  { id: 'leadership', label: 'Leadership & Authority' },
+  { id: 'legacy', label: 'Legacy & Ambitions' }
+];
 
 const STANCE_OPTIONS: ReadonlyArray<CompanionStance> = ['aggressive', 'defensive', 'passive', 'hold'];
 const GAMBIT_CONDITIONS = Object.keys(GAMBIT_CONDITION_LABELS) as ReadonlyArray<GambitConditionId>;
@@ -83,6 +100,7 @@ const GAMBIT_THRESHOLD_CONDITIONS: ReadonlySet<GambitConditionId> = new Set([
 ]);
 const MIN_JOB_PRIORITY_RANK = 0;
 const MAX_JOB_PRIORITY_RANK = 9;
+const FERTILITY_STRAINED_GROWTH_THRESHOLD = 0.7;
 
 function commitHomesteadState(nextState: GameState): void {
   setGameState(nextState);
@@ -93,7 +111,7 @@ function commitHomesteadState(nextState: GameState): void {
   );
 }
 
-function renderResidentsTab(state: GameState, playerId: EntityId): JSX.Element {
+function renderResidentsTab(state: GameState, playerId: EntityId, debugMode: boolean): JSX.Element {
   const residents = collectAreaSettlementResidents(state, state.currentAreaId);
   const settlement = resolveAreaSettlement(state, state.currentAreaId);
   const roleDefs = Object.values(resolveSettlementRoles(state));
@@ -142,7 +160,11 @@ function renderResidentsTab(state: GameState, playerId: EntityId): JSX.Element {
                 <Badge tone="neutral">{`Schedule: ${COMMAND_GRANULARITY_TIER_LABELS[auth.domains.schedule]}`}</Badge>
               </div>
             </div>
-            <div className="ui-dnd-card__sub">{`${auth.reason} • Loyalty ${auth.loyalty} • INT ${auth.intScore} • Bed Mult x${bedMult.toFixed(2)}`}</div>
+            <div className="ui-dnd-card__sub">
+              {debugMode
+                ? `${auth.reason} • ${formatDiegeticLoyalty(auth.loyalty, true)} • INT ${auth.intScore} • Bedding: ${formatDiegeticBedQuality(bedMult, true)}`
+                : `${auth.reason} • ${formatDiegeticLoyalty(auth.loyalty, false)} • Bedding: ${formatDiegeticBedQuality(bedMult, false)}`}
+            </div>
 
             <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginTop: '6px' }}>
               <label style={{ fontSize: '12px' }}>
@@ -221,7 +243,7 @@ function renderResidentsTab(state: GameState, playerId: EntityId): JSX.Element {
                   <option value="">Unclaimed</option>
                   {beds.map((bed) => (
                     <option key={bed.entityId} value={String(bed.entityId)}>
-                      {`${bed.name} (x${bed.quality.toFixed(2)})`}
+                      {`${bed.name} (${formatDiegeticBedQuality(bed.quality, debugMode)})`}
                     </option>
                   ))}
                 </select>
@@ -456,7 +478,7 @@ function collectConsecratablePlayerItems(
   return results;
 }
 
-function renderLegacyAndAmbitionsTab(state: GameState, playerId: EntityId): JSX.Element {
+function renderLegacyAndAmbitionsTab(state: GameState, playerId: EntityId, debugMode: boolean): JSX.Element {
   const actorAmb = getActorAmbitions(state, playerId);
   const availableAmbitions = listAvailableAmbitionsForActor(state, playerId);
   const activeAmbitions = actorAmb.activeAmbitionIds
@@ -573,7 +595,7 @@ function renderLegacyAndAmbitionsTab(state: GameState, playerId: EntityId): JSX.
               <strong>{item.itemName}</strong>
               <div style={{ display: 'flex', gap: '4px' }}>
                 <Badge tone="info">{`Gen ${item.generationCount}`}</Badge>
-                <Badge tone="neutral">{`Fame ${item.fameScore}`}</Badge>
+                <Badge tone="neutral">{formatDiegeticFameTier(item.fameScore, debugMode)}</Badge>
                 <Badge tone="success">{item.activeTierLabel}</Badge>
               </div>
             </div>
@@ -666,15 +688,18 @@ function renderLegacyAndAmbitionsTab(state: GameState, playerId: EntityId): JSX.
 }
 
 /**
- * Tier 1 Console Homestead Resident, Policy, Agriculture & Command Authority Board modal (`O` / `P`).
+ * Tier 1 Console Homestead Resident, Policy, Agriculture & Command Authority Board modal (`O`).
  */
 export function HomesteadModal(): JSX.Element | null {
   const state = useUiSelector((s) => s.gameState);
   const modalsVer = useUiSelector((s) => s.domainVersions[PresentationDomain.Modals]);
+  const settingsVersion = useUiSelector((s) => s.settingsVersion);
   const [activeTab, setActiveTab] = useState<HomesteadTabId>('residents');
   void modalsVer;
+  void settingsVersion;
 
   if (!state || state.uiMode !== UIMode.Homestead) return null;
+  const debugMode = getDebugModeEnabled();
   const playerId = getPlayerEntityId(state);
   if (playerId === undefined) return null;
 
@@ -693,7 +718,11 @@ export function HomesteadModal(): JSX.Element | null {
       title={
         settlement ? `Homestead Board — ${settlement.name} (Rank ${settlement.rank})` : 'Homestead & Command Board'
       }
-      subtitle={`Territory Fertility: ${fertility.totalUsed} / ${fertility.totalCap} (Growth x${fertility.growthPenaltyMultiplier})`}
+      subtitle={
+        debugMode
+          ? `Territory Fertility: ${fertility.totalUsed} / ${fertility.totalCap} (Growth x${fertility.growthPenaltyMultiplier})`
+          : `Territory Fertility: ${fertility.totalUsed} / ${fertility.totalCap} (${fertility.growthPenaltyMultiplier >= 1 ? 'Rich Soil' : fertility.growthPenaltyMultiplier >= FERTILITY_STRAINED_GROWTH_THRESHOLD ? 'Strained Soil' : 'Overfarmed Soil'})`
+      }
       size="lg"
       onClose={handleClose}
       footer={
@@ -702,45 +731,16 @@ export function HomesteadModal(): JSX.Element | null {
         </Button>
       }
     >
-      <div style={{ display: 'flex', gap: '6px', marginBottom: '12px', flexWrap: 'wrap' }}>
-        <Button
-          size="sm"
-          variant={activeTab === 'residents' ? 'primary' : 'secondary'}
-          onClick={(): void => setActiveTab('residents')}
-        >
-          Residents &amp; Gambits
-        </Button>
-        <Button
-          size="sm"
-          variant={activeTab === 'policies' ? 'primary' : 'secondary'}
-          onClick={(): void => setActiveTab('policies')}
-        >
-          Policies &amp; Treasury
-        </Button>
-        <Button
-          size="sm"
-          variant={activeTab === 'agriculture' ? 'primary' : 'secondary'}
-          onClick={(): void => setActiveTab('agriculture')}
-        >
-          Crops &amp; Pastures
-        </Button>
-        <Button
-          size="sm"
-          variant={activeTab === 'leadership' ? 'primary' : 'secondary'}
-          onClick={(): void => setActiveTab('leadership')}
-        >
-          Leadership &amp; Authority
-        </Button>
-        <Button
-          size="sm"
-          variant={activeTab === 'legacy' ? 'primary' : 'secondary'}
-          onClick={(): void => setActiveTab('legacy')}
-        >
-          Legacy &amp; Ambitions
-        </Button>
+      <div style={{ marginBottom: '12px' }}>
+        <Tabs
+          tabs={HOMESTEAD_TABS}
+          activeTabId={activeTab}
+          ariaLabel="Homestead Board Sections"
+          onSelectTab={(tabId): void => setActiveTab(tabId as HomesteadTabId)}
+        />
       </div>
 
-      {activeTab === 'residents' ? renderResidentsTab(state, playerId) : null}
+      {activeTab === 'residents' ? renderResidentsTab(state, playerId, debugMode) : null}
 
       {activeTab === 'policies' ? (
         <div className="ui-card-stack">
@@ -788,7 +788,7 @@ export function HomesteadModal(): JSX.Element | null {
             <strong>{`Active Crop Plots (${plots.length})`}</strong>
             {plots.map((plot) => (
               <div key={plot.plotKey} className="ui-dnd-card__sub">
-                {`(${plot.x},${plot.y}) ${plot.cropId ? (crops[plot.cropId]?.name ?? plot.cropId) : 'Fallow'} • Growth ${Math.round(plot.growthProgress * 100)}% • Moisture ${Math.round(plot.moisture * 100)}% • Strain x${plot.strainQuality.toFixed(2)}${plot.isMature ? ' [MATURE]' : ''}`}
+                {`${plot.cropId ? (crops[plot.cropId]?.name ?? plot.cropId) : 'Fallow'} • ${formatDiegeticCropStatus(plot.growthProgress, plot.moisture, plot.strainQuality, plot.isMature, debugMode)}${debugMode ? ` @ (${plot.x},${plot.y})` : ''}`}
               </div>
             ))}
           </div>
@@ -796,7 +796,7 @@ export function HomesteadModal(): JSX.Element | null {
             <strong>{`Pasture Zones (${pastures.length})`}</strong>
             {pastures.map((pas) => (
               <div key={pas.id} className="ui-dnd-card__sub">
-                {`${pas.name} • Livestock: ${pas.assignedEntityIds.length} / ${pas.carryingCapacity} • Forage: ${Math.round(pas.forageLevel)}%`}
+                {`${pas.name} • Livestock: ${pas.assignedEntityIds.length} / ${pas.carryingCapacity} • Forage: ${formatDiegeticForageLevel(pas.forageLevel, debugMode)}`}
               </div>
             ))}
           </div>
@@ -819,7 +819,7 @@ export function HomesteadModal(): JSX.Element | null {
         </div>
       ) : null}
 
-      {activeTab === 'legacy' ? renderLegacyAndAmbitionsTab(state, playerId) : null}
+      {activeTab === 'legacy' ? renderLegacyAndAmbitionsTab(state, playerId, debugMode) : null}
     </ModalShell>
   );
 }

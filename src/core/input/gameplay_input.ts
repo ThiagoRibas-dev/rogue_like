@@ -11,7 +11,8 @@ import {
   createMoveTargetAction,
   createToggleTargetingAction
 } from '../../actions/targeting.actions.ts';
-import { addMessage, MessageLogCategory } from '../../systems/message.system.ts';
+import { reportActorActionBlocked } from '../../systems/feedback.system.ts';
+import { MessageLogCategory } from '../../systems/message.system.ts';
 import {
   getValidVerbsForTarget,
   getVerbOptionsForTarget,
@@ -52,10 +53,15 @@ function handleSmartInteraction(
   const validVerbs = getValidVerbsForTarget(state, playerEntityId, target, toolEntityId);
 
   if (validVerbs.length === 0) {
-    const message = hasOutOfReachVerbsForTarget(state, playerEntityId, target, toolEntityId)
-      ? 'That is out of reach.'
-      : 'Nothing interesting to interact with there.';
-    setGameState(addMessage(state, message, MessageLogCategory.System));
+    const outOfReach = hasOutOfReachVerbsForTarget(state, playerEntityId, target, toolEntityId);
+    const message = outOfReach ? 'That is out of reach.' : 'Nothing interesting to interact with there.';
+    setGameState(
+      reportActorActionBlocked(state, playerEntityId, {
+        headText: outOfReach ? 'Out of Reach' : 'Nothing Here',
+        logMessage: message,
+        logCategory: MessageLogCategory.System
+      })
+    );
     return;
   }
 
@@ -70,13 +76,14 @@ function handleSmartInteraction(
   }
 
   const verbOptions = getVerbOptionsForTarget(nextBaseState, playerEntityId, target, toolEntityId);
+  const orderedAvailableVerbs = verbOptions.filter((opt) => opt.valid).map((opt) => opt.verb);
   setGameState({
     ...nextBaseState,
     uiMode: UIMode.VerbMenu,
     verbMenu:
       toolEntityId !== undefined
-        ? { target, toolEntityId, availableVerbs: validVerbs, verbOptions }
-        : { target, availableVerbs: validVerbs, verbOptions }
+        ? { target, toolEntityId, availableVerbs: orderedAvailableVerbs, verbOptions }
+        : { target, availableVerbs: orderedAvailableVerbs, verbOptions }
   });
 }
 

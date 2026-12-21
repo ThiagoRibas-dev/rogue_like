@@ -7,11 +7,13 @@ import {
 import { getComponent, getPlayerEntityId } from '../../../core/ecs/ecs_core.ts';
 import { queuePlayerIntent } from '../../../core/game-loop.ts';
 import { PresentationDomain } from '../../../core/presentation_queue.ts';
+import { getDebugModeEnabled } from '../../../core/settings.ts';
 import { ComponentType, type MemoryComponent } from '../../../types/components.types.ts';
 import { UIMode } from '../../../types/game-state.types.ts';
+import { formatDiegeticFactionStanding } from '../../diegetic_descriptors.ts';
 import { useUiSelector } from '../core/ui_store.ts';
 import { Button } from '../primitives/Button.tsx';
-import { Badge, type BadgeTone } from '../primitives/DataDisplay.tsx';
+import { Badge } from '../primitives/DataDisplay.tsx';
 import { ModalShell } from '../primitives/ModalShell.tsx';
 
 /**
@@ -20,11 +22,15 @@ import { ModalShell } from '../primitives/ModalShell.tsx';
 export function FactionsModal(): JSX.Element | null {
   const state = useUiSelector((s) => s.gameState);
   const modalsVer = useUiSelector((s) => s.domainVersions[PresentationDomain.Modals]);
+  const settingsVersion = useUiSelector((s) => s.settingsVersion);
   void modalsVer;
+  void settingsVersion;
 
   if (!state || state.uiMode !== UIMode.Factions) {
     return null;
   }
+
+  const debugMode = getDebugModeEnabled();
 
   const playerId = getPlayerEntityId(state);
   if (playerId === undefined) return null;
@@ -59,27 +65,12 @@ export function FactionsModal(): JSX.Element | null {
           factionIds.map((factionId) => {
             const standing = memory?.factionStandings[factionId] ?? 0;
             const factionDef = state.campaign.factions[factionId];
-
-            let tone: BadgeTone = 'neutral';
-            let relationText = 'Neutral';
-            if (standing >= friendlyThreshold) {
-              tone = 'success';
-              relationText = 'Friendly';
-            } else if (standing <= hostileThreshold) {
-              tone = 'danger';
-              relationText = 'Hostile';
-            } else if (standing < 0) {
-              tone = 'warning';
-              relationText = 'Unfriendly';
-            } else if (standing > 0) {
-              tone = 'info';
-              relationText = 'Amicable';
-            }
+            const display = formatDiegeticFactionStanding(standing, friendlyThreshold, hostileThreshold, debugMode);
 
             return (
               <div key={factionId} className="ui-faction-row">
                 <strong>{factionDef?.name ?? factionId}</strong>
-                <Badge tone={tone}>{`${relationText} (${standing})`}</Badge>
+                <Badge tone={display.tone}>{display.label}</Badge>
               </div>
             );
           })

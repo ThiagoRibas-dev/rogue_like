@@ -12,7 +12,7 @@ import {
 } from '../constants/command_authority.constants.ts';
 import { CanonicalMoodTier, RelationshipAxisKey } from '../constants/personality.constants.ts';
 import type { Verb } from '../constants/verbs.constants.ts';
-import { addComponent, getComponent } from '../core/ecs/ecs_core.ts';
+import { addComponent, getComponent, isPlayerEntity } from '../core/ecs/ecs_core.ts';
 import { getActiveRuleset } from '../rulesets/registry.ts';
 import type { CampaignData } from '../types/campaign.types.ts';
 import type { CommandAuthorityDomainDefinition, GambitVocabularyRegistry } from '../types/campaign/vocabularies.ts';
@@ -47,9 +47,26 @@ import { GameEventType, type ApplyResolvedEvent, type GameEvent } from '../types
 import type { EntityId, GameState } from '../types/game-state.types.ts';
 import type { ApplyIntent, ApplyIntentTarget } from '../types/intents/interaction.intents.ts';
 import { isHostile } from '../utils/faction.ts';
+import { reportActorActionBlocked } from './feedback.system.ts';
 import { addMessage, MessageLogCategory } from './message.system.ts';
 import { classifyMoodTier } from './psychology/thoughts.system.ts';
 import { getDirectedSocialEdge } from './social/social_graph.system.ts';
+
+function reportCompanionBlocked(
+  state: GameState,
+  controllerId: EntityId,
+  headText: string,
+  logMessage: string
+): GameState {
+  if (isPlayerEntity(state, controllerId)) {
+    return reportActorActionBlocked(state, controllerId, {
+      headText,
+      logMessage,
+      logCategory: MessageLogCategory.System
+    });
+  }
+  return addMessage(state, logMessage, MessageLogCategory.System);
+}
 
 /** Synthetic dialogue tree ID used to present tactical companion command options. */
 export const COMPANION_ORDERS_DIALOGUE_ID = '__companion_orders__';
@@ -894,7 +911,12 @@ export function setCompanionStance(state: GameState, companionId: EntityId, stan
   const authority = resolveActorCommandAuthorityProfile(state, link.controllerEntityId, companionId);
 
   if (authority.domains.battle === 'none') {
-    return addMessage(state, `${companionName} refuses your order (${authority.reason})`, MessageLogCategory.System);
+    return reportCompanionBlocked(
+      state,
+      link.controllerEntityId,
+      'Order Refused',
+      `${companionName} refuses your order (${authority.reason})`
+    );
   }
 
   // SRD Down (DC 15) trick check: an INT 1-2 animal in combat without 'down' refuses to back down to passive!
@@ -906,10 +928,11 @@ export function setCompanionStance(state: GameState, companionId: EntityId, stan
       link.commandTargetId !== undefined ||
       hasNearbyHostileForCompanion(state, companionId))
   ) {
-    return addMessage(
+    return reportCompanionBlocked(
       state,
-      `${companionName} does not know the 'Down' trick and refuses to break off from combat unless Pushed (Handle Animal DC 25)!`,
-      MessageLogCategory.System
+      link.controllerEntityId,
+      'Needs Down Trick',
+      `${companionName} does not know the 'Down' trick and refuses to break off from combat unless Pushed (Handle Animal DC 25)!`
     );
   }
 
@@ -917,10 +940,11 @@ export function setCompanionStance(state: GameState, companionId: EntityId, stan
     const hint = authority.requiresTricks
       ? 'Train the matching Handle Animal trick or Push the animal (DC 25).'
       : `Requires higher Battle command authority (current: ${COMMAND_GRANULARITY_TIER_LABELS[authority.domains.battle]}).`;
-    return addMessage(
+    return reportCompanionBlocked(
       state,
-      `${companionName} cannot assume ${STANCE_LABELS[stance]} stance. ${hint}`,
-      MessageLogCategory.System
+      link.controllerEntityId,
+      'Stance Locked',
+      `${companionName} cannot assume ${STANCE_LABELS[stance]} stance. ${hint}`
     );
   }
 
@@ -955,7 +979,12 @@ export function assignCompanionCommandTarget(
 ): { readonly state: GameState; readonly success: boolean } {
   if (!state.entities.includes(targetEnemyId) || !isHostile(state, controllerId, targetEnemyId)) {
     return {
-      state: addMessage(state, 'There is no hostile target there for your companions.', MessageLogCategory.System),
+      state: reportCompanionBlocked(
+        state,
+        controllerId,
+        'No Hostile',
+        'There is no hostile target there for your companions.'
+      ),
       success: false
     };
   }
@@ -969,7 +998,7 @@ export function assignCompanionCommandTarget(
 
   if (candidateIds.length === 0) {
     return {
-      state: addMessage(state, 'You have no active companions to command.', MessageLogCategory.System),
+      state: reportCompanionBlocked(state, controllerId, 'No Companions', 'You have no active companions to command.'),
       success: false
     };
   }
@@ -992,16 +1021,17 @@ export function assignCompanionCommandTarget(
         const reason = authority.requiresTricks
           ? `${compName} does not know the 'Attack' or 'Seek' trick required to focus a designated target (Train trick or Push Animal DC 25).`
           : `${compName} requires Tactical Directive authority (or trained Attack trick) to focus specific targets.`;
-        nextState = addMessage(nextState, reason, MessageLogCategory.System);
+        nextState = reportCompanionBlocked(nextState, controllerId, 'Order Refused', reason);
       }
       continue;
     }
 
     if (targetIsUnnatural && authority.requiresTricks && !authority.canAttackUnnaturalCreatures) {
-      nextState = addMessage(
+      nextState = reportCompanionBlocked(
         nextState,
-        `${compName} recoils from the unnatural creature (${targetName})! Requires 'Attack All Creatures' (2 trick slots) or Push Animal (Handle Animal DC 25).`,
-        MessageLogCategory.System
+        controllerId,
+        'Beast Recoils',
+        `${compName} recoils from the unnatural creature (${targetName})! Requires 'Attack All Creatures' (2 trick slots) or Push Animal (Handle Animal DC 25).`
       );
       continue;
     }
@@ -1050,10 +1080,11 @@ export function setCompanionGambits(
   const compName = resolveCompanionOrTargetName(state, companionId);
   if (!authority.canEditGambits) {
     return {
-      state: addMessage(
+      state: reportCompanionBlocked(
         state,
-        `${compName} cannot execute Custom-GX Tactical Gambits (requires Tactical Directive battle authority, current: ${COMMAND_GRANULARITY_TIER_LABELS[authority.domains.battle]}).`,
-        MessageLogCategory.System
+        leaderId,
+        'Gambits Locked',
+        `${compName} cannot execute Custom-GX Tactical Gambits (requires Tactical Directive battle authority, current: ${COMMAND_GRANULARITY_TIER_LABELS[authority.domains.battle]}).`
       ),
       success: false
     };
@@ -1063,13 +1094,13 @@ export function setCompanionGambits(
   for (const rule of gambits) {
     if (!vocab.conditions[rule.when]) {
       return {
-        state: addMessage(state, `Unknown Gambit condition "${rule.when}".`, MessageLogCategory.System),
+        state: reportCompanionBlocked(state, leaderId, 'Invalid Gambit', `Unknown Gambit condition "${rule.when}".`),
         success: false
       };
     }
     if (!vocab.actions[rule.then]) {
       return {
-        state: addMessage(state, `Unknown Gambit action "${rule.then}".`, MessageLogCategory.System),
+        state: reportCompanionBlocked(state, leaderId, 'Invalid Gambit', `Unknown Gambit action "${rule.then}".`),
         success: false
       };
     }
@@ -1320,7 +1351,7 @@ export function processCompanionVerbIntent(
 
   if (intent.target.type !== 'entity') {
     return {
-      state: addMessage(state, 'Select a companion or enemy target.', MessageLogCategory.System),
+      state: reportCompanionBlocked(state, intent.entityId, 'Invalid Target', 'Select a companion or enemy target.'),
       success: false
     };
   }
@@ -1350,14 +1381,24 @@ export function processCompanionVerbIntent(
       };
     }
     return {
-      state: addMessage(state, 'Cannot order companions to attack that target.', MessageLogCategory.System),
+      state: reportCompanionBlocked(
+        state,
+        intent.entityId,
+        'Invalid Target',
+        'Cannot order companions to attack that target.'
+      ),
       success: false
     };
   }
 
   if (!isPlayerControlledCompanion(state, intent.entityId, targetId)) {
     return {
-      state: addMessage(state, 'You can only issue stance orders to your companions.', MessageLogCategory.System),
+      state: reportCompanionBlocked(
+        state,
+        intent.entityId,
+        'Not Companion',
+        'You can only issue stance orders to your companions.'
+      ),
       success: false
     };
   }

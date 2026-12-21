@@ -8,7 +8,7 @@
 - **Ruleset**: `classic`
 - **Starting Area**: `safe_hub` (Camp)
 - **Total Areas**: **8** (4 Static, 4 Procedural)
-- **3D Voxel Atlas (Seed 1337)**: **11057** voxels, **30** beacons, **14** portal splines (Z -9..4)
+- **3D Voxel Atlas (Seed 1337)**: **11107** voxels, **30** beacons, **14** portal splines (Z -9..4)
 - **Description**: The base roguelike experience. Descend the dungeon and survive.
 
 ### Visual Topology Map (Mermaid)
@@ -21,7 +21,7 @@ graph TD
     classDef boss fill:#4a1515,stroke:#e74c3c,stroke-width:2px,color:#fff;
     classDef vault fill:#2d1b4e,stroke:#9b59b6,stroke-width:2px,color:#fff;
 
-    safe_hub["🛡️ Camp [START]<br><i>Danger: 0 | indoors | Static (21×11)</i><br>Entities: Barkeeper, Scout, Merchant, Scholar"]:::safe
+    safe_hub["🛡️ Camp [START]<br><i>Danger: 0 | indoors | Static (21×11)</i><br>Entities: Barkeeper, Scout, Merchant, Scholar…"]:::safe
     dungeon_1["⚔️ The Upper Dungeons<br><i>Danger: 1 | CR: 15 | underground | Digger</i>"]:::dungeon
     dungeon_2["⚔️ The Deep Caverns<br><i>Danger: 2 | CR: 50 | underground | Cellular</i><br>Sub-biomes: spider_nest 30%, orc_camp 30%, corrupted 20%, flooded 20%"]:::dungeon
     bandit_stronghold["👑 Bandit Stronghold<br><i>Danger: 3 | underground | Static (20×11)</i><br>Entities: Bandit King, Wooden Chest, Bandit ×2"]:::boss
@@ -43,7 +43,7 @@ graph TD
 
 ```text
 ★ [START] 🛡️ Camp (safe_hub) — D:0 | indoors | Static (21×11)
-    • Entities: Barkeeper, Scout, Merchant, Scholar
+    • Entities: Barkeeper, Scout, Merchant, Scholar, Homestead Hearthstone, Civic Notice Board, Fine Oak Canopy Bed, Dairy Cow, Homestead Farmer, Wooden Chest
 ├── [DOWN] ⚔️ The Upper Dungeons (dungeon_1) — D:1, CR:15 | underground | Digger
 │   ├── [UP] ↺ Camp (safe_hub)
 │   └── [DOWN] ⚔️ The Deep Caverns (dungeon_2) — D:2, CR:50 | underground | Cellular
@@ -70,7 +70,7 @@ graph TD
 - **Ruleset**: `dnd35e`
 - **Starting Area**: `safe_hub` (Outfitter Sanctuary Hub)
 - **Total Areas**: **6** (3 Static, 3 Procedural)
-- **3D Voxel Atlas (Seed 1337)**: **7462** voxels, **16** beacons, **10** portal splines (Z -9..3)
+- **3D Voxel Atlas (Seed 1337)**: **7510** voxels, **16** beacons, **10** portal splines (Z -9..3)
 - **Description**: Venture into an ancient reliquary governed by the Dungeons & Dragons 3.5e Open Gaming Ruleset—featuring 6 Ability Scores, 18-type bonus stacking, d20 vs AC, Damage Reduction, and Vancian magic.
 
 ### Visual Topology Map (Mermaid)
@@ -123,7 +123,7 @@ graph TD
 - **Ruleset**: `classic`
 - **Starting Area**: `megadungeon_hub` (Megadungeon Hub)
 - **Total Areas**: **32** (12 Static, 20 Procedural)
-- **3D Voxel Atlas (Seed 1337)**: **58787** voxels, **85** beacons, **64** portal splines (Z -30..0)
+- **3D Voxel Atlas (Seed 1337)**: **57429** voxels, **84** beacons, **64** portal splines (Z -30..0)
 - **Description**: A massive campaign merging content from NetHack and Incursion. Hundreds of monsters, items, and dungeon levels.
 
 ### Visual Topology Map (Mermaid)
@@ -285,8 +285,8 @@ graph TD
 
 - **Ruleset**: `dnd35e`
 - **Starting Area**: `shroudgarde_courtyard` (Shroudgarde Town Square)
-- **Total Areas**: **75** (0 Static, 75 Procedural)
-- **3D Voxel Atlas (Seed 1337)**: **172985** voxels, **229** beacons, **154** portal splines (Z -36..12)
+- **Total Areas**: **80** (0 Static, 80 Procedural)
+- **3D Voxel Atlas (Seed 1337)**: **182324** voxels, **244** beacons, **164** portal splines (Z -36..12)
 - **Description**: The definitive D&D 3.5e flagship campaign merging towns, wilderness roads, towers, shallow crypts, and deep subterranean vaults.
 
 ### Visual Topology Map (Mermaid)
@@ -300,8 +300,8 @@ graph TD
     classDef vault fill:#2d1b4e,stroke:#9b59b6,stroke-width:2px,color:#fff;
 
     shroudgarde_courtyard["🛡️ Shroudgarde Town Square [START]<br><i>Danger: 0 | CR: 10 | outdoors | Digger</i><br>Entities: Silas the Gem Trader, Elena the Chronicler"]:::safe
-    shroudgarde_gate["🛡️ Shroudgarde Southern Gate<br><i>Danger: 0 | CR: 15 | outdoors | Digger</i><br>Entities: Constable Derek"]:::safe
-    shroudgarde_inner_keep["⚔️ Shroudgarde Keep Bastion<br><i>Danger: 1 | CR: 25 | indoors | Digger</i><br>Entities: Aasimar Isabelle, Gold Dwarf Laurent"]:::dungeon
+    shroudgarde_gate["🛡️ Shroudgarde Southern Gate<br><i>Danger: 0 | CR: 15 | outdoors | Digger</i><br>Entities: Constable Derek, Civic Notice Board"]:::safe
+    shroudgarde_inner_keep["⚔️ Shroudgarde Keep Bastion<br><i>Danger: 1 | CR: 25 | indoors | Digger</i><br>Entities: Aasimar Isabelle, Gold Dwarf Laurent, Altar of Pelor"]:::dungeon
     golden_grain_inn["🛡️ Golden Grain Tavern<br><i>Danger: 0 | CR: 10 | indoors | Digger</i><br>Entities: Barkeep Bertram"]:::safe
     shroudgarde_inn_cellar["⚔️ Shroudgarde Inn Cellar<br><i>Danger: 2 | CR: 35 | underground | Digger</i>"]:::dungeon
     outer_crossroads["🌲 Borderlands Crossroads<br><i>Danger: 1 | CR: 25 | outdoors | Cellular</i>"]:::outdoor
@@ -374,6 +374,11 @@ graph TD
     incursion_lesser_vault_1["⚔️ Subterranean Vault: Adamantine Hoard<br><i>Danger: 8 | CR: 140 | underground | Digger</i>"]:::dungeon
     incursion_lesser_vault_2["⚔️ Subterranean Vault: Wyrm Cavern<br><i>Danger: 9 | CR: 160 | underground | Cellular</i><br>Entities: Pyroclast the Red Wyrm"]:::dungeon
     incursion_hellish_rift["⚔️ The Hellish Abyssal Rift<br><i>Danger: 10 | CR: 200 | underground | Cellular</i>"]:::dungeon
+    ironhearth_hold["🛡️ Ironhearth Hold<br><i>Danger: 0 | CR: 20 | underground | Digger</i><br>Entities: Thane Borin Ironhearth, Anvil-Altar of Moradin, Civic Notice Board"]:::safe
+    sylvanmere_enclave["🛡️ Sylvanmere Enclave<br><i>Danger: 0 | CR: 15 | outdoors | Cellular</i><br>Entities: Warden-Singer Sylvaris, Crescent Shrine of Corellon"]:::safe
+    hearthvale_homestead["🛡️ Hearthvale Homestead<br><i>Danger: 0 | CR: 10 | outdoors | Digger</i><br>Entities: Homestead Hearthstone, Civic Notice Board, Homestead Farmer, Rowan of Hearthvale…"]:::safe
+    saltwind_port["🛡️ Saltwind Port<br><i>Danger: 0 | CR: 20 | outdoors | Digger</i><br>Entities: Harbor Captain Mira, Customs Inspector Vance, Platinum Shrine of Bahamut, Civic Notice Board"]:::safe
+    saltwind_dockside["🌲 Saltwind Smuggler's Wharf<br><i>Danger: 1 | CR: 20 | outdoors | Digger</i><br>Entities: Kestrel the Wharf Fence"]:::outdoor
 
     shroudgarde_courtyard <-->|Edge| shroudgarde_gate
     shroudgarde_courtyard <-->|Edge| shroudgarde_inner_keep
@@ -388,7 +393,10 @@ graph TD
     outer_crossroads <-->|Edge| watchtower_f1
     forest_haunted <-->|Edge| ravine_chaos
     forest_haunted <-->|Edge| wizard_tower_f1
+    forest_haunted <-->|Edge| sylvanmere_enclave
     orlane_east <-->|Edge| marsh_mirrored
+    orlane_east <-->|Edge| hearthvale_homestead
+    orlane_east <-->|Edge| saltwind_port
     marsh_mirrored <-->|Stairs Down / Up| wet_caverns
     marsh_mirrored <-->|Edge| spire_level_air
     ravine_chaos <-->|Edge| cave_kobolds
@@ -398,6 +406,7 @@ graph TD
     cave_kobolds <-->|Edge| cave_scro
     cave_norkers <-->|Edge| cave_ogre
     watchtower_f1 <-->|Stairs Down / Up| watchtower_f2
+    watchtower_f1 <-->|Edge| ironhearth_hold
     watchtower_f2 <-->|Stairs Down / Up| watchtower_f3
     spire_level_air <-->|Stairs Down / Up| spire_level_earth
     spire_level_earth <-->|Stairs Down / Up| spire_level_fire
@@ -452,6 +461,7 @@ graph TD
     incursion_unholy_sepulchre <-->|Edge| incursion_lesser_vault_1
     incursion_lesser_vault_1 <-->|Edge| incursion_lesser_vault_2
     incursion_lesser_vault_2 <-->|down / edge| incursion_hellish_rift
+    saltwind_port <-->|Edge| saltwind_dockside
 ```
 
 ### ASCII Traversal & Elevation Tree
@@ -460,35 +470,44 @@ graph TD
 ★ [START] 🛡️ Shroudgarde Town Square (shroudgarde_courtyard) — D:0, CR:10 | outdoors | Digger
     • Entities: Silas the Gem Trader, Elena the Chronicler
 ├── [EDGE] 🛡️ Shroudgarde Southern Gate (shroudgarde_gate) — D:0, CR:15 | outdoors | Digger
-│       • Entities: Constable Derek
+│       • Entities: Constable Derek, Civic Notice Board
 │   ├── [EDGE] ↺ Shroudgarde Town Square (shroudgarde_courtyard)
 │   ├── [EDGE] 🌲 Eastern Village of Orlane (orlane_east) — D:1, CR:20 | outdoors | Digger
 │   │       • Entities: Wood Elf Luc
 │   │   ├── [EDGE] ↺ Shroudgarde Southern Gate (shroudgarde_gate)
-│   │   └── [EDGE] 🌲 The Mirrored Marsh (marsh_mirrored) — D:3, CR:50 | outdoors | Cellular
+│   │   ├── [EDGE] 🌲 The Mirrored Marsh (marsh_mirrored) — D:3, CR:50 | outdoors | Cellular
+│   │   │   ├── [EDGE] ↺ Eastern Village of Orlane (orlane_east)
+│   │   │   ├── [DOWN] ⚔️ Flooded Marsh Grotto (wet_caverns) — D:3, CR:45 | underground | Cellular
+│   │   │   │   ├── [UP] ↺ The Mirrored Marsh (marsh_mirrored)
+│   │   │   │   └── [EDGE] ⚔️ Ancient Temple of the Reptile God (reptile_temple) — D:4, CR:60 | underground | Digger
+│   │   │   │       ├── [EDGE] ↺ Flooded Marsh Grotto (wet_caverns)
+│   │   │   │       └── [EDGE] ⚔️ Water Temple: Upper Terrace (water_temple_upper) — D:4, CR:65 | underground | Cellular
+│   │   │   │           ├── [EDGE] ↺ Ancient Temple of the Reptile God (reptile_temple)
+│   │   │   │           └── [DOWN] ⚔️ Water Temple: Sunken Nave (water_temple_lower) — D:5, CR:75 | underground | Cellular
+│   │   │   │               ├── [UP] ↺ Water Temple: Upper Terrace (water_temple_upper)
+│   │   │   │               └── [EDGE] ⚔️ Water Temple: Core Reservoir (water_temple_core) — D:5, CR:85 | underground | Cellular
+│   │   │   │                   ├── [EDGE] ↺ Water Temple: Sunken Nave (water_temple_lower)
+│   │   │   │                   └── [DOWN] ⚔️ Water Temple: Drainage Valve Chamber (water_temple_valve_room) — D:6, CR:90 | underground | Digger
+│   │   │   │                       └── [UP] ↺ Water Temple: Core Reservoir (water_temple_core)
+│   │   │   └── [EDGE] ⚔️ Spire of Elements: Tier of Air (spire_level_air) — D:4, CR:60 | indoors | Cellular
+│   │   │       ├── [EDGE] ↺ The Mirrored Marsh (marsh_mirrored)
+│   │   │       └── [UP] ⚔️ Spire of Elements: Tier of Earth (spire_level_earth) — D:4, CR:65 | indoors | Cellular
+│   │   │           ├── [DOWN] ↺ Spire of Elements: Tier of Air (spire_level_air)
+│   │   │           └── [UP] ⚔️ Spire of Elements: Tier of Fire (spire_level_fire) — D:5, CR:75 | indoors | Digger
+│   │   │               ├── [DOWN] ↺ Spire of Elements: Tier of Earth (spire_level_earth)
+│   │   │               └── [UP] ⚔️ Spire of Elements: Tier of Water (spire_level_water) — D:5, CR:80 | indoors | Cellular
+│   │   │                   ├── [DOWN] ↺ Spire of Elements: Tier of Fire (spire_level_fire)
+│   │   │                   └── [UP] ⚔️ Spire Apex: Chamber of Elemental Gems (spire_gem_chamber) — D:6, CR:100 | indoors | Digger
+│   │   │                       └── [DOWN] ↺ Spire of Elements: Tier of Water (spire_level_water)
+│   │   ├── [EDGE] 🛡️ Hearthvale Homestead (hearthvale_homestead) — D:0, CR:10 | outdoors | Digger
+│   │   │       • Entities: Homestead Hearthstone, Civic Notice Board, Homestead Farmer, Rowan of Hearthvale, Dairy Cow, Meadow Sheep, Barn Hen
+│   │   │   └── [EDGE] ↺ Eastern Village of Orlane (orlane_east)
+│   │   └── [EDGE] 🛡️ Saltwind Port (saltwind_port) — D:0, CR:20 | outdoors | Digger
+│   │           • Entities: Harbor Captain Mira, Customs Inspector Vance, Platinum Shrine of Bahamut, Civic Notice Board
 │   │       ├── [EDGE] ↺ Eastern Village of Orlane (orlane_east)
-│   │       ├── [DOWN] ⚔️ Flooded Marsh Grotto (wet_caverns) — D:3, CR:45 | underground | Cellular
-│   │       │   ├── [UP] ↺ The Mirrored Marsh (marsh_mirrored)
-│   │       │   └── [EDGE] ⚔️ Ancient Temple of the Reptile God (reptile_temple) — D:4, CR:60 | underground | Digger
-│   │       │       ├── [EDGE] ↺ Flooded Marsh Grotto (wet_caverns)
-│   │       │       └── [EDGE] ⚔️ Water Temple: Upper Terrace (water_temple_upper) — D:4, CR:65 | underground | Cellular
-│   │       │           ├── [EDGE] ↺ Ancient Temple of the Reptile God (reptile_temple)
-│   │       │           └── [DOWN] ⚔️ Water Temple: Sunken Nave (water_temple_lower) — D:5, CR:75 | underground | Cellular
-│   │       │               ├── [UP] ↺ Water Temple: Upper Terrace (water_temple_upper)
-│   │       │               └── [EDGE] ⚔️ Water Temple: Core Reservoir (water_temple_core) — D:5, CR:85 | underground | Cellular
-│   │       │                   ├── [EDGE] ↺ Water Temple: Sunken Nave (water_temple_lower)
-│   │       │                   └── [DOWN] ⚔️ Water Temple: Drainage Valve Chamber (water_temple_valve_room) — D:6, CR:90 | underground | Digger
-│   │       │                       └── [UP] ↺ Water Temple: Core Reservoir (water_temple_core)
-│   │       └── [EDGE] ⚔️ Spire of Elements: Tier of Air (spire_level_air) — D:4, CR:60 | indoors | Cellular
-│   │           ├── [EDGE] ↺ The Mirrored Marsh (marsh_mirrored)
-│   │           └── [UP] ⚔️ Spire of Elements: Tier of Earth (spire_level_earth) — D:4, CR:65 | indoors | Cellular
-│   │               ├── [DOWN] ↺ Spire of Elements: Tier of Air (spire_level_air)
-│   │               └── [UP] ⚔️ Spire of Elements: Tier of Fire (spire_level_fire) — D:5, CR:75 | indoors | Digger
-│   │                   ├── [DOWN] ↺ Spire of Elements: Tier of Earth (spire_level_earth)
-│   │                   └── [UP] ⚔️ Spire of Elements: Tier of Water (spire_level_water) — D:5, CR:80 | indoors | Cellular
-│   │                       ├── [DOWN] ↺ Spire of Elements: Tier of Fire (spire_level_fire)
-│   │                       └── [UP] ⚔️ Spire Apex: Chamber of Elemental Gems (spire_gem_chamber) — D:6, CR:100 | indoors | Digger
-│   │                           └── [DOWN] ↺ Spire of Elements: Tier of Water (spire_level_water)
+│   │       └── [EDGE] 🌲 Saltwind Smuggler's Wharf (saltwind_dockside) — D:1, CR:20 | outdoors | Digger
+│   │               • Entities: Kestrel the Wharf Fence
+│   │           └── [EDGE] ↺ Saltwind Port (saltwind_port)
 │   └── [EDGE] 🌲 Borderlands Crossroads (outer_crossroads) — D:1, CR:25 | outdoors | Cellular
 │       ├── [EDGE] ↺ Shroudgarde Southern Gate (shroudgarde_gate)
 │       ├── [EDGE] ⚔️ Sunless Crypt Encampment (safe_hub) — D:1, CR:20 | underground | Digger
@@ -588,12 +607,15 @@ graph TD
 │       ├── [EDGE] ↺ Road to Nulb (road_to_nulb)
 │       └── [EDGE] ⚔️ High Watchtower: Ground Entry (watchtower_f1) — D:1, CR:25 | indoors | Digger
 │           ├── [EDGE] ↺ Borderlands Crossroads (outer_crossroads)
-│           └── [UP] ⚔️ High Watchtower: Guard Barracks (watchtower_f2) — D:2, CR:35 | indoors | Digger
-│               ├── [DOWN] ↺ High Watchtower: Ground Entry (watchtower_f1)
-│               └── [UP] 🌲 High Watchtower: Beacon Peak (watchtower_f3) — D:3, CR:45 | outdoors | Digger
-│                   └── [DOWN] ↺ High Watchtower: Guard Barracks (watchtower_f2)
+│           ├── [UP] ⚔️ High Watchtower: Guard Barracks (watchtower_f2) — D:2, CR:35 | indoors | Digger
+│           │   ├── [DOWN] ↺ High Watchtower: Ground Entry (watchtower_f1)
+│           │   └── [UP] 🌲 High Watchtower: Beacon Peak (watchtower_f3) — D:3, CR:45 | outdoors | Digger
+│           │       └── [DOWN] ↺ High Watchtower: Guard Barracks (watchtower_f2)
+│           └── [EDGE] 🛡️ Ironhearth Hold (ironhearth_hold) — D:0, CR:20 | underground | Digger
+│                   • Entities: Thane Borin Ironhearth, Anvil-Altar of Moradin, Civic Notice Board
+│               └── [EDGE] ↺ High Watchtower: Ground Entry (watchtower_f1)
 ├── [EDGE] ⚔️ Shroudgarde Keep Bastion (shroudgarde_inner_keep) — D:1, CR:25 | indoors | Digger
-│       • Entities: Aasimar Isabelle, Gold Dwarf Laurent
+│       • Entities: Aasimar Isabelle, Gold Dwarf Laurent, Altar of Pelor
 │   └── [EDGE] ↺ Shroudgarde Town Square (shroudgarde_courtyard)
 ├── [EDGE] 🛡️ Golden Grain Tavern (golden_grain_inn) — D:0, CR:10 | indoors | Digger
 │       • Entities: Barkeep Bertram
@@ -614,15 +636,18 @@ graph TD
     │   │       └── [EDGE] ↺ Cavern of the Norkers (cave_norkers)
     │   └── [EDGE] ⚔️ Lair of the Bugbears (cave_bugbears) — D:3, CR:45 | underground | Digger
     │       └── [EDGE] ↺ Ravine of Chaos (ravine_chaos)
-    └── [EDGE] ⚔️ Arcane Tower: Great Library (wizard_tower_f1) — D:2, CR:30 | indoors | Digger
-            • Entities: Archmage Alden
-        ├── [EDGE] ↺ La Forêt Hantée (forest_haunted)
-        └── [UP] ⚔️ Arcane Tower: Alchemical Laboratory (wizard_tower_f2) — D:3, CR:45 | indoors | Digger
-            ├── [DOWN] ↺ Arcane Tower: Great Library (wizard_tower_f1)
-            └── [UP] 🌲 Arcane Tower: Celestial Observatory (wizard_tower_f3) — D:4, CR:60 | outdoors | Digger
-                ├── [DOWN] ↺ Arcane Tower: Alchemical Laboratory (wizard_tower_f2)
-                └── [UP] ⚔️ Arcane Tower: Sanctum Sanctorum (wizard_tower_f4) — D:5, CR:80 | indoors | Digger
-                    └── [DOWN] ↺ Arcane Tower: Celestial Observatory (wizard_tower_f3)
+    ├── [EDGE] ⚔️ Arcane Tower: Great Library (wizard_tower_f1) — D:2, CR:30 | indoors | Digger
+    │       • Entities: Archmage Alden
+    │   ├── [EDGE] ↺ La Forêt Hantée (forest_haunted)
+    │   └── [UP] ⚔️ Arcane Tower: Alchemical Laboratory (wizard_tower_f2) — D:3, CR:45 | indoors | Digger
+    │       ├── [DOWN] ↺ Arcane Tower: Great Library (wizard_tower_f1)
+    │       └── [UP] 🌲 Arcane Tower: Celestial Observatory (wizard_tower_f3) — D:4, CR:60 | outdoors | Digger
+    │           ├── [DOWN] ↺ Arcane Tower: Alchemical Laboratory (wizard_tower_f2)
+    │           └── [UP] ⚔️ Arcane Tower: Sanctum Sanctorum (wizard_tower_f4) — D:5, CR:80 | indoors | Digger
+    │               └── [DOWN] ↺ Arcane Tower: Celestial Observatory (wizard_tower_f3)
+    └── [EDGE] 🛡️ Sylvanmere Enclave (sylvanmere_enclave) — D:0, CR:15 | outdoors | Cellular
+            • Entities: Warden-Singer Sylvaris, Crescent Shrine of Corellon
+        └── [EDGE] ↺ La Forêt Hantée (forest_haunted)
 ```
 
 ---
@@ -632,7 +657,7 @@ graph TD
 - **Ruleset**: `classic`
 - **Starting Area**: `shroudgarde_courtyard` (Shroudgarde Outer Bailey)
 - **Total Areas**: **33** (15 Static, 18 Procedural)
-- **3D Voxel Atlas (Seed 1337)**: **43117** voxels, **100** beacons, **67** portal splines (Z -18..0)
+- **3D Voxel Atlas (Seed 1337)**: **42887** voxels, **100** beacons, **67** portal splines (Z -18..0)
 - **Description**: A dark frontier sandbox. Investigate the sleeping plague of Shroudgarde, brave La Forêt Hantée and the Mirrored Marsh, and descend into le Gouffre Maudit.
 
 ### Visual Topology Map (Mermaid)
@@ -646,7 +671,7 @@ graph TD
     classDef vault fill:#2d1b4e,stroke:#9b59b6,stroke-width:2px,color:#fff;
 
     shroudgarde_gate["🛡️ Shroudgarde Gatehouse<br><i>Danger: 0 | outdoors | Static (21×10)</i>"]:::safe
-    shroudgarde_courtyard["🛡️ Shroudgarde Outer Bailey [START]<br><i>Danger: 0 | outdoors | Static (21×11)</i><br>Entities: Wood Elf Luc, Aasimar Isabelle, Dazed Elan Villager, Fountain"]:::safe
+    shroudgarde_courtyard["🛡️ Shroudgarde Outer Bailey [START]<br><i>Danger: 0 | outdoors | Static (21×11)</i><br>Entities: Wood Elf Luc, Aasimar Isabelle, Dazed Elan Villager, Fountain…"]:::safe
     shroudgarde_inner_keep["🛡️ Shroudgarde Governor Keep<br><i>Danger: 0 | indoors | Static (21×9)</i><br>Entities: Gold Dwarf Laurent"]:::safe
     forest_haunted["🌲 La Forêt Hantée<br><i>Danger: 1 | CR: 20 | outdoors | Cellular</i>"]:::outdoor
     ravine_chaos["🌲 The Ravine of Chaos<br><i>Danger: 1 | outdoors | Static (21×8)</i>"]:::outdoor
@@ -656,7 +681,7 @@ graph TD
     cave_scro["⚔️ The Scro Outpost<br><i>Danger: 3 | CR: 35 | underground | Dla</i>"]:::dungeon
     cave_ogre["⚔️ The Ogre's Den<br><i>Danger: 3 | underground | Static (21×8)</i><br>Entities: Ogre Brute, Wooden Chest"]:::dungeon
     marsh_mirrored["🌲 The Mirrored Marsh<br><i>Danger: 2 | CR: 30 | outdoors | Cellular</i><br>Sub-biomes: flooded 40%"]:::outdoor
-    golden_grain_inn["🌲 The Golden Grain Inn<br><i>Danger: 2 | indoors | Static (21×8)</i><br>Entities: Barkeep Bertram, Wooden Door"]:::outdoor
+    golden_grain_inn["🌲 The Golden Grain Inn<br><i>Danger: 2 | indoors | Static (21×8)</i><br>Entities: Barkeep Bertram, Wooden Door, Tavern Hearth, Straw Cot"]:::outdoor
     wet_caverns["⚔️ The Wet Caverns<br><i>Danger: 3 | underground | Static (21×10)</i><br>Entities: Serpent Gate"]:::dungeon
     reptile_temple["👑 Temple of the Reptile God<br><i>Danger: 4 | underground | Static (21×10)</i><br>Entities: Altar, Duthka'gith High Priest, Umbragen Zealot ×2"]:::boss
     shroudgarde_inn_cellar["⚔️ The Inn Cellar<br><i>Danger: 2 | underground | Static (21×8)</i><br>Entities: Wooden Chest"]:::dungeon
@@ -719,7 +744,7 @@ graph TD
 
 ```text
 ★ [START] 🛡️ Shroudgarde Outer Bailey (shroudgarde_courtyard) — D:0 | outdoors | Static (21×11)
-    • Entities: Wood Elf Luc, Aasimar Isabelle, Dazed Elan Villager, Fountain
+    • Entities: Wood Elf Luc, Aasimar Isabelle, Dazed Elan Villager, Fountain, Village Workbench, Shrine of Light, Straw Cot, Tavern Hearth, Watch Lantern Post ×2, Constable Derek, Homestead Hearthstone, Civic Notice Board, Borderland Sheep, Borderland Dairy Cow
 ├── [PORTAL] 🛡️ Shroudgarde Gatehouse (shroudgarde_gate) — D:0 | outdoors | Static (21×10)
 │   ├── [PORTAL] ↺ Shroudgarde Outer Bailey (shroudgarde_courtyard)
 │   ├── [PORTAL] 🌲 La Forêt Hantée (forest_haunted) — D:1, CR:20 | outdoors | Cellular
@@ -739,7 +764,7 @@ graph TD
 │   │       │       │   ├── [PORTAL] 🌲 The Mirrored Marsh (marsh_mirrored) — D:2, CR:30 | outdoors | Cellular
 │   │       │       │   │   ├── [PORTAL] ↺ Shroudgarde Gatehouse (shroudgarde_gate)
 │   │       │       │   │   ├── [PORTAL] 🌲 The Golden Grain Inn (golden_grain_inn) — D:2 | indoors | Static (21×8)
-│   │       │       │   │   │       • Entities: Barkeep Bertram, Wooden Door
+│   │       │       │   │   │       • Entities: Barkeep Bertram, Wooden Door, Tavern Hearth, Straw Cot
 │   │       │       │   │   │   ├── [PORTAL] ↺ The Mirrored Marsh (marsh_mirrored)
 │   │       │       │   │   │   ├── [DOWN] ⚔️ The Wet Caverns (wet_caverns) — D:3 | underground | Static (21×10)
 │   │       │       │   │   │   │       • Entities: Serpent Gate

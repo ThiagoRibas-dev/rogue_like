@@ -11,17 +11,18 @@ Follow this workflow in order to prevent validation errors:
 - [ ] **Step 1: Manifest & Ruleset Configuration**
   - Create the folder structure under `public/data/campaigns/<campaign_id>/` (or click **✨ New** in the Campaign Editor).
   - Author `manifest.json` with the campaign ID, name, version, tags, and **`rulesetId`** (`"classic"` for standard roguelike or `"dnd35e"` for D&D 3.5e SRD).
-  - Set up starting rules (`rules.json`), color theme (`theme.json`), and XP progression (`advancement.json`). In `rules.json`, configure optional diurnal scheduling via `worldClock` (`secondsPerGlobalTurn`, `startHour`, `hoursPerDay`, `waitTargets`, `phases`), hunger pacing via `hunger.satiationLossPerStandardTurn`, optional colony `materials`/`blueprints`/`craftingRecipes`/`psychology`, and optional Ring 2 `macroWorld` generation (`enabled`, `worldWidth`, `worldHeight`, `historyYears`, `siteCount`, `macroTickIntervalTurns`, `enableWeatherFronts`, `areaSiteBindings`). When creating via the Campaign Editor, Tier 2 System Content (archetypes/races, classes, conditions, skills, feats, spells) is hydrated automatically.
+  - Set up starting rules (`rules.json`), color theme (`theme.json`), and XP progression (`advancement.json`). In `rules.json`, configure optional diurnal scheduling via `worldClock` (`secondsPerGlobalTurn`, `startHour`, `hoursPerDay`, `waitTargets`, `phases`), hunger pacing via `hunger.satiationLossPerStandardTurn`, optional colony `materials`/`blueprints`/`craftingRecipes`/`psychology`, and optional Ring 2 `macroWorld` generation (`enabled`, `worldWidth`, `worldHeight`, `historyYears`, `siteCount`, `macroTickIntervalTurns`, `enableWeatherFronts`, `areaSiteBindings`, `civilizedFactionIds`, `authoredSites`). When creating via the Campaign Editor, Tier 2 System Content (archetypes/races, classes, conditions, skills, feats, spells, deities) is hydrated automatically.
 
 - [ ] **Step 2: Base System Definitions**
   - Set up tag classifications in `tag_registry.json`. Any tag used in other files must be registered here.
   - Define custom traits in `trait_registry.json` and status effects in `status.json` (in D&D 3.5e campaigns, canonical mechanical conditions live in Tier 2 `public/data/rulesets/dnd35e/conditions/*.json`).
   - Fill out the faction matrix in `factions.json`. Remember: it must be a complete 2D matrix (all keys must appear as row and column).
+  - Configure optional regional laws and contraband enforcement in `law_profiles.json` (`contrabandItemTags`, fines/jail/confiscation; bypass via `black_market` / `role:fence` merchants or `concealed:*` / `suppressedTags`), campaign-specific deity overrides/patrons merged via `deity_registry.ts`, and `keybinds.json` (keep `{}` unless overriding Core Console defaults).
 
 - [ ] **Step 3: Component Blueprints**
   - Create item effects in `effects.json`.
-  - Define equippable items, weapons, and tools in `items.json`.
-  - Establish creature profiles, workshops/furniture, and stats in `entities.json` (for D&D 3.5e, link `archetypeId` / `raceId` to Tier 2 `races/*.json`, which also support multi-tile `footprint`, `footprintsBySize`, and `isCompletelyFillingSpace`; optional colony props support `enablePsychology`, `needs`, and `laborPriorities`).
+  - Define equippable items, weapons, and tools in `items.json` (including optional `concealed:*` tags, `speciesCompatibilityOverrides`, or husbandry yields).
+  - Establish creature profiles, workshops/furniture, and stats in `entities.json` (for D&D 3.5e, link `archetypeId` / `raceId` to Tier 2 `races/*.json`, which also support multi-tile `footprint`, `footprintsBySize`, `isCompletelyFillingSpace`, `stageTableId`, and `defaultHusbandryProfile`; optional colony props support `enablePsychology`, `needs`, and `laborPriorities`).
   - Set up monster behaviors and AI rules in `ai.json`.
 
 - [ ] **Step 4: Map & Encounter Setup**
@@ -31,11 +32,11 @@ Follow this workflow in order to prevent validation errors:
   - Fill candidate criteria in `spawn_pools.json`.
   - Outline layout generators (`digger`, `cellular`, `dla`, `static`, `streaming_overworld`), optional multi-Z `staticMap.zLevels`, `streamingConfig`, `macroSiteId`, stair connections (`targetZ` / `placementZ`), `environmentType` (`"outdoors" | "indoors" | "underground"`), optional `ambientIllumination`, and respawn scaling (`respawnEscalationPerCycle`, `maxRespawnEscalation`) in `areas.json`.
 
-- [ ] **Step 5: Interaction & Scripting**
-  - Author verb interactions in `reactions.json`.
-  - Set up dialogue trees in `dialogues.json`.
+- [ ] **Step 5: Interaction, Scripting & Endings**
+  - Author verb interactions in `reactions.json` (and optional custom verb presentation labels/categories aligned with `VERB_METADATA`).
+  - Set up dialogue trees in `dialogues.json` (incl. `inspect_contraband` or settlement/warrant actions).
   - Write quest branches, goals, and stages in `quests.json`.
-  - Set up event triggers in `triggers.json` (and templates in `trigger_templates.json`).
+  - Set up event triggers in `triggers.json` (and templates in `trigger_templates.json`), plus optional victory/retirement epilogues (`end_conditions.json`) and personal goals (`ambitions.json`).
 
 ---
 

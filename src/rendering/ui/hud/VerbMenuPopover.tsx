@@ -1,6 +1,13 @@
 import type { JSX } from 'preact';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { createApplyAction } from '../../../actions/interaction.actions.ts';
+import {
+  resolveVerbPresentation,
+  VERB_CATEGORY_LABELS,
+  VERB_CATEGORY_ORDER,
+  type VerbCategory,
+  type VerbLabelLookupSources
+} from '../../../constants/verbs.constants.ts';
 import { getPlayerEntityId } from '../../../core/ecs/ecs_core.ts';
 import { queuePlayerIntent, setGameState } from '../../../core/game-loop.ts';
 import { getHoverState, setContextMenuAnchor } from '../../../core/hover_state.ts';
@@ -12,10 +19,26 @@ import { resolveEntityDisplayName } from '../../inspect_tooltip.ts';
 import { useUiSelector } from '../core/ui_store.ts';
 import { Button } from '../primitives/Button.tsx';
 import { useFocusTrap } from '../primitives/focus_hooks.ts';
+import { Keycap } from '../primitives/Keycap.tsx';
 
-const POPOVER_WIDTH_PX = 248;
-const POPOVER_HEIGHT_PX = 340;
+const POPOVER_WIDTH_PX = 272;
+const POPOVER_HEIGHT_PX = 380;
 const VIEWPORT_PAD_PX = 12;
+const MAX_NUMERIC_QUICK_PICK = 9;
+
+interface VerbRenderEntry {
+  readonly option: VerbOption;
+  readonly label: string;
+  readonly category: VerbCategory;
+  readonly order: number;
+  readonly flatIndex: number;
+}
+
+interface VerbCategoryGroup {
+  readonly category: VerbCategory;
+  readonly title: string;
+  readonly items: ReadonlyArray<VerbRenderEntry>;
+}
 
 /**
  * Computes a deterministic fuzzy match score for an interaction verb label against `query`,
@@ -27,9 +50,13 @@ export function scoreFuzzyVerbMatch(query: string, verb: string): number | null 
 
 /**
  * Filters a target's verb options strictly to valid applicable actions and ranks them
- * against a fuzzy search query string.
+ * against a fuzzy search query string across both raw verb ID and human display label.
  */
-export function filterFuzzyVerbOptions(options: ReadonlyArray<VerbOption>, query: string): ReadonlyArray<VerbOption> {
+export function filterFuzzyVerbOptions(
+  options: ReadonlyArray<VerbOption>,
+  query: string,
+  lookupSources?: VerbLabelLookupSources
+): ReadonlyArray<VerbOption> {
   const validOnly = options.filter((opt) => opt.valid);
   const trimmed = query.trim();
   if (trimmed.length === 0) return validOnly;
@@ -37,9 +64,12 @@ export function filterFuzzyVerbOptions(options: ReadonlyArray<VerbOption>, query
   const scored: Array<{ readonly option: VerbOption; readonly score: number; readonly index: number }> = [];
   for (let i = 0; i < validOnly.length; i++) {
     const option = validOnly[i]!;
-    const score = scoreFuzzyVerbMatch(trimmed, option.verb);
-    if (score !== null) {
-      scored.push({ option, score, index: i });
+    const idScore = scoreFuzzyVerbMatch(trimmed, option.verb);
+    const label = resolveVerbPresentation(option.verb, lookupSources).label;
+    const labelScore = scoreFuzzyVerbMatch(trimmed, label);
+    const best = idScore !== null && labelScore !== null ? Math.max(idScore, labelScore) : (labelScore ?? idScore);
+    if (best !== null) {
+      scored.push({ option, score: best, index: i });
     }
   }
 
@@ -47,9 +77,53 @@ export function filterFuzzyVerbOptions(options: ReadonlyArray<VerbOption>, query
   return scored.map((entry) => entry.option);
 }
 
+function buildGroupedEntries(
+  validOptions: ReadonlyArray<VerbOption>,
+  lookupSources: VerbLabelLookupSources | undefined,
+  isSearching: boolean
+): { readonly groups: ReadonlyArray<VerbCategoryGroup>; readonly flat: ReadonlyArray<VerbRenderEntry> } {
+  const withMeta = validOptions.map((option) => {
+    const meta = resolveVerbPresentation(option.verb, lookupSources);
+    return { option, label: meta.label, category: meta.category, order: meta.order };
+  });
+
+  if (isSearching) {
+    const flat: VerbRenderEntry[] = withMeta.map((entry, idx) => ({ ...entry, flatIndex: idx }));
+    return {
+      groups: flat.length > 0 ? [{ category: 'world', title: 'Matching Actions', items: flat }] : [],
+      flat
+    };
+  }
+
+  const byCategory = new Map<VerbCategory, Array<Omit<VerbRenderEntry, 'flatIndex'>>>();
+  for (const item of withMeta) {
+    const list = byCategory.get(item.category);
+    if (list) {
+      list.push(item);
+    } else {
+      byCategory.set(item.category, [item]);
+    }
+  }
+
+  const groups: VerbCategoryGroup[] = [];
+  const flat: VerbRenderEntry[] = [];
+  for (const category of VERB_CATEGORY_ORDER) {
+    const bucket = byCategory.get(category);
+    if (!bucket || bucket.length === 0) continue;
+    const items: VerbRenderEntry[] = bucket.map((entry) => {
+      const renderEntry: VerbRenderEntry = { ...entry, flatIndex: flat.length };
+      flat.push(renderEntry);
+      return renderEntry;
+    });
+    groups.push({ category, title: VERB_CATEGORY_LABELS[category], items });
+  }
+  return { groups, flat };
+}
+
 /**
- * Context Interaction Verb Popover rendering valid-only actions with an auto-focused
- * fuzzy search filter, Arrow Up/Down keyboard navigation, mouse hover/click, and Escape dismissal.
+ * Context Interaction Verb Popover rendering valid-only actions grouped by category
+ * with human-readable labels, `1–9` numeric quick-pick badges, list-first keyboard focus
+ * (`/` or letter jumps to fuzzy search), Arrow Up/Down navigation, and Escape dismissal.
  */
 export function VerbMenuPopover(): JSX.Element | null {
   const gameState = useUiSelector((s) => s.gameState);
@@ -62,20 +136,30 @@ export function VerbMenuPopover(): JSX.Element | null {
 
   const isOpen = gameState?.uiMode === UIMode.VerbMenu && Boolean(gameState.verbMenu);
   const verbMenuTarget = gameState?.verbMenu?.target;
-  useFocusTrap(popoverRef, isOpen, { restoreFocus: true });
+  useFocusTrap(popoverRef, isOpen, { restoreFocus: true, initialFocusRef: listRef });
+
+  const lookupSources: VerbLabelLookupSources | undefined = gameState?.campaign;
+  const isSearching = searchQuery.trim().length > 0;
 
   const validOptions = useMemo(
-    () => (gameState?.verbMenu ? filterFuzzyVerbOptions(gameState.verbMenu.verbOptions, searchQuery) : []),
-    [gameState?.verbMenu, searchQuery]
+    () =>
+      gameState?.verbMenu ? filterFuzzyVerbOptions(gameState.verbMenu.verbOptions, searchQuery, lookupSources) : [],
+    [gameState?.verbMenu, searchQuery, lookupSources]
+  );
+
+  const { groups, flat } = useMemo(
+    () => buildGroupedEntries(validOptions, lookupSources, isSearching),
+    [validOptions, lookupSources, isSearching]
   );
 
   useEffect(() => {
     if (!isOpen) return;
     setSearchQuery('');
     setSelectedIndex(0);
-    searchInputRef.current?.focus();
+    // Focus the list container first so bare 1–9 quick-picks, arrows, and Enter work immediately.
+    listRef.current?.focus();
     const frameId = requestAnimationFrame(() => {
-      searchInputRef.current?.focus();
+      listRef.current?.focus();
     });
     return (): void => cancelAnimationFrame(frameId);
   }, [isOpen, verbMenuTarget]);
@@ -84,7 +168,7 @@ export function VerbMenuPopover(): JSX.Element | null {
     setSelectedIndex(0);
   }, [searchQuery]);
 
-  const highlightedIndex = validOptions.length > 0 ? Math.max(0, Math.min(selectedIndex, validOptions.length - 1)) : -1;
+  const highlightedIndex = flat.length > 0 ? Math.max(0, Math.min(selectedIndex, flat.length - 1)) : -1;
 
   useEffect(() => {
     if (!isOpen || highlightedIndex < 0) return;
@@ -111,9 +195,16 @@ export function VerbMenuPopover(): JSX.Element | null {
   };
 
   const handleNavigationKeyDown = (event: KeyboardEvent): void => {
+    const searchFocused = typeof document !== 'undefined' && document.activeElement === searchInputRef.current;
+
     if (event.key === 'Escape') {
       event.preventDefault();
       event.stopPropagation();
+      if (searchQuery.length > 0) {
+        setSearchQuery('');
+        listRef.current?.focus();
+        return;
+      }
       closeMenu();
       return;
     }
@@ -121,8 +212,8 @@ export function VerbMenuPopover(): JSX.Element | null {
     if (event.key === 'ArrowDown') {
       event.preventDefault();
       event.stopPropagation();
-      if (validOptions.length > 0) {
-        setSelectedIndex((prev) => (prev + 1) % validOptions.length);
+      if (flat.length > 0) {
+        setSelectedIndex((prev) => (prev + 1) % flat.length);
       }
       return;
     }
@@ -130,8 +221,8 @@ export function VerbMenuPopover(): JSX.Element | null {
     if (event.key === 'ArrowUp') {
       event.preventDefault();
       event.stopPropagation();
-      if (validOptions.length > 0) {
-        setSelectedIndex((prev) => (prev - 1 + validOptions.length) % validOptions.length);
+      if (flat.length > 0) {
+        setSelectedIndex((prev) => (prev - 1 + flat.length) % flat.length);
       }
       return;
     }
@@ -140,7 +231,32 @@ export function VerbMenuPopover(): JSX.Element | null {
       event.preventDefault();
       event.stopPropagation();
       if (highlightedIndex >= 0) {
-        executeOption(validOptions[highlightedIndex]);
+        executeOption(flat[highlightedIndex]?.option);
+      }
+      return;
+    }
+
+    if (!searchFocused && !event.ctrlKey && !event.metaKey && !event.altKey) {
+      const digit = Number.parseInt(event.key, 10);
+      if (digit >= 1 && digit <= MAX_NUMERIC_QUICK_PICK && digit <= flat.length) {
+        event.preventDefault();
+        event.stopPropagation();
+        executeOption(flat[digit - 1]?.option);
+        return;
+      }
+
+      if (event.key === '/') {
+        event.preventDefault();
+        event.stopPropagation();
+        searchInputRef.current?.focus();
+        return;
+      }
+
+      if (event.key.length === 1 && /[a-zA-Z]/.test(event.key)) {
+        event.preventDefault();
+        event.stopPropagation();
+        setSearchQuery((prev) => prev + event.key);
+        searchInputRef.current?.focus();
       }
     }
   };
@@ -185,40 +301,69 @@ export function VerbMenuPopover(): JSX.Element | null {
           type="text"
           className="ui-input ui-verb-popover__search"
           value={searchQuery}
-          placeholder="Type to filter actions..."
+          placeholder="Press / or type to filter..."
           aria-label="Filter interaction actions"
           onInput={(e): void => setSearchQuery(e.currentTarget.value)}
         />
       </div>
-      <div ref={listRef} className="ui-verb-popover__list" role="listbox" aria-label="Available actions">
-        {validOptions.length === 0 ? (
+      <div ref={listRef} className="ui-verb-popover__list" role="listbox" aria-label="Available actions" tabIndex={-1}>
+        {flat.length === 0 ? (
           <div className="ui-field__hint" style={{ padding: '8px' }}>
-            {searchQuery.trim().length > 0 ? 'No matching actions' : 'No actions available'}
+            {isSearching ? 'No matching actions' : 'No actions available'}
           </div>
         ) : (
-          validOptions.map((option, idx) => {
-            const isHighlighted = idx === highlightedIndex;
-            return (
-              <button
-                key={option.verb}
-                type="button"
-                role="option"
-                aria-selected={isHighlighted}
-                data-highlighted={isHighlighted ? 'true' : undefined}
-                className="ui-verb-popover__item"
-                tabIndex={-1}
-                onMouseEnter={(): void => setSelectedIndex(idx)}
-                onClick={(): void => executeOption(option)}
+          groups.map((group) => (
+            <div key={group.category} role="group" aria-label={group.title}>
+              <div
+                className="ui-field__hint"
+                style={{
+                  padding: '4px 8px 2px',
+                  fontSize: '10px',
+                  textTransform: 'uppercase',
+                  letterSpacing: '0.06em',
+                  opacity: 0.78
+                }}
               >
-                <span>{option.verb}</span>
-              </button>
-            );
-          })
+                {group.title}
+              </div>
+              {group.items.map((entry) => {
+                const isHighlighted = entry.flatIndex === highlightedIndex;
+                const quickKey = entry.flatIndex < MAX_NUMERIC_QUICK_PICK ? String(entry.flatIndex + 1) : undefined;
+                return (
+                  <button
+                    key={entry.option.verb}
+                    type="button"
+                    role="option"
+                    aria-selected={isHighlighted}
+                    data-highlighted={isHighlighted ? 'true' : undefined}
+                    data-verb={entry.option.verb}
+                    className="ui-verb-popover__item"
+                    tabIndex={-1}
+                    onMouseEnter={(): void => setSelectedIndex(entry.flatIndex)}
+                    onClick={(): void => executeOption(entry.option)}
+                  >
+                    <span
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        width: '100%',
+                        gap: '8px'
+                      }}
+                    >
+                      <span>{entry.label}</span>
+                      {quickKey !== undefined ? <Keycap fallbackLabel={quickKey} /> : null}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          ))
         )}
       </div>
       <div className="ui-verb-popover__footer">
         <Button variant="ghost" size="sm" tabIndex={-1} onClick={closeMenu}>
-          Cancel [Esc]
+          Cancel <Keycap commandId="system.escape_or_pause" fallbackLabel="Esc" />
         </Button>
       </div>
     </div>

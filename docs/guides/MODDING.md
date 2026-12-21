@@ -199,7 +199,15 @@ For `rulesetId: "dnd35e"`, canonical conditions live in `public/data/rulesets/dn
       }
     }
     ```
-  - Optional fields: `worldSeed` (defaults to run seed) and `raiderFactionTags` (semantic faction tags eligible to spawn Ring 2 raids).
+  - Optional fields: `worldSeed` (defaults to run seed), `raiderFactionTags` (semantic faction tags eligible to spawn Ring 2 raids), `civilizedFactionIds` (civilized factions excluded from auto-raiders), and `authoredSites` (deterministic biome-aware placement binding flagship sites to finite areas).
+
+### 4.2.5 Religion, Regional Law, Contraband, Endings & Controls (Milestones 222–224)
+
+- **Merged Deity Registry (`deity_registry.ts`)**: Ruleset deities under `public/data/rulesets/dnd35e/deities/*.json` (37 total) merge cleanly with campaign `rules.religion` deity overrides/patrons via `resolveMergedDeitiesForCampaign` (used by `religion.system.ts`, `clergy_rites.ts`, and `DeityLawWorkbench.tsx`).
+- **Regional Law & Contraband (`law_profiles.json`)**: Define `contrabandItemTags` per jurisdiction to trigger confiscation/bounty checks (`inspectActorForContraband`, `inspect_contraband` consequence) and lawful merchant buyback refusal (bypassed by `black_market` / `role:fence` merchants). Generic `concealed:*` item tags (`visual`, `physical`, `extradimensional`, `absolute`) and `PropertyOverlayComponent.suppressedTags` evade checks unless pierced by matching `senses:*` tags.
+- **Emergent Reproduction & Homestead (`speciesCompatibilityOverrides`, `settlement.system.ts`)**: Items and status effects may declare `sourcePath`-revocable `speciesCompatibilityOverrides` (with optional `bypassOntologyGate: true` and `synthesisMode: 'blend_parents'`); `resolveActorPrimarySettlement` unifies homestead ownership across ending predicates and legacy chronicles.
+- **Endings & Ambitions (`end_conditions.json`, `ambitions.json`)**: Declare victory conditions, voluntary retirement paths, personal ambitions, and conditional epilogue fragments rendered inside `CampaignEndingModal`.
+- **Keybinds & Custom Verbs (`keybinds.json`, `VERB_METADATA`)**: Keep stock `keybinds.json` normalized to `{}` unless overriding Core Console defaults (`CURRENT_KEYBIND_REVISION = 4`, `panel.homestead` = `o`). Custom campaign verbs returned by `getValidVerbsForTarget` integrate seamlessly with `resolveVerbPresentation` in `<VerbMenuPopover />`.
 
 ### 4.3 Interactive Scripting Conditions & Consequences
 

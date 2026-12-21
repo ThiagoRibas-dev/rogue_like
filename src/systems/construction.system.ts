@@ -29,6 +29,7 @@ import { emitSoundEvent, SOUND_DB_DOOR_KICK } from './sound.system.ts';
 import { resolveGravityForEntity } from './gravity.system.ts';
 import { completeDesignationAt } from './labor/designation.system.ts';
 import { ensureColonyState } from './labor/job_blackboard.ts';
+import { reportActorActionBlocked } from './feedback.system.ts';
 import { addMessage, MessageLogCategory } from './message.system.ts';
 
 /** Resolves a declarative `ConstructionBlueprint` by ID from campaign rules or engine fallbacks. */
@@ -216,15 +217,29 @@ export function mineTerrainTile(
   const tileDef = getTileDefAt(state, x, y, z);
   const canMine = tileDef !== undefined && (tileDef.mineable === true || tileDef.tags?.includes('mineable') === true);
   if (!tileDef || !canMine) {
+    const msg = 'That terrain cannot be mined.';
     return {
-      state: addMessage(state, 'That terrain cannot be mined.', MessageLogCategory.System),
+      state: isPlayerEntity(state, actorId)
+        ? reportActorActionBlocked(state, actorId, {
+            headText: 'Cannot Mine',
+            logMessage: msg,
+            logCategory: MessageLogCategory.System
+          })
+        : addMessage(state, msg, MessageLogCategory.System),
       success: false
     };
   }
 
   if (tileDef.requiredToolTag && !hasMatchingToolTag(state, actorId, tileDef.requiredToolTag, toolEntityId)) {
+    const msg = `Requires a tool tagged ${tileDef.requiredToolTag}.`;
     return {
-      state: addMessage(state, `Requires a tool tagged ${tileDef.requiredToolTag}.`, MessageLogCategory.System),
+      state: isPlayerEntity(state, actorId)
+        ? reportActorActionBlocked(state, actorId, {
+            headText: 'Needs Tool',
+            logMessage: msg,
+            logCategory: MessageLogCategory.System
+          })
+        : addMessage(state, msg, MessageLogCategory.System),
       success: false
     };
   }
@@ -279,23 +294,44 @@ export function constructTerrainTile(
   if (!isInMapBounds(state.map, x, y, z)) return { state, success: false };
   const blueprint = resolveConstructionBlueprint(state, blueprintId);
   if (!blueprint || !state.campaign.tiles[blueprint.targetTileId]) {
+    const msg = 'Unknown construction blueprint.';
     return {
-      state: addMessage(state, 'Unknown construction blueprint.', MessageLogCategory.System),
+      state: isPlayerEntity(state, actorId)
+        ? reportActorActionBlocked(state, actorId, {
+            headText: 'No Blueprint',
+            logMessage: msg,
+            logCategory: MessageLogCategory.System
+          })
+        : addMessage(state, msg, MessageLogCategory.System),
       success: false
     };
   }
 
   if (blueprint.requiredToolTag && !hasMatchingToolTag(state, actorId, blueprint.requiredToolTag, toolEntityId)) {
+    const msg = `Requires a tool tagged ${blueprint.requiredToolTag}.`;
     return {
-      state: addMessage(state, `Requires a tool tagged ${blueprint.requiredToolTag}.`, MessageLogCategory.System),
+      state: isPlayerEntity(state, actorId)
+        ? reportActorActionBlocked(state, actorId, {
+            headText: 'Needs Tool',
+            logMessage: msg,
+            logCategory: MessageLogCategory.System
+          })
+        : addMessage(state, msg, MessageLogCategory.System),
       success: false
     };
   }
 
   const tileDef = getTileDefAt(state, x, y, z);
   if (tileDef?.isOpenAir === true && blueprint.allowOverOpenAir !== true) {
+    const msg = 'Cannot build there without floor support.';
     return {
-      state: addMessage(state, 'Cannot build there without floor support.', MessageLogCategory.System),
+      state: isPlayerEntity(state, actorId)
+        ? reportActorActionBlocked(state, actorId, {
+            headText: 'No Support',
+            logMessage: msg,
+            logCategory: MessageLogCategory.System
+          })
+        : addMessage(state, msg, MessageLogCategory.System),
       success: false
     };
   }
@@ -331,8 +367,15 @@ export function constructTerrainTile(
       }
     }
     if (foundCount < req.count) {
+      const msg = `Missing materials to build ${blueprint.name}.`;
       return {
-        state: addMessage(state, `Missing materials to build ${blueprint.name}.`, MessageLogCategory.System),
+        state: isPlayerEntity(state, actorId)
+          ? reportActorActionBlocked(state, actorId, {
+              headText: 'No Materials',
+              logMessage: msg,
+              logCategory: MessageLogCategory.System
+            })
+          : addMessage(state, msg, MessageLogCategory.System),
         success: false
       };
     }

@@ -2386,6 +2386,37 @@
       "Never add top-level CampaignData categories without a matching CAMPAIGN_CATEGORY_META entry."
     ]
   },
+  "src/rendering/diegetic_descriptors.ts": {
+    "domain": "Core Console: Rendering & UI Views",
+    "tier": "tier1_console",
+    "responsibility": "Single-Point-of-Contact (SPOC) translating raw social, psychology, morality, husbandry, farming, loyalty, and faction integers into qualitative diegetic prose labels for player-facing views outside Debug Mode.",
+    "canonicalEntryPoints": [
+      "formatDiegeticStress",
+      "formatDiegeticMood",
+      "formatDiegeticPatience",
+      "formatDiegeticDurationState",
+      "formatDiegeticFacetTrait",
+      "formatDiegeticLowNeed",
+      "formatDiegeticTask",
+      "formatDiegeticLoyalty",
+      "formatDiegeticBedQuality",
+      "formatDiegeticProminence",
+      "formatDiegeticFactionStanding",
+      "formatDiegeticFameTier",
+      "formatDiegeticInfamyTier",
+      "formatDiegeticWantedTier",
+      "formatDiegeticDivineFavor",
+      "formatDiegeticCropStatus",
+      "formatDiegeticForageLevel"
+    ],
+    "ownershipBoundary": {
+      "includes": "Pure qualitative text descriptors for player-facing tooltips and modals.",
+      "excludes": "Debug Mode raw-number formatting, ECS mutations, or ruleset-specific math."
+    },
+    "antiPatterns": [
+      "Never inline raw social/psychology/morality numbers in player-facing UI outside getDebugModeEnabled()."
+    ]
+  },
   "src/rendering/inspect_tooltip.ts": {
     "domain": "Core Console: Rendering & UI Views",
     "tier": "tier1_console",

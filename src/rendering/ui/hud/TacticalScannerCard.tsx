@@ -3,6 +3,7 @@ import { uiStore, useUiSelector } from '../core/ui_store.ts';
 import { isEditorPlaytestSession, returnToEditorFromPlaytest } from '../editor/playtest_bridge.ts';
 import { Button, IconButton } from '../primitives/Button.tsx';
 import { Badge } from '../primitives/DataDisplay.tsx';
+import { Keycap } from '../primitives/Keycap.tsx';
 
 /** Props for `<TacticalScannerCard />`. */
 export interface TacticalScannerCardProps {
@@ -16,6 +17,8 @@ export interface TacticalScannerCardProps {
 export function TacticalScannerCard({ isHudFocused }: TacticalScannerCardProps): JSX.Element {
   const folded = useUiSelector((s) => Boolean(s.hudFolded['scanner']));
   const inspectTooltip = useUiSelector((s) => s.inspectTooltip);
+  const settingsVersion = useUiSelector((s) => s.settingsVersion);
+  void settingsVersion;
 
   const firstHeader = inspectTooltip?.active ? inspectTooltip.sections.find((sec) => sec.type === 'header') : undefined;
 
@@ -45,7 +48,10 @@ export function TacticalScannerCard({ isHudFocused }: TacticalScannerCardProps):
         <div className="ui-hud-card__body">
           <div className="ui-scanner-body" aria-live="polite">
             {!inspectTooltip?.active || inspectTooltip.sections.length === 0 ? (
-              <span className="ui-field__hint">Hover or press [X] to examine tiles. Right-click or [V] for verbs.</span>
+              <span className="ui-field__hint">
+                Hover or press <Keycap commandId="action.inspect" fallbackLabel="X" /> to examine tiles. Right-click or{' '}
+                <Keycap commandId="action.verb_menu" fallbackLabel="V" /> for verbs.
+              </span>
             ) : (
               inspectTooltip.sections.map((section, idx) => {
                 if (section.type === 'header') {

@@ -538,10 +538,11 @@ describe('Phase 50 (Milestones 190–192): UX Polish, Provenance, Languages, Soc
         'panel.factions': [{ key: 'f' }], // untouched old stock
         'panel.investigation': [{ key: 'v' }], // untouched old stock
         'action.verb_menu': [{ key: 'm' }], // untouched old stock
-        'panel.quests': [{ key: 'p', alt: true }] // custom user binding
+        'panel.quests': [{ key: 'p', alt: true }], // custom user binding
+        'panel.homestead': [{ key: 'o' }, { key: 'p' }] // untouched pre-M224 stock
       }
     });
-    expect(upgraded.keybindRevision).toBe(3);
+    expect(upgraded.keybindRevision).toBe(4);
     expect(upgraded.debugModeEnabled).toBe(false);
     expect(upgraded.commandBindings?.['combat.target_toggle']).toEqual([{ key: 'f' }]);
     expect(upgraded.commandBindings?.['debug.reveal_map']).toEqual([{ key: 'r', alt: true }]);
@@ -550,6 +551,7 @@ describe('Phase 50 (Milestones 190–192): UX Polish, Provenance, Languages, Soc
     expect(upgraded.commandBindings?.['panel.investigation']).toEqual([{ key: 'k' }]);
     expect(upgraded.commandBindings?.['action.verb_menu']).toEqual([{ key: 'v' }, { code: 'Enter' }]);
     expect(upgraded.commandBindings?.['panel.quests']).toEqual([{ key: 'p', alt: true }]);
+    expect(upgraded.commandBindings?.['panel.homestead']).toEqual([{ key: 'o' }]);
   });
 
   test('Phase 50 Audit Regressions: Level-Up Feat Guard, Dialogue Comprehension Lock, Modal Shortcuts, Ruleset Filtering, Declarative Bull Rush & Showcase Parity', () => {

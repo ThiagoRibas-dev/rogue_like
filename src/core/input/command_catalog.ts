@@ -425,7 +425,7 @@ export const CONSOLE_COMMANDS: ReadonlyArray<CommandDefinition> = [
     category: 'panels',
     tier: 'secondary',
     scopes: ['world_gameplay', 'active_modal'],
-    defaultBindings: [{ key: 'o' }, { key: 'p' }],
+    defaultBindings: [{ key: 'o' }],
     preventDefault: true,
     source: 'console'
   },

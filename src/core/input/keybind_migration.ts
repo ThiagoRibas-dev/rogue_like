@@ -88,17 +88,20 @@ function chordListsEqual(a: ReadonlyArray<KeyChord>, b: ReadonlyArray<KeyChord>)
 }
 
 /**
- * Upgrades persisted v2 command bindings created prior to Phase 50 (`keybindRevision < 3`),
- * replacing untouched stock defaults while preserving user-customized bindings.
+ * Untouched stock v2 bindings from pre-M224 releases (`keybindRevision < 4`).
  */
-export function upgradePrePhase50CommandBindings(
+const PRE_M224_STOCK_V2_VARIANTS: Readonly<Record<string, ReadonlyArray<ReadonlyArray<KeyChord>>>> = {
+  'panel.homestead': [[{ key: 'o' }, { key: 'p' }]]
+};
+
+function applyStockBindingUpgrades(
   bindings: Readonly<Record<string, ReadonlyArray<KeyChord>>>,
-  presetId: KeybindPresetId = 'modern'
+  variants: Readonly<Record<string, ReadonlyArray<ReadonlyArray<KeyChord>>>>,
+  defaults: Readonly<Record<string, ReadonlyArray<KeyChord>>>
 ): Record<string, KeyChord[]> {
-  const defaults = buildDefaultCommandBindings(presetId);
   const upgraded: Record<string, KeyChord[]> = {};
   for (const [cmdId, chords] of Object.entries(bindings)) {
-    const stockVariants = PRE_PHASE50_STOCK_V2_VARIANTS[cmdId];
+    const stockVariants = variants[cmdId];
     if (stockVariants !== undefined && stockVariants.some((variant) => chordListsEqual(chords, variant))) {
       const replacement = defaults[cmdId];
       if (replacement !== undefined) {
@@ -109,6 +112,41 @@ export function upgradePrePhase50CommandBindings(
     upgraded[cmdId] = chords.map((c) => normalizeChord(c));
   }
   return upgraded;
+}
+
+/**
+ * Upgrades persisted v2 command bindings created prior to Phase 50 (`keybindRevision < 3`),
+ * replacing untouched stock defaults while preserving user-customized bindings.
+ */
+export function upgradePrePhase50CommandBindings(
+  bindings: Readonly<Record<string, ReadonlyArray<KeyChord>>>,
+  presetId: KeybindPresetId = 'modern'
+): Record<string, KeyChord[]> {
+  const defaults = buildDefaultCommandBindings(presetId);
+  return applyStockBindingUpgrades(bindings, PRE_PHASE50_STOCK_V2_VARIANTS, defaults);
+}
+
+/**
+ * Applies all lossless keybind revision upgrades from `fromRevision` through current revision (`4`)
+ * while preserving user-customized bindings.
+ */
+export function upgradeCommandBindingsForRevision(
+  bindings: Readonly<Record<string, ReadonlyArray<KeyChord>>>,
+  fromRevision: number,
+  presetId: KeybindPresetId = 'modern'
+): Record<string, KeyChord[]> {
+  const defaults = buildDefaultCommandBindings(presetId);
+  let next: Record<string, KeyChord[]> = {};
+  for (const [cmdId, chords] of Object.entries(bindings)) {
+    next[cmdId] = chords.map((c) => normalizeChord(c));
+  }
+  if (fromRevision < 3) {
+    next = applyStockBindingUpgrades(next, PRE_PHASE50_STOCK_V2_VARIANTS, defaults);
+  }
+  if (fromRevision < 4) {
+    next = applyStockBindingUpgrades(next, PRE_M224_STOCK_V2_VARIANTS, defaults);
+  }
+  return next;
 }
 
 /**

@@ -1,5 +1,5 @@
 import { CONSOLE_CREATURE_TYPE_TAG, CONSOLE_SUBTYPE_TAG } from '../constants/protocol_keys.constants.ts';
-import { addComponent, createEntity, getComponent, removeEntity } from '../core/ecs/ecs_core.ts';
+import { addComponent, createEntity, getComponent, isPlayerEntity, removeEntity } from '../core/ecs/ecs_core.ts';
 import { resolveEntityDisplayName } from '../core/ecs/ecs_display.ts';
 import { getEntitiesAtPosition } from '../core/ecs/ecs_spatial.ts';
 import {
@@ -14,6 +14,7 @@ import {
 } from '../types/components.types.ts';
 import type { CorpseDecayValue } from '../types/campaign/meta.ts';
 import type { EntityId, GameState } from '../types/game-state.types.ts';
+import { reportActorActionBlocked } from './feedback.system.ts';
 import { addMessage, MessageLogCategory } from './message.system.ts';
 
 /** Default number of global turns before a dropped physical corpse rots away (`300` turns = 30 minutes). */
@@ -423,20 +424,30 @@ export function harvestCorpseTag(
 ): { readonly state: GameState; readonly success: boolean } {
   const corpse = getComponent(state, corpseEntityId, ComponentType.Corpse) as CorpseComponent | undefined;
   if (!corpse) {
+    const msg = 'There is no harvestable corpse there.';
     return {
-      state: addMessage(state, 'There is no harvestable corpse there.', MessageLogCategory.System),
+      state: isPlayerEntity(state, actorId)
+        ? reportActorActionBlocked(state, actorId, {
+            headText: 'No Corpse',
+            logMessage: msg,
+            logCategory: MessageLogCategory.System
+          })
+        : addMessage(state, msg, MessageLogCategory.System),
       success: false
     };
   }
 
   const alreadyHarvested = corpse.harvestedTags ?? [];
   if (!corpse.harvestableTags.includes(tagToHarvest) || alreadyHarvested.includes(tagToHarvest)) {
+    const msg = `Nothing of type "${tagToHarvest}" remains to be harvested from the ${corpse.creatureName} corpse.`;
     return {
-      state: addMessage(
-        state,
-        `Nothing of type "${tagToHarvest}" remains to be harvested from the ${corpse.creatureName} corpse.`,
-        MessageLogCategory.System
-      ),
+      state: isPlayerEntity(state, actorId)
+        ? reportActorActionBlocked(state, actorId, {
+            headText: 'Already Harvested',
+            logMessage: msg,
+            logCategory: MessageLogCategory.System
+          })
+        : addMessage(state, msg, MessageLogCategory.System),
       success: false
     };
   }
@@ -479,8 +490,15 @@ export function harvestCorpseEntity(
 ): { readonly state: GameState; readonly success: boolean } {
   const corpse = getComponent(state, corpseEntityId, ComponentType.Corpse) as CorpseComponent | undefined;
   if (!corpse) {
+    const msg = 'There is no harvestable corpse there.';
     return {
-      state: addMessage(state, 'There is no harvestable corpse there.', MessageLogCategory.System),
+      state: isPlayerEntity(state, actorId)
+        ? reportActorActionBlocked(state, actorId, {
+            headText: 'No Corpse',
+            logMessage: msg,
+            logCategory: MessageLogCategory.System
+          })
+        : addMessage(state, msg, MessageLogCategory.System),
       success: false
     };
   }
@@ -491,12 +509,15 @@ export function harvestCorpseEntity(
     preferredOrder.find((tag) => corpse.harvestableTags.includes(tag) && !harvested.includes(tag)) ??
     corpse.harvestableTags.find((tag) => tag !== 'zombie_husk' && !harvested.includes(tag));
   if (!nextTag) {
+    const msg = `Nothing usable remains on the ${corpse.creatureName} corpse.`;
     return {
-      state: addMessage(
-        state,
-        `Nothing usable remains on the ${corpse.creatureName} corpse.`,
-        MessageLogCategory.System
-      ),
+      state: isPlayerEntity(state, actorId)
+        ? reportActorActionBlocked(state, actorId, {
+            headText: 'Depleted',
+            logMessage: msg,
+            logCategory: MessageLogCategory.System
+          })
+        : addMessage(state, msg, MessageLogCategory.System),
       success: false
     };
   }

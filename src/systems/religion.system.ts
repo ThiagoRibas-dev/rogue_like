@@ -23,7 +23,7 @@ import {
   DEITY_OFFERING_VALUE_DIVISOR,
   DEITY_OFFERING_VALUE_MAX_BONUS
 } from '../constants/social.constants.ts';
-import { addComponent, getComponent, queryEntities, removeEntity } from '../core/ecs/ecs_core.ts';
+import { addComponent, getComponent, isPlayerEntity, queryEntities, removeEntity } from '../core/ecs/ecs_core.ts';
 import { resolveEntityDisplayName } from '../core/ecs/ecs_display.ts';
 import { getActiveRuleset } from '../rulesets/registry.ts';
 import type { CampaignData } from '../types/campaign.types.ts';
@@ -45,6 +45,7 @@ import type { DeedEvaluationPayload } from '../types/ruleset.types.ts';
 import type { ConsequenceAction } from '../types/trigger.types.ts';
 import { processDamageSystem } from './damage.system.ts';
 import { processDeathSystem } from './death.system.ts';
+import { reportActorActionBlocked } from './feedback.system.ts';
 import { addMessage, MessageLogCategory } from './message.system.ts';
 import {
   canActorOfficiateRite,
@@ -888,8 +889,15 @@ export function offerAtAltarOrShrine(
   readonly affinityTier?: ItemAffinityTier | undefined;
 } {
   if (!isAltarOrShrineEntity(state, altarEntityId)) {
+    const msg = 'There is no sacred altar or shrine there.';
     return {
-      state: addMessage(state, 'There is no sacred altar or shrine there.', MessageLogCategory.System),
+      state: isPlayerEntity(state, actorId)
+        ? reportActorActionBlocked(state, actorId, {
+            headText: 'No Altar',
+            logMessage: msg,
+            logCategory: MessageLogCategory.System
+          })
+        : addMessage(state, msg, MessageLogCategory.System),
       success: false,
       accepted: false,
       tier: 'rejected'
@@ -898,8 +906,15 @@ export function offerAtAltarOrShrine(
 
   const inv = getComponent(state, actorId, ComponentType.Inventory) as InventoryComponent | undefined;
   if (!inv || !inv.items.includes(itemEntityId)) {
+    const msg = 'You do not carry that offering in your pack.';
     return {
-      state: addMessage(state, 'You do not carry that offering in your pack.', MessageLogCategory.System),
+      state: isPlayerEntity(state, actorId)
+        ? reportActorActionBlocked(state, actorId, {
+            headText: 'No Offering',
+            logMessage: msg,
+            logCategory: MessageLogCategory.System
+          })
+        : addMessage(state, msg, MessageLogCategory.System),
       success: false,
       accepted: false,
       tier: 'rejected'
@@ -908,8 +923,15 @@ export function offerAtAltarOrShrine(
 
   const itemInfo = collectOfferedItemTags(state, itemEntityId);
   if (!itemInfo) {
+    const msg = 'That cannot be offered upon an altar.';
     return {
-      state: addMessage(state, 'That cannot be offered upon an altar.', MessageLogCategory.System),
+      state: isPlayerEntity(state, actorId)
+        ? reportActorActionBlocked(state, actorId, {
+            headText: 'Rejected',
+            logMessage: msg,
+            logCategory: MessageLogCategory.System
+          })
+        : addMessage(state, msg, MessageLogCategory.System),
       success: false,
       accepted: false,
       tier: 'rejected'
@@ -920,8 +942,15 @@ export function offerAtAltarOrShrine(
   const altarDeityId = resolveAltarDeityId(state, altarEntityId);
   const patronDeityId = existingRel?.deityOrPatronId ?? altarDeityId;
   if (!patronDeityId) {
+    const msg = 'This shrine bears no recognizable divine patron.';
     return {
-      state: addMessage(state, 'This shrine bears no recognizable divine patron.', MessageLogCategory.System),
+      state: isPlayerEntity(state, actorId)
+        ? reportActorActionBlocked(state, actorId, {
+            headText: 'No Patron',
+            logMessage: msg,
+            logCategory: MessageLogCategory.System
+          })
+        : addMessage(state, msg, MessageLogCategory.System),
       success: false,
       accepted: false,
       tier: 'rejected'
@@ -959,8 +988,11 @@ export function offerAtAltarOrShrine(
     const strictDeity = !isRivalAltar ? (patronDeity ?? altarDeity) : (altarDeity ?? patronDeity);
     const strictName = strictDeity?.name ?? altarDeityId ?? patronDeityId;
     const rejectLine = `The altar of ${strictName} remains cold; ${strictName} takes no interest in ${itemInfo.itemName}.`;
+    const whispered = emitDeityWhisper(state, actorId, strictDeity, 'offering_rejected', rejectLine).state;
     return {
-      state: emitDeityWhisper(state, actorId, strictDeity, 'offering_rejected', rejectLine).state,
+      state: isPlayerEntity(whispered, actorId)
+        ? reportActorActionBlocked(whispered, actorId, { headText: 'Rejected' })
+        : whispered,
       success: false,
       accepted: false,
       tier: 'rejected',
@@ -990,7 +1022,13 @@ export function offerAtAltarOrShrine(
           ? `Your standing with ${evaluatingDeityName} is not yet strong enough to claim the altar of ${altarName}.`
           : `${itemInfo.itemName} is not a worthy enough tribute to wrest the altar of ${altarName} for ${evaluatingDeityName}.`;
       return {
-        state: addMessage(state, failMsg, MessageLogCategory.System),
+        state: isPlayerEntity(state, actorId)
+          ? reportActorActionBlocked(state, actorId, {
+              headText: 'Unworthy',
+              logMessage: failMsg,
+              logCategory: MessageLogCategory.System
+            })
+          : addMessage(state, failMsg, MessageLogCategory.System),
         success: false,
         accepted: false,
         tier: 'rejected',
@@ -1156,8 +1194,15 @@ export function prayAtAltarOrShrine(
   options?: PrayAtAltarOptions
 ): { readonly state: GameState; readonly success: boolean; readonly intervened: boolean } {
   if (!isAltarOrShrineEntity(state, altarEntityId)) {
+    const msg = 'There is no sacred altar or shrine there.';
     return {
-      state: addMessage(state, 'There is no sacred altar or shrine there.', MessageLogCategory.System),
+      state: isPlayerEntity(state, actorId)
+        ? reportActorActionBlocked(state, actorId, {
+            headText: 'No Altar',
+            logMessage: msg,
+            logCategory: MessageLogCategory.System
+          })
+        : addMessage(state, msg, MessageLogCategory.System),
       success: false,
       intervened: false
     };
@@ -1167,8 +1212,15 @@ export function prayAtAltarOrShrine(
   const altarDeityId = resolveAltarDeityId(state, altarEntityId);
   const deityId = existing?.deityOrPatronId ?? altarDeityId;
   if (!deityId) {
+    const msg = 'This shrine bears no recognizable divine patron.';
     return {
-      state: addMessage(state, 'This shrine bears no recognizable divine patron.', MessageLogCategory.System),
+      state: isPlayerEntity(state, actorId)
+        ? reportActorActionBlocked(state, actorId, {
+            headText: 'No Patron',
+            logMessage: msg,
+            logCategory: MessageLogCategory.System
+          })
+        : addMessage(state, msg, MessageLogCategory.System),
       success: false,
       intervened: false
     };
@@ -1207,6 +1259,9 @@ export function prayAtAltarOrShrine(
           nonlethalRebuke: altarDeity.prayerInterventions.nonlethalRebuke !== false
         });
       }
+      if (isPlayerEntity(nextState, actorId)) {
+        nextState = reportActorActionBlocked(nextState, actorId, { headText: 'Rebuked!' });
+      }
       return { state: nextState, success: false, intervened: true };
     }
 
@@ -1226,12 +1281,15 @@ export function prayAtAltarOrShrine(
       return { state: nextState, success: true, intervened: false };
     }
 
+    const msg = `This shrine is dedicated to ${altarDeity?.name ?? altarDeityId}, not your patron ${patronDeity?.name ?? existing.deityOrPatronId}.`;
     return {
-      state: addMessage(
-        state,
-        `This shrine is dedicated to ${altarDeity?.name ?? altarDeityId}, not your patron ${patronDeity?.name ?? existing.deityOrPatronId}.`,
-        MessageLogCategory.System
-      ),
+      state: isPlayerEntity(state, actorId)
+        ? reportActorActionBlocked(state, actorId, {
+            headText: 'Wrong Shrine',
+            logMessage: msg,
+            logCategory: MessageLogCategory.System
+          })
+        : addMessage(state, msg, MessageLogCategory.System),
       success: false,
       intervened: false
     };
@@ -1262,6 +1320,9 @@ export function prayAtAltarOrShrine(
       nextState = executeReligionConsequences(nextState, actorId, deityDef.prayerInterventions.anathemaRebuke, {
         nonlethalRebuke: deityDef.prayerInterventions.nonlethalRebuke !== false
       });
+    }
+    if (isPlayerEntity(nextState, actorId)) {
+      nextState = reportActorActionBlocked(nextState, actorId, { headText: 'Rebuked!' });
     }
     return { state: nextState, success: false, intervened: true };
   }

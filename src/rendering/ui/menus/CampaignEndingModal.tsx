@@ -1,14 +1,22 @@
 import type { JSX } from 'preact';
-import { useState } from 'preact/hooks';
+import { useEffect, useState } from 'preact/hooks';
 import { setGameState } from '../../../core/game-loop.ts';
+import { inputScopeManager } from '../../../core/input/input_scope_manager.ts';
 import { PresentationDomain } from '../../../core/presentation_queue.ts';
 import { deleteSave, hasSaveGame, saveGame } from '../../../core/save.ts';
 import { returnToMainMenu } from '../../../core/session/session_dom.ts';
 import { triggerReplayDownload } from '../../../core/session/session_settings.ts';
+import { getDebugModeEnabled } from '../../../core/settings.ts';
 import { formatCurrency, resolveCurrencyConfig } from '../../../systems/currency.system.ts';
 import { buildLegacySummaryDTO, continueAfterCampaignEnding } from '../../../systems/ending/end_condition.system.ts';
 import { succeedToHeir } from '../../../systems/ending/succession.system.ts';
 import { type EntityId, type GameState, UIMode } from '../../../types/game-state.types.ts';
+import {
+  formatDiegeticDivineFavor,
+  formatDiegeticFameTier,
+  formatDiegeticInfamyTier,
+  formatDiegeticWantedTier
+} from '../../diegetic_descriptors.ts';
 import { uiStore, useUiSelector } from '../core/ui_store.ts';
 import { Button } from '../primitives/Button.tsx';
 import { Badge } from '../primitives/DataDisplay.tsx';
@@ -32,13 +40,37 @@ function commitEndingState(nextState: GameState, persistSave: boolean): void {
  */
 export function CampaignEndingModal(): JSX.Element | null {
   const gameState = useUiSelector((s) => s.gameState);
+  const settingsVersion = useUiSelector((s) => s.settingsVersion);
+  void settingsVersion;
   const [selectedHeirId, setSelectedHeirId] = useState<EntityId | null>(null);
 
-  if (!gameState || gameState.uiMode !== UIMode.CampaignEnding) {
+  const isEndingOpen = Boolean(gameState && gameState.uiMode === UIMode.CampaignEnding);
+  const summary = isEndingOpen && gameState ? buildLegacySummaryDTO(gameState) : null;
+
+  useEffect(() => {
+    if (!isEndingOpen || !gameState || !summary) return;
+    const onEscape = (): void => {
+      if (summary.canContinueCurrentCharacter) {
+        const nextState = continueAfterCampaignEnding(gameState);
+        commitEndingState(nextState, true);
+      } else {
+        if (summary.kind === 'defeat') {
+          deleteSave(gameState.campaignId);
+        }
+        returnToMainMenu();
+      }
+    };
+    inputScopeManager.setCampaignEndingHook({ onEscape });
+    return (): void => {
+      inputScopeManager.setCampaignEndingHook(null);
+    };
+  }, [isEndingOpen, gameState, summary?.canContinueCurrentCharacter, summary?.kind]);
+
+  if (!isEndingOpen || !gameState || !summary) {
     return null;
   }
 
-  const summary = buildLegacySummaryDTO(gameState);
+  const debugMode = getDebugModeEnabled();
   const currencyCfg = resolveCurrencyConfig(gameState);
   const firstCandidateId = summary.eligibleSuccessors[0]?.entityId ?? null;
   const activeHeirId =
@@ -126,8 +158,10 @@ export function CampaignEndingModal(): JSX.Element | null {
           <div className="ui-card-stack">
             <div className="ui-dnd-card__sub">
               <strong>Reputation &amp; Standing:</strong>{' '}
-              {`Fame ${summary.fame} · Infamy ${summary.infamy} · Wanted ${summary.wanted}`}
-              {summary.deityName ? ` · Faith: ${summary.deityName} (Favor ${summary.deityFavor ?? 0})` : ''}
+              {`Renown: ${formatDiegeticFameTier(summary.fame, debugMode)} · Notoriety: ${formatDiegeticInfamyTier(summary.infamy, debugMode)} · Law: ${formatDiegeticWantedTier(summary.wanted, debugMode)}`}
+              {summary.deityName
+                ? ` · Faith: ${summary.deityName} (${formatDiegeticDivineFavor(summary.deityFavor ?? 0, debugMode)})`
+                : ''}
             </div>
             {summary.homesteadName ? (
               <div className="ui-dnd-card__sub">
@@ -197,7 +231,7 @@ export function CampaignEndingModal(): JSX.Element | null {
                     <strong>{item.itemName}</strong>
                     <div style={{ display: 'flex', gap: '4px', flexWrap: 'wrap' }}>
                       <Badge tone="info">{`Gen ${item.generationCount}`}</Badge>
-                      <Badge tone="neutral">{`Fame ${item.fameScore}`}</Badge>
+                      <Badge tone="neutral">{formatDiegeticFameTier(item.fameScore, debugMode)}</Badge>
                       <Badge tone="success">{item.activeTierLabel}</Badge>
                     </div>
                   </div>

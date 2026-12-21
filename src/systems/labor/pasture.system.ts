@@ -9,7 +9,7 @@ import {
   MIN_GRAZING_FORAGE_LEVEL,
   PASTURE_DAILY_FORAGE_REGEN
 } from '../../constants/settlement.constants.ts';
-import { addComponent, getComponent } from '../../core/ecs/ecs_core.ts';
+import { addComponent, getComponent, isPlayerEntity } from '../../core/ecs/ecs_core.ts';
 import { resolveEntityDisplayName } from '../../core/ecs/ecs_display.ts';
 import { spawnItem } from '../../core/ecs/ecs_item_promoter.ts';
 import { isInMapBounds } from '../../map/map_accessor.ts';
@@ -38,6 +38,7 @@ import {
   resolveActorSpeciesKey,
   resolveReproductionAttempt
 } from '../lifecycle/reproduction.system.ts';
+import { reportActorActionBlocked } from '../feedback.system.ts';
 import { addMessage, MessageLogCategory } from '../message.system.ts';
 import { processQuestEvent } from '../quest.system.ts';
 import { evaluateActorInterpersonalEligibility } from '../social/exclusivity.ts';
@@ -585,12 +586,15 @@ export function executeHusbandryVerb(
   if (verb === 'breed') {
     const mateId = findCompatiblePastureMate(state, animalEntityId, partnerEntityId);
     if (mateId === undefined) {
+      const msg = 'No compatible breeding mate available in pasture or nearby.';
       return {
-        state: addMessage(
-          state,
-          'No compatible breeding mate available in pasture or nearby.',
-          MessageLogCategory.System
-        ),
+        state: isPlayerEntity(state, actorId)
+          ? reportActorActionBlocked(state, actorId, {
+              headText: 'No Mate',
+              logMessage: msg,
+              logCategory: MessageLogCategory.System
+            })
+          : addMessage(state, msg, MessageLogCategory.System),
         success: false,
         producedItemIds: []
       };
@@ -600,7 +604,13 @@ export function executeHusbandryVerb(
     if (!reproRes.conceived) {
       const reason = reproRes.blockedReason ?? 'The breeding pairing did not result in conception.';
       return {
-        state: addMessage(reproRes.state, reason, MessageLogCategory.System),
+        state: isPlayerEntity(reproRes.state, actorId)
+          ? reportActorActionBlocked(reproRes.state, actorId, {
+              headText: 'No Conception',
+              logMessage: reason,
+              logCategory: MessageLogCategory.System
+            })
+          : addMessage(reproRes.state, reason, MessageLogCategory.System),
         success: false,
         producedItemIds: []
       };
@@ -627,12 +637,15 @@ export function executeHusbandryVerb(
       feedRes = tryConsumeFeedFromTrough(state, state.currentAreaId, profile.feedTags);
     }
     if (!feedRes.consumed) {
+      const msg = 'No suitable livestock feed available in pack or feed troughs.';
       return {
-        state: addMessage(
-          state,
-          'No suitable livestock feed available in pack or feed troughs.',
-          MessageLogCategory.System
-        ),
+        state: isPlayerEntity(state, actorId)
+          ? reportActorActionBlocked(state, actorId, {
+              headText: 'No Feed',
+              logMessage: msg,
+              logCategory: MessageLogCategory.System
+            })
+          : addMessage(state, msg, MessageLogCategory.System),
         success: false,
         producedItemIds: []
       };
@@ -705,10 +718,30 @@ export function executeHusbandryVerb(
   const elapsed = turn - (husbandry.lastYieldTurnByVerb[verb] ?? 0);
   const isReady = husbandry.readyYieldByVerb[verb] === true || elapsed >= yieldDef.intervalTurns;
   if (!isReady) {
-    return { state, success: false, producedItemIds: [] };
+    return {
+      state: isPlayerEntity(state, actorId)
+        ? reportActorActionBlocked(state, actorId, {
+            headText: 'Not Ready',
+            logMessage: 'The animal has no ready yield to gather yet.',
+            logCategory: MessageLogCategory.System
+          })
+        : state,
+      success: false,
+      producedItemIds: []
+    };
   }
   if (yieldDef.requiresFed && !husbandry.isFed) {
-    return { state, success: false, producedItemIds: [] };
+    return {
+      state: isPlayerEntity(state, actorId)
+        ? reportActorActionBlocked(state, actorId, {
+            headText: 'Hungry',
+            logMessage: 'The animal must be fed before it will yield.',
+            logCategory: MessageLogCategory.System
+          })
+        : state,
+      success: false,
+      producedItemIds: []
+    };
   }
 
   const policy = resolveEffectiveSettlementPolicyProfile(state, state.currentAreaId);

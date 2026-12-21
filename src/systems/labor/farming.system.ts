@@ -46,6 +46,7 @@ import {
 import type { EntityId, GameState } from '../../types/game-state.types.ts';
 import { resolveCurrencyConfig, resolveItemBaseValueInBaseUnits } from '../currency.system.ts';
 import { getActiveOutdoorWeatherAt } from '../macro/macro_world.system.ts';
+import { reportActorActionBlocked } from '../feedback.system.ts';
 import { addMessage, MessageLogCategory } from '../message.system.ts';
 import { processQuestEvent } from '../quest.system.ts';
 import { getTurnsPerDay, readSeasonalCalendar } from '../world_clock.system.ts';
@@ -574,7 +575,19 @@ export function executeFarmingVerb(
     }
 
     const cropDef = resolvedCropId ? crops[resolvedCropId] : undefined;
-    if (!cropDef) return { state, success: false, harvestedItemIds: [] };
+    if (!cropDef) {
+      return {
+        state: isPlayerEntity(state, actorId)
+          ? reportActorActionBlocked(state, actorId, {
+              headText: 'No Seeds',
+              logMessage: 'No viable crop seeds found to sow here.',
+              logCategory: MessageLogCategory.System
+            })
+          : state,
+        success: false,
+        harvestedItemIds: []
+      };
+    }
 
     let nextState = state;
     if (options?.consumeSeed !== false) {
@@ -584,8 +597,15 @@ export function executeFarmingVerb(
       }
       if (!seedRes.consumed) {
         const seedName = state.campaign.items[cropDef.seedItemId]?.name ?? cropDef.seedItemId;
+        const msg = `No ${seedName} available to sow.`;
         return {
-          state: addMessage(state, `No ${seedName} available to sow.`, MessageLogCategory.System),
+          state: isPlayerEntity(state, actorId)
+            ? reportActorActionBlocked(state, actorId, {
+                headText: 'No Seeds',
+                logMessage: msg,
+                logCategory: MessageLogCategory.System
+              })
+            : addMessage(state, msg, MessageLogCategory.System),
           success: false,
           harvestedItemIds: []
         };
@@ -623,7 +643,19 @@ export function executeFarmingVerb(
     return { state: nextState, success: true, harvestedItemIds: [] };
   }
 
-  if (!existing) return { state, success: false, harvestedItemIds: [] };
+  if (!existing) {
+    return {
+      state: isPlayerEntity(state, actorId)
+        ? reportActorActionBlocked(state, actorId, {
+            headText: 'Untilled',
+            logMessage: 'The soil must be tilled before tending or harvesting.',
+            logCategory: MessageLogCategory.System
+          })
+        : state,
+      success: false,
+      harvestedItemIds: []
+    };
+  }
 
   if (effectiveVerb === 'water') {
     const nextPlot: CropPlotState = {
@@ -669,7 +701,17 @@ export function executeFarmingVerb(
     return { state, success: false, harvestedItemIds: [] };
   }
   if (!existing.cropId || !existing.isMature) {
-    return { state, success: false, harvestedItemIds: [] };
+    return {
+      state: isPlayerEntity(state, actorId)
+        ? reportActorActionBlocked(state, actorId, {
+            headText: 'Not Ripe',
+            logMessage: 'There is no mature crop ready to harvest here.',
+            logCategory: MessageLogCategory.System
+          })
+        : state,
+      success: false,
+      harvestedItemIds: []
+    };
   }
   const cropDef = resolveCropDefinitions(state.campaign)[existing.cropId];
   if (!cropDef) return { state, success: false, harvestedItemIds: [] };

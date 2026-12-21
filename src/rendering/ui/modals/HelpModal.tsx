@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { commandRegistry, formatKeyChord } from '../../../core/input/command_registry.ts';
 import { inputScopeManager } from '../../../core/input/input_scope_manager.ts';
 import { openSettingsModal } from '../../../core/session/session_dom.ts';
-import { getBindingsForCommand, getDebugModeEnabled } from '../../../core/settings.ts';
+import { formatPrimaryCommandBinding, getBindingsForCommand, getDebugModeEnabled } from '../../../core/settings.ts';
 import { getRuleset } from '../../../rulesets/registry.ts';
 import { type GameState, UIMode } from '../../../types/game-state.types.ts';
 import type { CommandDefinition, CommandTier, InputScopeId, UIHelpSection } from '../../../types/input.types.ts';
@@ -70,22 +70,21 @@ function describeActiveScreen(state: GameState | null): { readonly title: string
       };
     case UIMode.Game:
       if (inputScopeManager.getActiveScopes(state).includes('targeting_inspect')) {
+        const targetKey = formatPrimaryCommandBinding('combat.target_toggle', 'F');
         return {
           title: 'Examine / Target Reticle',
-          summary:
-            'Move the cursor across tiles to inspect actors and hazards. Press Enter/F to confirm or Escape to exit.'
+          summary: `Move the cursor across tiles to inspect actors and hazards. Press Enter/${targetKey} to confirm or Escape to exit.`
         };
       }
       return {
         title: 'Tactical Gameplay Viewport',
-        summary:
-          'Move with Arrow keys, Numpad, or WASD/Vi keys. Press F6 to focus HUD cards via keyboard, V for context actions, or X to examine tiles.'
+        summary: `Move with Arrow keys, Numpad, or WASD/Vi keys. Press F6 to focus HUD cards via keyboard, ${formatPrimaryCommandBinding('action.verb_menu', 'V')} for context actions, or ${formatPrimaryCommandBinding('action.inspect', 'X')} to examine tiles.`
       };
     case UIMode.VerbMenu:
       return {
         title: 'Context Interaction Menu',
         summary:
-          'Use Up/Down arrows or number keys 1–9 to choose an interaction verb, Enter to execute, or Escape to cancel.'
+          'Use Up/Down arrows or number keys 1–9 to choose an interaction verb, / or any letter to filter, Enter to execute, or Escape to cancel.'
       };
     case UIMode.CartridgeModal: {
       const modalLabels: Readonly<Record<string, string>> = {
@@ -325,8 +324,7 @@ export function HelpModal({ initialTab = 'context' }: HelpModalProps = {}): JSX.
               })}
               {!debugEnabled ? (
                 <span className="ui-field__hint">
-                  Developer debug shortcuts (Alt+R, Alt+G, Alt+E, Alt+`) are hidden until Debug Mode is enabled in
-                  Settings.
+                  {`Developer debug shortcuts (${formatPrimaryCommandBinding('debug.reveal_map', 'Alt+R')}, ${formatPrimaryCommandBinding('debug.god_mode', 'Alt+G')}, ${formatPrimaryCommandBinding('debug.spawn_entity', 'Alt+E')}, ${formatPrimaryCommandBinding('panel.debug', 'Alt+`')}) are hidden until Debug Mode is enabled in Settings.`}
                 </span>
               ) : null}
             </div>
