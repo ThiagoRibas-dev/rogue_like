@@ -1,6 +1,10 @@
 import { z } from 'zod';
 import { AUTHORING_LEVELS } from '../../constants/campaign.constants.ts';
-import { CAMPAIGN_SCHEMA_REGISTRY, type CampaignEditorGroupId } from '../../constants/campaign_manifest.constants.ts';
+import {
+  CAMPAIGN_SCHEMA_REGISTRY,
+  type CampaignCategoryDescriptor,
+  type CampaignEditorGroupId
+} from '../../constants/campaign_manifest.constants.ts';
 import { type CampaignData, CampaignDataSchema, unwrapZodSchema } from '../../types/campaign.types.ts';
 import type { TabDefinition, ViewGroup, ViewPanelType } from '../../types/ruleset.types.ts';
 
@@ -60,6 +64,12 @@ const EDITOR_GROUP_DEFS: ReadonlyArray<{
     description: 'Setup villains, scheme recipes, agreements, and nemesis hierarchies.'
   },
   {
+    id: 'vocabularies',
+    icon: '📚',
+    label: 'Vocabularies',
+    description: 'Domain vocabularies, verb tables, anatomy plans, and AI or trigger building blocks.'
+  },
+  {
     id: 'tools',
     icon: '🧪',
     label: 'Tools & Lab',
@@ -67,12 +77,27 @@ const EDITOR_GROUP_DEFS: ReadonlyArray<{
   }
 ];
 
+/**
+ * Single point of control resolving the effective Activity Bar group for a campaign registry.
+ * Routes all editable non-core `tier: 'vocabulary'` registries into `'vocabularies'` while
+ * keeping Core Config vocabularies (`tagRegistry`, `systemContent`) inside `'core'`.
+ *
+ * @param desc Manifest descriptor for a top-level `CampaignData` key.
+ * @returns Effective `EditorGroupId`.
+ */
+export function resolveEffectiveEditorGroupId(desc: CampaignCategoryDescriptor): EditorGroupId {
+  if (desc.tier === 'vocabulary' && desc.groupId !== 'core' && desc.editorVisibility !== 'hidden') {
+    return 'vocabularies';
+  }
+  return desc.groupId;
+}
+
 function buildCategoryMeta(): Readonly<Record<keyof CampaignData, CampaignCategoryMeta>> {
   const out = {} as Record<keyof CampaignData, CampaignCategoryMeta>;
   for (const key of Object.keys(CAMPAIGN_SCHEMA_REGISTRY) as Array<keyof CampaignData>) {
     const desc = CAMPAIGN_SCHEMA_REGISTRY[key];
     out[key] = {
-      groupId: desc.groupId,
+      groupId: resolveEffectiveEditorGroupId(desc),
       label: desc.label,
       ...(desc.customPanel ? { customPanel: true } : {})
     };
@@ -135,7 +160,8 @@ function buildEditorViewGroups(): ViewGroup[] {
   for (const key of Object.keys(CampaignDataSchema.shape) as Array<keyof CampaignData>) {
     const desc = CAMPAIGN_SCHEMA_REGISTRY[key];
     if (desc.editorVisibility === 'hidden') continue;
-    const targetList = tabsByGroup.get(desc.groupId) ?? tabsByGroup.get('core');
+    const effectiveGroupId = resolveEffectiveEditorGroupId(desc);
+    const targetList = tabsByGroup.get(effectiveGroupId) ?? tabsByGroup.get('core');
     targetList?.push({
       id: key,
       label: desc.label,

@@ -7,8 +7,9 @@
 - [Core Console: AI Behavior Trees & Tactics (12 files)](#core-console-ai-behavior-trees-tactics)
 - [Core Console: Action Pipeline & Commands (10 files)](#core-console-action-pipeline-commands)
 - [Core Console: App Entry & Wiring (2 files)](#core-console-app-entry-wiring)
-- [Core Console: Campaign Editor (1 files)](#core-console-campaign-editor)
+- [Core Console: Campaign Editor (3 files)](#core-console-campaign-editor)
 - [Core Console: Campaign Editor Subsystem (33 files)](#core-console-campaign-editor-subsystem)
+- [Core Console: Campaign Editor UI (1 files)](#core-console-campaign-editor-ui)
 - [Core Console: Campaign Loader (1 files)](#core-console-campaign-loader)
 - [Core Console: Campaign Manifest (1 files)](#core-console-campaign-manifest)
 - [Core Console: Combat & Tactical Action Primitives (4 files)](#core-console-combat-tactical-action-primitives)
@@ -43,6 +44,7 @@
 - [Core Console: Types & Schemas (1 files)](#core-console-types-schemas)
 - [Core Console: Types & World Chunk Contracts (1 files)](#core-console-types-world-chunk-contracts)
 - [Core Console: UI & Rendering (1 files)](#core-console-ui-rendering)
+- [Core Console: UI Primitives (3 files)](#core-console-ui-primitives)
 - [Core Console: Utility Helpers (19 files)](#core-console-utility-helpers)
 - [Core Console: Web Workers & Async Simulation (6 files)](#core-console-web-workers-async-simulation)
 
@@ -95,10 +97,12 @@
 
 ## Core Console: Campaign Editor
 
-**Modules in this domain:** 1
+**Modules in this domain:** 3
 
 | File | Tier | Responsibility | Canonical Entry Points | Ownership Boundary (Includes / Excludes) | Anti-Patterns |
 | :--- | :--- | :--- | :--- | :--- | :--- |
+| `src/editor/dialogue_tree_ops.ts` | `tier1_console` | Pure RFC 6902 patch builders for DialogueTree node CRUD, atomic node ID renaming with pointer rewriting, and option deletion/reordering. | `DialogueOpsResult`, `buildAddDialogueNodeOps`, `buildRenameDialogueNodeOps`, `buildDeleteDialogueNodeOps`, `buildDeleteDialogueOptionOps`, `buildReorderDialogueOptionOps` | **Includes:** Deterministic JSON Pointer patch generation for dialogue tree mutations.<br>**Excludes:** UI dialogs, controller state, or runtime dialogue execution. | • Never rename or delete dialogue nodes by mutating raw tree objects or leaving dangling nextNodeId/onKnownNodeId/onUnknownNodeId pointers. |
+| `src/editor/editor_id_validation.ts` | `tier1_console` | Canonical Campaign Editor dictionary record ID validation supporting colon-namespaced identifiers while rejecting RFC 6901 delimiters and whitespace. | `EDITOR_RECORD_ID_REGEX`, `validateEditorRecordId` | **Includes:** Record ID regex constant and uniqueness/format validator shared across sidebar, quick fixes, and visual editors.<br>**Excludes:** DOM dialogs, store state, or JSON Patch application. | • Never duplicate ad-hoc record ID regexes in individual editor views. |
 | `src/editor/faction_matrix_ops.ts` | `tier1_console` | Pure RFC 6902 patch builders for symmetric Faction Matrix row/column creation and sparse-safe relation updates. | `buildAddFactionOps`, `buildSetFactionRelationOps` | **Includes:** Deterministic JSON Pointer patch generation for faction matrix edits.<br>**Excludes:** UI dialogs, controller state, or validation orchestration. | • Never emit asymmetric faction stubs or fragile op:'replace' updates on sparse matrix cells. |
 
 ## Core Console: Campaign Editor Subsystem
@@ -140,6 +144,14 @@
 | `src/editor/validator/trigger.validator.ts` | `tier1_console` | Helper to analyze and report a cycle. Only reports errors if the cycle lacks gating conditions. | `validateTriggers` | **Includes:** Pure implementation and exports for src/editor/validator/trigger.validator.ts.<br>**Excludes:** External state mutation or unrelated subsystem logic. | • Do not duplicate or bypass exports from src/editor/validator/trigger.validator.ts. |
 | `src/editor/validator/validator.types.ts` | `tier1_console` | Module implementation for src/editor/validator/validator.types.ts | *None (Internal / Leaf / Ambient)* | **Includes:** Coordinating facade and primary orchestration exports declared directly in src/editor/validator/validator.types.ts.<br>**Excludes:** Underlying primitive symbols re-exported from leaf modules (e.g. src/types/ruleset.types.ts). | • Do not duplicate or bypass exports from src/editor/validator/validator.types.ts. |
 | `src/editor/workspace_file_service.ts` | `tier1_console` | Parses, imports, and packages full campaigns and sparse layered-mod ZIP archives. | `CAMPAIGN_FILES`, `readCampaignFromZip`, `writeCampaignToZip`, `writeCampaignModPatchToZip` | **Includes:** Coordinating facade and primary orchestration exports declared directly in src/editor/workspace_file_service.ts.<br>**Excludes:** Underlying primitive symbols re-exported from leaf modules (e.g. src/editor/blank_slate_campaign.ts). | • Do not duplicate or bypass exports from src/editor/workspace_file_service.ts. |
+
+## Core Console: Campaign Editor UI
+
+**Modules in this domain:** 1
+
+| File | Tier | Responsibility | Canonical Entry Points | Ownership Boundary (Includes / Excludes) | Anti-Patterns |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| `src/rendering/ui/editor/PlaytestLaunchModal.tsx` | `tier1_console` | Lightweight modal dialog for launching a playtest from a chosen starting area (defaulting to a non-destructive staged override with optional default startingAreaId writeback). | `PlaytestLaunchModalProps`, `PlaytestLaunchModal` | **Includes:** Pre-launch UI for selecting starting area, optional seed override, and staging playtest launch.<br>**Excludes:** Runtime game bootstrap or IndexedDB persistence internals (delegated to playtest_bridge.ts). | • Never mutate rules.map.startingAreaId during playtest launch unless the user explicitly checks the override writeback box. |
 
 ## Core Console: Campaign Loader
 
@@ -696,7 +708,7 @@
 | `src/rendering/ui/editor/EditorSplash.tsx` | `tier1_console` | Campaign Editor welcome view supporting workspace resume, ZIP import, new campaign creation, and Simulation Lab jump. | `EditorSplash` | **Includes:** Editor splash screen UI in src/rendering/ui/editor/EditorSplash.tsx.<br>**Excludes:** File system persistence logic. | • Use dialogService/toastService instead of native browser alerts. |
 | `src/rendering/ui/editor/EditorToolbar.tsx` | `tier1_console` | Top Campaign Editor action bar with Undo/Redo, Save, ZIP & Mod Patch export, Base Campaign selector, Jump Ctrl+K, Validation toggle, Theme switcher, Playtest, and Exit. | `exportValidatedCampaignZip`, `exportValidatedModPatchZip`, `launchEditorPlaytest`, `requestExitEditor`, `EditorToolbar` | **Includes:** Toolbar UI and export/playtest/exit command helpers in src/rendering/ui/editor/EditorToolbar.tsx.<br>**Excludes:** Simulation loop mutation. | • Never duplicate exportValidatedCampaignZip, exportValidatedModPatchZip, or launchEditorPlaytest logic elsewhere. |
 | `src/rendering/ui/editor/EditorWorkspace.tsx` | `tier1_console` | Main right-hand editor workspace routing between category tabs, recursive Zod forms, and specialized domain views. | `EditorWorkspace` | **Includes:** Workspace tab routing and item header in src/rendering/ui/editor/EditorWorkspace.tsx.<br>**Excludes:** Low-level field widget rendering. | • Never branch on content IDs or hardcode category lists outside CampaignDataSchema. |
-| `src/rendering/ui/editor/forms/zod_form_helpers.ts` | `tier1_console` | Pure schema unwrapping and exact/descendant validation error grouping (re-exports buildDefaultValueForZodSchema from default_record_builder.ts). | `UnwrappedZodSchema`, `unwrapZodFieldSchema`, `collectFieldErrors` | **Includes:** Pure Zod schema introspection helpers for Preact forms.<br>**Excludes:** DOM rendering or EditorController mutation. | • Keep all helpers pure and SSR/Happy-DOM safe. |
+| `src/rendering/ui/editor/forms/zod_form_helpers.ts` | `tier1_console` | Pure schema unwrapping and exact/descendant validation error grouping (re-exports buildDefaultValueForZodSchema from default_record_builder.ts). | `UnwrappedZodSchema`, `unwrapZodFieldSchema`, `collectFieldErrors`, `buildSetFieldValueOp` | **Includes:** Pure Zod schema introspection helpers for Preact forms.<br>**Excludes:** DOM rendering or EditorController mutation. | • Keep all helpers pure and SSR/Happy-DOM safe. |
 | `src/rendering/ui/editor/forms/ZodFormContainers.tsx` | `tier1_console` | Collapsible Accordion object container and reorderable array container for Preact Zod forms. | `ZodObjectFieldProps`, `ZodObjectField`, `ZodArrayFieldProps`, `ZodArrayField` | **Includes:** ZodObject and ZodArray container components in src/rendering/ui/editor/forms/ZodFormContainers.tsx.<br>**Excludes:** Leaf primitive widgets. | • Never use RFC 6902 append /- when inserting array elements; use explicit numeric indices. |
 | `src/rendering/ui/editor/forms/ZodFormPrimitives.tsx` | `tier1_console` | Preact primitive field renderers (string, enum, number, boolean, color, reference Select, multi-tag picker, raw JSON fallback). | `ZodPrimitiveFieldProps`, `ZodPrimitiveField`, `AddOptionalFieldButton` | **Includes:** Leaf Zod scalar/array-tag controls in src/rendering/ui/editor/forms/ZodFormPrimitives.tsx.<br>**Excludes:** Container recursion or union branching. | • Guard inputs via shared FormControls primitives instead of raw DOM innerHTML. |
 | `src/rendering/ui/editor/forms/ZodFormRenderer.tsx` | `tier1_console` | Recursive Preact form dispatcher routing Zod schemas to primitives, records, unions, arrays, and objects. | `ZodFormRendererProps`, `ZodFormRenderer` | **Includes:** Top-level Zod schema switch in src/rendering/ui/editor/forms/ZodFormRenderer.tsx.<br>**Excludes:** Schema modification or imperative DOM building. | • Never silence unhandled complex types silently when ZodRecordEditor or ZodUnionEditor applies. |
@@ -830,6 +842,16 @@
 | File | Tier | Responsibility | Canonical Entry Points | Ownership Boundary (Includes / Excludes) | Anti-Patterns |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | `src/rendering/ui/modals/HomesteadModal.tsx` | `tier1_console` | Tier-1 Console Preact modal (UIMode.Homestead) for managing settlement residents, authority-gated occupation/hobby/bed/priority assignments, companion stances/gambits/tricks/mount tasks, policies, roles, farming fertility, and pastures. | `HomesteadModal` | **Includes:** Interactive 4-tab Homestead Resident & Policy Board modal projecting live ECS/colony state and ICartridgeUIAdapter.getLeaderAuthoritySummary.<br>**Excludes:** Direct cartridge imports or bypassed authority checks (routes mutations through settlement.system.ts and companion_commands.system.ts SPOCs). | • Never import D&D 3.5e cartridge modules directly into HomesteadModal.tsx; project cartridge leadership summaries via ICartridgeUIAdapter. |
+
+## Core Console: UI Primitives
+
+**Modules in this domain:** 3
+
+| File | Tier | Responsibility | Canonical Entry Points | Ownership Boundary (Includes / Excludes) | Anti-Patterns |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| `src/rendering/ui/primitives/MenuDropdown.tsx` | `tier1_console` | Accessible single-level action dropdown menu primitive with Escape/outside-click dismissal, dividers, danger/disabled states, and optional header slot. | `MenuDropdownItem`, `MenuDropdownProps`, `MenuDropdown` | **Includes:** Presentational dropdown menu component styled with --ui-* tokens.<br>**Excludes:** Campaign editor business logic or nested submenu state machines. | • Do not inline custom popover button-list logic when a single-level action menu suffices. |
+| `src/rendering/ui/primitives/SearchableCombobox.tsx` | `tier1_console` | Controlled accessible fuzzy-searchable combobox powered by scoreFuzzyTextMatch with keyboard navigation, custom-value entry, and leading thumbnail slots. | `COMBOBOX_AUTO_UPGRADE_THRESHOLD`, `MAX_COMBOBOX_VISIBLE_OPTIONS`, `SearchableComboboxProps`, `filterAndRankComboboxOptions`, `SearchableCombobox` | **Includes:** Reusable fuzzy-searchable select replacement and ranking helper.<br>**Excludes:** Campaign document loading or direct EditorController mutations. | • Do not duplicate fuzzy filtering logic outside filterAndRankComboboxOptions/scoreFuzzyTextMatch. |
+| `src/rendering/ui/primitives/SpriteThumbnail.tsx` | `tier1_console` | Presentational pixelated sprite thumbnail component wrapping renderSpriteToDataUrl with a monogram fallback when no sprite data URL resolves. | `SpriteThumbnailProps`, `SpriteThumbnail` | **Includes:** Lightweight sprite preview img/fallback rendering.<br>**Excludes:** Sprite atlas loading, decoding, or pack management. | • Never call canvas drawing directly in form fields for sprite previews; delegate to SpriteThumbnail. |
 
 ## Core Console: Utility Helpers
 

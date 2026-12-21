@@ -414,17 +414,29 @@ describe('Milestone 217 — Campaign Editor UX Overhaul UI Integration', () => {
       editorStore.bindController(editor);
 
       render(<EditorToolbar />, container);
-      const exportModBtn = Array.from(container.querySelectorAll<HTMLButtonElement>('button')).find((b) =>
-        b.textContent?.includes('Export Mod Patch')
-      );
+      const openModMenu = async (): Promise<void> => {
+        const modTrigger = Array.from(container.querySelectorAll<HTMLButtonElement>('button')).find(
+          (b) => b.getAttribute('aria-label') === 'Mod patch menu' || b.textContent?.trim().startsWith('Mod')
+        );
+        expect(modTrigger).toBeDefined();
+        modTrigger!.click();
+        await flushPreact();
+      };
+      const findExportModBtn = (): HTMLButtonElement | undefined =>
+        Array.from(container.querySelectorAll<HTMLButtonElement>('[role="menuitem"], button')).find((b) =>
+          b.textContent?.includes('Export Mod Patch')
+        );
+
+      await openModMenu();
+      const exportModBtn = findExportModBtn();
       expect(exportModBtn).toBeDefined();
       expect(exportModBtn!.disabled).toBe(true);
 
       editor.applyOperations([{ op: 'add', path: '/manifest/baseCampaignId', value: 'default' }]);
       render(<EditorToolbar />, container);
-      const enabledBtn = Array.from(container.querySelectorAll<HTMLButtonElement>('button')).find((b) =>
-        b.textContent?.includes('Export Mod Patch')
-      );
+      await flushPreact();
+      const enabledBtn = findExportModBtn();
+      expect(enabledBtn).toBeDefined();
       expect(enabledBtn!.disabled).toBe(false);
       expect(editor.getDocument().manifest.baseCampaignId).toBe('default');
     } finally {

@@ -3498,7 +3498,8 @@
     "canonicalEntryPoints": [
       "UnwrappedZodSchema",
       "unwrapZodFieldSchema",
-      "collectFieldErrors"
+      "collectFieldErrors",
+      "buildSetFieldValueOp"
     ],
     "ownershipBoundary": {
       "includes": "Pure Zod schema introspection helpers for Preact forms.",
@@ -9767,6 +9768,110 @@
     },
     "antiPatterns": [
       "Never emit asymmetric faction stubs or fragile op:'replace' updates on sparse matrix cells."
+    ]
+  },
+  "src/editor/editor_id_validation.ts": {
+    "domain": "Core Console: Campaign Editor",
+    "tier": "tier1_console",
+    "responsibility": "Canonical Campaign Editor dictionary record ID validation supporting colon-namespaced identifiers while rejecting RFC 6901 delimiters and whitespace.",
+    "canonicalEntryPoints": [
+      "EDITOR_RECORD_ID_REGEX",
+      "validateEditorRecordId"
+    ],
+    "ownershipBoundary": {
+      "includes": "Record ID regex constant and uniqueness/format validator shared across sidebar, quick fixes, and visual editors.",
+      "excludes": "DOM dialogs, store state, or JSON Patch application."
+    },
+    "antiPatterns": [
+      "Never duplicate ad-hoc record ID regexes in individual editor views."
+    ]
+  },
+  "src/editor/dialogue_tree_ops.ts": {
+    "domain": "Core Console: Campaign Editor",
+    "tier": "tier1_console",
+    "responsibility": "Pure RFC 6902 patch builders for DialogueTree node CRUD, atomic node ID renaming with pointer rewriting, and option deletion/reordering.",
+    "canonicalEntryPoints": [
+      "DialogueOpsResult",
+      "buildAddDialogueNodeOps",
+      "buildRenameDialogueNodeOps",
+      "buildDeleteDialogueNodeOps",
+      "buildDeleteDialogueOptionOps",
+      "buildReorderDialogueOptionOps"
+    ],
+    "ownershipBoundary": {
+      "includes": "Deterministic JSON Pointer patch generation for dialogue tree mutations.",
+      "excludes": "UI dialogs, controller state, or runtime dialogue execution."
+    },
+    "antiPatterns": [
+      "Never rename or delete dialogue nodes by mutating raw tree objects or leaving dangling nextNodeId/onKnownNodeId/onUnknownNodeId pointers."
+    ]
+  },
+  "src/rendering/ui/primitives/MenuDropdown.tsx": {
+    "domain": "Core Console: UI Primitives",
+    "tier": "tier1_console",
+    "responsibility": "Accessible single-level action dropdown menu primitive with Escape/outside-click dismissal, dividers, danger/disabled states, and optional header slot.",
+    "canonicalEntryPoints": [
+      "MenuDropdownItem",
+      "MenuDropdownProps",
+      "MenuDropdown"
+    ],
+    "ownershipBoundary": {
+      "includes": "Presentational dropdown menu component styled with --ui-* tokens.",
+      "excludes": "Campaign editor business logic or nested submenu state machines."
+    },
+    "antiPatterns": [
+      "Do not inline custom popover button-list logic when a single-level action menu suffices."
+    ]
+  },
+  "src/rendering/ui/primitives/SearchableCombobox.tsx": {
+    "domain": "Core Console: UI Primitives",
+    "tier": "tier1_console",
+    "responsibility": "Controlled accessible fuzzy-searchable combobox powered by scoreFuzzyTextMatch with keyboard navigation, custom-value entry, and leading thumbnail slots.",
+    "canonicalEntryPoints": [
+      "COMBOBOX_AUTO_UPGRADE_THRESHOLD",
+      "MAX_COMBOBOX_VISIBLE_OPTIONS",
+      "SearchableComboboxProps",
+      "filterAndRankComboboxOptions",
+      "SearchableCombobox"
+    ],
+    "ownershipBoundary": {
+      "includes": "Reusable fuzzy-searchable select replacement and ranking helper.",
+      "excludes": "Campaign document loading or direct EditorController mutations."
+    },
+    "antiPatterns": [
+      "Do not duplicate fuzzy filtering logic outside filterAndRankComboboxOptions/scoreFuzzyTextMatch."
+    ]
+  },
+  "src/rendering/ui/primitives/SpriteThumbnail.tsx": {
+    "domain": "Core Console: UI Primitives",
+    "tier": "tier1_console",
+    "responsibility": "Presentational pixelated sprite thumbnail component wrapping renderSpriteToDataUrl with a monogram fallback when no sprite data URL resolves.",
+    "canonicalEntryPoints": [
+      "SpriteThumbnailProps",
+      "SpriteThumbnail"
+    ],
+    "ownershipBoundary": {
+      "includes": "Lightweight sprite preview img/fallback rendering.",
+      "excludes": "Sprite atlas loading, decoding, or pack management."
+    },
+    "antiPatterns": [
+      "Never call canvas drawing directly in form fields for sprite previews; delegate to SpriteThumbnail."
+    ]
+  },
+  "src/rendering/ui/editor/PlaytestLaunchModal.tsx": {
+    "domain": "Core Console: Campaign Editor UI",
+    "tier": "tier1_console",
+    "responsibility": "Lightweight modal dialog for launching a playtest from a chosen starting area (defaulting to a non-destructive staged override with optional default startingAreaId writeback).",
+    "canonicalEntryPoints": [
+      "PlaytestLaunchModalProps",
+      "PlaytestLaunchModal"
+    ],
+    "ownershipBoundary": {
+      "includes": "Pre-launch UI for selecting starting area, optional seed override, and staging playtest launch.",
+      "excludes": "Runtime game bootstrap or IndexedDB persistence internals (delegated to playtest_bridge.ts)."
+    },
+    "antiPatterns": [
+      "Never mutate rules.map.startingAreaId during playtest launch unless the user explicitly checks the override writeback box."
     ]
   },
   "src/utils/campaign_defaults.ts": {

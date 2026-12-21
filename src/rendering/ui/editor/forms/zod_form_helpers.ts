@@ -7,6 +7,8 @@ import {
   readDirectEditorMeta
 } from '../../../../types/editor_metadata.types.ts';
 
+import type { PatchOperation } from '../../../../utils/json-patch.ts';
+
 export { buildDefaultValueForZodSchema };
 
 /** Result of unwrapping `ZodOptional`, `ZodNullable`, `ZodDefault`, `ZodEffects`, and `ZodLazy`. */
@@ -94,4 +96,42 @@ export function collectFieldErrors(
     }
   }
   return { exact, descendantCount };
+}
+
+/**
+ * Builds an RFC 6902 patch operation setting `nextVal` at `basePath` against `doc`.
+ * Emits `op: 'replace'` whenever targeting an existing array index or existing object key,
+ * preventing RFC 6902 array `op: 'add'` splice corruption on `ZodTupleField` and primitive `ZodArrayField`.
+ */
+export function buildSetFieldValueOp(doc: unknown, basePath: string, nextVal: unknown): PatchOperation {
+  const segments = basePath
+    .split('/')
+    .filter((s, i) => i > 0 || s !== '')
+    .map((seg) => seg.replace(/~1/g, '/').replace(/~0/g, '~'));
+  if (segments.length === 0) {
+    return { op: 'add', path: basePath, value: nextVal };
+  }
+
+  let parent: unknown = doc;
+  for (let i = 0; i < segments.length - 1; i++) {
+    if (parent === null || typeof parent !== 'object') {
+      parent = undefined;
+      break;
+    }
+    parent = (parent as Record<string, unknown>)[segments[i]!];
+  }
+
+  const targetKey = segments[segments.length - 1]!;
+  if (Array.isArray(parent)) {
+    const idx = Number.parseInt(targetKey, 10);
+    if (Number.isInteger(idx) && idx >= 0 && idx < parent.length) {
+      return { op: 'replace', path: basePath, value: nextVal };
+    }
+    return { op: 'add', path: basePath, value: nextVal };
+  }
+
+  if (parent !== null && typeof parent === 'object' && Object.prototype.hasOwnProperty.call(parent, targetKey)) {
+    return { op: 'replace', path: basePath, value: nextVal };
+  }
+  return { op: 'add', path: basePath, value: nextVal };
 }

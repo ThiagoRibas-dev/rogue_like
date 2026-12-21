@@ -894,8 +894,8 @@ export const RulesConfigSchema = z.object({
   spawning: z.object({
     maxMonstersPerRoom: z.number().int().nonnegative(),
     maxItemsPerRoom: z.number().int().nonnegative(),
-    spawnWeights: z.record(z.string(), z.number().int().nonnegative()),
-    lootTable: z.record(z.string(), z.number().int().nonnegative()),
+    spawnWeights: z.record(zRef('entity'), z.number().int().nonnegative()),
+    lootTable: z.record(zRef('item'), z.number().int().nonnegative()),
     lootDropChance: z.number().nonnegative().max(1).default(0),
     groupBudgets: z.record(z.string(), z.number().int().nonnegative()).optional(),
     densityCeilingPerChunk: z.number().int().positive().optional(),

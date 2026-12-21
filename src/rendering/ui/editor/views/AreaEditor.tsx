@@ -15,7 +15,9 @@ import { isEffectiveSpriteMode } from '../../../procedural_sprites.ts';
 import { Automap3DViewport } from '../../primitives/Automap3DViewport.tsx';
 import { Button } from '../../primitives/Button.tsx';
 import { Badge } from '../../primitives/DataDisplay.tsx';
-import { NumberInput } from '../../primitives/FormControls.tsx';
+import { Checkbox, NumberInput } from '../../primitives/FormControls.tsx';
+import { PlaytestLaunchModal } from '../PlaytestLaunchModal.tsx';
+import { editorStore } from '../editor_store.ts';
 import { ZodFormRenderer } from '../forms/ZodFormRenderer.tsx';
 import { AreaStaticPainter } from './AreaStaticPainter.tsx';
 
@@ -44,6 +46,8 @@ export function AreaEditor({ controller, area, basePath, errors }: AreaEditorPro
   const [zBounds, setZBounds] = useState<{ readonly minZ: number; readonly maxZ: number }>({ minZ: 0, maxZ: 0 });
   const [unreachablePortals, setUnreachablePortals] = useState<ReadonlyArray<string>>([]);
   const [genError, setGenError] = useState<string | null>(null);
+  const [showEntities, setShowEntities] = useState<boolean>(true);
+  const [playtestModalOpen, setPlaytestModalOpen] = useState<boolean>(false);
 
   const sandboxContainerRef = useRef<HTMLDivElement>(null);
   const displayRef = useRef<ROT.Display | null>(null);
@@ -161,25 +165,60 @@ export function AreaEditor({ controller, area, basePath, errors }: AreaEditorPro
       }
     }
 
+    if (showEntities) {
+      for (const pe of generatedArea.placedEntities ?? []) {
+        if ((pe.z ?? 0) !== clampedZ) continue;
+        const vx = pe.x - originX;
+        const vy = pe.y - originY;
+        if (vx < 0 || vx >= width || vy < 0 || vy >= height) continue;
+        const tpl = doc.entities[pe.templateId];
+        if (!tpl) continue;
+        drawCell(display, vx, vy, isSpriteMode, {
+          glyph: tpl.glyph || '?',
+          fg: tpl.fg || '#facc15',
+          bg: '#1e1b4b',
+          ...(tpl.spriteId ? { spriteId: tpl.spriteId } : {})
+        });
+      }
+    }
+
     if ((generatedArea.startPos.z ?? 0) === clampedZ) {
-      drawCell(display, generatedArea.startPos.x - originX, generatedArea.startPos.y - originY, isSpriteMode, {
-        glyph: '@',
-        fg: '#00ff00',
-        bg: '#000000',
-        spriteId: 'player'
-      });
+      const svx = generatedArea.startPos.x - originX;
+      const svy = generatedArea.startPos.y - originY;
+      if (svx >= 0 && svx < width && svy >= 0 && svy < height) {
+        drawCell(display, svx, svy, isSpriteMode, {
+          glyph: '@',
+          fg: '#00ff00',
+          bg: '#000000',
+          spriteId: 'player'
+        });
+      }
     }
 
     for (const portal of generatedArea.portals) {
       if ((portal.z ?? 0) !== clampedZ) continue;
-      drawCell(display, portal.x - originX, portal.y - originY, isSpriteMode, {
+      const pvx = portal.x - originX;
+      const pvy = portal.y - originY;
+      if (pvx < 0 || pvx >= width || pvy < 0 || pvy >= height) continue;
+      drawCell(display, pvx, pvy, isSpriteMode, {
         glyph: 'O',
         fg: '#ff00ff',
         bg: '#000000',
         spriteId: 'stairs_down'
       });
     }
-  }, [area.generatorType, generatedArea, zBounds, previewZ, doc, width, height, displayReadyTick, viewMode]);
+  }, [
+    area.generatorType,
+    generatedArea,
+    zBounds,
+    previewZ,
+    doc,
+    width,
+    height,
+    displayReadyTick,
+    viewMode,
+    showEntities
+  ]);
 
   const local3DScene = useMemo(() => {
     if (viewMode !== '3d') return null;
@@ -249,12 +288,18 @@ export function AreaEditor({ controller, area, basePath, errors }: AreaEditorPro
 
       <div className="ui-editor-split__right">
         <div className="ui-editor-z-toolbar" data-testid="editor-area-view-toggle">
+          <Button size="sm" variant="ghost" onClick={() => editorStore.selectItem(null)}>
+            ← World Graph
+          </Button>
           <button type="button" className="ui-chip" aria-pressed={viewMode === '2d'} onClick={() => setViewMode('2d')}>
             2D Slice
           </button>
           <button type="button" className="ui-chip" aria-pressed={viewMode === '3d'} onClick={() => setViewMode('3d')}>
             3D Dungeon View
           </button>
+          <Button size="sm" variant="primary" onClick={() => setPlaytestModalOpen(true)}>
+            ▶ Playtest from Here
+          </Button>
           {area.generatorType !== 'static' ? (
             <div className="ui-editor-row" style={{ marginLeft: 'auto' }}>
               <span className="ui-editor-muted">Seed:</span>
@@ -270,7 +315,7 @@ export function AreaEditor({ controller, area, basePath, errors }: AreaEditorPro
               />
               <Button
                 size="sm"
-                variant="primary"
+                variant="secondary"
                 onClick={() => {
                   setIsCustomSeed(true);
                   setSeedTick((t) => t + 1);
@@ -297,8 +342,12 @@ export function AreaEditor({ controller, area, basePath, errors }: AreaEditorPro
               <div className="ui-editor-row">
                 <h3>Live Generator Sandbox</h3>
                 <Badge tone="accent">Z={previewZ}</Badge>
+                <Badge tone="neutral">
+                  {generatedArea?.placedEntities?.filter((pe) => (pe.z ?? 0) === previewZ).length ?? 0} entities
+                </Badge>
               </div>
               <div className="ui-editor-row">
+                <Checkbox label="Show Entities" checked={showEntities} onChange={setShowEntities} />
                 <Button
                   size="sm"
                   disabled={previewZ <= zBounds.minZ}
@@ -329,6 +378,15 @@ export function AreaEditor({ controller, area, basePath, errors }: AreaEditorPro
           </div>
         )}
       </div>
+
+      {playtestModalOpen ? (
+        <PlaytestLaunchModal
+          controller={controller}
+          initialAreaId={area.id}
+          initialSpawnPos={generatedArea?.startPos}
+          onClose={() => setPlaytestModalOpen(false)}
+        />
+      ) : null}
     </div>
   );
 }

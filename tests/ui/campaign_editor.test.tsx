@@ -538,12 +538,12 @@ describe('Phase 44 Preact Campaign Editor & Schema Auto-Discovery', () => {
       expect(avatarRow).not.toBeNull();
       expect(avatarRow!.getAttribute('data-inline-create-target')).toBe('entity');
       expect(avatarRow!.getAttribute('data-workbench-group')).toBe('deity_law_workbench');
-      expect(avatarRow!.querySelector('select')).not.toBeNull();
+      expect(avatarRow!.querySelector('select, [data-combobox-field]')).not.toBeNull();
 
       const weaponRow = container.querySelector('[data-field-path="/deities/test_deity/favoredWeaponId"]');
       expect(weaponRow).not.toBeNull();
       expect(weaponRow!.getAttribute('data-inline-create-target')).toBe('item');
-      expect(weaponRow!.querySelector('select')).not.toBeNull();
+      expect(weaponRow!.querySelector('select, [data-combobox-field]')).not.toBeNull();
 
       // 2. Crop seedItemId & fg color_picker widgetHint
       const firstCropId = Object.keys(doc.crops)[0];
@@ -562,7 +562,7 @@ describe('Phase 44 Preact Campaign Editor & Schema Auto-Discovery', () => {
         expect(seedRow).not.toBeNull();
         expect(seedRow!.getAttribute('data-inline-create-target')).toBe('item');
         expect(seedRow!.getAttribute('data-workbench-group')).toBe('settlement_workbench');
-        expect(seedRow!.querySelector('select')).not.toBeNull();
+        expect(seedRow!.querySelector('select, [data-combobox-field]')).not.toBeNull();
 
         const colorRow = container.querySelector(`[data-field-path="/crops/${firstCropId}/fg"]`);
         expect(colorRow).not.toBeNull();
@@ -590,7 +590,7 @@ describe('Phase 44 Preact Campaign Editor & Schema Auto-Discovery', () => {
             `[data-field-path="/demographicProfiles/${firstProfileId}/cohortTemplateByOccupation/${firstOccKey}"]`
           );
           expect(cohortRow).not.toBeNull();
-          expect(cohortRow!.querySelector('select')).not.toBeNull();
+          expect(cohortRow!.querySelector('select, [data-combobox-field]')).not.toBeNull();
         }
       }
 
@@ -610,7 +610,7 @@ describe('Phase 44 Preact Campaign Editor & Schema Auto-Discovery', () => {
         const schedRef = container.querySelector(`[data-field-path="/occupations/${firstOccId}/defaultScheduleTemplateId"]`);
         expect(schedRef).not.toBeNull();
         expect(schedRef!.getAttribute('data-inline-create-target')).toBe('schedule');
-        expect(schedRef!.querySelector('select')).not.toBeNull();
+        expect(schedRef!.querySelector('select, [data-combobox-field]')).not.toBeNull();
       }
 
       const firstScheduleId = Object.keys(doc.schedules)[0];

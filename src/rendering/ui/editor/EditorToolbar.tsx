@@ -12,7 +12,8 @@ import { Button } from '../primitives/Button.tsx';
 import { Badge } from '../primitives/DataDisplay.tsx';
 import { Select, type SelectOption } from '../primitives/FormControls.tsx';
 import { Keycap } from '../primitives/Keycap.tsx';
-import { dialogService } from '../primitives/dialog_service.ts';
+import { MenuDropdown, type MenuDropdownItem } from '../primitives/MenuDropdown.tsx';
+import { dialogService, toastService } from '../primitives/dialog_service.ts';
 import { dedupeValidationDiagnostics, editorStore, useEditorSelector } from './editor_store.ts';
 import { stageEditorPlaytestLaunch } from './playtest_bridge.ts';
 
@@ -23,28 +24,64 @@ const EDITOR_THEME_OPTIONS: ReadonlyArray<SelectOption> = [
   { value: 'retro-crt', label: 'Retro CRT' }
 ];
 
+/** Options controlling validation enforcement when exporting workspace archives. */
+export interface ExportWorkspaceOptions {
+  /** When `true`, skips shallow & deep validation gates to produce a work-in-progress backup. */
+  readonly skipValidation?: boolean | undefined;
+}
+
+async function confirmWipExport(title: string, detailMessage: string): Promise<boolean> {
+  const proceed = await dialogService.confirm({
+    title,
+    message: `${detailMessage}\n\nCancel to review and fix errors, or export a WIP backup anyway?`,
+    confirmLabel: 'Export WIP Anyway',
+    cancelLabel: 'Cancel',
+    danger: true
+  });
+  if (!proceed) {
+    editorStore.setValidationDockOpen(true);
+  }
+  return proceed;
+}
+
 /**
  * Triggers campaign validation and exports the workspace to a downloadable ZIP archive.
+ * Offers an explicit `"Export WIP Anyway"` escape hatch when validation errors are present,
+ * or bypasses validation directly when `options.skipValidation` is `true`.
  */
-export async function exportValidatedCampaignZip(): Promise<void> {
+export async function exportValidatedCampaignZip(options?: ExportWorkspaceOptions): Promise<void> {
   const { controller } = editorStore.getSnapshot();
   if (!controller) return;
+
+  if (options?.skipValidation) {
+    await controller.exportZipWorkspace();
+    toastService.push('Exported WIP campaign ZIP (validation skipped).', 'warning');
+    return;
+  }
+
   const doc = controller.getDocument();
   const shallowErrors = controller.validate();
-  if (shallowErrors.some((e) => e.severity === 'error')) {
-    await dialogService.alert({
-      title: 'Validation Errors Present',
-      message: 'Cannot export with validation errors. Please fix them first.'
-    });
+  const blockingShallow = shallowErrors.filter((e) => e.severity === 'error');
+  if (blockingShallow.length > 0) {
+    const summary = `Found ${blockingShallow.length} validation error(s) before export.`;
+    const exportAnyway = await confirmWipExport('Validation Errors Present', summary);
+    if (!exportAnyway) return;
+    await controller.exportZipWorkspace();
+    toastService.push('Exported WIP campaign ZIP with validation errors.', 'warning');
     return;
   }
 
   const deepReport = await validateCampaign(doc, { includeFuzzer: false });
   if (deepReport.errors.length > 0) {
-    await dialogService.alert({
-      title: 'Deep Validation Failed',
-      message: deepReport.errors.map((e) => `- [${e.path}] ${e.message}`).join('\n')
-    });
+    const summary = deepReport.errors
+      .slice(0, 12)
+      .map((e) => `- [${e.path}] ${e.message}`)
+      .join('\n');
+    const extra = deepReport.errors.length > 12 ? `\n...and ${deepReport.errors.length - 12} more.` : '';
+    const exportAnyway = await confirmWipExport('Deep Validation Failed', `${summary}${extra}`);
+    if (!exportAnyway) return;
+    await controller.exportZipWorkspace();
+    toastService.push('Exported WIP campaign ZIP with deep validation errors.', 'warning');
     return;
   }
 
@@ -53,8 +90,10 @@ export async function exportValidatedCampaignZip(): Promise<void> {
 
 /**
  * Triggers campaign validation and exports a sparse layered Mod Patch ZIP diffed against `manifest.baseCampaignId`.
+ * Offers an explicit `"Export WIP Anyway"` escape hatch when validation errors are present,
+ * or bypasses validation directly when `options.skipValidation` is `true`.
  */
-export async function exportValidatedModPatchZip(): Promise<void> {
+export async function exportValidatedModPatchZip(options?: ExportWorkspaceOptions): Promise<void> {
   const { controller } = editorStore.getSnapshot();
   if (!controller || !controller.exportModPatchZipWorkspace) return;
   const doc = controller.getDocument();
@@ -66,21 +105,34 @@ export async function exportValidatedModPatchZip(): Promise<void> {
     return;
   }
 
+  if (options?.skipValidation) {
+    await controller.exportModPatchZipWorkspace();
+    toastService.push('Exported WIP Mod Patch ZIP (validation skipped).', 'warning');
+    return;
+  }
+
   const shallowErrors = controller.validate();
-  if (shallowErrors.some((e) => e.severity === 'error')) {
-    await dialogService.alert({
-      title: 'Validation Errors Present',
-      message: 'Cannot export a Mod Patch with validation errors. Please fix them first.'
-    });
+  const blockingShallow = shallowErrors.filter((e) => e.severity === 'error');
+  if (blockingShallow.length > 0) {
+    const summary = `Found ${blockingShallow.length} validation error(s) before Mod Patch export.`;
+    const exportAnyway = await confirmWipExport('Validation Errors Present', summary);
+    if (!exportAnyway) return;
+    await controller.exportModPatchZipWorkspace();
+    toastService.push('Exported WIP Mod Patch ZIP with validation errors.', 'warning');
     return;
   }
 
   const deepReport = await validateCampaign(doc, { includeFuzzer: false });
   if (deepReport.errors.length > 0) {
-    await dialogService.alert({
-      title: 'Deep Validation Failed',
-      message: deepReport.errors.map((e) => `- [${e.path}] ${e.message}`).join('\n')
-    });
+    const summary = deepReport.errors
+      .slice(0, 12)
+      .map((e) => `- [${e.path}] ${e.message}`)
+      .join('\n');
+    const extra = deepReport.errors.length > 12 ? `\n...and ${deepReport.errors.length - 12} more.` : '';
+    const exportAnyway = await confirmWipExport('Deep Validation Failed', `${summary}${extra}`);
+    if (!exportAnyway) return;
+    await controller.exportModPatchZipWorkspace();
+    toastService.push('Exported WIP Mod Patch ZIP with deep validation errors.', 'warning');
     return;
   }
 
@@ -216,19 +268,19 @@ export function EditorToolbar(): JSX.Element | null {
     void controller.importZipWorkspace(file);
   };
 
-  const handleExport = async (): Promise<void> => {
+  const handleExport = async (skipValidation = false): Promise<void> => {
     setBusyAction('export');
     try {
-      await exportValidatedCampaignZip();
+      await exportValidatedCampaignZip({ skipValidation });
     } finally {
       setBusyAction(null);
     }
   };
 
-  const handleExportModPatch = async (): Promise<void> => {
+  const handleExportModPatch = async (skipValidation = false): Promise<void> => {
     setBusyAction('exportMod');
     try {
-      await exportValidatedModPatchZip();
+      await exportValidatedModPatchZip({ skipValidation });
     } finally {
       setBusyAction(null);
     }
@@ -266,6 +318,70 @@ export function EditorToolbar(): JSX.Element | null {
     uiStore.bumpSettingsVersion();
   };
 
+  const fileMenuItems: ReadonlyArray<MenuDropdownItem> = [
+    { kind: 'action', id: 'new', label: 'New Campaign', icon: '✨', onSelect: () => void handleNewCampaign() },
+    {
+      kind: 'action',
+      id: 'workspaces',
+      label: 'Workspaces',
+      icon: '🗂️',
+      onSelect: () => editorStore.selectGroup(null)
+    },
+    {
+      kind: 'action',
+      id: 'save',
+      label: 'Save Now',
+      icon: '💾',
+      shortcut: <Keycap commandId="editor.save" fallbackLabel="Ctrl+S" />,
+      onSelect: () => void controller.saveWorkspace()
+    },
+    { kind: 'divider', id: 'div_io' },
+    {
+      kind: 'action',
+      id: 'import_zip',
+      label: 'Import ZIP...',
+      icon: '📂',
+      onSelect: () => importInputRef.current?.click()
+    },
+    {
+      kind: 'action',
+      id: 'export_zip',
+      label: busyAction === 'export' ? 'Validating...' : 'Export ZIP',
+      icon: '📦',
+      disabled: busyAction !== null,
+      onSelect: () => void handleExport(false)
+    },
+    {
+      kind: 'action',
+      id: 'export_wip_zip',
+      label: 'Export WIP ZIP (Skip Validation)',
+      icon: '⚠️',
+      danger: true,
+      disabled: busyAction !== null,
+      onSelect: () => void handleExport(true)
+    }
+  ];
+
+  const modMenuItems: ReadonlyArray<MenuDropdownItem> = [
+    {
+      kind: 'action',
+      id: 'export_mod',
+      label: busyAction === 'exportMod' ? 'Diffing...' : 'Export Mod Patch',
+      icon: '🧩',
+      disabled: busyAction !== null || !currentBaseId,
+      onSelect: () => void handleExportModPatch(false)
+    },
+    {
+      kind: 'action',
+      id: 'export_wip_mod',
+      label: 'Export WIP Mod Patch',
+      icon: '⚠️',
+      danger: true,
+      disabled: busyAction !== null || !currentBaseId,
+      onSelect: () => void handleExportModPatch(true)
+    }
+  ];
+
   return (
     <div className="ui-editor-toolbar" role="toolbar" aria-label="Campaign Editor Actions">
       <div className="ui-editor-toolbar__group">
@@ -273,15 +389,6 @@ export function EditorToolbar(): JSX.Element | null {
         <Badge tone="accent" title={activeRuleset.metadata.name}>
           {activeRuleset.metadata.badgeIcon} {activeRuleset.metadata.shortLabel}
         </Badge>
-        <Button size="sm" onClick={() => void handleNewCampaign()}>
-          New
-        </Button>
-        <Button size="sm" onClick={() => editorStore.selectGroup(null)}>
-          Workspaces
-        </Button>
-        <Button size="sm" onClick={() => void controller.saveWorkspace()} title="Save workspace to browser storage">
-          Save <Keycap commandId="editor.save" fallbackLabel="Ctrl+S" />
-        </Button>
         <input
           ref={importInputRef}
           type="file"
@@ -293,32 +400,21 @@ export function EditorToolbar(): JSX.Element | null {
             input.value = '';
           }}
         />
-        <Button size="sm" onClick={() => importInputRef.current?.click()}>
-          Import ZIP
-        </Button>
-        <Button size="sm" disabled={busyAction !== null} onClick={() => void handleExport()}>
-          {busyAction === 'export' ? 'Validating...' : 'Export ZIP'}
-        </Button>
-        <Select
-          value={currentBaseId}
-          options={baseCampaignOptions}
-          ariaLabel="Base Campaign for Mod Patch"
-          className="ui-editor-toolbar__base-select"
-          onChange={handleBaseCampaignChange}
-        />
-        <Button
-          size="sm"
-          variant="secondary"
-          disabled={busyAction !== null || !currentBaseId}
-          title={
-            currentBaseId
-              ? `Export sparse layered Mod Patch ZIP against ${currentBaseId}`
-              : 'Select a Base Campaign to enable Mod Patch export'
+        <MenuDropdown label="File" ariaLabel="File menu" items={fileMenuItems} />
+        <MenuDropdown
+          label="Mod"
+          ariaLabel="Mod patch menu"
+          items={modMenuItems}
+          headerContent={
+            <Select
+              value={currentBaseId}
+              options={baseCampaignOptions}
+              ariaLabel="Base Campaign for Mod Patch"
+              className="ui-editor-toolbar__base-select"
+              onChange={handleBaseCampaignChange}
+            />
           }
-          onClick={() => void handleExportModPatch()}
-        >
-          {busyAction === 'exportMod' ? 'Diffing...' : 'Export Mod Patch'}
-        </Button>
+        />
       </div>
 
       <div className="ui-editor-toolbar__group">

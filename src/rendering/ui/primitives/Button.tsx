@@ -16,6 +16,7 @@ export interface ButtonProps {
   readonly className?: string | undefined;
   readonly onClick?: ((event: TargetedMouseEvent<HTMLButtonElement>) => void) | undefined;
   readonly children: ComponentChildren;
+  readonly ariaLabel?: string | undefined;
   readonly ariaPressed?: boolean | undefined;
   readonly tabIndex?: number | undefined;
   readonly dataTestId?: string | undefined;
@@ -33,6 +34,7 @@ export function Button({
   className,
   onClick,
   children,
+  ariaLabel,
   ariaPressed,
   tabIndex,
   dataTestId
@@ -53,6 +55,7 @@ export function Button({
       disabled={disabled}
       title={title}
       onClick={onClick}
+      aria-label={ariaLabel}
       aria-pressed={ariaPressed}
       tabIndex={tabIndex}
       data-testid={dataTestId}

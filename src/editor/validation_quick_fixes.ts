@@ -3,6 +3,7 @@ import { type CampaignData, CampaignDataSchema, unwrapZodSchema } from '../types
 import { EDITOR_REFERENCE_TO_CATEGORY, type EditorReferenceKind } from '../types/editor_metadata.types.ts';
 import type { PatchOperation } from '../utils/json-patch.ts';
 import { buildDefaultCampaignRecord } from './default_record_builder.ts';
+import { EDITOR_RECORD_ID_REGEX } from './editor_id_validation.ts';
 import { buildAddFactionOps } from './faction_matrix_ops.ts';
 import { resolveFieldReferenceKind } from './reference_index.ts';
 import { getCampaignSchemaMetaIndexForRuleset } from './ruleset_editor_bridge.ts';
@@ -170,7 +171,7 @@ export function buildValidationQuickFixes(
         !Array.isArray(targetDict) &&
         Object.prototype.hasOwnProperty.call(targetDict, missingId);
 
-      if (!alreadyExists && /^[a-z0-9_:-]+$/i.test(missingId)) {
+      if (!alreadyExists && EDITOR_RECORD_ID_REGEX.test(missingId)) {
         fixes.push({
           id: `create_${targetCategory}_${missingId}`,
           label: `Create ${resolvedKind} "${missingId}"`,

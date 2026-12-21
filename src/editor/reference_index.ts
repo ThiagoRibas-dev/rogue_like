@@ -9,7 +9,11 @@ import type { CampaignData } from '../types/campaign.types.ts';
 import type { EditorReferenceKind } from '../types/editor_metadata.types.ts';
 import type { RulesetId } from '../types/ruleset.types.ts';
 import { getCampaignSchemaMetaIndexForRuleset } from './ruleset_editor_bridge.ts';
-import { resolveSchemaFieldMetaForPath } from './schema_metadata_index.ts';
+import {
+  type SchemaMetadataIndex,
+  resolveSchemaFieldMetaForPath,
+  resolveSchemaRecordKeyMetaForPath
+} from './schema_metadata_index.ts';
 
 /** Canonical reference target kind identifier (unified with `EditorReferenceKind`). */
 export type ReferenceTargetKind = EditorReferenceKind;
@@ -212,13 +216,19 @@ function walkCampaignReferences(
   currentPath: string,
   leafKey: string,
   usages: ReferenceUsage[],
-  rootDoc: unknown
+  rootDoc: unknown,
+  metaIndex: SchemaMetadataIndex
 ): void {
   if (node === null || node === undefined) return;
 
   // Special multi-kind cases that depend on sibling discriminator fields
   if (typeof node === 'object' && !Array.isArray(node)) {
     const rec = node as Record<string, unknown>;
+
+    // Record-key foreign references (e.g. spawnWeights, lootTable, occupationWeights, cohortTemplateByOccupation)
+    const keyRefKind = currentPath
+      ? resolveSchemaRecordKeyMetaForPath(metaIndex, currentPath, rootDoc)?.referenceLookup
+      : undefined;
 
     // Quest objective: targetId depends on objective.type
     if (
@@ -246,6 +256,9 @@ function walkCampaignReferences(
 
     for (const [k, val] of Object.entries(rec)) {
       if (k === 'loadedSpritePacks' || k === 'srcBasePath') continue;
+      if (keyRefKind) {
+        emitStringRef(usages, keyRefKind, k, currentPath, `${currentPath}/${k}`);
+      }
       // Skip objective targetId / reward itemId since we handled their discriminated kind above
       if (
         (currentPath.startsWith('/quests/') && currentPath.includes('/objectives/') && k === 'targetId') ||
@@ -255,7 +268,7 @@ function walkCampaignReferences(
       }
 
       const childPath = `${currentPath}/${k}`;
-      walkCampaignReferences(val, childPath, k, usages, rootDoc);
+      walkCampaignReferences(val, childPath, k, usages, rootDoc, metaIndex);
     }
     return;
   }
@@ -270,7 +283,7 @@ function walkCampaignReferences(
           emitStringRef(usages, refKind, el, currentPath, childPath);
         }
       } else {
-        walkCampaignReferences(el, childPath, leafKey, usages, rootDoc);
+        walkCampaignReferences(el, childPath, leafKey, usages, rootDoc, metaIndex);
       }
     }
     return;
@@ -330,7 +343,8 @@ export function buildReferenceIndex(data: CampaignData): ReferenceIndex {
   if (cached) return cached;
 
   const usages: ReferenceUsage[] = [];
-  walkCampaignReferences(data, '', '', usages, data);
+  const metaIndex = getCampaignSchemaMetaIndexForRuleset(data.manifest?.rulesetId);
+  walkCampaignReferences(data, '', '', usages, data, metaIndex);
 
   const usageMap = new Map<string, ReferenceUsage[]>();
   for (const u of usages) {

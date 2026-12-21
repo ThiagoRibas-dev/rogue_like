@@ -153,10 +153,24 @@ export function generateInversePatch(doc: unknown, patches: ReadonlyArray<PatchO
         value: oldValue
       });
     } else if (op.op === 'add') {
-      inverse.unshift({
-        op: 'remove',
-        path: op.path
-      });
+      const parentVal = getValueAtPath(currentDoc, segments.slice(0, -1));
+      const overwritesExistingObjectKey =
+        parentVal !== null &&
+        typeof parentVal === 'object' &&
+        !Array.isArray(parentVal) &&
+        Object.prototype.hasOwnProperty.call(parentVal, targetKey);
+      if (overwritesExistingObjectKey) {
+        inverse.unshift({
+          op: 'replace',
+          path: op.path,
+          value: (parentVal as Record<string, unknown>)[targetKey]
+        });
+      } else {
+        inverse.unshift({
+          op: 'remove',
+          path: op.path
+        });
+      }
     } else if (op.op === 'remove') {
       const oldValue = getValueAtPath(currentDoc, segments);
       inverse.unshift({

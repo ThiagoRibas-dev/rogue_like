@@ -23,8 +23,11 @@ import {
   type SelectOption,
   TextInput
 } from '../../primitives/FormControls.tsx';
+import { COMBOBOX_AUTO_UPGRADE_THRESHOLD, SearchableCombobox } from '../../primitives/SearchableCombobox.tsx';
+import { SpriteThumbnail } from '../../primitives/SpriteThumbnail.tsx';
 import { getReferenceOptions } from '../../ui_utils.ts';
 import { editorStore, escapeJsonPointerSegment, resolveCategoryReferenceKind } from '../editor_store.ts';
+import { buildSetFieldValueOp } from './zod_form_helpers.ts';
 
 /** Props for `<ZodPrimitiveField />`. */
 export interface ZodPrimitiveFieldProps {
@@ -145,7 +148,7 @@ export function ZodPrimitiveField({
 
   const commitValue = (nextVal: unknown, coalesce = true): void => {
     setInlineErr(validateValueInline(schema, nextVal));
-    controller.applyOperations([{ op: 'add', path: basePath, value: nextVal }], coalesce);
+    controller.applyOperations([buildSetFieldValueOp(controller.getDocument(), basePath, nextVal)], coalesce);
   };
 
   let control: JSX.Element;
@@ -222,12 +225,26 @@ export function ZodPrimitiveField({
           >
             <FormField label={label} hint={combinedHint} error={combinedError}>
               <div className="ui-editor-ref-control">
-                <Select
-                  value={strVal}
-                  options={mergedOptions}
-                  ariaLabel={label}
-                  onChange={(next) => commitValue(next)}
-                />
+                {expectedKind === 'sprite' || mergedOptions.length >= COMBOBOX_AUTO_UPGRADE_THRESHOLD ? (
+                  <SearchableCombobox
+                    value={strVal}
+                    options={mergedOptions}
+                    ariaLabel={label}
+                    onChange={(next) => commitValue(next)}
+                    renderOptionLeading={
+                      expectedKind === 'sprite'
+                        ? (opt) => (opt.value ? <SpriteThumbnail spriteId={opt.value} sizePx={20} /> : null)
+                        : undefined
+                    }
+                  />
+                ) : (
+                  <Select
+                    value={strVal}
+                    options={mergedOptions}
+                    ariaLabel={label}
+                    onChange={(next) => commitValue(next)}
+                  />
+                )}
                 {canJumpTarget && jumpCategory ? (
                   <IconButton
                     ariaLabel={`Open ${label} target ${strVal}`}

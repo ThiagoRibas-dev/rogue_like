@@ -1,12 +1,14 @@
 import type { JSX } from 'preact';
+import { useState } from 'preact/hooks';
 import type { EditorController } from '../../../../editor/campaign_editor.ts';
+import { validateEditorRecordId } from '../../../../editor/editor_id_validation.ts';
 import { buildAddFactionOps, buildSetFactionRelationOps } from '../../../../editor/faction_matrix_ops.ts';
 import { type FactionRelation, FactionRelationEnum } from '../../../../types/campaign.types.ts';
 import type { PatchOperation } from '../../../../utils/json-patch.ts';
 import { Button, IconButton } from '../../primitives/Button.tsx';
-import { Select } from '../../primitives/FormControls.tsx';
+import { Checkbox, Select } from '../../primitives/FormControls.tsx';
 import { dialogService } from '../../primitives/dialog_service.ts';
-import { escapeJsonPointerSegment } from '../editor_store.ts';
+import { editorStore, escapeJsonPointerSegment } from '../editor_store.ts';
 
 /** Props for `<FactionMatrixEditor />`. */
 export interface FactionMatrixEditorProps {
@@ -18,6 +20,7 @@ export interface FactionMatrixEditorProps {
  * 2D Preact Faction Relations Matrix grid styled via semantic `--ui-*` status classes.
  */
 export function FactionMatrixEditor({ controller, basePath }: FactionMatrixEditorProps): JSX.Element {
+  const [symmetric, setSymmetric] = useState<boolean>(true);
   const doc = controller.getDocument();
   const factionIds = Object.keys(doc.factions);
 
@@ -26,12 +29,7 @@ export function FactionMatrixEditor({ controller, basePath }: FactionMatrixEdito
       title: 'New Faction',
       placeholder: 'Enter a unique faction ID',
       confirmLabel: 'Create',
-      validator: (val) => {
-        const clean = val.trim();
-        if (!/^[a-z0-9_-]+$/.test(clean)) return 'ID must be lowercase alphanumeric, dashes, or underscores.';
-        if (factionIds.includes(clean)) return 'A faction with that ID already exists.';
-        return null;
-      }
+      validator: (val) => validateEditorRecordId(val, factionIds)
     });
     if (!newId) return;
     const ops = buildAddFactionOps(doc, basePath, newId);
@@ -70,9 +68,12 @@ export function FactionMatrixEditor({ controller, basePath }: FactionMatrixEdito
     <div className="ui-editor-factions">
       <div className="ui-editor-factions__header">
         <h3>Faction Relations Matrix</h3>
-        <Button size="sm" variant="primary" onClick={() => void handleAddFaction()}>
-          + Add Faction
-        </Button>
+        <div className="ui-editor-row">
+          <Checkbox label="Symmetric edits (A ↔ B)" checked={symmetric} onChange={setSymmetric} />
+          <Button size="sm" variant="primary" onClick={() => void handleAddFaction()}>
+            + Add Faction
+          </Button>
+        </div>
       </div>
 
       {factionIds.length === 0 ? (
@@ -94,13 +95,22 @@ export function FactionMatrixEditor({ controller, basePath }: FactionMatrixEdito
                   <th>
                     <div className="ui-editor-factions__row-head">
                       <span>{rowId}</span>
-                      <IconButton
-                        ariaLabel={`Remove faction ${rowId}`}
-                        variant="danger"
-                        onClick={() => void handleRemoveFaction(rowId)}
-                      >
-                        ✕
-                      </IconButton>
+                      <div className="ui-editor-row--tight">
+                        <IconButton
+                          ariaLabel={`Where Used for faction ${rowId}`}
+                          title="Find Where Used"
+                          onClick={() => editorStore.setWhereUsedTarget({ kind: 'faction', id: rowId })}
+                        >
+                          🔍
+                        </IconButton>
+                        <IconButton
+                          ariaLabel={`Remove faction ${rowId}`}
+                          variant="danger"
+                          onClick={() => void handleRemoveFaction(rowId)}
+                        >
+                          ✕
+                        </IconButton>
+                      </div>
                     </div>
                   </th>
                   {factionIds.map((colId) => {
@@ -121,7 +131,7 @@ export function FactionMatrixEditor({ controller, basePath }: FactionMatrixEdito
                           ariaLabel={`Relation ${rowId} to ${colId}`}
                           onChange={(next) =>
                             controller.applyOperations(
-                              buildSetFactionRelationOps(basePath, rowId, colId, next as FactionRelation)
+                              buildSetFactionRelationOps(basePath, rowId, colId, next as FactionRelation, symmetric)
                             )
                           }
                         />

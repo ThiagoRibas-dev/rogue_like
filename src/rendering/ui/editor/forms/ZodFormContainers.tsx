@@ -12,6 +12,7 @@ import type { Quest } from '../../../../types/quests.types.ts';
 import { Accordion } from '../../primitives/Accordion.tsx';
 import { Button, IconButton } from '../../primitives/Button.tsx';
 import { Badge } from '../../primitives/DataDisplay.tsx';
+import { SpriteThumbnail } from '../../primitives/SpriteThumbnail.tsx';
 import { QuestTopologyView } from '../widgets/QuestTopologyView.tsx';
 import { Schedule24hStripWidget } from '../widgets/Schedule24hStripWidget.tsx';
 import { SchemeTopologyView } from '../widgets/SchemeTopologyView.tsx';
@@ -61,6 +62,8 @@ export function ZodObjectField({
   const expanded = isTopLevel ? true : isPathExpanded(basePath);
 
   const hasGlyphSwatch = 'glyph' in shape && 'fg' in shape && 'bg' in shape;
+  const spriteIdVal = typeof safeObj.spriteId === 'string' && safeObj.spriteId.length > 0 ? safeObj.spriteId : null;
+  const hasVisualSwatch = hasGlyphSwatch || spriteIdVal !== null;
 
   return (
     <div
@@ -98,17 +101,20 @@ export function ZodObjectField({
           ) : undefined
         }
       >
-        {hasGlyphSwatch ? (
+        {hasVisualSwatch ? (
           <div className="ui-editor-glyph-preview">
-            <div
-              className="ui-editor-glyph-preview__swatch"
-              style={{
-                color: typeof safeObj.fg === 'string' ? safeObj.fg : '#ffffff',
-                backgroundColor: typeof safeObj.bg === 'string' ? safeObj.bg : '#000000'
-              }}
-            >
-              {(typeof safeObj.glyph === 'string' && safeObj.glyph) || '?'}
-            </div>
+            {hasGlyphSwatch ? (
+              <div
+                className="ui-editor-glyph-preview__swatch"
+                style={{
+                  color: typeof safeObj.fg === 'string' ? safeObj.fg : '#ffffff',
+                  backgroundColor: typeof safeObj.bg === 'string' ? safeObj.bg : '#000000'
+                }}
+              >
+                {(typeof safeObj.glyph === 'string' && safeObj.glyph) || '?'}
+              </div>
+            ) : null}
+            {spriteIdVal ? <SpriteThumbnail spriteId={spriteIdVal} sizePx={28} /> : null}
             <span className="ui-editor-glyph-preview__name">
               {(typeof safeObj.name === 'string' && safeObj.name) ||
                 (typeof safeObj.id === 'string' && safeObj.id) ||
@@ -301,6 +307,117 @@ export function ZodArrayField({
       <Button size="sm" variant="secondary" onClick={handleAdd}>
         + Add Item
       </Button>
+    </fieldset>
+  );
+}
+
+/** Props for `<ZodTupleField />`. */
+export interface ZodTupleFieldProps {
+  readonly controller: EditorController;
+  readonly schema: z.ZodTuple<[z.ZodTypeAny, ...z.ZodTypeAny[]] | [], z.ZodTypeAny | null>;
+  readonly value: ReadonlyArray<unknown> | undefined;
+  readonly basePath: string;
+  readonly label: string;
+  readonly isOptional: boolean;
+  readonly clearAsNull?: boolean | undefined;
+  readonly depth?: number | undefined;
+  readonly errors?: ReadonlyArray<ValidationError> | undefined;
+  readonly editorMeta?: EditorFieldMeta | undefined;
+}
+
+/**
+ * Positional tuple editor rendering typed child controls for every element of a `z.ZodTuple`
+ * (eliminating raw JSON fallbacks on ranges, coordinate pairs, and level curves).
+ */
+export function ZodTupleField({
+  controller,
+  schema,
+  value,
+  basePath,
+  label,
+  isOptional,
+  clearAsNull = false,
+  depth = 0,
+  errors,
+  editorMeta
+}: ZodTupleFieldProps): JSX.Element {
+  const itemSchemas = schema.items as ReadonlyArray<z.ZodTypeAny>;
+  const safeTuple = Array.isArray(value) ? value : [];
+  const needsTupleInit = !Array.isArray(value) || value.length < itemSchemas.length;
+
+  const effectiveController: EditorController = needsTupleInit
+    ? new Proxy(controller, {
+        get(target, prop) {
+          if (prop === 'applyOperations') {
+            return (ops: Parameters<EditorController['applyOperations']>[0], coalesce?: boolean): void => {
+              const normalized = itemSchemas.map((itemSchema, idx) =>
+                idx < safeTuple.length ? safeTuple[idx] : buildDefaultValueForZodSchema(itemSchema)
+              );
+              const initOp = {
+                op: (Array.isArray(value) ? 'replace' : 'add') as 'replace' | 'add',
+                path: basePath,
+                value: normalized
+              };
+              const fixedOps = ops.map((op) => {
+                if (op.op === 'add' && op.path.startsWith(`${basePath}/`)) {
+                  const tail = op.path.slice(basePath.length + 1);
+                  if (/^\d+$/.test(tail) && Number(tail) < normalized.length) {
+                    return { ...op, op: 'replace' as const };
+                  }
+                }
+                return op;
+              });
+              target.applyOperations([initOp, ...fixedOps], coalesce);
+            };
+          }
+          const val: unknown = Reflect.get(target, prop, target);
+          return typeof val === 'function' ? (val as (...args: unknown[]) => unknown).bind(target) : val;
+        }
+      })
+    : controller;
+
+  return (
+    <fieldset
+      className="ui-editor-tuple"
+      data-field-path={basePath}
+      data-widget-hint={editorMeta?.widgetHint}
+      data-workbench-group={editorMeta?.workbenchGroup}
+    >
+      <legend className="ui-editor-array__legend">
+        <span>{label}</span>
+        {isOptional ? (
+          <IconButton
+            ariaLabel={clearAsNull ? `Clear nullable tuple ${label}` : `Remove tuple ${label}`}
+            variant="danger"
+            onClick={() =>
+              controller.applyOperations([
+                clearAsNull ? { op: 'add', path: basePath, value: null } : { op: 'remove', path: basePath }
+              ])
+            }
+          >
+            ✕
+          </IconButton>
+        ) : null}
+      </legend>
+      <div className="ui-editor-tuple__items">
+        {itemSchemas.map((itemSchema, idx) => {
+          const fallbackVal = buildDefaultValueForZodSchema(itemSchema);
+          const itemVal = idx < safeTuple.length ? safeTuple[idx] : fallbackVal;
+          return (
+            <div key={`${basePath}_${idx}`} className="ui-editor-tuple__cell">
+              <ZodFormRenderer
+                controller={effectiveController}
+                schema={itemSchema}
+                value={itemVal}
+                basePath={`${basePath}/${idx}`}
+                depth={depth + 1}
+                errors={errors}
+                labelOverride={`[${idx}]`}
+              />
+            </div>
+          );
+        })}
+      </div>
     </fieldset>
   );
 }

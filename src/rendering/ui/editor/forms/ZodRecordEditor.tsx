@@ -1,8 +1,13 @@
 import type { JSX } from 'preact';
+import { useState } from 'preact/hooks';
 import { z } from 'zod';
 import type { EditorController } from '../../../../editor/campaign_editor.ts';
+import { validateEditorRecordId } from '../../../../editor/editor_id_validation.ts';
 import { getCampaignSchemaMetaIndexForRuleset } from '../../../../editor/ruleset_editor_bridge.ts';
-import { resolveSchemaFieldMetaForPath } from '../../../../editor/schema_metadata_index.ts';
+import {
+  resolveSchemaFieldMetaForPath,
+  resolveSchemaRecordKeyMetaForPath
+} from '../../../../editor/schema_metadata_index.ts';
 import type { ValidationError } from '../../../../editor/validator/validator.types.ts';
 import { CampaignCategorySchemas, type CampaignData } from '../../../../types/campaign.types.ts';
 import { EDITOR_REFERENCE_TO_CATEGORY, type EditorFieldMeta } from '../../../../types/editor_metadata.types.ts';
@@ -10,6 +15,8 @@ import { Accordion } from '../../primitives/Accordion.tsx';
 import { Button, IconButton } from '../../primitives/Button.tsx';
 import { Badge } from '../../primitives/DataDisplay.tsx';
 import { NumberInput, Select, TextInput } from '../../primitives/FormControls.tsx';
+import { COMBOBOX_AUTO_UPGRADE_THRESHOLD, SearchableCombobox } from '../../primitives/SearchableCombobox.tsx';
+import { SpriteThumbnail } from '../../primitives/SpriteThumbnail.tsx';
 import { dialogService } from '../../primitives/dialog_service.ts';
 import { getReferenceOptions } from '../../ui_utils.ts';
 import { editorStore, escapeJsonPointerSegment } from '../editor_store.ts';
@@ -47,31 +54,49 @@ export function ZodRecordEditor({
   errors,
   editorMeta
 }: ZodRecordEditorProps): JSX.Element {
+  const [pendingKey, setPendingKey] = useState<string>('');
+  const [renamingKey, setRenamingKey] = useState<string | null>(null);
+  const doc = controller.getDocument();
   const recordObj = value && typeof value === 'object' && !Array.isArray(value) ? value : {};
   const entries = Object.entries(recordObj);
+  const existingKeyList = Object.keys(recordObj);
   const valueSchema = schema.valueSchema as z.ZodTypeAny;
   const { inner: unwrappedVal, editorMeta: valueMeta } = unwrapZodFieldSchema(valueSchema);
   const isScalarVal =
     unwrappedVal instanceof z.ZodString || unwrappedVal instanceof z.ZodNumber || unwrappedVal instanceof z.ZodBoolean;
 
+  const { editorMeta: keySchemaMeta } = unwrapZodFieldSchema(schema.keySchema as z.ZodTypeAny);
+  const keyAstMeta = resolveSchemaRecordKeyMetaForPath(
+    getCampaignSchemaMetaIndexForRuleset(doc.manifest?.rulesetId),
+    basePath,
+    doc
+  );
+  const keyRefKind = keySchemaMeta?.referenceLookup ?? keyAstMeta?.referenceLookup;
+  const rawKeyRefOptions = keyRefKind ? getReferenceOptions('', doc, basePath, keyRefKind) : null;
+  const availableKeyOptions = rawKeyRefOptions ? rawKeyRefOptions.filter((opt) => !(opt.value in recordObj)) : null;
+  const keyLabelMap = rawKeyRefOptions ? new Map(rawKeyRefOptions.map((opt) => [opt.value, opt.label])) : null;
+
   const { descendantCount } = collectFieldErrors(errors, basePath);
 
-  const handleAddKey = async (): Promise<void> => {
-    const newKey = await dialogService.prompt({
-      title: `Add Entry to ${label}`,
-      placeholder: 'Enter dictionary key',
-      confirmLabel: 'Add',
-      validator: (raw) => {
-        const trimmed = raw.trim();
-        if (!trimmed) return 'Key cannot be empty.';
-        if (trimmed in recordObj) return 'Key already exists in this record.';
-        return null;
-      }
-    });
-    if (!newKey) return;
-    const cleanKey = newKey.trim();
-    const defaultVal = buildDefaultValueForZodSchema(valueSchema);
+  const validateCandidateKey = (raw: string, allowSameAs?: string): string | null => {
+    const trimmed = raw.trim();
+    if (!trimmed) return 'Key cannot be empty.';
+    if (allowSameAs !== undefined && trimmed === allowSameAs) return null;
+    if (keyRefKind) {
+      const existing = allowSameAs !== undefined ? existingKeyList.filter((k) => k !== allowSameAs) : existingKeyList;
+      return validateEditorRecordId(trimmed, existing);
+    }
+    if (trimmed in recordObj) return 'Key already exists in this record.';
+    return null;
+  };
 
+  const commitNewKey = (rawKey: string): void => {
+    const cleanKey = rawKey.trim();
+    if (!cleanKey || cleanKey in recordObj) return;
+    if (keyRefKind && !rawKeyRefOptions?.some((opt) => opt.value === cleanKey)) {
+      if (validateEditorRecordId(cleanKey, existingKeyList) !== null) return;
+    }
+    const defaultVal = buildDefaultValueForZodSchema(valueSchema);
     if (value === undefined) {
       controller.applyOperations([{ op: 'add', path: basePath, value: { [cleanKey]: defaultVal } }]);
     } else {
@@ -79,30 +104,52 @@ export function ZodRecordEditor({
         { op: 'add', path: `${basePath}/${escapeJsonPointerSegment(cleanKey)}`, value: defaultVal }
       ]);
     }
+    setPendingKey('');
   };
 
-  const handleRenameKey = async (oldKey: string): Promise<void> => {
-    const nextKey = await dialogService.prompt({
-      title: `Rename Key "${oldKey}"`,
-      defaultValue: oldKey,
-      placeholder: 'Enter new dictionary key',
-      confirmLabel: 'Rename',
-      validator: (raw) => {
-        const trimmed = raw.trim();
-        if (!trimmed) return 'Key cannot be empty.';
-        if (trimmed !== oldKey && trimmed in recordObj) return 'Key already exists in this record.';
-        return null;
-      }
-    });
-    if (!nextKey) return;
+  const commitRenameKey = (oldKey: string, nextKey: string): void => {
     const cleanKey = nextKey.trim();
-    if (cleanKey === oldKey) return;
-
+    if (!cleanKey || cleanKey === oldKey || cleanKey in recordObj) {
+      setRenamingKey(null);
+      return;
+    }
+    if (keyRefKind && !rawKeyRefOptions?.some((opt) => opt.value === cleanKey)) {
+      const otherKeys = existingKeyList.filter((k) => k !== oldKey);
+      if (validateEditorRecordId(cleanKey, otherKeys) !== null) return;
+    }
     const currentVal = recordObj[oldKey];
     controller.applyOperations([
       { op: 'remove', path: `${basePath}/${escapeJsonPointerSegment(oldKey)}` },
       { op: 'add', path: `${basePath}/${escapeJsonPointerSegment(cleanKey)}`, value: currentVal }
     ]);
+    setRenamingKey(null);
+  };
+
+  const handleAddKey = async (): Promise<void> => {
+    const newKey = await dialogService.prompt({
+      title: `Add Entry to ${label}`,
+      placeholder: keyRefKind ? `Enter ${keyRefKind} ID` : 'Enter dictionary key',
+      confirmLabel: 'Add',
+      validator: (raw) => validateCandidateKey(raw)
+    });
+    if (!newKey) return;
+    commitNewKey(newKey);
+  };
+
+  const handleRenameKey = async (oldKey: string): Promise<void> => {
+    if (keyRefKind && rawKeyRefOptions) {
+      setRenamingKey((prev) => (prev === oldKey ? null : oldKey));
+      return;
+    }
+    const nextKey = await dialogService.prompt({
+      title: `Rename Key "${oldKey}"`,
+      defaultValue: oldKey,
+      placeholder: 'Enter new dictionary key',
+      confirmLabel: 'Rename',
+      validator: (raw) => validateCandidateKey(raw, oldKey)
+    });
+    if (!nextKey) return;
+    commitRenameKey(oldKey, nextKey);
   };
 
   const handleRemoveKey = async (key: string): Promise<void> => {
@@ -113,7 +160,35 @@ export function ZodRecordEditor({
       danger: true
     });
     if (!confirmed) return;
+    if (renamingKey === key) setRenamingKey(null);
     controller.applyOperations([{ op: 'remove', path: `${basePath}/${escapeJsonPointerSegment(key)}` }]);
+  };
+
+  const renderKeySlot = (key: string): JSX.Element => {
+    if (renamingKey === key && keyRefKind && rawKeyRefOptions) {
+      const currentOpt = rawKeyRefOptions.find((o) => o.value === key) ?? { value: key, label: key };
+      const renameOptions = [currentOpt, ...(availableKeyOptions ?? [])];
+      return (
+        <div className="ui-editor-record__key-picker">
+          <SearchableCombobox
+            value={key}
+            options={renameOptions}
+            ariaLabel={`Rename ${keyRefKind} key ${key}`}
+            placeholder={`Search ${keyRefKind}...`}
+            allowCustomValue
+            onChange={(next) => commitRenameKey(key, next)}
+          />
+          <IconButton ariaLabel={`Cancel renaming ${key}`} title="Cancel rename" onClick={() => setRenamingKey(null)}>
+            ✕
+          </IconButton>
+        </div>
+      );
+    }
+    return (
+      <span className="ui-editor-record__key" title={key}>
+        {keyLabelMap?.get(key) ?? key}
+      </span>
+    );
   };
 
   return (
@@ -152,7 +227,6 @@ export function ZodRecordEditor({
               const entryPath = `${basePath}/${escapeJsonPointerSegment(key)}`;
               if (isScalarVal) {
                 const strVal = typeof entryVal === 'string' ? entryVal : String(entryVal ?? '');
-                const doc = controller.getDocument();
                 const entryAstMeta =
                   unwrappedVal instanceof z.ZodString
                     ? resolveSchemaFieldMetaForPath(
@@ -186,16 +260,14 @@ export function ZodRecordEditor({
                   editorStore.getSnapshot().inlineDrawer === null;
                 return (
                   <div key={key} className="ui-editor-record__row" data-field-path={entryPath}>
-                    <span className="ui-editor-record__key" title={key}>
-                      {key}
-                    </span>
+                    {renderKeySlot(key)}
                     <div className="ui-editor-record__val">
                       {unwrappedVal instanceof z.ZodNumber ? (
                         <NumberInput
                           value={typeof entryVal === 'number' ? entryVal : 0}
                           ariaLabel={`${label} ${key}`}
                           onChange={(next) =>
-                            controller.applyOperations([{ op: 'add', path: entryPath, value: next }], true)
+                            controller.applyOperations([{ op: 'replace', path: entryPath, value: next }], true)
                           }
                         />
                       ) : unwrappedVal instanceof z.ZodBoolean ? (
@@ -205,21 +277,37 @@ export function ZodRecordEditor({
                           aria-label={`${label} ${key}`}
                           onChange={(e) =>
                             controller.applyOperations(
-                              [{ op: 'add', path: entryPath, value: (e.target as HTMLInputElement).checked }],
+                              [{ op: 'replace', path: entryPath, value: (e.target as HTMLInputElement).checked }],
                               true
                             )
                           }
                         />
                       ) : mergedOptions ? (
                         <div className="ui-editor-ref-control">
-                          <Select
-                            value={strVal}
-                            options={mergedOptions}
-                            ariaLabel={`${label} ${key}`}
-                            onChange={(next) =>
-                              controller.applyOperations([{ op: 'add', path: entryPath, value: next }], true)
-                            }
-                          />
+                          {recordRefKind === 'sprite' || mergedOptions.length >= COMBOBOX_AUTO_UPGRADE_THRESHOLD ? (
+                            <SearchableCombobox
+                              value={strVal}
+                              options={mergedOptions}
+                              ariaLabel={`${label} ${key}`}
+                              onChange={(next) =>
+                                controller.applyOperations([{ op: 'replace', path: entryPath, value: next }], true)
+                              }
+                              renderOptionLeading={
+                                recordRefKind === 'sprite'
+                                  ? (opt) => (opt.value ? <SpriteThumbnail spriteId={opt.value} sizePx={20} /> : null)
+                                  : undefined
+                              }
+                            />
+                          ) : (
+                            <Select
+                              value={strVal}
+                              options={mergedOptions}
+                              ariaLabel={`${label} ${key}`}
+                              onChange={(next) =>
+                                controller.applyOperations([{ op: 'replace', path: entryPath, value: next }], true)
+                              }
+                            />
+                          )}
                           {canInlineCreate ? (
                             <Button
                               size="sm"
@@ -242,7 +330,7 @@ export function ZodRecordEditor({
                           value={strVal}
                           ariaLabel={`${label} ${key}`}
                           onInput={(next) =>
-                            controller.applyOperations([{ op: 'add', path: entryPath, value: next }], true)
+                            controller.applyOperations([{ op: 'replace', path: entryPath, value: next }], true)
                           }
                         />
                       )}
@@ -271,9 +359,7 @@ export function ZodRecordEditor({
               return (
                 <div key={key} className="ui-editor-record__nested" data-field-path={entryPath}>
                   <div className="ui-editor-record__nested-header">
-                    <span className="ui-editor-record__key" title={key}>
-                      {key}
-                    </span>
+                    {renderKeySlot(key)}
                     <div className="ui-editor-record__actions">
                       <IconButton
                         ariaLabel={`Rename key ${key}`}
@@ -306,9 +392,29 @@ export function ZodRecordEditor({
             })
           )}
           <div className="ui-editor-record__footer">
-            <Button size="sm" variant="secondary" onClick={() => void handleAddKey()}>
-              + Add Key
-            </Button>
+            {keyRefKind && availableKeyOptions ? (
+              <div className="ui-editor-record__key-picker" data-key-ref-kind={keyRefKind}>
+                <SearchableCombobox
+                  value={pendingKey}
+                  options={availableKeyOptions}
+                  ariaLabel={`Select ${keyRefKind} key for ${label}`}
+                  placeholder={`Search ${keyRefKind} to add...`}
+                  allowCustomValue
+                  onChange={(next) => {
+                    if (next) {
+                      commitNewKey(next);
+                    }
+                  }}
+                />
+                <Button size="sm" variant="secondary" onClick={() => void handleAddKey()}>
+                  + Add Key
+                </Button>
+              </div>
+            ) : (
+              <Button size="sm" variant="secondary" onClick={() => void handleAddKey()}>
+                + Add Key
+              </Button>
+            )}
           </div>
         </div>
       </Accordion>

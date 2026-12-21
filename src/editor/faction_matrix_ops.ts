@@ -46,25 +46,27 @@ export function buildAddFactionOps(
 }
 
 /**
- * Builds symmetric RFC 6902 patch operations setting the relationship between two factions.
+ * Builds RFC 6902 patch operations setting the relationship between two factions.
  * Uses `op: 'add'` so missing/sparse cells are populated cleanly without patch failures.
  *
  * @param basePath JSON Pointer path to the faction matrix root (typically `'/factions'`).
  * @param rowId First faction identifier.
  * @param colId Second faction identifier.
- * @param relation New symmetric relationship literal.
- * @returns Symmetric patch operations (`row->col` and, when distinct, `col->row`).
+ * @param relation New relationship literal.
+ * @param symmetric When `true` (default), also mirrors the relation onto `col->row` when distinct.
+ * @returns Patch operations (`row->col`, plus `col->row` when `symmetric` and distinct).
  */
 export function buildSetFactionRelationOps(
   basePath: string,
   rowId: string,
   colId: string,
-  relation: FactionRelation
+  relation: FactionRelation,
+  symmetric = true
 ): PatchOperation[] {
   const escapedRow = escapePointerSegment(rowId);
   const escapedCol = escapePointerSegment(colId);
   const ops: PatchOperation[] = [{ op: 'add', path: `${basePath}/${escapedRow}/${escapedCol}`, value: relation }];
-  if (rowId !== colId) {
+  if (symmetric && rowId !== colId) {
     ops.push({ op: 'add', path: `${basePath}/${escapedCol}/${escapedRow}`, value: relation });
   }
   return ops;

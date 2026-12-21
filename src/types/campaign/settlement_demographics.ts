@@ -61,14 +61,14 @@ export const DemographicProfileDefinitionSchema = z.object({
   label: z.string().min(1),
   speciesWeights: z.record(z.string().min(1), z.number().nonnegative()),
   stageWeights: z.record(z.string().min(1), z.number().nonnegative()).optional(),
-  occupationWeights: z.record(z.string().min(1), z.number().nonnegative()),
+  occupationWeights: z.record(zRef('occupation').min(1), z.number().nonnegative()),
   highestLevelNpcTable: z.record(z.string().min(1), z.string().min(1)),
   defaultExclusivityClauses: z.array(ExclusivityClauseSchema).default([]),
   culturalTabooTags: zTagArray({ workbenchGroup: 'settlement_workbench' }).default([]),
   eligibleSiteArchetypes: z.array(z.string().min(1)).optional(),
   cohortTemplateByOccupation: z
     .record(
-      z.string().min(1),
+      zRef('occupation').min(1),
       zRef('entity', { inlineCreateTarget: 'entity', workbenchGroup: 'settlement_workbench' }).min(1)
     )
     .optional(),

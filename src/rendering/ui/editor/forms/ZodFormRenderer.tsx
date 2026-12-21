@@ -9,7 +9,7 @@ import { resolveSchemaFieldMetaForPath } from '../../../../editor/schema_metadat
 import type { ValidationError } from '../../../../editor/validator/validator.types.ts';
 import { mergeEditorMeta } from '../../../../types/editor_metadata.types.ts';
 import { getReferenceOptions } from '../../ui_utils.ts';
-import { ZodArrayField, ZodObjectField } from './ZodFormContainers.tsx';
+import { ZodArrayField, ZodObjectField, ZodTupleField } from './ZodFormContainers.tsx';
 import { AddOptionalFieldButton, ZodPrimitiveField } from './ZodFormPrimitives.tsx';
 import { ZodRecordEditor } from './ZodRecordEditor.tsx';
 import { ZodUnionEditor } from './ZodUnionEditor.tsx';
@@ -181,6 +181,23 @@ export function ZodFormRenderer({
       <ZodArrayField
         controller={controller}
         schema={inner as z.ZodArray<z.ZodTypeAny>}
+        value={Array.isArray(value) ? value : undefined}
+        basePath={basePath}
+        label={label}
+        isOptional={isOptional}
+        clearAsNull={clearAsNull}
+        depth={depth}
+        errors={errors}
+        editorMeta={editorMeta}
+      />
+    );
+  }
+
+  if (inner instanceof z.ZodTuple) {
+    return (
+      <ZodTupleField
+        controller={controller}
+        schema={inner as z.ZodTuple<[z.ZodTypeAny, ...z.ZodTypeAny[]] | [], z.ZodTypeAny | null>}
         value={Array.isArray(value) ? value : undefined}
         basePath={basePath}
         label={label}

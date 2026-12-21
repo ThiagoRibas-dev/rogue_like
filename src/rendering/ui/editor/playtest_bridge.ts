@@ -34,6 +34,7 @@ const MAX_SESSION_STORAGE_CHARS = 3_500_000;
 export interface PlaytestLaunchOptions {
   readonly activeTabId?: string | null | undefined;
   readonly activeItemId?: string | null | undefined;
+  readonly startingAreaId?: string | undefined;
   readonly seed?: string | undefined;
   readonly spawnOverride?: {
     readonly areaId: string;
@@ -67,11 +68,23 @@ async function spillPlaytestDocToIdb(compactDoc: CampaignData): Promise<void> {
  * Callers MUST await the returned promise before triggering a page reload.
  *
  * @param doc Active CampaignData document from the editor controller.
- * @param options Optional selection, deterministic seed, or spawn override metadata.
+ * @param options Optional selection, non-destructive starting area override, deterministic seed, or spawn override metadata.
  */
 export async function stageEditorPlaytestLaunch(doc: CampaignData, options?: PlaytestLaunchOptions): Promise<void> {
   if (typeof sessionStorage === 'undefined') return;
-  const compactDoc = dehydrateCampaignForTransfer(doc, { keepSystemContent: false });
+  const rawCompact = dehydrateCampaignForTransfer(doc, { keepSystemContent: false });
+  const compactDoc: CampaignData = options?.startingAreaId
+    ? {
+        ...rawCompact,
+        rules: {
+          ...rawCompact.rules,
+          map: {
+            ...rawCompact.rules.map,
+            startingAreaId: options.startingAreaId
+          }
+        }
+      }
+    : rawCompact;
   const serialized = JSON.stringify(compactDoc);
 
   if (serialized.length > MAX_SESSION_STORAGE_CHARS) {
@@ -102,9 +115,13 @@ export async function stageEditorPlaytestLaunch(doc: CampaignData, options?: Pla
   }
   if (options?.seed) {
     sessionStorage.setItem(EDITOR_PLAYTEST_SEED_KEY, options.seed);
+  } else {
+    sessionStorage.removeItem(EDITOR_PLAYTEST_SEED_KEY);
   }
   if (options?.spawnOverride) {
     sessionStorage.setItem(EDITOR_PLAYTEST_SPAWN_KEY, JSON.stringify(options.spawnOverride));
+  } else {
+    sessionStorage.removeItem(EDITOR_PLAYTEST_SPAWN_KEY);
   }
   sessionStorage.setItem(EDITOR_PLAYTEST_LAUNCH_KEY, 'true');
 }

@@ -5,6 +5,7 @@ import { type EditorFieldMeta, mergeEditorMeta, readDirectEditorMeta } from '../
 /** Internal trie node representing a structural AST location inside a Zod schema. */
 interface SchemaTrieNode {
   meta?: EditorFieldMeta | undefined;
+  keyMeta?: EditorFieldMeta | undefined;
   ambiguousReferenceLookup: boolean;
   readonly children: Map<string, SchemaTrieNode>;
   wildcardChild?: SchemaTrieNode | undefined;
@@ -80,6 +81,9 @@ function applyIncomingMeta(node: SchemaTrieNode, incoming: EditorFieldMeta | und
 
 function mergeBranchIntoNode(target: SchemaTrieNode, branch: SchemaTrieNode, markMissingRefConflicts: boolean): void {
   applyIncomingMeta(target, branch.meta);
+  if (branch.keyMeta) {
+    target.keyMeta = mergeEditorMeta(target.keyMeta, branch.keyMeta);
+  }
   if (branch.ambiguousReferenceLookup) {
     target.ambiguousReferenceLookup = true;
   }
@@ -146,6 +150,10 @@ function indexSchemaIntoNode(schema: z.ZodTypeAny, node: SchemaTrieNode, activeS
   }
 
   if (inner instanceof z.ZodRecord) {
+    const { meta: keyMeta } = unwrapWithMeta(inner.keySchema as z.ZodTypeAny);
+    if (keyMeta) {
+      node.keyMeta = mergeEditorMeta(node.keyMeta, keyMeta);
+    }
     if (!node.wildcardChild) {
       node.wildcardChild = createTrieNode();
     }
@@ -261,24 +269,14 @@ function stepRuntimeValue(currentValue: unknown, segment: string): unknown {
   return undefined;
 }
 
-/**
- * Resolves declarative `EditorFieldMeta` for a concrete JSON pointer path (e.g.
- * `/deities/helm/avatarTemplateId`, `/demographicProfiles/village/cohortTemplateByOccupation/farmer`,
- * or `/triggers/t1/conditions/0/target`) by traversing the schema AST trie.
- *
- * @param index Prebuilt AST metadata index.
- * @param jsonPath Concrete JSON pointer path (slash-separated).
- * @param rootDocument Optional live document enabling discriminated-union branch disambiguation.
- * @returns Merged `EditorFieldMeta` at the target path, or `undefined` if none is annotated.
- */
-export function resolveSchemaFieldMetaForPath(
+function resolveNodeForPath(
   index: SchemaMetadataIndex,
   jsonPath: string,
   rootDocument?: unknown
-): EditorFieldMeta | undefined {
+): SchemaTrieNode | undefined {
   const segments = jsonPath.split('/').filter(Boolean);
   if (segments.length === 0) {
-    return sanitizeMeta(index.root);
+    return index.root;
   }
 
   let node: SchemaTrieNode | undefined = index.root;
@@ -308,5 +306,43 @@ export function resolveSchemaFieldMetaForPath(
     runtimeVal = stepRuntimeValue(runtimeVal, segment);
   }
 
+  return node;
+}
+
+/**
+ * Resolves declarative `EditorFieldMeta` for a concrete JSON pointer path (e.g.
+ * `/deities/helm/avatarTemplateId`, `/demographicProfiles/village/cohortTemplateByOccupation/farmer`,
+ * or `/triggers/t1/conditions/0/target`) by traversing the schema AST trie.
+ *
+ * @param index Prebuilt AST metadata index.
+ * @param jsonPath Concrete JSON pointer path (slash-separated).
+ * @param rootDocument Optional live document enabling discriminated-union branch disambiguation.
+ * @returns Merged `EditorFieldMeta` at the target path, or `undefined` if none is annotated.
+ */
+export function resolveSchemaFieldMetaForPath(
+  index: SchemaMetadataIndex,
+  jsonPath: string,
+  rootDocument?: unknown
+): EditorFieldMeta | undefined {
+  const node = resolveNodeForPath(index, jsonPath, rootDocument);
   return node ? sanitizeMeta(node) : undefined;
+}
+
+/**
+ * Resolves declarative `EditorFieldMeta` attached to the *key* schema of a `z.ZodRecord`
+ * at `jsonPath` (e.g. `/rules/spawning/spawnWeights` -> `{ referenceLookup: 'entity' }`).
+ * Kept isolated from `wildcardChild` value metadata so numeric values are never treated as refs.
+ *
+ * @param index Prebuilt AST metadata index.
+ * @param jsonPath Concrete JSON pointer path pointing to the record map object.
+ * @param rootDocument Optional live document enabling discriminated-union branch disambiguation.
+ * @returns Key-level `EditorFieldMeta` if annotated, or `undefined`.
+ */
+export function resolveSchemaRecordKeyMetaForPath(
+  index: SchemaMetadataIndex,
+  jsonPath: string,
+  rootDocument?: unknown
+): EditorFieldMeta | undefined {
+  const node = resolveNodeForPath(index, jsonPath, rootDocument);
+  return node?.keyMeta;
 }

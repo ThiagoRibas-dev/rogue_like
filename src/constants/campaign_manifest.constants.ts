@@ -15,7 +15,8 @@ export type CampaignCategoryTier = 'primary' | 'vocabulary';
 export type CampaignCategoryVisibility = 'editable' | 'readonly' | 'hidden';
 
 /** Canonical Activity Bar group identifiers for the Campaign Editor. */
-export type CampaignEditorGroupId = 'workbenches' | 'core' | 'actors' | 'narrative' | 'world' | 'adversary' | 'tools';
+export type CampaignEditorGroupId =
+  'workbenches' | 'core' | 'actors' | 'narrative' | 'world' | 'adversary' | 'vocabularies' | 'tools';
 
 /** Compile-time exhaustive metadata descriptor for one top-level `CampaignData` key. */
 export interface CampaignCategoryDescriptor {
