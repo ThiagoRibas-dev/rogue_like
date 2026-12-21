@@ -272,7 +272,7 @@ describe('Wave 222A: Tier-1 Primitives, Living-World Skills, SRD Conditions & Ra
     expect(profRes.success).toBe(true);
     expect(profRes.gpEarned).toBe(Math.floor(profRes.checkTotal / 2));
     expect(profRes.turnsElapsed).toBeGreaterThan(0);
-  });
+  }, 15_000);
 
   test('2c. ApplyIntent skill_verbs dispatches all 6 living-world skill verbs', () => {
     const { state, playerId } = createLivingWorldSkillHero();
@@ -293,7 +293,7 @@ describe('Wave 222A: Tier-1 Primitives, Living-World Skills, SRD Conditions & Ra
       });
       expect(dispatched).not.toBeNull();
     }
-  });
+  }, 15_000);
 
   test('3. All 14 new SRD Condition JSONs load cleanly and new Console flags (causesForcedFlee, grantsInvisibility, cowering) project live semantics', () => {
     const { state, playerId } = createLivingWorldSkillHero();

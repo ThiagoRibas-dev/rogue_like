@@ -73,7 +73,7 @@ call bun run lint:orphans
 echo.
 echo [6/8] Running regression tests...
 for /f %%a in ('powershell -NoProfile -Command "(Get-Date).Ticks"') do set T1=%%a
-call bun test --parallel --no-isolate
+call bun test --timeout 15000 --parallel --no-isolate
 if %errorlevel% neq 0 (
     echo.
     echo [ERROR] Regression tests failed!

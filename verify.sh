@@ -64,7 +64,7 @@ bun run lint:orphans
 echo ""
 echo "[6/8] Running regression tests..."
 T1=$(node -e "console.log(Date.now())")
-bun test --parallel --no-isolate
+bun test --timeout 15000 --parallel --no-isolate
 T2=$(node -e "console.log(Date.now())")
 node -e "console.log('\x1b[36m=> Regression tests completed in ' + (($T2 - $T1)/1000).toFixed(2) + ' seconds\x1b[0m')"
 

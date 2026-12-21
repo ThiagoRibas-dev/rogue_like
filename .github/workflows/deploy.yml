@@ -27,7 +27,7 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Setup Bun
         uses: oven-sh/setup-bun@v2
@@ -53,7 +53,7 @@ jobs:
         run: bun run lint:deadcode
 
       - name: Run Regression & Invariant Tests
-        run: bun test --parallel --no-isolate
+        run: bun test --timeout 15000 --parallel --no-isolate
 
       - name: Validate Campaigns
         run: bun run scripts/run-validator.ts

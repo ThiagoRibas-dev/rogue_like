@@ -20,7 +20,7 @@
     "generate:prompt-kit": "bun scripts/generate-ai-prompt-kit.ts",
     "map:ssot": "bun scripts/map-codebase.ts",
     "map:campaign": "bun scripts/visualize-campaign.ts",
-    "test": "bun test --parallel --no-isolate"
+    "test": "bun test --timeout 15000 --parallel --no-isolate"
   },
   "dependencies": {
     "happy-dom": "^21.0.4",

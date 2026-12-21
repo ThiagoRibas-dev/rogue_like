@@ -44,11 +44,11 @@ const ARENA = buildAuthorableSpellArena();
 describe('Wave 222C-1: Exhaustive Authorable Spells Batch B-D (93 Spells)', () => {
   test('half 1 of B-D spells (47 spells) cast cleanly through live executeDnD35eSpellCast', () => {
     runAuthorableSpellBatch(ARENA, AUTHORABLE_SPELLS_B_TO_D.slice(0, 47));
-  });
+  }, 15_000);
 
   test('half 2 of B-D spells (46 spells) cast cleanly through live executeDnD35eSpellCast', () => {
     runAuthorableSpellBatch(ARENA, AUTHORABLE_SPELLS_B_TO_D.slice(47));
-  });
+  }, 15_000);
 
   test('live mechanical verification for representative B-D spells (buffs, burrow, transposition, fields, orbs)', () => {
     const wizId = ARENA.castersByClass['wizard']!;

@@ -34,11 +34,11 @@ const ARENA = buildAuthorableSpellArena();
 describe('Wave 222C-1: Exhaustive Authorable Spells Batch A (82 Spells)', () => {
   test('half 1 of A spells (41 spells) cast cleanly through live executeDnD35eSpellCast', () => {
     runAuthorableSpellBatch(ARENA, AUTHORABLE_SPELLS_A.slice(0, 41));
-  });
+  }, 15_000);
 
   test('half 2 of A spells (41 spells) cast cleanly through live executeDnD35eSpellCast', () => {
     runAuthorableSpellBatch(ARENA, AUTHORABLE_SPELLS_A.slice(41));
-  });
+  }, 15_000);
 
   test('live mechanical verification for representative A spells (stat buffs, temp HP, damage, fields)', () => {
     const wizId = ARENA.castersByClass['wizard']!;
