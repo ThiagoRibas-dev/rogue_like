@@ -1,4 +1,5 @@
 import type { CampaignData } from '../types/campaign.types.ts';
+import { resolveRulesetHookReferenceOptions } from './ruleset_editor_bridge.ts';
 import type { ValidationError } from './validator/validator.types.ts';
 
 /**
@@ -53,10 +54,9 @@ export function auditCampaignLinks(data: CampaignData, errors: ValidationError[]
     }
   }
 
-  const sysSpells = (data.systemContent as Record<string, unknown> | undefined)?.['spells'] as
-    Record<string, unknown> | undefined;
-  const isValidItemEffectRef = (effId: string): boolean =>
-    effId.startsWith('spell:') ? Boolean(sysSpells?.[effId.slice('spell:'.length)]) : effects.includes(effId);
+  const extraEffectRefs = resolveRulesetHookReferenceOptions(data, 'effect');
+  const validEffectRefSet = new Set<string>([...effects, ...(extraEffectRefs ?? [])]);
+  const isValidItemEffectRef = (effId: string): boolean => validEffectRefSet.has(effId);
 
   for (const [id, item] of Object.entries(data.items)) {
     if (item.consumable?.effectId && !isValidItemEffectRef(item.consumable.effectId)) {

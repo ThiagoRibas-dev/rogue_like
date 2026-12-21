@@ -12,6 +12,7 @@ import type { AttitudeTier } from '../../types/components.types.ts';
 import type { EntityId, GameState } from '../../types/game-state.types.ts';
 import type {
   RulesetBaseFileDescriptor,
+  RulesetBlankSlateSeed,
   RulesetContract,
   TradePriceModifierContext,
   TradePriceModifierResult,
@@ -152,5 +153,39 @@ export const classicRulesetContract: RulesetContract = {
   },
   validateCampaignRuleset: checkClassicRuleset,
   projectActorSemanticTags: collectConsoleActorSemanticTags,
-  resolveActorEffectiveTags: collectConsoleActorSemanticTags
+  resolveActorEffectiveTags: collectConsoleActorSemanticTags,
+  createBlankSlateSeed(): RulesetBlankSlateSeed {
+    return {
+      defaultCampaignId: 'custom-campaign',
+      defaultCampaignName: 'My Custom Campaign',
+      defaultDescription: 'A custom-built adventure.',
+      playerOverrides: {
+        equipmentSlots: ['head', 'torso', 'hand']
+      },
+      starterEntities: {
+        goblin: {
+          id: 'goblin',
+          name: 'Goblin',
+          glyph: 'g',
+          fg: '#2ecc71',
+          bg: 'transparent',
+          isActor: true,
+          speed: 90,
+          fighter: {
+            maxHp: 12,
+            attack: 3,
+            defense: 1,
+            xpGiven: 25
+          },
+          ai: {
+            profileId: 'melee_aggro',
+            aggroRadius: 6,
+            wanders: true
+          },
+          faction: 'monsters'
+        }
+      },
+      starterSpawnWeights: { goblin: 1 }
+    };
+  }
 };

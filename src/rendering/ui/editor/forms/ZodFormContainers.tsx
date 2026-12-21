@@ -30,6 +30,8 @@ export interface ZodObjectFieldProps {
   readonly basePath: string;
   readonly label: string;
   readonly isOptional: boolean;
+  readonly clearAsNull?: boolean | undefined;
+  readonly depth?: number | undefined;
   readonly errors?: ReadonlyArray<ValidationError> | undefined;
   readonly editorMeta?: EditorFieldMeta | undefined;
 }
@@ -44,6 +46,8 @@ export function ZodObjectField({
   basePath,
   label,
   isOptional,
+  clearAsNull = false,
+  depth = 0,
   errors,
   editorMeta
 }: ZodObjectFieldProps): JSX.Element {
@@ -81,9 +85,13 @@ export function ZodObjectField({
         actions={
           isOptional ? (
             <IconButton
-              ariaLabel={`Remove optional object ${label}`}
+              ariaLabel={clearAsNull ? `Clear nullable object ${label}` : `Remove optional object ${label}`}
               variant="danger"
-              onClick={() => controller.applyOperations([{ op: 'remove', path: basePath }])}
+              onClick={() =>
+                controller.applyOperations([
+                  clearAsNull ? { op: 'add', path: basePath, value: null } : { op: 'remove', path: basePath }
+                ])
+              }
             >
               ✕
             </IconButton>
@@ -135,6 +143,7 @@ export function ZodObjectField({
                 schema={propSchema}
                 value={safeObj[key]}
                 basePath={`${basePath}/${key}`}
+                depth={depth + 1}
                 errors={errors}
               />
             );
@@ -153,6 +162,8 @@ export interface ZodArrayFieldProps {
   readonly basePath: string;
   readonly label: string;
   readonly isOptional: boolean;
+  readonly clearAsNull?: boolean | undefined;
+  readonly depth?: number | undefined;
   readonly errors?: ReadonlyArray<ValidationError> | undefined;
   readonly editorMeta?: EditorFieldMeta | undefined;
 }
@@ -167,6 +178,8 @@ export function ZodArrayField({
   basePath,
   label,
   isOptional,
+  clearAsNull = false,
+  depth = 0,
   errors,
   editorMeta
 }: ZodArrayFieldProps): JSX.Element {
@@ -205,9 +218,13 @@ export function ZodArrayField({
         </span>
         {isOptional ? (
           <IconButton
-            ariaLabel={`Remove list ${label}`}
+            ariaLabel={clearAsNull ? `Clear nullable list ${label}` : `Remove list ${label}`}
             variant="danger"
-            onClick={() => controller.applyOperations([{ op: 'remove', path: basePath }])}
+            onClick={() =>
+              controller.applyOperations([
+                clearAsNull ? { op: 'add', path: basePath, value: null } : { op: 'remove', path: basePath }
+              ])
+            }
           >
             ✕
           </IconButton>
@@ -249,6 +266,7 @@ export function ZodArrayField({
                 schema={schema.element}
                 value={item}
                 basePath={`${basePath}/${idx}`}
+                depth={depth + 1}
                 errors={errors}
                 labelOverride={`Item #${idx + 1}`}
               />

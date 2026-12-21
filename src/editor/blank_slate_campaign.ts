@@ -1,15 +1,24 @@
 import { CURRENT_SCHEMA_VERSION } from '../constants/campaign.constants.ts';
-import {
-  DEFAULT_CONSOLE_FRIENDLY_FIRE_POLICY,
-  DND35E_DEFAULT_FRIENDLY_FIRE_POLICY
-} from '../constants/friendly_fire.constants.ts';
+import { DEFAULT_CONSOLE_FRIENDLY_FIRE_POLICY } from '../constants/friendly_fire.constants.ts';
 import { loadCampaign, loadRulesetSystemContent } from '../core/loader.ts';
+import { getRuleset } from '../rulesets/registry.ts';
 import {
   type CampaignData,
   type CampaignManifestFeatures,
   type GenericSystemContent
 } from '../types/campaign.types.ts';
-import type { RulesetId } from '../types/ruleset.types.ts';
+import type { RulesetBlankSlateSeed, RulesetId } from '../types/ruleset.types.ts';
+
+const DEFAULT_FALLBACK_BLANK_SLATE_SEED: RulesetBlankSlateSeed = {
+  defaultCampaignId: 'custom-campaign',
+  defaultCampaignName: 'My Custom Campaign',
+  defaultDescription: 'A custom-built adventure.',
+  playerOverrides: {
+    equipmentSlots: ['head', 'torso', 'hand']
+  },
+  starterEntities: {},
+  starterSpawnWeights: {}
+};
 
 /**
  * Fetches the default campaign data to use as a starting template.
@@ -31,13 +40,19 @@ export function createBlankSlateCampaign(
   systemContent?: GenericSystemContent,
   features?: CampaignManifestFeatures
 ): CampaignData {
-  const isDnD = rulesetId === 'dnd35e';
+  const seed = (() => {
+    try {
+      return getRuleset(rulesetId).createBlankSlateSeed?.() ?? DEFAULT_FALLBACK_BLANK_SLATE_SEED;
+    } catch {
+      return DEFAULT_FALLBACK_BLANK_SLATE_SEED;
+    }
+  })();
 
   return {
     manifest: {
-      id: isDnD ? 'custom-dnd35e-campaign' : 'custom-campaign',
-      name: isDnD ? 'My D&D 3.5e Adventure' : 'My Custom Campaign',
-      description: isDnD ? 'A custom D&D 3.5e dungeon crawl.' : 'A custom-built adventure.',
+      id: seed.defaultCampaignId,
+      name: seed.defaultCampaignName,
+      description: seed.defaultDescription,
       version: '1.0.0',
       author: 'Unknown',
       tags: [],
@@ -74,15 +89,16 @@ export function createBlankSlateCampaign(
       spawning: {
         maxMonstersPerRoom: 2,
         maxItemsPerRoom: 1,
-        spawnWeights: isDnD ? { skeleton: 1 } : { goblin: 1 },
+        spawnWeights: { ...seed.starterSpawnWeights },
         lootTable: {
           health_potion: 1
         },
         lootDropChance: 0
       },
       combat: {
-        friendlyFirePolicy: isDnD ? DND35E_DEFAULT_FRIENDLY_FIRE_POLICY : DEFAULT_CONSOLE_FRIENDLY_FIRE_POLICY
-      }
+        friendlyFirePolicy: seed.friendlyFirePolicy ?? DEFAULT_CONSOLE_FRIENDLY_FIRE_POLICY
+      },
+      ...(seed.rulesetOptions !== undefined ? { rulesetOptions: { ...seed.rulesetOptions } } : {})
     },
     theme: {
       colors: {
@@ -160,7 +176,6 @@ export function createBlankSlateCampaign(
       player: {
         id: 'player',
         name: 'Adventurer',
-        ...(isDnD ? { archetypeId: 'player' } : {}),
         glyph: '@',
         fg: '#ffffff',
         bg: 'transparent',
@@ -175,56 +190,9 @@ export function createBlankSlateCampaign(
         inventoryConfig: {
           baseCapacity: 10
         },
-        equipmentSlots: ['head', 'torso', 'hand']
+        ...seed.playerOverrides
       },
-      ...(isDnD
-        ? {
-            skeleton: {
-              id: 'skeleton',
-              name: 'Crypt Skeleton',
-              archetypeId: 'skeleton',
-              glyph: 'z',
-              fg: '#ecf0f1',
-              bg: 'transparent',
-              isActor: true,
-              speed: 90,
-              fighter: {
-                maxHp: 12,
-                attack: 3,
-                defense: 1,
-                xpGiven: 25
-              },
-              ai: {
-                profileId: 'melee_aggro',
-                aggroRadius: 6,
-                wanders: true
-              },
-              faction: 'monsters'
-            }
-          }
-        : {
-            goblin: {
-              id: 'goblin',
-              name: 'Goblin',
-              glyph: 'g',
-              fg: '#2ecc71',
-              bg: 'transparent',
-              isActor: true,
-              speed: 90,
-              fighter: {
-                maxHp: 12,
-                attack: 3,
-                defense: 1,
-                xpGiven: 25
-              },
-              ai: {
-                profileId: 'melee_aggro',
-                aggroRadius: 6,
-                wanders: true
-              },
-              faction: 'monsters'
-            }
-          })
+      ...seed.starterEntities
     },
     status: {},
     tiles: {

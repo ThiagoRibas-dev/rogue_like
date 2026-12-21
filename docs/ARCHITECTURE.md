@@ -1670,6 +1670,19 @@ Per `AGENTS.md` Rule 21 (Zero Content-ID or Bespoke-Property Branching) and [`do
    - Introduces `diegetic_descriptors.ts` (aligned to canonical `DEITY_FAVOR_*`, `*_LOYALTY_*`, `STRESS_CORE_MEMORY_THRESHOLD`, and `FERTILITY_STRAINED_GROWTH_THRESHOLD` constants) to format all player-facing social, psychology, morality, husbandry, crop, loyalty, bed-quality, heirloom fame, and faction states qualitatively outside `getDebugModeEnabled()`, while mirroring active targeting friendly-fire warnings inside `buildInspectTooltip`.
    - Routes player-initiated blocked, cooldown, exhausted-resource, authority-refused, invalid-tool/fuel, and ineligible actions across `apply.system.ts`, `gameplay_input.ts`, `social_action_executor.ts`, `religion.system.ts`, `clergy_rites.ts`, `companion_commands.system.ts`, `settlement.system.ts`, `farming.system.ts`, `pasture.system.ts`, `construction.system.ts`, `corpse.system.ts`, `light_emitter.system.ts` (including `refuelLightEmitter`), `disguise.system.ts` (`applyDisguiseFromTool`), and `resurrection_resolver.ts` through `reportActorActionBlocked` while keeping autonomous background AI ticks silent.
 
+### 9.64 Schema-Driven Cartridge Editor IoC & Self-Updating Workbenches (Phase 63, Milestone 226)
+
+1. **Cartridge Editor Contract & Bridge (`src/types/ruleset.types.ts`, `src/types/editor_metadata.types.ts`, `src/editor/ruleset_editor_bridge.ts`, `src/editor/blank_slate_campaign.ts`)**:
+   - Extends `RulesetContract` with optional `getRulesetDataSchemas?()`, `getReferenceOptions?()`, and `createBlankSlateSeed?()` hooks, splitting `CoreEditorReferenceKind` (exhaustive Tier-1 union) from open `CartridgeEditorReferenceKind` so new ruleset content registries work without editing Tier-1 switches.
+   - `ruleset_editor_bridge.ts` caches per-ruleset overlaid `SchemaMetadataIndex` tries without mutating `CampaignDataSchema`, dynamically discovers `doc.systemContent` dictionaries via plural/case-insensitive matching, overlays `/entities/<id>/rulesetData`, `/items/<id>`, and `/rules/rulesetOptions` onto `ZodFormRenderer` and `reference_index.ts`, and aligns `spell:<id>` options across `ui_utils.ts` and `campaign_link_auditor.ts`.
+   - Evicts hardcoded `rulesetId === 'dnd35e'` branches from `blank_slate_campaign.ts` in favor of `classic` and `dnd35e` cartridge seeds.
+2. **Typed D&D 3.5e `rulesetData` Forms & Form Safety (`src/rulesets/dnd35e/types/system/entity_ruleset_data.types.ts`, `src/rulesets/dnd35e/types/system/{item_system,base_system}.types.ts`, `src/rendering/ui/editor/forms/*`)**:
+   - Models `DnD35EntityTemplateRulesetDataSchema` as a `.passthrough()` schema combining spawn-hydrator shorthands (`classLevels`, `templates`, `targetHitDice`) and partial `DnD35EntityData` overrides annotated with `zRef`/`zRefArray`/`zTagArray`, plus item/rulesetOptions annotations.
+   - Adds `z.ZodLazy` cycle guards and recursion caps to `zod_form_helpers.ts`, `default_record_builder.ts`, and `ZodFormRenderer.tsx`, and separates `isNullable` from `isExplicitlyOptional` so clearing nullable non-optional fields writes `null`.
+3. **Self-Updating Compound Workbenches (`src/rendering/ui/editor/workbenches/{WorkbenchShell,SettlementWorkbench,DeityLawWorkbench,NpcWorkbench}.tsx`, `src/styles/views/editor.css`)**:
+   - Introduces shared `<WorkbenchRulesetDefaultBanner />` (`[Ruleset]` + 1-click `"Override in Campaign"`) and `<WorkbenchAdditionalFieldsCard />` (diffing `Object.keys(shape) - curatedKeys - hiddenKeys`, prioritizing `workbenchGroup` matches, auto-expanding on validation errors).
+   - Upgrades `SettlementWorkbench` with merged ruleset defaults and a `Macro World & Sites` tab (`rules.macroWorld`), and expands curated cards across `DeityLawWorkbench` (canonical `DeityDefinitionSchema` fields) and `NpcWorkbench`.
+
 ---
 
 ## Cross-Reference Index

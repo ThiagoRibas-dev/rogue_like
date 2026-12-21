@@ -17,6 +17,8 @@ export interface ZodUnionEditorProps {
   readonly basePath: string;
   readonly label: string;
   readonly isOptional: boolean;
+  readonly clearAsNull?: boolean | undefined;
+  readonly depth?: number | undefined;
   readonly errors?: ReadonlyArray<ValidationError> | undefined;
 }
 
@@ -44,6 +46,8 @@ export function ZodUnionEditor({
   basePath,
   label,
   isOptional,
+  clearAsNull = false,
+  depth = 0,
   errors
 }: ZodUnionEditorProps): JSX.Element {
   if (schema instanceof z.ZodDiscriminatedUnion) {
@@ -74,9 +78,13 @@ export function ZodUnionEditor({
           </FormField>
           {isOptional ? (
             <IconButton
-              ariaLabel={`Remove ${label}`}
+              ariaLabel={clearAsNull ? `Clear nullable ${label}` : `Remove ${label}`}
               variant="danger"
-              onClick={() => controller.applyOperations([{ op: 'remove', path: basePath }])}
+              onClick={() =>
+                controller.applyOperations([
+                  clearAsNull ? { op: 'add', path: basePath, value: null } : { op: 'remove', path: basePath }
+                ])
+              }
             >
               ✕
             </IconButton>
@@ -88,6 +96,7 @@ export function ZodUnionEditor({
             schema={activeBranch}
             value={value}
             basePath={basePath}
+            depth={depth + 1}
             errors={errors}
             labelOverride={activeDisc}
           />
@@ -120,9 +129,13 @@ export function ZodUnionEditor({
         </FormField>
         {isOptional ? (
           <IconButton
-            ariaLabel={`Remove ${label}`}
+            ariaLabel={clearAsNull ? `Clear nullable ${label}` : `Remove ${label}`}
             variant="danger"
-            onClick={() => controller.applyOperations([{ op: 'remove', path: basePath }])}
+            onClick={() =>
+              controller.applyOperations([
+                clearAsNull ? { op: 'add', path: basePath, value: null } : { op: 'remove', path: basePath }
+              ])
+            }
           >
             ✕
           </IconButton>
@@ -133,6 +146,7 @@ export function ZodUnionEditor({
         schema={activeSchema}
         value={value}
         basePath={basePath}
+        depth={depth + 1}
         errors={errors}
         labelOverride={label}
       />

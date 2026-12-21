@@ -1,7 +1,11 @@
 import type { JSX } from 'preact';
 import { z } from 'zod';
 import type { EditorController } from '../../../../editor/campaign_editor.ts';
-import { getCampaignSchemaMetaIndex, resolveSchemaFieldMetaForPath } from '../../../../editor/schema_metadata_index.ts';
+import {
+  getCampaignSchemaMetaIndexForRuleset,
+  resolveCartridgeSchemaForPath
+} from '../../../../editor/ruleset_editor_bridge.ts';
+import { resolveSchemaFieldMetaForPath } from '../../../../editor/schema_metadata_index.ts';
 import type { ValidationError } from '../../../../editor/validator/validator.types.ts';
 import { mergeEditorMeta } from '../../../../types/editor_metadata.types.ts';
 import { getReferenceOptions } from '../../ui_utils.ts';
@@ -12,12 +16,15 @@ import { ZodUnionEditor } from './ZodUnionEditor.tsx';
 import { buildDefaultValueForZodSchema, collectFieldErrors, unwrapZodFieldSchema } from './zod_form_helpers.ts';
 import { TagChipsField } from '../widgets/TagChipsField.tsx';
 
+const MAX_ZOD_FORM_DEPTH = 8;
+
 /** Props for recursive `<ZodFormRenderer />`. */
 export interface ZodFormRendererProps {
   readonly controller: EditorController;
   readonly schema: z.ZodTypeAny;
   readonly value: unknown;
   readonly basePath: string;
+  readonly depth?: number | undefined;
   readonly errors?: ReadonlyArray<ValidationError> | undefined;
   readonly labelOverride?: string | undefined;
 }
@@ -31,18 +38,40 @@ export function ZodFormRenderer({
   schema,
   value,
   basePath,
+  depth = 0,
   errors,
   labelOverride
 }: ZodFormRendererProps): JSX.Element {
-  const { inner, isOptional, editorMeta: schemaMeta } = unwrapZodFieldSchema(schema);
   const doc = controller.getDocument();
-  const astMeta = resolveSchemaFieldMetaForPath(getCampaignSchemaMetaIndex(), basePath, doc);
+  const rulesetId = doc.manifest?.rulesetId;
+  const effectiveSchema = resolveCartridgeSchemaForPath(basePath, schema, rulesetId);
+  const {
+    inner,
+    isOptional,
+    isNullable,
+    isExplicitlyOptional,
+    editorMeta: schemaMeta
+  } = unwrapZodFieldSchema(effectiveSchema);
+  const clearAsNull = isNullable && !isExplicitlyOptional;
+  const canSetNull = isNullable && isExplicitlyOptional;
+  const astMeta = resolveSchemaFieldMetaForPath(getCampaignSchemaMetaIndexForRuleset(rulesetId), basePath, doc);
   const editorMeta = mergeEditorMeta(schemaMeta, astMeta);
   const key = basePath.split('/').pop() || 'Field';
-  const label = labelOverride ?? (inner.description || schema.description || key);
+  const label = labelOverride ?? (inner.description || effectiveSchema.description || key);
   const hasValue = value !== undefined && value !== null;
 
+  if (depth > MAX_ZOD_FORM_DEPTH) {
+    return (
+      <div className="ui-editor-field-row" data-field-path={basePath}>
+        <span className="ui-editor-muted">
+          {label}: maximum nesting depth reached (edit raw JSON to inspect deeper levels).
+        </span>
+      </div>
+    );
+  }
+
   if (isOptional && !hasValue) {
+    const isNullVal = value === null;
     return (
       <div
         data-field-path={basePath}
@@ -51,9 +80,17 @@ export function ZodFormRenderer({
         data-workbench-group={editorMeta?.workbenchGroup}
       >
         <AddOptionalFieldButton
-          label={label}
+          label={isNullVal || clearAsNull ? `${label} (currently null)` : label}
           onClick={() =>
             controller.applyOperations([{ op: 'add', path: basePath, value: buildDefaultValueForZodSchema(inner) }])
+          }
+          onSetNull={
+            canSetNull && !isNullVal
+              ? () => controller.applyOperations([{ op: 'add', path: basePath, value: null }])
+              : undefined
+          }
+          onRemoveNull={
+            canSetNull && isNullVal ? () => controller.applyOperations([{ op: 'remove', path: basePath }]) : undefined
           }
         />
       </div>
@@ -69,6 +106,8 @@ export function ZodFormRenderer({
         basePath={basePath}
         label={label}
         isOptional={isOptional}
+        clearAsNull={clearAsNull}
+        depth={depth}
         errors={errors}
         editorMeta={editorMeta}
       />
@@ -84,6 +123,8 @@ export function ZodFormRenderer({
         basePath={basePath}
         label={label}
         isOptional={isOptional}
+        clearAsNull={clearAsNull}
+        depth={depth}
         errors={errors}
         editorMeta={editorMeta}
       />
@@ -103,6 +144,8 @@ export function ZodFormRenderer({
         basePath={basePath}
         label={label}
         isOptional={isOptional}
+        clearAsNull={clearAsNull}
+        depth={depth}
         errors={errors}
       />
     );
@@ -142,6 +185,8 @@ export function ZodFormRenderer({
         basePath={basePath}
         label={label}
         isOptional={isOptional}
+        clearAsNull={clearAsNull}
+        depth={depth}
         errors={errors}
         editorMeta={editorMeta}
       />
@@ -158,6 +203,8 @@ export function ZodFormRenderer({
       basePath={basePath}
       label={label}
       isOptional={isOptional}
+      clearAsNull={clearAsNull}
+      canSetNull={canSetNull}
       exactErrors={exact}
       editorMeta={editorMeta}
     />

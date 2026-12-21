@@ -9,31 +9,41 @@ import {
 
 export { buildDefaultValueForZodSchema };
 
-/** Result of unwrapping `ZodOptional`, `ZodNullable`, `ZodDefault`, and `ZodEffects`. */
+/** Result of unwrapping `ZodOptional`, `ZodNullable`, `ZodDefault`, `ZodEffects`, and `ZodLazy`. */
 export interface UnwrappedZodSchema {
   readonly inner: z.ZodTypeAny;
   readonly isOptional: boolean;
+  readonly isNullable: boolean;
+  readonly isExplicitlyOptional: boolean;
   readonly editorMeta?: EditorFieldMeta | undefined;
 }
 
 /**
- * Unwraps nested wrapper schemas (`ZodOptional`, `ZodNullable`, `ZodDefault`, `ZodEffects`)
- * while tracking optionality and accumulating merged `EditorFieldMeta` outer-over-inner.
+ * Unwraps nested wrapper schemas (`ZodOptional`, `ZodNullable`, `ZodDefault`, `ZodEffects`, `ZodLazy`)
+ * while tracking optionality/nullability separately and accumulating merged `EditorFieldMeta` outer-over-inner.
  */
 export function unwrapZodFieldSchema(schema: z.ZodTypeAny): UnwrappedZodSchema {
   let inner = schema;
   let isOptional = false;
+  let isNullable = false;
+  let isExplicitlyOptional = false;
   let editorMeta = readDirectEditorMeta(inner);
+  const seen = new Set<z.ZodTypeAny>();
 
   for (;;) {
+    if (seen.has(inner)) break;
+    seen.add(inner);
+
     if (inner instanceof z.ZodOptional) {
       isOptional = true;
+      isExplicitlyOptional = true;
       inner = (inner as z.ZodOptional<z.ZodTypeAny>).unwrap();
       editorMeta = mergeEditorMeta(editorMeta, readDirectEditorMeta(inner));
       continue;
     }
     if (inner instanceof z.ZodNullable) {
       isOptional = true;
+      isNullable = true;
       inner = (inner as z.ZodNullable<z.ZodTypeAny>).unwrap();
       editorMeta = mergeEditorMeta(editorMeta, readDirectEditorMeta(inner));
       continue;
@@ -48,10 +58,19 @@ export function unwrapZodFieldSchema(schema: z.ZodTypeAny): UnwrappedZodSchema {
       editorMeta = mergeEditorMeta(editorMeta, readDirectEditorMeta(inner));
       continue;
     }
+    if (inner instanceof z.ZodLazy) {
+      const next = (inner as z.ZodLazy<z.ZodTypeAny>).schema;
+      if (seen.has(next)) break;
+      inner = next;
+      editorMeta = mergeEditorMeta(editorMeta, readDirectEditorMeta(inner));
+      continue;
+    }
     break;
   }
 
-  return editorMeta ? { inner, isOptional, editorMeta } : { inner, isOptional };
+  return editorMeta
+    ? { inner, isOptional, isNullable, isExplicitlyOptional, editorMeta }
+    : { inner, isOptional, isNullable, isExplicitlyOptional };
 }
 
 /**

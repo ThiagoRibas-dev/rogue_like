@@ -1,16 +1,25 @@
 import { z } from 'zod';
 import { type CampaignData, CampaignCategorySchemas, unwrapZodSchema } from '../types/campaign.types.ts';
 
+const MAX_DEFAULT_RECURSION_DEPTH = 4;
+
 /**
  * Builds a deterministic, schema-valid default value for any Zod schema node when instantiating
  * optional fields, array items, dictionary entries, or discriminated-union variants.
  *
  * @param schema Zod schema node to synthesize a default value for.
+ * @param depth Internal recursion depth guard for self-referential `z.lazy()` schemas.
  * @returns Schema-conforming JSON-serializable default value.
  */
-export function buildDefaultValueForZodSchema(schema: z.ZodTypeAny): unknown {
+export function buildDefaultValueForZodSchema(schema: z.ZodTypeAny, depth = 0): unknown {
+  if (depth > MAX_DEFAULT_RECURSION_DEPTH) {
+    return {};
+  }
   let current: z.ZodTypeAny = schema;
+  const seen = new Set<z.ZodTypeAny>();
   for (;;) {
+    if (seen.has(current)) return {};
+    seen.add(current);
     if (current instanceof z.ZodDefault) {
       return structuredClone((current as z.ZodDefault<z.ZodTypeAny>)._def.defaultValue());
     }
@@ -27,7 +36,9 @@ export function buildDefaultValueForZodSchema(schema: z.ZodTypeAny): unknown {
       continue;
     }
     if (current instanceof z.ZodLazy) {
-      return {};
+      if (depth >= MAX_DEFAULT_RECURSION_DEPTH) return {};
+      current = (current as z.ZodLazy<z.ZodTypeAny>).schema;
+      continue;
     }
     break;
   }
@@ -76,28 +87,32 @@ export function buildDefaultValueForZodSchema(schema: z.ZodTypeAny): unknown {
   }
   if (inner instanceof z.ZodTuple) {
     const items = inner.items as ReadonlyArray<z.ZodTypeAny>;
-    return items.map((item) => buildDefaultValueForZodSchema(item));
+    return items.map((item) => buildDefaultValueForZodSchema(item, depth + 1));
   }
   if (inner instanceof z.ZodDiscriminatedUnion) {
     const options = Array.from(inner.optionsMap.values()) as ReadonlyArray<z.ZodTypeAny>;
-    return options[0] ? buildDefaultValueForZodSchema(options[0]) : {};
+    return options[0] ? buildDefaultValueForZodSchema(options[0], depth + 1) : {};
   }
   if (inner instanceof z.ZodUnion) {
     const options = inner.options as ReadonlyArray<z.ZodTypeAny>;
-    return options[0] ? buildDefaultValueForZodSchema(options[0]) : {};
+    return options[0] ? buildDefaultValueForZodSchema(options[0], depth + 1) : {};
   }
   if (inner instanceof z.ZodObject) {
     const out: Record<string, unknown> = {};
     const shape = inner.shape as Record<string, z.ZodTypeAny>;
     for (const [k, prop] of Object.entries(shape)) {
       if (prop instanceof z.ZodDefault) {
-        out[k] = buildDefaultValueForZodSchema(prop);
+        out[k] = buildDefaultValueForZodSchema(prop, depth + 1);
         continue;
       }
-      const isOptional = prop instanceof z.ZodOptional || prop instanceof z.ZodNullable;
-      if (!isOptional) {
-        out[k] = buildDefaultValueForZodSchema(prop);
+      if (prop instanceof z.ZodOptional) {
+        continue;
       }
+      if (prop instanceof z.ZodNullable) {
+        out[k] = null;
+        continue;
+      }
+      out[k] = buildDefaultValueForZodSchema(prop, depth + 1);
     }
     return out;
   }

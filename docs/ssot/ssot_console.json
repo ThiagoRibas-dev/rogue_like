@@ -1784,6 +1784,28 @@
       "Do not duplicate field-to-kind reference tables outside resolveFieldReferenceKind."
     ]
   },
+  "src/editor/ruleset_editor_bridge.ts": {
+    "domain": "Core Console: Campaign Editor Subsystem",
+    "tier": "tier1_console",
+    "responsibility": "Schema-driven Cartridge Editor IoC bridge overlaying ruleset Zod schemas, caching per-ruleset AST metadata indices, and auto-indexing doc.systemContent dictionaries.",
+    "canonicalEntryPoints": [
+      "getRulesetEditorSchemas",
+      "resolveCartridgeSchemaForPath",
+      "getCampaignSchemaMetaIndexForRuleset",
+      "resolveSystemContentDictionaryKeys",
+      "resolveCartridgeReferenceOptions",
+      "resolveRulesetHookReferenceOptions",
+      "formatSystemContentSelectOptions"
+    ],
+    "ownershipBoundary": {
+      "includes": "Pure bridge connecting RulesetContract editor hooks to Tier-1 form renderers, link auditors, reference indexers, and dropdown resolvers.",
+      "excludes": "Ruleset-specific schemas, content-ID branches, or Preact DOM rendering."
+    },
+    "antiPatterns": [
+      "Do not mutate CampaignDataSchema in place when overlaying cartridge schemas.",
+      "Do not hardcode ruleset systemContent dictionary names or spell: prefixes outside ruleset hooks."
+    ]
+  },
   "src/editor/simulation/ai_arena.ts": {
     "domain": "Core Console: Campaign Editor Subsystem",
     "tier": "tier1_console",
@@ -3263,9 +3285,14 @@
     "tier": "tier1_console",
     "responsibility": "Reusable two-column Compound Task Workbench shell with fuzzy record search, creation button, Where Used trigger, and Open Raw Tab link.",
     "canonicalEntryPoints": [
+      "buildSafeCategoryEntryAddOps",
       "WorkbenchFieldSpec",
       "WorkbenchFieldGroupProps",
       "WorkbenchFieldGroup",
+      "WorkbenchRulesetDefaultBannerProps",
+      "WorkbenchRulesetDefaultBanner",
+      "WorkbenchAdditionalFieldsCardProps",
+      "WorkbenchAdditionalFieldsCard",
       "WorkbenchLinkCardProps",
       "WorkbenchLinkCard",
       "WorkbenchListItem",

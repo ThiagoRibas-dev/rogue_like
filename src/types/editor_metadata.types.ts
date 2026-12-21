@@ -1,10 +1,10 @@
 import { z } from 'zod';
 
 /**
- * Canonical foreign-key reference target kind recognized across the Campaign Editor,
- * AST schema metadata indexer, reverse-reference `<WhereUsedDrawer />`, and `+ New` drawers.
+ * Exhaustive Tier-1 Console foreign-key reference target kinds backed by core campaign registries
+ * and resolved through the exhaustive switch in `ui_utils.ts`.
  */
-export type EditorReferenceKind =
+export type CoreEditorReferenceKind =
   | 'tile'
   | 'entity'
   | 'item'
@@ -80,6 +80,106 @@ export type EditorReferenceKind =
   | 'investigationRule';
 
 /**
+ * Open Cartridge / `systemContent` reference target kind (e.g. `'spell'`, `'feat'`, `'race'`,
+ * `'class'`, `'domain'`, `'maneuver'`, `'psionicPower'`, `'soulmeld'`, `'template'`, `'creatureType'`,
+ * `'subtype'`, `'itemEnhancement'`). Resolved dynamically by `ruleset_editor_bridge.ts`.
+ */
+export type CartridgeEditorReferenceKind = string & NonNullable<unknown>;
+
+/**
+ * Canonical foreign-key reference target kind recognized across the Campaign Editor,
+ * AST schema metadata indexer, reverse-reference `<WhereUsedDrawer />`, and `+ New` drawers.
+ */
+export type EditorReferenceKind = CoreEditorReferenceKind | CartridgeEditorReferenceKind;
+
+/** Runtime set of all exhaustive Tier-1 `CoreEditorReferenceKind` identifiers. */
+export const CORE_EDITOR_REFERENCE_KINDS: ReadonlySet<string> = new Set<CoreEditorReferenceKind>([
+  'tile',
+  'entity',
+  'item',
+  'entity_or_item',
+  'area',
+  'status',
+  'effect',
+  'field',
+  'material',
+  'thought',
+  'currency',
+  'need',
+  'jobType',
+  'occupation',
+  'schedule',
+  'preferencePool',
+  'faction',
+  'ai',
+  'dialogue',
+  'dialogueNode',
+  'quest',
+  'questTemplate',
+  'trigger',
+  'triggerTemplate',
+  'spawnPool',
+  'encounterProfile',
+  'villain',
+  'schemeRecipe',
+  'phaseBlock',
+  'agreement',
+  'nemesisHierarchy',
+  'rumor',
+  'tag',
+  'trait',
+  'sprite',
+  'archetype',
+  'eventType',
+  'bondType',
+  'lawProfile',
+  'deity',
+  'socialAction',
+  'dialoguePool',
+  'policy',
+  'crop',
+  'stageTable',
+  'speciesCompatibility',
+  'gender',
+  'ambition',
+  'endCondition',
+  'settlementCategory',
+  'demographicProfile',
+  'skill',
+  'identityTable',
+  'personalityTable',
+  'triggerPredicate',
+  'triggerConsequence',
+  'commandDomain',
+  'farmingVerb',
+  'husbandryVerb',
+  'settlementRole',
+  'stanceGroup',
+  'anatomyBodyPlan',
+  'slotAlias',
+  'slotOverlayOwner',
+  'needRecoveryDriver',
+  'language',
+  'scheduleActivityKind',
+  'utilityConsideration',
+  'conditionFlag',
+  'aiBehavior',
+  'mentalBreakKind',
+  'inspirationKind',
+  'investigationRule'
+]);
+
+/**
+ * Type guard narrowing an open `EditorReferenceKind` to the exhaustive Tier-1 `CoreEditorReferenceKind` union.
+ *
+ * @param kind Candidate reference target kind.
+ * @returns `true` if `kind` is handled by the core Console resolver switch.
+ */
+export function isCoreEditorReferenceKind(kind: string): kind is CoreEditorReferenceKind {
+  return CORE_EDITOR_REFERENCE_KINDS.has(kind);
+}
+
+/**
  * Specialized UI widget hints rendered inline inside `ZodFormRenderer` / `ZodPrimitiveField`.
  */
 export type EditorWidgetHint =
@@ -117,7 +217,7 @@ interface ZodDefWithEditorMeta extends z.ZodTypeDef {
  * Maps every canonical top-level `CampaignData` collection key (that hosts referenceable records)
  * to its corresponding `EditorReferenceKind`.
  */
-export const CATEGORY_TO_EDITOR_REFERENCE: Readonly<Record<string, EditorReferenceKind>> = {
+export const CATEGORY_TO_EDITOR_REFERENCE: Readonly<Record<string, CoreEditorReferenceKind>> = {
   areas: 'area',
   items: 'item',
   effects: 'effect',
@@ -188,7 +288,7 @@ export const CATEGORY_TO_EDITOR_REFERENCE: Readonly<Record<string, EditorReferen
  * Inverse map from `EditorReferenceKind` back to its canonical top-level `CampaignData` key
  * (for kinds backed by a top-level campaign dictionary or array).
  */
-export const EDITOR_REFERENCE_TO_CATEGORY: Readonly<Partial<Record<EditorReferenceKind, string>>> = {
+export const EDITOR_REFERENCE_TO_CATEGORY: Readonly<Partial<Record<string, string>>> = {
   tile: 'tiles',
   entity: 'entities',
   item: 'items',

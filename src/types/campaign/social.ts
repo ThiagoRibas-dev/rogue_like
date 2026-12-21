@@ -630,7 +630,7 @@ export const DeityDefinitionSchema = z
     avatarTemplateId: zRef('entity', { inlineCreateTarget: 'entity', workbenchGroup: 'deity_law_workbench' })
       .min(1)
       .optional(),
-    domains: z.array(z.string().min(1)).default([]),
+    domains: zRefArray('domain', { workbenchGroup: 'deity_law_workbench' }).default([]),
     favoredWeaponId: zRef('item', { inlineCreateTarget: 'item', workbenchGroup: 'deity_law_workbench' })
       .min(1)
       .optional(),

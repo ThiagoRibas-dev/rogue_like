@@ -5,7 +5,8 @@ import type { PatchOperation } from '../utils/json-patch.ts';
 import { buildDefaultCampaignRecord } from './default_record_builder.ts';
 import { buildAddFactionOps } from './faction_matrix_ops.ts';
 import { resolveFieldReferenceKind } from './reference_index.ts';
-import { getCampaignSchemaMetaIndex, resolveSchemaFieldMetaForPath } from './schema_metadata_index.ts';
+import { getCampaignSchemaMetaIndexForRuleset } from './ruleset_editor_bridge.ts';
+import { resolveSchemaFieldMetaForPath } from './schema_metadata_index.ts';
 import { splitPath, toFormPathString } from './validation_path.ts';
 import type { ValidationError } from './validator/validator.types.ts';
 
@@ -122,7 +123,11 @@ export function buildValidationQuickFixes(
 
   const rawValueAtPath = readValueAtPointer(doc, canonicalPath);
   const lastSeg = parts[parts.length - 1] ?? '';
-  const astMeta = resolveSchemaFieldMetaForPath(getCampaignSchemaMetaIndex(), canonicalPath, doc);
+  const astMeta = resolveSchemaFieldMetaForPath(
+    getCampaignSchemaMetaIndexForRuleset(doc.manifest?.rulesetId),
+    canonicalPath,
+    doc
+  );
   const resolvedKind = astMeta?.referenceLookup ?? resolveFieldReferenceKind(lastSeg, canonicalPath, doc);
   const missingId =
     typeof rawValueAtPath === 'string' && rawValueAtPath.trim().length > 0

@@ -7,7 +7,9 @@
  */
 import type { CampaignData } from '../types/campaign.types.ts';
 import type { EditorReferenceKind } from '../types/editor_metadata.types.ts';
-import { getCampaignSchemaMetaIndex, resolveSchemaFieldMetaForPath } from './schema_metadata_index.ts';
+import type { RulesetId } from '../types/ruleset.types.ts';
+import { getCampaignSchemaMetaIndexForRuleset } from './ruleset_editor_bridge.ts';
+import { resolveSchemaFieldMetaForPath } from './schema_metadata_index.ts';
 
 /** Canonical reference target kind identifier (unified with `EditorReferenceKind`). */
 export type ReferenceTargetKind = EditorReferenceKind;
@@ -47,9 +49,18 @@ export function resolveFieldReferenceKind(
 ): ReferenceTargetKind | null {
   const lower = fieldKey.toLowerCase();
 
-  // AST Schema Metadata Index lookup (authoritative for all annotated Phase 1–60 fields)
+  // AST Schema Metadata Index lookup (authoritative for all annotated Console & Cartridge fields)
   if (jsonPath) {
-    const astMeta = resolveSchemaFieldMetaForPath(getCampaignSchemaMetaIndex(), jsonPath, rootDocument);
+    const manifestRulesetId =
+      rootDocument && typeof rootDocument === 'object' && 'manifest' in rootDocument
+        ? ((rootDocument as { readonly manifest?: { readonly rulesetId?: RulesetId | undefined } }).manifest
+            ?.rulesetId ?? undefined)
+        : undefined;
+    const astMeta = resolveSchemaFieldMetaForPath(
+      getCampaignSchemaMetaIndexForRuleset(manifestRulesetId),
+      jsonPath,
+      rootDocument
+    );
     if (astMeta?.referenceLookup) {
       return astMeta.referenceLookup;
     }

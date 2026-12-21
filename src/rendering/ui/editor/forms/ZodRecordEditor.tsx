@@ -1,7 +1,8 @@
 import type { JSX } from 'preact';
 import { z } from 'zod';
 import type { EditorController } from '../../../../editor/campaign_editor.ts';
-import { getCampaignSchemaMetaIndex, resolveSchemaFieldMetaForPath } from '../../../../editor/schema_metadata_index.ts';
+import { getCampaignSchemaMetaIndexForRuleset } from '../../../../editor/ruleset_editor_bridge.ts';
+import { resolveSchemaFieldMetaForPath } from '../../../../editor/schema_metadata_index.ts';
 import type { ValidationError } from '../../../../editor/validator/validator.types.ts';
 import { CampaignCategorySchemas, type CampaignData } from '../../../../types/campaign.types.ts';
 import { EDITOR_REFERENCE_TO_CATEGORY, type EditorFieldMeta } from '../../../../types/editor_metadata.types.ts';
@@ -23,6 +24,8 @@ export interface ZodRecordEditorProps {
   readonly basePath: string;
   readonly label: string;
   readonly isOptional: boolean;
+  readonly clearAsNull?: boolean | undefined;
+  readonly depth?: number | undefined;
   readonly errors?: ReadonlyArray<ValidationError> | undefined;
   readonly editorMeta?: EditorFieldMeta | undefined;
 }
@@ -39,6 +42,8 @@ export function ZodRecordEditor({
   basePath,
   label,
   isOptional,
+  clearAsNull = false,
+  depth = 0,
   errors,
   editorMeta
 }: ZodRecordEditorProps): JSX.Element {
@@ -126,9 +131,13 @@ export function ZodRecordEditor({
         actions={
           isOptional ? (
             <IconButton
-              ariaLabel={`Remove optional record ${label}`}
+              ariaLabel={clearAsNull ? `Clear nullable record ${label}` : `Remove optional record ${label}`}
               variant="danger"
-              onClick={() => controller.applyOperations([{ op: 'remove', path: basePath }])}
+              onClick={() =>
+                controller.applyOperations([
+                  clearAsNull ? { op: 'add', path: basePath, value: null } : { op: 'remove', path: basePath }
+                ])
+              }
             >
               ✕
             </IconButton>
@@ -146,7 +155,11 @@ export function ZodRecordEditor({
                 const doc = controller.getDocument();
                 const entryAstMeta =
                   unwrappedVal instanceof z.ZodString
-                    ? resolveSchemaFieldMetaForPath(getCampaignSchemaMetaIndex(), entryPath, doc)
+                    ? resolveSchemaFieldMetaForPath(
+                        getCampaignSchemaMetaIndexForRuleset(doc.manifest?.rulesetId),
+                        entryPath,
+                        doc
+                      )
                     : undefined;
                 const recordRefKind =
                   valueMeta?.referenceLookup ??
@@ -284,6 +297,7 @@ export function ZodRecordEditor({
                     schema={valueSchema}
                     value={entryVal}
                     basePath={entryPath}
+                    depth={depth + 1}
                     errors={errors}
                     labelOverride={key}
                   />

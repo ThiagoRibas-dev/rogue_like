@@ -1,7 +1,14 @@
 import { z } from 'zod';
 import type { FriendlyFirePolicy } from '../constants/friendly_fire.constants.ts';
 import type { Verb } from '../constants/verbs.constants.ts';
-import type { CampaignData, CurrencyConfig, StatusEffectDefinition, WorldClockConfig } from './campaign.types.ts';
+import type {
+  CampaignData,
+  CurrencyConfig,
+  EntityTemplate,
+  StatusEffectDefinition,
+  WorldClockConfig
+} from './campaign.types.ts';
+import type { EditorReferenceKind } from './editor_metadata.types.ts';
 import type { HusbandryProfile } from './campaign/settlement.ts';
 import type { DemographicProfileDefinition, SettlementCategoryDefinition } from './campaign/settlement_demographics.ts';
 import type { DeityDefinition, SocialActionDefinition } from './campaign/social.ts';
@@ -1191,6 +1198,46 @@ export interface RulesetContract {
    * when its `EntityTemplate` omits an explicit `husbandryProfile`.
    */
   resolveActorHusbandryProfile?(state: Readonly<GameState>, entityId: EntityId): HusbandryProfile | undefined;
+
+  /**
+   * Optional hook providing Cartridge Zod schemas overlaid by the Campaign Editor & Reference Indexer
+   * onto `/entities/<id>/rulesetData`, `/items/<id>`, and `/rules/rulesetOptions` (`M226`).
+   */
+  getRulesetDataSchemas?(): RulesetEditorSchemas;
+
+  /**
+   * Optional hook providing Cartridge-specific reference dropdown options (e.g. prefixed `spell:<id>`
+   * entries for `'effect'` lookups) consumed by both UI dropdowns and `campaign_link_auditor.ts` (`M226`).
+   */
+  getReferenceOptions?(doc: CampaignData, kind: EditorReferenceKind): ReadonlyArray<string> | null;
+
+  /**
+   * Optional hook supplying Cartridge-specific starter entities, equipment slots, friendly-fire policy,
+   * and default ruleset options consumed by `createBlankSlateCampaign()` (`M226`).
+   */
+  createBlankSlateSeed?(): RulesetBlankSlateSeed;
+}
+
+/** Optional Cartridge-supplied Zod schemas overlaid by the Campaign Editor & Reference Indexer (`M226`). */
+export interface RulesetEditorSchemas {
+  /** Schema substituted for `/entities/<id>/rulesetData` (typically optional fields + `.passthrough()`). */
+  readonly entity?: z.ZodTypeAny | undefined;
+  /** Schema substituted for `/items/<id>` (extending `ItemDefinitionSchema` with Cartridge item stats). */
+  readonly item?: z.ZodTypeAny | undefined;
+  /** Schema substituted for `/rules/rulesetOptions`. */
+  readonly rulesetOptions?: z.ZodTypeAny | undefined;
+}
+
+/** Optional Cartridge-supplied starter seed consumed by `createBlankSlateCampaign()` (`M226`). */
+export interface RulesetBlankSlateSeed {
+  readonly defaultCampaignId: string;
+  readonly defaultCampaignName: string;
+  readonly defaultDescription: string;
+  readonly playerOverrides: Partial<EntityTemplate>;
+  readonly starterEntities: Readonly<Record<string, EntityTemplate>>;
+  readonly starterSpawnWeights: Readonly<Record<string, number>>;
+  readonly friendlyFirePolicy?: FriendlyFirePolicy | undefined;
+  readonly rulesetOptions?: Readonly<Record<string, unknown>> | undefined;
 }
 
 /** Input payload passed to `RulesetContract.resolveActorControlContest` (`M219`). */

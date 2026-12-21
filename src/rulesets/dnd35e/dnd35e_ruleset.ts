@@ -10,7 +10,9 @@ import type { EntityId, GameState } from '../../types/game-state.types.ts';
 import type {
   HudVitalsDTO,
   RulesetBaseFileDescriptor,
+  RulesetBlankSlateSeed,
   RulesetContract,
+  RulesetEditorSchemas,
   RulesetSystemFileDescriptor,
   ViewGroup
 } from '../../types/ruleset.types.ts';
@@ -108,6 +110,9 @@ import {
 import { spawnArcaneCasterSpellbookLoot } from './magic/spellbook_loot.ts';
 import { DND35E_SYSTEM_CONTENT_FILES } from './system_content_files.ts';
 import { getDnD35SystemContent, parseDnD35SystemContent } from './types/dnd35e_system.types.ts';
+import { DEFAULT_DND35E_RULESET_OPTIONS, DnD35RulesetOptionsSchema } from './types/system/base_system.types.ts';
+import { DnD35EntityTemplateRulesetDataSchema } from './types/system/entity_ruleset_data.types.ts';
+import { DnD35ItemDefinitionSchema } from './types/system/item_system.types.ts';
 import { DND35E_CREATURE_TYPE_TAG, DND35E_RULE_KEY, DND35E_TRAIT_TAG } from './constants/protocol_keys.constants.ts';
 import {
   canDnD35eActorPerformIntent,
@@ -606,5 +611,77 @@ export const dnd35eRulesetContract: RulesetContract = {
       lines.push(`Feats (${featNames.length}): ${featNames.slice(0, 6).join(', ')}${featNames.length > 6 ? '…' : ''}`);
     }
     return lines;
+  },
+  getRulesetDataSchemas(): RulesetEditorSchemas {
+    return {
+      entity: DnD35EntityTemplateRulesetDataSchema,
+      item: DnD35ItemDefinitionSchema,
+      rulesetOptions: DnD35RulesetOptionsSchema
+    };
+  },
+  getReferenceOptions(doc, kind) {
+    if (kind === 'effect') {
+      const sysSpells = (doc.systemContent as Readonly<Record<string, unknown>> | undefined)?.['spells'];
+      if (sysSpells && typeof sysSpells === 'object' && !Array.isArray(sysSpells)) {
+        return Object.keys(sysSpells as Record<string, unknown>)
+          .sort()
+          .map((id) => `spell:${id}`);
+      }
+      return null;
+    }
+    return null;
+  },
+  createBlankSlateSeed(): RulesetBlankSlateSeed {
+    return {
+      defaultCampaignId: 'custom-dnd35e-campaign',
+      defaultCampaignName: 'My D&D 3.5e Adventure',
+      defaultDescription: 'A custom D&D 3.5e dungeon crawl.',
+      playerOverrides: {
+        archetypeId: 'player',
+        bodyPlanId: 'humanoid_biped',
+        equipmentSlots: [
+          'head',
+          'neck',
+          'torso',
+          'waist',
+          'back',
+          'arm',
+          'arm',
+          'hand',
+          'hand',
+          'finger',
+          'finger',
+          'leg',
+          'foot'
+        ]
+      },
+      starterEntities: {
+        skeleton: {
+          id: 'skeleton',
+          name: 'Crypt Skeleton',
+          archetypeId: 'skeleton',
+          glyph: 'z',
+          fg: '#ecf0f1',
+          bg: 'transparent',
+          isActor: true,
+          speed: 90,
+          fighter: {
+            maxHp: 12,
+            attack: 3,
+            defense: 1,
+            xpGiven: 25
+          },
+          ai: {
+            profileId: 'melee_aggro',
+            aggroRadius: 6,
+            wanders: true
+          },
+          faction: 'monsters'
+        }
+      },
+      starterSpawnWeights: { skeleton: 1 },
+      friendlyFirePolicy: DND35E_DEFAULT_FRIENDLY_FIRE_POLICY,
+      rulesetOptions: { ...DEFAULT_DND35E_RULESET_OPTIONS }
+    };
   }
 };

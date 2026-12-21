@@ -9,6 +9,8 @@ import { dialogService } from '../../primitives/dialog_service.ts';
 import { editorStore, escapeJsonPointerSegment, useEditorSelector } from '../editor_store.ts';
 import { Schedule24hStripWidget } from '../widgets/Schedule24hStripWidget.tsx';
 import {
+  buildSafeCategoryEntryAddOps,
+  WorkbenchAdditionalFieldsCard,
   WorkbenchFieldGroup,
   WorkbenchShell,
   type WorkbenchFieldSpec,
@@ -22,8 +24,12 @@ const IDENTITY_FIELDS: ReadonlyArray<WorkbenchFieldSpec<EntityFieldKey>> = [
   { key: 'glyph', label: 'Glyph' },
   { key: 'fg', label: 'Foreground Color' },
   { key: 'bg', label: 'Background Color' },
+  { key: 'isActor', label: 'Is Actor' },
+  { key: 'speed', label: 'Speed' },
   { key: 'faction', label: 'Faction' },
   { key: 'attitude', label: 'Default Attitude' },
+  { key: 'languages', label: 'Languages' },
+  { key: 'primaryLanguage', label: 'Primary Language' },
   { key: 'tags', label: 'Semantic Tags' }
 ];
 
@@ -31,20 +37,60 @@ const ROUTINE_FIELDS: ReadonlyArray<WorkbenchFieldSpec<EntityFieldKey>> = [
   { key: 'occupationId', label: 'Occupation' },
   { key: 'primaryJobTypeId', label: 'Primary Job Type' },
   { key: 'scheduleId', label: 'Schedule Template' },
-  { key: 'scheduleOverrides', label: 'Schedule Overrides' }
+  { key: 'scheduleOverrides', label: 'Schedule Overrides' },
+  { key: 'laborPriorities', label: 'Labor Priorities' }
+];
+
+const COMBAT_GEAR_FIELDS: ReadonlyArray<WorkbenchFieldSpec<EntityFieldKey>> = [
+  { key: 'archetypeId', label: 'Archetype' },
+  { key: 'fighter', label: 'Combat Stats' },
+  { key: 'rulesetData', label: 'Ruleset Data' },
+  { key: 'bodyPlanId', label: 'Anatomy Body Plan' },
+  { key: 'equipmentSlots', label: 'Equipment Slots' },
+  { key: 'defaultEquipment', label: 'Default Equipment' },
+  { key: 'inventoryConfig', label: 'Inventory Config' },
+  { key: 'lootDrops', label: 'Loot Drops' },
+  { key: 'currencyDrop', label: 'Currency Drop' }
+];
+
+const COMMERCE_FIELDS: ReadonlyArray<WorkbenchFieldSpec<EntityFieldKey>> = [
+  { key: 'shop', label: 'Shop Configuration' },
+  { key: 'services', label: 'Offered Services' }
 ];
 
 const AI_DIALOGUE_FIELDS: ReadonlyArray<WorkbenchFieldSpec<EntityFieldKey>> = [
   { key: 'ai', label: 'AI Profile' },
-  { key: 'dialogueId', label: 'Dialogue Tree' },
-  { key: 'fighter', label: 'Combat Stats' }
+  { key: 'dialogueId', label: 'Dialogue Tree' }
 ];
 
 const SOCIAL_FIELDS: ReadonlyArray<WorkbenchFieldSpec<EntityFieldKey>> = [
+  { key: 'traits', label: 'Traits' },
   { key: 'preferencePoolId', label: 'Preference Pool' },
   { key: 'ambitionIds', label: 'Ambitions' },
-  { key: 'preferences', label: 'Inline Preferences' }
+  { key: 'preferences', label: 'Inline Preferences' },
+  { key: 'deedReactionRules', label: 'Deed Reaction Rules' },
+  { key: 'needs', label: 'Baseline Needs' }
 ];
+
+const HUSBANDRY_LIFECYCLE_FIELDS: ReadonlyArray<WorkbenchFieldSpec<EntityFieldKey>> = [
+  { key: 'husbandryProfile', label: 'Husbandry Profile' },
+  { key: 'lifeCycle', label: 'Life Cycle' },
+  { key: 'tamingProfile', label: 'Taming Profile' }
+];
+
+const NPC_CURATED_KEYS = new Set<string>(
+  [
+    ...IDENTITY_FIELDS,
+    ...ROUTINE_FIELDS,
+    ...COMBAT_GEAR_FIELDS,
+    ...COMMERCE_FIELDS,
+    ...AI_DIALOGUE_FIELDS,
+    ...SOCIAL_FIELDS,
+    ...HUSBANDRY_LIFECYCLE_FIELDS
+  ].map((f) => f.key)
+);
+
+const HIDDEN_ID_KEYS = new Set<string>(['id']);
 
 /** Props for `<NpcWorkbench />`. */
 export interface NpcWorkbenchProps {
@@ -106,7 +152,9 @@ export function NpcWorkbench({ controller, errors }: NpcWorkbenchProps): JSX.Ele
     if (!rawId) return;
     const cleanId = rawId.trim();
     const record = buildDefaultCampaignRecord('entities', cleanId);
-    controller.applyOperations([{ op: 'add', path: `/entities/${escapeJsonPointerSegment(cleanId)}`, value: record }]);
+    controller.applyOperations(
+      buildSafeCategoryEntryAddOps(doc, 'entities', `/entities/${escapeJsonPointerSegment(cleanId)}`, record)
+    );
     handleSelectNpc(cleanId);
   };
 
@@ -255,6 +303,59 @@ export function NpcWorkbench({ controller, errors }: NpcWorkbenchProps): JSX.Ele
               errors={errors}
             />
           </section>
+
+          <section className="ui-editor-workbench__card">
+            <div className="ui-editor-workbench__card-header">
+              <h4>Combat, Ruleset &amp; Gear</h4>
+            </div>
+            <WorkbenchFieldGroup
+              controller={controller}
+              shape={shape}
+              record={entity}
+              basePath={basePath}
+              fields={COMBAT_GEAR_FIELDS}
+              errors={errors}
+            />
+          </section>
+
+          <section className="ui-editor-workbench__card">
+            <div className="ui-editor-workbench__card-header">
+              <h4>Commerce &amp; Services</h4>
+            </div>
+            <WorkbenchFieldGroup
+              controller={controller}
+              shape={shape}
+              record={entity}
+              basePath={basePath}
+              fields={COMMERCE_FIELDS}
+              errors={errors}
+            />
+          </section>
+
+          <section className="ui-editor-workbench__card">
+            <div className="ui-editor-workbench__card-header">
+              <h4>Husbandry &amp; Lifecycle</h4>
+            </div>
+            <WorkbenchFieldGroup
+              controller={controller}
+              shape={shape}
+              record={entity}
+              basePath={basePath}
+              fields={HUSBANDRY_LIFECYCLE_FIELDS}
+              errors={errors}
+            />
+          </section>
+
+          <WorkbenchAdditionalFieldsCard
+            controller={controller}
+            shape={shape}
+            record={entity}
+            basePath={basePath}
+            curatedKeys={NPC_CURATED_KEYS}
+            hiddenKeys={HIDDEN_ID_KEYS}
+            workbenchGroup="npc_workbench"
+            errors={errors}
+          />
         </div>
       )}
     </WorkbenchShell>

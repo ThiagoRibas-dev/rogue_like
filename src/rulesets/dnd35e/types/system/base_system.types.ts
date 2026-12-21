@@ -305,21 +305,31 @@ export const DnD35MagicImmunityExceptionSchema = z.object({
 export type DnD35MagicImmunityException = z.infer<typeof DnD35MagicImmunityExceptionSchema>;
 
 /** Campaign-configurable D&D 3.5e ruleset variant switches stored under `RulesConfig.rulesetOptions`. */
-export const DnD35RulesetOptionsSchema = z.object({
-  actionPointsMode: z.enum(['none', 'eberron', 'unearthed_arcana']).default('none'),
-  allowRelaxedDomainTradeOrder: z.boolean().default(false),
-  stackSameSourceResourceBonus: z.boolean().default(false),
-  turningPoolBoostDistribution: z
-    .enum(['per_creature_kind', 'per_matching_pool', 'single_designated_pool'])
-    .default('per_matching_pool'),
-  sanctifiedStripAbilitiesPolicy: z
-    .enum(['all_su_and_sla', 'evil_only', 'preserve_breath_weapon'])
-    .default('all_su_and_sla'),
-  psionicsMagicTransparency: z.boolean().default(true),
-  inboundPpSurchargePolicy: z.enum(['drain_reserve', 'surcharge_or_negate']).default('drain_reserve'),
-  craftingTimeMode: z.enum(['instant_workbench', 'simulated_downtime']).default('instant_workbench'),
-  energyResistanceCap: z.number().int().nonnegative().optional()
-});
+export const DnD35RulesetOptionsSchema = z
+  .object({
+    actionPointsMode: z.enum(['none', 'eberron', 'unearthed_arcana']).default('none').describe('Action Points Mode'),
+    allowRelaxedDomainTradeOrder: z.boolean().default(false).describe('Allow Relaxed Domain Trade Order'),
+    stackSameSourceResourceBonus: z.boolean().default(false).describe('Stack Same-Source Resource Bonuses'),
+    turningPoolBoostDistribution: z
+      .enum(['per_creature_kind', 'per_matching_pool', 'single_designated_pool'])
+      .default('per_matching_pool')
+      .describe('Turning Pool Boost Distribution'),
+    sanctifiedStripAbilitiesPolicy: z
+      .enum(['all_su_and_sla', 'evil_only', 'preserve_breath_weapon'])
+      .default('all_su_and_sla')
+      .describe('Sanctified Strip Abilities Policy'),
+    psionicsMagicTransparency: z.boolean().default(true).describe('Psionics–Magic Transparency'),
+    inboundPpSurchargePolicy: z
+      .enum(['drain_reserve', 'surcharge_or_negate'])
+      .default('drain_reserve')
+      .describe('Inbound PP Surcharge Policy'),
+    craftingTimeMode: z
+      .enum(['instant_workbench', 'simulated_downtime'])
+      .default('instant_workbench')
+      .describe('Item Crafting Time Mode'),
+    energyResistanceCap: z.number().int().nonnegative().optional().describe('Energy Resistance Cap')
+  })
+  .describe('D&D 3.5e Ruleset Options');
 /** Inferred type for campaign-configurable D&D 3.5e ruleset options. */
 export type DnD35RulesetOptions = z.infer<typeof DnD35RulesetOptionsSchema>;
 

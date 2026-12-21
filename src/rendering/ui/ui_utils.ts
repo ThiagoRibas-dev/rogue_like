@@ -1,6 +1,11 @@
 import { AUTHORING_LEVELS } from '../../constants/campaign.constants.ts';
 import { DEFAULT_THOUGHT_DEFINITIONS } from '../../constants/personality.constants.ts';
 import { type ReferenceTargetKind, resolveFieldReferenceKind } from '../../editor/reference_index.ts';
+import {
+  formatSystemContentSelectOptions,
+  resolveCartridgeReferenceOptions,
+  resolveRulesetHookReferenceOptions
+} from '../../editor/ruleset_editor_bridge.ts';
 import { resolveJobTypes } from '../../systems/labor/job_registry.ts';
 import {
   resolveMergedDemographicProfilesForCampaign,
@@ -8,6 +13,7 @@ import {
 } from '../../systems/macro/settlement_registry.ts';
 import { resolveNeedDefinitions } from '../../systems/psychology/needs.system.ts';
 import type { CampaignData } from '../../types/campaign.types.ts';
+import { type CoreEditorReferenceKind, isCoreEditorReferenceKind } from '../../types/editor_metadata.types.ts';
 import { resolveMergedDeitiesForCampaign } from '../../systems/religion/deity_registry.ts';
 import { GameEventType } from '../../types/events.types.ts';
 import { assertNever } from '../../utils/assert.ts';
@@ -43,27 +49,16 @@ function mapRecordOptions(
   });
 }
 
-function resolveOptionsByKind(
-  kind: ReferenceTargetKind,
+function resolveCoreOptionsByKind(
+  kind: CoreEditorReferenceKind,
   doc: CampaignData,
   jsonPath: string
 ): Array<{ value: string; label: string }> | null {
   switch (kind) {
-    case 'archetype': {
-      const archetypes = (doc.systemContent as Record<string, unknown> | undefined)?.archetypes;
-      if (archetypes && typeof archetypes === 'object') {
-        return Object.keys(archetypes).map((k) => ({ value: k, label: `${k} [ARCHETYPE]` }));
-      }
-      return null;
-    }
-    case 'skill': {
-      const skills = (doc.systemContent as Record<string, unknown> | undefined)?.skills as
-        Record<string, unknown> | undefined;
-      if (skills && typeof skills === 'object') {
-        return mapRecordOptions(skills, (k, obj) => `Skill: ${String(obj?.name ?? k)} [SKILL]`);
-      }
-      return null;
-    }
+    case 'archetype':
+      return formatSystemContentSelectOptions(doc, 'archetype');
+    case 'skill':
+      return formatSystemContentSelectOptions(doc, 'skill');
     case 'faction':
       return Object.keys(doc.factions || {}).map((k) => ({ value: k, label: `${k} [ST]` }));
     case 'area':
@@ -283,9 +278,28 @@ function resolveOptionsByKind(
   }
 }
 
+function mergeHookOptions(
+  baseOptions: Array<{ value: string; label: string }> | null,
+  extraValues: ReadonlyArray<string> | null,
+  kind: string
+): Array<{ value: string; label: string }> | null {
+  if (!extraValues || extraValues.length === 0) return baseOptions;
+  const result = baseOptions ? [...baseOptions] : [];
+  const seen = new Set(result.map((o) => o.value));
+  const badge = kind.toUpperCase();
+  for (const val of extraValues) {
+    if (!seen.has(val)) {
+      seen.add(val);
+      result.push({ value: val, label: `${val} [${badge}]` });
+    }
+  }
+  return result;
+}
+
 /**
  * Resolves drop-down choices from a field key, JSON pointer path, or explicit `EditorReferenceKind`
- * using the unified `resolveFieldReferenceKind` + AST metadata resolver.
+ * using the unified `resolveFieldReferenceKind`, AST metadata resolver, generic `systemContent`
+ * auto-indexer, and active ruleset `getReferenceOptions` hook.
  */
 export function getReferenceOptions(
   key: string,
@@ -295,5 +309,12 @@ export function getReferenceOptions(
 ): { value: string; label: string }[] | null {
   const kind = explicitKind ?? resolveFieldReferenceKind(key, jsonPath, doc);
   if (!kind) return null;
-  return resolveOptionsByKind(kind, doc, jsonPath);
+  if (isCoreEditorReferenceKind(kind)) {
+    const coreOpts = resolveCoreOptionsByKind(kind, doc, jsonPath);
+    const hookExtra = resolveRulesetHookReferenceOptions(doc, kind);
+    return mergeHookOptions(coreOpts, hookExtra, kind);
+  }
+  const cartridgeIds = resolveCartridgeReferenceOptions(doc, kind);
+  if (!cartridgeIds) return null;
+  return formatSystemContentSelectOptions(doc, kind, cartridgeIds);
 }

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { ItemDefinitionSchema } from '../../../../types/campaign/item.ts';
+import { zRef, zRefArray } from '../../../../types/editor_metadata.types.ts';
 import {
   ContentSourceOriginSchema,
   DnD35AlignmentSchema,
@@ -50,8 +51,8 @@ export const DnD35WeaponStatsSchema = z.object({
   isFinesseEligible: z.boolean().default(false),
   cannotTwoHandStr: z.boolean().default(false),
   isExotic1HMartial2H: z.boolean().default(false),
-  proficiencyEquivalentWeaponId: z.string().optional(),
-  familiaritySubtypes: z.array(z.string()).default([]),
+  proficiencyEquivalentWeaponId: zRef('item').optional().describe('Proficiency Equivalent Weapon'),
+  familiaritySubtypes: zRefArray('subtype').default([]).describe('Familiarity Subtypes'),
   maxStrengthBonus: z.number().int().nonnegative().optional(),
   ammunitionType: z.string().optional(),
   returning: z.boolean().optional(),
@@ -87,7 +88,7 @@ export type DnD35WeaponDamageRider = z.infer<typeof DnD35WeaponDamageRiderSchema
 
 /** Declarative metamagic rod capability attached to an item definition. */
 export const DnD35MetamagicRodDescriptorSchema = z.object({
-  metamagicFeatId: z.string(),
+  metamagicFeatId: zRef('feat').describe('Metamagic Feat'),
   maxSpellLevel: z.number().int().min(1).max(9),
   usesPerDay: z.number().int().positive().default(3)
 });
@@ -130,8 +131,8 @@ export type DnD35SocketDescriptor = z.infer<typeof DnD35SocketDescriptorSchema>;
 
 /** Declarative Relic activation gate (e.g. Boots of the Unending Journey true relic power). */
 export const DnD35RelicGateSchema = z.object({
-  deityId: z.string().optional(),
-  requiredFeatId: z.string().default('true_believer'),
+  deityId: zRef('deity').optional().describe('Patron Deity'),
+  requiredFeatId: zRef('feat').default('true_believer').describe('Required Feat'),
   minHitDice: z.number().int().positive().default(1),
   sacrificeSpellSlotLevel: z.number().int().min(1).max(9).optional(),
   relicEffectBundle: DnD35EffectBundleSchema
@@ -191,8 +192,8 @@ export const DnD35MagicalPropertiesSchema = z.object({
   keen: z.boolean().optional(),
   ghostTouch: z.boolean().optional(),
   animated: z.boolean().optional(),
-  baneCreatureType: z.string().optional(),
-  enhancements: z.array(z.string()).default([]),
+  baneCreatureType: zRef('creatureType').optional().describe('Bane Creature Type'),
+  enhancements: zRefArray('itemEnhancement').default([]).describe('Item Enhancements'),
   energyRiders: z
     .array(
       z.object({
@@ -202,7 +203,7 @@ export const DnD35MagicalPropertiesSchema = z.object({
       })
     )
     .optional(),
-  onHitEffectIds: z.array(z.string()).optional()
+  onHitEffectIds: zRefArray('effect').optional().describe('On-Hit Effects')
 });
 export type DnD35MagicalProperties = z.infer<typeof DnD35MagicalPropertiesSchema>;
 
@@ -222,7 +223,7 @@ export const DnD35ItemDefinitionSchema = ItemDefinitionSchema.extend({
   armorStats: DnD35ArmorStatsSchema.optional(),
   specialMaterial: DnD35SpecialMaterialSchema.optional(),
   magicalProperties: DnD35MagicalPropertiesSchema.optional(),
-  enhancements: z.array(z.string()).default([]),
+  enhancements: zRefArray('itemEnhancement').default([]).describe('Item Enhancements'),
   retrieveAction: z.enum(['free', 'move', 'standard']).optional(),
   retrieveProvokesAoO: z.boolean().optional(),
   requiredNeutralAlignmentComponent: z.boolean().optional(),

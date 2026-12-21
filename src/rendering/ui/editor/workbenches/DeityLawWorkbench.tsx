@@ -9,7 +9,10 @@ import { Button } from '../../primitives/Button.tsx';
 import { dialogService } from '../../primitives/dialog_service.ts';
 import { editorStore, escapeJsonPointerSegment, useEditorSelector } from '../editor_store.ts';
 import {
+  buildSafeCategoryEntryAddOps,
+  WorkbenchAdditionalFieldsCard,
   WorkbenchFieldGroup,
+  WorkbenchRulesetDefaultBanner,
   WorkbenchShell,
   type WorkbenchFieldSpec,
   type WorkbenchListItem
@@ -22,7 +25,14 @@ const DEITY_IDENTITY_FIELDS: ReadonlyArray<WorkbenchFieldSpec<DeityFieldKey>> = 
   { key: 'name', label: 'Deity Name' },
   { key: 'title', label: 'Epithet / Title' },
   { key: 'patronKind', label: 'Patron Kind' },
+  { key: 'description', label: 'Description' },
+  { key: 'symbol', label: 'Holy Symbol' },
+  { key: 'portfolio', label: 'Portfolio' },
   { key: 'deityAlignment', label: 'Alignment' },
+  { key: 'oneStepAlignmentRule', label: 'One-Step Alignment Rule' },
+  { key: 'homePlane', label: 'Home Plane' },
+  { key: 'allowedAlignments', label: 'Allowed Alignments' },
+  { key: 'domains', label: 'Cleric Domains' },
   { key: 'favoredWeaponId', label: 'Favored Weapon' },
   { key: 'avatarTemplateId', label: 'Avatar Template' }
 ];
@@ -31,8 +41,21 @@ const DEITY_TENETS_FIELDS: ReadonlyArray<WorkbenchFieldSpec<DeityFieldKey>> = [
   { key: 'tabooTags', label: 'Taboo Tags' },
   { key: 'tagAffinities', label: 'Offering & Tag Affinities' },
   { key: 'acceptUnmatchedOfferings', label: 'Accept Unmatched Offerings' },
+  { key: 'offeringValueWeight', label: 'Offering Value Weight' },
   { key: 'deedReactionRules', label: 'Edicts & Anathemas' }
 ];
+
+const DEITY_BOONS_FIELDS: ReadonlyArray<WorkbenchFieldSpec<DeityFieldKey>> = [
+  { key: 'favorTierBoons', label: 'Favor Tier Boons' },
+  { key: 'altarTakeover', label: 'Altar Takeover Policy' },
+  { key: 'prayerInterventions', label: 'Prayer Interventions' },
+  { key: 'apostasyWrath', label: 'Apostasy & Desecration Wrath' },
+  { key: 'whisperSnippets', label: 'Divine Whisper Snippets' }
+];
+
+const DEITY_CURATED_KEYS = new Set<string>(
+  [...DEITY_IDENTITY_FIELDS, ...DEITY_TENETS_FIELDS, ...DEITY_BOONS_FIELDS].map((f) => f.key)
+);
 
 const LAW_JURISDICTION_FIELDS: ReadonlyArray<WorkbenchFieldSpec<LawFieldKey>> = [
   { key: 'name', label: 'Jurisdiction Name' },
@@ -48,6 +71,9 @@ const LAW_OFFENSE_FIELDS: ReadonlyArray<WorkbenchFieldSpec<LawFieldKey>> = [
   { key: 'offenses', label: 'Criminal Offenses' },
   { key: 'deedReactionRules', label: 'Deed Reaction Rules' }
 ];
+
+const LAW_CURATED_KEYS = new Set<string>([...LAW_JURISDICTION_FIELDS, ...LAW_OFFENSE_FIELDS].map((f) => f.key));
+const HIDDEN_ID_KEYS = new Set<string>(['id']);
 
 /** Props for `<DeityLawWorkbench />`. */
 export interface DeityLawWorkbenchProps {
@@ -96,7 +122,7 @@ export function DeityLawWorkbench({ controller, errors }: DeityLawWorkbenchProps
         subtitle: `${law.factionId} · ${law.offenses.length} offenses`
       }))
       .sort((a, b) => a.label.localeCompare(b.label));
-  }, [mode, deities, lawProfiles]);
+  }, [mode, deities, campaignDeities, lawProfiles]);
 
   const activeId =
     mode === 'deities'
@@ -149,7 +175,9 @@ export function DeityLawWorkbench({ controller, errors }: DeityLawWorkbenchProps
     if (!rawId) return;
     const cleanId = rawId.trim();
     const record = buildDefaultCampaignRecord(mode, cleanId);
-    controller.applyOperations([{ op: 'add', path: `/${mode}/${escapeJsonPointerSegment(cleanId)}`, value: record }]);
+    controller.applyOperations(
+      buildSafeCategoryEntryAddOps(doc, mode, `/${mode}/${escapeJsonPointerSegment(cleanId)}`, record)
+    );
     handleSelectId(cleanId);
   };
 
@@ -198,36 +226,25 @@ export function DeityLawWorkbench({ controller, errors }: DeityLawWorkbenchProps
           const isRulesetOnly = !(activeId in campaignDeities);
           const basePath = `/deities/${escapeJsonPointerSegment(activeId)}`;
           const handleOverrideInCampaign = (): void => {
-            controller.applyOperations([{ op: 'add', path: basePath, value: structuredClone(deity) }]);
+            controller.applyOperations(buildSafeCategoryEntryAddOps(doc, 'deities', basePath, structuredClone(deity)));
           };
           if (isRulesetOnly) {
             return (
               <div className="ui-editor-workbench__grid">
-                <section className="ui-editor-workbench__card">
-                  <div className="ui-editor-workbench__card-header">
-                    <h4>{deity.name || activeId} (Ruleset Default)</h4>
-                    <Button size="sm" variant="primary" onClick={handleOverrideInCampaign}>
-                      Override in Campaign
-                    </Button>
-                  </div>
-                  <p className="ui-editor-muted">
-                    Inherited from active ruleset ({doc.manifest.rulesetId}). Override to customize tenets, taboos,
-                    offerings, or prayer interventions for this campaign.
-                  </p>
-                  <div className="ui-stack-sm">
-                    <div>
-                      <strong>Alignment:</strong> {deity.deityAlignment ?? 'Unspecified'}
-                    </div>
-                    <div>
-                      <strong>Kind:</strong> {deity.patronKind}
-                    </div>
-                    {deity.title ? (
-                      <div>
-                        <strong>Title:</strong> {deity.title}
-                      </div>
-                    ) : null}
-                  </div>
-                </section>
+                <WorkbenchRulesetDefaultBanner
+                  title={deity.name || activeId}
+                  rulesetId={doc.manifest.rulesetId ?? 'classic'}
+                  description="Override to customize tenets, domains, taboos, offerings, boons, or prayer interventions for this campaign."
+                  summaryRows={[
+                    { label: 'Alignment', value: deity.deityAlignment ?? 'Unspecified' },
+                    { label: 'Kind', value: deity.patronKind },
+                    ...(deity.title ? [{ label: 'Title', value: deity.title }] : []),
+                    ...(deity.domains && deity.domains.length > 0
+                      ? [{ label: 'Domains', value: deity.domains.join(', ') }]
+                      : [])
+                  ]}
+                  onOverride={handleOverrideInCampaign}
+                />
               </div>
             );
           }
@@ -260,6 +277,31 @@ export function DeityLawWorkbench({ controller, errors }: DeityLawWorkbenchProps
                   errors={errors}
                 />
               </section>
+
+              <section className="ui-editor-workbench__card">
+                <div className="ui-editor-workbench__card-header">
+                  <h4>Divine Boons, Prayer &amp; Wrath</h4>
+                </div>
+                <WorkbenchFieldGroup
+                  controller={controller}
+                  shape={deityShape}
+                  record={deity}
+                  basePath={basePath}
+                  fields={DEITY_BOONS_FIELDS}
+                  errors={errors}
+                />
+              </section>
+
+              <WorkbenchAdditionalFieldsCard
+                controller={controller}
+                shape={deityShape}
+                record={deity}
+                basePath={basePath}
+                curatedKeys={DEITY_CURATED_KEYS}
+                hiddenKeys={HIDDEN_ID_KEYS}
+                workbenchGroup="deity_law_workbench"
+                errors={errors}
+              />
             </div>
           );
         })()
@@ -299,6 +341,17 @@ export function DeityLawWorkbench({ controller, errors }: DeityLawWorkbenchProps
                   errors={errors}
                 />
               </section>
+
+              <WorkbenchAdditionalFieldsCard
+                controller={controller}
+                shape={lawShape}
+                record={law}
+                basePath={basePath}
+                curatedKeys={LAW_CURATED_KEYS}
+                hiddenKeys={HIDDEN_ID_KEYS}
+                workbenchGroup="deity_law_workbench"
+                errors={errors}
+              />
             </div>
           );
         })()

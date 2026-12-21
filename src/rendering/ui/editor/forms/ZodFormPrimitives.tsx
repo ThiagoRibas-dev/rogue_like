@@ -34,6 +34,8 @@ export interface ZodPrimitiveFieldProps {
   readonly basePath: string;
   readonly label: string;
   readonly isOptional: boolean;
+  readonly clearAsNull?: boolean | undefined;
+  readonly canSetNull?: boolean | undefined;
   readonly exactErrors: ReadonlyArray<ValidationError>;
   readonly editorMeta?: EditorFieldMeta | undefined;
 }
@@ -127,6 +129,8 @@ export function ZodPrimitiveField({
   basePath,
   label,
   isOptional,
+  clearAsNull = false,
+  canSetNull = false,
   exactErrors,
   editorMeta
 }: ZodPrimitiveFieldProps): JSX.Element {
@@ -348,12 +352,25 @@ export function ZodPrimitiveField({
       data-workbench-group={editorMeta?.workbenchGroup}
     >
       <div className="ui-editor-field-row__main">{control}</div>
+      {canSetNull ? (
+        <Button
+          size="sm"
+          variant="ghost"
+          onClick={() => controller.applyOperations([{ op: 'add', path: basePath, value: null }])}
+        >
+          Set null
+        </Button>
+      ) : null}
       {isOptional ? (
         <IconButton
-          ariaLabel={`Remove optional field ${label}`}
-          title="Remove Optional Field"
+          ariaLabel={clearAsNull ? `Clear nullable field ${label}` : `Remove optional field ${label}`}
+          title={clearAsNull ? 'Clear to null' : 'Remove Optional Field'}
           variant="danger"
-          onClick={() => controller.applyOperations([{ op: 'remove', path: basePath }])}
+          onClick={() =>
+            controller.applyOperations([
+              clearAsNull ? { op: 'add', path: basePath, value: null } : { op: 'remove', path: basePath }
+            ])
+          }
         >
           ✕
         </IconButton>
@@ -365,16 +382,35 @@ export function ZodPrimitiveField({
 /** Button rendered when an optional schema field currently has `undefined`/`null` value. */
 export function AddOptionalFieldButton({
   label,
-  onClick
+  onClick,
+  onSetNull,
+  onRemoveNull
 }: {
   readonly label: string;
   readonly onClick: () => void;
+  readonly onSetNull?: (() => void) | undefined;
+  readonly onRemoveNull?: (() => void) | undefined;
 }): JSX.Element {
   return (
     <div className="ui-editor-optional-add">
       <Button size="sm" variant="secondary" onClick={onClick}>
         + Add {label}
       </Button>
+      {onSetNull ? (
+        <Button size="sm" variant="ghost" onClick={onSetNull}>
+          Set null
+        </Button>
+      ) : null}
+      {onRemoveNull ? (
+        <IconButton
+          ariaLabel={`Remove null override for ${label}`}
+          title="Remove override"
+          variant="danger"
+          onClick={onRemoveNull}
+        >
+          ✕
+        </IconButton>
+      ) : null}
     </div>
   );
 }

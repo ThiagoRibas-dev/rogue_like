@@ -3660,6 +3660,24 @@
       "Do not duplicate or bypass exports from src/rulesets/dnd35e/types/system/effect_system.types.ts."
     ]
   },
+  "src/rulesets/dnd35e/types/system/entity_ruleset_data.types.ts": {
+    "domain": "D&D 3.5e: Ruleset Types & Schemas",
+    "tier": "tier2_types",
+    "responsibility": "Canonical passthrough Zod schema for authored D&D 3.5e EntityTemplate.rulesetData overrides and spawn-hydrator shorthands, annotated with editor reference metadata.",
+    "canonicalEntryPoints": [
+      "DnD35EntityClassLevelAuthoringSchema",
+      "DnD35EntityClassLevelAuthoring",
+      "DnD35EntityTemplateRulesetDataSchema",
+      "DnD35EntityTemplateRulesetData"
+    ],
+    "ownershipBoundary": {
+      "includes": "Editor-facing entity rulesetData schema reusing base_system.types.ts definitions with .passthrough() preservation.",
+      "excludes": "Runtime ECS mutation or spawn hydration logic."
+    },
+    "antiPatterns": [
+      "Do not use .strict() on EntityTemplate.rulesetData editor schemas where mod/runtime extensions may exist."
+    ]
+  },
   "src/rulesets/dnd35e/types/system/item_system.types.ts": {
     "domain": "D&D 3.5e: Ruleset Types & Schemas",
     "tier": "tier2_types",

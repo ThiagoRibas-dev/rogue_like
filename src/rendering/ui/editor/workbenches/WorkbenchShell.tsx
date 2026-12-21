@@ -1,14 +1,44 @@
 import type { ComponentChildren, JSX } from 'preact';
-import { useMemo, useState } from 'preact/hooks';
+import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { z } from 'zod';
 import type { EditorController } from '../../../../editor/campaign_editor.ts';
 import type { ValidationError } from '../../../../editor/validator/validator.types.ts';
+import type { CampaignData } from '../../../../types/campaign.types.ts';
+import { type EditorWorkbenchGroup, readMergedZodEditorMeta } from '../../../../types/editor_metadata.types.ts';
 import { scoreFuzzyTextMatch } from '../../../../utils/fuzzy_match.ts';
+import type { PatchOperation } from '../../../../utils/json-patch.ts';
 import { Button } from '../../primitives/Button.tsx';
+import { Badge } from '../../primitives/DataDisplay.tsx';
 import { TextInput } from '../../primitives/FormControls.tsx';
 import { editorStore, escapeJsonPointerSegment } from '../editor_store.ts';
 import type { WhereUsedTarget } from '../editor_store_helpers.ts';
 import { ZodFormRenderer } from '../forms/ZodFormRenderer.tsx';
+import { collectFieldErrors } from '../forms/zod_form_helpers.ts';
+
+/**
+ * Builds JSON Patch operations to add an entry into a top-level campaign dictionary category,
+ * initializing the parent dictionary (`/{categoryKey}: {}`) first when it is currently absent
+ * so `applyPatch` never fails on optional categories in blank-slate or minimal campaigns.
+ *
+ * @param doc Current campaign document.
+ * @param categoryKey Top-level dictionary property on `CampaignData` (e.g. `'deities'`, `'demographicProfiles'`).
+ * @param entryPath Escaped JSON Pointer path for the new entry (e.g. `'/deities/solaris'`).
+ * @param value Record value to insert at `entryPath`.
+ * @returns Ordered JSON Patch operations safe to pass to `controller.applyOperations`.
+ */
+export function buildSafeCategoryEntryAddOps(
+  doc: CampaignData,
+  categoryKey: keyof CampaignData,
+  entryPath: string,
+  value: unknown
+): PatchOperation[] {
+  const ops: PatchOperation[] = [];
+  if (doc[categoryKey] === undefined || doc[categoryKey] === null) {
+    ops.push({ op: 'add', path: `/${String(categoryKey)}`, value: {} });
+  }
+  ops.push({ op: 'add', path: entryPath, value });
+  return ops;
+}
 
 /** Declarative field descriptor rendered by `<WorkbenchFieldGroup />`. */
 export interface WorkbenchFieldSpec<TKey extends string = string> {
@@ -55,6 +85,180 @@ export function WorkbenchFieldGroup<TShape extends Record<string, z.ZodTypeAny>>
         );
       })}
     </>
+  );
+}
+
+/** Props for `<WorkbenchRulesetDefaultBanner />`. */
+export interface WorkbenchRulesetDefaultBannerProps {
+  readonly title: string;
+  readonly rulesetId: string;
+  readonly description: string;
+  readonly summaryRows: ReadonlyArray<{ readonly label: string; readonly value: string }>;
+  readonly onOverride: () => void;
+}
+
+/**
+ * Shared Compound Workbench card displayed when inspecting an inherited ruleset-default record,
+ * offering a 1-click `"Override in Campaign"` clone action.
+ */
+export function WorkbenchRulesetDefaultBanner({
+  title,
+  rulesetId,
+  description,
+  summaryRows,
+  onOverride
+}: WorkbenchRulesetDefaultBannerProps): JSX.Element {
+  return (
+    <section className="ui-editor-workbench__card" data-ruleset-default-banner="true">
+      <div className="ui-editor-workbench__card-header">
+        <h4>{title} (Ruleset Default)</h4>
+        <Button size="sm" variant="primary" onClick={onOverride}>
+          Override in Campaign
+        </Button>
+      </div>
+      <p className="ui-editor-muted">
+        Inherited from active ruleset ({rulesetId}). {description}
+      </p>
+      <div className="ui-stack-sm">
+        {summaryRows.map((row) => (
+          <div key={row.label}>
+            <strong>{row.label}:</strong> {row.value}
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+const DEFAULT_ADDITIONAL_HIDDEN_KEYS = new Set<string>(['id']);
+
+/** Props for `<WorkbenchAdditionalFieldsCard />`. */
+export interface WorkbenchAdditionalFieldsCardProps<TShape extends Record<string, z.ZodTypeAny>> {
+  readonly controller: EditorController;
+  readonly shape: TShape;
+  readonly record: { readonly [K in keyof TShape]?: unknown | undefined };
+  readonly basePath: string;
+  readonly curatedKeys: ReadonlySet<string>;
+  readonly hiddenKeys?: ReadonlySet<string> | undefined;
+  readonly workbenchGroup?: EditorWorkbenchGroup | undefined;
+  readonly errors?: ReadonlyArray<ValidationError> | undefined;
+  readonly title?: string | undefined;
+}
+
+/**
+ * Self-updating fallback accordion rendering any schema fields (`Object.keys(shape) - curatedKeys - hiddenKeys`)
+ * not explicitly placed in curated workbench cards, prioritizing fields tagged with `workbenchGroup`.
+ * Auto-expands whenever any fallback field carries a validation error.
+ */
+export function WorkbenchAdditionalFieldsCard<TShape extends Record<string, z.ZodTypeAny>>({
+  controller,
+  shape,
+  record,
+  basePath,
+  curatedKeys,
+  hiddenKeys = DEFAULT_ADDITIONAL_HIDDEN_KEYS,
+  workbenchGroup,
+  errors,
+  title = 'Additional Schema Fields'
+}: WorkbenchAdditionalFieldsCardProps<TShape>): JSX.Element | null {
+  const additionalKeys = useMemo<ReadonlyArray<Extract<keyof TShape, string>>>(() => {
+    const keys = Object.keys(shape).filter((k) => !curatedKeys.has(k) && !hiddenKeys.has(k)) as Array<
+      Extract<keyof TShape, string>
+    >;
+    keys.sort((a, b) => {
+      const aSchema = shape[a];
+      const bSchema = shape[b];
+      const aGroupMatch =
+        workbenchGroup && aSchema ? readMergedZodEditorMeta(aSchema)?.workbenchGroup === workbenchGroup : false;
+      const bGroupMatch =
+        workbenchGroup && bSchema ? readMergedZodEditorMeta(bSchema)?.workbenchGroup === workbenchGroup : false;
+      if (aGroupMatch !== bGroupMatch) return aGroupMatch ? -1 : 1;
+      return a.localeCompare(b);
+    });
+    return keys;
+  }, [shape, curatedKeys, hiddenKeys, workbenchGroup]);
+
+  const { populatedCount, issueCount } = useMemo(() => {
+    let populated = 0;
+    let issues = 0;
+    for (const k of additionalKeys) {
+      if (record[k] !== undefined && record[k] !== null) {
+        populated += 1;
+      }
+      const fieldPath = `${basePath}/${escapeJsonPointerSegment(k)}`;
+      const collected = collectFieldErrors(errors, fieldPath);
+      issues += collected.exact.length + collected.descendantCount;
+    }
+    return { populatedCount: populated, issueCount: issues };
+  }, [additionalKeys, record, basePath, errors]);
+
+  const [accordionState, setAccordionState] = useState<{ readonly forBasePath: string; readonly open: boolean }>(
+    () => ({
+      forBasePath: basePath,
+      open: issueCount > 0
+    })
+  );
+  const prevIssueCountRef = useRef<number>(issueCount);
+
+  const isBasePathSwitch = accordionState.forBasePath !== basePath;
+  const isOpen = isBasePathSwitch ? issueCount > 0 : accordionState.open;
+
+  useEffect(() => {
+    if (isBasePathSwitch) {
+      prevIssueCountRef.current = issueCount;
+      setAccordionState((prev) =>
+        prev.forBasePath === basePath ? prev : { forBasePath: basePath, open: issueCount > 0 }
+      );
+      return;
+    }
+    if (prevIssueCountRef.current === 0 && issueCount > 0) {
+      setAccordionState((prev) => (prev.open ? prev : { forBasePath: basePath, open: true }));
+    }
+    prevIssueCountRef.current = issueCount;
+  }, [basePath, issueCount, isBasePathSwitch]);
+
+  if (additionalKeys.length === 0) return null;
+
+  const fieldSpecs: ReadonlyArray<WorkbenchFieldSpec<Extract<keyof TShape, string>>> = additionalKeys.map((key) => {
+    const fieldSchema = shape[key];
+    const label = fieldSchema?.description || key;
+    return { key, label };
+  });
+
+  return (
+    <details
+      className="ui-editor-workbench__card ui-editor-workbench__additional"
+      data-workbench-additional="true"
+      open={isOpen}
+      onToggle={(evt) => {
+        const nextOpen = (evt.currentTarget as HTMLDetailsElement).open;
+        setAccordionState((prev) =>
+          prev.forBasePath === basePath && prev.open === nextOpen ? prev : { forBasePath: basePath, open: nextOpen }
+        );
+      }}
+    >
+      <summary className="ui-editor-workbench__additional-summary">
+        <span className="ui-editor-workbench__additional-title">
+          {title} ({additionalKeys.length})
+        </span>
+        <span className="ui-editor-workbench__additional-badges">
+          {populatedCount > 0 ? <Badge tone="info">{populatedCount} set</Badge> : null}
+          {issueCount > 0 ? <Badge tone="danger">{issueCount} issues</Badge> : null}
+        </span>
+      </summary>
+      {isOpen ? (
+        <div className="ui-editor-workbench__additional-body">
+          <WorkbenchFieldGroup
+            controller={controller}
+            shape={shape}
+            record={record}
+            basePath={basePath}
+            fields={fieldSpecs}
+            errors={errors}
+          />
+        </div>
+      ) : null}
+    </details>
   );
 }
 
