@@ -318,7 +318,7 @@ Before designing or writing any code, we will research each item below individua
 - **Primary Sources Verified Directly:**
   - `https://www.realmshelps.net/monsters/block/Dragon,_Purple_Very_Young` (plus Wyrmling, Young, Juvenile, Young Adult, Great Wyrm pages)
   - `https://new.dndtools.org/monsters/dragon-purple-very-young`
-  - Sourcebook scan: `/public/assets/aistudio/image_e8be537b.png`
+  - *Dragon Compendium Vol. 1* (pp. 197–199) Purple Dragon age-table scan — fully transcribed verbatim into Tables 6.1a and 6.1b below (all 12 age rows, stats, saves, breath DCs, frightful presence DCs, speeds, initiatives, AC breakdowns, special abilities, caster levels, and SR verified cell-for-cell; LA values and SLA daily-use counts `(3/day)` / `(1/day)` are sourced from RealmsHelps/dndtools). No external image asset required.
 - **Creature Type & Subtype:** `Dragon` (no elemental/fire subtype).
 - **Alignment:** **Always lawful evil** *(flipped to **Lawful Good** by **Sanctified Creature**, §6.2b — preserving the Lawful axis for Monk 2; Myn's sheet erroneously wrote Neutral Good)*.
 - **Environment / Treasure / Languages:** Temperate plains; Triple Standard; Draconic.
@@ -330,7 +330,7 @@ Before designing or writing any code, we will research each item below individua
   - Juvenile (16 HD): **LA +4** (ECL 20, CR 6)
   - Young Adult+ (19+ HD): **LA —** (non-playable)
 
-#### Table 6.1a — Purple Dragon Stats by Age (Verbatim from Source Scan + RealmsHelps LA/CR)
+#### Table 6.1a — Purple Dragon Stats by Age (Verbatim from *Dragon Compendium Vol. 1* + RealmsHelps LA)
 
 | Age | Size | Hit Dice (Avg HP) | STR | DEX | CON | INT | WIS | CHA | BAB / Grapple | Attack | Fort | Ref | Will | Breath Weapon (DC) | Frightful Presence DC | LA |
 | :--- | :-: | :--- | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: |
@@ -347,7 +347,7 @@ Before designing or writing any code, we will research each item below individua
 | Wyrm | G | 37d12+370 (610) | 43 | 10 | 31 | 26 | 25 | 38 | +37/+65 | +49 | +30 | +20 | +27 | 22d10 (38) | 42 | — |
 | Great wyrm | C | 40d12+400 (660) | 47 | 10 | 31 | 28 | 27 | 42 | +40/+74 | +50 | +32 | +22 | +30 | 24d10 (40) | 46 | — |
 
-#### Table 6.1b — Purple Dragon Abilities by Age (Verbatim from Source Scan + RealmsHelps)
+#### Table 6.1b — Purple Dragon Abilities by Age (Verbatim from *Dragon Compendium Vol. 1* + RealmsHelps SLA Uses)
 
 | Age | Speed | Init | AC (Full / Touch / FF) | Special Abilities Unlocked | Caster Level (Sorcerer) | SR |
 | :--- | :--- | :-: | :--- | :--- | :-: | :-: |
