@@ -56,6 +56,7 @@ import {
   getCampaignFileDescriptors
 } from '../src/constants/campaign_manifest.constants.ts';
 import type { RulesetId } from '../src/types/ruleset.types.ts';
+import { mergeSystemContentEntry } from '../src/utils/content_bundle.ts';
 import { validateSsotRegistries } from './ssot_parity.ts';
 
 // ──────────────────────────────────────────────
@@ -348,13 +349,7 @@ function loadAndValidateZod(dir: string): { data?: CampaignData; errors: number;
   const systemDescriptors = ruleset.getSystemContentFiles?.() ?? [];
   const rawSystemContent: Record<string, Record<string, unknown>> = {};
   for (const desc of systemDescriptors) {
-    const incoming = readRulesetJson(desc.filename);
-    const normalizedIncoming =
-      typeof incoming['id'] === 'string' && typeof incoming['name'] === 'string'
-        ? { [incoming['id']]: incoming }
-        : incoming;
-    const existing = rawSystemContent[desc.key];
-    rawSystemContent[desc.key] = existing !== undefined ? { ...existing, ...normalizedIncoming } : normalizedIncoming;
+    mergeSystemContentEntry(rawSystemContent, desc.key, readRulesetJson(desc.filename));
   }
   const parsedSys = ruleset.parseSystemContent
     ? ruleset.parseSystemContent(rawSystemContent)

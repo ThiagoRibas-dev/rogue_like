@@ -1294,19 +1294,21 @@
   "src/core/loader/system_content_loader.ts": {
     "domain": "Core Console: ECS, Loop, RNG & Loader",
     "tier": "tier1_console",
-    "responsibility": "Loads campaign registries, ruleset base content, and Tier 2 system content files.",
+    "responsibility": "Loads campaign registries, ruleset base content, and Tier 2/3 system content using single-request bundles with bounded-concurrency retryable modular fallback.",
     "canonicalEntryPoints": [
+      "fetchRequiredJson",
+      "fetchOptionalJsonPayload",
+      "clearRulesetSystemContentCache",
       "loadCampaignRegistry",
-      "fetchOptionalJson",
       "loadRulesetSystemContent",
       "loadRulesetBaseContent"
     ],
     "ownershipBoundary": {
-      "includes": "Pure implementation and exports for src/core/loader/system_content_loader.ts.",
-      "excludes": "External state mutation or unrelated subsystem logic."
+      "includes": "Network JSON fetching with retry/backoff, bundle-first ruleset content loading, and session caching.",
+      "excludes": "Build-time bundle generation or direct filesystem I/O."
     },
     "antiPatterns": [
-      "Do not duplicate or bypass exports from src/core/loader/system_content_loader.ts."
+      "Never issue unbounded Promise.all fetch storms over modular JSON descriptors or silently swallow required ruleset fetch failures into empty objects."
     ]
   },
   "src/core/loop/intent_cost_resolver.ts": {
@@ -9732,6 +9734,31 @@
     },
     "antiPatterns": [
       "Never duplicate mod patch merge or delta extraction logic across loader.ts or workspace_file_service.ts."
+    ]
+  },
+  "src/utils/content_bundle.ts": {
+    "domain": "Core Console: Utility Helpers",
+    "tier": "tier1_console",
+    "responsibility": "Agnostic Tier 1 Console content-bundle envelope guards, bounded-concurrency worker pool, and system-content merge SPOC shared by loaders, Vite build/dev bundler, validator, and tests.",
+    "canonicalEntryPoints": [
+      "CONTENT_BUNDLE_FORMAT_VERSION",
+      "RULESET_SYSTEM_BUNDLE_FILENAME",
+      "CAMPAIGN_BUNDLE_FILENAME",
+      "MAX_CONCURRENT_CONTENT_FETCHES",
+      "DEFAULT_FETCH_MAX_RETRIES",
+      "DEFAULT_FETCH_RETRY_BASE_DELAY_MS",
+      "MAX_FETCH_RETRY_DELAY_MS",
+      "isRulesetSystemContentBundle",
+      "isCampaignFilesBundle",
+      "mergeSystemContentEntry",
+      "runWithConcurrencyLimit"
+    ],
+    "ownershipBoundary": {
+      "includes": "Pure bundle constants, runtime type guards, system-content entry merging, and bounded async worker execution.",
+      "excludes": "Network I/O, filesystem reads, or ruleset-specific parsing."
+    },
+    "antiPatterns": [
+      "Never duplicate system-content merge rules or hardcode ruleset/campaign bundle filenames across loader, bundler, validator, or test fixtures."
     ]
   },
   "src/constants/campaign_manifest.constants.ts": {

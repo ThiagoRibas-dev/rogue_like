@@ -2,7 +2,6 @@ import { applyCampaignModLayer, isPlainObject, MAX_MOD_LAYER_DEPTH } from '../ut
 import { CURRENT_SCHEMA_VERSION } from '../constants/campaign.constants.ts';
 import {
   getCampaignFileDescriptors,
-  getOptionalCampaignFileDescriptors,
   getRequiredCampaignFileDescriptors
 } from '../constants/campaign_manifest.constants.ts';
 import { type CampaignData, CampaignDataSchema } from '../types/campaign.types.ts';
@@ -12,8 +11,16 @@ import type { RulesetId } from '../types/ruleset.types.ts';
 import {
   loadCampaignRegistry,
   loadRulesetSystemContent,
-  loadRulesetBaseContent
+  loadRulesetBaseContent,
+  fetchOptionalJsonPayload,
+  fetchRequiredJson
 } from './loader/system_content_loader.ts';
+import {
+  CAMPAIGN_BUNDLE_FILENAME,
+  MAX_CONCURRENT_CONTENT_FETCHES,
+  isCampaignFilesBundle,
+  runWithConcurrencyLimit
+} from '../utils/content_bundle.ts';
 import { hydrateCampaignSpritePacks } from './loader/sprite_pack_loader.ts';
 import {
   applyRulesetContentToRecord,
@@ -39,22 +46,6 @@ export interface LoadCampaignOptions {
 const REQUIRED_BASE_CAMPAIGN_KEYS: ReadonlyArray<keyof CampaignData> = getRequiredCampaignFileDescriptors(false).map(
   (desc) => desc.key
 );
-
-/**
- * Parses an optional JSON response, returning the fallback value on HTTP error,
- * Vite SPA HTML fallback, or malformed JSON.
- */
-async function parseOptionalResponse<T>(res: Response, filename: string, fallback: T): Promise<T> {
-  if (!res.ok) return fallback;
-  const contentType = res.headers?.get('content-type') ?? '';
-  if (contentType.includes('html')) return fallback;
-  try {
-    return (await res.json()) as T;
-  } catch (err) {
-    console.warn(`Failed to parse ${filename}`, err);
-    return fallback;
-  }
-}
 
 function warnIfSchemaMismatch(campaignData: CampaignData): void {
   if (campaignData.manifest.schemaVersion !== CURRENT_SCHEMA_VERSION) {
@@ -123,7 +114,8 @@ async function loadSparseDiskMod(
   baseCampaignId: string,
   visitedChain: Set<string>,
   depth: number,
-  ignoreEditorSessionOverride: boolean
+  ignoreEditorSessionOverride: boolean,
+  bundledFiles?: Readonly<Record<string, unknown>>
 ): Promise<CampaignData> {
   const baseCampaign = await loadCampaignWithChain(
     baseCampaignId,
@@ -136,24 +128,22 @@ async function loadSparseDiskMod(
   };
 
   const fileDescriptors = getCampaignFileDescriptors().filter((d) => d.key !== 'manifest');
-  const responses = await Promise.all(
-    fileDescriptors.map(async (desc) => {
-      const res = await fetch(`${basePath}/${desc.filename}`);
-      if (!res.ok) return [desc.key, undefined] as const;
-      const contentType = res.headers?.get('content-type') ?? '';
-      if (contentType.includes('html')) return [desc.key, undefined] as const;
-      try {
-        const parsed = (await res.json()) as unknown;
-        return [desc.key, parsed] as const;
-      } catch {
-        return [desc.key, undefined] as const;
+  if (bundledFiles) {
+    for (const desc of fileDescriptors) {
+      if (Object.prototype.hasOwnProperty.call(bundledFiles, desc.key) && bundledFiles[desc.key] !== undefined) {
+        (sparsePatch as Record<string, unknown>)[desc.key] = bundledFiles[desc.key];
       }
-    })
-  );
+    }
+  } else {
+    const responses = await runWithConcurrencyLimit(fileDescriptors, MAX_CONCURRENT_CONTENT_FETCHES, async (desc) => {
+      const parsed = await fetchOptionalJsonPayload(`${basePath}/${desc.filename}`);
+      return [desc.key, parsed] as const;
+    });
 
-  for (const [key, val] of responses) {
-    if (val !== undefined) {
-      (sparsePatch as Record<string, unknown>)[key] = val;
+    for (const [key, val] of responses) {
+      if (val !== undefined) {
+        (sparsePatch as Record<string, unknown>)[key] = val;
+      }
     }
   }
 
@@ -170,47 +160,44 @@ async function loadSparseDiskMod(
 async function loadStandaloneDiskCampaign(
   campaignId: string,
   basePath: string,
-  manifest: Record<string, unknown>
+  manifest: Record<string, unknown>,
+  bundledFiles?: Readonly<Record<string, unknown>>
 ): Promise<CampaignData> {
   const descriptors = getCampaignFileDescriptors().filter((d) => d.key !== 'manifest');
-  const requiredDescriptors = descriptors.filter((d) => !d.optional);
-  const optionalDescriptors = getOptionalCampaignFileDescriptors();
 
-  const [requiredResponses, optionalResponses] = await Promise.all([
-    Promise.all(requiredDescriptors.map((d) => fetch(`${basePath}/${d.filename}`))),
-    Promise.all(optionalDescriptors.map((d) => fetch(`${basePath}/${d.filename}`)))
-  ]);
+  const data: Record<string, unknown> = { manifest, triggerBuckets: {} };
+  if (bundledFiles) {
+    for (const desc of descriptors) {
+      const hasEntry =
+        Object.prototype.hasOwnProperty.call(bundledFiles, desc.key) && bundledFiles[desc.key] !== undefined;
+      if (!desc.optional) {
+        if (!hasEntry) {
+          throw new Error(`Bundled campaign "${campaignId}" is missing required file "${desc.filename}"`);
+        }
+        data[desc.key] = bundledFiles[desc.key];
+      } else {
+        data[desc.key] = hasEntry ? bundledFiles[desc.key] : desc.emptyFallback === 'array' ? [] : {};
+      }
+    }
+  } else {
+    const payloads = await runWithConcurrencyLimit(descriptors, MAX_CONCURRENT_CONTENT_FETCHES, async (desc) => {
+      if (!desc.optional) {
+        return fetchRequiredJson(`${basePath}/${desc.filename}`);
+      }
+      const payload = await fetchOptionalJsonPayload(`${basePath}/${desc.filename}`);
+      return payload !== undefined ? payload : desc.emptyFallback === 'array' ? [] : {};
+    });
 
-  for (const res of requiredResponses) {
-    if (!res.ok) {
-      throw new Error(`Failed to fetch ${res.url}: ${res.status} ${res.statusText}`);
+    for (let i = 0; i < descriptors.length; i++) {
+      data[descriptors[i]!.key] = payloads[i];
     }
   }
-
-  const [requiredPayloads, optionalPayloads] = await Promise.all([
-    Promise.all(requiredResponses.map((res) => res.json() as Promise<unknown>)),
-    Promise.all(
-      optionalResponses.map((res, idx) => {
-        const desc = optionalDescriptors[idx]!;
-        const fallback: unknown = desc.emptyFallback === 'array' ? [] : {};
-        return parseOptionalResponse(res, desc.filename, fallback);
-      })
-    )
-  ]);
 
   const rulesetId = typeof manifest['rulesetId'] === 'string' ? (manifest['rulesetId'] as RulesetId) : 'classic';
   const [rulesetBase, parsedSystemContent] = await Promise.all([
     loadRulesetBaseContent(rulesetId),
     loadRulesetSystemContent(rulesetId)
   ]);
-
-  const data: Record<string, unknown> = { manifest, triggerBuckets: {} };
-  for (let i = 0; i < requiredDescriptors.length; i++) {
-    data[requiredDescriptors[i]!.key] = requiredPayloads[i];
-  }
-  for (let i = 0; i < optionalDescriptors.length; i++) {
-    data[optionalDescriptors[i]!.key] = optionalPayloads[i];
-  }
 
   applyRulesetContentToRecord(data, rulesetBase, parsedSystemContent);
 
@@ -287,12 +274,25 @@ async function loadCampaignWithChain(
     return finalizeLoadedCampaign(installedCampaign);
   }
 
-  const basePath = `${import.meta.env.BASE_URL}data/campaigns/${campaignId}`;
-  const manifestRes = await fetch(`${basePath}/manifest.json`);
-  if (!manifestRes.ok) {
-    throw new Error(`Failed to fetch ${manifestRes.url}: ${manifestRes.status} ${manifestRes.statusText}`);
+  const baseUrl =
+    typeof import.meta.env?.BASE_URL === 'string' && import.meta.env.BASE_URL.length > 0
+      ? import.meta.env.BASE_URL
+      : '/';
+  const basePath = `${baseUrl}data/campaigns/${campaignId}`;
+  const bundlePayload = await fetchOptionalJsonPayload(`${basePath}/${CAMPAIGN_BUNDLE_FILENAME}`);
+  const bundledFiles = isCampaignFilesBundle(bundlePayload, campaignId) ? bundlePayload.files : undefined;
+
+  let manifest: Record<string, unknown>;
+  if (bundledFiles && isPlainObject(bundledFiles['manifest'])) {
+    manifest = bundledFiles['manifest'];
+  } else {
+    const rawManifest = await fetchRequiredJson(`${basePath}/manifest.json`);
+    if (!isPlainObject(rawManifest)) {
+      throw new Error(`Invalid manifest JSON for campaign ${campaignId}`);
+    }
+    manifest = rawManifest;
   }
-  const manifest = (await manifestRes.json()) as Record<string, unknown>;
+
   const baseCampaignId =
     typeof manifest['baseCampaignId'] === 'string' && manifest['baseCampaignId'].length > 0
       ? manifest['baseCampaignId']
@@ -306,12 +306,13 @@ async function loadCampaignWithChain(
       baseCampaignId,
       nextVisited,
       depth,
-      ignoreEditorSessionOverride
+      ignoreEditorSessionOverride,
+      bundledFiles
     );
   }
 
   try {
-    return await loadStandaloneDiskCampaign(campaignId, basePath, manifest);
+    return await loadStandaloneDiskCampaign(campaignId, basePath, manifest, bundledFiles);
   } catch (error) {
     console.error(`Error loading campaign ${campaignId}:`, error);
     throw error;

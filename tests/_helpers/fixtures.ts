@@ -27,6 +27,7 @@ import { type EntityId, type GameState, UIMode, EngineMode } from '../../src/typ
 import { DEFAULT_GLOBAL_DRAMA_BUDGET } from '../../src/constants/pacing.constants.ts';
 import { getRuleset } from '../../src/rulesets/registry.ts';
 import type { RulesetId } from '../../src/types/ruleset.types.ts';
+import { mergeSystemContentEntry } from '../../src/utils/content_bundle.ts';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 export const REPO_ROOT = join(__dirname, '..', '..');
@@ -125,13 +126,7 @@ export function loadCampaignFromDisk(
   const systemDescriptors = ruleset.getSystemContentFiles?.() ?? [];
   const rawSystemContent: Record<string, Record<string, unknown>> = {};
   for (const desc of systemDescriptors) {
-    const incoming = readRulesetJson(desc.filename);
-    const normalizedIncoming =
-      typeof incoming['id'] === 'string' && typeof incoming['name'] === 'string'
-        ? { [incoming['id']]: incoming }
-        : incoming;
-    const existing = rawSystemContent[desc.key];
-    rawSystemContent[desc.key] = existing !== undefined ? { ...existing, ...normalizedIncoming } : normalizedIncoming;
+    mergeSystemContentEntry(rawSystemContent, desc.key, readRulesetJson(desc.filename));
   }
   const parsedSys = ruleset.parseSystemContent ? ruleset.parseSystemContent(rawSystemContent) : rawSystemContent;
   assembled['systemContent'] = parsedSys;

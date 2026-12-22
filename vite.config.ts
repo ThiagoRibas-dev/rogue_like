@@ -1,11 +1,13 @@
 import { defineConfig } from 'vite';
 import { fileURLToPath, URL } from 'node:url';
+import { contentBundlePlugin } from './scripts/vite_content_bundle_plugin.ts';
 
 /** Base path for GitHub Pages deployment (`/rogue_like/`). */
 const base = process.env['GITHUB_PAGES'] === 'true' ? '/rogue_like/' : '/';
 
 export default defineConfig({
   base,
+  plugins: [contentBundlePlugin()],
   esbuild: {
     jsx: 'automatic',
     jsxImportSource: 'preact'
