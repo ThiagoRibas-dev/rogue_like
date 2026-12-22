@@ -10,6 +10,10 @@
       "ppFee": 6,
       "focusCost": 1,
       "twinResolution": true
+    },
+    "prerequisites": {
+      "type": "min_manifester_level",
+      "minManifesterLevel": 1
     }
   }
 }

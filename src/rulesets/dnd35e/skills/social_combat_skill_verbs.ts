@@ -1,5 +1,7 @@
 import { addComponent, getComponent } from '../../../core/ecs/ecs_core.ts';
 import { addMessage, MessageLogCategory } from '../../../systems/message.system.ts';
+import { applyStatusEffect } from '../../../systems/status/status_apply.ts';
+import { DND35E_MANEUVER_KEY } from '../constants/protocol_keys.constants.ts';
 import { resolveEffectiveActorAttitude } from '../../../systems/social/opinion_calculator.ts';
 import { type AttitudeTier, ComponentType, type MemoryComponent } from '../../../types/components.types.ts';
 import { applyDnD35eDiplomacyAttitudeShift } from './attitude_projection.ts';
@@ -205,6 +207,22 @@ export function resolveSocialCombatSkillVerb(
           ...npcDnd,
           conditions: updatedConditions
         });
+        nextState = applyStatusEffect(
+          nextState,
+          npcId,
+          DND35E_MANEUVER_KEY.StatusFlatFootedUntilTurnStart,
+          1,
+          undefined,
+          undefined,
+          {
+            displayName: 'Flat-Footed (Feinted)',
+            summary: 'Denied Dexterity bonus to AC until next turn.',
+            linkedConditionId: 'flat_footed',
+            replaceExisting: true,
+            polarity: 'debuff',
+            isPermanent: false
+          }
+        );
       }
 
       nextState = addMessage(

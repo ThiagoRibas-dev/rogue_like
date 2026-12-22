@@ -13,6 +13,9 @@
         "value": 1,
         "type": "untyped"
       }
-    ]
+    ],
+    "prerequisites": {
+      "type": "is_psionic_creature"
+    }
   }
 }

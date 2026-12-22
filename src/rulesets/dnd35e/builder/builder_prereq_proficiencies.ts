@@ -1,11 +1,22 @@
 import {
   type DnD35ClassDefinition,
   type DnD35FeatDefinition,
+  type DnD35ItemDefinition,
   type DnD35SystemContent,
   getLastLoadedDnD35SystemContent
 } from '../types/dnd35e_system.types.ts';
 import type { HitDieTrack } from '../types/dnd35e.types.ts';
+import type { ItemDefinition } from '../../../types/campaign.types.ts';
 import { DND35E_CREATURE_TYPE_TAG, DND35E_PROFICIENCY_TAG } from '../constants/protocol_keys.constants.ts';
+import { resolveEffectiveItemDefinition } from '../equipment/item_inheritance.ts';
+
+/** Canonical summary of weapon, armor, and shield proficiencies for an actor or character draft. */
+export interface ActorProficiencySummary {
+  readonly proficientWeaponCategories: ReadonlyArray<'simple' | 'martial' | 'exotic'>;
+  readonly proficientWeaponIds: ReadonlyArray<string>;
+  readonly proficientArmorCategories: ReadonlyArray<'light' | 'medium' | 'heavy'>;
+  readonly proficientShieldCategories: ReadonlyArray<'shield' | 'tower'>;
+}
 
 function applyProficiencyTagToSets(
   tag: string,
@@ -208,11 +219,23 @@ export function collectActorProficiencies(
   }
 
   if (sysContent) {
-    for (const [itemId, itemDef] of Object.entries(sysContent.items)) {
+    for (const [itemId, rawDef] of Object.entries(sysContent.items)) {
+      const itemDef = rawDef.baseItemId ? resolveEffectiveItemDefinition(rawDef, sysContent.items) : rawDef;
       const profCat = itemDef.weaponStats?.proficiencyCategory;
       const isMartial2HEquivalent =
         itemDef.weaponStats?.isExotic1HMartial2H === true && weaponCategories.has('martial');
-      if ((profCat && weaponCategories.has(profCat)) || isMartial2HEquivalent) {
+      let inheritsWeaponId = false;
+      let cursor: typeof rawDef | undefined = rawDef;
+      const seen = new Set<string>();
+      while (cursor?.baseItemId && !seen.has(cursor.baseItemId)) {
+        seen.add(cursor.baseItemId);
+        if (weaponIds.has(cursor.baseItemId)) {
+          inheritsWeaponId = true;
+          break;
+        }
+        cursor = sysContent.items[cursor.baseItemId];
+      }
+      if ((profCat && weaponCategories.has(profCat)) || isMartial2HEquivalent || inheritsWeaponId) {
         weaponIds.add(itemId);
       }
     }
@@ -233,4 +256,73 @@ export function collectActorProficiencies(
     proficientArmorCategories: Array.from(armorCategories),
     proficientShieldCategories: Array.from(shieldCategories)
   };
+}
+
+/**
+ * Canonical SPOC predicate evaluating whether an actor with `profs` is proficient with `rawItemDef`
+ * (resolving `baseItemId` inheritance chains so Masterwork, Cold Iron, Adamantine, and Magic variants
+ * inherit proficiency cleanly from their base weapon/armor/shield prototype).
+ *
+ * @param rawItemDef Candidate item definition (base or variant).
+ * @param itemsRegistry Item registry used to resolve `baseItemId` chains.
+ * @param profs Actor's resolved proficiency summary.
+ * @returns `true` if proficient (or if the item does not require weapon/armor/shield proficiency).
+ */
+export function isActorProficientWithItem(
+  rawItemDef: DnD35ItemDefinition | ItemDefinition,
+  itemsRegistry: Readonly<Record<string, DnD35ItemDefinition | ItemDefinition | unknown>>,
+  profs: ActorProficiencySummary
+): boolean {
+  const eff = resolveEffectiveItemDefinition(
+    rawItemDef as DnD35ItemDefinition,
+    itemsRegistry as Record<string, DnD35ItemDefinition | unknown>
+  );
+
+  if (eff.category === 'weapon' || eff.weaponStats !== undefined) {
+    const profCat = eff.weaponStats?.proficiencyCategory;
+    if (profCat !== undefined && profs.proficientWeaponCategories.includes(profCat)) {
+      return true;
+    }
+    if (eff.weaponStats?.isExotic1HMartial2H === true && profs.proficientWeaponCategories.includes('martial')) {
+      return true;
+    }
+
+    const candidateIds = new Set<string>([rawItemDef.id, eff.id]);
+    let cursor: DnD35ItemDefinition | undefined = rawItemDef as DnD35ItemDefinition;
+    const seen = new Set<string>();
+    while (cursor?.baseItemId && !seen.has(cursor.baseItemId)) {
+      seen.add(cursor.baseItemId);
+      candidateIds.add(cursor.baseItemId);
+      cursor = itemsRegistry[cursor.baseItemId] as DnD35ItemDefinition | undefined;
+    }
+    if (eff.weaponStats?.proficiencyEquivalentWeaponId) {
+      candidateIds.add(eff.weaponStats.proficiencyEquivalentWeaponId);
+    }
+
+    for (const id of candidateIds) {
+      if (profs.proficientWeaponIds.includes(id)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  if (eff.category === 'armor' || eff.armorStats !== undefined) {
+    const aCat = eff.armorStats?.armorCategory;
+    if (aCat === 'light' || aCat === 'medium' || aCat === 'heavy') {
+      return profs.proficientArmorCategories.includes(aCat);
+    }
+    if (aCat === 'tower_shield') {
+      return profs.proficientShieldCategories.includes('tower');
+    }
+    if (aCat === 'shield') {
+      const isTower = eff.tags?.includes('tower_shield') ?? false;
+      return isTower
+        ? profs.proficientShieldCategories.includes('tower')
+        : profs.proficientShieldCategories.includes('shield') || profs.proficientShieldCategories.includes('tower');
+    }
+    return true;
+  }
+
+  return true;
 }

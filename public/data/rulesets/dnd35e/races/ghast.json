@@ -66,7 +66,8 @@
             "delivery": "injury",
             "saveType": "fort",
             "dc": 15,
-            "initialEffectDescription": "Paralyzed 1d4+1 rounds"
+            "initialEffectDescription": "Paralyzed 1d4+1 rounds",
+            "durationDice": "1d4+1"
           }
         ]
       },

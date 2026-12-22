@@ -31,6 +31,7 @@ import { getBardicKnackFloor, resolveActorSkillsSnapshot } from '../skills.ts';
 import type { AbilityScoreState, DnD35EntityData } from '../types/dnd35e.types.ts';
 import { getDnD35SystemContent } from '../types/dnd35e_system.types.ts';
 import { isSkillUsableActive } from './dnd35e_ui_hotbar.ts';
+import { formatDnD35eClassFeatureLabel, formatDnD35eFeatLabel, formatSlugTitleCase } from './dnd35e_label_formatter.ts';
 import { buildActorFeatureEntries, buildAttackGroupsFromStrikes } from './dnd35e_ui_projection.ts';
 
 const DEFAULT_ABILITY_SCORE = 10;
@@ -194,21 +195,34 @@ export function projectCharacterSheetData(actor: unknown): UICharacterSheetModel
           };
         });
 
+  const formatClassLabel = (classId: string): string => sys?.classes?.[classId]?.name ?? formatSlugTitleCase(classId);
+
+  const trackClassIds = tracks.map((t) => t.trackId);
   const levelHistory: UILevelHistoryRowModel[] =
     (dndData.levelHistory ?? []).length > 0
-      ? (dndData.levelHistory ?? []).map((e) => ({
-          level: e.characterLevel,
-          classAndLevel: `${e.classId} ${e.classLevel}`,
-          hitDieRoll: e.hpRolled,
-          skillPointsSpent: Object.values(e.addedSkillRanks ?? {}).reduce((a: number, b: number) => a + b, 0),
-          featsAndFeatures: [...e.selectedFeats, ...e.selectedAcfs].join(', ') || '—'
-        }))
+      ? (dndData.levelHistory ?? []).map((e) => {
+          const clsDef = sys?.classes?.[e.classId];
+          const formattedAcfs = e.selectedAcfs.map(
+            (acfId) =>
+              clsDef?.acfSwaps.find((a) => a.acfId === acfId)?.name ??
+              formatDnD35eClassFeatureLabel(acfId, sys ?? undefined, trackClassIds).name
+          );
+          const formattedFeats = e.selectedFeats.map((fid) => formatDnD35eFeatLabel(fid, sys ?? undefined).name);
+          return {
+            level: e.characterLevel,
+            classAndLevel: `${formatClassLabel(e.classId)} ${e.classLevel}`,
+            hitDieRoll: e.hpRolled,
+            skillPointsSpent: Object.values(e.addedSkillRanks ?? {}).reduce((a: number, b: number) => a + b, 0),
+            featsAndFeatures: [...formattedFeats, ...formattedAcfs].join(', ') || '—'
+          };
+        })
       : tracks.map((t, idx) => ({
           level: idx + 1,
-          classAndLevel: `${t.trackId} ${t.levels}`,
+          classAndLevel: `${formatClassLabel(t.trackId)} ${t.levels}`,
           hitDieRoll: t.hitDieSides,
           skillPointsSpent: Object.values(dndData.skillRanks ?? {}).reduce((a: number, b: number) => a + b, 0),
-          featsAndFeatures: (dndData.feats ?? []).join(', ') || '—'
+          featsAndFeatures:
+            (dndData.feats ?? []).map((fid) => formatDnD35eFeatLabel(fid, sys ?? undefined).name).join(', ') || '—'
         }));
 
   const ac = evalResult?.dagResult.acBreakdown;
@@ -226,8 +240,11 @@ export function projectCharacterSheetData(actor: unknown): UICharacterSheetModel
     ...(renderable?.spriteId !== undefined ? { spriteId: renderable.spriteId } : {}),
     ...(renderable?.glyph !== undefined ? { glyph: renderable.glyph } : {}),
     ...(resolvedGlyphColor !== undefined ? { glyphColor: resolvedGlyphColor } : {}),
-    levelSummary: tracks.map((t) => `${t.trackId} ${t.levels}`).join(' / ') || 'Level 1',
-    raceName: (dndData.raceId ?? 'human').toUpperCase(),
+    levelSummary:
+      tracks.map((t) => `${sys?.classes?.[t.trackId]?.name ?? t.trackId} ${t.levels}`).join(' / ') || 'Level 1',
+    raceName: (
+      sys?.races?.[dndData.raceId ?? 'human']?.name ?? formatSlugTitleCase(dndData.raceId ?? 'human')
+    ).toUpperCase(),
     alignmentName: (dndData.alignment ?? 'NG').toUpperCase().replace(/_/g, ' '),
     xpCurrent: fighter?.xp ?? 0,
     xpNextLevel: computeXpThresholdForLevel(chassis.ecl + 1),
@@ -270,11 +287,14 @@ export function projectCharacterSheetData(actor: unknown): UICharacterSheetModel
       isClassSkill: s.isClassSkill
     })),
     skillRows,
-    feats: (dndData.feats ?? []).map((f) => ({
-      id: f,
-      name: sys?.feats?.[f]?.name ?? f.replace(/_/g, ' ').toUpperCase(),
-      description: sys?.feats?.[f]?.description ?? 'SRD 3.5e Feat'
-    })),
+    feats: (dndData.feats ?? []).map((f) => {
+      const formatted = formatDnD35eFeatLabel(f, sys ?? undefined);
+      return {
+        id: f,
+        name: formatted.name,
+        description: formatted.description ?? 'SRD 3.5e Feat'
+      };
+    }),
     featureEntries: buildActorFeatureEntries(dndData, sys ?? undefined, state, entityId),
     levelHistory
   };

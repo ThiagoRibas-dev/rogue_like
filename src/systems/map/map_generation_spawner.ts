@@ -30,8 +30,26 @@ import {
 import { assertNever } from '../../utils/assert.ts';
 import { buildAreaDirectorContext } from './map_wake_respawn.ts';
 
-/** Safety cap on BFS frontier nodes when resolving a walkable spawn tile. */
-const MAX_SAFE_PLACEMENT_BFS_NODES = 1024;
+/** Safety cap on local BFS frontier nodes when resolving a walkable spawn tile. */
+const MAX_SAFE_PLACEMENT_BFS_NODES = 4096;
+
+/** Options controlling runtime tile-placement validation and retry behavior. */
+export interface SafePlacementOptions {
+  /** Optional set of floor coordinate keys (`x,y,z`) reachable from the area's start position. */
+  readonly reachableKeys?: ReadonlySet<string> | undefined;
+  /** Descriptive context label used in runtime validation warnings/errors. */
+  readonly contextLabel?: string | undefined;
+  /** When `true`, allows stacking items on tiles already occupied by another entity. */
+  readonly allowOccupiedTile?: boolean | undefined;
+}
+
+/** Result returned by `resolveSafePlacedCoords`. */
+export interface ResolvedSafePlacement {
+  readonly x: number;
+  readonly y: number;
+  readonly z: number;
+  readonly relocated: boolean;
+}
 
 /** Default open-doorway sprite ID used for non-edge `'portal'` transitions without a template override. */
 const DEFAULT_HORIZONTAL_PASSAGE_SPRITE_ID = 'tile_framed_door_1_open';
@@ -106,27 +124,141 @@ const PLACEMENT_NEIGHBOR_OFFSETS: ReadonlyArray<readonly [number, number]> = [
   [-1, -1]
 ];
 
-function isMapTileWalkable(state: Readonly<GameState>, map: Readonly<GameMap>, x: number, y: number, z = 0): boolean {
+/**
+ * Checks whether `(x, y, z)` lies within `map` bounds and references a walkable tile definition.
+ */
+export function isMapTileWalkable(
+  state: Readonly<GameState>,
+  map: Readonly<GameMap>,
+  x: number,
+  y: number,
+  z = 0
+): boolean {
   if (!isInMapBounds(map, x, y, z)) return false;
   const tileId = getTileIdAt(map, x, y, z);
   return tileId !== undefined && Boolean(state.campaign.tiles[tileId]?.walkable);
 }
 
-function resolveSafePlacedCoords(
+/**
+ * Returns `true` when `templateId` is allowed to share a walkable tile with portals, spawn points,
+ * or other entities (items, doorway fixtures, and non-actor terrain/`place:*` markers) without
+ * triggering occupancy relocation.
+ */
+export function shouldAllowEntityOnOccupiedTile(state: Readonly<GameState>, templateId: string): boolean {
+  if (state.campaign.items[templateId] !== undefined) return true;
+  const tpl = state.campaign.entities[templateId];
+  if (!tpl || tpl.isActor) return false;
+  return tpl.tags?.some((t) => t === 'door' || t === 'terrain' || t.startsWith('place:')) === true;
+}
+
+/**
+ * Flood-fills walkable tiles reachable from `(startX, startY, startZ)` on fixed-bounds maps.
+ * Returns `undefined` on chunk-grid maps so callers fall back to bounded local BFS.
+ *
+ * @param state Readonly GameState containing tile definitions.
+ * @param map Target GameMap.
+ * @param startX Seed X coordinate.
+ * @param startY Seed Y coordinate.
+ * @param startZ Seed Z level (default `0`).
+ * @returns Set of reachable `"x,y,z"` keys, or `undefined` on infinite chunked maps.
+ */
+export function computeReachableFloorKeys(
+  state: Readonly<GameState>,
+  map: Readonly<GameMap>,
+  startX: number,
+  startY: number,
+  startZ = 0
+): ReadonlySet<string> | undefined {
+  if (map.chunkGrid !== undefined) return undefined;
+  if (!isMapTileWalkable(state, map, startX, startY, startZ)) return undefined;
+
+  const startKey = `${startX},${startY},${startZ}`;
+  const visited = new Set<string>([startKey]);
+  const queue: Array<{ readonly x: number; readonly y: number }> = [{ x: startX, y: startY }];
+  const maxNodes = Math.max(1, map.width * map.height);
+  let head = 0;
+
+  while (head < queue.length && visited.size < maxNodes) {
+    const cur = queue[head++]!;
+    for (const [dx, dy] of PLACEMENT_NEIGHBOR_OFFSETS) {
+      const nx = cur.x + dx;
+      const ny = cur.y + dy;
+      if (!isMapTileWalkable(state, map, nx, ny, startZ)) continue;
+      const key = `${nx},${ny},${startZ}`;
+      if (visited.has(key)) continue;
+      visited.add(key);
+      queue.push({ x: nx, y: ny });
+    }
+  }
+
+  return visited;
+}
+
+function canAcceptCandidateCoord(
+  state: Readonly<GameState>,
+  map: Readonly<GameMap>,
+  occupiedCoords: ReadonlySet<string>,
+  x: number,
+  y: number,
+  z: number,
+  options?: SafePlacementOptions
+): boolean {
+  if (!isMapTileWalkable(state, map, x, y, z)) return false;
+  const key = `${x},${y},${z}`;
+  if (options?.allowOccupiedTile !== true && occupiedCoords.has(key)) return false;
+  if (options?.reachableKeys !== undefined && options.reachableKeys.size > 0 && !options.reachableKeys.has(key)) {
+    return false;
+  }
+  return true;
+}
+
+/**
+ * Validates that `(desiredX, desiredY, desiredZ)` is in-bounds, walkable, unoccupied (unless
+ * `allowOccupiedTile` is set), and reachable (when `reachableKeys` is provided).
+ * If invalid, logs a structured runtime warning and retries via local BFS expansion followed by
+ * a nearest-valid-tile scan across fixed-bounds maps. Returns `null` (and logs an error) only
+ * when no valid walkable tile exists anywhere on the level.
+ *
+ * @param state Readonly GameState.
+ * @param map Target GameMap.
+ * @param occupiedCoords Mutable set of occupied `"x,y,z"` keys updated on placement.
+ * @param desiredX Desired X coordinate.
+ * @param desiredY Desired Y coordinate.
+ * @param desiredZ Desired Z coordinate (default `0`).
+ * @param options Optional reachability/logging/stacking controls.
+ * @returns Resolved safe coordinate with `relocated` flag, or `null` if no valid tile exists.
+ */
+export function resolveSafePlacedCoords(
   state: Readonly<GameState>,
   map: Readonly<GameMap>,
   occupiedCoords: Set<string>,
   desiredX: number,
   desiredY: number,
-  desiredZ = 0
-): { readonly x: number; readonly y: number; readonly z: number } | null {
+  desiredZ = 0,
+  options?: SafePlacementOptions
+): ResolvedSafePlacement | null {
+  const inRawBounds = isInMapBounds(map, desiredX, desiredY, desiredZ);
+  if (inRawBounds && canAcceptCandidateCoord(state, map, occupiedCoords, desiredX, desiredY, desiredZ, options)) {
+    if (options?.allowOccupiedTile !== true) {
+      occupiedCoords.add(`${desiredX},${desiredY},${desiredZ}`);
+    }
+    return { x: desiredX, y: desiredY, z: desiredZ, relocated: false };
+  }
+
+  const label = options?.contextLabel ?? 'entity';
+  console.warn(
+    `[PlacementGuard] Invalid placement for ${label} at (${desiredX}, ${desiredY}, z=${desiredZ}); retrying nearest valid walkable tile.`
+  );
+
   const clampedX = map.chunkGrid !== undefined ? desiredX : Math.max(0, Math.min(map.width - 1, desiredX));
   const clampedY = map.chunkGrid !== undefined ? desiredY : Math.max(0, Math.min(map.height - 1, desiredY));
   const initialKey = `${clampedX},${clampedY},${desiredZ}`;
 
-  if (isMapTileWalkable(state, map, clampedX, clampedY, desiredZ) && !occupiedCoords.has(initialKey)) {
-    occupiedCoords.add(initialKey);
-    return { x: clampedX, y: clampedY, z: desiredZ };
+  if (canAcceptCandidateCoord(state, map, occupiedCoords, clampedX, clampedY, desiredZ, options)) {
+    if (options?.allowOccupiedTile !== true) {
+      occupiedCoords.add(initialKey);
+    }
+    return { x: clampedX, y: clampedY, z: desiredZ, relocated: true };
   }
 
   const visited = new Set<string>([initialKey]);
@@ -142,13 +274,54 @@ function resolveSafePlacedCoords(
       const key = `${nx},${ny},${desiredZ}`;
       if (visited.has(key)) continue;
       visited.add(key);
-      if (isMapTileWalkable(state, map, nx, ny, desiredZ) && !occupiedCoords.has(key)) {
-        occupiedCoords.add(key);
-        return { x: nx, y: ny, z: desiredZ };
+      if (canAcceptCandidateCoord(state, map, occupiedCoords, nx, ny, desiredZ, options)) {
+        if (options?.allowOccupiedTile !== true) {
+          occupiedCoords.add(key);
+        }
+        return { x: nx, y: ny, z: desiredZ, relocated: true };
       }
       queue.push({ x: nx, y: ny });
     }
   }
+
+  // Fallback retry scan across all reachable / walkable floor tiles on fixed-bounds maps.
+  if (map.chunkGrid === undefined) {
+    let best: { readonly x: number; readonly y: number; readonly distSq: number } | undefined;
+    const evaluateCandidate = (cx: number, cy: number): void => {
+      if (!canAcceptCandidateCoord(state, map, occupiedCoords, cx, cy, desiredZ, options)) return;
+      const ddx = cx - desiredX;
+      const ddy = cy - desiredY;
+      const distSq = ddx * ddx + ddy * ddy;
+      if (best === undefined || distSq < best.distSq) {
+        best = { x: cx, y: cy, distSq };
+      }
+    };
+
+    if (options?.reachableKeys !== undefined && options.reachableKeys.size > 0) {
+      for (const key of options.reachableKeys) {
+        const [xStr, yStr, zStr] = key.split(',');
+        if (Number(zStr) !== desiredZ) continue;
+        evaluateCandidate(Number(xStr), Number(yStr));
+      }
+    } else {
+      for (let y = 0; y < map.height; y++) {
+        for (let x = 0; x < map.width; x++) {
+          evaluateCandidate(x, y);
+        }
+      }
+    }
+
+    if (best !== undefined) {
+      if (options?.allowOccupiedTile !== true) {
+        occupiedCoords.add(`${best.x},${best.y},${desiredZ}`);
+      }
+      return { x: best.x, y: best.y, z: desiredZ, relocated: true };
+    }
+  }
+
+  console.error(
+    `[PlacementGuard] Failed to find any valid walkable tile for ${label} (desired ${desiredX}, ${desiredY}, z=${desiredZ}); skipping spawn to prevent wall-trap.`
+  );
   return null;
 }
 
@@ -359,15 +532,22 @@ export function generateAndPopulateAreaFloor(
     for (const portal of generated.portals) {
       occupiedCoords.add(`${portal.x},${portal.y},${portal.z ?? portal.connection.placementZ ?? 0}`);
     }
+    const reachableKeys = computeReachableFloorKeys(tempState, targetMap, spawnX, spawnY, spawnZ);
 
     for (const ent of generated.placedEntities) {
       const ez = ent.z ?? 0;
-      const placement = resolveSafePlacedCoords(tempState, targetMap, occupiedCoords, ent.x, ent.y, ez);
-      const px = placement?.x ?? ent.x;
-      const py = placement?.y ?? ent.y;
-      const pz = placement?.z ?? ez;
+      const isItem = state.campaign.items[ent.templateId] !== undefined;
+      const placement = resolveSafePlacedCoords(tempState, targetMap, occupiedCoords, ent.x, ent.y, ez, {
+        ...(ez === spawnZ && reachableKeys !== undefined ? { reachableKeys } : {}),
+        contextLabel: `${targetAreaId}:${ent.templateId}`,
+        allowOccupiedTile: shouldAllowEntityOnOccupiedTile(state, ent.templateId)
+      });
+      if (placement === null) continue;
+      const px = placement.x;
+      const py = placement.y;
+      const pz = placement.z;
 
-      if (state.campaign.items[ent.templateId]) {
+      if (isItem) {
         [tempState] = spawnItem(tempState, ent.templateId, px, py, pz);
       } else if (state.campaign.entities[ent.templateId]) {
         if (ent.preExistingEntityId !== undefined) {

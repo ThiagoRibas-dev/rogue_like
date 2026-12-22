@@ -67,7 +67,8 @@
             "saveType": "fort",
             "dc": 14,
             "initialEffectDescription": "1d4 Str",
-            "secondaryEffectDescription": "1d4 Str"
+            "secondaryEffectDescription": "1d4 Str",
+            "durationRounds": 10
           }
         ]
       }

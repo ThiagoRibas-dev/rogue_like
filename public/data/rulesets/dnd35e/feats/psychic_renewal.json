@@ -17,13 +17,19 @@
         "refreshCycle": "round",
         "actionCost": "swift",
         "unlimitedUses": true,
-        "poolTags": ["psionic", "maneuver_recovery"],
+        "poolTags": [
+          "psionic",
+          "maneuver_recovery"
+        ],
         "poolAction": {
           "kind": "recover_single_maneuver",
           "focusCost": 1,
           "ppPerManeuverLevel": 1
         }
       }
+    },
+    "prerequisites": {
+      "type": "is_psionic_creature"
     }
   }
 }

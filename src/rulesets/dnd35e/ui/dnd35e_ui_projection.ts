@@ -31,6 +31,11 @@ import {
   type DnD35SystemContent,
   getDnD35SystemContent
 } from '../types/dnd35e_system.types.ts';
+import {
+  formatDnD35eClassFeatureLabel,
+  formatDnD35eDomainLabel,
+  formatDnD35eFeatLabel
+} from './dnd35e_label_formatter.ts';
 
 const NATURAL_20 = 20;
 const ASCII_LOWERCASE_A = 97;
@@ -295,22 +300,31 @@ export function buildActorFeatureEntries(
   state?: GameState,
   entityId?: EntityId
 ): ReadonlyArray<UIFeatureEntryModel> {
+  const actorClassIds = (dndData.tracks ?? []).map((t) => t.trackId);
   const entries: UIFeatureEntryModel[] = (dndData.feats ?? []).map((id) => {
-    const def = sys?.feats?.[id];
+    const formatted = formatDnD35eFeatLabel(id, sys);
     return {
       id,
-      name: def?.name ?? id.replace(/_/g, ' '),
+      name: formatted.name,
       category: 'feat',
       sourceLabel: 'Feat',
-      ...(def?.description ? { description: def.description } : {})
+      ...(formatted.description ? { description: formatted.description } : {})
     };
   });
-  for (const id of dndData.activeClassFeatures ?? [])
-    entries.push({ id, name: id.replace(/_/g, ' '), category: 'class_feature', sourceLabel: 'Class' });
+  for (const id of dndData.activeClassFeatures ?? []) {
+    const formatted = formatDnD35eClassFeatureLabel(id, sys, actorClassIds);
+    entries.push({
+      id,
+      name: formatted.name,
+      category: 'class_feature',
+      sourceLabel: 'Class',
+      ...(formatted.description ? { description: formatted.description } : {})
+    });
+  }
   for (const id of dndData.domains ?? [])
-    entries.push({ id, name: `Domain: ${id.toUpperCase()}`, category: 'domain', sourceLabel: 'Deity' });
+    entries.push({ id, name: formatDnD35eDomainLabel(id, sys), category: 'domain', sourceLabel: 'Deity' });
   for (const c of dndData.conditions ?? [])
-    entries.push({ id: c, name: c.toUpperCase(), category: 'condition', sourceLabel: 'Condition' });
+    entries.push({ id: c, name: c.replace(/_/g, ' ').toUpperCase(), category: 'condition', sourceLabel: 'Condition' });
   const status =
     state && entityId !== undefined
       ? (getComponent(state, entityId, ComponentType.StatusEffects) as StatusEffectsComponent | undefined)

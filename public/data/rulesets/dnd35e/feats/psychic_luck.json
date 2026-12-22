@@ -39,6 +39,9 @@
           "label": "Psychic Luck"
         }
       }
+    },
+    "prerequisites": {
+      "type": "is_psionic_creature"
     }
   }
 }

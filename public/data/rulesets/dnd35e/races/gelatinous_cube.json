@@ -74,7 +74,8 @@
             "delivery": "contact",
             "saveType": "fort",
             "dc": 20,
-            "initialEffectDescription": "Paralyzed 3d6 rounds"
+            "initialEffectDescription": "Paralyzed 3d6 rounds",
+            "durationDice": "3d6"
           }
         ]
       }

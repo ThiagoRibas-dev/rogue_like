@@ -7,8 +7,16 @@
     "description": "Expend your psionic focus when manifesting a power to add +2 to its save DC instead of +1 (XPH p. 47).",
     "isFighterBonusFeat": false,
     "prerequisites": {
-      "type": "has_feat",
-      "featId": "psionic_endowment"
+      "type": "and",
+      "children": [
+        {
+          "type": "is_psionic_creature"
+        },
+        {
+          "type": "has_feat",
+          "featId": "psionic_endowment"
+        }
+      ]
     },
     "psionicFocusRider": {
       "trigger": "on_manifest_power",

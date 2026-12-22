@@ -282,28 +282,90 @@ const MAX_TACTICAL_REACH_MULTIPLIER = 2;
  * `'flanking'` and `'flanked'` status effects in `StatusEffectsComponent`.
  */
 export function syncSpatialFlankingGraph(state: GameState): GameState {
-  const sysContent = getDnD35SystemContent(state.campaign);
-  interface FlankingCombatantSnapshot {
+  interface RawCombatantSnapshot {
     readonly id: EntityId;
     readonly pos: PositionComponent;
     readonly data: DnD35EntityData;
+  }
+
+  interface LivingActorRef {
+    readonly id: EntityId;
+    readonly pos: PositionComponent;
+  }
+
+  const livingRefs: LivingActorRef[] = [];
+  const downedIds: EntityId[] = [];
+  for (const id of state.entities) {
+    const fighter = getComponent(state, id, ComponentType.Fighter) as FighterComponent | undefined;
+    if (!fighter) continue;
+    if (fighter.hp <= 0) {
+      downedIds.push(id);
+      continue;
+    }
+    const pos = getComponent(state, id, ComponentType.Position) as PositionComponent | undefined;
+    if (!pos) continue;
+    livingRefs.push({ id, pos });
+  }
+
+  let hasAnyHostilePair = false;
+  for (let i = 0; i < livingRefs.length && !hasAnyHostilePair; i++) {
+    const a = livingRefs[i]!;
+    for (let j = i + 1; j < livingRefs.length; j++) {
+      const b = livingRefs[j]!;
+      if (isHostile(state, a.id, b.id) || isHostile(state, b.id, a.id)) {
+        hasAnyHostilePair = true;
+        break;
+      }
+    }
+  }
+
+  if (!hasAnyHostilePair) {
+    let runningState = state;
+    const clearStaleFlanking = (entityId: EntityId): void => {
+      const activeIds = getActiveStatusIds(runningState, entityId);
+      if (activeIds.includes(FLANKING_STATUS_ID)) {
+        runningState = removeStatusEffectById(runningState, entityId, FLANKING_STATUS_ID);
+      }
+      if (activeIds.includes(FLANKED_STATUS_ID)) {
+        runningState = removeStatusEffectById(runningState, entityId, FLANKED_STATUS_ID);
+      }
+      const dndData = getDnD35EntityData(runningState, entityId);
+      const prev = dndData.flankingRelations;
+      if (prev !== undefined && (prev.flankingTargetIds.length > 0 || prev.flankedByEntityIds.length > 0)) {
+        runningState = setDnD35EntityData(runningState, entityId, {
+          ...dndData,
+          flankingRelations: { flankingTargetIds: [], flankedByEntityIds: [] }
+        });
+      }
+    };
+    for (const ref of livingRefs) {
+      clearStaleFlanking(ref.id);
+    }
+    for (const downedId of downedIds) {
+      clearStaleFlanking(downedId);
+    }
+    return runningState;
+  }
+
+  const rawCombatants: RawCombatantSnapshot[] = livingRefs.map((ref) => ({
+    id: ref.id,
+    pos: ref.pos,
+    data: getDnD35EntityData(state, ref.id)
+  }));
+
+  const sysContent = getDnD35SystemContent(state.campaign);
+  interface FlankingCombatantSnapshot extends RawCombatantSnapshot {
     readonly maxReachFt: number;
   }
 
-  const combatants: FlankingCombatantSnapshot[] = [];
-  for (const id of state.entities) {
-    const fighter = getComponent(state, id, ComponentType.Fighter) as FighterComponent | undefined;
-    const pos = getComponent(state, id, ComponentType.Position) as PositionComponent | undefined;
-    if (!fighter || fighter.hp <= 0 || !pos) continue;
-
-    const data = getDnD35EntityData(state, id);
-    const baseReachFt = resolveActorMeleeReachBand(state, id).maxReachFt;
+  const combatants: FlankingCombatantSnapshot[] = rawCombatants.map((c) => {
+    const baseReachFt = resolveActorMeleeReachBand(state, c.id).maxReachFt;
     const maxReachFt = Math.max(
       FEET_PER_GRID_SQUARE * MAX_TACTICAL_REACH_MULTIPLIER,
       baseReachFt * MAX_TACTICAL_REACH_MULTIPLIER
     );
-    combatants.push({ id, pos, data, maxReachFt });
-  }
+    return { ...c, maxReachFt };
+  });
 
   const tagsCache = new Map<EntityId, ReadonlyArray<string>>();
   const getTags = (combatant: FlankingCombatantSnapshot): ReadonlyArray<string> => {

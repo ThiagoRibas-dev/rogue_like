@@ -3,6 +3,7 @@
  */
 
 import type { JSX } from 'preact';
+import { hasRaceRacialHitDice } from '../../../../rulesets/dnd35e/builder/builder_ecl.ts';
 import {
   type CharacterCreationDraft,
   computeCreationDraftEclSummary,
@@ -56,7 +57,7 @@ export function CharBuilderClassStep({
   const raceDef = sys.races[draft.raceId];
   const baseClasses = Object.values(sys.classes).filter((c) => !c.isPrestige && (showNpcClasses || !c.isNpcClass));
   const racialHdDef =
-    raceDef && (raceDef.rhdProgression !== undefined || showNpcClasses)
+    raceDef && hasRaceRacialHitDice(raceDef)
       ? resolveClassOrRacialHdDefinition(raceDef.creatureType, raceDef, sys).classDef
       : undefined;
   const classes = racialHdDef ? [racialHdDef, ...baseClasses] : baseClasses;

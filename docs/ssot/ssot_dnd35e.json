@@ -5551,5 +5551,45 @@
     "antiPatterns": [
       "Never expose unserializable Set/Map instances or leak ruleset internals into Console UI components."
     ]
+  },
+  "src/rulesets/dnd35e/cartridge/dnd35e_downed_state.ts": {
+    "domain": "D&D 3.5e: Cartridge Adapters, Core & Validation",
+    "tier": "tier2_cartridge",
+    "responsibility": "Declarative D&D 3.5e negative-HP downed, dying, stabilization, and RAW PHB p. 145 solo hourly recovery engine wired to RulesetContract.",
+    "canonicalEntryPoints": [
+      "DnD35eNegativeHpProfile",
+      "resolveDnD35eNegativeHpProfile",
+      "shouldActorUseNegativeHpBuffer",
+      "evaluateDnD35eActorDownedState",
+      "syncDnD35eVitalityAfterHpChange",
+      "evaluateDnD35eActorStabilizationTick"
+    ],
+    "ownershipBoundary": {
+      "includes": "DAG-driven negative-HP policy resolution, vitalityState/condition synchronization, per-round bleed/stabilize checks, and RAW hourly solo wake-up recovery.",
+      "excludes": "Raw damage mitigation/DR calculation (owned by dnd35e_damage_processor.ts) or pure HP-tier math (owned by damage_vitality.ts)."
+    },
+    "antiPatterns": [
+      "Never hardcode -10 HP or feat IDs like diehard; read deathHpThreshold and RuleOverride flags from live DAG."
+    ]
+  },
+  "src/rulesets/dnd35e/ui/dnd35e_label_formatter.ts": {
+    "domain": "D&D 3.5e: Tactical UI & Character Sheet",
+    "tier": "tier2_ui",
+    "responsibility": "Canonical Tier 2 D&D 3.5e human-readable label formatters for parameterized feats, targets, class features, and domains.",
+    "canonicalEntryPoints": [
+      "formatSlugTitleCase",
+      "formatDnD35eTargetLabel",
+      "formatDnD35eFeatLabel",
+      "formatDnD35eClassFeatureLabel",
+      "formatDnD35eDomainLabel"
+    ],
+    "ownershipBoundary": {
+      "includes": "Registry-backed label resolution and Title Case formatting for parameterized slugs like weapon_focus:longsword.",
+      "excludes": "DOM rendering or prerequisite validation."
+    },
+    "antiPatterns": [
+      "Never display raw colon/underscore feat or feature slugs directly in UI views or character sheets."
+    ]
   }
 }
+

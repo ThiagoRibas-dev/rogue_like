@@ -10,6 +10,10 @@
       "ppFee": 2,
       "focusCost": 1,
       "transdimensionalBypass": true
+    },
+    "prerequisites": {
+      "type": "min_manifester_level",
+      "minManifesterLevel": 1
     }
   }
 }

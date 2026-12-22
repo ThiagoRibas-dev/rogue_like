@@ -10,6 +10,9 @@
       "trigger": "on_manifest_power",
       "focusCost": 1,
       "saveDcBonus": 1
+    },
+    "prerequisites": {
+      "type": "is_psionic_creature"
     }
   }
 }

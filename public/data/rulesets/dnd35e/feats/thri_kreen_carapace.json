@@ -13,6 +13,9 @@
         "value": 1,
         "type": "natural_armor_enhancement"
       }
-    ]
+    ],
+    "prerequisites": {
+      "type": "is_psionic_creature"
+    }
   }
 }

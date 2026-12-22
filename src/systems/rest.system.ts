@@ -23,6 +23,7 @@ import {
   type TagsComponent
 } from '../types/components.types.ts';
 import type { EntityId, GameState } from '../types/game-state.types.ts';
+import { has3DLineOfSight } from '../map/fov_3d.ts';
 import { getTileDefAt, isInMapBounds } from '../map/map_accessor.ts';
 import { getPlayerCompanions } from './companion_commands.system.ts';
 import { queryActiveFieldsAtPosition } from './field.system.ts';
@@ -39,7 +40,12 @@ import {
   readWorldClock,
   resolveAreaRestPressure
 } from './world_clock.system.ts';
-import { advanceWorldTimeBulk, advanceWorldTimeBulkAsync, type BulkTimeAdvanceResult } from './world_time_skip.ts';
+import {
+  advanceWorldTimeBulk,
+  advanceWorldTimeBulkAsync,
+  isActorCollapsedOrDead,
+  type BulkTimeAdvanceResult
+} from './world_time_skip.ts';
 
 /** Maximum world event summary lines appended to the message log after resting or waiting. */
 const MAX_REST_DIGEST_LINES = 5;
@@ -225,6 +231,13 @@ export function evaluateActorRestSafety(state: GameState, playerId: EntityId): R
   const blockingStatusTags = restCfg?.blockingStatusTagsAny ?? [];
   const blockingActorTags = restCfg?.blockingActorTagsAny ?? [];
   const blockingTileTags = restCfg?.blockingTileTagsAny ?? [];
+
+  if (isActorCollapsedOrDead(state, playerId)) {
+    return {
+      safe: false,
+      reason: 'Cannot rest while dying, unconscious, or dead!'
+    };
+  }
 
   if (blockHostiles && isActorThreatenedByVisibleHostiles(state, playerId)) {
     return {
@@ -429,6 +442,44 @@ export function evaluateHighestPartyWatchAwareness(
  * @param targetEntityId Camp anchor entity ID (usually the player).
  * @returns Updated GameState and spawned patrol EntityIds.
  */
+
+function collectReachableCoordsWithinRadius(
+  state: Readonly<GameState>,
+  originX: number,
+  originY: number,
+  z: number,
+  maxRadius: number
+): Set<string> {
+  const visited = new Set<string>([`${originX},${originY}`]);
+  const queue: Array<{ readonly x: number; readonly y: number; readonly steps: number }> = [
+    { x: originX, y: originY, steps: 0 }
+  ];
+  const maxSteps = maxRadius * 2;
+  let head = 0;
+
+  while (head < queue.length) {
+    const cur = queue[head++]!;
+    if (cur.steps >= maxSteps) continue;
+
+    for (let dy = -1; dy <= 1; dy++) {
+      for (let dx = -1; dx <= 1; dx++) {
+        if (dx === 0 && dy === 0) continue;
+        const nx = cur.x + dx;
+        const ny = cur.y + dy;
+        if (Math.max(Math.abs(nx - originX), Math.abs(ny - originY)) > maxRadius) continue;
+        const key = `${nx},${ny}`;
+        if (visited.has(key)) continue;
+        if (!isInMapBounds(state.map, nx, ny, z)) continue;
+        if (getTileDefAt(state, nx, ny, z)?.walkable !== true) continue;
+        visited.add(key);
+        queue.push({ x: nx, y: ny, steps: cur.steps + 1 });
+      }
+    }
+  }
+
+  return visited;
+}
+
 export function spawnCampAmbushPatrol(
   state: GameState,
   targetEntityId: EntityId
@@ -438,61 +489,71 @@ export function spawnCampAmbushPatrol(
     return { state, spawnedEntityIds: [] };
   }
 
-  const candidateTemplates: string[] = [];
+  const weightedCandidates: Array<{ readonly templateId: string; readonly weight: number }> = [];
   for (const [tid, weight] of Object.entries(state.campaign.rules.spawning.spawnWeights ?? {})) {
     const tpl = state.campaign.entities[tid];
     if (weight > 0 && tpl?.isActor && tpl.fighter && tpl.faction !== 'player') {
-      candidateTemplates.push(tid);
+      weightedCandidates.push({ templateId: tid, weight });
     }
   }
-  if (candidateTemplates.length === 0) {
+  if (weightedCandidates.length === 0) {
     for (const [tid, tpl] of Object.entries(state.campaign.entities)) {
       if (tid !== 'player' && tpl.isActor && tpl.fighter && tpl.faction === 'monster') {
-        candidateTemplates.push(tid);
+        weightedCandidates.push({ templateId: tid, weight: 1 });
       }
     }
   }
 
-  const chosenTemplateId = candidateTemplates[0];
-  if (!chosenTemplateId) {
+  if (weightedCandidates.length === 0) {
     return { state, spawnedEntityIds: [] };
   }
+
+  const weightMap: Record<string, number> = {};
+  for (const entry of weightedCandidates) {
+    weightMap[entry.templateId] = entry.weight;
+  }
+  const chosenTemplateId =
+    rng.getWeightedValue(weightMap) ?? weightedCandidates[weightedCandidates.length - 1]!.templateId;
 
   const tz = targetPos.z ?? 0;
-  const candidateCoords: Array<{ readonly x: number; readonly y: number }> = [];
+  const reachableKeys = collectReachableCoordsWithinRadius(state, targetPos.x, targetPos.y, tz, AMBUSH_SPAWN_MAX_DIST);
+
+  const ringLosCoords: Array<{ readonly x: number; readonly y: number }> = [];
+  const ringReachableCoords: Array<{ readonly x: number; readonly y: number }> = [];
+  const adjacentCoords: Array<{ readonly x: number; readonly y: number }> = [];
+
   for (let dy = -AMBUSH_SPAWN_MAX_DIST; dy <= AMBUSH_SPAWN_MAX_DIST; dy++) {
     for (let dx = -AMBUSH_SPAWN_MAX_DIST; dx <= AMBUSH_SPAWN_MAX_DIST; dx++) {
+      if (dx === 0 && dy === 0) continue;
       const dist = Math.max(Math.abs(dx), Math.abs(dy));
-      if (dist < AMBUSH_SPAWN_MIN_DIST || dist > AMBUSH_SPAWN_MAX_DIST) continue;
+      if (dist > AMBUSH_SPAWN_MAX_DIST) continue;
       const tx = targetPos.x + dx;
       const ty = targetPos.y + dy;
+      if (!reachableKeys.has(`${tx},${ty}`)) continue;
       if (!isInMapBounds(state.map, tx, ty, tz)) continue;
-      if (!getTileDefAt(state, tx, ty, tz)?.walkable) continue;
+      if (getTileDefAt(state, tx, ty, tz)?.walkable !== true) continue;
       const occupants = getEntitiesAtPosition(state, tx, ty, tz);
       if (occupants.some((id) => getComponent(state, id, ComponentType.Fighter) !== undefined)) continue;
-      candidateCoords.push({ x: tx, y: ty });
-    }
-  }
 
-  if (candidateCoords.length === 0) {
-    for (let dy = -1; dy <= 1; dy++) {
-      for (let dx = -1; dx <= 1; dx++) {
-        if (dx === 0 && dy === 0) continue;
-        const tx = targetPos.x + dx;
-        const ty = targetPos.y + dy;
-        if (!isInMapBounds(state.map, tx, ty, tz)) continue;
-        if (!getTileDefAt(state, tx, ty, tz)?.walkable) continue;
-        const occupants = getEntitiesAtPosition(state, tx, ty, tz);
-        if (occupants.some((id) => getComponent(state, id, ComponentType.Fighter) !== undefined)) continue;
-        candidateCoords.push({ x: tx, y: ty });
+      if (dist >= AMBUSH_SPAWN_MIN_DIST) {
+        ringReachableCoords.push({ x: tx, y: ty });
+        if (has3DLineOfSight(state, targetPos.x, targetPos.y, tz, tx, ty, tz)) {
+          ringLosCoords.push({ x: tx, y: ty });
+        }
+      } else {
+        adjacentCoords.push({ x: tx, y: ty });
       }
     }
   }
 
-  const spawnCoord = candidateCoords[0];
-  if (!spawnCoord) {
+  const pool =
+    ringLosCoords.length > 0 ? ringLosCoords : ringReachableCoords.length > 0 ? ringReachableCoords : adjacentCoords;
+
+  if (pool.length === 0) {
     return { state, spawnedEntityIds: [] };
   }
+
+  const spawnCoord = pool[Math.floor(rng.getUniform() * pool.length)] ?? pool[0]!;
 
   const [nextState, spawnedId] = spawnEntity(
     state,

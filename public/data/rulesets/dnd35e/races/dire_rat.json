@@ -67,7 +67,8 @@
             "delivery": "injury",
             "saveType": "fort",
             "dc": 12,
-            "initialEffectDescription": "Filth Fever (1d3 Dex, 1d3 Con damage)"
+            "initialEffectDescription": "Filth Fever (1d3 Dex, 1d3 Con damage)",
+            "durationRounds": 10
           }
         ]
       }

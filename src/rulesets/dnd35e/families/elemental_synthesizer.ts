@@ -9,7 +9,7 @@ import type { DnD35Archetype, DnD35RaceDefinition } from '../types/dnd35e_system
  * @returns Synthesized `DnD35Archetype`.
  */
 export function synthesizeElementalFromRaceTier(elementalRace: DnD35RaceDefinition, stepId: string): DnD35Archetype {
-  const tier = elementalRace.rhdProgression.tiers.find((t) => t.tierId === stepId);
+  const tier = elementalRace.rhdProgression?.tiers.find((t) => t.tierId === stepId);
   if (!tier) {
     throw new Error(`Unknown elemental step "${stepId}" on race "${elementalRace.id}".`);
   }
@@ -32,9 +32,9 @@ export function synthesizeElementalFromRaceTier(elementalRace: DnD35RaceDefiniti
     cha: (baseScores.cha ?? 11) + tier.abilityAdjustmentsDelta.cha
   };
 
-  const fortCurve = elementalRace.rhdProgression.saveCurveOverrides?.fortCurve ?? 'poor';
-  const refCurve = elementalRace.rhdProgression.saveCurveOverrides?.refCurve ?? 'good';
-  const willCurve = elementalRace.rhdProgression.saveCurveOverrides?.willCurve ?? 'poor';
+  const fortCurve = elementalRace.rhdProgression?.saveCurveOverrides?.fortCurve ?? 'poor';
+  const refCurve = elementalRace.rhdProgression?.saveCurveOverrides?.refCurve ?? 'good';
+  const willCurve = elementalRace.rhdProgression?.saveCurveOverrides?.willCurve ?? 'poor';
   const slamWeapon = tier.unlockedNaturalWeapons[0] ?? elementalRace.naturalWeapons[0]!;
 
   return {
@@ -108,7 +108,7 @@ export function synthesizeElementalArchetype(
     (asRecord[`elemental_${elementId}`] !== undefined ? (asRecord as Record<string, DnD35RaceDefinition>) : undefined);
 
   const elementalRace = racesMap?.[`elemental_${elementId}`];
-  if (elementalRace && elementalRace.rhdProgression?.tiers?.length > 0) {
+  if (elementalRace && (elementalRace.rhdProgression?.tiers.length ?? 0) > 0) {
     return synthesizeElementalFromRaceTier(elementalRace, stepId);
   }
   throw new Error(`Elemental race "elemental_${elementId}" not found or lacks progression tiers.`);

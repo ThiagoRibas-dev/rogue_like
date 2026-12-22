@@ -371,6 +371,7 @@
 .ui-tabs__list {
   display: flex;
   align-items: center;
+  flex-shrink: 0;
   gap: var(--ui-space-1);
   border-bottom: 1px solid var(--ui-border-subtle);
   padding-bottom: var(--ui-space-1);

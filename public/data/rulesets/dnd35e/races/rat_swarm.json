@@ -93,7 +93,8 @@
             "initialEffectDescription": "Filth Fever (1d3 Dex and 1d3 Con damage after incubation)",
             "abilityDamageStat": "dex",
             "initialDamageDice": "1d3",
-            "secondaryDamageDice": "1d3"
+            "secondaryDamageDice": "1d3",
+            "durationRounds": 10
           },
           {
             "riderId": "distraction",

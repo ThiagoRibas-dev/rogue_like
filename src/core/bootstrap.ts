@@ -13,7 +13,12 @@ import { spawnItem } from './ecs/ecs_item_promoter.ts';
 import { spawnEntity } from './ecs/ecs_spawner.ts';
 import { loadCampaign } from './loader.ts';
 import { compilePhases } from '../systems/scheme_compiler.ts';
-import { spawnAreaPortalEntity } from '../systems/map/map_generation_spawner.ts';
+import {
+  computeReachableFloorKeys,
+  resolveSafePlacedCoords,
+  shouldAllowEntityOnOccupiedTile,
+  spawnAreaPortalEntity
+} from '../systems/map/map_generation_spawner.ts';
 import { initRNG } from './rng.ts';
 import { startRecording } from './replay.ts';
 import { clearChunkStoreScope, resolveDefaultChunkScopeKey } from './chunk_store.ts';
@@ -154,6 +159,9 @@ export async function startNewGame(
     ])
   };
 
+  const occupiedCoords = new Set<string>([`${spawnX},${spawnY},${spawnZ}`]);
+  const reachableFloorKeys = computeReachableFloorKeys(state, state.map, spawnX, spawnY, spawnZ);
+
   for (let i = 1; i < rooms.length; i++) {
     const room = rooms[i];
     if (!room) continue;
@@ -164,7 +172,13 @@ export async function startNewGame(
       const my = ROT.RNG.getUniformInt(room.top + 1, room.bottom - 1);
       const template =
         ROT.RNG.getWeightedValue(state.campaign.rules.spawning.spawnWeights as Record<string, number>) || 'orc';
-      [state] = spawnEntity(state, template, mx, my);
+      const placement = resolveSafePlacedCoords(state, state.map, occupiedCoords, mx, my, 0, {
+        contextLabel: `bootstrap monster "${template}" in "${initialAreaId}"`,
+        ...(spawnZ === 0 && reachableFloorKeys !== undefined ? { reachableKeys: reachableFloorKeys } : {})
+      });
+      if (placement !== null) {
+        [state] = spawnEntity(state, template, placement.x, placement.y, undefined, undefined, placement.z);
+      }
     }
 
     const numItems = ROT.RNG.getUniformInt(0, state.campaign.rules.spawning.maxItemsPerRoom);
@@ -173,7 +187,14 @@ export async function startNewGame(
       const iy = ROT.RNG.getUniformInt(room.top + 1, room.bottom - 1);
       const itemId =
         ROT.RNG.getWeightedValue(state.campaign.rules.spawning.lootTable as Record<string, number>) || 'health_potion';
-      [state] = spawnItem(state, itemId, ix, iy);
+      const placement = resolveSafePlacedCoords(state, state.map, occupiedCoords, ix, iy, 0, {
+        allowOccupiedTile: true,
+        contextLabel: `bootstrap item "${itemId}" in "${initialAreaId}"`,
+        ...(spawnZ === 0 && reachableFloorKeys !== undefined ? { reachableKeys: reachableFloorKeys } : {})
+      });
+      if (placement !== null) {
+        [state] = spawnItem(state, itemId, placement.x, placement.y, placement.z);
+      }
     }
   }
 
@@ -184,12 +205,32 @@ export async function startNewGame(
   if (placedEntities) {
     for (const ent of placedEntities) {
       const ez = ent.z ?? 0;
-      if (state.campaign.items[ent.templateId]) {
-        [state] = spawnItem(state, ent.templateId, ent.x, ent.y, ez);
-      } else if (state.campaign.entities[ent.templateId]) {
-        [state] = spawnEntity(state, ent.templateId, ent.x, ent.y, ent.dynamicTraits, ent.inventory, ez);
-      } else {
+      const isItemTemplate = state.campaign.items[ent.templateId] !== undefined;
+      const isEntityTemplate = state.campaign.entities[ent.templateId] !== undefined;
+      if (!isItemTemplate && !isEntityTemplate) {
         console.warn(`Placed entity template ${ent.templateId} not found in registries.`);
+        continue;
+      }
+      const placement = resolveSafePlacedCoords(state, state.map, occupiedCoords, ent.x, ent.y, ez, {
+        allowOccupiedTile: shouldAllowEntityOnOccupiedTile(state, ent.templateId),
+        contextLabel: `bootstrap placed "${ent.templateId}" in "${initialAreaId}"`,
+        ...(ez === spawnZ && reachableFloorKeys !== undefined ? { reachableKeys: reachableFloorKeys } : {})
+      });
+      if (placement === null) {
+        continue;
+      }
+      if (isItemTemplate) {
+        [state] = spawnItem(state, ent.templateId, placement.x, placement.y, placement.z);
+      } else {
+        [state] = spawnEntity(
+          state,
+          ent.templateId,
+          placement.x,
+          placement.y,
+          ent.dynamicTraits,
+          ent.inventory,
+          placement.z
+        );
       }
     }
   }

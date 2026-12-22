@@ -10,6 +10,10 @@
       "ppFee": 8,
       "focusCost": 1,
       "unconditionalManifest": true
+    },
+    "prerequisites": {
+      "type": "min_manifester_level",
+      "minManifesterLevel": 1
     }
   }
 }

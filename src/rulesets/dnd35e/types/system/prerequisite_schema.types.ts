@@ -143,6 +143,9 @@ export const PrerequisiteNodeSchema: z.ZodType<PrerequisiteNode> = z.lazy(() =>
       type: z.literal('min_scaling_pool'),
       poolId: z.string().min(1),
       minValue: z.number().int().nonnegative()
+    }),
+    z.object({
+      type: z.literal('is_psionic_creature')
     })
   ])
 );

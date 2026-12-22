@@ -17,6 +17,7 @@ import type { EntityId, GameState } from '../../../types/game-state.types.ts';
 import type { DisplacementContext } from '../../../types/ruleset.types.ts';
 import { matchesEntityTagCondition } from '../../../systems/reaction.system.ts';
 import { applyStatusEffect } from '../../../systems/status-effect.system.ts';
+import { evaluateAbilityCollapseState } from '../abilities.ts';
 import { DND35E_DEATH_HP_THRESHOLD } from '../combat/damage_vitality.ts';
 import { applyDnD35eHealingToActor } from '../combat/maneuver_healing.ts';
 import { evaluateActorFloorStepHazards } from '../combat/floor_hazard_resolver.ts';
@@ -71,6 +72,7 @@ import { getDnD35EntityData, setDnD35EntityData } from '../srd_registry.ts';
 import type { DnD35ConditionId } from '../types/dnd35e.types.ts';
 import { getDnD35SystemContent } from '../types/dnd35e_system.types.ts';
 import { evaluateDnD35eEntityDAG } from './dnd35e_dag_adapter.ts';
+import { syncDnD35eVitalityAfterHpChange } from './dnd35e_downed_state.ts';
 import { hydrateEntityRoundActionBudget } from './action_budget_hydration.ts';
 import {
   canDnD35eActorPerformIntent,
@@ -302,19 +304,35 @@ export function onDnD35eActorTurnStart(state: GameState, entityId: EntityId): Ga
   const adjustedBudget = hasSuppressAoo ? { ...freshBudget, aooRemaining: 0 } : freshBudget;
   const hasUntilTurnStartFf =
     statusComp?.activeEffects.some((e) => e.effectId === DND35E_MANEUVER_KEY.StatusFlatFootedUntilTurnStart) ?? false;
+  const remainingStatuses =
+    hasUntilTurnStartFf && statusComp
+      ? statusComp.activeEffects.filter((e) => e.effectId !== DND35E_MANEUVER_KEY.StatusFlatFootedUntilTurnStart)
+      : (statusComp?.activeEffects ?? []);
   if (hasUntilTurnStartFf && statusComp) {
-    const remainingStatuses = statusComp.activeEffects.filter(
-      (e) => e.effectId !== DND35E_MANEUVER_KEY.StatusFlatFootedUntilTurnStart
-    );
     if (remainingStatuses.length === 0) {
       nextState = removeComponent(nextState, entityId, ComponentType.StatusEffects);
     } else {
       nextState = addComponent(nextState, entityId, { ...statusComp, activeEffects: remainingStatuses });
     }
   }
-  const refreshedConditions = (dndData.conditions ?? []).filter(
-    (c) => c !== 'charging' && (!hasUntilTurnStartFf || c !== 'flat_footed')
-  );
+  const hasAbilityCollapseParalysis = evaluateAbilityCollapseState(dndData.abilityScores) === 'helpless_paralyzed';
+  const hasBackingActiveStatusForCondition = (condId: DnD35ConditionId): boolean =>
+    remainingStatuses.some(
+      (e) => (e.isPermanent === true || e.duration > 0) && (e.linkedConditionId === condId || e.effectId === condId)
+    );
+  const refreshedConditions = (dndData.conditions ?? []).filter((c) => {
+    if (c === 'charging') return false;
+    if (c === 'flat_footed') {
+      return hasBackingActiveStatusForCondition('flat_footed');
+    }
+    if (c === 'paralyzed') {
+      return hasAbilityCollapseParalysis || hasBackingActiveStatusForCondition('paralyzed');
+    }
+    if (c === 'sickened') {
+      return hasBackingActiveStatusForCondition('sickened');
+    }
+    return true;
+  });
 
   const currentTurn = nextState.globalTurn ?? 0;
   const hasLivingHostile = nextState.entities.some((otherId) => {
@@ -385,7 +403,18 @@ export function onDnD35eActorTurnStart(state: GameState, entityId: EntityId): Ga
 
   const turnStartFighter = getComponent(nextState, entityId, ComponentType.Fighter) as FighterComponent | undefined;
   const isDead = getComponent(nextState, entityId, ComponentType.Death) !== undefined;
-  if (turnStartFighter && !isDead) {
+  if (
+    turnStartFighter &&
+    !isDead &&
+    (turnStartFighter.hp < 0 ||
+      turnStartFighter.vitalityState === 'dying' ||
+      turnStartFighter.vitalityState === 'stable')
+  ) {
+    nextState = syncDnD35eVitalityAfterHpChange(nextState, entityId);
+  }
+  const reconciledTurnStartFighter = getComponent(nextState, entityId, ComponentType.Fighter) as
+    FighterComponent | undefined;
+  if (reconciledTurnStartFighter && !isDead) {
     const fastHealDag = evaluateDnD35eEntityDAG(nextState, entityId);
     if (fastHealDag) {
       const fastHealAmt = resolveTypedModifiersWithBreakdown(
@@ -399,8 +428,8 @@ export function onDnD35eActorTurnStart(state: GameState, entityId: EntityId): Ga
         fastHealDag.ruleOverrides?.some(
           (r) => r.ruleKey === DND35E_RULE_KEY.SuppressHpDeathThreshold && r.value === true
         ) ?? false;
-      if (fastHealAmt > 0 && (turnStartFighter.hp > minAliveHp || hasSuppressDeathThreshold)) {
-        const wasDyingOrUnstable = turnStartFighter.hp <= 0 || fastHealDag.dndData.isStable === false;
+      if (fastHealAmt > 0 && (reconciledTurnStartFighter.hp > minAliveHp || hasSuppressDeathThreshold)) {
+        const wasDyingOrUnstable = reconciledTurnStartFighter.hp <= 0 || fastHealDag.dndData.isStable === false;
         const healRes = applyDnD35eHealingToActor(nextState, entityId, fastHealAmt, {
           maxHpOverride: fastHealDag.dagResult.maxHp,
           sourceKind: 'fast_healing'

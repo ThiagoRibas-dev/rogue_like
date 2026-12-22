@@ -167,30 +167,90 @@ export async function validateAreas(campaign: Readonly<CampaignData>): Promise<V
               fixSuggestion: `Add '${char}' to the staticMap legend (for tiles) or entityLegend (for entities).`
             });
           }
-
-          // 3. Check if statically placed actors are standing on walls
-          const targetTileId = legend[char];
-          let isWall = false;
-          if (targetTileId) {
-            const tileDef = campaign.tiles[targetTileId];
-            if (!tileDef || !tileDef.walkable) {
-              isWall = true;
-            }
-          }
-
-          if (isWall) {
-            const hasPlacedEntity = area.placedEntities?.some((ent) => ent.x === x && ent.y === y);
-            if (hasPlacedEntity) {
-              errors.push({
-                severity: 'error',
-                path: `/areas/${areaId}/placedEntities`,
-                message: `Placed entity at (${x}, ${y}) stands on an unmapped or solid wall character '${char}'.`,
-                fixSuggestion: `Move the entity, or change the tile mapping of '${char}' to reference a walkable tile.`
-              });
-            }
-          }
         }
       }
+
+      // 3. Direct validation of all placedEntities against bounds, empty space, legend, and tile walkability
+      area.placedEntities?.forEach((ent, eIdx) => {
+        const ez = ent.z ?? 0;
+        const sliceLayout = ez === 0 ? layout : area.staticMap?.zLevels?.[String(ez)];
+        if (!sliceLayout) {
+          errors.push({
+            severity: 'error',
+            path: `/areas/${areaId}/placedEntities/${eIdx}`,
+            message: `Placed entity '${ent.templateId}' at (${ent.x}, ${ent.y}, z=${ez}) targets missing staticMap z-level '${ez}'.`,
+            fixSuggestion: `Add zLevels['${ez}'] to staticMap or change the entity's z coordinate.`
+          });
+          return;
+        }
+        const rowAtY = sliceLayout[ent.y];
+        const charAtCoord = rowAtY !== undefined ? rowAtY[ent.x] : undefined;
+        if (charAtCoord === undefined) {
+          errors.push({
+            severity: 'error',
+            path: `/areas/${areaId}/placedEntities/${eIdx}`,
+            message: `Placed entity '${ent.templateId}' at (${ent.x}, ${ent.y}, z=${ez}) is outside staticMap layout bounds.`,
+            fixSuggestion: `Move '${ent.templateId}' onto a walkable tile within the staticMap layout dimensions.`
+          });
+          return;
+        }
+        if (charAtCoord === ' ') {
+          errors.push({
+            severity: 'error',
+            path: `/areas/${areaId}/placedEntities/${eIdx}`,
+            message: `Placed entity '${ent.templateId}' at (${ent.x}, ${ent.y}, z=${ez}) stands on empty void space (' ').`,
+            fixSuggestion: `Move '${ent.templateId}' onto a mapped, walkable floor tile.`
+          });
+          return;
+        }
+        const mappedTileId = legend[charAtCoord];
+        const hasEntityFallbackFloor = entityLegend[charAtCoord] !== undefined;
+        if (mappedTileId === undefined && !hasEntityFallbackFloor) {
+          errors.push({
+            severity: 'error',
+            path: `/areas/${areaId}/placedEntities/${eIdx}`,
+            message: `Placed entity '${ent.templateId}' at (${ent.x}, ${ent.y}, z=${ez}) stands on unmapped character '${charAtCoord}'.`,
+            fixSuggestion: `Map '${charAtCoord}' to a walkable tile in staticMap.legend or move the entity.`
+          });
+          return;
+        }
+        if (mappedTileId !== undefined) {
+          const tileDef = campaign.tiles[mappedTileId];
+          if (!tileDef || tileDef.walkable !== true) {
+            errors.push({
+              severity: 'error',
+              path: `/areas/${areaId}/placedEntities/${eIdx}`,
+              message: `Placed entity '${ent.templateId}' at (${ent.x}, ${ent.y}, z=${ez}) stands on non-walkable tile '${mappedTileId}' ('${charAtCoord}').`,
+              fixSuggestion: `Move '${ent.templateId}' to a walkable floor tile, or update '${mappedTileId}' to be walkable.`
+            });
+          }
+        } else if (hasEntityFallbackFloor) {
+          const fallbackEntityId = entityLegend[charAtCoord]!;
+          const fallbackTpl = campaign.entities[fallbackEntityId];
+          const placedTpl = campaign.entities[ent.templateId];
+          const isFallbackSolidNonDoor =
+            fallbackTpl !== undefined &&
+            !fallbackTpl.isActor &&
+            fallbackTpl.tags?.includes('solid') === true &&
+            fallbackTpl.tags?.includes('door') !== true;
+          const fallbackTile = campaign.tiles['stone_floor'];
+          if (!fallbackTile || fallbackTile.walkable !== true) {
+            errors.push({
+              severity: 'error',
+              path: `/areas/${areaId}/placedEntities/${eIdx}`,
+              message: `Placed entity '${ent.templateId}' at (${ent.x}, ${ent.y}, z=${ez}) relies on unwalkable fallback tile 'stone_floor' for '${charAtCoord}'.`,
+              fixSuggestion: `Map '${charAtCoord}' explicitly to a walkable tile in staticMap.legend.`
+            });
+          } else if (isFallbackSolidNonDoor && placedTpl?.isActor === true) {
+            errors.push({
+              severity: 'error',
+              path: `/areas/${areaId}/placedEntities/${eIdx}`,
+              message: `Placed actor '${ent.templateId}' at (${ent.x}, ${ent.y}, z=${ez}) shares a tile with solid entity '${fallbackEntityId}' ('${charAtCoord}').`,
+              fixSuggestion: `Move '${ent.templateId}' onto an unobstructed walkable tile.`
+            });
+          }
+        }
+      });
 
       // 4. Check Portal Coordinates Walkability
       if (area.connections) {
@@ -205,8 +265,8 @@ export async function validateAreas(campaign: Readonly<CampaignData>): Promise<V
                 if (!tileDef || !tileDef.walkable) {
                   isWall = true;
                 }
-              } else if (charAtCoord === ' ') {
-                isWall = true; // Empty space is unwalkable
+              } else if (charAtCoord === ' ' || entityLegend[charAtCoord] === undefined) {
+                isWall = true; // Empty space or unmapped char is unwalkable
               }
 
               if (isWall) {

@@ -4,6 +4,26 @@ import type { PrerequisiteEvalContext, PrerequisiteNode, ProficiencyPrerequisite
 
 export type { PrerequisiteEvalContext, PrerequisiteNode, ProficiencyPrerequisiteScope };
 
+/**
+ * Canonical predicate determining whether an actor qualifies as a psionic creature
+ * (manifester level >= 1, positive power point pool, psi-like abilities, or psionic tags).
+ */
+export function isActorPsionicCreature(params: {
+  readonly manifesterLevel?: number | undefined;
+  readonly scalingPools?: Readonly<Record<string, number>> | undefined;
+  readonly psiLikeAbilityCount?: number | undefined;
+  readonly tags: ReadonlyArray<string>;
+}): boolean {
+  return (
+    (params.manifesterLevel ?? 0) >= 1 ||
+    (params.scalingPools?.['power_points'] ?? 0) >= 1 ||
+    (params.psiLikeAbilityCount ?? 0) > 0 ||
+    params.tags.includes('subtype:psionic') ||
+    params.tags.includes('trait:naturally_psionic') ||
+    params.tags.includes('psionic')
+  );
+}
+
 const FALLBACK_METAMAGIC_CRAFT_FEATS: ReadonlySet<string> = new Set([
   'empower_spell',
   'enlarge_spell',
@@ -210,5 +230,14 @@ export function evaluatePrerequisiteAST(node: PrerequisiteNode, context: Prerequ
       return (context.affiliations?.[node.affiliationId] ?? 0) >= node.minScore;
     case 'min_scaling_pool':
       return (context.scalingPools?.[node.poolId] ?? 0) >= node.minValue;
+    case 'is_psionic_creature':
+      return (
+        context.isPsionicCreature === true ||
+        isActorPsionicCreature({
+          manifesterLevel: context.manifesterLevel,
+          scalingPools: context.scalingPools,
+          tags: context.tags
+        })
+      );
   }
 }

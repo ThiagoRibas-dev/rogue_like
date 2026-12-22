@@ -3,10 +3,23 @@ import { EngineMode, type EntityId, type GameState, UIMode } from '../types/game
 import { IntentType } from '../types/intents/intent.enum.ts';
 import type { Intent } from '../types/intents/intent.union.ts';
 import { addComponent, getComponent, isPlayerEntity } from './ecs/ecs_core.ts';
-import { recordIntent } from './replay.ts';
+import { getIsPlayingReplay, recordIntent } from './replay.ts';
 import { recordAISample } from './performance.ts';
-import { addActor, lockEngine, removeActor, setTurnDuration, unlockEngine } from './scheduler.ts';
-import { enqueueIntent, dequeueIntent, hasPendingIntents, clearInputQueue } from './input_queue.ts';
+import {
+  addActor,
+  isTurnProcessingActive,
+  lockEngine,
+  removeActor,
+  setTurnDuration,
+  unlockEngine
+} from './scheduler.ts';
+import {
+  enqueueIntent,
+  dequeueIntent,
+  hasPendingIntents,
+  clearInputQueue,
+  isReplayQueueActive
+} from './input_queue.ts';
 import { markDirtyFromStateDiff } from './presentation_queue.ts';
 import { scheduleDebouncedSave, saveCheckpoint, checkpointGameOver } from './persistence_service.ts';
 import { DEFAULT_ACTOR_TURN_DURATION, RTWP_IDLE_WAIT_DURATION } from '../constants/scheduler.constants.ts';
@@ -128,15 +141,21 @@ export function queuePlayerIntent(intent: Intent): void {
   const state = getGameState();
   if (state.isGameOver) return;
 
-  recordIntent(intent);
-
   const isImmediate = 'isImmediate' in intent && intent.isImmediate;
 
   if (isImmediate) {
+    recordIntent(intent);
     const result = applyIntentWithCost(state, intent);
     updateState(result.state);
     return;
   }
+
+  const isReplay = getIsPlayingReplay() || isReplayQueueActive();
+  if (state.engineMode === EngineMode.TurnBased && !isReplay && isTurnProcessingActive()) {
+    return;
+  }
+
+  recordIntent(intent);
 
   if (state.engineMode === EngineMode.RTwP && !state.rtwpState.paused) {
     clearInputQueue();
@@ -262,6 +281,9 @@ export function processTurn(entityId: EntityId): void {
     intraTurnActionCount = 0;
     const settledState = concludeSkippedTurn(state, entityId);
     if (isPlayer) {
+      if (settledState.engineMode === EngineMode.TurnBased && !getIsPlayingReplay() && !isReplayQueueActive()) {
+        clearInputQueue();
+      }
       updateState(addMessage(settledState, `You are unable to act and skip your turn!`, MessageLogCategory.System));
       setTurnDuration(DEFAULT_ACTOR_TURN_DURATION);
       if (settledState.engineMode === EngineMode.TurnBased) unlockEngine();
@@ -285,6 +307,9 @@ export function processTurn(entityId: EntityId): void {
           if (result.energyCost > 0) {
             turnStartProcessedForActor = null;
             intraTurnActionCount = 0;
+            if (nextState.engineMode === EngineMode.TurnBased && !getIsPlayingReplay() && !isReplayQueueActive()) {
+              clearInputQueue();
+            }
             nextState = processHungerTick(nextState, entityId, result.energyCost);
             nextState = addActorRoundEnergyElapsed(nextState, entityId, result.energyCost);
             setTurnDuration(result.energyCost);

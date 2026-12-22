@@ -4,7 +4,7 @@ import {
   computeActorInitiatorLevel,
   countKnownManeuversByDiscipline
 } from '../combat/initiator.ts';
-import type { PrerequisiteEvalContext } from '../prerequisites.ts';
+import { isActorPsionicCreature, type PrerequisiteEvalContext } from '../prerequisites.ts';
 import { computeActorManifesterLevel } from '../magic/psionics_scaling.ts';
 import { evaluateRacialModifiers } from '../races.ts';
 import { aggregateProgressionChassis, collectClassFeaturesUpToLevel } from '../progression.ts';
@@ -157,6 +157,12 @@ export function buildPrerequisiteContextForActor(
       ...(sysContent?.feats ? { feats: sysContent.feats } : {})
     }),
     manifesterLevel: computeActorManifesterLevel(dndData, { classes: classRegistry }),
+    isPsionicCreature: isActorPsionicCreature({
+      manifesterLevel: computeActorManifesterLevel(dndData, { classes: classRegistry }),
+      scalingPools: dndData.scalingPools,
+      psiLikeAbilityCount: dndData.psiLikeAbilities?.length,
+      tags: activeTags
+    }),
     ...(dndData.affiliations !== undefined ? { affiliations: dndData.affiliations } : {}),
     knownManeuverCountByDiscipline: countKnownManeuversByDiscipline(dndData, sysContent?.maneuvers, sysContent?.feats),
     tacticalDeckPolicies: collectActorTacticalDeckPolicies(dndData.tracks, classRegistry),

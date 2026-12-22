@@ -109,7 +109,11 @@ export function hydrateEntityRoundActionBudget(state: GameState, entityId: Entit
         dndData.isStable,
         conIsNull,
         dag?.dagResult.deathHpThreshold,
-        { suppressDeathThreshold, hasDiehard }
+        {
+          suppressDeathThreshold,
+          hasDiehard,
+          consciousWhileStableNegativeHp: dndData.consciousWhileStableNegativeHp
+        }
       )
     : { status: 'healthy' as const };
 

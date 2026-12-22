@@ -228,6 +228,7 @@ export interface DnD35EntityData {
   readonly nonlethalDamage: number;
   readonly tempHp: number;
   readonly isStable: boolean;
+  readonly consciousWhileStableNegativeHp?: boolean | undefined;
   readonly conditions: ReadonlyArray<DnD35ConditionId>;
   readonly feats: ReadonlyArray<string>;
   readonly skillRanks: Readonly<Record<string, number>>;

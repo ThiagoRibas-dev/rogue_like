@@ -265,6 +265,7 @@ export function evaluateVitalityStatus(
   options?: {
     readonly suppressDeathThreshold?: boolean | undefined;
     readonly hasDiehard?: boolean | undefined;
+    readonly consciousWhileStableNegativeHp?: boolean | undefined;
   }
 ): {
   readonly status: VitalityStatus;
@@ -273,6 +274,7 @@ export function evaluateVitalityStatus(
 } {
   const suppressDeath = options?.suppressDeathThreshold === true;
   const hasDiehard = options?.hasDiehard === true;
+  const isConsciousWhileStable = options?.consciousWhileStableNegativeHp === true;
 
   if (conIsNull) {
     if (currentHp <= 0 && suppressDeath) {
@@ -300,7 +302,7 @@ export function evaluateVitalityStatus(
     return { status: 'dead', isUnconscious: true, triggersMassiveDamageCheck: false };
   }
   if (currentHp < 0) {
-    if (hasDiehard) {
+    if (hasDiehard || (isStable && isConsciousWhileStable)) {
       return { status: 'disabled', isUnconscious: false, triggersMassiveDamageCheck: false };
     }
     return {

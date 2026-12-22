@@ -9,10 +9,17 @@
     "poolActionCostOverrides": [
       {
         "id": "psionic_meditation_move_focus",
-        "targetPoolTagsAny": ["psionic"],
-        "targetPoolActionKindsAny": ["gain_psionic_focus"],
+        "targetPoolTagsAny": [
+          "psionic"
+        ],
+        "targetPoolActionKindsAny": [
+          "gain_psionic_focus"
+        ],
         "overrideActionCost": "move"
       }
-    ]
+    ],
+    "prerequisites": {
+      "type": "is_psionic_creature"
+    }
   }
 }

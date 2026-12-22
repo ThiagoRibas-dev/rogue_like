@@ -13,6 +13,9 @@
         "value": true,
         "priority": 10
       }
-    ]
+    ],
+    "prerequisites": {
+      "type": "is_psionic_creature"
+    }
   }
 }

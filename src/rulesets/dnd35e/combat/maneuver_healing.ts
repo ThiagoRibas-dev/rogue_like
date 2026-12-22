@@ -19,6 +19,7 @@ import {
 import type { EntityId, GameState } from '../../../types/game-state.types.ts';
 import { isHostile } from '../../../utils/faction.ts';
 import { evaluateDnD35eEntityDAG } from '../cartridge/dnd35e_dag_adapter.ts';
+import { syncDnD35eVitalityAfterHpChange } from '../cartridge/dnd35e_downed_state.ts';
 import { DND35E_MANEUVER_KEY, DND35E_RULE_KEY } from '../constants/protocol_keys.constants.ts';
 import { measureDnD35Distance3DFt } from '../spatial/grid_geometry.ts';
 import { getDnD35EntityData, setDnD35EntityData } from '../srd_registry.ts';
@@ -125,6 +126,10 @@ export function applyDnD35eHealingToActor(
       ...postSplitDnd,
       nonlethalDamage: postSplitDnd.nonlethalDamage - reducedNonlethal
     });
+  }
+
+  if (splitRes.hpRestored > 0 || postSplitDnd.nonlethalDamage > 0) {
+    nextState = syncDnD35eVitalityAfterHpChange(nextState, targetId);
   }
 
   if (splitRes.hpRestored > 0) {

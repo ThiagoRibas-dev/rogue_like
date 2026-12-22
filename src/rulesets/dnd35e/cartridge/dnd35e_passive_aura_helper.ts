@@ -36,13 +36,58 @@ function isAbilityId(value: unknown): value is AbilityId {
   return typeof value === 'string' && VALID_ABILITY_IDS.has(value);
 }
 
+type ResolvedSourcePassiveAura = { readonly kindPrefix: string; readonly aura: DnD35PassiveAura };
+
+interface CachedSourcePassiveAuras {
+  readonly equippedItemRefs: ReadonlyArray<ItemComponent | undefined>;
+  readonly auras: ReadonlyArray<ResolvedSourcePassiveAura>;
+}
+
+const sourcePassiveAurasByCampaignCache = new WeakMap<object, WeakMap<object, CachedSourcePassiveAuras>>();
+
+function collectEquippedItemRefs(
+  state: GameState,
+  equipment: EquipmentComponent | undefined
+): ReadonlyArray<ItemComponent | undefined> {
+  if (!equipment) return [];
+  const refs: Array<ItemComponent | undefined> = [];
+  for (const slot of equipment.slots) {
+    if (slot.equippedItem === null || slot.suppressed === true || slot.lockedByOverlayId !== undefined) continue;
+    refs.push(getComponent(state, slot.equippedItem, ComponentType.Item) as ItemComponent | undefined);
+  }
+  return refs;
+}
+
+function areItemRefsEqual(
+  a: ReadonlyArray<ItemComponent | undefined>,
+  b: ReadonlyArray<ItemComponent | undefined>
+): boolean {
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i++) {
+    if (a[i] !== b[i]) return false;
+  }
+  return true;
+}
+
 function collectSourcePassiveAuras(
   state: GameState,
   sourceId: EntityId,
   sourceDnd: DnD35EntityData,
   sysContent: DnD35SystemContent
-): ReadonlyArray<{ readonly kindPrefix: string; readonly aura: DnD35PassiveAura }> {
-  const results: Array<{ readonly kindPrefix: string; readonly aura: DnD35PassiveAura }> = [];
+): ReadonlyArray<ResolvedSourcePassiveAura> {
+  const entityCompRecord = state.components.get(sourceId);
+  const equipment = getComponent(state, sourceId, ComponentType.Equipment) as EquipmentComponent | undefined;
+  const equippedItemRefs = collectEquippedItemRefs(state, equipment);
+
+  let perEntityCache = sourcePassiveAurasByCampaignCache.get(state.campaign);
+  if (entityCompRecord !== undefined && perEntityCache !== undefined) {
+    const hit = perEntityCache.get(entityCompRecord);
+    if (hit !== undefined && areItemRefsEqual(hit.equippedItemRefs, equippedItemRefs)) {
+      return hit.auras;
+    }
+  }
+
+  const results: Array<ResolvedSourcePassiveAura> = [];
   const suppressed = sourceDnd.suppressedBundleIds ?? [];
 
   for (const track of sourceDnd.tracks) {
@@ -71,7 +116,6 @@ function collectSourcePassiveAuras(
     }
   }
 
-  const equipment = getComponent(state, sourceId, ComponentType.Equipment) as EquipmentComponent | undefined;
   if (equipment) {
     const mergedItems = getDnD35ItemsRegistry(state.campaign);
     for (const slot of equipment.slots) {
@@ -86,6 +130,14 @@ function collectSourcePassiveAuras(
         results.push({ kindPrefix: 'aura:item', aura: itemAura });
       }
     }
+  }
+
+  if (entityCompRecord !== undefined) {
+    if (perEntityCache === undefined) {
+      perEntityCache = new WeakMap<object, CachedSourcePassiveAuras>();
+      sourcePassiveAurasByCampaignCache.set(state.campaign, perEntityCache);
+    }
+    perEntityCache.set(entityCompRecord, { equippedItemRefs, auras: results });
   }
 
   return results;

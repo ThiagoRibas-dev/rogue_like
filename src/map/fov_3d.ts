@@ -105,6 +105,7 @@ export function computeFOV3D(state: Readonly<GameState>, px: number, py: number,
   const fovRadius = radius ?? state.campaign.rules.map.fovRadius;
 
   const fov2D = new ROT.FOV.PreciseShadowcasting((x: number, y: number): boolean => {
+    if (x === px && y === py) return true;
     return isCellTransparent3D(state, x, y, pz);
   });
 

@@ -190,7 +190,8 @@ export const OnHitRiderDescriptorSchema = z.object({
   addSourceCharismaToPrimaryDamage: z.boolean().default(false),
   flatPrimaryBonusDamage: z.number().int().nonnegative().default(0),
   appliedConditionId: DnD35ConditionIdSchema.optional(),
-  durationRounds: z.number().int().positive().optional()
+  durationRounds: z.number().int().positive().optional(),
+  durationDice: z.string().optional()
 });
 /** Inferred type for on-hit rider descriptors. */
 export type OnHitRiderDescriptor = z.infer<typeof OnHitRiderDescriptorSchema>;

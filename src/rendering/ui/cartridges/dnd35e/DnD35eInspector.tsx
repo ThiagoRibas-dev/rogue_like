@@ -264,6 +264,8 @@ export function formatPrerequisiteLeafLabel(node: PrerequisiteNode, ctx: Prerequ
       return `${node.affiliationId.replace(/_/g, ' ')} Affiliation ${node.minScore}+`;
     case 'min_scaling_pool':
       return `${node.poolId.replace(/_/g, ' ')} ${node.minValue}+`;
+    case 'is_psionic_creature':
+      return 'Psionic Creature (Power Point Reserve or Psionic Subtype)';
     case 'not':
       return `Not (${formatPrerequisiteLeafLabel(node.child, ctx)})`;
     case 'and':

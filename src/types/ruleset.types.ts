@@ -1185,6 +1185,13 @@ export interface RulesetContract {
   };
 
   /**
+   * Optional hook returning active cartridge-specific condition flag IDs (e.g. `'paralyzed'`,
+   * `'unconscious'`, `'dying'`) so Tier 1 `resolveActorConditionSemantics()` enforces movement,
+   * action, and turn-skip semantics uniformly without importing cartridge internals.
+   */
+  getActorConditionFlagIds?(state: Readonly<GameState>, entityId: EntityId): ReadonlyArray<string>;
+
+  /**
    * Optional hook returning an actor's current carried weight and maximum carry weight limit in pounds (`M219`).
    */
   resolveActorCarryWeightLimitLbs?(

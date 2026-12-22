@@ -6,8 +6,16 @@
     "description": "Your Steal Spell ability also allows you to sacrifice 1d6 Sneak Attack damage to siphon a known psionic power and Power Points from a manifester (Complete Psionic p. 57).",
     "featCategory": "psionic",
     "prerequisites": {
-      "type": "has_tag",
-      "tag": "special_attack:sneak_attack"
+      "type": "and",
+      "children": [
+        {
+          "type": "is_psionic_creature"
+        },
+        {
+          "type": "has_tag",
+          "tag": "special_attack:sneak_attack"
+        }
+      ]
     },
     "stealArcanaDomains": [
       "power"

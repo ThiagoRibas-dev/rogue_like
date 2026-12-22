@@ -38,6 +38,7 @@ import type { DnD35ResolvedStrikeProfile } from './attack_routine.ts';
 import { resolveCleaveFollowupEligibility } from './cleave_whirlwind.ts';
 import { mitigateIncomingDamage, resolveEffectiveDamageReduction, resolveSavingThrow } from './damage_vitality.ts';
 import { resolveEffectiveEnergyResistance } from './invariant_scaling.ts';
+import { evaluateDiceExpression } from '../math/dice.ts';
 import {
   applyConditionWithEscalation,
   resolveSpecialAbilitySaveDc,
@@ -46,6 +47,9 @@ import {
 
 /** Standard untyped Charge attack roll bonus (`+2`, PHB p. 154). */
 export const CHARGE_ATTACK_BONUS = 2;
+
+/** Safe fallback duration (in rounds) when a malformed on-hit rider omits both `durationDice` and `durationRounds`. */
+const DEFAULT_RIDER_CONDITION_DURATION_ROUNDS = 1;
 
 /** Context resolved during Phase 1 (`PreAttackPhase`) of a strike exchange. */
 export interface PreAttackContext {
@@ -295,6 +299,7 @@ export function resolveOnDropCleaveFollowup(
  */
 export function resolveNaturalWeaponOnHitRiders(params: {
   readonly state: GameState;
+  readonly attackerId?: EntityId | undefined;
   readonly defenderId: EntityId;
   readonly onHitRiders: ReadonlyArray<OnHitRiderDescriptor>;
   readonly rawPhysicalDamage: number;
@@ -391,26 +396,34 @@ export function resolveNaturalWeaponOnHitRiders(params: {
     ) {
       const nextCondition: DnD35ConditionId =
         rider.appliedConditionId ?? (rider.type === 'paralysis' ? 'paralyzed' : 'sickened');
+      const resolvedDurationRounds =
+        rider.durationDice !== undefined
+          ? Math.max(1, evaluateDiceExpression(rider.durationDice).total)
+          : Math.max(1, rider.durationRounds ?? DEFAULT_RIDER_CONDITION_DURATION_ROUNDS);
+      const attackerName =
+        params.attackerId !== undefined
+          ? resolveEntityDisplayName(runningState, params.attackerId, 'Creature')
+          : 'Creature';
       runningState = setDnD35EntityData(runningState, params.defenderId, {
         ...curDefData,
         conditions: applyConditionWithEscalation(curDefData.conditions, nextCondition)
       });
-      if (rider.durationRounds !== undefined) {
-        runningState = applyStatusEffect(
-          runningState,
-          params.defenderId,
-          `on_hit_rider:${rider.riderId}:${nextCondition}`,
-          rider.durationRounds,
-          undefined,
-          undefined,
-          {
-            displayName: rider.initialEffectDescription,
-            linkedConditionId: nextCondition,
-            replaceExisting: true,
-            polarity: 'debuff'
-          }
-        );
-      }
+      runningState = applyStatusEffect(
+        runningState,
+        params.defenderId,
+        `on_hit_rider:${rider.riderId}:${nextCondition}`,
+        resolvedDurationRounds,
+        undefined,
+        undefined,
+        {
+          displayName: rider.initialEffectDescription,
+          summary: `Source: ${attackerName} (${rider.initialEffectDescription})`,
+          linkedConditionId: nextCondition,
+          replaceExisting: true,
+          polarity: 'debuff',
+          isPermanent: false
+        }
+      );
     }
   }
 

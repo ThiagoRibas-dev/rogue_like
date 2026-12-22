@@ -494,15 +494,11 @@
 
 .ui-dnd-wizard-stage {
   display: grid;
-  grid-template-columns: minmax(280px, max-content) minmax(0, 1fr);
+  grid-template-columns: minmax(340px, 1.1fr) minmax(300px, 0.9fr);
   gap: var(--ui-space-3);
   min-height: 0;
   flex: 1 1 auto;
   overflow: hidden;
-}
-
-.ui-dnd-wizard-stage > .ui-dnd-wizard-pane:first-child {
-  max-width: 420px;
 }
 
 @media (max-width: 900px) {
@@ -513,10 +509,6 @@
 
   .ui-dnd-wizard-stage > .ui-dnd-wizard-pane {
     overflow-y: visible;
-  }
-
-  .ui-dnd-wizard-stage > .ui-dnd-wizard-pane:first-child {
-    max-width: none;
   }
 }
 
@@ -546,6 +538,7 @@
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
+  flex-shrink: 0;
   gap: var(--ui-space-2);
   padding: 6px 8px;
   background: var(--ui-bg-elevated);
@@ -558,6 +551,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-wrap: wrap;
   gap: var(--ui-space-2);
   width: 100%;
   padding: 7px 9px;
@@ -597,15 +591,27 @@
   display: flex;
   flex-direction: column;
   gap: 2px;
-  min-width: 0;
-  flex: 1;
+  min-width: 160px;
+  flex: 1 1 180px;
 }
 
 .ui-dnd-list-row__actions {
   display: flex;
   align-items: center;
-  gap: 4px;
+  flex-wrap: wrap;
+  gap: 6px;
   flex-shrink: 0;
+  max-width: 100%;
+}
+
+.ui-dnd-list-row__actions .ui-select {
+  width: auto;
+  min-width: 120px;
+  max-width: 210px;
+  min-height: calc(var(--ui-control-h) * 0.85);
+  padding-top: 2px;
+  padding-bottom: 2px;
+  font-size: var(--ui-text-xs);
 }
 
 .ui-dnd-banner {

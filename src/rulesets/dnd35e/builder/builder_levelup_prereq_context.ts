@@ -4,7 +4,7 @@ import {
   computeActorInitiatorLevel,
   countKnownManeuversByDiscipline
 } from '../combat/initiator.ts';
-import type { PrerequisiteEvalContext } from '../prerequisites.ts';
+import { isActorPsionicCreature, type PrerequisiteEvalContext } from '../prerequisites.ts';
 import { computeActorManifesterLevel } from '../magic/psionics_scaling.ts';
 import {
   aggregateProgressionChassis,
@@ -260,6 +260,12 @@ export function buildPostLevelUpPrerequisiteContext(
     ...(dndData.arcaneSchool !== undefined ? { arcaneSchool: dndData.arcaneSchool } : {}),
     initiatorLevel: computeActorInitiatorLevel({ tracks: simulatedTracks, feats: deduplicatedFeats }, sysContent),
     manifesterLevel: computeActorManifesterLevel(simulatedDndForTags, sysContent),
+    isPsionicCreature: isActorPsionicCreature({
+      manifesterLevel: computeActorManifesterLevel(simulatedDndForTags, sysContent),
+      scalingPools: dndData.scalingPools,
+      psiLikeAbilityCount: dndData.psiLikeAbilities?.length,
+      tags: activeTags
+    }),
     ...(dndData.affiliations !== undefined ? { affiliations: dndData.affiliations } : {}),
     knownManeuverCountByDiscipline: countKnownManeuversByDiscipline(
       {

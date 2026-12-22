@@ -1,4 +1,4 @@
-import { addComponent, getComponent, isPlayerEntity, removeComponent } from '../../../core/ecs/ecs_core.ts';
+import { addComponent, getComponent, removeComponent } from '../../../core/ecs/ecs_core.ts';
 import { addFloatingText } from '../../../systems/damage.system.ts';
 import { CONSOLE_DAMAGE_TAG } from '../../../constants/protocol_keys.constants.ts';
 import { absorbDamageIntoDelayedBuffer } from '../../../systems/delayed_damage.system.ts';
@@ -40,6 +40,11 @@ import {
   setDnD35EntityData
 } from '../srd_registry.ts';
 import { evaluateDnD35eEntityDAG } from './dnd35e_dag_adapter.ts';
+import {
+  resolveDnD35eNegativeHpProfile,
+  shouldActorUseNegativeHpBuffer,
+  syncDnD35eVitalityAfterHpChange
+} from './dnd35e_downed_state.ts';
 
 const TEMP_HP_ABSORB_TEXT_COLOR = '#38bdf8';
 
@@ -231,36 +236,29 @@ export function processDnD35eDamage(
       }).state;
     }
 
-    const isPlayer = isPlayerEntity(nextState, entityId);
-    const conIsNull = defenderData.abilityScores.con.base === null;
     const postDag = evaluateDnD35eEntityDAG(nextState, entityId) ?? defenderDag;
-    const suppressDeathThreshold =
-      postDag?.ruleOverrides?.some((r) => r.ruleKey === DND35E_RULE_KEY.SuppressHpDeathThreshold && r.value === true) ??
-      false;
-    const hasDiehard =
-      postDag?.ruleOverrides?.some((r) => r.ruleKey === DND35E_RULE_KEY.ActWhileNegativeHp && r.value === true) ??
-      false;
-    const autoStabilize =
-      postDag?.ruleOverrides?.some((r) => r.ruleKey === DND35E_RULE_KEY.AutoStabilizeNegativeHp && r.value === true) ??
-      false;
+    const negHpProfile = resolveDnD35eNegativeHpProfile(nextState, entityId);
+    const suppressDeathThreshold = negHpProfile.suppressDeathThreshold;
+    const hasDiehard = negHpProfile.actWhileNegativeHp;
+    const autoStabilize = negHpProfile.autoStabilizeNegativeHp;
+    const usesNegativeBuffer = shouldActorUseNegativeHpBuffer(negHpProfile);
 
-    let effectiveIsStable = defenderData.isStable;
-    if (newHp < 0 && !effectiveIsStable && autoStabilize) {
-      const latestDnd = getDnD35EntityData(nextState, entityId);
-      nextState = setDnD35EntityData(nextState, entityId, { ...latestDnd, isStable: true });
-      effectiveIsStable = true;
-    }
-
+    const effectiveIsStable = newHp >= 0 ? true : hpDamage > 0 ? autoStabilize : defenderData.isStable || autoStabilize;
     const vitality = evaluateVitalityStatus(
       newHp,
       defenderData.nonlethalDamage,
       effectiveIsStable,
-      conIsNull,
-      postDag?.dagResult.deathHpThreshold,
-      { suppressDeathThreshold, hasDiehard }
+      negHpProfile.conIsNull,
+      negHpProfile.deathHpThreshold,
+      {
+        suppressDeathThreshold,
+        hasDiehard,
+        consciousWhileStableNegativeHp: hpDamage > 0 ? false : negHpProfile.consciousWhileStableNegativeHp
+      }
     );
 
-    const isLethalOutcome = vitality.status === 'dead' || (!isPlayer && newHp <= 0 && !suppressDeathThreshold);
+    const isLethalOutcome =
+      vitality.status === 'dead' || (!usesNegativeBuffer && newHp <= 0 && !suppressDeathThreshold);
     const mayAttemptDefensiveRoll =
       newHp <= 0 &&
       totalDamage > 0 &&
@@ -293,6 +291,11 @@ export function processDnD35eDamage(
         nextState = triggerRitualPartnerDeathReactions(nextState, entityId);
       }
     }
+
+    nextState = syncDnD35eVitalityAfterHpChange(nextState, entityId, {
+      tookLethalDamage: hpDamage > 0,
+      ...(lastAttackerId !== undefined ? { killerId: lastAttackerId } : {})
+    });
     if (newHp < 0 || vitality.status === 'stable' || vitality.status === 'dead') {
       nextState = clearPsionicFocusOnZeroPpOrSleep(nextState, entityId, 'unconscious');
     }

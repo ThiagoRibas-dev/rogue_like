@@ -4,7 +4,10 @@
 
 import type { JSX } from 'preact';
 import { useState } from 'preact/hooks';
-import { collectActorProficiencies } from '../../../../rulesets/dnd35e/builder/builder_prereq_proficiencies.ts';
+import {
+  collectActorProficiencies,
+  isActorProficientWithItem
+} from '../../../../rulesets/dnd35e/builder/builder_prereq_proficiencies.ts';
 import {
   type CharacterCreationDraft,
   COMMON_ADVENTURER_GEAR_ITEMS,
@@ -88,28 +91,11 @@ function defaultEquipSlotForItem(item: ItemDefinition): StartingEquipSlot | unde
 
 function resolveItemProficiencyBadge(
   item: ItemDefinition,
+  itemsRegistry: Readonly<Record<string, ItemDefinition>>,
   profs: ReturnType<typeof collectActorProficiencies> | undefined
 ): { readonly label: string; readonly proficient: boolean } | undefined {
   if (!profs || (item.category !== 'weapon' && item.category !== 'armor')) return undefined;
-  const tags = item.tags ?? [];
-  if (item.category === 'weapon') {
-    const isProf =
-      profs.proficientWeaponIds.includes(item.id) ||
-      (tags.includes('simple') && profs.proficientWeaponCategories.includes('simple')) ||
-      (tags.includes('martial') && profs.proficientWeaponCategories.includes('martial')) ||
-      (tags.includes('exotic') && profs.proficientWeaponCategories.includes('exotic'));
-    return { label: isProf ? '✓ Prof' : '⚠ Non-Prof', proficient: isProf };
-  }
-  const armorStats = item.armorStats as { category?: string } | undefined;
-  const armorCat = armorStats?.category;
-  const isProf =
-    armorCat === 'shield'
-      ? profs.proficientShieldCategories.includes('shield')
-      : armorCat === 'tower_shield' || tags.includes('tower_shield')
-        ? profs.proficientShieldCategories.includes('tower')
-        : armorCat === 'light' || armorCat === 'medium' || armorCat === 'heavy'
-          ? profs.proficientArmorCategories.includes(armorCat)
-          : true;
+  const isProf = isActorProficientWithItem(item, itemsRegistry, profs);
   return { label: isProf ? '✓ Prof' : '⚠ Non-Prof', proficient: isProf };
 }
 
@@ -208,7 +194,7 @@ export function CharBuilderGearShop({
         <div className="ui-dnd-card-list">
           {catalog.map((item) => {
             const costCp = resolveItemBaseValueInBaseUnits(item, currencyCfg);
-            const profBadge = resolveItemProficiencyBadge(item, profs);
+            const profBadge = resolveItemProficiencyBadge(item, itemsRegistry, profs);
             return (
               <div key={item.id} className="ui-dnd-card">
                 <div className="ui-dnd-card__row">

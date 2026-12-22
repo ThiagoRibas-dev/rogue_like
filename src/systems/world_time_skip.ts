@@ -46,6 +46,7 @@ import { processRivalries } from './rivalry.system.ts';
 import { processSchemeTurn } from './scheme.system.ts';
 import { advanceAIAlertnessDecayByTurns } from './sound.system.ts';
 import { advanceActorStatusEffectsByTurns, hasPerTurnStatusActivity } from './status-effect.system.ts';
+import { resolveActorConditionSemantics } from './status/status_condition_semantics.ts';
 import { applyElapsedWorldHours, getEffectiveWorldClockConfig, resolveAreaRestPressure } from './world_clock.system.ts';
 import { processWorldEvents } from './world_events.system.ts';
 import { flushMacroWorldSyncForBulkTurns } from './macro/macro_world_sync.ts';
@@ -56,6 +57,24 @@ export interface BulkTimeAdvanceResult {
   readonly turnsAdvanced: number;
   readonly summaryEvents: ReadonlyArray<string>;
   readonly interruptedReason?: string | undefined;
+}
+
+/**
+ * Canonical Tier 1 predicate evaluating whether `actorId` has truly collapsed, is dying,
+ * or is dead (respecting conscious negative-HP states such as 0 HP Disabled, Diehard, or
+ * extended conscious negative-HP overrides).
+ */
+export function isActorCollapsedOrDead(state: Readonly<GameState>, actorId: EntityId): boolean {
+  if (state.isGameOver) return true;
+  if (getComponent(state, actorId, ComponentType.Death) !== undefined) return true;
+  const fighter = getComponent(state, actorId, ComponentType.Fighter) as FighterComponent | undefined;
+  if (!fighter) return false;
+  if (fighter.vitalityState === 'dead' || fighter.vitalityState === 'dying') return true;
+  if (fighter.hp <= 0) {
+    // Conscious stable actors (0 HP disabled, Diehard, woken conscious-disabled) do not skip turns.
+    return resolveActorConditionSemantics(state, actorId).skipsTurn;
+  }
+  return false;
 }
 
 /** Result returned by domain-shared local actor/world elapsed-time advancement. */
@@ -365,9 +384,7 @@ export function advanceWorldTimeBulk(
     advanced += step;
 
     const playerDeadReason =
-      playerId !== undefined &&
-      (nextState.isGameOver ||
-        ((getComponent(nextState, playerId, ComponentType.Fighter) as FighterComponent | undefined)?.hp ?? 1) <= 0)
+      playerId !== undefined && isActorCollapsedOrDead(nextState, playerId)
         ? 'You collapsed or died during the time skip!'
         : undefined;
     const reason = shouldInterrupt?.(nextState) ?? playerDeadReason;
@@ -444,9 +461,7 @@ export async function advanceWorldTimeBulkAsync(
       completed += step;
 
       const playerDeadReason =
-        playerId !== undefined &&
-        (nextState.isGameOver ||
-          ((getComponent(nextState, playerId, ComponentType.Fighter) as FighterComponent | undefined)?.hp ?? 1) <= 0)
+        playerId !== undefined && isActorCollapsedOrDead(nextState, playerId)
           ? 'You collapsed or died during the time skip!'
           : undefined;
       const reason = shouldInterrupt?.(nextState) ?? playerDeadReason;

@@ -11,6 +11,9 @@
       "focusCost": 1,
       "bonusDamageDice": "2d6",
       "damageType": "untyped"
+    },
+    "prerequisites": {
+      "type": "is_psionic_creature"
     }
   }
 }

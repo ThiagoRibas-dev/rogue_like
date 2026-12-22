@@ -128,6 +128,7 @@ export function validatePrerequisiteNodeReferences(
     case 'min_spell_resistance':
     case 'min_affiliation':
     case 'min_scaling_pool':
+    case 'is_psionic_creature':
       return;
     default:
       return assertNever(node);

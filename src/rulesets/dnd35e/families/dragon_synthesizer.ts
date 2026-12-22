@@ -19,7 +19,7 @@ import type {
  * @returns Synthesized `DnD35Archetype`.
  */
 export function synthesizeDragonFromRaceTier(dragonRace: DnD35RaceDefinition, ageCategoryId: string): DnD35Archetype {
-  const tier = dragonRace.rhdProgression.tiers.find((t) => t.tierId === ageCategoryId);
+  const tier = dragonRace.rhdProgression?.tiers.find((t) => t.tierId === ageCategoryId);
   if (!tier) {
     throw new Error(`Unknown dragon age category "${ageCategoryId}" on race "${dragonRace.id}".`);
   }
@@ -177,7 +177,7 @@ export function synthesizeTrueDragonArchetype(
     (asRecord[`dragon_${varietyId}`] !== undefined ? (asRecord as Record<string, DnD35RaceDefinition>) : undefined);
 
   const dragonRace = racesMap?.[`dragon_${varietyId}`];
-  if (dragonRace && dragonRace.rhdProgression?.tiers?.length > 0) {
+  if (dragonRace && (dragonRace.rhdProgression?.tiers.length ?? 0) > 0) {
     return synthesizeDragonFromRaceTier(dragonRace, ageCategoryId);
   }
   throw new Error(`Dragon race "dragon_${varietyId}" not found or lacks progression tiers.`);

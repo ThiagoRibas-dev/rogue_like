@@ -5,6 +5,7 @@ import {
 import { addComponent, getComponent } from '../../core/ecs/ecs_core.ts';
 import { resolveEntityDisplayName } from '../../core/ecs/ecs_display.ts';
 import { addMessage, MessageLogCategory } from '../../systems/message.system.ts';
+import { applyStatusEffect } from '../../systems/status/status_apply.ts';
 import { ComponentType, type FighterComponent } from '../../types/components.types.ts';
 import type { EntityId, GameState } from '../../types/game-state.types.ts';
 import type {
@@ -28,6 +29,10 @@ import {
   projectDnD35eActorSemanticTags
 } from './cartridge/dnd35e_dag_adapter.ts';
 import {
+  evaluateDnD35eActorDownedState,
+  evaluateDnD35eActorStabilizationTick
+} from './cartridge/dnd35e_downed_state.ts';
+import {
   getDnD35eDebugActorDiagnostics,
   restoreDnD35eActorResourcesForDebug
 } from './cartridge/dnd35e_debug_diagnostics.ts';
@@ -49,6 +54,7 @@ import {
 import { measureDnD35Distance3DFt } from './spatial/grid_geometry.ts';
 import { DND35E_DEFAULT_CURRENCY_CONFIG } from './currency.ts';
 import { DND35E_DEFAULT_WORLD_CLOCK_CONFIG } from './world_clock.ts';
+import { DND35E_MANEUVER_KEY } from './constants/protocol_keys.constants.ts';
 import { checkDnD35eRuleset } from './dnd35e_validator.ts';
 import { resolveDnD35eItemHandRequirement } from './equipment_physics.ts';
 import { DND35E_BASE_AC, resolveTypedModifiers, resolveTypedModifiersWithBreakdown } from './modifiers.ts';
@@ -394,6 +400,22 @@ export const dnd35eRulesetContract: RulesetContract = {
         conditions: nextConds,
         ...(nextBudget !== undefined ? { actionBudget: nextBudget } : {})
       });
+      nextState = applyStatusEffect(
+        nextState,
+        entityId,
+        DND35E_MANEUVER_KEY.StatusFlatFootedUntilTurnStart,
+        1,
+        undefined,
+        undefined,
+        {
+          displayName: 'Flat-Footed (Surprised)',
+          summary: 'Caught flat-footed until the start of your first turn.',
+          linkedConditionId: 'flat_footed',
+          replaceExisting: true,
+          polarity: 'debuff',
+          isPermanent: false
+        }
+      );
     }
     return nextState;
   },
@@ -573,6 +595,11 @@ export const dnd35eRulesetContract: RulesetContract = {
       negateBleed,
       sourcePaths
     };
+  },
+  evaluateActorDownedState: evaluateDnD35eActorDownedState,
+  evaluateActorStabilizationTick: evaluateDnD35eActorStabilizationTick,
+  getActorConditionFlagIds(state, entityId) {
+    return getDnD35EntityData(state as GameState, entityId).conditions ?? [];
   },
   resolveActorCarryWeightLimitLbs(state, entityId) {
     const dndData = getDnD35EntityData(state as GameState, entityId);

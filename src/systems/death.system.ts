@@ -600,7 +600,7 @@ export function processDyingAndStabilizationTick(state: GameState, entityId: Ent
   }
 
   const fighter = getComponent(state, entityId, ComponentType.Fighter) as FighterComponent | undefined;
-  if (!fighter || fighter.vitalityState !== 'dying') {
+  if (!fighter || (fighter.vitalityState !== 'dying' && fighter.vitalityState !== 'stable')) {
     return state;
   }
 
@@ -608,6 +608,10 @@ export function processDyingAndStabilizationTick(state: GameState, entityId: Ent
   if (ruleset.evaluateActorStabilizationTick) {
     const res = ruleset.evaluateActorStabilizationTick(state, entityId);
     return res.state;
+  }
+
+  if (fighter.vitalityState !== 'dying') {
+    return state;
   }
 
   const vitalityRules = state.campaign?.rules?.vitality;

@@ -10,6 +10,21 @@ import type {
 import type { CharacterCreationDraft, CreationDraftEclSummary } from './builder_types.ts';
 
 /**
+ * Canonical SPOC helper returning `true` when `raceDef` genuinely grants Racial Hit Dice
+ * or defines a multi-tier RHD progression ladder (e.g. True Dragons, Giants, Monstrous Humanoids).
+ *
+ * @param raceDef Candidate D&D 3.5e race definition.
+ * @returns `true` if the race has Racial Hit Dice or progression tiers.
+ */
+export function hasRaceRacialHitDice(raceDef: DnD35RaceDefinition | undefined): boolean {
+  if (!raceDef) return false;
+  if (raceDef.racialHitDice !== undefined && raceDef.racialHitDice.count > 0) return true;
+  const prog = raceDef.rhdProgression;
+  if (!prog) return false;
+  return prog.baseHdCount > 0 || prog.tiers.length > 0;
+}
+
+/**
  * Resolves a class definition OR synthesizes an ephemeral Racial HD class definition
  * when advancing creature hit dice (`'racial_hd'`, `<creatureType>`, or `'racial:<raceId>'`).
  */

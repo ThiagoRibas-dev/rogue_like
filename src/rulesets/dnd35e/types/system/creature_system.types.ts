@@ -332,7 +332,7 @@ export const DnD35RaceDefinitionSchema = z.object({
   darkvisionFt: z.number().int().nonnegative().optional(),
   lowLightVision: z.boolean().optional(),
   naturalArmorBonus: z.number().int().nonnegative().optional(),
-  rhdProgression: DnD35RhdProgressionSchema.default({}),
+  rhdProgression: DnD35RhdProgressionSchema.optional(),
   racialHitDice: z
     .object({
       count: z.number().int().positive(),

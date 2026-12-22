@@ -6,7 +6,7 @@ import {
 import { isActivationConditionMet, parseParameterizedFeatId } from '../effect_bundle.ts';
 import { resolveDragonTierSnapshot } from '../families/dragon_tier_effects.ts';
 import { computeActorManifesterLevel } from '../magic/psionics_scaling.ts';
-import type { PrerequisiteEvalContext } from '../prerequisites.ts';
+import { isActorPsionicCreature, type PrerequisiteEvalContext } from '../prerequisites.ts';
 import { buildHitDieTrackFromClass, collectClassFeaturesUpToLevel } from '../progression.ts';
 import { collectClassChoiceFeats } from '../progression/ledger_choices.ts';
 import { evaluateRacialModifiers } from '../races.ts';
@@ -96,6 +96,7 @@ export function buildCreationDraftPrerequisiteContext(
       tags: [],
       casterLevel: 0,
       manifesterLevel: 0,
+      isPsionicCreature: false,
       ...(draft.affiliations !== undefined ? { affiliations: draft.affiliations } : {}),
       sizeCategory: raceDef?.size ?? 'medium',
       alignment: draft.alignment,
@@ -327,6 +328,11 @@ export function buildCreationDraftPrerequisiteContext(
     ...(draft.arcaneSchool !== undefined ? { arcaneSchool: draft.arcaneSchool } : {}),
     initiatorLevel: computeActorInitiatorLevel({ tracks: simulatedTracks, feats: allFeats }, sysContent),
     manifesterLevel: simulatedManifesterLevel,
+    isPsionicCreature: isActorPsionicCreature({
+      manifesterLevel: simulatedManifesterLevel,
+      psiLikeAbilityCount: draftPlaList.length,
+      tags: finalActiveTags
+    }),
     ...(draft.affiliations !== undefined ? { affiliations: draft.affiliations } : {}),
     knownManeuverCountByDiscipline: countKnownManeuversByDiscipline(
       {

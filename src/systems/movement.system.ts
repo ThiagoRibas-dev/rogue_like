@@ -442,11 +442,18 @@ export function processMoveIntent(
       }
 
       if (dialogueComp) {
-        return processInteractIntent(state, {
-          type: IntentType.Interact,
-          entityId,
-          targetId: blockedByEntityId
-        });
+        const blockerPos = getComponent(state, blockedByEntityId, ComponentType.Position) as
+          PositionComponent | undefined;
+        const blockerTileWalkable =
+          blockerPos !== undefined &&
+          getTileDefAt(state, blockerPos.x, blockerPos.y, blockerPos.z ?? position.z ?? 0)?.walkable === true;
+        if (blockerTileWalkable) {
+          return processInteractIntent(state, {
+            type: IntentType.Interact,
+            entityId,
+            targetId: blockedByEntityId
+          });
+        }
       }
 
       if (interactable && interactable.type === ComponentType.Interactable && interactable.intents.length > 0) {

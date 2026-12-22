@@ -67,7 +67,8 @@
             "saveType": "fort",
             "dc": 13,
             "initialEffectDescription": "1d3 Dex",
-            "secondaryEffectDescription": "1d3 Dex"
+            "secondaryEffectDescription": "1d3 Dex",
+            "durationRounds": 10
           }
         ]
       }

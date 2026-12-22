@@ -284,6 +284,7 @@ export function finalizePostHitStrikeFollowup(params: {
   if (strike.onHitRiders && strike.onHitRiders.length > 0) {
     runningState = resolveNaturalWeaponOnHitRiders({
       state: runningState,
+      attackerId,
       defenderId,
       onHitRiders: strike.onHitRiders,
       rawPhysicalDamage,

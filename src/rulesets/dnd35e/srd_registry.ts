@@ -73,21 +73,52 @@ export function getDnD35ItemDefinition(campaign: CampaignData, itemId: string): 
   return sysItem ?? (campItem as DnD35ItemDefinition | undefined);
 }
 
+interface CachedItemsRegistryEntry {
+  readonly campaignItemsRef: unknown;
+  readonly campaignItemsKeyCount: number;
+  readonly sysItemsRef: unknown;
+  readonly sysItemsKeyCount: number;
+  readonly merged: Record<string, DnD35ItemDefinition>;
+}
+
+const dnd35ItemsRegistryCache = new WeakMap<CampaignData, CachedItemsRegistryEntry>();
+
 /**
  * Returns the merged Tier 2 + campaign item definition map (campaign overrides winning for shared fields while
  * preserving Tier 2 D&D 3.5e metadata stripped from Tier 1 `campaign.items`).
+ * Memoized per `CampaignData` reference and auto-invalidated if either `campaign.items` or `sysContent.items` changes.
  *
  * @param campaign Active CampaignData.
  * @returns Combined item registry record.
  */
 export function getDnD35ItemsRegistry(campaign: CampaignData): Record<string, DnD35ItemDefinition> {
-  const sysItems = getDnD35SystemContent(campaign)?.items ?? {};
-  const merged: Record<string, DnD35ItemDefinition> = { ...sysItems };
+  const sysItems = getDnD35SystemContent(campaign)?.items;
+  const campaignItemsKeyCount = Object.keys(campaign.items).length;
+  const sysItemsKeyCount = sysItems ? Object.keys(sysItems).length : 0;
+  const cached = dnd35ItemsRegistryCache.get(campaign);
+  if (
+    cached !== undefined &&
+    cached.campaignItemsRef === campaign.items &&
+    cached.campaignItemsKeyCount === campaignItemsKeyCount &&
+    cached.sysItemsRef === sysItems &&
+    cached.sysItemsKeyCount === sysItemsKeyCount
+  ) {
+    return cached.merged;
+  }
+
+  const merged: Record<string, DnD35ItemDefinition> = { ...(sysItems ?? {}) };
   for (const [id, campDef] of Object.entries(campaign.items)) {
     const sysDef = merged[id];
     const campPartial = campDef as unknown as Partial<DnD35ItemDefinition>;
     merged[id] = sysDef ? ({ ...sysDef, ...campPartial } as DnD35ItemDefinition) : (campPartial as DnD35ItemDefinition);
   }
+  dnd35ItemsRegistryCache.set(campaign, {
+    campaignItemsRef: campaign.items,
+    campaignItemsKeyCount,
+    sysItemsRef: sysItems,
+    sysItemsKeyCount,
+    merged
+  });
   return merged;
 }
 

@@ -1,5 +1,6 @@
 import { parseSuspendStatusKey } from '../../constants/protocol_keys.constants.ts';
 import { getComponent } from '../../core/ecs/ecs_core.ts';
+import { getActiveRuleset } from '../../rulesets/registry.ts';
 import type { CampaignData } from '../../types/campaign.types.ts';
 import type { ConditionFlagDefinition } from '../../types/campaign/vocabularies.ts';
 import {
@@ -107,6 +108,30 @@ export const DEFAULT_CONDITION_FLAGS: Readonly<Record<string, ConditionFlagDefin
   stunned: {
     id: 'stunned',
     label: 'Stunned',
+    skipsTurn: true,
+    blocksActions: true,
+    blocksMovement: true,
+    blocksReactions: true
+  },
+  unconscious: {
+    id: 'unconscious',
+    label: 'Unconscious',
+    skipsTurn: true,
+    blocksActions: true,
+    blocksMovement: true,
+    blocksReactions: true
+  },
+  helpless: {
+    id: 'helpless',
+    label: 'Helpless',
+    skipsTurn: true,
+    blocksActions: true,
+    blocksMovement: true,
+    blocksReactions: true
+  },
+  dying: {
+    id: 'dying',
+    label: 'Dying',
     skipsTurn: true,
     blocksActions: true,
     blocksMovement: true,
@@ -254,7 +279,11 @@ export function resolveActorConditionSemantics(
   entityId: EntityId
 ): ResolvedActorConditionSemantics {
   const statuses = getComponent(state, entityId, ComponentType.StatusEffects) as StatusEffectsComponent | undefined;
-  if (!statuses || statuses.activeEffects.length === 0) {
+  const activeEffects = statuses?.activeEffects ?? [];
+  const ruleset = state.campaign ? getActiveRuleset(state as GameState) : undefined;
+  const cartridgeConditionIds = ruleset?.getActorConditionFlagIds?.(state, entityId) ?? [];
+
+  if (activeEffects.length === 0 && cartridgeConditionIds.length === 0) {
     return {
       activeFlags: [],
       skipsTurn: false,
@@ -269,7 +298,7 @@ export function resolveActorConditionSemantics(
 
   const registry = resolveConditionFlags(state.campaign);
   const registryEntries = Object.values(registry);
-  const suspended = collectSuspendedStatusSets(statuses.activeEffects);
+  const suspended = collectSuspendedStatusSets(activeEffects);
   const activeFlagSet = new Set<string>();
   let skipsTurn = false;
   let blocksActions = false;
@@ -297,7 +326,7 @@ export function resolveActorConditionSemantics(
     }
   };
 
-  for (const eff of statuses.activeEffects) {
+  for (const eff of activeEffects) {
     const def = state.campaign.status[eff.effectId];
     if (isStatusEffectSuspended(eff, def, suspended)) continue;
 
@@ -322,6 +351,22 @@ export function resolveActorConditionSemantics(
         if (flagDef.tagsAny.some((tag) => effTags.includes(tag))) {
           accumulateFlag(flagDef.id);
         }
+      }
+    }
+  }
+
+  for (const condId of cartridgeConditionIds) {
+    if (registry[condId] !== undefined) {
+      accumulateFlag(condId);
+      continue;
+    }
+    const condTag = `condition:${condId}`;
+    for (const flagDef of registryEntries) {
+      if (
+        (flagDef.statusIdsAny && flagDef.statusIdsAny.includes(condId)) ||
+        (flagDef.tagsAny && flagDef.tagsAny.includes(condTag))
+      ) {
+        accumulateFlag(flagDef.id);
       }
     }
   }

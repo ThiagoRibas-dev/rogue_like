@@ -6,6 +6,7 @@ import type { Intent } from '../types/intents/intent.union.ts';
  */
 class InputCommandQueue {
   private queue: Intent[] = [];
+  private replayBatchActive = false;
 
   /**
    * Enqueues an intent into the FIFO buffer.
@@ -20,7 +21,11 @@ class InputCommandQueue {
    * @returns The next Intent, or undefined if the queue is empty.
    */
   dequeue(): Intent | undefined {
-    return this.queue.shift();
+    const next = this.queue.shift();
+    if (this.queue.length === 0) {
+      this.replayBatchActive = false;
+    }
+    return next;
   }
 
   /**
@@ -52,6 +57,7 @@ class InputCommandQueue {
    */
   clear(): void {
     this.queue = [];
+    this.replayBatchActive = false;
   }
 
   /**
@@ -60,6 +66,15 @@ class InputCommandQueue {
    */
   loadIntents(intents: ReadonlyArray<Intent>): void {
     this.queue = [...intents];
+    this.replayBatchActive = intents.length > 0;
+  }
+
+  /**
+   * Returns whether the current queue contains a replay batch loaded via `loadIntents`.
+   * @returns True while replay intents remain pending.
+   */
+  isReplayBatch(): boolean {
+    return this.replayBatchActive && this.queue.length > 0;
   }
 }
 
@@ -121,4 +136,12 @@ export function loadInputQueue(intents: ReadonlyArray<Intent>): void {
  */
 export function getInputQueueSize(): number {
   return inputQueue.size();
+}
+
+/**
+ * Returns true if the input queue currently holds a replay batch loaded via `loadInputQueue`.
+ * @returns True while replay playback intents are active in the queue.
+ */
+export function isReplayQueueActive(): boolean {
+  return inputQueue.isReplayBatch();
 }

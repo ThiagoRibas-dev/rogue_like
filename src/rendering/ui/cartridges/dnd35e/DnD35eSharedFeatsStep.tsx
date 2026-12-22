@@ -24,6 +24,7 @@ import {
   type DnD35SystemContent,
   getDnD35SystemContent
 } from '../../../../rulesets/dnd35e/types/dnd35e_system.types.ts';
+import { formatDnD35eTargetLabel } from '../../../../rulesets/dnd35e/ui/dnd35e_label_formatter.ts';
 import type { GameState } from '../../../../types/game-state.types.ts';
 import { scoreFuzzyTextMatch } from '../../../../utils/fuzzy_match.ts';
 import { Button } from '../../primitives/Button.tsx';
@@ -391,7 +392,7 @@ export function DnD35eSharedFeatsStep({
                 ? isStacking && matchingSelected.length > 1
                   ? ` (x${matchingSelected.length})`
                   : ` (${matchingSelected
-                      .map((m) => (m.includes(':') ? m.split(':')[1] : ''))
+                      .map((m) => (m.includes(':') ? formatDnD35eTargetLabel(m.slice(m.indexOf(':') + 1), sys) : ''))
                       .filter(Boolean)
                       .join(', ')})`
                 : '';
@@ -437,7 +438,7 @@ export function DnD35eSharedFeatsStep({
                         value={curTarget ?? targetOpts[0]!}
                         options={targetOpts.map((o) => ({
                           value: o,
-                          label: o.replace(/_/g, ' ')
+                          label: formatDnD35eTargetLabel(o, sys)
                         }))}
                         onChange={(nextVal) => {
                           setSelectedTargetByFeatId((prev) => ({ ...prev, [feat.id]: nextVal }));

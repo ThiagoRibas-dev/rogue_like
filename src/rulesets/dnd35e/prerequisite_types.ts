@@ -112,6 +112,9 @@ export type PrerequisiteNode =
       readonly type: 'min_scaling_pool';
       readonly poolId: string;
       readonly minValue: number;
+    }
+  | {
+      readonly type: 'is_psionic_creature';
     };
 
 /** Snapshot of an entity's stats used to evaluate a `PrerequisiteNode` AST. */
@@ -156,6 +159,7 @@ export interface PrerequisiteEvalContext {
   readonly movementSpeedsFt?:
     Readonly<Partial<Record<'land' | 'fly' | 'swim' | 'climb' | 'burrow', number>>> | undefined;
   readonly manifesterLevel?: number | undefined;
+  readonly isPsionicCreature?: boolean | undefined;
   readonly effectiveSpellResistance?: number | undefined;
   readonly affiliations?: Readonly<Record<string, number>> | undefined;
   readonly ageCategoryId?: string | undefined;

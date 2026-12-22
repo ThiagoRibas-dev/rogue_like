@@ -3,6 +3,7 @@
  */
 
 import type { JSX } from 'preact';
+import { hasRaceRacialHitDice } from '../../../../rulesets/dnd35e/builder/builder_ecl.ts';
 import { type LevelUpChoice, resolveClassOrRacialHdDefinition } from '../../../../rulesets/dnd35e/character_builder.ts';
 import { evaluatePrerequisiteAST, type PrerequisiteEvalContext } from '../../../../rulesets/dnd35e/prerequisites.ts';
 import {
@@ -54,7 +55,7 @@ export function DnD35eLevelUpClassStep({
 }: DnD35eLevelUpClassStepProps): JSX.Element {
   const raceDef = dndData.raceId ? sys.races[dndData.raceId] : undefined;
   const racialHdDef =
-    raceDef && (raceDef.rhdProgression !== undefined || dndData.tracks.some((t) => t.trackCategory === 'racial_hd'))
+    raceDef && (hasRaceRacialHitDice(raceDef) || dndData.tracks.some((t) => t.trackCategory === 'racial_hd'))
       ? resolveClassOrRacialHdDefinition(raceDef.creatureType, raceDef, sys).classDef
       : undefined;
   const classes = racialHdDef ? [racialHdDef, ...Object.values(sys.classes)] : Object.values(sys.classes);
