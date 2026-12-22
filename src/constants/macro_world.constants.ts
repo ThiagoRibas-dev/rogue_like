@@ -143,6 +143,17 @@ export const MACRO_SEASONS: ReadonlyArray<MacroSeason> = [
   MacroSeasonKind.Winter
 ];
 
+/** Canonical tuple of all supported regional macro weather front kinds. */
+export const MACRO_WEATHER_KINDS = [
+  'clear',
+  'rain',
+  'storm',
+  'heatwave',
+  'fog',
+  'drought',
+  'blizzard'
+] as const satisfies readonly [MacroWeatherKind, ...MacroWeatherKind[]];
+
 /** Maximum simultaneous active trade caravans on the continent. */
 export const MAX_MACRO_CARAVANS = 12;
 

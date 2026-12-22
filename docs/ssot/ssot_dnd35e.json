@@ -5535,5 +5535,21 @@
     "antiPatterns": [
       "Never reimplement bulk time or satiation loops inline when executeDowntimeActivity exists."
     ]
+  },
+  "src/rulesets/dnd35e/cartridge/dnd35e_debug_diagnostics.ts": {
+    "domain": "D&D 3.5e: Cartridge Adapters, Core & Validation",
+    "tier": "tier2_cartridge",
+    "responsibility": "Cartridge diagnostics provider projecting D&D 3.5e derived stats, spellbooks, StatModifier sourcePath provenance groups, active rules, and 8-hour rest debug restoration.",
+    "canonicalEntryPoints": [
+      "getDnD35eDebugActorDiagnostics",
+      "restoreDnD35eActorResourcesForDebug"
+    ],
+    "ownershipBoundary": {
+      "includes": "Read-only DebugActorDiagnosticsDTO projection via evaluateDnD35eEntityDAG and debug rest delegation via applyEightHourRestToActor.",
+      "excludes": "DOM rendering or Console Dev Overlay state."
+    },
+    "antiPatterns": [
+      "Never expose unserializable Set/Map instances or leak ruleset internals into Console UI components."
+    ]
   }
 }

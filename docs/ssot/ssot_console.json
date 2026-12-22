@@ -40,20 +40,38 @@
   "src/actions/debug_handlers.actions.ts": {
     "domain": "Core Console: Action Pipeline & Commands",
     "tier": "tier1_console",
-    "responsibility": "Executes debug intents (reveal map, god mode, spawn entity, fast-forward schemes, promote entity).",
+    "responsibility": "Executes map, god mode, entity/item spawning, and teleport debug intents.",
     "canonicalEntryPoints": [
       "processDebugRevealMap",
       "processDebugGodMode",
       "processDebugSpawnEntity",
+      "processDebugSpawnItem",
+      "processDebugTeleport"
+    ],
+    "ownershipBoundary": {
+      "includes": "Pure execution of reveal map, god mode, spawn entity, spawn item, and teleport debug intents.",
+      "excludes": "World clock/macro/scheme/promote handlers (owned by debug_world_handlers.actions.ts) and actor/social debug handlers (owned by debug_actor_handlers.actions.ts)."
+    },
+    "antiPatterns": [
+      "Do not duplicate or bypass exports from src/actions/debug_handlers.actions.ts."
+    ]
+  },
+  "src/actions/debug_world_handlers.actions.ts": {
+    "domain": "Core Console: Action Pipeline & Commands",
+    "tier": "tier1_console",
+    "responsibility": "Executes world clock, macro world simulation, scheme fast-forward, and actor promotion debug intents.",
+    "canonicalEntryPoints": [
+      "processDebugAdvanceClock",
+      "processDebugMacroWorldAction",
       "processDebugFastForwardSchemes",
       "processDebugPromote"
     ],
     "ownershipBoundary": {
-      "includes": "Pure implementation and exports for src/actions/debug_handlers.actions.ts.",
-      "excludes": "External state mutation or unrelated subsystem logic."
+      "includes": "Pure execution of world clock jumps, macro weather/tick controls, scheme fast-forward, and promote-to-major debug intents.",
+      "excludes": "Local map/spawner handlers (debug_handlers.actions.ts) or actor stat/social handlers (debug_actor_handlers.actions.ts)."
     },
     "antiPatterns": [
-      "Do not duplicate or bypass exports from src/actions/debug_handlers.actions.ts."
+      "Never duplicate calendar or weather constants inline; reuse world_clock.system.ts and macro_world.constants.ts."
     ]
   },
   "src/actions/debug.actions.ts": {
@@ -10163,6 +10181,164 @@
     },
     "antiPatterns": [
       "Never use ROT.RNG or unguarded wander steps for actors bound to a PastureZone."
+    ]
+  },
+  "src/actions/debug_actor_handlers.actions.ts": {
+    "domain": "Core Console: Action Pipeline & Commands",
+    "tier": "tier1_console",
+    "responsibility": "Executes actor-targeted, social, piety, bounty, and despawn debug intents (Heal & Restore, Grant XP, Grant Currency, Status apply/clear, Reset Needs/Mood, Faction Standing, Piety, Clear Bounties, Despawn Entity).",
+    "canonicalEntryPoints": [
+      "processDebugHealAndRestore",
+      "processDebugGrantXp",
+      "processDebugGrantCurrency",
+      "processDebugManageStatus",
+      "processDebugResetNeedsMood",
+      "processDebugAdjustFactionStanding",
+      "processDebugAdjustPiety",
+      "processDebugClearBounties",
+      "processDebugDespawnEntity"
+    ],
+    "ownershipBoundary": {
+      "includes": "Pure execution of actor/social/religion/crime debug intents delegating ruleset recovery via RulesetContract hooks.",
+      "excludes": "Map/spawner/world/clock debug handlers (owned by debug_handlers.actions.ts and debug_world_handlers.actions.ts) or UI rendering."
+    },
+    "antiPatterns": [
+      "Never import ruleset-specific modules inside debug_actor_handlers.actions.ts; delegate via RulesetContract hooks."
+    ]
+  },
+  "src/core/debug_command_descriptors.ts": {
+    "domain": "Core Console: ECS, Loop, RNG & Loader",
+    "tier": "tier1_console",
+    "responsibility": "Shared DebugCommandDescriptor types, typed parameter readers, and actor/social/religion/crime command descriptors with zRef pickers.",
+    "canonicalEntryPoints": [
+      "DebugCommandCategory",
+      "DebugCommandTab",
+      "DebugCommandDescriptor",
+      "readDebugParamStr",
+      "readDebugParamNum",
+      "readDebugParamBool",
+      "DEBUG_ACTOR_AND_SOCIAL_COMMANDS"
+    ],
+    "ownershipBoundary": {
+      "includes": "Descriptor interfaces, typed parameter readers, and actor/social command definitions imported one-way by debug_command_registry.ts.",
+      "excludes": "Importing debug_command_registry.ts (to prevent cycles) or Preact DOM rendering."
+    },
+    "antiPatterns": [
+      "Never import back from debug_command_registry.ts or hardcode campaign content IDs."
+    ]
+  },
+  "src/core/debug_command_registry.ts": {
+    "domain": "Core Console: ECS, Loop, RNG & Loader",
+    "tier": "tier1_console",
+    "responsibility": "Declarative Single Source of Truth registry mapping all 18 IntentType.Debug* members to metadata, Zod paramsSchema with zRef pickers, shortcut bindings, and intent builders.",
+    "canonicalEntryPoints": [
+      "DEBUG_COMMAND_CATEGORY_LABELS",
+      "DEBUG_COMMAND_REGISTRY"
+    ],
+    "ownershipBoundary": {
+      "includes": "Declarative command descriptors and category metadata consumed by DebugOverlay tabs and audit-dev-tools.ts.",
+      "excludes": "Preact DOM rendering or direct GameState mutation."
+    },
+    "antiPatterns": [
+      "Never add an IntentType.Debug* member without registering its corresponding DebugCommandDescriptor in DEBUG_COMMAND_REGISTRY."
+    ]
+  },
+  "src/rendering/ui/modals/debug/DebugTelemetryTab.tsx": {
+    "domain": "Core Console: UI Views & Overlays",
+    "tier": "tier1_console",
+    "responsibility": "Telemetry, performance counters, and dynamic Object.values(GameEventType) filterable event stream tab inside DebugOverlay.",
+    "canonicalEntryPoints": [
+      "DebugTelemetryTabProps",
+      "DebugTelemetryTab"
+    ],
+    "ownershipBoundary": {
+      "includes": "Render-time projection of PerfTracker metrics, combat/save telemetry, and dynamically derived GameEventType filter pills.",
+      "excludes": "Hardcoded subsets of GameEventType."
+    },
+    "antiPatterns": [
+      "Never hardcode an explicit GameEventType array instead of Object.values(GameEventType)."
+    ]
+  },
+  "src/rendering/ui/modals/debug/DebugCommandCard.tsx": {
+    "domain": "Core Console: UI Views & Overlays",
+    "tier": "tier1_console",
+    "responsibility": "Auto-rendered form card for a single DebugCommandDescriptor with zRef SearchableCombobox pickers, stay-open dispatch, and toast feedback.",
+    "canonicalEntryPoints": [
+      "DebugCommandCardProps",
+      "DebugCommandCard"
+    ],
+    "ownershipBoundary": {
+      "includes": "Schema-driven debug parameter inputs, keycap hints, focus highlighting, and queuePlayerIntent execution.",
+      "excludes": "Inline style attributes or hardcoded campaign content ID defaults."
+    },
+    "antiPatterns": [
+      "Never close UIMode.Debug automatically when executing a command card inside the Dev Console."
+    ]
+  },
+  "src/rendering/ui/modals/debug/DebugCommandsTab.tsx": {
+    "domain": "Core Console: UI Views & Overlays",
+    "tier": "tier1_console",
+    "responsibility": "Groups and renders all commands-tab DebugCommandDescriptor entries from DEBUG_COMMAND_REGISTRY by category.",
+    "canonicalEntryPoints": [
+      "DebugCommandsTabProps",
+      "DebugCommandsTab"
+    ],
+    "ownershipBoundary": {
+      "includes": "Category grouping and rendering of DebugCommandCard grids.",
+      "excludes": "Ad-hoc non-registry command buttons."
+    },
+    "antiPatterns": [
+      "Never add bespoke debug buttons outside DEBUG_COMMAND_REGISTRY."
+    ]
+  },
+  "src/rendering/ui/modals/debug/DebugActorInspectorTab.tsx": {
+    "domain": "Core Console: UI Views & Overlays",
+    "tier": "tier1_console",
+    "responsibility": "Generic live ECS component inspector (Object.keys on entity component map), quick actor actions, social telemetry, and RulesetContract.getDebugActorDiagnostics view.",
+    "canonicalEntryPoints": [
+      "DebugActorInspectorTabProps",
+      "DebugActorInspectorTab"
+    ],
+    "ownershipBoundary": {
+      "includes": "Target actor picker, collapsible raw ECS component JSON tree, quick mutator bar, and optional Cartridge diagnostics display.",
+      "excludes": "Importing D&D 3.5e internals or branching on rulesetId."
+    },
+    "antiPatterns": [
+      "Never hardcode a ComponentType whitelist or rulesetId branch in DebugActorInspectorTab."
+    ]
+  },
+  "src/rendering/ui/modals/debug/DebugActorSummaries.tsx": {
+    "domain": "Core Console: UI Views & Overlays",
+    "tier": "tier1_console",
+    "responsibility": "Renders ruleset diagnostics (derived stats, spellbooks, provenance, tags) and AI/schedule/religion/social context summaries for the inspected actor.",
+    "canonicalEntryPoints": [
+      "DebugActorDiagnosticsPanelProps",
+      "DebugActorDiagnosticsPanel",
+      "DebugActorContextSummaryProps",
+      "DebugActorContextSummary"
+    ],
+    "ownershipBoundary": {
+      "includes": "Pure Preact projection of DebugActorDiagnosticsDTO and actor AI/schedule/religion/social ECS components.",
+      "excludes": "Importing ruleset-specific modules or mutating GameState."
+    },
+    "antiPatterns": [
+      "Never branch on rulesetId inside DebugActorSummaries; render only generic DebugActorDiagnosticsDTO."
+    ]
+  },
+  "src/rendering/ui/modals/debug/DebugSocialTab.tsx": {
+    "domain": "Core Console: UI Views & Overlays",
+    "tier": "tier1_console",
+    "responsibility": "Social, faction standings, crime bounties, deity piety, secrets/hooks, deceased actor archive, and social debug command cards.",
+    "canonicalEntryPoints": [
+      "DebugSocialTabProps",
+      "DebugSocialTab"
+    ],
+    "ownershipBoundary": {
+      "includes": "Live social/crime/piety telemetry projection and social DebugCommandCard list.",
+      "excludes": "Ruleset-specific favor math or inline styling."
+    },
+    "antiPatterns": [
+      "Never duplicate religion/crime threshold logic instead of calling classifyActorWantedTier and classifyDeityFavorTier."
     ]
   }
 }

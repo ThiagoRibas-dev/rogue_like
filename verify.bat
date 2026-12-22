@@ -71,6 +71,15 @@ echo [5b/8] Running orphan runtime-export check...
 call bun run lint:orphans
 
 echo.
+echo [5c/8] Running dev tooling parity audit...
+call bun run lint:devtools
+if %errorlevel% neq 0 (
+    echo.
+    echo [ERROR] Dev tooling parity audit failed!
+    exit /b %errorlevel%
+)
+
+echo.
 echo [6/8] Running regression tests...
 for /f %%a in ('powershell -NoProfile -Command "(Get-Date).Ticks"') do set T1=%%a
 call bun test --timeout 15000 --parallel --no-isolate

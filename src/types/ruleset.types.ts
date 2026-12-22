@@ -1013,6 +1013,24 @@ export interface RulesetContract {
   ): ReadonlyArray<SocialActionDefinition>;
 
   /**
+   * Optional hook returning ruleset-specific actor diagnostics and modifier provenance
+   * for the Dev Console Actor & ECS Inspector (`M228`).
+   */
+  getDebugActorDiagnostics?(state: Readonly<GameState>, entityId: EntityId): DebugActorDiagnosticsDTO | null;
+
+  /**
+   * Optional hook restoring ruleset-specific resources (e.g., spell slots, rest recovery)
+   * when `DebugHealAndRestore` runs (`M228`).
+   */
+  restoreActorResourcesForDebug?(state: GameState, entityId: EntityId): GameState;
+
+  /**
+   * Optional hook returning the cumulative XP required to reach `targetLevel` for `entityId`
+   * (used by debug progression commands and rulesets with formulaic XP curves).
+   */
+  getXpThresholdForLevel?(state: Readonly<GameState>, entityId: EntityId, targetLevel: number): number;
+
+  /**
    * Optional hook resolving a dynamic attitude check shift (e.g., Diplomacy DC ladder / *Social Agility*)
    * into a bounded attitude outcome and optional temporary two-phase regression (`Gap 35`).
    */
@@ -1459,4 +1477,44 @@ export interface ActorSettlementEconomyModifiers {
   readonly settlementCategoryStepBonus?: number | undefined;
   readonly gpLimitMultiplier?: number | undefined;
   readonly gpLimitFlatBonusInBaseUnits?: number | undefined;
+}
+
+/** Single key-value diagnostic metric displayed in the Dev Console ruleset section (`M228`). */
+export interface DebugDiagnosticsMetric {
+  readonly label: string;
+  readonly value: string;
+}
+
+/** Summary of one class spellbook projected by `getDebugActorDiagnostics?` (`M228`). */
+export interface DebugDiagnosticsSpellbookSummary {
+  readonly classId: string;
+  readonly casterLevel: number;
+  readonly slotsSummary: ReadonlyArray<string>;
+  readonly preparedCount: number;
+  readonly knownCount: number;
+}
+
+/** Single modifier provenance entry projected for the Dev Console Inspector (`M228`). */
+export interface DebugDiagnosticsProvenanceEntry {
+  readonly targetStat: string;
+  readonly bonusType: string;
+  readonly value: number;
+  readonly sourcePath: string;
+}
+
+/** Grouped modifier provenance bucket keyed by root source prefix (`M228`). */
+export interface DebugDiagnosticsProvenanceGroup {
+  readonly groupKey: string;
+  readonly entries: ReadonlyArray<DebugDiagnosticsProvenanceEntry>;
+}
+
+/** Pure JSON-serializable ruleset actor diagnostics DTO returned to the Console Dev Console (`M228`). */
+export interface DebugActorDiagnosticsDTO {
+  readonly rulesetLabel: string;
+  readonly headerSummary: string;
+  readonly derivedStats: ReadonlyArray<DebugDiagnosticsMetric>;
+  readonly spellbooks?: ReadonlyArray<DebugDiagnosticsSpellbookSummary> | undefined;
+  readonly provenanceGroups: ReadonlyArray<DebugDiagnosticsProvenanceGroup>;
+  readonly activeRules: ReadonlyArray<string>;
+  readonly selfTags: ReadonlyArray<string>;
 }

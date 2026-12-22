@@ -42,11 +42,24 @@ import type {
 import type { ToggleRotatedIntent, Toggle3DIntent, SetZoomLevelIntent, AdjustCameraZIntent } from './camera.intents.ts';
 
 import type {
-  DebugRevealMapIntent,
-  DebugGodModeIntent,
-  DebugSpawnEntityIntent,
+  DebugAdjustFactionStandingIntent,
+  DebugAdjustPietyIntent,
+  DebugAdvanceClockIntent,
+  DebugClearBountiesIntent,
+  DebugDespawnEntityIntent,
   DebugFastForwardSchemesIntent,
-  DebugPromoteIntent
+  DebugGodModeIntent,
+  DebugGrantCurrencyIntent,
+  DebugGrantXpIntent,
+  DebugHealAndRestoreIntent,
+  DebugMacroWorldActionIntent,
+  DebugManageStatusIntent,
+  DebugPromoteIntent,
+  DebugResetNeedsMoodIntent,
+  DebugRevealMapIntent,
+  DebugSpawnEntityIntent,
+  DebugSpawnItemIntent,
+  DebugTeleportIntent
 } from './debug.intents.ts';
 
 import type { ToggleInspectIntent, MoveInspectIntent } from './inspect.intents.ts';
@@ -59,8 +72,21 @@ export type Intent =
   | DebugRevealMapIntent
   | DebugGodModeIntent
   | DebugSpawnEntityIntent
+  | DebugSpawnItemIntent
+  | DebugTeleportIntent
+  | DebugAdvanceClockIntent
+  | DebugMacroWorldActionIntent
   | DebugFastForwardSchemesIntent
   | DebugPromoteIntent
+  | DebugHealAndRestoreIntent
+  | DebugGrantXpIntent
+  | DebugGrantCurrencyIntent
+  | DebugManageStatusIntent
+  | DebugResetNeedsMoodIntent
+  | DebugAdjustFactionStandingIntent
+  | DebugAdjustPietyIntent
+  | DebugClearBountiesIntent
+  | DebugDespawnEntityIntent
   | ToggleTargetingIntent
   | MoveTargetIntent
   | FireAimedIntent

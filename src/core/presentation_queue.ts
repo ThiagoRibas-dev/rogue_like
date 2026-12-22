@@ -265,6 +265,27 @@ class PresentationEventQueue {
       this.markDirty(PresentationDomain.HUD);
       this.markDirty(PresentationDomain.Editor);
       this.markDirty(PresentationDomain.Inventory);
+      if (prev.uiMode === UIMode.Debug || next.uiMode === UIMode.Debug) {
+        this.markDirty(PresentationDomain.Debug);
+      }
+    }
+
+    if (
+      next.uiMode === UIMode.Debug &&
+      (prev.components !== next.components ||
+        prev.entities !== next.entities ||
+        prev.map !== next.map ||
+        prev.events !== next.events ||
+        prev.messages !== next.messages ||
+        prev.globalTurn !== next.globalTurn ||
+        prev.currentAreaId !== next.currentAreaId ||
+        prev.bounties !== next.bounties ||
+        prev.socialSecrets !== next.socialSecrets ||
+        prev.socialHooks !== next.socialHooks ||
+        prev.deceasedActors !== next.deceasedActors ||
+        prev.macroWorld !== next.macroWorld)
+    ) {
+      this.markDirty(PresentationDomain.Debug);
     }
 
     if (

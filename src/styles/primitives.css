@@ -401,6 +401,10 @@
   color: var(--ui-ink-heading);
 }
 
+.ui-tabs__badge {
+  margin-left: var(--ui-space-1);
+}
+
 .ui-listbox {
   display: flex;
   flex-direction: column;

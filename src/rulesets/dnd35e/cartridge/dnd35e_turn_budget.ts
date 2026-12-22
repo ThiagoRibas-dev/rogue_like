@@ -382,8 +382,21 @@ export function resolveDnD35eActionEnergyCost(
     case IntentType.DebugRevealMap:
     case IntentType.DebugGodMode:
     case IntentType.DebugSpawnEntity:
+    case IntentType.DebugSpawnItem:
+    case IntentType.DebugTeleport:
+    case IntentType.DebugAdvanceClock:
+    case IntentType.DebugMacroWorldAction:
     case IntentType.DebugFastForwardSchemes:
     case IntentType.DebugPromote:
+    case IntentType.DebugHealAndRestore:
+    case IntentType.DebugGrantXp:
+    case IntentType.DebugGrantCurrency:
+    case IntentType.DebugManageStatus:
+    case IntentType.DebugResetNeedsMood:
+    case IntentType.DebugAdjustFactionStanding:
+    case IntentType.DebugAdjustPiety:
+    case IntentType.DebugClearBounties:
+    case IntentType.DebugDespawnEntity:
     case IntentType.ToggleTargeting:
     case IntentType.MoveTarget:
     case IntentType.ToggleInventory:
@@ -573,8 +586,21 @@ export function evaluateDnD35eActorIntentAffordability(
     case IntentType.DebugRevealMap:
     case IntentType.DebugGodMode:
     case IntentType.DebugSpawnEntity:
+    case IntentType.DebugSpawnItem:
+    case IntentType.DebugTeleport:
+    case IntentType.DebugAdvanceClock:
+    case IntentType.DebugMacroWorldAction:
     case IntentType.DebugFastForwardSchemes:
     case IntentType.DebugPromote:
+    case IntentType.DebugHealAndRestore:
+    case IntentType.DebugGrantXp:
+    case IntentType.DebugGrantCurrency:
+    case IntentType.DebugManageStatus:
+    case IntentType.DebugResetNeedsMood:
+    case IntentType.DebugAdjustFactionStanding:
+    case IntentType.DebugAdjustPiety:
+    case IntentType.DebugClearBounties:
+    case IntentType.DebugDespawnEntity:
     case IntentType.ToggleTargeting:
     case IntentType.MoveTarget:
     case IntentType.ToggleInventory:

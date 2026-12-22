@@ -10,15 +10,12 @@ import {
   createToggleLegendsAction,
   createToggleQuestsAction
 } from '../../actions/core.actions.ts';
-import {
-  createDebugGodModeAction,
-  createDebugRevealMapAction,
-  createDebugSpawnEntityAction
-} from '../../actions/debug.actions.ts';
+import { createDebugGodModeAction, createDebugRevealMapAction } from '../../actions/debug.actions.ts';
 import { createPickUpAction, createToggleInventoryAction } from '../../actions/inventory.actions.ts';
 import { getActiveCartridgeUI } from '../../rendering/ui/cartridge_ui_registry.ts';
+import { uiStore } from '../../rendering/ui/core/ui_store.ts';
 import { cycleHotbarBank, executeHotbarSlotByKey } from '../../rendering/ui/hud_bottom_dock.ui.ts';
-import type { EntityId } from '../../types/game-state.types.ts';
+import { type EntityId, UIMode } from '../../types/game-state.types.ts';
 import type { Intent } from '../../types/intents/intent.union.ts';
 import { getGameState, queuePlayerIntent } from '../game-loop.ts';
 import { getCommandBindings, getDebugModeEnabled, isAction, type ActionType } from '../settings.ts';
@@ -80,7 +77,6 @@ interface ShortcutBinding {
 const SHORTCUT_BINDINGS: ReadonlyArray<ShortcutBinding> = [
   { commandId: 'debug.reveal_map', legacyAction: 'debug_reveal_map', buildIntent: createDebugRevealMapAction },
   { commandId: 'debug.god_mode', legacyAction: 'debug_god_mode', buildIntent: createDebugGodModeAction },
-  { commandId: 'debug.spawn_entity', legacyAction: 'debug_spawn_entity', buildIntent: createDebugSpawnEntityAction },
   { commandId: 'action.pick_up', legacyAction: 'pick_up', buildIntent: createPickUpAction },
   { commandId: 'panel.inventory', legacyAction: 'inventory', buildIntent: createToggleInventoryAction },
   { commandId: 'panel.factions', legacyAction: 'factions', buildIntent: createToggleFactionsAction },
@@ -123,6 +119,15 @@ export function handleGameShortcutKey(event: KeyboardEvent, playerEntityId: Enti
   if (isCommandMatch(event, 'hotbar.bank_next')) {
     event.preventDefault();
     cycleHotbarBank(1);
+    return true;
+  }
+
+  if (getDebugModeEnabled() && isAction(event, 'debug_spawn_entity')) {
+    event.preventDefault();
+    uiStore.requestDebugConsoleFocus({ tab: 'commands', commandId: 'debug_spawn_entity' });
+    if (getGameState().uiMode !== UIMode.Debug) {
+      queuePlayerIntent(createToggleDebugAction(playerEntityId));
+    }
     return true;
   }
 

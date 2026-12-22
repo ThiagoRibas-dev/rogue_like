@@ -745,10 +745,14 @@ describe('Phase 54 / Milestone 206: WitnessedDeed SPOC, Diegetic Morality, Secre
       taboosViolated: []
     });
     const debugState: GameState = { ...state, inspectMode: inspectState.inspectMode, uiMode: UIMode.Debug };
+    uiStore.requestDebugConsoleFocus({ tab: 'inspector' });
     uiStore.syncFromPresenter(debugState, false, new Set([PresentationDomain.Debug]));
+    const inspectorHtml = renderToString(<DebugOverlay />);
+    uiStore.requestDebugConsoleFocus({ tab: 'social' });
     const html = renderToString(<DebugOverlay />);
+    uiStore.clearDebugConsoleFocus();
     expect(html).toContain('Player Morality, Piety, Standing &amp; Vows');
-    expect(html).toContain('Religion: pelor | Favor=55 (disfavored) | Penance=15');
+    expect(inspectorHtml).toContain('Religion: pelor | Favor=55 (disfavored) | Penance=15');
     expect(html).toContain('Secrets Registry');
     expect(html).toContain('Hooks Registry');
 

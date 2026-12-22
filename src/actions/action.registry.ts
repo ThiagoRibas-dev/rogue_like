@@ -38,12 +38,29 @@ import {
 import { processInteractIntent } from '../systems/intent.system.ts';
 import { processSayIntent } from './say.action.ts';
 import {
-  processDebugRevealMap,
   processDebugGodMode,
+  processDebugRevealMap,
   processDebugSpawnEntity,
-  processDebugFastForwardSchemes,
-  processDebugPromote
+  processDebugSpawnItem,
+  processDebugTeleport
 } from './debug_handlers.actions.ts';
+import {
+  processDebugAdvanceClock,
+  processDebugFastForwardSchemes,
+  processDebugMacroWorldAction,
+  processDebugPromote
+} from './debug_world_handlers.actions.ts';
+import {
+  processDebugAdjustFactionStanding,
+  processDebugAdjustPiety,
+  processDebugClearBounties,
+  processDebugDespawnEntity,
+  processDebugGrantCurrency,
+  processDebugGrantXp,
+  processDebugHealAndRestore,
+  processDebugManageStatus,
+  processDebugResetNeedsMood
+} from './debug_actor_handlers.actions.ts';
 import { EngineMode, UIMode } from '../types/game-state.types.ts';
 import type { GameEvent } from '../types/events.types.ts';
 
@@ -164,11 +181,37 @@ export function dispatchAction(
     case IntentType.DebugGodMode:
       return processDebugGodMode(state, intent.entityId);
     case IntentType.DebugSpawnEntity:
-      return processDebugSpawnEntity(state, intent.entityId);
+      return processDebugSpawnEntity(state, intent.entityId, intent);
+    case IntentType.DebugSpawnItem:
+      return processDebugSpawnItem(state, intent);
+    case IntentType.DebugTeleport:
+      return processDebugTeleport(state, intent);
+    case IntentType.DebugAdvanceClock:
+      return processDebugAdvanceClock(state, intent);
+    case IntentType.DebugMacroWorldAction:
+      return processDebugMacroWorldAction(state, intent);
     case IntentType.DebugFastForwardSchemes:
       return processDebugFastForwardSchemes(state, intent as DebugFastForwardSchemesIntent);
     case IntentType.DebugPromote:
-      return processDebugPromote(state, intent.entityId);
+      return processDebugPromote(state, intent.entityId, intent.targetEntityId);
+    case IntentType.DebugHealAndRestore:
+      return processDebugHealAndRestore(state, intent);
+    case IntentType.DebugGrantXp:
+      return processDebugGrantXp(state, intent);
+    case IntentType.DebugGrantCurrency:
+      return processDebugGrantCurrency(state, intent);
+    case IntentType.DebugManageStatus:
+      return processDebugManageStatus(state, intent);
+    case IntentType.DebugResetNeedsMood:
+      return processDebugResetNeedsMood(state, intent);
+    case IntentType.DebugAdjustFactionStanding:
+      return processDebugAdjustFactionStanding(state, intent);
+    case IntentType.DebugAdjustPiety:
+      return processDebugAdjustPiety(state, intent);
+    case IntentType.DebugClearBounties:
+      return processDebugClearBounties(state, intent);
+    case IntentType.DebugDespawnEntity:
+      return processDebugDespawnEntity(state, intent);
 
     case IntentType.ToggleEngineMode: {
       const nextMode = state.engineMode === EngineMode.TurnBased ? EngineMode.RTwP : EngineMode.TurnBased;

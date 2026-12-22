@@ -27,6 +27,10 @@ import {
   evaluateDnD35eEntityDAG,
   projectDnD35eActorSemanticTags
 } from './cartridge/dnd35e_dag_adapter.ts';
+import {
+  getDnD35eDebugActorDiagnostics,
+  restoreDnD35eActorResourcesForDebug
+} from './cartridge/dnd35e_debug_diagnostics.ts';
 import { evaluateActorGearInvariants, onActorInvariantStateChangedHandler } from './combat/invariant_enforcement.ts';
 import { onDnD35eEntitySpawned } from './cartridge/dnd35e_spawn_hydrator.ts';
 import { validateChargeLine } from './combat/charge_resolver.ts';
@@ -630,6 +634,11 @@ export const dnd35eRulesetContract: RulesetContract = {
       return null;
     }
     return null;
+  },
+  getDebugActorDiagnostics: getDnD35eDebugActorDiagnostics,
+  restoreActorResourcesForDebug: restoreDnD35eActorResourcesForDebug,
+  getXpThresholdForLevel(_state, _entityId, targetLevel) {
+    return computeXpThresholdForLevel(targetLevel);
   },
   createBlankSlateSeed(): RulesetBlankSlateSeed {
     return {

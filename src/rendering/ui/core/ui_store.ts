@@ -83,6 +83,12 @@ export type ActiveDialogRequest =
 /** Per-domain monotonic render counters incremented only when a PresentationDomain is dirty. */
 export type DomainVersionMap = Readonly<Record<PresentationDomain, number>>;
 
+/** One-shot focus request used to open the Dev Console on a specific tab or command card (`M228`). */
+export interface DebugConsoleFocusRequest {
+  readonly tab: 'telemetry' | 'commands' | 'inspector' | 'social';
+  readonly commandId?: string | undefined;
+}
+
 /** Complete immutable UI store snapshot consumed by Preact views via `useUiSelector`. */
 export interface UIStoreSnapshot {
   readonly gameState: GameState | null;
@@ -95,6 +101,7 @@ export interface UIStoreSnapshot {
   readonly inspectTooltip: InspectTooltipDTO | null;
   readonly settingsVersion: number;
   readonly settingsInitialTab: string | null;
+  readonly debugConsoleFocus: DebugConsoleFocusRequest | null;
   readonly selectedRulesetId: RulesetId;
   readonly selectedCampaignId: string | null;
   readonly availableCampaigns: ReadonlyArray<CampaignRegistryEntry>;
@@ -132,6 +139,7 @@ function createInitialSnapshot(): UIStoreSnapshot {
     inspectTooltip: null,
     settingsVersion: 0,
     settingsInitialTab: null,
+    debugConsoleFocus: null,
     selectedRulesetId: 'classic',
     selectedCampaignId: null,
     availableCampaigns: [],
@@ -257,6 +265,18 @@ export class UIStore {
   /** Sets the initial tab ID to activate when Settings opens (`'keybinds'`, `'display'`, etc.). */
   public setSettingsInitialTab(tabId: string | null): void {
     this.commit({ settingsInitialTab: tabId });
+  }
+
+  /** Requests the Dev Console to open/focus a specific tab and optional command card (`M228`). */
+  public requestDebugConsoleFocus(request: DebugConsoleFocusRequest): void {
+    this.commit({ debugConsoleFocus: request });
+  }
+
+  /** Clears the pending Dev Console focus request once consumed. */
+  public clearDebugConsoleFocus(): void {
+    if (this.snapshot.debugConsoleFocus !== null) {
+      this.commit({ debugConsoleFocus: null });
+    }
   }
 
   /** Updates menu selection slice fields (ruleset, campaign, campaign list, or loading flag). */

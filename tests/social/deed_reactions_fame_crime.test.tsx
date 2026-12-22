@@ -586,8 +586,10 @@ describe('Milestone 208: Unified DeedReactionRule Engine, Orthogonal Fame/Infamy
 
     // DebugOverlay SSR exposes Fame, Infamy, and Bounties cleanly
     const debugState: GameState = { ...inspectState, uiMode: UIMode.Debug };
+    uiStore.requestDebugConsoleFocus({ tab: 'social' });
     uiStore.syncFromPresenter(debugState, false, new Set([PresentationDomain.Debug]));
     const html = renderToString(<DebugOverlay />);
+    uiStore.clearDebugConsoleFocus();
     expect(html).toContain('Fame=');
     expect(html).toContain('Infamy=');
     expect(html).toContain('Bounties &amp; Warrants');

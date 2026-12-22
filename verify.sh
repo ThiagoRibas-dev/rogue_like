@@ -60,6 +60,11 @@ echo ""
 echo "[5b/8] Running orphan runtime-export check..."
 bun run lint:orphans
 
+# [5c/8] Running dev tooling parity audit...
+echo ""
+echo "[5c/8] Running dev tooling parity audit..."
+bun run lint:devtools
+
 # [6/8] Running regression tests...
 echo ""
 echo "[6/8] Running regression tests..."

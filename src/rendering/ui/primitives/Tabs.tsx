@@ -66,7 +66,7 @@ export function Tabs({ tabs, activeTabId, onSelectTab, ariaLabel = 'Tabs', class
           >
             {tab.icon ? `${tab.icon} ` : ''}
             {tab.label}
-            {tab.badge ? <span style={{ marginLeft: 'var(--ui-space-1)' }}>{tab.badge}</span> : null}
+            {tab.badge ? <span className="ui-tabs__badge">{tab.badge}</span> : null}
           </button>
         );
       })}

@@ -648,14 +648,19 @@ describe('Phase 54 / Milestone 204: Sparse Pairwise SocialGraph, Opinion Ledger,
       ...inspectState(state),
       uiMode: UIMode.Debug
     };
+    uiStore.requestDebugConsoleFocus({ tab: 'inspector' });
     uiStore.syncFromPresenter(debugState, false, new Set([PresentationDomain.Debug]));
-    const debugHtml = renderToString(<DebugOverlay />);
-    expect(debugHtml).toContain('Social vs Player:');
-    expect(debugHtml).toContain('Lady Evelyn');
-    expect(debugHtml).toContain('Saved her estate');
-    expect(debugHtml).toContain('[SECRET]');
-    expect(debugHtml).toContain('Deceased / Afterlife Soul Archive');
-    expect(debugHtml).toContain('Lord Cedric');
+    const inspectorHtml = renderToString(<DebugOverlay />);
+    expect(inspectorHtml).toContain('Social vs Player:');
+    expect(inspectorHtml).toContain('Lady Evelyn');
+    expect(inspectorHtml).toContain('Saved her estate');
+    expect(inspectorHtml).toContain('[SECRET]');
+
+    uiStore.requestDebugConsoleFocus({ tab: 'social' });
+    const socialHtml = renderToString(<DebugOverlay />);
+    uiStore.clearDebugConsoleFocus();
+    expect(socialHtml).toContain('Deceased / Afterlife Soul Archive');
+    expect(socialHtml).toContain('Lord Cedric');
   });
 
   test('6. Audit hardening: Friendly+Grudge single-step (no double-penalty), Charmed hostility/FOV SPOC, strict sourceOnly, scripted traitor preservation, Diplomacy SocialGraph & Cartridge grudge policy', () => {

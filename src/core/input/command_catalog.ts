@@ -467,8 +467,8 @@ export const CONSOLE_COMMANDS: ReadonlyArray<CommandDefinition> = [
   },
   {
     id: 'debug.spawn_entity',
-    label: 'Debug: Spawn Test Entity',
-    description: 'Spawn a test entity near the player (requires Debug Mode).',
+    label: 'Debug: Open Spawn Entity Picker',
+    description: 'Open the Dev Console focused on the searchable Spawn Entity picker (requires Debug Mode).',
     category: 'system',
     tier: 'tertiary',
     requiresDebugMode: true,
