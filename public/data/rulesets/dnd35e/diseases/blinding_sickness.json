@@ -1,0 +1,37 @@
+{
+  "blinding_sickness": {
+    "id": "blinding_sickness",
+    "name": "Blinding Sickness",
+    "kind": "disease",
+    "magicClass": "ex",
+    "deliveryVectors": ["ingested"],
+    "saveType": "fort",
+    "defaultDc": 16,
+    "incubation": {
+      "mode": "dice",
+      "dice": "1d3",
+      "unit": "day"
+    },
+    "periodicEffects": {
+      "saveOnTrigger": false,
+      "intervalDiceOrFixed": "1 day",
+      "payload": {
+        "abilityDeltas": [
+          { "ability": "str", "dice": "1d4", "mode": "damage" }
+        ],
+        "thresholdCheck": {
+          "triggerAbility": "str",
+          "minSingleRollDamage": 2,
+          "saveType": "fort",
+          "onFailConditionId": "blinded",
+          "permanent": true
+        }
+      }
+    },
+    "recovery": {
+      "mode": "consecutive_saves",
+      "savesRequired": 2
+    },
+    "description": "Spread in tainted water; deals 1d4 Str damage per day. Whenever a victim takes 2 or more Str damage on a single roll, they must succeed on a Fortitude save (DC 16) or become permanently blinded."
+  }
+}

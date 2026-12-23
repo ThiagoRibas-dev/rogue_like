@@ -21,6 +21,7 @@ import {
   type StatusEffectsComponent
 } from '../../../types/components.types.ts';
 import type { EntityId, GameState } from '../../../types/game-state.types.ts';
+import { applyDnD35eAbilityLossToActor } from './ability_loss_helper.ts';
 import { processDnD35eDamage } from '../cartridge/dnd35e_damage_processor.ts';
 import { evaluateDnD35eEntityDAG } from '../cartridge/dnd35e_dag_adapter.ts';
 import { DND35E_BREATH_KEY, DND35E_DELIVERY_TAG, DND35E_FEATURE_TAG } from '../constants/protocol_keys.constants.ts';
@@ -581,19 +582,18 @@ export function executeDragonBreathWeaponMode(
 
     if (mode.effectKind === 'ability_damage' && mode.abilityDamageStat) {
       const dmgCount = computeBreathAbilityDamageCount(mode, currentTierIndex);
-      const tDnd = getDnD35EntityData(nextState, tid);
-      const abState = tDnd.abilityScores[mode.abilityDamageStat];
-      if (abState.base !== null) {
-        nextState = setDnD35EntityData(nextState, tid, {
-          ...tDnd,
-          abilityScores: {
-            ...tDnd.abilityScores,
-            [mode.abilityDamageStat]: { ...abState, damage: abState.damage + dmgCount }
-          }
-        });
+      const lossRes = applyDnD35eAbilityLossToActor(
+        nextState,
+        tid,
+        [{ ability: mode.abilityDamageStat, kind: 'damage', amount: dmgCount }],
+        { killerId: actorId }
+      );
+      nextState = lossRes.state;
+      const appliedAmount = lossRes.applied.reduce((sum, entry) => sum + entry.amount, 0);
+      if (appliedAmount > 0) {
         nextState = addMessage(
           nextState,
-          `${tName} suffers ${dmgCount} ${mode.abilityDamageStat.toUpperCase()} damage from ${mode.name}!`,
+          `${tName} suffers ${appliedAmount} ${mode.abilityDamageStat.toUpperCase()} damage from ${mode.name}!`,
           MessageLogCategory.CombatHit
         );
       }
@@ -870,17 +870,12 @@ export function executeLiveDnD35eSpecialAttackUnit(
       }
       if (unit.abilityDamageStat && unit.abilityDamageDice) {
         const abDmg = Math.max(1, evaluateDiceExpression(unit.abilityDamageDice).total);
-        const tDnd = getDnD35EntityData(runningState, tid);
-        const score = tDnd.abilityScores[unit.abilityDamageStat];
-        if (score.base !== null) {
-          runningState = setDnD35EntityData(runningState, tid, {
-            ...tDnd,
-            abilityScores: {
-              ...tDnd.abilityScores,
-              [unit.abilityDamageStat]: { ...score, damage: score.damage + abDmg }
-            }
-          });
-        }
+        runningState = applyDnD35eAbilityLossToActor(
+          runningState,
+          tid,
+          [{ ability: unit.abilityDamageStat, kind: 'damage', amount: abDmg }],
+          { killerId: attackerId }
+        ).state;
       }
       if (unit.negativeLevels !== undefined && unit.negativeLevels > 0) {
         const tDnd = getDnD35EntityData(runningState, tid);

@@ -1,0 +1,27 @@
+{
+  "malyss_root_paste": {
+    "id": "malyss_root_paste",
+    "name": "Malyss Root Paste",
+    "kind": "poison",
+    "magicClass": "ex",
+    "deliveryVectors": ["contact"],
+    "saveType": "fort",
+    "defaultDc": 16,
+    "incubation": { "mode": "fixed", "turns": 10, "unit": "round" },
+    "initialEffects": {
+      "abilityDeltas": [{ "ability": "dex", "dice": "1", "mode": "damage" }]
+    },
+    "periodicEffects": {
+      "saveOnTrigger": true,
+      "intervalDiceOrFixed": "1 minute",
+      "intervalTurns": 10,
+      "maxStages": 2,
+      "payload": {
+        "abilityDeltas": [{ "ability": "dex", "dice": "2d4", "mode": "damage" }]
+      }
+    },
+    "recovery": { "mode": "single_stage", "savesRequired": 1 },
+    "marketPriceGp": 500,
+    "description": "Contact poison (DC 16); 1 Dex damage initial, 2d4 Dex damage secondary."
+  }
+}

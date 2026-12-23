@@ -949,7 +949,7 @@ describe('Milestone 220 — Tasks 220.1, 220.2 & 220.3 (Action Taxonomy, Ranged,
     expect(getDnD35EntityData(strikeRes.state, archerId).encounterHitCountsByTarget?.[String(defenderId)]).toBe(1);
     expect(getDnD35EntityData(strikeRes.state, defenderId).conditions).toContain('staggered');
     const defStatus = getComponent(strikeRes.state, defenderId, ComponentType.StatusEffects) as StatusEffectsComponent | undefined;
-    expect(defStatus?.activeEffects.some((e) => e.pendingSecondarySave?.conditionId === 'paralyzed')).toBe(true);
+    expect(defStatus?.activeEffects.some((e) => e.progressionState?.delayedCondition?.conditionId === 'paralyzed')).toBe(true);
 
     // 3. Live executeDragonBreathWeaponMode verifying cooldownDeltaRounds min-1 clamp and shapeOverride
     const [d1, dragonId] = createEntity(state);

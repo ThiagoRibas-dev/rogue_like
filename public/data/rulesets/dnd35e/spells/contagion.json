@@ -47,7 +47,9 @@
           "effect": "negates"
         },
         "type": "condition",
-        "conditionId": "diseased",
+        "conditionId": "none",
+        "afflictionId": "filth_fever",
+        "immediateOnset": true,
         "eachRoundSaveRetry": false,
         "curesConditions": []
       }

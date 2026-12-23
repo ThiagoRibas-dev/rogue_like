@@ -1,0 +1,30 @@
+{
+  "oil_of_taggit": {
+    "id": "oil_of_taggit",
+    "name": "Oil of Taggit",
+    "kind": "poison",
+    "magicClass": "ex",
+    "deliveryVectors": ["ingested"],
+    "saveType": "fort",
+    "defaultDc": 15,
+    "incubation": { "mode": "fixed", "turns": 10, "unit": "round" },
+    "initialEffects": {
+      "abilityDeltas": []
+    },
+    "periodicEffects": {
+      "saveOnTrigger": true,
+      "intervalDiceOrFixed": "1 minute",
+      "intervalTurns": 10,
+      "maxStages": 2,
+      "payload": {
+        "abilityDeltas": [],
+        "conditions": [
+          { "conditionId": "unconscious", "durationDice": "1d3", "durationUnit": "hour" }
+        ]
+      }
+    },
+    "recovery": { "mode": "single_stage", "savesRequired": 1 },
+    "marketPriceGp": 90,
+    "description": "Ingested poison (DC 15); no initial effect, unconsciousness for 1d3 hours secondary."
+  }
+}

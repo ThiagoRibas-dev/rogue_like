@@ -58,6 +58,7 @@ export const SPELL_IDS_I_TO_Z = [
   'phantasmal_killer',
   'phase_door',
   'plant_growth',
+  'poison',
   'polar_ray',
   'polymorph_any_object',
   'power_word_blind',

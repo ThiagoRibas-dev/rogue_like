@@ -10,7 +10,7 @@ import { upsertPropertyOverlayLayer } from '../../../core/ecs/property_overlay.t
 import { addFloatingText } from '../../../systems/damage.system.ts';
 import { addMessage, MessageLogCategory } from '../../../systems/message.system.ts';
 import { isHostile } from '../../../utils/faction.ts';
-import { applyStatusEffect } from '../../../systems/status-effect.system.ts';
+import { applyStatusEffect, removeStatusEffect } from '../../../systems/status-effect.system.ts';
 import { getEffectiveWorldClockConfig } from '../../../systems/world_clock.system.ts';
 import {
   ComponentType,
@@ -57,8 +57,10 @@ import {
   syncDnD35eActorSpatialFootprint
 } from '../spatial/footprint_resolver.ts';
 import { resolveTypedModifiers } from '../modifiers/stacking_engine.ts';
+import { checkMagicalAbilityHealingAllowed, cureOrTreatDnD35eAfflictions } from '../afflictions/affliction_cure.ts';
+import { exposeActorToAffliction } from '../afflictions/affliction_exposure.ts';
+import { applyDnD35eAbilityLossToActor } from '../combat/ability_loss_helper.ts';
 import { getDnD35EntityData, getDnD35ItemsRegistry, setDnD35EntityData } from '../srd_registry.ts';
-import { applyAbilityScoreLoss, computeEffectiveAbilityScore, evaluateAbilityCollapseState } from '../abilities.ts';
 import {
   ALL_ABILITY_IDS,
   type AbilityScoresRecord,
@@ -189,6 +191,7 @@ export interface ApplySpellEffectsContext {
   readonly saveResultByUnitId: Readonly<Record<string, boolean>>;
   readonly sysContent: DnD35SystemContent | undefined;
   readonly dcBonus?: number | undefined;
+  readonly effectiveSaveDc?: number | undefined;
   readonly targetItemEntityId?: EntityId | undefined;
   readonly subTarget?: SubTargetRef | undefined;
   readonly damageConversion?: DnD35MetamagicDescriptor['damageConversion'] | undefined;
@@ -751,6 +754,7 @@ function applySingleSpellUnit(
       if (!fighter) return runningState;
       const healRes = applyDnD35eHealingToActor(runningState, targetId, amount, {
         sourceKind: 'spell',
+        casterLevel,
         ...(spell.subschool !== undefined ? { spellSubschool: spell.subschool } : {}),
         effectTags: [
           ...spell.descriptors,
@@ -917,6 +921,12 @@ function applySingleSpellUnit(
         (r) => r.ruleKey === 'heals_temporary_ability_damage_and_fatigue'
       );
       if (lesserHealOverride) {
+        const abHealCheck = checkMagicalAbilityHealingAllowed({
+          state: runningState,
+          targetId,
+          casterLevel
+        });
+        runningState = abHealCheck.state;
         const curDnd = getDnD35EntityData(runningState, targetId);
         const healAmt = Math.max(
           1,
@@ -930,16 +940,16 @@ function applySingleSpellUnit(
         let changed = false;
         for (const abId of ALL_ABILITY_IDS) {
           const score = curDnd.abilityScores[abId];
-          if (score.damage > worstDmg) {
+          if (abHealCheck.allowed && score.damage > worstDmg) {
             worstDmg = score.damage;
             worstAb = abId;
           }
-          if (score.tempPenalty > 0) {
+          if (abHealCheck.allowed && score.tempPenalty > 0) {
             nextAbilities[abId] = { ...nextAbilities[abId]!, tempPenalty: 0 };
             changed = true;
           }
         }
-        if (worstAb !== undefined && worstDmg > 0) {
+        if (abHealCheck.allowed && worstAb !== undefined && worstDmg > 0) {
           const prevScore = nextAbilities[worstAb]!;
           nextAbilities[worstAb] = { ...prevScore, damage: Math.max(0, prevScore.damage - healAmt) };
           changed = true;
@@ -982,33 +992,71 @@ function applySingleSpellUnit(
     }
 
     case 'condition': {
-      const targetDnd = getDnD35EntityData(runningState, targetId);
       const cureSet = new Set(unit.curesConditions);
-      const filtered = targetDnd.conditions.filter((c) => !cureSet.has(c));
+      let blockedCureSet = new Set<string>();
+      if (unit.curesConditions.length > 0) {
+        const cureRes = cureOrTreatDnD35eAfflictions({
+          state: runningState,
+          targetId,
+          cureTags: unit.curesConditions,
+          casterLevel
+        });
+        runningState = cureRes.state;
+        blockedCureSet = new Set(cureRes.blockedCureTags);
+        const postCureStatusComp = getComponent(runningState, targetId, ComponentType.StatusEffects) as
+          StatusEffectsComponent | undefined;
+        for (const eff of postCureStatusComp?.activeEffects ?? []) {
+          if (cureSet.has(eff.effectId) && !blockedCureSet.has(eff.effectId.toLowerCase())) {
+            runningState = removeStatusEffect(runningState, targetId, eff.effectId, 'cured');
+          }
+        }
+      }
+      const targetDnd = getDnD35EntityData(runningState, targetId);
+      const filtered = targetDnd.conditions.filter((c) => !cureSet.has(c) || blockedCureSet.has(c.toLowerCase()));
       const rawCondId = unit.conditionId;
       const isValidCondition =
         rawCondId !== 'none' &&
         (sysContent?.conditionEffects === undefined
           ? !CURE_ONLY_CONDITION_SENTINELS.has(rawCondId)
           : sysContent.conditionEffects[rawCondId] !== undefined);
+      if (unit.afflictionId !== undefined) {
+        if (filtered.length !== targetDnd.conditions.length) {
+          runningState = setDnD35EntityData(runningState, targetId, { ...targetDnd, conditions: filtered });
+        }
+        const affDef = sysContent?.poisons?.[unit.afflictionId] ?? sysContent?.diseases?.[unit.afflictionId];
+        const expRes = exposeActorToAffliction({
+          state: runningState,
+          targetId,
+          afflictionId: unit.afflictionId,
+          sourceEntityId: casterId,
+          originOverride: 'sp',
+          skipInitialSave: true,
+          immediateOnset: unit.immediateOnset ?? true,
+          ...(affDef?.kind === 'poison' && ctx.effectiveSaveDc !== undefined
+            ? { dcOverride: ctx.effectiveSaveDc }
+            : {}),
+          sourcePath: `spell:${spell.id}:${castId}`,
+          casterLevel
+        });
+        runningState = expRes.state;
+        if (expRes.contracted && isValidCondition) {
+          const postDnd = getDnD35EntityData(runningState, targetId);
+          const nextConds = applyConditionWithEscalation(
+            postDnd.conditions,
+            rawCondId as DnD35ConditionId,
+            sysContent?.conditionEffects
+          );
+          runningState = setDnD35EntityData(runningState, targetId, { ...postDnd, conditions: nextConds });
+          tracker.appliedConditions.push({ unitId: unit.unitId, conditionId: rawCondId, unit });
+        }
+        return runningState;
+      }
       const nextConds = isValidCondition
         ? applyConditionWithEscalation(filtered, rawCondId as DnD35ConditionId, sysContent?.conditionEffects)
         : filtered;
       runningState = setDnD35EntityData(runningState, targetId, { ...targetDnd, conditions: nextConds });
       if (isValidCondition) {
         tracker.appliedConditions.push({ unitId: unit.unitId, conditionId: rawCondId, unit });
-      }
-      const statusComp = getComponent(runningState, targetId, ComponentType.StatusEffects) as
-        StatusEffectsComponent | undefined;
-      if (statusComp && cureSet.size > 0) {
-        const nextActive = statusComp.activeEffects.filter(
-          (eff) => !cureSet.has(eff.effectId) && !(eff.effectId === 'poison' && cureSet.has('poisoned'))
-        );
-        if (nextActive.length === 0) {
-          runningState = removeComponent(runningState, targetId, ComponentType.StatusEffects);
-        } else if (nextActive.length !== statusComp.activeEffects.length) {
-          runningState = addComponent(runningState, targetId, { ...statusComp, activeEffects: nextActive });
-        }
       }
       return runningState;
     }
@@ -1018,46 +1066,33 @@ function applySingleSpellUnit(
       const expr = buildScaledDiceExpression(unit.dice, 0, flat);
       const rawLoss = Math.max(MIN_ABILITY_SCORE_DEFAULT, evaluateDiceExpression(expr).total);
       const targetDag = evaluateDnD35eEntityDAG(runningState, targetId);
+      const targetDnd = targetDag?.dndData ?? getDnD35EntityData(runningState, targetId);
       const imm = targetDag?.dndData.immunities ?? [];
       if (spell.descriptors.some((desc) => imm.includes(desc))) {
         const targetName = resolveEntityDisplayName(runningState, targetId, 'Target');
         return addMessage(runningState, `${targetName} is immune to ${spell.name}.`, MessageLogCategory.CombatMiss);
       }
-      const targetDnd = getDnD35EntityData(runningState, targetId);
       if (unit.harmKind === 'damage' || unit.harmKind === 'drain') {
-        const curAb = targetDnd.abilityScores[unit.ability];
-        if (curAb.base === null) return runningState;
-        const currentEff = computeEffectiveAbilityScore(curAb) ?? curAb.base;
-        const allowedMaxLoss = Math.max(0, currentEff - unit.minimumScore);
-        const appliedLoss = Math.min(rawLoss, allowedMaxLoss);
-        if (appliedLoss <= 0) return runningState;
-        const updatedAb = applyAbilityScoreLoss(
-          curAb,
-          unit.harmKind === 'damage' ? { damageDelta: appliedLoss } : { drainDelta: appliedLoss }
+        const lossRes = applyDnD35eAbilityLossToActor(
+          runningState,
+          targetId,
+          [
+            {
+              ability: unit.ability,
+              kind: unit.harmKind,
+              amount: rawLoss,
+              ...(unit.minimumScore !== undefined ? { minimumScore: unit.minimumScore } : {})
+            }
+          ],
+          { killerId: casterId }
         );
-        const nextAbilities: AbilityScoresRecord = {
-          ...targetDnd.abilityScores,
-          [unit.ability]: updatedAb
-        };
-        const collapse = evaluateAbilityCollapseState(nextAbilities);
-        const nextConds =
-          collapse === 'helpless_paralyzed'
-            ? applyConditionWithEscalation(targetDnd.conditions, 'paralyzed', sysContent?.conditionEffects)
-            : collapse === 'unconscious'
-              ? applyConditionWithEscalation(targetDnd.conditions, 'unconscious', sysContent?.conditionEffects)
-              : targetDnd.conditions;
-        runningState = setDnD35EntityData(runningState, targetId, {
-          ...targetDnd,
-          abilityScores: nextAbilities,
-          conditions: nextConds
-        });
-        if (collapse === 'dead') {
-          runningState = addComponent(runningState, targetId, { type: ComponentType.Death, killerId: casterId });
-        }
+        runningState = lossRes.state;
+        const appliedAmount = lossRes.applied.reduce((sum, entry) => sum + entry.amount, 0);
+        if (appliedAmount <= 0) return runningState;
         const targetName = resolveEntityDisplayName(runningState, targetId, 'Target');
         return addMessage(
           runningState,
-          `${spell.name} deals ${appliedLoss} ${unit.ability.toUpperCase()} ${unit.harmKind} to ${targetName}.`,
+          `${spell.name} deals ${appliedAmount} ${unit.ability.toUpperCase()} ${unit.harmKind} to ${targetName}.`,
           MessageLogCategory.CombatHit
         );
       }

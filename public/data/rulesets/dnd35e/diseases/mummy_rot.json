@@ -1,0 +1,42 @@
+{
+  "mummy_rot": {
+    "id": "mummy_rot",
+    "name": "Mummy Rot",
+    "kind": "disease",
+    "magicClass": "su",
+    "deliveryVectors": ["contact"],
+    "saveType": "fort",
+    "defaultDc": 16,
+    "incubation": {
+      "mode": "fixed",
+      "turns": 10,
+      "unit": "minute"
+    },
+    "periodicEffects": {
+      "saveOnTrigger": false,
+      "intervalDiceOrFixed": "1 day",
+      "payload": {
+        "abilityDeltas": [
+          { "ability": "con", "dice": "1d6", "mode": "damage" },
+          { "ability": "cha", "dice": "1d6", "mode": "damage" }
+        ],
+        "preventNaturalAbilityHealing": true,
+        "preventMagicalAbilityHealing": true
+      }
+    },
+    "recovery": {
+      "mode": "magic_only",
+      "savesRequired": 0
+    },
+    "cureRequirements": {
+      "requiredLockTagsFirst": ["lock:curse"],
+      "casterLevelCheckDc": 20,
+      "healingCasterLevelCheckDc": 20,
+      "spellResistanceFromDc": false
+    },
+    "onZeroScoreOrDeath": {
+      "permanentConditionId": "dead"
+    },
+    "description": "Supernatural curse-disease with a 1-minute incubation dealing 1d6 Con and 1d6 Cha damage daily. Cannot recover naturally; Conjuration (Healing) requires a DC 20 CL check, and Remove Curse (DC 20 CL check) must lift the curse before Remove Disease can cure it."
+  }
+}

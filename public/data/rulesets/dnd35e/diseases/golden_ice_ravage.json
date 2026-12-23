@@ -1,0 +1,43 @@
+{
+  "golden_ice_ravage": {
+    "id": "golden_ice_ravage",
+    "name": "Golden Ice Ravage",
+    "kind": "ravage",
+    "magicClass": "su",
+    "deliveryVectors": ["contact"],
+    "saveType": "fort",
+    "defaultDc": 14,
+    "incubation": {
+      "mode": "fixed",
+      "turns": 10,
+      "unit": "minute"
+    },
+    "initialEffects": {
+      "abilityDeltas": [
+        { "ability": "dex", "dice": "1d6", "mode": "damage" }
+      ]
+    },
+    "periodicEffects": {
+      "saveOnTrigger": true,
+      "intervalDiceOrFixed": "1 minute",
+      "intervalTurns": 10,
+      "maxStages": 2,
+      "payload": {
+        "abilityDeltas": [
+          { "ability": "dex", "dice": "2d6", "mode": "damage" }
+        ]
+      }
+    },
+    "recovery": {
+      "mode": "single_stage",
+      "savesRequired": 1
+    },
+    "targetingAndBypass": {
+      "requiredTargetTagsAny": ["alignment:evil"],
+      "bypassImmunityTags": ["poison", "undead"],
+      "addSourceCharismaToDamage": true,
+      "extraEvilTierBonusDamage": 1
+    },
+    "description": "An exalted ravage affecting only evil creatures (bypassing poison and undead immunities); inflicts 1d6 Dex initial and 2d6 Dex secondary damage plus Charisma bonus (BoED p. 47)."
+  }
+}

@@ -662,7 +662,15 @@ describe('D&D 3.5e Declarative Feat & Weapon Mechanics (Ability Focus, Bastard S
       forcedRiderSaveRoll: 14
     });
     expect(boostedResult.hit).toBe(true);
-    expect(getDnD35EntityData(boostedResult.state, defenderId).conditions).toContain('sickened');
+    expect(getDnD35EntityData(boostedResult.state, defenderId).abilityScores.str.damage).toBeGreaterThan(0);
+    const spiderStatuses = getComponent(boostedResult.state, defenderId, ComponentType.StatusEffects) as
+      | StatusEffectsComponent
+      | undefined;
+    const venomEffect = spiderStatuses?.activeEffects.find(
+      (e) => e.progressionState?.payloadId === 'medium_spider_venom'
+    );
+    expect(venomEffect).toBeDefined();
+    expect(venomEffect?.progressionState?.overrideDc).toBe(16);
     const dcLog = boostedResult.state.messages.find(
       (m) => m.cssClass === MessageLogCategory.CombatHit && m.text.includes('DC 16')
     );
@@ -693,7 +701,13 @@ describe('D&D 3.5e Declarative Feat & Weapon Mechanics (Ability Focus, Bastard S
       forcedRiderSaveRoll: 1
     });
     expect(drResult.hit).toBe(true);
-    expect(getDnD35EntityData(drResult.state, defenderId).conditions).not.toContain('sickened');
+    expect(getDnD35EntityData(drResult.state, defenderId).abilityScores.str.damage).toBe(0);
+    const drStatuses = getComponent(drResult.state, defenderId, ComponentType.StatusEffects) as
+      | StatusEffectsComponent
+      | undefined;
+    expect(drStatuses?.activeEffects.some((e) => e.progressionState?.payloadId === 'medium_spider_venom') ?? false).toBe(
+      false
+    );
   });
 
   test('Owned-Target Gating & Dropdown Filtering: Ability Focus ($selected) and Improved Natural Attack (naturalWeaponIds)', () => {

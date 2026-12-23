@@ -21,6 +21,8 @@ import {
   findDnD35eAbilityHandler,
   findDnD35eAbilityHandlerByTargetingVerb
 } from './cartridge/ability_dispatch_registry.ts';
+import { tryDnD35ePurgeStatusEffect } from './afflictions/affliction_cure.ts';
+import { resolveDnD35eAfflictionStage } from './afflictions/affliction_progression.ts';
 import { processDnD35eDamage, resolveDnD35eMeleeAttack } from './cartridge/dnd35e_combat_adapter.ts';
 import { onDnD35eStatusEffectExpired, projectDnD35eActiveEffects } from './cartridge/dnd35e_active_effects.ts';
 import {
@@ -419,6 +421,8 @@ export const dnd35eRulesetContract: RulesetContract = {
     }
     return nextState;
   },
+  resolveStatusProgressionStage: resolveDnD35eAfflictionStage,
+  tryPurgeStatusEffect: tryDnD35ePurgeStatusEffect,
   resolveStatusSecondaryStage(state, entityId, _activeEffect, statusDef) {
     const dc = statusDef.secondarySaveDc ?? 14;
     const effectTags =
@@ -651,12 +655,27 @@ export const dnd35eRulesetContract: RulesetContract = {
     };
   },
   getReferenceOptions(doc, kind) {
+    const sysObj = doc.systemContent as Readonly<Record<string, unknown>> | undefined;
     if (kind === 'effect') {
-      const sysSpells = (doc.systemContent as Readonly<Record<string, unknown>> | undefined)?.['spells'];
+      const sysSpells = sysObj?.['spells'];
       if (sysSpells && typeof sysSpells === 'object' && !Array.isArray(sysSpells)) {
         return Object.keys(sysSpells as Record<string, unknown>)
           .sort()
           .map((id) => `spell:${id}`);
+      }
+      return null;
+    }
+    if (kind === 'disease') {
+      const sysDiseases = sysObj?.['diseases'];
+      if (sysDiseases && typeof sysDiseases === 'object' && !Array.isArray(sysDiseases)) {
+        return Object.keys(sysDiseases as Record<string, unknown>).sort();
+      }
+      return null;
+    }
+    if (kind === 'poison') {
+      const sysPoisons = sysObj?.['poisons'];
+      if (sysPoisons && typeof sysPoisons === 'object' && !Array.isArray(sysPoisons)) {
+        return Object.keys(sysPoisons as Record<string, unknown>).sort();
       }
       return null;
     }

@@ -35,6 +35,7 @@ import type {
 import { evaluateDnD35eEntityDAG, type DnD35EntityDAGResult } from '../cartridge/dnd35e_dag_adapter.ts';
 import { resolveAttackRoll } from './attack_roll.ts';
 import type { DnD35ResolvedStrikeProfile } from './attack_routine.ts';
+import { exposeActorToAffliction } from '../afflictions/affliction_exposure.ts';
 import { resolveCleaveFollowupEligibility } from './cleave_whirlwind.ts';
 import { mitigateIncomingDamage, resolveEffectiveDamageReduction, resolveSavingThrow } from './damage_vitality.ts';
 import { resolveEffectiveEnergyResistance } from './invariant_scaling.ts';
@@ -334,6 +335,20 @@ export function resolveNaturalWeaponOnHitRiders(params: {
 
   for (const rider of params.onHitRiders) {
     if (!shouldTriggerOnHitRider(rider, physMitigation.finalDamage, true)) continue;
+    const declarativeAfflictionId = rider.afflictionId ?? rider.poisonId ?? rider.diseaseId;
+    if (declarativeAfflictionId !== undefined) {
+      runningState = exposeActorToAffliction({
+        state: runningState,
+        targetId: params.defenderId,
+        afflictionId: declarativeAfflictionId,
+        dcOverride: rider.dc,
+        sourcePath: `rider:${rider.riderId}`,
+        applySourceAbilityFocus: true,
+        ...(params.attackerId !== undefined ? { sourceEntityId: params.attackerId } : {}),
+        ...(params.forcedRiderSaveRoll !== undefined ? { forcedSaveRoll: params.forcedRiderSaveRoll } : {})
+      }).state;
+      continue;
+    }
     const isImmune =
       defenderData.immunities.includes(rider.type) ||
       defenderData.immunities.includes(rider.riderId) ||

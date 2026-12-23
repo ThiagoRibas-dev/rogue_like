@@ -1,56 +1,52 @@
-# Implementation Plan — Playtest Stabilization, Performance, Conditions, Rest, Builder/UI & Placement Validation
+# Implementation Plan — Phase 64: Unified Disease & Poison Systems (Pass 1: M229–M232)
 
-*Phase 2 Solution-Space Plan built from confirmed `./docs/research_notes.md` and user gate decisions (Q1: RAW PHB p. 145 solo negative-HP hourly recovery; Q2: skip `realms-of-shroudgarde/areas.json` safe-rest tag edits for now; Q3: hard validator error on static non-walkable placements + runtime procedural placement validation & error-retry).*
+*Phase 2 Solution-Space Plan built from confirmed `./docs/research_notes.md` and aligned with `docs/MILESTONES.md` (Phase 64: M229–M232; Pass 2 harvesting/crafting/exotics in M233–M234; full 1,677-file rules-content parity audit in Phase 65: M235–M252).*  
+*Note: The prior Playtest Stabilization implementation plan is preserved in git history (`cd0dd8ed`).*
 
 ---
 
-## 0. Confirmed Scope & User Decisions
+## 0. Confirmed Architecture & Reasonable Defaults for Open Preferences
 
-This plan covers **11 verified workstreams** across Tier 1 Console, Tier 2 D&D 3.5e Cartridge, Tier 3 System Content, Editor Validators, and UI:
+Before approving implementation, please review the **3 open product-behavior defaults** baked into this plan (all parameterized cleanly so adjusting any one of them is a 1-line option/constant change):
 
-1. **RHD Visibility Gate** (`hasRaceRacialHitDice` SPOC + drop `.default({})` from `DnD35RhdProgressionSchema`).
-2. **Psionic & Metapsionic Feat Prerequisites** (RAW XPH distinction: `metapsionic` → `min_manifester_level: 1`; `psionic` → declarative psionic-creature check + backfill 19 feats in JSON).
-3. **Character Creation & Modal Layout Fixes** (`primitives.css`, `dnd35e.css`, `DnD35eSharedFeatsStep.tsx`).
-4. **Gear Shop Proficiency Resolution** (`CharBuilderGearShop.tsx` via `resolveEffectiveItemDefinition` + `baseItemId`).
-5. **Shroudgarde Town Square Turn Performance** (memoized `getDnD35ItemsRegistry`, per-entity passive aura `WeakMap` cache, flanking-graph fast-path).
-6. **Turn-Based Command Queue Spillover Prevention** (`game-loop.ts`, replay-safe & RTwP-safe).
-7. **Progress & Features Human-Readable Labels** (canonical Tier 2 parameterized-ID formatter for `buildActorFeatureEntries` & `dnd35e_ui_char_sheet.ts`).
-8. **Conditions (`PARALYZED`, `SICKENED`, `FLAT FOOTED`) & Movement/Action Blocking** (rider durations + 13 race backfills, `StatusFlatFootedUntilTurnStart` for ambush/feint, `DEFAULT_CONDITION_FLAGS` + `RulesetContract.getActorConditionFlagIds?` hook, legacy-save unlinked-condition cleanup).
-9. **Camp Ambush Spawning Fixes** (`spawnCampAmbushPatrol` LOS/reachability + weighted random pick from `spawnWeights`; **no** `realms-of-shroudgarde/areas.json` safe-tag edits per Q2).
-10. **Static Validator Hard Errors + Procedural Runtime Placement Validation & Error-Retry** (`area.validator.ts`, exported `resolveSafePlacedCoords` SPOC used by both `bootstrap.ts` and `map_generation_spawner.ts`, plus defensive bump-to-talk tile/range guard in `movement.system.ts`).
-11. **Negative-HP Downed / Dying / Stabilization / RAW Hourly Recovery & Rest Safety** (`evaluateActorDownedState`, `evaluateActorStabilizationTick`, `applyDnD35eHealingToActor` vitality sync, `world_time_skip.ts` & `rest.system.ts` vitality checks, PHB p. 145 solo hourly 10% auto-recovery loop).
+1. **Scoped Phasing (Pass 1 = M229–M232 first; Pass 2 = M233–M234 later):**
+   - **Pass 1 (this plan):** Ships the complete **Tier 1 Console** multi-stage affliction engine (`M229`), **Tier 2 D&D 3.5e** disease/poison/ravage/ability-loss/cure/Heal-skill engine (`M230`), **Tier 3 SRD** 11 core diseases + 28 DMG poisons + bestiary venoms + Pass-1-critical spell/race/class/item parity fixes (`M231`), and **UI/testing/SSOT** (`M232`).
+   - **Pass 2 (deferred to M233–M234):** Venom harvesting (`venom_gland`), `Craft (poisonmaking)`, Dragon #322 magic-poison crafting recipes/UI, opt-in NPC-to-NPC contagion spread, and exotic BoED/Positoxin/Antimagic/Psychic packs. Pass 1 still puts the declarative Pass-2 schema hooks (`qualities`, `contagious`, `targetingAndBypass`) in place so Pass 2 drops in purely via JSON + thin handlers without rewriting Tier 1 or Tier 2.
+2. **Disease Incubation Visibility (`hiddenDiseaseIncubation` option):**
+   - **Default (`false`):** Incubating diseases are **visible** in HUD/Inspector/Character Sheet with `"Incubating — onset in XdY (Nh)"` so players get transparent roguelike feedback.
+   - **Optional Toggle (`DnD35RulesetOptionsSchema.hiddenDiseaseIncubation: true`):** Enables Rules Compendium p. 46 "blind DM save" mode — hiding incubating entries (`isHiddenUntilOnset: true`) from player UI until onset hits or a `Heal` check (`DC = disease DC`) / diagnostic effect sets `diagnosed: true`.
+3. **Time-Skip & Rest Interruption Policy:**
+   - During `advanceWorldTimeBulk` / `advanceWorldTimeBulkAsync`, rest/travel **interrupts** cleanly when a player's affliction (a) hits **onset or a damaging/worsening stage**, or (b) drops an ability score to `0`, collapses, or kills the player — so a multi-day travel skip doesn't silently drain a poisoned/diseased player from 14 CON to 0 CON off-screen. Successful recovery saves tick quietly in the log without aborting travel. Controlled via `StatusProgressionState.interruptsTimeSkip` (can easily be tightened to 0-score/death-only if preferred).
 
 ---
 
 ## 1. Phase 2 Architectural Checklists
 
-### 1.1 Re-Evaluate Generalizations Against Concrete Design
+### 1.1 Re-Evaluate Console Generalizations Against Concrete Design
 
-| Proposed Primitive | Tier & File | Reuse Contract | Explicit Non-Goals / Boundaries | Verdict |
+| Proposed Primitive | Tier & File(s) | Concrete Reuse Contract | Explicit Non-Goals / Boundaries | Verdict |
 | --- | --- | --- | --- | --- |
-| **`RulesetContract.getActorConditionFlagIds?`** | Tier 1 `src/types/ruleset.types.ts` + `src/systems/status/status_condition_semantics.ts` | Optional read-only hook returning active cartridge condition IDs (`ReadonlyArray<string>`) for an entity so Tier 1 `resolveActorConditionSemantics()` merges `StatusEffectsComponent` + cartridge conditions through one `DEFAULT_CONDITION_FLAGS` matrix (`paralyzed`, `stunned`, `unconscious`, `helpless`, `dying`, etc.). | Must NOT return raw math modifiers, damage formulas, or UI strings; must NOT mutate state; Classic ruleset omits it (falls back to `StatusEffectsComponent` only). | **GENERALIZE (thin 1-method hook)** |
-| **`resolveSafePlacedCoords` + `computeReachableFloorKeys`** | Tier 1 `src/systems/map/map_generation_spawner.ts` | Canonical SPOC validating that any placed entity, room monster, or room item lands on an in-bounds, `tileDef.walkable === true`, unoccupied, and (for fixed-bounds areas) reachable-from-`startPos` floor tile, logging a structured warning and retrying via BFS + full-map fallback before refusing to spawn on a wall. | Must NOT silently teleport actors in live combat (strictly generation/spawn/wake-time); must NOT flood unbounded chunk grids (capped BFS when `map.chunkGrid !== undefined`). | **GENERALIZE (export & strengthen existing SPOC)** |
-| **Downed / Dying / Stabilization (`evaluateActorDownedState` + `evaluateActorStabilizationTick`)** | Tier 1 `src/systems/death.system.ts` (already exists!) + Tier 2 `src/rulesets/dnd35e/cartridge/dnd35e_downed_state.ts` | Wire D&D 3.5e into the **existing** Tier 1 `RulesetContract` hooks instead of inventing a parallel Console hook. Tier 1 `world_time_skip.ts` & `rest.system.ts` read canonical `ComponentType.Death`, `FighterComponent.vitalityState`, and `resolveActorConditionSemantics().skipsTurn`. | Do NOT embed D&D `-10 HP` or `10%` stabilization math in Tier 1 `death.system.ts` or `rest.system.ts`; keep RAW thresholds & hourly recovery math in Tier 2 `dnd35e_downed_state.ts`. | **REUSE EXISTING TIER 1 HOOKS** |
-| **Camp Ambush LOS & Weighted Spawning** | Tier 1 `src/systems/rest.system.ts` | `spawnCampAmbushPatrol` filters candidate tiles by walkability, occupancy, same-room / unobstructed LOS or passable path to player, and selects templates using `ROT.RNG.getWeightedValue(spawnWeights)`. | Do NOT add D&D CR/EL math into Tier 1 `rest.system.ts`; keep `spawnWeights` ruleset-agnostic. | **FIX IN TIER 1** |
-| **Parameterized Feature / Feat Label Formatter** | Tier 2 `src/rulesets/dnd35e/ui/dnd35e_label_formatter.ts` | Pure helper formatting parameterized feat IDs (`weapon_focus:longsword` → `Weapon Focus (Longsword)`), class features, domains, and conditions from `DnD35SystemContent`. | Cartridge-specific naming conventions (`feat:target`); do NOT push into Tier 1 Console. | **KEEP IN TIER 2** |
-| **Psionic Creature Prerequisite (`has_psionic_capability`)** | Tier 2 `src/rulesets/dnd35e/prerequisite_types.ts` + `prerequisites.ts` | New `PrerequisiteNode` variant `{ type: 'is_psionic_creature' }` evaluating XPH RAW criteria (`manifesterLevel >= 1`, `power_points >= 1`, `subtype:psionic`, or feat/race/template granting a PP reserve or PLA). | Do NOT hardcode feat IDs (`wild_talent`) inside `prerequisites.ts`; read declarative `grantsPowerPoints` / `scalingPools.power_points` / `manifesterLevel` / `subtype:psionic` computed in the prereq context builders. | **KEEP IN TIER 2** |
+| **`StatusProgressionState` on `ActiveStatusEffect` + `O(stages)` event jump** | Tier 1 `src/types/components/actor_components.types.ts`, `src/systems/status/{status_tick,status_apply,status_mutation_helpers}.ts`, `src/systems/world_time_skip.ts` | Ruleset-agnostic state machine stored directly on `ActiveStatusEffect.progressionState`: holds `kind`, `payloadId`, `stage`, `turnsUntilNextCheck`, `intervalTurns`, `stageIndex`, `consecutiveSuccesses`, `recoverySavesRequired`, `maxStages`, `overrideDc`, `dcEscalationOffset`, `origin`, `deliveryVector`, `treatmentSaveBonus`, `lockedByTags`, `isHiddenUntilOnset`, `diagnosed`, `interruptsTimeSkip`. Console advances timers in `O(stages)` jumps, freezes countdown while suspended (`suspend_status_tag:`), and calls `RulesetContract.resolveStatusProgressionStage?`. | **Non-Goals:** No separate `AfflictionComponent` ECS type; no Fortitude/Will math, ability scores, spell resistance, or alignment logic in Tier 1; Classic ruleset keeps using `secondaryTriggerAfterTurns` seamlessly. | **GENERALIZE IN EXISTING `StatusEffectsComponent`** |
+| **Multi-instance stacking key (`instanceKey` / `statusDefId` fallback)** | Tier 1 `src/types/components/actor_components.types.ts`, `src/systems/status/status_apply.ts` | Adds optional `allowStacking?: boolean` (or explicit `effectKey` / `baseStatusId`) on `ActiveStatusEffectMetadata` so multiple simultaneous doses of the same poison (`Black Adder Venom` bite 1 + bite 2) run independent 10-round secondary clocks, while diseases (`effectId = 'disease:filth_fever'`) default to single-instance non-stacking. | Must NOT require dynamically mutating `campaign.status` at runtime; HUD/tooltip projection falls back to `active.displayName`/`active.baseStatusId`. | **EXTEND `applyStatusEffect` SAFELY** |
+| **Tag-based purge & treatment helpers** | Tier 1 `src/systems/status/status_mutation_helpers.ts` + `RulesetContract.tryPurgeStatusEffect?` | `purgeStatusEffectsMatchingTag(state, entityId, requiredTag, options)` filters active effects carrying `requiredTag` (in `grantedTags` or `campaign.status[id].tags`), checks `lockedByTags` prerequisites, invokes optional `RulesetContract.tryPurgeStatusEffect?` (for CL checks / gripping save-credit / SR), and removes cured effects via `commitStatusEffectsComponent` + `appendExpiredStatusHistory(..., 'cured' \| 'removed')` + `notifyExpiredStatusEffects`. `applyTreatmentBonusToStatusEffects` writes `treatmentSaveBonus` onto matching progression effects. | Console never encodes Mummy Rot's `DC 20` or Heal skill's `+4 competence` bonus directly; those parameters pass in via arguments / Cartridge hook. | **GENERALIZE THIN CONSOLE PURGE/TREATMENT SPOC** |
+| **`O(stages)` Local Hazard Step Cap** | Tier 1 `src/systems/world_time_skip.ts` + `src/systems/status/status_mutation_helpers.ts` | Replace boolean `hasPerTurnStatusActivity` bottleneck inside `world_time_skip.ts` with `getLocalHazardStepCap(state, defaultCap)` + `getNextStatusProgressionJumpCap(state, entityId)` so an active `progressionState` with `turnsUntilNextCheck > 1` (and no per-turn DoT/HoT/`Wound`/`Breath`/`Field`) jumps in `Math.min(BULK_CADENCE_STEP_SIZE, nextCheckTurns, shortestSuspendingWard)` strides instead of `1`-turn loops! | Does NOT bypass per-turn ticking for `perTurnDamage`, `perTurnHeal`, `ongoingBurn`, `sightAnchoredToEntityId`, `Wound`, `Breath`, or `Field`. | **FIX CRITICAL TIME-SKIP BOTTLENECK IN TIER 1** |
+| **D&D 3.5e Affliction Registries (`diseases/` + `poisons/`) & Tier 2 Engine** | Tier 2 `src/rulesets/dnd35e/afflictions/*` + Tier 3 `public/data/rulesets/dnd35e/{diseases,poisons}/*.json` | Standalone `DnD35AfflictionDefinitionSchema` loaded via `DND35E_SYSTEM_CONTENT_FILES` and memoized inside `DnD35SystemContentSchema` (`systemContentCache`). Unifies diseases, poisons, ravages, positoxins, and monster venoms. | Do NOT push `DnD35AfflictionDefinitionSchema` into Tier 1 `src/types/`; do NOT author 200 splatbook entries in Pass 1 (ship core SRD + Pass-1 monsters/spells first). | **KEEP IN TIER 2 / TIER 3** |
 
 ---
 
 ### 1.2 SPOC & Reuse Table (with Old-Brain Eviction)
 
-| Operation / Concern | Canonical SPOC Unit (Reuse / Extend / Create) | Call Sites Routed Through It | Bypass / Duplication Prevented |
+| Operation / Concern | Canonical SPOC Unit | Call Sites Routed Through It | Eviction / Bypass Prevented |
 | --- | --- | --- | --- |
-| **Check whether a race actually has Racial HD** | **Create** `hasRaceRacialHitDice(raceDef)` in `src/rulesets/dnd35e/builder/builder_ecl.ts` | `CharBuilderClassStep.tsx`, `DnD35eLevelUpClassStep.tsx`, `computeCreationDraftEclSummary` | Evicts truthy `raceDef.rhdProgression !== undefined` checks broken by Zod `.default({})`. |
-| **Resolve item proficiency across variants (Masterwork / Cold Iron / Magic)** | **Reuse** `resolveEffectiveItemDefinition()` (`src/rulesets/dnd35e/equipment_physics.ts`) + **Create** `isActorProficientWithItem(itemDef, sys, profs)` in `src/rulesets/dnd35e/proficiencies.ts` | `CharBuilderGearShop.tsx`, future equipment/merchant UI | Evicts inline `proficientWeaponIds.includes(item.id)` check that failed on `longsword_mwk` / `longsword_cold_iron`. |
-| **Read D&D 3.5e merged item registry** | **Extend** `getDnD35ItemsRegistry(campaign)` in `src/rulesets/dnd35e/srd_registry.ts` with `WeakMap` memoization + `registerDerivedWorldCacheClearer` | `dnd35e_passive_aura_helper.ts`, `equipment_physics.ts`, `dnd35e_ui_char_sheet.ts`, all 15+ callers | Eliminates repeated `{ ...sys.items, ...campaign.items }` spread allocations inside per-turn / per-NPC hot loops. |
-| **Collect entity passive auras** | **Extend** `collectSourcePassiveAuras(state, entityId)` in `src/rulesets/dnd35e/cartridge/dnd35e_passive_aura_helper.ts` with per-entity-components `WeakMap` cache | `evaluateActorAuraEntrySaves`, `onDnD35eActorTurnStart`, `onDnD35eActorMovementStep` | Eliminates `O(N²)` re-scanning of unchanged NPCs' equipment/feats/races every turn. |
-| **Format parameterized D&D 3.5e feat / feature / domain slugs** | **Create** `formatDnD35eFeatLabel`, `formatDnD35eFeatureLabel`, `formatDnD35eDomainLabel` in `src/rulesets/dnd35e/ui/dnd35e_label_formatter.ts` | `buildActorFeatureEntries` (`dnd35e_ui_projection.ts`), `projectDnD35eCharacterSheet` (`dnd35e_ui_char_sheet.ts`), `DnD35eSharedFeatsStep.tsx` target labels | Evicts raw `id.replace(/_/g, ' ')` fallback that displayed `martial weapon proficiency:longsword`. |
-| **Evaluate actor movement / action / turn-skip condition semantics** | **Extend** `resolveActorConditionSemantics(state, entityId)` in `src/systems/status/status_condition_semantics.ts` via `RulesetContract.getActorConditionFlagIds?` | `movement.system.ts`, `game-loop.ts`, `rest.system.ts`, `world_time_skip.ts`, `dnd35e_turn_budget.ts` | Evicts silent blindness of Tier 1 movement/turn-skip to cartridge `dndData.conditions` (`paralyzed`, `unconscious`, `dying`). |
-| **Apply & sync actor downed / dying / stable / conscious vitality state** | **Reuse** Tier 1 `resolveActorDownedState` + `processDyingAndStabilizationTick` (`src/systems/death.system.ts`); **Create** Tier 2 `src/rulesets/dnd35e/cartridge/dnd35e_downed_state.ts` wired to `RulesetContract` | `dnd35e_damage_processor.ts`, `dnd35e_active_effects.ts`, `applyDnD35eHealingToActor`, `dnd35e_ruleset.ts` | Evicts unlinked negative-HP handling where `-1..-9 HP` left `vitalityState: 'alive'` without `'unconscious'`/`'dying'` or stabilization ticks. |
-| **Validate & retry safe tile placement during area generation & boot** | **Extend & Export** `resolveSafePlacedCoords` + `computeReachableFloorKeys` in `src/systems/map/map_generation_spawner.ts` | `src/core/bootstrap.ts` (`placedEntities`, room monsters, room items) AND `generateAndPopulateAreaFloor` (`map_generation_spawner.ts`) | **Old-Brain Eviction:** Evicts raw `spawnEntity(state, template, ent.x, ent.y)` and unchecked room random spawns in `bootstrap.ts` that spawned NPCs inside walls. |
-
-*Scheduling rule:* All new/extended SPOC units above are implemented in **Step 1** before updating their callers in Steps 2–5.
+| **Timed status advancement, jumps & suspension** | **Extend** `advanceActorStatusEffectsByTurns` (`src/systems/status/status_tick.ts`) + `getLocalHazardStepCap` (`src/systems/world_time_skip.ts`) | `processStatusEffectsTick`, `advanceLocalElapsedTimeByTurns`, `advanceWorldTimeBulk`, `advanceWorldTimeBulkAsync` | **Evicts** dead `ActiveStatusEffect.pendingSecondarySave` field & per-turn `stepCap = 1` spin-loop on 1–3 day incubations. |
+| **Ability damage / drain & 0-score collapse** | **Create (Step 1)** `applyDnD35eAbilityLossToActor` (`src/rulesets/dnd35e/combat/ability_loss_helper.ts`) wrapping existing `applyAbilityScoreLoss` + `evaluateAbilityCollapseState` (`abilities.ts`) + `syncDnD35eVitalityAfterHpChange` | `affliction_progression.ts`, `affliction_exposure.ts`, `spell_cast_effects.ts` (`case 'ability_harm'`), `strike_declarative_rider_apply.ts`, `invariant_enforcement.ts`, `breath_weapon_resolver.ts`, `strike_on_hit_damage.ts` | **Evicts** 6 inline `{ ...curAb, damage: curAb.damage + dmg }` mutations that bypassed `evaluateAbilityCollapseState` (`paralyzed`/`unconscious`/`Death`). |
+| **Affliction immunity & compound/origin checks** | **Create (Step 1)** `checkActorAfflictionImmunity` (`src/rulesets/dnd35e/afflictions/affliction_immunity.ts`) | `affliction_exposure.ts`, `affliction_progression.ts`, `resolveNaturalWeaponOnHitRiders`, `weapon_coating_on_hit.ts`, `declarative_strike_riders.ts` | Replaces scattered `immunities.includes('poison')` / `con.base === null` checks that miss `origin:ex` vs `origin:su` (`Monk` Purity of Body / `Shadowcaster`) and compound `effect:poison+vector:inhaled` (`Necklace of Adaptation`). |
+| **Saving throws with vector, effectTags, treatment bonus & reactions** | **Reuse** `resolveActorSavingThrow` (`src/rulesets/dnd35e/combat/saving_throw_resolver.ts`) | `affliction_exposure.ts`, `affliction_progression.ts`, `combat_exchange_phases.ts` (`resolveNaturalWeaponOnHitRiders`), `weapon_coating_on_hit.ts` | **Evicts** raw `resolveSavingThrow` call in `combat_exchange_phases.ts:361` (fixes broken `Antitoxin`, Dwarven `+2`, `Scavenging Gullet`, `Ability Focus`, rerolls). |
+| **Disease/Poison/Ravage exposure (all vectors)** | **Create** `exposeActorToAffliction` (`src/rulesets/dnd35e/afflictions/affliction_exposure.ts`) | `combat_exchange_phases.ts` (natural weapons), `weapon_coating_on_hit.ts` (coated strikes), `weapon_coating_resolver.ts` (natural-1 mishaps), `strike_declarative_rider_apply.ts` (ravages/weapons), `spell_cast_effects.ts` (`contagion`, `poison`), traps/fields/consumables | **Evicts** `durationRounds: 10 sickened` poison placeholder, generic `'poison'` coating mishaps, and custom ravage queued saves. |
+| **Delayed / periodic / recovery stage resolution** | **Create** `resolveDnD35eAfflictionStage` (`src/rulesets/dnd35e/afflictions/affliction_progression.ts`) wired into `RulesetContract.resolveStatusProgressionStage` | Called by Console `status_tick.ts` whenever `progressionState.turnsUntilNextCheck === 0` | **Evicts** `invariant_enforcement.ts:1382` (`resolveExpiredRavageSecondarySave`) and `dnd35e_active_effects.ts:153` ravage expiry hook. |
+| **Cure, lock-breaking & medical treatment** | **Create** `cureOrTreatDnD35eAfflictions` (`src/rulesets/dnd35e/afflictions/affliction_cure.ts`) routing through Console `purgeStatusEffectsMatchingTag` / `applyTreatmentToStatusEffects` | `spell_cast_effects.ts` (`remove_disease`, `neutralize_poison`, `heal`, `remove_curse`, `break_enchantment`, `panacea`, etc.), `dungeon_skill_verbs.ts` (`Treat Poison` / `Treat Disease`), `antitoxin`/curative items | **Evicts** brittle `spell_cast_effects.ts:1004` `cureSet` filter (which skipped `expiredHistory`/`onStatusEffectExpired`) and fixes `dungeon_skill_verbs.ts:459` `neutralizePendingSecondaryStatuses` over-curing! |
+| **Conjuration [Healing] Mummy Rot CL Gate** | **Extend** `applyDnD35eHealingToActor` (`src/rulesets/dnd35e/combat/maneuver_healing.ts`) | All HP healing spells/potions/wands passing `spellSubschool: 'healing'` | Enforces Mummy Rot `healingCasterLevelCheckDc` (DC 20 CL check or healing fails unless unlocked) in one SPOC! |
+| **Natural rest ability-damage healing lock** | **Extend** `applyEightHourRestToActor` (`src/rulesets/dnd35e/magic/rest_recovery.ts`) | Overnight rest & multi-day rest loops | Checks `DND35E_RULE_KEY.PreventNaturalAbilityHealing` (from `Dripping Decay` / active afflictions) before decrementing `entry.damage`. |
 
 ---
 
@@ -58,282 +54,545 @@ This plan covers **11 verified workstreams** across Tier 1 Console, Tier 2 D&D 3
 
 | Behavior | Rejected Imperative Shortcut | Chosen Declarative Schema / JSON Mechanism | Passes "New Content Mod" Litmus Test? |
 | --- | --- | --- | --- |
-| **Race RHD availability** | `if (race.id === 'dragon_red' \|\| race.creatureType === 'giant')` | Optional `rhdProgression?: DnD35RhdProgression` (no `.default({})`) checked via `hasRaceRacialHitDice(raceDef)` (`baseHdCount > 0 \|\| tiers.length > 0 \|\| racialHitDice !== undefined`). | **YES** — any new race JSON with `rhdProgression.baseHdCount > 0` or `tiers` automatically exposes RHD; humanoid races omitting it do not. |
-| **Psionic vs. Metapsionic feat prerequisites** | `if (feat.id.startsWith('psionic_')) return hasWildTalent;` | New `PrerequisiteNode` `{ type: 'is_psionic_creature' }` checking declarative `manifesterLevel >= 1 \|\| scalingPools.power_points >= 1 \|\| tags.includes('subtype:psionic') \|\| hasPsionicReserve`; `metapsionic` uses existing `{ type: 'min_manifester_level', minManifesterLevel: 1 }`. Backfilled in `feats.json` + validated in `feat.validator.ts` / `prerequisites.ts`. | **YES** — any mod feat with `{ "type": "is_psionic_creature" }` or `{ "type": "min_manifester_level", "minManifesterLevel": 1 }` works and renders in Inspector with zero `.ts` edits. |
-| **Natural weapon rider duration** | `if (rider.appliedConditionId === 'paralyzed') rounds = roll('1d4+1')` | Extend `OnHitRiderDescriptorSchema` (`base_system.types.ts:193`) with canonical `durationDice?: string` alongside existing `durationRounds?: number`. Backfill all 13 race riders in `public/data/rulesets/dnd35e/races/*.json`; add a safe non-permanent fallback constant (`DEFAULT_RIDER_CONDITION_ROUNDS = 1`) only if a malformed mod omits both. | **YES** — any new monster JSON declares `"durationDice": "1d4+1"` or `"durationRounds": 3` directly on its rider. |
-| **Variant item proficiency (Masterwork / Cold Iron / Adamantine / Magic)** | `if (item.id.includes('longsword'))` | Canonical `baseItemId` + `resolveEffectiveItemDefinition()` inheriting `weaponStats.proficiencyCategory`, `armorStats.armorCategory`, and `tags` from the base prototype item. | **YES** — any modded `"mythril_longsword"` with `"baseItemId": "longsword"` automatically inherits proficiency. |
-| **Condition movement / action / turn-skip blocking** | `if (dndData.conditions.includes('paralyzed')) return blocked;` inside `movement.system.ts` | Tier 1 `DEFAULT_CONDITION_FLAGS` (`status_condition_semantics.ts`) + `RulesetContract.getActorConditionFlagIds?` so any cartridge condition (`paralyzed`, `unconscious`, `helpless`, `dying`, `stunned`, `petrified`) flows through the single Tier 1 semantics table. | **YES** — any new ruleset or status effect using canonical flags works uniformly across movement, AI, turns, and rest. |
-| **Negative-HP conscious / auto-stabilize exceptions (Diehard, etc.)** | `if (dndData.feats.includes('diehard'))` | Existing declarative `DND35E_RULE_KEY.ActWhileNegativeHp` and `DND35E_RULE_KEY.AutoStabilizeNegativeHp` rule overrides evaluated via DAG. | **YES** — any feat, spell, or template granting those rule keys automatically works. |
-
-*Hot-loop Zod check:* Zero uncached `.parse()` calls introduced in turn, DAG, or render loops; `getDnD35ItemsRegistry` memoizes via `WeakMap` and `OnHitRiderDescriptorSchema` / `DnD35RhdProgressionSchema` parse at load time only.
-
----
-
-### 1.4 Cascading Effects & Dependency Check
-
-- **Downward dependency direction (`lint:arch`):**
-  - `src/types/ruleset.types.ts` (adds optional `getActorConditionFlagIds?`) → pure types only, zero new imports.
-  - `src/systems/status/status_condition_semantics.ts` → already imports `getRuleset`? Verify! If `status_condition_semantics.ts` is in `systems/status/` and `getRuleset` is in `core/ruleset_registry.ts`, check `lint:arch`! (`systems` importing `core` is allowed per codebase conventions — e.g. `death.system.ts` imports `getRuleset` from `../core/ruleset_registry.ts` — confirmed!).
-  - `src/core/bootstrap.ts` importing `resolveSafePlacedCoords` and `computeReachableFloorKeys` from `../systems/map/map_generation_spawner.ts` → already imports `spawnAreaPortalEntity` from `../systems/map/map_generation_spawner.ts`! Zero new edges.
-  - `src/rulesets/dnd35e/ui/dnd35e_label_formatter.ts` → pure Tier 2 UI leaf depending only on `../types/dnd35e_system.types.ts` and `../feats/feat_id_parser.ts` (or `parseParameterizedFeatId`).
-  - `src/rulesets/dnd35e/cartridge/dnd35e_downed_state.ts` → Tier 2 cartridge leaf depending on `core/ecs`, `core/rng`, `systems/message`, `systems/damage`, `rulesets/dnd35e/cartridge/dnd35e_dag_adapter`, `rulesets/dnd35e/combat/damage_vitality`, `rulesets/dnd35e/srd_registry`.
-- **Save-schema migrations & legacy saves:**
-  - Zero breaking changes to save JSON shape (`FighterComponent.vitalityState`, `DnD35EntityData.isStable`, `DnD35EntityData.conditions`, `StatusEffectsComponent` all already exist!).
-  - Legacy saves where the player already has orphaned `'paralyzed'`, `'flat_footed'`, or `-1..-9 HP` with `vitalityState: 'alive'` are gracefully reconciled at turn-start / load (see Section 3, Consideration B).
-- **SSOT & Validator Parity:**
-  - Two new Tier 2 files (`src/rulesets/dnd35e/ui/dnd35e_label_formatter.ts`, `src/rulesets/dnd35e/cartridge/dnd35e_downed_state.ts`) → register in `docs/ssot/ssot_dnd35e.json` and regenerate `docs/SSOT_*.md` via `bun scripts/map-codebase.ts`.
-  - All 5 campaigns (`default`, `dnd35e-crypt`, `megacampaign`, `shroudgarde`, `realms-of-shroudgarde`) audited against the hardened `area.validator.ts` (`staticBad = 0` already confirmed; `scripts/run-validator.ts` must pass with 0 errors across every campaign).
-  - `default` campaign parity: `area.validator.ts` + runtime `resolveSafePlacedCoords` + `spawnCampAmbushPatrol` + `resolveActorConditionSemantics` automatically protect `default` campaign as well.
-  - Editor & Prerequisite Schema Parity: Adding `'is_psionic_creature'` to `PrerequisiteNode` requires updating **all** exhaustive consumers:
-    1. `src/rulesets/dnd35e/prerequisite_types.ts`
-    2. `src/rulesets/dnd35e/types/system/base_system.types.ts` (or wherever `PrerequisiteNodeSchema` Zod schema lives!)
-    3. `src/rulesets/dnd35e/prerequisites.ts` (`evaluatePrerequisiteAST` + `formatPrerequisiteNode` / inspector formatter if present)
-    4. Any editor prerequisite validator/serializer (will `grep` all `'min_manifester_level'` sites in Step 1 to guarantee 100% parity!).
+| **Core disease & poison mechanics** | Hardcoded `if (id === 'mummy_rot')` or `if (id === 'wyvern_poison')` | `DnD35AfflictionDefinitionSchema` (`poisons/*.json` & `diseases/*.json`) with `kind`, `magicClass`, `deliveryVectors`, `defaultDc`, `saveType`, `incubation`, `initialStage`, `periodicStage`, `recovery`, `cureRequirements`, `targetingAndBypass`, `qualities`, `onZeroScoreOrDeath` | **YES** — any new SRD/custom disease/poison is 100% JSON. |
+| **Class `Ex` vs `Su`/`Sp` immunity gating** | Hardcoding `if (classId === 'monk')` or `if (spellId === 'contagion')` | `origin:ex \| su \| sp` semantic tag on afflictions + structured immunity tokens (`immunity:poison`, `immunity:disease:nonmagical` / predicate rules `"effect:disease+origin:ex"`, `"effect:poison+origin:ex"`) resolved cleanly in `checkActorAfflictionImmunity` | **YES** — works for Monk, Paladin, Druid, Shadowcaster, or any mod prestige class. |
+| **Compound item immunities (`Necklace of Adaptation`)** | Checking item ID `necklace_of_adaptation` in `combat_exchange_phases.ts` | Compound `+`-joined immunity tokens (e.g. `"effect:poison+vector:inhaled"`) where **all** `+` terms must match the incoming effect tags (`['effect:poison', 'vector:inhaled', ...]`) | **YES** — any cloak/helm/spell/race can express compound immunities in JSON. |
+| **BoED Ravages (`Touch of Golden Ice`) & Positoxins** | `sourcePath?.endsWith('/ravage')` in `invariant_enforcement.ts` | Entries in `diseases/` or `poisons/` (or `kind: 'ravage' \| 'positoxin'`) using `targetingAndBypass: { requiredTargetTagsAny: ['alignment:evil'], bypassImmunityTags: ['poison', 'undead'], addSourceCharismaToDamage: true, extraEvilTierBonusDamage: 1 }` | **YES** — feats/spells reference `afflictionId: 'golden_ice_ravage'` via `OnHitRiderDescriptor` or `SpellEffectUnit`. |
+| **Weapon coating toxin identity** | Hardcoding `'poison'` status ID on dip/mishap | Optional `poisonId: zRef('poison')` + `dcOverride` + `qualities` on `item.coating` & `CoatingComponent` (keeping `statusId` fallback for non-poison coatings like oils/holy water) | **YES** — authoring *Drow Poison Vial* or *Purple Worm Venom Flask* is pure JSON. |
+| **Curse-locked diseases (`Mummy Rot`) & `Gripping` poisons** | Special-casing `mummy_rot` inside `remove_disease` & `heal` spells | `cureRequirements: { requiredLockTagsClearedFirst: ['lock:curse'], casterLevelCheckDc: 20, healingCasterLevelCheckDc: 20, neutralizeCountsAsSaves: 0, spellResistanceFromDc: false }` | **YES** — any curse-disease, *Gripping* poison, or spell-resistant poison is pure JSON. |
+| **Zod hot-loop safety** | Calling `.parse()` inside ticks/DAG | Memoize `diseases` & `poisons` via `CachedSystemContentEntry` in `dnd35e_system.types.ts` (validated once at load/cache build). Zero `.parse()` in `status_tick`, `affliction_progression`, or `projectDnD35eActiveEffects`. | **YES** |
 
 ---
 
-## 2. Step-by-Step Implementation Plan & Concrete Integration Details
+### 1.4 Cascading Effects & Dependency Audit
 
-### Step 1 — Canonical SPOC Primitives & Contracts (Foundation)
+1. **Downward Dependency Direction (`lint:arch`):**
+   - Tier 1 (`src/types/components/actor_components.types.ts`, `src/types/ruleset.types.ts`, `src/constants/protocol_keys.constants.ts`, `src/systems/status/*`, `src/systems/world_time_skip.ts`) **never** imports `src/rulesets/dnd35e/*`. All cartridge interaction happens strictly via `RulesetContract` optional hooks (`resolveStatusProgressionStage?`, `tryPurgeStatusEffect?`) and `ActiveEffectDisplayDTO`.
+   - Tier 2 (`src/rulesets/dnd35e/afflictions/*`) depends downward on `constants/`, `types/`, `abilities.ts`, `combat/ability_loss_helper.ts`, `combat/saving_throw_resolver.ts`, `utils/`, and Console `systems/status/`. Never creates circular imports back into `dnd35e_ruleset.ts`.
+2. **Save-Schema Backward Compatibility:**
+   - All new fields on `ActiveStatusEffect` (`progressionState`, `baseStatusId`, `allowStacking`), `CoatingComponent` (`poisonId`, `dcOverride`, `qualities`), `StatusEffectDefinition` (`progression?`), and `DnD35RulesetOptions` (`hiddenDiseaseIncubation`) are strictly **optional (`?:`)**. Existing saved games load with zero migration needed.
+   - Pure JSON serialization enforced: zero `Map`/`Set` inside components or `progressionState`.
+3. **System Content Cache & Validation Sync:**
+   - `DND35E_SYSTEM_CONTENT_FILES` in `src/rulesets/dnd35e/system_content_files.ts` automatically plugs into `src/core/loader/system_content_loader.ts` and `scripts/run-validator.ts`.
+   - **Critical sync:** `CachedSystemContentEntry`, `isCachedEntryFresh`, and `buildCacheEntry` in `src/rulesets/dnd35e/types/dnd35e_system.types.ts:737–795` MUST include `diseasesRef` and `poisonsRef` so editor mutations or test swaps invalidate the `WeakMap` cache immediately.
+   - `DnD35eRuleset.getReferenceOptions` (`dnd35e_ruleset.ts:653`) adds `'disease'` and `'poison'` kinds so `zRef('disease')` / `zRef('poison')` dropdowns in the Campaign Editor auto-populate from registry keys.
+   - `validateDnD35eSystemContentIntegrity` (`dnd35e_validator.ts`) checks inner ID parity for `diseases` and `poisons`, and cross-checks every `diseaseId` / `poisonId` / `afflictionId` reference in `races`, `feats`, `spells`, and `items`.
+4. **Lateral Content & `default` Campaign Showcase:**
+   - Update `public/data/campaigns/default/` encounters/items/loot (`poisoned_dagger` / `antitoxin` / `venomous` creature encounter + healer scroll) so `default` showcases real multi-stage poison/disease mechanics alongside `dnd35e-crypt` (`dire_rat`, `ghoul`, `mummy`, `giant_spider`).
+   - Update `docs/SSOT_CONSOLE.md`, `docs/SSOT_DND35E.md`, `docs/ssot/ssot_*.json`, and regenerate via `bun scripts/map-codebase.ts` in M232.
 
-1. **`src/types/ruleset.types.ts`:**
-   Add optional hook on `RulesetContract`:
-   ```ts
-   /**
-    * Optional ruleset hook returning active cartridge-specific condition IDs (e.g. `'paralyzed'`,
-    * `'unconscious'`, `'dying'`) so Tier 1 `resolveActorConditionSemantics()` enforces movement,
-    * action, and turn-skip semantics uniformly without importing cartridge internals.
-    */
-   getActorConditionFlagIds?(state: Readonly<GameState>, entityId: EntityId): ReadonlyArray<string>;
-   ```
+---
 
-2. **`src/systems/status/status_condition_semantics.ts`:**
-   - Extend `DEFAULT_CONDITION_FLAGS` with:
+## 2. Step-by-Step Implementation Design (Pass 1: M229–M232)
+
+### Milestone 229 — Tier 1 Console Multi-Stage Affliction Primitives
+
+#### Step 229.1: Protocol Keys & Tier 1 Types (`actor_components.types.ts`, `entity.ts`, `item_components.types.ts`, `campaign/item.ts`, `ruleset.types.ts`)
+
+1. **`src/constants/protocol_keys.constants.ts`:**
+   - Add `CONSOLE_STATUS_KEY` entries & expiry reason:
+     - `EffectTagPoisonPrefix: 'effect:poison'`, `EffectTagDiseasePrefix: 'effect:disease'`, `LockTagPrefix: 'lock:'`, `VectorTagPrefix: 'vector:'`, `OriginTagPrefix: 'origin:'`.
+     - Add `'cured'` to `StatusEffectExpiryReason` in `actor_components.types.ts`:
+       ```ts
+       export type StatusEffectExpiryReason =
+         | 'duration'
+         | 'removed'
+         | 'replaced'
+         | 'broken_on_hit'
+         | 'stance_lost'
+         | 'secondary_resolved'
+         | 'cured';
+       ```
+
+2. **`src/types/components/actor_components.types.ts` (`StatusProgressionState` & `ActiveStatusEffect`):**
+   - Replace dead `pendingSecondarySave` semantics (keeping optional legacy type deprecated/read-migrated if any old save happens to hold it, or remove in M230 once `strike_declarative_rider_apply.ts` migrates) and add pure-JSON `StatusProgressionState`:
      ```ts
-     unconscious: { blocksMovement: true, blocksActions: true, skipsTurn: true },
-     helpless: { blocksMovement: true, blocksActions: true, skipsTurn: true },
-     dying: { blocksMovement: true, blocksActions: true, skipsTurn: true },
-     ```
-   - In `resolveActorConditionSemantics(state, entityId)`, collect effect IDs from `StatusEffectsComponent.activeEffects` **plus** `getRuleset(state.campaign.rulesetId).getActorConditionFlagIds?.(state, entityId) ?? []`.
+     export type StatusProgressionStageKind =
+       | 'incubating'
+       | 'secondary_pending'
+       | 'repeating'
+       | 'recovered';
 
-3. **`src/rulesets/dnd35e/srd_registry.ts`:**
-   - Memoize `getDnD35ItemsRegistry(campaign)` with a `WeakMap<CampaignData, { itemsRef: unknown; sysItemsRef: unknown; merged: Record<string, ItemDefinition> }>()` (re-invalidates automatically if either `campaign.items` or `sysContent.items` reference changes) AND register a clearer with `registerDerivedWorldCacheClearer` (if an explicit clearable map is used, or WeakMap GC + ref check guarantees zero stale reads even across mutated test campaigns).
+     export interface StatusTreatmentBonus {
+       readonly value: number;
+       readonly bonusType: string;
+       readonly remainingUses: number;
+       readonly providerEntityId?: EntityId | undefined;
+     }
 
-4. **`src/rulesets/dnd35e/cartridge/dnd35e_passive_aura_helper.ts`:**
-   - Cache `collectSourcePassiveAuras(state, sourceId)` in a `WeakMap<object, ReadonlyArray<ResolvedPassiveAura>>` keyed on the entity's component dictionary (`state.components.get(sourceId)`), validated against `campaign` identity via a nested/outer `WeakMap<CampaignData, WeakMap<object, ...>>` (same pattern as `dnd35e_dag_adapter.ts`). Because ECS updates replace the entity's component record immutably on any equipment/status/data change, unchanged NPCs hit O(1) cache!
-
-5. **`src/rulesets/dnd35e/builder/builder_ecl.ts` & `src/rulesets/dnd35e/types/system/creature_system.types.ts`:**
-   - Change line 335 of `creature_system.types.ts` from `rhdProgression: DnD35RhdProgressionSchema.default({})` to `rhdProgression: DnD35RhdProgressionSchema.optional()`.
-   - Export SPOC helper in `builder_ecl.ts`:
-     ```ts
-     /** Returns true when `raceDef` genuinely grants Racial Hit Dice or an RHD progression ladder. */
-     export function hasRaceRacialHitDice(raceDef: DnD35RaceDefinition | undefined): boolean {
-       if (!raceDef) return false;
-       if (raceDef.racialHitDice !== undefined && raceDef.racialHitDice.count > 0) return true;
-       const prog = raceDef.rhdProgression;
-       if (!prog) return false;
-       return prog.baseHdCount > 0 || prog.tiers.length > 0;
+     export interface StatusProgressionState {
+       readonly kind: string;
+       readonly payloadId: string;
+       readonly stage: StatusProgressionStageKind;
+       readonly stageIndex: number;
+       readonly turnsUntilNextCheck: number;
+       readonly intervalTurns?: number | undefined;
+       readonly consecutiveSuccesses: number;
+       readonly totalSuccesses: number;
+       readonly recoverySavesRequired?: number | undefined;
+       readonly maxStages?: number | undefined;
+       readonly overrideDc?: number | undefined;
+       readonly dcEscalationOffset?: number | undefined;
+       readonly origin?: 'ex' | 'su' | 'sp' | undefined;
+       readonly deliveryVector?: string | undefined;
+       readonly treatmentSaveBonus?: StatusTreatmentBonus | undefined;
+       readonly lockedByTags?: ReadonlyArray<string> | undefined;
+       readonly isHiddenUntilOnset?: boolean | undefined;
+       readonly diagnosed?: boolean | undefined;
+       readonly asymptomaticCarrier?: boolean | undefined;
+       readonly interruptsTimeSkip?: boolean | undefined;
+       readonly lastCheckTurn?: number | undefined;
+       readonly lastOutcome?: 'failed' | 'saved' | 'onset' | 'treated' | undefined;
      }
      ```
+   - Add to `ActiveStatusEffect` (and `ActiveStatusEffectMetadata` in `status_condition_semantics.ts`):
+     ```ts
+     readonly progressionState?: StatusProgressionState | undefined;
+     /** Canonical `campaign.status` key when `effectId` is an instance-unique key (e.g., stacked poison bites). */
+     readonly baseStatusId?: string | undefined;
+     ```
 
-6. **`src/rulesets/dnd35e/proficiencies.ts`:**
-   - Export canonical SPOC `isActorProficientWithItem(itemDef, sys, profs)` that resolves `const eff = resolveEffectiveItemDefinition(itemDef, sys)`:
-     - Checks weapon proficiency against **both** `eff.id` and `eff.baseItemId` (and `itemDef.id`), plus `eff.weaponStats?.proficiencyCategory` (`'simple' | 'martial' | 'exotic'`), plus `eff.tags` (`weapon:simple`, `weapon:martial`, `weapon:<baseId>`).
-     - Checks armor/shield proficiency against `eff.armorStats?.armorCategory` (`'light' | 'medium' | 'heavy' | 'shield' | 'tower'`).
+3. **`src/types/ruleset.types.ts` (`RulesetContract` + `ActiveEffectDisplayDTO`):**
+   - Add optional Cartridge hooks:
+     ```ts
+     export interface StatusProgressionTickResult {
+       readonly state: GameState;
+       readonly outcome: 'continue' | 'resolved_cured' | 'resisted_stay';
+       readonly nextProgressionState?: StatusProgressionState | undefined;
+       readonly additionalDurationTurns?: number | undefined;
+       readonly interruptReason?: string | undefined;
+     }
 
-7. **`src/rulesets/dnd35e/ui/dnd35e_label_formatter.ts` (New Leaf):**
-   - Uses `parseParameterizedFeatId(rawId)` to format:
-     - `formatDnD35eFeatLabel(featId, sys)` → e.g. `martial_weapon_proficiency:longsword` → `Martial Weapon Proficiency (Longsword)`, `weapon_focus:longsword` → `Weapon Focus (Longsword)`, `spell_focus:evocation` → `Spell Focus (Evocation)`, `skill_focus:knowledge_arcana` → `Skill Focus (Knowledge (Arcana))`.
-     - `formatDnD35eTargetLabel(targetId, sys)` → resolves in priority order: `sys.items[id]?.name`, `sys.skills[id]?.name`, `sys.feats[id]?.name`, `sys.maneuvers?.[id]?.name`, `sys.soulmelds?.[id]?.name`, `sys.classes[id]?.name`, `sys.domains?.[id]?.name`, fallback title-cased `toTitleCase(id)`.
-     - `formatDnD35eClassFeatureLabel(featureId, sys, classIds?)` → resolves from `classDef.featureDetails[id]?.name`, parameterized `base:target`, fallback title-cased label.
-     - `formatDnD35eDomainLabel(domainId, sys)` → `Domain: ${sys.domains?.[domainId]?.name ?? toTitleCase(domainId)}`.
+     export interface StatusPurgeAttemptResult {
+       readonly state: GameState;
+       readonly handled: boolean;
+       readonly cured: boolean;
+       readonly updatedEffect?: ActiveStatusEffect | undefined;
+       readonly message?: string | undefined;
+     }
 
-8. **`src/systems/map/map_generation_spawner.ts`:**
-   - Export `computeReachableFloorKeys(state, map, startX, startY, startZ = 0): ReadonlySet<string>` (bounded flood-fill over walkable tiles for fixed-bounds maps; returns `undefined` on infinite chunk grids so chunked maps fall back to local BFS).
-   - Export hardened `resolveSafePlacedCoords(state, map, occupiedCoords, desiredX, desiredY, desiredZ = 0, options?: { reachableKeys?: ReadonlySet<string>; contextLabel?: string; allowOccupiedItemStack?: boolean }): { readonly x: number; readonly y: number; readonly z: number; readonly relocated: boolean } | null`:
-     1. Validate `(desiredX, desiredY, desiredZ)` is in-bounds, `isMapTileWalkable`, not in `occupiedCoords` (unless `allowOccupiedItemStack`), and in `reachableKeys` (when provided & non-empty).
-     2. If invalid, log `console.warn('[PlacementGuard] ... retrying safe walkable tile')` and run BFS expansion (cap raised to `4096` nodes).
-     3. If BFS misses (e.g., entity desired coord is far inside solid rock on a large digger/cellular map), scan `reachableKeys` (or all in-bounds walkable tiles on fixed maps) and pick the closest unoccupied walkable tile by Euclidean distance!
-     4. If literally zero valid tiles exist, log `console.error('[PlacementGuard] Failed to place ...')` and return `null` (caller skips spawning rather than putting an entity inside a wall).
+     // On RulesetContract:
+     resolveStatusProgressionStage?(
+       state: GameState,
+       entityId: EntityId,
+       activeEffect: ActiveStatusEffect,
+       statusDef: StatusEffectDefinition | undefined
+     ): StatusProgressionTickResult;
 
----
+     tryPurgeStatusEffect?(
+       state: GameState,
+       entityId: EntityId,
+       activeEffect: ActiveStatusEffect,
+       context: {
+         readonly requiredTag: string;
+         readonly casterLevel?: number | undefined;
+         readonly purgeKind: 'magic_cure' | 'curse_unlock' | 'neutralize' | 'treatment';
+         readonly bypassLocks?: boolean | undefined;
+         readonly extraTags?: ReadonlyArray<string> | undefined;
+       }
+     ): StatusPurgeAttemptResult;
+     ```
+   - Extend `ActiveEffectDisplayDTO`:
+     ```ts
+     readonly stageLabel?: string | undefined;
+     readonly nextCheckInTurns?: number | undefined;
+     readonly lockLabel?: string | undefined;
+     ```
 
-### Step 2 — Conditions, Natural-Weapon Riders, Flat-Footed & Negative-HP Downed/Rest Rules
+4. **`src/types/components/item_components.types.ts` & `src/types/campaign/item.ts`:**
+   - Extend `CoatingComponent` and `ItemDefinitionSchema.coating` with additive optional fields:
+     ```ts
+     readonly poisonId?: string | undefined;
+     readonly dcOverride?: number | undefined;
+     readonly qualities?: ReadonlyArray<string> | undefined;
+     ```
+     and in Zod (`src/types/campaign/item.ts:166`):
+     ```ts
+     poisonId: zRef('poison').optional(),
+     dcOverride: z.number().int().min(1).optional(),
+     qualities: z.array(z.string()).optional(),
+     ```
 
-1. **Natural Weapon Rider Durations (`base_system.types.ts`, `combat_exchange_phases.ts`, 13 Race JSONs):**
-   - Add `durationDice: z.string().optional()` to `OnHitRiderDescriptorSchema` (`src/rulesets/dnd35e/types/system/base_system.types.ts:193`).
-   - Add named constant `DEFAULT_RIDER_CONDITION_DURATION_ROUNDS = 1` in `src/rulesets/dnd35e/combat/combat_exchange_phases.ts`.
-   - In `combat_exchange_phases.ts:392–413`: compute `durationRounds = rider.durationDice ? Math.max(1, rollDiceString(rider.durationDice).total) : (rider.durationRounds ?? DEFAULT_RIDER_CONDITION_DURATION_ROUNDS)`. Always attach a timed `ActiveStatusEffect` (`isPermanent: false`, `duration: durationRounds`, `displayName`, `summary` citing the source creature & rider name!) so conditions NEVER become permanent unlinked entries and players always see the exact source and remaining turns!
-   - Backfill RAW durations in the **13 race JSON files** under `public/data/rulesets/dnd35e/races/`:
-     - `ghoul.json` (bite, claw ×2): paralysis `durationDice: "1d4+1"` (RAW SRD Ghoul paralysis = 1d4+1 rounds).
-     - `ghast.json`: paralysis `durationDice: "1d4+1"` (and stench sickened `durationDice: "1d6+4"` min → `durationRounds: 10` or matching dice).
-     - `gelatinous_cube.json`: paralysis `durationDice: "3d6"` (RAW 3d6 rounds).
-     - `dire_rat.json`, `rat_swarm.json`, `mummy.json`: disease riders (verify exact condition vs disease mechanics; if applying a condition, set finite duration or route through disease incubation rather than permanent condition).
-     - `giant_spider.json`, `giant_centipede.json`, `monstrous_scorpion.json`, `wyvern.json`: poison riders (set finite `durationRounds` if `appliedConditionId` is present; ability damage riders keep secondary ticks).
-     - `medusa.json`: verify petrification/poison rider fields (do not make non-petrify riders permanent).
+#### Step 229.2: Tier 1 Status Progression, `O(stages)` Event-Jump, Purge & Treatment (`status_apply.ts`, `status_tick.ts`, `status_mutation_helpers.ts`, `world_time_skip.ts`)
 
-2. **`flat_footed` Turn-Start Expiry (`dnd35e_ruleset.ts`, `maneuvers_conditions.ts`, `social_combat_skill_verbs.ts`, `dnd35e_lifecycle_adapter.ts`):**
-   - Add helper `applyFlatFootedUntilTurnStart(state, targetId, sourceLabel)` in `dnd35e_lifecycle_adapter.ts` (or a small shared helper) that adds `'flat_footed'` to `dndData.conditions` AND attaches `DND35E_MANEUVER_KEY.StatusFlatFootedUntilTurnStart` (`duration: 1`, `isPermanent: false`, `summary: sourceLabel`) to `StatusEffectsComponent`.
-   - Route `onAmbushSurprise()` (`dnd35e_ruleset.ts:385–399`) and `social_combat_skill_verbs.ts:201` (Bluff feint) through `applyFlatFootedUntilTurnStart` (and callers of `maneuvers_conditions.ts:344` feint).
-   - In `onDnD35eActorTurnStart` (`dnd35e_lifecycle_adapter.ts:303–318`):
-     - Always strip `'flat_footed'` from `dndData.conditions` when the actor begins their turn (unless an active timed status effect explicitly re-asserts `'flat_footed'`!), fixing both new turns and legacy saves stuck with unlinked `'flat_footed'`.
-     - **Legacy-save guard:** If `dndData.conditions` contains `'paralyzed'` or `'sickened'` with NO corresponding active `StatusEffectsComponent` entry and NO active ambient/equipment aura granting it, strip the orphaned condition and log a one-time notice (`"Lingering effect cleared."`) so existing saves are never permanently bricked!
+1. **`status_apply.ts` (`applyStatusEffect`):**
+   - Persist `progressionState` and `baseStatusId` onto `ActiveStatusEffect`.
+   - Lookup `def = state.campaign.status[metadata?.baseStatusId ?? effectId]`.
+   - Add `allowMultipleInstances?: boolean | undefined` to `ActiveStatusEffectMetadata`; when true, auto-generate deterministic unique `effectId` (`${baseId}#${(statuses?.activeEffects.filter(...).length ?? 0) + 1}`) OR callers pass deterministic instance keys (`affliction:poison:${poisonId}:${globalTurn}:${seq}`) with `baseStatusId: 'poison'`.
 
-3. **D&D 3.5e Downed / Dying / Stabilization / Healing / RAW Hourly Recovery — Full Declarative Negative-HP Matrix (`dnd35e_downed_state.ts`, `damage_vitality.ts`, `dnd35e_damage_processor.ts`, `dnd35e_active_effects.ts`, `maneuver_healing.ts`, `dnd35e_ruleset.ts`, `death.system.ts`, `world_time_skip.ts`, `rest.system.ts`):**
-   - **Single Source of Truth (`evaluateVitalityStatus` + DAG):** Do NOT hardcode `-10 HP` or special-case Diehard anywhere. Every downed/stabilization/recovery check reads the DAG-resolved negative-HP profile:
-     - `deathHpThreshold`: `dag.dagResult.deathHpThreshold` (derived from `DND35E_DEATH_HP_THRESHOLD` `-10`, `0` for `con === null` Undead/Constructs, and **all** `'death_hp_threshold'` `StatModifier`s from feats/spells/templates/items that widen or alter the negative-HP range!).
-     - `suppressDeathThreshold`: `DND35E_RULE_KEY.SuppressHpDeathThreshold` (e.g. *Delay Death*, *Deathless Frenzy* — creature does not die from HP below `deathHpThreshold` while active, and dies immediately upon expiry if still `<= deathHpThreshold`).
-     - `actWhileNegativeHp`: `DND35E_RULE_KEY.ActWhileNegativeHp` (e.g. *Diehard*, *Boar/Orc Ferocity*, *Remain Conscious* — actor remains conscious rather than falling `'unconscious'` at negative HP; single-action `disabled` budget is already enforced by `action_budget_hydration.ts:137`).
-     - `autoStabilizeNegativeHp`: `DND35E_RULE_KEY.AutoStabilizeNegativeHp` (e.g. *Diehard*, *Periapt of Wound Closure* — automatically sets `isStable: true` when reduced to negative HP).
-     - `consciousWhileStableNegativeHp?: boolean` (optional boolean on `DnD35EntityData` — set `true` when a stable character wakes up conscious-disabled via RAW PHB p. 145 hourly recovery while still at negative HP; automatically cleared if the actor takes damage again or heals to `>= 0 HP`).
-     - `nonlethalDamage`: respected through `evaluateVitalityStatus` (`nonlethalDamage > currentHp` → `'unconscious'`, `nonlethalDamage === currentHp` → `'staggered'`).
-   - **Exact Interaction Matrix (Tier 2 `evaluateVitalityStatus` → Tier 1 `FighterComponent.vitalityState: 'alive' | 'dying' | 'stable' | 'dead'`):**
-     - **Standard Living Actor (`-1 .. deathHpThreshold+1`, no overrides):** `vitalityState: 'dying'`, `isStable: false` (reset to `false` on fresh lethal damage below `0 HP`), conditions include `'dying'` + `'unconscious'` (blocks movement/actions/turns). Stabilizes on 10% roll → `vitalityState: 'stable'`, removes `'dying'`, retains `'unconscious'`.
-     - **Diehard (`ActWhileNegativeHp` + `AutoStabilizeNegativeHp`):** Auto-stabilizes (`isStable: true`), remains conscious (`!isUnconscious`), maps to Tier 1 `vitalityState: 'alive'` (with Tier 2 `evaluateVitalityStatus` returning `'disabled'` so `action_budget_hydration.ts` enforces single-action budget), clears `'dying'` & `'unconscious'`, and **can rest** without false `"collapsed or died"` abort.
-     - **Ferocity (`ActWhileNegativeHp` WITHOUT `AutoStabilizeNegativeHp`, e.g. Boar / Dire Boar / Orc):** Remains **conscious** (`!isUnconscious`, keeps acting — no `'unconscious'` condition!) while **still dying** (`vitalityState: 'dying'`, `isStable: false`, rolls 10% stabilize or bleeds `-1 HP/round` until reaching `deathHpThreshold` or stabilized!). Also fix `dnd35e_damage_processor.ts:263` so non-player actors with `ActWhileNegativeHp` (like Boars/Orcs) or player companions do NOT bypass negative HP and die instantly at `0 HP`!
-     - **Delay Death / Deathless Frenzy (`SuppressHpDeathThreshold`):** Below `deathHpThreshold`, survives without `ComponentType.Death`: unconscious & dying unless paired with `ActWhileNegativeHp` (e.g. *Diehard + Delay Death* stays conscious & acting!). When the buff expires, `dnd35e_active_effects.ts` re-evaluates via the same sync helper and kills the actor if still `<= deathHpThreshold`.
-     - **Disabled at `0 HP` (or woken conscious-disabled at negative HP):** `vitalityState: 'alive'`, `!isUnconscious`, no `'dying'`/`'unconscious'` conditions, single-action budget via `action_budget_hydration.ts`, allowed to rest.
-     - **Healing (`applyDnD35eHealingToActor`):** Calls `syncDnD35eVitalityAfterHpChange` so healing back to `> 0 HP` (or `>= 0 HP` with nonlethal resolved) restores `vitalityState: 'alive'`, sets `isStable: true`, clears `consciousWhileStableNegativeHp`, and removes `'dying'` & `'unconscious'`.
-   - **RAW PHB p. 145 Solo Hourly Recovery (User Decision Q1):**
-     - In `src/systems/death.system.ts:603`, allow `processDyingAndStabilizationTick` to dispatch to `ruleset.evaluateActorStabilizationTick` when `fighter.vitalityState === 'dying' || fighter.vitalityState === 'stable'` (default non-hook fallback still only processes `'dying'`).
-     - In `dnd35e_downed_state.ts` (`evaluateDnD35eActorStabilizationTick`):
-       - When `vitalityState === 'dying'` (`!isStable` and `hp < 0`): roll `rollDyingStabilization(hp, undefined, deathHpThreshold)` (respecting DAG `deathHpThreshold` and `SuppressHpDeathThreshold`). On stabilize → set `isStable: true`, `vitalityState: hasActWhileNegativeHp ? 'alive' : 'stable'`, clear `'dying'`. On bleed failure → apply `-1 HP`; die only if `nextHp <= deathHpThreshold && !suppressDeathThreshold`.
-       - When `isPlayerEntity && dndData.isStable && fighter.hp < 0 && !isConscious && !hasLivingHostileInArea && !hasConsciousAllyInArea`: run RAW PHB p. 145 hourly 10% recovery loop (advancing 1 hour per roll via `advanceWorldTime`, checking `deathHpThreshold` & `suppressDeathThreshold` on each failed `-1 HP` hour, bounded so it never loops infinitely):
-         - On 10% success → set `consciousWhileStableNegativeHp: true`, `vitalityState: 'alive'`, remove `'unconscious'` & `'dying'`, log `"After <N> hour(s) unconscious, you wake up disabled at <HP> HP."`
-         - On bleed reaching `deathHpThreshold` (when `!suppressDeathThreshold`) → trigger death cleanly.
-   - **Wire `dnd35e_ruleset.ts`:**
-     - `getActorConditionFlagIds: (state, entityId) => getDnD35EntityData(state, entityId).conditions ?? []`
-     - `evaluateActorDownedState: evaluateDnD35eActorDownedState`
-     - `evaluateActorStabilizationTick: evaluateDnD35eActorStabilizationTick`
-   - **Rest & Time-Skip Collapse Safety (`world_time_skip.ts:370,449`, `rest.system.ts`):**
-     - Replace raw `fighter.hp <= 0` collapse checks with canonical `isActorCollapsedOrDead(state, entityId)`:
-       `getComponent(state, entityId, ComponentType.Death) !== undefined || fighter.vitalityState === 'dead' || fighter.vitalityState === 'dying' || (fighter.hp <= 0 && resolveActorConditionSemantics(state, entityId).skipsTurn)`.
-     - Conscious stable actors at `<= 0 HP` (0 HP Disabled, Diehard at `-1..-9 HP` or extended `deathHpThreshold`, or woken conscious-disabled via PHB p. 145) can rest cleanly without false `"You collapsed or died during the time skip!"` aborts; truly dying or unconscious actors are blocked with an accurate message.
+2. **`status_mutation_helpers.ts`:**
+   - Export `resolveStatusDefForEffect(state, active)` checking `state.campaign.status[active.baseStatusId ?? active.effectId]`.
+   - Split `hasPerTurnStatusActivity` vs `getNextStatusProgressionJumpCap`:
+     - `hasPerTurnStatusActivity(state, entityId)` returns `true` ONLY when an active non-suspended effect has:
+       - `sightAnchoredToEntityId !== undefined`, OR
+       - `(def?.perTurnDamage ?? 0) > 0` or `(def?.perTurnHeal ?? 0) > 0`, OR
+       - `def?.secondaryTriggerAfterTurns !== undefined && eff.secondaryResolved !== true` (legacy single-stage Console effects, which will jump too once below check triggers `turnsUntilNextCheck <= 1`), OR
+       - `eff.progressionState !== undefined && eff.progressionState.stage !== 'recovered' && eff.progressionState.turnsUntilNextCheck <= 1`.
+     - Add `getNextStatusProgressionJumpCap(state: Readonly<GameState>, entityId: EntityId): number | undefined`:
+       - Computes the minimum across active effects of:
+         - For **non-suspended** effects with `progressionState` (`stage !== 'recovered'` and `turnsUntilNextCheck > 1`): `eff.progressionState.turnsUntilNextCheck - 1`? Better yet: `eff.progressionState.turnsUntilNextCheck`! When `advanceActorStatusEffectsByTurns` jumps by `step = min(remaining, minTurnsUntilNextCheck)`, decrementing `turnsUntilNextCheck -= step` brings `turnsUntilNextCheck === 0`, immediately firing `resolveDueProgressionStages` in the same loop iteration with **zero** wasted 1-turn steps!
+         - For any **suspended** effect with `progressionState` whose suspending ward (`suspend_status_tag:...`) has finite `duration > 0`: include `ward.duration` so we wake immediately on the exact turn the ward expires!
+   - Add two clean Console SPOCs in `status_mutation_helpers.ts`:
+     - `purgeStatusEffectsMatchingTag(state, entityId, requiredTag, options?)`
+     - `applyTreatmentToStatusEffects(state, entityId, requiredTag, bonus)` (writes `progressionState.treatmentSaveBonus` cleanly).
 
----
+3. **`status_tick.ts` (`advanceActorStatusEffectsByTurns`):**
+   - Clean `O(stages)` loop:
+     ```ts
+     while (remaining > 0) {
+       if (hasPerTurnStatusActivity(nextState, entityId)) {
+         nextState = tickActorStatusEffectsSingleTurn(nextState, entityId);
+         remaining -= 1;
+         continue;
+       }
+       const jumpCap = getNextStatusProgressionJumpCap(nextState, entityId);
+       const step = jumpCap !== undefined ? Math.min(remaining, Math.max(1, jumpCap)) : remaining;
+       // 1) Decrement non-suspended effect durations & non-suspended progressionState.turnsUntilNextCheck by `step`.
+       // 2) For any effect whose progressionState.turnsUntilNextCheck hits 0 during this jump:
+       //    invoke resolveProgressionStageForEffect(nextState, entityId, updatedEffect, def)!
+       // 3) Commit updated activeEffects + expiredEffects ('duration' / 'cured'), notifyExpiredStatusEffects.
+       remaining -= step;
+     }
+     ```
+   - Inside both `tickActorStatusEffectsSingleTurn` and the bulk step above, when `progressionState` reaches `turnsUntilNextCheck <= 0`:
+     - Call `ruleset.resolveStatusProgressionStage?.(nextState, entityId, active, def)` (falling back cleanly to Console-default message if undefined).
+     - If `res.outcome === 'resolved_cured'`, move effect to `expiredEffects` with reason `'cured'` (and record in `expiredHistory`).
+     - If `res.nextProgressionState`, update the effect in `nextActiveEffects` (ensuring `isPermanent` stays `true` while `stage !== 'recovered'` for open-ended diseases, or adjusting `duration` if `additionalDurationTurns` is returned).
+     - If `res.interruptReason` is present and `active.progressionState.interruptsTimeSkip === true`, emit/record a transient turn interrupt note (or return via `world_time_skip.ts` inspection!).
 
-### Step 3 — Performance & Turn-Based Command Queue Discipline
-
-1. **Flanking Graph Fast-Path (`src/rulesets/dnd35e/cartridge/dnd35e_lifecycle_adapter.ts` & `src/rulesets/dnd35e/spatial/flanking_graph.ts`):**
-   - Inside `syncSpatialFlankingGraph(state)` (`flanking_graph.ts:284`):
-     - Collect living combatants first (lightweight component read, BEFORE calling `resolveActorMeleeReachBand`!).
-     - Check whether **any** pair of combatants is mutually hostile (`hasAnyHostilePair`), OR any combatant currently has stale `'flanked'`/`'flanking'` status or non-empty `flankingRelations`.
-     - If `!hasAnyHostilePair && !hasAnyStaleFlankingState`, return `state` immediately in `O(N)` with zero DAG/reach/tag evaluations!
-     - In Town Square (all peaceful townsfolk, zero hostiles), this turns `N` full DAG/reach/tag sweeps per NPC turn into an instant `~0.02 ms` early return!
-2. **Turn-Based Input Queue Spillover (`src/core/game-loop.ts`):**
-   - Import `getIsPlayingReplay` from `./replay.ts`.
-   - In `queuePlayerIntent(intent)`:
-     - When `state.engineMode === EngineMode.TurnBased && !getIsPlayingReplay() && !isImmediateIntent(intent)`:
-       - If the engine is currently locked / executing NPC turns (`!isAwaitingPlayerInput()`), drop excess queued movement/action inputs instead of buffering them across rounds!
-       - Also cap/replace pending TurnBased queue so rapid key-repeat cannot pile up 5 moves while a turn resolves.
-   - In `processTurn()` after a player intent consumes energy (`result.energyCost > 0`):
-     - When `state.engineMode === EngineMode.TurnBased && !getIsPlayingReplay()`: call `clearInputQueue()` so leftover buffered inputs never spill into the player's next round!
-   - Preserve 100% of **RTwP** pause-and-queue behavior, **immediate UI intents** (`ToggleInventory`, `ToggleCharacterSheet`, etc.), and **deterministic replay playback** (`getIsPlayingReplay() === true`).
-
----
-
-### Step 4 — Builder, Progression Labels & Modal UI Fixes
-
-1. **RHD Visibility (`CharBuilderClassStep.tsx:59`, `DnD35eLevelUpClassStep.tsx:57`):**
-   - Replace `selectedRace?.rhdProgression !== undefined` with `hasRaceRacialHitDice(selectedRace)`.
-2. **Psionic / Metapsionic Feat Prerequisites:**
-   - Add `{ readonly type: 'is_psionic_creature' }` to `PrerequisiteNode` (`prerequisite_types.ts`), Zod schema (`base_system.types.ts` / `prerequisite_schema`), `evaluatePrerequisiteAST` & prerequisite label formatter (`prerequisites.ts`), and editor prereq support (verify via `grep` for `'min_manifester_level'`).
-   - Add `isPsionicCreature?: boolean` (or compute in `builder_draft_prereq_context.ts`, `builder_levelup_prereq_context.ts`, `builder_prereq_context.ts` from: `manifesterLevel >= 1 || (scalingPools?.power_points ?? 0) >= 1 || tags.includes('subtype:psionic') || hasFeatGrantingPowerPoints || hasRaceOrTemplatePowerPoints || hasPla`).
-   - Backfill the **19 psionic/metapsionic feats** in `public/data/rulesets/dnd35e/feats.json`:
-     - `metapsionic` feats (`quicken_power`, `split_psionic_ray`, `stygian_power`, `transdimensional_power`, `twin_power`, `unconditional_power`) → wrap/add `{ "type": "min_manifester_level", "minManifesterLevel": 1 }` (preserving any existing prereqs via `and`).
-     - `psionic` feats (`psicrystal_containment`, `psionic_affinity`, `psionic_body`, `psionic_charge`, `psionic_endowment`, `psionic_hole`, `psionic_mastery`, `psionic_meditation`, `psionic_weapon`, `psithief`, `psychic_luck`, `psychic_renewal`, `thri_kreen_carapace`) → wrap/add `{ "type": "is_psionic_creature" }` (note: `psionic_body` & `psionic_talent` / `wild_talent` — verify `wild_talent` & `hidden_talent` do NOT require `is_psionic_creature`, since RAW they *grant* psionic status to non-psionic characters!).
-3. **Gear Shop Proficiency (`src/rendering/ui/cartridges/dnd35e/CharBuilderGearShop.tsx:89–114`):**
-   - Replace inline proficiency check with `isActorProficientWithItem(itemDef, sys, profs)` so Cold Iron Longsword, Masterwork Longsword, and all `baseItemId` variants resolve proficiency identically to their base prototype.
-4. **Progress & Features Human-Readable Labels (`dnd35e_ui_projection.ts`, `dnd35e_ui_char_sheet.ts`, `DnD35eSheetProgressionTab.tsx`):**
-   - Route `buildActorFeatureEntries()` (`dnd35e_ui_projection.ts:292–333`) and `projectDnD35eCharacterSheet()` (`dnd35e_ui_char_sheet.ts:273–277`) through `formatDnD35eFeatLabel`, `formatDnD35eClassFeatureLabel`, and `formatDnD35eDomainLabel`.
-   - Also format target `<Select>` labels in `DnD35eSharedFeatsStep.tsx:440` through `formatDnD35eTargetLabel(o, sys)` so weapon/skill/school targets show proper names (`Longsword`, `Knowledge (Arcana)`) instead of raw slugs.
-5. **Modal & Feats Wizard CSS (`src/styles/primitives.css`, `src/styles/views/dnd35e.css`, `DnD35eSharedFeatsStep.tsx`):**
-   - `primitives.css`: add `flex-shrink: 0;` on `.ui-tabs__list` so modal body overflow can never compress or push the tab header bar off-screen.
-   - `dnd35e.css`:
-     - `.ui-dnd-wizard-stage`: add `grid-template-rows: minmax(0, 1fr); min-height: 0;` and widen the left pane (`grid-template-columns: minmax(340px, 1.15fr) minmax(300px, 1fr);`) while removing the cramped `max-width: 340px` on `.ui-dnd-wizard-pane:first-child` (increase to `max-width: 480px` or remove rigid cap).
-     - `.ui-dnd-wizard-pane`: structure as `display: flex; flex-direction: column; min-height: 0; overflow: hidden;` with `.ui-dnd-filter-bar { flex-shrink: 0; }` pinned cleanly above `.ui-dnd-card-list { flex: 1 1 auto; min-height: 0; overflow-y: auto; }` (fallback `overflow-y: auto` for panes without `.ui-dnd-card-list`, e.g. inspector pane).
-     - `.ui-dnd-list-row`: allow `flex-wrap: wrap; align-items: center; gap: var(--space-2);` with `.ui-dnd-list-row__main { flex: 1 1 220px; min-width: 0; }` and `.ui-dnd-list-row__actions { flex: 0 1 auto; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin-left: auto; }` so feat names stay clean on a single readable line and `<Select>` + `<Button>` wrap cleanly onto a second line whenever horizontal space is tight.
-
----
-
-### Step 5 — Map Placement Validation, Procedural Error-Retry & Camp Ambush Spawning
-
-1. **Hard Validator Errors for Static Maps (`src/editor/validator/area.validator.ts`):**
-   - Replace the `layout`-loop placed-entity check (which skipped `' '` via `if (char === ' ') continue;` and missed out-of-bounds coords) with a direct loop over `area.placedEntities` for every `static` area with `staticMap.layout`:
-     - Out-of-bounds (`y < 0 || y >= layout.length || x < 0 || x >= row.length`) → `severity: 'error'`.
-     - Space `' '` or unmapped character → `severity: 'error'` (unless `' '` is explicitly mapped to a walkable tile in `legend`).
-     - Mapped tile with `!tileDef || !tileDef.walkable` → `severity: 'error'`.
-   - Apply the same out-of-bounds / `' '` / non-walkable check to `area.connections` with explicit `placementX`/`placementY`.
-   - For procedural areas (`generatorType !== 'static'`) with `placedEntities`: validate that `templateId` exists (already checked) and warn if coordinates exceed default map bounds, while runtime `resolveSafePlacedCoords` enforces safe placement.
-
-2. **Runtime Placement Validation & Error-Retry (`src/core/bootstrap.ts` & `src/systems/map/map_generation_spawner.ts`):**
-   - In `bootstrap.ts:157–195`:
-     - Pre-build `occupiedCoords` seeded with player `startPos` and all portal positions, plus `reachableKeys = computeReachableFloorKeys(state, state.map, startPos.x, startPos.y, startPos.z ?? 0)`.
-     - Route **every** room monster (`lines 161–168`), room item (`lines 170–177`, `allowOccupiedItemStack: true`), and `placedEntities` (`lines 184–195`) through `resolveSafePlacedCoords(...)`! If an entity cannot be placed anywhere walkable, log `console.error` and skip instead of spawning in a wall.
-   - In `map_generation_spawner.ts` (`generateAndPopulateAreaFloor`):
-     - Compute `reachableKeys = computeReachableFloorKeys(nextState, nextState.map, startPos.x, startPos.y, 0)` and pass it into `resolveSafePlacedCoords` for all `placedEntities`, encounter monsters, and loot spawns.
-   - In `src/systems/movement.system.ts:444–450` (defense in depth):
-     - Before bump-to-talk triggers `processInteractIntent`, confirm `blockerPos` is on a walkable tile (`getTileDefAt(state, blockerPos.x, blockerPos.y, currentZ)?.walkable !== false`) so even a legacy save with an entity trapped in a wall cannot trigger ghost dialogue through solid stone.
-
-3. **Camp Ambush Spawning (`src/systems/rest.system.ts:432–510`):**
-   - In `spawnCampAmbushPatrol`:
-     - Require candidate tiles to be in-bounds, walkable, unoccupied, reachable from player, AND have unobstructed line-of-sight (`hasLineOfSight` or passable flood-fill distance `<= MAX_AMBUSH_PATH_DIST` without traversing closed/impassable tiles) so ambushers never spawn sealed behind solid walls.
-     - Select monster template via `ROT.RNG.getWeightedValue(spawnWeights)` (using shared `rng` / `ROT.RNG`) instead of always picking `candidateTemplates[0]`.
-   - *(Per user decision Q2: do NOT edit `public/data/campaigns/realms-of-shroudgarde/areas.json` safe tags in this batch.)*
+4. **`world_time_skip.ts` (`getLocalHazardStepCap`):**
+   - Replace lines 87–95 (`hasActivePerTurnLocalHazard`) and lines 379, 456 (`stepCap = ...`):
+     ```ts
+     function getLocalHazardStepCap(state: Readonly<GameState>, defaultCap: number): number {
+       let cap = defaultCap;
+       for (const entityId of state.entities) {
+         if (hasPerTurnStatusActivity(state, entityId)) return 1;
+         if (getComponent(state, entityId, ComponentType.Wound) !== undefined) return 1;
+         if (getComponent(state, entityId, ComponentType.Breath) !== undefined) return 1;
+         if (getComponent(state, entityId, ComponentType.Field) !== undefined) return 1;
+         const nextStageCap = getNextStatusProgressionJumpCap(state, entityId);
+         if (nextStageCap !== undefined && nextStageCap < cap) {
+           cap = Math.max(1, nextStageCap);
+         }
+       }
+       return cap;
+     }
+     ```
+   - Track player affliction onset/stage escalation during `advanceWorldTimeBulk` / `advanceWorldTimeBulkAsync` so if `playerId` triggers a damaging/incapacitating stage during a rest/travel jump (`lastCheckTurn === nextState.globalTurn` and `interruptsTimeSkip === true` and `lastOutcome === 'failed' || 'onset'`), `interruptedReason` wakes the player cleanly!
 
 ---
 
-### Step 6 — Authentic Live-Pipeline Tests, Verification & SSOT Sync
+### Milestone 230 — Tier 2 D&D 3.5e Core Disease, Poison & Ability-Loss Engine
 
-All integration tests will exercise real pipelines (`applyCharacterCreationToPlayer`, chronological `applyLevelUpToActor`, real equip, live `processTurn` / `onDnD35eActorTurnStart` / `processRestIntent` / `bootstrap` & `generateAndPopulateAreaFloor`):
+#### Step 230.1: Shared Ability-Loss SPOC & Natural Healing Gate (`combat/ability_loss_helper.ts`, `magic/rest_recovery.ts`, `combat/maneuver_healing.ts`)
 
-1. **Builder & Content Live Tests (`tests/playtest_builder_and_ui_fixes.test.ts`):**
-   - Humanoid race (`human`, `elf`) returns `hasRaceRacialHitDice === false`; dragon/giant race returns `true`.
-   - Level-1 non-psionic Fighter cannot take any of the 19 psionic/metapsionic feats; Level-1 Psion / `wild_talent` character CAN take eligible psionic feats, while `metapsionic` feats strictly require `manifesterLevel >= 1`.
-   - Fighter proficient with `longsword` resolves `isActorProficientWithItem === true` for `longsword`, `longsword_mwk`, and `longsword_cold_iron` via `resolveEffectiveItemDefinition`.
-   - `buildActorFeatureEntries` formats `martial_weapon_proficiency:longsword` → `Martial Weapon Proficiency (Longsword)` and `weapon_focus:longsword` → `Weapon Focus (Longsword)` (zero raw colons/underscores).
-2. **Conditions, Downed State, Solo Recovery & Rest Live Tests (`tests/playtest_conditions_and_rest.test.ts`):**
-   - Ghoul natural-weapon paralysis rider applies a timed status effect (`duration > 0`, `isPermanent: false`) that blocks movement via `resolveActorConditionSemantics`, skips turns, and expires naturally after `1d4+1` rounds.
-   - `onAmbushSurprise` applies `flat_footed` with `StatusFlatFootedUntilTurnStart` and clears cleanly on the victim's first `onDnD35eActorTurnStart`.
-   - Taking damage to `-1..-9 HP` sets `vitalityState: 'dying'`, `'unconscious'`, and runs 10% stabilization ticks; healing above `0 HP` via `applyDnD35eHealingToActor` restores `vitalityState: 'alive'` and clears `'unconscious'`/`'dying'`.
-   - **Negative-HP Modifiers & Overrides Matrix:**
-     - **Diehard (`ActWhileNegativeHp` + `AutoStabilizeNegativeHp`):** auto-stabilizes at negative HP, stays conscious (`!isUnconscious`, single-action `disabled` budget), and completes a full camp rest at `-3 HP` without false `"collapsed or died"` abort.
-     - **Ferocity (`ActWhileNegativeHp` without `AutoStabilizeNegativeHp`, e.g. Boar):** NPC does NOT die instantly at `0 HP`, stays conscious while still `vitalityState: 'dying'`, and continues bleeding `-1 HP/round` until stabilized or reaching `deathHpThreshold`.
-     - **Custom `death_hp_threshold` StatModifier (e.g. `-20 HP`) & `Delay Death` (`SuppressHpDeathThreshold`):** survives past `-10 HP` down to the DAG-resolved `deathHpThreshold` (or indefinitely while `Delay Death` is active, dying cleanly upon expiry if still below threshold).
-   - Solo stabilized player at `-2 HP` with no hostiles executes RAW PHB p. 145 hourly 10% auto-recovery (deterministically tested with fixed RNG seeds for both waking conscious-disabled with `consciousWhileStableNegativeHp: true` and bleeding to `deathHpThreshold` death).
-   - `spawnCampAmbushPatrol` never places an ambush monster behind a solid wall and respects weighted distribution across `spawnWeights`.
-3. **Performance, Queue & Map Placement Live Tests (`tests/playtest_perf_queue_placement.test.ts`):**
-   - Town Square (`shroudgarde_courtyard`) full-round benchmark asserts drastic speedup & `getDnD35ItemsRegistry` referential memoization.
-   - TurnBased mode clears excess `inputQueue` after energy-consuming turn without spilling into next round, while RTwP queue and `isPlayingReplay` playback remain intact.
-   - `area.validator.ts` reports hard `'error'` when a static area places an entity on `' '`, wall, or out-of-bounds.
-   - Procedural `digger` / `cellular` generation with an intentional wall-coordinate `placedEntities` entry retries via `resolveSafePlacedCoords` onto a reachable walkable floor tile (never on a wall).
-4. **Full 8-Stage Verification & SSOT Sync:**
-   - Update `docs/ssot/ssot_dnd35e.json`, run `bun scripts/map-codebase.ts`, and verify `./verify.sh` passes all 8 stages with 0 errors.
+1. **`src/rulesets/dnd35e/combat/ability_loss_helper.ts`:**
+   - Single SPOC `applyDnD35eAbilityLossToActor`:
+     ```ts
+     export interface AbilityLossDelta {
+       readonly ability: AbilityId;
+       readonly kind: 'damage' | 'drain';
+       readonly amount: number;
+       readonly minimumScore?: number | undefined;
+     }
+
+     export function applyDnD35eAbilityLossToActor(
+       state: GameState,
+       targetId: EntityId,
+       deltas: ReadonlyArray<AbilityLossDelta>,
+       options?: {
+         readonly killerId?: EntityId | undefined;
+         readonly conditionEffects?: Readonly<Record<string, DnD35ConditionEffectDefinition>> | undefined;
+       }
+     ): {
+       readonly state: GameState;
+       readonly applied: ReadonlyArray<{ readonly ability: AbilityId; readonly kind: 'damage' | 'drain'; readonly amount: number }>;
+       readonly collapseState: AbilityCollapseState;
+     }
+     ```
+   - Calls `applyAbilityScoreLoss` (`abilities.ts`) for each non-null ability, checks `evaluateAbilityCollapseState`, updates `conditions` (`paralyzed` / `unconscious`), adds `ComponentType.Death` if `collapseState === 'dead'` (syncing `syncDnD35eVitalityAfterHpChange`), and handles **CON loss retroactive HP check** cleanly if applicable (`maxHp` drop cannot drop below `fighter.hp` without syncing vitality).
+   - Migrate all 5 inline `curAb.damage + amt` callers (`spell_cast_effects.ts:1034`, `strike_declarative_rider_apply.ts:105`, `invariant_enforcement.ts:1156,1460`, `breath_weapon_resolver.ts:591,880`, `strike_on_hit_damage.ts:392`) onto `applyDnD35eAbilityLossToActor`.
+
+2. **Rule keys in `src/rulesets/dnd35e/constants/protocol_keys.constants.ts`:**
+   - Add `DND35E_RULE_KEY.PreventNaturalAbilityHealing = 'prevent_natural_ability_healing'` and `DND35E_RULE_KEY.PreventMagicalAbilityHealing = 'prevent_magical_ability_healing'`.
+   - Extend `DND35E_IMMUNITY_KEY` with `'disease'` and `'disease:nonmagical'` / `'poison:nonmagical'` constants if missing.
+
+3. **Rest & Healing Gates:**
+   - `rest_recovery.ts:192` (`applyEightHourRestToActor`): evaluate `preRestDag = evaluateDnD35eEntityDAG(nextState, actorId)` *before* healing abilities; if any active `ruleOverride` has `prevent_natural_ability_healing === true` (or active affliction with `suppressesNaturalAbilityHealing`), skip decrementing `entry.damage` and log a rest note (`"Natural ability recovery is prevented by an active affliction."`).
+   - `maneuver_healing.ts` (`applyDnD35eHealingToActor`): when `opts.sourceKind === 'spell' && opts.spellSubschool?.toLowerCase() === 'healing'`, check active `StatusEffects` for any `progressionState` with locked Mummy-Rot-style healing gate (`healingCasterLevelCheckDc`, unless `unlockTags` already cleared). If locked, require a `d20 + casterLevel` check against `healingCasterLevelCheckDc` (passed via `opts.casterLevel`, or deny/log cleanly). Note: Add optional `casterLevel?: number | undefined` + `casterId?: EntityId | undefined` to `ApplyDnD35HealingOptions`!
+
+#### Step 230.2: Affliction Zod Schemas & Registry Integration (`afflictions/affliction_schemas.ts`, `dnd35e_system.types.ts`, `system_content_files.ts`, `dnd35e_ruleset.ts`, `dnd35e_validator.ts`)
+
+1. **`src/rulesets/dnd35e/afflictions/affliction_schemas.ts`:**
+   ```ts
+   export const DnD35AfflictionKindSchema = z.enum(['disease', 'poison', 'ravage', 'affliction', 'positoxin']);
+   export const DnD35AfflictionMagicClassSchema = z.enum(['ex', 'su', 'sp']);
+   export const DnD35AfflictionVectorSchema = z.enum([
+     'injury', 'contact', 'inhaled', 'ingested', 'spell', 'swarm', 'environmental', 'aura'
+   ]);
+
+   export const DnD35AfflictionAbilityDeltaSchema = z.object({
+     ability: AbilityIdSchema,
+     dice: z.string().min(1),
+     mode: z.enum(['damage', 'drain']).default('damage'),
+     secondaryDrainThresholdChance: z.boolean().optional() // e.g., rules option or explicit drain escalation
+   });
+
+   export const DnD35AfflictionStageConditionSchema = z.object({
+     conditionId: DnD35ConditionIdSchema,
+     durationDice: z.string().optional(),
+     durationUnit: z.enum(['round', 'minute', 'hour', 'day']).default('round'),
+     onlyOnZeroConOrCollapse: z.boolean().optional()
+   });
+
+   export const DnD35AfflictionStagePayloadSchema = z.object({
+     abilityDeltas: z.array(DnD35AfflictionAbilityDeltaSchema).default([]),
+     hpDamageDice: z.string().optional(),
+     hpDamageType: z.string().optional(),
+     conditions: z.array(DnD35AfflictionStageConditionSchema).default([]),
+     /** Optional secondary save to convert damage into drain (e.g., Demon Fever, Slimy Doom, Devil Chills). */
+     drainEscalationSave: z.object({
+       saveType: z.enum(['fort', 'ref', 'will']).default('fort'),
+       dcOffset: z.number().int().default(0),
+       requireRepeatSaveOnFail: z.boolean().default(true)
+     }).optional(),
+     /** Conditional threshold secondary save (e.g., Blinding Sickness: >= 2 Str damage -> second Fort save or permanently blinded). */
+     thresholdCheck: z.object({
+       triggerAbility: AbilityIdSchema,
+       minSingleRollDamage: z.number().int().positive(),
+       saveType: z.enum(['fort', 'ref', 'will']).default('fort'),
+       onFailConditionId: DnD35ConditionIdSchema,
+       permanent: z.boolean().default(true)
+     }).optional(),
+     preventNaturalAbilityHealing: z.boolean().default(false),
+     preventMagicalAbilityHealing: z.boolean().default(false),
+     specialHookTag: z.string().optional() // declarative tag for later Pass-2 hooks (e.g. 'shriek_compulsion')
+   });
+
+   export const DnD35AfflictionDefinitionSchema = z.object({
+     id: z.string().min(1),
+     name: z.string().min(1),
+     kind: DnD35AfflictionKindSchema,
+     magicClass: DnD35AfflictionMagicClassSchema.default('ex'),
+     deliveryVectors: z.array(DnD35AfflictionVectorSchema).min(1),
+     saveType: z.enum(['fort', 'will', 'ref']).default('fort'),
+     defaultDc: z.number().int().min(1),
+     /** Incubation (disease/ravage) or Secondary delay (poison: 1 minute = 10 rounds). */
+     incubation: z.object({
+       mode: z.enum(['immediate', 'dice', 'fixed']).default('immediate'),
+       dice: z.string().optional(),
+       turns: z.number().int().nonnegative().optional(),
+       unit: z.enum(['round', 'minute', 'hour', 'day']).default('day')
+     }).default({ mode: 'immediate', turns: 0, unit: 'round' }),
+     initialEffects: DnD35AfflictionStagePayloadSchema.optional(),
+     periodicEffects: z.object({
+       saveOnTrigger: z.boolean().default(true), // false for D&D disease onset (no save at onset!), true for poison secondary & daily disease saves
+       intervalDiceOrFixed: z.string().default('1 day'),
+       intervalTurns: z.number().int().positive().optional(),
+       maxStages: z.number().int().positive().optional(), // 2 for classic 2-stage poison; omitted for open-ended diseases
+       payload: DnD35AfflictionStagePayloadSchema
+     }),
+     recovery: z.object({
+       mode: z.enum(['consecutive_saves', 'total_saves', 'magic_only', 'single_stage']).default('single_stage'),
+       savesRequired: z.number().int().nonnegative().default(1)
+     }),
+     cureRequirements: z.object({
+       requiredLockTagsFirst: z.array(z.string()).default([]), // e.g. ['lock:curse'] for Mummy Rot
+       casterLevelCheckDc: z.number().int().positive().optional(), // Mummy Rot DC 20 CL check
+       healingCasterLevelCheckDc: z.number().int().positive().optional(), // Mummy Rot DC 20 CL check for conjuration(healing)
+       neutralizeCountsAsSaves: z.number().int().nonnegative().optional(), // 1 for Gripping poison
+       spellResistanceFromDc: z.boolean().default(false) // Dragon #322 spell_resistant
+     }).default({ requiredLockTagsFirst: [], spellResistanceFromDc: false }),
+     targetingAndBypass: z.object({
+       requiredTargetTagsAny: z.array(z.string()).optional(),
+       bypassImmunityTags: z.array(z.string()).optional(),
+       addSourceCharismaToDamage: z.boolean().default(false),
+       extraEvilTierBonusDamage: z.number().int().nonnegative().default(0),
+       antimagic: z.boolean().default(false)
+     }).default({ addSourceCharismaToDamage: false, extraEvilTierBonusDamage: 0, antimagic: false }),
+     qualities: z.array(z.string()).default([]), // e.g., ['gripping:2', 'mounting']
+     contagious: z.object({
+       enabled: z.boolean().default(false),
+       vectors: z.array(DnD35AfflictionVectorSchema).default([])
+     }).optional(),
+     onZeroScoreOrDeath: z.object({
+       spawnRaceId: z.string().optional(),
+       applyTemplateId: z.string().optional(),
+       permanentConditionId: DnD35ConditionIdSchema.optional()
+     }).optional(),
+     marketPriceGp: z.number().nonnegative().optional(),
+     craftDc: z.number().int().positive().optional(),
+     description: z.string().default('')
+   });
+   ```
+   - Export `DnD35AfflictionDefinition = z.infer<typeof DnD35AfflictionDefinitionSchema>`.
+
+2. **Schema references & System Content wiring:**
+   - Extend `OnHitRiderDescriptorSchema` (`src/rulesets/dnd35e/types/system/base_system.types.ts`) with optional `poisonId?: string` and `diseaseId?: string` (or `afflictionId?: string`), keeping `abilityDamageStat`, `initialDamageDice`, `secondaryDamageDice`, `secondaryDelayRounds` supported cleanly as inline fallback when `afflictionId` isn't specified!
+   - Add `hiddenDiseaseIncubation: z.boolean().default(false)` to `DnD35RulesetOptionsSchema` (`base_system.types.ts:309`).
+   - Add `diseases: z.record(z.string(), DnD35AfflictionDefinitionSchema).optional().default({})` and `poisons: z.record(z.string(), DnD35AfflictionDefinitionSchema).optional().default({})` to `DnD35SystemContentSchema` AND update `CachedSystemContentEntry`, `isCachedEntryFresh`, and `buildCacheEntry` in `dnd35e_system.types.ts`.
+   - Register `{ key: 'diseases', directory: 'diseases' }` and `{ key: 'poisons', directory: 'poisons' }` in `DND35E_SYSTEM_CONTENT_FILES` (`system_content_files.ts`).
+   - Update `DnD35eRuleset.getReferenceOptions` (`dnd35e_ruleset.ts:653`) for `kind === 'disease'` and `kind === 'poison'`.
+   - Update `validateDnD35eSystemContentIntegrity` (`dnd35e_validator.ts`) for ID parity on `diseases` & `poisons` + dangling `poisonId` / `diseaseId` / `afflictionId` checks across `races`, `feats`, `items`, `spells`.
+
+#### Step 230.3: Core Affliction Immunity, Exposure, Progression & Cure Modules (`src/rulesets/dnd35e/afflictions/`)
+
+1. **`affliction_immunity.ts` (`checkActorAfflictionImmunity`):**
+   - Evaluates:
+     - `targetingAndBypass.requiredTargetTagsAny` (e.g., Golden Ice only affects `alignment:evil` — non-evil targets are unaffected!).
+     - Ability score nullability (`CON === null` grants Fort-save immunity unless `affectsObjects` or `bypassImmunityTags` includes `'construct'` / `'undead'` — e.g., Positoxins affect `type:undead` even with `CON === null`!).
+     - `immunities` list & `selfTags` (`immune:*`):
+       - Direct tag match (`effect:poison`, `effect:disease`, `poison`, `disease`, `ravage`, `mind_affecting`).
+       - **Origin-gated immunity:** `immunity:disease:nonmagical` / `disease:nonmagical` (Monk *Purity of Body*, Shadowcaster *Sustaining Shadow*) blocks **only** when `magicClass === 'ex'` (does **not** block `Contagion` (`sp`) or `Mummy Rot` (`su`)!).
+       - **Compound `+`-tag immunity:** Any immunity token containing `+` (e.g. `"effect:poison+vector:inhaled"` on `Necklace of Adaptation`) blocks if and only if **every** term in the compound token matches `afflictionTags` (`['effect:poison', 'vector:inhaled', 'origin:ex', ...]`).
+     - Respects `targetingAndBypass.bypassImmunityTags` (e.g., Ravages carry `bypassImmunityTags: ['poison']`, Positoxins carry `['poison', 'undead']`).
+
+2. **`affliction_exposure.ts` (`exposeActorToAffliction`):**
+   - Inputs: `{ state, targetId, sourceEntityId?, afflictionId, overrideDc?, vectorOverride?, immediateOnset?, skipInitialSave?, suppressIfAlreadyActive?, forcedSaveRoll?, interaction?, sourcePath?, casterLevel? }`.
+   - Resolves `afflictionDef = sysContent.poisons?.[afflictionId] ?? sysContent.diseases?.[afflictionId]`.
+   - Checks `checkActorAfflictionImmunity` (plus `Delay Poison` / `Delay Disease` suspending ward tags — if a creature already has `suspend_status_tag:effect:poison`, RAW Delay Poison makes the creature immune to **new** poison damage while active, though we can either track a delayed clock or note temporary suppression cleanly via `ActiveStatusEffect` entering `'suspended'`!).
+   - Checks **duplicate disease policy**: if `kind === 'disease'` and `suppressIfAlreadyActive !== false` and target already has an active `progressionState` with `payloadId === afflictionId`, skip duplicate infection (RAW PHB/Rules Compendium). For **poisons** (`kind === 'poison'`), each dose gets a unique instance key (`poison:${afflictionId}:${turn}:${seq}`) so multiple spider bites or coated strikes each resolve independently!
+   - Computes effective DC (`overrideDc ?? def.defaultDc`) + `resolveSpecialAbilitySaveDc` if from attacker's special ability (`Ability Focus`).
+   - Unless `skipInitialSave === true`: calls canonical `resolveActorSavingThrow` passing `deliveryVector` and `effectTags: [`effect:${def.kind}`, `origin:${def.magicClass}`, `vector:${vector}`, ...]`.
+   - On **save failure**:
+     - If **Disease / Ravage with `incubation.mode !== 'immediate'` AND `!immediateOnset`** (`Contagion` sets `immediateOnset: true`!):
+       - Computes deterministic incubation turns using `rollDeterministicDice` + `turnsPerHour`/`turnsPerDay` helpers (`getEffectiveWorldClockConfig(state)`).
+       - Reads `hiddenDiseaseIncubation` option to set `isHiddenUntilOnset` + `diagnosed: false`.
+       - Applies permanent-until-resolved `ActiveStatusEffect` (`effectId: 'disease:' + def.id`, `baseStatusId: 'diseased'`, `grantedTags: ['effect:disease', 'origin:' + def.magicClass, ...(def.cureRequirements.requiredLockTagsFirst)]`, `progressionState: { kind: def.kind, payloadId: def.id, stage: 'incubating', stageIndex: 0, turnsUntilNextCheck: incubationTurns, intervalTurns, consecutiveSuccesses: 0, totalSuccesses: 0, recoverySavesRequired: def.recovery.savesRequired, overrideDc: effectiveDc, origin: def.magicClass, deliveryVector: vector, lockedByTags: def.cureRequirements.requiredLockTagsFirst, isHiddenUntilOnset, diagnosed: !isHiddenUntilOnset, interruptsTimeSkip: true }`).
+     - If **Poison** (or `immediateOnset === true` disease):
+       - Immediately applies `initialEffects` payload via `applyAfflictionStagePayload` (`applyDnD35eAbilityLossToActor`, HP damage, conditions, Mummy Rot lock modifiers / `PreventNaturalAbilityHealing` stat modifier if applicable).
+       - Schedules `secondary_pending` (`turnsUntilNextCheck = 10` rounds / `incubation.turns` for 1-minute poison secondary; or `intervalTurns` = 1 day for immediate-onset Contagion disease!).
+   - Also supports **natural-1 asymptomatic carrier** optional rule cleanly (`asymptomaticCarrier: true`).
+
+3. **`affliction_progression.ts` (`resolveDnD35eAfflictionStage`):**
+   - Called via `RulesetContract.resolveStatusProgressionStage`:
+     - **Case `'incubating'` → Onset:**
+       - Per D&D 3.5e RAW (`periodicEffects.saveOnTrigger === false` for diseases): **no save**! Automatically applies onset `periodicEffects.payload` via `applyDnD35eAbilityLossToActor`, sets `diagnosed: true`, `isHiddenUntilOnset: false`, logs dramatic `[Affliction Onset]` message (`interruptReason` set for player!), and schedules next daily check (`turnsUntilNextCheck = intervalTurns`, `stage = 'repeating'`, `stageIndex = 1`).
+     - **Case `'secondary_pending'` or `'repeating'`:**
+       - Re-checks `checkActorAfflictionImmunity` (if creature just transformed into undead/construct or gained `Venom Immunity`, suppresses/resolves cleanly).
+       - Consumes `progressionState.treatmentSaveBonus` (`1` use!) by passing `extraModifiers` / situational competence bonus into `resolveActorSavingThrow`, with `deliveryVector` & `effectTags`.
+       - **On Save Success:**
+         - Increment `consecutiveSuccesses` and `totalSuccesses`.
+         - If `maxStages === 2` (2-stage poison) or `(recoveryMode === 'consecutive_saves' && consecutiveSuccesses >= savesRequired)` or `(recoveryMode === 'total_saves' && totalSuccesses >= savesRequired)`:
+           - Logs `[Recovery] Creature recovers from <Name>!` and returns `{ outcome: 'resolved_cured' }` (revoking all linked `sourcePath` modifiers & unlinked condition via `onDnD35eStatusEffectExpired`).
+         - Otherwise schedules next periodic interval (`turnsUntilNextCheck = intervalTurns`).
+       - **On Save Failure:**
+         - Reset `consecutiveSuccesses = 0`.
+         - If `qualities` includes `'mounting'`, increment `dcEscalationOffset += 2` (capped at `2 * baseDc`).
+         - Apply `periodicEffects.payload` (`abilityDeltas`, `hpDamageDice`, `conditions`, `drainEscalationSave`, `thresholdCheck` such as Blinding Sickness ≥ 2 Str damage → Fort save or permanently `blinded`).
+         - If `stageIndex + 1 >= maxStages` (e.g., 2-stage poison after secondary damage finishes, with `0` ongoing recovery saves needed), resolve/expire cleanly once secondary resolves (preserving permanent/timed secondary conditions like Drow Poison `unconscious` `2d4 hr` as a separate condition/status!). Otherwise schedule next periodic check.
+         - If actor hit `0` ability score (`collapseState`) and `def.onZeroScoreOrDeath` is set (`ghoul_fever` → rise as ghoul or apply template/condition), trigger declarative death/transform outcome!
+
+4. **`affliction_cure.ts` (`cureOrTreatDnD35eAfflictions` + `tryDnD35ePurgeStatusEffect`):**
+   - **Unlocking Curse Locks (`remove_curse` / `break_enchantment`):**
+     - When `purgeKind === 'curse_unlock'`, searches effects with `lockedByTags` including `'lock:curse'`, rolls `1d20 + casterLevel` vs `casterLevelCheckDc` (e.g. `DC 20` for Mummy Rot). On success, removes `'lock:curse'` from `lockedByTags`!
+   - **Curing Magic (`remove_disease` / `neutralize_poison` / `heal`):**
+     - Routes through Console `purgeStatusEffectsMatchingTag(state, targetId, requiredTag, { casterLevel, purgeKind })` which invokes `Dnd35eRuleset.tryPurgeStatusEffect`:
+       - Checks `lockedByTags` (cannot cure `Mummy Rot` until `'lock:curse'` is cleared!).
+       - Checks `spellResistanceFromDc`: rolls `1d20 + casterLevel >= effectiveDc` if Spell-Resistant poison.
+       - Checks `neutralizeCountsAsSaves` (`Gripping` poison): decrements required saves instead of instant cure unless exhausted.
+       - On cure: returns `{ cured: true }`, which removes status with reason `'cured'` and fires `onDnD35eStatusEffectExpired` (cleaning up modifiers & linked conditions cleanly).
+   - **Heal Skill (`dungeon_skill_verbs.ts` `case 'heal'`):**
+     - **Stop calling `neutralizePendingSecondaryStatuses` on DC 15 First Aid!**
+     - Split cleanly / run both checks on target:
+       - Dying/bleeding (`hp < 0`): DC 15 First Aid → stabilize (`isStable: true`) + bleed cure (`HEAL_CURED_LIMP_STATUS_IDS`).
+       - Active poison/disease (any `StatusEffects` with `effect:poison` or `effect:disease` lacking active `treatmentSaveBonus`): run `Heal` check (`1d20 + healSkillMod`) vs the affliction's effective DC! On success, call `applyTreatmentToStatusEffects(state, targetId, 'effect:poison' | 'effect:disease', { value: 4, bonusType: 'competence', remainingUses: 1, providerEntityId: actorId })`, plus reveal `diagnosed: true` (if hidden incubation) and message `"Treat Disease/Poison succeeds (+4 competence bonus on next saving throw)!"`.
+
+5. **Call-Site Wiring & Evictions:**
+   - `combat_exchange_phases.ts:300` (`resolveNaturalWeaponOnHitRiders`): When `rider.poisonId` or `rider.diseaseId` is present (or `rider.type === 'poison' | 'disease'` with dice/stats), route through `exposeActorToAffliction(...)` instead of the `durationRounds: 10 sickened` stub + raw `resolveSavingThrow`!
+   - `weapon_coating_on_hit.ts:120` & `weapon_coating_resolver.ts:144,180`: Route coated strikes and natural-1 mishaps (Reflex DC 15 or Poison Use exempt) through `exposeActorToAffliction` using `coating.poisonId` (falling back to `'black_adder_venom'` or item mapping if legacy save omits `poisonId`).
+   - `strike_declarative_rider_apply.ts` & `invariant_enforcement.ts`: Evict `pendingSecondarySave` and `resolveExpiredRavageSecondarySave`; route ravages (`golden_ice_ravage` etc.) through `exposeActorToAffliction`.
+   - `spell_cast_effects.ts`: Route `case 'condition'` cure tags (`cureSet`) through `cureOrTreatDnD35eAfflictions` + `removeStatusEffect`, add `afflictionId?: string` / `afflictionChoiceTag?: string` on `contagion`/`poison` spell effect units (calling `exposeActorToAffliction` with spell DC & `immediateOnset: true`!).
+   - `dnd35e_dag_adapter.ts`: Ensure conditions/modifiers tied to a **suspended** status effect (e.g., while `Delay Poison` / `Delay Disease` is active) are suppressed cleanly by checking `collectSuspendedStatusSets(statuses.activeEffects)`!
+
+---
+
+### Milestone 231 — Tier 3 Core SRD Content, Bestiary Wiring & Pass-1 Parity
+
+1. **Core SRD Diseases (`public/data/rulesets/dnd35e/diseases/` — 11 files + `golden_ice_ravage`):**
+   - `blinding_sickness.json` (Ingested DC 16, `1d3 days`, `1d4 Str` + threshold ≥ 2 Str → Fort DC 16 or permanent `blinded`, 2 consecutive saves)
+   - `cackle_fever.json` (Inhaled DC 16, `1 day`, `1d6 Wis`, 2 consecutive saves)
+   - `demon_fever.json` (Injury DC 18, `1 day`, `1d6 Con` + `drainEscalationSave` Fort DC 18 or 1 point permanent drain, 2 consecutive saves)
+   - `devil_chills.json` (Injury DC 14, `1d4 days`, `1d4 Str`, **3** consecutive saves!)
+   - `filth_fever.json` (Injury DC 12, `1d3 days`, `1d3 Dex` + `1d3 Con`, 2 consecutive saves)
+   - `mindfire.json` (Inhaled DC 12, `1 day`, `1d4 Int`, 2 consecutive saves)
+   - `mummy_rot.json` (Contact DC 16, `su`, `1 minute` incubation [`10` turns!], `1d6 Con` + `1d6 Cha`, `recovery: magic_only`, `requiredLockTagsFirst: ['lock:curse']`, `casterLevelCheckDc: 20`, `healingCasterLevelCheckDc: 20`, `onZeroScoreOrDeath` dust/dead)
+   - `red_ache.json` (Injury DC 15, `1d3 days`, `1d6 Str`, 2 consecutive saves)
+   - `shakes.json` (Contact DC 13, `1 day`, `1d8 Dex`, 2 consecutive saves)
+   - `slimy_doom.json` (Contact DC 14, `1 day`, `1d4 Con` + `drainEscalationSave` Fort DC 14, 2 consecutive saves)
+   - `ghoul_fever.json` (Injury DC 12, `1 day`, `1d3 Con` + `1d3 Dex`, 2 consecutive saves, `onZeroScoreOrDeath` ghoul rise note)
+   - `golden_ice_ravage.json` (Exalted Ravage replacing bespoke ravage pipeline: `kind: 'ravage'`, `contact`, DC 14, `1d6 Dex` initial / `2d6 Dex` secondary at 10 turns, `targetingAndBypass: { requiredTargetTagsAny: ['alignment:evil'], bypassImmunityTags: ['poison', 'undead'], addSourceCharismaToDamage: true, extraEvilTierBonusDamage: 1 }`)
+
+2. **Core DMG Poisons (`public/data/rulesets/dnd35e/poisons/` — 28 DMG table poisons + monster venoms):**
+   - Full DMG Table 3-16 (p. 297): `nitharit`, `sassone_leaf_residue`, `malyss_root_paste`, `terinav_root`, `black_lotus_extract`, `dragon_bile`, `oil_of_taggit`, `arsenic`, `id_moss`, `lich_dust`, `dark_reaver_powder`, `ungol_dust`, `insanity_mist`, `burnt_othur_fumes`, `tiny_centipede_poison`, `small_centipede_poison`, `medium_spider_venom`, `large_scorpion_venom`, `wyvern_poison`, `purple_worm_poison`, `greenblood_oil`, `bloodroot`, `blue_whinnis`, `shadow_essence` (1 Str drain / 2d6 Str), `deathblade`, `drow_poison` (unconscious `1 minute` → `2d4 hours`), `giant_wasp_poison`, `medusa_venom` (1d6 Str / 2d6 Str).
+   - Plus `troglodyte_stench_sickness` / bestiary links verified cleanly (`troglodyte_stench` stays `poison` origin with `sickened` `10` rounds — RAW!).
+
+3. **Bestiary Race & Pass-1-Critical Class/Race/Spell/Item Fixes:**
+   - **Races:**
+     - `wyvern.json` → `poisonId: "wyvern_poison"` (DC 17)
+     - `mummy.json` → `diseaseId: "mummy_rot"` (DC 16, `su`)
+     - `ghoul.json` → `diseaseId: "ghoul_fever"` (DC 12) + paralysis rider intact
+     - `dire_rat.json` & `rat_swarm.json` → `diseaseId: "filth_fever"` (DC 11/12)
+     - `giant_spider.json` → `poisonId: "medium_spider_venom"` (size/HD DC override)
+     - `giant_centipede.json` → `poisonId: "small_centipede_poison"`
+     - `monstrous_scorpion.json` → `poisonId: "large_scorpion_venom"`
+     - `medusa.json` → `poisonId: "medusa_venom"`
+     - `dwarf.json` → add `+2` racial `StatModifier` on `'saving_throw'` scoped with `effectTagsAny: ['effect:poison']`!
+   - **Classes (Pass-1 poison/disease immunity parity):**
+     - `monk.json` (`purity_of_body` → `"disease:nonmagical"`, `diamond_body` → `"poison"`), `druid.json` (`venom_immunity` → `"poison"`), `paladin.json` (`divine_health` → `"disease"`), `shadowcaster.json` (`sustaining_shadow` → `"disease:nonmagical"` & `"poison:nonmagical"` instead of blanket immunity!).
+   - **Spells & Items:**
+     - Create `spells/poison.json` (Cleric 4 / Druid 3, touch attack, Fort DC `10 + SL + ability` or `1d10 Con` initial + `1d10 Con` at 10 rounds using `afflictionId` / `poison` payload!).
+     - Update `spells/contagion.json` (uses real SRD disease `blinding_sickness` / `filth_fever` / etc. with `immediateOnset: true` — no incubation!).
+     - Update `spells/heal.json` (`curesConditions` adds `'diseased'`).
+     - Update `spells/remove_disease.json`, `spells/neutralize_poison.json`, `spells/delay_poison.json`, `spells/delay_disease.json` (canonical `effect:disease` / `effect:poison` tags & `suspend_status_tag:` alignment).
+     - Update `items/necklace_of_adaptation.json` (`immunities: ["effect:poison+vector:inhaled", "gas", "suffocation", "drowning"]`), `items/antitoxin.json`, `items/periapt_of_proof_against_poison.json`, `feats/touch_of_golden_ice.json`.
+   - **Default Campaign (`public/data/campaigns/default/`):**
+     - Ensure at least one dungeon encounter/chest showcases a coated weapon (`drow_poison` or `black_adder_venom`), `antitoxin`, and a diseased/venomous foe (`dire_rat` / `giant_spider`).
+
+---
+
+### Milestone 232 — UI Diagnostics, Blind Incubation Option, Live-Pipeline Tests & SSOT Sync
+
+1. **UI Diagnostics (`src/rulesets/dnd35e/cartridge/dnd35e_active_effects.ts` + HUD/Sheet/Tooltip consumers):**
+   - `projectDnD35eActiveEffects`:
+     - Skip entries where `eff.progressionState?.isHiddenUntilOnset === true && eff.progressionState.diagnosed !== true`.
+     - Populate `stageLabel` (`"Incubating"`, `"Secondary in 8r"`, `"Stage 2 • Saves 1/2"`, `"Cursed (Requires Remove Curse)"`), `nextCheckInTurns`, and `lockLabel`.
+   - Render `stageLabel` & `lockLabel` subtly in `VitalsCard.tsx`, `inspect_tooltip.ts`, and `DnD35eSheetOverviewCol.tsx` (following clean zero-pill typography).
+
+2. **Authentic Live-Pipeline Test Suite (`tests/dnd35e/afflictions/`):**
+   - Every test uses `applyCharacterCreationToPlayer`, chronological `applyLevelUpToActor`, real combat attacks / spell casts / `Heal` verb / `applyEightHourRestToActor` / `advanceWorldTimeBulk`:
+     1. **Poison 2-Stage & `O(stages)` Jump:** Wyvern bite (`2d6 Con` initial on failed Fort, 10-round secondary `2d6 Con`), `Delay Poison` freezes countdown mid-rest & resumes after expiry, double spider bite runs two independent poison clocks.
+     2. **Coated Weapon & Mishap:** Coating dagger with `drow_poison`, hitting goblin (`unconscious 1m -> 2d4h`), natural-1 mishap without Poison Use triggers self-exposure save.
+     3. **Disease Incubation → Onset → Consecutive Recovery & Rest Interruption:** Dire Rat `filth_fever` (`1d3 days` incubation jumped in `O(stages)` without spin-loop, automatic onset `1d3 Dex + 1d3 Con` with no save + interrupts player rest, Heal skill `Treat Disease` grants `+4 competence` on next save, 2 consecutive saves cure; First Aid DC 15 no longer cancels secondary poison).
+     4. **Mummy Rot Curse Lock & Healing Gate:** Mummy hit applies `su` Mummy Rot; Monk `Purity of Body` does NOT block it (`su`), `Paladin` `Divine Health` DOES block it; `remove_disease` fails while `'lock:curse'` present; `Conjuration [Healing]` fails DC 20 CL check; `remove_curse` CL 20 unlocks, then `remove_disease` cures!
+     5. **Immunity Precision:** `Dwarf` gets `+2` vs poison; `Monk 5` blocks `filth_fever` (`ex`) but not `contagion` (`sp`); `Necklace of Adaptation` blocks `burnt_othur_fumes` (`inhaled`) but NOT `wyvern_poison` (`injury`).
+     6. **Ravages & Dripping Decay Hook:** `Touch of Golden Ice` executes via unified affliction pipeline (`alignment:evil` filter, `cha` bonus, `10r` secondary `2d6 Dex`) with zero legacy `resolveExpiredRavageSecondarySave`; `prevent_natural_ability_healing` blocks 8h ability-damage recovery.
+     7. **Blind Incubation Toggle & Save/Load Round-Trip:** `hiddenDiseaseIncubation: true` hides incubating Filth Fever in `projectDnD35eActiveEffects` until onset or Heal diagnosis; `JSON.parse(JSON.stringify(state))` round-trip preserves full `progressionState` cleanly.
+
+3. **SSOT & Verification:**
+   - Update `docs/ssot/ssot_console.json`, `docs/ssot/ssot_dnd35e.json`, `docs/ARCHITECTURE.md`, `docs/DECISIONS.md`, `docs/MILESTONES.md`.
+   - Run `bun scripts/map-codebase.ts` and `./verify.sh` across all 8 stages.
 
 ---
 
 ## 3. Task-Specific Planning Considerations *(Self-Extending)*
 
-- [x] **A. Replay Playback vs. Turn-Based Queue Drain Trap:**
-  - *Risk:* `src/core/replay.ts:149` preloads ALL recorded intents into `inputQueue` via `loadInputQueue(replay.intents)` before stepping through turns. Calling `clearInputQueue()` unconditionally on TurnBased turns would destroy deterministic replay playback.
-  - *Resolution:* Gate both the TurnBased queue-drop in `queuePlayerIntent` and `clearInputQueue()` in `processTurn` with `!getIsPlayingReplay()`. Add a unit test verifying replay queue survival in TurnBased mode.
-
-- [x] **B. Legacy Save Soft-Lock Reconciliation (Stuck Conditions & Negative HP):**
-  - *Risk:* Existing playtest saves already have unlinked `'paralyzed'`, `'sickened'`, or `'flat_footed'` entries in `dndData.conditions`, or `-1..-9 HP` with `vitalityState: 'alive'`. Enforcing movement blocking on `'paralyzed'` could permanently freeze a loaded legacy save!
-  - *Resolution:* In `onDnD35eActorTurnStart`, (1) always strip `'flat_footed'` unless backed by an active non-`UntilTurnStart` timed status; (2) strip orphaned `'paralyzed'`/`'sickened'` entries that have neither a matching active `StatusEffectsComponent` entry nor an active passive aura/equipment source; (3) reconcile negative-HP vitality via `syncDnD35eVitalityAfterHpChange` (honoring Diehard, Ferocity, Delay Death, and `deathHpThreshold`) so stabilization/recovery proceeds normally.
-
-- [x] **C. Solo Negative-HP Hourly Recovery Loop Safety, Extended Ranges & NPC Isolation:**
-  - *Risk:* If the RAW PHB p. 145 hourly 10% recovery auto-loop hardcoded `-10` or ran for downed NPCs / Ferocity beasts / Delay Death actors in combat, it could prematurely kill actors with extended `death_hp_threshold` modifiers, warp world time for NPCs, or loop forever under `SuppressHpDeathThreshold`.
-  - *Resolution:* Trigger hourly auto-recovery **strictly** when `isPlayerEntity(state, entityId) && dndData.isStable && fighter.hp < 0 && !isConscious && !hasLivingHostileInArea && !hasConsciousAllyInArea`. Read `deathHpThreshold` dynamically from `dag.dagResult.deathHpThreshold` (never hardcoded `-10`), and compute iteration cap dynamically as `suppressDeathThreshold ? MAX_SUPPRESSED_RECOVERY_HOURS (24) : Math.max(1, fighter.hp - deathHpThreshold + 1)` so custom thresholds (e.g. `-25 HP`) work faithfully and `SuppressHpDeathThreshold` can never infinite-loop.
-
-- [x] **D. `resolveSafePlacedCoords` on Chunked vs. Fixed-Bounds Maps & Multi-Z:**
-  - *Risk:* Running an unbounded flood-fill (`computeReachableFloorKeys`) on an infinite chunk-grid map (`map.chunkGrid !== undefined`) would loop forever or allocate gigabytes.
-  - *Resolution:* `computeReachableFloorKeys` immediately returns `undefined` when `map.chunkGrid !== undefined` (and caps visited tiles to `width * height` on fixed-bounds maps). `resolveSafePlacedCoords` skips reachability filtering when `reachableKeys === undefined` and uses bounded 4096-node local BFS around `(desiredX, desiredY, desiredZ)`.
-
-- [x] **E. Cache Invalidation Discipline (`getDnD35ItemsRegistry` & `collectSourcePassiveAuras`):**
-  - *Risk:* Memoizing merged registries or per-entity passive auras could serve stale entries when the campaign editor edits `campaign.items`, when switching campaigns, or when an actor equips/unequips an aura-granting item.
-  - *Resolution:* Key `getDnD35ItemsRegistry` on `WeakMap<CampaignData, { itemsRef, sysItemsRef, merged }>` verifying strict reference equality of BOTH `campaign.items` and `sysContent.items` on every hit (rebuilding instantly on any mutation/swap), and key `collectSourcePassiveAuras` on `WeakMap<CampaignData, WeakMap<object, ReadonlyArray<ResolvedPassiveAura>>>` keyed by the immutable entity component dict (`state.components.get(sourceId)`). Any equipment/feat/status change produces a new component dict reference, guaranteeing automatic invalidation.
+1. **The `world_time_skip.ts` `stepCap = 1` Trap on Multi-Day Disease Incubation:**
+   - *Trap:* Before this plan, `hasPerTurnStatusActivity` returned `true` for any unresolved secondary stage, which forced `world_time_skip.ts:379,456` into `stepCap = 1` (43,200 single-turn macro ticks for a 3-day sleep!).
+   - *Resolution:* Separating `hasPerTurnStatusActivity` (`turnsUntilNextCheck <= 1` or per-turn DoT/HoT) from `getNextStatusProgressionJumpCap` guarantees `world_time_skip` leaps in full `BULK_CADENCE_STEP_SIZE` strides and lands directly on `turnsUntilNextCheck === 0`.
+2. **Multiple Poison Doses vs. Duplicate Disease Exposure (`effectId` Key Collision):**
+   - *Trap:* `applyStatusEffect` normally overwrites/extends when `effectId` matches. If two Wyvern bites happen 3 turns apart, overwriting `effectId: 'poison:wyvern_poison'` would erase bite #1's secondary timer!
+   - *Resolution:* Diseases use deterministic single key `disease:${id}` (re-exposure while infected skips duplicate disease), whereas poisons create distinct instance keys `poison:${id}:${turn}:${seq}` with `baseStatusId: 'poison'`, preserving independent secondary clocks and letting `purgeStatusEffectsMatchingTag(..., 'effect:poison')` still cure all active poisons at once.
+3. **`Delay Poison` Mid-Expiry During `advanceWorldTimeBulk`:**
+   - *Trap:* If `Delay Poison` has `50` turns left and an active poison has `4` turns until secondary, jumping `BULK_CADENCE_STEP_SIZE` (`600`) inside one macro step without stopping at ward expiry could mis-attribute turns or miss post-expiry timing.
+   - *Resolution:* `getNextStatusProgressionJumpCap` includes any active suspending ward's remaining `duration` whenever at least one suspended `progressionState` exists on the actor — so `advanceWorldTimeBulk` stops cleanly on the exact turn `Delay Poison` expires, unfreezes the poison's `turnsUntilNextCheck`, and jumps 4 turns later to resolve the secondary save accurately!
+4. **`DnD35SystemContentSchema` `WeakMap` Cache Staleness (`dnd35e_system.types.ts`):**
+   - *Trap:* Adding `diseases` & `poisons` to `DND35E_SYSTEM_CONTENT_FILES` without adding `diseasesRef`/`poisonsRef` to `CachedSystemContentEntry` and `isCachedEntryFresh` would silently return stale cached `DnD35SystemContent` if an editor edits a poison!
+   - *Resolution:* Explicitly add `diseasesRef` & `poisonsRef` to `CachedSystemContentEntry`, `isCachedEntryFresh`, and `buildCacheEntry` in Step 230.2.
+5. **Conjuration [Healing] CL Check & Ability-Damage Prevention Interactions (`maneuver_healing.ts` & `spell_cast_effects.ts`):**
+   - *Trap:* `spell_cast_effects.ts` calls `applyDnD35eHealingToActor` for HP spells like *Cure Light Wounds* and *Heal*, and calls `Heal` spell's condition cures (`Heal` must cure *both* `poison` and `disease`, unlike `Neutralize Poison` or `Remove Disease`). If *Heal* runs HP healing *before* curing Mummy Rot, it could be blocked by Mummy Rot's `healingCasterLevelCheckDc`!
+   - *Resolution:* Order `Heal` spell's `cure` effect unit *before* HP restoration (already standard if `condition` unit precedes `heal` — or verify ordering in `spells/heal.json`), while standard `Cure Light/Moderate/Serious/Critical Wounds` run `applyDnD35eHealingToActor` which enforces Mummy Rot's `healingCasterLevelCheckDc` (DC 20 CL check) before restoring any HP!
 
 ---
 
-*Plan ready for User review. Awaiting explicit approval before modifying any codebase files (Phase 3).*
+*Awaiting explicit user approval of `./docs/implementation_plan.md` (and confirmation of the 3 Section 0 defaults) before modifying any codebase files in Phase 3.*

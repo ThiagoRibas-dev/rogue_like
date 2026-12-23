@@ -9,11 +9,13 @@ import { addFloatingText } from '../../../systems/damage.system.ts';
 import { applyHealingWithDelayedBuffer } from '../../../systems/delayed_damage.system.ts';
 import { addMessage, MessageLogCategory } from '../../../systems/message.system.ts';
 import { matchesEntityTagCondition } from '../../../systems/reaction.system.ts';
+import { collectSuspendedStatusSets, isStatusEffectSuspended } from '../../../systems/status-effect.system.ts';
 import {
   ComponentType,
   type DelayedDamageHealPriority,
   type FighterComponent,
   type PositionComponent,
+  type StatusEffectsComponent,
   type TacticalDoctrineComponent
 } from '../../../types/components.types.ts';
 import type { EntityId, GameState } from '../../../types/game-state.types.ts';
@@ -21,9 +23,14 @@ import { isHostile } from '../../../utils/faction.ts';
 import { evaluateDnD35eEntityDAG } from '../cartridge/dnd35e_dag_adapter.ts';
 import { syncDnD35eVitalityAfterHpChange } from '../cartridge/dnd35e_downed_state.ts';
 import { DND35E_MANEUVER_KEY, DND35E_RULE_KEY } from '../constants/protocol_keys.constants.ts';
+import { evaluateDiceExpression } from '../math/dice.ts';
 import { measureDnD35Distance3DFt } from '../spatial/grid_geometry.ts';
 import { getDnD35EntityData, setDnD35EntityData } from '../srd_registry.ts';
-import type { DnD35ManeuverDefinition, DnD35SystemContent } from '../types/dnd35e_system.types.ts';
+import {
+  getDnD35SystemContent,
+  type DnD35ManeuverDefinition,
+  type DnD35SystemContent
+} from '../types/dnd35e_system.types.ts';
 import { DND35E_DEATH_HP_THRESHOLD } from './damage_vitality.ts';
 
 /** Options controlling healing provenance, subschool denial, and dead-state handling. */
@@ -32,6 +39,7 @@ export interface ApplyDnD35HealingOptions {
   readonly sourceKind?:
     'spell' | 'psionic' | 'pool' | 'natural_rest' | 'fast_healing' | 'maneuver' | 'item' | 'class_ability' | undefined;
   readonly spellSubschool?: string | undefined;
+  readonly casterLevel?: number | undefined;
   readonly effectTags?: ReadonlyArray<string> | undefined;
   readonly allowHealDead?: boolean | undefined;
 }
@@ -111,6 +119,44 @@ export function applyDnD35eHealingToActor(
         bufferReduced: 0,
         deniedByRule: DND35E_RULE_KEY.DenyHealingSubschool
       };
+    }
+
+    if (opts.sourceKind === 'spell' && normalizedSubschool === 'healing') {
+      const statuses = getComponent(state, targetId, ComponentType.StatusEffects) as StatusEffectsComponent | undefined;
+      if (statuses && statuses.activeEffects.length > 0) {
+        const sysContent = getDnD35SystemContent(state.campaign);
+        const suspended = collectSuspendedStatusSets(statuses.activeEffects);
+        for (const eff of statuses.activeEffects) {
+          const prog = eff.progressionState;
+          if (!prog || prog.stage === 'recovered') continue;
+          const statusDef = state.campaign.status[eff.baseStatusId ?? eff.effectId];
+          if (isStatusEffectSuspended(eff, statusDef, suspended)) continue;
+          const affDef = sysContent?.diseases?.[prog.payloadId] ?? sysContent?.poisons?.[prog.payloadId];
+          const requiredLocks = affDef?.cureRequirements.requiredLockTagsFirst ?? [];
+          const activeLocks = prog.lockedByTags ?? [];
+          if (requiredLocks.length > 0 && activeLocks.length === 0) continue;
+          const gateDc = affDef?.cureRequirements.healingCasterLevelCheckDc;
+          if (gateDc !== undefined && gateDc > 0) {
+            const cl = opts.casterLevel ?? 1;
+            const clRoll = evaluateDiceExpression('1d20').total;
+            if (clRoll + cl < gateDc) {
+              const targetName = resolveEntityDisplayName(state, targetId, 'Creature');
+              const affLabel = eff.displayName ?? affDef?.name ?? prog.payloadId;
+              const blockedState = addMessage(
+                state,
+                `${affLabel} blocks healing on ${targetName} (CL check ${clRoll} + ${cl} vs DC ${gateDc})!`,
+                MessageLogCategory.System
+              );
+              return {
+                state: blockedState,
+                hpRestored: 0,
+                bufferReduced: 0,
+                deniedByRule: DND35E_RULE_KEY.PreventMagicalAbilityHealing
+              };
+            }
+          }
+        }
+      }
     }
   }
 

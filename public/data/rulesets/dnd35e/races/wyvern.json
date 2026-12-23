@@ -95,6 +95,7 @@
           {
             "riderId": "wyvern_poison",
             "type": "poison",
+            "poisonId": "wyvern_poison",
             "delivery": "injury",
             "saveType": "fort",
             "dc": 17,

@@ -1,0 +1,33 @@
+{
+  "slimy_doom": {
+    "id": "slimy_doom",
+    "name": "Slimy Doom",
+    "kind": "disease",
+    "magicClass": "ex",
+    "deliveryVectors": ["contact"],
+    "saveType": "fort",
+    "defaultDc": 14,
+    "incubation": {
+      "mode": "fixed",
+      "unit": "day"
+    },
+    "periodicEffects": {
+      "saveOnTrigger": false,
+      "intervalDiceOrFixed": "1 day",
+      "payload": {
+        "abilityDeltas": [
+          { "ability": "con", "dice": "1d4", "mode": "damage" }
+        ],
+        "drainEscalationSave": {
+          "saveType": "fort",
+          "dcOffset": 0
+        }
+      }
+    },
+    "recovery": {
+      "mode": "consecutive_saves",
+      "savesRequired": 2
+    },
+    "description": "A flesh-liquefying contact disease dealing 1d4 Con damage per day; victims must make a second Fortitude save or 1 point becomes permanent Con drain."
+  }
+}

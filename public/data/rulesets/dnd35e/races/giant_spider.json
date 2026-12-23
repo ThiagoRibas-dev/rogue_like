@@ -63,6 +63,7 @@
           {
             "riderId": "spider_venom",
             "type": "poison",
+            "poisonId": "medium_spider_venom",
             "delivery": "injury",
             "saveType": "fort",
             "dc": 14,

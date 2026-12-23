@@ -41,11 +41,36 @@
         "unitId": "cure_poison_unit",
         "targetRole": "primary_target",
         "type": "condition",
-        "conditionId": "poison_neutralized",
+        "conditionId": "none",
         "eachRoundSaveRetry": false,
         "curesConditions": [
           "poisoned"
         ]
+      },
+      {
+        "unitId": "neutralize_poison_ward",
+        "targetRole": "primary_target",
+        "type": "stat_bundle",
+        "effectBundle": {
+          "bundleId": "neutralize_poison_bundle",
+          "name": "Neutralize Poison",
+          "category": "trait",
+          "usageMode": "passive",
+          "modifiers": [],
+          "ruleOverrides": [],
+          "grantedTags": [
+            "neutralize_poison_active"
+          ],
+          "immunities": [
+            "poison"
+          ],
+          "vulnerabilities": [],
+          "energyResistances": {},
+          "activatedAbilities": [],
+          "classSkillsAdded": [],
+          "grantedFeats": [],
+          "virtualFeatGrants": []
+        }
       }
     ],
     "tags": [

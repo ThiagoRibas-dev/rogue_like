@@ -70,12 +70,12 @@
         "riders": [
           {
             "riderId": "mummy_rot",
-            "type": "curse",
+            "type": "disease",
+            "diseaseId": "mummy_rot",
             "delivery": "contact",
             "saveType": "fort",
             "dc": 16,
-            "initialEffectDescription": "1d6 Con and 1d6 Cha (Mummy Rot)",
-            "durationRounds": 10
+            "initialEffectDescription": "1d6 Con and 1d6 Cha (Mummy Rot)"
           }
         ]
       }

@@ -199,6 +199,8 @@ export const DnD35SpellEffectUnitSchema = z.discriminatedUnion('type', [
   SpellEffectUnitBaseSchema.extend({
     type: z.literal('condition'),
     conditionId: z.string(),
+    afflictionId: z.string().optional(),
+    immediateOnset: z.boolean().optional(),
     duration: z.string().optional(),
     durationRoundsScaling: DnD35SpellScalingRuleSchema.optional(),
     eachRoundSaveRetry: z.boolean().default(false),

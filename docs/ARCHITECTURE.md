@@ -1685,6 +1685,19 @@ Per `AGENTS.md` Rule 21 (Zero Content-ID or Bespoke-Property Branching) and [`do
 
 ---
 
+### 9.65 Unified Multi-Stage Affliction Primitives & D&D 3.5e Disease/Poison Engine (Phase 64 Pass 1, Milestones 229–232)
+
+1. **Tier-1 Console `StatusProgressionState`, $O(\text{stages})$ Jump Cap & Tag-Based Purge/Treatment (`src/types/components/actor_components.types.ts`, `src/systems/status/{status_tick,status_mutation_helpers}.ts`, `src/systems/world_time_skip.ts`)**:
+   - Extends `ActiveStatusEffect` with pure JSON-serializable `progressionState: StatusProgressionState` (`kind`, `payloadId`, `stage`, `turnsUntilNextCheck`, `intervalTurns`, `consecutiveSuccesses`, `totalSuccesses`, `recoverySavesRequired`, `maxStages`, `treatmentSaveBonus`, `lockedByTags`, `isHiddenUntilOnset`, `diagnosed`, `overrideDc`, `origin`, `deliveryVector`, `interruptsTimeSkip`).
+   - Upgrades `advanceActorStatusEffectsByTurns` (`getNextStatusProgressionJumpCap`) to jump directly to each non-suspended `turnsUntilNextCheck` or finite `suspend_status_tag:` ward expiration in $O(\text{stages})$, skipping multi-day disease incubations cleanly without per-turn loops while halting rest/time-skip when due onset/stage callbacks return an interruption signal.
+   - Adds `purgeStatusEffectsMatchingTag` and `applyTreatmentToStatusEffects` delegating ruleset-gated lock clearing, CL checks, and save-credit overrides via `RulesetContract.tryPurgeStatusEffect?` and `RulesetContract.resolveStatusProgressionStage?` while keeping `expiredHistory` auditable.
+
+2. **Tier-2/3 D&D 3.5e Disease, Poison, Ravage & Ability-Loss Engine (`src/rulesets/dnd35e/afflictions/*`, `src/rulesets/dnd35e/combat/ability_loss_helper.ts`, `public/data/rulesets/dnd35e/{diseases,poisons}/*.json`)**:
+   - Authors `DnD35AfflictionDefinitionSchema` (`affliction_schemas.ts`) and loads `diseases/` and `poisons/` registries across `loader.ts`, `srd_registry.ts`, `dnd35e_validator.ts`, and `run-validator.ts` (`11` core SRD diseases and `30` core SRD + bestiary poisons, plus `spells/poison.json`).
+   - Consolidates ability damage/drain mutations and `0`-score collapse checks (`paralyzed` / `unconscious` / `dead`) through `applyDnD35eAbilityLossToActor` (`ability_loss_helper.ts`), replaces the legacy `resolveExpiredRavageSecondarySave` silo and `durationRounds: 10` monster riders, routes natural weapons (`combat_exchange_phases.ts`), weapon coatings (`weapon_coating_resolver.ts` / `weapon_coating_on_hit.ts`), `Contagion`, and `Poison` through `exposeActorToAffliction` and `resolveDnD35eAfflictionStage`, enforces `Ex`/`Su`/`Sp` immunity distinctions (`affliction_immunity.ts`) and `lock:curse` / `Heal` CL gates (`affliction_cure.ts`), splits First Aid from RAW **Treat Poison / Treat Disease** (`+4 competence` bonus), and surfaces stage/countdown/lock diagnostics and optional `hiddenDiseaseIncubation` blind-incubation filtering (`dnd35e_active_effects.ts`, `VitalsCard.tsx`, `inspect_tooltip.ts`, `DnD35eSheetOverviewCol.tsx`).
+
+---
+
 ## Cross-Reference Index
 
 | Topic | See Also |

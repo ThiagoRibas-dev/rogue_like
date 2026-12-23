@@ -1,0 +1,27 @@
+{
+  "tiny_centipede_poison": {
+    "id": "tiny_centipede_poison",
+    "name": "Tiny Centipede Poison",
+    "kind": "poison",
+    "magicClass": "ex",
+    "deliveryVectors": ["injury"],
+    "saveType": "fort",
+    "defaultDc": 10,
+    "incubation": { "mode": "fixed", "turns": 10, "unit": "round" },
+    "initialEffects": {
+      "abilityDeltas": [{ "ability": "dex", "dice": "1d2", "mode": "damage" }]
+    },
+    "periodicEffects": {
+      "saveOnTrigger": true,
+      "intervalDiceOrFixed": "1 minute",
+      "intervalTurns": 10,
+      "maxStages": 2,
+      "payload": {
+        "abilityDeltas": [{ "ability": "dex", "dice": "1d2", "mode": "damage" }]
+      }
+    },
+    "recovery": { "mode": "single_stage", "savesRequired": 1 },
+    "marketPriceGp": 90,
+    "description": "Injury poison (DC 10); 1d2 Dex damage initial, 1d2 Dex damage secondary."
+  }
+}

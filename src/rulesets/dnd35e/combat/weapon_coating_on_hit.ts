@@ -9,9 +9,9 @@ import {
   type InteractionChain
 } from '../../../types/components.types.ts';
 import type { EntityId, GameState } from '../../../types/game-state.types.ts';
-import { DND35E_CREATURE_TYPE_TAG } from '../constants/protocol_keys.constants.ts';
+import { exposeActorToAffliction } from '../afflictions/affliction_exposure.ts';
 import { evaluateDiceExpression } from '../math/dice.ts';
-import { getDnD35EntityData } from '../srd_registry.ts';
+import { getDnD35SystemContent } from '../types/dnd35e_system.types.ts';
 
 /**
  * Evaluates and consumes 1 charge from an active `CoatingComponent` on the striking weapon entity
@@ -34,7 +34,8 @@ export function applyAndConsumeWeaponCoatingOnHit(
   defenderId: EntityId,
   defenderSelfTags: ReadonlyArray<string>,
   strikingWeaponEntityId?: EntityId | null,
-  interaction?: InteractionChain
+  interaction?: InteractionChain,
+  forcedSaveRoll?: number
 ): {
   readonly state: GameState;
   readonly bonusDamage: number;
@@ -117,15 +118,28 @@ export function applyAndConsumeWeaponCoatingOnHit(
     riderText = ` + ${bonusDamage} ${dmgType} (coating)`;
   }
 
-  if (coating.statusId === 'poison') {
-    const immunities = getDnD35EntityData(nextState, defenderId).immunities ?? [];
-    const isPoisonImmune =
-      immunities.includes('poison') ||
-      defenderSelfTags.includes(DND35E_CREATURE_TYPE_TAG.Undead) ||
-      defenderSelfTags.includes(DND35E_CREATURE_TYPE_TAG.Construct) ||
-      defenderSelfTags.includes(DND35E_CREATURE_TYPE_TAG.Elemental);
-    if (!isPoisonImmune) {
-      nextState = applyStatusEffect(nextState, defenderId, 'poison', 11, attackerId, coatingChain);
+  if (coating.poisonId !== undefined || coating.statusId === 'poison') {
+    const poisons = getDnD35SystemContent(nextState.campaign)?.poisons;
+    const resolvedPoisonId =
+      coating.poisonId ??
+      Object.values(poisons ?? {}).find((p) => p.kind === 'poison' && p.deliveryVectors.includes('injury'))?.id;
+    if (resolvedPoisonId !== undefined) {
+      const expRes = exposeActorToAffliction({
+        state: nextState,
+        targetId: defenderId,
+        afflictionId: resolvedPoisonId,
+        sourceEntityId: attackerId,
+        ...(coating.dcOverride !== undefined ? { dcOverride: coating.dcOverride } : {}),
+        ...(forcedSaveRoll !== undefined ? { forcedSaveRoll } : {}),
+        interaction: coatingChain,
+        sourcePath: `item:${coating.coatingItemId ?? 'coating'}`
+      });
+      nextState = expRes.state;
+      if (expRes.contracted) {
+        riderText += ` [${coating.poisonId ?? resolvedPoisonId}]`;
+      }
+    } else if (nextState.campaign.status['poison']) {
+      nextState = applyStatusEffect(nextState, defenderId, 'poison', 3, attackerId, coatingChain);
       riderText += ' [Poisoned]';
     }
   } else if (coating.statusId === 'burning' && nextState.campaign.status['burning']) {

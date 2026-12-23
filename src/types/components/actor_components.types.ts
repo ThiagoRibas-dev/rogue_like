@@ -242,8 +242,62 @@ export interface ActiveStatusDeclaredRollBonus {
 /**
  * An instance of a status effect applied to an entity.
  */
+/** Generic stage identifiers for Tier 1 multi-stage timed status progressions. */
+export type StatusProgressionStageKind =
+  'initial_pending' | 'incubating' | 'secondary_pending' | 'repeating' | 'recovered';
+
+/** Situation-specific roll bonus granted by treatment (e.g. medical skill or antidote) until consumed. */
+export interface StatusTreatmentBonus {
+  readonly value: number;
+  readonly bonusType: string;
+  readonly remainingUses: number;
+  readonly providerEntityId?: EntityId | undefined;
+}
+
+/** Declarative delayed condition save descriptor routed through `StatusProgressionState`. */
+export interface StatusDelayedConditionDescriptor {
+  readonly saveType: 'fort' | 'ref' | 'will';
+  readonly conditionId: string;
+}
+
+/**
+ * Pure JSON-serializable multi-stage progression state stored inside `ActiveStatusEffect`
+ * for timed diseases, poisons, ravages, or custom multi-stage conditions.
+ */
+export interface StatusProgressionState {
+  readonly kind: string;
+  readonly payloadId: string;
+  readonly stage: StatusProgressionStageKind;
+  readonly stageIndex: number;
+  readonly turnsUntilNextCheck: number;
+  readonly intervalTurns?: number | undefined;
+  readonly consecutiveSuccesses: number;
+  readonly totalSuccesses: number;
+  readonly recoverySavesRequired?: number | undefined;
+  readonly maxStages?: number | undefined;
+  readonly overrideDc?: number | undefined;
+  readonly dcEscalationOffset?: number | undefined;
+  readonly origin?: 'ex' | 'su' | 'sp' | undefined;
+  readonly deliveryVector?: string | undefined;
+  readonly treatmentSaveBonus?: StatusTreatmentBonus | undefined;
+  readonly lockedByTags?: ReadonlyArray<string> | undefined;
+  readonly isHiddenUntilOnset?: boolean | undefined;
+  readonly diagnosed?: boolean | undefined;
+  readonly asymptomaticCarrier?: boolean | undefined;
+  readonly interruptsTimeSkip?: boolean | undefined;
+  readonly lastCheckTurn?: number | undefined;
+  readonly lastOutcome?: 'failed' | 'saved' | 'onset' | 'treated' | undefined;
+  readonly lastInterruptReason?: string | undefined;
+  readonly delayedCondition?: StatusDelayedConditionDescriptor | undefined;
+}
+
+/**
+ * Active instance of a timed or permanent status effect attached to an entity.
+ */
 export interface ActiveStatusEffect {
   readonly effectId: string;
+  /** Canonical `campaign.status` key when `effectId` is an instance-unique key (e.g. stacked poison doses). */
+  readonly baseStatusId?: string | undefined;
   readonly duration: number;
   readonly sourceEntityId?: EntityId;
   readonly elapsedTurns?: number | undefined;
@@ -273,18 +327,8 @@ export interface ActiveStatusEffect {
   readonly declaredRollBonus?: ActiveStatusDeclaredRollBonus | undefined;
   /** Depleting energy absorption pools keyed by damage type (e.g. `fire: 30`). */
   readonly energyAbsorptionRemaining?: Readonly<Record<string, number>> | undefined;
-  /** Delayed secondary save payload (e.g., 1 minute / 10 rounds poison or delayed strike rider). */
-  readonly pendingSecondarySave?:
-    | {
-        readonly triggerAtRoundOffset: number;
-        readonly elapsedRounds?: number | undefined;
-        readonly saveType: 'fort' | 'ref' | 'will';
-        readonly dc: number;
-        readonly conditionId?: string | undefined;
-        readonly abilityDamageStat?: 'str' | 'dex' | 'con' | 'int' | 'wis' | 'cha' | undefined;
-        readonly damageDice?: string | undefined;
-      }
-    | undefined;
+  /** Generic Console multi-stage progression schedule. */
+  readonly progressionState?: StatusProgressionState | undefined;
   /** Whether the creator/bearer may dismiss this status effect manually (Gap 25). */
   readonly dismissible?: boolean | undefined;
   /** Remaining expendable charges for charge-gated effects (Gap 25). */
@@ -323,7 +367,7 @@ export interface ActiveStatusTriggerRelease {
 
 /** Canonical reason codes recorded when an `ActiveStatusEffect` leaves an entity. */
 export type StatusEffectExpiryReason =
-  'duration' | 'removed' | 'replaced' | 'broken_on_hit' | 'stance_lost' | 'secondary_resolved';
+  'duration' | 'removed' | 'replaced' | 'broken_on_hit' | 'stance_lost' | 'secondary_resolved' | 'cured';
 
 /** Bounded historical record of an expired or removed status effect. */
 export interface ExpiredStatusEffectRecord {
@@ -331,6 +375,7 @@ export interface ExpiredStatusEffectRecord {
   readonly expiredTurn: number;
   readonly reason: StatusEffectExpiryReason;
   readonly sourceEntityId?: EntityId | undefined;
+  readonly interruptReason?: string | undefined;
 }
 
 /**

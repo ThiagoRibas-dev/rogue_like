@@ -4,6 +4,7 @@ import { getEntitiesAtPosition } from '../../../core/ecs/ecs_spatial.ts';
 import { addMessage, MessageLogCategory } from '../../../systems/message.system.ts';
 import { SLEEPING_STATUS_ID } from '../../../systems/rest.system.ts';
 import { neutralizePendingSecondaryStatuses } from '../../../systems/status-effect.system.ts';
+import { applyMedicalTreatmentCheckToActor } from '../afflictions/affliction_cure.ts';
 import {
   ComponentType,
   type ItemComponent,
@@ -460,7 +461,16 @@ export function resolveDungeonSkillVerb(
         nextState = neutralized.state;
       }
 
-      const event: ApplyResolvedEvent | ApplyFailedEvent = success
+      const treatRes = applyMedicalTreatmentCheckToActor({
+        state: nextState,
+        healerId: intent.entityId,
+        patientId,
+        healRollTotal: effectiveRoll
+      });
+      nextState = treatRes.state;
+      const anyMedicalSuccess = success || treatRes.treatedNames.length > 0;
+
+      const event: ApplyResolvedEvent | ApplyFailedEvent = anyMedicalSuccess
         ? {
             type: GameEventType.ApplyResolved,
             entityId: intent.entityId,
@@ -477,15 +487,16 @@ export function resolveDungeonSkillVerb(
             reason: 'Heal check failed'
           };
 
+      const msg =
+        treatRes.treatedNames.length > 0
+          ? `Heal check (${effectiveRoll}): First Aid ${success ? 'succeeds' : 'not needed'}; treated ${treatRes.treatedNames.join(', ')} (+4 competence on next save).`
+          : success
+            ? `You administer First Aid (Heal check: ${effectiveRoll} vs DC ${HEAL_SKILL_STANDARD_DC}). The patient is stabilized.`
+            : `Your First Aid attempt fails (Heal check: ${effectiveRoll} vs DC ${HEAL_SKILL_STANDARD_DC}).`;
+
       return {
-        state: addMessage(
-          nextState,
-          success
-            ? `You administer First Aid (Heal check: ${effectiveRoll} vs DC ${HEAL_SKILL_STANDARD_DC}). The patient is stabilized and treated.`
-            : `Your First Aid attempt fails (Heal check: ${effectiveRoll} vs DC ${HEAL_SKILL_STANDARD_DC}).`,
-          MessageLogCategory.System
-        ),
-        success,
+        state: addMessage(nextState, msg, MessageLogCategory.System),
+        success: anyMedicalSuccess,
         events: [event]
       };
     }

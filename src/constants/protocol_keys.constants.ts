@@ -187,7 +187,12 @@ export const SURFACE_DEPTH_THRESHOLDS_INCHES = [1, 3, 6, 12] as const;
 export const CONSOLE_STATUS_KEY = {
   SuspendPrefix: 'suspend_status:',
   SuspendTagPrefix: 'suspend_status_tag:',
-  SuspendEffectPrefix: 'suspend_status_effect:'
+  SuspendEffectPrefix: 'suspend_status_effect:',
+  EffectTagPoisonPrefix: 'effect:poison',
+  EffectTagDiseasePrefix: 'effect:disease',
+  LockTagPrefix: 'lock:',
+  VectorTagPrefix: 'vector:',
+  OriginTagPrefix: 'origin:'
 } as const;
 
 /** Builds a canonical `suspend_status_tag:<tag>` protocol key. */

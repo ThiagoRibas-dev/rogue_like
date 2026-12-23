@@ -6,6 +6,7 @@ import {
   SettlementCategoryDefinitionSchema
 } from '../../../types/campaign/settlement_demographics.ts';
 import { DND35E_ALIGNMENT_TAG } from '../constants/protocol_keys.constants.ts';
+import { DnD35AfflictionDefinitionSchema, type DnD35AfflictionDefinition } from '../afflictions/affliction_schemas.ts';
 import { ContentSourceOriginSchema, DnD35AlignmentSchema } from './system/base_system.types.ts';
 import {
   DnD35AcfSwapSchema,
@@ -411,6 +412,7 @@ export const DnD35FeatDefinitionSchema = z.object({
   ravageEffect: z
     .object({
       conditionId: z.string(),
+      afflictionId: z.string().optional(),
       delivery: z.enum(['unarmed_or_natural_hit', 'melee_hit']).default('unarmed_or_natural_hit'),
       saveType: z.enum(['fort', 'ref', 'will']).default('fort'),
       dc: z.number().int().positive(),
@@ -698,6 +700,8 @@ export const DnD35SystemContentSchema = z.object({
   classes: z.record(z.string(), DnD35ClassDefinitionSchema).default({}),
   domains: z.record(z.string(), DnD35DomainDefinitionSchema).default({}),
   deities: z.record(z.string(), DnD35DeityDefinitionSchema).default({}),
+  diseases: z.record(z.string(), DnD35AfflictionDefinitionSchema).optional().default({}),
+  poisons: z.record(z.string(), DnD35AfflictionDefinitionSchema).optional().default({}),
   skills: z.record(z.string(), DnD35SkillDefinitionSchema).default({}),
   skillTricks: z.record(z.string(), DnD35SkillTrickDefinitionSchema).default({}),
   feats: z.record(z.string(), DnD35FeatDefinitionSchema).default({}),
@@ -727,6 +731,7 @@ export const DnD35SystemContentSchema = z.object({
 });
 /** Inferred type for D&D 3.5e System Content registries. */
 export type DnD35SystemContent = z.infer<typeof DnD35SystemContentSchema>;
+export type { DnD35AfflictionDefinition };
 
 /**
  * WeakMap cache mapping a raw `campaign.systemContent` object reference to its validated
@@ -739,6 +744,8 @@ interface CachedSystemContentEntry {
   readonly featsRef: unknown;
   readonly itemsRef: unknown;
   readonly spellsRef: unknown;
+  readonly diseasesRef: unknown;
+  readonly poisonsRef: unknown;
   readonly classesRef: unknown;
   readonly skillsRef: unknown;
   readonly racesRef: unknown;
@@ -760,6 +767,8 @@ function isCachedEntryFresh(rawRef: Record<string, unknown>, entry: CachedSystem
     entry.featsRef === rawRef['feats'] &&
     entry.itemsRef === rawRef['items'] &&
     entry.spellsRef === rawRef['spells'] &&
+    entry.diseasesRef === rawRef['diseases'] &&
+    entry.poisonsRef === rawRef['poisons'] &&
     entry.classesRef === rawRef['classes'] &&
     entry.skillsRef === rawRef['skills'] &&
     entry.racesRef === rawRef['races'] &&
@@ -780,6 +789,8 @@ function buildCacheEntry(rawRef: Record<string, unknown>, parsed: DnD35SystemCon
     featsRef: rawRef['feats'],
     itemsRef: rawRef['items'],
     spellsRef: rawRef['spells'],
+    diseasesRef: rawRef['diseases'],
+    poisonsRef: rawRef['poisons'],
     classesRef: rawRef['classes'],
     skillsRef: rawRef['skills'],
     racesRef: rawRef['races'],

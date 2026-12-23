@@ -54,9 +54,7 @@
             "delay_disease_active",
             "suspend_status_tag:effect:disease"
           ],
-          "immunities": [
-            "disease"
-          ],
+          "immunities": [],
           "vulnerabilities": [],
           "energyResistances": {},
           "activatedAbilities": [],

@@ -1,0 +1,27 @@
+{
+  "black_adder_venom": {
+    "id": "black_adder_venom",
+    "name": "Black Adder Venom",
+    "kind": "poison",
+    "magicClass": "ex",
+    "deliveryVectors": ["injury"],
+    "saveType": "fort",
+    "defaultDc": 11,
+    "incubation": { "mode": "fixed", "turns": 10, "unit": "round" },
+    "initialEffects": {
+      "abilityDeltas": [{ "ability": "con", "dice": "1d6", "mode": "damage" }]
+    },
+    "periodicEffects": {
+      "saveOnTrigger": true,
+      "intervalDiceOrFixed": "1 minute",
+      "intervalTurns": 10,
+      "maxStages": 2,
+      "payload": {
+        "abilityDeltas": [{ "ability": "con", "dice": "1d6", "mode": "damage" }]
+      }
+    },
+    "recovery": { "mode": "single_stage", "savesRequired": 1 },
+    "marketPriceGp": 120,
+    "description": "Injury poison (DC 11); 1d6 Con damage initial, 1d6 Con damage secondary."
+  }
+}

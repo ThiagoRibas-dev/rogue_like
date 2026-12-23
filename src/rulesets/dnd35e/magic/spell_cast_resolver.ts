@@ -1271,6 +1271,7 @@ function resolveSpellDeliveryAfterCounterspell(params: {
         saveResultByUnitId,
         sysContent,
         dcBonus: targetDcBonus + nonlethalFeatDcBonus + (params.sanctumLevelDelta ?? 0),
+        effectiveSaveDc: effectiveSaveDC,
         casterStatModifiers: casterDag.statModifiers,
         casterSelfTags: casterDag.selfTags,
         ...(meta.damageConversion !== undefined ? { damageConversion: meta.damageConversion } : {}),

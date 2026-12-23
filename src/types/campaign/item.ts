@@ -171,7 +171,10 @@ export const ItemDefinitionSchema = z.object({
       bonusDamageDice: z.string().optional(),
       bonusDamageType: z.string().optional(),
       targetConditionTag: zRef('tag').optional(),
-      isPoison: z.boolean().optional()
+      isPoison: z.boolean().optional(),
+      poisonId: zRef('poison').optional(),
+      dcOverride: z.number().int().min(1).optional(),
+      qualities: z.array(z.string()).optional()
     })
     .optional(),
   deployment: z

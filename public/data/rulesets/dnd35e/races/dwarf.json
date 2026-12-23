@@ -63,6 +63,17 @@
             "goblinoid"
           ]
         }
+      },
+      {
+        "id": "dwarven_resistance_poison",
+        "target": "save_all",
+        "value": 2,
+        "type": "racial",
+        "condition": {
+          "effectTagsAny": [
+            "effect:poison"
+          ]
+        }
       }
     ],
     "traitBundles": [],

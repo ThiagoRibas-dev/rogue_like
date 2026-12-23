@@ -1,0 +1,27 @@
+{
+  "black_lotus_extract": {
+    "id": "black_lotus_extract",
+    "name": "Black Lotus Extract",
+    "kind": "poison",
+    "magicClass": "ex",
+    "deliveryVectors": ["contact"],
+    "saveType": "fort",
+    "defaultDc": 20,
+    "incubation": { "mode": "fixed", "turns": 10, "unit": "round" },
+    "initialEffects": {
+      "abilityDeltas": [{ "ability": "con", "dice": "3d6", "mode": "damage" }]
+    },
+    "periodicEffects": {
+      "saveOnTrigger": true,
+      "intervalDiceOrFixed": "1 minute",
+      "intervalTurns": 10,
+      "maxStages": 2,
+      "payload": {
+        "abilityDeltas": [{ "ability": "con", "dice": "3d6", "mode": "damage" }]
+      }
+    },
+    "recovery": { "mode": "single_stage", "savesRequired": 1 },
+    "marketPriceGp": 4500,
+    "description": "Contact poison (DC 20); 3d6 Con damage initial, 3d6 Con damage secondary."
+  }
+}

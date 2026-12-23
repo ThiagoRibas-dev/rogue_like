@@ -1,0 +1,33 @@
+{
+  "drow_poison": {
+    "id": "drow_poison",
+    "name": "Drow Poison",
+    "kind": "poison",
+    "magicClass": "ex",
+    "deliveryVectors": ["injury"],
+    "saveType": "fort",
+    "defaultDc": 13,
+    "incubation": { "mode": "fixed", "turns": 10, "unit": "round" },
+    "initialEffects": {
+      "abilityDeltas": [],
+      "conditions": [
+        { "conditionId": "unconscious", "durationDice": "1", "durationUnit": "minute" }
+      ]
+    },
+    "periodicEffects": {
+      "saveOnTrigger": true,
+      "intervalDiceOrFixed": "1 minute",
+      "intervalTurns": 10,
+      "maxStages": 2,
+      "payload": {
+        "abilityDeltas": [],
+        "conditions": [
+          { "conditionId": "unconscious", "durationDice": "2d4", "durationUnit": "hour" }
+        ]
+      }
+    },
+    "recovery": { "mode": "single_stage", "savesRequired": 1 },
+    "marketPriceGp": 75,
+    "description": "Injury knockout poison (DC 13); unconscious for 1 minute initial, unconscious for 2d4 hours secondary."
+  }
+}

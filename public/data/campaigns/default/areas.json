@@ -92,7 +92,9 @@
           "wheat_seed",
           "turnip_seed",
           "hay_bale",
-          "hay_bale"
+          "hay_bale",
+          "antitoxin_vial",
+          "drow_poison_vial"
         ]
       }
     ],

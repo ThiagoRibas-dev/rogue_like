@@ -1121,3 +1121,13 @@ This document records architectural decisions whose rationale is **non-obvious o
 
 ---
 
+### Phase 64 Pass 1: Unified Multi-Stage Affliction Primitives & D&D 3.5e Disease/Poison Engine (Milestones 229–232)
+
+- **Decision 33: Additive Tier-1 `StatusProgressionState` (Zero `AfflictionComponent` Split), $O(\text{stages})$ Jump Cap, Canonical `applyDnD35eAbilityLossToActor` SPOC & Unified `diseases/` / `poisons/` Registries (`src/types/components/actor_components.types.ts`, `src/systems/status/{status_tick,status_mutation_helpers}.ts`, `src/rulesets/dnd35e/afflictions/*`, `src/rulesets/dnd35e/combat/ability_loss_helper.ts`, `src/rulesets/dnd35e/cartridge/dnd35e_active_effects.ts`)**:
+  - **Evolve `StatusEffectsComponent` Over Parallel Components:** Placed `StatusProgressionState` directly on `ActiveStatusEffect` with `O(stages)` jump-cap time advancement (`getNextStatusProgressionJumpCap`), `suspend_status_tag:` ward freezes, and tag-based `purgeStatusEffectsMatchingTag` / `applyTreatmentToStatusEffects` delegating to `RulesetContract.resolveStatusProgressionStage` and `RulesetContract.tryPurgeStatusEffect`, rather than inventing a parallel `AfflictionComponent` that would duplicate status expiration, `expiredHistory`, buff/debuff HUD projection, and world-time-skip synchronization.
+  - **Evict Bespoke Ravage & Rider Silos:** Consolidated ability-score damage/drain and `0`-score collapse checks (`paralyzed`, `unconscious`, `dead`) inside `applyDnD35eAbilityLossToActor` and retired `resolveExpiredRavageSecondarySave` plus `durationRounds: 10` bestiary placeholders by routing natural attacks, weapon coatings, *Contagion*, *Poison*, and *Golden Ice Ravage* through `exposeActorToAffliction` and `resolveDnD35eAfflictionStage`.
+  - **Curse-Locked Cleansing, `Ex`/`Su`/`Sp` Origin Immunity & Optional Blind Incubation:** Modeled *Mummy Rot* curse ordering cleanly via `lockedByTags: ['lock:curse']` cleared by `Remove Curse`/`Break Enchantment` (`purgeKind: 'curse_unlock'`) before `Remove Disease`/`Heal`, enforced `disease:nonmagical` (`Ex` vs. `Su`/`Sp`) and compound `effect:poison+vector:inhaled` immunity tokens in `checkActorAfflictionImmunity`, and suppressed incubating UI projection via `hiddenDiseaseIncubation` (`isHiddenUntilOnset && !diagnosed`) until onset or `Treat Disease` diagnosis (`applyMedicalTreatmentCheckToActor`).
+  - **Rationale:** Guarantees single-pass status/save/immunity fidelity (`Rules #16, #21, #23`), supports multi-day incubations without $O(\text{turns})$ time-skip lag, and provides clear diegetic affliction stage/countdown telemetry without breaking existing saves.
+
+---
+

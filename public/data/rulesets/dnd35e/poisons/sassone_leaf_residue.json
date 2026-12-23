@@ -1,0 +1,29 @@
+{
+  "sassone_leaf_residue": {
+    "id": "sassone_leaf_residue",
+    "name": "Sassone Leaf Residue",
+    "kind": "poison",
+    "magicClass": "ex",
+    "deliveryVectors": ["contact"],
+    "saveType": "fort",
+    "defaultDc": 16,
+    "incubation": { "mode": "fixed", "turns": 10, "unit": "round" },
+    "initialEffects": {
+      "abilityDeltas": [],
+      "hpDamageDice": "2d12",
+      "hpDamageType": "poison"
+    },
+    "periodicEffects": {
+      "saveOnTrigger": true,
+      "intervalDiceOrFixed": "1 minute",
+      "intervalTurns": 10,
+      "maxStages": 2,
+      "payload": {
+        "abilityDeltas": [{ "ability": "con", "dice": "1d6", "mode": "damage" }]
+      }
+    },
+    "recovery": { "mode": "single_stage", "savesRequired": 1 },
+    "marketPriceGp": 300,
+    "description": "Contact poison (DC 16); 2d12 hp damage initial, 1d6 Con damage secondary."
+  }
+}

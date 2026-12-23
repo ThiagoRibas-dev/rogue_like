@@ -1,0 +1,27 @@
+{
+  "shadow_essence": {
+    "id": "shadow_essence",
+    "name": "Shadow Essence",
+    "kind": "poison",
+    "magicClass": "ex",
+    "deliveryVectors": ["injury"],
+    "saveType": "fort",
+    "defaultDc": 17,
+    "incubation": { "mode": "fixed", "turns": 10, "unit": "round" },
+    "initialEffects": {
+      "abilityDeltas": [{ "ability": "str", "dice": "1", "mode": "drain" }]
+    },
+    "periodicEffects": {
+      "saveOnTrigger": true,
+      "intervalDiceOrFixed": "1 minute",
+      "intervalTurns": 10,
+      "maxStages": 2,
+      "payload": {
+        "abilityDeltas": [{ "ability": "str", "dice": "2d6", "mode": "damage" }]
+      }
+    },
+    "recovery": { "mode": "single_stage", "savesRequired": 1 },
+    "marketPriceGp": 250,
+    "description": "Injury poison (DC 17); 1 Str drain initial, 2d6 Str damage secondary."
+  }
+}

@@ -63,6 +63,7 @@
           {
             "riderId": "ghoul_fever",
             "type": "disease",
+            "diseaseId": "ghoul_fever",
             "delivery": "injury",
             "saveType": "fort",
             "dc": 12,

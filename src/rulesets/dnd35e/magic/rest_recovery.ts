@@ -19,6 +19,7 @@ import {
 import { resetTriggeredReactionsForNewRound } from '../../../systems/stance.system.ts';
 import { recoverActorTacticalDecks } from '../../../systems/tactical_deck.system.ts';
 import { resetPointAllocationRestLocks } from '../../../systems/point_allocation.system.ts';
+import { collectSuspendedStatusSets, isStatusEffectSuspended } from '../../../systems/status-effect.system.ts';
 import { formatWorldClockShort, readWorldClock } from '../../../systems/world_clock.system.ts';
 import type { BulkTimeAdvanceResult } from '../../../systems/world_time_skip.ts';
 import {
@@ -37,7 +38,12 @@ import { applyDnD35eHealingToActor } from '../combat/maneuver_healing.ts';
 import { syncActorIncarnumState } from './incarnum.ts';
 import { clearPsionicFocusOnZeroPpOrSleep } from './psionic_focus.ts';
 import { processPendingDawnCompanionRespawns } from '../companions.ts';
-import { DND35E_ARMOR_TAG, DND35E_IMMUNITY_KEY, DND35E_TRAIT_TAG } from '../constants/protocol_keys.constants.ts';
+import {
+  DND35E_ARMOR_TAG,
+  DND35E_IMMUNITY_KEY,
+  DND35E_RULE_KEY,
+  DND35E_TRAIT_TAG
+} from '../constants/protocol_keys.constants.ts';
 import { evaluateEffectBundle } from '../effect_bundle.ts';
 import { resolveEffectiveItemDefinition } from '../equipment/item_inheritance.ts';
 import { resolveTypedModifiers } from '../modifiers.ts';
@@ -189,14 +195,49 @@ export function applyEightHourRestToActor(
   const dndData = getDnD35EntityData(nextState, actorId);
   const abilities = dndData.abilityScores;
 
+  const preRestDag = evaluateDnD35eEntityDAG(nextState, actorId);
+  const preRestStatusComp = getComponent(nextState, actorId, ComponentType.StatusEffects) as
+    StatusEffectsComponent | undefined;
+  const sysContent = getDnD35SystemContent(nextState.campaign);
+  const suspendedSets = preRestStatusComp ? collectSuspendedStatusSets(preRestStatusComp.activeEffects) : undefined;
+  const blockedByAffliction =
+    preRestStatusComp !== undefined &&
+    suspendedSets !== undefined &&
+    preRestStatusComp.activeEffects.some((eff) => {
+      if (eff.progressionState?.stage === 'recovered') return false;
+      const statusDef = nextState.campaign.status[eff.baseStatusId ?? eff.effectId];
+      if (isStatusEffectSuspended(eff, statusDef, suspendedSets)) return false;
+      if (eff.grantedTags?.includes('prevent_natural_ability_healing')) return true;
+      const payloadId = eff.progressionState?.payloadId;
+      if (!payloadId) return false;
+      const affDef = sysContent?.diseases?.[payloadId] ?? sysContent?.poisons?.[payloadId];
+      return affDef?.periodicEffects.payload.preventNaturalAbilityHealing === true;
+    });
+  const blockedByRule =
+    preRestDag?.ruleOverrides?.some(
+      (r) => r.ruleKey === DND35E_RULE_KEY.PreventNaturalAbilityHealing && r.value === true
+    ) ?? false;
+  const preventNaturalAbilityHealing = blockedByAffliction || blockedByRule;
+
   const healedAbilities = { ...abilities } as Record<AbilityId, (typeof abilities)[AbilityId]>;
+  let hadAnyAbilityDamage = false;
   for (const ab of ALL_ABILITY_IDS) {
     const entry = abilities[ab];
     if (entry.damage > 0) {
-      healedAbilities[ab] = { ...entry, damage: Math.max(0, entry.damage - mult) };
+      hadAnyAbilityDamage = true;
+      healedAbilities[ab] = preventNaturalAbilityHealing
+        ? entry
+        : { ...entry, damage: Math.max(0, entry.damage - mult) };
     } else {
       healedAbilities[ab] = entry;
     }
+  }
+  if (preventNaturalAbilityHealing && hadAnyAbilityDamage) {
+    nextState = addMessage(
+      nextState,
+      'An active affliction prevents natural ability damage recovery during rest.',
+      MessageLogCategory.System
+    );
   }
 
   const totalTrackLevels = dndData.tracks.reduce((sum, t) => sum + t.levels, 0);
@@ -228,7 +269,6 @@ export function applyEightHourRestToActor(
     nextConditions = currentConditions.filter((c) => c !== 'fatigued');
   }
 
-  const preRestDag = evaluateDnD35eEntityDAG(nextState, actorId);
   const preRestTags = preRestDag?.selfTags ?? [];
   const preRestImmunities = preRestDag?.dndData.immunities ?? [];
   const wearingMediumArmor = preRestTags.includes(MEDIUM_ARMOR_TAG);
@@ -298,7 +338,6 @@ export function applyEightHourRestToActor(
     }).state;
   }
 
-  const sysContent = getDnD35SystemContent(nextState.campaign);
   const currentDay = computeCalendarDayFromState(nextState);
   if (sysContent) {
     const existingPools = getComponent(nextState, actorId, ComponentType.ResourcePool) as

@@ -528,5 +528,20 @@
     "category": "item",
     "color": "#84cc16",
     "description": "Organic biological matter consumable by scavenging traits."
+  },
+  "antitoxin": {
+    "category": "item",
+    "color": "#1abc9c",
+    "description": "Alchemical remedy granting resistance to poison."
+  },
+  "poison": {
+    "category": "item",
+    "color": "#9b59b6",
+    "description": "Toxic substance or venom that afflicts struck targets."
+  },
+  "coating": {
+    "category": "item",
+    "color": "#8e44ad",
+    "description": "Substance applicable onto a weapon or piece of ammunition."
   }
 }

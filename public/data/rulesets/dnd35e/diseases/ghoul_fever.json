@@ -1,0 +1,33 @@
+{
+  "ghoul_fever": {
+    "id": "ghoul_fever",
+    "name": "Ghoul Fever",
+    "kind": "disease",
+    "magicClass": "ex",
+    "deliveryVectors": ["injury"],
+    "saveType": "fort",
+    "defaultDc": 12,
+    "incubation": {
+      "mode": "fixed",
+      "unit": "day"
+    },
+    "periodicEffects": {
+      "saveOnTrigger": false,
+      "intervalDiceOrFixed": "1 day",
+      "payload": {
+        "abilityDeltas": [
+          { "ability": "con", "dice": "1d3", "mode": "damage" },
+          { "ability": "dex", "dice": "1d3", "mode": "damage" }
+        ]
+      }
+    },
+    "recovery": {
+      "mode": "consecutive_saves",
+      "savesRequired": 2
+    },
+    "onZeroScoreOrDeath": {
+      "spawnRaceId": "ghoul"
+    },
+    "description": "Contracted from a ghoul's bite; deals 1d3 Con and 1d3 Dex damage daily after 1 day incubation. An afflicted humanoid who dies of ghoul fever rises as a ghoul."
+  }
+}

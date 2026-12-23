@@ -253,7 +253,10 @@
         "id": "venom_immunity",
         "name": "Venom Immunity",
         "category": "ex",
-        "description": "Immunity to all organic poisons."
+        "description": "Immunity to all organic poisons.",
+        "grantedTags": [
+          "immunity:poison"
+        ]
       },
       "spontaneous_summon_natures_ally": {
         "id": "spontaneous_summon_natures_ally",

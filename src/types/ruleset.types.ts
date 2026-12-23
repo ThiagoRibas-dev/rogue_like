@@ -693,6 +693,28 @@ export interface RulesetContract {
   ): { readonly state: GameState; readonly resisted: boolean };
 
   /**
+   * Optional hook resolving a scheduled stage transition on an active `StatusProgressionState`
+   * (e.g., disease incubation onset, daily recovery save, or secondary poison save).
+   */
+  resolveStatusProgressionStage?(
+    state: GameState,
+    entityId: EntityId,
+    activeEffect: ActiveStatusEffect,
+    statusDef: StatusEffectDefinition | undefined
+  ): StatusProgressionTickResult;
+
+  /**
+   * Optional hook evaluating ruleset-specific locks, caster-level checks, or resistance checks
+   * before Console purges an `ActiveStatusEffect` matching a required tag.
+   */
+  tryPurgeStatusEffect?(
+    state: GameState,
+    entityId: EntityId,
+    activeEffect: ActiveStatusEffect,
+    context: StatusPurgeAttemptContext
+  ): StatusPurgeAttemptResult;
+
+  /**
    * Optional hook checking whether an actor is exempt from underwater breath depletion / drowning
    * (e.g., `trait:water_breathing`, `type:undead`, `type:construct`, or nonability CON).
    */
@@ -1388,6 +1410,33 @@ export interface ShoveResolutionResult {
   readonly pushedSquares?: number | undefined;
 }
 
+/** Result returned by `RulesetContract.resolveStatusProgressionStage`. */
+export interface StatusProgressionTickResult {
+  readonly state: GameState;
+  readonly outcome: 'continue' | 'resolved_cured' | 'resisted_stay';
+  readonly nextProgressionState?: ActiveStatusEffect['progressionState'] | undefined;
+  readonly additionalDurationTurns?: number | undefined;
+  readonly interruptReason?: string | undefined;
+}
+
+/** Context passed to `RulesetContract.tryPurgeStatusEffect`. */
+export interface StatusPurgeAttemptContext {
+  readonly requiredTag: string;
+  readonly casterLevel?: number | undefined;
+  readonly purgeKind: 'magic_cure' | 'curse_unlock' | 'neutralize' | 'treatment';
+  readonly bypassLocks?: boolean | undefined;
+  readonly extraTags?: ReadonlyArray<string> | undefined;
+}
+
+/** Result returned by `RulesetContract.tryPurgeStatusEffect`. */
+export interface StatusPurgeAttemptResult {
+  readonly state: GameState;
+  readonly handled: boolean;
+  readonly cured: boolean;
+  readonly updatedEffect?: ActiveStatusEffect | undefined;
+  readonly message?: string | undefined;
+}
+
 /**
  * Polarity-aware display DTO projected by a ruleset for HUD Vitals, Inspect, and Character Sheet badges.
  */
@@ -1401,6 +1450,9 @@ export interface ActiveEffectDisplayDTO {
   readonly summary?: string | undefined;
   readonly sourceLabel?: string | undefined;
   readonly color?: string | undefined;
+  readonly stageLabel?: string | undefined;
+  readonly nextCheckInTurns?: number | undefined;
+  readonly lockLabel?: string | undefined;
 }
 
 /** Context passed to `RulesetContract.evaluateTradePriceModifier`. */

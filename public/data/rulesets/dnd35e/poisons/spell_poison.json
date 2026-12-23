@@ -1,0 +1,26 @@
+{
+  "spell_poison": {
+    "id": "spell_poison",
+    "name": "Poison (Spell)",
+    "kind": "poison",
+    "magicClass": "sp",
+    "deliveryVectors": ["spell", "injury"],
+    "saveType": "fort",
+    "defaultDc": 14,
+    "incubation": { "mode": "fixed", "turns": 10, "unit": "round" },
+    "initialEffects": {
+      "abilityDeltas": [{ "ability": "con", "dice": "1d10", "mode": "damage" }]
+    },
+    "periodicEffects": {
+      "saveOnTrigger": true,
+      "intervalDiceOrFixed": "1 minute",
+      "intervalTurns": 10,
+      "maxStages": 2,
+      "payload": {
+        "abilityDeltas": [{ "ability": "con", "dice": "1d10", "mode": "damage" }]
+      }
+    },
+    "recovery": { "mode": "single_stage", "savesRequired": 1 },
+    "description": "Magical poison delivered by touch spell; inflicts 1d10 Con damage immediately and 1d10 Con damage after 1 minute (DC 10 + 1/2 caster level + Wis mod)."
+  }
+}

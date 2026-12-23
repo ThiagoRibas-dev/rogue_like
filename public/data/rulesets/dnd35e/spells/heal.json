@@ -36,6 +36,25 @@
     "aoeRadiusFt": 0,
     "effectUnits": [
       {
+        "unitId": "heal_cures",
+        "targetRole": "primary_target",
+        "type": "condition",
+        "conditionId": "heal_restoration",
+        "eachRoundSaveRetry": false,
+        "curesConditions": [
+          "blinded",
+          "deafened",
+          "diseased",
+          "fatigued",
+          "exhausted",
+          "nauseated",
+          "sickened",
+          "poisoned",
+          "dazed",
+          "stunned"
+        ]
+      },
+      {
         "unitId": "heal_healing",
         "targetRole": "primary_target",
         "type": "healing",
@@ -50,24 +69,6 @@
         "invertsForUndead": true,
         "isTemporaryHp": false,
         "metamagicScalable": true
-      },
-      {
-        "unitId": "heal_cures",
-        "targetRole": "primary_target",
-        "type": "condition",
-        "conditionId": "heal_restoration",
-        "eachRoundSaveRetry": false,
-        "curesConditions": [
-          "blinded",
-          "deafened",
-          "fatigued",
-          "exhausted",
-          "nauseated",
-          "sickened",
-          "poisoned",
-          "dazed",
-          "stunned"
-        ]
       }
     ],
     "tags": [

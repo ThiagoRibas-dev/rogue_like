@@ -56,6 +56,11 @@ function buildEffectTooltip(
   clock: ReturnType<typeof getEffectiveWorldClockConfig>
 ): string {
   const parts: string[] = [eff.label];
+  if (eff.stageLabel) parts.push(eff.stageLabel);
+  if (eff.lockLabel) parts.push(eff.lockLabel);
+  if (eff.nextCheckInTurns !== undefined && eff.nextCheckInTurns > 0) {
+    parts.push(`Next check: ${formatTurnDurationVerbose(eff.nextCheckInTurns, false, clock)}`);
+  }
   if (eff.summary) parts.push(eff.summary);
   if (eff.durationTurns !== undefined || eff.isPermanent === true) {
     parts.push(formatTurnDurationVerbose(eff.durationTurns ?? 0, eff.isPermanent, clock));
@@ -258,13 +263,18 @@ export function DnD35eSheetOverviewCol({
           <Badge tone="neutral">Normal</Badge>
         ) : (
           projectedEffects.map((eff) => {
+            const statusAnnotations = [eff.stageLabel, eff.lockLabel].filter(
+              (part): part is string => part !== undefined && part.length > 0
+            );
             const durSuffix =
-              eff.durationTurns !== undefined || eff.isPermanent === true
-                ? ` (${formatTurnDurationCompact(eff.durationTurns ?? 0, eff.isPermanent, clock)})`
-                : '';
+              statusAnnotations.length > 0
+                ? ` [${statusAnnotations.join(' • ')}]`
+                : eff.durationTurns !== undefined || eff.isPermanent === true
+                  ? ` (${formatTurnDurationCompact(eff.durationTurns ?? 0, eff.isPermanent, clock)})`
+                  : '';
             return (
               <Badge
-                key={`${eff.id}_${eff.durationTurns ?? 'perm'}`}
+                key={`${eff.id}_${eff.nextCheckInTurns ?? eff.durationTurns ?? 'perm'}`}
                 tone={polarityToTone(eff.polarity)}
                 title={buildEffectTooltip(eff, clock)}
               >

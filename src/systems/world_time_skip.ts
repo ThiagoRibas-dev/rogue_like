@@ -45,7 +45,11 @@ import { tickTimedTerrainReverts } from './construction.system.ts';
 import { processRivalries } from './rivalry.system.ts';
 import { processSchemeTurn } from './scheme.system.ts';
 import { advanceAIAlertnessDecayByTurns } from './sound.system.ts';
-import { advanceActorStatusEffectsByTurns, hasPerTurnStatusActivity } from './status-effect.system.ts';
+import {
+  advanceActorStatusEffectsByTurns,
+  getNextStatusProgressionJumpCap,
+  hasPerTurnStatusActivity
+} from './status-effect.system.ts';
 import { resolveActorConditionSemantics } from './status/status_condition_semantics.ts';
 import { applyElapsedWorldHours, getEffectiveWorldClockConfig, resolveAreaRestPressure } from './world_clock.system.ts';
 import { processWorldEvents } from './world_events.system.ts';
@@ -84,14 +88,84 @@ export interface ActorElapsedTimeResult {
   readonly interruptedReason?: string | undefined;
 }
 
-function hasActivePerTurnLocalHazard(state: GameState): boolean {
+function getLocalHazardStepCap(state: Readonly<GameState>, defaultCap: number): number {
+  let cap = defaultCap;
   for (const entityId of state.entities) {
-    if (hasPerTurnStatusActivity(state, entityId)) return true;
-    if (getComponent(state, entityId, ComponentType.Wound) !== undefined) return true;
-    if (getComponent(state, entityId, ComponentType.Breath) !== undefined) return true;
-    if (getComponent(state, entityId, ComponentType.Field) !== undefined) return true;
+    if (hasPerTurnStatusActivity(state, entityId)) return 1;
+    if (getComponent(state, entityId, ComponentType.Wound) !== undefined) return 1;
+    if (getComponent(state, entityId, ComponentType.Breath) !== undefined) return 1;
+    if (getComponent(state, entityId, ComponentType.Field) !== undefined) return 1;
+    const nextStageCap = getNextStatusProgressionJumpCap(state, entityId);
+    if (nextStageCap !== undefined && nextStageCap < cap) {
+      cap = Math.max(1, nextStageCap);
+    }
   }
-  return false;
+  return cap;
+}
+
+interface PlayerAfflictionSnapshot {
+  readonly activeCheckTurns: ReadonlyMap<string, number>;
+  readonly expiredHistoryCount: number;
+  readonly lastExpiredTurn: number;
+}
+
+function snapshotPlayerAfflictionChecks(
+  state: Readonly<GameState>,
+  playerId: EntityId | undefined
+): PlayerAfflictionSnapshot {
+  const activeCheckTurns = new Map<string, number>();
+  if (playerId === undefined) {
+    return { activeCheckTurns, expiredHistoryCount: 0, lastExpiredTurn: -1 };
+  }
+  const statuses = getComponent(state, playerId, ComponentType.StatusEffects);
+  for (const eff of statuses?.activeEffects ?? []) {
+    if (eff.progressionState?.lastCheckTurn !== undefined) {
+      activeCheckTurns.set(eff.effectId, eff.progressionState.lastCheckTurn);
+    }
+  }
+  const history = statuses?.expiredHistory ?? [];
+  const lastExpiredTurn = history.length > 0 ? history[history.length - 1]!.expiredTurn : -1;
+  return {
+    activeCheckTurns,
+    expiredHistoryCount: history.length,
+    lastExpiredTurn
+  };
+}
+
+function findPlayerAfflictionInterruptReason(
+  state: Readonly<GameState>,
+  playerId: EntityId | undefined,
+  previousSnapshot: PlayerAfflictionSnapshot
+): string | undefined {
+  if (playerId === undefined) return undefined;
+  const statuses = getComponent(state, playerId, ComponentType.StatusEffects);
+  for (const eff of statuses?.activeEffects ?? []) {
+    const prog = eff.progressionState;
+    if (!prog || prog.interruptsTimeSkip !== true) continue;
+    if (prog.lastCheckTurn === undefined) continue;
+    const prevTurn = previousSnapshot.activeCheckTurns.get(eff.effectId);
+    if (prevTurn !== undefined && prog.lastCheckTurn <= prevTurn) continue;
+    if (prog.lastInterruptReason !== undefined) {
+      return prog.lastInterruptReason;
+    }
+    if (prog.lastOutcome === 'onset' || prog.lastOutcome === 'failed') {
+      const label = eff.displayName ?? prog.payloadId;
+      return prog.lastOutcome === 'onset'
+        ? `${label} onset struck during the wait!`
+        : `${label} worsened during the wait!`;
+    }
+  }
+  const history = statuses?.expiredHistory ?? [];
+  const startIndex = history.length > previousSnapshot.expiredHistoryCount ? previousSnapshot.expiredHistoryCount : 0;
+  for (let i = startIndex; i < history.length; i++) {
+    const rec = history[i]!;
+    if (rec.interruptReason === undefined) continue;
+    if (history.length <= previousSnapshot.expiredHistoryCount && rec.expiredTurn <= previousSnapshot.lastExpiredTurn) {
+      continue;
+    }
+    return rec.interruptReason;
+  }
+  return undefined;
 }
 
 /**
@@ -376,7 +450,8 @@ export function advanceWorldTimeBulk(
   let interruptedReason: string | undefined;
 
   while (remaining > 0) {
-    const stepCap = hasActivePerTurnLocalHazard(nextState) ? 1 : BULK_CADENCE_STEP_SIZE;
+    const prevChecks = snapshotPlayerAfflictionChecks(nextState, playerId);
+    const stepCap = getLocalHazardStepCap(nextState, BULK_CADENCE_STEP_SIZE);
     const step = Math.min(stepCap, remaining);
     nextState = stepBulkMacroCadence(nextState, step, summaryEvents, seenEventIds, cadenceCtx);
     nextState = advanceLocalElapsedTimeByTurns(nextState, step, { skipAnalyticalGridCatchUp: true });
@@ -387,7 +462,8 @@ export function advanceWorldTimeBulk(
       playerId !== undefined && isActorCollapsedOrDead(nextState, playerId)
         ? 'You collapsed or died during the time skip!'
         : undefined;
-    const reason = shouldInterrupt?.(nextState) ?? playerDeadReason;
+    const afflictionInterruptReason = findPlayerAfflictionInterruptReason(nextState, playerId, prevChecks);
+    const reason = shouldInterrupt?.(nextState) ?? playerDeadReason ?? afflictionInterruptReason;
     if (reason) {
       interruptedReason = reason;
       break;
@@ -453,7 +529,8 @@ export async function advanceWorldTimeBulkAsync(
     const chunk = Math.min(BULK_REST_CHUNK_TURNS, turns - completed);
     let chunkRemaining = chunk;
     while (chunkRemaining > 0) {
-      const stepCap = hasActivePerTurnLocalHazard(nextState) ? 1 : BULK_CADENCE_STEP_SIZE;
+      const prevChecks = snapshotPlayerAfflictionChecks(nextState, playerId);
+      const stepCap = getLocalHazardStepCap(nextState, BULK_CADENCE_STEP_SIZE);
       const step = Math.min(stepCap, chunkRemaining);
       nextState = stepBulkMacroCadence(nextState, step, summaryEvents, seenEventIds, cadenceCtx);
       nextState = advanceLocalElapsedTimeByTurns(nextState, step, { skipAnalyticalGridCatchUp: true });
@@ -464,7 +541,8 @@ export async function advanceWorldTimeBulkAsync(
         playerId !== undefined && isActorCollapsedOrDead(nextState, playerId)
           ? 'You collapsed or died during the time skip!'
           : undefined;
-      const reason = shouldInterrupt?.(nextState) ?? playerDeadReason;
+      const afflictionInterruptReason = findPlayerAfflictionInterruptReason(nextState, playerId, prevChecks);
+      const reason = shouldInterrupt?.(nextState) ?? playerDeadReason ?? afflictionInterruptReason;
       if (reason) {
         interruptedReason = reason;
         break;

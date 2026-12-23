@@ -1,0 +1,29 @@
+{
+  "shakes": {
+    "id": "shakes",
+    "name": "The Shakes",
+    "kind": "disease",
+    "magicClass": "ex",
+    "deliveryVectors": ["contact"],
+    "saveType": "fort",
+    "defaultDc": 13,
+    "incubation": {
+      "mode": "fixed",
+      "unit": "day"
+    },
+    "periodicEffects": {
+      "saveOnTrigger": false,
+      "intervalDiceOrFixed": "1 day",
+      "payload": {
+        "abilityDeltas": [
+          { "ability": "dex", "dice": "1d8", "mode": "damage" }
+        ]
+      }
+    },
+    "recovery": {
+      "mode": "consecutive_saves",
+      "savesRequired": 2
+    },
+    "description": "A contact-transmitted palsy causing violent tremors and 1d8 Dex damage per day."
+  }
+}

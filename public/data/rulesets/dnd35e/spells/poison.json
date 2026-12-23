@@ -1,0 +1,59 @@
+{
+  "poison": {
+    "id": "poison",
+    "name": "Poison",
+    "description": "Calling upon the venomous powers of natural predators, you infect the subject with a horrible poison (1d10 Con immediate, 1d10 Con 1 minute later; Fort negates).",
+    "level": 3,
+    "levelByClass": {
+      "cleric": 4,
+      "druid": 3
+    },
+    "levelByDomain": {},
+    "levelByAccessTag": {},
+    "school": "necromancy",
+    "descriptors": [],
+    "classification": "spell",
+    "castingTime": "standard",
+    "range": "touch",
+    "duration": "instantaneous",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": false,
+      "focus": false,
+      "divineFocus": true,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": true,
+    "savingThrow": {
+      "saveType": "fort",
+      "effect": "negates"
+    },
+    "aoeShape": "single",
+    "aoeRadiusFt": 0,
+    "effectUnits": [
+      {
+        "unitId": "poison_affliction",
+        "targetRole": "primary_target",
+        "type": "condition",
+        "conditionId": "none",
+        "afflictionId": "spell_poison",
+        "immediateOnset": false,
+        "curesConditions": [],
+        "savingThrow": {
+          "saveType": "fort",
+          "effect": "negates"
+        },
+        "allowsSpellResistance": true
+      }
+    ],
+    "tags": [
+      "divine",
+      "necromancy",
+      "poison",
+      "melee_touch"
+    ]
+  }
+}

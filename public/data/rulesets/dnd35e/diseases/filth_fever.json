@@ -1,0 +1,31 @@
+{
+  "filth_fever": {
+    "id": "filth_fever",
+    "name": "Filth Fever",
+    "kind": "disease",
+    "magicClass": "ex",
+    "deliveryVectors": ["injury"],
+    "saveType": "fort",
+    "defaultDc": 12,
+    "incubation": {
+      "mode": "dice",
+      "dice": "1d3",
+      "unit": "day"
+    },
+    "periodicEffects": {
+      "saveOnTrigger": false,
+      "intervalDiceOrFixed": "1 day",
+      "payload": {
+        "abilityDeltas": [
+          { "ability": "dex", "dice": "1d3", "mode": "damage" },
+          { "ability": "con", "dice": "1d3", "mode": "damage" }
+        ]
+      }
+    },
+    "recovery": {
+      "mode": "consecutive_saves",
+      "savesRequired": 2
+    },
+    "description": "Contracted from dire rats, otyughs, and foul wounds; incubates 1d3 days and deals 1d3 Dex damage and 1d3 Con damage per day."
+  }
+}

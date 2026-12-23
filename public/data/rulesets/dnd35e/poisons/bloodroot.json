@@ -1,0 +1,30 @@
+{
+  "bloodroot": {
+    "id": "bloodroot",
+    "name": "Bloodroot",
+    "kind": "poison",
+    "magicClass": "ex",
+    "deliveryVectors": ["injury"],
+    "saveType": "fort",
+    "defaultDc": 12,
+    "incubation": { "mode": "fixed", "turns": 10, "unit": "round" },
+    "initialEffects": {
+      "abilityDeltas": []
+    },
+    "periodicEffects": {
+      "saveOnTrigger": true,
+      "intervalDiceOrFixed": "1 minute",
+      "intervalTurns": 10,
+      "maxStages": 2,
+      "payload": {
+        "abilityDeltas": [
+          { "ability": "con", "dice": "1d4", "mode": "damage" },
+          { "ability": "wis", "dice": "1d3", "mode": "damage" }
+        ]
+      }
+    },
+    "recovery": { "mode": "single_stage", "savesRequired": 1 },
+    "marketPriceGp": 100,
+    "description": "Injury poison (DC 12); no initial damage, 1d4 Con and 1d3 Wis damage secondary."
+  }
+}

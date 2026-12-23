@@ -51,9 +51,19 @@ export function applyStrikeWeaponAndManeuverOnHitEffects(params: {
   readonly hitChain: InteractionChain;
   readonly sysContent: DnD35SystemContent | null;
   readonly strikeOverlay: StrikeManeuverOverlay | undefined;
+  readonly forcedRiderSaveRoll?: number | undefined;
 }): { readonly state: GameState; readonly bonusDamage: number; readonly riderText: string } {
-  const { attackerId, defenderId, strike, attackerSelfTags, defenderSelfTags, hitChain, sysContent, strikeOverlay } =
-    params;
+  const {
+    attackerId,
+    defenderId,
+    strike,
+    attackerSelfTags,
+    defenderSelfTags,
+    hitChain,
+    sysContent,
+    strikeOverlay,
+    forcedRiderSaveRoll
+  } = params;
   let runningState = params.state;
   let bonusDamage = 0;
   let riderText = '';
@@ -65,7 +75,8 @@ export function applyStrikeWeaponAndManeuverOnHitEffects(params: {
       defenderId,
       defenderSelfTags,
       strike.weaponEntityId,
-      hitChain
+      hitChain,
+      forcedRiderSaveRoll
     );
     runningState = coatingOutcome.state;
     bonusDamage += coatingOutcome.bonusDamage;

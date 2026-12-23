@@ -625,7 +625,7 @@
       ]
     },
     "shop": {
-      "inventory": ["health_potion", "short_sword", "leather_armor", "food_ration", "lockpick"],
+      "inventory": ["health_potion", "antitoxin_vial", "short_sword", "leather_armor", "food_ration", "lockpick"],
       "markupMultiplier": 1.2,
       "buyTags": ["potion", "weapon", "armor"],
       "sellTags": ["potion", "weapon", "armor", "valuable"]

@@ -93,6 +93,7 @@ import { executeWildShapePoolActivation } from '../wild_shape.ts';
 import { executeDragonBreathWeaponMode, executeMetaBreathToggle } from './breath_weapon_resolver.ts';
 import { applyConditionWithEscalation } from './condition_registry.ts';
 import { executeImmediateSelfStatusReaction, initiateImmediateEvadeTeleportTargeting } from './immediate_reactions.ts';
+import { cureOrTreatDnD35eAfflictions } from '../afflictions/affliction_cure.ts';
 import { applyDnD35eHealingToActor } from './maneuver_healing.ts';
 import { armDeclaredRollBonusStatus } from './roll_intervention.ts';
 import { resolveActorSavingThrow } from './saving_throw_resolver.ts';
@@ -1725,11 +1726,12 @@ function executeDeclarativePoolAction(
         nextState = setDnD35EntityData(nextState, recId, { ...recDnd, abilityScores: abs });
       }
       if (action.grantsDiseaseAndPoisonNeutralize) {
-        const recDnd = getDnD35EntityData(nextState, recId);
-        nextState = setDnD35EntityData(nextState, recId, {
-          ...recDnd,
-          conditions: recDnd.conditions.filter((c) => c !== 'diseased')
-        });
+        nextState = cureOrTreatDnD35eAfflictions({
+          state: nextState,
+          targetId: recId,
+          cureTags: ['diseased', 'poisoned'],
+          casterLevel: casterHd
+        }).state;
       }
       const recName = resolveEntityDisplayName(nextState, recId, 'Ally');
       return addMessage(

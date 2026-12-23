@@ -388,14 +388,16 @@ describe('Wave 222D (Task 222.4): SRD Bestiary, Domestic Livestock, Mounts, Swar
     });
     const immuneDataAfter = getDnD35EntityData(diseaseImmuneState, victimId);
     expect(immuneDataAfter.conditions).toContain('nauseated');
-    expect(immuneDataAfter.conditions).not.toContain('sickened');
     const immuneStatuses = getComponent(diseaseImmuneState, victimId, ComponentType.StatusEffects) as
       StatusEffectsComponent | undefined;
+    expect(immuneStatuses?.activeEffects.some((e) => e.progressionState?.payloadId === 'filth_fever') ?? false).toBe(
+      false
+    );
     const distractionStatus = immuneStatuses?.activeEffects.find((e) => e.linkedConditionId === 'nauseated');
     expect(distractionStatus).toBeDefined();
     expect(distractionStatus?.duration).toBe(1);
 
-    // Non-immune victim catches both Distraction (nauseated) and Filth Fever (sickened)
+    // Non-immune victim catches both Distraction (nauseated) and Filth Fever (incubating progressionState)
     const victimDag = evaluateDnD35eEntityDAG(state, victimId)!;
     state = resolveNaturalWeaponOnHitRiders({
       state,
@@ -413,7 +415,12 @@ describe('Wave 222D (Task 222.4): SRD Bestiary, Domestic Livestock, Mounts, Swar
     });
     const victimDataAfter = getDnD35EntityData(state, victimId);
     expect(victimDataAfter.conditions).toContain('nauseated');
-    expect(victimDataAfter.conditions).toContain('sickened');
+    const victimStatuses = getComponent(state, victimId, ComponentType.StatusEffects) as
+      | StatusEffectsComponent
+      | undefined;
+    const filthEffect = victimStatuses?.activeEffects.find((e) => e.progressionState?.payloadId === 'filth_fever');
+    expect(filthEffect).toBeDefined();
+    expect(filthEffect?.progressionState?.stage).toBe('incubating');
 
     // Clear swarm-inflicted conditions on caster before verifying spell interactions
     state = addComponent(state, victimId, {

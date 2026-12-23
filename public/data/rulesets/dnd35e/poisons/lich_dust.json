@@ -1,0 +1,27 @@
+{
+  "lich_dust": {
+    "id": "lich_dust",
+    "name": "Lich Dust",
+    "kind": "poison",
+    "magicClass": "ex",
+    "deliveryVectors": ["ingested"],
+    "saveType": "fort",
+    "defaultDc": 17,
+    "incubation": { "mode": "fixed", "turns": 10, "unit": "round" },
+    "initialEffects": {
+      "abilityDeltas": [{ "ability": "str", "dice": "2d6", "mode": "damage" }]
+    },
+    "periodicEffects": {
+      "saveOnTrigger": true,
+      "intervalDiceOrFixed": "1 minute",
+      "intervalTurns": 10,
+      "maxStages": 2,
+      "payload": {
+        "abilityDeltas": [{ "ability": "str", "dice": "1d6", "mode": "damage" }]
+      }
+    },
+    "recovery": { "mode": "single_stage", "savesRequired": 1 },
+    "marketPriceGp": 250,
+    "description": "Ingested poison (DC 17); 2d6 Str damage initial, 1d6 Str damage secondary."
+  }
+}

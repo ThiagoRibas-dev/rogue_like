@@ -493,7 +493,9 @@ export const DND35E_RULE_KEY = {
   NoRangedAoo: 'no_provoke_ranged_aoo',
   HalveCoverAcBonus: 'halve_cover_ac_bonus',
   RangedPrecisionRangeFt: 'ranged_precision_range_ft',
-  ImmuneToSingleTargetSpells: 'immune_to_single_target_spells'
+  ImmuneToSingleTargetSpells: 'immune_to_single_target_spells',
+  PreventNaturalAbilityHealing: 'prevent_natural_ability_healing',
+  PreventMagicalAbilityHealing: 'prevent_magical_ability_healing'
 } as const;
 
 /** Canonical D&D 3.5e actor ground/terrain occupation semantic tags (`terrain:*`). */
@@ -781,7 +783,9 @@ export const DND35E_IMMUNITY_KEY = {
   Fatigue: 'fatigue',
   Exhaustion: 'exhaustion',
   Poison: 'poison',
+  PoisonNonmagical: 'poison:nonmagical',
   Disease: 'disease',
+  DiseaseNonmagical: 'disease:nonmagical',
   CriticalHits: 'critical_hits',
   SneakAttack: 'sneak_attack',
   MindAffecting: 'mind_affecting',

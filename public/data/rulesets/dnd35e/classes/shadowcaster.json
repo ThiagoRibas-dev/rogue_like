@@ -133,7 +133,7 @@
         "name": "Sustaining Shadow (Immune to Poison & Disease) (Ex)",
         "category": "ex",
         "description": "Gains immunity to nonmagical poisons and diseases.",
-        "grantedTags": ["immunity:poison", "immunity:disease"]
+        "grantedTags": ["immunity:poison:nonmagical", "immunity:disease:nonmagical"]
       },
       "sustaining_shadow_4": {
         "id": "sustaining_shadow_4",

@@ -13,6 +13,7 @@
     },
     "ravageEffect": {
       "conditionId": "golden_ice_ravage",
+      "afflictionId": "golden_ice_ravage",
       "delivery": "unarmed_or_natural_hit",
       "saveType": "fort",
       "dc": 14,

@@ -183,7 +183,10 @@
         "id": "divine_health",
         "name": "Divine Health",
         "category": "ex",
-        "description": "Immune to all diseases, including supernatural and magical diseases."
+        "description": "Immune to all diseases, including supernatural and magical diseases.",
+        "grantedTags": [
+          "immunity:disease"
+        ]
       },
       "special_mount": {
         "id": "special_mount",

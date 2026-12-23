@@ -25,9 +25,9 @@ import {
   evaluatePeaceAndMenaceAuras,
   resolveActorSaveDcBonusFromModifiers,
   resolveEffectiveEnergyResistance,
-  resolveExpiredRavageSecondarySave,
   syncActorInvariantTracksFromEntityData
 } from '../../../src/rulesets/dnd35e/combat/invariant_enforcement.ts';
+import { resolveDnD35eAfflictionStage } from '../../../src/rulesets/dnd35e/afflictions/affliction_progression.ts';
 import { executeDnD35eResourcePoolAbility } from '../../../src/rulesets/dnd35e/combat/pool_ability_resolver.ts';
 import {
   processPendingSaveRetryOnTurnStart,
@@ -521,11 +521,11 @@ describe('Phase E.5 — InvariantTrackComponent, BoED Vows, Sanctified Creature 
     const dexDmgInitial = getDnD35EntityData(state, evilId).abilityScores.dex.damage;
     expect(dexDmgInitial).toBeGreaterThan(0);
     const ravageEff = getComponent(state, evilId, ComponentType.StatusEffects)?.activeEffects.find(
-      (e) => e.effectId === 'golden_ice_ravage'
+      (e) => e.progressionState?.payloadId === 'golden_ice_ravage'
     );
     expect(ravageEff).toBeDefined();
-    // Secondary ravage save triggers on status expiry and deals additional 2d6+ DEX damage on fail!
-    state = resolveExpiredRavageSecondarySave(state, evilId, ravageEff!, { forcedSaveRoll: 1 });
+    // Secondary ravage save triggers via status progression and deals additional 2d6+ DEX damage on fail!
+    state = resolveDnD35eAfflictionStage(state, evilId, ravageEff!, undefined, { forcedSaveRoll: 1 }).state;
     expect(getDnD35EntityData(state, evilId).abilityScores.dex.damage).toBeGreaterThan(dexDmgInitial);
 
     // Lliira's Blessing: fail Will save against brain_lock/hold -> records pendingSaveRetry -> succeeds on turn start

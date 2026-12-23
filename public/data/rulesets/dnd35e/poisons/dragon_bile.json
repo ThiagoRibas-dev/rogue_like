@@ -1,0 +1,27 @@
+{
+  "dragon_bile": {
+    "id": "dragon_bile",
+    "name": "Dragon Bile",
+    "kind": "poison",
+    "magicClass": "ex",
+    "deliveryVectors": ["contact"],
+    "saveType": "fort",
+    "defaultDc": 26,
+    "incubation": { "mode": "immediate", "turns": 0, "unit": "round" },
+    "initialEffects": {
+      "abilityDeltas": [{ "ability": "str", "dice": "3d6", "mode": "damage" }]
+    },
+    "periodicEffects": {
+      "saveOnTrigger": false,
+      "intervalDiceOrFixed": "1 minute",
+      "intervalTurns": 10,
+      "maxStages": 1,
+      "payload": {
+        "abilityDeltas": []
+      }
+    },
+    "recovery": { "mode": "single_stage", "savesRequired": 1 },
+    "marketPriceGp": 1500,
+    "description": "Contact poison (DC 26); 3d6 Str damage initial, no secondary effect."
+  }
+}

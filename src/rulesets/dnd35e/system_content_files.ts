@@ -226,6 +226,54 @@ const TRUENAME_UTTERANCE_IDS: ReadonlyArray<string> = [
   'fog_from_the_void'
 ];
 
+const DISEASE_IDS: ReadonlyArray<string> = [
+  'blinding_sickness',
+  'cackle_fever',
+  'demon_fever',
+  'devil_chills',
+  'filth_fever',
+  'ghoul_fever',
+  'golden_ice_ravage',
+  'mindfire',
+  'mummy_rot',
+  'red_ache',
+  'shakes',
+  'slimy_doom'
+];
+
+const POISON_IDS: ReadonlyArray<string> = [
+  'arsenic',
+  'black_adder_venom',
+  'black_lotus_extract',
+  'bloodroot',
+  'blue_whinnis',
+  'burnt_othur_fumes',
+  'dark_reaver_powder',
+  'deathblade',
+  'dragon_bile',
+  'drow_poison',
+  'giant_wasp_poison',
+  'greenblood_oil',
+  'id_moss',
+  'insanity_mist',
+  'large_scorpion_venom',
+  'lich_dust',
+  'malyss_root_paste',
+  'medium_spider_venom',
+  'medusa_venom',
+  'nitharit',
+  'oil_of_taggit',
+  'purple_worm_poison',
+  'sassone_leaf_residue',
+  'shadow_essence',
+  'small_centipede_poison',
+  'spell_poison',
+  'terinav_root',
+  'tiny_centipede_poison',
+  'ungol_dust',
+  'wyvern_poison'
+];
+
 /**
  * Canonical list of System Content JSON file descriptors for the `dnd35e` ruleset cartridge.
  * Multiple descriptors sharing the same `key` are shallow-merged by `loader.ts`, `tests/helpers.ts`, and `run-validator.ts`.
@@ -234,6 +282,8 @@ export const DND35E_SYSTEM_CONTENT_FILES: ReadonlyArray<RulesetSystemFileDescrip
   ...CLASS_IDS.map((id) => ({ key: 'classes', filename: `classes/${id}.json` })),
   ...DOMAIN_IDS.map((id) => ({ key: 'domains', filename: `domains/${id}.json` })),
   ...DEITY_IDS.map((id) => ({ key: 'deities', filename: `deities/${id}.json` })),
+  ...DISEASE_IDS.map((id) => ({ key: 'diseases', filename: `diseases/${id}.json` })),
+  ...POISON_IDS.map((id) => ({ key: 'poisons', filename: `poisons/${id}.json` })),
   ...SKILL_IDS.map((id) => ({ key: 'skills', filename: `skills/${id}.json` })),
   ...SKILL_TRICK_IDS.map((id) => ({ key: 'skillTricks', filename: `skill_tricks/${id}.json` })),
   ...SOULMELD_IDS.map((id) => ({ key: 'soulmelds', filename: `soulmelds/${id}.json` })),

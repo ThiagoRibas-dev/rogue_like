@@ -147,6 +147,9 @@ export interface CoatingComponent {
   readonly bonusDamageDice?: string | undefined;
   readonly bonusDamageType?: string | undefined;
   readonly targetConditionTag?: string | undefined;
+  readonly poisonId?: string | undefined;
+  readonly dcOverride?: number | undefined;
+  readonly qualities?: ReadonlyArray<string> | undefined;
   readonly interaction?: InteractionChain | undefined;
 }
 

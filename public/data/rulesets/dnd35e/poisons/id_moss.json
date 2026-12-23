@@ -1,0 +1,27 @@
+{
+  "id_moss": {
+    "id": "id_moss",
+    "name": "Id Moss",
+    "kind": "poison",
+    "magicClass": "ex",
+    "deliveryVectors": ["ingested"],
+    "saveType": "fort",
+    "defaultDc": 14,
+    "incubation": { "mode": "fixed", "turns": 10, "unit": "round" },
+    "initialEffects": {
+      "abilityDeltas": [{ "ability": "int", "dice": "1d4", "mode": "damage" }]
+    },
+    "periodicEffects": {
+      "saveOnTrigger": true,
+      "intervalDiceOrFixed": "1 minute",
+      "intervalTurns": 10,
+      "maxStages": 2,
+      "payload": {
+        "abilityDeltas": [{ "ability": "int", "dice": "2d6", "mode": "damage" }]
+      }
+    },
+    "recovery": { "mode": "single_stage", "savesRequired": 1 },
+    "marketPriceGp": 125,
+    "description": "Ingested poison (DC 14); 1d4 Int damage initial, 2d6 Int damage secondary."
+  }
+}

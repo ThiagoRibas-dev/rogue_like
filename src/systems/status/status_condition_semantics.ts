@@ -47,7 +47,6 @@ export interface ActiveStatusEffectMetadata {
   readonly grantedBreathModes?: ReadonlyArray<ActiveStatusBreathModeDescriptor> | undefined;
   readonly ongoingBurn?: ActiveStatusOngoingBurn | undefined;
   readonly declaredRollBonus?: ActiveStatusDeclaredRollBonus | undefined;
-  readonly pendingSecondarySave?: ActiveStatusEffect['pendingSecondarySave'] | undefined;
   readonly dismissible?: boolean | undefined;
   readonly remainingCharges?: number | undefined;
   readonly maxCharges?: number | undefined;
@@ -56,6 +55,9 @@ export interface ActiveStatusEffectMetadata {
   readonly sightAnchoredToEntityId?: EntityId | undefined;
   readonly afterSightLostRounds?: number | undefined;
   readonly sightLostRemainingRounds?: number | undefined;
+  readonly progressionState?: ActiveStatusEffect['progressionState'] | undefined;
+  readonly baseStatusId?: string | undefined;
+  readonly allowMultipleInstances?: boolean | undefined;
 }
 
 /** Built-in Console condition flag semantics extended declaratively via `campaign.conditionFlags`. */
@@ -327,7 +329,7 @@ export function resolveActorConditionSemantics(
   };
 
   for (const eff of activeEffects) {
-    const def = state.campaign.status[eff.effectId];
+    const def = state.campaign.status[eff.baseStatusId ?? eff.effectId];
     if (isStatusEffectSuspended(eff, def, suspended)) continue;
 
     if (def?.flags?.skipTurn === true) {

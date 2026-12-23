@@ -57,9 +57,7 @@
             "delay_poison_active",
             "suspend_status_tag:effect:poison"
           ],
-          "immunities": [
-            "poison"
-          ],
+          "immunities": [],
           "vulnerabilities": [],
           "energyResistances": {},
           "activatedAbilities": [],

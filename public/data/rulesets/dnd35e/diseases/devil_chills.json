@@ -1,0 +1,30 @@
+{
+  "devil_chills": {
+    "id": "devil_chills",
+    "name": "Devil Chills",
+    "kind": "disease",
+    "magicClass": "ex",
+    "deliveryVectors": ["injury"],
+    "saveType": "fort",
+    "defaultDc": 14,
+    "incubation": {
+      "mode": "dice",
+      "dice": "1d4",
+      "unit": "day"
+    },
+    "periodicEffects": {
+      "saveOnTrigger": false,
+      "intervalDiceOrFixed": "1 day",
+      "payload": {
+        "abilityDeltas": [
+          { "ability": "str", "dice": "1d4", "mode": "damage" }
+        ]
+      }
+    },
+    "recovery": {
+      "mode": "consecutive_saves",
+      "savesRequired": 3
+    },
+    "description": "A persistent infernal fever requiring 3 consecutive successful Fortitude saves to recover; deals 1d4 Str damage per day."
+  }
+}

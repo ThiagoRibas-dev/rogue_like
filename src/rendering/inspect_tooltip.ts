@@ -420,14 +420,18 @@ function appendEntityComponentSections(state: GameState, entityId: EntityId, sec
     const clock = getEffectiveWorldClockConfig(state);
     const activeEffects = collectInspectActiveEffects(state, entityId);
     for (const eff of activeEffects) {
+      const stageParts = [eff.stageLabel, eff.lockLabel].filter(
+        (part): part is string => part !== undefined && part.length > 0
+      );
+      const stageText = stageParts.length > 0 ? ` [${stageParts.join(' • ')}]` : '';
       const durText =
-        eff.durationTurns !== undefined || eff.isPermanent === true
+        stageParts.length === 0 && (eff.durationTurns !== undefined || eff.isPermanent === true)
           ? ` (${formatTurnDurationCompact(eff.durationTurns ?? 0, eff.isPermanent, clock)})`
           : '';
       const summaryText = eff.summary ? `: ${eff.summary}` : '';
       sections.push({
         type: 'desc',
-        value: `${eff.label}${durText}${summaryText}`,
+        value: `${eff.label}${stageText}${durText}${summaryText}`,
         color: eff.color ?? INSPECT_POLARITY_COLORS[eff.polarity]
       });
     }

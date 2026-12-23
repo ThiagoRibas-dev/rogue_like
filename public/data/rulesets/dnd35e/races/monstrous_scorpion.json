@@ -95,6 +95,7 @@
           {
             "riderId": "scorpion_poison",
             "type": "poison",
+            "poisonId": "large_scorpion_venom",
             "delivery": "injury",
             "saveType": "fort",
             "dc": 12,

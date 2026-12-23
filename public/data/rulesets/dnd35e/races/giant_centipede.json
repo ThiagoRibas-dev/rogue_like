@@ -63,6 +63,7 @@
           {
             "riderId": "centipede_venom",
             "type": "poison",
+            "poisonId": "small_centipede_poison",
             "delivery": "injury",
             "saveType": "fort",
             "dc": 13,

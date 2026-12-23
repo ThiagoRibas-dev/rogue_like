@@ -1,0 +1,29 @@
+{
+  "cackle_fever": {
+    "id": "cackle_fever",
+    "name": "Cackle Fever",
+    "kind": "disease",
+    "magicClass": "ex",
+    "deliveryVectors": ["inhaled"],
+    "saveType": "fort",
+    "defaultDc": 16,
+    "incubation": {
+      "mode": "fixed",
+      "unit": "day"
+    },
+    "periodicEffects": {
+      "saveOnTrigger": false,
+      "intervalDiceOrFixed": "1 day",
+      "payload": {
+        "abilityDeltas": [
+          { "ability": "wis", "dice": "1d6", "mode": "damage" }
+        ]
+      }
+    },
+    "recovery": {
+      "mode": "consecutive_saves",
+      "savesRequired": 2
+    },
+    "description": "An inhaled delirium causing fits of uncontrollable laughter and 1d6 Wis damage per day."
+  }
+}

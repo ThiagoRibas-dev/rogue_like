@@ -6,6 +6,7 @@ import type { DnD35EntityDAGResult } from '../cartridge/dnd35e_dag_adapter.ts';
 import { getDnD35EntityData, setDnD35EntityData } from '../srd_registry.ts';
 import type { DnD35ConditionId, DnD35EntityData } from '../types/dnd35e.types.ts';
 import type { DnD35WeaponStrikeRider } from '../types/system/effect_system.types.ts';
+import { applyDnD35eAbilityLossToActor } from './ability_loss_helper.ts';
 import { evaluateDeclarativeWeaponStrikeRiders } from './declarative_strike_riders.ts';
 
 /**
@@ -88,7 +89,7 @@ export function applyDeclarativeWeaponStrikeRidersOnHit(params: {
     riderText += ` + ${riderEval.bonusAlignedDamage} ${dmgTag}`;
   }
 
-  if (riderEval.appliedConditions.length > 0 || riderEval.appliedAbilityDamages.length > 0) {
+  if (riderEval.appliedConditions.length > 0) {
     const curDefNow = getDnD35EntityData(runningState, defenderId);
     const nextDefConds = [...(curDefNow.conditions ?? [])];
     for (const cond of riderEval.appliedConditions) {
@@ -96,23 +97,23 @@ export function applyDeclarativeWeaponStrikeRidersOnHit(params: {
       if (!nextDefConds.includes(condId)) nextDefConds.push(condId);
       riderText += ` [${cond.conditionId.toUpperCase()}]`;
     }
-    let nextAbilities = curDefNow.abilityScores;
-    if (riderEval.appliedAbilityDamages.length > 0 && nextAbilities) {
-      const mutableAbilities = { ...nextAbilities };
-      for (const abDmg of riderEval.appliedAbilityDamages) {
-        const curScore = mutableAbilities[abDmg.ability];
-        if (curScore && curScore.base !== null) {
-          mutableAbilities[abDmg.ability] = { ...curScore, damage: curScore.damage + abDmg.amount };
-          riderText += ` [-${abDmg.amount} ${abDmg.ability.toUpperCase()}]`;
-        }
-      }
-      nextAbilities = mutableAbilities;
-    }
     runningState = setDnD35EntityData(runningState, defenderId, {
       ...curDefNow,
-      conditions: nextDefConds,
-      abilityScores: nextAbilities
+      conditions: nextDefConds
     });
+  }
+  for (const abDmg of riderEval.appliedAbilityDamages) {
+    const lossRes = applyDnD35eAbilityLossToActor(
+      runningState,
+      defenderId,
+      [{ ability: abDmg.ability, kind: 'damage', amount: abDmg.amount }],
+      { killerId: attackerId }
+    );
+    runningState = lossRes.state;
+    const appliedAmount = lossRes.applied.reduce((sum, entry) => sum + entry.amount, 0);
+    if (appliedAmount > 0) {
+      riderText += ` [-${appliedAmount} ${abDmg.ability.toUpperCase()}]`;
+    }
   }
 
   if (riderEval.clearAlternateFormStatuses) {
@@ -124,16 +125,35 @@ export function applyDeclarativeWeaponStrikeRidersOnHit(params: {
   }
 
   for (const qSave of riderEval.queuedDelayedSaves) {
-    runningState = applyStatusEffect(runningState, defenderId, qSave.id, 10, attackerId, undefined, {
-      displayName: `Delayed Save (${qSave.onFailConditionId})`,
-      polarity: 'debuff',
-      pendingSecondarySave: {
-        triggerAtRoundOffset: Math.max(1, qSave.triggerAtRound - (runningState.globalTurn ?? 1)),
-        saveType: qSave.saveType,
-        dc: qSave.saveDc,
-        conditionId: qSave.onFailConditionId
+    const delayTurns = Math.max(1, qSave.triggerAtRound - (runningState.globalTurn ?? 1));
+    runningState = applyStatusEffect(
+      runningState,
+      defenderId,
+      qSave.id,
+      Math.max(10, delayTurns + 1),
+      attackerId,
+      undefined,
+      {
+        displayName: `Delayed Save (${qSave.onFailConditionId})`,
+        polarity: 'debuff',
+        progressionState: {
+          kind: 'delayed_condition_save',
+          payloadId: qSave.id,
+          stage: 'secondary_pending',
+          stageIndex: 1,
+          turnsUntilNextCheck: delayTurns,
+          consecutiveSuccesses: 0,
+          totalSuccesses: 0,
+          maxStages: 1,
+          overrideDc: qSave.saveDc,
+          interruptsTimeSkip: true,
+          delayedCondition: {
+            saveType: qSave.saveType,
+            conditionId: qSave.onFailConditionId
+          }
+        }
       }
-    });
+    );
   }
 
   for (const qBurn of riderEval.queuedSustainedDamage) {

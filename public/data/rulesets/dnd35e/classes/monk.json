@@ -267,7 +267,10 @@
         "id": "purity_of_body",
         "name": "Purity of Body",
         "category": "ex",
-        "description": "Gain immunity to all diseases except supernatural and magical diseases."
+        "description": "Gain immunity to all diseases except supernatural and magical diseases.",
+        "grantedTags": [
+          "immunity:disease:nonmagical"
+        ]
       },
       "fast_movement_monk_2": {
         "id": "fast_movement_monk_2",
@@ -336,7 +339,10 @@
         "id": "diamond_body",
         "name": "Diamond Body",
         "category": "su",
-        "description": "Gain immunity to poisons of all kinds."
+        "description": "Gain immunity to poisons of all kinds.",
+        "grantedTags": [
+          "immunity:poison"
+        ]
       },
       "greater_flurry": {
         "id": "greater_flurry",

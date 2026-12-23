@@ -5590,6 +5590,135 @@
     "antiPatterns": [
       "Never display raw colon/underscore feat or feature slugs directly in UI views or character sheets."
     ]
+  },
+  "src/rulesets/dnd35e/combat/ability_loss_helper.ts": {
+    "domain": "D&D 3.5e: Combat & Tactical Action Resolution",
+    "tier": "tier2_cartridge",
+    "responsibility": "Canonical SPOC for applying D&D 3.5e ability damage/drain, evaluating 0-score collapse states (paralyzed/unconscious/dead), and syncing downed/vitality/Death components.",
+    "canonicalEntryPoints": [
+      "DnD35AbilityLossDelta",
+      "DnD35AbilityLossResult",
+      "applyDnD35eAbilityLossToActor"
+    ],
+    "ownershipBoundary": {
+      "includes": "Ability score loss application, minimumScore floors, collapse condition escalation, and Death/vitality sync.",
+      "excludes": "Affliction saving throws, incubation timers, or poison/disease progression (owned by src/rulesets/dnd35e/afflictions/)."
+    },
+    "antiPatterns": [
+      "Never mutate abilityScores[stat].damage or drain inline across combat/magic resolvers; route through applyDnD35eAbilityLossToActor."
+    ]
+  },
+  "src/rulesets/dnd35e/afflictions/affliction_schemas.ts": {
+    "domain": "D&D 3.5e: Ruleset Definitions & Math",
+    "tier": "tier2_cartridge",
+    "responsibility": "Canonical Zod schemas for D&D 3.5e diseases, poisons, ravages, afflictions, and positoxins stored in public/data/rulesets/dnd35e/{diseases,poisons}/*.json.",
+    "canonicalEntryPoints": [
+      "DnD35AfflictionKindSchema",
+      "DnD35AfflictionKind",
+      "DnD35AfflictionMagicClassSchema",
+      "DnD35AfflictionMagicClass",
+      "DnD35AfflictionVectorSchema",
+      "DnD35AfflictionVector",
+      "DnD35AfflictionAbilityDeltaSchema",
+      "DnD35AfflictionAbilityDelta",
+      "DnD35AfflictionStageConditionSchema",
+      "DnD35AfflictionStageCondition",
+      "DnD35AfflictionStagePayloadSchema",
+      "DnD35AfflictionStagePayload",
+      "DnD35AfflictionDefinitionSchema",
+      "DnD35AfflictionDefinition"
+    ],
+    "ownershipBoundary": {
+      "includes": "Pure Zod schema definitions and inferred TypeScript types for declarative afflictions.",
+      "excludes": "Runtime exposure, save resolution, or ECS mutation."
+    },
+    "antiPatterns": [
+      "Never duplicate affliction Zod fields or alias legacy durationRounds placeholders outside affliction_schemas.ts."
+    ]
+  },
+  "src/rulesets/dnd35e/afflictions/affliction_immunity.ts": {
+    "domain": "D&D 3.5e: Combat & Tactical Action Resolution",
+    "tier": "tier2_cartridge",
+    "responsibility": "Evaluates D&D 3.5e affliction immunity predicates including Ex/Su/Sp origin scoping, compound '+' tokens, CON nonability bypass, and suspending ward detection.",
+    "canonicalEntryPoints": [
+      "AfflictionImmunityCheckResult",
+      "matchesAfflictionImmunityToken",
+      "checkActorAfflictionImmunity"
+    ],
+    "ownershipBoundary": {
+      "includes": "Read-only immunity, targeting tag gate, and Delay Poison/Disease ward evaluation for afflictions.",
+      "excludes": "Saving throw execution or StatusEffectsComponent mutation."
+    },
+    "antiPatterns": [
+      "Never ignore Ex vs Su/Sp magicClass origin distinctions when checking Purity of Body or disease/poison immunities."
+    ]
+  },
+  "src/rulesets/dnd35e/afflictions/affliction_payload.ts": {
+    "domain": "D&D 3.5e: Combat & Tactical Action Resolution",
+    "tier": "tier2_cartridge",
+    "responsibility": "Applies affliction stage payloads (ability damage/drain, HP damage, conditions, drain escalation, threshold triggers), parses duration intervals, and stacks contextual/medical save bonuses.",
+    "canonicalEntryPoints": [
+      "resolveAfflictionTurns",
+      "resolveAfflictionIntervalTurns",
+      "resolveContextualAfflictionSaveBonus",
+      "applyAfflictionStagePayload"
+    ],
+    "ownershipBoundary": {
+      "includes": "Time-unit turn conversion, treatment save-bonus stacking, and single-stage affliction payload execution.",
+      "excludes": "Multi-stage lifecycle transitions (affliction_progression.ts) or initial contraction gates (affliction_exposure.ts)."
+    },
+    "antiPatterns": [
+      "Never bypass applyDnD35eAbilityLossToActor or resolveActorSavingThrow when applying affliction stage damage."
+    ]
+  },
+  "src/rulesets/dnd35e/afflictions/affliction_exposure.ts": {
+    "domain": "D&D 3.5e: Combat & Tactical Action Resolution",
+    "tier": "tier2_cartridge",
+    "responsibility": "Canonical SPOC for exposing actors to D&D 3.5e diseases, poisons, and ravages across natural attacks, weapon coatings, mishaps, and spells.",
+    "canonicalEntryPoints": [
+      "ExposeActorToAfflictionParams",
+      "ExposeActorToAfflictionResult",
+      "exposeActorToAffliction"
+    ],
+    "ownershipBoundary": {
+      "includes": "Immunity checks, duplicate disease deduplication, Ability Focus DC scaling, initial saves, immediate onset, and StatusProgressionState attachment.",
+      "excludes": "Periodic check ticking (affliction_progression.ts) or curative purging (affliction_cure.ts)."
+    },
+    "antiPatterns": [
+      "Never construct ad-hoc poison/disease ActiveStatusEffects inline; route exposure through exposeActorToAffliction."
+    ]
+  },
+  "src/rulesets/dnd35e/afflictions/affliction_progression.ts": {
+    "domain": "D&D 3.5e: Combat & Tactical Action Resolution",
+    "tier": "tier2_cartridge",
+    "responsibility": "Cartridge RulesetContract.resolveStatusProgressionStage SPOC driving disease automatic onset, secondary poison saves, daily recovery saves, mounting DCs, and collapse/spawn hooks.",
+    "canonicalEntryPoints": [
+      "resolveDnD35eAfflictionStage"
+    ],
+    "ownershipBoundary": {
+      "includes": "Stage state-machine transitions for incubating, secondary_pending, and repeating StatusProgressionState effects.",
+      "excludes": "Tier-1 O(stages) jump-cap advancement or suspension freezing (owned by src/systems/status/status_tick.ts)."
+    },
+    "antiPatterns": [
+      "Never roll saving throws for disease incubation onset when saveOnTrigger is false (RAW automatic onset)."
+    ]
+  },
+  "src/rulesets/dnd35e/afflictions/affliction_cure.ts": {
+    "domain": "D&D 3.5e: Combat & Tactical Action Resolution",
+    "tier": "tier2_cartridge",
+    "responsibility": "Canonical SPOC for curse-lock gating, CL/SR checks, Gripping save credits, Remove Disease / Neutralize Poison / Heal / Remove Curse purging, and RAW Heal skill Treat Poison/Disease.",
+    "canonicalEntryPoints": [
+      "tryDnD35ePurgeStatusEffect",
+      "cureOrTreatDnD35eAfflictions",
+      "applyMedicalTreatmentCheckToActor"
+    ],
+    "ownershipBoundary": {
+      "includes": "Ruleset tryPurgeStatusEffect hook, tag-based magical cure routing, and Heal skill +4 competence treatment application.",
+      "excludes": "Raw Tier-1 StatusEffectsComponent tag scanning (owned by src/systems/status/status_mutation_helpers.ts)."
+    },
+    "antiPatterns": [
+      "Never purge locked afflictions like Mummy Rot without first unlocking lock:curse via curse_unlock."
+    ]
   }
 }
 

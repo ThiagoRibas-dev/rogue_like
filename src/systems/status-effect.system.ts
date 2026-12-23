@@ -1,5 +1,7 @@
 export {
+  collectSuspendedStatusSets,
   DEFAULT_CONDITION_FLAGS,
+  isStatusEffectSuspended,
   resolveActorConditionSemantics,
   resolveConditionFlags,
   shouldSkipTurn,
@@ -8,13 +10,17 @@ export {
 } from './status/status_condition_semantics.ts';
 
 export {
+  applyTreatmentToStatusEffects,
   breakStatusEffectsOnHitBySource,
   consumeStatusEffectCharge,
   dismissStatusEffect,
+  getNextStatusProgressionJumpCap,
   hasPerTurnStatusActivity,
   neutralizePendingSecondaryStatuses,
   pruneStatusEffectsMissingRequiredStance,
-  removeStatusEffect
+  purgeStatusEffectsMatchingTag,
+  removeStatusEffect,
+  resolveStatusDefForEffect
 } from './status/status_mutation_helpers.ts';
 
 export { applyStatusEffect, resolveConsoleSecondaryStatusStage } from './status/status_apply.ts';

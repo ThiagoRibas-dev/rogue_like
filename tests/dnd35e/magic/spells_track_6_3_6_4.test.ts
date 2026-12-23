@@ -362,8 +362,10 @@ describe('Phase F.3 (Milestone 198.3) — Track 6.3 & 6.4 Spells, Mounts, Legacy
     state = executeDnD35eSpellCast(state, clericId, { x: 6, y: 5 }, { classId: 'cleric', spellId: 'delay_poison' }).state;
     state = executeDnD35eSpellCast(state, clericId, { x: 6, y: 5 }, { classId: 'cleric', spellId: 'mass_death_ward' }).state;
     const immDag = evaluateDnD35eEntityDAG(state, allyId)!;
-    expect(immDag.dndData.immunities).toContain('disease');
-    expect(immDag.dndData.immunities).toContain('poison');
+    expect(immDag.selfTags).toContain('delay_disease_active');
+    expect(immDag.selfTags).toContain('suspend_status_tag:effect:disease');
+    expect(immDag.selfTags).toContain('delay_poison_active');
+    expect(immDag.selfTags).toContain('suspend_status_tag:effect:poison');
     expect(immDag.dndData.immunities).toContain('death_effects');
     expect(immDag.dndData.immunities).toContain('energy_drain');
 

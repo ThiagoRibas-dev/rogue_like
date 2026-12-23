@@ -1,0 +1,30 @@
+{
+  "blue_whinnis": {
+    "id": "blue_whinnis",
+    "name": "Blue Whinnis",
+    "kind": "poison",
+    "magicClass": "ex",
+    "deliveryVectors": ["injury"],
+    "saveType": "fort",
+    "defaultDc": 14,
+    "incubation": { "mode": "fixed", "turns": 10, "unit": "round" },
+    "initialEffects": {
+      "abilityDeltas": [{ "ability": "con", "dice": "1", "mode": "damage" }]
+    },
+    "periodicEffects": {
+      "saveOnTrigger": true,
+      "intervalDiceOrFixed": "1 minute",
+      "intervalTurns": 10,
+      "maxStages": 2,
+      "payload": {
+        "abilityDeltas": [],
+        "conditions": [
+          { "conditionId": "unconscious", "durationDice": "1d3", "durationUnit": "hour" }
+        ]
+      }
+    },
+    "recovery": { "mode": "single_stage", "savesRequired": 1 },
+    "marketPriceGp": 120,
+    "description": "Injury poison (DC 14); 1 Con damage initial, unconsciousness for 1d3 hours secondary."
+  }
+}

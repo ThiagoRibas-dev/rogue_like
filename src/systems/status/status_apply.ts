@@ -108,11 +108,26 @@ export function applyStatusEffect(
   metadata?: ActiveStatusEffectMetadata
 ): GameState {
   const statuses = getComponent(state, entityId, ComponentType.StatusEffects);
-  const def = state.campaign.status[effectId];
-  const hasSecondaryStage = def?.secondaryTriggerAfterTurns !== undefined;
+  const resolvedBaseId = metadata?.baseStatusId ?? effectId;
+  const def = state.campaign.status[resolvedBaseId];
+  const hasSecondaryStage = metadata?.progressionState === undefined && def?.secondaryTriggerAfterTurns !== undefined;
   const resolvedSourceId = sourceEntityId ?? interaction?.originatorEntityId;
+
+  let resolvedEffectId = effectId;
+  if (metadata?.allowMultipleInstances === true && statuses) {
+    const existingIds = new Set(statuses.activeEffects.map((e) => e.effectId));
+    if (existingIds.has(resolvedEffectId)) {
+      let seq = 2;
+      while (existingIds.has(`${effectId}#${seq}`)) {
+        seq += 1;
+      }
+      resolvedEffectId = `${effectId}#${seq}`;
+    }
+  }
+
   const nextActive: ActiveStatusEffect = {
-    effectId,
+    effectId: resolvedEffectId,
+    ...(metadata?.baseStatusId !== undefined || resolvedEffectId !== effectId ? { baseStatusId: resolvedBaseId } : {}),
     duration,
     ...(resolvedSourceId !== undefined ? { sourceEntityId: resolvedSourceId } : {}),
     ...(hasSecondaryStage ? { elapsedTurns: 0, secondaryResolved: false } : {}),
@@ -149,7 +164,7 @@ export function applyStatusEffect(
     ...(metadata?.grantedBreathModes !== undefined ? { grantedBreathModes: metadata.grantedBreathModes } : {}),
     ...(metadata?.ongoingBurn !== undefined ? { ongoingBurn: metadata.ongoingBurn } : {}),
     ...(metadata?.declaredRollBonus !== undefined ? { declaredRollBonus: metadata.declaredRollBonus } : {}),
-    ...(metadata?.pendingSecondarySave !== undefined ? { pendingSecondarySave: metadata.pendingSecondarySave } : {}),
+    ...(metadata?.progressionState !== undefined ? { progressionState: metadata.progressionState } : {}),
     ...(metadata?.dismissible !== undefined ? { dismissible: metadata.dismissible } : {}),
     ...(metadata?.remainingCharges !== undefined ? { remainingCharges: metadata.remainingCharges } : {}),
     ...(metadata?.maxCharges !== undefined ? { maxCharges: metadata.maxCharges } : {}),
@@ -167,7 +182,10 @@ export function applyStatusEffect(
   let nextState = state;
 
   if (statuses) {
-    const existingIndex = statuses.activeEffects.findIndex((e) => e.effectId === effectId);
+    const existingIndex =
+      metadata?.allowMultipleInstances === true
+        ? -1
+        : statuses.activeEffects.findIndex((e) => e.effectId === resolvedEffectId);
     const nextEffects = [...statuses.activeEffects];
     let nextHistory = statuses.expiredHistory ?? [];
 
@@ -188,6 +206,7 @@ export function applyStatusEffect(
           ...(resolvedSourceId !== undefined ? { sourceEntityId: resolvedSourceId } : {}),
           ...(hasSecondaryStage ? { elapsedTurns: 0, secondaryResolved: false } : {}),
           ...(nextInteraction !== undefined ? { interaction: nextInteraction } : {}),
+          ...(metadata?.baseStatusId !== undefined ? { baseStatusId: metadata.baseStatusId } : {}),
           ...(metadata?.displayName !== undefined ? { displayName: metadata.displayName } : {}),
           ...(metadata?.summary !== undefined ? { summary: metadata.summary } : {}),
           ...(metadata?.polarity !== undefined ? { polarity: metadata.polarity } : {}),
@@ -216,6 +235,7 @@ export function applyStatusEffect(
           ...(metadata?.activeModeId !== undefined ? { activeModeId: metadata.activeModeId } : {}),
           ...(metadata?.grantedBreathModes !== undefined ? { grantedBreathModes: metadata.grantedBreathModes } : {}),
           ...(metadata?.ongoingBurn !== undefined ? { ongoingBurn: metadata.ongoingBurn } : {}),
+          ...(metadata?.progressionState !== undefined ? { progressionState: metadata.progressionState } : {}),
           ...(metadata?.dismissible !== undefined ? { dismissible: metadata.dismissible } : {}),
           ...(metadata?.remainingCharges !== undefined ? { remainingCharges: metadata.remainingCharges } : {}),
           ...(metadata?.maxCharges !== undefined ? { maxCharges: metadata.maxCharges } : {}),

@@ -23,6 +23,7 @@ import {
   projectSettlementContextTags,
   resolveActorSurfaceLayerContext
 } from '../../../systems/environment_tags.ts';
+import { collectSuspendedStatusSets, isStatusEffectSuspended } from '../../../systems/status-effect.system.ts';
 import { resolveAreaEnvironmentProfile } from '../../../systems/world_clock.system.ts';
 import {
   ComponentType,
@@ -292,6 +293,7 @@ function areStatusEffectsStructurallyEqual(
     const activeB = eb.duration > 0 || eb.isPermanent === true;
     if (
       ea.effectId !== eb.effectId ||
+      ea.baseStatusId !== eb.baseStatusId ||
       activeA !== activeB ||
       ea.sourcePath !== eb.sourcePath ||
       ea.polarity !== eb.polarity ||
@@ -659,9 +661,28 @@ function evaluateDnD35eEntityDAGInternal(
       sysContent?.conditionEffects,
       sysContent?.maneuvers
     );
-  const condAbilityPenalties = collectConditionAbilityPenalties(dndData.conditions, sysContent?.conditionEffects);
-  const condRuleOverrides = collectConditionRuleOverrides(dndData.conditions, sysContent?.conditionEffects);
-  const condStatModifiers = buildConditionStatModifiers(dndData.conditions, sysContent?.conditionEffects);
+  const statusComp = getComponent(state, entityId, ComponentType.StatusEffects) as StatusEffectsComponent | undefined;
+  const suspendedStatusSets = statusComp ? collectSuspendedStatusSets(statusComp.activeEffects) : undefined;
+  const activeUnsuspendedLinkedConditions = new Set<string>();
+  const suspendedLinkedConditions = new Set<string>();
+  for (const activeEffect of statusComp?.activeEffects ?? []) {
+    if (!activeEffect.linkedConditionId) continue;
+    const sDef = state.campaign.status[activeEffect.baseStatusId ?? activeEffect.effectId];
+    if (suspendedStatusSets && isStatusEffectSuspended(activeEffect, sDef, suspendedStatusSets)) {
+      suspendedLinkedConditions.add(activeEffect.linkedConditionId);
+    } else {
+      activeUnsuspendedLinkedConditions.add(activeEffect.linkedConditionId);
+    }
+  }
+  const effectiveConditions =
+    suspendedLinkedConditions.size > 0
+      ? (dndData.conditions ?? []).filter(
+          (c) => !suspendedLinkedConditions.has(c) || activeUnsuspendedLinkedConditions.has(c)
+        )
+      : (dndData.conditions ?? []);
+  const condAbilityPenalties = collectConditionAbilityPenalties(effectiveConditions, sysContent?.conditionEffects);
+  const condRuleOverrides = collectConditionRuleOverrides(effectiveConditions, sysContent?.conditionEffects);
+  const condStatModifiers = buildConditionStatModifiers(effectiveConditions, sysContent?.conditionEffects);
 
   const rawChassis = aggregateProgressionChassis(dndData.tracks, 0);
   const { equipAttackBonus, equipArmorBonus, equipDamageBonus } = getEquippedItemBonuses(state, entityId);
@@ -747,9 +768,11 @@ function evaluateDnD35eEntityDAGInternal(
     ...condStatModifiers
   ];
 
-  const statusComp = getComponent(state, entityId, ComponentType.StatusEffects) as StatusEffectsComponent | undefined;
   for (const activeEffect of statusComp?.activeEffects ?? []) {
-    const statusDef = state.campaign.status[activeEffect.effectId];
+    const statusDef = state.campaign.status[activeEffect.baseStatusId ?? activeEffect.effectId];
+    if (suspendedStatusSets && isStatusEffectSuspended(activeEffect, statusDef, suspendedStatusSets)) {
+      continue;
+    }
     if (!statusDef) continue;
     if (statusDef.saveModifiers) {
       for (const saveMod of statusDef.saveModifiers) {
@@ -1021,6 +1044,8 @@ function evaluateDnD35eEntityDAGInternal(
   const activeStatusIdSet = new Set<string>();
   for (const activeEffect of statusComp?.activeEffects ?? []) {
     if (activeEffect.duration <= 0 && activeEffect.isPermanent !== true) continue;
+    const statusDef = state.campaign.status[activeEffect.baseStatusId ?? activeEffect.effectId];
+    if (suspendedStatusSets && isStatusEffectSuspended(activeEffect, statusDef, suspendedStatusSets)) continue;
     activeStatusIdSet.add(activeEffect.effectId);
     const bareSpellId = activeEffect.effectId.startsWith('spell:')
       ? activeEffect.effectId.slice('spell:'.length)

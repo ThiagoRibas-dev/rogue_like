@@ -207,6 +207,45 @@
       }
     }
   },
+  "antitoxin_vial": {
+    "spriteId": "item_green_potion",
+    "id": "antitoxin_vial",
+    "name": "Antitoxin Vial",
+    "unidentifiedName": "Herbal Vial",
+    "description": "A bitter alchemical draught granting +5 Fortitude resistance against poison for 1 hour.",
+    "glyph": "!",
+    "fg": "#1abc9c",
+    "bg": "transparent",
+    "category": "consumable",
+    "weight": 1,
+    "baseValue": 50,
+    "tags": ["alchemical", "potion", "antitoxin"],
+    "consumable": {
+      "effectId": "antitoxin_dose",
+      "charges": 1
+    }
+  },
+  "drow_poison_vial": {
+    "spriteId": "item_green_potion",
+    "id": "drow_poison_vial",
+    "name": "Drow Sleep Poison",
+    "unidentifiedName": "Dark Vial",
+    "description": "Coat a blade with drow knock-out venom (DC 13 Fortitude or fall unconscious).",
+    "glyph": "!",
+    "fg": "#9b59b6",
+    "bg": "transparent",
+    "category": "tool",
+    "weight": 1,
+    "baseValue": 75,
+    "tags": ["poison", "coating"],
+    "coating": {
+      "statusId": "poison",
+      "charges": 1,
+      "duration": 10,
+      "isPoison": true,
+      "poisonId": "drow_poison"
+    }
+  },
   "rock": {
     "spriteId": "tile_large_rock_1",
     "id": "rock",

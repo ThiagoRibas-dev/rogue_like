@@ -1,0 +1,29 @@
+{
+  "mindfire": {
+    "id": "mindfire",
+    "name": "Mindfire",
+    "kind": "disease",
+    "magicClass": "ex",
+    "deliveryVectors": ["inhaled"],
+    "saveType": "fort",
+    "defaultDc": 12,
+    "incubation": {
+      "mode": "fixed",
+      "unit": "day"
+    },
+    "periodicEffects": {
+      "saveOnTrigger": false,
+      "intervalDiceOrFixed": "1 day",
+      "payload": {
+        "abilityDeltas": [
+          { "ability": "int", "dice": "1d4", "mode": "damage" }
+        ]
+      }
+    },
+    "recovery": {
+      "mode": "consecutive_saves",
+      "savesRequired": 2
+    },
+    "description": "An inhaled fever causing burning headaches and 1d4 Int damage per day."
+  }
+}

@@ -1,0 +1,333 @@
+import { resolveEntityDisplayName } from '../../../core/ecs/ecs_display.ts';
+import { addMessage, MessageLogCategory } from '../../../systems/message.system.ts';
+import { applyStatusEffect } from '../../../systems/status-effect.system.ts';
+import { getEffectiveWorldClockConfig } from '../../../systems/world_clock.system.ts';
+import { addComponent, getComponent } from '../../../core/ecs/ecs_core.ts';
+import {
+  ComponentType,
+  type DamageComponent,
+  type DamageInstance,
+  type InteractionChain
+} from '../../../types/components.types.ts';
+import type { EntityId, GameState } from '../../../types/game-state.types.ts';
+import { getTurnsPerDay, getTurnsPerHour, getTurnsPerMinute } from '../../../utils/duration.ts';
+import { computeAbilityModifier, computeEffectiveAbilityScore } from '../abilities.ts';
+import { evaluateDnD35eEntityDAG } from '../cartridge/dnd35e_dag_adapter.ts';
+import { applyDnD35eAbilityLossToActor, type DnD35AbilityLossDelta } from '../combat/ability_loss_helper.ts';
+import { applyConditionWithEscalation } from '../combat/condition_registry.ts';
+import { resolveActorSavingThrow } from '../combat/saving_throw_resolver.ts';
+import { DND35E_CREATURE_TYPE_TAG } from '../constants/protocol_keys.constants.ts';
+import { evaluateDiceExpression } from '../math/dice.ts';
+import { resolveTypedModifiers } from '../modifiers/stacking_engine.ts';
+import { getDnD35EntityData, setDnD35EntityData } from '../srd_registry.ts';
+import type { AbilityCollapseState, AbilityId, SaveType, StatModifier } from '../types/stats.types.ts';
+import type { DnD35SystemContent } from '../types/dnd35e_system.types.ts';
+import type { DnD35ConditionId } from '../types/system/base_system.types.ts';
+import type { DnD35AfflictionDefinition, DnD35AfflictionStagePayload } from './affliction_schemas.ts';
+
+/**
+ * Converts a fixed number or dice expression and time unit into deterministic global turns
+ * using the active world-clock configuration.
+ */
+export function resolveAfflictionTurns(
+  state: Readonly<GameState>,
+  exprOrCount: string | number,
+  unit: 'round' | 'minute' | 'hour' | 'day'
+): number {
+  const numericCount =
+    typeof exprOrCount === 'number' ? exprOrCount : Math.max(1, evaluateDiceExpression(exprOrCount.trim()).total);
+  const scale = getEffectiveWorldClockConfig(state as GameState);
+  switch (unit) {
+    case 'round':
+      return Math.max(1, Math.round(numericCount));
+    case 'minute':
+      return Math.max(1, Math.round(numericCount * getTurnsPerMinute(scale)));
+    case 'hour':
+      return Math.max(1, Math.round(numericCount * getTurnsPerHour(scale)));
+    case 'day':
+      return Math.max(1, Math.round(numericCount * getTurnsPerDay(scale)));
+  }
+}
+
+/**
+ * Parses human-readable interval strings such as `'1 day'`, `'1d3 days'`, `'10 rounds'`, or `'1 hour'`
+ * into global turn counts.
+ */
+export function resolveAfflictionIntervalTurns(
+  state: Readonly<GameState>,
+  intervalDiceOrFixed: string,
+  explicitTurns?: number | undefined
+): number {
+  if (explicitTurns !== undefined && explicitTurns > 0) return explicitTurns;
+  const trimmed = intervalDiceOrFixed.trim().toLowerCase();
+  const match = /^([0-9d+\-*/\s]+?)\s*(rounds?|minutes?|mins?|hours?|hrs?|days?)?$/.exec(trimmed);
+  if (!match) return resolveAfflictionTurns(state, 1, 'day');
+  const expr = match[1]!.trim();
+  const rawUnit = match[2] ?? 'day';
+  const unit: 'round' | 'minute' | 'hour' | 'day' = rawUnit.startsWith('round')
+    ? 'round'
+    : rawUnit.startsWith('min')
+      ? 'minute'
+      : rawUnit.startsWith('h')
+        ? 'hour'
+        : 'day';
+  return resolveAfflictionTurns(state, expr, unit);
+}
+
+/**
+ * Computes effective saving throw modifier including situational `effectTags` (`Antitoxin`, Dwarven `+2`,
+ * `Scavenging Gullet`) plus an optional medical `treatmentSaveBonus` (`+4 competence`) properly stacked
+ * via `resolveTypedModifiers`.
+ */
+export function resolveContextualAfflictionSaveBonus(params: {
+  readonly state: GameState;
+  readonly targetId: EntityId;
+  readonly saveType: SaveType;
+  readonly effectTags: ReadonlyArray<string>;
+  readonly treatmentBonus?:
+    { readonly value: number; readonly bonusType: string; readonly remainingUses: number } | undefined;
+}): number {
+  const dag = evaluateDnD35eEntityDAG(params.state, params.targetId, { effectTags: params.effectTags });
+  const baseSave = dag?.dagResult.saves[params.saveType] ?? 0;
+  const treat = params.treatmentBonus;
+  if (!treat || treat.remainingUses <= 0 || treat.value <= 0) {
+    return baseSave;
+  }
+  const activeSaveMods: ReadonlyArray<StatModifier> =
+    dag?.dagResult.saveBreakdowns?.[params.saveType]?.modifierBreakdown.activeModifiers ?? [];
+  const existingSum = resolveTypedModifiers(activeSaveMods, {
+    selfTags: dag?.selfTags,
+    effectTags: params.effectTags
+  });
+  const treatMod: StatModifier = {
+    sourceId: 'affliction_treatment',
+    targetStat: params.saveType,
+    value: treat.value,
+    bonusType: treat.bonusType as StatModifier['bonusType'],
+    origin: 'mundane'
+  };
+  const combinedSum = resolveTypedModifiers([...activeSaveMods, treatMod], {
+    selfTags: dag?.selfTags,
+    effectTags: params.effectTags
+  });
+  return baseSave + Math.max(0, combinedSum - existingSum);
+}
+
+/**
+ * Applies a D&D 3.5e affliction stage payload (`abilityDeltas`, HP damage, conditions,
+ * `drainEscalationSave`, and `thresholdCheck` such as Blinding Sickness) using the canonical
+ * `applyDnD35eAbilityLossToActor` SPOC.
+ */
+export function applyAfflictionStagePayload(params: {
+  readonly state: GameState;
+  readonly targetId: EntityId;
+  readonly sourceEntityId?: EntityId | undefined;
+  readonly affliction: DnD35AfflictionDefinition;
+  readonly payload: DnD35AfflictionStagePayload;
+  readonly effectiveDc: number;
+  readonly sysContent?: DnD35SystemContent | null | undefined;
+  readonly interaction?: InteractionChain | undefined;
+}): {
+  readonly state: GameState;
+  readonly collapseState: AbilityCollapseState;
+  readonly summaryParts: ReadonlyArray<string>;
+} {
+  let runningState = params.state;
+  const { affliction, payload } = params;
+  const targetName = resolveEntityDisplayName(runningState, params.targetId, 'Creature');
+  const summaryParts: string[] = [];
+
+  let chaBonus = 0;
+  let evilTierBonus = 0;
+  if (affliction.targetingAndBypass.addSourceCharismaToDamage && params.sourceEntityId !== undefined) {
+    const srcDnd = getDnD35EntityData(runningState, params.sourceEntityId);
+    if (srcDnd.abilityScores.cha.base !== null) {
+      chaBonus = Math.max(0, computeAbilityModifier(computeEffectiveAbilityScore(srcDnd.abilityScores.cha)));
+    }
+  }
+  if (affliction.targetingAndBypass.extraEvilTierBonusDamage > 0) {
+    const dag = evaluateDnD35eEntityDAG(runningState, params.targetId);
+    const selfTags = dag?.selfTags ?? [];
+    const isHigherEvil =
+      selfTags.includes(DND35E_CREATURE_TYPE_TAG.Outsider) || selfTags.includes(DND35E_CREATURE_TYPE_TAG.Undead);
+    evilTierBonus = isHigherEvil
+      ? affliction.targetingAndBypass.extraEvilTierBonusDamage * 2
+      : affliction.targetingAndBypass.extraEvilTierBonusDamage;
+  }
+
+  const rolledDeltas: Array<{
+    readonly ability: AbilityId;
+    readonly kind: 'damage' | 'drain';
+    readonly amount: number;
+  }> = [];
+  for (let i = 0; i < payload.abilityDeltas.length; i++) {
+    const term = payload.abilityDeltas[i]!;
+    const baseAmt = Math.max(1, evaluateDiceExpression(term.dice).total);
+    const extraFlat = i === 0 ? chaBonus + evilTierBonus : 0;
+    rolledDeltas.push({
+      ability: term.ability,
+      kind: term.mode,
+      amount: baseAmt + extraFlat
+    });
+  }
+
+  let drainEscalationTriggered = false;
+  if (payload.drainEscalationSave && rolledDeltas.some((d) => d.kind === 'damage' && d.amount > 0)) {
+    const escDc = params.effectiveDc + payload.drainEscalationSave.dcOffset;
+    const escSaveBonus = resolveContextualAfflictionSaveBonus({
+      state: runningState,
+      targetId: params.targetId,
+      saveType: payload.drainEscalationSave.saveType,
+      effectTags: [`effect:${affliction.kind}`, `origin:${affliction.magicClass}`]
+    });
+    const escRes = resolveActorSavingThrow({
+      state: runningState,
+      entityId: params.targetId,
+      saveType: payload.drainEscalationSave.saveType,
+      saveModifier: escSaveBonus,
+      dc: escDc,
+      saveEffect: 'negates',
+      effectId: `affliction:${affliction.id}:drain_escalation`,
+      effectTags: [`effect:${affliction.kind}`, `origin:${affliction.magicClass}`],
+      conditionalEffectModsAlreadyApplied: true
+    });
+    runningState = escRes.state;
+    if (!escRes.success) {
+      drainEscalationTriggered = true;
+    }
+  }
+
+  const finalDeltas: DnD35AbilityLossDelta[] = [];
+  for (const r of rolledDeltas) {
+    if (drainEscalationTriggered && r.kind === 'damage' && r.amount >= 1) {
+      if (r.amount > 1) {
+        finalDeltas.push({ ability: r.ability, kind: 'damage', amount: r.amount - 1 });
+      }
+      finalDeltas.push({ ability: r.ability, kind: 'drain', amount: 1 });
+      drainEscalationTriggered = false;
+      summaryParts.push(
+        r.amount > 1
+          ? `${r.amount - 1} ${r.ability.toUpperCase()} dmg + 1 ${r.ability.toUpperCase()} drain`
+          : `1 ${r.ability.toUpperCase()} drain`
+      );
+    } else {
+      finalDeltas.push({ ability: r.ability, kind: r.kind, amount: r.amount });
+      summaryParts.push(`${r.amount} ${r.ability.toUpperCase()} ${r.kind}`);
+    }
+  }
+
+  const lossRes = applyDnD35eAbilityLossToActor(runningState, params.targetId, finalDeltas, {
+    ...(params.sourceEntityId !== undefined ? { killerId: params.sourceEntityId } : {}),
+    ...(params.sysContent?.conditionEffects !== undefined
+      ? { conditionEffects: params.sysContent.conditionEffects }
+      : {})
+  });
+  runningState = lossRes.state;
+
+  if (payload.hpDamageDice) {
+    const hpDmg = Math.max(1, evaluateDiceExpression(payload.hpDamageDice).total);
+    const existingDmg = getComponent(runningState, params.targetId, ComponentType.Damage) as
+      DamageComponent | undefined;
+    const dmgInst: DamageInstance = {
+      amount: hpDmg,
+      sourceEntityId: params.sourceEntityId,
+      tags: ['affliction', affliction.kind, payload.hpDamageType ?? 'untyped'],
+      ...(params.interaction !== undefined ? { interaction: params.interaction } : {})
+    };
+    runningState = addComponent(runningState, params.targetId, {
+      type: ComponentType.Damage,
+      instances: existingDmg ? [...existingDmg.instances, dmgInst] : [dmgInst]
+    });
+    summaryParts.push(`${hpDmg} ${payload.hpDamageType ?? 'damage'}`);
+  }
+
+  for (const cond of payload.conditions) {
+    if (cond.onlyOnCollapse === true && lossRes.collapseState === 'normal') continue;
+    const curDnd = getDnD35EntityData(runningState, params.targetId);
+    const condId = cond.conditionId as DnD35ConditionId;
+    const updatedConds = applyConditionWithEscalation(curDnd.conditions, condId, params.sysContent?.conditionEffects);
+    runningState = setDnD35EntityData(runningState, params.targetId, {
+      ...curDnd,
+      conditions: updatedConds
+    });
+    const durTurns = cond.durationDice
+      ? resolveAfflictionTurns(runningState, cond.durationDice, cond.durationUnit)
+      : undefined;
+    runningState = applyStatusEffect(
+      runningState,
+      params.targetId,
+      `affliction_cond:${affliction.id}:${condId}`,
+      durTurns ?? 1,
+      params.sourceEntityId,
+      params.interaction,
+      {
+        displayName: `${condId.replace(/_/g, ' ')} (${affliction.name})`,
+        linkedConditionId: condId,
+        polarity: 'debuff',
+        ...(durTurns === undefined ? { isPermanent: true } : {}),
+        replaceExisting: true
+      }
+    );
+    summaryParts.push(condId);
+  }
+
+  if (payload.thresholdCheck) {
+    const tc = payload.thresholdCheck;
+    const matchingRoll = rolledDeltas.find((r) => r.ability === tc.triggerAbility);
+    if (matchingRoll && matchingRoll.amount >= tc.minSingleRollDamage) {
+      const thSaveBonus = resolveContextualAfflictionSaveBonus({
+        state: runningState,
+        targetId: params.targetId,
+        saveType: tc.saveType,
+        effectTags: [`effect:${affliction.kind}`, `origin:${affliction.magicClass}`]
+      });
+      const thRes = resolveActorSavingThrow({
+        state: runningState,
+        entityId: params.targetId,
+        saveType: tc.saveType,
+        saveModifier: thSaveBonus,
+        dc: params.effectiveDc,
+        saveEffect: 'negates',
+        effectId: `affliction:${affliction.id}:threshold`,
+        effectTags: [`effect:${affliction.kind}`, `origin:${affliction.magicClass}`],
+        conditionalEffectModsAlreadyApplied: true
+      });
+      runningState = thRes.state;
+      if (!thRes.success) {
+        const curDnd = getDnD35EntityData(runningState, params.targetId);
+        const failCond = tc.onFailConditionId as DnD35ConditionId;
+        runningState = setDnD35EntityData(runningState, params.targetId, {
+          ...curDnd,
+          conditions: applyConditionWithEscalation(curDnd.conditions, failCond, params.sysContent?.conditionEffects)
+        });
+        runningState = applyStatusEffect(
+          runningState,
+          params.targetId,
+          `affliction_cond:${affliction.id}:${failCond}`,
+          1,
+          params.sourceEntityId,
+          params.interaction,
+          {
+            displayName: `${failCond.replace(/_/g, ' ')} (${affliction.name})`,
+            linkedConditionId: failCond,
+            polarity: 'debuff',
+            isPermanent: tc.permanent,
+            replaceExisting: true
+          }
+        );
+        runningState = addMessage(
+          runningState,
+          `${targetName} suffers permanent ${failCond.replace(/_/g, ' ')} from ${affliction.name}!`,
+          MessageLogCategory.CombatHit
+        );
+        summaryParts.push(`permanent ${failCond}`);
+      }
+    }
+  }
+
+  return {
+    state: runningState,
+    collapseState: lossRes.collapseState,
+    summaryParts
+  };
+}

@@ -1,0 +1,27 @@
+{
+  "insanity_mist": {
+    "id": "insanity_mist",
+    "name": "Insanity Mist",
+    "kind": "poison",
+    "magicClass": "ex",
+    "deliveryVectors": ["inhaled"],
+    "saveType": "fort",
+    "defaultDc": 15,
+    "incubation": { "mode": "fixed", "turns": 10, "unit": "round" },
+    "initialEffects": {
+      "abilityDeltas": [{ "ability": "wis", "dice": "1d4", "mode": "damage" }]
+    },
+    "periodicEffects": {
+      "saveOnTrigger": true,
+      "intervalDiceOrFixed": "1 minute",
+      "intervalTurns": 10,
+      "maxStages": 2,
+      "payload": {
+        "abilityDeltas": [{ "ability": "wis", "dice": "2d6", "mode": "damage" }]
+      }
+    },
+    "recovery": { "mode": "single_stage", "savesRequired": 1 },
+    "marketPriceGp": 1500,
+    "description": "Inhaled poison (DC 15); 1d4 Wis damage initial, 2d6 Wis damage secondary."
+  }
+}

@@ -61,6 +61,19 @@ export function validateDnD35eSystemContentIntegrity(
         });
       }
     }
+    const ravageAffId = featDef.ravageEffect?.afflictionId;
+    if (
+      ravageAffId !== undefined &&
+      (Object.keys(sys.diseases ?? {}).length > 0 || Object.keys(sys.poisons ?? {}).length > 0) &&
+      !sys.diseases?.[ravageAffId] &&
+      !sys.poisons?.[ravageAffId]
+    ) {
+      errors.push({
+        path: `systemContent.feats.${featKey}.ravageEffect.afflictionId`,
+        message: `Feat "${featKey}" ravageEffect references unknown affliction "${ravageAffId}".`,
+        severity: 'error'
+      });
+    }
     validateFeatExpansionsAndSkillOverrides(featKey, featDef, aliasClassIds, sys, errors);
   }
 
@@ -145,6 +158,14 @@ export function validateDnD35eSystemContentIntegrity(
           severity: 'error'
         });
       }
+    }
+    const coatingPoisonId = itemDef.coating?.poisonId;
+    if (coatingPoisonId !== undefined && Object.keys(sys.poisons ?? {}).length > 0 && !sys.poisons?.[coatingPoisonId]) {
+      errors.push({
+        path: `systemContent.items.${itemKey}.coating.poisonId`,
+        message: `Item "${itemKey}" references unknown poison "${coatingPoisonId}".`,
+        severity: 'error'
+      });
     }
   }
 
@@ -232,6 +253,16 @@ export function validateDnD35eSystemContentIntegrity(
           errors.push({
             path: `systemContent.spells.${spellKey}.effectUnits.${unit.unitId}.reincarnateTableId`,
             message: `Spell "${spellKey}" resurrection unit "${unit.unitId}" references unknown reincarnateTable "${unit.reincarnateTableId}".`,
+            severity: 'error'
+          });
+        }
+      } else if (unit.type === 'condition' && unit.afflictionId !== undefined) {
+        const hasDiseases = Object.keys(sys.diseases ?? {}).length > 0;
+        const hasPoisons = Object.keys(sys.poisons ?? {}).length > 0;
+        if ((hasDiseases || hasPoisons) && !sys.diseases?.[unit.afflictionId] && !sys.poisons?.[unit.afflictionId]) {
+          errors.push({
+            path: `systemContent.spells.${spellKey}.effectUnits.${unit.unitId}.afflictionId`,
+            message: `Spell "${spellKey}" condition unit "${unit.unitId}" references unknown affliction "${unit.afflictionId}".`,
             severity: 'error'
           });
         }
@@ -477,6 +508,39 @@ export function validateDnD35eSystemContentIntegrity(
           }
         }
       }
+    }
+    const hasAfflictions = Object.keys(sys.poisons ?? {}).length > 0 || Object.keys(sys.diseases ?? {}).length > 0;
+    if (hasAfflictions) {
+      const raceRiders = raceDef.naturalWeapons.flatMap((nw) => nw.riders ?? []);
+      for (const rider of raceRiders) {
+        const refId = rider.afflictionId ?? rider.poisonId ?? rider.diseaseId;
+        if (refId !== undefined && !sys.poisons?.[refId] && !sys.diseases?.[refId]) {
+          errors.push({
+            path: `systemContent.races.${raceKey}.naturalWeapons.riders.${rider.riderId}`,
+            message: `Race "${raceKey}" rider "${rider.riderId}" references unknown affliction "${refId}".`,
+            severity: 'error'
+          });
+        }
+      }
+    }
+  }
+
+  for (const [diseaseKey, diseaseDef] of Object.entries(sys.diseases ?? {})) {
+    if (diseaseDef.id !== diseaseKey) {
+      errors.push({
+        path: `systemContent.diseases.${diseaseKey}.id`,
+        message: `Disease key "${diseaseKey}" does not match inner id "${diseaseDef.id}".`,
+        severity: 'error'
+      });
+    }
+  }
+  for (const [poisonKey, poisonDef] of Object.entries(sys.poisons ?? {})) {
+    if (poisonDef.id !== poisonKey) {
+      errors.push({
+        path: `systemContent.poisons.${poisonKey}.id`,
+        message: `Poison key "${poisonKey}" does not match inner id "${poisonDef.id}".`,
+        severity: 'error'
+      });
     }
   }
 

@@ -20,10 +20,11 @@ import { executeStealArcanaOnHit } from '../combat/steal_arcana.ts';
 import { resolveActorStealArcanaCapabilities } from '../combat/steal_arcana_state.ts';
 import { parseParameterizedFeatId } from '../effect_bundle.ts';
 import { evaluateDiceExpression } from '../math/dice.ts';
-import { getDnD35ItemsRegistry, setDnD35EntityData } from '../srd_registry.ts';
-import type { AbilityScoresRecord, DnD35EntityData } from '../types/dnd35e.types.ts';
+import { getDnD35ItemsRegistry } from '../srd_registry.ts';
+import type { DnD35EntityData } from '../types/dnd35e.types.ts';
 import { getDnD35SystemContent, type DnD35SystemContent } from '../types/dnd35e_system.types.ts';
 import type { DnD35SneakAttackRider, DnD35WeaponStrikeRider } from '../types/system/effect_system.types.ts';
+import { applyDnD35eAbilityLossToActor } from './ability_loss_helper.ts';
 import type { AttackResolutionResult } from './attack_roll.ts';
 import type { DnD35ResolvedStrikeProfile } from './attack_routine.ts';
 import {
@@ -374,7 +375,6 @@ export function applyOnHitDamageAndDeclarativeRiders(params: {
   }
 
   if (zeroSacrificeRiders.length > 0 && (isFlanking || isTargetDeniedDex) && sneakDiceCount > 0) {
-    let nextDefScores: AbilityScoresRecord | undefined;
     let riderLabel = '';
     for (const saRider of zeroSacrificeRiders) {
       const qualified =
@@ -384,24 +384,20 @@ export function applyOnHitDamageAndDeclarativeRiders(params: {
           attackerSelfTags.includes(saRider.appliesToSneakImmuneWithTag));
       if (!qualified) continue;
       if (saRider.abilityDamageStat && saRider.abilityDamageAmount && saRider.abilityDamageAmount > 0) {
-        const curScores = nextDefScores ?? defenderData.abilityScores;
-        const stat = curScores[saRider.abilityDamageStat];
-        if (stat.base !== null) {
-          nextDefScores = {
-            ...curScores,
-            [saRider.abilityDamageStat]: { ...stat, damage: stat.damage + saRider.abilityDamageAmount }
-          };
-          riderLabel += ` [${saRider.name}: ${saRider.abilityDamageAmount} ${saRider.abilityDamageStat.toUpperCase()} dmg]`;
+        const lossRes = applyDnD35eAbilityLossToActor(
+          runningState,
+          defenderId,
+          [{ ability: saRider.abilityDamageStat, kind: 'damage', amount: saRider.abilityDamageAmount }],
+          { killerId: attackerId }
+        );
+        runningState = lossRes.state;
+        const appliedAmount = lossRes.applied.reduce((sum, entry) => sum + entry.amount, 0);
+        if (appliedAmount > 0) {
+          riderLabel += ` [${saRider.name}: ${appliedAmount} ${saRider.abilityDamageStat.toUpperCase()} dmg]`;
         }
       }
     }
-    if (nextDefScores) {
-      runningState = setDnD35EntityData(runningState, defenderId, {
-        ...defenderData,
-        abilityScores: nextDefScores
-      });
-      riderText += riderLabel;
-    }
+    riderText += riderLabel;
   }
 
   if (attackerData.manifestedWeapon && (strike.baseWeaponId === 'mind_blade' || strike.weaponId === 'mind_blade')) {

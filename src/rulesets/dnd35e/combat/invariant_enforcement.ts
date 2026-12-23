@@ -19,7 +19,6 @@ import { classifyDeityFavorTier } from '../../../systems/religion.system.ts';
 import { applyStatusEffect } from '../../../systems/status-effect.system.ts';
 import {
   ComponentType,
-  type ActiveStatusEffect,
   type ControllerLinkComponent,
   type EquipmentComponent,
   type FighterComponent,
@@ -35,11 +34,11 @@ import {
 import type { EntityId, GameState } from '../../../types/game-state.types.ts';
 import { isHostile } from '../../../utils/faction.ts';
 import { computeAbilityModifier, computeEffectiveAbilityScore } from '../abilities.ts';
+import { exposeActorToAffliction } from '../afflictions/affliction_exposure.ts';
 import { evaluateDnD35eEntityDAG } from '../cartridge/dnd35e_dag_adapter.ts';
 import { syncActorCompanionsAndFamiliars } from '../companions.ts';
-import { DND35E_CREATURE_TYPE_TAG, DND35E_TRAIT_TAG } from '../constants/protocol_keys.constants.ts';
+import { DND35E_TRAIT_TAG } from '../constants/protocol_keys.constants.ts';
 import { parseParameterizedFeatId } from '../effect_bundle.ts';
-import { evaluateDiceExpression } from '../math/dice.ts';
 import { collectActiveClassFeaturesAndPools } from '../progression/ledger_features_spells.ts';
 import { syncActorResourcePoolsComponent } from '../progression/ledger_resource_pools.ts';
 import { projectDnD35ActorSemanticTags } from '../semantic_tags.ts';
@@ -1113,69 +1112,20 @@ export function resolveMeleeHitExaltedAndAuraTriggers(params: {
     if (ravage.delivery === 'unarmed_or_natural_hit' && !isUnarmedOrNatural) continue;
     if (!ravage.requiredTargetTagsAny.some((tag) => defenderSelfTags.includes(tag))) continue;
 
-    const latestDefenderDnd = getDnD35EntityData(nextState, params.defenderId);
-    const isImmune =
-      (!ravage.bypassPoisonImmunity && latestDefenderDnd.immunities.includes('poison')) ||
-      latestDefenderDnd.abilityScores.con.base === null ||
-      latestDefenderDnd.abilityScores[ravage.abilityDamageStat]?.base === null;
-    if (isImmune) continue;
-
-    const defSaveMod = resolveTargetSaveModifier(nextState, params.defenderId, ravage.saveType, latestDefenderDnd);
-    const saveRes = resolveActorSavingThrow({
-      state: nextState,
-      entityId: params.defenderId,
-      saveType: ravage.saveType,
-      saveModifier: defSaveMod,
-      dc: ravage.dc,
-      saveEffect: 'negates',
-      effectId: `feat:${featDef.id}/ravage`,
-      effectTags: ['ravage', 'exalted', 'good'],
-      sourceEntityId: params.attackerId,
-      ...(params.forcedSaveRoll !== undefined ? { forcedNaturalRoll: params.forcedSaveRoll } : {})
-    });
-    nextState = saveRes.state;
-    const defenderName = resolveEntityDisplayName(nextState, params.defenderId, `Creature #${params.defenderId}`);
-
-    if (!saveRes.success) {
-      const chaBonus = ravage.addSourceCharismaBonus
-        ? Math.max(0, computeAbilityModifier(computeEffectiveAbilityScore(attackerDnd.abilityScores.cha)))
-        : 0;
-      const evilTierBonus =
-        defenderSelfTags.includes(DND35E_CREATURE_TYPE_TAG.Outsider) ||
-        defenderSelfTags.includes(DND35E_CREATURE_TYPE_TAG.Undead)
-          ? ravage.extraEvilTierBonusDamage * 2
-          : ravage.extraEvilTierBonusDamage;
-      const initialRoll = Math.max(1, evaluateDiceExpression(ravage.initialDice).total);
-      const totalAbilityDmg = initialRoll + chaBonus + evilTierBonus;
-      const curAb = latestDefenderDnd.abilityScores[ravage.abilityDamageStat];
-      if (curAb && curAb.base !== null) {
-        nextState = setDnD35EntityData(nextState, params.defenderId, {
-          ...latestDefenderDnd,
-          abilityScores: {
-            ...latestDefenderDnd.abilityScores,
-            [ravage.abilityDamageStat]: { ...curAb, damage: curAb.damage + totalAbilityDmg }
-          }
-        });
-      }
-      nextState = applyStatusEffect(
-        nextState,
-        params.defenderId,
-        ravage.conditionId,
-        ravage.secondaryDelayRounds,
-        params.attackerId,
-        undefined,
-        {
-          displayName: featDef.name,
-          sourcePath: `feat:${featDef.id}/ravage`,
-          casterLevel: chaBonus,
-          polarity: 'debuff'
-        }
-      );
-      nextState = addMessage(
-        nextState,
-        `${defenderName} fails save vs ${featDef.name} (DC ${ravage.dc}), taking ${totalAbilityDmg} ${ravage.abilityDamageStat.toUpperCase()} damage!`,
-        MessageLogCategory.CombatHit
-      );
+    const ravageAfflictionId =
+      ravage.afflictionId ??
+      Object.values(sysContent.poisons ?? {}).find((p) => p.kind === 'ravage')?.id ??
+      Object.values(sysContent.diseases ?? {}).find((d) => d.kind === 'ravage')?.id;
+    if (ravageAfflictionId !== undefined) {
+      nextState = exposeActorToAffliction({
+        state: nextState,
+        targetId: params.defenderId,
+        afflictionId: ravageAfflictionId,
+        sourceEntityId: params.attackerId,
+        dcOverride: ravage.dc,
+        sourcePath: `feat:${featDef.id}/ravage`,
+        ...(params.forcedSaveRoll !== undefined ? { forcedSaveRoll: params.forcedSaveRoll } : {})
+      }).state;
     }
   }
 
@@ -1373,99 +1323,6 @@ function evaluateSourceAuraPairAgainstTarget(
   }
 
   return nextState;
-}
-
-/**
- * Resolves the secondary ability-damage saving throw when a declarative Exalted Ravage status
- * (e.g., *Touch of Golden Ice* after `secondaryDelayRounds`) expires on `entityId`.
- */
-export function resolveExpiredRavageSecondarySave(
-  state: GameState,
-  entityId: EntityId,
-  expiredEffect: ActiveStatusEffect,
-  options?: { readonly forcedSaveRoll?: number | undefined }
-): GameState {
-  const match = /^feat:([^/]+)\/ravage$/.exec(expiredEffect.sourcePath ?? '');
-  if (!match) return state;
-  const featId = match[1]!;
-  const sysContent = getDnD35SystemContent(state.campaign);
-  const featDef = sysContent?.feats?.[featId];
-  const ravage = featDef?.ravageEffect;
-  if (!featDef || !ravage || !ravage.secondaryDice) return state;
-
-  const fighter = getComponent(state, entityId, ComponentType.Fighter) as FighterComponent | undefined;
-  if (!fighter || fighter.hp <= 0) return state;
-
-  const targetDnd = getDnD35EntityData(state, entityId);
-  const targetDag = evaluateDnD35eEntityDAG(state, entityId);
-  const effectiveImmunities = targetDag?.dndData.immunities ?? targetDnd.immunities;
-  const isImmune =
-    (!ravage.bypassPoisonImmunity && effectiveImmunities.includes('poison')) ||
-    targetDnd.abilityScores.con.base === null ||
-    targetDnd.abilityScores[ravage.abilityDamageStat]?.base === null;
-  if (isImmune) return state;
-
-  const saveMod = resolveTargetSaveModifier(state, entityId, ravage.saveType, targetDnd);
-  const saveRes = resolveActorSavingThrow({
-    state,
-    entityId,
-    saveType: ravage.saveType,
-    saveModifier: saveMod,
-    dc: ravage.dc,
-    saveEffect: 'negates',
-    effectId: `feat:${featDef.id}/ravage_secondary`,
-    effectTags: ['ravage', 'exalted', 'good'],
-    ...(expiredEffect.sourceEntityId !== undefined ? { sourceEntityId: expiredEffect.sourceEntityId } : {}),
-    ...(options?.forcedSaveRoll !== undefined ? { forcedNaturalRoll: options.forcedSaveRoll } : {})
-  });
-  let nextState = saveRes.state;
-  const targetName = resolveEntityDisplayName(nextState, entityId, `Creature #${entityId}`);
-  if (saveRes.success) {
-    return addMessage(
-      nextState,
-      `${targetName} resists secondary ${featDef.name} ravage (DC ${ravage.dc}).`,
-      MessageLogCategory.CombatMiss
-    );
-  }
-
-  let chaBonus = expiredEffect.casterLevel ?? 0;
-  if (ravage.addSourceCharismaBonus && expiredEffect.sourceEntityId !== undefined) {
-    const srcDnd = getDnD35EntityData(nextState, expiredEffect.sourceEntityId);
-    if (srcDnd.abilityScores.cha.base !== null) {
-      chaBonus = Math.max(0, computeAbilityModifier(computeEffectiveAbilityScore(srcDnd.abilityScores.cha)));
-    }
-  }
-  const targetSelfTags = projectDnD35ActorSemanticTags(
-    targetDnd,
-    [],
-    undefined,
-    sysContent.classes,
-    sysContent.skills,
-    sysContent.domains,
-    sysContent.feats
-  );
-  const evilTierBonus =
-    targetSelfTags.includes('type:outsider') || targetSelfTags.includes('type:undead')
-      ? ravage.extraEvilTierBonusDamage * 2
-      : ravage.extraEvilTierBonusDamage;
-  const secondaryRoll = Math.max(1, evaluateDiceExpression(ravage.secondaryDice).total);
-  const totalAbilityDmg = secondaryRoll + chaBonus + evilTierBonus;
-  const latestTgt = getDnD35EntityData(nextState, entityId);
-  const curAb = latestTgt.abilityScores[ravage.abilityDamageStat];
-  if (curAb && curAb.base !== null) {
-    nextState = setDnD35EntityData(nextState, entityId, {
-      ...latestTgt,
-      abilityScores: {
-        ...latestTgt.abilityScores,
-        [ravage.abilityDamageStat]: { ...curAb, damage: curAb.damage + totalAbilityDmg }
-      }
-    });
-  }
-  return addMessage(
-    nextState,
-    `[Ravage Secondary] ${targetName} fails secondary save vs ${featDef.name} (DC ${ravage.dc}), taking ${totalAbilityDmg} ${ravage.abilityDamageStat.toUpperCase()} damage!`,
-    MessageLogCategory.CombatHit
-  );
 }
 
 /**

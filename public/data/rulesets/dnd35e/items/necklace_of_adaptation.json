@@ -34,8 +34,10 @@
         "trait:water_breathing"
       ],
       "immunities": [
+        "effect:poison+vector:inhaled",
         "gas",
-        "inhaled_poison"
+        "suffocation",
+        "drowning"
       ]
     },
     "spriteId": "dcss_item_amulet_artefact_urand_air_new"

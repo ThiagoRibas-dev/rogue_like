@@ -10,6 +10,7 @@ import {
   type ItemComponent
 } from '../../../types/components.types.ts';
 import type { EntityId, GameState } from '../../../types/game-state.types.ts';
+import { exposeActorToAffliction } from '../afflictions/affliction_exposure.ts';
 import { evaluateDnD35eEntityDAG } from '../cartridge/dnd35e_dag_adapter.ts';
 import {
   DND35E_CREATURE_TYPE_TAG,
@@ -18,6 +19,7 @@ import {
   DND35E_TRAIT_TAG
 } from '../constants/protocol_keys.constants.ts';
 import { rollD20 } from '../math/dice.ts';
+import { getDnD35SystemContent } from '../types/dnd35e_system.types.ts';
 import {
   consumeOneChargeOrDestroyActorItem,
   isTargetCoatableWeaponOrAmmo,
@@ -141,12 +143,28 @@ export function resolveDipWeaponCoating(params: {
       const mishapRoll = rollD20('ability_check', 0, params.forcedMishapD20);
       if (mishapRoll.naturalRoll === POISON_APPLICATION_MISHAP_NATURAL_ROLL) {
         nextState = consumeOneChargeOrDestroyActorItem(nextState, actorId, coatingSourceEntityId);
-        nextState = applyStatusEffect(nextState, actorId, 'poison', 10, actorId, dipInteraction);
         nextState = addMessage(
           nextState,
-          `${actorName} fumbles while applying ${sourceName} (Natural 1 without Poison Use) and accidentally poisons themselves!`,
+          `${actorName} fumbles while applying ${sourceName} (Natural 1 without Poison Use) and risks poisoning themselves!`,
           MessageLogCategory.CombatHit
         );
+        const poisons = getDnD35SystemContent(nextState.campaign)?.poisons;
+        const resolvedPoisonId =
+          declarativeCoating?.poisonId ??
+          Object.values(poisons ?? {}).find((p) => p.kind === 'poison' && p.deliveryVectors.includes('injury'))?.id;
+        if (resolvedPoisonId !== undefined) {
+          nextState = exposeActorToAffliction({
+            state: nextState,
+            targetId: actorId,
+            afflictionId: resolvedPoisonId,
+            sourceEntityId: actorId,
+            ...(declarativeCoating?.dcOverride !== undefined ? { dcOverride: declarativeCoating.dcOverride } : {}),
+            interaction: dipInteraction,
+            sourcePath: `item:${sourceItem.itemId}:mishap`
+          }).state;
+        } else if (nextState.campaign.status['poison']) {
+          nextState = applyStatusEffect(nextState, actorId, 'poison', 3, actorId, dipInteraction);
+        }
         return {
           state: nextState,
           success: false,
@@ -163,6 +181,11 @@ export function resolveDipWeaponCoating(params: {
         charges: declarativeCoating.charges,
         duration: declarativeCoating.duration,
         coatingItemId: sourceItem.itemId,
+        ...(declarativeCoating.poisonId !== undefined ? { poisonId: declarativeCoating.poisonId } : {}),
+        ...(declarativeCoating.dcOverride !== undefined ? { dcOverride: declarativeCoating.dcOverride } : {}),
+        ...(declarativeCoating.qualities !== undefined && declarativeCoating.qualities.length > 0
+          ? { qualities: declarativeCoating.qualities }
+          : {}),
         ...(declarativeCoating.bonusDamageDice !== undefined
           ? { bonusDamageDice: declarativeCoating.bonusDamageDice }
           : {}),

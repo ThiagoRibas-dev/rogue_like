@@ -291,7 +291,8 @@ export function executeCombatStrikeExchange(params: StrikeExchangeParams): Strik
     defenderSelfTags,
     hitChain,
     sysContent,
-    strikeOverlay: params.strikeOverlay
+    strikeOverlay: params.strikeOverlay,
+    ...(params.forcedRiderSaveRoll !== undefined ? { forcedRiderSaveRoll: params.forcedRiderSaveRoll } : {})
   });
   runningState = fxRes.state;
 

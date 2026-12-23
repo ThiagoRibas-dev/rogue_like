@@ -1,6 +1,7 @@
 import { addComponent, getComponent, removeComponent } from '../../../core/ecs/ecs_core.ts';
 import { resolveEntityDisplayName } from '../../../core/ecs/ecs_display.ts';
 import { addMessage, MessageLogCategory } from '../../../systems/message.system.ts';
+import { getEffectiveWorldClockConfig } from '../../../systems/world_clock.system.ts';
 import {
   ComponentType,
   type ActiveStatusEffect,
@@ -16,8 +17,8 @@ import {
 } from '../../../types/components.types.ts';
 import type { EntityId, GameState } from '../../../types/game-state.types.ts';
 import type { ActiveEffectDisplayDTO } from '../../../types/ruleset.types.ts';
+import { formatTurnDurationCompact } from '../../../utils/duration.ts';
 import { DND35E_MANEUVER_KEY } from '../constants/protocol_keys.constants.ts';
-import { resolveExpiredRavageSecondarySave } from '../combat/invariant_enforcement.ts';
 import { evaluateLethalDamageInterception } from '../combat/lethal_interception.ts';
 import { summarizeConditionEffects } from '../combat/maneuvers_conditions.ts';
 import { evaluateActiveSpellAuraContributions } from '../magic/spell_aura_resolver.ts';
@@ -149,10 +150,6 @@ export function onDnD35eStatusEffectExpired(
       });
       nextState = syncDnD35eActorSpatialFootprint(nextState, entityId);
     }
-
-    if (expiredEffect.sourcePath?.endsWith('/ravage')) {
-      nextState = resolveExpiredRavageSecondarySave(nextState, entityId, expiredEffect);
-    }
   }
 
   const fighter = getComponent(nextState, entityId, ComponentType.Fighter) as FighterComponent | undefined;
@@ -204,14 +201,90 @@ export function projectDnD35eActiveEffects(
   const sysContent = getDnD35SystemContent(state.campaign);
   const linkedConditionIds = new Set<string>();
 
-  for (const eff of statuses?.activeEffects ?? []) {
+  const clock = getEffectiveWorldClockConfig(state as GameState);
+  const allActiveEffects = statuses?.activeEffects ?? [];
+
+  for (const eff of allActiveEffects) {
     if (eff.linkedConditionId) {
       linkedConditionIds.add(eff.linkedConditionId);
+    }
+    const prog = eff.progressionState;
+    if (prog?.isHiddenUntilOnset === true && prog.diagnosed !== true) {
+      continue;
     }
     const def = state.campaign.status[eff.effectId];
     const polarity = resolveStatusPolarity(eff, def);
     const label = eff.displayName ?? def?.name ?? eff.effectId.replace(/_/g, ' ');
     const summary = eff.summary ?? def?.description;
+
+    let stageLabel: string | undefined;
+    let nextCheckInTurns: number | undefined;
+    let lockLabel: string | undefined;
+    let sourceLabel = eff.sourcePath?.startsWith('spell:') ? 'Spell' : 'Status';
+
+    if (prog) {
+      switch (prog.kind) {
+        case 'disease':
+          sourceLabel = 'Disease';
+          break;
+        case 'ravage':
+          sourceLabel = 'Ravage';
+          break;
+        case 'affliction':
+          sourceLabel = 'Affliction';
+          break;
+        case 'positoxin':
+          sourceLabel = 'Positoxin';
+          break;
+        case 'poison':
+          sourceLabel = 'Poison';
+          break;
+        default:
+          sourceLabel = 'Affliction';
+          break;
+      }
+      nextCheckInTurns = prog.turnsUntilNextCheck > 0 ? prog.turnsUntilNextCheck : undefined;
+      if (prog.stage === 'initial_pending') {
+        stageLabel = 'Pending (Delayed)';
+      } else if (prog.stage === 'incubating') {
+        stageLabel =
+          nextCheckInTurns !== undefined
+            ? `Incubating (${formatTurnDurationCompact(nextCheckInTurns, false, clock)})`
+            : 'Incubating';
+      } else if (prog.stage === 'secondary_pending') {
+        stageLabel =
+          nextCheckInTurns !== undefined
+            ? `Secondary in ${formatTurnDurationCompact(nextCheckInTurns, false, clock)}`
+            : 'Secondary pending';
+      } else if (prog.recoverySavesRequired !== undefined && prog.recoverySavesRequired > 0) {
+        stageLabel = `Stage ${prog.stageIndex} • Saves ${prog.consecutiveSuccesses}/${prog.recoverySavesRequired}`;
+      } else {
+        stageLabel = `Stage ${prog.stageIndex}`;
+      }
+
+      const lockAnnotations: string[] = [];
+      const locks = prog.lockedByTags ?? [];
+      if (locks.length > 0) {
+        lockAnnotations.push(
+          locks.includes('lock:curse') ? 'Locked (Curse — Remove Curse req.)' : `Locked (${locks.join(', ')})`
+        );
+      }
+      const suspendTag = `suspend_status_tag:effect:${prog.kind}`;
+      const isSuspended = allActiveEffects.some(
+        (other) =>
+          other.effectId !== eff.effectId &&
+          ((other.grantedTags ?? []).includes(suspendTag) ||
+            (prog.kind === 'poison' && (other.grantedTags ?? []).includes('delay_poison_active')) ||
+            (prog.kind === 'disease' && (other.grantedTags ?? []).includes('delay_disease_active')))
+      );
+      if (isSuspended) {
+        lockAnnotations.push('Delayed (Ward)');
+      }
+      if (lockAnnotations.length > 0) {
+        lockLabel = lockAnnotations.join(' • ');
+      }
+    }
+
     results.push({
       id: eff.effectId,
       label,
@@ -219,7 +292,10 @@ export function projectDnD35eActiveEffects(
       durationTurns: eff.duration,
       ...(eff.isPermanent === true ? { isPermanent: true } : {}),
       ...(summary ? { summary } : {}),
-      sourceLabel: eff.sourcePath?.startsWith('spell:') ? 'Spell' : 'Status',
+      ...(stageLabel !== undefined ? { stageLabel } : {}),
+      ...(nextCheckInTurns !== undefined ? { nextCheckInTurns } : {}),
+      ...(lockLabel !== undefined ? { lockLabel } : {}),
+      sourceLabel,
       color: eff.color ?? def?.color ?? POLARITY_COLORS[polarity]
     });
   }

@@ -64,6 +64,7 @@
           {
             "riderId": "filth_fever",
             "type": "disease",
+            "diseaseId": "filth_fever",
             "delivery": "injury",
             "saveType": "fort",
             "dc": 12,

@@ -8,6 +8,11 @@ import {
 
 export { CONTENT_SOURCE_ORIGIN_LABELS, type ContentSourceOrigin, ContentSourceOriginSchema, formatContentSourceOrigin };
 
+/** Zod schema for the 6 canonical D&D 3.5e ability score keys. */
+export const AbilityIdSchema = z.enum(['str', 'dex', 'con', 'int', 'wis', 'cha']);
+/** Inferred type for canonical D&D 3.5e ability score keys. */
+export type AbilityId = z.infer<typeof AbilityIdSchema>;
+
 /** Zod schema for a 6-ability score map where `null` represents a Nonability (`—`). */
 export const RawAbilityScoresSchema = z.object({
   str: z.number().int().nullable(),
@@ -178,6 +183,9 @@ export const OnHitRiderDescriptorSchema = z.object({
   delivery: z.enum(['injury', 'contact']),
   saveType: z.enum(['fort', 'ref', 'will']),
   dc: z.number().int().positive(),
+  poisonId: z.string().optional(),
+  diseaseId: z.string().optional(),
+  afflictionId: z.string().optional(),
   initialEffectDescription: z.string(),
   secondaryEffectDescription: z.string().optional(),
   secondaryDelayRounds: z.number().int().positive().optional(),
@@ -328,7 +336,11 @@ export const DnD35RulesetOptionsSchema = z
       .enum(['instant_workbench', 'simulated_downtime'])
       .default('instant_workbench')
       .describe('Item Crafting Time Mode'),
-    energyResistanceCap: z.number().int().nonnegative().optional().describe('Energy Resistance Cap')
+    energyResistanceCap: z.number().int().nonnegative().optional().describe('Energy Resistance Cap'),
+    hiddenDiseaseIncubation: z
+      .boolean()
+      .default(false)
+      .describe('Hide Incubating Diseases Until Onset (Rules Compendium)')
   })
   .describe('D&D 3.5e Ruleset Options');
 /** Inferred type for campaign-configurable D&D 3.5e ruleset options. */
