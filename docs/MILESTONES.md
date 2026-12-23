@@ -3015,3 +3015,174 @@ Transform the read-only `DebugOverlay` telemetry modal into a dynamic, registry-
 - [x] **Task 228.2 — Dynamic World, Clock, Teleport, Spawner & Progression Mutator Intents (`src/types/intents/debug.intents.ts`, `src/actions/{debug.actions,debug_handlers.actions,action.registry}.ts`)**: Replace hardcoded `'orc'` spawning with searchable entity and item spawners by template ID (defaulting via `resolveCampaignDefaults`); register debug commands/intents for Area/Coordinate Teleport, World Clock advancement (`+1h`, Dawn, Night, Next Day/Season/Festival), Ring-2 Macro Tick / Weather Front triggers, Actor mutators (Full Heal + Restore Spell Slots/Pools, Grant XP / Trigger Level-Up, Grant Currency, Apply/Clear Status, Reset Needs & Mood), and Social/Faction/Piety/Bounty adjustments (Faction Standing, Deity Favor/Penance, Clear Bounties).
 - [x] **Task 228.3 — Generic Live ECS Component Inspector, Cartridge Provenance Hook & `scripts/audit-dev-tools.ts` Parity Gate (`src/rendering/ui/modals/DebugOverlay.tsx`, `src/types/ruleset.types.ts`, `src/rulesets/dnd35e/`, `scripts/audit-dev-tools.ts`, `verify.sh`, `verify.bat`, `package.json`)**: Build a generic live Actor Inspector in `DebugOverlay` that lets developers select the player, cursor entity, or any world entity and dynamically inspect **every attached `ComponentType`** in `state.components.get(entityId)` (automatically tracking future components without UI edits), augmented by an optional `ruleset.getDebugActorDiagnostics?(state, entityId)` hook for D&D 3.5e derived stats, spellbooks, and `sourcePath` modifier provenance; add `scripts/audit-dev-tools.ts` (`lint:devtools` wired into `verify.sh` / `verify.bat`) verifying (1) 100% `CampaignDataSchema` ↔ `CAMPAIGN_SCHEMA_REGISTRY` ↔ on-disk campaign JSON parity, (2) 100% `ZodFormRenderer` AST coverage across Console + Cartridge schemas with zero unexpected raw-JSON fallbacks, (3) 100% `zRef` dropdown + link-auditor parity, and (4) 100% `IntentType.Debug*` ↔ `DEBUG_COMMAND_REGISTRY` coverage + zero hardcoded campaign content IDs in editor/debug code; verify end-to-end with headless + Preact UI test suites and full verification.
 
+---
+
+# ☣️ Phase 64: Unified Affliction Primitives, Disease & Poison Simulation, Crafting & Contagion
+
+Replace single-shot status timers, dead `pendingSecondarySave` metadata, bespoke ravage silos, and `durationRounds: 10` monster-rider placeholders with a two-layer architecture grounded in `docs/research_notes.md`: ruleset-agnostic **Tier 1 Console** timed multi-stage progression, suspension, jump-skipping, and purge/treatment primitives, topped by a **Tier 2/3 D&D 3.5e** Disease, Poison, Ravage/Affliction, Positoxin, Spell, Treatment, Crafting, and Contagion engine.
+
+## ⬜ Milestone 229: Tier-1 Console Multi-Stage Affliction Primitives, `O(stages)` Time-Skip & Tag-Based Purge/Treatment
+
+Evolve `StatusEffectsComponent` and `src/systems/status/` without introducing a parallel `AfflictionComponent` or leaking ruleset-specific math into Tier 1 Console.
+
+- [ ] **Task 229.1 — `StatusProgressionState` Schema & Dead-Path Eviction (`src/types/components/actor_components.types.ts`, `src/types/campaign/entity.ts`, `src/systems/status/status_apply.ts`, `src/systems/status/status_condition_semantics.ts`)**: Add optional additive `progressionState` on `ActiveStatusEffect` (phase `'incubating' | 'active' | 'awaiting_secondary'`, `turnsUntilNextCheck`, `repeatIntervalTurns`, `consecutiveSuccesses`, `recoverySavesRequired`, `maxStages`, `treatmentSaveBonus`, `lockedByTags`, `isHiddenUntilOnset`, `sourcePayloadId`, `origin`, `deliveryVector`, `overrideDc`), keeping saves 100% JSON-serializable and backward-compatible; unify or evict the currently unwired `ActiveStatusEffect.pendingSecondarySave` field.
+- [ ] **Task 229.2 — `O(stages)` Event-Jump Time Advancement & Suspension Freeze (`src/systems/status/status_tick.ts`, `src/systems/status/status_mutation_helpers.ts`, `src/systems/world_time_skip.ts`)**: Upgrade `advanceActorStatusEffectsByTurns` to compute the minimum `turnsUntilNextCheck` across active non-suspended effects and jump directly to each due check in `O(stages)` (supporting `1–4` day / `14,400+`-turn disease incubations during rest/travel without per-turn loops), freezing countdowns strictly under `suspend_status_tag:` wards and signaling rest/time-skip interruption on fatal/incapacitating onset callbacks.
+- [ ] **Task 229.3 — Tag-Based Purge, Lock Gating & Treatment SPOC (`src/systems/status/status_mutation_helpers.ts`, `src/types/ruleset.types.ts`)**: Add `purgeStatusEffectsMatchingTag` and `applyTreatmentToStatusEffects` supporting tag targets (`effect:poison`, `effect:disease`), optional prerequisite lock checks (`lockedByTags`), optional ruleset `resolveStatusProgressionStage` / `tryPurgeStatusEffect` / `canApplyStatusEffect` hooks, and `"counts as N saves"` vs. `"instant remove"` vs. `"next-save bonus"` semantics; preserve full `expiredHistory` auditability on every removal/replacement.
+
+## ⬜ Milestone 230: Tier-2 D&D 3.5e Core Disease, Poison & Ability-Loss Engine (Pass 1)
+
+Implement the canonical D&D 3.5e exposure, progression, ability-loss, and cure pipelines on top of Milestone 229 primitives—evicting the `pendingSecondarySave` gap and the bespoke `resolveExpiredRavageSecondarySave` silo.
+
+- [ ] **Task 230.1 — Declarative `DiseaseDefinition` / `PoisonDefinition` Zod Schemas & Shared Ability-Loss SPOC (`src/rulesets/dnd35e/afflictions/affliction_schemas.ts`, `src/rulesets/dnd35e/combat/ability_loss_helper.ts`)**: Author Zod schemas supporting `kind` (`disease | poison | ravage | affliction | positoxin`), `magicClass` (`ex | su | sp`), `deliveryVectors`, `defaultDc`/`saveType`, `incubation` (`immediate` or dice + unit), multi-term `initialEffects`/`periodicEffects` (ability damage/drain, HP damage, conditions, `drainEscalationSave`, `prevent_hp_recovery`, `prevent_natural_ability_healing`, threshold triggers like *Blinding Sickness*, `onDeathOrZeroScore` hooks), `recovery` (`consecutive_saves | total_saves | magic_only | single_stage`), `cureRequirements`, `targetingAndBypass`, and composable Dragon #322 `qualities`; extract `applyDnD35eAbilityLossToActor` SPOC (wrapping `applyAbilityScoreLoss` + `evaluateAbilityCollapseState`) and replace inline `curAb.damage + amt` mutations across `invariant_enforcement.ts`, `strike_declarative_rider_apply.ts`, `breath_weapon_resolver.ts`, and `strike_on_hit_damage.ts`.
+- [ ] **Task 230.2 — Canonical Exposure & Progression Pipeline (`src/rulesets/dnd35e/afflictions/affliction_exposure.ts`, `src/rulesets/dnd35e/afflictions/affliction_progression.ts`, `src/rulesets/dnd35e/dnd35e_ruleset.ts`)**: Implement `exposeActorToAffliction` checking live DAG immunities, `Ex`/`Su`/`Sp` distinctions (e.g., Monk *Purity of Body* vs. magical/supernatural diseases), `antimagic` bypass, and routing **all** initial and periodic saves through `resolveActorSavingThrow` (honoring `deliveryVector`, `effectTags`, *Antitoxin* `+5`, Dwarven `+2`, *Scavenging Gullet*, *Ability Focus*, reroll pools, and reaction prompts); implement `resolveStatusProgressionStage` for incubation → automatic onset (no save for disease), 1-minute secondary poison saves, repeating daily saves, `consecutiveSuccesses` recovery, `damage_drain_escalation`, `ravage` alignment/Charisma scaling, and `resistedByStatusIds` parity.
+- [ ] **Task 230.3 — Tag-Based Cure, Lock-Clearing, Healing Gate & RAW `Heal` Skill (`src/rulesets/dnd35e/afflictions/affliction_cure.ts`, `src/rulesets/dnd35e/magic/spell_cast_effects.ts`, `src/rulesets/dnd35e/skills/dungeon_skill_verbs.ts`, `src/rulesets/dnd35e/combat/maneuver_healing.ts`)**: Route `neutralize_poison`, `remove_disease`, `Heal`, `remove_curse`/`break_enchantment`, and curative consumables through `affliction_cure.ts` (matching `effect:poison`/`effect:disease` tags across `on_hit_rider:*` and weapon/item toxins, enforcing `healingCasterLevelCheckDc` and curse-lock prerequisites for *Mummy Rot* / *Scourge*, `spellResistanceFromDc`, and `gripping` save credit); split `Heal` skill First Aid (`DC 15` stabilize) from RAW **Treat Poison / Treat Disease** (check vs. affliction DC → `+4` competence bonus on next save); and evict `resolveExpiredRavageSecondarySave` once ravages route through the unified progression engine.
+
+## ⬜ Milestone 231: Core SRD Disease/Poison Registries, Bestiary Rider Migration & Delivery Integration (Pass 1)
+
+Replace prose descriptions and `durationRounds: 10` `sickened` placeholders with authoritative Tier-3 JSON definitions wired across natural attacks, weapon coatings, traps, clouds, and spells.
+
+- [ ] **Task 231.1 — Loadable `diseases/` & `poisons/` Registries (`src/core/loader.ts`, `src/rulesets/dnd35e/srd_registry.ts`, `src/rulesets/dnd35e/types/dnd35e_system.types.ts`, `scripts/run-validator.ts`)**: Register `diseases` and `poisons` in the D&D 3.5e system content loader, validator cross-reference checks, Vite bundle build, and editor reference pickers; author the core SRD diseases (`blinding_sickness`, `cackle_fever`, `demon_fever`, `devil_chills`, `filth_fever`, `ghoul_fever`, `mindfire`, `mummy_rot`, `red_ache`, `shakes`, `slimy_doom`) and core SRD poisons (all 28 DMG injury/contact/ingested/inhaled toxins plus monster venoms referenced by existing bestiary races).
+- [ ] **Task 231.2 — Natural-Weapon, Weapon-Coating, Spell & Cloud Wiring (`src/rulesets/dnd35e/combat/combat_exchange_phases.ts`, `src/rulesets/dnd35e/combat/weapon_coating_resolver.ts`, `src/rulesets/dnd35e/combat/strike_declarative_rider_apply.ts`, `src/systems/field.system.ts`, `public/data/rulesets/dnd35e/races/*.json`)**: Route `resolveNaturalWeaponOnHitRiders` through `exposeActorToAffliction` (applying real `abilityDamageStat`/dice/secondary saves while keeping attacker-specific DC overrides); carry declarative `poisonId` + qualities on `CoatingComponent` and weapon mishaps (`weapon_coating_resolver.ts`, including natural-1 attack-roll Reflex `DC 15` self-exposure if authored); update `ghoul`, `dire_rat`, `rat_swarm` (both `1d3 Dex` and `1d3 Con`), `mummy` (`type: 'disease'` + `curse` lock + `Su`), `wyvern`, `giant_spider`, `giant_centipede`, `monstrous_scorpion`, and `medusa` JSONs (leaving `troglodyte` stench as a `poison`-typed `sickened` effect per SRD); wire `contagion`, `poison`, `delay_poison`, `delay_disease`, `neutralize_poison`, `remove_disease`, `antitoxin`, and `periapt_of_proof_against_poison` cleanly onto the new SPOCs.
+
+## ⬜ Milestone 232: Diagnostics UI, Blind Incubation Option & Pass 1 Verification
+
+Surface clear source/stage/countdown telemetry for players (solving the *"what is afflicting me?"* playtest issue), add optional secret-save incubation, and prove the entire lifecycle through live-pipeline tests.
+
+- [ ] **Task 232.1 — Active-Effect Stage Projection & Optional Secret Incubation (`src/types/ruleset.types.ts`, `src/rulesets/dnd35e/cartridge/dnd35e_active_effects.ts`, `src/rendering/ui/`)**: Extend `ActiveEffectDisplayDTO` with optional `stageLabel` (`"Incubating"`, `"Stage 2/2"`, `"Recovery 1/2"`, `"Suppressed"`), `nextCheckIn`, and `isHidden` (hiding incubating diseases until onset or diagnosis via `Heal` / *Detect Disease* when the campaign ruleset option enables blind initial saves); display affliction source, delivery vector, and lock hints (e.g., *"Curse-locked: Break Enchantment / Remove Curse required"*) in HUD vitals, Inspect tooltip, and Character Sheet.
+- [ ] **Task 232.2 — Authentic Live-Pipeline Test Suite & SSOT Sync (`tests/dnd35e/afflictions/`, `docs/ssot/`, `docs/SSOT_*.md`)**: Add live-pipeline tests covering: (a) *Wyvern* / *Spider* / *Scorpion* 2-stage poison with *Antitoxin* (`+5` alchemical) & *Dwarven* (`+2`) & `Delay Poison` suspension, (b) *Filth Fever* `1d3 day` `O(stages)` jump incubation → no-save onset → daily saves → 2-in-a-row recovery, (c) *Mummy Rot* `Ex`/`Su` Monk interaction + `DC 20` healing CL block + `remove_curse` then `remove_disease` sequence, (d) `Scavenging Gullet` `ingested` vector save, (e) *Treat Poison/Disease* `+4` competence bonus vs. First Aid, (f) *Ability Damage* `0`-score collapse (`STR=0` paralyzed, `CON=0` dead) + `prevent_natural_ability_healing`, (g) `golden_ice_ravage` routed through the unified stage resolver, and (h) save/load round-trip; update SSOT registries, primitive fingerprints, and pass all 8 stages of `./verify.sh`.
+
+## ⬜ Milestone 233: Venom Harvesting, `Craft (poisonmaking)` & Dragon #322 Magic Poison Qualities (Pass 2)
+
+Expand the economic and crafting loop on top of the M229–M231 schemas and the existing `corpse.system.ts` `'venom_gland'` harvest tag.
+
+- [ ] **Task 233.1 — Corpse Venom Harvesting & `Craft (poisonmaking)` (`src/rulesets/dnd35e/afflictions/affliction_crafting.ts`, `src/systems/corpse.system.ts`, `src/systems/labor/workshop.system.ts`)**: Consume `'venom_gland'` corpse harvests into raw venom reagents (`1/6` market value sale or raw-material discount), implement `Craft (poisonmaking)` weekly progress (`check × DC` gp/week, ruin on fail by `5+`, `Craft (alchemy)` substitution at `-4` penalty), and integrate with existing crafting/workshop actions and inventory items.
+- [ ] **Task 233.2 — Composable Dragon #322 Magic Poison Qualities (`affliction_schemas.ts`, `affliction_exposure.ts`, `affliction_progression.ts`, `affliction_cure.ts`)**: Fully wire item-instance and definition-level poison qualities—`concentrated` (max damage/duration), `potent` (`+50%`), `gripping(1..5)` (blocks natural healing until `N` daily saves; `neutralize_poison` counts as 1 save), `mounting` (`+2` DC per fail up to `2×`), `repeating` (daily secondary damage), `destructive` (converts damage to permanent drain at `0`), `contagious` (1-touch contact transfer), and `spell_resistant` (`SR = base DC`)—plus `Brew Potion` pricing metadata (`poisonCost × SL × CL`).
+
+## ⬜ Milestone 234: Contagion, Environmental Vectors & Extended Splatbook Packs (Pass 2)
+
+Unlock optional gritty campaign mechanics and high-level/exotic toxin categories using purely declarative Milestone 230 schemas with zero core engine rewrites.
+
+- [ ] **Task 234.1 — Opt-In Contagion, Tainted Water/Food & Environmental Exposure (`src/systems/field.system.ts`, `src/rulesets/dnd35e/afflictions/affliction_exposure.ts`)**: Add declarative opt-in contact contagion hooks (including `asymptomaticCarrier` on natural `1` initial save if campaign-enabled and stage-gated contagiousness like *Darkrot* / *Dancing Death*), tainted food/water container contamination hooks, and area-hazard environmental disease triggers (sewers/unsanitary damage > Con, biting insect clouds/swarms, and `Detect Disease` / `Heal` `DC 20` diagnosis).
+- [ ] **Task 234.2 — Extended Exotic Toxin Packs & Ability-Healing Modifiers (Optional Tier-3 Content Packs)**: Add declarative support/content packs for BoED **Ravages & Afflictions**, Libris Mortis **Positoxins** (undead-affecting), **Magic-Infused / Antimagic Poisons** (bypassing magical immunities, magical save bonuses, and magical ability restoration), **Psychic Poisons** (Will save on mind-affecting/divination spellcasting against tainted targets), and `prevent_natural_ability_healing` / `prevent_magical_ability_healing` modifier enforcement inside daily rest recovery.
+
+---
+
+# 🔎 Phase 65: Systematic Rules Content ↔ Engine Parity Audit (Prose-Only, Missing Traits & Tag Alignment)
+
+Systematically audit every D&D 3.5e ruleset registry (**1,677 JSON files across 19 directories** + 12 top-level files) and all **5 campaigns** (`default`, `dnd35e-crypt`, `megacampaign`, `realms-of-shroudgarde`, `shroudgarde`) to eliminate prose-only features, missing PHB/SRD traits, inert/orphaned tags, schema mismatches, and drifted campaign shadow-copies surfaced during the Phase 64 audit (e.g., `dwarf.json` missing `+2` vs. poison, prose-only Monk/Druid/Paladin immunities, `heal.json` missing `diseased`, `necklace_of_adaptation.json` `"inhaled_poison"` mismatch, missing `spells/poison.json`).
+
+Milestones **M236–M251** are balanced by actual data density (~**135–250 KB** per ruleset slice) and dependency order (foundation taxonomy first, then classes/races/dragons, feats/skills/subsystems, the 4 balanced spell-school buckets, items, and finally cross-campaign alignment).
+
+## ⬜ Milestone 235: Automated Content-Parity Scanner & Baseline Report
+
+Build read-only discovery tooling first so every subsequent cleanup milestone works from an exhaustive, verifiable inventory rather than ad-hoc greps.
+
+- [ ] **Task 235.1 — `scripts/audit-content-parity.ts` Scanner**: Inspect all 19 ruleset registries (`classes`, `conditions`, `creature_types`, `deities`, `domains`, `feats`, `items`, `maneuvers`, `psionic_powers`, `races`, `shadow_mysteries`, `skill_tricks`, `skills`, `soulmelds`, `spells`, `subtypes`, `templates`, `truename_utterances`, `vestiges`) plus the 12 top-level files and classify entries as `wired`, `prose-only` (mechanical keywords in `description` with no backing modifiers/overrides/tags/immunities/effectUnits/abilities), `tag-or-schema-mismatch` (unrecognized/compound immunity strings, wrong effect type), `missing-reference` (e.g., missing SRD spells/conditions referenced by domains, classes, or items), or `intentionally-narrative`.
+- [ ] **Task 235.2 — Prioritized Parity Report (`docs/dnd35e/CONTENT_PARITY_REPORT.md`)**: Emit a grouped backlog keyed to M236–M251, separating engine primitive gaps from pure JSON fixes, plus a cross-campaign drift diff across all 5 campaigns.
+
+## ⬜ Milestone 236: Foundation Taxonomy, Domains, Deities & Ruleset Tables (~315 KB, 111 files + tables)
+
+Audit the foundational definitions that classes, races, and spells inherit from (`creature_types/` 15, `subtypes/` 21, `templates/` 16, `domains/` 22, `deities/` 37, plus `familiars.json`, `leadership.json`, `command_authority.json`, `stage_tables.json`, `species_compatibility.json`, `demographic_profiles.json`, `settlement_categories.json`, `reincarnate_tables.json`).
+
+- [ ] **Task 236.1 — Creature Types, Subtypes & Templates (`creature_types/`, `subtypes/`, `templates/`)**: Verify all 15 creature types, 21 subtypes, and 16 templates (incl. `half_fiend` poison immunity, `half_celestial` disease immunity) for missing traits, immunities, and `Ex`/`Su`/`Sp` qualifiers.
+- [ ] **Task 236.2 — Domains, Deities & Ruleset Tables (`domains/`, `deities/`, top-level tables)**: Verify all 22 domains (incl. `destruction.json` → `contagion`), 37 deities, `familiars.json`, `leadership.json`, and core progression/compatibility tables resolve every granted power, spell, and domain reference cleanly.
+
+## ⬜ Milestone 237: Core 11 PHB Classes Parity (11 files, 175.9 KB)
+
+Audit the 11 core PHB classes (`barbarian`, `bard`, `cleric`, `druid`, `fighter`, `monk`, `paladin`, `ranger`, `rogue`, `sorcerer`, `wizard`) first so the highest-traffic player features reach full parity.
+
+- [ ] **Task 237.1 — Core PHB Class Features & Confirmed Fixes (`public/data/rulesets/dnd35e/classes/`)**: Eliminate prose-only features and origin-scope bugs—fixing `monk.json` (`purity_of_body` nonmagical disease, `diamond_body` all poisons), `druid.json` (`venom_immunity` organic poisons), and `paladin.json` (`divine_health` all diseases incl. Su/magical + `remove_disease` SLA wiring), and verifying all remaining PHB class features through live level-up projections.
+
+## ⬜ Milestone 238: Non-PHB Base Classes Parity (23 files, 195.1 KB)
+
+Audit the 23 non-PHB base classes (`duskblade`, `archivist`, `shadowcaster`, etc.).
+
+- [ ] **Task 238.1 — Non-PHB Base Class Features & Origin Scoping**: Audit all 23 non-PHB base classes for prose-only features, missing `grantedTags`/`immunities`/`modifiers`, and origin-scope mismatches—including fixing `shadowcaster.json` (nonmagical poison/disease scope vs. blanket immunity).
+
+## ⬜ Milestone 239: Prestige Classes Parity (24 files, 166.4 KB)
+
+Audit all 24 prestige classes (e.g., `assassin`, `blackguard`, `skullclanhunter`, `knight_of_the_raven`, `righteous_cohort_of_kiri_jolith`).
+
+- [ ] **Task 239.1 — Prestige Class Prerequisites & Features**: Audit prerequisites, scaling pools, SLAs, immunities, and prose-only abilities—verifying `assassin.json` (`poison_use`, `poison_save_bonus_1..5`), `blackguard.json` (`poison_use`), and `skullclanhunter.json` (`immunity:disease`).
+
+## ⬜ Milestone 240: Humanoid Races Parity (65 files, 159.5 KB)
+
+Audit all 65 humanoid races (all playable PHB/subrace entries plus humanoid monsters).
+
+- [ ] **Task 240.1 — Playable & Humanoid Racial Traits (`public/data/rulesets/dnd35e/races/`)**: Fix missing PHB/SRD racial bonuses, immunities, and senses—including adding `dwarf.json`'s missing `+2` racial save bonus vs. poison, checking `jungle_halfling.json`, and auditing `troglodyte` stench / humanoid natural-attack riders.
+
+## ⬜ Milestone 241: Non-Dragon Monster Races Parity (97 files, 233.7 KB)
+
+Audit all 97 non-dragon, non-humanoid bestiary races (`animal` 38, `magical_beast` 12, `undead` 11, `outsider` 9, `giant` 8, `elemental` 4, `construct` 4, `vermin` 4, `aberration` 3, `monstrous_humanoid` 3, etc.).
+
+- [ ] **Task 241.1 — Bestiary Traits, Immunities & Natural-Weapon Riders**: Audit monster-type inheritance, poison/disease immunities (elementals, oozes, constructs, outsiders, undead), and special attacks/qualities—including `ghoul`, `dire_rat`, `rat_swarm`, `mummy`, `wyvern`, `giant_spider`, `giant_centipede`, `monstrous_scorpion`, and `medusa`.
+
+## ⬜ Milestone 242: True Dragon Races Parity (13 files, 249.0 KB)
+
+Audit all 13 dragon files (`dragon` type alone is ~249 KB because each encodes full 12-age-category progression matrices).
+
+- [ ] **Task 242.1 — Dragon Age-Category Matrices, Breath Weapons & Immunities**: Verify per-age-category HD/natural armor/stat/SR/breath weapon/SLA progressions, elemental/paralysis/sleep immunities, and frightful presence across all 13 dragon files.
+
+## ⬜ Milestone 243: Feats Parity — Part 1: A–L (168 files, 134.6 KB)
+
+Audit the first alphabetical half of `public/data/rulesets/dnd35e/feats/` (filenames `a*`–`l*`).
+
+- [ ] **Task 243.1 — Feats A–L Wiring & Conditional Tags**: Wire prose-only modifiers/overrides/tags, verify prerequisites and conditional vector/effect/origin scoping (e.g., `celestial_heritage`), and replace any dead/bespoke fields with canonical declarative schemas.
+
+## ⬜ Milestone 244: Feats Parity — Part 2: M–Z (199 files, 190.6 KB)
+
+Audit the second alphabetical half of `public/data/rulesets/dnd35e/feats/` (filenames `m*`–`z*`).
+
+- [ ] **Task 244.1 — Feats M–Z Wiring & Conditional Tags**: Wire prose-only modifiers/overrides/tags, verify prerequisites and conditional vector/effect/origin scoping (e.g., `oaken_resilience`, `scavenging_gullet`, `stigmata`, `touch_of_golden_ice`), and ensure zero bespoke shortcut fields remain.
+
+## ⬜ Milestone 245: Skills, Skill Tricks & Alternate Subsystems Parity (129 files, 142.0 KB)
+
+Audit `skills/` (55, 65.5 KB), `skill_tricks/` (1, 1.5 KB), `psionic_powers/` (42, 39.4 KB), `maneuvers/` (19, 14.0 KB), `soulmelds/` (4, 10.9 KB), `shadow_mysteries/` (3, 2.8 KB), `truename_utterances/` (3, 4.5 KB), and `vestiges/` (2, 3.4 KB).
+
+- [ ] **Task 245.1 — Skills & Skill Tricks (`skills/`, `skill_tricks/`)**: Audit all 55 skills and `skill_tricks/` against runtime verb/action resolvers (`dungeon_skill_verbs.ts`, downtime, crafting, social, knowledge checks) for prose-only uses, mismatched DCs, or missing synergy/tool modifiers.
+- [ ] **Task 245.2 — Non-Spell Subsystems (`psionic_powers/`, `maneuvers/`, `soulmelds/`, `shadow_mysteries/`, `truename_utterances/`, `vestiges/`)**: Audit all 73 alternate-subsystem entries for prose-only effects, dead tags, or missing runtime hook wiring.
+
+## ⬜ Milestone 246: Spells — Conjuration, Necromancy, Universal & Conditions (171 files, 229.4 KB)
+
+Audit `conjuration` (73), `necromancy` (48), `universal` (2) spells (204.8 KB) plus `conditions/` (48, 24.6 KB).
+
+- [ ] **Task 246.1 — Conjuration, Necromancy, Universal & Conditions Parity**: Fix confirmed defects (`heal.json` missing `diseased`, `contagion.json` disease choice/onset, missing `spells/poison.json`), verify `neutralize_poison`, `remove_disease`, `delay_poison`, `delay_disease`, `heroes_feast`, `restoration`, `cloudkill`, `stinking_cloud`, `ghoul_touch`, summoning/death payloads, and align all 48 `conditions/` entries.
+
+## ⬜ Milestone 247: Spells — Abjuration & Divination (108 files, 210.9 KB)
+
+Audit `abjuration` (67, 128.1 KB) and `divination` (41, 82.8 KB) spells.
+
+- [ ] **Task 247.1 — Abjuration & Divination Parity**: Verify wards, immunities, dispels, SR/CL gates, and detection spells (including `remove_curse`, `break_enchantment`, `body_ward`, `protection_from_spells`, `avoid_planar_effects`, and disease/poison detection/wards).
+
+## ⬜ Milestone 248: Spells — Evocation, Enchantment & Illusion (123 files, 228.0 KB)
+
+Audit `evocation` (73, 134.7 KB), `enchantment` (32, 61.5 KB), and `illusion` (18, 31.8 KB) spells.
+
+- [ ] **Task 248.1 — Evocation, Enchantment & Illusion Parity**: Verify damage/energy/ray effects (incl. `prismatic_spray` poison ray, `fortunate_fate`, `miracle`), mind-affecting conditions/compulsions, and sensory/disbelief illusion mechanics.
+
+## ⬜ Milestone 249: Spells — Transmutation (127 files, 229.1 KB)
+
+Audit all `transmutation` (127, 229.1 KB) spells.
+
+- [ ] **Task 249.1 — Transmutation Parity**: Verify polymorph/form-change templates, ability/size/movement buffs, immunities (`iron_body`, `gaseous_form`), and `celestial_blood` (`+4` vs. poison) / duration / stacking modifiers.
+
+## ⬜ Milestone 250: Items, Item Enhancements & Crafting Rules (308 files + 2 tables, 297.2 KB)
+
+Audit `items/` (308: 114 tools/wondrous, 106 armor, 77 weapons, 11 consumables; 267.3 KB), `item_enhancements.json` (25.2 KB), and `crafting_rules.json` (4.7 KB).
+
+- [ ] **Task 250.1 — Magic Tools, Wondrous Items, Consumables & Compound Tags**: Fix compound immunity tag matching (`necklace_of_adaptation.json` `"inhaled_poison"` → `vector:inhaled` + `effect:poison`), verify `bottle_of_air.json` inhaled gas/poison protection, `antitoxin.json`, `belt_of_dwarvenkind.json`, and `periapt_of_proof_against_poison.json`.
+- [ ] **Task 250.2 — Weapons, Armor, Enhancements & Crafting Rules**: Verify properties, materials, damage/AC/check penalties, enhancement stacking, and `crafting_rules.json` alignment.
+
+## ⬜ Milestone 251: Ruleset Status/Effects & All 5 Campaigns Alignment (5 campaigns)
+
+Audit ruleset `status.json` & `effects.json` plus rule-bearing files across all 5 campaigns (`default`, `dnd35e-crypt`, `megacampaign`, `realms-of-shroudgarde`, `shroudgarde`).
+
+- [ ] **Task 251.1 — Cross-Campaign Rule-File Alignment**: Audit `status.json`, `fields.json`, `effects.json`, `items.json`, `reactions.json`, `law_profiles.json`, `deities.json`, `dialogues.json`, and campaign `conditions/` (e.g., `diseased.json`, `golden_ice_ravage.json`, `venom_dagger`, `saurian_venom_spear`, `trident_of_tides`, `fungal_potion`, `apply_coating`, `drink_toxic_mead`, smuggled contraband tags) to eliminate drifted shadow-copies and align with canonical ruleset registries.
+
+## ⬜ Milestone 252: Permanent Parity Gate & Live-Pipeline Regression Verification
+
+Lock in the cleanup so newly authored JSON can never silently ship prose-only again.
+
+- [ ] **Task 252.1 — CI/Verification Gate & Explicit Allowlist (`scripts/audit-content-parity.ts`, `verify.sh`, `verify.bat`)**: Support a documented, minimal allowlist for intentionally narrative or explicitly deferred entries; wire `audit-content-parity.ts` into verification so unreviewed prose-only regressions, dead tag strings, and missing cross-registry references fail fast.
+- [ ] **Task 252.2 — Live-Pipeline Tests & SSOT Sync (`tests/dnd35e/`, `docs/SSOT_DND35E.md`, `docs/DECISIONS.md`)**: Add live-pipeline tests covering the newly wired class/race/spell/item mechanics through real character creation, level-up, equip, and combat/spell entry points; regenerate SSOT maps and pass all verification stages.
+
