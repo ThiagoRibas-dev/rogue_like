@@ -8,10 +8,13 @@ import {
   type InventoryComponent,
   type ItemComponent,
   type PositionComponent,
+  type PrimitiveMetadataRecord,
   type ShopComponent,
   type TagsComponent
 } from '../../types/components.types.ts';
 import type { EntityId, GameState } from '../../types/game-state.types.ts';
+import { getActiveRuleset } from '../../rulesets/registry.ts';
+import { addMessage, MessageLogCategory } from '../message.system.ts';
 import { ensureColonyState, isResourceReservedByOther, entityResourceKey } from './job_blackboard.ts';
 import { computeCampaignCraftingStepGain } from '../psychology/preferences.system.ts';
 import { addTimedThought, resolveConfiguredThought } from '../psychology/thoughts.system.ts';
@@ -62,6 +65,7 @@ export function enqueueCraftingBill(
     readonly recipeId: string;
     readonly repeatMode?: BillRepeatMode | undefined;
     readonly targetCount?: number | undefined;
+    readonly recipeContext?: PrimitiveMetadataRecord | undefined;
   }
 ): GameState {
   const colony = ensureColonyState(state);
@@ -76,7 +80,8 @@ export function enqueueCraftingBill(
     targetCount: input.targetCount ?? 1,
     completedCount: 0,
     workProgress: 0,
-    paused: false
+    paused: false,
+    ...(input.recipeContext !== undefined ? { recipeContext: input.recipeContext } : {})
   };
 
   return {
@@ -363,13 +368,39 @@ export function advanceWorkshopBillWork(
 
   if (nextProgress >= recipe.workUnits) {
     completed = true;
+    const consumedIngredientMetadata: PrimitiveMetadataRecord[] = [];
     for (const inputId of localInputs.consumedIds) {
+      const inputItem = getComponent(nextState, inputId, ComponentType.Item) as ItemComponent | undefined;
+      if (inputItem?.customMetadata) {
+        consumedIngredientMetadata.push(inputItem.customMetadata);
+      }
       nextState = removeEntity(nextState, inputId);
     }
+    const spawnedItemIds: EntityId[] = [];
     for (const out of recipe.outputs) {
       if (!nextState.campaign.items[out.itemId]) continue;
       for (let i = 0; i < out.count; i++) {
-        [nextState] = spawnItem(nextState, out.itemId, wsCoord.x, wsCoord.y, wsCoord.z);
+        const [afterSpawn, spawnedId] = spawnItem(nextState, out.itemId, wsCoord.x, wsCoord.y, wsCoord.z);
+        nextState = afterSpawn;
+        if (spawnedId !== undefined) {
+          spawnedItemIds.push(spawnedId);
+        }
+      }
+    }
+    const hookResult = getActiveRuleset(nextState).onWorkshopRecipeCompleted?.(nextState, {
+      workshopId: workshopEntityId,
+      workerId: actorId,
+      bill: targetBill,
+      recipe,
+      spawnedItemIds,
+      consumedIngredientMetadata
+    });
+    if (hookResult) {
+      nextState = hookResult.state;
+      if (hookResult.messages) {
+        for (const msg of hookResult.messages) {
+          nextState = addMessage(nextState, msg, MessageLogCategory.System);
+        }
       }
     }
     updatedBill = {

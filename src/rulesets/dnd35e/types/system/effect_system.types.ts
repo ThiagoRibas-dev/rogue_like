@@ -1123,7 +1123,7 @@ export type DnD35StealArcanaProfile = z.infer<typeof DnD35StealArcanaProfileSche
 
 /** Declarative Item Creation feat profile (`Gap 14`). */
 export const DnD35ItemCreationProfileSchema = z.object({
-  kind: z.enum(['scroll', 'epic_scroll', 'martial_script', 'psionic_tattoo', 'sanctified_relic']),
+  kind: z.enum(['scroll', 'epic_scroll', 'martial_script', 'psionic_tattoo', 'sanctified_relic', 'potion']),
   baseGpFactor: z.number().positive().default(12.5),
   xpDivisor: z.number().positive().default(25),
   zeroLevelFactor: z.number().positive().default(0.5),

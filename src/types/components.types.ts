@@ -183,6 +183,7 @@ export type {
   ItemOverlayEntry,
   ActivationBudgetState,
   ItemComponent,
+  ItemCoatingOverride,
   CoatingComponent,
   InventoryComponent,
   EquipmentSlotInstance,
@@ -232,6 +233,9 @@ export type {
   LightEmitterComponent,
   StructuralObjectSize,
   StructuralComponent,
+  PrimitiveMetadataValue,
+  PrimitiveMetadataRecord,
+  CorpseHarvestYieldOverride,
   CorpseComponent,
   ReligionComponent,
   IdentityMaskComponent

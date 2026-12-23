@@ -12,6 +12,7 @@ import { getEntitiesAtPosition } from '../../../core/ecs/ecs_spatial.ts';
 import { canAttackHarmTarget } from '../../../systems/combat/friendly_fire.ts';
 import { reportActorActionBlocked } from '../../../systems/feedback.system.ts';
 import { addMessage, MessageLogCategory } from '../../../systems/message.system.ts';
+import { triggerContagiousPoisonContactTransfer } from '../afflictions/affliction_contagion.ts';
 import { evaluateIncomingMagicOrPsionicReaction } from '../combat/immediate_reactions.ts';
 import { consumeStolenArcanaEntry, findStolenArcanaEntryForSpellOrPower } from '../combat/steal_arcana_state.ts';
 import {
@@ -1104,6 +1105,15 @@ function resolveSpellDeliveryAfterCounterspell(params: {
             effectTags: targetEffectTags
           }).effectiveResistance
         : 0;
+      if (spell.range === 'touch' && targetId !== casterId && !isReflected && !meta.imbueTouchIntoWeapon) {
+        runningState = triggerContagiousPoisonContactTransfer({
+          state: runningState,
+          carrierId: casterId,
+          recipientId: targetId,
+          contactKind: 'touch_spell',
+          bidirectional: true
+        }).state;
+      }
       if (spell.allowsSpellResistance && targetSr > 0 && (targetId !== casterId || isReflected)) {
         const targetSrPenBonus = resolveTypedModifiers(srPenMods, {
           selfTags: casterDag.selfTags,

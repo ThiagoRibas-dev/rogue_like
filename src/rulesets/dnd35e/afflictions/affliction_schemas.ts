@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { DND35E_POISON_QUALITY_VALUES } from '../constants/protocol_keys.constants.ts';
 import { AbilityIdSchema, DnD35ConditionIdSchema } from '../types/system/base_system.types.ts';
 
 /** Supported canonical D&D 3.5e affliction families. */
@@ -116,7 +117,7 @@ export const DnD35AfflictionDefinitionSchema = z.object({
       antimagic: z.boolean().default(false)
     })
     .default({ addSourceCharismaToDamage: false, extraEvilTierBonusDamage: 0, antimagic: false }),
-  qualities: z.array(z.string()).default([]),
+  qualities: z.array(z.enum(DND35E_POISON_QUALITY_VALUES)).default([]),
   contagious: z
     .object({
       enabled: z.boolean().default(false),

@@ -5,6 +5,7 @@ import { addMessage, MessageLogCategory } from '../../../systems/message.system.
 import { SLEEPING_STATUS_ID } from '../../../systems/rest.system.ts';
 import { neutralizePendingSecondaryStatuses } from '../../../systems/status-effect.system.ts';
 import { applyMedicalTreatmentCheckToActor } from '../afflictions/affliction_cure.ts';
+import { triggerContagiousPoisonContactTransfer } from '../afflictions/affliction_contagion.ts';
 import {
   ComponentType,
   type ItemComponent,
@@ -468,6 +469,15 @@ export function resolveDungeonSkillVerb(
         healRollTotal: effectiveRoll
       });
       nextState = treatRes.state;
+      if (patientId !== intent.entityId) {
+        nextState = triggerContagiousPoisonContactTransfer({
+          state: nextState,
+          carrierId: patientId,
+          recipientId: intent.entityId,
+          contactKind: 'heal_skill',
+          bidirectional: true
+        }).state;
+      }
       const anyMedicalSuccess = success || treatRes.treatedNames.length > 0;
 
       const event: ApplyResolvedEvent | ApplyFailedEvent = anyMedicalSuccess

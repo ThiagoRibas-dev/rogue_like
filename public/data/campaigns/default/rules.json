@@ -72,7 +72,16 @@
     "decayTurnsByAppliedTemplate": {
       "lich": "never"
     },
-    "suppressCorpseTagsAny": ["subtype:incorporeal", "type:elemental"]
+    "suppressCorpseTagsAny": ["subtype:incorporeal", "type:elemental"],
+    "harvestYieldRules": [
+      {
+        "id": "venom_gland",
+        "matchTagsAny": ["venomous"],
+        "yieldTag": "venom_gland",
+        "itemId": "raw_venom_gland",
+        "count": 1
+      }
+    ]
   },
   "materials": {
     "stone": {
@@ -144,6 +153,15 @@
       "requiredInputs": [{ "tag": "material:stone_block", "count": 1 }],
       "workUnits": 2,
       "outputs": [{ "itemId": "stone_figurine", "count": 1 }]
+    },
+    "refine_poison_vial": {
+      "id": "refine_poison_vial",
+      "name": "Refine Poison Vial",
+      "workshopTag": "workshop:alchemy",
+      "skillId": "craft_poisonmaking",
+      "requiredInputs": [{ "tag": "raw_venom_reagent", "count": 1 }],
+      "workUnits": 2,
+      "outputs": [{ "itemId": "crafted_poison_vial", "count": 1 }]
     }
   },
   "macroWorld": {

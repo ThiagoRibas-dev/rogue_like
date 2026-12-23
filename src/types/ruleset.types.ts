@@ -23,7 +23,13 @@ import type {
   MovementModes,
   StatusEffectPolarity
 } from './components.types.ts';
-import type { CardinalFacing } from './components/world_components.types.ts';
+import type {
+  CardinalFacing,
+  CorpseHarvestYieldOverride,
+  PrimitiveMetadataRecord
+} from './components/world_components.types.ts';
+import type { CraftingRecipe } from './campaign/meta.ts';
+import type { CraftingBill } from './colony.types.ts';
 import type { GameEvent } from './events.types.ts';
 import type { EntityId, GameState, SubTargetCandidateDTO, TargetingContext } from './game-state.types.ts';
 import type { MeleeAttackIntent, UseAbilityIntent } from './intents/combat.intents.ts';
@@ -1263,6 +1269,35 @@ export interface RulesetContract {
    * and default ruleset options consumed by `createBlankSlateCampaign()` (`M226`).
    */
   createBlankSlateSeed?(): RulesetBlankSlateSeed;
+
+  /**
+   * Optional hook returning ruleset-derived corpse harvest yield overrides (custom item ID, name,
+   * valuation, extra tags, and flat metadata) captured while the slain victim is still in ECS.
+   */
+  resolveCorpseHarvestProfiles?(
+    state: Readonly<GameState>,
+    victimId: EntityId
+  ): ReadonlyArray<CorpseHarvestYieldOverride>;
+
+  /**
+   * Optional hook invoked when a workshop crafting bill completes so ruleset cartridges can stamp
+   * parameterized crafted outputs (or apply ruleset checks/penalties) without leaking rules to Tier 1.
+   */
+  onWorkshopRecipeCompleted?(
+    state: GameState,
+    params: {
+      readonly workshopId: EntityId;
+      readonly workerId: EntityId;
+      readonly bill: CraftingBill;
+      readonly recipe: CraftingRecipe;
+      readonly spawnedItemIds: ReadonlyArray<EntityId>;
+      readonly consumedIngredientMetadata: ReadonlyArray<PrimitiveMetadataRecord>;
+    }
+  ): {
+    readonly state: GameState;
+    readonly handled?: boolean | undefined;
+    readonly messages?: ReadonlyArray<string> | undefined;
+  };
 }
 
 /** Optional Cartridge-supplied Zod schemas overlaid by the Campaign Editor & Reference Indexer (`M226`). */

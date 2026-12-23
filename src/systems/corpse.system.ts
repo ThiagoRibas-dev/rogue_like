@@ -5,13 +5,16 @@ import { getEntitiesAtPosition } from '../core/ecs/ecs_spatial.ts';
 import {
   ComponentType,
   type CorpseComponent,
+  type CorpseHarvestYieldOverride,
   type InventoryComponent,
+  type ItemComponent,
   type PositionComponent,
   type RulesetDataComponent,
   type TagsComponent,
   type TemplateComponent,
   toItemInstanceId
 } from '../types/components.types.ts';
+import { getActiveRuleset } from '../rulesets/registry.ts';
 import type { CorpseDecayValue } from '../types/campaign/meta.ts';
 import type { EntityId, GameState } from '../types/game-state.types.ts';
 import { reportActorActionBlocked } from './feedback.system.ts';
@@ -290,7 +293,17 @@ export function spawnCorpseForSlainEntity(
   const sourceTemplateId = templateComp?.templateId ?? sourceRaceId ?? 'unknown_creature';
   const creatureName = resolveEntityDisplayName(state, victimId, sourceTemplateId);
 
-  const harvestableTags = deriveHarvestableCorpseTags(state, victimId);
+  const baseHarvestableTags = deriveHarvestableCorpseTags(state, victimId);
+  const rulesetProfiles = getActiveRuleset(state).resolveCorpseHarvestProfiles?.(state, victimId) ?? [];
+  const mergedHarvestableSet = new Set<string>(baseHarvestableTags);
+  const harvestYieldOverrides: Record<string, CorpseHarvestYieldOverride> = {};
+  for (const profile of rulesetProfiles) {
+    if (profile.yieldTag.trim().length === 0) continue;
+    mergedHarvestableSet.add(profile.yieldTag);
+    harvestYieldOverrides[profile.yieldTag] = profile;
+  }
+  const harvestableTags = Array.from(mergedHarvestableSet);
+  const hasOverrides = Object.keys(harvestYieldOverrides).length > 0;
   const preserveFromDecay =
     effectiveDecayTurns >= Number.MAX_SAFE_INTEGER ||
     corpseRules?.suppressDecayTagsAny?.some((t) => semanticTags.includes(t)) === true;
@@ -322,7 +335,8 @@ export function spawnCorpseForSlainEntity(
     diedAtTurn: nextState.globalTurn,
     decayTurn: preserveFromDecay ? Number.MAX_SAFE_INTEGER : nextState.globalTurn + Math.max(1, effectiveDecayTurns),
     harvestableTags,
-    harvestedTags: []
+    harvestedTags: [],
+    ...(hasOverrides ? { harvestYieldOverrides } : {})
   };
   nextState = addComponent(nextState, corpseId, corpseComp);
   const corpseEntityTags = [
@@ -356,24 +370,40 @@ function spawnHarvestYieldItemForActor(
   tagToHarvest: string
 ): GameState {
   const matchingRule = state.campaign.rules.corpse?.harvestYieldRules?.find((r) => r.yieldTag === tagToHarvest);
+  const override = corpse.harvestYieldOverrides?.[tagToHarvest];
   const spawnCount = Math.max(1, matchingRule?.count ?? 1);
+  const preferredItemId = override?.itemId ?? matchingRule?.itemId;
   const matchedTemplate =
-    (matchingRule?.itemId ? state.campaign.items[matchingRule.itemId] : undefined) ??
+    (preferredItemId ? state.campaign.items[preferredItemId] : undefined) ??
     Object.values(state.campaign.items).find((itemDef) =>
       (itemDef.tags ?? []).includes(`harvest_yield:${tagToHarvest}`)
     );
-  const itemTemplateId = matchingRule?.itemId ?? matchedTemplate?.id ?? `harvested_${tagToHarvest}`;
+  const itemTemplateId = preferredItemId ?? matchedTemplate?.id ?? `harvested_${tagToHarvest}`;
+  const itemTags = Array.from(
+    new Set<string>([
+      'harvest_yield',
+      tagToHarvest,
+      `source:${corpse.sourceTemplateId}`,
+      ...(override?.extraTags ?? [])
+    ])
+  );
 
   let nextState = state;
   for (let i = 0; i < spawnCount; i++) {
     const [afterCreate, itemId] = createEntity(nextState);
     nextState = afterCreate;
 
-    nextState = addComponent(nextState, itemId, {
+    const itemComp: ItemComponent = {
       type: ComponentType.Item,
       itemId: itemTemplateId,
-      instanceId: toItemInstanceId(`${itemTemplateId}_${itemId}`)
-    });
+      instanceId: toItemInstanceId(`${itemTemplateId}_${itemId}`),
+      ...(override?.customName !== undefined ? { customName: override.customName } : {}),
+      ...(override?.customDescription !== undefined ? { customDescription: override.customDescription } : {}),
+      ...(override?.customBaseValue !== undefined ? { customBaseValue: override.customBaseValue } : {}),
+      ...(override?.customCurrencyUnit !== undefined ? { customCurrencyUnit: override.customCurrencyUnit } : {}),
+      ...(override?.harvestMetadata !== undefined ? { customMetadata: override.harvestMetadata } : {})
+    };
+    nextState = addComponent(nextState, itemId, itemComp);
     nextState = addComponent(nextState, itemId, {
       type: ComponentType.Renderable,
       glyph: matchedTemplate?.glyph ?? ',',
@@ -382,7 +412,7 @@ function spawnHarvestYieldItemForActor(
     });
     nextState = addComponent(nextState, itemId, {
       type: ComponentType.Tags,
-      tags: ['harvest_yield', tagToHarvest, `source:${corpse.sourceTemplateId}`]
+      tags: itemTags
     });
 
     const inv = getComponent(nextState, actorId, ComponentType.Inventory) as InventoryComponent | undefined;

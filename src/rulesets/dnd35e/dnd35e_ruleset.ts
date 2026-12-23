@@ -22,6 +22,10 @@ import {
   findDnD35eAbilityHandlerByTargetingVerb
 } from './cartridge/ability_dispatch_registry.ts';
 import { tryDnD35ePurgeStatusEffect } from './afflictions/affliction_cure.ts';
+import {
+  onDnD35eWorkshopRecipeCompleted,
+  resolveDnD35eCorpseHarvestProfiles
+} from './afflictions/affliction_crafting.ts';
 import { resolveDnD35eAfflictionStage } from './afflictions/affliction_progression.ts';
 import { processDnD35eDamage, resolveDnD35eMeleeAttack } from './cartridge/dnd35e_combat_adapter.ts';
 import { onDnD35eStatusEffectExpired, projectDnD35eActiveEffects } from './cartridge/dnd35e_active_effects.ts';
@@ -738,5 +742,7 @@ export const dnd35eRulesetContract: RulesetContract = {
       friendlyFirePolicy: DND35E_DEFAULT_FRIENDLY_FIRE_POLICY,
       rulesetOptions: { ...DEFAULT_DND35E_RULESET_OPTIONS }
     };
-  }
+  },
+  resolveCorpseHarvestProfiles: resolveDnD35eCorpseHarvestProfiles,
+  onWorkshopRecipeCompleted: onDnD35eWorkshopRecipeCompleted
 };

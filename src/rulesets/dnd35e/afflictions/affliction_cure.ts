@@ -16,7 +16,13 @@ import type { EntityId, GameState } from '../../../types/game-state.types.ts';
 import type { StatusPurgeAttemptContext, StatusPurgeAttemptResult } from '../../../types/ruleset.types.ts';
 import { evaluateDiceExpression } from '../math/dice.ts';
 import { getDnD35EntityData, setDnD35EntityData } from '../srd_registry.ts';
+import { DND35E_POISON_QUALITY } from '../constants/protocol_keys.constants.ts';
 import { getDnD35SystemContent } from '../types/dnd35e_system.types.ts';
+import {
+  getGrippingDegreeFromQualities,
+  hasPoisonQuality,
+  resolveEffectivePoisonQualities
+} from './affliction_qualities.ts';
 
 const CL_CHECK_DICE = '1d20';
 const TREAT_BONUS_VALUE = 4;
@@ -78,12 +84,18 @@ export function tryDnD35ePurgeStatusEffect(
     return { state: runningState, handled: true, cured: false, message: msg };
   }
 
-  // Spell-resistant poison (Dragon #322 / custom) requires CL check vs effective DC.
-  if (def?.cureRequirements.spellResistanceFromDc === true) {
-    const effectiveDc = prog.overrideDc ?? def.defaultDc;
+  const mergedQualities = resolveEffectivePoisonQualities(def?.qualities, prog.qualities);
+  const grippingDegree = prog.grippingDegree ?? getGrippingDegreeFromQualities(mergedQualities);
+  const isSpellResistant =
+    def?.cureRequirements.spellResistanceFromDc === true ||
+    hasPoisonQuality(mergedQualities, DND35E_POISON_QUALITY.SpellResistant);
+
+  // Spell-resistant poison (Dragon #322 / custom) requires CL check vs base DC.
+  if (isSpellResistant) {
+    const spellResistance = prog.overrideDc ?? def?.defaultDc ?? 15;
     const clRoll = evaluateDiceExpression(CL_CHECK_DICE).total;
-    if (clRoll + cl < effectiveDc) {
-      const msg = `${label} resists magical curing (CL check ${clRoll} + ${cl} vs DC ${effectiveDc}).`;
+    if (clRoll + cl < spellResistance) {
+      const msg = `${label} resists magical curing (CL check ${clRoll} + ${cl} vs SR ${spellResistance}).`;
       runningState = addMessage(runningState, msg, MessageLogCategory.System);
       return { state: runningState, handled: true, cured: false, message: msg };
     }
@@ -108,9 +120,16 @@ export function tryDnD35ePurgeStatusEffect(
   }
 
   // Gripping quality: Neutralize Poison counts as 1 successful save instead of instant removal.
-  const grippingCount = def?.cureRequirements.neutralizeCountsAsSaves;
-  if (grippingCount !== undefined && grippingCount > 0 && context.purgeKind === 'neutralize') {
-    const req = prog.recoverySavesRequired ?? def?.recovery.savesRequired ?? 1;
+  const defGrippingCount = def?.cureRequirements.neutralizeCountsAsSaves ?? 0;
+  const grippingCount = defGrippingCount > 0 ? defGrippingCount : grippingDegree > 0 ? 1 : 0;
+  if (grippingCount > 0 && context.purgeKind === 'neutralize') {
+    const hasRepeating = hasPoisonQuality(mergedQualities, DND35E_POISON_QUALITY.Repeating);
+    const req =
+      grippingDegree > 0
+        ? hasRepeating
+          ? Math.max(2, grippingDegree)
+          : grippingDegree
+        : (prog.recoverySavesRequired ?? def?.recovery.savesRequired ?? 1);
     const nextConsec = prog.consecutiveSuccesses + grippingCount;
     if (nextConsec < req) {
       const updatedEffect: ActiveStatusEffect = {

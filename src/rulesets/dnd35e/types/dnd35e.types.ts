@@ -442,6 +442,19 @@ export interface DnD35EntityData {
   readonly knownPersonalTruenameEntityIds?: ReadonlyArray<number> | undefined;
   /** Prior successful Truename utterance count today per utteranceId (Law of Resistance +2 DC each, Gap 30). */
   readonly lawOfResistanceCountByUtteranceId?: Readonly<Record<string, number>> | undefined;
+  /** Active multi-week Craft (poisonmaking) projects keyed by canonical `poisonId` (`M233`). */
+  readonly poisonmakingProjects?: Readonly<Record<string, DnD35PoisonmakingProjectState>> | undefined;
+}
+
+/** Pure JSON-serializable multi-week Craft (poisonmaking) progress ledger entry (`M233`). */
+export interface DnD35PoisonmakingProjectState {
+  readonly poisonId: string;
+  readonly targetMarketPriceGp: number;
+  readonly baseRawCostGp: number;
+  readonly usedRawVenomGland: boolean;
+  readonly progressGp: number;
+  readonly pendingReplacementGoldGp: number;
+  readonly weeksSpent: number;
 }
 
 /** Dual-axis Heroes of Horror Taint state stored on `DnD35EntityData.taint` (`Gap 10`). */

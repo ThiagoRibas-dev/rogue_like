@@ -671,7 +671,7 @@ describe('Phase 23: D&D 3.5e Core 11 Classes, 5 NPC Classes, Prestige Classes, A
     expect(sys.races['beholder']?.isPlayableRace).toBe(false);
 
     // 2. All 55 D&D skills loaded with synergies, actions, and Take 10/20 flags
-    expect(Object.keys(sys.skills).length).toBe(55);
+    expect(Object.keys(sys.skills).length).toBe(56);
     const bluffTargets = getSkillsGrantedSynergyBy('bluff', sys.skills);
     expect(bluffTargets).toContain('diplomacy');
     expect(bluffTargets).toContain('disguise');

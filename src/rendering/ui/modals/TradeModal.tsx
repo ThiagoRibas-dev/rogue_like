@@ -177,7 +177,7 @@ export function TradeModal(): JSX.Element | null {
                 const def = state.campaign.items[itemComp.itemId];
                 if (!def) return null;
 
-                const price = getEffectiveItemPriceInBaseUnits(state, def, npcId, playerId, false);
+                const price = getEffectiveItemPriceInBaseUnits(state, def, npcId, playerId, false, itemComp);
                 const canAfford = playerBalance >= price;
                 const displayName = resolveEntityDisplayName(state, itemEntityId, def.name ?? itemComp.itemId);
 
@@ -229,7 +229,7 @@ export function TradeModal(): JSX.Element | null {
                 const isBuyable =
                   !def.currencyGrant &&
                   (shop.buyTags.length === 0 || (def.tags?.some((t) => shop.buyTags.includes(t)) ?? false));
-                const sellPrice = getEffectiveItemPriceInBaseUnits(state, def, npcId, playerId, true);
+                const sellPrice = getEffectiveItemPriceInBaseUnits(state, def, npcId, playerId, true, itemComp);
                 const buybackEligibility =
                   isBuyable && sellPrice > 0
                     ? evaluateMerchantBuybackEligibility(state, npcId, def, sellPrice, playerId, itemEntityId)

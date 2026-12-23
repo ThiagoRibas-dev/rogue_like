@@ -2,6 +2,7 @@ import type { CampaignData } from '../../types/campaign.types.ts';
 import { VALID_INVARIANT_CONDITION_RULES } from '../../types/components/actor_components.types.ts';
 import type { ValidationError } from '../../types/ruleset.types.ts';
 import { getDnD35Archetype } from './archetype_resolver.ts';
+import { isDnD35PoisonQualityToken } from './afflictions/affliction_qualities.ts';
 import { STARTING_EQUIPMENT_PACKAGES } from './builder/starting_packages.ts';
 import { type DnD35SystemContent, DnD35SystemContentSchema } from './types/dnd35e_system.types.ts';
 import {
@@ -541,6 +542,17 @@ export function validateDnD35eSystemContentIntegrity(
         message: `Poison key "${poisonKey}" does not match inner id "${poisonDef.id}".`,
         severity: 'error'
       });
+    }
+    if (poisonDef.qualities) {
+      for (const quality of poisonDef.qualities) {
+        if (!isDnD35PoisonQualityToken(quality)) {
+          errors.push({
+            path: `systemContent.poisons.${poisonKey}.qualities`,
+            message: `Poison "${poisonKey}" contains unknown quality token "${quality}".`,
+            severity: 'error'
+          });
+        }
+      }
     }
   }
 

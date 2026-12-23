@@ -135,8 +135,8 @@ function hydratePhrenicWithPp(state: GameState, entityId: EntityId, ppAmount: nu
 }
 
 describe('Milestone 221C-C Part 1 — Batch 8 Gaps 15–22 Live Pipelines', () => {
-  test('Gap 18 (Psionic & Truename Skills + Psionic Affinity): 55 skills load, UPD blocks Take 10/20, synergies & +2 feat apply', () => {
-    expect(Object.keys(sys.skills).length).toBe(55);
+  test('Gap 18 (Psionic & Truename Skills + Psionic Affinity): 56 skills load, UPD blocks Take 10/20, synergies & +2 feat apply', () => {
+    expect(Object.keys(sys.skills).length).toBe(56);
     expect(sys.skills['use_psionic_device']?.take10Allowed).toBe(false);
     expect(sys.skills['use_psionic_device']?.take20Allowed).toBe(false);
     expect(sys.skills['psicraft']?.take10Allowed).toBe(true);

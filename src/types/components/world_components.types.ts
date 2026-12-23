@@ -406,6 +406,27 @@ export interface StructuralComponent {
   readonly storedSpellIds?: ReadonlyArray<string> | undefined;
 }
 
+/** Pure JSON-serializable flat metadata value stored on harvests, items, and workshop bills. */
+export type PrimitiveMetadataValue = string | number | boolean;
+
+/** Pure JSON-serializable flat metadata record stored on harvests, items, and workshop bills. */
+export type PrimitiveMetadataRecord = Readonly<Record<string, PrimitiveMetadataValue>>;
+
+/**
+ * Ruleset-agnostic per-yield override stamped on a corpse at spawn time so harvesting emits
+ * creature-specific reagents/items without creating hundreds of duplicate template items.
+ */
+export interface CorpseHarvestYieldOverride {
+  readonly yieldTag: string;
+  readonly itemId?: string | undefined;
+  readonly customName?: string | undefined;
+  readonly customDescription?: string | undefined;
+  readonly customBaseValue?: number | undefined;
+  readonly customCurrencyUnit?: string | undefined;
+  readonly extraTags?: ReadonlyArray<string> | undefined;
+  readonly harvestMetadata?: PrimitiveMetadataRecord | undefined;
+}
+
 /**
  * Tier 1 Console decaying physical corpse component dropped by slain corporeal actors.
  * Supports harvesting (`harvestableTags`), necromancy husk consumption, and fire denial symmetrically.
@@ -423,6 +444,8 @@ export interface CorpseComponent {
   readonly decayTurn: number;
   readonly harvestableTags: ReadonlyArray<string>;
   readonly harvestedTags?: ReadonlyArray<string> | undefined;
+  /** Optional per-yield-tag ruleset overrides captured when the corpse was spawned. */
+  readonly harvestYieldOverrides?: Readonly<Record<string, CorpseHarvestYieldOverride>> | undefined;
   /** Turn timestamp when Speak with Dead last communed with this corpse (7-day RAW cooldown, `M221A`). */
   readonly lastSpokenWithTurn?: number | undefined;
 }

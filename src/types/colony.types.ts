@@ -1,4 +1,5 @@
 import type { EntityId } from './game-state.types.ts';
+import type { PrimitiveMetadataRecord } from './components/world_components.types.ts';
 
 /** Open spatial terrain/object designation identifier (seeded canonical defaults + Tier 3 `job_types.json`). */
 export type DesignationKind = string;
@@ -67,6 +68,8 @@ export interface CraftingBill {
   readonly completedCount: number;
   readonly workProgress: number;
   readonly paused: boolean;
+  /** Optional flat ruleset parameters (e.g. target poisonId or crafting options). */
+  readonly recipeContext?: PrimitiveMetadataRecord | undefined;
 }
 
 /** Runtime workshop state associating a world station entity with its ordered bill queue. */

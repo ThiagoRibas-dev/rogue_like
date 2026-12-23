@@ -1,7 +1,8 @@
 /**
- * @file D&D 3.5e Enchanting & Augment Workbench Modal (Phase 51 Milestone 194).
+ * @file D&D 3.5e Enchanting, Poisonmaking & Augment Workbench Modal (`M194` / `M233`).
  * Lets players inspect, enhance (+1..+5 and declarative weapon/armor properties), compose MIC Table 6-11
- * common effects, and attach/detach Augment Crystals with live SRD GP / XP / Crafting Day previews.
+ * common effects, attach/detach Augment Crystals, synthesize poisons via `Craft (poisonmaking)`, and
+ * infuse Dragon #322 magic poisons via `Brew Potion`.
  */
 
 import type { JSX } from 'preact';
@@ -15,7 +16,6 @@ import {
   computeItemConstructionCost,
   executeItemConstruction
 } from '../../../../rulesets/dnd35e/equipment/item_construction.ts';
-import { getDnD35EntityData } from '../../../../rulesets/dnd35e/srd_registry.ts';
 import { parseParameterizedFeatId } from '../../../../rulesets/dnd35e/effect_bundle.ts';
 import {
   applyWorkbenchEnchantment,
@@ -34,7 +34,7 @@ import {
   resolveEffectiveItemDefinition,
   resolveEffectiveItemEnhancementBonus
 } from '../../../../rulesets/dnd35e/equipment/item_inheritance.ts';
-import { getDnD35ItemsRegistry } from '../../../../rulesets/dnd35e/srd_registry.ts';
+import { getDnD35EntityData, getDnD35ItemsRegistry } from '../../../../rulesets/dnd35e/srd_registry.ts';
 import {
   type DnD35ItemEnhancement,
   getDnD35SystemContent
@@ -53,12 +53,15 @@ import { Button } from '../../primitives/Button.tsx';
 import { Chip } from '../../primitives/DataDisplay.tsx';
 import { ModalShell } from '../../primitives/ModalShell.tsx';
 import { SplitPane } from '../../primitives/Panel.tsx';
+import { DnD35eWorkbenchBrewPoisonTab } from './DnD35eWorkbenchBrewPoisonTab.tsx';
+import { DnD35eWorkbenchPoisonTab } from './DnD35eWorkbenchPoisonTab.tsx';
 
 /** Props for `<DnD35eWorkbenchModal />`. */
 export interface DnD35eWorkbenchModalProps {
   readonly state: GameState;
 }
 
+/** D&D 3.5e Workbench modal hosting Enchant & Socket, Poisonmaking, and Brew Potion tabs. */
 export function DnD35eWorkbenchModal({ state }: DnD35eWorkbenchModalProps): JSX.Element {
   const playerId = getPlayerEntityId(state);
   const sys = getDnD35SystemContent(state.campaign);
@@ -87,7 +90,10 @@ export function DnD35eWorkbenchModal({ state }: DnD35eWorkbenchModalProps): JSX.
       const baseId = parseParameterizedFeatId(fid).baseFeatId;
       return sys?.feats?.[fid] ?? sys?.feats?.[baseId];
     })
-    .filter((f): f is NonNullable<typeof f> => Boolean(f?.itemCreationProfile ?? f?.effectBundle?.itemCreationProfile));
+    .filter((f): f is NonNullable<typeof f> => {
+      const prof = f?.itemCreationProfile ?? f?.effectBundle?.itemCreationProfile;
+      return Boolean(prof && prof.kind !== 'potion');
+    });
   const playerGoldGp = Math.floor(getEntityCurrencyBalance(state, playerId) / DND35E_CP_PER_GP);
 
   const candidateItemIds = useMemo(() => {
@@ -108,10 +114,11 @@ export function DnD35eWorkbenchModal({ state }: DnD35eWorkbenchModalProps): JSX.
     return list;
   }, [equipment, inventory]);
 
+  const [activeTab, setActiveTab] = useState<'enchant' | 'poison' | 'brew_poison'>('enchant');
   const [selectedItemId, setSelectedItemId] = useState<EntityId | undefined>(candidateItemIds[0]);
   const [feedback, setFeedback] = useState<string>('');
-
   const mergedItems = useMemo(() => getDnD35ItemsRegistry(state.campaign), [state.campaign]);
+
   const activeItemId =
     selectedItemId !== undefined && candidateItemIds.includes(selectedItemId) ? selectedItemId : candidateItemIds[0];
   const activeComp =
@@ -160,241 +167,267 @@ export function DnD35eWorkbenchModal({ state }: DnD35eWorkbenchModalProps): JSX.
       scrollMode="panes"
       onClose={handleClose}
     >
-      <SplitPane
-        leftWidth="34%"
-        left={
-          <div className="ui-stack-sm">
-            {candidateItemIds.map((id) => {
-              const name = resolveEntityDisplayName(state, id, 'Item');
-              const isSelected = id === activeItemId;
-              return (
+      <div className="ui-dnd-chip-row">
+        <Button
+          size="sm"
+          variant={activeTab === 'enchant' ? 'primary' : 'ghost'}
+          onClick={() => setActiveTab('enchant')}
+        >
+          Enchant &amp; Socket
+        </Button>
+        <Button size="sm" variant={activeTab === 'poison' ? 'primary' : 'ghost'} onClick={() => setActiveTab('poison')}>
+          Poisonmaking
+        </Button>
+        <Button
+          size="sm"
+          variant={activeTab === 'brew_poison' ? 'primary' : 'ghost'}
+          onClick={() => setActiveTab('brew_poison')}
+        >
+          Magic Poison (Brew Potion)
+        </Button>
+      </div>
+      {activeTab === 'poison' ? (
+        <DnD35eWorkbenchPoisonTab
+          state={state}
+          playerId={playerId}
+          feedback={feedback}
+          onClearFeedback={() => setFeedback('')}
+          onRunMutation={runMutation}
+        />
+      ) : activeTab === 'brew_poison' ? (
+        <DnD35eWorkbenchBrewPoisonTab
+          state={state}
+          playerId={playerId}
+          feedback={feedback}
+          onClearFeedback={() => setFeedback('')}
+          onRunMutation={runMutation}
+        />
+      ) : (
+        <SplitPane
+          leftWidth="34%"
+          left={
+            <div className="ui-stack-sm">
+              {candidateItemIds.map((id) => (
                 <Button
                   key={String(id)}
                   size="sm"
-                  variant={isSelected ? 'primary' : 'ghost'}
+                  variant={id === activeItemId ? 'primary' : 'ghost'}
                   onClick={() => {
                     setSelectedItemId(id);
                     setFeedback('');
                   }}
                 >
-                  {name}
+                  {resolveEntityDisplayName(state, id, 'Item')}
                 </Button>
-              );
-            })}
-            {itemCreationFeats.length > 0 && (
-              <div className="ui-stack-sm">
-                <strong>Item Construction</strong>
-                {itemCreationFeats.map((featDef) => {
-                  const prof = featDef.itemCreationProfile ?? featDef.effectBundle?.itemCreationProfile;
-                  if (!prof) return null;
-                  const sampleCost = computeItemConstructionCost(prof, 1, Math.max(1, fighter?.level ?? 1));
-                  return (
-                    <Button
-                      key={featDef.id}
-                      size="sm"
-                      disabled={prof.requiresDeityLink === true && !playerDnd.deityId}
-                      onClick={() =>
-                        runMutation((live) =>
-                          executeItemConstruction(live, playerId, {
-                            featId: featDef.id,
-                            itemKind: prof.kind,
-                            customName: `${featDef.name} Item`,
-                            spellOrPowerLevel: 1,
-                            casterLevel: Math.max(1, fighter?.level ?? 1),
-                            ...(playerDnd.deityId ? { deityId: playerDnd.deityId } : {})
-                          })
-                        )
-                      }
-                    >
-                      Craft ({sampleCost.goldCostGp} gp / {sampleCost.xpCost} xp)
-                    </Button>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-        }
-        right={
-          !activeItemId || !activeComp || !effDef || !enhResolved ? (
-            <div>Select an item in inventory or equipped gear.</div>
-          ) : (
-            <div className="ui-stack-md">
-              <div className="ui-dnd-chip-row">
-                <Chip active>{`Perm +${enhResolved.permanentBonus}`}</Chip>
-                {enhResolved.overlayTempBonus > 0 && <Chip active>{`Overlay +${enhResolved.overlayTempBonus}`}</Chip>}
-                <Chip>{`Effective +${enhResolved.effectiveBonus}`}</Chip>
-              </div>
-
-              {feedback && <div className="ui-text-muted">{feedback}</div>}
-
-              {hostCraftCat !== undefined && (
+              ))}
+              {itemCreationFeats.length > 0 && (
                 <div className="ui-stack-sm">
-                  <strong>Permanent Enhancement (+1 to +5)</strong>
-                  <div className="ui-dnd-chip-row">
-                    {[1, 2, 3, 4, 5].map((bonus) => {
-                      const nextPriced = computeArmorOrWeaponBasePriceGp({
-                        kind: hostCraftCat,
-                        actualEnhancement: bonus,
-                        enhancements: existingEnhs,
-                        isDoubleWeapon: effDef.weaponStats?.isDoubleWeapon,
-                        includeMasterworkCost: false,
-                        rules: craftingRules
-                      });
-                      const curPriced = computeArmorOrWeaponBasePriceGp({
-                        kind: hostCraftCat,
-                        actualEnhancement: enhResolved.permanentBonus,
-                        enhancements: existingEnhs,
-                        isDoubleWeapon: effDef.weaponStats?.isDoubleWeapon,
-                        includeMasterworkCost: false,
-                        rules: craftingRules
-                      });
-                      const delta = computeCraftingCostAndDays({
-                        targetBasePriceGp: nextPriced.basePriceGp,
-                        previousBasePriceGp: curPriced.basePriceGp,
-                        rules: craftingRules
-                      });
-                      const disabled = bonus <= enhResolved.permanentBonus || !nextPriced.valid;
-                      return (
-                        <Button
-                          key={bonus}
-                          size="sm"
-                          disabled={disabled}
-                          title={
-                            nextPriced.reason ??
-                            `Upgrade to +${bonus}: ${delta.goldCostGp} gp, ${delta.xpCost} XP, ${delta.craftingDays} day(s)`
-                          }
-                          onClick={() =>
-                            runMutation((live) =>
-                              applyWorkbenchEnchantment(live, playerId, activeItemId, {
-                                kind: 'set_enhancement',
-                                bonus
-                              })
-                            )
-                          }
-                        >
-                          +{bonus} ({delta.goldCostGp} gp / {delta.xpCost} xp / {delta.craftingDays}d)
-                        </Button>
-                      );
-                    })}
-                    <Button
-                      size="sm"
-                      title="Imbue this item with a permanent magical glow (20 ft bright / 40 ft shadowy illumination)."
-                      onClick={() =>
-                        runMutation((live) =>
-                          applyWorkbenchEnchantment(live, playerId, activeItemId, { kind: 'grant_glow' })
-                        )
-                      }
-                    >
-                      Grant Magic Glow (20/40 ft)
-                    </Button>
-                  </div>
-
-                  <strong>Special Properties</strong>
-                  <div className="ui-dnd-chip-row">
-                    {Object.values(enhReg).map((enh) => {
-                      const compat = validateEnhancementCompatibility(
-                        effDef,
-                        activeComp,
-                        enh,
-                        existingEnhs,
-                        craftingRules
-                      );
-                      const alreadyHas = existingEnhIds.includes(enh.id);
-                      if (!compat.valid && !alreadyHas) return null;
-                      return (
-                        <Button
-                          key={enh.id}
-                          size="sm"
-                          disabled={alreadyHas}
-                          title={alreadyHas ? 'Already applied.' : (enh.description ?? enh.name)}
-                          onClick={() =>
-                            runMutation((live) =>
-                              applyWorkbenchEnchantment(live, playerId, activeItemId, {
-                                kind: 'add_enhancement',
-                                enhancementId: enh.id
-                              })
-                            )
-                          }
-                        >
-                          {enh.name}
-                        </Button>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
-
-              {effDef.equippable && (
-                <div className="ui-stack-sm">
-                  <strong>MIC Table 6-11 Slot-Combined Common Effects</strong>
-                  <div className="ui-dnd-chip-row">
-                    {Object.values(craftingRules.commonEffects).flatMap((ce) =>
-                      ce.allowedTiers.map((tier) => {
-                        const priced = computeCommonEffectPriceGp(ce, tier, effDef.equippable?.slot, craftingRules);
-                        if (!priced.valid || !priced.isAffinitySlot) return null;
-                        const existingTier = activeComp.combinedEffects?.find((e) => e.effectId === ce.id)?.tier ?? 0;
-                        const disabled = tier <= existingTier;
-                        return (
-                          <Button
-                            key={`${ce.id}:${tier}`}
-                            size="sm"
-                            disabled={disabled}
-                            onClick={() =>
-                              runMutation((live) =>
-                                applyWorkbenchEnchantment(live, playerId, activeItemId, {
-                                  kind: 'attach_mic_effect',
-                                  effectId: ce.id,
-                                  tier
-                                })
-                              )
-                            }
-                          >
-                            +{tier} {ce.name} ({priced.marketPriceGp} gp)
-                          </Button>
-                        );
-                      })
-                    )}
-                  </div>
-                </div>
-              )}
-
-              <div className="ui-stack-sm">
-                <strong>Augment Crystal Sockets</strong>
-                {(activeComp.attachedSockets ?? []).map((sId) => (
-                  <div key={String(sId)} className="ui-dnd-chip-row">
-                    <Chip>{resolveEntityDisplayName(state, sId, 'Crystal')}</Chip>
-                    <Button
-                      size="sm"
-                      onClick={() => runMutation((live) => detachSocketFromItem(live, playerId, activeItemId, sId))}
-                    >
-                      Detach
-                    </Button>
-                  </div>
-                ))}
-                <div className="ui-dnd-chip-row">
-                  {socketCrystalsInInv.map((sId) => {
-                    const sComp = getComponent(state, sId, ComponentType.Item) as ItemComponent | undefined;
-                    const sDef = sComp ? mergedItems[sComp.itemId] : undefined;
-                    if (!sDef) return null;
-                    const v = validateSocketAttachment(effDef, activeComp, sDef);
+                  <strong>Item Construction</strong>
+                  {itemCreationFeats.map((featDef) => {
+                    const prof = featDef.itemCreationProfile ?? featDef.effectBundle?.itemCreationProfile;
+                    if (!prof) return null;
+                    const sampleCost = computeItemConstructionCost(prof, 1, Math.max(1, fighter?.level ?? 1));
                     return (
                       <Button
-                        key={String(sId)}
+                        key={featDef.id}
                         size="sm"
-                        disabled={!v.valid}
-                        title={v.reason ?? sDef.description}
-                        onClick={() => runMutation((live) => attachSocketToItem(live, playerId, activeItemId, sId))}
+                        disabled={prof.requiresDeityLink === true && !playerDnd.deityId}
+                        onClick={() =>
+                          runMutation((live) =>
+                            executeItemConstruction(live, playerId, {
+                              featId: featDef.id,
+                              itemKind: prof.kind,
+                              customName: `${featDef.name} Item`,
+                              spellOrPowerLevel: 1,
+                              casterLevel: Math.max(1, fighter?.level ?? 1),
+                              ...(playerDnd.deityId ? { deityId: playerDnd.deityId } : {})
+                            })
+                          )
+                        }
                       >
-                        Socket {sDef.name}
+                        Craft ({sampleCost.goldCostGp} gp / {sampleCost.xpCost} xp)
                       </Button>
                     );
                   })}
                 </div>
-              </div>
+              )}
             </div>
-          )
-        }
-      />
+          }
+          right={
+            !activeItemId || !activeComp || !effDef || !enhResolved ? (
+              <div>Select an item in inventory or equipped gear.</div>
+            ) : (
+              <div className="ui-stack-md">
+                <div className="ui-dnd-chip-row">
+                  <Chip active>{`Perm +${enhResolved.permanentBonus}`}</Chip>
+                  {enhResolved.overlayTempBonus > 0 && <Chip active>{`Overlay +${enhResolved.overlayTempBonus}`}</Chip>}
+                  <Chip>{`Effective +${enhResolved.effectiveBonus}`}</Chip>
+                </div>
+                {feedback && <div className="ui-text-muted">{feedback}</div>}
+                {hostCraftCat !== undefined && (
+                  <div className="ui-stack-sm">
+                    <strong>Permanent Enhancement (+1 to +5)</strong>
+                    <div className="ui-dnd-chip-row">
+                      {[1, 2, 3, 4, 5].map((bonus) => {
+                        const nextPriced = computeArmorOrWeaponBasePriceGp({
+                          kind: hostCraftCat,
+                          actualEnhancement: bonus,
+                          enhancements: existingEnhs,
+                          isDoubleWeapon: effDef.weaponStats?.isDoubleWeapon,
+                          includeMasterworkCost: false,
+                          rules: craftingRules
+                        });
+                        const curPriced = computeArmorOrWeaponBasePriceGp({
+                          kind: hostCraftCat,
+                          actualEnhancement: enhResolved.permanentBonus,
+                          enhancements: existingEnhs,
+                          isDoubleWeapon: effDef.weaponStats?.isDoubleWeapon,
+                          includeMasterworkCost: false,
+                          rules: craftingRules
+                        });
+                        const delta = computeCraftingCostAndDays({
+                          targetBasePriceGp: nextPriced.basePriceGp,
+                          previousBasePriceGp: curPriced.basePriceGp,
+                          rules: craftingRules
+                        });
+                        return (
+                          <Button
+                            key={bonus}
+                            size="sm"
+                            disabled={bonus <= enhResolved.permanentBonus || !nextPriced.valid}
+                            title={
+                              nextPriced.reason ??
+                              `Upgrade to +${bonus}: ${delta.goldCostGp} gp, ${delta.xpCost} XP, ${delta.craftingDays} day(s)`
+                            }
+                            onClick={() =>
+                              runMutation((live) =>
+                                applyWorkbenchEnchantment(live, playerId, activeItemId, {
+                                  kind: 'set_enhancement',
+                                  bonus
+                                })
+                              )
+                            }
+                          >
+                            +{bonus} ({delta.goldCostGp} gp / {delta.xpCost} xp / {delta.craftingDays}d)
+                          </Button>
+                        );
+                      })}
+                      <Button
+                        size="sm"
+                        title="Imbue this item with a permanent magical glow (20 ft bright / 40 ft shadowy illumination)."
+                        onClick={() =>
+                          runMutation((live) =>
+                            applyWorkbenchEnchantment(live, playerId, activeItemId, { kind: 'grant_glow' })
+                          )
+                        }
+                      >
+                        Grant Magic Glow (20/40 ft)
+                      </Button>
+                    </div>
+                    <strong>Special Properties</strong>
+                    <div className="ui-dnd-chip-row">
+                      {Object.values(enhReg).map((enh) => {
+                        const compat = validateEnhancementCompatibility(
+                          effDef,
+                          activeComp,
+                          enh,
+                          existingEnhs,
+                          craftingRules
+                        );
+                        const alreadyHas = existingEnhIds.includes(enh.id);
+                        if (!compat.valid && !alreadyHas) return null;
+                        return (
+                          <Button
+                            key={enh.id}
+                            size="sm"
+                            disabled={alreadyHas}
+                            title={alreadyHas ? 'Already applied.' : (enh.description ?? enh.name)}
+                            onClick={() =>
+                              runMutation((live) =>
+                                applyWorkbenchEnchantment(live, playerId, activeItemId, {
+                                  kind: 'add_enhancement',
+                                  enhancementId: enh.id
+                                })
+                              )
+                            }
+                          >
+                            {enh.name}
+                          </Button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+                {effDef.equippable && (
+                  <div className="ui-stack-sm">
+                    <strong>MIC Table 6-11 Slot-Combined Common Effects</strong>
+                    <div className="ui-dnd-chip-row">
+                      {Object.values(craftingRules.commonEffects).flatMap((ce) =>
+                        ce.allowedTiers.map((tier) => {
+                          const priced = computeCommonEffectPriceGp(ce, tier, effDef.equippable?.slot, craftingRules);
+                          if (!priced.valid || !priced.isAffinitySlot) return null;
+                          const existingTier = activeComp.combinedEffects?.find((e) => e.effectId === ce.id)?.tier ?? 0;
+                          return (
+                            <Button
+                              key={`${ce.id}:${tier}`}
+                              size="sm"
+                              disabled={tier <= existingTier}
+                              onClick={() =>
+                                runMutation((live) =>
+                                  applyWorkbenchEnchantment(live, playerId, activeItemId, {
+                                    kind: 'attach_mic_effect',
+                                    effectId: ce.id,
+                                    tier
+                                  })
+                                )
+                              }
+                            >
+                              +{tier} {ce.name} ({priced.marketPriceGp} gp)
+                            </Button>
+                          );
+                        })
+                      )}
+                    </div>
+                  </div>
+                )}
+                <div className="ui-stack-sm">
+                  <strong>Augment Crystal Sockets</strong>
+                  {(activeComp.attachedSockets ?? []).map((sId) => (
+                    <div key={String(sId)} className="ui-dnd-chip-row">
+                      <Chip>{resolveEntityDisplayName(state, sId, 'Crystal')}</Chip>
+                      <Button
+                        size="sm"
+                        onClick={() => runMutation((live) => detachSocketFromItem(live, playerId, activeItemId, sId))}
+                      >
+                        Detach
+                      </Button>
+                    </div>
+                  ))}
+                  <div className="ui-dnd-chip-row">
+                    {socketCrystalsInInv.map((sId) => {
+                      const sComp = getComponent(state, sId, ComponentType.Item) as ItemComponent | undefined;
+                      const sDef = sComp ? mergedItems[sComp.itemId] : undefined;
+                      if (!sDef) return null;
+                      const v = validateSocketAttachment(effDef, activeComp, sDef);
+                      return (
+                        <Button
+                          key={String(sId)}
+                          size="sm"
+                          disabled={!v.valid}
+                          title={v.reason ?? sDef.description}
+                          onClick={() => runMutation((live) => attachSocketToItem(live, playerId, activeItemId, sId))}
+                        >
+                          Socket {sDef.name}
+                        </Button>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+            )
+          }
+        />
+      )}
     </ModalShell>
   );
 }

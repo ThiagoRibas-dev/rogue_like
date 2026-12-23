@@ -352,6 +352,38 @@
       "Do not duplicate SRD pricing or socket compatibility checks outside src/rulesets/dnd35e/equipment/item_crafting.ts."
     ]
   },
+  "src/rendering/ui/cartridges/dnd35e/DnD35eWorkbenchPoisonTab.tsx": {
+    "domain": "D&D 3.5e: Tactical UI & Character Sheet",
+    "tier": "tier2_ui",
+    "responsibility": "Preact Workbench Poisonmaking tab projecting raw venom glands, weekly Craft (poisonmaking) progress, Craft (alchemy) fallback, and matching workshop bill queueing.",
+    "canonicalEntryPoints": [
+      "DnD35eWorkbenchPoisonTab",
+      "DnD35eWorkbenchPoisonTabProps"
+    ],
+    "ownershipBoundary": {
+      "includes": "Poisonmaking Workbench UI view and workshop bill trigger.",
+      "excludes": "Craft (poisonmaking) math and project state mutation (owned by src/rulesets/dnd35e/afflictions/affliction_crafting.ts)."
+    },
+    "antiPatterns": [
+      "Do not duplicate poison crafting DC/price math or queue bills onto workshops whose workshopTag does not match the recipe."
+    ]
+  },
+  "src/rendering/ui/cartridges/dnd35e/DnD35eWorkbenchBrewPoisonTab.tsx": {
+    "domain": "D&D 3.5e: Tactical UI & Character Sheet",
+    "tier": "tier2_ui",
+    "responsibility": "Preact Workbench Brew Potion magic-poison infusion tab projecting actor spellcasting Caster Level selection and incremental Dragon #322 quality pricing.",
+    "canonicalEntryPoints": [
+      "DnD35eWorkbenchBrewPoisonTab",
+      "DnD35eWorkbenchBrewPoisonTabProps"
+    ],
+    "ownershipBoundary": {
+      "includes": "Brew Potion magic-poison UI controls, CL selector, and quality picker.",
+      "excludes": "Dragon #322 pricing math and XP/gold deduction (owned by affliction_qualities.ts and affliction_crafting.ts)."
+    },
+    "antiPatterns": [
+      "Do not use total character level as Caster Level or compound magic poison pricing on top of already-infused customBaseValue."
+    ]
+  },
   "src/rendering/ui/cartridges/dnd35e/DnD35eSpellbookPanes.tsx": {
     "domain": "D&D 3.5e: Tactical UI & Character Sheet",
     "tier": "tier2_ui",
@@ -1252,6 +1284,22 @@
     },
     "antiPatterns": [
       "Never hardcode Dungeon Crasher damage multipliers inside UI or generic intent handlers."
+    ]
+  },
+  "src/rulesets/dnd35e/combat/grapple_resolver.ts": {
+    "domain": "D&D 3.5e: Layer 5 — Combat, Maneuvers & Damage",
+    "tier": "tier2_cartridge",
+    "responsibility": "Executes live ECS D&D 3.5e Grapple maneuvers from actor DAG stats, applies grappled conditions, and triggers Dragon #322 contagious 1-touch contact transfer on touch connection.",
+    "canonicalEntryPoints": [
+      "DnD35eGrappleActionResult",
+      "executeDnD35eGrappleAction"
+    ],
+    "ownershipBoundary": {
+      "includes": "Live ECS grapple execution, grappled condition application, and grapple contagion wiring.",
+      "excludes": "Pure maneuver roll math (owned by maneuvers_conditions.ts) and contagion state mutation (owned by affliction_contagion.ts)."
+    },
+    "antiPatterns": [
+      "Do not bypass executeDnD35eCombatManeuverAction or duplicate contagious contact transfer logic outside affliction_contagion.ts."
     ]
   },
   "src/rulesets/dnd35e/combat/charge_resolver.ts": {
@@ -5718,6 +5766,63 @@
     },
     "antiPatterns": [
       "Never purge locked afflictions like Mummy Rot without first unlocking lock:curse via curse_unlock."
+    ]
+  },
+  "src/rulesets/dnd35e/afflictions/affliction_qualities.ts": {
+    "domain": "D&D 3.5e: Combat & Tactical Action Resolution",
+    "tier": "tier2_cartridge",
+    "responsibility": "Canonical SPOC for Dragon #322 magic poison quality specs (SL/CL/gripping degree), quality merging, Maximize/Empower dice evaluation, and Brew Potion pricing math.",
+    "canonicalEntryPoints": [
+      "DND35E_POISON_QUALITY_SPECS",
+      "resolveEffectivePoisonQualities",
+      "getGrippingDegreeFromQualities",
+      "hasPoisonQuality",
+      "formatPoisonQualitiesLabel",
+      "evaluateAfflictionValueWithQualities",
+      "calculateMagicPoisonBrewPricing",
+      "isDnD35PoisonQualityToken"
+    ],
+    "ownershipBoundary": {
+      "includes": "Pure quality metadata, validation guards, Maximize/Empower evaluation, and Brew Potion SL x CL pricing.",
+      "excludes": "Live ECS mutation, contact transfers (affliction_contagion.ts), or Craft/Brew execution (affliction_crafting.ts)."
+    },
+    "antiPatterns": [
+      "Never duplicate Dragon #322 SL/CL lookup tables or regex-match gripping degrees."
+    ]
+  },
+  "src/rulesets/dnd35e/afflictions/affliction_contagion.ts": {
+    "domain": "D&D 3.5e: Combat & Tactical Action Resolution",
+    "tier": "tier2_cartridge",
+    "responsibility": "Canonical SPOC for Dragon #322 contagious 1-touch contact poison transfers across unarmed/natural hits, grapples, touch spells, and Heal on another actor.",
+    "canonicalEntryPoints": [
+      "triggerContagiousPoisonContactTransfer",
+      "applyGrappleContagiousContactTransfer"
+    ],
+    "ownershipBoundary": {
+      "includes": "Single-use charge consumption, stripping 'contagious' to prevent epidemics, and delegating exposure to exposeActorToAffliction.",
+      "excludes": "Weapon coating application or general affliction ticking."
+    },
+    "antiPatterns": [
+      "Never transfer contagious poisons without decrementing contagiousChargesRemaining to 0 and stripping the contagious token."
+    ]
+  },
+  "src/rulesets/dnd35e/afflictions/affliction_crafting.ts": {
+    "domain": "D&D 3.5e: Combat & Tactical Action Resolution",
+    "tier": "tier2_cartridge",
+    "responsibility": "Canonical SPOC for D&D 3.5e corpse venom gland extraction overrides, RAW Craft (poisonmaking) weekly progress, Brew Potion magic poison infusion, and workshop bill completion.",
+    "canonicalEntryPoints": [
+      "resolveDnD35eCorpseHarvestProfiles",
+      "findMatchingRawVenomGland",
+      "executeDnD35eCraftPoisonmakingWeek",
+      "executeDnD35eBrewMagicPoison",
+      "onDnD35eWorkshopRecipeCompleted"
+    ],
+    "ownershipBoundary": {
+      "includes": "Venom gland 1/6 valuation/discount, check x DC gp/week progress, Craft (alchemy) -4 substitution, ruin penalty, Brew Potion gold/XP/downtime execution, and workshop stamping.",
+      "excludes": "Tier-1 corpse spawning (corpse.system.ts) or workshop bill queue management (workshop.system.ts)."
+    },
+    "antiPatterns": [
+      "Never hardcode specific poison IDs or skip Brew Potion feat/CL/gold/XP validation."
     ]
   }
 }

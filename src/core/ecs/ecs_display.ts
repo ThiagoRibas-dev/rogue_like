@@ -29,6 +29,9 @@ export function resolveEntityDisplayName(state: Readonly<GameState>, entityId: E
 
   const item = readComp(ComponentType.Item);
   if (item) {
+    if (item.customName && item.customName.trim().length > 0) {
+      return item.customName;
+    }
     const itemDef = state.campaign.items[item.itemId];
     const isIdentified = state.identifiedItems.has(item.itemId);
     const resolvedItemName = isIdentified

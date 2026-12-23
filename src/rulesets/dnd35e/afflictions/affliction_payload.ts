@@ -16,14 +16,18 @@ import { evaluateDnD35eEntityDAG } from '../cartridge/dnd35e_dag_adapter.ts';
 import { applyDnD35eAbilityLossToActor, type DnD35AbilityLossDelta } from '../combat/ability_loss_helper.ts';
 import { applyConditionWithEscalation } from '../combat/condition_registry.ts';
 import { resolveActorSavingThrow } from '../combat/saving_throw_resolver.ts';
-import { DND35E_CREATURE_TYPE_TAG } from '../constants/protocol_keys.constants.ts';
-import { evaluateDiceExpression } from '../math/dice.ts';
+import { DND35E_CREATURE_TYPE_TAG, DND35E_POISON_QUALITY } from '../constants/protocol_keys.constants.ts';
 import { resolveTypedModifiers } from '../modifiers/stacking_engine.ts';
 import { getDnD35EntityData, setDnD35EntityData } from '../srd_registry.ts';
 import type { AbilityCollapseState, AbilityId, SaveType, StatModifier } from '../types/stats.types.ts';
 import type { DnD35SystemContent } from '../types/dnd35e_system.types.ts';
 import type { DnD35ConditionId } from '../types/system/base_system.types.ts';
 import type { DnD35AfflictionDefinition, DnD35AfflictionStagePayload } from './affliction_schemas.ts';
+import {
+  evaluateAfflictionValueWithQualities,
+  hasPoisonQuality,
+  resolveEffectivePoisonQualities
+} from './affliction_qualities.ts';
 
 /**
  * Converts a fixed number or dice expression and time unit into deterministic global turns
@@ -32,10 +36,10 @@ import type { DnD35AfflictionDefinition, DnD35AfflictionStagePayload } from './a
 export function resolveAfflictionTurns(
   state: Readonly<GameState>,
   exprOrCount: string | number,
-  unit: 'round' | 'minute' | 'hour' | 'day'
+  unit: 'round' | 'minute' | 'hour' | 'day',
+  qualities?: ReadonlyArray<string>
 ): number {
-  const numericCount =
-    typeof exprOrCount === 'number' ? exprOrCount : Math.max(1, evaluateDiceExpression(exprOrCount.trim()).total);
+  const numericCount = evaluateAfflictionValueWithQualities(exprOrCount, qualities);
   const scale = getEffectiveWorldClockConfig(state as GameState);
   switch (unit) {
     case 'round':
@@ -127,6 +131,7 @@ export function applyAfflictionStagePayload(params: {
   readonly effectiveDc: number;
   readonly sysContent?: DnD35SystemContent | null | undefined;
   readonly interaction?: InteractionChain | undefined;
+  readonly qualities?: ReadonlyArray<string> | undefined;
 }): {
   readonly state: GameState;
   readonly collapseState: AbilityCollapseState;
@@ -134,6 +139,8 @@ export function applyAfflictionStagePayload(params: {
 } {
   let runningState = params.state;
   const { affliction, payload } = params;
+  const effectiveQualities = resolveEffectivePoisonQualities(affliction.qualities, params.qualities);
+  const isDestructive = hasPoisonQuality(effectiveQualities, DND35E_POISON_QUALITY.Destructive);
   const targetName = resolveEntityDisplayName(runningState, params.targetId, 'Creature');
   const summaryParts: string[] = [];
 
@@ -162,7 +169,7 @@ export function applyAfflictionStagePayload(params: {
   }> = [];
   for (let i = 0; i < payload.abilityDeltas.length; i++) {
     const term = payload.abilityDeltas[i]!;
-    const baseAmt = Math.max(1, evaluateDiceExpression(term.dice).total);
+    const baseAmt = Math.max(1, evaluateAfflictionValueWithQualities(term.dice, effectiveQualities));
     const extraFlat = i === 0 ? chaBonus + evilTierBonus : 0;
     rolledDeltas.push({
       ability: term.ability,
@@ -197,9 +204,21 @@ export function applyAfflictionStagePayload(params: {
     }
   }
 
+  const targetDndBefore = isDestructive ? getDnD35EntityData(runningState, params.targetId) : undefined;
   const finalDeltas: DnD35AbilityLossDelta[] = [];
   for (const r of rolledDeltas) {
-    if (drainEscalationTriggered && r.kind === 'damage' && r.amount >= 1) {
+    let effectiveKind: 'damage' | 'drain' = r.kind;
+    if (isDestructive && effectiveKind === 'damage' && targetDndBefore) {
+      const scoreObj = targetDndBefore.abilityScores[r.ability];
+      if (scoreObj.base !== null) {
+        const effBefore = computeEffectiveAbilityScore(scoreObj);
+        if (effBefore !== null && effBefore - r.amount <= 0) {
+          effectiveKind = 'drain';
+        }
+      }
+    }
+
+    if (drainEscalationTriggered && effectiveKind === 'damage' && r.amount >= 1) {
       if (r.amount > 1) {
         finalDeltas.push({ ability: r.ability, kind: 'damage', amount: r.amount - 1 });
       }
@@ -211,8 +230,8 @@ export function applyAfflictionStagePayload(params: {
           : `1 ${r.ability.toUpperCase()} drain`
       );
     } else {
-      finalDeltas.push({ ability: r.ability, kind: r.kind, amount: r.amount });
-      summaryParts.push(`${r.amount} ${r.ability.toUpperCase()} ${r.kind}`);
+      finalDeltas.push({ ability: r.ability, kind: effectiveKind, amount: r.amount });
+      summaryParts.push(`${r.amount} ${r.ability.toUpperCase()} ${effectiveKind}`);
     }
   }
 
@@ -225,7 +244,7 @@ export function applyAfflictionStagePayload(params: {
   runningState = lossRes.state;
 
   if (payload.hpDamageDice) {
-    const hpDmg = Math.max(1, evaluateDiceExpression(payload.hpDamageDice).total);
+    const hpDmg = Math.max(1, evaluateAfflictionValueWithQualities(payload.hpDamageDice, effectiveQualities));
     const existingDmg = getComponent(runningState, params.targetId, ComponentType.Damage) as
       DamageComponent | undefined;
     const dmgInst: DamageInstance = {
@@ -251,7 +270,7 @@ export function applyAfflictionStagePayload(params: {
       conditions: updatedConds
     });
     const durTurns = cond.durationDice
-      ? resolveAfflictionTurns(runningState, cond.durationDice, cond.durationUnit)
+      ? resolveAfflictionTurns(runningState, cond.durationDice, cond.durationUnit, effectiveQualities)
       : undefined;
     runningState = applyStatusEffect(
       runningState,

@@ -18,6 +18,7 @@ import {
 import type { EntityId, GameState } from '../../../types/game-state.types.ts';
 import type { ActiveEffectDisplayDTO } from '../../../types/ruleset.types.ts';
 import { formatTurnDurationCompact } from '../../../utils/duration.ts';
+import { formatPoisonQualitiesLabel } from '../afflictions/affliction_qualities.ts';
 import { DND35E_MANEUVER_KEY } from '../constants/protocol_keys.constants.ts';
 import { evaluateLethalDamageInterception } from '../combat/lethal_interception.ts';
 import { summarizeConditionEffects } from '../combat/maneuvers_conditions.ts';
@@ -279,6 +280,23 @@ export function projectDnD35eActiveEffects(
       );
       if (isSuspended) {
         lockAnnotations.push('Delayed (Ward)');
+      }
+      if (prog.qualities && prog.qualities.length > 0) {
+        const qualityText = formatPoisonQualitiesLabel(prog.qualities);
+        if (qualityText.length > 0) {
+          lockAnnotations.push(qualityText);
+        }
+      }
+      if (prog.grippingDegree !== undefined && prog.grippingDegree > 0) {
+        lockAnnotations.push(
+          `Gripping ${prog.consecutiveSuccesses}/${Math.max(prog.grippingDegree, prog.recoverySavesRequired ?? prog.grippingDegree)}`
+        );
+      }
+      if ((prog.dcEscalationOffset ?? 0) > 0) {
+        lockAnnotations.push(`DC +${prog.dcEscalationOffset}`);
+      }
+      if ((prog.contagiousChargesRemaining ?? 0) > 0) {
+        lockAnnotations.push('Contagious (1 touch)');
       }
       if (lockAnnotations.length > 0) {
         lockLabel = lockAnnotations.join(' • ');

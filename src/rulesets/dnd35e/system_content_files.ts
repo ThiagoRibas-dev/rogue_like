@@ -41,6 +41,7 @@ const SKILL_IDS: ReadonlyArray<string> = [
   'craft_alchemy',
   'craft_armorsmithing',
   'craft_bowmaking',
+  'craft_poisonmaking',
   'craft_trapmaking',
   'craft_weaponsmithing',
   'decipher_script',

@@ -289,6 +289,14 @@ export interface StatusProgressionState {
   readonly lastOutcome?: 'failed' | 'saved' | 'onset' | 'treated' | undefined;
   readonly lastInterruptReason?: string | undefined;
   readonly delayedCondition?: StatusDelayedConditionDescriptor | undefined;
+  /** Optional normalized quality tokens merged from definition and item instance (e.g. Dragon #322). */
+  readonly qualities?: ReadonlyArray<string> | undefined;
+  /** Optional gripping degree (`1..5`) requiring N consecutive daily saves before natural healing resumes. */
+  readonly grippingDegree?: number | undefined;
+  /** Optional remaining 1-touch contact transfer charges (decremented to `0` after transfer). */
+  readonly contagiousChargesRemaining?: number | undefined;
+  /** When true, failed periodic saves reset recovery progress without re-dealing secondary damage. */
+  readonly suppressPeriodicDamage?: boolean | undefined;
 }
 
 /**

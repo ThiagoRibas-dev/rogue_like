@@ -726,6 +726,16 @@
     "isActor": false,
     "tags": ["workshop:masonry"]
   },
+  "alchemy_workshop": {
+    "spriteId": "tile_pressure_plate_up",
+    "id": "alchemy_workshop",
+    "name": "Alchemy & Poison Bench",
+    "glyph": "&",
+    "fg": "#9b59b6",
+    "bg": "transparent",
+    "isActor": false,
+    "tags": ["workshop:alchemy"]
+  },
   "camp_bed": {
     "spriteId": "tile_chest_closed",
     "id": "camp_bed",

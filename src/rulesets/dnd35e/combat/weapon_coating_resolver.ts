@@ -11,6 +11,7 @@ import {
 } from '../../../types/components.types.ts';
 import type { EntityId, GameState } from '../../../types/game-state.types.ts';
 import { exposeActorToAffliction } from '../afflictions/affliction_exposure.ts';
+import { resolveEffectivePoisonQualities } from '../afflictions/affliction_qualities.ts';
 import { evaluateDnD35eEntityDAG } from '../cartridge/dnd35e_dag_adapter.ts';
 import {
   DND35E_CREATURE_TYPE_TAG,
@@ -97,8 +98,16 @@ export function resolveDipWeaponCoating(params: {
   const actorName = resolveEntityDisplayName(state, actorId, 'The actor');
 
   const declarativeCoating = sourceDef?.coating;
+  const instanceCoating = sourceItem.coatingOverride;
+  const mergedQualities = resolveEffectivePoisonQualities(declarativeCoating?.qualities, instanceCoating?.qualities);
+  const resolvedOverridePoisonId = instanceCoating?.poisonId ?? declarativeCoating?.poisonId;
+  const resolvedOverrideDc = instanceCoating?.dcOverride ?? declarativeCoating?.dcOverride;
   const isPoison =
-    declarativeCoating?.isPoison === true || declarativeCoating?.statusId === 'poison' || sourceTags.includes('poison');
+    declarativeCoating?.isPoison === true ||
+    declarativeCoating?.statusId === 'poison' ||
+    instanceCoating?.statusId === 'poison' ||
+    resolvedOverridePoisonId !== undefined ||
+    sourceTags.includes('poison');
   const isOil =
     declarativeCoating?.statusId === 'burning' ||
     sourceTags.includes('flammable_oil') ||
@@ -108,7 +117,7 @@ export function resolveDipWeaponCoating(params: {
     sourceTags.includes('holy_water') ||
     (sourceTags.includes('holy') && sourceTags.includes('splash_weapon'));
 
-  if (!declarativeCoating && !isPoison && !isOil && !isHolyWater) {
+  if (!declarativeCoating && !instanceCoating && !isPoison && !isOil && !isHolyWater) {
     return {
       state: addMessage(state, `You cannot coat ${targetName} with ${sourceName}.`, MessageLogCategory.System),
       success: false,
@@ -150,7 +159,7 @@ export function resolveDipWeaponCoating(params: {
         );
         const poisons = getDnD35SystemContent(nextState.campaign)?.poisons;
         const resolvedPoisonId =
-          declarativeCoating?.poisonId ??
+          resolvedOverridePoisonId ??
           Object.values(poisons ?? {}).find((p) => p.kind === 'poison' && p.deliveryVectors.includes('injury'))?.id;
         if (resolvedPoisonId !== undefined) {
           nextState = exposeActorToAffliction({
@@ -158,7 +167,8 @@ export function resolveDipWeaponCoating(params: {
             targetId: actorId,
             afflictionId: resolvedPoisonId,
             sourceEntityId: actorId,
-            ...(declarativeCoating?.dcOverride !== undefined ? { dcOverride: declarativeCoating.dcOverride } : {}),
+            ...(resolvedOverrideDc !== undefined ? { dcOverride: resolvedOverrideDc } : {}),
+            ...(mergedQualities.length > 0 ? { qualitiesOverride: mergedQualities } : {}),
             interaction: dipInteraction,
             sourcePath: `item:${sourceItem.itemId}:mishap`
           }).state;
@@ -174,60 +184,60 @@ export function resolveDipWeaponCoating(params: {
     }
   }
 
-  const coating: CoatingComponent = declarativeCoating
-    ? {
-        type: ComponentType.Coating,
-        statusId: declarativeCoating.statusId,
-        charges: declarativeCoating.charges,
-        duration: declarativeCoating.duration,
-        coatingItemId: sourceItem.itemId,
-        ...(declarativeCoating.poisonId !== undefined ? { poisonId: declarativeCoating.poisonId } : {}),
-        ...(declarativeCoating.dcOverride !== undefined ? { dcOverride: declarativeCoating.dcOverride } : {}),
-        ...(declarativeCoating.qualities !== undefined && declarativeCoating.qualities.length > 0
-          ? { qualities: declarativeCoating.qualities }
-          : {}),
-        ...(declarativeCoating.bonusDamageDice !== undefined
-          ? { bonusDamageDice: declarativeCoating.bonusDamageDice }
-          : {}),
-        ...(declarativeCoating.bonusDamageType !== undefined
-          ? { bonusDamageType: declarativeCoating.bonusDamageType }
-          : {}),
-        ...(declarativeCoating.targetConditionTag !== undefined
-          ? { targetConditionTag: declarativeCoating.targetConditionTag }
-          : {}),
-        interaction: dipInteraction
-      }
-    : isPoison
+  const coating: CoatingComponent =
+    declarativeCoating || instanceCoating
       ? {
           type: ComponentType.Coating,
-          statusId: 'poison',
-          charges: 1,
-          duration: DEFAULT_COATING_DURATION_TURNS,
+          statusId: instanceCoating?.statusId ?? declarativeCoating?.statusId ?? (isPoison ? 'poison' : 'burning'),
+          charges: instanceCoating?.charges ?? declarativeCoating?.charges ?? 1,
+          duration: instanceCoating?.duration ?? declarativeCoating?.duration ?? DEFAULT_COATING_DURATION_TURNS,
           coatingItemId: sourceItem.itemId,
+          ...(resolvedOverridePoisonId !== undefined ? { poisonId: resolvedOverridePoisonId } : {}),
+          ...(resolvedOverrideDc !== undefined ? { dcOverride: resolvedOverrideDc } : {}),
+          ...(mergedQualities.length > 0 ? { qualities: mergedQualities } : {}),
+          ...(declarativeCoating?.bonusDamageDice !== undefined
+            ? { bonusDamageDice: declarativeCoating.bonusDamageDice }
+            : {}),
+          ...(declarativeCoating?.bonusDamageType !== undefined
+            ? { bonusDamageType: declarativeCoating.bonusDamageType }
+            : {}),
+          ...(declarativeCoating?.targetConditionTag !== undefined
+            ? { targetConditionTag: declarativeCoating.targetConditionTag }
+            : {}),
           interaction: dipInteraction
         }
-      : isHolyWater
+      : isPoison
         ? {
             type: ComponentType.Coating,
-            statusId: 'holy_water_splash',
+            statusId: 'poison',
             charges: 1,
             duration: DEFAULT_COATING_DURATION_TURNS,
             coatingItemId: sourceItem.itemId,
-            bonusDamageDice: '2d4',
-            bonusDamageType: 'positive',
-            targetConditionTag: DND35E_CREATURE_TYPE_TAG.Undead,
+            ...(mergedQualities.length > 0 ? { qualities: mergedQualities } : {}),
             interaction: dipInteraction
           }
-        : {
-            type: ComponentType.Coating,
-            statusId: 'burning',
-            charges: 2,
-            duration: DEFAULT_COATING_DURATION_TURNS,
-            coatingItemId: sourceItem.itemId,
-            bonusDamageDice: '1d3',
-            bonusDamageType: 'fire',
-            interaction: dipInteraction
-          };
+        : isHolyWater
+          ? {
+              type: ComponentType.Coating,
+              statusId: 'holy_water_splash',
+              charges: 1,
+              duration: DEFAULT_COATING_DURATION_TURNS,
+              coatingItemId: sourceItem.itemId,
+              bonusDamageDice: '2d4',
+              bonusDamageType: 'positive',
+              targetConditionTag: DND35E_CREATURE_TYPE_TAG.Undead,
+              interaction: dipInteraction
+            }
+          : {
+              type: ComponentType.Coating,
+              statusId: 'burning',
+              charges: 2,
+              duration: DEFAULT_COATING_DURATION_TURNS,
+              coatingItemId: sourceItem.itemId,
+              bonusDamageDice: '1d3',
+              bonusDamageType: 'fire',
+              interaction: dipInteraction
+            };
 
   nextState = consumeOneChargeOrDestroyActorItem(nextState, actorId, coatingSourceEntityId);
   nextState = addComponent(nextState, targetItemEntityId, coating);

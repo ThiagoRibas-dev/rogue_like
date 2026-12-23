@@ -38,9 +38,9 @@ describe('Milestone 113: Complete 50-Skill Matrix & Active Dungeon/Combat Skill 
     expect(sys).not.toBeNull();
     if (!sys) return;
 
-    expect(Object.keys(sys.skills).length).toBe(55);
+    expect(Object.keys(sys.skills).length).toBe(56);
 
-    // Verify 8 new skills are present
+    // Verify 8 new skills plus craft_poisonmaking are present
     const newSkillIds = [
       'knowledge_architecture',
       'knowledge_geography',
@@ -48,6 +48,7 @@ describe('Milestone 113: Complete 50-Skill Matrix & Active Dungeon/Combat Skill 
       'craft_alchemy',
       'craft_armorsmithing',
       'craft_bowmaking',
+      'craft_poisonmaking',
       'craft_trapmaking',
       'craft_weaponsmithing'
     ];

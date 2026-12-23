@@ -837,3 +837,50 @@ export function buildNaturalLimbTag(limbKey: string): string {
 export function buildNaturalLimbMagicTag(limbKey: string): string {
   return `${DND35E_TAG_PREFIX.NaturalLimbMagic}${limbKey}`;
 }
+
+/** Canonical Tier 2 D&D 3.5e poison harvesting/crafting metadata keys and tag prefixes. */
+export const DND35E_POISON_METADATA_KEY = {
+  Kind: 'kind',
+  PoisonId: 'poisonId',
+  MarketPriceGp: 'marketPriceGp',
+  CraftDc: 'craftDc',
+  RawVenomReagent: 'raw_venom_reagent',
+  CraftedPoisonVial: 'crafted_poison_vial',
+  BrewedMagicPoison: 'brewed_magic_poison',
+  PoisonSourceTagPrefix: 'poison_source:'
+} as const;
+
+/** Canonical finite tokens for composable Dragon #322 magic poison qualities. */
+export const DND35E_POISON_QUALITY = {
+  Concentrated: 'concentrated',
+  Potent: 'potent',
+  Gripping1: 'gripping:1',
+  Gripping2: 'gripping:2',
+  Gripping3: 'gripping:3',
+  Gripping4: 'gripping:4',
+  Gripping5: 'gripping:5',
+  Mounting: 'mounting',
+  Repeating: 'repeating',
+  Destructive: 'destructive',
+  Contagious: 'contagious',
+  SpellResistant: 'spell_resistant'
+} as const;
+
+/** Union of canonical finite magic poison quality tokens. */
+export type DnD35PoisonQualityToken = (typeof DND35E_POISON_QUALITY)[keyof typeof DND35E_POISON_QUALITY];
+
+/** Ordered readonly tuple of all valid magic poison quality tokens for Zod `z.enum`. */
+export const DND35E_POISON_QUALITY_VALUES: readonly [DnD35PoisonQualityToken, ...DnD35PoisonQualityToken[]] = [
+  DND35E_POISON_QUALITY.Concentrated,
+  DND35E_POISON_QUALITY.Potent,
+  DND35E_POISON_QUALITY.Gripping1,
+  DND35E_POISON_QUALITY.Gripping2,
+  DND35E_POISON_QUALITY.Gripping3,
+  DND35E_POISON_QUALITY.Gripping4,
+  DND35E_POISON_QUALITY.Gripping5,
+  DND35E_POISON_QUALITY.Mounting,
+  DND35E_POISON_QUALITY.Repeating,
+  DND35E_POISON_QUALITY.Destructive,
+  DND35E_POISON_QUALITY.Contagious,
+  DND35E_POISON_QUALITY.SpellResistant
+];

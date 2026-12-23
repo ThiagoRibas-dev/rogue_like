@@ -13,6 +13,7 @@ import {
 import { ComponentType } from '../types/components.types.ts';
 import type {
   FactionComponent,
+  ItemComponent,
   MemoryComponent,
   ShopComponent,
   TagsComponent,
@@ -246,7 +247,11 @@ export function evaluateMerchantBuybackEligibility(
   }
 
   const currencyConfig = resolveCurrencyConfig(state as GameState);
-  const baseValueUnits = resolveItemBaseValueInBaseUnits(itemDef, currencyConfig);
+  const itemComp =
+    itemEntityId !== undefined
+      ? (getComponent(state, itemEntityId, ComponentType.Item) as ItemComponent | undefined)
+      : undefined;
+  const baseValueUnits = resolveItemBaseValueInBaseUnits(itemDef, currencyConfig, itemComp);
   const gpLimit = economyProfile.gpLimitInBaseUnits;
   if (gpLimit > 0 && (baseValueUnits > gpLimit || effectiveSellPrice > gpLimit)) {
     const formattedLimit = formatCurrency(gpLimit, currencyConfig);
@@ -449,17 +454,18 @@ export function getEffectivePrice(
 }
 
 /**
- * Resolves an item definition's `baseValue` (honoring `currencyUnit` vs `defaultValueDenominationId`)
- * into effective buy/sell base currency units for a given merchant and buyer.
+ * Resolves an item definition's `baseValue` (or per-instance `itemComp.customBaseValue`, honoring
+ * `currencyUnit` vs `defaultValueDenominationId`) into effective buy/sell base currency units for a given merchant and buyer.
  */
 export function getEffectiveItemPriceInBaseUnits(
   state: GameState,
   itemDef: Pick<ItemDefinition, 'baseValue' | 'currencyUnit' | 'tags'>,
   shopEntityId: EntityId,
   buyerEntityId: EntityId,
-  isSellingToShop = false
+  isSellingToShop = false,
+  itemComp?: Pick<ItemComponent, 'customBaseValue' | 'customCurrencyUnit'>
 ): number {
   const currencyConfig = resolveCurrencyConfig(state);
-  const baseValueUnits = resolveItemBaseValueInBaseUnits(itemDef, currencyConfig);
+  const baseValueUnits = resolveItemBaseValueInBaseUnits(itemDef, currencyConfig, itemComp);
   return getEffectivePrice(state, baseValueUnits, shopEntityId, buyerEntityId, isSellingToShop, itemDef.tags);
 }

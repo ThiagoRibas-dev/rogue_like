@@ -19,6 +19,12 @@ import {
   resolveAfflictionTurns,
   resolveContextualAfflictionSaveBonus
 } from './affliction_payload.ts';
+import { DND35E_POISON_QUALITY } from '../constants/protocol_keys.constants.ts';
+import {
+  getGrippingDegreeFromQualities,
+  hasPoisonQuality,
+  resolveEffectivePoisonQualities
+} from './affliction_qualities.ts';
 import type { DnD35AfflictionMagicClass, DnD35AfflictionVector } from './affliction_schemas.ts';
 
 /**
@@ -108,6 +114,12 @@ export function resolveDnD35eAfflictionStage(
     return { state: runningState, outcome: 'resolved_cured' };
   }
 
+  const mergedQualities = resolveEffectivePoisonQualities(def.qualities, prog.qualities);
+  const grippingDegree = prog.grippingDegree ?? getGrippingDegreeFromQualities(mergedQualities);
+  const hasRepeating = hasPoisonQuality(mergedQualities, DND35E_POISON_QUALITY.Repeating);
+  const hasDailyQuality = hasRepeating || grippingDegree > 0;
+  const dailyTurns = resolveAfflictionTurns(runningState, 1, 'day');
+
   const intervalTurns =
     prog.intervalTurns ??
     resolveAfflictionIntervalTurns(
@@ -179,7 +191,8 @@ export function resolveDnD35eAfflictionStage(
         payload: def.initialEffects,
         effectiveDc,
         sysContent,
-        interaction: activeEffect.interaction
+        interaction: activeEffect.interaction,
+        qualities: mergedQualities
       });
       runningState = initPayloadRes.state;
       if (initPayloadRes.summaryParts.length > 0) {
@@ -190,7 +203,7 @@ export function resolveDnD35eAfflictionStage(
         );
       }
       const maxStages = prog.maxStages ?? def.periodicEffects.maxStages;
-      if (maxStages === 1) {
+      if (maxStages === 1 && !hasDailyQuality) {
         return {
           state: runningState,
           outcome: 'resolved_cured',
@@ -205,6 +218,14 @@ export function resolveDnD35eAfflictionStage(
               ? resolveAfflictionTurns(runningState, def.incubation.dice, def.incubation.unit)
               : resolveAfflictionTurns(runningState, 1, def.incubation.unit)
           : intervalTurns;
+      const initEscalation = hasPoisonQuality(mergedQualities, DND35E_POISON_QUALITY.Mounting)
+        ? Math.min(baseDc, (prog.dcEscalationOffset ?? 0) + 2)
+        : prog.dcEscalationOffset;
+      const initReqSaves = hasDailyQuality
+        ? hasRepeating
+          ? Math.max(2, grippingDegree)
+          : grippingDegree
+        : prog.recoverySavesRequired;
       return {
         state: runningState,
         outcome: 'continue',
@@ -214,6 +235,8 @@ export function resolveDnD35eAfflictionStage(
           stageIndex: 1,
           turnsUntilNextCheck: Math.max(1, nextTurns),
           intervalTurns,
+          ...(initReqSaves !== undefined ? { recoverySavesRequired: initReqSaves } : {}),
+          ...(initEscalation !== undefined ? { dcEscalationOffset: initEscalation } : {}),
           ...(consumedInitTreatment !== undefined ? { treatmentSaveBonus: consumedInitTreatment } : {}),
           lastCheckTurn: runningState.globalTurn || 0,
           lastOutcome: 'failed'
@@ -254,7 +277,8 @@ export function resolveDnD35eAfflictionStage(
       payload: def.periodicEffects.payload,
       effectiveDc,
       sysContent,
-      interaction: activeEffect.interaction
+      interaction: activeEffect.interaction,
+      qualities: mergedQualities
     });
     runningState = onsetPayloadRes.state;
     return {
@@ -284,7 +308,8 @@ export function resolveDnD35eAfflictionStage(
       payload: def.periodicEffects.payload,
       effectiveDc,
       sysContent,
-      interaction: activeEffect.interaction
+      interaction: activeEffect.interaction,
+      qualities: mergedQualities
     });
     runningState = onsetRes.state;
     const summaryText = onsetRes.summaryParts.length > 0 ? `: ${onsetRes.summaryParts.join(', ')}` : '';
@@ -354,35 +379,66 @@ export function resolveDnD35eAfflictionStage(
   const maxStages = prog.maxStages ?? def.periodicEffects.maxStages;
 
   if (saveRes.success) {
-    const nextConsec = prog.consecutiveSuccesses + 1;
-    const nextTotal = prog.totalSuccesses + 1;
-    const reqSaves = prog.recoverySavesRequired ?? def.recovery.savesRequired;
-
-    const recovered =
-      def.recovery.mode === 'single_stage' ||
-      (def.recovery.mode === 'consecutive_saves' && reqSaves > 0 && nextConsec >= reqSaves) ||
-      (def.recovery.mode === 'total_saves' && reqSaves > 0 && nextTotal >= reqSaves) ||
-      (maxStages !== undefined && nextStageIndex >= maxStages);
-
     runningState = addMessage(
       runningState,
       `[${def.saveType.toUpperCase()} Save vs ${def.name} (DC ${effectiveDc}): d20(${saveRes.naturalRoll}) + ${saveBonus} = ${saveRes.total} — SAVED!]`,
       MessageLogCategory.CombatMiss
     );
 
+    const { treatmentSaveBonus: _consumedBonus, ...progRest } = prog;
+
+    // Repeating or gripping poisons enter the daily check loop after the 1-minute secondary stage resolves.
+    if (prog.stage === 'secondary_pending' && hasDailyQuality) {
+      const nextReqSaves = hasRepeating ? Math.max(2, grippingDegree) : grippingDegree;
+      return {
+        state: runningState,
+        outcome: 'continue',
+        nextProgressionState: {
+          ...progRest,
+          stage: 'repeating',
+          stageIndex: nextStageIndex,
+          turnsUntilNextCheck: dailyTurns,
+          intervalTurns: dailyTurns,
+          consecutiveSuccesses: 0,
+          recoverySavesRequired: nextReqSaves,
+          suppressPeriodicDamage: !hasRepeating,
+          ...(mergedQualities.length > 0 ? { qualities: mergedQualities } : {}),
+          ...(grippingDegree > 0 ? { grippingDegree } : {}),
+          ...(consumedTreatment !== undefined ? { treatmentSaveBonus: consumedTreatment } : {}),
+          lastCheckTurn: runningState.globalTurn || 0,
+          lastOutcome: 'saved'
+        }
+      };
+    }
+
+    const nextConsec = prog.consecutiveSuccesses + 1;
+    const nextTotal = prog.totalSuccesses + 1;
+    const reqSaves = hasDailyQuality
+      ? hasRepeating
+        ? Math.max(2, grippingDegree)
+        : grippingDegree
+      : (prog.recoverySavesRequired ?? def.recovery.savesRequired);
+
+    const recovered = hasDailyQuality
+      ? reqSaves > 0 && nextConsec >= reqSaves
+      : def.recovery.mode === 'single_stage' ||
+        (def.recovery.mode === 'consecutive_saves' && reqSaves > 0 && nextConsec >= reqSaves) ||
+        (def.recovery.mode === 'total_saves' && reqSaves > 0 && nextTotal >= reqSaves) ||
+        (maxStages !== undefined && nextStageIndex >= maxStages);
+
     if (recovered) {
       return { state: runningState, outcome: 'resolved_cured' };
     }
 
-    const { treatmentSaveBonus: _consumedBonus, ...progRest } = prog;
     const nextProg: StatusProgressionState = {
       ...progRest,
       stage: 'repeating',
       stageIndex: nextStageIndex,
-      turnsUntilNextCheck: intervalTurns,
-      intervalTurns,
+      turnsUntilNextCheck: hasDailyQuality ? dailyTurns : intervalTurns,
+      intervalTurns: hasDailyQuality ? dailyTurns : intervalTurns,
       consecutiveSuccesses: nextConsec,
       totalSuccesses: nextTotal,
+      ...(mergedQualities.length > 0 ? { qualities: mergedQualities } : {}),
       ...(consumedTreatment !== undefined ? { treatmentSaveBonus: consumedTreatment } : {}),
       lastCheckTurn: runningState.globalTurn || 0,
       lastOutcome: 'saved'
@@ -394,55 +450,64 @@ export function resolveDnD35eAfflictionStage(
     };
   }
 
-  // Save Failed -> apply periodic/secondary payload
+  // Save Failed -> apply periodic/secondary payload unless suppressed (e.g., gripping-only daily check)
   runningState = addMessage(
     runningState,
     `[${def.saveType.toUpperCase()} Save vs ${def.name} (DC ${effectiveDc}): d20(${saveRes.naturalRoll}) + ${saveBonus} = ${saveRes.total} — FAILED!]`,
     MessageLogCategory.CombatHit
   );
 
-  const stageRes = applyAfflictionStagePayload({
-    state: runningState,
-    targetId: entityId,
-    sourceEntityId: activeEffect.sourceEntityId,
-    affliction: def,
-    payload: def.periodicEffects.payload,
-    effectiveDc,
-    sysContent,
-    interaction: activeEffect.interaction
-  });
-  runningState = stageRes.state;
-  if (stageRes.summaryParts.length > 0) {
-    runningState = addMessage(
-      runningState,
-      `[${def.name} Stage ${nextStageIndex}] ${targetName} suffers ${stageRes.summaryParts.join(', ')}!`,
-      MessageLogCategory.CombatHit
-    );
-  }
-
-  // Handle special 0-score / death hooks (e.g., Mummy Rot -> dust / Ghoul Fever -> ghoul tag note)
-  if (stageRes.collapseState === 'dead' && def.onZeroScoreOrDeath) {
-    if (def.onZeroScoreOrDeath.spawnRaceId) {
+  const skipDamage = prog.suppressPeriodicDamage === true;
+  if (!skipDamage) {
+    const stageRes = applyAfflictionStagePayload({
+      state: runningState,
+      targetId: entityId,
+      sourceEntityId: activeEffect.sourceEntityId,
+      affliction: def,
+      payload: def.periodicEffects.payload,
+      effectiveDc,
+      sysContent,
+      interaction: activeEffect.interaction,
+      qualities: mergedQualities
+    });
+    runningState = stageRes.state;
+    if (stageRes.summaryParts.length > 0) {
       runningState = addMessage(
         runningState,
-        `${targetName} succumbs to ${def.name} (${def.onZeroScoreOrDeath.spawnRaceId})!`,
-        MessageLogCategory.System
+        `[${def.name} Stage ${nextStageIndex}] ${targetName} suffers ${stageRes.summaryParts.join(', ')}!`,
+        MessageLogCategory.CombatHit
       );
     }
-    if (def.onZeroScoreOrDeath.permanentConditionId) {
-      const latestDnd = getDnD35EntityData(runningState, entityId);
-      runningState = setDnD35EntityData(runningState, entityId, {
-        ...latestDnd,
-        conditions: [...latestDnd.conditions, def.onZeroScoreOrDeath.permanentConditionId]
-      });
-      if (def.onZeroScoreOrDeath.permanentConditionId === 'dead') {
-        runningState = addComponent(runningState, entityId, { type: ComponentType.Death });
+
+    // Handle special 0-score / death hooks (e.g., Mummy Rot -> dust / Ghoul Fever -> ghoul tag note)
+    if (stageRes.collapseState === 'dead' && def.onZeroScoreOrDeath) {
+      if (def.onZeroScoreOrDeath.spawnRaceId) {
+        runningState = addMessage(
+          runningState,
+          `${targetName} succumbs to ${def.name} (${def.onZeroScoreOrDeath.spawnRaceId})!`,
+          MessageLogCategory.System
+        );
+      }
+      if (def.onZeroScoreOrDeath.permanentConditionId) {
+        const latestDnd = getDnD35EntityData(runningState, entityId);
+        runningState = setDnD35EntityData(runningState, entityId, {
+          ...latestDnd,
+          conditions: [...latestDnd.conditions, def.onZeroScoreOrDeath.permanentConditionId]
+        });
+        if (def.onZeroScoreOrDeath.permanentConditionId === 'dead') {
+          runningState = addComponent(runningState, entityId, { type: ComponentType.Death });
+        }
       }
     }
   }
 
-  // Classic 2-stage poisons conclude after secondary damage resolves unless marked repeating.
-  if (maxStages !== undefined && nextStageIndex >= maxStages && def.recovery.mode !== 'magic_only') {
+  // Classic 2-stage poisons conclude after secondary damage resolves unless gripping or repeating is active.
+  if (
+    !hasDailyQuality &&
+    maxStages !== undefined &&
+    nextStageIndex >= maxStages &&
+    def.recovery.mode !== 'magic_only'
+  ) {
     return {
       state: runningState,
       outcome: 'resolved_cured',
@@ -450,17 +515,29 @@ export function resolveDnD35eAfflictionStage(
     };
   }
 
-  const isMounting = def.qualities.some((q) => q.toLowerCase() === 'mounting');
+  const isMounting = hasPoisonQuality(mergedQualities, DND35E_POISON_QUALITY.Mounting);
   const nextEscalation = isMounting ? Math.min(baseDc, (prog.dcEscalationOffset ?? 0) + 2) : prog.dcEscalationOffset;
+  const shouldEnterDailyLoop = hasDailyQuality && prog.stage === 'secondary_pending';
+  const nextIntervalTurns = hasDailyQuality ? dailyTurns : intervalTurns;
+  const nextReqSaves = hasDailyQuality
+    ? hasRepeating
+      ? Math.max(2, grippingDegree)
+      : grippingDegree
+    : prog.recoverySavesRequired;
+  const nextSuppressDamage = shouldEnterDailyLoop ? !hasRepeating : prog.suppressPeriodicDamage;
 
   const { treatmentSaveBonus: _consumedBonus, ...progRest } = prog;
   const nextProg: StatusProgressionState = {
     ...progRest,
     stage: 'repeating',
     stageIndex: nextStageIndex,
-    turnsUntilNextCheck: intervalTurns,
-    intervalTurns,
+    turnsUntilNextCheck: nextIntervalTurns,
+    intervalTurns: nextIntervalTurns,
     consecutiveSuccesses: 0,
+    ...(nextReqSaves !== undefined ? { recoverySavesRequired: nextReqSaves } : {}),
+    ...(nextSuppressDamage !== undefined ? { suppressPeriodicDamage: nextSuppressDamage } : {}),
+    ...(mergedQualities.length > 0 ? { qualities: mergedQualities } : {}),
+    ...(grippingDegree > 0 ? { grippingDegree } : {}),
     isHiddenUntilOnset: false,
     diagnosed: true,
     ...(nextEscalation !== undefined ? { dcEscalationOffset: nextEscalation } : {}),
@@ -473,6 +550,6 @@ export function resolveDnD35eAfflictionStage(
     state: runningState,
     outcome: 'continue',
     nextProgressionState: nextProg,
-    interruptReason: `${def.name} dealt stage effects!`
+    interruptReason: skipDamage ? `${def.name} grip continues!` : `${def.name} dealt stage effects!`
   };
 }

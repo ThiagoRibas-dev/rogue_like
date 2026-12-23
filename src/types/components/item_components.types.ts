@@ -3,6 +3,7 @@ import type { EntityId } from '../game-state.types.ts';
 import type { EquipmentSlot } from '../campaign.types.ts';
 import type { InteractionChain } from '../interaction_provenance.types.ts';
 import type { MovementModes } from './actor_components.types.ts';
+import type { PrimitiveMetadataRecord } from './world_components.types.ts';
 
 /**
  * A branded string type uniquely identifying a single item instance.
@@ -113,6 +114,19 @@ export interface ActivationBudgetState {
 }
 
 /**
+ * Optional per-instance weapon coating override carried by crafted or magic-infused consumable vials.
+ * Mirrors `CoatingComponent` fields without mutating static campaign item templates.
+ */
+export interface ItemCoatingOverride {
+  readonly statusId?: string | undefined;
+  readonly poisonId?: string | undefined;
+  readonly dcOverride?: number | undefined;
+  readonly qualities?: ReadonlyArray<string> | undefined;
+  readonly charges?: number | undefined;
+  readonly duration?: number | undefined;
+}
+
+/**
  * Component tagging an entity as an item and linking it to its ITEM_REGISTRY definition.
  * Every field here is serializable — no functions or closures.
  */
@@ -123,6 +137,10 @@ export interface ItemComponent {
   readonly charges?: number | undefined;
   readonly customName?: string | undefined;
   readonly customDescription?: string | undefined;
+  readonly customBaseValue?: number | undefined;
+  readonly customCurrencyUnit?: string | undefined;
+  readonly customMetadata?: PrimitiveMetadataRecord | undefined;
+  readonly coatingOverride?: ItemCoatingOverride | undefined;
   readonly specialMaterial?: string | undefined;
   readonly enhancementBonus?: number | undefined;
   readonly enhancements?: ReadonlyArray<string> | undefined;

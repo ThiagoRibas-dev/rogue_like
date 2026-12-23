@@ -5,6 +5,7 @@ import { applyStatusEffect } from '../../../systems/status-effect.system.ts';
 import { ComponentType, type InteractionChain, type ItemComponent } from '../../../types/components.types.ts';
 import type { EntityId, GameState } from '../../../types/game-state.types.ts';
 import { DND35E_MANEUVER_KEY } from '../constants/protocol_keys.constants.ts';
+import { triggerContagiousPoisonContactTransfer } from '../afflictions/affliction_contagion.ts';
 import { resolveEffectiveItemDefinition } from '../equipment/item_inheritance.ts';
 import { dischargeChanneledSpellOnHit, dischargeImbuedTouchSpellOnHit } from '../magic/channel_spell.ts';
 import { evaluateDiceExpression } from '../math/dice.ts';
@@ -124,6 +125,14 @@ export function applyStrikeWeaponAndManeuverOnHitEffects(params: {
         );
       }
     }
+  } else if (strike.isNaturalOrUnarmed) {
+    runningState = triggerContagiousPoisonContactTransfer({
+      state: runningState,
+      carrierId: attackerId,
+      recipientId: defenderId,
+      contactKind: 'unarmed_or_natural',
+      bidirectional: true
+    }).state;
   }
 
   const stanceHealOutcome = resolveActiveMartialStanceOnHitHeal(

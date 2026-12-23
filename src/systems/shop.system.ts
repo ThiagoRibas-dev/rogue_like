@@ -87,7 +87,7 @@ export function executeBuyItem(
   }
 
   const currencyCfg = resolveCurrencyConfig(state);
-  const price = getEffectiveItemPriceInBaseUnits(state, itemDef, shopEntityId, buyerId, false);
+  const price = getEffectiveItemPriceInBaseUnits(state, itemDef, shopEntityId, buyerId, false, itemComp);
   const buyerBalance = getEntityCurrencyBalance(state, buyerId);
   if (buyerBalance < price) {
     const needed = formatCurrency(price, currencyCfg);
@@ -218,7 +218,7 @@ export function executeSellItem(
   }
 
   const currencyCfg = resolveCurrencyConfig(state);
-  const sellPrice = getEffectiveItemPriceInBaseUnits(state, itemDef, shopEntityId, sellerId, true);
+  const sellPrice = getEffectiveItemPriceInBaseUnits(state, itemDef, shopEntityId, sellerId, true, itemComp);
   if (sellPrice <= 0) {
     return {
       state: addMessage(state, 'That item has no resale value.', MessageLogCategory.System),

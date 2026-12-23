@@ -21,6 +21,12 @@ import {
   resolveAfflictionTurns,
   resolveContextualAfflictionSaveBonus
 } from './affliction_payload.ts';
+import { DND35E_POISON_QUALITY } from '../constants/protocol_keys.constants.ts';
+import {
+  getGrippingDegreeFromQualities,
+  hasPoisonQuality,
+  resolveEffectivePoisonQualities
+} from './affliction_qualities.ts';
 import type {
   DnD35AfflictionDefinition,
   DnD35AfflictionMagicClass,
@@ -44,6 +50,8 @@ export interface ExposeActorToAfflictionParams {
   readonly casterLevel?: number | undefined;
   /** When true, applies source actor's `Ability Focus` / special-attack save DC bonuses (innate attacks only). */
   readonly applySourceAbilityFocus?: boolean | undefined;
+  /** Optional item-instance or transfer-level Dragon #322 quality overrides merged with `def.qualities`. */
+  readonly qualitiesOverride?: ReadonlyArray<string> | undefined;
 }
 
 /** Result returned by `exposeActorToAffliction`. */
@@ -190,6 +198,10 @@ export function exposeActorToAffliction(params: ExposeActorToAfflictionParams): 
     );
   }
 
+  const mergedQualities = resolveEffectivePoisonQualities(def.qualities, params.qualitiesOverride);
+  const grippingDegree = getGrippingDegreeFromQualities(mergedQualities);
+  const hasContagious = hasPoisonQuality(mergedQualities, DND35E_POISON_QUALITY.Contagious);
+
   const intervalTurns = resolveAfflictionIntervalTurns(
     runningState,
     def.periodicEffects.intervalDiceOrFixed,
@@ -220,7 +232,8 @@ export function exposeActorToAffliction(params: ExposeActorToAfflictionParams): 
         payload: def.initialEffects,
         effectiveDc,
         sysContent,
-        interaction: params.interaction
+        interaction: params.interaction,
+        qualities: mergedQualities
       });
       runningState = initialRes.state;
       if (initialRes.summaryParts.length > 0) {
@@ -240,7 +253,8 @@ export function exposeActorToAffliction(params: ExposeActorToAfflictionParams): 
         payload: def.periodicEffects.payload,
         effectiveDc,
         sysContent,
-        interaction: params.interaction
+        interaction: params.interaction,
+        qualities: mergedQualities
       });
       runningState = onsetRes.state;
       if (onsetRes.summaryParts.length > 0) {
@@ -252,7 +266,11 @@ export function exposeActorToAffliction(params: ExposeActorToAfflictionParams): 
       }
     }
 
-    if (def.periodicEffects.maxStages === 1) {
+    if (
+      def.periodicEffects.maxStages === 1 &&
+      grippingDegree === 0 &&
+      !hasPoisonQuality(mergedQualities, DND35E_POISON_QUALITY.Repeating)
+    ) {
       return { state: runningState, exposed: true, contracted: true };
     }
 
@@ -271,6 +289,16 @@ export function exposeActorToAffliction(params: ExposeActorToAfflictionParams): 
   const isBlindIncubation =
     nextStage === 'incubating' && def.kind === 'disease' && rulesetOpts.hiddenDiseaseIncubation === true;
 
+  const hasRepeating = hasPoisonQuality(mergedQualities, DND35E_POISON_QUALITY.Repeating);
+  const isMounting = hasPoisonQuality(mergedQualities, DND35E_POISON_QUALITY.Mounting);
+  const initialMountingOffset =
+    isMounting && !immCheck.suspendedByWard && nextStage !== 'incubating' ? Math.min(effectiveDc, 2) : undefined;
+  const resolvedRecoverySaves = hasRepeating
+    ? Math.max(2, grippingDegree)
+    : grippingDegree > 0
+      ? grippingDegree
+      : def.recovery.savesRequired;
+
   const progressionState: StatusProgressionState = {
     kind: def.kind,
     payloadId: def.id,
@@ -280,9 +308,10 @@ export function exposeActorToAffliction(params: ExposeActorToAfflictionParams): 
     intervalTurns,
     consecutiveSuccesses: 0,
     totalSuccesses: 0,
-    ...(def.recovery.savesRequired > 0 ? { recoverySavesRequired: def.recovery.savesRequired } : {}),
+    ...(resolvedRecoverySaves > 0 ? { recoverySavesRequired: resolvedRecoverySaves } : {}),
     ...(def.periodicEffects.maxStages !== undefined ? { maxStages: def.periodicEffects.maxStages } : {}),
     overrideDc: effectiveDc,
+    ...(initialMountingOffset !== undefined ? { dcEscalationOffset: initialMountingOffset } : {}),
     origin: effectiveOrigin,
     deliveryVector: vector,
     ...(def.cureRequirements.requiredLockTagsFirst.length > 0
@@ -291,7 +320,10 @@ export function exposeActorToAffliction(params: ExposeActorToAfflictionParams): 
     ...(isBlindIncubation ? { isHiddenUntilOnset: true, diagnosed: false } : { diagnosed: true }),
     interruptsTimeSkip: true,
     lastCheckTurn: runningState.globalTurn || 0,
-    lastOutcome: 'failed'
+    lastOutcome: 'failed',
+    ...(mergedQualities.length > 0 ? { qualities: mergedQualities } : {}),
+    ...(grippingDegree > 0 ? { grippingDegree } : {}),
+    ...(hasContagious ? { contagiousChargesRemaining: 1 } : {})
   };
 
   const baseStatusId = def.kind === 'disease' ? 'diseased' : 'poison';
@@ -302,7 +334,9 @@ export function exposeActorToAffliction(params: ExposeActorToAfflictionParams): 
       `origin:${effectiveOrigin}`,
       `vector:${vector}`,
       ...def.cureRequirements.requiredLockTagsFirst,
-      ...(def.periodicEffects.payload.preventNaturalAbilityHealing ? ['prevent_natural_ability_healing'] : []),
+      ...(def.periodicEffects.payload.preventNaturalAbilityHealing || grippingDegree > 0
+        ? ['prevent_natural_ability_healing']
+        : []),
       ...(def.periodicEffects.payload.preventMagicalAbilityHealing ? ['prevent_magical_ability_healing'] : []),
       ...(def.targetingAndBypass.antimagic ? ['antimagic'] : [])
     ])

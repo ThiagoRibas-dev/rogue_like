@@ -543,5 +543,25 @@
     "category": "item",
     "color": "#8e44ad",
     "description": "Substance applicable onto a weapon or piece of ammunition."
+  },
+  "harvest_yield:venom_gland": {
+    "category": "item",
+    "color": "#2ecc71",
+    "description": "Raw venom sac extracted from a slain venomous corpse."
+  },
+  "raw_venom_reagent": {
+    "category": "item",
+    "color": "#27ae60",
+    "description": "Raw venom reagent usable in Craft (poisonmaking) to halve material cost to 1/6 market price."
+  },
+  "crafted_poison_vial": {
+    "category": "item",
+    "color": "#9b59b6",
+    "description": "Refined poison vial synthesized via Craft (poisonmaking) or infused with Brew Potion."
+  },
+  "workshop:alchemy": {
+    "category": "location",
+    "color": "#8e44ad",
+    "description": "Alchemical and poisonmaking bench for refining venom glands and brewing reagents."
   }
 }

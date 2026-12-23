@@ -130,6 +130,9 @@ export function applyAndConsumeWeaponCoatingOnHit(
         afflictionId: resolvedPoisonId,
         sourceEntityId: attackerId,
         ...(coating.dcOverride !== undefined ? { dcOverride: coating.dcOverride } : {}),
+        ...(coating.qualities !== undefined && coating.qualities.length > 0
+          ? { qualitiesOverride: coating.qualities }
+          : {}),
         ...(forcedSaveRoll !== undefined ? { forcedSaveRoll } : {}),
         interaction: coatingChain,
         sourcePath: `item:${coating.coatingItemId ?? 'coating'}`

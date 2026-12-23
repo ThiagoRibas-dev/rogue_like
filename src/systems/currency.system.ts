@@ -1,6 +1,6 @@
 import { getComponent, addComponent } from '../core/ecs/ecs_core.ts';
 import { getActiveRuleset } from '../rulesets/registry.ts';
-import { ComponentType, type InventoryComponent } from '../types/components.types.ts';
+import { ComponentType, type InventoryComponent, type ItemComponent } from '../types/components.types.ts';
 import type { CurrencyConfig, CurrencyDenomination, ItemDefinition } from '../types/campaign.types.ts';
 import type { EntityId, GameState } from '../types/game-state.types.ts';
 
@@ -87,16 +87,23 @@ export function convertCurrency(
 }
 
 /**
- * Resolves an item definition's intrinsic `baseValue` into base coin units using `itemDef.currencyUnit`
- * or `config.defaultValueDenominationId` (falling back to `config.baseUnitId`).
+ * Resolves an item definition's intrinsic `baseValue` (or per-instance `itemComp.customBaseValue`
+ * override when present) into base coin units using `currencyUnit` or `config.defaultValueDenominationId`
+ * (falling back to `config.baseUnitId`).
  */
 export function resolveItemBaseValueInBaseUnits(
   itemDef: Pick<ItemDefinition, 'baseValue' | 'currencyUnit'>,
-  config: Readonly<CurrencyConfig>
+  config: Readonly<CurrencyConfig>,
+  itemComp?: Pick<ItemComponent, 'customBaseValue' | 'customCurrencyUnit'>
 ): number {
-  const rawValue = itemDef.baseValue ?? 0;
+  const hasCustomValue = itemComp?.customBaseValue !== undefined;
+  const rawValue = hasCustomValue ? itemComp.customBaseValue! : (itemDef.baseValue ?? 0);
   if (rawValue <= 0) return 0;
-  const unitId = itemDef.currencyUnit ?? config.defaultValueDenominationId ?? config.baseUnitId;
+  const unitId =
+    (hasCustomValue ? itemComp.customCurrencyUnit : undefined) ??
+    itemDef.currencyUnit ??
+    config.defaultValueDenominationId ??
+    config.baseUnitId;
   return Math.max(1, Math.round(rawValue * getDenominationMultiplier(config, unitId)));
 }
 

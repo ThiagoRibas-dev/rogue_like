@@ -246,6 +246,34 @@
       "poisonId": "drow_poison"
     }
   },
+  "raw_venom_gland": {
+    "spriteId": "item_green_potion",
+    "id": "raw_venom_gland",
+    "name": "Raw Venom Gland",
+    "unidentifiedName": "Venom Sac",
+    "description": "A harvested venom gland usable as a raw reagent for Craft (poisonmaking), cutting material cost to 1/6 market price.",
+    "glyph": ",",
+    "fg": "#2ecc71",
+    "bg": "transparent",
+    "category": "tool",
+    "weight": 1,
+    "baseValue": 1,
+    "tags": ["harvest_yield:venom_gland", "raw_venom_reagent", "haulable"]
+  },
+  "crafted_poison_vial": {
+    "spriteId": "item_green_potion",
+    "id": "crafted_poison_vial",
+    "name": "Refined Poison Vial",
+    "unidentifiedName": "Toxic Vial",
+    "description": "A refined poison vial prepared via Craft (poisonmaking) or infused with Brew Potion.",
+    "glyph": "!",
+    "fg": "#9b59b6",
+    "bg": "transparent",
+    "category": "tool",
+    "weight": 1,
+    "baseValue": 100,
+    "tags": ["poison", "coating", "crafted_poison_vial"]
+  },
   "rock": {
     "spriteId": "tile_large_rock_1",
     "id": "rock",
