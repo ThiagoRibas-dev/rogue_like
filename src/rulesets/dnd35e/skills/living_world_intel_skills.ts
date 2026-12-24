@@ -8,8 +8,11 @@ import { executeDowntimeActivity } from '../../../systems/downtime_activity.syst
 import { addMessage, MessageLogCategory } from '../../../systems/message.system.ts';
 import type { KnowledgeItem } from '../../../types/components.types.ts';
 import type { EntityId, GameState } from '../../../types/game-state.types.ts';
+import { evaluateDnD35eEntityDAG } from '../cartridge/dnd35e_dag_adapter.ts';
+import { DND35E_TRAIT_TAG } from '../constants/protocol_keys.constants.ts';
 import { DND35E_CP_PER_GP } from '../currency.ts';
-import { evaluateDiceExpression } from '../math/dice.ts';
+import { evaluateDiceExpression, rollD20 } from '../math/dice.ts';
+import { resolveTypedModifiers } from '../modifiers/stacking_engine.ts';
 import { resolveActorSkillCheckWithReactions } from './skill_verb_helpers.ts';
 
 const TURNS_PER_MINUTE = SECONDS_PER_MINUTE / DEFAULT_SECONDS_PER_TURN;
@@ -203,5 +206,74 @@ export function resolveGatherInformationCheck(
     dc,
     turnsElapsed: dt.turnsAdvanced,
     gpSpent: dt.succeeded ? gpCost : 0
+  };
+}
+
+const BARDIC_KNOWLEDGE_DEFAULT_DC = 15;
+const BARDIC_KNOWLEDGE_SYNERGY_MIN_RANKS = 5;
+const BARDIC_KNOWLEDGE_SYNERGY_BONUS = 2;
+
+/**
+ * Resolves a D&D 3.5e **Bardic Knowledge** check (PHB p. 28):
+ * `1d20 + bardic_knowledge_level + INT modifier + (+2 synergy if 5+ ranks in Knowledge (history)) + typed skill:bardic_knowledge modifiers`.
+ *
+ * @param state Current GameState.
+ * @param actorId Actor attempting the Bardic Knowledge check.
+ * @param options Optional DC (default `15`) and deterministic `forcedD20`.
+ * @returns Check outcome including `eligible` flag and total resolved `modifier`.
+ */
+export function resolveBardicKnowledgeCheck(
+  state: GameState,
+  actorId: EntityId,
+  options: {
+    readonly dc?: number | undefined;
+    readonly forcedD20?: number | undefined;
+  } = {}
+): LivingWorldSkillResult & { readonly eligible: boolean; readonly modifier: number } {
+  const dc = options.dc ?? BARDIC_KNOWLEDGE_DEFAULT_DC;
+  const dag = evaluateDnD35eEntityDAG(state, actorId);
+  const bkLevel = dag?.dndData.scalingPools?.['bardic_knowledge_level'] ?? 0;
+  const eligible = dag !== undefined && (dag.selfTags.includes(DND35E_TRAIT_TAG.BardicKnowledge) || bkLevel > 0);
+  if (!eligible || !dag) {
+    return {
+      state: addMessage(
+        state,
+        '[Bardic Knowledge] Character lacks the Bardic Knowledge ability.',
+        MessageLogCategory.System
+      ),
+      success: false,
+      checkTotal: 0,
+      dc,
+      turnsElapsed: 0,
+      eligible: false,
+      modifier: 0
+    };
+  }
+  const intMod = dag.dagResult.effectiveAbilityModifiers.int;
+  const historyRanks = Math.max(
+    dag.dndData.skillRanks['knowledge_history'] ?? 0,
+    dag.dndData.skillRanks['knowledge:history'] ?? 0
+  );
+  const synergyBonus = historyRanks >= BARDIC_KNOWLEDGE_SYNERGY_MIN_RANKS ? BARDIC_KNOWLEDGE_SYNERGY_BONUS : 0;
+  const extraMods = resolveTypedModifiers(
+    (dag.statModifiers ?? []).filter((m) => m.targetStat === 'skill:bardic_knowledge'),
+    { selfTags: dag.selfTags }
+  );
+  const modifier = bkLevel + intMod + synergyBonus + extraMods;
+  const rolled = rollD20('skill_check', modifier, options.forcedD20);
+  const success = rolled.total >= dc;
+  const nextState = addMessage(
+    state,
+    `[Bardic Knowledge] ${success ? 'Recalled lore' : 'Failed to recall lore'} (1d20=${rolled.naturalRoll} + ${modifier} = ${rolled.total} vs DC ${dc}).`,
+    MessageLogCategory.System
+  );
+  return {
+    state: nextState,
+    success,
+    checkTotal: rolled.total,
+    dc,
+    turnsElapsed: 0,
+    eligible: true,
+    modifier
   };
 }

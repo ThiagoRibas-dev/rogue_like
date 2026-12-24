@@ -20,6 +20,7 @@ import type { EntityId, GameState } from '../../../types/game-state.types.ts';
 import { evaluateDnD35eEntityDAG } from '../cartridge/dnd35e_dag_adapter.ts';
 import { DND35E_DETECT_KEY } from '../constants/protocol_keys.constants.ts';
 import { parseParameterizedFeatId } from '../effect_bundle.ts';
+import { aggregateProgressionChassis } from '../progression.ts';
 import { measureDnD35Distance3DFt } from '../spatial/grid_geometry.ts';
 import type { DnD35EntityData } from '../types/dnd35e.types.ts';
 import {
@@ -48,12 +49,23 @@ export interface DetectedSubstanceEntry {
   readonly distanceFt: number;
 }
 
+/** Detected alignment aura entry returned by `executeAuraDetectionSweep` (e.g. Paladin *Detect Evil*). */
+export interface DetectedAlignmentAuraEntry {
+  readonly entityId: EntityId;
+  readonly name: string;
+  readonly alignmentAxis: 'evil' | 'good' | 'lawful' | 'chaotic';
+  readonly distanceFt: number;
+  readonly auraStrength: 'faint' | 'moderate' | 'strong' | 'overwhelming';
+}
+
 /** Structured result of `executeAuraDetectionSweep`. */
 export interface AuraDetectionSweepResult {
   readonly state: GameState;
   readonly round: 1 | 2 | 3;
   readonly detectMagicActive: boolean;
+  readonly detectEvilActive: boolean;
   readonly magicAuras: ReadonlyArray<DetectedMagicAuraEntry>;
+  readonly alignmentAuras: ReadonlyArray<DetectedAlignmentAuraEntry>;
   readonly substances: ReadonlyArray<DetectedSubstanceEntry>;
 }
 
@@ -80,6 +92,37 @@ function resolveMagicAuraPotency(casterLevel: number): 'faint' | 'moderate' | 's
   if (casterLevel >= 21) return 'overwhelming';
   if (casterLevel >= 12) return 'strong';
   if (casterLevel >= 4) return 'moderate';
+  return 'faint';
+}
+
+function resolveEvilAuraStrength(
+  dnd: DnD35EntityData,
+  targetTags: ReadonlyArray<string>
+): 'faint' | 'moderate' | 'strong' | 'overwhelming' {
+  const totalHd = Math.max(1, aggregateProgressionChassis(dnd.tracks, 0).totalHD);
+  const isEvilOutsiderOrElemental =
+    dnd.creatureType === 'outsider' ||
+    dnd.creatureType === 'elemental' ||
+    targetTags.includes('type:outsider') ||
+    targetTags.includes('type:elemental');
+  const clericLevels = dnd.tracks.find((t) => t.trackId === 'cleric')?.levels ?? 0;
+  if (isEvilOutsiderOrElemental || clericLevels > 0) {
+    const effLevel = clericLevels > 0 ? Math.max(totalHd, clericLevels) : totalHd;
+    if (effLevel >= 11) return 'overwhelming';
+    if (effLevel >= 5) return 'strong';
+    if (effLevel >= 2) return 'moderate';
+    return 'faint';
+  }
+  const isUndead = dnd.creatureType === 'undead' || targetTags.includes('type:undead');
+  if (isUndead) {
+    if (totalHd >= 21) return 'overwhelming';
+    if (totalHd >= 9) return 'strong';
+    if (totalHd >= 3) return 'moderate';
+    return 'faint';
+  }
+  if (totalHd >= 51) return 'overwhelming';
+  if (totalHd >= 26) return 'strong';
+  if (totalHd >= 11) return 'moderate';
   return 'faint';
 }
 
@@ -124,10 +167,12 @@ export function executeAuraDetectionSweep(
     (obsDag?.ruleOverrides?.some((r) => r.ruleKey === DND35E_DETECT_KEY.RuleDetectMagicActive && r.value === true) ??
       false) ||
     (obsDag?.selfTags.includes(DND35E_DETECT_KEY.SenseDetectMagic) ?? false);
+  const detectEvilActive = obsDag?.selfTags.includes(DND35E_DETECT_KEY.SenseDetectEvil) ?? false;
   const profiles = collectSubstanceProfiles(obsDnd, sys);
   const obsPos = getComponent(state, observerId, ComponentType.Position) as PositionComponent | undefined;
 
   const magicAuras: DetectedMagicAuraEntry[] = [];
+  const alignmentAuras: DetectedAlignmentAuraEntry[] = [];
   const substances: DetectedSubstanceEntry[] = [];
 
   for (const eid of state.entities) {
@@ -161,6 +206,29 @@ export function executeAuraDetectionSweep(
       }
     }
 
+    if (detectEvilActive && eid !== observerId) {
+      const targetDnd = readDndData(state, eid);
+      if (targetDnd) {
+        const targetDag = evaluateDnD35eEntityDAG(state, eid);
+        const targetTags = targetDag?.selfTags ?? [];
+        const isEvil =
+          (targetDnd.alignment?.endsWith('E') ?? false) ||
+          targetTags.includes('alignment:evil') ||
+          targetTags.includes('subtype:evil') ||
+          targetTags.includes('aura:evil') ||
+          (targetDnd.subtypes?.includes('evil') ?? false);
+        if (isEvil) {
+          alignmentAuras.push({
+            entityId: eid,
+            name: resolveEntityDisplayName(state, eid, `Target #${eid}`),
+            alignmentAxis: 'evil',
+            distanceFt: distFt,
+            auraStrength: resolveEvilAuraStrength(targetDnd, targetTags)
+          });
+        }
+      }
+    }
+
     for (const profile of profiles) {
       if (profile.requiresDetectMagicActive && !detectMagicActive) continue;
       if (clampedRound < profile.revealPresenceRound || distFt > profile.rangeFt) continue;
@@ -179,8 +247,16 @@ export function executeAuraDetectionSweep(
 
   const nextState = addMessage(
     state,
-    `Detect Auras (Round ${clampedRound}): ${magicAuras.length} aura source(s), ${substances.length} substance source(s).`,
+    `Detect Auras (Round ${clampedRound}): ${magicAuras.length} magic aura(s), ${alignmentAuras.length} alignment aura(s), ${substances.length} substance source(s).`,
     MessageLogCategory.System
   );
-  return { state: nextState, round: clampedRound, detectMagicActive, magicAuras, substances };
+  return {
+    state: nextState,
+    round: clampedRound,
+    detectMagicActive,
+    detectEvilActive,
+    magicAuras,
+    alignmentAuras,
+    substances
+  };
 }

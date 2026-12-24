@@ -176,6 +176,14 @@ export const DnD35ModifierValueFormulaSchema = z.discriminatedUnion('kind', [
     multiplier: z.number().default(1),
     flatOffset: z.number().default(0),
     maxCap: z.number().optional()
+  }),
+  z.object({
+    kind: z.literal('class_level'),
+    classId: z.string().optional(),
+    multiplier: z.number().default(1),
+    flatOffset: z.number().default(0),
+    min: z.number().optional(),
+    maxCap: z.number().optional()
   })
 ]);
 export type DnD35ModifierValueFormula = z.infer<typeof DnD35ModifierValueFormulaSchema>;
@@ -219,6 +227,7 @@ export const DnD35RuleOverrideEntrySchema = z.object({
   ruleKey: z.string(),
   value: z.union([z.boolean(), z.number(), z.string(), DnD35MagicItemCasterClassOverrideSchema]),
   priority: z.number().int().default(10),
+  minClassLevel: z.number().int().positive().optional(),
   condition: DnD35ModifierTagConditionSchema.optional()
 });
 export type DnD35RuleOverrideEntry = z.infer<typeof DnD35RuleOverrideEntrySchema>;
@@ -440,13 +449,21 @@ export const DnD35PoolActionDescriptorSchema = z.discriminatedUnion('kind', [
     targetCondition: DnD35ModifierTagConditionSchema.optional(),
     performanceTag: z.string().optional(),
     isMindAffecting: z.boolean().default(false),
-    extraSelfStatusesByTag: z.record(z.string(), z.string()).optional()
+    extraSelfStatusesByTag: z.record(z.string(), z.string()).optional(),
+    maxTargetsFormula: DnD35ModifierValueFormulaSchema.optional(),
+    bonusHpDicePerTarget: z.string().optional(),
+    bonusHpConMultiplier: z.number().int().nonnegative().optional(),
+    saveReplacementSkillId: z.string().optional(),
+    saveReplacementEffectTagsAny: z.array(z.string()).optional()
   }),
   z.object({
     kind: z.literal('self_heal'),
     healFormula: z.enum(['character_level', 'level_times_ability_mod', 'class_level', 'ability_modifier_min_one']),
     abilityId: z.enum(['str', 'dex', 'con', 'int', 'wis', 'cha']).optional(),
-    healingSourceKind: z.enum(['pool', 'maneuver']).default('pool')
+    healingSourceKind: z.enum(['pool', 'maneuver']).default('pool'),
+    consumeActualHealedAmount: z.boolean().optional(),
+    targetMode: z.enum(['self', 'self_or_chosen_ally']).default('self'),
+    rangeFt: z.number().int().positive().default(5)
   }),
   z.object({
     kind: z.literal('arm_smite'),
@@ -511,7 +528,14 @@ export const DnD35PoolActionDescriptorSchema = z.discriminatedUnion('kind', [
     requiredReserveFormula: DnD35ModifierValueFormulaSchema.optional(),
     minSpellLevel: z.number().int().min(1).max(9).optional(),
     rangeFtPerReserveLevel: z.number().int().positive().optional(),
-    toggleOffIfActive: z.boolean().optional()
+    toggleOffIfActive: z.boolean().optional(),
+    isPermanent: z.boolean().optional(),
+    preventReactivateIfActive: z.boolean().optional(),
+    blockedBySelfTagsAny: z.array(z.string()).optional(),
+    includeGrantedAbilityModInDuration: z.boolean().optional(),
+    onExpireConditionId: z.string().optional(),
+    onExpireDurationRounds: z.number().int().positive().optional(),
+    onExpireSuppressedByTags: z.array(z.string()).optional()
   }),
   z.object({
     kind: z.literal('shed_negative_level_will'),
@@ -757,7 +781,26 @@ export const DnD35PoolActionDescriptorSchema = z.discriminatedUnion('kind', [
     classId: z.string().optional(),
     domainId: z.string().optional(),
     fixedCasterLevel: z.number().int().positive().optional(),
-    scalingAbility: z.enum(['str', 'dex', 'con', 'int', 'wis', 'cha']).default('wis')
+    casterLevelDivisor: z.number().positive().optional(),
+    scalingAbility: z.enum(['str', 'dex', 'con', 'int', 'wis', 'cha']).default('wis'),
+    targetMode: z.enum(['self', 'chosen_ally', 'self_or_chosen_ally', 'any']).optional(),
+    rangeFt: z.number().int().positive().optional()
+  }),
+  z.object({
+    kind: z.literal('melee_save_or_effect'),
+    rangeFt: z.number().int().positive().default(5),
+    requireUnarmed: z.boolean().default(false),
+    saveType: z.enum(['fort', 'ref', 'will']).default('fort'),
+    dcBase: z.number().int().default(10),
+    dcLevelSource: z.enum(['class_level', 'character_level', 'total_hd']).default('class_level'),
+    dcLevelDivisor: z.number().positive().default(1),
+    dcClassId: z.string().optional(),
+    dcAbility: z.enum(['str', 'dex', 'con', 'int', 'wis', 'cha']).default('wis'),
+    effectKind: z.enum(['death', 'condition']).default('death'),
+    conditionId: z.string().optional(),
+    durationRounds: z.number().int().positive().default(1),
+    effectTags: z.array(z.string()).default([]),
+    targetCondition: DnD35ModifierTagConditionSchema.optional()
   })
 ]);
 export type DnD35PoolActionDescriptor = z.infer<typeof DnD35PoolActionDescriptorSchema>;
@@ -780,7 +823,10 @@ export const DnD35ResourcePoolDescriptorSchema = z.object({
   perClassLevel: z.number().nonnegative().optional(),
   maxByClassLevel: z.record(z.string(), z.number().int().nonnegative()).optional(),
   abilityModStat: z.enum(['str', 'dex', 'con', 'int', 'wis', 'cha']).optional(),
-  refreshCycle: z.enum(['round', 'encounter', 'short_rest', 'rest_8h', 'daily', 'on_level_up']).default('rest_8h'),
+  multiplyClassLevelByAbilityMod: z.boolean().optional(),
+  refreshCycle: z
+    .enum(['round', 'encounter', 'short_rest', 'rest_8h', 'daily', 'weekly', 'on_level_up'])
+    .default('rest_8h'),
   actionCost: z.enum(['standard', 'move', 'full_round', 'swift', 'immediate', 'free', 'none']).optional(),
   icon: z.string().optional(),
   poolTags: z.array(z.string()).default([]),
@@ -788,6 +834,7 @@ export const DnD35ResourcePoolDescriptorSchema = z.object({
   unlimitedUses: z.boolean().optional(),
   fuelPoolTag: z.string().optional(),
   fuelPoolCost: z.number().int().positive().optional(),
+  minSkillRanks: z.record(z.string(), z.number().int().nonnegative()).optional(),
   poolAction: DnD35PoolActionDescriptorSchema.optional()
 });
 export type DnD35ResourcePoolDescriptor = z.infer<typeof DnD35ResourcePoolDescriptorSchema>;
@@ -1225,7 +1272,9 @@ export const DnD35EffectLifecycleDescriptorSchema = z.object({
   isPermanent: z.boolean().default(false),
   dismissible: z.boolean().default(false),
   maxCharges: z.number().int().positive().optional(),
-  chargeRefreshCycle: z.enum(['round', 'encounter', 'short_rest', 'rest_8h', 'daily', 'on_level_up']).optional(),
+  chargeRefreshCycle: z
+    .enum(['round', 'encounter', 'short_rest', 'rest_8h', 'daily', 'weekly', 'on_level_up'])
+    .optional(),
   grantsPermanentTags: z.array(z.string()).default([]),
   makeTargetExistingEffectPermanent: z.boolean().default(false),
   triggerRelease: z
@@ -1498,6 +1547,10 @@ export const DnD35ClassFeatureDetailSchema = z.object({
   bonusTrickPool: z.array(z.string()).optional(),
   bonusTrickCount: z.number().int().nonnegative().optional(),
   cohortGrantProfile: DnD35CohortGrantProfileSchema.optional(),
+  damageReduction: DnD35DamageReductionSchema.optional(),
+  creatureTypeOverride: z.string().optional(),
+  grantedSubtypes: z.array(z.string()).optional(),
+  milestoneOfFeatureId: z.string().optional(),
   specialAttacks: z.array(DnD35SpecialAttackUnitSchema).default([]),
   weaponStrikeRiders: z.array(DnD35WeaponStrikeRiderSchema).default([])
 });

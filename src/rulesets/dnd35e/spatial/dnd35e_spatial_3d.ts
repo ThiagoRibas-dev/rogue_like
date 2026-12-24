@@ -1,6 +1,7 @@
 import { addComponent, getComponent } from '../../../core/ecs/ecs_core.ts';
 import { resolveEntityDisplayName } from '../../../core/ecs/ecs_display.ts';
 import { addMessage, MessageLogCategory } from '../../../systems/message.system.ts';
+import { matchesEntityTagCondition } from '../../../systems/reaction.system.ts';
 import { getTileDefAt, isInMapBounds } from '../../../map/map_accessor.ts';
 import {
   ComponentType,
@@ -47,9 +48,12 @@ const CARDINAL_NEIGHBOR_OFFSETS: ReadonlyArray<readonly [number, number]> = [
 /** Standard D&D 3.5e Medium biped land speed in feet when no explicit mode is declared. */
 const DEFAULT_DND35_LAND_SPEED_FT = 30;
 
+const IGNORE_DIFFICULT_TERRAIN_RULE_PREFIX = 'ignore_difficult_terrain:';
+
 /**
  * Resolves live D&D 3.5e `MovementModes` by combining intrinsic entity movement speeds
- * with active DAG semantic flight tags (`fly_active`, `flying`, `flight:good`) emitted by *Fly* bundles.
+ * with active DAG semantic flight tags (`fly_active`, `flying`, `flight:good`) and
+ * `ignore_difficult_terrain:*` rule overrides (e.g. Woodland Stride, Snowshoes).
  */
 export function resolveDnD35eMovementModes(state: GameState, entityId: EntityId): MovementModes | undefined {
   const staticModes = getDnD35EntityData(state, entityId).movementModes;
@@ -60,16 +64,29 @@ export function resolveDnD35eMovementModes(state: GameState, entityId: EntityId)
     dag?.selfTags.includes('flying') === true ||
     dag?.selfTags.some((t) => t.startsWith('flight:')) === true;
 
-  if (!canFlyOverride) {
+  const ignoreDifficultTerrainTags: string[] = [];
+  if (dag?.ruleOverrides) {
+    for (const ro of dag.ruleOverrides) {
+      if (ro.value !== true || !ro.ruleKey.startsWith(IGNORE_DIFFICULT_TERRAIN_RULE_PREFIX)) continue;
+      if (ro.condition && !matchesEntityTagCondition(ro.condition, undefined, undefined, dag.selfTags)) continue;
+      const terrainTag = ro.ruleKey.slice(IGNORE_DIFFICULT_TERRAIN_RULE_PREFIX.length);
+      if (terrainTag.length > 0 && !ignoreDifficultTerrainTags.includes(terrainTag)) {
+        ignoreDifficultTerrainTags.push(terrainTag);
+      }
+    }
+  }
+
+  if (!canFlyOverride && ignoreDifficultTerrainTags.length === 0) {
     return staticModes;
   }
 
   const staticFly = staticModes?.fly ?? 0;
-  const effectiveSpeed = Math.max(staticFly, DEFAULT_MAGIC_FLY_SPEED_FT);
+  const effectiveFly = canFlyOverride ? Math.max(staticFly, DEFAULT_MAGIC_FLY_SPEED_FT) : staticModes?.fly;
   return {
     ...(staticModes ?? {}),
     land: staticModes?.land ?? dag?.dagResult.speed ?? DEFAULT_DND35_LAND_SPEED_FT,
-    fly: effectiveSpeed
+    ...(effectiveFly !== undefined ? { fly: effectiveFly } : {}),
+    ...(ignoreDifficultTerrainTags.length > 0 ? { ignoreDifficultTerrainTags } : {})
   };
 }
 

@@ -103,12 +103,15 @@ export const DND35E_TAG_PREFIX = {
   CompanionAbility: 'companion_ability:',
   Relation: 'relation:',
   WeaponBypassPrefix: 'weapon_bypass:',
+  UnarmedBypassPrefix: 'unarmed_bypass:',
+  Form: 'form:',
   SneakBypassCritImmunePrefix: 'sneak_bypass_crit_immune:',
   AgeCategory: 'age_category:',
   AgeCategoryRank: 'age_category_rank:',
   SourceSpell: 'spell:',
   SourceItem: 'item:',
   SourceStatus: 'status:',
+  School: 'school:',
   Immune: 'immune:'
 } as const;
 
@@ -247,6 +250,7 @@ export type DnD35AlignmentTag = (typeof DND35E_ALIGNMENT_TAG)[keyof typeof DND35
 export const DND35E_WIELDING_TAG = {
   TwoWeapons: 'wielding:two_weapons',
   DeityFavoredWeapon: 'wielding:deity_favored_weapon',
+  WieldingMonkWeapon: 'wielding:monk_weapon',
   MagicWeapon: 'weapon:magic'
 } as const;
 
@@ -274,6 +278,7 @@ export const DND35E_TRAIT_TAG = {
   Tremorsense: 'trait:tremorsense',
   Scent: 'trait:scent',
   HideInPlainSight: 'trait:hide_in_plain_sight',
+  HideInPlainSightNatural: 'trait:hide_in_plain_sight_natural',
   AllAroundVision: 'trait:all_around_vision',
   ImmuneFlanking: 'trait:immune_flanking',
   ImprovedUncannyDodge: 'trait:improved_uncanny_dodge',
@@ -363,7 +368,12 @@ export const DND35E_TRAIT_TAG = {
   HeatEndurance: 'trait:heat_endurance',
   NaturalClimber: 'trait:natural_climber',
   DexToClimb: 'trait:dex_to_climb',
-  AltitudeAdaptation: 'trait:altitude_adaptation'
+  AltitudeAdaptation: 'trait:altitude_adaptation',
+  TirelessRage: 'trait:tireless_rage',
+  CamouflageNatural: 'trait:camouflage_natural',
+  TracklessStep: 'trait:trackless_step',
+  SwiftTracker: 'trait:swift_tracker',
+  BardicKnowledge: 'trait:bardic_knowledge'
 } as const;
 
 /** Union of canonical engine-evaluated D&D 3.5e mechanical trait tags. */
@@ -503,7 +513,8 @@ export const DND35E_RULE_KEY = {
   AutoSucceedMoveSilently: 'auto_succeed_move_silently',
   MagicItemEffectiveCasterClass: 'magic_item_effective_caster_class',
   AutoEscapeGrappleAndPins: 'auto_escape_grapple_and_pins',
-  DomainLevelUsesCharacterLevel: 'domain_level_uses_character_level'
+  DomainLevelUsesCharacterLevel: 'domain_level_uses_character_level',
+  IgnoreNaturalUndergrowthDifficultTerrain: 'ignore_difficult_terrain:natural_undergrowth'
 } as const;
 
 /** Canonical D&D 3.5e actor ground/terrain occupation semantic tags (`terrain:*`). */
@@ -699,6 +710,7 @@ export const DND35E_ENERGY_RESISTANCE_STAT_PREFIX = 'energy_resistance:';
 /** Canonical D&D 3.5e Aura & Substance Detection keys (`Gap 23`). */
 export const DND35E_DETECT_KEY = {
   SenseDetectMagic: 'senses:detect_magic',
+  SenseDetectEvil: 'senses:detect_evil',
   RuleDetectMagicActive: 'detect_magic_active',
   VerbDetectAuras: 'detect_auras',
   SubstanceTagPrefix: 'substance:',
@@ -760,7 +772,8 @@ export const DND35E_COMPONENT_TAG = {
 /** Canonical D&D 3.5e condition IDs referenced across lifecycle/psionics resolvers. */
 export const DND35E_CONDITION_ID = {
   Unconscious: 'unconscious',
-  Asleep: 'asleep'
+  Asleep: 'asleep',
+  Fatigued: 'fatigued'
 } as const;
 
 /** Canonical D&D 3.5e Shadow Magic & Mysteries keys (`Gap 29`, Tome of Magic RAW). */

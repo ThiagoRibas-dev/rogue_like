@@ -336,7 +336,10 @@ export function collectActiveClassAndDomainRuleOverrides(
         const detail = classDef.featureDetails[featureId];
         if (!detail || detail.ruleOverrides.length === 0) continue;
         if (!isActivationConditionMet(detail.activationCondition, activeSelfTags)) continue;
-        overrides.push(...detail.ruleOverrides);
+        for (const ro of detail.ruleOverrides) {
+          if (ro.minClassLevel !== undefined && track.levels < ro.minClassLevel) continue;
+          overrides.push(ro);
+        }
       }
     }
   }

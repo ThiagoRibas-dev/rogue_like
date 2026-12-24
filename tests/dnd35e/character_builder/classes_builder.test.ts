@@ -1092,16 +1092,18 @@ describe('Phase 23: D&D 3.5e Core 11 Classes, 5 NPC Classes, Prestige Classes, A
         sys.domains
       );
 
-      const trapSaveMod = mods.find((m) => m.targetStat === 'save_trap');
-      const trapAcMod = mods.find((m) => m.targetStat === 'ac_trap');
+      const trapSaveMod = mods.find((m) => m.targetStat === 'ref' && m.condition?.effectTagsAny?.includes('trap'));
+      const trapAcMod = mods.find((m) => m.targetStat === 'ac' && m.condition?.effectTagsAny?.includes('trap'));
 
       expect(trapSaveMod).toBeDefined();
       expect(trapSaveMod?.value).toBe(2);
       expect(trapSaveMod?.bonusType).toBe('competence');
+      expect(trapSaveMod?.sameSourceStackKey).toBe('dungeon_crasher_trap_save');
 
       expect(trapAcMod).toBeDefined();
       expect(trapAcMod?.value).toBe(2);
       expect(trapAcMod?.bonusType).toBe('competence');
+      expect(trapAcMod?.sameSourceStackKey).toBe('dungeon_crasher_trap_ac');
     });
 
     it('Milestone 149: validates all 15 starting equipment packages, custom gear shop budget, sprite catalog suggestions, and identity/appearance hydration', () => {

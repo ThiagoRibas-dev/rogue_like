@@ -95,15 +95,26 @@
             "statusId": "rage_active",
             "durationRounds": 3,
             "abilityDurationStat": "con",
+            "includeGrantedAbilityModInDuration": true,
             "minDurationRounds": 1,
             "targetMode": "self",
+            "preventReactivateIfActive": true,
+            "blockedBySelfTagsAny": [
+              "condition:fatigued",
+              "condition:exhausted"
+            ],
+            "onExpireConditionId": "fatigued",
+            "onExpireDurationRounds": 10,
+            "onExpireSuppressedByTags": [
+              "trait:tireless_rage"
+            ],
             "grantedTags": [
               "status:raging"
             ],
             "modifiers": [
-              { "id": "rage_str", "target": "str", "value": 4, "type": "morale" },
-              { "id": "rage_con", "target": "con", "value": 4, "type": "morale" },
-              { "id": "rage_will", "target": "will", "value": 2, "type": "morale" },
+              { "id": "rage_str", "target": "str", "value": 4, "type": "untyped", "sameSourceStackKey": "rage_str" },
+              { "id": "rage_con", "target": "con", "value": 4, "type": "untyped", "sameSourceStackKey": "rage_con" },
+              { "id": "rage_will", "target": "will", "value": 2, "type": "morale", "sameSourceStackKey": "rage_will" },
               { "id": "rage_ac", "target": "ac", "value": -2, "type": "untyped" }
             ]
           }
@@ -114,6 +125,9 @@
         "name": "Uncanny Dodge",
         "category": "ex",
         "description": "Retains Dexterity bonus to AC even if caught flat-footed or struck by an invisible attacker.",
+        "grantedTags": [
+          "feature:uncanny_dodge"
+        ],
         "upgradeOnDuplicateFeatureId": "improved_uncanny_dodge",
         "scalingPoolContribution": {
           "poolId": "uncanny_dodge_effective_level",
@@ -126,31 +140,108 @@
         "id": "improved_uncanny_dodge",
         "name": "Improved Uncanny Dodge",
         "category": "ex",
-        "description": "Cannot be flanked except by a rogue of at least 4 levels higher."
+        "description": "Cannot be flanked except by a rogue of at least 4 levels higher.",
+        "grantedTags": [
+          "feature:improved_uncanny_dodge",
+          "trait:improved_uncanny_dodge"
+        ]
       },
       "greater_rage": {
         "id": "greater_rage",
         "name": "Greater Rage",
         "category": "ex",
-        "description": "Rage bonuses increase to +6 STR, +6 CON, and +3 morale bonus on Will saves."
+        "description": "Rage bonuses increase to +6 STR, +6 CON, and +3 morale bonus on Will saves.",
+        "grantedTags": [
+          "trait:greater_rage"
+        ],
+        "modifiers": [
+          {
+            "id": "greater_rage_str",
+            "target": "str",
+            "value": 6,
+            "type": "untyped",
+            "sameSourceStackKey": "rage_str",
+            "condition": { "selfTagsAll": ["status:rage_active"] }
+          },
+          {
+            "id": "greater_rage_con",
+            "target": "con",
+            "value": 6,
+            "type": "untyped",
+            "sameSourceStackKey": "rage_con",
+            "condition": { "selfTagsAll": ["status:rage_active"] }
+          },
+          {
+            "id": "greater_rage_will",
+            "target": "will",
+            "value": 3,
+            "type": "morale",
+            "sameSourceStackKey": "rage_will",
+            "condition": { "selfTagsAll": ["status:rage_active"] }
+          }
+        ]
       },
       "indomitable_will": {
         "id": "indomitable_will",
         "name": "Indomitable Will",
         "category": "ex",
-        "description": "+4 bonus on Will saves to resist enchantment spells while in a rage."
+        "description": "+4 bonus on Will saves to resist enchantment spells while in a rage.",
+        "modifiers": [
+          {
+            "id": "indomitable_will_save",
+            "target": "will",
+            "value": 4,
+            "type": "untyped",
+            "condition": {
+              "selfTagsAll": ["status:rage_active"],
+              "effectTagsAny": ["enchantment"]
+            }
+          }
+        ]
       },
       "tireless_rage": {
         "id": "tireless_rage",
         "name": "Tireless Rage",
         "category": "ex",
-        "description": "No longer becomes fatigued at the end of a rage."
+        "description": "No longer becomes fatigued at the end of a rage.",
+        "grantedTags": [
+          "trait:tireless_rage"
+        ]
       },
       "mighty_rage": {
         "id": "mighty_rage",
         "name": "Mighty Rage",
         "category": "ex",
-        "description": "Rage bonuses increase to +8 STR, +8 CON, and +4 morale bonus on Will saves."
+        "description": "Rage bonuses increase to +8 STR, +8 CON, and +4 morale bonus on Will saves.",
+        "grantedTags": [
+          "trait:mighty_rage"
+        ],
+        "modifiers": [
+          {
+            "id": "mighty_rage_str",
+            "target": "str",
+            "value": 8,
+            "type": "untyped",
+            "sameSourceStackKey": "rage_str",
+            "condition": { "selfTagsAll": ["status:rage_active"] }
+          },
+          {
+            "id": "mighty_rage_con",
+            "target": "con",
+            "value": 8,
+            "type": "untyped",
+            "sameSourceStackKey": "rage_con",
+            "condition": { "selfTagsAll": ["status:rage_active"] }
+          },
+          {
+            "id": "mighty_rage_will",
+            "target": "will",
+            "value": 4,
+            "type": "morale",
+            "sameSourceStackKey": "rage_will",
+            "condition": { "selfTagsAll": ["status:rage_active"] }
+          }
+        ]
       },
       "whirling_frenzy": {
         "id": "whirling_frenzy",
@@ -209,97 +300,186 @@
         "id": "trap_sense_1",
         "name": "Trap Sense +1",
         "category": "ex",
-        "description": "Gain +1 bonus on Reflex saves and +1 dodge bonus to AC against traps."
+        "description": "Gain +1 bonus on Reflex saves and +1 dodge bonus to AC against traps.",
+        "modifiers": [
+          { "id": "trap_sense_1_ref", "target": "ref", "value": 1, "type": "untyped", "sameSourceStackKey": "trap_sense", "condition": { "effectTagsAny": ["trap"] } },
+          { "id": "trap_sense_1_ac", "target": "ac", "value": 1, "type": "dodge", "sameSourceStackKey": "trap_sense_ac", "condition": { "effectTagsAny": ["trap"] } }
+        ]
       },
       "rage_2": {
         "id": "rage_2",
         "name": "Rage (2/day)",
         "category": "ex",
-        "description": "May enter a Barbarian Rage twice per day."
+        "description": "May enter a Barbarian Rage twice per day.",
+        "resourcePool": {
+          "poolId": "rage",
+          "maxBase": 1,
+          "refreshCycle": "rest_8h",
+          "actionCost": "free",
+          "poolTags": [
+            "pool:rage"
+          ]
+        }
       },
       "trap_sense_2": {
         "id": "trap_sense_2",
         "name": "Trap Sense +2",
         "category": "ex",
-        "description": "Gain +2 bonus on Reflex saves and +2 dodge bonus to AC against traps."
+        "description": "Gain +2 bonus on Reflex saves and +2 dodge bonus to AC against traps.",
+        "modifiers": [
+          { "id": "trap_sense_2_ref", "target": "ref", "value": 2, "type": "untyped", "sameSourceStackKey": "trap_sense", "condition": { "effectTagsAny": ["trap"] } },
+          { "id": "trap_sense_2_ac", "target": "ac", "value": 2, "type": "dodge", "sameSourceStackKey": "trap_sense_ac", "condition": { "effectTagsAny": ["trap"] } }
+        ]
       },
       "damage_reduction_1": {
         "id": "damage_reduction_1",
         "name": "Damage Reduction 1/-",
         "category": "ex",
-        "description": "Subtract 1 from damage dealt by weapons and natural attacks."
+        "description": "Subtract 1 from damage dealt by weapons and natural attacks.",
+        "damageReduction": {
+          "amount": 1,
+          "bypassTags": []
+        }
       },
       "rage_3": {
         "id": "rage_3",
         "name": "Rage (3/day)",
         "category": "ex",
-        "description": "May enter a Barbarian Rage three times per day."
+        "description": "May enter a Barbarian Rage three times per day.",
+        "resourcePool": {
+          "poolId": "rage",
+          "maxBase": 1,
+          "refreshCycle": "rest_8h",
+          "actionCost": "free",
+          "poolTags": [
+            "pool:rage"
+          ]
+        }
       },
       "trap_sense_3": {
         "id": "trap_sense_3",
         "name": "Trap Sense +3",
         "category": "ex",
-        "description": "Gain +3 bonus on Reflex saves and +3 dodge bonus to AC against traps."
+        "description": "Gain +3 bonus on Reflex saves and +3 dodge bonus to AC against traps.",
+        "modifiers": [
+          { "id": "trap_sense_3_ref", "target": "ref", "value": 3, "type": "untyped", "sameSourceStackKey": "trap_sense", "condition": { "effectTagsAny": ["trap"] } },
+          { "id": "trap_sense_3_ac", "target": "ac", "value": 3, "type": "dodge", "sameSourceStackKey": "trap_sense_ac", "condition": { "effectTagsAny": ["trap"] } }
+        ]
       },
       "damage_reduction_2": {
         "id": "damage_reduction_2",
         "name": "Damage Reduction 2/-",
         "category": "ex",
-        "description": "Subtract 2 from damage dealt by weapons and natural attacks."
+        "description": "Subtract 2 from damage dealt by weapons and natural attacks.",
+        "damageReduction": {
+          "amount": 2,
+          "bypassTags": []
+        }
       },
       "rage_4": {
         "id": "rage_4",
         "name": "Rage (4/day)",
         "category": "ex",
-        "description": "May enter a Barbarian Rage four times per day."
+        "description": "May enter a Barbarian Rage four times per day.",
+        "resourcePool": {
+          "poolId": "rage",
+          "maxBase": 1,
+          "refreshCycle": "rest_8h",
+          "actionCost": "free",
+          "poolTags": [
+            "pool:rage"
+          ]
+        }
       },
       "trap_sense_4": {
         "id": "trap_sense_4",
         "name": "Trap Sense +4",
         "category": "ex",
-        "description": "Gain +4 bonus on Reflex saves and +4 dodge bonus to AC against traps."
+        "description": "Gain +4 bonus on Reflex saves and +4 dodge bonus to AC against traps.",
+        "modifiers": [
+          { "id": "trap_sense_4_ref", "target": "ref", "value": 4, "type": "untyped", "sameSourceStackKey": "trap_sense", "condition": { "effectTagsAny": ["trap"] } },
+          { "id": "trap_sense_4_ac", "target": "ac", "value": 4, "type": "dodge", "sameSourceStackKey": "trap_sense_ac", "condition": { "effectTagsAny": ["trap"] } }
+        ]
       },
       "damage_reduction_3": {
         "id": "damage_reduction_3",
         "name": "Damage Reduction 3/-",
         "category": "ex",
-        "description": "Subtract 3 from damage dealt by weapons and natural attacks."
+        "description": "Subtract 3 from damage dealt by weapons and natural attacks.",
+        "damageReduction": {
+          "amount": 3,
+          "bypassTags": []
+        }
       },
       "trap_sense_5": {
         "id": "trap_sense_5",
         "name": "Trap Sense +5",
         "category": "ex",
-        "description": "Gain +5 bonus on Reflex saves and +5 dodge bonus to AC against traps."
+        "description": "Gain +5 bonus on Reflex saves and +5 dodge bonus to AC against traps.",
+        "modifiers": [
+          { "id": "trap_sense_5_ref", "target": "ref", "value": 5, "type": "untyped", "sameSourceStackKey": "trap_sense", "condition": { "effectTagsAny": ["trap"] } },
+          { "id": "trap_sense_5_ac", "target": "ac", "value": 5, "type": "dodge", "sameSourceStackKey": "trap_sense_ac", "condition": { "effectTagsAny": ["trap"] } }
+        ]
       },
       "damage_reduction_4": {
         "id": "damage_reduction_4",
         "name": "Damage Reduction 4/-",
         "category": "ex",
-        "description": "Subtract 4 from damage dealt by weapons and natural attacks."
+        "description": "Subtract 4 from damage dealt by weapons and natural attacks.",
+        "damageReduction": {
+          "amount": 4,
+          "bypassTags": []
+        }
       },
       "rage_5": {
         "id": "rage_5",
         "name": "Rage (5/day)",
         "category": "ex",
-        "description": "May enter a Barbarian Rage five times per day."
+        "description": "May enter a Barbarian Rage five times per day.",
+        "resourcePool": {
+          "poolId": "rage",
+          "maxBase": 1,
+          "refreshCycle": "rest_8h",
+          "actionCost": "free",
+          "poolTags": [
+            "pool:rage"
+          ]
+        }
       },
       "trap_sense_6": {
         "id": "trap_sense_6",
         "name": "Trap Sense +6",
         "category": "ex",
-        "description": "Gain +6 bonus on Reflex saves and +6 dodge bonus to AC against traps."
+        "description": "Gain +6 bonus on Reflex saves and +6 dodge bonus to AC against traps.",
+        "modifiers": [
+          { "id": "trap_sense_6_ref", "target": "ref", "value": 6, "type": "untyped", "sameSourceStackKey": "trap_sense", "condition": { "effectTagsAny": ["trap"] } },
+          { "id": "trap_sense_6_ac", "target": "ac", "value": 6, "type": "dodge", "sameSourceStackKey": "trap_sense_ac", "condition": { "effectTagsAny": ["trap"] } }
+        ]
       },
       "damage_reduction_5": {
         "id": "damage_reduction_5",
         "name": "Damage Reduction 5/-",
         "category": "ex",
-        "description": "Subtract 5 from damage dealt by weapons and natural attacks."
+        "description": "Subtract 5 from damage dealt by weapons and natural attacks.",
+        "damageReduction": {
+          "amount": 5,
+          "bypassTags": []
+        }
       },
       "rage_6": {
         "id": "rage_6",
         "name": "Rage (6/day)",
         "category": "ex",
-        "description": "May enter a Barbarian Rage six times per day."
+        "description": "May enter a Barbarian Rage six times per day.",
+        "resourcePool": {
+          "poolId": "rage",
+          "maxBase": 1,
+          "refreshCycle": "rest_8h",
+          "actionCost": "free",
+          "poolTags": [
+            "pool:rage"
+          ]
+        }
       }
     },
     "acfSwaps": [

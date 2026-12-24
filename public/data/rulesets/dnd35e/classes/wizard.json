@@ -62,7 +62,30 @@
         "id": "arcane_school_specialization",
         "name": "School Specialization",
         "category": "ex",
-        "description": "Optionally specialize in one of the eight schools of magic (+1 slot/level, +2 Spellcraft on school, 2 prohibited schools; 1 for Divination)."
+        "description": "Optionally specialize in one of the eight schools of magic (+1 slot/level, +2 Spellcraft on school, 2 prohibited schools; 1 for Divination).",
+        "modifiers": [
+          {
+            "id": "wizard_school_specialization_spellcraft",
+            "target": "skill:spellcraft",
+            "value": 2,
+            "type": "untyped",
+            "condition": {
+              "selfTagsAny": [
+                "school:abjuration",
+                "school:conjuration",
+                "school:divination",
+                "school:enchantment",
+                "school:evocation",
+                "school:illusion",
+                "school:necromancy",
+                "school:transmutation"
+              ],
+              "effectTagsAny": [
+                "learn_specialist_spell"
+              ]
+            }
+          }
+        ]
       },
       "wizard_bonus_feat_5": {
         "id": "wizard_bonus_feat_5",

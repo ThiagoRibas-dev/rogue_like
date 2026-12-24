@@ -10,7 +10,8 @@ import {
   type EquipmentComponent,
   type FighterComponent,
   type ItemComponent,
-  type PositionComponent
+  type PositionComponent,
+  type StatusEffectsComponent
 } from '../../../types/components.types.ts';
 import type { EntityId, GameState } from '../../../types/game-state.types.ts';
 import { isHostile } from '../../../utils/faction.ts';
@@ -34,6 +35,35 @@ const VALID_ABILITY_IDS: ReadonlySet<string> = new Set<AbilityId>(['str', 'dex',
 
 function isAbilityId(value: unknown): value is AbilityId {
   return typeof value === 'string' && VALID_ABILITY_IDS.has(value);
+}
+
+const UNCONSCIOUS_CONDITION_IDS: ReadonlySet<string> = new Set(['unconscious', 'asleep', 'sleeping', 'dying']);
+
+function isAuraSourceConscious(
+  state: GameState,
+  sourceId: EntityId,
+  sourceFighter: FighterComponent | undefined,
+  sourceDnd: DnD35EntityData
+): boolean {
+  if (!sourceFighter || sourceFighter.hp <= 0) return false;
+  if (getComponent(state, sourceId, ComponentType.Death) !== undefined) return false;
+  if (
+    sourceFighter.vitalityState === 'dead' ||
+    sourceFighter.vitalityState === 'dying' ||
+    sourceFighter.vitalityState === 'stable'
+  ) {
+    return false;
+  }
+  for (const cond of sourceDnd.conditions ?? []) {
+    if (UNCONSCIOUS_CONDITION_IDS.has(cond)) return false;
+  }
+  const statuses = getComponent(state, sourceId, ComponentType.StatusEffects) as StatusEffectsComponent | undefined;
+  for (const eff of statuses?.activeEffects ?? []) {
+    if (UNCONSCIOUS_CONDITION_IDS.has(eff.effectId) || UNCONSCIOUS_CONDITION_IDS.has(eff.linkedConditionId ?? '')) {
+      return false;
+    }
+  }
+  return true;
 }
 
 type ResolvedSourcePassiveAura = { readonly kindPrefix: string; readonly aura: DnD35PassiveAura };
@@ -167,6 +197,7 @@ export function computePassiveAuraSourcesCacheSignature(
     const sourceFighter = getComponent(state, sourceId, ComponentType.Fighter) as FighterComponent | undefined;
     if (!sourceFighter || sourceFighter.hp <= 0) continue;
     const sourceDnd = getDnD35EntityData(state, sourceId);
+    if (!isAuraSourceConscious(state, sourceId, sourceFighter, sourceDnd)) continue;
     const sourceAuras = collectSourcePassiveAuras(state, sourceId, sourceDnd, sysContent);
     if (sourceAuras.length === 0) continue;
     const pos = getComponent(state, sourceId, ComponentType.Position) as PositionComponent | undefined;
@@ -203,6 +234,7 @@ export function collectPassiveAuraContributions(
     if (!sourceFighter || sourceFighter.hp <= 0) continue;
     if (sourceId !== entityId && isHostile(state, entityId, sourceId)) continue;
     const sourceDnd = getDnD35EntityData(state, sourceId);
+    if (!isAuraSourceConscious(state, sourceId, sourceFighter, sourceDnd)) continue;
     const sourceAuras = collectSourcePassiveAuras(state, sourceId, sourceDnd, sysContent);
     if (sourceAuras.length === 0) continue;
 

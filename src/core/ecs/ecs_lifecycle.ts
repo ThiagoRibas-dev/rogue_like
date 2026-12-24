@@ -21,6 +21,9 @@ import type { EntityId, GameState } from '../../types/game-state.types.ts';
 import { addComponent, getComponent, removeComponent, removeEntity } from './ecs_core.ts';
 import { tickEntityPropertyOverlayLayers } from './property_overlay.ts';
 
+/** Number of calendar days required between `'weekly'` resource pool refreshes. */
+const WEEKLY_REFRESH_INTERVAL_DAYS = 7;
+
 /** Computes the 1-based calendar day index from `GameState.globalTurn` and campaign `worldClock` settings. */
 export function computeCalendarDayFromState(state: Readonly<GameState>): number {
   const clockCfg = state.campaign?.rules?.worldClock;
@@ -220,6 +223,7 @@ export function consumeResourcePool(
  */
 function matchesRefreshCycle(entryCycle: ResourceRefreshCycle, cycle: ResourceRefreshCycle): boolean {
   if (entryCycle === 'on_level_up') return cycle === 'on_level_up';
+  if (entryCycle === 'weekly') return cycle === 'weekly';
   if (entryCycle === 'daily') return cycle === 'daily';
   return (
     entryCycle === cycle ||
@@ -286,6 +290,22 @@ export function refreshResourcePools(
       if (entry.refreshCycle === 'daily') {
         const canAdvanceDay = entry.lastRefreshedDay === undefined || currentDay > entry.lastRefreshedDay;
         if (cycle === 'daily' && canAdvanceDay) {
+          if (entry.current !== entry.max || entry.lastRefreshedDay !== currentDay) {
+            nextPools[poolId] = { ...entry, current: entry.max, lastRefreshedDay: currentDay };
+            changed = true;
+          } else {
+            nextPools[poolId] = entry;
+          }
+        } else {
+          nextPools[poolId] = entry;
+        }
+        continue;
+      }
+
+      if (entry.refreshCycle === 'weekly') {
+        const canAdvanceWeek =
+          entry.lastRefreshedDay === undefined || currentDay - entry.lastRefreshedDay >= WEEKLY_REFRESH_INTERVAL_DAYS;
+        if ((cycle === 'weekly' || cycle === 'daily') && canAdvanceWeek) {
           if (entry.current !== entry.max || entry.lastRefreshedDay !== currentDay) {
             nextPools[poolId] = { ...entry, current: entry.max, lastRefreshedDay: currentDay };
             changed = true;

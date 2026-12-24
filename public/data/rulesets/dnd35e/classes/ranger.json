@@ -140,13 +140,19 @@
             "armor:medium",
             "armor:heavy"
           ]
-        }
+        },
+        "grantedTags": [
+          "feature:evasion"
+        ]
       },
       "hide_in_plain_sight_natural": {
         "id": "hide_in_plain_sight_natural",
         "name": "Hide in Plain Sight",
         "category": "ex",
-        "description": "Use the Hide skill in any sort of natural terrain, even while being observed."
+        "description": "Use the Hide skill in any sort of natural terrain, even while being observed.",
+        "grantedTags": [
+          "trait:hide_in_plain_sight_natural"
+        ]
       },
       "distracting_attack": {
         "id": "distracting_attack",
@@ -184,13 +190,36 @@
         "id": "woodland_stride",
         "name": "Woodland Stride",
         "category": "ex",
-        "description": "Move through natural undergrowth at normal speed without taking damage or impairment."
+        "description": "Move through natural undergrowth at normal speed without taking damage or impairment.",
+        "ruleOverrides": [
+          {
+            "id": "ranger_woodland_stride",
+            "ruleKey": "ignore_difficult_terrain:natural_undergrowth",
+            "value": true
+          }
+        ]
       },
       "swift_tracker": {
         "id": "swift_tracker",
         "name": "Swift Tracker",
         "category": "ex",
-        "description": "Move at normal speed while using Survival to follow tracks without penalty."
+        "description": "Move at normal speed while using Survival to follow tracks without penalty.",
+        "grantedTags": [
+          "trait:swift_tracker"
+        ],
+        "modifiers": [
+          {
+            "id": "swift_tracker_survival",
+            "target": "skill:survival",
+            "value": 5,
+            "type": "untyped",
+            "condition": {
+              "effectTagsAny": [
+                "tracking_fast_movement"
+              ]
+            }
+          }
+        ]
       },
       "favored_enemy_3": {
         "id": "favored_enemy_3",
@@ -203,7 +232,10 @@
         "id": "camouflage",
         "name": "Camouflage",
         "category": "ex",
-        "description": "Use the Hide skill in any sort of natural terrain even without cover or concealment."
+        "description": "Use the Hide skill in any sort of natural terrain even without cover or concealment.",
+        "grantedTags": [
+          "trait:camouflage_natural"
+        ]
       },
       "favored_enemy_4": {
         "id": "favored_enemy_4",

@@ -11,6 +11,7 @@ import { resolveEntityDisplayName } from '../../../core/ecs/ecs_display.ts';
 import { addMessage, MessageLogCategory } from '../../../systems/message.system.ts';
 import { matchesEntityTagCondition } from '../../../systems/reaction.system.ts';
 import { canUseTriggeredReactionThisRound, incrementTriggeredReactionUse } from '../../../systems/stance.system.ts';
+import { collectSuspendedStatusSets, isStatusEffectSuspended } from '../../../systems/status-effect.system.ts';
 import {
   ComponentType,
   type EquipmentComponent,
@@ -20,19 +21,28 @@ import {
 } from '../../../types/components.types.ts';
 import type { EntityId, GameState } from '../../../types/game-state.types.ts';
 import { computeAbilityModifier, computeEffectiveAbilityScore } from '../abilities.ts';
-import { DND35E_PSIONICS_KEY, DND35E_RULE_KEY, DND35E_VECTOR_TAG } from '../constants/protocol_keys.constants.ts';
+import {
+  DND35E_FEATURE_TAG,
+  DND35E_PSIONICS_KEY,
+  DND35E_RULE_KEY,
+  DND35E_TRAIT_TAG,
+  DND35E_VECTOR_TAG
+} from '../constants/protocol_keys.constants.ts';
 import { parseParameterizedFeatId } from '../effect_bundle.ts';
 import { resolveDynamicModifierValues } from '../modifiers/dynamic_formulas.ts';
 import { resolveTypedModifiers } from '../modifiers/stacking_engine.ts';
 import { revokeModifiersByPathPrefix } from '../modifiers/provenance.ts';
 import { aggregateProgressionChassis } from '../progression.ts';
 import { projectDnD35ActorSemanticTags } from '../semantic_tags.ts';
+import { resolveEntitySituationalTagContext } from '../semantic_tags_context.ts';
 import { getDnD35EntityData, getDnD35ItemsRegistry, setDnD35EntityData } from '../srd_registry.ts';
 import type { AbilityId, DnD35EntityData, SaveType, StatModifier } from '../types/dnd35e.types.ts';
 import { getDnD35SystemContent, type DnD35RuleOverrideEntry } from '../types/dnd35e_system.types.ts';
 import { resolveEffectiveItemDefinition } from '../equipment/item_inheritance.ts';
+import { collectPassiveAuraContributions } from '../cartridge/dnd35e_passive_aura_helper.ts';
 import { resolveSavingThrow } from './damage_vitality.ts';
 import { evaluateSaveImmediateReaction } from './immediate_reactions.ts';
+import { isSourcePathSuppressed } from './invariant_scaling.ts';
 import { consumeArmedDeclaredRollBonus, tryExecuteDeclarativeRollReroll } from './roll_intervention.ts';
 
 /** Parameters for resolving an actor's saving throw through the canonical SPOC resolver. */
@@ -97,6 +107,33 @@ function actorHasDeclarativeMettle(state: GameState, entityId: EntityId): boolea
     }
   }
   return false;
+}
+
+function resolveActorEvasionTier(state: GameState, entityId: EntityId): 'none' | 'evasion' | 'improved_evasion' {
+  const sysContent = getDnD35SystemContent(state.campaign);
+  const dndData = getDnD35EntityData(state, entityId);
+  const situationalContext = resolveEntitySituationalTagContext(state, entityId, dndData);
+  const selfTags = projectDnD35ActorSemanticTags(
+    dndData,
+    [],
+    situationalContext,
+    sysContent?.classes,
+    sysContent?.skills,
+    sysContent?.domains,
+    sysContent?.feats,
+    sysContent?.conditionEffects,
+    sysContent?.maneuvers,
+    sysContent?.creatureTypes,
+    sysContent?.subtypes,
+    sysContent?.templates
+  );
+  if (selfTags.includes(DND35E_TRAIT_TAG.ImprovedEvasion) || selfTags.includes('feature:improved_evasion')) {
+    return 'improved_evasion';
+  }
+  if (selfTags.includes(DND35E_FEATURE_TAG.Evasion)) {
+    return 'evasion';
+  }
+  return 'none';
 }
 
 const DELIVERY_VECTOR_TAG_MAP: Readonly<Record<NonNullable<ActorSavingThrowParams['deliveryVector']>, string>> = {
@@ -198,32 +235,47 @@ function computeMarginalConditionalSaveBonus(
   if (effectiveEffectTags.length === 0) return 0;
   const sysContent = getDnD35SystemContent(state.campaign);
   const dndData = getDnD35EntityData(state, entityId);
-  const selfTags = projectDnD35ActorSemanticTags(
+  const situationalContext = resolveEntitySituationalTagContext(state, entityId, dndData);
+  const baseSelfTags = projectDnD35ActorSemanticTags(
     dndData,
     [],
-    undefined,
+    situationalContext,
     sysContent?.classes,
     sysContent?.skills,
     sysContent?.domains,
     sysContent?.feats,
-    sysContent?.conditionEffects
+    sysContent?.conditionEffects,
+    sysContent?.maneuvers,
+    sysContent?.creatureTypes,
+    sysContent?.subtypes,
+    sysContent?.templates
   );
+  const passiveAuraContrib = collectPassiveAuraContributions(state, entityId, sysContent);
+  const selfTags =
+    passiveAuraContrib.grantedTags.length > 0 ? [...baseSelfTags, ...passiveAuraContrib.grantedTags] : baseSelfTags;
   const suppressedIds = dndData.suppressedBundleIds ?? [];
-  const condMods: StatModifier[] = [];
+  const allSaveMods: StatModifier[] = [];
+  let hasConditionalMod = false;
   const seen = new Set<string>();
-  const pushCondMod = (m: StatModifier): void => {
+  const pushSaveMod = (m: StatModifier): void => {
     if (m.targetStat !== 'saves' && m.targetStat !== saveType) return;
-    if (!m.condition?.effectTagsAny?.length) return;
     const key = `${m.sourcePath ?? m.sourceId}|${m.targetStat}|${m.value}|${m.bonusType}`;
     if (seen.has(key)) return;
     seen.add(key);
-    condMods.push(m);
+    if ((m.condition?.effectTagsAny?.length ?? 0) > 0) {
+      hasConditionalMod = true;
+    }
+    allSaveMods.push(m);
   };
 
   const compiledPaths = (dndData.statModifiers ?? [])
     .map((m) => m.sourcePath ?? m.sourceId ?? '')
     .filter((s) => s.length > 0);
-  for (const m of dndData.statModifiers ?? []) pushCondMod(m);
+  for (const m of dndData.statModifiers ?? []) {
+    if (isSourcePathSuppressed(m.sourcePath, m.sourceId, suppressedIds)) continue;
+    pushSaveMod(m);
+  }
+  for (const m of passiveAuraContrib.modifiers) pushSaveMod(m);
   if (sysContent) {
     for (const rawFeat of dndData.feats ?? []) {
       const { baseFeatId } = parseParameterizedFeatId(rawFeat);
@@ -240,7 +292,7 @@ function computeMarginalConditionalSaveBonus(
       );
       if (alreadyCompiled) continue;
       for (const m of [...(featDef.modifiers ?? []), ...(featDef.effectBundle?.modifiers ?? [])]) {
-        pushCondMod({
+        pushSaveMod({
           targetStat: m.target as StatModifier['targetStat'],
           value: m.value,
           ...(m.valueFormula !== undefined ? { valueFormula: m.valueFormula } : {}),
@@ -258,8 +310,8 @@ function computeMarginalConditionalSaveBonus(
     resolveEffectiveSaveAbilityModifier(state, entityId, dndData, selfTags, ability);
 
   let bonusDelta = 0;
-  if (condMods.length > 0) {
-    const resolvedCondMods = resolveDynamicModifierValues(condMods, dndData, sysContent).map((m) => {
+  if (hasConditionalMod && allSaveMods.length > 0) {
+    const resolvedSaveMods = resolveDynamicModifierValues(allSaveMods, dndData, sysContent).map((m) => {
       if (m.valueFormula?.kind === 'ability_modifier') {
         const effAbMod = resolveEffectiveSaveAbilityMod(m.valueFormula.ability);
         const clamped = m.valueFormula.minZero ? Math.max(0, effAbMod) : effAbMod;
@@ -267,8 +319,8 @@ function computeMarginalConditionalSaveBonus(
       }
       return m;
     });
-    const baseline = resolveTypedModifiers(resolvedCondMods, { selfTags });
-    const withTags = resolveTypedModifiers(resolvedCondMods, { selfTags, effectTags: effectiveEffectTags });
+    const baseline = resolveTypedModifiers(resolvedSaveMods, { selfTags });
+    const withTags = resolveTypedModifiers(resolvedSaveMods, { selfTags, effectTags: effectiveEffectTags });
     bonusDelta += withTags - baseline;
   }
 
@@ -425,22 +477,71 @@ export function resolveActorSavingThrow(params: ActorSavingThrowParams): ActorSa
 
   const saveEffect = params.saveEffect ?? 'negates';
   const isReflexHalfDamageEffect = resolvedSaveType === 'ref' && (saveEffect === 'half' || saveEffect === 'partial');
+  const resolvedEvasionTier =
+    params.evasionTier ??
+    (resolvedSaveType === 'ref' ? resolveActorEvasionTier(runningState, params.entityId) : undefined);
   const isFortOrWillPartialEffect =
     (resolvedSaveType === 'fort' || resolvedSaveType === 'will') && (saveEffect === 'half' || saveEffect === 'partial');
   const hasMettle =
     params.hasMettle ?? (isFortOrWillPartialEffect ? actorHasDeclarativeMettle(runningState, params.entityId) : false);
 
-  const initial = resolveSavingThrow({
+  const rawInitial = resolveSavingThrow({
     saveType: resolvedSaveType,
     baseSave: effectiveSaveModifier,
     abilityModifier: 0,
     dc: params.dc,
     isReflexHalfDamageEffect,
-    ...(params.evasionTier !== undefined ? { evasionTier: params.evasionTier } : {}),
+    ...(resolvedEvasionTier !== undefined ? { evasionTier: resolvedEvasionTier } : {}),
     isFortOrWillPartialEffect,
     hasMettle,
     ...(params.forcedNaturalRoll !== undefined ? { forcedNaturalRoll: params.forcedNaturalRoll } : {})
   });
+
+  // Generic status-borne save replacement (e.g. Bard Countersong Perform check replacing a sonic/language-dependent save).
+  let bestReplacementRoll: number | undefined;
+  if (effectiveEffectTags && effectiveEffectTags.length > 0) {
+    const statuses = getComponent(runningState, params.entityId, ComponentType.StatusEffects) as
+      StatusEffectsComponent | undefined;
+    const activeEffects = statuses?.activeEffects ?? [];
+    if (activeEffects.length > 0) {
+      const suspended = collectSuspendedStatusSets(activeEffects);
+      for (const eff of activeEffects) {
+        if (eff.saveReplacementRoll === undefined) continue;
+        const def = runningState.campaign.status[eff.baseStatusId ?? eff.effectId];
+        if (isStatusEffectSuspended(eff, def, suspended)) continue;
+        const allowedTags = eff.saveReplacementEffectTagsAny;
+        const matchesTag =
+          !allowedTags || allowedTags.length === 0 || allowedTags.some((t) => effectiveEffectTags.includes(t));
+        if (!matchesTag) continue;
+        if (bestReplacementRoll === undefined || eff.saveReplacementRoll > bestReplacementRoll) {
+          bestReplacementRoll = eff.saveReplacementRoll;
+        }
+      }
+    }
+  }
+
+  const useReplacement = bestReplacementRoll !== undefined && bestReplacementRoll > rawInitial.total;
+  const replacedSuccess = useReplacement ? bestReplacementRoll! >= params.dc : rawInitial.success;
+  let replacedDamageMultiplier: 0 | 0.5 | 1 = rawInitial.damageMultiplier;
+  if (useReplacement && replacedSuccess) {
+    if (isReflexHalfDamageEffect) {
+      replacedDamageMultiplier =
+        resolvedEvasionTier === 'evasion' || resolvedEvasionTier === 'improved_evasion' ? 0 : 0.5;
+    } else if (isFortOrWillPartialEffect) {
+      replacedDamageMultiplier = hasMettle ? 0 : 0.5;
+    } else {
+      replacedDamageMultiplier = 0;
+    }
+  }
+
+  const initial = useReplacement
+    ? {
+        ...rawInitial,
+        total: bestReplacementRoll!,
+        success: replacedSuccess,
+        damageMultiplier: replacedDamageMultiplier
+      }
+    : rawInitial;
 
   let rerollDamageMultiplier: 0 | 0.5 | 1 | undefined;
   const rerollRes = tryExecuteDeclarativeRollReroll({
@@ -461,7 +562,7 @@ export function resolveActorSavingThrow(params: ActorSavingThrowParams): ActorSa
         abilityModifier: 0,
         dc: params.dc,
         isReflexHalfDamageEffect,
-        ...(params.evasionTier !== undefined ? { evasionTier: params.evasionTier } : {}),
+        ...(resolvedEvasionTier !== undefined ? { evasionTier: resolvedEvasionTier } : {}),
         isFortOrWillPartialEffect,
         hasMettle
       });

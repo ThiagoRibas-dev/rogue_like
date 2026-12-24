@@ -176,6 +176,17 @@ export function applyStatusEffect(
     ...(metadata?.afterSightLostRounds !== undefined ? { afterSightLostRounds: metadata.afterSightLostRounds } : {}),
     ...(metadata?.sightLostRemainingRounds !== undefined
       ? { sightLostRemainingRounds: metadata.sightLostRemainingRounds }
+      : {}),
+    ...(metadata?.onExpireConditionId !== undefined ? { onExpireConditionId: metadata.onExpireConditionId } : {}),
+    ...(metadata?.onExpireDurationRounds !== undefined
+      ? { onExpireDurationRounds: metadata.onExpireDurationRounds }
+      : {}),
+    ...(metadata?.onExpireSuppressedByTags !== undefined
+      ? { onExpireSuppressedByTags: metadata.onExpireSuppressedByTags }
+      : {}),
+    ...(metadata?.saveReplacementRoll !== undefined ? { saveReplacementRoll: metadata.saveReplacementRoll } : {}),
+    ...(metadata?.saveReplacementEffectTagsAny !== undefined
+      ? { saveReplacementEffectTagsAny: metadata.saveReplacementEffectTagsAny }
       : {})
   };
 
@@ -249,6 +260,17 @@ export function applyStatusEffect(
             : {}),
           ...(metadata?.sightLostRemainingRounds !== undefined
             ? { sightLostRemainingRounds: metadata.sightLostRemainingRounds }
+            : {}),
+          ...(metadata?.onExpireConditionId !== undefined ? { onExpireConditionId: metadata.onExpireConditionId } : {}),
+          ...(metadata?.onExpireDurationRounds !== undefined
+            ? { onExpireDurationRounds: metadata.onExpireDurationRounds }
+            : {}),
+          ...(metadata?.onExpireSuppressedByTags !== undefined
+            ? { onExpireSuppressedByTags: metadata.onExpireSuppressedByTags }
+            : {}),
+          ...(metadata?.saveReplacementRoll !== undefined ? { saveReplacementRoll: metadata.saveReplacementRoll } : {}),
+          ...(metadata?.saveReplacementEffectTagsAny !== undefined
+            ? { saveReplacementEffectTagsAny: metadata.saveReplacementEffectTagsAny }
             : {})
         };
       }

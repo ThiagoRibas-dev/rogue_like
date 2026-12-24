@@ -278,6 +278,43 @@ export function syncDnD35eVitalityAfterHpChange(
   return nextState;
 }
 
+/**
+ * Synchronizes an actor's live `fighter.hp` and downed/vitality state when a temporary CON or
+ * `max_hp` modifier is gained or lost (e.g. Barbarian Rage, Bear's Endurance, Inspire Greatness).
+ * Never mutates permanent base `fighter.maxHp` so DAG `conHpDelta + maxHpBonus` stays single-counted.
+ *
+ * @param state Current GameState after the modifier change has been committed.
+ * @param entityId Target actor EntityId.
+ * @param preEffectiveMaxHp Actor's effective DAG `maxHp` immediately prior to the modifier change.
+ * @returns Updated GameState with shifted `fighter.hp` and synchronized vitality state.
+ */
+export function syncActorHpForEffectiveMaxHpDelta(
+  state: GameState,
+  entityId: EntityId,
+  preEffectiveMaxHp: number
+): GameState {
+  if (getComponent(state, entityId, ComponentType.Death) !== undefined) return state;
+  const fighter = getComponent(state, entityId, ComponentType.Fighter) as FighterComponent | undefined;
+  if (!fighter) return state;
+  const postDag = evaluateDnD35eEntityDAG(state, entityId);
+  if (!postDag) return state;
+  const postEffectiveMaxHp = postDag.dagResult.maxHp;
+  const hpDelta = postEffectiveMaxHp - preEffectiveMaxHp;
+  if (hpDelta === 0) return state;
+
+  const shiftedHp = hpDelta > 0 ? Math.min(postEffectiveMaxHp, fighter.hp + hpDelta) : fighter.hp + hpDelta;
+  let nextState = addComponent(state, entityId, {
+    ...fighter,
+    hp: shiftedHp
+  });
+  nextState = syncDnD35eVitalityAfterHpChange(
+    nextState,
+    entityId,
+    hpDelta < 0 && shiftedHp < 0 ? { tookLethalDamage: true } : undefined
+  );
+  return nextState;
+}
+
 function isActorConsciousAndActive(state: Readonly<GameState>, actorId: EntityId): boolean {
   if (getComponent(state, actorId, ComponentType.Death) !== undefined) return false;
   const fighter = getComponent(state, actorId, ComponentType.Fighter) as FighterComponent | undefined;

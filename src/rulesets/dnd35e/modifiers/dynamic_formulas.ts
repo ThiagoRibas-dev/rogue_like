@@ -385,6 +385,21 @@ export function resolveDynamicModifierValues(
         }
         return computed === mod.value ? mod : { ...mod, value: computed };
       }
+      case 'class_level': {
+        const formula = mod.valueFormula;
+        const classTrack = formula.classId
+          ? dndData.tracks.find((t) => t.trackId === formula.classId)
+          : [...dndData.tracks].filter((t) => t.trackCategory !== 'racial_hd').sort((a, b) => b.levels - a.levels)[0];
+        const lvl = classTrack?.levels ?? 0;
+        let computed = Math.trunc(lvl * (formula.multiplier ?? 1) + (formula.flatOffset ?? 0));
+        if (formula.min !== undefined) {
+          computed = Math.max(formula.min, computed);
+        }
+        if (formula.maxCap !== undefined) {
+          computed = Math.min(formula.maxCap, computed);
+        }
+        return computed === mod.value ? mod : { ...mod, value: computed };
+      }
       default:
         return assertNever(mod.valueFormula);
     }

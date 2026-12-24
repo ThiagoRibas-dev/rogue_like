@@ -147,6 +147,14 @@ export type StatModifierValueFormula =
       readonly multiplier?: number | undefined;
       readonly flatOffset?: number | undefined;
       readonly maxCap?: number | undefined;
+    }
+  | {
+      readonly kind: 'class_level';
+      readonly classId?: string | undefined;
+      readonly multiplier?: number | undefined;
+      readonly flatOffset?: number | undefined;
+      readonly min?: number | undefined;
+      readonly maxCap?: number | undefined;
     };
 
 /**

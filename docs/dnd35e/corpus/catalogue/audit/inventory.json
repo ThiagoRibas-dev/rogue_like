@@ -94,8 +94,8 @@
         "partial": 763
       },
       "presence": {
-        "none": 4178,
-        "exact": 456,
+        "none": 4174,
+        "exact": 460,
         "alias": 20
       }
     },
@@ -356,7 +356,7 @@
     }
   ],
   "totalCanonicalEntries": 9485,
-  "totalReverseGameOnlyArtifacts": 356,
+  "totalReverseGameOnlyArtifacts": 357,
   "totalCampaignActorEvidenceRecords": 828,
-  "runtimeFingerprint": "b15b85a1fe2f53f8859cc23318d6ee087b6130592caba0eaa04dea551c4cdd4b"
+  "runtimeFingerprint": "aa601cc31fd7d2efc36e4c49e055c9880a541af72c1fc32a5fab4fab77fdcf4e"
 }

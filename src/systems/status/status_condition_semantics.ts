@@ -58,6 +58,11 @@ export interface ActiveStatusEffectMetadata {
   readonly progressionState?: ActiveStatusEffect['progressionState'] | undefined;
   readonly baseStatusId?: string | undefined;
   readonly allowMultipleInstances?: boolean | undefined;
+  readonly onExpireConditionId?: string | undefined;
+  readonly onExpireDurationRounds?: number | undefined;
+  readonly onExpireSuppressedByTags?: ReadonlyArray<string> | undefined;
+  readonly saveReplacementRoll?: number | undefined;
+  readonly saveReplacementEffectTagsAny?: ReadonlyArray<string> | undefined;
 }
 
 /** Built-in Console condition flag semantics extended declaratively via `campaign.conditionFlags`. */

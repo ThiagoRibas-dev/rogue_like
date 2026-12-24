@@ -83,7 +83,22 @@
         "id": "detect_evil",
         "name": "Detect Evil",
         "category": "sp",
-        "description": "At will, a paladin can use detect evil, as the spell."
+        "description": "At will, a paladin can use detect evil, as the spell.",
+        "resourcePool": {
+          "poolId": "detect_evil",
+          "maxBase": 1,
+          "unlimitedUses": true,
+          "actionCost": "standard",
+          "poolAction": {
+            "kind": "status_buff",
+            "statusId": "detect_evil_active",
+            "durationRounds": 10,
+            "toggleOffIfActive": true,
+            "grantedTags": [
+              "senses:detect_evil"
+            ]
+          }
+        }
       },
       "smite_evil_1": {
         "id": "smite_evil_1",
@@ -136,19 +151,34 @@
           {
             "id": "paladin_divine_grace_fort",
             "target": "fort",
-            "value": 2,
+            "value": 0,
+            "valueFormula": {
+              "kind": "ability_modifier",
+              "ability": "cha",
+              "minZero": true
+            },
             "type": "untyped"
           },
           {
             "id": "paladin_divine_grace_ref",
             "target": "ref",
-            "value": 2,
+            "value": 0,
+            "valueFormula": {
+              "kind": "ability_modifier",
+              "ability": "cha",
+              "minZero": true
+            },
             "type": "untyped"
           },
           {
             "id": "paladin_divine_grace_will",
             "target": "will",
-            "value": 2,
+            "value": 0,
+            "valueFormula": {
+              "kind": "ability_modifier",
+              "ability": "cha",
+              "minZero": true
+            },
             "type": "untyped"
           }
         ]
@@ -160,16 +190,20 @@
         "description": "Heal wounds equal to paladin level x CHA bonus per day.",
         "resourcePool": {
           "poolId": "lay_on_hands",
-          "maxBase": 2,
-          "perClassLevel": 2,
+          "maxBase": 0,
+          "perClassLevel": 1,
           "abilityModStat": "cha",
+          "multiplyClassLevelByAbilityMod": true,
           "refreshCycle": "rest_8h",
           "actionCost": "standard",
           "poolAction": {
             "kind": "self_heal",
             "healFormula": "level_times_ability_mod",
             "abilityId": "cha",
-            "healingSourceKind": "pool"
+            "healingSourceKind": "pool",
+            "consumeActualHealedAmount": true,
+            "targetMode": "self_or_chosen_ally",
+            "rangeFt": 5
           }
         }
       },
@@ -177,7 +211,28 @@
         "id": "aura_of_courage",
         "name": "Aura of Courage",
         "category": "su",
-        "description": "Immune to fear; allies within 10 ft gain +4 morale bonus on saving throws against fear effects."
+        "description": "Immune to fear; allies within 10 ft gain +4 morale bonus on saving throws against fear effects.",
+        "grantedTags": [
+          "immune:fear"
+        ],
+        "passiveAura": {
+          "auraId": "paladin_aura_of_courage",
+          "radiusFt": 10,
+          "includeSelf": false,
+          "modifiers": [
+            {
+              "id": "aura_of_courage_fear",
+              "target": "saves",
+              "value": 4,
+              "type": "morale",
+              "condition": {
+                "effectTagsAny": [
+                  "fear"
+                ]
+              }
+            }
+          ]
+        }
       },
       "divine_health": {
         "id": "divine_health",
@@ -185,7 +240,7 @@
         "category": "ex",
         "description": "Immune to all diseases, including supernatural and magical diseases.",
         "grantedTags": [
-          "immunity:disease"
+          "immune:disease"
         ]
       },
       "special_mount": {
@@ -242,55 +297,128 @@
         "id": "smite_evil_2",
         "name": "Smite Evil (2/day)",
         "category": "su",
-        "description": "Add Charisma bonus to attack roll and Paladin level to damage against an evil foe (2/day)."
+        "description": "Add Charisma bonus to attack roll and Paladin level to damage against an evil foe (2/day).",
+        "resourcePool": {
+          "poolId": "smite_evil",
+          "maxBase": 1,
+          "refreshCycle": "rest_8h",
+          "actionCost": "free",
+          "poolTags": [
+            "pool:smite_evil"
+          ]
+        }
       },
       "remove_disease_1": {
         "id": "remove_disease_1",
         "name": "Remove Disease (1/week)",
         "category": "sp",
-        "description": "Produce a Remove Disease effect once per week."
+        "description": "Produce a Remove Disease effect once per week.",
+        "resourcePool": {
+          "poolId": "remove_disease",
+          "maxBase": 1,
+          "refreshCycle": "weekly",
+          "actionCost": "standard",
+          "poolAction": {
+            "kind": "cast_sla_spell",
+            "spellId": "remove_disease",
+            "casterLevelSource": "class_level",
+            "classId": "paladin",
+            "scalingAbility": "cha"
+          }
+        }
       },
       "remove_disease_2": {
         "id": "remove_disease_2",
         "name": "Remove Disease (2/week)",
         "category": "sp",
-        "description": "Produce a Remove Disease effect twice per week."
+        "description": "Produce a Remove Disease effect twice per week.",
+        "resourcePool": {
+          "poolId": "remove_disease",
+          "maxBase": 1,
+          "refreshCycle": "weekly",
+          "actionCost": "standard"
+        }
       },
       "smite_evil_3": {
         "id": "smite_evil_3",
         "name": "Smite Evil (3/day)",
         "category": "su",
-        "description": "Add Charisma bonus to attack roll and Paladin level to damage against an evil foe (3/day)."
+        "description": "Add Charisma bonus to attack roll and Paladin level to damage against an evil foe (3/day).",
+        "resourcePool": {
+          "poolId": "smite_evil",
+          "maxBase": 1,
+          "refreshCycle": "rest_8h",
+          "actionCost": "free",
+          "poolTags": [
+            "pool:smite_evil"
+          ]
+        }
       },
       "remove_disease_3": {
         "id": "remove_disease_3",
         "name": "Remove Disease (3/week)",
         "category": "sp",
-        "description": "Produce a Remove Disease effect three times per week."
+        "description": "Produce a Remove Disease effect three times per week.",
+        "resourcePool": {
+          "poolId": "remove_disease",
+          "maxBase": 1,
+          "refreshCycle": "weekly",
+          "actionCost": "standard"
+        }
       },
       "remove_disease_4": {
         "id": "remove_disease_4",
         "name": "Remove Disease (4/week)",
         "category": "sp",
-        "description": "Produce a Remove Disease effect four times per week."
+        "description": "Produce a Remove Disease effect four times per week.",
+        "resourcePool": {
+          "poolId": "remove_disease",
+          "maxBase": 1,
+          "refreshCycle": "weekly",
+          "actionCost": "standard"
+        }
       },
       "smite_evil_4": {
         "id": "smite_evil_4",
         "name": "Smite Evil (4/day)",
         "category": "su",
-        "description": "Add Charisma bonus to attack roll and Paladin level to damage against an evil foe (4/day)."
+        "description": "Add Charisma bonus to attack roll and Paladin level to damage against an evil foe (4/day).",
+        "resourcePool": {
+          "poolId": "smite_evil",
+          "maxBase": 1,
+          "refreshCycle": "rest_8h",
+          "actionCost": "free",
+          "poolTags": [
+            "pool:smite_evil"
+          ]
+        }
       },
       "remove_disease_5": {
         "id": "remove_disease_5",
         "name": "Remove Disease (5/week)",
         "category": "sp",
-        "description": "Produce a Remove Disease effect five times per week."
+        "description": "Produce a Remove Disease effect five times per week.",
+        "resourcePool": {
+          "poolId": "remove_disease",
+          "maxBase": 1,
+          "refreshCycle": "weekly",
+          "actionCost": "standard"
+        }
       },
       "smite_evil_5": {
         "id": "smite_evil_5",
         "name": "Smite Evil (5/day)",
         "category": "su",
-        "description": "Add Charisma bonus to attack roll and Paladin level to damage against an evil foe (5/day)."
+        "description": "Add Charisma bonus to attack roll and Paladin level to damage against an evil foe (5/day).",
+        "resourcePool": {
+          "poolId": "smite_evil",
+          "maxBase": 1,
+          "refreshCycle": "rest_8h",
+          "actionCost": "free",
+          "poolTags": [
+            "pool:smite_evil"
+          ]
+        }
       }
     },
     "acfSwaps": [

@@ -49,22 +49,26 @@ describe('Milestone 235 — Content-Parity Scanner & Baseline Report', () => {
     const destructionIssues = audit.baseline.findings.filter(
       (f) => f.registry === 'domains' && f.entryId === 'destruction'
     );
+    const m237Issues = audit.baseline.findings.filter((f) => f.milestone === 'M237');
     expect(necklaceIssues).toEqual([]);
     expect(healIssues).toEqual([]);
     expect(poisonSpellIssues).toEqual([]);
     expect(powerAttackIssues).toEqual([]);
     expect(destructionIssues).toEqual([]);
+    expect(m237Issues).toEqual([]);
   });
 
   test('negative calibration: detects real live prose-only, dead tags, prefix drift, and race save anomalies', () => {
-    const barbIndomitable = audit.baseline.findings.find(
+    const crusaderSteely = audit.baseline.findings.find(
       (f) =>
         f.registry === 'classes' &&
-        f.entryId === 'barbarian' &&
-        f.subKey === 'indomitable_will' &&
+        f.entryId === 'crusader' &&
+        f.subKey === 'steely_resolve' &&
         f.code === 'prose_only_feature'
     );
-    expect(barbIndomitable?.milestone).toBe('M237');
+    expect(crusaderSteely?.milestone).toBe('M238');
+    expect(crusaderSteely?.classification).toBe('prose-only');
+    expect(crusaderSteely?.confidence).toBe('high');
 
     const shadowcasterDeadSense = audit.baseline.findings.find(
       (f) => f.registry === 'classes' && f.entryId === 'shadowcaster' && f.code === 'dead_senses_tag'
@@ -76,16 +80,10 @@ describe('Milestone 235 — Content-Parity Scanner & Baseline Report', () => {
     );
     expect(shadowcasterDeadNamespace?.milestone).toBe('M238');
 
-    const monkStillMind = audit.baseline.findings.find(
-      (f) => f.registry === 'classes' && f.entryId === 'monk' && f.subKey === 'still_mind'
+    const assassinImprovedUncanny = audit.baseline.findings.find(
+      (f) => f.registry === 'classes' && f.entryId === 'assassin' && f.subKey === 'improved_uncanny_dodge'
     );
-    expect(monkStillMind?.classification).toBe('prose-only');
-    expect(monkStillMind?.confidence).toBe('high');
-
-    const monkEvasion = audit.baseline.findings.find(
-      (f) => f.registry === 'classes' && f.entryId === 'monk' && f.subKey === 'evasion'
-    );
-    expect(monkEvasion?.confidence).toBe('likely-id-wired-in-ts');
+    expect(assassinImprovedUncanny?.confidence).toBe('likely-id-wired-in-ts');
 
     const immunityDrift = audit.baseline.findings.find((f) => f.code === 'immunity_prefix_drift');
     expect(immunityDrift).toBeDefined();

@@ -72,6 +72,7 @@ export const OPEN_DYNAMIC_TAG_PREFIXES: ReadonlySet<string> = new Set<string>([
   'feat:',
   'feat_category:',
   'feature:',
+  'form:',
   'free_skill:',
   'heritage:',
   'item:',
@@ -121,6 +122,7 @@ export const OPEN_DYNAMIC_TAG_PREFIXES: ReadonlySet<string> = new Set<string>([
   'transit_lock:',
   'truename:',
   'type:',
+  'unarmed_bypass:',
   'unarmed_damage_type:',
   'vector:',
   'weapon:',
@@ -195,7 +197,8 @@ export const CANONICAL_PROTOCOL_TAGS: ReadonlySet<string> = new Set<string>([
   DND35E_INCARNUM_KEY.MindBladeWeaponTag,
   'senses:see_invisibility',
   'senses:true_seeing',
-  'senses:detect_magic'
+  'senses:detect_magic',
+  'senses:detect_evil'
 ]);
 
 /** Static index of string literals consumed in `src/**` runtime code. */

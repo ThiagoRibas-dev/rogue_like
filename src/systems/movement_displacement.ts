@@ -174,6 +174,47 @@ export function getEntityMovementModes(state: GameState, entityId: EntityId): Mo
   return undefined;
 }
 
+const NATURAL_UNDERGROWTH_TILE_TAGS: ReadonlySet<string> = new Set([
+  'natural_undergrowth',
+  'undergrowth',
+  'briars',
+  'thorns',
+  'brush',
+  'thicket',
+  'forest_underbrush'
+]);
+const MAGICAL_TERRAIN_BLOCK_TAGS: ReadonlySet<string> = new Set([
+  'magical',
+  'magically_manipulated',
+  'magical_terrain'
+]);
+const SNOW_ICE_TILE_TAGS: ReadonlySet<string> = new Set(['snow_ice', 'snow', 'ice', 'deep_snow', 'glacier']);
+
+function isDifficultTerrainIgnoredByModes(
+  tileTags: ReadonlyArray<string>,
+  ignoreTerrainTags: ReadonlyArray<string>
+): boolean {
+  for (const ignored of ignoreTerrainTags) {
+    if (ignored === 'natural_undergrowth') {
+      const isMagical = tileTags.some((t) => MAGICAL_TERRAIN_BLOCK_TAGS.has(t));
+      if (!isMagical && tileTags.some((t) => NATURAL_UNDERGROWTH_TILE_TAGS.has(t))) {
+        return true;
+      }
+      continue;
+    }
+    if (ignored === 'snow_ice') {
+      if (tileTags.some((t) => SNOW_ICE_TILE_TAGS.has(t))) {
+        return true;
+      }
+      continue;
+    }
+    if (tileTags.includes(ignored)) {
+      return true;
+    }
+  }
+  return false;
+}
+
 /**
  * Classifies a tile into a 3-tier passability result (`unimpeded`, `difficult`, `hazardous`, `solid_obstacle`)
  * under an entity's active `MovementModes`. Declaratively evaluates `isSolidObstacle`, `hazardKind`,
@@ -253,13 +294,20 @@ export function evaluateTileTraversal(
         ? unpackFluidCell(getFluidByteAt(state.map, x, y, z))
         : { kind: 'none' as const, depth: 0 };
     const isCellularWading = !canFly && !canSwim && cellularFluid.depth >= FLUID_WADING_DEPTH;
-    const isDifficult =
+    const isDifficultRaw =
       !canFly &&
       (baseCost > NORMAL_TILE_MOVEMENT_COST ||
         tileDef.blocksCharge === true ||
         tags.includes('difficult') ||
         isShallowWaterOrBog ||
         isCellularWading);
+    const ignoreTerrainTags = movementModes?.ignoreDifficultTerrainTags;
+    const terrainIgnored =
+      isDifficultRaw &&
+      ignoreTerrainTags !== undefined &&
+      ignoreTerrainTags.length > 0 &&
+      isDifficultTerrainIgnoredByModes(tags, ignoreTerrainTags);
+    const isDifficult = isDifficultRaw && !terrainIgnored;
     const multiplier = isDifficult
       ? Math.max(DIFFICULT_TERRAIN_MIN_MULTIPLIER, Math.round(baseCost / NORMAL_TILE_MOVEMENT_COST))
       : 1;
@@ -268,7 +316,7 @@ export function evaluateTileTraversal(
       passability,
       moveCostMultiplier: multiplier,
       triggersSolidCollision: false,
-      blocksCharge: tileDef.blocksCharge ?? isDifficult,
+      blocksCharge: terrainIgnored ? false : (tileDef.blocksCharge ?? isDifficult),
       ...(tileDef.hazardKind !== undefined ? { hazardKind: tileDef.hazardKind } : {})
     };
   }

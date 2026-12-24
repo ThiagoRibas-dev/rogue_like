@@ -6,34 +6,34 @@
 
 - **Ruleset files scanned:** **1764** JSON files across **21** subdirectories + **12** top-level files (`public/data/rulesets/dnd35e/`).
 - **Units evaluated:** **2429** (class `featureDetails` entries scored individually).
-- **Actionable findings (non-`wired`):** **699**
+- **Actionable findings (non-`wired`):** **552**
 - **Campaigns scanned:** **5** (`default`, `dnd35e-crypt`, `megacampaign`, `realms-of-shroudgarde`, `shroudgarde`) — **50** drift records across Tiers A–C.
 
 ### Classification Totals (Unit-Level)
 
 | Classification | Units |
 | --- | ---: |
-| `wired` | 1642 |
-| `prose-only` | 378 |
-| `tag-or-schema-mismatch` | 241 |
+| `wired` | 1799 |
+| `prose-only` | 238 |
+| `tag-or-schema-mismatch` | 236 |
 | `missing-reference` | 1 |
-| `intentionally-narrative` | 167 |
+| `intentionally-narrative` | 155 |
 
 ### Actionable Findings by Remediation Triage
 
 | Remediation Triage | Findings |
 | --- | ---: |
-| Pure JSON Fixes (`json-only`) | 353 |
-| Engine Primitive Gaps (`engine-primitive-gap`) | 273 |
-| Schema & Tag Alignment (`schema-or-tag-alignment`) | 32 |
+| Pure JSON Fixes (`json-only`) | 230 |
+| Engine Primitive Gaps (`engine-primitive-gap`) | 270 |
+| Schema & Tag Alignment (`schema-or-tag-alignment`) | 28 |
 | Cross-Campaign Drift (`cross-campaign-drift`) | 0 |
-| Manual Review / ID-Wired Verification (`manual-review`) | 41 |
+| Manual Review / ID-Wired Verification (`manual-review`) | 24 |
 
 ## 2. Ruleset Registry Coverage (`public/data/rulesets/dnd35e/`)
 
 | Registry / File | Files | Units | `wired` | `prose-only` | `tag-or-schema-mismatch` | `missing-reference` | `intentionally-narrative` |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| `classes` | 58 | 619 | 194 | 317 | 22 | 0 | 86 |
+| `classes` | 58 | 619 | 350 | 178 | 17 | 0 | 74 |
 | `command_authority.json` | 1 | 5 | 5 | 0 | 0 | 0 | 0 |
 | `conditions` | 48 | 48 | 43 | 0 | 5 | 0 | 0 |
 | `crafting_rules.json` | 1 | 1 | 1 | 0 | 0 | 0 | 0 |
@@ -44,7 +44,7 @@
 | `domains` | 22 | 22 | 20 | 0 | 0 | 0 | 2 |
 | `effects.json` | 1 | 6 | 6 | 0 | 0 | 0 | 0 |
 | `familiars.json` | 1 | 2 | 2 | 0 | 0 | 0 | 0 |
-| `feats` | 367 | 367 | 251 | 33 | 63 | 0 | 20 |
+| `feats` | 367 | 367 | 252 | 32 | 63 | 0 | 20 |
 | `item_enhancements.json` | 1 | 38 | 29 | 8 | 1 | 0 | 0 |
 | `items` | 308 | 308 | 212 | 17 | 26 | 0 | 53 |
 | `leadership.json` | 1 | 2 | 2 | 0 | 0 | 0 | 0 |
@@ -72,14 +72,14 @@
 | Milestone | Scope | Total Findings | Engine Gaps | Schema / Tags | Pure JSON | Manual Review |
 | --- | --- | ---: | ---: | ---: | ---: | ---: |
 | **M236** | Foundation Taxonomy, Domains, Deities & Ruleset Tables | 0 | 0 | 0 | 0 | 0 |
-| **M237** | Core 11 PHB Classes Parity | 134 | 3 | 4 | 113 | 14 |
-| **M238** | Non-PHB Base Classes Parity | 86 | 7 | 5 | 74 | 0 |
-| **M239** | Prestige Classes Parity | 126 | 1 | 9 | 105 | 11 |
+| **M237** | Core 11 PHB Classes Parity | 0 | 0 | 0 | 0 | 0 |
+| **M238** | Non-PHB Base Classes Parity | 85 | 7 | 5 | 73 | 0 |
+| **M239** | Prestige Classes Parity | 115 | 1 | 9 | 97 | 8 |
 | **M240** | Humanoid Races Parity | 36 | 19 | 4 | 0 | 13 |
 | **M241** | Non-Dragon Monster Races Parity | 2 | 1 | 1 | 0 | 0 |
 | **M242** | True Dragon Races Parity | 1 | 1 | 0 | 0 | 0 |
 | **M243** | Feats Parity — Part 1: A–L | 39 | 36 | 0 | 3 | 0 |
-| **M244** | Feats Parity — Part 2: M–Z | 68 | 33 | 5 | 30 | 0 |
+| **M244** | Feats Parity — Part 2: M–Z | 67 | 33 | 5 | 29 | 0 |
 | **M245** | Skills, Skill Tricks & Alternate Subsystems Parity | 14 | 10 | 2 | 2 | 0 |
 | **M246** | Spells (Conj/Necro/Univ), Conditions, Diseases & Poisons | 19 | 19 | 0 | 0 | 0 |
 | **M247** | Spells — Abjuration & Divination | 73 | 72 | 0 | 1 | 0 |
@@ -94,167 +94,11 @@
 
 _0 automated findings — perform manual SRD spot-check during milestone audit._
 
-### M237 — Core 11 PHB Classes Parity (134 findings)
+### M237 — Core 11 PHB Classes Parity (0 findings)
 
-#### Engine Primitive Gaps (3)
+_0 automated findings — perform manual SRD spot-check during milestone audit._
 
-| Entry | Classification | Confidence | Code | Details |
-| --- | --- | --- | --- | --- |
-| `classes/druid` | `tag-or-schema-mismatch` | `high` | `dead_tag_no_src_consumer` | Prefixed tag "form:shapeshift_aerial" uses unregistered namespace "form:" with zero consumers in src/. *(evidence: `druid.featureDetails.shapeshift.activatedAbilities[2].formOverlay.grantedTags =`)* |
-| `classes/druid` | `tag-or-schema-mismatch` | `high` | `dead_tag_no_src_consumer` | Prefixed tag "form:shapeshift_ferocious_slayer" uses unregistered namespace "form:" with zero consumers in src/. *(evidence: `druid.featureDetails.shapeshift.activatedAbilities[3].formOverlay.grantedTags =`)* |
-| `classes/druid` | `tag-or-schema-mismatch` | `high` | `dead_tag_no_src_consumer` | Prefixed tag "form:shapeshift_predator" uses unregistered namespace "form:" with zero consumers in src/. *(evidence: `druid.featureDetails.shapeshift.activatedAbilities[1].formOverlay.grantedTags =`)* |
-
-#### Schema & Tag Alignment (4)
-
-| Entry | Classification | Confidence | Code | Details |
-| --- | --- | --- | --- | --- |
-| `classes/druid` | `tag-or-schema-mismatch` | `high` | `immunity_prefix_drift` | Tag "immunity:poison" uses non-canonical "immunity:" alias (canonical prefix is "immune:"; accepted only by affliction_immunity.ts). *(evidence: `druid.featureDetails.venom_immunity.grantedTags = "immunity:poison"`)* |
-| `classes/monk` | `tag-or-schema-mismatch` | `high` | `immunity_prefix_drift` | Tag "immunity:disease:nonmagical" uses non-canonical "immunity:" alias (canonical prefix is "immune:"; accepted only by affliction_immunity.ts). *(evidence: `monk.featureDetails.purity_of_body.grantedTags = "immunity:disease:nonmagical"`)* |
-| `classes/monk` | `tag-or-schema-mismatch` | `high` | `immunity_prefix_drift` | Tag "immunity:poison" uses non-canonical "immunity:" alias (canonical prefix is "immune:"; accepted only by affliction_immunity.ts). *(evidence: `monk.featureDetails.diamond_body.grantedTags = "immunity:poison"`)* |
-| `classes/paladin` | `tag-or-schema-mismatch` | `high` | `immunity_prefix_drift` | Tag "immunity:disease" uses non-canonical "immunity:" alias (canonical prefix is "immune:"; accepted only by affliction_immunity.ts). *(evidence: `paladin.featureDetails.divine_health.grantedTags = "immunity:disease"`)* |
-
-#### Pure JSON Fixes (113)
-
-<details><summary>Show all 113 pure json fixes findings</summary>
-
-| Entry | Classification | Confidence | Code | Details |
-| --- | --- | --- | --- | --- |
-| `classes/barbarian.damage_reduction_2` | `prose-only` | `high` | `prose_only_feature` | Class feature "barbarian.damage_reduction_2" describes mechanics (healing_or_damage) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Subtract 2 from damage dealt by weapons and natural attacks.`)* |
-| `classes/barbarian.damage_reduction_3` | `prose-only` | `high` | `prose_only_feature` | Class feature "barbarian.damage_reduction_3" describes mechanics (healing_or_damage) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Subtract 3 from damage dealt by weapons and natural attacks.`)* |
-| `classes/barbarian.damage_reduction_4` | `prose-only` | `high` | `prose_only_feature` | Class feature "barbarian.damage_reduction_4" describes mechanics (healing_or_damage) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Subtract 4 from damage dealt by weapons and natural attacks.`)* |
-| `classes/barbarian.damage_reduction_5` | `prose-only` | `high` | `prose_only_feature` | Class feature "barbarian.damage_reduction_5" describes mechanics (healing_or_damage) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Subtract 5 from damage dealt by weapons and natural attacks.`)* |
-| `classes/barbarian.indomitable_will` | `prose-only` | `high` | `prose_only_feature` | Class feature "barbarian.indomitable_will" describes mechanics (numeric_modifier, resistance, saving_throw, bonus_or_penalty) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `+4 bonus on Will saves to resist enchantment spells while in a rage.`)* |
-| `classes/barbarian.rage_2` | `prose-only` | `high` | `prose_only_feature` | Class feature "barbarian.rage_2" describes mechanics (usage_cadence) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `May enter a Barbarian Rage twice per day.`)* |
-| `classes/barbarian.rage_3` | `prose-only` | `high` | `prose_only_feature` | Class feature "barbarian.rage_3" describes mechanics (usage_cadence) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `May enter a Barbarian Rage three times per day.`)* |
-| `classes/barbarian.rage_4` | `prose-only` | `high` | `prose_only_feature` | Class feature "barbarian.rage_4" describes mechanics (usage_cadence) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `May enter a Barbarian Rage four times per day.`)* |
-| `classes/barbarian.rage_5` | `prose-only` | `high` | `prose_only_feature` | Class feature "barbarian.rage_5" describes mechanics (usage_cadence) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `May enter a Barbarian Rage five times per day.`)* |
-| `classes/barbarian.rage_6` | `prose-only` | `high` | `prose_only_feature` | Class feature "barbarian.rage_6" describes mechanics (usage_cadence) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `May enter a Barbarian Rage six times per day.`)* |
-| `classes/barbarian.tireless_rage` | `prose-only` | `high` | `prose_only_feature` | Class feature "barbarian.tireless_rage" describes mechanics (condition_or_cure) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `No longer becomes fatigued at the end of a rage.`)* |
-| `classes/barbarian.trap_sense_1` | `prose-only` | `high` | `prose_only_feature` | Class feature "barbarian.trap_sense_1" describes mechanics (numeric_modifier, saving_throw, bonus_or_penalty) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Gain +1 bonus on Reflex saves and +1 dodge bonus to AC against traps.`)* |
-| `classes/barbarian.trap_sense_2` | `prose-only` | `high` | `prose_only_feature` | Class feature "barbarian.trap_sense_2" describes mechanics (numeric_modifier, saving_throw, bonus_or_penalty) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Gain +2 bonus on Reflex saves and +2 dodge bonus to AC against traps.`)* |
-| `classes/barbarian.trap_sense_3` | `prose-only` | `high` | `prose_only_feature` | Class feature "barbarian.trap_sense_3" describes mechanics (numeric_modifier, saving_throw, bonus_or_penalty) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Gain +3 bonus on Reflex saves and +3 dodge bonus to AC against traps.`)* |
-| `classes/barbarian.trap_sense_4` | `prose-only` | `high` | `prose_only_feature` | Class feature "barbarian.trap_sense_4" describes mechanics (numeric_modifier, saving_throw, bonus_or_penalty) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Gain +4 bonus on Reflex saves and +4 dodge bonus to AC against traps.`)* |
-| `classes/barbarian.trap_sense_5` | `prose-only` | `high` | `prose_only_feature` | Class feature "barbarian.trap_sense_5" describes mechanics (numeric_modifier, saving_throw, bonus_or_penalty) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Gain +5 bonus on Reflex saves and +5 dodge bonus to AC against traps.`)* |
-| `classes/barbarian.trap_sense_6` | `prose-only` | `high` | `prose_only_feature` | Class feature "barbarian.trap_sense_6" describes mechanics (numeric_modifier, saving_throw, bonus_or_penalty) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Gain +6 bonus on Reflex saves and +6 dodge bonus to AC against traps.`)* |
-| `classes/bard.bardic_knowledge` | `prose-only` | `high` | `prose_only_feature` | Class feature "bard.bardic_knowledge" describes mechanics (bonus_or_penalty) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Make a special bardic knowledge check with a bonus equal to bard level + INT mod`)* |
-| `classes/bard.countersong` | `prose-only` | `high` | `prose_only_feature` | Class feature "bard.countersong" describes mechanics (saving_throw) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Use Perform check as the saving throw against sonic or language-dependent magica`)* |
-| `classes/bard.fascinate` | `prose-only` | `high` | `prose_only_feature` | Class feature "bard.fascinate" describes mechanics (numeric_modifier) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Use music or poetics to cause creatures to sit quietly and listen (-4 Spot/Liste`)* |
-| `classes/bard.inspire_competence` | `prose-only` | `high` | `prose_only_feature` | Class feature "bard.inspire_competence" describes mechanics (numeric_modifier, bonus_or_penalty) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Grant an ally a +2 competence bonus on skill checks with a particular skill.`)* |
-| `classes/bard.inspire_courage_2` | `prose-only` | `high` | `prose_only_feature` | Class feature "bard.inspire_courage_2" describes mechanics (numeric_modifier, bonus_or_penalty, healing_or_damage) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Allies gain +2 morale bonus on saves vs. charm/fear and +2 morale bonus on attac`)* |
-| `classes/bard.inspire_courage_3` | `prose-only` | `high` | `prose_only_feature` | Class feature "bard.inspire_courage_3" describes mechanics (numeric_modifier, bonus_or_penalty, healing_or_damage) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Allies gain +3 morale bonus on saves vs. charm/fear and +3 morale bonus on attac`)* |
-| `classes/bard.inspire_courage_4` | `prose-only` | `high` | `prose_only_feature` | Class feature "bard.inspire_courage_4" describes mechanics (numeric_modifier, bonus_or_penalty, healing_or_damage) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Allies gain +4 morale bonus on saves vs. charm/fear and +4 morale bonus on attac`)* |
-| `classes/bard.inspire_greatness` | `prose-only` | `high` | `prose_only_feature` | Class feature "bard.inspire_greatness" describes mechanics (numeric_modifier, saving_throw, bonus_or_penalty) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Grant allies +2 bonus Hit Dice (d10s), +2 competence bonus on attacks, and +1 co`)* |
-| `classes/bard.inspire_heroics` | `prose-only` | `high` | `prose_only_feature` | Class feature "bard.inspire_heroics" describes mechanics (numeric_modifier, saving_throw, bonus_or_penalty) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Grant a creature +4 morale bonus on saving throws and +4 dodge bonus to AC.`)* |
-| `classes/cleric.spontaneous_casting` | `prose-only` | `high` | `prose_only_feature` | Class feature "cleric.spontaneous_casting" describes mechanics (healing_or_damage) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Convert any prepared non-domain spell into a Cure (or Inflict) spell of the same`)* |
-| `classes/druid.a_thousand_faces` | `prose-only` | `high` | `prose_only_feature` | Class feature "druid.a_thousand_faces" describes mechanics (usage_cadence) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Change appearance at will, as if using Alter Self.`)* |
-| `classes/druid.resist_natures_lure` | `prose-only` | `high` | `prose_only_feature` | Class feature "druid.resist_natures_lure" describes mechanics (numeric_modifier, saving_throw, bonus_or_penalty) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `+4 bonus on saving throws against the spell-like abilities of fey.`)* |
-| `classes/druid.trackless_step` | `prose-only` | `high` | `prose_only_feature` | Class feature "druid.trackless_step" describes mechanics (negation_or_bypass) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Leaves no trail in natural surroundings and cannot be tracked.`)* |
-| `classes/druid.wild_shape_2` | `prose-only` | `high` | `prose_only_feature` | Class feature "druid.wild_shape_2" describes mechanics (usage_cadence) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Gain an additional daily use of Wild Shape (2/day).`)* |
-| `classes/druid.wild_shape_3` | `prose-only` | `high` | `prose_only_feature` | Class feature "druid.wild_shape_3" describes mechanics (usage_cadence) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Gain an additional daily use of Wild Shape (3/day).`)* |
-| `classes/druid.wild_shape_4` | `prose-only` | `high` | `prose_only_feature` | Class feature "druid.wild_shape_4" describes mechanics (usage_cadence) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Gain an additional daily use of Wild Shape (4/day).`)* |
-| `classes/druid.wild_shape_5` | `prose-only` | `high` | `prose_only_feature` | Class feature "druid.wild_shape_5" describes mechanics (usage_cadence) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Gain an additional daily use of Wild Shape (5/day).`)* |
-| `classes/druid.wild_shape_6` | `prose-only` | `high` | `prose_only_feature` | Class feature "druid.wild_shape_6" describes mechanics (usage_cadence) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Gain an additional daily use of Wild Shape (6/day).`)* |
-| `classes/druid.wild_shape_elemental_1` | `prose-only` | `high` | `prose_only_feature` | Class feature "druid.wild_shape_elemental_1" describes mechanics (usage_cadence) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Use Wild Shape to take the form of a Small, Medium, or Large elemental once per`)* |
-| `classes/druid.wild_shape_elemental_2` | `prose-only` | `high` | `prose_only_feature` | Class feature "druid.wild_shape_elemental_2" describes mechanics (usage_cadence) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Use Wild Shape to assume elemental form twice per day.`)* |
-| `classes/druid.wild_shape_elemental_3_huge` | `prose-only` | `high` | `prose_only_feature` | Class feature "druid.wild_shape_elemental_3_huge" describes mechanics (usage_cadence) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Assume up to Huge elemental form three times per day.`)* |
-| `classes/druid.woodland_stride` | `prose-only` | `high` | `prose_only_feature` | Class feature "druid.woodland_stride" describes mechanics (healing_or_damage) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Move through natural thorns, briars, and overgrown areas at normal speed without`)* |
-| `classes/fighter.fighter_bonus_feat_1` | `prose-only` | `high` | `prose_only_feature` | Class feature "fighter.fighter_bonus_feat_1" describes mechanics (bonus_or_penalty) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Gain a bonus combat feat selected from the Fighter Bonus Feat list.`)* |
-| `classes/fighter.fighter_bonus_feat_10` | `prose-only` | `high` | `prose_only_feature` | Class feature "fighter.fighter_bonus_feat_10" describes mechanics (bonus_or_penalty) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Gain a bonus combat feat selected from the Fighter Bonus Feat list.`)* |
-| `classes/fighter.fighter_bonus_feat_12` | `prose-only` | `high` | `prose_only_feature` | Class feature "fighter.fighter_bonus_feat_12" describes mechanics (bonus_or_penalty) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Gain a bonus combat feat selected from the Fighter Bonus Feat list.`)* |
-| `classes/fighter.fighter_bonus_feat_14` | `prose-only` | `high` | `prose_only_feature` | Class feature "fighter.fighter_bonus_feat_14" describes mechanics (bonus_or_penalty) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Gain a bonus combat feat selected from the Fighter Bonus Feat list.`)* |
-| `classes/fighter.fighter_bonus_feat_16` | `prose-only` | `high` | `prose_only_feature` | Class feature "fighter.fighter_bonus_feat_16" describes mechanics (bonus_or_penalty) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Gain a bonus combat feat selected from the Fighter Bonus Feat list.`)* |
-| `classes/fighter.fighter_bonus_feat_18` | `prose-only` | `high` | `prose_only_feature` | Class feature "fighter.fighter_bonus_feat_18" describes mechanics (bonus_or_penalty) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Gain a bonus combat feat selected from the Fighter Bonus Feat list.`)* |
-| `classes/fighter.fighter_bonus_feat_2` | `prose-only` | `high` | `prose_only_feature` | Class feature "fighter.fighter_bonus_feat_2" describes mechanics (bonus_or_penalty) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Gain a bonus combat feat selected from the Fighter Bonus Feat list.`)* |
-| `classes/fighter.fighter_bonus_feat_20` | `prose-only` | `high` | `prose_only_feature` | Class feature "fighter.fighter_bonus_feat_20" describes mechanics (bonus_or_penalty) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Gain a bonus combat feat selected from the Fighter Bonus Feat list.`)* |
-| `classes/fighter.fighter_bonus_feat_4` | `prose-only` | `high` | `prose_only_feature` | Class feature "fighter.fighter_bonus_feat_4" describes mechanics (bonus_or_penalty) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Gain a bonus combat feat selected from the Fighter Bonus Feat list.`)* |
-| `classes/fighter.fighter_bonus_feat_6` | `prose-only` | `high` | `prose_only_feature` | Class feature "fighter.fighter_bonus_feat_6" describes mechanics (bonus_or_penalty) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Gain a bonus combat feat selected from the Fighter Bonus Feat list.`)* |
-| `classes/fighter.fighter_bonus_feat_8` | `prose-only` | `high` | `prose_only_feature` | Class feature "fighter.fighter_bonus_feat_8" describes mechanics (bonus_or_penalty) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Gain a bonus combat feat selected from the Fighter Bonus Feat list.`)* |
-| `classes/monk.abundant_step` | `prose-only` | `high` | `prose_only_feature` | Class feature "monk.abundant_step" describes mechanics (usage_cadence) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Slip magically between spaces as if using Dimension Door once per day.`)* |
-| `classes/monk.diamond_soul` | `prose-only` | `high` | `prose_only_feature` | Class feature "monk.diamond_soul" describes mechanics (resistance) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Gain Spell Resistance equal to current monk level + 10.`)* |
-| `classes/monk.fast_movement_monk_1` | `prose-only` | `high` | `prose_only_feature` | Class feature "monk.fast_movement_monk_1" describes mechanics (numeric_modifier, speed_or_range) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Unarmored land speed increases by +10 feet.`)* |
-| `classes/monk.fast_movement_monk_2` | `prose-only` | `high` | `prose_only_feature` | Class feature "monk.fast_movement_monk_2" describes mechanics (numeric_modifier, speed_or_range) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Unarmored land speed increases by +20 feet.`)* |
-| `classes/monk.fast_movement_monk_3` | `prose-only` | `high` | `prose_only_feature` | Class feature "monk.fast_movement_monk_3" describes mechanics (numeric_modifier, speed_or_range) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Unarmored land speed increases by +30 feet.`)* |
-| `classes/monk.fast_movement_monk_4` | `prose-only` | `high` | `prose_only_feature` | Class feature "monk.fast_movement_monk_4" describes mechanics (numeric_modifier, speed_or_range) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Unarmored land speed increases by +40 feet.`)* |
-| `classes/monk.fast_movement_monk_5` | `prose-only` | `high` | `prose_only_feature` | Class feature "monk.fast_movement_monk_5" describes mechanics (numeric_modifier, speed_or_range) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Unarmored land speed increases by +50 feet.`)* |
-| `classes/monk.fast_movement_monk_6` | `prose-only` | `high` | `prose_only_feature` | Class feature "monk.fast_movement_monk_6" describes mechanics (numeric_modifier, speed_or_range) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Unarmored land speed increases by +60 feet.`)* |
-| `classes/monk.flurry_of_blows` | `prose-only` | `high` | `prose_only_feature` | Class feature "monk.flurry_of_blows" describes mechanics (numeric_modifier) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Strike with a flurry of blows at the expense of accuracy (-2/-2 at 1st, -1/-1 at`)* |
-| `classes/monk.greater_flurry` | `prose-only` | `high` | `prose_only_feature` | Class feature "monk.greater_flurry" describes mechanics (bonus_or_penalty) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Make a second extra attack at highest base attack bonus during a Flurry of Blows`)* |
-| `classes/monk.ki_strike_adamantine` | `prose-only` | `high` | `prose_only_feature` | Class feature "monk.ki_strike_adamantine" describes mechanics (healing_or_damage) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Unarmed attacks are treated as adamantine weapons for overcoming damage reductio`)* |
-| `classes/monk.ki_strike_lawful` | `prose-only` | `high` | `prose_only_feature` | Class feature "monk.ki_strike_lawful" describes mechanics (healing_or_damage) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Unarmed attacks are also treated as lawful-aligned weapons for overcoming damage`)* |
-| `classes/monk.ki_strike_magic` | `prose-only` | `high` | `prose_only_feature` | Class feature "monk.ki_strike_magic" describes mechanics (healing_or_damage) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Unarmed attacks are treated as magic weapons for overcoming damage reduction.`)* |
-| `classes/monk.perfect_self` | `prose-only` | `high` | `prose_only_feature` | Class feature "monk.perfect_self" describes mechanics (healing_or_damage) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Become a magical creature (Outsider [native]) and gain Damage Reduction 10/magic`)* |
-| `classes/monk.quivering_palm` | `prose-only` | `high` | `prose_only_feature` | Class feature "monk.quivering_palm" describes mechanics (dc_check, saving_throw) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Set up fatal vibrations within the body of another creature 1/week (Fortitude sa`)* |
-| `classes/monk.slow_fall_20` | `prose-only` | `high` | `prose_only_feature` | Class feature "monk.slow_fall_20" describes mechanics (speed_or_range, negation_or_bypass) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Ignore up to 20 feet of falling distance when near a wall.`)* |
-| `classes/monk.slow_fall_30` | `prose-only` | `high` | `prose_only_feature` | Class feature "monk.slow_fall_30" describes mechanics (speed_or_range, negation_or_bypass) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Ignore up to 30 feet of falling distance when near a wall.`)* |
-| `classes/monk.slow_fall_40` | `prose-only` | `high` | `prose_only_feature` | Class feature "monk.slow_fall_40" describes mechanics (speed_or_range, negation_or_bypass) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Ignore up to 40 feet of falling distance when near a wall.`)* |
-| `classes/monk.slow_fall_50` | `prose-only` | `high` | `prose_only_feature` | Class feature "monk.slow_fall_50" describes mechanics (speed_or_range, negation_or_bypass) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Ignore up to 50 feet of falling distance when near a wall.`)* |
-| `classes/monk.slow_fall_60` | `prose-only` | `high` | `prose_only_feature` | Class feature "monk.slow_fall_60" describes mechanics (speed_or_range, negation_or_bypass) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Ignore up to 60 feet of falling distance when near a wall.`)* |
-| `classes/monk.slow_fall_70` | `prose-only` | `high` | `prose_only_feature` | Class feature "monk.slow_fall_70" describes mechanics (speed_or_range, negation_or_bypass) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Ignore up to 70 feet of falling distance when near a wall.`)* |
-| `classes/monk.slow_fall_80` | `prose-only` | `high` | `prose_only_feature` | Class feature "monk.slow_fall_80" describes mechanics (speed_or_range, negation_or_bypass) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Ignore up to 80 feet of falling distance when near a wall.`)* |
-| `classes/monk.slow_fall_90` | `prose-only` | `high` | `prose_only_feature` | Class feature "monk.slow_fall_90" describes mechanics (speed_or_range, negation_or_bypass) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Ignore up to 90 feet of falling distance when near a wall.`)* |
-| `classes/monk.slow_fall_any` | `prose-only` | `high` | `prose_only_feature` | Class feature "monk.slow_fall_any" describes mechanics (healing_or_damage) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Take no falling damage from any height when within arm’s reach of a wall.`)* |
-| `classes/monk.still_mind` | `prose-only` | `high` | `prose_only_feature` | Class feature "monk.still_mind" describes mechanics (numeric_modifier, saving_throw, bonus_or_penalty) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `+2 bonus on saving throws against spells and effects from the school of enchantm`)* |
-| `classes/paladin.aura_of_courage` | `prose-only` | `high` | `prose_only_feature` | Class feature "paladin.aura_of_courage" describes mechanics (numeric_modifier, immunity, saving_throw, bonus_or_penalty) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Immune to fear; allies within 10 ft gain +4 morale bonus on saving throws agains`)* |
-| `classes/paladin.detect_evil` | `prose-only` | `high` | `prose_only_feature` | Class feature "paladin.detect_evil" describes mechanics (usage_cadence) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `At will, a paladin can use detect evil, as the spell.`)* |
-| `classes/paladin.remove_disease_1` | `prose-only` | `high` | `prose_only_feature` | Class feature "paladin.remove_disease_1" describes mechanics (condition_or_cure) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Produce a Remove Disease effect once per week.`)* |
-| `classes/paladin.remove_disease_2` | `prose-only` | `high` | `prose_only_feature` | Class feature "paladin.remove_disease_2" describes mechanics (condition_or_cure) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Produce a Remove Disease effect twice per week.`)* |
-| `classes/paladin.remove_disease_3` | `prose-only` | `high` | `prose_only_feature` | Class feature "paladin.remove_disease_3" describes mechanics (condition_or_cure) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Produce a Remove Disease effect three times per week.`)* |
-| `classes/paladin.remove_disease_4` | `prose-only` | `high` | `prose_only_feature` | Class feature "paladin.remove_disease_4" describes mechanics (condition_or_cure) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Produce a Remove Disease effect four times per week.`)* |
-| `classes/paladin.remove_disease_5` | `prose-only` | `high` | `prose_only_feature` | Class feature "paladin.remove_disease_5" describes mechanics (condition_or_cure) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Produce a Remove Disease effect five times per week.`)* |
-| `classes/paladin.smite_evil_2` | `prose-only` | `high` | `prose_only_feature` | Class feature "paladin.smite_evil_2" describes mechanics (bonus_or_penalty, usage_cadence, healing_or_damage) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Add Charisma bonus to attack roll and Paladin level to damage against an evil fo`)* |
-| `classes/paladin.smite_evil_3` | `prose-only` | `high` | `prose_only_feature` | Class feature "paladin.smite_evil_3" describes mechanics (bonus_or_penalty, usage_cadence, healing_or_damage) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Add Charisma bonus to attack roll and Paladin level to damage against an evil fo`)* |
-| `classes/paladin.smite_evil_4` | `prose-only` | `high` | `prose_only_feature` | Class feature "paladin.smite_evil_4" describes mechanics (bonus_or_penalty, usage_cadence, healing_or_damage) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Add Charisma bonus to attack roll and Paladin level to damage against an evil fo`)* |
-| `classes/paladin.smite_evil_5` | `prose-only` | `high` | `prose_only_feature` | Class feature "paladin.smite_evil_5" describes mechanics (bonus_or_penalty, usage_cadence, healing_or_damage) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Add Charisma bonus to attack roll and Paladin level to damage against an evil fo`)* |
-| `classes/ranger.camouflage` | `prose-only` | `high` | `prose_only_feature` | Class feature "ranger.camouflage" describes mechanics (combat_rule) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Use the Hide skill in any sort of natural terrain even without cover or concealm`)* |
-| `classes/ranger.favored_enemy_1` | `prose-only` | `high` | `prose_only_feature` | Class feature "ranger.favored_enemy_1" describes mechanics (numeric_modifier, bonus_or_penalty, healing_or_damage) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `+2 bonus on Bluff, Listen, Sense Motive, Spot, Survival, and weapon damage rolls`)* |
-| `classes/ranger.favored_enemy_2` | `prose-only` | `high` | `prose_only_feature` | Class feature "ranger.favored_enemy_2" describes mechanics (numeric_modifier, bonus_or_penalty) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Select an additional favored enemy type and increase an existing favored enemy b`)* |
-| `classes/ranger.favored_enemy_3` | `prose-only` | `high` | `prose_only_feature` | Class feature "ranger.favored_enemy_3" describes mechanics (numeric_modifier, bonus_or_penalty) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Select an additional favored enemy type and increase an existing favored enemy b`)* |
-| `classes/ranger.favored_enemy_4` | `prose-only` | `high` | `prose_only_feature` | Class feature "ranger.favored_enemy_4" describes mechanics (numeric_modifier, bonus_or_penalty) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Select an additional favored enemy type and increase an existing favored enemy b`)* |
-| `classes/ranger.favored_enemy_5` | `prose-only` | `high` | `prose_only_feature` | Class feature "ranger.favored_enemy_5" describes mechanics (numeric_modifier, bonus_or_penalty) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Select an additional favored enemy type and increase an existing favored enemy b`)* |
-| `classes/ranger.swift_tracker` | `prose-only` | `high` | `prose_only_feature` | Class feature "ranger.swift_tracker" describes mechanics (bonus_or_penalty) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Move at normal speed while using Survival to follow tracks without penalty.`)* |
-| `classes/ranger.woodland_stride` | `prose-only` | `high` | `prose_only_feature` | Class feature "ranger.woodland_stride" describes mechanics (healing_or_damage) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Move through natural undergrowth at normal speed without taking damage or impair`)* |
-| `classes/rogue.sneak_attack_10d6` | `prose-only` | `high` | `prose_only_feature` | Class feature "rogue.sneak_attack_10d6" describes mechanics (dice_expression, bonus_or_penalty, combat_rule, healing_or_damage) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Deal an extra 10d6 damage when flanking or when the target is denied its Dexteri`)* |
-| `classes/rogue.sneak_attack_2d6` | `prose-only` | `high` | `prose_only_feature` | Class feature "rogue.sneak_attack_2d6" describes mechanics (dice_expression, bonus_or_penalty, combat_rule, healing_or_damage) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Deal an extra 2d6 damage when flanking or when the target is denied its Dexterit`)* |
-| `classes/rogue.sneak_attack_3d6` | `prose-only` | `high` | `prose_only_feature` | Class feature "rogue.sneak_attack_3d6" describes mechanics (dice_expression, bonus_or_penalty, combat_rule, healing_or_damage) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Deal an extra 3d6 damage when flanking or when the target is denied its Dexterit`)* |
-| `classes/rogue.sneak_attack_4d6` | `prose-only` | `high` | `prose_only_feature` | Class feature "rogue.sneak_attack_4d6" describes mechanics (dice_expression, bonus_or_penalty, combat_rule, healing_or_damage) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Deal an extra 4d6 damage when flanking or when the target is denied its Dexterit`)* |
-| `classes/rogue.sneak_attack_5d6` | `prose-only` | `high` | `prose_only_feature` | Class feature "rogue.sneak_attack_5d6" describes mechanics (dice_expression, bonus_or_penalty, combat_rule, healing_or_damage) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Deal an extra 5d6 damage when flanking or when the target is denied its Dexterit`)* |
-| `classes/rogue.sneak_attack_6d6` | `prose-only` | `high` | `prose_only_feature` | Class feature "rogue.sneak_attack_6d6" describes mechanics (dice_expression, bonus_or_penalty, combat_rule, healing_or_damage) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Deal an extra 6d6 damage when flanking or when the target is denied its Dexterit`)* |
-| `classes/rogue.sneak_attack_7d6` | `prose-only` | `high` | `prose_only_feature` | Class feature "rogue.sneak_attack_7d6" describes mechanics (dice_expression, bonus_or_penalty, combat_rule, healing_or_damage) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Deal an extra 7d6 damage when flanking or when the target is denied its Dexterit`)* |
-| `classes/rogue.sneak_attack_8d6` | `prose-only` | `high` | `prose_only_feature` | Class feature "rogue.sneak_attack_8d6" describes mechanics (dice_expression, bonus_or_penalty, combat_rule, healing_or_damage) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Deal an extra 8d6 damage when flanking or when the target is denied its Dexterit`)* |
-| `classes/rogue.sneak_attack_9d6` | `prose-only` | `high` | `prose_only_feature` | Class feature "rogue.sneak_attack_9d6" describes mechanics (dice_expression, bonus_or_penalty, combat_rule, healing_or_damage) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Deal an extra 9d6 damage when flanking or when the target is denied its Dexterit`)* |
-| `classes/rogue.trap_sense_1` | `prose-only` | `high` | `prose_only_feature` | Class feature "rogue.trap_sense_1" describes mechanics (numeric_modifier, saving_throw, bonus_or_penalty) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Gain +1 bonus on Reflex saves and +1 dodge bonus to AC against traps.`)* |
-| `classes/rogue.trap_sense_2` | `prose-only` | `high` | `prose_only_feature` | Class feature "rogue.trap_sense_2" describes mechanics (numeric_modifier, saving_throw, bonus_or_penalty) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Gain +2 bonus on Reflex saves and +2 dodge bonus to AC against traps.`)* |
-| `classes/rogue.trap_sense_3` | `prose-only` | `high` | `prose_only_feature` | Class feature "rogue.trap_sense_3" describes mechanics (numeric_modifier, saving_throw, bonus_or_penalty) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Gain +3 bonus on Reflex saves and +3 dodge bonus to AC against traps.`)* |
-| `classes/rogue.trap_sense_4` | `prose-only` | `high` | `prose_only_feature` | Class feature "rogue.trap_sense_4" describes mechanics (numeric_modifier, saving_throw, bonus_or_penalty) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Gain +4 bonus on Reflex saves and +4 dodge bonus to AC against traps.`)* |
-| `classes/rogue.trap_sense_5` | `prose-only` | `high` | `prose_only_feature` | Class feature "rogue.trap_sense_5" describes mechanics (numeric_modifier, saving_throw, bonus_or_penalty) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Gain +5 bonus on Reflex saves and +5 dodge bonus to AC against traps.`)* |
-| `classes/rogue.trap_sense_6` | `prose-only` | `high` | `prose_only_feature` | Class feature "rogue.trap_sense_6" describes mechanics (numeric_modifier, saving_throw, bonus_or_penalty) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Gain +6 bonus on Reflex saves and +6 dodge bonus to AC against traps.`)* |
-| `classes/wizard.wizard_bonus_feat_10` | `prose-only` | `high` | `prose_only_feature` | Class feature "wizard.wizard_bonus_feat_10" describes mechanics (bonus_or_penalty) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Gain a bonus Metamagic, Item Creation, or Spell Mastery feat.`)* |
-| `classes/wizard.wizard_bonus_feat_15` | `prose-only` | `high` | `prose_only_feature` | Class feature "wizard.wizard_bonus_feat_15" describes mechanics (bonus_or_penalty) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Gain a bonus Metamagic, Item Creation, or Spell Mastery feat.`)* |
-| `classes/wizard.wizard_bonus_feat_20` | `prose-only` | `high` | `prose_only_feature` | Class feature "wizard.wizard_bonus_feat_20" describes mechanics (bonus_or_penalty) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Gain a bonus Metamagic, Item Creation, or Spell Mastery feat.`)* |
-| `classes/wizard.wizard_bonus_feat_5` | `prose-only` | `high` | `prose_only_feature` | Class feature "wizard.wizard_bonus_feat_5" describes mechanics (bonus_or_penalty) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Gain a bonus metamagic feat, item creation feat, or Spell Mastery.`)* |
-
-</details>
-
-#### Manual Review / ID-Wired Verification (14)
-
-| Entry | Classification | Confidence | Code | Details |
-| --- | --- | --- | --- | --- |
-| `classes/barbarian.damage_reduction_1` | `prose-only` | `likely-id-wired-in-ts` | `feature_id_wired_no_json` | Class feature "barbarian.damage_reduction_1" has no JSON modifiers/tags/pools, though "damage_reduction_1" is referenced in src/ (verify live projection). *(evidence: `Subtract 1 from damage dealt by weapons and natural attacks.`)* |
-| `classes/barbarian.greater_rage` | `prose-only` | `likely-id-wired-in-ts` | `feature_id_wired_no_json` | Class feature "barbarian.greater_rage" has no JSON modifiers/tags/pools, though "greater_rage" is referenced in src/ (verify live projection). *(evidence: `Rage bonuses increase to +6 STR, +6 CON, and +3 morale bonus on Will saves.`)* |
-| `classes/barbarian.improved_uncanny_dodge` | `prose-only` | `likely-id-wired-in-ts` | `feature_id_wired_no_json` | Class feature "barbarian.improved_uncanny_dodge" has no JSON modifiers/tags/pools, though "improved_uncanny_dodge" is referenced in src/ (verify live projection). *(evidence: `Cannot be flanked except by a rogue of at least 4 levels higher.`)* |
-| `classes/barbarian.mighty_rage` | `prose-only` | `likely-id-wired-in-ts` | `feature_id_wired_no_json` | Class feature "barbarian.mighty_rage" has no JSON modifiers/tags/pools, though "mighty_rage" is referenced in src/ (verify live projection). *(evidence: `Rage bonuses increase to +8 STR, +8 CON, and +4 morale bonus on Will saves.`)* |
-| `classes/barbarian.uncanny_dodge` | `prose-only` | `likely-id-wired-in-ts` | `feature_id_wired_no_json` | Class feature "barbarian.uncanny_dodge" has no JSON modifiers/tags/pools, though "uncanny_dodge" is referenced in src/ (verify live projection). *(evidence: `Retains Dexterity bonus to AC even if caught flat-footed or struck by an invisib`)* |
-| `classes/cleric.deity_domains` | `prose-only` | `likely-id-wired-in-ts` | `feature_id_wired_no_json` | Class feature "cleric.deity_domains" has no JSON modifiers/tags/pools, though "deity_domains" is referenced in src/ (verify live projection). *(evidence: `Choose two deity domains, gaining their granted powers and +1 domain spell slot`)* |
-| `classes/druid.animal_companion` | `prose-only` | `likely-id-wired-in-ts` | `feature_id_wired_no_json` | Class feature "druid.animal_companion" has no JSON modifiers/tags/pools, though "animal_companion" is referenced in src/ (verify live projection). *(evidence: `Bond with a loyal animal companion that scales in bonus HD, natural armor, and S`)* |
-| `classes/monk.evasion` | `prose-only` | `likely-id-wired-in-ts` | `feature_id_wired_no_json` | Class feature "monk.evasion" has no JSON modifiers/tags/pools, though "evasion" is referenced in src/ (verify live projection). *(evidence: `Take no damage instead of half damage on a successful Reflex saving throw.`)* |
-| `classes/monk.improved_evasion` | `prose-only` | `likely-id-wired-in-ts` | `feature_id_wired_no_json` | Class feature "monk.improved_evasion" has no JSON modifiers/tags/pools, though "improved_evasion" is referenced in src/ (verify live projection). *(evidence: `Take no damage on a successful Reflex save, and only half damage even on a faile`)* |
-| `classes/ranger.evasion` | `prose-only` | `likely-id-wired-in-ts` | `feature_id_wired_no_json` | Class feature "ranger.evasion" has no JSON modifiers/tags/pools, though "evasion" is referenced in src/ (verify live projection). *(evidence: `Take no damage instead of half damage on a successful Reflex saving throw in lig`)* |
-| `classes/rogue.evasion` | `prose-only` | `likely-id-wired-in-ts` | `feature_id_wired_no_json` | Class feature "rogue.evasion" has no JSON modifiers/tags/pools, though "evasion" is referenced in src/ (verify live projection). *(evidence: `Take no damage instead of half damage on a successful Reflex saving throw.`)* |
-| `classes/rogue.improved_uncanny_dodge` | `prose-only` | `likely-id-wired-in-ts` | `feature_id_wired_no_json` | Class feature "rogue.improved_uncanny_dodge" has no JSON modifiers/tags/pools, though "improved_uncanny_dodge" is referenced in src/ (verify live projection). *(evidence: `Can no longer be flanked; rogues must be at least 4 levels higher to sneak attac`)* |
-| `classes/rogue.uncanny_dodge` | `prose-only` | `likely-id-wired-in-ts` | `feature_id_wired_no_json` | Class feature "rogue.uncanny_dodge" has no JSON modifiers/tags/pools, though "uncanny_dodge" is referenced in src/ (verify live projection). *(evidence: `Retain Dexterity bonus to AC even if caught flat-footed or struck by an invisibl`)* |
-| `classes/wizard.arcane_school_specialization` | `prose-only` | `likely-id-wired-in-ts` | `feature_id_wired_no_json` | Class feature "wizard.arcane_school_specialization" has no JSON modifiers/tags/pools, though "arcane_school_specialization" is referenced in src/ (verify live projection). *(evidence: `Optionally specialize in one of the eight schools of magic (+1 slot/level, +2 Sp`)* |
-
-### M238 — Non-PHB Base Classes Parity (86 findings)
+### M238 — Non-PHB Base Classes Parity (85 findings)
 
 #### Engine Primitive Gaps (7)
 
@@ -278,9 +122,9 @@ _0 automated findings — perform manual SRD spot-check during milestone audit._
 | `classes/shadowcaster` | `tag-or-schema-mismatch` | `high` | `immunity_prefix_drift` | Tag "immunity:disease:nonmagical" uses non-canonical "immunity:" alias (canonical prefix is "immune:"; accepted only by affliction_immunity.ts). *(evidence: `shadowcaster.featureDetails.sustaining_shadow_3.grantedTags = "immunity:disease:`)* |
 | `classes/shadowcaster` | `tag-or-schema-mismatch` | `high` | `immunity_prefix_drift` | Tag "immunity:poison:nonmagical" uses non-canonical "immunity:" alias (canonical prefix is "immune:"; accepted only by affliction_immunity.ts). *(evidence: `shadowcaster.featureDetails.sustaining_shadow_3.grantedTags = "immunity:poison:n`)* |
 
-#### Pure JSON Fixes (74)
+#### Pure JSON Fixes (73)
 
-<details><summary>Show all 74 pure json fixes findings</summary>
+<details><summary>Show all 73 pure json fixes findings</summary>
 
 | Entry | Classification | Confidence | Code | Details |
 | --- | --- | --- | --- | --- |
@@ -294,7 +138,6 @@ _0 automated findings — perform manual SRD spot-check during milestone audit._
 | `classes/beguiler.surprise_casting` | `prose-only` | `high` | `prose_only_feature` | Class feature "beguiler.surprise_casting" describes mechanics (bonus_or_penalty, combat_maneuver, action_economy) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Feint as a standard action to deny target Dexterity bonus against your next spel`)* |
 | `classes/beguiler.surprise_casting_move` | `prose-only` | `high` | `prose_only_feature` | Class feature "beguiler.surprise_casting_move" describes mechanics (combat_maneuver, action_economy) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Feint as a move action for Surprise Casting.`)* |
 | `classes/binder.binder_bonus_feat` | `prose-only` | `high` | `prose_only_feature` | Class feature "binder.binder_bonus_feat" describes mechanics (bonus_or_penalty) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Gains a bonus feat from the Binder bonus feat list.`)* |
-| `classes/binder.soul_binding` | `prose-only` | `high` | `prose_only_feature` | Class feature "binder.soul_binding" describes mechanics (bonus_or_penalty) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Contacts and binds vestiges for 24 hours; EBL sets max vestige level and binding`)* |
 | `classes/crusader.steely_resolve` | `prose-only` | `high` | `prose_only_feature` | Class feature "crusader.steely_resolve" describes mechanics (numeric_modifier, healing_or_damage) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Buffer up to 5 (+5 per 4 Crusader levels) points of incoming HP damage into a de`)* |
 | `classes/crusader.steely_resolve_10` | `prose-only` | `high` | `prose_only_feature` | Class feature "crusader.steely_resolve_10" describes mechanics (healing_or_damage) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Delayed damage pool capacity increases to 10.`)* |
 | `classes/crusader.steely_resolve_15` | `prose-only` | `high` | `prose_only_feature` | Class feature "crusader.steely_resolve_15" describes mechanics (healing_or_damage) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Delayed damage pool capacity increases to 15.`)* |
@@ -361,7 +204,7 @@ _0 automated findings — perform manual SRD spot-check during milestone audit._
 
 </details>
 
-### M239 — Prestige Classes Parity (126 findings)
+### M239 — Prestige Classes Parity (115 findings)
 
 #### Engine Primitive Gaps (1)
 
@@ -383,9 +226,9 @@ _0 automated findings — perform manual SRD spot-check during milestone audit._
 | `classes/skullclanhunter` | `tag-or-schema-mismatch` | `high` | `immunity_prefix_drift` | Tag "immunity:fear_undead" uses unregistered "immunity:" prefix with no runtime consumer (use canonical "immune:fear_undead" or immunities[]). *(evidence: `skullclanhunter.featureDetails.immunity_undead_fear.grantedTags = "immunity:fear`)* |
 | `classes/skullclanhunter` | `tag-or-schema-mismatch` | `high` | `immunity_prefix_drift` | Tag "immunity:paralysis" uses unregistered "immunity:" prefix with no runtime consumer (use canonical "immune:paralysis" or immunities[]). *(evidence: `skullclanhunter.featureDetails.immunity_paralysis.grantedTags = "immunity:paraly`)* |
 
-#### Pure JSON Fixes (105)
+#### Pure JSON Fixes (97)
 
-<details><summary>Show all 105 pure json fixes findings</summary>
+<details><summary>Show all 97 pure json fixes findings</summary>
 
 | Entry | Classification | Confidence | Code | Details |
 | --- | --- | --- | --- | --- |
@@ -449,10 +292,7 @@ _0 automated findings — perform manual SRD spot-check during milestone audit._
 | `classes/eldritch_knight.ek_arcane_spellcasting_7` | `prose-only` | `high` | `prose_only_feature` | Class feature "eldritch_knight.ek_arcane_spellcasting_7" describes mechanics (usage_cadence) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Gain new spells per day and caster level as if you had also gained a level in an`)* |
 | `classes/eldritch_knight.ek_arcane_spellcasting_8` | `prose-only` | `high` | `prose_only_feature` | Class feature "eldritch_knight.ek_arcane_spellcasting_8" describes mechanics (usage_cadence) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Gain new spells per day and caster level as if you had also gained a level in an`)* |
 | `classes/eldritch_knight.ek_arcane_spellcasting_9` | `prose-only` | `high` | `prose_only_feature` | Class feature "eldritch_knight.ek_arcane_spellcasting_9" describes mechanics (usage_cadence) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Gain new spells per day and caster level as if you had also gained a level in an`)* |
-| `classes/eldritch_knight.ek_bonus_fighter_feat` | `prose-only` | `high` | `prose_only_feature` | Class feature "eldritch_knight.ek_bonus_fighter_feat" describes mechanics (bonus_or_penalty) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Choose a bonus feat from the Fighter bonus feat list at 1st level.`)* |
-| `classes/forestreeve.earths_defender` | `prose-only` | `high` | `prose_only_feature` | Class feature "forestreeve.earths_defender" describes mechanics (numeric_modifier) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Weapon enhancement pool (+1 at Lv1, +2 at Lv3, +3 at Lv5).`)* |
 | `classes/forestreeve.natures_rejuvenation` | `prose-only` | `high` | `prose_only_feature` | Class feature "forestreeve.natures_rejuvenation" describes mechanics (usage_cadence, healing_or_damage) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Heal self or allies once per day at Lv2, 2/day at Lv4, 3/day at Lv5.`)* |
-| `classes/fortunesfriend.extra_fortune` | `prose-only` | `high` | `prose_only_feature` | Class feature "fortunesfriend.extra_fortune" describes mechanics (numeric_modifier) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Gain +1/+2/+3 daily luck rerolls at Lv1/3/5.`)* |
 | `classes/fortunesfriend.lucky_strike` | `prose-only` | `high` | `prose_only_feature` | Class feature "fortunesfriend.lucky_strike" describes mechanics (bonus_or_penalty, combat_rule, healing_or_damage) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Spend a luck reroll to add bonus damage or confirm a critical hit.`)* |
 | `classes/jobber.favored_mark` | `prose-only` | `high` | `prose_only_feature` | Class feature "jobber.favored_mark" describes mechanics (numeric_modifier, bonus_or_penalty) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `+2/+4/+6 bonus on social and Appraise checks against marks.`)* |
 | `classes/knight_of_the_raven.kotr_baffle` | `prose-only` | `high` | `prose_only_feature` | Class feature "knight_of_the_raven.kotr_baffle" describes mechanics (saving_throw) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `A creature sharing space with your raven harrier must make a Will save at the st`)* |
@@ -476,12 +316,7 @@ _0 automated findings — perform manual SRD spot-check during milestone audit._
 | `classes/mystic_theurge.mt_dual_spellcasting_8` | `prose-only` | `high` | `prose_only_feature` | Class feature "mystic_theurge.mt_dual_spellcasting_8" describes mechanics (usage_cadence) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Advance spells per day and caster level in both an arcane and a divine spellcast`)* |
 | `classes/mystic_theurge.mt_dual_spellcasting_9` | `prose-only` | `high` | `prose_only_feature` | Class feature "mystic_theurge.mt_dual_spellcasting_9" describes mechanics (usage_cadence) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Advance spells per day and caster level in both an arcane and a divine spellcast`)* |
 | `classes/ordained_champion.oc_combat_feats` | `prose-only` | `high` | `prose_only_feature` | Class feature "ordained_champion.oc_combat_feats" describes mechanics (bonus_or_penalty) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `At 1st level, you may trade away the granted powers of any number of your domain`)* |
-| `classes/ordained_champion.oc_continued_advancement` | `prose-only` | `high` | `prose_only_feature` | Class feature "ordained_champion.oc_continued_advancement" describes mechanics (healing_or_damage) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Ordained Champion levels stack with previous turning classes to determine effect`)* |
 | `classes/ordained_champion.oc_divine_casting_advancement` | `prose-only` | `high` | `prose_only_feature` | Class feature "ordained_champion.oc_divine_casting_advancement" describes mechanics (usage_cadence) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Gain new spells per day and caster level as if also gaining a level in your divi`)* |
-| `classes/ordained_champion.oc_modified_spontaneous_casting` | `prose-only` | `high` | `prose_only_feature` | Class feature "ordained_champion.oc_modified_spontaneous_casting" describes mechanics (healing_or_damage) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Replace spontaneous Cure/Inflict conversion with spontaneous conversion of prepa`)* |
-| `classes/orderofthebowinitiate.ranged_precision` | `prose-only` | `high` | `prose_only_feature` | Class feature "orderofthebowinitiate.ranged_precision" describes mechanics (numeric_modifier, dice_expression, healing_or_damage, speed_or_range) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Deal +1d8 precision damage per odd level with a single careful bow shot within 3`)* |
-| `classes/righteous_cohort_of_kiri_jolith.rc_bonus_feat_3` | `prose-only` | `high` | `prose_only_feature` | Class feature "righteous_cohort_of_kiri_jolith.rc_bonus_feat_3" describes mechanics (bonus_or_penalty) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Gain a bonus Fighter feat at 3rd level (Text Trumps Table: L3 and L6 only).`)* |
-| `classes/righteous_cohort_of_kiri_jolith.rc_bonus_feat_6` | `prose-only` | `high` | `prose_only_feature` | Class feature "righteous_cohort_of_kiri_jolith.rc_bonus_feat_6" describes mechanics (bonus_or_penalty) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Gain a bonus Fighter feat at 6th level (Text Trumps Table: L3 and L6 only).`)* |
 | `classes/righteous_cohort_of_kiri_jolith.rc_divine_casting_advancement` | `prose-only` | `high` | `prose_only_feature` | Class feature "righteous_cohort_of_kiri_jolith.rc_divine_casting_advancement" describes mechanics (usage_cadence) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Gain new spells per day and caster level as if also gaining a level in a previou`)* |
 | `classes/ronin.banzai_charge` | `prose-only` | `high` | `prose_only_feature` | Class feature "ronin.banzai_charge" describes mechanics (healing_or_damage) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Trade up to BAB of AC for extra melee damage on a charge.`)* |
 | `classes/shadowdancer.darkvision_60` | `prose-only` | `high` | `prose_only_feature` | Class feature "shadowdancer.darkvision_60" describes mechanics (speed_or_range) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `See in complete darkness out to 60 feet in black and white.`)* |
@@ -497,21 +332,18 @@ _0 automated findings — perform manual SRD spot-check during milestone audit._
 
 </details>
 
-#### Manual Review / ID-Wired Verification (11)
+#### Manual Review / ID-Wired Verification (8)
 
 | Entry | Classification | Confidence | Code | Details |
 | --- | --- | --- | --- | --- |
 | `classes/assassin.improved_uncanny_dodge` | `prose-only` | `likely-id-wired-in-ts` | `feature_id_wired_no_json` | Class feature "assassin.improved_uncanny_dodge" has no JSON modifiers/tags/pools, though "improved_uncanny_dodge" is referenced in src/ (verify live projection). *(evidence: `Can no longer be flanked; rogues must be at least 4 levels higher to sneak attac`)* |
-| `classes/assassin.uncanny_dodge` | `prose-only` | `likely-id-wired-in-ts` | `feature_id_wired_no_json` | Class feature "assassin.uncanny_dodge" has no JSON modifiers/tags/pools, though "uncanny_dodge" is referenced in src/ (verify live projection). *(evidence: `Retain Dexterity bonus to AC even if caught flat-footed or struck by an invisibl`)* |
 | `classes/dwarven_defender.improved_uncanny_dodge` | `prose-only` | `likely-id-wired-in-ts` | `feature_id_wired_no_json` | Class feature "dwarven_defender.improved_uncanny_dodge" has no JSON modifiers/tags/pools, though "improved_uncanny_dodge" is referenced in src/ (verify live projection). *(evidence: `Can no longer be flanked; rogues must be at least 4 levels higher to sneak attac`)* |
-| `classes/dwarven_defender.uncanny_dodge` | `prose-only` | `likely-id-wired-in-ts` | `feature_id_wired_no_json` | Class feature "dwarven_defender.uncanny_dodge" has no JSON modifiers/tags/pools, though "uncanny_dodge" is referenced in src/ (verify live projection). *(evidence: `Retain Dexterity bonus to AC even if caught flat-footed or struck by an invisibl`)* |
 | `classes/ronin.infamy` | `prose-only` | `likely-id-wired-in-ts` | `feature_id_wired_no_json` | Class feature "ronin.infamy" has no JSON modifiers/tags/pools, though "infamy" is referenced in src/ (verify live projection). *(evidence: `-4 penalty on Charisma-based checks with lawful authority.`)* |
 | `classes/shadowdancer.defensive_roll` | `prose-only` | `likely-id-wired-in-ts` | `feature_id_wired_no_json` | Class feature "shadowdancer.defensive_roll" has no JSON modifiers/tags/pools, though "defensive_roll" is referenced in src/ (verify live projection). *(evidence: `1/day roll with a potentially lethal blow to take half damage (Reflex save DC =`)* |
 | `classes/shadowdancer.evasion` | `prose-only` | `likely-id-wired-in-ts` | `feature_id_wired_no_json` | Class feature "shadowdancer.evasion" has no JSON modifiers/tags/pools, though "evasion" is referenced in src/ (verify live projection). *(evidence: `Take no damage instead of half damage on a successful Reflex save.`)* |
 | `classes/shadowdancer.improved_evasion` | `prose-only` | `likely-id-wired-in-ts` | `feature_id_wired_no_json` | Class feature "shadowdancer.improved_evasion" has no JSON modifiers/tags/pools, though "improved_evasion" is referenced in src/ (verify live projection). *(evidence: `Take no damage on a successful Reflex save, and only half damage even on a faile`)* |
 | `classes/shadowdancer.improved_uncanny_dodge` | `prose-only` | `likely-id-wired-in-ts` | `feature_id_wired_no_json` | Class feature "shadowdancer.improved_uncanny_dodge" has no JSON modifiers/tags/pools, though "improved_uncanny_dodge" is referenced in src/ (verify live projection). *(evidence: `Can no longer be flanked; rogues must be at least 4 levels higher to sneak attac`)* |
 | `classes/shadowdancer.slippery_mind` | `prose-only` | `likely-id-wired-in-ts` | `feature_id_wired_no_json` | Class feature "shadowdancer.slippery_mind" has no JSON modifiers/tags/pools, though "slippery_mind" is referenced in src/ (verify live projection). *(evidence: `If affected by an enchantment and fails saving throw, attempt it again 1 round l`)* |
-| `classes/shadowdancer.uncanny_dodge` | `prose-only` | `likely-id-wired-in-ts` | `feature_id_wired_no_json` | Class feature "shadowdancer.uncanny_dodge" has no JSON modifiers/tags/pools, though "uncanny_dodge" is referenced in src/ (verify live projection). *(evidence: `Retain Dexterity bonus to AC even if caught flat-footed or struck by an invisibl`)* |
 
 ### M240 — Humanoid Races Parity (36 findings)
 
@@ -643,7 +475,7 @@ _0 automated findings — perform manual SRD spot-check during milestone audit._
 | `feats/gift_of_the_spider_queen` | `prose-only` | `high` | `prose_only_entry` | Entry "feats/gift_of_the_spider_queen" describes mechanics (action_economy) with no backing modifiers, ruleOverrides, tags, or profiles. *(evidence: `As an immediate action, combine your racial drow spell-like abilities (darkness,`)* |
 | `feats/greater_psionic_endowment` | `prose-only` | `high` | `prose_only_entry` | Entry "feats/greater_psionic_endowment" describes mechanics (numeric_modifier) with no backing modifiers, ruleOverrides, tags, or profiles. *(evidence: `Expend your psionic focus when manifesting a power to add +2 to its save DC inst`)* |
 
-### M244 — Feats Parity — Part 2: M–Z (68 findings)
+### M244 — Feats Parity — Part 2: M–Z (67 findings)
 
 #### Engine Primitive Gaps (33)
 
@@ -697,14 +529,13 @@ _0 automated findings — perform manual SRD spot-check during milestone audit._
 | `feats/oaken_resilience` | `tag-or-schema-mismatch` | `high` | `immunity_prefix_drift` | Tag "immunity:sleep" uses unregistered "immunity:" prefix with no runtime consumer (use canonical "immune:sleep" or immunities[]). *(evidence: `oaken_resilience.effectBundle.resourcePool.poolAction.grantedTags = "immunity:sl`)* |
 | `feats/oaken_resilience` | `tag-or-schema-mismatch` | `high` | `immunity_prefix_drift` | Tag "immunity:stun" uses unregistered "immunity:" prefix with no runtime consumer (use canonical "immune:stun" or immunities[]). *(evidence: `oaken_resilience.effectBundle.resourcePool.poolAction.grantedTags = "immunity:st`)* |
 
-#### Pure JSON Fixes (30)
+#### Pure JSON Fixes (29)
 
-<details><summary>Show all 30 pure json fixes findings</summary>
+<details><summary>Show all 29 pure json fixes findings</summary>
 
 | Entry | Classification | Confidence | Code | Details |
 | --- | --- | --- | --- | --- |
 | `feats/metamagic_song` | `prose-only` | `high` | `prose_only_entry` | Entry "feats/metamagic_song" describes mechanics (negation_or_bypass) with no backing modifiers, ruleOverrides, tags, or profiles. *(evidence: `Spend bardic music uses equal to a metamagic feat’s spell-level adjustment to ap`)* |
-| `feats/natural_bond` | `prose-only` | `high` | `prose_only_entry` | Entry "feats/natural_bond" describes mechanics (numeric_modifier, bonus_or_penalty) with no backing modifiers, ruleOverrides, tags, or profiles. *(evidence: `Add +3 to your effective druid level for determining the abilities and bonus Hit`)* |
 | `feats/psionic_endowment` | `prose-only` | `high` | `prose_only_entry` | Entry "feats/psionic_endowment" describes mechanics (numeric_modifier) with no backing modifiers, ruleOverrides, tags, or profiles. *(evidence: `Expend your psionic focus when manifesting a power to add +1 to the power's save`)* |
 | `feats/psionic_meditation` | `prose-only` | `high` | `prose_only_entry` | Entry "feats/psionic_meditation" describes mechanics (action_economy) with no backing modifiers, ruleOverrides, tags, or profiles. *(evidence: `You can become psionically focused as a move action instead of a full-round acti`)* |
 | `feats/psionic_weapon` | `prose-only` | `high` | `prose_only_entry` | Entry "feats/psionic_weapon" describes mechanics (numeric_modifier, dice_expression, healing_or_damage) with no backing modifiers, ruleOverrides, tags, or profiles. *(evidence: `Expend your psionic focus before making a melee attack to deal +2d6 extra damage`)* |

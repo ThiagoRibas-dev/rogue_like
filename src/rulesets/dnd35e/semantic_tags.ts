@@ -225,10 +225,34 @@ export function projectDnD35ActorSemanticTags(
   const tags = new Set<string>(existingTags);
   const suppressedBundles = dndData.suppressedBundleIds ?? [];
   tags.add(`${DND35E_TAG_PREFIX.Size}${dndData.sizeCategory}`);
-  if (dndData.creatureType) {
-    tags.add(dndData.creatureType);
-    tags.add(`${DND35E_TAG_PREFIX.Type}${dndData.creatureType}`);
-    const ctDef = creatureTypeRegistry?.[dndData.creatureType];
+
+  let effectiveCreatureType = dndData.creatureType;
+  const classGrantedSubtypes: string[] = [];
+  if (classRegistry) {
+    const preClassTagSnapshot = Array.from(tags);
+    for (const featId of dndData.activeClassFeatures ?? []) {
+      if (suppressedBundles.includes(featId)) continue;
+      for (const track of dndData.tracks) {
+        const detail = classRegistry[track.trackId]?.featureDetails?.[featId];
+        if (!detail) continue;
+        if (!isActivationConditionMet(detail.activationCondition, preClassTagSnapshot)) continue;
+        if (detail.creatureTypeOverride) {
+          effectiveCreatureType = detail.creatureTypeOverride;
+        }
+        for (const sub of detail.grantedSubtypes ?? []) {
+          if (!classGrantedSubtypes.includes(sub)) {
+            classGrantedSubtypes.push(sub);
+          }
+        }
+      }
+    }
+  }
+  const effectiveSubtypes = Array.from(new Set([...(dndData.subtypes ?? []), ...classGrantedSubtypes]));
+
+  if (effectiveCreatureType) {
+    tags.add(effectiveCreatureType);
+    tags.add(`${DND35E_TAG_PREFIX.Type}${effectiveCreatureType}`);
+    const ctDef = creatureTypeRegistry?.[effectiveCreatureType];
     if (ctDef) {
       const ctSnapshot = Array.from(tags);
       for (const tb of ctDef.traitBundles) {
@@ -240,7 +264,7 @@ export function projectDnD35ActorSemanticTags(
       }
     }
   }
-  for (const subtype of dndData.subtypes ?? []) {
+  for (const subtype of effectiveSubtypes) {
     tags.add(subtype);
     tags.add(`${DND35E_TAG_PREFIX.Subtype}${subtype}`);
     if (suppressedBundles.includes(subtype)) continue;
@@ -291,6 +315,9 @@ export function projectDnD35ActorSemanticTags(
   }
   if (dndData.deityFavoredWeaponId) {
     tags.add(`${DND35E_TAG_PREFIX.DeityFavoredWeapon}${dndData.deityFavoredWeaponId}`);
+  }
+  if (dndData.arcaneSchool && dndData.arcaneSchool !== 'universal') {
+    tags.add(`${DND35E_TAG_PREFIX.School}${dndData.arcaneSchool}`);
   }
 
   const hasClassTracks = dndData.tracks?.some((t) => t.levels > 0 && t.trackCategory !== 'racial_hd') ?? false;

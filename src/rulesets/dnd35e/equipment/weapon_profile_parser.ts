@@ -84,6 +84,7 @@ export interface EquippedWeaponProfile {
   readonly nonproficiencyPenalty: number;
   readonly damageBonus: number;
   readonly bypassTags: ReadonlyArray<string>;
+  readonly maneuverTags?: ReadonlyArray<string> | undefined;
   readonly damageRiders?: ReadonlyArray<DnD35WeaponDamageRider> | undefined;
   readonly slotId?: string | undefined;
   readonly limbGroupId?: string | undefined;
@@ -413,6 +414,9 @@ export function parseEquippedItem(
     nonproficiencyPenalty,
     damageBonus,
     bypassTags: Array.from(new Set(bypassTags)),
+    ...(weaponStats?.maneuverTags && weaponStats.maneuverTags.length > 0
+      ? { maneuverTags: weaponStats.maneuverTags }
+      : {}),
     damageRiders: damageRiders.length > 0 ? damageRiders : undefined,
     slotId: slot.id,
     limbGroupId: slot.limbGroupId,

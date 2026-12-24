@@ -82,7 +82,70 @@
         "id": "flurry_of_blows",
         "name": "Flurry of Blows",
         "category": "ex",
-        "description": "Strike with a flurry of blows at the expense of accuracy (-2/-2 at 1st, -1/-1 at 5th, +0/+0 at 9th, two extra attacks at 11th)."
+        "description": "Strike with a flurry of blows at the expense of accuracy (-2/-2 at 1st, -1/-1 at 5th, +0/+0 at 9th, two extra attacks at 11th).",
+        "resourcePool": {
+          "poolId": "flurry_of_blows",
+          "maxBase": 1,
+          "unlimitedUses": true,
+          "actionCost": "free",
+          "poolAction": {
+            "kind": "status_buff",
+            "statusId": "flurry_of_blows_active",
+            "durationRounds": 100,
+            "isPermanent": true,
+            "toggleOffIfActive": true,
+            "grantedTags": [
+              "stance:flurry_of_blows"
+            ],
+            "modifiers": [
+              {
+                "id": "flurry_extra_attacks",
+                "target": "extra_full_bab_attacks",
+                "value": 1,
+                "sameSourceStackKey": "flurry_extra_attacks",
+                "valueFormula": {
+                  "kind": "level_matrix",
+                  "source": "class_level",
+                  "sourceId": "monk",
+                  "valuesByLevel": {
+                    "1": 1,
+                    "11": 2
+                  }
+                },
+                "type": "untyped",
+                "condition": {
+                  "selfTagsAll": [
+                    "armor:none",
+                    "wielding:monk_weapon"
+                  ]
+                }
+              },
+              {
+                "id": "flurry_attack_penalty",
+                "target": "attack",
+                "value": -2,
+                "sameSourceStackKey": "flurry_attack_penalty",
+                "valueFormula": {
+                  "kind": "level_matrix",
+                  "source": "class_level",
+                  "sourceId": "monk",
+                  "valuesByLevel": {
+                    "1": -2,
+                    "5": -1,
+                    "9": 0
+                  }
+                },
+                "type": "untyped",
+                "condition": {
+                  "selfTagsAll": [
+                    "armor:none",
+                    "wielding:monk_weapon"
+                  ]
+                }
+              }
+            ]
+          }
+        }
       },
       "unarmed_strike": {
         "id": "unarmed_strike",
@@ -97,6 +160,41 @@
             "id": "monk_unarmed_base_medium_dice_1",
             "ruleKey": "unarmed_base_medium_dice",
             "value": "1d6"
+          },
+          {
+            "id": "monk_unarmed_base_medium_dice_4",
+            "ruleKey": "unarmed_base_medium_dice",
+            "value": "1d8",
+            "minClassLevel": 4,
+            "priority": 20
+          },
+          {
+            "id": "monk_unarmed_base_medium_dice_8",
+            "ruleKey": "unarmed_base_medium_dice",
+            "value": "1d10",
+            "minClassLevel": 8,
+            "priority": 30
+          },
+          {
+            "id": "monk_unarmed_base_medium_dice_12",
+            "ruleKey": "unarmed_base_medium_dice",
+            "value": "2d6",
+            "minClassLevel": 12,
+            "priority": 40
+          },
+          {
+            "id": "monk_unarmed_base_medium_dice_16",
+            "ruleKey": "unarmed_base_medium_dice",
+            "value": "2d8",
+            "minClassLevel": 16,
+            "priority": 50
+          },
+          {
+            "id": "monk_unarmed_base_medium_dice_20",
+            "ruleKey": "unarmed_base_medium_dice",
+            "value": "2d10",
+            "minClassLevel": 20,
+            "priority": 60
           }
         ]
       },
@@ -134,13 +232,29 @@
         "id": "evasion",
         "name": "Evasion",
         "category": "ex",
-        "description": "Take no damage instead of half damage on a successful Reflex saving throw."
+        "description": "Take no damage instead of half damage on a successful Reflex saving throw.",
+        "grantedTags": [
+          "feature:evasion"
+        ]
       },
       "still_mind": {
         "id": "still_mind",
         "name": "Still Mind",
         "category": "ex",
-        "description": "+2 bonus on saving throws against spells and effects from the school of enchantment."
+        "description": "+2 bonus on saving throws against spells and effects from the school of enchantment.",
+        "modifiers": [
+          {
+            "id": "still_mind_will",
+            "target": "will",
+            "value": 2,
+            "type": "untyped",
+            "condition": {
+              "effectTagsAny": [
+                "enchantment"
+              ]
+            }
+          }
+        ]
       },
       "wholeness_of_body": {
         "id": "wholeness_of_body",
@@ -156,7 +270,9 @@
           "poolAction": {
             "kind": "self_heal",
             "healFormula": "class_level",
-            "healingSourceKind": "pool"
+            "healingSourceKind": "pool",
+            "consumeActualHealedAmount": true,
+            "targetMode": "self"
           }
         }
       },
@@ -164,19 +280,74 @@
         "id": "diamond_soul",
         "name": "Diamond Soul",
         "category": "ex",
-        "description": "Gain Spell Resistance equal to current monk level + 10."
+        "description": "Gain Spell Resistance equal to current monk level + 10.",
+        "modifiers": [
+          {
+            "id": "diamond_soul_sr",
+            "target": "spell_resistance_floor",
+            "value": 0,
+            "valueFormula": {
+              "kind": "class_level",
+              "classId": "monk",
+              "multiplier": 1,
+              "flatOffset": 10
+            },
+            "type": "untyped"
+          }
+        ]
       },
       "quivering_palm": {
         "id": "quivering_palm",
         "name": "Quivering Palm",
         "category": "su",
-        "description": "Set up fatal vibrations within the body of another creature 1/week (Fortitude save DC 10 + 1/2 monk level + WIS mod or die)."
+        "description": "Set up fatal vibrations within the body of another creature 1/week (Fortitude save DC 10 + 1/2 monk level + WIS mod or die).",
+        "resourcePool": {
+          "poolId": "quivering_palm",
+          "maxBase": 1,
+          "refreshCycle": "weekly",
+          "actionCost": "standard",
+          "poolAction": {
+            "kind": "melee_save_or_effect",
+            "rangeFt": 5,
+            "requireUnarmed": true,
+            "saveType": "fort",
+            "dcBase": 10,
+            "dcLevelSource": "class_level",
+            "dcLevelDivisor": 2,
+            "dcClassId": "monk",
+            "dcAbility": "wis",
+            "effectKind": "death",
+            "effectTags": [
+              "death"
+            ],
+            "targetCondition": {
+              "selfTagsNone": [
+                "type:construct",
+                "type:ooze",
+                "type:plant",
+                "type:undead",
+                "subtype:incorporeal",
+                "immune:critical"
+              ]
+            }
+          }
+        }
       },
       "perfect_self": {
         "id": "perfect_self",
         "name": "Perfect Self",
         "category": "su",
-        "description": "Become a magical creature (Outsider [native]) and gain Damage Reduction 10/magic."
+        "description": "Become a magical creature (Outsider [native]) and gain Damage Reduction 10/magic.",
+        "damageReduction": {
+          "amount": 10,
+          "bypassTags": [
+            "magic"
+          ]
+        },
+        "creatureTypeOverride": "outsider",
+        "grantedSubtypes": [
+          "native"
+        ]
       },
       "decisive_strike": {
         "id": "decisive_strike",
@@ -228,19 +399,49 @@
         "id": "fast_movement_monk_1",
         "name": "Fast Movement (+10 ft.)",
         "category": "ex",
-        "description": "Unarmored land speed increases by +10 feet."
+        "description": "Unarmored land speed increases by +10 feet.",
+        "activationCondition": {
+          "selfTagsAll": [
+            "armor:none"
+          ],
+          "selfTagsNone": [
+            "load:medium",
+            "load:heavy"
+          ]
+        },
+        "modifiers": [
+          {
+            "id": "monk_fast_movement_1",
+            "target": "speed",
+            "value": 10,
+            "type": "enhancement",
+            "sameSourceStackKey": "monk_fast_movement"
+          }
+        ]
       },
       "ki_strike_magic": {
         "id": "ki_strike_magic",
         "name": "Ki Strike (Magic)",
         "category": "su",
-        "description": "Unarmed attacks are treated as magic weapons for overcoming damage reduction."
+        "description": "Unarmed attacks are treated as magic weapons for overcoming damage reduction.",
+        "grantedTags": [
+          "unarmed_bypass:magic"
+        ]
       },
       "slow_fall_20": {
         "id": "slow_fall_20",
         "name": "Slow Fall (20 ft.)",
         "category": "ex",
-        "description": "Ignore up to 20 feet of falling distance when near a wall."
+        "description": "Ignore up to 20 feet of falling distance when near a wall.",
+        "modifiers": [
+          {
+            "id": "slow_fall_20_ft",
+            "target": "slow_fall_ft",
+            "value": 20,
+            "type": "untyped",
+            "sameSourceStackKey": "monk_slow_fall"
+          }
+        ]
       },
       "monk_ac_bonus_1": {
         "id": "monk_ac_bonus_1",
@@ -269,44 +470,105 @@
         "category": "ex",
         "description": "Gain immunity to all diseases except supernatural and magical diseases.",
         "grantedTags": [
-          "immunity:disease:nonmagical"
+          "immune:disease:nonmagical"
         ]
       },
       "fast_movement_monk_2": {
         "id": "fast_movement_monk_2",
         "name": "Fast Movement (+20 ft.)",
         "category": "ex",
-        "description": "Unarmored land speed increases by +20 feet."
+        "description": "Unarmored land speed increases by +20 feet.",
+        "activationCondition": {
+          "selfTagsAll": [
+            "armor:none"
+          ],
+          "selfTagsNone": [
+            "load:medium",
+            "load:heavy"
+          ]
+        },
+        "modifiers": [
+          {
+            "id": "monk_fast_movement_2",
+            "target": "speed",
+            "value": 20,
+            "type": "enhancement",
+            "sameSourceStackKey": "monk_fast_movement"
+          }
+        ]
       },
       "slow_fall_30": {
         "id": "slow_fall_30",
         "name": "Slow Fall (30 ft.)",
         "category": "ex",
-        "description": "Ignore up to 30 feet of falling distance when near a wall."
+        "description": "Ignore up to 30 feet of falling distance when near a wall.",
+        "modifiers": [
+          {
+            "id": "slow_fall_30_ft",
+            "target": "slow_fall_ft",
+            "value": 30,
+            "type": "untyped",
+            "sameSourceStackKey": "monk_slow_fall"
+          }
+        ]
       },
       "slow_fall_40": {
         "id": "slow_fall_40",
         "name": "Slow Fall (40 ft.)",
         "category": "ex",
-        "description": "Ignore up to 40 feet of falling distance when near a wall."
+        "description": "Ignore up to 40 feet of falling distance when near a wall.",
+        "modifiers": [
+          {
+            "id": "slow_fall_40_ft",
+            "target": "slow_fall_ft",
+            "value": 40,
+            "type": "untyped",
+            "sameSourceStackKey": "monk_slow_fall"
+          }
+        ]
       },
       "fast_movement_monk_3": {
         "id": "fast_movement_monk_3",
         "name": "Fast Movement (+30 ft.)",
         "category": "ex",
-        "description": "Unarmored land speed increases by +30 feet."
+        "description": "Unarmored land speed increases by +30 feet.",
+        "activationCondition": {
+          "selfTagsAll": [
+            "armor:none"
+          ],
+          "selfTagsNone": [
+            "load:medium",
+            "load:heavy"
+          ]
+        },
+        "modifiers": [
+          {
+            "id": "monk_fast_movement_3",
+            "target": "speed",
+            "value": 30,
+            "type": "enhancement",
+            "sameSourceStackKey": "monk_fast_movement"
+          }
+        ]
       },
       "improved_evasion": {
         "id": "improved_evasion",
         "name": "Improved Evasion",
         "category": "ex",
-        "description": "Take no damage on a successful Reflex save, and only half damage even on a failed save."
+        "description": "Take no damage on a successful Reflex save, and only half damage even on a failed save.",
+        "grantedTags": [
+          "feature:improved_evasion",
+          "trait:improved_evasion"
+        ]
       },
       "ki_strike_lawful": {
         "id": "ki_strike_lawful",
         "name": "Ki Strike (Lawful)",
         "category": "su",
-        "description": "Unarmed attacks are also treated as lawful-aligned weapons for overcoming damage reduction."
+        "description": "Unarmed attacks are also treated as lawful-aligned weapons for overcoming damage reduction.",
+        "grantedTags": [
+          "unarmed_bypass:lawful"
+        ]
       },
       "monk_ac_bonus_2": {
         "id": "monk_ac_bonus_2",
@@ -333,7 +595,16 @@
         "id": "slow_fall_50",
         "name": "Slow Fall (50 ft.)",
         "category": "ex",
-        "description": "Ignore up to 50 feet of falling distance when near a wall."
+        "description": "Ignore up to 50 feet of falling distance when near a wall.",
+        "modifiers": [
+          {
+            "id": "slow_fall_50_ft",
+            "target": "slow_fall_ft",
+            "value": 50,
+            "type": "untyped",
+            "sameSourceStackKey": "monk_slow_fall"
+          }
+        ]
       },
       "diamond_body": {
         "id": "diamond_body",
@@ -341,44 +612,116 @@
         "category": "su",
         "description": "Gain immunity to poisons of all kinds.",
         "grantedTags": [
-          "immunity:poison"
+          "immune:poison"
         ]
       },
       "greater_flurry": {
         "id": "greater_flurry",
         "name": "Greater Flurry",
         "category": "ex",
-        "description": "Make a second extra attack at highest base attack bonus during a Flurry of Blows."
+        "description": "Make a second extra attack at highest base attack bonus during a Flurry of Blows.",
+        "milestoneOfFeatureId": "flurry_of_blows",
+        "grantedTags": [
+          "feature:greater_flurry"
+        ]
       },
       "abundant_step": {
         "id": "abundant_step",
         "name": "Abundant Step",
         "category": "su",
-        "description": "Slip magically between spaces as if using Dimension Door once per day."
+        "description": "Slip magically between spaces as if using Dimension Door once per day.",
+        "resourcePool": {
+          "poolId": "abundant_step",
+          "maxBase": 1,
+          "refreshCycle": "rest_8h",
+          "actionCost": "move",
+          "poolAction": {
+            "kind": "cast_sla_spell",
+            "spellId": "dimension_door",
+            "casterLevelSource": "class_level",
+            "classId": "monk",
+            "casterLevelDivisor": 2,
+            "scalingAbility": "wis"
+          }
+        }
       },
       "fast_movement_monk_4": {
         "id": "fast_movement_monk_4",
         "name": "Fast Movement (+40 ft.)",
         "category": "ex",
-        "description": "Unarmored land speed increases by +40 feet."
+        "description": "Unarmored land speed increases by +40 feet.",
+        "activationCondition": {
+          "selfTagsAll": [
+            "armor:none"
+          ],
+          "selfTagsNone": [
+            "load:medium",
+            "load:heavy"
+          ]
+        },
+        "modifiers": [
+          {
+            "id": "monk_fast_movement_4",
+            "target": "speed",
+            "value": 40,
+            "type": "enhancement",
+            "sameSourceStackKey": "monk_fast_movement"
+          }
+        ]
       },
       "slow_fall_60": {
         "id": "slow_fall_60",
         "name": "Slow Fall (60 ft.)",
         "category": "ex",
-        "description": "Ignore up to 60 feet of falling distance when near a wall."
+        "description": "Ignore up to 60 feet of falling distance when near a wall.",
+        "modifiers": [
+          {
+            "id": "slow_fall_60_ft",
+            "target": "slow_fall_ft",
+            "value": 60,
+            "type": "untyped",
+            "sameSourceStackKey": "monk_slow_fall"
+          }
+        ]
       },
       "slow_fall_70": {
         "id": "slow_fall_70",
         "name": "Slow Fall (70 ft.)",
         "category": "ex",
-        "description": "Ignore up to 70 feet of falling distance when near a wall."
+        "description": "Ignore up to 70 feet of falling distance when near a wall.",
+        "modifiers": [
+          {
+            "id": "slow_fall_70_ft",
+            "target": "slow_fall_ft",
+            "value": 70,
+            "type": "untyped",
+            "sameSourceStackKey": "monk_slow_fall"
+          }
+        ]
       },
       "fast_movement_monk_5": {
         "id": "fast_movement_monk_5",
         "name": "Fast Movement (+50 ft.)",
         "category": "ex",
-        "description": "Unarmored land speed increases by +50 feet."
+        "description": "Unarmored land speed increases by +50 feet.",
+        "activationCondition": {
+          "selfTagsAll": [
+            "armor:none"
+          ],
+          "selfTagsNone": [
+            "load:medium",
+            "load:heavy"
+          ]
+        },
+        "modifiers": [
+          {
+            "id": "monk_fast_movement_5",
+            "target": "speed",
+            "value": 50,
+            "type": "enhancement",
+            "sameSourceStackKey": "monk_fast_movement"
+          }
+        ]
       },
       "monk_ac_bonus_3": {
         "id": "monk_ac_bonus_3",
@@ -405,13 +748,25 @@
         "id": "ki_strike_adamantine",
         "name": "Ki Strike (Adamantine)",
         "category": "su",
-        "description": "Unarmed attacks are treated as adamantine weapons for overcoming damage reduction and hardness."
+        "description": "Unarmed attacks are treated as adamantine weapons for overcoming damage reduction and hardness.",
+        "grantedTags": [
+          "unarmed_bypass:adamantine"
+        ]
       },
       "slow_fall_80": {
         "id": "slow_fall_80",
         "name": "Slow Fall (80 ft.)",
         "category": "ex",
-        "description": "Ignore up to 80 feet of falling distance when near a wall."
+        "description": "Ignore up to 80 feet of falling distance when near a wall.",
+        "modifiers": [
+          {
+            "id": "slow_fall_80_ft",
+            "target": "slow_fall_ft",
+            "value": 80,
+            "type": "untyped",
+            "sameSourceStackKey": "monk_slow_fall"
+          }
+        ]
       },
       "timeless_body": {
         "id": "timeless_body",
@@ -441,19 +796,60 @@
         "id": "fast_movement_monk_6",
         "name": "Fast Movement (+60 ft.)",
         "category": "ex",
-        "description": "Unarmored land speed increases by +60 feet."
+        "description": "Unarmored land speed increases by +60 feet.",
+        "activationCondition": {
+          "selfTagsAll": [
+            "armor:none"
+          ],
+          "selfTagsNone": [
+            "load:medium",
+            "load:heavy"
+          ]
+        },
+        "modifiers": [
+          {
+            "id": "monk_fast_movement_6",
+            "target": "speed",
+            "value": 60,
+            "type": "enhancement",
+            "sameSourceStackKey": "monk_fast_movement"
+          }
+        ]
       },
       "slow_fall_90": {
         "id": "slow_fall_90",
         "name": "Slow Fall (90 ft.)",
         "category": "ex",
-        "description": "Ignore up to 90 feet of falling distance when near a wall."
+        "description": "Ignore up to 90 feet of falling distance when near a wall.",
+        "modifiers": [
+          {
+            "id": "slow_fall_90_ft",
+            "target": "slow_fall_ft",
+            "value": 90,
+            "type": "untyped",
+            "sameSourceStackKey": "monk_slow_fall"
+          }
+        ]
       },
       "empty_body": {
         "id": "empty_body",
         "name": "Empty Body",
         "category": "su",
-        "description": "Become ethereal (as Etherealness) for 1 round per Monk level each day."
+        "description": "Become ethereal (as Etherealness) for 1 round per Monk level each day.",
+        "resourcePool": {
+          "poolId": "empty_body",
+          "maxBase": 0,
+          "perClassLevel": 1,
+          "refreshCycle": "rest_8h",
+          "actionCost": "move",
+          "poolAction": {
+            "kind": "cast_sla_spell",
+            "spellId": "ethereal_jaunt",
+            "casterLevelSource": "fixed",
+            "fixedCasterLevel": 1,
+            "scalingAbility": "wis"
+          }
+        }
       },
       "monk_ac_bonus_4": {
         "id": "monk_ac_bonus_4",
@@ -480,7 +876,14 @@
         "id": "slow_fall_any",
         "name": "Slow Fall (Any Distance)",
         "category": "ex",
-        "description": "Take no falling damage from any height when within arm’s reach of a wall."
+        "description": "Take no falling damage from any height when within arm’s reach of a wall.",
+        "ruleOverrides": [
+          {
+            "id": "monk_slow_fall_any",
+            "ruleKey": "immune_falling_damage",
+            "value": true
+          }
+        ]
       },
       "oa_power_attack_intimidate": {
         "id": "oa_power_attack_intimidate",

@@ -107,13 +107,25 @@ function hasActivatedAbilityPayload(abilities: unknown): boolean {
   });
 }
 
-function hasPoolActionPayload(pool: unknown): boolean {
+function hasPoolActionPayload(pool: unknown, actionBackedPoolIds?: ReadonlySet<string>): boolean {
   if (!pool || typeof pool !== 'object') return false;
   const p = pool as Record<string, unknown>;
-  return nonEmptyObject(p['poolAction']) || nonEmptyArray(p['grantedTags']) || nonEmptyArray(p['modifiers']);
+  if (nonEmptyObject(p['poolAction']) || nonEmptyArray(p['grantedTags']) || nonEmptyArray(p['modifiers'])) {
+    return true;
+  }
+  if (
+    actionBackedPoolIds &&
+    typeof p['poolId'] === 'string' &&
+    actionBackedPoolIds.has(p['poolId']) &&
+    ((typeof p['maxBase'] === 'number' && p['maxBase'] > 0) ||
+      (typeof p['perClassLevel'] === 'number' && p['perClassLevel'] > 0))
+  ) {
+    return true;
+  }
+  return false;
 }
 
-function hasEffectBundleMechanics(bundle: unknown): boolean {
+function hasEffectBundleMechanics(bundle: unknown, actionBackedPoolIds?: ReadonlySet<string>): boolean {
   if (!bundle || typeof bundle !== 'object') return false;
   const b = bundle as Record<string, unknown>;
   return (
@@ -132,11 +144,14 @@ function hasEffectBundleMechanics(bundle: unknown): boolean {
     nonEmptyArray(b['auraEffects']) ||
     nonEmptyObject(b['passiveAura']) ||
     hasActivatedAbilityPayload(b['activatedAbilities']) ||
-    hasPoolActionPayload(b['resourcePool'])
+    hasPoolActionPayload(b['resourcePool'], actionBackedPoolIds)
   );
 }
 
-function hasGeneralBackingMechanics(obj: Record<string, unknown>): boolean {
+function hasGeneralBackingMechanics(
+  obj: Record<string, unknown>,
+  actionBackedPoolIds?: ReadonlySet<string>
+): boolean {
   const directKeys = [
     'modifiers',
     'conditionalModifiers',
@@ -212,7 +227,15 @@ function hasGeneralBackingMechanics(obj: Record<string, unknown>): boolean {
     'energyResistances',
     'favorTierBoons',
     'prayerInterventions',
-    'classList'
+    'classList',
+    'bonusFeatSlotCategory',
+    'grantsChoiceKind',
+    'spontaneousConversionMode',
+    'scalingPoolContribution',
+    'companionGrant',
+    'combatStyleFeatByChoice',
+    'milestoneOfFeatureId',
+    'creatureTypeOverride'
   ];
   for (const k of directKeys) {
     const val = obj[k];
@@ -221,8 +244,8 @@ function hasGeneralBackingMechanics(obj: Record<string, unknown>): boolean {
     if (typeof val === 'number' && val !== 0) return true;
     if (typeof val === 'string' && val.length > 0 && k !== 'id' && k !== 'name' && k !== 'description') return true;
   }
-  if (hasEffectBundleMechanics(obj['effectBundle'])) return true;
-  if (hasPoolActionPayload(obj['resourcePool'])) return true;
+  if (hasEffectBundleMechanics(obj['effectBundle'], actionBackedPoolIds)) return true;
+  if (hasPoolActionPayload(obj['resourcePool'], actionBackedPoolIds)) return true;
   if (hasActivatedAbilityPayload(obj['activatedAbilities'])) return true;
   if (typeof obj['darkvisionFt'] === 'number' && obj['darkvisionFt'] > 0) return true;
   if (obj['lowLightVision'] === true || obj['hasPounce'] === true || obj['unencumberedSpeedInHeavyArmor'] === true) {
@@ -394,10 +417,44 @@ export function scanDnD35eRuleset(projectRoot: string, srcIndex: SrcConsumerInde
           continue;
         }
 
+        const classActionBackedPoolIds = new Set<string>();
+        for (const fKey of featureKeys) {
+          const detail = featureDetails[fKey]!;
+          const rp = detail['resourcePool'];
+          if (rp && typeof rp === 'object' && hasPoolActionPayload(rp)) {
+            const poolId = (rp as Record<string, unknown>)['poolId'];
+            if (typeof poolId === 'string' && poolId.length > 0) {
+              classActionBackedPoolIds.add(poolId);
+            }
+          }
+          const smiteProfile = detail['smiteProfile'];
+          if (smiteProfile && typeof smiteProfile === 'object') {
+            const smitePoolId = (smiteProfile as Record<string, unknown>)['poolId'];
+            if (typeof smitePoolId === 'string' && smitePoolId.length > 0) {
+              classActionBackedPoolIds.add(smitePoolId);
+            }
+          }
+          const abilities = detail['activatedAbilities'];
+          if (Array.isArray(abilities)) {
+            for (const rawAb of abilities) {
+              if (!rawAb || typeof rawAb !== 'object') continue;
+              const ab = rawAb as Record<string, unknown>;
+              const limitPoolId = ab['usageLimitPoolId'];
+              if (
+                typeof limitPoolId === 'string' &&
+                limitPoolId.length > 0 &&
+                (hasActivatedAbilityPayload([ab]) || typeof ab['doctrineToggleKey'] === 'string')
+              ) {
+                classActionBackedPoolIds.add(limitPoolId);
+              }
+            }
+          }
+        }
+
         for (const fKey of featureKeys) {
           const detail = featureDetails[fKey]!;
           const unitFindings: ParityFinding[] = [];
-          const backing = hasGeneralBackingMechanics(detail);
+          const backing = hasGeneralBackingMechanics(detail, classActionBackedPoolIds);
           const desc = typeof detail['description'] === 'string' ? detail['description'] : undefined;
           const proseSignals = extractMechanicalProseSignals(desc);
 

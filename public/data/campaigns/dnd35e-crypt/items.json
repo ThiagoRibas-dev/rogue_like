@@ -664,7 +664,10 @@
       "offHandDamageDice": "1d6",
       "offHandDamageType": "bludgeoning",
       "offHandCritThreatMin": 20,
-      "offHandCritMultiplier": 2
+      "offHandCritMultiplier": 2,
+      "maneuverTags": [
+        "monk"
+      ]
     },
     "equippable": {
       "slot": "hand",

@@ -32,6 +32,8 @@ export interface MovementModes {
   readonly fly?: number | undefined;
   readonly swim?: number | undefined;
   readonly maneuverability?: FlightManeuverability | undefined;
+  /** Semantic terrain categories whose difficult-terrain penalty is ignored by this actor (e.g. `natural_undergrowth`, `snow_ice`). */
+  readonly ignoreDifficultTerrainTags?: ReadonlyArray<string> | undefined;
 }
 
 /**
@@ -357,6 +359,16 @@ export interface ActiveStatusEffect {
   readonly reactiveAfflictionId?: string | undefined;
   /** Optional DC override for `reactiveAfflictionId`. */
   readonly reactiveAfflictionDc?: number | undefined;
+  /** Optional follow-up condition ID applied when this status expires naturally (e.g., post-rage fatigue). */
+  readonly onExpireConditionId?: string | undefined;
+  /** Optional duration in rounds for `onExpireConditionId` when applied. */
+  readonly onExpireDurationRounds?: number | undefined;
+  /** If the bearer has ANY of these semantic tags upon expiry, `onExpireConditionId` is suppressed. */
+  readonly onExpireSuppressedByTags?: ReadonlyArray<string> | undefined;
+  /** Optional pre-rolled check result that may replace a saving throw total when matching `saveReplacementEffectTagsAny` (e.g. Countersong). */
+  readonly saveReplacementRoll?: number | undefined;
+  /** Effect tags qualifying a saving throw to substitute `saveReplacementRoll` if higher. */
+  readonly saveReplacementEffectTagsAny?: ReadonlyArray<string> | undefined;
 }
 
 /**
@@ -757,9 +769,11 @@ export type SummonControlLossPolicy = 'dismiss' | 'release_uncontrolled' | 'turn
 /**
  * Canonical recharge cycle for modular resource pools.
  * `'daily'` refreshes strictly when the calendar day advances (`currentDay > lastRefreshedDay`),
+ * `'weekly'` refreshes once 7 calendar days have elapsed since `lastRefreshedDay`,
  * distinct from `'rest_8h'` which refreshes on every completed 8-hour rest.
  */
-export type ResourceRefreshCycle = 'round' | 'encounter' | 'short_rest' | 'rest_8h' | 'daily' | 'on_level_up';
+export type ResourceRefreshCycle =
+  'round' | 'encounter' | 'short_rest' | 'rest_8h' | 'daily' | 'weekly' | 'on_level_up';
 
 /**
  * Pool entry for modular character resources (rage uses, turn undead, smite, ki).

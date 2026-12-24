@@ -76,6 +76,9 @@
           "perClassLevel": 1,
           "refreshCycle": "rest_8h",
           "actionCost": "standard",
+          "minSkillRanks": {
+            "perform": 3
+          },
           "poolTags": [
             "pool:bardic_music"
           ],
@@ -101,13 +104,61 @@
                 "id": "inspire_courage_attack",
                 "target": "attack",
                 "value": 1,
-                "type": "competence"
+                "sameSourceStackKey": "inspire_courage_attack",
+                "valueFormula": {
+                  "kind": "level_matrix",
+                  "source": "class_level",
+                  "sourceId": "bard",
+                  "valuesByLevel": {
+                    "1": 1,
+                    "8": 2,
+                    "14": 3,
+                    "20": 4
+                  }
+                },
+                "type": "morale"
               },
               {
                 "id": "inspire_courage_damage",
                 "target": "damage",
                 "value": 1,
-                "type": "competence"
+                "sameSourceStackKey": "inspire_courage_damage",
+                "valueFormula": {
+                  "kind": "level_matrix",
+                  "source": "class_level",
+                  "sourceId": "bard",
+                  "valuesByLevel": {
+                    "1": 1,
+                    "8": 2,
+                    "14": 3,
+                    "20": 4
+                  }
+                },
+                "type": "morale"
+              },
+              {
+                "id": "inspire_courage_saves",
+                "target": "saves",
+                "value": 1,
+                "sameSourceStackKey": "inspire_courage_saves",
+                "valueFormula": {
+                  "kind": "level_matrix",
+                  "source": "class_level",
+                  "sourceId": "bard",
+                  "valuesByLevel": {
+                    "1": 1,
+                    "8": 2,
+                    "14": 3,
+                    "20": 4
+                  }
+                },
+                "type": "morale",
+                "condition": {
+                  "effectTagsAny": [
+                    "charm",
+                    "fear"
+                  ]
+                }
               }
             ]
           }
@@ -117,26 +168,25 @@
         "id": "bardic_knowledge",
         "name": "Bardic Knowledge",
         "category": "ex",
-        "description": "Make a special bardic knowledge check with a bonus equal to bard level + INT modifier."
+        "description": "Make a special bardic knowledge check with a bonus equal to bard level + INT modifier.",
+        "grantedTags": [
+          "trait:bardic_knowledge"
+        ],
+        "scalingPoolContribution": {
+          "poolId": "bardic_knowledge_level",
+          "multiplier": 1,
+          "offset": 0,
+          "minClassLevel": 1
+        }
       },
       "inspire_courage_1": {
         "id": "inspire_courage_1",
         "name": "Inspire Courage +1",
         "category": "su",
-        "description": "Allies gain +1 morale bonus on saves vs charm/fear and +1 competence bonus on attack and weapon damage rolls.",
-        "modifiers": [
-          {
-            "id": "bard_inspire_courage_atk",
-            "target": "attack",
-            "value": 1,
-            "type": "competence"
-          },
-          {
-            "id": "bard_inspire_courage_dmg",
-            "target": "damage",
-            "value": 1,
-            "type": "competence"
-          }
+        "description": "Allies gain +1 morale bonus on saves vs charm/fear and +1 morale bonus on attack and weapon damage rolls while performing.",
+        "milestoneOfFeatureId": "bardic_music",
+        "grantedTags": [
+          "feature:inspire_courage"
         ]
       },
       "bardic_knack": {
@@ -177,19 +227,99 @@
         "id": "countersong",
         "name": "Countersong",
         "category": "su",
-        "description": "Use Perform check as the saving throw against sonic or language-dependent magical effects for allies."
+        "description": "Use Perform check as the saving throw against sonic or language-dependent magical effects for allies.",
+        "resourcePool": {
+          "poolId": "bard_countersong",
+          "maxBase": 0,
+          "fuelPoolTag": "pool:bardic_music",
+          "fuelPoolCost": 1,
+          "actionCost": "standard",
+          "minSkillRanks": {
+            "perform": 3
+          },
+          "poolAction": {
+            "kind": "aoe_ally_buff",
+            "rangeFt": 30,
+            "statusId": "countersong_active",
+            "durationRounds": 10,
+            "includeSelf": true,
+            "performanceTag": "bardic_music",
+            "saveReplacementSkillId": "perform",
+            "saveReplacementEffectTagsAny": [
+              "sonic",
+              "language_dependent"
+            ],
+            "effectTags": [
+              "bardic_music",
+              "sonic"
+            ],
+            "modifiers": []
+          }
+        }
       },
       "fascinate": {
         "id": "fascinate",
         "name": "Fascinate",
         "category": "su",
-        "description": "Use music or poetics to cause creatures to sit quietly and listen (-4 Spot/Listen)."
+        "description": "Use music or poetics to cause creatures to sit quietly and listen (-4 Spot/Listen).",
+        "resourcePool": {
+          "poolId": "bard_fascinate",
+          "maxBase": 0,
+          "fuelPoolTag": "pool:bardic_music",
+          "fuelPoolCost": 1,
+          "actionCost": "standard",
+          "minSkillRanks": {
+            "perform": 3
+          },
+          "poolAction": {
+            "kind": "opposed_social_attack",
+            "attackerSkillId": "perform",
+            "defenderResistanceMode": "level_plus_wis",
+            "rangeFt": 90,
+            "outcomeTiers": [
+              {
+                "minMargin": 0,
+                "statusId": "fascinated",
+                "escalateFear": false,
+                "durationRounds": 10,
+                "sightAnchored": true,
+                "afterSightLostRounds": 1
+              }
+            ]
+          }
+        }
       },
       "inspire_competence": {
         "id": "inspire_competence",
         "name": "Inspire Competence",
         "category": "su",
-        "description": "Grant an ally a +2 competence bonus on skill checks with a particular skill."
+        "description": "Grant an ally a +2 competence bonus on skill checks with a particular skill.",
+        "resourcePool": {
+          "poolId": "bard_inspire_competence",
+          "maxBase": 0,
+          "fuelPoolTag": "pool:bardic_music",
+          "fuelPoolCost": 1,
+          "actionCost": "standard",
+          "minSkillRanks": {
+            "perform": 6
+          },
+          "poolAction": {
+            "kind": "status_buff",
+            "statusId": "inspire_competence_active",
+            "durationRounds": 20,
+            "targetMode": "chosen_ally",
+            "rangeFt": 30,
+            "modifiers": [
+              {
+                "id": "inspire_competence_skills",
+                "target": "all_skills",
+                "value": 2,
+                "type": "competence",
+                "sameSourceStackKey": "inspire_competence_skills"
+              }
+            ]
+          }
+        }
       },
       "suggestion": {
         "id": "suggestion",
@@ -201,31 +331,134 @@
         "id": "inspire_courage_2",
         "name": "Inspire Courage +2",
         "category": "su",
-        "description": "Allies gain +2 morale bonus on saves vs. charm/fear and +2 morale bonus on attack and weapon damage rolls."
+        "description": "Allies gain +2 morale bonus on saves vs. charm/fear and +2 morale bonus on attack and weapon damage rolls while performing.",
+        "milestoneOfFeatureId": "bardic_music"
       },
       "inspire_greatness": {
         "id": "inspire_greatness",
         "name": "Inspire Greatness",
         "category": "su",
-        "description": "Grant allies +2 bonus Hit Dice (d10s), +2 competence bonus on attacks, and +1 competence bonus on Fortitude saves."
+        "description": "Grant allies +2 bonus Hit Dice (d10s), +2 competence bonus on attacks, and +1 competence bonus on Fortitude saves.",
+        "resourcePool": {
+          "poolId": "bard_inspire_greatness",
+          "maxBase": 0,
+          "fuelPoolTag": "pool:bardic_music",
+          "fuelPoolCost": 1,
+          "actionCost": "standard",
+          "minSkillRanks": {
+            "perform": 12
+          },
+          "poolAction": {
+            "kind": "aoe_ally_buff",
+            "rangeFt": 30,
+            "statusId": "inspire_greatness_active",
+            "durationRounds": 5,
+            "includeSelf": true,
+            "performanceTag": "bardic_music",
+            "isMindAffecting": true,
+            "maxTargetsFormula": {
+              "kind": "level_matrix",
+              "source": "class_level",
+              "sourceId": "bard",
+              "valuesByLevel": {
+                "9": 1,
+                "12": 2,
+                "15": 3,
+                "18": 4
+              }
+            },
+            "bonusHpDicePerTarget": "2d10",
+            "bonusHpConMultiplier": 2,
+            "effectTags": [
+              "bardic_music",
+              "compulsion",
+              "mind_affecting"
+            ],
+            "modifiers": [
+              {
+                "id": "inspire_greatness_atk",
+                "target": "attack",
+                "value": 2,
+                "type": "competence"
+              },
+              {
+                "id": "inspire_greatness_fort",
+                "target": "fort",
+                "value": 1,
+                "type": "competence"
+              }
+            ]
+          }
+        }
       },
       "song_of_freedom": {
         "id": "song_of_freedom",
         "name": "Song of Freedom",
         "category": "sp",
-        "description": "Use music to produce an effect equivalent to Break Enchantment on a target."
+        "description": "Use music to produce an effect equivalent to Break Enchantment on a target.",
+        "resourcePool": {
+          "poolId": "bard_song_of_freedom",
+          "maxBase": 0,
+          "fuelPoolTag": "pool:bardic_music",
+          "fuelPoolCost": 1,
+          "actionCost": "standard",
+          "minSkillRanks": {
+            "perform": 15
+          },
+          "poolAction": {
+            "kind": "cast_sla_spell",
+            "spellId": "break_enchantment",
+            "casterLevelSource": "class_level",
+            "classId": "bard",
+            "scalingAbility": "cha",
+            "targetMode": "chosen_ally",
+            "rangeFt": 30
+          }
+        }
       },
       "inspire_courage_3": {
         "id": "inspire_courage_3",
         "name": "Inspire Courage +3",
         "category": "su",
-        "description": "Allies gain +3 morale bonus on saves vs. charm/fear and +3 morale bonus on attack and weapon damage rolls."
+        "description": "Allies gain +3 morale bonus on saves vs. charm/fear and +3 morale bonus on attack and weapon damage rolls while performing.",
+        "milestoneOfFeatureId": "bardic_music"
       },
       "inspire_heroics": {
         "id": "inspire_heroics",
         "name": "Inspire Heroics",
         "category": "su",
-        "description": "Grant a creature +4 morale bonus on saving throws and +4 dodge bonus to AC."
+        "description": "Grant a creature +4 morale bonus on saving throws and +4 dodge bonus to AC.",
+        "resourcePool": {
+          "poolId": "bard_inspire_heroics",
+          "maxBase": 0,
+          "fuelPoolTag": "pool:bardic_music",
+          "fuelPoolCost": 1,
+          "actionCost": "standard",
+          "minSkillRanks": {
+            "perform": 18
+          },
+          "poolAction": {
+            "kind": "status_buff",
+            "statusId": "inspire_heroics_active",
+            "durationRounds": 5,
+            "targetMode": "self_or_chosen_ally",
+            "rangeFt": 30,
+            "modifiers": [
+              {
+                "id": "inspire_heroics_saves",
+                "target": "saves",
+                "value": 4,
+                "type": "morale"
+              },
+              {
+                "id": "inspire_heroics_ac",
+                "target": "ac",
+                "value": 4,
+                "type": "dodge"
+              }
+            ]
+          }
+        }
       },
       "mass_suggestion": {
         "id": "mass_suggestion",
@@ -237,7 +470,8 @@
         "id": "inspire_courage_4",
         "name": "Inspire Courage +4",
         "category": "su",
-        "description": "Allies gain +4 morale bonus on saves vs. charm/fear and +4 morale bonus on attack and weapon damage rolls."
+        "description": "Allies gain +4 morale bonus on saves vs. charm/fear and +4 morale bonus on attack and weapon damage rolls while performing.",
+        "milestoneOfFeatureId": "bardic_music"
       }
     },
     "acfSwaps": [

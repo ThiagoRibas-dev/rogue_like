@@ -32,6 +32,32 @@
       "usageMode": "passive",
       "grantedTags": [
         "trait:mighty_rage"
+      ],
+      "modifiers": [
+        {
+          "id": "feat_mighty_rage_str",
+          "target": "str",
+          "value": 8,
+          "type": "untyped",
+          "sameSourceStackKey": "rage_str",
+          "condition": { "selfTagsAll": ["status:rage_active"] }
+        },
+        {
+          "id": "feat_mighty_rage_con",
+          "target": "con",
+          "value": 8,
+          "type": "untyped",
+          "sameSourceStackKey": "rage_con",
+          "condition": { "selfTagsAll": ["status:rage_active"] }
+        },
+        {
+          "id": "feat_mighty_rage_will",
+          "target": "will",
+          "value": 4,
+          "type": "morale",
+          "sameSourceStackKey": "rage_will",
+          "condition": { "selfTagsAll": ["status:rage_active"] }
+        }
       ]
     }
   }

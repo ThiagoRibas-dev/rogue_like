@@ -1,6 +1,7 @@
 import { addComponent, getComponent, removeComponent } from '../../../core/ecs/ecs_core.ts';
 import { resolveEntityDisplayName } from '../../../core/ecs/ecs_display.ts';
 import { addMessage, MessageLogCategory } from '../../../systems/message.system.ts';
+import { applyStatusEffect } from '../../../systems/status-effect.system.ts';
 import { getEffectiveWorldClockConfig } from '../../../systems/world_clock.system.ts';
 import {
   ComponentType,
@@ -26,15 +27,16 @@ import {
 import { formatPoisonQualitiesLabel } from '../afflictions/affliction_qualities.ts';
 import { DND35E_MANEUVER_KEY } from '../constants/protocol_keys.constants.ts';
 import { evaluateLethalDamageInterception } from '../combat/lethal_interception.ts';
-import { summarizeConditionEffects } from '../combat/maneuvers_conditions.ts';
+import { applyConditionWithEscalation, summarizeConditionEffects } from '../combat/maneuvers_conditions.ts';
 import { evaluateActiveSpellAuraContributions } from '../magic/spell_aura_resolver.ts';
 import { POLARITY_COLORS } from '../magic/spell_duration.ts';
 import { revokeModifiersByPathPrefix } from '../modifiers/provenance.ts';
 import { syncDnD35eActorSpatialFootprint } from '../spatial/footprint_resolver.ts';
 import { getDnD35EntityData, setDnD35EntityData } from '../srd_registry.ts';
+import type { DnD35ConditionId } from '../types/dnd35e.types.ts';
 import { getDnD35SystemContent } from '../types/dnd35e_system.types.ts';
 import { evaluateDnD35eEntityDAG } from './dnd35e_dag_adapter.ts';
-import { syncDnD35eVitalityAfterHpChange } from './dnd35e_downed_state.ts';
+import { syncActorHpForEffectiveMaxHpDelta, syncDnD35eVitalityAfterHpChange } from './dnd35e_downed_state.ts';
 
 function resolveStatusPolarity(
   eff: ActiveStatusEffect,
@@ -83,11 +85,17 @@ export function onDnD35eStatusEffectExpired(
     .map((m) => m.usagePoolId)
     .filter((id): id is string => id !== undefined && id.length > 0);
   const hasModifierOrConditionPayload = Boolean(expiredEffect.sourcePath) || Boolean(expiredEffect.linkedConditionId);
+  const hasPostExpireFollowUp = Boolean(expiredEffect.onExpireConditionId);
   const fighterBefore = getComponent(state, entityId, ComponentType.Fighter) as FighterComponent | undefined;
   const alreadyDeadBefore = getComponent(state, entityId, ComponentType.Death) !== undefined;
   const needsNegativeHpCheck = fighterBefore !== undefined && !alreadyDeadBefore && fighterBefore.hp <= 0;
 
-  if (!hasModifierOrConditionPayload && grantedUsagePools.length === 0 && !needsNegativeHpCheck) {
+  if (
+    !hasModifierOrConditionPayload &&
+    !hasPostExpireFollowUp &&
+    grantedUsagePools.length === 0 &&
+    !needsNegativeHpCheck
+  ) {
     return state;
   }
 
@@ -117,6 +125,22 @@ export function onDnD35eStatusEffectExpired(
     let nextModifiers = dndData.statModifiers ?? [];
     let nextTempDr = dndData.temporaryDamageReductions ?? [];
     let changed = false;
+    const preEffectiveMaxHp = (() => {
+      if (alreadyDeadBefore || fighterBefore === undefined) return undefined;
+      const currentStatuses = getComponent(nextState, entityId, ComponentType.StatusEffects) as
+        StatusEffectsComponent | undefined;
+      const alreadyPresent =
+        currentStatuses?.activeEffects.some(
+          (e) => e.effectId === expiredEffect.effectId && e.sourcePath === expiredEffect.sourcePath
+        ) ?? false;
+      const preExpiryState = alreadyPresent
+        ? nextState
+        : addComponent(nextState, entityId, {
+            type: ComponentType.StatusEffects,
+            activeEffects: [...(currentStatuses?.activeEffects ?? []), expiredEffect]
+          });
+      return evaluateDnD35eEntityDAG(preExpiryState, entityId)?.dagResult.maxHp;
+    })();
 
     if (expiredEffect.sourcePath) {
       const cleaned = revokeModifiersByPathPrefix(nextModifiers, expiredEffect.sourcePath);
@@ -156,6 +180,9 @@ export function onDnD35eStatusEffectExpired(
       });
       nextState = syncDnD35eActorSpatialFootprint(nextState, entityId);
     }
+    if (preEffectiveMaxHp !== undefined) {
+      nextState = syncActorHpForEffectiveMaxHpDelta(nextState, entityId, preEffectiveMaxHp);
+    }
   }
 
   const fighter = getComponent(nextState, entityId, ComponentType.Fighter) as FighterComponent | undefined;
@@ -183,6 +210,42 @@ export function onDnD35eStatusEffectExpired(
       } else {
         nextState = syncDnD35eVitalityAfterHpChange(nextState, entityId);
       }
+    }
+  }
+
+  const deadAfterExpiry = getComponent(nextState, entityId, ComponentType.Death) !== undefined;
+  if (!deadAfterExpiry && expiredEffect.onExpireConditionId) {
+    const condId = expiredEffect.onExpireConditionId as DnD35ConditionId;
+    const postDag = evaluateDnD35eEntityDAG(nextState, entityId);
+    const suppressedByTag =
+      expiredEffect.onExpireSuppressedByTags?.some((tag) => postDag?.selfTags.includes(tag) === true) ?? false;
+    if (!suppressedByTag) {
+      const sysContent = getDnD35SystemContent(nextState.campaign);
+      const latestDnd = getDnD35EntityData(nextState, entityId);
+      const nextConditions = applyConditionWithEscalation(
+        latestDnd.conditions ?? [],
+        condId,
+        sysContent?.conditionEffects
+      );
+      nextState = setDnD35EntityData(nextState, entityId, {
+        ...latestDnd,
+        conditions: nextConditions
+      });
+      const condDef = sysContent?.conditionEffects?.[condId];
+      nextState = applyStatusEffect(
+        nextState,
+        entityId,
+        condId,
+        expiredEffect.onExpireDurationRounds ?? 10,
+        entityId,
+        undefined,
+        {
+          displayName: condDef?.name ?? condId.charAt(0).toUpperCase() + condId.slice(1),
+          linkedConditionId: condId,
+          polarity: 'debuff',
+          replaceExisting: true
+        }
+      );
     }
   }
 

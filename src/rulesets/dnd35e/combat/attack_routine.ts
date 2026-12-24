@@ -445,14 +445,23 @@ export function resolveActorAttackRoutine(params: {
       const extraWeaponBypassTags = (params.selfTags ?? [])
         .filter((t) => t.startsWith(DND35E_TAG_PREFIX.WeaponBypassPrefix))
         .map((t) => t.slice(DND35E_TAG_PREFIX.WeaponBypassPrefix.length));
+      const extraUnarmedBypassTags = !wpn.isArmed
+        ? (params.selfTags ?? [])
+            .filter((t) => t.startsWith(DND35E_TAG_PREFIX.UnarmedBypassPrefix))
+            .map((t) => t.slice(DND35E_TAG_PREFIX.UnarmedBypassPrefix.length))
+        : [];
       const drReduceTag = strikeDrPenetration > 0 ? [`dr_reduce:${strikeDrPenetration}`] : [];
       const strikeBypassTags =
-        hasMagicWeaponTag || extraWeaponBypassTags.length > 0 || drReduceTag.length > 0
+        hasMagicWeaponTag ||
+        extraWeaponBypassTags.length > 0 ||
+        extraUnarmedBypassTags.length > 0 ||
+        drReduceTag.length > 0
           ? Array.from(
               new Set([
                 ...wpn.bypassTags,
                 ...(hasMagicWeaponTag ? [DR_BYPASS_KEY.Magic] : []),
                 ...extraWeaponBypassTags,
+                ...extraUnarmedBypassTags,
                 ...drReduceTag
               ])
             )

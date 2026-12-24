@@ -721,7 +721,9 @@ export const ResourcePoolSpecSchema = z.object({
   label: z.string().min(1).optional(),
   max: z.number().int().nonnegative(),
   current: z.number().int().nonnegative().optional(),
-  refreshCycle: z.enum(['round', 'encounter', 'short_rest', 'rest_8h', 'daily', 'on_level_up']).default('rest_8h'),
+  refreshCycle: z
+    .enum(['round', 'encounter', 'short_rest', 'rest_8h', 'daily', 'weekly', 'on_level_up'])
+    .default('rest_8h'),
   resetOnRest: z.boolean().default(true),
   scope: z.enum(['actor', 'item']).optional(),
   poolTags: z.array(z.string().min(1)).optional()

@@ -118,13 +118,32 @@ function isTileOpaqueWall(state: Readonly<GameState>, x: number, y: number): boo
   return getTileDefAt(state, x, y)?.transparent === false;
 }
 
+function hasNaturalTerrainTag(selfTags: ReadonlyArray<string>): boolean {
+  return (
+    selfTags.includes('env:outdoors') ||
+    selfTags.includes('env:underground') ||
+    selfTags.includes('env:natural_terrain')
+  );
+}
+
+function hasNaturalCamouflageInTerrain(selfTags: ReadonlyArray<string>): boolean {
+  return selfTags.includes(DND35E_TRAIT_TAG.CamouflageNatural) && hasNaturalTerrainTag(selfTags);
+}
+
+function hasHideInPlainSight(selfTags: ReadonlyArray<string>): boolean {
+  if (selfTags.includes(DND35E_TRAIT_TAG.HideInPlainSight)) {
+    return true;
+  }
+  return selfTags.includes(DND35E_TRAIT_TAG.HideInPlainSightNatural) && hasNaturalTerrainTag(selfTags);
+}
+
 function hasDirectHostileObserverWithoutConcealment(
   state: GameState,
   actorId: EntityId,
   actorPos: PositionComponent,
   selfTags: ReadonlyArray<string>
 ): boolean {
-  if (selfTags.includes(DND35E_TRAIT_TAG.HideInPlainSight)) {
+  if (hasHideInPlainSight(selfTags)) {
     return false;
   }
   const lightReading = resolveTileLightReading(state, actorPos.x, actorPos.y);
@@ -364,7 +383,7 @@ export function evaluateStealthDetection(
 
   const actorDag = evaluateDnD35eEntityDAG(state, stealthActorId);
   const actorSelfTags = actorDag?.selfTags ?? [];
-  const hasHideInPlainSight = actorSelfTags.includes(DND35E_TRAIT_TAG.HideInPlainSight);
+  const actorHasHideInPlainSight = hasHideInPlainSight(actorSelfTags);
   const actorModes = getEntityMovementModes(state, stealthActorId);
   const actorGrounded = (actorModes?.fly ?? 0) <= 0;
   const lightReading = resolveTileLightReading(state, actorPos.x, actorPos.y);
@@ -465,7 +484,8 @@ export function evaluateStealthDetection(
       );
 
       const hasHideEnablingCondition =
-        hasHideInPlainSight ||
+        actorHasHideInPlainSight ||
+        hasNaturalCamouflageInTerrain(actorSelfTags) ||
         cover.coverState === 'standard' ||
         cover.coverState === 'total' ||
         concealment.missChancePercent > 0;

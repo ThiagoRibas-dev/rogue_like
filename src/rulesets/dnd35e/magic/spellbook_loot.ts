@@ -433,7 +433,16 @@ export function transcribeSpellFromBook(
     1;
   const dc = SPELLCRAFT_TRANSCRIBE_BASE_DC + Math.max(0, spellLevel);
 
-  const dag = evaluateDnD35eEntityDAG(state, actorId);
+  const spellcraftEffectTags: string[] = ['skill:spellcraft'];
+  if (
+    spellDef?.school !== undefined &&
+    dndData.arcaneSchool !== undefined &&
+    dndData.arcaneSchool !== 'universal' &&
+    dndData.arcaneSchool === spellDef.school
+  ) {
+    spellcraftEffectTags.push('learn_specialist_spell', `school:${spellDef.school}`);
+  }
+  const dag = evaluateDnD35eEntityDAG(state, actorId, { effectTags: spellcraftEffectTags });
   const spellcraftMod =
     dag?.resolvedSkills['spellcraft']?.totalModifier ??
     (dndData.skillRanks?.['spellcraft'] ?? 0) + Math.floor(((dndData.abilityScores?.int?.base ?? 10) - 10) / 2);

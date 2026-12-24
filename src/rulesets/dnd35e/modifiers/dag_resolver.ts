@@ -381,12 +381,17 @@ export function evaluateDnD35ActorStatDAG(input: DnD35ActorStatDAGInput): DnD35R
   const damageMods = modsByStat['damage'] ?? [];
   const damageBonus = strMod + resolveTypedModifiers(damageMods, stageContext);
 
+  const conIsNull = input.rawAbilities.con.base === null;
   const maxHpMods = modsByStat['max_hp'] ?? [];
   const maxHpBonus = resolveTypedModifiers(maxHpMods, stageContext);
-  const baseHp = input.baseMaxHp !== undefined && input.baseMaxHp > 0 ? input.baseMaxHp : chassis.maxHp;
-  const maxHp = baseHp + maxHpBonus;
-
-  const conIsNull = input.rawAbilities.con.base === null;
+  const usesProvidedBaseMaxHp = input.baseMaxHp !== undefined && input.baseMaxHp > 0;
+  const baseHp = usesProvidedBaseMaxHp ? input.baseMaxHp : chassis.maxHp;
+  let conHpDelta = 0;
+  if (usesProvidedBaseMaxHp && !conIsNull && chassis.totalHD > 0) {
+    const rawConMod = computeAbilityModifier(computeEffectiveAbilityScore(input.rawAbilities.con, 0));
+    conHpDelta = (conMod - rawConMod) * chassis.totalHD;
+  }
+  const maxHp = Math.max(1, baseHp + conHpDelta + maxHpBonus);
   const deathThresholdMods = [
     ...(modsByStat['death_hp_threshold'] ?? []),
     ...(modsByStat['negative_hp_threshold'] ?? [])

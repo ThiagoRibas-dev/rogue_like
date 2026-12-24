@@ -44,13 +44,6 @@ const WHIRLING_FRENZY_STR_MIGHTY = 8;
 const WHIRLING_FRENZY_DODGE_BASE = 2;
 const WHIRLING_FRENZY_DODGE_GREATER = 3;
 const WHIRLING_FRENZY_DODGE_MIGHTY = 4;
-const RAGE_STAT_BASE = 4;
-const RAGE_STAT_GREATER = 6;
-const RAGE_STAT_MIGHTY = 8;
-const RAGE_WILL_BASE = 2;
-const RAGE_WILL_GREATER = 3;
-const RAGE_WILL_MIGHTY = 4;
-const RAGE_AC_PENALTY = -2;
 
 /** Resolved Smite & Charging Smite attack/damage context for a single strike. */
 export interface SmiteStrikeContext {
@@ -495,48 +488,6 @@ export function collectRageAndFrenzyModifiers(
       }
     );
     return mods;
-  }
-
-  if (selfTags.includes(DND35E_STATUS_TAG.RageActive)) {
-    const isMighty = selfTags.includes(DND35E_TRAIT_TAG.MightyRage);
-    const isGreater = !isMighty && selfTags.includes(DND35E_TRAIT_TAG.GreaterRage);
-    const statVal = isMighty ? RAGE_STAT_MIGHTY : isGreater ? RAGE_STAT_GREATER : RAGE_STAT_BASE;
-    const willVal = isMighty ? RAGE_WILL_MIGHTY : isGreater ? RAGE_WILL_GREATER : RAGE_WILL_BASE;
-
-    mods.push(
-      {
-        targetStat: 'str',
-        value: statVal,
-        bonusType: 'untyped',
-        sourceId: 'rage_str',
-        sourcePath: `${DND35E_STATUS_TAG.RageActive}/str`,
-        origin: 'ex'
-      },
-      {
-        targetStat: 'con',
-        value: statVal,
-        bonusType: 'untyped',
-        sourceId: 'rage_con',
-        sourcePath: `${DND35E_STATUS_TAG.RageActive}/con`,
-        origin: 'ex'
-      },
-      {
-        targetStat: 'will',
-        value: willVal,
-        bonusType: 'morale',
-        sourceId: 'rage_will',
-        sourcePath: `${DND35E_STATUS_TAG.RageActive}/will`,
-        origin: 'ex'
-      },
-      {
-        targetStat: 'ac',
-        value: RAGE_AC_PENALTY,
-        bonusType: 'untyped',
-        sourceId: 'rage_ac',
-        sourcePath: `${DND35E_STATUS_TAG.RageActive}/ac`,
-        origin: 'ex'
-      }
-    );
   }
 
   return mods;

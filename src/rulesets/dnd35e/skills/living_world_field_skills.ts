@@ -7,8 +7,11 @@ import {
 } from '../../../constants/world_clock.constants.ts';
 import { getComponent } from '../../../core/ecs/ecs_core.ts';
 import { executeDowntimeActivity } from '../../../systems/downtime_activity.system.ts';
+import { addMessage, MessageLogCategory } from '../../../systems/message.system.ts';
 import { ComponentType } from '../../../types/components.types.ts';
 import type { EntityId, GameState } from '../../../types/game-state.types.ts';
+import { evaluateDnD35eEntityDAG } from '../cartridge/dnd35e_dag_adapter.ts';
+import { DND35E_TRAIT_TAG } from '../constants/protocol_keys.constants.ts';
 import { DND35E_CP_PER_GP } from '../currency.ts';
 import { dndFloor } from '../math/multipliers.ts';
 import type { LivingWorldSkillResult } from './living_world_intel_skills.ts';
@@ -135,10 +138,16 @@ export function resolveSleightOfHandCheck(
   };
 }
 
+const SURVIVAL_TRACK_NORMAL_SPEED_DC_PENALTY = 5;
+const SURVIVAL_TRACK_DOUBLE_SPEED_DC_PENALTY = 20;
+const SURVIVAL_TRACK_SWIFT_DOUBLE_SPEED_DC_PENALTY = 15;
+
 /**
  * Resolves D&D 3.5e **Survival** foraging or tracking (PHB p. 83):
  * foraging DC 10 (+5 inhospitable, +10 barren) provides food & water for `1 + floor(margin / 2)` creatures
  * and restores satiation via `executeDowntimeActivity`.
+ * Tracking enforces `trait:trackless_step` (leaves no trail in natural surroundings) and
+ * `trait:swift_tracker` / `tracking_fast_movement` pace penalties (normal speed `-5 -> 0`, double speed `-20 -> -10`).
  */
 export function resolveSurvivalForageOrTrack(
   state: GameState,
@@ -147,22 +156,60 @@ export function resolveSurvivalForageOrTrack(
     readonly mode?: 'forage' | 'track' | undefined;
     readonly environment?: SurvivalEnvironmentTier | undefined;
     readonly trackDc?: number | undefined;
+    readonly trackingPace?: 'half' | 'normal' | 'double' | undefined;
+    readonly targetEntityId?: EntityId | undefined;
+    readonly isNaturalSurroundings?: boolean | undefined;
     readonly forcedD20?: number | undefined;
   } = {}
-): LivingWorldSkillResult & { readonly creaturesSustained: number } {
+): LivingWorldSkillResult & { readonly creaturesSustained: number; readonly blockedByTracklessStep?: boolean } {
   const mode = options.mode ?? 'forage';
   const env = options.environment ?? 'normal';
-  const dc =
+  const baseDc =
     mode === 'track'
       ? (options.trackDc ?? SURVIVAL_TRACK_BASE_DC)
       : SURVIVAL_FORAGE_BASE_DC + SURVIVAL_FORAGE_MODIFIER_BY_ENV[env];
+
+  if (mode === 'track' && options.targetEntityId !== undefined && options.isNaturalSurroundings !== false) {
+    const targetDag = evaluateDnD35eEntityDAG(state, options.targetEntityId);
+    if (targetDag?.selfTags.includes(DND35E_TRAIT_TAG.TracklessStep)) {
+      return {
+        state: addMessage(
+          state,
+          '[Survival] Target leaves no trail in natural surroundings (Trackless Step).',
+          MessageLogCategory.System
+        ),
+        success: false,
+        checkTotal: 0,
+        dc: baseDc,
+        turnsElapsed: 1,
+        creaturesSustained: 0,
+        blockedByTracklessStep: true
+      };
+    }
+  }
+
+  let dc = baseDc;
+  const effectTags: string[] = ['skill:survival'];
+  if (mode === 'track') {
+    const pace = options.trackingPace ?? 'half';
+    if (pace === 'normal') {
+      dc += SURVIVAL_TRACK_NORMAL_SPEED_DC_PENALTY;
+      effectTags.push('tracking_fast_movement');
+    } else if (pace === 'double') {
+      const trackerDag = evaluateDnD35eEntityDAG(state, actorId);
+      const hasSwiftTracker = trackerDag?.selfTags.includes(DND35E_TRAIT_TAG.SwiftTracker) === true;
+      dc += hasSwiftTracker ? SURVIVAL_TRACK_SWIFT_DOUBLE_SPEED_DC_PENALTY : SURVIVAL_TRACK_DOUBLE_SPEED_DC_PENALTY;
+      effectTags.push('tracking_fast_movement');
+    }
+  }
+
   const res = resolveActorSkillCheckWithReactions(
     state,
     actorId,
     'survival',
     dc,
     'roll',
-    ['skill:survival'],
+    effectTags,
     options.forcedD20
   );
   const margin = Math.max(0, res.check.totalRoll - dc);

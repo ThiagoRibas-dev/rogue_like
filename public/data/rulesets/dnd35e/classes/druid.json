@@ -74,6 +74,20 @@
         "grantedLanguages": [
           "druidic"
         ],
+        "modifiers": [
+          {
+            "id": "nature_sense_knowledge_nature",
+            "target": "skill:knowledge_nature",
+            "value": 2,
+            "type": "untyped"
+          },
+          {
+            "id": "nature_sense_survival",
+            "target": "skill:survival",
+            "value": 2,
+            "type": "untyped"
+          }
+        ],
         "invariantProfile": {
           "trackId": "druid_oath",
           "atoneable": true,
@@ -119,19 +133,42 @@
         "id": "woodland_stride",
         "name": "Woodland Stride",
         "category": "ex",
-        "description": "Move through natural thorns, briars, and overgrown areas at normal speed without taking damage."
+        "description": "Move through natural thorns, briars, and overgrown areas at normal speed without taking damage.",
+        "ruleOverrides": [
+          {
+            "id": "druid_woodland_stride",
+            "ruleKey": "ignore_difficult_terrain:natural_undergrowth",
+            "value": true
+          }
+        ]
       },
       "trackless_step": {
         "id": "trackless_step",
         "name": "Trackless Step",
         "category": "ex",
-        "description": "Leaves no trail in natural surroundings and cannot be tracked."
+        "description": "Leaves no trail in natural surroundings and cannot be tracked.",
+        "grantedTags": [
+          "trait:trackless_step"
+        ]
       },
       "resist_natures_lure": {
         "id": "resist_natures_lure",
         "name": "Resist Nature's Lure",
         "category": "ex",
-        "description": "+4 bonus on saving throws against the spell-like abilities of fey."
+        "description": "+4 bonus on saving throws against the spell-like abilities of fey.",
+        "modifiers": [
+          {
+            "id": "resist_natures_lure_saves",
+            "target": "saves",
+            "value": 4,
+            "type": "untyped",
+            "condition": {
+              "effectTagsAny": [
+                "fey"
+              ]
+            }
+          }
+        ]
       },
       "wild_shape_1": {
         "id": "wild_shape_1",
@@ -253,9 +290,9 @@
         "id": "venom_immunity",
         "name": "Venom Immunity",
         "category": "ex",
-        "description": "Immunity to all organic poisons.",
+        "description": "Immunity to all poisons.",
         "grantedTags": [
-          "immunity:poison"
+          "immune:poison"
         ]
       },
       "spontaneous_summon_natures_ally": {
@@ -310,15 +347,26 @@
             "statusId": "rage_active",
             "durationRounds": 3,
             "abilityDurationStat": "con",
+            "includeGrantedAbilityModInDuration": true,
             "minDurationRounds": 1,
             "targetMode": "self",
+            "preventReactivateIfActive": true,
+            "blockedBySelfTagsAny": [
+              "condition:fatigued",
+              "condition:exhausted"
+            ],
+            "onExpireConditionId": "fatigued",
+            "onExpireDurationRounds": 10,
+            "onExpireSuppressedByTags": [
+              "trait:tireless_rage"
+            ],
             "grantedTags": [
               "status:raging"
             ],
             "modifiers": [
-              { "id": "rage_str", "target": "str", "value": 4, "type": "morale" },
-              { "id": "rage_con", "target": "con", "value": 4, "type": "morale" },
-              { "id": "rage_will", "target": "will", "value": 2, "type": "morale" },
+              { "id": "rage_str", "target": "str", "value": 4, "type": "untyped", "sameSourceStackKey": "rage_str" },
+              { "id": "rage_con", "target": "con", "value": 4, "type": "untyped", "sameSourceStackKey": "rage_con" },
+              { "id": "rage_will", "target": "will", "value": 2, "type": "morale", "sameSourceStackKey": "rage_will" },
               { "id": "rage_ac", "target": "ac", "value": -2, "type": "untyped" }
             ]
           }
@@ -541,7 +589,20 @@
         "id": "a_thousand_faces",
         "name": "A Thousand Faces",
         "category": "su",
-        "description": "Change appearance at will, as if using Alter Self."
+        "description": "Change appearance at will, as if using Alter Self.",
+        "resourcePool": {
+          "poolId": "a_thousand_faces",
+          "maxBase": 1,
+          "unlimitedUses": true,
+          "actionCost": "standard",
+          "poolAction": {
+            "kind": "cast_sla_spell",
+            "spellId": "alter_self",
+            "casterLevelSource": "class_level",
+            "classId": "druid",
+            "scalingAbility": "wis"
+          }
+        }
       },
       "timeless_body": {
         "id": "timeless_body",
@@ -571,19 +632,55 @@
         "id": "wild_shape_elemental_1",
         "name": "Wild Shape (Elemental 1/day)",
         "category": "su",
-        "description": "Use Wild Shape to take the form of a Small, Medium, or Large elemental once per day."
+        "description": "Use Wild Shape to take the form of a Small, Medium, or Large elemental once per day.",
+        "resourcePool": {
+          "poolId": "wild_shape_elemental",
+          "maxBase": 1,
+          "refreshCycle": "rest_8h",
+          "actionCost": "standard",
+          "poolTags": [
+            "pool:wild_shape"
+          ],
+          "poolAction": {
+            "kind": "wild_shape",
+            "levelSourceId": "wild_shape_level",
+            "formDurationHoursPerLevel": 1,
+            "healPerRestoredHd": 1,
+            "allowedCreatureTypes": [
+              "elemental"
+            ]
+          }
+        }
       },
       "wild_shape_elemental_2": {
         "id": "wild_shape_elemental_2",
         "name": "Wild Shape (Elemental 2/day)",
         "category": "su",
-        "description": "Use Wild Shape to assume elemental form twice per day."
+        "description": "Use Wild Shape to assume elemental form twice per day.",
+        "resourcePool": {
+          "poolId": "wild_shape_elemental",
+          "maxBase": 1,
+          "refreshCycle": "rest_8h",
+          "actionCost": "standard",
+          "poolTags": [
+            "pool:wild_shape"
+          ]
+        }
       },
       "wild_shape_elemental_3_huge": {
         "id": "wild_shape_elemental_3_huge",
         "name": "Wild Shape (Huge Elemental 3/day)",
         "category": "su",
-        "description": "Assume up to Huge elemental form three times per day."
+        "description": "Assume up to Huge elemental form three times per day.",
+        "resourcePool": {
+          "poolId": "wild_shape_elemental",
+          "maxBase": 1,
+          "refreshCycle": "rest_8h",
+          "actionCost": "standard",
+          "poolTags": [
+            "pool:wild_shape"
+          ]
+        }
       }
     },
     "acfSwaps": [

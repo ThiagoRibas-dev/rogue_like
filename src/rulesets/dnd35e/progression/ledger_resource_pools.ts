@@ -825,9 +825,13 @@ export function buildActorResourcePoolsComponent(
       const levelContrib = rp.perClassLevel !== undefined ? Math.floor(rp.perClassLevel * track.levels) : 0;
       const abilContrib = rp.abilityModStat !== undefined ? Math.max(0, getAbilityMod(rp.abilityModStat)) : 0;
       const max =
-        explicitMatrixVal !== undefined
-          ? Math.max(0, explicitMatrixVal + abilContrib)
-          : Math.max(0, rp.maxBase + levelContrib + abilContrib);
+        rp.multiplyClassLevelByAbilityMod === true
+          ? explicitMatrixVal !== undefined
+            ? Math.max(0, explicitMatrixVal * abilContrib)
+            : Math.max(0, rp.maxBase + levelContrib * abilContrib)
+          : explicitMatrixVal !== undefined
+            ? Math.max(0, explicitMatrixVal + abilContrib)
+            : Math.max(0, rp.maxBase + levelContrib + abilContrib);
       const fuel = resolvePoolFuelSpec(rp);
       if (max <= 0 && !fuel.unlimitedUses && fuel.fuelPoolTag === undefined) continue;
 
@@ -863,9 +867,13 @@ export function buildActorResourcePoolsComponent(
     const levelContrib = rp.perClassLevel !== undefined ? Math.floor(rp.perClassLevel * effectiveDomainLevel) : 0;
     const abilContrib = rp.abilityModStat !== undefined ? Math.max(0, getAbilityMod(rp.abilityModStat)) : 0;
     const max =
-      explicitMatrixVal !== undefined
-        ? Math.max(0, explicitMatrixVal + abilContrib)
-        : Math.max(0, rp.maxBase + levelContrib + abilContrib);
+      rp.multiplyClassLevelByAbilityMod === true
+        ? explicitMatrixVal !== undefined
+          ? Math.max(0, explicitMatrixVal * abilContrib)
+          : Math.max(0, rp.maxBase + levelContrib * abilContrib)
+        : explicitMatrixVal !== undefined
+          ? Math.max(0, explicitMatrixVal + abilContrib)
+          : Math.max(0, rp.maxBase + levelContrib + abilContrib);
     const fuel = resolvePoolFuelSpec(rp);
     if (max <= 0 && !fuel.unlimitedUses && fuel.fuelPoolTag === undefined) continue;
 
@@ -1158,11 +1166,11 @@ export function buildActorResourcePoolsComponent(
 
   for (const [poolId, entry] of Object.entries(pools)) {
     const tags = poolMeta[poolId]?.poolTags;
-    const preservedDay =
-      entry.refreshCycle === 'daily'
-        ? (entry.lastRefreshedDay ?? previousPoolComp?.pools[poolId]?.lastRefreshedDay ?? currentDay)
-        : entry.lastRefreshedDay;
-    if ((tags && tags.size > 0) || (entry.refreshCycle === 'daily' && preservedDay !== entry.lastRefreshedDay)) {
+    const isDayTracked = entry.refreshCycle === 'daily' || entry.refreshCycle === 'weekly';
+    const preservedDay = isDayTracked
+      ? (entry.lastRefreshedDay ?? previousPoolComp?.pools[poolId]?.lastRefreshedDay ?? currentDay)
+      : entry.lastRefreshedDay;
+    if ((tags && tags.size > 0) || (isDayTracked && preservedDay !== entry.lastRefreshedDay)) {
       pools[poolId] = {
         ...entry,
         ...(tags && tags.size > 0 ? { poolTags: [...tags] } : {}),

@@ -103,6 +103,7 @@ import {
   collectActiveClassAndDomainRuleOverrides,
   collectActiveFeatRuleOverrides
 } from '../level_ledger.ts';
+import { isActivationConditionMet } from '../effect_bundle.ts';
 import { DND35E_BASE_AC, evaluateDnD35ActorStatDAG } from '../modifiers.ts';
 import { resolveDynamicModifierValues } from '../modifiers/dynamic_formulas.ts';
 import { resolveTypedModifiers } from '../modifiers/stacking_engine.ts';
@@ -712,6 +713,14 @@ function evaluateDnD35eEntityDAGInternal(
     for (const disc of collectWeaponDisciplineTags(wpnDef, wpn.baseWeaponId, wpn.weaponItemId)) {
       preItemTags.push(`${DND35E_MARTIAL_STANCE_TAG.WieldingDisciplinePrefix}${disc}`);
     }
+  }
+  const isMonkWeaponOrUnarmed = (wpn: typeof resolvedWeapons.primaryWeapon): boolean =>
+    !wpn.isArmed || (wpn.maneuverTags?.includes('monk') ?? false);
+  if (
+    isMonkWeaponOrUnarmed(resolvedWeapons.primaryWeapon) &&
+    resolvedWeapons.offHandWeapons.every((offWpn) => offWpn.maneuverTags?.includes('monk') === true)
+  ) {
+    preItemTags.push(DND35E_WIELDING_TAG.WieldingMonkWeapon);
   }
   const activeStanceId = doctrine?.activeStanceGroups?.[DND35E_MANEUVER_KEY.StanceGroupMartial];
   const activeStanceDef = activeStanceId ? sysContent?.maneuvers?.[activeStanceId] : undefined;
@@ -1433,12 +1442,52 @@ function evaluateDnD35eEntityDAGInternal(
     tacticalOptions: activeTacticalOptions
   });
 
+  const classFeatureDrEntries: Array<{
+    readonly sourcePath: string;
+    readonly amount: number;
+    readonly bypassTags: ReadonlyArray<string>;
+    readonly requireAllTags?: boolean | undefined;
+  }> = [];
+  let classCreatureTypeOverride: string | undefined;
+  const classGrantedSubtypes: string[] = [];
+  if (sysContent?.classes) {
+    for (const featId of dndData.activeClassFeatures ?? []) {
+      if (suppressedIds.includes(featId)) continue;
+      for (const track of dndData.tracks) {
+        const detail = sysContent.classes[track.trackId]?.featureDetails?.[featId];
+        if (!detail) continue;
+        if (!isActivationConditionMet(detail.activationCondition, mergedSelfTags)) continue;
+        const drSuppressedByAmf = inAntimagicField && (detail.category === 'su' || detail.category === 'sp');
+        if (!drSuppressedByAmf && detail.damageReduction && detail.damageReduction.amount > 0) {
+          classFeatureDrEntries.push({
+            sourcePath: `class:${track.trackId}/${featId}/dr`,
+            amount: detail.damageReduction.amount,
+            bypassTags: detail.damageReduction.bypassTags,
+            ...(detail.damageReduction.requireAllTags !== undefined
+              ? { requireAllTags: detail.damageReduction.requireAllTags }
+              : {})
+          });
+        }
+        if (detail.creatureTypeOverride) {
+          classCreatureTypeOverride = detail.creatureTypeOverride;
+        }
+        for (const sub of detail.grantedSubtypes ?? []) {
+          if (!classGrantedSubtypes.includes(sub)) {
+            classGrantedSubtypes.push(sub);
+          }
+        }
+      }
+    }
+  }
+  const effectiveCreatureType = classCreatureTypeOverride ?? dndData.creatureType;
+  const mergedSubtypes = Array.from(new Set([...(dndData.subtypes ?? []), ...classGrantedSubtypes]));
+
   const effectiveItemImmunities = inAntimagicField ? itemContrib.mundaneImmunities : itemContrib.immunities;
   const effectiveIncarnumImmunities = inAntimagicField ? [] : incarnumContrib.immunities;
   const effectiveStatusSpellImmunities = inAntimagicField ? [] : statusSpellImmunities;
   const creatureTypeAndSubtypeImmunities: string[] = [];
   if (sysContent) {
-    const ctDef = dndData.creatureType ? sysContent.creatureTypes?.[dndData.creatureType] : undefined;
+    const ctDef = effectiveCreatureType ? sysContent.creatureTypes?.[effectiveCreatureType] : undefined;
     if (ctDef) {
       creatureTypeAndSubtypeImmunities.push(...(ctDef.immunities ?? []));
       for (const tb of ctDef.traitBundles ?? []) {
@@ -1447,7 +1496,7 @@ function evaluateDnD35eEntityDAGInternal(
         }
       }
     }
-    for (const subId of dndData.subtypes ?? []) {
+    for (const subId of mergedSubtypes) {
       const subDef = sysContent.subtypes?.[subId];
       if (!subDef || suppressedIds.includes(subId)) continue;
       creatureTypeAndSubtypeImmunities.push(...(subDef.immunities ?? []));
@@ -1504,16 +1553,29 @@ function evaluateDnD35eEntityDAGInternal(
     effectiveIncarnumImmunities.length > 0 ||
     effectiveStatusSpellImmunities.length > 0 ||
     creatureTypeAndSubtypeImmunities.some((imm) => !existingImmunities.includes(imm));
-  const hasExtraItemDr = itemContrib.temporaryDamageReductions.length > 0;
-  const mergedTempDr = hasExtraItemDr
-    ? [...(dndData.temporaryDamageReductions ?? []), ...itemContrib.temporaryDamageReductions]
+  const hasExtraDrEntries = itemContrib.temporaryDamageReductions.length > 0 || classFeatureDrEntries.length > 0;
+  const mergedTempDr = hasExtraDrEntries
+    ? [...(dndData.temporaryDamageReductions ?? []), ...itemContrib.temporaryDamageReductions, ...classFeatureDrEntries]
     : undefined;
+  const hasCreatureTypeChange =
+    classCreatureTypeOverride !== undefined && classCreatureTypeOverride !== dndData.creatureType;
+  const hasSubtypeAdditions = mergedSubtypes.length > (dndData.subtypes?.length ?? 0);
   const effectiveItemSr = Math.max(dndData.spellResistance ?? 0, itemContrib.spellResistance);
   const hasExtraItemSr = itemContrib.spellResistance > (dndData.spellResistance ?? 0);
   const mergedDndData: DnD35EntityData =
-    hasExtraImmunities || hasExtraEnergyRes || hasExtraLanguages || hasExtraItemDr || hasExtraItemSr
+    hasExtraImmunities ||
+    hasExtraEnergyRes ||
+    hasExtraLanguages ||
+    hasExtraDrEntries ||
+    hasExtraItemSr ||
+    hasCreatureTypeChange ||
+    hasSubtypeAdditions
       ? {
           ...dndData,
+          ...(hasCreatureTypeChange && effectiveCreatureType !== undefined
+            ? { creatureType: effectiveCreatureType }
+            : {}),
+          ...(hasSubtypeAdditions ? { subtypes: mergedSubtypes } : {}),
           ...(hasExtraImmunities ? { immunities: mergedImmunities } : {}),
           ...(hasExtraEnergyRes ? { energyResistance: mergedEnergyResistance } : {}),
           ...(hasExtraLanguages ? { languages: mergedLanguages } : {}),
