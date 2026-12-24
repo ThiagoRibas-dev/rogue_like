@@ -129,31 +129,36 @@
         "id": "steely_resolve_10",
         "name": "Steely Resolve 10",
         "category": "ex",
-        "description": "Delayed damage pool capacity increases to 10."
+        "description": "Delayed damage pool capacity increases to 10.",
+        "milestoneOfFeatureId": "steely_resolve"
       },
       "steely_resolve_15": {
         "id": "steely_resolve_15",
         "name": "Steely Resolve 15",
         "category": "ex",
-        "description": "Delayed damage pool capacity increases to 15."
+        "description": "Delayed damage pool capacity increases to 15.",
+        "milestoneOfFeatureId": "steely_resolve"
       },
       "steely_resolve_20": {
         "id": "steely_resolve_20",
         "name": "Steely Resolve 20",
         "category": "ex",
-        "description": "Delayed damage pool capacity increases to 20."
+        "description": "Delayed damage pool capacity increases to 20.",
+        "milestoneOfFeatureId": "steely_resolve"
       },
       "steely_resolve_25": {
         "id": "steely_resolve_25",
         "name": "Steely Resolve 25",
         "category": "ex",
-        "description": "Delayed damage pool capacity increases to 25."
+        "description": "Delayed damage pool capacity increases to 25.",
+        "milestoneOfFeatureId": "steely_resolve"
       },
       "steely_resolve_30": {
         "id": "steely_resolve_30",
         "name": "Steely Resolve 30",
         "category": "ex",
-        "description": "Delayed damage pool capacity increases to 30."
+        "description": "Delayed damage pool capacity increases to 30.",
+        "milestoneOfFeatureId": "steely_resolve"
       },
       "indomitable_soul": {
         "id": "indomitable_soul",
@@ -242,7 +247,8 @@
         "id": "crusader_smite_2",
         "name": "Smite (2/day)",
         "category": "ex",
-        "description": "Gain an additional daily use of Crusader Smite."
+        "description": "Gain an additional daily use of Crusader Smite.",
+        "milestoneOfFeatureId": "crusader_smite"
       },
       "crusader_diehard": {
         "id": "crusader_diehard",

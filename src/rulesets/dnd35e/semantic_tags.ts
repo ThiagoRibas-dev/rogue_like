@@ -609,3 +609,15 @@ export function projectDnD35ActorSemanticTags(
 
   return Array.from(tags);
 }
+
+/**
+ * Checks whether an actor possesses immunity `key` via either its structured `immunities` list
+ * or a projected `immune:<key>` semantic tag on `selfTags`.
+ */
+export function hasActorImmunity(
+  immunities: ReadonlyArray<string>,
+  selfTags: ReadonlyArray<string>,
+  key: string
+): boolean {
+  return immunities.includes(key) || selfTags.includes(`immune:${key}`);
+}

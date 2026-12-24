@@ -356,11 +356,11 @@ describe('Milestone 234 — Exotic Splatbook Toxins (BoED, Libris Mortis, Drow A
       y: 5
     });
 
-    // Ensure shadowcaster has immunity:poison:nonmagical from Sustaining Shadow (level 15).
+    // Ensure shadowcaster has immune:poison:nonmagical from Sustaining Shadow (level 15).
     const dag = evaluateDnD35eEntityDAG(dispeller.state, shadowcaster.entityId);
-    expect(dag?.selfTags).toContain('immunity:poison:nonmagical');
+    expect(dag?.selfTags).toContain('immune:poison:nonmagical');
 
-    // Ordinary nonmagical poison is blocked by immunity:poison:nonmagical.
+    // Ordinary nonmagical poison is blocked by immune:poison:nonmagical.
     const nonMagExp = exposeActorToAffliction({
       state: dispeller.state,
       targetId: shadowcaster.entityId,

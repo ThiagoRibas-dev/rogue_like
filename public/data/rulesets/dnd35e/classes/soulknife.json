@@ -127,7 +127,8 @@
         "id": "mind_blade_enhancement_1",
         "name": "Mind Blade Enhancement (+1)",
         "category": "su",
-        "description": "Imbues your mind blade with a +1 enhancement bonus (increases at levels 8, 12, 16, and 20)."
+        "description": "Imbues your mind blade with a +1 enhancement bonus (increases at levels 8, 12, 16, and 20).",
+        "milestoneOfFeatureId": "mind_blade"
       },
       "free_draw": {
         "id": "free_draw",
@@ -145,13 +146,15 @@
         "id": "psychic_strike_2d8",
         "name": "Psychic Strike (+2d8)",
         "category": "su",
-        "description": "Psychic strike bonus damage increases to +2d8."
+        "description": "Psychic strike bonus damage increases to +2d8.",
+        "milestoneOfFeatureId": "psychic_strike"
       },
       "mind_blade_enhancement_2": {
         "id": "mind_blade_enhancement_2",
         "name": "Mind Blade Enhancement (+2)",
         "category": "su",
-        "description": "Mind blade total enhancement value increases to +2."
+        "description": "Mind blade total enhancement value increases to +2.",
+        "milestoneOfFeatureId": "mind_blade"
       },
       "bladewind": {
         "id": "bladewind",
@@ -163,13 +166,15 @@
         "id": "psychic_strike_3d8",
         "name": "Psychic Strike (+3d8)",
         "category": "su",
-        "description": "Psychic strike bonus damage increases to +3d8."
+        "description": "Psychic strike bonus damage increases to +3d8.",
+        "milestoneOfFeatureId": "psychic_strike"
       },
       "mind_blade_enhancement_3": {
         "id": "mind_blade_enhancement_3",
         "name": "Mind Blade Enhancement (+3)",
         "category": "su",
-        "description": "Mind blade total enhancement value increases to +3."
+        "description": "Mind blade total enhancement value increases to +3.",
+        "milestoneOfFeatureId": "mind_blade"
       },
       "knife_to_the_soul": {
         "id": "knife_to_the_soul",
@@ -181,25 +186,29 @@
         "id": "psychic_strike_4d8",
         "name": "Psychic Strike (+4d8)",
         "category": "su",
-        "description": "Psychic strike bonus damage increases to +4d8."
+        "description": "Psychic strike bonus damage increases to +4d8.",
+        "milestoneOfFeatureId": "psychic_strike"
       },
       "mind_blade_enhancement_4": {
         "id": "mind_blade_enhancement_4",
         "name": "Mind Blade Enhancement (+4)",
         "category": "su",
-        "description": "Mind blade total enhancement value increases to +4."
+        "description": "Mind blade total enhancement value increases to +4.",
+        "milestoneOfFeatureId": "mind_blade"
       },
       "psychic_strike_5d8": {
         "id": "psychic_strike_5d8",
         "name": "Psychic Strike (+5d8)",
         "category": "su",
-        "description": "Psychic strike bonus damage increases to +5d8."
+        "description": "Psychic strike bonus damage increases to +5d8.",
+        "milestoneOfFeatureId": "psychic_strike"
       },
       "mind_blade_enhancement_5": {
         "id": "mind_blade_enhancement_5",
         "name": "Mind Blade Enhancement (+5)",
         "category": "su",
-        "description": "Mind blade total enhancement value increases to +5."
+        "description": "Mind blade total enhancement value increases to +5.",
+        "milestoneOfFeatureId": "mind_blade"
       }
     },
     "progression": [

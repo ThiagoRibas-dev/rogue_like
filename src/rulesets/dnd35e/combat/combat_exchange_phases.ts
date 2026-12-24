@@ -14,7 +14,7 @@ import type { EntityId, GameState } from '../../../types/game-state.types.ts';
 import {
   evaluateConcealmentAndSenses,
   FLANKING_ATTACK_BONUS,
-  resolveEffectiveTileIllumination
+  resolveTileLightReading
 } from '../spatial/cover_senses.ts';
 import { evaluateDnD35eElevationCombat } from '../spatial/dnd35e_spatial_3d.ts';
 import { evaluateEntityFlankingTarget } from '../spatial/flanking_graph.ts';
@@ -25,7 +25,8 @@ import {
 } from '../spatial/sense_resolver.ts';
 import { isActorDusted } from '../spatial/stealth_resolver.ts';
 import { getDnD35EntityData, resolveDnD35eRulesetOptions, setDnD35EntityData } from '../srd_registry.ts';
-import { DND35E_TRAIT_TAG } from '../constants/protocol_keys.constants.ts';
+import { DND35E_IMMUNITY_KEY, DND35E_TRAIT_TAG } from '../constants/protocol_keys.constants.ts';
+import { hasActorImmunity } from '../semantic_tags.ts';
 import type {
   DnD35ConditionId,
   DnD35DamageType,
@@ -116,13 +117,7 @@ export function resolveStrikePreAttackContext(
 
   let concealmentMissChance = defenderEval.dagResult.concealmentMissChancePercent ?? 0;
   if (attackerPos && defenderPos) {
-    const tileIllumination = resolveEffectiveTileIllumination(
-      state,
-      defenderPos.x,
-      defenderPos.y,
-      undefined,
-      defenderPos.z ?? 0
-    );
+    const tileLight = resolveTileLightReading(state, defenderPos.x, defenderPos.y, undefined, defenderPos.z ?? 0);
     const rawObserverSenses = resolveActorEffectiveSensoryProfile(state, attackerId, attackerEval);
     const effScentRangeFt = resolveEffectiveScentDetectionRangeFt({
       baseScentRangeFt: rawObserverSenses.scentRangeFt,
@@ -133,17 +128,12 @@ export function resolveStrikePreAttackContext(
     const targetInvisible = defenderSelfTags.includes(DND35E_TRAIT_TAG.Invisible);
     const targetBlurred = defenderSelfTags.includes(DND35E_TRAIT_TAG.Blurred);
     const targetDusted = isActorDusted(state, defenderId);
-    const sensoryConcealment = evaluateConcealmentAndSenses(
-      tileIllumination,
-      attackerPos,
-      defenderPos,
-      observerSenses,
-      {
-        ...(targetInvisible ? { targetInvisible: true } : {}),
-        ...(targetBlurred ? { targetBlurred: true } : {}),
-        ...(targetDusted ? { targetDusted: true } : {})
-      }
-    );
+    const sensoryConcealment = evaluateConcealmentAndSenses(tileLight.level, attackerPos, defenderPos, observerSenses, {
+      ...(targetInvisible ? { targetInvisible: true } : {}),
+      ...(targetBlurred ? { targetBlurred: true } : {}),
+      ...(targetDusted ? { targetDusted: true } : {}),
+      ...(tileLight.isMagicalDarkness === true ? { isMagicalDarkness: true } : {})
+    });
     concealmentMissChance = Math.max(concealmentMissChance, sensoryConcealment.missChancePercent);
   }
 
@@ -397,6 +387,21 @@ export function resolveNaturalWeaponOnHitRiders(params: {
     );
     const curDefData = getDnD35EntityData(runningState, params.defenderId);
     if (rider.type === 'energy_drain') {
+      const defDag = evaluateDnD35eEntityDAG(runningState, params.defenderId);
+      const defImm = defDag?.dndData.immunities ?? curDefData.immunities;
+      const defTags = defDag?.selfTags ?? [];
+      if (
+        hasActorImmunity(defImm, defTags, DND35E_IMMUNITY_KEY.EnergyDrain) ||
+        hasActorImmunity(defImm, defTags, DND35E_IMMUNITY_KEY.Negative)
+      ) {
+        const defName = resolveEntityDisplayName(runningState, params.defenderId, 'Target');
+        runningState = addMessage(
+          runningState,
+          `${defName} is immune to energy drain (${rider.initialEffectDescription}).`,
+          MessageLogCategory.CombatMiss
+        );
+        continue;
+      }
       runningState = setDnD35EntityData(runningState, params.defenderId, {
         ...curDefData,
         negativeLevels: (curDefData.negativeLevels ?? 0) + 1

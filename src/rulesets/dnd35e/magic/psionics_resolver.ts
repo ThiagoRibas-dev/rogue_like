@@ -40,10 +40,12 @@ import { consumeArmedDeclaredRollBonus, tryExecuteDeclarativeRollReroll } from '
 import { resolveActorSavingThrow } from '../combat/saving_throw_resolver.ts';
 import {
   buildBypassTag,
+  DND35E_IMMUNITY_KEY,
   DND35E_PSIONICS_KEY,
   DND35E_RULE_KEY,
   DR_BYPASS_KEY
 } from '../constants/protocol_keys.constants.ts';
+import { hasActorImmunity } from '../semantic_tags.ts';
 import {
   computeDiceExpressionExpectedAverage,
   computeDiceExpressionMaximum,
@@ -609,9 +611,16 @@ export function executePsionicPower(
       );
       continue;
     }
+    const targetDag = power.descriptors.includes('mind_affecting')
+      ? evaluateDnD35eEntityDAG(runningState, targetId)
+      : null;
     if (
       power.descriptors.includes('mind_affecting') &&
-      targetDnd.immunities.includes('mind_affecting') &&
+      hasActorImmunity(
+        targetDag?.dndData.immunities ?? targetDnd.immunities,
+        targetDag?.selfTags ?? [],
+        DND35E_IMMUNITY_KEY.MindAffecting
+      ) &&
       !(meta.negativeEnergyUndeadMode && targetDnd.creatureType === 'undead')
     ) {
       runningState = addMessage(

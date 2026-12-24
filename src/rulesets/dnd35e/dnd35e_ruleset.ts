@@ -485,6 +485,7 @@ export const dnd35eRulesetContract: RulesetContract = {
     if (dag.dagResult.abilityBreakdowns?.con?.effectiveScore === null) return true;
     return (
       dag.selfTags.includes(DND35E_TRAIT_TAG.WaterBreathing) ||
+      dag.selfTags.includes(DND35E_TRAIT_TAG.NoBreathe) ||
       dag.selfTags.includes(DND35E_CREATURE_TYPE_TAG.Undead) ||
       dag.selfTags.includes(DND35E_CREATURE_TYPE_TAG.Construct)
     );

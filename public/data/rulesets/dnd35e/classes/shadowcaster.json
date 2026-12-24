@@ -50,97 +50,121 @@
         "id": "apprentice_mysteries",
         "name": "Apprentice Mysteries",
         "category": "sp",
-        "description": "Casts 1st-3rd level apprentice mysteries as arcane spells (1/day per mystery, somatic ASF & AoO apply)."
+        "description": "Casts 1st-3rd level apprentice mysteries as arcane spells (1/day per mystery, somatic ASF & AoO apply).",
+        "milestoneOfFeatureId": "fundamentals_of_shadow"
       },
       "shadowcaster_bonus_feat": {
         "id": "shadowcaster_bonus_feat",
         "name": "Bonus Feats",
         "category": "ex",
-        "description": "Gains bonus feats equal to half the distinct non-fundamental mystery paths known (rounded down)."
+        "description": "Gains bonus feats equal to half the distinct non-fundamental mystery paths known (rounded down).",
+        "milestoneOfFeatureId": "fundamentals_of_shadow"
       },
       "umbral_sight_30": {
         "id": "umbral_sight_30",
         "name": "Umbral Sight (30 ft.) (Su)",
         "category": "su",
         "description": "Grants darkvision out to 30 feet (or extends existing darkvision by 30 feet).",
-        "grantedTags": ["senses:darkvision:30"]
+        "modifiers": [
+          {
+            "id": "umbral_sight_30_dv",
+            "target": "sense_range:darkvision",
+            "value": 30,
+            "type": "untyped"
+          }
+        ]
       },
       "bonus_fundamental": {
         "id": "bonus_fundamental",
         "name": "Bonus Fundamental (Su)",
         "category": "su",
-        "description": "Learns an additional fundamental of shadow."
+        "description": "Learns an additional fundamental of shadow.",
+        "milestoneOfFeatureId": "fundamentals_of_shadow"
       },
       "sustaining_shadow_1": {
         "id": "sustaining_shadow_1",
         "name": "Sustaining Shadow (Ex)",
         "category": "ex",
         "description": "Requires only one meal per week.",
-        "grantedTags": ["sustaining_shadow:meal_per_week"]
+        "grantedTags": ["trait:sustenance"]
       },
       "apprentice_mysteries_sla": {
         "id": "apprentice_mysteries_sla",
         "name": "Apprentice Mysteries (Spell-Like)",
         "category": "sp",
-        "description": "Apprentice mysteries now function as Spell-Like Abilities (2/day, no somatic ASF)."
+        "description": "Apprentice mysteries now function as Spell-Like Abilities (2/day, no somatic ASF).",
+        "milestoneOfFeatureId": "fundamentals_of_shadow"
       },
       "initiate_mysteries": {
         "id": "initiate_mysteries",
         "name": "Initiate Mysteries",
         "category": "sp",
-        "description": "Casts 4th-6th level initiate mysteries as arcane spells (1/day per mystery)."
+        "description": "Casts 4th-6th level initiate mysteries as arcane spells (1/day per mystery).",
+        "milestoneOfFeatureId": "fundamentals_of_shadow"
       },
       "sustaining_shadow_2": {
         "id": "sustaining_shadow_2",
         "name": "Sustaining Shadow (1-Hour Sleep) (Ex)",
         "category": "ex",
         "description": "Needs only 1 hour of sleep per night (still rests 8 hours to regain daily mystery uses).",
-        "grantedTags": ["sustaining_shadow:sleep_1h"]
+        "grantedTags": ["trait:sleep_2h_full_rest"]
       },
       "umbral_sight_60": {
         "id": "umbral_sight_60",
         "name": "Umbral Sight (See in Darkness 60 ft.) (Su)",
         "category": "su",
         "description": "Sees perfectly in complete darkness, even magical darkness, out to 60 feet.",
-        "grantedTags": ["senses:darkvision:60", "senses:see_in_darkness"]
+        "modifiers": [
+          {
+            "id": "umbral_sight_60_dv",
+            "target": "sense_range:darkvision",
+            "value": 30,
+            "type": "untyped"
+          }
+        ],
+        "grantedTags": ["trait:see_in_darkness"]
       },
       "apprentice_mysteries_su": {
         "id": "apprentice_mysteries_su",
         "name": "Apprentice Mysteries (Supernatural)",
         "category": "su",
-        "description": "Apprentice mysteries become Supernatural Abilities (3/day, no SR, no AoO, not dispellable)."
+        "description": "Apprentice mysteries become Supernatural Abilities (3/day, no SR, no AoO, not dispellable).",
+        "milestoneOfFeatureId": "fundamentals_of_shadow"
       },
       "initiate_mysteries_sla": {
         "id": "initiate_mysteries_sla",
         "name": "Initiate Mysteries (Spell-Like)",
         "category": "sp",
-        "description": "Initiate mysteries now function as Spell-Like Abilities (2/day, no somatic ASF)."
+        "description": "Initiate mysteries now function as Spell-Like Abilities (2/day, no somatic ASF).",
+        "milestoneOfFeatureId": "fundamentals_of_shadow"
       },
       "master_mysteries": {
         "id": "master_mysteries",
         "name": "Master Mysteries",
         "category": "sp",
-        "description": "Casts 7th-9th level master mysteries as arcane spells (1/day per mystery)."
+        "description": "Casts 7th-9th level master mysteries as arcane spells (1/day per mystery).",
+        "milestoneOfFeatureId": "fundamentals_of_shadow"
       },
       "unlimited_fundamentals": {
         "id": "unlimited_fundamentals",
         "name": "Unlimited Fundamentals (Su)",
         "category": "su",
-        "description": "All known fundamentals may be invoked an unlimited number of times per day."
+        "description": "All known fundamentals may be invoked an unlimited number of times per day.",
+        "milestoneOfFeatureId": "fundamentals_of_shadow"
       },
       "sustaining_shadow_3": {
         "id": "sustaining_shadow_3",
         "name": "Sustaining Shadow (Immune to Poison & Disease) (Ex)",
         "category": "ex",
         "description": "Gains immunity to nonmagical poisons and diseases.",
-        "grantedTags": ["immunity:poison:nonmagical", "immunity:disease:nonmagical"]
+        "grantedTags": ["immune:poison:nonmagical", "immune:disease:nonmagical"]
       },
       "sustaining_shadow_4": {
         "id": "sustaining_shadow_4",
         "name": "Sustaining Shadow (No Breathe/Eat/Sleep) (Ex)",
         "category": "ex",
         "description": "No longer needs to breathe, eat, or sleep.",
-        "grantedTags": ["sustaining_shadow:no_breathe_eat_sleep"]
+        "grantedTags": ["trait:greater_sustenance", "trait:no_food_or_water_needed", "trait:no_breathe"]
       }
     },
     "progression": [

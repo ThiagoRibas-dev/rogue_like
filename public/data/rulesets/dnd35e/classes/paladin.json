@@ -147,6 +147,9 @@
         "name": "Divine Grace",
         "category": "su",
         "description": "Gain a bonus equal to Charisma bonus (if any) on all saving throws.",
+        "grantedTags": [
+          "feature:divine_grace"
+        ],
         "modifiers": [
           {
             "id": "paladin_divine_grace_fort",

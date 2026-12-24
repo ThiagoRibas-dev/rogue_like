@@ -45,6 +45,7 @@ export function isEntityImmuneToDrowning(state: Readonly<GameState>, entityId: E
   if (
     tags.includes(CONSOLE_TRAIT_TAG.WaterBreathing) ||
     tags.includes('water_breathing') ||
+    tags.includes(CONSOLE_TRAIT_TAG.NoBreathe) ||
     tags.includes(CONSOLE_CREATURE_TYPE_TAG.Undead) ||
     tags.includes('undead') ||
     tags.includes(CONSOLE_CREATURE_TYPE_TAG.Construct) ||
@@ -58,6 +59,7 @@ export function isEntityImmuneToDrowning(state: Readonly<GameState>, entityId: E
   if (
     traits.includes(CONSOLE_TRAIT_TAG.WaterBreathing) ||
     traits.includes('water_breathing') ||
+    traits.includes(CONSOLE_TRAIT_TAG.NoBreathe) ||
     traits.includes('undead') ||
     traits.includes('construct')
   ) {

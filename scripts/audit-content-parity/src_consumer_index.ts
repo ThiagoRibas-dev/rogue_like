@@ -72,6 +72,7 @@ export const OPEN_DYNAMIC_TAG_PREFIXES: ReadonlySet<string> = new Set<string>([
   'feat:',
   'feat_category:',
   'feature:',
+  'flight:',
   'form:',
   'free_skill:',
   'heritage:',

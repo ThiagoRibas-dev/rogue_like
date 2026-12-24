@@ -6,26 +6,26 @@
 
 - **Ruleset files scanned:** **1764** JSON files across **21** subdirectories + **12** top-level files (`public/data/rulesets/dnd35e/`).
 - **Units evaluated:** **2429** (class `featureDetails` entries scored individually).
-- **Actionable findings (non-`wired`):** **552**
+- **Actionable findings (non-`wired`):** **509**
 - **Campaigns scanned:** **5** (`default`, `dnd35e-crypt`, `megacampaign`, `realms-of-shroudgarde`, `shroudgarde`) — **50** drift records across Tiers A–C.
 
 ### Classification Totals (Unit-Level)
 
 | Classification | Units |
 | --- | ---: |
-| `wired` | 1799 |
-| `prose-only` | 238 |
-| `tag-or-schema-mismatch` | 236 |
+| `wired` | 1844 |
+| `prose-only` | 209 |
+| `tag-or-schema-mismatch` | 224 |
 | `missing-reference` | 1 |
-| `intentionally-narrative` | 155 |
+| `intentionally-narrative` | 151 |
 
 ### Actionable Findings by Remediation Triage
 
 | Remediation Triage | Findings |
 | --- | ---: |
-| Pure JSON Fixes (`json-only`) | 230 |
-| Engine Primitive Gaps (`engine-primitive-gap`) | 270 |
-| Schema & Tag Alignment (`schema-or-tag-alignment`) | 28 |
+| Pure JSON Fixes (`json-only`) | 201 |
+| Engine Primitive Gaps (`engine-primitive-gap`) | 261 |
+| Schema & Tag Alignment (`schema-or-tag-alignment`) | 23 |
 | Cross-Campaign Drift (`cross-campaign-drift`) | 0 |
 | Manual Review / ID-Wired Verification (`manual-review`) | 24 |
 
@@ -33,7 +33,7 @@
 
 | Registry / File | Files | Units | `wired` | `prose-only` | `tag-or-schema-mismatch` | `missing-reference` | `intentionally-narrative` |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| `classes` | 58 | 619 | 350 | 178 | 17 | 0 | 74 |
+| `classes` | 58 | 619 | 392 | 150 | 7 | 0 | 70 |
 | `command_authority.json` | 1 | 5 | 5 | 0 | 0 | 0 | 0 |
 | `conditions` | 48 | 48 | 43 | 0 | 5 | 0 | 0 |
 | `crafting_rules.json` | 1 | 1 | 1 | 0 | 0 | 0 | 0 |
@@ -44,7 +44,7 @@
 | `domains` | 22 | 22 | 20 | 0 | 0 | 0 | 2 |
 | `effects.json` | 1 | 6 | 6 | 0 | 0 | 0 | 0 |
 | `familiars.json` | 1 | 2 | 2 | 0 | 0 | 0 | 0 |
-| `feats` | 367 | 367 | 252 | 32 | 63 | 0 | 20 |
+| `feats` | 367 | 367 | 253 | 31 | 63 | 0 | 20 |
 | `item_enhancements.json` | 1 | 38 | 29 | 8 | 1 | 0 | 0 |
 | `items` | 308 | 308 | 212 | 17 | 26 | 0 | 53 |
 | `leadership.json` | 1 | 2 | 2 | 0 | 0 | 0 | 0 |
@@ -59,7 +59,7 @@
 | `skills` | 56 | 56 | 53 | 0 | 2 | 0 | 1 |
 | `soulmelds` | 4 | 4 | 4 | 0 | 0 | 0 | 0 |
 | `species_compatibility.json` | 1 | 15 | 15 | 0 | 0 | 0 | 0 |
-| `spells` | 485 | 485 | 399 | 0 | 85 | 1 | 0 |
+| `spells` | 485 | 485 | 401 | 0 | 83 | 1 | 0 |
 | `stage_tables.json` | 1 | 18 | 18 | 0 | 0 | 0 | 0 |
 | `status.json` | 1 | 13 | 12 | 1 | 0 | 0 | 0 |
 | `subtypes` | 23 | 23 | 23 | 0 | 0 | 0 | 0 |
@@ -73,18 +73,18 @@
 | --- | --- | ---: | ---: | ---: | ---: | ---: |
 | **M236** | Foundation Taxonomy, Domains, Deities & Ruleset Tables | 0 | 0 | 0 | 0 | 0 |
 | **M237** | Core 11 PHB Classes Parity | 0 | 0 | 0 | 0 | 0 |
-| **M238** | Non-PHB Base Classes Parity | 85 | 7 | 5 | 73 | 0 |
+| **M238** | Non-PHB Base Classes Parity | 45 | 0 | 0 | 45 | 0 |
 | **M239** | Prestige Classes Parity | 115 | 1 | 9 | 97 | 8 |
 | **M240** | Humanoid Races Parity | 36 | 19 | 4 | 0 | 13 |
 | **M241** | Non-Dragon Monster Races Parity | 2 | 1 | 1 | 0 | 0 |
 | **M242** | True Dragon Races Parity | 1 | 1 | 0 | 0 | 0 |
 | **M243** | Feats Parity — Part 1: A–L | 39 | 36 | 0 | 3 | 0 |
-| **M244** | Feats Parity — Part 2: M–Z | 67 | 33 | 5 | 29 | 0 |
+| **M244** | Feats Parity — Part 2: M–Z | 66 | 33 | 5 | 28 | 0 |
 | **M245** | Skills, Skill Tricks & Alternate Subsystems Parity | 14 | 10 | 2 | 2 | 0 |
 | **M246** | Spells (Conj/Necro/Univ), Conditions, Diseases & Poisons | 19 | 19 | 0 | 0 | 0 |
 | **M247** | Spells — Abjuration & Divination | 73 | 72 | 0 | 1 | 0 |
 | **M248** | Spells — Evocation, Enchantment & Illusion | 19 | 19 | 0 | 0 | 0 |
-| **M249** | Spells — Transmutation | 21 | 19 | 2 | 0 | 0 |
+| **M249** | Spells — Transmutation | 19 | 17 | 2 | 0 | 0 |
 | **M250** | Items, Item Enhancements & Crafting Rules | 60 | 33 | 0 | 24 | 3 |
 | **M251** | Ruleset Status/Effects & All 5 Campaigns Alignment | 1 | 0 | 0 | 1 | 0 |
 
@@ -98,33 +98,11 @@ _0 automated findings — perform manual SRD spot-check during milestone audit._
 
 _0 automated findings — perform manual SRD spot-check during milestone audit._
 
-### M238 — Non-PHB Base Classes Parity (85 findings)
+### M238 — Non-PHB Base Classes Parity (45 findings)
 
-#### Engine Primitive Gaps (7)
+#### Pure JSON Fixes (45)
 
-| Entry | Classification | Confidence | Code | Details |
-| --- | --- | --- | --- | --- |
-| `classes/favoredsoul` | `tag-or-schema-mismatch` | `high` | `dead_tag_no_src_consumer` | Prefixed tag "movement:fly_60" uses unregistered namespace "movement:" with zero consumers in src/. *(evidence: `favoredsoul.featureDetails.favored_soul_wings.grantedTags = "movement:fly_60"`)* |
-| `classes/shadowcaster` | `tag-or-schema-mismatch` | `high` | `dead_senses_tag` | Sense tag "senses:darkvision:30" is not consumed anywhere in src/ (use structured senses/sense_range modifiers or wire consumer). *(evidence: `shadowcaster.featureDetails.umbral_sight_30.grantedTags = "senses:darkvision:30"`)* |
-| `classes/shadowcaster` | `tag-or-schema-mismatch` | `high` | `dead_senses_tag` | Sense tag "senses:darkvision:60" is not consumed anywhere in src/ (use structured senses/sense_range modifiers or wire consumer). *(evidence: `shadowcaster.featureDetails.umbral_sight_60.grantedTags = "senses:darkvision:60"`)* |
-| `classes/shadowcaster` | `tag-or-schema-mismatch` | `high` | `dead_senses_tag` | Sense tag "senses:see_in_darkness" is not consumed anywhere in src/ (use structured senses/sense_range modifiers or wire consumer). *(evidence: `shadowcaster.featureDetails.umbral_sight_60.grantedTags = "senses:see_in_darknes`)* |
-| `classes/shadowcaster` | `tag-or-schema-mismatch` | `high` | `dead_tag_no_src_consumer` | Prefixed tag "sustaining_shadow:meal_per_week" uses unregistered namespace "sustaining_shadow:" with zero consumers in src/. *(evidence: `shadowcaster.featureDetails.sustaining_shadow_1.grantedTags = "sustaining_shadow`)* |
-| `classes/shadowcaster` | `tag-or-schema-mismatch` | `high` | `dead_tag_no_src_consumer` | Prefixed tag "sustaining_shadow:no_breathe_eat_sleep" uses unregistered namespace "sustaining_shadow:" with zero consumers in src/. *(evidence: `shadowcaster.featureDetails.sustaining_shadow_4.grantedTags = "sustaining_shadow`)* |
-| `classes/shadowcaster` | `tag-or-schema-mismatch` | `high` | `dead_tag_no_src_consumer` | Prefixed tag "sustaining_shadow:sleep_1h" uses unregistered namespace "sustaining_shadow:" with zero consumers in src/. *(evidence: `shadowcaster.featureDetails.sustaining_shadow_2.grantedTags = "sustaining_shadow`)* |
-
-#### Schema & Tag Alignment (5)
-
-| Entry | Classification | Confidence | Code | Details |
-| --- | --- | --- | --- | --- |
-| `classes/binder` | `tag-or-schema-mismatch` | `high` | `immunity_prefix_drift` | Tag "immunity:energy_drain" uses unregistered "immunity:" prefix with no runtime consumer (use canonical "immune:energy_drain" or immunities[]). *(evidence: `binder.featureDetails.soul_guardian_energy_drain.grantedTags = "immunity:energy_`)* |
-| `classes/binder` | `tag-or-schema-mismatch` | `high` | `immunity_prefix_drift` | Tag "immunity:fear" uses unregistered "immunity:" prefix with no runtime consumer (use canonical "immune:fear" or immunities[]). *(evidence: `binder.featureDetails.soul_guardian_fear.grantedTags = "immunity:fear"`)* |
-| `classes/binder` | `tag-or-schema-mismatch` | `high` | `immunity_prefix_drift` | Tag "immunity:mind_affecting" uses unregistered "immunity:" prefix with no runtime consumer (use canonical "immune:mind_affecting" or immunities[]). *(evidence: `binder.featureDetails.soul_guardian_mind_blank.grantedTags = "immunity:mind_affe`)* |
-| `classes/shadowcaster` | `tag-or-schema-mismatch` | `high` | `immunity_prefix_drift` | Tag "immunity:disease:nonmagical" uses non-canonical "immunity:" alias (canonical prefix is "immune:"; accepted only by affliction_immunity.ts). *(evidence: `shadowcaster.featureDetails.sustaining_shadow_3.grantedTags = "immunity:disease:`)* |
-| `classes/shadowcaster` | `tag-or-schema-mismatch` | `high` | `immunity_prefix_drift` | Tag "immunity:poison:nonmagical" uses non-canonical "immunity:" alias (canonical prefix is "immune:"; accepted only by affliction_immunity.ts). *(evidence: `shadowcaster.featureDetails.sustaining_shadow_3.grantedTags = "immunity:poison:n`)* |
-
-#### Pure JSON Fixes (73)
-
-<details><summary>Show all 73 pure json fixes findings</summary>
+<details><summary>Show all 45 pure json fixes findings</summary>
 
 | Entry | Classification | Confidence | Code | Details |
 | --- | --- | --- | --- | --- |
@@ -138,12 +116,6 @@ _0 automated findings — perform manual SRD spot-check during milestone audit._
 | `classes/beguiler.surprise_casting` | `prose-only` | `high` | `prose_only_feature` | Class feature "beguiler.surprise_casting" describes mechanics (bonus_or_penalty, combat_maneuver, action_economy) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Feint as a standard action to deny target Dexterity bonus against your next spel`)* |
 | `classes/beguiler.surprise_casting_move` | `prose-only` | `high` | `prose_only_feature` | Class feature "beguiler.surprise_casting_move" describes mechanics (combat_maneuver, action_economy) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Feint as a move action for Surprise Casting.`)* |
 | `classes/binder.binder_bonus_feat` | `prose-only` | `high` | `prose_only_feature` | Class feature "binder.binder_bonus_feat" describes mechanics (bonus_or_penalty) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Gains a bonus feat from the Binder bonus feat list.`)* |
-| `classes/crusader.steely_resolve` | `prose-only` | `high` | `prose_only_feature` | Class feature "crusader.steely_resolve" describes mechanics (numeric_modifier, healing_or_damage) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Buffer up to 5 (+5 per 4 Crusader levels) points of incoming HP damage into a de`)* |
-| `classes/crusader.steely_resolve_10` | `prose-only` | `high` | `prose_only_feature` | Class feature "crusader.steely_resolve_10" describes mechanics (healing_or_damage) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Delayed damage pool capacity increases to 10.`)* |
-| `classes/crusader.steely_resolve_15` | `prose-only` | `high` | `prose_only_feature` | Class feature "crusader.steely_resolve_15" describes mechanics (healing_or_damage) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Delayed damage pool capacity increases to 15.`)* |
-| `classes/crusader.steely_resolve_20` | `prose-only` | `high` | `prose_only_feature` | Class feature "crusader.steely_resolve_20" describes mechanics (healing_or_damage) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Delayed damage pool capacity increases to 20.`)* |
-| `classes/crusader.steely_resolve_25` | `prose-only` | `high` | `prose_only_feature` | Class feature "crusader.steely_resolve_25" describes mechanics (healing_or_damage) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Delayed damage pool capacity increases to 25.`)* |
-| `classes/crusader.steely_resolve_30` | `prose-only` | `high` | `prose_only_feature` | Class feature "crusader.steely_resolve_30" describes mechanics (healing_or_damage) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Delayed damage pool capacity increases to 30.`)* |
 | `classes/duskblade.arcane_attunement` | `prose-only` | `high` | `prose_only_feature` | Class feature "duskblade.arcane_attunement" describes mechanics (usage_cadence) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Use minor utility SLAs 3 + Int modifier times per day.`)* |
 | `classes/duskblade.quick_cast` | `prose-only` | `high` | `prose_only_feature` | Class feature "duskblade.quick_cast" describes mechanics (action_economy) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Cast one spell per use as a swift action.`)* |
 | `classes/duskblade.spell_power_2` | `prose-only` | `high` | `prose_only_feature` | Class feature "duskblade.spell_power_2" describes mechanics (numeric_modifier, bonus_or_penalty) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `+2 bonus on checks to overcome SR after a successful melee hit.`)* |
@@ -156,33 +128,12 @@ _0 automated findings — perform manual SRD spot-check during milestone audit._
 | `classes/incarnate.perfect_meldshaper` | `prose-only` | `high` | `prose_only_feature` | Class feature "incarnate.perfect_meldshaper" describes mechanics (usage_cadence) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Once per day treat all soulmelds as invested at maximum capacity.`)* |
 | `classes/incarnate.rapid_meldshaping` | `prose-only` | `high` | `prose_only_feature` | Class feature "incarnate.rapid_meldshaping" describes mechanics (action_economy) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Unshape and reshape one soulmeld as a full-round action.`)* |
 | `classes/jesterbase.jesters_performance` | `prose-only` | `high` | `prose_only_feature` | Class feature "jesterbase.jesters_performance" describes mechanics (usage_cadence) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Use Perform checks to produce magical effects once per day per Jester level.`)* |
-| `classes/shadowcaster.apprentice_mysteries` | `prose-only` | `high` | `prose_only_feature` | Class feature "shadowcaster.apprentice_mysteries" describes mechanics (numeric_modifier, usage_cadence, combat_rule) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Casts 1st-3rd level apprentice mysteries as arcane spells (1/day per mystery, so`)* |
-| `classes/shadowcaster.apprentice_mysteries_sla` | `prose-only` | `high` | `prose_only_feature` | Class feature "shadowcaster.apprentice_mysteries_sla" describes mechanics (usage_cadence) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Apprentice mysteries now function as Spell-Like Abilities (2/day, no somatic ASF`)* |
-| `classes/shadowcaster.apprentice_mysteries_su` | `prose-only` | `high` | `prose_only_feature` | Class feature "shadowcaster.apprentice_mysteries_su" describes mechanics (usage_cadence, combat_rule) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Apprentice mysteries become Supernatural Abilities (3/day, no SR, no AoO, not di`)* |
 | `classes/shadowcaster.fundamentals_of_shadow` | `prose-only` | `high` | `prose_only_feature` | Class feature "shadowcaster.fundamentals_of_shadow" describes mechanics (dc_check, usage_cadence) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Begins with three 0-level supernatural fundamentals (3/day each, DC 10 + Cha mod`)* |
-| `classes/shadowcaster.initiate_mysteries` | `prose-only` | `high` | `prose_only_feature` | Class feature "shadowcaster.initiate_mysteries" describes mechanics (numeric_modifier, usage_cadence) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Casts 4th-6th level initiate mysteries as arcane spells (1/day per mystery).`)* |
-| `classes/shadowcaster.initiate_mysteries_sla` | `prose-only` | `high` | `prose_only_feature` | Class feature "shadowcaster.initiate_mysteries_sla" describes mechanics (usage_cadence) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Initiate mysteries now function as Spell-Like Abilities (2/day, no somatic ASF).`)* |
-| `classes/shadowcaster.master_mysteries` | `prose-only` | `high` | `prose_only_feature` | Class feature "shadowcaster.master_mysteries" describes mechanics (numeric_modifier, usage_cadence) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Casts 7th-9th level master mysteries as arcane spells (1/day per mystery).`)* |
-| `classes/shadowcaster.shadowcaster_bonus_feat` | `prose-only` | `high` | `prose_only_feature` | Class feature "shadowcaster.shadowcaster_bonus_feat" describes mechanics (bonus_or_penalty) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Gains bonus feats equal to half the distinct non-fundamental mystery paths known`)* |
-| `classes/shadowcaster.unlimited_fundamentals` | `prose-only` | `high` | `prose_only_feature` | Class feature "shadowcaster.unlimited_fundamentals" describes mechanics (usage_cadence) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `All known fundamentals may be invoked an unlimited number of times per day.`)* |
 | `classes/soulborn.incarnum_defense` | `prose-only` | `high` | `prose_only_feature` | Class feature "soulborn.incarnum_defense" describes mechanics (immunity, bonus_or_penalty) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Gain an alignment-keyed immunity (fear for LG, paralysis for CG, exhaustion for`)* |
 | `classes/soulborn.share_incarnum_defense` | `prose-only` | `high` | `prose_only_feature` | Class feature "soulborn.share_incarnum_defense" describes mechanics (immunity) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Share your Incarnum Defense immunity with adjacent allies.`)* |
-| `classes/soulborn.timeless_body` | `prose-only` | `high` | `prose_only_feature` | Class feature "soulborn.timeless_body" describes mechanics (bonus_or_penalty) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `No longer suffer ability penalties for aging.`)* |
 | `classes/soulknife.bladewind` | `prose-only` | `high` | `prose_only_feature` | Class feature "soulknife.bladewind" describes mechanics (bonus_or_penalty, action_economy) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Strike all adjacent foes with a mind blade at your highest base attack bonus as`)* |
 | `classes/soulknife.free_draw` | `prose-only` | `high` | `prose_only_feature` | Class feature "soulknife.free_draw" describes mechanics (action_economy) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Materialize your mind blade as a free action once per round.`)* |
 | `classes/soulknife.knife_to_the_soul` | `prose-only` | `high` | `prose_only_feature` | Class feature "soulknife.knife_to_the_soul" describes mechanics (healing_or_damage) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Trade psychic strike dice for Intelligence, Wisdom, or Charisma damage on hit.`)* |
-| `classes/soulknife.mind_blade_enhancement_1` | `prose-only` | `high` | `prose_only_feature` | Class feature "soulknife.mind_blade_enhancement_1" describes mechanics (numeric_modifier, bonus_or_penalty) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Imbues your mind blade with a +1 enhancement bonus (increases at levels 8, 12, 1`)* |
-| `classes/soulknife.mind_blade_enhancement_2` | `prose-only` | `high` | `prose_only_feature` | Class feature "soulknife.mind_blade_enhancement_2" describes mechanics (numeric_modifier) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Mind blade total enhancement value increases to +2.`)* |
-| `classes/soulknife.mind_blade_enhancement_3` | `prose-only` | `high` | `prose_only_feature` | Class feature "soulknife.mind_blade_enhancement_3" describes mechanics (numeric_modifier) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Mind blade total enhancement value increases to +3.`)* |
-| `classes/soulknife.mind_blade_enhancement_4` | `prose-only` | `high` | `prose_only_feature` | Class feature "soulknife.mind_blade_enhancement_4" describes mechanics (numeric_modifier) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Mind blade total enhancement value increases to +4.`)* |
-| `classes/soulknife.mind_blade_enhancement_5` | `prose-only` | `high` | `prose_only_feature` | Class feature "soulknife.mind_blade_enhancement_5" describes mechanics (numeric_modifier) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Mind blade total enhancement value increases to +5.`)* |
-| `classes/soulknife.psychic_strike_2d8` | `prose-only` | `high` | `prose_only_feature` | Class feature "soulknife.psychic_strike_2d8" describes mechanics (numeric_modifier, dice_expression, bonus_or_penalty, healing_or_damage) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Psychic strike bonus damage increases to +2d8.`)* |
-| `classes/soulknife.psychic_strike_3d8` | `prose-only` | `high` | `prose_only_feature` | Class feature "soulknife.psychic_strike_3d8" describes mechanics (numeric_modifier, dice_expression, bonus_or_penalty, healing_or_damage) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Psychic strike bonus damage increases to +3d8.`)* |
-| `classes/soulknife.psychic_strike_4d8` | `prose-only` | `high` | `prose_only_feature` | Class feature "soulknife.psychic_strike_4d8" describes mechanics (numeric_modifier, dice_expression, bonus_or_penalty, healing_or_damage) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Psychic strike bonus damage increases to +4d8.`)* |
-| `classes/soulknife.psychic_strike_5d8` | `prose-only` | `high` | `prose_only_feature` | Class feature "soulknife.psychic_strike_5d8" describes mechanics (numeric_modifier, dice_expression, bonus_or_penalty, healing_or_damage) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Psychic strike bonus damage increases to +5d8.`)* |
-| `classes/spellthief.steal_energy_resistance` | `prose-only` | `high` | `prose_only_feature` | Class feature "spellthief.steal_energy_resistance" describes mechanics (dice_expression, resistance, combat_rule, healing_or_damage) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Sacrifice 1d6 Sneak Attack damage to borrow 10+ energy resistance for 1 minute (`)* |
-| `classes/spellthief.steal_spell` | `prose-only` | `high` | `prose_only_feature` | Class feature "spellthief.steal_spell" describes mechanics (dice_expression, combat_rule, healing_or_damage) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Sacrifice 1d6 Sneak Attack damage to siphon an unexpended spell slot or prepared`)* |
-| `classes/spellthief.steal_spell_effect` | `prose-only` | `high` | `prose_only_feature` | Class feature "spellthief.steal_spell_effect" describes mechanics (dice_expression, combat_rule, healing_or_damage) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Sacrifice 1d6 Sneak Attack damage to transfer an active spell buff onto yourself`)* |
 | `classes/spellthief.steal_spell_grace` | `prose-only` | `high` | `prose_only_feature` | Class feature "spellthief.steal_spell_grace" describes mechanics (dice_expression, saving_throw, bonus_or_penalty, combat_rule) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Sacrifice 1d6 Sneak Attack damage to borrow a target's spell-related saving thro`)* |
 | `classes/swordsage.discipline_focus_defensive_stance` | `prose-only` | `high` | `prose_only_feature` | Class feature "swordsage.discipline_focus_defensive_stance" describes mechanics (numeric_modifier, bonus_or_penalty) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `+2 bonus on saves while in a stance of your chosen discipline.`)* |
 | `classes/swordsage.discipline_focus_insightful_strike` | `prose-only` | `high` | `prose_only_feature` | Class feature "swordsage.discipline_focus_insightful_strike" describes mechanics (bonus_or_penalty, healing_or_damage) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Add Wisdom bonus to damage with strikes from one chosen discipline.`)* |
@@ -200,7 +151,6 @@ _0 automated findings — perform manual SRD spot-check during milestone audit._
 | `classes/warblade.battle_cunning` | `prose-only` | `high` | `prose_only_feature` | Class feature "warblade.battle_cunning" describes mechanics (bonus_or_penalty, combat_rule, healing_or_damage) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Add Intelligence bonus to damage against flat-footed or flanked foes.`)* |
 | `classes/warblade.battle_mastery` | `prose-only` | `high` | `prose_only_feature` | Class feature "warblade.battle_mastery" describes mechanics (bonus_or_penalty, healing_or_damage) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Add Intelligence bonus on attack and damage rolls for attacks of opportunity.`)* |
 | `classes/warblade.battle_skill` | `prose-only` | `high` | `prose_only_feature` | Class feature "warblade.battle_skill" describes mechanics (bonus_or_penalty, combat_maneuver) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Add Intelligence bonus on opposed checks to bull rush, disarm, feint, overrun, s`)* |
-| `classes/warblade.weapon_aptitude` | `prose-only` | `high` | `prose_only_feature` | Class feature "warblade.weapon_aptitude" describes mechanics (numeric_modifier) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Qualify for Fighter-only feats as a Fighter of your Warblade level -2.`)* |
 
 </details>
 
@@ -475,7 +425,7 @@ _0 automated findings — perform manual SRD spot-check during milestone audit._
 | `feats/gift_of_the_spider_queen` | `prose-only` | `high` | `prose_only_entry` | Entry "feats/gift_of_the_spider_queen" describes mechanics (action_economy) with no backing modifiers, ruleOverrides, tags, or profiles. *(evidence: `As an immediate action, combine your racial drow spell-like abilities (darkness,`)* |
 | `feats/greater_psionic_endowment` | `prose-only` | `high` | `prose_only_entry` | Entry "feats/greater_psionic_endowment" describes mechanics (numeric_modifier) with no backing modifiers, ruleOverrides, tags, or profiles. *(evidence: `Expend your psionic focus when manifesting a power to add +2 to its save DC inst`)* |
 
-### M244 — Feats Parity — Part 2: M–Z (67 findings)
+### M244 — Feats Parity — Part 2: M–Z (66 findings)
 
 #### Engine Primitive Gaps (33)
 
@@ -529,9 +479,9 @@ _0 automated findings — perform manual SRD spot-check during milestone audit._
 | `feats/oaken_resilience` | `tag-or-schema-mismatch` | `high` | `immunity_prefix_drift` | Tag "immunity:sleep" uses unregistered "immunity:" prefix with no runtime consumer (use canonical "immune:sleep" or immunities[]). *(evidence: `oaken_resilience.effectBundle.resourcePool.poolAction.grantedTags = "immunity:sl`)* |
 | `feats/oaken_resilience` | `tag-or-schema-mismatch` | `high` | `immunity_prefix_drift` | Tag "immunity:stun" uses unregistered "immunity:" prefix with no runtime consumer (use canonical "immune:stun" or immunities[]). *(evidence: `oaken_resilience.effectBundle.resourcePool.poolAction.grantedTags = "immunity:st`)* |
 
-#### Pure JSON Fixes (29)
+#### Pure JSON Fixes (28)
 
-<details><summary>Show all 29 pure json fixes findings</summary>
+<details><summary>Show all 28 pure json fixes findings</summary>
 
 | Entry | Classification | Confidence | Code | Details |
 | --- | --- | --- | --- | --- |
@@ -539,7 +489,6 @@ _0 automated findings — perform manual SRD spot-check during milestone audit._
 | `feats/psionic_endowment` | `prose-only` | `high` | `prose_only_entry` | Entry "feats/psionic_endowment" describes mechanics (numeric_modifier) with no backing modifiers, ruleOverrides, tags, or profiles. *(evidence: `Expend your psionic focus when manifesting a power to add +1 to the power's save`)* |
 | `feats/psionic_meditation` | `prose-only` | `high` | `prose_only_entry` | Entry "feats/psionic_meditation" describes mechanics (action_economy) with no backing modifiers, ruleOverrides, tags, or profiles. *(evidence: `You can become psionically focused as a move action instead of a full-round acti`)* |
 | `feats/psionic_weapon` | `prose-only` | `high` | `prose_only_entry` | Entry "feats/psionic_weapon" describes mechanics (numeric_modifier, dice_expression, healing_or_damage) with no backing modifiers, ruleOverrides, tags, or profiles. *(evidence: `Expend your psionic focus before making a melee attack to deal +2d6 extra damage`)* |
-| `feats/psithief` | `prose-only` | `high` | `prose_only_entry` | Entry "feats/psithief" describes mechanics (dice_expression, combat_rule, healing_or_damage) with no backing modifiers, ruleOverrides, tags, or profiles. *(evidence: `Your Steal Spell ability also allows you to sacrifice 1d6 Sneak Attack damage to`)* |
 | `feats/psycarnum_blade` | `prose-only` | `high` | `prose_only_entry` | Entry "feats/psycarnum_blade" describes mechanics (numeric_modifier, dice_expression, healing_or_damage) with no backing modifiers, ruleOverrides, tags, or profiles. *(evidence: `Invest essentia into this feat to deal an extra +1d6 mind-affecting damage per i`)* |
 | `feats/purify_spell_like_ability` | `prose-only` | `high` | `prose_only_entry` | Entry "feats/purify_spell_like_ability" describes mechanics (numeric_modifier, usage_cadence, healing_or_damage) with no backing modifiers, ruleOverrides, tags, or profiles. *(evidence: `Three times per day, purify a spell-like ability so it deals no damage to good c`)* |
 | `feats/quell_the_profane` | `prose-only` | `high` | `prose_only_entry` | Entry "feats/quell_the_profane" describes mechanics (numeric_modifier, dc_check, dice_expression, saving_throw) with no backing modifiers, ruleOverrides, tags, or profiles. *(evidence: `Whenever you score a critical hit against an evil creature with a proficient mel`)* |
@@ -739,9 +688,9 @@ _0 automated findings — perform manual SRD spot-check during milestone audit._
 | `spells/screen` | `tag-or-schema-mismatch` | `high` | `unknown_rule_key` | RuleOverride ruleKey "screen_illusion_active" has no consumer in src/rulesets/dnd35e/. *(evidence: `screen.effectUnits[1].effectBundle.ruleOverrides.ruleKey = "screen_illusion_acti`)* |
 | `spells/searing_light` | `tag-or-schema-mismatch` | `high` | `dead_tag_no_src_consumer` | Prefixed tag "vulnerability:light" uses unregistered namespace "vulnerability:" with zero consumers in src/. *(evidence: `searing_light.effectUnits[1].condition.targetTagsNone = "vulnerability:light"`)* |
 
-### M249 — Spells — Transmutation (21 findings)
+### M249 — Spells — Transmutation (19 findings)
 
-#### Engine Primitive Gaps (19)
+#### Engine Primitive Gaps (17)
 
 | Entry | Classification | Confidence | Code | Details |
 | --- | --- | --- | --- | --- |
@@ -755,12 +704,10 @@ _0 automated findings — perform manual SRD spot-check during milestone audit._
 | `spells/blade_tempest_invocation` | `tag-or-schema-mismatch` | `high` | `dead_tag_no_src_consumer` | Prefixed tag "sense:darkvision_60ft" uses unregistered namespace "sense:" with zero consumers in src/. *(evidence: `blade_tempest_invocation.effectUnits[2].effectBundle.grantedTags = "sense:darkvi`)* |
 | `spells/blink` | `tag-or-schema-mismatch` | `high` | `dead_tag_no_src_consumer` | Prefixed tag "concealment:50" uses unregistered namespace "concealment:" with zero consumers in src/. *(evidence: `blink.effectBundle.grantedTags = "concealment:50"`)* |
 | `spells/blink` | `tag-or-schema-mismatch` | `high` | `unknown_rule_key` | RuleOverride ruleKey "blink_ethereal_active" has no consumer in src/rulesets/dnd35e/. *(evidence: `blink.effectBundle.ruleOverrides.ruleKey = "blink_ethereal_active"`)* |
-| `spells/fly` | `tag-or-schema-mismatch` | `high` | `dead_tag_no_src_consumer` | Prefixed tag "flight:good" uses unregistered namespace "flight:" with zero consumers in src/. *(evidence: `fly.effectBundle.grantedTags = "flight:good"`)* |
 | `spells/gaseous_form` | `tag-or-schema-mismatch` | `high` | `dead_tag_no_src_consumer` | Prefixed tag "dr:10/magic" uses unregistered namespace "dr:" with zero consumers in src/. *(evidence: `gaseous_form.effectBundle.grantedTags = "dr:10/magic"`)* |
 | `spells/haste` | `tag-or-schema-mismatch` | `high` | `dead_tag_no_src_consumer` | Prefixed tag "effect_group:haste_extra_attack" uses unregistered namespace "effect_group:" with zero consumers in src/. *(evidence: `haste.effectUnits[0].effectBundle.grantedTags = "effect_group:haste_extra_attack`)* |
 | `spells/iron_body` | `tag-or-schema-mismatch` | `high` | `dead_tag_no_src_consumer` | Prefixed tag "dr:15/adamantine" uses unregistered namespace "dr:" with zero consumers in src/. *(evidence: `iron_body.effectBundle.grantedTags = "dr:15/adamantine"`)* |
 | `spells/keen_edge` | `tag-or-schema-mismatch` | `high` | `unknown_rule_key` | RuleOverride ruleKey "keen_threat_doubled" has no consumer in src/rulesets/dnd35e/. *(evidence: `keen_edge.effectBundle.ruleOverrides.ruleKey = "keen_threat_doubled"`)* |
-| `spells/lesser_holy_transformation` | `tag-or-schema-mismatch` | `high` | `dead_tag_no_src_consumer` | Prefixed tag "flight:good" uses unregistered namespace "flight:" with zero consumers in src/. *(evidence: `lesser_holy_transformation.effectUnits[0].effectBundle.grantedTags = "flight:goo`)* |
 | `spells/mage_hand` | `tag-or-schema-mismatch` | `high` | `unknown_rule_key` | RuleOverride ruleKey "telekinetic_object_manipulation" has no consumer in src/rulesets/dnd35e/. *(evidence: `mage_hand.effectUnits[0].effectBundle.ruleOverrides.ruleKey = "telekinetic_objec`)* |
 | `spells/shillelagh` | `tag-or-schema-mismatch` | `high` | `unknown_rule_key` | RuleOverride ruleKey "shillelagh_2d6_damage" has no consumer in src/rulesets/dnd35e/. *(evidence: `shillelagh.effectBundle.ruleOverrides.ruleKey = "shillelagh_2d6_damage"`)* |
 | `spells/slow` | `tag-or-schema-mismatch` | `high` | `unknown_rule_key` | RuleOverride ruleKey "staggered_to_single_action" has no consumer in src/rulesets/dnd35e/. *(evidence: `slow.effectUnits[0].effectBundle.ruleOverrides.ruleKey = "staggered_to_single_ac`)* |

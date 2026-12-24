@@ -163,7 +163,8 @@ function hasDirectHostileObserverWithoutConcealment(
 
     const senses = resolveObserverSensoryProfile(state, otherId);
     const concealment = evaluateConcealmentAndSenses(lightReading.level, otherPos, actorPos, senses, {
-      ...(targetInvisible ? { targetInvisible: true } : {})
+      ...(targetInvisible ? { targetInvisible: true } : {}),
+      ...(lightReading.isMagicalDarkness === true ? { isMagicalDarkness: true } : {})
     });
     if (concealment.missChancePercent === 0) {
       return true;
@@ -479,7 +480,8 @@ export function evaluateStealthDetection(
         { ...senses, scentRangeFt: effScentRangeFt },
         {
           ...(actorSelfTags.includes(DND35E_TRAIT_TAG.Invisible) ? { targetInvisible: true } : {}),
-          targetGrounded: actorGrounded
+          targetGrounded: actorGrounded,
+          ...(lightReading.isMagicalDarkness === true ? { isMagicalDarkness: true } : {})
         }
       );
 

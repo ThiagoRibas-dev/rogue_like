@@ -146,13 +146,15 @@ export function resolveActorEffectiveSensoryProfile(
     }
   }
 
+  const seeInDarkness = tags.includes(DND35E_TRAIT_TAG.SeeInDarkness);
   return {
     lowLightVision,
     darkvisionRangeFt,
     blindsenseRangeFt,
     blindsightRangeFt,
     tremorsenseRangeFt,
-    scentRangeFt
+    scentRangeFt,
+    ...(seeInDarkness ? { seeInDarkness: true } : {})
   };
 }
 

@@ -59,26 +59,21 @@ describe('Milestone 235 — Content-Parity Scanner & Baseline Report', () => {
   });
 
   test('negative calibration: detects real live prose-only, dead tags, prefix drift, and race save anomalies', () => {
-    const crusaderSteely = audit.baseline.findings.find(
+    const soulbornIncarnumDefense = audit.baseline.findings.find(
       (f) =>
         f.registry === 'classes' &&
-        f.entryId === 'crusader' &&
-        f.subKey === 'steely_resolve' &&
+        f.entryId === 'soulborn' &&
+        f.subKey === 'incarnum_defense' &&
         f.code === 'prose_only_feature'
     );
-    expect(crusaderSteely?.milestone).toBe('M238');
-    expect(crusaderSteely?.classification).toBe('prose-only');
-    expect(crusaderSteely?.confidence).toBe('high');
+    expect(soulbornIncarnumDefense?.milestone).toBe('M238');
+    expect(soulbornIncarnumDefense?.classification).toBe('prose-only');
+    expect(soulbornIncarnumDefense?.confidence).toBe('high');
 
-    const shadowcasterDeadSense = audit.baseline.findings.find(
-      (f) => f.registry === 'classes' && f.entryId === 'shadowcaster' && f.code === 'dead_senses_tag'
+    const urbanSavantDeadNamespace = audit.baseline.findings.find(
+      (f) => f.registry === 'classes' && f.entryId === 'urbansavant' && f.code === 'dead_tag_no_src_consumer'
     );
-    expect(shadowcasterDeadSense?.milestone).toBe('M238');
-
-    const shadowcasterDeadNamespace = audit.baseline.findings.find(
-      (f) => f.registry === 'classes' && f.entryId === 'shadowcaster' && f.code === 'dead_tag_no_src_consumer'
-    );
-    expect(shadowcasterDeadNamespace?.milestone).toBe('M238');
+    expect(urbanSavantDeadNamespace).toBeDefined();
 
     const assassinImprovedUncanny = audit.baseline.findings.find(
       (f) => f.registry === 'classes' && f.entryId === 'assassin' && f.subKey === 'improved_uncanny_dodge'

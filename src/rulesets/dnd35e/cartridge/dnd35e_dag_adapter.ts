@@ -77,6 +77,7 @@ import {
   DND35E_FEATURE_TAG,
   DND35E_MANEUVER_KEY,
   DND35E_MARTIAL_STANCE_TAG,
+  DND35E_PACT_KEY,
   DND35E_RULE_KEY,
   DND35E_SHADOW_MAGIC_KEY,
   DND35E_TAG_PREFIX,
@@ -655,11 +656,16 @@ function evaluateDnD35eEntityDAGInternal(
     inAntimagicField ? { inAntimagicField: true } : undefined
   );
   const sysContent = getDnD35SystemContent(state.campaign);
+  const hasActiveBoundVestige = (dndData.boundVestiges ?? []).some((b) => b.expiresAtTurn > (state.globalTurn ?? 0));
+  const preClassTags =
+    hasActiveBoundVestige && !existingTags.includes(DND35E_PACT_KEY.TagBoundVestige)
+      ? [...existingTags, DND35E_PACT_KEY.TagBoundVestige]
+      : existingTags;
   const selfTags =
     prehydrated?.selfTags ??
     projectDnD35ActorSemanticTags(
       dndData,
-      existingTags,
+      preClassTags,
       situationalContext,
       sysContent?.classes,
       sysContent?.skills,

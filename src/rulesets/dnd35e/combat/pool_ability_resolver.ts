@@ -74,7 +74,7 @@ import { executeDeclarativeRitual } from '../magic/ritual_resolver.ts';
 import { recoverSingleMartialManeuver } from './maneuver_resolver.ts';
 import { applyTaintDelta } from '../magic/taint.ts';
 import { buildCombatRuleOverridesFromActiveRules } from '../progression/ledger_modifiers.ts';
-import { projectDnD35ActorSemanticTags } from '../semantic_tags.ts';
+import { hasActorImmunity, projectDnD35ActorSemanticTags } from '../semantic_tags.ts';
 import { resolveActorSkillCheckWithReactions } from '../skills/skill_verb_helpers.ts';
 import { evaluateSpatialCoverInState } from '../spatial/cover_senses.ts';
 import {
@@ -1210,7 +1210,7 @@ function executeDeclarativePoolAction(
 
         const isMindImmune =
           action.isMindAffecting &&
-          (candDnd.immunities.includes('mind_affecting') || candSelfTags.includes('immune:mind_affecting'));
+          hasActorImmunity(candDnd.immunities, candSelfTags, DND35E_IMMUNITY_KEY.MindAffecting);
         if (isMindImmune) {
           const bypassed = eligibilityOverrides.some(
             (ov) =>
@@ -2626,8 +2626,7 @@ function executeDeclarativePoolAction(
       }
       if (
         action.isDeathEffect &&
-        (targetDnd.immunities.includes(DND35E_IMMUNITY_KEY.DeathEffects) ||
-          targetSelfTags.includes(`immune:${DND35E_IMMUNITY_KEY.DeathEffects}`))
+        hasActorImmunity(targetDnd.immunities, targetSelfTags, DND35E_IMMUNITY_KEY.DeathEffects)
       ) {
         return addMessage(state, `${label}: ${targetName} is immune to death effects.`, MessageLogCategory.CombatMiss);
       }
@@ -2855,8 +2854,7 @@ function executeDeclarativePoolAction(
       }
       if (
         action.effectKind === 'death' &&
-        (targetDnd.immunities.includes(DND35E_IMMUNITY_KEY.DeathEffects) ||
-          targetSelfTags.includes(`immune:${DND35E_IMMUNITY_KEY.DeathEffects}`))
+        hasActorImmunity(targetDnd.immunities, targetSelfTags, DND35E_IMMUNITY_KEY.DeathEffects)
       ) {
         return addMessage(
           nextState,

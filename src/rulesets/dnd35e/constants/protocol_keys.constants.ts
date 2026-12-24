@@ -184,7 +184,8 @@ export const DND35E_FEATURE_TAG = {
   PenetratingStrike: 'feature:penetrating_strike',
   DistractingAttack: 'feature:distracting_attack',
   SneakAttackPrefix: 'feature:sneak_attack_',
-  FavoredEnemy: 'feature:favored_enemy'
+  FavoredEnemy: 'feature:favored_enemy',
+  DivineGrace: 'feature:divine_grace'
 } as const;
 
 /** Union of canonical D&D 3.5e class feature tags. */
@@ -275,6 +276,8 @@ export const DND35E_TRAIT_TAG = {
   Blurred: 'trait:blurred',
   LowLightVision: 'trait:low_light_vision',
   Darkvision: 'trait:darkvision',
+  SeeInDarkness: 'trait:see_in_darkness',
+  NoBreathe: 'trait:no_breathe',
   Tremorsense: 'trait:tremorsense',
   Scent: 'trait:scent',
   HideInPlainSight: 'trait:hide_in_plain_sight',

@@ -219,7 +219,19 @@
         "id": "timeless_body",
         "name": "Timeless Body",
         "category": "ex",
-        "description": "No longer suffer ability penalties for aging."
+        "description": "No longer suffer ability penalties for aging.",
+        "ruleOverrides": [
+          {
+            "id": "timeless_body_freeze_aging",
+            "ruleKey": "freeze_aging_penalties",
+            "value": true
+          },
+          {
+            "id": "timeless_body_immune_magical_aging",
+            "ruleKey": "immune_magical_aging",
+            "value": true
+          }
+        ]
       }
     },
     "progression": [

@@ -235,7 +235,11 @@ function hasGeneralBackingMechanics(
     'companionGrant',
     'combatStyleFeatByChoice',
     'milestoneOfFeatureId',
-    'creatureTypeOverride'
+    'creatureTypeOverride',
+    'delayedDamageCapacityByLevel',
+    'sneakAttackRiders',
+    'effectiveClassLevelContribution',
+    'bonusFeatAllowedCategories'
   ];
   for (const k of directKeys) {
     const val = obj[k];

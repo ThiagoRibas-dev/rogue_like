@@ -238,8 +238,9 @@
         "name": "True Incarnation",
         "category": "su",
         "description": "Your type changes to Outsider (native) with alignment DR.",
-        "grantedTags": [
-          "type:outsider"
+        "creatureTypeOverride": "outsider",
+        "grantedSubtypes": [
+          "native"
         ]
       }
     },

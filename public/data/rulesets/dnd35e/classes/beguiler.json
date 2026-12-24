@@ -77,7 +77,7 @@
         "category": "ex",
         "description": "Find and disarm traps with DC above 20.",
         "grantedTags": [
-          "feature:trapfinding"
+          "trait:trapfinding"
         ]
       },
       "cloaked_casting_dc_1": {

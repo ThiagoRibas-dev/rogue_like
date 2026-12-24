@@ -45,6 +45,7 @@ import { detectActorTaintAura } from './taint_summary.ts';
 import { dispelMagicAfflictionsOnTarget, executeDetectDiseaseScan } from '../afflictions/affliction_reactive_magic.ts';
 import { purifyConsumableItems } from '../afflictions/affliction_vectors.ts';
 import { DND35E_IMMUNITY_KEY, DND35E_RULE_KEY } from '../constants/protocol_keys.constants.ts';
+import { hasActorImmunity } from '../semantic_tags.ts';
 import { collectActiveClassAndDomainRuleOverrides, collectActiveFeatRuleOverrides } from '../level_ledger.ts';
 import { revokeModifiersByPathPrefix } from '../modifiers/provenance.ts';
 import { syncDnD35eActorSpatialFootprint } from '../spatial/footprint_resolver.ts';
@@ -528,7 +529,11 @@ export function applySpecialSpellUnit(params: {
     case 'energy_drain': {
       const targetDag = evaluateDnD35eEntityDAG(runningState, targetId);
       const imm = targetDag?.dndData.immunities ?? [];
-      if (imm.includes(DND35E_IMMUNITY_KEY.EnergyDrain) || imm.includes(DND35E_IMMUNITY_KEY.Negative)) {
+      const targetTags = targetDag?.selfTags ?? [];
+      if (
+        hasActorImmunity(imm, targetTags, DND35E_IMMUNITY_KEY.EnergyDrain) ||
+        hasActorImmunity(imm, targetTags, DND35E_IMMUNITY_KEY.Negative)
+      ) {
         const targetName = resolveEntityDisplayName(runningState, targetId, 'Target');
         return addMessage(
           runningState,

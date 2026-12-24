@@ -84,28 +84,32 @@
         "name": "Soul Guardian (Immunity to Fear) (Su)",
         "category": "su",
         "description": "Grants immunity to fear effects while bound to a vestige.",
-        "grantedTags": ["immunity:fear"]
+        "activationCondition": { "selfTagsAll": ["pact:bound_vestige"] },
+        "grantedTags": ["immune:fear"]
       },
       "soul_guardian_slippery_mind": {
         "id": "soul_guardian_slippery_mind",
         "name": "Soul Guardian (Slippery Mind) (Su)",
         "category": "su",
         "description": "Permits a second saving throw against failed enchantment effects 1 round later.",
-        "grantedTags": ["feature:slippery_mind"]
+        "activationCondition": { "selfTagsAll": ["pact:bound_vestige"] },
+        "grantedTags": ["feature:slippery_mind", "trait:slippery_mind"]
       },
       "soul_guardian_energy_drain": {
         "id": "soul_guardian_energy_drain",
         "name": "Soul Guardian (Immunity to Energy Drain) (Su)",
         "category": "su",
         "description": "Grants immunity to energy drain and negative levels while bound to a vestige.",
-        "grantedTags": ["immunity:energy_drain"]
+        "activationCondition": { "selfTagsAll": ["pact:bound_vestige"] },
+        "grantedTags": ["immune:energy_drain"]
       },
       "soul_guardian_mind_blank": {
         "id": "soul_guardian_mind_blank",
         "name": "Soul Guardian (Mind Blank) (Su)",
         "category": "su",
         "description": "Grants immunity to all mind-affecting effects while bound to a vestige.",
-        "grantedTags": ["immunity:mind_affecting"]
+        "activationCondition": { "selfTagsAll": ["pact:bound_vestige"] },
+        "grantedTags": ["immune:mind_affecting"]
       }
     },
     "progression": [

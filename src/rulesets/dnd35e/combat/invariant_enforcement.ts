@@ -37,11 +37,11 @@ import { computeAbilityModifier, computeEffectiveAbilityScore } from '../abiliti
 import { exposeActorToAffliction } from '../afflictions/affliction_exposure.ts';
 import { evaluateDnD35eEntityDAG } from '../cartridge/dnd35e_dag_adapter.ts';
 import { syncActorCompanionsAndFamiliars } from '../companions.ts';
-import { DND35E_TRAIT_TAG } from '../constants/protocol_keys.constants.ts';
+import { DND35E_IMMUNITY_KEY, DND35E_TRAIT_TAG } from '../constants/protocol_keys.constants.ts';
 import { parseParameterizedFeatId } from '../effect_bundle.ts';
 import { collectActiveClassFeaturesAndPools } from '../progression/ledger_features_spells.ts';
 import { syncActorResourcePoolsComponent } from '../progression/ledger_resource_pools.ts';
-import { projectDnD35ActorSemanticTags } from '../semantic_tags.ts';
+import { hasActorImmunity, projectDnD35ActorSemanticTags } from '../semantic_tags.ts';
 import { measureFootprintToFootprintDistanceFt } from '../spatial/footprint_resolver.ts';
 import { getDnD35EntityData, setDnD35EntityData } from '../srd_registry.ts';
 import type { DnD35EntityData, SaveType } from '../types/dnd35e.types.ts';
@@ -1253,11 +1253,10 @@ function evaluateSourceAuraPairAgainstTarget(
     const latestTgt = getDnD35EntityData(nextState, targetId);
     const immuneUntil = latestTgt.auraImmunityUntilTurnBySource?.[immunityKey] ?? -1;
     const alreadyCalmed = latestTgt.conditions.includes('calmed');
-    const isMindAffectingImmune = latestTgt.immunities.includes('mind_affecting');
-    if (immuneUntil <= nextState.globalTurn && !alreadyCalmed && !isMindAffectingImmune) {
-      const totalHd = getActorTotalHitDice(sourceDnd);
-      const chaMod = computeAbilityModifier(computeEffectiveAbilityScore(sourceDnd.abilityScores.cha));
-      const targetSelfTags = projectDnD35ActorSemanticTags(
+    const targetDag = evaluateDnD35eEntityDAG(nextState, targetId);
+    const targetSelfTags =
+      targetDag?.selfTags ??
+      projectDnD35ActorSemanticTags(
         latestTgt,
         [],
         undefined,
@@ -1266,6 +1265,14 @@ function evaluateSourceAuraPairAgainstTarget(
         sysContent.domains,
         sysContent.feats
       );
+    const isMindAffectingImmune = hasActorImmunity(
+      targetDag?.dndData.immunities ?? latestTgt.immunities,
+      targetSelfTags,
+      DND35E_IMMUNITY_KEY.MindAffecting
+    );
+    if (immuneUntil <= nextState.globalTurn && !alreadyCalmed && !isMindAffectingImmune) {
+      const totalHd = getActorTotalHitDice(sourceDnd);
+      const chaMod = computeAbilityModifier(computeEffectiveAbilityScore(sourceDnd.abilityScores.cha));
       const featDcBonus = resolveActorSaveDcBonusFromModifiers(
         sourceDnd,
         sysContent,

@@ -39,7 +39,8 @@ export const CONSOLE_TRAIT_TAG = {
   Telepathy: 'trait:telepathy',
   Immovable: 'trait:immovable',
   ImmovableBare: 'immovable',
-  EatAnyOrganicMatter: 'trait:eat_any_organic_matter'
+  EatAnyOrganicMatter: 'trait:eat_any_organic_matter',
+  NoBreathe: 'trait:no_breathe'
 } as const;
 
 /** Settlement context tags emitted by `environment_tags.ts` (Gap 33). */

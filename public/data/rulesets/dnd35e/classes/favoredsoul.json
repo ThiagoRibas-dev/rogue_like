@@ -70,7 +70,14 @@
         "category": "ex",
         "description": "Gain feathered (good) or batlike (evil) wings granting a 60 ft fly speed.",
         "grantedTags": [
-          "movement:fly_60"
+          "flight:good"
+        ],
+        "ruleOverrides": [
+          {
+            "id": "favored_soul_wings_fly",
+            "ruleKey": "can_fly",
+            "value": true
+          }
         ]
       },
       "favored_soul_dr": {

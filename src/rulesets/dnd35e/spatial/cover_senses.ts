@@ -540,6 +540,7 @@ export function evaluateConcealmentAndSenses(
     readonly targetBlurred?: boolean;
     readonly targetGrounded?: boolean;
     readonly targetDusted?: boolean;
+    readonly isMagicalDarkness?: boolean;
   }
 ): {
   readonly visible: boolean;
@@ -582,7 +583,11 @@ export function evaluateConcealmentAndSenses(
     };
   }
 
-  const isDarkClearedByDarkvision = illumination === 'darkness' && senses.darkvisionRangeFt >= distanceFt;
+  const canSeeInDark =
+    options?.isMagicalDarkness === true
+      ? senses.seeInDarkness === true && senses.darkvisionRangeFt >= distanceFt
+      : senses.darkvisionRangeFt >= distanceFt;
+  const isDarkClearedByDarkvision = illumination === 'darkness' && canSeeInDark;
   const isShadowyClearedByLowLight = illumination === 'shadowy' && senses.lowLightVision;
 
   let missChance: 0 | 20 | 50 = 0;
@@ -617,6 +622,7 @@ export interface TileLightReading {
   readonly level: IlluminationLevel;
   readonly isBright: boolean;
   readonly isSunlight: boolean;
+  readonly isMagicalDarkness?: boolean | undefined;
 }
 
 /** Sunlight/daylight field descriptors recognized by Light Sensitivity mechanics. */
@@ -726,7 +732,8 @@ export function resolveTileLightReading(
   const naturalSunlightActive = ambientOverride === undefined && envProfile.isNaturalSunlight;
   const isSunlight = isBright && (fieldGrantsSunlight || (winner === undefined && naturalSunlightActive));
 
-  return { level, isBright, isSunlight };
+  const isMagicalDarkness = hasMagicalDarknessOverride && level === 'darkness';
+  return { level, isBright, isSunlight, ...(isMagicalDarkness ? { isMagicalDarkness: true } : {}) };
 }
 
 /**
