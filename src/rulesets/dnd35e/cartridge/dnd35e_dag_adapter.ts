@@ -665,7 +665,10 @@ function evaluateDnD35eEntityDAGInternal(
       sysContent?.domains,
       sysContent?.feats,
       sysContent?.conditionEffects,
-      sysContent?.maneuvers
+      sysContent?.maneuvers,
+      sysContent?.creatureTypes,
+      sysContent?.subtypes,
+      sysContent?.templates
     );
   const statusComp = getComponent(state, entityId, ComponentType.StatusEffects) as StatusEffectsComponent | undefined;
   const suspendedStatusSets = statusComp ? collectSuspendedStatusSets(statusComp.activeEffects) : undefined;
@@ -1019,13 +1022,6 @@ function evaluateDnD35eEntityDAGInternal(
     DelayedDamageBufferComponent | undefined;
   const pointAllocations = getComponent(state, entityId, ComponentType.PointAllocation) as
     PointAllocationComponent | undefined;
-  const resolvedExtraModifiers: StatModifier[] = [
-    ...resolveDynamicModifierValues(extraModifiers, dndData, sysContent, {
-      delayedDamageBufferedAmount: delayedBuffer?.bufferedAmount ?? 0,
-      ...(pointAllocations !== undefined ? { pointAllocations } : {}),
-      currentTurn: state.globalTurn
-    })
-  ];
 
   const featRuleOverrides = collectActiveFeatRuleOverrides(
     dndData.feats ?? [],
@@ -1172,6 +1168,14 @@ function evaluateDnD35eEntityDAGInternal(
     ...statusSpellRuleOverrides,
     ...condRuleOverrides,
     ...(activeStanceDef?.stanceProfile?.ruleOverrides ?? [])
+  ];
+  const resolvedExtraModifiers: StatModifier[] = [
+    ...resolveDynamicModifierValues(extraModifiers, dndData, sysContent, {
+      delayedDamageBufferedAmount: delayedBuffer?.bufferedAmount ?? 0,
+      ...(pointAllocations !== undefined ? { pointAllocations } : {}),
+      currentTurn: state.globalTurn,
+      ruleOverrides: preLifeStageRuleOverrides
+    })
   ];
   const hasLiveFreezeAgingOverride = preLifeStageRuleOverrides.some(
     (r) => r.ruleKey === DND35E_RULE_KEY.FreezeAgingPenalties && r.value === true
@@ -1432,9 +1436,41 @@ function evaluateDnD35eEntityDAGInternal(
   const effectiveItemImmunities = inAntimagicField ? itemContrib.mundaneImmunities : itemContrib.immunities;
   const effectiveIncarnumImmunities = inAntimagicField ? [] : incarnumContrib.immunities;
   const effectiveStatusSpellImmunities = inAntimagicField ? [] : statusSpellImmunities;
+  const creatureTypeAndSubtypeImmunities: string[] = [];
+  if (sysContent) {
+    const ctDef = dndData.creatureType ? sysContent.creatureTypes?.[dndData.creatureType] : undefined;
+    if (ctDef) {
+      creatureTypeAndSubtypeImmunities.push(...(ctDef.immunities ?? []));
+      for (const tb of ctDef.traitBundles ?? []) {
+        if (!suppressedIds.includes(tb.bundleId)) {
+          creatureTypeAndSubtypeImmunities.push(...(tb.immunities ?? []));
+        }
+      }
+    }
+    for (const subId of dndData.subtypes ?? []) {
+      const subDef = sysContent.subtypes?.[subId];
+      if (!subDef || suppressedIds.includes(subId)) continue;
+      creatureTypeAndSubtypeImmunities.push(...(subDef.immunities ?? []));
+      for (const tb of subDef.traitBundles ?? []) {
+        if (!suppressedIds.includes(tb.bundleId)) {
+          creatureTypeAndSubtypeImmunities.push(...(tb.immunities ?? []));
+        }
+      }
+    }
+    for (const tplId of dndData.appliedTemplateIds ?? []) {
+      const tpl = sysContent.templates?.[tplId];
+      if (!tpl || suppressedIds.includes(tplId)) continue;
+      for (const sq of tpl.specialQualityBundles ?? []) {
+        if (!suppressedIds.includes(sq.bundleId)) {
+          creatureTypeAndSubtypeImmunities.push(...(sq.immunities ?? []));
+        }
+      }
+    }
+  }
   const mergedImmunities = Array.from(
     new Set([
       ...(dndData.immunities ?? []),
+      ...creatureTypeAndSubtypeImmunities,
       ...effectiveItemImmunities,
       ...effectiveIncarnumImmunities,
       ...effectiveStatusSpellImmunities
@@ -1462,10 +1498,12 @@ function evaluateDnD35eEntityDAGInternal(
   const existingLangs = dndData.languages ?? [];
   const mergedLanguages = Array.from(new Set([...existingLangs, ...grantedLangs, ...itemContrib.grantedLanguages]));
   const hasExtraLanguages = mergedLanguages.length > existingLangs.length;
+  const existingImmunities = dndData.immunities ?? [];
   const hasExtraImmunities =
     effectiveItemImmunities.length > 0 ||
     effectiveIncarnumImmunities.length > 0 ||
-    effectiveStatusSpellImmunities.length > 0;
+    effectiveStatusSpellImmunities.length > 0 ||
+    creatureTypeAndSubtypeImmunities.some((imm) => !existingImmunities.includes(imm));
   const hasExtraItemDr = itemContrib.temporaryDamageReductions.length > 0;
   const mergedTempDr = hasExtraItemDr
     ? [...(dndData.temporaryDamageReductions ?? []), ...itemContrib.temporaryDamageReductions]

@@ -26,14 +26,34 @@
         {
           "abilityId": "domain_travel_power",
           "name": "Travel Granted Power",
-          "actionCost": "standard",
+          "actionCost": "free",
           "usageLimitPoolId": "domain_freedom_of_movement"
         }
       ],
       "resourcePool": {
         "poolId": "domain_freedom_of_movement",
-        "maxBase": 1,
-        "refreshCycle": "rest_8h"
+        "maxBase": 0,
+        "perClassLevel": 1,
+        "refreshCycle": "rest_8h",
+        "actionCost": "free",
+        "poolAction": {
+          "kind": "status_buff",
+          "statusId": "domain_freedom_of_movement_active",
+          "durationRounds": 1,
+          "targetMode": "self",
+          "grantedTags": [
+            "trait:freedom_of_movement",
+            "freedom_of_movement_active"
+          ],
+          "ruleOverrides": [
+            {
+              "id": "travel_fom_escape",
+              "ruleKey": "auto_escape_grapple_and_pins",
+              "value": true,
+              "priority": 10
+            }
+          ]
+        }
       }
     },
     "classSkillsAdded": [
@@ -43,8 +63,28 @@
     "modifiers": [],
     "resourcePool": {
       "poolId": "domain_freedom_of_movement",
-      "maxBase": 1,
-      "refreshCycle": "rest_8h"
+      "maxBase": 0,
+      "perClassLevel": 1,
+      "refreshCycle": "rest_8h",
+      "actionCost": "free",
+      "poolAction": {
+        "kind": "status_buff",
+        "statusId": "domain_freedom_of_movement_active",
+        "durationRounds": 1,
+        "targetMode": "self",
+        "grantedTags": [
+          "trait:freedom_of_movement",
+          "freedom_of_movement_active"
+        ],
+        "ruleOverrides": [
+          {
+            "id": "travel_fom_escape",
+            "ruleKey": "auto_escape_grapple_and_pins",
+            "value": true,
+            "priority": 10
+          }
+        ]
+      }
     },
     "domainSpells": {
       "1": "longstrider",

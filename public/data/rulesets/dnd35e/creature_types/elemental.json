@@ -38,7 +38,7 @@
       "poison",
       "sleep",
       "paralysis",
-      "stun",
+      "stunning",
       "critical_hits",
       "flanking"
     ],
@@ -78,7 +78,7 @@
           "poison",
           "sleep",
           "paralysis",
-          "stun",
+          "stunning",
           "critical_hits",
           "flanking"
         ],

@@ -24,14 +24,29 @@
         {
           "abilityId": "domain_destruction_power",
           "name": "Destruction Granted Power",
-          "actionCost": "standard",
+          "actionCost": "free",
           "usageLimitPoolId": "domain_destruction_smite"
         }
       ],
       "resourcePool": {
         "poolId": "domain_destruction_smite",
         "maxBase": 1,
-        "refreshCycle": "rest_8h"
+        "refreshCycle": "rest_8h",
+        "actionCost": "free",
+        "poolAction": {
+          "kind": "arm_smite",
+          "smiteProfile": {
+            "smiteId": "domain_destruction_smite",
+            "name": "Destruction Smite",
+            "armedStatusId": "domain_destruction_smite_armed",
+            "poolId": "domain_destruction_smite",
+            "actionCost": "free",
+            "attackAbility": "cha",
+            "fixedAttackBonus": 4,
+            "damageScalingSource": "domain_level",
+            "damageScalingId": "destruction"
+          }
+        }
       }
     },
     "classSkillsAdded": [],
@@ -40,7 +55,22 @@
     "resourcePool": {
       "poolId": "domain_destruction_smite",
       "maxBase": 1,
-      "refreshCycle": "rest_8h"
+      "refreshCycle": "rest_8h",
+      "actionCost": "free",
+      "poolAction": {
+        "kind": "arm_smite",
+        "smiteProfile": {
+          "smiteId": "domain_destruction_smite",
+          "name": "Destruction Smite",
+          "armedStatusId": "domain_destruction_smite_armed",
+          "poolId": "domain_destruction_smite",
+          "actionCost": "free",
+          "attackAbility": "cha",
+          "fixedAttackBonus": 4,
+          "damageScalingSource": "domain_level",
+          "damageScalingId": "destruction"
+        }
+      }
     },
     "domainSpells": {
       "1": "inflict_light_wounds",

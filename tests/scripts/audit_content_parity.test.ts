@@ -10,11 +10,11 @@ const REPO_ROOT = resolve(import.meta.dir, '..', '..');
 describe('Milestone 235 — Content-Parity Scanner & Baseline Report', () => {
   const audit = runContentParityAudit(REPO_ROOT);
 
-  test('scans all 21 D&D 3.5e subdirectories, 12 top-level files (1,762 JSON files), and all 5 campaigns', () => {
+  test('scans all 21 D&D 3.5e subdirectories, 12 top-level files (1,764 JSON files), and all 5 campaigns', () => {
     expect(audit.baseline.schemaVersion).toBe(1);
     expect(audit.baseline.rulesetDirCount).toBe(21);
     expect(audit.baseline.rulesetTopLevelCount).toBe(12);
-    expect(audit.baseline.rulesetFilesScanned).toBe(1762);
+    expect(audit.baseline.rulesetFilesScanned).toBe(1764);
     expect(audit.baseline.campaignsScanned).toEqual([
       'default',
       'dnd35e-crypt',
@@ -46,17 +46,25 @@ describe('Milestone 235 — Content-Parity Scanner & Baseline Report', () => {
     const powerAttackIssues = audit.baseline.findings.filter(
       (f) => f.registry === 'feats' && f.entryId === 'power_attack'
     );
+    const destructionIssues = audit.baseline.findings.filter(
+      (f) => f.registry === 'domains' && f.entryId === 'destruction'
+    );
     expect(necklaceIssues).toEqual([]);
     expect(healIssues).toEqual([]);
     expect(poisonSpellIssues).toEqual([]);
     expect(powerAttackIssues).toEqual([]);
+    expect(destructionIssues).toEqual([]);
   });
 
   test('negative calibration: detects real live prose-only, dead tags, prefix drift, and race save anomalies', () => {
-    const destructionPower = audit.baseline.findings.find(
-      (f) => f.registry === 'domains' && f.entryId === 'destruction' && f.code === 'prose_only_domain_power'
+    const barbIndomitable = audit.baseline.findings.find(
+      (f) =>
+        f.registry === 'classes' &&
+        f.entryId === 'barbarian' &&
+        f.subKey === 'indomitable_will' &&
+        f.code === 'prose_only_feature'
     );
-    expect(destructionPower?.milestone).toBe('M236');
+    expect(barbIndomitable?.milestone).toBe('M237');
 
     const shadowcasterDeadSense = audit.baseline.findings.find(
       (f) => f.registry === 'classes' && f.entryId === 'shadowcaster' && f.code === 'dead_senses_tag'

@@ -59,6 +59,7 @@ import { resolveSpellEffectiveCasterLevel } from './spell_modifiers.ts';
 import { resolveAttackRoll } from '../combat/attack_roll.ts';
 import { consumeActionCostFromBudget } from '../action_economy.ts';
 import { resolveEffectiveItemDefinition } from '../equipment/item_inheritance.ts';
+import { resolveActorMagicItemActivation } from '../equipment/magic_item_activation.ts';
 import { DND35E_BASE_AC, resolveTypedModifiers } from '../modifiers.ts';
 import {
   buildCasterTargetRelationalTags,
@@ -451,13 +452,15 @@ export function executeDnD35eSpellCast(
       ? { ...meta, isQuickened: true }
       : meta;
 
-  const actionRes = consumeSpellActionBudget(
-    effectiveBudget,
-    effectiveCastingTime,
-    !isSla && book?.castingMode === 'spontaneous',
-    effectiveMetaForBudget,
-    shouldUseMetamagicSpecialist || (hasRapidSpontaneousDomainCasting && isSpontaneousDomainConversion)
-  );
+  const actionRes: ReturnType<typeof consumeSpellActionBudget> = castContext.bypassActionCost
+    ? { allowed: true, ...(effectiveBudget !== undefined ? { budget: effectiveBudget } : {}) }
+    : consumeSpellActionBudget(
+        effectiveBudget,
+        effectiveCastingTime,
+        !isSla && book?.castingMode === 'spontaneous',
+        effectiveMetaForBudget,
+        shouldUseMetamagicSpecialist || (hasRapidSpontaneousDomainCasting && isSpontaneousDomainConversion)
+      );
   if (!actionRes.allowed) {
     return {
       state: reportActorActionBlocked(state, casterId, {
@@ -1512,7 +1515,37 @@ export function resolveDnD35eSpellItemEffect(
   const spellEffectTags = projectSpellEffectTags(spell, noMetamagic);
   const userTotalBab = userDag ? aggregateProgressionChassis(userDag.dndData.tracks, 0).totalBab : 0;
 
-  let maxActorBookCl = 0;
+  const defaultMinItemCl = Math.max(
+    MIN_MAGIC_ITEM_CASTER_LEVEL,
+    spell.level * MAGIC_ITEM_CL_PER_SPELL_LEVEL - MAGIC_ITEM_CL_OFFSET
+  );
+  const itemActivationType =
+    activationContext?.activationType ??
+    (activationContext?.itemCategory === 'scroll' || (effItemDef?.tags ?? []).includes('scroll')
+      ? 'spell_completion'
+      : activationContext?.itemCategory === 'wand' ||
+          activationContext?.itemCategory === 'staff' ||
+          (effItemDef?.tags ?? []).includes('wand') ||
+          (effItemDef?.tags ?? []).includes('staff')
+        ? 'spell_trigger'
+        : 'use_activated');
+  const magicItemAct = resolveActorMagicItemActivation(state, userId, spellId, itemActivationType, {
+    scrollCasterLevel: activationContext?.casterLevelOverride ?? itemComp?.casterLevel ?? defaultMinItemCl,
+    ...(activationContext?.forcedUmdRoll !== undefined ? { forcedUmdRoll: activationContext.forcedUmdRoll } : {})
+  });
+  if (
+    (activationContext?.activationType !== undefined || activationContext?.enforceActivationCheck === true) &&
+    !magicItemAct.activated
+  ) {
+    const actorName = resolveEntityDisplayName(state, userId, 'Actor');
+    return addMessage(
+      state,
+      `${actorName} fails to activate ${_itemName} (${magicItemAct.failureReason ?? 'activation_failed'}${magicItemAct.dc !== undefined ? `, DC ${magicItemAct.dc}` : ''}).`,
+      MessageLogCategory.System
+    );
+  }
+
+  let maxActorBookCl = magicItemAct.effectiveCasterLevel ?? 0;
   for (const book of Object.values(userDag?.dndData.spellbooksByClass ?? {})) {
     if (book.effectiveCasterLevel > maxActorBookCl) {
       maxActorBookCl = book.effectiveCasterLevel;
@@ -1523,10 +1556,6 @@ export function resolveDnD35eSpellItemEffect(
     activationContext?.itemCategory === 'staff' ||
     (effItemDef?.tags ?? []).includes('staff');
 
-  const defaultMinItemCl = Math.max(
-    MIN_MAGIC_ITEM_CASTER_LEVEL,
-    spell.level * MAGIC_ITEM_CL_PER_SPELL_LEVEL - MAGIC_ITEM_CL_OFFSET
-  );
   let itemCasterLevel =
     activationContext?.casterLevelOverride ??
     itemComp?.casterLevel ??

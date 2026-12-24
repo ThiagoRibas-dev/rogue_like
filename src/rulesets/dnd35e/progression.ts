@@ -1,5 +1,13 @@
+import { DND35E_RULE_KEY } from './constants/protocol_keys.constants.ts';
 import { dndFloor } from './math/multipliers.ts';
-import type { AggregatedChassis, BabCurveType, HitDieTrack, SaveCurveType } from './types/dnd35e.types.ts';
+import type {
+  AggregatedChassis,
+  BabCurveType,
+  DnD35EntityData,
+  HitDieTrack,
+  SaveCurveType
+} from './types/dnd35e.types.ts';
+import type { DnD35RuleOverrideEntry, DnD35SystemContent } from './types/dnd35e_system.types.ts';
 
 export * from './progression/class_features_xp.ts';
 export * from './progression/prestige_casting.ts';
@@ -254,4 +262,75 @@ export function aggregateProgressionChassis(
     abilityIncreaseCount,
     maxHp: Math.max(MIN_HP_PER_HIT_DIE, totalHp + flatBonusHp)
   };
+}
+
+/** Options controlling effective domain power level resolution. */
+export interface EffectiveDomainLevelOptions {
+  /** Optional domain ID being resolved (used to inspect `domainGrantSources`). */
+  readonly domainId?: string | undefined;
+  /** Optional active `RuleOverride`s evaluated for `domain_level_uses_character_level`. */
+  readonly ruleOverrides?: ReadonlyArray<DnD35RuleOverrideEntry> | undefined;
+  /** When true, forces character-level / total-HD scaling regardless of class tracks. */
+  readonly preferCharacterLevel?: boolean | undefined;
+}
+
+/**
+ * Resolves an actor's effective caster/power level for a domain granted power across all
+ * domain-granting classes (Cleric, domain-granting base/prestige classes, and any class recorded in
+ * `domainGrantSources`), with full support for character-level / total-HD scaling (non-class domain
+ * grants such as feats/items/racial domains, `scalingPools.domain_level`, or an active
+ * `domain_level_uses_character_level` `RuleOverride`).
+ *
+ * @param dndData Actor's hydrated D&D 3.5e entity data.
+ * @param sysContent Loaded D&D 3.5e system content (or `null`/`undefined`).
+ * @param options Optional domain ID, active rule overrides, or explicit character-level override.
+ * @returns Effective domain level (minimum `1`).
+ */
+export function resolveEffectiveDomainLevel(
+  dndData: DnD35EntityData,
+  sysContent?: DnD35SystemContent | null,
+  options?: EffectiveDomainLevelOptions
+): number {
+  const totalHd = Math.max(1, aggregateProgressionChassis(dndData.tracks ?? [], 0).totalHD);
+  const scalingPoolVal = dndData.scalingPools?.['domain_level'] ?? 0;
+
+  const usesCharacterLevelRule =
+    options?.preferCharacterLevel === true ||
+    (options?.ruleOverrides ?? []).some(
+      (r) => r.ruleKey === DND35E_RULE_KEY.DomainLevelUsesCharacterLevel && r.value === true
+    );
+  if (usesCharacterLevelRule) {
+    return Math.max(1, totalHd, scalingPoolVal);
+  }
+
+  const grantSources = dndData.domainGrantSources ?? {};
+  const explicitSource = options?.domainId ? grantSources[options.domainId] : undefined;
+  if (explicitSource === 'character_level' || explicitSource === 'total_hd') {
+    return Math.max(1, totalHd, scalingPoolVal);
+  }
+
+  const domainSourceClassIds = new Set<string>();
+  for (const sourceVal of Object.values(grantSources)) {
+    if (sourceVal.startsWith('class:')) {
+      domainSourceClassIds.add(sourceVal.slice('class:'.length));
+    }
+  }
+
+  let domainGrantingLevels = 0;
+  for (const track of dndData.tracks ?? []) {
+    if (track.levels <= 0) continue;
+    const classDef = sysContent?.classes?.[track.trackId];
+    const grantsDomainsByDef =
+      classDef !== undefined &&
+      (Object.values(classDef.featureDetails ?? {}).some((detail) => detail.grantsChoiceKind === 'domains') ||
+        classDef.progression.some((row) => row.domainSpellSlots !== undefined));
+    if (grantsDomainsByDef || domainSourceClassIds.has(track.trackId)) {
+      domainGrantingLevels += track.levels;
+    }
+  }
+
+  if (domainGrantingLevels > 0) {
+    return Math.max(1, domainGrantingLevels, scalingPoolVal);
+  }
+  return Math.max(1, totalHd, scalingPoolVal);
 }

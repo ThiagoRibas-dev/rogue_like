@@ -22,8 +22,9 @@ import {
   DND35E_TRAIT_TAG
 } from '../constants/protocol_keys.constants.ts';
 import { resolveTypedModifiers } from '../modifiers/stacking_engine.ts';
+import { resolveEffectiveDomainLevel } from '../progression.ts';
 import type { AbilityId, DnD35EntityData, StatModifier } from '../types/dnd35e.types.ts';
-import type { DnD35SmiteProfile, DnD35SystemContent } from '../types/dnd35e_system.types.ts';
+import type { DnD35RuleOverrideEntry, DnD35SmiteProfile, DnD35SystemContent } from '../types/dnd35e_system.types.ts';
 
 /** Canonical status ID applied when Paladin's Smite Evil pool is armed. */
 export const SMITE_EVIL_ACTIVE_STATUS_ID = 'pool_smite_evil_active';
@@ -64,7 +65,7 @@ export interface SmiteStrikeContext {
   readonly activeProfile?: DnD35SmiteProfile | undefined;
 }
 
-/** Collects all declarative `DnD35SmiteProfile`s from an actor's active class features and feats. */
+/** Collects all declarative `DnD35SmiteProfile`s from an actor's active class features, domains, feats, and templates. */
 export function collectActiveSmiteProfiles(
   attackerData: DnD35EntityData,
   sysContent?: DnD35SystemContent | null
@@ -79,6 +80,8 @@ export function collectActiveSmiteProfiles(
 
   if (sysContent) {
     const activeFeatures = new Set(attackerData.activeClassFeatures ?? []);
+    const suppressedIds = attackerData.suppressedBundleIds ?? [];
+    const tradedDomains = attackerData.tradedDomainPowers ?? [];
     for (const track of attackerData.tracks ?? []) {
       const cls = sysContent.classes[track.trackId];
       if (!cls) continue;
@@ -90,12 +93,35 @@ export function collectActiveSmiteProfiles(
         }
       }
     }
+    for (const domId of attackerData.domains ?? []) {
+      if (tradedDomains.includes(domId) || suppressedIds.includes(domId)) continue;
+      const domDef = sysContent.domains[domId];
+      const bundle = domDef?.grantedPowerBundle;
+      if (bundle && suppressedIds.includes(bundle.bundleId)) continue;
+      pushProfile(bundle?.smiteProfile);
+      const rp = domDef?.resourcePool ?? bundle?.resourcePool;
+      if (rp?.poolAction?.kind === 'arm_smite') {
+        pushProfile(rp.poolAction.smiteProfile);
+      }
+    }
     for (const featId of attackerData.feats ?? []) {
       const featDef = sysContent.feats[featId];
       if (!featDef) continue;
       pushProfile(featDef.effectBundle?.smiteProfile);
       if (featDef.effectBundle?.resourcePool?.poolAction?.kind === 'arm_smite') {
         pushProfile(featDef.effectBundle.resourcePool.poolAction.smiteProfile);
+      }
+    }
+    for (const tplId of attackerData.appliedTemplateIds ?? []) {
+      if (suppressedIds.includes(tplId)) continue;
+      const tplDef = sysContent.templates?.[tplId];
+      if (!tplDef) continue;
+      for (const sq of tplDef.specialQualityBundles ?? []) {
+        if (suppressedIds.includes(sq.bundleId)) continue;
+        pushProfile(sq.smiteProfile);
+        if (sq.resourcePool?.poolAction?.kind === 'arm_smite') {
+          pushProfile(sq.resourcePool.poolAction.smiteProfile);
+        }
       }
     }
   }
@@ -107,7 +133,7 @@ export function collectActiveSmiteProfiles(
  * Resolves any armed declarative Smite (`DnD35SmiteProfile`) and/or Charging Smite (`trait:charging_smite`)
  * context for the current melee strike:
  * - Evaluates `profile.targetCondition` via `matchesEntityTagCondition`.
- * - Grants `+max(0, attackAbilityMod)` to attack and scaling level/HD bonus damage against valid targets.
+ * - Grants `+fixedAttackBonus` (if specified) or `+max(0, attackAbilityMod)` to attack and scaling level/HD bonus damage against valid targets.
  * - Supports `doubleBonusDamageOnNat20WithoutConfirm`, `rerollIncorporealMissChance`, and Charge damage multipliers.
  */
 export function resolveSmiteAndChargeContext(params: {
@@ -118,6 +144,7 @@ export function resolveSmiteAndChargeContext(params: {
   readonly isChargeAttack: boolean;
   readonly abilityModifiers?: Readonly<Record<AbilityId, number>> | undefined;
   readonly sysContent?: DnD35SystemContent | null | undefined;
+  readonly ruleOverrides?: ReadonlyArray<DnD35RuleOverrideEntry> | undefined;
 }): SmiteStrikeContext {
   const { attackerData, attackerSelfTags, defenderSelfTags, attackerChaMod, isChargeAttack } = params;
   const profiles = collectActiveSmiteProfiles(attackerData, params.sysContent);
@@ -170,6 +197,11 @@ export function resolveSmiteAndChargeContext(params: {
       ? (attackerData.tracks ?? []).filter((t) => t.trackId === clsId).reduce((sum, t) => sum + t.levels, 0)
       : 0;
     baseDmgBonus = Math.max(1, clsLevels);
+  } else if (activeProfile.damageScalingSource === 'domain_level') {
+    baseDmgBonus = resolveEffectiveDomainLevel(attackerData, params.sysContent, {
+      ...(activeProfile.damageScalingId !== undefined ? { domainId: activeProfile.damageScalingId } : {}),
+      ...(params.ruleOverrides !== undefined ? { ruleOverrides: params.ruleOverrides } : {})
+    });
   } else {
     baseDmgBonus = Math.max(
       1,
@@ -184,13 +216,15 @@ export function resolveSmiteAndChargeContext(params: {
     params.abilityModifiers?.[activeProfile.attackAbility] ??
     (activeProfile.attackAbility === 'cha' ? attackerChaMod : 0);
   const chargeMult = isChargingSmiteAttack ? (activeProfile.chargeDamageMultiplier ?? 3) : 1;
+  const smiteAttackBonus =
+    activeProfile.fixedAttackBonus !== undefined ? activeProfile.fixedAttackBonus : Math.max(0, abMod);
 
   return {
     isSmiteAttempt: true,
     isChargingSmiteAttack,
     smiteTargetWasEvil: smiteTargetMatched,
     smiteTargetMatched: true,
-    smiteAttackBonus: Math.max(0, abMod),
+    smiteAttackBonus,
     smiteDamageBonus: baseDmgBonus * chargeMult,
     doubleBonusDamageOnNat20WithoutConfirm: activeProfile.doubleBonusDamageOnNat20WithoutConfirm,
     rerollIncorporealMissChance: activeProfile.rerollIncorporealMissChance,

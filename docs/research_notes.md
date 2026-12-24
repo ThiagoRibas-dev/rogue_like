@@ -1,181 +1,182 @@
-# Milestone 235 Research Notes — Automated Content-Parity Scanner & Baseline Report
+# Milestone 236 — Phase 1 Research Notes: Foundation Taxonomy, Domains, Deities & Ruleset Tables
 
-> **Phase 1 — Research Pass** (`AGENTS.md` §1)
-> **Scope:** Task 235.1 (`scripts/audit-content-parity.ts` read-only scanner) & Task 235.2 (`docs/dnd35e/CONTENT_PARITY_REPORT.md` prioritized backlog keyed to M236–M251 + cross-campaign drift diff across all 5 campaigns).
-> **Status:** Pass 1 ready for user review and confirmation before Phase 2 (`./docs/implementation_plan.md`). No implementation files have been modified.
-
----
-
-## 1. Problem Space & Verified Codebase Discovery
-
-### 1.1 Exact On-Disk Ruleset Inventory (`public/data/rulesets/dnd35e/`)
-
-`docs/MILESTONES.md:3072,3080` references *"19 directories + 12 top-level files (1,677 JSON files)"*. Actual disk state after Phase 64 is **21 subdirectories (1,750 JSON files) + 12 top-level files = 1,762 JSON files (3,230.8 KB)**:
-
-| Kind | Registry / File | Files | Size (KB) | Target Milestone |
-| --- | --- | ---: | ---: | --- |
-| Dir | `classes/` | 58 | 537.6 | M237 (Core 11 PHB), M238 (Non-PHB base), M239 (Prestige) |
-| Dir | `conditions/` | 48 | 24.6 | M246 |
-| Dir | `creature_types/` | 15 | 22.5 | M236 |
-| Dir | `deities/` | 37 | 109.6 | M236 |
-| Dir | `diseases/` *(new in Phase 64)* | 20 | 21.0 | **Unassigned (confirm: M246 or M236?)** |
-| Dir | `domains/` | 22 | 42.8 | M236 |
-| Dir | `feats/` | 367 | 325.5 | M243 (`a*`–`l*`), M244 (`m*`–`z*`) |
-| Dir | `items/` | 308 | 267.4 | M250 |
-| Dir | `maneuvers/` | 19 | 14.0 | M245 |
-| Dir | `poisons/` *(new in Phase 64)* | 48 | 45.7 | **Unassigned (confirm: M246 or M250?)** |
-| Dir | `psionic_powers/` | 42 | 39.4 | M245 |
-| Dir | `races/` | 175 | 642.7 | M240 (humanoid), M241 (non-dragon monster), M242 (dragon) |
-| Dir | `shadow_mysteries/` | 3 | 2.8 | M245 |
-| Dir | `skill_tricks/` | 1 | 1.5 | M245 |
-| Dir | `skills/` | 56 | 66.5 | M245 |
-| Dir | `soulmelds/` | 4 | 10.9 | M245 |
-| Dir | `spells/` | 485 | 878.3 | M246 (Conj/Necro/Univ), M247 (Abj/Div), M248 (Evo/Ench/Ill), M249 (Trans) |
-| Dir | `subtypes/` | 21 | 11.5 | M236 |
-| Dir | `templates/` | 16 | 28.3 | M236 |
-| Dir | `truename_utterances/` | 3 | 4.5 | M245 |
-| Dir | `vestiges/` | 2 | 3.4 | M245 |
-| Top | `command_authority.json` | 1 | 19.7 | M236 |
-| Top | `crafting_rules.json` | 1 | 4.7 | M250 |
-| Top | `demographic_profiles.json` | 1 | 7.9 | M236 |
-| Top | `effects.json` *(base content)* | 1 | 1.7 | M251 |
-| Top | `familiars.json` | 1 | 8.0 | M236 |
-| Top | `item_enhancements.json` | 1 | 25.2 | M250 |
-| Top | `leadership.json` | 1 | 2.3 | M236 |
-| Top | `reincarnate_tables.json` | 1 | 2.2 | M236 |
-| Top | `settlement_categories.json` | 1 | 3.3 | M236 |
-| Top | `species_compatibility.json` | 1 | 13.5 | M236 |
-| Top | `stage_tables.json` | 1 | 36.9 | M236 |
-| Top | `status.json` *(base content)* | 1 | 5.0 | M251 |
-| **Total** | **21 subdirs + 12 top-level** | **1,762** | **3,230.8** | **M236–M251** |
-
-Note also: `diseases/golden_ice_ravage.json` is stored under `diseases/` (legacy path) while other ravages live under `poisons/`.
-
-### 1.2 Exact Campaign Inventory (`public/data/campaigns/`)
-
-| Campaign | `rulesetId` | Top-Level JSON Files | Subdirs |
-| --- | --- | ---: | --- |
-| `default` | `classic` | 48 | `[]` |
-| `dnd35e-crypt` | `dnd35e` | 37 | `[]` |
-| `megacampaign` | `classic` | 31 | `[]` |
-| `realms-of-shroudgarde` | `dnd35e` | 45 | `[]` |
-| `shroudgarde` | `classic` | 46 | `[]` |
-
-Two important discrepancies from `docs/MILESTONES.md:3180`:
-1. **None** of the 5 campaigns contain a `conditions/` subdirectory on disk (`conditions/` exists only under `public/data/rulesets/dnd35e/conditions/`).
-2. Out of **46** JSON filenames shared across `≥2` campaigns, **44 differ by SHA-1 hash** (only `keybinds.json` and `need_definitions.json` are identical across all sharing campaigns). Crucially, the campaigns span **two rulesets** (3 `classic`, 2 `dnd35e`), so naive byte-diffing will flood the report unless we separate **intentional narrative/ruleset overrides** (`areas.json`, `entities.json`, `quests.json`, `dialogues.json`, `manifest.json`, `theme.json`, `tiles.json`) from **rule-bearing shadow copies** (`status.json`, `effects.json`, `fields.json`, `items.json`, `law_profiles.json`, `reactions.json`, `tag_registry.json`, `trait_registry.json`, `rules.json`, `spawn_pools.json`).
-
-### 1.3 Live Verification of Seeded Defects & Newly Surfaced Real Issues
-
-Inspecting the roadmap's example defects reveals that Phase 64 already resolved several of them, while surfacing **real live parity issues** the scanner must catch:
-
-| Entry | Roadmap Claim | Actual Current State on Disk | Scanner Signal Expected |
-| --- | --- | --- | --- |
-| `races/dwarf.json` | Missing `+2` vs. poison | Has `dwarven_resistance_poison` (`+2` vs. `effect:poison`), **AND** unconditional `saveBonuses: { fort: 2, ref: 2, will: 2 }` | Flag broad unconditional `saveBonuses` anomaly for human review (Dwarves get `+2` vs. spells/SLAs/poison, not all saves) |
-| `items/necklace_of_adaptation.json` | `"inhaled_poison"` mismatch | Fixed: `"effect:poison+vector:inhaled"` | `wired` (positive calibration check) |
-| `spells/heal.json` | Missing `"diseased"` | Fixed: `curesConditions` includes `"diseased"` | `wired` (positive calibration check) |
-| `spells/poison.json` | Missing file | Exists on disk (along with `spells/contagion.json`) | `wired` |
-| `classes/monk.json` | Prose-only `purity_of_body`, `diamond_body` | Both now carry `grantedTags`; **however**, `evasion` & `still_mind` have **no** backing modifiers/tags/overrides in `featureDetails` | Must distinguish `feature:<id>` auto-consumed tags (e.g., `feature:evasion` in `protocol_keys.constants.ts:171`) from truly `prose-only` features (`still_mind`) |
-| `classes/druid.json` & `classes/paladin.json` | Prose-only immunities | `venom_immunity` (`immunity:poison`) and `divine_health` (`immunity:disease`) now carry tags | `wired` for tag presence; flag `immunity:` vs `immune:` prefix alias drift! |
-| `classes/shadowcaster.json` | Scope bug on poison/disease immunity | `sustaining_shadow_3` now uses `immunity:poison:nonmagical`, `immunity:disease:nonmagical`; **however**, `umbral_sight_30`, `umbral_sight_60`, `sustaining_shadow_1/2/4` emit `"senses:darkvision:30"`, `"senses:darkvision:60"`, `"senses:see_in_darkness"`, `"sustaining_shadow:*"` — **zero consumers in `src/`**! | `tag-or-schema-mismatch` (unrecognized/dead tag strings) |
-| `domains/destruction.json` | Missing/bad `contagion` ref | `domainSpells["3"] === "contagion"` resolves; **however**, `grantedPowerBundle.modifiers` is `[]` and `activatedAbilities` has no effect payload while `grantedPowerDescription` states *"Smite 1/day: +4 attack, +cleric level damage"* | `prose-only` |
-
-**Major discovery — dual immunity prefix drift:** `src/rulesets/dnd35e/constants/protocol_keys.constants.ts:112` declares `DND35E_TAG_PREFIX.Immune = 'immune:'`, **not** `'immunity:'`. `src/rulesets/dnd35e/afflictions/affliction_immunity.ts:13–14` accepts **both** `'immune:'` and `'immunity:'`, whereas `pool_ability_resolver.ts:946,2794` and `dnd35e_ranged_adapter.ts:259` check only `'immune:'`. Meanwhile `monk.json`, `druid.json`, `paladin.json`, and `shadowcaster.json` emit `'immunity:*'`. The scanner should explicitly detect unrecognized/aliased tag prefixes across **all** registries (`immunity:`, `immune:`, `senses:`, `sustaining_shadow:`, `trait:`, `armor:`, `load:`, `alignment:`, `lang:`, `bypass:`, `effect:`, `vector:`).
+> **Scope (`docs/MILESTONES.md`):**
+> - **Task 236.1 — Creature Types, Subtypes & Templates:** `creature_types/` (15), `subtypes/` (21), `templates/` (16).
+> - **Task 236.2 — Domains, Deities & Ruleset Tables:** `domains/` (22), `deities/` (37), plus 8 top-level tables (`familiars.json`, `leadership.json`, `command_authority.json`, `stage_tables.json`, `species_compatibility.json`, `demographic_profiles.json`, `settlement_categories.json`, `reincarnate_tables.json`).
+> - **Total Footprint:** 111 JSON files in 5 directories + 8 top-level tables (~315 KB).
+> - **Authoritative SRD Order:** `srd.dndtools.org` → `realmshelps.net` → `new.dndtools.org` → `dndtools.one`.
 
 ---
 
-## 2. Phase 1 Checklist
+## 1. Inventory & Parity Gap Audit (Automated + Deep Manual SRD Inspection)
 
-### 2.1 Console Generalization & Anti-Silo Trade-Off Check
+### 1.1 Automated M235 Baseline Findings Routed to M236 (9 Total)
+
+| # | File | Finding Kind | Current JSON | Root Cause |
+| --- | --- | --- | --- | --- |
+| 1 | `subtypes/incorporeal.json` | `engine-primitive-gap` | `ruleOverrides: [{ ruleKey: "auto_succeed_move_silently", value: true }]` | Zero consumer in `src/rulesets/dnd35e/`. `spatial/stealth_resolver.ts:147` (`computeStealthCheckRoll`) rolls d20 normally without checking a rule override, and `DND35E_RULE_KEY` has no entry for it. |
+| 2 | `templates/wyrm_of_war.json` | `dead-tag` | `grantedTags: ["archetype:wyrm_of_war"]` | Unregistered `archetype:` namespace with zero consumer in `src/`. (The template's actual mechanics — `bonusFeatPerNHitDice: 4`, `bonusFeatSlotCategory`, `grantsWeaponProficiencies`, `grantsArmorProficiencies` — are already structured and tested in `myn_dragon_benchmarks.test.tsx`.) |
+| 3 | `domains/death.json` | `hollow-pool` | `domain_death_touch` (`maxBase: 1`, no `poolAction`) | Death Touch (SRD: melee touch attack, roll `1d6` per cleric level; if total ≥ target's current HP, target dies; death effect) has no `poolAction`. |
+| 4 | `domains/destruction.json` | `hollow-pool` | `domain_destruction_smite` (`maxBase: 1`, no `poolAction`) | Destruction Smite (SRD: `+4` attack, `+cleric level` damage on a single melee attack, any target) has no `poolAction`. Existing `arm_smite` supports `attackAbility` but lacks a fixed attack bonus (`fixedAttackBonus: 4`) and `collectActiveSmiteProfiles` doesn't scan domains yet. |
+| 5 | `domains/strength.json` | `hollow-pool` | `domain_feat_of_strength` (`maxBase: 1`, no `poolAction`) | Feat of Strength (SRD: free action, enhancement bonus to Strength equal to cleric level for 1 round, 1/day) has no `poolAction`. Existing `status_buff` already handles self buffs with `valueFormula` modifiers! |
+| 6 | `creature_types/ooze.json` | `unrecognized-immunity` | `immunities: [..., "gaze_attacks", "visual_illusions"]` | Not in `DND35E_IMMUNITY_KEY` or `protocol_tag_validator.ts`. Oozes are sightless (`trait:sightless` already exists in `DND35E_TRAIT_TAG.Sightless`!). |
+| 7 | `creature_types/undead.json` | `unrecognized-immunity` | `immunities: [..., "nonlethal_damage"]` | Non-canonical alias; engine/validator canonical token is `"nonlethal"`. |
+| 8 | `subtypes/incorporeal.json` | `unrecognized-immunity` | `immunities: ["nonmagical_attacks"]` | Non-canonical token. Engine already enforces incorporeal immunity to nonmagical attacks via `subtype:incorporeal` in `combat_exchange_roll_phase.ts:118` and `dag_resolver.ts`. |
+| 9 | *(cross-cutting in 5 creature types)* | **Silent RAW Bug (missed by scanner)** | `"stun"` in `undead`, `construct`, `ooze`, `plant`, `elemental` | `DND35E_IMMUNITY_KEY.Stunning = 'stunning'` (`protocol_keys.constants.ts:794`) and `spell_cast_units.ts:512` check `imm.includes('stunning')`! Because all 5 creature types wrote `"stun"` instead of `"stunning"`, **none of them are actually immune to stunning in live combat!** |
+
+---
+
+### 1.2 Deep Manual SRD & Structural Findings Beyond the Automated Scanner
+
+#### A. `creature_types/` (15 files)
+- **Live Stunning Immunity Bug (5 files):** `undead.json`, `construct.json`, `ooze.json`, `plant.json`, `elemental.json` all use `"stun"` instead of canonical `DND35E_IMMUNITY_KEY.Stunning` (`"stunning"`).
+- **Missing Core SRD Immunities:**
+  - `undead.json`: missing `"mind_affecting"`, `"fatigue"`, `"exhaustion"` (SRD Undead traits); uses `"nonlethal_damage"` instead of `"nonlethal"`.
+  - `construct.json`: missing `"fatigue"`, `"exhaustion"`, `"nonlethal"`, `"ability_drain"`, `"energy_drain"` (SRD Construct traits).
+  - `ooze.json`: missing `"mind_affecting"`, `"polymorph"` (SRD Ooze traits); lacks `"trait:sightless"` (`DND35E_TRAIT_TAG.Sightless`) to back its gaze/visual-illusion immunity cleanly.
+  - `plant.json`: missing `"polymorph"` (SRD Plant traits).
+- **Remaining 10 creature types** (`aberration`, `animal`, `dragon`, `fey`, `giant`, `humanoid`, `magical_beast`, `monstrous_humanoid`, `outsider`, `vermin`): HD, BAB, good saves, skill points, darkvision/low-light, and proficiencies match SRD 3.5e cleanly.
+
+#### B. `subtypes/` (21 files)
+- `incorporeal.json`: `auto_succeed_move_silently` has zero consumer; `"nonmagical_attacks"` is non-canonical.
+- `swarm.json`: already cleanly wired (`traitBundles`, `incomingDamageMultipliers`, `immune_to_single_target_spells`).
+- **Missing Subtype Definitions Referenced by `templates/`:**
+  - `half_celestial.json` and `half_fiend.json` declare `"addSubtypes": ["native", ...]`, but `subtypes/native.json` does **not** exist in `subtypes/`!
+  - `phrenic.json` declares `"addSubtypes": ["psionic"]`, and `DND35E_SUBTYPE_TAG.Psionic` exists, but `subtypes/psionic.json` does **not** exist in `subtypes/`!
+  - `ghost.json`, `lich.json`, `vampire.json` declare `"addSubtypes": ["augmented_humanoid"]`, whereas `subtypes/augmented.json` exists (`"augmented"`).
+- **Bare metadata tags in alignment/aquatic subtypes:** `aquatic.json` has `"amphibious_or_water_breathing"` (engine uses canonical `trait:water_breathing`), while `chaotic`/`evil`/`good`/`lawful` carry `"weapons_*_aligned"` (note: SRD states alignment-subtyped creatures' natural & wielded weapons overcome aligned DR — can be backed declaratively via `weapon_bypass:<alignment>` or `trait:water_breathing`!).
+
+#### C. `templates/` (16 files)
+- **`half_celestial.json` & `half_fiend.json`:**
+  - Missing `slaUnlocksByHd` even though `templates.ts:302`, `sla_scaling.ts:141`, and `dnd35e_validator.ts:468` **already implement `template.slaUnlocksByHd`**!
+  - Existing spell availability check:
+    - Half-Celestial SRD SLAs already in `spells/`: `protection_from_evil` (1 HD, 3/day), `bless` (1 HD, 1/day), `aid` (3 HD), `cure_serious_wounds` (5 HD), `neutralize_poison` (5 HD), `holy_smite` (7 HD), `remove_disease` (7 HD), `dispel_evil` (9 HD), `holy_word` (11 HD), `holy_aura` (13 HD, 3/day), `resurrection` (19 HD). *(Missing in `spells/`: `detect_evil`, `hallow`, `mass_charm_monster`, `summon_monster_ix`.)*
+    - Half-Fiend SRD SLAs already in `spells/`: `darkness` (1 HD, 3/day), `desecrate` (3 HD), `poison` (7 HD, 3/day), `contagion` (9 HD), `blasphemy` (11 HD), `horrid_wilting` (15 HD), `destruction` (19 HD). *(Missing in `spells/`: `unholy_blight`, `unholy_aura`, `unhallow`, `summon_monster_ix`.)*
+  - Missing `hdScalingByHd` for SRD DR scaling (`5/magic` at 1–11 HD → `10/magic` at 12+ HD — `templates.ts:332` already supports `hdScalingByHd`, just like `celestial.json` & `fiendish.json`!).
+  - Missing Smite Evil / Smite Good `specialQualityBundles` (currently only bare tag `"smite_evil"` / `"smite_good"`).
+- **`lich.json`:**
+  - Missing `"polymorph"` in `immunities` (SRD Lich: *"Immunity to cold, electricity, polymorph, and mind-affecting attacks"*).
+  - Has `"spellResistanceBonus": 15` — **non-SRD!** SRD Liches do **not** have Spell Resistance (checked `srd.dndtools.org` / MM p. 166; zero tests assert Lich SR 15).
+- **`zombie.json`:** uses bare `"single_actions_only"` in `grantedTags` instead of canonical `DND35E_TRAIT_TAG.SingleActionsOnly` (`"trait:single_actions_only"`).
+- **`wyrm_of_war.json`:** dead `"archetype:wyrm_of_war"` tag; remove or keep zero dead tags.
+
+#### D. `domains/` (22 files)
+1. **5 Hollow Granted Power Pools (3 flagged by M235 + 2 masked by passive fields):**
+   - `death.json`: `domain_death_touch` (no `poolAction`).
+   - `destruction.json`: `domain_destruction_smite` (no `poolAction`).
+   - `strength.json`: `domain_feat_of_strength` (no `poolAction`).
+   - `travel.json`: `domain_freedom_of_movement` has `maxBase: 1` (SRD: **1 round per cleric level per day** → `maxBase: 0, perClassLevel: 1`!) and **no `poolAction`** (missed by M235 because `classSkillsAdded: ["survival"]` made it look non-hollow). `DND35E_TRAIT_TAG.FreedomOfMovement` (`trait:freedom_of_movement`) already exists!
+   - `animal.json`: `domain_speak_with_animals` has **no `poolAction`** (missed by M235 because `classSkillsAdded: ["knowledge_nature"]`). `spells/speak_with_animals.json` already exists!
+2. **Passive Granted Power with Zero Engine Consumer:**
+   - `magic.json`: *"Use spell completion and spell trigger devices as a wizard of one-half your cleric level (min 1)"* only emits `grantedTags: ["domain:magic"]` with **zero** consumer in `src/`. `equipment/weapon_scaling.ts:151` (`resolveMagicItemActivation`) and `magic/spell_cast_resolver.ts:1468` (`resolveDnD35eSpellItemEffect`) are the canonical magic-item activation SPOCs.
+3. **12 Duplicate Placeholder Spells Across 9 Domains (all 12 SRD replacements currently missing from `spells/`):**
+   - `air`: L2 `gaseous_form` (SRD: *Wind Wall*), L8 `control_winds` (SRD: *Whirlwind*)
+   - `animal`: L4 `hold_animal` (SRD: *Summon Nature's Ally IV*), L8 `animal_shapes` (SRD: *Summon Nature's Ally VIII*)
+   - `earth`: L5 `earthquake` (SRD: *Wall of Stone*)
+   - `evil`: L4 `desecrate` (SRD: *Unholy Blight*), L8 `blasphemy` (SRD: *Unholy Aura*)
+   - `fire`: L4 `fire_storm` (SRD: *Wall of Fire*)
+   - `knowledge`: L5 `legend_lore` (SRD: *True Seeing*)
+   - `plant`: L5 `control_plants` (SRD: *Wall of Thorns*)
+   - `travel`: L5 `dimension_door` (SRD: *Teleport*)
+   - `water`: L3 `control_water` (SRD: *Water Breathing*)
+   - **Verified:** 0 of those 12 SRD spells currently exist in `public/data/rulesets/dnd35e/spells/`. Adding spell JSONs belongs to the Spell Audit milestones (M247–M250) unless we explicitly choose to author those 12 domain spells now or track them as explicit M247–M250 handoff items.
+
+#### E. `deities/` (37 files)
+- All 37 deities have valid alignments, domains, favored weapons, `tagAffinities`, `tabooTags`, `deedReactionRules`, and 2 `favorTierBoons` (`favored` + `chosen`).
+- **19 PHB core deities** have populated `prayerInterventions` (`favoredAid`, `chosenAid`, `anathemaRebuke`).
+- **18 non-PHB deities** (`aasterinian`, `afflux`, `astilabor`, `bahamut`, `chronepsis`, `doresain`, `evening_glory`, `falazure`, `garyx`, `hlal`, `ilsensine`, `io`, `kurtulmak`, `lolth`, `orcus`, `tamara`, `tiamat`, `zuoken`) have **no `prayerInterventions`**.
+- Checked `src/systems/religion.system.ts:1343-1379`: when `prayerInterventions` is absent, praying falls back cleanly to `'prayer_quiet'` (no crash, grants `+5` favor, emits whisper) — however, devotees of those 18 deities at `favored`/`chosen` tier receive **zero active prayer aid** and **zero anathema rebuke** compared to PHB deities.
+
+#### F. 8 Top-Level Ruleset Tables
+- `familiars.json`: 17 entries (10 core SRD familiars, 2 improved familiars, 5 psicrystals); all `creatureRaceId` resolve to valid `races/*.json`; all master bonuses and L1–20 `masterLevelProgression` match PHB p. 52–53 RAW. (Note: `lizard` proxies `toad`, `homunculus_improved` proxies `hawk`, `pseudodragon_improved` proxies `dragon_copper`, psicrystals proxy `rat` — valid until dedicated monster races exist in M237–M239.)
+- `reincarnate_tables.json`: 12 entries covering 1–100 with zero gaps/overlaps, all `raceId` valid, physical modifiers match PHB p. 270 RAW.
+- `leadership.json`, `command_authority.json`, `stage_tables.json`, `species_compatibility.json`, `demographic_profiles.json`, `settlement_categories.json`: schema-valid, 0 M235 findings, actively consumed by their respective Tier 2/Tier 1 systems.
+
+---
+
+## 2. Console Generalization & Anti-Silo Trade-Off Decision Table
 
 | Feature / Silo | Candidate Console Primitive | Why Generalize (Reuse & Mod Leverage) | Why Not / Boundaries (Risks & Exclusions) | Verdict |
 | --- | --- | --- | --- | --- |
-| Protocol tag validation logic duplicated inside `scripts/run-validator.ts` (`checkEnhTag` + two branches of `scanProtocolTags`, lines 603–618, 706–738) | Extract pure shared helper `validateProtocolTag(tag, contextLabel)` into a shared script/util helper (or reuse inside `scripts/run-validator.ts` and `scripts/audit-content-parity.ts`) | Eliminates 3x copy-pasted prefix `if/else` chains right now; guarantees M235 report and M252 CI gate (`run-validator.ts`) share the exact same canonical tag sets from `protocol_keys.constants.ts`. | Keep `run-validator.ts` behavior strictly unchanged in M235 (do NOT turn M235 into a failing CI gate yet — M235 is read-only discovery). Only add new prefix checks (`immunity:`, `senses:`, `effect:`, `vector:`) in the *parity scanner* or behind a non-fatal audit mode until M236–M251 fix existing debt. | **Generalize (extract shared tag-check helper, additive audit mode)** |
-| Scanner orchestration & classification engine (`wired` / `prose-only` / `tag-or-schema-mismatch` / `missing-reference` / `intentionally-narrative`) | Split `scripts/audit-content-parity/` into small, single-concern modules (generic report/finding types & Markdown emitter + D&D 3.5e registry descriptors & prose/ref/tag evaluators + campaign drift comparator) | Matches the existing `scripts/audit-dnd35e-corpus/` pattern (clean modular files under `~250` lines), keeps D&D 3.5e rules out of generic report/diff logic, and makes M252 allowlist + exit-code gating a tiny diff. | Do **not** build a full multi-ruleset plugin framework in `src/` or touch runtime ECS/loader code — this is dev-time CLI tooling under `scripts/`, not Tier 1 runtime architecture. | **Keep in `scripts/audit-content-parity/` (modular, read-only)** |
-| Cross-campaign drift diff | Generic JSON structural diff helper comparing campaigns against canonical base (grouped by `rulesetId`) | Reuses across all 5 campaigns now and future mod campaigns; distinguishes structural key additions/removals from pure hash diffs. | Do **not** merge or auto-rewrite campaign files in M235 (strictly read-only). Exclude cosmetic/layout fields (`fg`, `bg`, `spriteId`, `x`, `y`) from rule-drift noise. | **Generalize as pure read-only structural diff helper in `scripts/`** |
-| Hardcoded prose-only allowlist | Optional JSON allowlist path (`scripts/audit-content-parity/allowlist.json` or empty placeholder in M235, populated in M252) | Lets M235 output clean baseline counts and M252 lock in `intentionally-narrative` / explicitly deferred entries without editing `.ts` files. | Do **not** pre-suppress defects in M235 to artificially lower findings. Keep allowlist empty or strictly documented narrative-only entries until review. | **Defer population to M252; keep schema ready in M235** |
+| Domain Death Touch (`death.json`) | New declarative Tier 2 `poolAction` kind: `melee_touch_hp_threshold_death` (in `DnD35PoolActionDescriptorSchema`) | Reusable for any HP-threshold touch death/slay effect (Death domain, Assassin/Blackguard variants, campaign monster powers, future *Power Word* style pool abilities) with zero domain-ID checks. | Keep in Tier 2 (`dnd35e`) rather than Tier 1 Console because d20 touch AC, dice-per-level scaling, and `DND35E_IMMUNITY_KEY.DeathEffects` are D&D 3.5e ruleset laws. | **Generalize at Tier 2** (`poolAction` kind) |
+| Destruction Smite (`destruction.json`) & Half-Celestial/Half-Fiend Smite | Extend Tier 2 `DnD35SmiteProfileSchema` with optional `fixedAttackBonus` + extend `collectActiveSmiteProfiles` to scan `domains` and `templates`/`specialQualityBundles` | Reuses the exact existing Smite pipeline (`arm_smite` + `resolveSmiteAndChargeContext`) across classes, feats, domains, AND templates with zero parallel combat paths. | Do not invent a separate `domain_smite` action or push smite math to Tier 1 Console. | **Extend Tier 2 SPOC** (`DnD35SmiteProfile` + `collectActiveSmiteProfiles`) |
+| Animal Domain `speak_with_animals` (`animal.json`) & future SLA-backed domain/feature pools | New declarative Tier 2 `poolAction` kind: `cast_sla_spell` (delegating to existing `executeDnD35eSpellCast` with `bypassSlotSpend: true` & `casterLevelSource`) | Immediately powers `domains/animal.json` (`speak_with_animals`) AND any future domain, prestige class, or item pool that grants a 1/day spell-like activation without duplicating spell resolution. | Don't duplicate `slaUnlocksByHd` (which creates standalone `sla:<spellId>` pools); `cast_sla_spell` specifically backs an already-declared `ResourcePoolDescriptor` on a domain/feature. | **Generalize at Tier 2** (`cast_sla_spell` poolAction) |
+| Strength Domain (`strength.json`) & Travel Domain (`travel.json`) | Reuse existing Tier 2 `status_buff` `poolAction` (adding optional `valueFormula` resolution on `status_buff` modifiers if not yet evaluated, plus `grantedTags: ["trait:freedom_of_movement"]`) | Zero new `poolAction` kinds! `status_buff` already handles self buffs, duration, `sourcePath` revocation, `modifiers`, and `grantedTags`. | Keep `status_buff` focused on timed self/ally buffs; do not bloat it with attack rolls or spell casting. | **Reuse & Slightly Extend Tier 2 SPOC** (`status_buff`) |
+| Incorporeal silent movement (`subtypes/incorporeal.json`) | Canonical `DND35E_RULE_KEY.AutoSucceedMoveSilently` (`'auto_succeed_move_silently'`) honored inside `stealth_resolver.ts` (`computeStealthCheckRoll` / opposed Listen checks) | Any subtype, spell, item, or template (e.g., *Silence* boots, ghostly mounts, custom campaign spirits) can declare the same `RuleOverride` without checking `subtype:incorporeal`. | Keep inside Tier 2 `stealth_resolver.ts` (Move Silently / Listen are D&D 3.5e skills, not generic Console physics). | **Wire Tier 2 `RuleOverride` SPOC** |
+| Magic Domain wizard scroll/wand equivalence (`domains/magic.json`) | Canonical `DND35E_RULE_KEY.MagicItemEffectiveCasterClass` (e.g., `{ classId: 'wizard', levelDivisor: 2, minLevel: 1 }`) or typed helper consumed by `resolveMagicItemActivation` / item activation | Reusable by Magic domain, Artificer/Spellthief/factotum-style prestige features, and custom homebrew domains without hardcoding `domain:magic`. | Don't rewrite the whole consumable pipeline; add a clean helper `resolveActorMagicItemActivationContext(state, actorId, spellId, activationType)` that feeds existing `resolveMagicItemActivation`. | **Wire Tier 2 `RuleOverride` + Helper SPOC** |
+| Sightless gaze/visual-illusion immunity (`creature_types/ooze.json`) | Canonical `DND35E_TRAIT_TAG.Sightless` (`trait:sightless`) + canonical immunity keys (`gaze_attacks`, `visual_illusions` OR normalized via `trait:sightless` in gaze/illusion checks) | Already partially exists as `DND35E_TRAIT_TAG.Sightless`! Making gaze/visual-illusion checks respect `trait:sightless` (and registering canonical immunity keys if needed) works for Oozes, Grimlocks, blinded creatures, and custom sightless monsters. | Don't create one-off `ooze` checks; tie to `trait:sightless` and canonical immunity keys. | **Consolidate on Tier 2 Trait + Immunity SPOC** |
+| Non-PHB Deity `prayerInterventions` (`deities/*.json`) | Pure Tier 3 JSON data authoring using existing `DeityDefinition.prayerInterventions` (`ConsequenceAction[]`) | Zero engine changes; brings all 37 deities to 100% gameplay parity in `religion.system.ts`. | Do not add hardcoded fallback buffs in `religion.system.ts` when data authoring cleanly expresses each deity's flavor (e.g., Bahamut radiance/protection vs. Orcus negative energy/fear). | **Tier 3 Data Parity** (confirm with user) |
 
 ---
 
-### 2.2 Existing Primitives & Fragmentation Audit (SPOC)
+## 3. Existing Primitives & Fragmentation Audit (SPOC)
 
-| Operation / Concern | Existing Call Sites Audited | Canonical SPOC Owner | Reuse / Consolidation Plan |
+| Operation / Concern | Canonical SPOC Owner | Current State / Fragmentation Found | Action Needed |
 | --- | --- | --- | --- |
-| Canonical protocol tag sets (`trait:`, `armor:`, `load:`, `alignment:`, `bypass:`, `immune:`, `effect:`, `vector:`, `senses:`, `feature:`, `ruleKey`) | `scripts/run-validator.ts:603–618, 706–738` (3x duplicated inline checks; misses `immune:`, `immunity:`, `senses:`, `effect:`, `vector:`, `feature:`); `src/rulesets/dnd35e/afflictions/affliction_immunity.ts:13–14` | `src/rulesets/dnd35e/constants/protocol_keys.constants.ts` (and `src/constants/protocol_keys.constants.ts` for Console `senses:*` / `lang:*`) | Import canonical sets directly from `protocol_keys.constants.ts` (zero hardcoded tag lists in scanner). Also scan `src/` statically (regex index of literal prefixed tags) to catch *inert/dead* tags like `senses:darkvision:30` and `sustaining_shadow:*`. |
-| Declared ruleset file registry (21 dirs + 12 top-level files) | `src/rulesets/dnd35e/system_content_files.ts` (31 descriptor groups, 1,760 files); `scripts/run-validator.ts:565` (disk parity); `scripts/audit-dnd35e-corpus/registry_index.ts:25–44` (only 10 registries!) | `DND35E_SYSTEM_CONTENT_FILES` + `dnd35e` base content descriptors (`status.json`, `effects.json`) | Reuse `DND35E_SYSTEM_CONTENT_FILES` + base descriptors (or direct disk scan cross-checked against them) so **all 21 dirs + 12 top-level files** are scanned automatically when new registries are added. Do NOT copy the incomplete 10-registry list from `audit-dnd35e-corpus/registry_index.ts`. |
-| Structural & cross-reference validation | `src/rulesets/dnd35e/dnd35e_validator.ts` (`validateDnD35eSystemContentIntegrity`) + `src/rulesets/dnd35e/validation/class_race_validator.ts` + `src/editor/campaign_validator.ts` | `validateDnD35eSystemContentIntegrity` | Invoke or reuse `validateDnD35eSystemContentIntegrity` directly for checks it already owns (classes, feats, skills, spells, domains' `domainSpells`, races, templates, items, reincarnate tables, afflictions) — do **not** duplicate those checks! Layer *additional* checks it currently lacks (e.g., `deities.domains` / `favoredWeaponId`, `conditionEffects` references in `curesConditions`, `spell.effectUnits` `afflictionId` / `statusEffectId`, `familiars` / `leadership` / `command_authority` cross-refs). |
-| Affliction preset behavioral profile (`Rule 21`) | `src/rulesets/dnd35e/afflictions/affliction_profile.ts` (`resolveAfflictionBehaviorProfile`) | `resolveAfflictionBehaviorProfile` | Evaluate `diseases/` and `poisons/` entries through their resolved `AfflictionBehaviorProfile` (plus `behaviorProfile` overrides and `initialEffects`/`periodicEffects`/`abilityDeltas`/`targetingAndBypass`), so valid preset-backed entries are never false-flagged as `prose-only`. |
-| Repo root & deterministic formatting helpers | `scripts/audit-dnd35e-corpus/source_inventory.ts` (`REPOSITORY_ROOT`), `scripts/run-validator.ts` (`PROJECT_ROOT`), `scripts/audit-dev-tools.ts` | Reuse `process.cwd()` / `import.meta.url` relative root + pure deterministic sorting | Keep `scripts/audit-content-parity.ts` standalone with zero side effects and deterministic sort order (by milestone bucket → severity → registry → entryId) so re-runs produce identical diffs. |
-| Campaign loading | `scripts/run-validator.ts` reads `public/data/campaigns/*` directly | `public/data/campaigns/<id>/manifest.json` + JSON files | Read campaigns directly from disk (no Vite dev server needed), grouped by `manifest.rulesetId`. |
+| Immunity key registry & checks | `src/rulesets/dnd35e/constants/protocol_keys.constants.ts` (`DND35E_IMMUNITY_KEY`) + `scripts/shared/protocol_tag_validator.ts` | `DND35E_IMMUNITY_KEY` has `'stunning'`, `'fatigue'`, `'exhaustion'`, `'mind_affecting'`, `'ability_drain'`, `'energy_drain'`, etc., while `creature_types/` used non-canonical `'stun'`, `'nonlethal_damage'`, `'gaze_attacks'`, `'visual_illusions'`. Also `'nonlethal'` & `'polymorph'` are used in JSON/validator but missing from `DND35E_IMMUNITY_KEY`. | Add `Nonlethal`, `Polymorph` (and if desired `GazeAttacks` / `VisualIllusions` or unify on `trait:sightless`) to `DND35E_IMMUNITY_KEY`; fix all 5 creature type JSONs (`stun` → `stunning`, `nonlethal_damage` → `nonlethal`, add missing SRD immunities). |
+| Pool ability dispatch | `src/rulesets/dnd35e/combat/pool_ability_resolver.ts` + `DnD35PoolActionDescriptorSchema` | Handles 25+ declarative `poolAction` kinds (`arm_smite`, `status_buff`, `roll_reroll`, `turn_or_rebuke_undead`, etc.), leaving 5 domain pools without `poolAction`. | Add `melee_touch_hp_threshold_death` and `cast_sla_spell` kinds; verify `status_buff` resolves `valueFormula` cleanly for Feat of Strength; wire all 5 domains in JSON. |
+| Smite profile collection & resolution | `src/rulesets/dnd35e/combat/combat_acf_riders.ts` (`collectActiveSmiteProfiles`, `resolveSmiteAndChargeContext`) | Scans class `featureDetails` and `feats`, **misses** `domains[].grantedPowerBundle` and `templates[].specialQualityBundles`; lacks `fixedAttackBonus` for Destruction Smite (`+4`). | Extend `collectActiveSmiteProfiles` to scan active domains and applied templates; add optional `fixedAttackBonus` to `DnD35SmiteProfileSchema`. |
+| Stealth / Move Silently resolution | `src/rulesets/dnd35e/spatial/stealth_resolver.ts` (`computeStealthCheckRoll`) | Computes `rollD20('skill_check', totalMod)` with zero check for `auto_succeed_move_silently`. | Register `DND35E_RULE_KEY.AutoSucceedMoveSilently` and short-circuit `computeStealthCheckRoll` for `'move_silently'` when active (returning auto-success / unhearable sentinel or skipping Listen detection cleanly). |
+| Magic item activation (`spell_trigger` / `spell_completion`) | `src/rulesets/dnd35e/equipment/weapon_scaling.ts` (`resolveMagicItemActivation`) & `src/rulesets/dnd35e/magic/spell_cast_resolver.ts` | Pure `resolveMagicItemActivation` takes boolean `userHasSpellOnList` + `casterLevel`, with no actor-level SPOC reading `RuleOverride`s like Magic domain's 1/2-level wizard equivalence. | Add an actor-aware SPOC helper in `equipment/weapon_scaling.ts` (or `magic/item_activation.ts`) honoring `DND35E_RULE_KEY.MagicItemEffectiveCasterClass` and wire `domains/magic.json` to emit that `RuleOverride`. |
+| Template SLA & HD-scaling resolution | `src/rulesets/dnd35e/templates.ts` (`computeTemplateSrPrAndAbilitiesAtHd`, `resolveTemplateHdMatrixEntry`) & `src/rulesets/dnd35e/magic/sla_scaling.ts` | Already fully implemented and validated by `dnd35e_validator.ts:468`! Just unused by `half_celestial.json` and `half_fiend.json`. | Populate `hdScalingByHd` and `slaUnlocksByHd` (for existing spells) + `specialQualityBundles` on `half_celestial.json` & `half_fiend.json`. |
+| Subtype registry | `public/data/rulesets/dnd35e/subtypes/*.json` + `src/rulesets/dnd35e/system_content_files.ts` | `native` and `psionic` subtypes are referenced by `templates/` (`half_celestial`, `half_fiend`, `phrenic`) but lack JSON files; `augmented_humanoid` is used by `ghost`/`lich`/`vampire` where `subtypes/augmented.json` is canonical. | Add `subtypes/native.json` and `subtypes/psionic.json` (register in `system_content_files.ts`), and normalize `augmented_humanoid` → `augmented` (verifying no test breaks). |
 
 ---
 
-### 2.3 Three-Tier & Declarative Purity Check ("New Content Mod" Litmus Test)
+## 4. Three-Tier & Declarative Purity Check ("New Content Mod" Litmus Test)
 
-- **Tier 1 Console (`src/core/`, `src/systems/`, `src/types/`):** Zero changes. M235 is strictly dev-time read-only discovery tooling under `scripts/` + report doc under `docs/dnd35e/`.
-- **Tier 2 Cartridge (`src/rulesets/dnd35e/`):** Zero changes to runtime rules or validators in M235. Scanner imports existing pure constants (`protocol_keys.constants.ts`, `system_content_files.ts`, `dnd35e_validator.ts`, `affliction_profile.ts`) read-only.
-- **Tier 3 System Content (`public/data/rulesets/dnd35e/`, `public/data/campaigns/*`):** Zero edits in M235.
-- **"New Content Mod" Litmus Test (applied to the scanner itself):** *"If a new JSON registry directory or a brand-new feat/spell/disease/poison/item is added tomorrow, would `scripts/audit-content-parity.ts` require a `.ts` edit to scan it?"*
-  - Registry specs use declarative descriptor rows (`{ registry, isBaseFile, idFields, milestoneRouter, backingFieldExtractors, proseFields, referenceExtractors }`), with a fallback generic descriptor for any unknown directory/file on disk (so new registries are surfaced rather than silently skipped).
-  - Classification logic checks **declarative structural traits** (does the entry have modifiers, ruleOverrides, grantedTags, immunities, vulnerabilities, energyResistances, effectUnits, activatedAbilities, resourcePool, riders, slaUnlocks, behavioral preset profile, etc.?) — **never** `if (entry.id === 'dwarf')` or `if (entry.id === 'monk')` content-ID branches.
-  - Note: Any tag-prefix validation derives allowed sets from `protocol_keys.constants.ts` and a static literal-tag consumer index scanned from `src/`, so adding a new `DND35E_TRAIT_TAG` or consuming a new `senses:*` tag in `src/` automatically updates parity results with zero scanner edits!
+| Tier | Planned Changes | Passes "New Content Mod" Litmus Test? |
+| --- | --- | --- |
+| **Tier 1 (Core Console)** | **Zero changes.** All mechanisms are D&D 3.5e ruleset laws or Tier 3 data. | Yes — Console stays 100% ruleset-agnostic. |
+| **Tier 2 (D&D 3.5e Cartridge)** | 1) Register canonical `DND35E_RULE_KEY` / `DND35E_IMMUNITY_KEY` entries.<br>2) Add generic `poolAction` kinds (`melee_touch_hp_threshold_death`, `cast_sla_spell`) + `fixedAttackBonus` on `DnD35SmiteProfileSchema` + scan domain/template bundles in `collectActiveSmiteProfiles`.<br>3) Wire `auto_succeed_move_silently` in `stealth_resolver.ts`.<br>4) Wire `MagicItemEffectiveCasterClass` `RuleOverride` in magic-item activation SPOC.<br>5) Add `native` and `psionic` to `SUBTYPE_FILE_IDS` in `system_content_files.ts`. | **Yes!** If a campaign author creates a brand-new "Void Touched" subtype with `auto_succeed_move_silently`, a "Reaper" domain with `melee_touch_hp_threshold_death`, a "Warforged" template with `stunning`/`nonlethal`/`fatigue` immunities, or a "Rune" domain with `MagicItemEffectiveCasterClass` (`sorcerer`, divisor 2), they edit **JSON only** — zero `.ts` edits! |
+| **Tier 3 (System Content JSON)** | Fix `creature_types/` (5 files), `subtypes/` (`incorporeal`, `aquatic`, alignment subtypes + new `native.json`, `psionic.json`), `templates/` (`wyrm_of_war`, `lich`, `zombie`, `ghost`, `vampire`, `half_celestial`, `half_fiend`), `domains/` (`death`, `destruction`, `strength`, `travel`, `animal`, `magic`), and optionally `deities/` (18 non-PHB `prayerInterventions`). | **Yes!** Zero content-ID branches in `.ts`; every mechanic is parameterized purely in JSON. |
 
 ---
 
-### 2.4 Cascading Effects Matrix (`Upstream / Downstream / Lateral`)
+## 5. Cascading Effects Matrix (`Upstream / Downstream / Lateral`)
 
-| Planned M235 Deliverable | Upstream | Downstream | Lateral |
+| Change | Upstream | Downstream | Lateral |
 | --- | --- | --- | --- |
-| `scripts/audit-content-parity.ts` (+ `scripts/audit-content-parity/*.ts` helpers) | Imports `protocol_keys.constants.ts`, `system_content_files.ts`, `dnd35e_validator.ts`, `affliction_profile.ts` | Must pass `tsc -p tsconfig.scripts.json --noEmit` (`lint:scripts`), `knip` (`lint:deadcode`, since `knip.json` includes `scripts/**/*.ts`!), `bun scripts/check-file-length.ts`, and `depcruise` (`lint:arch`) | Future M252 will wire it into `verify.sh`, `verify.bat`, and `package.json` scripts (NOT in M235) |
-| Shared protocol-tag helper extracted from `scripts/run-validator.ts` *(if approved)* | `src/rulesets/dnd35e/constants/protocol_keys.constants.ts`, `src/constants/protocol_keys.constants.ts` | `scripts/run-validator.ts` behavior MUST remain 100% identical (0 new failures); `bun run validate:campaigns` passes | Reused by `scripts/audit-content-parity.ts` and later M252 CI gate |
-| `docs/dnd35e/CONTENT_PARITY_REPORT.md` (+ optional JSON sidecar?) | Generated deterministically by `bun scripts/audit-content-parity.ts` | Input backlog for M236–M251 audits | Cross-reference discrepancies with `docs/MILESTONES.md` (19 vs 21 dirs, 0 campaign `conditions/` dirs, already-fixed Phase 64 defects) |
-| Tests (`tests/scripts/` or `tests/dnd35e/` smoke test?) | Exercises scanner against real `public/data/rulesets/dnd35e/` disk files | Confirms deterministic output, zero crashes across all 1,762 files, and detection of seeded known issues (`domains/destruction.json`, `classes/shadowcaster.json` dead `senses:*` tags, `classes/monk.json` `still_mind`, `immunity:` vs `immune:` alias drift) | Must keep test execution fast (<1–2s) in `bun test --parallel --no-isolate` |
-| Docs / SSOT | No `src/` files added/moved/deleted → `docs/SSOT_CONSOLE.md`, `docs/SSOT_DND35E.md`, `docs/SSOT_CLASSIC.md` remain unchanged | `docs/MILESTONES.md` updated only on user-confirmed milestone scope (M235 completion + `diseases/`/`poisons/` assignment note) | No Prettier churn on `src/` (since `prettier` targets `src/**/*.{ts,tsx,css,html}`) |
+| Fix `"stun"` → `"stunning"`, `"nonlethal_damage"` → `"nonlethal"`, add missing SRD immunities on `undead`, `construct`, `ooze`, `plant`, `elemental` | `system_content_files.ts`, `DND35E_IMMUNITY_KEY`, `scripts/shared/protocol_tag_validator.ts` | `spell_cast_units.ts` (undead/constructs/oozes/plants/elementals now truly immune to stun!), `rest_recovery.ts` (undead/constructs immune to fatigue/exhaustion), `damage_vitality.ts` (nonlethal), `manifested_weapon.ts` (`mind_affecting`), M235 parity scanner (`CONTENT_PARITY_REPORT.md` & baseline drop!) | Any existing tests in `tests/dnd35e/` that test stunning/fatiguing/mind-affecting undead, constructs, oozes, or plants must be checked; campaign overrides (`default`, etc.) inherit base ruleset creature types automatically. |
+| Add `subtypes/native.json` & `subtypes/psionic.json`; normalize `augmented_humanoid` → `augmented` | `system_content_files.ts` (`SUBTYPE_FILE_IDS`), `templates/{ghost,lich,vampire,half_celestial,half_fiend,phrenic}.json` | `dnd35e_validator.ts` (validates subtype refs), `dnd35e_dag_adapter.ts` (projects `subtype:native`, `subtype:psionic`, `subtype:augmented` tags & traits), character builder preview | Check tests for `augmented_humanoid` (already grepped: **0 matches** in `src/` and `tests/`!). |
+| Wire `auto_succeed_move_silently` in `stealth_resolver.ts` | `DND35E_RULE_KEY`, `subtypes/incorporeal.json` | `toggleActorStealth`, periodic stealth cadence checks, opposed Listen checks, M235 scanner clears `engine-primitive-gap` | `docs/SSOT_DND35E.md` (if new export added); `tests/` live incorporeal stealth test. |
+| Wire 5 domain `poolAction`s (`death`, `destruction`, `strength`, `travel`, `animal`) + `magic` `RuleOverride` | `DnD35PoolActionDescriptorSchema`, `DnD35SmiteProfileSchema`, `DND35E_RULE_KEY`, 6 domain JSONs | `pool_ability_resolver.ts`, `combat_acf_riders.ts`, `ledger_resource_pools.ts`, UI hotbar/pool activation (`dnd35e_ui_adapter`), M235 scanner clears all 3 hollow-pool findings | Check `scripts/audit-content-parity/` & re-run `bun scripts/audit-content-parity.ts` so `CONTENT_PARITY_REPORT.md` and `content_parity_baseline.json` reflect M236's cleared findings! |
+| Remove non-SRD `spellResistanceBonus: 15` and add `"polymorph"` immunity on `templates/lich.json` | `templates/lich.json` | `templates.ts` (`computeTemplateSrPrAndAbilitiesAtHd`), `builder_prereq_helpers.ts` | Grepped `tests/` & `src/`: **0 tests** assert Lich SR 15. |
+| Populate `hdScalingByHd` / `slaUnlocksByHd` / `specialQualityBundles` on `half_celestial.json` & `half_fiend.json` | `templates/{half_celestial,half_fiend}.json` | `templates.ts`, `sla_scaling.ts`, `dnd35e_validator.ts` (verifies every `spellId` exists in `spells/`!), UI SLA bar | Must only reference spells that already exist in `public/data/rulesets/dnd35e/spells/` (otherwise `run-validator.ts` fails!). |
+| Populate `prayerInterventions` on 18 non-PHB deities (optional) | `deities/*.json` | `src/systems/religion.system.ts` (`prayAtAltarOrShrine`), `scripts/run-validator.ts` (validates `ConsequenceAction` schema) | Ensures all 37 deities have consistent `favoredAid`, `chosenAid`, and `anathemaRebuke` behavior. |
 
 ---
 
-### 2.5 Task-Specific Research Considerations *(Self-Extending)*
+## 6. Task-Specific Research Considerations *(Self-Extending)*
 
-1. **Q1 — How do we prevent massive false positives on `prose-only` vs. missing real gaps?**
-   - **Finding:** Two traps dominate automated parity scans in D&D 3.5e:
-     - *False positive A (implicit engine wiring by ID):* e.g., `classes/monk.json` `featureDetails.evasion` has no `grantedTags`/`modifiers` inside JSON, yet `src/rulesets/dnd35e/constants/protocol_keys.constants.ts:171` defines `feature:evasion` and runtime resolvers read `evasionTier`. Scanning `src/` for literal references to `feature:<id>`, `trait:<id>`, `<entryId>`, and `ruleKey`s lets us emit a distinct confidence flag (`likely-id-wired-in-ts`) instead of falsely calling it `prose-only`!
-     - *False positive B (non-mechanical flavor prose & prerequisite/description text):* Splitting `description` keywords into weighted mechanical signals (numeric bonuses like `[+-]\d+`, `immun(e|ity)`, `resist(ance)?`, `save|saving throw`, `DC \d+`, `per day|/day`, `speed`, `darkvision`, `damage`, `condition`, `spell-like`, `heal`, `cure`, `bypass`, `DR \d+`, `concealment`, `miss chance`, `grapple`, `AoO`, `flank`, `penalty`, `bonus`, `advantage`, `disadvantage`, `suppress`, `negate`, `cannot`) and scoring **sub-features independently** (e.g., per `class.featureDetails[k]`, per `domain.grantedPowerBundle`, per `race` trait) gives far sharper signal than file-level keyword matching.
-     - *False positive C (preset-backed registries):* `diseases/`, `poisons/`, `creature_types/`, `subtypes/`, `conditions/`, and top-level lookup tables (`stage_tables.json`, `species_compatibility.json`, `demographic_profiles.json`, `settlement_categories.json`, `reincarnate_tables.json`, `leadership.json`, `command_authority.json`, `crafting_rules.json`) are structured rule data rather than description-only entries; diseases/poisons must be checked via `resolveAfflictionBehaviorProfile(def)` + effect fields rather than naive `modifiers.length > 0`.
-
-2. **Q2 — How should `diseases/` (20) and `poisons/` (48) be assigned to M236–M251?**
-   - **Finding:** `docs/MILESTONES.md` was written before Phase 64 split `diseases/` and `poisons/` out as standalone directories (21 dirs vs. 19 listed). Every single file in `public/data/rulesets/dnd35e/` should map cleanly to a milestone bucket (no orphaned "unbucketed" findings). Natural fit: route `diseases/` and `poisons/` to **M246** (alongside `conditions/` and Conjuration/Necromancy healing/affliction spells) — OR split `poisons/` to **M250** (items/crafting) and `diseases/` to **M246**. We should confirm the user's preferred bucket mapping before Phase 2.
-
-3. **Q3 — How do we distinguish intentional campaign overrides from drifted shadow-copies?**
-   - **Finding:** Comparing raw SHA-1 hashes across all 5 campaigns flags 44/46 shared files as "drifted", which is mostly noise. We should classify shared campaign files into 3 explicit drift tiers:
-     - **Tier A — Ruleset/Core Shadow Copies** (`status.json`, `effects.json`, `fields.json`, `items.json`, `law_profiles.json`, `reactions.json`, `tag_registry.json`, `trait_registry.json`, `rules.json`): compare **per entry ID**, reporting keys present in one campaign with missing/divergent mechanical fields relative to peers of the **same `rulesetId`** (`classic` vs `dnd35e`) AND cross-ruleset base (`public/data/rulesets/dnd35e/status.json`, `effects.json`).
-     - **Tier B — World/Simulation Policies** (`ai.json`, `agreements.json`, `ambitions.json`, `crops.json`, `demographic_profiles.json`, `encounter_profiles.json`, `end_conditions.json`, `factions.json`, `job_types.json`, `knowledge_propagation.json`, `nemesis_hierarchies.json`, `occupations.json`, `phase_blocks.json`, `policies.json`, `preference_pools.json`, `relationship_thresholds.json`, `rumor_propagation.json`, `schedules.json`, `schemes.json`, `settlement_categories.json`, `spawn_pools.json`, `trigger_templates.json`, `triggers.json`, `villains.json`): summarize entry-count / schema-key divergence only.
-     - **Tier C — Campaign-Authored Content** (`areas.json`, `dialogues.json`, `entities.json`, `manifest.json`, `quest_templates.json`, `quests.json`, `theme.json`, `tiles.json`, `identity_generation.json`, `personality_generation.json`): skip content-value diffing (only verify cross-references to valid `status`/`effect`/`item`/`condition` IDs!).
-
-4. **Q4 — Should the scanner emit a machine-readable JSON sidecar alongside `docs/dnd35e/CONTENT_PARITY_REPORT.md`?**
-   - **Finding:** Human reviewers (M236–M251) want the concise, grouped Markdown backlog (`docs/dnd35e/CONTENT_PARITY_REPORT.md`). However, **M252** will need deterministic diffing and allowlist matching against structured records (`{ id, registry, subKey, category, milestone, code, evidence }`), and keeping a `--json` flag (or sidecar file `docs/dnd35e/content_parity_baseline.json`) makes regression tracking trivial without scraping Markdown tables! Confirm whether to emit only the Markdown file (with `--json` stdout flag) or commit both Markdown + JSON sidecar.
-
-5. **Q5 — What tooling constraints apply to `scripts/audit-content-parity.ts` under `./verify.sh`?**
-   - **Finding:**
-     - `tsconfig.scripts.json` compiles `scripts/**/*` with strict TypeScript (`exactOptionalPropertyTypes: true`, no `any`, explicit return types).
-     - `knip.json` includes `scripts/**/*.ts` in both `entry` and `project` — so every helper file and export in `scripts/audit-content-parity/` must be actively imported/used (no orphaned exports or dead files).
-     - `scripts/audit-content-parity.ts` must NOT call `Math.random()`, `Date.now()` (avoid volatile timestamps inside the committed Markdown report so re-running produces zero spurious diffs!), or touch the DOM.
-     - File length limit: `scripts/check-file-length.ts` targets `src/`, and `AGENTS.md` §8 advises splitting files around ~250 lines regardless.
+1. **How should `auto_succeed_move_silently` behave numerically in `stealth_resolver.ts`?**
+   - *Investigation:* `stealth_resolver.ts` stores `lastMoveSilentlyRoll: number` on `StealthStanceState` and compares it against an observer's Listen check (`resolveOpposedListenCheck` / `evaluateStealthDetection`). Returning a named constant (e.g., `AUTO_SUCCEED_STEALTH_TOTAL = 999` or an explicit `silentMovement: boolean` bypass in the Listen comparison + clean log text `"Move Silently: Auto (Incorporeal/Silent)"`) guarantees an incorporeal creature is never heard by Listen while keeping `StealthStanceState` 100% JSON-serializable and deterministic. Let's check exact Listen comparison sites in `stealth_resolver.ts` during Phase 2 so it cannot be beaten even by an epic-level Listen check!
+2. **Does `status_buff` in `pool_ability_resolver.ts` already evaluate `valueFormula` (for Strength domain's `+cleric level` STR bonus) and `grantedTags` (for Travel domain's `trait:freedom_of_movement`)?**
+   - *Investigation:* `pool_ability_resolver.ts:1268` maps `action.modifiers` to `StatModifier[]`. We must inspect lines 1270–1325 in Phase 2 to verify whether `m.valueFormula` is forwarded and whether `action.grantedTags` is projected onto the active status/actor tags while the status is active (and revoked when the 1-round buff expires!).
+3. **Does `domains/travel.json`'s `freedom_of_movement` have an engine consumer for `trait:freedom_of_movement`?**
+   - *Investigation:* `DND35E_TRAIT_TAG.FreedomOfMovement` is defined in `protocol_keys.constants.ts:313`, and `spells/freedom_of_movement.json` + `ring_of_freedom_of_movement` already exist. We will inspect `spells/freedom_of_movement.json` in Phase 2 so Travel domain's 1-round `status_buff` grants the exact same canonical tags/immunities (`paralysis`, grapple/web/difficult-terrain bypass) used by the spell and ring!
+4. **How does `scripts/audit-content-parity.ts` interact with M236 fixes?**
+   - *Investigation:* After M236 finishes, all **9 automated M236 findings** in `content_parity_baseline.json` should drop to **0**, and we should regenerate `docs/dnd35e/CONTENT_PARITY_REPORT.md` + `docs/dnd35e/content_parity_baseline.json` as part of M236 so the parity dashboard stays strictly accurate.
+5. **What about the 12 duplicate placeholder spells in `domains/` and the missing SLAs on `half_celestial` / `half_fiend`?**
+   - *Investigation:* All 12 duplicate domain spells (*Wind Wall*, *Whirlwind*, *Summon Nature's Ally IV/VIII*, *Wall of Stone*, *Unholy Blight*, *Unholy Aura*, *Wall of Fire*, *True Seeing*, *Wall of Thorns*, *Teleport*, *Water Breathing*) and 6 missing template SLAs (*Detect Evil*, *Hallow*, *Unhallow*, *Mass Charm Monster*, *Summon Monster IX*, plus *Unholy Blight*/*Unholy Aura*) do not have JSON files in `public/data/rulesets/dnd35e/spells/` yet. Authoring 12+ brand-new spells (many needing wall/summon/teleport mechanics) could bloat M236 well beyond its Foundation Taxonomy/Domain scope, whereas M247–M250 are dedicated to the Spellbook audit.
 
 ---
 
-## 3. Open Design Choices for User Confirmation
+## 7. Open Design Questions for User Confirmation (Before Phase 2 Plan)
 
-Before proceeding to **Phase 2 (`./docs/implementation_plan.md`)**, please confirm your preference on these 3 items:
-
-1. **Bucket mapping for `diseases/` (20) & `poisons/` (48):**
-   - **Recommended:** Route both `diseases/` and `poisons/` to **M246** (alongside `conditions/` and Conjuration/Necromancy healing/affliction spells), and note the updated total (`21 directories + 12 top-level = 1,762 files`) in the report header (and optionally in `docs/MILESTONES.md`).
-   - *Alternative:* Route `diseases/` to **M246** and `poisons/` to **M250** (items/crafting).
-2. **Protocol-tag validation helper extraction:**
-   - **Recommended:** Extract the duplicated `checkEnhTag` / `scanProtocolTags` logic in `scripts/run-validator.ts` into a tiny shared helper reused by both `run-validator.ts` (zero behavior change) and `scripts/audit-content-parity.ts` (extended with `immunity:`, `immune:`, `senses:`, `effect:`, `vector:`, `sustaining_shadow:` + static `src/` dead-tag indexing).
-   - *Alternative:* Leave `scripts/run-validator.ts` untouched in M235 and defer helper extraction to M252.
-3. **Report output artifacts:**
-   - **Recommended:** Commit `docs/dnd35e/CONTENT_PARITY_REPORT.md` (no volatile timestamps, deterministic ordering, summary table + M236–M251 grouped backlog + engine-vs-JSON triage + 5-campaign drift matrix) **plus** support a `--json` CLI flag (writing `docs/dnd35e/content_parity_baseline.json` only when `--write-json` is passed, or always if preferred — your call).
+1. **Duplicate Domain Spells (12 slots across 9 domains):** None of the 12 missing SRD replacement spells (*Wind Wall*, *Wall of Fire*, *Wall of Stone*, *True Seeing*, *Water Breathing*, *Teleport*, *Unholy Blight*, *Unholy Aura*, *Whirlwind*, *Wall of Thorns*, *Summon Nature's Ally IV/VIII*) exist in `spells/` yet. Should we:
+   - **(A, Recommended):** Keep M236 focused on foundation taxonomy, domain granted powers, subtypes, templates, and tables — defer authoring those 12 new spell JSONs to the Spellbook milestones (M247–M250) and record a clean checklist note in `docs/MILESTONES.md` so they are swapped in as soon as each spell lands?
+   - **(B):** Author all 12 missing SRD domain spell JSONs right now inside M236?
+2. **18 Non-PHB Deities Missing `prayerInterventions`:** Should we populate thematic `prayerInterventions` (`favoredAid`, `chosenAid`, `anathemaRebuke`) on all 18 remaining deities (`bahamut`, `tiamat`, `lolth`, `orcus`, `io`, etc.) in M236 so all 37 deities have full parity with the 19 PHB deities, or leave them on the quiet-prayer fallback?
+3. **`templates/lich.json` Non-SRD `spellResistanceBonus: 15`:** Confirmed SRD Liches have no Spell Resistance (MM p. 166) and zero tests assert it. OK to remove `spellResistanceBonus: 15` and add SRD `"polymorph"` immunity?
+4. **Template `slaUnlocksByHd` on `half_celestial.json` & `half_fiend.json`:** OK to wire all **existing** SRD SLAs now (11 of 15 for Half-Celestial, 7 of 11 for Half-Fiend) + `hdScalingByHd` (DR 5/magic → 10/magic at 12+ HD) + declarative Smite Evil/Good `specialQualityBundles`, and note the remaining missing spells (*Detect Evil*, *Hallow*, *Unhallow*, *Mass Charm Monster*, *Summon Monster IX*, *Unholy Blight*, *Unholy Aura*) for M247–M250?
 
 ---
 
-*Awaiting user confirmation on `./docs/research_notes.md` before drafting `./docs/implementation_plan.md` (Phase 2).*
+## 8. Confirmed Phase 1 Gate Decisions
+
+- **Q1 (Confirmed):** Defer the 12 missing SRD domain replacement spells to the Spellbook milestones (M246–M249 by school) and update `docs/MILESTONES.md` task text so each school milestone explicitly tracks swapping its authored spells back into `domains/*.json`.
+- **Q2 (Confirmed):** Populate thematic `prayerInterventions` (`favoredAid`, `chosenAid`, `anathemaRebuke`) on all 18 non-PHB deities (`aasterinian`, `afflux`, `astilabor`, `bahamut`, `chronepsis`, `doresain`, `evening_glory`, `falazure`, `garyx`, `hlal`, `ilsensine`, `io`, `kurtulmak`, `lolth`, `orcus`, `tamara`, `tiamat`, `zuoken`) for 100% parity with the 19 PHB deities.
+- **Q3 (Confirmed):** Keep `templates/lich.json` pure 3.5e SRD (MM p. 166): remove the non-SRD `spellResistanceBonus: 15`, and add missing SRD Lich traits (`hitDieOverride: 12`, `"polymorph"` immunity, `+4` Turn Resistance, `+8` racial bonus on Hide/Listen/Move Silently/Search/Sense Motive/Spot, `crAdjustment: 2`, and `natural_limb_magic:all`). Keep FR variant liches (Banelich/Archlich/Baelnorn) and the 4-level Lich Template Class cleanly separate if ever authored later.
+- **Q4 (Confirmed):** Wire all existing SRD SLAs (`11/15` Half-Celestial, `7/11` Half-Fiend) + `hdScalingByHd` (DR 5→10/magic at 12+ HD) + declarative Smite Evil/Good `specialQualityBundles`, and track the remaining missing spells in `docs/MILESTONES.md` under M246–M248.
+

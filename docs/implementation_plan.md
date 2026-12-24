@@ -1,234 +1,268 @@
-# Milestone 235 Implementation Plan — Automated Content-Parity Scanner & Baseline Report
+# Milestone 236 — Phase 2 Implementation Plan: Foundation Taxonomy, Domains, Deities & Ruleset Tables
 
-> **Phase 2 — Implementation Plan Pass** (`AGENTS.md` §1)
-> **Based on confirmed Phase 1 Research:** `docs/research_notes.md`
-> **Confirmed User Decisions:**
-> - **Q1:** Route both `diseases/` (20) and `poisons/` (48) to **M246** and update `docs/MILESTONES.md` with the verified counts (21 dirs + 12 top-level = 1,762 JSON files; 0 campaign `conditions/` dirs).
-> - **Q2:** Extract and share the protocol-tag validation helper from `scripts/run-validator.ts` (zero behavior change to `run-validator.ts`).
-> - **Q3:** **Always write both** `docs/dnd35e/CONTENT_PARITY_REPORT.md` and `docs/dnd35e/content_parity_baseline.json` on default run (keeping the JSON compact by storing summary counts + actionable non-`wired` findings + campaign drift, omitting clean `wired` rows), plus support `--check` / `--no-write` for non-mutating CI runs (M252) and `--json` for stdout inspection.
-> **Status:** Ready for explicit user approval before modifying codebase files.
+> **Status:** Completed & Audited (`AGENTS.md` §1 Phase 4 Verified)
+> **Based on Confirmed Research:** `docs/research_notes.md` (Q1–Q4 confirmed)
+> **Scope:** Task 236.1 (`creature_types/`, `subtypes/`, `templates/`) + Task 236.2 (`domains/`, `deities/`, 8 top-level tables) + minimal reusable Tier 2 SPOC extensions (incl. `resolveEffectiveDomainLevel`, `magic_item_activation.ts`) + parity report regeneration + live-pipeline integration tests.
 
 ---
 
-## 1. Architecture & File Layout
+## 1. Re-Evaluated Generalizations Against Concrete Design
 
-All new code lives under `scripts/` (zero runtime `src/` or `public/` changes in M235). Every file stays well under ~250 lines, obeys strict TypeScript (`tsconfig.scripts.json`), uses zero `any`, honors `exactOptionalPropertyTypes: true`, avoids `Math.random()` / `Date.now()`, and has zero dead exports (`knip`).
-
-| File | Action | Responsibility |
-| --- | --- | --- |
-| `scripts/shared/protocol_tag_validator.ts` | Create | Extracted SPOC from `scripts/run-validator.ts`: `validateCoreProtocolTag`, `scanObjectProtocolTags`. |
-| `scripts/run-validator.ts` | Edit | Replace duplicated `checkEnhTag` + `scanProtocolTags` branches with `validateCoreProtocolTag` + `scanObjectProtocolTags` (identical error strings & exit behavior). |
-| `scripts/audit-content-parity/types.ts` | Create | Readonly TypeScript interfaces & unions for findings, summaries, drift entries, report, and baseline JSON. |
-| `scripts/audit-content-parity/milestone_router.ts` | Create | Deterministic mapper routing all 21 subdirs + 12 top-level files to `M236`–`M251` (with `diseases/` + `poisons/` → `M246`). |
-| `scripts/audit-content-parity/src_consumer_index.ts` | Create | Static `src/**/*.ts` literal-tag/feature-ID/ruleKey consumer index + re-export of canonical `protocol_keys.constants.ts` sets. |
-| `scripts/audit-content-parity/ruleset_checks.ts` | Create | Loads ruleset content, runs `validateDnD35eSystemContentIntegrity`, extra cross-registry ref checks, extended tag/dead-tag/alias checks, Rule-21-aware affliction check (`resolveAfflictionBehaviorProfile`), and sub-feature prose-only scorer. |
-| `scripts/audit-content-parity/campaign_drift.ts` | Create | 3-tier structural drift comparator across all 5 campaigns (grouped by `manifest.rulesetId`, ignoring cosmetic fields) + ref checks for Tier C files. |
-| `scripts/audit-content-parity/report_writer.ts` | Create | Pure deterministic emitters for `CONTENT_PARITY_REPORT.md` and `content_parity_baseline.json` (no volatile timestamps). |
-| `scripts/audit-content-parity.ts` | Create | CLI entry point + exported `runContentParityAudit()` function; writes both outputs by default, supports `--no-write` / `--check` / `--json`. |
-| `docs/MILESTONES.md` | Edit | Sync Phase 65 header, Task 235.1/235.2, M246 (`diseases/` + `poisons/`), and M251 (no campaign `conditions/` dirs). |
-| `docs/dnd35e/CONTENT_PARITY_REPORT.md` | Generated | Committed baseline Markdown backlog keyed to M236–M251 + 5-campaign drift matrix. |
-| `docs/dnd35e/content_parity_baseline.json` | Generated | Committed structured baseline JSON (summary + actionable findings + drift entries) for M252 regression diffing. |
-| `tests/scripts/audit_content_parity.test.ts` | Create | Live-disk smoke & calibration test calling `runContentParityAudit()` directly. |
+| Primitive / Extension | Concrete Code Shape | Reuse Contract | Explicit Non-Goals | Still Right? |
+| --- | --- | --- | --- | --- |
+| `melee_touch_hp_threshold_death` (`DnD35PoolActionDescriptorSchema`) | Discriminated union branch in `effect_system.types.ts` + handler in `pool_ability_resolver.ts` (melee touch attack vs touch AC, rolls `<dicePerLevel>` per scaling level, kills target if `rollTotal >= targetHp`, respects `DND35E_IMMUNITY_KEY.DeathEffects` & `targetCondition`) | Any touch-delivered HP-threshold death ability (Death domain, future monster/prestige slay touches) authored purely in JSON. | Does not implement general spell-damage rays or instant-death saving throws (those already belong to `ranged_touch_ray` and `spell_cast_units.ts`). | **Yes** |
+| `cast_sla_spell` (`DnD35PoolActionDescriptorSchema`) | Discriminated union branch `{ kind: 'cast_sla_spell', spellId: string, casterLevelSource: 'class_level' \| 'total_hd' \| 'fixed', fixedCasterLevel?: number, classId?: string }` delegating to `executeDnD35eSpellCast(..., { isSpellLikeAbility: true, bypassSlotSpend: true })` | Any domain/feature/item resource pool that casts an existing spell JSON as an SLA (`domains/animal.json` → `speak_with_animals`, plus future domain/class SLA pools). | Does not replace `slaUnlocksByHd` / `slaUnlocksByTier` (which mint standalone `sla:<spellId>` pools); strictly backs an already-declared `ResourcePoolDescriptor`. | **Yes** |
+| `DnD35SmiteProfileSchema.fixedAttackBonus` + Domain/Template Smite scanning | Optional `fixedAttackBonus: z.number().int().optional()` on `DnD35SmiteProfileSchema`; extend `collectActiveSmiteProfiles` in `combat_acf_riders.ts` to also scan `domains[].grantedPowerBundle` and `templates[].specialQualityBundles` | Unified Smite pipeline for Classes, Feats, Domains (`destruction.json`: `+4` attack / `+cleric level` damage), AND Templates (`half_celestial.json`, `half_fiend.json`, `celestial.json`, `fiendish.json`). | Does not create a separate domain-smite combat branch or alter Paladin Smite Evil math (`fixedAttackBonus` omitted → existing `attackAbility` math). | **Yes** |
+| `DND35E_RULE_KEY.AutoSucceedMoveSilently` (`'auto_succeed_move_silently'`) | Constant in `protocol_keys.constants.ts` + short-circuit check in `stealth_resolver.ts` (`evaluateStealthDetection` skips auditory Listen detection and `computeStealthCheckRoll` returns `AUTO_SUCCEED_STEALTH_TOTAL` for `'move_silently'`) | Any subtype (`incorporeal`), item, spell, or template granting completely silent movement. | Does not auto-succeed `Hide` checks or bypass Tremorsense/Blindsight/Scent (SRD Incorporeal is still visible and has no footsteps, so Listen fails while Spot still works). | **Yes** |
+| `DND35E_RULE_KEY.MagicItemEffectiveCasterClass` (`'magic_item_effective_caster_class'`) | Constant in `protocol_keys.constants.ts` + pure actor-aware helper `resolveActorMagicItemActivation(state, actorId, spellId, activationType, options)` in `equipment/weapon_scaling.ts` reading `RuleOverride` value `{ classId: string, sourceClassId?: string, levelDivisor?: number, minLevel?: number }` | Any domain (`magic.json`: Wizard at `floor(clericLevel / 2)`, min 1), prestige class, or feat granting effective caster-class spell-trigger / spell-completion equivalence. | Does not alter spell slots or learned spells; strictly applies to `spell_trigger` and `spell_completion` activation checks. | **Yes** |
+| Canonical `DND35E_IMMUNITY_KEY` alignment | Add `Nonlethal: 'nonlethal'`, `Polymorph: 'polymorph'`, `GazeAttacks: 'gaze_attacks'`, `VisualIllusions: 'visual_illusions'` to `DND35E_IMMUNITY_KEY` (and sync `CANONICAL_IMMUNITY_TOKENS` automatically via `Object.values(DND35E_IMMUNITY_KEY)`), plus fix `"stun"` → `"stunning"` across all 5 creature types | Single canonical immunity vocabulary shared by runtime resolvers, `run-validator.ts`, and `audit-content-parity.ts`. | Never keep legacy aliases (`"stun"`, `"nonlethal_damage"`) in JSON. | **Yes** |
 
 ---
 
-## 2. Phase 2 Checklist
-
-### 2.1 Re-Evaluation of Generalizations Against Concrete Design
-
-| Generalization | Reuse Contract | Explicit Non-Goals | Still Right? |
-| --- | --- | --- | --- |
-| `scripts/shared/protocol_tag_validator.ts` | Single source of truth for core tag-prefix validation (`trait:`, `armor:`, `load:`, `alignment:`, `lang:`, `bypass:`) and recursive JSON tag walking, returning exact error strings for `run-validator.ts` and raw `(tag, label)` callbacks for `audit-content-parity`. | Does NOT add fatal errors to `run-validator.ts` for `immunity:`, `senses:`, or dead tags during M235. | **Yes** — removes 3x inline duplication immediately and guarantees M235/M252 parity. |
-| Modular `scripts/audit-content-parity/*.ts` | Clean split matching `scripts/audit-dnd35e-corpus/`; `runContentParityAudit()` is pure (returns `ParityReport`), while CLI handles flags and disk writes. | Does NOT build a generic plugin framework or alter `src/core/` / `src/rulesets/`. | **Yes** — tiny, testable, zero runtime footprint. |
-| Tiered `campaign_drift.ts` | Classifies shared campaign JSON files into Tier A (rule shadow copies — per-ID structural diff), Tier B (world/sim policies — key-count summary), Tier C (campaign-authored content — ref checks only). | Does NOT auto-merge or edit campaign JSONs. | **Yes** — prevents 44/46 hash-diff noise while surfacing real rule drift. |
-| Always-written baseline JSON + `--no-write` / `--check` | Default run writes both Markdown + compact JSON (summary + non-`wired` findings + drift). `--check` / `--no-write` skips disk writes (ready for M252 CI). | Does NOT dump clean `wired` rows into JSON (keeps git diffs concise and readable). | **Yes** — strictly better for tracking M236–M251 progress via `git diff`. |
-
----
-
-### 2.2 SPOC & Reuse Table
+## 2. SPOC & Reuse Table (Step 1 SPOC First)
 
 | Operation / Concern | Canonical SPOC Unit (Reuse / Extend / Create) | Call Sites Routed Through It | Bypass / Duplication Prevented |
 | --- | --- | --- | --- |
-| Core protocol tag validation & JSON walking | **Create (Step 1):** `scripts/shared/protocol_tag_validator.ts` | `scripts/run-validator.ts` (`item_enhancements.json` + modular dirs) & `scripts/audit-content-parity/ruleset_checks.ts` | Eliminates 3x duplicated `if/else` prefix checks and two recursive walkers in `run-validator.ts`. |
-| Declared ruleset file registry | **Reuse:** `DND35E_SYSTEM_CONTENT_FILES` + `dnd35e` base content descriptors (`status.json`, `effects.json`) | `scripts/audit-content-parity/ruleset_checks.ts` | Avoids copying the incomplete 10-registry list from `scripts/audit-dnd35e-corpus/registry_index.ts`. |
-| Structural & cross-ref integrity | **Reuse:** `validateDnD35eSystemContentIntegrity` (`src/rulesets/dnd35e/dnd35e_validator.ts`) | `scripts/audit-content-parity/ruleset_checks.ts` | Reuses all existing class/feat/skill/spell/domainSpell/race/template/item/affliction checks; only layers missing checks (`deities`, `status`/`effects`/`curesConditions`, `familiars`). |
-| Canonical tag sets & prefixes | **Reuse:** `src/rulesets/dnd35e/constants/protocol_keys.constants.ts` & `src/constants/protocol_keys.constants.ts` | `protocol_tag_validator.ts`, `src_consumer_index.ts` | Zero hardcoded tag-member lists in scanner. |
-| Affliction behavioral traits (Rule 21) | **Reuse:** `resolveAfflictionBehaviorProfile` (`src/rulesets/dnd35e/afflictions/affliction_profile.ts`) | `ruleset_checks.ts` (`diseases/`, `poisons/` evaluation) | Never false-flags preset-backed diseases/poisons as `prose-only`. |
-| Repo root & merge helper | **Reuse:** `mergeSystemContentEntry` (`src/utils/content_bundle.ts`) + `fileURLToPath(import.meta.url)` relative root | `ruleset_checks.ts`, `campaign_drift.ts` | Matches `scripts/run-validator.ts` loading semantics exactly. |
-
-**Step ordering:** Step 1 extracts `scripts/shared/protocol_tag_validator.ts` and updates `scripts/run-validator.ts` **before** building `scripts/audit-content-parity/*` so the new scanner routes through the SPOC from line 1 (old inline walkers in `run-validator.ts` evicted immediately).
+| Canonical immunity & rule keys | **Extend** `src/rulesets/dnd35e/constants/protocol_keys.constants.ts` (`DND35E_IMMUNITY_KEY`, `DND35E_RULE_KEY`) | `spell_cast_units.ts`, `stealth_resolver.ts`, `weapon_scaling.ts`, `scripts/audit-content-parity/src_consumer_index.ts`, all Tier 3 JSONs | Prevents `"stun"` vs `"stunning"` and `"nonlethal_damage"` vs `"nonlethal"` drift. |
+| Active Smite profile discovery & math | **Extend** `src/rulesets/dnd35e/combat/combat_acf_riders.ts` (`collectActiveSmiteProfiles`, `resolveSmiteAndChargeContext`) | `combat_exchange_roll_phase.ts`, `combat_exchange_damage_phase.ts`, `pool_ability_resolver.ts` (`arm_smite`) | Eliminates parallel domain/template smite pipelines. |
+| Pool ability resolution | **Extend** `src/rulesets/dnd35e/combat/pool_ability_resolver.ts` (`melee_touch_hp_threshold_death`, `cast_sla_spell`) + **Reuse** `status_buff` & `arm_smite` | `ability_handlers_tactical.ts` (all player/AI pool activations) | Eliminates hollow domain pools and prevents ad-hoc domain switch statements. |
+| Stealth & Move Silently opposed Listen check | **Extend** `src/rulesets/dnd35e/spatial/stealth_resolver.ts` (`hasAutoSucceedMoveSilently`, `computeStealthCheckRoll`, `evaluateStealthDetection`) | `toggleActorStealth`, `evaluateStealthDetection` | Prevents scattered `subtype:incorporeal` checks in stealth/AI perception. |
+| Magic item (`spell_trigger`/`spell_completion`) activation | **Create** `src/rulesets/dnd35e/equipment/magic_item_activation.ts` (`resolveActorMagicItemActivation` delegating to `resolveMagicItemActivation` in `weapon_scaling.ts`) & wire into `resolveDnD35eSpellItemEffect` | Scroll/wand/staff activation & effective CL checks | Prevents hardcoding `domain:magic` in item or spell resolvers and preserves acyclic layering. |
+| Weapon DR bypass & natural magic weapons | **Reuse** `src/rulesets/dnd35e/combat/attack_routine.ts` (`weapon_bypass:*`, `natural_limb_magic:all`) | `subtypes/{good,evil,lawful,chaotic}.json`, `templates/lich.json` | Replaces dead `"weapons_*_aligned"` strings with live engine protocol tags. |
+| Template SLA & HD-scaling resolution | **Reuse** `src/rulesets/dnd35e/templates.ts` & `src/rulesets/dnd35e/magic/sla_scaling.ts` | `templates/{half_celestial,half_fiend,lich}.json` | Reuses existing `hdScalingByHd`, `slaUnlocksByHd`, `hitDieOverride`, `specialQualityBundles`. |
+| Subtype JSON registry loading | **Extend** `src/rulesets/dnd35e/system_content_files.ts` (`SUBTYPE_IDS`) | `loader.ts`, `dnd35e_validator.ts`, `dnd35e_dag_adapter.ts` | Closes missing `native` and `psionic` subtype definitions. |
 
 ---
 
-### 2.3 Declarative Purity & Canonical Schema Audit
+## 3. Declarative Purity & Canonical Schema Audit
 
-| Behavior | Rejected Imperative Shortcut | Chosen Declarative Schema / Mechanism | Passes "New Content Mod" Litmus Test? |
+| Behavior | Rejected Imperative Shortcut | Chosen Declarative Schema / JSON Mechanism | Passes "New Content Mod" Litmus Test? |
 | --- | --- | --- | --- |
-| Registry discovery & milestone routing | Hardcoding only 19 dirs or switching on specific content IDs | Iterates `DND35E_SYSTEM_CONTENT_FILES` + base descriptors + on-disk scan; routes via `milestone_router.ts` registry/type/school table with explicit fallback for unknown future dirs | **Yes** — new JSON files & new registries surface automatically. |
-| Tag validity & dead-tag detection | Maintaining a separate hardcoded list of known tags in `scripts/` | Derives canonical sets from `protocol_keys.constants.ts` + static literal-tag consumer index scanned directly from `src/**/*.ts` | **Yes** — adding a tag constant or consumer in `src/` updates parity results automatically. |
-| Affliction wiring check | Switching on `def.kind === 'disease' \| 'poison' \| ...` | Calls `resolveAfflictionBehaviorProfile(def)` + inspects declarative effect fields (`initialEffects`, `periodicEffects`, `abilityDeltas`, `targetingAndBypass`) | **Yes** — honors Rule 21 and JSON `behaviorProfile` overrides. |
-| Prose-only detection | Hardcoding known broken IDs (`if (id === 'still_mind')`) | Scores weighted mechanical prose patterns against structural backing fields (`modifiers`, `ruleOverrides`, `grantedTags`, `immunities`, `effectUnits`, `activatedAbilities`, `resourcePool`, `riders`, `slaUnlocks`, etc.) + `likely-id-wired-in-ts` cross-check | **Yes** — catches newly authored prose-only entries automatically. |
-| Campaign drift classification | Hardcoding per-campaign byte diffs | 3-tier filename table (`TIER_A_RULE_SHADOW_FILES`, `TIER_B_POLICY_FILES`, `TIER_C_CONTENT_FILES`) + cosmetic-field ignore set (`fg`, `bg`, `spriteId`, `x`, `y`, `color`) | **Yes** — adding a 6th campaign directory works automatically. |
+| Death Touch (1d6/level touch, kill if ≥ target HP) | `if (poolId === 'domain_death_touch')` | `poolAction: { kind: 'melee_touch_hp_threshold_death', dicePerLevel: '1d6', levelSource: 'class_level', classId: 'cleric', isDeathEffect: true }` | **Yes** |
+| Destruction Smite (+4 attack, +cleric level damage) | Hardcoded `+4` if `smiteId === 'destruction_smite'` | `poolAction: { kind: 'arm_smite', smiteProfile: { smiteId: 'domain_destruction_smite', fixedAttackBonus: 4, damageScalingSource: 'class_level', damageScalingId: 'cleric', ... } }` | **Yes** |
+| Feat of Strength (+cleric level enhancement to STR, 1 round) | Custom strength domain handler | Existing `poolAction: { kind: 'status_buff', statusId: 'domain_feat_of_strength_active', durationRounds: 1, modifiers: [{ id: '...', target: 'str', value: 0, valueFormula: { kind: 'class_level', classId: 'cleric', min: 1 }, type: 'enhancement' }] }` | **Yes** |
+| Travel Freedom of Movement (1 round/level/day) | Hardcoded travel domain check | `resourcePool: { poolId: 'domain_freedom_of_movement', maxBase: 0, perClassLevel: 1, actionCost: 'free', poolAction: { kind: 'status_buff', statusId: 'domain_freedom_of_movement_active', durationRounds: 1, grantedTags: ['trait:freedom_of_movement', 'freedom_of_movement_active'], ruleOverrides: [{ id: 'travel_fom_escape', ruleKey: 'auto_escape_grapple_and_pins', value: true, priority: 10 }] } }` | **Yes** |
+| Animal Speak with Animals (1/day SLA) | Bespoke animal domain cast path | `poolAction: { kind: 'cast_sla_spell', spellId: 'speak_with_animals', casterLevelSource: 'class_level', classId: 'cleric' }` | **Yes** |
+| Magic Domain wizard scroll/wand use (½ cleric level, min 1) | `if (hasTag('domain:magic'))` in item resolver | `ruleOverrides: [{ id: 'magic_domain_item_cl', ruleKey: 'magic_item_effective_caster_class', value: { classId: 'wizard', sourceClassId: 'cleric', levelDivisor: 2, minLevel: 1 }, priority: 10 }]` | **Yes** |
+| Incorporeal silent movement | `if (hasTag('subtype:incorporeal'))` in stealth | `ruleOverrides: [{ id: 'incorporeal_move_silently', ruleKey: 'auto_succeed_move_silently', value: true, priority: 10 }]` | **Yes** |
+| Alignment subtypes DR bypass (`good`/`evil`/`lawful`/`chaotic`) | `if (hasSubtype('good'))` in attack routine | `grantedTags: ['subtype:good', 'weapon_bypass:good']` (already read by `attack_routine.ts:446,598`) | **Yes** |
+
+- **Schema hygiene check:** Zero uncached Zod `.parse()` in hot loops; zero alias fields added; `exactOptionalPropertyTypes` respected across all new interfaces and helpers.
 
 ---
 
-### 2.4 Exact Interface & Integration Snippets
+## 4. Detailed Step-by-Step Implementation Plan
 
-**1. `scripts/shared/protocol_tag_validator.ts`:**
-```ts
-import {
-  BYPASS_TAG_PREFIX,
-  normalizeBypassTag,
-  VALID_DND35E_ALIGNMENT_TAGS,
-  VALID_DND35E_ARMOR_TAGS,
-  VALID_DND35E_LOAD_TAGS,
-  VALID_DND35E_TRAIT_TAGS,
-  VALID_DR_BYPASS_KEYS
-} from '../../src/rulesets/dnd35e/constants/protocol_keys.constants.ts';
-import { isValidConsoleLangTag } from '../../src/constants/protocol_keys.constants.ts';
+### Step 1 — Canonical Protocol Keys, Schemas & Tier 2 SPOC Extensions
 
-/** Validates a single core protocol tag; returns an exact error message matching `run-validator.ts`, or `undefined`. */
-export function validateCoreProtocolTag(tag: string, label: string): string | undefined {
-  if (tag.startsWith('trait:') && !VALID_DND35E_TRAIT_TAGS.has(tag)) {
-    return `${label} uses unregistered trait tag "${tag}".`;
-  }
-  if (tag.startsWith('armor:') && !VALID_DND35E_ARMOR_TAGS.has(tag)) {
-    return `${label} uses unregistered armor tag "${tag}".`;
-  }
-  if (tag.startsWith('load:') && !VALID_DND35E_LOAD_TAGS.has(tag)) {
-    return `${label} uses unregistered load tag "${tag}".`;
-  }
-  if (tag.startsWith('alignment:') && !VALID_DND35E_ALIGNMENT_TAGS.has(tag)) {
-    return `${label} uses unregistered alignment tag "${tag}".`;
-  }
-  if (tag.startsWith('lang:') && !isValidConsoleLangTag(tag)) {
-    return `${label} uses invalid lang tag "${tag}".`;
-  }
-  if (tag.startsWith(BYPASS_TAG_PREFIX) && !VALID_DR_BYPASS_KEYS.has(normalizeBypassTag(tag))) {
-    return `${label} uses unregistered DR bypass tag "${tag}".`;
-  }
-  return undefined;
-}
+1. **`src/rulesets/dnd35e/constants/protocol_keys.constants.ts`**
+   - Add to `DND35E_RULE_KEY`:
+     - `AutoSucceedMoveSilently: 'auto_succeed_move_silently'`
+     - `MagicItemEffectiveCasterClass: 'magic_item_effective_caster_class'`
+     - `AutoEscapeGrappleAndPins: 'auto_escape_grapple_and_pins'` (already declared in `spells/freedom_of_movement.json` and now also used by `domains/travel.json`!)
+   - Add to `DND35E_IMMUNITY_KEY`:
+     - `Nonlethal: 'nonlethal'`
+     - `Polymorph: 'polymorph'`
+     - `GazeAttacks: 'gaze_attacks'`
+     - `VisualIllusions: 'visual_illusions'`
+   - Add `Native: 'subtype:native'`, `Augmented: 'subtype:augmented'` to `DND35E_SUBTYPE_TAG`.
 
-/** Recursively walks JSON values and invokes `onTag` for every string leaf with its dot-path label. */
-export function scanObjectProtocolTags(
-  obj: unknown,
-  contextLabel: string,
-  onTag: (tag: string, label: string) => void
-): void { /* flat array/object traversal */ }
-```
+2. **`src/rulesets/dnd35e/types/system/effect_system.types.ts`**
+   - Extend `DnD35SmiteProfileSchema` with:
+     ```ts
+     fixedAttackBonus: z.number().int().optional(),
+     ```
+   - Add two discriminated union members to `DnD35PoolActionDescriptorSchema`:
+     ```ts
+     z.object({
+       kind: z.literal('melee_touch_hp_threshold_death'),
+       rangeFt: z.number().int().positive().default(5),
+       dicePerLevel: z.string().default('1d6'),
+       levelSource: z.enum(['class_level', 'character_level', 'total_hd']).default('class_level'),
+       classId: z.string().optional(),
+       isDeathEffect: z.boolean().default(true),
+       targetCondition: DnD35ModifierTagConditionSchema.optional()
+     }),
+     z.object({
+       kind: z.literal('cast_sla_spell'),
+       spellId: z.string(),
+       casterLevelSource: z.enum(['class_level', 'total_hd', 'fixed']).default('class_level'),
+       classId: z.string().optional(),
+       fixedCasterLevel: z.number().int().positive().optional(),
+       scalingAbility: z.enum(['str', 'dex', 'con', 'int', 'wis', 'cha']).default('wis')
+     })
+     ```
+   - Check `DnD35RuleOverrideEntrySchema`: verify whether `value` already accepts `z.record(z.string(), z.unknown())` or typed object (if `value` is currently `z.union([z.boolean(), z.number(), z.string()])`, extend it cleanly with a typed `z.object({ classId: z.string(), sourceClassId: z.string().optional(), levelDivisor: z.number().positive().optional(), minLevel: z.number().int().positive().optional() })` so we never use `z.record(z.string(), z.unknown())` per Rule §5!).
 
-**2. `scripts/audit-content-parity/types.ts` (key shapes):**
-```ts
-export type ParityClassification =
-  | 'wired'
-  | 'prose-only'
-  | 'tag-or-schema-mismatch'
-  | 'missing-reference'
-  | 'intentionally-narrative';
+3. **`src/rulesets/dnd35e/combat/combat_acf_riders.ts`**
+   - In `collectActiveSmiteProfiles`: also scan:
+     - `attackerData.selectedDomains` → `sysContent.domains?.[domId]?.grantedPowerBundle` (`smiteProfile` and `resourcePool?.poolAction.kind === 'arm_smite'`)
+     - `attackerData.appliedTemplates` → `sysContent.templates?.[tplId]?.specialQualityBundles` (`smiteProfile` and `resourcePool?.poolAction.kind === 'arm_smite'`)
+   - In `resolveSmiteAndChargeContext`: compute `smiteAttackBonus` as:
+     ```ts
+     const smiteAttackBonus =
+       activeProfile.fixedAttackBonus !== undefined
+         ? activeProfile.fixedAttackBonus
+         : Math.max(0, abMod);
+     ```
+   - Also check `src/rulesets/dnd35e/progression/ledger_resource_pools.ts`: verify that resource pools declared inside `template.specialQualityBundles` are hydrated onto `ResourcePoolComponent` and discovered by `findActorResourcePoolDescriptor` (so `half_celestial` / `half_fiend` Smite pools activate cleanly!).
 
-export type ParityConfidence = 'high' | 'medium' | 'likely-id-wired-in-ts';
+4. **`src/rulesets/dnd35e/combat/pool_ability_resolver.ts`**
+   - Handle `case 'melee_touch_hp_threshold_death'`:
+     - Validate target within `rangeFt` (default 5 ft melee touch), hostile/harmable via `canAttackHarmTarget`.
+     - Check `targetCondition` and `isDeathEffect && targetImmunities.includes(DND35E_IMMUNITY_KEY.DeathEffects)` → immune message, consume action & charge.
+     - Resolve melee touch attack roll (`resolveAttackRoll` vs target touch AC, using actor melee touch bonus = BAB + Str mod + size mod).
+     - On hit: compute scaling level (`class_level` / `total_hd` / `character_level`, min 1), roll `<level>d6` (via `evaluateDiceExpression`), compare total against target's current HP (`fighter.hp`). If `rollTotal >= fighter.hp`, deal lethal damage sufficient to slay (routing through `processDnD35eDamage` / death pipeline so death hooks & loot fire cleanly) and emit combat log; otherwise emit *"resisted the death touch (rolled X vs Y HP)"*.
+   - Handle `case 'cast_sla_spell'`:
+     - Compute `casterLevel` from `class_level` (matching `action.classId ?? owningClassId`), `total_hd`, or `fixedCasterLevel`, min 1.
+     - Delegate to `executeDnD35eSpellCast(state, actorId, targetPos, { classId: action.classId ?? owningClassId ?? 'cleric', spellId: action.spellId, isSpellLikeAbility: true, bypassSlotSpend: true, casterLevelOverride: casterLevel, targetEntityId: options?.targetEntityId })` (verified zero circular dependency since `pool_ability_resolver.ts` is only imported by `cartridge/ability_handlers_tactical.ts`!).
+   - Also ensure `findActorResourcePoolDescriptor` / `status_buff` cleanly supports `domain_freedom_of_movement` (1 round, `actionCost: 'free'`).
 
-export type ParityRemediationKind =
-  | 'json-only'
-  | 'engine-primitive-gap'
-  | 'schema-or-tag-alignment'
-  | 'cross-campaign-drift'
-  | 'manual-review';
+5. **`src/rulesets/dnd35e/spatial/stealth_resolver.ts`**
+   - Add named constant `AUTO_SUCCEED_STEALTH_TOTAL = 999` and helper:
+     ```ts
+     function hasAutoSucceedMoveSilently(dag: ReturnType<typeof evaluateDnD35eEntityDAG>): boolean {
+       return (dag?.ruleOverrides ?? []).some(
+         (r) => r.ruleKey === DND35E_RULE_KEY.AutoSucceedMoveSilently && r.value === true
+       );
+     }
+     ```
+   - In `computeStealthCheckRoll`: when `skillId === 'move_silently'` and `hasAutoSucceedMoveSilently(dag)` is `true`, return `AUTO_SUCCEED_STEALTH_TOTAL` (skipping d20 roll and water/fast-stealth noise penalties).
+   - In `evaluateStealthDetection`: when `hasAutoSucceedMoveSilently(actorDag)` is `true`, skip the auditory Listen block (`lines 491–514`) entirely so even an epic-level Listen check can never hear a silent/incorporeal creature!
+   - In `toggleActorStealth`: format message cleanly (`Move Silently auto-succeed` when silent).
 
-export interface ParityFinding {
-  readonly id: string;            // deterministic stable key: `${milestone}|${registry}|${entryId}|${subKey}|${code}`
-  readonly milestone: ParityMilestoneId;
-  readonly registry: string;
-  readonly file: string;          // posix relative path under public/data/
-  readonly entryId: string;
-  readonly subKey?: string;
-  readonly classification: ParityClassification;
-  readonly confidence: ParityConfidence;
-  readonly remediation: ParityRemediationKind;
-  readonly code: string;
-  readonly message: string;
-  readonly evidence?: string;
-}
+6. **`src/rulesets/dnd35e/equipment/weapon_scaling.ts`**
+   - Add exported SPOC helper `resolveActorMagicItemActivation(state, actorId, spellId, activationType, options)` that:
+     - Evaluates actor's `DnD35eEntityDAG`.
+     - Checks actor's actual `spellbooksByClass` for `spellId` on their class list (`spell.levelByClass[classId] !== undefined`) and tracks max matching CL.
+     - Scans `dag.ruleOverrides` for `DND35E_RULE_KEY.MagicItemEffectiveCasterClass`: if the override grants an effective `classId` (e.g., `'wizard'`) where `spell.levelByClass[effectiveClassId] !== undefined`, computes `effectiveCl = Math.max(minLevel, Math.floor(sourceClassLevel / levelDivisor))` and marks `userHasSpellOnList = true` with `casterLevel = Math.max(bestCl, effectiveCl)`!
+     - Delegates directly to existing `resolveMagicItemActivation(activationType, userHasSpellOnList, { ... })`.
+   - Also check `src/rulesets/dnd35e/magic/spell_cast_resolver.ts` (`resolveDnD35eSpellItemEffect`) to ensure no duplicate logic exists and check whether `dnd35e_validator.ts` or `protocol_tag_validator.ts` needs any sync.
 
-export interface ParityBaselineJson {
-  readonly schemaVersion: 1;
-  readonly rulesetFilesScanned: number;
-  readonly rulesetDirCount: number;
-  readonly rulesetTopLevelCount: number;
-  readonly campaignsScanned: ReadonlyArray<string>;
-  readonly totalsByClassification: Readonly<Record<ParityClassification, number>>;
-  readonly totalsByMilestone: Readonly<Record<ParityMilestoneId, number>>;
-  readonly totalsByRemediation: Readonly<Record<ParityRemediationKind, number>>;
-  readonly registrySummaries: ReadonlyArray<RegistrySummary>;
-  readonly findings: ReadonlyArray<ParityFinding>;          // non-'wired' only (lean git diff)
-  readonly campaignDrift: ReadonlyArray<CampaignDriftEntry>;
-}
-```
-
-**3. `scripts/run-validator.ts` integration:**
-- Replace `checkEnhTag` (lines 603–623) and inline `scanProtocolTags` (lines 701–745) with:
-  ```ts
-  scanObjectProtocolTags(grantedTags, `Ruleset "${rulesetId}" file "item_enhancements.json" (${enhId}.grantedTags)`, (tag, label) => {
-    const issue = validateCoreProtocolTag(tag, label);
-    if (issue) errors.push(issue);
-  });
-  ```
-  and similarly for `inner` in modular subdirs, keeping the exact wording ``Ruleset "${rulesetId}" file "${relFilename}" (${contextLabel}) uses ...``.
+7. **`src/rulesets/dnd35e/system_content_files.ts`**
+   - Add `'native'` and `'psionic'` to `SUBTYPE_IDS` (alphabetical order).
 
 ---
 
-### 2.5 Cascading Effects & Dependency Check
+### Step 2 — Task 236.1 JSON Fixes: `creature_types/`, `subtypes/`, `templates/`
 
-- **Upstream:** Only imports existing pure modules (`protocol_keys.constants.ts`, `system_content_files.ts`, `dnd35e_validator.ts`, `affliction_profile.ts`, `content_bundle.ts`, `dnd35e_system.types.ts`). Zero circular dependencies.
-- **Downstream:** `scripts/run-validator.ts` behavior stays identical (verified via `bun run validate:campaigns`). No `src/` files change, so `docs/SSOT_*.md` and runtime bundles stay untouched.
-- **Tooling gates verified:** `tsc -p tsconfig.scripts.json --noEmit` (`lint:scripts`), `knip` (`lint:deadcode` — every export in `scripts/audit-content-parity/*` and `scripts/shared/*` is consumed), `bun test`, `bun run validate:campaigns`, full `./verify.sh`.
-- **Lateral:** `docs/MILESTONES.md` updated for Phase 65 inventory & M246/M251 accuracy; `docs/dnd35e/CONTENT_PARITY_REPORT.md` and `docs/dnd35e/content_parity_baseline.json` committed as M236–M251's single source of truth.
+1. **`public/data/rulesets/dnd35e/creature_types/` (5 files):**
+   - `undead.json`: replace `"stun"` → `"stunning"`, `"nonlethal_damage"` → `"nonlethal"`, add `"mind_affecting"`, `"fatigue"`, `"exhaustion"`.
+   - `construct.json`: replace `"stun"` → `"stunning"`, add `"fatigue"`, `"exhaustion"`, `"nonlethal"`, `"ability_drain"`, `"energy_drain"`.
+   - `ooze.json`: replace `"stun"` → `"stunning"`, add `"mind_affecting"`, `"polymorph"`, add `"trait:sightless"` to `grantedTags` (keeping `"gaze_attacks"`, `"visual_illusions"` now backed by `DND35E_IMMUNITY_KEY`).
+   - `plant.json`: replace `"stun"` → `"stunning"`, add `"polymorph"`.
+   - `elemental.json`: replace `"stun"` → `"stunning"`.
+
+2. **`public/data/rulesets/dnd35e/subtypes/` (6 updated + 2 new):**
+   - **New `native.json`:** SRD Native subtype (`subtype:native`, Outsider native to Material Plane — eats/sleeps/breathes, can be raised/resurrected).
+   - **New `psionic.json`:** XPH Psionic subtype (`subtype:psionic`, `trait:naturally_psionic`).
+   - **`incorporeal.json`:** remove non-canonical `"nonmagical_attacks"` from `immunities` (already enforced by `subtype:incorporeal` in `combat_exchange_roll_phase.ts:118`); keep `ruleOverrides: [{ id: "incorporeal_move_silently", ruleKey: "auto_succeed_move_silently", value: true, priority: 10 }]` (now wired!).
+   - **`aquatic.json`:** replace `"amphibious_or_water_breathing"` with canonical `"trait:water_breathing"`.
+   - **`good.json`, `evil.json`, `lawful.json`, `chaotic.json`:** replace dead `"weapons_*_aligned"` with canonical `"weapon_bypass:good"` / `"weapon_bypass:evil"` / `"weapon_bypass:lawful"` / `"weapon_bypass:chaotic"`.
+
+3. **`public/data/rulesets/dnd35e/templates/` (7 files):**
+   - **`lich.json` (Confirmed Q3 — Pure 3.5e SRD MM p. 166):**
+     - Remove `spellResistanceBonus: 15`.
+     - Normalize `addSubtypes: ["augmented"]`.
+     - Add `hitDieOverride: 12`, `crAdjustment: 2`.
+     - Add `"polymorph"` to `immunities` (`["cold", "electricity", "polymorph"]`).
+     - Add `"natural_limb_magic:all"` to `grantedTags`.
+     - Add `specialQualityBundles` with `+4` `turn_resistance` (`untyped`) and `+8` `racial` skill bonuses on `skill:hide`, `skill:listen`, `skill:move_silently`, `skill:search`, `skill:sense_motive`, `skill:spot`.
+   - **`ghost.json` & `vampire.json`:** normalize `addSubtypes`: `"augmented_humanoid"` → `"augmented"`.
+   - **`zombie.json`:** replace bare `"single_actions_only"` in `grantedTags` with canonical `"trait:single_actions_only"`.
+   - **`wyrm_of_war.json`:** remove dead `"archetype:wyrm_of_war"` from `grantedTags` (all mechanical fields `bonusFeatPerNHitDice`, proficiencies, etc. remain intact).
+   - **`half_celestial.json` (Confirmed Q4):**
+     - Add `hdScalingByHd` (`"1"` → DR 5/magic, `"12"` → DR 10/magic).
+     - Add `slaUnlocksByHd` for all **11 existing** SRD spells:
+       - `1`: `protection_from_evil` (3/day), `bless` (1/day)
+       - `3`: `aid` (1/day)
+       - `5`: `cure_serious_wounds` (1/day), `neutralize_poison` (1/day)
+       - `7`: `holy_smite` (1/day), `remove_disease` (1/day)
+       - `9`: `dispel_evil` (1/day)
+       - `11`: `holy_word` (1/day)
+       - `13`: `holy_aura` (3/day)
+       - `19`: `resurrection` (1/day)
+     - Add `specialQualityBundles` granting declarative **Smite Evil 1/day** (`arm_smite`, `targetCondition: { targetTagsAll: ['alignment:evil'] }`, `damageScalingSource: 'total_hd'`, `damageMaxCap: 20`, `fixedAttackBonus: 0` — per SRD Half-Celestial Smite Evil adds no attack bonus, `+HD` damage max `+20`!).
+   - **`half_fiend.json` (Confirmed Q4):**
+     - Add `hdScalingByHd` (`"1"` → DR 5/magic, `"12"` → DR 10/magic).
+     - Add `slaUnlocksByHd` for all **7 existing** SRD spells:
+       - `1`: `darkness` (3/day)
+       - `3`: `desecrate` (1/day)
+       - `7`: `poison` (3/day)
+       - `9`: `contagion` (1/day)
+       - `11`: `blasphemy` (1/day)
+       - `15`: `horrid_wilting` (1/day)
+       - `19`: `destruction` (1/day)
+     - Add `specialQualityBundles` granting declarative **Smite Good 1/day** (`arm_smite`, `targetCondition: { targetTagsAll: ['alignment:good'] }`, `damageScalingSource: 'total_hd'`, `damageMaxCap: 20`, `fixedAttackBonus: 0` — per SRD Half-Fiend Smite Good!).
 
 ---
 
-### 2.6 Authentic Live-Pipeline Test Strategy
+### Step 3 — Task 236.2 JSON Fixes: `domains/` (6 files) & `deities/` (18 files)
 
-`tests/scripts/audit_content_parity.test.ts` calls the real `runContentParityAudit()` entry point against real on-disk `public/data/rulesets/dnd35e/` and `public/data/campaigns/` (no synthetic mock registries):
-1. Asserts exact inventory coverage: **21 directories + 12 top-level files = 1,762 files** and all **5 campaigns** scanned with zero parse crashes.
-2. Asserts **byte-for-byte determinism**: running `renderParityMarkdown` + `renderParityBaselineJson` twice produces identical strings (no volatile timestamps or unstable set ordering).
-3. **Positive calibration:** verifies already-fixed entries (`items/necklace_of_adaptation.json`, `spells/heal.json`, `spells/poison.json`, `diseases/filth_fever.json`) do NOT emit stale false-positive defects.
-4. **Negative calibration (real live defects):** verifies detection of:
-   - `domains/destruction.json` → `prose-only` granted power
-   - `classes/shadowcaster.json` → dead/unrecognized `senses:*` / `sustaining_shadow:*` tags
-   - `classes/monk.json` → `evasion` flagged `likely-id-wired-in-ts` vs. `still_mind` flagged `prose-only`
-   - `immunity:` vs. `immune:` prefix alias drift on class/feature tags
-   - `races/dwarf.json` → broad unconditional `saveBonuses` warning
-   - `campaignDrift` contains entries for Tier A files (`status.json`, `effects.json`, `fields.json`, `items.json`)
-5. **No `run-validator.ts` regression:** verified by running `bun run validate:campaigns` inside `./verify.sh`.
+1. **`public/data/rulesets/dnd35e/domains/` (6 files):**
+   - **`death.json`:** wire `poolAction: { kind: 'melee_touch_hp_threshold_death', rangeFt: 5, dicePerLevel: '1d6', levelSource: 'class_level', classId: 'cleric', isDeathEffect: true }` on both `grantedPowerBundle.resourcePool` and top-level `resourcePool`.
+   - **`destruction.json`:** wire `poolAction: { kind: 'arm_smite', smiteProfile: { smiteId: 'domain_destruction_smite', name: 'Destruction Smite', armedStatusId: 'domain_destruction_smite_armed', poolId: 'domain_destruction_smite', actionCost: 'free', fixedAttackBonus: 4, damageScalingSource: 'class_level', damageScalingId: 'cleric' } }`.
+   - **`strength.json`:** wire `actionCost: 'free'` + `poolAction: { kind: 'status_buff', statusId: 'domain_feat_of_strength_active', durationRounds: 1, targetMode: 'self', modifiers: [{ id: 'domain_feat_of_strength_str', target: 'str', value: 0, valueFormula: { kind: 'class_level', classId: 'cleric', min: 1 }, type: 'enhancement' }] }`.
+   - **`travel.json`:** fix `maxBase: 0, perClassLevel: 1` (SRD: 1 round/cleric level/day!), `actionCost: 'free'`, and wire `poolAction: { kind: 'status_buff', statusId: 'domain_freedom_of_movement_active', durationRounds: 1, targetMode: 'self', grantedTags: ['trait:freedom_of_movement', 'freedom_of_movement_active'], ruleOverrides: [{ id: 'travel_fom_escape', ruleKey: 'auto_escape_grapple_and_pins', value: true, priority: 10 }] }`.
+   - **`animal.json`:** wire `actionCost: 'standard'` + `poolAction: { kind: 'cast_sla_spell', spellId: 'speak_with_animals', casterLevelSource: 'class_level', classId: 'cleric', scalingAbility: 'wis' }`.
+   - **`magic.json`:** wire `ruleOverrides: [{ id: 'magic_domain_item_cl', ruleKey: 'magic_item_effective_caster_class', value: { classId: 'wizard', sourceClassId: 'cleric', levelDivisor: 2, minLevel: 1 }, priority: 10 }]` inside `grantedPowerBundle`.
 
----
-
-### 2.7 Task-Specific Planning Considerations *(Self-Extending)*
-
-1. **Compound `+` tags (e.g., `"effect:poison+vector:inhaled"` in `necklace_of_adaptation.json`):**
-   - *Resolution:* Split tag strings on `+` before checking prefixes/consumer index so compound immunity tags validate each atomic part rather than false-flagging `"effect:poison+vector:inhaled"` as an unknown tag.
-2. **Non-protocol colon strings inside JSON (`description`, `sourceOrigin`, `spriteId`, `tagAffinities`, `sourcePath`, `levelByAccessTag`, `customStatModifiers.targetStat`):**
-   - *Resolution:* Only run protocol-tag / dead-tag validation on **tag-bearing fields** (`grantedTags`, `tags`, `immunities`, `vulnerabilities`, `selfTags*`, `targetTags*`, `effectTags*`, `requiredTargetTags*`, `bypassImmunityTags`, `condition.*Tags*`, `suspendWardTags`) — NOT on `description`, `name`, `message`, `whisperSnippets`, `tagAffinities` keys, or `id` strings! (Meanwhile `run-validator.ts`'s extracted `validateCoreProtocolTag` preserves its exact existing behavior on `inner`.)
-3. **Dual-purpose `curesConditions` / `cureStatusIds` vocabularies (`"diseased"` vs `"disease"`, `"poisoned"` vs `"poison"`):**
-   - *Resolution:* Check `curesConditions` / `cureStatusIds` against `conditions/` IDs ∪ `status.json` IDs ∪ canonical `status_tag` aliases (e.g., `diseased`, `poisoned`, `unconscious`, `asleep`), marking exact mismatches clearly without flooding on valid status-group tokens.
-4. **Windows/POSIX path stability in committed report & baseline JSON:**
-   - *Resolution:* Normalize all relative paths with `/` (`replace(/\\/g, '/')`) before sorting and emitting so running on Windows or Linux produces identical `CONTENT_PARITY_REPORT.md` and `content_parity_baseline.json` diffs.
-5. **Knip & `run-validator.ts` import graph:**
-   - *Resolution:* Keep `scripts/shared/protocol_tag_validator.ts` importing ONLY `src/rulesets/dnd35e/constants/protocol_keys.constants.ts` and `src/constants/protocol_keys.constants.ts` (zero heavy runtime/DOM imports), and ensure every export in `scripts/audit-content-parity/*` is imported and used by `scripts/audit-content-parity.ts` or its siblings.
+2. **`public/data/rulesets/dnd35e/deities/` (18 non-PHB deities — Confirmed Q2):**
+   - Author thematic `prayerInterventions` (`cooldownTurns: 100`, `favoredAid`, `chosenAid`, `anathemaRebuke`) matching the exact validated `ConsequenceAction` vocabulary used by the 19 PHB deities (`heal`, `apply_status` with `divine_blessing` / `divine_wrath`, `damage` with thematic damage types: `fire` for Garyx/Tiamat/Tamara, `cold` for Bahamut/Chronepsis, `negative` for Orcus/Falazure/Doresain/Afflux, `acid` for Lolth/Kurtulmak, `force`/`untyped` for Io/Ilsensine/Zuoken/Aasterinian/Astilabor/Hlal/Evening Glory):
+     - `aasterinian`, `afflux`, `astilabor`, `bahamut`, `chronepsis`, `doresain`, `evening_glory`, `falazure`, `garyx`, `hlal`, `ilsensine`, `io`, `kurtulmak`, `lolth`, `orcus`, `tamara`, `tiamat`, `zuoken`.
 
 ---
 
-## 3. Execution Order
+### Step 4 — Update `docs/MILESTONES.md` & Regenerate Content Parity Baseline
 
-1. Create `scripts/shared/protocol_tag_validator.ts` and refactor `scripts/run-validator.ts` to use it (preserve identical messages).
-2. Create `scripts/audit-content-parity/{types,milestone_router,src_consumer_index,ruleset_checks,campaign_drift,report_writer}.ts`.
-3. Create `scripts/audit-content-parity.ts` (always writes Markdown + baseline JSON by default; supports `--check` / `--no-write` / `--json`).
-4. Update `docs/MILESTONES.md` (Phase 65 counts, M246 `diseases/` + `poisons/`, M251 note).
-5. Run `bun scripts/audit-content-parity.ts` to generate `docs/dnd35e/CONTENT_PARITY_REPORT.md` and `docs/dnd35e/content_parity_baseline.json`; inspect sample output for noise/false-positive tuning (max 1 calibration pass if needed).
-6. Add `tests/scripts/audit_content_parity.test.ts`.
-7. Run `./verify.sh` (all 8 stages) and report results + Phase 4 checklist summary.
+1. **`docs/MILESTONES.md`:**
+   - Mark Milestone 236 (Tasks 236.1 & 236.2) complete when finished.
+   - Update the school Spellbook milestones with explicit deferred handoff notes (Confirmed Q1 & Q4):
+     - **M246 (Conjuration & Necromancy):** add note to author `wall_of_stone` (Earth L5), `wall_of_thorns` (Plant L5), `teleport` (Travel L5), `summon_natures_ally_iv` (Animal L4), `summon_natures_ally_viii` (Animal L8), `summon_monster_ix` (Half-Celestial/Half-Fiend 17 HD SLA) and swap them into `domains/{earth,plant,travel,animal}.json` & `templates/{half_celestial,half_fiend}.json`.
+     - **M247 (Abjuration & Divination):** add note to author `true_seeing` (Knowledge L5), `unholy_aura` (Evil L8 + Half-Fiend 13 HD SLA), `detect_evil` (Half-Celestial 1 HD SLA) and swap them in.
+     - **M248 (Evocation, Enchantment & Illusion):** add note to author `wind_wall` (Air L2), `whirlwind` (Air L8), `wall_of_fire` (Fire L4), `unholy_blight` (Evil L4 + Half-Fiend 7 HD SLA), `hallow` (Half-Celestial 13 HD SLA), `unhallow` (Half-Fiend 13 HD SLA), `mass_charm_monster` (Half-Celestial 15 HD SLA) and swap them in.
+     - **M249 (Transmutation):** add note to author `water_breathing` (Water L3) and swap into `domains/water.json`.
+2. **Regenerate M235 Parity Artifacts:**
+   - Run `bun scripts/audit-content-parity.ts` and confirm **all 9 M236 findings drop to 0**, updating `docs/dnd35e/CONTENT_PARITY_REPORT.md` and `docs/dnd35e/content_parity_baseline.json`.
+3. **SSOT Sync:**
+   - Run `bun scripts/map-codebase.ts` if any exported functions/files changed so `docs/SSOT_DND35E.md` has 0 parity drift.
 
 ---
 
-*Awaiting explicit user approval of `./docs/implementation_plan.md` before modifying codebase files.*
+### Step 5 — Authentic Live-Pipeline Test Strategy (`tests/dnd35e/m236_foundation_taxonomy_domains_deities.test.ts`)
+
+All integration tests run through real gameplay entry points (`applyCharacterCreationToPlayer`, `applyLevelUpToActor`, `applyTemplateToEntityData`, `evaluateDnD35eEntityDAG`, `executeDnD35eResourcePoolAbility`, `toggleActorStealth`, `evaluateStealthDetection`, `resolveActorMagicItemActivation`, `prayAtAltarOrShrine`):
+1. **Creature Type Immunities (Live Spell/Condition Pipeline):** Undead, Construct, Ooze, Plant, and Elemental actors resist `stunned` outcomes in `spell_cast_units.ts`; Undead & Construct resist fatigue/exhaustion & nonlethal; Ooze carries `trait:sightless` + `mind_affecting` + `polymorph`.
+2. **Incorporeal Auto-Succeed Move Silently:** Ghost-templated actor enters Stealth and is NOT heard by an adjacent hostile observer with a high Listen check (`forcedObserverListenD20: 20`), while still remaining subject to visual Spot checks when unhidden.
+3. **Subtypes & Alignment DR Bypass:** `native` and `psionic` subtypes load cleanly; Good/Evil/Lawful/Chaotic subtypes project `weapon_bypass:<align>` onto live attack routines.
+4. **Pure SRD Lich & Half-Celestial / Half-Fiend Templates:**
+   - Lich applied to L11 Wizard produces `d12` HD, **no SR**, `DR 15/bludgeoning+magic`, `polymorph` immunity, `+4` Turn Resistance, `+8` racial bonus on Hide/Listen/Move Silently/Search/Sense Motive/Spot, and `natural_limb_magic:all`.
+   - Half-Celestial at 12 HD projects `DR 10/magic` via `hdScalingByHd`, unlocks existing SRD SLAs (`protection_from_evil`..`holy_word`), and arms/resolves **Smite Evil** (`+0` attack, `+12` damage vs Evil target).
+   - Half-Fiend at 12 HD projects `DR 10/magic`, unlocks existing SRD SLAs (`darkness`..`blasphemy`), and arms/resolves **Smite Good** vs Good target.
+5. **All 6 Newly Wired Domain Powers (Live Cleric Character):**
+   - **Death:** `domain_death_touch` rolls melee touch + `Nd6`, slaying a wounded target with HP ≤ roll and failing safely against `death_effects`-immune undead.
+   - **Destruction:** `domain_destruction_smite` arms smite and adds fixed `+4` attack and `+clericLevel` damage on live melee strike.
+   - **Strength:** `domain_feat_of_strength` grants `+clericLevel` enhancement bonus to STR for 1 round via `status_buff`.
+   - **Travel:** `domain_freedom_of_movement` scales to `clericLevel` charges/day and activates `trait:freedom_of_movement` + `auto_escape_grapple_and_pins` for 1 round.
+   - **Animal:** `domain_speak_with_animals` delegates cleanly through `cast_sla_spell` to `speak_with_animals`.
+   - **Magic:** L4 Cleric with Magic domain passes `resolveActorMagicItemActivation` for a Wizard-only scroll/wand (`fireball` / `magic_missile`) at effective Wizard CL 2 (`floor(4/2)`), while a non-Magic-domain Cleric must roll UMD.
+6. **All 37 Deities Prayer Intervention Parity:** Live `prayAtAltarOrShrine` test verifying a `favored` devotee of Bahamut (and Orcus) triggers active divine aid (`intervened: true`) and an `anathema` devotee receives rebuke, plus schema check across all 37 deity files.
+
+---
+
+## 5. Cascading Effects & Dependency Check
+
+- **Downward dependency (`lint:arch`):** `combat/pool_ability_resolver.ts` is a leaf of `cartridge/ability_handlers_tactical.ts` (never imported by `magic/`), so importing `executeDnD35eSpellCast` from `../magic/spell_cast_resolver.ts` preserves acyclic direction (`lint:arch` verified in Phase 4).
+- **Save-schema impact:** Zero breaking save-schema changes (`RuleOverride.value` union extension is strictly additive; `StealthStanceState` unchanged; `ResourcePoolComponent` unchanged).
+- **Validator & M235 Scanner parity:** All new subtype IDs (`native`, `psionic`), immunity keys, and rule keys are registered in canonical Tier 2 registries so both `scripts/run-validator.ts` and `scripts/audit-content-parity.ts` pass with 0 M236 findings.
+- **Default campaign & other campaigns:** Inherit ruleset updates automatically; zero shadow-copy conflicts introduced.
+
+---
+
+## 6. Task-Specific Planning Considerations *(Self-Extending)*
+
+1. **`DnD35RuleOverrideEntrySchema.value` Union Typing:** Must verify `effect_system.types.ts` allows structured object payloads on `RuleOverride.value` without breaking any existing `typeof r.value === 'boolean' | 'number' | 'string'` checks. We will use a narrow typed schema `DnD35MagicItemCasterClassOverrideSchema` inside `RuleOverride.value`'s `z.union` and narrow via a clean type guard helper.
+2. **Template `specialQualityBundles` Pool Hydration:** Must verify `ledger_resource_pools.ts` scans `appliedTemplates` → `specialQualityBundles[].resourcePool` so Half-Celestial Smite Evil and Half-Fiend Smite Good pools appear in `ResourcePoolComponent` and `findActorResourcePoolDescriptor` automatically on live actors (if not scanned yet, add the 10-line template bundle scan in `ledger_resource_pools.ts` cleanly).
+3. **`domains/travel.json` Pool Sizing (`maxBase: 0, perClassLevel: 1`):** Must verify `ledger_resource_pools.ts` evaluates `maxBase + Math.floor(perClassLevel * classLevel)` correctly for domain pools when `maxBase === 0` (so an L5 Cleric gets `5/5` uses of Freedom of Movement, not `0/0`).
+4. **Death Touch Damage vs. Immediate Kill Pipeline:** When `rollTotal >= targetHp`, routing damage through `processDnD35eDamage` with `bypassDr: true` (or `damageType: 'untyped'` + `amount: targetFighter.hp + 10`) guarantees `processDeathSystem`, XP/loot drops, and `death_effects` / lethal-interception hooks run identically to spells like *Slay Living*.
+5. **Existing Regression Safety:** Re-run full `./verify.sh` (all 8 stages including all 1,128+ existing tests and `scripts/run-validator.ts`) to confirm zero regressions across `myn_dragon_benchmarks.test.tsx`, `l20_triel_remi_myn_benchmark.test.tsx`, `dragons_and_breath_weapons.test.ts`, and `m219_religion_completion.test.ts`.

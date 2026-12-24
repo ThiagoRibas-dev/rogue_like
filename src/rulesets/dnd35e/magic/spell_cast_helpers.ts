@@ -69,6 +69,7 @@ export interface DnD35SpellCastContext {
   readonly subTarget?: SubTargetRef | undefined;
   readonly isSpellLikeAbility?: boolean | undefined;
   readonly bypassSlotSpend?: boolean | undefined;
+  readonly bypassActionCost?: boolean | undefined;
   readonly casterLevelOverride?: number | undefined;
   readonly actionTimeOverride?: DnD35SpellDefinition['castingTime'] | undefined;
   readonly slaSaveAbilityId?: AbilityId | undefined;

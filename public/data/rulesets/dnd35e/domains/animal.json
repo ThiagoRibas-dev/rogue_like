@@ -33,7 +33,15 @@
       "resourcePool": {
         "poolId": "domain_speak_with_animals",
         "maxBase": 1,
-        "refreshCycle": "rest_8h"
+        "refreshCycle": "rest_8h",
+        "actionCost": "standard",
+        "poolAction": {
+          "kind": "cast_sla_spell",
+          "spellId": "speak_with_animals",
+          "casterLevelSource": "domain_level",
+          "domainId": "animal",
+          "scalingAbility": "wis"
+        }
       }
     },
     "classSkillsAdded": [
@@ -44,7 +52,15 @@
     "resourcePool": {
       "poolId": "domain_speak_with_animals",
       "maxBase": 1,
-      "refreshCycle": "rest_8h"
+      "refreshCycle": "rest_8h",
+      "actionCost": "standard",
+      "poolAction": {
+        "kind": "cast_sla_spell",
+        "spellId": "speak_with_animals",
+        "casterLevelSource": "domain_level",
+        "domainId": "animal",
+        "scalingAbility": "wis"
+      }
     },
     "domainSpells": {
       "1": "calm_animals",

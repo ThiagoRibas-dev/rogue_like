@@ -94,10 +94,18 @@ export type StatModifierValueFormula =
     }
   | {
       readonly kind: 'level_matrix';
-      readonly source: 'character_level' | 'class_level' | 'scaling_pool';
+      readonly source: 'character_level' | 'class_level' | 'scaling_pool' | 'domain_level';
       readonly sourceId?: string | undefined;
       readonly valuesByLevel: Readonly<Record<string, number>>;
       readonly defaultValue?: number | undefined;
+    }
+  | {
+      readonly kind: 'domain_level';
+      readonly domainId?: string | undefined;
+      readonly multiplier?: number | undefined;
+      readonly flatOffset?: number | undefined;
+      readonly min?: number | undefined;
+      readonly maxCap?: number | undefined;
     }
   | {
       readonly kind: 'delayed_damage_buffer_tier';

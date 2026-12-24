@@ -31,7 +31,28 @@
       "resourcePool": {
         "poolId": "domain_feat_of_strength",
         "maxBase": 1,
-        "refreshCycle": "rest_8h"
+        "refreshCycle": "rest_8h",
+        "actionCost": "free",
+        "poolAction": {
+          "kind": "status_buff",
+          "statusId": "domain_feat_of_strength_active",
+          "durationRounds": 1,
+          "targetMode": "self",
+          "modifiers": [
+            {
+              "id": "domain_feat_of_strength_str",
+              "target": "str",
+              "value": 1,
+              "valueFormula": {
+                "kind": "domain_level",
+                "domainId": "strength",
+                "multiplier": 1,
+                "min": 1
+              },
+              "type": "enhancement"
+            }
+          ]
+        }
       }
     },
     "classSkillsAdded": [],
@@ -40,7 +61,28 @@
     "resourcePool": {
       "poolId": "domain_feat_of_strength",
       "maxBase": 1,
-      "refreshCycle": "rest_8h"
+      "refreshCycle": "rest_8h",
+      "actionCost": "free",
+      "poolAction": {
+        "kind": "status_buff",
+        "statusId": "domain_feat_of_strength_active",
+        "durationRounds": 1,
+        "targetMode": "self",
+        "modifiers": [
+          {
+            "id": "domain_feat_of_strength_str",
+            "target": "str",
+            "value": 1,
+            "valueFormula": {
+              "kind": "domain_level",
+              "domainId": "strength",
+              "multiplier": 1,
+              "min": 1
+            },
+            "type": "enhancement"
+          }
+        ]
+      }
     },
     "domainSpells": {
       "1": "enlarge_person",

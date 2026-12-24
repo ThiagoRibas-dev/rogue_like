@@ -7,7 +7,7 @@
     "vulnerabilities": [],
     "grantedTags": [
       "subtype:aquatic",
-      "amphibious_or_water_breathing"
+      "trait:water_breathing"
     ],
     "modifiers": [
       {

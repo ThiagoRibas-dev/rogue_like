@@ -18,11 +18,13 @@
       "poison",
       "sleep",
       "paralysis",
-      "stun",
+      "stunning",
       "critical_hits",
       "flanking",
       "gaze_attacks",
-      "visual_illusions"
+      "visual_illusions",
+      "mind_affecting",
+      "polymorph"
     ],
     "hasConstitutionScore": true,
     "hasIntelligenceScore": false,
@@ -46,7 +48,9 @@
         "usageMode": "passive",
         "modifiers": [],
         "ruleOverrides": [],
-        "grantedTags": [],
+        "grantedTags": [
+          "trait:sightless"
+        ],
         "grantedFeats": [],
         "virtualFeatGrants": [],
         "classSkillsAdded": [],
@@ -62,12 +66,13 @@
           "poison",
           "sleep",
           "paralysis",
-          "stun",
+          "stunning",
           "critical_hits",
           "flanking",
           "gaze_attacks",
           "visual_illusions",
-          "mind_affecting"
+          "mind_affecting",
+          "polymorph"
         ],
         "vulnerabilities": [],
         "energyResistances": {},

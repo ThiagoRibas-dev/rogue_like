@@ -7,7 +7,7 @@
     "vulnerabilities": [],
     "grantedTags": [
       "subtype:good",
-      "weapons_good_aligned"
+      "weapon_bypass:good"
     ],
     "modifiers": [],
     "ruleOverrides": [],

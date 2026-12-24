@@ -33,18 +33,22 @@ import { getTileDefAt, isInMapBounds } from '../../../map/map_accessor.ts';
 import { consumeActionCostFromBudget } from '../action_economy.ts';
 import { processDnD35eDamage } from '../cartridge/dnd35e_combat_adapter.ts';
 import { evaluateDnD35eEntityDAG } from '../cartridge/dnd35e_dag_adapter.ts';
+import { resolveDnD35eNegativeHpProfile } from '../cartridge/dnd35e_downed_state.ts';
 import { hydrateEntityRoundActionBudget } from '../cartridge/action_budget_hydration.ts';
 import { enforceSummonControlBudget, spawnSummonedRaceActor } from '../companions/companion_spawning.ts';
 import {
   buildBypassTag,
+  DND35E_IMMUNITY_KEY,
   DND35E_INCARNUM_KEY,
   DND35E_SCALING_POOL_KEY,
   DR_BYPASS_KEY
 } from '../constants/protocol_keys.constants.ts';
 import { parseParameterizedFeatId } from '../effect_bundle.ts';
 import { collectPoolIdsMatchingTag } from '../magic/spell_cast_helpers.ts';
+import { executeDnD35eSpellCast } from '../magic/spell_cast_resolver.ts';
 import { computeClassLevelSlotSummaries, reconcilePreparedSlots } from '../magic/spellbook_slots.ts';
 import { evaluateDiceExpression, rollD20 } from '../math/dice.ts';
+import { DND35E_BASE_AC } from '../modifiers.ts';
 import { resolveDynamicModifierValues } from '../modifiers/dynamic_formulas.ts';
 import { revokeModifiersByPathPrefix } from '../modifiers/provenance.ts';
 import {
@@ -52,6 +56,7 @@ import {
   findSystemResourcePoolDescriptor,
   resolveEffectivePoolActionCost
 } from '../progression/ledger_resource_pools.ts';
+import { resolveEffectiveDomainLevel } from '../progression.ts';
 import { applyNegativeLevelsToActor } from '../level_ledger.ts';
 import { executeSoulmeldReshape } from '../magic/incarnum.ts';
 import {
@@ -63,6 +68,7 @@ import { gainPsionicFocus } from '../magic/psionic_focus.ts';
 import { executeDeclarativeRitual } from '../magic/ritual_resolver.ts';
 import { recoverSingleMartialManeuver } from './maneuver_resolver.ts';
 import { applyTaintDelta } from '../magic/taint.ts';
+import { buildCombatRuleOverridesFromActiveRules } from '../progression/ledger_modifiers.ts';
 import { projectDnD35ActorSemanticTags } from '../semantic_tags.ts';
 import { resolveActorSkillCheckWithReactions } from '../skills/skill_verb_helpers.ts';
 import { evaluateSpatialCoverInState } from '../spatial/cover_senses.ts';
@@ -70,6 +76,7 @@ import {
   measureFootprintToFootprintDistanceFt,
   syncDnD35eActorSpatialFootprint
 } from '../spatial/footprint_resolver.ts';
+import { SIZE_METRICS } from '../spatial/grid_geometry.ts';
 import { executeProximitySenseSweep, executeSenseOverlayPoolAction } from '../spatial/sense_resolver.ts';
 import { resolveTypedModifiers, resolveTypedModifiersWithBreakdown } from '../modifiers/stacking_engine.ts';
 import { getDnD35EntityData, getDnD35Race, setDnD35EntityData } from '../srd_registry.ts';
@@ -90,6 +97,7 @@ import {
   type DnD35SystemContent
 } from '../types/dnd35e_system.types.ts';
 import { executeWildShapePoolActivation } from '../wild_shape.ts';
+import { resolveAttackRoll } from './attack_roll.ts';
 import { executeDragonBreathWeaponMode, executeMetaBreathToggle } from './breath_weapon_resolver.ts';
 import { applyConditionWithEscalation } from './condition_registry.ts';
 import { executeImmediateSelfStatusReaction, initiateImmediateEvadeTeleportTargeting } from './immediate_reactions.ts';
@@ -127,6 +135,108 @@ const TURNING_DAMAGE_PER_LEVEL = 1;
 
 /** Duration in rounds that an armed Smite status persists before expiring if unused (`2`). */
 const ARMED_SMITE_DURATION_ROUNDS = 2;
+
+/** Overkill padding added above target HP when a Death Touch threshold succeeds so death pipeline fires cleanly. */
+const LETHAL_DEATH_TOUCH_OVERKILL = 15;
+
+function scaleDicePerLevelExpression(dicePerLevel: string, level: number): string {
+  const safeLevel = Math.max(1, level);
+  const match = /^(\d+)d(\d+)$/i.exec(dicePerLevel.trim());
+  if (match) {
+    const count = Number(match[1]) * safeLevel;
+    const sides = Number(match[2]);
+    return `${count}d${sides}`;
+  }
+  return `${safeLevel}${dicePerLevel}`;
+}
+
+function resolveMeleeTouchDeathTarget(
+  state: GameState,
+  actorId: EntityId,
+  action: Extract<DnD35PoolActionDescriptor, { readonly kind: 'melee_touch_hp_threshold_death' }>,
+  label: string,
+  options?: { readonly targetEntityId?: EntityId | undefined }
+):
+  | { readonly ok: true; readonly targetId: EntityId; readonly targetFighter: FighterComponent }
+  | { readonly ok: false; readonly message: string } {
+  const actorPos = getComponent(state, actorId, ComponentType.Position) as PositionComponent | undefined;
+  const effectiveRangeFt = resolveEffectivePoolActionRangeFt(state, actorId, action.rangeFt, [
+    'pool_action:melee_touch_hp_threshold_death'
+  ]);
+  let targetId = options?.targetEntityId;
+  if (targetId !== undefined && actorPos) {
+    const expPos = getComponent(state, targetId, ComponentType.Position) as PositionComponent | undefined;
+    if (expPos) {
+      const distFt = measureFootprintToFootprintDistanceFt(
+        actorPos.x,
+        actorPos.y,
+        actorPos.footprintWidth ?? 1,
+        actorPos.footprintHeight ?? 1,
+        expPos.x,
+        expPos.y,
+        expPos.footprintWidth ?? 1,
+        expPos.footprintHeight ?? 1
+      );
+      if (distFt > effectiveRangeFt) {
+        return {
+          ok: false,
+          message: `${label}: Target is out of melee touch range (${distFt} ft > ${effectiveRangeFt} ft).`
+        };
+      }
+    }
+  }
+  if (targetId === undefined && actorPos) {
+    let bestDist = Number.POSITIVE_INFINITY;
+    for (const candId of state.entities) {
+      if (candId === actorId) continue;
+      const fighter = getComponent(state, candId, ComponentType.Fighter) as FighterComponent | undefined;
+      const candPos = getComponent(state, candId, ComponentType.Position) as PositionComponent | undefined;
+      if (!fighter || fighter.hp <= 0 || getComponent(state, candId, ComponentType.Death) || !candPos) {
+        continue;
+      }
+      if (
+        !canAttackHarmTarget(state, actorId, candId, AttackDeliveryKind.SingleTarget, {
+          isOffensive: true,
+          skipAllies: true,
+          allowSelfHit: false
+        })
+      ) {
+        continue;
+      }
+      const distFt = measureFootprintToFootprintDistanceFt(
+        actorPos.x,
+        actorPos.y,
+        actorPos.footprintWidth ?? 1,
+        actorPos.footprintHeight ?? 1,
+        candPos.x,
+        candPos.y,
+        candPos.footprintWidth ?? 1,
+        candPos.footprintHeight ?? 1
+      );
+      if (distFt <= effectiveRangeFt && distFt < bestDist) {
+        bestDist = distFt;
+        targetId = candId;
+      }
+    }
+  }
+  if (targetId === undefined) {
+    return { ok: false, message: `${label}: No valid living target within ${effectiveRangeFt} ft.` };
+  }
+  const targetFighter = getComponent(state, targetId, ComponentType.Fighter) as FighterComponent | undefined;
+  if (!targetFighter || targetFighter.hp <= 0 || getComponent(state, targetId, ComponentType.Death)) {
+    return { ok: false, message: `${label}: Target is no longer living.` };
+  }
+  if (
+    !canAttackHarmTarget(state, actorId, targetId, AttackDeliveryKind.SingleTarget, {
+      isOffensive: true,
+      skipAllies: false,
+      allowSelfHit: false
+    })
+  ) {
+    return { ok: false, message: `${label}: Target cannot be harmed.` };
+  }
+  return { ok: true, targetId, targetFighter };
+}
 
 /**
  * Resolves an actor's effective range in feet for a pool-activated ability after applying
@@ -221,7 +331,11 @@ function resolveTurnCandidateEligibility(
       sysContent?.skills,
       sysContent?.domains,
       sysContent?.feats,
-      sysContent?.conditionEffects
+      sysContent?.conditionEffects,
+      sysContent?.maneuvers,
+      sysContent?.creatureTypes,
+      sysContent?.subtypes,
+      sysContent?.templates
     );
   const condition = targetCondition ?? DEFAULT_TURN_UNDEAD_CONDITION;
   const eligible = matchesEntityTagCondition(condition, targetSelfTags, undefined, actorSelfTags);
@@ -1280,9 +1394,9 @@ function executeDeclarativePoolAction(
         ...(m.effectTags !== undefined ? { effectTags: m.effectTags } : {}),
         ...(m.condition !== undefined ? { condition: m.condition } : {})
       }));
-      const buffMods = resolveDynamicModifierValues(rawBuffMods, dndData, sysContent).map(
-        ({ valueFormula: _resolvedFormula, ...staticMod }): StatModifier => staticMod
-      );
+      const buffMods = resolveDynamicModifierValues(rawBuffMods, dndData, sysContent, {
+        ...(dag?.ruleOverrides !== undefined ? { ruleOverrides: dag.ruleOverrides } : {})
+      }).map(({ valueFormula: _resolvedFormula, ...staticMod }): StatModifier => staticMod);
       let nextState =
         buffMods.length > 0 || cleanedMods.length !== (recRawDnd.statModifiers ?? []).length
           ? setDnD35EntityData(state, recipientId, { ...recRawDnd, statModifiers: [...cleanedMods, ...buffMods] })
@@ -2236,6 +2350,152 @@ function executeDeclarativePoolAction(
       }).state;
     }
 
+    case 'melee_touch_hp_threshold_death': {
+      const targetRes = resolveMeleeTouchDeathTarget(state, actorId, action, label, options);
+      if (!targetRes.ok) {
+        return addMessage(state, targetRes.message, MessageLogCategory.System);
+      }
+      const { targetId, targetFighter } = targetRes;
+      const targetDag = evaluateDnD35eEntityDAG(state, targetId);
+      const targetDnd = targetDag?.dndData ?? getDnD35EntityData(state, targetId);
+      const targetSelfTags = targetDag?.selfTags ?? [];
+      const targetName = resolveEntityDisplayName(state, targetId, `Creature #${targetId}`);
+
+      if (
+        action.targetCondition &&
+        !matchesEntityTagCondition(action.targetCondition, targetSelfTags, undefined, dag?.selfTags)
+      ) {
+        return addMessage(state, `${label}: ${targetName} is unaffected.`, MessageLogCategory.CombatMiss);
+      }
+      if (
+        action.isDeathEffect &&
+        (targetDnd.immunities.includes(DND35E_IMMUNITY_KEY.DeathEffects) ||
+          targetSelfTags.includes(`immune:${DND35E_IMMUNITY_KEY.DeathEffects}`))
+      ) {
+        return addMessage(state, `${label}: ${targetName} is immune to death effects.`, MessageLogCategory.CombatMiss);
+      }
+
+      const bab = dag?.dagResult.effectiveBab ?? dag?.dagResult.attackBonus ?? 0;
+      const strMod = dag?.dagResult.effectiveAbilityModifiers.str ?? 0;
+      const dexMod = dag?.dagResult.effectiveAbilityModifiers.dex ?? 0;
+      const hasWeaponFinesse = buildCombatRuleOverridesFromActiveRules(
+        dag?.ruleOverrides ?? [],
+        false
+      ).hasWeaponFinesse;
+      const abilityAttackMod = hasWeaponFinesse ? Math.max(strMod, dexMod) : strMod;
+      const sizeMod =
+        SIZE_METRICS[dag?.dagResult.effectiveSize ?? dag?.dndData.sizeCategory ?? 'medium'].attackAndAcModifier;
+      const extraAttackMods = resolveTypedModifiers(
+        (dag?.statModifiers ?? []).filter(
+          (m) => m.targetStat === 'attack' || m.targetStat === 'attack_melee' || m.targetStat === 'attack_melee_touch'
+        ),
+        { selfTags: dag?.selfTags ?? [], targetTags: targetSelfTags }
+      );
+      const touchAttackBonus = bab + abilityAttackMod + sizeMod + extraAttackMods;
+      const touchAc = targetDag?.dagResult.acBreakdown.touchAC ?? DND35E_BASE_AC;
+      const atkRes = resolveAttackRoll({
+        attackBonus: touchAttackBonus,
+        targetAC: touchAc,
+        weaponDice: '0',
+        strModifier: 0,
+        handedness: 'one_handed',
+        flatDamageBonus: 0,
+        critThreatMin: 20,
+        critMultiplier: 2,
+        ...(options?.forcedAttackerRoll !== undefined ? { forcedAttackRoll: options.forcedAttackerRoll } : {})
+      });
+      if (!atkRes.hit) {
+        return addMessage(
+          state,
+          `${label}: Melee touch attack (${atkRes.totalAttackRoll}) misses ${targetName} (Touch AC ${touchAc}).`,
+          MessageLogCategory.CombatMiss
+        );
+      }
+
+      const sysContent = getDnD35SystemContent(state.campaign);
+      const scalingClassId = action.classId ?? owningClassId;
+      const scalingLevel =
+        action.levelSource === 'domain_level'
+          ? resolveEffectiveDomainLevel(dndData, sysContent, {
+              ...(action.domainId !== undefined ? { domainId: action.domainId } : {}),
+              ...(dag?.ruleOverrides !== undefined ? { ruleOverrides: dag.ruleOverrides } : {})
+            })
+          : action.levelSource === 'class_level' && scalingClassId
+            ? Math.max(1, dndData.tracks.find((t) => t.trackId === scalingClassId)?.levels ?? 1)
+            : getEffectiveActorLevel(dndData);
+      const diceExpr = scaleDicePerLevelExpression(action.dicePerLevel, scalingLevel);
+      const thresholdRoll = Math.max(1, evaluateDiceExpression(diceExpr).total);
+
+      if (thresholdRoll < targetFighter.hp) {
+        return addMessage(
+          state,
+          `${label}: Touches ${targetName} (${atkRes.totalAttackRoll} vs Touch AC ${touchAc}) — rolled ${thresholdRoll} (${diceExpr}), insufficient to slay (${targetFighter.hp} HP).`,
+          MessageLogCategory.CombatMiss
+        );
+      }
+
+      const negHpProfile = resolveDnD35eNegativeHpProfile(state, targetId);
+      const deathThreshold = negHpProfile.deathHpThreshold;
+      const lethalAmount = Math.max(
+        targetFighter.hp + LETHAL_DEATH_TOUCH_OVERKILL,
+        targetFighter.hp - deathThreshold + 1
+      );
+      const existingDmg = getComponent(state, targetId, ComponentType.Damage) as DamageComponent | undefined;
+      let nextState = addComponent(state, targetId, {
+        type: ComponentType.Damage,
+        instances: [
+          ...(existingDmg?.instances ?? []),
+          {
+            amount: lethalAmount,
+            sourceEntityId: actorId,
+            tags: [
+              CONSOLE_EFFECT_TAG.Supernatural,
+              'melee_touch',
+              ...(action.isDeathEffect ? ['death_effect'] : []),
+              buildBypassTag(DR_BYPASS_KEY.All),
+              buildBypassTag(DR_BYPASS_KEY.Incorporeal)
+            ]
+          }
+        ]
+      });
+      nextState = addFloatingText(nextState, targetId, 'DEATH TOUCH!', '#a855f7');
+      nextState = addMessage(
+        nextState,
+        `${label}: Touches ${targetName} (${atkRes.totalAttackRoll} vs Touch AC ${touchAc}) — rolled ${thresholdRoll} (${diceExpr} >= ${targetFighter.hp} HP), slaying ${targetName}!`,
+        MessageLogCategory.CombatHit
+      );
+      return processDnD35eDamage(nextState);
+    }
+
+    case 'cast_sla_spell': {
+      const targetId = options?.targetEntityId ?? actorId;
+      const expTargetPos = getComponent(state, targetId, ComponentType.Position) as PositionComponent | undefined;
+      const effectiveTargetPos = options?.targetPos ?? expTargetPos ?? actorPos ?? { x: 0, y: 0 };
+      const sysContent = getDnD35SystemContent(state.campaign);
+      const scalingClassId = action.classId ?? owningClassId ?? 'cleric';
+      const casterLevel =
+        action.casterLevelSource === 'fixed'
+          ? Math.max(1, action.fixedCasterLevel ?? 1)
+          : action.casterLevelSource === 'domain_level'
+            ? resolveEffectiveDomainLevel(dndData, sysContent, {
+                ...(action.domainId !== undefined ? { domainId: action.domainId } : {}),
+                ...(dag?.ruleOverrides !== undefined ? { ruleOverrides: dag.ruleOverrides } : {})
+              })
+            : action.casterLevelSource === 'class_level'
+              ? Math.max(1, dndData.tracks.find((t) => t.trackId === scalingClassId)?.levels ?? 1)
+              : getEffectiveActorLevel(dndData);
+      const castResult = executeDnD35eSpellCast(state, actorId, effectiveTargetPos, {
+        classId: scalingClassId,
+        spellId: action.spellId,
+        isSpellLikeAbility: true,
+        bypassSlotSpend: true,
+        bypassActionCost: true,
+        casterLevelOverride: casterLevel,
+        slaSaveAbilityId: action.scalingAbility
+      });
+      return castResult.state;
+    }
+
     default:
       return assertNever(action);
   }
@@ -2656,6 +2916,16 @@ export function executeDnD35eResourcePoolAbility(
       }),
       success: false
     };
+  }
+
+  if (poolAction?.kind === 'melee_touch_hp_threshold_death') {
+    const preflight = resolveMeleeTouchDeathTarget(state, actorId, poolAction, label, options);
+    if (!preflight.ok) {
+      return {
+        state: addMessage(state, preflight.message, MessageLogCategory.System),
+        success: false
+      };
+    }
   }
 
   const step = consumeActionAndCharges(state, !isUnlimitedPool);

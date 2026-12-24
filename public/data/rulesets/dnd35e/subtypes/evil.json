@@ -7,7 +7,7 @@
     "vulnerabilities": [],
     "grantedTags": [
       "subtype:evil",
-      "weapons_evil_aligned"
+      "weapon_bypass:evil"
     ],
     "modifiers": [],
     "ruleOverrides": [],

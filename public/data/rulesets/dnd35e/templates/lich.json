@@ -26,8 +26,9 @@
     },
     "resultCreatureType": "undead",
     "addSubtypes": [
-      "augmented_humanoid"
+      "augmented"
     ],
+    "hitDieOverride": 12,
     "abilityScoreModifiers": {
       "int": 2,
       "wis": 2,
@@ -45,16 +46,44 @@
     "energyResistances": {},
     "immunities": [
       "cold",
-      "electricity"
+      "electricity",
+      "polymorph"
     ],
-    "spellResistanceBonus": 15,
     "grantedFeats": [],
     "grantedTags": [
       "undead",
       "fear_aura",
       "paralyzing_touch",
-      "darkvision_60"
+      "darkvision_60",
+      "natural_limb_magic:all"
     ],
-    "levelAdjustmentDelta": 4
+    "specialQualityBundles": [
+      {
+        "bundleId": "lich_srd_special_qualities",
+        "name": "Lich Undead Qualities",
+        "category": "su",
+        "usageMode": "passive",
+        "modifiers": [
+          { "id": "lich_turn_resistance", "target": "turn_resistance", "value": 4, "type": "untyped" },
+          { "id": "lich_skill_hide", "target": "skill:hide", "value": 8, "type": "racial" },
+          { "id": "lich_skill_listen", "target": "skill:listen", "value": 8, "type": "racial" },
+          { "id": "lich_skill_move_silently", "target": "skill:move_silently", "value": 8, "type": "racial" },
+          { "id": "lich_skill_search", "target": "skill:search", "value": 8, "type": "racial" },
+          { "id": "lich_skill_sense_motive", "target": "skill:sense_motive", "value": 8, "type": "racial" },
+          { "id": "lich_skill_spot", "target": "skill:spot", "value": 8, "type": "racial" }
+        ],
+        "ruleOverrides": [],
+        "grantedTags": [],
+        "grantedFeats": [],
+        "virtualFeatGrants": [],
+        "classSkillsAdded": [],
+        "immunities": [],
+        "vulnerabilities": [],
+        "energyResistances": {},
+        "activatedAbilities": []
+      }
+    ],
+    "levelAdjustmentDelta": 4,
+    "crAdjustment": 2
   }
 }

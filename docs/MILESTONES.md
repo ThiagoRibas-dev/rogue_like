@@ -3080,12 +3080,12 @@ Build read-only discovery tooling first so every subsequent cleanup milestone wo
 - [x] **Task 235.1 — `scripts/audit-content-parity.ts` Scanner**: Inspect all 21 ruleset registries (`classes`, `conditions`, `creature_types`, `deities`, `diseases`, `domains`, `feats`, `items`, `maneuvers`, `poisons`, `psionic_powers`, `races`, `shadow_mysteries`, `skill_tricks`, `skills`, `soulmelds`, `spells`, `subtypes`, `templates`, `truename_utterances`, `vestiges`) plus the 12 top-level files (1,762 JSON files) and classify entries as `wired`, `prose-only`, `tag-or-schema-mismatch`, `missing-reference`, or `intentionally-narrative`, sharing extracted core protocol-tag validation (`scripts/shared/protocol_tag_validator.ts`) with `scripts/run-validator.ts`.
 - [x] **Task 235.2 — Prioritized Parity Report & Baseline JSON (`docs/dnd35e/CONTENT_PARITY_REPORT.md`, `docs/dnd35e/content_parity_baseline.json`)**: Emit a deterministic grouped backlog keyed to M236–M251 separating engine primitive gaps, schema/tag alignment, and pure JSON fixes, plus a tiered cross-campaign drift diff across all 5 campaigns.
 
-## ⬜ Milestone 236: Foundation Taxonomy, Domains, Deities & Ruleset Tables (~315 KB, 111 files + tables)
+## ✅ Milestone 236: Foundation Taxonomy, Domains, Deities & Ruleset Tables (~315 KB, 111 files + tables)
 
 Audit the foundational definitions that classes, races, and spells inherit from (`creature_types/` 15, `subtypes/` 21, `templates/` 16, `domains/` 22, `deities/` 37, plus `familiars.json`, `leadership.json`, `command_authority.json`, `stage_tables.json`, `species_compatibility.json`, `demographic_profiles.json`, `settlement_categories.json`, `reincarnate_tables.json`).
 
-- [ ] **Task 236.1 — Creature Types, Subtypes & Templates (`creature_types/`, `subtypes/`, `templates/`)**: Verify all 15 creature types, 21 subtypes, and 16 templates (incl. `half_fiend` poison immunity, `half_celestial` disease immunity) for missing traits, immunities, and `Ex`/`Su`/`Sp` qualifiers.
-- [ ] **Task 236.2 — Domains, Deities & Ruleset Tables (`domains/`, `deities/`, top-level tables)**: Verify all 22 domains (incl. `destruction.json` → `contagion`), 37 deities, `familiars.json`, `leadership.json`, and core progression/compatibility tables resolve every granted power, spell, and domain reference cleanly.
+- [x] **Task 236.1 — Creature Types, Subtypes & Templates (`creature_types/`, `subtypes/`, `templates/`)**: Verify all 15 creature types, 21 subtypes, and 16 templates (incl. `half_fiend` poison immunity, `half_celestial` disease immunity) for missing traits, immunities, and `Ex`/`Su`/`Sp` qualifiers; align canonical `DND35E_IMMUNITY_KEY` tokens, add `native` and `psionic` subtypes, enforce pure SRD `lich` (no SR, d12 HD, `polymorph` immunity, `+4` Turn Resistance, `+8` stealth/perception), wire `auto_succeed_move_silently` on `incorporeal`, `weapon_bypass:<align>` on alignment subtypes, and `hdScalingByHd` / existing SLAs / declarative Smites on `half_celestial` & `half_fiend`.
+- [x] **Task 236.2 — Domains, Deities & Ruleset Tables (`domains/`, `deities/`, top-level tables)**: Verify all 22 domains (incl. `destruction.json` → `contagion`), 37 deities, `familiars.json`, `leadership.json`, and core progression/compatibility tables resolve every granted power, spell, and domain reference cleanly; wire `death`, `destruction`, `strength`, `travel`, `animal`, and `magic` granted powers via canonical SPOC primitives and populate thematic `prayerInterventions` across all 18 non-PHB deities.
 
 ## ⬜ Milestone 237: Core 11 PHB Classes Parity (11 files, 175.9 KB)
 
@@ -3146,25 +3146,25 @@ Audit `skills/` (56, 66.5 KB), `skill_tricks/` (1, 1.5 KB), `psionic_powers/` (4
 
 Audit `conjuration`, `necromancy`, `universal` spells plus `conditions/` (48, 24.6 KB), `diseases/` (20, 21.0 KB), and `poisons/` (48, 45.7 KB).
 
-- [ ] **Task 246.1 — Conjuration, Necromancy, Universal, Conditions, Diseases & Poisons Parity**: Verify `heal`, `contagion`, `poison`, `neutralize_poison`, `remove_disease`, `delay_poison`, `delay_disease`, `heroes_feast`, `restoration`, `cloudkill`, `stinking_cloud`, `ghoul_touch`, summoning/death payloads, all 48 `conditions/` entries, and all 68 `diseases/` + `poisons/` entries (via `AfflictionBehaviorProfile` & tag alignment).
+- [ ] **Task 246.1 — Conjuration, Necromancy, Universal, Conditions, Diseases & Poisons Parity**: Verify `heal`, `contagion`, `poison`, `neutralize_poison`, `remove_disease`, `delay_poison`, `delay_disease`, `heroes_feast`, `restoration`, `cloudkill`, `stinking_cloud`, `ghoul_touch`, summoning/death payloads, all 48 `conditions/` entries, and all 68 `diseases/` + `poisons/` entries (via `AfflictionBehaviorProfile` & tag alignment). *(M236 handoff: author missing SRD replacement spells `wall_of_stone`, `wall_of_thorns`, `teleport`, `summon_natures_ally_iv`, `summon_natures_ally_viii`, and `summon_monster_ix`, then swap them into `domains/{earth,plant,travel,animal}.json` & `templates/{half_celestial,half_fiend}.json`.)*
 
 ## ⬜ Milestone 247: Spells — Abjuration & Divination (108 files, 210.9 KB)
 
 Audit `abjuration` (67, 128.1 KB) and `divination` (41, 82.8 KB) spells.
 
-- [ ] **Task 247.1 — Abjuration & Divination Parity**: Verify wards, immunities, dispels, SR/CL gates, and detection spells (including `remove_curse`, `break_enchantment`, `body_ward`, `protection_from_spells`, `avoid_planar_effects`, and disease/poison detection/wards).
+- [ ] **Task 247.1 — Abjuration & Divination Parity**: Verify wards, immunities, dispels, SR/CL gates, and detection spells (including `remove_curse`, `break_enchantment`, `body_ward`, `protection_from_spells`, `avoid_planar_effects`, and disease/poison detection/wards). *(M236 handoff: author missing SRD spells `true_seeing`, `unholy_aura`, and `detect_evil`, then swap them into `domains/{knowledge,evil}.json` & `templates/{half_celestial,half_fiend}.json`.)*
 
 ## ⬜ Milestone 248: Spells — Evocation, Enchantment & Illusion (123 files, 228.0 KB)
 
 Audit `evocation` (73, 134.7 KB), `enchantment` (32, 61.5 KB), and `illusion` (18, 31.8 KB) spells.
 
-- [ ] **Task 248.1 — Evocation, Enchantment & Illusion Parity**: Verify damage/energy/ray effects (incl. `prismatic_spray` poison ray, `fortunate_fate`, `miracle`), mind-affecting conditions/compulsions, and sensory/disbelief illusion mechanics.
+- [ ] **Task 248.1 — Evocation, Enchantment & Illusion Parity**: Verify damage/energy/ray effects (incl. `prismatic_spray` poison ray, `fortunate_fate`, `miracle`), mind-affecting conditions/compulsions, and sensory/disbelief illusion mechanics. *(M236 handoff: author missing SRD spells `wind_wall`, `whirlwind`, `wall_of_fire`, `unholy_blight`, `hallow`, `unhallow`, and `mass_charm_monster`, then swap them into `domains/{air,fire,evil}.json` & `templates/{half_celestial,half_fiend}.json`.)*
 
 ## ⬜ Milestone 249: Spells — Transmutation (127 files, 229.1 KB)
 
 Audit all `transmutation` (127, 229.1 KB) spells.
 
-- [ ] **Task 249.1 — Transmutation Parity**: Verify polymorph/form-change templates, ability/size/movement buffs, immunities (`iron_body`, `gaseous_form`), and `celestial_blood` (`+4` vs. poison) / duration / stacking modifiers.
+- [ ] **Task 249.1 — Transmutation Parity**: Verify polymorph/form-change templates, ability/size/movement buffs, immunities (`iron_body`, `gaseous_form`), and `celestial_blood` (`+4` vs. poison) / duration / stacking modifiers. *(M236 handoff: author missing SRD spell `water_breathing` and swap into `domains/water.json`.)*
 
 ## ⬜ Milestone 250: Items, Item Enhancements & Crafting Rules (308 files + 2 tables, 297.2 KB)
 

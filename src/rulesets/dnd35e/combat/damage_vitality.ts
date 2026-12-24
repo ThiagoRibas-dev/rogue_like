@@ -1,6 +1,8 @@
 import { rng } from '../../../core/rng.ts';
 import {
+  DND35E_DAMAGE_MODE_TAG,
   DND35E_ENERGY_BYPASS_TAG,
+  DND35E_IMMUNITY_KEY,
   DR_BYPASS_KEY,
   hasBypassTag,
   normalizeBypassTag
@@ -121,6 +123,19 @@ export function mitigateIncomingDamage(options: {
       finalDamage: 0,
       drAbsorbed: 0,
       resistanceAbsorbed: 0,
+      absorptionAbsorbed: 0,
+      suppressSecondaryInjuryRiders: true
+    };
+  }
+
+  const isNonlethalAttack =
+    options.attackBypassTags.includes(DND35E_IMMUNITY_KEY.Nonlethal) ||
+    options.attackBypassTags.includes(DND35E_DAMAGE_MODE_TAG.Nonlethal);
+  if (isNonlethalAttack && options.immunities?.includes(DND35E_IMMUNITY_KEY.Nonlethal) === true) {
+    return {
+      finalDamage: 0,
+      drAbsorbed: 0,
+      resistanceAbsorbed: options.rawDamage,
       absorptionAbsorbed: 0,
       suppressSecondaryInjuryRiders: true
     };

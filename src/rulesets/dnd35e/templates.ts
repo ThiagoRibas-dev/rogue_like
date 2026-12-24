@@ -1,5 +1,6 @@
 import { computeAbilityModifier, computeEffectiveAbilityScore } from './abilities.ts';
 import { buildPrerequisiteContextForActor } from './builder/builder_prereq_context.ts';
+import { evaluateEffectBundle } from './effect_bundle.ts';
 import { resolveDragonTierSnapshot } from './families/dragon_tier_effects.ts';
 import { evaluatePrerequisiteAST } from './prerequisites.ts';
 import { buildCreatureTypeAndSubtypeModifiers } from './semantic_tags.ts';
@@ -662,7 +663,28 @@ export function applyCreatureTemplate(
     }
   }
 
-  const immunities = Array.from(new Set([...(base.immunities ?? []), ...(template.immunities ?? [])]));
+  const subtypeImmunities: string[] = [];
+  const subtypeReg = options?.sysContent?.subtypes;
+  if (subtypeReg) {
+    for (const subId of mergedSubtypes) {
+      const subDef = subtypeReg[subId];
+      if (!subDef) continue;
+      subtypeImmunities.push(...(subDef.immunities ?? []));
+      for (const tb of subDef.traitBundles ?? []) {
+        subtypeImmunities.push(...(tb.immunities ?? []));
+      }
+    }
+  }
+  const immunities = Array.from(
+    new Set([
+      ...(base.immunities ?? []),
+      ...(template.immunities ?? []),
+      ...(targetCtEngine?.immunities ?? []),
+      ...(targetCtEngine?.traitBundles?.flatMap((tb) => tb.immunities) ?? []),
+      ...subtypeImmunities,
+      ...(template.specialQualityBundles?.flatMap((sq) => sq.immunities) ?? [])
+    ])
+  );
 
   const plaMap = new Map<string, DnD35ActorPsiLikeAbilityEntry>();
   for (const prevPla of base.psiLikeAbilities ?? []) {
@@ -743,6 +765,11 @@ export function applyCreatureTemplate(
   const templateRootPath = `template:${template.templateId}`;
   const providerMods = buildCreatureTypeAndSubtypeModifiers(creatureType, mergedSubtypes, chaMod, templateRootPath);
   const nextStatModifiers: StatModifier[] = [...filteredBaseModifiers, ...providerMods];
+  for (const sq of template.specialQualityBundles ?? []) {
+    const evalRes = evaluateEffectBundle(sq, templateRootPath, nextSuppressedBundleIds);
+    if (!evalRes.isActive) continue;
+    nextStatModifiers.push(...evalRes.statModifiers);
+  }
 
   if (template.deflectionBonusFromChaMinOne && !mergedSubtypes.includes('incorporeal')) {
     nextStatModifiers.push({

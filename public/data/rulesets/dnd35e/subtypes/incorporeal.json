@@ -4,7 +4,6 @@
     "name": "Incorporeal Subtype",
     "description": "No physical body (STR nonability), harmed only by magic/force/ghost touch (50% miss chance from corporeal magic), deflection bonus to AC equal to Charisma modifier (min +1).",
     "immunities": [
-      "nonmagical_attacks",
       "critical_hits",
       "grapple",
       "trip"
@@ -59,7 +58,6 @@
         "virtualFeatGrants": [],
         "classSkillsAdded": [],
         "immunities": [
-          "nonmagical_attacks",
           "critical_hits",
           "grapple",
           "trip"

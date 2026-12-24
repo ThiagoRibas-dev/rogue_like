@@ -238,6 +238,9 @@ export interface IntentAffordabilityEvaluation {
 export interface ItemEffectActivationContext {
   readonly itemEntityId?: EntityId | undefined;
   readonly itemCategory?: string | undefined;
+  readonly activationType?: 'use_activated' | 'command_word' | 'spell_completion' | 'spell_trigger' | undefined;
+  readonly enforceActivationCheck?: boolean | undefined;
+  readonly forcedUmdRoll?: number | undefined;
   readonly extraChargesExpended?: number | undefined;
   readonly extraChargesSpent?: number | undefined;
   readonly casterLevelOverride?: number | undefined;

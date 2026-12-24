@@ -49,6 +49,28 @@
         "magic"
       ]
     },
+    "hdScalingByHd": {
+      "1": { "damageReduction": { "amount": 5, "bypassTags": ["magic"] }, "crAdjustment": 1 },
+      "2": { "damageReduction": { "amount": 5, "bypassTags": ["magic"] }, "crAdjustment": 1 },
+      "3": { "damageReduction": { "amount": 5, "bypassTags": ["magic"] }, "crAdjustment": 1 },
+      "4": { "damageReduction": { "amount": 5, "bypassTags": ["magic"] }, "crAdjustment": 1 },
+      "5": { "damageReduction": { "amount": 5, "bypassTags": ["magic"] }, "crAdjustment": 1 },
+      "6": { "damageReduction": { "amount": 5, "bypassTags": ["magic"] }, "crAdjustment": 2 },
+      "7": { "damageReduction": { "amount": 5, "bypassTags": ["magic"] }, "crAdjustment": 2 },
+      "8": { "damageReduction": { "amount": 5, "bypassTags": ["magic"] }, "crAdjustment": 2 },
+      "9": { "damageReduction": { "amount": 5, "bypassTags": ["magic"] }, "crAdjustment": 2 },
+      "10": { "damageReduction": { "amount": 5, "bypassTags": ["magic"] }, "crAdjustment": 2 },
+      "11": { "damageReduction": { "amount": 5, "bypassTags": ["magic"] }, "crAdjustment": 3 },
+      "12": { "damageReduction": { "amount": 10, "bypassTags": ["magic"] }, "crAdjustment": 3 },
+      "13": { "damageReduction": { "amount": 10, "bypassTags": ["magic"] }, "crAdjustment": 3 },
+      "14": { "damageReduction": { "amount": 10, "bypassTags": ["magic"] }, "crAdjustment": 3 },
+      "15": { "damageReduction": { "amount": 10, "bypassTags": ["magic"] }, "crAdjustment": 3 },
+      "16": { "damageReduction": { "amount": 10, "bypassTags": ["magic"] }, "crAdjustment": 3 },
+      "17": { "damageReduction": { "amount": 10, "bypassTags": ["magic"] }, "crAdjustment": 3 },
+      "18": { "damageReduction": { "amount": 10, "bypassTags": ["magic"] }, "crAdjustment": 3 },
+      "19": { "damageReduction": { "amount": 10, "bypassTags": ["magic"] }, "crAdjustment": 3 },
+      "20": { "damageReduction": { "amount": 10, "bypassTags": ["magic"] }, "crAdjustment": 3 }
+    },
     "energyResistances": {
       "acid": 10,
       "cold": 10,
@@ -62,12 +84,84 @@
       "perHitDie": 1,
       "max": 35
     },
+    "slaUnlocksByHd": {
+      "1": [
+        { "spellId": "protection_from_evil", "usesPerDay": 3, "casterLevelFormula": "total_hd", "scalingAbility": "cha" },
+        { "spellId": "bless", "usesPerDay": 1, "casterLevelFormula": "total_hd", "scalingAbility": "cha" }
+      ],
+      "3": [
+        { "spellId": "aid", "usesPerDay": 1, "casterLevelFormula": "total_hd", "scalingAbility": "cha" }
+      ],
+      "5": [
+        { "spellId": "cure_serious_wounds", "usesPerDay": 1, "casterLevelFormula": "total_hd", "scalingAbility": "cha" },
+        { "spellId": "neutralize_poison", "usesPerDay": 1, "casterLevelFormula": "total_hd", "scalingAbility": "cha" }
+      ],
+      "7": [
+        { "spellId": "holy_smite", "usesPerDay": 1, "casterLevelFormula": "total_hd", "scalingAbility": "cha" },
+        { "spellId": "remove_disease", "usesPerDay": 1, "casterLevelFormula": "total_hd", "scalingAbility": "cha" }
+      ],
+      "9": [
+        { "spellId": "dispel_evil", "usesPerDay": 1, "casterLevelFormula": "total_hd", "scalingAbility": "cha" }
+      ],
+      "11": [
+        { "spellId": "holy_word", "usesPerDay": 1, "casterLevelFormula": "total_hd", "scalingAbility": "cha" }
+      ],
+      "13": [
+        { "spellId": "holy_aura", "usesPerDay": 3, "casterLevelFormula": "total_hd", "scalingAbility": "cha" }
+      ],
+      "19": [
+        { "spellId": "resurrection", "usesPerDay": 1, "casterLevelFormula": "total_hd", "scalingAbility": "cha" }
+      ]
+    },
     "grantedTags": [
       "half_celestial",
       "smite_evil",
       "daylight",
       "low_light_vision",
       "darkvision_60"
+    ],
+    "specialQualityBundles": [
+      {
+        "bundleId": "half_celestial_smite_evil",
+        "name": "Smite Evil (Half-Celestial)",
+        "category": "su",
+        "usageMode": "activated",
+        "modifiers": [],
+        "ruleOverrides": [],
+        "grantedTags": [],
+        "grantedFeats": [],
+        "virtualFeatGrants": [],
+        "classSkillsAdded": [],
+        "immunities": [],
+        "vulnerabilities": [],
+        "energyResistances": {},
+        "activatedAbilities": [],
+        "resourcePool": {
+          "poolId": "half_celestial_smite_evil",
+          "maxBase": 1,
+          "refreshCycle": "rest_8h",
+          "actionCost": "free",
+          "poolAction": {
+            "kind": "arm_smite",
+            "smiteProfile": {
+              "smiteId": "half_celestial_smite_evil",
+              "name": "Smite Evil",
+              "armedStatusId": "half_celestial_smite_evil_armed",
+              "poolId": "half_celestial_smite_evil",
+              "actionCost": "free",
+              "attackAbility": "cha",
+              "fixedAttackBonus": 0,
+              "damageScalingSource": "total_hd",
+              "damageMaxCap": 20,
+              "targetCondition": {
+                "targetTagsAll": [
+                  "alignment:evil"
+                ]
+              }
+            }
+          }
+        }
+      }
     ],
     "levelAdjustmentDelta": 4
   }

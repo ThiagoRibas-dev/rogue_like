@@ -7,7 +7,7 @@
     "vulnerabilities": [],
     "grantedTags": [
       "subtype:chaotic",
-      "weapons_chaotic_aligned"
+      "weapon_bypass:chaotic"
     ],
     "modifiers": [],
     "ruleOverrides": [],

@@ -31,7 +31,16 @@
       "resourcePool": {
         "poolId": "domain_death_touch",
         "maxBase": 1,
-        "refreshCycle": "rest_8h"
+        "refreshCycle": "rest_8h",
+        "actionCost": "standard",
+        "poolAction": {
+          "kind": "melee_touch_hp_threshold_death",
+          "rangeFt": 5,
+          "dicePerLevel": "1d6",
+          "levelSource": "domain_level",
+          "domainId": "death",
+          "isDeathEffect": true
+        }
       }
     },
     "classSkillsAdded": [],
@@ -40,7 +49,16 @@
     "resourcePool": {
       "poolId": "domain_death_touch",
       "maxBase": 1,
-      "refreshCycle": "rest_8h"
+      "refreshCycle": "rest_8h",
+      "actionCost": "standard",
+      "poolAction": {
+        "kind": "melee_touch_hp_threshold_death",
+        "rangeFt": 5,
+        "dicePerLevel": "1d6",
+        "levelSource": "domain_level",
+        "domainId": "death",
+        "isDeathEffect": true
+      }
     },
     "domainSpells": {
       "1": "cause_fear",

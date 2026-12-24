@@ -28,7 +28,8 @@ import type {
   DnD35FeatDefinition,
   DnD35ManeuverDefinition,
   DnD35SkillDefinition,
-  DnD35SubtypeDefinition
+  DnD35SubtypeDefinition,
+  DnD35Template
 } from './types/dnd35e_system.types.ts';
 
 export * from './semantic_tags_context.ts';
@@ -201,6 +202,10 @@ export function resolveActorAgeCategoryProjection(
  * @param domainRegistry Optional loaded domain definitions.
  * @param featRegistry Optional loaded feat definitions.
  * @param conditionRegistry Optional loaded condition definitions (`conditionEffects`).
+ * @param maneuverRegistry Optional loaded maneuver definitions (`maneuvers`).
+ * @param creatureTypeRegistry Optional loaded creature type engine definitions (`creatureTypes`).
+ * @param subtypeRegistry Optional loaded creature subtype definitions (`subtypes`).
+ * @param templateRegistry Optional loaded creature template definitions (`templates`).
  * @returns Deduplicated array of projected semantic tags.
  */
 export function projectDnD35ActorSemanticTags(
@@ -212,17 +217,59 @@ export function projectDnD35ActorSemanticTags(
   domainRegistry?: Readonly<Record<string, DnD35DomainDefinition>>,
   featRegistry?: Readonly<Record<string, DnD35FeatDefinition>>,
   conditionRegistry?: Readonly<Record<string, DnD35ConditionDefinition>>,
-  maneuverRegistry?: Readonly<Record<string, DnD35ManeuverDefinition>>
+  maneuverRegistry?: Readonly<Record<string, DnD35ManeuverDefinition>>,
+  creatureTypeRegistry?: Readonly<Record<string, DnD35CreatureTypeEngine>>,
+  subtypeRegistry?: Readonly<Record<string, DnD35SubtypeDefinition>>,
+  templateRegistry?: Readonly<Record<string, DnD35Template>>
 ): ReadonlyArray<string> {
   const tags = new Set<string>(existingTags);
+  const suppressedBundles = dndData.suppressedBundleIds ?? [];
   tags.add(`${DND35E_TAG_PREFIX.Size}${dndData.sizeCategory}`);
   if (dndData.creatureType) {
     tags.add(dndData.creatureType);
     tags.add(`${DND35E_TAG_PREFIX.Type}${dndData.creatureType}`);
+    const ctDef = creatureTypeRegistry?.[dndData.creatureType];
+    if (ctDef) {
+      const ctSnapshot = Array.from(tags);
+      for (const tb of ctDef.traitBundles) {
+        if (suppressedBundles.includes(tb.bundleId)) continue;
+        if (!isActivationConditionMet(tb.activationCondition, ctSnapshot)) continue;
+        for (const gTag of tb.grantedTags) {
+          tags.add(gTag);
+        }
+      }
+    }
   }
   for (const subtype of dndData.subtypes ?? []) {
     tags.add(subtype);
     tags.add(`${DND35E_TAG_PREFIX.Subtype}${subtype}`);
+    if (suppressedBundles.includes(subtype)) continue;
+    const subDef = subtypeRegistry?.[subtype];
+    if (!subDef) continue;
+    for (const gTag of subDef.grantedTags) {
+      tags.add(gTag);
+    }
+    const subSnapshot = Array.from(tags);
+    for (const tb of subDef.traitBundles) {
+      if (suppressedBundles.includes(tb.bundleId)) continue;
+      if (!isActivationConditionMet(tb.activationCondition, subSnapshot)) continue;
+      for (const gTag of tb.grantedTags) {
+        tags.add(gTag);
+      }
+    }
+  }
+  for (const tplId of dndData.appliedTemplateIds ?? []) {
+    if (suppressedBundles.includes(tplId)) continue;
+    const tplDef = templateRegistry?.[tplId];
+    if (!tplDef) continue;
+    const tplSnapshot = Array.from(tags);
+    for (const sq of tplDef.specialQualityBundles ?? []) {
+      if (suppressedBundles.includes(sq.bundleId)) continue;
+      if (!isActivationConditionMet(sq.activationCondition, tplSnapshot)) continue;
+      for (const gTag of sq.grantedTags) {
+        tags.add(gTag);
+      }
+    }
   }
 
   if (dndData.alignment) {

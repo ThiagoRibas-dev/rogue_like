@@ -184,7 +184,8 @@ export function executeCombatStrikeExchange(params: StrikeExchangeParams): Strik
       Math.floor(((attackerData.abilityScores?.cha?.base ?? 10) - 10) / 2),
     isChargeAttack: params.isChargeAttack === true || attackerSelfTags.includes('stance:charge'),
     abilityModifiers: attackerEval.dagResult.effectiveAbilityModifiers,
-    sysContent
+    sysContent,
+    ruleOverrides: attackerEval.ruleOverrides
   });
 
   let psionicStrikeBonusDice: string | undefined;

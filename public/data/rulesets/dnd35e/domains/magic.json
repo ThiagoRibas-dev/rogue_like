@@ -10,7 +10,20 @@
       "usageMode": "passive",
       "description": "Use spell completion and spell trigger devices as a wizard of one-half your cleric level (minimum 1st level).",
       "modifiers": [],
-      "ruleOverrides": [],
+      "ruleOverrides": [
+        {
+          "id": "magic_domain_item_cl",
+          "ruleKey": "magic_item_effective_caster_class",
+          "value": {
+            "classId": "wizard",
+            "levelSource": "domain_level",
+            "domainId": "magic",
+            "levelDivisor": 2,
+            "minLevel": 1
+          },
+          "priority": 10
+        }
+      ],
       "grantedTags": [
         "domain:magic"
       ],

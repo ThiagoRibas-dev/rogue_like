@@ -30,7 +30,11 @@ import {
 } from '../families/dragon_tier_effects.ts';
 import { collectActorSpellLikeAbilities, normalizeSpellCastingTimeToActionCost } from '../magic/sla_scaling.ts';
 import { resolveTypedModifiers } from '../modifiers/stacking_engine.ts';
-import { aggregateProgressionChassis, collectClassFeaturesUpToLevel } from '../progression.ts';
+import {
+  aggregateProgressionChassis,
+  collectClassFeaturesUpToLevel,
+  resolveEffectiveDomainLevel
+} from '../progression.ts';
 import { projectDnD35ActorSemanticTags } from '../semantic_tags.ts';
 import { resolveEntitySituationalTagContext } from '../semantic_tags_context.ts';
 import { getDnD35EntityData, resolveDnD35eRulesetOptions } from '../srd_registry.ts';
@@ -135,7 +139,10 @@ export function findActorResourcePoolDescriptor(
     return { poolDesc: rp, label: featDef.name };
   }
   for (const tplId of dndData.appliedTemplateIds ?? []) {
-    const rsa = effectiveSys.templates?.[tplId]?.rangedSpecialAttack;
+    if (suppressedIds.includes(tplId)) continue;
+    const tplDef = effectiveSys.templates?.[tplId];
+    if (!tplDef) continue;
+    const rsa = tplDef.rangedSpecialAttack;
     if (rsa && rsa.abilityId === poolId) {
       return {
         label: rsa.name,
@@ -157,6 +164,12 @@ export function findActorResourcePoolDescriptor(
           }
         }
       };
+    }
+    for (const sq of tplDef.specialQualityBundles ?? []) {
+      if (suppressedIds.includes(sq.bundleId)) continue;
+      if (sq.resourcePool?.poolId === poolId) {
+        return { poolDesc: sq.resourcePool, label: sq.name ?? tplDef.name };
+      }
     }
   }
   if (poolId === DND35E_PSIONICS_KEY.PsionicFocusPoolId) {
@@ -276,6 +289,11 @@ export function findSystemResourcePoolDescriptor(
         }
       };
     }
+    for (const sq of tplDef.specialQualityBundles ?? []) {
+      if (sq.resourcePool?.poolId === poolId) {
+        return { poolDesc: sq.resourcePool, label: sq.name ?? tplDef.name };
+      }
+    }
   }
   if (poolId === DND35E_PSIONICS_KEY.PsionicFocusPoolId) {
     return {
@@ -353,6 +371,16 @@ export function resolveResourcePoolActionCost(
     const rp = featDef.effectBundle?.resourcePool;
     if (rp?.poolId === poolId && rp.actionCost !== undefined) {
       return rp.actionCost;
+    }
+  }
+  for (const tplDef of Object.values(effectiveSys.templates ?? {})) {
+    if (tplDef.rangedSpecialAttack?.abilityId === poolId) {
+      return tplDef.rangedSpecialAttack.actionCost;
+    }
+    for (const sq of tplDef.specialQualityBundles ?? []) {
+      if (sq.resourcePool?.poolId === poolId && sq.resourcePool.actionCost !== undefined) {
+        return sq.resourcePool.actionCost;
+      }
     }
   }
   return 'standard';
@@ -821,6 +849,8 @@ export function buildActorResourcePoolsComponent(
     }
   }
 
+  const totalActorHd = Math.max(1, aggregateProgressionChassis(dndData.tracks, 0).totalHD);
+
   for (const domId of dndData.domains ?? []) {
     if (tradedPowers.includes(domId) || suppressedIds.includes(domId)) continue;
     const domDef = sysContent.domains[domId];
@@ -828,9 +858,16 @@ export function buildActorResourcePoolsComponent(
     const rp = domDef?.resourcePool ?? domDef?.grantedPowerBundle?.resourcePool;
     if (!rp || suppressedIds.includes(rp.poolId)) continue;
 
+    const effectiveDomainLevel = resolveEffectiveDomainLevel(dndData, sysContent, { domainId: domId });
+    const explicitMatrixVal = rp.maxByClassLevel?.[String(effectiveDomainLevel)];
+    const levelContrib = rp.perClassLevel !== undefined ? Math.floor(rp.perClassLevel * effectiveDomainLevel) : 0;
     const abilContrib = rp.abilityModStat !== undefined ? Math.max(0, getAbilityMod(rp.abilityModStat)) : 0;
-    const max = Math.max(0, rp.maxBase + abilContrib);
-    if (max <= 0) continue;
+    const max =
+      explicitMatrixVal !== undefined
+        ? Math.max(0, explicitMatrixVal + abilContrib)
+        : Math.max(0, rp.maxBase + levelContrib + abilContrib);
+    const fuel = resolvePoolFuelSpec(rp);
+    if (max <= 0 && !fuel.unlimitedUses && fuel.fuelPoolTag === undefined) continue;
 
     registerPoolMeta(rp.poolId, rp.poolTags, rp.creatureKind);
     const existing = pools[rp.poolId];
@@ -842,7 +879,10 @@ export function buildActorResourcePoolsComponent(
       ...(domDef?.name !== undefined ? { label: domDef.name } : {}),
       refreshCycle: rp.refreshCycle,
       ...(rp.actionCost !== undefined ? { actionCost: rp.actionCost } : {}),
-      ...(rp.icon !== undefined ? { icon: rp.icon } : {})
+      ...(rp.icon !== undefined ? { icon: rp.icon } : {}),
+      ...(fuel.unlimitedUses ? { unlimitedUses: true } : {}),
+      ...(fuel.fuelPoolTag !== undefined ? { fuelPoolTag: fuel.fuelPoolTag } : {}),
+      ...(fuel.fuelPoolCost !== undefined ? { fuelPoolCost: fuel.fuelPoolCost } : {})
     };
   }
 
@@ -896,20 +936,52 @@ export function buildActorResourcePoolsComponent(
   for (const tplId of dndData.appliedTemplateIds ?? []) {
     if (suppressedIds.includes(tplId)) continue;
     const tplDef = sysContent.templates?.[tplId];
-    if (!tplDef?.rangedSpecialAttack) continue;
+    if (!tplDef) continue;
     if (tplDef.invariantProfile && suppressedIds.includes(tplDef.invariantProfile.trackId)) continue;
     const rsa = tplDef.rangedSpecialAttack;
-    registerPoolMeta(rsa.abilityId, ['template_special_attack']);
-    pools[rsa.abilityId] = {
-      current: 1,
-      max: 1,
-      resetOnRest: true,
-      label: rsa.name,
-      refreshCycle: 'rest_8h',
-      actionCost: rsa.actionCost,
-      unlimitedUses: true,
-      icon: '✨'
-    };
+    if (rsa) {
+      registerPoolMeta(rsa.abilityId, ['template_special_attack']);
+      pools[rsa.abilityId] = {
+        current: 1,
+        max: 1,
+        resetOnRest: true,
+        label: rsa.name,
+        refreshCycle: 'rest_8h',
+        actionCost: rsa.actionCost,
+        unlimitedUses: true,
+        icon: '✨'
+      };
+    }
+    for (const sq of tplDef.specialQualityBundles ?? []) {
+      if (suppressedIds.includes(sq.bundleId)) continue;
+      const rp = sq.resourcePool;
+      if (!rp || suppressedIds.includes(rp.poolId)) continue;
+      const explicitMatrixVal = rp.maxByClassLevel?.[String(totalActorHd)];
+      const levelContrib = rp.perClassLevel !== undefined ? Math.floor(rp.perClassLevel * totalActorHd) : 0;
+      const abilContrib = rp.abilityModStat !== undefined ? Math.max(0, getAbilityMod(rp.abilityModStat)) : 0;
+      const max =
+        explicitMatrixVal !== undefined
+          ? Math.max(0, explicitMatrixVal + abilContrib)
+          : Math.max(0, rp.maxBase + levelContrib + abilContrib);
+      const fuel = resolvePoolFuelSpec(rp);
+      if (max <= 0 && !fuel.unlimitedUses && fuel.fuelPoolTag === undefined) continue;
+
+      registerPoolMeta(rp.poolId, rp.poolTags, rp.creatureKind);
+      const existing = pools[rp.poolId];
+      const combinedMax = (existing?.max ?? 0) + max;
+      pools[rp.poolId] = {
+        current: resolvePreservedPoolCurrent(previousPoolComp?.pools[rp.poolId], combinedMax),
+        max: combinedMax,
+        resetOnRest: rp.refreshCycle === 'rest_8h' || rp.refreshCycle === 'short_rest',
+        label: sq.name ?? tplDef.name,
+        refreshCycle: rp.refreshCycle,
+        ...(rp.actionCost !== undefined ? { actionCost: rp.actionCost } : {}),
+        ...(rp.icon !== undefined ? { icon: rp.icon } : {}),
+        ...(fuel.unlimitedUses ? { unlimitedUses: true } : {}),
+        ...(fuel.fuelPoolTag !== undefined ? { fuelPoolTag: fuel.fuelPoolTag } : {}),
+        ...(fuel.fuelPoolCost !== undefined ? { fuelPoolCost: fuel.fuelPoolCost } : {})
+      };
+    }
   }
 
   for (const trickId of dndData.learnedSkillTricks ?? []) {

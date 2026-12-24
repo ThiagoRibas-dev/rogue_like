@@ -60,7 +60,7 @@
     ],
     "grantedTags": [
       "undead",
-      "single_actions_only",
+      "trait:single_actions_only",
       "mindless",
       "darkvision_60"
     ],

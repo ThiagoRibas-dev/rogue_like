@@ -18,9 +18,10 @@
       "poison",
       "sleep",
       "paralysis",
-      "stun",
+      "stunning",
       "critical_hits",
-      "mind_affecting"
+      "mind_affecting",
+      "polymorph"
     ],
     "hasConstitutionScore": true,
     "hasIntelligenceScore": true,
@@ -58,9 +59,10 @@
           "poison",
           "sleep",
           "paralysis",
-          "stun",
+          "stunning",
           "critical_hits",
-          "mind_affecting"
+          "mind_affecting",
+          "polymorph"
         ],
         "vulnerabilities": [],
         "energyResistances": {},

@@ -22,7 +22,7 @@
     "resultCreatureType": "undead",
     "addSubtypes": [
       "incorporeal",
-      "augmented_humanoid"
+      "augmented"
     ],
     "abilityScoreModifiers": {
       "cha": 4

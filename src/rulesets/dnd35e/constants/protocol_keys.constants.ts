@@ -149,8 +149,12 @@ export type DnD35CreatureTypeTag = (typeof DND35E_CREATURE_TYPE_TAG)[keyof typeo
 export const DND35E_SUBTYPE_TAG = {
   Incorporeal: 'subtype:incorporeal',
   Psionic: 'subtype:psionic',
+  Native: 'subtype:native',
+  Augmented: 'subtype:augmented',
   Good: 'subtype:good',
   Evil: 'subtype:evil',
+  Lawful: 'subtype:lawful',
+  Chaotic: 'subtype:chaotic',
   Cold: 'subtype:cold',
   Fire: 'subtype:fire',
   Shapechanger: 'subtype:shapechanger',
@@ -495,7 +499,11 @@ export const DND35E_RULE_KEY = {
   RangedPrecisionRangeFt: 'ranged_precision_range_ft',
   ImmuneToSingleTargetSpells: 'immune_to_single_target_spells',
   PreventNaturalAbilityHealing: 'prevent_natural_ability_healing',
-  PreventMagicalAbilityHealing: 'prevent_magical_ability_healing'
+  PreventMagicalAbilityHealing: 'prevent_magical_ability_healing',
+  AutoSucceedMoveSilently: 'auto_succeed_move_silently',
+  MagicItemEffectiveCasterClass: 'magic_item_effective_caster_class',
+  AutoEscapeGrappleAndPins: 'auto_escape_grapple_and_pins',
+  DomainLevelUsesCharacterLevel: 'domain_level_uses_character_level'
 } as const;
 
 /** Canonical D&D 3.5e actor ground/terrain occupation semantic tags (`terrain:*`). */
@@ -795,11 +803,20 @@ export const DND35E_IMMUNITY_KEY = {
   DeathEffects: 'death_effects',
   EnergyDrain: 'energy_drain',
   AbilityDrain: 'ability_drain',
-  Negative: 'negative'
+  Negative: 'negative',
+  Nonlethal: 'nonlethal',
+  Polymorph: 'polymorph',
+  GazeAttacks: 'gaze_attacks',
+  VisualIllusions: 'visual_illusions'
 } as const;
 
 /** Union of canonical D&D 3.5e immunity keys. */
 export type DnD35ImmunityKey = (typeof DND35E_IMMUNITY_KEY)[keyof typeof DND35E_IMMUNITY_KEY];
+
+/** Canonical D&D 3.5e attack/spell damage mode semantic tags (`damage_mode:*`). */
+export const DND35E_DAMAGE_MODE_TAG = {
+  Nonlethal: 'damage_mode:nonlethal'
+} as const;
 
 /** Canonical D&D 3.5e living-world skill verb keys dispatched via `skill_verbs.ts`. */
 export const DND35E_LIVING_SKILL_VERB = {

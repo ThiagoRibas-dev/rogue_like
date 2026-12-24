@@ -306,7 +306,8 @@ describe('Wave 222C-3 — 11 Prestige Classes & Epic HD >= 21 Scaling', () => {
     }
     expect(doesRangedAttackProvokeAoo(bowState, bowId)).toBe(false);
 
-    const enemyTemplateId = Object.keys(campaign.entities).find((id) => id !== 'player')!;
+    const enemyTemplateId =
+      campaign.entities['orc'] !== undefined ? 'orc' : Object.keys(campaign.entities).find((id) => id !== 'player')!;
     const [sBowEnemy, bowTargetId] = spawnEntity(bowState, enemyTemplateId, 10, 5);
     bowState = sBowEnemy;
 

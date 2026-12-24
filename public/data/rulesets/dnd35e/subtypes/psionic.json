@@ -1,0 +1,16 @@
+{
+  "psionic": {
+    "subtypeId": "psionic",
+    "name": "Psionic Subtype",
+    "description": "A creature with innate psionic capability or naturally psionic biology (XPH).",
+    "immunities": [],
+    "vulnerabilities": [],
+    "grantedTags": [
+      "subtype:psionic",
+      "trait:naturally_psionic"
+    ],
+    "modifiers": [],
+    "ruleOverrides": [],
+    "traitBundles": []
+  }
+}

@@ -3,14 +3,21 @@ import type { PointAllocationComponent } from '../../../types/components.types.t
 import { assertNever } from '../../../utils/assert.ts';
 import { computeAbilityModifier, computeEffectiveAbilityScore } from '../abilities.ts';
 import { parseParameterizedFeatId } from '../effect_bundle.ts';
+import { resolveEffectiveDomainLevel } from '../progression.ts';
 import type { DnD35EntityData, StatModifier, StatModifierValueFormula } from '../types/dnd35e.types.ts';
-import type { DnD35DomainDefinition, DnD35SpellDefinition, DnD35SystemContent } from '../types/dnd35e_system.types.ts';
+import type {
+  DnD35DomainDefinition,
+  DnD35RuleOverrideEntry,
+  DnD35SpellDefinition,
+  DnD35SystemContent
+} from '../types/dnd35e_system.types.ts';
 
 /** Runtime live-state metrics supplied when evaluating dynamic `valueFormula` modifiers. */
 export interface DynamicFormulaRuntimeContext {
   readonly delayedDamageBufferedAmount?: number | undefined;
   readonly pointAllocations?: PointAllocationComponent | undefined;
   readonly currentTurn?: number | undefined;
+  readonly ruleOverrides?: ReadonlyArray<DnD35RuleOverrideEntry> | undefined;
 }
 
 function spellMatchesValueFormula(
@@ -230,7 +237,9 @@ function evaluateHighestAvailableSpellLevel(
  */
 function evaluateLevelMatrix(
   formula: Extract<StatModifierValueFormula, { readonly kind: 'level_matrix' }>,
-  dndData: DnD35EntityData
+  dndData: DnD35EntityData,
+  sysContent?: DnD35SystemContent | null,
+  runtimeContext?: DynamicFormulaRuntimeContext
 ): number {
   let lvl = 0;
   if (formula.source === 'character_level') {
@@ -242,6 +251,11 @@ function evaluateLevelMatrix(
     lvl = dndData.tracks.find((t) => t.trackId === formula.sourceId)?.levels ?? 0;
   } else if (formula.source === 'scaling_pool' && formula.sourceId) {
     lvl = dndData.scalingPools?.[formula.sourceId] ?? 0;
+  } else if (formula.source === 'domain_level') {
+    lvl = resolveEffectiveDomainLevel(dndData, sysContent, {
+      ...(formula.sourceId !== undefined ? { domainId: formula.sourceId } : {}),
+      ...(runtimeContext?.ruleOverrides !== undefined ? { ruleOverrides: runtimeContext.ruleOverrides } : {})
+    });
   }
   const direct = formula.valuesByLevel[String(lvl)];
   if (direct !== undefined) return direct;
@@ -276,7 +290,21 @@ export function resolveDynamicModifierValues(
         return computed === mod.value ? mod : { ...mod, value: computed };
       }
       case 'level_matrix': {
-        const computed = evaluateLevelMatrix(mod.valueFormula, dndData);
+        const computed = evaluateLevelMatrix(mod.valueFormula, dndData, sysContent, runtimeContext);
+        return computed === mod.value ? mod : { ...mod, value: computed };
+      }
+      case 'domain_level': {
+        const domainLvl = resolveEffectiveDomainLevel(dndData, sysContent, {
+          ...(mod.valueFormula.domainId !== undefined ? { domainId: mod.valueFormula.domainId } : {}),
+          ...(runtimeContext?.ruleOverrides !== undefined ? { ruleOverrides: runtimeContext.ruleOverrides } : {})
+        });
+        let computed = Math.trunc(domainLvl * (mod.valueFormula.multiplier ?? 1) + (mod.valueFormula.flatOffset ?? 0));
+        if (mod.valueFormula.min !== undefined) {
+          computed = Math.max(mod.valueFormula.min, computed);
+        }
+        if (mod.valueFormula.maxCap !== undefined) {
+          computed = Math.min(mod.valueFormula.maxCap, computed);
+        }
         return computed === mod.value ? mod : { ...mod, value: computed };
       }
       case 'delayed_damage_buffer_tier': {

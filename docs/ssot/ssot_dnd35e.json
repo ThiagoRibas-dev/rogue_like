@@ -1854,6 +1854,21 @@
       "Do not duplicate item ability activation outside src/rulesets/dnd35e/equipment/item_activation.ts."
     ]
   },
+  "src/rulesets/dnd35e/equipment/magic_item_activation.ts": {
+    "domain": "D&D 3.5e: Layer 5 — Combat, Maneuvers & Damage",
+    "tier": "tier2_cartridge",
+    "responsibility": "Actor-level spell-trigger and spell-completion magic item activation checking spellbooks and declarative magic_item_effective_caster_class rule overrides.",
+    "canonicalEntryPoints": [
+      "resolveActorMagicItemActivation"
+    ],
+    "ownershipBoundary": {
+      "includes": "Actor-level spellbook/rule-override caster equivalence and UMD activation delegation.",
+      "excludes": "Pure item-level UMD DC/check math (owned by weapon_scaling.ts) or ResourcePool charge consumption (owned by item_activation.ts)."
+    },
+    "antiPatterns": [
+      "Do not duplicate actor spell-trigger/spell-completion UMD/domain equivalence checks outside src/rulesets/dnd35e/equipment/magic_item_activation.ts."
+    ]
+  },
   "src/rulesets/dnd35e/equipment/item_crafting.ts": {
     "domain": "D&D 3.5e: Layer 5 — Combat, Maneuvers & Damage",
     "tier": "tier2_cartridge",

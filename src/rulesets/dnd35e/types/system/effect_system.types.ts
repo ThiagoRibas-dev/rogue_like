@@ -123,10 +123,18 @@ export const DnD35ModifierValueFormulaSchema = z.discriminatedUnion('kind', [
   }),
   z.object({
     kind: z.literal('level_matrix'),
-    source: z.enum(['character_level', 'class_level', 'scaling_pool']),
+    source: z.enum(['character_level', 'class_level', 'scaling_pool', 'domain_level']),
     sourceId: z.string().optional(),
     valuesByLevel: z.record(z.string(), z.number()),
     defaultValue: z.number().optional()
+  }),
+  z.object({
+    kind: z.literal('domain_level'),
+    domainId: z.string().optional(),
+    multiplier: z.number().default(1),
+    flatOffset: z.number().default(0),
+    min: z.number().optional(),
+    maxCap: z.number().optional()
   }),
   z.object({
     kind: z.literal('delayed_damage_buffer_tier'),
@@ -194,11 +202,22 @@ export const DnD35DeclarativeModifierSchema = z.object({
 });
 export type DnD35DeclarativeModifier = z.infer<typeof DnD35DeclarativeModifierSchema>;
 
+/** Structured value payload for `magic_item_effective_caster_class` RuleOverrides (e.g., Magic domain 1/2-level wizard equivalence). */
+export const DnD35MagicItemCasterClassOverrideSchema = z.object({
+  classId: z.string(),
+  levelSource: z.enum(['class_level', 'domain_level', 'character_level', 'total_hd']).optional(),
+  sourceClassId: z.string().optional(),
+  domainId: z.string().optional(),
+  levelDivisor: z.number().positive().default(1),
+  minLevel: z.number().int().positive().default(1)
+});
+export type DnD35MagicItemCasterClassOverride = z.infer<typeof DnD35MagicItemCasterClassOverrideSchema>;
+
 /** Zod schema for a declarative Rule Override entry inside an Effect Bundle. */
 export const DnD35RuleOverrideEntrySchema = z.object({
   id: z.string(),
   ruleKey: z.string(),
-  value: z.union([z.boolean(), z.number(), z.string()]),
+  value: z.union([z.boolean(), z.number(), z.string(), DnD35MagicItemCasterClassOverrideSchema]),
   priority: z.number().int().default(10),
   condition: DnD35ModifierTagConditionSchema.optional()
 });
@@ -349,7 +368,8 @@ export const DnD35SmiteProfileSchema = z.object({
   actionCost: z.enum(['standard', 'move', 'full_round', 'swift', 'immediate', 'free', 'none']).default('free'),
   targetCondition: DnD35ModifierTagConditionSchema.optional(),
   attackAbility: z.enum(['str', 'dex', 'con', 'int', 'wis', 'cha']).default('cha'),
-  damageScalingSource: z.enum(['scaling_pool', 'class_level', 'total_hd']).default('class_level'),
+  fixedAttackBonus: z.number().int().optional(),
+  damageScalingSource: z.enum(['scaling_pool', 'class_level', 'total_hd', 'domain_level']).default('class_level'),
   damageScalingId: z.string().optional(),
   damageMaxCap: z.number().int().positive().optional(),
   chargeMultiplierTag: z.string().optional(),
@@ -719,6 +739,25 @@ export const DnD35PoolActionDescriptorSchema = z.discriminatedUnion('kind', [
     kind: z.literal('recover_single_maneuver'),
     focusCost: z.number().int().nonnegative().default(1),
     ppPerManeuverLevel: z.number().int().nonnegative().default(1)
+  }),
+  z.object({
+    kind: z.literal('melee_touch_hp_threshold_death'),
+    rangeFt: z.number().int().positive().default(5),
+    dicePerLevel: z.string().default('1d6'),
+    levelSource: z.enum(['class_level', 'character_level', 'total_hd', 'domain_level']).default('class_level'),
+    classId: z.string().optional(),
+    domainId: z.string().optional(),
+    isDeathEffect: z.boolean().default(true),
+    targetCondition: DnD35ModifierTagConditionSchema.optional()
+  }),
+  z.object({
+    kind: z.literal('cast_sla_spell'),
+    spellId: z.string(),
+    casterLevelSource: z.enum(['class_level', 'total_hd', 'fixed', 'domain_level']).default('class_level'),
+    classId: z.string().optional(),
+    domainId: z.string().optional(),
+    fixedCasterLevel: z.number().int().positive().optional(),
+    scalingAbility: z.enum(['str', 'dex', 'con', 'int', 'wis', 'cha']).default('wis')
   })
 ]);
 export type DnD35PoolActionDescriptor = z.infer<typeof DnD35PoolActionDescriptorSchema>;

@@ -1,7 +1,7 @@
 import { addComponent, getComponent } from '../../../core/ecs/ecs_core.ts';
 import { resolveEntityDisplayName } from '../../../core/ecs/ecs_display.ts';
 import { getEntitiesAtPosition } from '../../../core/ecs/ecs_spatial.ts';
-import { DND35E_TRAIT_TAG } from '../constants/protocol_keys.constants.ts';
+import { DND35E_RULE_KEY, DND35E_TRAIT_TAG } from '../constants/protocol_keys.constants.ts';
 import { addMessage, MessageLogCategory } from '../../../systems/message.system.ts';
 import { getEntityMovementModes } from '../../../systems/movement_displacement.ts';
 import { updateActorTacticalDoctrine } from '../../../systems/stance.system.ts';
@@ -47,6 +47,15 @@ export const FLOUR_DUST_DURATION_TURNS = 10;
 
 /** Default Scent detection range in feet (`30` ft per SRD). */
 export const DEFAULT_SCENT_RANGE_FT = 30;
+
+/** Sentinel Move Silently total emitted when an actor has `auto_succeed_move_silently` (e.g., Incorporeal). */
+export const AUTO_SUCCEED_STEALTH_TOTAL = 999;
+
+function hasAutoSucceedMoveSilently(dag: ReturnType<typeof evaluateDnD35eEntityDAG>): boolean {
+  return (dag?.ruleOverrides ?? []).some(
+    (r) => r.ruleKey === DND35E_RULE_KEY.AutoSucceedMoveSilently && r.value === true
+  );
+}
 
 /** SRD creature size modifiers applied to `Hide` checks. */
 const HIDE_SIZE_MODIFIERS: Readonly<Record<CreatureSizeCategory, number>> = {
@@ -152,6 +161,9 @@ function computeStealthCheckRoll(
   forcedD20?: number
 ): number {
   const dag = evaluateDnD35eEntityDAG(state, actorId);
+  if (skillId === 'move_silently' && hasAutoSucceedMoveSilently(dag)) {
+    return AUTO_SUCCEED_STEALTH_TOTAL;
+  }
   const baseSkillMod = dag?.resolvedSkills[skillId]?.totalModifier ?? 0;
   const sizeCategory: CreatureSizeCategory = dag?.dndData.sizeCategory ?? 'medium';
   const sizeMod = skillId === 'hide' ? HIDE_SIZE_MODIFIERS[sizeCategory] : 0;
@@ -249,9 +261,11 @@ export function toggleActorStealth(
     reStealthCooldownRound: currentRound
   };
   let nextState = updateActorTacticalDoctrine(state, entityId, { stealth: nextStealth });
+  const moveLabel =
+    moveSilentlyRoll >= AUTO_SUCCEED_STEALTH_TOTAL ? 'Move Silently auto' : `Move Silently ${moveSilentlyRoll}`;
   nextState = addMessage(
     nextState,
-    `${actorName} slips into Stealth (${fastStealth ? 'Full Speed, -5' : 'Half Speed'}; Hide ${hideRoll}, Move Silently ${moveSilentlyRoll}).`,
+    `${actorName} slips into Stealth (${fastStealth ? 'Full Speed, -5' : 'Half Speed'}; Hide ${hideRoll}, ${moveLabel}).`,
     MessageLogCategory.System
   );
   return { state: nextState, isStealthed: true };
@@ -488,8 +502,8 @@ export function evaluateStealthDetection(
       }
     }
 
-    // Auditory Listen check within 60 ft
-    if (distFt <= 60) {
+    // Auditory Listen check within 60 ft (skipped for silent/incorporeal movers)
+    if (!hasAutoSucceedMoveSilently(actorDag) && distFt <= 60) {
       const obsDag = evaluateDnD35eEntityDAG(runningState, observerId);
       const listenMod = (obsDag?.resolvedSkills['listen']?.totalModifier ?? 0) + distPenalty;
       const listenRoll = rollD20(

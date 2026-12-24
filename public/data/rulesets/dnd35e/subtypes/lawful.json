@@ -7,7 +7,7 @@
     "vulnerabilities": [],
     "grantedTags": [
       "subtype:lawful",
-      "weapons_lawful_aligned"
+      "weapon_bypass:lawful"
     ],
     "modifiers": [],
     "ruleOverrides": [],

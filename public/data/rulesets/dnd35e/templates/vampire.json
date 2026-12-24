@@ -13,7 +13,7 @@
     },
     "resultCreatureType": "undead",
     "addSubtypes": [
-      "augmented_humanoid"
+      "augmented"
     ],
     "abilityScoreModifiers": {
       "str": 6,

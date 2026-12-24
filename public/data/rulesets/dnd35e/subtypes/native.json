@@ -1,0 +1,15 @@
+{
+  "native": {
+    "subtypeId": "native",
+    "name": "Native Subtype",
+    "description": "Outsider native to the Material Plane; eats, sleeps, and breathes like a mortal and can be raised or resurrected.",
+    "immunities": [],
+    "vulnerabilities": [],
+    "grantedTags": [
+      "subtype:native"
+    ],
+    "modifiers": [],
+    "ruleOverrides": [],
+    "traitBundles": []
+  }
+}

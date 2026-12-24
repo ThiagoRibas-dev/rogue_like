@@ -14,9 +14,7 @@
     "immunities": [],
     "plaUnlocksByHd": {},
     "grantedFeats": [],
-    "grantedTags": [
-      "archetype:wyrm_of_war"
-    ],
+    "grantedTags": [],
     "specialQualityBundles": [],
     "bonusFeatPerNHitDice": 4,
     "bonusFeatSlotCategory": "fighter_bonus",

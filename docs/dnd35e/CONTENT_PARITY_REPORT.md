@@ -4,18 +4,18 @@
 
 ## 1. Executive Summary
 
-- **Ruleset files scanned:** **1762** JSON files across **21** subdirectories + **12** top-level files (`public/data/rulesets/dnd35e/`).
-- **Units evaluated:** **2427** (class `featureDetails` entries scored individually).
-- **Actionable findings (non-`wired`):** **709**
+- **Ruleset files scanned:** **1764** JSON files across **21** subdirectories + **12** top-level files (`public/data/rulesets/dnd35e/`).
+- **Units evaluated:** **2429** (class `featureDetails` entries scored individually).
+- **Actionable findings (non-`wired`):** **699**
 - **Campaigns scanned:** **5** (`default`, `dnd35e-crypt`, `megacampaign`, `realms-of-shroudgarde`, `shroudgarde`) — **50** drift records across Tiers A–C.
 
 ### Classification Totals (Unit-Level)
 
 | Classification | Units |
 | --- | ---: |
-| `wired` | 1632 |
-| `prose-only` | 381 |
-| `tag-or-schema-mismatch` | 246 |
+| `wired` | 1642 |
+| `prose-only` | 378 |
+| `tag-or-schema-mismatch` | 241 |
 | `missing-reference` | 1 |
 | `intentionally-narrative` | 167 |
 
@@ -23,9 +23,9 @@
 
 | Remediation Triage | Findings |
 | --- | ---: |
-| Pure JSON Fixes (`json-only`) | 356 |
-| Engine Primitive Gaps (`engine-primitive-gap`) | 276 |
-| Schema & Tag Alignment (`schema-or-tag-alignment`) | 36 |
+| Pure JSON Fixes (`json-only`) | 353 |
+| Engine Primitive Gaps (`engine-primitive-gap`) | 273 |
+| Schema & Tag Alignment (`schema-or-tag-alignment`) | 32 |
 | Cross-Campaign Drift (`cross-campaign-drift`) | 0 |
 | Manual Review / ID-Wired Verification (`manual-review`) | 41 |
 
@@ -37,11 +37,11 @@
 | `command_authority.json` | 1 | 5 | 5 | 0 | 0 | 0 | 0 |
 | `conditions` | 48 | 48 | 43 | 0 | 5 | 0 | 0 |
 | `crafting_rules.json` | 1 | 1 | 1 | 0 | 0 | 0 | 0 |
-| `creature_types` | 15 | 15 | 13 | 0 | 2 | 0 | 0 |
+| `creature_types` | 15 | 15 | 15 | 0 | 0 | 0 | 0 |
 | `deities` | 37 | 37 | 37 | 0 | 0 | 0 | 0 |
 | `demographic_profiles.json` | 1 | 7 | 7 | 0 | 0 | 0 | 0 |
 | `diseases` | 20 | 20 | 20 | 0 | 0 | 0 | 0 |
-| `domains` | 22 | 22 | 17 | 3 | 0 | 0 | 2 |
+| `domains` | 22 | 22 | 20 | 0 | 0 | 0 | 2 |
 | `effects.json` | 1 | 6 | 6 | 0 | 0 | 0 | 0 |
 | `familiars.json` | 1 | 2 | 2 | 0 | 0 | 0 | 0 |
 | `feats` | 367 | 367 | 251 | 33 | 63 | 0 | 20 |
@@ -59,11 +59,11 @@
 | `skills` | 56 | 56 | 53 | 0 | 2 | 0 | 1 |
 | `soulmelds` | 4 | 4 | 4 | 0 | 0 | 0 | 0 |
 | `species_compatibility.json` | 1 | 15 | 15 | 0 | 0 | 0 | 0 |
-| `spells` | 485 | 485 | 398 | 0 | 86 | 1 | 0 |
+| `spells` | 485 | 485 | 399 | 0 | 85 | 1 | 0 |
 | `stage_tables.json` | 1 | 18 | 18 | 0 | 0 | 0 | 0 |
 | `status.json` | 1 | 13 | 12 | 1 | 0 | 0 | 0 |
-| `subtypes` | 21 | 21 | 20 | 0 | 1 | 0 | 0 |
-| `templates` | 16 | 16 | 15 | 0 | 1 | 0 | 0 |
+| `subtypes` | 23 | 23 | 23 | 0 | 0 | 0 | 0 |
+| `templates` | 16 | 16 | 16 | 0 | 0 | 0 | 0 |
 | `truename_utterances` | 3 | 3 | 3 | 0 | 0 | 0 | 0 |
 | `vestiges` | 2 | 2 | 0 | 0 | 2 | 0 | 0 |
 
@@ -71,7 +71,7 @@
 
 | Milestone | Scope | Total Findings | Engine Gaps | Schema / Tags | Pure JSON | Manual Review |
 | --- | --- | ---: | ---: | ---: | ---: | ---: |
-| **M236** | Foundation Taxonomy, Domains, Deities & Ruleset Tables | 9 | 2 | 4 | 3 | 0 |
+| **M236** | Foundation Taxonomy, Domains, Deities & Ruleset Tables | 0 | 0 | 0 | 0 | 0 |
 | **M237** | Core 11 PHB Classes Parity | 134 | 3 | 4 | 113 | 14 |
 | **M238** | Non-PHB Base Classes Parity | 86 | 7 | 5 | 74 | 0 |
 | **M239** | Prestige Classes Parity | 126 | 1 | 9 | 105 | 11 |
@@ -82,7 +82,7 @@
 | **M244** | Feats Parity — Part 2: M–Z | 68 | 33 | 5 | 30 | 0 |
 | **M245** | Skills, Skill Tricks & Alternate Subsystems Parity | 14 | 10 | 2 | 2 | 0 |
 | **M246** | Spells (Conj/Necro/Univ), Conditions, Diseases & Poisons | 19 | 19 | 0 | 0 | 0 |
-| **M247** | Spells — Abjuration & Divination | 74 | 73 | 0 | 1 | 0 |
+| **M247** | Spells — Abjuration & Divination | 73 | 72 | 0 | 1 | 0 |
 | **M248** | Spells — Evocation, Enchantment & Illusion | 19 | 19 | 0 | 0 | 0 |
 | **M249** | Spells — Transmutation | 21 | 19 | 2 | 0 | 0 |
 | **M250** | Items, Item Enhancements & Crafting Rules | 60 | 33 | 0 | 24 | 3 |
@@ -90,31 +90,9 @@
 
 ## 4. Prioritized Backlog by Milestone (`M236`–`M251`)
 
-### M236 — Foundation Taxonomy, Domains, Deities & Ruleset Tables (9 findings)
+### M236 — Foundation Taxonomy, Domains, Deities & Ruleset Tables (0 findings)
 
-#### Engine Primitive Gaps (2)
-
-| Entry | Classification | Confidence | Code | Details |
-| --- | --- | --- | --- | --- |
-| `subtypes/incorporeal` | `tag-or-schema-mismatch` | `high` | `unknown_rule_key` | RuleOverride ruleKey "auto_succeed_move_silently" has no consumer in src/rulesets/dnd35e/. *(evidence: `incorporeal.ruleOverrides.ruleKey = "auto_succeed_move_silently"`)* |
-| `templates/wyrm_of_war` | `tag-or-schema-mismatch` | `high` | `dead_tag_no_src_consumer` | Prefixed tag "archetype:wyrm_of_war" uses unregistered namespace "archetype:" with zero consumers in src/. *(evidence: `wyrm_of_war.grantedTags = "archetype:wyrm_of_war"`)* |
-
-#### Schema & Tag Alignment (4)
-
-| Entry | Classification | Confidence | Code | Details |
-| --- | --- | --- | --- | --- |
-| `creature_types/ooze` | `tag-or-schema-mismatch` | `medium` | `unrecognized_immunity_token` | Immunity token "gaze_attacks" in immunities[] has no canonical key or literal consumer in src/. *(evidence: `ooze.immunities = "gaze_attacks"`)* |
-| `creature_types/ooze` | `tag-or-schema-mismatch` | `medium` | `unrecognized_immunity_token` | Immunity token "visual_illusions" in immunities[] has no canonical key or literal consumer in src/. *(evidence: `ooze.immunities = "visual_illusions"`)* |
-| `creature_types/undead` | `tag-or-schema-mismatch` | `medium` | `unrecognized_immunity_token` | Immunity token "nonlethal_damage" in immunities[] has no canonical key or literal consumer in src/. *(evidence: `undead.immunities = "nonlethal_damage"`)* |
-| `subtypes/incorporeal` | `tag-or-schema-mismatch` | `medium` | `unrecognized_immunity_token` | Immunity token "nonmagical_attacks" in immunities[] has no canonical key or literal consumer in src/. *(evidence: `incorporeal.immunities = "nonmagical_attacks"`)* |
-
-#### Pure JSON Fixes (3)
-
-| Entry | Classification | Confidence | Code | Details |
-| --- | --- | --- | --- | --- |
-| `domains/death.grantedPowerBundle` | `prose-only` | `high` | `prose_only_domain_power` | Domain "death" granted power describes mechanics (dice_expression, usage_cadence, healing_or_damage) but grantedPowerBundle has no modifiers, ruleOverrides, or executable ability payload. *(evidence: `Death Touch 1/day: make a melee touch attack; if you roll at least as high on 1d`)* |
-| `domains/destruction.grantedPowerBundle` | `prose-only` | `high` | `prose_only_domain_power` | Domain "destruction" granted power describes mechanics (numeric_modifier, bonus_or_penalty, usage_cadence, healing_or_damage) but grantedPowerBundle has no modifiers, ruleOverrides, or executable ability payload. *(evidence: `Smite 1/day: make a single melee attack with a +4 profane/sacred bonus on attack`)* |
-| `domains/strength.grantedPowerBundle` | `prose-only` | `high` | `prose_only_domain_power` | Domain "strength" granted power describes mechanics (bonus_or_penalty, usage_cadence, action_economy) but grantedPowerBundle has no modifiers, ruleOverrides, or executable ability payload. *(evidence: `Feat of Strength 1/day: gain an enhancement bonus to Strength equal to your cler`)* |
+_0 automated findings — perform manual SRD spot-check during milestone audit._
 
 ### M237 — Core 11 PHB Classes Parity (134 findings)
 
@@ -815,11 +793,11 @@
 | `spells/phase_door` | `tag-or-schema-mismatch` | `high` | `unknown_rule_key` | RuleOverride ruleKey "phase_door_active" has no consumer in src/rulesets/dnd35e/. *(evidence: `phase_door.effectUnits[0].effectBundle.ruleOverrides.ruleKey = "phase_door_activ`)* |
 | `spells/summon_monster_iii` | `tag-or-schema-mismatch` | `high` | `dead_tag_no_src_consumer` | Prefixed tag "subschool:summoning" uses unregistered namespace "subschool:" with zero consumers in src/. *(evidence: `summon_monster_iii.tags = "subschool:summoning"`)* |
 
-### M247 — Spells — Abjuration & Divination (74 findings)
+### M247 — Spells — Abjuration & Divination (73 findings)
 
-#### Engine Primitive Gaps (73)
+#### Engine Primitive Gaps (72)
 
-<details><summary>Show all 73 engine primitive gaps findings</summary>
+<details><summary>Show all 72 engine primitive gaps findings</summary>
 
 | Entry | Classification | Confidence | Code | Details |
 | --- | --- | --- | --- | --- |
@@ -852,7 +830,6 @@
 | `spells/find_the_path` | `tag-or-schema-mismatch` | `high` | `dead_tag_no_src_consumer` | Prefixed tag "navigation:find_the_path" uses unregistered namespace "navigation:" with zero consumers in src/. *(evidence: `find_the_path.effectUnits[0].effectBundle.grantedTags = "navigation:find_the_pat`)* |
 | `spells/find_the_path` | `tag-or-schema-mismatch` | `high` | `unknown_rule_key` | RuleOverride ruleKey "find_the_path_active" has no consumer in src/rulesets/dnd35e/. *(evidence: `find_the_path.effectUnits[0].effectBundle.ruleOverrides.ruleKey = "find_the_path`)* |
 | `spells/foresight` | `tag-or-schema-mismatch` | `high` | `unknown_rule_key` | RuleOverride ruleKey "never_flat_footed" has no consumer in src/rulesets/dnd35e/. *(evidence: `foresight.effectBundle.ruleOverrides.ruleKey = "never_flat_footed"`)* |
-| `spells/freedom_of_movement` | `tag-or-schema-mismatch` | `high` | `unknown_rule_key` | RuleOverride ruleKey "auto_escape_grapple_and_pins" has no consumer in src/rulesets/dnd35e/. *(evidence: `freedom_of_movement.effectBundle.ruleOverrides.ruleKey = "auto_escape_grapple_an`)* |
 | `spells/holy_aura` | `tag-or-schema-mismatch` | `high` | `dead_tag_no_src_consumer` | Prefixed tag "ward:good" uses unregistered namespace "ward:" with zero consumers in src/. *(evidence: `holy_aura.effectBundle.grantedTags = "ward:good"`)* |
 | `spells/identify` | `tag-or-schema-mismatch` | `high` | `dead_senses_tag` | Sense tag "senses:identify" is not consumed anywhere in src/ (use structured senses/sense_range modifiers or wire consumer). *(evidence: `identify.effectUnits[0].effectBundle.grantedTags = "senses:identify"`)* |
 | `spells/identify` | `tag-or-schema-mismatch` | `high` | `unknown_rule_key` | RuleOverride ruleKey "identify_magic_items_active" has no consumer in src/rulesets/dnd35e/. *(evidence: `identify.effectUnits[0].effectBundle.ruleOverrides.ruleKey = "identify_magic_ite`)* |
