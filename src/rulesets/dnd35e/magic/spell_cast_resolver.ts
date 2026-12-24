@@ -13,6 +13,7 @@ import { canAttackHarmTarget } from '../../../systems/combat/friendly_fire.ts';
 import { reportActorActionBlocked } from '../../../systems/feedback.system.ts';
 import { addMessage, MessageLogCategory } from '../../../systems/message.system.ts';
 import { triggerContagiousPoisonContactTransfer } from '../afflictions/affliction_contagion.ts';
+import { triggerReactiveSpellAfflictions } from '../afflictions/affliction_reactive_magic.ts';
 import { evaluateIncomingMagicOrPsionicReaction } from '../combat/immediate_reactions.ts';
 import { consumeStolenArcanaEntry, findStolenArcanaEntryForSpellOrPower } from '../combat/steal_arcana_state.ts';
 import {
@@ -1039,6 +1040,16 @@ function resolveSpellDeliveryAfterCounterspell(params: {
 
   let anyPrimaryTargetFailedSave = false;
 
+  const reactiveCasterPos = getComponent(runningState, casterId, ComponentType.Position) as
+    PositionComponent | undefined;
+  runningState = triggerReactiveSpellAfflictions(runningState, {
+    casterId,
+    targetIds: [],
+    spell,
+    casterPos: reactiveCasterPos,
+    targetPos
+  }).state;
+
   for (const rawTargetId of targets) {
     if (rawTargetId !== casterId) {
       runningState = evaluateIncomingMagicOrPsionicReaction(runningState, rawTargetId, casterId).state;
@@ -1112,6 +1123,13 @@ function resolveSpellDeliveryAfterCounterspell(params: {
           recipientId: targetId,
           contactKind: 'touch_spell',
           bidirectional: true
+        }).state;
+      }
+      if (!isReflected && targetId !== casterId) {
+        runningState = triggerReactiveSpellAfflictions(runningState, {
+          casterId,
+          targetIds: [targetId],
+          spell
         }).state;
       }
       if (spell.allowsSpellResistance && targetSr > 0 && (targetId !== casterId || isReflected)) {

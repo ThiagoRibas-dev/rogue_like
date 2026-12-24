@@ -1,0 +1,40 @@
+{
+  "lichbane_positoxin": {
+    "id": "lichbane_positoxin",
+    "name": "Lichbane",
+    "kind": "positoxin",
+    "magicClass": "su",
+    "deliveryVectors": ["injury"],
+    "saveType": "fort",
+    "defaultDc": 17,
+    "incubation": { "mode": "fixed", "turns": 10, "unit": "minute" },
+    "initialEffects": {
+      "abilityDeltas": [
+        { "ability": "int", "dice": "1", "mode": "drain", "minimumScore": 1 },
+        { "ability": "wis", "dice": "1", "mode": "drain", "minimumScore": 1 },
+        { "ability": "cha", "dice": "1", "mode": "drain", "minimumScore": 1 }
+      ]
+    },
+    "periodicEffects": {
+      "saveOnTrigger": true,
+      "intervalDiceOrFixed": "1 minute",
+      "intervalTurns": 10,
+      "maxStages": 2,
+      "payload": {
+        "abilityDeltas": [
+          { "ability": "int", "dice": "1d4", "mode": "damage", "minimumScore": 1 },
+          { "ability": "wis", "dice": "1d4", "mode": "damage", "minimumScore": 1 },
+          { "ability": "cha", "dice": "1d4", "mode": "damage", "minimumScore": 1 }
+        ]
+      }
+    },
+    "recovery": { "mode": "single_stage", "savesRequired": 1 },
+    "targetingAndBypass": {
+      "requiredTargetTagsAny": ["type:undead"],
+      "bypassImmunityTags": ["poison", "undead"]
+    },
+    "marketPriceGp": 650,
+    "craftDc": 34,
+    "description": "Libris Mortis Table 4-1 injury positoxin targeting undead (1 Int/Wis/Cha drain initial / 1d4 Int/Wis/Cha damage secondary; cannot reduce mental scores below 1)."
+  }
+}

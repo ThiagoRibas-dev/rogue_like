@@ -1,0 +1,41 @@
+{
+  "raging_desire_affliction": {
+    "id": "raging_desire_affliction",
+    "name": "Raging Desire",
+    "kind": "affliction",
+    "magicClass": "su",
+    "deliveryVectors": ["inhaled"],
+    "saveType": "fort",
+    "defaultDc": 15,
+    "incubation": {
+      "mode": "immediate",
+      "turns": 0,
+      "unit": "round"
+    },
+    "initialEffects": {
+      "abilityDeltas": [
+        { "ability": "con", "dice": "1d3", "mode": "damage" }
+      ]
+    },
+    "periodicEffects": {
+      "saveOnTrigger": true,
+      "intervalDiceOrFixed": "1 day",
+      "payload": {
+        "abilityDeltas": [
+          { "ability": "con", "dice": "1d3", "mode": "damage" }
+        ]
+      }
+    },
+    "recovery": {
+      "mode": "consecutive_saves",
+      "savesRequired": 2
+    },
+    "targetingAndBypass": {
+      "requiredTargetTagsAny": ["alignment:evil"],
+      "bypassImmunityTags": ["disease", "poison", "undead"],
+      "addTargetCharismaToDamage": true,
+      "extraEvilTierBonusDamage": 1
+    },
+    "description": "Exalted inhaled affliction striking evil creatures (BoED Table 3-3); immediate onset inflicting 1d3 Con damage plus the victim's Charisma modifier and evil-tier bonus."
+  }
+}

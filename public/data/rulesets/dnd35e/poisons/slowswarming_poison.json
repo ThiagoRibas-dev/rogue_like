@@ -1,0 +1,37 @@
+{
+  "slowswarming_poison": {
+    "id": "slowswarming_poison",
+    "name": "Slowswarming",
+    "kind": "poison",
+    "magicClass": "su",
+    "deliveryVectors": ["ingested"],
+    "saveType": "fort",
+    "defaultDc": 25,
+    "incubation": { "mode": "fixed", "turns": 10, "unit": "minute" },
+    "initialEffects": {
+      "abilityDeltas": [
+        { "ability": "con", "dice": "1d2", "mode": "damage" },
+        { "ability": "cha", "dice": "1d6", "mode": "damage" }
+      ]
+    },
+    "periodicEffects": {
+      "saveOnTrigger": true,
+      "intervalDiceOrFixed": "1 minute",
+      "intervalTurns": 10,
+      "maxStages": 2,
+      "payload": {
+        "abilityDeltas": [{ "ability": "con", "dice": "1d2", "mode": "damage" }]
+      }
+    },
+    "recovery": { "mode": "single_stage", "savesRequired": 1 },
+    "cureRequirements": {
+      "dispellableCasterLevel": 12
+    },
+    "targetingAndBypass": {
+      "bypassImmunityTags": ["poison:nonmagical"]
+    },
+    "marketPriceGp": 1200,
+    "craftDc": 28,
+    "description": "Drow of the Underdark Table 4-4 magic-infused ingested poison (DC 25, 1d2 Con + 1d6 Cha / 1d2 Con); bypasses nonmagical poison immunity and can be dispelled via Dispel Magic (CL 12)."
+  }
+}

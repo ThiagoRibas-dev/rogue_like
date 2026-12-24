@@ -1,0 +1,32 @@
+{
+  "gravedust_positoxin": {
+    "id": "gravedust_positoxin",
+    "name": "Gravedust",
+    "kind": "positoxin",
+    "magicClass": "su",
+    "deliveryVectors": ["contact"],
+    "saveType": "fort",
+    "defaultDc": 10,
+    "incubation": { "mode": "fixed", "turns": 10, "unit": "minute" },
+    "initialEffects": {
+      "abilityDeltas": [{ "ability": "dex", "dice": "1", "mode": "drain", "minimumScore": 1 }]
+    },
+    "periodicEffects": {
+      "saveOnTrigger": true,
+      "intervalDiceOrFixed": "1 minute",
+      "intervalTurns": 10,
+      "maxStages": 2,
+      "payload": {
+        "abilityDeltas": [{ "ability": "dex", "dice": "1d4", "mode": "drain", "minimumScore": 1 }]
+      }
+    },
+    "recovery": { "mode": "single_stage", "savesRequired": 1 },
+    "targetingAndBypass": {
+      "requiredTargetTagsAny": ["type:undead"],
+      "bypassImmunityTags": ["poison", "undead"]
+    },
+    "marketPriceGp": 100,
+    "craftDc": 20,
+    "description": "Libris Mortis Table 4-1 contact positoxin targeting undead (1 Dex drain initial / 1d4 Dex drain secondary; cannot reduce Dexterity below 1)."
+  }
+}

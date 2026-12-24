@@ -32,6 +32,15 @@
       "mode": "consecutive_saves",
       "savesRequired": 2
     },
+    "contagious": {
+      "enabled": true,
+      "alwaysActive": false,
+      "vectors": ["contact", "ingested"],
+      "minStageIndex": 1,
+      "contagiousWhileAsymptomatic": true,
+      "transferMode": "unlimited",
+      "dcOffset": 0
+    },
     "description": "Spread in tainted water; deals 1d4 Str damage per day. Whenever a victim takes 2 or more Str damage on a single roll, they must succeed on a Fortitude save (DC 16) or become permanently blinded."
   }
 }

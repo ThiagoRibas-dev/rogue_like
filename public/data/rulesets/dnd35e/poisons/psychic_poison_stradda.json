@@ -1,0 +1,32 @@
+{
+  "psychic_poison_stradda": {
+    "id": "psychic_poison_stradda",
+    "name": "Stradda (Psychic Poison)",
+    "kind": "poison",
+    "magicClass": "su",
+    "deliveryVectors": ["spell", "contact"],
+    "saveType": "will",
+    "defaultDc": 20,
+    "incubation": { "mode": "fixed", "turns": 10, "unit": "minute" },
+    "initialEffects": {
+      "abilityDeltas": [{ "ability": "cha", "dice": "1d6", "mode": "damage" }]
+    },
+    "periodicEffects": {
+      "saveOnTrigger": true,
+      "intervalDiceOrFixed": "1 minute",
+      "intervalTurns": 10,
+      "maxStages": 2,
+      "payload": {
+        "abilityDeltas": [{ "ability": "cha", "dice": "1d6", "mode": "damage" }]
+      }
+    },
+    "recovery": { "mode": "single_stage", "savesRequired": 1 },
+    "reactiveSpellTrigger": {
+      "schoolsAny": ["divination"],
+      "descriptorsAny": ["mind_affecting"],
+      "triggerOnPsionics": true
+    },
+    "marketPriceGp": 1800,
+    "description": "BoVD psychic poison inflicting severe Charisma damage on intruding diviners and telepaths."
+  }
+}

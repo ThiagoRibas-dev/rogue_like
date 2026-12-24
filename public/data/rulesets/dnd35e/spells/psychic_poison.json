@@ -1,0 +1,45 @@
+{
+  "psychic_poison": {
+    "id": "psychic_poison",
+    "name": "Psychic Poison",
+    "sourceOrigin": "non_srd",
+    "description": "Wards the subject with a latent psychic poison that strikes back whenever a creature targets them with a divination spell, mind-affecting spell, or psionic power.",
+    "level": 4,
+    "levelByClass": {
+      "cleric": 4,
+      "wizard": 4,
+      "sorcerer": 4
+    },
+    "levelByDomain": {},
+    "levelByAccessTag": {},
+    "school": "abjuration",
+    "descriptors": ["evil", "mind_affecting"],
+    "classification": "spell",
+    "castingTime": "standard",
+    "range": "touch",
+    "duration": "10 minutes/level",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": false,
+      "focus": false,
+      "divineFocus": false,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": false,
+    "aoeShape": "single",
+    "aoeRadiusFt": 0,
+    "effectUnits": [
+      {
+        "unitId": "psychic_poison_ward",
+        "targetRole": "primary_target",
+        "type": "apply_reactive_affliction_ward",
+        "afflictionId": "psychic_poison_darin_tasith",
+        "durationTurnsPerLevel": 100
+      }
+    ],
+    "tags": ["abjuration", "evil", "poison", "ward"]
+  }
+}

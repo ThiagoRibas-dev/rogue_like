@@ -69,6 +69,7 @@ export const SPELL_IDS_C_TO_H = [
   'demonflesh',
   'desecrate',
   'destruction',
+  'detect_disease',
   'detect_magic',
   'detect_secret_doors',
   'detect_taint',

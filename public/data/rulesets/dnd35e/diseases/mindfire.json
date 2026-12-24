@@ -24,6 +24,15 @@
       "mode": "consecutive_saves",
       "savesRequired": 2
     },
+    "contagious": {
+      "enabled": true,
+      "alwaysActive": false,
+      "vectors": ["contact", "inhaled"],
+      "minStageIndex": 1,
+      "contagiousWhileAsymptomatic": true,
+      "transferMode": "unlimited",
+      "dcOffset": 0
+    },
     "description": "An inhaled fever causing burning headaches and 1d4 Int damage per day."
   }
 }

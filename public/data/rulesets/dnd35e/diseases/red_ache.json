@@ -25,6 +25,15 @@
       "mode": "consecutive_saves",
       "savesRequired": 2
     },
+    "contagious": {
+      "enabled": true,
+      "alwaysActive": false,
+      "vectors": ["contact", "injury"],
+      "minStageIndex": 1,
+      "contagiousWhileAsymptomatic": true,
+      "transferMode": "unlimited",
+      "dcOffset": 0
+    },
     "description": "An injury-borne infection causing crimson blotches and 1d6 Str damage per day."
   }
 }

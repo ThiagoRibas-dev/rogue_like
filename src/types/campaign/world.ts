@@ -39,6 +39,22 @@ export const SurfaceLayerConfigSchema = z.object({
 /** Inferred type for a tile surface layer configuration. */
 export type SurfaceLayerConfig = z.infer<typeof SurfaceLayerConfigSchema>;
 
+/** Trigger mode for declarative environmental affliction hazards on tiles, areas, and fields. */
+export const EnvironmentalHazardTriggerEnum = z.enum(['periodic_tick', 'damage_exceeds_con']);
+/** Inferred type for environmental hazard trigger modes. */
+export type EnvironmentalHazardTrigger = z.infer<typeof EnvironmentalHazardTriggerEnum>;
+
+/** Declarative environmental hazard configuration attachable to tiles or areas. */
+export const EnvironmentalHazardConfigSchema = z.object({
+  payloadId: z.string().min(1),
+  vector: z.string().min(1).optional(),
+  dc: z.number().int().positive().optional(),
+  intervalTurns: z.number().int().positive().optional(),
+  trigger: EnvironmentalHazardTriggerEnum.default('periodic_tick')
+});
+/** Inferred type for a declarative environmental hazard configuration. */
+export type EnvironmentalHazardConfig = z.infer<typeof EnvironmentalHazardConfigSchema>;
+
 /** Zod schema defining structural map tiles. */
 export const TileDefinitionSchema = z.object({
   walkable: z.boolean(),
@@ -75,7 +91,8 @@ export const TileDefinitionSchema = z.object({
   burnedTileId: zRef('tile', { inlineCreateTarget: 'tile' }).optional(),
   surfaceLayer: SurfaceLayerConfigSchema.optional(),
   materialId: zRef('material').optional(),
-  gravityMultiplier: z.number().nonnegative().optional()
+  gravityMultiplier: z.number().nonnegative().optional(),
+  environmentalHazard: EnvironmentalHazardConfigSchema.optional()
 });
 /** Inferred type for a tile definition. */
 export type TileDefinition = z.infer<typeof TileDefinitionSchema>;
@@ -318,7 +335,10 @@ export const AreaDefinitionSchema = z.object({
     .number()
     .nonnegative()
     .optional()
-    .describe('Per-area gravity multiplier (0 = zero-G hover, < 1 = low-G, > 1 = high-G)')
+    .describe('Per-area gravity multiplier (0 = zero-G hover, < 1 = low-G, > 1 = high-G)'),
+  environmentalHazard: EnvironmentalHazardConfigSchema.optional().describe(
+    'Optional area-wide environmental affliction hazard (e.g. unsanitary sewer exposure).'
+  )
 });
 /** Inferred type for an area definition. */
 export type AreaDefinition = z.infer<typeof AreaDefinitionSchema>;
@@ -346,7 +366,12 @@ export const FieldDefinitionSchema = z.object({
   damagePerTurn: z.number().int().nonnegative().optional(),
   statusEffectId: zRef('status', { inlineCreateTarget: 'status' }).optional(),
   tags: zTagArray().optional(),
-  gravityMultiplier: z.number().nonnegative().optional()
+  gravityMultiplier: z.number().nonnegative().optional(),
+  hazardPayloadId: z.string().min(1).optional(),
+  hazardVector: z.string().min(1).optional(),
+  hazardDc: z.number().int().positive().optional(),
+  hazardIntervalTurns: z.number().int().positive().optional(),
+  hazardTrigger: EnvironmentalHazardTriggerEnum.optional()
 });
 /** Inferred type for an area field definition. */
 export type FieldDefinition = z.infer<typeof FieldDefinitionSchema>;

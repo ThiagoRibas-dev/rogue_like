@@ -563,5 +563,20 @@
     "category": "location",
     "color": "#8e44ad",
     "description": "Alchemical and poisonmaking bench for refining venom glands and brewing reagents."
+  },
+  "env:unsanitary": {
+    "category": "terrain",
+    "color": "#7c6a46",
+    "description": "Filthy water or sewer environment risking disease when injured beyond Constitution."
+  },
+  "beverage": {
+    "category": "item",
+    "color": "#38bdf8",
+    "description": "Drinkable liquid provision susceptible to ingested poison contamination."
+  },
+  "swarm": {
+    "category": "field",
+    "color": "#b45309",
+    "description": "Swarming insect cloud or biting pest vector capable of transmitting disease."
   }
 }

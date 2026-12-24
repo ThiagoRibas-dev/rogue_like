@@ -1,0 +1,40 @@
+{
+  "darkrot": {
+    "id": "darkrot",
+    "name": "Darkrot",
+    "kind": "disease",
+    "magicClass": "ex",
+    "deliveryVectors": ["contact"],
+    "saveType": "fort",
+    "defaultDc": 16,
+    "incubation": {
+      "mode": "dice",
+      "dice": "1d3",
+      "unit": "day"
+    },
+    "periodicEffects": {
+      "saveOnTrigger": false,
+      "intervalDiceOrFixed": "1 day",
+      "payload": {
+        "abilityDeltas": [
+          { "ability": "con", "dice": "1d4", "mode": "damage" },
+          { "ability": "str", "dice": "1d4", "mode": "damage" }
+        ]
+      }
+    },
+    "recovery": {
+      "mode": "consecutive_saves",
+      "savesRequired": 2
+    },
+    "contagious": {
+      "enabled": true,
+      "alwaysActive": true,
+      "vectors": ["contact"],
+      "minStageIndex": 1,
+      "contagiousWhileAsymptomatic": true,
+      "transferMode": "unlimited",
+      "dcOffset": 0
+    },
+    "description": "Virulent contact plague that remains contagious throughout all active symptomatic stages (and for asymptomatic carriers)."
+  }
+}

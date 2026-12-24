@@ -26,6 +26,15 @@
       "mode": "consecutive_saves",
       "savesRequired": 2
     },
+    "contagious": {
+      "enabled": true,
+      "alwaysActive": false,
+      "vectors": ["contact", "injury"],
+      "minStageIndex": 1,
+      "contagiousWhileAsymptomatic": true,
+      "transferMode": "unlimited",
+      "dcOffset": 0
+    },
     "description": "Contracted from dire rats, otyughs, and foul wounds; incubates 1d3 days and deals 1d3 Dex damage and 1d3 Con damage per day."
   }
 }

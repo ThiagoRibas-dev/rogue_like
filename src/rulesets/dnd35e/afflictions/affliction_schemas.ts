@@ -27,7 +27,8 @@ export type DnD35AfflictionVector = z.infer<typeof DnD35AfflictionVectorSchema>;
 export const DnD35AfflictionAbilityDeltaSchema = z.object({
   ability: AbilityIdSchema,
   dice: z.string().min(1),
-  mode: z.enum(['damage', 'drain']).default('damage')
+  mode: z.enum(['damage', 'drain']).default('damage'),
+  minimumScore: z.number().int().nonnegative().optional()
 });
 export type DnD35AfflictionAbilityDelta = z.infer<typeof DnD35AfflictionAbilityDeltaSchema>;
 
@@ -67,6 +68,30 @@ export const DnD35AfflictionStagePayloadSchema = z.object({
 });
 export type DnD35AfflictionStagePayload = z.infer<typeof DnD35AfflictionStagePayloadSchema>;
 
+/** Canonical macro temporal recovery modes for D&D 3.5e afflictions. */
+export const DnD35AfflictionRecoveryModeSchema = z.enum([
+  'consecutive_saves',
+  'total_saves',
+  'magic_only',
+  'single_stage'
+]);
+export type DnD35AfflictionRecoveryMode = z.infer<typeof DnD35AfflictionRecoveryModeSchema>;
+
+/** Optional per-definition overrides for orthogonal behavioral traits (overrides `kind` preset defaults). */
+export const DnD35AfflictionBehaviorProfileOverrideSchema = z.object({
+  effectTags: z.array(z.string()).optional(),
+  suspendWardTags: z.array(z.string()).optional(),
+  stackingMode: z.enum(['unique_per_id', 'stack_independent']).optional(),
+  concealableDuringIncubation: z.boolean().optional(),
+  diagnosableByHeal: z.boolean().optional(),
+  asymptomaticCarrierEligible: z.boolean().optional(),
+  craftableAsToxin: z.boolean().optional(),
+  baseStatusId: z.enum(['diseased', 'poison']).optional(),
+  keyPrefix: z.string().min(1).optional(),
+  sourceLabel: z.string().min(1).optional()
+});
+export type DnD35AfflictionBehaviorProfileOverride = z.infer<typeof DnD35AfflictionBehaviorProfileOverrideSchema>;
+
 /**
  * Declarative D&D 3.5e Disease, Poison, Ravage, Affliction, or Positoxin registry definition
  * stored in `public/data/rulesets/dnd35e/{diseases,poisons}/*.json`.
@@ -96,7 +121,7 @@ export const DnD35AfflictionDefinitionSchema = z.object({
     payload: DnD35AfflictionStagePayloadSchema
   }),
   recovery: z.object({
-    mode: z.enum(['consecutive_saves', 'total_saves', 'magic_only', 'single_stage']).default('single_stage'),
+    mode: DnD35AfflictionRecoveryModeSchema.default('single_stage'),
     savesRequired: z.number().int().nonnegative().default(1)
   }),
   cureRequirements: z
@@ -105,7 +130,8 @@ export const DnD35AfflictionDefinitionSchema = z.object({
       casterLevelCheckDc: z.number().int().positive().optional(),
       healingCasterLevelCheckDc: z.number().int().positive().optional(),
       neutralizeCountsAsSaves: z.number().int().nonnegative().optional(),
-      spellResistanceFromDc: z.boolean().default(false)
+      spellResistanceFromDc: z.boolean().default(false),
+      dispellableCasterLevel: z.number().int().positive().optional()
     })
     .default({ requiredLockTagsFirst: [], spellResistanceFromDc: false }),
   targetingAndBypass: z
@@ -113,24 +139,45 @@ export const DnD35AfflictionDefinitionSchema = z.object({
       requiredTargetTagsAny: z.array(z.string()).optional(),
       bypassImmunityTags: z.array(z.string()).optional(),
       addSourceCharismaToDamage: z.boolean().default(false),
+      addTargetCharismaToDamage: z.boolean().default(false),
       extraEvilTierBonusDamage: z.number().int().nonnegative().default(0),
       antimagic: z.boolean().default(false)
     })
-    .default({ addSourceCharismaToDamage: false, extraEvilTierBonusDamage: 0, antimagic: false }),
+    .default({
+      addSourceCharismaToDamage: false,
+      addTargetCharismaToDamage: false,
+      extraEvilTierBonusDamage: 0,
+      antimagic: false
+    }),
   qualities: z.array(z.enum(DND35E_POISON_QUALITY_VALUES)).default([]),
   contagious: z
     .object({
       enabled: z.boolean().default(false),
-      vectors: z.array(DnD35AfflictionVectorSchema).default([])
+      alwaysActive: z.boolean().default(false),
+      vectors: z.array(DnD35AfflictionVectorSchema).default([]),
+      minStageIndex: z.number().int().nonnegative().default(1),
+      maxStageIndex: z.number().int().nonnegative().optional(),
+      contagiousWhileAsymptomatic: z.boolean().default(true),
+      transferMode: z.enum(['unlimited', 'single_touch']).default('unlimited'),
+      dcOffset: z.number().int().default(0)
     })
     .optional(),
   onZeroScoreOrDeath: z
     .object({
       spawnRaceId: z.string().optional(),
       applyTemplateId: z.string().optional(),
-      permanentConditionId: DnD35ConditionIdSchema.optional()
+      permanentConditionId: DnD35ConditionIdSchema.optional(),
+      destroyTargetOnZeroAbility: AbilityIdSchema.optional()
     })
     .optional(),
+  reactiveSpellTrigger: z
+    .object({
+      schoolsAny: z.array(z.string()).default([]),
+      descriptorsAny: z.array(z.string()).default([]),
+      triggerOnPsionics: z.boolean().default(true)
+    })
+    .optional(),
+  behaviorProfile: DnD35AfflictionBehaviorProfileOverrideSchema.optional(),
   marketPriceGp: z.number().nonnegative().optional(),
   craftDc: z.number().int().positive().optional(),
   description: z.string().default('')

@@ -36,6 +36,7 @@
     - **Layer C — Scaling Pools (`ResourcePoolComponent` / `scalingPools`):** Numeric capacities scaling with level/class/abilities, referenced by bundles/spawners instead of hardcoded class checks.
     - **Layer D — Domain Resolvers:** Baseline math/simulation resolvers consuming Layers A–C with zero content-ID branches.
 20. **Three-Horizon Computation Boundaries:** Separate **Horizon 1** (immutable `levelHistory` ledger), **Horizon 2** (rebuilt totals: `tracks`, `feats`, `skillRanks`, `scalingPools`, `spellbooksByClass` keeping conditional modifiers intact), and **Horizon 3** (live equipment/environment tag projection without invalidating `levelHistory`).
+21. **Behavioral Traits & Macro-Behavior Strategies (Zero Scattered Taxonomy Branching):** Never scatter exclusive `if (def.kind === ...)` / subtype-taxonomy branches across multiple resolvers. Treat taxonomy labels (`kind`, `category`, `subschool`, etc.) as display metadata plus a **single-point default preset resolver** (e.g., `resolveAfflictionBehaviorProfile(def)`) that projects orthogonal, JSON-overridable **behavioral traits** (`effectTags`, `stackingMode`, `cadence`, `concealableDuringIncubation`, `diagnosableByHeal`, `craftable`, `trigger` blocks). Engine resolvers must be organized around a small number of **macro-behavior clusters** (triggers, temporal lifecycle, stacking/multiplicity, tag-based immunity/suspension/curing, payload execution) dispatched via typed strategy maps (`Record<Mode, HandlerFn>`) rather than taxonomy switches.
 
 ---
 
@@ -69,7 +70,7 @@ Review `AGENTS.md`, `docs/ARCHITECTURE.md`, `docs/SSOT_*.md`, relevant source fi
 
 - [ ] **Console Generalization & Anti-Silo Trade-Off Check:** For each proposed feature, ask: *Can this be modeled as a reusable Tier 1 Console primitive (or an evolution of an existing one) to prevent silos and serve adjacent systems/future milestones?* Include a **Generalization & Anti-Silo Decision Table** (`Feature / Silo | Candidate Console Primitive | Why Generalize (Reuse & Mod Leverage) | Why Not / Boundaries (Risks & Exclusions) | Verdict`) arguing both **why** to generalize and **where to stop** (avoiding over-abstraction, god-objects, or Ring-2/save bloat).
 - [ ] **Existing Primitives & Fragmentation Audit (SPOC):** Grep call sites for every recurring operation touched (attacks, reach, saves, healing, action costs, catch-up, zones, dialogue, builder validation, UI pickers). Identify canonical SPOC owners to reuse/extend or fragmented inline logic (2+ sites) to consolidate first.
-- [ ] **Three-Tier & Declarative Purity Check:** Map Tier 1 Console vs. Tier 2 Cartridge vs. Tier 3 JSON. Apply the **"New Content Mod" Litmus Test**: *"If a campaign author adds a brand-new JSON entry with this same behavior tomorrow, would they have to edit a `.ts` file?"* If yes, replace content-ID/bespoke-property branching with generic schema/tag fields.
+- [ ] **Three-Tier & Declarative Purity Check:** Map Tier 1 Console vs. Tier 2 Cartridge vs. Tier 3 JSON. Apply the **"New Content Mod" Litmus Test**: *"If a campaign author adds a brand-new JSON entry with this same behavior tomorrow, would they have to edit a `.ts` file?"* If yes, replace content-ID/bespoke-property/taxonomy (`kind === ...`) branching with generic behavioral traits, single-point preset profiles, and tag fields.
 - [ ] **Cascading Effects Map (`Upstream / Downstream / Lateral`):** Trigger on any change to behavior, ordering, or data shape. Record a **Cascading Effects Matrix** (`Change | Upstream | Downstream | Lateral`):
   - **Upstream:** callers, importers, event emitters, data authors, mocks/fixtures, tests.
   - **Downstream:** renderers, validators, serializers, ledger/telemetry consumers, save schemas.
@@ -100,7 +101,7 @@ Build `./docs/implementation_plan.md` (and session artifact) iteratively from co
 Implement the approved plan step-by-step and run this checklist before invoking verification scripts:
 
 - [ ] **Strict TypeScript & Hygiene:** Zero `any`, zero magic gameplay literals, explicit return types, `exactOptionalPropertyTypes` honored (omit optional keys instead of assigning `undefined`), exhaustive `switch` with `assertNever`, flat guard clauses, JSDoc on exports, zero unused imports/variables.
-- [ ] **Zero Content-ID Branching & Zero Parallel Pipelines:** Every behavioral branch reads declarative schema/tag metadata, and every recurring operation routes through its canonical SPOC unit.
+- [ ] **Zero Content-ID / Taxonomy Branching & Zero Parallel Pipelines:** Every behavioral branch reads declarative behavioral traits / single-point profile defaults / tag metadata (zero scattered `def.kind === ...` checks), and every recurring operation routes through its canonical SPOC unit.
 - [ ] **ECS Purity, Determinism & Hot-Loop Discipline:** Pure JSON-serializable components (no `Map`/`Set`), shared `rng` only (no `Math.random()`/`Date.now()`), downward dependency direction respected, no uncached Zod `.parse()` in turn/DAG/render loops.
 - [ ] **Authentic Live-Pipeline Tests:** Integration/milestone tests exercise real creation, equipment, and live system hooks.
 - [ ] **Plan Fidelity Audit:** Audit every modified/created file against `./docs/implementation_plan.md` to confirm nothing was skipped, half-wired, or silently deviated from.
@@ -201,6 +202,7 @@ Run `./verify.sh` (or `.\verify.bat` on Windows) across all 8 stages (`tsc`, `fo
 | Run uncached Zod `.parse()` in hot loops | Validate at load/edit boundaries or memoize via `WeakMap<object, T>` |
 | Use synthetic shortcut fixtures in integration tests | Use real creation/level-up/equip and live Console/Cartridge hooks |
 | Copy-paste sibling pipelines or bypass SPOCs | Extend and route through the canonical SPOC unit (extracting first if fragmented) |
+| Scatter `if (def.kind === ...)` taxonomy branches across resolvers | Resolve orthogonal behavioral traits via one single-point preset profile and dispatch macro-behavior strategies |
 
 ---
 

@@ -1,0 +1,45 @@
+{
+  "jade_water_ravage": {
+    "id": "jade_water_ravage",
+    "name": "Jade Water",
+    "kind": "ravage",
+    "magicClass": "su",
+    "deliveryVectors": ["injury"],
+    "saveType": "fort",
+    "defaultDc": 14,
+    "incubation": {
+      "mode": "fixed",
+      "turns": 10,
+      "unit": "minute"
+    },
+    "initialEffects": {
+      "abilityDeltas": [
+        { "ability": "wis", "dice": "1d4", "mode": "damage" }
+      ]
+    },
+    "periodicEffects": {
+      "saveOnTrigger": true,
+      "intervalDiceOrFixed": "1 minute",
+      "intervalTurns": 10,
+      "maxStages": 2,
+      "payload": {
+        "abilityDeltas": [
+          { "ability": "int", "dice": "1d4", "mode": "damage" },
+          { "ability": "wis", "dice": "1d4", "mode": "damage" }
+        ]
+      }
+    },
+    "recovery": {
+      "mode": "single_stage",
+      "savesRequired": 1
+    },
+    "targetingAndBypass": {
+      "requiredTargetTagsAny": ["alignment:evil"],
+      "bypassImmunityTags": ["poison", "undead"],
+      "addTargetCharismaToDamage": true,
+      "extraEvilTierBonusDamage": 1
+    },
+    "marketPriceGp": 350,
+    "description": "Exalted injury ravage affecting only evil creatures (BoED p. 34-35); inflicts 1d4 Wis initial and 1d4 Int + 1d4 Wis secondary damage plus the victim's Charisma modifier and evil-tier bonus."
+  }
+}

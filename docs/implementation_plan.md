@@ -1,48 +1,37 @@
-# Implementation Plan — Milestone 233: Corpse Venom Harvesting, Craft (poisonmaking) & Dragon #322 Magic Poison Qualities
+# Milestone 234 Implementation Plan — Contagion, Environmental Vectors & Extended Splatbook Packs (Pass 2)
 
-*Phase 2 Solution-Space Plan built from `./docs/research_notes.md` and confirmed user clarifications, aligned with `docs/MILESTONES.md` (Milestone 233: Tasks 233.1 & 233.2).*  
-*Note: The prior Pass 1 (M229–M232) implementation plan is preserved in git history (`312b0c97`).*
-
----
-
-## 0. Confirmed User Choices & Explicit Defaults
-
-All 4 primary product decisions were confirmed during Phase 1 clarification:
-
-1. **Generic Tier 1 Harvesting Basis + D&D 3.5e Venom Extraction:** Evolve Tier 1 `corpse.system.ts` with ruleset-agnostic `CorpseHarvestYieldOverride` descriptors and a `RulesetContract.resolveCorpseHarvestProfiles?` hook. Harvesting a slain venomous corpse auto-extracts a raw venom gland item valued at `1/6` of the poison's market price; the `Craft (poisonmaking)` skill check runs during refinement.
-2. **Skill, Workbench & Workshop Integration:** Add `craft_poisonmaking` skill JSON (`public/data/rulesets/dnd35e/skills/craft_poisonmaking.json`), expose **Poisonmaking** and **Magic Poison Infusion (`Brew Potion`)** tabs inside `DnD35eWorkbenchModal.tsx`, and wire Workshop crafting bills (`workshop.system.ts`).
-3. **`Contagious` 1-Touch Contact Triggers:** Unarmed/natural hits (both directions), grapples (both directions), touch-range spells (`targetId !== casterId`), and `Heal` skill checks performed on another creature (`patientId !== healerId`, because D&D 3.5e First Aid / Treat Poison / Treat Disease require skin-to-skin contact; self-Heal never re-exposes the healer).
-4. **Full `Brew Potion` Infusion Execution:** Support full crafting execution (feat check, `poisonCost × SL × CL` market pricing, gold/XP/downtime deduction, item mutation/creation) via `item_construction.ts` and `DnD35eWorkbenchModal.tsx`, not pricing metadata alone.
-
-Two transparent RAW defaults (easy 1-constant adjustments if desired before approval):
-- **`Craft (poisonmaking)` Weekly Progress Rate:** `check × DC` **gp/week** (Complete Adventurer p. 97 RAW & `docs/MILESTONES.md` line 3056, rather than generic Craft `sp/week`).
-- **`Concentrated` + `Potent` Stacking:** D&D 3.5e Maximize + Empower RAW (`maxVal + Math.floor(normalRoll * 0.5)`), while `concentrated` alone yields `maxVal` and `potent` alone yields `Math.floor(normalRoll * 1.5)`.
+> **Phase 2 — Implementation Plan** (`AGENTS.md` §1)
+> **Confirmed Research:** `./docs/research_notes.md` (Q1 separate opt-ins confirmed; Q2 `Detect Disease` + `Purify Food and Drink` + `Heal DC 20` confirmed; Q3 complete official splatbook tables confirmed).
+> **Status:** Awaiting explicit user approval before modifying any codebase files.
 
 ---
 
-## 1. Phase 2 Architectural Checklists
+## 1. Phase 2 Architectural Stress-Test & Checklists
 
-### 1.1 Re-Evaluate Console Generalizations Against Concrete Design
+### 1.1 Re-Evaluated Console Generalizations, Reuse Contracts & Non-Goals
 
-| Proposed Primitive | Tier & File(s) | Concrete Reuse Contract | Explicit Non-Goals / Boundaries | Verdict |
+| Primitive | Tier | Reuse Contract | Explicit Non-Goals | Still Right at Code Level? |
 | --- | --- | --- | --- | --- |
-| **`CorpseHarvestYieldOverride` + `RulesetContract.resolveCorpseHarvestProfiles?`** | Tier 1 `src/types/components/world_components.types.ts`, `src/types/ruleset.types.ts`, `src/systems/corpse.system.ts` | At corpse creation (`spawnCorpseForSlainEntity`), Console calls `ruleset.resolveCorpseHarvestProfiles?.(state, victimId)` while the slain actor is still in ECS, merges returned `yieldTag` values into `corpse.harvestableTags`, and stores pure-JSON overrides on `corpse.harvestYieldOverrides`. `spawnHarvestYieldItemForActor` applies `itemId`, `customName`, `customDescription`, `customBaseValue`, `customCurrencyUnit`, `extraTags`, and `harvestMetadata` to the spawned item. | **Non-Goals:** Zero `poisonId`, `craftDc`, or D&D `1/6` formulas in Tier 1; zero retained `EntityId` back-references to the slain actor (sleep/wake & save safe). | **KEEP IN TIER 1** |
-| **Per-instance item valuation & metadata (`customBaseValue`, `customCurrencyUnit`, `customMetadata`, `coatingOverride`)** | Tier 1 `src/types/components/item_components.types.ts`, `src/systems/currency.system.ts`, `src/utils/trade.ts`, `src/systems/shop.system.ts` | `resolveItemBaseValueInBaseUnits(campaign, itemDef, itemComp?)` and `getEffectiveItemPriceInBaseUnits(state, campaign, itemId, context, itemComp?)` prefer `itemComp.customBaseValue` over `itemDef.baseValue` before applying standard currency conversion and merchant buyback/appraise multipliers. `coatingOverride` mirrors existing `CoatingComponent` fields cleanly. | **Non-Goals:** No nested objects/`Map`/`Set` in `customMetadata` (flat `Record<string, string \| number \| boolean>` only); never mutates `campaign.items` templates at runtime. | **KEEP IN TIER 1** |
-| **Parameterized Workshop Bill Hook (`recipeContext` + `RulesetContract.onWorkshopRecipeCompleted?`)** | Tier 1 `src/types/components/world_components.types.ts`, `src/types/ruleset.types.ts`, `src/systems/labor/workshop.system.ts` | `WorkshopBill` accepts optional pure-JSON `recipeContext?: Readonly<Record<string, string \| number \| boolean>>`. When a bill completes in `advanceWorkshopBillWork`, if `ruleset.onWorkshopRecipeCompleted` is defined and handles the recipe, it transforms/stamps the crafted output item (or applies skill-check ruin/retry state) through the standard Workshop loop. | **Non-Goals:** `workshop.system.ts` remains completely ignorant of `Craft (poisonmaking)`, DCs, or Alchemy `-4` penalties; Classic and non-hooked recipes run unchanged. | **KEEP IN TIER 1** |
-| **Quality & Contagion Slots on `StatusProgressionState`** | Tier 1 `src/types/components/actor_components.types.ts` | Adds optional pure-JSON fields `qualities?: ReadonlyArray<string>`, `grippingDegree?: number`, `contagiousChargesRemaining?: number`, and `suppressPeriodicDamage?: boolean` to `StatusProgressionState`. Console ticks & serializes them opaquely; Tier 2 reads/mutates them in progression, rest, cure, and contagion SPOCs. | **Non-Goals:** No Dragon #322 rules or quality validation in Tier 1. | **KEEP IN TIER 1** |
+| `RulesetContract.onItemConsumed` (`src/types/ruleset.types.ts`, invoked in `src/systems/apply.system.ts`) | Tier 1 | Invoked right after `applyItemEffect` (for `consumable`) or organic scavenging (`eat`) **before** `removeEntity` deletes a 0-charge item, passing `{ consumerId, targetId, itemEntityId, verb }`. Returns updated `GameState`. | Does **not** interpret contamination metadata in Tier 1, does **not** add a `TaintedComponent`, and does **not** run on non-consumable `apply` tool uses. | **Yes** — 12 lines in `apply.system.ts`; preserves full item metadata visibility before entity removal. |
+| `RulesetContract.onFieldOccupantTick` + generic `FieldDefinition.hazard*` (`src/types/campaign/world.ts`, `src/systems/field.system.ts`) | Tier 1 | `FieldDefinitionSchema` gains optional `hazardPayloadId`, `hazardVector`, `hazardDc`, `hazardIntervalTurns`, `hazardTrigger` (`'periodic_tick' \| 'damage_exceeds_con'`). `processFieldsTick` invokes `activeRuleset.onFieldOccupantTick(...)` for every living fighter occupant when the field defines `hazardPayloadId` (and `hazardTrigger !== 'damage_exceeds_con'`). | Does **not** compute saving throws, Con thresholds, or immunity checks in `field.system.ts`; does **not** replace `damagePerTurn` / `statusEffectId` for Classic campaigns. | **Yes** — reuses `FieldComponent` + `FieldDefinitionSchema` cleanly with zero save-schema migration. |
+| Generic `environmentalHazard` on `TileDefinitionSchema` & `AreaDefinitionSchema` (`src/types/campaign/world.ts`) | Tier 1 | Optional `{ payloadId, vector?, dc?, trigger: 'damage_exceeds_con' \| 'periodic_tick' }` on tiles/areas so dungeon authors can tag sewer tiles/areas (`filth_fever`, `damage_exceeds_con`) declaratively in JSON. | Does **not** execute per-turn map scans in Tier 1; `damage_exceeds_con` triggers strictly in damage resolution when `hpDamage > 0`. | **Yes** — zero hot-loop cost; pure JSON-driven. |
+| Unified `affliction_contagion.ts` SPOC | Tier 2 | Handles both Dragon #322 1-touch poisons (`contagiousChargesRemaining > 0`) **and** opt-in / stage-gated contagious diseases & asymptomatic carriers (`def.contagious`). | Does **not** run automatic per-turn O(N²) proximity epidemic loops in settlements; fires strictly on live physical contact (`unarmed_or_natural`, `grapple`, `touch_spell`, `heal_skill`, or explicit `contact`). | **Yes** — zero parallel pipeline; single transfer path. |
+| Unified `affliction_vectors.ts` SPOC (new focused module under `src/rulesets/dnd35e/afflictions/`) | Tier 2 | Owns D&D 3.5e environmental/item/reactive-spell exposure orchestration (`onDnD35eItemConsumed`, `onDnD35eFieldOccupantTick`, `checkDnD35eUnsanitaryInjuryExposure`, `contaminateConsumableItem`, `purifyConsumableItems`, `triggerReactiveSpellAfflictions`), keeping `affliction_exposure.ts` under ~450 lines and respecting one-concern-per-file. | Does **not** duplicate immunity, saving-throw, or stage-application logic; delegates 100% of exposures to `exposeActorToAffliction`. | **Yes** — prevents `affliction_exposure.ts` from bloating into a god-file while maintaining strict downward imports. |
 
 ---
 
-### 1.2 SPOC & Reuse Table (Step-1 Units Scheduled First)
+### 1.2 SPOC & Reuse Table (Scheduled as Step 1 Before Feature Callers)
 
-| Operation / Concern | Canonical SPOC Unit | Call Sites Routed Through It | Bypass / Duplication Prevented |
+| Operation / Concern | Canonical SPOC Unit (Reuse / Extend / Create) | Call Sites Routed Through It | Bypass / Duplication Prevented |
 | --- | --- | --- | --- |
-| **Canonical Dragon #322 quality tokens, validation, normalization & `Brew Potion` SL/CL pricing** | **Create (Step 1)** `src/rulesets/dnd35e/afflictions/affliction_qualities.ts` | `affliction_schemas.ts`, `affliction_exposure.ts`, `affliction_payload.ts`, `affliction_progression.ts`, `affliction_cure.ts`, `affliction_contagion.ts`, `affliction_crafting.ts`, `item_construction.ts`, `dnd35e_validator.ts`, `DnD35eWorkbenchModal.tsx` | Eliminates all fuzzy string/regex checks (e.g., `/^gripping/`), duplicated SL/CL tables, and `def.qualities` vs instance `qualities` drift. |
-| **Corpse harvest yield overrides** | **Extend (Step 1)** `spawnCorpseForSlainEntity` & `spawnHarvestYieldItemForActor` (`src/systems/corpse.system.ts`) + `resolveDnD35eCorpseHarvestProfiles` (`affliction_crafting.ts`) | All combat kills & corpse `harvest` intents across every ruleset | Fixes missing `'venom_gland'` on non-vermin venomous creatures (`wyvern`, `medusa`) and avoids hardcoding monster IDs. |
-| **Per-instance item pricing** | **Extend (Step 1)** `resolveItemBaseValueInBaseUnits` (`currency.system.ts`) + `getEffectiveItemPriceInBaseUnits` (`trade.ts`) | `executeSellItem` (`shop.system.ts`), Workbench pricing previews, item tooltips | Prevents harvested glands (`1/6` value) and magic poisons (`poisonCost × SL × CL`) from selling for template fallback `0 gp` / `1 gp`. |
-| **Quality-adjusted dice evaluation (`concentrated` / `potent`)** | **Create (Step 2)** `evaluateAfflictionDiceWithQualities` in `affliction_payload.ts` backed by `computeDiceExpressionMaximum` & `rollDiceExpression` (`math/dice.ts`) | Initial & periodic ability damage/drain, HP damage, and variable condition `durationDice` in `affliction_payload.ts` | Prevents inconsistent math between HP damage, ability damage, and condition durations. |
-| **1-touch `contagious` contact transfer** | **Create (Step 2)** `triggerContagiousPoisonContactTransfer` (`src/rulesets/dnd35e/afflictions/affliction_contagion.ts`) | `strike_on_hit_effects.ts` (unarmed/natural), `maneuvers_conditions.ts` (grapple), `spell_cast_resolver.ts` (touch spell), `dungeon_skill_verbs.ts` (`Heal` on other actor) | Single atomic charge decrement + `'contagious'`-stripped exposure call across all 4 contact vectors. |
-| **Poisonmaking weekly crafting & `Brew Potion` magic poison infusion** | **Create (Step 3)** `src/rulesets/dnd35e/afflictions/affliction_crafting.ts` + `item_construction.ts` (`executeBrewMagicPoisonConstruction`) | `DnD35eWorkbenchModal.tsx`, `workshop.system.ts` (`onWorkshopRecipeCompleted`), `downtime_activity.system.ts` | Single source of truth for `1/3` vs `1/6` gland discount, `check × DC` gp/week, ruin-on-fail-by-5+, Alchemy `-4`, and `poisonCost × SL × CL`. |
+| Natural ability healing lock check | **Create** `isNaturalAbilityHealingBlocked(state, actorId)` in `src/rulesets/dnd35e/afflictions/affliction_cure.ts` | `rest_recovery.ts` (`applyEightHourRestToActor`) | Eliminates duplicated inline active-effect scanning and covers `initialEffects`, `periodicEffects`, `grantedTags`, `gripping`, and `DND35E_RULE_KEY.PreventNaturalAbilityHealing`. |
+| Magical ability healing lock check | **Extend** `checkMagicalAbilityHealingAllowed` in `src/rulesets/dnd35e/afflictions/affliction_cure.ts` | `spell_cast_effects.ts` (*Lesser Restoration* line 924 **and** *Restoration / Greater Restoration* line 857) + `pool_ability_resolver.ts` (`abilityDamageHealPerStep` line 1717) | Closes the 2 existing bypasses where *Restoration*, *Greater Restoration*, and restoration pools ignored `prevent_magical_ability_healing` & `antimagic` poisons. |
+| Antimagic immunity & save suppression | **Extend** `evaluateDnD35eEntityDAG` (`dnd35e_dag_adapter.ts:1426`) + `resolveContextualAfflictionSaveBonus` (`affliction_payload.ts:86`) + `checkActorAfflictionImmunity` (`affliction_immunity.ts:73`) | `affliction_exposure.ts`, `affliction_progression.ts` | Reuses existing `StatQueryContext.inAntimagicField` in `stacking_engine.ts` instead of writing a second save-bonus filter. |
+| Contact contagion transfer | **Extend** `triggerContagiousPoisonContactTransfer` → unified `triggerContagiousAfflictionContactTransfer` in `affliction_contagion.ts` (re-exporting existing name as wrapper) | `strike_on_hit_effects.ts`, `grapple_resolver.ts`, `spell_cast_resolver.ts`, `dungeon_skill_verbs.ts` | Prevents parallel poison-contagion vs. disease-contagion hooks at all 4 contact sites. |
+| Diagnosis of hidden & asymptomatic afflictions + tainted items | **Create** `diagnoseActorAfflictions` & `scanTaintedItemsInRange` in `affliction_cure.ts` / `affliction_vectors.ts` | `dungeon_skill_verbs.ts` (`Heal DC 20`), `spell_cast_effects.ts` (`diagnose_afflictions` unit for *Detect Disease*) | Unifies `Heal` diagnosis and *Detect Disease* onto one state-mutation helper (`diagnosed: true`). |
+| Consumable / container contamination & purification | **Create** `contaminateConsumableItem`, `purifyConsumableItems`, `onDnD35eItemConsumed` in `affliction_vectors.ts` | `apply.system.ts` → `dnd35e_ruleset.ts`, `dungeon_skill_verbs.ts` (`dip`/`apply` poison onto food/water), `spell_cast_effects.ts` (`purify_consumables` unit for *Purify Food and Drink*) | Zero hardcoded item IDs; uses canonical `DND35E_TAINT_METADATA_KEY` in `ItemComponent.customMetadata`. |
+| Environmental & reactive-spell exposure | **Create** `onDnD35eFieldOccupantTick`, `checkDnD35eUnsanitaryInjuryExposure`, `triggerReactiveSpellAfflictions` in `affliction_vectors.ts` | `field.system.ts` → `dnd35e_ruleset.ts`, `dnd35e_damage_processor.ts`, `spell_cast_resolver.ts` | Routes all environmental, swarm, sewer, and psychic-poison exposures through `exposeActorToAffliction`. |
+| Ability score minimum floor & 0-score undead destruction | **Reuse** `DnD35AbilityLossDelta.minimumScore` in `ability_loss_helper.ts` + extend `affliction_payload.ts` | All positoxins (`minimumScore: 1`) vs. *Liquid Mortality* (`destroyTargetOnZeroAbility: 'str'`) | Zero separate positoxin damage pipeline. |
 
 ---
 
@@ -50,283 +39,262 @@ Two transparent RAW defaults (easy 1-constant adjustments if desired before appr
 
 | Behavior | Rejected Imperative Shortcut | Chosen Declarative Schema / JSON Mechanism | Passes "New Content Mod" Litmus Test? |
 | --- | --- | --- | --- |
-| **Venomous corpse detection** | `if (raceId === 'wyvern' \|\| raceId === 'medusa')` | Inspect `naturalWeapons[].riders[].poisonId` against `systemContent.poisons` inside `resolveDnD35eCorpseHarvestProfiles` | **YES** — any new race JSON with a `poisonId` rider auto-yields its gland at `1/6` value. |
-| **Poison quality tokens (`gripping:1..5`, etc.)** | Regex `/^gripping\(?(\d+)\)?$/i` or fuzzy substring matching | Explicit `z.enum([...])` over `DND35E_POISON_QUALITY_VALUES` (`'concentrated'`, `'potent'`, `'gripping:1'`..`'gripping:5'`, `'mounting'`, `'repeating'`, `'destructive'`, `'contagious'`, `'spell_resistant'`) + `Record<DnD35PoisonQuality, DnD35PoisonQualitySpec>` lookup map | **YES** — validated at load/edit time by Zod with zero regexes and zero runtime `.parse()`. |
-| **Raw venom gland matching for `1/6` craft discount** | Checking item name substring `"Wyvern"` | Structured `customMetadata.kind === 'raw_venom_reagent' && customMetadata.poisonId === targetPoisonId` (plus semantic tags `'raw_venom_reagent'`, `'poison_source:<id>'`) | **YES** — works identically for any custom poison ID regardless of localization/naming. |
-| **`Brew Potion` feat construction profile** | Hardcoding `if (featId === 'brew_potion')` inside `item_construction.ts` | Declarative `itemCreationProfile: { kind: 'potion', baseGpFactor: 25, xpDivisor: 25, zeroLevelFactor: 0.5, minXpCost: 1, maxSpellOrPowerLevel: 3, cooperativeXpAllowed: true, baseDaysPerThousandGp: 1 }` in `brew_potion.json` | **YES** — any custom potion-brewing feat with `kind: 'potion'` works automatically. |
-| **Natural ability healing block (`gripping`)** | Hardcoding `if (eff.effectId.includes('gripping'))` in `rest_recovery.ts` | `affliction_exposure.ts` stamps `DND35E_STATUS_TAG.PreventNaturalAbilityHealing` into `grantedTags`; `rest_recovery.ts` checks that tag generically | **YES** — any future disease, curse, or poison adding `prevent_natural_ability_healing` blocks natural healing. |
+| Stage-gated contagion (*Darkrot* vs. *Dancing Death*) | `if (def.id === 'dancing_death' && stage >= 3)` | `contagious: { enabled, alwaysActive, vectors, minStageIndex, maxStageIndex, contagiousWhileAsymptomatic, transferMode, dcOffset }` on `DnD35AfflictionDefinitionSchema` | **Yes** |
+| Asymptomatic carrier on nat `1` | Hardcoded global carrier chance | `DnD35RulesetOptionsSchema.enableAsymptomaticCarrierOnNat1` + `enableDiseaseContagion` (both default `false`) | **Yes** |
+| Standard positoxins floor at 1 vs. *Liquid Mortality* destroys undead at 0 STR | `if (def.id !== 'liquid_mortality_positoxin') clamp(1)` | `DnD35AfflictionAbilityDeltaSchema.minimumScore` (canonical name matching `DnD35AbilityLossDelta`) + `onZeroScoreOrDeath.destroyTargetOnZeroAbility` | **Yes** |
+| BoED Ravages & Afflictions victim Cha bonus + evil tier bonus | `if (def.kind === 'ravage')` hardcoded math | Existing `targetingAndBypass.requiredTargetTagsAny`, `extraEvilTierBonusDamage`, `addSourceCharismaToDamage` + additive `addTargetCharismaToDamage: boolean` | **Yes** |
+| Antimagic & Magic-Infused poisons | `if (def.id === 'creeping_nullscourge')` | `targetingAndBypass.antimagic: true` (suppresses magical immunities, save bonuses, wards & magical restoration) + `bypassImmunityTags: ['poison:nonmagical']` + `cureRequirements.dispellableCasterLevel` | **Yes** |
+| Psychic Poisons on Mind-Affecting / Divination casting | `if (spell.id === 'detect_thoughts')` | `reactiveSpellTrigger: { schoolsAny, descriptorsAny, triggerOnPsionics }` on `DnD35AfflictionDefinitionSchema` + `apply_reactive_affliction_ward` spell unit on `psychic_poison.json` | **Yes** |
+| *Detect Disease* & *Purify Food and Drink* | `if (spell.id === 'detect_disease')` | Discriminated `SpellEffectUnit` variants `type: 'diagnose_afflictions'` and `type: 'purify_consumables'` in `spell_system.types.ts` / `effect_system.types.ts` | **Yes** |
+| Sewer (`damage > Con`) & Insect Cloud fields | `if (fieldType === 'sewer') expose('filth_fever')` | Generic `hazardPayloadId`, `hazardVector`, `hazardDc`, `hazardIntervalTurns`, `hazardTrigger` on `FieldDefinitionSchema` & `environmentalHazard` on `TileDefinitionSchema` / `AreaDefinitionSchema` | **Yes** |
+
+*Hot-loop Zod check:* All campaign/system schemas are parsed strictly at load time (with `resolveDnD35eRulesetOptions` WeakMap-memoized). Zero uncached `.parse()` in turn/field/damage/DAG loops.
 
 ---
 
-### 1.4 Cascading Effects & Dependency Audit
+### 1.4 Cascading Effects & Dependency Check
 
-1. **Downward Dependency Rules (`lint:arch`):**
-   - Tier 1 (`src/types/`, `src/constants/`, `src/systems/`, `src/utils/`) never imports `src/rulesets/dnd35e/*`.
-   - New Tier 2 modules (`affliction_qualities.ts`, `affliction_contagion.ts`, `affliction_crafting.ts`) import downward from `constants/`, `types/`, `math/dice.ts`, `afflictions/affliction_schemas.ts`, `afflictions/affliction_exposure.ts`, `combat/ability_loss_helper.ts`, `equipment/item_construction.ts`, and Tier 1 systems (`downtime_activity.system.ts`, `corpse.system.ts`, `inventory.system.ts`, `currency.system.ts`). Zero circular imports with `dnd35e_ruleset.ts`.
-2. **Save-Schema Backward Compatibility:**
-   - Every new field (`CorpseComponent.harvestYieldOverrides`, `WorkshopBill.recipeContext`, `ItemComponent.{customBaseValue,customCurrencyUnit,customMetadata,coatingOverride}`, `StatusProgressionState.{qualities,grippingDegree,contagiousChargesRemaining,suppressPeriodicDamage}`, `DnD35EntityData.poisonmakingProjects`) is strictly optional (`?:`) and pure JSON (no `Map`/`Set`).
-3. **Validator, Registry & Test Parity:**
-   - `SKILL_IDS` in `src/rulesets/dnd35e/system_content_files.ts` adds `'craft_poisonmaking'` → update `tests/dnd35e/character_builder/skills_matrix.test.ts:41` (`55 → 56`) and verify `'craft_poisonmaking'` is auto-expanded for classes with `'craft'`.
-   - `validateDnD35eSystemContentIntegrity` (`dnd35e_validator.ts`) validates all `qualities` on `poisons/*.json` against `DND35E_POISON_QUALITY_VALUES` and validates `brew_potion.json` `itemCreationProfile`.
-   - `public/data/campaigns/default/{items.json,rules.json}` adds `raw_venom_gland`, `crafted_poison_vial`, `corpseHarvestYields` entry for `'venom_gland'`, and `craft_poisonmaking` workshop recipe so `default` actively showcases M233.
-   - `docs/ssot/ssot_console.json`, `docs/ssot/ssot_dnd35e.json`, `docs/SSOT_CONSOLE.md`, `docs/SSOT_DND35E.md`, `docs/MILESTONES.md` regenerated and verified at 0 SSOT parity errors.
+- **Downward Dependencies (`lint:arch`):**
+  - `src/systems/apply.system.ts` and `src/systems/field.system.ts` call only `getActiveRuleset(state)` hooks (strictly Tier 1 → `RulesetContract`, zero Tier 2 imports).
+  - `src/rulesets/dnd35e/afflictions/affliction_vectors.ts` imports `affliction_exposure.ts`, `affliction_cure.ts`, `srd_registry.ts`, `ecs_core.ts`, `field.system.ts` — strictly downward, zero circular imports.
+  - `src/rulesets/dnd35e/magic/spell_cast_resolver.ts` and `src/rulesets/dnd35e/cartridge/dnd35e_damage_processor.ts` import `affliction_vectors.ts` — verify `affliction_vectors.ts` NEVER imports `spell_cast_resolver.ts` or `dnd35e_damage_processor.ts`!
+- **Save-Schema Compatibility:** All new `FieldDefinition` / `TileDefinition` / `AreaDefinition` / `DnD35RulesetOptions` / `DnD35AfflictionDefinition` fields are optional or defaulted; `ItemComponent.customMetadata` and `StatusProgressionState.asymptomaticCarrier` already serialize via JSON cleanly.
+- **Registry Disk Parity (`scripts/run-validator.ts`):** Every new JSON file in `diseases/`, `poisons/`, and `spells/` must be registered in `src/rulesets/dnd35e/system_content_files.ts`, `system_content_spell_ids_c_to_h.ts`, and `system_content_spell_ids_i_to_z.ts`.
+- **SSOT & Primitive Fingerprints:** Register `src/rulesets/dnd35e/afflictions/affliction_vectors.ts` in `docs/ssot/ssot_dnd35e.json`, run `bun scripts/map-codebase.ts`, and run `bun scripts/recompute-primitive-fingerprints.ts` on both `primitives-console.jsonl` and `primitives-cartridge.jsonl`.
+- **Default Campaign Showcase (`public/data/campaigns/default/`):** Add `sewer_filth` (unsanitary `damage_exceeds_con` field for `filth_fever`) and `biting_insect_cloud` (`periodic_tick` swarm field for `red_ache`) to `fields.json`, plus `tainted_waterskin` (carrying pre-contaminated `blinding_sickness` metadata or consumable taint) to `items.json` and tags to `tag_registry.json`.
 
 ---
 
-## 2. Detailed Step-by-Step Design & Integration Snippets
+### 1.5 Task-Specific Planning Considerations *(Self-Extending)*
 
-### Step 1 — Tier 1 Generic Primitives & Canonical Quality Constants
-
-#### 1A. `src/constants/protocol_keys.constants.ts`
-Add canonical, non-content mechanical keys:
-```ts
-export const DND35E_POISON_QUALITY = {
-  Concentrated: 'concentrated',
-  Potent: 'potent',
-  Gripping1: 'gripping:1',
-  Gripping2: 'gripping:2',
-  Gripping3: 'gripping:3',
-  Gripping4: 'gripping:4',
-  Gripping5: 'gripping:5',
-  Mounting: 'mounting',
-  Repeating: 'repeating',
-  Destructive: 'destructive',
-  Contagious: 'contagious',
-  SpellResistant: 'spell_resistant',
-} as const;
-
-export type DnD35PoisonQualityToken =
-  (typeof DND35E_POISON_QUALITY)[keyof typeof DND35E_POISON_QUALITY];
-
-export const DND35E_POISON_QUALITY_VALUES: readonly [
-  DnD35PoisonQualityToken,
-  ...DnD35PoisonQualityToken[],
-] = [
-  DND35E_POISON_QUALITY.Concentrated,
-  DND35E_POISON_QUALITY.Potent,
-  DND35E_POISON_QUALITY.Gripping1,
-  DND35E_POISON_QUALITY.Gripping2,
-  DND35E_POISON_QUALITY.Gripping3,
-  DND35E_POISON_QUALITY.Gripping4,
-  DND35E_POISON_QUALITY.Gripping5,
-  DND35E_POISON_QUALITY.Mounting,
-  DND35E_POISON_QUALITY.Repeating,
-  DND35E_POISON_QUALITY.Destructive,
-  DND35E_POISON_QUALITY.Contagious,
-  DND35E_POISON_QUALITY.SpellResistant,
-];
-
-export const CONSOLE_HARVEST_METADATA_KEY = {
-  Kind: 'kind',
-  RawVenomReagent: 'raw_venom_reagent',
-  BrewedMagicPoison: 'brewed_magic_poison',
-  PoisonSourceTagPrefix: 'poison_source:',
-} as const;
-```
-
-#### 1B. Tier 1 Component & Contract Extensions
-- `src/types/components/world_components.types.ts`:
-  ```ts
-  export type PrimitiveMetadataValue = string | number | boolean;
-  export type PrimitiveMetadataRecord = Readonly<Record<string, PrimitiveMetadataValue>>;
-
-  export interface CorpseHarvestYieldOverride {
-    readonly yieldTag: string;
-    readonly itemId?: string;
-    readonly customName?: string;
-    readonly customDescription?: string;
-    readonly customBaseValue?: number;
-    readonly customCurrencyUnit?: string;
-    readonly extraTags?: ReadonlyArray<string>;
-    readonly harvestMetadata?: PrimitiveMetadataRecord;
-  }
-  ```
-  Add `readonly harvestYieldOverrides?: Readonly<Record<string, CorpseHarvestYieldOverride>>;` to `CorpseComponent`, and `readonly recipeContext?: PrimitiveMetadataRecord;` to `WorkshopBill`.
-- `src/types/components/item_components.types.ts`:
-  ```ts
-  export interface ItemCoatingOverride {
-    readonly statusId?: string;
-    readonly poisonId?: string;
-    readonly dcOverride?: number;
-    readonly qualities?: ReadonlyArray<string>;
-    readonly maxCharges?: number;
-  }
-  ```
-  Add `readonly customBaseValue?: number;`, `readonly customCurrencyUnit?: string;`, `readonly customMetadata?: PrimitiveMetadataRecord;`, and `readonly coatingOverride?: ItemCoatingOverride;` to `ItemComponent`.
-- `src/types/components/actor_components.types.ts`:
-  Extend `StatusProgressionState` with:
-  ```ts
-  readonly qualities?: ReadonlyArray<string>;
-  readonly grippingDegree?: number;
-  readonly contagiousChargesRemaining?: number;
-  readonly suppressPeriodicDamage?: boolean;
-  ```
-- `src/types/ruleset.types.ts`:
-  Add optional hooks to `RulesetContract`:
-  ```ts
-  resolveCorpseHarvestProfiles?: (
-    state: GameState,
-    victimId: EntityId
-  ) => ReadonlyArray<CorpseHarvestYieldOverride>;
-
-  onWorkshopRecipeCompleted?: (
-    state: GameState,
-    params: {
-      readonly workshopId: EntityId;
-      readonly workerId: EntityId;
-      readonly bill: WorkshopBill;
-      readonly recipe: CraftingRecipeDefinition;
-      readonly spawnedItemIds: ReadonlyArray<EntityId>;
-      readonly consumedIngredientMetadata: ReadonlyArray<PrimitiveMetadataRecord>;
-    }
-  ) => { readonly state: GameState; readonly handled?: boolean; readonly messages?: ReadonlyArray<string> };
-  ```
-- `src/systems/corpse.system.ts`:
-  In `spawnCorpseForSlainEntity`, call `ruleset?.resolveCorpseHarvestProfiles?.(state, victimId)` before removing/replacing the slain entity, union any returned `yieldTag` into `harvestableTags`, and store `harvestYieldOverrides`. In `spawnHarvestYieldItemForActor`, merge the matching `CorpseHarvestYieldOverride` onto the spawned item's `ItemComponent` and `TagsComponent`.
-- `src/systems/currency.system.ts`, `src/utils/trade.ts`, `src/systems/shop.system.ts`:
-  Add optional `itemComp?: ItemComponent` parameter to `resolveItemBaseValueInBaseUnits` and `getEffectiveItemPriceInBaseUnits`. When `itemComp?.customBaseValue !== undefined`, convert `itemComp.customBaseValue` in `itemComp.customCurrencyUnit ?? defaultUnit`. Pass `itemComp` in `executeSellItem`.
+1. **Ordering Trap — `apply.system.ts` Item Deletion vs. `onItemConsumed`:** When a 1-charge ration or waterskin is eaten/drunk, `apply.system.ts:972–981` removes the item from inventory and calls `removeEntity(nextState, consumableEntityId)`. If `onItemConsumed` ran *after* `removeEntity`, `getComponent(state, itemEntityId, ComponentType.Item)` would return `undefined`! **Resolution:** Invoke `activeRuleset.onItemConsumed` immediately *after* `applyItemEffect` / organic nourishment and *before* charge decrement & `removeEntity`.
+2. **Ordering Trap — `inAntimagicField` + `itemContrib.immunities` on Mundane vs. Magic Items:** In `dnd35e_dag_adapter.ts`, non-magical items (if any ever grant immunities) shouldn't be stripped by antimagic, whereas magic items (`tags` includes `'magic'`, `'wondrous'`, `'ring'`, `'rod'`, `'staff'`, or `enhancementBonus > 0` or `enhancements.length > 0`) MUST have their immunities suppressed when `contextOverride?.inAntimagicField === true`. **Resolution:** Track `itemContrib.magicImmunities` vs `itemContrib.mundaneImmunities` (or filter by `isMagicItemDef` inside `collectEquippedItemContributions`) so *Periapt of Proof against Poison* is cleanly bypassed by antimagic poisons while innate `Ex` immunities (`Undead`, `Construct`, `Druid` Venom Immunity) remain intact!
+3. **Edge Case — `Psychic Poison` Triggering on Self-Cast or Reflected Spells:** Casting *Detect Magic* on oneself or having a spell reflected back should NOT trigger an enemy's psychic poison ward unless the tainted entity/field is actually targeted or occupied by the caster. **Resolution:** Trigger `triggerReactiveSpellAfflictions` for: (a) each `targetId !== casterId` (with `!isReflected`) whose active statuses carry a matching `reactiveAfflictionId`, AND (b) any active `FieldComponent` at `casterPos` or `targetPos` whose `FieldDefinition` carries a psychic-poison `hazardPayloadId` with `reactiveSpellTrigger`!
+4. **Edge Case — `Liquid Mortality` Undead Destruction at `STR = 0`:** In `abilities.ts`, `evaluateAbilityCollapseState` only returns `'dead'` when `con === 0` (and `'helpless_paralyzed'` when `str === 0`). Because undead have `con.base === null`, dropping an undead's `str` to `0` normally yields `'helpless_paralyzed'`, NOT `'dead'`. **Resolution:** In `affliction_payload.ts`, after `applyDnD35eAbilityLossToActor`, inspect `affliction.onZeroScoreOrDeath?.destroyTargetOnZeroAbility`: if that ability's effective score is now `<= 0`, set HP to `0`, add `ComponentType.Death`, sync vitality, and log destruction!
+5. **Edge Case — `Asymptomatic Carrier` Daily Progression & Contagion Infinite Loops:** An asymptomatic carrier (`asymptomaticCarrier: true`) must NOT take daily damage, must NOT automatically recover on passive daily saves (since they show no symptoms and require diagnosis + cure, OR can only recover via `Remove Disease` / `Heal`), and when transmitting a disease to a healthy recipient, the recipient rolls a normal initial save (never inheriting `asymptomaticCarrier: true` unless they independently roll a natural `1` under `enableAsymptomaticCarrierOnNat1: true`, and `exposeActorToAffliction` already prevents duplicate infection on already-infected actors, eliminating ping-pong loops).
 
 ---
 
-### Step 2 — Dragon #322 Composable Magic Poison Qualities (Task 233.2 Core Engine)
+## 2. Step-by-Step Concrete Implementation Plan
 
-#### 2A. `src/rulesets/dnd35e/afflictions/affliction_qualities.ts` (Step-1 SPOC)
-- Defines `DND35E_POISON_QUALITY_SPECS: Readonly<Record<DnD35PoisonQualityToken, DnD35PoisonQualitySpec>>`:
-  | Quality Token | Label | Spell Level (`SL`) | Min Caster Level (`CL`) |
-  | --- | --- | :---: | :---: |
-  | `concentrated` | Concentrated | 1 | 1 |
-  | `potent` | Potent | 2 | 3 |
-  | `gripping:1` | Gripping (1) | 1 | 1 |
-  | `gripping:2` | Gripping (2) | 2 | 3 |
-  | `gripping:3` | Gripping (3) | 3 | 5 |
-  | `gripping:4` | Gripping (4) | 4 | 7 |
-  | `gripping:5` | Gripping (5) | 5 | 9 |
-  | `mounting` | Mounting | 2 | 3 |
-  | `repeating` | Repeating | 3 | 5 |
-  | `destructive` | Destructive | 3 | 5 |
-  | `contagious` | Contagious | 2 | 3 |
-  | `spell_resistant` | Spell-Resistant | 2 | 3 |
-- Pure functions:
-  - `isDnD35PoisonQualityToken(value: string): value is DnD35PoisonQualityToken` (O(1) lookup against `DND35E_POISON_QUALITY_SPECS`, zero regex!).
-  - `resolveEffectivePoisonQualities(defQualities, instanceQualities)`: merges, validates, deduplicates, and collapses multiple `gripping:N` tokens to the highest degree.
-  - `getGrippingDegreeFromQualities(qualities): 0 | 1 | 2 | 3 | 4 | 5` (explicit switch / lookup map).
-  - `calculateMagicPoisonBrewPricing(basePoisonCostGp, qualities, casterLevel?)`:
-    - `spellLevel = sum(spec.spellLevel)` across normalized qualities.
-    - `minCasterLevel = max(spec.minCasterLevel)`.
-    - `effectiveCasterLevel = Math.max(minCasterLevel, casterLevel ?? minCasterLevel)`.
-    - `marketPriceGp = basePoisonCostGp * spellLevel * effectiveCasterLevel` (`poisonCost × SL × CL` per `docs/MILESTONES.md`!).
-    - `enhancementDeltaGp = Math.max(0, marketPriceGp - basePoisonCostGp)`.
-    - `craftGoldCostGp = Math.floor(enhancementDeltaGp / 2)` (assuming player supplies the base poison vial; total raw cost including vial = `basePoisonCostGp + craftGoldCostGp`).
-    - `xpCost = Math.max(1, Math.floor(enhancementDeltaGp / 25))` (or `Math.max(1, Math.floor(marketPriceGp / 25))` — let's use `Math.max(1, Math.floor(marketPriceGp / 25))` matching `Brew Potion` `xpDivisor: 25` on the final magic item's market price per DMG p. 286!).
-    - `craftingDays = Math.max(1, Math.ceil(marketPriceGp / 1000))` (DMG p. 286: 1 day per 1,000 gp of base price, minimum 1 day).
+### Step 1 — Tier 1 Console Contracts, Schemas & Hook Wiring
+1. **`src/types/campaign/world.ts`**:
+   - Add reusable `EnvironmentalHazardConfigSchema`:
+     ```ts
+     export const EnvironmentalHazardConfigSchema = z.object({
+       payloadId: z.string().min(1),
+       vector: z.string().min(1).optional(),
+       dc: z.number().int().positive().optional(),
+       intervalTurns: z.number().int().positive().optional(),
+       trigger: z.enum(['periodic_tick', 'damage_exceeds_con']).default('periodic_tick')
+     });
+     ```
+   - Add optional `environmentalHazard: EnvironmentalHazardConfigSchema.optional()` to `TileDefinitionSchema` and `AreaDefinitionSchema`.
+   - Add optional `hazardPayloadId: z.string().min(1).optional()`, `hazardVector: z.string().min(1).optional()`, `hazardDc: z.number().int().positive().optional()`, `hazardIntervalTurns: z.number().int().positive().optional()`, `hazardTrigger: z.enum(['periodic_tick', 'damage_exceeds_con']).optional()` to `FieldDefinitionSchema`.
+2. **`src/types/ruleset.types.ts`**:
+   - Add two optional hooks on `RulesetContract`:
+     ```ts
+     readonly onItemConsumed?: (
+       state: GameState,
+       params: {
+         readonly consumerId: EntityId;
+         readonly targetId: EntityId;
+         readonly itemEntityId: EntityId;
+         readonly verb: 'eat' | 'drink' | 'apply';
+       }
+     ) => GameState;
 
-#### 2B. Propagation & Resolution Across Affliction Engine
-1. **`weapon_coating_resolver.ts` & `weapon_coating_on_hit.ts`:**
-   - Read `sourceItemComp.coatingOverride` merged over `itemDef.coating` (`poisonId`, `dcOverride`, `qualities`).
-   - Store `qualities` on `CoatingComponent`; forward `qualitiesOverride` into `exposeActorToAffliction` on weapon hit AND natural-1 self-poisoning mishap.
-2. **`affliction_exposure.ts`:**
-   - Compute `mergedQualities = resolveEffectivePoisonQualities(def.qualities, params.qualitiesOverride)`.
-   - Compute `grippingDegree = getGrippingDegreeFromQualities(mergedQualities)`.
-   - If `grippingDegree > 0`, add `DND35E_STATUS_TAG.PreventNaturalAbilityHealing` to `grantedTags`.
-   - Persist `qualities: mergedQualities`, `grippingDegree` (if `> 0`), and `contagiousChargesRemaining: 1` (if `'contagious'` present) on `StatusProgressionState`.
-   - Pass `mergedQualities` to `applyDnD35eAfflictionStagePayload` for initial stage (`concentrated`, `potent`, `destructive`).
-3. **`affliction_payload.ts`:**
-   - `evaluateAfflictionDiceWithQualities(dice, qualities, rng)`:
-     - `concentrated && potent`: `computeDiceExpressionMaximum(dice) + Math.floor(rollDiceExpression(dice, rng).total * 0.5)`.
-     - `concentrated`: `computeDiceExpressionMaximum(dice)`.
-     - `potent`: `Math.floor(rollDiceExpression(dice, rng).total * 1.5)`.
-     - Neither: `rollDiceExpression(dice, rng).total`.
-   - Apply to ability damage/drain, HP damage, and condition `durationDice` (scaling fixed numeric damage by `1.5×` when `potent` is active).
-   - **`destructive`:** Before applying each `'damage'` ability delta via `applyDnD35eAbilityLossToActor`, read the target's current effective ability score (`Math.max(0, base - damage - drain)`). If `effectiveBefore - amount <= 0`, convert that delta's mode to `'drain'` (permanent ability drain)!
-4. **`affliction_progression.ts`:**
-   - Read merged `qualities = resolveEffectivePoisonQualities(def.qualities, prog.qualities)`.
-   - **`mounting`:** On failed save, `dcEscalationOffset = Math.min(baseDc, (prog.dcEscalationOffset ?? 0) + 2)` (capped at `2 × baseDc`).
-   - **Transition after 1-minute secondary stage (`stage === 'secondary_pending'`):**
-     - If `hasRepeating` OR `grippingDegree > 0`: instead of expiring after stage 2, transition into `stage: 'repeating'`, `intervalTurns: turnsPerDay`, `turnsUntilNextCheck: turnsPerDay`, `consecutiveSuccesses: 0`, `recoverySavesRequired: hasRepeating ? Math.max(2, grippingDegree) : grippingDegree`, `suppressPeriodicDamage: !hasRepeating`.
-   - **During `'repeating'` stage:**
-     - On failed save: reset `consecutiveSuccesses = 0`; apply `mounting` DC escalation if present; apply secondary payload ONLY when `!prog.suppressPeriodicDamage`.
-     - On successful save: increment `consecutiveSuccesses`; if `>= prog.recoverySavesRequired`, recover & expire (removing `prevent_natural_ability_healing`).
-5. **`affliction_cure.ts` & `rest_recovery.ts`:**
-   - **`spell_resistant`:** Check `qualities.includes('spell_resistant') || def.cureRequirements.spellResistanceFromDc === true`. Roll `1d20 + casterLevel` vs `SR = prog.overrideDc ?? def.defaultDc`; on failure, block the magical cure.
-   - **`gripping:1..5` cure interaction:** In `tryDnD35ePurgeStatusEffect`, when `grippingDegree > 0` (or `def.cureRequirements.neutralizeCountsAsSaves > 0`), `neutralize_poison` increments `consecutiveSuccesses` by `1` (or `neutralizeCountsAsSaves`). If the new count reaches `recoverySavesRequired`, purge normally; otherwise keep the effect active with updated `consecutiveSuccesses` and return `{ allowed: false, mutatedProgressionState, reason: 'gripping_save_credited' }`.
-   - **`rest_recovery.ts`:** Inside `applyEightHourRestToActor`, before decrementing `entry.damage`, verify no active status effect carries `DND35E_STATUS_TAG.PreventNaturalAbilityHealing`.
-6. **`affliction_contagion.ts` (4 Contact Sites):**
-   - `triggerContagiousPoisonContactTransfer(state, actorAId, actorBId, contactKind, options)`:
-     - Checks `actorA → actorB` (and `actorB → actorA` when `bidirectional: true`).
-     - Finds active status effects on carrier with `progressionState.contagiousChargesRemaining > 0`.
-     - Decrements `contagiousChargesRemaining` to `0` on the carrier immediately.
-     - Strips `'contagious'` from `qualities` and calls `exposeActorToAffliction(state, recipientId, payloadId, { vectorOverride: 'contact', dcOverride: activeDc, qualitiesOverride: strippedQualities, sourceEntityId: carrierId })`.
-   - Wired into:
-     1. `strike_on_hit_effects.ts` (when `strike.isNaturalOrUnarmed === true`, bidirectional),
-     2. `maneuvers_conditions.ts` (on grapple touch/hold connection, bidirectional),
-     3. `spell_cast_resolver.ts` (on touch-range spell hitting `targetId !== casterId` without weapon delivery, bidirectional),
-     4. `dungeon_skill_verbs.ts` (`case 'heal'` when `patientId !== intent.entityId`, carrier = patient → recipient = healer).
+     readonly onFieldOccupantTick?: (
+       state: GameState,
+       params: {
+         readonly fieldEntityId: EntityId;
+         readonly fieldDef: FieldDefinition;
+         readonly fieldComponent: FieldComponent;
+         readonly occupantId: EntityId;
+         readonly interaction?: InteractionChain | undefined;
+       }
+     ) => GameState;
+     ```
+3. **`src/systems/apply.system.ts`**:
+   - Invoke `getActiveRuleset(nextState).onItemConsumed?.(nextState, { consumerId: intent.entityId, targetId: targetActorId, itemEntityId: consumableEntityId, verb: intent.verb })` right after `applyItemEffect` (before charge decrement & `removeEntity`), and symmetrically on the organic `eat` scavenging path before `removeEntity`.
+4. **`src/systems/field.system.ts`**:
+   - Inside `processFieldsTick` occupant loop (for living fighter occupants), invoke `getActiveRuleset(nextState).onFieldOccupantTick?.(nextState, { fieldEntityId: entityId, fieldDef: def, fieldComponent: fieldCmp, occupantId, interaction: fieldChain })` whenever `def.hazardPayloadId !== undefined` (and `def.hazardTrigger !== 'damage_exceeds_con'`).
 
 ---
 
-### Step 3 — `Craft (poisonmaking)`, `Brew Potion` Infusion, Workshop Bills & Workbench UI (Tasks 233.1 & 233.2)
-
-1. **`public/data/rulesets/dnd35e/skills/craft_poisonmaking.json` & `system_content_files.ts`:**
-   - Add `craft_poisonmaking.json` (`ability: "int"`, `trainedOnly: false`, `armorCheckPenalty: false`, `tags: ["skill:craft", "skill:poisonmaking"]`).
-   - Add `'craft_poisonmaking'` to `SKILL_IDS`.
-2. **`public/data/rulesets/dnd35e/feats/brew_potion.json` & `effect_system.types.ts`:**
-   - Add `'potion'` to `DnD35ItemCreationProfileSchema.kind`.
-   - Add `itemCreationProfile` to `brew_potion.json`.
-3. **`src/rulesets/dnd35e/afflictions/affliction_crafting.ts`:**
-   - `resolveDnD35eCorpseHarvestProfiles(state, victimId)`: extracts best venomous `naturalWeapons[].riders[].poisonId`, computes `rawValueGp = Math.max(1, Math.floor(poisonDef.marketPriceGp / 6))`, emits `'venom_gland'` `CorpseHarvestYieldOverride` pointing to `raw_venom_gland`.
-   - `findMatchingRawVenomGland(state, actorId, poisonId)`: locates an owned inventory item with `customMetadata.kind === 'raw_venom_reagent' && customMetadata.poisonId === poisonId`.
-   - `executeDnD35eCraftPoisonmakingWeek(state, params)`:
-     - Supports `useAlchemySubstitution?: boolean` (`-4` penalty on `craft_alchemy` check instead of `craft_poisonmaking`).
-     - On batch start, deducts raw material gold (`Math.floor(marketPriceGp / 6)` if consuming a matching `raw_venom_gland`, else `Math.floor(marketPriceGp / 3)`).
-     - Advances 7 days via `executeDowntimeActivity` (when `craftingTimeMode === 'simulated_downtime'`).
-     - Resolves skill check via `resolveActorSkillCheck` vs `craftDc = poisonDef.craftDc ?? poisonDef.defaultDc`.
-     - If `total >= craftDc`: `progressGp += total * craftDc`. When `progressGp >= marketPriceGp`, spawns `crafted_poison_vial` with `customName: poisonDef.name`, `customBaseValue: poisonDef.marketPriceGp`, `customCurrencyUnit: 'gp'`, `coatingOverride: { poisonId: poisonDef.id, dcOverride: poisonDef.defaultDc, qualities: poisonDef.qualities }` and clears the project.
-     - If `craftDc - total >= 5`: ruins half raw materials (`pendingReplacementCostGp = Math.ceil(batchRawCostGp / 2)`, zero progress added).
-     - If `craftDc - total <= 4`: zero progress, no materials ruined.
-   - `executeDnD35eBrewMagicPoison(state, params)` (also routed through `item_construction.ts`):
-     - Verifies actor has a feat whose `itemCreationProfile.kind === 'potion'` (`brew_potion`), meets `casterLevel >= minCasterLevel`, owns the base poison vial (`itemEntityId`), and has sufficient gold + XP (protecting against level-drop XP drain per DMG rules, reusing `item_construction.ts` XP guards).
-     - Deducts gold, XP, and crafting days (`executeDowntimeActivity`).
-     - Mutates/spawns the infused poison vial with merged `coatingOverride.qualities`, `customBaseValue: pricing.marketPriceGp`, `customName: '<Qualities> <Poison Name>'`, and `customMetadata` recording `brewPotionPricing` (`basePoisonCostGp`, `spellLevel`, `casterLevel`, `marketPriceGp`, `craftGoldCostGp`, `xpCost`, `craftingDays`).
-   - `onDnD35eWorkshopRecipeCompleted`: handles `poisonmaking` workshop bills cleanly, applying `Craft (poisonmaking)` check, consuming any supplied `raw_venom_gland` metadata for the `1/6` discount, and stamping the resulting `crafted_poison_vial` with full `coatingOverride` + `customBaseValue`.
-4. **`src/rendering/ui/cartridges/dnd35e/DnD35eWorkbenchModal.tsx`:**
-   - Add **Poisonmaking** and **Magic Poison (`Brew Potion`)** sections/tabs within the existing Workbench modal using live ECS projection (owned inventory glands, owned poison vials, live `Craft (poisonmaking)` & `Craft (alchemy) -4` skill modifiers, active multi-week progress, live `poisonCost × SL × CL` cost preview, and Workshop bill enqueue button when standing at a registered poisonmaking workshop).
-5. **`public/data/campaigns/default/{items.json,rules.json}`:**
-   - Add `raw_venom_gland` (template base item overridden per corpse), `crafted_poison_vial` (usable coated vial template overridden per crafted/infused poison), `corpseHarvestYields` entry for `'venom_gland'`, and a `craft_poisonmaking` recipe entry in `rules.json`.
-
----
-
-## 3. Authentic Live-Pipeline Test Strategy
-
-All tests assert on **structured ECS components, progression state, and typed return DTOs** (zero fuzzy string or regex assertions on prose logs!):
-
-1. **Corpse Venom Harvesting & Trade Pipeline (`tests/dnd35e/afflictions/poison_harvesting_crafting.test.ts`):**
-   - Spawn real `wyvern` via `applyCharacterCreationToPlayer` / live monster factory → `spawnCorpseForSlainEntity` → verify `corpse.harvestableTags` includes `'venom_gland'` and `corpse.harvestYieldOverrides['venom_gland'].customBaseValue === 500` (`3000 / 6`).
-   - Execute `harvestCorpseTag` → verify harvested item carries `customMetadata.poisonId === 'wyvern_poison'`, `customBaseValue === 500`.
-   - Execute `executeSellItem` at a merchant → verify payout derives from `500 gp` base value (not template `0 gp`).
-   - Execute `executeDnD35eCraftPoisonmakingWeek` with the harvested gland → verify raw material cost drops from `1/3` (`1000 gp`) to `1/6` (`500 gp`), weekly progress increments by `total × DC` gp, fail-by-`5+` triggers material ruin, `Craft (alchemy)` substitution applies exact `-4` penalty, and completion spawns a usable `crafted_poison_vial` with `coatingOverride.poisonId === 'wyvern_poison'` and `customBaseValue === 3000`.
-   - Queue and advance a real Tier 1 `workshop.system.ts` bill with `recipeContext: { poisonId: 'medium_spider_venom' }` → verify `onWorkshopRecipeCompleted` produces a properly stamped poison vial.
-2. **All 8 Dragon #322 Composable Qualities & `Brew Potion` Pipeline (`tests/dnd35e/afflictions/magic_poison_qualities.test.ts`):**
-   - Build a caster with `brew_potion` feat via `applyCharacterCreationToPlayer` + chronological `applyLevelUpToActor`, infuse a real poison vial via `executeDnD35eBrewMagicPoison` with composed qualities → verify `marketPriceGp === poisonCost × SL × CL`, gold/XP deduction, and `coatingOverride.qualities`.
-   - Dip a real weapon (`resolveDipWeaponCoating`) with the infused vial and strike a target (`executeCombatStrikeExchange`) → verify `qualities` propagate to `StatusProgressionState`.
-   - Verify each quality individually and in combination:
-     - `concentrated` produces exact `computeDiceExpressionMaximum` damage/duration;
-     - `potent` scales by `+50%`; `concentrated + potent` follows `max + floor(roll * 0.5)`;
-     - `gripping:3` blocks overnight ability healing in `applyEightHourRestToActor`, counts `neutralize_poison` as `1` save (leaving `consecutiveSuccesses === 1` without purging until 3rd save);
-     - `mounting` escalates DC by `+2` per fail up to `2 × baseDc`;
-     - `repeating` continues dealing daily secondary damage via `advanceActorStatusEffectsByTurns`;
-     - `destructive` converts ability damage to permanent `drain` when reaching `0`;
-     - `contagious` transfers once on (a) unarmed/natural hit, (b) grapple, (c) touch spell, and (d) `Heal` on another actor (and NOT on self-Heal), decrements `contagiousChargesRemaining` to `0`, and strips `'contagious'` from recipient;
-     - `spell_resistant` blocks magical cures unless `1d20 + CL >= baseDc`.
-3. **Skill Matrix & Full Verification:**
-   - Update `tests/dnd35e/character_builder/skills_matrix.test.ts` (`55 → 56` skills + verify `'craft_poisonmaking'` auto-expansion).
-   - Run full 8-stage `./verify.sh` (`tsc`, `format`, `lint`, `lint:arch`, `lint:deadcode`, `bun test`, `build`, `scripts/run-validator.ts`) and regenerate SSOT maps.
+### Step 2 — Tier 2 Protocol Keys, Ruleset Options & Affliction Schema Extensions
+1. **`src/rulesets/dnd35e/constants/protocol_keys.constants.ts`**:
+   - Add `DND35E_TAINT_METADATA_KEY` (`AfflictionId: 'taintedAfflictionId'`, `Vector: 'taintedVector'`, `DcOverride: 'taintedDcOverride'`, `Qualities: 'taintedQualities'`, `SourceEntityId: 'taintedSourceEntityId'`, `ReactiveAfflictionId: 'reactiveAfflictionId'`, `ReactiveDcOverride: 'reactiveDcOverride'`) and `DND35E_DIAGNOSIS_HEAL_DC = 20`.
+2. **`src/rulesets/dnd35e/types/system/base_system.types.ts`**:
+   - Add two opt-in campaign booleans to `DnD35RulesetOptionsSchema`:
+     ```ts
+     enableDiseaseContagion: z
+       .boolean()
+       .default(false)
+       .describe('Enable Contagious Disease Contact Transfer'),
+     enableAsymptomaticCarrierOnNat1: z
+       .boolean()
+       .default(false)
+       .describe('Natural 1 Initial Save Creates Asymptomatic Carrier')
+     ```
+3. **`src/rulesets/dnd35e/afflictions/affliction_schemas.ts`**:
+   - Extend `DnD35AfflictionAbilityDeltaSchema` with `minimumScore: z.number().int().nonnegative().optional()`.
+   - Extend `contagious` with:
+     ```ts
+     contagious: z.object({
+       enabled: z.boolean().default(false),
+       alwaysActive: z.boolean().default(false),
+       vectors: z.array(DnD35AfflictionVectorSchema).default([]),
+       minStageIndex: z.number().int().nonnegative().default(1),
+       maxStageIndex: z.number().int().nonnegative().optional(),
+       contagiousWhileAsymptomatic: z.boolean().default(true),
+       transferMode: z.enum(['unlimited', 'single_touch']).default('unlimited'),
+       dcOffset: z.number().int().default(0)
+     }).optional()
+     ```
+   - Extend `targetingAndBypass` with `addTargetCharismaToDamage: z.boolean().default(false)`.
+   - Extend `cureRequirements` with `dispellableCasterLevel: z.number().int().positive().optional()`.
+   - Extend `onZeroScoreOrDeath` with `destroyTargetOnZeroAbility: AbilityIdSchema.optional()`.
+   - Add optional `reactiveSpellTrigger`:
+     ```ts
+     reactiveSpellTrigger: z.object({
+       schoolsAny: z.array(z.string()).default([]),
+       descriptorsAny: z.array(z.string()).default([]),
+       triggerOnPsionics: z.boolean().default(true)
+     }).optional()
+     ```
+4. **`src/types/components/actor_components.types.ts`**:
+   - Add optional `reactiveAfflictionId?: string | undefined` and `reactiveAfflictionDc?: number | undefined` on `ActiveStatusEffect` (pure JSON-serializable, used by *Psychic Poison* wards and any moddable reactive affliction ward).
 
 ---
 
-## 4. Task-Specific Planning Considerations *(Self-Extending)*
+### Step 3 — Ability-Healing Locks & Antimagic Immunity/Save Bypass
+1. **`src/rulesets/dnd35e/cartridge/dnd35e_dag_adapter.ts`**:
+   - Distinguish magical vs. mundane item immunities in equipped item collection; when `contextOverride?.inAntimagicField === true`, exclude magical item immunities, `incarnumContrib.immunities`, and `statusSpellImmunities` from `mergedImmunities`.
+2. **`src/rulesets/dnd35e/afflictions/affliction_immunity.ts`**:
+   - When `affliction.targetingAndBypass.antimagic === true`, bypass magical suspension wards (`Delay Poison` / `Delay Disease` spell wards) so `suspendedByWard` is `false`.
+3. **`src/rulesets/dnd35e/afflictions/affliction_payload.ts`**:
+   - Extend `resolveContextualAfflictionSaveBonus` with optional `inAntimagicField?: boolean`: forward `inAntimagicField` to `evaluateDnD35eEntityDAG` and `resolveTypedModifiers`, suppressing magical save bonuses (*Cloak of Resistance*, *Bless*, *Resistance*) while keeping base saves, Con, Dwarven racial `+2`, and alchemical *Antitoxin* `+5`.
+   - In `applyAfflictionStagePayload`:
+     - Support `addTargetCharismaToDamage` (BoED p. 34–35 victim Cha bonus) alongside `addSourceCharismaToDamage`, and refine `extraEvilTierBonusDamage` (`+1` evil undead/elemental, `+2` evil outsider/evil cleric).
+     - Pass `minimumScore: term.minimumScore` into `DnD35AbilityLossDelta`.
+     - Check `affliction.onZeroScoreOrDeath?.destroyTargetOnZeroAbility`: if that ability's effective score reaches `0`, destroy the target (set HP `0`, attach `ComponentType.Death`, sync vitality, log destruction).
+4. **`src/rulesets/dnd35e/afflictions/affliction_cure.ts`**:
+   - Extract `isNaturalAbilityHealingBlocked(state, actorId)` checking `initialEffects.preventNaturalAbilityHealing`, `periodicEffects.payload.preventNaturalAbilityHealing`, `grantedTags`, `grippingDegree`, and `DND35E_RULE_KEY.PreventNaturalAbilityHealing`.
+   - Extend `checkMagicalAbilityHealingAllowed` to also check `initialEffects.preventMagicalAbilityHealing`, `affDef.targetingAndBypass.antimagic`, and `DND35E_RULE_KEY.PreventMagicalAbilityHealing` from live DAG `ruleOverrides`.
+   - Extract `diagnoseActorAfflictions({ state, targetId, observerLabel })` setting `diagnosed: true` on hidden incubating diseases & asymptomatic carriers and returning a structured diagnostic list (`payloadId`, `name`, `stage`, `asymptomaticCarrier`).
+   - Upgrade `applyMedicalTreatmentCheckToActor` to diagnose hidden/asymptomatic diseases whenever `healRollTotal >= DND35E_DIAGNOSIS_HEAL_DC` (`20`) OR `healRollTotal >= dc`, while granting `+4 competence` when `healRollTotal >= dc`.
+5. **Close Ability-Healing Enforcement Gaps:**
+   - `src/rulesets/dnd35e/magic/rest_recovery.ts`: replace inline block at lines 198–220 with `isNaturalAbilityHealingBlocked(nextState, actorId)`.
+   - `src/rulesets/dnd35e/magic/spell_cast_effects.ts`: enforce `checkMagicalAbilityHealingAllowed` inside `clears_negative_levels_and_ability_drain` (line 857 — *Restoration* & *Greater Restoration*) so blocked targets do not restore ability damage/drain (while still permitting negative-level clearing if separate, or gating ability damage/drain restoration strictly on `abHealCheck.allowed`).
+   - `src/rulesets/dnd35e/combat/pool_ability_resolver.ts`: enforce `checkMagicalAbilityHealingAllowed` before `abilityDamageHealPerStep` (line 1717).
+6. **`src/rulesets/dnd35e/afflictions/affliction_exposure.ts` & `affliction_progression.ts`**:
+   - Pass `inAntimagicField: def.targetingAndBypass.antimagic` into `evaluateDnD35eEntityDAG` and `resolveContextualAfflictionSaveBonus` for both initial and periodic saves.
+   - Grant `'prevent_natural_ability_healing'` and `'prevent_magical_ability_healing'` tags from BOTH `def.initialEffects` and `def.periodicEffects.payload` (plus `'prevent_magical_ability_healing'` whenever `def.targetingAndBypass.antimagic === true`).
+   - Implement `asymptomaticCarrier` creation in `exposeActorToAffliction`: when `rulesetOpts.enableAsymptomaticCarrierOnNat1 === true`, `def.kind === 'disease'`, `def.contagious?.enabled === true`, and `saveRes.naturalRoll === 1`, set `asymptomaticCarrier: true`, `suppressPeriodicDamage: true`, `isHiddenUntilOnset: true`, `diagnosed: false` (and in `affliction_progression.ts`, keep asymptomatic carriers asymptomatic with no symptom damage and no passive self-cure until cured).
+   - Update `src/rulesets/dnd35e/cartridge/dnd35e_active_effects.ts`: when `prog.asymptomaticCarrier === true` and `prog.diagnosed === true`, project `stageLabel = 'Asymptomatic Carrier'`.
 
-1. **Exact Optional Property Types (`exactOptionalPropertyTypes: true`):** Every new optional field on `CorpseHarvestYieldOverride`, `ItemComponent`, `StatusProgressionState`, and `WorkshopBill` must be conditionally spread (`...(val !== undefined ? { key: val } : {})`) rather than assigned `undefined`.
-2. **Multi-Stage `gripping` + `mounting` Escalation Without Re-Dealing Damage:** When a victim has `gripping:3` + `mounting` (without `repeating`), failing a daily gripping save must NOT deal secondary damage (`suppressPeriodicDamage: true`), yet MUST still increment `dcEscalationOffset` (`+2`, capped at `baseDc`) and reset `consecutiveSuccesses = 0`.
-3. **`destructive` Partial-vs-Full Threshold Edge Case:** When an actor has `3` effective Con and takes `4` Con damage from a `destructive` poison, effective Con reaches `0` — converting that stage's ability damage into permanent Con drain (`drain += 4`, triggering `evaluateAbilityCollapseState` → death at `0` Con). When effective Con is `12` and they take `4` Con damage (`12 - 4 = 8 > 0`), it remains normal ability damage (not drain).
-4. **Ruin-on-Fail-by-5+ State Recovery in Multi-Week Projects:** If a crafter fails a weekly `Craft (poisonmaking)` check by `5+` mid-project, existing accumulated `progressGp` is preserved (RAW Complete Adventurer p. 97 / PHB p. 70), while `pendingReplacementGoldGp = Math.ceil(batchRawCostGp / 2)` must be paid before the next week's check can run — preventing an accidental soft-lock or silent free retry.
-5. **No Uncached Zod `.parse()` in Hot Loops:** `DND35E_POISON_QUALITY_SPECS` lookup (`Object.prototype.hasOwnProperty.call` / `in` check) is O(1) plain object lookup; Zod validation of `qualities` runs strictly at load time in `CachedSystemContentEntry` and in `dnd35e_validator.ts`.
+---
+
+### Step 4 — Unified Contagion, Environmental Vectors, Tainted Food/Water & Psychic Poison SPOC
+1. **`src/rulesets/dnd35e/afflictions/affliction_contagion.ts`**:
+   - Evolve into unified SPOC `triggerContagiousAfflictionContactTransfer` (keeping `triggerContagiousPoisonContactTransfer` and `applyGrappleContagiousContactTransfer` as exported wrappers):
+     - Path A: Existing Dragon #322 1-touch poisons (`(prog.contagiousChargesRemaining ?? 0) > 0`) — decrements charges to `0`, strips `'contagious'`.
+     - Path B: Declarative contagious diseases (`def.contagious?.enabled === true` AND (`def.contagious.alwaysActive === true` OR `rulesetOpts.enableDiseaseContagion === true`)):
+       - Verify vector match (`contact` or `contactKind`-compatible vector).
+       - Verify stage gate: if `prog.asymptomaticCarrier === true`, check `def.contagious.contagiousWhileAsymptomatic !== false`; otherwise require `prog.stageIndex >= def.contagious.minStageIndex` and (`def.contagious.maxStageIndex === undefined || prog.stageIndex <= def.contagious.maxStageIndex`) and `prog.stage !== 'incubating'` (unless `minStageIndex === 0`).
+       - Expose recipient via `exposeActorToAffliction` (`vectorOverride: 'contact'`, optional `dcOffset`).
+2. **Create `src/rulesets/dnd35e/afflictions/affliction_vectors.ts`**:
+   - `contaminateConsumableItem(state, itemEntityId, params: { afflictionId, vector?, dcOverride?, qualities?, sourceEntityId? })`: stamps `DND35E_TAINT_METADATA_KEY` onto `ItemComponent.customMetadata` (supports single food/water items and containers holding items via `contaminateContainerContents`).
+   - `purifyConsumableItems(state, itemEntityIds)`: strips all `DND35E_TAINT_METADATA_KEY` entries and returns `{ state, purifiedCount, purifiedItemIds }`.
+   - `onDnD35eItemConsumed(state, params)`: checks `ItemComponent.customMetadata[DND35E_TAINT_METADATA_KEY.AfflictionId]` (and item definition's default `ingestedAfflictionId` if authored via `customMetadata` or tags) and exposes `params.targetId` via `exposeActorToAffliction({ vectorOverride: 'ingested', ... })`.
+   - `onDnD35eFieldOccupantTick(state, params)`: evaluates `fieldDef.hazardPayloadId`, respects `fieldDef.hazardIntervalTurns` (`(state.globalTurn % interval) === 0`), and exposes `params.occupantId` via `exposeActorToAffliction`.
+   - `checkDnD35eUnsanitaryInjuryExposure(state, victimId, hpDamage)`: when `hpDamage > 0`, reads victim's effective Constitution (`dag.dagResult.abilityBreakdowns?.con?.effectiveScore ?? con.base`); if `hpDamage > effectiveCon`, inspects victim's current tile (`tileDef.environmentalHazard`), active fields at victim's position (`fieldDef.hazardTrigger === 'damage_exceeds_con'`), and current area (`areaDef.environmentalHazard`), and triggers `exposeActorToAffliction` for each matching `damage_exceeds_con` hazard!
+   - `triggerReactiveSpellAfflictions(state, params: { casterId, targetIds, spell, casterPos, targetPos })`: inspects target actors' `ActiveStatusEffect.reactiveAfflictionId` and active fields at `casterPos`/`targetPos` whose `hazardPayloadId` resolves to an affliction with `reactiveSpellTrigger`; if `spell.school` matches `schoolsAny` or `spell.descriptors`/`spell.tags` match `descriptorsAny`, exposes `casterId` via `exposeActorToAffliction({ targetId: casterId, vectorOverride: 'spell', ... })`!
+   - `executeDetectDiseaseScan(state, casterId, rangeFt)`: scans all creatures within `rangeFt` via `diagnoseActorAfflictions` AND scans all ground/inventory food & water items within `rangeFt` for `DND35E_TAINT_METADATA_KEY.AfflictionId`, logging clear diagnostic messages and marking hidden/asymptomatic diseases `diagnosed: true`.
+3. **Wire Tier 2 Call Sites:**
+   - `src/rulesets/dnd35e/dnd35e_ruleset.ts`: wire `onItemConsumed: onDnD35eItemConsumed` and `onFieldOccupantTick: onDnD35eFieldOccupantTick`.
+   - `src/rulesets/dnd35e/cartridge/dnd35e_damage_processor.ts`: invoke `checkDnD35eUnsanitaryInjuryExposure(nextState, entityId, hpDamage)` when `hpDamage > 0` and actor is still alive (`newHp > -10` / not dead).
+   - `src/rulesets/dnd35e/magic/spell_cast_resolver.ts`: invoke `triggerReactiveSpellAfflictions` when resolving targeted/area spells (before spell effects land, respecting `!isReflected`), and support `dispel_magic` dispelling active magic-infused poisons that declare `cureRequirements.dispellableCasterLevel`.
+   - `src/rulesets/dnd35e/skills/dungeon_skill_verbs.ts`: allow `dip` / `apply` of an ingested poison vial onto a food/water item (`tags` includes `'food'`, `'water'`, `'beverage'`, `'ration'`, or `consumable`) to taint it via `contaminateConsumableItem` (consuming 1 poison charge).
+
+---
+
+### Step 5 — Declarative Spell Effect Units (`Detect Disease`, `Purify Food and Drink`, `Psychic Poison`)
+1. **`src/rulesets/dnd35e/types/system/spell_system.types.ts` & `effect_system.types.ts` & `spell_cast_units.ts` & `spell_cast_effects.ts`**:
+   - Add 3 lean discriminated union variants:
+     - `type: 'diagnose_afflictions'` (`rangeFt: number`, `detectTaintedConsumables: boolean`) → calls `executeDetectDiseaseScan`.
+     - `type: 'purify_consumables'` (`rangeFt: number`) → cleanses all contaminated food/water items carried by targets or on tiles within `rangeFt` via `purifyConsumableItems`.
+     - `type: 'apply_reactive_affliction_ward'` (`afflictionId: string`, `durationTurnsPerLevel?: number`, `dcOverride?: number`) → applies a timed `ActiveStatusEffect` with `reactiveAfflictionId` onto the target (or spawns a timed ward field on the target tile).
+
+---
+
+### Step 6 — Tier 3 Official Splatbook Content Packs & Default Campaign Showcase
+Create and register all 23 official JSON files (100% schema-validated, `sourceOrigin: "non_srd"` where splatbook, `"srd"` for *Purify Food and Drink*):
+
+1. **BoED Ravages (`public/data/rulesets/dnd35e/poisons/`, 3 new + existing `golden_ice_ravage`):**
+   - `jade_water_ravage.json` (Injury DC 14, 1d4 Wis / 1d4 Int + 1d4 Wis, 350 gp, `addTargetCharismaToDamage: true`, `extraEvilTierBonusDamage: 1`, `requiredTargetTagsAny: ['alignment:evil']`, `bypassImmunityTags: ['poison', 'undead']`)
+   - `purified_couatl_venom_ravage.json` (Injury DC 16, 2d4 Str / 4d4 Str, 3,000 gp)
+   - `unicorn_blood_ravage.json` (Injury DC 17, 1d3 Str / 1d4 Str, 500 gp)
+2. **BoED Afflictions (`public/data/rulesets/dnd35e/diseases/`, all 6 official Table 3-3 entries):**
+   - `eternal_torpor_affliction.json` (Contact DC 14, immediate onset, 1d6 Dex)
+   - `raging_desire_affliction.json` (Inhaled DC 15, immediate onset, 1d3 Con)
+   - `haunting_conscience_affliction.json` (Inhaled DC 16, immediate onset, 1d4 Wis)
+   - `consuming_passion_affliction.json` (Contact DC 17, immediate onset, 1d4 Int)
+   - `depraved_decadence_affliction.json` (Ingested DC 18, immediate onset, 1d4 Str)
+   - `pride_in_vain_affliction.json` (Ingested DC 20, immediate onset, 1d6 Cha)
+3. **Libris Mortis Positoxins (`public/data/rulesets/dnd35e/poisons/`, all 7 official Table 4-1 entries):**
+   - `gravedust_positoxin.json` (Contact DC 10, 1 Dex drain / 1d4 Dex drain, 100 gp, Craft DC 20, `minimumScore: 1`)
+   - `bloodwine_positoxin.json` (Injury/Ingested DC 11, 1d4 Cha dmg / 2d4 Cha dmg, 250 gp, Craft DC 22, `minimumScore: 1`)
+   - `boneshard_paste_positoxin.json` (Contact DC 13, 1 Str drain / 1d4 Str drain, 750 gp, Craft DC 26, `minimumScore: 1`)
+   - `celestial_essence_positoxin.json` (Injury DC 14, 1d6 Wis dmg / 2d6 Wis dmg, 400 gp, Craft DC 28, `minimumScore: 1`)
+   - `sunlight_oil_positoxin.json` (Contact DC 16, 1d3 Str drain / 1d3 Dex drain + 1d3 Str drain, 1,300 gp, Craft DC 32, `minimumScore: 1`)
+   - `lichbane_positoxin.json` (Injury DC 17, 1 Int/Wis/Cha drain / 1d4 Int/Wis/Cha dmg, 650 gp, Craft DC 34, `minimumScore: 1`)
+   - `liquid_mortality_positoxin.json` (Injury DC 20, 1d4 Str drain / 2d4 Str drain, 1,250 gp, Craft DC 40, **no `minimumScore`**, `onZeroScoreOrDeath: { destroyTargetOnZeroAbility: 'str' }`)
+4. **Drow of the Underdark Magic-Infused & Antimagic Poisons (`public/data/rulesets/dnd35e/poisons/`, 4 official Table 4-4 entries):**
+   - `creeping_nullscourge.json` (Injury DC 25, Craft DC 28, 1,000 gp, `targetingAndBypass.antimagic: true`, `preventMagicalAbilityHealing: true`, `preventNaturalAbilityHealing: true`, `dispellableCasterLevel: 12`)
+   - `the_calling_poison.json` (Ingested DC 20, 2d6 Con / 2d6 Con, 2,000 gp, `magicClass: 'su'`, `bypassImmunityTags: ['poison:nonmagical']`, `dispellableCasterLevel: 10`)
+   - `slowswarming_poison.json` (Ingested DC 25, 1d2 Con + 1d6 Cha / 1d2 Con, 1,200 gp, `magicClass: 'su'`, `bypassImmunityTags: ['poison:nonmagical']`, `dispellableCasterLevel: 12`)
+   - `swarming_spiderbite_poison.json` (Ingested DC 22, 1d6 Con / 2d6 Con, 1,800 gp, `magicClass: 'su'`, `bypassImmunityTags: ['poison:nonmagical']`, `dispellableCasterLevel: 11`)
+5. **Book of Vile Darkness Psychic Poisons (`public/data/rulesets/dnd35e/poisons/` + `spells/`):**
+   - `psychic_poison_darin_tasith.json` (Will DC 18, 1d6 Int / 1d6 Int, `reactiveSpellTrigger: { schoolsAny: ['divination'], descriptorsAny: ['mind_affecting'], triggerOnPsionics: true }`)
+   - `psychic_poison_karadrach.json` (Will DC 18, 1d6 Wis / 2d6 Wis)
+   - `psychic_poison_estadrach.json` (Will DC 20, 1d8 Wis / 2d8 Wis)
+   - `psychic_poison_stradda.json` (Will DC 18, 1d6 Cha / 1d6 Cha)
+   - `spells/psychic_poison.json` (4th-level Cleric/Sorcerer/Wizard Abjuration [Evil], `apply_reactive_affliction_ward`)
+6. **Stage-Gated Contagious Diseases (`public/data/rulesets/dnd35e/diseases/`):**
+   - `darkrot.json` (Contact/Injury DC 15, 1d3 days, 1d4 Con + 1d2 Str, `contagious: { enabled: true, alwaysActive: true, vectors: ['contact'], minStageIndex: 1 }`)
+   - `dancing_death.json` (Contact/Inhaled DC 16, 1d3 days, 1d4 Dex + 1d2 Con, `contagious: { enabled: true, alwaysActive: true, vectors: ['contact'], minStageIndex: 1, maxStageIndex: 2 }`)
+7. **Diagnostic & Purification Spells (`public/data/rulesets/dnd35e/spells/`):**
+   - `detect_disease.json` (0-level Cleric/Druid/Paladin Divination, 60 ft cone, `diagnose_afflictions`)
+   - `purify_food_and_drink.json` (0-level Cleric/Druid Transmutation, `purify_consumables`)
+8. **Register all new IDs** in `system_content_files.ts`, `system_content_spell_ids_c_to_h.ts`, `system_content_spell_ids_i_to_z.ts`.
+9. **Default Campaign Showcase (`public/data/campaigns/default/`):**
+   - Add `sewer_filth` (`hazardPayloadId: 'filth_fever'`, `hazardTrigger: 'damage_exceeds_con'`) and `biting_insect_cloud` (`hazardPayloadId: 'red_ache'`, `hazardVector: 'swarm'`, `hazardIntervalTurns: 1`) to `fields.json`.
+   - Add `waterskin` (clean beverage consumable) to `items.json` and register `env:unsanitary`, `beverage`, `swarm` tags in `tag_registry.json`.
+
+---
+
+### Step 7 — Authentic Live-Pipeline Test Suite (Zero Fuzzy Regex/String Matching)
+Add two focused live-pipeline test files under `tests/dnd35e/afflictions/`:
+1. **`tests/dnd35e/afflictions/contagion_environmental_vectors.test.ts`**:
+   - **Opt-In Contagion & Stage Gating:** Live hydrated Monk/Fighter/Cleric actors: verify standard SRD *Filth Fever* does NOT spread when `enableDiseaseContagion: false`, spreads when `enableDiseaseContagion: true`; verify *Darkrot* spreads across active stages (`alwaysActive: true`); verify *The Dancing Death* spreads at Stage 1–2 and STOPS spreading once it reaches Stage 3 (`maxStageIndex: 2`).
+   - **Asymptomatic Carrier on Nat 1:** Enable `enableAsymptomaticCarrierOnNat1: true`, force nat `1` initial save → verify `asymptomaticCarrier: true`, `isHiddenUntilOnset: true`, `diagnosed: false`, zero periodic ability damage after multi-day `O(stages)` time advance, yet still infects a contact recipient; verify `Heal DC 20` and `Detect Disease` reveal and mark `diagnosed: true` (`stageLabel === 'Asymptomatic Carrier'`).
+   - **Tainted Food/Water & Purify Food and Drink:** Contaminate a `waterskin` / `food_ration` via `dip`/`contaminateConsumableItem` with `blinding_sickness` (or `arsenic`); verify `Detect Disease` detects the tainted item; verify `processApplyIntent({ verb: 'drink' })` exposes consumer via `ingested` vector BEFORE entity removal; verify casting `purify_food_and_drink` strips all taint so drinking afterward causes zero exposure.
+   - **Environmental Sewer (`damage > Con`) & Insect Cloud Fields:** Spawn `sewer_filth` field; deal damage `<= Con` (no exposure) vs. damage `> Con` via live `processDnD35eDamage` (triggers `filth_fever` exposure); spawn `biting_insect_cloud` field and run `processFieldsTick` (triggers `red_ache` swarm exposure); JSON save/load round-trip preserves asymptomatic carriers and tainted item metadata.
+2. **`tests/dnd35e/afflictions/exotic_splatbook_toxins.test.ts`**:
+   - **BoED Ravages & Afflictions:** Verify `jade_water_ravage` and `eternal_torpor_affliction` leave Good/Neutral actors completely unaffected, harm Evil actors with target Cha bonus + Evil Outsider `+2` tier bonus, and bypass poison immunity.
+   - **Libris Mortis Positoxins:** Verify `gravedust_positoxin` / `boneshard_paste_positoxin` leave living humanoids unaffected, bypass Undead `CON: null` & poison immunity, drain Undead stats down to `minimumScore: 1` (never 0), whereas `liquid_mortality_positoxin` drains Undead STR all the way to `0` and destroys the Undead (`ComponentType.Death`).
+   - **Antimagic & Magic-Infused Poisons + Ability-Healing Locks:** Equip *Periapt of Proof against Poison* + *Cloak of Resistance +5* + cast *Delay Poison* on a Fighter; verify `creeping_nullscourge` (`antimagic: true`) bypasses the Periapt, Delay Poison, and Cloak of Resistance bonus (while still honoring nonmagical Dwarven `+2` / *Antitoxin* `+5` and innate Undead/Construct immunity); verify `prevent_natural_ability_healing` blocks 8-hour rest ability recovery AND `prevent_magical_ability_healing` blocks *Lesser Restoration*, *Restoration*, and restoration pool abilities until cured! Also verify `the_calling_poison` (`bypassImmunityTags: ['poison:nonmagical']`) bypasses mundane poison immunity.
+   - **Book of Vile Darkness Psychic Poisons:** Cast `psychic_poison` ward onto a defender; have an enemy Wizard cast a non-mind-affecting/non-divination spell (*Magic Missile*) → no trigger; then cast *Detect Thoughts* (divination) or a `mind_affecting` spell targeting the warded defender → triggers `psychic_poison_darin_tasith` Will save against the **caster**, inflicting Intelligence damage on failure!
+
+---
+
+### Step 8 — Phase 4 Verification, SSOT Sync & Audit
+1. Update `docs/ssot/ssot_dnd35e.json` with `affliction_vectors.ts` and `docs/MILESTONES.md` (mark Milestone 234 complete).
+2. Run `bun scripts/map-codebase.ts` and `bun scripts/recompute-primitive-fingerprints.ts` on both `primitives-console.jsonl` and `primitives-cartridge.jsonl`.
+3. Run all 8 stages of `bash ./verify.sh` (`tsc`, `format`, `lint`, `lint:arch`, `lint:deadcode`, `bun test`, `build`, `scripts/run-validator.ts`) and co-execute `compile_applet` + `lint_applet` until 0 errors.
+
+---
+
+*Awaiting explicit user approval before modifying any codebase files.*

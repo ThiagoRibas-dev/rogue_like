@@ -75,6 +75,8 @@ export const SPELL_IDS_I_TO_Z = [
   'protection_from_law',
   'protection_from_spells',
   'protective_interposition',
+  'psychic_poison',
+  'purify_food_and_drink',
   'raise_dead',
   'ray_of_enfeeblement',
   'ray_of_frost',

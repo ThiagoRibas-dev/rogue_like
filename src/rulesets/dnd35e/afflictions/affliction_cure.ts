@@ -1,4 +1,4 @@
-import { getComponent } from '../../../core/ecs/ecs_core.ts';
+import { addComponent, getComponent } from '../../../core/ecs/ecs_core.ts';
 import { resolveEntityDisplayName } from '../../../core/ecs/ecs_display.ts';
 import { addMessage, MessageLogCategory } from '../../../systems/message.system.ts';
 import {
@@ -14,10 +14,19 @@ import {
 } from '../../../types/components.types.ts';
 import type { EntityId, GameState } from '../../../types/game-state.types.ts';
 import type { StatusPurgeAttemptContext, StatusPurgeAttemptResult } from '../../../types/ruleset.types.ts';
+import { evaluateDnD35eEntityDAG } from '../cartridge/dnd35e_dag_adapter.ts';
 import { evaluateDiceExpression } from '../math/dice.ts';
 import { getDnD35EntityData, setDnD35EntityData } from '../srd_registry.ts';
-import { DND35E_POISON_QUALITY } from '../constants/protocol_keys.constants.ts';
+import {
+  DND35E_DIAGNOSIS_HEAL_DC,
+  DND35E_POISON_QUALITY,
+  DND35E_RULE_KEY
+} from '../constants/protocol_keys.constants.ts';
 import { getDnD35SystemContent } from '../types/dnd35e_system.types.ts';
+import {
+  resolveAfflictionBehaviorProfile,
+  resolveAfflictionPresetByKind
+} from './affliction_profile.ts';
 import {
   getGrippingDegreeFromQualities,
   hasPoisonQuality,
@@ -240,15 +249,64 @@ export function cureOrTreatDnD35eAfflictions(params: {
 }
 
 /**
+ * Checks whether any active non-suspended affliction, gripping poison, or `prevent_natural_ability_healing`
+ * rule override blocks natural ability-damage healing during rest for `actorId`.
+ */
+export function isNaturalAbilityHealingBlocked(state: GameState, actorId: EntityId): boolean {
+  const statusComp = getComponent(state, actorId, ComponentType.StatusEffects) as StatusEffectsComponent | undefined;
+  if (statusComp && statusComp.activeEffects.length > 0) {
+    const sysContent = getDnD35SystemContent(state.campaign);
+    const suspendedSets = collectSuspendedStatusSets(statusComp.activeEffects);
+    const blockedByAffliction = statusComp.activeEffects.some((eff) => {
+      if (eff.progressionState?.stage === 'recovered') return false;
+      const statusDef = state.campaign.status[eff.baseStatusId ?? eff.effectId];
+      if (isStatusEffectSuspended(eff, statusDef, suspendedSets)) return false;
+      if (eff.grantedTags?.includes('prevent_natural_ability_healing')) return true;
+      if ((eff.progressionState?.grippingDegree ?? 0) > 0) return true;
+      const payloadId = eff.progressionState?.payloadId;
+      if (!payloadId) return false;
+      const affDef = sysContent?.diseases?.[payloadId] ?? sysContent?.poisons?.[payloadId];
+      return (
+        affDef?.initialEffects?.preventNaturalAbilityHealing === true ||
+        affDef?.periodicEffects.payload.preventNaturalAbilityHealing === true
+      );
+    });
+    if (blockedByAffliction) return true;
+  }
+  const dag = evaluateDnD35eEntityDAG(state, actorId);
+  return (
+    dag?.ruleOverrides?.some((r) => r.ruleKey === DND35E_RULE_KEY.PreventNaturalAbilityHealing && r.value === true) ??
+    false
+  );
+}
+
+/**
  * Evaluates whether active non-suspended afflictions on `targetId` block magical ability-damage
- * restoration (e.g. `preventMagicalAbilityHealing` on *Mummy Rot* prior to *Remove Curse*),
- * honoring `healingCasterLevelCheckDc` when present.
+ * restoration (e.g. `preventMagicalAbilityHealing` on *Mummy Rot* prior to *Remove Curse*, or
+ * `antimagic` poisons such as *Creeping Nullscourge*), honoring `healingCasterLevelCheckDc` and
+ * live DAG `DND35E_RULE_KEY.PreventMagicalAbilityHealing` overrides.
  */
 export function checkMagicalAbilityHealingAllowed(params: {
   readonly state: GameState;
   readonly targetId: EntityId;
   readonly casterLevel?: number | undefined;
 }): { readonly state: GameState; readonly allowed: boolean } {
+  const dag = evaluateDnD35eEntityDAG(params.state, params.targetId);
+  const blockedByRule =
+    dag?.ruleOverrides?.some((r) => r.ruleKey === DND35E_RULE_KEY.PreventMagicalAbilityHealing && r.value === true) ??
+    false;
+  if (blockedByRule) {
+    const targetName = resolveEntityDisplayName(params.state, params.targetId, 'Creature');
+    return {
+      state: addMessage(
+        params.state,
+        `An active effect prevents magical ability restoration on ${targetName}!`,
+        MessageLogCategory.System
+      ),
+      allowed: false
+    };
+  }
+
   const statuses = getComponent(params.state, params.targetId, ComponentType.StatusEffects) as
     StatusEffectsComponent | undefined;
   if (!statuses || statuses.activeEffects.length === 0) {
@@ -266,7 +324,9 @@ export function checkMagicalAbilityHealingAllowed(params: {
     const affDef = sysContent?.diseases?.[prog.payloadId] ?? sysContent?.poisons?.[prog.payloadId];
     const blocksMagicAbilityHeal =
       eff.grantedTags?.includes('prevent_magical_ability_healing') === true ||
-      affDef?.periodicEffects.payload.preventMagicalAbilityHealing === true;
+      affDef?.initialEffects?.preventMagicalAbilityHealing === true ||
+      affDef?.periodicEffects.payload.preventMagicalAbilityHealing === true ||
+      affDef?.targetingAndBypass.antimagic === true;
     if (!blocksMagicAbilityHeal) continue;
 
     // Once a curse-locked disease (e.g. Mummy Rot) has had its lock lifted, magical healing is no longer gated.
@@ -305,10 +365,85 @@ export function checkMagicalAbilityHealingAllowed(params: {
   return { state: params.state, allowed: true };
 }
 
+/** Structured diagnostic record for an affliction detected via `Heal DC 20` or *Detect Disease*. */
+export interface DiagnosedAfflictionEntry {
+  readonly payloadId: string;
+  readonly name: string;
+  readonly stage: string;
+  readonly asymptomaticCarrier: boolean;
+}
+
+/**
+ * Reveals hidden incubating diseases and asymptomatic carriers on `targetId`, marking them
+ * `diagnosed: true` and returning a structured diagnostic summary.
+ */
+export function diagnoseActorAfflictions(params: {
+  readonly state: GameState;
+  readonly targetId: EntityId;
+  readonly observerLabel?: string | undefined;
+}): {
+  readonly state: GameState;
+  readonly findings: ReadonlyArray<DiagnosedAfflictionEntry>;
+} {
+  const statusComp = getComponent(params.state, params.targetId, ComponentType.StatusEffects) as
+    StatusEffectsComponent | undefined;
+  if (!statusComp || statusComp.activeEffects.length === 0) {
+    return { state: params.state, findings: [] };
+  }
+  const sysContent = getDnD35SystemContent(params.state.campaign);
+  const findings: DiagnosedAfflictionEntry[] = [];
+  let changed = false;
+
+  const updatedEffects = statusComp.activeEffects.map((eff) => {
+    const prog = eff.progressionState;
+    if (!prog || prog.stage === 'recovered') return eff;
+    const def = sysContent?.diseases?.[prog.payloadId] ?? sysContent?.poisons?.[prog.payloadId];
+    const profile = def ? resolveAfflictionBehaviorProfile(def) : resolveAfflictionPresetByKind(prog.kind);
+    if (!profile?.diagnosableByHeal) return eff;
+    const name = eff.displayName ?? def?.name ?? prog.payloadId;
+    findings.push({
+      payloadId: prog.payloadId,
+      name,
+      stage: prog.asymptomaticCarrier === true ? 'asymptomatic_carrier' : prog.stage,
+      asymptomaticCarrier: prog.asymptomaticCarrier === true
+    });
+    if (prog.diagnosed !== true) {
+      changed = true;
+      return {
+        ...eff,
+        progressionState: {
+          ...prog,
+          diagnosed: true
+        }
+      };
+    }
+    return eff;
+  });
+
+  let runningState = changed
+    ? addComponent(params.state, params.targetId, { ...statusComp, activeEffects: updatedEffects })
+    : params.state;
+
+  if (findings.length > 0 && params.observerLabel) {
+    const targetName = resolveEntityDisplayName(runningState, params.targetId, 'the target');
+    const summary = findings
+      .map((f) => (f.asymptomaticCarrier ? `${f.name} (Asymptomatic Carrier)` : `${f.name} (${f.stage})`))
+      .join(', ');
+    runningState = addMessage(
+      runningState,
+      `${params.observerLabel} diagnoses ${targetName}: ${summary}.`,
+      MessageLogCategory.System
+    );
+  }
+
+  return { state: runningState, findings };
+}
+
 /**
  * Resolves RAW D&D 3.5e `Heal` skill checks for `Treat Poison` and `Treat Disease`
  * (`Heal` check >= affliction DC -> grants `+4 competence` bonus on the victim's next saving throw
- * against that poison/disease and diagnoses hidden incubating diseases).
+ * against that poison/disease; `Heal` check >= 20 also diagnoses hidden incubating diseases and
+ * asymptomatic carriers).
  */
 export function applyMedicalTreatmentCheckToActor(params: {
   readonly state: GameState;
@@ -326,6 +461,16 @@ export function applyMedicalTreatmentCheckToActor(params: {
   const activeList = statuses?.activeEffects ?? [];
   const treatedNames: string[] = [];
 
+  if (params.healRollTotal >= DND35E_DIAGNOSIS_HEAL_DC) {
+    const healerName = resolveEntityDisplayName(runningState, params.healerId, 'Healer');
+    const diagRes = diagnoseActorAfflictions({
+      state: runningState,
+      targetId: params.patientId,
+      observerLabel: healerName
+    });
+    runningState = diagRes.state;
+  }
+
   for (const eff of activeList) {
     const prog = eff.progressionState;
     if (!prog || prog.stage === 'recovered') continue;
@@ -333,7 +478,8 @@ export function applyMedicalTreatmentCheckToActor(params: {
     const dc = (prog.overrideDc ?? def?.defaultDc ?? 15) + (prog.dcEscalationOffset ?? 0);
     if (params.healRollTotal < dc) continue;
 
-    const tag = `effect:${prog.kind}`;
+    const profile = def ? resolveAfflictionBehaviorProfile(def) : resolveAfflictionPresetByKind(prog.kind);
+    const tag = profile?.primaryCureTag ?? `effect:${prog.kind}`;
     const treatRes = applyTreatmentToStatusEffects(
       runningState,
       params.patientId,

@@ -8,11 +8,33 @@ import {
   type StatusEffectsComponent
 } from '../../../types/components.types.ts';
 import type { EntityId, GameState } from '../../../types/game-state.types.ts';
+import { resolveDnD35eRulesetOptions } from '../srd_registry.ts';
+import { getDnD35SystemContent } from '../types/dnd35e_system.types.ts';
 import { exposeActorToAffliction } from './affliction_exposure.ts';
 import { resolveEffectivePoisonQualities } from './affliction_qualities.ts';
+import type { DnD35AfflictionVector } from './affliction_schemas.ts';
 
-/** Canonical contact interaction kinds that trigger Dragon #322 `contagious` 1-touch transfer. */
+/** Canonical contact interaction kinds that trigger contagious poison or disease transfer. */
 export type ContagiousContactKind = 'unarmed_or_natural' | 'grapple' | 'touch_spell' | 'heal_skill';
+
+interface PendingTransfer {
+  readonly effectId: string;
+  readonly payloadId: string;
+  readonly vector: DnD35AfflictionVector;
+  readonly activeDc?: number | undefined;
+  readonly strippedQualities?: ReadonlyArray<string> | undefined;
+  readonly displayName: string;
+  readonly sourceTag: string;
+}
+
+function resolveDiseaseContactVector(
+  vectors: ReadonlyArray<DnD35AfflictionVector>,
+  contactKind: ContagiousContactKind
+): DnD35AfflictionVector | null {
+  if (vectors.length === 0 || vectors.includes('contact')) return 'contact';
+  if (contactKind === 'unarmed_or_natural' && vectors.includes('injury')) return 'injury';
+  return null;
+}
 
 function transferFromCarrierToRecipient(
   state: GameState,
@@ -29,46 +51,98 @@ function transferFromCarrierToRecipient(
     return { state, transferredCount: 0 };
   }
 
-  const pendingTransfers: Array<{
-    readonly effectId: string;
-    readonly payloadId: string;
-    readonly activeDc?: number | undefined;
-    readonly strippedQualities: ReadonlyArray<string>;
-    readonly displayName: string;
-  }> = [];
+  const sysContent = getDnD35SystemContent(state.campaign);
+  const enableDiseaseContagion = resolveDnD35eRulesetOptions(state.campaign).enableDiseaseContagion === true;
+  const pendingTransfers: PendingTransfer[] = [];
+  let carrierModified = false;
 
   const updatedEffects: ActiveStatusEffect[] = statuses.activeEffects.map((eff) => {
     const prog = eff.progressionState;
     if (!prog || prog.stage === 'recovered') return eff;
-    if ((prog.contagiousChargesRemaining ?? 0) <= 0) return eff;
 
-    const merged = resolveEffectivePoisonQualities(prog.qualities);
-    const strippedQualities = merged.filter((q) => q !== DND35E_POISON_QUALITY.Contagious);
-    const activeDc = prog.overrideDc !== undefined ? prog.overrideDc + (prog.dcEscalationOffset ?? 0) : undefined;
+    // Path A: Dragon #322 single-touch contagious poison charges.
+    if ((prog.contagiousChargesRemaining ?? 0) > 0) {
+      const merged = resolveEffectivePoisonQualities(prog.qualities);
+      const strippedQualities = merged.filter((q) => q !== DND35E_POISON_QUALITY.Contagious);
+      const activeDc = prog.overrideDc !== undefined ? prog.overrideDc + (prog.dcEscalationOffset ?? 0) : undefined;
+      pendingTransfers.push({
+        effectId: eff.effectId,
+        payloadId: prog.payloadId,
+        vector: 'contact',
+        ...(activeDc !== undefined ? { activeDc } : {}),
+        strippedQualities,
+        displayName: eff.displayName ?? prog.payloadId,
+        sourceTag: `contagious:${prog.payloadId}`
+      });
+      carrierModified = true;
+      return {
+        ...eff,
+        progressionState: {
+          ...prog,
+          contagiousChargesRemaining: 0
+        }
+      };
+    }
+
+    // Path B: Declarative stage-gated contagious diseases (alwaysActive or opt-in enableDiseaseContagion).
+    const def = sysContent?.diseases?.[prog.payloadId] ?? sysContent?.poisons?.[prog.payloadId];
+    const contagiousCfg = def?.contagious;
+    if (!def || !contagiousCfg?.enabled) return eff;
+    if (contagiousCfg.alwaysActive !== true && !enableDiseaseContagion) return eff;
+    if (contagiousCfg.transferMode === 'single_touch' && prog.contagiousChargesRemaining === 0) return eff;
+
+    const matchedVector = resolveDiseaseContactVector(contagiousCfg.vectors, contactKind);
+    if (matchedVector === null) return eff;
+
+    if (prog.asymptomaticCarrier === true) {
+      if (contagiousCfg.contagiousWhileAsymptomatic === false) return eff;
+    } else {
+      if (prog.stageIndex < contagiousCfg.minStageIndex) return eff;
+      if (contagiousCfg.maxStageIndex !== undefined && prog.stageIndex > contagiousCfg.maxStageIndex) return eff;
+      if (prog.stage === 'incubating' && contagiousCfg.minStageIndex > 0) return eff;
+    }
+
+    const baseDc = prog.overrideDc ?? def.defaultDc;
+    const activeDc = baseDc + (prog.dcEscalationOffset ?? 0) + contagiousCfg.dcOffset;
+    const isSingleTouch = contagiousCfg.transferMode === 'single_touch';
+    const strippedQualities = isSingleTouch
+      ? resolveEffectivePoisonQualities(prog.qualities).filter((q) => q !== DND35E_POISON_QUALITY.Contagious)
+      : undefined;
+
     pendingTransfers.push({
       effectId: eff.effectId,
       payloadId: prog.payloadId,
-      ...(activeDc !== undefined ? { activeDc } : {}),
-      strippedQualities,
-      displayName: eff.displayName ?? prog.payloadId
+      vector: matchedVector,
+      activeDc,
+      ...(strippedQualities !== undefined ? { strippedQualities } : {}),
+      displayName: eff.displayName ?? def.name,
+      sourceTag: `contagion:${prog.payloadId}`
     });
-    return {
-      ...eff,
-      progressionState: {
-        ...prog,
-        contagiousChargesRemaining: 0
-      }
-    };
+
+    if (isSingleTouch) {
+      carrierModified = true;
+      return {
+        ...eff,
+        progressionState: {
+          ...prog,
+          contagiousChargesRemaining: 0
+        }
+      };
+    }
+
+    return eff;
   });
 
   if (pendingTransfers.length === 0) {
     return { state, transferredCount: 0 };
   }
 
-  let runningState = addComponent(state, carrierId, {
-    ...statuses,
-    activeEffects: updatedEffects
-  });
+  let runningState = carrierModified
+    ? addComponent(state, carrierId, {
+        ...statuses,
+        activeEffects: updatedEffects
+      })
+    : state;
 
   const carrierName = resolveEntityDisplayName(runningState, carrierId, 'Creature');
   const recipientName = resolveEntityDisplayName(runningState, recipientId, 'Creature');
@@ -85,10 +159,10 @@ function transferFromCarrierToRecipient(
       targetId: recipientId,
       afflictionId: transfer.payloadId,
       sourceEntityId: carrierId,
-      vectorOverride: 'contact',
+      vectorOverride: transfer.vector,
       ...(transfer.activeDc !== undefined ? { dcOverride: transfer.activeDc } : {}),
-      qualitiesOverride: transfer.strippedQualities,
-      sourcePath: `contagious:${transfer.payloadId}`
+      ...(transfer.strippedQualities !== undefined ? { qualitiesOverride: transfer.strippedQualities } : {}),
+      sourcePath: transfer.sourceTag
     });
     runningState = expRes.state;
     if (expRes.exposed) {
@@ -100,11 +174,11 @@ function transferFromCarrierToRecipient(
 }
 
 /**
- * Canonical Tier 2 SPOC for Dragon #322 `contagious` 1-touch contact poison transfer.
- * Decrements `contagiousChargesRemaining` to `0` on the carrier and strips `'contagious'` from
- * the transferred quality list to strictly prevent recursive epidemics.
+ * Canonical Tier 2 SPOC for contagious affliction transfer across both Dragon #322 single-touch
+ * poisons and declarative stage-gated contagious diseases (`alwaysActive` or opt-in
+ * `enableDiseaseContagion`).
  */
-export function triggerContagiousPoisonContactTransfer(params: {
+export function triggerContagiousAfflictionContactTransfer(params: {
   readonly state: GameState;
   readonly carrierId: EntityId;
   readonly recipientId: EntityId;
@@ -138,15 +212,28 @@ export function triggerContagiousPoisonContactTransfer(params: {
 }
 
 /**
- * Applies Dragon #322 `contagious` 1-touch contact transfer during a live grapple interaction
- * (bidirectional so either grappler may pass a contagious poison to the other).
+ * Wrapper preserving the Dragon #322 `contagious` contact transfer API while delegating to
+ * the unified `triggerContagiousAfflictionContactTransfer` SPOC.
+ */
+export function triggerContagiousPoisonContactTransfer(params: {
+  readonly state: GameState;
+  readonly carrierId: EntityId;
+  readonly recipientId: EntityId;
+  readonly contactKind: ContagiousContactKind;
+  readonly bidirectional?: boolean | undefined;
+}): { readonly state: GameState; readonly transferredCount: number } {
+  return triggerContagiousAfflictionContactTransfer(params);
+}
+
+/**
+ * Applies bidirectional contagious contact transfer during a live grapple interaction.
  */
 export function applyGrappleContagiousContactTransfer(
   state: GameState,
   attackerId: EntityId,
   defenderId: EntityId
 ): { readonly state: GameState; readonly transferredCount: number } {
-  return triggerContagiousPoisonContactTransfer({
+  return triggerContagiousAfflictionContactTransfer({
     state,
     carrierId: attackerId,
     recipientId: defenderId,

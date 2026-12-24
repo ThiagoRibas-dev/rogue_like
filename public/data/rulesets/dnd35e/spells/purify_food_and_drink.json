@@ -1,0 +1,43 @@
+{
+  "purify_food_and_drink": {
+    "id": "purify_food_and_drink",
+    "name": "Purify Food and Drink",
+    "sourceOrigin": "srd",
+    "description": "Makes spoiled, rotten, diseased, poisonous, or otherwise contaminated food and water pure and suitable for eating and drinking.",
+    "level": 0,
+    "levelByClass": {
+      "cleric": 0,
+      "druid": 0
+    },
+    "levelByDomain": {},
+    "levelByAccessTag": {},
+    "school": "transmutation",
+    "descriptors": [],
+    "classification": "spell",
+    "castingTime": "standard",
+    "range": "fixed",
+    "duration": "instantaneous",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": false,
+      "focus": false,
+      "divineFocus": false,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": false,
+    "aoeShape": "single",
+    "aoeRadiusFt": 0,
+    "effectUnits": [
+      {
+        "unitId": "purify_consumables_effect",
+        "targetRole": "caster",
+        "type": "purify_consumables",
+        "rangeFt": 10
+      }
+    ],
+    "tags": ["transmutation", "purify", "utility"]
+  }
+}

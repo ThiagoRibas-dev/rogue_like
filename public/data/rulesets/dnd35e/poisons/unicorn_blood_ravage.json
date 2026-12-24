@@ -1,0 +1,44 @@
+{
+  "unicorn_blood_ravage": {
+    "id": "unicorn_blood_ravage",
+    "name": "Unicorn Blood",
+    "kind": "ravage",
+    "magicClass": "su",
+    "deliveryVectors": ["injury"],
+    "saveType": "fort",
+    "defaultDc": 17,
+    "incubation": {
+      "mode": "fixed",
+      "turns": 10,
+      "unit": "minute"
+    },
+    "initialEffects": {
+      "abilityDeltas": [
+        { "ability": "str", "dice": "1d3", "mode": "damage" }
+      ]
+    },
+    "periodicEffects": {
+      "saveOnTrigger": true,
+      "intervalDiceOrFixed": "1 minute",
+      "intervalTurns": 10,
+      "maxStages": 2,
+      "payload": {
+        "abilityDeltas": [
+          { "ability": "str", "dice": "1d4", "mode": "damage" }
+        ]
+      }
+    },
+    "recovery": {
+      "mode": "single_stage",
+      "savesRequired": 1
+    },
+    "targetingAndBypass": {
+      "requiredTargetTagsAny": ["alignment:evil"],
+      "bypassImmunityTags": ["poison", "undead"],
+      "addTargetCharismaToDamage": true,
+      "extraEvilTierBonusDamage": 1
+    },
+    "marketPriceGp": 500,
+    "description": "Exalted injury ravage affecting only evil creatures (BoED p. 34-35); inflicts 1d3 Str initial and 1d4 Str secondary damage plus the victim's Charisma modifier and evil-tier bonus."
+  }
+}

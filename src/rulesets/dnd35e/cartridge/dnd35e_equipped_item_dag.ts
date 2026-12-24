@@ -34,8 +34,12 @@ import {
 export interface EquippedItemDAGContributions {
   readonly modifiers: ReadonlyArray<StatModifier>;
   readonly grantedTags: ReadonlyArray<string>;
+  readonly magicGrantedTags: ReadonlyArray<string>;
+  readonly mundaneGrantedTags: ReadonlyArray<string>;
   readonly ruleOverrides: ReadonlyArray<DnD35RuleOverrideEntry>;
   readonly immunities: ReadonlyArray<string>;
+  readonly magicImmunities: ReadonlyArray<string>;
+  readonly mundaneImmunities: ReadonlyArray<string>;
   readonly energyResistances: Readonly<Record<string, number>>;
   readonly energyAbsorption: Readonly<Record<string, number>>;
   readonly temporaryDamageReductions: ReadonlyArray<TemporaryDamageReductionEntry>;
@@ -111,8 +115,12 @@ export function collectEquippedItemDAGContributions(
     return {
       modifiers: [],
       grantedTags: [],
+      magicGrantedTags: [],
+      mundaneGrantedTags: [],
       ruleOverrides: [],
       immunities: [],
+      magicImmunities: [],
+      mundaneImmunities: [],
       energyResistances: {},
       energyAbsorption: {},
       temporaryDamageReductions: [],
@@ -126,8 +134,12 @@ export function collectEquippedItemDAGContributions(
 
   const modifiers: StatModifier[] = [];
   const grantedTags: string[] = [];
+  const magicGrantedTags: string[] = [];
+  const mundaneGrantedTags: string[] = [];
   const ruleOverrides: DnD35RuleOverrideEntry[] = [];
   const immunities: string[] = [];
+  const magicImmunities: string[] = [];
+  const mundaneImmunities: string[] = [];
   const energyResistances: Record<string, number> = {};
   const energyAbsorption: Record<string, number> = {};
   const temporaryDamageReductions: TemporaryDamageReductionEntry[] = [];
@@ -314,14 +326,37 @@ export function collectEquippedItemDAGContributions(
         readWorldClock(state).day - itemComp.attunedSinceDay >= itemDef.attunementDaysRequired);
     if (itemDef.attunementDaysRequired !== undefined && isAttuned) {
       grantedTags.push(`item_attuned:${itemDef.id}`);
+      mundaneGrantedTags.push(`item_attuned:${itemDef.id}`);
     }
+
+    const isMagicItem =
+      itemTags.includes('magic') ||
+      itemTags.includes('wondrous') ||
+      itemTags.includes('ring') ||
+      itemTags.includes('rod') ||
+      itemTags.includes('staff') ||
+      itemTags.includes('relic') ||
+      itemTags.includes('artifact') ||
+      enhResolved.effectiveBonus > 0 ||
+      itemDef.magicalProperties !== undefined ||
+      collectItemEnhancementIds(itemDef, itemComp).length > 0;
 
     if (itemDef.effectBundle && isAttuned) {
       const evalRes = evaluateEffectBundle(itemDef.effectBundle, itemRoot, suppressedBundleIds, activeSelfTags);
       modifiers.push(...scopeWeaponModifiers(evalRes.statModifiers, weaponTags));
       grantedTags.push(...evalRes.grantedTags);
+      if (isMagicItem) {
+        magicGrantedTags.push(...evalRes.grantedTags);
+      } else {
+        mundaneGrantedTags.push(...evalRes.grantedTags);
+      }
       ruleOverrides.push(...evalRes.ruleOverrides);
       immunities.push(...evalRes.immunities);
+      if (isMagicItem) {
+        magicImmunities.push(...evalRes.immunities);
+      } else {
+        mundaneImmunities.push(...evalRes.immunities);
+      }
       mergeMaxEnergyRecord(energyResistances, evalRes.energyResistances);
       mergeMaxEnergyRecord(energyAbsorption, evalRes.energyAbsorption);
       if (evalRes.isActive) {
@@ -360,8 +395,10 @@ export function collectEquippedItemDAGContributions(
       );
       modifiers.push(...scopeWeaponModifiers(evalRes.statModifiers, weaponTags));
       grantedTags.push(...evalRes.grantedTags);
+      magicGrantedTags.push(...evalRes.grantedTags);
       ruleOverrides.push(...evalRes.ruleOverrides);
       immunities.push(...evalRes.immunities);
+      magicImmunities.push(...evalRes.immunities);
       mergeMaxEnergyRecord(energyResistances, evalRes.energyResistances);
       mergeMaxEnergyRecord(energyAbsorption, evalRes.energyAbsorption);
       if (evalRes.isActive) {
@@ -372,6 +409,7 @@ export function collectEquippedItemDAGContributions(
     for (const overlay of itemComp.itemOverlays ?? []) {
       for (const oTag of overlay.grantedTags ?? []) {
         grantedTags.push(oTag);
+        magicGrantedTags.push(oTag);
       }
       const overlayMods = (overlay.statModifiers ?? []) as ReadonlyArray<StatModifier>;
       if (overlayMods.length > 0) {
@@ -395,8 +433,10 @@ export function collectEquippedItemDAGContributions(
         );
         modifiers.push(...scopeWeaponModifiers(evalRes.statModifiers, weaponTags));
         grantedTags.push(...evalRes.grantedTags);
+        magicGrantedTags.push(...evalRes.grantedTags);
         ruleOverrides.push(...evalRes.ruleOverrides);
         immunities.push(...evalRes.immunities);
+        magicImmunities.push(...evalRes.immunities);
         mergeMaxEnergyRecord(energyResistances, evalRes.energyResistances);
         mergeMaxEnergyRecord(energyAbsorption, evalRes.energyAbsorption);
         if (evalRes.isActive) {
@@ -416,8 +456,10 @@ export function collectEquippedItemDAGContributions(
         const evalRes = evaluateEffectBundle(enh.effectBundle, enhRoot, suppressedBundleIds, activeSelfTags);
         modifiers.push(...scopeWeaponModifiers(evalRes.statModifiers, weaponTags));
         grantedTags.push(...evalRes.grantedTags);
+        magicGrantedTags.push(...evalRes.grantedTags);
         ruleOverrides.push(...evalRes.ruleOverrides);
         immunities.push(...evalRes.immunities);
+        magicImmunities.push(...evalRes.immunities);
         mergeMaxEnergyRecord(energyResistances, evalRes.energyResistances);
         mergeMaxEnergyRecord(energyAbsorption, evalRes.energyAbsorption);
         if (evalRes.isActive) {
@@ -430,8 +472,12 @@ export function collectEquippedItemDAGContributions(
   return {
     modifiers,
     grantedTags,
+    magicGrantedTags: Array.from(new Set(magicGrantedTags)),
+    mundaneGrantedTags: Array.from(new Set(mundaneGrantedTags)),
     ruleOverrides,
     immunities: Array.from(new Set(immunities)),
+    magicImmunities: Array.from(new Set(magicImmunities)),
+    mundaneImmunities: Array.from(new Set(mundaneImmunities)),
     energyResistances,
     energyAbsorption,
     temporaryDamageReductions,

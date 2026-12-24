@@ -1,0 +1,32 @@
+{
+  "bloodwine_positoxin": {
+    "id": "bloodwine_positoxin",
+    "name": "Bloodwine",
+    "kind": "positoxin",
+    "magicClass": "su",
+    "deliveryVectors": ["injury", "ingested"],
+    "saveType": "fort",
+    "defaultDc": 11,
+    "incubation": { "mode": "fixed", "turns": 10, "unit": "minute" },
+    "initialEffects": {
+      "abilityDeltas": [{ "ability": "cha", "dice": "1d4", "mode": "damage", "minimumScore": 1 }]
+    },
+    "periodicEffects": {
+      "saveOnTrigger": true,
+      "intervalDiceOrFixed": "1 minute",
+      "intervalTurns": 10,
+      "maxStages": 2,
+      "payload": {
+        "abilityDeltas": [{ "ability": "cha", "dice": "2d4", "mode": "damage", "minimumScore": 1 }]
+      }
+    },
+    "recovery": { "mode": "single_stage", "savesRequired": 1 },
+    "targetingAndBypass": {
+      "requiredTargetTagsAny": ["type:undead"],
+      "bypassImmunityTags": ["poison", "undead"]
+    },
+    "marketPriceGp": 250,
+    "craftDc": 22,
+    "description": "Libris Mortis Table 4-1 injury/ingested positoxin targeting undead (1d4 Cha damage initial / 2d4 Cha damage secondary; cannot reduce Charisma below 1)."
+  }
+}

@@ -1,0 +1,32 @@
+{
+  "psychic_poison_darin_tasith": {
+    "id": "psychic_poison_darin_tasith",
+    "name": "Darin Tasith (Psychic Poison)",
+    "kind": "poison",
+    "magicClass": "su",
+    "deliveryVectors": ["spell", "contact"],
+    "saveType": "will",
+    "defaultDc": 17,
+    "incubation": { "mode": "fixed", "turns": 10, "unit": "minute" },
+    "initialEffects": {
+      "abilityDeltas": [{ "ability": "int", "dice": "1d4", "mode": "damage" }]
+    },
+    "periodicEffects": {
+      "saveOnTrigger": true,
+      "intervalDiceOrFixed": "1 minute",
+      "intervalTurns": 10,
+      "maxStages": 2,
+      "payload": {
+        "abilityDeltas": [{ "ability": "wis", "dice": "1d4", "mode": "damage" }]
+      }
+    },
+    "recovery": { "mode": "single_stage", "savesRequired": 1 },
+    "reactiveSpellTrigger": {
+      "schoolsAny": ["divination"],
+      "descriptorsAny": ["mind_affecting"],
+      "triggerOnPsionics": true
+    },
+    "marketPriceGp": 750,
+    "description": "BoVD psychic poison triggered against divination spells, mind-affecting spells, or psionic powers probing the warded subject."
+  }
+}

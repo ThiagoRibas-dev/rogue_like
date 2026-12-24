@@ -42,6 +42,11 @@ import { resolveEffectiveResistanceAgainstEffect } from './resistance_resolver.t
 import { resolveDnD35eCorpseCommuneUnit, resolveDnD35eResurrectionUnit } from './resurrection_resolver.ts';
 import { applyTaintDelta } from './taint.ts';
 import { detectActorTaintAura } from './taint_summary.ts';
+import {
+  dispelMagicAfflictionsOnTarget,
+  executeDetectDiseaseScan
+} from '../afflictions/affliction_reactive_magic.ts';
+import { purifyConsumableItems } from '../afflictions/affliction_vectors.ts';
 import { DND35E_IMMUNITY_KEY, DND35E_RULE_KEY } from '../constants/protocol_keys.constants.ts';
 import { collectActiveClassAndDomainRuleOverrides, collectActiveFeatRuleOverrides } from '../level_ledger.ts';
 import { revokeModifiersByPathPrefix } from '../modifiers/provenance.ts';
@@ -279,37 +284,48 @@ export function applySpecialSpellUnit(params: {
         }
       }
 
-      const totalDispelled = dispelledRoots.size + dispelledItemOverlayCount;
+      const affDispelRes = dispelMagicAfflictionsOnTarget(
+        runningState,
+        targetId,
+        Math.min(casterLevel, unit.maxCasterLevelBonus),
+        unit.maxCasterLevelBonus > 10
+      );
+      runningState = affDispelRes.state;
+      const totalDispelled = dispelledRoots.size + dispelledItemOverlayCount + affDispelRes.dispelledCount;
       if (totalDispelled > 0) {
         if (dispelledRoots.size > 0) {
-          const remainingStatuses = activeStatuses.filter(
+          const curStatusComp = getComponent(runningState, targetId, ComponentType.StatusEffects) as
+            StatusEffectsComponent | undefined;
+          const curActiveStatuses = curStatusComp?.activeEffects ?? [];
+          const remainingStatuses = curActiveStatuses.filter(
             (eff) => !eff.sourcePath || !dispelledRoots.has(eff.sourcePath.split('/').slice(0, 2).join('/'))
           );
-          const removedConditions = activeStatuses
+          const removedConditions = curActiveStatuses
             .filter((eff) => eff.sourcePath && dispelledRoots.has(eff.sourcePath.split('/').slice(0, 2).join('/')))
             .map((eff) => eff.linkedConditionId)
             .filter((c): c is string => c !== undefined);
 
+          const curTargetDnd = getDnD35EntityData(runningState, targetId);
           const nextConditions =
             removedConditions.length > 0
-              ? (targetDnd.conditions ?? []).filter((cond) => {
+              ? (curTargetDnd.conditions ?? []).filter((cond) => {
                   if (!removedConditions.includes(cond)) return true;
                   return remainingStatuses.some((rem) => rem.linkedConditionId === cond);
                 })
-              : targetDnd.conditions;
+              : curTargetDnd.conditions;
 
           runningState = setDnD35EntityData(runningState, targetId, {
-            ...targetDnd,
+            ...curTargetDnd,
             statModifiers: cleaned,
             conditions: nextConditions
           });
 
-          if (statusComp) {
+          if (curStatusComp) {
             if (remainingStatuses.length === 0) {
               runningState = removeComponent(runningState, targetId, ComponentType.StatusEffects);
-            } else if (remainingStatuses.length !== activeStatuses.length) {
+            } else if (remainingStatuses.length !== curActiveStatuses.length) {
               runningState = addComponent(runningState, targetId, {
-                ...statusComp,
+                ...curStatusComp,
                 activeEffects: remainingStatuses
               });
             }
@@ -722,6 +738,48 @@ export function applySpecialSpellUnit(params: {
         explicitDndData: targetDnd
       });
       return res.state;
+    }
+
+    case 'diagnose_afflictions': {
+      return executeDetectDiseaseScan(runningState, casterId, unit.rangeFt, unit.detectTaintedConsumables).state;
+    }
+
+    case 'purify_consumables': {
+      return purifyConsumableItems({ state: runningState, casterId, rangeFt: unit.rangeFt }).state;
+    }
+
+    case 'apply_reactive_affliction_ward': {
+      const affDef = sysContent?.poisons?.[unit.afflictionId] ?? sysContent?.diseases?.[unit.afflictionId];
+      const wardName = affDef?.name ?? unit.afflictionId;
+      const duration = Math.max(1, (unit.durationTurnsPerLevel ?? 10) * Math.max(1, casterLevel));
+      const dcOverride = unit.dcOverride ?? 10 + spell.level + params.casterAbilityMod + (params.dcBonus ?? 0);
+      const statusComp = getComponent(runningState, targetId, ComponentType.StatusEffects) as
+        StatusEffectsComponent | undefined;
+      const effectId = `reactive_ward:${unit.afflictionId}:${castId}`;
+      const existing = statusComp?.activeEffects ?? [];
+      const filtered = existing.filter((e) => e.effectId !== effectId);
+      const wardEffect = {
+        effectId,
+        duration,
+        sourceEntityId: casterId,
+        displayName: `${wardName} Ward`,
+        summary: `Reactive ward triggering ${wardName} against matching spells or psionics.`,
+        polarity: 'buff' as const,
+        sourcePath: `spell:${spell.id}:${castId}/unit:${unit.unitId}`,
+        casterLevel,
+        reactiveAfflictionId: unit.afflictionId,
+        reactiveAfflictionDc: dcOverride
+      };
+      runningState = addComponent(runningState, targetId, {
+        type: ComponentType.StatusEffects,
+        activeEffects: [...filtered, wardEffect]
+      });
+      const targetName = resolveEntityDisplayName(runningState, targetId, 'the target');
+      return addMessage(
+        runningState,
+        `${spell.name} wards ${targetName} with ${wardName} (DC ${dcOverride}).`,
+        MessageLogCategory.System
+      );
     }
 
     default:

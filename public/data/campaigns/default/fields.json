@@ -28,5 +28,34 @@
     "bg": "transparent",
     "blocksSight": true,
     "statusEffectId": "poison"
+  },
+  "sewer_filth": {
+    "id": "sewer_filth",
+    "spriteId": "tile_slime_small",
+    "name": "Sewer Filth",
+    "glyph": "~",
+    "fg": "#7c6a46",
+    "bg": "transparent",
+    "blocksSight": false,
+    "hazardPayloadId": "filth_fever",
+    "hazardVector": "environmental",
+    "hazardDc": 12,
+    "hazardTrigger": "damage_exceeds_con",
+    "tags": ["env:unsanitary", "water"]
+  },
+  "biting_insect_cloud": {
+    "id": "biting_insect_cloud",
+    "spriteId": "tile_blank_floor_dark_grey",
+    "name": "Biting Insect Cloud",
+    "glyph": ":",
+    "fg": "#b45309",
+    "bg": "transparent",
+    "blocksSight": false,
+    "hazardPayloadId": "red_ache",
+    "hazardVector": "swarm",
+    "hazardDc": 15,
+    "hazardIntervalTurns": 1,
+    "hazardTrigger": "periodic_tick",
+    "tags": ["swarm"]
   }
 }

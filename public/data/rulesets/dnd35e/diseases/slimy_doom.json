@@ -28,6 +28,15 @@
       "mode": "consecutive_saves",
       "savesRequired": 2
     },
+    "contagious": {
+      "enabled": true,
+      "alwaysActive": false,
+      "vectors": ["contact"],
+      "minStageIndex": 1,
+      "contagiousWhileAsymptomatic": true,
+      "transferMode": "unlimited",
+      "dcOffset": 0
+    },
     "description": "A flesh-liquefying contact disease dealing 1d4 Con damage per day; victims must make a second Fortitude save or 1 point becomes permanent Con drain."
   }
 }

@@ -27,6 +27,7 @@ import {
   resolveDnD35eCorpseHarvestProfiles
 } from './afflictions/affliction_crafting.ts';
 import { resolveDnD35eAfflictionStage } from './afflictions/affliction_progression.ts';
+import { onDnD35eFieldOccupantTick, onDnD35eItemConsumed } from './afflictions/affliction_vectors.ts';
 import { processDnD35eDamage, resolveDnD35eMeleeAttack } from './cartridge/dnd35e_combat_adapter.ts';
 import { onDnD35eStatusEffectExpired, projectDnD35eActiveEffects } from './cartridge/dnd35e_active_effects.ts';
 import {
@@ -744,5 +745,7 @@ export const dnd35eRulesetContract: RulesetContract = {
     };
   },
   resolveCorpseHarvestProfiles: resolveDnD35eCorpseHarvestProfiles,
-  onWorkshopRecipeCompleted: onDnD35eWorkshopRecipeCompleted
+  onWorkshopRecipeCompleted: onDnD35eWorkshopRecipeCompleted,
+  onItemConsumed: onDnD35eItemConsumed,
+  onFieldOccupantTick: onDnD35eFieldOccupantTick
 };

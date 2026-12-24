@@ -21,6 +21,11 @@ import {
 } from './affliction_payload.ts';
 import { DND35E_POISON_QUALITY } from '../constants/protocol_keys.constants.ts';
 import {
+  buildAfflictionEffectTags,
+  evaluateAfflictionRecoveryStrategy,
+  resolvePostInitialAfflictionStage
+} from './affliction_profile.ts';
+import {
   getGrippingDegreeFromQualities,
   hasPoisonQuality,
   resolveEffectivePoisonQualities
@@ -93,7 +98,12 @@ export function resolveDnD35eAfflictionStage(
 
   const targetName = resolveEntityDisplayName(runningState, entityId, 'Creature');
   const vector = (prog.deliveryVector ?? def.deliveryVectors[0] ?? 'injury') as DnD35AfflictionVector;
-  const dag = evaluateDnD35eEntityDAG(runningState, entityId);
+  const inAntimagicField = def.targetingAndBypass.antimagic === true;
+  const dag = evaluateDnD35eEntityDAG(
+    runningState,
+    entityId,
+    inAntimagicField ? { inAntimagicField: true } : undefined
+  );
   const dndData = dag?.dndData ?? getDnD35EntityData(runningState, entityId);
 
   const effectiveOrigin = (prog.origin ?? def.magicClass) as DnD35AfflictionMagicClass;
@@ -130,14 +140,24 @@ export function resolveDnD35eAfflictionStage(
   const baseDc = prog.overrideDc ?? def.defaultDc;
   const effectiveDc = baseDc + (prog.dcEscalationOffset ?? 0);
 
+  // Asymptomatic carriers harbor the disease indefinitely with no symptoms or passive self-cure until diagnosed and cured.
+  if (prog.asymptomaticCarrier === true) {
+    return {
+      state: runningState,
+      outcome: 'continue',
+      nextProgressionState: {
+        ...prog,
+        turnsUntilNextCheck: intervalTurns,
+        intervalTurns,
+        suppressPeriodicDamage: true,
+        lastCheckTurn: runningState.globalTurn || 0
+      }
+    };
+  }
+
   // Ward-Delayed Initial Exposure -> Full RAW Initial Save + Initial Effect once Delay Poison/Disease ends
   if (prog.stage === 'initial_pending') {
-    const effectTags: string[] = [
-      `effect:${def.kind}`,
-      `origin:${effectiveOrigin}`,
-      `vector:${vector}`,
-      ...(def.kind === 'ravage' ? ['ravage', 'exalted', 'good'] : [])
-    ];
+    const effectTags = [...buildAfflictionEffectTags(def, effectiveOrigin, vector)];
     const deliveryVector =
       vector === 'ingested' || vector === 'inhaled' || vector === 'injury' || vector === 'contact' ? vector : undefined;
     const initSaveBonus = resolveContextualAfflictionSaveBonus({
@@ -145,6 +165,7 @@ export function resolveDnD35eAfflictionStage(
       targetId: entityId,
       saveType: def.saveType,
       effectTags,
+      ...(inAntimagicField ? { inAntimagicField: true } : {}),
       treatmentBonus: prog.treatmentSaveBonus
     });
     const initSaveRes = resolveActorSavingThrow({
@@ -231,7 +252,7 @@ export function resolveDnD35eAfflictionStage(
         outcome: 'continue',
         nextProgressionState: {
           ...progRest,
-          stage: def.kind === 'disease' ? 'repeating' : 'secondary_pending',
+          stage: resolvePostInitialAfflictionStage(def),
           stageIndex: 1,
           turnsUntilNextCheck: Math.max(1, nextTurns),
           intervalTurns,
@@ -338,12 +359,7 @@ export function resolveDnD35eAfflictionStage(
   }
 
   // Secondary or Periodic Saving Throw Stage
-  const effectTags: string[] = [
-    `effect:${def.kind}`,
-    `origin:${effectiveOrigin}`,
-    `vector:${vector}`,
-    ...(def.kind === 'ravage' ? ['ravage', 'exalted', 'good'] : [])
-  ];
+  const effectTags = [...buildAfflictionEffectTags(def, effectiveOrigin, vector)];
   const deliveryVector =
     vector === 'ingested' || vector === 'inhaled' || vector === 'injury' || vector === 'contact' ? vector : undefined;
 
@@ -352,6 +368,7 @@ export function resolveDnD35eAfflictionStage(
     targetId: entityId,
     saveType: def.saveType,
     effectTags,
+    ...(inAntimagicField ? { inAntimagicField: true } : {}),
     treatmentBonus: prog.treatmentSaveBonus
   });
   const consumedTreatment =
@@ -421,10 +438,13 @@ export function resolveDnD35eAfflictionStage(
 
     const recovered = hasDailyQuality
       ? reqSaves > 0 && nextConsec >= reqSaves
-      : def.recovery.mode === 'single_stage' ||
-        (def.recovery.mode === 'consecutive_saves' && reqSaves > 0 && nextConsec >= reqSaves) ||
-        (def.recovery.mode === 'total_saves' && reqSaves > 0 && nextTotal >= reqSaves) ||
-        (maxStages !== undefined && nextStageIndex >= maxStages);
+      : evaluateAfflictionRecoveryStrategy(def.recovery.mode, {
+          nextConsecutiveSuccesses: nextConsec,
+          nextTotalSuccesses: nextTotal,
+          savesRequired: reqSaves,
+          nextStageIndex,
+          ...(maxStages !== undefined ? { maxStages } : {})
+        });
 
     if (recovered) {
       return { state: runningState, outcome: 'resolved_cured' };
@@ -438,6 +458,7 @@ export function resolveDnD35eAfflictionStage(
       intervalTurns: hasDailyQuality ? dailyTurns : intervalTurns,
       consecutiveSuccesses: nextConsec,
       totalSuccesses: nextTotal,
+      ...(prog.stage === 'incubating' ? { isHiddenUntilOnset: false, diagnosed: true } : {}),
       ...(mergedQualities.length > 0 ? { qualities: mergedQualities } : {}),
       ...(consumedTreatment !== undefined ? { treatmentSaveBonus: consumedTreatment } : {}),
       lastCheckTurn: runningState.globalTurn || 0,

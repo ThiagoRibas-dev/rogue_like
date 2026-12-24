@@ -3058,12 +3058,12 @@ Expand the economic and crafting loop on top of the M229–M231 schemas and the 
 - [x] **Task 233.1 — Corpse Venom Harvesting & `Craft (poisonmaking)` (`src/rulesets/dnd35e/afflictions/affliction_crafting.ts`, `src/systems/corpse.system.ts`, `src/systems/labor/workshop.system.ts`)**: Consume `'venom_gland'` corpse harvests into raw venom reagents (`1/6` market value sale or raw-material discount), implement `Craft (poisonmaking)` weekly progress (`check × DC` gp/week, ruin on fail by `5+`, `Craft (alchemy)` substitution at `-4` penalty), and integrate with existing crafting/workshop actions and inventory items.
 - [x] **Task 233.2 — Composable Dragon #322 Magic Poison Qualities (`affliction_schemas.ts`, `affliction_exposure.ts`, `affliction_progression.ts`, `affliction_cure.ts`)**: Fully wire item-instance and definition-level poison qualities—`concentrated` (max damage/duration), `potent` (`+50%`), `gripping(1..5)` (blocks natural healing until `N` daily saves; `neutralize_poison` counts as 1 save), `mounting` (`+2` DC per fail up to `2×`), `repeating` (daily secondary damage), `destructive` (converts damage to permanent drain at `0`), `contagious` (1-touch contact transfer), and `spell_resistant` (`SR = base DC`)—plus `Brew Potion` pricing metadata (`poisonCost × SL × CL`).
 
-## ⬜ Milestone 234: Contagion, Environmental Vectors & Extended Splatbook Packs (Pass 2)
+## ✅ Milestone 234: Contagion, Environmental Vectors & Extended Splatbook Packs (Pass 2)
 
 Unlock optional gritty campaign mechanics and high-level/exotic toxin categories using purely declarative Milestone 230 schemas with zero core engine rewrites.
 
-- [ ] **Task 234.1 — Opt-In Contagion, Tainted Water/Food & Environmental Exposure (`src/systems/field.system.ts`, `src/rulesets/dnd35e/afflictions/affliction_exposure.ts`)**: Add declarative opt-in contact contagion hooks (including `asymptomaticCarrier` on natural `1` initial save if campaign-enabled and stage-gated contagiousness like *Darkrot* / *Dancing Death*), tainted food/water container contamination hooks, and area-hazard environmental disease triggers (sewers/unsanitary damage > Con, biting insect clouds/swarms, and `Detect Disease` / `Heal` `DC 20` diagnosis).
-- [ ] **Task 234.2 — Extended Exotic Toxin Packs & Ability-Healing Modifiers (Optional Tier-3 Content Packs)**: Add declarative support/content packs for BoED **Ravages & Afflictions**, Libris Mortis **Positoxins** (undead-affecting), **Magic-Infused / Antimagic Poisons** (bypassing magical immunities, magical save bonuses, and magical ability restoration), **Psychic Poisons** (Will save on mind-affecting/divination spellcasting against tainted targets), and `prevent_natural_ability_healing` / `prevent_magical_ability_healing` modifier enforcement inside daily rest recovery.
+- [x] **Task 234.1 — Opt-In Contagion, Tainted Water/Food & Environmental Exposure (`src/systems/field.system.ts`, `src/rulesets/dnd35e/afflictions/affliction_exposure.ts`)**: Add declarative opt-in contact contagion hooks (including `asymptomaticCarrier` on natural `1` initial save if campaign-enabled and stage-gated contagiousness like *Darkrot* / *Dancing Death*), tainted food/water container contamination hooks, and area-hazard environmental disease triggers (sewers/unsanitary damage > Con, biting insect clouds/swarms, and `Detect Disease` / `Heal` `DC 20` diagnosis).
+- [x] **Task 234.2 — Extended Exotic Toxin Packs & Ability-Healing Modifiers (Optional Tier-3 Content Packs)**: Add declarative support/content packs for BoED **Ravages & Afflictions**, Libris Mortis **Positoxins** (undead-affecting), **Magic-Infused / Antimagic Poisons** (bypassing magical immunities, magical save bonuses, and magical ability restoration), **Psychic Poisons** (Will save on mind-affecting/divination spellcasting against tainted targets), and `prevent_natural_ability_healing` / `prevent_magical_ability_healing` modifier enforcement inside daily rest recovery.
 
 ---
 
@@ -3185,4 +3185,24 @@ Lock in the cleanup so newly authored JSON can never silently ship prose-only ag
 
 - [ ] **Task 252.1 — CI/Verification Gate & Explicit Allowlist (`scripts/audit-content-parity.ts`, `verify.sh`, `verify.bat`)**: Support a documented, minimal allowlist for intentionally narrative or explicitly deferred entries; wire `audit-content-parity.ts` into verification so unreviewed prose-only regressions, dead tag strings, and missing cross-registry references fail fast.
 - [ ] **Task 252.2 — Live-Pipeline Tests & SSOT Sync (`tests/dnd35e/`, `docs/SSOT_DND35E.md`, `docs/DECISIONS.md`)**: Add live-pipeline tests covering the newly wired class/race/spell/item mechanics through real character creation, level-up, equip, and combat/spell entry points; regenerate SSOT maps and pass all verification stages.
+
+---
+
+# 🧩 Phase 66: Behavioral Traits & Macro-Behavior Strategy Refactoring
+
+**Goal:** Audit the existing Console (`src/systems/`, `src/core/`) and Ruleset Cartridge (`src/rulesets/dnd35e/`, `src/rulesets/classic/`) codebases for scattered subtype/taxonomy switches (`if (def.kind === ...)`, exclusive category branches, and fragmented trigger/temporal/stacking logic) and systematically refactor high-leverage areas onto **Rule 21 (`AGENTS.md`)**: single-point preset profiles projecting orthogonal, JSON-overridable behavioral traits consumed by small macro-behavior strategy engines. _(Afflictions were already migrated in Milestone 234 as the reference pattern.)_
+
+> **Status:** Milestones below are **pending codebase evaluation** — Milestone 253 will produce the concrete inventory of candidate subsystems and split/scope the follow-up refactoring milestones accordingly.
+
+## ⬜ Milestone 253: Codebase Evaluation & Taxonomy-Branching Audit (Pending Evaluation)
+
+Evaluate the codebase to identify every subsystem where exclusive subtype/taxonomy branching causes fragility, duplication, or mod-hostile coupling, and rank them by maintenance leverage.
+
+- [ ] **Task 253.1 — Subsystem Inventory & Smell Scan**: Audit candidate systems (e.g., spell/psionic/maneuver/utterance/mystery delivery & targeting clusters, status-effect lifecycle & suspension rules, item/consumable/tool activation categories, field/hazard/trap/aura trigger engines, combat special-attack/rider pipelines, and AI/social/faction reaction categories) for scattered taxonomy branches (`kind`, `category`, `type`, `school`, `origin`).
+- [ ] **Task 253.2 — Prioritized Refactoring Backlog & Milestone Breakdown**: Produce a ranked evaluation report grouping viable targets into concrete, self-contained refactoring milestones (pending user confirmation before execution), documenting where trait-based macro-behavior strategies pay off and where simple explicit types should stay untouched.
+
+## ⬜ Milestone 254+: Targeted Behavioral-Trait Refactors (TBD — Pending Milestone 253 Evaluation)
+
+- [ ] **Pending Evaluation**: Concrete subsystem refactoring milestones will be defined from the approved Milestone 253 evaluation report and executed incrementally with full live-pipeline regression coverage.
+
 

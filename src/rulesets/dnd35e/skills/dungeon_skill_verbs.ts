@@ -6,6 +6,7 @@ import { SLEEPING_STATUS_ID } from '../../../systems/rest.system.ts';
 import { neutralizePendingSecondaryStatuses } from '../../../systems/status-effect.system.ts';
 import { applyMedicalTreatmentCheckToActor } from '../afflictions/affliction_cure.ts';
 import { triggerContagiousPoisonContactTransfer } from '../afflictions/affliction_contagion.ts';
+import { contaminateConsumableItem, isTaintableConsumableItem } from '../afflictions/affliction_vectors.ts';
 import {
   ComponentType,
   type ItemComponent,
@@ -36,8 +37,10 @@ import {
   resolveCraftAlchemyPotionIdentification,
   resolveDipWeaponCoating
 } from '../combat/floor_hazard_resolver.ts';
+import { consumeOneChargeOrDestroyActorItem } from '../combat/floor_hazard_item_utils.ts';
 import { resolveSrdBreakObjectCheck } from '../combat/object_durability_resolver.ts';
 import { resolveEffectiveItemDefinition } from '../equipment/item_inheritance.ts';
+import { getDnD35SystemContent } from '../types/dnd35e_system.types.ts';
 import { collectInventoryMedicalKitHealModifiers } from '../magic/rest_recovery.ts';
 import { transcribeSpellFromBook } from '../magic/spellbook_loot.ts';
 import { rollD20 } from '../math/dice.ts';
@@ -520,6 +523,61 @@ export function resolveDungeonSkillVerb(
             ? intent.target.entityId
             : undefined;
       if (targetItemEntityId === undefined) return null;
+
+      const toolItem = getComponent(state, intent.toolEntityId, ComponentType.Item) as ItemComponent | undefined;
+      const rawToolDef = toolItem
+        ? (state.campaign.items[toolItem.itemId] as DnD35ItemDefinition | undefined)
+        : undefined;
+      const toolDef =
+        toolItem && rawToolDef ? resolveEffectiveItemDefinition(rawToolDef, state.campaign.items, toolItem) : undefined;
+      const poisonId = toolItem?.coatingOverride?.poisonId ?? toolDef?.coating?.poisonId;
+      const sysContent = getDnD35SystemContent(state.campaign);
+      const affDef = poisonId ? (sysContent?.poisons?.[poisonId] ?? sysContent?.diseases?.[poisonId]) : undefined;
+      if (
+        toolItem &&
+        poisonId &&
+        affDef?.deliveryVectors.includes('ingested') &&
+        isTaintableConsumableItem(state, targetItemEntityId)
+      ) {
+        const taintRes = contaminateConsumableItem({
+          state,
+          itemEntityId: targetItemEntityId,
+          afflictionId: poisonId,
+          vector: 'ingested',
+          ...(toolItem.coatingOverride?.dcOverride !== undefined
+            ? { dcOverride: toolItem.coatingOverride.dcOverride }
+            : toolDef?.coating?.dcOverride !== undefined
+              ? { dcOverride: toolDef.coating.dcOverride }
+              : {}),
+          ...((toolItem.coatingOverride?.qualities ?? toolDef?.coating?.qualities) !== undefined
+            ? { qualities: toolItem.coatingOverride?.qualities ?? toolDef?.coating?.qualities }
+            : {}),
+          sourceEntityId: intent.entityId
+        });
+        if (taintRes.contaminated) {
+          let nextState = consumeOneChargeOrDestroyActorItem(taintRes.state, intent.entityId, intent.toolEntityId);
+          const targetName = resolveEntityDisplayName(nextState, targetItemEntityId, 'the consumable');
+          nextState = addMessage(
+            nextState,
+            `You secretly lace ${targetName} with ${affDef.name}.`,
+            MessageLogCategory.System
+          );
+          return {
+            state: nextState,
+            success: true,
+            events: [
+              {
+                type: GameEventType.ApplyResolved,
+                entityId: intent.entityId,
+                verb: intent.verb,
+                target: intent.target,
+                toolEntityId: intent.toolEntityId
+              }
+            ]
+          };
+        }
+      }
+
       const dipRes = resolveDipWeaponCoating({
         state,
         actorId: intent.entityId,

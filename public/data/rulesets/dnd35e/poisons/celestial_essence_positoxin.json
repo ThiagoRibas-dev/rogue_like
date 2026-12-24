@@ -1,0 +1,32 @@
+{
+  "celestial_essence_positoxin": {
+    "id": "celestial_essence_positoxin",
+    "name": "Celestial Essence",
+    "kind": "positoxin",
+    "magicClass": "su",
+    "deliveryVectors": ["injury"],
+    "saveType": "fort",
+    "defaultDc": 14,
+    "incubation": { "mode": "fixed", "turns": 10, "unit": "minute" },
+    "initialEffects": {
+      "abilityDeltas": [{ "ability": "wis", "dice": "1d6", "mode": "damage", "minimumScore": 1 }]
+    },
+    "periodicEffects": {
+      "saveOnTrigger": true,
+      "intervalDiceOrFixed": "1 minute",
+      "intervalTurns": 10,
+      "maxStages": 2,
+      "payload": {
+        "abilityDeltas": [{ "ability": "wis", "dice": "2d6", "mode": "damage", "minimumScore": 1 }]
+      }
+    },
+    "recovery": { "mode": "single_stage", "savesRequired": 1 },
+    "targetingAndBypass": {
+      "requiredTargetTagsAny": ["type:undead"],
+      "bypassImmunityTags": ["poison", "undead"]
+    },
+    "marketPriceGp": 400,
+    "craftDc": 28,
+    "description": "Libris Mortis Table 4-1 injury positoxin targeting undead (1d6 Wis damage initial / 2d6 Wis damage secondary; cannot reduce Wisdom below 1)."
+  }
+}

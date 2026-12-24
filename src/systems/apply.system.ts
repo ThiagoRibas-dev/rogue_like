@@ -962,6 +962,13 @@ export function processApplyIntent(
           itemEntityId: consumableEntityId,
           ...(itemDef.category !== undefined ? { itemCategory: itemDef.category } : {})
         });
+        nextState =
+          getActiveRuleset(nextState).onItemConsumed?.(nextState, {
+            consumerId: intent.entityId,
+            targetId: targetActorId,
+            itemEntityId: consumableEntityId,
+            verb: intent.verb === 'eat' ? 'eat' : intent.verb === 'drink' ? 'drink' : 'apply'
+          }) ?? nextState;
 
         const latestItemComp =
           (getComponent(nextState, consumableEntityId, ComponentType.Item) as ItemComponent | undefined) ?? itemComp;
@@ -1021,6 +1028,13 @@ export function processApplyIntent(
       if (isPlayerEntity(nextState, intent.entityId)) {
         nextState = addMessage(nextState, `You devour the ${targetDisplay}.`, MessageLogCategory.System);
       }
+      nextState =
+        getActiveRuleset(nextState).onItemConsumed?.(nextState, {
+          consumerId: intent.entityId,
+          targetId: intent.entityId,
+          itemEntityId: organicTargetId,
+          verb: 'eat'
+        }) ?? nextState;
 
       const remainingCharges = (targetItem?.charges ?? 1) - 1;
       if (targetItem && remainingCharges > 0) {

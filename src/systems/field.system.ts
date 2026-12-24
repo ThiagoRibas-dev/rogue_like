@@ -17,6 +17,7 @@ import { destroyCrossingEntity, queryCrossingAtPosition, spawnCrossingEntity } f
 import { appendInteractionFrame } from './interaction_provenance.system.ts';
 import { addMessage, MessageLogCategory } from './message.system.ts';
 import { applyStatusEffect } from './status-effect.system.ts';
+import { getActiveRuleset } from '../rulesets/registry.ts';
 
 /** Maximum BFS radius for orthogonal chain reactions (`32` tiles) to prevent runaway map loops. */
 const MAX_FIELD_CHAIN_BFS_TILES = 32;
@@ -646,6 +647,25 @@ export function processFieldsTick(state: GameState): GameState {
                 fieldChain?.originatorEntityId,
                 fieldChain
               );
+            }
+
+            // Invoke ruleset environmental hazard tick (e.g. swarm/periodic disease or poison fields)
+            const occupantFighter = getComponent(nextState, occupantId, ComponentType.Fighter) as
+              FighterComponent | undefined;
+            if (
+              occupantFighter &&
+              occupantFighter.hp > 0 &&
+              def.hazardPayloadId !== undefined &&
+              def.hazardTrigger !== 'damage_exceeds_con'
+            ) {
+              nextState =
+                getActiveRuleset(nextState).onFieldOccupantTick?.(nextState, {
+                  fieldEntityId: entityId,
+                  fieldDef: def,
+                  fieldComponent: fieldCmp,
+                  occupantId,
+                  ...(fieldChain !== undefined ? { interaction: fieldChain } : {})
+                }) ?? nextState;
             }
           }
         }

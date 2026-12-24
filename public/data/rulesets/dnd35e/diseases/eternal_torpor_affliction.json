@@ -1,0 +1,41 @@
+{
+  "eternal_torpor_affliction": {
+    "id": "eternal_torpor_affliction",
+    "name": "Eternal Torpor",
+    "kind": "affliction",
+    "magicClass": "su",
+    "deliveryVectors": ["contact"],
+    "saveType": "fort",
+    "defaultDc": 14,
+    "incubation": {
+      "mode": "immediate",
+      "turns": 0,
+      "unit": "round"
+    },
+    "initialEffects": {
+      "abilityDeltas": [
+        { "ability": "dex", "dice": "1d6", "mode": "damage" }
+      ]
+    },
+    "periodicEffects": {
+      "saveOnTrigger": true,
+      "intervalDiceOrFixed": "1 day",
+      "payload": {
+        "abilityDeltas": [
+          { "ability": "dex", "dice": "1d6", "mode": "damage" }
+        ]
+      }
+    },
+    "recovery": {
+      "mode": "consecutive_saves",
+      "savesRequired": 2
+    },
+    "targetingAndBypass": {
+      "requiredTargetTagsAny": ["alignment:evil"],
+      "bypassImmunityTags": ["disease", "poison", "undead"],
+      "addTargetCharismaToDamage": true,
+      "extraEvilTierBonusDamage": 1
+    },
+    "description": "Exalted contact affliction striking evil creatures (BoED Table 3-3); immediate onset inflicting 1d6 Dex damage plus the victim's Charisma modifier and evil-tier bonus."
+  }
+}

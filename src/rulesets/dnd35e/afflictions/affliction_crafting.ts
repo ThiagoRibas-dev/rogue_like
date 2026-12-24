@@ -31,6 +31,7 @@ import { getDnD35EntityData, getDnD35ItemsRegistry, setDnD35EntityData } from '.
 import type { DnD35PoisonmakingProjectState, StatModifier } from '../types/dnd35e.types.ts';
 import { getDnD35SystemContent } from '../types/dnd35e_system.types.ts';
 import type { DnD35AfflictionDefinition } from './affliction_schemas.ts';
+import { resolveAfflictionBehaviorProfile } from './affliction_profile.ts';
 import {
   calculateMagicPoisonBrewPricing,
   formatPoisonQualitiesLabel,
@@ -133,7 +134,7 @@ export function resolveDnD35eCorpseHarvestProfiles(
       const candidateId = rider.poisonId ?? rider.afflictionId;
       if (!candidateId) continue;
       const poisonDef = poisons[candidateId];
-      if (!poisonDef || poisonDef.kind !== 'poison') continue;
+      if (!poisonDef || !resolveAfflictionBehaviorProfile(poisonDef).craftableAsToxin) continue;
       const price = resolvePoisonMarketPriceGp(poisonDef);
       if (price > bestPrice || (price === bestPrice && poisonDef.defaultDc > bestDc)) {
         bestPoison = poisonDef;
@@ -305,7 +306,7 @@ export function executeDnD35eCraftPoisonmakingWeek(
 ): CraftPoisonmakingWeekResult {
   const sys = getDnD35SystemContent(state.campaign);
   const poisonDef = sys?.poisons?.[poisonId];
-  if (!sys || !poisonDef || poisonDef.kind !== 'poison') {
+  if (!sys || !poisonDef || !resolveAfflictionBehaviorProfile(poisonDef).craftableAsToxin) {
     return {
       state,
       success: false,
@@ -584,7 +585,7 @@ export function executeDnD35eBrewMagicPoison(
     (typeof metaPoisonId === 'string' ? metaPoisonId : undefined) ??
     itemDef?.coating?.poisonId;
   const poisonDef = poisonId ? sys.poisons?.[poisonId] : undefined;
-  if (!poisonDef || poisonDef.kind !== 'poison') {
+  if (!poisonDef || !resolveAfflictionBehaviorProfile(poisonDef).craftableAsToxin) {
     return { state, success: false, reason: 'Selected item is not a valid poison vial.' };
   }
 
@@ -751,7 +752,7 @@ export function onDnD35eWorkshopRecipeCompleted(
 
   const sys = getDnD35SystemContent(state.campaign);
   const poisonDef = targetPoisonId ? sys?.poisons?.[targetPoisonId] : undefined;
-  if (!poisonDef || poisonDef.kind !== 'poison') {
+  if (!poisonDef || !resolveAfflictionBehaviorProfile(poisonDef).craftableAsToxin) {
     return { state, handled: false };
   }
 

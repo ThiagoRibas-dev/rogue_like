@@ -353,6 +353,10 @@ export interface ActiveStatusEffect {
   readonly afterSightLostRounds?: number | undefined;
   /** Active countdown once sight to `sightAnchoredToEntityId` has been lost (Gap 4). */
   readonly sightLostRemainingRounds?: number | undefined;
+  /** Optional reactive affliction payload triggered when a matching spell/power targets this actor. */
+  readonly reactiveAfflictionId?: string | undefined;
+  /** Optional DC override for `reactiveAfflictionId`. */
+  readonly reactiveAfflictionDc?: number | undefined;
 }
 
 /**

@@ -29,6 +29,7 @@ import { type EntityId, type GameState } from '../../../types/game-state.types.t
 import { isHostile } from '../../../utils/faction.ts';
 import { computeAbilityModifier, computeEffectiveAbilityScore } from '../abilities.ts';
 import { consumeActionCostFromBudget } from '../action_economy.ts';
+import { triggerReactiveSpellAfflictions } from '../afflictions/affliction_reactive_magic.ts';
 import { processDnD35eDamage } from '../cartridge/dnd35e_combat_adapter.ts';
 import { evaluateDnD35eEntityDAG } from '../cartridge/dnd35e_dag_adapter.ts';
 import { evaluateIncomingMagicOrPsionicReaction } from '../combat/immediate_reactions.ts';
@@ -486,6 +487,19 @@ export function executePsionicPower(
     `${casterName} manifests ${power.name} (${modeLabel}, ML ${scaled.manifesterLevel}, DC ${scaled.saveDc}).`,
     MessageLogCategory.System
   );
+
+  const reactivePsionicRes = triggerReactiveSpellAfflictions(runningState, {
+    casterId,
+    targetIds: targets,
+    spell: {
+      school: power.discipline,
+      descriptors: power.descriptors,
+      isPsionic: true
+    },
+    ...(casterPos !== undefined ? { casterPos } : {}),
+    targetPos
+  });
+  runningState = reactivePsionicRes.state;
 
   if (power.wishDescriptor !== undefined) {
     const wishRes = executeWishLikeEffect({

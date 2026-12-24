@@ -1,0 +1,45 @@
+{
+  "detect_disease": {
+    "id": "detect_disease",
+    "name": "Detect Disease",
+    "sourceOrigin": "non_srd",
+    "description": "Reveals incubating diseases, asymptomatic carriers, and tainted food or water within 60 feet.",
+    "level": 0,
+    "levelByClass": {
+      "cleric": 0,
+      "druid": 0,
+      "paladin": 1
+    },
+    "levelByDomain": {},
+    "levelByAccessTag": {},
+    "school": "divination",
+    "descriptors": [],
+    "classification": "spell",
+    "castingTime": "standard",
+    "range": "personal",
+    "duration": "instantaneous",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": false,
+      "focus": false,
+      "divineFocus": false,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": false,
+    "aoeShape": "single",
+    "aoeRadiusFt": 0,
+    "effectUnits": [
+      {
+        "unitId": "detect_disease_scan",
+        "targetRole": "caster",
+        "type": "diagnose_afflictions",
+        "rangeFt": 60,
+        "detectTaintedConsumables": true
+      }
+    ],
+    "tags": ["divination", "disease", "utility"]
+  }
+}

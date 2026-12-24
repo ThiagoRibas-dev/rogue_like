@@ -56,7 +56,8 @@ export const MEDIUM_ARMOR_BONUS_THRESHOLD = 4;
 export function resolveEntitySituationalTagContext(
   state: GameState,
   entityId: EntityId,
-  dndData: DnD35EntityData
+  dndData: DnD35EntityData,
+  options?: { readonly inAntimagicField?: boolean | undefined }
 ): SituationalTagContext {
   const equipment = getComponent(state, entityId, ComponentType.Equipment) as EquipmentComponent | undefined;
   let armorCategory: 'none' | 'light' | 'medium' | 'heavy' | undefined;
@@ -156,9 +157,19 @@ export function resolveEntitySituationalTagContext(
   const activeStatusEffectIds = statuses
     ? statuses.activeEffects.filter((e) => e.duration > 0 || e.isPermanent === true).map((e) => e.effectId)
     : [];
+  const inAntimagicField = options?.inAntimagicField === true;
   const activeStatusGrantedTags: string[] = [];
   for (const eff of statuses?.activeEffects ?? []) {
     if (eff.duration <= 0 && eff.isPermanent !== true) continue;
+    if (
+      inAntimagicField &&
+      (eff.sourcePath?.startsWith('spell:') ||
+        eff.sourcePath?.startsWith('psionic:') ||
+        eff.effectId.startsWith('spell:') ||
+        eff.effectId.startsWith('psionic:'))
+    ) {
+      continue;
+    }
     for (const gTag of eff.grantedTags ?? []) {
       if (!activeStatusGrantedTags.includes(gTag)) activeStatusGrantedTags.push(gTag);
     }

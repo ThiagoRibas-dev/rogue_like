@@ -810,5 +810,23 @@
         ]
       }
     ]
+  },
+  "waterskin": {
+    "spriteId": "item_orange_potion",
+    "id": "waterskin",
+    "name": "Waterskin",
+    "unidentifiedName": "Leather Flask",
+    "description": "A stitched leather waterskin filled with fresh drinking water.",
+    "glyph": "!",
+    "fg": "#38bdf8",
+    "bg": "transparent",
+    "category": "consumable",
+    "weight": 2,
+    "baseValue": 1,
+    "tags": ["water", "beverage", "liquid", "consumable", "haulable"],
+    "consumable": {
+      "effectId": "food_ration",
+      "charges": 2
+    }
   }
 }

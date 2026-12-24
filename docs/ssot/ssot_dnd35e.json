@@ -5793,17 +5793,76 @@
   "src/rulesets/dnd35e/afflictions/affliction_contagion.ts": {
     "domain": "D&D 3.5e: Combat & Tactical Action Resolution",
     "tier": "tier2_cartridge",
-    "responsibility": "Canonical SPOC for Dragon #322 contagious 1-touch contact poison transfers across unarmed/natural hits, grapples, touch spells, and Heal on another actor.",
+    "responsibility": "Canonical SPOC for contagious affliction transfer across Dragon #322 1-touch poisons and declarative stage-gated contagious diseases (alwaysActive or opt-in enableDiseaseContagion).",
     "canonicalEntryPoints": [
+      "triggerContagiousAfflictionContactTransfer",
       "triggerContagiousPoisonContactTransfer",
       "applyGrappleContagiousContactTransfer"
     ],
     "ownershipBoundary": {
-      "includes": "Single-use charge consumption, stripping 'contagious' to prevent epidemics, and delegating exposure to exposeActorToAffliction.",
-      "excludes": "Weapon coating application or general affliction ticking."
+      "includes": "Single-use poison charge consumption, stripping 'contagious' to prevent epidemics, stage-gated disease checks, asymptomatic carrier gating, and delegating exposure to exposeActorToAffliction.",
+      "excludes": "Weapon coating application, tainted items, or general affliction ticking."
     },
     "antiPatterns": [
-      "Never transfer contagious poisons without decrementing contagiousChargesRemaining to 0 and stripping the contagious token."
+      "Never transfer single-touch contagious poisons without decrementing contagiousChargesRemaining to 0 and stripping the contagious token."
+    ]
+  },
+  "src/rulesets/dnd35e/afflictions/affliction_profile.ts": {
+    "domain": "D&D 3.5e: Combat & Tactical Action Resolution",
+    "tier": "tier2_cartridge",
+    "responsibility": "Single-point behavioral trait resolver and macro-behavior strategy dispatcher for all D&D 3.5e afflictions (diseases, BoED afflictions, poisons, BoED ravages, Libris Mortis positoxins).",
+    "canonicalEntryPoints": [
+      "resolveAfflictionPresetByKind",
+      "resolveAfflictionBehaviorProfile",
+      "buildAfflictionEffectTags",
+      "isAfflictionSuspendedByTags",
+      "resolvePostInitialAfflictionStage",
+      "evaluateAfflictionRecoveryStrategy"
+    ],
+    "ownershipBoundary": {
+      "includes": "Translating taxonomy kind presets plus optional JSON behaviorProfile overrides into orthogonal behavioral traits, constructing effect tags, resolving post-initial stage transitions, and executing recovery mode strategies.",
+      "excludes": "Live ECS mutation, save rolling, damage application, or curing workflows."
+    },
+    "antiPatterns": [
+      "Never scatter def.kind === or prog.kind === branches in downstream resolvers; route every behavioral query through resolveAfflictionBehaviorProfile."
+    ]
+  },
+  "src/rulesets/dnd35e/afflictions/affliction_vectors.ts": {
+    "domain": "D&D 3.5e: Combat & Tactical Action Resolution",
+    "tier": "tier2_cartridge",
+    "responsibility": "Canonical SPOC for tainted consumable items, Purify Food and Drink item cleansing, and environmental disease hazards (periodic field ticks and damage > Con unsanitary exposure).",
+    "canonicalEntryPoints": [
+      "isTaintableConsumableItem",
+      "contaminateConsumableItem",
+      "contaminateContainerContents",
+      "purifyConsumableItems",
+      "onDnD35eItemConsumed",
+      "onDnD35eFieldOccupantTick",
+      "checkDnD35eUnsanitaryInjuryExposure"
+    ],
+    "ownershipBoundary": {
+      "includes": "Reading/writing DND35E_TAINT_METADATA_KEY on ItemComponent.customMetadata, scoping Purify Food and Drink away from hostile inventories, and evaluating passive EnvironmentalHazardConfig triggers.",
+      "excludes": "Reactive spell/psionic wards or Dispel Magic checks (affliction_reactive_magic.ts), contact contagion transfer (affliction_contagion.ts), or affliction stage progression (affliction_progression.ts)."
+    },
+    "antiPatterns": [
+      "Never import spell_cast_resolver.ts or dnd35e_damage_processor.ts from affliction_vectors.ts."
+    ]
+  },
+  "src/rulesets/dnd35e/afflictions/affliction_reactive_magic.ts": {
+    "domain": "D&D 3.5e: Combat & Tactical Action Resolution",
+    "tier": "tier2_cartridge",
+    "responsibility": "Canonical SPOC for reactive spell and psionic affliction wards (e.g. BoVD Psychic Poison), Detect Disease scans, and Dispel Magic caster-level affliction dispelling.",
+    "canonicalEntryPoints": [
+      "triggerReactiveSpellAfflictions",
+      "executeDetectDiseaseScan",
+      "dispelMagicAfflictionsOnTarget"
+    ],
+    "ownershipBoundary": {
+      "includes": "Matching reactiveSpellTrigger conditions across spells and psionic powers, scanning creatures and tainted consumables for Detect Disease, and running CL dispel checks on dispellableCasterLevel afflictions.",
+      "excludes": "Passive consumable tainting or environmental field ticks (affliction_vectors.ts) and affliction stage ticking (affliction_progression.ts)."
+    },
+    "antiPatterns": [
+      "Never import spell_cast_resolver.ts or psionics_resolver.ts from affliction_reactive_magic.ts."
     ]
   },
   "src/rulesets/dnd35e/afflictions/affliction_crafting.ts": {

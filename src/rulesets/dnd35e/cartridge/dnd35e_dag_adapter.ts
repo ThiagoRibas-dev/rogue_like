@@ -646,7 +646,13 @@ function evaluateDnD35eEntityDAGInternal(
     overlayGrantedTags.length > 0 || overlaySuppressedTags.size > 0
       ? Array.from(new Set([...baseTags, ...overlayGrantedTags])).filter((t) => !overlaySuppressedTags.has(t))
       : baseTags;
-  const situationalContext = resolveEntitySituationalTagContext(state, entityId, dndData);
+  const inAntimagicField = contextOverride?.inAntimagicField === true;
+  const situationalContext = resolveEntitySituationalTagContext(
+    state,
+    entityId,
+    dndData,
+    inAntimagicField ? { inAntimagicField: true } : undefined
+  );
   const sysContent = getDnD35SystemContent(state.campaign);
   const selfTags =
     prehydrated?.selfTags ??
@@ -928,10 +934,10 @@ function evaluateDnD35eEntityDAGInternal(
   let mergedSelfTags = Array.from(
     new Set([
       ...preItemTags,
-      ...itemContrib.grantedTags,
-      ...incarnumContrib.grantedTags,
-      ...pactContrib.grantedTags,
-      ...auraContrib.grantedTags,
+      ...(inAntimagicField ? itemContrib.mundaneGrantedTags : itemContrib.grantedTags),
+      ...(inAntimagicField ? [] : incarnumContrib.grantedTags),
+      ...(inAntimagicField ? [] : pactContrib.grantedTags),
+      ...(inAntimagicField ? [] : auraContrib.grantedTags),
       ...(resolveShadowcasterClassState(dndData, sysContent).shadowcasterLevel > 0
         ? [DND35E_SHADOW_MAGIC_KEY.TagShadowcaster]
         : []),
@@ -1423,12 +1429,15 @@ function evaluateDnD35eEntityDAGInternal(
     tacticalOptions: activeTacticalOptions
   });
 
+  const effectiveItemImmunities = inAntimagicField ? itemContrib.mundaneImmunities : itemContrib.immunities;
+  const effectiveIncarnumImmunities = inAntimagicField ? [] : incarnumContrib.immunities;
+  const effectiveStatusSpellImmunities = inAntimagicField ? [] : statusSpellImmunities;
   const mergedImmunities = Array.from(
     new Set([
       ...(dndData.immunities ?? []),
-      ...itemContrib.immunities,
-      ...incarnumContrib.immunities,
-      ...statusSpellImmunities
+      ...effectiveItemImmunities,
+      ...effectiveIncarnumImmunities,
+      ...effectiveStatusSpellImmunities
     ])
   );
   const mergedEnergyResistance: Record<string, number> = { ...(dndData.energyResistance ?? {}) };
@@ -1454,7 +1463,9 @@ function evaluateDnD35eEntityDAGInternal(
   const mergedLanguages = Array.from(new Set([...existingLangs, ...grantedLangs, ...itemContrib.grantedLanguages]));
   const hasExtraLanguages = mergedLanguages.length > existingLangs.length;
   const hasExtraImmunities =
-    itemContrib.immunities.length > 0 || incarnumContrib.immunities.length > 0 || statusSpellImmunities.length > 0;
+    effectiveItemImmunities.length > 0 ||
+    effectiveIncarnumImmunities.length > 0 ||
+    effectiveStatusSpellImmunities.length > 0;
   const hasExtraItemDr = itemContrib.temporaryDamageReductions.length > 0;
   const mergedTempDr = hasExtraItemDr
     ? [...(dndData.temporaryDamageReductions ?? []), ...itemContrib.temporaryDamageReductions]

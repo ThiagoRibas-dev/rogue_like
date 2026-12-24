@@ -1,0 +1,38 @@
+{
+  "creeping_nullscourge": {
+    "id": "creeping_nullscourge",
+    "name": "Creeping Nullscourge",
+    "kind": "poison",
+    "magicClass": "su",
+    "deliveryVectors": ["injury"],
+    "saveType": "fort",
+    "defaultDc": 25,
+    "incubation": { "mode": "fixed", "turns": 10, "unit": "minute" },
+    "initialEffects": {
+      "abilityDeltas": [{ "ability": "con", "dice": "1d6", "mode": "damage" }],
+      "preventNaturalAbilityHealing": true,
+      "preventMagicalAbilityHealing": true
+    },
+    "periodicEffects": {
+      "saveOnTrigger": true,
+      "intervalDiceOrFixed": "1 minute",
+      "intervalTurns": 10,
+      "maxStages": 2,
+      "payload": {
+        "abilityDeltas": [{ "ability": "con", "dice": "2d6", "mode": "damage" }],
+        "preventNaturalAbilityHealing": true,
+        "preventMagicalAbilityHealing": true
+      }
+    },
+    "recovery": { "mode": "single_stage", "savesRequired": 1 },
+    "cureRequirements": {
+      "dispellableCasterLevel": 12
+    },
+    "targetingAndBypass": {
+      "antimagic": true
+    },
+    "marketPriceGp": 1000,
+    "craftDc": 28,
+    "description": "Drow of the Underdark Table 4-4 antimagic injury poison (DC 25, 1d6 Con / 2d6 Con); suppresses magical poison immunities, Delay Poison, and magical save bonuses while blocking natural and magical ability healing until cured or dispelled (CL 12)."
+  }
+}

@@ -23,6 +23,11 @@ import {
 } from './affliction_payload.ts';
 import { DND35E_POISON_QUALITY } from '../constants/protocol_keys.constants.ts';
 import {
+  buildAfflictionEffectTags,
+  resolveAfflictionBehaviorProfile,
+  resolvePostInitialAfflictionStage
+} from './affliction_profile.ts';
+import {
   getGrippingDegreeFromQualities,
   hasPoisonQuality,
   resolveEffectivePoisonQualities
@@ -100,7 +105,12 @@ export function exposeActorToAffliction(params: ExposeActorToAfflictionParams): 
   }
 
   const vector = params.vectorOverride ?? def.deliveryVectors[0]!;
-  const targetDag = evaluateDnD35eEntityDAG(runningState, params.targetId);
+  const inAntimagicField = def.targetingAndBypass.antimagic === true;
+  const targetDag = evaluateDnD35eEntityDAG(
+    runningState,
+    params.targetId,
+    inAntimagicField ? { inAntimagicField: true } : undefined
+  );
   const targetDnd = targetDag?.dndData ?? getDnD35EntityData(runningState, params.targetId);
   const targetSelfTags = targetDag?.selfTags ?? [];
   const targetImmunities = targetDag?.dndData.immunities ?? targetDnd.immunities;
@@ -129,10 +139,12 @@ export function exposeActorToAffliction(params: ExposeActorToAfflictionParams): 
     };
   }
 
-  // Diseases do not stack duplicate infections of the same diseaseId while already active.
+  const profile = resolveAfflictionBehaviorProfile(def);
+
+  // Unique-per-id afflictions (diseases, exalted afflictions) do not stack duplicate infections while active.
   const existingStatuses = getComponent(runningState, params.targetId, ComponentType.StatusEffects) as
     StatusEffectsComponent | undefined;
-  if (def.kind === 'disease') {
+  if (profile.stackingMode === 'unique_per_id') {
     const alreadyInfected = (existingStatuses?.activeEffects ?? []).some(
       (e) => e.progressionState?.payloadId === def.id && e.progressionState.stage !== 'recovered'
     );
@@ -153,20 +165,17 @@ export function exposeActorToAffliction(params: ExposeActorToAfflictionParams): 
     );
   }
 
-  const effectTags: string[] = [
-    `effect:${def.kind}`,
-    `origin:${effectiveOrigin}`,
-    `vector:${vector}`,
-    ...(def.kind === 'ravage' ? ['ravage', 'exalted', 'good'] : [])
-  ];
+  const effectTags = [...buildAfflictionEffectTags(def, effectiveOrigin, vector)];
   const deliveryVector = resolveActorSaveVector(vector);
+  let initialNaturalRoll: number | undefined;
 
   if (params.skipInitialSave !== true && !immCheck.suspendedByWard) {
     const saveMod = resolveContextualAfflictionSaveBonus({
       state: runningState,
       targetId: params.targetId,
       saveType: def.saveType,
-      effectTags
+      effectTags,
+      ...(inAntimagicField ? { inAntimagicField: true } : {})
     });
     const saveRes = resolveActorSavingThrow({
       state: runningState,
@@ -183,6 +192,7 @@ export function exposeActorToAffliction(params: ExposeActorToAfflictionParams): 
       ...(params.forcedSaveRoll !== undefined ? { forcedNaturalRoll: params.forcedSaveRoll } : {})
     });
     runningState = saveRes.state;
+    initialNaturalRoll = saveRes.naturalRoll;
     if (saveRes.success) {
       runningState = addMessage(
         runningState,
@@ -208,8 +218,17 @@ export function exposeActorToAffliction(params: ExposeActorToAfflictionParams): 
     def.periodicEffects.intervalTurns
   );
   const rulesetOpts = resolveDnD35eRulesetOptions(runningState.campaign);
+  const becomesAsymptomaticCarrier =
+    !immCheck.suspendedByWard &&
+    initialNaturalRoll === 1 &&
+    rulesetOpts.enableAsymptomaticCarrierOnNat1 === true &&
+    profile.asymptomaticCarrierEligible &&
+    def.contagious?.enabled === true;
   const usesIncubation =
-    params.immediateOnset !== true && def.incubation.mode !== 'immediate' && def.initialEffects === undefined;
+    !becomesAsymptomaticCarrier &&
+    params.immediateOnset !== true &&
+    def.incubation.mode !== 'immediate' &&
+    def.initialEffects === undefined;
 
   let nextStage: StatusProgressionState['stage'] = 'secondary_pending';
   let turnsUntilNextCheck = 0;
@@ -219,6 +238,9 @@ export function exposeActorToAffliction(params: ExposeActorToAfflictionParams): 
     // is suspended until the ward expires, then resolves on the first unsuspended turn.
     nextStage = 'initial_pending';
     turnsUntilNextCheck = 1;
+  } else if (becomesAsymptomaticCarrier) {
+    nextStage = 'repeating';
+    turnsUntilNextCheck = intervalTurns;
   } else if (usesIncubation) {
     nextStage = 'incubating';
     turnsUntilNextCheck = resolveIncubationTurns(runningState, def);
@@ -279,7 +301,7 @@ export function exposeActorToAffliction(params: ExposeActorToAfflictionParams): 
       nextStage = 'repeating';
     } else if (def.incubation.mode !== 'immediate') {
       turnsUntilNextCheck = resolveIncubationTurns(runningState, def);
-      nextStage = def.kind === 'disease' ? 'repeating' : 'secondary_pending';
+      nextStage = resolvePostInitialAfflictionStage(def);
     } else {
       turnsUntilNextCheck = intervalTurns;
       nextStage = 'repeating';
@@ -287,7 +309,7 @@ export function exposeActorToAffliction(params: ExposeActorToAfflictionParams): 
   }
 
   const isBlindIncubation =
-    nextStage === 'incubating' && def.kind === 'disease' && rulesetOpts.hiddenDiseaseIncubation === true;
+    nextStage === 'incubating' && profile.concealableDuringIncubation && rulesetOpts.hiddenDiseaseIncubation === true;
 
   const hasRepeating = hasPoisonQuality(mergedQualities, DND35E_POISON_QUALITY.Repeating);
   const isMounting = hasPoisonQuality(mergedQualities, DND35E_POISON_QUALITY.Mounting);
@@ -317,8 +339,17 @@ export function exposeActorToAffliction(params: ExposeActorToAfflictionParams): 
     ...(def.cureRequirements.requiredLockTagsFirst.length > 0
       ? { lockedByTags: [...def.cureRequirements.requiredLockTagsFirst] }
       : {}),
-    ...(isBlindIncubation ? { isHiddenUntilOnset: true, diagnosed: false } : { diagnosed: true }),
-    interruptsTimeSkip: true,
+    ...(becomesAsymptomaticCarrier
+      ? {
+          asymptomaticCarrier: true,
+          suppressPeriodicDamage: true,
+          isHiddenUntilOnset: true,
+          diagnosed: false
+        }
+      : isBlindIncubation
+        ? { isHiddenUntilOnset: true, diagnosed: false }
+        : { diagnosed: true }),
+    interruptsTimeSkip: !becomesAsymptomaticCarrier,
     lastCheckTurn: runningState.globalTurn || 0,
     lastOutcome: 'failed',
     ...(mergedQualities.length > 0 ? { qualities: mergedQualities } : {}),
@@ -326,25 +357,30 @@ export function exposeActorToAffliction(params: ExposeActorToAfflictionParams): 
     ...(hasContagious ? { contagiousChargesRemaining: 1 } : {})
   };
 
-  const baseStatusId = def.kind === 'disease' ? 'diseased' : 'poison';
-  const rawKey = def.kind === 'disease' ? `disease:${def.id}` : `poison:${def.id}`;
+  const baseStatusId = profile.baseStatusId;
+  const rawKey = `${profile.keyPrefix}:${def.id}`;
+  const blocksNaturalHeal =
+    def.initialEffects?.preventNaturalAbilityHealing === true ||
+    def.periodicEffects.payload.preventNaturalAbilityHealing === true ||
+    grippingDegree > 0;
+  const blocksMagicalHeal =
+    def.initialEffects?.preventMagicalAbilityHealing === true ||
+    def.periodicEffects.payload.preventMagicalAbilityHealing === true ||
+    inAntimagicField;
   const grantedTags = Array.from(
     new Set([
-      `effect:${def.kind}`,
-      `origin:${effectiveOrigin}`,
-      `vector:${vector}`,
+      ...effectTags,
       ...def.cureRequirements.requiredLockTagsFirst,
-      ...(def.periodicEffects.payload.preventNaturalAbilityHealing || grippingDegree > 0
-        ? ['prevent_natural_ability_healing']
-        : []),
-      ...(def.periodicEffects.payload.preventMagicalAbilityHealing ? ['prevent_magical_ability_healing'] : []),
-      ...(def.targetingAndBypass.antimagic ? ['antimagic'] : [])
+      ...(blocksNaturalHeal ? ['prevent_natural_ability_healing'] : []),
+      ...(blocksMagicalHeal ? ['prevent_magical_ability_healing'] : []),
+      ...(inAntimagicField ? ['antimagic'] : [])
     ])
   );
 
-  // Use deterministic collision-free instance key for poisons so stacked doses track independent timers.
+  // Use deterministic collision-free instance keys for independently stacking afflictions so doses track separate timers.
+  const stacksIndependently = profile.stackingMode === 'stack_independent';
   let effectKey = rawKey;
-  if (def.kind !== 'disease') {
+  if (stacksIndependently) {
     const existingIds = new Set((existingStatuses?.activeEffects ?? []).map((e) => e.effectId));
     if (existingIds.has(effectKey)) {
       let seq = 2;
@@ -371,8 +407,8 @@ export function exposeActorToAffliction(params: ExposeActorToAfflictionParams): 
       ...(params.casterLevel !== undefined ? { casterLevel: params.casterLevel } : {}),
       grantedTags,
       isPermanent: true,
-      replaceExisting: def.kind === 'disease',
-      allowMultipleInstances: def.kind !== 'disease',
+      replaceExisting: !stacksIndependently,
+      allowMultipleInstances: stacksIndependently,
       progressionState
     }
   );

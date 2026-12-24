@@ -494,6 +494,21 @@ export const DnD35SpellEffectUnitSchema = z.discriminatedUnion('type', [
     removeDice: z.string().optional(),
     saveType: z.enum(['fort', 'ref', 'will']).optional(),
     rangeFt: z.number().int().positive().default(60)
+  }),
+  SpellEffectUnitBaseSchema.extend({
+    type: z.literal('diagnose_afflictions'),
+    rangeFt: z.number().int().positive().default(60),
+    detectTaintedConsumables: z.boolean().default(true)
+  }),
+  SpellEffectUnitBaseSchema.extend({
+    type: z.literal('purify_consumables'),
+    rangeFt: z.number().int().positive().default(10)
+  }),
+  SpellEffectUnitBaseSchema.extend({
+    type: z.literal('apply_reactive_affliction_ward'),
+    afflictionId: z.string().min(1),
+    durationTurnsPerLevel: z.number().int().positive().optional(),
+    dcOverride: z.number().int().positive().optional()
   })
 ]);
 export type DnD35SpellEffectUnit = z.infer<typeof DnD35SpellEffectUnitSchema>;

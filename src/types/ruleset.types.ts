@@ -5,6 +5,7 @@ import type {
   CampaignData,
   CurrencyConfig,
   EntityTemplate,
+  FieldDefinition,
   StatusEffectDefinition,
   WorldClockConfig
 } from './campaign.types.ts';
@@ -18,6 +19,7 @@ import type {
   ActiveStatusEffect,
   ActorDeathDisposition,
   AttitudeTier,
+  FieldComponent,
   ItemLegacyComponent,
   ItemOverlayEntry,
   MovementModes,
@@ -1298,6 +1300,35 @@ export interface RulesetContract {
     readonly handled?: boolean | undefined;
     readonly messages?: ReadonlyArray<string> | undefined;
   };
+
+  /**
+   * Optional hook invoked when a consumable or organic item is consumed (`eat`, `drink`, `apply`)
+   * immediately before charge decrement or entity removal so cartridges can read item metadata.
+   */
+  readonly onItemConsumed?: (
+    state: GameState,
+    params: {
+      readonly consumerId: EntityId;
+      readonly targetId: EntityId;
+      readonly itemEntityId: EntityId;
+      readonly verb: 'eat' | 'drink' | 'apply';
+    }
+  ) => GameState;
+
+  /**
+   * Optional hook invoked during field ticks for living fighter occupants standing inside a field
+   * that declares a `hazardPayloadId` (excluding `damage_exceeds_con` hazards triggered on injury).
+   */
+  readonly onFieldOccupantTick?: (
+    state: GameState,
+    params: {
+      readonly fieldEntityId: EntityId;
+      readonly fieldDef: FieldDefinition;
+      readonly fieldComponent: FieldComponent;
+      readonly occupantId: EntityId;
+      readonly interaction?: InteractionChain | undefined;
+    }
+  ) => GameState;
 }
 
 /** Optional Cartridge-supplied Zod schemas overlaid by the Campaign Editor & Reference Indexer (`M226`). */

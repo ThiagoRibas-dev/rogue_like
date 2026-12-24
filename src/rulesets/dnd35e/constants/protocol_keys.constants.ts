@@ -884,3 +884,17 @@ export const DND35E_POISON_QUALITY_VALUES: readonly [DnD35PoisonQualityToken, ..
   DND35E_POISON_QUALITY.Contagious,
   DND35E_POISON_QUALITY.SpellResistant
 ];
+
+/** Canonical Tier 2 D&D 3.5e consumable/item taint and reactive-ward metadata keys. */
+export const DND35E_TAINT_METADATA_KEY = {
+  AfflictionId: 'taintedAfflictionId',
+  Vector: 'taintedVector',
+  DcOverride: 'taintedDcOverride',
+  Qualities: 'taintedQualities',
+  SourceEntityId: 'taintedSourceEntityId',
+  ReactiveAfflictionId: 'reactiveAfflictionId',
+  ReactiveDcOverride: 'reactiveDcOverride'
+} as const;
+
+/** Canonical D&D 3.5e Heal check DC required to diagnose a hidden incubating disease or asymptomatic carrier. */
+export const DND35E_DIAGNOSIS_HEAL_DC = 20;

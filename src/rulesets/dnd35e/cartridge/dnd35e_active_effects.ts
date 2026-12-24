@@ -18,6 +18,11 @@ import {
 import type { EntityId, GameState } from '../../../types/game-state.types.ts';
 import type { ActiveEffectDisplayDTO } from '../../../types/ruleset.types.ts';
 import { formatTurnDurationCompact } from '../../../utils/duration.ts';
+import {
+  isAfflictionSuspendedByTags,
+  resolveAfflictionBehaviorProfile,
+  resolveAfflictionPresetByKind
+} from '../afflictions/affliction_profile.ts';
 import { formatPoisonQualitiesLabel } from '../afflictions/affliction_qualities.ts';
 import { DND35E_MANEUVER_KEY } from '../constants/protocol_keys.constants.ts';
 import { evaluateLethalDamageInterception } from '../combat/lethal_interception.ts';
@@ -224,28 +229,14 @@ export function projectDnD35eActiveEffects(
     let sourceLabel = eff.sourcePath?.startsWith('spell:') ? 'Spell' : 'Status';
 
     if (prog) {
-      switch (prog.kind) {
-        case 'disease':
-          sourceLabel = 'Disease';
-          break;
-        case 'ravage':
-          sourceLabel = 'Ravage';
-          break;
-        case 'affliction':
-          sourceLabel = 'Affliction';
-          break;
-        case 'positoxin':
-          sourceLabel = 'Positoxin';
-          break;
-        case 'poison':
-          sourceLabel = 'Poison';
-          break;
-        default:
-          sourceLabel = 'Affliction';
-          break;
-      }
+      const affDef = sysContent?.poisons?.[prog.payloadId] ?? sysContent?.diseases?.[prog.payloadId];
+      const profile = affDef ? resolveAfflictionBehaviorProfile(affDef) : resolveAfflictionPresetByKind(prog.kind);
+      sourceLabel = profile?.sourceLabel ?? 'Affliction';
       nextCheckInTurns = prog.turnsUntilNextCheck > 0 ? prog.turnsUntilNextCheck : undefined;
-      if (prog.stage === 'initial_pending') {
+      if (prog.asymptomaticCarrier === true && prog.diagnosed === true) {
+        stageLabel = 'Asymptomatic Carrier';
+        nextCheckInTurns = undefined;
+      } else if (prog.stage === 'initial_pending') {
         stageLabel = 'Pending (Delayed)';
       } else if (prog.stage === 'incubating') {
         stageLabel =
@@ -270,14 +261,12 @@ export function projectDnD35eActiveEffects(
           locks.includes('lock:curse') ? 'Locked (Curse — Remove Curse req.)' : `Locked (${locks.join(', ')})`
         );
       }
-      const suspendTag = `suspend_status_tag:effect:${prog.kind}`;
-      const isSuspended = allActiveEffects.some(
-        (other) =>
-          other.effectId !== eff.effectId &&
-          ((other.grantedTags ?? []).includes(suspendTag) ||
-            (prog.kind === 'poison' && (other.grantedTags ?? []).includes('delay_poison_active')) ||
-            (prog.kind === 'disease' && (other.grantedTags ?? []).includes('delay_disease_active')))
+      const otherGrantedTags = new Set<string>(
+        allActiveEffects.filter((other) => other.effectId !== eff.effectId).flatMap((other) => other.grantedTags ?? [])
       );
+      const isSuspended =
+        profile !== undefined &&
+        isAfflictionSuspendedByTags(profile, otherGrantedTags, affDef?.targetingAndBypass.antimagic === true);
       if (isSuspended) {
         lockAnnotations.push('Delayed (Ward)');
       }

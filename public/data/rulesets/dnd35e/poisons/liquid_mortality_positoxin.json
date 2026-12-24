@@ -1,0 +1,35 @@
+{
+  "liquid_mortality_positoxin": {
+    "id": "liquid_mortality_positoxin",
+    "name": "Liquid Mortality",
+    "kind": "positoxin",
+    "magicClass": "su",
+    "deliveryVectors": ["injury"],
+    "saveType": "fort",
+    "defaultDc": 20,
+    "incubation": { "mode": "fixed", "turns": 10, "unit": "minute" },
+    "initialEffects": {
+      "abilityDeltas": [{ "ability": "str", "dice": "1d4", "mode": "drain" }]
+    },
+    "periodicEffects": {
+      "saveOnTrigger": true,
+      "intervalDiceOrFixed": "1 minute",
+      "intervalTurns": 10,
+      "maxStages": 2,
+      "payload": {
+        "abilityDeltas": [{ "ability": "str", "dice": "2d4", "mode": "drain" }]
+      }
+    },
+    "recovery": { "mode": "single_stage", "savesRequired": 1 },
+    "targetingAndBypass": {
+      "requiredTargetTagsAny": ["type:undead"],
+      "bypassImmunityTags": ["poison", "undead"]
+    },
+    "onZeroScoreOrDeath": {
+      "destroyTargetOnZeroAbility": "str"
+    },
+    "marketPriceGp": 1250,
+    "craftDc": 40,
+    "description": "Libris Mortis Table 4-1 injury positoxin targeting undead (1d4 Str drain initial / 2d4 Str drain secondary); unlike lesser positoxins, drains Strength to 0 and immediately destroys the undead."
+  }
+}

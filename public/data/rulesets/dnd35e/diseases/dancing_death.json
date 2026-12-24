@@ -1,0 +1,41 @@
+{
+  "dancing_death": {
+    "id": "dancing_death",
+    "name": "Dancing Death",
+    "kind": "disease",
+    "magicClass": "ex",
+    "deliveryVectors": ["contact", "inhaled"],
+    "saveType": "fort",
+    "defaultDc": 16,
+    "incubation": {
+      "mode": "dice",
+      "dice": "1d3",
+      "unit": "day"
+    },
+    "periodicEffects": {
+      "saveOnTrigger": false,
+      "intervalDiceOrFixed": "1 day",
+      "payload": {
+        "abilityDeltas": [
+          { "ability": "dex", "dice": "1d4", "mode": "damage" },
+          { "ability": "con", "dice": "1d2", "mode": "damage" }
+        ]
+      }
+    },
+    "recovery": {
+      "mode": "consecutive_saves",
+      "savesRequired": 2
+    },
+    "contagious": {
+      "enabled": true,
+      "alwaysActive": true,
+      "vectors": ["contact"],
+      "minStageIndex": 1,
+      "maxStageIndex": 2,
+      "contagiousWhileAsymptomatic": false,
+      "transferMode": "unlimited",
+      "dcOffset": 0
+    },
+    "description": "Erratic twitching plague (Contact/Inhaled DC 16, 1d3 days) that is actively contagious during early symptomatic stages (stages 1 through 2) and ceases spreading once it reaches stage 3."
+  }
+}

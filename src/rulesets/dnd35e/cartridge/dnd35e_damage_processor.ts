@@ -45,6 +45,7 @@ import {
   shouldActorUseNegativeHpBuffer,
   syncDnD35eVitalityAfterHpChange
 } from './dnd35e_downed_state.ts';
+import { checkDnD35eUnsanitaryInjuryExposure } from '../afflictions/affliction_vectors.ts';
 
 const TEMP_HP_ABSORB_TEXT_COLOR = '#38bdf8';
 
@@ -296,6 +297,9 @@ export function processDnD35eDamage(
       tookLethalDamage: hpDamage > 0,
       ...(lastAttackerId !== undefined ? { killerId: lastAttackerId } : {})
     });
+    if (hpDamage > 0 && getComponent(nextState, entityId, ComponentType.Death) === undefined) {
+      nextState = checkDnD35eUnsanitaryInjuryExposure(nextState, entityId, hpDamage);
+    }
     if (newHp < 0 || vitality.status === 'stable' || vitality.status === 'dead') {
       nextState = clearPsionicFocusOnZeroPpOrSleep(nextState, entityId, 'unconscious');
     }

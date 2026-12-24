@@ -93,7 +93,7 @@ import { executeWildShapePoolActivation } from '../wild_shape.ts';
 import { executeDragonBreathWeaponMode, executeMetaBreathToggle } from './breath_weapon_resolver.ts';
 import { applyConditionWithEscalation } from './condition_registry.ts';
 import { executeImmediateSelfStatusReaction, initiateImmediateEvadeTeleportTargeting } from './immediate_reactions.ts';
-import { cureOrTreatDnD35eAfflictions } from '../afflictions/affliction_cure.ts';
+import { checkMagicalAbilityHealingAllowed, cureOrTreatDnD35eAfflictions } from '../afflictions/affliction_cure.ts';
 import { applyDnD35eHealingToActor } from './maneuver_healing.ts';
 import { armDeclaredRollBonusStatus } from './roll_intervention.ts';
 import { resolveActorSavingThrow } from './saving_throw_resolver.ts';
@@ -1715,15 +1715,23 @@ function executeDeclarativePoolAction(
       const healRes = applyDnD35eHealingToActor(nextState, recId, hpHealed);
       nextState = healRes.state;
       if (action.abilityDamageHealPerStep > 0 && recId !== actorId) {
-        const recDnd = getDnD35EntityData(nextState, recId);
-        const abRestore = effectiveSteps * action.abilityDamageHealPerStep;
-        const abs = { ...recDnd.abilityScores };
-        for (const abKey of ['str', 'dex', 'con', 'int', 'wis', 'cha'] as const) {
-          if (abs[abKey].damage > 0) {
-            abs[abKey] = { ...abs[abKey], damage: Math.max(0, abs[abKey].damage - abRestore) };
+        const abHealCheck = checkMagicalAbilityHealingAllowed({
+          state: nextState,
+          targetId: recId,
+          casterLevel: casterHd
+        });
+        nextState = abHealCheck.state;
+        if (abHealCheck.allowed) {
+          const recDnd = getDnD35EntityData(nextState, recId);
+          const abRestore = effectiveSteps * action.abilityDamageHealPerStep;
+          const abs = { ...recDnd.abilityScores };
+          for (const abKey of ['str', 'dex', 'con', 'int', 'wis', 'cha'] as const) {
+            if (abs[abKey].damage > 0) {
+              abs[abKey] = { ...abs[abKey], damage: Math.max(0, abs[abKey].damage - abRestore) };
+            }
           }
+          nextState = setDnD35EntityData(nextState, recId, { ...recDnd, abilityScores: abs });
         }
-        nextState = setDnD35EntityData(nextState, recId, { ...recDnd, abilityScores: abs });
       }
       if (action.grantsDiseaseAndPoisonNeutralize) {
         nextState = cureOrTreatDnD35eAfflictions({

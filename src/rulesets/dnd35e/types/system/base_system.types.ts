@@ -340,7 +340,12 @@ export const DnD35RulesetOptionsSchema = z
     hiddenDiseaseIncubation: z
       .boolean()
       .default(false)
-      .describe('Hide Incubating Diseases Until Onset (Rules Compendium)')
+      .describe('Hide Incubating Diseases Until Onset (Rules Compendium)'),
+    enableDiseaseContagion: z.boolean().default(false).describe('Enable Contagious Disease Contact Transfer'),
+    enableAsymptomaticCarrierOnNat1: z
+      .boolean()
+      .default(false)
+      .describe('Natural 1 Initial Save Creates Asymptomatic Carrier')
   })
   .describe('D&D 3.5e Ruleset Options');
 /** Inferred type for campaign-configurable D&D 3.5e ruleset options. */

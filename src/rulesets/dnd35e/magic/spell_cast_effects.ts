@@ -855,64 +855,76 @@ function applySingleSpellUnit(
         (r) => r.ruleKey === 'clears_negative_levels_and_ability_drain' && r.value === true
       );
       if (clearsDrain) {
+        const abHealCheck = checkMagicalAbilityHealingAllowed({
+          state: runningState,
+          targetId,
+          casterLevel
+        });
+        runningState = abHealCheck.state;
         let restoredAnything = false;
         const preDnd = getDnD35EntityData(runningState, targetId);
         if ((preDnd.negativeLevels ?? 0) > 0) {
           runningState = applyNegativeLevelsToActor(runningState, targetId, 0);
           restoredAnything = true;
         }
-        const curDnd = getDnD35EntityData(runningState, targetId);
-        const nextAbilities: Record<string, AbilityScoresRecord[keyof AbilityScoresRecord]> = {
-          ...curDnd.abilityScores
-        };
-        for (const abId of ALL_ABILITY_IDS) {
-          const score = curDnd.abilityScores[abId];
-          if (score.damage > 0 || score.drain > 0 || score.tempPenalty > 0) {
-            nextAbilities[abId] = { ...score, damage: 0, drain: 0, tempPenalty: 0 };
+        if (abHealCheck.allowed) {
+          const curDnd = getDnD35EntityData(runningState, targetId);
+          const nextAbilities: Record<string, AbilityScoresRecord[keyof AbilityScoresRecord]> = {
+            ...curDnd.abilityScores
+          };
+          for (const abId of ALL_ABILITY_IDS) {
+            const score = curDnd.abilityScores[abId];
+            if (score.damage > 0 || score.drain > 0 || score.tempPenalty > 0) {
+              nextAbilities[abId] = { ...score, damage: 0, drain: 0, tempPenalty: 0 };
+              restoredAnything = true;
+            }
+          }
+          const abilityIdSet = new Set<string>(ALL_ABILITY_IDS);
+          const existingMods = curDnd.statModifiers ?? [];
+          const removedPrefixes = new Set<string>();
+          const cleanedMods = existingMods.filter((m) => {
+            const shouldRemove = m.origin === 'spell' && m.value < 0 && abilityIdSet.has(m.targetStat);
+            if (shouldRemove && m.sourcePath) {
+              removedPrefixes.add(m.sourcePath.split('/').slice(0, 2).join('/'));
+            }
+            return !shouldRemove;
+          });
+          if (cleanedMods.length !== existingMods.length) {
             restoredAnything = true;
           }
-        }
-        const abilityIdSet = new Set<string>(ALL_ABILITY_IDS);
-        const existingMods = curDnd.statModifiers ?? [];
-        const removedPrefixes = new Set<string>();
-        const cleanedMods = existingMods.filter((m) => {
-          const shouldRemove = m.origin === 'spell' && m.value < 0 && abilityIdSet.has(m.targetStat);
-          if (shouldRemove && m.sourcePath) {
-            removedPrefixes.add(m.sourcePath.split('/').slice(0, 2).join('/'));
-          }
-          return !shouldRemove;
-        });
-        if (cleanedMods.length !== existingMods.length) {
-          restoredAnything = true;
-        }
-        if (restoredAnything) {
-          runningState = setDnD35EntityData(runningState, targetId, {
-            ...curDnd,
-            abilityScores: nextAbilities as unknown as AbilityScoresRecord,
-            statModifiers: cleanedMods
-          });
-          if (removedPrefixes.size > 0) {
-            const statusComp = getComponent(runningState, targetId, ComponentType.StatusEffects) as
-              StatusEffectsComponent | undefined;
-            if (statusComp) {
-              const filteredStatuses = statusComp.activeEffects.filter((eff) => {
-                if (!eff.sourcePath || !removedPrefixes.has(eff.sourcePath)) return true;
-                const stillHasMods = cleanedMods.some((m) => (m.sourcePath ?? '').startsWith(eff.sourcePath!));
-                return stillHasMods || eff.linkedConditionId !== undefined || (eff.grantedTags?.length ?? 0) > 0;
-              });
-              if (filteredStatuses.length === 0) {
-                runningState = removeComponent(runningState, targetId, ComponentType.StatusEffects);
-              } else if (filteredStatuses.length !== statusComp.activeEffects.length) {
-                runningState = addComponent(runningState, targetId, {
-                  ...statusComp,
-                  activeEffects: filteredStatuses
+          if (restoredAnything) {
+            runningState = setDnD35EntityData(runningState, targetId, {
+              ...curDnd,
+              abilityScores: nextAbilities as unknown as AbilityScoresRecord,
+              statModifiers: cleanedMods
+            });
+            if (removedPrefixes.size > 0) {
+              const statusComp = getComponent(runningState, targetId, ComponentType.StatusEffects) as
+                StatusEffectsComponent | undefined;
+              if (statusComp) {
+                const filteredStatuses = statusComp.activeEffects.filter((eff) => {
+                  if (!eff.sourcePath || !removedPrefixes.has(eff.sourcePath)) return true;
+                  const stillHasMods = cleanedMods.some((m) => (m.sourcePath ?? '').startsWith(eff.sourcePath!));
+                  return stillHasMods || eff.linkedConditionId !== undefined || (eff.grantedTags?.length ?? 0) > 0;
                 });
+                if (filteredStatuses.length === 0) {
+                  runningState = removeComponent(runningState, targetId, ComponentType.StatusEffects);
+                } else if (filteredStatuses.length !== statusComp.activeEffects.length) {
+                  runningState = addComponent(runningState, targetId, {
+                    ...statusComp,
+                    activeEffects: filteredStatuses
+                  });
+                }
               }
             }
           }
+        }
+        if (restoredAnything) {
           runningState = addMessage(
             runningState,
-            `${spell.name} restores drained abilities and dispels negative levels.`,
+            abHealCheck.allowed
+              ? `${spell.name} restores drained abilities and dispels negative levels.`
+              : `${spell.name} dispels negative levels (ability restoration remains blocked).`,
             MessageLogCategory.System
           );
         }
@@ -1125,6 +1137,9 @@ function applySingleSpellUnit(
     case 'resurrection':
     case 'corpse_commune':
     case 'modify_taint':
+    case 'diagnose_afflictions':
+    case 'purify_consumables':
+    case 'apply_reactive_affliction_ward':
       return applySpecialSpellUnit({
         state: runningState,
         casterId,

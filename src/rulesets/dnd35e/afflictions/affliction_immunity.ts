@@ -1,4 +1,9 @@
 import type { AbilityScoresRecord } from '../types/stats.types.ts';
+import {
+  buildAfflictionEffectTags,
+  isAfflictionSuspendedByTags,
+  resolveAfflictionBehaviorProfile
+} from './affliction_profile.ts';
 import type {
   DnD35AfflictionDefinition,
   DnD35AfflictionMagicClass,
@@ -113,19 +118,15 @@ export function checkActorAfflictionImmunity(params: {
     }
   }
 
-  const afflictionTagSet = new Set<string>([
-    affliction.kind,
-    `effect:${affliction.kind}`,
-    `origin:${effectiveOrigin}`,
-    `vector:${vector}`,
-    ...(params.extraEffectTags ?? []).map((t) => t.toLowerCase())
-  ]);
-
-  const suspendTag = `suspend_status_tag:effect:${affliction.kind}`;
-  const isSuspendedByWard =
-    targetTagSet.has(suspendTag) ||
-    (affliction.kind === 'poison' && targetTagSet.has('delay_poison_active')) ||
-    (affliction.kind === 'disease' && targetTagSet.has('delay_disease_active'));
+  const profile = resolveAfflictionBehaviorProfile(affliction);
+  const afflictionTagSet = new Set<string>(
+    buildAfflictionEffectTags(affliction, effectiveOrigin, vector, params.extraEffectTags)
+  );
+  const isSuspendedByWard = isAfflictionSuspendedByTags(
+    profile,
+    targetTagSet,
+    affliction.targetingAndBypass.antimagic === true
+  );
 
   for (const rawImm of targetImmunities) {
     const lowerImm = rawImm.toLowerCase();

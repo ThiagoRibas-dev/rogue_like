@@ -1,0 +1,35 @@
+{
+  "sunlight_oil_positoxin": {
+    "id": "sunlight_oil_positoxin",
+    "name": "Sunlight Oil",
+    "kind": "positoxin",
+    "magicClass": "su",
+    "deliveryVectors": ["contact"],
+    "saveType": "fort",
+    "defaultDc": 16,
+    "incubation": { "mode": "fixed", "turns": 10, "unit": "minute" },
+    "initialEffects": {
+      "abilityDeltas": [{ "ability": "str", "dice": "1d3", "mode": "drain", "minimumScore": 1 }]
+    },
+    "periodicEffects": {
+      "saveOnTrigger": true,
+      "intervalDiceOrFixed": "1 minute",
+      "intervalTurns": 10,
+      "maxStages": 2,
+      "payload": {
+        "abilityDeltas": [
+          { "ability": "dex", "dice": "1d3", "mode": "drain", "minimumScore": 1 },
+          { "ability": "str", "dice": "1d3", "mode": "drain", "minimumScore": 1 }
+        ]
+      }
+    },
+    "recovery": { "mode": "single_stage", "savesRequired": 1 },
+    "targetingAndBypass": {
+      "requiredTargetTagsAny": ["type:undead"],
+      "bypassImmunityTags": ["poison", "undead"]
+    },
+    "marketPriceGp": 1300,
+    "craftDc": 32,
+    "description": "Libris Mortis Table 4-1 contact positoxin targeting undead (1d3 Str drain initial / 1d3 Dex + 1d3 Str drain secondary; cannot reduce ability scores below 1)."
+  }
+}

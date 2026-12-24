@@ -1,0 +1,34 @@
+{
+  "the_calling_poison": {
+    "id": "the_calling_poison",
+    "name": "The Calling",
+    "kind": "poison",
+    "magicClass": "su",
+    "deliveryVectors": ["ingested"],
+    "saveType": "fort",
+    "defaultDc": 20,
+    "incubation": { "mode": "fixed", "turns": 10, "unit": "minute" },
+    "initialEffects": {
+      "abilityDeltas": [{ "ability": "con", "dice": "2d6", "mode": "damage" }]
+    },
+    "periodicEffects": {
+      "saveOnTrigger": true,
+      "intervalDiceOrFixed": "1 minute",
+      "intervalTurns": 10,
+      "maxStages": 2,
+      "payload": {
+        "abilityDeltas": [{ "ability": "con", "dice": "2d6", "mode": "damage" }]
+      }
+    },
+    "recovery": { "mode": "single_stage", "savesRequired": 1 },
+    "cureRequirements": {
+      "dispellableCasterLevel": 10
+    },
+    "targetingAndBypass": {
+      "bypassImmunityTags": ["poison:nonmagical"]
+    },
+    "marketPriceGp": 2000,
+    "craftDc": 25,
+    "description": "Drow of the Underdark Table 4-4 magic-infused ingested poison (DC 20, 2d6 Con / 2d6 Con); bypasses nonmagical poison immunity and can be dispelled via Dispel Magic (CL 10)."
+  }
+}
