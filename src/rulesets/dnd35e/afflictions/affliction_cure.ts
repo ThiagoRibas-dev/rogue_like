@@ -23,10 +23,7 @@ import {
   DND35E_RULE_KEY
 } from '../constants/protocol_keys.constants.ts';
 import { getDnD35SystemContent } from '../types/dnd35e_system.types.ts';
-import {
-  resolveAfflictionBehaviorProfile,
-  resolveAfflictionPresetByKind
-} from './affliction_profile.ts';
+import { resolveAfflictionBehaviorProfile, resolveAfflictionPresetByKind } from './affliction_profile.ts';
 import {
   getGrippingDegreeFromQualities,
   hasPoisonQuality,

@@ -209,10 +209,7 @@ export function purifyConsumableItems(params: {
     if (!pos) continue;
     if (casterPos && measureChebyshevDistanceFt(casterPos, pos) > params.rangeFt) continue;
 
-    if (
-      getComponent(runningState, entityId, ComponentType.Item) !== undefined &&
-      !hostileOwnedItemIds.has(entityId)
-    ) {
+    if (getComponent(runningState, entityId, ComponentType.Item) !== undefined && !hostileOwnedItemIds.has(entityId)) {
       candidateItemIds.add(entityId);
     }
 

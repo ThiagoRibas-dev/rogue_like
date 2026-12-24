@@ -42,10 +42,7 @@ import { resolveEffectiveResistanceAgainstEffect } from './resistance_resolver.t
 import { resolveDnD35eCorpseCommuneUnit, resolveDnD35eResurrectionUnit } from './resurrection_resolver.ts';
 import { applyTaintDelta } from './taint.ts';
 import { detectActorTaintAura } from './taint_summary.ts';
-import {
-  dispelMagicAfflictionsOnTarget,
-  executeDetectDiseaseScan
-} from '../afflictions/affliction_reactive_magic.ts';
+import { dispelMagicAfflictionsOnTarget, executeDetectDiseaseScan } from '../afflictions/affliction_reactive_magic.ts';
 import { purifyConsumableItems } from '../afflictions/affliction_vectors.ts';
 import { DND35E_IMMUNITY_KEY, DND35E_RULE_KEY } from '../constants/protocol_keys.constants.ts';
 import { collectActiveClassAndDomainRuleOverrides, collectActiveFeatRuleOverrides } from '../level_ledger.ts';

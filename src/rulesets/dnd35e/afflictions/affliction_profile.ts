@@ -43,7 +43,11 @@ const AFFLICTION_KIND_PRESETS: Readonly<Record<DnD35AfflictionKind, AfflictionBe
   },
   affliction: {
     effectTags: ['affliction', 'effect:affliction', 'disease', 'effect:disease', 'exalted', 'good'],
-    suspendWardTags: ['suspend_status_tag:effect:affliction', 'suspend_status_tag:effect:disease', 'delay_disease_active'],
+    suspendWardTags: [
+      'suspend_status_tag:effect:affliction',
+      'suspend_status_tag:effect:disease',
+      'delay_disease_active'
+    ],
     primaryCureTag: 'effect:disease',
     stackingMode: 'unique_per_id',
     concealableDuringIncubation: true,
@@ -176,9 +180,7 @@ export function isAfflictionSuspendedByTags(
  * Macro temporal cadence helper: determines whether the stage after an initial hit is a bounded
  * single-stage secondary check (`'secondary_pending'`) or an ongoing periodic cycle (`'repeating'`).
  */
-export function resolvePostInitialAfflictionStage(
-  def: DnD35AfflictionDefinition
-): StatusProgressionState['stage'] {
+export function resolvePostInitialAfflictionStage(def: DnD35AfflictionDefinition): StatusProgressionState['stage'] {
   return def.recovery.mode === 'single_stage' ? 'secondary_pending' : 'repeating';
 }
 

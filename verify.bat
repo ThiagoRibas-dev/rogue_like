@@ -20,14 +20,7 @@ for /f %%a in ('powershell -NoProfile -Command "(Get-Date).Ticks"') do set T2=%%
 powershell -NoProfile -Command "Write-Host ('=> Type check completed in {0:N2} seconds' -f (([long]%T2% - [long]%T1%) / 10000000)) -ForegroundColor Cyan"
 
 echo.
-echo [2/8] Running format...
-for /f %%a in ('powershell -NoProfile -Command "(Get-Date).Ticks"') do set T1=%%a
-call bun run format
-for /f %%a in ('powershell -NoProfile -Command "(Get-Date).Ticks"') do set T2=%%a
-powershell -NoProfile -Command "Write-Host ('=> Format completed in {0:N2} seconds' -f (([long]%T2% - [long]%T1%) / 10000000)) -ForegroundColor Cyan"
-
-echo.
-echo [3/8] Running lint...
+echo [2/8] Running lint...
 for /f %%a in ('powershell -NoProfile -Command "(Get-Date).Ticks"') do set T1=%%a
 call bun run lint --fix
 if %errorlevel% neq 0 (
@@ -37,6 +30,24 @@ if %errorlevel% neq 0 (
 )
 for /f %%a in ('powershell -NoProfile -Command "(Get-Date).Ticks"') do set T2=%%a
 powershell -NoProfile -Command "Write-Host ('=> Lint completed in {0:N2} seconds' -f (([long]%T2% - [long]%T1%) / 10000000)) -ForegroundColor Cyan"
+
+echo.
+echo [3/8] Running format...
+for /f %%a in ('powershell -NoProfile -Command "(Get-Date).Ticks"') do set T1=%%a
+call bun run format
+if %errorlevel% neq 0 (
+    echo.
+    echo [ERROR] Prettier formatting failed!
+    exit /b %errorlevel%
+)
+call bun run format:check
+if %errorlevel% neq 0 (
+    echo.
+    echo [ERROR] Prettier format check failed!
+    exit /b %errorlevel%
+)
+for /f %%a in ('powershell -NoProfile -Command "(Get-Date).Ticks"') do set T2=%%a
+powershell -NoProfile -Command "Write-Host ('=> Format completed in {0:N2} seconds' -f (([long]%T2% - [long]%T1%) / 10000000)) -ForegroundColor Cyan"
 
 echo.
 echo [4/8] Running architectural dependency check...

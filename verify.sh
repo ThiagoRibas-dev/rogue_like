@@ -18,21 +18,22 @@ bun x tsc --noEmit
 T2=$(node -e "console.log(Date.now())")
 node -e "console.log('\x1b[36m=> Type check completed in ' + (($T2 - $T1)/1000).toFixed(2) + ' seconds\x1b[0m')"
 
-# [2/8] Running format...
+# [2/8] Running lint...
 echo ""
-echo "[2/8] Running format..."
-T1=$(node -e "console.log(Date.now())")
-bun run format
-T2=$(node -e "console.log(Date.now())")
-node -e "console.log('\x1b[36m=> Format completed in ' + (($T2 - $T1)/1000).toFixed(2) + ' seconds\x1b[0m')"
-
-# [3/8] Running lint...
-echo ""
-echo "[3/8] Running lint..."
+echo "[2/8] Running lint..."
 T1=$(node -e "console.log(Date.now())")
 bun run lint --fix
 T2=$(node -e "console.log(Date.now())")
 node -e "console.log('\x1b[36m=> Lint completed in ' + (($T2 - $T1)/1000).toFixed(2) + ' seconds\x1b[0m')"
+
+# [3/8] Running format...
+echo ""
+echo "[3/8] Running format..."
+T1=$(node -e "console.log(Date.now())")
+bun run format
+bun run format:check
+T2=$(node -e "console.log(Date.now())")
+node -e "console.log('\x1b[36m=> Format completed in ' + (($T2 - $T1)/1000).toFixed(2) + ' seconds\x1b[0m')"
 
 # [4/8] Running architectural dependency check (dependency-cruiser)...
 echo ""
