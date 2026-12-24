@@ -1,36 +1,86 @@
-# Milestone 234 Research Notes — Contagion, Environmental Vectors & Extended Splatbook Packs (Pass 2)
+# Milestone 235 Research Notes — Automated Content-Parity Scanner & Baseline Report
 
 > **Phase 1 — Research Pass** (`AGENTS.md` §1)
-> **Scope:** Task 234.1 (Opt-In Contagion, Tainted Food/Water & Environmental Exposure + Diagnosis) & Task 234.2 (BoED Ravages & Afflictions, Libris Mortis Positoxins, Magic-Infused/Antimagic Poisons, Psychic Poisons, and `prevent_natural_ability_healing` / `prevent_magical_ability_healing` enforcement).
-> **Status:** Pass 1 ready for user review and confirmation before Phase 2 (`./docs/implementation_plan.md`).
+> **Scope:** Task 235.1 (`scripts/audit-content-parity.ts` read-only scanner) & Task 235.2 (`docs/dnd35e/CONTENT_PARITY_REPORT.md` prioritized backlog keyed to M236–M251 + cross-campaign drift diff across all 5 campaigns).
+> **Status:** Pass 1 ready for user review and confirmation before Phase 2 (`./docs/implementation_plan.md`). No implementation files have been modified.
 
 ---
 
-## 1. Problem Space & Codebase Discovery
+## 1. Problem Space & Verified Codebase Discovery
 
-Milestone 234 completes **Phase 64 (Pass 2)** on top of the M229–M233 affliction architecture (`StatusProgressionState`, `affliction_schemas.ts`, `affliction_immunity.ts`, `affliction_exposure.ts`, `affliction_progression.ts`, `affliction_cure.ts`, `affliction_contagion.ts`, `affliction_payload.ts`).
+### 1.1 Exact On-Disk Ruleset Inventory (`public/data/rulesets/dnd35e/`)
 
-### Verified Existing Foundations
-- **`StatusProgressionState`** (`src/types/components/actor_components.types.ts:267–300`) already contains `asymptomaticCarrier?: boolean`, `isHiddenUntilOnset?: boolean`, `diagnosed?: boolean`, `stageIndex: number`, `suppressPeriodicDamage?: boolean`, and `contagiousChargesRemaining?: number`.
-- **`DnD35AfflictionDefinitionSchema`** (`src/rulesets/dnd35e/afflictions/affliction_schemas.ts:6–139`) already supports `kind: 'disease' | 'poison' | 'ravage' | 'affliction' | 'positoxin'`, `targetingAndBypass.antimagic`, `targetingAndBypass.bypassImmunityTags`, `targetingAndBypass.addSourceCharismaToDamage`, `targetingAndBypass.extraEvilTierBonusDamage`, `preventNaturalAbilityHealing`, `preventMagicalAbilityHealing`, and `contagious: { enabled, vectors }`.
-- **`ItemComponent`** (`src/types/components/item_components.types.ts:133–154`) already carries serializable `customMetadata?: PrimitiveMetadataRecord` and `itemOverlays`.
-- **`stacking_engine.ts`** (`src/rulesets/dnd35e/modifiers/stacking_engine.ts:36, 65–68`) already supports `StatQueryContext.inAntimagicField` suppressing magical-origin modifiers (`spell`, `su`, `sp`, `magic_item`) via `isSuppressedByAntimagic`.
-- **`DnD35RulesetOptionsSchema`** (`src/rulesets/dnd35e/types/system/base_system.types.ts:317–345`) already houses campaign variant toggles such as `hiddenDiseaseIncubation`.
+`docs/MILESTONES.md:3072,3080` references *"19 directories + 12 top-level files (1,677 JSON files)"*. Actual disk state after Phase 64 is **21 subdirectories (1,750 JSON files) + 12 top-level files = 1,762 JSON files (3,230.8 KB)**:
 
-### Verified Gaps Surfaced During Codebase Audit
-1. **Disease Contagion & Asymptomatic Carriers Unwired:** `affliction_contagion.ts` currently only iterates effects with `contagiousChargesRemaining > 0` (Dragon #322 1-touch poisons). It does not evaluate `def.contagious`, stage windows (e.g., *The Dancing Death* stages 1–2 only vs. *Darkrot* all active stages), campaign opt-in flags, or `asymptomaticCarrier` status.
-2. **Tainted Food/Water & Container Contamination Missing Hook:** `src/systems/apply.system.ts:917–1055` applies `applyItemEffect` (or organic scavenging) and immediately decrements charges / calls `removeEntity(consumableEntityId)`. Because `resolveDnD35eSpellItemEffect` returns `null` for non-`spell:` consumables (like rations or waterskins), there is no Console lifecycle hook allowing a ruleset to inspect an item's contamination metadata when eaten/drunk, nor a verb/spell flow to contaminate or purify food/water items/containers.
-3. **Field/Environmental Exposure Missing Ruleset Hook:** `src/systems/field.system.ts:638–649` only applies raw `def.statusEffectId` (`applyStatusEffect(..., 2)`) and has no `onFieldOccupantTick` ruleset hook or declarative `hazardPayloadId` / `hazardVector` / `hazardDc` fields on `FieldDefinition`.
-4. **Unsanitary Injury (`damage > Con`) Unwired:** `src/rulesets/dnd35e/cartridge/dnd35e_damage_processor.ts` processes HP damage without checking whether the damaged actor stands in an unsanitary/sewer tile, field, or area carrying a `damage_exceeds_con` environmental disease hazard (DMG p. 292 *Filth Fever*).
-5. **Diagnosis (`Heal DC 20` & `Detect Disease`) Incomplete:** `affliction_cure.ts:334` only diagnoses hidden afflictions when `healRollTotal >= afflictionDc`, rather than honoring RAW `Heal DC 20` diagnosis for hidden/asymptomatic diseases regardless of high disease DC; `detect_disease.json` and `purify_food_and_drink.json` do not yet exist.
-6. **`antimagic` Poison Bypass Incomplete:** `affliction_exposure.ts` tags `'antimagic'` on the applied effect, but neither `checkActorAfflictionImmunity` nor `resolveContextualAfflictionSaveBonus` passes `inAntimagicField: true`, and `dnd35e_dag_adapter.ts:1426–1433` merges `itemContrib.immunities`, `incarnumContrib.immunities`, and `statusSpellImmunities` even when `contextOverride?.inAntimagicField === true`.
-7. **Ability-Healing Enforcement Gaps (3 Call Sites):**
-   - `spell_cast_effects.ts:857–893` (`clears_negative_levels_and_ability_drain` — *Restoration* & *Greater Restoration*) **bypasses** `checkMagicalAbilityHealingAllowed` (only *Lesser Restoration* at line 924 checked it).
-   - `pool_ability_resolver.ts:1717–1727` (`abilityDamageHealPerStep` — supernatural/magical restoration pools) **bypasses** `checkMagicalAbilityHealingAllowed`.
-   - `affliction_cure.ts:268`, `rest_recovery.ts:210–215`, and `affliction_exposure.ts:337–340` omit checking `initialEffects.preventNaturalAbilityHealing`, `initialEffects.preventMagicalAbilityHealing`, `def.targetingAndBypass.antimagic`, and `dag.ruleOverrides` (`DND35E_RULE_KEY.PreventMagicalAbilityHealing`).
-8. **Psychic Poisons Unwired:** `spell_cast_resolver.ts` has no reactive spell-affliction hook when a caster targets a tainted creature/object/area with a `mind_affecting` or `divination` spell (forcing a Will save against mental ability damage).
-9. **Positoxin Minimum-1 Score Floor:** *Libris Mortis* p. 75 specifies that standard positoxins cannot reduce an undead target's ability score below `1`, whereas *Liquid Mortality* can reduce STR to `0` (destroying the undead). `DnD35AfflictionAbilityDeltaSchema` lacks a declarative `minScoreFloor?: number` field.
-10. **Tier-3 Splatbook Content Packs Missing:** Only `golden_ice_ravage.json` exists; remaining BoED Ravages & Afflictions, Libris Mortis Positoxins, Antimagic/Magic-Infused Poisons, Psychic Poisons, and stage-gated contagious diseases (*Darkrot*, *Dancing Death*) need declarative JSON entries.
+| Kind | Registry / File | Files | Size (KB) | Target Milestone |
+| --- | --- | ---: | ---: | --- |
+| Dir | `classes/` | 58 | 537.6 | M237 (Core 11 PHB), M238 (Non-PHB base), M239 (Prestige) |
+| Dir | `conditions/` | 48 | 24.6 | M246 |
+| Dir | `creature_types/` | 15 | 22.5 | M236 |
+| Dir | `deities/` | 37 | 109.6 | M236 |
+| Dir | `diseases/` *(new in Phase 64)* | 20 | 21.0 | **Unassigned (confirm: M246 or M236?)** |
+| Dir | `domains/` | 22 | 42.8 | M236 |
+| Dir | `feats/` | 367 | 325.5 | M243 (`a*`–`l*`), M244 (`m*`–`z*`) |
+| Dir | `items/` | 308 | 267.4 | M250 |
+| Dir | `maneuvers/` | 19 | 14.0 | M245 |
+| Dir | `poisons/` *(new in Phase 64)* | 48 | 45.7 | **Unassigned (confirm: M246 or M250?)** |
+| Dir | `psionic_powers/` | 42 | 39.4 | M245 |
+| Dir | `races/` | 175 | 642.7 | M240 (humanoid), M241 (non-dragon monster), M242 (dragon) |
+| Dir | `shadow_mysteries/` | 3 | 2.8 | M245 |
+| Dir | `skill_tricks/` | 1 | 1.5 | M245 |
+| Dir | `skills/` | 56 | 66.5 | M245 |
+| Dir | `soulmelds/` | 4 | 10.9 | M245 |
+| Dir | `spells/` | 485 | 878.3 | M246 (Conj/Necro/Univ), M247 (Abj/Div), M248 (Evo/Ench/Ill), M249 (Trans) |
+| Dir | `subtypes/` | 21 | 11.5 | M236 |
+| Dir | `templates/` | 16 | 28.3 | M236 |
+| Dir | `truename_utterances/` | 3 | 4.5 | M245 |
+| Dir | `vestiges/` | 2 | 3.4 | M245 |
+| Top | `command_authority.json` | 1 | 19.7 | M236 |
+| Top | `crafting_rules.json` | 1 | 4.7 | M250 |
+| Top | `demographic_profiles.json` | 1 | 7.9 | M236 |
+| Top | `effects.json` *(base content)* | 1 | 1.7 | M251 |
+| Top | `familiars.json` | 1 | 8.0 | M236 |
+| Top | `item_enhancements.json` | 1 | 25.2 | M250 |
+| Top | `leadership.json` | 1 | 2.3 | M236 |
+| Top | `reincarnate_tables.json` | 1 | 2.2 | M236 |
+| Top | `settlement_categories.json` | 1 | 3.3 | M236 |
+| Top | `species_compatibility.json` | 1 | 13.5 | M236 |
+| Top | `stage_tables.json` | 1 | 36.9 | M236 |
+| Top | `status.json` *(base content)* | 1 | 5.0 | M251 |
+| **Total** | **21 subdirs + 12 top-level** | **1,762** | **3,230.8** | **M236–M251** |
+
+Note also: `diseases/golden_ice_ravage.json` is stored under `diseases/` (legacy path) while other ravages live under `poisons/`.
+
+### 1.2 Exact Campaign Inventory (`public/data/campaigns/`)
+
+| Campaign | `rulesetId` | Top-Level JSON Files | Subdirs |
+| --- | --- | ---: | --- |
+| `default` | `classic` | 48 | `[]` |
+| `dnd35e-crypt` | `dnd35e` | 37 | `[]` |
+| `megacampaign` | `classic` | 31 | `[]` |
+| `realms-of-shroudgarde` | `dnd35e` | 45 | `[]` |
+| `shroudgarde` | `classic` | 46 | `[]` |
+
+Two important discrepancies from `docs/MILESTONES.md:3180`:
+1. **None** of the 5 campaigns contain a `conditions/` subdirectory on disk (`conditions/` exists only under `public/data/rulesets/dnd35e/conditions/`).
+2. Out of **46** JSON filenames shared across `≥2` campaigns, **44 differ by SHA-1 hash** (only `keybinds.json` and `need_definitions.json` are identical across all sharing campaigns). Crucially, the campaigns span **two rulesets** (3 `classic`, 2 `dnd35e`), so naive byte-diffing will flood the report unless we separate **intentional narrative/ruleset overrides** (`areas.json`, `entities.json`, `quests.json`, `dialogues.json`, `manifest.json`, `theme.json`, `tiles.json`) from **rule-bearing shadow copies** (`status.json`, `effects.json`, `fields.json`, `items.json`, `law_profiles.json`, `reactions.json`, `tag_registry.json`, `trait_registry.json`, `rules.json`, `spawn_pools.json`).
+
+### 1.3 Live Verification of Seeded Defects & Newly Surfaced Real Issues
+
+Inspecting the roadmap's example defects reveals that Phase 64 already resolved several of them, while surfacing **real live parity issues** the scanner must catch:
+
+| Entry | Roadmap Claim | Actual Current State on Disk | Scanner Signal Expected |
+| --- | --- | --- | --- |
+| `races/dwarf.json` | Missing `+2` vs. poison | Has `dwarven_resistance_poison` (`+2` vs. `effect:poison`), **AND** unconditional `saveBonuses: { fort: 2, ref: 2, will: 2 }` | Flag broad unconditional `saveBonuses` anomaly for human review (Dwarves get `+2` vs. spells/SLAs/poison, not all saves) |
+| `items/necklace_of_adaptation.json` | `"inhaled_poison"` mismatch | Fixed: `"effect:poison+vector:inhaled"` | `wired` (positive calibration check) |
+| `spells/heal.json` | Missing `"diseased"` | Fixed: `curesConditions` includes `"diseased"` | `wired` (positive calibration check) |
+| `spells/poison.json` | Missing file | Exists on disk (along with `spells/contagion.json`) | `wired` |
+| `classes/monk.json` | Prose-only `purity_of_body`, `diamond_body` | Both now carry `grantedTags`; **however**, `evasion` & `still_mind` have **no** backing modifiers/tags/overrides in `featureDetails` | Must distinguish `feature:<id>` auto-consumed tags (e.g., `feature:evasion` in `protocol_keys.constants.ts:171`) from truly `prose-only` features (`still_mind`) |
+| `classes/druid.json` & `classes/paladin.json` | Prose-only immunities | `venom_immunity` (`immunity:poison`) and `divine_health` (`immunity:disease`) now carry tags | `wired` for tag presence; flag `immunity:` vs `immune:` prefix alias drift! |
+| `classes/shadowcaster.json` | Scope bug on poison/disease immunity | `sustaining_shadow_3` now uses `immunity:poison:nonmagical`, `immunity:disease:nonmagical`; **however**, `umbral_sight_30`, `umbral_sight_60`, `sustaining_shadow_1/2/4` emit `"senses:darkvision:30"`, `"senses:darkvision:60"`, `"senses:see_in_darkness"`, `"sustaining_shadow:*"` — **zero consumers in `src/`**! | `tag-or-schema-mismatch` (unrecognized/dead tag strings) |
+| `domains/destruction.json` | Missing/bad `contagion` ref | `domainSpells["3"] === "contagion"` resolves; **however**, `grantedPowerBundle.modifiers` is `[]` and `activatedAbilities` has no effect payload while `grantedPowerDescription` states *"Smite 1/day: +4 attack, +cleric level damage"* | `prose-only` |
+
+**Major discovery — dual immunity prefix drift:** `src/rulesets/dnd35e/constants/protocol_keys.constants.ts:112` declares `DND35E_TAG_PREFIX.Immune = 'immune:'`, **not** `'immunity:'`. `src/rulesets/dnd35e/afflictions/affliction_immunity.ts:13–14` accepts **both** `'immune:'` and `'immunity:'`, whereas `pool_ability_resolver.ts:946,2794` and `dnd35e_ranged_adapter.ts:259` check only `'immune:'`. Meanwhile `monk.json`, `druid.json`, `paladin.json`, and `shadowcaster.json` emit `'immunity:*'`. The scanner should explicitly detect unrecognized/aliased tag prefixes across **all** registries (`immunity:`, `immune:`, `senses:`, `sustaining_shadow:`, `trait:`, `armor:`, `load:`, `alignment:`, `lang:`, `bypass:`, `effect:`, `vector:`).
 
 ---
 
@@ -40,112 +90,91 @@ Milestone 234 completes **Phase 64 (Pass 2)** on top of the M229–M233 afflicti
 
 | Feature / Silo | Candidate Console Primitive | Why Generalize (Reuse & Mod Leverage) | Why Not / Boundaries (Risks & Exclusions) | Verdict |
 | --- | --- | --- | --- | --- |
-| Tainted food/water consumption trigger | `RulesetContract.onItemConsumed` hook in `src/systems/apply.system.ts` + generic `ItemComponent.customMetadata` contamination keys | Any ruleset or mod (classic spoiled rations, sci-fi radiation food, D&D ingested poisons/diseases) can intercept `eat`/`drink`/`apply` before item deletion without duplicating consumable routing. | Do **not** add a D&D-specific `TaintedFoodComponent` or hardcode poison IDs in Tier 1 `apply.system.ts`; keep contamination storage inside existing serializable `ItemComponent.customMetadata` (zero save-schema bloat). | **Generalize** (`onItemConsumed` hook in Tier 1; taint/purify semantics in Tier 2) |
-| Environmental / swarm / cloud field exposure | `RulesetContract.onFieldOccupantTick` hook in `src/systems/field.system.ts` + optional generic `hazardPayloadId`, `hazardVector`, `hazardDc`, `hazardIntervalTurns` on `FieldDefinitionSchema` | Replaces raw 2-turn `statusEffectId` workarounds for *Cloudkill*, *Burnt Othur Fumes*, *Biting Insect Swarms*, *Sewer Miasma*, and *Psychic Poison* zones across all campaigns/mods. | Do **not** put saving throw math, disease incubation, or Con-threshold rules in `field.system.ts`. Console only ticks fields and invokes the optional ruleset hook when `hazardPayloadId` or `hazardTags` are present. | **Generalize** (generic `FieldDefinition` hazard fields + `onFieldOccupantTick` hook) |
-| Unsanitary/sewer area hazard metadata | Optional generic `environmentalHazards` array on `AreaDefinitionSchema` / `TileDefinitionSchema` (or `tags: ['env:unsanitary']` + `RulesConfig` table) | Lets dungeon authors paint sewer tiles, plague swamps, or insect-ridden crypts purely in JSON without TS edits; reusable by non-D&D rulesets (bleed/radiation/hypothermia triggers). | Keep trigger enum narrow (`'damage_exceeds_con' | 'periodic_tick' | 'on_enter'`); do **not** run heavy spatial scans on every turn—evaluate `damage_exceeds_con` strictly inside damage processing when `hpDamage > 0`. | **Generalize** (generic declarative `EnvironmentalHazardRule` on `FieldDefinition` / `AreaDefinition` / `TileDefinition` tags; D&D evaluation in Tier 2) |
-| Stage-gated disease contagion & asymptomatic carriers | Reuse existing Tier 1 `StatusProgressionState` (`asymptomaticCarrier`, `stageIndex`, `suppressPeriodicDamage`) + evolve Tier 2 `affliction_contagion.ts` | Zero new Tier 1 components or fields required; unifies Dragon #322 1-touch poisons and opt-in diseases through one contact-transfer SPOC. | Do **not** push contagion loops into Tier 1 movement ticks (would cause O(N²) epidemic spam and save bloat in settlements). Keep contagion strictly contact-driven (unarmed/natural hits, grapple, touch spells, Heal, optional explicit contact helper). | **Reuse Tier 1 as-is; evolve Tier 2 SPOC** |
-| Exotic toxins (Ravages, Positoxins, Antimagic, Psychic Poisons) | Pure Tier 2/3 schema extensions on `DnD35AfflictionDefinitionSchema` + `dnd35e_dag_adapter.ts` `inAntimagicField` immunity filtering | Zero Tier 1 changes needed; all 4 splatbook families run through the single `exposeActorToAffliction` / `resolveDnD35eAfflictionStage` / `tryDnD35ePurgeStatusEffect` pipeline. | Do **not** create separate `PositoxinEngine` or `RavageEngine` files. Express every distinction via declarative schema flags (`requiredTargetTagsAny`, `bypassImmunityTags`, `minScoreFloor`, `antimagic`, `reactiveSpellTrigger`). | **Tier 2/3 Only** |
+| Protocol tag validation logic duplicated inside `scripts/run-validator.ts` (`checkEnhTag` + two branches of `scanProtocolTags`, lines 603–618, 706–738) | Extract pure shared helper `validateProtocolTag(tag, contextLabel)` into a shared script/util helper (or reuse inside `scripts/run-validator.ts` and `scripts/audit-content-parity.ts`) | Eliminates 3x copy-pasted prefix `if/else` chains right now; guarantees M235 report and M252 CI gate (`run-validator.ts`) share the exact same canonical tag sets from `protocol_keys.constants.ts`. | Keep `run-validator.ts` behavior strictly unchanged in M235 (do NOT turn M235 into a failing CI gate yet — M235 is read-only discovery). Only add new prefix checks (`immunity:`, `senses:`, `effect:`, `vector:`) in the *parity scanner* or behind a non-fatal audit mode until M236–M251 fix existing debt. | **Generalize (extract shared tag-check helper, additive audit mode)** |
+| Scanner orchestration & classification engine (`wired` / `prose-only` / `tag-or-schema-mismatch` / `missing-reference` / `intentionally-narrative`) | Split `scripts/audit-content-parity/` into small, single-concern modules (generic report/finding types & Markdown emitter + D&D 3.5e registry descriptors & prose/ref/tag evaluators + campaign drift comparator) | Matches the existing `scripts/audit-dnd35e-corpus/` pattern (clean modular files under `~250` lines), keeps D&D 3.5e rules out of generic report/diff logic, and makes M252 allowlist + exit-code gating a tiny diff. | Do **not** build a full multi-ruleset plugin framework in `src/` or touch runtime ECS/loader code — this is dev-time CLI tooling under `scripts/`, not Tier 1 runtime architecture. | **Keep in `scripts/audit-content-parity/` (modular, read-only)** |
+| Cross-campaign drift diff | Generic JSON structural diff helper comparing campaigns against canonical base (grouped by `rulesetId`) | Reuses across all 5 campaigns now and future mod campaigns; distinguishes structural key additions/removals from pure hash diffs. | Do **not** merge or auto-rewrite campaign files in M235 (strictly read-only). Exclude cosmetic/layout fields (`fg`, `bg`, `spriteId`, `x`, `y`) from rule-drift noise. | **Generalize as pure read-only structural diff helper in `scripts/`** |
+| Hardcoded prose-only allowlist | Optional JSON allowlist path (`scripts/audit-content-parity/allowlist.json` or empty placeholder in M235, populated in M252) | Lets M235 output clean baseline counts and M252 lock in `intentionally-narrative` / explicitly deferred entries without editing `.ts` files. | Do **not** pre-suppress defects in M235 to artificially lower findings. Keep allowlist empty or strictly documented narrative-only entries until review. | **Defer population to M252; keep schema ready in M235** |
 
 ---
 
 ### 2.2 Existing Primitives & Fragmentation Audit (SPOC)
 
-| Operation / Concern | Existing Call Sites Audited | Canonical SPOC Owner | Consolidation Action |
+| Operation / Concern | Existing Call Sites Audited | Canonical SPOC Owner | Reuse / Consolidation Plan |
 | --- | --- | --- | --- |
-| Contact contagion transfer | `strike_on_hit_effects.ts`, `grapple_resolver.ts`, `spell_cast_resolver.ts`, `dungeon_skill_verbs.ts` | `src/rulesets/dnd35e/afflictions/affliction_contagion.ts` (`triggerContagiousPoisonContactTransfer`) | Extend into unified `triggerContagiousAfflictionContactTransfer` (keeping existing export as alias/wrapper) covering both 1-touch poisons and opt-in stage-gated diseases/carriers. |
-| Magical ability-healing gate | `spell_cast_effects.ts:924` (Lesser Restoration), **missing** at `spell_cast_effects.ts:857` (Restoration/Greater Restoration) & `pool_ability_resolver.ts:1717` | `src/rulesets/dnd35e/afflictions/affliction_cure.ts` (`checkMagicalAbilityHealingAllowed`) | Extend `checkMagicalAbilityHealingAllowed` to also honor `DND35E_RULE_KEY.PreventMagicalAbilityHealing`, `initialEffects.preventMagicalAbilityHealing`, and active `antimagic` afflictions; route `clears_negative_levels_and_ability_drain` and `abilityDamageHealPerStep` through it. |
-| Natural ability-healing gate | `rest_recovery.ts:203–220` (8h rest), `aoe_rest.ts:270–312` (pure math helper) | Extract shared `isNaturalAbilityHealingBlocked(state, actorId)` SPOC in `affliction_cure.ts` | Check `initialEffects` + `periodicEffects` + `grantedTags` + `gripping` + `DND35E_RULE_KEY.PreventNaturalAbilityHealing` in one place; route `rest_recovery.ts` through it. |
-| Antimagic save & immunity bypass | `stacking_engine.ts:65` (`inAntimagicField`), `dnd35e_dag_adapter.ts:1426`, `affliction_exposure.ts:110, 165`, `affliction_progression.ts:100, 143` | `evaluateDnD35eEntityDAG(..., { inAntimagicField })` + `resolveContextualAfflictionSaveBonus` + `checkActorAfflictionImmunity` | Suppress magic-item, incarnum, and spell-status immunities in `dnd35e_dag_adapter.ts` when `inAntimagicField === true`; pass `inAntimagicField: def.targetingAndBypass.antimagic` during exposure and periodic saves. |
-| Consumable / organic ingestion | `apply.system.ts:917–1055`, `effects.system.ts:46` | `apply.system.ts` → `RulesetContract.onItemConsumed` → `affliction_vectors.ts` (or `affliction_exposure.ts`) | Invoke `onItemConsumed` before item deletion for both `consumable` and organic `eat` paths so tainted food/water always triggers `exposeActorToAffliction(..., vectorOverride: 'ingested')`. |
-| Field occupant hazard ticks | `field.system.ts:601–653` | `field.system.ts` → `RulesetContract.onFieldOccupantTick` | Keep raw `damagePerTurn` / `statusEffectId` intact; invoke `onFieldOccupantTick` when the ruleset implements it so D&D 3.5e handles insect swarms, plague miasmas, and inhaled poison clouds via `exposeActorToAffliction`. |
-| Disease diagnosis & medical treatment | `affliction_cure.ts:313` (`applyMedicalTreatmentCheckToActor`), `dungeon_skill_verbs.ts:470`, `aura_detection_resolver.ts` | `affliction_cure.ts` (`diagnoseActorAfflictions` + `applyMedicalTreatmentCheckToActor`) | Split/augment `Heal` to diagnose hidden/asymptomatic diseases at `DC 20` (and still apply `+4 competence` when `>= afflictionDc`), and reuse the same SPOC for `Detect Disease` spell scanning (creatures + tainted food/water). |
-| Ability loss clamping (Positoxin floor) | `affliction_payload.ts:170–245`, `ability_loss_helper.ts` | `applyDnD35eAbilityLossToActor` (`src/rulesets/dnd35e/combat/ability_loss_helper.ts`) | Support optional `minScoreFloor?: number` per `DnD35AbilityLossDelta` so standard positoxins clamp undead scores at `1` while *Liquid Mortality* (`minScoreFloor: undefined`) drops STR to `0` and triggers undead destruction. |
+| Canonical protocol tag sets (`trait:`, `armor:`, `load:`, `alignment:`, `bypass:`, `immune:`, `effect:`, `vector:`, `senses:`, `feature:`, `ruleKey`) | `scripts/run-validator.ts:603–618, 706–738` (3x duplicated inline checks; misses `immune:`, `immunity:`, `senses:`, `effect:`, `vector:`, `feature:`); `src/rulesets/dnd35e/afflictions/affliction_immunity.ts:13–14` | `src/rulesets/dnd35e/constants/protocol_keys.constants.ts` (and `src/constants/protocol_keys.constants.ts` for Console `senses:*` / `lang:*`) | Import canonical sets directly from `protocol_keys.constants.ts` (zero hardcoded tag lists in scanner). Also scan `src/` statically (regex index of literal prefixed tags) to catch *inert/dead* tags like `senses:darkvision:30` and `sustaining_shadow:*`. |
+| Declared ruleset file registry (21 dirs + 12 top-level files) | `src/rulesets/dnd35e/system_content_files.ts` (31 descriptor groups, 1,760 files); `scripts/run-validator.ts:565` (disk parity); `scripts/audit-dnd35e-corpus/registry_index.ts:25–44` (only 10 registries!) | `DND35E_SYSTEM_CONTENT_FILES` + `dnd35e` base content descriptors (`status.json`, `effects.json`) | Reuse `DND35E_SYSTEM_CONTENT_FILES` + base descriptors (or direct disk scan cross-checked against them) so **all 21 dirs + 12 top-level files** are scanned automatically when new registries are added. Do NOT copy the incomplete 10-registry list from `audit-dnd35e-corpus/registry_index.ts`. |
+| Structural & cross-reference validation | `src/rulesets/dnd35e/dnd35e_validator.ts` (`validateDnD35eSystemContentIntegrity`) + `src/rulesets/dnd35e/validation/class_race_validator.ts` + `src/editor/campaign_validator.ts` | `validateDnD35eSystemContentIntegrity` | Invoke or reuse `validateDnD35eSystemContentIntegrity` directly for checks it already owns (classes, feats, skills, spells, domains' `domainSpells`, races, templates, items, reincarnate tables, afflictions) — do **not** duplicate those checks! Layer *additional* checks it currently lacks (e.g., `deities.domains` / `favoredWeaponId`, `conditionEffects` references in `curesConditions`, `spell.effectUnits` `afflictionId` / `statusEffectId`, `familiars` / `leadership` / `command_authority` cross-refs). |
+| Affliction preset behavioral profile (`Rule 21`) | `src/rulesets/dnd35e/afflictions/affliction_profile.ts` (`resolveAfflictionBehaviorProfile`) | `resolveAfflictionBehaviorProfile` | Evaluate `diseases/` and `poisons/` entries through their resolved `AfflictionBehaviorProfile` (plus `behaviorProfile` overrides and `initialEffects`/`periodicEffects`/`abilityDeltas`/`targetingAndBypass`), so valid preset-backed entries are never false-flagged as `prose-only`. |
+| Repo root & deterministic formatting helpers | `scripts/audit-dnd35e-corpus/source_inventory.ts` (`REPOSITORY_ROOT`), `scripts/run-validator.ts` (`PROJECT_ROOT`), `scripts/audit-dev-tools.ts` | Reuse `process.cwd()` / `import.meta.url` relative root + pure deterministic sorting | Keep `scripts/audit-content-parity.ts` standalone with zero side effects and deterministic sort order (by milestone bucket → severity → registry → entryId) so re-runs produce identical diffs. |
+| Campaign loading | `scripts/run-validator.ts` reads `public/data/campaigns/*` directly | `public/data/campaigns/<id>/manifest.json` + JSON files | Read campaigns directly from disk (no Vite dev server needed), grouped by `manifest.rulesetId`. |
 
 ---
 
 ### 2.3 Three-Tier & Declarative Purity Check ("New Content Mod" Litmus Test)
 
-- **Tier 1 Console (`src/types/`, `src/systems/`):**
-  - `RulesetContract`: optional `onItemConsumed` and `onFieldOccupantTick` hooks.
-  - `FieldDefinitionSchema` (`src/types/campaign/world.ts`): optional generic `hazardPayloadId`, `hazardVector`, `hazardDc`, `hazardIntervalTurns`, `hazardTrigger` (`'periodic_tick' | 'damage_exceeds_con'`).
-  - `TileDefinitionSchema` & `AreaDefinitionSchema`: optional generic `environmentalHazard` descriptor (`{ payloadId, vector, dc?, trigger: 'damage_exceeds_con' | 'periodic_tick' }`) or tag-driven lookup.
-  - Zero D&D 3.5e math, zero disease/poison IDs in Tier 1.
-- **Tier 2 Cartridge (`src/rulesets/dnd35e/`):**
-  - `affliction_schemas.ts`: additive fields only — `contagious.{ minStageIndex, maxStageIndex, contagiousWhileAsymptomatic, transferMode, dcOffset }`, `abilityDeltas[].minScoreFloor`, `reactiveSpellTrigger: { schoolsAny?, descriptorsAny?, triggersOnPsionics? }`, `cureRequirements.dispellableCasterLevel?`.
-  - `DnD35RulesetOptionsSchema`: additive campaign toggles — `enableDiseaseContagion: boolean (default false)`, `enableAsymptomaticCarrierOnNat1: boolean (default false)`.
-  - `SpellEffectUnit` (`spell_system.types.ts` / `effect_system.types.ts`): declarative `diagnose_afflictions` (for *Detect Disease*) and `purify_consumables` (for *Purify Food and Drink*) and `apply_reactive_affliction_ward` (for *Psychic Poison*), all driven by generic parameters with **zero** `if (spell.id === ...)` branches.
-- **Tier 3 System Content (`public/data/rulesets/dnd35e/` & `public/data/campaigns/default/`):**
-  - Pure JSON entries in `diseases/`, `poisons/`, `spells/`, plus `default` campaign showcase fields/items.
-- **"New Content Mod" Litmus Test:** *"If a campaign author adds a brand-new stage-gated plague, a custom BoED-style ravage, a new undead positoxin with a floor of 1, a new antimagic venom, a custom psychic poison, or a custom sewer/swarm field in JSON tomorrow, would they have to edit any `.ts` file?"* → **NO.** Every mechanic is driven strictly by schema fields and semantic tags.
+- **Tier 1 Console (`src/core/`, `src/systems/`, `src/types/`):** Zero changes. M235 is strictly dev-time read-only discovery tooling under `scripts/` + report doc under `docs/dnd35e/`.
+- **Tier 2 Cartridge (`src/rulesets/dnd35e/`):** Zero changes to runtime rules or validators in M235. Scanner imports existing pure constants (`protocol_keys.constants.ts`, `system_content_files.ts`, `dnd35e_validator.ts`, `affliction_profile.ts`) read-only.
+- **Tier 3 System Content (`public/data/rulesets/dnd35e/`, `public/data/campaigns/*`):** Zero edits in M235.
+- **"New Content Mod" Litmus Test (applied to the scanner itself):** *"If a new JSON registry directory or a brand-new feat/spell/disease/poison/item is added tomorrow, would `scripts/audit-content-parity.ts` require a `.ts` edit to scan it?"*
+  - Registry specs use declarative descriptor rows (`{ registry, isBaseFile, idFields, milestoneRouter, backingFieldExtractors, proseFields, referenceExtractors }`), with a fallback generic descriptor for any unknown directory/file on disk (so new registries are surfaced rather than silently skipped).
+  - Classification logic checks **declarative structural traits** (does the entry have modifiers, ruleOverrides, grantedTags, immunities, vulnerabilities, energyResistances, effectUnits, activatedAbilities, resourcePool, riders, slaUnlocks, behavioral preset profile, etc.?) — **never** `if (entry.id === 'dwarf')` or `if (entry.id === 'monk')` content-ID branches.
+  - Note: Any tag-prefix validation derives allowed sets from `protocol_keys.constants.ts` and a static literal-tag consumer index scanned from `src/`, so adding a new `DND35E_TRAIT_TAG` or consuming a new `senses:*` tag in `src/` automatically updates parity results with zero scanner edits!
 
 ---
 
 ### 2.4 Cascading Effects Matrix (`Upstream / Downstream / Lateral`)
 
-| Planned Change | Upstream | Downstream | Lateral |
+| Planned M235 Deliverable | Upstream | Downstream | Lateral |
 | --- | --- | --- | --- |
-| `RulesetContract.onItemConsumed` & `onFieldOccupantTick` | `apply.system.ts`, `field.system.ts`, `ruleset.types.ts` | `dnd35e_ruleset.ts` wiring; Classic ruleset safely ignores optional hooks | `tests/` for `apply.system` & `field.system`; `docs/SSOT_CONSOLE.md`, `docs/SSOT_DND35E.md` |
-| `FieldDefinitionSchema` / `TileDefinitionSchema` / `AreaDefinitionSchema` optional hazard fields | Campaign loaders, Zod validators, `scripts/run-validator.ts` | `field.system.ts`, `dnd35e_damage_processor.ts`, save/load serialization | Campaign editor schema-driven forms (automatically render optional Zod fields), `default` campaign showcase |
-| `DnD35AfflictionDefinitionSchema` additive fields (`contagious.*`, `minScoreFloor`, `reactiveSpellTrigger`) | `loader.ts`, `dnd35e_validator.ts`, `system_content_files.ts` | `affliction_exposure.ts`, `affliction_progression.ts`, `affliction_contagion.ts`, `affliction_payload.ts`, `spell_cast_resolver.ts` | New Tier 3 JSONs in `diseases/`, `poisons/`, `spells/`; `system_content_files.ts` & `system_content_world_ids.ts` & `system_content_spell_ids_*.ts` disk parity |
-| `inAntimagicField` immunity suppression in `dnd35e_dag_adapter.ts` | `evaluateDnD35eEntityDAG` callers | `affliction_exposure.ts`, `affliction_progression.ts`, existing Antimagic Field tests | Verify existing `antimagic_field` tests still pass (only suppresses magic-item/incarnum/spell-status immunities when `inAntimagicField === true`, never innate `Ex` immunities) |
-| `checkMagicalAbilityHealingAllowed` enforced in `Restoration` / `Greater Restoration` / `pool_ability_resolver` | `spell_cast_effects.ts`, `pool_ability_resolver.ts` | All ability-damage/drain healing spells and restoration pool actions | Verify existing *Mummy Rot*, *Restoration*, and *Martyr/Stigmata* tests; update any test that expects un-unlocked *Mummy Rot* to allow *Restoration* without CL check |
-| `DnD35RulesetOptionsSchema` new flags (`enableDiseaseContagion`, `enableAsymptomaticCarrierOnNat1`) | `srd_registry.ts` (`resolveDnD35eRulesetOptions`), campaign `rules.json` | `affliction_exposure.ts`, `affliction_contagion.ts`, `dnd35e_active_effects.ts` | Default values (`false`) preserve 100% backward compatibility across all 5 campaigns and all 1,111 existing tests |
-| New `diseases/`, `poisons/`, `spells/` JSON files | `system_content_files.ts`, `system_content_spell_ids_*.ts` | `scripts/run-validator.ts` disk-parity check, Vite `system_content.bundle.json` | `tests/dnd35e/` tests asserting exact registry counts (check `skills_matrix.test.ts` or similar count assertions!) |
+| `scripts/audit-content-parity.ts` (+ `scripts/audit-content-parity/*.ts` helpers) | Imports `protocol_keys.constants.ts`, `system_content_files.ts`, `dnd35e_validator.ts`, `affliction_profile.ts` | Must pass `tsc -p tsconfig.scripts.json --noEmit` (`lint:scripts`), `knip` (`lint:deadcode`, since `knip.json` includes `scripts/**/*.ts`!), `bun scripts/check-file-length.ts`, and `depcruise` (`lint:arch`) | Future M252 will wire it into `verify.sh`, `verify.bat`, and `package.json` scripts (NOT in M235) |
+| Shared protocol-tag helper extracted from `scripts/run-validator.ts` *(if approved)* | `src/rulesets/dnd35e/constants/protocol_keys.constants.ts`, `src/constants/protocol_keys.constants.ts` | `scripts/run-validator.ts` behavior MUST remain 100% identical (0 new failures); `bun run validate:campaigns` passes | Reused by `scripts/audit-content-parity.ts` and later M252 CI gate |
+| `docs/dnd35e/CONTENT_PARITY_REPORT.md` (+ optional JSON sidecar?) | Generated deterministically by `bun scripts/audit-content-parity.ts` | Input backlog for M236–M251 audits | Cross-reference discrepancies with `docs/MILESTONES.md` (19 vs 21 dirs, 0 campaign `conditions/` dirs, already-fixed Phase 64 defects) |
+| Tests (`tests/scripts/` or `tests/dnd35e/` smoke test?) | Exercises scanner against real `public/data/rulesets/dnd35e/` disk files | Confirms deterministic output, zero crashes across all 1,762 files, and detection of seeded known issues (`domains/destruction.json`, `classes/shadowcaster.json` dead `senses:*` tags, `classes/monk.json` `still_mind`, `immunity:` vs `immune:` alias drift) | Must keep test execution fast (<1–2s) in `bun test --parallel --no-isolate` |
+| Docs / SSOT | No `src/` files added/moved/deleted → `docs/SSOT_CONSOLE.md`, `docs/SSOT_DND35E.md`, `docs/SSOT_CLASSIC.md` remain unchanged | `docs/MILESTONES.md` updated only on user-confirmed milestone scope (M235 completion + `diseases/`/`poisons/` assignment note) | No Prettier churn on `src/` (since `prettier` targets `src/**/*.{ts,tsx,css,html}`) |
 
 ---
 
 ### 2.5 Task-Specific Research Considerations *(Self-Extending)*
 
-1. **Q1 — How should `asymptomaticCarrier` work mechanically without turning into a dead flag or soft-locking a player?**
-   - **Finding:** When `enableAsymptomaticCarrierOnNat1 === true` and a target rolls a natural `1` on their initial save against a contagious disease (OR when an actor has an explicit carrier trait like `trait:pestilence_carrier`), `exposeActorToAffliction` sets `asymptomaticCarrier: true`, `suppressPeriodicDamage: true`, `isHiddenUntilOnset: true`, and `diagnosed: false`.
-   - Because `suppressPeriodicDamage: true`, the carrier suffers **no periodic ability damage** and does **not** trigger onset interruption, yet remains contagious on contact (while `stage !== 'recovered'`). They do **not** naturally recover on daily saves (or require magical curing / `Remove Disease` / `Heal` once diagnosed via `Heal DC 20` or `Detect Disease`), and `dnd35e_active_effects.ts` displays `"Asymptomatic Carrier"` once `diagnosed === true`.
-   - When `enableAsymptomaticCarrierOnNat1 === false` (default), natural `1` behaves as a standard failed save (100% SRD RAW).
+1. **Q1 — How do we prevent massive false positives on `prose-only` vs. missing real gaps?**
+   - **Finding:** Two traps dominate automated parity scans in D&D 3.5e:
+     - *False positive A (implicit engine wiring by ID):* e.g., `classes/monk.json` `featureDetails.evasion` has no `grantedTags`/`modifiers` inside JSON, yet `src/rulesets/dnd35e/constants/protocol_keys.constants.ts:171` defines `feature:evasion` and runtime resolvers read `evasionTier`. Scanning `src/` for literal references to `feature:<id>`, `trait:<id>`, `<entryId>`, and `ruleKey`s lets us emit a distinct confidence flag (`likely-id-wired-in-ts`) instead of falsely calling it `prose-only`!
+     - *False positive B (non-mechanical flavor prose & prerequisite/description text):* Splitting `description` keywords into weighted mechanical signals (numeric bonuses like `[+-]\d+`, `immun(e|ity)`, `resist(ance)?`, `save|saving throw`, `DC \d+`, `per day|/day`, `speed`, `darkvision`, `damage`, `condition`, `spell-like`, `heal`, `cure`, `bypass`, `DR \d+`, `concealment`, `miss chance`, `grapple`, `AoO`, `flank`, `penalty`, `bonus`, `advantage`, `disadvantage`, `suppress`, `negate`, `cannot`) and scoring **sub-features independently** (e.g., per `class.featureDetails[k]`, per `domain.grantedPowerBundle`, per `race` trait) gives far sharper signal than file-level keyword matching.
+     - *False positive C (preset-backed registries):* `diseases/`, `poisons/`, `creature_types/`, `subtypes/`, `conditions/`, and top-level lookup tables (`stage_tables.json`, `species_compatibility.json`, `demographic_profiles.json`, `settlement_categories.json`, `reincarnate_tables.json`, `leadership.json`, `command_authority.json`, `crafting_rules.json`) are structured rule data rather than description-only entries; diseases/poisons must be checked via `resolveAfflictionBehaviorProfile(def)` + effect fields rather than naive `modifiers.length > 0`.
 
-2. **Q2 — How does `antimagic` poison distinguish *magical* immunities from *innate (`Ex`)* immunities?**
-   - **Finding:** In `dnd35e_dag_adapter.ts:1426–1433`, immunities come from four distinct sources:
-     - `dndData.immunities` (innate racial/creature-type/class `Ex` immunities: Undead, Construct, Dwarf, Monk *Diamond Body* (`Su`? Note: Monk *Diamond Body* is actually `Su` per PHB p. 42, whereas Druid *Venom Immunity* is `Ex` per PHB p. 37!), etc.),
-     - `itemContrib.immunities` (magic items like *Periapt of Proof against Poison*, *Necklace of Adaptation*),
-     - `incarnumContrib.immunities` (soulmelds — magical/incarnum),
-     - `statusSpellImmunities` (spells like *Heroes' Feast*, *Delay Poison* ward).
-   - When `contextOverride?.inAntimagicField === true`:
-     - Skip `itemContrib.immunities` (for items tagged `'magic'` / `'wondrous'` / `'artifact' !== true`), `incarnumContrib.immunities`, and `statusSpellImmunities`!
-     - Also bypass `Delay Poison` / `Delay Disease` suspension wards in `checkActorAfflictionImmunity` when `affliction.targetingAndBypass.antimagic === true` (since `Delay Poison` is a spell!).
-     - Meanwhile, `resolveTypedModifiersWithBreakdown` ALREADY suppresses all magical save bonuses (`Cloak of Resistance`, `Bless`, `Resistance`) while preserving base saves, Con, Dwarven `+2` (`origin: 'ex'`), and alchemical *Antitoxin* `+5` (`origin: 'mundane'`).
-     - Also note: **Magic-Infused Poisons** (*Drow of the Underdark* p. 94) are distinct from **Antimagic Poisons**: Magic-Infused poisons bypass *mundane* poison immunity (`bypassImmunityTags: ['poison:nonmagical']`) and can be removed by `Dispel Magic` (`dispellableCasterLevel`), whereas Antimagic poisons bypass *magical* immunities/save bonuses/restoration (`targetingAndBypass.antimagic: true`). Supporting both orthogonally covers the full D&D 3.5e spectrum cleanly!
+2. **Q2 — How should `diseases/` (20) and `poisons/` (48) be assigned to M236–M251?**
+   - **Finding:** `docs/MILESTONES.md` was written before Phase 64 split `diseases/` and `poisons/` out as standalone directories (21 dirs vs. 19 listed). Every single file in `public/data/rulesets/dnd35e/` should map cleanly to a milestone bucket (no orphaned "unbucketed" findings). Natural fit: route `diseases/` and `poisons/` to **M246** (alongside `conditions/` and Conjuration/Necromancy healing/affliction spells) — OR split `poisons/` to **M250** (items/crafting) and `diseases/` to **M246**. We should confirm the user's preferred bucket mapping before Phase 2.
 
-3. **Q3 — How should `Psychic Poison` (*Book of Vile Darkness* p. 43 & 101) trigger without hardcoding spell IDs?**
-   - **Finding:** A psychic poison definition in `poisons/` declares `saveType: 'will'` and `reactiveSpellTrigger: { schoolsAny: ['divination'], descriptorsAny: ['mind_affecting'], triggerOnPsionics: true }`.
-   - When a creature (or area field) has an active status effect or field carrying `reactiveAfflictionId` (applied by the *Psychic Poison* spell or a tainted item/field), `spell_cast_resolver.ts` (and `psionics_resolver.ts` if psionics-magic transparency is enabled) checks `triggerReactiveSpellAfflictions`: if the incoming spell matches `schoolsAny` or `descriptorsAny`, it calls `exposeActorToAffliction` against the **caster** (`targetId: casterId`, `vectorOverride: 'spell'`), forcing the Will save!
+3. **Q3 — How do we distinguish intentional campaign overrides from drifted shadow-copies?**
+   - **Finding:** Comparing raw SHA-1 hashes across all 5 campaigns flags 44/46 shared files as "drifted", which is mostly noise. We should classify shared campaign files into 3 explicit drift tiers:
+     - **Tier A — Ruleset/Core Shadow Copies** (`status.json`, `effects.json`, `fields.json`, `items.json`, `law_profiles.json`, `reactions.json`, `tag_registry.json`, `trait_registry.json`, `rules.json`): compare **per entry ID**, reporting keys present in one campaign with missing/divergent mechanical fields relative to peers of the **same `rulesetId`** (`classic` vs `dnd35e`) AND cross-ruleset base (`public/data/rulesets/dnd35e/status.json`, `effects.json`).
+     - **Tier B — World/Simulation Policies** (`ai.json`, `agreements.json`, `ambitions.json`, `crops.json`, `demographic_profiles.json`, `encounter_profiles.json`, `end_conditions.json`, `factions.json`, `job_types.json`, `knowledge_propagation.json`, `nemesis_hierarchies.json`, `occupations.json`, `phase_blocks.json`, `policies.json`, `preference_pools.json`, `relationship_thresholds.json`, `rumor_propagation.json`, `schedules.json`, `schemes.json`, `settlement_categories.json`, `spawn_pools.json`, `trigger_templates.json`, `triggers.json`, `villains.json`): summarize entry-count / schema-key divergence only.
+     - **Tier C — Campaign-Authored Content** (`areas.json`, `dialogues.json`, `entities.json`, `manifest.json`, `quest_templates.json`, `quests.json`, `theme.json`, `tiles.json`, `identity_generation.json`, `personality_generation.json`): skip content-value diffing (only verify cross-references to valid `status`/`effect`/`item`/`condition` IDs!).
 
-4. **Q4 — How should `field.system.ts` avoid spamming 1 exposure per round for a creature standing in a sewer/insect cloud?**
-   - **Finding:** Two safeguards keep field exposure strictly RAW and spam-free:
-     - First, `exposeActorToAffliction` already deduplicates active diseases (`alreadyInfected` check at `affliction_exposure.ts:135–142`).
-     - Second, `FieldDefinition.hazardIntervalTurns` (e.g., `1` for *Burnt Othur Fumes* / insect swarm attack each round, or `10` / `600` for periodic sewer exposure) can be checked cleanly via `(state.globalTurn % intervalTurns === 0)` or per-field `lastHazardTickTurn` on `FieldComponent` — AND for `damage_exceeds_con` sewer tiles/fields, exposure fires **only** inside `dnd35e_damage_processor.ts` when an actor actually takes HP damage exceeding their effective Constitution score!
+4. **Q4 — Should the scanner emit a machine-readable JSON sidecar alongside `docs/dnd35e/CONTENT_PARITY_REPORT.md`?**
+   - **Finding:** Human reviewers (M236–M251) want the concise, grouped Markdown backlog (`docs/dnd35e/CONTENT_PARITY_REPORT.md`). However, **M252** will need deterministic diffing and allowlist matching against structured records (`{ id, registry, subKey, category, milestone, code, evidence }`), and keeping a `--json` flag (or sidecar file `docs/dnd35e/content_parity_baseline.json`) makes regression tracking trivial without scraping Markdown tables! Confirm whether to emit only the Markdown file (with `--json` stdout flag) or commit both Markdown + JSON sidecar.
 
-5. **Q5 — Could any existing tests break from adding new JSON files to `diseases/`, `poisons/`, or `spells/`?**
-   - **Finding:** Need to check `tests/` for any hardcoded count assertions on `diseases`, `poisons`, or `spells`, and remember to register all new JSON files in `src/rulesets/dnd35e/system_content_files.ts` (and `system_content_spell_ids_*.ts` / `system_content_world_ids.ts`), regenerate `docs/SSOT_*.md` via `bun scripts/map-codebase.ts`, and recompute primitive fingerprints via `bun scripts/recompute-primitive-fingerprints.ts`.
+5. **Q5 — What tooling constraints apply to `scripts/audit-content-parity.ts` under `./verify.sh`?**
+   - **Finding:**
+     - `tsconfig.scripts.json` compiles `scripts/**/*` with strict TypeScript (`exactOptionalPropertyTypes: true`, no `any`, explicit return types).
+     - `knip.json` includes `scripts/**/*.ts` in both `entry` and `project` — so every helper file and export in `scripts/audit-content-parity/` must be actively imported/used (no orphaned exports or dead files).
+     - `scripts/audit-content-parity.ts` must NOT call `Math.random()`, `Date.now()` (avoid volatile timestamps inside the committed Markdown report so re-running produces zero spurious diffs!), or touch the DOM.
+     - File length limit: `scripts/check-file-length.ts` targets `src/`, and `AGENTS.md` §8 advises splitting files around ~250 lines regardless.
 
 ---
 
 ## 3. Open Design Choices for User Confirmation
 
-Before proceeding to **Phase 2 (`./docs/implementation_plan.md`)**, please confirm these 3 design choices (or tell me any adjustments you'd prefer):
+Before proceeding to **Phase 2 (`./docs/implementation_plan.md`)**, please confirm your preference on these 3 items:
 
-1. **Contagion Activation Semantics:**
-   - **Recommended:** Keep `enableDiseaseContagion: false` and `enableAsymptomaticCarrierOnNat1: false` as default campaign options in `DnD35RulesetOptionsSchema` (preserving 100% SRD baseline in existing campaigns), while allowing a disease definition to optionally declare `contagious.alwaysActive: true` (for explicitly contagious splatbook plagues like *Darkrot* / *Dancing Death*) OR require `enableDiseaseContagion: true` for standard SRD diseases (`filth_fever`, `red_ache`, etc.).
-   - *Alternative:* Require `enableDiseaseContagion: true` for ALL disease contagion (even *Darkrot* / *Dancing Death*), so contagion never fires unless the campaign opts in.
-2. **Tainted Food/Water Contamination UX & Counterplay:**
-   - **Recommended:** Support (a) tainting any food/water/consumable item or container contents via a clean SPOC (`contaminateConsumableItem`) + `apply`/`dip` with an ingested poison or tainted source, (b) automatic ingested exposure via Console `onItemConsumed` when eaten/drunk (covering both `consumable` and scavenged organic items), and (c) full counterplay via **Purify Food and Drink** (`spells/purify_food_and_drink.json`) and **Detect Disease** (`spells/detect_disease.json`, which reveals both hidden/asymptomatic diseases on creatures and tainted food/water in range).
-3. **Splatbook Pack Breadth (Tier-3 JSONs):**
-   - **Recommended compact, iconic pack (17 new JSON files total):**
-     - **BoED Ravages (3 new + existing `golden_ice_ravage`):** `jade_water_ravage`, `unicorn_blood_ravage`, `purified_couatl_venom_ravage`
-     - **BoED Afflictions (4):** `eternal_torpor_affliction`, `raging_desire_affliction`, `haunting_conscience_affliction`, `consuming_passion_affliction`
-     - **Libris Mortis Positoxins (4):** `gravedust_positoxin`, `boneshard_paste_positoxin`, `celestial_essence_positoxin`, `liquid_mortality_positoxin`
-     - **Antimagic & Magic-Infused Poisons (2):** `nullifying_venom` (antimagic) & `drow_spellbane_ichor` (magic-infused)
-     - **Psychic Poisons (3 + 1 spell):** `psychic_poison_darin_tasith`, `psychic_poison_karadrach`, `psychic_poison_stradda`, + `spells/psychic_poison.json`
-     - **Stage-Gated Contagious Diseases (2):** `darkrot`, `dancing_death`
-     - **Diagnostic / Purification Spells (2):** `detect_disease`, `purify_food_and_drink`
-   - Plus `default` campaign showcase (a sewer/unsanitary field, a biting insect cloud field, and a tainted waterskin/ration item).
+1. **Bucket mapping for `diseases/` (20) & `poisons/` (48):**
+   - **Recommended:** Route both `diseases/` and `poisons/` to **M246** (alongside `conditions/` and Conjuration/Necromancy healing/affliction spells), and note the updated total (`21 directories + 12 top-level = 1,762 files`) in the report header (and optionally in `docs/MILESTONES.md`).
+   - *Alternative:* Route `diseases/` to **M246** and `poisons/` to **M250** (items/crafting).
+2. **Protocol-tag validation helper extraction:**
+   - **Recommended:** Extract the duplicated `checkEnhTag` / `scanProtocolTags` logic in `scripts/run-validator.ts` into a tiny shared helper reused by both `run-validator.ts` (zero behavior change) and `scripts/audit-content-parity.ts` (extended with `immunity:`, `immune:`, `senses:`, `effect:`, `vector:`, `sustaining_shadow:` + static `src/` dead-tag indexing).
+   - *Alternative:* Leave `scripts/run-validator.ts` untouched in M235 and defer helper extraction to M252.
+3. **Report output artifacts:**
+   - **Recommended:** Commit `docs/dnd35e/CONTENT_PARITY_REPORT.md` (no volatile timestamps, deterministic ordering, summary table + M236–M251 grouped backlog + engine-vs-JSON triage + 5-campaign drift matrix) **plus** support a `--json` CLI flag (writing `docs/dnd35e/content_parity_baseline.json` only when `--write-json` is passed, or always if preferred — your call).
 
 ---
 

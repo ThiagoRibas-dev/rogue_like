@@ -3069,16 +3069,16 @@ Unlock optional gritty campaign mechanics and high-level/exotic toxin categories
 
 # 🔎 Phase 65: Systematic Rules Content ↔ Engine Parity Audit (Prose-Only, Missing Traits & Tag Alignment)
 
-Systematically audit every D&D 3.5e ruleset registry (**1,677 JSON files across 19 directories** + 12 top-level files) and all **5 campaigns** (`default`, `dnd35e-crypt`, `megacampaign`, `realms-of-shroudgarde`, `shroudgarde`) to eliminate prose-only features, missing PHB/SRD traits, inert/orphaned tags, schema mismatches, and drifted campaign shadow-copies surfaced during the Phase 64 audit (e.g., `dwarf.json` missing `+2` vs. poison, prose-only Monk/Druid/Paladin immunities, `heal.json` missing `diseased`, `necklace_of_adaptation.json` `"inhaled_poison"` mismatch, missing `spells/poison.json`).
+Systematically audit every D&D 3.5e ruleset registry (**1,762 JSON files across 21 directories** + 12 top-level files, incl. Phase 64's `diseases/` and `poisons/`) and all **5 campaigns** (`default`, `dnd35e-crypt`, `megacampaign`, `realms-of-shroudgarde`, `shroudgarde`) to eliminate prose-only features, missing PHB/SRD traits, inert/orphaned tags, schema mismatches, and drifted campaign shadow-copies surfaced during the Phase 64 audit.
 
 Milestones **M236–M251** are balanced by actual data density (~**135–250 KB** per ruleset slice) and dependency order (foundation taxonomy first, then classes/races/dragons, feats/skills/subsystems, the 4 balanced spell-school buckets, items, and finally cross-campaign alignment).
 
-## ⬜ Milestone 235: Automated Content-Parity Scanner & Baseline Report
+## ✅ Milestone 235: Automated Content-Parity Scanner & Baseline Report
 
 Build read-only discovery tooling first so every subsequent cleanup milestone works from an exhaustive, verifiable inventory rather than ad-hoc greps.
 
-- [ ] **Task 235.1 — `scripts/audit-content-parity.ts` Scanner**: Inspect all 19 ruleset registries (`classes`, `conditions`, `creature_types`, `deities`, `domains`, `feats`, `items`, `maneuvers`, `psionic_powers`, `races`, `shadow_mysteries`, `skill_tricks`, `skills`, `soulmelds`, `spells`, `subtypes`, `templates`, `truename_utterances`, `vestiges`) plus the 12 top-level files and classify entries as `wired`, `prose-only` (mechanical keywords in `description` with no backing modifiers/overrides/tags/immunities/effectUnits/abilities), `tag-or-schema-mismatch` (unrecognized/compound immunity strings, wrong effect type), `missing-reference` (e.g., missing SRD spells/conditions referenced by domains, classes, or items), or `intentionally-narrative`.
-- [ ] **Task 235.2 — Prioritized Parity Report (`docs/dnd35e/CONTENT_PARITY_REPORT.md`)**: Emit a grouped backlog keyed to M236–M251, separating engine primitive gaps from pure JSON fixes, plus a cross-campaign drift diff across all 5 campaigns.
+- [x] **Task 235.1 — `scripts/audit-content-parity.ts` Scanner**: Inspect all 21 ruleset registries (`classes`, `conditions`, `creature_types`, `deities`, `diseases`, `domains`, `feats`, `items`, `maneuvers`, `poisons`, `psionic_powers`, `races`, `shadow_mysteries`, `skill_tricks`, `skills`, `soulmelds`, `spells`, `subtypes`, `templates`, `truename_utterances`, `vestiges`) plus the 12 top-level files (1,762 JSON files) and classify entries as `wired`, `prose-only`, `tag-or-schema-mismatch`, `missing-reference`, or `intentionally-narrative`, sharing extracted core protocol-tag validation (`scripts/shared/protocol_tag_validator.ts`) with `scripts/run-validator.ts`.
+- [x] **Task 235.2 — Prioritized Parity Report & Baseline JSON (`docs/dnd35e/CONTENT_PARITY_REPORT.md`, `docs/dnd35e/content_parity_baseline.json`)**: Emit a deterministic grouped backlog keyed to M236–M251 separating engine primitive gaps, schema/tag alignment, and pure JSON fixes, plus a tiered cross-campaign drift diff across all 5 campaigns.
 
 ## ⬜ Milestone 236: Foundation Taxonomy, Domains, Deities & Ruleset Tables (~315 KB, 111 files + tables)
 
@@ -3137,16 +3137,16 @@ Audit the second alphabetical half of `public/data/rulesets/dnd35e/feats/` (file
 
 ## ⬜ Milestone 245: Skills, Skill Tricks & Alternate Subsystems Parity (129 files, 142.0 KB)
 
-Audit `skills/` (55, 65.5 KB), `skill_tricks/` (1, 1.5 KB), `psionic_powers/` (42, 39.4 KB), `maneuvers/` (19, 14.0 KB), `soulmelds/` (4, 10.9 KB), `shadow_mysteries/` (3, 2.8 KB), `truename_utterances/` (3, 4.5 KB), and `vestiges/` (2, 3.4 KB).
+Audit `skills/` (56, 66.5 KB), `skill_tricks/` (1, 1.5 KB), `psionic_powers/` (42, 39.4 KB), `maneuvers/` (19, 14.0 KB), `soulmelds/` (4, 10.9 KB), `shadow_mysteries/` (3, 2.8 KB), `truename_utterances/` (3, 4.5 KB), and `vestiges/` (2, 3.4 KB).
 
-- [ ] **Task 245.1 — Skills & Skill Tricks (`skills/`, `skill_tricks/`)**: Audit all 55 skills and `skill_tricks/` against runtime verb/action resolvers (`dungeon_skill_verbs.ts`, downtime, crafting, social, knowledge checks) for prose-only uses, mismatched DCs, or missing synergy/tool modifiers.
+- [ ] **Task 245.1 — Skills & Skill Tricks (`skills/`, `skill_tricks/`)**: Audit all 56 skills and `skill_tricks/` against runtime verb/action resolvers (`dungeon_skill_verbs.ts`, downtime, crafting, social, knowledge checks) for prose-only uses, mismatched DCs, or missing synergy/tool modifiers.
 - [ ] **Task 245.2 — Non-Spell Subsystems (`psionic_powers/`, `maneuvers/`, `soulmelds/`, `shadow_mysteries/`, `truename_utterances/`, `vestiges/`)**: Audit all 73 alternate-subsystem entries for prose-only effects, dead tags, or missing runtime hook wiring.
 
-## ⬜ Milestone 246: Spells — Conjuration, Necromancy, Universal & Conditions (171 files, 229.4 KB)
+## ⬜ Milestone 246: Spells — Conjuration, Necromancy, Universal, Conditions, Diseases & Poisons (239 files, ~296 KB)
 
-Audit `conjuration` (73), `necromancy` (48), `universal` (2) spells (204.8 KB) plus `conditions/` (48, 24.6 KB).
+Audit `conjuration`, `necromancy`, `universal` spells plus `conditions/` (48, 24.6 KB), `diseases/` (20, 21.0 KB), and `poisons/` (48, 45.7 KB).
 
-- [ ] **Task 246.1 — Conjuration, Necromancy, Universal & Conditions Parity**: Fix confirmed defects (`heal.json` missing `diseased`, `contagion.json` disease choice/onset, missing `spells/poison.json`), verify `neutralize_poison`, `remove_disease`, `delay_poison`, `delay_disease`, `heroes_feast`, `restoration`, `cloudkill`, `stinking_cloud`, `ghoul_touch`, summoning/death payloads, and align all 48 `conditions/` entries.
+- [ ] **Task 246.1 — Conjuration, Necromancy, Universal, Conditions, Diseases & Poisons Parity**: Verify `heal`, `contagion`, `poison`, `neutralize_poison`, `remove_disease`, `delay_poison`, `delay_disease`, `heroes_feast`, `restoration`, `cloudkill`, `stinking_cloud`, `ghoul_touch`, summoning/death payloads, all 48 `conditions/` entries, and all 68 `diseases/` + `poisons/` entries (via `AfflictionBehaviorProfile` & tag alignment).
 
 ## ⬜ Milestone 247: Spells — Abjuration & Divination (108 files, 210.9 KB)
 
@@ -3170,14 +3170,14 @@ Audit all `transmutation` (127, 229.1 KB) spells.
 
 Audit `items/` (308: 114 tools/wondrous, 106 armor, 77 weapons, 11 consumables; 267.3 KB), `item_enhancements.json` (25.2 KB), and `crafting_rules.json` (4.7 KB).
 
-- [ ] **Task 250.1 — Magic Tools, Wondrous Items, Consumables & Compound Tags**: Fix compound immunity tag matching (`necklace_of_adaptation.json` `"inhaled_poison"` → `vector:inhaled` + `effect:poison`), verify `bottle_of_air.json` inhaled gas/poison protection, `antitoxin.json`, `belt_of_dwarvenkind.json`, and `periapt_of_proof_against_poison.json`.
+- [ ] **Task 250.1 — Magic Tools, Wondrous Items, Consumables & Compound Tags**: Verify compound immunity tag matching (`necklace_of_adaptation.json`), `bottle_of_air.json` inhaled gas/poison protection, `antitoxin.json`, `belt_of_dwarvenkind.json`, and `periapt_of_proof_against_poison.json`.
 - [ ] **Task 250.2 — Weapons, Armor, Enhancements & Crafting Rules**: Verify properties, materials, damage/AC/check penalties, enhancement stacking, and `crafting_rules.json` alignment.
 
 ## ⬜ Milestone 251: Ruleset Status/Effects & All 5 Campaigns Alignment (5 campaigns)
 
 Audit ruleset `status.json` & `effects.json` plus rule-bearing files across all 5 campaigns (`default`, `dnd35e-crypt`, `megacampaign`, `realms-of-shroudgarde`, `shroudgarde`).
 
-- [ ] **Task 251.1 — Cross-Campaign Rule-File Alignment**: Audit `status.json`, `fields.json`, `effects.json`, `items.json`, `reactions.json`, `law_profiles.json`, `deities.json`, `dialogues.json`, and campaign `conditions/` (e.g., `diseased.json`, `golden_ice_ravage.json`, `venom_dagger`, `saurian_venom_spear`, `trident_of_tides`, `fungal_potion`, `apply_coating`, `drink_toxic_mead`, smuggled contraband tags) to eliminate drifted shadow-copies and align with canonical ruleset registries.
+- [ ] **Task 251.1 — Cross-Campaign Rule-File Alignment**: Audit `status.json`, `fields.json`, `effects.json`, `items.json`, `reactions.json`, `law_profiles.json`, `deities.json`, `dialogues.json`, `rules.json`, and `tag_registry.json` (note: no campaign `conditions/` subdirectories exist on disk) to eliminate drifted shadow-copies and align with canonical ruleset registries.
 
 ## ⬜ Milestone 252: Permanent Parity Gate & Live-Pipeline Regression Verification
 
