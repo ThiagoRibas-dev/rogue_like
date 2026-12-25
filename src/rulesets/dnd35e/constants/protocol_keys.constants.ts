@@ -388,6 +388,7 @@ export const DND35E_COMBAT_EFFECT_TAG = {
   AttackAoo: 'attack:aoo',
   Ranged: 'ranged',
   AttackRanged: 'attack:ranged',
+  WeaponRanged: 'weapon:ranged',
   StanceRapidShot: 'stance:rapid_shot',
   BucklerOffhandSuppressed: 'buckler_offhand_suppressed',
   HasteActive: 'haste_active',
@@ -517,7 +518,12 @@ export const DND35E_RULE_KEY = {
   MagicItemEffectiveCasterClass: 'magic_item_effective_caster_class',
   AutoEscapeGrappleAndPins: 'auto_escape_grapple_and_pins',
   DomainLevelUsesCharacterLevel: 'domain_level_uses_character_level',
-  IgnoreNaturalUndergrowthDifficultTerrain: 'ignore_difficult_terrain:natural_undergrowth'
+  IgnoreNaturalUndergrowthDifficultTerrain: 'ignore_difficult_terrain:natural_undergrowth',
+  MovementSpeedFromLandPrefix: 'movement_speed_from_land:',
+  FlySpeedFromLandMultiplier: 'movement_speed_from_land:fly',
+  SwimSpeedFromLandMultiplier: 'movement_speed_from_land:swim',
+  ClimbSpeedFromLandMultiplier: 'movement_speed_from_land:climb',
+  BurrowSpeedFromLandMultiplier: 'movement_speed_from_land:burrow'
 } as const;
 
 /** Canonical D&D 3.5e actor ground/terrain occupation semantic tags (`terrain:*`). */
@@ -714,6 +720,9 @@ export const DND35E_ENERGY_RESISTANCE_STAT_PREFIX = 'energy_resistance:';
 export const DND35E_DETECT_KEY = {
   SenseDetectMagic: 'senses:detect_magic',
   SenseDetectEvil: 'senses:detect_evil',
+  SenseDetectGood: 'senses:detect_good',
+  SenseDetectLaw: 'senses:detect_law',
+  SenseDetectChaos: 'senses:detect_chaos',
   RuleDetectMagicActive: 'detect_magic_active',
   VerbDetectAuras: 'detect_auras',
   SubstanceTagPrefix: 'substance:',

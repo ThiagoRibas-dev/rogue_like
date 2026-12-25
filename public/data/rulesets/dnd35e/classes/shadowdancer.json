@@ -84,7 +84,11 @@
         "id": "hide_in_plain_sight_shadow",
         "name": "Hide in Plain Sight",
         "category": "su",
-        "description": "Use the Hide skill even while being observed, as long as within 10 feet of some sort of shadow."
+        "description": "Use the Hide skill even while being observed, as long as within 10 feet of some sort of shadow.",
+        "grantedTags": [
+          "feature:hide_in_plain_sight",
+          "trait:hide_in_plain_sight"
+        ]
       },
       "shadow_illusion": {
         "id": "shadow_illusion",
@@ -113,19 +117,46 @@
         "id": "defensive_roll",
         "name": "Defensive Roll",
         "category": "ex",
-        "description": "1/day roll with a potentially lethal blow to take half damage (Reflex save DC = damage dealt)."
+        "description": "1/day roll with a potentially lethal blow to take half damage (Reflex save DC = damage dealt).",
+        "grantedTags": [
+          "feature:defensive_roll"
+        ],
+        "resourcePool": {
+          "poolId": "defensive_roll",
+          "maxBase": 1,
+          "refreshCycle": "rest_8h"
+        },
+        "ruleOverrides": [
+          {
+            "id": "shadowdancer_defensive_roll_interception",
+            "ruleKey": "defensive_roll_interception",
+            "value": true
+          }
+        ]
       },
       "slippery_mind": {
         "id": "slippery_mind",
         "name": "Slippery Mind",
         "category": "ex",
-        "description": "If affected by an enchantment and fails saving throw, attempt it again 1 round later at the same DC."
+        "description": "If affected by an enchantment and fails saving throw, attempt it again 1 round later at the same DC.",
+        "grantedTags": [
+          "feature:slippery_mind",
+          "trait:slippery_mind"
+        ],
+        "nextRoundSaveRetry": {
+          "requiredTagsAny": [
+            "enchantment"
+          ]
+        }
       },
       "uncanny_dodge": {
         "id": "uncanny_dodge",
         "name": "Uncanny Dodge",
         "category": "ex",
         "description": "Retain Dexterity bonus to AC even if caught flat-footed or struck by an invisible attacker.",
+        "grantedTags": [
+          "feature:uncanny_dodge"
+        ],
         "upgradeOnDuplicateFeatureId": "improved_uncanny_dodge",
         "scalingPoolContribution": {
           "poolId": "uncanny_dodge_effective_level",
@@ -138,19 +169,35 @@
         "id": "darkvision_60",
         "name": "Darkvision 60 ft.",
         "category": "ex",
-        "description": "See in complete darkness out to 60 feet in black and white."
+        "description": "See in complete darkness out to 60 feet in black and white.",
+        "modifiers": [
+          {
+            "id": "shadowdancer_darkvision_60",
+            "target": "sense_range:darkvision",
+            "value": 60,
+            "type": "untyped",
+            "sameSourceStackKey": "shadowdancer_darkvision"
+          }
+        ]
       },
       "evasion": {
         "id": "evasion",
         "name": "Evasion",
         "category": "ex",
-        "description": "Take no damage instead of half damage on a successful Reflex save."
+        "description": "Take no damage instead of half damage on a successful Reflex save.",
+        "grantedTags": [
+          "feature:evasion"
+        ]
       },
       "improved_uncanny_dodge": {
         "id": "improved_uncanny_dodge",
         "name": "Improved Uncanny Dodge",
         "category": "ex",
-        "description": "Can no longer be flanked; rogues must be at least 4 levels higher to sneak attack via flanking."
+        "description": "Can no longer be flanked; rogues must be at least 4 levels higher to sneak attack via flanking.",
+        "grantedTags": [
+          "feature:improved_uncanny_dodge",
+          "trait:improved_uncanny_dodge"
+        ]
       },
       "shadow_jump_40": {
         "id": "shadow_jump_40",
@@ -168,7 +215,11 @@
         "id": "improved_evasion",
         "name": "Improved Evasion",
         "category": "ex",
-        "description": "Take no damage on a successful Reflex save, and only half damage even on a failed save."
+        "description": "Take no damage on a successful Reflex save, and only half damage even on a failed save.",
+        "grantedTags": [
+          "feature:improved_evasion",
+          "trait:improved_evasion"
+        ]
       },
       "shadow_jump_160": {
         "id": "shadow_jump_160",

@@ -116,15 +116,10 @@
         "name": "Thick Skinned",
         "category": "ex",
         "description": "Gain DR 3/- (stacks with itself at Lv4 and Lv9).",
-        "modifiers": [
-          {
-            "id": "thick_skinned_dr",
-            "target": "dr",
-            "value": 3,
-            "type": "untyped",
-            "stackWithSameTypeGroup": "thick_skinned"
-          }
-        ]
+        "damageReduction": {
+          "amount": 3,
+          "bypassTags": []
+        }
       },
       "legendary_dreadnought_bonus_feat": {
         "id": "legendary_dreadnought_bonus_feat",
@@ -167,16 +162,11 @@
         "id": "thick_skinned_2",
         "name": "Thick Skinned (II)",
         "category": "ex",
-        "description": "Gain an additional DR 3/- (stacks with Thick Skinned).",
-        "modifiers": [
-          {
-            "id": "thick_skinned_dr_2",
-            "target": "dr",
-            "value": 3,
-            "type": "untyped",
-            "stackWithSameTypeGroup": "thick_skinned"
-          }
-        ]
+        "description": "Gain an additional DR 3/- (total DR 6/-).",
+        "damageReduction": {
+          "amount": 6,
+          "bypassTags": []
+        }
       }
     },
     "progression": [

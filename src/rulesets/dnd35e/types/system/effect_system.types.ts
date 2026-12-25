@@ -146,7 +146,9 @@ export const DnD35ModifierValueFormulaSchema = z.discriminatedUnion('kind', [
     kind: z.literal('ability_modifier'),
     ability: z.enum(['str', 'dex', 'con', 'int', 'wis', 'cha']),
     minZero: z.boolean().optional(),
-    multiplier: z.number().optional()
+    multiplier: z.number().optional(),
+    /** Optional class track ID whose level caps the resulting modifier (e.g. Duelist Canny Defense). */
+    capByClassLevelId: z.string().optional()
   }),
   z.object({
     kind: z.literal('total_hd'),
@@ -810,11 +812,19 @@ export const DnD35PassiveAuraSchema = z.object({
   auraId: z.string(),
   radiusFt: z.number().int().positive(),
   includeSelf: z.boolean().default(true),
+  /** Which creatures within radiusFt receive this aura's modifiers/tags (default 'allies'). */
+  recipientScope: z.enum(['allies', 'enemies', 'all']).default('allies'),
   requiresDesignatedLeader: z.boolean().default(false),
   modifiers: z.array(DnD35DeclarativeModifierSchema).default([]),
   grantedTags: z.array(z.string()).default([])
 });
 export type DnD35PassiveAura = z.infer<typeof DnD35PassiveAuraSchema>;
+
+/** Declarative 1-round delayed save retry specification (e.g. Slippery Mind, Lliira's Blessing). */
+export const DnD35NextRoundSaveRetrySchema = z.object({
+  requiredTagsAny: z.array(z.string())
+});
+export type DnD35NextRoundSaveRetry = z.infer<typeof DnD35NextRoundSaveRetrySchema>;
 
 /** Canonical declarative resource pool definition schema shared across features, domains, and bundles. */
 export const DnD35ResourcePoolDescriptorSchema = z.object({
@@ -1551,6 +1561,7 @@ export const DnD35ClassFeatureDetailSchema = z.object({
   creatureTypeOverride: z.string().optional(),
   grantedSubtypes: z.array(z.string()).optional(),
   milestoneOfFeatureId: z.string().optional(),
+  nextRoundSaveRetry: DnD35NextRoundSaveRetrySchema.optional(),
   specialAttacks: z.array(DnD35SpecialAttackUnitSchema).default([]),
   weaponStrikeRiders: z.array(DnD35WeaponStrikeRiderSchema).default([])
 });

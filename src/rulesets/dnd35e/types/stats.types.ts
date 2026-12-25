@@ -118,6 +118,7 @@ export type StatModifierValueFormula =
       readonly ability: AbilityId;
       readonly minZero?: boolean | undefined;
       readonly multiplier?: number | undefined;
+      readonly capByClassLevelId?: string | undefined;
     }
   | {
       readonly kind: 'total_hd';

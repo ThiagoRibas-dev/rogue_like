@@ -4,7 +4,7 @@ import { assertNever } from '../../../utils/assert.ts';
 import { computeAbilityModifier, computeEffectiveAbilityScore } from '../abilities.ts';
 import { parseParameterizedFeatId } from '../effect_bundle.ts';
 import { resolveEffectiveDomainLevel } from '../progression.ts';
-import type { DnD35EntityData, StatModifier, StatModifierValueFormula } from '../types/dnd35e.types.ts';
+import type { DnD35EntityData, HitDieTrack, StatModifier, StatModifierValueFormula } from '../types/dnd35e.types.ts';
 import type {
   DnD35DomainDefinition,
   DnD35RuleOverrideEntry,
@@ -18,6 +18,27 @@ export interface DynamicFormulaRuntimeContext {
   readonly pointAllocations?: PointAllocationComponent | undefined;
   readonly currentTurn?: number | undefined;
   readonly ruleOverrides?: ReadonlyArray<DnD35RuleOverrideEntry> | undefined;
+}
+
+/**
+ * Evaluates an `ability_modifier` dynamic value formula with optional min-zero clamp,
+ * multiplier, and class-level cap (`capByClassLevelId`, e.g. Duelist *Canny Defense*).
+ *
+ * @param formula Ability modifier formula descriptor.
+ * @param abilityModifier Pre-computed ability modifier (e.g. from effective score).
+ * @param tracks Actor progression tracks for `capByClassLevelId`.
+ * @returns Evaluated numeric modifier shift.
+ */
+export function evaluateAbilityModifierFormula(
+  formula: Extract<StatModifierValueFormula, { readonly kind: 'ability_modifier' }>,
+  abilityModifier: number,
+  tracks: ReadonlyArray<HitDieTrack>
+): number {
+  const clamped = formula.minZero ? Math.max(0, abilityModifier) : abilityModifier;
+  const scaled = Math.trunc(clamped * (formula.multiplier ?? 1));
+  if (!formula.capByClassLevelId) return scaled;
+  const classCap = tracks.find((t) => t.trackId === formula.capByClassLevelId)?.levels ?? 0;
+  return Math.min(scaled, classCap);
 }
 
 function spellMatchesValueFormula(
@@ -322,8 +343,7 @@ export function resolveDynamicModifierValues(
         const rawScore = dndData.abilityScores?.[mod.valueFormula.ability];
         const effScore = rawScore ? computeEffectiveAbilityScore(rawScore) : null;
         const abMod = computeAbilityModifier(effScore);
-        const clamped = mod.valueFormula.minZero ? Math.max(0, abMod) : abMod;
-        const computed = Math.trunc(clamped * (mod.valueFormula.multiplier ?? 1));
+        const computed = evaluateAbilityModifierFormula(mod.valueFormula, abMod, dndData.tracks);
         return computed === mod.value ? mod : { ...mod, value: computed };
       }
       case 'total_hd': {

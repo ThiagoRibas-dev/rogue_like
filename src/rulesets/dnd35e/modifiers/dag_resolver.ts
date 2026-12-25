@@ -452,25 +452,28 @@ export function evaluateDnD35ActorStatDAG(input: DnD35ActorStatDAGInput): DnD35R
   const hasMediumArmorOrLoad = selfTags.includes('armor:medium') || selfTags.includes('load:medium');
   const flyBlockedByArmorOrLoad =
     hasHeavyArmorOrLoad || (hasMediumArmorOrLoad && input.allowFlyInMediumArmorOrLoad !== true);
-  const rawFlySpeed =
-    baseMovement.fly !== undefined || flyModTotal > 0 ? Math.max(0, (baseMovement.fly ?? 0) + flyModTotal) : undefined;
+  const mults = input.movementSpeedFromLandMultipliers;
+  const computeModeSpeed = (mode: 'fly' | 'swim' | 'climb' | 'burrow', modTotal: number): number | undefined => {
+    const modeMult =
+      mode === 'swim' ? Math.max(mults?.swim ?? 0, input.swimSpeedStepUp === true ? 0.5 : 0) : (mults?.[mode] ?? 0);
+    const derivedFromLand = modeMult > 0 ? Math.floor(landSpeedFt * modeMult) : undefined;
+    const baseMode = baseMovement[mode];
+    const hasBaseOrDerived = baseMode !== undefined || derivedFromLand !== undefined;
+    if (!hasBaseOrDerived && modTotal <= 0) return undefined;
+    const effectiveBase = Math.max(baseMode ?? 0, derivedFromLand ?? 0);
+    return Math.max(0, effectiveBase + modTotal);
+  };
+  const rawFlySpeed = computeModeSpeed('fly', flyModTotal);
   const effectiveFlySpeed = rawFlySpeed !== undefined ? (flyBlockedByArmorOrLoad ? 0 : rawFlySpeed) : undefined;
-  const rawSwimSpeed =
-    baseMovement.swim !== undefined || swimModTotal > 0
-      ? Math.max(0, (baseMovement.swim ?? 0) + swimModTotal)
-      : undefined;
-  const effectiveSwimSpeed =
-    input.swimSpeedStepUp === true ? Math.max(rawSwimSpeed ?? 0, Math.floor(landSpeedFt / 2)) : rawSwimSpeed;
+  const effectiveSwimSpeed = computeModeSpeed('swim', swimModTotal);
+  const effectiveClimbSpeed = computeModeSpeed('climb', climbModTotal);
+  const effectiveBurrowSpeed = computeModeSpeed('burrow', burrowModTotal);
   const derivedMovementSpeedsFt: Readonly<Partial<Record<'land' | 'fly' | 'swim' | 'climb' | 'burrow', number>>> = {
     land: landSpeedFt,
     ...(effectiveFlySpeed !== undefined ? { fly: effectiveFlySpeed } : {}),
     ...(effectiveSwimSpeed !== undefined ? { swim: effectiveSwimSpeed } : {}),
-    ...(baseMovement.climb !== undefined || climbModTotal > 0
-      ? { climb: Math.max(0, (baseMovement.climb ?? 0) + climbModTotal) }
-      : {}),
-    ...(baseMovement.burrow !== undefined || burrowModTotal > 0
-      ? { burrow: Math.max(0, (baseMovement.burrow ?? 0) + burrowModTotal) }
-      : {})
+    ...(effectiveClimbSpeed !== undefined ? { climb: effectiveClimbSpeed } : {}),
+    ...(effectiveBurrowSpeed !== undefined ? { burrow: effectiveBurrowSpeed } : {})
   };
 
   const fortificationMods = modsByStat['fortification'] ?? [];

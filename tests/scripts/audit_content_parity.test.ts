@@ -70,15 +70,15 @@ describe('Milestone 235 — Content-Parity Scanner & Baseline Report', () => {
     expect(soulbornIncarnumDefense?.classification).toBe('prose-only');
     expect(soulbornIncarnumDefense?.confidence).toBe('high');
 
-    const urbanSavantDeadNamespace = audit.baseline.findings.find(
-      (f) => f.registry === 'classes' && f.entryId === 'urbansavant' && f.code === 'dead_tag_no_src_consumer'
+    const arcticDwarfDeadTag = audit.baseline.findings.find(
+      (f) => f.registry === 'races' && f.entryId === 'arctic_dwarf' && f.code === 'dead_tag_no_src_consumer'
     );
-    expect(urbanSavantDeadNamespace).toBeDefined();
+    expect(arcticDwarfDeadTag).toBeDefined();
 
-    const assassinImprovedUncanny = audit.baseline.findings.find(
-      (f) => f.registry === 'classes' && f.entryId === 'assassin' && f.subKey === 'improved_uncanny_dodge'
+    const thievesToolsLikelyWired = audit.baseline.findings.find(
+      (f) => f.registry === 'items' && f.entryId === 'thieves_tools'
     );
-    expect(assassinImprovedUncanny?.confidence).toBe('likely-id-wired-in-ts');
+    expect(thievesToolsLikelyWired?.confidence).toBe('likely-id-wired-in-ts');
 
     const immunityDrift = audit.baseline.findings.find((f) => f.code === 'immunity_prefix_drift');
     expect(immunityDrift).toBeDefined();

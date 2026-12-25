@@ -27,6 +27,7 @@ import { collectSuspendedStatusSets, isStatusEffectSuspended } from '../../../sy
 import { resolveAreaEnvironmentProfile } from '../../../systems/world_clock.system.ts';
 import {
   ComponentType,
+  type AttitudeComponent,
   type ControllerLinkComponent,
   type DelayedDamageBufferComponent,
   type EquipmentComponent,
@@ -186,6 +187,7 @@ interface CachedEntityDAGEntry {
   readonly templateRef: TemplateComponent | undefined;
   readonly identityName: string | undefined;
   readonly factionRef: FactionComponent | undefined;
+  readonly attitudeRef: AttitudeComponent | undefined;
   readonly isSqueezing: boolean;
   readonly posX: number | undefined;
   readonly posY: number | undefined;
@@ -500,6 +502,7 @@ export function evaluateDnD35eEntityDAG(
   const templateRef = getComponent(state, entityId, ComponentType.Template) as TemplateComponent | undefined;
   const identityRef = getComponent(state, entityId, ComponentType.Identity) as IdentityComponent | undefined;
   const factionRef = getComponent(state, entityId, ComponentType.Faction) as FactionComponent | undefined;
+  const attitudeRef = getComponent(state, entityId, ComponentType.Attitude) as AttitudeComponent | undefined;
   const posRef = getComponent(state, entityId, ComponentType.Position) as PositionComponent | undefined;
   const moodTier = (getComponent(state, entityId, ComponentType.Memory) as MemoryComponent | undefined)?.moodTier;
   const bondSynergySignature = computeBondSynergyCacheSignature(state, entityId);
@@ -554,6 +557,7 @@ export function evaluateDnD35eEntityDAG(
     cached.lifeStageSignature === lifeStageSignature &&
     cached.passiveAuraSignature === passiveAuraSignature &&
     cached.factionRef === (posDependent ? factionRef : undefined) &&
+    cached.attitudeRef === (posDependent ? attitudeRef : undefined) &&
     cached.posX === posX &&
     cached.posY === posY &&
     areFieldSnapshotsEqual(cached.fieldEntries, fieldEntries) &&
@@ -598,6 +602,7 @@ export function evaluateDnD35eEntityDAG(
     templateRef,
     identityName: identityRef?.name,
     factionRef: posDependent ? factionRef : undefined,
+    attitudeRef: posDependent ? attitudeRef : undefined,
     isSqueezing,
     posX,
     posY,
@@ -1242,6 +1247,24 @@ function evaluateDnD35eEntityDAGInternal(
   const babEqualsCharacterLevel = hasActiveRuleOverride(DND35E_RULE_KEY.BabEqualsCharacterLevel);
   const allowFlyInMediumArmorOrLoad = hasActiveRuleOverride(DND35E_RULE_KEY.FlyInMediumArmorOrLoad);
   const swimSpeedStepUp = hasActiveRuleOverride(DND35E_RULE_KEY.SwimSpeedStepUp);
+  const movementSpeedFromLandMultipliers: Partial<Record<'fly' | 'swim' | 'climb' | 'burrow', number>> = {};
+  for (const ov of combinedRuleOverrides) {
+    if (!ov.ruleKey.startsWith(DND35E_RULE_KEY.MovementSpeedFromLandPrefix)) continue;
+    if (typeof ov.value !== 'number' || !Number.isFinite(ov.value) || ov.value <= 0) continue;
+    if (
+      ov.condition &&
+      !matchesEntityTagCondition(ov.condition, contextOverride?.targetTags, contextOverride?.effectTags, mergedSelfTags)
+    ) {
+      continue;
+    }
+    const mode = ov.ruleKey.slice(DND35E_RULE_KEY.MovementSpeedFromLandPrefix.length);
+    if (mode !== 'fly' && mode !== 'swim' && mode !== 'climb' && mode !== 'burrow') continue;
+    const prev = movementSpeedFromLandMultipliers[mode] ?? 0;
+    if (ov.value > prev) {
+      movementSpeedFromLandMultipliers[mode] = ov.value;
+    }
+  }
+  const hasMovementFromLand = Object.keys(movementSpeedFromLandMultipliers).length > 0;
   const ignoreRapidShotPenalty = hasActiveRuleOverride(DND35E_RULE_KEY.IgnoreRapidShotPenalty);
   const retainBucklerShieldAcOnOffhand = hasActiveRuleOverride(DND35E_RULE_KEY.RetainBucklerShieldAcOnOffhand);
   const hasOffHandOrTwoHandedWeapon =
@@ -1308,6 +1331,7 @@ function evaluateDnD35eEntityDAGInternal(
     ...(saveAbilityOverrides !== undefined ? { saveAbilityOverrides } : {}),
     ...(allowFlyInMediumArmorOrLoad ? { allowFlyInMediumArmorOrLoad: true } : {}),
     ...(swimSpeedStepUp ? { swimSpeedStepUp: true } : {}),
+    ...(hasMovementFromLand ? { movementSpeedFromLandMultipliers } : {}),
     statModifiers: mods,
     context: ctx
   });

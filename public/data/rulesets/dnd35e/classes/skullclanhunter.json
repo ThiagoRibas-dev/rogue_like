@@ -83,10 +83,7 @@
         "id": "immunity_undead_fear",
         "name": "Immunity to Undead Fear",
         "category": "ex",
-        "description": "Immune to fear effects created by undead.",
-        "grantedTags": [
-          "immunity:fear_undead"
-        ]
+        "description": "Immune to fear effects created by undead."
       },
       "sneak_attack": {
         "id": "sneak_attack",
@@ -110,7 +107,7 @@
         "category": "ex",
         "description": "Immune to all diseases.",
         "grantedTags": [
-          "immunity:disease"
+          "immune:disease"
         ]
       },
       "protection_from_evil": {
@@ -160,7 +157,7 @@
         "category": "ex",
         "description": "Immune to paralysis effects.",
         "grantedTags": [
-          "immunity:paralysis"
+          "immune:paralysis"
         ]
       },
       "immunity_ability_damage_drain": {
@@ -169,7 +166,7 @@
         "category": "ex",
         "description": "Immune to ability damage and ability drain.",
         "grantedTags": [
-          "immunity:ability_drain"
+          "immune:ability_drain"
         ]
       },
       "sword_of_darkness": {
@@ -187,7 +184,7 @@
         "category": "ex",
         "description": "Immune to energy drain and negative levels.",
         "grantedTags": [
-          "immunity:energy_drain"
+          "immune:energy_drain"
         ]
       }
     },

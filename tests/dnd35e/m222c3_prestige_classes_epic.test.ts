@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { addComponent, createEntity, getComponent } from '../../src/core/ecs/ecs_core.ts';
+import { resolveEffectiveDamageReduction } from '../../src/rulesets/dnd35e/combat/damage_vitality.ts';
 import { applyCharacterCreationToPlayer } from '../../src/rulesets/dnd35e/builder/builder_hydrator_creation.ts';
 import { applyLevelUpToActor } from '../../src/rulesets/dnd35e/builder/builder_hydrator_levelup.ts';
 import { buildPrerequisiteContextForActor } from '../../src/rulesets/dnd35e/builder/builder_prereq_context.ts';
@@ -181,11 +182,8 @@ describe('Wave 222C-3 — 11 Prestige Classes & Epic HD >= 21 Scaling', () => {
       .filter((m) => m.targetStat === 'max_hp' && m.sourceId.includes('shrug_off_punishment'))
       .reduce((sum, m) => sum + m.value, 0);
     expect(hpMods).toBe(24);
-    // Thick Skinned Lv4 (+3) + Lv9 (+3) stack via stackWithSameTypeGroup -> DR 6/-
-    const drMods = dag.statModifiers
-      .filter((m) => m.targetStat === 'dr' && m.sourceId.includes('thick_skinned'))
-      .reduce((sum, m) => sum + m.value, 0);
-    expect(drMods).toBe(6);
+    // Thick Skinned Lv4 (3/-) + Lv9 (6/-) resolves via canonical damageReduction -> DR 6/-
+    expect(resolveEffectiveDamageReduction(dag.dndData)).toEqual({ amount: 6, bypassTags: [] });
   });
 
   test('Skullclan Hunter min_scaling_pool gate & live Divine Strike full sneak attack vs crit-immune Undead', () => {

@@ -7,7 +7,9 @@ import { getComponent } from '../../../core/ecs/ecs_core.ts';
 import { matchesEntityTagCondition } from '../../../systems/reaction.system.ts';
 import {
   ComponentType,
+  type AttitudeComponent,
   type EquipmentComponent,
+  type FactionComponent,
   type FighterComponent,
   type ItemComponent,
   type PositionComponent,
@@ -201,8 +203,12 @@ export function computePassiveAuraSourcesCacheSignature(
     const sourceAuras = collectSourcePassiveAuras(state, sourceId, sourceDnd, sysContent);
     if (sourceAuras.length === 0) continue;
     const pos = getComponent(state, sourceId, ComponentType.Position) as PositionComponent | undefined;
+    const faction = getComponent(state, sourceId, ComponentType.Faction) as FactionComponent | undefined;
+    const attitude = getComponent(state, sourceId, ComponentType.Attitude) as AttitudeComponent | undefined;
     const auraIds = sourceAuras.map((a) => a.aura.auraId).join(',');
-    parts.push(`${sourceId}:${pos?.x ?? ''},${pos?.y ?? ''},${pos?.z ?? 0}:${auraIds}`);
+    parts.push(
+      `${sourceId}:${pos?.x ?? ''},${pos?.y ?? ''},${pos?.z ?? 0}:${faction?.factionId ?? ''}:${attitude?.attitude ?? ''}:${auraIds}`
+    );
   }
   const sig = parts.join('|');
   passiveAuraSignatureCache.set(state.components, sig);
@@ -210,8 +216,9 @@ export function computePassiveAuraSourcesCacheSignature(
 }
 
 /**
- * Collects passive proximity aura modifiers and granted tags from all allied living actors
- * across class features, feats, and equipped items within aura radius of `entityId`.
+ * Collects passive proximity aura modifiers and granted tags from living conscious actors
+ * across class features, feats, and equipped items within aura radius of `entityId`,
+ * filtered by each aura's `recipientScope` (`'allies' | 'enemies' | 'all'`).
  *
  * @param state Current game state.
  * @param entityId Recipient actor entity ID.
@@ -232,7 +239,7 @@ export function collectPassiveAuraContributions(
   for (const sourceId of state.entities) {
     const sourceFighter = getComponent(state, sourceId, ComponentType.Fighter) as FighterComponent | undefined;
     if (!sourceFighter || sourceFighter.hp <= 0) continue;
-    if (sourceId !== entityId && isHostile(state, entityId, sourceId)) continue;
+    const hostile = sourceId !== entityId && isHostile(state, entityId, sourceId);
     const sourceDnd = getDnD35EntityData(state, sourceId);
     if (!isAuraSourceConscious(state, sourceId, sourceFighter, sourceDnd)) continue;
     const sourceAuras = collectSourcePassiveAuras(state, sourceId, sourceDnd, sysContent);
@@ -240,7 +247,15 @@ export function collectPassiveAuraContributions(
 
     const sourcePos = getComponent(state, sourceId, ComponentType.Position) as PositionComponent | undefined;
     for (const { kindPrefix, aura } of sourceAuras) {
-      if (sourceId === entityId && !aura.includeSelf) continue;
+      const scope = aura.recipientScope ?? 'allies';
+      if (scope === 'allies') {
+        if (sourceId === entityId && !aura.includeSelf) continue;
+        if (hostile) continue;
+      } else if (scope === 'enemies') {
+        if (sourceId === entityId || !hostile) continue;
+      } else {
+        if (sourceId === entityId && !aura.includeSelf) continue;
+      }
       if (aura.requiresDesignatedLeader && sourceDnd.designatedLeaderEntityId !== entityId) continue;
       if (sourceId !== entityId && targetPos && sourcePos) {
         const sMaxX = sourcePos.x + (sourcePos.footprintWidth ?? 1) - 1;

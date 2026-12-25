@@ -68,7 +68,7 @@ export * from './system/base_system.types.ts';
 
 // Re-export effect types and schemas
 export * from './system/effect_system.types.ts';
-import { DnD35SubstanceDetectionProfileSchema } from './system/effect_system.types.ts';
+import { DnD35NextRoundSaveRetrySchema, DnD35SubstanceDetectionProfileSchema } from './system/effect_system.types.ts';
 
 // Re-export creature and race types and schemas
 export * from './system/creature_system.types.ts';
@@ -445,11 +445,7 @@ export const DnD35FeatDefinitionSchema = z.object({
       grantsDiseaseAndPoisonNeutralize: z.boolean().default(true)
     })
     .optional(),
-  nextRoundSaveRetry: z
-    .object({
-      requiredTagsAny: z.array(z.string())
-    })
-    .optional(),
+  nextRoundSaveRetry: DnD35NextRoundSaveRetrySchema.optional(),
   lightAuraRadiusFt: z.number().int().nonnegative().optional(),
   cohortEclReduction: z.number().int().nonnegative().optional(),
   metaBreathProfile: z

@@ -93,7 +93,8 @@
         "category": "su",
         "description": "Permits a second saving throw against failed enchantment effects 1 round later.",
         "activationCondition": { "selfTagsAll": ["pact:bound_vestige"] },
-        "grantedTags": ["feature:slippery_mind", "trait:slippery_mind"]
+        "grantedTags": ["feature:slippery_mind", "trait:slippery_mind"],
+        "nextRoundSaveRetry": { "requiredTagsAny": ["enchantment"] }
       },
       "soul_guardian_energy_drain": {
         "id": "soul_guardian_energy_drain",

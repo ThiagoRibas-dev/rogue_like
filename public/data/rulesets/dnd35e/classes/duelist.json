@@ -68,13 +68,20 @@
           {
             "id": "duelist_canny_defense",
             "target": "ac",
-            "value": 2,
+            "value": 0,
+            "valueFormula": {
+              "kind": "ability_modifier",
+              "ability": "int",
+              "minZero": true,
+              "capByClassLevelId": "duelist"
+            },
             "type": "dodge",
             "condition": {
               "selfTagsNone": [
                 "armor:light",
                 "armor:medium",
-                "armor:heavy"
+                "armor:heavy",
+                "shield:equipped"
               ]
             }
           }
@@ -84,7 +91,16 @@
         "id": "improved_reaction_2",
         "name": "Improved Reaction",
         "category": "ex",
-        "description": "+2 bonus on initiative checks (+4 at 8th level)."
+        "description": "+2 bonus on initiative checks (+4 at 8th level).",
+        "modifiers": [
+          {
+            "id": "duelist_improved_reaction_2",
+            "target": "initiative",
+            "value": 2,
+            "type": "untyped",
+            "sameSourceStackKey": "duelist_improved_reaction"
+          }
+        ]
       },
       "grace": {
         "id": "grace",
@@ -101,7 +117,8 @@
               "selfTagsNone": [
                 "armor:light",
                 "armor:medium",
-                "armor:heavy"
+                "armor:heavy",
+                "shield:equipped"
               ]
             }
           }
@@ -135,7 +152,16 @@
         "id": "improved_reaction_4",
         "name": "Improved Reaction +4",
         "category": "ex",
-        "description": "Initiative bonus increases to +4."
+        "description": "Initiative bonus increases to +4.",
+        "modifiers": [
+          {
+            "id": "duelist_improved_reaction_4",
+            "target": "initiative",
+            "value": 4,
+            "type": "untyped",
+            "sameSourceStackKey": "duelist_improved_reaction"
+          }
+        ]
       },
       "deflect_arrows_duelist": {
         "id": "deflect_arrows_duelist",

@@ -96,7 +96,13 @@
         "grantedTags": [
           "trait:special_attack",
           "special_attack:sneak_attack"
-        ]
+        ],
+        "scalingPoolContribution": {
+          "poolId": "sneak_attack_dice",
+          "multiplier": 0.5,
+          "offset": 0.5,
+          "minClassLevel": 1
+        }
       },
       "death_attack": {
         "id": "death_attack",
@@ -130,6 +136,9 @@
         "name": "Uncanny Dodge",
         "category": "ex",
         "description": "Retain Dexterity bonus to AC even if caught flat-footed or struck by an invisible attacker.",
+        "grantedTags": [
+          "feature:uncanny_dodge"
+        ],
         "upgradeOnDuplicateFeatureId": "improved_uncanny_dodge",
         "scalingPoolContribution": {
           "poolId": "uncanny_dodge_effective_level",
@@ -142,67 +151,149 @@
         "id": "hide_in_plain_sight_shadow",
         "name": "Hide in Plain Sight",
         "category": "su",
-        "description": "Use the Hide skill even while being observed, as long as within 10 feet of some sort of shadow."
+        "description": "Use the Hide skill even while being observed, as long as within 10 feet of some sort of shadow.",
+        "grantedTags": [
+          "feature:hide_in_plain_sight",
+          "trait:hide_in_plain_sight"
+        ]
       },
       "save_bonus_against_poison_1": {
         "id": "save_bonus_against_poison_1",
         "name": "+1 Save vs. Poison",
         "category": "ex",
-        "description": "Gain a +1 natural saving throw bonus against poison."
+        "description": "Gain a +1 natural saving throw bonus against poison.",
+        "modifiers": [
+          {
+            "id": "assassin_poison_save_1",
+            "target": "saves",
+            "value": 1,
+            "type": "untyped",
+            "sameSourceStackKey": "assassin_poison_save",
+            "condition": {
+              "effectTagsAny": [
+                "poison"
+              ]
+            }
+          }
+        ]
       },
       "sneak_attack_2d6": {
         "id": "sneak_attack_2d6",
         "name": "Sneak Attack +2d6",
         "category": "ex",
-        "description": "Deal an extra 2d6 damage when flanking or when the target is denied its Dexterity bonus to AC."
+        "description": "Deal an extra 2d6 damage when flanking or when the target is denied its Dexterity bonus to AC.",
+        "milestoneOfFeatureId": "sneak_attack_1d6"
       },
       "save_bonus_against_poison_2": {
         "id": "save_bonus_against_poison_2",
         "name": "+2 Save vs. Poison",
         "category": "ex",
-        "description": "Gain a +2 natural saving throw bonus against poison."
+        "description": "Gain a +2 natural saving throw bonus against poison.",
+        "modifiers": [
+          {
+            "id": "assassin_poison_save_2",
+            "target": "saves",
+            "value": 2,
+            "type": "untyped",
+            "sameSourceStackKey": "assassin_poison_save",
+            "condition": {
+              "effectTagsAny": [
+                "poison"
+              ]
+            }
+          }
+        ]
       },
       "improved_uncanny_dodge": {
         "id": "improved_uncanny_dodge",
         "name": "Improved Uncanny Dodge",
         "category": "ex",
-        "description": "Can no longer be flanked; rogues must be at least 4 levels higher to sneak attack via flanking."
+        "description": "Can no longer be flanked; rogues must be at least 4 levels higher to sneak attack via flanking.",
+        "grantedTags": [
+          "feature:improved_uncanny_dodge",
+          "trait:improved_uncanny_dodge"
+        ]
       },
       "sneak_attack_3d6": {
         "id": "sneak_attack_3d6",
         "name": "Sneak Attack +3d6",
         "category": "ex",
-        "description": "Deal an extra 3d6 damage when flanking or when the target is denied its Dexterity bonus to AC."
+        "description": "Deal an extra 3d6 damage when flanking or when the target is denied its Dexterity bonus to AC.",
+        "milestoneOfFeatureId": "sneak_attack_1d6"
       },
       "save_bonus_against_poison_3": {
         "id": "save_bonus_against_poison_3",
         "name": "+3 Save vs. Poison",
         "category": "ex",
-        "description": "Gain a +3 natural saving throw bonus against poison."
+        "description": "Gain a +3 natural saving throw bonus against poison.",
+        "modifiers": [
+          {
+            "id": "assassin_poison_save_3",
+            "target": "saves",
+            "value": 3,
+            "type": "untyped",
+            "sameSourceStackKey": "assassin_poison_save",
+            "condition": {
+              "effectTagsAny": [
+                "poison"
+              ]
+            }
+          }
+        ]
       },
       "sneak_attack_4d6": {
         "id": "sneak_attack_4d6",
         "name": "Sneak Attack +4d6",
         "category": "ex",
-        "description": "Deal an extra 4d6 damage when flanking or when the target is denied its Dexterity bonus to AC."
+        "description": "Deal an extra 4d6 damage when flanking or when the target is denied its Dexterity bonus to AC.",
+        "milestoneOfFeatureId": "sneak_attack_1d6"
       },
       "save_bonus_against_poison_4": {
         "id": "save_bonus_against_poison_4",
         "name": "+4 Save vs. Poison",
         "category": "ex",
-        "description": "Gain a +4 natural saving throw bonus against poison."
+        "description": "Gain a +4 natural saving throw bonus against poison.",
+        "modifiers": [
+          {
+            "id": "assassin_poison_save_4",
+            "target": "saves",
+            "value": 4,
+            "type": "untyped",
+            "sameSourceStackKey": "assassin_poison_save",
+            "condition": {
+              "effectTagsAny": [
+                "poison"
+              ]
+            }
+          }
+        ]
       },
       "sneak_attack_5d6": {
         "id": "sneak_attack_5d6",
         "name": "Sneak Attack +5d6",
         "category": "ex",
-        "description": "Deal an extra 5d6 damage when flanking or when the target is denied its Dexterity bonus to AC."
+        "description": "Deal an extra 5d6 damage when flanking or when the target is denied its Dexterity bonus to AC.",
+        "milestoneOfFeatureId": "sneak_attack_1d6"
       },
       "save_bonus_against_poison_5": {
         "id": "save_bonus_against_poison_5",
         "name": "+5 Save vs. Poison",
         "category": "ex",
-        "description": "Gain a +5 natural saving throw bonus against poison."
+        "description": "Gain a +5 natural saving throw bonus against poison.",
+        "modifiers": [
+          {
+            "id": "assassin_poison_save_5",
+            "target": "saves",
+            "value": 5,
+            "type": "untyped",
+            "sameSourceStackKey": "assassin_poison_save",
+            "condition": {
+              "effectTagsAny": [
+                "poison"
+              ]
+            }
+          }
+        ]
       }
     },
     "acfSwaps": [],

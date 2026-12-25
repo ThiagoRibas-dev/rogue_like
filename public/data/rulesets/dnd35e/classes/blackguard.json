@@ -84,7 +84,16 @@
         "id": "aura_of_evil",
         "name": "Aura of Evil",
         "category": "ex",
-        "description": "Projects an aura of evil with power equal to blackguard class level + any cleric levels."
+        "description": "Projects an aura of evil with power equal to blackguard class level + any cleric levels.",
+        "grantedTags": [
+          "aura:evil"
+        ],
+        "scalingPoolContribution": {
+          "poolId": "aura_evil_effective_level",
+          "multiplier": 1,
+          "offset": 0,
+          "minClassLevel": 1
+        }
       },
       "dark_blessing": {
         "id": "dark_blessing",
@@ -95,19 +104,34 @@
           {
             "id": "blackguard_dark_blessing_fort",
             "target": "fort",
-            "value": 2,
+            "value": 0,
+            "valueFormula": {
+              "kind": "ability_modifier",
+              "ability": "cha",
+              "minZero": true
+            },
             "type": "untyped"
           },
           {
             "id": "blackguard_dark_blessing_ref",
             "target": "ref",
-            "value": 2,
+            "value": 0,
+            "valueFormula": {
+              "kind": "ability_modifier",
+              "ability": "cha",
+              "minZero": true
+            },
             "type": "untyped"
           },
           {
             "id": "blackguard_dark_blessing_will",
             "target": "will",
-            "value": 2,
+            "value": 0,
+            "valueFormula": {
+              "kind": "ability_modifier",
+              "ability": "cha",
+              "minZero": true
+            },
             "type": "untyped"
           }
         ]
@@ -121,10 +145,39 @@
           "trait:special_attack",
           "special_attack:smite"
         ],
+        "scalingPoolContribution": {
+          "poolId": "smite_good_damage_level",
+          "multiplier": 1,
+          "offset": 0,
+          "minClassLevel": 2
+        },
         "resourcePool": {
           "poolId": "smite_good",
           "maxBase": 1,
-          "refreshCycle": "rest_8h"
+          "refreshCycle": "rest_8h",
+          "actionCost": "free",
+          "poolTags": [
+            "pool:smite_good"
+          ]
+        },
+        "smiteProfile": {
+          "smiteId": "smite_good",
+          "name": "Smite Good",
+          "armedStatusId": "pool_smite_good_active",
+          "poolId": "smite_good",
+          "alternatePoolCost": 1,
+          "actionCost": "free",
+          "targetCondition": {
+            "targetTagsAny": [
+              "alignment:good"
+            ]
+          },
+          "attackAbility": "cha",
+          "damageScalingSource": "scaling_pool",
+          "damageScalingId": "smite_good_damage_level",
+          "refundOnMissOrInvalidCharge": false,
+          "doubleBonusDamageOnNat20WithoutConfirm": false,
+          "rerollIncorporealMissChance": false
         }
       },
       "sneak_attack_1d6": {
@@ -135,13 +188,33 @@
         "grantedTags": [
           "trait:special_attack",
           "special_attack:sneak_attack"
-        ]
+        ],
+        "scalingPoolContribution": {
+          "poolId": "sneak_attack_dice",
+          "multiplier": 0.3334,
+          "offset": -0.3334,
+          "minClassLevel": 4
+        }
       },
       "aura_of_despair": {
         "id": "aura_of_despair",
         "name": "Aura of Despair",
         "category": "su",
-        "description": "Radiate a malign aura that causes enemies within 10 feet to take a -2 penalty on all saving throws."
+        "description": "Radiate a malign aura that causes enemies within 10 feet to take a -2 penalty on all saving throws.",
+        "passiveAura": {
+          "auraId": "blackguard_aura_of_despair",
+          "radiusFt": 10,
+          "includeSelf": false,
+          "recipientScope": "enemies",
+          "modifiers": [
+            {
+              "id": "aura_of_despair_saves",
+              "target": "saves",
+              "value": -2,
+              "type": "untyped"
+            }
+          ]
+        }
       },
       "command_undead": {
         "id": "command_undead",
@@ -173,7 +246,22 @@
         "id": "detect_good",
         "name": "Detect Good",
         "category": "sp",
-        "description": "Detect the presence and strength of good auras at will."
+        "description": "Detect the presence and strength of good auras at will.",
+        "resourcePool": {
+          "poolId": "detect_good",
+          "maxBase": 1,
+          "unlimitedUses": true,
+          "actionCost": "standard",
+          "poolAction": {
+            "kind": "status_buff",
+            "statusId": "detect_good_active",
+            "durationRounds": 10,
+            "toggleOffIfActive": true,
+            "grantedTags": [
+              "senses:detect_good"
+            ]
+          }
+        }
       },
       "poison_use": {
         "id": "poison_use",
@@ -202,25 +290,45 @@
         "id": "smite_good_2",
         "name": "Smite Good (2/day)",
         "category": "su",
-        "description": "Add Charisma bonus to attack roll and class level to damage against a good foe (2/day)."
+        "description": "Add Charisma bonus to attack roll and class level to damage against a good foe (2/day).",
+        "resourcePool": {
+          "poolId": "smite_good",
+          "maxBase": 1,
+          "refreshCycle": "rest_8h",
+          "actionCost": "free",
+          "poolTags": [
+            "pool:smite_good"
+          ]
+        }
       },
       "sneak_attack_2d6": {
         "id": "sneak_attack_2d6",
         "name": "Sneak Attack +2d6",
         "category": "ex",
-        "description": "Deal an extra 2d6 damage when flanking or when the target is denied its Dexterity bonus to AC."
+        "description": "Deal an extra 2d6 damage when flanking or when the target is denied its Dexterity bonus to AC.",
+        "milestoneOfFeatureId": "sneak_attack_1d6"
       },
       "smite_good_3": {
         "id": "smite_good_3",
         "name": "Smite Good (3/day)",
         "category": "su",
-        "description": "Add Charisma bonus to attack roll and class level to damage against a good foe (3/day)."
+        "description": "Add Charisma bonus to attack roll and class level to damage against a good foe (3/day).",
+        "resourcePool": {
+          "poolId": "smite_good",
+          "maxBase": 1,
+          "refreshCycle": "rest_8h",
+          "actionCost": "free",
+          "poolTags": [
+            "pool:smite_good"
+          ]
+        }
       },
       "sneak_attack_3d6": {
         "id": "sneak_attack_3d6",
         "name": "Sneak Attack +3d6",
         "category": "ex",
-        "description": "Deal an extra 3d6 damage when flanking or when the target is denied its Dexterity bonus to AC."
+        "description": "Deal an extra 3d6 damage when flanking or when the target is denied its Dexterity bonus to AC.",
+        "milestoneOfFeatureId": "sneak_attack_1d6"
       }
     },
     "acfSwaps": [],

@@ -150,7 +150,24 @@
         "id": "zealot",
         "name": "Zealot",
         "category": "ex",
-        "description": "+2 bonus on saving throws against mind-affecting, sleep, paralysis, stun, and death effects."
+        "description": "+2 bonus on saving throws against mind-affecting, sleep, paralysis, stun, and death effects.",
+        "modifiers": [
+          {
+            "id": "mamluk_zealot_saves",
+            "target": "saves",
+            "value": 2,
+            "type": "untyped",
+            "condition": {
+              "effectTagsAny": [
+                "mind_affecting",
+                "sleep",
+                "paralysis",
+                "stun",
+                "death"
+              ]
+            }
+          }
+        ]
       },
       "war_hardened": {
         "id": "war_hardened",
@@ -181,14 +198,10 @@
         "name": "Fanaticism",
         "category": "ex",
         "description": "Gain DR 2/- through sheer martial devotion.",
-        "modifiers": [
-          {
-            "id": "mamluk_fanaticism_dr",
-            "target": "dr",
-            "value": 2,
-            "type": "untyped"
-          }
-        ]
+        "damageReduction": {
+          "amount": 2,
+          "bypassTags": []
+        }
       }
     },
     "progression": [

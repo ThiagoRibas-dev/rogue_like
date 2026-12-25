@@ -228,6 +228,10 @@ function hasGeneralBackingMechanics(
     'favorTierBoons',
     'prayerInterventions',
     'classList',
+    'grantsBonusDomain',
+    'companionUpgradeTags',
+    'domainPowerTradeOption',
+    'nextRoundSaveRetry',
     'bonusFeatSlotCategory',
     'grantsChoiceKind',
     'spontaneousConversionMode',
@@ -455,10 +459,25 @@ export function scanDnD35eRuleset(projectRoot: string, srcIndex: SrcConsumerInde
           }
         }
 
+        const progressionRows = Array.isArray(inner['progression'])
+          ? (inner['progression'] as ReadonlyArray<Record<string, unknown>>)
+          : [];
+        const casterAdvancementFeatureIds = new Set<string>();
+        for (const pRow of progressionRows) {
+          if (typeof pRow['advancesSpellcasting'] !== 'string') continue;
+          const rowFeatures = Array.isArray(pRow['features']) ? pRow['features'] : [];
+          for (const rf of rowFeatures) {
+            if (typeof rf === 'string') casterAdvancementFeatureIds.add(rf);
+          }
+        }
+
         for (const fKey of featureKeys) {
           const detail = featureDetails[fKey]!;
           const unitFindings: ParityFinding[] = [];
-          const backing = hasGeneralBackingMechanics(detail, classActionBackedPoolIds);
+          const isBackedCasterAdvancement =
+            detail['category'] === 'caster_advancement' && casterAdvancementFeatureIds.has(fKey);
+          const backing =
+            isBackedCasterAdvancement || hasGeneralBackingMechanics(detail, classActionBackedPoolIds);
           const desc = typeof detail['description'] === 'string' ? detail['description'] : undefined;
           const proseSignals = extractMechanicalProseSignals(desc);
 

@@ -265,7 +265,12 @@
         "grantedTags": [
           "feature:slippery_mind",
           "trait:slippery_mind"
-        ]
+        ],
+        "nextRoundSaveRetry": {
+          "requiredTagsAny": [
+            "enchantment"
+          ]
+        }
       },
       "penetrating_strike": {
         "id": "penetrating_strike",

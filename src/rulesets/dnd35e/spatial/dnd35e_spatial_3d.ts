@@ -12,6 +12,7 @@ import {
 } from '../../../types/components.types.ts';
 import type { EntityId, GameState } from '../../../types/game-state.types.ts';
 import { evaluateDnD35eEntityDAG } from '../cartridge/dnd35e_dag_adapter.ts';
+import { DND35E_RULE_KEY } from '../constants/protocol_keys.constants.ts';
 import { evaluateDiceExpression, rollD20 } from '../math/dice.ts';
 import { resolveTypedModifiersWithBreakdown } from '../modifiers/stacking_engine.ts';
 import { getDnD35EntityData } from '../srd_registry.ts';
@@ -76,16 +77,48 @@ export function resolveDnD35eMovementModes(state: GameState, entityId: EntityId)
     }
   }
 
-  if (!canFlyOverride && ignoreDifficultTerrainTags.length === 0) {
+  const derived = dag?.dagResult.derivedMovementSpeedsFt;
+  const staticFly = staticModes?.fly ?? 0;
+  const hasFlyFromLandOverride =
+    dag?.ruleOverrides?.some(
+      (r) =>
+        r.ruleKey === DND35E_RULE_KEY.FlySpeedFromLandMultiplier &&
+        typeof r.value === 'number' &&
+        Number.isFinite(r.value) &&
+        r.value > 0 &&
+        (!r.condition || matchesEntityTagCondition(r.condition, undefined, undefined, dag.selfTags))
+    ) === true;
+  const hasFlightSource = canFlyOverride || hasFlyFromLandOverride || staticFly > 0;
+  const hasDerivedNonLand =
+    (hasFlightSource && derived?.fly !== undefined) ||
+    derived?.swim !== undefined ||
+    derived?.climb !== undefined ||
+    derived?.burrow !== undefined;
+
+  if (!canFlyOverride && !hasDerivedNonLand && ignoreDifficultTerrainTags.length === 0) {
     return staticModes;
   }
 
-  const staticFly = staticModes?.fly ?? 0;
-  const effectiveFly = canFlyOverride ? Math.max(staticFly, DEFAULT_MAGIC_FLY_SPEED_FT) : staticModes?.fly;
+  const effectiveFly = hasFlightSource
+    ? derived?.fly !== undefined
+      ? derived.fly
+      : canFlyOverride
+        ? Math.max(staticFly, DEFAULT_MAGIC_FLY_SPEED_FT)
+        : staticModes?.fly
+    : staticModes?.fly;
+  const effectiveSwim =
+    derived?.swim !== undefined ? Math.max(staticModes?.swim ?? 0, derived.swim) : staticModes?.swim;
+  const effectiveClimb =
+    derived?.climb !== undefined ? Math.max(staticModes?.climb ?? 0, derived.climb) : staticModes?.climb;
+  const effectiveBurrow =
+    derived?.burrow !== undefined ? Math.max(staticModes?.burrow ?? 0, derived.burrow) : staticModes?.burrow;
   return {
     ...(staticModes ?? {}),
     land: staticModes?.land ?? dag?.dagResult.speed ?? DEFAULT_DND35_LAND_SPEED_FT,
     ...(effectiveFly !== undefined ? { fly: effectiveFly } : {}),
+    ...(effectiveSwim !== undefined ? { swim: effectiveSwim } : {}),
+    ...(effectiveClimb !== undefined ? { climb: effectiveClimb } : {}),
+    ...(effectiveBurrow !== undefined ? { burrow: effectiveBurrow } : {}),
     ...(ignoreDifficultTerrainTags.length > 0 ? { ignoreDifficultTerrainTags } : {})
   };
 }

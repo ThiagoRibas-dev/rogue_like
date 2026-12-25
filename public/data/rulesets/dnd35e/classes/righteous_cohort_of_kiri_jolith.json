@@ -292,10 +292,10 @@
         "category": "su",
         "description": "Become immune to all mind-affecting spells and spell-like abilities (including charms, compulsions, and fear), and gain Spell Resistance 15 + 1/2 character level against spells and SLAs of chaotic outsiders and clerics of chaotic deities.",
         "grantedTags": [
-          "immunity:mind_affecting",
-          "immunity:charm",
-          "immunity:compulsion",
-          "immunity:fear"
+          "immune:mind_affecting",
+          "immune:charms",
+          "immune:compulsion",
+          "immune:fear"
         ],
         "modifiers": [
           {

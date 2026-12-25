@@ -585,9 +585,9 @@ describe('Phase 51 — Phase C (M195 / M195.1): Rule #22 Live-Pipeline Classes, 
       )
     ).toBe(true);
 
-    // Self does NOT receive Empower Leader (includeSelf: false), but DOES receive Greater Aura of Discipline (+4 morale) and Unswerving Honor (`immunity:mind_affecting` + SR 23 at CL 16 vs chaotic!)
+    // Self does NOT receive Empower Leader (includeSelf: false), but DOES receive Greater Aura of Discipline (+4 morale) and Unswerving Honor (`immune:mind_affecting` + SR 23 at CL 16 vs chaotic!)
     const selfDagVsChaotic = evaluateDnD35eEntityDAG(rcState, rcId, { targetTags: ['alignment:chaotic'] })!;
-    expect(selfDagVsChaotic.selfTags).toContain('immunity:mind_affecting');
+    expect(selfDagVsChaotic.selfTags).toContain('immune:mind_affecting');
     expect(selfDagVsChaotic.statModifiers?.some((m) => m.targetStat === 'spell_resistance' && m.value === 23)).toBe(true);
     expect(selfDagVsChaotic.statModifiers?.some((m) => m.sourceId.includes('empower_leader'))).toBe(false);
 

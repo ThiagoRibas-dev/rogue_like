@@ -3099,11 +3099,26 @@ Audit the 23 non-PHB base classes (`duskblade`, `archivist`, `shadowcaster`, etc
 
 - [x] **Task 238.1 — Non-PHB Base Class Features & Origin Scoping**: Extended shared Tier 1 (`CONSOLE_TRAIT_TAG.NoBreathe` in `breath.system.ts`) and Tier 2 primitives (`DND35E_FEATURE_TAG.DivineGrace`, `DND35E_TRAIT_TAG.SeeInDarkness`/`NoBreathe`, `SensoryProfile.seeInDarkness`, `TileLightReading.isMagicalDarkness` + `evaluateConcealmentAndSenses` magical-darkness gating, `hasActorImmunity` SPOC in `semantic_tags.ts`, and `pact:bound_vestige` DAG ordering before class-feature condition evaluation); fixed 4 runtime bugs (missing `energy_drain` melee rider immunity check in `combat_exchange_phases.ts`, `immunities[]`-only checks bypassing `immune:*` tags in `spell_cast_units.ts`/`psionics_resolver.ts`/`invariant_enforcement.ts`, additive `umbral_sight_60` darkvision value `30` yielding `60 ft` total instead of `90 ft`, and missing `feature:divine_grace` tag on `paladin.json` so Paladin/Crusader multiclass suppresses `indomitable_soul` instead of double-stacking CHA to Will); wired `favoredsoul.favored_soul_wings`, `shadowcaster` (`umbral_sight_30`/`60`, `sustaining_shadow_1..4`, mystery milestones), `binder` (`soul_guardian_*` gated on `pact:bound_vestige`), `beguiler.trapfinding`, `soulborn.timeless_body`, `incarnate.true_incarnation`, `crusader` (`steely_resolve_10..30`/`crusader_smite_2` milestones), and `soulknife` (`mind_blade_enhancement_1..5`/`psychic_strike_2d8..5d8` milestones); updated `scripts/audit-content-parity/` (`directKeys` + `flight:` open prefix); verified end-to-end via `tests/dnd35e/m238_non_phb_base_classes_parity.test.ts` and all 8 `verify.sh` stages. Honestly deferred (no stubs): `soulborn.incarnum_defense`/`share_incarnum_defense`, `binder_bonus_feat` (7 of 8 Tome of Magic feats not yet authored), `archivist.dark_knowledge*`, `beguiler.surprise_casting*`, `duskblade.quick_cast`, `jesterbase.jesters_performance`, `swordsage.dual_boost`, `totemist.*`, `truenamer.*`, and `warblade.battle_*`.
 
-## ⬜ Milestone 239: Prestige Classes Parity (24 files, 166.4 KB)
+## ✅ Milestone 239: Prestige Classes Parity (24 files, 166.4 KB)
 
 Audit all 24 prestige classes (e.g., `assassin`, `blackguard`, `skullclanhunter`, `knight_of_the_raven`, `righteous_cohort_of_kiri_jolith`).
 
-- [ ] **Task 239.1 — Prestige Class Prerequisites & Features**: Audit prerequisites, scaling pools, SLAs, immunities, and prose-only abilities—verifying `assassin.json` (`poison_use`, `poison_save_bonus_1..5`), `blackguard.json` (`poison_use`), and `skullclanhunter.json` (`immunity:disease`).
+- [x] **Task 239.1 — Prestige Class Prerequisites & Features**: Built 5 reusable Tier 2 primitives (`DnD35PassiveAuraSchema.recipientScope` `'allies' | 'enemies' | 'all'`, `ability_modifier.capByClassLevelId` via shared `evaluateAbilityModifierFormula` SPOC, `movement_speed_from_land:*` land-derived movement modes surfaced through `resolveDnD35eMovementModes` preserving 60 ft magic-flight fallback, canonical `weapon:ranged` emission in `dnd35e_ranged_adapter.ts`, and class-feature `nextRoundSaveRetry` + 4-axis alignment detection with `aura_${axis}_effective_level` scaling); fixed hidden bugs (`blackguard.dark_blessing` flat `+2` → CHA mod, `duelist.canny_defense` flat `+2` → INT mod capped by `duelist` level + shield exclusion on Canny Defense & Grace, missing `sneak_attack_dice` scaling pools on `assassin` and `blackguard`, dead `target: 'dr'` modifiers on `legendarydreadnought` and `mamluk` migrated to canonical `damageReduction`, `immunity:*` prefix drift on `righteous_cohort_of_kiri_jolith` and `skullclanhunter`, `urbansavant.eyes_of_the_city` `sense:low_light_vision` → `trait:low_light_vision`, and latent `weapon:ranged` gap affecting `righteous_cohort_of_kiri_jolith.rc_empower_leader`); wired `arcane_archer.enhance_arrow_1..5`, `assassin`, `blackguard`, `dragon_disciple`, `duelist`, `dwarven_defender`, `legendarydreadnought`, `mamluk`, `righteous_cohort_of_kiri_jolith`, `shadowdancer`, `skullclanhunter`, `urbansavant`, plus `rogue.slippery_mind` and `binder.soul_guardian_slippery_mind`; calibrated `scripts/audit-content-parity/` (`caster_advancement` rows, `nextRoundSaveRetry`/`grantsBonusDomain`/`companionUpgradeTags`/`domainPowerTradeOption`, `senses:detect_*`), dropping M239 findings from `115` → `27` (0 tag/schema mismatches, 0 dead tags); verified via `tests/dnd35e/m239_prestige_classes_parity.test.ts` and `bash verify.sh`. **Explicitly deferred (no hollow stubs):**
+  - `arcane_archer`: `imbue_arrow`, `seeker_arrow`, `phase_arrow`, `hail_of_arrows`, `arrow_of_death`
+  - `blackguard`: `fiendish_servant` (companion summoning/progression)
+  - `dragon_disciple`: `dd_claws_and_bite`, `dd_breath_weapon_2d8`, `dd_breath_weapon_4d8`, draconic-heritage energy immunity on `dd_dragon_apotheosis`
+  - `duelist`: `enhanced_mobility`, `precise_strike_1d6`, `precise_strike_2d6`, `acrobatic_charge`, `elaborate_parry`, `deflect_arrows_duelist`
+  - `dwarven_defender`: `mobile_defense` (stance movement-break + 5-ft step exception)
+  - `forestreeve`: `natures_rejuvenation`
+  - `fortunesfriend`: `lucky_strike`
+  - `jobber`: `favored_mark`
+  - `legendarydreadnought`: `unstoppable`, `unmovable`
+  - `loremaster`: `lore`, `true_lore`
+  - `mamluk`: `rally`
+  - `ronin`: `banzai_charge`, `infamy`
+  - `shadowdancer`: `shadow_illusion`, `shadow_jump_20..160`
+  - `skullclanhunter`: `track_undead`, `immunity_undead_fear` (source-scoped fear immunity), ability-damage half of `immunity_ability_damage_drain`
+  - `urbansavant`: `urban_savvy`
 
 ## ⬜ Milestone 240: Humanoid Races Parity (65 files, 159.5 KB)
 

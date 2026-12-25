@@ -32,6 +32,8 @@ export interface DnD35ActorStatDAGInput {
   readonly saveAbilityOverrides?: Readonly<Partial<Record<SaveType, AbilityId>>> | undefined;
   readonly allowFlyInMediumArmorOrLoad?: boolean | undefined;
   readonly swimSpeedStepUp?: boolean | undefined;
+  readonly movementSpeedFromLandMultipliers?:
+    Readonly<Partial<Record<'fly' | 'swim' | 'climb' | 'burrow', number>>> | undefined;
   readonly statModifiers?: ReadonlyArray<StatModifier> | undefined;
   readonly context?: StatQueryContext | undefined;
 }

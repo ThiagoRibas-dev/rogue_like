@@ -174,6 +174,7 @@ export function resolveDnD35eRangedAttack(
   const rangedEffectTags = [
     DND35E_COMBAT_EFFECT_TAG.Ranged,
     DND35E_COMBAT_EFFECT_TAG.AttackRanged,
+    DND35E_COMBAT_EFFECT_TAG.WeaponRanged,
     ...(isPointBlank ? ['range:point_blank', 'point_blank'] : [])
   ];
   const isDesignatedOpponent = defenderData.designatedOpponentIds?.includes(attackerId) === true;
@@ -232,6 +233,7 @@ export function resolveDnD35eRangedAttack(
   const baseRangedAttackBonus = attackerEval.dagResult.attackBonus - strMod + dexMod;
   const pbsBonus = isPointBlank ? pointBlankRuleBonus : 0;
   const totalAttackBonus = baseRangedAttackBonus + pbsBonus + rangePenalty + firingIntoMeleePenalty;
+  const flatRangedDamageBonus = pbsBonus + (attackerEval.dagResult.damageBonus - strMod);
 
   let effectiveStrDamageBonus = 0;
   if (options.weaponCategory === 'thrown') {
@@ -316,7 +318,7 @@ export function resolveDnD35eRangedAttack(
       weaponDice: options.weaponDice,
       strModifier: effectiveStrDamageBonus,
       handedness: 'one_handed',
-      flatDamageBonus: pbsBonus,
+      flatDamageBonus: flatRangedDamageBonus,
       critThreatMin: options.critThreatMin ?? 20,
       critMultiplier: options.critMultiplier ?? 2,
       concealmentMissChancePercent: effectiveConcealmentPercent,
@@ -343,7 +345,7 @@ export function resolveDnD35eRangedAttack(
             weaponDice: options.weaponDice,
             strModifier: effectiveStrDamageBonus,
             handedness: 'one_handed',
-            flatDamageBonus: pbsBonus,
+            flatDamageBonus: flatRangedDamageBonus,
             critThreatMin: options.critThreatMin ?? 20,
             critMultiplier: options.critMultiplier ?? 2,
             ...(options.forcedConfirmRoll !== undefined ? { forcedConfirmRoll: options.forcedConfirmRoll } : {})

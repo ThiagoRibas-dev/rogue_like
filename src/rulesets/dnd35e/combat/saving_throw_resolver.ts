@@ -23,16 +23,17 @@ import type { EntityId, GameState } from '../../../types/game-state.types.ts';
 import { computeAbilityModifier, computeEffectiveAbilityScore } from '../abilities.ts';
 import {
   DND35E_FEATURE_TAG,
+  DND35E_PACT_KEY,
   DND35E_PSIONICS_KEY,
   DND35E_RULE_KEY,
   DND35E_TRAIT_TAG,
   DND35E_VECTOR_TAG
 } from '../constants/protocol_keys.constants.ts';
-import { parseParameterizedFeatId } from '../effect_bundle.ts';
-import { resolveDynamicModifierValues } from '../modifiers/dynamic_formulas.ts';
+import { isActivationConditionMet, parseParameterizedFeatId } from '../effect_bundle.ts';
+import { evaluateAbilityModifierFormula, resolveDynamicModifierValues } from '../modifiers/dynamic_formulas.ts';
 import { resolveTypedModifiers } from '../modifiers/stacking_engine.ts';
 import { revokeModifiersByPathPrefix } from '../modifiers/provenance.ts';
-import { aggregateProgressionChassis } from '../progression.ts';
+import { aggregateProgressionChassis, collectClassFeaturesUpToLevel } from '../progression.ts';
 import { projectDnD35ActorSemanticTags } from '../semantic_tags.ts';
 import { resolveEntitySituationalTagContext } from '../semantic_tags_context.ts';
 import { getDnD35EntityData, getDnD35ItemsRegistry, setDnD35EntityData } from '../srd_registry.ts';
@@ -314,8 +315,7 @@ function computeMarginalConditionalSaveBonus(
     const resolvedSaveMods = resolveDynamicModifierValues(allSaveMods, dndData, sysContent).map((m) => {
       if (m.valueFormula?.kind === 'ability_modifier') {
         const effAbMod = resolveEffectiveSaveAbilityMod(m.valueFormula.ability);
-        const clamped = m.valueFormula.minZero ? Math.max(0, effAbMod) : effAbMod;
-        return { ...m, value: Math.trunc(clamped * (m.valueFormula.multiplier ?? 1)) };
+        return { ...m, value: evaluateAbilityModifierFormula(m.valueFormula, effAbMod, dndData.tracks) };
       }
       return m;
     });
@@ -605,38 +605,87 @@ export function resolveActorSavingThrow(params: ActorSavingThrowParams): ActorSa
 function maybeScheduleNextRoundSaveRetry(state: GameState, params: ActorSavingThrowParams): GameState {
   if (!params.effectId || !params.effectTags || params.effectTags.length === 0) return state;
   const sysContent = getDnD35SystemContent(state.campaign);
-  if (!sysContent?.feats) return state;
+  if (!sysContent) return state;
   const dndData = getDnD35EntityData(state, params.entityId);
   const suppressed = dndData.suppressedBundleIds ?? [];
 
-  for (const rawFeatId of dndData.feats ?? []) {
-    const { baseFeatId } = parseParameterizedFeatId(rawFeatId);
-    const featDef = sysContent.feats[rawFeatId] ?? sysContent.feats[baseFeatId];
-    const retrySpec = featDef?.nextRoundSaveRetry;
-    if (!featDef || !retrySpec) continue;
-    if (
-      suppressed.includes(rawFeatId) ||
-      suppressed.includes(featDef.id) ||
-      (featDef.invariantProfile && suppressed.includes(featDef.invariantProfile.trackId))
-    ) {
-      continue;
-    }
-    const matchesEffect = retrySpec.requiredTagsAny.some(
-      (tag) => params.effectTags!.includes(tag) || params.effectId === tag
-    );
-    if (!matchesEffect) continue;
+  const matchesRequiredTags = (requiredTagsAny: ReadonlyArray<string>): boolean =>
+    requiredTagsAny.some((tag) => params.effectTags!.includes(tag) || params.effectId === tag);
 
-    return setDnD35EntityData(state, params.entityId, {
+  const scheduleRetry = (grantedById: string): GameState =>
+    setDnD35EntityData(state, params.entityId, {
       ...dndData,
       pendingSaveRetry: {
-        effectId: params.effectId,
+        effectId: params.effectId!,
         dc: params.dc,
         saveType: params.saveType,
-        grantedByFeatId: featDef.id,
+        grantedByFeatId: grantedById,
         ...(params.sourceEntityId !== undefined ? { sourceEntityId: params.sourceEntityId } : {}),
         ...(params.effectTags && params.effectTags.length > 0 ? { effectTags: params.effectTags } : {})
       }
     });
+
+  if (sysContent.feats) {
+    for (const rawFeatId of dndData.feats ?? []) {
+      const { baseFeatId } = parseParameterizedFeatId(rawFeatId);
+      const featDef = sysContent.feats[rawFeatId] ?? sysContent.feats[baseFeatId];
+      const retrySpec = featDef?.nextRoundSaveRetry;
+      if (!featDef || !retrySpec) continue;
+      if (
+        suppressed.includes(rawFeatId) ||
+        suppressed.includes(featDef.id) ||
+        (featDef.invariantProfile && suppressed.includes(featDef.invariantProfile.trackId))
+      ) {
+        continue;
+      }
+      if (!matchesRequiredTags(retrySpec.requiredTagsAny)) continue;
+      return scheduleRetry(featDef.id);
+    }
+  }
+
+  if (sysContent.classes) {
+    const statusComp = getComponent(state, params.entityId, ComponentType.StatusEffects) as
+      StatusEffectsComponent | undefined;
+    const statusTags: string[] = [];
+    for (const eff of statusComp?.activeEffects ?? []) {
+      if (eff.grantedTags) {
+        statusTags.push(...eff.grantedTags);
+      }
+    }
+    const hasActiveBoundVestige = (dndData.boundVestiges ?? []).some((b) => b.expiresAtTurn > (state.globalTurn ?? 0));
+    const preClassTags = hasActiveBoundVestige ? [DND35E_PACT_KEY.TagBoundVestige] : [];
+    const projectedTags = projectDnD35ActorSemanticTags(
+      dndData,
+      preClassTags,
+      undefined,
+      sysContent.classes,
+      sysContent.skills,
+      sysContent.domains,
+      sysContent.feats
+    );
+    const activeSelfTags = Array.from(new Set([...projectedTags, ...statusTags]));
+
+    const selectedFeatIds = dndData.feats ?? [];
+    for (const track of dndData.tracks) {
+      const classDef = sysContent.classes[track.trackId];
+      if (!classDef?.featureDetails || suppressed.includes(track.trackId)) continue;
+      const levelFeatures = collectClassFeaturesUpToLevel(classDef, track.levels, dndData.selectedAcfs ?? []);
+      const candidateFeatures =
+        selectedFeatIds.length > 0
+          ? Array.from(
+              new Set([...levelFeatures, ...selectedFeatIds.filter((id) => classDef.featureDetails[id] !== undefined)])
+            )
+          : levelFeatures;
+      for (const fId of candidateFeatures) {
+        const detail = classDef.featureDetails[fId];
+        const retrySpec = detail?.nextRoundSaveRetry;
+        if (!detail || !retrySpec) continue;
+        if (suppressed.includes(fId) || suppressed.includes(`${track.trackId}:${fId}`)) continue;
+        if (!isActivationConditionMet(detail.activationCondition, activeSelfTags)) continue;
+        if (!matchesRequiredTags(retrySpec.requiredTagsAny)) continue;
+        return scheduleRetry(detail.id);
+      }
+    }
   }
   return state;
 }
@@ -661,7 +710,17 @@ export function processPendingSaveRetryOnTurnStart(
   let nextState = setDnD35EntityData(state, entityId, withoutPending);
 
   const sysContent = getDnD35SystemContent(nextState.campaign);
-  const featName = sysContent?.feats?.[pending.grantedByFeatId]?.name ?? pending.grantedByFeatId;
+  let featName = sysContent?.feats?.[pending.grantedByFeatId]?.name;
+  if (!featName && sysContent?.classes) {
+    for (const track of dndData.tracks) {
+      const detailName = sysContent.classes[track.trackId]?.featureDetails?.[pending.grantedByFeatId]?.name;
+      if (detailName) {
+        featName = detailName;
+        break;
+      }
+    }
+  }
+  featName = featName ?? pending.grantedByFeatId;
   let effectiveSaveMod: number;
   if (options?.liveSaveTotals !== undefined) {
     effectiveSaveMod = options.liveSaveTotals[pending.saveType];

@@ -160,7 +160,20 @@
         "id": "continuing_education",
         "name": "Continuing Education",
         "category": "ex",
-        "description": "+1/+2/+3 bonus on Knowledge checks (Lv2/6/10)."
+        "description": "+1/+2/+3 bonus on Knowledge checks (Lv2/6/10).",
+        "modifiers": [
+          { "id": "us_ce_knowledge_arcana", "target": "skill:knowledge_arcana", "value": 0, "type": "untyped", "sameSourceStackKey": "urbansavant_ce_knowledge_arcana", "valueFormula": { "kind": "level_matrix", "source": "class_level", "sourceId": "urbansavant", "valuesByLevel": { "2": 1, "3": 1, "4": 1, "5": 1, "6": 2, "7": 2, "8": 2, "9": 2, "10": 3 } } },
+          { "id": "us_ce_knowledge_architecture", "target": "skill:knowledge_architecture", "value": 0, "type": "untyped", "sameSourceStackKey": "urbansavant_ce_knowledge_architecture", "valueFormula": { "kind": "level_matrix", "source": "class_level", "sourceId": "urbansavant", "valuesByLevel": { "2": 1, "3": 1, "4": 1, "5": 1, "6": 2, "7": 2, "8": 2, "9": 2, "10": 3 } } },
+          { "id": "us_ce_knowledge_dungeoneering", "target": "skill:knowledge_dungeoneering", "value": 0, "type": "untyped", "sameSourceStackKey": "urbansavant_ce_knowledge_dungeoneering", "valueFormula": { "kind": "level_matrix", "source": "class_level", "sourceId": "urbansavant", "valuesByLevel": { "2": 1, "3": 1, "4": 1, "5": 1, "6": 2, "7": 2, "8": 2, "9": 2, "10": 3 } } },
+          { "id": "us_ce_knowledge_geography", "target": "skill:knowledge_geography", "value": 0, "type": "untyped", "sameSourceStackKey": "urbansavant_ce_knowledge_geography", "valueFormula": { "kind": "level_matrix", "source": "class_level", "sourceId": "urbansavant", "valuesByLevel": { "2": 1, "3": 1, "4": 1, "5": 1, "6": 2, "7": 2, "8": 2, "9": 2, "10": 3 } } },
+          { "id": "us_ce_knowledge_history", "target": "skill:knowledge_history", "value": 0, "type": "untyped", "sameSourceStackKey": "urbansavant_ce_knowledge_history", "valueFormula": { "kind": "level_matrix", "source": "class_level", "sourceId": "urbansavant", "valuesByLevel": { "2": 1, "3": 1, "4": 1, "5": 1, "6": 2, "7": 2, "8": 2, "9": 2, "10": 3 } } },
+          { "id": "us_ce_knowledge_local", "target": "skill:knowledge_local", "value": 0, "type": "untyped", "sameSourceStackKey": "urbansavant_ce_knowledge_local", "valueFormula": { "kind": "level_matrix", "source": "class_level", "sourceId": "urbansavant", "valuesByLevel": { "2": 1, "3": 1, "4": 1, "5": 1, "6": 2, "7": 2, "8": 2, "9": 2, "10": 3 } } },
+          { "id": "us_ce_knowledge_nature", "target": "skill:knowledge_nature", "value": 0, "type": "untyped", "sameSourceStackKey": "urbansavant_ce_knowledge_nature", "valueFormula": { "kind": "level_matrix", "source": "class_level", "sourceId": "urbansavant", "valuesByLevel": { "2": 1, "3": 1, "4": 1, "5": 1, "6": 2, "7": 2, "8": 2, "9": 2, "10": 3 } } },
+          { "id": "us_ce_knowledge_nobility", "target": "skill:knowledge_nobility", "value": 0, "type": "untyped", "sameSourceStackKey": "urbansavant_ce_knowledge_nobility", "valueFormula": { "kind": "level_matrix", "source": "class_level", "sourceId": "urbansavant", "valuesByLevel": { "2": 1, "3": 1, "4": 1, "5": 1, "6": 2, "7": 2, "8": 2, "9": 2, "10": 3 } } },
+          { "id": "us_ce_knowledge_planes", "target": "skill:knowledge_planes", "value": 0, "type": "untyped", "sameSourceStackKey": "urbansavant_ce_knowledge_planes", "valueFormula": { "kind": "level_matrix", "source": "class_level", "sourceId": "urbansavant", "valuesByLevel": { "2": 1, "3": 1, "4": 1, "5": 1, "6": 2, "7": 2, "8": 2, "9": 2, "10": 3 } } },
+          { "id": "us_ce_knowledge_psionics", "target": "skill:knowledge_psionics", "value": 0, "type": "untyped", "sameSourceStackKey": "urbansavant_ce_knowledge_psionics", "valueFormula": { "kind": "level_matrix", "source": "class_level", "sourceId": "urbansavant", "valuesByLevel": { "2": 1, "3": 1, "4": 1, "5": 1, "6": 2, "7": 2, "8": 2, "9": 2, "10": 3 } } },
+          { "id": "us_ce_knowledge_religion", "target": "skill:knowledge_religion", "value": 0, "type": "untyped", "sameSourceStackKey": "urbansavant_ce_knowledge_religion", "valueFormula": { "kind": "level_matrix", "source": "class_level", "sourceId": "urbansavant", "valuesByLevel": { "2": 1, "3": 1, "4": 1, "5": 1, "6": 2, "7": 2, "8": 2, "9": 2, "10": 3 } } }
+        ]
       },
       "eyes_of_the_city": {
         "id": "eyes_of_the_city",
@@ -168,7 +181,7 @@
         "category": "ex",
         "description": "Gain low-light vision in urban environments.",
         "grantedTags": [
-          "sense:low_light_vision"
+          "trait:low_light_vision"
         ]
       },
       "pierce_deception": {
