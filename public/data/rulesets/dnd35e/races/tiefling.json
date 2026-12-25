@@ -47,6 +47,16 @@
     "feats": [],
     "skillRanks": {},
     "hasPounce": false,
-    "singleActionsOnly": false
+    "singleActionsOnly": false,
+    "slaUnlocksByTier": {
+      "1": [
+        {
+          "spellId": "darkness",
+          "usesPerDay": 1,
+          "casterLevelFormula": "total_hd",
+          "scalingAbility": "cha"
+        }
+      ]
+    }
   }
 }

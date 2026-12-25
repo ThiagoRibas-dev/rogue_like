@@ -59,7 +59,18 @@
         "damageDice": "1d4",
         "damageType": "bludgeoning",
         "critThreatMin": 20,
-        "critMultiplier": 2
+        "critMultiplier": 2,
+        "riders": [
+          {
+            "riderId": "mind_flayer_improved_grab_extract",
+            "type": "improved_grab",
+            "delivery": "injury",
+            "singleLimbPenalty": true,
+            "extractOnFullAttach": true,
+            "extractRequiredHits": 4,
+            "initialEffectDescription": "Improved Grab & Extract (4 attached tentacles extract brain)"
+          }
+        ]
       }
     ],
     "weaponDice": "1d4",
@@ -85,6 +96,73 @@
     },
     "hasPounce": false,
     "singleActionsOnly": false,
-    "cr": 8
+    "cr": 8,
+    "specialAttacks": [
+      {
+        "id": "mind_flayer_mind_blast",
+        "name": "Mind Blast",
+        "kind": "breath_like",
+        "category": "sp",
+        "actionCost": "standard",
+        "shape": "cone",
+        "rangeFt": 60,
+        "saveType": "will",
+        "dcBase": 10,
+        "dcScaling": "half_hd",
+        "dcAbility": "cha",
+        "conditionId": "stunned",
+        "conditionDurationDice": "3d4",
+        "effectTags": [
+          "mind_affecting",
+          "stunning"
+        ]
+      }
+    ],
+    "slaUnlocksByTier": {
+      "8": [
+        {
+          "spellId": "charm_monster",
+          "usesPerDay": 0,
+          "casterLevel": 8,
+          "casterLevelFormula": "fixed",
+          "scalingAbility": "cha"
+        },
+        {
+          "spellId": "detect_thoughts",
+          "usesPerDay": 0,
+          "casterLevel": 8,
+          "casterLevelFormula": "fixed",
+          "scalingAbility": "cha"
+        },
+        {
+          "spellId": "levitate",
+          "usesPerDay": 0,
+          "casterLevel": 8,
+          "casterLevelFormula": "fixed",
+          "scalingAbility": "cha"
+        },
+        {
+          "spellId": "plane_shift",
+          "usesPerDay": 0,
+          "casterLevel": 8,
+          "casterLevelFormula": "fixed",
+          "scalingAbility": "cha"
+        },
+        {
+          "spellId": "suggestion",
+          "usesPerDay": 0,
+          "casterLevel": 8,
+          "casterLevelFormula": "fixed",
+          "scalingAbility": "cha"
+        },
+        {
+          "spellId": "astral_projection",
+          "usesPerDay": 1,
+          "casterLevel": 8,
+          "casterLevelFormula": "fixed",
+          "scalingAbility": "cha"
+        }
+      ]
+    }
   }
 }

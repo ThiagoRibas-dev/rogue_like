@@ -63,14 +63,7 @@
         "name": "Regeneration 5",
         "category": "ex",
         "usageMode": "passive",
-        "modifiers": [
-          {
-            "id": "ogre_mage_regen",
-            "target": "natural_healing_per_round",
-            "value": 5,
-            "type": "base"
-          }
-        ],
+        "modifiers": [],
         "ruleOverrides": [],
         "grantedTags": [],
         "grantedFeats": [],
@@ -79,21 +72,30 @@
         "immunities": [],
         "vulnerabilities": [],
         "energyResistances": {},
-        "activatedAbilities": []
+        "activatedAbilities": [],
+        "regeneration": {
+          "ratePerRound": 5,
+          "lethalBypassDamageTagsAny": [
+            "fire",
+            "acid"
+          ],
+          "requireAllBypassTags": false,
+          "category": "ex"
+        }
       }
     ],
     "slaUnlocksByTier": {
       "5": [
         {
           "spellId": "darkness",
-          "usesPerDay": 3,
+          "usesPerDay": 0,
           "casterLevel": 9,
           "casterLevelFormula": "fixed",
           "scalingAbility": "cha"
         },
         {
           "spellId": "invisibility",
-          "usesPerDay": 3,
+          "usesPerDay": 0,
           "casterLevel": 9,
           "casterLevelFormula": "fixed",
           "scalingAbility": "cha"
@@ -114,6 +116,13 @@
         },
         {
           "spellId": "gaseous_form",
+          "usesPerDay": 1,
+          "casterLevel": 9,
+          "casterLevelFormula": "fixed",
+          "scalingAbility": "cha"
+        },
+        {
+          "spellId": "polymorph",
           "usesPerDay": 1,
           "casterLevel": 9,
           "casterLevelFormula": "fixed",

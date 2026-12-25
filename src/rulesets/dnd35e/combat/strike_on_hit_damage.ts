@@ -274,14 +274,15 @@ export function applyOnHitDamageAndDeclarativeRiders(params: {
       ? smiteCtx.smiteDamageBonus
       : 0;
   const multipliedBaseDamage = rollResult.totalDamage * strikeDmgMult + nat20SmiteBonus;
-  const newInstances: DamageInstance[] = [
-    {
+  const newInstances: DamageInstance[] = [];
+  if (!(strike.dealsNoHpDamage === true && multipliedBaseDamage === 0)) {
+    newInstances.push({
       amount: multipliedBaseDamage,
       sourceEntityId: attackerId,
       tags: ['melee', strike.isEnergyAttack ? 'touch' : 'physical', weaponDamageType, ...bypassTags],
       interaction: hitChain
-    }
-  ];
+    });
+  }
 
   let riderText = smiteCtx.smiteDamageBonus > 0 ? ` [Smite +${smiteCtx.smiteDamageBonus}]` : '';
   let totalRiderDamage = 0;

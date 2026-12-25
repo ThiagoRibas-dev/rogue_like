@@ -222,14 +222,14 @@ describe('Phase 22: D&D 3.5e System Content Pillar 1 (Milestones 106-109)', () =
   });
 
   describe('Milestone 108: Creature Family Progression Engines, Subtypes & Unified Effect Providers', () => {
-    it('validates all 15 SRD creature type engines, 23 SRD subtypes, and Construct size bonus HP Effect Provider', () => {
+    it('validates all 15 SRD creature type engines, 25 SRD subtypes, and Construct size bonus HP Effect Provider', () => {
       const parsedTypes = DnD35CreatureTypeEngineSchema.array().safeParse(Object.values(creatureTypesRaw));
       expect(parsedTypes.success).toBe(true);
       expect(Object.keys(creatureTypesRaw).length).toBe(15);
 
       const parsedSubtypes = DnD35SubtypeDefinitionSchema.array().safeParse(Object.values(subtypesRaw));
       expect(parsedSubtypes.success).toBe(true);
-      expect(Object.keys(subtypesRaw).length).toBe(23);
+      expect(Object.keys(subtypesRaw).length).toBe(25);
 
       const swarmSub = getDnD35Subtype(mockSystemContent, 'swarm')!;
       expect(swarmSub.subtypeId).toBe('swarm');

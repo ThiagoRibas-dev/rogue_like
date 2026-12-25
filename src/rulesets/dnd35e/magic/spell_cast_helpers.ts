@@ -73,6 +73,7 @@ export interface DnD35SpellCastContext {
   readonly casterLevelOverride?: number | undefined;
   readonly actionTimeOverride?: DnD35SpellDefinition['castingTime'] | undefined;
   readonly slaSaveAbilityId?: AbilityId | undefined;
+  readonly fixedSaveDcOverride?: number | undefined;
   readonly metaDamageMultiplier?: number | undefined;
   readonly metaAlignmentDamageProfile?: DnD35MetamagicDescriptor['alignmentDamageProfile'] | undefined;
   readonly wishRequest?: WishEffectRequest | undefined;

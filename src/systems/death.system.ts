@@ -48,6 +48,7 @@ import {
 import { evaluateCampaignEndConditions } from './ending/end_condition.system.ts';
 import { listEligibleSuccessors } from './ending/succession.system.ts';
 import { releaseAllWorkerReservations } from './labor/job_blackboard.ts';
+import { syncActorAuraAnchoredStatuses } from './status/status_aura_anchor.ts';
 import { pruneDeadActorFromColonyRoles } from './labor/settlement.system.ts';
 import { recordCohortMemberDeath } from './macro/population_bridge.ts';
 import { pruneDeadActorFromHouseholds } from './social/household.system.ts';
@@ -414,6 +415,9 @@ export function processDeathSystem(state: GameState): GameState {
       } else {
         // Defer archival check below using deathDisposition
       }
+
+      // Immediately expire/start-linger any continuous or lingering aura statuses anchored on the slain entity
+      nextState = syncActorAuraAnchoredStatuses(nextState, entityId);
 
       // Emit SchemeNodeDisrupted if the dead entity was a minion
       const agreement = getComponent(nextState, entityId, ComponentType.Agreement) as AgreementComponent | undefined;

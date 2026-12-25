@@ -5,11 +5,13 @@ import type { CampaignData } from '../../types/campaign.types.ts';
 import type { ConditionFlagDefinition } from '../../types/campaign/vocabularies.ts';
 import {
   ComponentType,
+  type ActiveStatusAuraAnchor,
   type ActiveStatusBreathModeDescriptor,
   type ActiveStatusContingency,
   type ActiveStatusDischargePayload,
   type ActiveStatusEffect,
   type ActiveStatusDeclaredRollBonus,
+  type ActiveStatusModifierEntry,
   type ActiveStatusOngoingBurn,
   type ActiveStatusTriggerRelease,
   type ResourceRefreshCycle,
@@ -63,6 +65,8 @@ export interface ActiveStatusEffectMetadata {
   readonly onExpireSuppressedByTags?: ReadonlyArray<string> | undefined;
   readonly saveReplacementRoll?: number | undefined;
   readonly saveReplacementEffectTagsAny?: ReadonlyArray<string> | undefined;
+  readonly auraAnchor?: ActiveStatusAuraAnchor | undefined;
+  readonly grantedModifiers?: ReadonlyArray<ActiveStatusModifierEntry> | undefined;
 }
 
 /** Built-in Console condition flag semantics extended declaratively via `campaign.conditionFlags`. */

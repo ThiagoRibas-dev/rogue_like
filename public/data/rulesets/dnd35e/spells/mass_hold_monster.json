@@ -1,0 +1,36 @@
+{
+  "mass_hold_monster": {
+    "id": "mass_hold_monster",
+    "name": "Mass Hold Monster",
+    "description": "As Hold Monster, except it affects multiple living creatures within a 15-ft radius burst.",
+    "level": 9,
+    "levelByClass": { "wizard": 9, "sorcerer": 9 },
+    "levelByDomain": {},
+    "levelByAccessTag": {},
+    "school": "enchantment",
+    "subschool": "compulsion",
+    "descriptors": ["mind_affecting"],
+    "classification": "spell",
+    "castingTime": "standard",
+    "range": "medium",
+    "duration": "1 round/level",
+    "components": { "verbal": true, "somatic": true, "material": true, "focus": false, "divineFocus": false, "sacrifice": false, "corrupt": false, "casterCosts": [] },
+    "allowsSpellResistance": true,
+    "savingThrow": { "saveType": "will", "effect": "negates" },
+    "aoeShape": "burst",
+    "aoeRadiusFt": 15,
+    "effectUnits": [
+      {
+        "unitId": "mass_hold_monster_paralysis",
+        "targetRole": "area_occupant",
+        "savingThrow": { "saveType": "will", "effect": "negates" },
+        "allowsSpellResistance": true,
+        "type": "condition",
+        "conditionId": "paralyzed",
+        "eachRoundSaveRetry": true,
+        "curesConditions": []
+      }
+    ],
+    "tags": ["arcane", "enchantment", "compulsion", "paralysis", "mind_affecting", "aoe"]
+  }
+}

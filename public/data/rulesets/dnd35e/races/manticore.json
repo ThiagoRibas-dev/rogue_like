@@ -47,7 +47,32 @@
     "immunities": [],
     "vulnerabilities": [],
     "conditionalModifiers": [],
-    "traitBundles": [],
+    "traitBundles": [
+      {
+        "bundleId": "manticore_spikes_bundle",
+        "name": "Tail Spikes Volley (Ex)",
+        "category": "ex",
+        "usageMode": "passive",
+        "modifiers": [],
+        "ruleOverrides": [],
+        "grantedTags": [],
+        "grantedFeats": [],
+        "virtualFeatGrants": [],
+        "classSkillsAdded": [],
+        "immunities": [],
+        "vulnerabilities": [],
+        "energyResistances": {},
+        "activatedAbilities": [],
+        "resourcePool": {
+          "poolId": "manticore_spikes_daily",
+          "maxBase": 24,
+          "refreshCycle": "daily",
+          "poolTags": [
+            "natural_volley"
+          ]
+        }
+      }
+    ],
     "weaponFamiliarityIds": [],
     "automaticLanguages": [
       "common"
@@ -78,13 +103,16 @@
       {
         "id": "spikes",
         "name": "Spikes",
-        "naturalType": "tail_slap",
+        "naturalType": "spikes",
         "isPrimary": false,
         "count": 6,
         "damageDice": "1d8",
         "damageType": "piercing",
         "critThreatMin": 20,
-        "critMultiplier": 2
+        "critMultiplier": 2,
+        "isRanged": true,
+        "rangeIncrementFt": 180,
+        "volleyPoolId": "manticore_spikes_daily"
       }
     ],
     "weaponDice": "2d4",

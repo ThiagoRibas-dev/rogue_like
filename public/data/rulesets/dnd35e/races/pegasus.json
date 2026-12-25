@@ -73,6 +73,24 @@
         "critMultiplier": 2
       }
     ],
-    "cr": 3
+    "cr": 3,
+    "slaUnlocksByTier": {
+      "4": [
+        {
+          "spellId": "detect_good",
+          "usesPerDay": 0,
+          "casterLevel": 5,
+          "casterLevelFormula": "fixed",
+          "scalingAbility": "cha"
+        },
+        {
+          "spellId": "detect_evil",
+          "usesPerDay": 0,
+          "casterLevel": 5,
+          "casterLevelFormula": "fixed",
+          "scalingAbility": "cha"
+        }
+      ]
+    }
   }
 }

@@ -17,6 +17,7 @@ import { getEffectiveStats } from '../../utils/stats.ts';
 import { appendInteractionFrame, createInteractionChain } from '../interaction_provenance.system.ts';
 import { addMessage, MessageLogCategory } from '../message.system.ts';
 import { evaluateStatusSecondaryStageTick } from './status_apply.ts';
+import { isStatusAuraAnchorSatisfied } from './status_aura_anchor.ts';
 import {
   collectSuspendedStatusSets,
   isStatusEffectSuspended,
@@ -155,6 +156,7 @@ function tickActorStatusEffectsSingleTurn(state: GameState, entityId: EntityId):
 
   const nextActiveEffects: ActiveStatusEffect[] = [];
   const expiredEffects: ActiveStatusEffect[] = [];
+  const auraExpiredEffects: ActiveStatusEffect[] = [];
   const secondaryResolvedEffects: ActiveStatusEffect[] = [];
   const dueProgressionEffects: ActiveStatusEffect[] = [];
   let damageTaken = 0;
@@ -248,7 +250,36 @@ function tickActorStatusEffectsSingleTurn(state: GameState, entityId: EntityId):
       ...(nextProgressionState !== undefined ? { progressionState: nextProgressionState } : {})
     };
 
-    if (active.sightAnchoredToEntityId !== undefined) {
+    if (active.auraAnchor !== undefined) {
+      const anchor = active.auraAnchor;
+      const satisfied = isStatusAuraAnchorSatisfied(nextState, entityId, anchor);
+      if (satisfied) {
+        const { exitCountdownRemaining: _cleared, ...restAnchor } = anchor;
+        const pushed: ActiveStatusEffect = { ...updatedActiveBase, auraAnchor: restAnchor };
+        nextActiveEffects.push(pushed);
+        if (progDueThisTurn) dueProgressionEffects.push(pushed);
+      } else if (anchor.lingerRoundsOnExit <= 0) {
+        auraExpiredEffects.push(active);
+        if (isPlayer) {
+          nextState = addMessage(nextState, buildExpiryMessage(nextState, active), MessageLogCategory.System);
+        }
+      } else {
+        const countdown = anchor.exitCountdownRemaining ?? anchor.lingerRoundsOnExit;
+        if (countdown > 1) {
+          const pushed: ActiveStatusEffect = {
+            ...updatedActiveBase,
+            auraAnchor: { ...anchor, exitCountdownRemaining: countdown - 1 }
+          };
+          nextActiveEffects.push(pushed);
+          if (progDueThisTurn) dueProgressionEffects.push(pushed);
+        } else {
+          auraExpiredEffects.push(active);
+          if (isPlayer) {
+            nextState = addMessage(nextState, buildExpiryMessage(nextState, active), MessageLogCategory.System);
+          }
+        }
+      }
+    } else if (active.sightAnchoredToEntityId !== undefined) {
       const seen = isSightAnchorVisible(nextState, entityId, active.sightAnchoredToEntityId);
       if (seen) {
         const { sightLostRemainingRounds: _cleared, ...restActive } = updatedActiveBase;
@@ -344,8 +375,12 @@ function tickActorStatusEffectsSingleTurn(state: GameState, entityId: EntityId):
   if (expiredEffects.length > 0) {
     nextHistory = appendExpiredStatusHistory(nextHistory, expiredEffects, nextState.globalTurn || 0, 'duration');
   }
+  if (auraExpiredEffects.length > 0) {
+    nextHistory = appendExpiredStatusHistory(nextHistory, auraExpiredEffects, nextState.globalTurn || 0, 'aura_exited');
+  }
+  const allExpired = auraExpiredEffects.length > 0 ? [...expiredEffects, ...auraExpiredEffects] : expiredEffects;
   nextState = commitStatusEffectsComponent(nextState, entityId, nextActiveEffects, nextHistory);
-  nextState = notifyExpiredStatusEffects(nextState, entityId, expiredEffects);
+  nextState = notifyExpiredStatusEffects(nextState, entityId, allExpired);
   nextState = resolveProgressionStageEffects(nextState, entityId, dueProgressionEffects);
 
   return nextState;

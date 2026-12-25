@@ -31,13 +31,16 @@ import type { UIActionEconomyPip, UIHotbarSlot, UIStanceModeEntry } from '../../
 import { isHandWieldSlot } from '../../../utils/equipment.ts';
 import { canAffordActionCost } from '../action_economy.ts';
 import { extractActorTacticalDials, resolveEffectiveTacticalDialEvaluation } from '../combat/tactical_doctrine.ts';
+import { DND35E_GAZE_DEFENSE_STANCE_OPTIONS } from '../combat/gaze_defense.ts';
 import {
   DND35E_INCARNUM_KEY,
   DND35E_MANEUVER_KEY,
   DND35E_PSIONICS_KEY,
   DND35E_SLA_KEY,
+  DND35E_SPECIAL_ATTACK_KEY,
   DND35E_SPELL_KEY
 } from '../constants/protocol_keys.constants.ts';
+import { collectActorSpecialAttackUnits } from '../effect_bundle.ts';
 import { collectActiveSpellActivatedAbilities, collectActiveSpellStanceOptions } from '../magic/spell_effects.ts';
 import { BREATH_WEAPON_POOL_PREFIX, resolveActorBreathWeaponModes } from '../families/dragon_tier_effects.ts';
 import { resolveSoulmeldTeleportProfile } from '../magic/incarnum.ts';
@@ -196,8 +199,9 @@ export function buildActorStanceModes(
     }
   }
 
-  for (const opt of auraStanceOptions ?? []) {
-    const isActive = resolveActiveStanceInGroup(doctrine, opt.groupId, auraStanceOptions, true) === opt.stanceId;
+  const mergedStanceOptions = [...(auraStanceOptions ?? []), ...DND35E_GAZE_DEFENSE_STANCE_OPTIONS];
+  for (const opt of mergedStanceOptions) {
+    const isActive = resolveActiveStanceInGroup(doctrine, opt.groupId, mergedStanceOptions, true) === opt.stanceId;
     addMode(opt.stanceId, opt.label, isActive, opt.tooltipText ?? `${opt.label} (${opt.groupId})`, opt.groupId);
   }
 
@@ -554,6 +558,30 @@ export function buildActorHotbarSlots(
           : `${mode.name} (${mode.baseRangeFt}-ft ${mode.shape}, Standard Action)`;
       pushCand(slotLabel, '🐉', slotTooltip, { kind: 'ability', id: bwPoolId }, bwCooldown > 0 || stdUnavailable);
     }
+  }
+
+  const specialAttackStatusComp =
+    state && entityId !== undefined
+      ? (getComponent(state, entityId, ComponentType.StatusEffects) as StatusEffectsComponent | undefined)
+      : undefined;
+  for (const unit of collectActorSpecialAttackUnits(dndData as DnD35EntityData, sys)) {
+    const cdEffectId = `special_attack_cd:${unit.id}`;
+    const cdEff = specialAttackStatusComp?.activeEffects.find((e) => e.effectId === cdEffectId && e.duration > 0);
+    const cdTurns = cdEff?.duration ?? 0;
+    const cost = unit.actionCost === 'none' ? 'free' : unit.actionCost;
+    const costUnavailable = dndData.actionBudget !== undefined && !canAffordActionCost(dndData.actionBudget, cost);
+    const slotLabel = cdTurns > 0 ? `${unit.name} (CD ${cdTurns}r)` : unit.name;
+    const slotTooltip =
+      cdTurns > 0
+        ? `${unit.name}: Recharging (${cdTurns} round(s) remaining)`
+        : `${unit.name} (${unit.rangeFt}-ft ${unit.shape}, ${cost.replace(/_/g, ' ')} action)`;
+    pushCand(
+      slotLabel,
+      '⚡',
+      slotTooltip,
+      { kind: 'ability', id: `${DND35E_SPECIAL_ATTACK_KEY.EffectPrefix}${unit.id}` },
+      cdTurns > 0 || costUnavailable
+    );
   }
 
   for (const [classId, book] of Object.entries(dndData.spellbooksByClass ?? {})) {

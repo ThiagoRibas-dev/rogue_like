@@ -53,10 +53,22 @@
         "naturalType": "tentacle",
         "isPrimary": true,
         "count": 1,
-        "damageDice": "1d2",
+        "damageDice": "0",
         "damageType": "bludgeoning",
         "critThreatMin": 20,
-        "critMultiplier": 2
+        "critMultiplier": 2,
+        "isTouchAttack": true,
+        "dealsNoHpDamage": true,
+        "riders": [
+          {
+            "riderId": "rust_monster_rust",
+            "type": "rust_equipment",
+            "delivery": "contact",
+            "saveType": "ref",
+            "dc": 17,
+            "initialEffectDescription": "Corrodes ferrous metal equipment on touch (Ref DC 17 negates for magic items)"
+          }
+        ]
       },
       {
         "id": "bite",

@@ -336,6 +336,18 @@ export interface DnD35EntityData {
     | undefined;
   /** Absolute world turn threshold until which a per-source aura cannot re-affect this actor (e.g., 24h after Aura of Menace break/save). */
   readonly auraImmunityUntilTurnBySource?: Readonly<Record<string, number>> | undefined;
+  /** Optional directional antimagic cone state (e.g., Beholder central eye facing & toggle). */
+  readonly antimagicConeState?:
+    | {
+        readonly active: boolean;
+        readonly dirX: number;
+        readonly dirY: number;
+      }
+    | undefined;
+  /** Optional target entity ID currently grappled with attached extraction tentacles (e.g., Mind Flayer). */
+  readonly attachedTentacleTargetId?: number | undefined;
+  /** Optional count of extraction tentacles currently attached to `attachedTentacleTargetId`. */
+  readonly attachedTentacleCount?: number | undefined;
   /** Active True Dragon / Elemental progression tier ID (e.g., `'very_young'`, `'adult'`). */
   readonly ageCategoryId?: string | undefined;
   /** Explicit weapon/armor/shield proficiency semantic tags granted by inherited/acquired templates (e.g., Wyrm of War). */

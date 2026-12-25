@@ -103,6 +103,27 @@
         "description": "Rusting attacks affect the Iron Golem normally."
       }
     ],
-    "cr": 13
+    "cr": 13,
+    "breathWeapons": [
+      {
+        "modeId": "iron_golem_poison_breath",
+        "name": "Poisonous Gas Cloud",
+        "effectKind": "ability_damage",
+        "shape": "burst",
+        "baseRangeFt": 10,
+        "damageTypes": [
+          "untyped"
+        ],
+        "dieType": "d4",
+        "diceCountOverride": 1,
+        "abilityDamageStat": "con",
+        "abilityDamageFixed": 4,
+        "saveType": "fort",
+        "saveEffect": "negates",
+        "dcBase": 10,
+        "dcAbility": "con",
+        "rechargeDice": "1d4"
+      }
+    ]
   }
 }

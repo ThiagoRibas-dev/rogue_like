@@ -88,7 +88,16 @@
         "damageDice": "2d8",
         "damageType": "piercing",
         "critThreatMin": 20,
-        "critMultiplier": 2
+        "critMultiplier": 2,
+        "riders": [
+          {
+            "riderId": "bulette_improved_grab",
+            "type": "improved_grab",
+            "delivery": "injury",
+            "maxTargetSizeDelta": -1,
+            "initialEffectDescription": "Improved Grab (Medium or smaller)"
+          }
+        ]
       },
       {
         "id": "claw",

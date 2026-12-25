@@ -43,7 +43,58 @@
     "immunities": [],
     "vulnerabilities": [],
     "conditionalModifiers": [],
-    "traitBundles": [],
+    "traitBundles": [
+      {
+        "bundleId": "medusa_gaze_bundle",
+        "name": "Petrifying Gaze",
+        "category": "su",
+        "usageMode": "passive",
+        "modifiers": [],
+        "ruleOverrides": [],
+        "grantedTags": [],
+        "grantedFeats": [],
+        "virtualFeatGrants": [],
+        "classSkillsAdded": [],
+        "immunities": [],
+        "vulnerabilities": [],
+        "energyResistances": {},
+        "activatedAbilities": [],
+        "proximityAuras": [
+          {
+            "auraId": "medusa_petrifying_gaze",
+            "name": "Petrifying Gaze",
+            "radiusFt": 30,
+            "category": "su",
+            "recipientScope": "enemies",
+            "requiresLineOfSight": true,
+            "isGazeAttack": true,
+            "saveGate": {
+              "saveType": "fort",
+              "dcBase": 10,
+              "dcScaling": "half_hd",
+              "dcAbility": "cha",
+              "effectTags": [
+                "gaze",
+                "petrification"
+              ],
+              "immunityCheckKeys": [
+                "petrification"
+              ],
+              "immunityOnSaveHours": 0
+            },
+            "persistence": {
+              "mode": "detached_duration",
+              "isPermanent": true
+            },
+            "payload": {
+              "statusEffectId": "gaze:petrified",
+              "conditionId": "petrified",
+              "polarity": "debuff"
+            }
+          }
+        ]
+      }
+    ],
     "weaponFamiliarityIds": [],
     "automaticLanguages": [
       "common"

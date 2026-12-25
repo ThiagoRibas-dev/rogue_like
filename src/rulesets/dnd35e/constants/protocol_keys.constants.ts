@@ -376,7 +376,8 @@ export const DND35E_TRAIT_TAG = {
   CamouflageNatural: 'trait:camouflage_natural',
   TracklessStep: 'trait:trackless_step',
   SwiftTracker: 'trait:swift_tracker',
-  BardicKnowledge: 'trait:bardic_knowledge'
+  BardicKnowledge: 'trait:bardic_knowledge',
+  Telepathy: 'trait:telepathy'
 } as const;
 
 /** Union of canonical engine-evaluated D&D 3.5e mechanical trait tags. */
@@ -942,3 +943,25 @@ export const DND35E_TAINT_METADATA_KEY = {
 
 /** Canonical D&D 3.5e Heal check DC required to diagnose a hidden incubating disease or asymptomatic carrier. */
 export const DND35E_DIAGNOSIS_HEAL_DC = 20;
+
+/** Canonical D&D 3.5e vision / gaze-defense tactical stance group and tag keys (M241). */
+export const DND35E_GAZE_DEFENSE_KEY = {
+  StanceGroup: 'gaze_defense',
+  Normal: 'normal_gaze',
+  AvertEyes: 'avert_eyes',
+  CloseEyes: 'close_eyes',
+  TagAvertingEyes: 'trait:averting_eyes',
+  TagEyesClosed: 'trait:eyes_closed',
+  TagGazeAttack: 'trait:gaze_attack'
+} as const;
+
+/** Canonical D&D 3.5e Survival tracking effect tags (M241). */
+export const DND35E_TRACKING_TAG = {
+  Scent: 'tracking:scent'
+} as const;
+
+/** Canonical D&D 3.5e racial/bundle Special Attack `UseAbility` prefix and targeting verb keys (M241). */
+export const DND35E_SPECIAL_ATTACK_KEY = {
+  EffectPrefix: 'special_attack:',
+  VerbSpecialAttack: 'special_attack'
+} as const;

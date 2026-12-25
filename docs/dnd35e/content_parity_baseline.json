@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
-  "rulesetFilesScanned": 1764,
+  "rulesetFilesScanned": 1789,
   "rulesetDirCount": 21,
   "rulesetTopLevelCount": 12,
-  "unitsEvaluated": 2429,
+  "unitsEvaluated": 2454,
   "campaignsScanned": [
     "default",
     "dnd35e-crypt",
@@ -12,11 +12,11 @@
     "shroudgarde"
   ],
   "totalsByClassification": {
-    "wired": 1967,
+    "wired": 1992,
     "prose-only": 130,
-    "tag-or-schema-mismatch": 186,
+    "tag-or-schema-mismatch": 185,
     "missing-reference": 1,
-    "intentionally-narrative": 145
+    "intentionally-narrative": 146
   },
   "totalsByMilestone": {
     "M236": 0,
@@ -24,7 +24,7 @@
     "M238": 45,
     "M239": 27,
     "M240": 0,
-    "M241": 1,
+    "M241": 0,
     "M242": 1,
     "M243": 39,
     "M244": 66,
@@ -38,7 +38,7 @@
   },
   "totalsByRemediation": {
     "json-only": 129,
-    "engine-primitive-gap": 240,
+    "engine-primitive-gap": 239,
     "schema-or-tag-alignment": 9,
     "cross-campaign-drift": 0,
     "manual-review": 4
@@ -238,10 +238,10 @@
     },
     {
       "registry": "poisons",
-      "fileCount": 48,
-      "unitsScanned": 48,
+      "fileCount": 49,
+      "unitsScanned": 49,
       "countsByClassification": {
-        "wired": 48,
+        "wired": 49,
         "prose-only": 0,
         "tag-or-schema-mismatch": 0,
         "missing-reference": 0,
@@ -265,9 +265,9 @@
       "fileCount": 175,
       "unitsScanned": 175,
       "countsByClassification": {
-        "wired": 173,
+        "wired": 174,
         "prose-only": 0,
-        "tag-or-schema-mismatch": 2,
+        "tag-or-schema-mismatch": 1,
         "missing-reference": 0,
         "intentionally-narrative": 0
       }
@@ -358,14 +358,14 @@
     },
     {
       "registry": "spells",
-      "fileCount": 485,
-      "unitsScanned": 485,
+      "fileCount": 507,
+      "unitsScanned": 507,
       "countsByClassification": {
-        "wired": 402,
+        "wired": 423,
         "prose-only": 0,
         "tag-or-schema-mismatch": 82,
         "missing-reference": 1,
-        "intentionally-narrative": 0
+        "intentionally-narrative": 1
       }
     },
     {
@@ -394,10 +394,10 @@
     },
     {
       "registry": "subtypes",
-      "fileCount": 23,
-      "unitsScanned": 23,
+      "fileCount": 25,
+      "unitsScanned": 25,
       "countsByClassification": {
-        "wired": 23,
+        "wired": 25,
         "prose-only": 0,
         "tag-or-schema-mismatch": 0,
         "missing-reference": 0,
@@ -1449,19 +1449,6 @@
       "code": "feature_id_wired_no_json",
       "message": "Class feature \"ronin.infamy\" has no JSON modifiers/tags/pools, though \"infamy\" is referenced in src/ (verify live projection).",
       "evidence": "-4 penalty on Charisma-based checks with lawful authority."
-    },
-    {
-      "id": "M241|races|wolf|dead_tag_no_src_consumer:tracking:scent",
-      "milestone": "M241",
-      "registry": "races",
-      "file": "rulesets/dnd35e/races/wolf.json",
-      "entryId": "wolf",
-      "classification": "tag-or-schema-mismatch",
-      "confidence": "high",
-      "remediation": "engine-primitive-gap",
-      "code": "dead_tag_no_src_consumer",
-      "message": "Prefixed tag \"tracking:scent\" uses unregistered namespace \"tracking:\" with zero consumers in src/.",
-      "evidence": "wolf.conditionalModifiers[0].condition.effectTagsAny = \"tracking:scent\""
     },
     {
       "id": "M242|races|dragon_purple|unknown_rule_key:ignore_skill_size_penalty:hide",

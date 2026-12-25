@@ -11,7 +11,7 @@ import { addMessage, MessageLogCategory } from '../../../systems/message.system.
 import { ComponentType } from '../../../types/components.types.ts';
 import type { EntityId, GameState } from '../../../types/game-state.types.ts';
 import { evaluateDnD35eEntityDAG } from '../cartridge/dnd35e_dag_adapter.ts';
-import { DND35E_TRAIT_TAG } from '../constants/protocol_keys.constants.ts';
+import { DND35E_TRACKING_TAG, DND35E_TRAIT_TAG } from '../constants/protocol_keys.constants.ts';
 import { DND35E_CP_PER_GP } from '../currency.ts';
 import { dndFloor } from '../math/multipliers.ts';
 import type { LivingWorldSkillResult } from './living_world_intel_skills.ts';
@@ -191,12 +191,18 @@ export function resolveSurvivalForageOrTrack(
   let dc = baseDc;
   const effectTags: string[] = ['skill:survival'];
   if (mode === 'track') {
+    const trackerDag = evaluateDnD35eEntityDAG(state, actorId);
+    const hasScent =
+      trackerDag !== undefined &&
+      ((trackerDag.dndData.senses?.scentRangeFt ?? 0) > 0 || trackerDag.selfTags.includes(DND35E_TRAIT_TAG.Scent));
+    if (hasScent) {
+      effectTags.push(DND35E_TRACKING_TAG.Scent);
+    }
     const pace = options.trackingPace ?? 'half';
     if (pace === 'normal') {
       dc += SURVIVAL_TRACK_NORMAL_SPEED_DC_PENALTY;
       effectTags.push('tracking_fast_movement');
     } else if (pace === 'double') {
-      const trackerDag = evaluateDnD35eEntityDAG(state, actorId);
       const hasSwiftTracker = trackerDag?.selfTags.includes(DND35E_TRAIT_TAG.SwiftTracker) === true;
       dc += hasSwiftTracker ? SURVIVAL_TRACK_SWIFT_DOUBLE_SPEED_DC_PENALTY : SURVIVAL_TRACK_DOUBLE_SPEED_DC_PENALTY;
       effectTags.push('tracking_fast_movement');

@@ -43,7 +43,31 @@
     "immunities": [],
     "vulnerabilities": [],
     "conditionalModifiers": [],
-    "traitBundles": [],
+    "traitBundles": [
+      {
+        "bundleId": "displacer_beast_displacement",
+        "name": "Displacement (Su)",
+        "category": "su",
+        "usageMode": "passive",
+        "modifiers": [
+          {
+            "id": "displacer_miss_chance",
+            "target": "miss_chance",
+            "value": 50,
+            "type": "untyped"
+          }
+        ],
+        "ruleOverrides": [],
+        "grantedTags": [],
+        "grantedFeats": [],
+        "virtualFeatGrants": [],
+        "classSkillsAdded": [],
+        "immunities": [],
+        "vulnerabilities": [],
+        "energyResistances": {},
+        "activatedAbilities": []
+      }
+    ],
     "weaponFamiliarityIds": [],
     "automaticLanguages": [
       "common"

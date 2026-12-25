@@ -892,7 +892,19 @@ export const DnD35SpecialAttackUnitSchema = z.object({
   negativeLevels: z.number().int().positive().optional(),
   secondarySaveDelayRounds: z.number().int().positive().optional(),
   cooldownDice: z.string().optional(),
-  usagePoolId: z.string().optional()
+  cooldownRounds: z.number().int().positive().optional(),
+  usagePoolId: z.string().optional(),
+  category: z.enum(['ex', 'su', 'sp']).default('su'),
+  castSpellId: z.string().optional(),
+  fixedCasterLevel: z.number().int().positive().optional(),
+  fixedSaveDc: z.number().int().positive().optional(),
+  requiresRangedTouch: z.boolean().optional(),
+  arcGroupId: z.string().optional(),
+  maxUsesPerRoundInArc: z.number().int().positive().optional(),
+  ongoingDamageDice: z.string().optional(),
+  ongoingDamageRounds: z.number().int().positive().optional(),
+  ongoingDamageType: DnD35DamageTypeSchema.optional(),
+  excludedTargetTagsAny: z.array(z.string()).default([])
 });
 export type DnD35SpecialAttackUnit = z.infer<typeof DnD35SpecialAttackUnitSchema>;
 
@@ -1370,6 +1382,93 @@ export const DnD35WishLikeDescriptorSchema = z.object({
 });
 export type DnD35WishLikeDescriptor = z.infer<typeof DnD35WishLikeDescriptorSchema>;
 
+/** Declarative directional Antimagic Cone profile (e.g. Beholder central eye). */
+export const DnD35AntimagicConeProfileSchema = z.object({
+  coneId: z.string(),
+  name: z.string(),
+  rangeFt: z.number().int().positive().default(150),
+  halfAngleDeg: z.number().positive().max(90).default(45),
+  category: z.enum(['su', 'sp']).default('su'),
+  blocksSelfMagicInCone: z.boolean().default(true)
+});
+export type DnD35AntimagicConeProfile = z.infer<typeof DnD35AntimagicConeProfileSchema>;
+
+/** Declarative D&D 3.5e Regeneration profile (lethal-to-nonlethal conversion + per-round nonlethal healing). */
+export const DnD35RegenerationProfileSchema = z.object({
+  ratePerRound: z.number().int().positive(),
+  lethalBypassDamageTagsAny: z.array(z.string()).min(1),
+  requireAllBypassTags: z.boolean().default(false),
+  category: z.enum(['ex', 'su']).default('ex')
+});
+export type DnD35RegenerationProfile = z.infer<typeof DnD35RegenerationProfileSchema>;
+
+/** Declarative multi-hit Rend profile evaluated at the end of a full-attack routine (e.g. Troll). */
+export const DnD35RendProfileSchema = z.object({
+  requiredNaturalWeaponId: z.string(),
+  minHitsInRoutine: z.number().int().positive().default(2),
+  damageDice: z.string(),
+  strMultiplier: z.number().nonnegative().default(1.5),
+  damageType: DnD35DamageTypeSchema.default('slashing'),
+  label: z.string().optional()
+});
+export type DnD35RendProfile = z.infer<typeof DnD35RendProfileSchema>;
+
+/**
+ * Generic declarative proximity aura emitter supporting continuous (`while_in_aura`),
+ * lingering (`linger_after_exit`), and detached timed/permanent (`detached_duration`) payloads,
+ * with optional saving throw gate and gaze attack defense integration.
+ */
+export const DnD35ProximityAuraDescriptorSchema = z.object({
+  auraId: z.string(),
+  name: z.string(),
+  radiusFt: z.number().int().positive(),
+  category: z.enum(['ex', 'su', 'sp']).default('su'),
+  recipientScope: z.enum(['allies', 'enemies', 'all']).default('enemies'),
+  includeSelf: z.boolean().default(false),
+  requiresLineOfSight: z.boolean().default(false),
+  requireAnchorConscious: z.boolean().default(true),
+  isGazeAttack: z.boolean().default(false),
+  requiredTargetTagsAny: z.array(z.string()).default([]),
+  excludedTargetTagsAny: z.array(z.string()).default([]),
+  blockedByTargetTagsAny: z.array(z.string()).default([]),
+  maxTargetHdBelowSource: z.boolean().default(false),
+  saveGate: z
+    .object({
+      saveType: z.enum(['fort', 'ref', 'will']),
+      dcBase: z.number().int().default(10),
+      dcScaling: z.enum(['half_hd', 'full_hd', 'none']).default('half_hd'),
+      dcAbility: z.enum(['str', 'dex', 'con', 'int', 'wis', 'cha']).optional(),
+      dcBonus: z.number().int().default(0),
+      effectTags: z.array(z.string()).default([]),
+      immunityCheckKeys: z.array(z.string()).default([]),
+      immunityOnSaveHours: z.number().int().nonnegative().default(24)
+    })
+    .optional(),
+  persistence: z.discriminatedUnion('mode', [
+    z.object({ mode: z.literal('while_in_aura') }),
+    z.object({ mode: z.literal('linger_after_exit'), lingerRounds: z.number().int().positive() }),
+    z.object({
+      mode: z.literal('detached_duration'),
+      durationRounds: z.number().int().positive().optional(),
+      durationDice: z.string().optional(),
+      durationHours: z.number().int().positive().optional(),
+      isPermanent: z.boolean().default(false)
+    })
+  ]),
+  payload: z.object({
+    statusEffectId: z.string().optional(),
+    conditionId: z.string().optional(),
+    lowHdConditionId: z.string().optional(),
+    lowHdMaxThreshold: z.number().int().positive().optional(),
+    modifiers: z.array(DnD35DeclarativeModifierSchema).default([]),
+    grantedTags: z.array(z.string()).default([]),
+    afflictionId: z.string().optional(),
+    polarity: z.enum(['buff', 'debuff', 'neutral']).default('debuff'),
+    breakOnHitSource: z.boolean().default(false)
+  })
+});
+export type DnD35ProximityAuraDescriptor = z.infer<typeof DnD35ProximityAuraDescriptorSchema>;
+
 export const DnD35EffectBundleSchema = z.object({
   bundleId: z.string(),
   name: z.string().default(''),
@@ -1427,7 +1526,11 @@ export const DnD35EffectBundleSchema = z.object({
   ritualProfile: DnD35RitualProfileSchema.optional(),
   stealArcanaDomains: z.array(DnD35StealArcanaDomainSchema).optional(),
   substanceDetectionProfiles: z.array(DnD35SubstanceDetectionProfileSchema).default([]),
-  passiveAura: DnD35PassiveAuraSchema.optional()
+  passiveAura: DnD35PassiveAuraSchema.optional(),
+  proximityAuras: z.array(DnD35ProximityAuraDescriptorSchema).default([]),
+  regeneration: DnD35RegenerationProfileSchema.optional(),
+  rendProfile: DnD35RendProfileSchema.optional(),
+  antimagicCone: DnD35AntimagicConeProfileSchema.optional()
 });
 export type DnD35EffectBundle = z.infer<typeof DnD35EffectBundleSchema>;
 

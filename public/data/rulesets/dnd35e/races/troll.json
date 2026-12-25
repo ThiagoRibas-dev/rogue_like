@@ -41,12 +41,43 @@
     "extraSkillPointsPerLevel": 0,
     "energyResistances": {},
     "immunities": [],
-    "vulnerabilities": [
-      "fire",
-      "acid"
-    ],
+    "vulnerabilities": [],
     "conditionalModifiers": [],
-    "traitBundles": [],
+    "traitBundles": [
+      {
+        "bundleId": "troll_regeneration_and_rend",
+        "name": "Regeneration 5 & Rend",
+        "category": "ex",
+        "usageMode": "passive",
+        "modifiers": [],
+        "ruleOverrides": [],
+        "grantedTags": [],
+        "grantedFeats": [],
+        "virtualFeatGrants": [],
+        "classSkillsAdded": [],
+        "immunities": [],
+        "vulnerabilities": [],
+        "energyResistances": {},
+        "activatedAbilities": [],
+        "regeneration": {
+          "ratePerRound": 5,
+          "lethalBypassDamageTagsAny": [
+            "fire",
+            "acid"
+          ],
+          "requireAllBypassTags": false,
+          "category": "ex"
+        },
+        "rendProfile": {
+          "requiredNaturalWeaponId": "claw",
+          "minHitsInRoutine": 2,
+          "damageDice": "2d6",
+          "strMultiplier": 1.5,
+          "damageType": "slashing",
+          "label": "Rend"
+        }
+      }
+    ],
     "weaponFamiliarityIds": [],
     "automaticLanguages": [
       "common"

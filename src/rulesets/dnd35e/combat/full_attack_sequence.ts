@@ -48,6 +48,11 @@ export interface NaturalWeaponLimbEntry {
   readonly critMultiplier?: number | undefined;
   readonly reachFt?: number | undefined;
   readonly autoHit?: boolean | undefined;
+  readonly isTouchAttack?: boolean | undefined;
+  readonly dealsNoHpDamage?: boolean | undefined;
+  readonly isRanged?: boolean | undefined;
+  readonly rangeIncrementFt?: number | undefined;
+  readonly volleyPoolId?: string | undefined;
   readonly riders?: ReadonlyArray<OnHitRiderDescriptor> | undefined;
 }
 

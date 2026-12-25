@@ -10,11 +10,11 @@ const REPO_ROOT = resolve(import.meta.dir, '..', '..');
 describe('Milestone 235 — Content-Parity Scanner & Baseline Report', () => {
   const audit = runContentParityAudit(REPO_ROOT);
 
-  test('scans all 21 D&D 3.5e subdirectories, 12 top-level files (1,764 JSON files), and all 5 campaigns', () => {
+  test('scans all 21 D&D 3.5e subdirectories, 12 top-level files (1,789 JSON files), and all 5 campaigns', () => {
     expect(audit.baseline.schemaVersion).toBe(1);
     expect(audit.baseline.rulesetDirCount).toBe(21);
     expect(audit.baseline.rulesetTopLevelCount).toBe(12);
-    expect(audit.baseline.rulesetFilesScanned).toBe(1764);
+    expect(audit.baseline.rulesetFilesScanned).toBe(1789);
     expect(audit.baseline.campaignsScanned).toEqual([
       'default',
       'dnd35e-crypt',
@@ -29,7 +29,7 @@ describe('Milestone 235 — Content-Parity Scanner & Baseline Report', () => {
     const diseaseSummary = audit.baseline.registrySummaries.find((r) => r.registry === 'diseases');
     const poisonSummary = audit.baseline.registrySummaries.find((r) => r.registry === 'poisons');
     expect(diseaseSummary?.fileCount).toBe(20);
-    expect(poisonSummary?.fileCount).toBe(48);
+    expect(poisonSummary?.fileCount).toBe(49);
 
     const filthFeverIssues = audit.baseline.findings.filter(
       (f) => f.registry === 'diseases' && f.entryId === 'filth_fever'
@@ -51,6 +51,7 @@ describe('Milestone 235 — Content-Parity Scanner & Baseline Report', () => {
     );
     const m237Issues = audit.baseline.findings.filter((f) => f.milestone === 'M237');
     const m240Issues = audit.baseline.findings.filter((f) => f.milestone === 'M240');
+    const m241Issues = audit.baseline.findings.filter((f) => f.milestone === 'M241');
     expect(necklaceIssues).toEqual([]);
     expect(healIssues).toEqual([]);
     expect(poisonSpellIssues).toEqual([]);
@@ -58,6 +59,7 @@ describe('Milestone 235 — Content-Parity Scanner & Baseline Report', () => {
     expect(destructionIssues).toEqual([]);
     expect(m237Issues).toEqual([]);
     expect(m240Issues).toEqual([]);
+    expect(m241Issues).toEqual([]);
   });
 
   test('negative calibration: detects real live prose-only, dead tags, prefix drift, and campaign drift anomalies', () => {
@@ -72,10 +74,10 @@ describe('Milestone 235 — Content-Parity Scanner & Baseline Report', () => {
     expect(soulbornIncarnumDefense?.classification).toBe('prose-only');
     expect(soulbornIncarnumDefense?.confidence).toBe('high');
 
-    const wolfDeadTag = audit.baseline.findings.find(
-      (f) => f.registry === 'races' && f.entryId === 'wolf' && f.code === 'dead_tag_no_src_consumer'
+    const unconsumedFeatDeadTag = audit.baseline.findings.find(
+      (f) => f.registry === 'feats' && f.entryId === 'augment_summoning' && f.code === 'dead_tag_no_src_consumer'
     );
-    expect(wolfDeadTag).toBeDefined();
+    expect(unconsumedFeatDeadTag).toBeDefined();
 
     const thievesToolsLikelyWired = audit.baseline.findings.find(
       (f) => f.registry === 'items' && f.entryId === 'thieves_tools'

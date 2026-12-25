@@ -1,0 +1,40 @@
+{
+  "continual_flame": {
+    "id": "continual_flame",
+    "name": "Continual Flame",
+    "description": "A flame equivalent in brightness to a torch springs forth from an object permanently without heat or oxygen.",
+    "level": 2,
+    "levelByClass": { "wizard": 2, "sorcerer": 2, "cleric": 3 },
+    "levelByDomain": {},
+    "levelByAccessTag": {},
+    "school": "evocation",
+    "descriptors": ["light"],
+    "classification": "spell",
+    "castingTime": "standard",
+    "range": "touch",
+    "duration": "permanent",
+    "components": { "verbal": true, "somatic": true, "material": true, "focus": false, "divineFocus": false, "sacrifice": false, "corrupt": false, "casterCosts": [] },
+    "allowsSpellResistance": false,
+    "aoeShape": "burst",
+    "aoeRadiusFt": 20,
+    "effectUnits": [
+      {
+        "type": "spatial_field",
+        "unitId": "continual_flame_aura",
+        "fieldType": "field_light",
+        "radiusFt": 20,
+        "anchorToCaster": true,
+        "blocksLoS": false,
+        "blocksLoE": false,
+        "suppressedTags": [],
+        "illuminationOverride": {
+          "level": "bright",
+          "spellLevel": 2,
+          "descriptors": ["light"],
+          "yieldsToDescriptors": ["darkness"]
+        }
+      }
+    ],
+    "tags": ["arcane", "divine", "evocation", "light"]
+  }
+}

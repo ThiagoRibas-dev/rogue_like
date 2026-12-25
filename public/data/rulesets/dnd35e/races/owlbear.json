@@ -98,7 +98,16 @@
         "damageDice": "1d6",
         "damageType": "slashing",
         "critThreatMin": 20,
-        "critMultiplier": 2
+        "critMultiplier": 2,
+        "riders": [
+          {
+            "riderId": "owlbear_improved_grab",
+            "type": "improved_grab",
+            "delivery": "injury",
+            "singleLimbPenalty": true,
+            "initialEffectDescription": "Improved Grab"
+          }
+        ]
       },
       {
         "id": "bite",

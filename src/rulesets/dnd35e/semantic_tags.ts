@@ -225,6 +225,9 @@ export function projectDnD35ActorSemanticTags(
   const tags = new Set<string>(existingTags);
   const suppressedBundles = dndData.suppressedBundleIds ?? [];
   tags.add(`${DND35E_TAG_PREFIX.Size}${dndData.sizeCategory}`);
+  if (dndData.raceId) {
+    tags.add(`race:${dndData.raceId}`);
+  }
 
   let effectiveCreatureType = dndData.creatureType;
   const classGrantedSubtypes: string[] = [];

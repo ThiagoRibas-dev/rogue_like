@@ -23,6 +23,7 @@ import { applyDnD35eHealingToActor } from '../combat/maneuver_healing.ts';
 import { evaluateActorFloorStepHazards } from '../combat/floor_hazard_resolver.ts';
 import { evaluateHarrierBaffleOnTurnStart, evaluateHarrierFalterOnMovementStep } from '../combat/harrier_orders.ts';
 import { resolveActorSaveDcBonusFromModifiers } from '../combat/invariant_scaling.ts';
+import { collectActorRegenerationProfiles } from '../combat/regeneration_helper.ts';
 import { resolveTypedModifiers, resolveTypedModifiersWithBreakdown } from '../modifiers/stacking_engine.ts';
 import { processTurnStartBreathAndOngoingEffects } from '../combat/breath_weapon_resolver.ts';
 import { applyConditionWithEscalation } from '../combat/condition_registry.ts';
@@ -445,6 +446,30 @@ export function onDnD35eActorTurnStart(state: GameState, entityId: EntityId): Ga
           nextState = addMessage(
             nextState,
             `${actorName}'s Fast Healing ${fastHealAmt} restores ${healRes.hpRestored} HP${healRes.bufferReduced > 0 ? ` (-${healRes.bufferReduced} delayed pool)` : ''}.`,
+            MessageLogCategory.System
+          );
+        }
+      }
+      const regenProfiles = collectActorRegenerationProfiles(
+        nextState,
+        entityId,
+        fastHealDag.dndData,
+        getDnD35SystemContent(nextState.campaign) ?? undefined
+      );
+      if (regenProfiles.length > 0) {
+        const regenRate = Math.max(...regenProfiles.map((p) => p.ratePerRound));
+        const curDnd = getDnD35EntityData(nextState, entityId);
+        if (regenRate > 0 && curDnd.nonlethalDamage > 0) {
+          const healed = Math.min(curDnd.nonlethalDamage, regenRate);
+          nextState = setDnD35EntityData(nextState, entityId, {
+            ...curDnd,
+            nonlethalDamage: curDnd.nonlethalDamage - healed
+          });
+          nextState = syncDnD35eVitalityAfterHpChange(nextState, entityId);
+          const actorName = resolveEntityDisplayName(nextState, entityId, 'Creature');
+          nextState = addMessage(
+            nextState,
+            `${actorName}'s Regeneration heals ${healed} nonlethal damage.`,
             MessageLogCategory.System
           );
         }

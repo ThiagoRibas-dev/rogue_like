@@ -1,0 +1,31 @@
+{
+  "baatezu": {
+    "subtypeId": "baatezu",
+    "name": "Baatezu Subtype",
+    "description": "Devil subtype: immunity to fire and poison; resistance to acid 10 and cold 10; see in darkness; telepathy 100 ft.",
+    "immunities": ["fire", "poison"],
+    "vulnerabilities": [],
+    "energyResistances": { "acid": 10, "cold": 10 },
+    "grantedTags": ["subtype:baatezu", "trait:see_in_darkness", "trait:telepathy"],
+    "modifiers": [],
+    "ruleOverrides": [],
+    "traitBundles": [
+      {
+        "bundleId": "subtype_baatezu_traits",
+        "name": "Baatezu Subtype Traits",
+        "category": "trait",
+        "usageMode": "passive",
+        "modifiers": [],
+        "ruleOverrides": [],
+        "grantedTags": ["subtype:baatezu", "trait:see_in_darkness", "trait:telepathy"],
+        "grantedFeats": [],
+        "virtualFeatGrants": [],
+        "classSkillsAdded": [],
+        "immunities": ["fire", "poison"],
+        "vulnerabilities": [],
+        "energyResistances": { "acid": 10, "cold": 10 },
+        "activatedAbilities": []
+      }
+    ]
+  }
+}

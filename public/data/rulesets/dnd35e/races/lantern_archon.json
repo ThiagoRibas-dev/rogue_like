@@ -71,12 +71,100 @@
     ],
     "vulnerabilities": [],
     "conditionalModifiers": [],
-    "traitBundles": [],
+    "traitBundles": [
+      {
+        "bundleId": "lantern_archon_menace_bundle",
+        "name": "Aura of Menace",
+        "category": "su",
+        "usageMode": "passive",
+        "modifiers": [],
+        "ruleOverrides": [],
+        "grantedTags": [],
+        "grantedFeats": [],
+        "virtualFeatGrants": [],
+        "classSkillsAdded": [],
+        "immunities": [],
+        "vulnerabilities": [],
+        "energyResistances": {},
+        "activatedAbilities": [],
+        "proximityAuras": [
+          {
+            "auraId": "aura_of_menace",
+            "name": "Aura of Menace",
+            "radiusFt": 20,
+            "category": "su",
+            "recipientScope": "enemies",
+            "saveGate": {
+              "saveType": "will",
+              "dcBase": 10,
+              "dcScaling": "half_hd",
+              "dcAbility": "cha",
+              "dcBonus": 2,
+              "effectTags": [
+                "mind_affecting"
+              ],
+              "immunityCheckKeys": [],
+              "immunityOnSaveHours": 24
+            },
+            "persistence": {
+              "mode": "detached_duration",
+              "durationHours": 24
+            },
+            "payload": {
+              "statusEffectId": "aura:aura_of_menace",
+              "polarity": "debuff",
+              "breakOnHitSource": true,
+              "modifiers": [
+                {
+                  "id": "menace_atk",
+                  "target": "attack",
+                  "value": -2,
+                  "type": "untyped"
+                },
+                {
+                  "id": "menace_ac",
+                  "target": "ac",
+                  "value": -2,
+                  "type": "untyped"
+                },
+                {
+                  "id": "menace_save",
+                  "target": "all_saves",
+                  "value": -2,
+                  "type": "untyped"
+                }
+              ]
+            }
+          }
+        ]
+      }
+    ],
     "slaUnlocksByTier": {
       "1": [
         {
           "spellId": "aid",
-          "usesPerDay": 3,
+          "usesPerDay": 0,
+          "casterLevel": 3,
+          "casterLevelFormula": "fixed",
+          "scalingAbility": "cha"
+        },
+        {
+          "spellId": "continual_flame",
+          "usesPerDay": 0,
+          "casterLevel": 3,
+          "casterLevelFormula": "fixed",
+          "scalingAbility": "cha"
+        },
+        {
+          "spellId": "detect_evil",
+          "usesPerDay": 0,
+          "casterLevel": 3,
+          "casterLevelFormula": "fixed",
+          "scalingAbility": "cha"
+        },
+        {
+          "spellId": "greater_teleport",
+          "usesPerDay": 0,
           "casterLevel": 3,
           "casterLevelFormula": "fixed",
           "scalingAbility": "cha"
@@ -93,14 +181,17 @@
       {
         "id": "light_ray",
         "name": "Light Ray",
-        "naturalType": "slam",
+        "naturalType": "ray",
         "isPrimary": true,
         "count": 2,
         "damageDice": "1d6",
         "damageType": "force",
         "critThreatMin": 20,
         "critMultiplier": 2,
-        "reachFt": 30
+        "reachFt": 30,
+        "isTouchAttack": true,
+        "isRanged": true,
+        "rangeIncrementFt": 30
       }
     ],
     "defaultEquipment": [],

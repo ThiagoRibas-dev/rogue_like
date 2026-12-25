@@ -57,10 +57,22 @@
         "naturalType": "slam",
         "isPrimary": true,
         "count": 1,
-        "damageDice": "1d6",
+        "damageDice": "0",
         "damageType": "negative",
         "critThreatMin": 20,
-        "critMultiplier": 2
+        "critMultiplier": 2,
+        "isTouchAttack": true,
+        "dealsNoHpDamage": true,
+        "riders": [
+          {
+            "riderId": "shadow_strength_damage",
+            "type": "ability_damage",
+            "delivery": "contact",
+            "abilityDamageStat": "str",
+            "initialDamageDice": "1d6",
+            "initialEffectDescription": "1d6 Strength damage"
+          }
+        ]
       }
     ],
     "weaponDice": "1d6",

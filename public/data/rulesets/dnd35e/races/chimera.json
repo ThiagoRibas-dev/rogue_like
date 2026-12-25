@@ -120,6 +120,25 @@
     },
     "hasPounce": false,
     "singleActionsOnly": false,
-    "cr": 7
+    "cr": 7,
+    "breathWeapons": [
+      {
+        "modeId": "chimera_fire_breath",
+        "name": "Dragon Head Fire Breath",
+        "effectKind": "damage",
+        "shape": "cone",
+        "baseRangeFt": 20,
+        "damageTypes": [
+          "fire"
+        ],
+        "dieType": "d8",
+        "diceCountOverride": 3,
+        "saveType": "ref",
+        "saveEffect": "half",
+        "dcBase": 10,
+        "dcAbility": "con",
+        "rechargeDice": "1d4"
+      }
+    ]
   }
 }

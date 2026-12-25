@@ -13,6 +13,7 @@
       "goblin_archer": 50,
       "orc": 30,
       "orc_shaman": 10,
+      "troglodyte": 15,
       "troll": 5
     }
   },
@@ -88,6 +89,7 @@
       "corrupted_treant": 100,
       "poison_vent": 80,
       "corrupted_pool": 60,
+      "basilisk": 20,
       "troll": 30
     }
   },

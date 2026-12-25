@@ -15,6 +15,7 @@ import { DND35E_SLA_KEY } from '../constants/protocol_keys.constants.ts';
 import { FEET_PER_GRID_SQUARE } from '../spatial/grid_geometry.ts';
 import { getDnD35EntityData, setDnD35EntityData } from '../srd_registry.ts';
 import { getDnD35SystemContent } from '../types/dnd35e_system.types.ts';
+import { isEntityInAntimagicZone } from './antimagic_zone.ts';
 import {
   collectActorSpellLikeAbilities,
   parseSlaEffectId,
@@ -56,6 +57,17 @@ export function initiateSpellLikeAbilityUse(
   if (!spell) {
     return {
       state: addMessage(state, `Unknown Spell-Like Ability "${parsed.spellId}".`, MessageLogCategory.System),
+      success: false
+    };
+  }
+
+  if (isEntityInAntimagicZone(state, actorId)) {
+    return {
+      state: reportActorActionBlocked(state, actorId, {
+        headText: 'Antimagic',
+        logMessage: `${spell.name} (SLA) is suppressed by an antimagic field or cone.`,
+        dedupeKey: `${actorId}:sla:${spell.id}:antimagic`
+      }),
       success: false
     };
   }
@@ -174,6 +186,17 @@ export function executeSpellLikeAbility(
   if (!spell) {
     return {
       state: addMessage(state, `Unknown Spell-Like Ability "${options.spellId}".`, MessageLogCategory.System),
+      success: false
+    };
+  }
+
+  if (isEntityInAntimagicZone(state, casterId)) {
+    return {
+      state: reportActorActionBlocked(state, casterId, {
+        headText: 'Antimagic',
+        logMessage: `${spell.name} (SLA) is suppressed by an antimagic field or cone.`,
+        dedupeKey: `${casterId}:sla:${spell.id}:antimagic`
+      }),
       success: false
     };
   }

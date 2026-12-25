@@ -33,6 +33,7 @@ export interface AttackRollParams {
   readonly forcedFortificationRoll?: number;
   readonly take10OnAttackRoll?: boolean | undefined;
   readonly autoHit?: boolean | undefined;
+  readonly dealsNoHpDamage?: boolean | undefined;
   readonly rerollOnMiss?:
     | {
         readonly bonusDelta?: number | undefined;
@@ -192,11 +193,14 @@ export function resolveAttackRoll(params: AttackRollParams): AttackResolutionRes
     ? combineAbstractMultipliers([params.critMultiplier, ...(params.extraCritMultipliers ?? [])])
     : 1;
 
-  const strDmg = computeHandednessStrDamage(params.strModifier, params.handedness);
+  const noHpDmg = params.dealsNoHpDamage === true || params.weaponDice.trim() === '0';
   let baseMultipliedDamage = 0;
-  for (let i = 0; i < effectiveMultiplier; i++) {
-    const dieRoll = evaluateDiceExpression(params.weaponDice).total;
-    baseMultipliedDamage += Math.max(1, dieRoll + strDmg + params.flatDamageBonus);
+  if (!noHpDmg) {
+    const strDmg = computeHandednessStrDamage(params.strModifier, params.handedness);
+    for (let i = 0; i < effectiveMultiplier; i++) {
+      const dieRoll = evaluateDiceExpression(params.weaponDice).total;
+      baseMultipliedDamage += Math.max(1, dieRoll + strDmg + params.flatDamageBonus);
+    }
   }
 
   let unmultipliedExtraDamage = 0;
@@ -233,7 +237,7 @@ export function resolveAttackRoll(params: AttackRollParams): AttackResolutionRes
     ...(initialNaturalRoll !== undefined ? { initialNaturalRoll } : {}),
     ...(confirmNaturalRoll !== undefined ? { confirmNaturalRoll } : {}),
     ...(confirmTotalRoll !== undefined ? { confirmTotalRoll } : {}),
-    totalDamage: Math.max(1, baseMultipliedDamage + unmultipliedExtraDamage),
+    totalDamage: noHpDmg ? unmultipliedExtraDamage : Math.max(1, baseMultipliedDamage + unmultipliedExtraDamage),
     baseMultipliedDamage,
     unmultipliedExtraDamage,
     precisionNegated

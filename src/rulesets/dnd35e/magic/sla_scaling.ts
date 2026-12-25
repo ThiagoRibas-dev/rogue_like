@@ -8,7 +8,7 @@ import { computeCalendarDayFromState } from '../../../core/ecs/ecs_lifecycle.ts'
 import { DND35E_SLA_KEY } from '../constants/protocol_keys.constants.ts';
 import { parseParameterizedFeatId } from '../effect_bundle.ts';
 import { aggregateProgressionChassis } from '../progression.ts';
-import { collectRaceSlaUnlocks } from '../races.ts';
+import { collectRaceSlaUnlocks, mergeSlaUsesPerDay } from '../races.ts';
 import type { DnD35ActorSpellLikeAbilityEntry, DnD35EntityData } from '../types/dnd35e.types.ts';
 import type { DnD35MetaSlaDescriptor, DnD35SystemContent } from '../types/dnd35e_system.types.ts';
 import type { DnD35SpellDefinition } from '../types/system/spell_system.types.ts';
@@ -148,7 +148,7 @@ export function collectActorSpellLikeAbilities(
           grant.casterLevelFormula ?? (grant.casterLevel !== undefined ? 'fixed' : 'total_hd');
         slaMap.set(grant.spellId, {
           spellId: grant.spellId,
-          usesPerDay: Math.max(prev?.usesPerDay ?? 0, grant.usesPerDay),
+          usesPerDay: mergeSlaUsesPerDay(prev?.usesPerDay, grant.usesPerDay),
           casterLevelFormula: resolvedFormula,
           ...(grant.casterLevel !== undefined
             ? { fixedCasterLevel: grant.casterLevel }

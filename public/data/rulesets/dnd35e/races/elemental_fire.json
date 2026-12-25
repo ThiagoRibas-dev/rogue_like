@@ -262,9 +262,7 @@
     "bonusFeatAtFirstLevel": false,
     "extraSkillPointsFirstLevel": 0,
     "extraSkillPointsPerLevel": 0,
-    "energyResistances": {
-      "fire": 100
-    },
+    "energyResistances": {},
     "immunities": [
       "poison",
       "sleep",

@@ -8,7 +8,8 @@
     "subtypes": [
       "chaotic",
       "evil",
-      "extraplanar"
+      "extraplanar",
+      "tanar_ri"
     ],
     "size": "large",
     "baseLandSpeedFt": 30,
@@ -61,15 +62,8 @@
         "good"
       ]
     },
-    "energyResistances": {
-      "acid": 10,
-      "cold": 10,
-      "fire": 10
-    },
-    "immunities": [
-      "electricity",
-      "poison"
-    ],
+    "energyResistances": {},
+    "immunities": [],
     "vulnerabilities": [],
     "conditionalModifiers": [],
     "traitBundles": [],
@@ -77,14 +71,28 @@
       "10": [
         {
           "spellId": "mirror_image",
-          "usesPerDay": 3,
+          "usesPerDay": 0,
+          "casterLevel": 12,
+          "casterLevelFormula": "fixed",
+          "scalingAbility": "cha"
+        },
+        {
+          "spellId": "telekinesis",
+          "usesPerDay": 0,
+          "casterLevel": 12,
+          "casterLevelFormula": "fixed",
+          "scalingAbility": "cha"
+        },
+        {
+          "spellId": "heroism",
+          "usesPerDay": 0,
           "casterLevel": 12,
           "casterLevelFormula": "fixed",
           "scalingAbility": "cha"
         },
         {
           "spellId": "greater_teleport",
-          "usesPerDay": 3,
+          "usesPerDay": 0,
           "casterLevel": 12,
           "casterLevelFormula": "fixed",
           "scalingAbility": "cha"
@@ -154,6 +162,45 @@
     },
     "hasPounce": false,
     "singleActionsOnly": false,
-    "cr": 9
+    "cr": 9,
+    "specialAttacks": [
+      {
+        "id": "vrock_spores",
+        "name": "Spores",
+        "kind": "aura_pulse",
+        "category": "ex",
+        "actionCost": "free",
+        "shape": "burst",
+        "rangeFt": 5,
+        "damageDice": "1d8",
+        "damageType": "untyped",
+        "ongoingDamageDice": "1d2",
+        "ongoingDamageRounds": 10,
+        "ongoingDamageType": "untyped",
+        "cooldownRounds": 3
+      },
+      {
+        "id": "vrock_stunning_screech",
+        "name": "Stunning Screech",
+        "kind": "roar",
+        "category": "su",
+        "actionCost": "standard",
+        "shape": "burst",
+        "rangeFt": 30,
+        "saveType": "fort",
+        "dcBase": 10,
+        "dcScaling": "half_hd",
+        "dcAbility": "con",
+        "fixedSaveDc": 21,
+        "conditionId": "stunned",
+        "conditionDurationRounds": 1,
+        "effectTags": [
+          "sonic"
+        ],
+        "excludedTargetTagsAny": [
+          "subtype:tanar_ri"
+        ]
+      }
+    ]
   }
 }

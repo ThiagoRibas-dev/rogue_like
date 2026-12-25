@@ -18,7 +18,14 @@ import { resolveTypedModifiers } from '../modifiers/stacking_engine.ts';
 import { getDnD35EntityData } from '../srd_registry.ts';
 import type { CreatureSizeCategory } from '../types/stats.types.ts';
 import { resolveEffectiveEntityDataWithOverlays } from '../wild_shape.ts';
-import { FEET_PER_GRID_SQUARE, SIZE_METRICS, measureDnD35DistanceFt } from './grid_geometry.ts';
+import {
+  FEET_PER_GRID_SQUARE,
+  SIZE_METRICS,
+  computeRectFootprintSquares,
+  measureFootprintToFootprintDistanceFt
+} from './grid_geometry.ts';
+
+export { computeRectFootprintSquares, measureFootprintToFootprintDistanceFt };
 
 /** Width and height of an entity's occupied footprint measured in 5-ft grid squares. */
 export interface FootprintDimensions {
@@ -83,61 +90,6 @@ export function resolveEntityBaseFootprintDimensions(
   return facing === 'east' || facing === 'west'
     ? { width: longSpan, height: shortSpan }
     : { width: shortSpan, height: longSpan };
-}
-
-/**
- * Returns every occupied `(x, y)` grid square for a rectangular `width x height` footprint.
- *
- * @param anchorX Top-left X coordinate of the footprint.
- * @param anchorY Top-left Y coordinate of the footprint.
- * @param width Footprint width in squares.
- * @param height Footprint height in squares.
- * @returns Array of occupied grid coordinates.
- */
-export function computeRectFootprintSquares(
-  anchorX: number,
-  anchorY: number,
-  width: number,
-  height: number
-): ReadonlyArray<{ readonly x: number; readonly y: number }> {
-  const safeW = Math.max(1, width);
-  const safeH = Math.max(1, height);
-  const squares: Array<{ readonly x: number; readonly y: number }> = [];
-  for (let dy = 0; dy < safeH; dy++) {
-    for (let dx = 0; dx < safeW; dx++) {
-      squares.push({ x: anchorX + dx, y: anchorY + dy });
-    }
-  }
-  return squares;
-}
-
-/**
- * Computes minimum D&D 3.5e distance in feet between any square in footprint A and any square in footprint B.
- * Returns `0` when the two footprints overlap (including Tiny+ creatures sharing an opponent's square).
- */
-export function measureFootprintToFootprintDistanceFt(
-  ax: number,
-  ay: number,
-  aw: number,
-  ah: number,
-  bx: number,
-  by: number,
-  bw: number,
-  bh: number
-): number {
-  const squaresA = computeRectFootprintSquares(ax, ay, aw, ah);
-  const squaresB = computeRectFootprintSquares(bx, by, bw, bh);
-  let minFt = Infinity;
-  for (const sqA of squaresA) {
-    for (const sqB of squaresB) {
-      const distFt = measureDnD35DistanceFt(sqA.x, sqA.y, sqB.x, sqB.y);
-      if (distFt < minFt) {
-        minFt = distFt;
-      }
-      if (minFt === 0) return 0;
-    }
-  }
-  return Number.isFinite(minFt) ? minFt : Infinity;
 }
 
 /**

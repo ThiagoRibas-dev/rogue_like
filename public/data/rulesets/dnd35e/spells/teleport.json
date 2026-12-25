@@ -1,0 +1,33 @@
+{
+  "teleport": {
+    "id": "teleport",
+    "name": "Teleport",
+    "description": "Instantly transports you and willing companions up to 100 miles per caster level.",
+    "level": 5,
+    "levelByClass": { "wizard": 5, "sorcerer": 5 },
+    "levelByDomain": {},
+    "levelByAccessTag": {},
+    "school": "conjuration",
+    "subschool": "teleportation",
+    "descriptors": [],
+    "classification": "spell",
+    "castingTime": "standard",
+    "range": "touch",
+    "duration": "instantaneous",
+    "components": { "verbal": true, "somatic": false, "material": false, "focus": false, "divineFocus": false, "sacrifice": false, "corrupt": false, "casterCosts": [] },
+    "allowsSpellResistance": false,
+    "aoeShape": "single",
+    "aoeRadiusFt": 0,
+    "effectUnits": [
+      {
+        "unitId": "teleport_transit",
+        "targetRole": "caster",
+        "type": "planar_transit",
+        "transitKind": "short_range_teleport",
+        "maxRangeFt": 1000,
+        "endsCasterTurnAfterTransit": true
+      }
+    ],
+    "tags": ["arcane", "conjuration", "teleportation", "long_range"]
+  }
+}

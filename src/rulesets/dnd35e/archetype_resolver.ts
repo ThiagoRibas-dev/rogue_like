@@ -202,21 +202,36 @@ export function hydrateArchetypeData(
   const allStatModifiers = [...providerMods, ...racialMods.statModifiers, ...advancementMods, ...classAndDomainMods];
   const subtypesDict = systemContent?.['subtypes'] as Record<string, DnD35SubtypeDefinition> | undefined;
   const incomingDamageMultipliers = collectRaceIncomingDamageMultipliers(raceDef, subtypes, subtypesDict);
+  const creatureTypeImmunities: string[] = [...(creatureTypeDef?.immunities ?? [])];
+  for (const tb of creatureTypeDef?.traitBundles ?? []) {
+    creatureTypeImmunities.push(...(tb.immunities ?? []));
+  }
   const subtypeImmunities: string[] = [];
   const subtypeVulnerabilities: string[] = [];
+  const mergedEnergyResistance: Record<string, number> = { ...archetype.energyResistance };
+  const mergeRes = (map: Readonly<Record<string, number>> | undefined): void => {
+    if (!map) return;
+    for (const [k, v] of Object.entries(map)) {
+      mergedEnergyResistance[k] = Math.max(mergedEnergyResistance[k] ?? 0, v);
+    }
+  };
   if (subtypesDict) {
     for (const subId of subtypes) {
       const subDef = subtypesDict[subId];
       if (!subDef) continue;
       subtypeImmunities.push(...(subDef.immunities ?? []));
       subtypeVulnerabilities.push(...(subDef.vulnerabilities ?? []));
+      mergeRes(subDef.energyResistances);
       for (const tb of subDef.traitBundles ?? []) {
         subtypeImmunities.push(...(tb.immunities ?? []));
         subtypeVulnerabilities.push(...(tb.vulnerabilities ?? []));
+        mergeRes(tb.energyResistances);
       }
     }
   }
-  const mergedImmunities = Array.from(new Set([...(archetype.immunities ?? []), ...subtypeImmunities]));
+  const mergedImmunities = Array.from(
+    new Set([...(archetype.immunities ?? []), ...creatureTypeImmunities, ...subtypeImmunities])
+  );
   const mergedVulnerabilities = Array.from(new Set([...(archetype.vulnerabilities ?? []), ...subtypeVulnerabilities]));
   const autoLangs = raceDef ? resolveRaceAutomaticLanguages(raceDef, creatureTypeDef) : undefined;
 
@@ -235,7 +250,7 @@ export function hydrateArchetypeData(
     shieldBonus: archetype.shieldBonus,
     naturalArmorBonus: archetype.naturalArmorBonus,
     ...(normalizedDr !== undefined ? { damageReduction: normalizedDr } : {}),
-    energyResistance: archetype.energyResistance,
+    energyResistance: mergedEnergyResistance,
     immunities: mergedImmunities,
     vulnerabilities: mergedVulnerabilities,
     ...(incomingDamageMultipliers.length > 0 ? { incomingDamageMultipliers } : {}),

@@ -53,17 +53,72 @@
       ],
       "requireAllTags": true
     },
-    "energyResistances": {
-      "acid": 10,
-      "cold": 10
-    },
-    "immunities": [
-      "fire",
-      "poison"
-    ],
+    "energyResistances": {},
+    "immunities": [],
     "vulnerabilities": [],
     "conditionalModifiers": [],
-    "traitBundles": [],
+    "traitBundles": [
+      {
+        "bundleId": "pit_fiend_traits_bundle",
+        "name": "Fear Aura & Regeneration 5",
+        "category": "su",
+        "usageMode": "passive",
+        "modifiers": [],
+        "ruleOverrides": [],
+        "grantedTags": [],
+        "grantedFeats": [],
+        "virtualFeatGrants": [],
+        "classSkillsAdded": [],
+        "immunities": [],
+        "vulnerabilities": [],
+        "energyResistances": {},
+        "activatedAbilities": [],
+        "regeneration": {
+          "ratePerRound": 5,
+          "lethalBypassDamageTagsAny": [
+            "good"
+          ],
+          "requireAllBypassTags": false,
+          "category": "ex"
+        },
+        "proximityAuras": [
+          {
+            "auraId": "pit_fiend_fear_aura",
+            "name": "Fear Aura",
+            "radiusFt": 20,
+            "category": "su",
+            "recipientScope": "enemies",
+            "excludedTargetTagsAny": [
+              "subtype:baatezu"
+            ],
+            "saveGate": {
+              "saveType": "will",
+              "dcBase": 10,
+              "dcScaling": "half_hd",
+              "dcAbility": "cha",
+              "effectTags": [
+                "fear",
+                "mind_affecting"
+              ],
+              "immunityCheckKeys": [
+                "fear",
+                "mind_affecting"
+              ],
+              "immunityOnSaveHours": 24
+            },
+            "persistence": {
+              "mode": "detached_duration",
+              "durationRounds": 10
+            },
+            "payload": {
+              "statusEffectId": "aura:pit_fiend_fear",
+              "conditionId": "panicked",
+              "polarity": "debuff"
+            }
+          }
+        ]
+      }
+    ],
     "weaponFamiliarityIds": [],
     "automaticLanguages": [
       "common"
@@ -78,7 +133,28 @@
         "damageDice": "4d6",
         "damageType": "piercing",
         "critThreatMin": 20,
-        "critMultiplier": 2
+        "critMultiplier": 2,
+        "riders": [
+          {
+            "riderId": "pit_fiend_venom",
+            "type": "poison",
+            "poisonId": "pit_fiend_venom",
+            "delivery": "injury",
+            "saveType": "fort",
+            "dc": 27,
+            "initialEffectDescription": "1d6 Con (Pit Fiend Venom)",
+            "secondaryEffectDescription": "Death"
+          },
+          {
+            "riderId": "devil_chills",
+            "type": "disease",
+            "diseaseId": "devil_chills",
+            "delivery": "injury",
+            "saveType": "fort",
+            "dc": 27,
+            "initialEffectDescription": "1d4 Str (Devil Chills)"
+          }
+        ]
       },
       {
         "id": "claw",
@@ -111,7 +187,17 @@
         "damageDice": "2d8",
         "damageType": "bludgeoning",
         "critThreatMin": 20,
-        "critMultiplier": 2
+        "critMultiplier": 2,
+        "riders": [
+          {
+            "riderId": "pit_fiend_tail_constrict",
+            "type": "improved_grab",
+            "delivery": "injury",
+            "constrictDamageDice": "2d8",
+            "constrictDamageType": "bludgeoning",
+            "initialEffectDescription": "Improved Grab & Constrict (2d8)"
+          }
+        ]
       }
     ],
     "weaponDice": "2d6",
@@ -145,6 +231,94 @@
     },
     "hasPounce": false,
     "singleActionsOnly": false,
-    "cr": 20
+    "cr": 20,
+    "slaUnlocksByTier": {
+      "18": [
+        {
+          "spellId": "blasphemy",
+          "usesPerDay": 0,
+          "casterLevel": 18,
+          "casterLevelFormula": "fixed",
+          "scalingAbility": "cha"
+        },
+        {
+          "spellId": "create_undead",
+          "usesPerDay": 0,
+          "casterLevel": 18,
+          "casterLevelFormula": "fixed",
+          "scalingAbility": "cha"
+        },
+        {
+          "spellId": "fireball",
+          "usesPerDay": 0,
+          "casterLevel": 18,
+          "casterLevelFormula": "fixed",
+          "scalingAbility": "cha"
+        },
+        {
+          "spellId": "greater_dispel_magic",
+          "usesPerDay": 0,
+          "casterLevel": 18,
+          "casterLevelFormula": "fixed",
+          "scalingAbility": "cha"
+        },
+        {
+          "spellId": "greater_teleport",
+          "usesPerDay": 0,
+          "casterLevel": 18,
+          "casterLevelFormula": "fixed",
+          "scalingAbility": "cha"
+        },
+        {
+          "spellId": "invisibility",
+          "usesPerDay": 0,
+          "casterLevel": 18,
+          "casterLevelFormula": "fixed",
+          "scalingAbility": "cha"
+        },
+        {
+          "spellId": "mass_hold_monster",
+          "usesPerDay": 0,
+          "casterLevel": 18,
+          "casterLevelFormula": "fixed",
+          "scalingAbility": "cha"
+        },
+        {
+          "spellId": "persistent_image",
+          "usesPerDay": 0,
+          "casterLevel": 18,
+          "casterLevelFormula": "fixed",
+          "scalingAbility": "cha"
+        },
+        {
+          "spellId": "power_word_stun",
+          "usesPerDay": 0,
+          "casterLevel": 18,
+          "casterLevelFormula": "fixed",
+          "scalingAbility": "cha"
+        },
+        {
+          "spellId": "unholy_aura",
+          "usesPerDay": 0,
+          "casterLevel": 18,
+          "casterLevelFormula": "fixed",
+          "scalingAbility": "cha"
+        },
+        {
+          "spellId": "meteor_swarm",
+          "usesPerDay": 1,
+          "casterLevel": 18,
+          "casterLevelFormula": "fixed",
+          "scalingAbility": "cha"
+        },
+        {
+          "spellId": "wish",
+          "usesPerDay": 1,
+          "casterLevel": 18,
+          "casterLevelFormula": "fixed",
+          "scalingAbility": "cha"
+        }
+      ]
+    }
   }
 }

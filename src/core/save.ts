@@ -57,6 +57,7 @@ import { pruneHouseholdsOnSave } from '../systems/social/household.system.ts';
 import { collectSecretsAndHooksEntityIds, pruneSecretsAndHooksOnSave } from '../systems/social/secrets_hooks.system.ts';
 import { collectSocialGraphEntityIds, pruneSocialGraphOnSave } from '../systems/social/social_graph.system.ts';
 import { validateTacticalDoctrineComponent } from '../systems/stance.system.ts';
+import { getRuleset } from '../rulesets/registry.ts';
 import { IncompatibleSaveVersionError, InvalidPersistedComponentError } from '../utils/save_errors.ts';
 
 export { IncompatibleSaveVersionError, InvalidPersistedComponentError };
@@ -765,10 +766,14 @@ export function deserializeGameState(
   const sState = migrateSerializedGameState(rawState);
   const campaignId = campaignIdOverride ?? (sState.campaignId || 'default');
 
+  const builtInStanceGroups = campaign?.manifest?.rulesetId
+    ? getRuleset(campaign.manifest.rulesetId).builtInStanceGroups
+    : undefined;
+
   const validatePersistedComponentMap = (entityId: EntityId, comps: Readonly<Record<string, Component>>): void => {
     const doctrine = comps[ComponentType.TacticalDoctrine];
     if (doctrine !== undefined) {
-      const check = validateTacticalDoctrineComponent(doctrine, campaign);
+      const check = validateTacticalDoctrineComponent(doctrine, campaign, builtInStanceGroups);
       if (!check.valid) {
         throw new InvalidPersistedComponentError(
           ComponentType.TacticalDoctrine,

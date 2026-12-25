@@ -13,12 +13,15 @@ import { isHostile } from '../../../utils/faction.ts';
 import { executeDnD35eChargeAction, initiateDnD35eChargeTargeting } from '../combat/charge_resolver.ts';
 import { executeHarrierHarryCommand, HARRIER_COMMAND_RANGE_FT } from '../combat/harrier_orders.ts';
 import { executeDnD35eManeuverInitiation } from '../combat/maneuver_resolver.ts';
+import { executeDnD35eSpecialAttackWithSpells } from '../combat/special_attack_executor.ts';
 import { issueControlledSummonCommand } from '../companions/companion_spawning.ts';
-import { DND35E_MANEUVER_KEY } from '../constants/protocol_keys.constants.ts';
+import { DND35E_MANEUVER_KEY, DND35E_SPECIAL_ATTACK_KEY } from '../constants/protocol_keys.constants.ts';
+import { collectActorSpecialAttackUnits } from '../effect_bundle.ts';
 import { type DnD35ShapeshiftFormId, executeDruidShapeshift } from '../shapeshift.ts';
 import { resolveActorMeleeReachBand } from '../spatial/footprint_resolver.ts';
 import { FEET_PER_GRID_SQUARE } from '../spatial/grid_geometry.ts';
 import { toggleActorFastStealth, toggleActorStealth } from '../spatial/stealth_resolver.ts';
+import { getDnD35EntityData } from '../srd_registry.ts';
 import { getDnD35SystemContent } from '../types/dnd35e_system.types.ts';
 import type { DnD35eUseAbilityHandler } from './ability_handler.types.ts';
 
@@ -236,5 +239,104 @@ export const tacticalToggleHandler: DnD35eUseAbilityHandler<string> = {
       effectId.startsWith('shapeshift:') ? effectId.slice('shapeshift:'.length) : effectId.slice('shapeshift_'.length)
     ) as DnD35ShapeshiftFormId;
     return executeDruidShapeshift(state, actorId, formId);
+  }
+};
+
+/** Racial and bundle `DnD35SpecialAttackUnit` handler (`special_attack:<unitId>`). */
+export const specialAttackUseAbilityHandler: DnD35eUseAbilityHandler<string> = {
+  id: 'special_attack',
+  parse: (effectId) =>
+    effectId.startsWith(DND35E_SPECIAL_ATTACK_KEY.EffectPrefix)
+      ? effectId.slice(DND35E_SPECIAL_ATTACK_KEY.EffectPrefix.length)
+      : undefined,
+  targetingVerbs: [DND35E_SPECIAL_ATTACK_KEY.VerbSpecialAttack],
+  resolveCostAndPreflight(state, actorId, unitId) {
+    const sys = getDnD35SystemContent(state.campaign) ?? undefined;
+    const dndData = getDnD35EntityData(state as GameState, actorId);
+    const unit = collectActorSpecialAttackUnits(dndData, sys).find((u) => u.id === unitId);
+    if (!unit) {
+      return {
+        allowed: false,
+        actionCost: 'standard',
+        headText: 'Unavailable',
+        reason: `Special attack "${unitId}" is not available to this actor.`
+      };
+    }
+    const cost = unit.actionCost === 'none' ? 'free' : unit.actionCost;
+    return {
+      allowed: true,
+      actionCost: cost,
+      reason: `Cannot use ${unit.name}: requires a ${cost} action.`
+    };
+  },
+  execute(state, actorId, unitId) {
+    const sys = getDnD35SystemContent(state.campaign) ?? undefined;
+    const dndData = getDnD35EntityData(state, actorId);
+    const unit = collectActorSpecialAttackUnits(dndData, sys).find((u) => u.id === unitId);
+    if (!unit) {
+      return {
+        state: addMessage(state, `Unknown special attack "${unitId}".`, MessageLogCategory.System),
+        success: false
+      };
+    }
+    if (unit.shape === 'burst' || unit.shape === 'emanation') {
+      const res = executeDnD35eSpecialAttackWithSpells(state, actorId, unit);
+      return { state: res.state, success: true };
+    }
+    const pos = getComponent(state, actorId, ComponentType.Position);
+    if (!pos) return { state, success: false };
+    return {
+      state: addMessage(
+        {
+          ...state,
+          targetingMode: {
+            active: true,
+            x: pos.x,
+            y: pos.y,
+            maxRangeTiles: Math.max(1, Math.floor((unit.rangeFt || 30) / FEET_PER_GRID_SQUARE)),
+            context: {
+              verb: DND35E_SPECIAL_ATTACK_KEY.VerbSpecialAttack,
+              convertedSpellId: unit.id,
+              isOffensive: true
+            }
+          }
+        },
+        `Select a target within ${unit.rangeFt} ft for ${unit.name}.`,
+        MessageLogCategory.System
+      ),
+      success: true
+    };
+  },
+  resolveTargetedActionCost(state, actorId, context) {
+    const unitId = context.convertedSpellId;
+    if (!unitId) return { allowed: true, actionCost: 'standard' };
+    const sys = getDnD35SystemContent(state.campaign) ?? undefined;
+    const dndData = getDnD35EntityData(state as GameState, actorId);
+    const unit = collectActorSpecialAttackUnits(dndData, sys).find((u) => u.id === unitId);
+    const cost = unit?.actionCost === 'none' ? 'free' : (unit?.actionCost ?? 'standard');
+    return { allowed: unit !== undefined, actionCost: cost };
+  },
+  executeTargeted(state, actorId, targetPos, context) {
+    const unitId = context.convertedSpellId;
+    if (!unitId) return { state, success: false };
+    const sys = getDnD35SystemContent(state.campaign) ?? undefined;
+    const dndData = getDnD35EntityData(state as GameState, actorId);
+    const unit = collectActorSpecialAttackUnits(dndData, sys).find((u) => u.id === unitId);
+    if (!unit) return { state, success: false };
+    const targetId = pickLivingTargetAtPos(state, actorId, targetPos, 'hostile_first');
+    if (unit.shape === 'single' && targetId === undefined) {
+      return {
+        state: reportActorActionBlocked(state, actorId, {
+          headText: 'No Target',
+          logMessage: `Select a living target for ${unit.name}.`,
+          dedupeKey: `${actorId}:special_attack:no_target`
+        }),
+        success: false
+      };
+    }
+    const res = executeDnD35eSpecialAttackWithSpells(state, actorId, unit, {
+      ...(targetId !== undefined ? { targetEntityId: targetId } : {})
+    });
+    return { state: res.state, success: true };
   }
 };

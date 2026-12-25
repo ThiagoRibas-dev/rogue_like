@@ -1,0 +1,47 @@
+{
+  "persistent_image": {
+    "id": "persistent_image",
+    "name": "Persistent Image",
+    "description": "Creates a persistent visual, auditory, olfactory, and thermal illusion within a 20-ft radius area.",
+    "level": 5,
+    "levelByClass": { "wizard": 5, "sorcerer": 5, "bard": 5 },
+    "levelByDomain": {},
+    "levelByAccessTag": {},
+    "school": "illusion",
+    "subschool": "figment",
+    "descriptors": [],
+    "classification": "spell",
+    "castingTime": "standard",
+    "range": "long",
+    "duration": "1 min/level",
+    "components": { "verbal": true, "somatic": true, "material": true, "focus": false, "divineFocus": false, "sacrifice": false, "corrupt": false, "casterCosts": [] },
+    "allowsSpellResistance": false,
+    "savingThrow": { "saveType": "will", "effect": "negates" },
+    "aoeShape": "burst",
+    "aoeRadiusFt": 20,
+    "effectUnits": [
+      {
+        "type": "stat_bundle",
+        "unitId": "persistent_image_figment",
+        "targetRole": "caster",
+        "effectBundle": {
+          "bundleId": "persistent_image_bundle",
+          "name": "Persistent Image",
+          "category": "trait",
+          "usageMode": "passive",
+          "grantedTags": [],
+          "modifiers": [],
+          "ruleOverrides": [],
+          "immunities": [],
+          "vulnerabilities": [],
+          "energyResistances": {},
+          "activatedAbilities": [],
+          "classSkillsAdded": [],
+          "grantedFeats": [],
+          "virtualFeatGrants": []
+        }
+      }
+    ],
+    "tags": ["arcane", "illusion", "figment"]
+  }
+}

@@ -16,6 +16,7 @@ import {
   chargeUseAbilityHandler,
   harrierHarryHandler,
   martialManeuverHandler,
+  specialAttackUseAbilityHandler,
   tacticalToggleHandler
 } from './ability_handlers_combat.ts';
 import {
@@ -42,6 +43,7 @@ export const DND35E_USE_ABILITY_HANDLERS: ReadonlyArray<DnD35eUseAbilityHandler<
   reallocateEssentiaHandler as DnD35eUseAbilityHandler<unknown>,
   soulmeldTeleportHandler as DnD35eUseAbilityHandler<unknown>,
   martialManeuverHandler as DnD35eUseAbilityHandler<unknown>,
+  specialAttackUseAbilityHandler as DnD35eUseAbilityHandler<unknown>,
   harrierHarryHandler as DnD35eUseAbilityHandler<unknown>,
   tacticalToggleHandler as DnD35eUseAbilityHandler<unknown>,
   channelSpellUseHandler as DnD35eUseAbilityHandler<unknown>,

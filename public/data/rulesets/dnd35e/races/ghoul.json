@@ -77,7 +77,10 @@
             "saveType": "fort",
             "dc": 12,
             "initialEffectDescription": "Paralysis 1d4+1 rounds",
-            "durationDice": "1d4+1"
+            "durationDice": "1d4+1",
+            "excludedTargetTagsAny": [
+              "subtype:elf"
+            ]
           }
         ]
       },
@@ -99,7 +102,10 @@
             "saveType": "fort",
             "dc": 12,
             "initialEffectDescription": "Paralysis 1d4+1 rounds",
-            "durationDice": "1d4+1"
+            "durationDice": "1d4+1",
+            "excludedTargetTagsAny": [
+              "subtype:elf"
+            ]
           }
         ]
       }

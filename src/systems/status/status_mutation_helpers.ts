@@ -306,7 +306,7 @@ export function hasPerTurnStatusActivity(state: Readonly<GameState>, entityId: E
   const suspended = collectSuspendedStatusSets(statuses.activeEffects);
 
   return statuses.activeEffects.some((eff) => {
-    if (eff.sightAnchoredToEntityId !== undefined) return true;
+    if (eff.sightAnchoredToEntityId !== undefined || eff.auraAnchor !== undefined) return true;
     const def = resolveStatusDefForEffect(state, eff);
     if (isStatusEffectSuspended(eff, def, suspended)) return false;
 

@@ -67,33 +67,91 @@
     ],
     "vulnerabilities": [],
     "conditionalModifiers": [],
-    "traitBundles": [],
+    "traitBundles": [
+      {
+        "bundleId": "nightwalker_evil_gaze_bundle",
+        "name": "Evil Gaze",
+        "category": "su",
+        "usageMode": "passive",
+        "modifiers": [],
+        "ruleOverrides": [],
+        "grantedTags": [],
+        "grantedFeats": [],
+        "virtualFeatGrants": [],
+        "classSkillsAdded": [],
+        "immunities": [],
+        "vulnerabilities": [],
+        "energyResistances": {},
+        "activatedAbilities": [],
+        "proximityAuras": [
+          {
+            "auraId": "nightwalker_evil_gaze",
+            "name": "Evil Gaze",
+            "radiusFt": 30,
+            "category": "su",
+            "recipientScope": "enemies",
+            "requiresLineOfSight": true,
+            "isGazeAttack": true,
+            "saveGate": {
+              "saveType": "will",
+              "dcBase": 10,
+              "dcScaling": "half_hd",
+              "dcAbility": "cha",
+              "effectTags": [
+                "gaze",
+                "fear"
+              ],
+              "immunityCheckKeys": [
+                "fear"
+              ],
+              "immunityOnSaveHours": 0
+            },
+            "persistence": {
+              "mode": "detached_duration",
+              "durationDice": "1d8"
+            },
+            "payload": {
+              "statusEffectId": "gaze:nightwalker_evil_gaze",
+              "conditionId": "paralyzed",
+              "polarity": "debuff"
+            }
+          }
+        ]
+      }
+    ],
     "slaUnlocksByTier": {
       "21": [
         {
           "spellId": "contagion",
-          "usesPerDay": 3,
+          "usesPerDay": 0,
           "casterLevel": 21,
           "casterLevelFormula": "fixed",
           "scalingAbility": "cha"
         },
         {
           "spellId": "detect_magic",
-          "usesPerDay": 3,
+          "usesPerDay": 0,
           "casterLevel": 21,
           "casterLevelFormula": "fixed",
           "scalingAbility": "cha"
         },
         {
           "spellId": "haste",
-          "usesPerDay": 3,
+          "usesPerDay": 0,
           "casterLevel": 21,
           "casterLevelFormula": "fixed",
           "scalingAbility": "cha"
         },
         {
           "spellId": "see_invisibility",
-          "usesPerDay": 3,
+          "usesPerDay": 0,
+          "casterLevel": 21,
+          "casterLevelFormula": "fixed",
+          "scalingAbility": "cha"
+        },
+        {
+          "spellId": "unholy_blight",
+          "usesPerDay": 0,
           "casterLevel": 21,
           "casterLevelFormula": "fixed",
           "scalingAbility": "cha"

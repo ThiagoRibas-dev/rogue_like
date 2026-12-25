@@ -54,7 +54,59 @@
     "immunities": [],
     "vulnerabilities": [],
     "conditionalModifiers": [],
-    "traitBundles": [],
+    "traitBundles": [
+      {
+        "bundleId": "troglodyte_stench_bundle",
+        "name": "Stench (Ex)",
+        "category": "ex",
+        "usageMode": "passive",
+        "modifiers": [],
+        "ruleOverrides": [],
+        "grantedTags": [],
+        "grantedFeats": [],
+        "virtualFeatGrants": [],
+        "classSkillsAdded": [],
+        "immunities": [],
+        "vulnerabilities": [],
+        "energyResistances": {},
+        "activatedAbilities": [],
+        "proximityAuras": [
+          {
+            "auraId": "troglodyte_stench",
+            "name": "Stench",
+            "radiusFt": 30,
+            "category": "ex",
+            "recipientScope": "all",
+            "includeSelf": false,
+            "excludedTargetTagsAny": [
+              "race:troglodyte"
+            ],
+            "saveGate": {
+              "saveType": "fort",
+              "dcBase": 10,
+              "dcScaling": "half_hd",
+              "dcAbility": "con",
+              "effectTags": [
+                "poison"
+              ],
+              "immunityCheckKeys": [
+                "poison"
+              ],
+              "immunityOnSaveHours": 24
+            },
+            "persistence": {
+              "mode": "detached_duration",
+              "durationRounds": 10
+            },
+            "payload": {
+              "statusEffectId": "aura:troglodyte_stench",
+              "conditionId": "sickened",
+              "polarity": "debuff"
+            }
+          }
+        ]
+      }
+    ],
     "weaponFamiliarityIds": [],
     "automaticLanguages": [
       "draconic"
@@ -81,18 +133,7 @@
         "damageType": "piercing",
         "critThreatMin": 20,
         "critMultiplier": 2,
-        "riders": [
-          {
-            "riderId": "troglodyte_stench",
-            "type": "poison",
-            "delivery": "contact",
-            "saveType": "fort",
-            "dc": 13,
-            "initialEffectDescription": "Stench (sickened for 10 rounds)",
-            "appliedConditionId": "sickened",
-            "durationRounds": 10
-          }
-        ]
+        "riders": []
       }
     ],
     "defaultEquipment": [],

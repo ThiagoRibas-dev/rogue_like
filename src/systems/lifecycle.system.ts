@@ -28,6 +28,7 @@ import { syncAnchoredFieldsForEntity } from './field.system.ts';
 import { processNaturalHealingAndBleedTick } from './healing.system.ts';
 import { createInteractionChain } from './interaction_provenance.system.ts';
 import { processLedgerSystem } from './ledger.system.ts';
+import { syncActorAuraAnchoredStatuses } from './status/status_aura_anchor.ts';
 import { pruneExpiredRuntimeSpeciesCompatibilityRules } from './lifecycle/reproduction.system.ts';
 import { processActorLightEmittersTick } from './light_emitter.system.ts';
 import { addMessage, MessageLogCategory } from './message.system.ts';
@@ -265,6 +266,9 @@ export function runActorMovementStep(
 
   // Immediately synchronize any anchored mobile fields
   nextState = syncAnchoredFieldsForEntity(nextState, entityId, toPos.x, toPos.y);
+
+  // Immediately synchronize any aura-anchored status effects (instant exit drop / linger arming / re-entry cancel)
+  nextState = syncActorAuraAnchoredStatuses(nextState, entityId);
 
   // Physical floor traps
   nextState = processTraps(nextState, entityId);

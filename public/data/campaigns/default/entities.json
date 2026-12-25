@@ -114,6 +114,9 @@
     },
     "faction": "monster",
     "crCost": 25,
+    "rulesetData": {
+      "raceId": "troll"
+    },
     "roleTags": [
       "protein"
     ]
@@ -1226,5 +1229,63 @@
       "forageConsumptionPerDay": 5,
       "yields": []
     }
+  },
+  "troglodyte": {
+    "spriteId": "monster_goblin",
+    "id": "troglodyte",
+    "name": "Troglodyte",
+    "glyph": "r",
+    "fg": "#65a30d",
+    "bg": "transparent",
+    "isActor": true,
+    "speed": 95,
+    "fighter": {
+      "maxHp": 13,
+      "attack": 3,
+      "defense": 2,
+      "xpGiven": 60
+    },
+    "ai": {
+      "profileId": "melee_aggressive",
+      "aggroRadius": 6,
+      "wanders": true
+    },
+    "faction": "monster",
+    "crCost": 8,
+    "rulesetData": {
+      "raceId": "troglodyte"
+    },
+    "roleTags": [
+      "protein"
+    ]
+  },
+  "basilisk": {
+    "spriteId": "monster_warg_dire_wolf",
+    "id": "basilisk",
+    "name": "Basilisk",
+    "glyph": "R",
+    "fg": "#84cc16",
+    "bg": "transparent",
+    "isActor": true,
+    "speed": 75,
+    "fighter": {
+      "maxHp": 45,
+      "attack": 6,
+      "defense": 4,
+      "xpGiven": 240
+    },
+    "ai": {
+      "profileId": "melee_aggressive",
+      "aggroRadius": 6,
+      "wanders": false
+    },
+    "faction": "monster",
+    "crCost": 30,
+    "rulesetData": {
+      "raceId": "basilisk"
+    },
+    "roleTags": [
+      "protein"
+    ]
   }
 }

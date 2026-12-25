@@ -1,0 +1,39 @@
+{
+  "true_seeing": {
+    "id": "true_seeing",
+    "name": "True Seeing",
+    "description": "Confers the ability to see all things as they actually are within 120 ft, piercing illusions, darkness, blur, displacement, and invisibility.",
+    "level": 6,
+    "levelByClass": { "wizard": 6, "sorcerer": 6, "cleric": 5, "druid": 7 },
+    "levelByDomain": {},
+    "levelByAccessTag": {},
+    "school": "divination",
+    "descriptors": [],
+    "classification": "spell",
+    "castingTime": "standard",
+    "range": "touch",
+    "duration": "1 min/level",
+    "components": { "verbal": true, "somatic": true, "material": true, "focus": false, "divineFocus": false, "sacrifice": false, "corrupt": false, "casterCosts": [] },
+    "allowsSpellResistance": true,
+    "savingThrow": { "saveType": "will", "effect": "harmless" },
+    "aoeShape": "single",
+    "aoeRadiusFt": 0,
+    "effectBundle": {
+      "bundleId": "true_seeing_bundle",
+      "name": "True Seeing",
+      "category": "trait",
+      "usageMode": "passive",
+      "modifiers": [],
+      "ruleOverrides": [],
+      "grantedTags": ["senses:true_seeing", "senses:see_invisibility"],
+      "immunities": [],
+      "vulnerabilities": [],
+      "energyResistances": {},
+      "activatedAbilities": [],
+      "classSkillsAdded": [],
+      "grantedFeats": [],
+      "virtualFeatGrants": []
+    },
+    "tags": ["arcane", "divine", "divination", "detection", "senses"]
+  }
+}

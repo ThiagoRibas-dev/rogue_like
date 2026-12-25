@@ -73,9 +73,12 @@ export interface DnD35ResolvedStrikeProfile {
   readonly naturalWeaponId?: string | undefined;
   readonly damageMultiplier?: number | undefined;
   readonly isTouchAttack?: boolean | undefined;
+  readonly dealsNoHpDamage?: boolean | undefined;
   readonly isEnergyAttack?: boolean | undefined;
   readonly isProficient?: boolean | undefined;
   readonly isRanged?: boolean | undefined;
+  readonly rangeIncrementFt?: number | undefined;
+  readonly volleyPoolId?: string | undefined;
   readonly autoHit?: boolean | undefined;
 }
 
@@ -640,7 +643,12 @@ export function resolveActorAttackRoutine(params: {
         reachFt: (natLimb?.reachFt ?? params.defaultNaturalReachFt ?? 5) + strikeNaturalReachBonus,
         strikesAdjacent: true,
         isProficient: true,
-        ...(natLimb?.autoHit !== undefined ? { autoHit: natLimb.autoHit } : {})
+        ...(natLimb?.autoHit !== undefined ? { autoHit: natLimb.autoHit } : {}),
+        ...(natLimb?.isTouchAttack !== undefined ? { isTouchAttack: natLimb.isTouchAttack } : {}),
+        ...(natLimb?.dealsNoHpDamage !== undefined ? { dealsNoHpDamage: natLimb.dealsNoHpDamage } : {}),
+        ...(natLimb?.isRanged !== undefined ? { isRanged: natLimb.isRanged } : {}),
+        ...(natLimb?.rangeIncrementFt !== undefined ? { rangeIncrementFt: natLimb.rangeIncrementFt } : {}),
+        ...(natLimb?.volleyPoolId !== undefined ? { volleyPoolId: natLimb.volleyPoolId } : {})
       });
     }
   }

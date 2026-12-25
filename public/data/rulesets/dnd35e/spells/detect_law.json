@@ -1,0 +1,45 @@
+{
+  "detect_law": {
+    "id": "detect_law",
+    "name": "Detect Law",
+    "description": "Reveals the presence and strength of lawful auras within a 60-foot cone emanation.",
+    "level": 1,
+    "levelByClass": { "cleric": 1 },
+    "levelByDomain": {},
+    "levelByAccessTag": {},
+    "school": "divination",
+    "descriptors": [],
+    "classification": "spell",
+    "castingTime": "standard",
+    "range": "close",
+    "duration": "concentration, up to 10 min/level",
+    "components": { "verbal": true, "somatic": true, "material": false, "focus": false, "divineFocus": true, "sacrifice": false, "corrupt": false, "casterCosts": [] },
+    "allowsSpellResistance": false,
+    "aoeShape": "cone",
+    "aoeRadiusFt": 60,
+    "effectUnits": [
+      {
+        "type": "stat_bundle",
+        "unitId": "detect_law_aura",
+        "targetRole": "caster",
+        "effectBundle": {
+          "bundleId": "detect_law_buff",
+          "name": "Detect Law",
+          "category": "trait",
+          "usageMode": "passive",
+          "grantedTags": ["senses:detect_law", "detect_law"],
+          "modifiers": [],
+          "ruleOverrides": [],
+          "immunities": [],
+          "vulnerabilities": [],
+          "energyResistances": {},
+          "activatedAbilities": [],
+          "classSkillsAdded": [],
+          "grantedFeats": [],
+          "virtualFeatGrants": []
+        }
+      }
+    ],
+    "tags": ["divine", "divination", "detection", "law"]
+  }
+}

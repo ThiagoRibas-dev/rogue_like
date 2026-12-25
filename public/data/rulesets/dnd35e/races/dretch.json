@@ -8,7 +8,8 @@
     "subtypes": [
       "chaotic",
       "evil",
-      "extraplanar"
+      "extraplanar",
+      "tanar_ri"
     ],
     "size": "small",
     "baseLandSpeedFt": 20,
@@ -59,20 +60,27 @@
         "good"
       ]
     },
-    "energyResistances": {
-      "acid": 10,
-      "cold": 10,
-      "fire": 10
-    },
-    "immunities": [
-      "electricity",
-      "poison"
-    ],
+    "energyResistances": {},
+    "immunities": [],
     "vulnerabilities": [],
     "conditionalModifiers": [],
     "traitBundles": [],
     "slaUnlocksByTier": {
       "2": [
+        {
+          "spellId": "scare",
+          "usesPerDay": 0,
+          "casterLevel": 2,
+          "casterLevelFormula": "fixed",
+          "scalingAbility": "cha"
+        },
+        {
+          "spellId": "telekinesis",
+          "usesPerDay": 0,
+          "casterLevel": 2,
+          "casterLevelFormula": "fixed",
+          "scalingAbility": "cha"
+        },
         {
           "spellId": "stinking_cloud",
           "usesPerDay": 1,

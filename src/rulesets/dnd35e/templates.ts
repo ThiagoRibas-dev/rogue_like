@@ -3,6 +3,7 @@ import { buildPrerequisiteContextForActor } from './builder/builder_prereq_conte
 import { evaluateEffectBundle } from './effect_bundle.ts';
 import { resolveDragonTierSnapshot } from './families/dragon_tier_effects.ts';
 import { evaluatePrerequisiteAST } from './prerequisites.ts';
+import { mergeSlaUsesPerDay } from './races.ts';
 import { buildCreatureTypeAndSubtypeModifiers } from './semantic_tags.ts';
 import { DND35E_BREATH_KEY, DND35E_PSIONICS_KEY, DND35E_TRAIT_TAG } from './constants/protocol_keys.constants.ts';
 import type {
@@ -292,7 +293,7 @@ function computeTemplateSrPrAndAbilitiesAtHd(
       const prev = plaMap.get(grant.powerId);
       plaMap.set(grant.powerId, {
         powerId: grant.powerId,
-        usesPerDay: Math.max(prev?.usesPerDay ?? 0, grant.usesPerDay),
+        usesPerDay: mergeSlaUsesPerDay(prev?.usesPerDay, grant.usesPerDay),
         manifesterLevelSource: grant.manifesterLevelSource,
         scalingAbility: grant.scalingAbility,
         sourceId: template.templateId
@@ -309,7 +310,7 @@ function computeTemplateSrPrAndAbilitiesAtHd(
         grant.casterLevelFormula ?? (grant.casterLevel !== undefined ? 'fixed' : 'total_hd');
       slaMap.set(grant.spellId, {
         spellId: grant.spellId,
-        usesPerDay: Math.max(prev?.usesPerDay ?? 0, grant.usesPerDay),
+        usesPerDay: mergeSlaUsesPerDay(prev?.usesPerDay, grant.usesPerDay),
         casterLevelFormula: resolvedFormula,
         ...(grant.casterLevel !== undefined ? { fixedCasterLevel: grant.casterLevel } : {}),
         scalingAbility: grant.scalingAbility,

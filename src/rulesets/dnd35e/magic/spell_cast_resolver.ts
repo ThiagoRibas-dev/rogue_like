@@ -119,6 +119,8 @@ import {
   getDnD35SystemContent
 } from '../types/dnd35e_system.types.ts';
 
+import { isEntityInAntimagicZone } from './antimagic_zone.ts';
+
 export { computeSpellRangeTiles, summarizeMetamagic, type DnD35SpellCastContext } from './spell_cast_helpers.ts';
 
 /** Canonical spell descriptor -> actor immunity token(s) checked generically before SR/save. */
@@ -182,6 +184,16 @@ export function executeDnD35eSpellCast(
         'You cannot cast spells while hanging alongside your mount for Cover (Ride DC 15). Emerge from cover or use Epic Attack from Cover (Ride DC 60).',
         MessageLogCategory.System
       ),
+      success: false
+    };
+  }
+  if (isEntityInAntimagicZone(state, casterId)) {
+    return {
+      state: reportActorActionBlocked(state, casterId, {
+        headText: 'Antimagic',
+        logMessage: 'Spellcasting is suppressed inside an antimagic field or cone.',
+        dedupeKey: `${casterId}:spell:antimagic`
+      }),
       success: false
     };
   }
@@ -776,6 +788,7 @@ export function executeDnD35eSpellCast(
     metamagicFeatIds: subPlan.effectiveMetamagicFeatIds,
     sanctumLevelDelta,
     ...(isSla ? { isSla: true } : {}),
+    ...(castContext.fixedSaveDcOverride !== undefined ? { fixedSaveDcOverride: castContext.fixedSaveDcOverride } : {}),
     ...(castContext.metaDamageMultiplier !== undefined
       ? { metaDamageMultiplier: castContext.metaDamageMultiplier }
       : {}),
@@ -850,6 +863,7 @@ function resolveSpellDeliveryAfterCounterspell(params: {
   readonly sanctumLevelDelta?: number | undefined;
   readonly isDelayedEcho?: boolean | undefined;
   readonly isSla?: boolean | undefined;
+  readonly fixedSaveDcOverride?: number | undefined;
   readonly metaDamageMultiplier?: number | undefined;
   readonly metaAlignmentDamageProfile?: DnD35MetamagicDescriptor['alignmentDamageProfile'] | undefined;
   readonly targetItemEntityId?: EntityId | undefined;
@@ -889,7 +903,7 @@ function resolveSpellDeliveryAfterCounterspell(params: {
       resolveTypedModifiers(dcModsForImbue, { selfTags: casterDag.selfTags, effectTags: imbueTags }) +
       resolveActorSaveDcBonusFromModifiers(casterDag.dndData, sysContent, casterDag.selfTags, undefined, imbueTags) +
       (params.sanctumLevelDelta ?? 0);
-    const saveDc = 10 + spell.level + govAbMod + imbueDcBonus;
+    const saveDc = params.fixedSaveDcOverride ?? 10 + spell.level + govAbMod + imbueDcBonus;
     const weaponId = params.targetItemEntityId ?? findPrimaryMeleeWeaponEntityId(runningState, casterId);
     const latestCasterDnd = getDnD35EntityData(runningState, casterId);
     runningState = setDnD35EntityData(runningState, casterId, {
@@ -1287,7 +1301,9 @@ function resolveSpellDeliveryAfterCounterspell(params: {
         targetEffectTags
       );
       const effectiveSaveDC =
-        10 + spell.level + govAbMod + targetDcBonus + nonlethalFeatDcBonus + (params.sanctumLevelDelta ?? 0);
+        params.fixedSaveDcOverride !== undefined
+          ? params.fixedSaveDcOverride + targetDcBonus + nonlethalFeatDcBonus
+          : 10 + spell.level + govAbMod + targetDcBonus + nonlethalFeatDcBonus + (params.sanctumLevelDelta ?? 0);
 
       const rollSaveWithOptionalReroll = (
         saveType: 'fort' | 'ref' | 'will',

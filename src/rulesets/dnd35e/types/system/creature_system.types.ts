@@ -26,6 +26,7 @@ import {
   DnD35InvariantProfileSchema,
   DnD35RacialConditionalModifierSchema,
   DnD35RuleOverrideEntrySchema,
+  DnD35SpecialAttackUnitSchema,
   PrerequisiteNodeSchema
 } from './effect_system.types.ts';
 import { DnD35PlaUnlockEntrySchema } from './psionics_system.types.ts';
@@ -89,7 +90,8 @@ export type DnD35TemplateHdMatrixEntry = z.infer<typeof DnD35TemplateHdMatrixEnt
 /** Zod schema for a Spell-Like Ability (SLA) unlock entry on a race, RHD tier, or template. */
 export const DnD35SlaUnlockEntrySchema = z.object({
   spellId: z.string(),
-  usesPerDay: z.number().int().positive(),
+  /** Number of uses per day; `0` denotes At-Will (unlimited daily uses). */
+  usesPerDay: z.number().int().nonnegative(),
   casterLevel: z.number().int().positive().optional(),
   casterLevelFormula: z.enum(['fixed', 'total_hd', 'class_level', 'racial_hd']).optional(),
   scalingAbility: z.enum(['str', 'dex', 'con', 'int', 'wis', 'cha']).default('cha')
@@ -405,6 +407,7 @@ export const DnD35RaceDefinitionSchema = z.object({
   companionTags: z.array(z.string()).default([]),
   masterEffectBundle: DnD35EffectBundleSchema.optional(),
   breathWeapons: z.array(DnD35BreathWeaponModeSchema).default([]),
+  specialAttacks: z.array(DnD35SpecialAttackUnitSchema).default([]),
   breathWeapon: z
     .object({
       shape: z.enum(['cone', 'line']),
@@ -476,6 +479,7 @@ export const DnD35SubtypeDefinitionSchema = z.object({
   description: z.string(),
   immunities: z.array(z.string()).default([]),
   vulnerabilities: z.array(z.string()).default([]),
+  energyResistances: z.record(z.string(), z.number().int().nonnegative()).default({}),
   incomingDamageMultipliers: z.array(DnD35IncomingDamageMultiplierSchema).default([]),
   grantedTags: z.array(z.string()).default([]),
   modifiers: z.array(DnD35DeclarativeModifierSchema).default([]),

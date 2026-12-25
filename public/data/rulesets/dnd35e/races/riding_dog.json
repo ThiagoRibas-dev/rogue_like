@@ -72,6 +72,19 @@
       "listen": 4,
       "spot": 4,
       "swim": 3
-    }
+    },
+    "conditionalModifiers": [
+      {
+        "id": "riding_dog_scent_tracking",
+        "target": "skill:survival",
+        "value": 4,
+        "type": "racial",
+        "condition": {
+          "effectTagsAny": [
+            "tracking:scent"
+          ]
+        }
+      }
+    ]
   }
 }

@@ -4,10 +4,12 @@ import type {
   DnD35EffectBundle,
   DnD35FeatDefinition,
   DnD35FeatGrantDescriptor,
-  DnD35RuleOverrideEntry
+  DnD35RuleOverrideEntry,
+  DnD35SpecialAttackUnit,
+  DnD35SystemContent
 } from './types/dnd35e_system.types.ts';
 import { appendSourcePath } from './modifiers.ts';
-import type { StatModifier, StatModifierCondition } from './types/dnd35e.types.ts';
+import type { DnD35EntityData, StatModifier, StatModifierCondition } from './types/dnd35e.types.ts';
 
 function mergeTags(a?: ReadonlyArray<string>, b?: ReadonlyArray<string>): string[] | undefined {
   if (!a && !b) return undefined;
@@ -254,6 +256,7 @@ export function resolveFeatEffectBundle(featDef: DnD35FeatDefinition, targetId?:
         energyAbsorption: {},
         activatedAbilities: featDef.activatedAbilities ?? [],
         specialAttacks: featDef.specialAttacks ?? [],
+        proximityAuras: [],
         weaponStrikeRiders: featDef.weaponStrikeRiders ?? [],
         grantedLanguages: [],
         poolActionCostOverrides: [],
@@ -379,4 +382,109 @@ export function resolveFeatEffectBundle(featDef: DnD35FeatDefinition, targetId?:
     modifiers: transformedModifiers,
     grantedTags: nextGrantedTags
   };
+}
+
+/** Single active `DnD35EffectBundle` collected from an actor with its canonical slash-delimited provenance prefix. */
+export interface CollectedActorEffectBundle {
+  readonly bundle: DnD35EffectBundle;
+  readonly sourcePathPrefix: string;
+}
+
+/**
+ * Single-Point-of-Control collector for all unsuppressed `DnD35EffectBundle` entries active on an actor
+ * across race trait bundles, unlocked RHD progression tiers, subtypes, templates, and feats.
+ *
+ * @param dndData Actor's `DnD35EntityData`.
+ * @param sysContent Loaded D&D 3.5e system content.
+ * @returns Ordered, unsuppressed list of active effect bundles with provenance prefixes.
+ */
+export function collectActorEffectBundles(
+  dndData: DnD35EntityData,
+  sysContent: Readonly<DnD35SystemContent> | undefined
+): ReadonlyArray<CollectedActorEffectBundle> {
+  if (!sysContent) return [];
+  const suppressed = dndData.suppressedBundleIds ?? [];
+  const out: CollectedActorEffectBundle[] = [];
+  const push = (bundle: DnD35EffectBundle | undefined, sourcePathPrefix: string): void => {
+    if (!bundle || suppressed.includes(bundle.bundleId)) return;
+    out.push({ bundle, sourcePathPrefix });
+  };
+
+  if (dndData.raceId) {
+    const raceDef = sysContent.races[dndData.raceId];
+    if (raceDef) {
+      for (const tb of raceDef.traitBundles ?? []) {
+        push(tb, `race:${raceDef.id}/${tb.bundleId}`);
+      }
+      const tiers = raceDef.rhdProgression?.tiers ?? [];
+      const curTier = dndData.ageCategoryId ? tiers.find((t) => t.tierId === dndData.ageCategoryId) : undefined;
+      if (curTier) {
+        for (const t of tiers) {
+          if (t.tierIndex > curTier.tierIndex) continue;
+          for (const ub of t.unlockedBundles ?? []) {
+            push(ub, `race:${raceDef.id}/${ub.bundleId}`);
+          }
+        }
+      }
+    }
+  }
+
+  for (const subId of dndData.subtypes ?? []) {
+    if (suppressed.includes(subId)) continue;
+    for (const tb of sysContent.subtypes?.[subId]?.traitBundles ?? []) {
+      push(tb, `subtype:${subId}/${tb.bundleId}`);
+    }
+  }
+
+  for (const tplId of dndData.appliedTemplateIds ?? []) {
+    if (suppressed.includes(tplId)) continue;
+    for (const sq of sysContent.templates?.[tplId]?.specialQualityBundles ?? []) {
+      push(sq, `template:${tplId}/${sq.bundleId}`);
+    }
+  }
+
+  for (const rawFeatId of dndData.feats ?? []) {
+    const baseId = rawFeatId.split(':')[0] ?? rawFeatId;
+    const fDef = sysContent.feats[rawFeatId] ?? sysContent.feats[baseId];
+    if (fDef?.effectBundle) {
+      push(fDef.effectBundle, `feat:${fDef.id}`);
+    }
+  }
+
+  return out;
+}
+
+/**
+ * Collects all deduplicated `DnD35SpecialAttackUnit` entries available to an actor across
+ * `race.specialAttacks` and every unsuppressed active `DnD35EffectBundle`.
+ *
+ * @param dndData Actor's `DnD35EntityData`.
+ * @param sysContent Loaded D&D 3.5e system content.
+ * @returns Deduplicated array of active special attack units.
+ */
+export function collectActorSpecialAttackUnits(
+  dndData: DnD35EntityData,
+  sysContent: Readonly<DnD35SystemContent> | undefined
+): ReadonlyArray<DnD35SpecialAttackUnit> {
+  if (!sysContent) return [];
+  const out: DnD35SpecialAttackUnit[] = [];
+  const seen = new Set<string>();
+  const push = (unit: DnD35SpecialAttackUnit): void => {
+    if (seen.has(unit.id)) return;
+    seen.add(unit.id);
+    out.push(unit);
+  };
+
+  if (dndData.raceId) {
+    const raceDef = sysContent.races[dndData.raceId];
+    for (const sa of raceDef?.specialAttacks ?? []) {
+      push(sa);
+    }
+  }
+  for (const { bundle } of collectActorEffectBundles(dndData, sysContent)) {
+    for (const sa of bundle.specialAttacks ?? []) {
+      push(sa);
+    }
+  }
+  return out;
 }

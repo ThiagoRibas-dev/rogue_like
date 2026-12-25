@@ -290,3 +290,68 @@ export function computeThreatenedSquares(
   }
   return threatened;
 }
+
+/**
+ * Returns every occupied `(x, y)` grid square for a rectangular `width x height` footprint.
+ *
+ * @param anchorX Top-left X coordinate of the footprint.
+ * @param anchorY Top-left Y coordinate of the footprint.
+ * @param width Footprint width in squares.
+ * @param height Footprint height in squares.
+ * @returns Array of occupied grid coordinates.
+ */
+export function computeRectFootprintSquares(
+  anchorX: number,
+  anchorY: number,
+  width: number,
+  height: number
+): ReadonlyArray<{ readonly x: number; readonly y: number }> {
+  const safeW = Math.max(1, width);
+  const safeH = Math.max(1, height);
+  const squares: Array<{ readonly x: number; readonly y: number }> = [];
+  for (let dy = 0; dy < safeH; dy++) {
+    for (let dx = 0; dx < safeW; dx++) {
+      squares.push({ x: anchorX + dx, y: anchorY + dy });
+    }
+  }
+  return squares;
+}
+
+/**
+ * Computes minimum D&D 3.5e distance in feet between any square in footprint A and any square in footprint B.
+ * Returns `0` when the two footprints overlap (including Tiny+ creatures sharing an opponent's square).
+ *
+ * @param ax Footprint A top-left X coordinate.
+ * @param ay Footprint A top-left Y coordinate.
+ * @param aw Footprint A width in tiles.
+ * @param ah Footprint A height in tiles.
+ * @param bx Footprint B top-left X coordinate.
+ * @param by Footprint B top-left Y coordinate.
+ * @param bw Footprint B width in tiles.
+ * @param bh Footprint B height in tiles.
+ * @returns Minimum distance in feet (`0` when overlapping).
+ */
+export function measureFootprintToFootprintDistanceFt(
+  ax: number,
+  ay: number,
+  aw: number,
+  ah: number,
+  bx: number,
+  by: number,
+  bw: number,
+  bh: number
+): number {
+  const squaresA = computeRectFootprintSquares(ax, ay, aw, ah);
+  const squaresB = computeRectFootprintSquares(bx, by, bw, bh);
+  let minFt = Infinity;
+  for (const sqA of squaresA) {
+    for (const sqB of squaresB) {
+      const distFt = measureDnD35DistanceFt(sqA.x, sqA.y, sqB.x, sqB.y);
+      if (distFt < minFt) {
+        minFt = distFt;
+      }
+      if (minFt === 0) return 0;
+    }
+  }
+  return Number.isFinite(minFt) ? minFt : Infinity;
+}

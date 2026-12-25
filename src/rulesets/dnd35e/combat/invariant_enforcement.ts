@@ -16,7 +16,6 @@ import {
 import { DEITY_OFFERING_ABHORRED_FAVOR_PENALTY } from '../../../constants/social.constants.ts';
 import { addMessage, MessageLogCategory } from '../../../systems/message.system.ts';
 import { classifyDeityFavorTier } from '../../../systems/religion.system.ts';
-import { applyStatusEffect } from '../../../systems/status-effect.system.ts';
 import {
   ComponentType,
   type ControllerLinkComponent,
@@ -26,28 +25,24 @@ import {
   type InvariantTrackEntry,
   type InventoryComponent,
   type ItemComponent,
-  type PositionComponent,
   type ReligionComponent,
   type StatusEffectsComponent,
   type TagsComponent
 } from '../../../types/components.types.ts';
 import type { EntityId, GameState } from '../../../types/game-state.types.ts';
-import { isHostile } from '../../../utils/faction.ts';
 import { computeAbilityModifier, computeEffectiveAbilityScore } from '../abilities.ts';
 import { exposeActorToAffliction } from '../afflictions/affliction_exposure.ts';
 import { evaluateDnD35eEntityDAG } from '../cartridge/dnd35e_dag_adapter.ts';
 import { syncActorCompanionsAndFamiliars } from '../companions.ts';
-import { DND35E_IMMUNITY_KEY, DND35E_TRAIT_TAG } from '../constants/protocol_keys.constants.ts';
 import { parseParameterizedFeatId } from '../effect_bundle.ts';
 import { collectActiveClassFeaturesAndPools } from '../progression/ledger_features_spells.ts';
 import { syncActorResourcePoolsComponent } from '../progression/ledger_resource_pools.ts';
-import { hasActorImmunity, projectDnD35ActorSemanticTags } from '../semantic_tags.ts';
-import { measureFootprintToFootprintDistanceFt } from '../spatial/footprint_resolver.ts';
+import { projectDnD35ActorSemanticTags } from '../semantic_tags.ts';
 import { getDnD35EntityData, setDnD35EntityData } from '../srd_registry.ts';
 import type { DnD35EntityData, SaveType } from '../types/dnd35e.types.ts';
 import { getDnD35SystemContent, type DnD35SystemContent } from '../types/dnd35e_system.types.ts';
 import { aggregateProgressionChassis } from '../progression.ts';
-import { applyConditionWithEscalation } from './condition_registry.ts';
+import { evaluateProximityAuras } from './proximity_aura_resolver.ts';
 import { resolveActorSavingThrow } from './saving_throw_resolver.ts';
 import {
   type CollectedInvariantProfile,
@@ -87,12 +82,6 @@ export {
 /** Duration of 24 hours expressed in 6-second combat rounds (`14400`). */
 export const AURA_IMMUNITY_DURATION_TURNS = 14400;
 
-/** Default Aura of Calm radius in feet when a passiveAura lacks an explicit status save (`20` ft). */
-const DEFAULT_PEACE_CALM_AURA_RADIUS_FT = 20;
-
-/** Base Will DC offset for Save effects (`10`). */
-const BASE_SAVE_DC = 10;
-
 /** Magical / masterwork item categories forbidden under voluntary poverty vows. */
 const MAGIC_ONLY_ITEM_CATEGORIES: ReadonlySet<string> = new Set([
   'potion',
@@ -112,16 +101,6 @@ const HUMANOID_CREATURE_TYPES: ReadonlySet<string> = new Set(['humanoid', 'monst
 
 /** Helpless conditions covered by `no_lethal_harm_on_humanoids_or_helpless`. */
 const HELPLESS_CONDITIONS: ReadonlySet<string> = new Set(['helpless', 'paralyzed', 'unconscious']);
-
-/** Canonical effect tags for Vow of Peace *Aura of Calm* (receives Vow of Nonviolence `+4` DC). */
-const AURA_OF_CALM_EFFECT_TAGS: ReadonlyArray<string> = [
-  'aura:calm',
-  'mind_affecting',
-  'compulsion',
-  'damage_mode:nonlethal',
-  'nonlethal',
-  'save_or_disable'
-];
 
 function resolveTargetSaveModifier(
   state: GameState,
@@ -945,35 +924,14 @@ export function atoneActorInvariantTrack(
 }
 
 /**
- * Evaluates proximity-based *Aura of Menace* (Sanctified Creature) and *Aura of Calm* (Vow of Peace)
- * around `subjectId` whenever turns start or actors step within `20 ft`.
+ * Backwards-compatible alias delegating to canonical `evaluateProximityAuras` (`proximity_aura_resolver.ts`).
  */
 export function evaluatePeaceAndMenaceAuras(
   state: GameState,
   subjectId: EntityId,
   options?: { readonly forcedSaveRoll?: number | undefined }
 ): GameState {
-  const sysContent = getDnD35SystemContent(state.campaign);
-  if (!sysContent) return state;
-
-  const subjectFighter = getComponent(state, subjectId, ComponentType.Fighter) as FighterComponent | undefined;
-  const subjectPos = getComponent(state, subjectId, ComponentType.Position) as PositionComponent | undefined;
-  if (!subjectFighter || subjectFighter.hp <= 0 || !subjectPos) return state;
-
-  let nextState = state;
-
-  // Evaluate both: subject entering another source's aura, AND subject projecting an aura onto neighbors.
-  for (const sourceId of nextState.entities) {
-    if (sourceId === subjectId) continue;
-    const sourceFighter = getComponent(nextState, sourceId, ComponentType.Fighter) as FighterComponent | undefined;
-    const sourcePos = getComponent(nextState, sourceId, ComponentType.Position) as PositionComponent | undefined;
-    if (!sourceFighter || sourceFighter.hp <= 0 || !sourcePos) continue;
-
-    nextState = evaluateSourceAuraPairAgainstTarget(nextState, sourceId, subjectId, sysContent, options);
-    nextState = evaluateSourceAuraPairAgainstTarget(nextState, subjectId, sourceId, sysContent, options);
-  }
-
-  return nextState;
+  return evaluateProximityAuras(state, subjectId, options);
 }
 
 /** Turns per in-game hour at 6 seconds per round (`600`). */
@@ -1134,199 +1092,6 @@ export function resolveMeleeHitExaltedAndAuraTriggers(params: {
     nextState = evaluateActorCombatActionInvariants(nextState, params.attackerId, params.defenderId, {
       isLethal: params.isLethalDamage
     });
-  }
-
-  return nextState;
-}
-
-function evaluateSourceAuraPairAgainstTarget(
-  state: GameState,
-  sourceId: EntityId,
-  targetId: EntityId,
-  sysContent: Readonly<DnD35SystemContent>,
-  options?: { readonly forcedSaveRoll?: number | undefined }
-): GameState {
-  if (!isHostile(state, sourceId, targetId)) return state;
-  const sourcePos = getComponent(state, sourceId, ComponentType.Position) as PositionComponent | undefined;
-  const targetPos = getComponent(state, targetId, ComponentType.Position) as PositionComponent | undefined;
-  if (!sourcePos || !targetPos) return state;
-  const distFt = measureFootprintToFootprintDistanceFt(
-    sourcePos.x,
-    sourcePos.y,
-    sourcePos.footprintWidth ?? 1,
-    sourcePos.footprintHeight ?? 1,
-    targetPos.x,
-    targetPos.y,
-    targetPos.footprintWidth ?? 1,
-    targetPos.footprintHeight ?? 1
-  );
-  const sourceDnd = getDnD35EntityData(state, sourceId);
-  const targetDnd = getDnD35EntityData(state, targetId);
-  const suppressed = sourceDnd.suppressedBundleIds ?? [];
-
-  let nextState = state;
-  const sourceSelfTags = projectDnD35ActorSemanticTags(
-    sourceDnd,
-    [],
-    undefined,
-    sysContent.classes,
-    sysContent.skills,
-    sysContent.domains,
-    sysContent.feats
-  );
-
-  // 1. Declarative Aura of Menace from templates (e.g. Sanctified Creature)
-  for (const tplId of sourceDnd.appliedTemplateIds ?? []) {
-    if (suppressed.includes(tplId)) continue;
-    const menace = sysContent.templates?.[tplId]?.auraOfMenace;
-    if (!menace || distFt > menace.radiusFt) continue;
-
-    const immunityKey = `${menace.auraId}:${sourceId}`;
-    const immuneUntil = targetDnd.auraImmunityUntilTurnBySource?.[immunityKey] ?? -1;
-    if (immuneUntil > nextState.globalTurn) continue;
-
-    const targetStatuses = getComponent(nextState, targetId, ComponentType.StatusEffects) as
-      StatusEffectsComponent | undefined;
-    if (
-      targetStatuses?.activeEffects.some(
-        (e) => e.effectId === menace.auraId && e.sourceEntityId === sourceId && e.duration > 0
-      )
-    ) {
-      continue;
-    }
-
-    const totalHd = getActorTotalHitDice(sourceDnd);
-    const chaMod = computeAbilityModifier(computeEffectiveAbilityScore(sourceDnd.abilityScores.cha));
-    const dc = BASE_SAVE_DC + Math.floor(totalHd / 2) + chaMod;
-    const saveMod = resolveTargetSaveModifier(nextState, targetId, menace.saveType, targetDnd);
-
-    const saveRes = resolveActorSavingThrow({
-      state: nextState,
-      entityId: targetId,
-      saveType: menace.saveType,
-      saveModifier: saveMod,
-      dc,
-      saveEffect: 'negates',
-      effectId: menace.auraId,
-      effectTags: ['aura', 'su', 'mind_affecting'],
-      sourceEntityId: sourceId,
-      ...(options?.forcedSaveRoll !== undefined ? { forcedNaturalRoll: options.forcedSaveRoll } : {})
-    });
-    nextState = saveRes.state;
-    const targetName = resolveEntityDisplayName(nextState, targetId, `Creature #${targetId}`);
-    const sourceName = resolveEntityDisplayName(nextState, sourceId, `Creature #${sourceId}`);
-    const immunityTurns = menace.immunityCooldownHours * TURNS_PER_HOUR;
-    const durationTurns = menace.durationHours * TURNS_PER_HOUR;
-
-    if (saveRes.success) {
-      const latestTgt = getDnD35EntityData(nextState, targetId);
-      nextState = setDnD35EntityData(nextState, targetId, {
-        ...latestTgt,
-        auraImmunityUntilTurnBySource: {
-          ...(latestTgt.auraImmunityUntilTurnBySource ?? {}),
-          [immunityKey]: nextState.globalTurn + immunityTurns
-        }
-      });
-      nextState = addMessage(
-        nextState,
-        `${targetName} resists ${sourceName}'s ${menace.name} (DC ${dc})!`,
-        MessageLogCategory.CombatMiss
-      );
-    } else {
-      nextState = applyStatusEffect(nextState, targetId, menace.auraId, durationTurns, sourceId, undefined, {
-        displayName: menace.name,
-        sourcePath: `template:${tplId}/${menace.auraId}`,
-        polarity: 'debuff',
-        ...(menace.breakOnTargetHit ? { breakOnHitSourceEntityId: sourceId } : {})
-      });
-      nextState = addMessage(
-        nextState,
-        `${targetName} falters under ${sourceName}'s ${menace.name} (-2 attack, AC, saves)!`,
-        MessageLogCategory.CombatHit
-      );
-    }
-  }
-
-  // 2. Declarative Aura of Calm from active Feats (`aura:peace_calm` / `trait:aura_of_calm`)
-  if (sourceSelfTags.includes(DND35E_TRAIT_TAG.AuraOfCalm) && distFt <= DEFAULT_PEACE_CALM_AURA_RADIUS_FT) {
-    const immunityKey = `calm_emotions:${sourceId}`;
-    const latestTgt = getDnD35EntityData(nextState, targetId);
-    const immuneUntil = latestTgt.auraImmunityUntilTurnBySource?.[immunityKey] ?? -1;
-    const alreadyCalmed = latestTgt.conditions.includes('calmed');
-    const targetDag = evaluateDnD35eEntityDAG(nextState, targetId);
-    const targetSelfTags =
-      targetDag?.selfTags ??
-      projectDnD35ActorSemanticTags(
-        latestTgt,
-        [],
-        undefined,
-        sysContent.classes,
-        sysContent.skills,
-        sysContent.domains,
-        sysContent.feats
-      );
-    const isMindAffectingImmune = hasActorImmunity(
-      targetDag?.dndData.immunities ?? latestTgt.immunities,
-      targetSelfTags,
-      DND35E_IMMUNITY_KEY.MindAffecting
-    );
-    if (immuneUntil <= nextState.globalTurn && !alreadyCalmed && !isMindAffectingImmune) {
-      const totalHd = getActorTotalHitDice(sourceDnd);
-      const chaMod = computeAbilityModifier(computeEffectiveAbilityScore(sourceDnd.abilityScores.cha));
-      const featDcBonus = resolveActorSaveDcBonusFromModifiers(
-        sourceDnd,
-        sysContent,
-        sourceSelfTags,
-        targetSelfTags,
-        AURA_OF_CALM_EFFECT_TAGS
-      );
-      const dc = BASE_SAVE_DC + Math.floor(totalHd / 2) + chaMod + featDcBonus;
-      const willMod = resolveTargetSaveModifier(nextState, targetId, 'will', latestTgt);
-      const saveRes = resolveActorSavingThrow({
-        state: nextState,
-        entityId: targetId,
-        saveType: 'will',
-        saveModifier: willMod,
-        dc,
-        saveEffect: 'negates',
-        effectId: 'aura:calm',
-        effectTags: AURA_OF_CALM_EFFECT_TAGS,
-        sourceEntityId: sourceId,
-        ...(options?.forcedSaveRoll !== undefined ? { forcedNaturalRoll: options.forcedSaveRoll } : {})
-      });
-      nextState = saveRes.state;
-      const targetName = resolveEntityDisplayName(nextState, targetId, `Creature #${targetId}`);
-      const sourceName = resolveEntityDisplayName(nextState, sourceId, `Creature #${sourceId}`);
-
-      if (saveRes.success) {
-        const refreshedTgt = getDnD35EntityData(nextState, targetId);
-        nextState = setDnD35EntityData(nextState, targetId, {
-          ...refreshedTgt,
-          auraImmunityUntilTurnBySource: {
-            ...(refreshedTgt.auraImmunityUntilTurnBySource ?? {}),
-            [immunityKey]: nextState.globalTurn + AURA_IMMUNITY_DURATION_TURNS
-          }
-        });
-      } else {
-        const refreshedTgt = getDnD35EntityData(nextState, targetId);
-        nextState = setDnD35EntityData(nextState, targetId, {
-          ...refreshedTgt,
-          conditions: applyConditionWithEscalation(refreshedTgt.conditions, 'calmed')
-        });
-        nextState = applyStatusEffect(nextState, targetId, 'calmed', 10, sourceId, undefined, {
-          displayName: 'Aura of Calm',
-          linkedConditionId: 'calmed',
-          polarity: 'debuff',
-          replaceExisting: true,
-          sourcePath: `aura:calm/${sourceId}`
-        });
-        nextState = addMessage(
-          nextState,
-          `${targetName} is pacified by ${sourceName}'s Aura of Calm (DC ${dc})!`,
-          MessageLogCategory.CombatHit
-        );
-      }
-    }
   }
 
   return nextState;

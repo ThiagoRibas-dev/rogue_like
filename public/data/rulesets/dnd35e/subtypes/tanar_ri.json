@@ -1,0 +1,31 @@
+{
+  "tanar_ri": {
+    "subtypeId": "tanar_ri",
+    "name": "Tanar'ri Subtype",
+    "description": "Demon subtype: immunity to electricity and poison; resistance to acid 10, cold 10, and fire 10; telepathy 100 ft.",
+    "immunities": ["electricity", "poison"],
+    "vulnerabilities": [],
+    "energyResistances": { "acid": 10, "cold": 10, "fire": 10 },
+    "grantedTags": ["subtype:tanar_ri", "trait:telepathy"],
+    "modifiers": [],
+    "ruleOverrides": [],
+    "traitBundles": [
+      {
+        "bundleId": "subtype_tanar_ri_traits",
+        "name": "Tanar'ri Subtype Traits",
+        "category": "trait",
+        "usageMode": "passive",
+        "modifiers": [],
+        "ruleOverrides": [],
+        "grantedTags": ["subtype:tanar_ri", "trait:telepathy"],
+        "grantedFeats": [],
+        "virtualFeatGrants": [],
+        "classSkillsAdded": [],
+        "immunities": ["electricity", "poison"],
+        "vulnerabilities": [],
+        "energyResistances": { "acid": 10, "cold": 10, "fire": 10 },
+        "activatedAbilities": []
+      }
+    ]
+  }
+}

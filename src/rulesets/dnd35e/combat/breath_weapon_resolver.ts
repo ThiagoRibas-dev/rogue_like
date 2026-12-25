@@ -32,11 +32,13 @@ import {
   resolveActorBreathWeaponModes,
   resolveDragonTierSnapshot
 } from '../families/dragon_tier_effects.ts';
+import { isEntityInAntimagicZone, isTargetInsideEmitterAntimagicCone } from '../magic/antimagic_zone.ts';
 import { computeAoEAffectedSquares } from '../magic/aoe_rest.ts';
-import { evaluateDiceExpression } from '../math/dice.ts';
+import { evaluateDiceExpression, rollD20 } from '../math/dice.ts';
 import { dndFloor } from '../math/multipliers.ts';
+import { hasActorImmunity } from '../semantic_tags.ts';
 import { measureFootprintToFootprintDistanceFt } from '../spatial/footprint_resolver.ts';
-import { FEET_PER_GRID_SQUARE } from '../spatial/grid_geometry.ts';
+import { FEET_PER_GRID_SQUARE, SIZE_METRICS } from '../spatial/grid_geometry.ts';
 import {
   getDnD35EntityData,
   getDnD35ItemDefinition,
@@ -720,15 +722,85 @@ export function executeDnD35eSpecialAttackUnit(params: {
 const ITEM_SPECIAL_RAMP_PREFIX = 'item_special_ramp:';
 const ITEM_RAMP_ROUND_TAG_PREFIX = 'ramping_concealment_round:';
 
+/** Optional spell-execution callback passed to `executeLiveDnD35eSpecialAttackUnit` to keep module graph acyclic. */
+export type SpecialAttackSpellCastCallback = (
+  state: GameState,
+  casterId: EntityId,
+  targetPos: { readonly x: number; readonly y: number; readonly z?: number | undefined },
+  options: {
+    readonly spellId: string;
+    readonly casterLevel: number;
+    readonly saveAbilityId?: AbilityId | undefined;
+    readonly fixedSaveDc?: number | undefined;
+  }
+) => { readonly state: GameState; readonly success: boolean };
+
+/** Optional parameters for `executeLiveDnD35eSpecialAttackUnit`. */
+export interface ExecuteSpecialAttackUnitOptions {
+  readonly targetEntityId?: EntityId | undefined;
+  readonly forcedSaveRoll?: number | undefined;
+  readonly forcedAttackRoll?: number | undefined;
+  readonly spellCastCallback?: SpecialAttackSpellCastCallback | undefined;
+}
+
+const SPECIAL_ATTACK_CD_PREFIX = 'special_attack_cd:';
+const SPECIAL_ATTACK_ARC_PREFIX = 'special_attack_arc:';
+
 /**
- * Stateful live execution of a declarative `DnD35SpecialAttackUnit` against targeted or AoE enemies (`Gap 31`).
+ * Stateful live execution of a declarative `DnD35SpecialAttackUnit` against targeted or AoE enemies (`Gap 31` + `M241`).
  */
 export function executeLiveDnD35eSpecialAttackUnit(
   state: GameState,
   attackerId: EntityId,
   unit: DnD35SpecialAttackUnit,
-  options?: { readonly targetEntityId?: EntityId | undefined; readonly forcedSaveRoll?: number | undefined }
+  options?: ExecuteSpecialAttackUnitOptions
 ): { readonly state: GameState; readonly affectedTargetIds: ReadonlyArray<EntityId> } {
+  const isMagicSuppressedKind = unit.category === 'su' || unit.category === 'sp';
+  const attackerName = resolveEntityDisplayName(state, attackerId, 'Creature');
+  if (isMagicSuppressedKind && isEntityInAntimagicZone(state, attackerId)) {
+    return {
+      state: addMessage(
+        state,
+        `${attackerName}'s ${unit.name} is suppressed by an antimagic field or cone.`,
+        MessageLogCategory.System
+      ),
+      affectedTargetIds: []
+    };
+  }
+
+  const attackerStatuses = getComponent(state, attackerId, ComponentType.StatusEffects) as
+    StatusEffectsComponent | undefined;
+  if (unit.cooldownRounds !== undefined && unit.cooldownRounds > 0) {
+    const cdId = `${SPECIAL_ATTACK_CD_PREFIX}${unit.id}`;
+    const onCd = (attackerStatuses?.activeEffects ?? []).some((e) => e.effectId === cdId && e.duration > 0);
+    if (onCd) {
+      return {
+        state: addMessage(state, `${attackerName}'s ${unit.name} is still recharging.`, MessageLogCategory.System),
+        affectedTargetIds: []
+      };
+    }
+  }
+
+  let arcSlotId: string | undefined;
+  if (unit.arcGroupId !== undefined && unit.maxUsesPerRoundInArc !== undefined) {
+    const activeArcIds = new Set(
+      (attackerStatuses?.activeEffects ?? [])
+        .filter((e) => e.duration > 0 && e.effectId.startsWith(`${SPECIAL_ATTACK_ARC_PREFIX}${unit.arcGroupId}:`))
+        .map((e) => e.effectId)
+    );
+    if (activeArcIds.size >= unit.maxUsesPerRoundInArc) {
+      return {
+        state: addMessage(
+          state,
+          `${attackerName} has reached the per-round limit for ${unit.arcGroupId} (${unit.maxUsesPerRoundInArc}/round).`,
+          MessageLogCategory.System
+        ),
+        affectedTargetIds: []
+      };
+    }
+    arcSlotId = `${SPECIAL_ATTACK_ARC_PREFIX}${unit.arcGroupId}:${activeArcIds.size}`;
+  }
+
   const sysContent = getDnD35SystemContent(state.campaign);
   const attackerDnd = getDnD35EntityData(state, attackerId);
   const attackerDag = evaluateDnD35eEntityDAG(state, attackerId);
@@ -747,7 +819,7 @@ export function executeLiveDnD35eSpecialAttackUnit(
   const bonusDc = sysContent
     ? resolveActorSaveDcBonusFromModifiers(attackerDnd, sysContent, attackerDag?.selfTags ?? [], undefined, effectTags)
     : 0;
-  const saveDc = unit.dcBase + hdContrib + abilityMod + bonusDc;
+  const saveDc = unit.fixedSaveDc ?? unit.dcBase + hdContrib + abilityMod + bonusDc;
 
   const targetIds: EntityId[] = [];
   if (options?.targetEntityId !== undefined) {
@@ -797,13 +869,92 @@ export function executeLiveDnD35eSpecialAttackUnit(
   }
 
   let runningState = state;
+  if (unit.cooldownRounds !== undefined && unit.cooldownRounds > 0) {
+    runningState = applyStatusEffect(
+      runningState,
+      attackerId,
+      `${SPECIAL_ATTACK_CD_PREFIX}${unit.id}`,
+      unit.cooldownRounds,
+      attackerId,
+      undefined,
+      { displayName: `${unit.name} Recharge`, replaceExisting: true, polarity: 'neutral' }
+    );
+  }
+  if (arcSlotId !== undefined) {
+    runningState = applyStatusEffect(runningState, attackerId, arcSlotId, 1, attackerId, undefined, {
+      displayName: `${unit.arcGroupId} slot`,
+      replaceExisting: true,
+      polarity: 'neutral'
+    });
+  }
+
   const affectedTargetIds: EntityId[] = [];
   for (const tid of targetIds) {
+    if (isMagicSuppressedKind && isTargetInsideEmitterAntimagicCone(runningState, attackerId, tid)) {
+      const blockedName = resolveEntityDisplayName(runningState, tid, 'Target');
+      runningState = addMessage(
+        runningState,
+        `${attackerName}'s ${unit.name} fizzles against ${blockedName} inside the antimagic cone.`,
+        MessageLogCategory.System
+      );
+      continue;
+    }
+
     const tName = resolveEntityDisplayName(runningState, tid, 'Target');
+    const targetDag = evaluateDnD35eEntityDAG(runningState, tid, { effectTags });
+    const targetTags = targetDag?.selfTags ?? [];
+    if (unit.excludedTargetTagsAny.length > 0 && unit.excludedTargetTagsAny.some((t) => targetTags.includes(t))) {
+      continue;
+    }
+    const targetImmunities = targetDag?.dndData.immunities ?? getDnD35EntityData(runningState, tid).immunities;
+    const immunityTokens = [...effectTags, unit.kind, ...(unit.conditionId ? [unit.conditionId] : [])];
+    if (immunityTokens.some((tok) => hasActorImmunity(targetImmunities, targetTags, tok))) {
+      runningState = addMessage(runningState, `${tName} is immune to ${unit.name}.`, MessageLogCategory.System);
+      continue;
+    }
+
+    if (unit.requiresRangedTouch === true) {
+      const dexMod = attackerDag?.dagResult.effectiveAbilityModifiers.dex ?? 0;
+      const bab = attackerDag?.dagResult.effectiveBab ?? 0;
+      const effSize = attackerDag?.dagResult.effectiveSize ?? attackerDnd.sizeCategory;
+      const sizeMod = SIZE_METRICS[effSize].attackAndAcModifier;
+      const atkRoll = rollD20('attack', bab + dexMod + sizeMod, options?.forcedAttackRoll);
+      const touchAc = targetDag?.dagResult.touchAcResolution.total ?? 10;
+      if (atkRoll.isAutoFailure || (!atkRoll.isAutoSuccess && atkRoll.total < touchAc)) {
+        runningState = addMessage(
+          runningState,
+          `${attackerName}'s ${unit.name} misses ${tName}'s touch AC (${atkRoll.total} vs ${touchAc}).`,
+          MessageLogCategory.CombatMiss
+        );
+        continue;
+      }
+    }
+
+    if (unit.castSpellId !== undefined && options?.spellCastCallback !== undefined) {
+      const tPos = getComponent(runningState, tid, ComponentType.Position) as PositionComponent | undefined;
+      if (tPos) {
+        const castRes = options.spellCastCallback(
+          runningState,
+          attackerId,
+          { x: tPos.x, y: tPos.y, ...(tPos.z !== undefined ? { z: tPos.z } : {}) },
+          {
+            spellId: unit.castSpellId,
+            casterLevel: unit.fixedCasterLevel ?? attackerHd,
+            ...(unit.dcAbility !== undefined ? { saveAbilityId: unit.dcAbility } : {}),
+            ...(unit.fixedSaveDc !== undefined ? { fixedSaveDc: unit.fixedSaveDc } : {})
+          }
+        );
+        runningState = castRes.state;
+        if (castRes.success) {
+          affectedTargetIds.push(tid);
+        }
+        continue;
+      }
+    }
+
     let saveSucceeded = false;
     let damageMult = 1;
     if (unit.saveType !== undefined) {
-      const targetDag = evaluateDnD35eEntityDAG(runningState, tid, { effectTags });
       const saveMod = targetDag?.dagResult.saves[unit.saveType] ?? 0;
       const saveRes = resolveActorSavingThrow({
         state: runningState,
@@ -840,6 +991,7 @@ export function executeLiveDnD35eSpecialAttackUnit(
     if (!blocksSecondary) {
       affectedTargetIds.push(tid);
       if (unit.conditionId) {
+        const isPermanentCond = unit.conditionId === 'petrified';
         const dur = unit.conditionDurationDice
           ? Math.max(1, evaluateDiceExpression(unit.conditionDurationDice).total)
           : unit.conditionDurationRounds;
@@ -859,13 +1011,31 @@ export function executeLiveDnD35eSpecialAttackUnit(
             displayName: unit.name,
             linkedConditionId: unit.conditionId,
             replaceExisting: true,
-            polarity: 'debuff'
+            polarity: 'debuff',
+            ...(isPermanentCond ? { isPermanent: true } : {})
           }
         );
         runningState = addMessage(
           runningState,
-          `${tName} is ${unit.conditionId} for ${dur} round(s) (${unit.name})!`,
+          `${tName} is ${unit.conditionId}${isPermanentCond ? ' permanently' : ` for ${dur} round(s)`} (${unit.name})!`,
           MessageLogCategory.CombatHit
+        );
+      }
+      if (unit.ongoingDamageDice && unit.ongoingDamageRounds) {
+        const ongoingType = unit.ongoingDamageType ?? unit.damageType ?? 'acid';
+        runningState = applyStatusEffect(
+          runningState,
+          tid,
+          `special_attack_ongoing:${unit.id}`,
+          unit.ongoingDamageRounds,
+          attackerId,
+          undefined,
+          {
+            displayName: `${unit.name} (ongoing)`,
+            replaceExisting: true,
+            polarity: 'debuff',
+            ongoingBurn: { damageDice: unit.ongoingDamageDice, damageType: ongoingType }
+          }
         );
       }
       if (unit.abilityDamageStat && unit.abilityDamageDice) {

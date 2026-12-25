@@ -131,6 +131,7 @@ const SUBTYPE_IDS: ReadonlyArray<string> = [
   'air',
   'aquatic',
   'augmented',
+  'baatezu',
   'chaotic',
   'cold',
   'dwarf',
@@ -150,6 +151,7 @@ const SUBTYPE_IDS: ReadonlyArray<string> = [
   'psionic',
   'reptilian',
   'swarm',
+  'tanar_ri',
   'water'
 ];
 
@@ -282,6 +284,7 @@ const POISON_IDS: ReadonlyArray<string> = [
   'medusa_venom',
   'nitharit',
   'oil_of_taggit',
+  'pit_fiend_venom',
   'psychic_poison_darin_tasith',
   'psychic_poison_estadrach',
   'psychic_poison_karadrach',

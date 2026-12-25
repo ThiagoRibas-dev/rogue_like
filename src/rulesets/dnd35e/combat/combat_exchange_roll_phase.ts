@@ -165,6 +165,7 @@ export function resolveStrikeExchangeRollPhase(params: {
       : {}),
     ...(concealmentMissChance > 0 ? { concealmentMissChancePercent: concealmentMissChance } : {}),
     ...(strike.autoHit === true ? { autoHit: true } : {}),
+    ...(strike.dealsNoHpDamage === true ? { dealsNoHpDamage: true } : {}),
     ...(forcedAttackRoll !== undefined ? { forcedAttackRoll } : {})
   });
 
@@ -190,6 +191,7 @@ export function resolveStrikeExchangeRollPhase(params: {
           critMultiplier: strike.critMultiplier,
           targetImmuneToCrits,
           hasBlindFight,
+          ...(strike.dealsNoHpDamage === true ? { dealsNoHpDamage: true } : {}),
           ...(defenderEval.dagResult.fortificationPercent !== undefined
             ? { fortificationPercent: defenderEval.dagResult.fortificationPercent }
             : {})
@@ -293,6 +295,7 @@ export function finalizePostHitStrikeFollowup(params: {
       attackerData,
       defenderData,
       attackerSelfTags,
+      defenderSelfTags,
       attackerEval,
       defenderEval,
       ...(forcedRiderSaveRoll !== undefined ? { forcedRiderSaveRoll } : {})

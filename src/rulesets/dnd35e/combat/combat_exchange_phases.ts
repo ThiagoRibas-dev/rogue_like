@@ -3,7 +3,6 @@ import { addComponent, getComponent } from '../../../core/ecs/ecs_core.ts';
 import { resolveEntityDisplayName } from '../../../core/ecs/ecs_display.ts';
 import { canAttackHarmTarget } from '../../../systems/combat/friendly_fire.ts';
 import { addMessage, MessageLogCategory } from '../../../systems/message.system.ts';
-import { applyStatusEffect } from '../../../systems/status/status_apply.ts';
 import {
   ComponentType,
   type DamageComponent,
@@ -24,34 +23,27 @@ import {
   resolveEffectiveScentDetectionRangeFt
 } from '../spatial/sense_resolver.ts';
 import { isActorDusted } from '../spatial/stealth_resolver.ts';
-import { getDnD35EntityData, resolveDnD35eRulesetOptions, setDnD35EntityData } from '../srd_registry.ts';
-import { DND35E_IMMUNITY_KEY, DND35E_TRAIT_TAG } from '../constants/protocol_keys.constants.ts';
+import { resolveDnD35eRulesetOptions } from '../srd_registry.ts';
+import { DND35E_GAZE_DEFENSE_KEY, DND35E_TRAIT_TAG } from '../constants/protocol_keys.constants.ts';
 import { hasActorImmunity } from '../semantic_tags.ts';
-import type {
-  DnD35ConditionId,
-  DnD35DamageType,
-  DnD35EntityData,
-  OnHitRiderDescriptor
-} from '../types/dnd35e.types.ts';
+import type { DnD35DamageType, DnD35EntityData, OnHitRiderDescriptor } from '../types/dnd35e.types.ts';
 import { evaluateDnD35eEntityDAG, type DnD35EntityDAGResult } from '../cartridge/dnd35e_dag_adapter.ts';
 import { resolveAttackRoll } from './attack_roll.ts';
 import type { DnD35ResolvedStrikeProfile } from './attack_routine.ts';
 import { exposeActorToAffliction } from '../afflictions/affliction_exposure.ts';
 import { resolveCleaveFollowupEligibility } from './cleave_whirlwind.ts';
-import { mitigateIncomingDamage, resolveEffectiveDamageReduction, resolveSavingThrow } from './damage_vitality.ts';
+import { mitigateIncomingDamage, resolveEffectiveDamageReduction } from './damage_vitality.ts';
+import { actorEmitsGazeAura } from './gaze_defense.ts';
 import { resolveEffectiveEnergyResistance } from './invariant_scaling.ts';
-import { evaluateDiceExpression } from '../math/dice.ts';
-import {
-  applyConditionWithEscalation,
-  resolveSpecialAbilitySaveDc,
-  shouldTriggerOnHitRider
-} from './maneuvers_conditions.ts';
+import { resolveSpecialAbilitySaveDc, shouldTriggerOnHitRider } from './maneuvers_conditions.ts';
+import { findEquippedRustTargetMetalItem, ON_HIT_RIDER_STRATEGIES } from './on_hit_rider_strategies.ts';
+import { resolveActorSavingThrow } from './saving_throw_resolver.ts';
 
 /** Standard untyped Charge attack roll bonus (`+2`, PHB p. 154). */
 export const CHARGE_ATTACK_BONUS = 2;
 
-/** Safe fallback duration (in rounds) when a malformed on-hit rider omits both `durationDice` and `durationRounds`. */
-const DEFAULT_RIDER_CONDITION_DURATION_ROUNDS = 1;
+/** Standard total concealment miss chance percentage (`50%`). */
+const TOTAL_CONCEALMENT_MISS_CHANCE_PERCENT = 50;
 
 /** Context resolved during Phase 1 (`PreAttackPhase`) of a strike exchange. */
 export interface PreAttackContext {
@@ -135,6 +127,15 @@ export function resolveStrikePreAttackContext(
       ...(tileLight.isMagicalDarkness === true ? { isMagicalDarkness: true } : {})
     });
     concealmentMissChance = Math.max(concealmentMissChance, sensoryConcealment.missChancePercent);
+    if (attackerSelfTags.includes('condition:blinded')) {
+      const distFt = Math.max(Math.abs(attackerPos.x - defenderPos.x), Math.abs(attackerPos.y - defenderPos.y)) * 5;
+      if (observerSenses.blindsightRangeFt <= 0 || distFt > observerSenses.blindsightRangeFt) {
+        concealmentMissChance = Math.max(concealmentMissChance, TOTAL_CONCEALMENT_MISS_CHANCE_PERCENT);
+      }
+    }
+    if (attackerSelfTags.includes(DND35E_GAZE_DEFENSE_KEY.TagAvertingEyes) && actorEmitsGazeAura(state, defenderId)) {
+      concealmentMissChance = Math.max(concealmentMissChance, TOTAL_CONCEALMENT_MISS_CHANCE_PERCENT);
+    }
   }
 
   const chargeBonus = isChargeAttack === true ? CHARGE_ATTACK_BONUS : 0;
@@ -285,8 +286,9 @@ export function resolveOnDropCleaveFollowup(
 }
 
 /**
- * Evaluates natural weapon `OnHitRiderDescriptor` effects (poison, paralysis, disease, curse, energy drain)
- * against post-DR physical damage, immunities, and `resolveSpecialAbilitySaveDc` modifiers.
+ * Evaluates natural weapon `OnHitRiderDescriptor` effects (poison, paralysis, disease, curse,
+ * energy drain, ability damage/drain, improved grab + constrict/extract, rust, engulf)
+ * against post-DR physical damage, tag filters, `hasActorImmunity`, and canonical `resolveActorSavingThrow`.
  */
 export function resolveNaturalWeaponOnHitRiders(params: {
   readonly state: GameState;
@@ -299,12 +301,15 @@ export function resolveNaturalWeaponOnHitRiders(params: {
   readonly attackerData: DnD35EntityData;
   readonly defenderData: DnD35EntityData;
   readonly attackerSelfTags: ReadonlyArray<string>;
+  readonly defenderSelfTags?: ReadonlyArray<string> | undefined;
   readonly attackerEval: DnD35EntityDAGResult;
   readonly defenderEval: DnD35EntityDAGResult;
   readonly forcedRiderSaveRoll?: number | undefined;
 }): GameState {
   let runningState = params.state;
   const { defenderData } = params;
+  const effectiveDefenderTags = params.defenderSelfTags ?? params.defenderEval.selfTags ?? [];
+  const effectiveDefenderImmunities = params.defenderEval.dndData.immunities ?? defenderData.immunities;
   const effectiveDefenderDr = resolveEffectiveDamageReduction(defenderData);
   const energyResistanceCap = resolveDnD35eRulesetOptions(runningState.campaign).energyResistanceCap;
   const physMitigation = mitigateIncomingDamage({
@@ -314,7 +319,7 @@ export function resolveNaturalWeaponOnHitRiders(params: {
     ...(effectiveDefenderDr !== undefined ? { damageReduction: effectiveDefenderDr } : {}),
     energyResistance: resolveEffectiveEnergyResistance(defenderData),
     ...(energyResistanceCap !== undefined ? { energyResistanceCap } : {}),
-    immunities: defenderData.immunities,
+    immunities: effectiveDefenderImmunities,
     vulnerabilities: defenderData.vulnerabilities,
     ...(defenderData.incomingDamageMultipliers !== undefined
       ? { incomingDamageMultipliers: defenderData.incomingDamageMultipliers }
@@ -325,13 +330,24 @@ export function resolveNaturalWeaponOnHitRiders(params: {
 
   for (const rider of params.onHitRiders) {
     if (!shouldTriggerOnHitRider(rider, physMitigation.finalDamage, true)) continue;
+    if (
+      rider.requiredTargetTagsAny &&
+      rider.requiredTargetTagsAny.length > 0 &&
+      !rider.requiredTargetTagsAny.some((t) => effectiveDefenderTags.includes(t))
+    ) {
+      continue;
+    }
+    if (rider.excludedTargetTagsAny && rider.excludedTargetTagsAny.some((t) => effectiveDefenderTags.includes(t))) {
+      continue;
+    }
+
     const declarativeAfflictionId = rider.afflictionId ?? rider.poisonId ?? rider.diseaseId;
     if (declarativeAfflictionId !== undefined) {
       runningState = exposeActorToAffliction({
         state: runningState,
         targetId: params.defenderId,
         afflictionId: declarativeAfflictionId,
-        dcOverride: rider.dc,
+        ...(rider.dc !== undefined ? { dcOverride: rider.dc } : {}),
         sourcePath: `rider:${rider.riderId}`,
         applySourceAbilityFocus: true,
         ...(params.attackerId !== undefined ? { sourceEntityId: params.attackerId } : {}),
@@ -339,10 +355,12 @@ export function resolveNaturalWeaponOnHitRiders(params: {
       }).state;
       continue;
     }
+
     const isImmune =
-      defenderData.immunities.includes(rider.type) ||
-      defenderData.immunities.includes(rider.riderId) ||
-      (rider.appliedConditionId !== undefined && defenderData.immunities.includes(rider.appliedConditionId)) ||
+      hasActorImmunity(effectiveDefenderImmunities, effectiveDefenderTags, rider.type) ||
+      hasActorImmunity(effectiveDefenderImmunities, effectiveDefenderTags, rider.riderId) ||
+      (rider.appliedConditionId !== undefined &&
+        hasActorImmunity(effectiveDefenderImmunities, effectiveDefenderTags, rider.appliedConditionId)) ||
       (rider.saveType === 'fort' && defenderConNull);
     if (isImmune) {
       runningState = addMessage(
@@ -353,98 +371,71 @@ export function resolveNaturalWeaponOnHitRiders(params: {
       continue;
     }
 
-    const baseDc = resolveSpecialAbilitySaveDc(rider.dc, rider.type, activeAttackerMods, params.attackerSelfTags);
-    const effectiveDc =
-      rider.riderId !== rider.type
-        ? Math.max(
-            baseDc,
-            resolveSpecialAbilitySaveDc(rider.dc, rider.riderId, activeAttackerMods, params.attackerSelfTags)
-          )
-        : baseDc;
-
-    const saveBonus = params.defenderEval.dagResult.saves[rider.saveType];
-    const saveRes = resolveSavingThrow({
-      saveType: rider.saveType,
-      baseSave: saveBonus,
-      abilityModifier: 0,
-      dc: effectiveDc,
-      ...(params.forcedRiderSaveRoll !== undefined ? { forcedNaturalRoll: params.forcedRiderSaveRoll } : {})
-    });
-
-    if (saveRes.success) {
-      runningState = addMessage(
-        runningState,
-        `[${rider.saveType.toUpperCase()} Save vs ${rider.initialEffectDescription} (DC ${effectiveDc}): d20(${saveRes.naturalRoll}) + ${saveBonus} = ${saveRes.total} — SAVED!]`,
-        MessageLogCategory.CombatMiss
-      );
-      continue;
+    let skipSaveForRust = false;
+    if (rider.type === 'rust_equipment') {
+      const rustTarget = findEquippedRustTargetMetalItem(runningState, params.defenderId);
+      if (!rustTarget) continue;
+      // SRD 3.5e Rust Monster: nonmagical ferrous metal corrodes automatically; magical items get a Ref save.
+      skipSaveForRust = !rustTarget.isMagical;
     }
 
-    runningState = addMessage(
-      runningState,
-      `[${rider.saveType.toUpperCase()} Save vs ${rider.initialEffectDescription} (DC ${effectiveDc}): d20(${saveRes.naturalRoll}) + ${saveBonus} = ${saveRes.total} — FAILED!]`,
-      MessageLogCategory.CombatHit
-    );
-    const curDefData = getDnD35EntityData(runningState, params.defenderId);
-    if (rider.type === 'energy_drain') {
-      const defDag = evaluateDnD35eEntityDAG(runningState, params.defenderId);
-      const defImm = defDag?.dndData.immunities ?? curDefData.immunities;
-      const defTags = defDag?.selfTags ?? [];
-      if (
-        hasActorImmunity(defImm, defTags, DND35E_IMMUNITY_KEY.EnergyDrain) ||
-        hasActorImmunity(defImm, defTags, DND35E_IMMUNITY_KEY.Negative)
-      ) {
-        const defName = resolveEntityDisplayName(runningState, params.defenderId, 'Target');
+    if (!skipSaveForRust && rider.saveType !== undefined && rider.dc !== undefined) {
+      const baseDc = resolveSpecialAbilitySaveDc(rider.dc, rider.type, activeAttackerMods, params.attackerSelfTags);
+      const effectiveDc =
+        rider.riderId !== rider.type
+          ? Math.max(
+              baseDc,
+              resolveSpecialAbilitySaveDc(rider.dc, rider.riderId, activeAttackerMods, params.attackerSelfTags)
+            )
+          : baseDc;
+
+      const riderEffectTags = [rider.type, rider.riderId, ...(rider.grantedTags ?? [])];
+      const contextualDefDag =
+        evaluateDnD35eEntityDAG(runningState, params.defenderId, {
+          effectTags: riderEffectTags,
+          targetTags: params.attackerSelfTags
+        }) ?? params.defenderEval;
+      const saveBonus = contextualDefDag.dagResult.saves[rider.saveType];
+      const saveRes = resolveActorSavingThrow({
+        state: runningState,
+        entityId: params.defenderId,
+        saveType: rider.saveType,
+        saveModifier: saveBonus,
+        dc: effectiveDc,
+        saveEffect: 'negates',
+        effectId: rider.riderId,
+        effectTags: riderEffectTags,
+        ...(params.attackerId !== undefined ? { sourceEntityId: params.attackerId } : {}),
+        ...(params.forcedRiderSaveRoll !== undefined ? { forcedNaturalRoll: params.forcedRiderSaveRoll } : {})
+      });
+      runningState = saveRes.state;
+
+      if (saveRes.success) {
         runningState = addMessage(
           runningState,
-          `${defName} is immune to energy drain (${rider.initialEffectDescription}).`,
+          `[${rider.saveType.toUpperCase()} Save vs ${rider.initialEffectDescription} (DC ${effectiveDc}): d20(${saveRes.naturalRoll}) + ${saveBonus} = ${saveRes.total} — SAVED!]`,
           MessageLogCategory.CombatMiss
         );
         continue;
       }
-      runningState = setDnD35EntityData(runningState, params.defenderId, {
-        ...curDefData,
-        negativeLevels: (curDefData.negativeLevels ?? 0) + 1
-      });
-    } else if (
-      rider.appliedConditionId !== undefined ||
-      rider.type === 'paralysis' ||
-      rider.type === 'poison' ||
-      rider.type === 'disease' ||
-      rider.type === 'curse' ||
-      rider.type === 'condition'
-    ) {
-      const nextCondition: DnD35ConditionId =
-        rider.appliedConditionId ?? (rider.type === 'paralysis' ? 'paralyzed' : 'sickened');
-      const resolvedDurationRounds =
-        rider.durationDice !== undefined
-          ? Math.max(1, evaluateDiceExpression(rider.durationDice).total)
-          : Math.max(1, rider.durationRounds ?? DEFAULT_RIDER_CONDITION_DURATION_ROUNDS);
-      const attackerName =
-        params.attackerId !== undefined
-          ? resolveEntityDisplayName(runningState, params.attackerId, 'Creature')
-          : 'Creature';
-      runningState = setDnD35EntityData(runningState, params.defenderId, {
-        ...curDefData,
-        conditions: applyConditionWithEscalation(curDefData.conditions, nextCondition)
-      });
-      runningState = applyStatusEffect(
+
+      runningState = addMessage(
         runningState,
-        params.defenderId,
-        `on_hit_rider:${rider.riderId}:${nextCondition}`,
-        resolvedDurationRounds,
-        undefined,
-        undefined,
-        {
-          displayName: rider.initialEffectDescription,
-          summary: `Source: ${attackerName} (${rider.initialEffectDescription})`,
-          linkedConditionId: nextCondition,
-          replaceExisting: true,
-          polarity: 'debuff',
-          isPermanent: false
-        }
+        `[${rider.saveType.toUpperCase()} Save vs ${rider.initialEffectDescription} (DC ${effectiveDc}): d20(${saveRes.naturalRoll}) + ${saveBonus} = ${saveRes.total} — FAILED!]`,
+        MessageLogCategory.CombatHit
       );
     }
+
+    const handler = ON_HIT_RIDER_STRATEGIES[rider.type];
+    runningState = handler({
+      state: runningState,
+      attackerId: params.attackerId,
+      defenderId: params.defenderId,
+      rider,
+      attackerEval: params.attackerEval,
+      defenderEval: params.defenderEval,
+      defenderSelfTags: effectiveDefenderTags
+    });
   }
 
   return runningState;

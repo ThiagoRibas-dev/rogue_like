@@ -4,27 +4,27 @@
 
 ## 1. Executive Summary
 
-- **Ruleset files scanned:** **1764** JSON files across **21** subdirectories + **12** top-level files (`public/data/rulesets/dnd35e/`).
-- **Units evaluated:** **2429** (class `featureDetails` entries scored individually).
-- **Actionable findings (non-`wired`):** **382**
+- **Ruleset files scanned:** **1789** JSON files across **21** subdirectories + **12** top-level files (`public/data/rulesets/dnd35e/`).
+- **Units evaluated:** **2454** (class `featureDetails` entries scored individually).
+- **Actionable findings (non-`wired`):** **381**
 - **Campaigns scanned:** **5** (`default`, `dnd35e-crypt`, `megacampaign`, `realms-of-shroudgarde`, `shroudgarde`) — **50** drift records across Tiers A–C.
 
 ### Classification Totals (Unit-Level)
 
 | Classification | Units |
 | --- | ---: |
-| `wired` | 1967 |
+| `wired` | 1992 |
 | `prose-only` | 130 |
-| `tag-or-schema-mismatch` | 186 |
+| `tag-or-schema-mismatch` | 185 |
 | `missing-reference` | 1 |
-| `intentionally-narrative` | 145 |
+| `intentionally-narrative` | 146 |
 
 ### Actionable Findings by Remediation Triage
 
 | Remediation Triage | Findings |
 | --- | ---: |
 | Pure JSON Fixes (`json-only`) | 129 |
-| Engine Primitive Gaps (`engine-primitive-gap`) | 240 |
+| Engine Primitive Gaps (`engine-primitive-gap`) | 239 |
 | Schema & Tag Alignment (`schema-or-tag-alignment`) | 9 |
 | Cross-Campaign Drift (`cross-campaign-drift`) | 0 |
 | Manual Review / ID-Wired Verification (`manual-review`) | 4 |
@@ -49,9 +49,9 @@
 | `items` | 308 | 308 | 213 | 16 | 26 | 0 | 53 |
 | `leadership.json` | 1 | 2 | 2 | 0 | 0 | 0 | 0 |
 | `maneuvers` | 19 | 19 | 19 | 0 | 0 | 0 | 0 |
-| `poisons` | 48 | 48 | 48 | 0 | 0 | 0 | 0 |
+| `poisons` | 49 | 49 | 49 | 0 | 0 | 0 | 0 |
 | `psionic_powers` | 42 | 42 | 33 | 2 | 2 | 0 | 5 |
-| `races` | 175 | 175 | 173 | 0 | 2 | 0 | 0 |
+| `races` | 175 | 175 | 174 | 0 | 1 | 0 | 0 |
 | `reincarnate_tables.json` | 1 | 1 | 1 | 0 | 0 | 0 | 0 |
 | `settlement_categories.json` | 1 | 8 | 8 | 0 | 0 | 0 | 0 |
 | `shadow_mysteries` | 3 | 3 | 3 | 0 | 0 | 0 | 0 |
@@ -59,10 +59,10 @@
 | `skills` | 56 | 56 | 53 | 0 | 2 | 0 | 1 |
 | `soulmelds` | 4 | 4 | 4 | 0 | 0 | 0 | 0 |
 | `species_compatibility.json` | 1 | 15 | 15 | 0 | 0 | 0 | 0 |
-| `spells` | 485 | 485 | 402 | 0 | 82 | 1 | 0 |
+| `spells` | 507 | 507 | 423 | 0 | 82 | 1 | 1 |
 | `stage_tables.json` | 1 | 18 | 18 | 0 | 0 | 0 | 0 |
 | `status.json` | 1 | 13 | 12 | 1 | 0 | 0 | 0 |
-| `subtypes` | 23 | 23 | 23 | 0 | 0 | 0 | 0 |
+| `subtypes` | 25 | 25 | 25 | 0 | 0 | 0 | 0 |
 | `templates` | 16 | 16 | 16 | 0 | 0 | 0 | 0 |
 | `truename_utterances` | 3 | 3 | 3 | 0 | 0 | 0 | 0 |
 | `vestiges` | 2 | 2 | 0 | 0 | 2 | 0 | 0 |
@@ -76,7 +76,7 @@
 | **M238** | Non-PHB Base Classes Parity | 45 | 0 | 0 | 45 | 0 |
 | **M239** | Prestige Classes Parity | 27 | 0 | 0 | 26 | 1 |
 | **M240** | Humanoid Races Parity | 0 | 0 | 0 | 0 | 0 |
-| **M241** | Non-Dragon Monster Races Parity | 1 | 1 | 0 | 0 | 0 |
+| **M241** | Non-Dragon Monster Races Parity | 0 | 0 | 0 | 0 | 0 |
 | **M242** | True Dragon Races Parity | 1 | 1 | 0 | 0 | 0 |
 | **M243** | Feats Parity — Part 1: A–L | 39 | 36 | 0 | 3 | 0 |
 | **M244** | Feats Parity — Part 2: M–Z | 66 | 33 | 5 | 28 | 0 |
@@ -201,13 +201,9 @@ _0 automated findings — perform manual SRD spot-check during milestone audit._
 
 _0 automated findings — perform manual SRD spot-check during milestone audit._
 
-### M241 — Non-Dragon Monster Races Parity (1 findings)
+### M241 — Non-Dragon Monster Races Parity (0 findings)
 
-#### Engine Primitive Gaps (1)
-
-| Entry | Classification | Confidence | Code | Details |
-| --- | --- | --- | --- | --- |
-| `races/wolf` | `tag-or-schema-mismatch` | `high` | `dead_tag_no_src_consumer` | Prefixed tag "tracking:scent" uses unregistered namespace "tracking:" with zero consumers in src/. *(evidence: `wolf.conditionalModifiers[0].condition.effectTagsAny = "tracking:scent"`)* |
+_0 automated findings — perform manual SRD spot-check during milestone audit._
 
 ### M242 — True Dragon Races Parity (1 findings)
 

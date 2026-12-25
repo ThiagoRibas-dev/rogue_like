@@ -26,6 +26,20 @@ export interface AppliedRaceResult {
 }
 
 /**
+ * Merges daily usage counts for SLA/PLA grants where `0` denotes unlimited At-Will usage.
+ * If either previous or incoming count is `0`, At-Will (`0`) wins; otherwise keeps the higher limit.
+ *
+ * @param prev Existing `usesPerDay`, if any.
+ * @param next Incoming `usesPerDay`.
+ * @returns Merged `usesPerDay` count (`0` = At-Will).
+ */
+export function mergeSlaUsesPerDay(prev: number | undefined, next: number): number {
+  if (prev === undefined) return next;
+  if (prev === 0 || next === 0) return 0;
+  return Math.max(prev, next);
+}
+
+/**
  * Resolves automatic languages for a race definition: respects explicit `race.automaticLanguages`
  * when declared, suppresses default `'common'` for mindless or non-vocal creature types, and keeps
  * `['common']` fallback for vocal intelligent humanoids.
@@ -315,7 +329,7 @@ export function applyRaceToActorChassis(
       const prev = plaMap.get(grant.powerId);
       plaMap.set(grant.powerId, {
         powerId: grant.powerId,
-        usesPerDay: Math.max(prev?.usesPerDay ?? 0, grant.usesPerDay),
+        usesPerDay: mergeSlaUsesPerDay(prev?.usesPerDay, grant.usesPerDay),
         manifesterLevelSource: grant.manifesterLevelSource,
         scalingAbility: grant.scalingAbility,
         sourceId: race.id
@@ -426,9 +440,15 @@ export function applyRaceToActorChassis(
       if (!subDef) continue;
       for (const imm of subDef.immunities ?? []) immunitySet.add(imm);
       for (const vuln of subDef.vulnerabilities ?? []) vulnerabilitySet.add(vuln);
+      for (const [elem, val] of Object.entries(subDef.energyResistances ?? {})) {
+        energyResistance[elem] = Math.max(energyResistance[elem] ?? 0, val);
+      }
       for (const tb of subDef.traitBundles ?? []) {
         for (const imm of tb.immunities ?? []) immunitySet.add(imm);
         for (const vuln of tb.vulnerabilities ?? []) vulnerabilitySet.add(vuln);
+        for (const [elem, val] of Object.entries(tb.energyResistances ?? {})) {
+          energyResistance[elem] = Math.max(energyResistance[elem] ?? 0, val);
+        }
       }
     }
   }
@@ -509,7 +529,7 @@ export function collectRaceSlaUnlocks(
         grant.casterLevelFormula ?? (grant.casterLevel !== undefined ? 'fixed' : 'total_hd');
       slaMap.set(grant.spellId, {
         spellId: grant.spellId,
-        usesPerDay: Math.max(prev?.usesPerDay ?? 0, grant.usesPerDay),
+        usesPerDay: mergeSlaUsesPerDay(prev?.usesPerDay, grant.usesPerDay),
         casterLevelFormula: resolvedFormula,
         ...(grant.casterLevel !== undefined
           ? { fixedCasterLevel: grant.casterLevel }

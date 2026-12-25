@@ -289,15 +289,17 @@ export interface TacticalDoctrineValidationResult {
 
 /**
  * Validates a persisted `TacticalDoctrineComponent` against `TacticalDoctrineComponentSchema`
- * and optional `campaign.stanceGroups` declarations at save-load or editor boundaries.
+ * and optional `campaign.stanceGroups` or ruleset built-in stance groups at save-load or editor boundaries.
  *
  * @param raw Unknown component payload to validate.
  * @param campaign Optional CampaignData to verify active stance group IDs/options.
+ * @param extraBuiltInStanceGroups Optional ruleset-native stance group options keyed by group ID.
  * @returns Validation result with structured error messages.
  */
 export function validateTacticalDoctrineComponent(
   raw: unknown,
-  campaign?: Readonly<CampaignData>
+  campaign?: Readonly<CampaignData>,
+  extraBuiltInStanceGroups?: Readonly<Record<string, ReadonlyArray<string>>>
 ): TacticalDoctrineValidationResult {
   const parsed = TacticalDoctrineComponentSchema.safeParse(raw);
   if (!parsed.success) {
@@ -310,8 +312,16 @@ export function validateTacticalDoctrineComponent(
   const errors: string[] = [];
   const activeGroups = parsed.data.activeStanceGroups ?? {};
   const declaredGroups = campaign?.stanceGroups;
-  if (declaredGroups) {
+  if (declaredGroups || extraBuiltInStanceGroups) {
     for (const [groupId, stanceId] of Object.entries(activeGroups)) {
+      const builtInOpts = extraBuiltInStanceGroups?.[groupId];
+      if (builtInOpts) {
+        if (!builtInOpts.includes(stanceId)) {
+          errors.push(`activeStanceGroups.${groupId}: undeclared stance option '${stanceId}' in group '${groupId}'`);
+        }
+        continue;
+      }
+      if (!declaredGroups) continue;
       const groupDef = declaredGroups[groupId];
       if (!groupDef) {
         errors.push(`activeStanceGroups.${groupId}: undeclared stance group '${groupId}'`);

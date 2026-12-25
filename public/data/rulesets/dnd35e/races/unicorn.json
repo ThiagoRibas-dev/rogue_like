@@ -76,6 +76,45 @@
         "critMultiplier": 2
       }
     ],
-    "cr": 3
+    "cr": 3,
+    "slaUnlocksByTier": {
+      "4": [
+        {
+          "spellId": "detect_evil",
+          "usesPerDay": 0,
+          "casterLevel": 5,
+          "casterLevelFormula": "fixed",
+          "scalingAbility": "cha"
+        },
+        {
+          "spellId": "cure_light_wounds",
+          "usesPerDay": 3,
+          "casterLevel": 5,
+          "casterLevelFormula": "fixed",
+          "scalingAbility": "cha"
+        },
+        {
+          "spellId": "cure_moderate_wounds",
+          "usesPerDay": 1,
+          "casterLevel": 5,
+          "casterLevelFormula": "fixed",
+          "scalingAbility": "cha"
+        },
+        {
+          "spellId": "neutralize_poison",
+          "usesPerDay": 1,
+          "casterLevel": 8,
+          "casterLevelFormula": "fixed",
+          "scalingAbility": "cha"
+        },
+        {
+          "spellId": "greater_teleport",
+          "usesPerDay": 1,
+          "casterLevel": 7,
+          "casterLevelFormula": "fixed",
+          "scalingAbility": "cha"
+        }
+      ]
+    }
   }
 }

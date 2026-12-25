@@ -1,0 +1,45 @@
+{
+  "detect_good": {
+    "id": "detect_good",
+    "name": "Detect Good",
+    "description": "Reveals the presence and strength of good auras within a 60-foot cone emanation.",
+    "level": 1,
+    "levelByClass": { "cleric": 1 },
+    "levelByDomain": {},
+    "levelByAccessTag": {},
+    "school": "divination",
+    "descriptors": [],
+    "classification": "spell",
+    "castingTime": "standard",
+    "range": "close",
+    "duration": "concentration, up to 10 min/level",
+    "components": { "verbal": true, "somatic": true, "material": false, "focus": false, "divineFocus": true, "sacrifice": false, "corrupt": false, "casterCosts": [] },
+    "allowsSpellResistance": false,
+    "aoeShape": "cone",
+    "aoeRadiusFt": 60,
+    "effectUnits": [
+      {
+        "type": "stat_bundle",
+        "unitId": "detect_good_aura",
+        "targetRole": "caster",
+        "effectBundle": {
+          "bundleId": "detect_good_buff",
+          "name": "Detect Good",
+          "category": "trait",
+          "usageMode": "passive",
+          "grantedTags": ["senses:detect_good", "detect_good"],
+          "modifiers": [],
+          "ruleOverrides": [],
+          "immunities": [],
+          "vulnerabilities": [],
+          "energyResistances": {},
+          "activatedAbilities": [],
+          "classSkillsAdded": [],
+          "grantedFeats": [],
+          "virtualFeatGrants": []
+        }
+      }
+    ],
+    "tags": ["divine", "divination", "detection", "good"]
+  }
+}

@@ -130,7 +130,13 @@ import { getDnD35SystemContent, parseDnD35SystemContent } from './types/dnd35e_s
 import { DEFAULT_DND35E_RULESET_OPTIONS, DnD35RulesetOptionsSchema } from './types/system/base_system.types.ts';
 import { DnD35EntityTemplateRulesetDataSchema } from './types/system/entity_ruleset_data.types.ts';
 import { DnD35ItemDefinitionSchema } from './types/system/item_system.types.ts';
-import { DND35E_CREATURE_TYPE_TAG, DND35E_RULE_KEY, DND35E_TRAIT_TAG } from './constants/protocol_keys.constants.ts';
+import {
+  DND35E_CREATURE_TYPE_TAG,
+  DND35E_GAZE_DEFENSE_KEY,
+  DND35E_RULE_KEY,
+  DND35E_TRAIT_TAG
+} from './constants/protocol_keys.constants.ts';
+import { DND35E_GAZE_DEFENSE_STANCE_OPTIONS } from './combat/gaze_defense.ts';
 import {
   canDnD35eActorPerformIntent,
   evaluateDnD35eActorIntentAffordability,
@@ -748,5 +754,8 @@ export const dnd35eRulesetContract: RulesetContract = {
   resolveCorpseHarvestProfiles: resolveDnD35eCorpseHarvestProfiles,
   onWorkshopRecipeCompleted: onDnD35eWorkshopRecipeCompleted,
   onItemConsumed: onDnD35eItemConsumed,
-  onFieldOccupantTick: onDnD35eFieldOccupantTick
+  onFieldOccupantTick: onDnD35eFieldOccupantTick,
+  builtInStanceGroups: {
+    [DND35E_GAZE_DEFENSE_KEY.StanceGroup]: DND35E_GAZE_DEFENSE_STANCE_OPTIONS.map((o) => o.stanceId)
+  }
 };

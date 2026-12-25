@@ -162,11 +162,25 @@ export function getDnD35EntityData(state: GameState, entityId: EntityId): DnD35E
 
   const identity = getComponent(state, entityId, ComponentType.Identity) as IdentityComponent | undefined;
   const lowerName = identity?.name.toLowerCase() ?? '';
-  const systemRaces =
-    (state.campaign.systemContent?.['races'] as Record<string, DnD35RaceDefinition> | undefined) ?? {};
-  for (const [raceKey, raceDef] of Object.entries(systemRaces)) {
-    if (lowerName.includes(raceKey)) {
-      return hydrateArchetypeData(raceDef, undefined, state.campaign.systemContent);
+  if (lowerName.length > 0) {
+    const normalizedName = lowerName.replace(/[^a-z0-9]+/g, ' ').trim();
+    const systemRaces =
+      (state.campaign.systemContent?.['races'] as Record<string, DnD35RaceDefinition> | undefined) ?? {};
+    const sortedRaces = Object.entries(systemRaces).sort(([a], [b]) => b.length - a.length);
+    for (const [raceKey, raceDef] of sortedRaces) {
+      const normalizedKey = raceKey
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, ' ')
+        .trim();
+      if (normalizedKey.length === 0) continue;
+      if (
+        normalizedName === normalizedKey ||
+        normalizedName.startsWith(`${normalizedKey} `) ||
+        normalizedName.endsWith(` ${normalizedKey}`) ||
+        normalizedName.includes(` ${normalizedKey} `)
+      ) {
+        return hydrateArchetypeData(raceDef, undefined, state.campaign.systemContent);
+      }
     }
   }
 

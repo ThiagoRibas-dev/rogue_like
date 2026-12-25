@@ -1332,6 +1332,12 @@ export interface RulesetContract {
       readonly interaction?: InteractionChain | undefined;
     }
   ) => GameState;
+
+  /**
+   * Optional ruleset-native Tactical Stance Groups (e.g. D&D 3.5e `gaze_defense`) accepted by
+   * `validateTacticalDoctrineComponent` without top-level module-init registration side effects.
+   */
+  readonly builtInStanceGroups?: Readonly<Record<string, ReadonlyArray<string>>> | undefined;
 }
 
 /** Optional Cartridge-supplied Zod schemas overlaid by the Campaign Editor & Reference Indexer (`M226`). */

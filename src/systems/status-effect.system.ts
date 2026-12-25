@@ -25,4 +25,6 @@ export {
 
 export { applyStatusEffect, resolveConsoleSecondaryStatusStage } from './status/status_apply.ts';
 
+export { isStatusAuraAnchorSatisfied, syncActorAuraAnchoredStatuses } from './status/status_aura_anchor.ts';
+
 export { advanceActorStatusEffectsByTurns, processStatusEffectsTick } from './status/status_tick.ts';

@@ -1,0 +1,39 @@
+{
+  "levitate": {
+    "id": "levitate",
+    "name": "Levitate",
+    "description": "Allows you to move vertically up and down through the air at your mental command.",
+    "level": 2,
+    "levelByClass": { "wizard": 2, "sorcerer": 2 },
+    "levelByDomain": {},
+    "levelByAccessTag": {},
+    "school": "transmutation",
+    "descriptors": [],
+    "classification": "spell",
+    "castingTime": "standard",
+    "range": "personal",
+    "duration": "1 min/level",
+    "components": { "verbal": true, "somatic": true, "material": false, "focus": true, "divineFocus": false, "sacrifice": false, "corrupt": false, "casterCosts": [] },
+    "allowsSpellResistance": false,
+    "aoeShape": "single",
+    "aoeRadiusFt": 0,
+    "effectBundle": {
+      "bundleId": "levitate_bundle",
+      "name": "Levitate",
+      "category": "trait",
+      "usageMode": "passive",
+      "modifiers": [],
+      "ruleOverrides": [],
+      "grantedTags": [],
+      "grantedFeats": [],
+      "virtualFeatGrants": [],
+      "classSkillsAdded": [],
+      "immunities": [],
+      "vulnerabilities": [],
+      "energyResistances": {},
+      "activatedAbilities": []
+    },
+    "effectUnits": [],
+    "tags": ["arcane", "transmutation", "mobility", "buff"]
+  }
+}

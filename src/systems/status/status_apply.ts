@@ -187,7 +187,9 @@ export function applyStatusEffect(
     ...(metadata?.saveReplacementRoll !== undefined ? { saveReplacementRoll: metadata.saveReplacementRoll } : {}),
     ...(metadata?.saveReplacementEffectTagsAny !== undefined
       ? { saveReplacementEffectTagsAny: metadata.saveReplacementEffectTagsAny }
-      : {})
+      : {}),
+    ...(metadata?.auraAnchor !== undefined ? { auraAnchor: metadata.auraAnchor } : {}),
+    ...(metadata?.grantedModifiers !== undefined ? { grantedModifiers: metadata.grantedModifiers } : {})
   };
 
   let nextState = state;
@@ -271,7 +273,9 @@ export function applyStatusEffect(
           ...(metadata?.saveReplacementRoll !== undefined ? { saveReplacementRoll: metadata.saveReplacementRoll } : {}),
           ...(metadata?.saveReplacementEffectTagsAny !== undefined
             ? { saveReplacementEffectTagsAny: metadata.saveReplacementEffectTagsAny }
-            : {})
+            : {}),
+          ...(metadata?.auraAnchor !== undefined ? { auraAnchor: metadata.auraAnchor } : {}),
+          ...(metadata?.grantedModifiers !== undefined ? { grantedModifiers: metadata.grantedModifiers } : {})
         };
       }
     } else {

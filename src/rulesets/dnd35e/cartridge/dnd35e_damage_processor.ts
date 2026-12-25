@@ -1,5 +1,6 @@
 import { addComponent, getComponent, removeComponent } from '../../../core/ecs/ecs_core.ts';
 import { addFloatingText } from '../../../systems/damage.system.ts';
+import { addMessage, MessageLogCategory } from '../../../systems/message.system.ts';
 import { CONSOLE_DAMAGE_TAG } from '../../../constants/protocol_keys.constants.ts';
 import { absorbDamageIntoDelayedBuffer } from '../../../systems/delayed_damage.system.ts';
 import { resolveInteractionOriginator } from '../../../systems/interaction_provenance.system.ts';
@@ -22,6 +23,7 @@ import {
 } from '../combat/damage_vitality.ts';
 import { resolveEffectiveEnergyResistance } from '../combat/invariant_scaling.ts';
 import { evaluateLethalDamageInterception } from '../combat/lethal_interception.ts';
+import { collectActorRegenerationProfiles, shouldConvertDamageToNonlethal } from '../combat/regeneration_helper.ts';
 import { triggerRitualPartnerDeathReactions } from '../magic/ritual_resolver.ts';
 import { clearPsionicFocusOnZeroPpOrSleep } from '../magic/psionic_focus.ts';
 import { applySrdObjectAttackDamage } from '../combat/object_durability_resolver.ts';
@@ -39,6 +41,7 @@ import {
   resolveDnD35eRulesetOptions,
   setDnD35EntityData
 } from '../srd_registry.ts';
+import { getDnD35SystemContent } from '../types/dnd35e_system.types.ts';
 import { evaluateDnD35eEntityDAG } from './dnd35e_dag_adapter.ts';
 import {
   resolveDnD35eNegativeHpProfile,
@@ -102,7 +105,14 @@ export function processDnD35eDamage(
     const halvesWeaponDamage =
       defenderDag?.ruleOverrides?.some((r) => r.ruleKey === DND35E_RULE_KEY.HalvesWeaponDamage && r.value === true) ??
       false;
+    const regenProfiles = collectActorRegenerationProfiles(
+      nextState,
+      entityId,
+      defenderData,
+      getDnD35SystemContent(nextState.campaign) ?? undefined
+    );
     let bufferableDamage = 0;
+    let nonlethalToAdd = 0;
     let unbufferableDrainDamage = 0;
     let lastAttackerId: EntityId | undefined;
     let lastInteraction: InteractionChain | undefined;
@@ -180,7 +190,11 @@ export function processDnD35eDamage(
           };
         });
       }
-      bufferableDamage += mitigated.finalDamage;
+      if (shouldConvertDamageToNonlethal(regenProfiles, inst.tags, dmgType)) {
+        nonlethalToAdd += mitigated.finalDamage;
+      } else {
+        bufferableDamage += mitigated.finalDamage;
+      }
       if (inst.interaction !== undefined) lastInteraction = inst.interaction;
       const instOriginator =
         inst.interaction !== undefined ? resolveInteractionOriginator(inst.interaction) : inst.sourceEntityId;
@@ -198,10 +212,25 @@ export function processDnD35eDamage(
     const totalDamage = bufRes.overflowDamage + unbufferableDrainDamage;
     nextState = bufRes.state;
     const latestDnd = getDnD35EntityData(nextState, entityId);
+    const updatedNonlethalDamage = latestDnd.nonlethalDamage + nonlethalToAdd;
     const tempRes = absorbDamageIntoTempHp(latestDnd.tempHp ?? 0, totalDamage);
+    if (tempRes.absorbed > 0 || nonlethalToAdd > 0) {
+      nextState = setDnD35EntityData(nextState, entityId, {
+        ...latestDnd,
+        ...(tempRes.absorbed > 0 ? { tempHp: tempRes.remainingTempHp } : {}),
+        ...(nonlethalToAdd > 0 ? { nonlethalDamage: updatedNonlethalDamage } : {})
+      });
+    }
     if (tempRes.absorbed > 0) {
-      nextState = setDnD35EntityData(nextState, entityId, { ...latestDnd, tempHp: tempRes.remainingTempHp });
       nextState = addFloatingText(nextState, entityId, `-${tempRes.absorbed} TEMP HP`, TEMP_HP_ABSORB_TEXT_COLOR);
+    }
+    if (nonlethalToAdd > 0) {
+      nextState = addFloatingText(nextState, entityId, `${nonlethalToAdd} NONLETHAL`, '#94a3b8');
+      nextState = addMessage(
+        nextState,
+        `[Regeneration: converted ${nonlethalToAdd} damage to nonlethal]`,
+        MessageLogCategory.System
+      );
     }
     const hpDamage = tempRes.overflowDamage;
     const latestFighter = getComponent(nextState, entityId, ComponentType.Fighter) as FighterComponent;
@@ -247,7 +276,7 @@ export function processDnD35eDamage(
     const effectiveIsStable = newHp >= 0 ? true : hpDamage > 0 ? autoStabilize : defenderData.isStable || autoStabilize;
     const vitality = evaluateVitalityStatus(
       newHp,
-      defenderData.nonlethalDamage,
+      updatedNonlethalDamage,
       effectiveIsStable,
       negHpProfile.conIsNull,
       negHpProfile.deathHpThreshold,

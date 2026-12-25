@@ -53,10 +53,22 @@
         "naturalType": "sting",
         "isPrimary": true,
         "count": 1,
-        "damageDice": "1d3",
+        "damageDice": "0",
         "damageType": "piercing",
         "critThreatMin": 20,
-        "critMultiplier": 2
+        "critMultiplier": 2,
+        "isTouchAttack": true,
+        "dealsNoHpDamage": true,
+        "riders": [
+          {
+            "riderId": "stirge_blood_drain",
+            "type": "ability_damage",
+            "delivery": "contact",
+            "abilityDamageStat": "con",
+            "initialDamageDice": "1d4",
+            "initialEffectDescription": "Blood drain: 1d4 Constitution damage"
+          }
+        ]
       }
     ],
     "weaponDice": "1d3",

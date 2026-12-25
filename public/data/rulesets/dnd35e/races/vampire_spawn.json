@@ -70,7 +70,7 @@
         "modifiers": [
           {
             "id": "vampire_spawn_fh",
-            "target": "natural_healing_per_round",
+            "target": "fast_healing",
             "value": 2,
             "type": "base"
           }
@@ -108,7 +108,8 @@
             "delivery": "injury",
             "saveType": "fort",
             "dc": 14,
-            "initialEffectDescription": "Energy Drain (1 negative level)"
+            "initialEffectDescription": "Energy Drain (1 negative level)",
+            "attackerTempHpGain": 5
           }
         ]
       }

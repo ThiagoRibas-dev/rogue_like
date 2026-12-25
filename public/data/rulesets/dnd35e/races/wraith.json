@@ -60,7 +60,21 @@
         "damageDice": "1d4",
         "damageType": "negative",
         "critThreatMin": 20,
-        "critMultiplier": 2
+        "critMultiplier": 2,
+        "isTouchAttack": true,
+        "riders": [
+          {
+            "riderId": "wraith_constitution_drain",
+            "type": "ability_drain",
+            "delivery": "contact",
+            "saveType": "fort",
+            "dc": 14,
+            "abilityDamageStat": "con",
+            "initialDamageDice": "1d6",
+            "attackerTempHpGain": 5,
+            "initialEffectDescription": "1d6 Constitution drain (grants 5 temporary HP)"
+          }
+        ]
       }
     ],
     "weaponDice": "1d4",

@@ -10367,5 +10367,21 @@
     "antiPatterns": [
       "Never duplicate religion/crime threshold logic instead of calling classifyActorWantedTier and classifyDeityFavorTier."
     ]
+  },
+  "src/systems/status/status_aura_anchor.ts": {
+    "domain": "Core Console: ECS Systems & Simulation",
+    "tier": "tier1_console",
+    "responsibility": "Tier 1 Console spatial aura-anchored status lifecycle SPOC supporting continuous (drop on exit) and lingering (countdown on exit, clear on re-entry) status effects synchronized on movement and turn ticks.",
+    "canonicalEntryPoints": [
+      "isStatusAuraAnchorSatisfied",
+      "syncActorAuraAnchoredStatuses"
+    ],
+    "ownershipBoundary": {
+      "includes": "Spatial distance/LoS/conscious anchor evaluation and continuous/lingering aura-anchored expiry transitions.",
+      "excludes": "Ruleset-specific saving throws or proximity aura emission (owned by Tier 2 cartridges)."
+    },
+    "antiPatterns": [
+      "Never hardcode ruleset aura logic or condition IDs inside status_aura_anchor.ts."
+    ]
   }
 }

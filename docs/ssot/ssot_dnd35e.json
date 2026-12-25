@@ -3121,13 +3121,11 @@
   "src/rulesets/dnd35e/spatial/footprint_resolver.ts": {
     "domain": "D&D 3.5e: Layer 3 — Spatial Geometry & Senses",
     "tier": "tier2_cartridge",
-    "responsibility": "Resolves D&D 3.5e size-driven & declarative rectangular footprints (with facing rotation), footprint-to-footprint distance, SRD armor tactical speed scaling, and PositionComponent spatialIndex synchronization.",
+    "responsibility": "Resolves D&D 3.5e size-driven & declarative rectangular footprints (with facing rotation), SRD armor tactical speed scaling, melee reach bands, and PositionComponent spatialIndex synchronization.",
     "canonicalEntryPoints": [
       "FootprintDimensions",
       "SUB_TILE_SCALE_BY_SIZE",
       "resolveEntityBaseFootprintDimensions",
-      "computeRectFootprintSquares",
-      "measureFootprintToFootprintDistanceFt",
       "measureFootprintToTileDistanceFt",
       "computeTacticalLandSpeedWithArmor",
       "resolveDnD35eActorSpatialProfile",
@@ -3139,7 +3137,7 @@
     ],
     "ownershipBoundary": {
       "includes": "Pure implementation and exports for src/rulesets/dnd35e/spatial/footprint_resolver.ts.",
-      "excludes": "External state mutation or unrelated subsystem logic."
+      "excludes": "Pure rectangular square distance primitives re-exported from src/rulesets/dnd35e/spatial/grid_geometry.ts."
     },
     "antiPatterns": [
       "Do not duplicate or bypass exports from src/rulesets/dnd35e/spatial/footprint_resolver.ts."
@@ -3148,7 +3146,7 @@
   "src/rulesets/dnd35e/spatial/grid_geometry.ts": {
     "domain": "D&D 3.5e: Layer 3 — Spatial Geometry & Senses",
     "tier": "tier2_cartridge",
-    "responsibility": "Standard length of a single tactical grid square in D&D 3.5e (`5` feet).",
+    "responsibility": "Leaf D&D 3.5e grid math (5-ft scale, 1-2-1-2 diagonals, rectangular footprint square enumeration, and footprint-to-footprint distance).",
     "canonicalEntryPoints": [
       "FEET_PER_GRID_SQUARE",
       "SizeCategoryMetric",
@@ -3156,6 +3154,8 @@
       "measureDnD35DistanceFt",
       "isDiagonalStepBlockedByHardCorner",
       "computeFootprintSquares",
+      "computeRectFootprintSquares",
+      "measureFootprintToFootprintDistanceFt",
       "measureDistanceFromFootprintFt",
       "computeThreatenedSquares"
     ],
@@ -5917,6 +5917,113 @@
     },
     "antiPatterns": [
       "Never hardcode specific poison IDs or skip Brew Potion feat/CL/gold/XP validation."
+    ]
+  },
+  "src/rulesets/dnd35e/magic/antimagic_zone.ts": {
+    "domain": "D&D 3.5e: Magic, Spells, Psionics & Effects",
+    "tier": "tier2_cartridge",
+    "responsibility": "Canonical Tier 2 antimagic suppression SPOC unifying radial antimagic_field zones and directional antimagicCone emitters (such as Beholder central eye cone).",
+    "canonicalEntryPoints": [
+      "ANTIMAGIC_FIELD_TYPE",
+      "ActiveAntimagicConeSnapshot",
+      "collectActorAntimagicConeProfiles",
+      "setActorAntimagicConeFacing",
+      "collectActorAntimagicCones",
+      "isTargetInsideEmitterAntimagicCone",
+      "isEntityInAntimagicZone"
+    ],
+    "ownershipBoundary": {
+      "includes": "Collecting antimagic cone profiles, toggling facing, and testing point/entity containment inside AMF fields and directional cones.",
+      "excludes": "Spell casting execution or damage resolution."
+    },
+    "antiPatterns": [
+      "Never scatter duplicate antimagic_field or Beholder cone checks outside antimagic_zone.ts."
+    ]
+  },
+  "src/rulesets/dnd35e/combat/gaze_defense.ts": {
+    "domain": "D&D 3.5e: Combat & Tactical Action Resolution",
+    "tier": "tier2_cartridge",
+    "responsibility": "D&D 3.5e-only vision/gaze defense tactical stance group (normal_gaze / avert_eyes / close_eyes) and gaze-aura concealment detection.",
+    "canonicalEntryPoints": [
+      "DnD35GazeDefenseMode",
+      "DND35E_GAZE_DEFENSE_STANCE_OPTIONS",
+      "resolveActorGazeDefenseMode",
+      "isActorBlindedByGazeDefense",
+      "actorEmitsGazeAura"
+    ],
+    "ownershipBoundary": {
+      "includes": "D&D 3.5e gaze defense stance definition, save validator registration, and voluntary close-eyes blindness checks.",
+      "excludes": "Tier 1 Console stance mutation (stance.system.ts) or proximity aura save execution (proximity_aura_resolver.ts)."
+    },
+    "antiPatterns": [
+      "Never expose D&D 3.5e gaze_defense stances in Tier 1 Console defaults or Classic roguelike UI."
+    ]
+  },
+  "src/rulesets/dnd35e/combat/proximity_aura_resolver.ts": {
+    "domain": "D&D 3.5e: Combat & Tactical Action Resolution",
+    "tier": "tier2_cartridge",
+    "responsibility": "Canonical Tier 2 declarative proximity aura emitter SPOC consolidating while_in_aura, linger_after_exit, and detached save-gated auras (stench, gaze, fear, despair, aura of menace, aura of calm).",
+    "canonicalEntryPoints": [
+      "CollectedProximityAura",
+      "ProximityAuraEvaluationOptions",
+      "collectActorProximityAuras",
+      "evaluateProximityAuras"
+    ],
+    "ownershipBoundary": {
+      "includes": "Collecting active proximity auras from races/tiers/subtypes/templates/feats, enforcing save/immunity/gaze-defense gates, and anchoring/applying Tier 1 status payloads.",
+      "excludes": "Generic Tier 1 movement/tick aura anchor expiry (owned by src/systems/status/status_aura_anchor.ts)."
+    },
+    "antiPatterns": [
+      "Never branch on monster/race IDs inside proximity_aura_resolver.ts; evaluate strictly via declarative traits and tags."
+    ]
+  },
+  "src/rulesets/dnd35e/combat/on_hit_rider_strategies.ts": {
+    "domain": "D&D 3.5e: Combat & Tactical Action Resolution",
+    "tier": "tier2_cartridge",
+    "responsibility": "Typed strategy handlers for declarative natural-weapon OnHitRiderDescriptor payloads (conditions, energy drain, ability damage/drain, improved grab/constrict/extract, rust_equipment, engulf).",
+    "canonicalEntryPoints": [
+      "OnHitRiderExecutionContext",
+      "OnHitRiderStrategyFn",
+      "ON_HIT_RIDER_STRATEGIES"
+    ],
+    "ownershipBoundary": {
+      "includes": "Applying post-save natural-weapon on-hit rider payloads via typed strategy dispatch.",
+      "excludes": "Save/immunity gating and attack-hit routing (owned by combat_exchange_phases.ts)."
+    },
+    "antiPatterns": [
+      "Never switch on raceId or riderId to branch rider effects; add typed fields to OnHitRiderDescriptor."
+    ]
+  },
+  "src/rulesets/dnd35e/combat/regeneration_helper.ts": {
+    "domain": "D&D 3.5e: Combat & Tactical Action Resolution",
+    "tier": "tier2_cartridge",
+    "responsibility": "Declarative D&D 3.5e Regeneration SPOC collecting active regeneration profiles (suppressing Su profiles inside antimagic zones) and resolving lethal bypass tags.",
+    "canonicalEntryPoints": [
+      "collectActorRegenerationProfiles",
+      "doesDamageBypassRegeneration",
+      "shouldConvertDamageToNonlethal"
+    ],
+    "ownershipBoundary": {
+      "includes": "Profile collection and lethal-vs-nonlethal conversion predicates for incoming damage.",
+      "excludes": "Core HP/nonlethal mutation loops (owned by dnd35e_damage_processor.ts and dnd35e_lifecycle_adapter.ts)."
+    },
+    "antiPatterns": [
+      "Never hardcode troll or pit_fiend IDs; read lethalBypassDamageTagsAny and requireAllBypassTags declaratively."
+    ]
+  },
+  "src/rulesets/dnd35e/combat/special_attack_executor.ts": {
+    "domain": "D&D 3.5e: Combat & Tactical Action Resolution",
+    "tier": "tier2_cartridge",
+    "responsibility": "Acyclic spell-enabled wrapper around executeLiveDnD35eSpecialAttackUnit connecting spell-casting special attack units (e.g. Beholder Eye Rays) to executeDnD35eSpellCast.",
+    "canonicalEntryPoints": [
+      "executeDnD35eSpecialAttackWithSpells"
+    ],
+    "ownershipBoundary": {
+      "includes": "Bridging DnD35SpecialAttackUnit.castSpellId execution into executeDnD35eSpellCast without introducing combat<->magic cycles.",
+      "excludes": "Breath weapon/save math (breath_weapon_resolver.ts) and spell effect execution (spell_cast_resolver.ts)."
+    },
+    "antiPatterns": [
+      "Never import spell_cast_resolver.ts directly from breath_weapon_resolver.ts; invoke executeDnD35eSpecialAttackWithSpells instead."
     ]
   }
 }

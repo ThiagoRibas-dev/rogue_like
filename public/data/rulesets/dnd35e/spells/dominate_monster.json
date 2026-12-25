@@ -1,0 +1,36 @@
+{
+  "dominate_monster": {
+    "id": "dominate_monster",
+    "name": "Dominate Monster",
+    "description": "As Dominate Person, except the spell works on any living creature regardless of type.",
+    "level": 9,
+    "levelByClass": { "wizard": 9, "sorcerer": 9 },
+    "levelByDomain": {},
+    "levelByAccessTag": {},
+    "school": "enchantment",
+    "subschool": "compulsion",
+    "descriptors": ["mind_affecting"],
+    "classification": "spell",
+    "castingTime": "standard",
+    "range": "medium",
+    "duration": "1 day/level",
+    "components": { "verbal": true, "somatic": true, "material": false, "focus": false, "divineFocus": false, "sacrifice": false, "corrupt": false, "casterCosts": [] },
+    "allowsSpellResistance": true,
+    "savingThrow": { "saveType": "will", "effect": "negates" },
+    "targeting": { "mode": "single_creature" },
+    "aoeShape": "single",
+    "aoeRadiusFt": 0,
+    "effectUnits": [
+      {
+        "type": "condition",
+        "unitId": "dominate_monster_condition",
+        "targetRole": "primary_target",
+        "conditionId": "dominated",
+        "curesConditions": [],
+        "savingThrow": { "saveType": "will", "effect": "negates" },
+        "allowsSpellResistance": true
+      }
+    ],
+    "tags": ["arcane", "enchantment", "compulsion", "mind_affecting"]
+  }
+}

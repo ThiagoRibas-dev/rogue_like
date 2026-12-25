@@ -42,7 +42,19 @@
     "energyResistances": {},
     "immunities": [],
     "vulnerabilities": [],
-    "conditionalModifiers": [],
+    "conditionalModifiers": [
+      {
+        "id": "dire_wolf_scent_tracking",
+        "target": "skill:survival",
+        "value": 4,
+        "type": "racial",
+        "condition": {
+          "effectTagsAny": [
+            "tracking:scent"
+          ]
+        }
+      }
+    ],
     "traitBundles": [],
     "weaponFamiliarityIds": [],
     "automaticLanguages": [],

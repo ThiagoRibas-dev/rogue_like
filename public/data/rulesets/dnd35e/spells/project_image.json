@@ -1,0 +1,47 @@
+{
+  "project_image": {
+    "id": "project_image",
+    "name": "Project Image",
+    "description": "Projects a quasi-real duplicate of yourself that mirrors your actions and allows spellcasting from its position.",
+    "level": 7,
+    "levelByClass": { "wizard": 7, "sorcerer": 7, "bard": 6 },
+    "levelByDomain": {},
+    "levelByAccessTag": {},
+    "school": "illusion",
+    "subschool": "shadow",
+    "descriptors": [],
+    "classification": "spell",
+    "castingTime": "standard",
+    "range": "medium",
+    "duration": "1 round/level",
+    "components": { "verbal": true, "somatic": true, "material": true, "focus": false, "divineFocus": false, "sacrifice": false, "corrupt": false, "casterCosts": [] },
+    "allowsSpellResistance": false,
+    "savingThrow": { "saveType": "will", "effect": "negates" },
+    "aoeShape": "single",
+    "aoeRadiusFt": 0,
+    "effectUnits": [
+      {
+        "unitId": "project_image_buff",
+        "targetRole": "caster",
+        "type": "stat_bundle",
+        "effectBundle": {
+          "bundleId": "project_image_bundle",
+          "name": "Project Image",
+          "category": "trait",
+          "usageMode": "passive",
+          "modifiers": [],
+          "ruleOverrides": [],
+          "grantedTags": [],
+          "grantedFeats": [],
+          "virtualFeatGrants": [],
+          "classSkillsAdded": [],
+          "immunities": [],
+          "vulnerabilities": [],
+          "energyResistances": {},
+          "activatedAbilities": []
+        }
+      }
+    ],
+    "tags": ["arcane", "illusion", "shadow"]
+  }
+}

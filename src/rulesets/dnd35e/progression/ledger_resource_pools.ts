@@ -65,6 +65,7 @@ export function findActorResourcePoolDescriptor(
     | 'appliedTemplateIds'
     | 'raceId'
     | 'ageCategoryId'
+    | 'subtypes'
     | 'suppressedBundleIds'
     | 'classFeatureSelections'
     | 'rogueSpecialAbilities'
@@ -169,6 +170,37 @@ export function findActorResourcePoolDescriptor(
       if (suppressedIds.includes(sq.bundleId)) continue;
       if (sq.resourcePool?.poolId === poolId) {
         return { poolDesc: sq.resourcePool, label: sq.name ?? tplDef.name };
+      }
+    }
+  }
+  if (dndData.raceId) {
+    const raceDef = effectiveSys.races?.[dndData.raceId];
+    if (raceDef) {
+      for (const tb of raceDef.traitBundles ?? []) {
+        if (!suppressedIds.includes(tb.bundleId) && tb.resourcePool?.poolId === poolId) {
+          return { poolDesc: tb.resourcePool, label: tb.name ?? raceDef.name };
+        }
+      }
+      const tiers = raceDef.rhdProgression?.tiers ?? [];
+      const curTier = dndData.ageCategoryId ? tiers.find((t) => t.tierId === dndData.ageCategoryId) : undefined;
+      if (curTier) {
+        for (const t of tiers) {
+          if (t.tierIndex > curTier.tierIndex) continue;
+          for (const ub of t.unlockedBundles ?? []) {
+            if (!suppressedIds.includes(ub.bundleId) && ub.resourcePool?.poolId === poolId) {
+              return { poolDesc: ub.resourcePool, label: ub.name ?? raceDef.name };
+            }
+          }
+        }
+      }
+    }
+  }
+  for (const subId of dndData.subtypes ?? []) {
+    if (suppressedIds.includes(subId)) continue;
+    const subDef = effectiveSys.subtypes?.[subId];
+    for (const tb of subDef?.traitBundles ?? []) {
+      if (!suppressedIds.includes(tb.bundleId) && tb.resourcePool?.poolId === poolId) {
+        return { poolDesc: tb.resourcePool, label: tb.name ?? subDef?.name ?? subId };
       }
     }
   }
@@ -941,6 +973,35 @@ export function buildActorResourcePoolsComponent(
     };
   }
 
+  const registerBundleResourcePool = (rp: DnD35ResourcePoolDescriptor | undefined, label: string): void => {
+    if (!rp || suppressedIds.includes(rp.poolId)) return;
+    const explicitMatrixVal = rp.maxByClassLevel?.[String(totalActorHd)];
+    const levelContrib = rp.perClassLevel !== undefined ? Math.floor(rp.perClassLevel * totalActorHd) : 0;
+    const abilContrib = rp.abilityModStat !== undefined ? Math.max(0, getAbilityMod(rp.abilityModStat)) : 0;
+    const max =
+      explicitMatrixVal !== undefined
+        ? Math.max(0, explicitMatrixVal + abilContrib)
+        : Math.max(0, rp.maxBase + levelContrib + abilContrib);
+    const fuel = resolvePoolFuelSpec(rp);
+    if (max <= 0 && !fuel.unlimitedUses && fuel.fuelPoolTag === undefined) return;
+
+    registerPoolMeta(rp.poolId, rp.poolTags, rp.creatureKind);
+    const existing = pools[rp.poolId];
+    const combinedMax = (existing?.max ?? 0) + max;
+    pools[rp.poolId] = {
+      current: resolvePreservedPoolCurrent(previousPoolComp?.pools[rp.poolId], combinedMax),
+      max: combinedMax,
+      resetOnRest: rp.refreshCycle === 'rest_8h' || rp.refreshCycle === 'short_rest',
+      label,
+      refreshCycle: rp.refreshCycle,
+      ...(rp.actionCost !== undefined ? { actionCost: rp.actionCost } : {}),
+      ...(rp.icon !== undefined ? { icon: rp.icon } : {}),
+      ...(fuel.unlimitedUses ? { unlimitedUses: true } : {}),
+      ...(fuel.fuelPoolTag !== undefined ? { fuelPoolTag: fuel.fuelPoolTag } : {}),
+      ...(fuel.fuelPoolCost !== undefined ? { fuelPoolCost: fuel.fuelPoolCost } : {})
+    };
+  };
+
   for (const tplId of dndData.appliedTemplateIds ?? []) {
     if (suppressedIds.includes(tplId)) continue;
     const tplDef = sysContent.templates?.[tplId];
@@ -962,33 +1023,39 @@ export function buildActorResourcePoolsComponent(
     }
     for (const sq of tplDef.specialQualityBundles ?? []) {
       if (suppressedIds.includes(sq.bundleId)) continue;
-      const rp = sq.resourcePool;
-      if (!rp || suppressedIds.includes(rp.poolId)) continue;
-      const explicitMatrixVal = rp.maxByClassLevel?.[String(totalActorHd)];
-      const levelContrib = rp.perClassLevel !== undefined ? Math.floor(rp.perClassLevel * totalActorHd) : 0;
-      const abilContrib = rp.abilityModStat !== undefined ? Math.max(0, getAbilityMod(rp.abilityModStat)) : 0;
-      const max =
-        explicitMatrixVal !== undefined
-          ? Math.max(0, explicitMatrixVal + abilContrib)
-          : Math.max(0, rp.maxBase + levelContrib + abilContrib);
-      const fuel = resolvePoolFuelSpec(rp);
-      if (max <= 0 && !fuel.unlimitedUses && fuel.fuelPoolTag === undefined) continue;
+      registerBundleResourcePool(sq.resourcePool, sq.name ?? tplDef.name);
+    }
+  }
 
-      registerPoolMeta(rp.poolId, rp.poolTags, rp.creatureKind);
-      const existing = pools[rp.poolId];
-      const combinedMax = (existing?.max ?? 0) + max;
-      pools[rp.poolId] = {
-        current: resolvePreservedPoolCurrent(previousPoolComp?.pools[rp.poolId], combinedMax),
-        max: combinedMax,
-        resetOnRest: rp.refreshCycle === 'rest_8h' || rp.refreshCycle === 'short_rest',
-        label: sq.name ?? tplDef.name,
-        refreshCycle: rp.refreshCycle,
-        ...(rp.actionCost !== undefined ? { actionCost: rp.actionCost } : {}),
-        ...(rp.icon !== undefined ? { icon: rp.icon } : {}),
-        ...(fuel.unlimitedUses ? { unlimitedUses: true } : {}),
-        ...(fuel.fuelPoolTag !== undefined ? { fuelPoolTag: fuel.fuelPoolTag } : {}),
-        ...(fuel.fuelPoolCost !== undefined ? { fuelPoolCost: fuel.fuelPoolCost } : {})
-      };
+  if (dndData.raceId) {
+    const raceDef = sysContent.races?.[dndData.raceId];
+    if (raceDef) {
+      for (const tb of raceDef.traitBundles ?? []) {
+        if (!suppressedIds.includes(tb.bundleId)) {
+          registerBundleResourcePool(tb.resourcePool, tb.name ?? raceDef.name);
+        }
+      }
+      const tiers = raceDef.rhdProgression?.tiers ?? [];
+      const curTier = dndData.ageCategoryId ? tiers.find((t) => t.tierId === dndData.ageCategoryId) : undefined;
+      if (curTier) {
+        for (const t of tiers) {
+          if (t.tierIndex > curTier.tierIndex) continue;
+          for (const ub of t.unlockedBundles ?? []) {
+            if (!suppressedIds.includes(ub.bundleId)) {
+              registerBundleResourcePool(ub.resourcePool, ub.name ?? raceDef.name);
+            }
+          }
+        }
+      }
+    }
+  }
+  for (const subId of dndData.subtypes ?? []) {
+    if (suppressedIds.includes(subId)) continue;
+    const subDef = sysContent.subtypes?.[subId];
+    for (const tb of subDef?.traitBundles ?? []) {
+      if (!suppressedIds.includes(tb.bundleId)) {
+        registerBundleResourcePool(tb.resourcePool, tb.name ?? subDef?.name ?? subId);
+      }
     }
   }
 

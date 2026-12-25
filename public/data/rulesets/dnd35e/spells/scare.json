@@ -1,0 +1,35 @@
+{
+  "scare": {
+    "id": "scare",
+    "name": "Scare",
+    "description": "Causes living creatures with fewer than 6 HD to become frightened (shaken for 1 round on a successful save).",
+    "level": 2,
+    "levelByClass": { "wizard": 2, "sorcerer": 2, "bard": 2 },
+    "levelByDomain": {},
+    "levelByAccessTag": {},
+    "school": "necromancy",
+    "descriptors": ["mind_affecting", "fear"],
+    "classification": "spell",
+    "castingTime": "standard",
+    "range": "medium",
+    "duration": "1 round/level",
+    "components": { "verbal": true, "somatic": true, "material": true, "focus": false, "divineFocus": false, "sacrifice": false, "corrupt": false, "casterCosts": [] },
+    "allowsSpellResistance": true,
+    "savingThrow": { "saveType": "will", "effect": "partial" },
+    "aoeShape": "burst",
+    "aoeRadiusFt": 15,
+    "effectUnits": [
+      {
+        "unitId": "scare_frightened",
+        "targetRole": "area_occupant",
+        "savingThrow": { "saveType": "will", "effect": "partial" },
+        "allowsSpellResistance": true,
+        "type": "condition",
+        "conditionId": "frightened",
+        "eachRoundSaveRetry": false,
+        "curesConditions": []
+      }
+    ],
+    "tags": ["arcane", "necromancy", "fear", "mind_affecting"]
+  }
+}

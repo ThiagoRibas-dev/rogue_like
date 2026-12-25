@@ -97,6 +97,7 @@ export type {
   StatusEffectPolarity,
   ActiveStatusModifierCondition,
   ActiveStatusModifierEntry,
+  ActiveStatusAuraAnchor,
   ActiveStatusContingency,
   ActiveStatusDischargePayload,
   ActiveStatusBreathModeDescriptor,

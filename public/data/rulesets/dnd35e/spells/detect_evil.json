@@ -1,0 +1,45 @@
+{
+  "detect_evil": {
+    "id": "detect_evil",
+    "name": "Detect Evil",
+    "description": "Reveals the presence and strength of evil auras within a 60-foot cone emanation.",
+    "level": 1,
+    "levelByClass": { "cleric": 1, "paladin": 1 },
+    "levelByDomain": {},
+    "levelByAccessTag": {},
+    "school": "divination",
+    "descriptors": [],
+    "classification": "spell",
+    "castingTime": "standard",
+    "range": "close",
+    "duration": "concentration, up to 10 min/level",
+    "components": { "verbal": true, "somatic": true, "material": false, "focus": false, "divineFocus": true, "sacrifice": false, "corrupt": false, "casterCosts": [] },
+    "allowsSpellResistance": false,
+    "aoeShape": "cone",
+    "aoeRadiusFt": 60,
+    "effectUnits": [
+      {
+        "type": "stat_bundle",
+        "unitId": "detect_evil_aura",
+        "targetRole": "caster",
+        "effectBundle": {
+          "bundleId": "detect_evil_buff",
+          "name": "Detect Evil",
+          "category": "trait",
+          "usageMode": "passive",
+          "grantedTags": ["senses:detect_evil", "detect_evil"],
+          "modifiers": [],
+          "ruleOverrides": [],
+          "immunities": [],
+          "vulnerabilities": [],
+          "energyResistances": {},
+          "activatedAbilities": [],
+          "classSkillsAdded": [],
+          "grantedFeats": [],
+          "virtualFeatGrants": []
+        }
+      }
+    ],
+    "tags": ["divine", "divination", "detection", "evil"]
+  }
+}

@@ -180,13 +180,33 @@ export interface ActiveStatusModifierCondition {
   readonly targetTagsAny?: ReadonlyArray<string> | undefined;
 }
 
-/** Serializable numeric modifier payload carried by a dischargeable status effect. */
+/** Serializable numeric modifier payload carried by a status effect or dischargeable buff. */
 export interface ActiveStatusModifierEntry {
   readonly id?: string | undefined;
   readonly targetStat: string;
   readonly value: number;
   readonly bonusType: string;
+  readonly sourceId?: string | undefined;
+  readonly sourcePath?: string | undefined;
+  readonly origin?: string | undefined;
   readonly condition?: ActiveStatusModifierCondition | undefined;
+}
+
+/**
+ * Spatial aura anchor metadata tying an `ActiveStatusEffect`'s lifecycle to an emitter's proximity.
+ * Supports pure continuous auras (`lingerRoundsOnExit === 0`) and lingering auras (`lingerRoundsOnExit > 0`, e.g., Bard songs).
+ */
+export interface ActiveStatusAuraAnchor {
+  readonly anchorEntityId: EntityId;
+  readonly auraId: string;
+  readonly radiusFt: number;
+  readonly requireAnchorConscious?: boolean | undefined;
+  readonly requireLineOfSight?: boolean | undefined;
+  readonly requiredAnchorStatusId?: string | undefined;
+  /** `0` = continuous aura (drops immediately on exit); `N > 0` = lingers `N` rounds after leaving or anchor loss. */
+  readonly lingerRoundsOnExit: number;
+  /** Active countdown once the anchor condition breaks; cleared if the actor re-enters before expiry. */
+  readonly exitCountdownRemaining?: number | undefined;
 }
 
 /** Declarative contingency watcher stored on an active status effect (e.g. Fortunate Fate). */
@@ -369,6 +389,10 @@ export interface ActiveStatusEffect {
   readonly saveReplacementRoll?: number | undefined;
   /** Effect tags qualifying a saving throw to substitute `saveReplacementRoll` if higher. */
   readonly saveReplacementEffectTagsAny?: ReadonlyArray<string> | undefined;
+  /** Spatial aura anchor tying this effect's lifecycle to an emitter's radius (continuous or lingering on exit). */
+  readonly auraAnchor?: ActiveStatusAuraAnchor | undefined;
+  /** Inline typed modifiers projected directly into ruleset stat evaluation without requiring a separate `campaign.status` entry. */
+  readonly grantedModifiers?: ReadonlyArray<ActiveStatusModifierEntry> | undefined;
 }
 
 /**
@@ -391,7 +415,14 @@ export interface ActiveStatusTriggerRelease {
 
 /** Canonical reason codes recorded when an `ActiveStatusEffect` leaves an entity. */
 export type StatusEffectExpiryReason =
-  'duration' | 'removed' | 'replaced' | 'broken_on_hit' | 'stance_lost' | 'secondary_resolved' | 'cured';
+  | 'duration'
+  | 'removed'
+  | 'replaced'
+  | 'broken_on_hit'
+  | 'stance_lost'
+  | 'secondary_resolved'
+  | 'cured'
+  | 'aura_exited';
 
 /** Bounded historical record of an expired or removed status effect. */
 export interface ExpiredStatusEffectRecord {

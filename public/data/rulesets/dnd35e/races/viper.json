@@ -67,7 +67,19 @@
         "damageDice": "1d2",
         "damageType": "piercing",
         "critThreatMin": 20,
-        "critMultiplier": 2
+        "critMultiplier": 2,
+        "riders": [
+          {
+            "riderId": "black_adder_venom",
+            "type": "poison",
+            "poisonId": "black_adder_venom",
+            "delivery": "injury",
+            "saveType": "fort",
+            "dc": 11,
+            "initialEffectDescription": "1d6 Con (Black Adder Venom)",
+            "secondaryEffectDescription": "1d6 Con"
+          }
+        ]
       }
     ],
     "automaticLanguages": [],

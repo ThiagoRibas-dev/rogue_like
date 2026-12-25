@@ -51,7 +51,58 @@
       "fire"
     ],
     "conditionalModifiers": [],
-    "traitBundles": [],
+    "traitBundles": [
+      {
+        "bundleId": "mummy_despair_bundle",
+        "name": "Despair (Su)",
+        "category": "su",
+        "usageMode": "passive",
+        "modifiers": [],
+        "ruleOverrides": [],
+        "grantedTags": [],
+        "grantedFeats": [],
+        "virtualFeatGrants": [],
+        "classSkillsAdded": [],
+        "immunities": [],
+        "vulnerabilities": [],
+        "energyResistances": {},
+        "activatedAbilities": [],
+        "proximityAuras": [
+          {
+            "auraId": "mummy_despair",
+            "name": "Despair",
+            "radiusFt": 30,
+            "category": "su",
+            "recipientScope": "enemies",
+            "requiresLineOfSight": true,
+            "saveGate": {
+              "saveType": "will",
+              "dcBase": 10,
+              "dcScaling": "half_hd",
+              "dcAbility": "cha",
+              "effectTags": [
+                "fear",
+                "mind_affecting"
+              ],
+              "immunityCheckKeys": [
+                "fear",
+                "mind_affecting"
+              ],
+              "immunityOnSaveHours": 24
+            },
+            "persistence": {
+              "mode": "detached_duration",
+              "durationDice": "1d4"
+            },
+            "payload": {
+              "statusEffectId": "aura:mummy_despair",
+              "conditionId": "paralyzed",
+              "polarity": "debuff"
+            }
+          }
+        ]
+      }
+    ],
     "weaponFamiliarityIds": [],
     "automaticLanguages": [
       "common"

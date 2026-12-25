@@ -1,0 +1,47 @@
+{
+  "plane_shift": {
+    "id": "plane_shift",
+    "name": "Plane Shift",
+    "description": "Transports yourself and willing companions to another plane of existence, or forces an unwilling target away.",
+    "level": 5,
+    "levelByClass": { "cleric": 5, "wizard": 7, "sorcerer": 7 },
+    "levelByDomain": {},
+    "levelByAccessTag": {},
+    "school": "conjuration",
+    "subschool": "teleportation",
+    "descriptors": [],
+    "classification": "spell",
+    "castingTime": "standard",
+    "range": "touch",
+    "duration": "instantaneous",
+    "components": { "verbal": true, "somatic": true, "material": false, "focus": true, "divineFocus": false, "sacrifice": false, "corrupt": false, "casterCosts": [] },
+    "allowsSpellResistance": true,
+    "savingThrow": { "saveType": "will", "effect": "negates" },
+    "aoeShape": "single",
+    "aoeRadiusFt": 0,
+    "effectUnits": [
+      {
+        "unitId": "plane_shift_buff",
+        "targetRole": "caster",
+        "type": "stat_bundle",
+        "effectBundle": {
+          "bundleId": "plane_shift_bundle",
+          "name": "Plane Shift",
+          "category": "trait",
+          "usageMode": "passive",
+          "modifiers": [],
+          "ruleOverrides": [],
+          "grantedTags": [],
+          "grantedFeats": [],
+          "virtualFeatGrants": [],
+          "classSkillsAdded": [],
+          "immunities": [],
+          "vulnerabilities": [],
+          "energyResistances": {},
+          "activatedAbilities": []
+        }
+      }
+    ],
+    "tags": ["arcane", "divine", "conjuration", "teleportation", "planar"]
+  }
+}

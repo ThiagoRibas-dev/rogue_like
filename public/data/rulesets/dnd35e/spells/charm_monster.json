@@ -1,0 +1,36 @@
+{
+  "charm_monster": {
+    "id": "charm_monster",
+    "name": "Charm Monster",
+    "description": "This charm makes a living creature regard you as its trusted friend and ally.",
+    "level": 4,
+    "levelByClass": { "wizard": 4, "sorcerer": 4, "bard": 3, "beguiler": 4 },
+    "levelByDomain": {},
+    "levelByAccessTag": {},
+    "school": "enchantment",
+    "subschool": "charm",
+    "descriptors": ["mind_affecting"],
+    "classification": "spell",
+    "castingTime": "standard",
+    "range": "close",
+    "duration": "1 day/level",
+    "components": { "verbal": true, "somatic": true, "material": false, "focus": false, "divineFocus": false, "sacrifice": false, "corrupt": false, "casterCosts": [] },
+    "allowsSpellResistance": true,
+    "savingThrow": { "saveType": "will", "effect": "negates" },
+    "targeting": { "mode": "single_creature" },
+    "aoeShape": "single",
+    "aoeRadiusFt": 0,
+    "effectUnits": [
+      {
+        "type": "condition",
+        "unitId": "charm_monster_condition",
+        "targetRole": "primary_target",
+        "conditionId": "charmed",
+        "curesConditions": [],
+        "savingThrow": { "saveType": "will", "effect": "negates" },
+        "allowsSpellResistance": true
+      }
+    ],
+    "tags": ["arcane", "enchantment", "charm", "mind_affecting"]
+  }
+}

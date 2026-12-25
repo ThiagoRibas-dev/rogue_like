@@ -66,6 +66,8 @@ import {
 import { computeActorCarriedWeightLbs, computeEncumbranceState } from '../combat/tactical_doctrine.ts';
 import { collectActiveTacticalLedgerModifiers, collectActorTacticalOptions } from '../combat/tactical_options.ts';
 import { evaluateActiveSpellAuraContributions } from '../magic/spell_aura_resolver.ts';
+import { collectActorAntimagicCones, isEntityInAntimagicZone } from '../magic/antimagic_zone.ts';
+import { DND35E_GAZE_DEFENSE_STANCE_OPTIONS, resolveActorGazeDefenseMode } from '../combat/gaze_defense.ts';
 import { collectActiveSpellStanceOptions } from '../magic/spell_effects.ts';
 import { collectActorIncarnumDAGContributions } from '../magic/incarnum.ts';
 import { collectActorPactMagicDAGContributions } from '../magic/pact_magic_dag.ts';
@@ -76,6 +78,7 @@ import { projectConsoleStanceSelfTags } from '../../../systems/stance.system.ts'
 import {
   DND35E_COMBAT_EFFECT_TAG,
   DND35E_FEATURE_TAG,
+  DND35E_GAZE_DEFENSE_KEY,
   DND35E_MANEUVER_KEY,
   DND35E_MARTIAL_STANCE_TAG,
   DND35E_PACT_KEY,
@@ -125,6 +128,7 @@ import {
 } from '../skills/skill_synergies.ts';
 import { getDnD35EntityData, getEquippedItemBonuses } from '../srd_registry.ts';
 import type {
+  DnD35ConditionId,
   DnD35EntityData,
   DnD35ResolvedActorStats,
   DnD35SkillResolution,
@@ -205,6 +209,7 @@ interface CachedEntityDAGEntry {
   readonly religionSignature: string;
   readonly lifeStageSignature: string;
   readonly passiveAuraSignature: string;
+  readonly antimagicConeSignature: string;
   readonly fieldEntries: ReadonlyArray<ActiveFieldSnapshotEntry>;
   readonly result: DnD35EntityDAGResult | undefined;
 }
@@ -311,7 +316,8 @@ function areStatusEffectsStructurallyEqual(
       ea.dynamicEnergyResistances !== eb.dynamicEnergyResistances ||
       ea.energyAbsorptionRemaining !== eb.energyAbsorptionRemaining ||
       ea.grantedBreathModes !== eb.grantedBreathModes ||
-      ea.ongoingBurn !== eb.ongoingBurn
+      ea.ongoingBurn !== eb.ongoingBurn ||
+      ea.grantedModifiers !== eb.grantedModifiers
     ) {
       return false;
     }
@@ -513,7 +519,17 @@ export function evaluateDnD35eEntityDAG(
   const envProfile = resolveAreaEnvironmentProfile(state);
   const fieldEntries = getActiveFieldsForComponents(state);
   const passiveAuraSignature = computePassiveAuraSourcesCacheSignature(state, getDnD35SystemContent(state.campaign));
-  const posDependent = fieldEntries.length > 0 || passiveAuraSignature.length > 0;
+  const activeCones = collectActorAntimagicCones(state);
+  const antimagicConeSignature =
+    activeCones.length > 0
+      ? activeCones
+          .map(
+            (c) =>
+              `${c.emitterId}:${c.originX},${c.originY},${c.originZ}:${c.dirX.toFixed(3)},${c.dirY.toFixed(3)}:${c.profile.rangeFt}:${c.profile.halfAngleDeg}`
+          )
+          .join('|')
+      : '';
+  const posDependent = fieldEntries.length > 0 || passiveAuraSignature.length > 0 || antimagicConeSignature.length > 0;
   const posX = posDependent ? posRef?.x : undefined;
   const posY = posDependent ? posRef?.y : undefined;
   const surfaceLayer = resolveActorSurfaceLayerContext(state, entityId);
@@ -556,6 +572,7 @@ export function evaluateDnD35eEntityDAG(
     cached.religionSignature === religionSignature &&
     cached.lifeStageSignature === lifeStageSignature &&
     cached.passiveAuraSignature === passiveAuraSignature &&
+    cached.antimagicConeSignature === antimagicConeSignature &&
     cached.factionRef === (posDependent ? factionRef : undefined) &&
     cached.attitudeRef === (posDependent ? attitudeRef : undefined) &&
     cached.posX === posX &&
@@ -620,6 +637,7 @@ export function evaluateDnD35eEntityDAG(
     religionSignature,
     lifeStageSignature,
     passiveAuraSignature,
+    antimagicConeSignature,
     fieldEntries,
     result
   });
@@ -653,7 +671,7 @@ function evaluateDnD35eEntityDAGInternal(
     overlayGrantedTags.length > 0 || overlaySuppressedTags.size > 0
       ? Array.from(new Set([...baseTags, ...overlayGrantedTags])).filter((t) => !overlaySuppressedTags.has(t))
       : baseTags;
-  const inAntimagicField = contextOverride?.inAntimagicField === true;
+  const inAntimagicField = contextOverride?.inAntimagicField === true || isEntityInAntimagicZone(state, entityId);
   const situationalContext = resolveEntitySituationalTagContext(
     state,
     entityId,
@@ -682,6 +700,8 @@ function evaluateDnD35eEntityDAGInternal(
       sysContent?.subtypes,
       sysContent?.templates
     );
+  const doctrine = getComponent(state, entityId, ComponentType.TacticalDoctrine) as
+    TacticalDoctrineComponent | undefined;
   const statusComp = getComponent(state, entityId, ComponentType.StatusEffects) as StatusEffectsComponent | undefined;
   const suspendedStatusSets = statusComp ? collectSuspendedStatusSets(statusComp.activeEffects) : undefined;
   const activeUnsuspendedLinkedConditions = new Set<string>();
@@ -695,20 +715,23 @@ function evaluateDnD35eEntityDAGInternal(
       activeUnsuspendedLinkedConditions.add(activeEffect.linkedConditionId);
     }
   }
-  const effectiveConditions =
+  const baseEffectiveConditions: ReadonlyArray<DnD35ConditionId> =
     suspendedLinkedConditions.size > 0
       ? (dndData.conditions ?? []).filter(
           (c) => !suspendedLinkedConditions.has(c) || activeUnsuspendedLinkedConditions.has(c)
         )
       : (dndData.conditions ?? []);
+  const eyesClosed = resolveActorGazeDefenseMode(doctrine) === DND35E_GAZE_DEFENSE_KEY.CloseEyes;
+  const effectiveConditions: ReadonlyArray<DnD35ConditionId> =
+    eyesClosed && !baseEffectiveConditions.includes('blinded')
+      ? [...baseEffectiveConditions, 'blinded']
+      : baseEffectiveConditions;
   const condAbilityPenalties = collectConditionAbilityPenalties(effectiveConditions, sysContent?.conditionEffects);
   const condRuleOverrides = collectConditionRuleOverrides(effectiveConditions, sysContent?.conditionEffects);
   const condStatModifiers = buildConditionStatModifiers(effectiveConditions, sysContent?.conditionEffects);
 
   const rawChassis = aggregateProgressionChassis(dndData.tracks, 0);
   const { equipAttackBonus, equipArmorBonus, equipDamageBonus } = getEquippedItemBonuses(state, entityId);
-  const doctrine = getComponent(state, entityId, ComponentType.TacticalDoctrine) as
-    TacticalDoctrineComponent | undefined;
   const suppressedIds = dndData.suppressedBundleIds ?? [];
   const mainHandProfile = resolveEquippedWeaponProfile(state, entityId, 'main_hand');
   const resolvedWeapons = resolveAllEquippedWeaponProfiles(state, entityId, dndData.sizeCategory);
@@ -801,6 +824,20 @@ function evaluateDnD35eEntityDAGInternal(
     const statusDef = state.campaign.status[activeEffect.baseStatusId ?? activeEffect.effectId];
     if (suspendedStatusSets && isStatusEffectSuspended(activeEffect, statusDef, suspendedStatusSets)) {
       continue;
+    }
+    if (activeEffect.grantedModifiers && activeEffect.grantedModifiers.length > 0) {
+      for (const gm of activeEffect.grantedModifiers) {
+        const origin = (gm.origin ?? 'mundane') as StatModifier['origin'];
+        if (inAntimagicField && (origin === 'su' || origin === 'sp')) continue;
+        extraModifiers.push({
+          targetStat: gm.targetStat as StatModifier['targetStat'],
+          value: gm.value,
+          bonusType: gm.bonusType as StatModifier['bonusType'],
+          sourceId: gm.sourceId ?? `status:${activeEffect.effectId}`,
+          sourcePath: gm.sourcePath ?? `status:${activeEffect.effectId}/${gm.targetStat}`,
+          origin
+        });
+      }
     }
     if (!statusDef) continue;
     if (statusDef.saveModifiers) {
@@ -909,7 +946,11 @@ function evaluateDnD35eEntityDAGInternal(
   const isIncorporeal = dndData.subtypes?.includes('incorporeal') === true;
   const activeSpellStanceOptions = collectActiveSpellStanceOptions(statusComp, sysContent ?? undefined);
   const stanceTags: string[] = [
-    ...projectConsoleStanceSelfTags(doctrine, [...auraContrib.stanceGroupOptions, ...activeSpellStanceOptions])
+    ...projectConsoleStanceSelfTags(doctrine, [
+      ...auraContrib.stanceGroupOptions,
+      ...activeSpellStanceOptions,
+      ...DND35E_GAZE_DEFENSE_STANCE_OPTIONS
+    ])
   ];
   if (doctrine?.totalDefense === true) stanceTags.push('stance:total_defense');
   else if (doctrine?.fightingDefensively === true) stanceTags.push('stance:fighting_defensively');
@@ -1396,7 +1437,7 @@ function evaluateDnD35eEntityDAGInternal(
     effectiveAbilityModifiers: dagResult.effectiveAbilityModifiers,
     isConNonability: dndData.abilityScores.con.base === null,
     statModifiers: skillModifiersWithHideSize,
-    conditions: dndData.conditions,
+    conditions: effectiveConditions,
     armorCheckPenalty: effectiveAcp,
     minSkillRanksFloor: getBardicKnackFloor(dndData),
     skillRegistry: sysContent?.skills,
@@ -1555,9 +1596,26 @@ function evaluateDnD35eEntityDAGInternal(
       ...effectiveStatusSpellImmunities
     ])
   );
+  const subtypeEnergyResistances: Record<string, number> = {};
+  if (sysContent) {
+    for (const subId of mergedSubtypes) {
+      const subDef = sysContent.subtypes?.[subId];
+      if (!subDef || suppressedIds.includes(subId)) continue;
+      for (const [elem, val] of Object.entries(subDef.energyResistances ?? {})) {
+        if (val > (subtypeEnergyResistances[elem] ?? 0)) subtypeEnergyResistances[elem] = val;
+      }
+      for (const tb of subDef.traitBundles ?? []) {
+        if (suppressedIds.includes(tb.bundleId)) continue;
+        for (const [elem, val] of Object.entries(tb.energyResistances ?? {})) {
+          if (val > (subtypeEnergyResistances[elem] ?? 0)) subtypeEnergyResistances[elem] = val;
+        }
+      }
+    }
+  }
   const mergedEnergyResistance: Record<string, number> = { ...(dndData.energyResistance ?? {}) };
   let hasExtraEnergyRes = false;
   for (const sourceRes of [
+    subtypeEnergyResistances,
     statusSpellEnergyResistances,
     itemContrib.energyResistances,
     dagResult.energyResistances ?? {}

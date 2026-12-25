@@ -1,0 +1,37 @@
+{
+  "insanity": {
+    "id": "insanity",
+    "name": "Insanity",
+    "description": "The affected creature suffers from a continuous, permanent confusion effect.",
+    "level": 7,
+    "levelByClass": { "wizard": 7, "sorcerer": 7 },
+    "levelByDomain": {},
+    "levelByAccessTag": {},
+    "school": "enchantment",
+    "subschool": "compulsion",
+    "descriptors": ["mind_affecting"],
+    "classification": "spell",
+    "castingTime": "standard",
+    "range": "medium",
+    "duration": "instantaneous",
+    "components": { "verbal": true, "somatic": true, "material": false, "focus": false, "divineFocus": false, "sacrifice": false, "corrupt": false, "casterCosts": [] },
+    "allowsSpellResistance": true,
+    "savingThrow": { "saveType": "will", "effect": "negates" },
+    "targeting": { "mode": "single_creature" },
+    "aoeShape": "single",
+    "aoeRadiusFt": 0,
+    "effectUnits": [
+      {
+        "unitId": "insanity_confusion",
+        "targetRole": "primary_target",
+        "savingThrow": { "saveType": "will", "effect": "negates" },
+        "allowsSpellResistance": true,
+        "type": "condition",
+        "conditionId": "confused",
+        "eachRoundSaveRetry": false,
+        "curesConditions": []
+      }
+    ],
+    "tags": ["arcane", "enchantment", "compulsion", "mind_affecting", "crowd_control"]
+  }
+}

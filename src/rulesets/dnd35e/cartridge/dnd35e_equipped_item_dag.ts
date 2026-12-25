@@ -552,6 +552,11 @@ export function buildActorNaturalWeaponLimbs(
           critMultiplier: nw.critMultiplier,
           ...(nw.reachFt !== undefined ? { reachFt: nw.reachFt } : {}),
           ...(nw.autoHit !== undefined ? { autoHit: nw.autoHit } : {}),
+          ...(nw.isTouchAttack !== undefined ? { isTouchAttack: nw.isTouchAttack } : {}),
+          ...(nw.dealsNoHpDamage !== undefined ? { dealsNoHpDamage: nw.dealsNoHpDamage } : {}),
+          ...(nw.isRanged !== undefined ? { isRanged: nw.isRanged } : {}),
+          ...(nw.rangeIncrementFt !== undefined ? { rangeIncrementFt: nw.rangeIncrementFt } : {}),
+          ...(nw.volleyPoolId !== undefined ? { volleyPoolId: nw.volleyPoolId } : {}),
           ...(nw.riders !== undefined ? { riders: nw.riders } : {})
         });
       }
@@ -578,6 +583,11 @@ export function buildActorNaturalWeaponLimbs(
       critMultiplier: nw.critMultiplier,
       ...(nw.reachFt !== undefined ? { reachFt: nw.reachFt } : {}),
       ...(nw.autoHit !== undefined ? { autoHit: nw.autoHit } : {}),
+      ...(nw.isTouchAttack !== undefined ? { isTouchAttack: nw.isTouchAttack } : {}),
+      ...(nw.dealsNoHpDamage !== undefined ? { dealsNoHpDamage: nw.dealsNoHpDamage } : {}),
+      ...(nw.isRanged !== undefined ? { isRanged: nw.isRanged } : {}),
+      ...(nw.rangeIncrementFt !== undefined ? { rangeIncrementFt: nw.rangeIncrementFt } : {}),
+      ...(nw.volleyPoolId !== undefined ? { volleyPoolId: nw.volleyPoolId } : {}),
       ...(nw.riders !== undefined ? { riders: nw.riders } : {})
     });
   }

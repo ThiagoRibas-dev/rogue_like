@@ -1,0 +1,46 @@
+{
+  "telekinesis": {
+    "id": "telekinesis",
+    "name": "Telekinesis",
+    "description": "Moves objects or creatures mentally with sustained force, combat maneuver, or violent thrust.",
+    "level": 5,
+    "levelByClass": { "wizard": 5, "sorcerer": 5 },
+    "levelByDomain": {},
+    "levelByAccessTag": {},
+    "school": "transmutation",
+    "descriptors": [],
+    "classification": "spell",
+    "castingTime": "standard",
+    "range": "long",
+    "duration": "concentration, up to 1 round/level",
+    "components": { "verbal": true, "somatic": true, "material": false, "focus": false, "divineFocus": false, "sacrifice": false, "corrupt": false, "casterCosts": [] },
+    "allowsSpellResistance": true,
+    "savingThrow": { "saveType": "will", "effect": "negates" },
+    "aoeShape": "single",
+    "aoeRadiusFt": 0,
+    "effectUnits": [
+      {
+        "unitId": "telekinesis_violent_thrust",
+        "targetRole": "primary_target",
+        "type": "damage",
+        "dice": "1d6",
+        "projectileCountScaling": {
+          "baseValue": 0,
+          "perCL": 1,
+          "clStepInterval": 1,
+          "startAboveCL": 0,
+          "minCap": 1,
+          "maxCap": 15
+        },
+        "damageType": "bludgeoning",
+        "savingThrow": {
+          "saveType": "will",
+          "effect": "negates"
+        },
+        "allowsSpellResistance": true,
+        "metamagicScalable": true
+      }
+    ],
+    "tags": ["arcane", "transmutation", "force", "tactical"]
+  }
+}

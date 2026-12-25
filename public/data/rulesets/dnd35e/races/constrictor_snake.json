@@ -85,7 +85,17 @@
         "damageDice": "1d3",
         "damageType": "piercing",
         "critThreatMin": 20,
-        "critMultiplier": 2
+        "critMultiplier": 2,
+        "riders": [
+          {
+            "riderId": "constrictor_snake_grab_constrict",
+            "type": "improved_grab",
+            "delivery": "injury",
+            "constrictDamageDice": "1d3",
+            "constrictDamageType": "bludgeoning",
+            "initialEffectDescription": "Improved Grab & Constrict (1d3)"
+          }
+        ]
       }
     ],
     "defaultEquipment": [],

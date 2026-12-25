@@ -1,0 +1,34 @@
+{
+  "polymorph": {
+    "id": "polymorph",
+    "name": "Polymorph",
+    "description": "Transforms a willing living creature into another living creature form of equal or lower Hit Dice.",
+    "level": 4,
+    "levelByClass": { "wizard": 4, "sorcerer": 4 },
+    "levelByDomain": {},
+    "levelByAccessTag": {},
+    "school": "transmutation",
+    "descriptors": [],
+    "classification": "spell",
+    "castingTime": "standard",
+    "range": "touch",
+    "duration": "1 min/level",
+    "components": { "verbal": true, "somatic": true, "material": true, "focus": false, "divineFocus": false, "sacrifice": false, "corrupt": false, "casterCosts": [] },
+    "allowsSpellResistance": false,
+    "aoeShape": "single",
+    "aoeRadiusFt": 0,
+    "effectUnits": [
+      {
+        "unitId": "polymorph_overlay",
+        "targetRole": "primary_target",
+        "type": "form_overlay",
+        "overlayMode": "polymorph",
+        "allowedCreatureTypes": ["animal", "humanoid", "monstrous_humanoid", "magical_beast", "giant", "dragon", "aberration"],
+        "grantsExAbilities": true,
+        "grantsSuAbilities": false,
+        "freeActionFormShift": false
+      }
+    ],
+    "tags": ["arcane", "transmutation", "polymorph", "transformation"]
+  }
+}

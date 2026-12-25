@@ -1,13 +1,17 @@
-import { getComponent } from '../../../core/ecs/ecs_core.ts';
+import { addComponent, getComponent } from '../../../core/ecs/ecs_core.ts';
+import { resolveEntityDisplayName } from '../../../core/ecs/ecs_display.ts';
+import { consumeResourcePool } from '../../../core/ecs/ecs_lifecycle.ts';
 import { reportActorActionBlocked } from '../../../systems/feedback.system.ts';
 import { appendInteractionFrame, createInteractionChain } from '../../../systems/interaction_provenance.system.ts';
 import { addMessage, MessageLogCategory } from '../../../systems/message.system.ts';
 import {
   ComponentType,
+  type DamageComponent,
   type FighterComponent,
   type InteractionChain,
   type PositionComponent,
   type PropertyOverlayComponent,
+  type ResourcePoolComponent,
   type StructuralComponent
 } from '../../../types/components.types.ts';
 import { EngineMode, type EntityId, type GameState } from '../../../types/game-state.types.ts';
@@ -22,9 +26,13 @@ import {
 import { executeCombatStrikeExchange, type StrikeManeuverOverlay } from '../combat/combat_exchange_pipeline.ts';
 import { evaluateOffTurnImmediateReactions } from '../combat/immediate_reactions.ts';
 import { DND35E_COMBAT_EFFECT_TAG, DND35E_RULE_KEY } from '../constants/protocol_keys.constants.ts';
+import { collectActorEffectBundles } from '../effect_bundle.ts';
+import { evaluateDiceExpression } from '../math/dice.ts';
+import { dndFloor } from '../math/multipliers.ts';
 import { isRiderInFullMountCover } from '../ride_mount_resolver.ts';
 import { isTargetWithinMeleeReach } from '../spatial/footprint_resolver.ts';
 import { getDnD35EntityData, setDnD35EntityData } from '../srd_registry.ts';
+import { type DnD35RendProfile, getDnD35SystemContent } from '../types/dnd35e_system.types.ts';
 import { resolveEffectiveEntityDataWithOverlays } from '../wild_shape.ts';
 import { evaluateDnD35eEntityDAG } from './dnd35e_dag_adapter.ts';
 import { processDnD35eDamage } from './dnd35e_damage_processor.ts';
@@ -217,10 +225,22 @@ export function resolveDnD35eMeleeAttack(
   let anyStrikeAttempted = false;
   let defenderHpRemaining = targetFighter.hp;
   let cleavesUsedThisTurn = 0;
+  const hitsByNaturalWeaponId: Record<string, number> = {};
 
   for (let sIdx = 0; sIdx < prep.strikes.length; sIdx++) {
     const strike = prep.strikes[sIdx]!;
-    if (options?.enforceReach === true || prep.isFullAttack) {
+    if (strike.volleyPoolId !== undefined) {
+      const poolComp = getComponent(runningState, attackerId, ComponentType.ResourcePool) as
+        ResourcePoolComponent | undefined;
+      if (poolComp?.pools[strike.volleyPoolId] !== undefined) {
+        const spend = consumeResourcePool(runningState, attackerId, strike.volleyPoolId, 1);
+        if (!spend.allowed) {
+          continue;
+        }
+        runningState = spend.state;
+      }
+    }
+    if ((options?.enforceReach === true || prep.isFullAttack) && strike.isRanged !== true) {
       const strikeReachCheck = isTargetWithinMeleeReach(runningState, attackerId, defenderId, prep.attackerEval, {
         strikeReachFtOverride: strike.reachFt,
         strikesAdjacentOverride: strike.strikesAdjacent
@@ -255,9 +275,51 @@ export function resolveDnD35eMeleeAttack(
     runningState = exchangeRes.state;
     defenderHpRemaining = exchangeRes.defenderHpRemaining;
     cleavesUsedThisTurn = exchangeRes.cleavesUsedThisTurn;
+    if (exchangeRes.hit && strike.naturalWeaponId) {
+      hitsByNaturalWeaponId[strike.naturalWeaponId] = (hitsByNaturalWeaponId[strike.naturalWeaponId] ?? 0) + 1;
+    }
 
     if (defenderHpRemaining <= 0) {
       break;
+    }
+  }
+
+  if (defenderHpRemaining > 0) {
+    const sysContent = getDnD35SystemContent(runningState.campaign);
+    if (sysContent) {
+      const rendProfiles: DnD35RendProfile[] = [];
+      for (const { bundle } of collectActorEffectBundles(prep.attackerData, sysContent)) {
+        if (bundle.rendProfile) {
+          rendProfiles.push(bundle.rendProfile);
+        }
+      }
+      const strMod = prep.attackerEval.dagResult.effectiveAbilityModifiers.str;
+      for (const rend of rendProfiles) {
+        if ((hitsByNaturalWeaponId[rend.requiredNaturalWeaponId] ?? 0) < rend.minHitsInRoutine) continue;
+        const strBonus = strMod > 0 ? dndFloor(strMod * rend.strMultiplier) : strMod;
+        const rendDmg = Math.max(1, evaluateDiceExpression(rend.damageDice).total + strBonus);
+        const existingDmg = getComponent(runningState, defenderId, ComponentType.Damage) as DamageComponent | undefined;
+        runningState = addComponent(runningState, defenderId, {
+          type: ComponentType.Damage,
+          instances: [
+            ...(existingDmg?.instances ?? []),
+            {
+              amount: rendDmg,
+              sourceEntityId: attackerId,
+              tags: ['melee', 'physical', 'rend', rend.damageType],
+              interaction: actionInteraction
+            }
+          ]
+        });
+        runningState = processDnD35eDamage(runningState);
+        const attName = resolveEntityDisplayName(runningState, attackerId, 'Creature');
+        const defName = resolveEntityDisplayName(runningState, defenderId, 'Target');
+        runningState = addMessage(
+          runningState,
+          `[${rend.label ?? 'Rend'}] ${attName} latches on with both ${rend.requiredNaturalWeaponId} attacks and rends ${defName} for ${rendDmg} ${rend.damageType} damage!`,
+          MessageLogCategory.CombatHit
+        );
+      }
     }
   }
 

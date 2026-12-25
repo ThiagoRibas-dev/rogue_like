@@ -76,6 +76,17 @@
             "dc": 20,
             "initialEffectDescription": "Paralyzed 3d6 rounds",
             "durationDice": "3d6"
+          },
+          {
+            "riderId": "cube_engulf",
+            "type": "engulf",
+            "delivery": "contact",
+            "saveType": "ref",
+            "dc": 13,
+            "engulfDamageDice": "1d6",
+            "engulfDamageType": "acid",
+            "durationDice": "3d6",
+            "initialEffectDescription": "Engulf (pinned + 1d6 acid)"
           }
         ]
       }

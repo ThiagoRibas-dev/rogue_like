@@ -53,14 +53,9 @@
       ],
       "requireAllTags": true
     },
-    "energyResistances": {
-      "acid": 10,
-      "cold": 10
-    },
+    "energyResistances": {},
     "immunities": [
-      "fire",
-      "electricity",
-      "poison"
+      "fire"
     ],
     "vulnerabilities": [],
     "conditionalModifiers": [],
@@ -110,6 +105,80 @@
     },
     "hasPounce": false,
     "singleActionsOnly": false,
-    "cr": 20
+    "cr": 20,
+    "slaUnlocksByTier": {
+      "20": [
+        {
+          "spellId": "blasphemy",
+          "usesPerDay": 0,
+          "casterLevel": 20,
+          "casterLevelFormula": "fixed",
+          "scalingAbility": "cha"
+        },
+        {
+          "spellId": "dominate_monster",
+          "usesPerDay": 0,
+          "casterLevel": 20,
+          "casterLevelFormula": "fixed",
+          "scalingAbility": "cha"
+        },
+        {
+          "spellId": "greater_dispel_magic",
+          "usesPerDay": 0,
+          "casterLevel": 20,
+          "casterLevelFormula": "fixed",
+          "scalingAbility": "cha"
+        },
+        {
+          "spellId": "greater_teleport",
+          "usesPerDay": 0,
+          "casterLevel": 20,
+          "casterLevelFormula": "fixed",
+          "scalingAbility": "cha"
+        },
+        {
+          "spellId": "insanity",
+          "usesPerDay": 0,
+          "casterLevel": 20,
+          "casterLevelFormula": "fixed",
+          "scalingAbility": "cha"
+        },
+        {
+          "spellId": "power_word_stun",
+          "usesPerDay": 0,
+          "casterLevel": 20,
+          "casterLevelFormula": "fixed",
+          "scalingAbility": "cha"
+        },
+        {
+          "spellId": "telekinesis",
+          "usesPerDay": 0,
+          "casterLevel": 20,
+          "casterLevelFormula": "fixed",
+          "scalingAbility": "cha"
+        },
+        {
+          "spellId": "unholy_aura",
+          "usesPerDay": 0,
+          "casterLevel": 20,
+          "casterLevelFormula": "fixed",
+          "scalingAbility": "cha"
+        },
+        {
+          "spellId": "fire_storm",
+          "usesPerDay": 1,
+          "casterLevel": 20,
+          "casterLevelFormula": "fixed",
+          "scalingAbility": "cha"
+        },
+        {
+          "spellId": "implosion",
+          "usesPerDay": 1,
+          "casterLevel": 20,
+          "casterLevelFormula": "fixed",
+          "scalingAbility": "cha"
+        }
+      ]
+    }
   }
 }

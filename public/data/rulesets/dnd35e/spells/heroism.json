@@ -1,0 +1,45 @@
+{
+  "heroism": {
+    "id": "heroism",
+    "name": "Heroism",
+    "description": "Imbues a single creature with great bravery and morale: +2 morale bonus on attack rolls, saves, and skill checks.",
+    "level": 3,
+    "levelByClass": { "wizard": 3, "sorcerer": 3, "bard": 2 },
+    "levelByDomain": {},
+    "levelByAccessTag": {},
+    "school": "enchantment",
+    "subschool": "compulsion",
+    "descriptors": ["mind_affecting"],
+    "classification": "spell",
+    "castingTime": "standard",
+    "range": "touch",
+    "duration": "10 min/level",
+    "components": { "verbal": true, "somatic": true, "material": false, "focus": false, "divineFocus": false, "sacrifice": false, "corrupt": false, "casterCosts": [] },
+    "allowsSpellResistance": true,
+    "savingThrow": { "saveType": "will", "effect": "harmless" },
+    "aoeShape": "single",
+    "aoeRadiusFt": 0,
+    "effectBundle": {
+      "bundleId": "heroism_bundle",
+      "name": "Heroism",
+      "category": "trait",
+      "usageMode": "passive",
+      "modifiers": [
+        { "id": "heroism_atk", "target": "attack_bonus", "value": 2, "type": "morale" },
+        { "id": "heroism_saves", "target": "saves", "value": 2, "type": "morale" },
+        { "id": "heroism_skills", "target": "all_skills", "value": 2, "type": "morale" }
+      ],
+      "ruleOverrides": [],
+      "grantedTags": [],
+      "grantedFeats": [],
+      "virtualFeatGrants": [],
+      "classSkillsAdded": [],
+      "immunities": [],
+      "vulnerabilities": [],
+      "energyResistances": {},
+      "activatedAbilities": []
+    },
+    "effectUnits": [],
+    "tags": ["arcane", "enchantment", "compulsion", "mind_affecting", "buff"]
+  }
+}

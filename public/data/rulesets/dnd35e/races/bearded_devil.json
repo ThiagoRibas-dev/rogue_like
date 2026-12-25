@@ -8,7 +8,8 @@
     "subtypes": [
       "evil",
       "extraplanar",
-      "lawful"
+      "lawful",
+      "baatezu"
     ],
     "size": "medium",
     "baseLandSpeedFt": 40,
@@ -60,14 +61,8 @@
         "good"
       ]
     },
-    "energyResistances": {
-      "acid": 10,
-      "cold": 10
-    },
-    "immunities": [
-      "fire",
-      "poison"
-    ],
+    "energyResistances": {},
+    "immunities": [],
     "vulnerabilities": [],
     "conditionalModifiers": [],
     "traitBundles": [],
@@ -114,6 +109,17 @@
     },
     "hasPounce": false,
     "singleActionsOnly": false,
-    "cr": 5
+    "cr": 5,
+    "slaUnlocksByTier": {
+      "6": [
+        {
+          "spellId": "greater_teleport",
+          "usesPerDay": 0,
+          "casterLevel": 12,
+          "casterLevelFormula": "fixed",
+          "scalingAbility": "cha"
+        }
+      ]
+    }
   }
 }

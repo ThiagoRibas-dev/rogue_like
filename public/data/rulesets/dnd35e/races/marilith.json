@@ -53,15 +53,8 @@
       ],
       "requireAllTags": true
     },
-    "energyResistances": {
-      "acid": 10,
-      "cold": 10,
-      "fire": 10
-    },
-    "immunities": [
-      "electricity",
-      "poison"
-    ],
+    "energyResistances": {},
+    "immunities": [],
     "vulnerabilities": [],
     "conditionalModifiers": [],
     "traitBundles": [],
@@ -91,7 +84,17 @@
         "damageDice": "4d6",
         "damageType": "bludgeoning",
         "critThreatMin": 20,
-        "critMultiplier": 2
+        "critMultiplier": 2,
+        "riders": [
+          {
+            "riderId": "marilith_tail_constrict",
+            "type": "improved_grab",
+            "delivery": "injury",
+            "constrictDamageDice": "4d6",
+            "constrictDamageType": "bludgeoning",
+            "initialEffectDescription": "Improved Grab & Constrict (4d6)"
+          }
+        ]
       }
     ],
     "defaultEquipment": [
@@ -151,6 +154,73 @@
     },
     "hasPounce": false,
     "singleActionsOnly": false,
-    "cr": 17
+    "cr": 17,
+    "slaUnlocksByTier": {
+      "16": [
+        {
+          "spellId": "align_weapon",
+          "usesPerDay": 0,
+          "casterLevel": 16,
+          "casterLevelFormula": "fixed",
+          "scalingAbility": "cha"
+        },
+        {
+          "spellId": "blade_barrier",
+          "usesPerDay": 0,
+          "casterLevel": 16,
+          "casterLevelFormula": "fixed",
+          "scalingAbility": "cha"
+        },
+        {
+          "spellId": "greater_teleport",
+          "usesPerDay": 0,
+          "casterLevel": 16,
+          "casterLevelFormula": "fixed",
+          "scalingAbility": "cha"
+        },
+        {
+          "spellId": "magic_weapon",
+          "usesPerDay": 0,
+          "casterLevel": 16,
+          "casterLevelFormula": "fixed",
+          "scalingAbility": "cha"
+        },
+        {
+          "spellId": "project_image",
+          "usesPerDay": 0,
+          "casterLevel": 16,
+          "casterLevelFormula": "fixed",
+          "scalingAbility": "cha"
+        },
+        {
+          "spellId": "polymorph",
+          "usesPerDay": 0,
+          "casterLevel": 16,
+          "casterLevelFormula": "fixed",
+          "scalingAbility": "cha"
+        },
+        {
+          "spellId": "see_invisibility",
+          "usesPerDay": 0,
+          "casterLevel": 16,
+          "casterLevelFormula": "fixed",
+          "scalingAbility": "cha"
+        },
+        {
+          "spellId": "telekinesis",
+          "usesPerDay": 0,
+          "casterLevel": 16,
+          "casterLevelFormula": "fixed",
+          "scalingAbility": "cha"
+        },
+        {
+          "spellId": "unholy_aura",
+          "usesPerDay": 0,
+          "casterLevel": 16,
+          "casterLevelFormula": "fixed",
+          "scalingAbility": "cha"
+        }
+      ]
+    }
   }
 }
