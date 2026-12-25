@@ -29,13 +29,13 @@
     "extraSkillPointsFirstLevel": 0,
     "extraSkillPointsPerLevel": 0,
     "energyResistances": {},
-    "immunities": [],
+    "immunities": [
+      "paralysis",
+      "phantasm",
+      "poison"
+    ],
     "vulnerabilities": [],
-    "saveBonuses": {
-      "fort": 2,
-      "ref": 2,
-      "will": 2
-    },
+    "saveBonuses": {},
     "conditionalModifiers": [
       {
         "id": "dodge_vs_giants",
@@ -60,6 +60,18 @@
             "orc",
             "subtype:goblinoid",
             "goblinoid"
+          ]
+        }
+      },
+      {
+        "id": "dwarven_resistance_spells",
+        "target": "saves",
+        "value": 2,
+        "type": "racial",
+        "condition": {
+          "effectTagsAny": [
+            "classification:spell",
+            "classification:sp"
           ]
         }
       }
@@ -110,6 +122,22 @@
     "naturalWeapons": [],
     "feats": [],
     "skillRanks": {},
+    "slaUnlocksByTier": {
+      "all": [
+        {
+          "spellId": "enlarge_person",
+          "usesPerDay": 1,
+          "casterLevelFormula": "total_hd",
+          "scalingAbility": "cha"
+        },
+        {
+          "spellId": "invisibility",
+          "usesPerDay": 1,
+          "casterLevelFormula": "total_hd",
+          "scalingAbility": "cha"
+        }
+      ]
+    },
     "hasPounce": false,
     "singleActionsOnly": false
   }

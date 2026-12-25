@@ -304,6 +304,13 @@ export interface DnD35EntityData {
   readonly flankingRelations?: DnD35FlankingRelations | undefined;
   /** Light Blindness acclimation state (`'blinded'` on abrupt entry, `'acclimated'` on turn start). */
   readonly lightExposure?: 'blinded' | 'acclimated' | undefined;
+  /** Consecutive harsh environmental cold/heat exposure state (DMG p. 302–303 DC escalation). */
+  readonly environmentalExposure?:
+    | {
+        readonly kind: 'cold' | 'heat';
+        readonly checks: number;
+      }
+    | undefined;
   /** Effective Challenge Rating stored on creatures/NPCs for DMG Table 2-6 XP computation. */
   readonly cr?: number | undefined;
   /** Active physical restraint binding parameters when secured by manacles or ropes. */

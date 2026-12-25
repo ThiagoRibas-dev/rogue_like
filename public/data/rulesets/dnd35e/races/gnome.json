@@ -32,11 +32,7 @@
     "energyResistances": {},
     "immunities": [],
     "vulnerabilities": [],
-    "saveBonuses": {
-      "fort": 2,
-      "ref": 2,
-      "will": 2
-    },
+    "saveBonuses": {},
     "conditionalModifiers": [
       {
         "id": "dodge_vs_giants",
@@ -63,9 +59,56 @@
             "goblinoid"
           ]
         }
+      },
+      {
+        "id": "gnome_resistance_illusions",
+        "target": "saves",
+        "value": 2,
+        "type": "racial",
+        "condition": {
+          "effectTagsAny": [
+            "school:illusion",
+            "illusion"
+          ]
+        }
+      },
+      {
+        "id": "gnome_illusion_spell_dc",
+        "target": "spell_save_dc",
+        "value": 1,
+        "type": "racial",
+        "condition": {
+          "effectTagsAny": [
+            "school:illusion"
+          ]
+        }
       }
     ],
-    "traitBundles": [],
+    "traitBundles": [
+      {
+        "bundleId": "gnome_keen_senses_alchemy",
+        "name": "Gnome Senses & Alchemy",
+        "category": "ex",
+        "usageMode": "passive",
+        "description": "+2 racial bonus on Listen checks and Craft (alchemy) checks.",
+        "grantedTags": [],
+        "modifiers": [
+          {
+            "id": "gnome_listen_bonus",
+            "target": "skill:listen",
+            "value": 2,
+            "type": "racial"
+          },
+          {
+            "id": "gnome_craft_alchemy_bonus",
+            "target": "skill:craft_alchemy",
+            "value": 2,
+            "type": "racial"
+          }
+        ],
+        "ruleOverrides": []
+      }
+    ],
     "weaponFamiliarityIds": [
       "gnome_hooked_hammer"
     ],
@@ -76,6 +119,17 @@
     "naturalWeapons": [],
     "feats": [],
     "skillRanks": {},
+    "slaUnlocksByTier": {
+      "all": [
+        {
+          "spellId": "speak_with_animals",
+          "usesPerDay": 1,
+          "casterLevel": 1,
+          "casterLevelFormula": "fixed",
+          "scalingAbility": "cha"
+        }
+      ]
+    },
     "hasPounce": false,
     "singleActionsOnly": false
   }

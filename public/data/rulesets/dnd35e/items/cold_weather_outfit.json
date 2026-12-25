@@ -12,8 +12,36 @@
     "baseValue": 8,
     "currencyUnit": "gp",
     "tags": [
-      "clothing_outfit"
+      "clothing_outfit",
+      "slot:back"
     ],
+    "equippable": {
+      "slot": "back",
+      "attackBonus": 0,
+      "defenseBonus": 0,
+      "maxHpBonus": 0,
+      "carryBonus": 0
+    },
+    "effectBundle": {
+      "bundleId": "item_cold_weather_outfit",
+      "name": "Cold Weather Outfit",
+      "category": "item",
+      "usageMode": "passive",
+      "description": "+5 circumstance bonus on Fortitude saves against cold exposure.",
+      "modifiers": [
+        {
+          "id": "cold_weather_fort_bonus",
+          "target": "fort",
+          "value": 5,
+          "type": "circumstance",
+          "condition": {
+            "effectTagsAny": [
+              "env:cold"
+            ]
+          }
+        }
+      ]
+    },
     "spriteId": "dcss_item_armor_back_cloak_2"
   }
 }

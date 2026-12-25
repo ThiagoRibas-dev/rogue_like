@@ -523,7 +523,8 @@ export const DND35E_RULE_KEY = {
   FlySpeedFromLandMultiplier: 'movement_speed_from_land:fly',
   SwimSpeedFromLandMultiplier: 'movement_speed_from_land:swim',
   ClimbSpeedFromLandMultiplier: 'movement_speed_from_land:climb',
-  BurrowSpeedFromLandMultiplier: 'movement_speed_from_land:burrow'
+  BurrowSpeedFromLandMultiplier: 'movement_speed_from_land:burrow',
+  ImmuneEnvironmentalHeatCold: 'immune_environmental_heat_cold'
 } as const;
 
 /** Canonical D&D 3.5e actor ground/terrain occupation semantic tags (`terrain:*`). */
@@ -832,7 +833,8 @@ export const DND35E_IMMUNITY_KEY = {
   Nonlethal: 'nonlethal',
   Polymorph: 'polymorph',
   GazeAttacks: 'gaze_attacks',
-  VisualIllusions: 'visual_illusions'
+  VisualIllusions: 'visual_illusions',
+  Phantasm: 'phantasm'
 } as const;
 
 /** Union of canonical D&D 3.5e immunity keys. */

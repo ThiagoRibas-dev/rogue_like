@@ -34,12 +34,25 @@
       "perHitDie": 1
     },
     "energyResistances": {},
-    "immunities": [],
+    "immunities": [
+      "sleep"
+    ],
     "vulnerabilities": [],
-    "saveBonuses": {
-      "will": 2
-    },
-    "conditionalModifiers": [],
+    "saveBonuses": {},
+    "conditionalModifiers": [
+      {
+        "id": "drow_resistance_spells_will",
+        "target": "will",
+        "value": 2,
+        "type": "racial",
+        "condition": {
+          "effectTagsAny": [
+            "classification:spell",
+            "classification:sp"
+          ]
+        }
+      }
+    ],
     "traitBundles": [
       {
         "bundleId": "light_blindness",
@@ -87,6 +100,22 @@
     "naturalWeapons": [],
     "feats": [],
     "skillRanks": {},
+    "slaUnlocksByTier": {
+      "all": [
+        {
+          "spellId": "darkness",
+          "usesPerDay": 1,
+          "casterLevelFormula": "total_hd",
+          "scalingAbility": "cha"
+        },
+        {
+          "spellId": "faerie_fire",
+          "usesPerDay": 1,
+          "casterLevelFormula": "total_hd",
+          "scalingAbility": "cha"
+        }
+      ]
+    },
     "hasPounce": false,
     "singleActionsOnly": false
   }

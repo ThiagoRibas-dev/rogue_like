@@ -60,6 +60,7 @@ import { resolveTypedModifiers } from '../modifiers/stacking_engine.ts';
 import { checkMagicalAbilityHealingAllowed, cureOrTreatDnD35eAfflictions } from '../afflictions/affliction_cure.ts';
 import { exposeActorToAffliction } from '../afflictions/affliction_exposure.ts';
 import { applyDnD35eAbilityLossToActor } from '../combat/ability_loss_helper.ts';
+import { hasActorImmunity } from '../semantic_tags.ts';
 import { getDnD35EntityData, getDnD35ItemsRegistry, setDnD35EntityData } from '../srd_registry.ts';
 import {
   ALL_ABILITY_IDS,
@@ -120,6 +121,13 @@ const CURE_ONLY_CONDITION_SENTINELS: ReadonlySet<string> = new Set([
   'flesh_restored',
   'poison_neutralized'
 ]);
+
+/** Canonical condition ID -> actor immunity token(s) blocking condition application from spells. */
+const CONDITION_IMMUNITY_KEY_MAP: Readonly<Record<string, ReadonlyArray<string>>> = {
+  paralyzed: [DND35E_IMMUNITY_KEY.Paralysis],
+  asleep: [DND35E_IMMUNITY_KEY.Sleep],
+  stunned: [DND35E_IMMUNITY_KEY.Stunning, 'stun']
+};
 
 /** Maximum radius in feet for Healing Hymn performance aura (`30 ft`, Complete Champion p. 47). */
 export const HEALING_HYMN_RADIUS_FT = 30;
@@ -1026,11 +1034,28 @@ function applySingleSpellUnit(
       const targetDnd = getDnD35EntityData(runningState, targetId);
       const filtered = targetDnd.conditions.filter((c) => !cureSet.has(c) || blockedCureSet.has(c.toLowerCase()));
       const rawCondId = unit.conditionId;
+      const conditionImmunityKeys = CONDITION_IMMUNITY_KEY_MAP[rawCondId];
+      let blockedByImmunity = false;
+      if (conditionImmunityKeys !== undefined) {
+        const condTargetDag = evaluateDnD35eEntityDAG(runningState, targetId);
+        const targetImm = condTargetDag?.dndData.immunities ?? targetDnd.immunities;
+        const targetSelfTags = condTargetDag?.selfTags ?? [];
+        blockedByImmunity = conditionImmunityKeys.some((k) => hasActorImmunity(targetImm, targetSelfTags, k));
+      }
       const isValidCondition =
+        !blockedByImmunity &&
         rawCondId !== 'none' &&
         (sysContent?.conditionEffects === undefined
           ? !CURE_ONLY_CONDITION_SENTINELS.has(rawCondId)
           : sysContent.conditionEffects[rawCondId] !== undefined);
+      if (blockedByImmunity) {
+        const targetName = resolveEntityDisplayName(runningState, targetId, 'Target');
+        runningState = addMessage(
+          runningState,
+          `${targetName} is immune to ${rawCondId}!`,
+          MessageLogCategory.CombatMiss
+        );
+      }
       if (unit.afflictionId !== undefined) {
         if (filtered.length !== targetDnd.conditions.length) {
           runningState = setDnD35EntityData(runningState, targetId, { ...targetDnd, conditions: filtered });

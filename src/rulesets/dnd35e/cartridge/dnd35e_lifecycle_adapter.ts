@@ -62,6 +62,7 @@ import {
   syncSpatialFlankingGraph
 } from '../spatial/flanking_graph.ts';
 import { resolveTileLightReading } from '../spatial/cover_senses.ts';
+import { processActorEnvironmentalTemperatureExposure } from '../spatial/environmental_exposure.ts';
 import { syncDnD35eActorSpatialFootprint } from '../spatial/footprint_resolver.ts';
 import { FEET_PER_GRID_SQUARE } from '../spatial/grid_geometry.ts';
 import { evaluateActorLightExposure } from '../spatial/light_exposure.ts';
@@ -617,6 +618,11 @@ export function onDnD35eWorldHourElapsed(state: GameState, hoursElapsed: number)
       dndData = { ...restDnd, metaSlaLastRefreshedDay: currentDay };
       nextState = setDnD35EntityData(nextState, entityId, dndData);
     }
+    const exposureRes = processActorEnvironmentalTemperatureExposure(nextState, entityId, hoursElapsed);
+    nextState = exposureRes.state;
+    if (exposureRes.inHarshEnvironment) continue;
+
+    dndData = getDnD35EntityData(nextState, entityId);
     if (dndData.nonlethalDamage <= 0) continue;
     if (dndData.abilityScores?.con?.base === null) continue;
 

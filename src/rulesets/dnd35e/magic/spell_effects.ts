@@ -28,7 +28,10 @@ import type { MetamagicSpellModifiers } from './metamagic_dispel.ts';
 export function projectSpellEffectTags(
   spell: DnD35SpellDefinition,
   metamagic?: MetamagicSpellModifiers,
-  options?: { readonly castingTradition?: 'arcane' | 'divine' | 'none' | undefined }
+  options?: {
+    readonly castingTradition?: 'arcane' | 'divine' | 'none' | undefined;
+    readonly classificationOverride?: DnD35SpellDefinition['classification'] | undefined;
+  }
 ): ReadonlyArray<string> {
   const tags = new Set<string>();
 
@@ -57,7 +60,7 @@ export function projectSpellEffectTags(
   if (hasNonlethalOrIncapacitatingUnit) {
     tags.add('damage_mode:nonlethal');
   }
-  tags.add(`classification:${spell.classification}`);
+  tags.add(`classification:${options?.classificationOverride ?? spell.classification}`);
 
   if (spell.components.verbal && !metamagic?.silent) {
     tags.add('component:verbal');

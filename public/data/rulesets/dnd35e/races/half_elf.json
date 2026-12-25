@@ -31,13 +31,68 @@
     "extraSkillPointsFirstLevel": 0,
     "extraSkillPointsPerLevel": 0,
     "energyResistances": {},
-    "immunities": [],
+    "immunities": [
+      "sleep"
+    ],
     "vulnerabilities": [],
-    "saveBonuses": {
-      "will": 2
-    },
-    "conditionalModifiers": [],
-    "traitBundles": [],
+    "saveBonuses": {},
+    "conditionalModifiers": [
+      {
+        "id": "half_elf_resistance_enchantment",
+        "target": "saves",
+        "value": 2,
+        "type": "racial",
+        "condition": {
+          "effectTagsAny": [
+            "school:enchantment",
+            "enchantment"
+          ]
+        }
+      }
+    ],
+    "traitBundles": [
+      {
+        "bundleId": "half_elf_traits",
+        "name": "Half-Elf Senses & Diplomacy",
+        "category": "ex",
+        "usageMode": "passive",
+        "description": "+1 racial bonus on Diplomacy, Gather Information, Listen, Search, and Spot checks.",
+        "grantedTags": [],
+        "modifiers": [
+          {
+            "id": "half_elf_diplomacy_bonus",
+            "target": "skill:diplomacy",
+            "value": 1,
+            "type": "racial"
+          },
+          {
+            "id": "half_elf_gather_info_bonus",
+            "target": "skill:gather_information",
+            "value": 1,
+            "type": "racial"
+          },
+          {
+            "id": "half_elf_listen_bonus",
+            "target": "skill:listen",
+            "value": 1,
+            "type": "racial"
+          },
+          {
+            "id": "half_elf_search_bonus",
+            "target": "skill:search",
+            "value": 1,
+            "type": "racial"
+          },
+          {
+            "id": "half_elf_spot_bonus",
+            "target": "skill:spot",
+            "value": 1,
+            "type": "racial"
+          }
+        ],
+        "ruleOverrides": []
+      }
+    ],
     "weaponFamiliarityIds": [],
     "automaticLanguages": [
       "common",

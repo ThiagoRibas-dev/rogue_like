@@ -32,11 +32,7 @@
     "energyResistances": {},
     "immunities": [],
     "vulnerabilities": [],
-    "saveBonuses": {
-      "fort": 2,
-      "ref": 2,
-      "will": 2
-    },
+    "saveBonuses": {},
     "conditionalModifiers": [
       {
         "id": "dodge_vs_giants",
@@ -66,17 +62,43 @@
       },
       {
         "id": "dwarven_resistance_poison",
-        "target": "save_all",
+        "target": "saves",
         "value": 2,
         "type": "racial",
         "condition": {
           "effectTagsAny": [
-            "effect:poison"
+            "effect:poison",
+            "poison"
+          ]
+        }
+      },
+      {
+        "id": "dwarven_resistance_spells",
+        "target": "saves",
+        "value": 2,
+        "type": "racial",
+        "condition": {
+          "effectTagsAny": [
+            "classification:spell",
+            "classification:sp"
           ]
         }
       }
     ],
-    "traitBundles": [],
+    "traitBundles": [
+      {
+        "bundleId": "stability",
+        "name": "Stability",
+        "category": "ex",
+        "usageMode": "passive",
+        "description": "+4 bonus to resist bull rush or trip attempts when standing firmly on the ground.",
+        "grantedTags": [
+          "trait:stability"
+        ],
+        "modifiers": [],
+        "ruleOverrides": []
+      }
+    ],
     "weaponFamiliarityIds": [
       "dwarven_waraxe",
       "dwarven_urgrosh"

@@ -3120,17 +3120,17 @@ Audit all 24 prestige classes (e.g., `assassin`, `blackguard`, `skullclanhunter`
   - `skullclanhunter`: `track_undead`, `immunity_undead_fear` (source-scoped fear immunity), ability-damage half of `immunity_ability_damage_drain`
   - `urbansavant`: `urban_savvy`
 
-## ⬜ Milestone 240: Humanoid Races Parity (65 files, 159.5 KB)
+## ✅ Milestone 240: Humanoid Races Parity (65 files, 159.5 KB)
 
 Audit all 65 humanoid races (all playable PHB/subrace entries plus humanoid monsters).
 
-- [ ] **Task 240.1 — Playable & Humanoid Racial Traits (`public/data/rulesets/dnd35e/races/`)**: Fix missing PHB/SRD racial bonuses, immunities, and senses—including adding `dwarf.json`'s missing `+2` racial save bonus vs. poison, checking `jungle_halfling.json`, and auditing `troglodyte` stench / humanoid natural-attack riders.
+- [x] **Task 240.1 — Playable & Humanoid Racial Traits (`public/data/rulesets/dnd35e/races/`)**: All 36 automated M240 findings resolved (`36` → `0`). Added shared `normalizeSaveTargetStat`, equipped-item conditional saves in `computeMarginalConditionalSaveBonus`, `classificationOverride: 'sp'` for SLAs, generic spell descriptor/subschool/condition immunity gates (`sleep`, `paralysis`, `phantasm`, etc.), and live hourly environmental cold/heat exposure (`environmental_exposure.ts`, `cold_weather_outfit` in `slot:back`, `endure_elements`, nonlethal recovery suppression). Scoped saves/immunities/skills/DCs/existing-spell SLAs across dwarf, duergar, earth_dwarf, gnome, svirfneblin, elf, half_elf, drow, halfling, air_gnome/air_goblin (`trait:no_breathe`, `immune:suffocation`, `immune:inhaled_poison`), and all 18 `arctic_*`/`desert_*` (`env:cold`/`env:heat`) races; verified `jungle_halfling` UA accuracy. Missing spells (`dancing_lights`, `ghost_sound`, `prestidigitation`) noted for later; `troglodyte` 30-ft Stench aura deferred to Task 241.1.
 
 ## ⬜ Milestone 241: Non-Dragon Monster Races Parity (97 files, 233.7 KB)
 
 Audit all 97 non-dragon, non-humanoid bestiary races (`animal` 38, `magical_beast` 12, `undead` 11, `outsider` 9, `giant` 8, `elemental` 4, `construct` 4, `vermin` 4, `aberration` 3, `monstrous_humanoid` 3, etc.).
 
-- [ ] **Task 241.1 — Bestiary Traits, Immunities & Natural-Weapon Riders**: Audit monster-type inheritance, poison/disease immunities (elementals, oozes, constructs, outsiders, undead), and special attacks/qualities—including `ghoul`, `dire_rat`, `rat_swarm`, `mummy`, `wyvern`, `giant_spider`, `giant_centipede`, `monstrous_scorpion`, and `medusa`.
+- [ ] **Task 241.1 — Bestiary Traits, Immunities & Natural-Weapon Riders**: Audit monster-type inheritance, poison/disease immunities (elementals, oozes, constructs, outsiders, undead), and special attacks/qualities—including `ghoul`, `dire_rat`, `rat_swarm`, `mummy`, `wyvern`, `giant_spider`, `giant_centipede`, `monstrous_scorpion`, and `medusa`, plus a reusable **forced-save proximity aura** primitive covering monster stench/frightful-presence auras (also serving deferred `troglodyte` 30-ft oily Stench aura from M240, currently approximated as a bite contact rider).
 
 ## ⬜ Milestone 242: True Dragon Races Parity (13 files, 249.0 KB)
 

@@ -3167,6 +3167,26 @@
       "Do not duplicate or bypass exports from src/rulesets/dnd35e/spatial/grid_geometry.ts."
     ]
   },
+  "src/rulesets/dnd35e/spatial/environmental_exposure.ts": {
+    "domain": "D&D 3.5e: Layer 3 — Spatial Geometry & Senses",
+    "tier": "tier2_cartridge",
+    "responsibility": "Evaluates hourly SRD environmental cold/heat exposure (DMG p. 302–303): live voxel temperature checks, escalating Fort saves, nonlethal damage with energy resistance/immunity, fatigue escalation, endure_elements protection, and harsh-environment healing suppression.",
+    "canonicalEntryPoints": [
+      "processActorEnvironmentalTemperatureExposure",
+      "ENV_COLD_THRESHOLD_C",
+      "ENV_HEAT_THRESHOLD_C",
+      "ENV_ENDURE_ELEMENTS_MIN_C",
+      "ENV_ENDURE_ELEMENTS_MAX_C",
+      "ENV_EXPOSURE_BASE_DC"
+    ],
+    "ownershipBoundary": {
+      "includes": "Pure implementation and exports for src/rulesets/dnd35e/spatial/environmental_exposure.ts.",
+      "excludes": "Race-ID or item-ID branching, sub-hour tick loops, or rendering calls."
+    },
+    "antiPatterns": [
+      "Never branch on race or item IDs; evaluate `env:cold`/`env:heat`, `immune_environmental_heat_cold`, `hasActorImmunity`, and `resolveEffectiveEnergyResistance` generically."
+    ]
+  },
   "src/rulesets/dnd35e/spatial/light_exposure.ts": {
     "domain": "D&D 3.5e: Layer 3 — Spatial Geometry & Senses",
     "tier": "tier2_cartridge",

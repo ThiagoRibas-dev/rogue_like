@@ -67,6 +67,18 @@
             "subtype:air"
           ]
         }
+      },
+      {
+        "id": "dwarven_resistance_poison",
+        "target": "saves",
+        "value": 2,
+        "type": "racial",
+        "condition": {
+          "effectTagsAny": [
+            "effect:poison",
+            "poison"
+          ]
+        }
       }
     ],
     "traitBundles": [

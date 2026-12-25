@@ -6,16 +6,16 @@
 
 - **Ruleset files scanned:** **1764** JSON files across **21** subdirectories + **12** top-level files (`public/data/rulesets/dnd35e/`).
 - **Units evaluated:** **2429** (class `featureDetails` entries scored individually).
-- **Actionable findings (non-`wired`):** **421**
+- **Actionable findings (non-`wired`):** **382**
 - **Campaigns scanned:** **5** (`default`, `dnd35e-crypt`, `megacampaign`, `realms-of-shroudgarde`, `shroudgarde`) — **50** drift records across Tiers A–C.
 
 ### Classification Totals (Unit-Level)
 
 | Classification | Units |
 | --- | ---: |
-| `wired` | 1935 |
-| `prose-only` | 131 |
-| `tag-or-schema-mismatch` | 217 |
+| `wired` | 1967 |
+| `prose-only` | 130 |
+| `tag-or-schema-mismatch` | 186 |
 | `missing-reference` | 1 |
 | `intentionally-narrative` | 145 |
 
@@ -23,11 +23,11 @@
 
 | Remediation Triage | Findings |
 | --- | ---: |
-| Pure JSON Fixes (`json-only`) | 130 |
-| Engine Primitive Gaps (`engine-primitive-gap`) | 260 |
-| Schema & Tag Alignment (`schema-or-tag-alignment`) | 14 |
+| Pure JSON Fixes (`json-only`) | 129 |
+| Engine Primitive Gaps (`engine-primitive-gap`) | 240 |
+| Schema & Tag Alignment (`schema-or-tag-alignment`) | 9 |
 | Cross-Campaign Drift (`cross-campaign-drift`) | 0 |
-| Manual Review / ID-Wired Verification (`manual-review`) | 17 |
+| Manual Review / ID-Wired Verification (`manual-review`) | 4 |
 
 ## 2. Ruleset Registry Coverage (`public/data/rulesets/dnd35e/`)
 
@@ -46,12 +46,12 @@
 | `familiars.json` | 1 | 2 | 2 | 0 | 0 | 0 | 0 |
 | `feats` | 367 | 367 | 253 | 31 | 63 | 0 | 20 |
 | `item_enhancements.json` | 1 | 38 | 29 | 8 | 1 | 0 | 0 |
-| `items` | 308 | 308 | 212 | 17 | 26 | 0 | 53 |
+| `items` | 308 | 308 | 213 | 16 | 26 | 0 | 53 |
 | `leadership.json` | 1 | 2 | 2 | 0 | 0 | 0 | 0 |
 | `maneuvers` | 19 | 19 | 19 | 0 | 0 | 0 | 0 |
 | `poisons` | 48 | 48 | 48 | 0 | 0 | 0 | 0 |
 | `psionic_powers` | 42 | 42 | 33 | 2 | 2 | 0 | 5 |
-| `races` | 175 | 175 | 143 | 0 | 32 | 0 | 0 |
+| `races` | 175 | 175 | 173 | 0 | 2 | 0 | 0 |
 | `reincarnate_tables.json` | 1 | 1 | 1 | 0 | 0 | 0 | 0 |
 | `settlement_categories.json` | 1 | 8 | 8 | 0 | 0 | 0 | 0 |
 | `shadow_mysteries` | 3 | 3 | 3 | 0 | 0 | 0 | 0 |
@@ -59,7 +59,7 @@
 | `skills` | 56 | 56 | 53 | 0 | 2 | 0 | 1 |
 | `soulmelds` | 4 | 4 | 4 | 0 | 0 | 0 | 0 |
 | `species_compatibility.json` | 1 | 15 | 15 | 0 | 0 | 0 | 0 |
-| `spells` | 485 | 485 | 401 | 0 | 83 | 1 | 0 |
+| `spells` | 485 | 485 | 402 | 0 | 82 | 1 | 0 |
 | `stage_tables.json` | 1 | 18 | 18 | 0 | 0 | 0 | 0 |
 | `status.json` | 1 | 13 | 12 | 1 | 0 | 0 | 0 |
 | `subtypes` | 23 | 23 | 23 | 0 | 0 | 0 | 0 |
@@ -75,17 +75,17 @@
 | **M237** | Core 11 PHB Classes Parity | 0 | 0 | 0 | 0 | 0 |
 | **M238** | Non-PHB Base Classes Parity | 45 | 0 | 0 | 45 | 0 |
 | **M239** | Prestige Classes Parity | 27 | 0 | 0 | 26 | 1 |
-| **M240** | Humanoid Races Parity | 36 | 19 | 4 | 0 | 13 |
-| **M241** | Non-Dragon Monster Races Parity | 2 | 1 | 1 | 0 | 0 |
+| **M240** | Humanoid Races Parity | 0 | 0 | 0 | 0 | 0 |
+| **M241** | Non-Dragon Monster Races Parity | 1 | 1 | 0 | 0 | 0 |
 | **M242** | True Dragon Races Parity | 1 | 1 | 0 | 0 | 0 |
 | **M243** | Feats Parity — Part 1: A–L | 39 | 36 | 0 | 3 | 0 |
 | **M244** | Feats Parity — Part 2: M–Z | 66 | 33 | 5 | 28 | 0 |
 | **M245** | Skills, Skill Tricks & Alternate Subsystems Parity | 14 | 10 | 2 | 2 | 0 |
 | **M246** | Spells (Conj/Necro/Univ), Conditions, Diseases & Poisons | 19 | 19 | 0 | 0 | 0 |
-| **M247** | Spells — Abjuration & Divination | 73 | 72 | 0 | 1 | 0 |
+| **M247** | Spells — Abjuration & Divination | 72 | 71 | 0 | 1 | 0 |
 | **M248** | Spells — Evocation, Enchantment & Illusion | 19 | 19 | 0 | 0 | 0 |
 | **M249** | Spells — Transmutation | 19 | 17 | 2 | 0 | 0 |
-| **M250** | Items, Item Enhancements & Crafting Rules | 60 | 33 | 0 | 24 | 3 |
+| **M250** | Items, Item Enhancements & Crafting Rules | 59 | 33 | 0 | 23 | 3 |
 | **M251** | Ruleset Status/Effects & All 5 Campaigns Alignment | 1 | 0 | 0 | 1 | 0 |
 
 ## 4. Prioritized Backlog by Milestone (`M236`–`M251`)
@@ -197,72 +197,17 @@ _0 automated findings — perform manual SRD spot-check during milestone audit._
 | --- | --- | --- | --- | --- |
 | `classes/ronin.infamy` | `prose-only` | `likely-id-wired-in-ts` | `feature_id_wired_no_json` | Class feature "ronin.infamy" has no JSON modifiers/tags/pools, though "infamy" is referenced in src/ (verify live projection). *(evidence: `-4 penalty on Charisma-based checks with lawful authority.`)* |
 
-### M240 — Humanoid Races Parity (36 findings)
+### M240 — Humanoid Races Parity (0 findings)
 
-#### Engine Primitive Gaps (19)
+_0 automated findings — perform manual SRD spot-check during milestone audit._
 
-| Entry | Classification | Confidence | Code | Details |
-| --- | --- | --- | --- | --- |
-| `races/arctic_dwarf` | `tag-or-schema-mismatch` | `high` | `dead_tag_no_src_consumer` | Prefixed tag "environment:cold" uses unregistered namespace "environment:" with zero consumers in src/. *(evidence: `arctic_dwarf.traitBundles[0].modifiers[0].condition.effectTagsAny = "environment`)* |
-| `races/arctic_elf` | `tag-or-schema-mismatch` | `high` | `dead_tag_no_src_consumer` | Prefixed tag "environment:cold" uses unregistered namespace "environment:" with zero consumers in src/. *(evidence: `arctic_elf.traitBundles[0].modifiers[0].condition.effectTagsAny = "environment:c`)* |
-| `races/arctic_gnome` | `tag-or-schema-mismatch` | `high` | `dead_tag_no_src_consumer` | Prefixed tag "environment:cold" uses unregistered namespace "environment:" with zero consumers in src/. *(evidence: `arctic_gnome.traitBundles[0].modifiers[0].condition.effectTagsAny = "environment`)* |
-| `races/arctic_goblin` | `tag-or-schema-mismatch` | `high` | `dead_tag_no_src_consumer` | Prefixed tag "environment:cold" uses unregistered namespace "environment:" with zero consumers in src/. *(evidence: `arctic_goblin.traitBundles[0].modifiers[0].condition.effectTagsAny = "environmen`)* |
-| `races/arctic_half_elf` | `tag-or-schema-mismatch` | `high` | `dead_tag_no_src_consumer` | Prefixed tag "environment:cold" uses unregistered namespace "environment:" with zero consumers in src/. *(evidence: `arctic_half_elf.traitBundles[0].modifiers[0].condition.effectTagsAny = "environm`)* |
-| `races/arctic_half_orc` | `tag-or-schema-mismatch` | `high` | `dead_tag_no_src_consumer` | Prefixed tag "environment:cold" uses unregistered namespace "environment:" with zero consumers in src/. *(evidence: `arctic_half_orc.traitBundles[0].modifiers[0].condition.effectTagsAny = "environm`)* |
-| `races/arctic_halfling` | `tag-or-schema-mismatch` | `high` | `dead_tag_no_src_consumer` | Prefixed tag "environment:cold" uses unregistered namespace "environment:" with zero consumers in src/. *(evidence: `arctic_halfling.traitBundles[0].modifiers[0].condition.effectTagsAny = "environm`)* |
-| `races/arctic_kobold` | `tag-or-schema-mismatch` | `high` | `dead_tag_no_src_consumer` | Prefixed tag "environment:cold" uses unregistered namespace "environment:" with zero consumers in src/. *(evidence: `arctic_kobold.traitBundles[1].modifiers[0].condition.effectTagsAny = "environmen`)* |
-| `races/arctic_orc` | `tag-or-schema-mismatch` | `high` | `dead_tag_no_src_consumer` | Prefixed tag "environment:cold" uses unregistered namespace "environment:" with zero consumers in src/. *(evidence: `arctic_orc.traitBundles[0].modifiers[0].condition.effectTagsAny = "environment:c`)* |
-| `races/desert_dwarf` | `tag-or-schema-mismatch` | `high` | `dead_tag_no_src_consumer` | Prefixed tag "environment:heat" uses unregistered namespace "environment:" with zero consumers in src/. *(evidence: `desert_dwarf.traitBundles[0].modifiers[0].condition.effectTagsAny = "environment`)* |
-| `races/desert_elf` | `tag-or-schema-mismatch` | `high` | `dead_tag_no_src_consumer` | Prefixed tag "environment:heat" uses unregistered namespace "environment:" with zero consumers in src/. *(evidence: `desert_elf.traitBundles[0].modifiers[0].condition.effectTagsAny = "environment:h`)* |
-| `races/desert_gnome` | `tag-or-schema-mismatch` | `high` | `dead_tag_no_src_consumer` | Prefixed tag "environment:heat" uses unregistered namespace "environment:" with zero consumers in src/. *(evidence: `desert_gnome.traitBundles[0].modifiers[0].condition.effectTagsAny = "environment`)* |
-| `races/desert_goblin` | `tag-or-schema-mismatch` | `high` | `dead_tag_no_src_consumer` | Prefixed tag "environment:heat" uses unregistered namespace "environment:" with zero consumers in src/. *(evidence: `desert_goblin.traitBundles[0].modifiers[0].condition.effectTagsAny = "environmen`)* |
-| `races/desert_half_elf` | `tag-or-schema-mismatch` | `high` | `dead_tag_no_src_consumer` | Prefixed tag "environment:heat" uses unregistered namespace "environment:" with zero consumers in src/. *(evidence: `desert_half_elf.traitBundles[0].modifiers[0].condition.effectTagsAny = "environm`)* |
-| `races/desert_half_orc` | `tag-or-schema-mismatch` | `high` | `dead_tag_no_src_consumer` | Prefixed tag "environment:heat" uses unregistered namespace "environment:" with zero consumers in src/. *(evidence: `desert_half_orc.traitBundles[0].modifiers[0].condition.effectTagsAny = "environm`)* |
-| `races/desert_halfling` | `tag-or-schema-mismatch` | `high` | `dead_tag_no_src_consumer` | Prefixed tag "environment:heat" uses unregistered namespace "environment:" with zero consumers in src/. *(evidence: `desert_halfling.traitBundles[0].modifiers[0].condition.effectTagsAny = "environm`)* |
-| `races/desert_kobold` | `tag-or-schema-mismatch` | `high` | `dead_tag_no_src_consumer` | Prefixed tag "environment:heat" uses unregistered namespace "environment:" with zero consumers in src/. *(evidence: `desert_kobold.traitBundles[0].modifiers[0].condition.effectTagsAny = "environmen`)* |
-| `races/desert_orc` | `tag-or-schema-mismatch` | `high` | `dead_tag_no_src_consumer` | Prefixed tag "environment:heat" uses unregistered namespace "environment:" with zero consumers in src/. *(evidence: `desert_orc.traitBundles[1].modifiers[0].condition.effectTagsAny = "environment:h`)* |
-| `races/drow` | `tag-or-schema-mismatch` | `high` | `dead_tag_no_src_consumer` | Prefixed tag "light:bright" uses unregistered namespace "light:" with zero consumers in src/. *(evidence: `drow.traitBundles[0].modifiers[0].condition.selfTagsAny = "light:bright"`)* |
-
-#### Schema & Tag Alignment (4)
-
-| Entry | Classification | Confidence | Code | Details |
-| --- | --- | --- | --- | --- |
-| `races/air_gnome` | `tag-or-schema-mismatch` | `high` | `immunity_prefix_drift` | Tag "immunity:inhaled_poison" uses unregistered "immunity:" prefix with no runtime consumer (use canonical "immune:inhaled_poison" or immunities[]). *(evidence: `air_gnome.traitBundles[0].grantedTags = "immunity:inhaled_poison"`)* |
-| `races/air_gnome` | `tag-or-schema-mismatch` | `high` | `immunity_prefix_drift` | Tag "immunity:suffocation" uses unregistered "immunity:" prefix with no runtime consumer (use canonical "immune:suffocation" or immunities[]). *(evidence: `air_gnome.traitBundles[0].grantedTags = "immunity:suffocation"`)* |
-| `races/air_goblin` | `tag-or-schema-mismatch` | `high` | `immunity_prefix_drift` | Tag "immunity:inhaled_poison" uses unregistered "immunity:" prefix with no runtime consumer (use canonical "immune:inhaled_poison" or immunities[]). *(evidence: `air_goblin.traitBundles[0].grantedTags = "immunity:inhaled_poison"`)* |
-| `races/air_goblin` | `tag-or-schema-mismatch` | `high` | `immunity_prefix_drift` | Tag "immunity:suffocation" uses unregistered "immunity:" prefix with no runtime consumer (use canonical "immune:suffocation" or immunities[]). *(evidence: `air_goblin.traitBundles[0].grantedTags = "immunity:suffocation"`)* |
-
-#### Manual Review / ID-Wired Verification (13)
-
-| Entry | Classification | Confidence | Code | Details |
-| --- | --- | --- | --- | --- |
-| `races/air_gnome.saveBonuses` | `tag-or-schema-mismatch` | `medium` | `broad_unconditional_race_save_bonus` | Humanoid race "air_gnome" grants unconditional saveBonuses (+2/+2/+2) while also defining conditionalModifiers — verify SRD scoping (e.g., vs. spells/SLAs/poison only). |
-| `races/aquatic_dwarf.saveBonuses` | `tag-or-schema-mismatch` | `medium` | `broad_unconditional_race_save_bonus` | Humanoid race "aquatic_dwarf" grants unconditional saveBonuses (+2/+2/+2) while also defining conditionalModifiers — verify SRD scoping (e.g., vs. spells/SLAs/poison only). |
-| `races/aquatic_gnome.saveBonuses` | `tag-or-schema-mismatch` | `medium` | `broad_unconditional_race_save_bonus` | Humanoid race "aquatic_gnome" grants unconditional saveBonuses (+2/+2/+2) while also defining conditionalModifiers — verify SRD scoping (e.g., vs. spells/SLAs/poison only). |
-| `races/arctic_dwarf.saveBonuses` | `tag-or-schema-mismatch` | `medium` | `broad_unconditional_race_save_bonus` | Humanoid race "arctic_dwarf" grants unconditional saveBonuses (+2/+2/+2) while also defining conditionalModifiers — verify SRD scoping (e.g., vs. spells/SLAs/poison only). |
-| `races/arctic_gnome.saveBonuses` | `tag-or-schema-mismatch` | `medium` | `broad_unconditional_race_save_bonus` | Humanoid race "arctic_gnome" grants unconditional saveBonuses (+2/+2/+2) while also defining conditionalModifiers — verify SRD scoping (e.g., vs. spells/SLAs/poison only). |
-| `races/desert_dwarf.saveBonuses` | `tag-or-schema-mismatch` | `medium` | `broad_unconditional_race_save_bonus` | Humanoid race "desert_dwarf" grants unconditional saveBonuses (+2/+2/+2) while also defining conditionalModifiers — verify SRD scoping (e.g., vs. spells/SLAs/poison only). |
-| `races/desert_gnome.saveBonuses` | `tag-or-schema-mismatch` | `medium` | `broad_unconditional_race_save_bonus` | Humanoid race "desert_gnome" grants unconditional saveBonuses (+2/+2/+2) while also defining conditionalModifiers — verify SRD scoping (e.g., vs. spells/SLAs/poison only). |
-| `races/duergar.saveBonuses` | `tag-or-schema-mismatch` | `medium` | `broad_unconditional_race_save_bonus` | Humanoid race "duergar" grants unconditional saveBonuses (+2/+2/+2) while also defining conditionalModifiers — verify SRD scoping (e.g., vs. spells/SLAs/poison only). |
-| `races/dwarf.saveBonuses` | `tag-or-schema-mismatch` | `medium` | `broad_unconditional_race_save_bonus` | Humanoid race "dwarf" grants unconditional saveBonuses (+2/+2/+2) while also defining conditionalModifiers — verify SRD scoping (e.g., vs. spells/SLAs/poison only). |
-| `races/gnome.saveBonuses` | `tag-or-schema-mismatch` | `medium` | `broad_unconditional_race_save_bonus` | Humanoid race "gnome" grants unconditional saveBonuses (+2/+2/+2) while also defining conditionalModifiers — verify SRD scoping (e.g., vs. spells/SLAs/poison only). |
-| `races/jungle_dwarf.saveBonuses` | `tag-or-schema-mismatch` | `medium` | `broad_unconditional_race_save_bonus` | Humanoid race "jungle_dwarf" grants unconditional saveBonuses (+2/+2/+2) while also defining conditionalModifiers — verify SRD scoping (e.g., vs. spells/SLAs/poison only). |
-| `races/jungle_gnome.saveBonuses` | `tag-or-schema-mismatch` | `medium` | `broad_unconditional_race_save_bonus` | Humanoid race "jungle_gnome" grants unconditional saveBonuses (+2/+2/+2) while also defining conditionalModifiers — verify SRD scoping (e.g., vs. spells/SLAs/poison only). |
-| `races/svirfneblin.saveBonuses` | `tag-or-schema-mismatch` | `medium` | `broad_unconditional_race_save_bonus` | Humanoid race "svirfneblin" grants unconditional saveBonuses (+2/+2/+2) while also defining conditionalModifiers — verify SRD scoping (e.g., vs. spells/SLAs/poison only). |
-
-### M241 — Non-Dragon Monster Races Parity (2 findings)
+### M241 — Non-Dragon Monster Races Parity (1 findings)
 
 #### Engine Primitive Gaps (1)
 
 | Entry | Classification | Confidence | Code | Details |
 | --- | --- | --- | --- | --- |
 | `races/wolf` | `tag-or-schema-mismatch` | `high` | `dead_tag_no_src_consumer` | Prefixed tag "tracking:scent" uses unregistered namespace "tracking:" with zero consumers in src/. *(evidence: `wolf.conditionalModifiers[0].condition.effectTagsAny = "tracking:scent"`)* |
-
-#### Schema & Tag Alignment (1)
-
-| Entry | Classification | Confidence | Code | Details |
-| --- | --- | --- | --- | --- |
-| `races/unicorn` | `tag-or-schema-mismatch` | `medium` | `unrecognized_immunity_token` | Immunity token "charm" in immunities[] has no canonical key or literal consumer in src/. *(evidence: `unicorn.immunities = "charm"`)* |
 
 ### M242 — True Dragon Races Parity (1 findings)
 
@@ -475,11 +420,11 @@ _0 automated findings — perform manual SRD spot-check during milestone audit._
 | `spells/phase_door` | `tag-or-schema-mismatch` | `high` | `unknown_rule_key` | RuleOverride ruleKey "phase_door_active" has no consumer in src/rulesets/dnd35e/. *(evidence: `phase_door.effectUnits[0].effectBundle.ruleOverrides.ruleKey = "phase_door_activ`)* |
 | `spells/summon_monster_iii` | `tag-or-schema-mismatch` | `high` | `dead_tag_no_src_consumer` | Prefixed tag "subschool:summoning" uses unregistered namespace "subschool:" with zero consumers in src/. *(evidence: `summon_monster_iii.tags = "subschool:summoning"`)* |
 
-### M247 — Spells — Abjuration & Divination (73 findings)
+### M247 — Spells — Abjuration & Divination (72 findings)
 
-#### Engine Primitive Gaps (72)
+#### Engine Primitive Gaps (71)
 
-<details><summary>Show all 72 engine primitive gaps findings</summary>
+<details><summary>Show all 71 engine primitive gaps findings</summary>
 
 | Entry | Classification | Confidence | Code | Details |
 | --- | --- | --- | --- | --- |
@@ -507,7 +452,6 @@ _0 automated findings — perform manual SRD spot-check during milestone audit._
 | `spells/discern_location` | `tag-or-schema-mismatch` | `high` | `unknown_rule_key` | RuleOverride ruleKey "discern_location_active" has no consumer in src/rulesets/dnd35e/. *(evidence: `discern_location.effectUnits[0].effectBundle.ruleOverrides.ruleKey = "discern_lo`)* |
 | `spells/divination` | `tag-or-schema-mismatch` | `high` | `dead_tag_no_src_consumer` | Prefixed tag "divination:omen" uses unregistered namespace "divination:" with zero consumers in src/. *(evidence: `divination.effectUnits[0].effectBundle.grantedTags = "divination:omen"`)* |
 | `spells/divination` | `tag-or-schema-mismatch` | `high` | `unknown_rule_key` | RuleOverride ruleKey "divination_omen_active" has no consumer in src/rulesets/dnd35e/. *(evidence: `divination.effectUnits[0].effectBundle.ruleOverrides.ruleKey = "divination_omen_`)* |
-| `spells/endure_elements` | `tag-or-schema-mismatch` | `high` | `unknown_rule_key` | RuleOverride ruleKey "immune_environmental_heat_cold" has no consumer in src/rulesets/dnd35e/. *(evidence: `endure_elements.effectBundle.ruleOverrides.ruleKey = "immune_environmental_heat_`)* |
 | `spells/entropic_shield` | `tag-or-schema-mismatch` | `high` | `unknown_rule_key` | RuleOverride ruleKey "ranged_attack_miss_chance" has no consumer in src/rulesets/dnd35e/. *(evidence: `entropic_shield.effectBundle.ruleOverrides.ruleKey = "ranged_attack_miss_chance"`)* |
 | `spells/find_the_path` | `tag-or-schema-mismatch` | `high` | `dead_tag_no_src_consumer` | Prefixed tag "navigation:find_the_path" uses unregistered namespace "navigation:" with zero consumers in src/. *(evidence: `find_the_path.effectUnits[0].effectBundle.grantedTags = "navigation:find_the_pat`)* |
 | `spells/find_the_path` | `tag-or-schema-mismatch` | `high` | `unknown_rule_key` | RuleOverride ruleKey "find_the_path_active" has no consumer in src/rulesets/dnd35e/. *(evidence: `find_the_path.effectUnits[0].effectBundle.ruleOverrides.ruleKey = "find_the_path`)* |
@@ -621,7 +565,7 @@ _0 automated findings — perform manual SRD spot-check during milestone audit._
 | `spells/iron_body` | `tag-or-schema-mismatch` | `medium` | `unrecognized_immunity_token` | Immunity token "blindness" in immunities[] has no canonical key or literal consumer in src/. *(evidence: `iron_body.effectBundle.immunities = "blindness"`)* |
 | `spells/iron_body` | `tag-or-schema-mismatch` | `medium` | `unrecognized_immunity_token` | Immunity token "deafness" in immunities[] has no canonical key or literal consumer in src/. *(evidence: `iron_body.effectBundle.immunities = "deafness"`)* |
 
-### M250 — Items, Item Enhancements & Crafting Rules (60 findings)
+### M250 — Items, Item Enhancements & Crafting Rules (59 findings)
 
 #### Engine Primitive Gaps (33)
 
@@ -665,7 +609,7 @@ _0 automated findings — perform manual SRD spot-check during milestone audit._
 
 </details>
 
-#### Pure JSON Fixes (24)
+#### Pure JSON Fixes (23)
 
 | Entry | Classification | Confidence | Code | Details |
 | --- | --- | --- | --- | --- |
@@ -680,7 +624,6 @@ _0 automated findings — perform manual SRD spot-check during milestone audit._
 | `items/acid_flask` | `prose-only` | `high` | `prose_only_entry` | Entry "items/acid_flask" describes mechanics (dice_expression, healing_or_damage) with no backing modifiers, ruleOverrides, tags, or profiles. *(evidence: `Splash weapon (10-ft. range increment) dealing 1d6 acid damage on a direct hit a`)* |
 | `items/alchemists_fire` | `prose-only` | `high` | `prose_only_entry` | Entry "items/alchemists_fire" describes mechanics (dice_expression, healing_or_damage) with no backing modifiers, ruleOverrides, tags, or profiles. *(evidence: `Splash weapon dealing 1d6 fire damage on a direct hit (plus 1d6 next round) and`)* |
 | `items/artisan_tools` | `prose-only` | `high` | `prose_only_entry` | Entry "items/artisan_tools" describes mechanics (numeric_modifier, bonus_or_penalty) with no backing modifiers, ruleOverrides, tags, or profiles. *(evidence: `Standard tools needed to pursue Craft checks without the -2 improvised tool pena`)* |
-| `items/cold_weather_outfit` | `prose-only` | `high` | `prose_only_entry` | Entry "items/cold_weather_outfit" describes mechanics (numeric_modifier, bonus_or_penalty) with no backing modifiers, ruleOverrides, tags, or profiles. *(evidence: `A wool coat, linen shirt, wool cap, heavy cloak, thick pants, and boots (+5 circ`)* |
 | `items/crowbar` | `prose-only` | `high` | `prose_only_entry` | Entry "items/crowbar" describes mechanics (numeric_modifier, bonus_or_penalty) with no backing modifiers, ruleOverrides, tags, or profiles. *(evidence: `An iron bar for levering chests and doors open (+2 circumstance bonus on Strengt`)* |
 | `items/expandable_pole` | `prose-only` | `high` | `prose_only_entry` | Entry "items/expandable_pole" describes mechanics (action_economy, speed_or_range) with no backing modifiers, ruleOverrides, tags, or profiles. *(evidence: `Telescoping wooden-and-iron pole extending from 1 ft. to 11 ft. as a Move action`)* |
 | `items/flour_pouch` | `prose-only` | `high` | `prose_only_entry` | Entry "items/flour_pouch" describes mechanics (combat_rule) with no backing modifiers, ruleOverrides, tags, or profiles. *(evidence: `Loosely tied satchel of white flour used as a splash weapon to coat invisible fo`)* |

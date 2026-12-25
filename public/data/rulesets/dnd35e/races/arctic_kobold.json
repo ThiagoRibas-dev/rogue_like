@@ -120,7 +120,7 @@
             "type": "racial",
             "condition": {
               "effectTagsAny": [
-                "environment:cold"
+                "env:cold"
               ]
             }
           }

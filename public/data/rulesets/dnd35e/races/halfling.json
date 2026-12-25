@@ -48,9 +48,57 @@
             "sling"
           ]
         }
+      },
+      {
+        "id": "halfling_courage_vs_fear",
+        "target": "saves",
+        "value": 2,
+        "type": "morale",
+        "condition": {
+          "effectTagsAny": [
+            "descriptor:fear",
+            "fear"
+          ]
+        }
       }
     ],
-    "traitBundles": [],
+    "traitBundles": [
+      {
+        "bundleId": "halfling_skills",
+        "name": "Halfling Agility & Senses",
+        "category": "ex",
+        "usageMode": "passive",
+        "description": "+2 racial bonus on Climb, Jump, Listen, and Move Silently checks.",
+        "grantedTags": [],
+        "modifiers": [
+          {
+            "id": "halfling_climb_bonus",
+            "target": "skill:climb",
+            "value": 2,
+            "type": "racial"
+          },
+          {
+            "id": "halfling_jump_bonus",
+            "target": "skill:jump",
+            "value": 2,
+            "type": "racial"
+          },
+          {
+            "id": "halfling_listen_bonus",
+            "target": "skill:listen",
+            "value": 2,
+            "type": "racial"
+          },
+          {
+            "id": "halfling_move_silently_bonus",
+            "target": "skill:move_silently",
+            "value": 2,
+            "type": "racial"
+          }
+        ],
+        "ruleOverrides": []
+      }
+    ],
     "weaponFamiliarityIds": [],
     "automaticLanguages": [
       "common",

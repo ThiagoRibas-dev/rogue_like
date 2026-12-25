@@ -32,11 +32,11 @@
     "energyResistances": {
       "fire": 5
     },
-    "immunities": [],
+    "immunities": [
+      "sleep"
+    ],
     "vulnerabilities": [],
-    "saveBonuses": {
-      "will": 2
-    },
+    "saveBonuses": {},
     "conditionalModifiers": [
       {
         "id": "fire_atk_vs_water",
@@ -58,6 +58,18 @@
           "effectTagsAny": [
             "subtype:water",
             "subtype:cold"
+          ]
+        }
+      },
+      {
+        "id": "elf_resistance_enchantment",
+        "target": "saves",
+        "value": 2,
+        "type": "racial",
+        "condition": {
+          "effectTagsAny": [
+            "school:enchantment",
+            "enchantment"
           ]
         }
       }

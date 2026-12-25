@@ -35,11 +35,7 @@
       "suffocation"
     ],
     "vulnerabilities": [],
-    "saveBonuses": {
-      "fort": 2,
-      "ref": 2,
-      "will": 2
-    },
+    "saveBonuses": {},
     "conditionalModifiers": [
       {
         "id": "air_atk_vs_earth",
@@ -83,9 +79,9 @@
         "usageMode": "passive",
         "description": "Do not breathe; immune to drowning, suffocation, and inhaled attacks.",
         "grantedTags": [
-          "trait:breathless",
-          "immunity:suffocation",
-          "immunity:inhaled_poison"
+          "trait:no_breathe",
+          "immune:suffocation",
+          "immune:inhaled_poison"
         ],
         "modifiers": [],
         "ruleOverrides": []

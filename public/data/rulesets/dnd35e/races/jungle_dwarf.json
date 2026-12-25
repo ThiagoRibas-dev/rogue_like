@@ -31,11 +31,7 @@
     "energyResistances": {},
     "immunities": [],
     "vulnerabilities": [],
-    "saveBonuses": {
-      "fort": 2,
-      "ref": 2,
-      "will": 2
-    },
+    "saveBonuses": {},
     "conditionalModifiers": [
       {
         "id": "dodge_vs_giants",
@@ -60,6 +56,30 @@
             "orc",
             "subtype:goblinoid",
             "goblinoid"
+          ]
+        }
+      },
+      {
+        "id": "dwarven_resistance_poison",
+        "target": "saves",
+        "value": 2,
+        "type": "racial",
+        "condition": {
+          "effectTagsAny": [
+            "effect:poison",
+            "poison"
+          ]
+        }
+      },
+      {
+        "id": "dwarven_resistance_spells",
+        "target": "saves",
+        "value": 2,
+        "type": "racial",
+        "condition": {
+          "effectTagsAny": [
+            "classification:spell",
+            "classification:sp"
           ]
         }
       }

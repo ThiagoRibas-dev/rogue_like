@@ -65,7 +65,7 @@
             "type": "racial",
             "condition": {
               "effectTagsAny": [
-                "environment:heat"
+                "env:heat"
               ]
             }
           }

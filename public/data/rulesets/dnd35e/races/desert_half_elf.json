@@ -31,12 +31,25 @@
     "extraSkillPointsFirstLevel": 0,
     "extraSkillPointsPerLevel": 0,
     "energyResistances": {},
-    "immunities": [],
+    "immunities": [
+      "sleep"
+    ],
     "vulnerabilities": [],
-    "saveBonuses": {
-      "will": 2
-    },
-    "conditionalModifiers": [],
+    "saveBonuses": {},
+    "conditionalModifiers": [
+      {
+        "id": "half_elf_resistance_enchantment",
+        "target": "saves",
+        "value": 2,
+        "type": "racial",
+        "condition": {
+          "effectTagsAny": [
+            "school:enchantment",
+            "enchantment"
+          ]
+        }
+      }
+    ],
     "traitBundles": [
       {
         "bundleId": "heat_endurance",
@@ -55,7 +68,7 @@
             "type": "racial",
             "condition": {
               "effectTagsAny": [
-                "environment:heat"
+                "env:heat"
               ]
             }
           }

@@ -49,6 +49,49 @@ export interface PartitionedDAGModifiers {
   readonly rawStandaloneAcMods: ReadonlyArray<StatModifier>;
 }
 
+/** Canonical save target-stat alias map normalizing legacy/prefixed keys to `'fort' | 'ref' | 'will' | 'saves'`. */
+const SAVE_TARGET_ALIAS_MAP: Readonly<Record<string, string>> = {
+  save_fort: 'fort',
+  'save:fort': 'fort',
+  save_ref: 'ref',
+  save_reflex: 'ref',
+  'save:ref': 'ref',
+  save_will: 'will',
+  'save:will': 'will',
+  save_all: 'saves',
+  saves_all: 'saves',
+  save_fear: 'saves',
+  'save:all': 'saves',
+  saving_throw: 'saves'
+};
+
+/** Default effect tags auto-attached to bare `save_fear` modifiers lacking an explicit `effectTagsAny`. */
+export const FEAR_SAVE_EFFECT_TAGS: ReadonlyArray<string> = ['fear', 'descriptor:fear'];
+
+/**
+ * Normalizes a modifier's `targetStat` save alias (e.g., `save_all`, `save_fort`, `save:will`, `save_fear`)
+ * to its canonical DAG bucket key (`'fort'`, `'ref'`, `'will'`, or `'saves'`).
+ * Returns `rawStat` unchanged for non-save stat keys.
+ *
+ * @param rawStat Raw `StatModifier.targetStat` string.
+ * @returns Canonicalized save target stat or the original `rawStat`.
+ */
+export function normalizeSaveTargetStat(rawStat: string): string {
+  return SAVE_TARGET_ALIAS_MAP[rawStat] ?? rawStat;
+}
+
+/** Canonical non-save stat alias map normalizing ability/AC aliases to their DAG bucket keys. */
+const NON_SAVE_ALIAS_MAP: Readonly<Record<string, string>> = {
+  'ability:str': 'str',
+  'ability:dex': 'dex',
+  'ability:con': 'con',
+  'ability:int': 'int',
+  'ability:wis': 'wis',
+  'ability:cha': 'cha',
+  ac_deflection: 'ac',
+  ac_insight: 'ac'
+};
+
 /**
  * Single-pass $O(N)$ bucket partitioning of allModifiers across all DAG stages.
  *
@@ -61,31 +104,6 @@ export function partitionDAGModifiers(allModifiers: ReadonlyArray<StatModifier>)
   const wornArmorExtraMods: StatModifier[] = [];
   const wornShieldExtraMods: StatModifier[] = [];
   const rawStandaloneAcMods: StatModifier[] = [];
-
-  const ALIAS_MAP: Readonly<Record<string, string>> = {
-    'ability:str': 'str',
-    'ability:dex': 'dex',
-    'ability:con': 'con',
-    'ability:int': 'int',
-    'ability:wis': 'wis',
-    'ability:cha': 'cha',
-    save_fort: 'fort',
-    'save:fort': 'fort',
-    save_ref: 'ref',
-    save_reflex: 'ref',
-    'save:ref': 'ref',
-    save_will: 'will',
-    'save:will': 'will',
-    save_all: 'saves',
-    saves_all: 'saves',
-    save_fear: 'saves',
-    'save:all': 'saves',
-    saving_throw: 'saves',
-    ac_deflection: 'ac',
-    ac_insight: 'ac'
-  };
-
-  const FEAR_SAVE_EFFECT_TAGS: ReadonlyArray<string> = ['fear', 'descriptor:fear'];
 
   for (const rawMod of allModifiers) {
     let m = rawMod;
@@ -103,8 +121,12 @@ export function partitionDAGModifiers(allModifiers: ReadonlyArray<StatModifier>)
       m = { ...rawMod, bonusType: 'insight' };
     }
 
+    const normalizedSave = normalizeSaveTargetStat(m.targetStat);
     const canonicalStat =
-      ALIAS_MAP[m.targetStat] ?? (m.targetStat.startsWith('skill:') ? m.targetStat.slice(6) : m.targetStat);
+      normalizedSave !== m.targetStat
+        ? normalizedSave
+        : (NON_SAVE_ALIAS_MAP[m.targetStat] ??
+          (m.targetStat.startsWith('skill:') ? m.targetStat.slice(6) : m.targetStat));
     const statBucket = modsByStat[canonicalStat];
     if (statBucket !== undefined) {
       statBucket.push(m);

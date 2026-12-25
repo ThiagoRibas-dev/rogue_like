@@ -30,13 +30,56 @@
     "extraSkillPointsFirstLevel": 0,
     "extraSkillPointsPerLevel": 0,
     "energyResistances": {},
-    "immunities": [],
+    "immunities": [
+      "sleep"
+    ],
     "vulnerabilities": [],
-    "saveBonuses": {
-      "will": 2
-    },
-    "conditionalModifiers": [],
-    "traitBundles": [],
+    "saveBonuses": {},
+    "conditionalModifiers": [
+      {
+        "id": "elf_resistance_enchantment",
+        "target": "saves",
+        "value": 2,
+        "type": "racial",
+        "condition": {
+          "effectTagsAny": [
+            "school:enchantment",
+            "enchantment"
+          ]
+        }
+      }
+    ],
+    "traitBundles": [
+      {
+        "bundleId": "elf_keen_senses",
+        "name": "Elven Senses",
+        "category": "ex",
+        "usageMode": "passive",
+        "description": "+2 racial bonus on Listen, Search, and Spot checks.",
+        "grantedTags": [],
+        "modifiers": [
+          {
+            "id": "elf_listen_bonus",
+            "target": "skill:listen",
+            "value": 2,
+            "type": "racial"
+          },
+          {
+            "id": "elf_search_bonus",
+            "target": "skill:search",
+            "value": 2,
+            "type": "racial"
+          },
+          {
+            "id": "elf_spot_bonus",
+            "target": "skill:spot",
+            "value": 2,
+            "type": "racial"
+          }
+        ],
+        "ruleOverrides": []
+      }
+    ],
     "weaponFamiliarityIds": [
       "longsword",
       "rapier",

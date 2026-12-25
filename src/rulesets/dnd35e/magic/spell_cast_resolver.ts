@@ -103,6 +103,7 @@ import { evaluateDiceExpression } from '../math/dice.ts';
 import { aggregateProgressionChassis } from '../progression.ts';
 import { evaluateAndSpendDnD35eXp } from '../progression/xp_expenditure.ts';
 import { isRiderInFullMountCover } from '../ride_mount_resolver.ts';
+import { hasActorImmunity } from '../semantic_tags.ts';
 import { measureFootprintToTileDistanceFt } from '../spatial/footprint_resolver.ts';
 import { FEET_PER_GRID_SQUARE, measureDnD35Distance3DFt } from '../spatial/grid_geometry.ts';
 import {
@@ -119,6 +120,50 @@ import {
 } from '../types/dnd35e_system.types.ts';
 
 export { computeSpellRangeTiles, summarizeMetamagic, type DnD35SpellCastContext } from './spell_cast_helpers.ts';
+
+/** Canonical spell descriptor -> actor immunity token(s) checked generically before SR/save. */
+const SPELL_DESCRIPTOR_IMMUNITY_MAP: Readonly<Record<string, ReadonlyArray<string>>> = {
+  sleep: [DND35E_IMMUNITY_KEY.Sleep],
+  mind_affecting: [DND35E_IMMUNITY_KEY.MindAffecting],
+  fear: ['fear'],
+  death: [DND35E_IMMUNITY_KEY.DeathEffects, 'death'],
+  death_effects: [DND35E_IMMUNITY_KEY.DeathEffects, 'death']
+};
+
+/** Canonical spell subschool -> actor immunity token(s) checked generically before SR/save. */
+const SPELL_SUBSCHOOL_IMMUNITY_MAP: Readonly<Record<string, ReadonlyArray<string>>> = {
+  phantasm: [DND35E_IMMUNITY_KEY.Phantasm],
+  charm: ['charm', 'charms'],
+  compulsion: ['compulsion']
+};
+
+/**
+ * Returns the first matching canonical immunity token blocking a spell based on its
+ * `descriptors` and `subschool`, or `undefined` if the target is not immune.
+ */
+function findBlockingSpellImmunityKey(
+  descriptors: ReadonlyArray<string>,
+  subschool: string | undefined,
+  targetImmunities: ReadonlyArray<string>,
+  targetSelfTags: ReadonlyArray<string>
+): string | undefined {
+  for (const desc of descriptors) {
+    const mapped = SPELL_DESCRIPTOR_IMMUNITY_MAP[desc];
+    if (!mapped) continue;
+    for (const key of mapped) {
+      if (hasActorImmunity(targetImmunities, targetSelfTags, key)) return key;
+    }
+  }
+  if (subschool !== undefined) {
+    const mappedSub = SPELL_SUBSCHOOL_IMMUNITY_MAP[subschool];
+    if (mappedSub) {
+      for (const key of mappedSub) {
+        if (hasActorImmunity(targetImmunities, targetSelfTags, key)) return key;
+      }
+    }
+  }
+  return undefined;
+}
 
 /**
  * Executes a D&D 3.5e spell cast end-to-end against `targetPos`, returning the updated
@@ -260,7 +305,8 @@ export function executeDnD35eSpellCast(
   const casterMods = casterDag.statModifiers ?? casterDag.dndData.statModifiers ?? [];
   const castingTradition = castingClassDef?.castingTradition;
   const spellEffectTags = projectSpellEffectTags(spell, meta.flags, {
-    ...(castingTradition !== undefined && castingTradition !== 'none' ? { castingTradition } : {})
+    ...(castingTradition !== undefined && castingTradition !== 'none' ? { castingTradition } : {}),
+    ...(isSla ? { classificationOverride: 'sp' } : {})
   });
   const casterChassis = aggregateProgressionChassis(casterDag.dndData.tracks, 0);
   const effectiveCasterLevel =
@@ -836,7 +882,9 @@ function resolveSpellDeliveryAfterCounterspell(params: {
     const dcModsForImbue = casterModsForDc.filter(
       (m) => m.targetStat === 'spell_save_dc' || m.targetStat === 'spell_dc'
     );
-    const imbueTags = projectSpellEffectTags(spell, meta.flags);
+    const imbueTags = projectSpellEffectTags(spell, meta.flags, {
+      ...(params.isSla === true ? { classificationOverride: 'sp' } : {})
+    });
     const imbueDcBonus =
       resolveTypedModifiers(dcModsForImbue, { selfTags: casterDag.selfTags, effectTags: imbueTags }) +
       resolveActorSaveDcBonusFromModifiers(casterDag.dndData, sysContent, casterDag.selfTags, undefined, imbueTags) +
@@ -867,7 +915,9 @@ function resolveSpellDeliveryAfterCounterspell(params: {
   }
 
   const casterMods = casterDag.statModifiers ?? casterDag.dndData.statModifiers ?? [];
-  const spellEffectTags = projectSpellEffectTags(spell, meta.flags);
+  const spellEffectTags = projectSpellEffectTags(spell, meta.flags, {
+    ...(params.isSla === true ? { classificationOverride: 'sp' } : {})
+  });
   const dcMods = casterMods.filter((m) => m.targetStat === 'spell_save_dc' || m.targetStat === 'spell_dc');
   const srPenMods = casterMods.filter((m) => m.targetStat === 'caster_level_check_vs_sr');
 
@@ -1106,6 +1156,23 @@ function resolveSpellDeliveryAfterCounterspell(params: {
           MessageLogCategory.CombatMiss
         );
         continue;
+      }
+      if (targetDag && targetId !== casterId && spell.savingThrow?.effect !== 'harmless') {
+        const matchedImmunity = findBlockingSpellImmunityKey(
+          spell.descriptors,
+          spell.subschool,
+          targetDag.dndData.immunities,
+          targetDag.selfTags
+        );
+        if (matchedImmunity !== undefined) {
+          const targetName = resolveEntityDisplayName(runningState, targetId, 'Target');
+          runningState = addMessage(
+            runningState,
+            `${targetName} is immune to ${spell.name} (${matchedImmunity})!`,
+            MessageLogCategory.CombatMiss
+          );
+          continue;
+        }
       }
       const relationalTags = buildCasterTargetRelationalTags(runningState, casterId, targetId);
       const targetEffectTags =

@@ -80,9 +80,9 @@
         "usageMode": "passive",
         "description": "Do not breathe; immune to drowning, suffocation, and inhaled attacks.",
         "grantedTags": [
-          "trait:breathless",
-          "immunity:suffocation",
-          "immunity:inhaled_poison"
+          "trait:no_breathe",
+          "immune:suffocation",
+          "immune:inhaled_poison"
         ],
         "modifiers": [],
         "ruleOverrides": []

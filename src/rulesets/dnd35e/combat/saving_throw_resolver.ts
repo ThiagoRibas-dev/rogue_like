@@ -30,6 +30,7 @@ import {
   DND35E_VECTOR_TAG
 } from '../constants/protocol_keys.constants.ts';
 import { isActivationConditionMet, parseParameterizedFeatId } from '../effect_bundle.ts';
+import { FEAR_SAVE_EFFECT_TAGS, normalizeSaveTargetStat } from '../modifiers/dag_helpers.ts';
 import { evaluateAbilityModifierFormula, resolveDynamicModifierValues } from '../modifiers/dynamic_formulas.ts';
 import { resolveTypedModifiers } from '../modifiers/stacking_engine.ts';
 import { revokeModifiersByPathPrefix } from '../modifiers/provenance.ts';
@@ -40,6 +41,7 @@ import { getDnD35EntityData, getDnD35ItemsRegistry, setDnD35EntityData } from '.
 import type { AbilityId, DnD35EntityData, SaveType, StatModifier } from '../types/dnd35e.types.ts';
 import { getDnD35SystemContent, type DnD35RuleOverrideEntry } from '../types/dnd35e_system.types.ts';
 import { resolveEffectiveItemDefinition } from '../equipment/item_inheritance.ts';
+import { collectEquippedItemDAGContributions } from '../cartridge/dnd35e_equipped_item_dag.ts';
 import { collectPassiveAuraContributions } from '../cartridge/dnd35e_passive_aura_helper.ts';
 import { resolveSavingThrow } from './damage_vitality.ts';
 import { evaluateSaveImmediateReaction } from './immediate_reactions.ts';
@@ -252,14 +254,43 @@ function computeMarginalConditionalSaveBonus(
     sysContent?.templates
   );
   const passiveAuraContrib = collectPassiveAuraContributions(state, entityId, sysContent);
-  const selfTags =
-    passiveAuraContrib.grantedTags.length > 0 ? [...baseSelfTags, ...passiveAuraContrib.grantedTags] : baseSelfTags;
   const suppressedIds = dndData.suppressedBundleIds ?? [];
+  const preItemSelfTags =
+    passiveAuraContrib.grantedTags.length > 0 ? [...baseSelfTags, ...passiveAuraContrib.grantedTags] : baseSelfTags;
+  const actorTotalHd = Math.max(
+    1,
+    dndData.tracks.reduce((sum, t) => sum + t.levels, 0)
+  );
+  const equippedItemContrib = collectEquippedItemDAGContributions(
+    state,
+    entityId,
+    suppressedIds,
+    preItemSelfTags,
+    actorTotalHd
+  );
+  const selfTags =
+    equippedItemContrib.grantedTags.length > 0
+      ? [...preItemSelfTags, ...equippedItemContrib.grantedTags]
+      : preItemSelfTags;
   const allSaveMods: StatModifier[] = [];
   let hasConditionalMod = false;
   const seen = new Set<string>();
-  const pushSaveMod = (m: StatModifier): void => {
-    if (m.targetStat !== 'saves' && m.targetStat !== saveType) return;
+  const pushSaveMod = (rawMod: StatModifier): void => {
+    const normalizedTarget = normalizeSaveTargetStat(rawMod.targetStat);
+    if (normalizedTarget !== 'saves' && normalizedTarget !== saveType) return;
+    const m: StatModifier =
+      rawMod.targetStat === 'save_fear' && !rawMod.condition?.effectTagsAny
+        ? {
+            ...rawMod,
+            targetStat: normalizedTarget as StatModifier['targetStat'],
+            condition: {
+              ...(rawMod.condition ?? {}),
+              effectTagsAny: FEAR_SAVE_EFFECT_TAGS
+            }
+          }
+        : normalizedTarget !== rawMod.targetStat
+          ? { ...rawMod, targetStat: normalizedTarget as StatModifier['targetStat'] }
+          : rawMod;
     const key = `${m.sourcePath ?? m.sourceId}|${m.targetStat}|${m.value}|${m.bonusType}`;
     if (seen.has(key)) return;
     seen.add(key);
@@ -276,6 +307,7 @@ function computeMarginalConditionalSaveBonus(
     if (isSourcePathSuppressed(m.sourcePath, m.sourceId, suppressedIds)) continue;
     pushSaveMod(m);
   }
+  for (const m of equippedItemContrib.modifiers) pushSaveMod(m);
   for (const m of passiveAuraContrib.modifiers) pushSaveMod(m);
   if (sysContent) {
     for (const rawFeat of dndData.feats ?? []) {

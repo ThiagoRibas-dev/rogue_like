@@ -32,11 +32,7 @@
     "energyResistances": {},
     "immunities": [],
     "vulnerabilities": [],
-    "saveBonuses": {
-      "fort": 2,
-      "ref": 2,
-      "will": 2
-    },
+    "saveBonuses": {},
     "conditionalModifiers": [
       {
         "id": "dodge_vs_giants",
@@ -63,6 +59,18 @@
             "goblinoid"
           ]
         }
+      },
+      {
+        "id": "gnome_resistance_illusions",
+        "target": "saves",
+        "value": 2,
+        "type": "racial",
+        "condition": {
+          "effectTagsAny": [
+            "school:illusion",
+            "illusion"
+          ]
+        }
       }
     ],
     "traitBundles": [
@@ -83,7 +91,7 @@
             "type": "racial",
             "condition": {
               "effectTagsAny": [
-                "environment:heat"
+                "env:heat"
               ]
             }
           }

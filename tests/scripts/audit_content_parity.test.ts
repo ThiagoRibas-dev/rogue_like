@@ -50,15 +50,17 @@ describe('Milestone 235 — Content-Parity Scanner & Baseline Report', () => {
       (f) => f.registry === 'domains' && f.entryId === 'destruction'
     );
     const m237Issues = audit.baseline.findings.filter((f) => f.milestone === 'M237');
+    const m240Issues = audit.baseline.findings.filter((f) => f.milestone === 'M240');
     expect(necklaceIssues).toEqual([]);
     expect(healIssues).toEqual([]);
     expect(poisonSpellIssues).toEqual([]);
     expect(powerAttackIssues).toEqual([]);
     expect(destructionIssues).toEqual([]);
     expect(m237Issues).toEqual([]);
+    expect(m240Issues).toEqual([]);
   });
 
-  test('negative calibration: detects real live prose-only, dead tags, prefix drift, and race save anomalies', () => {
+  test('negative calibration: detects real live prose-only, dead tags, prefix drift, and campaign drift anomalies', () => {
     const soulbornIncarnumDefense = audit.baseline.findings.find(
       (f) =>
         f.registry === 'classes' &&
@@ -70,10 +72,10 @@ describe('Milestone 235 — Content-Parity Scanner & Baseline Report', () => {
     expect(soulbornIncarnumDefense?.classification).toBe('prose-only');
     expect(soulbornIncarnumDefense?.confidence).toBe('high');
 
-    const arcticDwarfDeadTag = audit.baseline.findings.find(
-      (f) => f.registry === 'races' && f.entryId === 'arctic_dwarf' && f.code === 'dead_tag_no_src_consumer'
+    const wolfDeadTag = audit.baseline.findings.find(
+      (f) => f.registry === 'races' && f.entryId === 'wolf' && f.code === 'dead_tag_no_src_consumer'
     );
-    expect(arcticDwarfDeadTag).toBeDefined();
+    expect(wolfDeadTag).toBeDefined();
 
     const thievesToolsLikelyWired = audit.baseline.findings.find(
       (f) => f.registry === 'items' && f.entryId === 'thieves_tools'
@@ -82,11 +84,6 @@ describe('Milestone 235 — Content-Parity Scanner & Baseline Report', () => {
 
     const immunityDrift = audit.baseline.findings.find((f) => f.code === 'immunity_prefix_drift');
     expect(immunityDrift).toBeDefined();
-
-    const dwarfSaveBonus = audit.baseline.findings.find(
-      (f) => f.registry === 'races' && f.entryId === 'dwarf' && f.code === 'broad_unconditional_race_save_bonus'
-    );
-    expect(dwarfSaveBonus?.milestone).toBe('M240');
 
     const tierADrift = audit.baseline.campaignDrift.filter((d) => d.tier === 'tier_a_rule_shadow');
     expect(tierADrift.length).toBeGreaterThan(0);
