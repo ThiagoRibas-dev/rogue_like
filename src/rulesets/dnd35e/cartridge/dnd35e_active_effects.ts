@@ -84,6 +84,7 @@ export function onDnD35eStatusEffectExpired(
   const grantedUsagePools = (expiredEffect.grantedBreathModes ?? [])
     .map((m) => m.usagePoolId)
     .filter((id): id is string => id !== undefined && id.length > 0);
+  const hasTempHpGrant = (expiredEffect.grantedTempHpAmount ?? 0) > 0;
   const hasModifierOrConditionPayload = Boolean(expiredEffect.sourcePath) || Boolean(expiredEffect.linkedConditionId);
   const hasPostExpireFollowUp = Boolean(expiredEffect.onExpireConditionId);
   const fighterBefore = getComponent(state, entityId, ComponentType.Fighter) as FighterComponent | undefined;
@@ -93,6 +94,7 @@ export function onDnD35eStatusEffectExpired(
   if (
     !hasModifierOrConditionPayload &&
     !hasPostExpireFollowUp &&
+    !hasTempHpGrant &&
     grantedUsagePools.length === 0 &&
     !needsNegativeHpCheck
   ) {
@@ -100,6 +102,16 @@ export function onDnD35eStatusEffectExpired(
   }
 
   let nextState = state;
+  if (hasTempHpGrant && expiredEffect.grantedTempHpAmount !== undefined) {
+    const preTempDnd = getDnD35EntityData(nextState, entityId);
+    const curTemp = preTempDnd.tempHp ?? 0;
+    if (curTemp > 0) {
+      nextState = setDnD35EntityData(nextState, entityId, {
+        ...preTempDnd,
+        tempHp: Math.max(0, curTemp - expiredEffect.grantedTempHpAmount)
+      });
+    }
+  }
   if (grantedUsagePools.length > 0) {
     const poolComp = getComponent(nextState, entityId, ComponentType.ResourcePool) as ResourcePoolComponent | undefined;
     if (poolComp) {

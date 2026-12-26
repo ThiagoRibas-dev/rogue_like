@@ -330,7 +330,11 @@ export const DnD35ActivatedAbilityDescriptorSchema = z.object({
       damageDeltaPerPoint: z.number().default(0),
       acDeltaPerPoint: z.number().default(0),
       twoHandedMultiplier: z.number().positive().optional(),
-      legacyPropertyKey: z.enum(['powerAttackAmount', 'combatExpertiseAmount']).optional()
+      legacyPropertyKey: z.enum(['powerAttackAmount', 'combatExpertiseAmount']).optional(),
+      tempHpPerPoint: z.number().nonnegative().optional(),
+      tempHpDurationRounds: z.number().int().positive().optional(),
+      tempHpStatusId: z.string().optional(),
+      requiredStrikeTagsAny: z.array(z.string()).optional()
     })
     .optional(),
   chargeCost: z.number().int().positive().optional(),
@@ -815,6 +819,13 @@ export const DnD35PoolActionDescriptorSchema = z.discriminatedUnion('kind', [
     incomingDamageMultiplier: z.number().positive().default(1.5),
     defaultPolicyEnabled: z.boolean().default(true),
     actionCost: z.enum(['free', 'swift', 'immediate']).default('immediate')
+  }),
+  z.object({
+    kind: z.literal('lethal_stabilize_intercept'),
+    clampHp: z.number().int().default(-9),
+    minPreviousHp: z.number().int().default(1),
+    autoStabilize: z.boolean().default(true),
+    actionCost: z.enum(['none', 'free', 'immediate']).default('immediate')
   })
 ]);
 export type DnD35PoolActionDescriptor = z.infer<typeof DnD35PoolActionDescriptorSchema>;
@@ -990,6 +1001,26 @@ export const DnD35WeaponStrikeRiderSchema = z.discriminatedUnion('kind', [
     id: z.string(),
     bypassTags: z.array(z.string()).min(1),
     weaponCondition: DnD35ModifierTagConditionSchema.optional()
+  }),
+  z.object({
+    kind: z.literal('crit_bonus_dice'),
+    id: z.string(),
+    dicePerMultiplierStep: z.string().default('1d6'),
+    damageType: DnD35DamageTypeSchema.optional(),
+    weaponCondition: DnD35ModifierTagConditionSchema.optional()
+  }),
+  z.object({
+    kind: z.literal('knockback_on_hit'),
+    id: z.string(),
+    pushDistanceFt: z.number().int().positive().default(5),
+    provokesAoO: z.boolean().default(false),
+    saveType: z.enum(['fort', 'ref', 'will']).default('fort'),
+    dcBase: z.number().int().default(10),
+    dcHalfHd: z.boolean().default(true),
+    dcAbility: z.enum(['str', 'dex', 'con', 'int', 'wis', 'cha']).optional(),
+    maxTargetRelativeSizeDelta: z.number().int().optional(),
+    attackerCondition: DnD35ModifierTagConditionSchema.optional(),
+    effectTagsAny: z.array(z.string()).default([])
   })
 ]);
 export type DnD35WeaponStrikeRider = z.infer<typeof DnD35WeaponStrikeRiderSchema>;
@@ -1078,14 +1109,16 @@ export const DnD35TeamworkBenefitDescriptorSchema = z.object({
 });
 export type DnD35TeamworkBenefitDescriptor = z.infer<typeof DnD35TeamworkBenefitDescriptorSchema>;
 
-/** Declarative pool action-cost override (e.g., Quicken Turning, Rapid Inspiration). */
+/** Declarative pool action-cost override (e.g., Quicken Turning, Rapid Inspiration, Quicken Legacy). */
 export const DnD35PoolActionCostOverrideSchema = z.object({
   id: z.string(),
   targetPoolTagsAny: z.array(z.string()).default([]),
   targetPoolActionKindsAny: z.array(z.string()).default([]),
   overrideActionCost: z.enum(['standard', 'move', 'full_round', 'swift', 'immediate', 'free', 'none']),
   maxUsesPerRound: z.number().int().positive().optional(),
-  requiredSelfTagsAll: z.array(z.string()).optional()
+  requiredSelfTagsAll: z.array(z.string()).optional(),
+  fuelPoolId: z.string().optional(),
+  fuelPoolCost: z.number().int().positive().optional()
 });
 export type DnD35PoolActionCostOverride = z.infer<typeof DnD35PoolActionCostOverrideSchema>;
 
@@ -1161,7 +1194,14 @@ export type DnD35SneakAttackRider = z.infer<typeof DnD35SneakAttackRiderSchema>;
 export const DnD35TacticalOptionSchema = z.object({
   optionId: z.string(),
   name: z.string(),
-  kind: z.enum(['dial_penalty_redirect', 'setup_charge_payoff', 'bab_substitution', 'spell_rehearsal']),
+  kind: z.enum([
+    'dial_penalty_redirect',
+    'setup_charge_payoff',
+    'bab_substitution',
+    'spell_rehearsal',
+    'bull_rush_vector_redirect',
+    'bull_rush_collision_trip'
+  ]),
   requiredCondition: DnD35ModifierTagConditionSchema.optional(),
   sourceDialId: z.string().optional(),
   redirectPenaltyFrom: z.enum(['attack']).optional(),
@@ -1173,9 +1213,33 @@ export const DnD35TacticalOptionSchema = z.object({
   maxStacks: z.number().int().positive().default(5),
   expiresAfterRounds: z.number().int().positive().default(1),
   grantedModifiers: z.array(DnD35DeclarativeModifierSchema).default([]),
-  grantedTags: z.array(z.string()).default([])
+  grantedTags: z.array(z.string()).default([]),
+  requiresCharge: z.boolean().optional(),
+  maxLateralSquaresPerPushSquare: z.number().int().positive().optional(),
+  suppressTripAoO: z.boolean().optional(),
+  tripBothTargets: z.boolean().optional()
 });
 export type DnD35TacticalOption = z.infer<typeof DnD35TacticalOptionSchema>;
+
+/** Declarative skill check substitution rule (e.g., Unnerving Calm using Concentration for Intimidate). */
+export const DnD35SkillSubstitutionSchema = z.object({
+  id: z.string(),
+  targetSkillId: z.string(),
+  substituteSkillId: z.string(),
+  condition: DnD35ModifierTagConditionSchema.optional(),
+  allowOnlyIfHigher: z.boolean().default(false)
+});
+export type DnD35SkillSubstitution = z.infer<typeof DnD35SkillSubstitutionSchema>;
+
+/** Declarative class-level stacking override for dynamic level_matrix/class_level evaluations (e.g., Song of the White Raven). */
+export const DnD35ClassLevelStackingOverrideSchema = z.object({
+  id: z.string(),
+  targetClassId: z.string(),
+  addClassIds: z.array(z.string()).min(1),
+  targetScopeTagsAny: z.array(z.string()).default([]),
+  minSourceClassLevel: z.number().int().positive().default(1)
+});
+export type DnD35ClassLevelStackingOverride = z.infer<typeof DnD35ClassLevelStackingOverrideSchema>;
 
 export const DnD35SpellListExpansionSchema = z.object({
   targetClassIds: z.array(z.string()).default([]),
@@ -1561,7 +1625,9 @@ export const DnD35EffectBundleSchema = z.object({
   proximityAuras: z.array(DnD35ProximityAuraDescriptorSchema).default([]),
   regeneration: DnD35RegenerationProfileSchema.optional(),
   rendProfile: DnD35RendProfileSchema.optional(),
-  antimagicCone: DnD35AntimagicConeProfileSchema.optional()
+  antimagicCone: DnD35AntimagicConeProfileSchema.optional(),
+  skillSubstitutions: z.array(DnD35SkillSubstitutionSchema).default([]),
+  classLevelStackingOverrides: z.array(DnD35ClassLevelStackingOverrideSchema).default([])
 });
 export type DnD35EffectBundle = z.infer<typeof DnD35EffectBundleSchema>;
 

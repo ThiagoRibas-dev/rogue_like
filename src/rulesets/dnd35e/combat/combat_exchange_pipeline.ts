@@ -2,21 +2,32 @@ import { getComponent } from '../../../core/ecs/ecs_core.ts';
 import { appendInteractionFrame, createInteractionChain } from '../../../systems/interaction_provenance.system.ts';
 import { addMessage, MessageLogCategory } from '../../../systems/message.system.ts';
 import { applyStatusEffect } from '../../../systems/status-effect.system.ts';
-import { ComponentType, type InteractionChain, type ItemComponent } from '../../../types/components.types.ts';
+import {
+  ComponentType,
+  type InteractionChain,
+  type ItemComponent,
+  type StatusEffectsComponent,
+  type TacticalDoctrineComponent
+} from '../../../types/components.types.ts';
 import type { EntityId, GameState } from '../../../types/game-state.types.ts';
 import type { DnD35EntityDAGResult } from '../cartridge/dnd35e_dag_adapter.ts';
 import { DND35E_COMBAT_EFFECT_TAG, DND35E_RULE_KEY, DND35E_STATUS_TAG } from '../constants/protocol_keys.constants.ts';
 import { isAttackBlockedByPlanarPhase } from '../magic/planar_transit_resolver.ts';
 import { resolvePsionicFocusRiders } from '../magic/metapsionic_resolver.ts';
 import { expendPsionicFocus } from '../magic/psionic_focus.ts';
-import { getDnD35ItemDefinition, setDnD35EntityData } from '../srd_registry.ts';
+import { getDnD35ItemDefinition, getDnD35EntityData, setDnD35EntityData } from '../srd_registry.ts';
 import { breakActorStealth } from '../spatial/stealth_resolver.ts';
 import { resolveOpportunistFollowups } from './opportunist_reaction.ts';
+import { extractActorTacticalDials, resolveDoctrineTempHpGrant } from './tactical_doctrine.ts';
 import { syncTacticalOptionLedgerForStrike } from './tactical_options.ts';
 import { getDnD35SystemContent } from '../types/dnd35e_system.types.ts';
 import type { DnD35EntityData } from '../types/dnd35e.types.ts';
 import type { DnD35ResolvedStrikeProfile } from './attack_routine.ts';
-import { finalizeStrikeAcfStateUpdates, resolveSmiteAndChargeContext } from './combat_acf_riders.ts';
+import {
+  finalizeStrikeAcfStateUpdates,
+  resolveMountedChargeDamageMultiplier,
+  resolveSmiteAndChargeContext
+} from './combat_acf_riders.ts';
 import { resolveStrikePreAttackContext } from './combat_exchange_phases.ts';
 import { finalizePostHitStrikeFollowup, resolveStrikeExchangeRollPhase } from './combat_exchange_roll_phase.ts';
 import {
@@ -203,8 +214,22 @@ export function executeCombatStrikeExchange(params: StrikeExchangeParams): Strik
   }
 
   const weaponDamageType = strike.weaponDamageType;
-  const strikeDmgMult =
+  const isCharge = params.isChargeAttack === true || attackerSelfTags.includes('stance:charge');
+  const mountedChargeMult = isCharge
+    ? resolveMountedChargeDamageMultiplier(
+        attackerEval.ruleOverrides,
+        attackerSelfTags,
+        strike.weaponId,
+        strike.baseWeaponId,
+        strikeWeaponTags
+      )
+    : 1;
+  const baseStrikeDmgMult =
     strike.damageMultiplier ?? (attackerSelfTags.includes(DND35E_STATUS_TAG.DecisiveStrikeAooActive) ? 2 : 1);
+  const strikeDmgMult =
+    mountedChargeMult > 1 && baseStrikeDmgMult > 1
+      ? mountedChargeMult + baseStrikeDmgMult - 1
+      : Math.max(baseStrikeDmgMult, mountedChargeMult);
   const isDecisiveStrike = strikeDmgMult > 1;
   const smiteCtx = resolveSmiteAndChargeContext({
     attackerData,
@@ -241,6 +266,66 @@ export function executeCombatStrikeExchange(params: StrikeExchangeParams): Strik
         runningState = expFocus.state;
         psionicStrikeBonusDice = strikeRider.bonusDamageDice;
         psionicStrikeDamageType = strikeRider.damageType;
+      }
+    }
+  }
+
+  const attackerDoctrine = getComponent(runningState, attackerId, ComponentType.TacticalDoctrine) as
+    TacticalDoctrineComponent | undefined;
+  if (attackerDoctrine && (attackerData.feats?.length ?? 0) > 0) {
+    const activeDials = extractActorTacticalDials(
+      attackerData.feats,
+      sysContent?.feats,
+      attackerData.suppressedBundleIds ?? [],
+      attackerSelfTags
+    );
+    const doctrineStrikeTags = [
+      'melee',
+      ...strikeWeaponTags,
+      ...(params.strikeOverlay
+        ? [
+            'maneuver:strike',
+            ...(params.strikeOverlay.disciplineId ? [`discipline:${params.strikeOverlay.disciplineId}`] : [])
+          ]
+        : [])
+    ];
+    const tempHpGrant = resolveDoctrineTempHpGrant(
+      attackerDoctrine,
+      attackerEval.dagResult.effectiveBab ?? 0,
+      activeDials,
+      attackerSelfTags,
+      doctrineStrikeTags
+    );
+    if (tempHpGrant) {
+      const attackerStatuses = getComponent(runningState, attackerId, ComponentType.StatusEffects) as
+        StatusEffectsComponent | undefined;
+      const alreadyGrantedThisCycle =
+        attackerStatuses?.activeEffects.some((e) => e.effectId === tempHpGrant.statusId) ?? false;
+      if (!alreadyGrantedThisCycle) {
+        const latestAttackerDnd = getDnD35EntityData(runningState, attackerId);
+        const prevTempHp = latestAttackerDnd.tempHp ?? 0;
+        const nextTempHp = Math.max(prevTempHp, tempHpGrant.amount);
+        const trackedGranted = Math.max(0, nextTempHp - prevTempHp);
+        if (trackedGranted > 0) {
+          runningState = setDnD35EntityData(runningState, attackerId, {
+            ...latestAttackerDnd,
+            tempHp: nextTempHp
+          });
+        }
+        runningState = applyStatusEffect(
+          runningState,
+          attackerId,
+          tempHpGrant.statusId,
+          tempHpGrant.durationRounds,
+          attackerId,
+          undefined,
+          {
+            displayName: tempHpGrant.dialName,
+            polarity: 'buff',
+            replaceExisting: true,
+            ...(trackedGranted > 0 ? { grantedTempHpAmount: trackedGranted } : {})
+          }
+        );
       }
     }
   }

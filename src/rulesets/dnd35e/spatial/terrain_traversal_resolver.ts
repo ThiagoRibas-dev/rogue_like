@@ -297,7 +297,9 @@ export function resolveGapJumpTraversal(params: {
   const runningMult = params.hasRunningStart === false ? JUMP_STANDING_DC_MULTIPLIER : 1;
   const dc = spanTiles * JUMP_RUNNING_DC_PER_5_FT * runningMult;
 
-  const dag = evaluateDnD35eEntityDAG(state, entityId);
+  const dag = evaluateDnD35eEntityDAG(state, entityId, {
+    effectTags: params.hasRunningStart === false ? [] : ['skill_context:running_jump']
+  });
   const jumpMod = dag?.resolvedSkills['jump']?.totalModifier ?? dag?.dagResult.effectiveAbilityModifiers.str ?? 0;
   const jumpRoll = rollD20('skill_check', jumpMod, params.forcedJumpD20);
   const actorName = resolveEntityDisplayName(state, entityId, 'The jumper');

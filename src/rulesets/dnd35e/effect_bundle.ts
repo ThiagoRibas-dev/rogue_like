@@ -64,6 +64,12 @@ function substituteTargetInWeaponRider(rider: DnD35WeaponStrikeRider, targetId: 
       requiredWeaponTagsAny: substituteTargetToken(rider.requiredWeaponTagsAny, targetId)
     };
   }
+  if (rider.kind === 'knockback_on_hit') {
+    const nextAtkCond = rider.attackerCondition
+      ? substituteTargetInCondition(rider.attackerCondition, targetId)
+      : undefined;
+    return nextAtkCond !== undefined ? { ...rider, attackerCondition: nextAtkCond } : rider;
+  }
   const nextWeaponCond = rider.weaponCondition
     ? substituteTargetInCondition(rider.weaponCondition, targetId)
     : undefined;
@@ -289,6 +295,11 @@ export function resolveFeatEffectBundle(featDef: DnD35FeatDefinition, targetId?:
           ...featDef.effectBundle.substanceDetectionProfiles,
           ...(featDef.substanceDetectionProfiles ?? [])
         ],
+        skillSubstitutions: [...featDef.effectBundle.skillSubstitutions, ...(featDef.skillSubstitutions ?? [])],
+        classLevelStackingOverrides: [
+          ...featDef.effectBundle.classLevelStackingOverrides,
+          ...(featDef.classLevelStackingOverrides ?? [])
+        ],
         ...(featDef.effectBundle.essentiaPoolBonus !== undefined || featDef.essentiaPoolBonus !== undefined
           ? {
               essentiaPoolBonus: (featDef.effectBundle.essentiaPoolBonus ?? 0) + (featDef.essentiaPoolBonus ?? 0)
@@ -348,6 +359,8 @@ export function resolveFeatEffectBundle(featDef: DnD35FeatDefinition, targetId?:
         spellListExpansions: featDef.spellListExpansions ?? [],
         skillActionCostOverrides: featDef.skillActionCostOverrides ?? [],
         substanceDetectionProfiles: featDef.substanceDetectionProfiles ?? [],
+        skillSubstitutions: featDef.skillSubstitutions ?? [],
+        classLevelStackingOverrides: featDef.classLevelStackingOverrides ?? [],
         ...(featDef.essentiaPoolBonus !== undefined ? { essentiaPoolBonus: featDef.essentiaPoolBonus } : {}),
         ...(featDef.essentiaPoolBonusIfMeldshaper !== undefined
           ? { essentiaPoolBonusIfMeldshaper: featDef.essentiaPoolBonusIfMeldshaper }
@@ -362,10 +375,25 @@ export function resolveFeatEffectBundle(featDef: DnD35FeatDefinition, targetId?:
       };
 
   if (!targetId) {
-    if (baseBundle.grantedTags.some((t) => t.includes('{target}'))) {
+    const hasUnboundGrantedTags = baseBundle.grantedTags.some((t) => t.includes('{target}'));
+    const hasUnboundRuleOverrides = baseBundle.ruleOverrides.some((ro) =>
+      ro.condition ? JSON.stringify(ro.condition).includes('{target}') : false
+    );
+    if (hasUnboundGrantedTags || hasUnboundRuleOverrides) {
       return {
         ...baseBundle,
-        grantedTags: baseBundle.grantedTags.filter((t) => !t.includes('{target}'))
+        ...(hasUnboundGrantedTags
+          ? { grantedTags: baseBundle.grantedTags.filter((t) => !t.includes('{target}')) }
+          : {}),
+        ...(hasUnboundRuleOverrides
+          ? {
+              ruleOverrides: baseBundle.ruleOverrides.map((ro) => {
+                if (!ro.condition || !JSON.stringify(ro.condition).includes('{target}')) return ro;
+                const { condition: _dropped, ...rest } = ro;
+                return rest;
+              })
+            }
+          : {})
       };
     }
     return baseBundle;
@@ -490,11 +518,15 @@ export function resolveFeatEffectBundle(featDef: DnD35FeatDefinition, targetId?:
   const nextWeaponStrikeRiders = baseBundle.weaponStrikeRiders.map((rider) =>
     substituteTargetInWeaponRider(rider, targetId)
   );
+  const nextRuleOverrides = baseBundle.ruleOverrides.map((ro) =>
+    ro.condition ? { ...ro, condition: substituteTargetInCondition(ro.condition, targetId) } : ro
+  );
 
   return {
     ...baseBundle,
     bundleId: `${baseBundle.bundleId}:${targetId}`,
     modifiers: transformedModifiers,
+    ruleOverrides: nextRuleOverrides,
     grantedTags: nextGrantedTags,
     weaponStrikeRiders: nextWeaponStrikeRiders
   };

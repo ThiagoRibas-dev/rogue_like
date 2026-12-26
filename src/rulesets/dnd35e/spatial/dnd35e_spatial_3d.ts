@@ -12,6 +12,7 @@ import {
 } from '../../../types/components.types.ts';
 import type { EntityId, GameState } from '../../../types/game-state.types.ts';
 import { evaluateDnD35eEntityDAG } from '../cartridge/dnd35e_dag_adapter.ts';
+import { resolveSplitMoveAttackEligibility } from '../combat/split_move_attack.ts';
 import { DND35E_RULE_KEY } from '../constants/protocol_keys.constants.ts';
 import { evaluateDiceExpression, rollD20 } from '../math/dice.ts';
 import { resolveTypedModifiersWithBreakdown } from '../modifiers/stacking_engine.ts';
@@ -430,34 +431,75 @@ export function executeDnD35eFlybyAttackFlow(params: {
       reason: 'Flyby Attack requires an active fly speed.'
     };
   }
-  const dag = evaluateDnD35eEntityDAG(params.state, params.entityId);
-  const hasFlyby =
-    dag?.ruleOverrides?.some(
-      (r) =>
-        r.ruleKey === DND35E_RULE_KEY.FlybySplitMoveStandard &&
-        r.value === true &&
-        (!r.condition || matchesEntityTagCondition(r.condition, undefined, undefined, dag.selfTags))
-    ) === true;
-  if (!hasFlyby) {
+  const splitRes = resolveSplitMoveAttackEligibility(params.state, params.entityId, {
+    modality: 'fly',
+    movedBeforeFt: params.preActionDistanceFt,
+    moveAfterFt: params.postActionDistanceFt,
+    maxSpeedFt: maxFlySpeedFt
+  });
+  if (!splitRes.allowed) {
     return {
       allowed: false,
-      totalDistanceFt: 0,
+      totalDistanceFt: splitRes.totalDistanceFt,
       maxFlySpeedFt,
-      reason: 'Requires Flyby Attack (flyby_split_move_standard rule override).'
-    };
-  }
-  const totalDistanceFt = Math.max(0, params.preActionDistanceFt) + Math.max(0, params.postActionDistanceFt);
-  if (totalDistanceFt > maxFlySpeedFt) {
-    return {
-      allowed: false,
-      totalDistanceFt,
-      maxFlySpeedFt,
-      reason: `Total flight distance (${totalDistanceFt} ft) exceeds fly speed (${maxFlySpeedFt} ft).`
+      reason: splitRes.reason ?? 'Requires Flyby Attack (flyby_split_move_standard rule override).'
     };
   }
   return {
     allowed: true,
-    totalDistanceFt,
+    totalDistanceFt: splitRes.totalDistanceFt,
     maxFlySpeedFt
+  };
+}
+
+/** Flight Wingover free 180-degree turn movement cost (`10 ft`, MM p. 304). */
+const WINGOVER_TURN_MOVEMENT_COST_FT = 10;
+
+/**
+ * Evaluates whether a flying actor with *Wingover* (`fly_wingover_turn`) can perform a free
+ * 180-degree turn once per round while expending `10 ft` of movement.
+ */
+export function resolveFlyingWingoverTurn(
+  state: GameState,
+  entityId: EntityId,
+  usedThisRound = false
+): {
+  readonly allowed: boolean;
+  readonly movementCostFt: number;
+  readonly maxTurnDegrees: number;
+  readonly reason?: string | undefined;
+} {
+  const modes = resolveDnD35eMovementModes(state, entityId);
+  if (modes?.fly === undefined || modes.fly <= 0) {
+    return { allowed: false, movementCostFt: 0, maxTurnDegrees: 0, reason: 'Wingover requires an active fly speed.' };
+  }
+  if (usedThisRound) {
+    return {
+      allowed: false,
+      movementCostFt: 0,
+      maxTurnDegrees: 0,
+      reason: 'Wingover may only be used once per round.'
+    };
+  }
+  const dag = evaluateDnD35eEntityDAG(state, entityId);
+  const hasWingover =
+    dag?.ruleOverrides?.some(
+      (r) =>
+        r.ruleKey === DND35E_RULE_KEY.FlyWingoverTurn &&
+        r.value === true &&
+        (!r.condition || matchesEntityTagCondition(r.condition, undefined, undefined, dag.selfTags))
+    ) === true;
+  if (!hasWingover) {
+    return {
+      allowed: false,
+      movementCostFt: 0,
+      maxTurnDegrees: 0,
+      reason: 'Requires Wingover (fly_wingover_turn).'
+    };
+  }
+  return {
+    allowed: true,
+    movementCostFt: WINGOVER_TURN_MOVEMENT_COST_FT,
+    maxTurnDegrees: 180
   };
 }

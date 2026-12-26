@@ -16,6 +16,7 @@ import {
 } from '../spatial/flanking_graph.ts';
 import {
   DND35E_FEATURE_TAG,
+  DND35E_RULE_KEY,
   DND35E_SCALING_POOL_KEY,
   DND35E_STATUS_TAG,
   DND35E_TAG_PREFIX,
@@ -44,6 +45,33 @@ const WHIRLING_FRENZY_STR_MIGHTY = 8;
 const WHIRLING_FRENZY_DODGE_BASE = 2;
 const WHIRLING_FRENZY_DODGE_GREATER = 3;
 const WHIRLING_FRENZY_DODGE_MIGHTY = 4;
+
+/**
+ * Resolves the Spirited Charge melee charge damage multiplier while mounted
+ * (`2x` standard melee weapon, `3x` when wielding a `lance`). Returns `1` when not mounted or inactive.
+ */
+export function resolveMountedChargeDamageMultiplier(
+  ruleOverrides: ReadonlyArray<DnD35RuleOverrideEntry> | undefined,
+  selfTags: ReadonlyArray<string>,
+  strikeWeaponId?: string,
+  strikeBaseWeaponId?: string,
+  strikeTags?: ReadonlyArray<string>
+): number {
+  if (!selfTags.includes('mounted:true')) return 1;
+  let baseMult = 1;
+  for (const r of ruleOverrides ?? []) {
+    if (r.ruleKey !== DND35E_RULE_KEY.SpiritedChargeMultiplier) continue;
+    if (r.condition && !matchesEntityTagCondition(r.condition, undefined, undefined, selfTags)) continue;
+    const val = typeof r.value === 'number' ? r.value : r.value === true ? 2 : 1;
+    if (val > baseMult) baseMult = val;
+  }
+  if (baseMult <= 1) return 1;
+  const isLance =
+    strikeWeaponId === 'lance' ||
+    strikeBaseWeaponId === 'lance' ||
+    (strikeTags ?? []).some((t) => t === 'lance' || t === 'weapon:lance');
+  return isLance ? Math.max(3, baseMult + 1) : baseMult;
+}
 
 /** Resolved Smite & Charging Smite attack/damage context for a single strike. */
 export interface SmiteStrikeContext {

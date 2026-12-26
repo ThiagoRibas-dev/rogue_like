@@ -50,8 +50,19 @@
       "category": "feat",
       "usageMode": "passive",
       "grantedTags": [
-        "feat_category:epic",
-        "epic:overwhelming_critical:{target}"
+        "feat_category:epic"
+      ],
+      "weaponStrikeRiders": [
+        {
+          "kind": "crit_bonus_dice",
+          "id": "overwhelming_critical_dice",
+          "dicePerMultiplierStep": "1d6",
+          "weaponCondition": {
+            "effectTagsAny": [
+              "weapon:{target}"
+            ]
+          }
+        }
       ]
     }
   }

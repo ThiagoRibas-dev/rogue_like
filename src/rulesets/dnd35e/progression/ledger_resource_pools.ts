@@ -434,6 +434,8 @@ export interface EffectivePoolActionCostResult {
   readonly actionCost: NonNullable<ResourcePoolEntry['actionCost']>;
   readonly appliedOverrideId?: string | undefined;
   readonly appliedOverrideMaxUsesPerRound?: number | undefined;
+  readonly appliedOverrideFuelPoolId?: string | undefined;
+  readonly appliedOverrideFuelPoolCost?: number | undefined;
 }
 
 /**
@@ -456,6 +458,7 @@ export function resolveEffectivePoolActionCost(
 
   const dndData = getDnD35EntityData(state, actorId);
   const suppressedIds = dndData.suppressedBundleIds ?? [];
+  const poolComp = getComponent(state, actorId, ComponentType.ResourcePool) as ResourcePoolComponent | undefined;
   const statusComp = getComponent(state, actorId, ComponentType.StatusEffects) as StatusEffectsComponent | undefined;
   const doctrine = getComponent(state, actorId, ComponentType.TacticalDoctrine) as
     TacticalDoctrineComponent | undefined;
@@ -493,6 +496,8 @@ export function resolveEffectivePoolActionCost(
   let bestCost = baseCost;
   let appliedOverrideId: string | undefined;
   let appliedOverrideMaxUsesPerRound: number | undefined;
+  let appliedOverrideFuelPoolId: string | undefined;
+  let appliedOverrideFuelPoolCost: number | undefined;
 
   for (const ov of overrides) {
     const hasTagTargets = ov.targetPoolTagsAny.length > 0;
@@ -525,17 +530,25 @@ export function resolveEffectivePoolActionCost(
       continue;
     }
 
+    if (ov.fuelPoolId !== undefined && (poolComp?.pools[ov.fuelPoolId]?.current ?? 0) < (ov.fuelPoolCost ?? 1)) {
+      continue;
+    }
+
     if (ACTION_COST_SPEED_RANK[ov.overrideActionCost] < ACTION_COST_SPEED_RANK[bestCost]) {
       bestCost = ov.overrideActionCost;
       appliedOverrideId = ov.id;
       appliedOverrideMaxUsesPerRound = ov.maxUsesPerRound;
+      appliedOverrideFuelPoolId = ov.fuelPoolId;
+      appliedOverrideFuelPoolCost = ov.fuelPoolId !== undefined ? (ov.fuelPoolCost ?? 1) : undefined;
     }
   }
 
   return {
     actionCost: bestCost,
     ...(appliedOverrideId !== undefined ? { appliedOverrideId } : {}),
-    ...(appliedOverrideMaxUsesPerRound !== undefined ? { appliedOverrideMaxUsesPerRound } : {})
+    ...(appliedOverrideMaxUsesPerRound !== undefined ? { appliedOverrideMaxUsesPerRound } : {}),
+    ...(appliedOverrideFuelPoolId !== undefined ? { appliedOverrideFuelPoolId } : {}),
+    ...(appliedOverrideFuelPoolCost !== undefined ? { appliedOverrideFuelPoolCost } : {})
   };
 }
 

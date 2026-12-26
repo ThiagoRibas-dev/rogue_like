@@ -5,10 +5,12 @@ import type { EntityId, GameState } from '../../../types/game-state.types.ts';
 import type { ApplyIntentTarget } from '../../../types/intents/interaction.intents.ts';
 import { computeAbilityModifier, computeEffectiveAbilityScore } from '../abilities.ts';
 import { evaluateDnD35eEntityDAG } from '../cartridge/dnd35e_dag_adapter.ts';
+import { matchesEntityTagCondition } from '../../../systems/reaction.system.ts';
 import { tryDischargeActiveStatusReaction } from '../combat/immediate_reactions.ts';
 import { summarizeConditionEffects } from '../combat/maneuvers_conditions.ts';
 import { consumeArmedDeclaredRollBonus, tryExecuteDeclarativeRollReroll } from '../combat/roll_intervention.ts';
 import { DND35E_POOL_TAG, DND35E_RULE_KEY } from '../constants/protocol_keys.constants.ts';
+import { parseParameterizedFeatId } from '../effect_bundle.ts';
 import { evaluateDnD35ActorStatDAG } from '../modifiers.ts';
 import { projectDnD35ActorSemanticTags, resolveEntitySituationalTagContext } from '../semantic_tags.ts';
 import {
@@ -184,6 +186,34 @@ export function evaluateActorSkillCheck(
   readonly dndData: DnD35EntityData;
   readonly triggeredSkillTrickIds?: ReadonlyArray<string> | undefined;
 } {
+  return evaluateActorSkillCheckInternal(
+    state,
+    actorId,
+    skillId,
+    dc,
+    takeMode,
+    effectTags,
+    forcedD20,
+    extraModifiers,
+    new Set<string>()
+  );
+}
+
+function evaluateActorSkillCheckInternal(
+  state: GameState,
+  actorId: EntityId,
+  skillId: string,
+  dc: number,
+  takeMode: 'roll' | 'take10' | 'take20',
+  effectTags: ReadonlyArray<string> | undefined,
+  forcedD20: number | undefined,
+  extraModifiers: ReadonlyArray<StatModifier> | undefined,
+  visitedSkills: ReadonlySet<string>
+): {
+  readonly check: SkillCheckResult;
+  readonly dndData: DnD35EntityData;
+  readonly triggeredSkillTrickIds?: ReadonlyArray<string> | undefined;
+} {
   const dndData = resolveEntityDnD35Data(state, actorId);
   const sys = getDnD35SystemContent(state.campaign);
   const sysSkillDef = sys?.skills[skillId];
@@ -302,10 +332,64 @@ export function evaluateActorSkillCheck(
     ...(knackFloor !== undefined ? { minSkillRanksFloor: knackFloor } : {})
   });
 
-  return {
+  let bestResult: {
+    readonly check: SkillCheckResult;
+    readonly triggeredSkillTrickIds?: ReadonlyArray<string> | undefined;
+  } = {
     check,
-    dndData,
     ...(triggeredSkillTrickIds.length > 0 ? { triggeredSkillTrickIds } : {})
+  };
+
+  const suppressedIds = dndData.suppressedBundleIds ?? [];
+  if (sys?.feats && (dndData.feats?.length ?? 0) > 0) {
+    const effectiveSelfTags = entityDag?.selfTags ?? selfTags;
+    for (const rawFeatId of dndData.feats ?? []) {
+      const { baseFeatId } = parseParameterizedFeatId(rawFeatId);
+      if (suppressedIds.includes(rawFeatId) || suppressedIds.includes(baseFeatId)) continue;
+      const featDef = sys.feats[rawFeatId] ?? sys.feats[baseFeatId];
+      if (!featDef) continue;
+      if (featDef.invariantProfile && suppressedIds.includes(featDef.invariantProfile.trackId)) continue;
+      const substitutions = [
+        ...(featDef.skillSubstitutions ?? []),
+        ...(featDef.effectBundle?.skillSubstitutions ?? [])
+      ];
+      for (const sub of substitutions) {
+        if (sub.targetSkillId !== skillId) continue;
+        if (visitedSkills.has(sub.substituteSkillId)) continue;
+        if (
+          sub.condition !== undefined &&
+          !matchesEntityTagCondition(sub.condition, undefined, effectTags, effectiveSelfTags)
+        ) {
+          continue;
+        }
+        const subRes = evaluateActorSkillCheckInternal(
+          state,
+          actorId,
+          sub.substituteSkillId,
+          dc,
+          takeMode,
+          effectTags,
+          forcedD20,
+          extraModifiers,
+          new Set([...visitedSkills, skillId])
+        );
+        if (!subRes.check.allowed) continue;
+        if (sub.allowOnlyIfHigher && subRes.check.totalModifier <= bestResult.check.totalModifier) {
+          continue;
+        }
+        bestResult = {
+          check: subRes.check,
+          ...(subRes.triggeredSkillTrickIds !== undefined
+            ? { triggeredSkillTrickIds: subRes.triggeredSkillTrickIds }
+            : {})
+        };
+      }
+    }
+  }
+
+  return {
+    ...bestResult,
+    dndData
   };
 }
 

@@ -6088,6 +6088,24 @@
     "antiPatterns": [
       "Never run resolveWeightedSpellLoadout for PCs during applyLevelUpToActor or inside save/load serialization."
     ]
+  },
+  "src/rulesets/dnd35e/combat/split_move_attack.ts": {
+    "domain": "D&D 3.5e: Layer 5 — Combat, Maneuvers & Damage",
+    "tier": "tier2_cartridge",
+    "responsibility": "Unifies split-move attack eligibility, total speed budget validation, and attacked-target AoO suppression across Spring Attack, Shot on the Run, Ride-By Attack, and Flyby Attack.",
+    "canonicalEntryPoints": [
+      "SplitMoveAttackModality",
+      "SplitMoveAttackEligibilityResult",
+      "evaluateSplitMoveAttackEligibility",
+      "resolveSplitMoveAttackEligibility"
+    ],
+    "ownershipBoundary": {
+      "includes": "Pure and live-state rule-override gating, movement-budget checks, and modality-specific target AoO suppression for split-move attacks.",
+      "excludes": "Pathfinding, grid displacement execution, or non-split charge movement (delegated to spatial/movement and charge_resolver.ts)."
+    },
+    "antiPatterns": [
+      "Never duplicate split-move speed checks or hardcode feat IDs outside RULE_KEY_BY_MODALITY."
+    ]
   }
 }
 

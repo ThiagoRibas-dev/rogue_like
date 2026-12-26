@@ -45,6 +45,57 @@ const FALLBACK_METAMAGIC_CRAFT_FEATS: ReadonlySet<string> = new Set([
 ]);
 
 /**
+ * Expands an actor's owned feat list with any declarative `countsAsFeatIds` equivalences
+ * (e.g., *Midnight Dodge* counting as *Dodge*, *Tempting Fate* counting as *Fool's Luck*),
+ * preserving parameterized feat suffixes and guarding against cycles.
+ */
+export function expandOwnedFeatIdsWithEquivalents(
+  ownedFeats: ReadonlyArray<string>,
+  featCountsAsMap?: Readonly<Record<string, ReadonlyArray<string>>>
+): ReadonlyArray<string> {
+  if (!featCountsAsMap || ownedFeats.length === 0) return ownedFeats;
+  const expanded = new Set<string>(ownedFeats);
+  const queue = [...ownedFeats];
+  while (queue.length > 0) {
+    const raw = queue.shift()!;
+    const colonIdx = raw.indexOf(':');
+    const baseId = colonIdx !== -1 ? raw.slice(0, colonIdx) : raw;
+    const equivalents = featCountsAsMap[raw] ?? featCountsAsMap[baseId];
+    if (!equivalents) continue;
+    for (const eq of equivalents) {
+      if (!expanded.has(eq)) {
+        expanded.add(eq);
+        queue.push(eq);
+      }
+      if (colonIdx !== -1) {
+        const parameterizedEq = `${eq}${raw.slice(colonIdx)}`;
+        if (!expanded.has(parameterizedEq)) {
+          expanded.add(parameterizedEq);
+          queue.push(parameterizedEq);
+        }
+      }
+    }
+  }
+  return Array.from(expanded);
+}
+
+/** Builds a lookup map of `featId -> countsAsFeatIds` from a loaded feat registry. */
+export function buildFeatCountsAsMap(
+  featsRegistry?: Readonly<Record<string, { readonly countsAsFeatIds?: ReadonlyArray<string> | undefined }>>
+): Readonly<Record<string, ReadonlyArray<string>>> | undefined {
+  if (!featsRegistry) return undefined;
+  const map: Record<string, ReadonlyArray<string>> = {};
+  let hasAny = false;
+  for (const [id, def] of Object.entries(featsRegistry)) {
+    if (def.countsAsFeatIds && def.countsAsFeatIds.length > 0) {
+      map[id] = def.countsAsFeatIds;
+      hasAny = true;
+    }
+  }
+  return hasAny ? map : undefined;
+}
+
+/**
  * Evaluates a recursive `PrerequisiteNode` AST against an entity's `PrerequisiteEvalContext`.
  * Note: Nonability scores (`null`) never satisfy a positive `min_ability` requirement.
  */
@@ -78,26 +129,29 @@ export function evaluatePrerequisiteAST(node: PrerequisiteNode, context: Prerequ
       return matchingCount >= node.minCount;
     }
     case 'has_feat': {
+      const effectiveFeats = context.featCountsAsMap
+        ? expandOwnedFeatIdsWithEquivalents(context.feats, context.featCountsAsMap)
+        : context.feats;
       if (node.featId.includes(':') || node.targetId !== undefined) {
         const parts = node.featId.split(':');
         const reqTarget = node.targetId ?? parts[1];
-        if (reqTarget !== undefined) return hasTargetedFeatInList(context.feats, parts[0]!, reqTarget);
+        if (reqTarget !== undefined) return hasTargetedFeatInList(effectiveFeats, parts[0]!, reqTarget);
       }
       if (node.targetIdsAny !== undefined && node.targetIdsAny.length > 0) {
-        return node.targetIdsAny.some((t) => hasTargetedFeatInList(context.feats, node.featId, t));
+        return node.targetIdsAny.some((t) => hasTargetedFeatInList(effectiveFeats, node.featId, t));
       }
       if (node.targetPrefix !== undefined) {
         const colonPrefix = `${node.featId}:${node.targetPrefix}`;
         const underscorePrefix = `${node.featId}_${node.targetPrefix}`;
-        return context.feats.some((f) => f.startsWith(colonPrefix) || f.startsWith(underscorePrefix));
+        return effectiveFeats.some((f) => f.startsWith(colonPrefix) || f.startsWith(underscorePrefix));
       }
       if (context.targetId !== undefined) {
         return (
-          hasTargetedFeatInList(context.feats, node.featId, context.targetId) || context.feats.includes(node.featId)
+          hasTargetedFeatInList(effectiveFeats, node.featId, context.targetId) || effectiveFeats.includes(node.featId)
         );
       }
-      if (context.feats.includes(node.featId)) return true;
-      return context.feats.some((f) => f.startsWith(`${node.featId}:`) || f.startsWith(`${node.featId}_`));
+      if (effectiveFeats.includes(node.featId)) return true;
+      return effectiveFeats.some((f) => f.startsWith(`${node.featId}:`) || f.startsWith(`${node.featId}_`));
     }
     case 'min_feat_count': {
       if (node.distinctTargetsForFeatId !== undefined) {

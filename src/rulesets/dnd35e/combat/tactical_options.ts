@@ -76,6 +76,64 @@ export function resolveDialPenaltyRedirect(params: {
   return { redirectToAc: false };
 }
 
+/** Resolved declarative tactical enhancements active for a Bull Rush maneuver. */
+export interface BullRushTacticalEnhancements {
+  readonly canRedirectDiagonal: boolean;
+  readonly maxLateralSquaresPerPushSquare: number;
+  readonly dominoCollisionTrip: boolean;
+  readonly suppressTripAoO: boolean;
+  readonly tripBothTargets: boolean;
+}
+
+/**
+ * Evaluates declarative Bull Rush tactical options (`bull_rush_vector_redirect` for Shock Trooper
+ * Directed Bull Rush, `bull_rush_collision_trip` for Domino Rush) against charge state, self tags,
+ * and optional `doctrine.settings` toggles.
+ */
+export function resolveBullRushTacticalEnhancements(params: {
+  readonly options: ReadonlyArray<DnD35TacticalOption>;
+  readonly isCharge: boolean;
+  readonly selfTags: ReadonlyArray<string>;
+  readonly targetTags?: ReadonlyArray<string> | undefined;
+  readonly doctrineSettings?: Readonly<Record<string, string | number | boolean>> | undefined;
+}): BullRushTacticalEnhancements {
+  let canRedirectDiagonal = false;
+  let maxLateralSquaresPerPushSquare = 0;
+  let dominoCollisionTrip = false;
+  let suppressTripAoO = false;
+  let tripBothTargets = false;
+
+  for (const opt of params.options) {
+    if (opt.kind !== 'bull_rush_vector_redirect' && opt.kind !== 'bull_rush_collision_trip') continue;
+    const settingOverride = params.doctrineSettings?.[`${TACTICAL_OPTION_SETTING_PREFIX}${opt.optionId}`];
+    if (settingOverride === 0 || settingOverride === false) continue;
+    if (opt.requiresCharge === true && !params.isCharge && settingOverride !== 1 && settingOverride !== true) continue;
+    if (opt.requiredCondition) {
+      const tagMatched = matchesEntityTagCondition(opt.requiredCondition, params.targetTags, [], params.selfTags);
+      if (!tagMatched && settingOverride !== 1 && settingOverride !== true) continue;
+    }
+    if (opt.kind === 'bull_rush_vector_redirect') {
+      canRedirectDiagonal = true;
+      maxLateralSquaresPerPushSquare = Math.max(
+        maxLateralSquaresPerPushSquare,
+        opt.maxLateralSquaresPerPushSquare ?? 1
+      );
+    } else {
+      dominoCollisionTrip = true;
+      suppressTripAoO = suppressTripAoO || (opt.suppressTripAoO ?? true);
+      tripBothTargets = tripBothTargets || (opt.tripBothTargets ?? true);
+    }
+  }
+
+  return {
+    canRedirectDiagonal,
+    maxLateralSquaresPerPushSquare,
+    dominoCollisionTrip,
+    suppressTripAoO,
+    tripBothTargets
+  };
+}
+
 type TacticalLedgerMap = NonNullable<DnD35EntityData['tacticalStateLedger']>;
 
 function pruneExpiredTacticalLedger(

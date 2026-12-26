@@ -1,14 +1,17 @@
 import { addComponent, getComponent } from '../../../core/ecs/ecs_core.ts';
 import { removeAlternateFormPropertyOverlayLayers } from '../../../core/ecs/property_overlay.ts';
+import { displaceEntityAlongVector } from '../../../systems/movement_displacement.ts';
 import { applyStatusEffect } from '../../../systems/status-effect.system.ts';
 import {
   ComponentType,
   type DamageInstance,
   type FighterComponent,
-  type InteractionChain
+  type InteractionChain,
+  type PositionComponent
 } from '../../../types/components.types.ts';
 import type { EntityId, GameState } from '../../../types/game-state.types.ts';
 import type { DnD35EntityDAGResult } from '../cartridge/dnd35e_dag_adapter.ts';
+import { FEET_PER_GRID_SQUARE } from '../spatial/grid_geometry.ts';
 import { getDnD35EntityData, setDnD35EntityData } from '../srd_registry.ts';
 import type { DnD35ConditionId, DnD35EntityData } from '../types/dnd35e.types.ts';
 import type { DnD35WeaponStrikeRider } from '../types/system/effect_system.types.ts';
@@ -16,8 +19,9 @@ import { applyDnD35eAbilityLossToActor } from './ability_loss_helper.ts';
 import { evaluateDeclarativeWeaponStrikeRiders } from './declarative_strike_riders.ts';
 
 /**
- * Evaluates declarative weapon strike riders (`aligned_damage`, conditions, delayed saves, sustained burns),
- * increments `encounterHitCountsByTarget`, appends bonus aligned damage instances, and applies queued statuses.
+ * Evaluates declarative weapon strike riders (`aligned_damage`, `crit_bonus_dice`, `knockback_on_hit`,
+ * conditions, delayed saves, sustained burns), increments `encounterHitCountsByTarget`, appends bonus
+ * damage instances, and applies queued statuses / displacement.
  */
 export function applyDeclarativeWeaponStrikeRidersOnHit(params: {
   readonly state: GameState;
@@ -28,6 +32,8 @@ export function applyDeclarativeWeaponStrikeRidersOnHit(params: {
   readonly defenderEval: DnD35EntityDAGResult;
   readonly defenderSelfTags: ReadonlyArray<string>;
   readonly strikeWeaponTags: ReadonlyArray<string>;
+  readonly effectTags?: ReadonlyArray<string> | undefined;
+  readonly critMultiplier?: number | undefined;
   readonly bypassTags: ReadonlyArray<string>;
   readonly hitChain: InteractionChain;
   readonly attackerWeaponRiders: ReadonlyArray<DnD35WeaponStrikeRider>;
@@ -43,6 +49,8 @@ export function applyDeclarativeWeaponStrikeRidersOnHit(params: {
     defenderEval,
     defenderSelfTags,
     strikeWeaponTags,
+    effectTags,
+    critMultiplier,
     bypassTags,
     hitChain,
     attackerWeaponRiders,
@@ -63,12 +71,16 @@ export function applyDeclarativeWeaponStrikeRidersOnHit(params: {
   const riderEval = evaluateDeclarativeWeaponStrikeRiders({
     riders: attackerWeaponRiders,
     isCriticalConfirmed,
+    ...(critMultiplier !== undefined ? { critMultiplier } : {}),
     attackerHd: attackerHdTotal,
     attackerAbilityMods: attackerEval.dagResult.effectiveAbilityModifiers,
     defenderSaveMods: defenderEval.dagResult.saves,
     attackerTags: attackerEval.selfTags,
     defenderTags: defenderSelfTags,
     weaponTags: strikeWeaponTags,
+    ...(effectTags !== undefined ? { effectTags } : {}),
+    attackerSize: attackerEval.dagResult.effectiveSize,
+    defenderSize: defenderEval.dagResult.effectiveSize,
     priorHitsOnTarget,
     currentRound: runningState.globalTurn ?? 1,
     ...(forcedRiderSaveRoll !== undefined ? { forcedSaveRoll: forcedRiderSaveRoll } : {})
@@ -93,6 +105,18 @@ export function applyDeclarativeWeaponStrikeRidersOnHit(params: {
     });
     bonusDamage += riderEval.bonusAlignedDamage;
     riderText += ` + ${riderEval.bonusAlignedDamage} ${dmgTag}`;
+  }
+
+  if (riderEval.bonusCritDamage > 0) {
+    const critDmgTag = riderEval.bonusCritDamageTypes[0] ?? 'crit_bonus';
+    newInstances.push({
+      amount: riderEval.bonusCritDamage,
+      sourceEntityId: attackerId,
+      tags: ['melee', 'physical', critDmgTag, 'crit_bonus', ...bypassTags],
+      interaction: hitChain
+    });
+    bonusDamage += riderEval.bonusCritDamage;
+    riderText += ` + ${riderEval.bonusCritDamage} crit`;
   }
 
   if (riderEval.appliedConditions.length > 0) {
@@ -192,6 +216,35 @@ export function applyDeclarativeWeaponStrikeRidersOnHit(params: {
         damageType: qBurn.damageType
       }
     });
+  }
+
+  if (riderEval.knockbacks.length > 0 && getComponent(runningState, defenderId, ComponentType.Death) === undefined) {
+    for (const kb of riderEval.knockbacks) {
+      const atkPos = getComponent(runningState, attackerId, ComponentType.Position) as PositionComponent | undefined;
+      const defPos = getComponent(runningState, defenderId, ComponentType.Position) as PositionComponent | undefined;
+      if (!atkPos || !defPos) break;
+      const dx = Math.sign(defPos.x - atkPos.x);
+      const dy = Math.sign(defPos.y - atkPos.y);
+      if (dx === 0 && dy === 0) break;
+      const steps = Math.max(1, Math.floor(kb.pushDistanceFt / FEET_PER_GRID_SQUARE));
+      const pushRes = displaceEntityAlongVector({
+        state: runningState,
+        entityId: defenderId,
+        maxSteps: steps,
+        dx,
+        dy,
+        context: {
+          mode: 'forced_push',
+          isForced: true,
+          provokesAoO: kb.provokesAoO,
+          sourceEntityId: attackerId
+        }
+      });
+      runningState = pushRes.state;
+      if (pushRes.stepsMoved > 0) {
+        riderText += ` [KNOCKBACK ${pushRes.stepsMoved * FEET_PER_GRID_SQUARE}ft]`;
+      }
+    }
   }
 
   return { state: runningState, bonusDamage, riderText };

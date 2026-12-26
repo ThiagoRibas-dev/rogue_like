@@ -1,3 +1,22 @@
+import { matchesEntityTagCondition } from '../../../systems/reaction.system.ts';
+import { DND35E_RULE_KEY } from '../constants/protocol_keys.constants.ts';
+import type { DnD35RuleOverrideEntry } from '../types/system/effect_system.types.ts';
+
+/**
+ * Checks if an actor can execute a Whirlwind Attack full-round attack (`whirlwind_full_attack`).
+ */
+export function canExecuteWhirlwindAttack(
+  ruleOverrides: ReadonlyArray<DnD35RuleOverrideEntry> | undefined,
+  selfTags: ReadonlyArray<string> = []
+): boolean {
+  return (ruleOverrides ?? []).some(
+    (r) =>
+      r.ruleKey === DND35E_RULE_KEY.WhirlwindFullAttack &&
+      r.value === true &&
+      (!r.condition || matchesEntityTagCondition(r.condition, undefined, undefined, selfTags))
+  );
+}
+
 /**
  * Checks if a Cleave / Great Cleave follow-up attack is granted after dropping a foe to <= 0 HP.
  *

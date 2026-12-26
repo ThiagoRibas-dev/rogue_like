@@ -5,16 +5,20 @@ import type { EntityId, GameState } from '../../../types/game-state.types.ts';
 import { evaluateDnD35eEntityDAG, type DnD35EntityDAGResult } from '../cartridge/dnd35e_dag_adapter.ts';
 import {
   DND35E_IMMUNITY_KEY,
+  DND35E_RULE_KEY,
   DND35E_TAG_PREFIX,
   DR_BYPASS_KEY,
   hasBypassTag
 } from '../constants/protocol_keys.constants.ts';
 import { resolveTypedModifiers } from '../modifiers/stacking_engine.ts';
+import { hasActorImmunity } from '../semantic_tags.ts';
+import { SIZE_METRICS } from '../spatial/grid_geometry.ts';
 import type { DnD35DamageType, DnD35EntityData } from '../types/dnd35e.types.ts';
 import { resolveAttackRoll, type AttackResolutionResult } from './attack_roll.ts';
 import type { DnD35ResolvedStrikeProfile } from './attack_routine.ts';
 import { finalizeStrikeAcfStateUpdates, type resolveSmiteAndChargeContext } from './combat_acf_riders.ts';
 import { resolveNaturalWeaponOnHitRiders, resolveOnDropCleaveFollowup } from './combat_exchange_phases.ts';
+import { executeDnD35eGrappleAction } from './grapple_resolver.ts';
 import { resolveMeleeHitExaltedAndAuraTriggers } from './invariant_enforcement.ts';
 import { applyPostStrikeRetaliationPhase } from './retaliation_resolver.ts';
 import { consumeArmedDeclaredRollBonus, tryExecuteDeclarativeRollReroll } from './roll_intervention.ts';
@@ -120,7 +124,7 @@ export function resolveStrikeExchangeRollPhase(params: {
     !hasBypassTag(bypassTags, DR_BYPASS_KEY.Incorporeal);
   const targetImmuneToCrits =
     defenderData.abilityScores?.con?.base === null ||
-    (defenderData.immunities?.includes(DND35E_IMMUNITY_KEY.CriticalHits) ?? false) ||
+    hasActorImmunity(defenderData.immunities ?? [], defenderSelfTags, DND35E_IMMUNITY_KEY.CriticalHits) ||
     defenderSelfTags.includes(`${DND35E_TAG_PREFIX.Type}elemental`) ||
     defenderSelfTags.includes(`${DND35E_TAG_PREFIX.Type}ooze`) ||
     defenderSelfTags.includes(`${DND35E_TAG_PREFIX.Type}plant`) ||
@@ -314,6 +318,30 @@ export function finalizePostHitStrikeFollowup(params: {
     isLethalDamage: strike.weaponId !== 'sap',
     ...(forcedRiderSaveRoll !== undefined ? { forcedSaveRoll: forcedRiderSaveRoll } : {})
   });
+
+  const hasSnatch =
+    attackerEval.ruleOverrides?.some((r) => r.ruleKey === DND35E_RULE_KEY.SnatchImprovedGrab && r.value === true) ===
+    true;
+  const isClawOrBiteStrike =
+    strike.naturalWeaponId === 'claw' ||
+    strike.naturalWeaponId === 'bite' ||
+    strike.baseWeaponId === 'claw' ||
+    strike.baseWeaponId === 'bite';
+  if (hasSnatch && isClawOrBiteStrike && currentDefenderHp > 0 && !defenderData.conditions.includes('grappled')) {
+    const attackerSize = attackerEval.dagResult.effectiveSize ?? attackerData.sizeCategory ?? 'medium';
+    const defenderSize = defenderEval.dagResult.effectiveSize ?? defenderData.sizeCategory ?? 'medium';
+    const attackerSizeRank = SIZE_METRICS[attackerSize].rankIndex;
+    const defenderSizeRank = SIZE_METRICS[defenderSize].rankIndex;
+    if (attackerSizeRank - defenderSizeRank >= 3) {
+      runningState = executeDnD35eGrappleAction({
+        state: runningState,
+        attackerId,
+        defenderId,
+        bypassesTouchAttack: true,
+        singleLimbImprovedGrab: true
+      }).state;
+    }
+  }
 
   const foeDropped = currentDefenderHp <= 0;
   if (foeDropped) {

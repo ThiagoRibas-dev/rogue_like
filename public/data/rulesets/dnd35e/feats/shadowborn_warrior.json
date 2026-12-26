@@ -5,7 +5,7 @@
     "sourceOrigin": "non_srd",
     "featCategory": "combat",
     "description": "You gain a +2 insight bonus on initiative checks in darkness or shadowy illumination and +1 dodge AC while benefiting from concealment in shadow (Drow of the Underdark p. 52).",
-    "isFighterBonusFeat": false,
+    "isFighterBonusFeat": true,
     "prerequisites": {
       "type": "and",
       "children": [
@@ -27,8 +27,8 @@
         "type": "insight",
         "condition": {
           "selfTagsAny": [
-            "lighting:dim",
-            "lighting:darkness"
+            "light:shadowy",
+            "light:darkness"
           ]
         }
       },
@@ -39,8 +39,8 @@
         "type": "dodge",
         "condition": {
           "selfTagsAny": [
-            "lighting:dim",
-            "lighting:darkness"
+            "light:shadowy",
+            "light:darkness"
           ]
         }
       }

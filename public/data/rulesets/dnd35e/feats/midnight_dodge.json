@@ -6,6 +6,9 @@
     "featCategory": "incarnum",
     "description": "Gain 1 point of essentia. Invest essentia to gain a dodge bonus to AC against one designated opponent equal to invested essentia; counts as Dodge for prerequisites (Magic of Incarnum p. 39).",
     "isFighterBonusFeat": false,
+    "countsAsFeatIds": [
+      "dodge"
+    ],
     "prerequisites": {
       "type": "and",
       "children": [
@@ -49,9 +52,7 @@
       "name": "Midnight Dodge",
       "category": "feat",
       "usageMode": "passive",
-      "grantedTags": [
-        "incarnum:midnight_dodge"
-      ]
+      "grantedTags": []
     }
   }
 }

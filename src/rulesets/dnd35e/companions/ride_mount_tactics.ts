@@ -6,6 +6,7 @@ import { addComponent, getComponent } from '../../../core/ecs/ecs_core.ts';
 import { resolveEntityDisplayName } from '../../../core/ecs/ecs_display.ts';
 import { updateControllerLink } from '../../../systems/companion_commands.system.ts';
 import { addMessage, MessageLogCategory } from '../../../systems/message.system.ts';
+import { matchesEntityTagCondition } from '../../../systems/reaction.system.ts';
 import {
   ComponentType,
   type ActorComponent,
@@ -15,6 +16,7 @@ import {
 } from '../../../types/components.types.ts';
 import type { EntityId, GameState } from '../../../types/game-state.types.ts';
 import { evaluateDnD35eEntityDAG } from '../cartridge/dnd35e_dag_adapter.ts';
+import { DND35E_RULE_KEY } from '../constants/protocol_keys.constants.ts';
 import { getDnD35EntityData } from '../srd_registry.ts';
 import { getDnD35SystemContent } from '../types/dnd35e_system.types.ts';
 import { computeRideCheckModifier, rollD20, SIZE_ORDER } from './ride_mount_helpers.ts';
@@ -213,4 +215,30 @@ export function tryMountedCombatReactiveHitNegation(
     negatedHit,
     rideCheckTotal
   };
+}
+
+/**
+ * Checks whether a mounted rider with `mounted_trample_overrun` (*Trample*) qualifies for a
+ * free mount hoof follow-up melee strike against a target knocked prone during an overrun.
+ */
+export function canExecuteTrampleMountFollowup(
+  state: Readonly<GameState>,
+  riderId: EntityId,
+  mountId: EntityId,
+  targetKnockedProne: boolean
+): boolean {
+  if (!targetKnockedProne) return false;
+  const link = getComponent(state as GameState, mountId, ComponentType.ControllerLink) as
+    ControllerLinkComponent | undefined;
+  if (!link || link.controllerEntityId !== riderId || link.isMountedByController !== true) {
+    return false;
+  }
+  const riderDag = evaluateDnD35eEntityDAG(state as GameState, riderId);
+  if (!riderDag) return false;
+  return (riderDag.ruleOverrides ?? []).some(
+    (r) =>
+      r.ruleKey === DND35E_RULE_KEY.MountedTrampleOverrun &&
+      r.value === true &&
+      (!r.condition || matchesEntityTagCondition(r.condition, undefined, undefined, riderDag.selfTags))
+  );
 }

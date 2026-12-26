@@ -7,10 +7,12 @@
 import { DEFAULT_ACTOR_TURN_DURATION } from '../../../constants/scheduler.constants.ts';
 import { getComponent } from '../../../core/ecs/ecs_core.ts';
 import { isEquipmentSlotBlocked } from '../../../systems/inventory/equipment_slots.ts';
+import { matchesEntityTagCondition } from '../../../systems/reaction.system.ts';
 import {
   ComponentType,
   type EquipmentComponent,
   type FighterComponent,
+  type InventoryComponent,
   type ItemComponent,
   type PropertyOverlayComponent,
   type TacticalDoctrineComponent
@@ -30,7 +32,7 @@ import { computeTacticalLandSpeedWithArmor } from '../spatial/footprint_resolver
 import { FEET_PER_GRID_SQUARE } from '../spatial/grid_geometry.ts';
 import { getDnD35EntityData } from '../srd_registry.ts';
 import type { DnD35ActionBudget, StatModifier } from '../types/dnd35e.types.ts';
-import type { DnD35ItemDefinition } from '../types/dnd35e_system.types.ts';
+import type { DnD35ItemDefinition, DnD35RuleOverrideEntry } from '../types/dnd35e_system.types.ts';
 import { evaluateDnD35eEntityDAG } from './dnd35e_dag_adapter.ts';
 
 /** Standard full round energy cost (`100` = 6.0s in RTwP). */
@@ -198,4 +200,80 @@ export function computeActorTacticalLandSpeedFt(
     );
   }
   return armorAdjustedFt;
+}
+
+/** Standard Run speed multiplier without the Run feat (`4x` normal, `3x` in heavy armor/load). */
+const BASE_RUN_SPEED_MULTIPLIER = 4;
+const BASE_HEAVY_RUN_SPEED_MULTIPLIER = 3;
+/** Run feat speed multiplier (`5x` normal, `4x` in heavy armor/load). */
+const FEAT_RUN_SPEED_MULTIPLIER = 5;
+const FEAT_HEAVY_RUN_SPEED_MULTIPLIER = 4;
+
+/**
+ * Resolves the action cost to draw or equip a weapon (`'free'` when *Quick Draw*
+ * `draw_weapon_free_action` is active and the target item is a weapon, else `'move'`).
+ */
+export function resolveDrawWeaponActionCost(state: GameState, entityId: EntityId, itemIndex?: number): 'free' | 'move' {
+  const dag = evaluateDnD35eEntityDAG(state, entityId);
+  const hasQuickDraw =
+    dag?.ruleOverrides?.some((r) => r.ruleKey === DND35E_RULE_KEY.DrawWeaponFreeAction && r.value === true) ?? false;
+  if (!hasQuickDraw) return 'move';
+  if (itemIndex === undefined) return 'free';
+
+  const inv = getComponent(state, entityId, ComponentType.Inventory) as InventoryComponent | undefined;
+  const itemEntityId = inv?.items[itemIndex];
+  if (itemEntityId === undefined) return 'move';
+  const itemComp = getComponent(state, itemEntityId, ComponentType.Item) as ItemComponent | undefined;
+  if (!itemComp) return 'move';
+  const rawDef = state.campaign.items[itemComp.itemId] as DnD35ItemDefinition | undefined;
+  if (!rawDef) return 'move';
+  const itemDef = resolveEffectiveItemDefinition(rawDef, state.campaign.items, itemComp);
+  const isWeapon =
+    itemDef.category === 'weapon' || (itemDef.weaponStats !== undefined && itemDef.armorStats === undefined);
+  return isWeapon ? 'free' : 'move';
+}
+
+/**
+ * Resolves an actor's Run full-round speed multiplier (`5x` or `4x` in heavy armor/load with *Run*;
+ * otherwise `4x` or `3x` in heavy armor/load).
+ */
+export function resolveRunSpeedMultiplier(
+  ruleOverrides: ReadonlyArray<DnD35RuleOverrideEntry> | undefined,
+  selfTags: ReadonlyArray<string>
+): number {
+  const isHeavy = selfTags.includes(DND35E_ARMOR_TAG.Heavy) || selfTags.includes(DND35E_LOAD_TAG.Heavy);
+  const hasRunFeat =
+    ruleOverrides?.some(
+      (r) =>
+        r.ruleKey === DND35E_RULE_KEY.RunSpeedMultiplier &&
+        (r.value === true || (typeof r.value === 'number' && r.value >= FEAT_RUN_SPEED_MULTIPLIER))
+    ) ?? false;
+  if (hasRunFeat) {
+    return isHeavy ? FEAT_HEAVY_RUN_SPEED_MULTIPLIER : FEAT_RUN_SPEED_MULTIPLIER;
+  }
+  return isHeavy ? BASE_HEAVY_RUN_SPEED_MULTIPLIER : BASE_RUN_SPEED_MULTIPLIER;
+}
+
+/**
+ * Resolves crossbow reload action cost (`'move'` for light/hand crossbow -> `'free'` with *Rapid Reload*;
+ * `'full_round'` for heavy crossbow -> `'move'` with *Rapid Reload*) declaratively via `rapid_reload_crossbow`
+ * rule-override conditions (`weapon:<crossbowKind>`).
+ */
+export function resolveCrossbowReloadActionCost(
+  ruleOverrides: ReadonlyArray<DnD35RuleOverrideEntry> | undefined,
+  crossbowKind: 'hand_crossbow' | 'light_crossbow' | 'heavy_crossbow',
+  selfTags?: ReadonlyArray<string>
+): 'free' | 'move' | 'full_round' {
+  const baseCost: 'move' | 'full_round' = crossbowKind === 'heavy_crossbow' ? 'full_round' : 'move';
+  const weaponEffectTags = [`weapon:${crossbowKind}`];
+  const hasRapidReloadOverride =
+    ruleOverrides?.some(
+      (r) =>
+        r.ruleKey === DND35E_RULE_KEY.RapidReloadCrossbow &&
+        r.value === true &&
+        (!r.condition || matchesEntityTagCondition(r.condition, undefined, weaponEffectTags, selfTags))
+    ) ?? false;
+  if (!hasRapidReloadOverride) return baseCost;
+
+  return crossbowKind === 'heavy_crossbow' ? 'move' : 'free';
 }

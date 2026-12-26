@@ -124,6 +124,7 @@ import {
   resolveSaveAbilityOverrides
 } from './dnd35e_passive_aura_helper.ts';
 import { projectDnD35ActorSemanticTags, resolveEntitySituationalTagContext } from '../semantic_tags.ts';
+import { hasAdjacentLivingAlly } from '../semantic_tags_context.ts';
 import { getBardicKnackFloor } from '../skills.ts';
 import {
   buildKnowledgeDevotionModifiers,
@@ -214,6 +215,7 @@ interface CachedEntityDAGEntry {
   readonly lifeStageSignature: string;
   readonly passiveAuraSignature: string;
   readonly antimagicConeSignature: string;
+  readonly hasAdjacentAlly: boolean;
   readonly fieldEntries: ReadonlyArray<ActiveFieldSnapshotEntry>;
   readonly result: DnD35EntityDAGResult | undefined;
 }
@@ -539,6 +541,7 @@ export function evaluateDnD35eEntityDAG(
   const surfaceLayer = resolveActorSurfaceLayerContext(state, entityId);
   const surfaceLayerKey = surfaceLayer ? `${surfaceLayer.material}:${surfaceLayer.depthInches}` : '';
   const settlementSignature = projectSettlementContextTags(state).join('|');
+  const hasAdjacentAlly = hasAdjacentLivingAlly(state, entityId);
 
   const stateCache = campaignEntityDagCache.get(state.campaign);
   const cached = stateCache?.get(entityId);
@@ -577,6 +580,7 @@ export function evaluateDnD35eEntityDAG(
     cached.lifeStageSignature === lifeStageSignature &&
     cached.passiveAuraSignature === passiveAuraSignature &&
     cached.antimagicConeSignature === antimagicConeSignature &&
+    cached.hasAdjacentAlly === hasAdjacentAlly &&
     cached.factionRef === (posDependent ? factionRef : undefined) &&
     cached.attitudeRef === (posDependent ? attitudeRef : undefined) &&
     cached.posX === posX &&
@@ -642,6 +646,7 @@ export function evaluateDnD35eEntityDAG(
     lifeStageSignature,
     passiveAuraSignature,
     antimagicConeSignature,
+    hasAdjacentAlly,
     fieldEntries,
     result
   });

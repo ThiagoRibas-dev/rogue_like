@@ -1241,6 +1241,20 @@ function applySingleSpellUnit(
     }
 
     case 'form_overlay': {
+      const isOffensivePolymorph =
+        unit.overlayMode === 'baleful_polymorph' ||
+        (casterId !== targetId && isHostile(runningState, casterId, targetId));
+      if (isOffensivePolymorph) {
+        const targetDnd = getDnD35EntityData(runningState, targetId);
+        const targetDag = evaluateDnD35eEntityDAG(runningState, targetId);
+        if (hasActorImmunity(targetDnd.immunities ?? [], targetDag?.selfTags ?? [], DND35E_IMMUNITY_KEY.Polymorph)) {
+          return addMessage(
+            runningState,
+            `${resolveEntityDisplayName(runningState, targetId)} is immune to polymorph effects.`,
+            MessageLogCategory.System
+          );
+        }
+      }
       const races = sysContent?.races ?? {};
       const maxHd =
         typeof unit.maxHitDiceScaling === 'number'

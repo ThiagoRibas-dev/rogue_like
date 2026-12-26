@@ -7,8 +7,18 @@
     "description": "Gain 1 luck reroll per day; once per day stabilize at -9 HP instead of dying when reduced to -10 or lower (Complete Scoundrel p. 81).",
     "isFighterBonusFeat": false,
     "prerequisites": {
-      "type": "min_character_level",
-      "minLevel": 6
+      "type": "and",
+      "children": [
+        {
+          "type": "min_character_level",
+          "minLevel": 6
+        },
+        {
+          "type": "min_feat_count",
+          "featTag": "feat_category:luck",
+          "minCount": 1
+        }
+      ]
     },
     "effectBundle": {
       "bundleId": "feat_tempting_fate",
@@ -16,8 +26,7 @@
       "category": "feat",
       "usageMode": "activated",
       "grantedTags": [
-        "feat_category:luck",
-        "luck:tempting_fate"
+        "feat_category:luck"
       ],
       "resourcePool": {
         "poolId": "tempting_fate_reroll",
@@ -27,7 +36,14 @@
         "poolTags": [
           "pool:luck_reroll"
         ],
-        "label": "Tempting Fate"
+        "label": "Tempting Fate",
+        "poolAction": {
+          "kind": "lethal_stabilize_intercept",
+          "clampHp": -9,
+          "minPreviousHp": 1,
+          "autoStabilize": true,
+          "actionCost": "immediate"
+        }
       }
     }
   }

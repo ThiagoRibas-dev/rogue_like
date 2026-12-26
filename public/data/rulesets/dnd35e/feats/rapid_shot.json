@@ -77,13 +77,6 @@
           ]
         }
       }
-    },
-    "ruleOverrides": [
-      {
-        "id": "rapid_shot_extra_ranged_attack",
-        "ruleKey": "rapid_shot_extra_ranged_attack",
-        "value": true
-      }
-    ]
+    }
   }
 }

@@ -40,7 +40,7 @@ import type { ItemEffectActivationContext } from '../../../types/ruleset.types.t
 import { evaluateActiveSpellAuraContributions } from './spell_aura_resolver.ts';
 import { findPrimaryMeleeWeaponEntityId } from './channel_spell.ts';
 import { beginSpellConcentration } from './concentration_lifecycle.ts';
-import { validateAndConsumeSpellComponents } from './spell_cast_components.ts';
+import { resolveActorFormCastingCapability, validateAndConsumeSpellComponents } from './spell_cast_components.ts';
 import { parseSpellDurationTurns } from './spell_duration.ts';
 import {
   evaluateSpellEffectUnitsForTarget,
@@ -313,7 +313,12 @@ export function executeDnD35eSpellCast(
     }
   }
 
-  const meta = summarizeMetamagic(subPlan.effectiveMetamagicFeatIds, sysContent, subPlan.slotFreeFeatIds);
+  const meta = summarizeMetamagic(
+    subPlan.effectiveMetamagicFeatIds,
+    sysContent,
+    subPlan.slotFreeFeatIds,
+    subPlan.noCastingTimeIncreaseFeatIds
+  );
   const casterMods = casterDag.statModifiers ?? casterDag.dndData.statModifiers ?? [];
   const castingTradition = castingClassDef?.castingTradition;
   const spellEffectTags = projectSpellEffectTags(spell, meta.flags, {
@@ -441,7 +446,7 @@ export function executeDnD35eSpellCast(
   const shouldUseMetamagicSpecialist =
     !isSla &&
     book?.castingMode === 'spontaneous' &&
-    meta.hasNonQuickenMetamagic &&
+    (meta.hasTimeIncreasingNonQuickenMetamagic ?? meta.hasNonQuickenMetamagic) &&
     !meta.isQuickened &&
     hasMetamagicSpecialistTrait &&
     metamagicPool !== undefined &&
@@ -489,6 +494,26 @@ export function executeDnD35eSpellCast(
       casterDag.dndData.tradedDomainPowers ?? []
     )
   ];
+  if (!isSla && spell.classification !== 'sp') {
+    const needsVerbal = spell.components.verbal && !meta.flags.silent;
+    const needsSomatic = spell.components.somatic && !meta.flags.still;
+    if (needsVerbal || needsSomatic) {
+      const formCap = resolveActorFormCastingCapability(state, casterId, casterDag.selfTags, casterRules, sysContent);
+      const blockedReasons: string[] = [];
+      if (needsVerbal && !formCap.canSpeakVerbal) blockedReasons.push('verbal');
+      if (needsSomatic && !formCap.canPerformSomatic) blockedReasons.push('somatic');
+      if (blockedReasons.length > 0) {
+        const formDesc = formCap.blockingFormLabel ? ` (${formCap.blockingFormLabel} form)` : '';
+        return {
+          state: reportActorActionBlocked(state, casterId, {
+            headText: 'Form Restricted',
+            logMessage: `Cannot cast ${spell.name}${formDesc}: current physical form cannot provide ${blockedReasons.join(' and ')} components.`
+          }),
+          success: false
+        };
+      }
+    }
+  }
   const hasRapidSpontaneousDomainCasting = casterRules.some(
     (r) => r.ruleKey === DND35E_RULE_KEY.RapidSpontaneousDomainCasting && r.value === true
   );

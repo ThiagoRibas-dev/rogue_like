@@ -7,18 +7,22 @@
  */
 
 import { addComponent, getComponent, removeEntity } from '../../../core/ecs/ecs_core.ts';
+import { extractPropertyOverlayLayers } from '../../../core/ecs/property_overlay.ts';
 import { addEntityCurrency } from '../../../systems/currency.system.ts';
 import { addMessage, MessageLogCategory } from '../../../systems/message.system.ts';
 import {
   ComponentType,
   type EquipmentComponent,
   type InventoryComponent,
-  type ItemComponent
+  type ItemComponent,
+  type PropertyOverlayComponent,
+  type PropertyOverlayLayer
 } from '../../../types/components.types.ts';
 import type { EntityId, GameState } from '../../../types/game-state.types.ts';
-import { DND35E_RULE_KEY } from '../constants/protocol_keys.constants.ts';
+import { DND35E_RULE_KEY, DND35E_TRAIT_TAG } from '../constants/protocol_keys.constants.ts';
 import { DND35E_CP_PER_GP } from '../currency.ts';
-import { getDnD35ItemDefinition } from '../srd_registry.ts';
+import { getDnD35EntityData, getDnD35ItemDefinition } from '../srd_registry.ts';
+import type { DnD35SystemContent } from '../types/dnd35e_system.types.ts';
 import type { DnD35RuleOverrideEntry } from '../types/system/effect_system.types.ts';
 import type { DnD35SpellDefinition } from '../types/system/spell_system.types.ts';
 
@@ -41,6 +45,206 @@ const DIVINE_FOCUS_TAGS: ReadonlyArray<string> = [
   'druid_focus',
   'unholy_symbol'
 ];
+
+/** Result of validating an actor's current physical form for Verbal & Somatic spellcasting components. */
+export interface ActorFormCastingCapability {
+  readonly canSpeakVerbal: boolean;
+  readonly canPerformSomatic: boolean;
+  readonly isWildShapeForm: boolean;
+  readonly isAlternateForm: boolean;
+  readonly blockingFormLabel?: string | undefined;
+}
+
+const SPEAKING_CREATURE_TYPES: ReadonlySet<string> = new Set([
+  'humanoid',
+  'monstrous_humanoid',
+  'giant',
+  'fey',
+  'outsider',
+  'dragon',
+  'undead'
+]);
+
+const HANDED_CREATURE_TYPES: ReadonlySet<string> = new Set([
+  'humanoid',
+  'monstrous_humanoid',
+  'giant',
+  'fey',
+  'outsider',
+  'dragon'
+]);
+
+const HANDED_BODY_PLANS: ReadonlySet<string> = new Set(['humanoid_biped', 'marilith_6arm']);
+
+function isWildShapeFormLayer(layer: Readonly<PropertyOverlayLayer>): boolean {
+  return (
+    layer.layerId === 'wild_shape' ||
+    layer.source.startsWith('wild_shape:') ||
+    (layer.grantedTags ?? []).includes('wild_shape')
+  );
+}
+
+function isShapeshiftFormLayer(layer: Readonly<PropertyOverlayLayer>): boolean {
+  return (
+    layer.layerId === 'shapeshift' ||
+    layer.source === 'shapeshift' ||
+    (layer.grantedTags ?? []).includes('trait:shapeshift_active')
+  );
+}
+
+function isSpellFormLayer(layer: Readonly<PropertyOverlayLayer>): boolean {
+  const tags = layer.grantedTags ?? [];
+  return (
+    layer.layerId.startsWith('spell:') ||
+    tags.includes('polymorphed') ||
+    tags.includes('baleful_polymorphed') ||
+    tags.includes('shapechanged') ||
+    tags.some((t) => t.startsWith('overlay:'))
+  );
+}
+
+/**
+ * Evaluates whether `casterId`'s active physical form (Wild Shape, Shapeshift, Polymorph,
+ * Baleful Polymorph, Shapechange, or base race) possesses the voice and manipulative limbs/hands
+ * needed for Verbal and Somatic spell components.
+ *
+ * Honors *Natural Spell* (`allow_casting_in_wild_shape` / `trait:cast_in_wild_shape`) strictly for
+ * Wild Shape forms per D&D 3.5e RAW (never bypassing *Baleful Polymorph* or base non-humanoid forms).
+ *
+ * @param state Current immutable GameState.
+ * @param casterId Casting actor EntityId.
+ * @param casterSelfTags Active semantic self-tags projected by the caster's DAG.
+ * @param casterRuleOverrides Active declarative ruleOverrides for `casterId`.
+ * @param sysContent Loaded D&D 3.5e SystemContent registries.
+ * @returns Structured {@link ActorFormCastingCapability}.
+ */
+export function resolveActorFormCastingCapability(
+  state: Readonly<GameState>,
+  casterId: EntityId,
+  casterSelfTags: ReadonlyArray<string>,
+  casterRuleOverrides: ReadonlyArray<DnD35RuleOverrideEntry>,
+  sysContent: DnD35SystemContent | undefined
+): ActorFormCastingCapability {
+  const dndData = getDnD35EntityData(state, casterId);
+  const overlay = getComponent(state, casterId, ComponentType.PropertyOverlay) as PropertyOverlayComponent | undefined;
+  const layers = overlay ? extractPropertyOverlayLayers(overlay) : [];
+
+  let activeFormLayer: PropertyOverlayLayer | undefined;
+  for (const layer of layers) {
+    if (isWildShapeFormLayer(layer) || isShapeshiftFormLayer(layer) || isSpellFormLayer(layer)) {
+      activeFormLayer = layer;
+    }
+  }
+
+  const formTags = activeFormLayer?.grantedTags ?? [];
+  const FORM_TAG_PREFIX = 'form:';
+  const formTagRaceId = formTags.find((t) => t.startsWith(FORM_TAG_PREFIX))?.slice(FORM_TAG_PREFIX.length);
+  const formRaceDef = formTagRaceId ? sysContent?.races?.[formTagRaceId] : undefined;
+  const baseRaceDef = dndData.raceId ? sysContent?.races?.[dndData.raceId] : undefined;
+
+  const isWildShapeForm =
+    activeFormLayer !== undefined ? isWildShapeFormLayer(activeFormLayer) : casterSelfTags.includes('wild_shape');
+  const isShapeshiftForm =
+    activeFormLayer !== undefined
+      ? isShapeshiftFormLayer(activeFormLayer)
+      : casterSelfTags.includes('trait:shapeshift_active');
+  const isSpellForm =
+    activeFormLayer !== undefined
+      ? isSpellFormLayer(activeFormLayer)
+      : casterSelfTags.includes('polymorphed') ||
+        casterSelfTags.includes('baleful_polymorphed') ||
+        casterSelfTags.includes('shapechanged');
+  const isAlternateForm = isWildShapeForm || isShapeshiftForm || isSpellForm;
+
+  const effectiveCreatureType =
+    activeFormLayer?.creatureTypeOverride ??
+    formRaceDef?.creatureType ??
+    dndData.creatureType ??
+    baseRaceDef?.creatureType ??
+    'humanoid';
+  const bodyPlan = isAlternateForm
+    ? formRaceDef?.anatomyBodyPlan
+    : (dndData.anatomyBodyPlan ?? baseRaceDef?.anatomyBodyPlan);
+
+  const formTraitTags = (formRaceDef?.traitBundles ?? []).flatMap((b) => b.grantedTags ?? []);
+  const relevantTags = new Set<string>(
+    isAlternateForm
+      ? [...formTags, ...formTraitTags, ...casterSelfTags.filter((t) => t === DND35E_TRAIT_TAG.CastInWildShape)]
+      : [...casterSelfTags]
+  );
+
+  const suppressedSlots = new Set<string>(activeFormLayer?.suppressedSlots ?? []);
+  const hasMeldedHands = suppressedSlots.has('main_hand') && suppressedSlots.has('off_hand');
+
+  const hasNaturalSpell =
+    casterRuleOverrides.some((r) => r.ruleKey === DND35E_RULE_KEY.AllowCastingInWildShape && r.value === true) ||
+    casterSelfTags.includes(DND35E_TRAIT_TAG.CastInWildShape);
+
+  const blockingFormLabel = formRaceDef?.name ?? activeFormLayer?.layerId ?? effectiveCreatureType;
+
+  if (isWildShapeForm) {
+    if (hasNaturalSpell) {
+      return {
+        canSpeakVerbal: true,
+        canPerformSomatic: true,
+        isWildShapeForm: true,
+        isAlternateForm: true
+      };
+    }
+    const canSpeakWild =
+      relevantTags.has(DND35E_TRAIT_TAG.Speech) ||
+      (SPEAKING_CREATURE_TYPES.has(effectiveCreatureType) && (formRaceDef?.automaticLanguages?.length ?? 0) > 0);
+    const canSomaticWild =
+      !hasMeldedHands &&
+      (relevantTags.has(DND35E_TRAIT_TAG.ManipulativeHands) ||
+        (bodyPlan !== undefined && HANDED_BODY_PLANS.has(bodyPlan)));
+    return {
+      canSpeakVerbal: canSpeakWild,
+      canPerformSomatic: canSomaticWild,
+      isWildShapeForm: true,
+      isAlternateForm: true,
+      ...(!canSpeakWild || !canSomaticWild ? { blockingFormLabel } : {})
+    };
+  }
+
+  if (isShapeshiftForm) {
+    const canSpeakShift = relevantTags.has(DND35E_TRAIT_TAG.Speech);
+    const canSomaticShift = relevantTags.has(DND35E_TRAIT_TAG.ManipulativeHands);
+    return {
+      canSpeakVerbal: canSpeakShift,
+      canPerformSomatic: canSomaticShift,
+      isWildShapeForm: false,
+      isAlternateForm: true,
+      ...(!canSpeakShift || !canSomaticShift ? { blockingFormLabel } : {})
+    };
+  }
+
+  const isBaleful =
+    activeFormLayer?.layerId === 'spell:baleful_polymorph' ||
+    formTags.includes('baleful_polymorphed') ||
+    (!activeFormLayer && casterSelfTags.includes('baleful_polymorphed'));
+
+  const canSpeakVerbal =
+    relevantTags.has(DND35E_TRAIT_TAG.Speech) ||
+    (!isBaleful &&
+      (SPEAKING_CREATURE_TYPES.has(effectiveCreatureType) ||
+        (formRaceDef?.automaticLanguages?.length ?? 0) > 0 ||
+        (!isAlternateForm && (baseRaceDef?.automaticLanguages?.length ?? 0) > 0)));
+
+  const hasHandsForSomatic =
+    relevantTags.has(DND35E_TRAIT_TAG.ManipulativeHands) ||
+    (bodyPlan !== undefined ? HANDED_BODY_PLANS.has(bodyPlan) : HANDED_CREATURE_TYPES.has(effectiveCreatureType));
+
+  const canPerformSomatic = !isBaleful && !hasMeldedHands && hasHandsForSomatic;
+
+  return {
+    canSpeakVerbal,
+    canPerformSomatic,
+    isWildShapeForm: false,
+    isAlternateForm,
+    ...(!canSpeakVerbal || !canPerformSomatic ? { blockingFormLabel } : {})
+  };
+}
 
 /** Result of validating and (when `dryRun !== true`) consuming spell material/focus components. */
 export interface SpellComponentValidationResult {

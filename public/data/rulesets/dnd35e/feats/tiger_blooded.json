@@ -16,8 +16,28 @@
       "name": "Tiger Blooded",
       "category": "feat",
       "usageMode": "passive",
-      "grantedTags": [
-        "tob:tiger_blooded"
+      "weaponStrikeRiders": [
+        {
+          "kind": "knockback_on_hit",
+          "id": "tiger_blooded_knockback",
+          "pushDistanceFt": 5,
+          "provokesAoO": false,
+          "saveType": "fort",
+          "dcBase": 10,
+          "dcHalfHd": true,
+          "dcAbility": "str",
+          "maxTargetRelativeSizeDelta": 0,
+          "attackerCondition": {
+            "selfTagsAny": [
+              "status:rage_active",
+              "wild_shape",
+              "status:shifting_active"
+            ]
+          },
+          "effectTagsAny": [
+            "discipline:tiger_claw"
+          ]
+        }
       ]
     }
   }

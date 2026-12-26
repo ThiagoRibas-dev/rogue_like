@@ -2,15 +2,24 @@ import { addComponent, getComponent } from '../../../core/ecs/ecs_core.ts';
 import { resolveEntityDisplayName } from '../../../core/ecs/ecs_display.ts';
 import { addMessage, MessageLogCategory } from '../../../systems/message.system.ts';
 import { displaceEntityAlongVector, isEntityImmovable } from '../../../systems/movement_displacement.ts';
-import { ComponentType, type DamageComponent, type PositionComponent } from '../../../types/components.types.ts';
+import {
+  ComponentType,
+  type DamageComponent,
+  type PositionComponent,
+  type TacticalDoctrineComponent
+} from '../../../types/components.types.ts';
 import type { EntityId, GameState } from '../../../types/game-state.types.ts';
 import { evaluateDnD35eEntityDAG } from '../cartridge/dnd35e_dag_adapter.ts';
 import { evaluateDiceExpression } from '../math/dice.ts';
 import { resolveTypedModifiersWithBreakdown } from '../modifiers.ts';
+import { hasActorImmunity } from '../semantic_tags.ts';
 import { FEET_PER_GRID_SQUARE } from '../spatial/grid_geometry.ts';
+import { getDnD35EntityData, setDnD35EntityData } from '../srd_registry.ts';
+import { getDnD35SystemContent } from '../types/dnd35e_system.types.ts';
 import { DND35E_TRAIT_TAG } from '../constants/protocol_keys.constants.ts';
 import type { StatModifier } from '../types/dnd35e.types.ts';
 import { resolveCombatManeuver, resolveManeuverRuleOverrides } from './maneuvers_conditions.ts';
+import { collectActorTacticalOptions, resolveBullRushTacticalEnhancements } from './tactical_options.ts';
 
 /** Margin of victory step (every `5` points) adding an extra `5 ft` (1 square) to Bull Rush push distance. */
 const BULL_RUSH_EXTRA_SQUARE_STEP = 5;
@@ -24,7 +33,7 @@ const BULL_RUSH_STABILITY_BONUS = 4;
 /** Default Dungeon Crasher STR multiplier (`2x`) when dice modifier omits a multiplier. */
 const DUNGEON_CRASHER_T1_STR_MULT = 2;
 
-/** Result of resolving a spatial Bull Rush maneuver and optional obstacle impact damage. */
+/** Result of resolving a spatial Bull Rush maneuver and optional obstacle/entity impact effects. */
 export interface BullRushImpactResult {
   readonly state: GameState;
   readonly success: boolean;
@@ -33,6 +42,9 @@ export interface BullRushImpactResult {
   readonly pushedSquares: number;
   readonly collidedWithWall: boolean;
   readonly wallCrashDamage: number;
+  readonly collidedEntityId?: EntityId | undefined;
+  readonly dominoTripTriggered?: boolean | undefined;
+  readonly trippedEntityIds?: ReadonlyArray<EntityId> | undefined;
   readonly finalPosition: { readonly x: number; readonly y: number } | undefined;
 }
 
@@ -72,7 +84,15 @@ export function resolveBullRushImpact(
   params: {
     readonly attackerId: EntityId;
     readonly defenderId: EntityId;
+    readonly isCharge?: boolean | undefined;
+    readonly lateralDirection?: -1 | 0 | 1 | undefined;
     readonly forcedOpposedRolls?: { readonly rollA: number; readonly rollB: number } | undefined;
+    readonly forcedTripRolls?:
+      | {
+          readonly primary?: { readonly rollA: number; readonly rollB: number } | undefined;
+          readonly secondary?: { readonly rollA: number; readonly rollB: number } | undefined;
+        }
+      | undefined;
     readonly hasImprovedBullRush?: boolean | undefined;
   }
 ): BullRushImpactResult {
@@ -178,18 +198,41 @@ export function resolveBullRushImpact(
   const dx = Math.sign(defenderPos.x - attackerPos.x);
   const dy = Math.sign(defenderPos.y - attackerPos.y);
 
+  const sysContent = getDnD35SystemContent(state.campaign);
+  const attackerDoctrine = getComponent(state, attackerId, ComponentType.TacticalDoctrine) as
+    TacticalDoctrineComponent | undefined;
+  const attackerTacticalOptions = collectActorTacticalOptions(attackerEval.dndData, sysContent);
+  const tacticalEnhancements = resolveBullRushTacticalEnhancements({
+    options: attackerTacticalOptions,
+    isCharge: params.isCharge === true,
+    selfTags: attackerEval.selfTags,
+    targetTags: defenderEval.selfTags,
+    doctrineSettings: attackerDoctrine?.settings
+  });
+
+  const lateralDir = params.lateralDirection ?? 0;
+  let pushDx = dx;
+  let pushDy = dy;
+  if (tacticalEnhancements.canRedirectDiagonal && lateralDir !== 0 && (dx !== 0 || dy !== 0)) {
+    const rawPerpX = -dy * lateralDir;
+    const rawPerpY = dx * lateralDir;
+    pushDx = Math.max(-1, Math.min(1, dx + Math.sign(rawPerpX)));
+    pushDy = Math.max(-1, Math.min(1, dy + Math.sign(rawPerpY)));
+  }
+
   let nextState = state;
   let pushedSquares = 0;
   let collidedWithWall = false;
+  let collidedEntityId: EntityId | undefined;
   let finalPosition: { readonly x: number; readonly y: number } = { x: defenderPos.x, y: defenderPos.y };
 
-  if (dx !== 0 || dy !== 0) {
+  if (pushDx !== 0 || pushDy !== 0) {
     const pushRes = displaceEntityAlongVector({
       state,
       entityId: defenderId,
       maxSteps: maxSquares,
-      dx,
-      dy,
+      dx: pushDx,
+      dy: pushDy,
       context: {
         mode: 'forced_push',
         isForced: true,
@@ -200,6 +243,9 @@ export function resolveBullRushImpact(
     nextState = pushRes.state;
     pushedSquares = pushRes.stepsMoved;
     collidedWithWall = pushRes.stopReason === 'solid_obstacle';
+    if (pushRes.stopReason === 'entity_blocker' && pushRes.collidedEntityId !== undefined) {
+      collidedEntityId = pushRes.collidedEntityId;
+    }
     finalPosition = pushRes.finalPos;
   }
 
@@ -238,6 +284,72 @@ export function resolveBullRushImpact(
     }
   }
 
+  let dominoTripTriggered = false;
+  const trippedEntityIds: EntityId[] = [];
+  if (collidedEntityId !== undefined && collidedEntityId !== attackerId && tacticalEnhancements.dominoCollisionTrip) {
+    dominoTripTriggered = true;
+    const tripTargets: ReadonlyArray<{
+      readonly targetId: EntityId;
+      readonly forcedRolls?: { readonly rollA: number; readonly rollB: number } | undefined;
+    }> = [
+      { targetId: defenderId, forcedRolls: params.forcedTripRolls?.primary },
+      ...(tacticalEnhancements.tripBothTargets
+        ? [{ targetId: collidedEntityId, forcedRolls: params.forcedTripRolls?.secondary }]
+        : [])
+    ];
+
+    for (const entry of tripTargets) {
+      const targetEval = evaluateDnD35eEntityDAG(nextState, entry.targetId);
+      if (!targetEval) continue;
+      if (
+        targetEval.dndData.conditions.includes('prone') ||
+        hasActorImmunity(targetEval.dndData.immunities, targetEval.selfTags, 'trip') ||
+        hasActorImmunity(targetEval.dndData.immunities, targetEval.selfTags, 'prone')
+      ) {
+        continue;
+      }
+      const tripRes = resolveCombatManeuver({
+        maneuver: 'trip',
+        attackerSize: attackerEval.dagResult.effectiveSize,
+        defenderSize: targetEval.dagResult.effectiveSize,
+        attackerBab: attackerEval.dagResult.effectiveBab ?? 0,
+        defenderBab: targetEval.dagResult.effectiveBab ?? 0,
+        attackerStrMod: atkStrMod,
+        defenderStrOrDexMod: Math.max(
+          targetEval.dagResult.effectiveAbilityModifiers.str,
+          targetEval.dagResult.effectiveAbilityModifiers.dex
+        ),
+        attackerTouchAttackBonus: attackerEval.dagResult.attackBonus,
+        defenderTouchAC: targetEval.dagResult.acBreakdown.touchAC,
+        hasImprovedManeuverFeat: false,
+        overrides: {
+          provokesAoO: !tacticalEnhancements.suppressTripAoO,
+          bypassesTouchAttack: true,
+          canBeCounterTripped: false
+        },
+        attackerStatModifiers: attackerEval.statModifiers ?? [],
+        attackerSelfTags: attackerEval.selfTags,
+        ...(entry.forcedRolls !== undefined ? { forcedOpposedRolls: entry.forcedRolls } : {})
+      });
+      if (tripRes.opposedSuccess) {
+        const curTargetDnd = getDnD35EntityData(nextState, entry.targetId);
+        if (!curTargetDnd.conditions.includes('prone')) {
+          nextState = setDnD35EntityData(nextState, entry.targetId, {
+            ...curTargetDnd,
+            conditions: [...curTargetDnd.conditions, 'prone']
+          });
+        }
+        trippedEntityIds.push(entry.targetId);
+        const targetLabel = resolveEntityDisplayName(nextState, entry.targetId, 'Target');
+        nextState = addMessage(
+          nextState,
+          `[Domino Rush] ${atkName} trips ${targetLabel} (${tripRes.attackerTotal} vs ${tripRes.defenderTotal})!`,
+          MessageLogCategory.CombatHit
+        );
+      }
+    }
+  }
+
   return {
     state: nextState,
     success: true,
@@ -246,6 +358,8 @@ export function resolveBullRushImpact(
     pushedSquares,
     collidedWithWall,
     wallCrashDamage,
+    ...(collidedEntityId !== undefined ? { collidedEntityId } : {}),
+    ...(dominoTripTriggered ? { dominoTripTriggered, trippedEntityIds } : {}),
     finalPosition
   };
 }

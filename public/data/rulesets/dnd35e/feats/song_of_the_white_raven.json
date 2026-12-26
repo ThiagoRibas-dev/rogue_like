@@ -35,6 +35,20 @@
             "martial_stance:discipline:white_raven"
           ]
         }
+      ],
+      "classLevelStackingOverrides": [
+        {
+          "id": "song_of_the_white_raven_inspire_courage",
+          "targetClassId": "bard",
+          "addClassIds": [
+            "crusader",
+            "warblade"
+          ],
+          "targetScopeTagsAny": [
+            "inspire_courage"
+          ],
+          "minSourceClassLevel": 1
+        }
       ]
     },
     "tags": [

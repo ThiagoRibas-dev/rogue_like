@@ -23,7 +23,7 @@ import {
 } from '../magic/manifested_weapon.ts';
 import { executeStealArcanaOnHit } from '../combat/steal_arcana.ts';
 import { resolveActorStealArcanaCapabilities } from '../combat/steal_arcana_state.ts';
-import { parseParameterizedFeatId } from '../effect_bundle.ts';
+import { parseParameterizedFeatId, resolveFeatEffectBundle } from '../effect_bundle.ts';
 import { evaluateDiceExpression } from '../math/dice.ts';
 import { getDnD35ItemsRegistry } from '../srd_registry.ts';
 import type { DnD35EntityData } from '../types/dnd35e.types.ts';
@@ -63,14 +63,25 @@ export function collectAttackerWeaponStrikeRidersAndBypassTags(params: {
   const { state, attackerData, attackerSelfTags, defenderSelfTags, strike, extraBypassTags, sysContent } = params;
   const attackerWeaponRiders: DnD35WeaponStrikeRider[] = [];
   if (sysContent?.feats) {
+    const suppressedIds = attackerData.suppressedBundleIds ?? [];
     for (const rawFeatId of attackerData.feats ?? []) {
-      const baseFeatId = rawFeatId.split(':')[0] ?? rawFeatId;
+      const { baseFeatId, targetId } = parseParameterizedFeatId(rawFeatId);
+      if (suppressedIds.includes(rawFeatId) || suppressedIds.includes(baseFeatId)) continue;
       const featDef = sysContent.feats[rawFeatId] ?? sysContent.feats[baseFeatId];
-      if (featDef?.weaponStrikeRiders?.length) {
-        attackerWeaponRiders.push(...featDef.weaponStrikeRiders);
-      }
-      if (featDef?.effectBundle?.weaponStrikeRiders?.length) {
-        attackerWeaponRiders.push(...featDef.effectBundle.weaponStrikeRiders);
+      if (!featDef) continue;
+      if (featDef.invariantProfile && suppressedIds.includes(featDef.invariantProfile.trackId)) continue;
+      if (targetId !== undefined) {
+        const resolved = resolveFeatEffectBundle(featDef, targetId);
+        if (resolved.weaponStrikeRiders.length > 0) {
+          attackerWeaponRiders.push(...resolved.weaponStrikeRiders);
+        }
+      } else {
+        if (featDef.weaponStrikeRiders?.length) {
+          attackerWeaponRiders.push(...featDef.weaponStrikeRiders);
+        }
+        if (featDef.effectBundle?.weaponStrikeRiders?.length) {
+          attackerWeaponRiders.push(...featDef.effectBundle.weaponStrikeRiders);
+        }
       }
     }
   }
@@ -496,6 +507,9 @@ export function applyOnHitDamageAndDeclarativeRiders(params: {
   }
 
   if (attackerWeaponRiders.length > 0) {
+    const strikeEffectTags = strikeOverlay
+      ? ['maneuver:strike', ...(strikeOverlay.disciplineId ? [`discipline:${strikeOverlay.disciplineId}`] : [])]
+      : undefined;
     const declRes = applyDeclarativeWeaponStrikeRidersOnHit({
       state: runningState,
       attackerId,
@@ -505,6 +519,8 @@ export function applyOnHitDamageAndDeclarativeRiders(params: {
       defenderEval,
       defenderSelfTags,
       strikeWeaponTags,
+      ...(strikeEffectTags !== undefined ? { effectTags: strikeEffectTags } : {}),
+      critMultiplier: strike.critMultiplier,
       bypassTags,
       hitChain,
       attackerWeaponRiders,

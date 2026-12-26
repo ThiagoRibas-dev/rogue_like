@@ -74,10 +74,10 @@ describe('Milestone 235 — Content-Parity Scanner & Baseline Report', () => {
     expect(soulbornIncarnumDefense?.classification).toBe('prose-only');
     expect(soulbornIncarnumDefense?.confidence).toBe('high');
 
-    const unconsumedFeatDeadTag = audit.baseline.findings.find(
-      (f) => f.registry === 'feats' && f.entryId === 'midnight_dodge' && f.code === 'dead_tag_no_src_consumer'
+    const unconsumedDeadTag = audit.baseline.findings.find(
+      (f) => f.registry === 'psionic_powers' && f.entryId === 'adapt_body' && f.code === 'dead_tag_no_src_consumer'
     );
-    expect(unconsumedFeatDeadTag).toBeDefined();
+    expect(unconsumedDeadTag).toBeDefined();
 
     const thievesToolsLikelyWired = audit.baseline.findings.find(
       (f) => f.registry === 'items' && f.entryId === 'thieves_tools'

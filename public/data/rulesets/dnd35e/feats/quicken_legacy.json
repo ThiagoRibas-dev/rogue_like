@@ -6,6 +6,19 @@
     "featCategory": "general",
     "description": "Activate one chosen spell-like or command-activated legacy ability as a swift action up to three times per day (Weapons of Legacy p. 15).",
     "isFighterBonusFeat": false,
+    "effectBundle": {
+      "bundleId": "feat_quicken_legacy",
+      "name": "Quicken Legacy",
+      "category": "feat",
+      "usageMode": "activated",
+      "resourcePool": {
+        "poolId": "quicken_legacy_uses",
+        "maxBase": 3,
+        "refreshCycle": "rest_8h",
+        "actionCost": "none",
+        "label": "Quicken Legacy Uses"
+      }
+    },
     "poolActionCostOverrides": [
       {
         "id": "quicken_legacy_swift",
@@ -13,7 +26,9 @@
           "pool:legacy_ability"
         ],
         "overrideActionCost": "swift",
-        "maxUsesPerRound": 1
+        "maxUsesPerRound": 1,
+        "fuelPoolId": "quicken_legacy_uses",
+        "fuelPoolCost": 1
       }
     ]
   }

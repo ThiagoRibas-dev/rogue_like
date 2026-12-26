@@ -39,11 +39,16 @@ import { getDnD35EntityData, setDnD35EntityData } from '../srd_registry.ts';
 import type { DnD35EntityData } from '../types/dnd35e.types.ts';
 import { getDnD35SystemContent, type DnD35SystemContent } from '../types/dnd35e_system.types.ts';
 import { resolveEffectiveEntityDataWithOverlays } from '../wild_shape.ts';
-import { DND35E_PSIONICS_KEY, DND35E_TRAIT_TAG } from '../constants/protocol_keys.constants.ts';
+import { DND35E_PSIONICS_KEY, DND35E_RULE_KEY, DND35E_TRAIT_TAG } from '../constants/protocol_keys.constants.ts';
 import { resolvePsionicFocusRiders } from '../magic/metapsionic_resolver.ts';
 import { expendPsionicFocus } from '../magic/psionic_focus.ts';
 import { CHARGE_MOVEMENT_MIN_FT } from './combat_acf_riders.ts';
 import { applyConditionWithEscalation } from './maneuvers_conditions.ts';
+import {
+  evaluateSplitMoveAttackEligibility,
+  resolveSplitMoveAttackEligibility,
+  type SplitMoveAttackEligibilityResult
+} from './split_move_attack.ts';
 
 /** Standard Charge full-round speed multiplier (`2x` tactical speed, PHB p. 154). */
 const CHARGE_SPEED_MULTIPLIER = 2;
@@ -857,15 +862,6 @@ export function executeDnD35eSpringAttackFlow(params: {
   readonly provokesAoOFromTarget: boolean;
   readonly reason?: string | undefined;
 } {
-  if (!params.hasSpringAttackFeat) {
-    return {
-      allowed: false,
-      hit: false,
-      totalMovedFt: 0,
-      provokesAoOFromTarget: true,
-      reason: 'Requires the Spring Attack feat.'
-    };
-  }
   if (params.isWearingHeavyArmor === true) {
     return {
       allowed: false,
@@ -884,14 +880,26 @@ export function executeDnD35eSpringAttackFlow(params: {
       reason: 'Spring Attack requires moving at least 5 feet before attacking.'
     };
   }
-  const totalMovedFt = params.preAttackDistanceFt + params.postAttackDistanceFt;
-  if (totalMovedFt > params.tacticalSpeedFt) {
+
+  const splitRes = evaluateSplitMoveAttackEligibility({
+    modality: 'melee',
+    ruleOverrides: params.hasSpringAttackFeat
+      ? [{ id: 'spring_attack_split_move', ruleKey: DND35E_RULE_KEY.SpringAttackSplitMove, value: true, priority: 0 }]
+      : [],
+    selfTags: [],
+    movedBeforeFt: params.preAttackDistanceFt,
+    moveAfterFt: params.postAttackDistanceFt,
+    maxSpeedFt: params.tacticalSpeedFt
+  });
+  if (!splitRes.allowed) {
     return {
       allowed: false,
       hit: false,
-      totalMovedFt,
-      provokesAoOFromTarget: true,
-      reason: `Total Spring Attack movement (${totalMovedFt} ft) exceeds tactical speed (${params.tacticalSpeedFt} ft).`
+      totalMovedFt: splitRes.totalDistanceFt,
+      provokesAoOFromTarget: splitRes.provokesAoOFromTarget,
+      reason: params.hasSpringAttackFeat
+        ? `Total Spring Attack movement (${splitRes.totalDistanceFt} ft) exceeds tactical speed (${params.tacticalSpeedFt} ft).`
+        : 'Requires the Spring Attack feat.'
     };
   }
 
@@ -900,7 +908,30 @@ export function executeDnD35eSpringAttackFlow(params: {
   return {
     allowed: true,
     hit,
-    totalMovedFt,
-    provokesAoOFromTarget: false
+    totalMovedFt: splitRes.totalDistanceFt,
+    provokesAoOFromTarget: splitRes.provokesAoOFromTarget
   };
+}
+
+/**
+ * Evaluates live-state **Ride-By Attack** split-move mounted charge eligibility via the shared
+ * `split_move_attack` SPOC (`ride_by_attack_charge`).
+ */
+export function resolveMountedRideByAttackEligibility(
+  state: Readonly<GameState>,
+  actorId: EntityId,
+  params: {
+    readonly movedBeforeFt: number;
+    readonly moveAfterFt: number;
+    readonly maxSpeedFt: number;
+    readonly isMounted?: boolean | undefined;
+  }
+): SplitMoveAttackEligibilityResult {
+  return resolveSplitMoveAttackEligibility(state, actorId, {
+    modality: 'mounted_charge',
+    movedBeforeFt: params.movedBeforeFt,
+    moveAfterFt: params.moveAfterFt,
+    maxSpeedFt: params.maxSpeedFt,
+    ...(params.isMounted !== undefined ? { isMounted: params.isMounted } : {})
+  });
 }

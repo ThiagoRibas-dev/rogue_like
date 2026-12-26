@@ -5,7 +5,7 @@
     "sourceOrigin": "non_srd",
     "featCategory": "skill",
     "description": "You gain a +5 bonus on Knowledge checks made to gain a strategic battlefield advantage (Heroes of Battle p. 99).",
-    "isFighterBonusFeat": false,
+    "isFighterBonusFeat": true,
     "prerequisites": {
       "type": "and",
       "children": [
@@ -28,7 +28,7 @@
         "type": "untyped",
         "condition": {
           "effectTagsAny": [
-            "context:tactical_advantage"
+            "skill_context:tactical_advantage"
           ]
         }
       }

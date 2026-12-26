@@ -6,6 +6,7 @@ import { parseParameterizedFeatId } from '../effect_bundle.ts';
 import { resolveEffectiveDomainLevel } from '../progression.ts';
 import type { DnD35EntityData, HitDieTrack, StatModifier, StatModifierValueFormula } from '../types/dnd35e.types.ts';
 import type {
+  DnD35ClassLevelStackingOverride,
   DnD35DomainDefinition,
   DnD35RuleOverrideEntry,
   DnD35SpellDefinition,
@@ -256,8 +257,83 @@ function evaluateHighestAvailableSpellLevel(
  * @param sysContent Loaded D&D 3.5e system content (or `null`/`undefined`).
  * @returns Normalized `StatModifier` array with resolved numeric `value`s.
  */
+/**
+ * Computes effective class level for dynamic modifier formulas (`level_matrix` and `class_level`),
+ * factoring in unsuppressed feat `classLevelStackingOverrides` (e.g. *Song of the White Raven*
+ * stacking Crusader/Warblade levels onto Bard for Inspire Courage).
+ *
+ * @param baseClassId Primary class track ID being evaluated.
+ * @param mod StatModifier whose formula is being resolved (checked for scope tag matching).
+ * @param dndData Actor's hydrated D&D 3.5e entity data.
+ * @param sysContent Loaded D&D 3.5e system content (or `null`/`undefined`).
+ * @returns Effective stacked class level.
+ */
+export function resolveEffectiveStackedClassLevel(
+  baseClassId: string,
+  mod: StatModifier,
+  dndData: DnD35EntityData,
+  sysContent?: DnD35SystemContent | null
+): number {
+  let lvl = dndData.tracks.find((t) => t.trackId === baseClassId)?.levels ?? 0;
+  if (!sysContent?.feats || !dndData.feats?.length) {
+    return lvl;
+  }
+
+  const suppressedIds = dndData.suppressedBundleIds ?? [];
+  const activeOverrides: DnD35ClassLevelStackingOverride[] = [];
+  for (const rawFeatId of dndData.feats) {
+    const { baseFeatId } = parseParameterizedFeatId(rawFeatId);
+    if (suppressedIds.includes(rawFeatId) || suppressedIds.includes(baseFeatId)) continue;
+    const featDef = sysContent.feats[rawFeatId] ?? sysContent.feats[baseFeatId];
+    if (!featDef) continue;
+    if (featDef.invariantProfile && suppressedIds.includes(featDef.invariantProfile.trackId)) continue;
+    activeOverrides.push(
+      ...(featDef.classLevelStackingOverrides ?? []),
+      ...(featDef.effectBundle?.classLevelStackingOverrides ?? [])
+    );
+  }
+  if (activeOverrides.length === 0) {
+    return lvl;
+  }
+
+  const addedTrackIds = new Set<string>([baseClassId]);
+  const corpus: ReadonlyArray<string> = [
+    mod.targetStat,
+    mod.sourceId,
+    ...(mod.sourcePath !== undefined ? [mod.sourcePath] : []),
+    ...(mod.effectTags ?? [])
+  ];
+
+  for (const ov of activeOverrides) {
+    if (ov.targetClassId !== baseClassId) continue;
+    const scopeMatches =
+      ov.targetScopeTagsAny.length === 0 ||
+      ov.targetScopeTagsAny.some((tag) => corpus.some((entry) => entry === tag || entry.includes(tag)));
+    if (!scopeMatches) continue;
+
+    let addedSum = 0;
+    const candidateTracks: Array<{ readonly trackId: string; readonly levels: number }> = [];
+    for (const addId of ov.addClassIds) {
+      if (addedTrackIds.has(addId)) continue;
+      const trackLvl = dndData.tracks.find((t) => t.trackId === addId)?.levels ?? 0;
+      if (trackLvl > 0) {
+        addedSum += trackLvl;
+        candidateTracks.push({ trackId: addId, levels: trackLvl });
+      }
+    }
+    if (addedSum < ov.minSourceClassLevel) continue;
+    for (const entry of candidateTracks) {
+      addedTrackIds.add(entry.trackId);
+      lvl += entry.levels;
+    }
+  }
+
+  return lvl;
+}
+
 function evaluateLevelMatrix(
   formula: Extract<StatModifierValueFormula, { readonly kind: 'level_matrix' }>,
+  mod: StatModifier,
   dndData: DnD35EntityData,
   sysContent?: DnD35SystemContent | null,
   runtimeContext?: DynamicFormulaRuntimeContext
@@ -269,7 +345,7 @@ function evaluateLevelMatrix(
       dndData.tracks.reduce((sum, t) => sum + t.levels, 0)
     );
   } else if (formula.source === 'class_level' && formula.sourceId) {
-    lvl = dndData.tracks.find((t) => t.trackId === formula.sourceId)?.levels ?? 0;
+    lvl = resolveEffectiveStackedClassLevel(formula.sourceId, mod, dndData, sysContent);
   } else if (formula.source === 'scaling_pool' && formula.sourceId) {
     lvl = dndData.scalingPools?.[formula.sourceId] ?? 0;
   } else if (formula.source === 'domain_level') {
@@ -311,7 +387,7 @@ export function resolveDynamicModifierValues(
         return computed === mod.value ? mod : { ...mod, value: computed };
       }
       case 'level_matrix': {
-        const computed = evaluateLevelMatrix(mod.valueFormula, dndData, sysContent, runtimeContext);
+        const computed = evaluateLevelMatrix(mod.valueFormula, mod, dndData, sysContent, runtimeContext);
         return computed === mod.value ? mod : { ...mod, value: computed };
       }
       case 'domain_level': {
@@ -407,10 +483,13 @@ export function resolveDynamicModifierValues(
       }
       case 'class_level': {
         const formula = mod.valueFormula;
-        const classTrack = formula.classId
-          ? dndData.tracks.find((t) => t.trackId === formula.classId)
-          : [...dndData.tracks].filter((t) => t.trackCategory !== 'racial_hd').sort((a, b) => b.levels - a.levels)[0];
-        const lvl = classTrack?.levels ?? 0;
+        const effectiveClassId =
+          formula.classId ??
+          [...dndData.tracks].filter((t) => t.trackCategory !== 'racial_hd').sort((a, b) => b.levels - a.levels)[0]
+            ?.trackId;
+        const lvl = effectiveClassId
+          ? resolveEffectiveStackedClassLevel(effectiveClassId, mod, dndData, sysContent)
+          : 0;
         let computed = Math.trunc(lvl * (formula.multiplier ?? 1) + (formula.flatOffset ?? 0));
         if (formula.min !== undefined) {
           computed = Math.max(formula.min, computed);

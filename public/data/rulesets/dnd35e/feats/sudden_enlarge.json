@@ -6,6 +6,16 @@
     "featCategory": "metamagic",
     "description": "Once per day, apply Enlarge Spell to a spell without increasing its spell slot level or casting time (Complete Arcane p. 83).",
     "isFighterBonusFeat": false,
+    "resourceSubstitutedMetamagic": {
+      "requiredPoolId": "sudden_enlarge_uses",
+      "baseCost": 1,
+      "costPerSlotBump": 0,
+      "allowedMetamagicFeatIds": [
+        "enlarge_spell"
+      ],
+      "requiresOwnedTargetFeat": false,
+      "noCastingTimeIncrease": true
+    },
     "effectBundle": {
       "bundleId": "feat_sudden_enlarge",
       "name": "Sudden Enlarge",

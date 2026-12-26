@@ -46,7 +46,10 @@ export function resolveManeuverRuleOverrides(
     provokesAoO: !hasRule(noAooKey),
     canBeCountered: maneuver === 'disarm' ? !hasRule(DND35E_RULE_KEY.DisarmNoCounter) : true,
     actionCost: maneuver === 'feint' && hasRule(DND35E_RULE_KEY.FeintAsMoveAction) ? 'move' : 'standard',
-    targetCanAvoid: maneuver === 'overrun' ? !hasRule(DND35E_RULE_KEY.OverrunTargetCannotAvoid) : true,
+    targetCanAvoid:
+      maneuver === 'overrun'
+        ? !hasRule(DND35E_RULE_KEY.OverrunTargetCannotAvoid) && !hasRule(DND35E_RULE_KEY.MountedTrampleOverrun)
+        : true,
     grantsFreeFollowupAttackOnSuccess: maneuver === 'trip' && hasRule(DND35E_RULE_KEY.TripFollowupMeleeAttack),
     canUseAwesomeBlow: hasRule(DND35E_RULE_KEY.AwesomeBlowManeuver)
   };

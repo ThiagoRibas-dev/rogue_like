@@ -14,13 +14,6 @@
       "effectiveLevelBump": 4,
       "maxHalfClCap": true,
       "metamagicActionOverride": "swift"
-    },
-    "ruleOverrides": [
-      {
-        "id": "quicken_sla_3_per_day",
-        "ruleKey": "quicken_sla_3_per_day",
-        "value": true
-      }
-    ]
+    }
   }
 }

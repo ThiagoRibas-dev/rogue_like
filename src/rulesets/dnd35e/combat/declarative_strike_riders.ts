@@ -1,24 +1,27 @@
 import { matchesEntityTagCondition } from '../../../systems/reaction.system.ts';
+import { assertNever } from '../../../utils/assert.ts';
 import { evaluateDiceExpression, rollD20 } from '../math/dice.ts';
+import { SIZE_METRICS } from '../spatial/grid_geometry.ts';
+import type { CreatureSizeCategory } from '../types/dnd35e.types.ts';
 import type { AbilityId } from '../types/stats.types.ts';
 import type { DnD35WeaponStrikeRider } from '../types/system/effect_system.types.ts';
 
 /**
- * Parameters for evaluating the 7 declarative weapon strike rider kinds on hit
- * (`cartridge:crit-gated-on-hit-save-rider`, `cartridge:delayed-secondary-save-rider`,
- * `cartridge:encounter-state-on-hit-riders`, `cartridge:feat-granted-aligned-weapon-damage-riders`,
- * `cartridge:per-weapon-extra-attack-rider`, `cartridge:sustained-weapon-damage-riders`,
- * `cartridge:weapon-scoped-damage-reduction-penetration`).
+ * Parameters for evaluating declarative weapon strike riders on hit.
  */
 export interface EvaluateDeclarativeWeaponStrikeRidersParams {
   readonly riders: ReadonlyArray<DnD35WeaponStrikeRider>;
   readonly isCriticalConfirmed: boolean;
+  readonly critMultiplier?: number | undefined;
   readonly attackerHd: number;
   readonly attackerAbilityMods: Readonly<Record<AbilityId, number>>;
   readonly defenderSaveMods: Readonly<Record<'fort' | 'ref' | 'will', number>>;
   readonly attackerTags?: ReadonlyArray<string> | undefined;
   readonly defenderTags: ReadonlyArray<string>;
   readonly weaponTags: ReadonlyArray<string>;
+  readonly effectTags?: ReadonlyArray<string> | undefined;
+  readonly attackerSize?: CreatureSizeCategory | undefined;
+  readonly defenderSize?: CreatureSizeCategory | undefined;
   readonly priorHitsOnTarget: number;
   readonly currentRound: number;
   readonly forcedSaveRoll?: number;
@@ -61,6 +64,12 @@ export interface DeclarativeWeaponStrikeRiderEvaluationResult {
   readonly clearAlternateFormStatuses: boolean;
   readonly bonusAlignedDamage: number;
   readonly alignedDamageTypes: ReadonlyArray<string>;
+  readonly bonusCritDamage: number;
+  readonly bonusCritDamageTypes: ReadonlyArray<string>;
+  readonly knockbacks: ReadonlyArray<{
+    readonly pushDistanceFt: number;
+    readonly provokesAoO: boolean;
+  }>;
   readonly extraWeaponAttacksGranted: number;
   readonly extraWeaponAttackPenalty: number;
   readonly bypassDrTagsGranted: ReadonlyArray<string>;
@@ -84,6 +93,9 @@ export function evaluateDeclarativeWeaponStrikeRiders(
   let clearAlternateFormStatuses = false;
   let bonusAlignedDamage = 0;
   const alignedDamageTypes: string[] = [];
+  let bonusCritDamage = 0;
+  const bonusCritDamageTypes: string[] = [];
+  const knockbacks: Array<{ readonly pushDistanceFt: number; readonly provokesAoO: boolean }> = [];
   let extraWeaponAttacksGranted = 0;
   let extraWeaponAttackPenalty = 0;
   const bypassDrTagsGranted: string[] = [];
@@ -201,6 +213,55 @@ export function evaluateDeclarativeWeaponStrikeRiders(
         }
         break;
       }
+      case 'crit_bonus_dice': {
+        if (!params.isCriticalConfirmed) break;
+        if (
+          rider.weaponCondition &&
+          !matchesEntityTagCondition(rider.weaponCondition, params.defenderTags, params.weaponTags, params.attackerTags)
+        ) {
+          break;
+        }
+        const steps = Math.max(0, (params.critMultiplier ?? 2) - 1);
+        for (let stepIdx = 0; stepIdx < steps; stepIdx++) {
+          bonusCritDamage += Math.max(0, evaluateDiceExpression(rider.dicePerMultiplierStep).total);
+        }
+        if (rider.damageType !== undefined && !bonusCritDamageTypes.includes(rider.damageType)) {
+          bonusCritDamageTypes.push(rider.damageType);
+        }
+        break;
+      }
+      case 'knockback_on_hit': {
+        const strikeEffTags = params.effectTags ?? [];
+        if (rider.effectTagsAny.length > 0 && !rider.effectTagsAny.some((t) => strikeEffTags.includes(t))) {
+          break;
+        }
+        if (
+          rider.attackerCondition &&
+          !matchesEntityTagCondition(rider.attackerCondition, params.defenderTags, strikeEffTags, params.attackerTags)
+        ) {
+          break;
+        }
+        if (rider.maxTargetRelativeSizeDelta !== undefined) {
+          const atkRank = SIZE_METRICS[params.attackerSize ?? 'medium'].rankIndex;
+          const defRank = SIZE_METRICS[params.defenderSize ?? 'medium'].rankIndex;
+          if (defRank - atkRank > rider.maxTargetRelativeSizeDelta) {
+            break;
+          }
+        }
+        const abMod = rider.dcAbility !== undefined ? (params.attackerAbilityMods[rider.dcAbility] ?? 0) : 0;
+        const halfHd = rider.dcHalfHd === true ? Math.floor(params.attackerHd / 2) : 0;
+        const saveDc = rider.dcBase + abMod + halfHd;
+        const saveRes = rollD20('save', params.defenderSaveMods[rider.saveType] ?? 0, params.forcedSaveRoll);
+        if (saveRes.total < saveDc) {
+          knockbacks.push({
+            pushDistanceFt: rider.pushDistanceFt,
+            provokesAoO: rider.provokesAoO
+          });
+        }
+        break;
+      }
+      default:
+        return assertNever(rider);
     }
   }
 
@@ -210,6 +271,9 @@ export function evaluateDeclarativeWeaponStrikeRiders(
     clearAlternateFormStatuses,
     bonusAlignedDamage,
     alignedDamageTypes,
+    bonusCritDamage,
+    bonusCritDamageTypes,
+    knockbacks,
     extraWeaponAttacksGranted,
     extraWeaponAttackPenalty,
     bypassDrTagsGranted,

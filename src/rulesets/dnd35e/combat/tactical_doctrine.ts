@@ -57,6 +57,10 @@ export interface TacticalDialDescriptor {
   readonly twoHandedMultiplier?: number | undefined;
   readonly legacyPropertyKey?: 'powerAttackAmount' | 'combatExpertiseAmount' | undefined;
   readonly adjustments?: ReadonlyArray<TacticalDialAdjustment> | undefined;
+  readonly tempHpPerPoint?: number | undefined;
+  readonly tempHpDurationRounds?: number | undefined;
+  readonly tempHpStatusId?: string | undefined;
+  readonly requiredStrikeTagsAny?: ReadonlyArray<string> | undefined;
 }
 
 function collectRegistryVariableDials(
@@ -192,12 +196,74 @@ export function extractActorTacticalDials(
         acDeltaPerPoint: vd.acDeltaPerPoint,
         ...(twoHandedMultiplier !== undefined ? { twoHandedMultiplier } : {}),
         ...(legacyPropertyKey !== undefined ? { legacyPropertyKey } : {}),
-        ...(adjustments && adjustments.length > 0 ? { adjustments } : {})
+        ...(adjustments && adjustments.length > 0 ? { adjustments } : {}),
+        ...(vd.tempHpPerPoint !== undefined ? { tempHpPerPoint: vd.tempHpPerPoint } : {}),
+        ...(vd.tempHpDurationRounds !== undefined ? { tempHpDurationRounds: vd.tempHpDurationRounds } : {}),
+        ...(vd.tempHpStatusId !== undefined ? { tempHpStatusId: vd.tempHpStatusId } : {}),
+        ...(vd.requiredStrikeTagsAny !== undefined ? { requiredStrikeTagsAny: vd.requiredStrikeTagsAny } : {})
       });
     }
   }
 
   return dials;
+}
+
+/** Resolved non-stacking temporary HP grant emitted when attacking under a temp-HP dial (e.g., *Stone Power*). */
+export interface DoctrineTempHpGrantResult {
+  readonly amount: number;
+  readonly durationRounds: number;
+  readonly statusId: string;
+  readonly dialName: string;
+}
+
+/**
+ * Resolves temporary hit points granted by active variable tactical dials (such as *Stone Power*)
+ * when initiating a qualifying strike/attack action.
+ */
+export function resolveDoctrineTempHpGrant(
+  doctrine: TacticalDoctrineComponent | undefined,
+  bab: number,
+  customDials: ReadonlyArray<TacticalDialDescriptor>,
+  selfTags: ReadonlyArray<string>,
+  strikeTags: ReadonlyArray<string>
+): DoctrineTempHpGrantResult | undefined {
+  if (!doctrine) return undefined;
+  let bestGrant: DoctrineTempHpGrantResult | undefined;
+
+  for (const dial of customDials) {
+    if (dial.tempHpPerPoint === undefined || dial.tempHpPerPoint <= 0) continue;
+    if (dial.requiredStrikeTagsAny && dial.requiredStrikeTagsAny.length > 0) {
+      if (!dial.requiredStrikeTagsAny.some((tag) => strikeTags.includes(tag))) {
+        continue;
+      }
+    }
+
+    let dialValue = 0;
+    if (doctrine.settings) {
+      const settingVal = doctrine.settings[dial.abilityId] ?? doctrine.settings[`${dial.abilityId}_dial`];
+      if (typeof settingVal === 'number') dialValue = settingVal;
+    }
+    if (dialValue === 0 && dial.legacyPropertyKey !== undefined) {
+      const legacyVal = doctrine[dial.legacyPropertyKey];
+      if (typeof legacyVal === 'number') dialValue = legacyVal;
+    }
+    if (dialValue <= 0) continue;
+
+    const evaluated = resolveEffectiveTacticalDialEvaluation(dial, dialValue, bab, selfTags);
+    const amount = Math.floor(evaluated.clampedValue * dial.tempHpPerPoint);
+    if (amount <= 0) continue;
+
+    if (!bestGrant || amount > bestGrant.amount) {
+      bestGrant = {
+        amount,
+        durationRounds: dial.tempHpDurationRounds ?? 1,
+        statusId: dial.tempHpStatusId ?? `${dial.abilityId}_temp_hp`,
+        dialName: dial.name ?? dial.abilityId
+      };
+    }
+  }
+
+  return bestGrant;
 }
 
 /**

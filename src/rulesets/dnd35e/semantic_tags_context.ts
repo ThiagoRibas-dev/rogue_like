@@ -6,6 +6,7 @@ import type { AreaEnvironmentType } from '../../types/campaign.types.ts';
 import {
   ComponentType,
   type EquipmentComponent,
+  type FighterComponent,
   type ItemComponent,
   type PositionComponent,
   type ResourcePoolComponent,
@@ -13,10 +14,12 @@ import {
   type TacticalDoctrineComponent
 } from '../../types/components.types.ts';
 import type { EntityId, GameState } from '../../types/game-state.types.ts';
+import { isHostile } from '../../utils/faction.ts';
 import { computeActorCarriedWeightLbs, computeEncumbranceState } from './combat/tactical_doctrine.ts';
 import { computeMaterialEquipmentStats } from './equipment/special_materials.ts';
 import { resolveEffectiveItemDefinition } from './equipment/item_inheritance.ts';
 import { resolveTileLightReading, type TileLightReading } from './spatial/cover_senses.ts';
+import { FEET_PER_GRID_SQUARE, measureDnD35Distance3DFt } from './spatial/grid_geometry.ts';
 import { DND35E_ARMOR_TAG } from './constants/protocol_keys.constants.ts';
 import type { DnD35EntityData } from './types/dnd35e.types.ts';
 import type { DnD35ItemDefinition } from './types/dnd35e_system.types.ts';
@@ -36,6 +39,40 @@ export interface SituationalTagContext {
   readonly lightReading?: TileLightReading | undefined;
   readonly terrainSurface?: 'solid_ground' | 'airborne' | 'swimming' | undefined;
   readonly environmentContextTags?: ReadonlyArray<string> | undefined;
+  readonly hasAdjacentAlly?: boolean | undefined;
+}
+
+/**
+ * Checks whether an actor has at least one living non-hostile creature within 5 ft (adjacent footprint).
+ *
+ * @param state Current read-only GameState.
+ * @param entityId Subject entity ID.
+ * @returns `true` if at least one living non-hostile actor is within 5 ft 3D footprint distance.
+ */
+export function hasAdjacentLivingAlly(state: Readonly<GameState>, entityId: EntityId): boolean {
+  const actorPos = getComponent(state, entityId, ComponentType.Position) as PositionComponent | undefined;
+  if (!actorPos) return false;
+  const aMaxX = actorPos.x + (actorPos.footprintWidth ?? 1) - 1;
+  const aMaxY = actorPos.y + (actorPos.footprintHeight ?? 1) - 1;
+  for (const otherId of state.entities) {
+    if (otherId === entityId) continue;
+    const otherFighter = getComponent(state, otherId, ComponentType.Fighter) as FighterComponent | undefined;
+    if (!otherFighter || otherFighter.hp <= 0) continue;
+    if (isHostile(state, entityId, otherId)) continue;
+    const otherPos = getComponent(state, otherId, ComponentType.Position) as PositionComponent | undefined;
+    if (!otherPos) continue;
+    const oMaxX = otherPos.x + (otherPos.footprintWidth ?? 1) - 1;
+    const oMaxY = otherPos.y + (otherPos.footprintHeight ?? 1) - 1;
+    const nearAx = Math.max(actorPos.x, Math.min(aMaxX, otherPos.x));
+    const nearAy = Math.max(actorPos.y, Math.min(aMaxY, otherPos.y));
+    const nearOx = Math.max(otherPos.x, Math.min(oMaxX, nearAx));
+    const nearOy = Math.max(otherPos.y, Math.min(oMaxY, nearAy));
+    const distFt = measureDnD35Distance3DFt(nearAx, nearAy, actorPos.z ?? 0, nearOx, nearOy, otherPos.z ?? 0);
+    if (distFt <= FEET_PER_GRID_SQUARE) {
+      return true;
+    }
+  }
+  return false;
 }
 
 /** Minimum armor bonus threshold heuristic for Heavy Armor when no item tag is present. */
@@ -220,6 +257,7 @@ export function resolveEntitySituationalTagContext(
   }
 
   const environmentContextTags = projectActorEnvironmentContextTags(state, entityId);
+  const hasAdjacentAlly = hasAdjacentLivingAlly(state, entityId);
 
   return {
     armorCategory,
@@ -234,6 +272,7 @@ export function resolveEntitySituationalTagContext(
     ...(doctrine !== undefined ? { doctrine } : {}),
     ...(activeStatusEffectIds.length > 0 ? { activeStatusEffectIds } : {}),
     ...(activeStatusGrantedTags.length > 0 ? { activeStatusGrantedTags } : {}),
-    ...(activePoolIds.length > 0 ? { activePoolIds } : {})
+    ...(activePoolIds.length > 0 ? { activePoolIds } : {}),
+    ...(hasAdjacentAlly ? { hasAdjacentAlly: true } : {})
   };
 }

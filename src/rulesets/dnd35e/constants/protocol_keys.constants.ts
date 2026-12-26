@@ -379,7 +379,10 @@ export const DND35E_TRAIT_TAG = {
   TracklessStep: 'trait:trackless_step',
   SwiftTracker: 'trait:swift_tracker',
   BardicKnowledge: 'trait:bardic_knowledge',
-  Telepathy: 'trait:telepathy'
+  Telepathy: 'trait:telepathy',
+  Speech: 'trait:speech',
+  ManipulativeHands: 'trait:manipulative_hands',
+  AdjacentAlly: 'adjacent:ally'
 } as const;
 
 /** Union of canonical engine-evaluated D&D 3.5e mechanical trait tags. */
@@ -551,7 +554,23 @@ export const DND35E_RULE_KEY = {
   FlyHoverInPlace: 'fly_hover_in_place',
   FlybySplitMoveStandard: 'flyby_split_move_standard',
   BullRushNoAoo: 'bull_rush_no_aoo',
-  GrappleNoAoo: 'grapple_no_aoo'
+  GrappleNoAoo: 'grapple_no_aoo',
+  AllowCastingInWildShape: 'allow_casting_in_wild_shape',
+  MountedArcheryHalvePenalty: 'mounted_archery_halve_penalty',
+  RideByAttackCharge: 'ride_by_attack_charge',
+  SpiritedChargeMultiplier: 'spirited_charge_multiplier',
+  MountedTrampleOverrun: 'mounted_trample_overrun',
+  ManyshotStandardVolley: 'manyshot_standard_volley',
+  RapidReloadCrossbow: 'rapid_reload_crossbow',
+  ShotOnTheRunSplitMove: 'shot_on_the_run_split_move',
+  SnatchDeflectedArrow: 'snatch_deflected_arrow',
+  DrawWeaponFreeAction: 'draw_weapon_free_action',
+  RunSpeedMultiplier: 'run_speed_multiplier',
+  SpringAttackSplitMove: 'spring_attack_split_move',
+  WhirlwindFullAttack: 'whirlwind_full_attack',
+  StunningFistAttack: 'stunning_fist_attack',
+  SnatchImprovedGrab: 'snatch_improved_grab',
+  FlyWingoverTurn: 'fly_wingover_turn'
 } as const;
 
 /** Canonical D&D 3.5e actor ground/terrain occupation semantic tags (`terrain:*`). */

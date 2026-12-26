@@ -22,13 +22,19 @@ import {
   type StatusEffectsComponent,
   type TacticalDoctrineComponent
 } from '../../../types/components.types.ts';
-import { type EntityId, type GameState, type PendingReactionOption } from '../../../types/game-state.types.ts';
+import {
+  type EntityId,
+  EngineMode,
+  type GameState,
+  type PendingReactionOption
+} from '../../../types/game-state.types.ts';
 import { consumeResourcePool } from '../../../core/ecs/ecs_lifecycle.ts';
 import { isHostile } from '../../../utils/faction.ts';
 import { useImmediateAction } from '../action_economy_reactions.ts';
 import { evaluateDnD35eEntityDAG, type DnD35EntityDAGResult } from '../cartridge/dnd35e_dag_adapter.ts';
 import { hydrateEntityRoundActionBudget, isEntityCurrentlyOnTurn } from '../cartridge/action_budget_hydration.ts';
 import { DND35E_RULE_KEY } from '../constants/protocol_keys.constants.ts';
+import { findActorResourcePoolDescriptor } from '../progression/ledger_resource_pools.ts';
 import { triggerStatusEffectRelease } from '../magic/effect_lifecycle_resolver.ts';
 import { evaluateDiceExpression } from '../math/dice.ts';
 import { applyResolvedSpellEffectsToTarget } from '../magic/spell_cast_effects.ts';
@@ -57,6 +63,7 @@ export interface LethalInterceptionResult {
   readonly deathPrevented: boolean;
   readonly promptedForReaction: boolean;
   readonly resultingHp: number;
+  readonly autoStabilized?: boolean;
 }
 
 function isPlayerOrCompanionReactor(state: Readonly<GameState>, actorId: EntityId): boolean {
@@ -260,6 +267,7 @@ export function evaluateLethalDamageInterception(params: {
   readonly state: GameState;
   readonly entityId: EntityId;
   readonly newHp: number;
+  readonly previousHp?: number | undefined;
   readonly incomingDamage?: number | undefined;
   readonly realHpDamageApplied?: number | undefined;
   readonly tempHpAbsorbed?: number | undefined;
@@ -533,8 +541,69 @@ export function evaluateLethalDamageInterception(params: {
     }
   }
 
+  // 2.75. Declarative lethal_stabilize_intercept resource pool reactions (e.g. Tempting Fate)
+  const interceptSys = getDnD35SystemContent(nextState.campaign) ?? undefined;
+  const currentFighterForPool = getComponent(nextState, entityId, ComponentType.Fighter) as
+    FighterComponent | undefined;
+  const currentPoolComp = getComponent(nextState, entityId, ComponentType.ResourcePool) as
+    ResourcePoolComponent | undefined;
+  if (currentFighterForPool && currentPoolComp && interceptSys) {
+    const currentDndForPool = getDnD35EntityData(nextState, entityId);
+    const currentStatusForPool = getComponent(nextState, entityId, ComponentType.StatusEffects) as
+      StatusEffectsComponent | undefined;
+    const preHitHp = params.previousHp ?? currentFighterForPool.hp + (params.realHpDamageApplied ?? 0);
+    for (const [poolId, poolEntry] of Object.entries(currentPoolComp.pools)) {
+      if (poolEntry.current <= 0) continue;
+      const poolDesc = findActorResourcePoolDescriptor(currentDndForPool, poolId, interceptSys, currentStatusForPool);
+      const poolAction = poolDesc?.poolDesc.poolAction;
+      if (poolAction?.kind !== 'lethal_stabilize_intercept') continue;
+      if (preHitHp < poolAction.minPreviousHp) continue;
+
+      let nextBudget = currentDndForPool.actionBudget;
+      if (
+        poolAction.actionCost === 'immediate' &&
+        (nextState.engineMode === EngineMode.TurnBased || currentDndForPool.actionBudget !== undefined)
+      ) {
+        const activeBudget = nextBudget ?? hydrateEntityRoundActionBudget(nextState, entityId);
+        const immRes = useImmediateAction(activeBudget, isEntityCurrentlyOnTurn(nextState, entityId));
+        if (!immRes.allowed) continue;
+        nextBudget = immRes.budget;
+      }
+
+      const spentPool = consumeResourcePool(nextState, entityId, poolId, 1);
+      if (!spentPool.allowed) continue;
+      nextState = spentPool.state;
+
+      const clampedHp = Math.max(currentFighterForPool.hp, poolAction.clampHp);
+      nextState = addComponent(nextState, entityId, {
+        ...currentFighterForPool,
+        hp: clampedHp
+      });
+      const updatedDnd = getDnD35EntityData(nextState, entityId);
+      nextState = setDnD35EntityData(nextState, entityId, {
+        ...updatedDnd,
+        ...(nextBudget !== undefined ? { actionBudget: nextBudget } : {}),
+        ...(poolAction.autoStabilize ? { isStable: true } : {})
+      });
+      const poolLabel = poolEntry.label ?? poolDesc?.label ?? poolId.replace(/_/g, ' ');
+      nextState = addFloatingText(nextState, entityId, poolLabel.toUpperCase(), '#fbbf24');
+      nextState = addMessage(
+        nextState,
+        `[${poolLabel}] ${targetName} defies death, dropping only to ${clampedHp} HP${poolAction.autoStabilize ? ' (stable)' : ''}!`,
+        MessageLogCategory.CombatHit
+      );
+      return {
+        state: nextState,
+        deathPrevented: true,
+        promptedForReaction: false,
+        resultingHp: clampedHp,
+        ...(poolAction.autoStabilize ? { autoStabilized: true } : {})
+      };
+    }
+  }
+
   // 3. Armed Immediate Reaction Spells (victim first, then nearby living allies)
-  const sysContent = getDnD35SystemContent(nextState.campaign);
+  const sysContent = interceptSys ?? getDnD35SystemContent(nextState.campaign);
   if (!sysContent?.spells) {
     return { state: nextState, deathPrevented: false, promptedForReaction: false, resultingHp: currentHp };
   }

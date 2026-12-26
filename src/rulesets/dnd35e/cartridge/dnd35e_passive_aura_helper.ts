@@ -17,7 +17,8 @@ import {
 } from '../../../types/components.types.ts';
 import type { EntityId, GameState } from '../../../types/game-state.types.ts';
 import { isHostile } from '../../../utils/faction.ts';
-import { DND35E_RULE_KEY } from '../constants/protocol_keys.constants.ts';
+import { collectWeaponDisciplineTags } from '../combat/initiator.ts';
+import { DND35E_MARTIAL_STANCE_TAG, DND35E_RULE_KEY } from '../constants/protocol_keys.constants.ts';
 import { parseParameterizedFeatId } from '../effect_bundle.ts';
 import { resolveEffectiveItemDefinition } from '../equipment/item_inheritance.ts';
 import { resolveDynamicModifierValues } from '../modifiers/dynamic_formulas.ts';
@@ -191,7 +192,7 @@ function filterActiveSourceAuras(
   }
   const situational = resolveEntitySituationalTagContext(state, sourceId, sourceDnd);
   const rawTags = (getComponent(state, sourceId, ComponentType.Tags) as TagsComponent | undefined)?.tags ?? [];
-  const sourceSelfTags = projectDnD35ActorSemanticTags(
+  const baseSourceSelfTags = projectDnD35ActorSemanticTags(
     sourceDnd,
     rawTags,
     situational,
@@ -205,6 +206,28 @@ function filterActiveSourceAuras(
     sysContent.subtypes,
     sysContent.templates
   );
+  const equipment = getComponent(state, sourceId, ComponentType.Equipment) as EquipmentComponent | undefined;
+  const wieldingTags: string[] = [];
+  if (equipment) {
+    const mergedItems = getDnD35ItemsRegistry(state.campaign);
+    for (const slot of equipment.slots) {
+      if (slot.equippedItem === null || slot.suppressed === true || slot.lockedByOverlayId !== undefined) continue;
+      if (slot.slotType !== 'main_hand' && slot.slotType !== 'off_hand' && slot.slotType !== 'hand') continue;
+      const itemComp = getComponent(state, slot.equippedItem, ComponentType.Item) as ItemComponent | undefined;
+      if (!itemComp) continue;
+      const rawDef = mergedItems[itemComp.itemId];
+      if (!rawDef) continue;
+      const itemDef = resolveEffectiveItemDefinition(rawDef, mergedItems, itemComp);
+      if (itemDef.weaponStats === undefined && itemDef.category !== 'weapon') continue;
+      wieldingTags.push(`wielding:${itemDef.id}`);
+      if (itemDef.baseItemId) wieldingTags.push(`wielding:${itemDef.baseItemId}`);
+      for (const disc of collectWeaponDisciplineTags(itemDef, itemDef.baseItemId, itemDef.id)) {
+        wieldingTags.push(`${DND35E_MARTIAL_STANCE_TAG.WieldingDisciplinePrefix}${disc}`);
+      }
+    }
+  }
+  const sourceSelfTags =
+    wieldingTags.length > 0 ? Array.from(new Set([...baseSourceSelfTags, ...wieldingTags])) : baseSourceSelfTags;
   return rawAuras.filter(
     (entry) =>
       entry.aura.sourceCondition === undefined ||

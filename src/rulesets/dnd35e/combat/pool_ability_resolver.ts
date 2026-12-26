@@ -45,6 +45,7 @@ import {
   buildBypassTag,
   DND35E_IMMUNITY_KEY,
   DND35E_INCARNUM_KEY,
+  DND35E_RULE_KEY,
   DND35E_SCALING_POOL_KEY,
   DR_BYPASS_KEY
 } from '../constants/protocol_keys.constants.ts';
@@ -2957,6 +2958,14 @@ function executeDeclarativePoolAction(
       );
     }
 
+    case 'lethal_stabilize_intercept': {
+      return addMessage(
+        state,
+        `${label} triggers automatically on lethal damage when you are at ${action.minPreviousHp}+ HP, leaving you at ${action.clampHp} HP and stable.`,
+        MessageLogCategory.System
+      );
+    }
+
     default:
       return assertNever(action);
   }
@@ -3370,6 +3379,22 @@ export function executeDnD35eResourcePoolAbility(
       }
     }
 
+    if (actionCostRes.appliedOverrideFuelPoolId !== undefined) {
+      const fuelId = actionCostRes.appliedOverrideFuelPoolId;
+      const fuelCost = actionCostRes.appliedOverrideFuelPoolCost ?? 1;
+      const fuelConsumed = consumeResourcePool(next, actorId, fuelId, fuelCost);
+      if (!fuelConsumed.allowed) {
+        return {
+          state: reportActorActionBlocked(baseState, actorId, {
+            headText: `Requires ${fuelCost} ${fuelId}`,
+            logMessage: `${label}: Requires ${fuelCost} use(s) of ${fuelId}.`
+          }),
+          allowed: false
+        };
+      }
+      next = fuelConsumed.state;
+    }
+
     if (nextBudget !== undefined) {
       const latestDnd = getDnD35EntityData(next, actorId);
       next = setDnD35EntityData(next, actorId, { ...latestDnd, actionBudget: nextBudget });
@@ -3594,8 +3619,10 @@ export interface ResolveStunningFistStrikeParams {
   readonly specialAbilityDcBonus?: number;
   /** Target's Fortitude save modifier. */
   readonly targetFortSaveMod: number;
-  /** Target's semantic tags / immunities (construct, undead, plant, elemental, ooze, incorporeal, immune:stun, immune:critical). */
+  /** Target's semantic tags / immunities (construct, undead, plant, elemental, ooze, incorporeal, immune:stun, immune:stunning, immune:critical_hits). */
   readonly targetTags?: ReadonlyArray<string>;
+  /** Optional explicit target immunities list (`DnD35EntityData.immunities`). */
+  readonly targetImmunities?: ReadonlyArray<string>;
   /** Optional deterministic d20 roll for the target's Fortitude save. */
   readonly forcedSaveRoll?: number;
 }
@@ -3649,18 +3676,24 @@ export function resolveStunningFistStrike(params: ResolveStunningFistStrikeParam
   }
 
   const tags = params.targetTags ?? [];
-  const targetImmune = tags.some(
-    (t) =>
-      t === 'immune:stun' ||
-      t === 'immune:critical' ||
-      t === 'type:construct' ||
-      t === 'type:undead' ||
-      t === 'type:plant' ||
-      t === 'type:ooze' ||
-      t === 'type:elemental' ||
-      t === 'subtype:incorporeal' ||
-      t === 'incorporeal'
-  );
+  const targetImmunities = params.targetImmunities ?? [];
+  const targetImmune =
+    hasActorImmunity(targetImmunities, tags, DND35E_IMMUNITY_KEY.Stunning) ||
+    hasActorImmunity(targetImmunities, tags, DND35E_IMMUNITY_KEY.CriticalHits) ||
+    tags.some(
+      (t) =>
+        t === 'immune:stun' ||
+        t === 'immune:stunning' ||
+        t === 'immune:critical' ||
+        t === 'immune:critical_hits' ||
+        t === 'type:construct' ||
+        t === 'type:undead' ||
+        t === 'type:plant' ||
+        t === 'type:ooze' ||
+        t === 'type:elemental' ||
+        t === 'subtype:incorporeal' ||
+        t === 'incorporeal'
+    );
   if (targetImmune) {
     return {
       declared: true,
@@ -3684,4 +3717,176 @@ export function resolveStunningFistStrike(params: ResolveStunningFistStrikeParam
     stunned,
     stunDurationRounds: stunned ? 1 : 0
   };
+}
+
+/**
+ * Live-state Stunning Fist SPOC checking `stunning_fist_attack` rule override, hydrating/consuming
+ * daily uses in `ResourcePoolComponent` (`stunning_fist`), invoking {@link resolveStunningFistStrike},
+ * and applying the `'stunned'` condition on a failed Fortitude save.
+ */
+export function resolveActorStunningFistAttempt(params: {
+  readonly state: GameState;
+  readonly attackerId: EntityId;
+  readonly defenderId: EntityId;
+  readonly attackHit: boolean;
+  readonly forcedSaveRoll?: number | undefined;
+}): {
+  readonly state: GameState;
+  readonly resolution: StunningFistStrikeResolutionResult;
+  readonly reason?: string | undefined;
+} {
+  const { state, attackerId, defenderId, attackHit } = params;
+  const attackerDag = evaluateDnD35eEntityDAG(state, attackerId);
+  const defenderDag = evaluateDnD35eEntityDAG(state, defenderId);
+  if (!attackerDag || !defenderDag) {
+    return {
+      state,
+      resolution: {
+        declared: false,
+        remainingUses: 0,
+        saveDc: 10,
+        targetImmune: false,
+        stunned: false,
+        stunDurationRounds: 0
+      },
+      reason: 'Missing D&D 3.5e entity data.'
+    };
+  }
+
+  const hasStunningFist =
+    attackerDag.ruleOverrides?.some(
+      (r) =>
+        r.ruleKey === DND35E_RULE_KEY.StunningFistAttack &&
+        r.value === true &&
+        (!r.condition || matchesEntityTagCondition(r.condition, undefined, undefined, attackerDag.selfTags))
+    ) === true;
+  const attackerDnd = attackerDag.dndData;
+  const totalHd = getEffectiveActorLevel(attackerDnd);
+  const wisMod = attackerDag.dagResult.effectiveAbilityModifiers.wis;
+  const dcMods = (attackerDag.statModifiers ?? []).filter((m) => m.targetStat === 'special_ability_save_dc');
+  const specialAbilityDcBonus =
+    dcMods.length > 0
+      ? resolveTypedModifiers(dcMods, {
+          selfTags: attackerDag.selfTags,
+          effectTags: ['ability:stunning_fist']
+        })
+      : 0;
+
+  if (!hasStunningFist) {
+    return {
+      state,
+      resolution: {
+        declared: false,
+        remainingUses: 0,
+        saveDc: 10 + Math.floor(totalHd / 2) + wisMod + specialAbilityDcBonus,
+        targetImmune: false,
+        stunned: false,
+        stunDurationRounds: 0
+      },
+      reason: 'Requires Stunning Fist (stunning_fist_attack).'
+    };
+  }
+
+  const monkLevels = (attackerDnd.tracks ?? [])
+    .filter((t) => t.trackId === 'monk')
+    .reduce((sum, t) => sum + t.levels, 0);
+  const otherLevels = Math.max(0, totalHd - monkLevels);
+  const extraUseMods = (attackerDag.statModifiers ?? []).filter((m) => m.targetStat === 'stunning_fist_uses');
+  const extraStunningModifiers =
+    extraUseMods.length > 0 ? resolveTypedModifiers(extraUseMods, { selfTags: attackerDag.selfTags }) : 0;
+  const computedMax = Math.max(
+    1,
+    computeStunningFistDailyUses({
+      monkLevels,
+      otherLevels,
+      extraStunningModifiers
+    })
+  );
+
+  const poolComp = getComponent(state, attackerId, ComponentType.ResourcePool) as ResourcePoolComponent | undefined;
+  const existingPool = poolComp?.pools['stunning_fist'];
+  const currentUses = existingPool?.current ?? computedMax;
+  const maxUses = existingPool?.max ?? computedMax;
+
+  const resolution = resolveStunningFistStrike({
+    currentUses,
+    attackHit,
+    attackerHd: totalHd,
+    wisMod,
+    specialAbilityDcBonus,
+    targetFortSaveMod: defenderDag.dagResult.saves.fort,
+    targetTags: defenderDag.selfTags,
+    targetImmunities: defenderDag.dndData.immunities ?? [],
+    ...(params.forcedSaveRoll !== undefined ? { forcedSaveRoll: params.forcedSaveRoll } : {})
+  });
+
+  if (!resolution.declared) {
+    return {
+      state: reportActorActionBlocked(state, attackerId, {
+        headText: '0 Uses',
+        logMessage: 'Stunning Fist: No daily uses remaining.'
+      }),
+      resolution,
+      reason: 'No daily uses remaining.'
+    };
+  }
+
+  let nextState = addComponent(state, attackerId, {
+    type: ComponentType.ResourcePool,
+    pools: {
+      ...(poolComp?.pools ?? {}),
+      stunning_fist: {
+        current: resolution.remainingUses,
+        max: maxUses,
+        resetOnRest: existingPool?.resetOnRest ?? true,
+        refreshCycle: existingPool?.refreshCycle ?? 'rest_8h',
+        label: existingPool?.label ?? 'Stunning Fist',
+        poolTags: existingPool?.poolTags ?? ['stunning_fist', 'monk']
+      }
+    }
+  });
+
+  const targetName = resolveEntityDisplayName(nextState, defenderId, 'Target');
+  if (!attackHit) {
+    nextState = addMessage(
+      nextState,
+      `Stunning Fist misses ${targetName} (${resolution.remainingUses}/${maxUses} uses remaining).`,
+      MessageLogCategory.CombatMiss
+    );
+    return { state: nextState, resolution };
+  }
+
+  if (resolution.targetImmune) {
+    nextState = addMessage(nextState, `${targetName} is immune to Stunning Fist!`, MessageLogCategory.CombatMiss);
+    return { state: nextState, resolution };
+  }
+
+  if (resolution.stunned) {
+    const sysContent = getDnD35SystemContent(nextState.campaign) ?? undefined;
+    const defDnd = getDnD35EntityData(nextState, defenderId);
+    nextState = setDnD35EntityData(nextState, defenderId, {
+      ...defDnd,
+      conditions: applyConditionWithEscalation(defDnd.conditions, 'stunned', sysContent?.conditionEffects)
+    });
+    nextState = applyStatusEffect(nextState, defenderId, 'stunning_fist_stunned', 1, attackerId, undefined, {
+      displayName: 'Stunned (Stunning Fist)',
+      polarity: 'debuff',
+      replaceExisting: true,
+      linkedConditionId: 'stunned',
+      grantedTags: ['condition:stunned']
+    });
+    nextState = addMessage(
+      addFloatingText(nextState, defenderId, 'STUNNED!', '#f59e0b'),
+      `Stunning Fist: ${targetName} fails Fortitude save (${resolution.saveRollTotal ?? 0} vs DC ${resolution.saveDc}) and is stunned for 1 round!`,
+      MessageLogCategory.CombatHit
+    );
+    return { state: nextState, resolution };
+  }
+
+  nextState = addMessage(
+    nextState,
+    `Stunning Fist: ${targetName} succeeds on Fortitude save (${resolution.saveRollTotal ?? 0} vs DC ${resolution.saveDc}).`,
+    MessageLogCategory.CombatMiss
+  );
+  return { state: nextState, resolution };
 }

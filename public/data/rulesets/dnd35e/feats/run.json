@@ -4,6 +4,19 @@
     "name": "Run",
     "description": "Move 5 times your normal speed (or 4 times in heavy armor) when running, and gain a +4 bonus on Jump checks made after a running start.",
     "isFighterBonusFeat": false,
+    "modifiers": [
+      {
+        "id": "run_jump_bonus",
+        "target": "skill:jump",
+        "value": 4,
+        "type": "untyped",
+        "condition": {
+          "effectTagsAny": [
+            "skill_context:running_jump"
+          ]
+        }
+      }
+    ],
     "ruleOverrides": [
       {
         "id": "run_speed_multiplier",

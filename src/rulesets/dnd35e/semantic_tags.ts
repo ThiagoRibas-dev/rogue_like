@@ -610,6 +610,10 @@ export function projectDnD35ActorSemanticTags(
     else if (entry.kind === 'energy_resistance') tags.add(DND35E_STEAL_ARCANA_TAG.HasStolenEnergyRes);
   }
 
+  if (situationalContext?.hasAdjacentAlly === true) {
+    tags.add(DND35E_TRAIT_TAG.AdjacentAlly);
+  }
+
   return Array.from(tags);
 }
 

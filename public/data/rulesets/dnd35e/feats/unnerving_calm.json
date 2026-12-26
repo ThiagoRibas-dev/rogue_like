@@ -26,8 +26,45 @@
       "name": "Unnerving Calm",
       "category": "feat",
       "usageMode": "passive",
-      "grantedTags": [
-        "tob:unnerving_calm"
+      "skillSubstitutions": [
+        {
+          "id": "unnerving_calm_concentration_for_intimidate",
+          "targetSkillId": "intimidate",
+          "substituteSkillId": "concentration",
+          "condition": {
+            "effectTagsAny": [
+              "skill_context:duel_of_wills",
+              "skill_context:demoralize"
+            ]
+          },
+          "allowOnlyIfHigher": true
+        }
+      ],
+      "modifiers": [
+        {
+          "id": "unnerving_calm_concentration_bonus",
+          "target": "skill:concentration",
+          "value": 4,
+          "type": "untyped",
+          "condition": {
+            "effectTagsAny": [
+              "skill_context:duel_of_wills",
+              "skill_context:demoralize"
+            ]
+          }
+        },
+        {
+          "id": "unnerving_calm_intimidate_bonus",
+          "target": "skill:intimidate",
+          "value": 4,
+          "type": "untyped",
+          "condition": {
+            "effectTagsAny": [
+              "skill_context:duel_of_wills",
+              "skill_context:demoralize"
+            ]
+          }
+        }
       ]
     }
   }

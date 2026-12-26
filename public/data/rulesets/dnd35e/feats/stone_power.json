@@ -21,13 +21,30 @@
         }
       ]
     },
+    "countsAsFeatIds": [
+      "power_attack"
+    ],
     "effectBundle": {
       "bundleId": "feat_stone_power",
       "name": "Stone Power",
       "category": "feat",
-      "usageMode": "passive",
-      "grantedTags": [
-        "tob:stone_power"
+      "usageMode": "variable_dial",
+      "activatedAbilities": [
+        {
+          "abilityId": "stone_power_dial",
+          "name": "Stone Power Dial",
+          "actionCost": "free",
+          "variableDial": {
+            "min": 0,
+            "maxCapRule": "fixed_5",
+            "attackDeltaPerPoint": -1,
+            "damageDeltaPerPoint": 0,
+            "acDeltaPerPoint": 0,
+            "tempHpPerPoint": 2,
+            "tempHpDurationRounds": 1,
+            "tempHpStatusId": "stone_power_temp_hp"
+          }
+        }
       ]
     }
   }

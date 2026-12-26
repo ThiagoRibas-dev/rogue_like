@@ -167,4 +167,5 @@ export interface PrerequisiteEvalContext {
   readonly featCountByCategory?: Readonly<Record<string, number>> | undefined;
   readonly featCountByTag?: Readonly<Record<string, number>> | undefined;
   readonly scalingPools?: Readonly<Record<string, number>> | undefined;
+  readonly featCountsAsMap?: Readonly<Record<string, ReadonlyArray<string>>> | undefined;
 }

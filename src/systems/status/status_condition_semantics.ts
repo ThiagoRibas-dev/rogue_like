@@ -69,6 +69,7 @@ export interface ActiveStatusEffectMetadata {
   readonly grantedModifiers?: ReadonlyArray<ActiveStatusModifierEntry> | undefined;
   readonly ageYearsDelta?: number | undefined;
   readonly ageStageOffset?: number | undefined;
+  readonly grantedTempHpAmount?: number | undefined;
 }
 
 /** Built-in Console condition flag semantics extended declaratively via `campaign.conditionFlags`. */

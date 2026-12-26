@@ -4,7 +4,7 @@ import {
   computeActorInitiatorLevel,
   countKnownManeuversByDiscipline
 } from '../combat/initiator.ts';
-import { isActorPsionicCreature, type PrerequisiteEvalContext } from '../prerequisites.ts';
+import { buildFeatCountsAsMap, isActorPsionicCreature, type PrerequisiteEvalContext } from '../prerequisites.ts';
 import { computeActorManifesterLevel } from '../magic/psionics_scaling.ts';
 import { evaluateRacialModifiers } from '../races.ts';
 import { aggregateProgressionChassis, collectClassFeaturesUpToLevel } from '../progression.ts';
@@ -177,6 +177,7 @@ export function buildPrerequisiteContextForActor(
       sysContent
     }),
     ...(ageProj.ageCategoryId !== undefined ? { ageCategoryId: ageProj.ageCategoryId } : {}),
-    ...(ageProj.ageCategoryRank !== undefined ? { ageCategoryRank: ageProj.ageCategoryRank } : {})
+    ...(ageProj.ageCategoryRank !== undefined ? { ageCategoryRank: ageProj.ageCategoryRank } : {}),
+    ...(sysContent?.feats ? { featCountsAsMap: buildFeatCountsAsMap(sysContent.feats) } : {})
   };
 }

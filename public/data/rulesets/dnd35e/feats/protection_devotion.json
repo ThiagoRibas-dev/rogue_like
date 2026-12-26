@@ -35,7 +35,7 @@
           "durationRounds": 10,
           "includeSelf": true,
           "effectTags": [
-            "devotion:protection"
+            "aura:protection_devotion"
           ],
           "modifiers": [
             {

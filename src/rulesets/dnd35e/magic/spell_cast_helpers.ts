@@ -85,6 +85,7 @@ export interface MetamagicSummary {
   readonly slotBump: number;
   readonly isQuickened: boolean;
   readonly hasNonQuickenMetamagic: boolean;
+  readonly hasTimeIncreasingNonQuickenMetamagic?: boolean | undefined;
   readonly rangeMultiplier: number;
   readonly areaMultiplier: number;
   readonly castingTimeReduction?: DnD35MetamagicDescriptor['castingTimeReduction'] | undefined;
@@ -122,7 +123,8 @@ export function computeSpellRangeTiles(
 export function summarizeMetamagic(
   featIds: ReadonlyArray<string> | undefined,
   sysContent: DnD35SystemContent | undefined,
-  slotFreeFeatIds?: ReadonlySet<string>
+  slotFreeFeatIds?: ReadonlySet<string>,
+  noCastingTimeIncreaseFeatIds?: ReadonlySet<string>
 ): MetamagicSummary {
   const flags = {
     empower: false,
@@ -137,6 +139,7 @@ export function summarizeMetamagic(
   };
   let isQuickened = false;
   let hasNonQuicken = false;
+  let hasTimeIncreasingNonQuicken = false;
   let slotBump = 0;
   let rangeMultiplier = 1;
   let areaMultiplier = 1;
@@ -154,47 +157,53 @@ export function summarizeMetamagic(
     const desc = sysContent?.feats?.[normalizedId]?.metamagicDescriptor;
     if (!desc) continue;
     const isSlotFree = isRod || (slotFreeFeatIds?.has(normalizedId) ?? false) || (slotFreeFeatIds?.has(fid) ?? false);
+    const exemptFromTimeIncrease =
+      (noCastingTimeIncreaseFeatIds?.has(normalizedId) ?? false) || (noCastingTimeIncreaseFeatIds?.has(fid) ?? false);
+    const markNonQuicken = (): void => {
+      hasNonQuicken = true;
+      if (!exemptFromTimeIncrease) hasTimeIncreasingNonQuicken = true;
+    };
     if (!isSlotFree) slotBump += desc.slotLevelAdjustment;
     if ((desc.empowerDamageMultiplier ?? 0) > 1) {
       flags.empower = true;
-      hasNonQuicken = true;
+      markNonQuicken();
     }
     if (desc.maximizeVariableDice) {
       flags.maximize = true;
-      hasNonQuicken = true;
+      markNonQuicken();
     }
     if ((desc.durationMultiplier ?? 0) > 1) {
       flags.extend = true;
-      hasNonQuicken = true;
+      markNonQuicken();
     }
     if (desc.fixedDurationOverride === '24_hours') {
       flags.persistent = true;
-      hasNonQuicken = true;
+      markNonQuicken();
     }
     if ((desc.areaMultiplier ?? 0) > 1) {
       flags.widen = true;
       areaMultiplier = Math.max(areaMultiplier, desc.areaMultiplier ?? 1);
-      hasNonQuicken = true;
+      markNonQuicken();
     }
     if ((desc.rangeMultiplier ?? 0) > 1) {
       rangeMultiplier = Math.max(rangeMultiplier, desc.rangeMultiplier ?? 1);
-      hasNonQuicken = true;
+      markNonQuicken();
     }
     if (desc.suppressVerbalComponent) {
       flags.silent = true;
-      hasNonQuicken = true;
+      markNonQuicken();
     }
     if (desc.suppressSomaticComponent) {
       flags.still = true;
-      hasNonQuicken = true;
+      markNonQuicken();
     }
     if (desc.skipAlliesInAoE) {
       flags.judicious = true;
-      hasNonQuicken = true;
+      markNonQuicken();
     }
     if (desc.projectTouchToCloseRange) {
       flags.projectTouch = true;
-      hasNonQuicken = true;
+      markNonQuicken();
     }
     if (desc.castingTimeReduction) {
       castingTimeReduction = {
@@ -208,7 +217,7 @@ export function summarizeMetamagic(
           ...desc.castingTimeReduction.stepDownMap
         }
       };
-      hasNonQuicken = true;
+      markNonQuicken();
     }
     if (desc.delayedEcho) {
       delayedEcho = {
@@ -216,7 +225,7 @@ export function summarizeMetamagic(
         allowRetarget: (delayedEcho?.allowRetarget ?? false) || desc.delayedEcho.allowRetarget,
         echoCasterLevelDelta: (delayedEcho?.echoCasterLevelDelta ?? 0) + desc.delayedEcho.echoCasterLevelDelta
       };
-      hasNonQuicken = true;
+      markNonQuicken();
     }
     if (desc.damageConversion) {
       const nextRatio = desc.damageConversion.splitUntypedRatio ?? damageConversion?.splitUntypedRatio;
@@ -246,21 +255,21 @@ export function summarizeMetamagic(
         ...(nextHalfImmunity !== undefined ? { halfDamageAgainstImmunity: nextHalfImmunity } : {}),
         ...(mergedSrcTypes.length > 0 ? { requiredSourceDamageTypes: mergedSrcTypes } : {})
       };
-      hasNonQuicken = true;
+      markNonQuicken();
     }
     if (desc.locationCondition) {
       locationCondition = desc.locationCondition;
-      hasNonQuicken = true;
+      markNonQuicken();
     }
     if (desc.aoeShapeRemapOptions && desc.aoeShapeRemapOptions.length > 0) {
       aoeShapeRemapOptions = [...(aoeShapeRemapOptions ?? []), ...desc.aoeShapeRemapOptions];
-      hasNonQuicken = true;
+      markNonQuicken();
     }
     if (desc.imbueTouchIntoWeapon) {
       imbueTouchIntoWeapon = {
         maxHoldRounds: Math.max(imbueTouchIntoWeapon?.maxHoldRounds ?? 0, desc.imbueTouchIntoWeapon.maxHoldRounds)
       };
-      hasNonQuicken = true;
+      markNonQuicken();
     }
     if (desc.alignmentDamageProfile) {
       const nextGood = desc.alignmentDamageProfile.good ?? alignmentDamageProfile?.good;
@@ -271,10 +280,10 @@ export function summarizeMetamagic(
         ...(nextNeutral !== undefined ? { neutral: nextNeutral } : {}),
         ...(nextEvil !== undefined ? { evil: nextEvil } : {})
       };
-      hasNonQuicken = true;
+      markNonQuicken();
     }
     if (desc.actionTimeOverride === 'swift') isQuickened = true;
-    else if (desc.actionTimeOverride === 'full_round') hasNonQuicken = true;
+    else if (desc.actionTimeOverride === 'full_round') markNonQuicken();
   }
 
   return {
@@ -282,6 +291,7 @@ export function summarizeMetamagic(
     slotBump,
     isQuickened,
     hasNonQuickenMetamagic: hasNonQuicken,
+    hasTimeIncreasingNonQuickenMetamagic: hasTimeIncreasingNonQuicken,
     rangeMultiplier,
     areaMultiplier,
     ...(castingTimeReduction !== undefined ? { castingTimeReduction } : {}),
@@ -421,13 +431,14 @@ export interface MetamagicSubstitutionPlan {
   readonly reason?: string;
   readonly effectiveMetamagicFeatIds: ReadonlyArray<string>;
   readonly slotFreeFeatIds: ReadonlySet<string>;
+  readonly noCastingTimeIncreaseFeatIds?: ReadonlySet<string> | undefined;
   readonly poolSpends: ReadonlyArray<{ readonly poolId: string; readonly amount: number; readonly label: string }>;
   readonly rodConsumeEntityId?: EntityId | undefined;
   readonly rodNextCharges?: number | undefined;
   readonly rodName?: string | undefined;
 }
 
-/** Validates Divine Metamagic pool substitutions and Metamagic Rod eligibility without mutating state. */
+/** Validates resource-substituted metamagic (Divine Metamagic, Metamagic Song, Sudden Metamagic) and Metamagic Rod eligibility without mutating state. */
 export function planMetamagicSubstitutions(
   state: GameState,
   casterId: EntityId,
@@ -436,8 +447,28 @@ export function planMetamagicSubstitutions(
   book: DnD35ClassSpellbookState,
   sysContent: DnD35SystemContent | undefined
 ): MetamagicSubstitutionPlan {
-  const featIds = [...(castContext.metamagicFeatIds ?? [])];
+  const rawFeatIds = [...(castContext.metamagicFeatIds ?? [])];
+  const featIds: string[] = [];
   const slotFree = new Set<string>();
+  const noCastingTimeIncreaseFeatIds = new Set<string>();
+  const explicitSubs = [...(castContext.divineMetamagicSubstitutions ?? [])];
+  for (const fid of rawFeatIds) {
+    const subRule = sysContent?.feats?.[fid]?.resourceSubstitutedMetamagic;
+    if (
+      subRule &&
+      subRule.allowedMetamagicFeatIds !== undefined &&
+      subRule.allowedMetamagicFeatIds.length === 1 &&
+      !explicitSubs.some((s) => s.featId === fid)
+    ) {
+      explicitSubs.push({
+        featId: fid,
+        targetMetamagicFeatId: subRule.allowedMetamagicFeatIds[0]!,
+        ...(subRule.requiredPoolId !== undefined ? { poolId: subRule.requiredPoolId } : {})
+      });
+    } else {
+      featIds.push(fid);
+    }
+  }
   const poolSpends: Array<{ readonly poolId: string; readonly amount: number; readonly label: string }> = [];
   const dndData = getDnD35EntityData(state, casterId);
   const poolComp = getComponent(state, casterId, ComponentType.ResourcePool) as ResourcePoolComponent | undefined;
@@ -504,7 +535,7 @@ export function planMetamagicSubstitutions(
   const remainingByPool: Record<string, number> = {};
   for (const [k, v] of Object.entries(poolComp?.pools ?? {})) remainingByPool[k] = v.current;
 
-  for (const sub of castContext.divineMetamagicSubstitutions ?? []) {
+  for (const sub of explicitSubs) {
     const subFeatDef = sysContent?.feats?.[sub.featId];
     const subRule = subFeatDef?.resourceSubstitutedMetamagic;
     if (!subFeatDef || !subRule) {
@@ -514,6 +545,7 @@ export function planMetamagicSubstitutions(
         reason: `${sub.featId} does not support resource-substituted metamagic.`,
         effectiveMetamagicFeatIds: featIds,
         slotFreeFeatIds: slotFree,
+        noCastingTimeIncreaseFeatIds,
         poolSpends
       };
     }
@@ -534,6 +566,7 @@ export function planMetamagicSubstitutions(
         reason: `Caster lacks ${subFeatDef.name} (${sub.targetMetamagicFeatId}).`,
         effectiveMetamagicFeatIds: featIds,
         slotFreeFeatIds: slotFree,
+        noCastingTimeIncreaseFeatIds,
         poolSpends
       };
     }
@@ -544,6 +577,7 @@ export function planMetamagicSubstitutions(
         reason: `${subFeatDef.name} only fuels ${subRule.allowedCastingTraditions.join('/')} spells.`,
         effectiveMetamagicFeatIds: featIds,
         slotFreeFeatIds: slotFree,
+        noCastingTimeIncreaseFeatIds,
         poolSpends
       };
     }
@@ -554,6 +588,18 @@ export function planMetamagicSubstitutions(
         reason: `${subFeatDef.name} cannot be used with ${sub.targetMetamagicFeatId}.`,
         effectiveMetamagicFeatIds: featIds,
         slotFreeFeatIds: slotFree,
+        noCastingTimeIncreaseFeatIds,
+        poolSpends
+      };
+    }
+    if (subRule.allowedMetamagicFeatIds && !subRule.allowedMetamagicFeatIds.includes(sub.targetMetamagicFeatId)) {
+      return {
+        ok: false,
+        shortLabel: 'Invalid Metamagic',
+        reason: `${subFeatDef.name} can only apply ${subRule.allowedMetamagicFeatIds.join(', ')}.`,
+        effectiveMetamagicFeatIds: featIds,
+        slotFreeFeatIds: slotFree,
+        noCastingTimeIncreaseFeatIds,
         poolSpends
       };
     }
@@ -564,6 +610,7 @@ export function planMetamagicSubstitutions(
         reason: `${subFeatDef.name} requires knowing ${sub.targetMetamagicFeatId}.`,
         effectiveMetamagicFeatIds: featIds,
         slotFreeFeatIds: slotFree,
+        noCastingTimeIncreaseFeatIds,
         poolSpends
       };
     }
@@ -575,11 +622,19 @@ export function planMetamagicSubstitutions(
         reason: `${sub.targetMetamagicFeatId} is not a metamagic feat.`,
         effectiveMetamagicFeatIds: featIds,
         slotFreeFeatIds: slotFree,
+        noCastingTimeIncreaseFeatIds,
         poolSpends
       };
     }
     const cost = subRule.baseCost + targetDesc.slotLevelAdjustment * subRule.costPerSlotBump;
-    const qualifyingPools = collectPoolIdsMatchingTag(dndData, subRule.requiredPoolTag, sysContent);
+    const qualifyingPools = new Set<string>(
+      subRule.requiredPoolTag !== undefined
+        ? collectPoolIdsMatchingTag(dndData, subRule.requiredPoolTag, sysContent)
+        : []
+    );
+    if (subRule.requiredPoolId !== undefined && remainingByPool[subRule.requiredPoolId] !== undefined) {
+      qualifyingPools.add(subRule.requiredPoolId);
+    }
     const splitSpends: Array<{ readonly poolId: string; readonly amount: number }> = [];
     if (sub.poolId !== undefined) {
       if (qualifyingPools.has(sub.poolId) && (remainingByPool[sub.poolId] ?? 0) >= cost) {
@@ -599,12 +654,14 @@ export function planMetamagicSubstitutions(
     }
 
     if (splitSpends.length === 0) {
+      const poolLabel = subRule.requiredPoolId ?? subRule.requiredPoolTag ?? subFeatDef.name;
       return {
         ok: false,
         shortLabel: 'No Uses',
-        reason: `Insufficient ${subRule.requiredPoolTag} pool uses (need ${cost}).`,
+        reason: `Insufficient ${poolLabel} uses remaining (need ${cost}).`,
         effectiveMetamagicFeatIds: featIds,
         slotFreeFeatIds: slotFree,
+        noCastingTimeIncreaseFeatIds,
         poolSpends
       };
     }
@@ -616,12 +673,16 @@ export function planMetamagicSubstitutions(
       featIds.push(sub.targetMetamagicFeatId);
     }
     slotFree.add(sub.targetMetamagicFeatId);
+    if (subRule.noCastingTimeIncrease === true) {
+      noCastingTimeIncreaseFeatIds.add(sub.targetMetamagicFeatId);
+    }
   }
 
   return {
     ok: true,
     effectiveMetamagicFeatIds: featIds,
     slotFreeFeatIds: slotFree,
+    noCastingTimeIncreaseFeatIds,
     poolSpends,
     ...(castContext.metamagicRodEntityId !== undefined ? { rodConsumeEntityId: castContext.metamagicRodEntityId } : {}),
     ...(rodNextCharges !== undefined ? { rodNextCharges } : {}),
@@ -678,9 +739,10 @@ export function consumeSpellActionBudget(
     };
   }
 
+  const hasTimeIncrease = meta.hasTimeIncreasingNonQuickenMetamagic ?? meta.hasNonQuickenMetamagic;
   const spMetaAction = bypassSpontaneousMetamagicTimeIncrease
     ? 'standard'
-    : getSpontaneousMetamagicActionType(isSpontaneous, meta.hasNonQuickenMetamagic);
+    : getSpontaneousMetamagicActionType(isSpontaneous, hasTimeIncrease);
   if (effectiveCastingTime === 'full_round' || effectiveCastingTime === '1_round' || spMetaAction === 'full_round') {
     if (budget.standardRemaining < 1 || budget.moveRemaining < 1 || budget.distanceMovedThisRoundFt > 5) {
       return {

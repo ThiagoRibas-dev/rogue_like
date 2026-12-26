@@ -6,7 +6,7 @@ import {
 import { isActivationConditionMet, parseParameterizedFeatId } from '../effect_bundle.ts';
 import { resolveDragonTierSnapshot } from '../families/dragon_tier_effects.ts';
 import { computeActorManifesterLevel } from '../magic/psionics_scaling.ts';
-import { isActorPsionicCreature, type PrerequisiteEvalContext } from '../prerequisites.ts';
+import { buildFeatCountsAsMap, isActorPsionicCreature, type PrerequisiteEvalContext } from '../prerequisites.ts';
 import { buildHitDieTrackFromClass, collectClassFeaturesUpToLevel } from '../progression.ts';
 import { collectClassChoiceFeats } from '../progression/ledger_choices.ts';
 import { evaluateRacialModifiers } from '../races.ts';
@@ -41,6 +41,7 @@ export function buildCreationDraftPrerequisiteContext(
   overrideManeuvers?: ReadonlyArray<string>,
   overrideStances?: ReadonlyArray<string>
 ): PrerequisiteEvalContext {
+  const featCountsAsMap = buildFeatCountsAsMap(sysContent.feats);
   const raceDef = sysContent.races[draft.raceId];
   const { classDef } = resolveClassOrRacialHdDefinition(draft.classId, raceDef, sysContent);
   const tierSnap =
@@ -353,6 +354,7 @@ export function buildCreationDraftPrerequisiteContext(
       sysContent
     }),
     ...(ageProj.ageCategoryId !== undefined ? { ageCategoryId: ageProj.ageCategoryId } : {}),
-    ...(ageProj.ageCategoryRank !== undefined ? { ageCategoryRank: ageProj.ageCategoryRank } : {})
+    ...(ageProj.ageCategoryRank !== undefined ? { ageCategoryRank: ageProj.ageCategoryRank } : {}),
+    ...(featCountsAsMap !== undefined ? { featCountsAsMap } : {})
   };
 }

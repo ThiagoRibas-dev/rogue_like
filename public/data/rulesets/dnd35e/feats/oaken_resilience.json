@@ -34,11 +34,13 @@
           "alternatePoolCost": 1,
           "grantedTags": [
             "status:oaken_resilience",
-            "immunity:critical_hits",
-            "immunity:poison",
-            "immunity:sleep",
-            "immunity:paralysis",
-            "immunity:stun"
+            "immune:critical_hits",
+            "immune:poison",
+            "immune:sleep",
+            "immune:paralysis",
+            "immune:stunning",
+            "immune:stun",
+            "immune:polymorph"
           ],
           "modifiers": [
             {

@@ -7,6 +7,7 @@ import {
   toItemInstanceId,
   type DamageComponent,
   type EquipmentComponent,
+  type InventoryComponent,
   type ItemComponent,
   type PositionComponent,
   type RenderableComponent,
@@ -17,10 +18,16 @@ import { resolveAttackRoll, type AttackResolutionResult } from '../combat/attack
 import { consumeOneChargeOrDestroyActorItem } from '../combat/floor_hazard_resolver.ts';
 import { evaluateAllyAttackInterceptReactions } from '../combat/immediate_reactions.ts';
 import { consumeArmedDeclaredRollBonus, tryExecuteDeclarativeRollReroll } from '../combat/roll_intervention.ts';
-import { DND35E_COMBAT_EFFECT_TAG, DND35E_RULE_KEY } from '../constants/protocol_keys.constants.ts';
+import { resolveSplitMoveAttackEligibility } from '../combat/split_move_attack.ts';
+import {
+  DND35E_COMBAT_EFFECT_TAG,
+  DND35E_IMMUNITY_KEY,
+  DND35E_RULE_KEY
+} from '../constants/protocol_keys.constants.ts';
 import { evaluateDiceExpression } from '../math/dice.ts';
 import { resolveTypedModifiers } from '../modifiers/stacking_engine.ts';
 import { aggregateProgressionChassis, getIterativeBabSequence } from '../progression.ts';
+import { hasActorImmunity } from '../semantic_tags.ts';
 import { getDnD35EntityData, getDnD35ItemDefinition } from '../srd_registry.ts';
 import type { DnD35DamageType } from '../types/dnd35e.types.ts';
 import { evaluateDnD35eEntityDAG } from './dnd35e_dag_adapter.ts';
@@ -40,6 +47,17 @@ const FIRING_INTO_MELEE_PENALTY = -4;
 /** Point-blank range threshold in feet (`30 ft`, PHB p. 98). */
 const POINT_BLANK_RANGE_MAX_FT = 30;
 
+/** Mounted ranged double-move attack roll penalty (PHB p. 157). */
+const MOUNTED_RANGED_DOUBLE_MOVE_PENALTY = -4;
+/** Mounted ranged run attack roll penalty (PHB p. 157). */
+const MOUNTED_RANGED_RUN_PENALTY = -8;
+/** Minimum BAB required to initiate a Manyshot standard-action volley (PHB p. 97). */
+const MANYSHOT_MIN_BAB = 6;
+/** Per-arrow Manyshot volley attack penalty (`-2` per arrow fired simultaneously, minimum `-4` for 2 arrows). */
+const MANYSHOT_PENALTY_PER_ARROW = -2;
+/** Maximum arrows fired in a single Manyshot volley (`4` at BAB +16). */
+const MANYSHOT_MAX_ARROWS = 4;
+
 /** Resolution outcome returned by `resolveDnD35eRangedAttack`. */
 export interface DnD35eRangedAttackResult {
   readonly state: GameState;
@@ -48,6 +66,7 @@ export interface DnD35eRangedAttackResult {
   readonly isCriticalConfirmed: boolean;
   readonly rangePenalty: number;
   readonly firingIntoMeleePenalty: number;
+  readonly mountedAttackPenalty?: number | undefined;
   readonly effectiveCoverAcBonus: number;
   readonly effectiveConcealmentPercent: number;
   readonly pointBlankBonusApplied: boolean;
@@ -55,14 +74,19 @@ export interface DnD35eRangedAttackResult {
   readonly totalAttackBonus: number;
   readonly totalDamage: number;
   readonly ammoRemainingAfter: number;
-  readonly ammoOutcome?: 'destroyed_on_hit' | 'broken_on_miss' | 'recovered_on_floor' | 'none' | undefined;
+  readonly ammoOutcome?:
+    'destroyed_on_hit' | 'broken_on_miss' | 'recovered_on_floor' | 'snatched_by_defender' | 'none' | undefined;
   readonly recoveredAmmoEntityId?: EntityId | undefined;
   readonly weaponReturned: boolean;
   readonly rerolledMiss: boolean;
   readonly shotsFired: number;
   readonly hitsCount: number;
+  readonly manyshotArrowCount?: number | undefined;
   readonly rangedPrecisionDiceUsed?: number | undefined;
   readonly deflected?: boolean | undefined;
+  readonly snatched?: boolean | undefined;
+  readonly snatchedItemEntityId?: EntityId | undefined;
+  readonly provokesAoOFromTarget?: boolean | undefined;
   readonly reason?: string | undefined;
 }
 
@@ -126,6 +150,10 @@ export function resolveDnD35eRangedAttack(
     readonly isRangedPrecisionShot?: boolean | undefined;
     readonly skipOffTurnReactions?: boolean | undefined;
     readonly incomingDamageMultiplier?: number | undefined;
+    readonly mountMoveState?: 'stationary' | 'single' | 'double' | 'run' | undefined;
+    readonly useManyshot?: boolean | undefined;
+    readonly shotOnTheRunMove?:
+      { readonly movedBeforeFt: number; readonly moveAfterFt: number; readonly maxSpeedFt: number } | undefined;
   }
 ): DnD35eRangedAttackResult {
   const makeAbortResult = (
@@ -152,6 +180,20 @@ export function resolveDnD35eRangedAttack(
     hitsCount: 0,
     reason
   });
+
+  let shotOnTheRunProvokesAoO: boolean | undefined;
+  if (options.shotOnTheRunMove !== undefined) {
+    const splitRes = resolveSplitMoveAttackEligibility(state, attackerId, {
+      modality: 'ranged',
+      movedBeforeFt: options.shotOnTheRunMove.movedBeforeFt,
+      moveAfterFt: options.shotOnTheRunMove.moveAfterFt,
+      maxSpeedFt: options.shotOnTheRunMove.maxSpeedFt
+    });
+    if (!splitRes.allowed) {
+      return makeAbortResult(splitRes.reason ?? 'Shot on the Run movement is not allowed.');
+    }
+    shotOnTheRunProvokesAoO = splitRes.provokesAoOFromTarget;
+  }
 
   const preAttackerEval = evaluateDnD35eEntityDAG(state, attackerId, {
     effectTags: [
@@ -272,7 +314,18 @@ export function resolveDnD35eRangedAttack(
   const dexMod = attackerEval.dagResult.effectiveAbilityModifiers.dex;
   const baseRangedAttackBonus = attackerEval.dagResult.attackBonus - strMod + dexMod;
   const pbsBonus = isPointBlank ? pointBlankRuleBonus : 0;
-  const totalAttackBonus = baseRangedAttackBonus + pbsBonus + rangePenalty + firingIntoMeleePenalty;
+  const rawMountedPenalty =
+    options.mountMoveState === 'run'
+      ? MOUNTED_RANGED_RUN_PENALTY
+      : options.mountMoveState === 'double'
+        ? MOUNTED_RANGED_DOUBLE_MOVE_PENALTY
+        : 0;
+  const hasMountedArchery = rules.some(
+    (r) => r.ruleKey === DND35E_RULE_KEY.MountedArcheryHalvePenalty && r.value === true
+  );
+  const mountedAttackPenalty = hasMountedArchery ? Math.trunc(rawMountedPenalty / 2) : rawMountedPenalty;
+  const totalAttackBonus =
+    baseRangedAttackBonus + pbsBonus + rangePenalty + firingIntoMeleePenalty + mountedAttackPenalty;
   const flatRangedDamageBonus = pbsBonus + (attackerEval.dagResult.damageBonus - strMod);
 
   let effectiveStrDamageBonus = 0;
@@ -297,15 +350,44 @@ export function resolveDnD35eRangedAttack(
     options.isFullAttack !== true &&
     options.distanceFt <= maxPrecisionRangeFt;
   const rangedPrecisionPoolDice = attackerEval.dndData.scalingPools?.['ranged_precision_dice'] ?? 0;
-  const defenderCritImmune =
-    defenderEval.selfTags.includes('immune:critical_hits') ||
-    (defenderEval.dndData.immunities ?? []).includes('critical_hits');
+  const defenderCritImmune = hasActorImmunity(
+    defenderEval.dndData.immunities ?? [],
+    defenderEval.selfTags,
+    DND35E_IMMUNITY_KEY.CriticalHits
+  );
   const canApplyRangedPrecision =
     rangedPrecisionActive && rangedPrecisionPoolDice > 0 && !defenderCritImmune && effectiveConcealmentPercent === 0;
 
+  const totalBab =
+    attackerEval.dagResult.effectiveBab ?? aggregateProgressionChassis(attackerEval.dndData.tracks, 0).totalBab;
+
+  let manyshotArrowCount = 1;
+  if (options.useManyshot === true) {
+    const hasManyshot = rules.some((r) => r.ruleKey === DND35E_RULE_KEY.ManyshotStandardVolley && r.value === true);
+    if (!hasManyshot) {
+      return makeAbortResult('Requires the Manyshot feat (manyshot_standard_volley).', effectiveAmmoRemaining ?? 0);
+    }
+    if (options.weaponCategory === 'thrown') {
+      return makeAbortResult('Manyshot cannot be used with thrown weapons.', effectiveAmmoRemaining ?? 0);
+    }
+    if (options.distanceFt > POINT_BLANK_RANGE_MAX_FT) {
+      return makeAbortResult(
+        `Manyshot requires target within ${POINT_BLANK_RANGE_MAX_FT} ft.`,
+        effectiveAmmoRemaining ?? 0
+      );
+    }
+    if (totalBab < MANYSHOT_MIN_BAB) {
+      return makeAbortResult(`Manyshot requires BAB +${MANYSHOT_MIN_BAB} or higher.`, effectiveAmmoRemaining ?? 0);
+    }
+    manyshotArrowCount = Math.min(MANYSHOT_MAX_ARROWS, 2 + Math.floor((totalBab - MANYSHOT_MIN_BAB) / 5));
+    if (effectiveAmmoRemaining !== undefined && effectiveAmmoRemaining < manyshotArrowCount) {
+      return makeAbortResult(`Manyshot requires at least ${manyshotArrowCount} arrows.`, effectiveAmmoRemaining);
+    }
+  }
+
   const extraFullBabMods = (attackerEval.statModifiers ?? []).filter((m) => m.targetStat === 'extra_full_bab_attacks');
   const extraFullBabAttacks =
-    options.forceSingleShot === true || rangedPrecisionActive
+    options.forceSingleShot === true || rangedPrecisionActive || options.useManyshot === true
       ? 0
       : Math.max(
           0,
@@ -315,18 +397,23 @@ export function resolveDnD35eRangedAttack(
             effectTags: rangedEffectTags
           })
         );
-  const totalBab =
-    attackerEval.dagResult.effectiveBab ?? aggregateProgressionChassis(attackerEval.dndData.tracks, 0).totalBab;
   const iterativeCount =
-    options.isFullAttack === true && options.forceSingleShot !== true && !rangedPrecisionActive
+    options.isFullAttack === true &&
+    options.forceSingleShot !== true &&
+    !rangedPrecisionActive &&
+    options.useManyshot !== true
       ? getIterativeBabSequence(totalBab).length
       : 1;
   const shotPenalties: number[] = [];
-  for (let i = 0; i < extraFullBabAttacks; i++) {
-    shotPenalties.push(0);
-  }
-  for (let i = 0; i < iterativeCount; i++) {
-    shotPenalties.push(-i * ITERATIVE_BAB_STEP);
+  if (options.useManyshot === true) {
+    shotPenalties.push(manyshotArrowCount * MANYSHOT_PENALTY_PER_ARROW);
+  } else {
+    for (let i = 0; i < extraFullBabAttacks; i++) {
+      shotPenalties.push(0);
+    }
+    for (let i = 0; i < iterativeCount; i++) {
+      shotPenalties.push(-i * ITERATIVE_BAB_STEP);
+    }
   }
 
   let nextState = activeState;
@@ -342,13 +429,19 @@ export function resolveDnD35eRangedAttack(
   let anyCritConfirmed = false;
   let anyRerolledMiss = false;
   let anyDeflected = false;
+  let anySnatched = false;
+  let snatchedItemEntityId: EntityId | undefined;
   let cumulativeDamage = 0;
   let rangedPrecisionDiceUsed = 0;
-  let ammoOutcome: 'destroyed_on_hit' | 'broken_on_miss' | 'recovered_on_floor' | 'none' = 'none';
+  let ammoOutcome: 'destroyed_on_hit' | 'broken_on_miss' | 'recovered_on_floor' | 'snatched_by_defender' | 'none' =
+    'none';
   let recoveredAmmoEntityId: EntityId | undefined;
 
   const defenderHasDeflectArrows = (defenderEval.ruleOverrides ?? []).some(
     (r) => r.ruleKey === DND35E_RULE_KEY.DeflectRangedOncePerRound && r.value === true
+  );
+  const defenderHasSnatchArrows = (defenderEval.ruleOverrides ?? []).some(
+    (r) => r.ruleKey === DND35E_RULE_KEY.SnatchDeflectedArrow && r.value === true
   );
   const defenderIsFlatFooted =
     defenderEval.selfTags.includes('condition:flat_footed') ||
@@ -428,8 +521,10 @@ export function resolveDnD35eRangedAttack(
       }
     }
 
-    shotsFired++;
+    const arrowsThisShot = options.useManyshot === true ? manyshotArrowCount : 1;
+    shotsFired += arrowsThisShot;
     let shotHit = rollResult.hit;
+    let shotSnatched = false;
     if (shotHit && defenderHasDeflectArrows && !defenderIsFlatFooted && defenderHasFreeHand) {
       const defDoctrine = getComponent(nextState, effectiveDefenderId, ComponentType.TacticalDoctrine) as
         TacticalDoctrineComponent | undefined;
@@ -441,11 +536,21 @@ export function resolveDnD35eRangedAttack(
         );
         shotHit = false;
         anyDeflected = true;
-        nextState = addMessage(
-          nextState,
-          'Incoming ranged weapon attack is deflected away!',
-          MessageLogCategory.CombatMiss
-        );
+        if (defenderHasSnatchArrows) {
+          shotSnatched = true;
+          anySnatched = true;
+          nextState = addMessage(
+            nextState,
+            'Defender snatches the incoming ranged projectile out of the air!',
+            MessageLogCategory.CombatMiss
+          );
+        } else {
+          nextState = addMessage(
+            nextState,
+            'Incoming ranged weapon attack is deflected away!',
+            MessageLogCategory.CombatMiss
+          );
+        }
       }
     }
     let precisionBonus = 0;
@@ -453,13 +558,20 @@ export function resolveDnD35eRangedAttack(
       precisionBonus = Math.max(0, evaluateDiceExpression(`${rangedPrecisionPoolDice}d8`).total);
       rangedPrecisionDiceUsed = rangedPrecisionPoolDice;
     }
-    const rawShotDamage = shotHit ? rollResult.totalDamage + precisionBonus : 0;
+    let extraManyshotDamage = 0;
+    if (shotHit && arrowsThisShot > 1) {
+      for (let extraIdx = 1; extraIdx < arrowsThisShot; extraIdx++) {
+        const extraRoll = evaluateDiceExpression(options.weaponDice).total;
+        extraManyshotDamage += Math.max(1, extraRoll + effectiveStrDamageBonus + flatRangedDamageBonus);
+      }
+    }
+    const rawShotDamage = shotHit ? rollResult.totalDamage + extraManyshotDamage + precisionBonus : 0;
     const shotDamage =
       effectiveIncomingDamageMultiplier !== undefined && effectiveIncomingDamageMultiplier !== 1
         ? Math.max(0, Math.floor(rawShotDamage * effectiveIncomingDamageMultiplier))
         : rawShotDamage;
     if (shotHit) {
-      hitsCount++;
+      hitsCount += arrowsThisShot;
       cumulativeDamage += shotDamage;
     }
     if (rollResult.isCriticalConfirmed) anyCritConfirmed = true;
@@ -480,14 +592,58 @@ export function resolveDnD35eRangedAttack(
       nextState = processDnD35eDamage(nextState);
     }
 
-    if (options.ammoItemEntityId !== undefined && !weaponReturned) {
+    if (shotSnatched && options.ammoItemEntityId !== undefined) {
+      const snatchedSourceComp = getComponent(nextState, options.ammoItemEntityId, ComponentType.Item) as
+        ItemComponent | undefined;
+      const snatchedDef = snatchedSourceComp
+        ? getDnD35ItemDefinition(nextState.campaign, snatchedSourceComp.itemId)
+        : undefined;
+      const snatchedRenderable = getComponent(nextState, options.ammoItemEntityId, ComponentType.Renderable) as
+        RenderableComponent | undefined;
+      nextState = consumeOneChargeOrDestroyActorItem(nextState, attackerId, options.ammoItemEntityId);
+      if (snatchedSourceComp) {
+        const [afterSpawn, caughtId] = createEntity(nextState);
+        nextState = addComponent(afterSpawn, caughtId, {
+          type: ComponentType.Item,
+          itemId: snatchedSourceComp.itemId,
+          instanceId: toItemInstanceId(`${snatchedSourceComp.itemId}_snatched_${caughtId}`),
+          charges: 1,
+          ...(snatchedSourceComp.casterLevel !== undefined ? { casterLevel: snatchedSourceComp.casterLevel } : {}),
+          ...(snatchedSourceComp.enhancements !== undefined
+            ? { enhancements: [...snatchedSourceComp.enhancements] }
+            : {})
+        });
+        if (snatchedRenderable) {
+          nextState = addComponent(nextState, caughtId, snatchedRenderable);
+        } else if (snatchedDef) {
+          nextState = addComponent(nextState, caughtId, {
+            type: ComponentType.Renderable,
+            glyph: snatchedDef.glyph,
+            fg: snatchedDef.fg,
+            bg: snatchedDef.bg
+          });
+        }
+        const defInv = getComponent(nextState, effectiveDefenderId, ComponentType.Inventory) as
+          InventoryComponent | undefined;
+        nextState = addComponent(nextState, effectiveDefenderId, {
+          type: ComponentType.Inventory,
+          items: [...(defInv?.items ?? []), caughtId],
+          baseCapacity: defInv?.baseCapacity ?? 30,
+          ...(defInv?.currencyBalance !== undefined ? { currencyBalance: defInv.currencyBalance } : {})
+        });
+        ammoOutcome = 'snatched_by_defender';
+        snatchedItemEntityId = caughtId;
+      }
+    } else if (options.ammoItemEntityId !== undefined && !weaponReturned) {
       const ammoComp = getComponent(nextState, options.ammoItemEntityId, ComponentType.Item) as
         ItemComponent | undefined;
       const ammoDef = ammoComp ? getDnD35ItemDefinition(nextState.campaign, ammoComp.itemId) : undefined;
       const ammoRenderable = getComponent(nextState, options.ammoItemEntityId, ComponentType.Renderable) as
         RenderableComponent | undefined;
       const breakage = ammoDef?.ammunitionBreakage;
-      nextState = consumeOneChargeOrDestroyActorItem(nextState, attackerId, options.ammoItemEntityId);
+      for (let m = 0; m < arrowsThisShot; m++) {
+        nextState = consumeOneChargeOrDestroyActorItem(nextState, attackerId, options.ammoItemEntityId);
+      }
 
       if (ammoComp && breakage) {
         if (shotHit && breakage.destroyOnHit) {
@@ -534,8 +690,8 @@ export function resolveDnD35eRangedAttack(
       }
     }
 
-    if (remainingAmmoCounter !== undefined && !weaponReturned) {
-      remainingAmmoCounter = Math.max(0, remainingAmmoCounter - 1);
+    if (remainingAmmoCounter !== undefined && (!weaponReturned || shotSnatched)) {
+      remainingAmmoCounter = Math.max(0, remainingAmmoCounter - arrowsThisShot);
     }
   }
 
@@ -548,6 +704,7 @@ export function resolveDnD35eRangedAttack(
     isCriticalConfirmed: anyCritConfirmed,
     rangePenalty,
     firingIntoMeleePenalty,
+    ...(mountedAttackPenalty !== 0 ? { mountedAttackPenalty } : {}),
     effectiveCoverAcBonus,
     effectiveConcealmentPercent,
     pointBlankBonusApplied: isPointBlank && pbsBonus > 0,
@@ -561,7 +718,11 @@ export function resolveDnD35eRangedAttack(
     rerolledMiss: anyRerolledMiss,
     shotsFired,
     hitsCount,
+    ...(options.useManyshot === true ? { manyshotArrowCount } : {}),
     ...(rangedPrecisionDiceUsed > 0 ? { rangedPrecisionDiceUsed } : {}),
-    ...(anyDeflected ? { deflected: true } : {})
+    ...(anyDeflected ? { deflected: true } : {}),
+    ...(anySnatched ? { snatched: true } : {}),
+    ...(snatchedItemEntityId !== undefined ? { snatchedItemEntityId } : {}),
+    ...(shotOnTheRunProvokesAoO !== undefined ? { provokesAoOFromTarget: shotOnTheRunProvokesAoO } : {})
   };
 }

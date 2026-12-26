@@ -11,6 +11,16 @@
       "featCategory": "metamagic",
       "minCount": 1
     },
+    "resourceSubstitutedMetamagic": {
+      "requiredPoolId": "sudden_maximize_uses",
+      "baseCost": 1,
+      "costPerSlotBump": 0,
+      "allowedMetamagicFeatIds": [
+        "maximize_spell"
+      ],
+      "requiresOwnedTargetFeat": false,
+      "noCastingTimeIncrease": true
+    },
     "effectBundle": {
       "bundleId": "feat_sudden_maximize",
       "name": "Sudden Maximize",

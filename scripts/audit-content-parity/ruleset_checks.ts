@@ -149,6 +149,11 @@ function hasEffectBundleMechanics(bundle: unknown, actionBackedPoolIds?: Readonl
     nonEmptyObject(b['essentiaReceptacle']) ||
     nonEmptyObject(b['itemCreationProfile']) ||
     nonEmptyArray(b['tacticalDeckModifiers']) ||
+    nonEmptyArray(b['tacticalOptions']) ||
+    nonEmptyArray(b['grantedSocialActions']) ||
+    nonEmptyArray(b['poolActionCostOverrides']) ||
+    nonEmptyArray(b['skillSubstitutions']) ||
+    nonEmptyArray(b['classLevelStackingOverrides']) ||
     (typeof b['essentiaPoolBonus'] === 'number' && b['essentiaPoolBonus'] !== 0) ||
     (typeof b['essentiaPoolBonusIfMeldshaper'] === 'number' && b['essentiaPoolBonusIfMeldshaper'] !== 0) ||
     hasActivatedAbilityPayload(b['activatedAbilities']) ||
@@ -262,7 +267,18 @@ function hasGeneralBackingMechanics(
     'itemCreationProfile',
     'chargeProfile',
     'weaponStrikeRiders',
-    'cohortEclReduction'
+    'cohortEclReduction',
+    'resourceSubstitutedMetamagic',
+    'poolActionCostOverrides',
+    'metapsionicDescriptor',
+    'variableDialAdjustments',
+    'performanceEligibilityOverrides',
+    'performanceDurationModifiers',
+    'grantsSoulmeldSelection',
+    'tacticalOptions',
+    'grantedSocialActions',
+    'skillSubstitutions',
+    'classLevelStackingOverrides'
   ];
   for (const k of directKeys) {
     const val = obj[k];

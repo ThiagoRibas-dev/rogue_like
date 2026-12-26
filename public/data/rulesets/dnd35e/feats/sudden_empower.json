@@ -11,6 +11,16 @@
       "featCategory": "metamagic",
       "minCount": 1
     },
+    "resourceSubstitutedMetamagic": {
+      "requiredPoolId": "sudden_empower_uses",
+      "baseCost": 1,
+      "costPerSlotBump": 0,
+      "allowedMetamagicFeatIds": [
+        "empower_spell"
+      ],
+      "requiresOwnedTargetFeat": false,
+      "noCastingTimeIncrease": true
+    },
     "effectBundle": {
       "bundleId": "feat_sudden_empower",
       "name": "Sudden Empower",

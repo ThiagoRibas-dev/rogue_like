@@ -7,11 +7,7 @@
     "repeatable": {
       "mode": "targeted",
       "targetCategory": "weapon",
-      "allowedTargets": [
-        "hand_crossbow",
-        "light_crossbow",
-        "heavy_crossbow"
-      ]
+      "allowedTargets": ["hand_crossbow", "light_crossbow", "heavy_crossbow"]
     },
     "prerequisites": {
       "type": "has_proficiency",
@@ -21,7 +17,10 @@
       {
         "id": "rapid_reload_crossbow",
         "ruleKey": "rapid_reload_crossbow",
-        "value": true
+        "value": true,
+        "condition": {
+          "effectTagsAny": ["weapon:{target}"]
+        }
       }
     ]
   }

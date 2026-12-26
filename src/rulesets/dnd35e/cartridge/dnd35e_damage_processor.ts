@@ -237,7 +237,8 @@ export function processDnD35eDamage(
     }
     const hpDamage = tempRes.overflowDamage;
     const latestFighter = getComponent(nextState, entityId, ComponentType.Fighter) as FighterComponent;
-    const newHp = latestFighter.hp - hpDamage;
+    const previousHp = latestFighter.hp;
+    const newHp = previousHp - hpDamage;
     nextState = addComponent(nextState, entityId, { ...latestFighter, hp: newHp });
     if (bufRes.absorbed > 0) nextState = addFloatingText(nextState, entityId, `${bufRes.absorbed} DELAYED`, '#fbbf24');
     nextState = {
@@ -299,11 +300,13 @@ export function processDnD35eDamage(
         (r) => r.ruleKey === DND35E_RULE_KEY.DefensiveRollInterception && r.value === true
       ) ??
         false);
+    let interceptionStabilized = false;
     if (isLethalOutcome || mayAttemptDefensiveRoll) {
       const interception = evaluateLethalDamageInterception({
         state: nextState,
         entityId,
         newHp,
+        previousHp,
         incomingDamage: totalDamage,
         realHpDamageApplied: hpDamage,
         tempHpAbsorbed: tempRes.absorbed,
@@ -315,6 +318,7 @@ export function processDnD35eDamage(
           : {})
       });
       nextState = interception.state;
+      interceptionStabilized = interception.autoStabilized === true;
       if (isLethalOutcome && !interception.deathPrevented) {
         nextState = addComponent(nextState, entityId, {
           type: ComponentType.Death,
@@ -326,7 +330,7 @@ export function processDnD35eDamage(
     }
 
     nextState = syncDnD35eVitalityAfterHpChange(nextState, entityId, {
-      tookLethalDamage: hpDamage > 0,
+      tookLethalDamage: hpDamage > 0 && !interceptionStabilized,
       ...(lastAttackerId !== undefined ? { killerId: lastAttackerId } : {})
     });
     if (hpDamage > 0 && getComponent(nextState, entityId, ComponentType.Death) === undefined) {

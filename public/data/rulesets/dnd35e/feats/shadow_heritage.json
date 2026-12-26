@@ -14,8 +14,8 @@
         "type": "untyped",
         "condition": {
           "selfTagsAny": [
-            "lighting:dim",
-            "lighting:darkness"
+            "light:shadowy",
+            "light:darkness"
           ]
         }
       },
@@ -26,8 +26,8 @@
         "type": "untyped",
         "condition": {
           "selfTagsAny": [
-            "lighting:dim",
-            "lighting:darkness"
+            "light:shadowy",
+            "light:darkness"
           ]
         }
       }

@@ -14,6 +14,7 @@ import {
   DnD35BonusTypeSchema,
   DnD35ChargeProfileSchema,
   DnD35ClassFeatureDetailSchema,
+  DnD35ClassLevelStackingOverrideSchema,
   DnD35CohortGrantProfileSchema,
   DnD35CompanionAcquisitionDescriptorSchema,
   DnD35ConditionDefinitionSchema,
@@ -36,6 +37,7 @@ import {
   DnD35RuleOverrideEntrySchema,
   DnD35ScalingPoolContributionSchema,
   DnD35SkillActionCostOverrideSchema,
+  DnD35SkillSubstitutionSchema,
   DnD35SneakAttackRiderSchema,
   DnD35SpecialAttackUnitSchema,
   DnD35SpellListExpansionSchema,
@@ -320,15 +322,22 @@ export const DnD35MetamagicDescriptorSchema = z.object({
 });
 export type DnD35MetamagicDescriptor = z.infer<typeof DnD35MetamagicDescriptorSchema>;
 
-/** Resource-pool substitution rule for metamagic feats (e.g., Divine Metamagic fueling metamagic with Turning). */
-export const DnD35ResourceSubstitutedMetamagicSchema = z.object({
-  requiredPoolTag: z.string(),
-  baseCost: z.number().int().nonnegative().default(1),
-  costPerSlotBump: z.number().int().positive().default(1),
-  allowedCastingTraditions: z.array(z.enum(['arcane', 'divine'])).optional(),
-  requiresOwnedTargetFeat: z.boolean().default(true),
-  excludedMetamagicFeatIds: z.array(z.string()).default([])
-});
+/** Resource-pool substitution rule for metamagic feats (e.g., Divine Metamagic, Metamagic Song, Sudden Metamagic). */
+export const DnD35ResourceSubstitutedMetamagicSchema = z
+  .object({
+    requiredPoolTag: z.string().optional(),
+    requiredPoolId: z.string().optional(),
+    baseCost: z.number().int().nonnegative().default(1),
+    costPerSlotBump: z.number().int().nonnegative().default(1),
+    allowedCastingTraditions: z.array(z.enum(['arcane', 'divine'])).optional(),
+    requiresOwnedTargetFeat: z.boolean().default(true),
+    excludedMetamagicFeatIds: z.array(z.string()).default([]),
+    allowedMetamagicFeatIds: z.array(z.string()).optional(),
+    noCastingTimeIncrease: z.boolean().default(false)
+  })
+  .refine((val) => val.requiredPoolTag !== undefined || val.requiredPoolId !== undefined, {
+    message: 'resourceSubstitutedMetamagic requires either requiredPoolTag or requiredPoolId'
+  });
 export type DnD35ResourceSubstitutedMetamagic = z.infer<typeof DnD35ResourceSubstitutedMetamagicSchema>;
 
 /** Check-result scaling tier for skill-to-combat feats such as Knowledge Devotion. */
@@ -500,7 +509,10 @@ export const DnD35FeatDefinitionSchema = z.object({
   stealArcanaDomains: z.array(DnD35StealArcanaDomainSchema).optional(),
   substanceDetectionProfiles: z.array(DnD35SubstanceDetectionProfileSchema).default([]),
   psionicFocusRider: DnD35PsionicFocusRiderSchema.optional(),
-  metapsionicDescriptor: DnD35MetapsionicDescriptorSchema.optional()
+  metapsionicDescriptor: DnD35MetapsionicDescriptorSchema.optional(),
+  countsAsFeatIds: z.array(z.string()).default([]),
+  skillSubstitutions: z.array(DnD35SkillSubstitutionSchema).default([]),
+  classLevelStackingOverrides: z.array(DnD35ClassLevelStackingOverrideSchema).default([])
 });
 /** Inferred type for a declarative feat definition. */
 export type DnD35FeatDefinition = z.infer<typeof DnD35FeatDefinitionSchema>;

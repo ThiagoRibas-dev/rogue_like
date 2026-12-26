@@ -6,26 +6,26 @@
 
 - **Ruleset files scanned:** **1799** JSON files across **21** subdirectories + **12** top-level files (`public/data/rulesets/dnd35e/`).
 - **Units evaluated:** **2465** (class `featureDetails` entries scored individually).
-- **Actionable findings (non-`wired`):** **333**
+- **Actionable findings (non-`wired`):** **274**
 - **Campaigns scanned:** **5** (`default`, `dnd35e-crypt`, `megacampaign`, `realms-of-shroudgarde`, `shroudgarde`) — **50** drift records across Tiers A–C.
 
 ### Classification Totals (Unit-Level)
 
 | Classification | Units |
 | --- | ---: |
-| `wired` | 2063 |
-| `prose-only` | 120 |
-| `tag-or-schema-mismatch` | 151 |
+| `wired` | 2116 |
+| `prose-only` | 99 |
+| `tag-or-schema-mismatch` | 120 |
 | `missing-reference` | 1 |
-| `intentionally-narrative` | 130 |
+| `intentionally-narrative` | 129 |
 
 ### Actionable Findings by Remediation Triage
 
 | Remediation Triage | Findings |
 | --- | ---: |
-| Pure JSON Fixes (`json-only`) | 119 |
-| Engine Primitive Gaps (`engine-primitive-gap`) | 201 |
-| Schema & Tag Alignment (`schema-or-tag-alignment`) | 9 |
+| Pure JSON Fixes (`json-only`) | 98 |
+| Engine Primitive Gaps (`engine-primitive-gap`) | 168 |
+| Schema & Tag Alignment (`schema-or-tag-alignment`) | 4 |
 | Cross-Campaign Drift (`cross-campaign-drift`) | 0 |
 | Manual Review / ID-Wired Verification (`manual-review`) | 4 |
 
@@ -44,7 +44,7 @@
 | `domains` | 22 | 22 | 20 | 0 | 0 | 0 | 2 |
 | `effects.json` | 1 | 6 | 6 | 0 | 0 | 0 | 0 |
 | `familiars.json` | 1 | 2 | 2 | 0 | 0 | 0 | 0 |
-| `feats` | 368 | 368 | 312 | 21 | 31 | 0 | 4 |
+| `feats` | 368 | 368 | 365 | 0 | 0 | 0 | 3 |
 | `item_enhancements.json` | 1 | 38 | 29 | 8 | 1 | 0 | 0 |
 | `items` | 308 | 308 | 213 | 16 | 26 | 0 | 53 |
 | `leadership.json` | 1 | 2 | 2 | 0 | 0 | 0 | 0 |
@@ -79,7 +79,7 @@
 | **M241** | Non-Dragon Monster Races Parity | 0 | 0 | 0 | 0 | 0 |
 | **M242** | True Dragon Races Parity | 0 | 0 | 0 | 0 | 0 |
 | **M243** | Feats Parity — Part 1: A–L | 0 | 0 | 0 | 0 | 0 |
-| **M244** | Feats Parity — Part 2: M–Z | 59 | 33 | 5 | 21 | 0 |
+| **M244** | Feats Parity — Part 2: M–Z | 0 | 0 | 0 | 0 | 0 |
 | **M245** | Skills, Skill Tricks & Alternate Subsystems Parity | 14 | 10 | 2 | 2 | 0 |
 | **M246** | Spells (Conj/Necro/Univ), Conditions, Diseases & Poisons | 18 | 18 | 0 | 0 | 0 |
 | **M247** | Spells — Abjuration & Divination | 72 | 71 | 0 | 1 | 0 |
@@ -213,85 +213,9 @@ _0 automated findings — perform manual SRD spot-check during milestone audit._
 
 _0 automated findings — perform manual SRD spot-check during milestone audit._
 
-### M244 — Feats Parity — Part 2: M–Z (59 findings)
+### M244 — Feats Parity — Part 2: M–Z (0 findings)
 
-#### Engine Primitive Gaps (33)
-
-<details><summary>Show all 33 engine primitive gaps findings</summary>
-
-| Entry | Classification | Confidence | Code | Details |
-| --- | --- | --- | --- | --- |
-| `feats/manyshot` | `tag-or-schema-mismatch` | `high` | `unknown_rule_key` | RuleOverride ruleKey "manyshot_standard_volley" has no consumer in src/rulesets/dnd35e/. *(evidence: `manyshot.ruleOverrides.ruleKey = "manyshot_standard_volley"`)* |
-| `feats/midnight_dodge` | `tag-or-schema-mismatch` | `high` | `dead_tag_no_src_consumer` | Prefixed tag "incarnum:midnight_dodge" uses unregistered namespace "incarnum:" with zero consumers in src/. *(evidence: `midnight_dodge.effectBundle.grantedTags = "incarnum:midnight_dodge"`)* |
-| `feats/mounted_archery` | `tag-or-schema-mismatch` | `high` | `unknown_rule_key` | RuleOverride ruleKey "mounted_archery_halve_penalty" has no consumer in src/rulesets/dnd35e/. *(evidence: `mounted_archery.ruleOverrides.ruleKey = "mounted_archery_halve_penalty"`)* |
-| `feats/natural_spell` | `tag-or-schema-mismatch` | `high` | `unknown_rule_key` | RuleOverride ruleKey "allow_casting_in_wild_shape" has no consumer in src/rulesets/dnd35e/. *(evidence: `natural_spell.effectBundle.ruleOverrides.ruleKey = "allow_casting_in_wild_shape"`)* |
-| `feats/overwhelming_critical` | `tag-or-schema-mismatch` | `high` | `dead_tag_no_src_consumer` | Prefixed tag "epic:overwhelming_critical:{target}" uses unregistered namespace "epic:" with zero consumers in src/. *(evidence: `overwhelming_critical.effectBundle.grantedTags = "epic:overwhelming_critical:{ta`)* |
-| `feats/protection_devotion` | `tag-or-schema-mismatch` | `high` | `dead_tag_no_src_consumer` | Prefixed tag "devotion:protection" uses unregistered namespace "devotion:" with zero consumers in src/. *(evidence: `protection_devotion.effectBundle.resourcePool.poolAction.effectTags = "devotion:`)* |
-| `feats/quick_draw` | `tag-or-schema-mismatch` | `high` | `unknown_rule_key` | RuleOverride ruleKey "draw_weapon_free_action" has no consumer in src/rulesets/dnd35e/. *(evidence: `quick_draw.ruleOverrides.ruleKey = "draw_weapon_free_action"`)* |
-| `feats/quicken_spell_like_ability` | `tag-or-schema-mismatch` | `high` | `unknown_rule_key` | RuleOverride ruleKey "quicken_sla_3_per_day" has no consumer in src/rulesets/dnd35e/. *(evidence: `quicken_spell_like_ability.ruleOverrides.ruleKey = "quicken_sla_3_per_day"`)* |
-| `feats/rapid_reload` | `tag-or-schema-mismatch` | `high` | `unknown_rule_key` | RuleOverride ruleKey "rapid_reload_crossbow" has no consumer in src/rulesets/dnd35e/. *(evidence: `rapid_reload.ruleOverrides.ruleKey = "rapid_reload_crossbow"`)* |
-| `feats/rapid_shot` | `tag-or-schema-mismatch` | `high` | `unknown_rule_key` | RuleOverride ruleKey "rapid_shot_extra_ranged_attack" has no consumer in src/rulesets/dnd35e/. *(evidence: `rapid_shot.ruleOverrides.ruleKey = "rapid_shot_extra_ranged_attack"`)* |
-| `feats/resourceful_buyer` | `tag-or-schema-mismatch` | `high` | `dead_tag_no_src_consumer` | Prefixed tag "transaction:buy" uses unregistered namespace "transaction:" with zero consumers in src/. *(evidence: `resourceful_buyer.modifiers[0].condition.effectTagsAny = "transaction:buy"`)* |
-| `feats/resourceful_buyer` | `tag-or-schema-mismatch` | `high` | `dead_tag_no_src_consumer` | Prefixed tag "transaction:lookup" uses unregistered namespace "transaction:" with zero consumers in src/. *(evidence: `resourceful_buyer.modifiers[0].condition.effectTagsAny = "transaction:lookup"`)* |
-| `feats/ride_by_attack` | `tag-or-schema-mismatch` | `high` | `unknown_rule_key` | RuleOverride ruleKey "ride_by_attack_charge" has no consumer in src/rulesets/dnd35e/. *(evidence: `ride_by_attack.ruleOverrides.ruleKey = "ride_by_attack_charge"`)* |
-| `feats/run` | `tag-or-schema-mismatch` | `high` | `unknown_rule_key` | RuleOverride ruleKey "run_speed_multiplier" has no consumer in src/rulesets/dnd35e/. *(evidence: `run.ruleOverrides.ruleKey = "run_speed_multiplier"`)* |
-| `feats/shadow_heritage` | `tag-or-schema-mismatch` | `high` | `dead_tag_no_src_consumer` | Prefixed tag "lighting:darkness" uses unregistered namespace "lighting:" with zero consumers in src/. *(evidence: `shadow_heritage.modifiers[0].condition.selfTagsAny = "lighting:darkness"`)* |
-| `feats/shadow_heritage` | `tag-or-schema-mismatch` | `high` | `dead_tag_no_src_consumer` | Prefixed tag "lighting:dim" uses unregistered namespace "lighting:" with zero consumers in src/. *(evidence: `shadow_heritage.modifiers[0].condition.selfTagsAny = "lighting:dim"`)* |
-| `feats/shadowborn_warrior` | `tag-or-schema-mismatch` | `high` | `dead_tag_no_src_consumer` | Prefixed tag "lighting:darkness" uses unregistered namespace "lighting:" with zero consumers in src/. *(evidence: `shadowborn_warrior.modifiers[0].condition.selfTagsAny = "lighting:darkness"`)* |
-| `feats/shadowborn_warrior` | `tag-or-schema-mismatch` | `high` | `dead_tag_no_src_consumer` | Prefixed tag "lighting:dim" uses unregistered namespace "lighting:" with zero consumers in src/. *(evidence: `shadowborn_warrior.modifiers[0].condition.selfTagsAny = "lighting:dim"`)* |
-| `feats/shot_on_the_run` | `tag-or-schema-mismatch` | `high` | `unknown_rule_key` | RuleOverride ruleKey "shot_on_the_run_split_move" has no consumer in src/rulesets/dnd35e/. *(evidence: `shot_on_the_run.ruleOverrides.ruleKey = "shot_on_the_run_split_move"`)* |
-| `feats/snatch` | `tag-or-schema-mismatch` | `high` | `unknown_rule_key` | RuleOverride ruleKey "snatch_improved_grab" has no consumer in src/rulesets/dnd35e/. *(evidence: `snatch.ruleOverrides.ruleKey = "snatch_improved_grab"`)* |
-| `feats/snatch_arrows` | `tag-or-schema-mismatch` | `high` | `unknown_rule_key` | RuleOverride ruleKey "snatch_deflected_arrow" has no consumer in src/rulesets/dnd35e/. *(evidence: `snatch_arrows.ruleOverrides.ruleKey = "snatch_deflected_arrow"`)* |
-| `feats/spirited_charge` | `tag-or-schema-mismatch` | `high` | `unknown_rule_key` | RuleOverride ruleKey "spirited_charge_multiplier" has no consumer in src/rulesets/dnd35e/. *(evidence: `spirited_charge.ruleOverrides.ruleKey = "spirited_charge_multiplier"`)* |
-| `feats/spring_attack` | `tag-or-schema-mismatch` | `high` | `unknown_rule_key` | RuleOverride ruleKey "spring_attack_split_move" has no consumer in src/rulesets/dnd35e/. *(evidence: `spring_attack.ruleOverrides.ruleKey = "spring_attack_split_move"`)* |
-| `feats/stone_power` | `tag-or-schema-mismatch` | `high` | `dead_tag_no_src_consumer` | Prefixed tag "tob:stone_power" uses unregistered namespace "tob:" with zero consumers in src/. *(evidence: `stone_power.effectBundle.grantedTags = "tob:stone_power"`)* |
-| `feats/stunning_fist` | `tag-or-schema-mismatch` | `high` | `unknown_rule_key` | RuleOverride ruleKey "stunning_fist_attack" has no consumer in src/rulesets/dnd35e/. *(evidence: `stunning_fist.ruleOverrides.ruleKey = "stunning_fist_attack"`)* |
-| `feats/tempting_fate` | `tag-or-schema-mismatch` | `high` | `dead_tag_no_src_consumer` | Prefixed tag "luck:tempting_fate" uses unregistered namespace "luck:" with zero consumers in src/. *(evidence: `tempting_fate.effectBundle.grantedTags = "luck:tempting_fate"`)* |
-| `feats/tiger_blooded` | `tag-or-schema-mismatch` | `high` | `dead_tag_no_src_consumer` | Prefixed tag "tob:tiger_blooded" uses unregistered namespace "tob:" with zero consumers in src/. *(evidence: `tiger_blooded.effectBundle.grantedTags = "tob:tiger_blooded"`)* |
-| `feats/trample` | `tag-or-schema-mismatch` | `high` | `unknown_rule_key` | RuleOverride ruleKey "mounted_trample_overrun" has no consumer in src/rulesets/dnd35e/. *(evidence: `trample.ruleOverrides.ruleKey = "mounted_trample_overrun"`)* |
-| `feats/unnerving_calm` | `tag-or-schema-mismatch` | `high` | `dead_tag_no_src_consumer` | Prefixed tag "tob:unnerving_calm" uses unregistered namespace "tob:" with zero consumers in src/. *(evidence: `unnerving_calm.effectBundle.grantedTags = "tob:unnerving_calm"`)* |
-| `feats/veteran_knowledge` | `tag-or-schema-mismatch` | `high` | `dead_tag_no_src_consumer` | Prefixed tag "context:tactical_advantage" uses unregistered namespace "context:" with zero consumers in src/. *(evidence: `veteran_knowledge.modifiers[0].condition.effectTagsAny = "context:tactical_advan`)* |
-| `feats/whirlwind_attack` | `tag-or-schema-mismatch` | `high` | `unknown_rule_key` | RuleOverride ruleKey "whirlwind_full_attack" has no consumer in src/rulesets/dnd35e/. *(evidence: `whirlwind_attack.ruleOverrides.ruleKey = "whirlwind_full_attack"`)* |
-| `feats/white_raven_defense` | `tag-or-schema-mismatch` | `high` | `dead_tag_no_src_consumer` | Prefixed tag "tob:white_raven_defense" uses unregistered namespace "tob:" with zero consumers in src/. *(evidence: `white_raven_defense.effectBundle.grantedTags = "tob:white_raven_defense"`)* |
-| `feats/wingover` | `tag-or-schema-mismatch` | `high` | `unknown_rule_key` | RuleOverride ruleKey "fly_wingover_turn" has no consumer in src/rulesets/dnd35e/. *(evidence: `wingover.ruleOverrides.ruleKey = "fly_wingover_turn"`)* |
-
-</details>
-
-#### Schema & Tag Alignment (5)
-
-| Entry | Classification | Confidence | Code | Details |
-| --- | --- | --- | --- | --- |
-| `feats/oaken_resilience` | `tag-or-schema-mismatch` | `high` | `immunity_prefix_drift` | Tag "immunity:critical_hits" uses unregistered "immunity:" prefix with no runtime consumer (use canonical "immune:critical_hits" or immunities[]). *(evidence: `oaken_resilience.effectBundle.resourcePool.poolAction.grantedTags = "immunity:cr`)* |
-| `feats/oaken_resilience` | `tag-or-schema-mismatch` | `high` | `immunity_prefix_drift` | Tag "immunity:paralysis" uses unregistered "immunity:" prefix with no runtime consumer (use canonical "immune:paralysis" or immunities[]). *(evidence: `oaken_resilience.effectBundle.resourcePool.poolAction.grantedTags = "immunity:pa`)* |
-| `feats/oaken_resilience` | `tag-or-schema-mismatch` | `high` | `immunity_prefix_drift` | Tag "immunity:poison" uses non-canonical "immunity:" alias (canonical prefix is "immune:"; accepted only by affliction_immunity.ts). *(evidence: `oaken_resilience.effectBundle.resourcePool.poolAction.grantedTags = "immunity:po`)* |
-| `feats/oaken_resilience` | `tag-or-schema-mismatch` | `high` | `immunity_prefix_drift` | Tag "immunity:sleep" uses unregistered "immunity:" prefix with no runtime consumer (use canonical "immune:sleep" or immunities[]). *(evidence: `oaken_resilience.effectBundle.resourcePool.poolAction.grantedTags = "immunity:sl`)* |
-| `feats/oaken_resilience` | `tag-or-schema-mismatch` | `high` | `immunity_prefix_drift` | Tag "immunity:stun" uses unregistered "immunity:" prefix with no runtime consumer (use canonical "immune:stun" or immunities[]). *(evidence: `oaken_resilience.effectBundle.resourcePool.poolAction.grantedTags = "immunity:st`)* |
-
-#### Pure JSON Fixes (21)
-
-| Entry | Classification | Confidence | Code | Details |
-| --- | --- | --- | --- | --- |
-| `feats/metamagic_song` | `prose-only` | `high` | `prose_only_entry` | Entry "feats/metamagic_song" describes mechanics (negation_or_bypass) with no backing modifiers, ruleOverrides, tags, or profiles. *(evidence: `Spend bardic music uses equal to a metamagic feat’s spell-level adjustment to ap`)* |
-| `feats/psionic_meditation` | `prose-only` | `high` | `prose_only_entry` | Entry "feats/psionic_meditation" describes mechanics (action_economy) with no backing modifiers, ruleOverrides, tags, or profiles. *(evidence: `You can become psionically focused as a move action instead of a full-round acti`)* |
-| `feats/quicken_legacy` | `prose-only` | `high` | `prose_only_entry` | Entry "feats/quicken_legacy" describes mechanics (usage_cadence, action_economy) with no backing modifiers, ruleOverrides, tags, or profiles. *(evidence: `Activate one chosen spell-like or command-activated legacy ability as a swift ac`)* |
-| `feats/quicken_power` | `prose-only` | `high` | `prose_only_entry` | Entry "feats/quicken_power" describes mechanics (numeric_modifier, action_economy) with no backing modifiers, ruleOverrides, tags, or profiles. *(evidence: `Expend your psionic focus and pay +6 PP (cannot exceed Manifester Level) to mani`)* |
-| `feats/quicken_turning` | `prose-only` | `high` | `prose_only_entry` | Entry "feats/quicken_turning" describes mechanics (action_economy) with no backing modifiers, ruleOverrides, tags, or profiles. *(evidence: `You can turn or rebuke undead as a swift (free) action once per round instead of`)* |
-| `feats/quickstaff` | `prose-only` | `high` | `prose_only_entry` | Entry "feats/quickstaff" describes mechanics (numeric_modifier, bonus_or_penalty) with no backing modifiers, ruleOverrides, tags, or profiles. *(evidence: `When wielding a quarterstaff and using Combat Expertise for at least a -2 penalt`)* |
-| `feats/rapid_inspiration` | `prose-only` | `high` | `prose_only_entry` | Entry "feats/rapid_inspiration" describes mechanics (action_economy) with no backing modifiers, ruleOverrides, tags, or profiles. *(evidence: `You may begin a bardic music performance as a swift action once per round instea`)* |
-| `feats/requiem` | `prose-only` | `high` | `prose_only_entry` | Entry "feats/requiem" describes mechanics (immunity) with no backing modifiers, ruleOverrides, tags, or profiles. *(evidence: `Your bardic music affects undead creatures normally despite their immunity to mi`)* |
-| `feats/shape_soulmeld` | `prose-only` | `high` | `prose_only_entry` | Entry "feats/shape_soulmeld" describes mechanics (numeric_modifier) with no backing modifiers, ruleOverrides, tags, or profiles. *(evidence: `Select any one soulmeld from the incarnate or totemist list. You can shape that`)* |
-| `feats/shock_trooper` | `prose-only` | `high` | `prose_only_entry` | Entry "feats/shock_trooper" describes mechanics (bonus_or_penalty, combat_maneuver) with no backing modifiers, ruleOverrides, tags, or profiles. *(evidence: `Tactical feat granting Directed Bull Rush, Domino Rush, and Heedless Charge (red`)* |
-| `feats/song_of_the_white_raven` | `prose-only` | `high` | `prose_only_entry` | Entry "feats/song_of_the_white_raven" describes mechanics (action_economy) with no backing modifiers, ruleOverrides, tags, or profiles. *(evidence: `While in a White Raven stance, you can activate Bardic Music Inspire Courage as`)* |
-| `feats/split_psionic_ray` | `prose-only` | `high` | `prose_only_entry` | Entry "feats/split_psionic_ray" describes mechanics (numeric_modifier) with no backing modifiers, ruleOverrides, tags, or profiles. *(evidence: `Expend your psionic focus and pay +2 PP to split a psionic ray power into two be`)* |
-| `feats/stygian_power` | `prose-only` | `high` | `prose_only_entry` | Entry "feats/stygian_power" describes mechanics (numeric_modifier, immunity) with no backing modifiers, ruleOverrides, tags, or profiles. *(evidence: `Expend your psionic focus and pay +2 PP to channel negative psionic resonance th`)* |
-| `feats/sudden_empower` | `prose-only` | `high` | `prose_only_entry` | Entry "feats/sudden_empower" describes mechanics (usage_cadence) with no backing modifiers, ruleOverrides, tags, or profiles. *(evidence: `Once per day, apply Empower Spell to a spell without increasing its spell slot l`)* |
-| `feats/sudden_enlarge` | `prose-only` | `high` | `prose_only_entry` | Entry "feats/sudden_enlarge" describes mechanics (usage_cadence) with no backing modifiers, ruleOverrides, tags, or profiles. *(evidence: `Once per day, apply Enlarge Spell to a spell without increasing its spell slot l`)* |
-| `feats/sudden_maximize` | `prose-only` | `high` | `prose_only_entry` | Entry "feats/sudden_maximize" describes mechanics (usage_cadence) with no backing modifiers, ruleOverrides, tags, or profiles. *(evidence: `Once per day, apply Maximize Spell to a spell without increasing its spell slot`)* |
-| `feats/sudden_widen` | `prose-only` | `high` | `prose_only_entry` | Entry "feats/sudden_widen" describes mechanics (usage_cadence) with no backing modifiers, ruleOverrides, tags, or profiles. *(evidence: `Once per day, apply Widen Spell to a spell without increasing its spell slot lev`)* |
-| `feats/transdimensional_power` | `prose-only` | `high` | `prose_only_entry` | Entry "feats/transdimensional_power" describes mechanics (numeric_modifier) with no backing modifiers, ruleOverrides, tags, or profiles. *(evidence: `Expend your psionic focus and pay +2 PP so your power affects incorporeal, ether`)* |
-| `feats/twin_power` | `prose-only` | `high` | `prose_only_entry` | Entry "feats/twin_power" describes mechanics (numeric_modifier) with no backing modifiers, ruleOverrides, tags, or profiles. *(evidence: `Expend your psionic focus and pay +6 PP to manifest a power twice simultaneously`)* |
-| `feats/unconditional_power` | `prose-only` | `high` | `prose_only_entry` | Entry "feats/unconditional_power" describes mechanics (numeric_modifier, condition_or_cure) with no backing modifiers, ruleOverrides, tags, or profiles. *(evidence: `Expend your psionic focus and pay +8 PP to manifest a power even while dazed, st`)* |
-| `feats/wanderers_diplomacy` | `prose-only` | `high` | `prose_only_entry` | Entry "feats/wanderers_diplomacy" describes mechanics (numeric_modifier) with no backing modifiers, ruleOverrides, tags, or profiles. *(evidence: `Grants three specialized tactical social actions: Canny Merchant (temporary +1 s`)* |
+_0 automated findings — perform manual SRD spot-check during milestone audit._
 
 ### M245 — Skills, Skill Tricks & Alternate Subsystems Parity (14 findings)
 

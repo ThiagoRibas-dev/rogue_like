@@ -26,16 +26,18 @@ import {
   type CandidateAoOReactor
 } from '../action_economy.ts';
 import { executeCombatStrikeExchange, type StrikeManeuverOverlay } from '../combat/combat_exchange_pipeline.ts';
+import { canExecuteWhirlwindAttack, resolveWhirlwindTargets } from '../combat/cleave_whirlwind.ts';
 import {
   evaluateAllyAttackInterceptReactions,
   evaluateOffTurnImmediateReactions
 } from '../combat/immediate_reactions.ts';
+import { canExecuteTrampleMountFollowup } from '../companions/ride_mount_tactics.ts';
 import { DND35E_COMBAT_EFFECT_TAG, DND35E_RULE_KEY } from '../constants/protocol_keys.constants.ts';
 import { collectActorEffectBundles } from '../effect_bundle.ts';
 import { evaluateDiceExpression } from '../math/dice.ts';
 import { dndFloor } from '../math/multipliers.ts';
 import { isRiderInFullMountCover } from '../ride_mount_resolver.ts';
-import { isTargetWithinMeleeReach } from '../spatial/footprint_resolver.ts';
+import { isTargetWithinMeleeReach, resolveActorMeleeReachBand } from '../spatial/footprint_resolver.ts';
 import { getDnD35EntityData, setDnD35EntityData } from '../srd_registry.ts';
 import { type DnD35RendProfile, getDnD35SystemContent } from '../types/dnd35e_system.types.ts';
 import { resolveEffectiveEntityDataWithOverlays } from '../wild_shape.ts';
@@ -487,4 +489,140 @@ export function resolveMovementProvokedAttacksOfOpportunity(
   }
 
   return { state: runningState, struckByReactorIds };
+}
+
+/**
+ * Executes a Full-Round **Whirlwind Attack** (`whirlwind_full_attack`), striking every
+ * living hostile target within melee reach once at full base attack bonus.
+ */
+export function executeWhirlwindFullAttack(
+  state: GameState,
+  attackerId: EntityId,
+  options?: {
+    readonly skipActionBudgetCheck?: boolean | undefined;
+    readonly forcedAttackRoll?: number | undefined;
+  }
+): {
+  readonly state: GameState;
+  readonly allowed: boolean;
+  readonly struckTargetIds: ReadonlyArray<EntityId>;
+  readonly reason?: string | undefined;
+} {
+  const attackerEval = evaluateDnD35eEntityDAG(state, attackerId);
+  if (!attackerEval || !canExecuteWhirlwindAttack(attackerEval.ruleOverrides, attackerEval.selfTags)) {
+    return {
+      state: reportActorActionBlocked(state, attackerId, {
+        headText: 'Requires Whirlwind Attack',
+        logMessage: 'Whirlwind Attack requires the Whirlwind Attack feat (whirlwind_full_attack).'
+      }),
+      allowed: false,
+      struckTargetIds: [],
+      reason: 'Requires Whirlwind Attack (whirlwind_full_attack).'
+    };
+  }
+
+  const attackerPos = getComponent(state, attackerId, ComponentType.Position) as PositionComponent | undefined;
+  if (!attackerPos) {
+    return { state, allowed: false, struckTargetIds: [], reason: 'Missing attacker position.' };
+  }
+
+  const attackerDnd = getDnD35EntityData(state, attackerId);
+  const budget = attackerDnd.actionBudget;
+  if (
+    options?.skipActionBudgetCheck !== true &&
+    budget !== undefined &&
+    (budget.standardRemaining < 1 || budget.moveRemaining < 1)
+  ) {
+    return {
+      state: reportActorActionBlocked(state, attackerId, {
+        headText: 'No Full-Round Action',
+        logMessage: 'Whirlwind Attack requires a Full-Round action.'
+      }),
+      allowed: false,
+      struckTargetIds: [],
+      reason: 'Requires a Full-Round action.'
+    };
+  }
+
+  const reachBand = resolveActorMeleeReachBand(state, attackerId, attackerEval, { primaryStrikeOnly: true });
+  const hostileCandidates: Array<{
+    readonly entityId: number;
+    readonly pos: { readonly x: number; readonly y: number };
+  }> = [];
+  for (const candId of state.entities) {
+    if (candId === attackerId) continue;
+    const candFighter = getComponent(state, candId, ComponentType.Fighter) as FighterComponent | undefined;
+    const candPos = getComponent(state, candId, ComponentType.Position) as PositionComponent | undefined;
+    if (!candFighter || candFighter.hp <= 0 || !candPos || !isHostile(state, attackerId, candId)) continue;
+    hostileCandidates.push({ entityId: candId, pos: { x: candPos.x, y: candPos.y } });
+  }
+
+  const rawTargets = resolveWhirlwindTargets(
+    { x: attackerPos.x, y: attackerPos.y },
+    reachBand.maxReachFt,
+    hostileCandidates
+  );
+  const targetIds = rawTargets
+    .map((id) => id as EntityId)
+    .filter((tid) => isTargetWithinMeleeReach(state, attackerId, tid, attackerEval).inReach);
+
+  let runningState = state;
+  if (options?.skipActionBudgetCheck !== true && budget !== undefined) {
+    runningState = setDnD35EntityData(runningState, attackerId, {
+      ...attackerDnd,
+      actionBudget: {
+        ...budget,
+        standardRemaining: 0,
+        moveRemaining: 0,
+        movementRemainingFt: 0,
+        hasActedThisRound: true
+      }
+    });
+  }
+
+  const struckTargetIds: EntityId[] = [];
+  for (const targetId of targetIds) {
+    const res = resolveDnD35eMeleeAttack(
+      runningState,
+      { type: IntentType.MeleeAttack, entityId: attackerId, defenderId: targetId },
+      {
+        forceSingleStrike: true,
+        skipActionBudgetCheck: true,
+        ...(options?.forcedAttackRoll !== undefined ? { forcedAttackRoll: options.forcedAttackRoll } : {})
+      }
+    );
+    runningState = res.state;
+    if (res.success) {
+      struckTargetIds.push(targetId);
+    }
+  }
+
+  return { state: runningState, allowed: true, struckTargetIds };
+}
+
+/**
+ * Executes a free mount follow-up melee strike granted by *Trample* (`mounted_trample_overrun`)
+ * when the rider's mount knocks an overrun target prone.
+ */
+export function resolveTrampleMountFollowupAttack(
+  state: GameState,
+  riderId: EntityId,
+  mountId: EntityId,
+  targetId: EntityId,
+  targetKnockedProne: boolean,
+  options?: { readonly forcedAttackRoll?: number | undefined }
+): { readonly state: GameState; readonly triggered: boolean; readonly success: boolean } {
+  if (!canExecuteTrampleMountFollowup(state, riderId, mountId, targetKnockedProne)) {
+    return { state, triggered: false, success: false };
+  }
+  const atkRes = resolveDnD35eMeleeAttack(
+    state,
+    { type: IntentType.MeleeAttack, entityId: mountId, defenderId: targetId },
+    {
+      forceSingleStrike: true,
+      skipActionBudgetCheck: true,
+      ...(options?.forcedAttackRoll !== undefined ? { forcedAttackRoll: options.forcedAttackRoll } : {})
+    }
+  );
+  return { state: atkRes.state, triggered: true, success: atkRes.success };
 }

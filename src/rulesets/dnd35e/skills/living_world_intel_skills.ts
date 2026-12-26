@@ -277,3 +277,45 @@ export function resolveBardicKnowledgeCheck(
     modifier
   };
 }
+
+/**
+ * Resolves a Heroes-of-Battle Tactical Advantage Knowledge check (passing `'skill_context:tactical_advantage'`),
+ * allowing situational feats such as *Veteran Knowledge* (`+5` on Knowledge (history)) to apply.
+ */
+export function resolveTacticalAdvantageKnowledgeCheck(
+  state: GameState,
+  actorId: EntityId,
+  options: {
+    readonly skillId?: string | undefined;
+    readonly dc?: number | undefined;
+    readonly takeMode?: 'roll' | 'take10' | 'take20' | undefined;
+    readonly forcedD20?: number | undefined;
+  } = {}
+): LivingWorldSkillResult & { readonly modifier: number } {
+  const skillId = options.skillId ?? 'knowledge_history';
+  const dc = options.dc ?? BARDIC_KNOWLEDGE_DEFAULT_DC;
+  const res = resolveActorSkillCheckWithReactions(
+    state,
+    actorId,
+    skillId,
+    dc,
+    options.takeMode ?? 'roll',
+    ['skill_context:tactical_advantage', `skill:${skillId}`],
+    options.forcedD20
+  );
+  const nextState = addMessage(
+    res.state,
+    res.check.success
+      ? `[Tactical Advantage] Identified battlefield advantage with ${skillId} (total ${res.check.totalRoll} vs DC ${dc}).`
+      : `[Tactical Advantage] Failed tactical ${skillId} check (total ${res.check.totalRoll} vs DC ${dc}).`,
+    MessageLogCategory.System
+  );
+  return {
+    state: nextState,
+    success: res.check.success,
+    checkTotal: res.check.totalRoll,
+    dc,
+    turnsElapsed: 0,
+    modifier: res.check.totalModifier
+  };
+}

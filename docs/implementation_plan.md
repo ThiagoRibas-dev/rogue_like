@@ -1,303 +1,349 @@
-# Milestone 243 — Feats Parity (Part 1: A–L): Implementation Plan (Phase 2 — Revised)
+# Phase 2 Implementation Plan — Milestone 244: Feats Parity (Part 2: M–Z)
 
-> **Status:** Revised with User Decisions `D1–D5` resolved — awaiting final approval to begin Phase 3 coding.
-> **Scope:** All **168 A–L feat files** (`public/data/rulesets/dnd35e/feats/[a-l]*.json`) + missing PHB2 A–L prerequisite `infernal_sorcerer_heritage.json`, all **39 automated content-parity findings** (`docs/dnd35e/CONTENT_PARITY_REPORT.md:212-266`), all hidden A–L runtime/data bug fixes, and the supporting Tier 2 Cartridge SPOCs & audit scanner updates.
-> **Inputs:** Confirmed Phase 1 research in `docs/research_notes.md` (`§1`–`§8`, aligned to verbatim RAW) + updated compendium entries (`LLIIRAS_BLESSING_EXALTED.md`, `JUDICIOUS_SPELL_METAMAGIC.md`, `INFERNAL_SORCERER_RESISTANCE_Heritage.md`, `INFERNAL_SORCERER_HERITAGE_Heritage.md`, `DEFORMITY_SKIN_VILE.md`, `GOOD_KARMA_LUCK.md`, `CELESTIAL_HERITAGE_HERITAGE.md`).
-
----
-
-## 0. Decisions (All Resolved by User)
-
-| # | Decision | Resolution |
-| --- | --- | --- |
-| **D1** | **Bundle hidden A–L bug fixes alongside the 39 parity findings** | **RESOLVED — YES.** Include all hidden A–L fixes (`saving_throw_resolver.ts` `targetTags` projection; 6 PHB `itemCreationProfile`s; `armor_skin`/`draconic_skin`/`deformity_skin` natural armor stacking; `guerrilla_*` `classSkillsAdded` creation-builder wiring; `intuitive_attack` dedup; `lliiras_blessing` tight paralysis/hold/entangle tags). |
-| **D2** | **`infernal_sorcerer_resistance` RAW vs JSON & docs** | **RESOLVED — Strict RAW (PHB2 p. 80) + update deviating docs.** Acid & cold resistance equals `1×` total infernal sorcerer heritage feats (`valueFormula` `feat_count` matching `heritage:infernal_sorcerer`, prereq `Infernal Sorcerer Heritage, sorcerer level 1st`). Author its A–L prerequisite `infernal_sorcerer_heritage.json` (`+1/feat` saves vs fire/poison, `+2 CL` when casting `subschool:summoning` with `descriptor:evil`) so validator & live tests pass end-to-end. Updated `docs/research_notes.md` and `docs/implementation_plan.md` to eliminate all non-RAW `2× / min 5` drift. |
-| **D3** | **Missing SLA cantrips (`message.json`, `dancing_lights.json`)** | **RESOLVED — Defer to M248 with explicit task.** Added explicit **Task 248.2** in `docs/MILESTONES.md` under Milestone 248 to author `spells/dancing_lights.json` and `spells/message.json` and wire them into `communicator.json`, `races/drow.json`, and `gift_of_the_spider_queen.json`. In M243, `communicator` wires its 2 existing spells (`arcane_mark`, `comprehend_languages`) cleanly and `sla_scaling.ts` safely ignores missing spell IDs. |
-| **D4** | **`unarmed_strike_lethal` PHB nonlethal default** | **RESOLVED — Full PHB p. 139 RAW.** Bare-handed unarmed strikes without `unarmed_strike_lethal` deal nonlethal damage by default (or lethal at `-4` attack penalty via combat option); route `'nonlethal'` / `'damage_mode:nonlethal'` through `dnd35e_damage_processor.ts` into `nonlethalDamage`. |
-| **D5** | **`good_karma` ally-intercept reaction UX & policy** | **RESOLVED — Existing Toggle + Reaction Modal systems, ON by default.** Uses `TacticalDoctrineComponent.reactionPolicies` (already rendered as Toggle + Mode chips `Auto` / `Prompt` / `Arm Next` in `DnD35eSheetAttacksCol.tsx` for any immediate-action pool!) AND raises the existing `PendingReactionPromptModal` (`GameState.pendingReactionPrompt` + `resolveDnD35ePendingReactionPrompt`) when mode is `auto_pause_prompt`. Defaults **ON** (`enabled: true`, `mode: 'auto_trigger'`) for actors possessing the feat, with players able to switch to `Prompt` (reaction modal), `Arm Next`, or `Off` at any time. |
-
-**Explicit Non-Goals (Deferred / Out of Scope for M243):**
-- Feats starting with **M–Z** (Milestone 244).
-- Missing cantrips `dancing_lights` & `message` (explicitly tracked in `docs/MILESTONES.md` **Task 248.2**).
-- Crafting workbench UI forms for rods/staves/wands/wondrous items beyond `DnD35ItemCreationProfileSchema` + `item_construction.ts` (Milestone 250).
+**Date:** 2026-12-26  
+**Status:** Awaiting User Approval (Gate 2)  
+**Scope:** Close all **59 automated M244 parity findings** across **50 unique M–Z feats** + all **9 hidden RAW defects** + generalized **form-based spellcasting component gating** (Wild Shape, Polymorph, Baleful Polymorph, Shapechange) + declarative **Shock Trooper** (`Directed Bull Rush` & `Domino Rush`) tactical options.
 
 ---
 
 ## 1. Re-Evaluation of Generalizations Against Concrete Design
 
-Every M243 capability resolves cleanly at **Tier 2 Cartridge SPOCs** and **Tier 3 JSON** with **zero Tier 1 Console (`src/core/`, `src/systems/`, `src/types/`) structural bloat** (only optional `deferredContext` payload fields on existing `PendingReactionDeferredContext` if needed for ranged/ally-intercept continuation).
-
-| Primitive / Extension | Concrete Interface & File | Reuse Contract | Non-Goals | Still Right at Code Level? |
+| Proposed Primitive / Extension | Concrete Interface / Schema & File | Reuse Contract | Explicit Non-Goals / Boundaries | Final Verdict |
 | --- | --- | --- | --- | --- |
-| **Leaf Martial Discipline Constants** | New `src/rulesets/dnd35e/constants/martial_disciplines.constants.ts` (exports `DISCIPLINE_KEY_SKILL_MAP`, `DISCIPLINE_PREFERRED_WEAPONS_MAP`; re-exported by `combat/initiator.ts`) | Shared single source for discipline key skills and preferred weapons across `initiator.ts`, `ledger_companion_and_mods.ts`, and `effect_bundle.ts` | No runtime ECS logic | **Yes — critical.** Avoids `combat/initiator.ts` <-> `effect_bundle.ts` circular dependency flagged by `.dependency-cruiser.cjs`. |
-| **`{target}` Parameterization & School Save Binding** | `resolveFeatEffectBundle` (`src/rulesets/dnd35e/effect_bundle.ts`) | Expands `{target}` in `grantedTags`, `modifiers[].condition`, `weaponStrikeRiders[].weaponCondition`, and `target: 'discipline_key_skill'` (`SKILL_PREFIX + keySkill`); for `targetCategory: 'school'`, scopes `save_all`/`saves`/`fort`/`ref`/`will` modifiers to `school:${targetId}` | Not a generic expression/scripting language — deterministic token substitution only | **Yes.** Reused across Creation, Horizon-2 ledger, Live DAG, Saving Throws, and Weapon Strike Riders. |
-| **Feat / Item SLA Collection** | `collectActorSpellLikeAbilities` (`src/rulesets/dnd35e/magic/sla_scaling.ts`) | Aggregates `effectBundle.activatedAbilities[]` where `typeof spellLikeSpellId === 'string'` from feats & equipped items, honoring `usesPerDay`, `spellLikeCasterLevel`, `scalingAbility`, and meta-SLA compat | Does not alter existing `spellLikeAbilities` / `slaUnlocksByTier` contracts | **Yes.** Unifies 2 M243 feats (`communicator`, `gift_of_the_spider_queen`) and 4 SRD items in one SPOC. |
-| **Conditional Passive Aura** | `DnD35PassiveAuraSchema.sourceCondition` (`effect_system.types.ts`) + `dnd35e_passive_aura_helper.ts` | Evaluates bearer's `selfTags` against `aura.sourceCondition` before radiating aura; includes conditional-aura status in `WeakMap` cache signature | No new ECS component or per-tile aura tick engine | **Yes.** Covers `ironheart_aura` and future stance/alignment-gated M244 auras. |
-| **Source-Origin Save Tag Projection** | `computeMarginalConditionalSaveBonus` (`src/rulesets/dnd35e/combat/saving_throw_resolver.ts`) | Projects `sourceEntityId`'s `selfTags` into `targetTags`, checks all `effectTags*`/`targetTags*` condition clauses, evaluates baseline vs conditioned totals (no double-counting!), routes feat modifiers through `resolveFeatEffectBundle` | Does not mutate `GameState` | **Yes.** Fixes `celestial_heritage`, `axiomatic_heritage`, `anarchic_heritage`, `blood_calls_to_blood`, `favored_magic_foe`, and `arcane_defense:<school>` cleanly. |
-| **Unified Maneuver RuleOverride SPOC** | `resolveManeuverRuleOverrides` + `resolveFeintActionCost` + `resolveAwesomeBlowManeuver` (`src/rulesets/dnd35e/combat/maneuvers_conditions.ts`) | Single authoritative projection of all combat maneuver ruleKeys (`bull_rush`, `grapple`, `disarm`, `feint`, `overrun`, `sunder`, `trip`, `awesome_blow`) | Remains Tier 2 d20 combat logic (not Tier 1 Console) | **Yes.** Evicts inline `bull_rush_no_aoo` / `grapple_no_aoo` checks cleanly. |
-| **AoO Budget SPOC** | `DnD35ActionBudget.unlimitedAoO` + `canMakeAttackOfOpportunity` / `consumeAttackOfOpportunity` (`action_economy.ts`) | Single budget gate for unlimited AoOs (`improved_combat_reflexes`) with loop-safety guard in `retaliation_resolver.ts` | No UI-specific AoO counters outside `ICartridgeUIAdapter` | **Yes.** Unifies 5 AoO callers. |
-| **Healing Reroll & Ally-Intercept Reaction** | `DnD35RollKind` (`'healing'`) in `roll_intervention.ts` + `poolAction.kind: 'ally_attack_intercept'` wired into `immediate_reactions.ts` + `pending_reaction_resolver.ts` + `DnD35eSheetAttacksCol.tsx` | Reuses existing `TacticalDoctrineComponent.reactionPolicies` (`auto_trigger` default ON, `auto_pause_prompt` modal, `pre_arm_next_roll`, `off`) and `PendingReactionPromptModal` + `resolveAttackRedirectionReaction` with RAW reach/range check, reactor AC check, and `incomingDamageMultiplier` (`1.5`) | No parallel modal or custom reaction UI widget | **Yes.** Integrates natively with existing reaction modal and character sheet toggles. |
-| **PHB Item Creation Kinds** | `DnD35ItemCreationProfileSchema.kind` (`effect_system.types.ts`) | Adds `'magic_arms_and_armor' | 'rod' | 'staff' | 'wand' | 'wondrous_item' | 'ring'` for `item_construction.ts` | Full Workbench UI for crafting rods/wands deferred to M250 | **Yes.** Verified zero exhaustive `switch (profile.kind)` breakages across `src/`. |
+| **Form-Based Spellcasting Component Capability (`resolveActorFormCastingCapability`)** | New pure SPOC helper in `src/rulesets/dnd35e/magic/spell_cast_components.ts` called by `spell_cast_resolver.ts` | Inspects the actor's active highest-priority form overlay (`PropertyOverlayComponent`: `wild_shape`, `polymorph`, `baleful_polymorph`, `shapechange`) or base race (`creatureType`, `anatomyBodyPlan`, `tags`, `suppressedSlots`) to return `{ canSpeakVerbal, canPerformSomatic, isWildShapeForm, blockingFormLabel }`. Honors `DND35E_RULE_KEY.AllowCastingInWildShape` / `trait:cast_in_wild_shape` strictly for Wild Shape forms, and `Silent Spell` / `Still Spell` (`metamagic.suppressVerbal` / `suppressSomatic`) universally. | Does **not** alter Silence zones, Deafness ASF, or Grapple somatic checks (those remain in `spellcasting.ts` / `spell_cast_resolver.ts`). Does **not** bypass `polymorph` / `baleful_polymorph` via *Natural Spell* (RAW: *Natural Spell* only applies while using Wild Shape). | **Adopt (Tier 2 SPOC)** |
+| **Declarative Bull Rush Tactical Options (`bull_rush_vector_redirect` & `bull_rush_collision_trip`)** | Extend `DnD35TacticalOptionSchema.kind` in `src/rulesets/dnd35e/types/system/effect_system.types.ts`, evaluate in `tactical_options.ts`, consume generically in `bull_rush_resolver.ts` | Any feat, class feature, or monster ability can declare diagonal push redirection (`maxLateralStepsPerPushSquare`, `requiresCharge`) or secondary-entity collision trip (`triggersOnEntityCollision`, `suppressAoO`, `tripBothTargets`) purely in JSON. | **Zero** Shock Trooper ID checks in `bull_rush_resolver.ts`. Collision trip never recurses into another bull rush; respects immovable/trip-immune targets. | **Adopt (Tier 2 SPOC extension)** |
+| **Sudden Metamagic via Extended `resourceSubstitutedMetamagic`** | Extend `DnD35ResourceSubstitutedMetamagicSchema` in `dnd35e_system.types.ts` & `planMetamagicSubstitutions` in `magic/spell_cast_helpers.ts` | Add optional `requiredPoolId?: string`, `allowedMetamagicFeatIds?: string[]`, `noCastingTimeIncrease?: boolean` and allow `costPerSlotBump` to be `>= 0` (nonnegative). Reuses the existing metamagic substitution + slot-free + pool-spend pipeline (`Divine Metamagic`, `Metamagic Song`, and all 4 `sudden_*` feats). | Does **not** create a parallel metamagic execution path or duplicate Empower/Enlarge/Maximize/Widen math. | **Adopt (Tier 2 SPOC extension)** |
+| **Split-Move Attack Eligibility SPOC (`resolveSplitMoveAttackEligibility`)** | New focused module `src/rulesets/dnd35e/combat/split_move_attack.ts` (unifying `spring_attack`, `shot_on_the_run`, `ride_by_attack`, and existing `flyby_attack`) | Single source of truth for verifying split-move attack eligibility (remaining speed budget before+after attack, attack modality `melee | ranged | mounted_charge | fly`, and AoO immunity against the attacked target). | Does **not** modify Tier 1 `movement.system.ts`; grid tile stepping remains ruleset-agnostic. | **Adopt (Tier 2 SPOC)** |
+| **Variable Dial Temp HP (`tempHpPerPoint`, `tempHpDurationRounds`)** | Extend `activatedAbilities[].variableDial` in `effect_system.types.ts`, `tactical_doctrine.ts`, and `combat_exchange_pipeline.ts` | Any BAB/fixed-capped dial can grant non-stacking temporary HP (`Math.max(existing, granted)`) upon executing a melee attack / full attack / qualifying martial strike (`requiredStrikeTagsAny`), expiring at the start of the actor's next turn. | Does **not** stack across iterative strikes in the same full attack; overlaps with existing temp HP per RAW. | **Adopt (Tier 2 SPOC extension)** |
+| **Weapon Strike Rider Kinds (`crit_bonus_dice` & `knockback_on_hit`)** | Extend `DnD35WeaponStrikeRiderSchema` in `effect_system.types.ts`, `declarative_strike_riders.ts`, and `strike_declarative_rider_apply.ts` | `crit_bonus_dice` scales extra crit dice by `(critMultiplier - 1)` (serving *Overwhelming Critical* and any bursting/epic crit effect). `knockback_on_hit` evaluates an optional Fort save (`10 + 1/2 HD + abilityMod`), size gate (`maxTargetRelativeSizeDelta`), and self/effect tag condition before calling Tier 1 `displaceEntityAlongVector` (no AoO). | Uses Tier 1 `displaceEntityAlongVector` directly; does not trigger Dungeon Crasher wall-slam damage unless explicitly opted in. | **Adopt (Tier 2 SPOC extension)** |
+| **Prerequisite Equivalence (`countsAsFeatIds`)** | Add `countsAsFeatIds?: string[]` to `DnD35FeatDefinitionSchema` & expand owned feat sets in `prerequisites.ts` (`expandOwnedFeatIdsWithEquivalents`) | Any feat declaring `countsAsFeatIds: ['dodge']` or `['power_attack']` automatically satisfies `feat` prerequisite AST nodes across character creation, level-up, prestige classes, and validator checks. | One-hop expansion from owned feats (no transitive chains unless authored); zero save-schema changes. | **Adopt (Tier 2 SPOC extension)** |
+| **Declarative Skill Substitution (`skillSubstitutions`)** | Add `DnD35SkillSubstitutionSchema` on `effectBundle` / feat + consume in `skills/skill_verb_helpers.ts` & `skills/social_combat_skill_verbs.ts` | Lets any feat/feature substitute one skill's check total (`substituteSkillId`, e.g., `concentration`) for `targetSkillId` (e.g., `intimidate`) when `condition` matches (`effectTagsAny: ['skill_context:duel_of_wills', 'skill_context:demoralize']`). | Read-only evaluation at check time; never mutates stored `skillRanks`. | **Adopt (Tier 2 SPOC extension)** |
+| **Multi-Class Level Matrix Stacking (`stackClassIds` / `classLevelStackingOverrides`)** | Add `DnD35ClassLevelStackingOverrideSchema` on feat/bundle & consume in `modifiers/dynamic_formulas.ts` (`evaluateLevelMatrix`) | Allows feats like *Song of the White Raven* (and future *Swift Hunter* / *Daring Outlaw* / *Ascetic Mage*) to add levels from listed `sourceClassIds` into `targetClassId` when evaluating `level_matrix` / `class_level` formulas for matching `targetStatPrefix` or `poolId`. | Keeps Horizon 1 `levelHistory` and `tracks` immutable; computed purely during Horizon 2/3 formula evaluation. | **Adopt (Tier 2 SPOC extension)** |
+| **Lethal Stabilize Intercept (`poolAction.kind: 'lethal_stabilize_intercept'`)** | Extend `DnD35PoolActionDescriptorSchema` & `combat/lethal_interception.ts` | When an actor drops from `previousHp >= minPreviousHp` (default `1`) to `<= deathHpThreshold`, spends 1 use from the pool (`immediate`/`free`), clamps HP to `clampHp` (`-9`), sets `isStable = true`, and prevents death. | Only triggers when `previousHp >= minPreviousHp` (RAW *Tempting Fate* CS p. 81 does not save someone already at `<= 0` HP). | **Adopt (Tier 2 SPOC extension)** |
+| **Daily-Capped Pool Action Cost Override (`fuelPoolId` / `fuelPoolTag`)** | Extend `DnD35PoolActionCostOverrideSchema` in `effect_system.types.ts`, `ledger_resource_pools.ts`, and `pool_ability_resolver.ts` | Any `poolActionCostOverride` (such as *Quicken Legacy* 3/day) can declare `fuelPoolId` so the speed upgrade is only offered while that daily pool has charges and automatically spends 1 charge on activation. | Zero bespoke per-feat counter fields on `DnD35EntityData`; reuses `ResourcePoolComponent` & daily rest refresh. | **Adopt (Tier 2 SPOC extension)** |
 
 ---
 
-## 2. SPOC & Reuse Table (Step 1 First + Old-Brain Eviction)
+## 2. SPOC & Reuse Table
 
-| Operation / Concern | Canonical SPOC (Reuse / Extend / Create) | Call Sites Routed Through It | Bypass / Duplication Evicted |
+| Operation / Concern | Canonical SPOC Unit (Reuse / Extend / Create) | Call Sites Routed Through It | Bypass / Duplication Prevented |
 | --- | --- | --- | --- |
-| **Discipline Key Skill & Weapons** | **Create** `constants/martial_disciplines.constants.ts` | `combat/initiator.ts` (re-export), `effect_bundle.ts`, `progression/ledger_companion_and_mods.ts` | Evicts circular import edge (`initiator.ts` -> `effect_bundle.ts` -> `initiator.ts`) |
-| **`{target}` Bundle Expansion** | **Extend** `resolveFeatEffectBundle` (`effect_bundle.ts`) | `level_ledger.ts`, `saving_throw_resolver.ts`, `declarative_strike_riders.ts`, `builder_*` | Stops raw `featDef.modifiers` reads that skipped bundle resolution |
-| **Effective Class Skills** | **Extend** `getEffectiveClassSkillIds` (`builder/builder_core.ts`) | `builder_validation.ts`, `character_builder.ts`, `DnD35eSharedSkillsStep.tsx`, `dnd35e_level_up_viewmodel.ts`, `builder_levelup_validation.ts` | Unifies creation + level-up feat `classSkillsAdded` projection (`guerrilla_scout`, `guerrilla_warrior`) |
-| **Conditional Save Bonus** | **Fix & Extend** `computeMarginalConditionalSaveBonus` (`saving_throw_resolver.ts`) | `resolveActorSavingThrow` (`spell_cast_resolver.ts`, `special_attack_resolver.ts`, `breath_weapon_resolver.ts`, `affliction_exposure.ts`) | Fixes raw `featDef.modifiers` bypass and missing `targetTags` / `effectTagsAll` checks |
-| **Feat / Item SLA Collection** | **Extend** `collectActorSpellLikeAbilities` (`magic/sla_scaling.ts`) | `sla_resolver.ts`, `dnd35e_quickcast_model.ts`, `builder_prereq_helpers.ts` | Eliminates dead `spellLikeSpellId` fields across 2 feats + 4 items |
-| **Combat Maneuver RuleOverrides** | **Create** `resolveManeuverRuleOverrides` (`combat/maneuvers_conditions.ts`) | `bull_rush_resolver.ts`, `grapple_resolver.ts`, `resolveCombatManeuver`, `executeDnD35eCombatManeuverAction`, `resolveAwesomeBlowManeuver` | **Evicts inline `bull_rush_no_aoo` (`bull_rush_resolver.ts:135`) and `grapple_no_aoo` (`grapple_resolver.ts:69`)** |
-| **AoO Budget Gate** | **Create** `canMakeAttackOfOpportunity` & `consumeAttackOfOpportunity` (`action_economy.ts`) | `action_budget_hydration.ts`, `action_economy_reactions.ts`, `opportunist_reaction.ts`, `retaliation_resolver.ts`, `dnd35e_combat_adapter.ts`, `dnd35e_ui_hotbar.ts` | **Evicts inline `budget.aooRemaining <= 0` and `- 1` mutations** |
-| **Ranged Range & Deflect Arrows** | **Extend** `resolveRangedAttackProfile` & `executeDnD35eRangedAttack` (`dnd35e_ranged_adapter.ts`) | All ranged weapon attacks (`combat_exchange_pipeline`, AI ranged attack) | Consumes `far_shot_range_multiplier` & `deflect_ranged_once_per_round` |
-| **Shield Bash AC Suppression** | **Extend** `dnd35e_equipped_item_dag.ts` + `combat_exchange_pipeline.ts` / turn expiry | Shield bash attacks (`improved_shield_bash`) | Mirrors existing `BucklerOffhandSuppressed` pattern cleanly |
-| **Nonlethal Damage Routing** | **Fix** `dnd35e_damage_processor.ts` + `combat_exchange_roll_phase.ts` | All melee unarmed attacks & `'nonlethal'` damage instances | Fixes ignored `'nonlethal'` / `'damage_mode:nonlethal'` damage tags in `dnd35e_damage_processor.ts` |
-| **Strike Crit Save-or-Die** | **Extend** `declarative_strike_riders.ts` & `strike_declarative_rider_apply.ts` | `executeCombatStrikeExchange` (`devastating_critical`) | Adds `instantDeath` + death-effect immunity check to existing `crit_gated_save` pipeline |
-| **Martial Maneuver Damage / DC** | **Extend** `maneuver_resolver.ts` | `executeMartialManeuver` (`blade_meditation`) | Resolves `maneuver_strike_damage` & `maneuver_save_dc` with `discipline:<id>` tags |
-| **Charge Full Attack Profile** | **Extend** `executeDnD35eChargeAction` & `resolveActorChargeBonusProfile` (`charge_resolver.ts`) | `dire_charge`, `pounce` | Connects already-written `grantsFullAttackOnFirstRound` to `DnD35ChargeProfileSchema` |
-| **Flight Hover & Flyby** | **Extend** `dnd35e_spatial_3d.ts` (hover / wing-gust) & `charge_resolver.ts` (flyby split move-standard-move) | Flying actors, True Dragons (`hover`, `flyby_attack`) | Reuses `executeDnD35eSpringAttackFlow` move-act-move structure |
-| **Healing Reroll & Ally Intercept** | **Extend** `roll_intervention.ts`, `spell_cast_effects.ts`, `immediate_reactions.ts`, `pending_reaction_resolver.ts`, `pool_ability_resolver.ts` | Healing spells (`healers_luck`), melee/ranged attack targeting adjacent ally (`good_karma`) | Hooks directly into existing `evaluateRollInterventions`, `TacticalDoctrineComponent.reactionPolicies`, `PendingReactionPromptModal`, and `resolveAttackRedirectionReaction` |
+| Form V/S spellcasting capability | **Extend** `src/rulesets/dnd35e/magic/spell_cast_components.ts` (`resolveActorFormCastingCapability`) | `magic/spell_cast_resolver.ts` (before slot/action spend) | Prevents Wild-Shape-only silo; covers Polymorph, Baleful Polymorph, Shapechange, and base race forms in one place. |
+| Bull Rush vector redirect & collision trip | **Extend** `combat/tactical_options.ts` + `combat/bull_rush_resolver.ts` | `resolveBullRushImpact` | Prevents hardcoding Shock Trooper inside `bull_rush_resolver.ts`. |
+| Sudden metamagic substitution | **Extend** `magic/spell_cast_helpers.ts` (`planMetamagicSubstitutions`, `summarizeMetamagic`) | `magic/spell_cast_resolver.ts` | Reuses Divine Metamagic / Metamagic Song path with 0 slot bump + optional `noCastingTimeIncrease`. |
+| Split-move attack (melee, ranged, mounted, flight) | **Create** `combat/split_move_attack.ts` (`resolveSplitMoveAttackEligibility`) | `spring_attack`, `shot_on_the_run`, `ride_by_attack`, `flyby_attack` callers | Eliminates 4 fragmented split-move / AoO-suppression checks. |
+| Mounted combat feats (`mounted_archery`, `spirited_charge`, `trample`, `ride_by_attack`) | **Extend** `companions/ride_mount_tactics.ts`, `cartridge/dnd35e_ranged_adapter.ts`, `combat/charge_resolver.ts`, `combat/maneuvers_conditions.ts` | Mounted ranged attacks, mounted charge damage, mounted overrun/trample | Reuses existing `overrun_no_avoid` & `resolveChargeOutcome` rather than creating parallel combat paths. |
+| Ranged tactics (`manyshot`, `rapid_reload`, `snatch_arrows`) | **Extend** `cartridge/dnd35e_ranged_adapter.ts` & `cartridge/action_budget_hydration.ts` | `resolveDnD35eRangedAttack`, crossbow reload action cost, arrow-catch reaction | Reuses M243 `deflect_arrows` reaction gating & ammo consumption. |
+| Melee / movement / flight tactics (`quick_draw`, `run`, `whirlwind_attack`, `stunning_fist`, `snatch`, `wingover`) | **Extend** `cartridge/action_budget_hydration.ts`, `combat/cleave_whirlwind.ts`, `combat/pool_ability_resolver.ts`, `combat/maneuvers_conditions.ts`, `spatial/dnd35e_spatial_3d.ts`, `skills/terrain_traversal_resolver.ts` | Weapon draw cost, Run 4x/5x + running Jump `+4`, Whirlwind full-attack execution, Stunning Fist strike activation, Snatch improved grab, Wingover 180° turn | Reuses existing `resolveWhirlwindTargets`, `resolveStunningFistAttempt`, and `terrain_traversal_resolver.ts` `hasRunningStart`. |
+| Crit-scaled bonus dice & knockback riders | **Extend** `combat/declarative_strike_riders.ts` + `combat/strike_declarative_rider_apply.ts` | `combat/combat_exchange_phases.ts` / `combat/strike_on_hit_damage.ts` | Reuses M243 rider pipeline; zero feat-ID branches for *Overwhelming Critical* / *Tiger Blooded*. |
+| Temporary HP variable dial | **Extend** `combat/tactical_doctrine.ts` + `combat/combat_exchange_pipeline.ts` | `evaluateTacticalDoctrineModifiers` + post-melee-attack grant | Reuses Power Attack / Combat Expertise dial machinery for *Stone Power*. |
+| Prerequisite equivalence | **Extend** `src/rulesets/dnd35e/prerequisites.ts` (`expandOwnedFeatIdsWithEquivalents`) | `evaluatePrerequisiteAST` + builder prerequisite contexts | Eliminates one-off feat-ID alias checks across builder & validator. |
+| Skill substitution & strategic knowledge context | **Extend** `skills/skill_verb_helpers.ts`, `skills/social_combat_skill_verbs.ts`, `skills/living_world_intel_skills.ts` | Demoralize / Duel of Wills checks & tactical advantage Knowledge checks | Reuses `evaluateActorSkillCheck` SPOC for *Unnerving Calm* and *Veteran Knowledge*. |
+| Ally-adjacency tag & White Raven Defense aura | **Extend** `semantic_tags.ts` (`adjacent:ally`), `cartridge/dnd35e_dag_adapter.ts` (`resolveEntitySituationalTagContext`) | DAG evaluation & `dnd35e_passive_aura_helper.ts` | Generic `adjacent:ally` tag reusable across all teamwork/phalanx/White Raven feats. |
+| Melee crit & polymorph immunity parity (`oaken_resilience`) | **Extend** `combat/combat_exchange_phases.ts` (`immune:critical_hits` via `hasActorImmunity`) & `magic/spell_cast_effects.ts` (`case 'form_overlay'` hostile `immune:polymorph` check) | Melee crits & hostile polymorph spells | Ensures all 6 canonical `immune:*` tags on *Oaken Resilience* work end-to-end. |
+| Lethal stabilize intercept (`tempting_fate`) | **Extend** `combat/lethal_interception.ts` (`evaluateLethalDamageInterception`) | `cartridge/dnd35e_damage_processor.ts` (pass `previousHp`) | Runs cleanly inside the existing priority chain alongside *Fortunate Fate*, *Delay Death*, and *Defensive Roll*. |
+| Parity scanner & consumer index | **Extend** `scripts/audit-content-parity/ruleset_checks.ts` & `src_consumer_index.ts` | `bun scripts/audit-content-parity.ts --write` | Recognizes the 9 already-wired feat schema keys + `'transaction:'` & `'skill_context:'` dynamic tag prefixes. |
+
+**Step 1 Ordering:** All shared schema definitions (`effect_system.types.ts`, `dnd35e_system.types.ts`, `protocol_keys.constants.ts`) and core SPOC units (`spell_cast_components.ts`, `split_move_attack.ts`, `tactical_options.ts`, `prerequisites.ts`, `declarative_strike_riders.ts`, `dynamic_formulas.ts`, `semantic_tags.ts`) are implemented **first** before feature callers and JSON data updates.
 
 ---
 
 ## 3. Declarative Purity & Canonical Schema Audit
 
-| Behavior | Rejected Imperative Shortcut | Chosen Declarative Mechanism | Passes Litmus Test? |
+| Behavior | Rejected Imperative Shortcut | Chosen Declarative Schema / JSON Mechanism | Passes "New Content Mod" Litmus Test? |
 | --- | --- | --- | --- |
-| Heritage / Foe save bonuses | `if (featId === 'blood_calls_to_blood')` | `targetTagsAll` / `targetTagsAny` (+ `effectTagsAny` where RAW specifies spell/SLA/Su) projected by `computeMarginalConditionalSaveBonus` | **Yes** |
-| Infernal Sorcerer Heritage scaling | Hardcoded `value: 5` or feat-ID count | `valueFormula: { kind: 'feat_count', featTag: 'heritage:infernal_sorcerer', perFeatValue: 1 }` (`1×` per PHB2 p. 80 RAW) | **Yes** |
-| School / Discipline / Weapon targeted feats | `if (feat.id.startsWith('blade_meditation:'))` | `repeatable.targetCategory: 'discipline' \| 'school' \| 'weapon'` + `{target}` token expansion + `target: 'discipline_key_skill'` in `resolveFeatEffectBundle` | **Yes** |
-| Stance-gated proximity aura | Hardcoded `ironheart_aura` check in DAG | `passiveAura.sourceCondition: { selfTagsAll: ['martial_stance:discipline:iron_heart'] }` evaluated via `matchesEntityTagCondition` | **Yes** |
-| Crit Save-or-Die (`devastating_critical`) | Hardcoded weapon crit instant-kill check | `weaponStrikeRiders: [{ kind: 'crit_gated_save', dcBase: 10, dcHalfHd: true, dcAbility: 'str', instantDeath: true, effectTags: ['descriptor:death'], weaponCondition: { effectTagsAny: ['weapon:{target}'] } }]` | **Yes** |
-| Healing luck reroll & ally intercept | Feat ID check in `spell_cast_effects` / `immediate_reactions` | `poolAction: { kind: 'roll_reroll', eligibleRollKinds: ['healing'] }` and `poolAction: { kind: 'ally_attack_intercept', rangeFt: 5, incomingDamageMultiplier: 1.5, defaultPolicyEnabled: true }` | **Yes** |
-| Combat maneuvers & flight | Per-feat `hasFeat(actor, 'improved_trip')` switches | Registered `DND35E_RULE_KEY` booleans read through `resolveManeuverRuleOverrides` / `dnd35e_spatial_3d.ts` / `charge_resolver.ts` | **Yes** |
-| Meldshaper conditional bonus essentia | `if (feats.includes('bonus_essentia') && isMeldshaper)` | `essentiaPoolBonus: 1` + `essentiaPoolBonusIfMeldshaper: 2` read by `computeActorMeldshapingSummary` | **Yes** |
-| Canonical schema / tag hygiene | Dual `ruleOverrides` copies or dead `damage_type:cold` / `combat:charge` | Single canonical tags (`descriptor:cold`, `condition:charging`, `stance:charge`, `classification:spell`, `classification:sp`); remove duplicate dead `ruleOverrides`; zero uncached Zod `.parse()` in loops | **Yes** |
+| Form V/S spellcasting & Natural Spell | `if (hasWildShape && !hasFeat('natural_spell'))` | `resolveActorFormCastingCapability` reads active form overlay `creatureType` / `anatomyBodyPlan` / `tags` + `DND35E_RULE_KEY.AllowCastingInWildShape` / `trait:cast_in_wild_shape` | **Yes** — any new race/form/wild-shape feat works via JSON. |
+| Shock Trooper Directed Bull Rush & Domino Rush | `if (hasFeat('shock_trooper'))` inside `bull_rush_resolver.ts` | `tacticalOptions`: `kind: 'bull_rush_vector_redirect'` & `kind: 'bull_rush_collision_trip'` | **Yes** — any feat/monster can author lateral push or domino trip in JSON. |
+| Sudden Empower / Enlarge / Maximize / Widen | Custom `sudden_*` switch in `spell_cast_resolver.ts` | Existing 1/day `resourcePool` + `resourceSubstitutedMetamagic` (`requiredPoolId`, `allowedMetamagicFeatIds`, `baseCost: 1`, `costPerSlotBump: 0`, `noCastingTimeIncrease: true`, `requiresOwnedTargetFeat: false`) | **Yes** — any Sudden Metamagic feat (e.g., Sudden Still/Silent/Quicken) is pure JSON. |
+| Overwhelming Critical | `if (hasFeat('overwhelming_critical'))` in crit damage | `weaponStrikeRiders`: `kind: 'crit_bonus_dice'` (`dicePerMultiplierStep: '1d6'`) | **Yes** — any crit-scaled bonus dice feat/weapon is pure JSON. |
+| Stone Power | `if (hasFeat('stone_power'))` temp HP branch | `activatedAbilities[].variableDial`: `maxCapRule: 'fixed_5'`, `attackDeltaPerPoint: -1`, `tempHpPerPoint: 2`, `tempHpDurationRounds: 1` + `countsAsFeatIds: ['power_attack']` | **Yes** — any temp-HP combat dial feat is pure JSON. |
+| Tiger Blooded | `if (hasFeat('tiger_blooded'))` push branch | `weaponStrikeRiders`: `kind: 'knockback_on_hit'` (`pushDistanceFt: 5`, `saveType: 'fort'`, `dcBase: 10`, `dcHalfHd: true`, `dcAbility: 'str'`, `maxTargetRelativeSizeDelta: 0`, `attackerCondition`, `effectTagsAny`) | **Yes** — any knockback strike feat/maneuver is pure JSON. |
+| Unnerving Calm | `if (hasFeat('unnerving_calm'))` in Intimidate | `skillSubstitutions: [{ targetSkillId: 'intimidate', substituteSkillId: 'concentration', condition: { effectTagsAny: ['skill_context:duel_of_wills', 'skill_context:demoralize'] } }]` + conditional `+4` modifier | **Yes** — any skill-swap feat is pure JSON. |
+| White Raven Defense | Hardcoded ally-adjacent AC check | Self modifier (`selfTagsAll: ['martial_stance:discipline:white_raven', 'adjacent:ally']`, `selfTagsNone: ['condition:flat_footed']`) + `passiveAura` (`radiusFt: 5`, `includeSelf: false`, `sourceCondition` checking `martial_stance:discipline:white_raven` + `wielding:discipline_weapon:white_raven` + not flat-footed) | **Yes** — pure JSON using generic `adjacent:ally` tag. |
+| Tempting Fate | `if (hasFeat('tempting_fate'))` in damage processor | `resourcePool` (`1/day`) + `poolAction: { kind: 'lethal_stabilize_intercept', clampHp: -9, minPreviousHp: 1, autoStabilize: true }` | **Yes** — any 1/day death-clamp ability is pure JSON. |
+| Song of the White Raven Inspire Courage stacking | Hardcoded Bard+Crusader+Warblade sum in `bard.json` | `classLevelStackingOverrides: [{ targetClassId: 'bard', addClassIds: ['crusader', 'warblade'], targetScopeTagsAny: ['inspire_courage'] }]` consumed in `evaluateLevelMatrix` | **Yes** — serves all multiclass stacking feats via JSON. |
+| Quicken Legacy 3/day cap | Hardcoded `quicken_legacy` counter | `effectBundle.resourcePool` (`poolId: 'quicken_legacy_uses'`, `maxBase: 3`, `refreshCycle: 'rest_8h'`) + `poolActionCostOverrides[].fuelPoolId: 'quicken_legacy_uses'` | **Yes** — any daily-capped action-cost accelerator is pure JSON. |
+| Midnight Dodge / Stone Power prereq equivalence | Hardcoded feat alias map | `countsAsFeatIds: ['dodge']` / `['power_attack']` on `DnD35FeatDefinitionSchema` | **Yes** — zero alias sprawl in `.ts`. |
+
+- **Zero uncached Zod `.parse()` in hot loops:** All new fields are validated at load time by existing `DnD35FeatDefinitionSchema` / `DnD35EffectBundleSchema`.
+- **Canonical field & tag names:** Canonical `immune:*` (replacing `immunity:*` on `oaken_resilience`), `light:shadowy` / `light:darkness` (replacing `lighting:dim` / `lighting:darkness`), `skill_context:tactical_advantage` & `skill_context:running_jump`, `adjacent:ally`, and preserving `allow_casting_in_wild_shape` (asserted by existing test `tests/dnd35e/character_builder/feats_registry_and_mechanics.test.ts:256`).
 
 ---
 
-## 4. Step-by-Step Blueprint
+## 4. Cascading Effects & Dependency Check
 
-### Step 1 — Leaf Constants, Protocol Keys & Zod Schemas
-1. **New leaf module `src/rulesets/dnd35e/constants/martial_disciplines.constants.ts`:**
-   - Extract `DISCIPLINE_KEY_SKILL_MAP` and `DISCIPLINE_PREFERRED_WEAPONS_MAP` (pure `Readonly<Record<DnD35MartialDiscipline, ...>>` constants, importing only `type DnD35MartialDiscipline`).
-   - Re-export both from `src/rulesets/dnd35e/combat/initiator.ts` so all existing importers compile unchanged.
-2. **`src/rulesets/dnd35e/constants/protocol_keys.constants.ts`:**
-   - Add `DND35E_COMBAT_EFFECT_TAG.ShieldBashAcSuppressed = 'shield_bash_ac_suppressed'`.
-   - Add 15 entries to `DND35E_RULE_KEY`:
-     - `UnlimitedAoO: 'unlimited_aoo'`
-     - `FarShotRangeMultiplier: 'far_shot_range_multiplier'`
-     - `DeflectRangedOncePerRound: 'deflect_ranged_once_per_round'`
-     - `RetainShieldAcOnBash: 'retain_shield_ac_on_bash'`
-     - `UnarmedStrikeLethal: 'unarmed_strike_lethal'`
-     - `DisarmNoAoo: 'disarm_no_aoo'`
-     - `DisarmNoCounter: 'disarm_no_counter'`
-     - `FeintAsMoveAction: 'feint_as_move_action'`
-     - `OverrunTargetCannotAvoid: 'overrun_target_cannot_avoid'`
-     - `SunderNoAoo: 'sunder_no_aoo'`
-     - `TripNoAoo: 'trip_no_aoo'`
-     - `TripFollowupMeleeAttack: 'trip_followup_melee_attack'`
-     - `AwesomeBlowManeuver: 'awesome_blow_maneuver'`
-     - `FlyHoverInPlace: 'fly_hover_in_place'`
-     - `FlybySplitMoveStandard: 'flyby_split_move_standard'`
-3. **`src/rulesets/dnd35e/types/dnd35e.types.ts`:**
-   - Add `readonly unlimitedAoO?: boolean | undefined;` to `DnD35ActionBudget`.
-4. **`src/rulesets/dnd35e/types/dnd35e_system.types.ts`:**
-   - Add `'discipline'` to `DnD35FeatRepeatableSchema` `targetCategory` enum.
-   - Add `essentiaPoolBonusIfMeldshaper: z.number().int().nonnegative().optional()` on `DnD35FeatDefinitionSchema` (and `DnD35EffectBundleSchema`).
-5. **`src/rulesets/dnd35e/types/system/effect_system.types.ts`:**
-   - `DnD35ActivatedAbilityDescriptorSchema`: add `usesPerDay: z.number().int().positive().optional()`, `spellLikeCasterLevel: z.number().int().positive().optional()`, `scalingAbility: z.enum(['str', 'dex', 'con', 'int', 'wis', 'cha']).optional()`.
-   - `DnD35PassiveAuraSchema`: add `sourceCondition: DnD35ModifierTagConditionSchema.optional()`.
-   - `DnD35WeaponStrikeRiderSchema` (`crit_gated_save` variant): add `instantDeath: z.boolean().optional()`, `effectTags: z.array(z.string()).default([])`.
-   - `DnD35ChargeProfileSchema`: add `bonusDamageDice: z.string().optional()`, `grantsFullAttackOnFirstRound: z.boolean().optional()`.
-   - `DnD35PoolActionDescriptorSchema`: add `'healing'` to `eligibleRollKinds` (and to `DnD35RollKind` in `roll_intervention.ts`) AND add union member:
+| Planned Change | Upstream Callers / Fixtures | Downstream Consumers / Validation | Lateral Mirrors / Docs |
+| --- | --- | --- | --- |
+| `protocol_keys.constants.ts` new `DND35E_RULE_KEY` entries | None broken (additive constants) | `ruleset_checks.ts`, `src_consumer_index.ts`, feat JSONs | `CONTENT_PARITY_REPORT.md` |
+| `effect_system.types.ts` & `dnd35e_system.types.ts` optional/defaulted schema extensions | Zero breaking changes (all new fields optional or defaulted) | `scripts/run-validator.ts` (`dnd35e_validator.ts`), builder UI, `tactical_doctrine.ts` | `docs/SSOT_DND35E.md` (if new `.ts` file `split_move_attack.ts` added -> update `docs/ssot/ssot_dnd35e.json` & run `bun scripts/map-codebase.ts`) |
+| `resolveActorFormCastingCapability` in `spell_cast_components.ts` -> `spell_cast_resolver.ts` | Spellcast callers & tests | Blocks V/S spells in non-speaking/non-handed forms (e.g., wolf/bear Wild Shape or frog Baleful Polymorph); allows spells in speaking/handed Polymorph forms (e.g., giant/humanoid/fey) or with Still/Silent Spell or *Natural Spell* (Wild Shape only) | Verify zero regressions across all 1,184 existing tests |
+| `previousHp` passed to `evaluateLethalDamageInterception` in `dnd35e_damage_processor.ts` | Optional param (`previousHp?: number`) — backward compatible with all direct test callers | Enables *Tempting Fate* RAW gate (`previousHp >= 1`) | Add `lethal_stabilize_intercept` branch in `pool_ability_resolver.ts` (exhaustive switch!) |
+| `combat_exchange_phases.ts` melee `immune:critical_hits` + `spell_cast_effects.ts` hostile `immune:polymorph` | Existing combat & polymorph tests | Honors status-granted `immune:*` tags (`oaken_resilience`) in both melee and spells | Verify existing polymorph self-buff tests still work (hostile/unwilling check only, or `casterId !== targetId && isHostile`) |
+| `ruleset_checks.ts` (9 already-wired feat keys) + `src_consumer_index.ts` (`transaction:`, `skill_context:`) | `scripts/audit-content-parity.ts` | Regenerate `CONTENT_PARITY_REPORT.md` & `content_parity_baseline.json` via `bun scripts/audit-content-parity.ts --write` so `tests/scripts/audit_content_parity.test.ts` stays byte-identical | Also check `tests/core/audit_catalogue_lineage.test.ts`: run `bun run format` BEFORE `bun scripts/recompute-primitive-fingerprints.ts` |
+| **Downward Dependency Check (`lint:arch`)** | New `src/rulesets/dnd35e/combat/split_move_attack.ts` only imports from `types/`, `constants/`, `cartridge/dnd35e_dag_adapter.ts` or pure types (no cycles!) | Checked explicitly via `bun run lint:arch` in `./verify.sh` | Registered in `docs/ssot/ssot_dnd35e.json` |
+
+---
+
+## 5. Authentic Live-Pipeline Test Strategy
+
+Create **`tests/dnd35e/m244_feats_mz_parity.test.ts`** exercising real character creation (`applyCharacterCreationToPlayer`), chronological `applyLevelUpToActor`, real equipment equipping, real Wild Shape / Polymorph overlays, real combat resolution, and real spellcasting entry points (no synthetic `DnD35EntityData` shortcut blobs):
+
+1. **Form-Based Spellcasting Component Gate (`natural_spell` + Polymorph + Baleful Polymorph):**
+   - Druid enters Wild Shape (wolf/animal form): casting a V+S spell (`cure_light_wounds` / `entangle`) fails with form restriction; casting with `natural_spell` succeeds; casting a Silent+Still spell without `natural_spell` succeeds.
+   - Wizard under `polymorph` into a speaking, hand-equipped humanoid/giant form retains V+S spellcasting; under `baleful_polymorph` (non-speaking animal form), V+S spellcasting is blocked even if the caster somehow had `natural_spell` (since *Natural Spell* is Wild Shape-only), while Silent+Still still succeeds.
+2. **Sudden Metamagic (`sudden_empower`, `sudden_enlarge`, `sudden_maximize`, `sudden_widen`):**
+   - Real Sorcerer/Wizard casts `fireball` / `magic_missile` using `sudden_maximize` via `executeDnD35eSpellCast`: 0 spell slot level bump, no casting-time increase for spontaneous caster, pool decrements `1 -> 0`, second cast blocked until rest.
+3. **Shock Trooper (`heedless_charge`, `directed_bull_rush`, `domino_rush`):**
+   - Real Fighter with `power_attack`, `improved_bull_rush`, `shock_trooper`:
+     - `Directed Bull Rush`: charging Bull Rush redirects push diagonally (`lateralDirection`) by 1 square per square pushed.
+     - `Domino Rush`: bull rushing target A into adjacent target B triggers free trip attempts against both A and B without AoO.
+4. **Mounted Feats (`mounted_archery`, `ride_by_attack`, `spirited_charge`, `trample`):**
+   - Real mounted Fighter: `mounted_archery` halves mounted ranged penalties (`-4 -> -2` double move, `-8 -> -4` run); `ride_by_attack` passes `resolveSplitMoveAttackEligibility` without provoking AoO from target; `spirited_charge` applies `2x` melee charge damage (`3x` with lance); `trample` denies overrun avoidance (`overrun_no_avoid`) and grants mount hoof strike on prone target.
+5. **Ranged & Mobility Feats (`manyshot`, `rapid_reload`, `shot_on_the_run`, `snatch_arrows`, `quick_draw`, `run`, `spring_attack`, `whirlwind_attack`, `stunning_fist`, `snatch`, `wingover`):**
+   - `manyshot`: standard-action volley fires `2` arrows at BAB 6 (`-4`), `3` at BAB 11 (`-6`), `4` at BAB 16 (`-8`), applying precision damage once.
+   - `rapid_reload`: reduces light/hand crossbow reload from move -> free, heavy crossbow from full_round -> move.
+   - `snatch_arrows`: catching a deflected projectile adds it to inventory / returns thrown weapon instead of dropping it.
+   - `quick_draw`: weapon draw action cost evaluates to `free` (instead of `move`).
+   - `run`: run multiplier evaluates to `5x` (`4x` in heavy armor) + `+4` untyped bonus on running Jump via `terrain_traversal_resolver.ts`.
+   - `spring_attack` / `shot_on_the_run`: split-move eligibility allows move-before + attack + move-after without AoO from target.
+   - `whirlwind_attack`: full-attack routine strikes every hostile target in reach once at full BAB.
+   - `stunning_fist`: activates unarmed stun attempt via `resolveStunningFistAttempt` / strike pipeline, applying `stunned` on failed Fort save and decrementing daily pool.
+   - `snatch`: natural claw/bite hit on qualifying smaller target initiates free Improved Grab without AoO.
+   - `wingover`: flying turn check allows 180° free turn (spending 10 ft movement) without maneuverability violation.
+6. **ToB, Epic, Luck & Strategic Knowledge Feats:**
+   - `overwhelming_critical`: confirmed crit with x2 weapon adds `+1d6`, x3 adds `+2d6`, x4 adds `+3d6`.
+   - `stone_power`: dial value `3` applies `-3` attack and grants `6` temp HP for 1 round (non-stacking across iterative attacks); counts as `power_attack` for prerequisites.
+   - `tiger_blooded`: Tiger Claw strike while raging/wild-shaped/shifting knocks equal-or-smaller foe back 5 ft on failed Fort save (`10 + 1/2 HD + Str`) without AoO.
+   - `unnerving_calm`: substitutes Concentration for Intimidate on `skill_context:demoralize` / `skill_context:duel_of_wills` with `+4` bonus.
+   - `white_raven_defense`: grants `+1` AC self while in White Raven stance adjacent to an ally (not flat-footed) and `+1` AC passive aura to adjacent allies when wielding a White Raven discipline weapon.
+   - `tempting_fate`: requires a luck feat; when dropping from `>= 1` HP to `<= -10` HP, clamps to `-9` HP & stabilizes (1/day); does NOT save if already at `<= 0` HP.
+   - `veteran_knowledge`: `+2` Knowledge bonus applies when `skill_context:tactical_advantage` is active; `isFighterBonusFeat === true`.
+7. **Hidden RAW & Tag-Alignment Fixes:**
+   - `oaken_resilience`: active status blocks melee critical hit (`immune:critical_hits`), hostile `baleful_polymorph` (`immune:polymorph`), poison (`immune:poison`), sleep, paralysis, and stun.
+   - `shadow_heritage` & `shadowborn_warrior`: conditional bonuses activate under `light:shadowy` and `light:darkness`; `shadowborn_warrior.isFighterBonusFeat === true`.
+   - `thri_kreen_carapace`: stacks with an equipped *Amulet of Natural Armor* (`natural_armor_enhancement`)!
+   - `midnight_dodge`: satisfies `dodge` prerequisite AST node (`countsAsFeatIds: ['dodge']`).
+   - `song_of_the_white_raven`: Bard 1 / Warblade 7 gets effective Inspire Courage level 8 (`+2` morale) + swift-action activation.
+   - `quicken_legacy`: accelerates legacy pool action cost up to 3 times/day, then reverts to base cost until 8h rest.
+
+---
+
+## 6. Task-Specific Planning Considerations *(Self-Extending)*
+
+1. **Polymorph vs. Wild Shape Form Casting Capability & Still/Silent Interaction:**
+   - *Risk:* Incorrectly blocking a Wizard who polymorphed into a Hill Giant or Elf, OR allowing *Natural Spell* to bypass *Baleful Polymorph* (frog/toad).
+   - *Resolution:* Derive form capability from the highest-priority active form overlay (`PropertyOverlayComponent`) first, falling back to base race definition:
+     - **Speech (`canSpeakVerbal`):** True for `humanoid`, `monstrous_humanoid`, `giant`, `fey`, `outsider`, `dragon`, or forms with `trait:speech` / `languages.length > 0` (excluding `animal`, `vermin`, `ooze`, `plant` unless tagged `trait:speech` or `trait:cast_in_wild_shape` during Wild Shape). Note: Wild Shape overlays (`layerId === 'wild_shape'` or tag `'wild_shape'`) default `canSpeakVerbal = false` and `canPerformSomatic = false` unless the target form is an elemental/humanoid with hands or `allow_casting_in_wild_shape` / `trait:cast_in_wild_shape` is active!
+     - **Hands (`canPerformSomatic`):** False if the active form overlay suppresses hand/weapon slots (`suppressedSlots` includes `'main_hand'`/`'off_hand'`) OR has `anatomyBodyPlan` in `['quadruped', 'serpentine', 'avians', 'amorphous', 'vermin', 'fish']` without `trait:manipulative_hands` (unless bypassed by *Still Spell* or, for Wild Shape forms only, *Natural Spell*).
+     - Still Spell (`metamagic.suppressSomatic`) waives `canPerformSomatic`; Silent Spell (`metamagic.suppressVerbal`) waives `canSpeakVerbal`; SLAs (`isSla === true || spell.classification === 'sp'`) bypass both V and S per SRD.
+2. **Stone Power Temporary HP Non-Stacking Across Iterative Attacks:**
+   - *Risk:* A level 11 Fighter making 3 iterative melee attacks with Stone Power 5 could accidentally accumulate `30` temp HP instead of `10`.
+   - *Resolution:* Set `tempHp = Math.max(curDnd.tempHp ?? 0, grantedTempHp)` and record a 1-round expiry status (`stone_power_temp_hp`, `duration: 1`) so overlapping hits refresh/take max rather than summing, and temp HP cleanly clears at the start of the actor's next turn.
+3. **Shock Trooper Directed Bull Rush Diagonal Bounds & Domino Rush Recursion Guard:**
+   - *Risk:* Pushing diagonally could push out of map bounds or into an occupied square; Domino Rush tripping a secondary creature must never chain into an infinite maneuver loop.
+   - *Resolution:* Compute the stepped trajectory square-by-square using `displaceEntityAlongVector` / direct tile walk: if a `bull_rush_vector_redirect` option is active and `lateralDirection` (`-1` left / `+1` right perpendicular to `(dx, dy)`) is provided during a charge bull rush, clamp each step's `(stepDx, stepDy)` to `[-1, 1]` along the diagonal vector `clamp(dx + perpX, -1, 1), clamp(dy + perpY, -1, 1)`. If any step encounters a blocking creature (`stopReason === 'occupied_entity'` + `blockingEntityId`), and a `bull_rush_collision_trip` option is active, execute **one** non-recursive free trip (`resolveCombatManeuver({ maneuver: 'trip', overrides: { provokesAoO: false } })`) against both the primary defender and the blocking creature (skipping targets already prone or trip-immune).
+4. **`oaken_resilience` All 6 Canonical `immune:*` Tags:**
+   - *Risk:* `combat_exchange_phases.ts` did not previously check `immune:critical_hits` in melee, and `spell_cast_effects.ts` `case 'form_overlay'` did not check `immune:polymorph`.
+   - *Resolution:* Wire `hasActorImmunity(defenderImmunities, defenderSelfTags, 'critical_hits')` in melee critical confirmation (`combat_exchange_phases.ts` / `strike_on_hit_damage.ts`) and check `hasActorImmunity(targetImm, targetSelfTags, 'polymorph')` in `spell_cast_effects.ts` `case 'form_overlay'` whenever `unit.overlayMode === 'baleful_polymorph' || (casterId !== targetId && isHostile(state, casterId, targetId))`. Confirm `affliction_immunity.ts` already handles `IMMUNE_TAG_PREFIX = 'immune:'` (verified at line 13!).
+5. **`quicken_legacy` 3/Day Cap Without Breaking Uncapped Cost Overrides:**
+   - *Risk:* Existing `poolActionCostOverrides` like *Quicken Turning* (`maxUsesPerRound: 1`, unlimited/day) and *Song of the White Raven* (unlimited/day) must not require a fuel pool.
+   - *Resolution:* Add optional `fuelPoolId?: string` and `fuelPoolCost?: number` (default `1`) to `DnD35PoolActionCostOverrideSchema`. In `resolveEffectivePoolActionCost`, only check pool balance when `ov.fuelPoolId !== undefined`, return `appliedOverrideFuelPoolId` & `appliedOverrideFuelPoolCost`, and spend it in `pool_ability_resolver.ts` right where `appliedOverrideId` is committed.
+6. **`sudden_*` Spontaneous Casting Time Preservation:**
+   - *Risk:* In `spell_cast_helpers.ts`, applying any metamagic feat to a spontaneous caster (`Sorcerer`/`Bard`) normally increases casting time from `standard` -> `full_round` (PHB p. 88). RAW Sudden Metamagic (CArc p. 83) explicitly states it does **not** increase casting time!
+   - *Resolution:* Return `noCastingTimeIncreaseMetamagicIds: ReadonlySet<string>` from `planMetamagicSubstitutions` when `subRule.noCastingTimeIncrease === true`, and only bump spontaneous casting time if at least one applied metamagic feat is NOT in `noCastingTimeIncreaseMetamagicIds`.
+
+---
+
+## 7. Detailed Implementation Steps & Concrete Snippets
+
+### Step 1: Canonical Constants & Zod Schema Extensions (Tier 2 Foundation)
+1. **`src/rulesets/dnd35e/constants/protocol_keys.constants.ts`** — Add missing canonical `DND35E_RULE_KEY` entries (matching existing feat JSON ruleKeys so zero existing tests break):
+   - `AllowCastingInWildShape: 'allow_casting_in_wild_shape'`
+   - `MountedArcheryHalvePenalty: 'mounted_archery_halve_penalty'`
+   - `RideByAttackCharge: 'ride_by_attack_charge'`
+   - `SpiritedChargeMultiplier: 'spirited_charge_multiplier'`
+   - `MountedTrampleOverrun: 'mounted_trample_overrun'`
+   - `ManyshotStandardVolley: 'manyshot_standard_volley'`
+   - `RapidReloadCrossbow: 'rapid_reload_crossbow'`
+   - `ShotOnTheRunSplitMove: 'shot_on_the_run_split_move'`
+   - `SnatchDeflectedArrow: 'snatch_deflected_arrow'`
+   - `DrawWeaponFreeAction: 'draw_weapon_free_action'`
+   - `RunSpeedMultiplier: 'run_speed_multiplier'`
+   - `SpringAttackSplitMove: 'spring_attack_split_move'`
+   - `WhirlwindFullAttack: 'whirlwind_full_attack'`
+   - `StunningFistAttack: 'stunning_fist_attack'`
+   - `SnatchImprovedGrab: 'snatch_improved_grab'`
+   - `FlyWingoverTurn: 'fly_wingover_turn'`
+   - Add `DND35E_IMMUNITY_KEY.Polymorph = 'polymorph'` and `DND35E_IMMUNITY_KEY.CriticalHits = 'critical_hits'`.
+2. **`src/rulesets/dnd35e/types/system/effect_system.types.ts`**:
+   - Extend `activatedAbilities[].variableDial`:
+     ```ts
+     tempHpPerPoint: z.number().nonnegative().optional(),
+     tempHpDurationRounds: z.number().int().positive().optional(),
+     tempHpStatusId: z.string().optional(),
+     requiredStrikeTagsAny: z.array(z.string()).optional()
+     ```
+   - Extend `DnD35PoolActionDescriptorSchema` with `lethal_stabilize_intercept`:
      ```ts
      z.object({
-       kind: z.literal('ally_attack_intercept'),
-       rangeFt: z.number().int().positive().default(5),
-       incomingDamageMultiplier: z.number().positive().default(1.5),
-       defaultPolicyEnabled: z.boolean().default(true),
-       actionCost: z.enum(['free', 'swift', 'immediate']).default('immediate')
+       kind: z.literal('lethal_stabilize_intercept'),
+       clampHp: z.number().int().default(-9),
+       minPreviousHp: z.number().int().default(1),
+       autoStabilize: z.boolean().default(true),
+       actionCost: z.enum(['none', 'free', 'immediate']).default('immediate')
      })
      ```
-   - `DnD35ItemCreationProfileSchema.kind`: extend enum to `['scroll', 'epic_scroll', 'martial_script', 'psionic_tattoo', 'sanctified_relic', 'potion', 'magic_arms_and_armor', 'rod', 'staff', 'wand', 'wondrous_item', 'ring']`.
-   - Verify `DnD35ModifierValueFormulaSchema` `feat_count` supports `featTag` (`heritage:infernal_sorcerer`) with `perFeatValue: 1` (if `featTag` isn't already present on `feat_count`, add `featTag: z.string().optional()` and evaluate it cleanly in `modifiers/dynamic_formulas.ts`).
-6. **`src/rulesets/dnd35e/system_content_feat_ids_h_to_q.ts`:**
-   - Register `'infernal_sorcerer_heritage'` so the loader includes the new PHB2 A–L feat file automatically.
+   - Extend `DnD35WeaponStrikeRiderSchema` with `crit_bonus_dice` and `knockback_on_hit`:
+     ```ts
+     z.object({
+       kind: z.literal('crit_bonus_dice'),
+       id: z.string(),
+       dicePerMultiplierStep: z.string().default('1d6'),
+       weaponCondition: DnD35ModifierTagConditionSchema.optional()
+     }),
+     z.object({
+       kind: z.literal('knockback_on_hit'),
+       id: z.string(),
+       pushDistanceFt: z.number().int().positive().default(5),
+       provokesAoO: z.boolean().default(false),
+       saveType: z.enum(['fort', 'ref', 'will']).default('fort'),
+       dcBase: z.number().int().default(10),
+       dcHalfHd: z.boolean().default(true),
+       dcAbility: z.enum(['str', 'dex', 'con', 'int', 'wis', 'cha']).optional(),
+       maxTargetRelativeSizeDelta: z.number().int().optional(),
+       attackerCondition: DnD35ModifierTagConditionSchema.optional(),
+       effectTagsAny: z.array(z.string()).default([])
+     })
+     ```
+   - Extend `DnD35TacticalOptionSchema`:
+     ```ts
+     kind: z.enum([
+       'dial_penalty_redirect',
+       'setup_charge_payoff',
+       'bab_substitution',
+       'spell_rehearsal',
+       'bull_rush_vector_redirect',
+       'bull_rush_collision_trip'
+     ]),
+     requiresCharge: z.boolean().optional(),
+     maxLateralSquaresPerPushSquare: z.number().int().positive().optional(),
+     suppressTripAoO: z.boolean().optional(),
+     tripBothTargets: z.boolean().optional()
+     ```
+   - Extend `DnD35PoolActionCostOverrideSchema`:
+     ```ts
+     fuelPoolId: z.string().optional(),
+     fuelPoolCost: z.number().int().positive().optional()
+     ```
+   - Add `DnD35SkillSubstitutionSchema` & `DnD35ClassLevelStackingOverrideSchema` and attach optional arrays (`skillSubstitutions`, `classLevelStackingOverrides`) to `DnD35EffectBundleSchema` and `DnD35FeatDefinitionSchema`.
+3. **`src/rulesets/dnd35e/types/dnd35e_system.types.ts`**:
+   - Extend `DnD35ResourceSubstitutedMetamagicSchema`:
+     ```ts
+     requiredPoolTag: z.string().optional(),
+     requiredPoolId: z.string().optional(),
+     baseCost: z.number().int().nonnegative().default(1),
+     costPerSlotBump: z.number().int().nonnegative().default(1),
+     allowedMetamagicFeatIds: z.array(z.string()).optional(),
+     noCastingTimeIncrease: z.boolean().default(false),
+     ```
+   - Add `countsAsFeatIds: z.array(z.string()).default([])`, `skillSubstitutions`, and `classLevelStackingOverrides` to `DnD35FeatDefinitionSchema`.
 
-### Step 2 — Tier 2 Cartridge SPOC Resolvers
+### Step 2: Generalized Form-Based Spellcasting Component Gate & Sudden Metamagic
+1. **`src/rulesets/dnd35e/magic/spell_cast_components.ts`**:
+   - Export `resolveActorFormCastingCapability(state, casterId, casterDag, sysContent)` inspecting active form overlays (`PropertyOverlayComponent`: highest priority layer with `layerId === 'wild_shape'` or tags `'wild_shape'`/`'polymorphed'`/`'baleful_polymorphed'`/`'shapechanged'`) and base race definition.
+   - Determine `{ canSpeakVerbal, canPerformSomatic, isWildShapeForm, blockingFormLabel }`.
+   - In `magic/spell_cast_resolver.ts`, before expending slots/actions (when `!isSla && spell.classification !== 'sp'`):
+     - Check effective verbal requirement (`spell.components.verbal && !metaFlags.suppressVerbal`) and somatic requirement (`spell.components.somatic && !metaFlags.suppressSomatic`).
+     - If `isWildShapeForm` and caster has `allow_casting_in_wild_shape` ruleOverride or `trait:cast_in_wild_shape` tag, bypass Wild Shape V/S restrictions.
+     - Otherwise, if a required V or S component is blocked by current form, abort cleanly with descriptive feedback (`reportActorActionBlocked`).
+2. **`src/rulesets/dnd35e/magic/spell_cast_helpers.ts`**:
+   - Extend `planMetamagicSubstitutions`:
+     - Support `subRule.allowedMetamagicFeatIds` validation.
+     - Support `subRule.requiredPoolId` (matching directly in `poolComp.pools`) in addition to `subRule.requiredPoolTag`.
+     - Track `noCastingTimeIncreaseFeatIds: ReadonlySet<string>` when `subRule.noCastingTimeIncrease === true`.
+   - Update spontaneous casting-time escalation check in `spell_cast_resolver.ts` to ignore metamagic feats in `noCastingTimeIncreaseFeatIds`.
 
-#### Step 2a: Effect Bundles, Builder Class Skills, Dynamic Formulas & Conditional Saving Throws
-- **`src/rulesets/dnd35e/effect_bundle.ts`:**
-  - Substitute `{target}` across `grantedTags`, `modifiers[].condition` (`selfTagsAll`/`Any`/`None`, `targetTagsAll`/`Any`/`None`, `effectTagsAll`/`Any`/`None`), `weaponStrikeRiders[].weaponCondition`, and `weaponStrikeRiders[].effectTags` via pure helper `substituteTargetToken(tags, targetId)`.
-  - If modifier `target === 'discipline_key_skill'` and `targetId` is a valid `DnD35MartialDiscipline`, resolve `target = DND35E_TAG_PREFIX.Skill + DISCIPLINE_KEY_SKILL_MAP[targetId]` (imported from leaf `martial_disciplines.constants.ts`).
-  - In `isSchoolTargeted`, also bind `school:${targetId}` onto save modifiers (`save_all`, `saves`, `fort`, `ref`, `will`) — fixing `arcane_defense:<school>`.
-- **`src/rulesets/dnd35e/modifiers/dynamic_formulas.ts`:**
-  - Ensure `feat_count` counts matching feats carrying `featTag` (in `featDef.grantedTags` or `featDef.effectBundle.grantedTags`) multiplied by `perFeatValue` (`1` for `infernal_sorcerer_heritage` / `infernal_sorcerer_resistance` per PHB2 p. 80 RAW).
-- **`src/rulesets/dnd35e/builder/builder_core.ts` & Creation/Level-Up Callers:**
-  - Add optional 4th parameter `featIds?: ReadonlyArray<string>` to `getEffectiveClassSkillIds(classDef, domainIds, sysContent, featIds)`, collecting `classSkillsAdded` from both `featDef` and `featDef.effectBundle`.
-  - Pass selected feats from `builder_validation.ts`, `character_builder.ts`, and `DnD35eSharedSkillsStep.tsx`.
-  - In `ledger_companion_and_mods.ts` (`applyFeatGrantedManeuversAndClassSkills`), also merge top-level/bundle `featDef.classSkillsAdded` into `grantedClassSkills`.
-- **`src/rulesets/dnd35e/combat/saving_throw_resolver.ts`:**
-  - Update `computeMarginalConditionalSaveBonus(state, entityId, saveType, effectiveEffectTags, sourceEntityId?)`:
-    - Project `sourceSelfTags` when `sourceEntityId !== undefined` via `projectDnD35ActorSemanticTags(...)`.
-    - Resolve `featMods` via `resolveFeatEffectBundle(featDef, rawFeatId, sysContent)`.
-    - Match conditional modifiers having ANY of `effectTagsAny`, `effectTagsAll`, `targetTagsAny`, `targetTagsAll`, `targetTagsNone`.
-    - Compute baseline with `{ selfTags: baseSelfTags }` ONLY and conditioned with `{ selfTags: baseSelfTags, effectTags, targetTags }` so there is zero double-counting against the cached DAG save total.
+### Step 3: Declarative Bull Rush Tactical Options (Shock Trooper) & Split-Move Attack SPOC
+1. **`src/rulesets/dnd35e/combat/tactical_options.ts` & `src/rulesets/dnd35e/combat/bull_rush_resolver.ts`**:
+   - Add `resolveBullRushTacticalEnhancements(options, { isCharge, selfTags, doctrineSettings })` in `tactical_options.ts`.
+   - Extend `resolveBullRushImpact` params with optional `isCharge?: boolean`, `lateralDirection?: -1 | 0 | 1`, `forcedTripRolls?: { primary?: ...; secondary?: ... }`.
+   - When `bull_rush_vector_redirect` is active (and `isCharge` if `requiresCharge`), step each square along the diagonal `(clamp(dx + perpX, -1, 1), clamp(dy + perpY, -1, 1))`.
+   - When displacement stops due to a blocking creature (`blockingEntityId`) and `bull_rush_collision_trip` is active, execute one non-recursive free Trip against both `defenderId` and `blockingEntityId` (applying `prone` on success, respecting `suppressTripAoO`). Return `{ dominoTripTriggered, trippedEntityIds }` on `BullRushImpactResult`.
+2. **`src/rulesets/dnd35e/combat/split_move_attack.ts`** (new focused SPOC module):
+   - Export `resolveSplitMoveAttackEligibility(state, actorId, params: { mode: 'melee' | 'ranged' | 'mounted_charge' | 'fly'; movedBeforeFt: number; moveAfterFt: number; maxSpeedFt: number; targetEntityId?: EntityId })` checking `spring_attack_split_move`, `shot_on_the_run_split_move`, `ride_by_attack_charge`, and `flyby_attack` rule overrides, validating `movedBeforeFt + moveAfterFt <= maxSpeedFt`, and returning `{ allowed, provokesAoOFromTarget, remainingMoveFt, reason }`.
 
-#### Step 2b: Feat/Item SLAs, Healing Reroll, Ally Attack Intercept (Toggle + Reaction Modal) & Essentia
-- **`src/rulesets/dnd35e/magic/sla_scaling.ts`:**
-  - Extend `collectActorSpellLikeAbilities(state, entityId, sysContent, runtime?)` to scan `dndData.feats` (top-level + `effectBundle` `activatedAbilities` with `spellLikeSpellId`) and equipped items (`resolveEffectiveItemDefinition` -> `effectBundle.activatedAbilities` with `spellLikeSpellId`), safely skipping any spell ID not yet authored in `sysContent.spells`.
-- **`src/rulesets/dnd35e/combat/roll_intervention.ts` & `magic/spell_cast_effects.ts`:**
-  - Add `'healing'` to `DnD35RollKind`.
-  - Invoke `evaluateRollInterventions` in `spell_cast_effects.ts` healing branch when `'healing'` reroll pools (`healers_luck`) are armed and ready.
-- **`src/rulesets/dnd35e/combat/immediate_reactions.ts`, `magic/pending_reaction_resolver.ts`, `combat/pool_ability_resolver.ts`, `cartridge/dnd35e_combat_adapter.ts`, `cartridge/dnd35e_ranged_adapter.ts`, `rendering/ui/cartridges/dnd35e/DnD35eSheetAttacksCol.tsx`:**
-  - Wire `poolAction.kind === 'ally_attack_intercept'` (`good_karma`) through the **existing Immediate Reaction Policy + `PendingReactionPromptModal` architecture**:
-    - Default **ON** (`enabled: true`, `trigger: 'before_any_attack'`, `mode: 'auto_trigger'`) whenever `poolAction.defaultPolicyEnabled` is true and no explicit override disables it in `TacticalDoctrineComponent.reactionPolicies[poolId]`.
-    - Exposed cleanly in `DnD35eSheetAttacksCol.tsx`'s existing `Abilities & Pools` reaction toggle chips (`Off` / `Before Any Attack` + `Auto` / `Prompt` / `Arm Next`) with default-ON visual parity when `policy === undefined` and `defaultPolicyEnabled === true`.
-    - Before resolving an attack against `defenderId` (melee or ranged), check adjacent allies (`<= rangeFt`) who have a ready `ally_attack_intercept` pool, an available `immediate` action, AND satisfy RAW reach/range (`isTargetWithinMeleeReach` for melee, or within weapon `maxRangeFt` for ranged).
-    - If reactor's policy mode is `auto_pause_prompt` (and reactor is player/companion), pause & populate `GameState.pendingReactionPrompt` (`PendingReactionPromptModal`) with an intercept option + Decline!
-    - When triggered (either via `auto_trigger`, armed `pre_arm_next_roll`, or player choosing the modal option in `resolveDnD35ePendingReactionPrompt`): spend 1 pool charge + immediate action, redirect the attack onto the reactor (`resolveAttackRedirectionReaction`), resolve the original attack roll against the **reactor's AC**, and if it hits, scale incoming damage by `incomingDamageMultiplier` (`1.5×`, per `GOOD_KARMA_LUCK.md` RAW).
-- **`src/rulesets/dnd35e/magic/incarnum.ts`:**
-  - In `computeActorMeldshapingSummary`: after computing `maxShapedSoulmelds`, sum `essentiaPoolBonus` plus `(maxShapedSoulmelds > 0 ? feat.essentiaPoolBonusIfMeldshaper : 0)` across feats/bundles (`bonus_essentia`).
+### Step 4: Mounted, Ranged, Melee, Movement & Flight Primitives
+1. **Mounted (`mounted_archery`, `ride_by_attack`, `spirited_charge`, `trample`):**
+   - `cartridge/dnd35e_ranged_adapter.ts`: accept `mountMoveState?: 'single' | 'double' | 'run'`; apply `-4` (double move) or `-8` (run) mounted ranged penalty, halved to `-2` / `-4` when `mounted_archery_halve_penalty` is active.
+   - `combat/charge_resolver.ts` & `combat/combat_exchange_phases.ts`: when charging while mounted (`mounted:true`) with `spirited_charge_multiplier`, apply `2x` melee charge damage (`3x` if wielding a lance / `weapon:lance`).
+   - `combat/maneuvers_conditions.ts` & `companions/ride_mount_tactics.ts`: honor `mounted_trample_overrun` alongside `overrun_no_avoid` (denies target avoidance on mounted overrun and triggers free mount hoof attack against knocked-prone target).
+2. **Ranged (`manyshot`, `rapid_reload`, `snatch_arrows`):**
+   - `cartridge/dnd35e_ranged_adapter.ts`:
+     - Add `useManyshot?: boolean` option: when `manyshot_standard_volley` is active and `distanceFt <= 30`, compute arrow count `min(4, 2 + floor(max(0, bab - 6) / 5))` (requires BAB `>= 6`), apply `-(arrowCount * 2)` attack penalty, consume `arrowCount` ammo, roll base weapon damage `arrowCount` times while applying precision damage once!
+     - Extend `deflect_arrows` reaction check: if defender also has `snatch_deflected_arrow` (`snatch_arrows`) and a free hand, catch the projectile (returning `snatched: true` and permitting immediate counter-throw for thrown weapons).
+   - `cartridge/action_budget_hydration.ts` (or `dnd35e_ranged_adapter.ts` helper `resolveCrossbowReloadActionCost`): when `rapid_reload_crossbow` is active (matching parameterized weapon or crossbow class), step down `move -> free` (light/hand crossbow) and `full_round -> move` (heavy crossbow).
+3. **Melee, Movement & Flight (`quick_draw`, `run`, `whirlwind_attack`, `stunning_fist`, `snatch`, `wingover`):**
+   - `cartridge/action_budget_hydration.ts`: export `resolveDrawWeaponActionCost(state, actorId)` returning `'free'` when `draw_weapon_free_action` is active (else `'move'`); wire into equip/draw handler.
+   - `cartridge/dnd35e_dag_adapter.ts` / `spatial/terrain_traversal_resolver.ts`: export `resolveRunSpeedMultiplier(ruleOverrides, armorCategory)` returning `5` (or `4` in heavy armor) when `run_speed_multiplier` is active (else `4` / `3` in heavy armor). In `terrain_traversal_resolver.ts`, project `'skill_context:running_jump'` when `params.hasRunningStart === true` so `run.json`'s `+4` Jump modifier applies automatically.
+   - `combat/cleave_whirlwind.ts` & `combat/combat_exchange_pipeline.ts`: wire `canExecuteWhirlwindAttack(ruleOverrides)` (`whirlwind_full_attack`) and `executeWhirlwindFullAttack` executing one full-BAB melee strike against every hostile in reach (reusing `resolveWhirlwindTargets`).
+   - `combat/pool_ability_resolver.ts`: wire `stunning_fist_attack` rule override into unarmed strike Stunning Fist eligibility/activation (reusing existing `computeStunningFistUses` & `resolveStunningFistAttempt`).
+   - `combat/maneuvers_conditions.ts` / `combat/combat_exchange_phases.ts`: honor `snatch_improved_grab` (claw/bite hit vs target at least 3 size categories smaller initiates free Improved Grab without AoO).
+   - `spatial/dnd35e_spatial_3d.ts`: honor `fly_wingover_turn` to permit a 180° turn (at 10 ft movement cost) regardless of maneuverability class once per round.
 
-#### Step 2c: Combat Maneuvers, Unlimited AoOs, Ranged Far Shot / Deflect Arrows, Shield Bash & Unarmed Lethal
-- **`src/rulesets/dnd35e/action_economy.ts`, `cartridge/action_budget_hydration.ts`, `combat/action_economy_reactions.ts`, `combat/opportunist_reaction.ts`, `combat/retaliation_resolver.ts`, `cartridge/dnd35e_combat_adapter.ts`, `ui/dnd35e_ui_hotbar.ts`:**
-  - Export `canMakeAttackOfOpportunity(budget)` and `consumeAttackOfOpportunity(budget)` in `action_economy.ts`.
-  - Hydrate `unlimitedAoO: true` in `action_budget_hydration.ts` when `DND35E_RULE_KEY.UnlimitedAoO` is present.
-  - Route all 5 AoO callers through `canMakeAttackOfOpportunity` & `consumeAttackOfOpportunity` (with deterministic per-exchange chain depth cap).
-- **`src/rulesets/dnd35e/combat/maneuvers_conditions.ts`, `bull_rush_resolver.ts`, `grapple_resolver.ts`:**
-  - Export `resolveManeuverRuleOverrides(maneuver, ruleOverrides, selfTags)` and refactor `bull_rush_resolver.ts:135` & `grapple_resolver.ts:69` to call it (evicting inline `ruleOverrides` scans).
-  - Honor `DisarmNoAoo`, `DisarmNoCounter`, `FeintAsMoveAction`, `OverrunTargetCannotAvoid`, `SunderNoAoo`, `TripNoAoo`, `TripFollowupMeleeAttack`, and export `resolveAwesomeBlowManeuver`.
-- **`src/rulesets/dnd35e/cartridge/dnd35e_ranged_adapter.ts`:**
-  - Consume `DND35E_RULE_KEY.FarShotRangeMultiplier` (`1.5×` projectile/crossbow, `2.0×` thrown) in `resolveRangedAttackProfile`.
-  - Consume `DND35E_RULE_KEY.DeflectRangedOncePerRound` (once/round via `canUseTriggeredReactionThisRound`, free hand, not flat-footed) in `executeDnD35eRangedAttack`.
-- **`src/rulesets/dnd35e/cartridge/dnd35e_equipped_item_dag.ts` & `combat/combat_exchange_pipeline.ts`:**
-  - Gate non-buckler shield AC modifiers with `selfTagsNone: [DND35E_COMBAT_EFFECT_TAG.ShieldBashAcSuppressed]` and apply 1-round suppression on shield bash unless `DND35E_RULE_KEY.RetainShieldAcOnBash` is active.
-- **`src/rulesets/dnd35e/combat/combat_exchange_roll_phase.ts` & `cartridge/dnd35e_damage_processor.ts`:**
-  - Per D4 (PHB p. 139 RAW): unarmed strikes without `DND35E_RULE_KEY.UnarmedStrikeLethal` deal nonlethal damage by default (or `-4` attack penalty when opting for lethal via combat option).
-  - In `dnd35e_damage_processor.ts:193`: route instances tagged `DND35E_IMMUNITY_KEY.Nonlethal` or `DND35E_DAMAGE_MODE_TAG.Nonlethal` into `nonlethalToAdd`.
+### Step 5: ToB, Epic, Luck, Immunities & Hidden RAW Engine Wiring
+1. **`combat/declarative_strike_riders.ts` & `combat/strike_declarative_rider_apply.ts`**:
+   - Handle `crit_bonus_dice` (pass `critMultiplier` into `EvaluateDeclarativeWeaponStrikeRidersParams`; when `isCriticalConfirmed && critMultiplier >= 2`, roll `(critMultiplier - 1)` instances of `dicePerMultiplierStep` and add to bonus damage).
+   - Handle `knockback_on_hit` (check `attackerCondition`, `effectTagsAny`, `maxTargetRelativeSizeDelta`, roll Fort save vs `dcBase + halfHd + abilityMod`; on failure, queue push for `strike_declarative_rider_apply.ts` to call `displaceEntityAlongVector` with `provokesAoO: rider.provokesAoO`).
+2. **`combat/tactical_doctrine.ts` & `combat/combat_exchange_pipeline.ts`**:
+   - Return `tempHpGranted`, `tempHpDurationRounds`, `tempHpStatusId` from `evaluateTacticalDoctrineModifiers` when a dial with `tempHpPerPoint` is set > 0; apply non-stacking `Math.max(existingTempHp, tempHpGranted)` + 1-round status on melee attack/full attack in `combat_exchange_pipeline.ts`.
+3. **`combat/lethal_interception.ts` & `cartridge/dnd35e_damage_processor.ts`**:
+   - Pass `previousHp` into `evaluateLethalDamageInterception`.
+   - Add Priority 2.6 step checking actor `resourcePool`s whose `poolAction.kind === 'lethal_stabilize_intercept'`: if `previousHp >= action.minPreviousHp`, pool has `>= 1` charge, and action budget allows `action.actionCost`, spend 1 charge, clamp `fighter.hp = action.clampHp` (`-9`), set `isStable = action.autoStabilize`, log message, and return `deathPrevented: true`.
+   - Add exhaustive `case 'lethal_stabilize_intercept'` handler in `pool_ability_resolver.ts`.
+4. **`prerequisites.ts` (`expandOwnedFeatIdsWithEquivalents`)**:
+   - Expand `ctx.ownedFeats` with `featDef.countsAsFeatIds` inside `evaluatePrerequisiteAST` (when `sysContent?.feats` is provided) and builder prerequisite context helpers.
+5. **`skills/skill_verb_helpers.ts`, `skills/social_combat_skill_verbs.ts`, `skills/living_world_intel_skills.ts`**:
+   - In `evaluateActorSkillCheck`, inspect active `skillSubstitutions` matching `targetSkillId` + `condition`; if higher or applicable, substitute `substituteSkillId`'s effective modifier.
+   - Project `'skill_context:demoralize'` / `'skill_context:duel_of_wills'` in `social_combat_skill_verbs.ts` and `'skill_context:tactical_advantage'` in `living_world_intel_skills.ts`.
+6. **`semantic_tags.ts` & `cartridge/dnd35e_dag_adapter.ts`**:
+   - Project `'adjacent:ally'` in `resolveEntitySituationalTagContext` when any living non-hostile entity (distinct from self) is within 5 ft.
+7. **`modifiers/dynamic_formulas.ts`**:
+   - Support `classLevelStackingOverrides` when computing `evaluateLevelMatrix` (`source === 'class_level'`) so `song_of_the_white_raven` sums `bard + crusader + warblade` levels for Inspire Courage!
+8. **`progression/ledger_resource_pools.ts` & `combat/pool_ability_resolver.ts`**:
+   - Honor optional `fuelPoolId` / `fuelPoolCost` on `DnD35PoolActionCostOverride` (enforcing `quicken_legacy` 3/day cap).
+9. **`combat/combat_exchange_phases.ts` & `magic/spell_cast_effects.ts`**:
+   - Honor `hasActorImmunity(defenderImm, defenderTags, 'critical_hits')` in melee crit confirmation.
+   - Honor `hasActorImmunity(targetImm, targetTags, 'polymorph')` in `spell_cast_effects.ts` `case 'form_overlay'` for hostile/unwilling polymorph & baleful polymorph.
 
-#### Step 2d: Instant-Death Crit Riders, Maneuver Strike Modifiers, Dire Charge, Conditional Passive Auras & Flight
-- **`src/rulesets/dnd35e/combat/declarative_strike_riders.ts` & `strike_declarative_rider_apply.ts`:**
-  - Propagate `instantDeath?: boolean` and `effectTags?: ReadonlyArray<string>` on `crit_gated_save`; apply death check respecting death-effect / critical / undead / construct immunities.
-- **`src/rulesets/dnd35e/combat/maneuver_resolver.ts`:**
-  - Pass `effectTags: ['maneuver:strike', \`discipline:${maneuver.discipline}\`]` and resolve `maneuver_strike_damage` & `maneuver_save_dc` modifiers (`blade_meditation`).
-- **`src/rulesets/dnd35e/combat/charge_resolver.ts` & `spatial/dnd35e_spatial_3d.ts`:**
-  - Aggregate feat/bundle `chargeProfile` entries in `resolveActorChargeBonusProfile` (`grantsFullAttackOnFirstRound` for `dire_charge`).
-  - Consume `DND35E_RULE_KEY.FlybySplitMoveStandard` in `executeDnD35eFlybyAttackFlow` (`charge_resolver.ts`) and `DND35E_RULE_KEY.FlyHoverInPlace` (`hover` / wing gust) in `dnd35e_spatial_3d.ts`.
-- **`src/rulesets/dnd35e/cartridge/dnd35e_passive_aura_helper.ts`:**
-  - Check `aura.sourceCondition` against bearer's `selfTags` via `matchesEntityTagCondition` and include conditional-aura active state inside `computePassiveAuraSourcesCacheSignature`.
+### Step 6: Tier 3 Feat JSON Updates (`public/data/rulesets/dnd35e/feats/*.json`)
+Update the targeted M–Z feat JSONs cleanly:
+- **`sudden_empower.json`, `sudden_enlarge.json`, `sudden_maximize.json`, `sudden_widen.json`:** Add `resourceSubstitutedMetamagic` linking each feat's 1/day `resourcePool` (`requiredPoolId`, `allowedMetamagicFeatIds: ['empower_spell' | 'enlarge_spell' | 'maximize_spell' | 'widen_spell']`, `baseCost: 1`, `costPerSlotBump: 0`, `requiresOwnedTargetFeat: false`, `noCastingTimeIncrease: true`).
+- **`shock_trooper.json`:** Add `directed_bull_rush` (`kind: 'bull_rush_vector_redirect'`, `requiresCharge: true`, `maxLateralSquaresPerPushSquare: 1`) and `domino_rush` (`kind: 'bull_rush_collision_trip'`, `suppressTripAoO: true`, `tripBothTargets: true`) to `tacticalOptions`.
+- **`oaken_resilience.json`:** Replace `immunity:*` with canonical `immune:critical_hits`, `immune:poison`, `immune:sleep`, `immune:paralysis`, `immune:stun`, and add missing `immune:polymorph`.
+- **`shadow_heritage.json`, `shadowborn_warrior.json`:** Fix `["lighting:dim", "lighting:darkness"]` -> `["light:shadowy", "light:darkness"]`; set `shadowborn_warrior.isFighterBonusFeat: true`.
+- **`veteran_knowledge.json`:** Replace `context:tactical_advantage` -> `skill_context:tactical_advantage`; set `isFighterBonusFeat: true`.
+- **`thri_kreen_carapace.json`:** Change `type: "natural_armor_enhancement"` -> `type: "natural_armor"` + `stackWithSameTypeGroup: "natural_armor_bonus_increase"`.
+- **`run.json`:** Add `+4` untyped `skill:jump` modifier gated on `effectTagsAny: ["skill_context:running_jump"]`.
+- **`overwhelming_critical.json`:** Replace dead `epic:overwhelming_critical:{target}` tag with `weaponStrikeRiders: [{ kind: 'crit_bonus_dice', id: 'overwhelming_critical_dice', dicePerMultiplierStep: '1d6', weaponCondition: { effectTagsAny: ['weapon:{target}'] } }]`.
+- **`stone_power.json`:** Replace dead `tob:stone_power` tag with `countsAsFeatIds: ['power_attack']` + `activatedAbilities` `variableDial` (`maxCapRule: 'fixed_5'`, `attackDeltaPerPoint: -1`, `tempHpPerPoint: 2`, `tempHpDurationRounds: 1`, `tempHpStatusId: 'stone_power_temp_hp'`).
+- **`tiger_blooded.json`:** Replace dead `tob:tiger_blooded` tag with `weaponStrikeRiders: [{ kind: 'knockback_on_hit', id: 'tiger_blooded_knockback', pushDistanceFt: 5, provokesAoO: false, saveType: 'fort', dcBase: 10, dcHalfHd: true, dcAbility: 'str', maxTargetRelativeSizeDelta: 0, attackerCondition: { selfTagsAny: ['status:rage_active', 'wild_shape', 'status:shifting_active'] }, effectTagsAny: ['strike:discipline:tiger_claw'] }]`.
+- **`unnerving_calm.json`:** Replace dead `tob:unnerving_calm` tag with `skillSubstitutions` (`intimidate` -> `concentration` on `skill_context:duel_of_wills` / `skill_context:demoralize`) + `+4` untyped modifier on `skill:concentration` / `skill:intimidate` in those contexts.
+- **`white_raven_defense.json`:** Replace dead `tob:white_raven_defense` tag with self `+1` AC modifier (`martial_stance:discipline:white_raven` + `adjacent:ally` + not `condition:flat_footed`) + `passiveAura` (`radiusFt: 5`, `includeSelf: false`, `+1` AC for adjacent allies when `martial_stance:discipline:white_raven` + `wielding:discipline_weapon:white_raven` + not `condition:flat_footed`).
+- **`tempting_fate.json`:** Replace dead `luck:tempting_fate` tag with `prerequisites: { type: 'min_feat_count', featCategory: 'general', tagsAny: ['feat:luck'], minCount: 1 }` (or exact luck-feat predicate matching existing luck feats — verified before edit) + `effectBundle.resourcePool` (`1/day`, `poolAction: { kind: 'lethal_stabilize_intercept', clampHp: -9, minPreviousHp: 1, autoStabilize: true }`).
+- **`midnight_dodge.json`:** Remove dead `incarnum:midnight_dodge` tag; add `countsAsFeatIds: ['dodge']`.
+- **`quicken_spell_like_ability.json` & `rapid_shot.json`:** Remove dead duplicate `ruleOverrides` (`quicken_sla_3_per_day`, `rapid_shot_extra_ranged_attack`).
+- **`protection_devotion.json`:** Replace unregistered `devotion:protection` with canonical `aura:protection_devotion`.
+- **`song_of_the_white_raven.json`:** Add `classLevelStackingOverrides: [{ targetClassId: 'bard', addClassIds: ['crusader', 'warblade'], targetScopeTagsAny: ['inspire_courage'] }]`.
+- **`quicken_legacy.json`:** Add `effectBundle.resourcePool` (`quicken_legacy_uses`, `maxBase: 3`, `refreshCycle: 'rest_8h'`) and set `fuelPoolId: 'quicken_legacy_uses'` on its `poolActionCostOverride`.
 
-### Step 3 — Tier 3 JSON Updates (`public/data/rulesets/dnd35e/feats/[a-l]*.json`)
-All **35 parity-report files** + **all hidden A–L bug fixes** + **new `infernal_sorcerer_heritage.json`**:
-
-| File | Exact Declarative Change |
-| --- | --- |
-| `arcane_defense.json` | Replace dead `effect:spell`/`effect:spell_like` with `["classification:spell", "classification:sp"]` (bound automatically to `school:{target}` via Step 2a) |
-| `armor_skin.json`, `draconic_skin.json`, `deformity_skin.json` | Fix `target: "ac", type: "natural_armor_enhancement"` -> `target: "natural_armor", type: "untyped"`; keep `deformity_skin` `repeatable: { mode: "stacking" }` per HoH p. 121 RAW |
-| `augment_summoning.json` | Delete dead `ruleOverrides: [{ ruleKey: "summoned_creature_str_con_enhancement" }]` |
-| `azure_toughness.json` | Replace dead `incarnum:azure_toughness` with `feat:azure_toughness` |
-| `blade_meditation.json` | Add `repeatable: { mode: "targeted", targetCategory: "discipline" }`, replace `tob:blade_meditation:{target}` with `feat:blade_meditation:{target}`, add `+1` `maneuver_strike_damage`, `+1` `maneuver_save_dc`, and `+2` `discipline_key_skill` modifiers |
-| `blood_calls_to_blood.json` | Fix `targetTagsAny: ["subtype:evil", "type:outsider"]` -> `targetTagsAll: ["type:outsider", "subtype:evil"]` + `effectTagsAny: ["classification:spell", "classification:sp", "classification:su"]` |
-| `bonus_essentia.json` | Replace `incarnum:bonus_essentia` with `feat:bonus_essentia`, set `essentiaPoolBonus: 1` & `essentiaPoolBonusIfMeldshaper: 2` |
-| `cobalt_charge.json` | Replace `incarnum:cobalt_charge` with `feat:cobalt_charge`; replace `combat:charge` with `selfTagsAny: ["condition:charging", "stance:charge"]` |
-| `cobalt_power.json` | Replace `incarnum:cobalt_power` with `feat:cobalt_power`; scope attack/damage `perPointModifiers` to `selfTagsAll: ["stance:power_attack"]` + add `+1 insight` `bull_rush`, `overrun`, `sunder` per point |
-| `cold_focus.json`, `greater_cold_focus.json` | Remove dead `damage_type:cold`, retain canonical `descriptor:cold` |
-| `communicator.json` | Keep/update `activatedAbilities` with canonical `spellLikeSpellId` + `usesPerDay: 1` + `spellLikeCasterLevel: 1` for existing spells `arcane_mark` & `comprehend_languages` *(missing `message` explicitly tracked in M248 Task 248.2)* |
-| `craft_magic_arms_and_armor.json`, `craft_rod.json`, `craft_staff.json`, `craft_wand.json`, `craft_wondrous_item.json`, `forge_ring.json` | Add canonical `itemCreationProfile` (`kind`: `'magic_arms_and_armor'`, `'rod'`, `'staff'`, `'wand'`, `'wondrous_item'`, `'ring'`) |
-| `devastating_critical.json` | Replace `epic:devastating_critical:{target}` with `feat:devastating_critical:{target}`; add `weaponStrikeRiders` (`crit_gated_save`, `instantDeath: true`, `effectTags: ["descriptor:death"]`, `weaponCondition: { effectTagsAny: ["weapon:{target}"] }`) |
-| `dire_charge.json` | Replace `epic:dire_charge` with `feat:dire_charge`; add `chargeProfile: { grantsFullAttackOnFirstRound: true }` |
-| `empower_spell_like_ability.json` | Delete dead `ruleOverrides: [{ ruleKey: "empower_sla_3_per_day" }]` (`metaSlaDescriptor` already live) |
-| `favored.json` | Replace `organization:favored` with `feat:favored` |
-| `favored_magic_foe.json` | Replace dead `effect:spell` / `effect:spell_like` with `["classification:spell", "classification:sp"]` |
-| `favored_of_the_companions.json`, `knight_of_stars.json` | Replace `exalted:*` with `feat:<id>`; add canonical `poolAction: { kind: "arm_declared_roll_bonus", eligibleRollKinds: ["save", "attack", "skill", "ability_check"], bonusValue: 1, bonusType: "luck", requiresConductPredicate: "exalted" }` |
-| `gift_of_the_spider_queen.json` | Keep `activatedAbilities[].spellLikeSpellId` cleanly wired *(missing `dancing_lights` tracked in M248 Task 248.2)* |
-| `good_karma.json` | Remove `luck:good_karma`; add `poolAction: { kind: "ally_attack_intercept", rangeFt: 5, incomingDamageMultiplier: 1.5, defaultPolicyEnabled: true, actionCost: "immediate" }` |
-| `healers_luck.json` | Remove `luck:healers_luck`; add `poolAction: { kind: "roll_reroll", eligibleRollKinds: ["healing"], actionCost: "immediate", resolutionMode: "accept_second" }` |
-| `improved_critical.json` | Delete dead `ruleOverrides: [{ ruleKey: "double_weapon_threat_range" }]` |
-| `infernal_sorcerer_heritage.json` *(NEW A–L PHB2 prereq)* | Author verbatim PHB2 p. 80 feat (`grantedTags: ["heritage:infernal_sorcerer"]`, prereq `sorcerer 1`, `+1/feat` saves vs fire/poison via `feat_count`, `+2` `caster_level` on `subschool:summoning` + `descriptor:evil`) |
-| `infernal_sorcerer_resistance.json` | Align description, prereq (`infernal_sorcerer_heritage` + `sorcerer 1`), `grantedTags: ["heritage:infernal_sorcerer"]`, and `energy_resistance:acid`/`cold` `valueFormula` (`feat_count`, `1×` per `heritage:infernal_sorcerer` feat) to PHB2 p. 80 RAW |
-| `intuitive_attack.json` | Deduplicate `attack_ability_override` and drop empty boilerplate arrays |
-| `ironheart_aura.json` | Remove `tob:ironheart_aura`; add `passiveAura: { auraId: "ironheart_aura", radiusFt: 10, includeSelf: false, recipientScope: "allies", sourceCondition: { selfTagsAll: ["martial_stance:discipline:iron_heart"] }, modifiers: [{ id: "ironheart_aura_save", target: "save_all", value: 2, type: "morale" }] }` |
-| `lliiras_blessing.json` | Remove over-broad `descriptor:mind_affecting` & `brain_lock`; keep `effect:paralysis`, `paralyzed`, `hold_person`, `hold_monster`, `hold_animal`, `entangled` per PGtF p. 176 RAW |
-| *(Zero-JSON-change feats wired by Steps 1–2 & 4)* | `anarchic_heritage`, `awesome_blow`, `axiomatic_heritage`, `celestial_heritage`, `deflect_arrows`, `dragon_cohort`, `far_shot`, `flyby_attack`, `greater_psionic_endowment`, `guerrilla_scout`, `guerrilla_warrior`, `hover`, `improved_combat_reflexes`, `improved_disarm`, `improved_feint`, `improved_overrun`, `improved_shield_bash`, `improved_sunder`, `improved_trip`, `improved_unarmed_strike` |
-
-### Step 4 — Content Parity Scanner & Baseline Sync
-- **`scripts/audit-content-parity/src_consumer_index.ts`:** Add `'subschool:'` to `OPEN_DYNAMIC_TAG_PREFIXES`.
-- **`scripts/audit-content-parity/ruleset_checks.ts`:**
-  - In `hasActivatedAbilityPayload`: recognize `typeof ab['spellLikeSpellId'] === 'string'`.
-  - In `directKeys`: add `'psionicFocusRider'`, `'metaSlaDescriptor'`, `'metaBreathProfile'`, `'essentiaPoolBonus'`, `'essentiaPoolBonusIfMeldshaper'`, `'essentiaReceptacle'`, `'tacticalDeckModifiers'`, `'itemCreationProfile'`, `'chargeProfile'`, `'weaponStrikeRiders'`, `'cohortEclReduction'`.
-  - In `hasEffectBundleMechanics`: also check `'chargeProfile'`, `'weaponStrikeRiders'`, `'essentiaReceptacle'`, `'essentiaPoolBonus'`, `'essentiaPoolBonusIfMeldshaper'`, `'tacticalDeckModifiers'`, `'itemCreationProfile'`.
-- Run `bun scripts/audit-content-parity.ts` and confirm **M243 findings drop from `39` to `0`**.
-
-### Step 5 — Authentic Live-Pipeline Tests, Verification & Documentation
-- Author `tests/dnd35e/m243_feats_al_parity.test.ts` (all through real builder/combat/magic/reaction pipelines — see `§6`).
-- Update `docs/ARCHITECTURE.md`, `docs/DECISIONS.md`, `docs/MILESTONES.md` (mark M243 complete; Task 248.2 already recorded for `dancing_lights` & `message`), and `docs/ssot/ssot_dnd35e.json`, then run `bun scripts/map-codebase.ts`.
-- Run full 8-stage `verify.sh` / `.\verify.bat` + `bun scripts/audit-content-parity.ts`.
-
----
-
-## 5. Cascading Effects & Dependency Check
-
-| Planned Change | Upstream | Downstream | Lateral |
-| --- | --- | --- | --- |
-| Extract `martial_disciplines.constants.ts` | `combat/initiator.ts` re-exports | `effect_bundle.ts`, `ledger_companion_and_mods.ts` | `lint:arch` (`.dependency-cruiser.cjs` `no-circular-in-foundation-and-cartridges` satisfied 100%) |
-| `saving_throw_resolver.ts` `targetTags` | `spell_cast_resolver`, `special_attack_resolver`, `breath_weapon_resolver`, `affliction_exposure` | Save logs & breakdowns show conditional alignment/subtype bonuses accurately | Zero double-counting against DAG cache (`evaluateDnD35eEntityDAG` evaluates without `effectTags`/`targetTags`) |
-| `good_karma` reaction policy + modal | `dnd35e_combat_adapter`, `dnd35e_ranged_adapter`, `immediate_reactions`, `pending_reaction_resolver` | `DnD35eSheetAttacksCol` toggle/mode chips & `PendingReactionPromptModal` | Default ON (`auto_trigger`); switching to `Prompt` raises modal; switching to `Off` bypasses cleanly |
-| `sla_scaling.ts` `spellLikeSpellId` | `sla_resolver`, `dnd35e_quickcast_model`, `builder_prereq_helpers` | HUD quickcast exposes feat/item SLAs cleanly | Verified `m222c2_authorable_items.test.ts` only checks loading for the 4 SRD items |
-| `unarmed_strike_lethal` & `dnd35e_damage_processor.ts` | All unarmed melee strikes & `sap` | `'nonlethal'` damage routes to `fighter.nonlethalDamage` (previously dropped as lethal!) | `vows_sanctified_invariants.test.tsx`, `affliction_poison_pipeline.test.ts`, `m222b_declared_feats.test.ts` checked (Monks & `improved_unarmed_strike` stay lethal) |
-| `armor_skin` / `draconic_skin` / `deformity_skin` -> `natural_armor` (`untyped`) | DAG Stage 3 natural armor substat | Properly stacks with `Amulet of Natural Armor` & repeatable `armor_skin` / `deformity_skin` | `m222c2_authorable_feats.test.ts` only checks loading |
-| `infernal_sorcerer_heritage` + `infernal_sorcerer_resistance` | `system_content_feat_ids_h_to_q.ts`, `dynamic_formulas.ts` | Exact PHB2 p. 80 RAW (`1×` heritage count) | `scripts/run-validator.ts` verifies prerequisite link cleanly |
-| `lliiras_blessing` tight tags | `resolveActorSavingThrow` | `vows_sanctified_invariants.test.tsx:532` (`effect:paralysis`) stays green | Unrelated `mind_affecting` saves no longer falsely trigger Lliira's Blessing |
-
----
-
-## 6. Authentic Live-Pipeline Test Strategy
-
-Every test in `tests/dnd35e/m243_feats_al_parity.test.ts` will drive **real live pipelines** (`applyCharacterCreationToPlayer`, `applyLevelUpToActor`, `processEquipItemIntent`, `resolveActorSavingThrow`, `executeCombatStrikeExchange`, `resolveDnD35eRangedAttack`, `executeDnD35eCombatManeuverAction`, `executeDnD35eResourcePoolAbility`, `resolveDnD35ePendingReactionPrompt`, `executeDnD35eChargeAction`, `processDnD35eDamage`, `computeItemConstructionCost`):
-
-1. **Heritage, Foe & School Save Projection:** Character created with `celestial_heritage`, `arcane_defense:evocation`, `favored_magic_foe`, `blood_calls_to_blood`, `infernal_sorcerer_heritage`, `infernal_sorcerer_resistance` -> verifies exact conditional bonuses, `2` acid/cold resistance (`1×` 2 infernal feats), and zero double-counting.
-2. **Natural Armor Stacking:** PC with `armor_skin` (taken twice) + `draconic_skin` + `deformity_skin` (taken twice) + equipped `amulet_of_natural_armor_1` -> DAG AC reflects full sum.
-3. **Class Skills & Builder:** L1 Fighter with `guerrilla_scout` allocates Listen/Spot at 1 pt/rank cleanly; level-up persists `grantedClassSkills`.
-4. **Blade Meditation & Ironheart Aura:** Martial initiator with `blade_meditation:iron_heart` + `ironheart_aura`: Balance gets `+2`, Iron Heart strike deals `+1` damage / `+1` DC, adjacent ally gains `+2 morale` save bonus ONLY while initiator is in an Iron Heart stance (`WeakMap` signature invalidates on stance toggle!).
-5. **Combat Maneuvers + Shield Bash + Unarmed + AoO + Ranged:**
-   - `improved_combat_reflexes` executes >`1+Dex` AoOs in one round cleanly.
-   - `improved_disarm` / `improved_sunder` / `improved_trip` / `improved_feint` / `improved_overrun` / `awesome_blow` route through `resolveManeuverRuleOverrides`.
-   - `far_shot` extends range increments (`1.5×` bow, `2.0×` javelin); `deflect_arrows` deflects first arrow/round while second arrow attacks normally.
-   - `improved_shield_bash` retains shield AC after bashing, whereas bashing without it suppresses shield AC until next turn.
-   - Unarmed strike without `improved_unarmed_strike` inflicts `nonlethalDamage` (PHB p. 139 RAW); with `improved_unarmed_strike` deals lethal HP loss.
-6. **SLA Feats, Item Creation, Luck & Exalted Pools, Essentia & Crit Riders:**
-   - `communicator` & `gift_of_the_spider_queen` appear in `collectActorSpellLikeAbilities` and cast with daily budget decrement.
-   - `healers_luck` rerolls healing spell; `favored_of_the_companions` & `knight_of_stars` grant exalted luck arm bonus (`+1`).
-   - **`good_karma` (3 modes verified):** (i) default ON (`auto_trigger`) redirects hit on adjacent ally onto reactor using original roll vs reactor's AC and `1.5×` damage; (ii) `auto_pause_prompt` raises `state.pendingReactionPrompt` and executes/declines cleanly through `resolveDnD35ePendingReactionPrompt`; (iii) `enabled: false` (`Off`) leaves ally targeted normally; also verifies out-of-reach attacker cannot be intercepted.
-   - `bonus_essentia` grants `+1` essentia to Fighter vs `+2` to Incarnate/Totemist; `cobalt_charge` fires during active charge; `cobalt_power` fires under Power Attack + buffs bull rush/overrun/sunder.
-   - `devastating_critical:greatsword` triggers Fort save-or-die on confirmed crit (respecting undead immunity).
-   - `dire_charge` executes full attack after first-round charge; `hover` avoids fly stall; `flyby_attack` performs move-standard-move while airborne.
-   - All 6 PHB item creation feats compute valid crafting costs via `computeItemConstructionCost`.
+### Step 7: Scanner Parity, Tests, SSOT, Fingerprints & Verification
+1. **`scripts/audit-content-parity/ruleset_checks.ts`:** Add the 9 already-wired feat schema keys (`resourceSubstitutedMetamagic`, `poolActionCostOverrides`, `metapsionicDescriptor`, `variableDialAdjustments`, `performanceEligibilityOverrides`, `performanceDurationModifiers`, `grantsSoulmeldSelection`, `tacticalOptions`, `grantedSocialActions`) plus `skillSubstitutions` & `classLevelStackingOverrides`.
+2. **`scripts/audit-content-parity/src_consumer_index.ts`:** Add `'transaction:'` and `'skill_context:'` to `OPEN_DYNAMIC_TAG_PREFIXES`.
+3. Write `tests/dnd35e/m244_feats_mz_parity.test.ts` covering all scenarios in §5.
+4. Run `bun scripts/audit-content-parity.ts --write` and verify **0 findings** remain across all M–Z feats!
+5. Update `docs/ssot/ssot_dnd35e.json` for `src/rulesets/dnd35e/combat/split_move_attack.ts` and run `bun scripts/map-codebase.ts`.
+6. Run `bun run format`, then `bun scripts/recompute-primitive-fingerprints.ts`, then full 8-stage `bash ./verify.sh`.
 
 ---
 
-## 7. Task-Specific Planning Considerations *(Self-Extending)*
-
-- **P1 — WeakMap Stance Invalidation on `ironheart_aura` (`dnd35e_passive_aura_helper.ts`):** Compute conditional-aura `active:boolean` from `projectDnD35ActorSemanticTags` inside `computePassiveAuraSourcesCacheSignature` (keyed on `state.components`, which changes on stance toggle) so adjacent ally DAGs invalidate cleanly without recursion.
-- **P2 — Zero Double-Counting in `saving_throw_resolver.ts`:** `evaluateDnD35eEntityDAG` evaluates save modifiers with `{ selfTags }` only; therefore `computeMarginalConditionalSaveBonus` computes `withTags({ selfTags, effectTags, targetTags }) - baseline({ selfTags })` through `resolveTypedModifiers` so stacking caps stay exact.
-- **P3 — Infinite Retaliation Loop Guard with `improved_combat_reflexes`:** Enforce a deterministic per-exchange AoO recursion depth guard (`MAX_CHAINED_AOO_DEPTH`) alongside `unlimitedAoO` so two `improved_combat_reflexes` actors cannot ping-pong infinitely.
-- **P4 — `nonlethal` Damage Routing Fix + Existing Test Audit (`dnd35e_damage_processor.ts` & `combat_exchange_roll_phase.ts`):** Audit every unarmed combat test in `tests/dnd35e/` when enabling PHB nonlethal default so no unintended test regressions occur, and verify `m236_foundation_taxonomy_domains_deities.test.ts:136` remains `0`/`0` vs immune undead.
-- **P5 — `.dependency-cruiser.cjs` Acyclicity (`lint:arch`):** Moving `DISCIPLINE_*` maps into leaf `constants/martial_disciplines.constants.ts` preserves zero cycles between `combat/initiator.ts` and `effect_bundle.ts`.
-- **P6 — `good_karma` Modal Continuation Parity:** When `good_karma` pauses via `auto_pause_prompt`, `PendingReactionDeferredContext` must preserve whether the deferred strike is melee or ranged (plus attacker/original defender/reactor IDs) so accepting executes the redirected attack at `1.5×` damage and declining replays the original un-redirected attack with `skipOffTurnReactions: true` (preventing double-prompting!).
-
----
-
-### Phase 2 Planning Checklist (`AGENTS.md` §1)
-- [x] **Re-Evaluate Generalizations Against Concrete Design (§1)**
-- [x] **SPOC & Reuse Table with Step 1 SPOC First + Old-Brain Eviction (§2)**
-- [x] **Declarative Purity & Canonical Schema Audit (§3)**
-- [x] **Cascading Effects & Dependency Check (§5)**
-- [x] **Authentic Live-Pipeline Test Strategy (§6)**
-- [x] **Task-Specific Planning Considerations P1–P6 (§7)**
-- [x] **Open Decisions D1–D5 Resolved by User (§0)**
-- [ ] **Final User approval of revised plan to begin Phase 3 coding**
+**STOP — Ready for User Approval of `./docs/implementation_plan.md` before beginning Phase 3 implementation.**

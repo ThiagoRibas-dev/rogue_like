@@ -191,7 +191,8 @@ export function applyStatusEffect(
     ...(metadata?.auraAnchor !== undefined ? { auraAnchor: metadata.auraAnchor } : {}),
     ...(metadata?.grantedModifiers !== undefined ? { grantedModifiers: metadata.grantedModifiers } : {}),
     ...(metadata?.ageYearsDelta !== undefined ? { ageYearsDelta: metadata.ageYearsDelta } : {}),
-    ...(metadata?.ageStageOffset !== undefined ? { ageStageOffset: metadata.ageStageOffset } : {})
+    ...(metadata?.ageStageOffset !== undefined ? { ageStageOffset: metadata.ageStageOffset } : {}),
+    ...(metadata?.grantedTempHpAmount !== undefined ? { grantedTempHpAmount: metadata.grantedTempHpAmount } : {})
   };
 
   let nextState = state;
@@ -277,7 +278,8 @@ export function applyStatusEffect(
             ? { saveReplacementEffectTagsAny: metadata.saveReplacementEffectTagsAny }
             : {}),
           ...(metadata?.auraAnchor !== undefined ? { auraAnchor: metadata.auraAnchor } : {}),
-          ...(metadata?.grantedModifiers !== undefined ? { grantedModifiers: metadata.grantedModifiers } : {})
+          ...(metadata?.grantedModifiers !== undefined ? { grantedModifiers: metadata.grantedModifiers } : {}),
+          ...(metadata?.grantedTempHpAmount !== undefined ? { grantedTempHpAmount: metadata.grantedTempHpAmount } : {})
         };
       }
     } else {

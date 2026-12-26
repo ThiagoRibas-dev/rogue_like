@@ -37,6 +37,20 @@
             "stance:charge"
           ]
         }
+      },
+      {
+        "optionId": "directed_bull_rush",
+        "name": "Directed Bull Rush",
+        "kind": "bull_rush_vector_redirect",
+        "requiresCharge": true,
+        "maxLateralSquaresPerPushSquare": 1
+      },
+      {
+        "optionId": "domino_rush",
+        "name": "Domino Rush",
+        "kind": "bull_rush_collision_trip",
+        "suppressTripAoO": true,
+        "tripBothTargets": true
       }
     ],
     "tags": [

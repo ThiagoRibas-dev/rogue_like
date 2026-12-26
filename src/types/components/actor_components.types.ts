@@ -397,6 +397,8 @@ export interface ActiveStatusEffect {
   readonly ageYearsDelta?: number | undefined;
   /** Signed temporary shift in life-stage / progression-tier index projected non-destructively in Horizon 3. */
   readonly ageStageOffset?: number | undefined;
+  /** Tracked temporary HP granted by this status effect so expiry cleans up any unexpended portion. */
+  readonly grantedTempHpAmount?: number | undefined;
 }
 
 /**

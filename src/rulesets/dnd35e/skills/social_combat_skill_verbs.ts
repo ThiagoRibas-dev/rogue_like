@@ -113,7 +113,9 @@ export function resolveSocialCombatSkillVerb(
         state,
         intent.entityId,
         'intimidate',
-        DEMORALIZE_BASE_DC
+        DEMORALIZE_BASE_DC,
+        'roll',
+        ['skill_context:demoralize']
       );
       const { dndData: npcDnd } = evaluateActorSkillCheck(afterSkillState, npcId, 'sense_motive', 0, 'take10');
       const npcChassis = aggregateProgressionChassis(npcDnd.tracks, 0);

@@ -32,7 +32,10 @@ import {
   FULL_ROUND_ENERGY_COST,
   hasEquippedQuickDrawContainer,
   hydrateEntityRoundActionBudget,
-  isEntityCurrentlyOnTurn
+  isEntityCurrentlyOnTurn,
+  resolveCrossbowReloadActionCost,
+  resolveDrawWeaponActionCost,
+  resolveRunSpeedMultiplier
 } from './action_budget_hydration.ts';
 
 export {
@@ -40,7 +43,10 @@ export {
   FULL_ROUND_ENERGY_COST,
   hasEquippedQuickDrawContainer,
   hydrateEntityRoundActionBudget,
-  isEntityCurrentlyOnTurn
+  isEntityCurrentlyOnTurn,
+  resolveCrossbowReloadActionCost,
+  resolveDrawWeaponActionCost,
+  resolveRunSpeedMultiplier
 };
 
 /** Verbs permitted instantaneously without turn action costs while in Trade UI mode. */
@@ -347,6 +353,13 @@ export function resolveDnD35eActionEnergyCost(
         return finalizeBudgetForEngineMode(state, intent.entityId, dndData, preActionBudget, currentBudget);
       }
       const checkState = preActionState ?? state;
+      if (resolveDrawWeaponActionCost(checkState, intent.entityId, intent.itemIndex) === 'free') {
+        const freeEquipBudget: DnD35ActionBudget = {
+          ...currentBudget,
+          hasActedThisRound: true
+        };
+        return finalizeBudgetForEngineMode(state, intent.entityId, dndData, currentBudget, freeEquipBudget);
+      }
       if (
         currentBudget.quickDrawContainerUsedThisRound !== true &&
         hasEquippedQuickDrawContainer(checkState, intent.entityId) &&
@@ -563,6 +576,9 @@ export function evaluateDnD35eActorIntentAffordability(
       return res.allowed ? { allowed: true } : { allowed: false, headText: res.shortLabel, reason: res.reason };
     }
     case IntentType.EquipItem: {
+      if (resolveDrawWeaponActionCost(state, intent.entityId, intent.itemIndex) === 'free') {
+        return { allowed: true };
+      }
       if (
         budget.quickDrawContainerUsedThisRound !== true &&
         hasEquippedQuickDrawContainer(state, intent.entityId) &&

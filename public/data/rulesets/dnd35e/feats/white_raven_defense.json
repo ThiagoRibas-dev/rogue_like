@@ -16,9 +16,46 @@
       "name": "White Raven Defense",
       "category": "feat",
       "usageMode": "passive",
-      "grantedTags": [
-        "tob:white_raven_defense"
-      ]
+      "modifiers": [
+        {
+          "id": "white_raven_defense_self_ac",
+          "target": "ac",
+          "value": 1,
+          "type": "untyped",
+          "condition": {
+            "selfTagsAll": [
+              "martial_stance:discipline:white_raven",
+              "adjacent:ally"
+            ],
+            "selfTagsNone": [
+              "condition:flat_footed"
+            ]
+          }
+        }
+      ],
+      "passiveAura": {
+        "auraId": "white_raven_defense_ally_aura",
+        "radiusFt": 5,
+        "includeSelf": false,
+        "recipientScope": "allies",
+        "sourceCondition": {
+          "selfTagsAll": [
+            "martial_stance:discipline:white_raven",
+            "wielding:discipline_weapon:white_raven"
+          ],
+          "selfTagsNone": [
+            "condition:flat_footed"
+          ]
+        },
+        "modifiers": [
+          {
+            "id": "white_raven_defense_ally_ac",
+            "target": "ac",
+            "value": 1,
+            "type": "untyped"
+          }
+        ]
+      }
     }
   }
 }
