@@ -681,6 +681,100 @@
         }
       ]
     },
+    "innateSpellLoadout": {
+      "guaranteedSpells": [
+        "detect_magic",
+        "mage_armor",
+        "shield",
+        "haste",
+        "stoneskin",
+        "fire_shield",
+        "greater_dispel_magic"
+      ],
+      "weightedPool": [
+        {
+          "spellId": "true_strike",
+          "weight": 4
+        },
+        {
+          "spellId": "burning_hands",
+          "weight": 3
+        },
+        {
+          "spellId": "bulls_strength",
+          "weight": 4
+        },
+        {
+          "spellId": "scorching_ray",
+          "weight": 3
+        },
+        {
+          "spellId": "resist_energy",
+          "weight": 3
+        },
+        {
+          "spellId": "keen_edge",
+          "weight": 4
+        },
+        {
+          "spellId": "displacement",
+          "weight": 3
+        },
+        {
+          "spellId": "greater_magic_weapon",
+          "weight": 4
+        },
+        {
+          "spellId": "fireball",
+          "weight": 3
+        },
+        {
+          "spellId": "dimension_door",
+          "weight": 3
+        },
+        {
+          "spellId": "greater_invisibility",
+          "weight": 3
+        },
+        {
+          "spellId": "telekinesis",
+          "weight": 3
+        },
+        {
+          "spellId": "teleport",
+          "weight": 3
+        },
+        {
+          "spellId": "repulsion",
+          "weight": 3
+        },
+        {
+          "spellId": "true_seeing",
+          "weight": 4
+        },
+        {
+          "spellId": "greater_teleport",
+          "weight": 3
+        },
+        {
+          "spellId": "mind_blank",
+          "weight": 4
+        },
+        {
+          "spellId": "iron_body",
+          "weight": 4
+        },
+        {
+          "spellId": "foresight",
+          "weight": 3
+        },
+        {
+          "spellId": "shapechange",
+          "weight": 3
+        }
+      ],
+      "fallbackToClassList": true
+    },
     "cr": 4
   }
 }

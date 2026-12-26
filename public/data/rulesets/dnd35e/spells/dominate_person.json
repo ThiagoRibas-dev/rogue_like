@@ -1,0 +1,70 @@
+{
+  "dominate_person": {
+    "id": "dominate_person",
+    "name": "Dominate Person",
+    "description": "You can control the actions of any humanoid creature through a telepathic link that you establish with the subject's mind (Will negates).",
+    "level": 5,
+    "levelByClass": {
+      "wizard": 5,
+      "sorcerer": 5,
+      "bard": 4
+    },
+    "levelByDomain": {},
+    "levelByAccessTag": {},
+    "school": "enchantment",
+    "subschool": "compulsion",
+    "descriptors": [
+      "mind_affecting"
+    ],
+    "classification": "spell",
+    "castingTime": "1_round",
+    "range": "close",
+    "duration": "1 day/level",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": false,
+      "focus": false,
+      "divineFocus": false,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": true,
+    "savingThrow": {
+      "saveType": "will",
+      "effect": "negates"
+    },
+    "targeting": {
+      "mode": "single_creature"
+    },
+    "aoeShape": "single",
+    "aoeRadiusFt": 0,
+    "effectUnits": [
+      {
+        "type": "condition",
+        "unitId": "dominate_person_condition",
+        "targetRole": "primary_target",
+        "condition": {
+          "targetTagsAll": [
+            "type:humanoid"
+          ]
+        },
+        "conditionId": "dominated",
+        "curesConditions": [],
+        "savingThrow": {
+          "saveType": "will",
+          "effect": "negates"
+        },
+        "allowsSpellResistance": true
+      }
+    ],
+    "tags": [
+      "arcane",
+      "enchantment",
+      "compulsion",
+      "mind_affecting",
+      "humanoid_only"
+    ]
+  }
+}

@@ -10,6 +10,7 @@ import type {
 } from './types/dnd35e_system.types.ts';
 import { appendSourcePath } from './modifiers.ts';
 import type { DnD35EntityData, StatModifier, StatModifierCondition } from './types/dnd35e.types.ts';
+import { resolveActiveProgressionTier } from './families/progression_tier_lookup.ts';
 
 function mergeTags(a?: ReadonlyArray<string>, b?: ReadonlyArray<string>): string[] | undefined {
   if (!a && !b) return undefined;
@@ -417,7 +418,7 @@ export function collectActorEffectBundles(
         push(tb, `race:${raceDef.id}/${tb.bundleId}`);
       }
       const tiers = raceDef.rhdProgression?.tiers ?? [];
-      const curTier = dndData.ageCategoryId ? tiers.find((t) => t.tierId === dndData.ageCategoryId) : undefined;
+      const curTier = resolveActiveProgressionTier(dndData, raceDef, sysContent.classes);
       if (curTier) {
         for (const t of tiers) {
           if (t.tierIndex > curTier.tierIndex) continue;

@@ -139,7 +139,16 @@
         "damageDice": "2d6",
         "damageType": "slashing",
         "critThreatMin": 20,
-        "critMultiplier": 2
+        "critMultiplier": 2,
+        "riders": [
+          {
+            "riderId": "wyvern_talon_grab",
+            "type": "improved_grab",
+            "delivery": "injury",
+            "maxTargetSizeDelta": -1,
+            "initialEffectDescription": "Improved Grab (talons)"
+          }
+        ]
       }
     ],
     "defaultEquipment": [],

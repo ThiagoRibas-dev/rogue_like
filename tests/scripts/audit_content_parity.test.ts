@@ -10,11 +10,11 @@ const REPO_ROOT = resolve(import.meta.dir, '..', '..');
 describe('Milestone 235 — Content-Parity Scanner & Baseline Report', () => {
   const audit = runContentParityAudit(REPO_ROOT);
 
-  test('scans all 21 D&D 3.5e subdirectories, 12 top-level files (1,789 JSON files), and all 5 campaigns', () => {
+  test('scans all 21 D&D 3.5e subdirectories, 12 top-level files (1,796 JSON files), and all 5 campaigns', () => {
     expect(audit.baseline.schemaVersion).toBe(1);
     expect(audit.baseline.rulesetDirCount).toBe(21);
     expect(audit.baseline.rulesetTopLevelCount).toBe(12);
-    expect(audit.baseline.rulesetFilesScanned).toBe(1789);
+    expect(audit.baseline.rulesetFilesScanned).toBe(1796);
     expect(audit.baseline.campaignsScanned).toEqual([
       'default',
       'dnd35e-crypt',

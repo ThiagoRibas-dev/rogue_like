@@ -1,0 +1,79 @@
+{
+  "spider_climb": {
+    "id": "spider_climb",
+    "name": "Spider Climb",
+    "description": "The subject can climb and travel on vertical surfaces or even traverse ceilings with a climb speed of 20 feet and a +8 racial bonus on Climb checks.",
+    "level": 2,
+    "levelByClass": {
+      "wizard": 2,
+      "sorcerer": 2,
+      "druid": 2
+    },
+    "levelByDomain": {},
+    "levelByAccessTag": {},
+    "school": "transmutation",
+    "descriptors": [],
+    "classification": "spell",
+    "castingTime": "standard",
+    "range": "touch",
+    "duration": "10 min/level",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": true,
+      "focus": false,
+      "divineFocus": false,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": true,
+    "savingThrow": {
+      "saveType": "will",
+      "effect": "harmless"
+    },
+    "targeting": {
+      "mode": "single_creature"
+    },
+    "aoeShape": "single",
+    "aoeRadiusFt": 0,
+    "effectBundle": {
+      "bundleId": "spider_climb_bundle",
+      "name": "Spider Climb",
+      "category": "trait",
+      "usageMode": "passive",
+      "modifiers": [
+        {
+          "id": "spider_climb_skill",
+          "target": "skill:climb",
+          "value": 8,
+          "type": "racial"
+        }
+      ],
+      "ruleOverrides": [
+        {
+          "id": "spider_climb_speed",
+          "ruleKey": "movement_speed_from_land:climb",
+          "value": 0.67
+        }
+      ],
+      "grantedTags": [
+        "trait:natural_climber"
+      ],
+      "immunities": [],
+      "vulnerabilities": [],
+      "energyResistances": {},
+      "activatedAbilities": [],
+      "classSkillsAdded": [],
+      "grantedFeats": [],
+      "virtualFeatGrants": []
+    },
+    "tags": [
+      "arcane",
+      "divine",
+      "transmutation",
+      "mobility",
+      "buff"
+    ]
+  }
+}

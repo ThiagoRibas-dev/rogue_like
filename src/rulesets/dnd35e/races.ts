@@ -112,11 +112,14 @@ export function evaluateRacialModifiers(
     grantedTags.push(DND35E_TRAIT_TAG.UnencumberedSpeed);
   }
 
-  if (race.breathWeapon) {
-    grantedTags.push(...(race.breathWeapon.grantedTags ?? DEFAULT_BREATH_WEAPON_TAGS));
-  }
   for (const bw of race.breathWeapons ?? []) {
     grantedTags.push(...(bw.grantedTags ?? DEFAULT_BREATH_WEAPON_TAGS));
+    if (!grantedTags.includes(DND35E_TRAIT_TAG.SpecialAttack)) {
+      grantedTags.push(DND35E_TRAIT_TAG.SpecialAttack);
+    }
+    if (!grantedTags.includes('special_attack:breath_weapon')) {
+      grantedTags.push('special_attack:breath_weapon');
+    }
   }
 
   for (const nw of race.naturalWeapons ?? []) {

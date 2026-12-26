@@ -1,0 +1,76 @@
+{
+  "reverse_gravity": {
+    "id": "reverse_gravity",
+    "name": "Reverse Gravity",
+    "description": "This spell reverses gravity in an area, causing unattached creatures and objects to fall upward and slam back down, taking 4d6 bludgeoning damage and falling prone (Reflex negates).",
+    "level": 7,
+    "levelByClass": {
+      "wizard": 7,
+      "sorcerer": 7,
+      "druid": 8
+    },
+    "levelByDomain": {},
+    "levelByAccessTag": {},
+    "school": "transmutation",
+    "descriptors": [],
+    "classification": "spell",
+    "castingTime": "standard",
+    "range": "medium",
+    "duration": "1 round/level",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": true,
+      "focus": false,
+      "divineFocus": true,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": false,
+    "savingThrow": {
+      "saveType": "ref",
+      "effect": "negates"
+    },
+    "targeting": {
+      "mode": "area"
+    },
+    "aoeShape": "cylinder",
+    "aoeRadiusFt": 20,
+    "effectUnits": [
+      {
+        "unitId": "reverse_gravity_fall_damage",
+        "targetRole": "area_occupant",
+        "type": "damage",
+        "dice": "4d6",
+        "damageType": "bludgeoning",
+        "savingThrow": {
+          "saveType": "ref",
+          "effect": "negates"
+        },
+        "allowsSpellResistance": false,
+        "metamagicScalable": true
+      },
+      {
+        "unitId": "reverse_gravity_prone",
+        "targetRole": "area_occupant",
+        "type": "condition",
+        "conditionId": "prone",
+        "duration": "1",
+        "curesConditions": [],
+        "savingThrow": {
+          "saveType": "ref",
+          "effect": "negates"
+        },
+        "allowsSpellResistance": false
+      }
+    ],
+    "tags": [
+      "arcane",
+      "divine",
+      "transmutation",
+      "aoe",
+      "prone"
+    ]
+  }
+}

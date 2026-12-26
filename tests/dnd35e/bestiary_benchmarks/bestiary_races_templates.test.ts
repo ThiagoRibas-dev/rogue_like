@@ -329,7 +329,7 @@ describe('Phase 22: D&D 3.5e System Content Pillar 1 (Milestones 106-109)', () =
       expect(adult.archetypeId).toBe('dragon_red_adult');
       expect(adult.sizeCategory).toBe('huge');
       expect(adult.tracks[0]?.levels).toBe(22); // 7 + 15
-      expect(adult.abilityScores.str).toBe(31);  // 17 + 14
+      expect(adult.abilityScores.str).toBe(33);  // 17 + 16
       expect(adult.naturalArmorBonus).toBe(21); // 6 + 15
       expect(adult.spellResistance).toBe(21);
       // Huge dragon unlocks tail_slap and crush via tier unlockedNaturalWeapons

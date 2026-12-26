@@ -30,6 +30,7 @@ import { EngineMode, type EntityId, type GameState } from '../../../types/game-s
 import { createRoundActionBudget } from '../action_economy.ts';
 import { useImmediateAction } from '../action_economy_reactions.ts';
 import { parseParameterizedFeatId } from '../effect_bundle.ts';
+import { resolveActiveProgressionTier } from '../families/progression_tier_lookup.ts';
 import { resolveEffectiveItemDefinition } from '../equipment/item_inheritance.ts';
 import { resolveDynamicModifierValues } from '../modifiers/dynamic_formulas.ts';
 import { resolveTypedModifiers } from '../modifiers/stacking_engine.ts';
@@ -408,7 +409,7 @@ function collectEligibleRollRerollCandidates(
         tryPush(rp.poolId, tb.name, rp.poolAction);
       }
       const tiers = race.rhdProgression?.tiers ?? [];
-      const curTier = dndData.ageCategoryId ? tiers.find((t) => t.tierId === dndData.ageCategoryId) : undefined;
+      const curTier = resolveActiveProgressionTier(dndData, race, sysContent.classes);
       if (curTier) {
         for (const t of tiers) {
           if (t.tierIndex > curTier.tierIndex) continue;

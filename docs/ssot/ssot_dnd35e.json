@@ -126,7 +126,6 @@
       "BREATH_WEAPON_POOL_PREFIX",
       "resolveDragonNaturalWeaponWithReach",
       "resolveDragonTierSnapshot",
-      "resolveHighestDragonTierForHd",
       "syncEntityDragonAgeTier",
       "buildRaceHitDieTrack",
       "resolveActorBreathWeaponModes",
@@ -6024,6 +6023,40 @@
     },
     "antiPatterns": [
       "Never import spell_cast_resolver.ts directly from breath_weapon_resolver.ts; invoke executeDnD35eSpecialAttackWithSpells instead."
+    ]
+  },
+  "src/rulesets/dnd35e/families/progression_tier_lookup.ts": {
+    "domain": "D&D 3.5e: Monster Engines & Templates",
+    "tier": "tier2_cartridge",
+    "responsibility": "Acyclic Single Point of Contact (SPOC) resolving an actor's active RHD progression tier from ageCategoryId or racial Hit Dice count.",
+    "canonicalEntryPoints": [
+      "DRAGON_AGE_CATEGORY_INDEX_BY_ID",
+      "resolveHighestDragonTierForHd",
+      "resolveActiveProgressionTier"
+    ],
+    "ownershipBoundary": {
+      "includes": "Pure read-only lookup of DnD35ProgressionTier from DnD35EntityData and DnD35RaceDefinition.",
+      "excludes": "Natural weapon synthesis, breath execution, or runtime entity mutation (owned by dragon_tier_effects.ts and breath_weapon_resolver.ts)."
+    },
+    "antiPatterns": [
+      "Never duplicate ageCategoryId ? tiers.find(...) lookups outside resolveActiveProgressionTier."
+    ]
+  },
+  "src/rulesets/dnd35e/magic/spell_loadout_resolver.ts": {
+    "domain": "D&D 3.5e: Magic, Spells, Psionics & Effects",
+    "tier": "tier2_cartridge",
+    "responsibility": "Deterministic NPC weighted spell loadout SPOC resolving guaranteedSpells and weightedPool candidates bounded by class spellsKnown quotas using seeded rng.getWeightedValue.",
+    "canonicalEntryPoints": [
+      "ResolveWeightedSpellLoadoutParams",
+      "ResolvedSpellLoadoutResult",
+      "resolveWeightedSpellLoadout"
+    ],
+    "ownershipBoundary": {
+      "includes": "Seeded deterministic NPC spell-known selection across guaranteedSpells, weightedPool, schoolWeights, and class-list fallback.",
+      "excludes": "Player Character levelHistory spell selection or buildActorSpellbooksByClass slot calculation."
+    },
+    "antiPatterns": [
+      "Never run resolveWeightedSpellLoadout for PCs during applyLevelUpToActor or inside save/load serialization."
     ]
   }
 }

@@ -39,6 +39,8 @@ export function synthesizeElementalFromRaceTier(elementalRace: DnD35RaceDefiniti
 
   return {
     archetypeId: `${elementalRace.id}_${stepId}`,
+    raceId: elementalRace.id,
+    ageCategoryId: tier.tierId,
     sizeCategory: tier.sizeCategory,
     abilityScores: scaledScores,
     tracks: [

@@ -1,0 +1,87 @@
+{
+  "wall_of_ice": {
+    "id": "wall_of_ice",
+    "name": "Wall of Ice",
+    "description": "This spell creates an anchored plane of solid, strong ice that blocks line of sight and passage, dealing 1d6 + 1/CL (max +15) cold damage to creatures passing through or caught inside (Reflex negates).",
+    "level": 4,
+    "levelByClass": {
+      "wizard": 4,
+      "sorcerer": 4
+    },
+    "levelByDomain": {},
+    "levelByAccessTag": {},
+    "school": "evocation",
+    "descriptors": [
+      "cold"
+    ],
+    "classification": "spell",
+    "castingTime": "standard",
+    "range": "medium",
+    "duration": "1 min/level",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": true,
+      "focus": false,
+      "divineFocus": false,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": true,
+    "savingThrow": {
+      "saveType": "ref",
+      "effect": "negates"
+    },
+    "targeting": {
+      "mode": "area"
+    },
+    "aoeShape": "spread",
+    "aoeRadiusFt": 15,
+    "effectUnits": [
+      {
+        "unitId": "wall_of_ice_cold_burst",
+        "targetRole": "area_occupant",
+        "type": "damage",
+        "dice": "1d6",
+        "flatBonusScaling": {
+          "baseValue": 0,
+          "perCL": 1,
+          "clStepInterval": 1,
+          "startAboveCL": 0,
+          "minCap": 1,
+          "maxCap": 15
+        },
+        "damageType": "cold",
+        "savingThrow": {
+          "saveType": "ref",
+          "effect": "negates"
+        },
+        "allowsSpellResistance": true,
+        "metamagicScalable": true
+      },
+      {
+        "unitId": "wall_of_ice_barrier",
+        "targetRole": "caster",
+        "type": "spatial_field",
+        "fieldType": "wall_of_ice",
+        "radiusFt": 10,
+        "anchorToCaster": false,
+        "blocksLoS": true,
+        "blocksLoE": true,
+        "coverGeometry": {
+          "coverTier": "total",
+          "blocksLoS": true,
+          "blocksLoE": true
+        }
+      }
+    ],
+    "tags": [
+      "arcane",
+      "evocation",
+      "cold",
+      "barrier",
+      "spatial_field"
+    ]
+  }
+}

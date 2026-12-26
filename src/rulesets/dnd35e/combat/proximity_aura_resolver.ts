@@ -32,6 +32,7 @@ import {
 import { collectActorEffectBundles } from '../effect_bundle.ts';
 import { isEntityInAntimagicZone } from '../magic/antimagic_zone.ts';
 import { evaluateDiceExpression } from '../math/dice.ts';
+import { resolveActiveProgressionTier } from '../families/progression_tier_lookup.ts';
 import { aggregateProgressionChassis } from '../progression.ts';
 import { hasActorImmunity, projectDnD35ActorSemanticTags } from '../semantic_tags.ts';
 import { measureFootprintToFootprintDistanceFt } from '../spatial/footprint_resolver.ts';
@@ -39,7 +40,9 @@ import { FEET_PER_GRID_SQUARE } from '../spatial/grid_geometry.ts';
 import { getDnD35EntityData, setDnD35EntityData } from '../srd_registry.ts';
 import type { DnD35ConditionId, DnD35EntityData, SaveType } from '../types/dnd35e.types.ts';
 import {
+  type DnD35ProgressionTier,
   type DnD35ProximityAuraDescriptor,
+  type DnD35RaceDefinition,
   type DnD35SystemContent,
   getDnD35SystemContent
 } from '../types/dnd35e_system.types.ts';
@@ -173,10 +176,69 @@ function buildLegacyAuraOfCalm(): CollectedProximityAura {
   };
 }
 
+/** Default Frightful Presence radius increment per dragon age tier (`30 ft` per tier). */
+const FRIGHTFUL_PRESENCE_RADIUS_STEP_FT = 30;
+/** Target Hit Dice ceiling for Frightful Presence *panicked* escalation (`<= 4` HD). */
+const FRIGHTFUL_PRESENCE_PANIC_HD_CAP = 4;
+
+/**
+ * Projects a True Dragon's SRD Frightful Presence `(Ex)` proximity aura (`30 ft * age tier`,
+ * affects enemies with `HD < sourceHD`, excludes `type:dragon`, `Will 10 + floor(HD/2) + CHA`
+ * negates with 24h per-source save immunity, `4d6` rounds *panicked* if `<= 4 HD` else *shaken*).
+ */
+export function buildDragonFrightfulPresenceAura(
+  raceDef: Pick<DnD35RaceDefinition, 'id'>,
+  activeTier: Pick<DnD35ProgressionTier, 'tierId' | 'tierIndex'>
+): CollectedProximityAura {
+  return {
+    sourcePath: `race:${raceDef.id}/tier:${activeTier.tierId}/frightful_presence`,
+    descriptor: {
+      auraId: 'frightful_presence',
+      name: 'Frightful Presence',
+      radiusFt: Math.max(FRIGHTFUL_PRESENCE_RADIUS_STEP_FT, activeTier.tierIndex * FRIGHTFUL_PRESENCE_RADIUS_STEP_FT),
+      category: 'ex',
+      recipientScope: 'enemies',
+      includeSelf: false,
+      requiresLineOfSight: false,
+      requireAnchorConscious: true,
+      isGazeAttack: false,
+      requiredTargetTagsAny: [],
+      excludedTargetTagsAny: ['type:dragon'],
+      blockedByTargetTagsAny: [],
+      maxTargetHdBelowSource: true,
+      saveGate: {
+        saveType: 'will',
+        dcBase: 10,
+        dcScaling: 'half_hd',
+        dcAbility: 'cha',
+        dcBonus: 0,
+        effectTags: ['aura', 'ex', 'fear', 'mind_affecting'],
+        immunityCheckKeys: [DND35E_IMMUNITY_KEY.Fear, DND35E_IMMUNITY_KEY.MindAffecting],
+        immunityOnSaveHours: 24
+      },
+      persistence: {
+        mode: 'detached_duration',
+        durationDice: '4d6',
+        isPermanent: false
+      },
+      payload: {
+        statusEffectId: 'frightful_presence',
+        conditionId: 'shaken',
+        lowHdConditionId: 'panicked',
+        lowHdMaxThreshold: FRIGHTFUL_PRESENCE_PANIC_HD_CAP,
+        modifiers: [],
+        grantedTags: ['effect:fear', 'effect:mind_affecting'],
+        polarity: 'debuff',
+        breakOnHitSource: false
+      }
+    }
+  };
+}
+
 /**
  * Collects all active declarative `DnD35ProximityAuraDescriptor` entries emitted by `sourceId`,
  * respecting bundle suppression and Antimagic suppression for `'su'` / `'sp'` auras.
- * Projects legacy `template.auraOfMenace` and `trait:aura_of_calm` through the same schema.
+ * Projects legacy `template.auraOfMenace`, `trait:aura_of_calm`, and True Dragon Frightful Presence through the same schema.
  *
  * @param state Readonly GameState.
  * @param sourceId Emitter entity ID.
@@ -207,6 +269,14 @@ export function collectActorProximityAuras(
   for (const { bundle, sourcePathPrefix } of collectActorEffectBundles(sourceDnd, sysContent)) {
     for (const aura of bundle.proximityAuras ?? []) {
       pushAura(aura, `${sourcePathPrefix}/${aura.auraId}`, bundle.bundleId);
+    }
+  }
+  if (sourceDnd.raceId) {
+    const raceDef = sysContent.races[sourceDnd.raceId];
+    const activeTier = resolveActiveProgressionTier(sourceDnd, raceDef, sysContent.classes);
+    if (raceDef && activeTier?.frightfulPresence === true) {
+      const fp = buildDragonFrightfulPresenceAura(raceDef, activeTier);
+      pushAura(fp.descriptor, fp.sourcePath, `frightful_presence:${raceDef.id}`);
     }
   }
   for (const tplId of sourceDnd.appliedTemplateIds ?? []) {
@@ -313,6 +383,7 @@ function applyAuraPayload(
   targetId: EntityId,
   entry: CollectedProximityAura,
   targetHd: number,
+  sysContent: Readonly<DnD35SystemContent>,
   appliedDc?: number
 ): GameState {
   const { descriptor: aura, sourcePath } = entry;
@@ -340,8 +411,9 @@ function applyAuraPayload(
 
   const effectId = payload.statusEffectId ?? chosenCondition ?? aura.auraId;
   const grantedModifiers = convertAuraModifiers(aura, sourcePath);
+  const hasCondDef = chosenCondition !== undefined && sysContent.conditionEffects[chosenCondition] !== undefined;
 
-  if (chosenCondition) {
+  if (hasCondDef && chosenCondition) {
     const refreshedTgt = getDnD35EntityData(nextState, targetId);
     nextState = setDnD35EntityData(nextState, targetId, {
       ...refreshedTgt,
@@ -606,7 +678,7 @@ function evaluateSingleSourceAgainstTarget(
       appliedDc = dc;
     }
 
-    nextState = applyAuraPayload(nextState, sourceId, targetId, entry, targetHd, appliedDc);
+    nextState = applyAuraPayload(nextState, sourceId, targetId, entry, targetHd, sysContent, appliedDc);
   }
 
   return nextState;

@@ -509,6 +509,26 @@ export function validateDnD35eSystemContentIntegrity(
           }
         }
       }
+      if (raceDef.innateSpellLoadout) {
+        for (const sId of raceDef.innateSpellLoadout.guaranteedSpells) {
+          if (!sys.spells[sId]) {
+            errors.push({
+              path: `systemContent.races.${raceKey}.innateSpellLoadout.guaranteedSpells`,
+              message: `Race "${raceKey}" innateSpellLoadout.guaranteedSpells references unknown spell "${sId}".`,
+              severity: 'error'
+            });
+          }
+        }
+        for (const entry of raceDef.innateSpellLoadout.weightedPool) {
+          if (!sys.spells[entry.spellId]) {
+            errors.push({
+              path: `systemContent.races.${raceKey}.innateSpellLoadout.weightedPool`,
+              message: `Race "${raceKey}" innateSpellLoadout.weightedPool references unknown spell "${entry.spellId}".`,
+              severity: 'error'
+            });
+          }
+        }
+      }
     }
     const hasAfflictions = Object.keys(sys.poisons ?? {}).length > 0 || Object.keys(sys.diseases ?? {}).length > 0;
     if (hasAfflictions) {

@@ -23,8 +23,8 @@
 - [D&D 3.5e: Layer 6 — Vancian Magic & Fields (22 files)](#d-d-3-5e-layer-6-vancian-magic-fields)
 - [D&D 3.5e: Magic of Incarnum & Chakra Binds (4 files)](#d-d-3-5e-magic-of-incarnum-chakra-binds)
 - [D&D 3.5e: Magic, Spellbooks & Psionics (6 files)](#d-d-3-5e-magic-spellbooks-psionics)
-- [D&D 3.5e: Magic, Spells, Psionics & Effects (5 files)](#d-d-3-5e-magic-spells-psionics-effects)
-- [D&D 3.5e: Monster Engines & Templates (1 files)](#d-d-3-5e-monster-engines-templates)
+- [D&D 3.5e: Magic, Spells, Psionics & Effects (6 files)](#d-d-3-5e-magic-spells-psionics-effects)
+- [D&D 3.5e: Monster Engines & Templates (2 files)](#d-d-3-5e-monster-engines-templates)
 - [D&D 3.5e: Races, Templates, Bestiary & Companions (11 files)](#d-d-3-5e-races-templates-bestiary-companions)
 - [D&D 3.5e: Ruleset Definitions & Math (3 files)](#d-d-3-5e-ruleset-definitions-math)
 - [D&D 3.5e: Ruleset Types & Schemas (10 files)](#d-d-3-5e-ruleset-types-schemas)
@@ -416,23 +416,25 @@
 
 ## D&D 3.5e: Magic, Spells, Psionics & Effects
 
-**Modules in this domain:** 5
+**Modules in this domain:** 6
 
 | File | Tier | Responsibility | Canonical Entry Points | Ownership Boundary (Includes / Excludes) | Anti-Patterns |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | `src/rulesets/dnd35e/magic/antimagic_zone.ts` | `tier2_cartridge` | Canonical Tier 2 antimagic suppression SPOC unifying radial antimagic_field zones and directional antimagicCone emitters (such as Beholder central eye cone). | `ANTIMAGIC_FIELD_TYPE`, `ActiveAntimagicConeSnapshot`, `collectActorAntimagicConeProfiles`, `setActorAntimagicConeFacing`, `collectActorAntimagicCones`, `isTargetInsideEmitterAntimagicCone`, `isEntityInAntimagicZone` | **Includes:** Collecting antimagic cone profiles, toggling facing, and testing point/entity containment inside AMF fields and directional cones.<br>**Excludes:** Spell casting execution or damage resolution. | • Never scatter duplicate antimagic_field or Beholder cone checks outside antimagic_zone.ts. |
 | `src/rulesets/dnd35e/magic/manifested_weapon.ts` | `tier2_cartridge` | Generalized Manifested Weapon engine (Soulknife Mind Blade, Twin Blades, Psychic Strike charge/discharge, and Psycarnum Blade essentia dice). | `materializeManifestedWeapon`, `chargeManifestedWeaponPsychicStrike`, `dismissManifestedWeapon`, `consumeManifestedWeaponPsychicStrikeOnHit`, `resolveManifestedWeaponEssentiaBonusDice` | **Includes:** Persistent manifested weapon lifecycle and Psychic Strike charge/discharge.<br>**Excludes:** Attack routine iterative construction (handled in attack_routine.ts). | • Never hardcode Soulknife class ID; resolve via manifestedWeaponProfile. |
 | `src/rulesets/dnd35e/magic/ritual_resolver.ts` | `tier2_cartridge` | Performed Ritual lifecycle and Blood Bond partner-death vengeance engine. | `RitualExecutionResult`, `executeDeclarativeRitual`, `triggerRitualPartnerDeathReactions` | **Includes:** Skill-gated cooperative party rituals, 24h turns-per-day buffs, and blood-bond vengeance reactions.<br>**Excludes:** Death interception or damage mitigation (handled in dnd35e_damage_processor.ts). | • Never hardcode ritual feat IDs or fixed-turn 24h constants instead of getTurnsPerDay(state). |
+| `src/rulesets/dnd35e/magic/spell_loadout_resolver.ts` | `tier2_cartridge` | Deterministic NPC weighted spell loadout SPOC resolving guaranteedSpells and weightedPool candidates bounded by class spellsKnown quotas using seeded rng.getWeightedValue. | `ResolveWeightedSpellLoadoutParams`, `ResolvedSpellLoadoutResult`, `resolveWeightedSpellLoadout` | **Includes:** Seeded deterministic NPC spell-known selection across guaranteedSpells, weightedPool, schoolWeights, and class-list fallback.<br>**Excludes:** Player Character levelHistory spell selection or buildActorSpellbooksByClass slot calculation. | • Never run resolveWeightedSpellLoadout for PCs during applyLevelUpToActor or inside save/load serialization. |
 | `src/rulesets/dnd35e/magic/taint_summary.ts` | `tier2_cartridge` | Acyclic read-only Heroes of Horror Taint summary SPOC evaluating taint_immunity, dual-axis Corruption/Depravity severity tiers/tags/penalties, and aura detection. | `TaintSeverityTier`, `ActorTaintThresholds`, `ActorTaintSummary`, `TaintAuraDetectionEntry`, `readTaintEntityData`, `isActorTaintImmune`, `resolveActorTaintSummary`, `detectActorTaintAura` | **Includes:** Read-only Taint threshold calculation, tag projection, and Taint aura detection.<br>**Excludes:** Mutating actor Taint scores (owned by taint.ts). | • Never duplicate Taint threshold tables outside resolveActorTaintSummary. |
 | `src/rulesets/dnd35e/magic/taint.ts` | `tier2_cartridge` | Dual-axis Heroes of Horror Taint mutation SPOC applying Corruption/Depravity deltas with threshold transition alerts. | `TaintDeltaResult`, `applyTaintDelta` | **Includes:** Atomic Corruption/Depravity mutation and threshold escalation logging.<br>**Excludes:** Read-only threshold/severity resolution and aura detection (owned by taint_summary.ts). | • Never mutate Taint scores outside applyTaintDelta. |
 
 ## D&D 3.5e: Monster Engines & Templates
 
-**Modules in this domain:** 1
+**Modules in this domain:** 2
 
 | File | Tier | Responsibility | Canonical Entry Points | Ownership Boundary (Includes / Excludes) | Anti-Patterns |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| `src/rulesets/dnd35e/families/dragon_tier_effects.ts` | `tier2_cartridge` | Single Point of Contact (SPOC) for True Dragon age-tier stat snapshots, tall/long natural weapon reach resolution, progressive age-tier synchronization, and filtered breath weapon mode lookup. | `BREATH_WEAPON_POOL_PREFIX`, `resolveDragonNaturalWeaponWithReach`, `resolveDragonTierSnapshot`, `resolveHighestDragonTierForHd`, `syncEntityDragonAgeTier`, `buildRaceHitDieTrack`, `resolveActorBreathWeaponModes`, `findActorBreathWeaponPoolDescriptor` | **Includes:** Acyclic Dragon RHD tier resolution and breath weapon descriptor filtering.<br>**Excludes:** Runtime combat breath damage/save execution (owned by breath_weapon_resolver.ts). | • Do not import combat or cartridge runtime modules into dragon_tier_effects.ts. |
+| `src/rulesets/dnd35e/families/dragon_tier_effects.ts` | `tier2_cartridge` | Single Point of Contact (SPOC) for True Dragon age-tier stat snapshots, tall/long natural weapon reach resolution, progressive age-tier synchronization, and filtered breath weapon mode lookup. | `BREATH_WEAPON_POOL_PREFIX`, `resolveDragonNaturalWeaponWithReach`, `resolveDragonTierSnapshot`, `syncEntityDragonAgeTier`, `buildRaceHitDieTrack`, `resolveActorBreathWeaponModes`, `findActorBreathWeaponPoolDescriptor` | **Includes:** Acyclic Dragon RHD tier resolution and breath weapon descriptor filtering.<br>**Excludes:** Runtime combat breath damage/save execution (owned by breath_weapon_resolver.ts). | • Do not import combat or cartridge runtime modules into dragon_tier_effects.ts. |
+| `src/rulesets/dnd35e/families/progression_tier_lookup.ts` | `tier2_cartridge` | Acyclic Single Point of Contact (SPOC) resolving an actor's active RHD progression tier from ageCategoryId or racial Hit Dice count. | `DRAGON_AGE_CATEGORY_INDEX_BY_ID`, `resolveHighestDragonTierForHd`, `resolveActiveProgressionTier` | **Includes:** Pure read-only lookup of DnD35ProgressionTier from DnD35EntityData and DnD35RaceDefinition.<br>**Excludes:** Natural weapon synthesis, breath execution, or runtime entity mutation (owned by dragon_tier_effects.ts and breath_weapon_resolver.ts). | • Never duplicate ageCategoryId ? tiers.find(...) lookups outside resolveActiveProgressionTier. |
 
 ## D&D 3.5e: Races, Templates, Bestiary & Companions
 

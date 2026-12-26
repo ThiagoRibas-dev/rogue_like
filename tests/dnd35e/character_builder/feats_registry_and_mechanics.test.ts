@@ -275,7 +275,7 @@ describe('D&D 3.5e Declarative Feat & Weapon Mechanics (Ability Focus, Bastard S
     expect(options).not.toContain('diplomacy');
     expect(options).not.toContain('climb');
 
-    // Race with breathWeapon declaratively emits trait:special_attack via evaluateRacialModifiers
+    // Race with breathWeapons declaratively emits trait:special_attack via evaluateRacialModifiers
     const redDragonRace = sys.races['dragon_red']!;
     const racialEval = evaluateRacialModifiers(redDragonRace);
     expect(racialEval.grantedTags).toContain('trait:special_attack');

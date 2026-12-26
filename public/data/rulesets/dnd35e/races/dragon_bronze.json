@@ -126,7 +126,9 @@
               "critMultiplier": 2
             }
           ],
-          "cr": 6
+          "cr": 6,
+          "innateCasterLevel": 1,
+          "innateCastingClassId": "sorcerer"
         },
         {
           "tierId": "juvenile",
@@ -169,7 +171,9 @@
               "critMultiplier": 2
             }
           ],
-          "cr": 8
+          "cr": 8,
+          "innateCasterLevel": 3,
+          "innateCastingClassId": "sorcerer"
         },
         {
           "tierId": "young_adult",
@@ -188,7 +192,7 @@
           "naturalArmorBonusDelta": 12,
           "breathDiceCount": 10,
           "frightfulPresence": true,
-          "spellResistance": 19,
+          "spellResistance": 20,
           "damageReduction": {
             "amount": 5,
             "bypassTags": [
@@ -219,7 +223,9 @@
               "critMultiplier": 2
             }
           ],
-          "cr": 11
+          "cr": 11,
+          "innateCasterLevel": 5,
+          "innateCastingClassId": "sorcerer"
         },
         {
           "tierId": "adult",
@@ -238,7 +244,70 @@
           "naturalArmorBonusDelta": 15,
           "breathDiceCount": 12,
           "frightfulPresence": true,
-          "spellResistance": 21,
+          "spellResistance": 22,
+          "damageReduction": {
+            "amount": 5,
+            "bypassTags": [
+              "magic"
+            ]
+          },
+          "unlockedNaturalWeapons": [
+            {
+              "id": "wings",
+              "name": "Wing",
+              "naturalType": "wings",
+              "isPrimary": false,
+              "count": 2,
+              "damageDice": "1d8",
+              "damageType": "bludgeoning",
+              "critThreatMin": 20,
+              "critMultiplier": 2
+            },
+            {
+              "id": "tail_slap",
+              "name": "Tail Slap",
+              "naturalType": "tail_slap",
+              "isPrimary": false,
+              "count": 1,
+              "damageDice": "2d6",
+              "damageType": "bludgeoning",
+              "critThreatMin": 20,
+              "critMultiplier": 2
+            },
+            {
+              "id": "crush",
+              "name": "Crush",
+              "naturalType": "crush",
+              "isPrimary": false,
+              "count": 1,
+              "damageDice": "2d8",
+              "damageType": "bludgeoning",
+              "critThreatMin": 20,
+              "critMultiplier": 2
+            }
+          ],
+          "cr": 14,
+          "innateCasterLevel": 7,
+          "innateCastingClassId": "sorcerer"
+        },
+        {
+          "tierId": "mature_adult",
+          "name": "Mature Adult",
+          "tierIndex": 7,
+          "hitDice": 24,
+          "sizeCategory": "huge",
+          "abilityAdjustmentsDelta": {
+            "str": 16,
+            "dex": 0,
+            "con": 6,
+            "int": 6,
+            "wis": 6,
+            "cha": 6
+          },
+          "naturalArmorBonusDelta": 18,
+          "breathDiceCount": 14,
+          "frightfulPresence": true,
+          "spellResistance": 23,
           "damageReduction": {
             "amount": 10,
             "bypassTags": [
@@ -280,68 +349,9 @@
               "critMultiplier": 2
             }
           ],
-          "cr": 14
-        },
-        {
-          "tierId": "mature_adult",
-          "name": "Mature Adult",
-          "tierIndex": 7,
-          "hitDice": 24,
-          "sizeCategory": "huge",
-          "abilityAdjustmentsDelta": {
-            "str": 16,
-            "dex": 0,
-            "con": 6,
-            "int": 6,
-            "wis": 6,
-            "cha": 6
-          },
-          "naturalArmorBonusDelta": 18,
-          "breathDiceCount": 14,
-          "frightfulPresence": true,
-          "spellResistance": 23,
-          "damageReduction": {
-            "amount": 15,
-            "bypassTags": [
-              "magic"
-            ]
-          },
-          "unlockedNaturalWeapons": [
-            {
-              "id": "wings",
-              "name": "Wing",
-              "naturalType": "wings",
-              "isPrimary": false,
-              "count": 2,
-              "damageDice": "1d8",
-              "damageType": "bludgeoning",
-              "critThreatMin": 20,
-              "critMultiplier": 2
-            },
-            {
-              "id": "tail_slap",
-              "name": "Tail Slap",
-              "naturalType": "tail_slap",
-              "isPrimary": false,
-              "count": 1,
-              "damageDice": "2d6",
-              "damageType": "bludgeoning",
-              "critThreatMin": 20,
-              "critMultiplier": 2
-            },
-            {
-              "id": "crush",
-              "name": "Crush",
-              "naturalType": "crush",
-              "isPrimary": false,
-              "count": 1,
-              "damageDice": "2d8",
-              "damageType": "bludgeoning",
-              "critThreatMin": 20,
-              "critMultiplier": 2
-            }
-          ],
-          "cr": 16
+          "cr": 16,
+          "innateCasterLevel": 9,
+          "innateCastingClassId": "sorcerer"
         },
         {
           "tierId": "old",
@@ -360,9 +370,9 @@
           "naturalArmorBonusDelta": 21,
           "breathDiceCount": 16,
           "frightfulPresence": true,
-          "spellResistance": 24,
+          "spellResistance": 25,
           "damageReduction": {
-            "amount": 20,
+            "amount": 10,
             "bypassTags": [
               "magic"
             ]
@@ -413,7 +423,9 @@
               "critMultiplier": 2
             }
           ],
-          "cr": 18
+          "cr": 18,
+          "innateCasterLevel": 11,
+          "innateCastingClassId": "sorcerer"
         },
         {
           "tierId": "very_old",
@@ -434,7 +446,7 @@
           "frightfulPresence": true,
           "spellResistance": 26,
           "damageReduction": {
-            "amount": 25,
+            "amount": 15,
             "bypassTags": [
               "magic"
             ]
@@ -485,7 +497,9 @@
               "critMultiplier": 2
             }
           ],
-          "cr": 19
+          "cr": 19,
+          "innateCasterLevel": 13,
+          "innateCastingClassId": "sorcerer"
         },
         {
           "tierId": "ancient",
@@ -506,7 +520,7 @@
           "frightfulPresence": true,
           "spellResistance": 28,
           "damageReduction": {
-            "amount": 30,
+            "amount": 15,
             "bypassTags": [
               "magic"
             ]
@@ -557,7 +571,9 @@
               "critMultiplier": 2
             }
           ],
-          "cr": 21
+          "cr": 21,
+          "innateCasterLevel": 15,
+          "innateCastingClassId": "sorcerer"
         },
         {
           "tierId": "wyrm",
@@ -578,7 +594,7 @@
           "frightfulPresence": true,
           "spellResistance": 29,
           "damageReduction": {
-            "amount": 35,
+            "amount": 20,
             "bypassTags": [
               "magic"
             ]
@@ -629,7 +645,9 @@
               "critMultiplier": 2
             }
           ],
-          "cr": 23
+          "cr": 23,
+          "innateCasterLevel": 17,
+          "innateCastingClassId": "sorcerer"
         },
         {
           "tierId": "great_wyrm",
@@ -650,7 +668,7 @@
           "frightfulPresence": true,
           "spellResistance": 31,
           "damageReduction": {
-            "amount": 40,
+            "amount": 20,
             "bypassTags": [
               "magic"
             ]
@@ -701,7 +719,9 @@
               "critMultiplier": 2
             }
           ],
-          "cr": 25
+          "cr": 25,
+          "innateCasterLevel": 19,
+          "innateCastingClassId": "sorcerer"
         }
       ]
     },
@@ -770,13 +790,126 @@
     },
     "hasPounce": false,
     "singleActionsOnly": false,
-    "breathWeapon": {
-      "shape": "line",
-      "rangeFtAtMedium": 60,
-      "damageType": "electricity",
-      "dieType": "d6",
-      "saveType": "ref"
+    "cr": 3,
+    "sourceOrigin": "srd",
+    "breathWeapons": [
+      {
+        "modeId": "line_of_lightning",
+        "name": "Line of Lightning",
+        "effectKind": "damage",
+        "shape": "line",
+        "rangeFtBySize": {
+          "tiny": 30,
+          "small": 40,
+          "medium": 60,
+          "large": 80,
+          "huge": 100,
+          "gargantuan": 120,
+          "colossal": 140
+        },
+        "damageTypes": [
+          "electricity"
+        ],
+        "dieType": "d6",
+        "saveType": "ref",
+        "saveEffect": "half",
+        "rechargeDice": "1d4",
+        "minTierIndex": 1,
+        "dcBase": 10,
+        "dcAbility": "con",
+        "grantedTags": [
+          "trait:breath_weapon"
+        ]
+      },
+      {
+        "modeId": "cone_of_repulsion_gas",
+        "name": "Cone of Repulsion Gas",
+        "effectKind": "condition",
+        "applyConditionId": "forced_flee",
+        "conditionDurationDice": "1d6",
+        "durationAddTierIndex": true,
+        "shape": "cone",
+        "rangeFtBySize": {
+          "tiny": 15,
+          "small": 20,
+          "medium": 30,
+          "large": 40,
+          "huge": 50,
+          "gargantuan": 60,
+          "colossal": 70
+        },
+        "saveType": "will",
+        "saveEffect": "negates",
+        "rechargeDice": "1d4",
+        "minTierIndex": 1,
+        "dcBase": 10,
+        "dcAbility": "con",
+        "effectTags": [
+          "compulsion",
+          "mind_affecting"
+        ],
+        "grantedTags": [
+          "trait:breath_weapon"
+        ]
+      }
+    ],
+    "slaUnlocksByTier": {
+      "6": [
+        {
+          "spellId": "fog_cloud",
+          "usesPerDay": 3,
+          "casterLevelFormula": "tier_or_caster_level",
+          "scalingAbility": "cha"
+        }
+      ],
+      "10": [
+        {
+          "spellId": "control_water",
+          "usesPerDay": 3,
+          "casterLevelFormula": "tier_or_caster_level",
+          "scalingAbility": "cha"
+        }
+      ],
+      "12": [
+        {
+          "spellId": "control_weather",
+          "usesPerDay": 1,
+          "casterLevelFormula": "tier_or_caster_level",
+          "scalingAbility": "cha"
+        }
+      ]
     },
-    "cr": 3
+    "innateSpellLoadout": {
+      "guaranteedSpells": [
+        "detect_magic",
+        "read_magic",
+        "shield",
+        "mage_armor",
+        "fog_cloud",
+        "dispel_magic"
+      ],
+      "weightedPool": [
+        {
+          "spellId": "shocking_grasp",
+          "weight": 3
+        },
+        {
+          "spellId": "see_invisibility",
+          "weight": 3
+        },
+        {
+          "spellId": "invisibility",
+          "weight": 2
+        },
+        {
+          "spellId": "lightning_bolt",
+          "weight": 2
+        },
+        {
+          "spellId": "chain_lightning",
+          "weight": 1
+        }
+      ]
+    }
   }
 }

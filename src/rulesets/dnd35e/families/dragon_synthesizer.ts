@@ -1,29 +1,27 @@
-import { DR_BYPASS_KEY } from '../constants/protocol_keys.constants.ts';
-import { scaleWeaponDamageDice } from '../equipment/weapon_scaling.ts';
 import { SIZE_METRICS } from '../spatial/grid_geometry.ts';
 import type { CreatureSizeCategory } from '../types/dnd35e.types.ts';
-import type {
-  DnD35Archetype,
-  DnD35DamageType,
-  DnD35RaceDefinition,
-  NaturalWeaponDescriptor
-} from '../types/dnd35e_system.types.ts';
+import type { DnD35Archetype, DnD35RaceDefinition } from '../types/dnd35e_system.types.ts';
+import { resolveDragonTierSnapshot } from './dragon_tier_effects.ts';
+
+/** Fallback feats granted when a dragon race omits explicit racial feats. */
+const DEFAULT_DRAGON_FEATS: ReadonlyArray<string> = ['hover', 'flyby_attack', 'power_attack', 'cleave'];
 
 /**
  * Synthesizes a True Dragon `DnD35Archetype` directly from a unified `DnD35RaceDefinition` (`dragon_<variety>`)
  * and one of its 12 `rhdProgression.tiers` (`wyrmling`..`great_wyrm`), unlocking the tier's
- * creature-specific `unlockedNaturalWeapons`.
+ * creature-specific `unlockedNaturalWeapons` and scaled natural attack dice/bypass tags.
  *
  * @param dragonRace Unified Dragon race definition (`dragon_red`, `dragon_gold`, etc.).
  * @param ageCategoryId Age category tier ID (`wyrmling` through `great_wyrm`).
  * @returns Synthesized `DnD35Archetype`.
  */
 export function synthesizeDragonFromRaceTier(dragonRace: DnD35RaceDefinition, ageCategoryId: string): DnD35Archetype {
-  const tier = dragonRace.rhdProgression?.tiers.find((t) => t.tierId === ageCategoryId);
-  if (!tier) {
+  const snap = resolveDragonTierSnapshot(dragonRace, ageCategoryId);
+  if (!snap) {
     throw new Error(`Unknown dragon age category "${ageCategoryId}" on race "${dragonRace.id}".`);
   }
 
+  const { tier } = snap;
   const targetSize: CreatureSizeCategory = tier.sizeCategory;
   const sizeRank = SIZE_METRICS[targetSize].rankIndex;
   const totalHd = tier.hitDice;
@@ -46,40 +44,15 @@ export function synthesizeDragonFromRaceTier(dragonRace: DnD35RaceDefinition, ag
     cha: (baseScores.cha ?? 10) + tier.abilityAdjustmentsDelta.cha
   };
 
-  const naturalArmor = (dragonRace.naturalArmorBonus ?? 0) + tier.naturalArmorBonusDelta;
-  const biteDice = scaleWeaponDamageDice('1d8', 'medium', targetSize);
-  const clawDice = scaleWeaponDamageDice('1d6', 'medium', targetSize);
-
-  const scaledBaseWeapons: NaturalWeaponDescriptor[] = [
-    {
-      id: 'bite',
-      name: 'Bite',
-      naturalType: 'bite',
-      isPrimary: true,
-      count: 1,
-      damageDice: biteDice,
-      damageType: 'piercing' as DnD35DamageType,
-      critThreatMin: 20,
-      critMultiplier: 2
-    },
-    {
-      id: 'claw',
-      name: 'Claw',
-      naturalType: 'claw',
-      isPrimary: false,
-      count: 2,
-      damageDice: clawDice,
-      damageType: 'slashing' as DnD35DamageType,
-      critThreatMin: 20,
-      critMultiplier: 2
-    }
-  ];
-
-  const naturalWeapons: NaturalWeaponDescriptor[] = [...scaledBaseWeapons, ...tier.unlockedNaturalWeapons];
+  const primaryBite = snap.naturalWeapons.find((w) => w.naturalType === 'bite') ?? snap.naturalWeapons[0];
   const varietyShortId = dragonRace.id.replace(/^dragon_/, '');
+  const baseFeats = dragonRace.feats.length > 0 ? dragonRace.feats : DEFAULT_DRAGON_FEATS;
 
   return {
     archetypeId: `dragon_${varietyShortId}_${ageCategoryId}`,
+    raceId: dragonRace.id,
+    ageCategoryId: tier.tierId,
+    ...(dragonRace.innateSpellLoadout !== undefined ? { spellLoadout: dragonRace.innateSpellLoadout } : {}),
     sizeCategory: targetSize,
     abilityScores,
     tracks: [
@@ -95,27 +68,24 @@ export function synthesizeDragonFromRaceTier(dragonRace: DnD35RaceDefinition, ag
         trackCategory: 'racial_hd'
       }
     ],
-    weaponDice: biteDice,
-    weaponDamageType: 'piercing',
-    weaponCritThreatMin: 20,
-    weaponCritMultiplier: 2,
-    weaponBypassTags: [DR_BYPASS_KEY.Magic],
+    weaponDice: primaryBite?.damageDice ?? '1d8',
+    weaponDamageType: primaryBite?.damageType ?? 'piercing',
+    weaponCritThreatMin: primaryBite?.critThreatMin ?? 20,
+    weaponCritMultiplier: primaryBite?.critMultiplier ?? 2,
+    weaponBypassTags: [...snap.weaponBypassTags],
     armorBonus: 0,
     shieldBonus: 0,
-    naturalArmorBonus: naturalArmor,
+    naturalArmorBonus: snap.naturalArmorBonus,
     damageReduction: tier.damageReduction,
     energyResistance: dragonRace.energyResistances ?? {},
     immunities: dragonRace.immunities,
     vulnerabilities: dragonRace.vulnerabilities,
     spellResistance: tier.spellResistance,
-    feats: dragonRace.feats.length > 0 ? dragonRace.feats : ['hover', 'flyby_attack', 'power_attack', 'cleave'],
+    feats: Array.from(new Set([...baseFeats, ...snap.unlockedFeats])),
     skillRanks: { search: totalHd, spot: totalHd, listen: totalHd },
     creatureType: 'dragon',
-    subtypes: dragonRace.subtypes,
-    levelAdjustment:
-      tier.levelAdjustment !== undefined && tier.levelAdjustment !== null
-        ? tier.levelAdjustment
-        : (dragonRace.levelAdjustment ?? 0),
+    subtypes: Array.from(new Set([...dragonRace.subtypes, ...snap.unlockedTags])),
+    levelAdjustment: snap.levelAdjustment,
     senses: dragonRace.senses ?? {
       lowLightVision: true,
       darkvisionRangeFt: 120,
@@ -125,30 +95,11 @@ export function synthesizeDragonFromRaceTier(dragonRace: DnD35RaceDefinition, ag
       scentRangeFt: 0
     },
     movementModes: {
-      land: tier.movementModes?.land ?? dragonRace.movementModes?.land ?? 40,
-      fly: tier.movementModes?.fly ?? dragonRace.movementModes?.fly ?? 150,
-      ...((tier.movementModes?.swim ?? dragonRace.movementModes?.swim !== undefined)
-        ? { swim: tier.movementModes?.swim ?? dragonRace.movementModes?.swim }
-        : {}),
-      ...((tier.movementModes?.burrow ?? dragonRace.movementModes?.burrow !== undefined)
-        ? { burrow: tier.movementModes?.burrow ?? dragonRace.movementModes?.burrow }
-        : {}),
+      ...snap.movementModes,
       maneuverability:
-        tier.movementModes?.maneuverability ??
-        dragonRace.movementModes?.maneuverability ??
-        (sizeRank >= SIZE_METRICS.gargantuan.rankIndex ? 'clumsy' : 'poor')
+        snap.movementModes.maneuverability ?? (sizeRank >= SIZE_METRICS.gargantuan.rankIndex ? 'clumsy' : 'poor')
     },
-    naturalWeapons: naturalWeapons.map((w) => ({
-      ...w,
-      reachFt:
-        w.reachFt ??
-        Math.max(
-          5,
-          w.naturalType === 'bite'
-            ? SIZE_METRICS[targetSize].naturalReachTallFt
-            : SIZE_METRICS[targetSize].naturalReachLongFt
-        )
-    })),
+    naturalWeapons: [...snap.naturalWeapons],
     hasPounce: false,
     singleActionsOnly: false,
     advancementByHd: {},

@@ -45,24 +45,38 @@ export function fleeBehavior(
   let threatY = pos.y;
   let threatZ = selfZ;
 
-  for (const id of state.entities) {
-    if (id === entityId) continue;
+  const explicitThreatId = params.threatEntityId as EntityId | undefined;
+  if (explicitThreatId !== undefined && explicitThreatId !== entityId) {
+    const explicitPos = getComponent(state, explicitThreatId, ComponentType.Position);
+    const explicitFighter = getComponent(state, explicitThreatId, ComponentType.Fighter);
+    if (explicitPos && (!explicitFighter || explicitFighter.hp > 0)) {
+      nearestThreat = explicitThreatId;
+      threatX = explicitPos.x;
+      threatY = explicitPos.y;
+      threatZ = explicitPos.z ?? 0;
+    }
+  }
 
-    const otherPos = getComponent(state, id, ComponentType.Position);
-    const otherFighter = getComponent(state, id, ComponentType.Fighter);
+  if (nearestThreat === undefined) {
+    for (const id of state.entities) {
+      if (id === entityId) continue;
 
-    if (otherPos && otherFighter && otherFighter.hp > 0 && isHostile(state, entityId, id)) {
-      const dx = otherPos.x - pos.x;
-      const dy = otherPos.y - pos.y;
-      const dz = (otherPos.z ?? 0) - selfZ;
-      const distance = Math.max(Math.abs(dx), Math.abs(dy), Math.abs(dz));
+      const otherPos = getComponent(state, id, ComponentType.Position);
+      const otherFighter = getComponent(state, id, ComponentType.Fighter);
 
-      if (distance < minDistance) {
-        minDistance = distance;
-        nearestThreat = id;
-        threatX = otherPos.x;
-        threatY = otherPos.y;
-        threatZ = otherPos.z ?? 0;
+      if (otherPos && otherFighter && otherFighter.hp > 0 && isHostile(state, entityId, id)) {
+        const dx = otherPos.x - pos.x;
+        const dy = otherPos.y - pos.y;
+        const dz = (otherPos.z ?? 0) - selfZ;
+        const distance = Math.max(Math.abs(dx), Math.abs(dy), Math.abs(dz));
+
+        if (distance < minDistance) {
+          minDistance = distance;
+          nearestThreat = id;
+          threatX = otherPos.x;
+          threatY = otherPos.y;
+          threatZ = otherPos.z ?? 0;
+        }
       }
     }
   }

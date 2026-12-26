@@ -1,0 +1,83 @@
+{
+  "insect_plague": {
+    "id": "insect_plague",
+    "name": "Insect Plague",
+    "description": "You summon a horde of biting locust swarms that deal 2d6 piercing damage and cause distraction/nausea (Fortitude negates) in the target area.",
+    "level": 5,
+    "levelByClass": {
+      "cleric": 5,
+      "druid": 5
+    },
+    "levelByDomain": {},
+    "levelByAccessTag": {},
+    "school": "conjuration",
+    "subschool": "summoning",
+    "descriptors": [],
+    "classification": "spell",
+    "castingTime": "1_round",
+    "range": "long",
+    "duration": "1 min/level",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": false,
+      "focus": false,
+      "divineFocus": true,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": false,
+    "savingThrow": {
+      "saveType": "fort",
+      "effect": "partial"
+    },
+    "targeting": {
+      "mode": "area"
+    },
+    "aoeShape": "spread",
+    "aoeRadiusFt": 20,
+    "effectUnits": [
+      {
+        "unitId": "insect_plague_swarm_bite",
+        "targetRole": "area_occupant",
+        "type": "damage",
+        "dice": "2d6",
+        "damageType": "piercing",
+        "allowsSpellResistance": false,
+        "metamagicScalable": true
+      },
+      {
+        "unitId": "insect_plague_nausea",
+        "targetRole": "area_occupant",
+        "type": "condition",
+        "conditionId": "nauseated",
+        "duration": "2",
+        "curesConditions": [],
+        "savingThrow": {
+          "saveType": "fort",
+          "effect": "negates"
+        },
+        "allowsSpellResistance": false
+      },
+      {
+        "unitId": "insect_plague_summon",
+        "type": "summon",
+        "summonPool": [
+          {
+            "raceId": "rat_swarm",
+            "countDice": "1",
+            "minCasterLevel": 1
+          }
+        ]
+      }
+    ],
+    "tags": [
+      "divine",
+      "conjuration",
+      "summoning",
+      "aoe",
+      "swarm"
+    ]
+  }
+}

@@ -24,7 +24,12 @@ import type { EntityId, GameState } from '../../../types/game-state.types.ts';
 import { applyDnD35eAbilityLossToActor } from './ability_loss_helper.ts';
 import { processDnD35eDamage } from '../cartridge/dnd35e_damage_processor.ts';
 import { evaluateDnD35eEntityDAG } from '../cartridge/dnd35e_dag_adapter.ts';
-import { DND35E_BREATH_KEY, DND35E_DELIVERY_TAG, DND35E_FEATURE_TAG } from '../constants/protocol_keys.constants.ts';
+import {
+  DND35E_BREATH_KEY,
+  DND35E_DELIVERY_TAG,
+  DND35E_FEATURE_TAG,
+  DND35E_IMMUNITY_KEY
+} from '../constants/protocol_keys.constants.ts';
 import { resolveEffectiveItemDefinition } from '../equipment/item_inheritance.ts';
 import {
   BREATH_WEAPON_POOL_PREFIX,
@@ -119,15 +124,18 @@ function collectActiveMetaBreathFeats(
   return owned.filter((f) => activeSet.has(f.id));
 }
 
-/** Builds canonical semantic tags for a breath weapon mode (`breath_weapon`, `breath:<id>`, energy types, `damage_mode:nonlethal`). */
+/** Builds canonical semantic tags for a breath weapon mode (`breath_weapon`, `breath:<id>`, energy types, `effectTags`, `damage_mode:nonlethal`). */
 export function buildBreathWeaponEffectTags(mode: DnD35BreathWeaponMode): ReadonlyArray<string> {
   const isNonlethal = mode.effectKind === 'ability_damage' || mode.effectKind === 'condition';
-  return [
-    'breath_weapon',
-    `breath:${mode.modeId}`,
-    ...(isNonlethal ? ['damage_mode:nonlethal', 'nonlethal', 'save_or_disable'] : []),
-    ...(mode.damageTypes ?? [])
-  ];
+  return Array.from(
+    new Set([
+      'breath_weapon',
+      `breath:${mode.modeId}`,
+      ...(isNonlethal ? ['damage_mode:nonlethal', 'nonlethal', 'save_or_disable'] : []),
+      ...(mode.damageTypes ?? []),
+      ...(mode.effectTags ?? [])
+    ])
+  );
 }
 
 /**
@@ -397,12 +405,45 @@ export function executeDragonBreathWeaponMode(
       const fh = actorPos.footprintHeight ?? 1;
       const rawAim = options?.targetPos;
       const facingVec = resolveCardinalFacingVector(actorPos.facing);
-      const dirX =
-        rawAim && (rawAim.x !== actorPos.x || rawAim.y !== actorPos.y) ? rawAim.x - actorPos.x : facingVec.dx;
-      const dirY =
-        rawAim && (rawAim.x !== actorPos.x || rawAim.y !== actorPos.y) ? rawAim.y - actorPos.y : facingVec.dy;
-      const originX = dirX > 0 ? actorPos.x + fw - 1 : dirX < 0 ? actorPos.x : actorPos.x + Math.floor((fw - 1) / 2);
-      const originY = dirY > 0 ? actorPos.y + fh - 1 : dirY < 0 ? actorPos.y : actorPos.y + Math.floor((fh - 1) / 2);
+      const minX = actorPos.x;
+      const maxX = actorPos.x + fw - 1;
+      const minY = actorPos.y;
+      const maxY = actorPos.y + fh - 1;
+
+      let originX: number;
+      let originY: number;
+      let dirX: number;
+      let dirY: number;
+
+      if (rawAim && (rawAim.x < minX || rawAim.x > maxX || rawAim.y < minY || rawAim.y > maxY)) {
+        if (rawAim.x > maxX) {
+          originX = maxX;
+          dirX = rawAim.x - maxX;
+        } else if (rawAim.x < minX) {
+          originX = minX;
+          dirX = rawAim.x - minX;
+        } else {
+          originX = rawAim.x;
+          dirX = 0;
+        }
+
+        if (rawAim.y > maxY) {
+          originY = maxY;
+          dirY = rawAim.y - maxY;
+        } else if (rawAim.y < minY) {
+          originY = minY;
+          dirY = rawAim.y - minY;
+        } else {
+          originY = rawAim.y;
+          dirY = 0;
+        }
+      } else {
+        dirX = facingVec.dx || 1;
+        dirY = facingVec.dy;
+        originX = dirX > 0 ? maxX : dirX < 0 ? minX : actorPos.x + Math.floor((fw - 1) / 2);
+        originY = dirY > 0 ? maxY : dirY < 0 ? minY : actorPos.y + Math.floor((fh - 1) / 2);
+      }
+
       const origin = { x: originX, y: originY };
       const tileRadius = Math.max(1, dndFloor(breathRangeFt / FEET_PER_GRID_SQUARE));
       const len = Math.hypot(dirX, dirY) || 1;
@@ -414,7 +455,7 @@ export function executeDragonBreathWeaponMode(
             }
           : rawAim && (rawAim.x !== origin.x || rawAim.y !== origin.y)
             ? rawAim
-            : { x: origin.x + Math.sign(dirX || 1), y: origin.y + Math.sign(dirY) };
+            : { x: origin.x + (Math.sign(dirX) || 1), y: origin.y + Math.sign(dirY) };
       const isWallAt = (x: number, y: number): boolean =>
         !isInMapBounds(nextState.map, x, y) || !(getTileDefAt(nextState, x, y)?.transparent ?? false);
       const affectedSquares = computeAoEAffectedSquares(effectiveShape, origin, aimTarget, breathRangeFt, isWallAt, {
@@ -471,9 +512,33 @@ export function executeDragonBreathWeaponMode(
     MessageLogCategory.CombatHit
   );
 
+  const actorSelfTags = dag?.selfTags ?? [];
   for (const tid of targets) {
     const tName = resolveEntityDisplayName(nextState, tid, `Creature #${tid}`);
-    const tDag = evaluateDnD35eEntityDAG(nextState, tid);
+    const tDag =
+      evaluateDnD35eEntityDAG(nextState, tid, { effectTags: breathTags, targetTags: actorSelfTags }) ??
+      evaluateDnD35eEntityDAG(nextState, tid);
+    if (mode.effectKind === 'condition' || mode.effectKind === 'ability_damage') {
+      const tDndForImm = tDag?.dndData ?? getDnD35EntityData(nextState, tid);
+      const tTagsForImm = tDag?.selfTags ?? [];
+      const mappedCondKey =
+        mode.applyConditionId === 'asleep'
+          ? DND35E_IMMUNITY_KEY.Sleep
+          : mode.applyConditionId === 'paralyzed'
+            ? DND35E_IMMUNITY_KEY.Paralysis
+            : mode.applyConditionId;
+      const immKeys = Array.from(
+        new Set([
+          ...(mode.effectTags ?? []),
+          ...(mappedCondKey ? [mappedCondKey] : []),
+          ...(mode.effectKind === 'ability_damage' ? [DND35E_IMMUNITY_KEY.AbilityDamage] : [])
+        ])
+      );
+      if (immKeys.some((k) => hasActorImmunity(tDndForImm.immunities, tTagsForImm, k))) {
+        nextState = addMessage(nextState, `${tName} is immune to ${mode.name}!`, MessageLogCategory.CombatMiss);
+        continue;
+      }
+    }
     const saveMod = tDag?.dagResult.saves[mode.saveType] ?? 0;
     const evasionTier =
       mode.saveType === 'ref' && (tDag?.selfTags.includes(DND35E_FEATURE_TAG.ImprovedEvasion) ?? false)
@@ -607,14 +672,24 @@ export function executeDragonBreathWeaponMode(
         ? Math.max(1, evaluateDiceExpression(mode.conditionDurationDice).total)
         : 1;
       const totalDur = baseDur + (mode.durationAddTierIndex ? currentTierIndex : 0);
-      const tDnd = getDnD35EntityData(nextState, tid);
-      nextState = setDnD35EntityData(nextState, tid, {
-        ...tDnd,
-        conditions: applyConditionWithEscalation(tDnd.conditions, mode.applyConditionId as DnD35ConditionId)
-      });
+      const condDef = sysContent.conditionEffects[mode.applyConditionId];
+      if (condDef !== undefined) {
+        const tDnd = getDnD35EntityData(nextState, tid);
+        nextState = setDnD35EntityData(nextState, tid, {
+          ...tDnd,
+          conditions: applyConditionWithEscalation(tDnd.conditions, mode.applyConditionId as DnD35ConditionId)
+        });
+      }
+      const condEffectTags = Array.from(
+        new Set([
+          ...(condDef?.grantedTags ?? []),
+          ...(mode.effectTags ?? []).map((t) => (t.startsWith('effect:') ? t : `effect:${t}`))
+        ])
+      );
       nextState = applyStatusEffect(nextState, tid, mode.applyConditionId, totalDur, actorId, undefined, {
         displayName: mode.name,
-        linkedConditionId: mode.applyConditionId,
+        ...(condDef !== undefined ? { linkedConditionId: mode.applyConditionId } : {}),
+        ...(condEffectTags.length > 0 ? { grantedTags: condEffectTags } : {}),
         replaceExisting: true,
         polarity: 'debuff'
       });

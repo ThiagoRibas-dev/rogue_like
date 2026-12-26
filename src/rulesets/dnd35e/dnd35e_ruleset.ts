@@ -615,7 +615,21 @@ export const dnd35eRulesetContract: RulesetContract = {
   evaluateActorDownedState: evaluateDnD35eActorDownedState,
   evaluateActorStabilizationTick: evaluateDnD35eActorStabilizationTick,
   getActorConditionFlagIds(state, entityId) {
-    return getDnD35EntityData(state as GameState, entityId).conditions ?? [];
+    const conditions = getDnD35EntityData(state as GameState, entityId).conditions ?? [];
+    if (conditions.length === 0) return [];
+    const condEffects = getDnD35SystemContent(state.campaign)?.conditionEffects;
+    const expanded = new Set<string>();
+    for (const condId of conditions) {
+      expanded.add(condId);
+      const grantedTags = condEffects?.[condId]?.grantedTags;
+      if (!grantedTags) continue;
+      for (const tag of grantedTags) {
+        if (tag.startsWith('condition:')) {
+          expanded.add(tag.slice('condition:'.length));
+        }
+      }
+    }
+    return Array.from(expanded);
   },
   resolveActorCarryWeightLimitLbs(state, entityId) {
     const dndData = getDnD35EntityData(state as GameState, entityId);

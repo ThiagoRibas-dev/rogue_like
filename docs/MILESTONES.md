@@ -3132,11 +3132,11 @@ Audit all 97 non-dragon, non-humanoid bestiary races (`animal` 38, `magical_beas
 
 - [x] **Task 241.1 — Bestiary Traits, Immunities & Natural-Weapon Riders**: All automated M241 parity findings resolved (`0` remaining). Added generic Tier 1 `ActiveStatusAuraAnchor` (`status_aura_anchor.ts`) + Tier 2 `proximity_aura_resolver.ts` (troglodyte/ghast stench, basilisk/medusa gaze, frightful presence, `lingerRoundsOnExit`, save-immunity gates), D&D 3.5e `gaze_defense` vision toggle (`normal_gaze`/`avert_eyes`/`close_eyes`), typed on-hit rider strategies (`on_hit_rider_strategies.ts`: paralysis/ghoul-elf exemption, energy drain, ability damage, rust, blood drain, rend/grab/constrict/engulf), Regeneration & Fast Healing (`regeneration_helper.ts`), Beholder 150-ft directional Antimagic Cone (`antimagic_zone.ts`), Displacer Beast concealment, scent tracking, breath/spike special attacks (`special_attack_executor.ts`, `breath_weapon_resolver.ts`), `baatezu`/`tanar_ri` subtypes, `pit_fiend_venom` poison, and 22 RAW monster spells/SLAs.
 
-## ⬜ Milestone 242: True Dragon Races Parity (13 files, 249.0 KB)
+## ✅ Milestone 242: True Dragon Races Parity (13 files, 249.0 KB)
 
 Audit all 13 dragon files (`dragon` type alone is ~249 KB because each encodes full 12-age-category progression matrices).
 
-- [ ] **Task 242.1 — Dragon Age-Category Matrices, Breath Weapons & Immunities**: Verify per-age-category HD/natural armor/stat/SR/breath weapon/SLA progressions, elemental/paralysis/sleep immunities, and frightful presence across all 13 dragon files.
+- [x] **Task 242.1 — Dragon Age-Category Matrices, Breath Weapons & Immunities**: All automated M242 findings resolved (`0` remaining). Audited all 13 `creatureType: "dragon"` races (`dragon_{black,blue,green,red,white,brass,bronze,copper,gold,silver,iron,purple}.json` + `wyvern.json`) against verbatim D&D 3.5e SRD tables: evicted legacy singular `race.breathWeapon`, restored verbatim 12-tier matrices (HD, Size, Ability Deltas, Natural Armor, Speeds/Maneuverability, DR `5/5/10/10/15/15/20/20/magic`, SR, CR, LA, Class Skills, Breath Dice & Size Ranges), corrected Silver immunity (`acid`+`cold`) & `fire` vulnerability, wired all 5 Metallic secondary breaths (`Brass` Sleep Gas, `Bronze` Repulsion Gas via Tier 1 `forced_flee` + `forcedFleeSourceEntityId`, `Copper` Slow Gas, `Gold` Weakening Gas, `Silver` Paralyzing Gas), added Tier 2 `resolveActiveProgressionTier` SPOC, `frightfulPresence` Ex aura projection, `innateCasterLevel` spellbook stacking, `resolveWeightedSpellLoadout` deterministic NPC spell selection (`guaranteedSpells` + `weightedPool`), Wyvern `improved_grab` on-hit rider, Purple Dragon `ignore_skill_size_penalty:hide`, and 7 new combat dragon SLA spells (`dominate_person`, `sunburst`, `gust_of_wind`, `reverse_gravity`, `spider_climb`, `insect_plague`, `wall_of_ice`). Remaining non-combat utility SLAs explicitly handed off to M246/M248/M249.
 
 ## ⬜ Milestone 243: Feats Parity — Part 1: A–L (168 files, 134.6 KB)
 
@@ -3161,25 +3161,25 @@ Audit `skills/` (56, 66.5 KB), `skill_tricks/` (1, 1.5 KB), `psionic_powers/` (4
 
 Audit `conjuration`, `necromancy`, `universal` spells plus `conditions/` (48, 24.6 KB), `diseases/` (20, 21.0 KB), and `poisons/` (48, 45.7 KB).
 
-- [ ] **Task 246.1 — Conjuration, Necromancy, Universal, Conditions, Diseases & Poisons Parity**: Verify `heal`, `contagion`, `poison`, `neutralize_poison`, `remove_disease`, `delay_poison`, `delay_disease`, `heroes_feast`, `restoration`, `cloudkill`, `stinking_cloud`, `ghoul_touch`, summoning/death payloads, all 48 `conditions/` entries, and all 68 `diseases/` + `poisons/` entries (via `AfflictionBehaviorProfile` & tag alignment). *(M236 handoff: author missing SRD replacement spells `wall_of_stone`, `wall_of_thorns`, `teleport`, `summon_natures_ally_iv`, `summon_natures_ally_viii`, and `summon_monster_ix`, then swap them into `domains/{earth,plant,travel,animal}.json` & `templates/{half_celestial,half_fiend}.json`.)*
+- [ ] **Task 246.1 — Conjuration, Necromancy, Universal, Conditions, Diseases & Poisons Parity**: Verify `heal`, `contagion`, `poison`, `neutralize_poison`, `remove_disease`, `delay_poison`, `delay_disease`, `heroes_feast`, `restoration`, `cloudkill`, `stinking_cloud`, `ghoul_touch`, summoning/death payloads, all 48 `conditions/` entries, and all 68 `diseases/` + `poisons/` entries (via `AfflictionBehaviorProfile` & tag alignment). *(M236 handoff: author missing SRD replacement spells `wall_of_stone`, `wall_of_thorns`, `summon_natures_ally_iv`, `summon_natures_ally_viii`, and `summon_monster_ix`, then swap them + already-built `teleport` into `domains/{earth,plant,travel,animal}.json` & `templates/{half_celestial,half_fiend}.json`. M242 handoff: author `create_food_and_water` [Bronze], `freezing_fog` [White], `summon_djinni` [Brass], and wire `wall_of_stone` into `dragon_copper.json`.)*
 
 ## ⬜ Milestone 247: Spells — Abjuration & Divination (108 files, 210.9 KB)
 
 Audit `abjuration` (67, 128.1 KB) and `divination` (41, 82.8 KB) spells.
 
-- [ ] **Task 247.1 — Abjuration & Divination Parity**: Verify wards, immunities, dispels, SR/CL gates, and detection spells (including `remove_curse`, `break_enchantment`, `body_ward`, `protection_from_spells`, `avoid_planar_effects`, and disease/poison detection/wards). *(M236 handoff: author missing SRD spells `true_seeing`, `unholy_aura`, and `detect_evil`, then swap them into `domains/{knowledge,evil}.json` & `templates/{half_celestial,half_fiend}.json`.)*
+- [ ] **Task 247.1 — Abjuration & Divination Parity**: Verify wards, immunities, dispels, SR/CL gates, and detection spells (including `remove_curse`, `break_enchantment`, `body_ward`, `protection_from_spells`, `avoid_planar_effects`, and disease/poison detection/wards). *(M236 handoff: `true_seeing`, `unholy_aura`, and `detect_evil` were already authored in M241 — verify/swap into `domains/{knowledge,evil}.json` & `templates/{half_celestial,half_fiend}.json` as needed.)*
 
 ## ⬜ Milestone 248: Spells — Evocation, Enchantment & Illusion (123 files, 228.0 KB)
 
 Audit `evocation` (73, 134.7 KB), `enchantment` (32, 61.5 KB), and `illusion` (18, 31.8 KB) spells.
 
-- [ ] **Task 248.1 — Evocation, Enchantment & Illusion Parity**: Verify damage/energy/ray effects (incl. `prismatic_spray` poison ray, `fortunate_fate`, `miracle`), mind-affecting conditions/compulsions, and sensory/disbelief illusion mechanics. *(M236 handoff: author missing SRD spells `wind_wall`, `whirlwind`, `wall_of_fire`, `unholy_blight`, `hallow`, `unhallow`, and `mass_charm_monster`, then swap them into `domains/{air,fire,evil}.json` & `templates/{half_celestial,half_fiend}.json`.)*
+- [ ] **Task 248.1 — Evocation, Enchantment & Illusion Parity**: Verify damage/energy/ray effects (incl. `prismatic_spray` poison ray, `fortunate_fate`, `miracle`), mind-affecting conditions/compulsions, and sensory/disbelief illusion mechanics. *(M236 handoff: author missing SRD spells `wind_wall`, `whirlwind`, `wall_of_fire`, `hallow`, `unhallow`, and `mass_charm_monster`, then swap them + already-built `unholy_blight` into `domains/{air,fire,evil}.json` & `templates/{half_celestial,half_fiend}.json`. M242 handoff: author `charm_reptiles` [Black], `geas_quest` [Gold], `ventriloquism` [Blue], `hallucinatory_terrain` [Blue], `veil` [Blue], and `mirage_arcana` [Blue] and wire into their `slaUnlocksByTier`.)*
 
 ## ⬜ Milestone 249: Spells — Transmutation (127 files, 229.1 KB)
 
 Audit all `transmutation` (127, 229.1 KB) spells.
 
-- [ ] **Task 249.1 — Transmutation Parity**: Verify polymorph/form-change templates, ability/size/movement buffs, immunities (`iron_body`, `gaseous_form`), and `celestial_blood` (`+4` vs. poison) / duration / stacking modifiers. *(M236 handoff: author missing SRD spell `water_breathing` and swap into `domains/water.json`.)*
+- [ ] **Task 249.1 — Transmutation Parity**: Verify polymorph/form-change templates, ability/size/movement buffs, immunities (`iron_body`, `gaseous_form`), and `celestial_blood` (`+4` vs. poison) / duration / stacking modifiers. *(M236 handoff: author missing SRD spell `water_breathing` and swap into `domains/water.json`. M242 handoff: author `corrupt_water` [Black], `transmute_mud_to_rock` [Copper], `move_earth` [Copper], and wire `water_breathing` into `dragon_{black,green,bronze,gold}.json`.)*
 
 ## ⬜ Milestone 250: Items, Item Enhancements & Crafting Rules (308 files + 2 tables, 297.2 KB)
 

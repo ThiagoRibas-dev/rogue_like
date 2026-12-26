@@ -83,7 +83,7 @@ export const slaUseAbilityHandler: DnD35eUseAbilityHandler<ParsedSlaEffectId> = 
         reason: `${spellDef.name} (SLA): No daily uses remaining.`
       };
     }
-    const slaCl = resolveSlaCasterLevel(slaEntry, dndData);
+    const slaCl = resolveSlaCasterLevel(slaEntry, dndData, sys);
     const metaCheck = validateMetaSlaApplication(
       dndData,
       spellDef,
@@ -119,7 +119,7 @@ export const slaUseAbilityHandler: DnD35eUseAbilityHandler<ParsedSlaEffectId> = 
     if (!spellDef) return { allowed: true, actionCost: 'standard' };
     const dndData = getDnD35EntityData(state as GameState, actorId);
     const slaEntry = collectActorSpellLikeAbilities(dndData, sys).find((e) => e.spellId === context.spellId);
-    const slaCl = slaEntry ? resolveSlaCasterLevel(slaEntry, dndData) : 1;
+    const slaCl = slaEntry ? resolveSlaCasterLevel(slaEntry, dndData, sys) : 1;
     const metaCheck = validateMetaSlaApplication(
       dndData,
       spellDef,

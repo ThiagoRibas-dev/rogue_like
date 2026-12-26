@@ -595,7 +595,7 @@ export interface DnD35ImbuedTouchSpell {
 export interface DnD35ActorSpellLikeAbilityEntry {
   readonly spellId: string;
   readonly usesPerDay: number;
-  readonly casterLevelFormula: 'total_hd' | 'class_level' | 'racial_hd' | 'fixed';
+  readonly casterLevelFormula: 'total_hd' | 'class_level' | 'racial_hd' | 'fixed' | 'tier_or_caster_level';
   readonly fixedCasterLevel?: number | undefined;
   readonly classId?: string | undefined;
   readonly scalingAbility: AbilityId;

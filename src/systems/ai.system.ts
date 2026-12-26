@@ -582,8 +582,12 @@ export function processAITurn(state: GameState, entityId: EntityId): { intent: I
     return { intent: null, state };
   }
 
-  if (resolveActorConditionSemantics(state, entityId).causesForcedFlee) {
-    const fleeIntent = fleeBehavior(state, entityId, { threshold: Number.MAX_SAFE_INTEGER });
+  const condSem = resolveActorConditionSemantics(state, entityId);
+  if (condSem.causesForcedFlee) {
+    const fleeIntent = fleeBehavior(state, entityId, {
+      threshold: Number.MAX_SAFE_INTEGER,
+      ...(condSem.forcedFleeSourceEntityId !== undefined ? { threatEntityId: condSem.forcedFleeSourceEntityId } : {})
+    });
     if (fleeIntent && canActorPerformIntent(state, fleeIntent)) {
       return { intent: fleeIntent, state };
     }

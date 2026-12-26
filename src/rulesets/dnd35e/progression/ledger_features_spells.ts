@@ -192,10 +192,17 @@ export function resolveSpellLevelForActorClass(
   return expandedSpellLevels?.[spell.id];
 }
 
+/** Optional innate racial spellcasting configuration (e.g., True Dragon innate Sorcerer casting). */
+export interface InnateCastingSpec {
+  readonly classId: string;
+  readonly casterLevel: number;
+  readonly defaultKnownSpellIds?: ReadonlyArray<string> | undefined;
+}
+
 /**
  * Reconstructs isolated per-class spellbooks (`spellbooksByClass`) across all spellcasting classes
- * owned by an actor, respecting Prestige Class `advancesSpellcasting` target selections and
- * Divine Prayerbook / Spontaneous full-list access rules.
+ * owned by an actor, respecting Prestige Class `advancesSpellcasting` target selections,
+ * True Dragon / racial `innateCasterLevel` stacking, and Divine Prayerbook / Spontaneous full-list access rules.
  */
 export function buildActorSpellbooksByClass(
   tracks: ReadonlyArray<HitDieTrack>,
@@ -206,13 +213,23 @@ export function buildActorSpellbooksByClass(
   alignment?: DnD35Alignment,
   deityAlignment?: DnD35Alignment,
   feats: ReadonlyArray<string> = [],
-  suppressedBundleIds: ReadonlyArray<string> = []
+  suppressedBundleIds: ReadonlyArray<string> = [],
+  innateCasting?: InnateCastingSpec
 ): Readonly<Record<string, DnD35ClassSpellbookState>> {
   const spellbooks: Record<string, DnD35ClassSpellbookState> = {};
 
+  const candidateClassIds: string[] = [];
   for (const track of tracks) {
-    if (track.levels <= 0) continue;
-    const classDef = sysContent.classes[track.trackId];
+    if (track.levels > 0 && !candidateClassIds.includes(track.trackId)) {
+      candidateClassIds.push(track.trackId);
+    }
+  }
+  if (innateCasting && innateCasting.casterLevel > 0 && !candidateClassIds.includes(innateCasting.classId)) {
+    candidateClassIds.push(innateCasting.classId);
+  }
+
+  for (const classId of candidateClassIds) {
+    const classDef = sysContent.classes[classId];
     if (!classDef || classDef.castingMode === 'none' || classDef.castingTradition === 'none') {
       continue;
     }
@@ -221,7 +238,15 @@ export function buildActorSpellbooksByClass(
       continue;
     }
 
-    const effectiveCasterLevel = computeEffectiveClassCastingLevel(tracks, classDef, sysContent.classes, levelHistory);
+    const classEffectiveCl = computeEffectiveClassCastingLevel(tracks, classDef, sysContent.classes, levelHistory);
+    const innateBonusCl =
+      innateCasting && innateCasting.casterLevel > 0 && innateCasting.classId === classDef.id
+        ? innateCasting.casterLevel
+        : 0;
+    const effectiveCasterLevel = classEffectiveCl + innateBonusCl;
+    if (effectiveCasterLevel <= 0) {
+      continue;
+    }
     const clampedLevel = Math.max(1, Math.min(classDef.maxLevel, effectiveCasterLevel));
     const row = getClassLevelRow(classDef, clampedLevel);
     const spellsPerDay: Record<string, number> = { ...(row?.spellsPerDay ?? {}) };
@@ -307,6 +332,11 @@ export function buildActorSpellbooksByClass(
               knownSet.add(domSpellId);
             }
           }
+        }
+      }
+      if (innateCasting && innateCasting.classId === classDef.id && innateCasting.defaultKnownSpellIds) {
+        for (const spId of innateCasting.defaultKnownSpellIds) {
+          knownSet.add(spId);
         }
       }
       for (const rec of levelHistory) {

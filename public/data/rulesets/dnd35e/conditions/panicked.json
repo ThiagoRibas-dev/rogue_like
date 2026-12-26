@@ -5,7 +5,7 @@
     "description": "A panicked creature must drop anything it holds and flee at top speed, taking a -2 penalty on all saving throws, skill checks, and ability checks.",
     "escalationGroup": "fear",
     "escalationOrder": 3,
-    "grantedTags": ["condition:panicked", "condition:fear"],
+    "grantedTags": ["condition:panicked", "condition:fear", "condition:forced_flee"],
     "modifiers": [
       { "id": "panicked_attack", "target": "attack", "value": -2, "type": "untyped" },
       { "id": "panicked_saves", "target": "saves", "value": -2, "type": "untyped" },

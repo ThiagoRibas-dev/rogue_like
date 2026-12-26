@@ -7,6 +7,7 @@
 import { matchesEntityTagCondition } from '../../../systems/reaction.system.ts';
 import { DND35E_ENERGY_RESISTANCE_STAT_PREFIX } from '../constants/protocol_keys.constants.ts';
 import { parseParameterizedFeatId } from '../effect_bundle.ts';
+import { resolveActiveProgressionTier } from '../families/progression_tier_lookup.ts';
 import { appendSourcePath } from '../modifiers.ts';
 import { resolveTypedModifiers } from '../modifiers/stacking_engine.ts';
 import { collectClassFeaturesUpToLevel } from '../progression.ts';
@@ -345,7 +346,7 @@ export function collectActorGrantedLanguages(
         }
       }
       const tiers = race.rhdProgression?.tiers ?? [];
-      const curTier = dndData.ageCategoryId ? tiers.find((t) => t.tierId === dndData.ageCategoryId) : undefined;
+      const curTier = resolveActiveProgressionTier(dndData, race, sysContent.classes);
       if (curTier) {
         for (const t of tiers) {
           if (t.tierIndex > curTier.tierIndex) continue;

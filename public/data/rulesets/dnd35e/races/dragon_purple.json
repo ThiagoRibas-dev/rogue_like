@@ -849,6 +849,100 @@
         }
       ]
     },
+    "innateSpellLoadout": {
+      "guaranteedSpells": [
+        "detect_magic",
+        "mage_armor",
+        "shield",
+        "blur",
+        "greater_invisibility",
+        "dominate_person",
+        "greater_dispel_magic"
+      ],
+      "weightedPool": [
+        {
+          "spellId": "cause_fear",
+          "weight": 3
+        },
+        {
+          "spellId": "ray_of_enfeeblement",
+          "weight": 4
+        },
+        {
+          "spellId": "darkness",
+          "weight": 4
+        },
+        {
+          "spellId": "glitterdust",
+          "weight": 4
+        },
+        {
+          "spellId": "see_invisibility",
+          "weight": 3
+        },
+        {
+          "spellId": "invisibility",
+          "weight": 4
+        },
+        {
+          "spellId": "displacement",
+          "weight": 4
+        },
+        {
+          "spellId": "suggestion",
+          "weight": 3
+        },
+        {
+          "spellId": "haste",
+          "weight": 4
+        },
+        {
+          "spellId": "dimension_door",
+          "weight": 3
+        },
+        {
+          "spellId": "phantasmal_killer",
+          "weight": 3
+        },
+        {
+          "spellId": "feeblemind",
+          "weight": 3
+        },
+        {
+          "spellId": "hold_monster",
+          "weight": 3
+        },
+        {
+          "spellId": "true_seeing",
+          "weight": 4
+        },
+        {
+          "spellId": "disintegrate",
+          "weight": 3
+        },
+        {
+          "spellId": "insanity",
+          "weight": 3
+        },
+        {
+          "spellId": "greater_teleport",
+          "weight": 3
+        },
+        {
+          "spellId": "mind_blank",
+          "weight": 4
+        },
+        {
+          "spellId": "power_word_stun",
+          "weight": 3
+        },
+        {
+          "spellId": "dominate_monster",
+          "weight": 3
+        }
+      ],
+      "fallbackToClassList": true
+    },
     "cr": 3
   }
 }

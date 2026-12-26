@@ -1,4 +1,5 @@
 import type { EntityId, GameState } from '../../types/game-state.types.ts';
+import { resolveActiveProgressionTier } from './families/progression_tier_lookup.ts';
 import { collectClassChoiceFeats } from './progression/ledger_choices.ts';
 import {
   applyFeatGrantedManeuversAndClassSkills,
@@ -144,6 +145,31 @@ export function rebuildActorStateFromLevelHistory(
   }
 
   const deityAlignment = currentData.deityId ? sysContent.deities?.[currentData.deityId]?.deityAlignment : undefined;
+  const raceDefForInnate = tierSyncedCurrentData.raceId ? sysContent.races[tierSyncedCurrentData.raceId] : undefined;
+  const activeTierForInnate = resolveActiveProgressionTier(
+    {
+      ...(tierSyncedCurrentData.ageCategoryId !== undefined
+        ? { ageCategoryId: tierSyncedCurrentData.ageCategoryId }
+        : {}),
+      tracks: nextTracks
+    },
+    raceDefForInnate,
+    sysContent.classes
+  );
+  const innateClassId = activeTierForInnate?.innateCastingClassId ?? 'sorcerer';
+  const innateCasterLevel = activeTierForInnate?.innateCasterLevel ?? 0;
+  const preservedNpcKnownIds =
+    levelHistory.length === 0 ? currentData.spellbooksByClass?.[innateClassId]?.knownSpellIds : undefined;
+  const innateCastingSpec =
+    innateCasterLevel > 0
+      ? {
+          classId: innateClassId,
+          casterLevel: innateCasterLevel,
+          ...(preservedNpcKnownIds && preservedNpcKnownIds.length > 0
+            ? { defaultKnownSpellIds: preservedNpcKnownIds }
+            : {})
+        }
+      : undefined;
   const spellbooksByClass = buildActorSpellbooksByClass(
     nextTracks,
     levelHistory,
@@ -153,7 +179,8 @@ export function rebuildActorStateFromLevelHistory(
     currentData.alignment,
     deityAlignment,
     sel.rebuiltFeats,
-    suppressedIds
+    suppressedIds,
+    innateCastingSpec
   );
   for (const sb of Object.values(spellbooksByClass)) {
     for (const spId of sb.knownSpellIds) sel.spellsSet.add(spId);

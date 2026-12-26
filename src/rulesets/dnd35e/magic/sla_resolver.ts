@@ -101,7 +101,7 @@ export function initiateSpellLikeAbilityUse(
     };
   }
 
-  const slaCl = resolveSlaCasterLevel(slaEntry, dndData);
+  const slaCl = resolveSlaCasterLevel(slaEntry, dndData, sys);
   const currentDay = computeCalendarDayFromState(state);
   const metaCheck = validateMetaSlaApplication(dndData, spell, slaCl, parsed.metaFeatIds, sys, currentDay);
   if (!metaCheck.valid) {
@@ -229,7 +229,7 @@ export function executeSpellLikeAbility(
     };
   }
 
-  const slaCl = Math.max(1, options.forcedCasterLevel ?? resolveSlaCasterLevel(slaEntry, dndData));
+  const slaCl = Math.max(1, options.forcedCasterLevel ?? resolveSlaCasterLevel(slaEntry, dndData, sys));
   const currentDay = computeCalendarDayFromState(state);
   const metaCheck = validateMetaSlaApplication(dndData, spell, slaCl, options.metaFeatIds ?? [], sys, currentDay);
   if (!metaCheck.valid) {

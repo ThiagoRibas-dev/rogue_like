@@ -184,6 +184,8 @@ export function hydrateRaceAsArchetype(
 
   return {
     archetypeId: raceDef.id,
+    raceId: raceDef.id,
+    ...(raceDef.innateSpellLoadout !== undefined ? { spellLoadout: raceDef.innateSpellLoadout } : {}),
     sizeCategory: raceDef.size,
     abilityScores: defaultScores,
     tracks,

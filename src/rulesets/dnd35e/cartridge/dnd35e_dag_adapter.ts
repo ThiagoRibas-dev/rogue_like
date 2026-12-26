@@ -109,6 +109,7 @@ import {
   collectActiveFeatRuleOverrides
 } from '../level_ledger.ts';
 import { isActivationConditionMet } from '../effect_bundle.ts';
+import { resolveActiveProgressionTier } from '../families/progression_tier_lookup.ts';
 import { DND35E_BASE_AC, evaluateDnD35ActorStatDAG } from '../modifiers.ts';
 import { resolveDynamicModifierValues } from '../modifiers/dynamic_formulas.ts';
 import { resolveTypedModifiers } from '../modifiers/stacking_engine.ts';
@@ -1183,7 +1184,7 @@ function evaluateDnD35eEntityDAGInternal(
         }
       }
       const tiers = raceDef.rhdProgression?.tiers ?? [];
-      const curTier = dndData.ageCategoryId ? tiers.find((t) => t.tierId === dndData.ageCategoryId) : undefined;
+      const curTier = resolveActiveProgressionTier(dndData, raceDef, sysContent.classes);
       if (curTier) {
         for (const t of tiers) {
           if (t.tierIndex > curTier.tierIndex) continue;
@@ -1413,7 +1414,7 @@ function evaluateDnD35eEntityDAGInternal(
 
   const ignoreHideSizePenalty = combinedRuleOverrides.some(
     (ro) =>
-      ro.ruleKey === 'ignore_skill_size_penalty:hide' &&
+      ro.ruleKey === DND35E_RULE_KEY.IgnoreSkillSizePenaltyHide &&
       ro.value === true &&
       (!ro.condition || matchesEntityTagCondition(ro.condition, contextOverride?.targetTags, undefined, mergedSelfTags))
   );

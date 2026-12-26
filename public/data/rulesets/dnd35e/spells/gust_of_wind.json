@@ -1,0 +1,66 @@
+{
+  "gust_of_wind": {
+    "id": "gust_of_wind",
+    "name": "Gust of Wind",
+    "description": "This spell creates a severe blast of air (approximately 50 mph) that originates from you, blowing creatures in its 60-foot line knocked down or back (Fortitude negates).",
+    "level": 2,
+    "levelByClass": {
+      "wizard": 2,
+      "sorcerer": 2,
+      "druid": 2
+    },
+    "levelByDomain": {},
+    "levelByAccessTag": {},
+    "school": "evocation",
+    "descriptors": [
+      "air"
+    ],
+    "classification": "spell",
+    "castingTime": "standard",
+    "range": "fixed",
+    "duration": "1 round",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": false,
+      "focus": false,
+      "divineFocus": false,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": true,
+    "savingThrow": {
+      "saveType": "fort",
+      "effect": "negates"
+    },
+    "targeting": {
+      "mode": "area"
+    },
+    "aoeShape": "line",
+    "aoeRadiusFt": 60,
+    "effectUnits": [
+      {
+        "unitId": "gust_of_wind_knockdown",
+        "targetRole": "area_occupant",
+        "type": "condition",
+        "conditionId": "knocked_down",
+        "duration": "1",
+        "curesConditions": [],
+        "savingThrow": {
+          "saveType": "fort",
+          "effect": "negates"
+        },
+        "allowsSpellResistance": true
+      }
+    ],
+    "tags": [
+      "arcane",
+      "divine",
+      "evocation",
+      "air",
+      "line",
+      "aoe"
+    ]
+  }
+}

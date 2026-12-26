@@ -197,6 +197,7 @@ export interface ResolvedActorConditionSemantics {
   readonly blocksMovement: boolean;
   readonly blocksReactions: boolean;
   readonly causesForcedFlee: boolean;
+  readonly forcedFleeSourceEntityId?: EntityId | undefined;
   readonly grantsInvisibility: boolean;
   readonly statModifiers: Readonly<Record<string, number>>;
 }
@@ -316,13 +317,17 @@ export function resolveActorConditionSemantics(
   let blocksMovement = false;
   let blocksReactions = false;
   let causesForcedFlee = false;
+  let forcedFleeSourceEntityId: EntityId | undefined;
   let grantsInvisibility = false;
   const statModifiers: Record<string, number> = {};
 
-  const accumulateFlag = (flagId: string): void => {
+  const accumulateFlag = (flagId: string, sourceEntityId?: EntityId): void => {
+    const flagDef = registry[flagId];
+    if (flagDef?.causesForcedFlee === true && forcedFleeSourceEntityId === undefined && sourceEntityId !== undefined) {
+      forcedFleeSourceEntityId = sourceEntityId;
+    }
     if (activeFlagSet.has(flagId)) return;
     activeFlagSet.add(flagId);
-    const flagDef = registry[flagId];
     if (!flagDef) return;
     if (flagDef.skipsTurn === true) skipsTurn = true;
     if (flagDef.blocksActions === true) blocksActions = true;
@@ -342,25 +347,25 @@ export function resolveActorConditionSemantics(
     if (isStatusEffectSuspended(eff, def, suspended)) continue;
 
     if (def?.flags?.skipTurn === true) {
-      accumulateFlag('skip_turn');
+      accumulateFlag('skip_turn', eff.sourceEntityId);
     }
     if (def?.conditionFlags) {
       for (const flagId of def.conditionFlags) {
-        accumulateFlag(flagId);
+        accumulateFlag(flagId, eff.sourceEntityId);
       }
     }
     if (eff.linkedConditionId && registry[eff.linkedConditionId] !== undefined) {
-      accumulateFlag(eff.linkedConditionId);
+      accumulateFlag(eff.linkedConditionId, eff.sourceEntityId);
     }
     for (const flagDef of registryEntries) {
       if (flagDef.statusIdsAny && flagDef.statusIdsAny.includes(eff.effectId)) {
-        accumulateFlag(flagDef.id);
+        accumulateFlag(flagDef.id, eff.sourceEntityId);
         continue;
       }
       if (flagDef.tagsAny && flagDef.tagsAny.length > 0) {
         const effTags = [...(def?.tags ?? []), ...(eff.grantedTags ?? [])];
         if (flagDef.tagsAny.some((tag) => effTags.includes(tag))) {
-          accumulateFlag(flagDef.id);
+          accumulateFlag(flagDef.id, eff.sourceEntityId);
         }
       }
     }
@@ -389,6 +394,7 @@ export function resolveActorConditionSemantics(
     blocksMovement,
     blocksReactions,
     causesForcedFlee,
+    ...(forcedFleeSourceEntityId !== undefined ? { forcedFleeSourceEntityId } : {}),
     grantsInvisibility,
     statModifiers
   };

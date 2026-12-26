@@ -38,9 +38,28 @@ export const DnD35DefaultEquipmentEntrySchema = z.object({
 });
 export type DnD35DefaultEquipmentEntry = z.infer<typeof DnD35DefaultEquipmentEntrySchema>;
 
+/** Zod schema for an NPC weighted spell candidate entry (`spellId` + positive selection weight). */
+export const DnD35WeightedSpellEntrySchema = z.object({
+  spellId: z.string().min(1),
+  weight: z.number().positive().default(1)
+});
+export type DnD35WeightedSpellEntry = z.infer<typeof DnD35WeightedSpellEntrySchema>;
+
+/** Zod schema for deterministic NPC spell selection (`guaranteedSpells` + `weightedPool` capped by `spellsKnown`). */
+export const DnD35SpellLoadoutSchema = z.object({
+  guaranteedSpells: z.array(z.string().min(1)).default([]),
+  weightedPool: z.array(DnD35WeightedSpellEntrySchema).default([]),
+  schoolWeights: z.record(z.string(), z.number().positive()).optional(),
+  fallbackToClassList: z.boolean().default(true)
+});
+export type DnD35SpellLoadoutSpec = z.infer<typeof DnD35SpellLoadoutSchema>;
+
 /** Zod schema for a declarative System Content creature/character archetype (`archetypes.json` or hydrated from `races/<id>.json`). */
 export const DnD35ArchetypeSchema = z.object({
   archetypeId: z.string(),
+  raceId: z.string().optional(),
+  ageCategoryId: z.string().optional(),
+  spellLoadout: DnD35SpellLoadoutSchema.optional(),
   sizeCategory: SizeCategorySchema,
   abilityScores: RawAbilityScoresSchema,
   tracks: z.array(DnD35ProgressionTrackSchema).min(1),
@@ -93,7 +112,7 @@ export const DnD35SlaUnlockEntrySchema = z.object({
   /** Number of uses per day; `0` denotes At-Will (unlimited daily uses). */
   usesPerDay: z.number().int().nonnegative(),
   casterLevel: z.number().int().positive().optional(),
-  casterLevelFormula: z.enum(['fixed', 'total_hd', 'class_level', 'racial_hd']).optional(),
+  casterLevelFormula: z.enum(['fixed', 'total_hd', 'class_level', 'racial_hd', 'tier_or_caster_level']).optional(),
   scalingAbility: z.enum(['str', 'dex', 'con', 'int', 'wis', 'cha']).default('cha')
 });
 export type DnD35SlaUnlockEntry = z.infer<typeof DnD35SlaUnlockEntrySchema>;
@@ -254,6 +273,7 @@ export const DnD35BreathWeaponModeSchema = z.object({
   excludesNaturalWeaponIds: z.array(z.string()).default([]),
   maxIterativeAttacks: z.number().int().positive().optional(),
   durationRounds: z.number().int().positive().optional(),
+  effectTags: z.array(z.string()).default([]),
   grantedTags: z.array(z.string()).optional()
 });
 export type DnD35BreathWeaponMode = z.infer<typeof DnD35BreathWeaponModeSchema>;
@@ -408,16 +428,7 @@ export const DnD35RaceDefinitionSchema = z.object({
   masterEffectBundle: DnD35EffectBundleSchema.optional(),
   breathWeapons: z.array(DnD35BreathWeaponModeSchema).default([]),
   specialAttacks: z.array(DnD35SpecialAttackUnitSchema).default([]),
-  breathWeapon: z
-    .object({
-      shape: z.enum(['cone', 'line']),
-      rangeFtAtMedium: z.number().int().positive(),
-      damageType: DnD35DamageTypeSchema,
-      dieType: z.union([z.literal('d4'), z.literal('d6'), z.literal('d8'), z.literal('d10')]),
-      saveType: z.enum(['fort', 'ref', 'will']),
-      grantedTags: z.array(z.string()).optional()
-    })
-    .optional(),
+  innateSpellLoadout: DnD35SpellLoadoutSchema.optional(),
   cr: z.number().optional()
 });
 export type DnD35RaceDefinition = z.infer<typeof DnD35RaceDefinitionSchema>;

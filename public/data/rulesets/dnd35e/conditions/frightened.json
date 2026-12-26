@@ -5,7 +5,7 @@
     "description": "A frightened creature flees from the source of its fear and takes a -2 penalty on all attack rolls, saving throws, skill checks, and ability checks.",
     "escalationGroup": "fear",
     "escalationOrder": 2,
-    "grantedTags": ["condition:frightened", "condition:fear"],
+    "grantedTags": ["condition:frightened", "condition:fear", "condition:forced_flee"],
     "modifiers": [
       { "id": "frightened_attack", "target": "attack", "value": -2, "type": "untyped" },
       { "id": "frightened_saves", "target": "saves", "value": -2, "type": "untyped" },

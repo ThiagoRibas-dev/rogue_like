@@ -786,7 +786,7 @@ export function buildDnD35eQuickcastModel(
     for (const slaEntry of slaEntries) {
       const spellDef = sys?.spells?.[slaEntry.spellId];
       if (!spellDef) continue;
-      const cl = resolveSlaCasterLevel(slaEntry, dndData);
+      const cl = resolveSlaCasterLevel(slaEntry, dndData, sys ?? undefined);
       const saveAb = slaEntry.scalingAbility ?? 'cha';
       const abMod =
         dag?.dagResult.effectiveAbilityModifiers[saveAb] ??

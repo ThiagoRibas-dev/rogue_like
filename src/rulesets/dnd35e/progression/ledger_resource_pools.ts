@@ -26,6 +26,7 @@ import { parseParameterizedFeatId } from '../effect_bundle.ts';
 import {
   BREATH_WEAPON_POOL_PREFIX,
   findActorBreathWeaponPoolDescriptor,
+  resolveActiveProgressionTier,
   resolveActorBreathWeaponModes
 } from '../families/dragon_tier_effects.ts';
 import { collectActorSpellLikeAbilities, normalizeSpellCastingTimeToActionCost } from '../magic/sla_scaling.ts';
@@ -182,7 +183,7 @@ export function findActorResourcePoolDescriptor(
         }
       }
       const tiers = raceDef.rhdProgression?.tiers ?? [];
-      const curTier = dndData.ageCategoryId ? tiers.find((t) => t.tierId === dndData.ageCategoryId) : undefined;
+      const curTier = resolveActiveProgressionTier(dndData, raceDef, effectiveSys.classes);
       if (curTier) {
         for (const t of tiers) {
           if (t.tierIndex > curTier.tierIndex) continue;
@@ -1036,7 +1037,7 @@ export function buildActorResourcePoolsComponent(
         }
       }
       const tiers = raceDef.rhdProgression?.tiers ?? [];
-      const curTier = dndData.ageCategoryId ? tiers.find((t) => t.tierId === dndData.ageCategoryId) : undefined;
+      const curTier = resolveActiveProgressionTier(dndData, raceDef, sysContent.classes);
       if (curTier) {
         for (const t of tiers) {
           if (t.tierIndex > curTier.tierIndex) continue;

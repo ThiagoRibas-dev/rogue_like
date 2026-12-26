@@ -1,0 +1,138 @@
+{
+  "sunburst": {
+    "id": "sunburst",
+    "name": "Sunburst",
+    "description": "Causes a globe of searing radiance to explode silently in an 80-foot-radius burst, permanently blinding creatures and dealing 6d6 damage (1d6/CL max 25d6 to undead, fungi, mold, oozes, and slimes; Reflex partial), destroying sunlight-vulnerable undead.",
+    "level": 8,
+    "levelByClass": {
+      "wizard": 8,
+      "sorcerer": 8,
+      "druid": 8,
+      "warmage": 8
+    },
+    "levelByDomain": {
+      "sun": 8
+    },
+    "levelByAccessTag": {},
+    "school": "evocation",
+    "descriptors": [
+      "light"
+    ],
+    "classification": "spell",
+    "castingTime": "standard",
+    "range": "long",
+    "duration": "instantaneous",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": true,
+      "focus": false,
+      "divineFocus": true,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": true,
+    "savingThrow": {
+      "saveType": "ref",
+      "effect": "partial"
+    },
+    "targeting": {
+      "mode": "area"
+    },
+    "aoeShape": "burst",
+    "aoeRadiusFt": 80,
+    "effectUnits": [
+      {
+        "unitId": "sunburst_blind",
+        "targetRole": "area_occupant",
+        "type": "condition",
+        "conditionId": "blinded",
+        "duration": "permanent",
+        "savingThrow": {
+          "saveType": "ref",
+          "effect": "negates"
+        },
+        "condition": {
+          "targetTagsNone": [
+            "trait:sightless"
+          ]
+        }
+      },
+      {
+        "unitId": "sunburst_living_damage",
+        "targetRole": "area_occupant",
+        "type": "damage",
+        "dice": "6d6",
+        "damageType": "untyped",
+        "savingThrow": {
+          "saveType": "ref",
+          "effect": "half"
+        },
+        "condition": {
+          "targetTagsNone": [
+            "type:undead",
+            "type:ooze",
+            "type:plant",
+            "trait:sunlight_vulnerability"
+          ]
+        }
+      },
+      {
+        "unitId": "sunburst_undead_ooze_damage",
+        "targetRole": "area_occupant",
+        "type": "damage",
+        "dice": "1d6",
+        "diceCountScaling": {
+          "baseValue": 0,
+          "perCL": 1,
+          "clStepInterval": 1,
+          "startAboveCL": 0,
+          "minCap": 1,
+          "maxCap": 25
+        },
+        "damageType": "untyped",
+        "savingThrow": {
+          "saveType": "ref",
+          "effect": "half"
+        },
+        "condition": {
+          "targetTagsAny": [
+            "type:undead",
+            "type:ooze",
+            "type:plant"
+          ],
+          "targetTagsNone": [
+            "trait:sunlight_vulnerability"
+          ]
+        }
+      },
+      {
+        "unitId": "sunburst_sunlight_vulnerable_destroy",
+        "targetRole": "area_occupant",
+        "type": "save_or_die",
+        "onFailOutcome": "dead",
+        "onSavePartialDamageDice": "10d6",
+        "onSaveDamageType": "untyped",
+        "savingThrow": {
+          "saveType": "ref",
+          "effect": "partial"
+        },
+        "condition": {
+          "targetTagsAll": [
+            "type:undead",
+            "trait:sunlight_vulnerability"
+          ]
+        }
+      }
+    ],
+    "tags": [
+      "arcane",
+      "divine",
+      "evocation",
+      "light",
+      "anti_undead",
+      "aoe"
+    ]
+  }
+}

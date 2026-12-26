@@ -7,6 +7,7 @@
 import { computeCalendarDayFromState } from '../../../core/ecs/ecs_lifecycle.ts';
 import { DND35E_SLA_KEY } from '../constants/protocol_keys.constants.ts';
 import { parseParameterizedFeatId } from '../effect_bundle.ts';
+import { DRAGON_AGE_CATEGORY_INDEX_BY_ID, resolveActiveProgressionTier } from '../families/progression_tier_lookup.ts';
 import { aggregateProgressionChassis } from '../progression.ts';
 import { collectRaceSlaUnlocks, mergeSlaUsesPerDay } from '../races.ts';
 import type { DnD35ActorSpellLikeAbilityEntry, DnD35EntityData } from '../types/dnd35e.types.ts';
@@ -124,10 +125,11 @@ export function collectActorSpellLikeAbilities(
 
   if (dndData.raceId && sysContent?.races?.[dndData.raceId]) {
     const race = sysContent.races[dndData.raceId]!;
-    const activeTier =
-      dndData.ageCategoryId !== undefined
-        ? race.rhdProgression?.tiers.find((t) => t.tierId === dndData.ageCategoryId)
-        : undefined;
+    const activeTier = resolveActiveProgressionTier(
+      { ageCategoryId: dndData.ageCategoryId, tracks },
+      race,
+      sysContent.classes
+    );
     merged = collectRaceSlaUnlocks(race, totalHd, activeTier, merged);
   }
 
@@ -170,17 +172,32 @@ export function collectActorSpellLikeAbilities(
  *
  * @param entry SLA entry (`spellLikeAbilities`).
  * @param dndData Actor D&D 3.5e entity data.
+ * @param sysContent Optional system content registry for resolving progression tier indexes and innate CL.
  * @returns Effective SLA caster level (`>= 1`).
  */
 export function resolveSlaCasterLevel(
   entry: DnD35ActorSpellLikeAbilityEntry,
-  dndData: Partial<DnD35EntityData>
+  dndData: Partial<DnD35EntityData>,
+  sysContent?: Readonly<DnD35SystemContent>
 ): number {
   const tracks = dndData.tracks ?? [];
   const totalHd = Math.max(1, aggregateProgressionChassis(tracks, 0).totalHD);
   switch (entry.casterLevelFormula) {
     case 'fixed':
       return Math.max(1, entry.fixedCasterLevel ?? totalHd);
+    case 'tier_or_caster_level': {
+      const raceDef = dndData.raceId && sysContent ? sysContent.races?.[dndData.raceId] : undefined;
+      const activeTier = raceDef
+        ? resolveActiveProgressionTier({ ageCategoryId: dndData.ageCategoryId, tracks }, raceDef, sysContent?.classes)
+        : undefined;
+      const tierIndex =
+        activeTier?.tierIndex ??
+        (dndData.ageCategoryId !== undefined ? (DRAGON_AGE_CATEGORY_INDEX_BY_ID[dndData.ageCategoryId] ?? 1) : 1);
+      const innateClassId = entry.classId ?? activeTier?.innateCastingClassId ?? 'sorcerer';
+      const spellbookCl = dndData.spellbooksByClass?.[innateClassId]?.effectiveCasterLevel ?? 0;
+      const innateTierCl = activeTier?.innateCasterLevel ?? 0;
+      return Math.max(1, tierIndex, spellbookCl, innateTierCl);
+    }
     case 'racial_hd': {
       const rhd = tracks
         .filter((t) => t.trackCategory === 'racial_hd' || t.trackId.startsWith('racial_'))
