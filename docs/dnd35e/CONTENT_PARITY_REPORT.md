@@ -4,8 +4,8 @@
 
 ## 1. Executive Summary
 
-- **Ruleset files scanned:** **1796** JSON files across **21** subdirectories + **12** top-level files (`public/data/rulesets/dnd35e/`).
-- **Units evaluated:** **2461** (class `featureDetails` entries scored individually).
+- **Ruleset files scanned:** **1798** JSON files across **21** subdirectories + **12** top-level files (`public/data/rulesets/dnd35e/`).
+- **Units evaluated:** **2464** (class `featureDetails` entries scored individually).
 - **Actionable findings (non-`wired`):** **380**
 - **Campaigns scanned:** **5** (`default`, `dnd35e-crypt`, `megacampaign`, `realms-of-shroudgarde`, `shroudgarde`) — **50** drift records across Tiers A–C.
 
@@ -13,7 +13,7 @@
 
 | Classification | Units |
 | --- | ---: |
-| `wired` | 2000 |
+| `wired` | 2003 |
 | `prose-only` | 130 |
 | `tag-or-schema-mismatch` | 184 |
 | `missing-reference` | 1 |
@@ -59,8 +59,8 @@
 | `skills` | 56 | 56 | 53 | 0 | 2 | 0 | 1 |
 | `soulmelds` | 4 | 4 | 4 | 0 | 0 | 0 | 0 |
 | `species_compatibility.json` | 1 | 15 | 15 | 0 | 0 | 0 | 0 |
-| `spells` | 514 | 514 | 430 | 0 | 82 | 1 | 1 |
-| `stage_tables.json` | 1 | 18 | 18 | 0 | 0 | 0 | 0 |
+| `spells` | 516 | 516 | 432 | 0 | 82 | 1 | 1 |
+| `stage_tables.json` | 1 | 19 | 19 | 0 | 0 | 0 | 0 |
 | `status.json` | 1 | 13 | 12 | 1 | 0 | 0 | 0 |
 | `subtypes` | 25 | 25 | 25 | 0 | 0 | 0 | 0 |
 | `templates` | 16 | 16 | 16 | 0 | 0 | 0 | 0 |

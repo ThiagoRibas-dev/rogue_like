@@ -1,0 +1,62 @@
+{
+  "pyrotechnics": {
+    "id": "pyrotechnics",
+    "name": "Pyrotechnics",
+    "description": "Turns a fire into either a burst of blinding fireworks (1d4+1 rounds, Will negates) or a thick cloud of choking smoke (20 ft radius, Fortitude negates -4 Str/Dex).",
+    "level": 2,
+    "levelByClass": {
+      "bard": 2,
+      "sorcerer": 2,
+      "wizard": 2
+    },
+    "levelByDomain": {},
+    "levelByAccessTag": {},
+    "school": "transmutation",
+    "descriptors": [],
+    "classification": "spell",
+    "castingTime": "standard",
+    "range": "long",
+    "duration": "1d4+1 rounds",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": true,
+      "focus": false,
+      "divineFocus": false,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": true,
+    "savingThrow": {
+      "saveType": "will",
+      "effect": "negates"
+    },
+    "targeting": {
+      "mode": "area"
+    },
+    "aoeShape": "spread",
+    "aoeRadiusFt": 20,
+    "effectUnits": [
+      {
+        "type": "condition",
+        "unitId": "pyrotechnics_fireworks_blindness",
+        "targetRole": "area_occupant",
+        "conditionId": "blinded",
+        "curesConditions": [],
+        "savingThrow": {
+          "saveType": "will",
+          "effect": "negates"
+        },
+        "allowsSpellResistance": true
+      }
+    ],
+    "tags": [
+      "arcane",
+      "transmutation",
+      "blindness",
+      "debuff"
+    ]
+  }
+}
+

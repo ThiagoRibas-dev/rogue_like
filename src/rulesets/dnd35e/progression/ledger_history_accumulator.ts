@@ -1,8 +1,5 @@
-import {
-  buildRaceHitDieTrack,
-  resolveHighestDragonTierForHd,
-  syncEntityDragonAgeTier
-} from '../families/dragon_tier_effects.ts';
+import { buildRaceHitDieTrack, resolveHighestDragonTierForHd } from '../families/dragon_tier_effects.ts';
+import { foldProgressionTierSnapshot } from '../families/progression_tier_projection.ts';
 import { buildHitDieTrackFromClass } from '../progression.ts';
 import type { DnD35CharacterLevelRecord, DnD35EntityData, HitDieTrack } from '../types/dnd35e.types.ts';
 import type { DnD35SystemContent } from '../types/dnd35e_system.types.ts';
@@ -70,9 +67,35 @@ export function buildTracksAndDragonTierFromHistory(
     racialHdFromHistory > 0 && raceDefForRhd && (raceDefForRhd.rhdProgression?.tiers?.length ?? 0) > 0
       ? (() => {
           const targetTier = resolveHighestDragonTierForHd(raceDefForRhd, racialHdFromHistory);
-          return targetTier
-            ? syncEntityDragonAgeTier(currentData, raceDefForRhd, targetTier.tierId, ctEngineForRhd)
-            : currentData;
+          if (!targetTier) return currentData;
+          if (currentData.ageCategoryId === targetTier.tierId) return currentData;
+          const nextFold = foldProgressionTierSnapshot(raceDefForRhd, targetTier.tierId);
+          if (!nextFold) return { ...currentData, ageCategoryId: targetTier.tierId };
+          const prevFold = currentData.ageCategoryId
+            ? foldProgressionTierSnapshot(raceDefForRhd, currentData.ageCategoryId)
+            : undefined;
+          const prevTierLa = prevFold?.levelAdjustment ?? raceDefForRhd.levelAdjustment ?? 0;
+          const nextTierLa = nextFold.levelAdjustment ?? raceDefForRhd.levelAdjustment ?? 0;
+          const nextLa = Math.max(0, (currentData.levelAdjustment ?? prevTierLa) + (nextTierLa - prevTierLa));
+          const cleanedMods = (currentData.statModifiers ?? []).filter(
+            (m) => !(m.sourcePath ?? '').startsWith(`race:${raceDefForRhd.id}/tier:`)
+          );
+          const { damageReduction: _prevDr, spellResistance: _prevSr, ...baseRest } = currentData;
+          return {
+            ...baseRest,
+            ageCategoryId: targetTier.tierId,
+            sizeCategory: nextFold.sizeCategory,
+            movementModes: nextFold.movementModes,
+            naturalWeapons: [...nextFold.naturalWeapons],
+            weaponBypassTags: [...nextFold.weaponBypassTags],
+            levelAdjustment: nextLa,
+            cr: nextFold.cr,
+            ...(nextFold.spellResistance !== undefined ? { spellResistance: nextFold.spellResistance } : {}),
+            ...(nextFold.damageReduction !== undefined ? { damageReduction: nextFold.damageReduction } : {}),
+            subtypes: Array.from(new Set([...(currentData.subtypes ?? []), ...nextFold.unlockedTags])),
+            feats: Array.from(new Set([...currentData.feats, ...nextFold.unlockedFeats])),
+            statModifiers: [...cleanedMods, ...nextFold.unlockedModifiers]
+          };
         })()
       : currentData;
 

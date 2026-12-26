@@ -24,6 +24,7 @@ import {
 } from '../../src/rulesets/dnd35e/constants/protocol_keys.constants.ts';
 import { resolveDragonTierSnapshot } from '../../src/rulesets/dnd35e/families/dragon_tier_effects.ts';
 import { resolveActiveProgressionTier } from '../../src/rulesets/dnd35e/families/progression_tier_lookup.ts';
+import { foldProgressionTierSnapshot } from '../../src/rulesets/dnd35e/families/progression_tier_projection.ts';
 import { collectActorSpellLikeAbilities, resolveSlaCasterLevel } from '../../src/rulesets/dnd35e/magic/sla_scaling.ts';
 import { executeDnD35eSpellCast } from '../../src/rulesets/dnd35e/magic/spell_cast_resolver.ts';
 import { resolveWeightedSpellLoadout } from '../../src/rulesets/dnd35e/magic/spell_loadout_resolver.ts';
@@ -244,14 +245,23 @@ describe('Milestone 242 — True Dragon Races Parity (Live Pipeline)', () => {
     expect(gold.rhdProgression!.tiers[11]!.spellResistance).toBe(33);
 
     const red = sys.races['dragon_red']!;
-    expect(red.rhdProgression!.tiers[5]!.abilityAdjustmentsDelta.str).toBe(16);
+    const redAdultFolded = foldProgressionTierSnapshot(red, 'adult')!;
+    expect(redAdultFolded.abilityDeltaFromBase.str).toBe(16);
+    expect((red.defaultAbilityScores?.wis ?? 10) + redAdultFolded.abilityDeltaFromBase.wis).toBe(19);
     expect(red.rhdProgression!.tiers[11]!.hitDice).toBe(40);
     expect(red.rhdProgression!.tiers[11]!.cr).toBe(26);
+    expect(red.rhdProgression!.tiers[0]!.levelAdjustment).toBe(4);
+    expect(red.rhdProgression!.tiers[1]!.levelAdjustment).toBe(5);
+    expect(red.rhdProgression!.tiers[2]!.levelAdjustment).toBe(6);
 
     const white = sys.races['dragon_white']!;
     expect(white.rhdProgression!.tiers[0]!.hitDice).toBe(3);
+    expect(white.rhdProgression!.tiers[0]!.breathDiceCount).toBe(1);
+    expect(white.rhdProgression!.tiers[11]!.breathDiceCount).toBe(12);
     expect(white.rhdProgression!.tiers[11]!.innateCasterLevel).toBe(13);
     expect(white.breathWeapons?.[0]?.dieType).toBe('d6');
+    expect(white.movementModes?.burrow).toBe(30);
+    expect(white.movementModes?.swim).toBe(60);
 
     const copper = sys.races['dragon_copper']!;
     expect(copper.breathWeapons?.[0]?.dieType).toBe('d4');
@@ -259,7 +269,10 @@ describe('Milestone 242 — True Dragon Races Parity (Live Pipeline)', () => {
 
     const brass = sys.races['dragon_brass']!;
     expect(brass.breathWeapons?.[0]?.dieType).toBe('d6');
+    expect(brass.rhdProgression!.tiers[0]!.breathDiceCount).toBe(1);
+    expect(brass.rhdProgression!.tiers[11]!.breathDiceCount).toBe(12);
     expect(brass.rhdProgression!.tiers[11]!.innateCasterLevel).toBe(19);
+    expect(brass.movementModes?.burrow).toBe(30);
   });
 
   it('hydrates dragon_red tiers cleanly via resolveActiveProgressionTier SPOC, scales natural attacks, bypass tags, and 70-ft Great Wyrm cone reach', () => {

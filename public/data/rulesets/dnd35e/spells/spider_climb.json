@@ -53,8 +53,8 @@
       "ruleOverrides": [
         {
           "id": "spider_climb_speed",
-          "ruleKey": "movement_speed_from_land:climb",
-          "value": 0.67
+          "ruleKey": "movement_speed_fixed:climb",
+          "value": 20
         }
       ],
       "grantedTags": [

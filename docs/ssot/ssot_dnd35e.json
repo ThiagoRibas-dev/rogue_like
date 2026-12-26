@@ -124,9 +124,7 @@
     "responsibility": "Single Point of Contact (SPOC) for True Dragon age-tier stat snapshots, tall/long natural weapon reach resolution, progressive age-tier synchronization, and filtered breath weapon mode lookup.",
     "canonicalEntryPoints": [
       "BREATH_WEAPON_POOL_PREFIX",
-      "resolveDragonNaturalWeaponWithReach",
       "resolveDragonTierSnapshot",
-      "syncEntityDragonAgeTier",
       "buildRaceHitDieTrack",
       "resolveActorBreathWeaponModes",
       "findActorBreathWeaponPoolDescriptor"
@@ -6040,6 +6038,23 @@
     },
     "antiPatterns": [
       "Never duplicate ageCategoryId ? tiers.find(...) lookups outside resolveActiveProgressionTier."
+    ]
+  },
+  "src/rulesets/dnd35e/families/progression_tier_projection.ts": {
+    "domain": "D&D 3.5e: Monster Engines & Templates",
+    "tier": "tier2_cartridge",
+    "responsibility": "Memoized SPOC folding stepwise-diff rhdProgression.tiers (with carry-forward fields) and projecting reversible Horizon-3 age shifts (ageYearsDelta / ageStageOffset) without mutating Horizon-1 base stats or levelHistory.",
+    "canonicalEntryPoints": [
+      "foldProgressionTierSnapshot",
+      "resolveEffectiveProgressionTier",
+      "resolveDragonNaturalWeaponWithReach"
+    ],
+    "ownershipBoundary": {
+      "includes": "Stepwise tier folding, carry-forward resolution, natural weapon scaling/reach, magic DR bypass gating, and reversible Horizon-3 age-shift clamping.",
+      "excludes": "Destructive entity mutation or modifying levelHistory/abilityScores.base."
+    },
+    "antiPatterns": [
+      "Never mutate abilityScores.base, SR, or DR destructively on tier transitions; always project via foldProgressionTierSnapshot / resolveEffectiveProgressionTier."
     ]
   },
   "src/rulesets/dnd35e/magic/spell_loadout_resolver.ts": {

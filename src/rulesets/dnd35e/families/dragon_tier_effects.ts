@@ -1,16 +1,6 @@
 import type { MovementModes, StatusEffectsComponent } from '../../../types/components.types.ts';
-import { DND35E_BREATH_KEY, DR_BYPASS_KEY } from '../constants/protocol_keys.constants.ts';
-import { evaluateEffectBundle } from '../effect_bundle.ts';
-import { scaleWeaponDamageDice } from '../equipment/weapon_scaling.ts';
-import { SIZE_METRICS } from '../spatial/grid_geometry.ts';
-import type {
-  AbilityScoresRecord,
-  CreatureSizeCategory,
-  DnD35DamageType,
-  DnD35EntityData,
-  HitDieTrack,
-  StatModifier
-} from '../types/dnd35e.types.ts';
+import { DND35E_BREATH_KEY } from '../constants/protocol_keys.constants.ts';
+import type { DnD35DamageType, DnD35EntityData, HitDieTrack, StatModifier } from '../types/dnd35e.types.ts';
 import { DnD35DamageTypeSchema } from '../types/system/base_system.types.ts';
 import type {
   DnD35BreathWeaponMode,
@@ -20,8 +10,9 @@ import type {
   DnD35SystemContent
 } from '../types/dnd35e_system.types.ts';
 import { resolveActiveProgressionTier, resolveHighestDragonTierForHd } from './progression_tier_lookup.ts';
+import { foldProgressionTierSnapshot, resolveDragonNaturalWeaponWithReach } from './progression_tier_projection.ts';
 
-export { resolveActiveProgressionTier, resolveHighestDragonTierForHd };
+export { resolveActiveProgressionTier, resolveDragonNaturalWeaponWithReach, resolveHighestDragonTierForHd };
 
 /** Canonical pool ID prefix for synthesized Dragon breath weapon modes. */
 export const BREATH_WEAPON_POOL_PREFIX = 'breath_weapon:';
@@ -114,8 +105,9 @@ export function resolveActorBreathWeaponModes(
   }
 
   const tier = resolveActiveProgressionTier(dndData, raceDef, sysContent.classes);
-  const currentTierIndex = tier?.tierIndex ?? 1;
-  const tierBreathDiceCount = tier?.breathDiceCount;
+  const folded = tier ? foldProgressionTierSnapshot(raceDef, tier.tierId) : undefined;
+  const currentTierIndex = folded?.tier.tierIndex ?? tier?.tierIndex ?? 1;
+  const tierBreathDiceCount = folded?.breathDiceCount ?? tier?.breathDiceCount;
 
   if (dndData.suppressedBundleIds?.includes(DND35E_BREATH_KEY.RacialBreathSuppressedToken)) {
     return { modes: statusModes, currentTierIndex, tierBreathDiceCount };
@@ -148,22 +140,6 @@ export function findActorBreathWeaponPoolDescriptor(
   return { mode, tierBreathDiceCount };
 }
 
-/** Standard Dragon natural reach: Bite uses tall reach (`10 ft` Large / `15 ft` Huge), limbs use long reach (`5 ft` Large / `10 ft` Huge). */
-export function resolveDragonNaturalWeaponWithReach(
-  w: DnD35RaceDefinition['naturalWeapons'][number],
-  sizeCategory: CreatureSizeCategory
-): DnD35RaceDefinition['naturalWeapons'][number] {
-  if (w.reachFt !== undefined) {
-    return w;
-  }
-  const metrics = SIZE_METRICS[sizeCategory];
-  const defaultReach = w.naturalType === 'bite' ? metrics.naturalReachTallFt : metrics.naturalReachLongFt;
-  return {
-    ...w,
-    reachFt: Math.max(5, defaultReach)
-  };
-}
-
 /** Resolved progression tier snapshot for a Dragon race at a given age category ID or Racial HD count. */
 export interface ResolvedDragonTierSnapshot {
   readonly tier: DnD35ProgressionTier;
@@ -187,8 +163,7 @@ export interface ResolvedDragonTierSnapshot {
 }
 
 /**
- * Resolves cumulative True Dragon stats, movement modes, LA, natural weapon reaches/dice,
- * unlocked bundles, magic DR bypass eligibility, and breath weapon modes for a specified age tier (`tierId`).
+ * Resolves cumulative True Dragon stats via canonical `foldProgressionTierSnapshot` SPOC.
  *
  * @param dragonRace Base True Dragon `DnD35RaceDefinition`.
  * @param ageCategoryId Age category ID (`wyrmling`..`great_wyrm`).
@@ -198,171 +173,20 @@ export function resolveDragonTierSnapshot(
   dragonRace: DnD35RaceDefinition,
   ageCategoryId: string
 ): ResolvedDragonTierSnapshot | undefined {
-  const tiers = dragonRace.rhdProgression?.tiers ?? [];
-  const tier = tiers.find((t) => t.tierId === ageCategoryId);
-  if (!tier) return undefined;
-
-  const baseAdj = dragonRace.abilityAdjustments;
-  const abilityAdjustments = {
-    str: (baseAdj.str ?? 0) + tier.abilityAdjustmentsDelta.str,
-    dex: (baseAdj.dex ?? 0) + tier.abilityAdjustmentsDelta.dex,
-    con: (baseAdj.con ?? 0) + tier.abilityAdjustmentsDelta.con,
-    int: (baseAdj.int ?? 0) + tier.abilityAdjustmentsDelta.int,
-    wis: (baseAdj.wis ?? 0) + tier.abilityAdjustmentsDelta.wis,
-    cha: (baseAdj.cha ?? 0) + tier.abilityAdjustmentsDelta.cha
-  };
-
-  const weaponMap = new Map<string, DnD35RaceDefinition['naturalWeapons'][number]>();
-  for (const w of dragonRace.naturalWeapons) {
-    const scaledDice =
-      tier.sizeCategory !== dragonRace.size
-        ? scaleWeaponDamageDice(w.damageDice, dragonRace.size, tier.sizeCategory)
-        : w.damageDice;
-    weaponMap.set(w.id, resolveDragonNaturalWeaponWithReach({ ...w, damageDice: scaledDice }, tier.sizeCategory));
-  }
-  for (const unlocked of tier.unlockedNaturalWeapons) {
-    weaponMap.set(unlocked.id, resolveDragonNaturalWeaponWithReach(unlocked, tier.sizeCategory));
-  }
-
-  const unlockedFeats: string[] = [];
-  const unlockedTags: string[] = [];
-  const unlockedModifiers: StatModifier[] = [];
-  for (const prevTier of tiers) {
-    if (prevTier.tierIndex > tier.tierIndex) continue;
-    for (const bundle of prevTier.unlockedBundles ?? []) {
-      const evalRes = evaluateEffectBundle(bundle, `race:${dragonRace.id}/tier:${prevTier.tierId}/${bundle.bundleId}`);
-      unlockedFeats.push(...evalRes.grantedFeats);
-      for (const vf of evalRes.virtualFeatGrants) unlockedFeats.push(vf.featId);
-      unlockedTags.push(...evalRes.grantedTags);
-      unlockedModifiers.push(...evalRes.statModifiers);
-    }
-  }
-
-  const baseMove = dragonRace.movementModes ?? { land: dragonRace.baseLandSpeedFt };
-  const resolvedFly = tier.movementModes?.fly ?? baseMove.fly;
-  const resolvedManeuver = tier.movementModes?.maneuverability ?? baseMove.maneuverability;
-  const resolvedSwim = tier.movementModes?.swim ?? baseMove.swim;
-  const resolvedBurrow = tier.movementModes?.burrow ?? baseMove.burrow;
-  const movementModes: MovementModes = {
-    ...(tier.movementModes ?? baseMove),
-    land: tier.movementModes?.land ?? baseMove.land ?? dragonRace.baseLandSpeedFt,
-    ...(resolvedFly !== undefined ? { fly: resolvedFly } : {}),
-    ...(resolvedManeuver !== undefined ? { maneuverability: resolvedManeuver } : {}),
-    ...(resolvedSwim !== undefined ? { swim: resolvedSwim } : {}),
-    ...(resolvedBurrow !== undefined ? { burrow: resolvedBurrow } : {})
-  };
-
-  const levelAdjustment =
-    tier.levelAdjustment !== undefined && tier.levelAdjustment !== null
-      ? tier.levelAdjustment
-      : (dragonRace.levelAdjustment ?? 0);
-
-  const unlockedBreathModes = (dragonRace.breathWeapons ?? []).filter((m) => tier.tierIndex >= m.minTierIndex);
-  const baseBypass = (dragonRace.weaponBypassTags ?? [dragonRace.weaponDamageType ?? 'piercing']).filter(
-    (tag) => tag !== DR_BYPASS_KEY.Magic
-  );
-  const weaponBypassTags =
-    tier.damageReduction !== undefined ? Array.from(new Set([...baseBypass, DR_BYPASS_KEY.Magic])) : baseBypass;
-
+  const folded = foldProgressionTierSnapshot(dragonRace, ageCategoryId);
+  if (!folded) return undefined;
   return {
-    tier,
-    naturalWeapons: Array.from(weaponMap.values()),
-    naturalArmorBonus: (dragonRace.naturalArmorBonus ?? 0) + tier.naturalArmorBonusDelta,
-    abilityAdjustments,
-    movementModes,
-    levelAdjustment,
-    unlockedFeats: Array.from(new Set(unlockedFeats)),
-    unlockedTags: Array.from(new Set(unlockedTags)),
-    unlockedModifiers,
-    unlockedBreathModes,
-    weaponBypassTags
-  };
-}
-
-/**
- * Synchronizes a Dragon entity's progression tier properties (`sizeCategory`, `naturalArmorBonus`,
- * `naturalWeapons` reach/dice, `movementModes`, `levelAdjustment`, tier ability deltas, and tier bundles)
- * when chronological RHD advances into a new age category tier.
- */
-export function syncEntityDragonAgeTier(
-  dndData: DnD35EntityData,
-  raceDef: DnD35RaceDefinition,
-  targetTierId: string,
-  _ctEngine?: DnD35CreatureTypeEngine
-): DnD35EntityData {
-  const nextSnap = resolveDragonTierSnapshot(raceDef, targetTierId);
-  if (!nextSnap) return dndData;
-  if (dndData.ageCategoryId === targetTierId) return dndData;
-
-  const prevSnap = dndData.ageCategoryId ? resolveDragonTierSnapshot(raceDef, dndData.ageCategoryId) : undefined;
-  const prevDelta = prevSnap?.abilityAdjustments ?? {
-    str: raceDef.abilityAdjustments.str ?? 0,
-    dex: raceDef.abilityAdjustments.dex ?? 0,
-    con: raceDef.abilityAdjustments.con ?? 0,
-    int: raceDef.abilityAdjustments.int ?? 0,
-    wis: raceDef.abilityAdjustments.wis ?? 0,
-    cha: raceDef.abilityAdjustments.cha ?? 0
-  };
-  const nextDelta = nextSnap.abilityAdjustments;
-
-  const shiftScore = (cur: AbilityScoresRecord['str'], deltaDiff: number): AbilityScoresRecord['str'] => {
-    if (cur.base === null || deltaDiff === 0) return cur;
-    return { ...cur, base: Math.max(1, cur.base + deltaDiff) };
-  };
-
-  const nextScores: AbilityScoresRecord = {
-    str: shiftScore(dndData.abilityScores.str, nextDelta.str - prevDelta.str),
-    dex: shiftScore(dndData.abilityScores.dex, nextDelta.dex - prevDelta.dex),
-    con: shiftScore(dndData.abilityScores.con, nextDelta.con - prevDelta.con),
-    int: shiftScore(dndData.abilityScores.int, nextDelta.int - prevDelta.int),
-    wis: shiftScore(dndData.abilityScores.wis, nextDelta.wis - prevDelta.wis),
-    cha: shiftScore(dndData.abilityScores.cha, nextDelta.cha - prevDelta.cha)
-  };
-
-  const cleanedMods = (dndData.statModifiers ?? []).filter(
-    (m) => !(m.sourcePath ?? '').startsWith(`race:${raceDef.id}/tier:`)
-  );
-  const feats = Array.from(new Set([...dndData.feats, ...nextSnap.unlockedFeats]));
-  const prevTierLa = prevSnap?.levelAdjustment ?? raceDef.levelAdjustment ?? 0;
-  const laDelta = nextSnap.levelAdjustment - prevTierLa;
-  const nextLa = Math.max(0, (dndData.levelAdjustment ?? prevTierLa) + laDelta);
-  const prevTierNatArmor = prevSnap?.naturalArmorBonus ?? raceDef.naturalArmorBonus ?? 0;
-  const natArmorDelta = nextSnap.naturalArmorBonus - prevTierNatArmor;
-  const nextNatArmor = Math.max(0, dndData.naturalArmorBonus + natArmorDelta);
-
-  const nextSr =
-    nextSnap.tier.spellResistance !== undefined
-      ? Math.max(dndData.spellResistance ?? 0, nextSnap.tier.spellResistance)
-      : dndData.spellResistance;
-  const nextDr =
-    nextSnap.tier.damageReduction !== undefined &&
-    (!dndData.damageReduction || nextSnap.tier.damageReduction.amount >= dndData.damageReduction.amount)
-      ? nextSnap.tier.damageReduction
-      : dndData.damageReduction;
-
-  const baseWeaponBypass = (dndData.weaponBypassTags ?? []).filter((t) => t !== DR_BYPASS_KEY.Magic);
-  const nextWeaponBypass =
-    nextSnap.tier.damageReduction !== undefined
-      ? Array.from(new Set([...baseWeaponBypass, DR_BYPASS_KEY.Magic]))
-      : baseWeaponBypass;
-  const nextSubtypes = Array.from(new Set([...(dndData.subtypes ?? []), ...nextSnap.unlockedTags]));
-
-  return {
-    ...dndData,
-    ageCategoryId: targetTierId,
-    sizeCategory: nextSnap.tier.sizeCategory,
-    abilityScores: nextScores,
-    naturalArmorBonus: nextNatArmor,
-    naturalWeapons: [...nextSnap.naturalWeapons],
-    weaponBypassTags: nextWeaponBypass,
-    subtypes: nextSubtypes,
-    movementModes: nextSnap.movementModes,
-    levelAdjustment: nextLa,
-    ...(nextSr !== undefined ? { spellResistance: nextSr } : {}),
-    ...(nextDr !== undefined ? { damageReduction: nextDr } : {}),
-    cr: nextSnap.tier.cr,
-    feats,
-    statModifiers: [...cleanedMods, ...nextSnap.unlockedModifiers]
+    tier: folded.tier,
+    naturalWeapons: folded.naturalWeapons,
+    naturalArmorBonus: folded.naturalArmorBonus,
+    abilityAdjustments: folded.abilityAdjustments,
+    movementModes: folded.movementModes,
+    levelAdjustment: folded.levelAdjustment ?? dragonRace.levelAdjustment ?? 0,
+    unlockedFeats: folded.unlockedFeats,
+    unlockedTags: folded.unlockedTags,
+    unlockedModifiers: folded.unlockedModifiers,
+    unlockedBreathModes: folded.unlockedBreathModes,
+    weaponBypassTags: folded.weaponBypassTags
   };
 }
 

@@ -109,7 +109,10 @@ import {
   collectActiveFeatRuleOverrides
 } from '../level_ledger.ts';
 import { isActivationConditionMet } from '../effect_bundle.ts';
-import { resolveActiveProgressionTier } from '../families/progression_tier_lookup.ts';
+import {
+  type EffectiveProgressionTierResult,
+  resolveEffectiveProgressionTier
+} from '../families/progression_tier_projection.ts';
 import { DND35E_BASE_AC, evaluateDnD35ActorStatDAG } from '../modifiers.ts';
 import { resolveDynamicModifierValues } from '../modifiers/dynamic_formulas.ts';
 import { resolveTypedModifiers } from '../modifiers/stacking_engine.ts';
@@ -1175,6 +1178,7 @@ function evaluateDnD35eEntityDAGInternal(
     }
   }
   const raceAndTemplateRuleOverrides: DnD35RuleOverrideEntry[] = [];
+  let effectiveTierRes: EffectiveProgressionTierResult | undefined;
   if (sysContent && dndData.raceId) {
     const raceDef = sysContent.races[dndData.raceId];
     if (raceDef) {
@@ -1183,11 +1187,11 @@ function evaluateDnD35eEntityDAGInternal(
           raceAndTemplateRuleOverrides.push(...tb.ruleOverrides);
         }
       }
-      const tiers = raceDef.rhdProgression?.tiers ?? [];
-      const curTier = resolveActiveProgressionTier(dndData, raceDef, sysContent.classes);
-      if (curTier) {
-        for (const t of tiers) {
-          if (t.tierIndex > curTier.tierIndex) continue;
+      effectiveTierRes = resolveEffectiveProgressionTier(state, entityId, dndData, raceDef, sysContent.classes);
+      if (effectiveTierRes) {
+        const tiers = raceDef.rhdProgression?.tiers ?? [];
+        for (let ti = 0; ti <= effectiveTierRes.effective.tierIdx; ti++) {
+          const t = tiers[ti]!;
           for (const ub of t.unlockedBundles ?? []) {
             if (!suppressedIds.includes(ub.bundleId) && ub.ruleOverrides.length > 0) {
               raceAndTemplateRuleOverrides.push(...ub.ruleOverrides);
@@ -1231,8 +1235,45 @@ function evaluateDnD35eEntityDAGInternal(
     ...condRuleOverrides,
     ...(activeStanceDef?.stanceProfile?.ruleOverrides ?? [])
   ];
+  const tierAbilityModifiers: StatModifier[] = [];
+  let dndDataForDynamicFormulas = dndData;
+  if (effectiveTierRes && dndData.raceId) {
+    const effTier = effectiveTierRes.effective;
+    const tierAbilities: ReadonlyArray<'str' | 'dex' | 'con' | 'int' | 'wis' | 'cha'> = [
+      'str',
+      'dex',
+      'con',
+      'int',
+      'wis',
+      'cha'
+    ];
+    const shiftedScores = { ...dndData.abilityScores };
+    let anyAbilityShift = false;
+    for (const ab of tierAbilities) {
+      const delta = effTier.abilityDeltaFromBase[ab];
+      if (delta === 0) continue;
+      anyAbilityShift = true;
+      const curScore = dndData.abilityScores[ab];
+      if (curScore.base !== null) {
+        shiftedScores[ab] = { ...curScore, base: Math.max(1, curScore.base + delta) };
+      }
+      tierAbilityModifiers.push({
+        targetStat: ab,
+        value: delta,
+        bonusType: 'untyped',
+        sourceId: `tier:${dndData.raceId}:${effTier.tier.tierId}:${ab}`,
+        sourcePath: `race:${dndData.raceId}/tier:${effTier.tier.tierId}/ability:${ab}`,
+        origin: 'ex'
+      });
+    }
+    if (anyAbilityShift) {
+      dndDataForDynamicFormulas = { ...dndData, abilityScores: shiftedScores };
+    }
+  }
+  const extraModifiersWithTier =
+    tierAbilityModifiers.length > 0 ? [...extraModifiers, ...tierAbilityModifiers] : extraModifiers;
   const resolvedExtraModifiers: StatModifier[] = [
-    ...resolveDynamicModifierValues(extraModifiers, dndData, sysContent, {
+    ...resolveDynamicModifierValues(extraModifiersWithTier, dndDataForDynamicFormulas, sysContent, {
       delayedDamageBufferedAmount: delayedBuffer?.bufferedAmount ?? 0,
       ...(pointAllocations !== undefined ? { pointAllocations } : {}),
       currentTurn: state.globalTurn,
@@ -1290,8 +1331,11 @@ function evaluateDnD35eEntityDAGInternal(
   const allowFlyInMediumArmorOrLoad = hasActiveRuleOverride(DND35E_RULE_KEY.FlyInMediumArmorOrLoad);
   const swimSpeedStepUp = hasActiveRuleOverride(DND35E_RULE_KEY.SwimSpeedStepUp);
   const movementSpeedFromLandMultipliers: Partial<Record<'fly' | 'swim' | 'climb' | 'burrow', number>> = {};
+  const movementSpeedFixedOverrides: Partial<Record<'fly' | 'swim' | 'climb' | 'burrow', number>> = {};
   for (const ov of combinedRuleOverrides) {
-    if (!ov.ruleKey.startsWith(DND35E_RULE_KEY.MovementSpeedFromLandPrefix)) continue;
+    const isLandMult = ov.ruleKey.startsWith(DND35E_RULE_KEY.MovementSpeedFromLandPrefix);
+    const isFixed = !isLandMult && ov.ruleKey.startsWith(DND35E_RULE_KEY.MovementSpeedFixedPrefix);
+    if (!isLandMult && !isFixed) continue;
     if (typeof ov.value !== 'number' || !Number.isFinite(ov.value) || ov.value <= 0) continue;
     if (
       ov.condition &&
@@ -1299,14 +1343,49 @@ function evaluateDnD35eEntityDAGInternal(
     ) {
       continue;
     }
-    const mode = ov.ruleKey.slice(DND35E_RULE_KEY.MovementSpeedFromLandPrefix.length);
+    const prefixLen = isLandMult
+      ? DND35E_RULE_KEY.MovementSpeedFromLandPrefix.length
+      : DND35E_RULE_KEY.MovementSpeedFixedPrefix.length;
+    const mode = ov.ruleKey.slice(prefixLen);
     if (mode !== 'fly' && mode !== 'swim' && mode !== 'climb' && mode !== 'burrow') continue;
-    const prev = movementSpeedFromLandMultipliers[mode] ?? 0;
-    if (ov.value > prev) {
-      movementSpeedFromLandMultipliers[mode] = ov.value;
+    if (isLandMult) {
+      const prev = movementSpeedFromLandMultipliers[mode] ?? 0;
+      if (ov.value > prev) {
+        movementSpeedFromLandMultipliers[mode] = ov.value;
+      }
+    } else {
+      const prev = movementSpeedFixedOverrides[mode] ?? 0;
+      if (ov.value > prev) {
+        movementSpeedFixedOverrides[mode] = ov.value;
+      }
     }
   }
   const hasMovementFromLand = Object.keys(movementSpeedFromLandMultipliers).length > 0;
+  const hasMovementFixed = Object.keys(movementSpeedFixedOverrides).length > 0;
+  const projectedTier = effectiveTierRes?.effective;
+  const effectiveBaseSize = projectedTier?.sizeCategory ?? dndData.sizeCategory;
+  const effectiveBaseNaturalArmor = projectedTier
+    ? dndData.naturalArmorBonus + projectedTier.naturalArmorDeltaFromBase
+    : dndData.naturalArmorBonus;
+  const rawBaseMove = projectedTier?.movementModes ?? dndData.movementModes;
+  const effectiveBaseMovementSpeeds = hasMovementFixed
+    ? {
+        land: rawBaseMove?.land ?? actor?.speed ?? DND35E_DEFAULT_SPEED,
+        ...(rawBaseMove ?? {}),
+        ...(movementSpeedFixedOverrides.fly !== undefined
+          ? { fly: Math.max(rawBaseMove?.fly ?? 0, movementSpeedFixedOverrides.fly) }
+          : {}),
+        ...(movementSpeedFixedOverrides.swim !== undefined
+          ? { swim: Math.max(rawBaseMove?.swim ?? 0, movementSpeedFixedOverrides.swim) }
+          : {}),
+        ...(movementSpeedFixedOverrides.climb !== undefined
+          ? { climb: Math.max(rawBaseMove?.climb ?? 0, movementSpeedFixedOverrides.climb) }
+          : {}),
+        ...(movementSpeedFixedOverrides.burrow !== undefined
+          ? { burrow: Math.max(rawBaseMove?.burrow ?? 0, movementSpeedFixedOverrides.burrow) }
+          : {})
+      }
+    : rawBaseMove;
   const ignoreRapidShotPenalty = hasActiveRuleOverride(DND35E_RULE_KEY.IgnoreRapidShotPenalty);
   const retainBucklerShieldAcOnOffhand = hasActiveRuleOverride(DND35E_RULE_KEY.RetainBucklerShieldAcOnOffhand);
   const hasOffHandOrTwoHandedWeapon =
@@ -1338,7 +1417,7 @@ function evaluateDnD35eEntityDAGInternal(
     ctx: StatQueryContext,
     maxDexCap: number | undefined
   ): Parameters<typeof evaluateDnD35ActorStatDAG>[0] => ({
-    baseSize: dndData.sizeCategory,
+    baseSize: effectiveBaseSize,
     rawAbilities: {
       str: {
         ...dndData.abilityScores.str,
@@ -1354,7 +1433,7 @@ function evaluateDnD35eEntityDAGInternal(
       cha: dndData.abilityScores.cha
     },
     tracks: dndData.tracks,
-    baseNaturalArmor: dndData.naturalArmorBonus,
+    baseNaturalArmor: effectiveBaseNaturalArmor,
     armorBonus: itemContrib.hasStructuredArmorOrShield
       ? dndData.armorBonus
       : Math.max(dndData.armorBonus, equipArmorBonus),
@@ -1363,7 +1442,7 @@ function evaluateDnD35eEntityDAGInternal(
     baseMaxHp: fighter.maxHp > 0 ? fighter.maxHp : undefined,
     ...(babEqualsCharacterLevel ? { babEqualsCharacterLevel: true } : {}),
     baseSpeed: actor?.speed ?? DND35E_DEFAULT_SPEED,
-    ...(dndData.movementModes !== undefined ? { baseMovementSpeeds: dndData.movementModes } : {}),
+    ...(effectiveBaseMovementSpeeds !== undefined ? { baseMovementSpeeds: effectiveBaseMovementSpeeds } : {}),
     isIncorporeal,
     hasUncannyDodge:
       (!combinedRuleOverrides.some((r) => r.ruleKey === 'loses_dex_to_ac' && r.value === true) &&
@@ -1649,18 +1728,44 @@ function evaluateDnD35eEntityDAGInternal(
   const hasCreatureTypeChange =
     classCreatureTypeOverride !== undefined && classCreatureTypeOverride !== dndData.creatureType;
   const hasSubtypeAdditions = mergedSubtypes.length > (dndData.subtypes?.length ?? 0);
-  const effectiveItemSr = Math.max(dndData.spellResistance ?? 0, itemContrib.spellResistance);
-  const hasExtraItemSr = itemContrib.spellResistance > (dndData.spellResistance ?? 0);
+  const effectiveTierSr = projectedTier?.spellResistance;
+  const effectiveBaseSr = effectiveTierRes !== undefined ? effectiveTierSr : dndData.spellResistance;
+  const effectiveItemSr = Math.max(effectiveBaseSr ?? 0, itemContrib.spellResistance);
+  const hasTierOverride = effectiveTierRes !== undefined;
+  const hasSrOverride = hasTierOverride && effectiveBaseSr !== dndData.spellResistance;
+  const hasExtraItemSr = itemContrib.spellResistance > (effectiveBaseSr ?? 0);
+  const baseForMerged: DnD35EntityData =
+    projectedTier !== undefined
+      ? (() => {
+          const { damageReduction: _dr, spellResistance: _sr, ...rest } = dndData;
+          return rest;
+        })()
+      : dndData;
   const mergedDndData: DnD35EntityData =
     hasExtraImmunities ||
     hasExtraEnergyRes ||
     hasExtraLanguages ||
     hasExtraDrEntries ||
     hasExtraItemSr ||
+    hasSrOverride ||
+    hasTierOverride ||
     hasCreatureTypeChange ||
     hasSubtypeAdditions
       ? {
-          ...dndData,
+          ...baseForMerged,
+          ...(projectedTier !== undefined
+            ? {
+                ageCategoryId: projectedTier.tier.tierId,
+                sizeCategory: projectedTier.sizeCategory,
+                naturalWeapons: [...projectedTier.naturalWeapons],
+                weaponBypassTags: [...projectedTier.weaponBypassTags],
+                movementModes: projectedTier.movementModes,
+                cr: projectedTier.cr,
+                ...(projectedTier.damageReduction !== undefined
+                  ? { damageReduction: projectedTier.damageReduction }
+                  : {})
+              }
+            : {}),
           ...(hasCreatureTypeChange && effectiveCreatureType !== undefined
             ? { creatureType: effectiveCreatureType }
             : {}),
@@ -1669,7 +1774,11 @@ function evaluateDnD35eEntityDAGInternal(
           ...(hasExtraEnergyRes ? { energyResistance: mergedEnergyResistance } : {}),
           ...(hasExtraLanguages ? { languages: mergedLanguages } : {}),
           ...(mergedTempDr !== undefined ? { temporaryDamageReductions: mergedTempDr } : {}),
-          ...(hasExtraItemSr ? { spellResistance: effectiveItemSr } : {})
+          ...(hasExtraItemSr
+            ? { spellResistance: effectiveItemSr }
+            : effectiveBaseSr !== undefined
+              ? { spellResistance: effectiveBaseSr }
+              : {})
         }
       : dndData;
 

@@ -1,292 +1,215 @@
-# Milestone 242 — True Dragon Races Parity: Implementation Plan (Phase 2)
+# Milestone 242b — Unified Reversible Age/Size Progression & True Dragon Parity Fixes: Implementation Plan (Phase 2)
 
-> **Status:** Awaiting User Approval before Phase 3 Coding.
-> **Scope:** All 13 `creatureType: "dragon"` races (`dragon_{black,blue,green,red,white,brass,bronze,copper,gold,silver,iron,purple}.json`, `wyvern.json`), 7 new combat dragon SLA spells, Tier 1 `forced_flee` source-threat upgrade, Tier 2 SPOC consolidations (`resolveActiveProgressionTier`, `resolveWeightedSpellLoadout`, `frightfulPresence` aura projection, `innateCasterLevel` spellbook stacking, breath-weapon immunity gate + legacy `race.breathWeapon` eviction), `docs/MILESTONES.md` handoff sync, and full authentic live-pipeline tests.
+> **Status:** Implemented (Phase 3 complete) — verifying via `.\verify.bat`.
+> **Inputs:** Confirmed research in `docs/research_notes.md` (Sections 1–7) + verbatim SRD ledger in `docs/dnd35e/true_dragon_parity_ledger.md` + updated compendium `docs/dnd35e/corpus/compendium/monsters/template/DRAGON *.md`.
+
+---
+
+## 0. Open Decisions (need User input before coding)
+
+| # | Decision | Options | Recommendation |
+| --- | --- | --- | --- |
+| **D1** | **Source of truth for SRD True Dragon data** | ~~(a) User pastes/drops SRD tables~~ | **RESOLVED** — transcribed verbatim into `docs/dnd35e/true_dragon_parity_ledger.md` from user's `d20srd.org` paste. |
+| **D2** | **Semantics of non-additive tier fields** under "diff from previous tier" | (a) **Hybrid:** additive fields (`abilityAdjustmentsStep`, `naturalArmorBonusStep`) are stepwise deltas; `hitDice`, `sizeCategory`, `cr` stay required absolute values on every tier; optional fields (`spellResistance`, `damageReduction`, `innateCasterLevel`, `breathDiceCount`, `movementModes`, `frightfulPresence`, `levelAdjustment`, `unlockedNaturalWeapons`) **carry forward** from the previous tier when omitted; (b) everything is a numeric delta | **(a).** Deltas of size, CR, or DR type are meaningless. Carry-forward keeps the "only author what changes" property. |
+| **D3** | **Rename the delta fields on `DnD35ProgressionTierSchema`** | (a) Rename `abilityAdjustmentsDelta` → `abilityAdjustmentsStep` and `naturalArmorBonusDelta` → `naturalArmorBonusStep`; (b) keep the names and silently change their meaning | **(a).** The meaning changes from cumulative to stepwise, so stale cumulative data should fail loudly at Zod load instead of silently doubling stats. Templates keep their own `naturalArmorBonusDelta` (different schema, unaffected). |
+| **D4** | **Baseline tier vs. chronological age for dragons** | (a) Baseline tier = explicit `ageCategoryId`, else the RHD-derived tier (Horizon 2). `LifeCycleComponent` chronology only contributes the **offset** caused by temporary `ageYearsDelta` / `ageStageOffset` effects; natural aging past a threshold does **not** auto-grant RHD; (b) chronological age drives the tier directly | **(a).** Matches your Q2 answer and avoids two competing sources of truth. Natural chronological advancement into a new category (granting RHD) is a future milestone. |
+| **D5** | **What a temporary age shift changes** | (a) Overlay only: size, ability steps, natural armor, SR, DR, speeds, natural weapons, breath dice, Frightful Presence, tier SLAs, innate CL, LA display. HD/BAB/saves/HP/feats/skills from `levelHistory` stay unchanged; (b) also suppress or add RHD | **(a)**, per your Q2 answer. Please confirm that innate CL and tier SLAs are part of the overlay (an "Adult-for-an-hour" Wyrmling casts as an Adult). |
+| **D6** | **Evict `syncEntityDragonAgeTier`** | (a) Delete it. `ledger_history_accumulator.ts` only sets `ageCategoryId`; all tier stats are projected live; (b) keep it as a destructive Horizon 2 sync | **(a).** It's the root of the sticky SR/DR/feat bugs and has exactly one caller. |
+
+**Explicit non-goals (future refinements):** the ability-increase-every-4-HD double-dip guard you mentioned, natural chronological tier advancement granting RHD, a generic Console "size ladder" schema for non-tiered monsters (`advancementByHd` already covers that), and authoring the 11 missing dragon SLA spells (still handed off to M246/M248/M249).
 
 ---
 
 ## 1. Re-Evaluation of Generalizations Against Concrete Design
 
-| Generalization / Primitive | Concrete Interface & File | Reuse Contract | Explicit Non-Goals / Boundaries | Still Right at Code Level? |
+| Primitive | Concrete Interface & File | Reuse Contract | Non-Goals | Still Right at Code Level? |
 | --- | --- | --- | --- | --- |
-| **Tier 1 `forced_flee` Source-Threat Tracking** | `ResolvedActorConditionSemantics.forcedFleeSourceEntityId?: EntityId` (`src/systems/status/status_condition_semantics.ts`) + `fleeBehavior(..., { threatEntityId })` (`src/ai/flee.behavior.ts`) + `ai.system.ts:585` | Any active non-suspended status effect activating a `causesForcedFlee` flag passes its `sourceEntityId` into `fleeBehavior`, which prioritizes retreating away from that specific threat (falling back to nearest hostile if dead/off-map). Serves `turned`, `frightened`, `panicked`, `aversion`, Bronze Dragon Repulsion Gas (`forced_flee`), and future *Repulsion* / *Antipathy* / *Fear* spells. | Does **not** encode D&D 3.5e cowering-when-cornered penalties, item-dropping (`panicked`), or mind-affecting/fear immunity checks (those stay in Tier 2 `conditions/*.json` and `hasActorImmunity`). | **Yes** — 15 lines of clean Tier 1 code, eliminates any bespoke `repelled` condition file/enum. |
-| **Tier 2 `resolveActiveProgressionTier` SPOC** | `resolveActiveProgressionTier(dndData, raceDef): DnD35ProgressionTier \| undefined` (`src/rulesets/dnd35e/families/dragon_tier_effects.ts`) | Single resolver used by all 7+ progression-tier consumers: resolves explicit `dndData.ageCategoryId` first, else falls back to `resolveHighestDragonTierForHd(raceDef, racialHdCount)` when `rhdProgression.tiers.length > 0`. Works identically for True Dragons, Elementals, and modded multi-tier RHD races. | Does **not** mutate `DnD35EntityData` or allocate pools; pure read-only lookup. | **Yes** — eliminates silent `undefined` bugs across 7 call sites. |
-| **Tier 2 `resolveWeightedSpellLoadout` SPOC** | `DnD35SpellLoadoutSchema` (`creature_system.types.ts`) + `resolveWeightedSpellLoadout(...)` (`src/rulesets/dnd35e/magic/spell_loadout_resolver.ts`) | Pure deterministic function taking `{ guaranteedSpells, weightedPool: [{ spellId, weight }], schoolWeights?, fallbackToClassList? }`, a `DnD35ClassDefinition`, `effectiveCasterLevel`, and `sysContent`. Caps picks per spell level using `classDef.progression[clampedCL].spellsKnown` (or `spellsPerDay` fallback for classes without `spellsKnown`), filters by `resolveSpellLevelForActorClass` + `isSpellAlignmentAllowedForActor`, includes `guaranteedSpells` first, then fills remaining quotas without duplicates via seeded `rng.getWeightedValue`. Reusable across True Dragons, Nymphs, Rakshasas, Planetars, and NPC casters. | Does **not** run for PC characters built through Character Builder (PCs choose known spells in `levelHistory`); does **not** re-roll on save/load because resolved `knownSpellIds` are stored as concrete `string[]` in `DnD35EntityData`. | **Yes** — small (~110 lines), zero coupling to dragons, huge leverage for every future bestiary/NPC caster. |
-| **Tier 2 `innateCasterLevel` Spellbook Stacking** | `buildActorSpellbooksByClass(..., innateCastingOverride?)` (`src/rulesets/dnd35e/progression/ledger_features_spells.ts`) | Adds a race/tier's `innateCasterLevel` to the matching `innateCastingClassId` (default `'sorcerer'`) effective caster level — synthesizing the spellbook even when the actor has 0 class levels in that class, and stacking additively when the actor also takes Sorcerer levels (RAW SRD). | Does **not** add Sorcerer HD, BAB, saves, or class features like Summon Familiar (innate casting grants spells/CL only per RAW SRD). | **Yes** — already declared in `DnD35ProgressionTierSchema` on `dragon_iron`/`dragon_purple`. |
-| **Tier 2 Frightful Presence Projection** | `buildDragonFrightfulPresenceAura(raceDef, activeTier)` inside `collectActorProximityAuras` (`src/rulesets/dnd35e/combat/proximity_aura_resolver.ts`) | Whenever `activeTier?.frightfulPresence === true`, projects a canonical `DnD35ProximityAuraDescriptor` (`auraId: 'frightful_presence'`, `category: 'ex'`, `radiusFt: tierIndex * 30`, `maxTargetHdBelowSource: true`, `excludedTargetTagsAny: ['type:dragon']`, Will DC `10 + floor(HD/2) + Cha`, `immunityOnSaveHours: 24`, `detached_duration: '4d6'`, `lowHdThreshold: 4`, `lowHdConditionId: 'panicked'`, `conditionId: 'shaken'`). | Uses existing M241 `proximity_aura_resolver.ts` engine verbatim — zero new aura machinery. | **Yes** — brings a dead boolean on all 12 True Dragons live with ~35 lines. |
-| **Old-Brain Eviction: Legacy `race.breathWeapon`** | Remove from `DnD35RaceDefinitionSchema`, `races.ts`, `dragon_tier_effects.ts`, and all 10 SRD dragons | All breath weapons live exclusively in `race.breathWeapons[]` with `rangeFtBySize` and `effectTags`. | Zero backward-compatibility shims for singular `breathWeapon`. | **Yes** — confirmed zero external callers across all 1,762 JSONs & 5 campaigns. |
+| **Tier 1 age-shift fields** | `ActiveStatusEffect.ageYearsDelta?`, `.ageStageOffset?` (`src/types/components.types.ts`), passed through `ActiveStatusEffectMetadata` in `applyStatusEffect` (`src/systems/status/status_apply.ts`) | Any spell, curse, item, or aura can shift age temporarily. Expiry or dispel restores the baseline automatically. | No D&D math in Tier 1. | **Yes.** Two optional serializable numbers, no new component. |
+| **Tier 1 `collectActiveAgeShiftFromStatuses`** | `src/systems/lifecycle/age_stage.system.ts` | Sums non-suspended shifts. Used by `collectActiveLifeStageEffects` (humanoids/livestock) and by the Tier 2 tier projection (works even without a `LifeCycleComponent`, e.g. Elementals) | Doesn't resolve D&D tiers. | **Yes.** Zero-cycle import (`status_condition_semantics.ts` has no lifecycle imports). |
+| **Tier 2 `foldProgressionTierSnapshot`** | New `src/rulesets/dnd35e/families/progression_tier_projection.ts` (keeps `dragon_tier_effects.ts` under ~250 lines) | Pure fold over `tiers[0..targetIdx]`: sums step deltas, applies carry-forward, merges natural weapons by `id`, accumulates bundles. Single source for dragons **and** elementals. | No `GameState` access. | **Yes.** It replaces `resolveDragonTierSnapshot`'s fold body (which becomes a thin wrapper, then gets evicted in Step 4). |
+| **Tier 2 `resolveEffectiveProgressionTier`** | Same file | `baseline = resolveActiveProgressionTier(...)` (existing SPOC) → `offset = Σ ageStageOffset + stageIndexDelta(ageYearsDelta)` → clamp into `tiers`. The one entry point for every live consumer. | Never writes state. | **Yes.** |
+| **Tier 2 `movement_speed_fixed:<mode>`** | `DND35E_RULE_KEY.MovementSpeedFixedPrefix`, consumed next to `MovementSpeedFromLandPrefix` in `dnd35e_dag_adapter.ts:1292` | Flat speed grants (*Spider Climb* 20 ft, *Fly*, items, racial) | Doesn't replace the land multipliers. | **Yes.** |
 
 ---
 
-## 2. SPOC & Reuse Table (Step 1 First + Old-Brain Eviction)
+## 2. SPOC & Reuse Table (Step 1 first + Old-Brain Eviction)
 
-| Operation / Concern | Canonical SPOC Unit (Reuse / Extend / Create) | Call Sites Routed Through It | Bypass / Duplication Prevented |
+| Operation / Concern | Canonical SPOC (Reuse / Extend / Create) | Call Sites Routed Through It | Bypass / Duplication Prevented |
 | --- | --- | --- | --- |
-| **Forced-flee threat resolution** | **Extend** `resolveActorConditionSemantics` (`status_condition_semantics.ts`) + `fleeBehavior` (`flee.behavior.ts`) + `getActorConditionFlagIds` (`dnd35e_ruleset.ts`) | `ai.system.ts:585`, `turned.json`, `frightened.json`, `panicked.json`, `aversion`, Bronze Dragon Repulsion Gas (`forced_flee`) | Prevents bespoke `repelled` condition file/enum and fixes missing forced-flee on `frightened`/`panicked` + source-unaware fleeing. |
-| **Active progression tier resolution** | **Create** `resolveActiveProgressionTier` (`dragon_tier_effects.ts`) | `effect_bundle.ts:420`, `dnd35e_dag_adapter.ts:1186`, `ledger_resource_pools.ts:185,1039`, `invariant_scaling.ts:348`, `roll_intervention.ts:411`, `sla_scaling.ts:128`, `archetype_resolver.ts:190`, `proximity_aura_resolver.ts`, `level_ledger.ts` | Eliminates 7 duplicated `ageCategoryId ? tiers.find(...) : undefined` lookups and silent `undefined` drops on archetype-hydrated dragons. |
-| **Dragon tier stats, weapon scaling & DR bypass** | **Extend** `resolveDragonTierSnapshot` (`dragon_tier_effects.ts`) | `dragon_synthesizer.ts`, `races.ts`, `syncEntityDragonAgeTier` | Evicts duplicate weapon-scaling & unconditional magic-bypass bug in `dragon_synthesizer.ts`; fixes missing base Bite/Claw size scaling in `resolveDragonTierSnapshot`. |
-| **Archetype race/tier provenance** | **Extend** `DnD35ArchetypeSchema` (`raceId?`, `ageCategoryId?`) + `hydrateArchetypeData` (`archetype_resolver.ts`) | `dragon_synthesizer.ts`, `elemental_synthesizer.ts`, `archetype_resolver.ts` | Fixes critical bug where `hydrateArchetypeData` looked up `races['dragon_red_very_old']` → `undefined`, stripping breath weapons, SLAs, and Frightful Presence from spawned dragons! |
-| **NPC weighted spell loadout** | **Create** `resolveWeightedSpellLoadout` (`magic/spell_loadout_resolver.ts`) | `archetype_resolver.ts` (for races with `innateSpellLoadout` or class casters with `spellLoadout`), `dnd35e_validator.ts` | Prevents hardcoded dragon spell lists in `.ts` and provides one reusable weighted-pool loader for all NPC casters. |
-| **Innate racial casting level** | **Extend** `buildActorSpellbooksByClass` (`ledger_features_spells.ts`) | `level_ledger.ts`, `archetype_resolver.ts` | Replaces dead `tier.innateCasterLevel` / `tier.innateCastingClassId` fields; stacks with Sorcerer levels cleanly. |
-| **Breath weapon resolution & immunity gate** | **Extend** `executeBreathWeapon` (`breath_weapon_resolver.ts`) + **Evict** legacy `race.breathWeapon` | `dragon_tier_effects.ts`, `races.ts`, `creature_system.types.ts`, all 10 SRD dragon JSONs | Evicts non-scaling legacy `breathWeapon` path and adds `hasActorImmunity` + contextual save DAG evaluation on breath modes. |
-| **Dragon SLA caster level** | **Extend** `resolveSlaCasterLevel` (`sla_scaling.ts`) with `'tier_or_caster_level'` | All 10 SRD True Dragons' `slaUnlocksByTier` | Enforces SRD RAW (`max(ageCategoryIndex, sorcererCasterLevel)`) without hardcoded fixed CL overrides. |
-| **Rule key `ignore_skill_size_penalty:hide`** | **Extend** `DND35E_RULE_KEY` (`protocol_keys.constants.ts`) | `dnd35e_dag_adapter.ts:1416`, `dragon_purple.json` | Clears the 1 automated M242 parity finding (`unknown_rule_key`). |
+| Tier stat folding | **Create** `foldProgressionTierSnapshot` | `dragon_synthesizer.ts`, `elemental_synthesizer.ts` (evicts its inline delta addition, lines 26–33 & 66), `races.ts:191`, `builder_ecl.ts:124`, `builder_draft_prereq_context.ts:48`, `archetype_resolver.ts:194`, `breath_weapon_resolver.ts:339`, `dnd35e_quickcast_model.ts:686` | Three independent fold implementations reduced to one. |
+| Live effective tier | **Create** `resolveEffectiveProgressionTier` (wraps the existing `resolveActiveProgressionTier`) | `dnd35e_dag_adapter.ts:1187`, `effect_bundle.ts:420`, `invariant_scaling.ts:348`, `roll_intervention.ts:411`, `ledger_resource_pools.ts:185,1039`, `sla_scaling.ts:128,188`, `proximity_aura_resolver.ts` (FP), `breath_weapon_resolver.ts`, `level_ledger.ts:149` | Prevents consumers from reading `dndData.ageCategoryId` raw and missing temporary shifts. |
+| Tier → `DnD35EntityData` mutation | **Evict** `syncEntityDragonAgeTier` (D6) | `ledger_history_accumulator.ts:74` (now sets only `ageCategoryId`) | Ends sticky SR/DR, feat/subtype accretion, and lossy `base` clamping. |
+| Race application at creation | **Extend** `applyRaceToActorChassis` (`races.ts:181`) | `builder_hydrator_creation.ts:102`, archetype hydration | Bakes only Tier 0 adjustments into `base`, giving PC/NPC Horizon 1 symmetry. |
+| LifeCycle initialization | **Extend** call sites of the existing `createLifeCycleComponentForActor({ initialStageId })` | `dnd35e_spawn_hydrator.ts:157-165`, `builder_hydrator_creation.ts:479-489` | Fixes every dragon spawning as `young_adult`, and the builder ignoring `raceDef.stageTableId`. |
+| Footprint after size change | **Reuse** `syncDnD35eActorSpatialFootprint` | Age-shift status apply/expire hook (same path *Enlarge Person* uses; located in Step 2) | Prevents a de-aged Colossal dragon from keeping a 6×6 footprint. |
+| SLA CL formula | **Reuse** `resolveSlaCasterLevel` | `builder_prereq_helpers.ts:321-326` (delegates instead of duplicating) | Removes the second `tier_or_caster_level` implementation. |
+| Aura condition tags | **Extend** `applyAuraPayload` (`proximity_aura_resolver.ts:448-456`) to merge `conditionEffects[chosenCondition].grantedTags` | Frightful Presence and every future fear aura | Fixes the `forcedFleeSourceEntityId` gap and mirrors `breath_weapon_resolver.ts:683-688`. |
 
 ---
 
 ## 3. Declarative Purity & Canonical Schema Audit
 
-| Behavior | Rejected Imperative Shortcut | Chosen Declarative Schema / JSON Mechanism | Passes "New Content Mod" Litmus Test? |
+| Behavior | Rejected Imperative Shortcut | Chosen Declarative Mechanism | Passes Litmus Test? |
 | --- | --- | --- | --- |
-| **Bronze Dragon Repulsion Gas** | Bespoke `conditions/repelled.json` + enum + AI branch | `breathWeapons[]` mode with `effectKind: 'condition'`, `applyConditionId: 'forced_flee'`, `effectTags: ['compulsion', 'mind_affecting']`, `conditionDurationDice: '1d6'`, `durationAddTierIndex: true`, `saveType: 'will'`, `saveEffect: 'negates'` | **Yes** — zero `.ts` edits for any forced-flee breath/spell. |
-| **Dragon Frightful Presence** | `if (race.id.startsWith('dragon_'))` check in combat loop | `tier.frightfulPresence: true` projected via `DnD35ProximityAuraDescriptor` in `proximity_aura_resolver.ts` | **Yes** — any custom RHD race setting `frightfulPresence: true` gets it automatically. |
-| **Breath Weapon Immunities** | `if (mode.applyConditionId === 'asleep') checkSleepImmune()` | `DnD35BreathWeaponModeSchema.effectTags: z.array(z.string()).default([])` checked via `hasActorImmunity(targetTags, targetDnd.immunities, key)` for every tag in `mode.effectTags` + `mode.applyConditionId` | **Yes** — works for `sleep`, `paralysis`, `mind_affecting`, `compulsion`, `fear`, `slow`, or modded tags. |
-| **NPC Dragon Spells Known** | Hardcoded `RED_DRAGON_SPELLS = [...]` map in `.ts` | `DnD35SpellLoadoutSchema` (`innateSpellLoadout` on `DnD35RaceDefinitionSchema`: `{ guaranteedSpells, weightedPool: [{ spellId, weight }], schoolWeights?, fallbackToClassList? }`) | **Yes** — campaign authors configure guaranteed + weighted pools purely in JSON for any race/caster. |
-| **True Dragon SLA Scaling** | Hardcoding `if (race.creatureType === 'dragon') cl = ...` | `DnD35SlaUnlockEntrySchema.casterLevelFormula` enum extended with `'tier_or_caster_level'` | **Yes** — any tiered race with innate casting can opt in via JSON. |
-| **Dragon Natural Weapon Magic Bypass** | Always granting `[DR_BYPASS_KEY.Magic]` in `dragon_synthesizer.ts` | Derive `weaponBypassTags` from `tier.damageReduction !== undefined` (SRD rule: creatures with DR/magic have natural weapons treated as magic for overcoming DR) | **Yes** — automatically right for Wyrmlings (no DR) and Young Adults+ (DR 5–20/magic). |
+| Age-category growth | Per-dragon cumulative tables / `if (tierSynthesizerKind === 'dragon')` stat code | Stepwise `abilityAdjustmentsStep` / `naturalArmorBonusStep` plus carry-forward fields, folded by one SPOC | **Yes** |
+| Age ladder (years → category) | Hardcoded year brackets in `.ts` | `stage_tables.json` `dragon_external` (12 stages, `stageId` = `tierId`) and a new `wyvern` table; races reference `stageTableId` | **Yes** |
+| Temporary aging / de-aging | Mutating `birthTurn` or `levelHistory` | `ageYearsDelta` / `ageStageOffset` on `ActiveStatusEffect` | **Yes** |
+| Elementals not aging | Branching on creature type | `stageTableId: "ageless"` in JSON; the spawn default uses `tierSynthesizerKind` only as a fallback preset | **Yes** |
+| Flat climb speed | Per-spell special case | `movement_speed_fixed:climb` RuleOverride | **Yes** |
 
-Canonical field names check:
-- Zero new aliases introduced; **removes** duplicate legacy `race.breathWeapon`.
-- Zero uncached Zod `.parse()` calls in hot loops (all schemas parsed only at load/edit boundaries).
+Canonical names: D3 renames are a hard eviction with no alias. No uncached `.parse()` gets added. Folding runs on already-parsed definitions and is memoized per `(raceDef, tierId)` via `WeakMap<DnD35RaceDefinition, Map<string, Snapshot>>`.
 
 ---
 
-## 4. Step-by-Step Implementation Blueprint & Precise Code Snippets
+## 4. Step-by-Step Blueprint
 
-### Step 1 — Tier 1 Console `forced_flee` Source Tracking & Tier 2 Protocol Key
-1. **`src/systems/status/status_condition_semantics.ts`:**
-   - Add `readonly forcedFleeSourceEntityId?: EntityId | undefined;` to `ResolvedActorConditionSemantics`.
-   - Inside `resolveActorConditionSemantics`, when an active non-suspended `eff` activates a flag with `causesForcedFlee === true` and `eff.sourceEntityId !== undefined`, capture the first `forcedFleeSourceEntityId = eff.sourceEntityId`.
-2. **`src/ai/flee.behavior.ts` & `src/systems/ai.system.ts`:**
-   ```ts
-   // src/ai/flee.behavior.ts — prioritize explicit threatEntityId if alive & on map:
-   const explicitThreatId = params.threatEntityId as EntityId | undefined;
-   if (explicitThreatId !== undefined && explicitThreatId !== entityId) {
-     const explicitPos = getComponent(state, explicitThreatId, ComponentType.Position);
-     const explicitFighter = getComponent(state, explicitThreatId, ComponentType.Fighter);
-     if (explicitPos && (!explicitFighter || explicitFighter.hp > 0)) {
-       nearestThreat = explicitThreatId;
-       threatX = explicitPos.x;
-       threatY = explicitPos.y;
-       threatZ = explicitPos.z ?? 0;
-     }
-   }
-   ```
-   ```ts
-   // src/systems/ai.system.ts:585
-   const condSem = resolveActorConditionSemantics(state, entityId);
-   if (condSem.causesForcedFlee) {
-     const fleeIntent = fleeBehavior(state, entityId, {
-       threshold: Number.MAX_SAFE_INTEGER,
-       ...(condSem.forcedFleeSourceEntityId !== undefined
-         ? { threatEntityId: condSem.forcedFleeSourceEntityId }
-         : {})
-     });
-     ...
-   }
-   ```
-3. **`src/rulesets/dnd35e/dnd35e_ruleset.ts` (`getActorConditionFlagIds`):**
-   - Expand each `condId` in `dndData.conditions` with any `condition:<flag>` tags from `sys?.conditionEffects[condId]?.grantedTags` (stripping `condition:`), so `frightened`, `panicked`, `turned`, and any future condition JSON carrying `"condition:forced_flee"` activates `causesForcedFlee` automatically.
-4. **`public/data/rulesets/dnd35e/conditions/{frightened,panicked}.json`:**
-   - Add `"condition:forced_flee"` to `grantedTags` in both files.
-5. **`src/rulesets/dnd35e/constants/protocol_keys.constants.ts` & `src/rulesets/dnd35e/cartridge/dnd35e_dag_adapter.ts:1416`:**
-   - Add `IgnoreSkillSizePenaltyHide: 'ignore_skill_size_penalty:hide'` to `DND35E_RULE_KEY` and replace the raw string literal at `dnd35e_dag_adapter.ts:1416`.
+### Step 0 — SRD Source Ledger (BLOCKED on D1)
+- Add primary-source pages under `docs/dnd35e/corpus/compendium/monsters/true_dragons/<variety>.md`.
+- Author `docs/dnd35e/true_dragon_parity_ledger.md`: one table per variety (12 rows × HD, size, Str–Cha, NA, CR, SR, DR, breath dice, innate CL, land/fly/swim/burrow/climb + maneuverability, LA, SLAs, special qualities), each row citing its source file and line.
+- Every JSON value in Step 7 must trace to a ledger row.
 
----
+### Step 1 — Tier 2 Projection SPOC (create first)
+`src/rulesets/dnd35e/families/progression_tier_projection.ts`:
+```ts
+/** Cumulative, carry-forward-resolved view of a race's progression at one tier. */
+export interface FoldedProgressionTier {
+  readonly tier: DnD35ProgressionTier;            // the raw target tier
+  readonly tierIdx: number;                       // 0-based index into tiers
+  readonly abilityDeltaFromBase: Readonly<Record<AbilityId, number>>; // Σ abilityAdjustmentsStep[0..idx]
+  readonly naturalArmorDeltaFromBase: number;     // Σ naturalArmorBonusStep[0..idx]
+  readonly sizeCategory: CreatureSizeCategory;
+  readonly hitDice: number;
+  readonly cr: number;
+  readonly spellResistance?: number | undefined;      // carry-forward
+  readonly damageReduction?: DnD35DamageReduction | undefined;
+  readonly innateCasterLevel?: number | undefined;
+  readonly innateCastingClassId?: string | undefined;
+  readonly breathDiceCount?: number | undefined;
+  readonly frightfulPresence: boolean;
+  readonly levelAdjustment: number | null;
+  readonly movementModes: MovementModes;          // race base ⊕ carried tier overrides
+  readonly naturalWeapons: ReadonlyArray<NaturalWeaponDescriptor>; // size-scaled + merged by id
+  readonly weaponBypassTags: ReadonlyArray<string>; // + magic iff damageReduction present
+  readonly unlockedModifiers: ReadonlyArray<StatModifier>; // sourcePath race:<id>/tier:<tierId>/...
+  readonly unlockedFeats: ReadonlyArray<string>;
+  readonly unlockedTags: ReadonlyArray<string>;
+  readonly unlockedBreathModes: ReadonlyArray<DnD35BreathWeaponMode>;
+}
 
-### Step 2 — Schemas & Legacy `race.breathWeapon` Eviction
-1. **`src/rulesets/dnd35e/types/system/creature_system.types.ts`:**
-   - **Delete** `breathWeapon: z.object(...).optional()` (lines 411–420).
-   - Add `effectTags: z.array(z.string()).default([])` to `DnD35BreathWeaponModeSchema`.
-   - Add `raceId: z.string().optional()` and `ageCategoryId: z.string().optional()` to `DnD35ArchetypeSchema`.
-   - Extend `DnD35SlaUnlockEntrySchema.casterLevelFormula` with `'tier_or_caster_level'`.
-   - Add reusable `DnD35SpellLoadoutSchema` and attach `innateSpellLoadout: DnD35SpellLoadoutSchema.optional()` on `DnD35RaceDefinitionSchema` (and `spellLoadout: DnD35SpellLoadoutSchema.optional()` on `DnD35ArchetypeSchema`):
-     ```ts
-     export const DnD35WeightedSpellEntrySchema = z.object({
-       spellId: z.string().min(1),
-       weight: z.number().positive().default(1)
-     });
-     export const DnD35SpellLoadoutSchema = z.object({
-       guaranteedSpells: z.array(z.string().min(1)).default([]),
-       weightedPool: z.array(DnD35WeightedSpellEntrySchema).default([]),
-       schoolWeights: z.record(z.string(), z.number().positive()).optional(),
-       fallbackToClassList: z.boolean().default(true)
-     });
-     export type DnD35SpellLoadoutSpec = z.infer<typeof DnD35SpellLoadoutSchema>;
-     ```
-2. **`src/rulesets/dnd35e/types/dnd35e.types.ts`:**
-   - Extend `DnD35ActorSpellLikeAbilityEntry['casterLevelFormula']` union with `'tier_or_caster_level'`.
-3. **`src/rulesets/dnd35e/races.ts`:**
-   - Remove the deleted `if (race.breathWeapon)` block at lines 115–117 (`race.breathWeapons` loop at line 118 already covers all breath weapons).
-4. **`src/rulesets/dnd35e/dnd35e_validator.ts`:**
-   - Validate `raceDef.innateSpellLoadout.guaranteedSpells` and `weightedPool[].spellId` against `sys.spells` (same severity `'error'` as `slaUnlocksByTier`).
+export function foldProgressionTierSnapshot(
+  raceDef: DnD35RaceDefinition,
+  tierId: string
+): FoldedProgressionTier | undefined;
 
----
+/** Live effective tier: baseline (Horizon 2) shifted by temporary age effects (Horizon 3). */
+export function resolveEffectiveProgressionTier(
+  state: Readonly<GameState>,
+  entityId: EntityId,
+  dndData: Pick<DnD35EntityData, 'ageCategoryId' | 'tracks'>,
+  raceDef: DnD35RaceDefinition | undefined,
+  classesDict?: Readonly<Record<string, unknown>>
+): { readonly baseline: DnD35ProgressionTier; readonly effective: FoldedProgressionTier; readonly offset: number } | undefined;
+```
+- Offset rule (D4): `offset = Σ ageStageOffset + (stageIdx(ageDays + Σ ageYearsDelta·daysPerYear) − stageIdx(ageDays))`. The second term applies only when the actor has a `LifeCycleComponent` whose table `stageId`s match the race's `tierId`s. The result is clamped to `[0, tiers.length − 1]`.
+- Unit tests (pure-math fixtures are allowed here): fold equivalence, carry-forward, natural-weapon merge, magic-bypass gating, clamp at both ends.
 
-### Step 3 — `resolveActiveProgressionTier` SPOC, `resolveDragonTierSnapshot` Consolidation & `ageCategoryId` Provenance
-1. **`src/rulesets/dnd35e/families/dragon_tier_effects.ts`:**
-   - Add canonical SPOC:
-     ```ts
-     export function resolveActiveProgressionTier(
-       dndData: Pick<DnD35EntityData, 'ageCategoryId' | 'tracks'>,
-       raceDef: DnD35RaceDefinition | undefined,
-       classesDict?: Readonly<Record<string, unknown>>
-     ): DnD35ProgressionTier | undefined {
-       const tiers = raceDef?.rhdProgression?.tiers;
-       if (!tiers || tiers.length === 0) return undefined;
-       if (dndData.ageCategoryId !== undefined) {
-         const explicit = tiers.find((t) => t.tierId === dndData.ageCategoryId);
-         if (explicit) return explicit;
-       }
-       const racialHdCount = dndData.tracks
-         .filter((t) => t.trackCategory === 'racial_hd' || (classesDict !== undefined && classesDict[t.trackId] === undefined) || t.trackId.startsWith('racial_'))
-         .reduce((sum, t) => sum + t.levels, 0);
-       return resolveHighestDragonTierForHd(raceDef, Math.max(1, racialHdCount));
-     }
-     ```
-   - Remove legacy `if (raceDef.breathWeapon)` branch (lines 136–156) and route `resolveActorBreathWeaponModes` through `resolveActiveProgressionTier`.
-   - In `resolveDragonTierSnapshot`: scale base `dragonRace.naturalWeapons` dice from `dragonRace.size` to `tier.sizeCategory` via `scaleWeaponDamageDice(w.damageDice, dragonRace.size, tier.sizeCategory)` before applying `resolveDragonNaturalWeaponWithReach` (leaving explicit `tier.unlockedNaturalWeapons` dice intact!). Also expose `weaponBypassTags: ReadonlyArray<string>` (`tier.damageReduction !== undefined ? [DR_BYPASS_KEY.Magic] : []`) and update `syncEntityDragonAgeTier` to grant `DR_BYPASS_KEY.Magic` when `tier.damageReduction !== undefined`.
-2. **`src/rulesets/dnd35e/families/dragon_synthesizer.ts` & `elemental_synthesizer.ts`:**
-   - Route `synthesizeDragonFromRaceTier` through `resolveDragonTierSnapshot(dragonRace, ageCategoryId)` (single source of truth for natural weapons, reach, movement modes, natural armor, LA, unlocked feats, unlocked tags, and conditional magic DR bypass).
-   - Emit `raceId: dragonRace.id` and `ageCategoryId: tier.tierId` on the returned `DnD35Archetype` (and emit `raceId: elementalRace.id` + `ageCategoryId: tier.tierId` on `elemental_synthesizer.ts` too!).
-3. **Route all 7 fragmented call sites through `resolveActiveProgressionTier`:**
-   - `src/rulesets/dnd35e/effect_bundle.ts:420`
-   - `src/rulesets/dnd35e/cartridge/dnd35e_dag_adapter.ts:1186`
-   - `src/rulesets/dnd35e/progression/ledger_resource_pools.ts:185, 1039`
-   - `src/rulesets/dnd35e/combat/invariant_scaling.ts:348`
-   - `src/rulesets/dnd35e/combat/roll_intervention.ts:411`
-   - `src/rulesets/dnd35e/magic/sla_scaling.ts:128` (+ handle `'tier_or_caster_level'` in `resolveSlaCasterLevel`)
-   - `src/rulesets/dnd35e/archetype_resolver.ts`:
-     - Resolve `raceDef` from `races[archetype.raceId ?? archetype.archetypeId]`!
-     - Resolve `activeTier = resolveActiveProgressionTier({ ageCategoryId: archetype.ageCategoryId, tracks }, raceDef, classesDict)`.
-     - Pass `activeTier` to `collectRaceSlaUnlocks(raceDef, totalHd, activeTier)`!
-     - Merge `tierSnap.unlockedModifiers`, `tierSnap.unlockedFeats`, `tierSnap.unlockedTags` when `activeTier` is present, and persist `ageCategoryId: activeTier.tierId` on the hydrated `DnD35EntityData`!
+### Step 2 — Tier 1 Age-Shift Primitives
+- `components.types.ts`: add `readonly ageYearsDelta?: number | undefined; readonly ageStageOffset?: number | undefined;` to `ActiveStatusEffect`. Mirror them in `ActiveStatusEffectMetadata` (`status_condition_semantics.ts:28`) and pass them through in `applyStatusEffect` (`status_apply.ts:101`) using conditional spreads (`exactOptionalPropertyTypes`).
+- `age_stage.system.ts`: export `collectActiveAgeShiftFromStatuses(state, entityId)`. In `collectActiveLifeStageEffects`, resolve the **effective** stage from shifted age days plus the clamped stage offset, and add `chronologicalStageId` to `ActiveLifeStageEffectsProjection` (`src/types/lifecycle.types.ts`). The human Venerable penalties then follow a magically aged human too.
+- Locate the existing apply/expire hook that calls `syncDnD35eActorSpatialFootprint` for size buffs (planning trap P3). Make the age-shift status trigger it the same way.
 
----
+### Step 3 — Schema Changes (D2/D3)
+`creature_system.types.ts` `DnD35ProgressionTierSchema`:
+```diff
+-  abilityAdjustmentsDelta: z.object({...}).default({}),
+-  naturalArmorBonusDelta: z.number().int().default(0),
+-  frightfulPresence: z.boolean().default(false),
++  /** Stepwise delta from the PREVIOUS tier (tier 0 = delta from race base). */
++  abilityAdjustmentsStep: z.object({...}).default({}),
++  /** Stepwise natural armor delta from the previous tier. */
++  naturalArmorBonusStep: z.number().int().default(0),
++  /** Omitted = carry forward from previous tier (tier 0 default false). */
++  frightfulPresence: z.boolean().optional(),
+```
+- `class_race_validator.ts`: require tier 0 steps to be all-zero (base = lowest tier), keep the sequential `tierIndex` check, and require `stageTableId`'s `stageId`s to equal the race's `tierId`s when the table is `rhd_tier_external`.
 
-### Step 4 — Reusable `resolveWeightedSpellLoadout` SPOC & `tier.innateCasterLevel` Wiring
-1. **Create `src/rulesets/dnd35e/magic/spell_loadout_resolver.ts`:**
-   - Export `resolveWeightedSpellLoadout(params)`:
-     - Reads `row = getClassLevelRow(classDef, Math.max(1, Math.min(classDef.maxLevel, effectiveCasterLevel)))`.
-     - Determines target count per spell level (`0..maxCastableSpellLevel`) from `row.spellsKnown` (or `row.spellsPerDay` for classes without `spellsKnown`).
-     - Bucketizes `spec.guaranteedSpells` by `resolveSpellLevelForActorClass(spell, classDef.id, expandedSpellLevels, classDef.spellListAliasIds)` (validating alignment legality via `isSpellAlignmentAllowedForActor`), adding guaranteed spells first up to each level's quota.
-     - For any remaining slots at spell level `L`, builds a weighted candidate map from `spec.weightedPool` entries at spell level `L` (not already picked), plus optional `fallbackToClassList` candidates weighted by `spec.schoolWeights?.[spell.school] ?? 1`, and draws sequentially without replacement using `rng.getWeightedValue(weights)` (deterministic seeded ROT.RNG!).
-     - Returns `{ knownSpellIds: ReadonlyArray<string> }` (sorted deterministically by spell level then ID for clean serialization/inspection).
-2. **`src/rulesets/dnd35e/progression/ledger_features_spells.ts` (`buildActorSpellbooksByClass`):**
-   - Accept optional `innateCasting?: { readonly classId: string; readonly casterLevel: number; readonly defaultKnownSpellIds?: ReadonlyArray<string> }` parameter.
-   - Build the candidate class list from `tracks` UNION `[innateCasting.classId]` (if `innateCasting.casterLevel > 0`).
-   - Compute `effectiveCasterLevel = classEffectiveCL + (classDef.id === innateCasting?.classId ? innateCasting.casterLevel : 0)` (clamped to `classDef.maxLevel` for table lookup while preserving full `effectiveCasterLevel` for spell scaling!).
-   - Seed `knownSet` with `innateCasting.defaultKnownSpellIds` when `classDef.id === innateCasting.classId` (only populated for NPC hydration; PCs pass `defaultKnownSpellIds: undefined` so they pick spells in `levelHistory`!).
-3. **`src/rulesets/dnd35e/level_ledger.ts` & `src/rulesets/dnd35e/archetype_resolver.ts`:**
-   - In `level_ledger.ts`: pass `{ classId: activeTier.innateCastingClassId ?? 'sorcerer', casterLevel: activeTier.innateCasterLevel }` into `buildActorSpellbooksByClass` whenever `activeTier?.innateCasterLevel && activeTier.innateCasterLevel > 0` (also merging any previously hydrated `currentData.spellbooksByClass[innateClassId]?.knownSpellIds` for NPCs whose ledger is rebuilt).
-   - In `archetype_resolver.ts`: if `activeTier?.innateCasterLevel` > 0 (or an archetype has spellcasting tracks), compute `defaultKnownSpellIds` via `resolveWeightedSpellLoadout(archetype.spellLoadout ?? raceDef?.innateSpellLoadout, ...)` and populate `spellbooksByClass` + `knownSpells` on the hydrated `DnD35EntityData`!
+### Step 4 — Route All Consumers & Evict Old Brains
+1. `dragon_synthesizer.ts` / `elemental_synthesizer.ts` → `foldProgressionTierSnapshot`. `DnD35Archetype` output stays a **full statblock** (`bestiary_races_templates.test.ts` stays green).
+2. `archetype_resolver.ts`: when hydrating a tiered race into live `DnD35EntityData`, store Tier 0 `abilityScores` and `naturalArmorBonus` (archetype minus `abilityDeltaFromBase` / `naturalArmorDeltaFromBase`) plus `ageCategoryId`.
+3. `races.ts` `applyRaceToActorChassis`: bake only `race.abilityAdjustments` (Tier 0). The tier still selects the starting RHD count.
+4. `ledger_history_accumulator.ts`: set `ageCategoryId` from `resolveHighestDragonTierForHd`. **Delete** `syncEntityDragonAgeTier`.
+5. `dnd35e_dag_adapter.ts`: compute `resolveEffectiveProgressionTier` once per evaluation and feed:
+   - ability deltas as `StatModifier`s (`bonusType: 'untyped'`, `sourcePath: race:<id>/tier:<tierId>/ability:<ab>`, the same pattern lifecycle stage modifiers use at lines 1249–1258);
+   - `baseSize` (1341), `baseNaturalArmor` (1357, `+ naturalArmorDeltaFromBase`), and `baseMovementSpeeds` (1366) from the folded tier;
+   - `mergedDndData` (1654–1674) with the effective `ageCategoryId`, `sizeCategory`, `naturalWeapons`, `weaponBypassTags`, `spellResistance` (max with item SR), and tier `damageReduction`;
+   - the existing tier-bundle loop (1186–1197) iterating up to the **effective** tier.
+6. Route every row in §2 "Live effective tier" through `resolveEffectiveProgressionTier`. Delete `resolveDragonTierSnapshot` once it has zero importers.
+7. Audit the 12 direct `.abilityScores.<x>.base` readers (research §7.6). Most are damage/drain bookkeeping and stay as-is. Any reader that needs the *effective* score switches to the DAG.
 
----
+### Step 5 — LifeCycle Initialization
+- `dnd35e_spawn_hydrator.ts` and `builder_hydrator_creation.ts` both use:
+  `stageTableId = raceDef.stageTableId ?? (tierSynthesizerKind === 'dragon' ? 'dragon_external' : tierSynthesizerKind === 'elemental' ? 'ageless' : raceId)` with `{ initialStageId: dndData.ageCategoryId }` when defined.
+- `stage_tables.json`: expand `dragon_external` to 12 stages (`minAgeYears` 0, 6, 16, 26, 51, 101, 201, 401, 601, 801, 1001, 1201, using the table you provided), with `isJuvenile` for wyrmling–juvenile and `canReproduce` from young_adult. Add a `wyvern` table (**values from D1 source**).
 
-### Step 5 — Live Dragon Frightful Presence & Breath Weapon Immunity Gate
-1. **`src/rulesets/dnd35e/combat/proximity_aura_resolver.ts`:**
-   - Add `buildDragonFrightfulPresenceAura(raceDef, activeTier)`:
-     - Projects `DnD35ProximityAuraDescriptor`: `auraId: 'frightful_presence'`, `name: 'Frightful Presence'`, `radiusFt: activeTier.tierIndex * 30`, `category: 'ex'`, `recipientScope: 'enemies'`, `maxTargetHdBelowSource: true`, `excludedTargetTagsAny: ['type:dragon']`, `saveGate: { saveType: 'will', dcBase: 10, dcScaling: 'half_hd', dcAbility: 'cha', dcBonus: 0, effectTags: ['aura', 'ex', 'fear', 'mind_affecting'], immunityCheckKeys: ['fear', 'mind_affecting'], immunityOnSaveHours: 24 }`, `persistence: { mode: 'detached_duration', durationDice: '4d6', isPermanent: false }`, `payload: { statusEffectId: 'shaken', conditionId: 'shaken', lowHdThreshold: 4, lowHdConditionId: 'panicked', modifiers: [], grantedTags: [], polarity: 'debuff', breakOnHitSource: false }`.
-   - Call inside `collectActorProximityAuras` via `resolveActiveProgressionTier(sourceDnd, raceDef, sysContent.classes)` when `activeTier?.frightfulPresence === true`.
-2. **`src/rulesets/dnd35e/combat/breath_weapon_resolver.ts`:**
-   - Merge `mode.effectTags` into `breathTags`.
-   - Evaluate `tDag = evaluateDnD35eEntityDAG(nextState, tid, { effectTags: breathTags, targetTags: actorSelfTags }) ?? evaluateDnD35eEntityDAG(nextState, tid)`.
-   - Before rolling/applying `effectKind === 'condition'` or `effectKind === 'ability_damage'`:
-     - Build immunity check keys from `[...(mode.effectTags ?? []), ...(mode.applyConditionId ? [mode.applyConditionId] : []), ...(mode.effectKind === 'ability_damage' ? ['ability_damage'] : [])]` (mapping `'asleep' -> 'sleep'`, `'paralyzed' -> 'paralysis'`).
-     - If any key matches `hasActorImmunity(targetTags, targetDnd.immunities, key)`, log immunity message and `continue`.
-   - When applying `mode.effectKind === 'condition'`:
-     - Only push `mode.applyConditionId` into `tDnd.conditions` when `sysContent.conditionEffects[mode.applyConditionId] !== undefined` (so Console-level flags like `'forced_flee'` apply cleanly via `applyStatusEffect` without polluting `DnD35ConditionId[]`).
-     - Forward `grantedTags: [...(condDef?.grantedTags ?? []), ...mode.effectTags.map((t) => \`effect:\${t}\`)]` into `applyStatusEffect` so suspension wards and Console `causesForcedFlee` see them immediately.
+### Step 6 — M242 Residual Fixes
+1. `applyAuraPayload`: merge `sysContent.conditionEffects[chosenCondition]?.grantedTags` into `grantedTags`.
+2. `computeMaxSlaCasterLevel`: delegate `tier_or_caster_level` to `resolveSlaCasterLevel`.
+3. `MovementSpeedFixedPrefix` plus `spider_climb.json` → `movement_speed_fixed:climb: 20`.
+4. `flee.behavior.ts`: `typeof params.threatEntityId === 'number'` narrowing.
+5. `rest_recovery.ts`: restore `Math.max(1, Math.floor(EIGHT_HOURS_IN_ROUNDS / FAST_REST_DIVISOR))`.
 
----
+### Step 7 — Data Migration & SRD Parity (two commits-worth of diffs, kept separate)
+- **7a. Lossless mechanical migration:** a scratch script (`<artifacts>/scratch/migrate_tiers_to_steps.ts`, not shipped) converts all 16 tiered races (12 dragons + 4 elementals) from cumulative to stepwise + carry-forward. **Gate:** `fold(new)[i]` must equal `old[i]` for every tier and every field before anything else is changed. That proves the migration itself changed no stats.
+- **7b. SRD corrections (after Step 0):** apply ledger values for the 10 SRD dragons (ability steps, CR, speeds/maneuverability, LA, `classSkills`, `automaticLanguages`, canonical `alignment`, `traitBundles`, SLAs, `stageTableId`, base `weaponBypassTags` without `magic`). Iron/Purple only get `stageTableId` and the migration. Wyvern gets `stageTableId: "wyvern"`.
 
-### Step 6 — Author 7 High-Impact Combat Dragon SLA Spells
-Author clean, fully wired JSON definitions in `public/data/rulesets/dnd35e/spells/` and register IDs in `system_content_spell_ids_{c_to_h,i_to_z}.ts`:
-1. `dominate_person.json` (Ench 5 [Compulsion, Mind-Affecting], Will negates, `dominated`, target `type:humanoid` — Green Ancient+)
-2. `sunburst.json` (Evoc 8 [Light], 80-ft burst, Ref partial: `6d6` untyped/radiant (`1d6/CL` max `25d6` vs undead/light-vulnerable) + permanent `blinded` — Gold Ancient+)
-3. `gust_of_wind.json` (Evoc 2 [Air], 60-ft line, Fort negates, `knocked_down` / `blown_away` — White Adult+)
-4. `reverse_gravity.json` (Trans 7, 10-ft/lvl cylinder, Ref negates/fall damage `4d6` + `prone` — Silver Great Wyrm)
-5. `spider_climb.json` (Trans 2, touch, grants climb speed 20 ft via `movement_speed:climb:20` / `trait:spider_climb` — Copper trait / general Sor/Wiz 2)
-6. `insect_plague.json` (Conj (Summoning) 5, AoE swarm `2d6` piercing + `nauseated` Fort negates — Black Ancient+)
-7. `wall_of_ice.json` (Evoc 4 [Cold], AoE/barrier cold `1d6/CL` (max `15d6`) or ice-hemisphere Ref negates — White Ancient+)
-
----
-
-### Step 7 — Full RAW SRD Data Parity Across All 13 Dragon Files (`public/data/rulesets/dnd35e/races/`)
-Using our verbatim parsed `srd.dndtools.org` tables (verified against every SRD row), update:
-- **All 10 SRD True Dragons (`dragon_{black,blue,green,red,white,brass,bronze,copper,gold,silver}.json`):**
-  - Set `sourceOrigin: "srd"`.
-  - **Evict** legacy singular `breathWeapon`; author canonical `breathWeapons[]` with exact RAW `rangeFtBySize` (Cone `15/20/30/40/50/60/70`, Line `30/40/60/80/100/120/140`), exact RAW dice (`White 1d6..12d6`, `Brass 1d6..12d6`, `Copper 2d4..24d4`, etc.), and all **5 Metallic secondary gas breaths** (`Brass` Sleep Gas `asleep` Will `['sleep','mind_affecting']`; `Bronze` Repulsion Gas `forced_flee` Will `['compulsion','mind_affecting']`; `Copper` Slow Gas `slowed` Fort `['slow']`; `Gold` Weakening Gas `1 STR/age` Fort `['ability_damage']`; `Silver` Paralyzing Gas `paralyzed` Fort `['paralysis']`).
-  - Fix **DR** on all 10 to RAW `5, 5, 10, 10, 15, 15, 20, 20/magic` (tiers 5–12).
-  - Fix **SR**, **CR**, **Ability Score Deltas**, **Natural Armor**, **Size**, **HD**, **Movement Speeds & Maneuverability**, and **LA** (Wyrmling–Juvenile where playable, `null` for `—`) across all 12 tiers from verbatim SRD tables.
-  - Fix **Silver Dragon** immunities to `["acid", "cold"]` + `vulnerabilities: ["fire"]` (RAW SRD!).
-  - Populate **exact RAW `innateCasterLevel` & `innateCastingClassId: "sorcerer"`** across all 10 SRD dragons (`White 1..13`, `Black 1..15`, `Blue/Green 1..17`, `Red/Brass/Bronze/Copper/Gold/Silver 1..19`).
-  - Populate thematic **`innateSpellLoadout`** (`guaranteedSpells` + `weightedPool`) using verified existing Sorcerer spells for each dragon variety (e.g., Red: `shield`, `mage_armor`, `fireball`, `haste`, `greater_invisibility`, `dispel_magic`, etc.).
-  - Populate **`slaUnlocksByTier`** (numeric tier keys `"1".."12"`, `casterLevelFormula: "tier_or_caster_level"`) with all 24 existing + 7 new combat dragon SLA spells.
-  - Populate **racial `classSkills`** and **special quality `traitBundles`** (Water Breathing → `trait:water_breathing`, Icewalking → `ignore_difficult_terrain:snow_ice` + climb speed, Spider Climb → climb speed, Cloudwalking → `trait:cloudwalking`, Alternate Form → `alter_self`/`polymorph` 3/day SLA on Gold/Silver Wyrmling & Bronze Young+).
-- **2 Non-SRD Playable True Dragons (`dragon_iron.json`, `dragon_purple.json`):**
-  - Preserve 100% of Myn benchmark stats/tiers/breath weapons; add thematic `innateSpellLoadout` so archetype-spawned Iron/Purple dragons also get Sorcerer spells cleanly.
-- **Wyvern (`wyvern.json`):**
-  - Add canonical `improved_grab` on-hit rider to `talon`.
-
----
-
-### Step 8 — `docs/MILESTONES.md`, Parity Baseline & SSOT Sync
-- Update `docs/MILESTONES.md`:
-  - Mark **M242** complete with concise summary.
-  - Update **M246**, **M247**, **M248**, **M249** handoff notes with exact spell-to-milestone ownership (adding the 13 deferred dragon utility SLAs to M246/M248/M249 and noting the 5 M236 spells already built in M241).
-- Re-run `bun scripts/audit-content-parity.ts`, `bun scripts/map-codebase.ts`, `bun scripts/merge-console-primitives.ts`, `bun scripts/recompute-primitive-fingerprints.ts`.
+### Step 8 — Tests, Docs & SSOT
+- Update `m242_true_dragon_races_parity.test.ts` (it asserts raw `tiers[5].abilityAdjustmentsDelta.str`, so switch it to folded/ledger expectations).
+- New `tests/dnd35e/m242b_reversible_age_progression.test.ts` (live pipeline, see §6).
+- `docs/MILESTONES.md` (M242 correction note + M242b), `docs/DECISIONS.md` (stepwise + carry-forward, D4/D5), `docs/ARCHITECTURE.md` (Horizon 3 age shift), `docs/ssot/ssot_dnd35e.json` + `ssot_console.json` (new file, evicted symbols), then `bun scripts/map-codebase.ts`, `bun scripts/audit-content-parity.ts`, and the primitive fingerprint scripts.
 
 ---
 
 ## 5. Cascading Effects & Dependency Check
 
-- **Downward dependency direction (`lint:arch`):**
-  - `src/systems/status/status_condition_semantics.ts` & `src/ai/flee.behavior.ts` remain 100% ruleset-agnostic (Tier 1).
-  - `src/rulesets/dnd35e/magic/spell_loadout_resolver.ts` imports only from `src/core/rng.ts`, `progression/ledger_features_spells.ts`, `builder/builder_spells.ts`, `progression.ts`, and `types/` — zero upward or cyclic imports.
-- **Save-schema stability:**
-  - `DnD35EntityData` already serializes `ageCategoryId`, `raceId`, `spellbooksByClass`, `knownSpells`, `spellLikeAbilities`, and `auraImmunityUntilTurnBySource` as plain JSON.
-  - Weighted NPC spell loadouts resolve once at hydration and store concrete `knownSpellIds: string[]`, so save/load round-trips are 100% stable and deterministic.
-- **Existing benchmark regression safety:**
-  - Verified `bestiary_races_templates.test.ts` (Red Wyrmling/Adult/GW, Gold Ancient) and `myn_dragon_benchmarks.test.tsx` (Gold/Iron/Purple Very Young) assertions all match verbatim SRD values.
-  - Check existing AI/fear tests after adding `"condition:forced_flee"` to `frightened.json`/`panicked.json`.
+| Change | Upstream | Downstream | Lateral |
+| --- | --- | --- | --- |
+| D3 field rename | 16 race JSONs; any campaign override (grep: **none** in `public/data/campaigns/`) | All fold consumers (§2) | `content_parity_baseline.json`, the editor form for races (derives from Zod, so it gets the new field names automatically) |
+| Tier stats leave `DnD35EntityData` | `archetype_resolver`, `races.ts`, ledger accumulator | DAG, footprint, combat, breath, auras, SLAs, quickcast UI, `DnD35eInspector.tsx`, `CharBuilderRaceAbilitiesStep.tsx` | Save files: old saves have tier-baked `base` scores (**P1**) |
+| Tier 1 age fields | Status applicators | `age_stage.system.ts`, Tier 2 projection, footprint sync | `save.ts` (plain optional numbers, no migration needed) |
+| `lint:arch` | `progression_tier_projection.ts` imports `systems/lifecycle` (rulesets → systems is the allowed downward direction, matching existing `dnd35e_dag_adapter.ts` imports) | — | — |
 
 ---
 
 ## 6. Authentic Live-Pipeline Test Strategy
 
-Create **`tests/dnd35e/m242_true_dragon_races_parity.test.ts`** exercising real entry points (`loadCampaignFromDisk`, `hydrateArchetypeData`, `synthesizeDragonFromRaceTier`, `applyCharacterCreationToPlayer`, `applyLevelUpToActor`, `executeBreathWeapon`, `evaluateProximityAuras`, `processAITurn`, `castDnD35eSpell`, `serializeState`/`deserializeState`):
-1. **RAW SRD 10-Dragon Table Verification:** Verify DR (`5,5,10,10,15,15,20,20/magic`), species-specific SR/CR/CL/breath dice, Silver dual `acid`+`cold` immunity, and zero legacy `breathWeapon` field across all 13 dragon files.
-2. **Unified Hydration & `resolveActiveProgressionTier` SPOC:** Hydrate `dragon_red_very_old` (and Wyrmling vs Adult Red) via `synthesizeDragonFromRaceTier` + `hydrateArchetypeData` — verify `raceId`, `ageCategoryId`, Wyrmling lacks magic DR bypass while Young Adult+ has `DR_BYPASS_KEY.Magic`, Bite/Claw dice scale properly, Colossal Red breathes 70 ft (not 30 ft), and SLAs unlock strictly by age tier with `'tier_or_caster_level'` CL.
-3. **Live Frightful Presence (Ex):** Adult Red Dragon triggers `evaluateProximityAuras` — verify `<=4 HD` foe becomes `panicked`, `>=5 HD` foe (< dragon HD) becomes `shaken`, `>= dragon HD` foe and other `type:dragon` actors are unaffected, successful save grants 24h immunity, and Antimagic Field does NOT suppress it (`category: 'ex'`).
-4. **Metallic Secondary Gas Breaths, Immunity Gate & Shared `forced_flee` Source Tracking:**
-   - Brass Sleep Gas (`asleep` on human, **immune** on Elf/Dragon/Undead).
-   - Silver Paralyzing Gas (`paralyzed` on human, **immune** on Dragon/Undead).
-   - Copper Slow Gas (`slowed`, Fort).
-   - Bronze Repulsion Gas (`forced_flee`, Will, **affects** Fear-immune Paladin, **immune** on Mind-Affecting-immune Construct/Undead, and AI `processAITurn` flees directly away from the Bronze Dragon via `forcedFleeSourceEntityId`!).
-   - Verify `frightened` and `panicked` also drive `causesForcedFlee` via the exact same Console pipeline.
-5. **Innate Sorcerer Casting & Deterministic Weighted Spell Loadout:**
-   - NPC Adult Red Dragon hydrates with Sorcerer CL 7, guaranteed spells present, weighted pool fills remaining `spellsKnown` slots deterministically for a given RNG seed without duplicates.
-   - PC Dragon taking Sorcerer class levels via `applyCharacterCreationToPlayer` + `applyLevelUpToActor` stacks innate Sorcerer CL + Sorcerer class levels without overwriting PC chosen spells!
-6. **Wyvern `improved_grab` + Purple Dragon `ignore_skill_size_penalty:hide` + 7 New Combat SLA Spells:**
-   - Verify Wyvern talon triggers `improved_grab`, Purple Dragon Hide check ignores size penalty via `DND35E_RULE_KEY.IgnoreSkillSizePenaltyHide`, and casting new combat SLAs (`dominate_person`, `sunburst`, `gust_of_wind`, `reverse_gravity`, `spider_climb`, `insect_plague`, `wall_of_ice`) resolves cleanly.
-7. **Save/Load Round-Trip:** Serialize & deserialize an Adult Metallic Dragon with active Frightful Presence cooldowns, innate Sorcerer spellbook, and weighted known spells; confirm identical state post-reload.
+All through real entry points (`applyCharacterCreationToPlayer`, `applyLevelUpToActor`, `onDnD35eEntitySpawned`, `applyStatusEffect`, `evaluateDnD35eEntityDAG`, `processAITurn`):
+1. **PC dragon parity:** create a PC Red Wyrmling via the builder and spawn an NPC `dragon_red_wyrmling`. Both must store identical Tier 0 `base` scores and evaluate to identical DAG scores.
+2. **Reversible shift round-trip:** take an Adult Red NPC, apply `ageStageOffset: -4` (→ Very Young). Assert size Large, footprint 2×2, SR none, DR none, no FP aura, breath dice 4, and unchanged HD/HP/BAB/feats. Expire the effect, then assert byte-identical `DnD35EntityData` and the original DAG values.
+3. **Forward shift + clamp:** Great Wyrm `+3` stays Great Wyrm; Wyrmling `-2` stays Wyrmling.
+4. **`ageYearsDelta` on a humanoid:** a human aged +40 years gets the Middle-Aged/Old modifiers while the status is active; they vanish when it ends.
+5. **Elemental:** a Small Fire Elemental gets the `ageless` table, and an `ageStageOffset: +2` effect gives Large stats (no LifeCycle dependency).
+6. **LifeCycle init:** spawned Adult dragon has `currentStageId === 'adult'`; a builder PC Wyrmling has `'wyrmling'`.
+7. **Frightful Presence flee:** a panicked low-HD target flees *away from the dragon* past a closer hostile decoy.
+8. **Save/load** mid-shift, then expire after load.
+9. **Migration gate** (7a) as a one-off script assertion, plus a permanent test that folding every tiered race produces a monotonic HD/size ladder.
 
 ---
 
 ## 7. Task-Specific Planning Considerations *(Self-Extending)*
 
-- [x] **1. `dragon_synthesizer.ts` vs. `races.ts` Base Natural-Weapon Dice Source:**
-  - *Trap:* If `dragon_red.json` defines Wyrmling `bite: 1d8` (Medium) and `dragon_white.json` defines Wyrmling `bite: 1d4` (Tiny), scaling from `dragonRace.size` to `tier.sizeCategory` in `resolveDragonTierSnapshot` yields exact SRD dice for EVERY size (`Tiny 1d4 -> Small 1d6 -> Medium 1d8 -> Large 2d6 -> Huge 2d8 -> Gargantuan 4d6 -> Colossal 4d8` for Bite; `Tiny 1d3 -> Small 1d4 -> Medium 1d6 -> Large 1d8 -> Huge 2d6 -> Gargantuan 2d8 -> Colossal 4d6` for Claw). We will verify base `bite`/`claw` dice on all 10 SRD dragons match their Wyrmling `race.size`!
-- [x] **2. PC Dragon vs. NPC Dragon Known-Spell Separation:**
-  - *Trap:* If `buildActorSpellbooksByClass` ran `resolveWeightedSpellLoadout` inside `level_ledger.ts`, a PC dragon leveling up would get random NPC spells injected!
-  - *Resolution:* `resolveWeightedSpellLoadout` ONLY runs during NPC `hydrateArchetypeData`. `level_ledger.ts` only stacks `innateCasterLevel` onto `spellsPerDay`/`effectiveCasterLevel` and reads PC spells strictly from `levelHistory` (while preserving pre-existing NPC `knownSpellIds` if an NPC's ledger is ever rebuilt).
-- [x] **3. `applyStatusEffect` / `status_tick.ts` Clearing Console-Only `'forced_flee'`:**
-  - *Trap:* In `breath_weapon_resolver.ts`, `applyConditionWithEscalation(tDnd.conditions, mode.applyConditionId as DnD35ConditionId)` blindly cast `applyConditionId` into `DnD35ConditionId`.
-  - *Resolution:* Check `const isRulesetCondition = sysContent.conditionEffects[mode.applyConditionId] !== undefined;` — only add to `tDnd.conditions` and set `linkedConditionId` when `isRulesetCondition` is true; otherwise `'forced_flee'` lives cleanly as a Console `ActiveStatusEffect` with `sourceEntityId: actorId` and auto-expires cleanly in `status_tick.ts`.
-- [x] **4. `dragon_gold` `wyrmling` vs `myn_dragon_benchmarks.test.tsx`:**
-  - *Trap:* `myn_dragon_benchmarks.test.tsx` tests Gold Very Young (`11 HD`, `large`, `LA 5`, `Fly 200`, `Swim 60`, `['cone_of_fire', 'cone_of_weakening_gas']`, `4d10 fire`, `2 STR dmg`).
-  - *Resolution:* Every single one of those values matches verbatim `srd.dndtools.org` Gold Dragon Very Young! We keep exact `modeId`s (`cone_of_fire`, `cone_of_weakening_gas`) intact so existing tests stay 100% green.
-- [x] **5. `frightened` / `panicked` `causesForcedFlee` Impact on Existing Tests:**
-  - *Trap:* Adding `"condition:forced_flee"` to `frightened.json` & `panicked.json` changes AI decisions for frightened/panicked NPCs from hunting/attacking to fleeing away from their source (which is RAW D&D 3.5e!).
-  - *Resolution:* Run full `bun test` immediately after implementation and verify zero existing tests depend on a frightened/panicked NPC illegally standing its ground to attack.
+- **P1 — Old saves with tier-baked `base` scores.** Loading a pre-M242b save would double-apply tier deltas. *Resolution:* save-schema migration in `save.ts`. For actors with a tiered `raceId` and `ageCategoryId`, subtract the **pre-migration cumulative** delta once, gated by the save version. Needs confirmation that save back-compat matters for this project; if saves are disposable, skip it and document that.
+- **P2 — Two sources of `sizeCategory`.** Templates and *Enlarge* also modify size. *Resolution:* the effective tier sets the **base** size fed to the DAG. Size-step modifiers keep stacking on top as today (`size_step` bonus type), so ordering is tier → template → spells.
+- **P3 — Footprint sync trigger.** The hook location still needs to be confirmed in Step 2. If size buffs currently only sync on turn start, the age shift inherits that timing (acceptable, documented).
+- **P4 — Breath-weapon pool on a shift.** The cooldown pool is keyed by mode. A shift that removes a mode (`minTierIndex`) must hide it without deleting pool state, so it comes back intact when the shift ends.
+- **P5 — Memoization correctness.** The fold cache is keyed by the frozen `raceDef` object identity. The campaign editor creates new objects on edit, so the cache invalidates naturally.
+
+---
+
+### Phase 2 Planning Checklist
+- [x] Re-Evaluate Generalizations Against Concrete Design (§1)
+- [x] SPOC & Reuse Table with Step 1 SPOC first + Old-Brain Eviction (§2)
+- [x] Declarative Purity & Canonical Schema Audit (§3)
+- [x] Cascading Effects & Dependency Check (§5)
+- [x] Authentic Live-Pipeline Test Strategy (§6)
+- [x] Task-Specific Planning Considerations P1–P5 (§7)
+- [ ] **Open Decisions D1–D6 answered** → then a detail pass adding exact diffs for Steps 4–5

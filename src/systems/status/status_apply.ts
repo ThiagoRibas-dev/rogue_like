@@ -189,7 +189,9 @@ export function applyStatusEffect(
       ? { saveReplacementEffectTagsAny: metadata.saveReplacementEffectTagsAny }
       : {}),
     ...(metadata?.auraAnchor !== undefined ? { auraAnchor: metadata.auraAnchor } : {}),
-    ...(metadata?.grantedModifiers !== undefined ? { grantedModifiers: metadata.grantedModifiers } : {})
+    ...(metadata?.grantedModifiers !== undefined ? { grantedModifiers: metadata.grantedModifiers } : {}),
+    ...(metadata?.ageYearsDelta !== undefined ? { ageYearsDelta: metadata.ageYearsDelta } : {}),
+    ...(metadata?.ageStageOffset !== undefined ? { ageStageOffset: metadata.ageStageOffset } : {})
   };
 
   let nextState = state;

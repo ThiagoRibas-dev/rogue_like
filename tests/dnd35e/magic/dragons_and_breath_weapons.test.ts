@@ -156,7 +156,7 @@ describe('Phase E.6 — Playable Dragons, Wyrm of War, OA Monk, Natural/Unarmed 
     const afterHd10 = getDnD35EntityData(state, dragonId);
     expect(afterHd10.ageCategoryId).toBe('very_young');
     expect(afterHd10.sizeCategory).toBe('large');
-    expect(afterHd10.levelAdjustment).toBe(7); // Purple Very Young (+3) + Phrenic (+2) + Sanctified (+2) = 7
+    expect(afterHd10.levelAdjustment).toBe(9); // Purple Very Young (+5) + Phrenic (+2) + Sanctified (+2) = 9
     const biteLimb = afterHd10.naturalWeapons.find((n) => n.id === 'bite')!;
     const clawLimb = afterHd10.naturalWeapons.find((n) => n.id === 'claws')!;
     expect(biteLimb.reachFt).toBe(10);

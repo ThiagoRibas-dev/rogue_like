@@ -710,8 +710,9 @@
   },
   "dragon_external": {
     "id": "dragon_external",
-    "label": "True Dragon (External RHD Age Tiers)",
-    "provenance": "simulation_assumption",
+    "label": "True Dragon (SRD 12 Age Categories)",
+    "provenance": "canonical",
+    "sourceReference": "D&D 3.5e SRD Dragon, True",
     "progressionMode": "rhd_tier_external",
     "mortalityEnabled": false,
     "defaultBirthMode": "egg",
@@ -720,8 +721,35 @@
     "defaultEggItemId": "dragon_egg",
     "stages": [
       { "stageId": "wyrmling", "label": "Wyrmling", "minAgeYears": 0, "isJuvenile": true, "canReproduce": false, "modifiers": [], "grantedTags": [] },
+      { "stageId": "very_young", "label": "Very Young", "minAgeYears": 6, "isJuvenile": true, "canReproduce": false, "modifiers": [], "grantedTags": [] },
+      { "stageId": "young", "label": "Young", "minAgeYears": 16, "isJuvenile": true, "canReproduce": false, "modifiers": [], "grantedTags": [] },
+      { "stageId": "juvenile", "label": "Juvenile", "minAgeYears": 26, "isJuvenile": true, "canReproduce": false, "modifiers": [], "grantedTags": [] },
       { "stageId": "young_adult", "label": "Young Adult", "minAgeYears": 51, "isJuvenile": false, "canReproduce": true, "modifiers": [], "grantedTags": [] },
-      { "stageId": "adult", "label": "Adult", "minAgeYears": 101, "isJuvenile": false, "canReproduce": true, "modifiers": [], "grantedTags": [] }
+      { "stageId": "adult", "label": "Adult", "minAgeYears": 101, "isJuvenile": false, "canReproduce": true, "modifiers": [], "grantedTags": [] },
+      { "stageId": "mature_adult", "label": "Mature Adult", "minAgeYears": 201, "isJuvenile": false, "canReproduce": true, "modifiers": [], "grantedTags": [] },
+      { "stageId": "old", "label": "Old", "minAgeYears": 401, "isJuvenile": false, "canReproduce": true, "modifiers": [], "grantedTags": [] },
+      { "stageId": "very_old", "label": "Very Old", "minAgeYears": 601, "isJuvenile": false, "canReproduce": true, "modifiers": [], "grantedTags": [] },
+      { "stageId": "ancient", "label": "Ancient", "minAgeYears": 801, "isJuvenile": false, "canReproduce": true, "modifiers": [], "grantedTags": [] },
+      { "stageId": "wyrm", "label": "Wyrm", "minAgeYears": 1001, "isJuvenile": false, "canReproduce": true, "modifiers": [], "grantedTags": [] },
+      { "stageId": "great_wyrm", "label": "Great Wyrm", "minAgeYears": 1201, "isJuvenile": false, "canReproduce": true, "modifiers": [], "grantedTags": [] }
+    ]
+  },
+  "wyvern": {
+    "id": "wyvern",
+    "label": "Wyvern (Lesser Dragon)",
+    "provenance": "simulation_assumption",
+    "progressionMode": "standard",
+    "mortalityEnabled": true,
+    "maxAgeBaseYears": 120,
+    "maxAgeDice": "2d20",
+    "defaultBirthMode": "egg",
+    "defaultGestationDays": 2,
+    "defaultIncubationDays": 30,
+    "defaultEggItemId": "dragon_egg",
+    "stages": [
+      { "stageId": "hatchling", "label": "Hatchling", "minAgeYears": 0, "isJuvenile": true, "canReproduce": false, "modifiers": [], "grantedTags": [] },
+      { "stageId": "adult", "label": "Adult", "minAgeYears": 5, "isJuvenile": false, "canReproduce": true, "modifiers": [], "grantedTags": [] },
+      { "stageId": "elder", "label": "Elder", "minAgeYears": 80, "isJuvenile": false, "canReproduce": false, "modifiers": [], "grantedTags": [] }
     ]
   },
   "ageless": {

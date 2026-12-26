@@ -32,7 +32,7 @@ import {
 import { collectActorEffectBundles } from '../effect_bundle.ts';
 import { isEntityInAntimagicZone } from '../magic/antimagic_zone.ts';
 import { evaluateDiceExpression } from '../math/dice.ts';
-import { resolveActiveProgressionTier } from '../families/progression_tier_lookup.ts';
+import { resolveEffectiveProgressionTier } from '../families/progression_tier_projection.ts';
 import { aggregateProgressionChassis } from '../progression.ts';
 import { hasActorImmunity, projectDnD35ActorSemanticTags } from '../semantic_tags.ts';
 import { measureFootprintToFootprintDistanceFt } from '../spatial/footprint_resolver.ts';
@@ -273,9 +273,9 @@ export function collectActorProximityAuras(
   }
   if (sourceDnd.raceId) {
     const raceDef = sysContent.races[sourceDnd.raceId];
-    const activeTier = resolveActiveProgressionTier(sourceDnd, raceDef, sysContent.classes);
-    if (raceDef && activeTier?.frightfulPresence === true) {
-      const fp = buildDragonFrightfulPresenceAura(raceDef, activeTier);
+    const effTier = resolveEffectiveProgressionTier(state, sourceId, sourceDnd, raceDef, sysContent.classes);
+    if (raceDef && effTier?.effective.frightfulPresence === true) {
+      const fp = buildDragonFrightfulPresenceAura(raceDef, effTier.effective.tier);
       pushAura(fp.descriptor, fp.sourcePath, `frightful_presence:${raceDef.id}`);
     }
   }
@@ -411,7 +411,9 @@ function applyAuraPayload(
 
   const effectId = payload.statusEffectId ?? chosenCondition ?? aura.auraId;
   const grantedModifiers = convertAuraModifiers(aura, sourcePath);
-  const hasCondDef = chosenCondition !== undefined && sysContent.conditionEffects[chosenCondition] !== undefined;
+  const condDef = chosenCondition !== undefined ? sysContent.conditionEffects[chosenCondition] : undefined;
+  const hasCondDef = condDef !== undefined;
+  const mergedGrantedTags = Array.from(new Set([...(condDef?.grantedTags ?? []), ...payload.grantedTags]));
 
   if (hasCondDef && chosenCondition) {
     const refreshedTgt = getDnD35EntityData(nextState, targetId);
@@ -439,7 +441,7 @@ function applyAuraPayload(
       replaceExisting: true,
       auraAnchor,
       ...(grantedModifiers.length > 0 ? { grantedModifiers } : {}),
-      ...(payload.grantedTags.length > 0 ? { grantedTags: payload.grantedTags } : {}),
+      ...(mergedGrantedTags.length > 0 ? { grantedTags: mergedGrantedTags } : {}),
       ...(chosenCondition !== undefined ? { linkedConditionId: chosenCondition } : {}),
       ...(payload.breakOnHitSource ? { breakOnHitSourceEntityId: sourceId } : {})
     });
@@ -452,7 +454,7 @@ function applyAuraPayload(
       ...(isPermanent ? { isPermanent: true } : {}),
       replaceExisting: true,
       ...(grantedModifiers.length > 0 ? { grantedModifiers } : {}),
-      ...(payload.grantedTags.length > 0 ? { grantedTags: payload.grantedTags } : {}),
+      ...(mergedGrantedTags.length > 0 ? { grantedTags: mergedGrantedTags } : {}),
       ...(chosenCondition !== undefined ? { linkedConditionId: chosenCondition } : {}),
       ...(payload.breakOnHitSource ? { breakOnHitSourceEntityId: sourceId } : {})
     });

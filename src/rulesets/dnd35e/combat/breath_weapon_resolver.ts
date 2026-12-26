@@ -34,9 +34,9 @@ import { resolveEffectiveItemDefinition } from '../equipment/item_inheritance.ts
 import {
   BREATH_WEAPON_POOL_PREFIX,
   findActorBreathWeaponPoolDescriptor,
-  resolveActorBreathWeaponModes,
-  resolveDragonTierSnapshot
+  resolveActorBreathWeaponModes
 } from '../families/dragon_tier_effects.ts';
+import { resolveEffectiveProgressionTier } from '../families/progression_tier_projection.ts';
 import { isEntityInAntimagicZone, isTargetInsideEmitterAntimagicCone } from '../magic/antimagic_zone.ts';
 import { computeAoEAffectedSquares } from '../magic/aoe_rest.ts';
 import { evaluateDiceExpression, rollD20 } from '../math/dice.ts';
@@ -335,9 +335,16 @@ export function executeDragonBreathWeaponMode(
   const totalCooldown = usesRechargeClock ? Math.max(1, rechargeRoll + metaExtraCooldown) : 0;
 
   const raceDef = dndData.raceId ? sysContent.races[dndData.raceId] : undefined;
-  const tierSnap =
-    dndData.ageCategoryId && raceDef ? resolveDragonTierSnapshot(raceDef, dndData.ageCategoryId) : undefined;
-  const baseDiceCount = mode.diceCountOverride ?? tierBreathDiceCount ?? tierSnap?.tier.breathDiceCount ?? 2;
+  const effectiveTierRes = resolveEffectiveProgressionTier(
+    preSpentState,
+    actorId,
+    dndData,
+    raceDef,
+    sysContent.classes
+  );
+  const effectiveTierIndex = effectiveTierRes?.effective.tier.tierIndex ?? currentTierIndex;
+  const baseDiceCount =
+    mode.diceCountOverride ?? effectiveTierRes?.effective.breathDiceCount ?? tierBreathDiceCount ?? 2;
 
   // Handle Ephemeral Weapon mode (e.g. Purple Dragon Energy Blade)
   if (mode.effectKind === 'ephemeral_weapon') {
@@ -648,7 +655,7 @@ export function executeDragonBreathWeaponMode(
     }
 
     if (mode.effectKind === 'ability_damage' && mode.abilityDamageStat) {
-      const dmgCount = computeBreathAbilityDamageCount(mode, currentTierIndex);
+      const dmgCount = computeBreathAbilityDamageCount(mode, effectiveTierIndex);
       const lossRes = applyDnD35eAbilityLossToActor(
         nextState,
         tid,
@@ -671,7 +678,7 @@ export function executeDragonBreathWeaponMode(
       const baseDur = mode.conditionDurationDice
         ? Math.max(1, evaluateDiceExpression(mode.conditionDurationDice).total)
         : 1;
-      const totalDur = baseDur + (mode.durationAddTierIndex ? currentTierIndex : 0);
+      const totalDur = baseDur + (mode.durationAddTierIndex ? effectiveTierIndex : 0);
       const condDef = sysContent.conditionEffects[mode.applyConditionId];
       if (condDef !== undefined) {
         const tDnd = getDnD35EntityData(nextState, tid);
@@ -690,12 +697,15 @@ export function executeDragonBreathWeaponMode(
         displayName: mode.name,
         ...(condDef !== undefined ? { linkedConditionId: mode.applyConditionId } : {}),
         ...(condEffectTags.length > 0 ? { grantedTags: condEffectTags } : {}),
+        ...(mode.conditionPermanent ? { isPermanent: true } : {}),
         replaceExisting: true,
         polarity: 'debuff'
       });
       nextState = addMessage(
         nextState,
-        `${tName} is afflicted with ${mode.applyConditionId} for ${totalDur} round(s) by ${mode.name}!`,
+        mode.conditionPermanent
+          ? `${tName} is permanently afflicted with ${mode.applyConditionId} by ${mode.name}!`
+          : `${tName} is afflicted with ${mode.applyConditionId} for ${totalDur} round(s) by ${mode.name}!`,
         MessageLogCategory.CombatHit
       );
     }

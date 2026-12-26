@@ -76,7 +76,8 @@ const REST_CURED_STATUS_IDS: ReadonlySet<string> = new Set(['limping', 'caltrop_
 
 const STANDARD_REST_HOURS = 8;
 const FAST_REST_HOURS = 2;
-const TWO_HOURS_IN_ROUNDS = 1200;
+const FAST_REST_DIVISOR = 4;
+const TWO_HOURS_IN_ROUNDS = Math.max(1, Math.floor(EIGHT_HOURS_IN_ROUNDS / FAST_REST_DIVISOR));
 const FAST_REST_TAG = DND35E_TRAIT_TAG.Sleep2hFullRest;
 const NO_ARMOR_SLEEP_FATIGUE_TAG = DND35E_TRAIT_TAG.SleepWithoutArmorFatigue;
 const NO_MEDIUM_ARMOR_SLEEP_FATIGUE_TAG = DND35E_TRAIT_TAG.SleepInMediumArmorNoFatigue;

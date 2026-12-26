@@ -85,6 +85,7 @@ export const SPELL_IDS_I_TO_Z = [
   'protective_interposition',
   'psychic_poison',
   'purify_food_and_drink',
+  'pyrotechnics',
   'raise_dead',
   'ray_of_enfeeblement',
   'ray_of_frost',
@@ -165,6 +166,7 @@ export const SPELL_IDS_I_TO_Z = [
   'vampiric_touch',
   'virtue',
   'visions_of_the_future',
+  'wall_of_force',
   'wall_of_ice',
   'web',
   'wish'

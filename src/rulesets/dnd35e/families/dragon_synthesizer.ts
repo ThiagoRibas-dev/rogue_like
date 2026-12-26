@@ -1,7 +1,7 @@
 import { SIZE_METRICS } from '../spatial/grid_geometry.ts';
 import type { CreatureSizeCategory } from '../types/dnd35e.types.ts';
 import type { DnD35Archetype, DnD35RaceDefinition } from '../types/dnd35e_system.types.ts';
-import { resolveDragonTierSnapshot } from './dragon_tier_effects.ts';
+import { foldProgressionTierSnapshot } from './progression_tier_projection.ts';
 
 /** Fallback feats granted when a dragon race omits explicit racial feats. */
 const DEFAULT_DRAGON_FEATS: ReadonlyArray<string> = ['hover', 'flyby_attack', 'power_attack', 'cleave'];
@@ -16,15 +16,15 @@ const DEFAULT_DRAGON_FEATS: ReadonlyArray<string> = ['hover', 'flyby_attack', 'p
  * @returns Synthesized `DnD35Archetype`.
  */
 export function synthesizeDragonFromRaceTier(dragonRace: DnD35RaceDefinition, ageCategoryId: string): DnD35Archetype {
-  const snap = resolveDragonTierSnapshot(dragonRace, ageCategoryId);
+  const snap = foldProgressionTierSnapshot(dragonRace, ageCategoryId);
   if (!snap) {
     throw new Error(`Unknown dragon age category "${ageCategoryId}" on race "${dragonRace.id}".`);
   }
 
   const { tier } = snap;
-  const targetSize: CreatureSizeCategory = tier.sizeCategory;
+  const targetSize: CreatureSizeCategory = snap.sizeCategory;
   const sizeRank = SIZE_METRICS[targetSize].rankIndex;
-  const totalHd = tier.hitDice;
+  const totalHd = snap.hitDice;
 
   const baseScores = dragonRace.defaultAbilityScores ?? {
     str: 10 + (dragonRace.abilityAdjustments.str ?? 0),
@@ -36,12 +36,12 @@ export function synthesizeDragonFromRaceTier(dragonRace: DnD35RaceDefinition, ag
   };
 
   const abilityScores = {
-    str: (baseScores.str ?? 10) + tier.abilityAdjustmentsDelta.str,
-    dex: Math.max(1, (baseScores.dex ?? 10) + tier.abilityAdjustmentsDelta.dex),
-    con: (baseScores.con ?? 10) + tier.abilityAdjustmentsDelta.con,
-    int: (baseScores.int ?? 10) + tier.abilityAdjustmentsDelta.int,
-    wis: (baseScores.wis ?? 10) + tier.abilityAdjustmentsDelta.wis,
-    cha: (baseScores.cha ?? 10) + tier.abilityAdjustmentsDelta.cha
+    str: (baseScores.str ?? 10) + snap.abilityDeltaFromBase.str,
+    dex: Math.max(1, (baseScores.dex ?? 10) + snap.abilityDeltaFromBase.dex),
+    con: (baseScores.con ?? 10) + snap.abilityDeltaFromBase.con,
+    int: (baseScores.int ?? 10) + snap.abilityDeltaFromBase.int,
+    wis: (baseScores.wis ?? 10) + snap.abilityDeltaFromBase.wis,
+    cha: (baseScores.cha ?? 10) + snap.abilityDeltaFromBase.cha
   };
 
   const primaryBite = snap.naturalWeapons.find((w) => w.naturalType === 'bite') ?? snap.naturalWeapons[0];
@@ -76,16 +76,16 @@ export function synthesizeDragonFromRaceTier(dragonRace: DnD35RaceDefinition, ag
     armorBonus: 0,
     shieldBonus: 0,
     naturalArmorBonus: snap.naturalArmorBonus,
-    damageReduction: tier.damageReduction,
+    ...(snap.damageReduction !== undefined ? { damageReduction: snap.damageReduction } : {}),
     energyResistance: dragonRace.energyResistances ?? {},
     immunities: dragonRace.immunities,
     vulnerabilities: dragonRace.vulnerabilities,
-    spellResistance: tier.spellResistance,
+    ...(snap.spellResistance !== undefined ? { spellResistance: snap.spellResistance } : {}),
     feats: Array.from(new Set([...baseFeats, ...snap.unlockedFeats])),
     skillRanks: { search: totalHd, spot: totalHd, listen: totalHd },
     creatureType: 'dragon',
     subtypes: Array.from(new Set([...dragonRace.subtypes, ...snap.unlockedTags])),
-    levelAdjustment: snap.levelAdjustment,
+    levelAdjustment: snap.levelAdjustment ?? dragonRace.levelAdjustment ?? 0,
     senses: dragonRace.senses ?? {
       lowLightVision: true,
       darkvisionRangeFt: 120,

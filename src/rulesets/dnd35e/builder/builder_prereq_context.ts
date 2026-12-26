@@ -19,8 +19,7 @@ import {
   countActorNaturalAttacks,
   countFeatsByCategoryAndTag,
   countMetamagicAndItemCreationFeats,
-  DEFAULT_HAND_COUNT,
-  MARILITH_HAND_COUNT
+  resolveAnatomyHandCount
 } from './builder_prereq_helpers.ts';
 import { collectActorProficiencies } from './builder_prereq_proficiencies.ts';
 
@@ -113,7 +112,7 @@ export function buildPrerequisiteContextForActor(
     sysContent
   );
 
-  const handCount = dndData.anatomyBodyPlan === 'marilith_6arm' ? MARILITH_HAND_COUNT : DEFAULT_HAND_COUNT;
+  const handCount = resolveAnatomyHandCount(dndData.anatomyBodyPlan);
   const ageProj = resolveActorAgeCategoryProjection(dndData, classRegistry);
 
   return {

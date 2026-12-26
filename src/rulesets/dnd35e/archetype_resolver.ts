@@ -16,7 +16,8 @@ import {
   collectActiveClassFeaturesAndPools,
   collectFeatExpandedClassSpells
 } from './progression/ledger_features_spells.ts';
-import { resolveActiveProgressionTier, resolveDragonTierSnapshot } from './families/dragon_tier_effects.ts';
+import { resolveActiveProgressionTier } from './families/dragon_tier_effects.ts';
+import { foldProgressionTierSnapshot } from './families/progression_tier_projection.ts';
 import {
   collectRaceIncomingDamageMultipliers,
   collectRaceSlaUnlocks,
@@ -191,8 +192,25 @@ export function hydrateArchetypeData(
     raceDef,
     classesDict
   );
-  const tierSnap = activeTier && raceDef ? resolveDragonTierSnapshot(raceDef, activeTier.tierId) : undefined;
+  const tierSnap = activeTier && raceDef ? foldProgressionTierSnapshot(raceDef, activeTier.tierId) : undefined;
   const effectiveSubtypes = Array.from(new Set([...subtypes, ...(tierSnap?.unlockedTags ?? [])]));
+  const isSynthesizedTierArchetype = archetype.ageCategoryId !== undefined && tierSnap !== undefined;
+  const subTier = (val: number | null, delta: number): number | null =>
+    val === null ? null : Math.max(1, val - delta);
+  const baseAbilityScoresInput = isSynthesizedTierArchetype
+    ? {
+        str: subTier(archetype.abilityScores.str, tierSnap.abilityDeltaFromBase.str),
+        dex: subTier(archetype.abilityScores.dex, tierSnap.abilityDeltaFromBase.dex),
+        con: subTier(archetype.abilityScores.con, tierSnap.abilityDeltaFromBase.con),
+        int: subTier(archetype.abilityScores.int, tierSnap.abilityDeltaFromBase.int),
+        wis: subTier(archetype.abilityScores.wis, tierSnap.abilityDeltaFromBase.wis),
+        cha: subTier(archetype.abilityScores.cha, tierSnap.abilityDeltaFromBase.cha)
+      }
+    : archetype.abilityScores;
+  const storedAbilityScores = buildAbilityScoresRecord(baseAbilityScoresInput);
+  const storedNaturalArmorBonus = isSynthesizedTierArchetype
+    ? Math.max(0, archetype.naturalArmorBonus - tierSnap.naturalArmorDeltaFromBase)
+    : archetype.naturalArmorBonus;
 
   const creatureTypeDef = archetype.creatureType
     ? (systemContent?.['creatureTypes'] as Record<string, DnD35CreatureTypeEngine> | undefined)?.[
@@ -270,8 +288,8 @@ export function hydrateArchetypeData(
   const resolvedAgeCategoryId = activeTier?.tierId ?? archetype.ageCategoryId;
 
   const spellsDict = systemContent?.['spells'] as Record<string, DnD35SpellDefinition> | undefined;
-  const innateClassId = activeTier?.innateCastingClassId ?? 'sorcerer';
-  const innateCasterLevel = activeTier?.innateCasterLevel ?? 0;
+  const innateClassId = tierSnap?.innateCastingClassId ?? 'sorcerer';
+  const innateCasterLevel = tierSnap?.innateCasterLevel ?? 0;
   const hasCastingTrack = Boolean(
     classesDict &&
     tracks.some((t) => {
@@ -337,7 +355,7 @@ export function hydrateArchetypeData(
     ...(raceDef !== undefined ? { raceId: raceDef.id } : {}),
     ...(resolvedAgeCategoryId !== undefined ? { ageCategoryId: resolvedAgeCategoryId } : {}),
     sizeCategory: archetype.sizeCategory,
-    abilityScores,
+    abilityScores: storedAbilityScores,
     tracks,
     weaponDice: archetype.weaponDice,
     weaponDamageType: archetype.weaponDamageType,
@@ -346,7 +364,7 @@ export function hydrateArchetypeData(
     weaponBypassTags: archetype.weaponBypassTags,
     armorBonus: archetype.armorBonus,
     shieldBonus: archetype.shieldBonus,
-    naturalArmorBonus: archetype.naturalArmorBonus,
+    naturalArmorBonus: storedNaturalArmorBonus,
     ...(normalizedDr !== undefined ? { damageReduction: normalizedDr } : {}),
     energyResistance: mergedEnergyResistance,
     immunities: mergedImmunities,

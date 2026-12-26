@@ -6,21 +6,22 @@
     "subtypes": [
       "water"
     ],
-    "alignment": "chaotic_evil",
+    "alignment": "CE",
     "size": "tiny",
-    "baseLandSpeedFt": 40,
+    "baseLandSpeedFt": 60,
     "movementModes": {
-      "land": 40,
+      "land": 60,
       "fly": 100,
-      "maneuverability": "poor"
+      "maneuverability": "average",
+      "swim": 60
     },
     "unencumberedSpeedInHeavyArmor": false,
     "abilityAdjustments": {
-      "str": 0,
+      "str": 1,
       "dex": 0,
-      "con": 2,
+      "con": 3,
       "int": -2,
-      "wis": 0,
+      "wis": 1,
       "cha": -2
     },
     "defaultAbilityScores": {
@@ -50,7 +51,11 @@
           "tierIndex": 1,
           "hitDice": 4,
           "sizeCategory": "tiny",
-          "abilityAdjustmentsDelta": {
+          "breathDiceCount": 2,
+          "frightfulPresence": false,
+          "unlockedNaturalWeapons": [],
+          "cr": 3,
+          "abilityAdjustmentsStep": {
             "str": 0,
             "dex": 0,
             "con": 0,
@@ -58,11 +63,8 @@
             "wis": 0,
             "cha": 0
           },
-          "naturalArmorBonusDelta": 0,
-          "breathDiceCount": 2,
-          "frightfulPresence": false,
-          "unlockedNaturalWeapons": [],
-          "cr": 3
+          "naturalArmorBonusStep": 0,
+          "levelAdjustment": 3
         },
         {
           "tierId": "very_young",
@@ -70,19 +72,18 @@
           "tierIndex": 2,
           "hitDice": 7,
           "sizeCategory": "small",
-          "abilityAdjustmentsDelta": {
+          "breathDiceCount": 4,
+          "unlockedNaturalWeapons": [],
+          "cr": 4,
+          "abilityAdjustmentsStep": {
             "str": 2,
             "dex": 0,
-            "con": 2,
-            "int": 2,
-            "wis": 2,
-            "cha": 2
+            "con": 0,
+            "int": 0,
+            "wis": 0,
+            "cha": 0
           },
-          "naturalArmorBonusDelta": 3,
-          "breathDiceCount": 4,
-          "frightfulPresence": false,
-          "unlockedNaturalWeapons": [],
-          "cr": 4
+          "naturalArmorBonusStep": 3
         },
         {
           "tierId": "young",
@@ -90,17 +91,7 @@
           "tierIndex": 3,
           "hitDice": 10,
           "sizeCategory": "medium",
-          "abilityAdjustmentsDelta": {
-            "str": 4,
-            "dex": 0,
-            "con": 2,
-            "int": 2,
-            "wis": 2,
-            "cha": 2
-          },
-          "naturalArmorBonusDelta": 6,
           "breathDiceCount": 6,
-          "frightfulPresence": false,
           "unlockedNaturalWeapons": [
             {
               "id": "wings",
@@ -114,7 +105,22 @@
               "critMultiplier": 2
             }
           ],
-          "cr": 6
+          "cr": 5,
+          "abilityAdjustmentsStep": {
+            "str": 2,
+            "dex": 0,
+            "con": 2,
+            "int": 2,
+            "wis": 0,
+            "cha": 2
+          },
+          "naturalArmorBonusStep": 3,
+          "movementModes": {
+            "land": 60,
+            "fly": 150,
+            "maneuverability": "poor",
+            "swim": 60
+          }
         },
         {
           "tierId": "juvenile",
@@ -122,17 +128,7 @@
           "tierIndex": 4,
           "hitDice": 13,
           "sizeCategory": "medium",
-          "abilityAdjustmentsDelta": {
-            "str": 8,
-            "dex": 0,
-            "con": 4,
-            "int": 4,
-            "wis": 4,
-            "cha": 4
-          },
-          "naturalArmorBonusDelta": 9,
           "breathDiceCount": 8,
-          "frightfulPresence": false,
           "unlockedNaturalWeapons": [
             {
               "id": "wings",
@@ -146,7 +142,17 @@
               "critMultiplier": 2
             }
           ],
-          "cr": 8
+          "cr": 7,
+          "abilityAdjustmentsStep": {
+            "str": 2,
+            "dex": 0,
+            "con": 0,
+            "int": 0,
+            "wis": 0,
+            "cha": 0
+          },
+          "naturalArmorBonusStep": 3,
+          "levelAdjustment": 4
         },
         {
           "tierId": "young_adult",
@@ -154,15 +160,6 @@
           "tierIndex": 5,
           "hitDice": 16,
           "sizeCategory": "large",
-          "abilityAdjustmentsDelta": {
-            "str": 10,
-            "dex": 0,
-            "con": 4,
-            "int": 4,
-            "wis": 4,
-            "cha": 4
-          },
-          "naturalArmorBonusDelta": 12,
           "breathDiceCount": 10,
           "frightfulPresence": true,
           "spellResistance": 17,
@@ -196,9 +193,19 @@
               "critMultiplier": 2
             }
           ],
-          "cr": 11,
+          "cr": 9,
           "innateCasterLevel": 1,
-          "innateCastingClassId": "sorcerer"
+          "innateCastingClassId": "sorcerer",
+          "abilityAdjustmentsStep": {
+            "str": 2,
+            "dex": 0,
+            "con": 2,
+            "int": 2,
+            "wis": 2,
+            "cha": 2
+          },
+          "naturalArmorBonusStep": 3,
+          "levelAdjustment": null
         },
         {
           "tierId": "adult",
@@ -206,17 +213,7 @@
           "tierIndex": 6,
           "hitDice": 19,
           "sizeCategory": "large",
-          "abilityAdjustmentsDelta": {
-            "str": 14,
-            "dex": 0,
-            "con": 6,
-            "int": 6,
-            "wis": 6,
-            "cha": 6
-          },
-          "naturalArmorBonusDelta": 15,
           "breathDiceCount": 12,
-          "frightfulPresence": true,
           "spellResistance": 18,
           "damageReduction": {
             "amount": 5,
@@ -248,9 +245,18 @@
               "critMultiplier": 2
             }
           ],
-          "cr": 14,
+          "cr": 11,
           "innateCasterLevel": 3,
-          "innateCastingClassId": "sorcerer"
+          "innateCastingClassId": "sorcerer",
+          "abilityAdjustmentsStep": {
+            "str": 4,
+            "dex": 0,
+            "con": 2,
+            "int": 0,
+            "wis": 0,
+            "cha": 0
+          },
+          "naturalArmorBonusStep": 3
         },
         {
           "tierId": "mature_adult",
@@ -258,17 +264,7 @@
           "tierIndex": 7,
           "hitDice": 22,
           "sizeCategory": "huge",
-          "abilityAdjustmentsDelta": {
-            "str": 16,
-            "dex": 0,
-            "con": 6,
-            "int": 6,
-            "wis": 6,
-            "cha": 6
-          },
-          "naturalArmorBonusDelta": 18,
           "breathDiceCount": 14,
-          "frightfulPresence": true,
           "spellResistance": 21,
           "damageReduction": {
             "amount": 10,
@@ -311,9 +307,18 @@
               "critMultiplier": 2
             }
           ],
-          "cr": 16,
+          "cr": 14,
           "innateCasterLevel": 5,
-          "innateCastingClassId": "sorcerer"
+          "innateCastingClassId": "sorcerer",
+          "abilityAdjustmentsStep": {
+            "str": 4,
+            "dex": 0,
+            "con": 2,
+            "int": 2,
+            "wis": 2,
+            "cha": 2
+          },
+          "naturalArmorBonusStep": 3
         },
         {
           "tierId": "old",
@@ -321,17 +326,7 @@
           "tierIndex": 8,
           "hitDice": 25,
           "sizeCategory": "huge",
-          "abilityAdjustmentsDelta": {
-            "str": 18,
-            "dex": 0,
-            "con": 8,
-            "int": 8,
-            "wis": 8,
-            "cha": 8
-          },
-          "naturalArmorBonusDelta": 21,
           "breathDiceCount": 16,
-          "frightfulPresence": true,
           "spellResistance": 22,
           "damageReduction": {
             "amount": 10,
@@ -374,9 +369,18 @@
               "critMultiplier": 2
             }
           ],
-          "cr": 18,
+          "cr": 16,
           "innateCasterLevel": 7,
-          "innateCastingClassId": "sorcerer"
+          "innateCastingClassId": "sorcerer",
+          "abilityAdjustmentsStep": {
+            "str": 2,
+            "dex": 0,
+            "con": 0,
+            "int": 0,
+            "wis": 0,
+            "cha": 0
+          },
+          "naturalArmorBonusStep": 3
         },
         {
           "tierId": "very_old",
@@ -384,17 +388,7 @@
           "tierIndex": 9,
           "hitDice": 28,
           "sizeCategory": "huge",
-          "abilityAdjustmentsDelta": {
-            "str": 20,
-            "dex": 0,
-            "con": 8,
-            "int": 8,
-            "wis": 8,
-            "cha": 8
-          },
-          "naturalArmorBonusDelta": 24,
           "breathDiceCount": 18,
-          "frightfulPresence": true,
           "spellResistance": 23,
           "damageReduction": {
             "amount": 15,
@@ -437,27 +431,26 @@
               "critMultiplier": 2
             }
           ],
-          "cr": 19,
+          "cr": 18,
           "innateCasterLevel": 9,
-          "innateCastingClassId": "sorcerer"
+          "innateCastingClassId": "sorcerer",
+          "abilityAdjustmentsStep": {
+            "str": 2,
+            "dex": 0,
+            "con": 2,
+            "int": 2,
+            "wis": 2,
+            "cha": 2
+          },
+          "naturalArmorBonusStep": 3
         },
         {
           "tierId": "ancient",
           "name": "Ancient",
           "tierIndex": 10,
           "hitDice": 31,
-          "sizeCategory": "gargantuan",
-          "abilityAdjustmentsDelta": {
-            "str": 22,
-            "dex": 0,
-            "con": 10,
-            "int": 10,
-            "wis": 10,
-            "cha": 10
-          },
-          "naturalArmorBonusDelta": 27,
+          "sizeCategory": "huge",
           "breathDiceCount": 20,
-          "frightfulPresence": true,
           "spellResistance": 25,
           "damageReduction": {
             "amount": 15,
@@ -511,9 +504,18 @@
               "critMultiplier": 2
             }
           ],
-          "cr": 21,
+          "cr": 19,
           "innateCasterLevel": 11,
-          "innateCastingClassId": "sorcerer"
+          "innateCastingClassId": "sorcerer",
+          "abilityAdjustmentsStep": {
+            "str": 2,
+            "dex": 0,
+            "con": 0,
+            "int": 0,
+            "wis": 0,
+            "cha": 0
+          },
+          "naturalArmorBonusStep": 3
         },
         {
           "tierId": "wyrm",
@@ -521,17 +523,7 @@
           "tierIndex": 11,
           "hitDice": 34,
           "sizeCategory": "gargantuan",
-          "abilityAdjustmentsDelta": {
-            "str": 24,
-            "dex": 0,
-            "con": 10,
-            "int": 10,
-            "wis": 10,
-            "cha": 10
-          },
-          "naturalArmorBonusDelta": 30,
           "breathDiceCount": 22,
-          "frightfulPresence": true,
           "spellResistance": 26,
           "damageReduction": {
             "amount": 20,
@@ -585,9 +577,24 @@
               "critMultiplier": 2
             }
           ],
-          "cr": 23,
+          "cr": 20,
           "innateCasterLevel": 13,
-          "innateCastingClassId": "sorcerer"
+          "innateCastingClassId": "sorcerer",
+          "abilityAdjustmentsStep": {
+            "str": 2,
+            "dex": 0,
+            "con": 2,
+            "int": 2,
+            "wis": 2,
+            "cha": 2
+          },
+          "naturalArmorBonusStep": 3,
+          "movementModes": {
+            "land": 60,
+            "fly": 200,
+            "maneuverability": "clumsy",
+            "swim": 60
+          }
         },
         {
           "tierId": "great_wyrm",
@@ -595,17 +602,7 @@
           "tierIndex": 12,
           "hitDice": 37,
           "sizeCategory": "gargantuan",
-          "abilityAdjustmentsDelta": {
-            "str": 26,
-            "dex": 0,
-            "con": 12,
-            "int": 12,
-            "wis": 12,
-            "cha": 12
-          },
-          "naturalArmorBonusDelta": 33,
           "breathDiceCount": 24,
-          "frightfulPresence": true,
           "spellResistance": 28,
           "damageReduction": {
             "amount": 20,
@@ -659,14 +656,23 @@
               "critMultiplier": 2
             }
           ],
-          "cr": 25,
+          "cr": 22,
           "innateCasterLevel": 15,
-          "innateCastingClassId": "sorcerer"
+          "innateCastingClassId": "sorcerer",
+          "abilityAdjustmentsStep": {
+            "str": 2,
+            "dex": 0,
+            "con": 2,
+            "int": 2,
+            "wis": 2,
+            "cha": 2
+          },
+          "naturalArmorBonusStep": 3
         }
       ]
     },
     "defaultClassLevels": [],
-    "levelAdjustment": 0,
+    "levelAdjustment": 3,
     "favoredClass": "sorcerer",
     "bonusFeatAtFirstLevel": false,
     "extraSkillPointsFirstLevel": 0,
@@ -679,10 +685,29 @@
     ],
     "vulnerabilities": [],
     "conditionalModifiers": [],
-    "traitBundles": [],
+    "traitBundles": [
+      {
+        "bundleId": "water_breathing",
+        "name": "Water Breathing (Ex)",
+        "category": "trait",
+        "usageMode": "passive",
+        "modifiers": [],
+        "ruleOverrides": [],
+        "grantedTags": [
+          "trait:water_breathing"
+        ],
+        "immunities": [],
+        "vulnerabilities": [],
+        "energyResistances": {},
+        "activatedAbilities": [],
+        "classSkillsAdded": [],
+        "grantedFeats": [],
+        "virtualFeatGrants": []
+      }
+    ],
     "weaponFamiliarityIds": [],
     "automaticLanguages": [
-      "common"
+      "draconic"
     ],
     "naturalWeapons": [
       {
@@ -712,9 +737,7 @@
     "weaponDamageType": "piercing",
     "weaponCritThreatMin": 20,
     "weaponCritMultiplier": 2,
-    "weaponBypassTags": [
-      "magic"
-    ],
+    "weaponBypassTags": [],
     "armorBonus": 0,
     "shieldBonus": 0,
     "feats": [
@@ -782,7 +805,7 @@
       "10": [
         {
           "spellId": "insect_plague",
-          "usesPerDay": 1,
+          "usesPerDay": 3,
           "casterLevelFormula": "tier_or_caster_level",
           "scalingAbility": "cha"
         }
@@ -818,6 +841,21 @@
           "weight": 2
         }
       ]
-    }
+    },
+    "stageTableId": "dragon_external",
+    "classSkills": [
+      "listen",
+      "search",
+      "spot",
+      "concentration",
+      "diplomacy",
+      "escape_artist",
+      "intimidate",
+      "sense_motive",
+      "use_magic_device",
+      "hide",
+      "move_silently",
+      "swim"
+    ]
   }
 }

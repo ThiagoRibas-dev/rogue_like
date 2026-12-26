@@ -167,6 +167,7 @@
     },
     "hasPounce": false,
     "singleActionsOnly": false,
-    "cr": 6
+    "cr": 6,
+    "stageTableId": "wyvern"
   }
 }

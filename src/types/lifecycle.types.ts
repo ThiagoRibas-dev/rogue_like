@@ -428,6 +428,8 @@ export interface LifeStageRuleOverrideContribution {
 export interface ActiveLifeStageEffectsProjection {
   readonly stageTableId: string;
   readonly stageId: string;
+  readonly chronologicalStageId?: string | undefined;
+  readonly stageOffsetFromChronological?: number | undefined;
   readonly stageLabel: string;
   readonly isJuvenile: boolean;
   readonly canReproduce: boolean;

@@ -149,15 +149,6 @@
           "hitDice": 7,
           "sizeCategory": "medium",
           "levelAdjustment": 4,
-          "abilityAdjustmentsDelta": {
-            "str": 0,
-            "dex": 0,
-            "con": 0,
-            "int": 0,
-            "wis": 0,
-            "cha": 0
-          },
-          "naturalArmorBonusDelta": 0,
           "breathDiceCount": 2,
           "frightfulPresence": false,
           "unlockedNaturalWeapons": [],
@@ -201,7 +192,16 @@
               }
             }
           ],
-          "cr": 4
+          "cr": 4,
+          "abilityAdjustmentsStep": {
+            "str": 0,
+            "dex": 0,
+            "con": 0,
+            "int": 0,
+            "wis": 0,
+            "cha": 0
+          },
+          "naturalArmorBonusStep": 0
         },
         {
           "tierId": "very_young",
@@ -210,17 +210,7 @@
           "hitDice": 10,
           "sizeCategory": "large",
           "levelAdjustment": 5,
-          "abilityAdjustmentsDelta": {
-            "str": 4,
-            "dex": 0,
-            "con": 2,
-            "int": 0,
-            "wis": 2,
-            "cha": 2
-          },
-          "naturalArmorBonusDelta": 3,
           "breathDiceCount": 4,
-          "frightfulPresence": false,
           "unlockedNaturalWeapons": [
             {
               "id": "bite",
@@ -272,7 +262,16 @@
             }
           ],
           "unlockedBundles": [],
-          "cr": 6
+          "cr": 6,
+          "abilityAdjustmentsStep": {
+            "str": 4,
+            "dex": 0,
+            "con": 2,
+            "int": 0,
+            "wis": 2,
+            "cha": 2
+          },
+          "naturalArmorBonusStep": 3
         },
         {
           "tierId": "young",
@@ -281,22 +280,21 @@
           "hitDice": 13,
           "sizeCategory": "large",
           "levelAdjustment": 5,
-          "abilityAdjustmentsDelta": {
-            "str": 8,
-            "dex": 0,
-            "con": 2,
-            "int": 0,
-            "wis": 2,
-            "cha": 4
-          },
-          "naturalArmorBonusDelta": 6,
           "breathDiceCount": 6,
-          "frightfulPresence": false,
           "innateCasterLevel": 1,
           "innateCastingClassId": "sorcerer",
           "unlockedNaturalWeapons": [],
           "unlockedBundles": [],
-          "cr": 8
+          "cr": 8,
+          "abilityAdjustmentsStep": {
+            "str": 4,
+            "dex": 0,
+            "con": 0,
+            "int": 0,
+            "wis": 0,
+            "cha": 2
+          },
+          "naturalArmorBonusStep": 3
         },
         {
           "tierId": "juvenile",
@@ -305,22 +303,21 @@
           "hitDice": 16,
           "sizeCategory": "large",
           "levelAdjustment": null,
-          "abilityAdjustmentsDelta": {
-            "str": 12,
-            "dex": 0,
-            "con": 4,
-            "int": 2,
-            "wis": 4,
-            "cha": 6
-          },
-          "naturalArmorBonusDelta": 9,
           "breathDiceCount": 8,
-          "frightfulPresence": false,
           "innateCasterLevel": 3,
           "innateCastingClassId": "sorcerer",
           "unlockedNaturalWeapons": [],
           "unlockedBundles": [],
-          "cr": 10
+          "cr": 10,
+          "abilityAdjustmentsStep": {
+            "str": 4,
+            "dex": 0,
+            "con": 2,
+            "int": 2,
+            "wis": 2,
+            "cha": 2
+          },
+          "naturalArmorBonusStep": 3
         },
         {
           "tierId": "young_adult",
@@ -335,15 +332,6 @@
             "maneuverability": "poor",
             "burrow": 40
           },
-          "abilityAdjustmentsDelta": {
-            "str": 14,
-            "dex": 0,
-            "con": 6,
-            "int": 2,
-            "wis": 4,
-            "cha": 8
-          },
-          "naturalArmorBonusDelta": 12,
           "breathDiceCount": 10,
           "frightfulPresence": true,
           "spellResistance": 19,
@@ -418,7 +406,16 @@
             }
           ],
           "unlockedBundles": [],
-          "cr": 13
+          "cr": 13,
+          "abilityAdjustmentsStep": {
+            "str": 2,
+            "dex": 0,
+            "con": 2,
+            "int": 0,
+            "wis": 0,
+            "cha": 2
+          },
+          "naturalArmorBonusStep": 3
         },
         {
           "tierId": "adult",
@@ -433,17 +430,7 @@
             "maneuverability": "poor",
             "burrow": 40
           },
-          "abilityAdjustmentsDelta": {
-            "str": 16,
-            "dex": 0,
-            "con": 6,
-            "int": 4,
-            "wis": 6,
-            "cha": 10
-          },
-          "naturalArmorBonusDelta": 15,
           "breathDiceCount": 12,
-          "frightfulPresence": true,
           "spellResistance": 21,
           "innateCasterLevel": 7,
           "innateCastingClassId": "sorcerer",
@@ -455,7 +442,16 @@
           },
           "unlockedNaturalWeapons": [],
           "unlockedBundles": [],
-          "cr": 15
+          "cr": 15,
+          "abilityAdjustmentsStep": {
+            "str": 2,
+            "dex": 0,
+            "con": 0,
+            "int": 2,
+            "wis": 2,
+            "cha": 2
+          },
+          "naturalArmorBonusStep": 3
         },
         {
           "tierId": "mature_adult",
@@ -470,17 +466,7 @@
             "maneuverability": "poor",
             "burrow": 40
           },
-          "abilityAdjustmentsDelta": {
-            "str": 16,
-            "dex": 0,
-            "con": 8,
-            "int": 6,
-            "wis": 6,
-            "cha": 12
-          },
-          "naturalArmorBonusDelta": 18,
           "breathDiceCount": 14,
-          "frightfulPresence": true,
           "spellResistance": 23,
           "innateCasterLevel": 9,
           "innateCastingClassId": "sorcerer",
@@ -492,7 +478,16 @@
           },
           "unlockedNaturalWeapons": [],
           "unlockedBundles": [],
-          "cr": 17
+          "cr": 17,
+          "abilityAdjustmentsStep": {
+            "str": 0,
+            "dex": 0,
+            "con": 2,
+            "int": 2,
+            "wis": 0,
+            "cha": 2
+          },
+          "naturalArmorBonusStep": 3
         },
         {
           "tierId": "old",
@@ -507,17 +502,7 @@
             "maneuverability": "clumsy",
             "burrow": 40
           },
-          "abilityAdjustmentsDelta": {
-            "str": 18,
-            "dex": 0,
-            "con": 10,
-            "int": 8,
-            "wis": 10,
-            "cha": 14
-          },
-          "naturalArmorBonusDelta": 21,
           "breathDiceCount": 16,
-          "frightfulPresence": true,
           "spellResistance": 25,
           "innateCasterLevel": 11,
           "innateCastingClassId": "sorcerer",
@@ -529,7 +514,16 @@
           },
           "unlockedNaturalWeapons": [],
           "unlockedBundles": [],
-          "cr": 19
+          "cr": 19,
+          "abilityAdjustmentsStep": {
+            "str": 2,
+            "dex": 0,
+            "con": 2,
+            "int": 2,
+            "wis": 4,
+            "cha": 2
+          },
+          "naturalArmorBonusStep": 3
         },
         {
           "tierId": "very_old",
@@ -544,17 +538,7 @@
             "maneuverability": "clumsy",
             "burrow": 40
           },
-          "abilityAdjustmentsDelta": {
-            "str": 20,
-            "dex": 0,
-            "con": 12,
-            "int": 10,
-            "wis": 10,
-            "cha": 18
-          },
-          "naturalArmorBonusDelta": 25,
           "breathDiceCount": 18,
-          "frightfulPresence": true,
           "spellResistance": 27,
           "innateCasterLevel": 13,
           "innateCastingClassId": "sorcerer",
@@ -566,7 +550,16 @@
           },
           "unlockedNaturalWeapons": [],
           "unlockedBundles": [],
-          "cr": 21
+          "cr": 21,
+          "abilityAdjustmentsStep": {
+            "str": 2,
+            "dex": 0,
+            "con": 2,
+            "int": 2,
+            "wis": 0,
+            "cha": 4
+          },
+          "naturalArmorBonusStep": 4
         },
         {
           "tierId": "ancient",
@@ -581,17 +574,7 @@
             "maneuverability": "clumsy",
             "burrow": 40
           },
-          "abilityAdjustmentsDelta": {
-            "str": 22,
-            "dex": 0,
-            "con": 14,
-            "int": 12,
-            "wis": 12,
-            "cha": 22
-          },
-          "naturalArmorBonusDelta": 28,
           "breathDiceCount": 20,
-          "frightfulPresence": true,
           "spellResistance": 29,
           "innateCasterLevel": 15,
           "innateCastingClassId": "sorcerer",
@@ -603,7 +586,16 @@
           },
           "unlockedNaturalWeapons": [],
           "unlockedBundles": [],
-          "cr": 22
+          "cr": 22,
+          "abilityAdjustmentsStep": {
+            "str": 2,
+            "dex": 0,
+            "con": 2,
+            "int": 2,
+            "wis": 2,
+            "cha": 4
+          },
+          "naturalArmorBonusStep": 3
         },
         {
           "tierId": "wyrm",
@@ -618,17 +610,7 @@
             "maneuverability": "clumsy",
             "burrow": 40
           },
-          "abilityAdjustmentsDelta": {
-            "str": 24,
-            "dex": 0,
-            "con": 16,
-            "int": 12,
-            "wis": 12,
-            "cha": 26
-          },
-          "naturalArmorBonusDelta": 31,
           "breathDiceCount": 22,
-          "frightfulPresence": true,
           "spellResistance": 31,
           "innateCasterLevel": 17,
           "innateCastingClassId": "sorcerer",
@@ -640,7 +622,16 @@
           },
           "unlockedNaturalWeapons": [],
           "unlockedBundles": [],
-          "cr": 24
+          "cr": 24,
+          "abilityAdjustmentsStep": {
+            "str": 2,
+            "dex": 0,
+            "con": 2,
+            "int": 0,
+            "wis": 0,
+            "cha": 4
+          },
+          "naturalArmorBonusStep": 3
         },
         {
           "tierId": "great_wyrm",
@@ -655,17 +646,7 @@
             "maneuverability": "clumsy",
             "burrow": 40
           },
-          "abilityAdjustmentsDelta": {
-            "str": 28,
-            "dex": 0,
-            "con": 16,
-            "int": 14,
-            "wis": 14,
-            "cha": 30
-          },
-          "naturalArmorBonusDelta": 34,
           "breathDiceCount": 24,
-          "frightfulPresence": true,
           "spellResistance": 33,
           "innateCasterLevel": 20,
           "innateCastingClassId": "sorcerer",
@@ -677,7 +658,16 @@
           },
           "unlockedNaturalWeapons": [],
           "unlockedBundles": [],
-          "cr": 26
+          "cr": 26,
+          "abilityAdjustmentsStep": {
+            "str": 4,
+            "dex": 0,
+            "con": 0,
+            "int": 2,
+            "wis": 2,
+            "cha": 4
+          },
+          "naturalArmorBonusStep": 3
         }
       ]
     },
@@ -775,6 +765,7 @@
       ],
       "fallbackToClassList": true
     },
-    "cr": 4
+    "cr": 4,
+    "stageTableId": "dragon_external"
   }
 }

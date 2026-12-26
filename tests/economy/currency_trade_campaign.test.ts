@@ -467,7 +467,8 @@ describe('Phase 40 Remediation Regressions (Trade Arbitrage, Haggling, Dialogue 
     let dragonId: EntityId;
     [state, dragonId] = spawnEntity(state, 'red_dragon', 14, 14);
     state = onDnD35eEntitySpawned(state, dragonId);
-    expect(resolveDnD35eEntityCr(state, dragonId)).toBe(19);
+    // Verbatim 3.5e SRD Very Old Red Dragon CR is 21 (updated from 3.0 CR 19 in M242b).
+    expect(resolveDnD35eEntityCr(state, dragonId)).toBe(21);
 
     let zuggtmoyId: EntityId;
     [state, zuggtmoyId] = spawnEntity(state, 'zuggtmoy_queen', 16, 16);

@@ -262,6 +262,7 @@ export const DnD35BreathWeaponModeSchema = z.object({
   abilityDamageFixed: z.number().int().positive().optional(),
   applyConditionId: z.string().optional(),
   conditionDurationDice: z.string().optional(),
+  conditionPermanent: z.boolean().optional(),
   durationAddTierIndex: z.boolean().default(false),
   saveType: z.enum(['fort', 'ref', 'will']).default('ref'),
   saveEffect: z.enum(['half', 'negates', 'partial']).default('half'),
@@ -287,7 +288,8 @@ export const DnD35ProgressionTierSchema = z.object({
   sizeCategory: SizeCategorySchema,
   levelAdjustment: z.number().int().nullable().optional(),
   movementModes: DnD35MovementModesSchema.optional(),
-  abilityAdjustmentsDelta: z
+  /** Stepwise ability score delta from the PREVIOUS tier (tier 0 = delta from race base, normally all 0). */
+  abilityAdjustmentsStep: z
     .object({
       str: z.number().int().default(0),
       dex: z.number().int().default(0),
@@ -297,9 +299,11 @@ export const DnD35ProgressionTierSchema = z.object({
       cha: z.number().int().default(0)
     })
     .default({}),
-  naturalArmorBonusDelta: z.number().int().default(0),
+  /** Stepwise natural armor delta from the previous tier (tier 0 = delta from race base, normally 0). */
+  naturalArmorBonusStep: z.number().int().default(0),
   breathDiceCount: z.number().int().positive().optional(),
-  frightfulPresence: z.boolean().default(false),
+  /** Omitted = carry forward from previous tier (tier 0 defaults to `false`). */
+  frightfulPresence: z.boolean().optional(),
   spellResistance: z.number().int().nonnegative().optional(),
   innateCasterLevel: z.number().int().nonnegative().optional(),
   innateCastingClassId: z.string().optional(),

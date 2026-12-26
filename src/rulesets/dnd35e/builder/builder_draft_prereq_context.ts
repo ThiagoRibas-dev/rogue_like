@@ -21,8 +21,7 @@ import {
   computeEffectiveSpellResistanceForPrereqs,
   computeMaxSlaCasterLevel,
   countMetamagicAndItemCreationFeats,
-  DEFAULT_HAND_COUNT,
-  MARILITH_HAND_COUNT
+  resolveAnatomyHandCount
 } from './builder_prereq_helpers.ts';
 import { collectActorProficiencies } from './builder_prereq_proficiencies.ts';
 
@@ -239,7 +238,7 @@ export function buildCreationDraftPrerequisiteContext(
     sysContent
   );
 
-  const handCount = raceDef.anatomyBodyPlan === 'marilith_6arm' ? MARILITH_HAND_COUNT : DEFAULT_HAND_COUNT;
+  const handCount = resolveAnatomyHandCount(raceDef.anatomyBodyPlan);
   let naturalAttackCount = 0;
   for (const nw of raceDef.naturalWeapons ?? []) {
     naturalAttackCount += nw.count ?? 1;

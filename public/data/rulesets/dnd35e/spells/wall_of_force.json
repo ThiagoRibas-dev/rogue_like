@@ -1,0 +1,63 @@
+{
+  "wall_of_force": {
+    "id": "wall_of_force",
+    "name": "Wall of Force",
+    "description": "Creates an invisible, immobile, immune-to-damage wall of pure force that blocks movement, melee/ranged attacks, breath weapons, and spells.",
+    "level": 5,
+    "levelByClass": {
+      "sorcerer": 5,
+      "wizard": 5
+    },
+    "levelByDomain": {},
+    "levelByAccessTag": {},
+    "school": "evocation",
+    "descriptors": [
+      "force"
+    ],
+    "classification": "spell",
+    "castingTime": "standard",
+    "range": "close",
+    "duration": "1 round/level",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": true,
+      "focus": false,
+      "divineFocus": false,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": false,
+    "targeting": {
+      "mode": "area"
+    },
+    "aoeShape": "spread",
+    "aoeRadiusFt": 10,
+    "effectUnits": [
+      {
+        "unitId": "wall_of_force_barrier",
+        "targetRole": "caster",
+        "type": "spatial_field",
+        "fieldType": "wall_of_force",
+        "radiusFt": 10,
+        "anchorToCaster": false,
+        "blocksLoS": false,
+        "blocksLoE": true,
+        "coverGeometry": {
+          "coverTier": "total",
+          "blocksLoS": false,
+          "blocksLoE": true
+        }
+      }
+    ],
+    "tags": [
+      "arcane",
+      "evocation",
+      "force",
+      "barrier",
+      "spatial_field"
+    ]
+  }
+}
+

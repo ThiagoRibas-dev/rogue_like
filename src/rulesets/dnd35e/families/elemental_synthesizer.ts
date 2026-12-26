@@ -1,19 +1,22 @@
 import type { DnD35Archetype, DnD35RaceDefinition } from '../types/dnd35e_system.types.ts';
+import { foldProgressionTierSnapshot } from './progression_tier_projection.ts';
 
 /**
  * Synthesizes an Elemental `DnD35Archetype` directly from a unified `DnD35RaceDefinition` (`elemental_<element>`)
- * and one of its 6 `rhdProgression.tiers` (`small`, `medium`, `large`, `huge`, `greater`, `elder`).
+ * and one of its 6 `rhdProgression.tiers` (`small`, `medium`, `large`, `huge`, `greater`, `elder`)
+ * using the canonical `foldProgressionTierSnapshot` SPOC.
  *
  * @param elementalRace Unified Elemental race definition (`elemental_air`, `elemental_earth`, etc.).
  * @param stepId Step tier ID (`small` through `elder`).
  * @returns Synthesized `DnD35Archetype`.
  */
 export function synthesizeElementalFromRaceTier(elementalRace: DnD35RaceDefinition, stepId: string): DnD35Archetype {
-  const tier = elementalRace.rhdProgression?.tiers.find((t) => t.tierId === stepId);
-  if (!tier) {
+  const snap = foldProgressionTierSnapshot(elementalRace, stepId);
+  if (!snap) {
     throw new Error(`Unknown elemental step "${stepId}" on race "${elementalRace.id}".`);
   }
 
+  const { tier } = snap;
   const baseScores = elementalRace.defaultAbilityScores ?? {
     str: 10 + (elementalRace.abilityAdjustments.str ?? 0),
     dex: 10 + (elementalRace.abilityAdjustments.dex ?? 0),
@@ -24,29 +27,29 @@ export function synthesizeElementalFromRaceTier(elementalRace: DnD35RaceDefiniti
   };
 
   const scaledScores = {
-    str: (baseScores.str ?? 10) + tier.abilityAdjustmentsDelta.str,
-    dex: Math.max(1, (baseScores.dex ?? 10) + tier.abilityAdjustmentsDelta.dex),
-    con: (baseScores.con ?? 10) + tier.abilityAdjustmentsDelta.con,
-    int: (baseScores.int ?? 4) + tier.abilityAdjustmentsDelta.int,
-    wis: (baseScores.wis ?? 11) + tier.abilityAdjustmentsDelta.wis,
-    cha: (baseScores.cha ?? 11) + tier.abilityAdjustmentsDelta.cha
+    str: (baseScores.str ?? 10) + snap.abilityDeltaFromBase.str,
+    dex: Math.max(1, (baseScores.dex ?? 10) + snap.abilityDeltaFromBase.dex),
+    con: (baseScores.con ?? 10) + snap.abilityDeltaFromBase.con,
+    int: (baseScores.int ?? 4) + snap.abilityDeltaFromBase.int,
+    wis: (baseScores.wis ?? 11) + snap.abilityDeltaFromBase.wis,
+    cha: (baseScores.cha ?? 11) + snap.abilityDeltaFromBase.cha
   };
 
   const fortCurve = elementalRace.rhdProgression?.saveCurveOverrides?.fortCurve ?? 'poor';
   const refCurve = elementalRace.rhdProgression?.saveCurveOverrides?.refCurve ?? 'good';
   const willCurve = elementalRace.rhdProgression?.saveCurveOverrides?.willCurve ?? 'poor';
-  const slamWeapon = tier.unlockedNaturalWeapons[0] ?? elementalRace.naturalWeapons[0]!;
+  const slamWeapon = snap.naturalWeapons[0] ?? elementalRace.naturalWeapons[0]!;
 
   return {
     archetypeId: `${elementalRace.id}_${stepId}`,
     raceId: elementalRace.id,
     ageCategoryId: tier.tierId,
-    sizeCategory: tier.sizeCategory,
+    sizeCategory: snap.sizeCategory,
     abilityScores: scaledScores,
     tracks: [
       {
         trackId: 'racial_elemental',
-        levels: tier.hitDice,
+        levels: snap.hitDice,
         hitDieSides: 8,
         babCurve: 'three_quarters',
         fortCurve,
@@ -63,13 +66,13 @@ export function synthesizeElementalFromRaceTier(elementalRace: DnD35RaceDefiniti
     weaponBypassTags: ['bludgeoning'],
     armorBonus: 0,
     shieldBonus: 0,
-    naturalArmorBonus: (elementalRace.naturalArmorBonus ?? 3) + tier.naturalArmorBonusDelta,
-    damageReduction: tier.damageReduction,
+    naturalArmorBonus: snap.naturalArmorBonus,
+    ...(snap.damageReduction !== undefined ? { damageReduction: snap.damageReduction } : {}),
     energyResistance: elementalRace.energyResistances ?? {},
     immunities: elementalRace.immunities,
     vulnerabilities: elementalRace.vulnerabilities,
     feats: elementalRace.feats.length > 0 ? elementalRace.feats : ['dodge', 'improved_initiative'],
-    skillRanks: { listen: tier.hitDice, spot: tier.hitDice },
+    skillRanks: { listen: snap.hitDice, spot: snap.hitDice },
     creatureType: 'elemental',
     subtypes: elementalRace.subtypes,
     levelAdjustment: 0,
@@ -81,12 +84,12 @@ export function synthesizeElementalFromRaceTier(elementalRace: DnD35RaceDefiniti
       tremorsenseRangeFt: 0,
       scentRangeFt: 0
     },
-    naturalWeapons: tier.unlockedNaturalWeapons.length > 0 ? tier.unlockedNaturalWeapons : elementalRace.naturalWeapons,
+    naturalWeapons: [...snap.naturalWeapons],
     hasPounce: false,
     singleActionsOnly: false,
     advancementByHd: {},
     defaultEquipment: elementalRace.defaultEquipment ?? [],
-    cr: tier.cr
+    cr: snap.cr
   };
 }
 

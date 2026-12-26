@@ -155,12 +155,18 @@ export function onDnD35eEntitySpawned(state: GameState, entityId: EntityId): Gam
 
   const resolvedRace = dndData.raceId ? getDnD35Race(sysContent, dndData.raceId) : raceDef;
   if (template.lifeCycle === undefined && getComponent(nextState, entityId, ComponentType.LifeCycle) === undefined) {
-    const isExternalRhdTier =
-      resolvedRace?.rhdProgression?.tiers !== undefined && resolvedRace.rhdProgression.tiers.length > 0;
+    const tierKind = resolvedRace?.rhdProgression?.tierSynthesizerKind;
     const candidateStageTableId =
-      resolvedRace?.stageTableId ?? (isExternalRhdTier ? 'dragon_external' : dndData.raceId);
+      resolvedRace?.stageTableId ??
+      (tierKind === 'dragon' ? 'dragon_external' : tierKind === 'elemental' ? 'ageless' : dndData.raceId);
     if (candidateStageTableId !== undefined && resolveLifeStageTable(nextState, candidateStageTableId) !== undefined) {
-      nextState = addComponent(nextState, entityId, createLifeCycleComponentForActor(nextState, candidateStageTableId));
+      nextState = addComponent(
+        nextState,
+        entityId,
+        createLifeCycleComponentForActor(nextState, candidateStageTableId, {
+          ...(dndData.ageCategoryId !== undefined ? { initialStageId: dndData.ageCategoryId } : {})
+        })
+      );
     }
   }
   if (

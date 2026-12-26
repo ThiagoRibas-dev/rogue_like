@@ -22,6 +22,7 @@ import {
   type ControllerLinkComponent,
   type DeathComponent,
   type LifeCycleComponent,
+  type StatusEffectsComponent,
   type TagsComponent,
   type TemplateComponent
 } from '../../types/components.types.ts';
@@ -37,6 +38,7 @@ import type {
 } from '../../types/lifecycle.types.ts';
 import { updateControllerLink } from '../companion_commands.system.ts';
 import { addMessage, MessageLogCategory } from '../message.system.ts';
+import { collectSuspendedStatusSets, isStatusEffectSuspended } from '../status/status_condition_semantics.ts';
 import { getTurnsPerDay } from '../world_clock.system.ts';
 import { deterministicUnitFloat, rollDeterministicDice } from '../../utils/dice.ts';
 
@@ -371,6 +373,44 @@ function findStageIndex(table: Readonly<LifeStageTable>, stageId: string, daysPe
   return sorted.findIndex((s) => s.stageId === stageId);
 }
 
+/** Aggregated non-destructive Horizon-3 age shifts from active non-suspended status effects. */
+export interface ActiveStatusAgeShift {
+  readonly ageYearsDelta: number;
+  readonly ageStageOffset: number;
+}
+
+/**
+ * Sums `ageYearsDelta` and `ageStageOffset` across all active, non-suspended status effects on `entityId`.
+ * Pure Horizon-3 read — never mutates `LifeCycleComponent.birthTurn` or ruleset `levelHistory`.
+ *
+ * @param state Current readonly GameState.
+ * @param entityId Actor EntityId.
+ * @returns Aggregate signed year and stage-index offsets.
+ */
+export function collectActiveAgeShiftFromStatuses(
+  state: Readonly<GameState>,
+  entityId: EntityId
+): ActiveStatusAgeShift {
+  const statuses = getComponent(state, entityId, ComponentType.StatusEffects) as StatusEffectsComponent | undefined;
+  if (!statuses || statuses.activeEffects.length === 0) {
+    return { ageYearsDelta: 0, ageStageOffset: 0 };
+  }
+  const suspended = collectSuspendedStatusSets(statuses.activeEffects);
+  let ageYearsDelta = 0;
+  let ageStageOffset = 0;
+  for (const eff of statuses.activeEffects) {
+    const def = state.campaign?.status?.[eff.baseStatusId ?? eff.effectId];
+    if (isStatusEffectSuspended(eff, def, suspended)) continue;
+    if (eff.ageYearsDelta !== undefined && Number.isFinite(eff.ageYearsDelta)) {
+      ageYearsDelta += eff.ageYearsDelta;
+    }
+    if (eff.ageStageOffset !== undefined && Number.isFinite(eff.ageStageOffset)) {
+      ageStageOffset += Math.trunc(eff.ageStageOffset);
+    }
+  }
+  return { ageYearsDelta, ageStageOffset };
+}
+
 /**
  * Horizon-3 live projection SPOC (`Rule #20`): projects an actor's active life stage and configured gender
  * into non-destructive `StatModifier`s (`sourcePath: "lifecycle:stage/<stageId>/<id>"`),
@@ -380,6 +420,9 @@ function findStageIndex(table: Readonly<LifeStageTable>, stageId: string, daysPe
  * `hasLiveFreezeAgingOverride`): physical aging penalties previously incurred are preserved
  * at the locked stage floor while future physical aging penalties are suppressed, and mental
  * aging bonuses continue accruing normally.
+ *
+ * Also applies temporary, reversible `ageYearsDelta` and `ageStageOffset` status shifts without
+ * mutating `birthTurn` or `currentStageId`.
  *
  * True dragons / external RHD-tier actors (`progressionMode: 'rhd_tier_external'`) emit
  * stage/juvenile/gender tags and reproduction readiness without humanoid aging frailty modifiers.
@@ -401,9 +444,36 @@ export function collectActiveLifeStageEffects(
   if (!table) return undefined;
 
   const daysPerYear = getAgingDaysPerYear(state);
-  const currentStage =
+  const chronologicalAgeDays = computeActorAgeDays(state, lifeCycle);
+  const chronologicalStage =
     table.stages.find((s) => s.stageId === lifeCycle.currentStageId) ??
-    resolveStageForAgeDays(table, computeActorAgeDays(state, lifeCycle), daysPerYear);
+    resolveStageForAgeDays(table, chronologicalAgeDays, daysPerYear);
+
+  const sortedStages = [...table.stages].sort(
+    (a, b) => computeStageMinAgeDays(a, daysPerYear) - computeStageMinAgeDays(b, daysPerYear)
+  );
+  const chronoIdx = Math.max(
+    0,
+    sortedStages.findIndex((s) => s.stageId === chronologicalStage.stageId)
+  );
+  const ageShift = collectActiveAgeShiftFromStatuses(state, entityId);
+  let effectiveStage: LifeStageEntry = chronologicalStage;
+  let stageOffsetFromChronological = 0;
+
+  if (ageShift.ageYearsDelta !== 0 || ageShift.ageStageOffset !== 0) {
+    const shiftedAgeDays = Math.max(0, chronologicalAgeDays + ageShift.ageYearsDelta * daysPerYear);
+    const shiftedByYears =
+      ageShift.ageYearsDelta !== 0 ? resolveStageForAgeDays(table, shiftedAgeDays, daysPerYear) : chronologicalStage;
+    const yearIdx = Math.max(
+      0,
+      sortedStages.findIndex((s) => s.stageId === shiftedByYears.stageId)
+    );
+    const clampedIdx = Math.max(0, Math.min(sortedStages.length - 1, yearIdx + ageShift.ageStageOffset));
+    effectiveStage = sortedStages[clampedIdx] ?? chronologicalStage;
+    stageOffsetFromChronological = clampedIdx - chronoIdx;
+  }
+
+  const currentStage = effectiveStage;
 
   const grantedTags: string[] = [
     `${TAG_PREFIX_LIFECYCLE_STAGE}${currentStage.stageId}`,
@@ -428,6 +498,8 @@ export function collectActiveLifeStageEffects(
     return {
       stageTableId: table.id,
       stageId: currentStage.stageId,
+      chronologicalStageId: chronologicalStage.stageId,
+      stageOffsetFromChronological,
       stageLabel: currentStage.label,
       isJuvenile: currentStage.isJuvenile,
       canReproduce: currentStage.canReproduce,
@@ -492,6 +564,8 @@ export function collectActiveLifeStageEffects(
   return {
     stageTableId: table.id,
     stageId: currentStage.stageId,
+    chronologicalStageId: chronologicalStage.stageId,
+    stageOffsetFromChronological,
     stageLabel: currentStage.label,
     isJuvenile: currentStage.isJuvenile,
     canReproduce: currentStage.canReproduce,
@@ -504,7 +578,8 @@ export function collectActiveLifeStageEffects(
 /**
  * Computes an $O(1)$ deterministic cache invalidation signature for an actor's `LifeCycleComponent`,
  * consumed by `dnd35e_dag_adapter.ts` so DAG caches automatically invalidate on stage transitions,
- * gender changes, or *Timeless Body* floor locks. Returns `""` when the actor has no `LifeCycleComponent`.
+ * gender changes, temporary age-shift status changes, or *Timeless Body* floor locks.
+ * Returns `""` when the actor has no `LifeCycleComponent` and no active age shift.
  *
  * @param state Current readonly GameState.
  * @param entityId Actor EntityId.
@@ -512,8 +587,13 @@ export function collectActiveLifeStageEffects(
  */
 export function computeLifeStageCacheSignature(state: Readonly<GameState>, entityId: EntityId): string {
   const lifeCycle = getComponent(state, entityId, ComponentType.LifeCycle) as LifeCycleComponent | undefined;
-  if (!lifeCycle || lifeCycle.eggIncubation !== undefined) return '';
-  return `${lifeCycle.stageTableId}|${lifeCycle.currentStageId}|${lifeCycle.agingPenaltiesLockedAtStageId ?? ''}|${lifeCycle.genderId ?? ''}`;
+  const ageShift = collectActiveAgeShiftFromStatuses(state, entityId);
+  const shiftSuffix =
+    ageShift.ageYearsDelta !== 0 || ageShift.ageStageOffset !== 0
+      ? `|shift:${ageShift.ageYearsDelta}:${ageShift.ageStageOffset}`
+      : '';
+  if (!lifeCycle || lifeCycle.eggIncubation !== undefined) return shiftSuffix;
+  return `${lifeCycle.stageTableId}|${lifeCycle.currentStageId}|${lifeCycle.agingPenaltiesLockedAtStageId ?? ''}|${lifeCycle.genderId ?? ''}${shiftSuffix}`;
 }
 
 function evaluateJuvenileMaturationDomestication(state: GameState, entityId: EntityId): GameState {

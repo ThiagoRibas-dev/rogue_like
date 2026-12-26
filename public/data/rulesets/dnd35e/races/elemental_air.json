@@ -50,15 +50,6 @@
           "tierIndex": 1,
           "hitDice": 2,
           "sizeCategory": "small",
-          "abilityAdjustmentsDelta": {
-            "str": 0,
-            "dex": 0,
-            "con": 0,
-            "int": 0,
-            "wis": 0,
-            "cha": 0
-          },
-          "naturalArmorBonusDelta": 0,
           "frightfulPresence": false,
           "unlockedNaturalWeapons": [
             {
@@ -73,7 +64,16 @@
               "critMultiplier": 2
             }
           ],
-          "cr": 1
+          "cr": 1,
+          "abilityAdjustmentsStep": {
+            "str": 0,
+            "dex": 0,
+            "con": 0,
+            "int": 0,
+            "wis": 0,
+            "cha": 0
+          },
+          "naturalArmorBonusStep": 0
         },
         {
           "tierId": "medium",
@@ -81,16 +81,6 @@
           "tierIndex": 2,
           "hitDice": 4,
           "sizeCategory": "medium",
-          "abilityAdjustmentsDelta": {
-            "str": 2,
-            "dex": 4,
-            "con": 2,
-            "int": 0,
-            "wis": 0,
-            "cha": 0
-          },
-          "naturalArmorBonusDelta": 1,
-          "frightfulPresence": false,
           "unlockedNaturalWeapons": [
             {
               "id": "slam",
@@ -104,7 +94,16 @@
               "critMultiplier": 2
             }
           ],
-          "cr": 3
+          "cr": 3,
+          "abilityAdjustmentsStep": {
+            "str": 2,
+            "dex": 4,
+            "con": 2,
+            "int": 0,
+            "wis": 0,
+            "cha": 0
+          },
+          "naturalArmorBonusStep": 1
         },
         {
           "tierId": "large",
@@ -112,16 +111,6 @@
           "tierIndex": 3,
           "hitDice": 8,
           "sizeCategory": "large",
-          "abilityAdjustmentsDelta": {
-            "str": 6,
-            "dex": 8,
-            "con": 4,
-            "int": 2,
-            "wis": 0,
-            "cha": 0
-          },
-          "naturalArmorBonusDelta": 2,
-          "frightfulPresence": false,
           "damageReduction": {
             "amount": 5,
             "bypassTags": [
@@ -141,7 +130,16 @@
               "critMultiplier": 2
             }
           ],
-          "cr": 5
+          "cr": 5,
+          "abilityAdjustmentsStep": {
+            "str": 4,
+            "dex": 4,
+            "con": 2,
+            "int": 2,
+            "wis": 0,
+            "cha": 0
+          },
+          "naturalArmorBonusStep": 1
         },
         {
           "tierId": "huge",
@@ -149,16 +147,6 @@
           "tierIndex": 4,
           "hitDice": 16,
           "sizeCategory": "huge",
-          "abilityAdjustmentsDelta": {
-            "str": 10,
-            "dex": 12,
-            "con": 6,
-            "int": 4,
-            "wis": 0,
-            "cha": 0
-          },
-          "naturalArmorBonusDelta": 3,
-          "frightfulPresence": false,
           "damageReduction": {
             "amount": 5,
             "bypassTags": [
@@ -178,7 +166,16 @@
               "critMultiplier": 2
             }
           ],
-          "cr": 7
+          "cr": 7,
+          "abilityAdjustmentsStep": {
+            "str": 4,
+            "dex": 4,
+            "con": 2,
+            "int": 2,
+            "wis": 0,
+            "cha": 0
+          },
+          "naturalArmorBonusStep": 1
         },
         {
           "tierId": "greater",
@@ -186,16 +183,6 @@
           "tierIndex": 5,
           "hitDice": 21,
           "sizeCategory": "huge",
-          "abilityAdjustmentsDelta": {
-            "str": 12,
-            "dex": 14,
-            "con": 6,
-            "int": 4,
-            "wis": 0,
-            "cha": 0
-          },
-          "naturalArmorBonusDelta": 5,
-          "frightfulPresence": false,
           "damageReduction": {
             "amount": 10,
             "bypassTags": [
@@ -215,7 +202,16 @@
               "critMultiplier": 2
             }
           ],
-          "cr": 9
+          "cr": 9,
+          "abilityAdjustmentsStep": {
+            "str": 2,
+            "dex": 2,
+            "con": 0,
+            "int": 0,
+            "wis": 0,
+            "cha": 0
+          },
+          "naturalArmorBonusStep": 2
         },
         {
           "tierId": "elder",
@@ -223,16 +219,6 @@
           "tierIndex": 6,
           "hitDice": 24,
           "sizeCategory": "huge",
-          "abilityAdjustmentsDelta": {
-            "str": 14,
-            "dex": 16,
-            "con": 6,
-            "int": 4,
-            "wis": 0,
-            "cha": 0
-          },
-          "naturalArmorBonusDelta": 6,
-          "frightfulPresence": false,
           "damageReduction": {
             "amount": 10,
             "bypassTags": [
@@ -252,7 +238,16 @@
               "critMultiplier": 2
             }
           ],
-          "cr": 11
+          "cr": 11,
+          "abilityAdjustmentsStep": {
+            "str": 2,
+            "dex": 2,
+            "con": 0,
+            "int": 0,
+            "wis": 0,
+            "cha": 0
+          },
+          "naturalArmorBonusStep": 1
         }
       ]
     },
@@ -310,6 +305,7 @@
     },
     "hasPounce": false,
     "singleActionsOnly": false,
-    "cr": 1
+    "cr": 1,
+    "stageTableId": "ageless"
   }
 }

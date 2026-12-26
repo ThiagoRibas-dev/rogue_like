@@ -45,7 +45,8 @@ export function fleeBehavior(
   let threatY = pos.y;
   let threatZ = selfZ;
 
-  const explicitThreatId = params.threatEntityId as EntityId | undefined;
+  const rawThreatId = params.threatEntityId;
+  const explicitThreatId = typeof rawThreatId === 'number' ? (rawThreatId as EntityId) : undefined;
   if (explicitThreatId !== undefined && explicitThreatId !== entityId) {
     const explicitPos = getComponent(state, explicitThreatId, ComponentType.Position);
     const explicitFighter = getComponent(state, explicitThreatId, ComponentType.Fighter);

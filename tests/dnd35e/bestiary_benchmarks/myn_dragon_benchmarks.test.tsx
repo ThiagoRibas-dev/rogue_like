@@ -396,14 +396,14 @@ describe('Phase E.7 — 3-Chassis Myn Benchmarks (Gold / Purple / Iron Dragons) 
     const finalDnd = getDnD35EntityData(state, mynId);
     expect(finalDnd.ageCategoryId).toBe('very_young');
     expect(finalDnd.alignment).toBe('LG');
-    expect(finalDnd.levelAdjustment).toBe(7); // Purple Very Young (3) + Phrenic (2) + Sanctified (2)
+    expect(finalDnd.levelAdjustment).toBe(9); // Purple Very Young (5) + Phrenic (2) + Sanctified (2)
     expect(finalDnd.powerResistance).toBe(24);
     expect(finalDnd.feats).toContain('power_attack');
     expect(finalDnd.feats).toContain('improved_bull_rush');
 
     const chassis = aggregateProgressionChassis(finalDnd.tracks, 0, finalDnd.levelAdjustment ?? 0);
     expect(chassis.totalHD).toBe(14);
-    expect(chassis.ecl).toBe(21);
+    expect(chassis.ecl).toBe(23);
     expect(chassis.totalBab).toBe(12); // 10 + 1 + 1
 
     // Tri-Mode Breath in Quickcast & Energy Blade excludes Bite while replacing iterative attacks

@@ -306,6 +306,8 @@ export const DND35E_TRAIT_TAG = {
   DungeonCrasher2: 'trait:dungeon_crasher_2',
   NoProvokeMovementAoo: 'trait:no_provoke_movement_aoo',
   WaterBreathing: 'trait:water_breathing',
+  Cloudwalking: 'trait:cloudwalking',
+  Icewalking: 'trait:icewalking',
   Immovable: 'trait:immovable',
   AuraOfCalm: 'trait:aura_of_calm',
   TumbleAcrobaticDefense: 'trait:tumble_acrobatic_defense',
@@ -522,10 +524,15 @@ export const DND35E_RULE_KEY = {
   DomainLevelUsesCharacterLevel: 'domain_level_uses_character_level',
   IgnoreNaturalUndergrowthDifficultTerrain: 'ignore_difficult_terrain:natural_undergrowth',
   MovementSpeedFromLandPrefix: 'movement_speed_from_land:',
+  MovementSpeedFixedPrefix: 'movement_speed_fixed:',
   FlySpeedFromLandMultiplier: 'movement_speed_from_land:fly',
   SwimSpeedFromLandMultiplier: 'movement_speed_from_land:swim',
   ClimbSpeedFromLandMultiplier: 'movement_speed_from_land:climb',
   BurrowSpeedFromLandMultiplier: 'movement_speed_from_land:burrow',
+  FlySpeedFixed: 'movement_speed_fixed:fly',
+  SwimSpeedFixed: 'movement_speed_fixed:swim',
+  ClimbSpeedFixed: 'movement_speed_fixed:climb',
+  BurrowSpeedFixed: 'movement_speed_fixed:burrow',
   ImmuneEnvironmentalHeatCold: 'immune_environmental_heat_cold'
 } as const;
 

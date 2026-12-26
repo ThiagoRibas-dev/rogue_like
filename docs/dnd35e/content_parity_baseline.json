@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
-  "rulesetFilesScanned": 1796,
+  "rulesetFilesScanned": 1798,
   "rulesetDirCount": 21,
   "rulesetTopLevelCount": 12,
-  "unitsEvaluated": 2461,
+  "unitsEvaluated": 2464,
   "campaignsScanned": [
     "default",
     "dnd35e-crypt",
@@ -12,7 +12,7 @@
     "shroudgarde"
   ],
   "totalsByClassification": {
-    "wired": 2000,
+    "wired": 2003,
     "prose-only": 130,
     "tag-or-schema-mismatch": 184,
     "missing-reference": 1,
@@ -358,10 +358,10 @@
     },
     {
       "registry": "spells",
-      "fileCount": 514,
-      "unitsScanned": 514,
+      "fileCount": 516,
+      "unitsScanned": 516,
       "countsByClassification": {
-        "wired": 430,
+        "wired": 432,
         "prose-only": 0,
         "tag-or-schema-mismatch": 82,
         "missing-reference": 1,
@@ -371,9 +371,9 @@
     {
       "registry": "stage_tables.json",
       "fileCount": 1,
-      "unitsScanned": 18,
+      "unitsScanned": 19,
       "countsByClassification": {
-        "wired": 18,
+        "wired": 19,
         "prose-only": 0,
         "tag-or-schema-mismatch": 0,
         "missing-reference": 0,

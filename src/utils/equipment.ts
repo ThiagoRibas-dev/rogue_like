@@ -46,6 +46,22 @@ export function getSlotLimbGroupKey(slot: EquipmentSlotInstance): string {
 }
 
 /**
+ * Counts distinct physical hand-wielding limbs across an actor's equipment slots,
+ * deduplicating co-located hand/wield slots by `getSlotLimbGroupKey` and excluding suppressed slots.
+ *
+ * @param slots Equipment slot instances to inspect.
+ * @returns Number of active physical hands.
+ */
+export function countPhysicalHandSlots(slots: ReadonlyArray<EquipmentSlotInstance>): number {
+  const seenLimbs = new Set<string>();
+  for (const slot of slots) {
+    if (slot.suppressed === true || !isHandWieldSlot(slot)) continue;
+    seenLimbs.add(getSlotLimbGroupKey(slot));
+  }
+  return seenLimbs.size;
+}
+
+/**
  * Reports whether an item floats/acts autonomously without occupying an actor's hand
  * (e.g., an *Animated* shield).
  *

@@ -67,6 +67,8 @@ export interface ActiveStatusEffectMetadata {
   readonly saveReplacementEffectTagsAny?: ReadonlyArray<string> | undefined;
   readonly auraAnchor?: ActiveStatusAuraAnchor | undefined;
   readonly grantedModifiers?: ReadonlyArray<ActiveStatusModifierEntry> | undefined;
+  readonly ageYearsDelta?: number | undefined;
+  readonly ageStageOffset?: number | undefined;
 }
 
 /** Built-in Console condition flag semantics extended declaratively via `campaign.conditionFlags`. */

@@ -24,7 +24,7 @@
 - [D&D 3.5e: Magic of Incarnum & Chakra Binds (4 files)](#d-d-3-5e-magic-of-incarnum-chakra-binds)
 - [D&D 3.5e: Magic, Spellbooks & Psionics (6 files)](#d-d-3-5e-magic-spellbooks-psionics)
 - [D&D 3.5e: Magic, Spells, Psionics & Effects (6 files)](#d-d-3-5e-magic-spells-psionics-effects)
-- [D&D 3.5e: Monster Engines & Templates (2 files)](#d-d-3-5e-monster-engines-templates)
+- [D&D 3.5e: Monster Engines & Templates (3 files)](#d-d-3-5e-monster-engines-templates)
 - [D&D 3.5e: Races, Templates, Bestiary & Companions (11 files)](#d-d-3-5e-races-templates-bestiary-companions)
 - [D&D 3.5e: Ruleset Definitions & Math (3 files)](#d-d-3-5e-ruleset-definitions-math)
 - [D&D 3.5e: Ruleset Types & Schemas (10 files)](#d-d-3-5e-ruleset-types-schemas)
@@ -429,12 +429,13 @@
 
 ## D&D 3.5e: Monster Engines & Templates
 
-**Modules in this domain:** 2
+**Modules in this domain:** 3
 
 | File | Tier | Responsibility | Canonical Entry Points | Ownership Boundary (Includes / Excludes) | Anti-Patterns |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| `src/rulesets/dnd35e/families/dragon_tier_effects.ts` | `tier2_cartridge` | Single Point of Contact (SPOC) for True Dragon age-tier stat snapshots, tall/long natural weapon reach resolution, progressive age-tier synchronization, and filtered breath weapon mode lookup. | `BREATH_WEAPON_POOL_PREFIX`, `resolveDragonNaturalWeaponWithReach`, `resolveDragonTierSnapshot`, `syncEntityDragonAgeTier`, `buildRaceHitDieTrack`, `resolveActorBreathWeaponModes`, `findActorBreathWeaponPoolDescriptor` | **Includes:** Acyclic Dragon RHD tier resolution and breath weapon descriptor filtering.<br>**Excludes:** Runtime combat breath damage/save execution (owned by breath_weapon_resolver.ts). | • Do not import combat or cartridge runtime modules into dragon_tier_effects.ts. |
+| `src/rulesets/dnd35e/families/dragon_tier_effects.ts` | `tier2_cartridge` | Single Point of Contact (SPOC) for True Dragon age-tier stat snapshots, tall/long natural weapon reach resolution, progressive age-tier synchronization, and filtered breath weapon mode lookup. | `BREATH_WEAPON_POOL_PREFIX`, `resolveDragonTierSnapshot`, `buildRaceHitDieTrack`, `resolveActorBreathWeaponModes`, `findActorBreathWeaponPoolDescriptor` | **Includes:** Acyclic Dragon RHD tier resolution and breath weapon descriptor filtering.<br>**Excludes:** Runtime combat breath damage/save execution (owned by breath_weapon_resolver.ts). | • Do not import combat or cartridge runtime modules into dragon_tier_effects.ts. |
 | `src/rulesets/dnd35e/families/progression_tier_lookup.ts` | `tier2_cartridge` | Acyclic Single Point of Contact (SPOC) resolving an actor's active RHD progression tier from ageCategoryId or racial Hit Dice count. | `DRAGON_AGE_CATEGORY_INDEX_BY_ID`, `resolveHighestDragonTierForHd`, `resolveActiveProgressionTier` | **Includes:** Pure read-only lookup of DnD35ProgressionTier from DnD35EntityData and DnD35RaceDefinition.<br>**Excludes:** Natural weapon synthesis, breath execution, or runtime entity mutation (owned by dragon_tier_effects.ts and breath_weapon_resolver.ts). | • Never duplicate ageCategoryId ? tiers.find(...) lookups outside resolveActiveProgressionTier. |
+| `src/rulesets/dnd35e/families/progression_tier_projection.ts` | `tier2_cartridge` | Memoized SPOC folding stepwise-diff rhdProgression.tiers (with carry-forward fields) and projecting reversible Horizon-3 age shifts (ageYearsDelta / ageStageOffset) without mutating Horizon-1 base stats or levelHistory. | `foldProgressionTierSnapshot`, `resolveEffectiveProgressionTier`, `resolveDragonNaturalWeaponWithReach` | **Includes:** Stepwise tier folding, carry-forward resolution, natural weapon scaling/reach, magic DR bypass gating, and reversible Horizon-3 age-shift clamping.<br>**Excludes:** Destructive entity mutation or modifying levelHistory/abilityScores.base. | • Never mutate abilityScores.base, SR, or DR destructively on tier transitions; always project via foldProgressionTierSnapshot / resolveEffectiveProgressionTier. |
 
 ## D&D 3.5e: Races, Templates, Bestiary & Companions
 

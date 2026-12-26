@@ -8,6 +8,7 @@ import { computeCalendarDayFromState } from '../../../core/ecs/ecs_lifecycle.ts'
 import { DND35E_SLA_KEY } from '../constants/protocol_keys.constants.ts';
 import { parseParameterizedFeatId } from '../effect_bundle.ts';
 import { DRAGON_AGE_CATEGORY_INDEX_BY_ID, resolveActiveProgressionTier } from '../families/progression_tier_lookup.ts';
+import { foldProgressionTierSnapshot } from '../families/progression_tier_projection.ts';
 import { aggregateProgressionChassis } from '../progression.ts';
 import { collectRaceSlaUnlocks, mergeSlaUsesPerDay } from '../races.ts';
 import type { DnD35ActorSpellLikeAbilityEntry, DnD35EntityData } from '../types/dnd35e.types.ts';
@@ -190,12 +191,14 @@ export function resolveSlaCasterLevel(
       const activeTier = raceDef
         ? resolveActiveProgressionTier({ ageCategoryId: dndData.ageCategoryId, tracks }, raceDef, sysContent?.classes)
         : undefined;
+      const folded = activeTier && raceDef ? foldProgressionTierSnapshot(raceDef, activeTier.tierId) : undefined;
       const tierIndex =
+        folded?.tier.tierIndex ??
         activeTier?.tierIndex ??
         (dndData.ageCategoryId !== undefined ? (DRAGON_AGE_CATEGORY_INDEX_BY_ID[dndData.ageCategoryId] ?? 1) : 1);
-      const innateClassId = entry.classId ?? activeTier?.innateCastingClassId ?? 'sorcerer';
+      const innateClassId = entry.classId ?? folded?.innateCastingClassId ?? 'sorcerer';
       const spellbookCl = dndData.spellbooksByClass?.[innateClassId]?.effectiveCasterLevel ?? 0;
-      const innateTierCl = activeTier?.innateCasterLevel ?? 0;
+      const innateTierCl = folded?.innateCasterLevel ?? 0;
       return Math.max(1, tierIndex, spellbookCl, innateTierCl);
     }
     case 'racial_hd': {

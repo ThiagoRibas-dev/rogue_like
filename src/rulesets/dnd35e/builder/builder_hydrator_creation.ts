@@ -477,13 +477,18 @@ export function applyCharacterCreationToPlayer(
   runningState = evaluateActorGearInvariants(runningState, entityId);
 
   if (getComponent(runningState, entityId, ComponentType.LifeCycle) === undefined) {
-    const isExternalRhdTier = raceDef.rhdProgression?.tiers !== undefined && raceDef.rhdProgression.tiers.length > 0;
-    const candidateStageTableId = isExternalRhdTier ? 'dragon_external' : draft.raceId;
+    const tierKind = raceDef.rhdProgression?.tierSynthesizerKind;
+    const candidateStageTableId =
+      raceDef.stageTableId ??
+      (tierKind === 'dragon' ? 'dragon_external' : tierKind === 'elemental' ? 'ageless' : draft.raceId);
     if (resolveLifeStageTable(runningState, candidateStageTableId) !== undefined) {
+      const createdDnd = getDnD35EntityData(runningState, entityId);
       runningState = addComponent(
         runningState,
         entityId,
-        createLifeCycleComponentForActor(runningState, candidateStageTableId)
+        createLifeCycleComponentForActor(runningState, candidateStageTableId, {
+          ...(createdDnd.ageCategoryId !== undefined ? { initialStageId: createdDnd.ageCategoryId } : {})
+        })
       );
     }
   }

@@ -393,6 +393,10 @@ export interface ActiveStatusEffect {
   readonly auraAnchor?: ActiveStatusAuraAnchor | undefined;
   /** Inline typed modifiers projected directly into ruleset stat evaluation without requiring a separate `campaign.status` entry. */
   readonly grantedModifiers?: ReadonlyArray<ActiveStatusModifierEntry> | undefined;
+  /** Signed temporary shift in chronological age (years) projected non-destructively in Horizon 3. */
+  readonly ageYearsDelta?: number | undefined;
+  /** Signed temporary shift in life-stage / progression-tier index projected non-destructively in Horizon 3. */
+  readonly ageStageOffset?: number | undefined;
 }
 
 /**

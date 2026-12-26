@@ -1,9 +1,14 @@
+import { buildAnatomyEquipmentSlots } from '../../../systems/inventory.system.ts';
+import type { CampaignData } from '../../../types/campaign.types.ts';
+import type { EquipmentSlotInstance } from '../../../types/components.types.ts';
+import { countPhysicalHandSlots } from '../../../utils/equipment.ts';
+import { resolveActiveProgressionTier } from '../families/progression_tier_lookup.ts';
 import { resolveActorSpellAndPowerResistance } from '../magic/resistance_resolver.ts';
+import { resolveSlaCasterLevel } from '../magic/sla_scaling.ts';
 import { dndFloor } from '../math/multipliers.ts';
 import { computeEffectiveClassCastingLevel } from '../progression.ts';
 import { resolveSpellLevelForActorClass } from '../progression/ledger_features_spells.ts';
 import { evaluateRacialModifiers } from '../races.ts';
-import { resolveActiveProgressionTier } from '../families/progression_tier_lookup.ts';
 import type {
   DnD35CharacterLevelRecord,
   DnD35EntityData,
@@ -19,9 +24,23 @@ const HALF_CASTER_MIN_CLASS_LEVEL = 4;
 /** Divisor for half-caster Caster Level (`floor(effectiveClassLevel / 2)`). */
 const HALF_CASTER_CL_DIVISOR = 2;
 
-/** Hand count for 6-armed Marilith body plans (`6`) vs standard humanoid/quadruped (`2`). */
-export const MARILITH_HAND_COUNT = 6;
-export const DEFAULT_HAND_COUNT = 2;
+/**
+ * Resolves the physical hand count for prerequisite checks from live equipment slots
+ * or the actor's declarative Tier 1 anatomy body plan (zero hardcoded body-plan ID branches).
+ *
+ * @param anatomyBodyPlan Optional anatomy body plan identifier (defaults to `'humanoid_biped'`).
+ * @param equipmentSlots Optional live equipment slots (preferred when available).
+ * @param campaign Optional CampaignData containing custom `anatomyBodyPlans`.
+ * @returns Number of active physical hand-wielding limbs.
+ */
+export function resolveAnatomyHandCount(
+  anatomyBodyPlan?: string,
+  equipmentSlots?: ReadonlyArray<EquipmentSlotInstance>,
+  campaign?: Readonly<CampaignData>
+): number {
+  const slots = equipmentSlots ?? buildAnatomyEquipmentSlots(anatomyBodyPlan ?? 'humanoid_biped', campaign);
+  return countPhysicalHandSlots(slots);
+}
 
 /**
  * Computes the effective Caster Level for a single class track per D&D 3.5e SRD rules.
@@ -315,14 +334,23 @@ export function computeMaxSlaCasterLevel(
 
   const evalSlaCl = (
     formula: 'fixed' | 'total_hd' | 'class_level' | 'racial_hd' | 'tier_or_caster_level' | undefined,
-    fixedCl: number | undefined
+    fixedCl: number | undefined,
+    classId?: string | undefined
   ): number => {
     if (formula === 'fixed') return fixedCl ?? 1;
     if (formula === 'tier_or_caster_level') {
-      const innateCls = activeTier?.innateCastingClassId ?? 'sorcerer';
-      const sbCl = dndData.spellbooksByClass?.[innateCls]?.effectiveCasterLevel ?? 0;
-      const tierCl = activeTier?.innateCasterLevel ?? 0;
-      return Math.max(1, activeTier?.tierIndex ?? 1, sbCl, tierCl);
+      return resolveSlaCasterLevel(
+        {
+          spellId: '',
+          usesPerDay: 1,
+          casterLevelFormula: 'tier_or_caster_level',
+          scalingAbility: 'cha',
+          sourceId: dndData.raceId ?? 'racial',
+          ...(classId !== undefined ? { classId } : {})
+        },
+        dndData,
+        sysContent
+      );
     }
     if (formula === 'class_level') return Math.max(1, classLevel);
     if (formula === 'racial_hd') return Math.max(1, racialHd);
@@ -330,7 +358,7 @@ export function computeMaxSlaCasterLevel(
   };
 
   for (const sla of dndData.spellLikeAbilities ?? []) {
-    maxSlaCl = Math.max(maxSlaCl, evalSlaCl(sla.casterLevelFormula, sla.fixedCasterLevel));
+    maxSlaCl = Math.max(maxSlaCl, evalSlaCl(sla.casterLevelFormula, sla.fixedCasterLevel, sla.classId));
   }
 
   if (raceDef) {

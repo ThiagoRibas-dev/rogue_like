@@ -189,7 +189,9 @@ export function applyRaceToActorChassis(
   }
 ): AppliedRaceResult {
   const tierSnap = options?.tierId ? resolveDragonTierSnapshot(race, options.tierId) : undefined;
-  const effectiveAdj = tierSnap?.abilityAdjustments ?? {
+  // Horizon 1 immutability: bake ONLY Tier 0 race.abilityAdjustments into abilityScores.base;
+  // active progression tier deltas are projected non-destructively in the DAG.
+  const effectiveAdj = {
     str: race.abilityAdjustments.str,
     dex: race.abilityAdjustments.dex,
     con: race.abilityAdjustments.con,
@@ -367,11 +369,8 @@ export function applyRaceToActorChassis(
     land: race.movementModes?.land ?? race.baseLandSpeedFt
   };
 
-  // Natural Armor
-  const naturalArmorBonus = Math.max(
-    base.naturalArmorBonus,
-    tierSnap?.naturalArmorBonus ?? race.naturalArmorBonus ?? 0
-  );
+  // Natural Armor (Tier 0 base only — progression tier NA delta is projected non-destructively in the DAG)
+  const naturalArmorBonus = Math.max(base.naturalArmorBonus, race.naturalArmorBonus ?? 0);
 
   // Energy Resistances
   const energyResistance: Record<string, number> = { ...base.energyResistance };
