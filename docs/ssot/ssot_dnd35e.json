@@ -1,4 +1,20 @@
 {
+  "src/rulesets/dnd35e/constants/martial_disciplines.constants.ts": {
+    "domain": "D&D 3.5e: Constants, Protocol Keys & Registries",
+    "tier": "tier2_cartridge",
+    "responsibility": "Leaf constants mapping Tome of Battle martial disciplines to their canonical key skills and preferred weapons, breaking import cycles between effect_bundle.ts and combat/initiator.ts.",
+    "canonicalEntryPoints": [
+      "DISCIPLINE_KEY_SKILL_MAP",
+      "DISCIPLINE_PREFERRED_WEAPONS_MAP"
+    ],
+    "ownershipBoundary": {
+      "includes": "Static discipline-to-key-skill and discipline-to-preferred-weapon lookup maps.",
+      "excludes": "Initiator level calculations or maneuver execution logic (owned by combat/initiator.ts and combat/maneuver_resolver.ts)."
+    },
+    "antiPatterns": [
+      "Never duplicate discipline key-skill mappings outside martial_disciplines.constants.ts."
+    ]
+  },
   "src/rulesets/dnd35e/magic/taint.ts": {
     "domain": "D&D 3.5e: Magic, Spells, Psionics & Effects",
     "tier": "tier2_cartridge",
@@ -4060,7 +4076,6 @@
     "tier": "tier2_cartridge",
     "responsibility": "Computes D&D 3.5e Initiator Level (full + half non-initiator), max learnable maneuver level, discipline counts, shared maneuver/stance/feat validation (SPOC #6), tactical deck policy aggregation, and actor deck/buffer synchronization.",
     "canonicalEntryPoints": [
-      "DISCIPLINE_KEY_SKILL_MAP",
       "countBaseFeatOccurrences",
       "computeActorInitiatorLevel",
       "computeMaxLearnableManeuverLevel",

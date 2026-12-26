@@ -19,12 +19,17 @@ import type { MeleeAttackIntent } from '../../../types/intents/combat.intents.ts
 import { IntentType } from '../../../types/intents/intent.enum.ts';
 import { isHostile } from '../../../utils/faction.ts';
 import {
+  canMakeAttackOfOpportunity,
+  consumeAttackOfOpportunity,
   consumeStandardActionFromBudget,
   filterAndOrderAoOReactors,
   type CandidateAoOReactor
 } from '../action_economy.ts';
 import { executeCombatStrikeExchange, type StrikeManeuverOverlay } from '../combat/combat_exchange_pipeline.ts';
-import { evaluateOffTurnImmediateReactions } from '../combat/immediate_reactions.ts';
+import {
+  evaluateAllyAttackInterceptReactions,
+  evaluateOffTurnImmediateReactions
+} from '../combat/immediate_reactions.ts';
 import { DND35E_COMBAT_EFFECT_TAG, DND35E_RULE_KEY } from '../constants/protocol_keys.constants.ts';
 import { collectActorEffectBundles } from '../effect_bundle.ts';
 import { evaluateDiceExpression } from '../math/dice.ts';
@@ -60,6 +65,7 @@ export function resolveDnD35eMeleeAttack(
   intent: MeleeAttackIntent,
   options?: {
     readonly isChargeAttack?: boolean | undefined;
+    readonly allowFullAttackOnCharge?: boolean | undefined;
     readonly interaction?: InteractionChain | undefined;
     readonly skipActionBudgetCheck?: boolean | undefined;
     readonly forceSingleStrike?: boolean | undefined;
@@ -71,6 +77,7 @@ export function resolveDnD35eMeleeAttack(
     readonly isMovementAoo?: boolean | undefined;
     readonly isAttackOfOpportunity?: boolean | undefined;
     readonly defenderEffectTags?: ReadonlyArray<string> | undefined;
+    readonly incomingDamageMultiplier?: number | undefined;
   }
 ): { state: GameState; success: boolean } {
   const { entityId: attackerId, defenderId } = intent;
@@ -201,6 +208,30 @@ export function resolveDnD35eMeleeAttack(
     };
   }
 
+  let effectiveDefenderId = defenderId;
+  let effectiveIncomingDamageMultiplier = options?.incomingDamageMultiplier;
+  if (options?.skipOffTurnReactions !== true) {
+    const interceptRes = evaluateAllyAttackInterceptReactions(activeState, attackerId, effectiveDefenderId, {
+      ...(options?.isChargeAttack !== undefined ? { isChargeAttack: options.isChargeAttack } : {}),
+      ...(options?.skipActionBudgetCheck !== undefined ? { skipActionBudgetCheck: options.skipActionBudgetCheck } : {}),
+      interaction: actionInteraction,
+      isRangedAttack: false
+    });
+    activeState = interceptRes.state;
+    if (interceptRes.promptedForReaction) {
+      return { state: activeState, success: true };
+    }
+    if (interceptRes.intercepted && interceptRes.redirectedToId !== undefined) {
+      effectiveDefenderId = interceptRes.redirectedToId;
+      effectiveIncomingDamageMultiplier = interceptRes.incomingDamageMultiplier;
+    }
+  }
+  const effectiveTargetFighter =
+    effectiveDefenderId === defenderId
+      ? targetFighter
+      : ((getComponent(activeState, effectiveDefenderId, ComponentType.Fighter) as FighterComponent | undefined) ??
+        targetFighter);
+
   const contextualDefenderEffectTags: string[] = [...(options?.defenderEffectTags ?? [])];
   if (options?.isMovementAoo === true) {
     contextualDefenderEffectTags.push(DND35E_COMBAT_EFFECT_TAG.AooMovement, DND35E_COMBAT_EFFECT_TAG.AttackAoo);
@@ -211,8 +242,11 @@ export function resolveDnD35eMeleeAttack(
   const prep = prepareMeleeAttackCombatantsAndBudget({
     activeState,
     attackerId,
-    defenderId,
+    defenderId: effectiveDefenderId,
     isChargeAttack: options?.isChargeAttack,
+    ...(options?.allowFullAttackOnCharge !== undefined
+      ? { allowFullAttackOnCharge: options.allowFullAttackOnCharge }
+      : {}),
     forceSingleStrike: options?.forceSingleStrike,
     skipActionBudgetCheck: options?.skipActionBudgetCheck,
     ...(contextualDefenderEffectTags.length > 0 ? { defenderEffectTags: contextualDefenderEffectTags } : {})
@@ -223,7 +257,7 @@ export function resolveDnD35eMeleeAttack(
 
   let runningState = prep.runningState;
   let anyStrikeAttempted = false;
-  let defenderHpRemaining = targetFighter.hp;
+  let defenderHpRemaining = effectiveTargetFighter.hp;
   let cleavesUsedThisTurn = 0;
   const hitsByNaturalWeaponId: Record<string, number> = {};
 
@@ -241,10 +275,16 @@ export function resolveDnD35eMeleeAttack(
       }
     }
     if ((options?.enforceReach === true || prep.isFullAttack) && strike.isRanged !== true) {
-      const strikeReachCheck = isTargetWithinMeleeReach(runningState, attackerId, defenderId, prep.attackerEval, {
-        strikeReachFtOverride: strike.reachFt,
-        strikesAdjacentOverride: strike.strikesAdjacent
-      });
+      const strikeReachCheck = isTargetWithinMeleeReach(
+        runningState,
+        attackerId,
+        effectiveDefenderId,
+        prep.attackerEval,
+        {
+          strikeReachFtOverride: strike.reachFt,
+          strikesAdjacentOverride: strike.strikesAdjacent
+        }
+      );
       if (!strikeReachCheck.inReach) {
         continue;
       }
@@ -254,7 +294,7 @@ export function resolveDnD35eMeleeAttack(
     const exchangeRes = executeCombatStrikeExchange({
       state: runningState,
       attackerId,
-      defenderId,
+      defenderId: effectiveDefenderId,
       strike,
       strikeIndex: sIdx,
       totalStrikes: prep.strikes.length,
@@ -269,7 +309,10 @@ export function resolveDnD35eMeleeAttack(
       isChargeAttack: prep.isChargeAttack,
       interaction: actionInteraction,
       ...(options?.forcedAttackRoll !== undefined ? { forcedAttackRoll: options.forcedAttackRoll } : {}),
-      ...(options?.strikeOverlay !== undefined ? { strikeOverlay: options.strikeOverlay } : {})
+      ...(options?.strikeOverlay !== undefined ? { strikeOverlay: options.strikeOverlay } : {}),
+      ...(effectiveIncomingDamageMultiplier !== undefined
+        ? { incomingDamageMultiplier: effectiveIncomingDamageMultiplier }
+        : {})
     });
 
     runningState = exchangeRes.state;
@@ -298,8 +341,9 @@ export function resolveDnD35eMeleeAttack(
         if ((hitsByNaturalWeaponId[rend.requiredNaturalWeaponId] ?? 0) < rend.minHitsInRoutine) continue;
         const strBonus = strMod > 0 ? dndFloor(strMod * rend.strMultiplier) : strMod;
         const rendDmg = Math.max(1, evaluateDiceExpression(rend.damageDice).total + strBonus);
-        const existingDmg = getComponent(runningState, defenderId, ComponentType.Damage) as DamageComponent | undefined;
-        runningState = addComponent(runningState, defenderId, {
+        const existingDmg = getComponent(runningState, effectiveDefenderId, ComponentType.Damage) as
+          DamageComponent | undefined;
+        runningState = addComponent(runningState, effectiveDefenderId, {
           type: ComponentType.Damage,
           instances: [
             ...(existingDmg?.instances ?? []),
@@ -313,7 +357,7 @@ export function resolveDnD35eMeleeAttack(
         });
         runningState = processDnD35eDamage(runningState);
         const attName = resolveEntityDisplayName(runningState, attackerId, 'Creature');
-        const defName = resolveEntityDisplayName(runningState, defenderId, 'Target');
+        const defName = resolveEntityDisplayName(runningState, effectiveDefenderId, 'Target');
         runningState = addMessage(
           runningState,
           `[${rend.label ?? 'Rend'}] ${attName} latches on with both ${rend.requiredNaturalWeaponId} attacks and rends ${defName} for ${rendDmg} ${rend.damageType} damage!`,
@@ -389,6 +433,7 @@ export function resolveMovementProvokedAttacksOfOpportunity(
     candidates.push({
       reactorId: candId,
       aooRemaining: candBudget.aooRemaining,
+      ...(candBudget.unlimitedAoO === true ? { unlimitedAoO: true } : {}),
       isFlatFooted: candBudget.isFlatFooted,
       hasCombatReflexes,
       isArmedOrThreatening: true,
@@ -419,10 +464,10 @@ export function resolveMovementProvokedAttacksOfOpportunity(
 
     const rData = getDnD35EntityData(runningState, reactorId);
     const rBudget = rData.actionBudget ?? hydrateEntityRoundActionBudget(runningState, reactorId);
-    if (rBudget.aooRemaining < 1) continue;
+    if (!canMakeAttackOfOpportunity(rBudget)) continue;
     runningState = setDnD35EntityData(runningState, reactorId, {
       ...rData,
-      actionBudget: { ...rBudget, aooRemaining: rBudget.aooRemaining - 1 }
+      actionBudget: consumeAttackOfOpportunity(rBudget)
     });
 
     const aooRes = resolveDnD35eMeleeAttack(

@@ -28,13 +28,6 @@
         "value": 1,
         "type": "threat_expansion"
       }
-    ],
-    "ruleOverrides": [
-      {
-        "id": "double_weapon_threat_range",
-        "ruleKey": "double_weapon_threat_range",
-        "value": true
-      }
     ]
   }
 }

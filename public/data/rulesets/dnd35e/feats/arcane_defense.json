@@ -22,7 +22,8 @@
         "type": "untyped",
         "condition": {
           "effectTagsAny": [
-            "effect:spell"
+            "classification:spell",
+            "classification:sp"
           ]
         }
       }

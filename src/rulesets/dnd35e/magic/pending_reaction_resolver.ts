@@ -8,7 +8,7 @@ import { addComponent } from '../../../core/ecs/ecs_core.ts';
 import { resolveEntityDisplayName } from '../../../core/ecs/ecs_display.ts';
 import { addMessage, MessageLogCategory } from '../../../systems/message.system.ts';
 import { ComponentType } from '../../../types/components.types.ts';
-import type { GameState, PendingReactionDeferredContext } from '../../../types/game-state.types.ts';
+import type { EntityId, GameState, PendingReactionDeferredContext } from '../../../types/game-state.types.ts';
 import { IntentType } from '../../../types/intents/intent.enum.ts';
 import { consumeStandardActionFromBudget } from '../action_economy.ts';
 import { resolveDnD35eMeleeAttack } from '../cartridge/dnd35e_combat_adapter.ts';
@@ -25,21 +25,26 @@ import { resumeDeferredSpellCast } from './spell_cast_resolver.ts';
 
 function replayDeferredMeleeAttack(
   state: GameState,
-  ctx: Extract<PendingReactionDeferredContext, { readonly kind: 'incoming_attack' }>
+  ctx: Extract<PendingReactionDeferredContext, { readonly kind: 'incoming_attack' }>,
+  overrideDefenderId?: EntityId,
+  overrideIncomingDamageMultiplier?: number
 ): GameState {
+  const effectiveDefenderId = overrideDefenderId ?? ctx.defenderId;
+  const effectiveMult = overrideIncomingDamageMultiplier ?? ctx.incomingDamageMultiplier;
   return resolveDnD35eMeleeAttack(
     state,
     {
       type: IntentType.MeleeAttack,
       entityId: ctx.attackerId,
-      defenderId: ctx.defenderId,
+      defenderId: effectiveDefenderId,
       ...(ctx.interaction !== undefined ? { interaction: ctx.interaction } : {})
     },
     {
       skipOffTurnReactions: true,
       ...(ctx.isChargeAttack !== undefined ? { isChargeAttack: ctx.isChargeAttack } : {}),
       ...(ctx.skipActionBudgetCheck !== undefined ? { skipActionBudgetCheck: ctx.skipActionBudgetCheck } : {}),
-      ...(ctx.interaction !== undefined ? { interaction: ctx.interaction } : {})
+      ...(ctx.interaction !== undefined ? { interaction: ctx.interaction } : {}),
+      ...(effectiveMult !== undefined ? { incomingDamageMultiplier: effectiveMult } : {})
     }
   ).state;
 }
@@ -196,7 +201,7 @@ export function resolveDnD35ePendingReactionPrompt(state: GameState, chosenOptio
             MessageLogCategory.CombatMiss
           );
         }
-        return replayDeferredMeleeAttack(runningState, ctx);
+        return replayDeferredMeleeAttack(runningState, ctx, execRes.redirectedToId, execRes.incomingDamageMultiplier);
       }
       if (chosenOption.kind === 'discharge_status' && chosenOption.statusEffectId) {
         runningState = tryDischargeActiveStatusReaction(runningState, activeReactorId, prompt.trigger, {

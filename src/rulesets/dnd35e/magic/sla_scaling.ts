@@ -165,6 +165,38 @@ export function collectActorSpellLikeAbilities(
     }
   }
 
+  for (const rawFeatId of dndData.feats ?? []) {
+    const { baseFeatId } = parseParameterizedFeatId(rawFeatId);
+    const featDef = sysContent?.feats?.[rawFeatId] ?? sysContent?.feats?.[baseFeatId];
+    if (!featDef) continue;
+    const abilities = [...(featDef.activatedAbilities ?? []), ...(featDef.effectBundle?.activatedAbilities ?? [])];
+    for (const ab of abilities) {
+      if (!ab.spellLikeSpellId) continue;
+      if (sysContent?.spells && !sysContent.spells[ab.spellLikeSpellId]) continue;
+      const prev = slaMap.get(ab.spellLikeSpellId);
+      const usesPerDay = mergeSlaUsesPerDay(prev?.usesPerDay, ab.usesPerDay ?? 1);
+      const rawFormula = ab.casterLevelFormula;
+      const casterLevelFormula: DnD35ActorSpellLikeAbilityEntry['casterLevelFormula'] =
+        ab.spellLikeCasterLevel !== undefined || rawFormula === 'fixed_1'
+          ? 'fixed'
+          : rawFormula === 'class_level' || rawFormula === 'half_class_level'
+            ? 'class_level'
+            : rawFormula === 'racial_hd'
+              ? 'racial_hd'
+              : 'total_hd';
+      const fixedCasterLevel =
+        ab.spellLikeCasterLevel ?? (ab.casterLevelFormula === 'fixed_1' ? 1 : prev?.fixedCasterLevel);
+      slaMap.set(ab.spellLikeSpellId, {
+        spellId: ab.spellLikeSpellId,
+        usesPerDay,
+        casterLevelFormula,
+        ...(fixedCasterLevel !== undefined ? { fixedCasterLevel } : {}),
+        scalingAbility: ab.scalingAbility ?? prev?.scalingAbility ?? 'cha',
+        sourceId: featDef.id
+      });
+    }
+  }
+
   return Array.from(slaMap.values());
 }
 

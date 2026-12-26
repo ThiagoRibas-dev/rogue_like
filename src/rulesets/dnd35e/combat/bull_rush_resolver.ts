@@ -10,7 +10,7 @@ import { resolveTypedModifiersWithBreakdown } from '../modifiers.ts';
 import { FEET_PER_GRID_SQUARE } from '../spatial/grid_geometry.ts';
 import { DND35E_TRAIT_TAG } from '../constants/protocol_keys.constants.ts';
 import type { StatModifier } from '../types/dnd35e.types.ts';
-import { resolveCombatManeuver } from './maneuvers_conditions.ts';
+import { resolveCombatManeuver, resolveManeuverRuleOverrides } from './maneuvers_conditions.ts';
 
 /** Margin of victory step (every `5` points) adding an extra `5 ft` (1 square) to Bull Rush push distance. */
 const BULL_RUSH_EXTRA_SQUARE_STEP = 5;
@@ -131,9 +131,8 @@ export function resolveBullRushImpact(
       : params.hasImprovedBullRush === false
         ? 0
         : declarativeBullRushBonus;
-  const suppressesAoO =
-    params.hasImprovedBullRush ??
-    attackerEval.ruleOverrides?.some((r) => r.ruleKey === 'bull_rush_no_aoo' && r.value === true) === true;
+  const maneuverOverrides = resolveManeuverRuleOverrides('bull_rush', attackerEval.ruleOverrides);
+  const suppressesAoO = params.hasImprovedBullRush ?? !maneuverOverrides.provokesAoO;
 
   const maneuverRes = resolveCombatManeuver({
     maneuver: 'bull_rush',

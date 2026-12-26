@@ -2949,6 +2949,14 @@ function executeDeclarativePoolAction(
       );
     }
 
+    case 'ally_attack_intercept': {
+      return addMessage(
+        state,
+        `${label} triggers automatically (or prompts) when an adjacent ally is attacked.`,
+        MessageLogCategory.System
+      );
+    }
+
     default:
       return assertNever(action);
   }

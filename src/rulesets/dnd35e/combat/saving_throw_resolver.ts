@@ -29,7 +29,7 @@ import {
   DND35E_TRAIT_TAG,
   DND35E_VECTOR_TAG
 } from '../constants/protocol_keys.constants.ts';
-import { isActivationConditionMet, parseParameterizedFeatId } from '../effect_bundle.ts';
+import { isActivationConditionMet, parseParameterizedFeatId, resolveFeatEffectBundle } from '../effect_bundle.ts';
 import { FEAR_SAVE_EFFECT_TAGS, normalizeSaveTargetStat } from '../modifiers/dag_helpers.ts';
 import { evaluateAbilityModifierFormula, resolveDynamicModifierValues } from '../modifiers/dynamic_formulas.ts';
 import { resolveTypedModifiers } from '../modifiers/stacking_engine.ts';
@@ -233,9 +233,10 @@ function computeMarginalConditionalSaveBonus(
   state: GameState,
   entityId: EntityId,
   saveType: SaveType,
-  effectiveEffectTags: ReadonlyArray<string>
+  effectiveEffectTags: ReadonlyArray<string>,
+  sourceEntityId?: EntityId
 ): number {
-  if (effectiveEffectTags.length === 0) return 0;
+  if (effectiveEffectTags.length === 0 && sourceEntityId === undefined) return 0;
   const sysContent = getDnD35SystemContent(state.campaign);
   const dndData = getDnD35EntityData(state, entityId);
   const situationalContext = resolveEntitySituationalTagContext(state, entityId, dndData);
@@ -294,7 +295,14 @@ function computeMarginalConditionalSaveBonus(
     const key = `${m.sourcePath ?? m.sourceId}|${m.targetStat}|${m.value}|${m.bonusType}`;
     if (seen.has(key)) return;
     seen.add(key);
-    if ((m.condition?.effectTagsAny?.length ?? 0) > 0) {
+    const cond = m.condition;
+    if (
+      (cond?.effectTagsAll?.length ?? 0) > 0 ||
+      (cond?.effectTagsAny?.length ?? 0) > 0 ||
+      (cond?.targetTagsAny?.length ?? 0) > 0 ||
+      (cond?.targetTagsAll?.length ?? 0) > 0 ||
+      (cond?.targetTagsNone?.length ?? 0) > 0
+    ) {
       hasConditionalMod = true;
     }
     allSaveMods.push(m);
@@ -311,7 +319,7 @@ function computeMarginalConditionalSaveBonus(
   for (const m of passiveAuraContrib.modifiers) pushSaveMod(m);
   if (sysContent) {
     for (const rawFeat of dndData.feats ?? []) {
-      const { baseFeatId } = parseParameterizedFeatId(rawFeat);
+      const { baseFeatId, targetId } = parseParameterizedFeatId(rawFeat);
       if (suppressedIds.includes(rawFeat) || suppressedIds.includes(baseFeatId)) continue;
       const featDef = sysContent.feats[rawFeat] ?? sysContent.feats[baseFeatId];
       if (!featDef) continue;
@@ -324,14 +332,15 @@ function computeMarginalConditionalSaveBonus(
           (bundleId !== undefined && sp.startsWith(`bundle:${bundleId}`))
       );
       if (alreadyCompiled) continue;
-      for (const m of [...(featDef.modifiers ?? []), ...(featDef.effectBundle?.modifiers ?? [])]) {
+      const resolvedBundle = resolveFeatEffectBundle(featDef, targetId);
+      for (const m of resolvedBundle.modifiers) {
         pushSaveMod({
           targetStat: m.target as StatModifier['targetStat'],
           value: m.value,
           ...(m.valueFormula !== undefined ? { valueFormula: m.valueFormula } : {}),
           bonusType: m.type,
           sourceId: `${featDef.id}:${m.id}`,
-          sourcePath: `feat:${featDef.id}/${m.id}`,
+          sourcePath: `feat:${rawFeat}/${m.id}`,
           origin: 'ex',
           ...(m.condition !== undefined ? { condition: m.condition } : {})
         });
@@ -341,6 +350,28 @@ function computeMarginalConditionalSaveBonus(
 
   const resolveEffectiveSaveAbilityMod = (ability: AbilityId): number =>
     resolveEffectiveSaveAbilityModifier(state, entityId, dndData, selfTags, ability);
+
+  let targetTags: ReadonlyArray<string> | undefined;
+  if (sourceEntityId !== undefined) {
+    const sourceDnd = getDnD35EntityData(state, sourceEntityId);
+    if (sourceDnd) {
+      const sourceCtx = resolveEntitySituationalTagContext(state, sourceEntityId, sourceDnd);
+      targetTags = projectDnD35ActorSemanticTags(
+        sourceDnd,
+        [],
+        sourceCtx,
+        sysContent?.classes,
+        sysContent?.skills,
+        sysContent?.domains,
+        sysContent?.feats,
+        sysContent?.conditionEffects,
+        sysContent?.maneuvers,
+        sysContent?.creatureTypes,
+        sysContent?.subtypes,
+        sysContent?.templates
+      );
+    }
+  }
 
   let bonusDelta = 0;
   if (hasConditionalMod && allSaveMods.length > 0) {
@@ -352,7 +383,11 @@ function computeMarginalConditionalSaveBonus(
       return m;
     });
     const baseline = resolveTypedModifiers(resolvedSaveMods, { selfTags });
-    const withTags = resolveTypedModifiers(resolvedSaveMods, { selfTags, effectTags: effectiveEffectTags });
+    const withTags = resolveTypedModifiers(resolvedSaveMods, {
+      selfTags,
+      ...(effectiveEffectTags.length > 0 ? { effectTags: effectiveEffectTags } : {}),
+      ...(targetTags !== undefined ? { targetTags } : {})
+    });
     bonusDelta += withTags - baseline;
   }
 
@@ -363,7 +398,7 @@ function computeMarginalConditionalSaveBonus(
   for (const ro of ruleOverrides) {
     if (ro.ruleKey !== ruleKey || typeof ro.value !== 'string' || !VALID_SAVE_ABILITY_IDS.has(ro.value)) continue;
     if (!ro.condition?.effectTagsAny?.length) continue;
-    if (!matchesEntityTagCondition(ro.condition, undefined, effectiveEffectTags, selfTags)) continue;
+    if (!matchesEntityTagCondition(ro.condition, targetTags, effectiveEffectTags, selfTags)) continue;
     if (ro.priority >= bestPrio) {
       bestPrio = ro.priority;
       overrideAbility = ro.value as AbilityId;
@@ -474,8 +509,14 @@ export function resolveActorSavingThrow(params: ActorSavingThrowParams): ActorSa
   );
   const resolvedSaveType = psionicSub.saveType;
   const marginalConditionalBonus =
-    effectiveEffectTags && params.conditionalEffectModsAlreadyApplied !== true
-      ? computeMarginalConditionalSaveBonus(psionicSub.state, params.entityId, resolvedSaveType, effectiveEffectTags)
+    (effectiveEffectTags || params.sourceEntityId !== undefined) && params.conditionalEffectModsAlreadyApplied !== true
+      ? computeMarginalConditionalSaveBonus(
+          psionicSub.state,
+          params.entityId,
+          resolvedSaveType,
+          effectiveEffectTags ?? [],
+          params.sourceEntityId as EntityId | undefined
+        )
       : 0;
   const baseSaveWithConditionals = psionicSub.saveModifier + marginalConditionalBonus;
 

@@ -19,9 +19,14 @@
         "value": 2,
         "type": "untyped",
         "condition": {
-          "targetTagsAny": [
-            "subtype:evil",
-            "type:outsider"
+          "targetTagsAll": [
+            "type:outsider",
+            "subtype:evil"
+          ],
+          "effectTagsAny": [
+            "classification:spell",
+            "classification:sp",
+            "classification:su"
           ]
         }
       }

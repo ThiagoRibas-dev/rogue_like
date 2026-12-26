@@ -22,6 +22,7 @@ import {
   resolveEffectiveDamageReduction
 } from '../combat/damage_vitality.ts';
 import { resolveEffectiveEnergyResistance } from '../combat/invariant_scaling.ts';
+import { DND35E_DAMAGE_MODE_TAG, DND35E_IMMUNITY_KEY } from '../constants/protocol_keys.constants.ts';
 import { evaluateLethalDamageInterception } from '../combat/lethal_interception.ts';
 import { collectActorRegenerationProfiles, shouldConvertDamageToNonlethal } from '../combat/regeneration_helper.ts';
 import { triggerRitualPartnerDeathReactions } from '../magic/ritual_resolver.ts';
@@ -190,7 +191,9 @@ export function processDnD35eDamage(
           };
         });
       }
-      if (shouldConvertDamageToNonlethal(regenProfiles, inst.tags, dmgType)) {
+      const isExplicitNonlethal =
+        inst.tags.includes(DND35E_IMMUNITY_KEY.Nonlethal) || inst.tags.includes(DND35E_DAMAGE_MODE_TAG.Nonlethal);
+      if (isExplicitNonlethal || shouldConvertDamageToNonlethal(regenProfiles, inst.tags, dmgType)) {
         nonlethalToAdd += mitigated.finalDamage;
       } else {
         bufferableDamage += mitigated.finalDamage;

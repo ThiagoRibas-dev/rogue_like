@@ -31,7 +31,10 @@ export interface StrikeManeuverOverlay {
   readonly maneuverId: string;
   readonly maneuverName: string;
   readonly initiatorLevel: number;
+  readonly disciplineId?: string | undefined;
   readonly extraDamageDice?: string | undefined;
+  readonly extraFlatDamage?: number | undefined;
+  readonly saveDcBonus?: number | undefined;
   readonly extraBypassTags?: ReadonlyArray<string> | undefined;
   readonly onHitTargetStatus?: DnD35ManeuverStrikeProfile['onHitTargetStatus'] | undefined;
   readonly onHitHeal?: DnD35ManeuverStrikeProfile['onHitHeal'] | undefined;
@@ -150,7 +153,7 @@ export function applyStrikeWeaponAndManeuverOnHitEffects(params: {
     if (defDndNow.actionBudget) {
       runningState = setDnD35EntityData(runningState, defenderId, {
         ...defDndNow,
-        actionBudget: { ...defDndNow.actionBudget, aooRemaining: 0 }
+        actionBudget: { ...defDndNow.actionBudget, aooRemaining: 0, unlimitedAoO: false }
       });
     }
     runningState = applyStatusEffect(

@@ -16,8 +16,7 @@
       "category": "feat",
       "usageMode": "activated",
       "grantedTags": [
-        "feat_category:luck",
-        "luck:good_karma"
+        "feat_category:luck"
       ],
       "resourcePool": {
         "poolId": "good_karma_reroll",
@@ -27,7 +26,14 @@
         "poolTags": [
           "pool:luck_reroll"
         ],
-        "label": "Good Karma"
+        "label": "Good Karma",
+        "poolAction": {
+          "kind": "ally_attack_intercept",
+          "rangeFt": 5,
+          "incomingDamageMultiplier": 1.5,
+          "defaultPolicyEnabled": true,
+          "actionCost": "immediate"
+        }
       }
     }
   }

@@ -382,7 +382,7 @@ describe('Wave 222C-3 — 11 Base Classes Live Pipeline', () => {
     const pdrBundle = resolveFeatEffectBundle(sys.feats.penetrate_damage_reduction!, 'adamantine');
     expect(pdrBundle.grantedTags).toContain('weapon_bypass:adamantine');
     const bmBundle = resolveFeatEffectBundle(sys.feats.blade_meditation!, 'iron_heart');
-    expect(bmBundle.grantedTags).toContain('tob:blade_meditation:iron_heart');
+    expect(bmBundle.grantedTags).toContain('feat:blade_meditation:iron_heart');
     const untargetedPdr = resolveFeatEffectBundle(sys.feats.penetrate_damage_reduction!);
     expect(untargetedPdr.grantedTags.some((t) => t.includes('{target}'))).toBe(false);
   });

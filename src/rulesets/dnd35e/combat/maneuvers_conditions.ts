@@ -7,9 +7,88 @@ import {
   buildConditionStatModifiers,
   summarizeConditionEffects
 } from './condition_registry.ts';
+import { DND35E_RULE_KEY } from '../constants/protocol_keys.constants.ts';
 import type { CreatureSizeCategory, OnHitRiderDescriptor, StatModifier } from '../types/dnd35e.types.ts';
+import type { DnD35RuleOverrideEntry } from '../types/dnd35e_system.types.ts';
 
 export { applyConditionWithEscalation, buildConditionStatModifiers, summarizeConditionEffects };
+
+/** Resolved declarative maneuver behavior overrides projected from actor `ruleOverrides`. */
+export interface ResolvedManeuverRuleOverrides {
+  readonly provokesAoO: boolean;
+  readonly canBeCountered: boolean;
+  readonly actionCost: 'standard' | 'move';
+  readonly targetCanAvoid: boolean;
+  readonly grantsFreeFollowupAttackOnSuccess: boolean;
+  readonly canUseAwesomeBlow: boolean;
+}
+
+const NO_AOO_RULE_BY_MANEUVER: Readonly<Record<CombatManeuverType, string | undefined>> = {
+  bull_rush: DND35E_RULE_KEY.BullRushNoAoo,
+  grapple: DND35E_RULE_KEY.GrappleNoAoo,
+  disarm: DND35E_RULE_KEY.DisarmNoAoo,
+  sunder: DND35E_RULE_KEY.SunderNoAoo,
+  trip: DND35E_RULE_KEY.TripNoAoo,
+  overrun: undefined,
+  feint: undefined
+};
+
+/** Projects declarative `RuleOverride` entries into concrete maneuver flags (SPOC replacing inline checks). */
+export function resolveManeuverRuleOverrides(
+  maneuver: CombatManeuverType,
+  ruleOverrides: ReadonlyArray<DnD35RuleOverrideEntry> | undefined
+): ResolvedManeuverRuleOverrides {
+  const hasRule = (key: string | undefined): boolean =>
+    key !== undefined && (ruleOverrides ?? []).some((r) => r.ruleKey === key && r.value === true);
+
+  const noAooKey = NO_AOO_RULE_BY_MANEUVER[maneuver];
+  return {
+    provokesAoO: !hasRule(noAooKey),
+    canBeCountered: maneuver === 'disarm' ? !hasRule(DND35E_RULE_KEY.DisarmNoCounter) : true,
+    actionCost: maneuver === 'feint' && hasRule(DND35E_RULE_KEY.FeintAsMoveAction) ? 'move' : 'standard',
+    targetCanAvoid: maneuver === 'overrun' ? !hasRule(DND35E_RULE_KEY.OverrunTargetCannotAvoid) : true,
+    grantsFreeFollowupAttackOnSuccess: maneuver === 'trip' && hasRule(DND35E_RULE_KEY.TripFollowupMeleeAttack),
+    canUseAwesomeBlow: hasRule(DND35E_RULE_KEY.AwesomeBlowManeuver)
+  };
+}
+
+/** Resolves the Monster Manual Awesome Blow special attack (knockback 10 ft + prone on Reflex save failure). */
+export function resolveAwesomeBlowManeuver(params: {
+  readonly attackerSize: CreatureSizeCategory;
+  readonly defenderSize: CreatureSizeCategory;
+  readonly attackHits: boolean;
+  readonly damageDealt: number;
+  readonly forcedReflexRoll?: number | undefined;
+  readonly defenderReflexBonus: number;
+  readonly ruleOverrides: ReadonlyArray<DnD35RuleOverrideEntry> | undefined;
+}): {
+  readonly allowed: boolean;
+  readonly knockedBackFt: number;
+  readonly knockedProne: boolean;
+  readonly reflexSaveDc: number;
+  readonly reflexSaveTotal: number;
+} {
+  const overrides = resolveManeuverRuleOverrides('bull_rush', params.ruleOverrides);
+  const attackerRank = SIZE_METRICS[params.attackerSize].rankIndex;
+  const defenderRank = SIZE_METRICS[params.defenderSize].rankIndex;
+  if (!overrides.canUseAwesomeBlow || defenderRank >= attackerRank) {
+    return { allowed: false, knockedBackFt: 0, knockedProne: false, reflexSaveDc: 0, reflexSaveTotal: 0 };
+  }
+  const reflexSaveDc = Math.max(0, params.damageDealt);
+  if (!params.attackHits) {
+    return { allowed: true, knockedBackFt: 0, knockedProne: false, reflexSaveDc, reflexSaveTotal: 0 };
+  }
+  const saveRes = rollD20('save', params.defenderReflexBonus, params.forcedReflexRoll);
+  const reflexSaveTotal = saveRes.total;
+  const failed = reflexSaveTotal < reflexSaveDc;
+  return {
+    allowed: true,
+    knockedBackFt: failed ? 10 : 0,
+    knockedProne: failed,
+    reflexSaveDc,
+    reflexSaveTotal
+  };
+}
 
 /** Single-limb grapple penalty (`-20`) allowing a monster with Improved Grab to not be considered grappled itself. */
 export const SINGLE_LIMB_IMPROVED_GRAB_PENALTY = -20;
@@ -50,6 +129,7 @@ export interface CombatManeuverParams {
   readonly defenderStatModifiers?: ReadonlyArray<StatModifier> | undefined;
   readonly attackerSelfTags?: ReadonlyArray<string> | undefined;
   readonly defenderSelfTags?: ReadonlyArray<string> | undefined;
+  readonly attackerRuleOverrides?: ReadonlyArray<DnD35RuleOverrideEntry> | undefined;
 }
 
 /**
@@ -82,6 +162,8 @@ export interface CombatManeuverResult {
   readonly attackerRemainsUngrappled: boolean;
   readonly grantedFreeFollowupAttack: boolean;
   readonly counterTripAllowed: boolean;
+  readonly counterDisarmAllowed?: boolean | undefined;
+  readonly targetCanAvoidOverrun?: boolean | undefined;
 }
 
 /**
@@ -96,7 +178,10 @@ export interface CombatManeuverResult {
  * @returns Complete `CombatManeuverResult`.
  */
 export function resolveCombatManeuver(params: CombatManeuverParams): CombatManeuverResult {
-  let provokedAoO = params.hasImprovedManeuverFeat !== true;
+  const declarativeRules = params.attackerRuleOverrides
+    ? resolveManeuverRuleOverrides(params.maneuver, params.attackerRuleOverrides)
+    : undefined;
+  let provokedAoO = params.hasImprovedManeuverFeat !== true && (declarativeRules?.provokesAoO ?? true);
   if (params.overrides?.provokesAoO !== undefined) {
     provokedAoO = params.overrides.provokesAoO;
   }
@@ -179,6 +264,7 @@ export function resolveCombatManeuver(params: CombatManeuverParams): CombatManeu
   const grantedFreeFollowupAttack =
     opposedSuccess &&
     (params.overrides?.grantsFreeFollowupAttackOnSuccess === true ||
+      declarativeRules?.grantsFreeFollowupAttackOnSuccess === true ||
       (params.maneuver === 'trip' && params.hasImprovedManeuverFeat === true));
 
   const counterTripAllowed =
@@ -186,6 +272,11 @@ export function resolveCombatManeuver(params: CombatManeuverParams): CombatManeu
     !opposedSuccess &&
     params.overrides?.canBeCounterTripped !== false &&
     params.hasImprovedManeuverFeat !== true;
+
+  const counterDisarmAllowed =
+    params.maneuver === 'disarm' && !opposedSuccess && (declarativeRules?.canBeCountered ?? true);
+
+  const targetCanAvoidOverrun = params.maneuver === 'overrun' ? (declarativeRules?.targetCanAvoid ?? true) : undefined;
 
   return {
     provokedAoO,
@@ -196,7 +287,9 @@ export function resolveCombatManeuver(params: CombatManeuverParams): CombatManeu
     defenderTotal: opposed.totalB,
     attackerRemainsUngrappled: params.singleLimbImprovedGrab === true || !opposedSuccess,
     grantedFreeFollowupAttack,
-    counterTripAllowed
+    counterTripAllowed,
+    ...(params.maneuver === 'disarm' ? { counterDisarmAllowed } : {}),
+    ...(targetCanAvoidOverrun !== undefined ? { targetCanAvoidOverrun } : {})
   };
 }
 

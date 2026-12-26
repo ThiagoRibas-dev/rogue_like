@@ -303,7 +303,7 @@ export function onDnD35eActorTurnStart(state: GameState, entityId: EntityId): Ga
   const hasSuppressAoo =
     statusComp?.activeEffects.some((e) => e.effectId === DND35E_MANEUVER_KEY.StatusSuppressAoO && e.duration > 0) ??
     false;
-  const adjustedBudget = hasSuppressAoo ? { ...freshBudget, aooRemaining: 0 } : freshBudget;
+  const adjustedBudget = hasSuppressAoo ? { ...freshBudget, aooRemaining: 0, unlimitedAoO: false } : freshBudget;
   const hasUntilTurnStartFf =
     statusComp?.activeEffects.some((e) => e.effectId === DND35E_MANEUVER_KEY.StatusFlatFootedUntilTurnStart) ?? false;
   const remainingStatuses =

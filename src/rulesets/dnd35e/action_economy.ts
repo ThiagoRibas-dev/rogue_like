@@ -1,5 +1,7 @@
 import {
+  canMakeAttackOfOpportunity,
   type CandidateAoOReactor,
+  consumeAttackOfOpportunity,
   filterAndOrderAoOReactors,
   MAX_AOO_CHAIN_DEPTH,
   resolveImmediateDefenseReaction,
@@ -9,7 +11,9 @@ import { FEET_PER_GRID_SQUARE } from './spatial/grid_geometry.ts';
 import type { DnD35ActionBudget } from './types/dnd35e.types.ts';
 
 export {
+  canMakeAttackOfOpportunity,
   type CandidateAoOReactor,
+  consumeAttackOfOpportunity,
   filterAndOrderAoOReactors,
   MAX_AOO_CHAIN_DEPTH,
   resolveImmediateDefenseReaction,
@@ -41,6 +45,7 @@ export function createRoundActionBudget(options: {
   readonly extraMoveActions?: number;
   readonly extraSwiftActions?: number;
   readonly extraAoO?: number;
+  readonly unlimitedAoO?: boolean;
 }): DnD35ActionBudget {
   const hasCombatReflexes = options.hasCombatReflexes === true;
   const isFlatFooted = options.isFlatFooted === true;
@@ -87,6 +92,7 @@ export function createRoundActionBudget(options: {
     diagonalsMovedThisRound: 0,
     aooRemaining: aooMax,
     aooMax,
+    ...(options.unlimitedAoO === true ? { unlimitedAoO: true } : {}),
     isFlatFooted,
     hasCombatReflexes,
     reactorsThisOpportunity: [],

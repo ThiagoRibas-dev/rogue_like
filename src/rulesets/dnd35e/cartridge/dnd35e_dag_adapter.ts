@@ -1393,12 +1393,23 @@ function evaluateDnD35eEntityDAGInternal(
   if (ignoreRapidShotPenalty && !mergedSelfTags.includes(DND35E_TRAIT_TAG.IgnoreRapidShotPenalty)) {
     mergedSelfTags = [...mergedSelfTags, DND35E_TRAIT_TAG.IgnoreRapidShotPenalty];
   }
+  const retainShieldAcOnBash = hasActiveRuleOverride(DND35E_RULE_KEY.RetainShieldAcOnBash);
+  const hasShieldBashStatus = (statusComp?.activeEffects ?? []).some(
+    (e) => e.effectId === DND35E_COMBAT_EFFECT_TAG.ShieldBashAcSuppressed
+  );
   if (
     hasOffHandOrTwoHandedWeapon &&
     !retainBucklerShieldAcOnOffhand &&
     !mergedSelfTags.includes(DND35E_COMBAT_EFFECT_TAG.BucklerOffhandSuppressed)
   ) {
     mergedSelfTags = [...mergedSelfTags, DND35E_COMBAT_EFFECT_TAG.BucklerOffhandSuppressed];
+  }
+  if (
+    hasShieldBashStatus &&
+    !retainShieldAcOnBash &&
+    !mergedSelfTags.includes(DND35E_COMBAT_EFFECT_TAG.ShieldBashAcSuppressed)
+  ) {
+    mergedSelfTags = [...mergedSelfTags, DND35E_COMBAT_EFFECT_TAG.ShieldBashAcSuppressed];
   }
 
   const saveAbilityOverrides = resolveSaveAbilityOverrides(

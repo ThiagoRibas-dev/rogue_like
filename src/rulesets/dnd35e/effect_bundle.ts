@@ -11,6 +11,78 @@ import type {
 import { appendSourcePath } from './modifiers.ts';
 import type { DnD35EntityData, StatModifier, StatModifierCondition } from './types/dnd35e.types.ts';
 import { resolveActiveProgressionTier } from './families/progression_tier_lookup.ts';
+import { DISCIPLINE_KEY_SKILL_MAP } from './constants/martial_disciplines.constants.ts';
+import type { DnD35WeaponStrikeRider } from './types/system/effect_system.types.ts';
+
+const SAVE_MODIFIER_TARGETS: ReadonlySet<string> = new Set(['save_all', 'saves', 'fort', 'ref', 'will']);
+
+function substituteTargetToken(tags: ReadonlyArray<string>, targetId: string): string[] {
+  return tags.map((tag) => (tag.includes('{target}') ? tag.replaceAll('{target}', targetId) : tag));
+}
+
+function substituteTargetInCondition<
+  T extends {
+    readonly selfTagsAll?: ReadonlyArray<string> | undefined;
+    readonly selfTagsAny?: ReadonlyArray<string> | undefined;
+    readonly selfTagsNone?: ReadonlyArray<string> | undefined;
+    readonly targetTagsAll?: ReadonlyArray<string> | undefined;
+    readonly targetTagsAny?: ReadonlyArray<string> | undefined;
+    readonly targetTagsNone?: ReadonlyArray<string> | undefined;
+    readonly effectTagsAll?: ReadonlyArray<string> | undefined;
+    readonly effectTagsAny?: ReadonlyArray<string> | undefined;
+    readonly effectTagsNone?: ReadonlyArray<string> | undefined;
+  }
+>(condition: T, targetId: string): T {
+  const next: Record<string, unknown> = { ...condition };
+  const keys = [
+    'selfTagsAll',
+    'selfTagsAny',
+    'selfTagsNone',
+    'targetTagsAll',
+    'targetTagsAny',
+    'targetTagsNone',
+    'effectTagsAll',
+    'effectTagsAny',
+    'effectTagsNone'
+  ] as const;
+  let changed = false;
+  for (const key of keys) {
+    const arr = condition[key];
+    if (arr && arr.some((t) => t.includes('{target}'))) {
+      next[key] = substituteTargetToken(arr, targetId);
+      changed = true;
+    }
+  }
+  return changed ? (next as T) : condition;
+}
+
+function substituteTargetInWeaponRider(rider: DnD35WeaponStrikeRider, targetId: string): DnD35WeaponStrikeRider {
+  if (rider.kind === 'per_weapon_extra_attack') {
+    if (!rider.requiredWeaponTagsAny.some((t) => t.includes('{target}'))) return rider;
+    return {
+      ...rider,
+      requiredWeaponTagsAny: substituteTargetToken(rider.requiredWeaponTagsAny, targetId)
+    };
+  }
+  const nextWeaponCond = rider.weaponCondition
+    ? substituteTargetInCondition(rider.weaponCondition, targetId)
+    : undefined;
+  if (rider.kind === 'crit_gated_save') {
+    const nextEffectTags = rider.effectTags.some((t) => t.includes('{target}'))
+      ? substituteTargetToken(rider.effectTags, targetId)
+      : rider.effectTags;
+    const nextTargetCond = rider.targetCondition
+      ? substituteTargetInCondition(rider.targetCondition, targetId)
+      : undefined;
+    return {
+      ...rider,
+      effectTags: nextEffectTags,
+      ...(nextWeaponCond !== undefined ? { weaponCondition: nextWeaponCond } : {}),
+      ...(nextTargetCond !== undefined ? { targetCondition: nextTargetCond } : {})
+    };
+  }
+  return nextWeaponCond !== undefined ? { ...rider, weaponCondition: nextWeaponCond } : rider;
+}
 
 function mergeTags(a?: ReadonlyArray<string>, b?: ReadonlyArray<string>): string[] | undefined {
   if (!a && !b) return undefined;
@@ -222,6 +294,13 @@ export function resolveFeatEffectBundle(featDef: DnD35FeatDefinition, targetId?:
               essentiaPoolBonus: (featDef.effectBundle.essentiaPoolBonus ?? 0) + (featDef.essentiaPoolBonus ?? 0)
             }
           : {}),
+        ...(featDef.effectBundle.essentiaPoolBonusIfMeldshaper !== undefined ||
+        featDef.essentiaPoolBonusIfMeldshaper !== undefined
+          ? {
+              essentiaPoolBonusIfMeldshaper:
+                (featDef.effectBundle.essentiaPoolBonusIfMeldshaper ?? 0) + (featDef.essentiaPoolBonusIfMeldshaper ?? 0)
+            }
+          : {}),
         ...(featDef.effectBundle.essentiaReceptacle === undefined && featDef.essentiaReceptacle !== undefined
           ? { essentiaReceptacle: featDef.essentiaReceptacle }
           : {}),
@@ -270,6 +349,9 @@ export function resolveFeatEffectBundle(featDef: DnD35FeatDefinition, targetId?:
         skillActionCostOverrides: featDef.skillActionCostOverrides ?? [],
         substanceDetectionProfiles: featDef.substanceDetectionProfiles ?? [],
         ...(featDef.essentiaPoolBonus !== undefined ? { essentiaPoolBonus: featDef.essentiaPoolBonus } : {}),
+        ...(featDef.essentiaPoolBonusIfMeldshaper !== undefined
+          ? { essentiaPoolBonusIfMeldshaper: featDef.essentiaPoolBonusIfMeldshaper }
+          : {}),
         ...(featDef.essentiaReceptacle !== undefined ? { essentiaReceptacle: featDef.essentiaReceptacle } : {}),
         ...(featDef.manifestedWeaponProfile !== undefined
           ? { manifestedWeaponProfile: featDef.manifestedWeaponProfile }
@@ -295,8 +377,27 @@ export function resolveFeatEffectBundle(featDef: DnD35FeatDefinition, targetId?:
   const isSchoolTargeted = targetCategory === 'school';
   const isAbilityTargeted = targetCategory === 'ability';
   const isClassTargeted = targetCategory === 'class';
+  const isDisciplineTargeted = targetCategory === 'discipline';
 
-  const transformedModifiers: DnD35DeclarativeModifier[] = baseBundle.modifiers.map((mod) => {
+  const transformedModifiers: DnD35DeclarativeModifier[] = baseBundle.modifiers.map((rawMod) => {
+    const mod: DnD35DeclarativeModifier = rawMod.condition
+      ? {
+          ...rawMod,
+          condition: substituteTargetInCondition(rawMod.condition, targetId)
+        }
+      : rawMod;
+
+    if (isDisciplineTargeted && mod.target === 'discipline_key_skill') {
+      const disciplineSkills: Readonly<Partial<Record<string, string>>> = DISCIPLINE_KEY_SKILL_MAP;
+      const keySkill = disciplineSkills[targetId];
+      if (keySkill) {
+        return {
+          ...mod,
+          target: `skill:${keySkill}`
+        };
+      }
+    }
+
     if (isClassTargeted) {
       if (mod.target === 'caster_level') {
         const existingTags = mod.condition?.effectTagsAll ?? [];
@@ -352,6 +453,18 @@ export function resolveFeatEffectBundle(featDef: DnD35FeatDefinition, targetId?:
           }
         };
       }
+      if (SAVE_MODIFIER_TARGETS.has(mod.target)) {
+        const existingTags = mod.condition?.effectTagsAll ?? [];
+        const schoolTag = `school:${targetId}`;
+        const effectTagsAll = existingTags.includes(schoolTag) ? existingTags : [...existingTags, schoolTag];
+        return {
+          ...mod,
+          condition: {
+            ...(mod.condition ?? {}),
+            effectTagsAll
+          }
+        };
+      }
     } else if (isAbilityTargeted) {
       if (mod.target === 'special_ability_save_dc' || mod.target === 'ability_save_dc') {
         const existingTags = mod.condition?.effectTagsAll ?? [];
@@ -370,18 +483,20 @@ export function resolveFeatEffectBundle(featDef: DnD35FeatDefinition, targetId?:
     return mod;
   });
 
-  const nextGrantedTags = baseBundle.grantedTags.map((tag) =>
-    tag.includes('{target}') ? tag.replaceAll('{target}', targetId) : tag
-  );
+  const nextGrantedTags = substituteTargetToken(baseBundle.grantedTags, targetId);
   if (isWeaponTargeted && baseBundle.category === 'proficiency') {
     nextGrantedTags.push(`proficiency:weapon:${targetId}`);
   }
+  const nextWeaponStrikeRiders = baseBundle.weaponStrikeRiders.map((rider) =>
+    substituteTargetInWeaponRider(rider, targetId)
+  );
 
   return {
     ...baseBundle,
     bundleId: `${baseBundle.bundleId}:${targetId}`,
     modifiers: transformedModifiers,
-    grantedTags: nextGrantedTags
+    grantedTags: nextGrantedTags,
+    weaponStrikeRiders: nextWeaponStrikeRiders
   };
 }
 

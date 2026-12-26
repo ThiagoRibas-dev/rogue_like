@@ -2,6 +2,7 @@ import { evaluateDiceExpression } from '../math/dice.ts';
 import { computeMaxSkillRankCap } from '../skills.ts';
 import { type AbilityId, ALL_ABILITY_IDS, type DnD35EntityData, type DnD35SpellSchool } from '../types/dnd35e.types.ts';
 import type { DnD35ClassDefinition, DnD35SystemContent } from '../types/dnd35e_system.types.ts';
+import { parseParameterizedFeatId } from '../effect_bundle.ts';
 import { POINT_BUY_COST_TABLE } from './builder_types.ts';
 
 export {
@@ -121,12 +122,13 @@ export function calculateSkillAllocationCost(
 }
 
 /**
- * Computes the effective list of class skill IDs for a class + Cleric domains.
+ * Computes the effective list of class skill IDs for a class, Cleric domains, and selected feats.
  */
 export function getEffectiveClassSkillIds(
   classDef: DnD35ClassDefinition | undefined,
   domainIds: ReadonlyArray<string>,
-  sysContent: DnD35SystemContent
+  sysContent: DnD35SystemContent,
+  featIds?: ReadonlyArray<string>
 ): ReadonlyArray<string> {
   if (!classDef) return [];
   const skills = new Set<string>();
@@ -144,6 +146,11 @@ export function getEffectiveClassSkillIds(
     if (dom) {
       for (const s of dom.classSkillsAdded) addSkillWithSubskills(s);
     }
+  }
+  for (const rawFeatId of featIds ?? []) {
+    const parsed = parseParameterizedFeatId(rawFeatId);
+    const featDef = sysContent.feats[rawFeatId] ?? sysContent.feats[parsed.baseFeatId];
+    for (const s of featDef?.effectBundle?.classSkillsAdded ?? []) addSkillWithSubskills(s);
   }
   return Array.from(skills);
 }

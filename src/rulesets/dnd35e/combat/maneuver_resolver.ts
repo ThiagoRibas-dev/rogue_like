@@ -31,6 +31,7 @@ import { evaluateDnD35eEntityDAG } from '../cartridge/dnd35e_dag_adapter.ts';
 import { hydrateEntityRoundActionBudget } from '../cartridge/action_budget_hydration.ts';
 import { DND35E_MANEUVER_KEY, DND35E_PSIONICS_KEY, DR_BYPASS_KEY } from '../constants/protocol_keys.constants.ts';
 import { clearPsionicFocusOnZeroPpOrSleep, expendPsionicFocus } from '../magic/psionic_focus.ts';
+import { resolveTypedModifiers } from '../modifiers/stacking_engine.ts';
 import { projectDnD35ActorSemanticTags, resolveEntitySituationalTagContext } from '../semantic_tags.ts';
 import { isTargetWithinMeleeReach } from '../spatial/footprint_resolver.ts';
 import { getDnD35EntityData, setDnD35EntityData } from '../srd_registry.ts';
@@ -238,11 +239,27 @@ export function executeDnD35eManeuverInitiation(
     });
 
     const initiatorLevel = computeActorInitiatorLevel(rawDnd, sysContent);
+    const strikeEffectTags = ['maneuver:strike', `discipline:${maneuverDef.discipline}`];
+    const extraFlatDamage = attackerEval
+      ? resolveTypedModifiers(
+          (attackerEval.statModifiers ?? []).filter((m) => m.targetStat === 'maneuver_strike_damage'),
+          { selfTags: attackerEval.selfTags, effectTags: strikeEffectTags }
+        )
+      : 0;
+    const saveDcBonus = attackerEval
+      ? resolveTypedModifiers(
+          (attackerEval.statModifiers ?? []).filter((m) => m.targetStat === 'maneuver_save_dc'),
+          { selfTags: attackerEval.selfTags, effectTags: strikeEffectTags }
+        )
+      : 0;
     const strikeOverlay: StrikeManeuverOverlay = {
       maneuverId: maneuverDef.id,
       maneuverName: maneuverDef.name,
       initiatorLevel,
+      disciplineId: maneuverDef.discipline,
       ...(strikeProfile?.extraDamageDice !== undefined ? { extraDamageDice: strikeProfile.extraDamageDice } : {}),
+      ...(extraFlatDamage !== 0 ? { extraFlatDamage } : {}),
+      ...(saveDcBonus !== 0 ? { saveDcBonus } : {}),
       extraBypassTags: strikeProfile?.bypassesAllDrAndHardness ? [DR_BYPASS_KEY.All] : [],
       ...(strikeProfile?.onHitTargetStatus !== undefined ? { onHitTargetStatus: strikeProfile.onHitTargetStatus } : {}),
       ...(strikeProfile?.onHitHeal !== undefined ? { onHitHeal: strikeProfile.onHitHeal } : {}),

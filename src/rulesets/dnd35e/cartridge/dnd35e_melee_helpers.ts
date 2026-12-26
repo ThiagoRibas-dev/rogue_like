@@ -124,6 +124,7 @@ export function prepareMeleeAttackCombatantsAndBudget(params: {
   readonly attackerId: EntityId;
   readonly defenderId: EntityId;
   readonly isChargeAttack: boolean | undefined;
+  readonly allowFullAttackOnCharge?: boolean | undefined;
   readonly forceSingleStrike: boolean | undefined;
   readonly skipActionBudgetCheck: boolean | undefined;
   readonly defenderEffectTags?: ReadonlyArray<string> | undefined;
@@ -225,7 +226,7 @@ export function prepareMeleeAttackCombatantsAndBudget(params: {
     forceSingleStrike === true
       ? false
       : isChargeAttack
-        ? hasPounce
+        ? hasPounce || params.allowFullAttackOnCharge === true
         : distanceMovedFt <= FIVE_FOOT_STEP_MAX_DISTANCE_FT && (actionBudget ? actionBudget.moveRemaining >= 1 : true);
   const strikes = isFullAttack ? attackerEval.attackRoutine.strikes : attackerEval.attackRoutine.strikes.slice(0, 1);
 

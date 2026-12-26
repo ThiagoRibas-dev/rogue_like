@@ -1,5 +1,11 @@
 import { AUTOPAUSE_REASON_LABELS } from '../../../constants/autopause.constants.ts';
-import { addComponent, getComponent, removeComponent, isPlayerEntity } from '../../../core/ecs/ecs_core.ts';
+import {
+  addComponent,
+  getComponent,
+  queryEntities,
+  removeComponent,
+  isPlayerEntity
+} from '../../../core/ecs/ecs_core.ts';
 import { resolveEntityDisplayName } from '../../../core/ecs/ecs_display.ts';
 import { consumeResourcePool } from '../../../core/ecs/ecs_lifecycle.ts';
 import { getTileDefAt, isInMapBounds } from '../../../map/map_accessor.ts';
@@ -31,7 +37,7 @@ import type {
   PendingReactionOption
 } from '../../../types/game-state.types.ts';
 import { isHostile } from '../../../utils/faction.ts';
-import { useImmediateAction } from '../action_economy_reactions.ts';
+import { resolveAttackRedirectionReaction, useImmediateAction } from '../action_economy_reactions.ts';
 import { hydrateEntityRoundActionBudget, isEntityCurrentlyOnTurn } from '../cartridge/action_budget_hydration.ts';
 import { DND35E_PSIONICS_KEY, DND35E_REACTION_KEY } from '../constants/protocol_keys.constants.ts';
 import { parsePsionicEffectId, resolvePsionicPowerScale } from '../magic/psionics_scaling.ts';
@@ -41,7 +47,7 @@ import {
   findSystemResourcePoolDescriptor
 } from '../progression/ledger_resource_pools.ts';
 import { evaluateSpatialCoverInState } from '../spatial/cover_senses.ts';
-import { isTargetWithinMeleeReach } from '../spatial/footprint_resolver.ts';
+import { isTargetWithinMeleeReach, measureFootprintToFootprintDistanceFt } from '../spatial/footprint_resolver.ts';
 import { FEET_PER_GRID_SQUARE } from '../spatial/grid_geometry.ts';
 import { getDnD35EntityData, setDnD35EntityData } from '../srd_registry.ts';
 import type { BonusType, SaveType, StatModifier, StatModifierCondition } from '../types/dnd35e.types.ts';
@@ -954,6 +960,199 @@ export function evaluateOffTurnImmediateReactions(
   };
 }
 
+/** Resolves an actor's effective reaction policy for a resource pool, defaulting `ally_attack_intercept` ON when `defaultPolicyEnabled === true`. */
+export function resolveEffectivePoolReactionPolicy(
+  poolAction: { readonly kind: string; readonly defaultPolicyEnabled?: boolean | undefined } | undefined,
+  explicitPolicy: ImmediateReactionPolicy | undefined
+): ImmediateReactionPolicy | undefined {
+  if (explicitPolicy !== undefined) return explicitPolicy;
+  if (poolAction?.kind === 'ally_attack_intercept' && poolAction.defaultPolicyEnabled === true) {
+    return { enabled: true, trigger: 'before_any_attack', mode: 'auto_trigger' };
+  }
+  return undefined;
+}
+
+/**
+ * Evaluates ally-targeted `ally_attack_intercept` immediate reaction pools (e.g., *Good Karma*)
+ * across living allies within `rangeFt` of `defenderId`.
+ */
+export function evaluateAllyAttackInterceptReactions(
+  state: GameState,
+  attackerId: EntityId,
+  defenderId: EntityId,
+  attackContext?: IncomingAttackContinuationOptions & {
+    readonly isRangedAttack?: boolean | undefined;
+    readonly maxRangedRangeFt?: number | undefined;
+  }
+): {
+  readonly state: GameState;
+  readonly intercepted: boolean;
+  readonly redirectedToId?: EntityId | undefined;
+  readonly incomingDamageMultiplier?: number | undefined;
+  readonly promptedForReaction: boolean;
+} {
+  const sysContent = getDnD35SystemContent(state.campaign);
+  const candidates = queryEntities(state, [ComponentType.ResourcePool, ComponentType.Fighter]);
+  const matchesAttackWindow = (trigger: ImmediateReactionTrigger): boolean => {
+    if (trigger === 'off') return false;
+    if (trigger === 'before_any_attack') return true;
+    return trigger === 'before_melee_attack' && attackContext?.isRangedAttack !== true;
+  };
+
+  for (const allyId of candidates) {
+    if (allyId === attackerId || allyId === defenderId) continue;
+    const allyFighter = getComponent(state, allyId, ComponentType.Fighter) as FighterComponent | undefined;
+    if (!allyFighter || allyFighter.hp <= 0) continue;
+    if (isHostile(state, allyId, defenderId)) continue;
+
+    const poolComp = getComponent(state, allyId, ComponentType.ResourcePool) as ResourcePoolComponent | undefined;
+    if (!poolComp) continue;
+    const allyDnd = getDnD35EntityData(state, allyId);
+    const explicitPolicies = (
+      getComponent(state, allyId, ComponentType.TacticalDoctrine) as TacticalDoctrineComponent | undefined
+    )?.reactionPolicies;
+
+    for (const [poolId, poolEntry] of Object.entries(poolComp.pools)) {
+      if (poolEntry.current <= 0) continue;
+      const desc =
+        findActorResourcePoolDescriptor(allyDnd, poolId, sysContent) ??
+        findSystemResourcePoolDescriptor(poolId, sysContent);
+      const poolAction = desc?.poolDesc.poolAction;
+      if (!desc || !poolAction || poolAction.kind !== 'ally_attack_intercept') continue;
+
+      const policy = resolveEffectivePoolReactionPolicy(poolAction, explicitPolicies?.[poolId]);
+      if (!policy?.enabled || !matchesAttackWindow(policy.trigger)) continue;
+      const mode = policy.mode ?? 'auto_trigger';
+      if (mode === 'pre_arm_next_roll' && policy.preArmed !== true) continue;
+
+      const allyPos = getComponent(state, allyId, ComponentType.Position) as PositionComponent | undefined;
+      const defPos = getComponent(state, defenderId, ComponentType.Position) as PositionComponent | undefined;
+      if (allyPos && defPos) {
+        const distFt = measureFootprintToFootprintDistanceFt(
+          allyPos.x,
+          allyPos.y,
+          allyPos.footprintWidth ?? 1,
+          allyPos.footprintHeight ?? 1,
+          defPos.x,
+          defPos.y,
+          defPos.footprintWidth ?? 1,
+          defPos.footprintHeight ?? 1
+        );
+        if (distFt > poolAction.rangeFt) continue;
+      }
+
+      if (attackContext?.isRangedAttack === true) {
+        const atkPos = getComponent(state, attackerId, ComponentType.Position) as PositionComponent | undefined;
+        if (atkPos && allyPos && attackContext.maxRangedRangeFt !== undefined) {
+          const atkToAllyFt = measureFootprintToFootprintDistanceFt(
+            atkPos.x,
+            atkPos.y,
+            atkPos.footprintWidth ?? 1,
+            atkPos.footprintHeight ?? 1,
+            allyPos.x,
+            allyPos.y,
+            allyPos.footprintWidth ?? 1,
+            allyPos.footprintHeight ?? 1
+          );
+          if (atkToAllyFt > attackContext.maxRangedRangeFt) continue;
+        }
+      } else if (!isTargetWithinMeleeReach(state, attackerId, allyId).inReach) {
+        continue;
+      }
+
+      const allyOnTurn = isEntityCurrentlyOnTurn(state, allyId);
+      const activeBudget = allyDnd.actionBudget ?? hydrateEntityRoundActionBudget(state, allyId);
+      if (!useImmediateAction(activeBudget, allyOnTurn).allowed) continue;
+
+      if (mode === 'auto_pause_prompt' && isPlayerOrCompanionReactor(state, allyId)) {
+        if (attackContext?.isRangedAttack === true || state.pendingReactionPrompt) {
+          continue;
+        }
+        const allyName = resolveEntityDisplayName(state, allyId, 'Ally');
+        const defName = resolveEntityDisplayName(state, defenderId, 'Ally');
+        const atkName = resolveEntityDisplayName(state, attackerId, 'Attacker');
+        const option: PendingReactionOption = {
+          optionId: `pool:${allyId}:${poolId}`,
+          reactionKey: poolId,
+          label: `Use ${desc.label}`,
+          detail: `Immediate Action — Redirect ${atkName}'s attack from ${defName} onto ${allyName} (${poolAction.incomingDamageMultiplier}× dmg)`,
+          actionCost: 'immediate',
+          kind: 'pool_ability',
+          reactorId: allyId,
+          poolId
+        };
+        const deferredContext: PendingReactionDeferredContext = {
+          kind: 'incoming_attack',
+          attackerId,
+          defenderId,
+          ...(attackContext?.isRangedAttack !== undefined ? { isRangedAttack: attackContext.isRangedAttack } : {}),
+          ...(attackContext?.isChargeAttack !== undefined ? { isChargeAttack: attackContext.isChargeAttack } : {}),
+          ...(attackContext?.skipActionBudgetCheck !== undefined
+            ? { skipActionBudgetCheck: attackContext.skipActionBudgetCheck }
+            : {}),
+          ...(attackContext?.flatAttackBonus !== undefined ? { flatAttackBonus: attackContext.flatAttackBonus } : {}),
+          ...(attackContext?.damageBonus !== undefined ? { damageBonus: attackContext.damageBonus } : {}),
+          ...(attackContext?.interaction !== undefined ? { interaction: attackContext.interaction } : {})
+        };
+        const pausedState = addMessage(
+          {
+            ...state,
+            rtwpState: { ...state.rtwpState, paused: true },
+            pendingReactionPrompt: {
+              promptId: `react_${state.globalTurn}_${state.messages.length}`,
+              reactorId: allyId,
+              trigger: attackContext?.isRangedAttack ? 'before_any_attack' : 'before_melee_attack',
+              title: `Reaction Opportunity (${allyName})`,
+              summary: `${atkName} attacks ${defName}! Intercept with ${desc.label}?`,
+              options: [option],
+              deferredContext
+            }
+          },
+          `[Auto-Pause] ${AUTOPAUSE_REASON_LABELS.reaction_opportunity}: Intercept for ${defName} with ${desc.label}?`,
+          MessageLogCategory.System
+        );
+        return { state: pausedState, intercepted: false, promptedForReaction: true };
+      }
+
+      const redirectRes = resolveAttackRedirectionReaction({
+        defenderBudget: activeBudget,
+        consumeKind: 'immediate',
+        isOnTurn: allyOnTurn,
+        incomingAttackTotal: 0,
+        candidateTargets: [{ entityId: allyId, ac: 0, isAdjacentAndInReach: true }]
+      });
+      if (!redirectRes.redirected) continue;
+
+      const spend = consumeResourcePool(state, allyId, poolId, 1);
+      if (!spend.allowed) continue;
+      let nextState = spend.state;
+      const latestAllyDnd = getDnD35EntityData(nextState, allyId);
+      nextState = setDnD35EntityData(nextState, allyId, {
+        ...latestAllyDnd,
+        actionBudget: redirectRes.updatedDefenderBudget
+      });
+      nextState = clearPolicyPreArmed(nextState, allyId, poolId);
+      const allyName = resolveEntityDisplayName(nextState, allyId, 'Ally');
+      const defName = resolveEntityDisplayName(nextState, defenderId, 'Ally');
+      nextState = addFloatingText(nextState, allyId, 'INTERCEPT!', '#fbbf24');
+      nextState = addMessage(
+        nextState,
+        `[Immediate Action] ${allyName} triggers ${desc.label}, intercepting the attack meant for ${defName} (${poolAction.incomingDamageMultiplier}× damage)!`,
+        MessageLogCategory.System
+      );
+      return {
+        state: nextState,
+        intercepted: true,
+        redirectedToId: allyId,
+        incomingDamageMultiplier: poolAction.incomingDamageMultiplier,
+        promptedForReaction: false
+      };
+    }
+  }
+
+  return { state, intercepted: false, promptedForReaction: false };
+}
+
 /** Evaluates armed Immediate Action save-boosting reaction policies (e.g. *Empty Mind*) before rolling a save. */
 export function evaluateSaveImmediateReaction(
   state: GameState,
@@ -1214,7 +1413,13 @@ export function executeIncomingReactionOption(
   defenderId: EntityId,
   attackerId: EntityId,
   poolId: string
-): { readonly state: GameState; readonly triggered: boolean; readonly defenderTeleportedOutOfReach: boolean } {
+): {
+  readonly state: GameState;
+  readonly triggered: boolean;
+  readonly defenderTeleportedOutOfReach: boolean;
+  readonly redirectedToId?: EntityId | undefined;
+  readonly incomingDamageMultiplier?: number | undefined;
+} {
   const dndData = getDnD35EntityData(state, defenderId);
   const sysContent = getDnD35SystemContent(state.campaign);
   const poolComp = getComponent(state, defenderId, ComponentType.ResourcePool) as ResourcePoolComponent | undefined;
@@ -1266,6 +1471,44 @@ export function executeIncomingReactionOption(
       state: res.success ? clearPolicyPreArmed(res.state, defenderId, poolId) : res.state,
       triggered: res.success,
       defenderTeleportedOutOfReach: false
+    };
+  }
+
+  if (poolAction.kind === 'ally_attack_intercept') {
+    const activeBudget = dndData.actionBudget ?? hydrateEntityRoundActionBudget(state, defenderId);
+    const redirectRes = resolveAttackRedirectionReaction({
+      defenderBudget: activeBudget,
+      consumeKind: 'immediate',
+      isOnTurn: defenderOnTurn,
+      incomingAttackTotal: 0,
+      candidateTargets: [{ entityId: defenderId, ac: 0, isAdjacentAndInReach: true }]
+    });
+    if (!redirectRes.redirected) {
+      return { state, triggered: false, defenderTeleportedOutOfReach: false };
+    }
+    const spend = consumeResourcePool(state, defenderId, poolId, 1);
+    if (!spend.allowed) {
+      return { state, triggered: false, defenderTeleportedOutOfReach: false };
+    }
+    let nextState = spend.state;
+    const latestDnd = getDnD35EntityData(nextState, defenderId);
+    nextState = setDnD35EntityData(nextState, defenderId, {
+      ...latestDnd,
+      actionBudget: redirectRes.updatedDefenderBudget
+    });
+    nextState = clearPolicyPreArmed(nextState, defenderId, poolId);
+    nextState = addFloatingText(nextState, defenderId, 'INTERCEPT!', '#fbbf24');
+    nextState = addMessage(
+      nextState,
+      `[Immediate Action] ${resolveEntityDisplayName(nextState, defenderId, 'Ally')} intercepts the attack with ${desc.label} (${poolAction.incomingDamageMultiplier}× damage)!`,
+      MessageLogCategory.System
+    );
+    return {
+      state: nextState,
+      triggered: true,
+      defenderTeleportedOutOfReach: false,
+      redirectedToId: defenderId,
+      incomingDamageMultiplier: poolAction.incomingDamageMultiplier
     };
   }
 

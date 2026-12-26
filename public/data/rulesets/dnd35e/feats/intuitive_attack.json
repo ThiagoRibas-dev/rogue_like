@@ -24,7 +24,6 @@
       "name": "Intuitive Attack",
       "category": "feat",
       "usageMode": "passive",
-      "modifiers": [],
       "ruleOverrides": [
         {
           "id": "intuitive_attack_wis",
@@ -42,30 +41,7 @@
       ],
       "grantedTags": [
         "feat:intuitive_attack"
-      ],
-      "grantedFeats": [],
-      "virtualFeatGrants": [],
-      "immunities": [],
-      "vulnerabilities": [],
-      "energyResistances": {},
-      "activatedAbilities": []
-    },
-    "modifiers": [],
-    "ruleOverrides": [
-      {
-        "id": "intuitive_attack_wis",
-        "ruleKey": "attack_ability_override",
-        "value": "wis",
-        "priority": 10,
-        "condition": {
-          "effectTagsAny": [
-            "weapon:simple",
-            "weapon:natural",
-            "weapon:unarmed_strike"
-          ]
-        }
-      }
-    ],
-    "activatedAbilities": []
+      ]
+    }
   }
 }

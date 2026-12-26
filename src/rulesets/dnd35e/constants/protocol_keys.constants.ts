@@ -394,6 +394,7 @@ export const DND35E_COMBAT_EFFECT_TAG = {
   WeaponRanged: 'weapon:ranged',
   StanceRapidShot: 'stance:rapid_shot',
   BucklerOffhandSuppressed: 'buckler_offhand_suppressed',
+  ShieldBashAcSuppressed: 'shield_bash_ac_suppressed',
   HasteActive: 'haste_active',
   TraditionArcane: 'tradition:arcane',
   TraditionDivine: 'tradition:divine'
@@ -533,7 +534,24 @@ export const DND35E_RULE_KEY = {
   SwimSpeedFixed: 'movement_speed_fixed:swim',
   ClimbSpeedFixed: 'movement_speed_fixed:climb',
   BurrowSpeedFixed: 'movement_speed_fixed:burrow',
-  ImmuneEnvironmentalHeatCold: 'immune_environmental_heat_cold'
+  ImmuneEnvironmentalHeatCold: 'immune_environmental_heat_cold',
+  UnlimitedAoO: 'unlimited_aoo',
+  FarShotRangeMultiplier: 'far_shot_range_multiplier',
+  DeflectRangedOncePerRound: 'deflect_ranged_once_per_round',
+  RetainShieldAcOnBash: 'retain_shield_ac_on_bash',
+  UnarmedStrikeLethal: 'unarmed_strike_lethal',
+  DisarmNoAoo: 'disarm_no_aoo',
+  DisarmNoCounter: 'disarm_no_counter',
+  FeintAsMoveAction: 'feint_as_move_action',
+  OverrunTargetCannotAvoid: 'overrun_target_cannot_avoid',
+  SunderNoAoo: 'sunder_no_aoo',
+  TripNoAoo: 'trip_no_aoo',
+  TripFollowupMeleeAttack: 'trip_followup_melee_attack',
+  AwesomeBlowManeuver: 'awesome_blow_maneuver',
+  FlyHoverInPlace: 'fly_hover_in_place',
+  FlybySplitMoveStandard: 'flyby_split_move_standard',
+  BullRushNoAoo: 'bull_rush_no_aoo',
+  GrappleNoAoo: 'grapple_no_aoo'
 } as const;
 
 /** Canonical D&D 3.5e actor ground/terrain occupation semantic tags (`terrain:*`). */

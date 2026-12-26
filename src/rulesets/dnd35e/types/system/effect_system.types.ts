@@ -311,6 +311,9 @@ export const DnD35ActivatedAbilityDescriptorSchema = z.object({
   actionCost: z.enum(['standard', 'move', 'full_round', 'swift', 'immediate', 'free', 'none']).default('standard'),
   usageLimitPoolId: z.string().optional(),
   spellLikeSpellId: z.string().optional(),
+  usesPerDay: z.number().int().positive().optional(),
+  spellLikeCasterLevel: z.number().int().positive().optional(),
+  scalingAbility: z.enum(['str', 'dex', 'con', 'int', 'wis', 'cha']).optional(),
   casterLevelFormula: z.enum(['character_level', 'class_level', 'racial_hd', 'half_class_level', 'fixed_1']).optional(),
   toggleGroup: z.string().optional(),
   doctrineToggleKey: z.enum(['decisiveStrike', 'whirlingFrenzy']).optional(),
@@ -562,7 +565,8 @@ export const DnD35PoolActionDescriptorSchema = z.discriminatedUnion('kind', [
           'power_damage',
           'manifester_level_check',
           'caster_level_check',
-          'initiative'
+          'initiative',
+          'healing'
         ])
       )
       .default(['save']),
@@ -598,7 +602,8 @@ export const DnD35PoolActionDescriptorSchema = z.discriminatedUnion('kind', [
           'power_damage',
           'manifester_level_check',
           'caster_level_check',
-          'initiative'
+          'initiative',
+          'healing'
         ])
       )
       .min(1),
@@ -803,6 +808,13 @@ export const DnD35PoolActionDescriptorSchema = z.discriminatedUnion('kind', [
     durationRounds: z.number().int().positive().default(1),
     effectTags: z.array(z.string()).default([]),
     targetCondition: DnD35ModifierTagConditionSchema.optional()
+  }),
+  z.object({
+    kind: z.literal('ally_attack_intercept'),
+    rangeFt: z.number().int().positive().default(5),
+    incomingDamageMultiplier: z.number().positive().default(1.5),
+    defaultPolicyEnabled: z.boolean().default(true),
+    actionCost: z.enum(['free', 'swift', 'immediate']).default('immediate')
   })
 ]);
 export type DnD35PoolActionDescriptor = z.infer<typeof DnD35PoolActionDescriptorSchema>;
@@ -815,6 +827,7 @@ export const DnD35PassiveAuraSchema = z.object({
   /** Which creatures within radiusFt receive this aura's modifiers/tags (default 'allies'). */
   recipientScope: z.enum(['allies', 'enemies', 'all']).default('allies'),
   requiresDesignatedLeader: z.boolean().default(false),
+  sourceCondition: DnD35ModifierTagConditionSchema.optional(),
   modifiers: z.array(DnD35DeclarativeModifierSchema).default([]),
   grantedTags: z.array(z.string()).default([])
 });
@@ -923,6 +936,8 @@ export const DnD35WeaponStrikeRiderSchema = z.discriminatedUnion('kind', [
     abilityDamageStat: z.enum(['str', 'dex', 'con', 'int', 'wis', 'cha']).optional(),
     abilityDamageDice: z.string().optional(),
     clearAlternateFormStatuses: z.boolean().optional(),
+    instantDeath: z.boolean().optional(),
+    effectTags: z.array(z.string()).default([]),
     weaponCondition: DnD35ModifierTagConditionSchema.optional(),
     targetCondition: DnD35ModifierTagConditionSchema.optional()
   }),
@@ -988,7 +1003,9 @@ export const DnD35ChargeProfileSchema = z.object({
   damageMultiplier: z.number().int().positive().default(1),
   damageBonus: z.number().int().default(0),
   maxPathTurns: z.number().int().nonnegative().default(0),
-  minTurnDistanceFt: z.number().int().nonnegative().default(10)
+  minTurnDistanceFt: z.number().int().nonnegative().default(10),
+  bonusDamageDice: z.string().optional(),
+  grantsFullAttackOnFirstRound: z.boolean().optional()
 });
 export type DnD35ChargeProfile = z.infer<typeof DnD35ChargeProfileSchema>;
 
@@ -1231,7 +1248,20 @@ export type DnD35StealArcanaProfile = z.infer<typeof DnD35StealArcanaProfileSche
 
 /** Declarative Item Creation feat profile (`Gap 14`). */
 export const DnD35ItemCreationProfileSchema = z.object({
-  kind: z.enum(['scroll', 'epic_scroll', 'martial_script', 'psionic_tattoo', 'sanctified_relic', 'potion']),
+  kind: z.enum([
+    'scroll',
+    'epic_scroll',
+    'martial_script',
+    'psionic_tattoo',
+    'sanctified_relic',
+    'potion',
+    'magic_arms_and_armor',
+    'rod',
+    'staff',
+    'wand',
+    'wondrous_item',
+    'ring'
+  ]),
   baseGpFactor: z.number().positive().default(12.5),
   xpDivisor: z.number().positive().default(25),
   zeroLevelFactor: z.number().positive().default(0.5),
@@ -1520,6 +1550,7 @@ export const DnD35EffectBundleSchema = z.object({
   spellListExpansions: z.array(DnD35SpellListExpansionSchema).default([]),
   skillActionCostOverrides: z.array(DnD35SkillActionCostOverrideSchema).default([]),
   essentiaPoolBonus: z.number().int().nonnegative().optional(),
+  essentiaPoolBonusIfMeldshaper: z.number().int().nonnegative().optional(),
   essentiaReceptacle: DnD35EssentiaReceptacleDescriptorSchema.optional(),
   manifestedWeaponProfile: DnD35ManifestedWeaponProfileSchema.optional(),
   itemCreationProfile: DnD35ItemCreationProfileSchema.optional(),

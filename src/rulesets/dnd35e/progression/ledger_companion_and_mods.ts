@@ -105,6 +105,9 @@ export function applyFeatGrantedManeuversAndClassSkills(
   for (const rawFeat of rebuiltFeats) {
     const parsed = parseParameterizedFeatId(rawFeat);
     const featDef = sysContent.feats?.[rawFeat] ?? sysContent.feats?.[parsed.baseFeatId];
+    for (const s of featDef?.effectBundle?.classSkillsAdded ?? []) {
+      grantedClassSkillsSet.add(s);
+    }
     const grantSpec = featDef?.grantsManeuverSelection;
     if (!grantSpec || !parsed.targetId) continue;
     const mDef = sysContent.maneuvers?.[parsed.targetId];

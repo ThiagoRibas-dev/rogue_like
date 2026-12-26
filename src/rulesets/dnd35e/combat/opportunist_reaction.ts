@@ -11,6 +11,7 @@ import {
 } from '../../../types/components.types.ts';
 import type { EntityId, GameState } from '../../../types/game-state.types.ts';
 import { evaluateDnD35eEntityDAG, type DnD35EntityDAGResult } from '../cartridge/dnd35e_dag_adapter.ts';
+import { canMakeAttackOfOpportunity, consumeAttackOfOpportunity } from '../action_economy.ts';
 import { DND35E_FEATURE_TAG, DND35E_RULE_KEY } from '../constants/protocol_keys.constants.ts';
 import { isTargetWithinMeleeReach } from '../spatial/footprint_resolver.ts';
 import { getDnD35EntityData, setDnD35EntityData } from '../srd_registry.ts';
@@ -94,7 +95,7 @@ export function resolveOpportunistFollowups(params: {
 
     const candData = getDnD35EntityData(runningState, candId);
     const budget = candData.actionBudget;
-    if (budget && budget.aooRemaining < 1) continue;
+    if (budget && !canMakeAttackOfOpportunity(budget)) continue;
     const hasReflexes = ruleOverrides.some(
       (r) =>
         (r.ruleKey === DND35E_RULE_KEY.BonusAooFromDex || r.ruleKey === DND35E_RULE_KEY.AooWhileFlatFooted) &&
@@ -111,7 +112,7 @@ export function resolveOpportunistFollowups(params: {
     if (budget) {
       runningState = setDnD35EntityData(runningState, candId, {
         ...candData,
-        actionBudget: { ...budget, aooRemaining: budget.aooRemaining - 1 }
+        actionBudget: consumeAttackOfOpportunity(budget)
       });
     }
     runningState = addComponent(

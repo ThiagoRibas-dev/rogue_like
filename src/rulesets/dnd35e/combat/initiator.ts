@@ -17,6 +17,10 @@ import type { EntityId, GameState } from '../../../types/game-state.types.ts';
 import { parseParameterizedFeatId } from '../effect_bundle.ts';
 import { evaluatePrerequisiteAST, type PrerequisiteEvalContext } from '../prerequisites.ts';
 import { collectClassFeaturesUpToLevel } from '../progression.ts';
+import {
+  DISCIPLINE_KEY_SKILL_MAP,
+  DISCIPLINE_PREFERRED_WEAPONS_MAP
+} from '../constants/martial_disciplines.constants.ts';
 import { DND35E_MANEUVER_KEY } from '../constants/protocol_keys.constants.ts';
 import type { DnD35EntityData } from '../types/dnd35e.types.ts';
 import type {
@@ -28,31 +32,7 @@ import type {
   DnD35SystemContent
 } from '../types/dnd35e_system.types.ts';
 
-/** Canonical Tome of Battle mapping from martial discipline ID to its associated Key Skill ID. */
-export const DISCIPLINE_KEY_SKILL_MAP: Readonly<Record<DnD35MartialDiscipline, string>> = {
-  desert_wind: 'tumble',
-  devoted_spirit: 'intimidate',
-  diamond_mind: 'concentration',
-  iron_heart: 'balance',
-  setting_sun: 'sense_motive',
-  shadow_hand: 'hide',
-  stone_dragon: 'balance',
-  tiger_claw: 'jump',
-  white_raven: 'diplomacy'
-};
-
-/** Canonical Tome of Battle mapping from martial discipline ID to its preferred weapon IDs. */
-export const DISCIPLINE_PREFERRED_WEAPONS_MAP: Readonly<Record<DnD35MartialDiscipline, ReadonlyArray<string>>> = {
-  desert_wind: ['scimitar', 'light_mace', 'light_pick', 'spear', 'falchion'],
-  devoted_spirit: ['falchion', 'greatclub', 'longsword', 'maul'],
-  diamond_mind: ['rapier', 'shortspear', 'trident', 'bastard_sword', 'katana'],
-  iron_heart: ['bastard_sword', 'dwarven_waraxe', 'longsword', 'two_bladed_sword'],
-  setting_sun: ['short_sword', 'quarterstaff', 'nunchaku', 'unarmed_strike'],
-  shadow_hand: ['dagger', 'short_sword', 'sai', 'siangham', 'unarmed_strike', 'spiked_chain'],
-  stone_dragon: ['greatsword', 'greataxe', 'heavy_mace', 'unarmed_strike'],
-  tiger_claw: ['kukri', 'kama', 'handaxe', 'greataxe', 'claw', 'unarmed_strike'],
-  white_raven: ['battleaxe', 'greatsword', 'halberd', 'longsword', 'warhammer']
-};
+export { DISCIPLINE_KEY_SKILL_MAP, DISCIPLINE_PREFERRED_WEAPONS_MAP };
 
 /**
  * Collects all martial disciplines that recognize a weapon (from explicit `preferredWeaponDisciplineTags`

@@ -26,8 +26,13 @@
       "usageMode": "passive",
       "grantedTags": [
         "feat_category:epic",
-        "epic:dire_charge"
-      ]
+        "feat:dire_charge"
+      ],
+      "chargeProfile": {
+        "id": "dire_charge",
+        "name": "Dire Charge",
+        "grantsFullAttackOnFirstRound": true
+      }
     }
   }
 }

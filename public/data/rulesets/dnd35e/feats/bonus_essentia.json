@@ -21,13 +21,14 @@
       ]
     },
     "essentiaPoolBonus": 1,
+    "essentiaPoolBonusIfMeldshaper": 2,
     "effectBundle": {
       "bundleId": "feat_bonus_essentia",
       "name": "Bonus Essentia",
       "category": "feat",
       "usageMode": "passive",
       "grantedTags": [
-        "incarnum:bonus_essentia"
+        "feat:bonus_essentia"
       ]
     }
   }

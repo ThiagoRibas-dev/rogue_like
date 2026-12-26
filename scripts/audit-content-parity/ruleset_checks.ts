@@ -97,6 +97,7 @@ function hasActivatedAbilityPayload(abilities: unknown): boolean {
       nonEmptyArray(ab['ruleOverrides']) ||
       nonEmptyArray(ab['grantedTags']) ||
       typeof ab['spellId'] === 'string' ||
+      typeof ab['spellLikeSpellId'] === 'string' ||
       typeof ab['powerId'] === 'string' ||
       typeof ab['verb'] === 'string' ||
       typeof ab['damageDice'] === 'string' ||
@@ -143,6 +144,13 @@ function hasEffectBundleMechanics(bundle: unknown, actionBackedPoolIds?: Readonl
     nonEmptyArray(b['scalingPools']) ||
     nonEmptyArray(b['auraEffects']) ||
     nonEmptyObject(b['passiveAura']) ||
+    nonEmptyObject(b['chargeProfile']) ||
+    nonEmptyArray(b['weaponStrikeRiders']) ||
+    nonEmptyObject(b['essentiaReceptacle']) ||
+    nonEmptyObject(b['itemCreationProfile']) ||
+    nonEmptyArray(b['tacticalDeckModifiers']) ||
+    (typeof b['essentiaPoolBonus'] === 'number' && b['essentiaPoolBonus'] !== 0) ||
+    (typeof b['essentiaPoolBonusIfMeldshaper'] === 'number' && b['essentiaPoolBonusIfMeldshaper'] !== 0) ||
     hasActivatedAbilityPayload(b['activatedAbilities']) ||
     hasPoolActionPayload(b['resourcePool'], actionBackedPoolIds)
   );
@@ -243,7 +251,18 @@ function hasGeneralBackingMechanics(
     'delayedDamageCapacityByLevel',
     'sneakAttackRiders',
     'effectiveClassLevelContribution',
-    'bonusFeatAllowedCategories'
+    'bonusFeatAllowedCategories',
+    'psionicFocusRider',
+    'metaSlaDescriptor',
+    'metaBreathProfile',
+    'essentiaPoolBonus',
+    'essentiaPoolBonusIfMeldshaper',
+    'essentiaReceptacle',
+    'tacticalDeckModifiers',
+    'itemCreationProfile',
+    'chargeProfile',
+    'weaponStrikeRiders',
+    'cohortEclReduction'
   ];
   for (const k of directKeys) {
     const val = obj[k];

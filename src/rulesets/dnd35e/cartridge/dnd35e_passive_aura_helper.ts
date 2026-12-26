@@ -22,10 +22,12 @@ import { parseParameterizedFeatId } from '../effect_bundle.ts';
 import { resolveEffectiveItemDefinition } from '../equipment/item_inheritance.ts';
 import { resolveDynamicModifierValues } from '../modifiers/dynamic_formulas.ts';
 import { collectClassFeaturesUpToLevel } from '../progression.ts';
+import { projectDnD35ActorSemanticTags, resolveEntitySituationalTagContext } from '../semantic_tags.ts';
 import { measureDnD35Distance3DFt } from '../spatial/grid_geometry.ts';
 import { getDnD35EntityData, getDnD35ItemsRegistry } from '../srd_registry.ts';
 import type { AbilityId, DnD35EntityData, SaveType, StatModifier } from '../types/dnd35e.types.ts';
 import type { DnD35PassiveAura, DnD35RuleOverrideEntry, DnD35SystemContent } from '../types/dnd35e_system.types.ts';
+import type { TagsComponent } from '../../../types/components.types.ts';
 
 /** Aggregated proximity passive-aura modifiers and tags projected onto a recipient actor. */
 export interface PassiveAuraContributions {
@@ -177,6 +179,39 @@ function collectSourcePassiveAuras(
 
 const passiveAuraSignatureCache = new WeakMap<object, string>();
 
+function filterActiveSourceAuras(
+  state: GameState,
+  sourceId: EntityId,
+  sourceDnd: DnD35EntityData,
+  sysContent: DnD35SystemContent,
+  rawAuras: ReadonlyArray<ResolvedSourcePassiveAura>
+): ReadonlyArray<ResolvedSourcePassiveAura> {
+  if (!rawAuras.some((entry) => entry.aura.sourceCondition !== undefined)) {
+    return rawAuras;
+  }
+  const situational = resolveEntitySituationalTagContext(state, sourceId, sourceDnd);
+  const rawTags = (getComponent(state, sourceId, ComponentType.Tags) as TagsComponent | undefined)?.tags ?? [];
+  const sourceSelfTags = projectDnD35ActorSemanticTags(
+    sourceDnd,
+    rawTags,
+    situational,
+    sysContent.classes,
+    sysContent.skills,
+    sysContent.domains,
+    sysContent.feats,
+    sysContent.conditionEffects,
+    sysContent.maneuvers,
+    sysContent.creatureTypes,
+    sysContent.subtypes,
+    sysContent.templates
+  );
+  return rawAuras.filter(
+    (entry) =>
+      entry.aura.sourceCondition === undefined ||
+      matchesEntityTagCondition(entry.aura.sourceCondition, undefined, undefined, sourceSelfTags)
+  );
+}
+
 /**
  * Computes a WeakMap-cached signature of all active passive-aura bearers and their positions
  * for the current `state.components` snapshot. Returns `""` when no passive auras exist so
@@ -200,7 +235,9 @@ export function computePassiveAuraSourcesCacheSignature(
     if (!sourceFighter || sourceFighter.hp <= 0) continue;
     const sourceDnd = getDnD35EntityData(state, sourceId);
     if (!isAuraSourceConscious(state, sourceId, sourceFighter, sourceDnd)) continue;
-    const sourceAuras = collectSourcePassiveAuras(state, sourceId, sourceDnd, sysContent);
+    const rawAuras = collectSourcePassiveAuras(state, sourceId, sourceDnd, sysContent);
+    if (rawAuras.length === 0) continue;
+    const sourceAuras = filterActiveSourceAuras(state, sourceId, sourceDnd, sysContent, rawAuras);
     if (sourceAuras.length === 0) continue;
     const pos = getComponent(state, sourceId, ComponentType.Position) as PositionComponent | undefined;
     const faction = getComponent(state, sourceId, ComponentType.Faction) as FactionComponent | undefined;
@@ -242,7 +279,9 @@ export function collectPassiveAuraContributions(
     const hostile = sourceId !== entityId && isHostile(state, entityId, sourceId);
     const sourceDnd = getDnD35EntityData(state, sourceId);
     if (!isAuraSourceConscious(state, sourceId, sourceFighter, sourceDnd)) continue;
-    const sourceAuras = collectSourcePassiveAuras(state, sourceId, sourceDnd, sysContent);
+    const rawAuras = collectSourcePassiveAuras(state, sourceId, sourceDnd, sysContent);
+    if (rawAuras.length === 0) continue;
+    const sourceAuras = filterActiveSourceAuras(state, sourceId, sourceDnd, sysContent, rawAuras);
     if (sourceAuras.length === 0) continue;
 
     const sourcePos = getComponent(state, sourceId, ComponentType.Position) as PositionComponent | undefined;

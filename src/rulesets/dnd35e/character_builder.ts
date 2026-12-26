@@ -115,7 +115,7 @@ export function sanitizeDraftOnRaceOrClassChange(
   };
   const eclSummary = computeCreationDraftEclSummary(draftPreSkill, sysContent);
 
-  const classSkills = getEffectiveClassSkillIds(classDef, domains, sysContent);
+  const classSkills = getEffectiveClassSkillIds(classDef, domains, sysContent, draft.selectedFeats);
   const intAdj = eclSummary.combinedAbilityAdjustments.int;
   const intMod = computeAbilityModifier(draft.baseAbilityScores.int + intAdj);
   const totalHd = eclSummary.totalHd;

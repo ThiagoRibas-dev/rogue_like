@@ -385,6 +385,8 @@ export type PendingReactionDeferredContext =
       readonly skipActionBudgetCheck?: boolean | undefined;
       readonly flatAttackBonus?: number | undefined;
       readonly damageBonus?: number | undefined;
+      readonly incomingDamageMultiplier?: number | undefined;
+      readonly isRangedAttack?: boolean | undefined;
       readonly interaction?: InteractionChain | undefined;
     }
   | {

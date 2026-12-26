@@ -33,6 +33,7 @@ export const FEAT_IDS_H_TO_Q: ReadonlyArray<string> = [
   'improved_two_weapon_fighting',
   'improved_unarmed_strike',
   'indomitable_soul',
+  'infernal_sorcerer_heritage',
   'infernal_sorcerer_resistance',
   'inhuman_reach',
   'inside_connection',

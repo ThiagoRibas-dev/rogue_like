@@ -35,7 +35,27 @@
       "usageMode": "passive",
       "grantedTags": [
         "feat_category:epic",
-        "epic:devastating_critical:{target}"
+        "feat:devastating_critical:{target}"
+      ],
+      "weaponStrikeRiders": [
+        {
+          "kind": "crit_gated_save",
+          "id": "devastating_critical",
+          "requireCritical": true,
+          "saveType": "fort",
+          "dcBase": 10,
+          "dcHalfHd": true,
+          "dcAbility": "str",
+          "instantDeath": true,
+          "effectTags": [
+            "descriptor:death"
+          ],
+          "weaponCondition": {
+            "effectTagsAny": [
+              "weapon:{target}"
+            ]
+          }
+        }
       ]
     }
   }

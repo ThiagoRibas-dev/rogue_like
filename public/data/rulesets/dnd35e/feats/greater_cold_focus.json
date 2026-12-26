@@ -18,8 +18,7 @@
         "type": "untyped",
         "condition": {
           "effectTagsAny": [
-            "descriptor:cold",
-            "damage_type:cold"
+            "descriptor:cold"
           ]
         }
       }

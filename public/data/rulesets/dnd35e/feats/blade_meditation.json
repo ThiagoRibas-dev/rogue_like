@@ -8,6 +8,7 @@
     "isFighterBonusFeat": false,
     "repeatable": {
       "mode": "targeted",
+      "targetCategory": "discipline",
       "allowedTargets": [
         "desert_wind",
         "devoted_spirit",
@@ -39,7 +40,38 @@
       "category": "feat",
       "usageMode": "passive",
       "grantedTags": [
-        "tob:blade_meditation:{target}"
+        "feat:blade_meditation:{target}"
+      ],
+      "modifiers": [
+        {
+          "id": "blade_meditation_damage",
+          "target": "maneuver_strike_damage",
+          "value": 1,
+          "type": "untyped",
+          "condition": {
+            "effectTagsAll": [
+              "maneuver:strike",
+              "discipline:{target}"
+            ]
+          }
+        },
+        {
+          "id": "blade_meditation_dc",
+          "target": "maneuver_save_dc",
+          "value": 1,
+          "type": "untyped",
+          "condition": {
+            "effectTagsAll": [
+              "discipline:{target}"
+            ]
+          }
+        },
+        {
+          "id": "blade_meditation_skill",
+          "target": "discipline_key_skill",
+          "value": 2,
+          "type": "untyped"
+        }
       ]
     }
   }

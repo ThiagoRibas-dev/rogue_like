@@ -8,6 +8,9 @@
     "prerequisites": {
       "type": "min_caster_level",
       "minCasterLevel": 3
+    },
+    "itemCreationProfile": {
+      "kind": "wondrous_item"
     }
   }
 }

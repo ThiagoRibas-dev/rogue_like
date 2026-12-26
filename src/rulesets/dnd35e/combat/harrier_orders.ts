@@ -296,7 +296,7 @@ export function evaluateHarrierBaffleOnTurnStart(
       const budget = actorDnd.actionBudget ?? hydrateEntityRoundActionBudget(runningState, actorId);
       runningState = setDnD35EntityData(runningState, actorId, {
         ...actorDnd,
-        actionBudget: { ...budget, aooRemaining: 0 }
+        actionBudget: { ...budget, aooRemaining: 0, unlimitedAoO: false }
       });
       runningState = applyStatusEffect(runningState, actorId, BAFFLED_STATUS_ID, 1, candId, undefined, {
         displayName: 'Baffled (No AoOs)',

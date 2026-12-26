@@ -152,6 +152,7 @@ export interface DnD35ActionBudget {
   readonly diagonalsMovedThisRound?: number | undefined;
   readonly aooRemaining: number;
   readonly aooMax: number;
+  readonly unlimitedAoO?: boolean | undefined;
   readonly isFlatFooted: boolean;
   readonly hasCombatReflexes: boolean;
   readonly reactorsThisOpportunity: ReadonlyArray<number>;

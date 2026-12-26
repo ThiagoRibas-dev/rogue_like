@@ -238,7 +238,8 @@ export const DnD35FeatRepeatableSchema = z.object({
       'metamagic_feat',
       'maneuver',
       'stance',
-      'soulmeld'
+      'soulmeld',
+      'discipline'
     ])
     .optional(),
   weaponProficiencyFilter: z.enum(['simple', 'martial', 'exotic']).optional(),
@@ -491,6 +492,7 @@ export const DnD35FeatDefinitionSchema = z.object({
   spellListExpansions: z.array(DnD35SpellListExpansionSchema).default([]),
   skillActionCostOverrides: z.array(DnD35SkillActionCostOverrideSchema).default([]),
   essentiaPoolBonus: z.number().int().nonnegative().optional(),
+  essentiaPoolBonusIfMeldshaper: z.number().int().nonnegative().optional(),
   essentiaReceptacle: DnD35EssentiaReceptacleDescriptorSchema.optional(),
   manifestedWeaponProfile: DnD35ManifestedWeaponProfileSchema.optional(),
   itemCreationProfile: DnD35ItemCreationProfileSchema.optional(),

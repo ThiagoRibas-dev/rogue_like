@@ -17,8 +17,8 @@
         "type": "untyped",
         "condition": {
           "effectTagsAny": [
-            "effect:spell",
-            "effect:spell_like"
+            "classification:spell",
+            "classification:sp"
           ]
         }
       },

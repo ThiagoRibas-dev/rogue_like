@@ -36,7 +36,8 @@ import {
 } from '../spatial/footprint_resolver.ts';
 import { FEET_PER_GRID_SQUARE } from '../spatial/grid_geometry.ts';
 import { getDnD35EntityData, setDnD35EntityData } from '../srd_registry.ts';
-import { getDnD35SystemContent } from '../types/dnd35e_system.types.ts';
+import type { DnD35EntityData } from '../types/dnd35e.types.ts';
+import { getDnD35SystemContent, type DnD35SystemContent } from '../types/dnd35e_system.types.ts';
 import { resolveEffectiveEntityDataWithOverlays } from '../wild_shape.ts';
 import { DND35E_PSIONICS_KEY, DND35E_TRAIT_TAG } from '../constants/protocol_keys.constants.ts';
 import { resolvePsionicFocusRiders } from '../magic/metapsionic_resolver.ts';
@@ -597,11 +598,19 @@ export function executeDnD35eChargeAction(
     return { state: nextState, success: true };
   }
 
+  const chargeSysContent = getDnD35SystemContent(nextState.campaign);
+  const availableChargeProfiles = collectActorChargeProfiles(postDnd, chargeSysContent);
+  const activeChargeProfile = resolveActorChargeBonusProfile({
+    availableProfiles: availableChargeProfiles,
+    isFirstRoundOfCombat: (nextState.globalTurn ?? 1) <= 1
+  });
+
   const atkName = resolveEntityDisplayName(nextState, attackerId, 'Attacker');
   const defName = resolveEntityDisplayName(nextState, defenderId, 'Target');
+  const fullAtkTag = activeChargeProfile.grantsFullAttack ? ', Full Attack' : '';
   nextState = addMessage(
     nextState,
-    `[Charge] ${atkName} charges ${actualDistanceMovedFt} ft into ${defName} (+2 attack, -2 AC until next turn)!`,
+    `[Charge] ${atkName} charges ${actualDistanceMovedFt} ft into ${defName} (+${activeChargeProfile.attackBonus} attack, ${activeChargeProfile.acPenalty} AC until next turn${fullAtkTag})!`,
     MessageLogCategory.CombatHit
   );
 
@@ -616,7 +625,8 @@ export function executeDnD35eChargeAction(
     {
       isChargeAttack: true,
       interaction: chargeChain,
-      skipActionBudgetCheck: true
+      skipActionBudgetCheck: true,
+      ...(activeChargeProfile.grantsFullAttack ? { allowFullAttackOnCharge: true } : {})
     }
   );
   nextState = meleeRes.state;
@@ -625,6 +635,46 @@ export function executeDnD35eChargeAction(
     state: nextState,
     success: true
   };
+}
+
+/**
+ * Collects declarative `chargeProfile` definitions attached directly to an actor's feats
+ * or their `effectBundle`s (e.g., *Dire Charge*).
+ */
+export function collectActorChargeProfiles(
+  dndData: DnD35EntityData,
+  sysContent: DnD35SystemContent | null | undefined
+): ReadonlyArray<{
+  readonly profileId: string;
+  readonly attackBonus: number;
+  readonly acPenalty: number;
+  readonly damageMultiplier?: number | undefined;
+  readonly bonusDamageDice?: string | undefined;
+  readonly maxPathTurns?: number | undefined;
+  readonly minTurnDistanceFt?: number | undefined;
+  readonly grantsFullAttackOnFirstRound?: boolean | undefined;
+}> {
+  if (!sysContent?.feats) return [];
+  const profiles: Array<{
+    readonly profileId: string;
+    readonly attackBonus: number;
+    readonly acPenalty: number;
+    readonly damageMultiplier?: number | undefined;
+    readonly bonusDamageDice?: string | undefined;
+    readonly maxPathTurns?: number | undefined;
+    readonly minTurnDistanceFt?: number | undefined;
+    readonly grantsFullAttackOnFirstRound?: boolean | undefined;
+  }> = [];
+  for (const rawFeatId of dndData.feats ?? []) {
+    const baseFeatId = rawFeatId.split(':')[0] ?? rawFeatId;
+    const featDef = sysContent.feats[rawFeatId] ?? sysContent.feats[baseFeatId];
+    if (!featDef) continue;
+    const direct = featDef.chargeProfile;
+    if (direct) profiles.push({ ...direct, profileId: direct.id });
+    const bundled = featDef.effectBundle?.chargeProfile;
+    if (bundled && bundled.id !== direct?.id) profiles.push({ ...bundled, profileId: bundled.id });
+  }
+  return profiles;
 }
 
 /** Standard PHB charge attack bonus (`+2`). */

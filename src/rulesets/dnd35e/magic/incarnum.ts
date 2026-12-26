@@ -221,12 +221,17 @@ export function computeActorMeldshapingSummary(
 
   const featGrantedSoulmelds: string[] = [];
   let bonusShapedFromFeats = 0;
+  let featEssentiaNonMeldshaper = 0;
+  let featEssentiaMeldshaper = 0;
   for (const rawFeatId of dndData.feats ?? []) {
     const { baseFeatId, targetId } = parseParameterizedFeatId(rawFeatId);
     if (suppressedIds.includes(rawFeatId) || suppressedIds.includes(baseFeatId)) continue;
     const featDef = sysContent?.feats?.[rawFeatId] ?? sysContent?.feats?.[baseFeatId];
     if (!featDef) continue;
-    totalEssentia += featDef.essentiaPoolBonus ?? featDef.effectBundle?.essentiaPoolBonus ?? 0;
+    const baseBonus = featDef.essentiaPoolBonus ?? featDef.effectBundle?.essentiaPoolBonus ?? 0;
+    const meldBonus = featDef.essentiaPoolBonusIfMeldshaper ?? featDef.effectBundle?.essentiaPoolBonusIfMeldshaper;
+    featEssentiaNonMeldshaper += baseBonus;
+    featEssentiaMeldshaper += meldBonus !== undefined ? meldBonus : baseBonus;
     const featRec = featDef.essentiaReceptacle ?? featDef.effectBundle?.essentiaReceptacle;
     if (featRec) addReceptacle(featRec);
     const grant = featDef.grantsSoulmeldSelection;
@@ -236,6 +241,8 @@ export function computeActorMeldshapingSummary(
       featGrantedSoulmelds.push(targetId);
     }
   }
+  const maxShapedSoulmelds = classShapedLimit + bonusShapedFromFeats;
+  totalEssentia += maxShapedSoulmelds > 0 ? featEssentiaMeldshaper : featEssentiaNonMeldshaper;
 
   return {
     totalHd,
@@ -243,7 +250,7 @@ export function computeActorMeldshapingSummary(
     totalEssentia,
     classShapedLimit,
     featGrantedSoulmelds,
-    maxShapedSoulmelds: classShapedLimit + bonusShapedFromFeats,
+    maxShapedSoulmelds,
     maxChakraBinds,
     eligibleClassLists,
     unlockedChakras: Array.from(unlockedChakrasSet),

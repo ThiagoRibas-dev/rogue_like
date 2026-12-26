@@ -215,7 +215,7 @@ export function validateCharacterCreationStep(
       raceDef.extraSkillPointsFirstLevel,
       raceDef.extraSkillPointsPerLevel
     );
-    const classSkills = getEffectiveClassSkillIds(classDef, draft.domains, sysContent);
+    const classSkills = getEffectiveClassSkillIds(classDef, draft.domains, sysContent, draft.selectedFeats);
     const spent = calculateSkillAllocationCost(draft.skillRanks, classSkills);
     if (spent > budget) return { valid: false, reason: `Skill points overspent (${spent}/${budget}).` };
     if (spent < budget)

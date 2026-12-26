@@ -1,13 +1,15 @@
+import { getComponent } from '../../../core/ecs/ecs_core.ts';
 import { appendInteractionFrame, createInteractionChain } from '../../../systems/interaction_provenance.system.ts';
 import { addMessage, MessageLogCategory } from '../../../systems/message.system.ts';
-import type { InteractionChain } from '../../../types/components.types.ts';
+import { applyStatusEffect } from '../../../systems/status-effect.system.ts';
+import { ComponentType, type InteractionChain, type ItemComponent } from '../../../types/components.types.ts';
 import type { EntityId, GameState } from '../../../types/game-state.types.ts';
 import type { DnD35EntityDAGResult } from '../cartridge/dnd35e_dag_adapter.ts';
-import { DND35E_STATUS_TAG } from '../constants/protocol_keys.constants.ts';
+import { DND35E_COMBAT_EFFECT_TAG, DND35E_RULE_KEY, DND35E_STATUS_TAG } from '../constants/protocol_keys.constants.ts';
 import { isAttackBlockedByPlanarPhase } from '../magic/planar_transit_resolver.ts';
 import { resolvePsionicFocusRiders } from '../magic/metapsionic_resolver.ts';
 import { expendPsionicFocus } from '../magic/psionic_focus.ts';
-import { setDnD35EntityData } from '../srd_registry.ts';
+import { getDnD35ItemDefinition, setDnD35EntityData } from '../srd_registry.ts';
 import { breakActorStealth } from '../spatial/stealth_resolver.ts';
 import { resolveOpportunistFollowups } from './opportunist_reaction.ts';
 import { syncTacticalOptionLedgerForStrike } from './tactical_options.ts';
@@ -63,6 +65,7 @@ export interface StrikeExchangeParams {
   readonly interaction?: InteractionChain | undefined;
   readonly strikeOverlay?: StrikeManeuverOverlay | undefined;
   readonly isOpportunistReaction?: boolean | undefined;
+  readonly incomingDamageMultiplier?: number | undefined;
 }
 
 /** Result of executing a single strike exchange. */
@@ -100,6 +103,34 @@ export function executeCombatStrikeExchange(params: StrikeExchangeParams): Strik
   } = params;
 
   let runningState = breakActorStealth(state, attackerId, 'attacked');
+  if (!strike.isNaturalOrUnarmed && strike.weaponEntityId !== undefined) {
+    const wpnItem = getComponent(runningState, strike.weaponEntityId, ComponentType.Item) as ItemComponent | undefined;
+    const wpnDef = wpnItem ? getDnD35ItemDefinition(runningState.campaign, wpnItem.itemId) : undefined;
+    const isNonBucklerShieldBash =
+      wpnDef?.armorStats !== undefined &&
+      (wpnDef.armorStats.armorCategory === 'shield' || wpnDef.armorStats.armorCategory === 'tower_shield') &&
+      wpnDef.id !== 'buckler' &&
+      !(wpnDef.tags ?? []).includes('buckler');
+    const retainsShieldAc =
+      attackerEval.ruleOverrides?.some(
+        (r) => r.ruleKey === DND35E_RULE_KEY.RetainShieldAcOnBash && r.value === true
+      ) === true;
+    if (isNonBucklerShieldBash && !retainsShieldAc) {
+      runningState = applyStatusEffect(
+        runningState,
+        attackerId,
+        DND35E_COMBAT_EFFECT_TAG.ShieldBashAcSuppressed,
+        1,
+        attackerId,
+        undefined,
+        {
+          displayName: 'Shield Bash (AC Suppressed)',
+          replaceExisting: true,
+          polarity: 'debuff'
+        }
+      );
+    }
+  }
   let currentDefenderHp = params.defenderHpRemaining;
   const cleavesCount = cleavesUsedThisTurn;
 
@@ -279,7 +310,10 @@ export function executeCombatStrikeExchange(params: StrikeExchangeParams): Strik
     strikeWeaponTags,
     forcedRiderSaveRoll: params.forcedRiderSaveRoll,
     psionicStrikeBonusDice,
-    psionicStrikeDamageType
+    psionicStrikeDamageType,
+    ...(params.incomingDamageMultiplier !== undefined
+      ? { incomingDamageMultiplier: params.incomingDamageMultiplier }
+      : {})
   });
   runningState = dmgRes.state;
 

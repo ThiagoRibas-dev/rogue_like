@@ -20,7 +20,7 @@
       "category": "feat",
       "usageMode": "activated",
       "grantedTags": [
-        "exalted:eladrin_patron",
+        "feat:knight_of_stars",
         "feat_category:exalted"
       ],
       "resourcePool": {
@@ -28,7 +28,21 @@
         "maxBase": 1,
         "refreshCycle": "rest_8h",
         "actionCost": "free",
-        "label": "Knight of Stars (+1 Luck)"
+        "label": "Knight of Stars (+1 Luck)",
+        "poolAction": {
+          "kind": "arm_declared_roll_bonus",
+          "statusId": "knight_of_stars_armed",
+          "durationRounds": 10,
+          "eligibleRollKinds": [
+            "save",
+            "attack",
+            "skill",
+            "ability_check"
+          ],
+          "bonusValue": 1,
+          "bonusType": "luck",
+          "requiresConductPredicate": "exalted"
+        }
       }
     }
   }

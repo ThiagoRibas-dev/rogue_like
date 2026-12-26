@@ -75,6 +75,7 @@ export interface StatModifierCondition {
   readonly targetTagsAll?: ReadonlyArray<string> | undefined;
   readonly targetTagsAny?: ReadonlyArray<string> | undefined;
   readonly targetTagsNone?: ReadonlyArray<string> | undefined;
+  readonly effectTagsAll?: ReadonlyArray<string> | undefined;
   readonly effectTagsAny?: ReadonlyArray<string> | undefined;
   /** When true, the modifier only applies when the active attacker/target is a designated opponent (e.g., Dodge feat). */
   readonly designatedOpponent?: boolean | undefined;

@@ -34,13 +34,6 @@
           ]
         }
       }
-    ],
-    "ruleOverrides": [
-      {
-        "id": "summoned_creature_str_con_enhancement",
-        "ruleKey": "summoned_creature_str_con_enhancement",
-        "value": 4
-      }
     ]
   }
 }

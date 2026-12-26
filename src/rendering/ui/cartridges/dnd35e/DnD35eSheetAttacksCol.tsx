@@ -13,6 +13,7 @@ import {
   getNextDeclarativeReactionTrigger,
   getNextReactionMode,
   getNextReactionTrigger,
+  resolveEffectivePoolReactionPolicy,
   STATUS_REACTION_POLICY_PREFIX
 } from '../../../../rulesets/dnd35e/combat/immediate_reactions.ts';
 import { computeActorInitiatorLevel } from '../../../../rulesets/dnd35e/combat/initiator.ts';
@@ -23,7 +24,11 @@ import {
 import { resolvePsionicPowerScale } from '../../../../rulesets/dnd35e/magic/psionics_scaling.ts';
 import { resolveEffectiveResistanceAgainstEffect } from '../../../../rulesets/dnd35e/magic/resistance_resolver.ts';
 import { aggregateProgressionChassis } from '../../../../rulesets/dnd35e/progression.ts';
-import { resolveResourcePoolActionCost } from '../../../../rulesets/dnd35e/progression/ledger_resource_pools.ts';
+import {
+  findActorResourcePoolDescriptor,
+  findSystemResourcePoolDescriptor,
+  resolveResourcePoolActionCost
+} from '../../../../rulesets/dnd35e/progression/ledger_resource_pools.ts';
 import { SIZE_METRICS } from '../../../../rulesets/dnd35e/spatial/grid_geometry.ts';
 import { getDnD35EntityData } from '../../../../rulesets/dnd35e/srd_registry.ts';
 import { getDnD35SystemContent } from '../../../../rulesets/dnd35e/types/dnd35e_system.types.ts';
@@ -391,7 +396,13 @@ export function DnD35eSheetAttacksCol({
               const entry = pools[poolId];
               if (!entry) return null;
               const isImmediate = resolveResourcePoolActionCost(poolId, entry, sysContent) === 'immediate';
-              const policy = doctrine?.reactionPolicies?.[poolId];
+              const poolDesc =
+                findActorResourcePoolDescriptor(dndData, poolId, sysContent) ??
+                findSystemResourcePoolDescriptor(poolId, sysContent);
+              const policy = resolveEffectivePoolReactionPolicy(
+                poolDesc?.poolDesc.poolAction,
+                doctrine?.reactionPolicies?.[poolId]
+              );
               const curTrigger: ImmediateReactionTrigger = policy?.enabled ? policy.trigger : 'off';
               const curMode: ImmediateReactionPolicyMode = policy?.mode ?? 'auto_trigger';
               return (

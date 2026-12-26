@@ -10,7 +10,12 @@ import {
 } from '../../../types/components.types.ts';
 import type { EntityId, GameState } from '../../../types/game-state.types.ts';
 import type { DnD35EntityDAGResult } from '../cartridge/dnd35e_dag_adapter.ts';
-import { DND35E_FEATURE_TAG, DND35E_TRAIT_TAG } from '../constants/protocol_keys.constants.ts';
+import {
+  DND35E_DAMAGE_MODE_TAG,
+  DND35E_FEATURE_TAG,
+  DND35E_RULE_KEY,
+  DND35E_TRAIT_TAG
+} from '../constants/protocol_keys.constants.ts';
 import { collectItemEnhancementIds, resolveEffectiveItemDefinition } from '../equipment/item_inheritance.ts';
 import {
   consumeManifestedWeaponPsychicStrikeOnHit,
@@ -232,6 +237,7 @@ export function applyOnHitDamageAndDeclarativeRiders(params: {
   readonly forcedRiderSaveRoll: number | undefined;
   readonly psionicStrikeBonusDice?: string | undefined;
   readonly psionicStrikeDamageType?: string | undefined;
+  readonly incomingDamageMultiplier?: number | undefined;
 }): {
   readonly state: GameState;
   readonly multipliedBaseDamage: number;
@@ -262,7 +268,8 @@ export function applyOnHitDamageAndDeclarativeRiders(params: {
     strikeWeaponTags,
     forcedRiderSaveRoll,
     psionicStrikeBonusDice,
-    psionicStrikeDamageType
+    psionicStrikeDamageType,
+    incomingDamageMultiplier
   } = params;
 
   let runningState = params.state;
@@ -275,11 +282,28 @@ export function applyOnHitDamageAndDeclarativeRiders(params: {
       : 0;
   const multipliedBaseDamage = rollResult.totalDamage * strikeDmgMult + nat20SmiteBonus;
   const newInstances: DamageInstance[] = [];
+  const isUnarmedStrike =
+    strike.weaponId === 'unarmed_strike' ||
+    strike.baseWeaponId === 'unarmed_strike' ||
+    strike.naturalWeaponId === 'unarmed_strike' ||
+    strike.naturalWeaponId === 'unarmed';
+  const dealsLethalUnarmed = (attackerEval.ruleOverrides ?? []).some(
+    (r) =>
+      (r.ruleKey === DND35E_RULE_KEY.UnarmedStrikeLethal || r.ruleKey === DND35E_RULE_KEY.UnarmedStrikeArmed) &&
+      r.value === true
+  );
+  const unarmedNonlethalTags = isUnarmedStrike && !dealsLethalUnarmed ? [DND35E_DAMAGE_MODE_TAG.Nonlethal] : [];
   if (!(strike.dealsNoHpDamage === true && multipliedBaseDamage === 0)) {
     newInstances.push({
       amount: multipliedBaseDamage,
       sourceEntityId: attackerId,
-      tags: ['melee', strike.isEnergyAttack ? 'touch' : 'physical', weaponDamageType, ...bypassTags],
+      tags: [
+        'melee',
+        strike.isEnergyAttack ? 'touch' : 'physical',
+        weaponDamageType,
+        ...bypassTags,
+        ...unarmedNonlethalTags
+      ],
       interaction: hitChain
     });
   }
@@ -313,6 +337,17 @@ export function applyOnHitDamageAndDeclarativeRiders(params: {
       totalRiderDamage += maneuverExtra;
       riderText += ` + ${maneuverExtra} (${strikeOverlay.maneuverName})`;
     }
+  }
+  if (strikeOverlay?.extraFlatDamage !== undefined && strikeOverlay.extraFlatDamage > 0) {
+    const flatBonus = strikeOverlay.extraFlatDamage;
+    newInstances.push({
+      amount: flatBonus,
+      sourceEntityId: attackerId,
+      tags: ['melee', 'physical', weaponDamageType, 'maneuver:strike', ...bypassTags],
+      interaction: hitChain
+    });
+    totalRiderDamage += flatBonus;
+    riderText += ` + ${flatBonus} (Maneuver Mastery)`;
   }
 
   const defenderCond = summarizeConditionEffects(defenderData.conditions ?? []);
@@ -482,9 +517,17 @@ export function applyOnHitDamageAndDeclarativeRiders(params: {
     riderText += declRes.riderText;
   }
 
+  const finalInstances =
+    incomingDamageMultiplier !== undefined && incomingDamageMultiplier !== 1
+      ? newInstances.map((inst) => ({
+          ...inst,
+          amount: Math.max(0, Math.floor(inst.amount * incomingDamageMultiplier))
+        }))
+      : newInstances;
+
   runningState = addComponent(runningState, defenderId, {
     type: ComponentType.Damage,
-    instances: existingDamage ? [...existingDamage.instances, ...newInstances] : newInstances
+    instances: existingDamage ? [...existingDamage.instances, ...finalInstances] : finalInstances
   });
 
   return { state: runningState, multipliedBaseDamage, totalRiderDamage, riderText };

@@ -66,6 +66,7 @@ export interface DeclarativeWeaponStrikeRiderEvaluationResult {
   readonly bypassDrTagsGranted: ReadonlyArray<string>;
   readonly queuedDelayedSaves: ReadonlyArray<QueuedDelayedSecondarySaveRider>;
   readonly queuedSustainedDamage: ReadonlyArray<QueuedSustainedWeaponDamageRider>;
+  readonly instantDeathTriggers: ReadonlyArray<{ readonly effectTags: ReadonlyArray<string> }>;
 }
 
 /**
@@ -88,6 +89,7 @@ export function evaluateDeclarativeWeaponStrikeRiders(
   const bypassDrTagsGranted: string[] = [];
   const queuedDelayedSaves: QueuedDelayedSecondarySaveRider[] = [];
   const queuedSustainedDamage: QueuedSustainedWeaponDamageRider[] = [];
+  const instantDeathTriggers: Array<{ readonly effectTags: ReadonlyArray<string> }> = [];
 
   const totalHitsAfterThis = params.priorHitsOnTarget + 1;
 
@@ -129,6 +131,18 @@ export function evaluateDeclarativeWeaponStrikeRiders(
           }
           if (rider.clearAlternateFormStatuses === true) {
             clearAlternateFormStatuses = true;
+          }
+          if (rider.instantDeath === true) {
+            const effTags = rider.effectTags ?? ['death_effects'];
+            const immune =
+              params.defenderTags.includes('type:undead') ||
+              params.defenderTags.includes('type:construct') ||
+              params.defenderTags.includes('immunity:death_effects') ||
+              params.defenderTags.includes('immune:death') ||
+              effTags.some((t) => params.defenderTags.includes(`immunity:${t}`));
+            if (!immune) {
+              instantDeathTriggers.push({ effectTags: effTags });
+            }
           }
         }
         break;
@@ -200,7 +214,8 @@ export function evaluateDeclarativeWeaponStrikeRiders(
     extraWeaponAttackPenalty,
     bypassDrTagsGranted,
     queuedDelayedSaves,
-    queuedSustainedDamage
+    queuedSustainedDamage,
+    instantDeathTriggers
   };
 }
 

@@ -13,7 +13,11 @@ import { evaluateDnD35eEntityDAG } from '../cartridge/dnd35e_dag_adapter.ts';
 import { resolveTypedModifiersWithBreakdown } from '../modifiers.ts';
 import { setDnD35EntityData } from '../srd_registry.ts';
 import type { DnD35ConditionId } from '../types/system/base_system.types.ts';
-import { type CombatManeuverResult, executeDnD35eCombatManeuverAction } from './maneuvers_conditions.ts';
+import {
+  type CombatManeuverResult,
+  executeDnD35eCombatManeuverAction,
+  resolveManeuverRuleOverrides
+} from './maneuvers_conditions.ts';
 
 /** Fallback Improved Grapple bonus (`+4`) when passed explicitly without DAG modifiers. */
 const IMPROVED_GRAPPLE_FALLBACK_BONUS = 4;
@@ -65,9 +69,8 @@ export function executeDnD35eGrappleAction(params: {
       : params.hasImprovedGrapple === false
         ? 0
         : declarativeGrappleBonus;
-  const suppressesAoO =
-    params.hasImprovedGrapple ??
-    attackerEval.ruleOverrides?.some((r) => r.ruleKey === 'grapple_no_aoo' && r.value === true) === true;
+  const maneuverOverrides = resolveManeuverRuleOverrides('grapple', attackerEval.ruleOverrides);
+  const suppressesAoO = params.hasImprovedGrapple ?? !maneuverOverrides.provokesAoO;
 
   const actionRes = executeDnD35eCombatManeuverAction({
     maneuver: 'grapple',

@@ -140,6 +140,7 @@ export function hydrateEntityRoundActionBudget(state: GameState, entityId: Entit
     vitality.status === 'staggered' ||
     vitality.status === 'disabled';
 
+  const unlimitedAoO = ruleOverrides.some((r) => r.ruleKey === DND35E_RULE_KEY.UnlimitedAoO && r.value === true);
   return createRoundActionBudget({
     dexModifier: dexMod,
     hasCombatReflexes: hasReflexes,
@@ -150,7 +151,8 @@ export function hydrateEntityRoundActionBudget(state: GameState, entityId: Entit
     extraStandardActions: sumExtraActionModifier(mods, 'extra_standard_actions', selfTags),
     extraMoveActions: sumExtraActionModifier(mods, 'extra_move_actions', selfTags),
     extraSwiftActions: sumExtraActionModifier(mods, 'extra_swift_actions', selfTags),
-    extraAoO: sumExtraActionModifier(mods, 'extra_aoo', selfTags)
+    extraAoO: sumExtraActionModifier(mods, 'extra_aoo', selfTags),
+    unlimitedAoO
   });
 }
 

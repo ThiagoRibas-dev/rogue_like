@@ -1,16 +1,21 @@
 import { addComponent, createEntity, getComponent } from '../../../core/ecs/ecs_core.ts';
+import { addMessage, MessageLogCategory } from '../../../systems/message.system.ts';
+import { canUseTriggeredReactionThisRound, incrementTriggeredReactionUse } from '../../../systems/stance.system.ts';
 import { rng } from '../../../core/rng.ts';
 import {
   ComponentType,
   toItemInstanceId,
   type DamageComponent,
+  type EquipmentComponent,
   type ItemComponent,
   type PositionComponent,
-  type RenderableComponent
+  type RenderableComponent,
+  type TacticalDoctrineComponent
 } from '../../../types/components.types.ts';
 import type { EntityId, GameState } from '../../../types/game-state.types.ts';
 import { resolveAttackRoll, type AttackResolutionResult } from '../combat/attack_roll.ts';
 import { consumeOneChargeOrDestroyActorItem } from '../combat/floor_hazard_resolver.ts';
+import { evaluateAllyAttackInterceptReactions } from '../combat/immediate_reactions.ts';
 import { consumeArmedDeclaredRollBonus, tryExecuteDeclarativeRollReroll } from '../combat/roll_intervention.ts';
 import { DND35E_COMBAT_EFFECT_TAG, DND35E_RULE_KEY } from '../constants/protocol_keys.constants.ts';
 import { evaluateDiceExpression } from '../math/dice.ts';
@@ -57,6 +62,7 @@ export interface DnD35eRangedAttackResult {
   readonly shotsFired: number;
   readonly hitsCount: number;
   readonly rangedPrecisionDiceUsed?: number | undefined;
+  readonly deflected?: boolean | undefined;
   readonly reason?: string | undefined;
 }
 
@@ -118,6 +124,8 @@ export function resolveDnD35eRangedAttack(
     readonly isFullAttack?: boolean | undefined;
     readonly forceSingleShot?: boolean | undefined;
     readonly isRangedPrecisionShot?: boolean | undefined;
+    readonly skipOffTurnReactions?: boolean | undefined;
+    readonly incomingDamageMultiplier?: number | undefined;
   }
 ): DnD35eRangedAttackResult {
   const makeAbortResult = (
@@ -145,9 +153,26 @@ export function resolveDnD35eRangedAttack(
     reason
   });
 
+  const preAttackerEval = evaluateDnD35eEntityDAG(state, attackerId, {
+    effectTags: [
+      DND35E_COMBAT_EFFECT_TAG.Ranged,
+      DND35E_COMBAT_EFFECT_TAG.AttackRanged,
+      DND35E_COMBAT_EFFECT_TAG.WeaponRanged
+    ]
+  });
+  const farShotMultRule = (preAttackerEval?.ruleOverrides ?? []).reduce((best, r) => {
+    if (r.ruleKey === DND35E_RULE_KEY.FarShotRangeMultiplier && typeof r.value === 'number' && r.value > best) {
+      return r.value;
+    }
+    return best;
+  }, 1);
+  const effectiveFarShotMult =
+    farShotMultRule > 1 ? (options.weaponCategory === 'thrown' ? Math.max(farShotMultRule, 2) : farShotMultRule) : 1;
+  const effectiveRangeIncrementFt = Math.max(5, options.rangeIncrementFt) * effectiveFarShotMult;
+
   const maxIncrements =
     options.weaponCategory === 'thrown' ? MAX_THROWN_RANGE_INCREMENTS : MAX_PROJECTILE_RANGE_INCREMENTS;
-  const maxRangeFt = Math.max(5, options.rangeIncrementFt) * maxIncrements;
+  const maxRangeFt = effectiveRangeIncrementFt * maxIncrements;
   if (options.distanceFt > maxRangeFt) {
     return makeAbortResult(`Target at ${options.distanceFt} ft exceeds maximum weapon range (${maxRangeFt} ft).`);
   }
@@ -169,7 +194,22 @@ export function resolveDnD35eRangedAttack(
     return makeAbortResult('Out of ammunition.', 0);
   }
 
-  const defenderData = getDnD35EntityData(state, defenderId);
+  let activeState = state;
+  let effectiveDefenderId = defenderId;
+  let effectiveIncomingDamageMultiplier = options.incomingDamageMultiplier;
+  if (options.skipOffTurnReactions !== true) {
+    const interceptRes = evaluateAllyAttackInterceptReactions(activeState, attackerId, effectiveDefenderId, {
+      isRangedAttack: true,
+      maxRangedRangeFt: maxRangeFt
+    });
+    activeState = interceptRes.state;
+    if (interceptRes.intercepted && interceptRes.redirectedToId !== undefined) {
+      effectiveDefenderId = interceptRes.redirectedToId;
+      effectiveIncomingDamageMultiplier = interceptRes.incomingDamageMultiplier;
+    }
+  }
+
+  const defenderData = getDnD35EntityData(activeState, effectiveDefenderId);
   const isPointBlank = options.distanceFt <= POINT_BLANK_RANGE_MAX_FT;
   const rangedEffectTags = [
     DND35E_COMBAT_EFFECT_TAG.Ranged,
@@ -179,10 +219,10 @@ export function resolveDnD35eRangedAttack(
   ];
   const isDesignatedOpponent = defenderData.designatedOpponentIds?.includes(attackerId) === true;
 
-  const attackerEval = evaluateDnD35eEntityDAG(state, attackerId, {
+  const attackerEval = evaluateDnD35eEntityDAG(activeState, attackerId, {
     effectTags: rangedEffectTags
   });
-  const defenderEval = evaluateDnD35eEntityDAG(state, defenderId, {
+  const defenderEval = evaluateDnD35eEntityDAG(activeState, effectiveDefenderId, {
     isDesignatedOpponent
   });
 
@@ -215,8 +255,8 @@ export function resolveDnD35eRangedAttack(
     return acc;
   }, 0);
 
-  const incrementsBeyondFirst = Math.floor(Math.max(0, options.distanceFt - 1) / Math.max(5, options.rangeIncrementFt));
-  const rangePenalty = incrementsBeyondFirst * RANGE_INCREMENT_PENALTY_STEP;
+  const incrementsBeyondFirst = Math.floor(Math.max(0, options.distanceFt - 1) / effectiveRangeIncrementFt);
+  const rangePenalty = incrementsBeyondFirst > 0 ? incrementsBeyondFirst * RANGE_INCREMENT_PENALTY_STEP : 0;
   const firingIntoMeleePenalty =
     options.targetEngagedInMelee === true && !hasPreciseShot ? FIRING_INTO_MELEE_PENALTY : 0;
   const halvesCover =
@@ -289,7 +329,7 @@ export function resolveDnD35eRangedAttack(
     shotPenalties.push(-i * ITERATIVE_BAB_STEP);
   }
 
-  let nextState = state;
+  let nextState = activeState;
   const armedBonus = consumeArmedDeclaredRollBonus(nextState, attackerId, 'attack');
   nextState = armedBonus.state;
   const effectiveAttackBonus = totalAttackBonus + armedBonus.bonusValue;
@@ -301,10 +341,30 @@ export function resolveDnD35eRangedAttack(
   let hitsCount = 0;
   let anyCritConfirmed = false;
   let anyRerolledMiss = false;
+  let anyDeflected = false;
   let cumulativeDamage = 0;
   let rangedPrecisionDiceUsed = 0;
   let ammoOutcome: 'destroyed_on_hit' | 'broken_on_miss' | 'recovered_on_floor' | 'none' = 'none';
   let recoveredAmmoEntityId: EntityId | undefined;
+
+  const defenderHasDeflectArrows = (defenderEval.ruleOverrides ?? []).some(
+    (r) => r.ruleKey === DND35E_RULE_KEY.DeflectRangedOncePerRound && r.value === true
+  );
+  const defenderIsFlatFooted =
+    defenderEval.selfTags.includes('condition:flat_footed') ||
+    (defenderEval.dndData.conditions ?? []).includes('flat_footed');
+  const defenderHasFreeHand = (() => {
+    const eq = getComponent(activeState, effectiveDefenderId, ComponentType.Equipment) as
+      EquipmentComponent | undefined;
+    if (!eq) return true;
+    const occupiedMain = eq.slots.some(
+      (s) => (s.id === 'main_hand' || s.slotType === 'main_hand') && s.equippedItem !== null && s.suppressed !== true
+    );
+    const occupiedOff = eq.slots.some(
+      (s) => (s.id === 'off_hand' || s.slotType === 'off_hand') && s.equippedItem !== null && s.suppressed !== true
+    );
+    return !(occupiedMain && occupiedOff);
+  })();
 
   for (let shotIdx = 0; shotIdx < shotPenalties.length; shotIdx++) {
     if (remainingAmmoCounter !== undefined && remainingAmmoCounter < 1 && !weaponReturned) {
@@ -369,13 +429,35 @@ export function resolveDnD35eRangedAttack(
     }
 
     shotsFired++;
-    const shotHit = rollResult.hit;
+    let shotHit = rollResult.hit;
+    if (shotHit && defenderHasDeflectArrows && !defenderIsFlatFooted && defenderHasFreeHand) {
+      const defDoctrine = getComponent(nextState, effectiveDefenderId, ComponentType.TacticalDoctrine) as
+        TacticalDoctrineComponent | undefined;
+      if (canUseTriggeredReactionThisRound(defDoctrine, DND35E_RULE_KEY.DeflectRangedOncePerRound, 1)) {
+        nextState = addComponent(
+          nextState,
+          effectiveDefenderId,
+          incrementTriggeredReactionUse(defDoctrine, DND35E_RULE_KEY.DeflectRangedOncePerRound)
+        );
+        shotHit = false;
+        anyDeflected = true;
+        nextState = addMessage(
+          nextState,
+          'Incoming ranged weapon attack is deflected away!',
+          MessageLogCategory.CombatMiss
+        );
+      }
+    }
     let precisionBonus = 0;
     if (shotHit && canApplyRangedPrecision && shotIdx === 0) {
       precisionBonus = Math.max(0, evaluateDiceExpression(`${rangedPrecisionPoolDice}d8`).total);
       rangedPrecisionDiceUsed = rangedPrecisionPoolDice;
     }
-    const shotDamage = shotHit ? rollResult.totalDamage + precisionBonus : 0;
+    const rawShotDamage = shotHit ? rollResult.totalDamage + precisionBonus : 0;
+    const shotDamage =
+      effectiveIncomingDamageMultiplier !== undefined && effectiveIncomingDamageMultiplier !== 1
+        ? Math.max(0, Math.floor(rawShotDamage * effectiveIncomingDamageMultiplier))
+        : rawShotDamage;
     if (shotHit) {
       hitsCount++;
       cumulativeDamage += shotDamage;
@@ -384,13 +466,14 @@ export function resolveDnD35eRangedAttack(
     if (rollResult.rerolledMiss === true) anyRerolledMiss = true;
 
     if (shotHit && shotDamage > 0) {
-      const existingDmg = getComponent(nextState, defenderId, ComponentType.Damage) as DamageComponent | undefined;
+      const existingDmg = getComponent(nextState, effectiveDefenderId, ComponentType.Damage) as
+        DamageComponent | undefined;
       const inst = {
         amount: shotDamage,
         sourceEntityId: attackerId,
         tags: [DND35E_COMBAT_EFFECT_TAG.Ranged, 'physical', options.damageType ?? 'piercing']
       };
-      nextState = addComponent(nextState, defenderId, {
+      nextState = addComponent(nextState, effectiveDefenderId, {
         type: ComponentType.Damage,
         instances: [...(existingDmg?.instances ?? []), inst]
       });
@@ -415,7 +498,8 @@ export function resolveDnD35eRangedAttack(
           if (breaksOnMiss || !breakage.recoverableOnMissSurvive) {
             ammoOutcome = 'broken_on_miss';
           } else {
-            const defPos = getComponent(nextState, defenderId, ComponentType.Position) as PositionComponent | undefined;
+            const defPos = getComponent(nextState, effectiveDefenderId, ComponentType.Position) as
+              PositionComponent | undefined;
             const [afterSpawn, floorAmmoId] = createEntity(nextState);
             nextState = addComponent(afterSpawn, floorAmmoId, {
               type: ComponentType.Position,
@@ -477,6 +561,7 @@ export function resolveDnD35eRangedAttack(
     rerolledMiss: anyRerolledMiss,
     shotsFired,
     hitsCount,
-    ...(rangedPrecisionDiceUsed > 0 ? { rangedPrecisionDiceUsed } : {})
+    ...(rangedPrecisionDiceUsed > 0 ? { rangedPrecisionDiceUsed } : {}),
+    ...(anyDeflected ? { deflected: true } : {})
   };
 }

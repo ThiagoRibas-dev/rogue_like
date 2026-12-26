@@ -14,13 +14,6 @@
       "effectiveLevelBump": 2,
       "maxHalfClCap": true,
       "damageMultiplier": 1.5
-    },
-    "ruleOverrides": [
-      {
-        "id": "empower_sla_3_per_day",
-        "ruleKey": "empower_sla_3_per_day",
-        "value": true
-      }
-    ]
+    }
   }
 }

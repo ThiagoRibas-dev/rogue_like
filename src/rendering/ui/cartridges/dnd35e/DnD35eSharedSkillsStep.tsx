@@ -305,7 +305,7 @@ export function CharBuilderSkillsStep({ state, draft, onUpdateDraft }: CharBuild
   const race = sys.races[draft.raceId];
   if (!cls || !race) return null;
 
-  const classSkillIds = getEffectiveClassSkillIds(cls, draft.domains, sys);
+  const classSkillIds = getEffectiveClassSkillIds(cls, draft.domains, sys, draft.selectedFeats);
   const intMod = computeAbilityModifier(draft.baseAbilityScores.int + (race.abilityAdjustments.int ?? 0));
   const totalHd = Math.max(1, (race.rhdProgression?.baseHdCount ?? 0) + 1);
   const budget = calculateLevelSkillPointBudget(

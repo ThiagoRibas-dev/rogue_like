@@ -54,7 +54,8 @@ export type DnD35RollKind =
   | 'power_damage'
   | 'manifester_level_check'
   | 'caster_level_check'
-  | 'initiative';
+  | 'initiative'
+  | 'healing';
 
 /** Normalized outcome returned by a caller-supplied `rerollFn` callback. */
 export interface RollRerollOutcome {

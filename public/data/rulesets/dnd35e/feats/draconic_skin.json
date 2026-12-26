@@ -9,9 +9,9 @@
     "modifiers": [
       {
         "id": "draconic_skin_nac",
-        "target": "ac",
+        "target": "natural_armor",
         "value": 1,
-        "type": "natural_armor_enhancement"
+        "type": "untyped"
       }
     ]
   }

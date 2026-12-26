@@ -19,6 +19,16 @@
           ]
         }
       }
-    ]
+    ],
+    "effectBundle": {
+      "bundleId": "feat_guerrilla_warrior",
+      "name": "Guerrilla Warrior",
+      "category": "feat",
+      "usageMode": "passive",
+      "classSkillsAdded": [
+        "hide",
+        "move_silently"
+      ]
+    }
   }
 }

@@ -14,6 +14,7 @@ import {
 import type { EntityId, GameState } from '../../../types/game-state.types.ts';
 import { matchesEntityTagCondition } from '../../../systems/reaction.system.ts';
 import { evaluateDnD35eEntityDAG } from '../cartridge/dnd35e_dag_adapter.ts';
+import { canMakeAttackOfOpportunity, consumeAttackOfOpportunity, MAX_AOO_CHAIN_DEPTH } from '../action_economy.ts';
 import { buildBypassTag, DND35E_RULE_KEY, DR_BYPASS_KEY } from '../constants/protocol_keys.constants.ts';
 import { resolveEffectiveItemDefinition } from '../equipment/item_inheritance.ts';
 import { evaluateActiveSpellAuraContributions } from '../magic/spell_aura_resolver.ts';
@@ -322,9 +323,9 @@ export function applyPostStrikeRetaliationPhase(
     defenderEval &&
     isTargetWithinMeleeReach(runningState, defenderId, attackerId, defenderEval).inReach
   ) {
-    const aooBudget = Math.max(1, defenderEval.dndData.actionBudget?.aooMax ?? 1);
-    const aooRemaining = defenderEval.dndData.actionBudget?.aooRemaining;
-    const hasAooRemaining = aooRemaining === undefined || aooRemaining > 0;
+    const defBudget = defenderEval.dndData.actionBudget;
+    const aooBudget = defBudget?.unlimitedAoO ? MAX_AOO_CHAIN_DEPTH : Math.max(1, defBudget?.aooMax ?? 1);
+    const hasAooRemaining = canMakeAttackOfOpportunity(defBudget);
     const defenderDoctrine = getComponent(runningState, defenderId, ComponentType.TacticalDoctrine) as
       TacticalDoctrineComponent | undefined;
     const aooStrike = defenderEval.attackRoutine.strikes[0];
@@ -347,15 +348,12 @@ export function applyPostStrikeRetaliationPhase(
       });
       const updatedDoctrine = incrementTriggeredReactionUse(defenderDoctrine, DND35E_RULE_KEY.ProvokePostStrikeAoo);
       runningState = addComponent(runningState, defenderId, updatedDoctrine);
-      if (defenderEval.dndData.actionBudget && defenderEval.dndData.actionBudget.aooRemaining > 0) {
+      if (defBudget && canMakeAttackOfOpportunity(defBudget)) {
         const curDefDnd = getDnD35EntityData(runningState, defenderId);
         if (curDefDnd.actionBudget) {
           runningState = setDnD35EntityData(runningState, defenderId, {
             ...curDefDnd,
-            actionBudget: {
-              ...curDefDnd.actionBudget,
-              aooRemaining: Math.max(0, curDefDnd.actionBudget.aooRemaining - 1)
-            }
+            actionBudget: consumeAttackOfOpportunity(curDefDnd.actionBudget)
           });
         }
       }

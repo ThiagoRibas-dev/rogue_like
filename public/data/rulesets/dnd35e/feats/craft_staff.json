@@ -8,6 +8,9 @@
     "prerequisites": {
       "type": "min_caster_level",
       "minCasterLevel": 12
+    },
+    "itemCreationProfile": {
+      "kind": "staff"
     }
   }
 }

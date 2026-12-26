@@ -29,7 +29,7 @@ import {
 import type { EntityId, GameState } from '../../../types/game-state.types.ts';
 import type { UIActionEconomyPip, UIHotbarSlot, UIStanceModeEntry } from '../../../types/ui_adapter.types.ts';
 import { isHandWieldSlot } from '../../../utils/equipment.ts';
-import { canAffordActionCost } from '../action_economy.ts';
+import { canAffordActionCost, canMakeAttackOfOpportunity } from '../action_economy.ts';
 import { extractActorTacticalDials, resolveEffectiveTacticalDialEvaluation } from '../combat/tactical_doctrine.ts';
 import { DND35E_GAZE_DEFENSE_STANCE_OPTIONS } from '../combat/gaze_defense.ts';
 import {
@@ -699,9 +699,9 @@ export function buildActorActionPips(dndData: Partial<DnD35EntityData>): Readonl
     { id: 'swf', label: 'SWF', available: swfOk, detailText: swfOk ? 'Swift Action Available' : 'Swift Action Spent' },
     {
       id: 'aoo',
-      label: `AoO (${b.aooRemaining})`,
-      available: b.aooRemaining > 0,
-      detailText: `${b.aooRemaining}/${b.aooMax} AoO Remaining`
+      label: b.unlimitedAoO === true ? 'AoO (∞)' : `AoO (${b.aooRemaining})`,
+      available: canMakeAttackOfOpportunity(b),
+      detailText: b.unlimitedAoO === true ? 'Unlimited AoOs Remaining' : `${b.aooRemaining}/${b.aooMax} AoO Remaining`
     }
   ];
 }

@@ -1,6 +1,12 @@
+import { addComponent, getComponent } from '../../../core/ecs/ecs_core.ts';
 import { removeAlternateFormPropertyOverlayLayers } from '../../../core/ecs/property_overlay.ts';
 import { applyStatusEffect } from '../../../systems/status-effect.system.ts';
-import type { DamageInstance, InteractionChain } from '../../../types/components.types.ts';
+import {
+  ComponentType,
+  type DamageInstance,
+  type FighterComponent,
+  type InteractionChain
+} from '../../../types/components.types.ts';
 import type { EntityId, GameState } from '../../../types/game-state.types.ts';
 import type { DnD35EntityDAGResult } from '../cartridge/dnd35e_dag_adapter.ts';
 import { getDnD35EntityData, setDnD35EntityData } from '../srd_registry.ts';
@@ -122,6 +128,27 @@ export function applyDeclarativeWeaponStrikeRidersOnHit(params: {
       runningState = revertRes.state;
       riderText += ' [REVERTED FORM]';
     }
+  }
+
+  if (
+    riderEval.instantDeathTriggers.length > 0 &&
+    getComponent(runningState, defenderId, ComponentType.Death) === undefined
+  ) {
+    const defFighter = getComponent(runningState, defenderId, ComponentType.Fighter) as FighterComponent | undefined;
+    if (defFighter) {
+      const deathFloor = defFighter.deathThresholdHp ?? -10;
+      runningState = addComponent(runningState, defenderId, {
+        ...defFighter,
+        hp: Math.min(defFighter.hp, deathFloor),
+        vitalityState: 'dead'
+      });
+    }
+    runningState = addComponent(runningState, defenderId, {
+      type: ComponentType.Death,
+      killerId: attackerId,
+      causeOfDeath: 'instant_death'
+    });
+    riderText += ' [INSTANT DEATH]';
   }
 
   for (const qSave of riderEval.queuedDelayedSaves) {

@@ -17,8 +17,27 @@
       "category": "feat",
       "usageMode": "passive",
       "grantedTags": [
-        "tob:ironheart_aura"
-      ]
+        "feat:ironheart_aura"
+      ],
+      "passiveAura": {
+        "auraId": "ironheart_aura",
+        "radiusFt": 10,
+        "includeSelf": false,
+        "recipientScope": "allies",
+        "sourceCondition": {
+          "selfTagsAll": [
+            "martial_stance:discipline:iron_heart"
+          ]
+        },
+        "modifiers": [
+          {
+            "id": "ironheart_aura_save",
+            "target": "save_all",
+            "value": 2,
+            "type": "morale"
+          }
+        ]
+      }
     }
   }
 }

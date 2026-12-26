@@ -31,8 +31,9 @@
           },
           "type": "insight",
           "condition": {
-            "effectTagsAny": [
-              "combat:charge"
+            "selfTagsAny": [
+              "condition:charging",
+              "stance:charge"
             ]
           }
         },
@@ -49,8 +50,9 @@
           },
           "type": "insight",
           "condition": {
-            "effectTagsAny": [
-              "combat:charge"
+            "selfTagsAny": [
+              "condition:charging",
+              "stance:charge"
             ]
           }
         }
@@ -63,7 +65,7 @@
       "category": "feat",
       "usageMode": "passive",
       "grantedTags": [
-        "incarnum:cobalt_charge"
+        "feat:cobalt_charge"
       ]
     }
   }

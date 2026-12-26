@@ -199,9 +199,12 @@ export function collectEquippedItemDAGContributions(
         (itemTags.includes('buckler') ||
           itemDef.id.includes('buckler') ||
           itemDef.baseItemId?.includes('buckler') === true);
-      const bucklerCond = isBuckler
+      const shieldCond = isBuckler
         ? { condition: { selfTagsNone: [DND35E_COMBAT_EFFECT_TAG.BucklerOffhandSuppressed] } }
-        : {};
+        : isShield
+          ? { condition: { selfTagsNone: [DND35E_COMBAT_EFFECT_TAG.ShieldBashAcSuppressed] } }
+          : {};
+      const bucklerCond = shieldCond;
       const targetSubStat = isShield ? 'worn_shield_bonus' : 'worn_armor_bonus';
       const baseType = isShield ? 'shield' : 'armor';
       const enhType = isShield ? 'shield_enhancement' : 'armor_enhancement';

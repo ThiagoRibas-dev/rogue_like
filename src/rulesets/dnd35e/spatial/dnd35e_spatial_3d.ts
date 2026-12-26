@@ -376,3 +376,88 @@ export function resolveElevationAndFallMovementRiders(
     diveAttackDamageMultiplier
   };
 }
+
+/**
+ * Checks whether an actor can hover in place while flying via `DND35E_RULE_KEY.FlyHoverInPlace`
+ * (*Hover* feat, MM p. 304) or good/perfect maneuverability.
+ *
+ * @param state Current game state.
+ * @param entityId Flying actor entity ID.
+ * @returns `true` if the actor may halt mid-air without moving forward.
+ */
+export function canDnD35eActorHoverInPlace(state: GameState, entityId: EntityId): boolean {
+  const modes = resolveDnD35eMovementModes(state, entityId);
+  if (modes?.fly === undefined || modes.fly <= 0) return false;
+  const dag = evaluateDnD35eEntityDAG(state, entityId);
+  if (
+    dag?.ruleOverrides?.some(
+      (r) =>
+        r.ruleKey === DND35E_RULE_KEY.FlyHoverInPlace &&
+        r.value === true &&
+        (!r.condition || matchesEntityTagCondition(r.condition, undefined, undefined, dag.selfTags))
+    ) === true
+  ) {
+    return true;
+  }
+  return dag?.selfTags.includes('flight:good') === true || dag?.selfTags.includes('flight:perfect') === true;
+}
+
+/**
+ * Validates and resolves a **Flyby Attack** (*MM p. 303*) split move-action-move flight sequence
+ * driven declaratively by `DND35E_RULE_KEY.FlybySplitMoveStandard`.
+ *
+ * @param params Flight movement legs and actor state flags.
+ * @returns Whether the split flying standard action is allowed and total distance flown.
+ */
+export function executeDnD35eFlybyAttackFlow(params: {
+  readonly state: GameState;
+  readonly entityId: EntityId;
+  readonly preActionDistanceFt: number;
+  readonly postActionDistanceFt: number;
+}): {
+  readonly allowed: boolean;
+  readonly totalDistanceFt: number;
+  readonly maxFlySpeedFt: number;
+  readonly reason?: string | undefined;
+} {
+  const modes = resolveDnD35eMovementModes(params.state, params.entityId);
+  const maxFlySpeedFt = modes?.fly ?? 0;
+  if (maxFlySpeedFt <= 0) {
+    return {
+      allowed: false,
+      totalDistanceFt: 0,
+      maxFlySpeedFt: 0,
+      reason: 'Flyby Attack requires an active fly speed.'
+    };
+  }
+  const dag = evaluateDnD35eEntityDAG(params.state, params.entityId);
+  const hasFlyby =
+    dag?.ruleOverrides?.some(
+      (r) =>
+        r.ruleKey === DND35E_RULE_KEY.FlybySplitMoveStandard &&
+        r.value === true &&
+        (!r.condition || matchesEntityTagCondition(r.condition, undefined, undefined, dag.selfTags))
+    ) === true;
+  if (!hasFlyby) {
+    return {
+      allowed: false,
+      totalDistanceFt: 0,
+      maxFlySpeedFt,
+      reason: 'Requires Flyby Attack (flyby_split_move_standard rule override).'
+    };
+  }
+  const totalDistanceFt = Math.max(0, params.preActionDistanceFt) + Math.max(0, params.postActionDistanceFt);
+  if (totalDistanceFt > maxFlySpeedFt) {
+    return {
+      allowed: false,
+      totalDistanceFt,
+      maxFlySpeedFt,
+      reason: `Total flight distance (${totalDistanceFt} ft) exceeds fly speed (${maxFlySpeedFt} ft).`
+    };
+  }
+  return {
+    allowed: true,
+    totalDistanceFt,
+    maxFlySpeedFt
+  };
+}

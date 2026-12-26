@@ -50,6 +50,7 @@ import { resolveAttackRoll } from '../combat/attack_roll.ts';
 import { applyConditionWithEscalation } from '../combat/condition_registry.ts';
 import { evaluateSimpleDurationRounds } from '../combat/item_overlay_triggers.ts';
 import { applyDnD35eHealingToActor } from '../combat/maneuver_healing.ts';
+import { tryExecuteDeclarativeRollReroll } from '../combat/roll_intervention.ts';
 import { resolveEffectiveItemDefinition } from '../equipment/item_inheritance.ts';
 import { evaluateDiceExpression } from '../math/dice.ts';
 import {
@@ -733,9 +734,29 @@ function applySingleSpellUnit(
         return queueDamageOnEntity(runningState, targetId, casterId, totalHostileDmg, 'positive');
       }
 
-      let amount = 0;
-      for (let p = 0; p < projectiles; p++) {
-        amount += Math.max(1, evaluateMetamagicDamage(expr, unitMeta).totalDamage);
+      const rollHealAmount = (): number => {
+        let rolled = 0;
+        for (let p = 0; p < projectiles; p++) {
+          rolled += Math.max(1, evaluateMetamagicDamage(expr, unitMeta).totalDamage);
+        }
+        return rolled;
+      };
+      let amount = rollHealAmount();
+      const healReroll = tryExecuteDeclarativeRollReroll({
+        state: runningState,
+        entityId: casterId,
+        rollKind: 'healing',
+        initialNaturalRoll: amount,
+        initialTotal: amount,
+        rollLabel: `${spell.name} healing`,
+        rerollFn: () => {
+          const nextRoll = rollHealAmount();
+          return { naturalRoll: nextRoll, total: nextRoll };
+        }
+      });
+      runningState = healReroll.state;
+      if (healReroll.rerolled) {
+        amount = healReroll.total;
       }
       if (ctx.damageMultiplier !== undefined && unit.metamagicScalable) {
         amount = Math.floor(amount * ctx.damageMultiplier);

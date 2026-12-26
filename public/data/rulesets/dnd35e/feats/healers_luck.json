@@ -12,8 +12,7 @@
       "category": "feat",
       "usageMode": "activated",
       "grantedTags": [
-        "feat_category:luck",
-        "luck:healers_luck"
+        "feat_category:luck"
       ],
       "resourcePool": {
         "poolId": "healers_luck_reroll",
@@ -23,7 +22,19 @@
         "poolTags": [
           "pool:luck_reroll"
         ],
-        "label": "Healer's Luck"
+        "label": "Healer's Luck",
+        "poolAction": {
+          "kind": "roll_reroll",
+          "eligibleRollKinds": [
+            "healing"
+          ],
+          "triggerCondition": {
+            "onFailureOnly": false
+          },
+          "resolutionMode": "accept_second",
+          "costPerUse": 1,
+          "actionCost": "immediate"
+        }
       }
     }
   }

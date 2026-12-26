@@ -52,10 +52,28 @@ export function useImmediateAction(
   };
 }
 
+/** Returns true if the actor has an available Attack of Opportunity (or unlimited AoOs via Combat Reflexes Epic). */
+export function canMakeAttackOfOpportunity(
+  budget: Pick<DnD35ActionBudget, 'aooRemaining' | 'unlimitedAoO'> | undefined
+): boolean {
+  if (!budget) return true;
+  return budget.unlimitedAoO === true || budget.aooRemaining >= 1;
+}
+
+/** Deducts one Attack of Opportunity from `budget` unless `unlimitedAoO === true`. */
+export function consumeAttackOfOpportunity(budget: DnD35ActionBudget): DnD35ActionBudget {
+  if (budget.unlimitedAoO === true) return budget;
+  return {
+    ...budget,
+    aooRemaining: Math.max(0, budget.aooRemaining - 1)
+  };
+}
+
 /** Descriptor for a candidate reactor threatening a provoking actor. */
 export interface CandidateAoOReactor {
   readonly reactorId: number;
   readonly aooRemaining: number;
+  readonly unlimitedAoO?: boolean | undefined;
   readonly isFlatFooted: boolean;
   readonly hasCombatReflexes: boolean;
   readonly isArmedOrThreatening: boolean;
@@ -87,7 +105,7 @@ export function filterAndOrderAoOReactors(
 
   for (const c of candidates) {
     if (accepted.length >= MAX_AOO_CHAIN_DEPTH) break;
-    if (c.aooRemaining < 1 || !c.isArmedOrThreatening) continue;
+    if (!canMakeAttackOfOpportunity(c) || !c.isArmedOrThreatening) continue;
     if (c.targetHasCover || c.targetHasTotalConcealment) continue;
     if (c.isFlatFooted && !c.hasCombatReflexes) continue;
     if (nextOpportunityReactors.includes(c.reactorId)) continue;
@@ -252,7 +270,7 @@ export function resolveAttackRedirectionReaction(params: {
 
   if (params.consumeKind === 'aoo') {
     if (
-      params.defenderBudget.aooRemaining < 1 ||
+      !canMakeAttackOfOpportunity(params.defenderBudget) ||
       (params.defenderBudget.isFlatFooted && !params.defenderBudget.hasCombatReflexes)
     ) {
       return {
@@ -266,10 +284,7 @@ export function resolveAttackRedirectionReaction(params: {
       redirected: true,
       newTargetId: validCandidate.entityId,
       hitsNewTarget: params.incomingAttackTotal >= validCandidate.ac,
-      updatedDefenderBudget: {
-        ...params.defenderBudget,
-        aooRemaining: params.defenderBudget.aooRemaining - 1
-      }
+      updatedDefenderBudget: consumeAttackOfOpportunity(params.defenderBudget)
     };
   }
 
