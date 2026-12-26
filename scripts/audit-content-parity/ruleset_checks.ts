@@ -205,7 +205,6 @@ function hasGeneralBackingMechanics(
     'damageRiders',
     'combatOption',
     'stanceProfile',
-    'strikeProfile',
     'boostProfile',
     'counterProfile',
     'teleportAbility',
@@ -229,6 +228,9 @@ function hasGeneralBackingMechanics(
     'useEffect',
     'augmentation',
     'baseDamageDiceCount',
+    'baseHealDiceCount',
+    'appliesStatusId',
+    'planarTransit',
     'flags',
     'perTurnDamage',
     'damageDice',
@@ -286,6 +288,21 @@ function hasGeneralBackingMechanics(
     if (nonEmptyArray(val) || nonEmptyObject(val)) return true;
     if (typeof val === 'number' && val !== 0) return true;
     if (typeof val === 'string' && val.length > 0 && k !== 'id' && k !== 'name' && k !== 'description') return true;
+  }
+  const strikeProfile = obj['strikeProfile'];
+  if (strikeProfile !== null && typeof strikeProfile === 'object' && !Array.isArray(strikeProfile)) {
+    const sp = strikeProfile as Record<string, unknown>;
+    if (
+      (typeof sp['extraDamageDice'] === 'string' && sp['extraDamageDice'].length > 0) ||
+      sp['bypassesAllDrAndHardness'] === true ||
+      nonEmptyObject(sp['onHitTargetStatus']) ||
+      nonEmptyObject(sp['onHitHeal']) ||
+      nonEmptyArray(sp['weaponStrikeRiders']) ||
+      nonEmptyObject(sp['preAttackSkillCheck']) ||
+      nonEmptyObject(sp['dualWeaponStrike'])
+    ) {
+      return true;
+    }
   }
   if (hasEffectBundleMechanics(obj['effectBundle'], actionBackedPoolIds)) return true;
   if (hasPoolActionPayload(obj['resourcePool'], actionBackedPoolIds)) return true;

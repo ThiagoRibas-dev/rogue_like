@@ -10,7 +10,7 @@ import {
   DR_BYPASS_KEY,
   hasBypassTag
 } from '../constants/protocol_keys.constants.ts';
-import { resolveTypedModifiers } from '../modifiers/stacking_engine.ts';
+import { resolveTargetGrantedAttackAndDamageBonuses } from '../modifiers/stacking_engine.ts';
 import { hasActorImmunity } from '../semantic_tags.ts';
 import { SIZE_METRICS } from '../spatial/grid_geometry.ts';
 import type { DnD35DamageType, DnD35EntityData } from '../types/dnd35e.types.ts';
@@ -60,6 +60,10 @@ export function resolveStrikeExchangeRollPhase(params: {
   readonly smiteCtx: SmiteAndChargeContext;
   readonly isDecisiveStrike: boolean;
   readonly forcedAttackRoll: number | undefined;
+  readonly touchAttackOnly?: boolean | undefined;
+  readonly dealsNoHpDamage?: boolean | undefined;
+  readonly targetFlatFootedForStrike?: boolean | undefined;
+  readonly attackBonusOffset?: number | undefined;
 }): StrikeRollPhaseOutcome {
   const {
     attackerId,
@@ -76,7 +80,11 @@ export function resolveStrikeExchangeRollPhase(params: {
     defenderEval,
     smiteCtx,
     isDecisiveStrike,
-    forcedAttackRoll
+    forcedAttackRoll,
+    touchAttackOnly,
+    dealsNoHpDamage,
+    targetFlatFootedForStrike,
+    attackBonusOffset
   } = params;
   let runningState = params.state;
 
@@ -104,8 +112,9 @@ export function resolveStrikeExchangeRollPhase(params: {
     return { hit: false, state: runningState };
   }
 
+  const effectiveIsTouch = strike.isTouchAttack || touchAttackOnly === true;
   const brilliantAdjustedDefenderEval =
-    isBrilliantEnergy && !strike.isTouchAttack
+    isBrilliantEnergy && !effectiveIsTouch
       ? (evaluateDnD35eEntityDAG(
           runningState,
           defenderId,
@@ -114,9 +123,13 @@ export function resolveStrikeExchangeRollPhase(params: {
         ) ?? defenderEval)
       : defenderEval;
 
-  const targetAC = strike.isTouchAttack
+  const baseTargetAC = effectiveIsTouch
     ? defenderEval.dagResult.acBreakdown.touchAC
     : brilliantAdjustedDefenderEval.dagResult.acBreakdown.fullAC;
+  const flatFootedTargetAC = effectiveIsTouch
+    ? Math.min(defenderEval.dagResult.acBreakdown.touchAC, defenderEval.dagResult.acBreakdown.flatFootedAC)
+    : brilliantAdjustedDefenderEval.dagResult.acBreakdown.flatFootedAC;
+  const targetAC = targetFlatFootedForStrike === true ? Math.min(baseTargetAC, flatFootedTargetAC) : baseTargetAC;
 
   const isIncorporealWithoutGhostTouch =
     defenderSelfTags.includes(`${DND35E_TAG_PREFIX.Subtype}incorporeal`) &&
@@ -131,19 +144,22 @@ export function resolveStrikeExchangeRollPhase(params: {
     defenderSelfTags.includes(`${DND35E_TAG_PREFIX.Subtype}swarm`) ||
     isIncorporealWithoutGhostTouch;
 
-  const defenderGrantCtx = { selfTags: defenderSelfTags, targetTags: attackerSelfTags };
-  const defenderStatMods = defenderEval.statModifiers ?? [];
-  const targetGrantAtkMods = defenderStatMods.filter((m) => m.targetStat === 'target_grants_attacker_attack_bonus');
-  const targetGrantDmgMods = defenderStatMods.filter((m) => m.targetStat === 'target_grants_attacker_damage_bonus');
-  const targetGrantedAtkBonus =
-    targetGrantAtkMods.length > 0 ? resolveTypedModifiers(targetGrantAtkMods, defenderGrantCtx) : 0;
-  const targetGrantedDmgBonus =
-    targetGrantDmgMods.length > 0 ? resolveTypedModifiers(targetGrantDmgMods, defenderGrantCtx) : 0;
+  const { attackBonus: targetGrantedAtkBonus, damageBonus: targetGrantedDmgBonus } =
+    resolveTargetGrantedAttackAndDamageBonuses({
+      defenderModifiers: defenderEval.statModifiers,
+      defenderSelfTags,
+      attackerSelfTags,
+      attackerId
+    });
 
   const armedBonus = consumeArmedDeclaredRollBonus(runningState, attackerId, 'attack');
   runningState = armedBonus.state;
   const effectiveRollAttackBonus =
-    effectiveAttackBonus + smiteCtx.smiteAttackBonus + armedBonus.bonusValue + targetGrantedAtkBonus;
+    effectiveAttackBonus +
+    smiteCtx.smiteAttackBonus +
+    armedBonus.bonusValue +
+    targetGrantedAtkBonus +
+    (attackBonusOffset ?? 0);
   const effectiveFlatDamageBonus =
     strike.strDamageBonus +
     strike.doctrineDamageBonus +
@@ -169,7 +185,7 @@ export function resolveStrikeExchangeRollPhase(params: {
       : {}),
     ...(concealmentMissChance > 0 ? { concealmentMissChancePercent: concealmentMissChance } : {}),
     ...(strike.autoHit === true ? { autoHit: true } : {}),
-    ...(strike.dealsNoHpDamage === true ? { dealsNoHpDamage: true } : {}),
+    ...(strike.dealsNoHpDamage === true || dealsNoHpDamage === true ? { dealsNoHpDamage: true } : {}),
     ...(forcedAttackRoll !== undefined ? { forcedAttackRoll } : {})
   });
 
@@ -195,7 +211,7 @@ export function resolveStrikeExchangeRollPhase(params: {
           critMultiplier: strike.critMultiplier,
           targetImmuneToCrits,
           hasBlindFight,
-          ...(strike.dealsNoHpDamage === true ? { dealsNoHpDamage: true } : {}),
+          ...(strike.dealsNoHpDamage === true || dealsNoHpDamage === true ? { dealsNoHpDamage: true } : {}),
           ...(defenderEval.dagResult.fortificationPercent !== undefined
             ? { fortificationPercent: defenderEval.dagResult.fortificationPercent }
             : {})
@@ -306,7 +322,15 @@ export function finalizePostHitStrikeFollowup(params: {
     });
   }
 
-  runningState = applyPostStrikeRetaliationPhase(runningState, attackerId, defenderId, attackerData, defenderSelfTags);
+  runningState = applyPostStrikeRetaliationPhase(
+    runningState,
+    attackerId,
+    defenderId,
+    attackerData,
+    defenderSelfTags,
+    attackerEval.statModifiers,
+    attackerSelfTags
+  );
   runningState = resolveMeleeHitExaltedAndAuraTriggers({
     state: runningState,
     attackerId,

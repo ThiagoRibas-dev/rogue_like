@@ -4,28 +4,28 @@
 
 ## 1. Executive Summary
 
-- **Ruleset files scanned:** **1799** JSON files across **21** subdirectories + **12** top-level files (`public/data/rulesets/dnd35e/`).
-- **Units evaluated:** **2465** (class `featureDetails` entries scored individually).
-- **Actionable findings (non-`wired`):** **274**
+- **Ruleset files scanned:** **1804** JSON files across **21** subdirectories + **12** top-level files (`public/data/rulesets/dnd35e/`).
+- **Units evaluated:** **2470** (class `featureDetails` entries scored individually).
+- **Actionable findings (non-`wired`):** **259**
 - **Campaigns scanned:** **5** (`default`, `dnd35e-crypt`, `megacampaign`, `realms-of-shroudgarde`, `shroudgarde`) — **50** drift records across Tiers A–C.
 
 ### Classification Totals (Unit-Level)
 
 | Classification | Units |
 | --- | ---: |
-| `wired` | 2116 |
-| `prose-only` | 99 |
-| `tag-or-schema-mismatch` | 120 |
+| `wired` | 2136 |
+| `prose-only` | 97 |
+| `tag-or-schema-mismatch` | 112 |
 | `missing-reference` | 1 |
-| `intentionally-narrative` | 129 |
+| `intentionally-narrative` | 124 |
 
 ### Actionable Findings by Remediation Triage
 
 | Remediation Triage | Findings |
 | --- | ---: |
-| Pure JSON Fixes (`json-only`) | 98 |
-| Engine Primitive Gaps (`engine-primitive-gap`) | 168 |
-| Schema & Tag Alignment (`schema-or-tag-alignment`) | 4 |
+| Pure JSON Fixes (`json-only`) | 96 |
+| Engine Primitive Gaps (`engine-primitive-gap`) | 157 |
+| Schema & Tag Alignment (`schema-or-tag-alignment`) | 2 |
 | Cross-Campaign Drift (`cross-campaign-drift`) | 0 |
 | Manual Review / ID-Wired Verification (`manual-review`) | 4 |
 
@@ -46,17 +46,17 @@
 | `familiars.json` | 1 | 2 | 2 | 0 | 0 | 0 | 0 |
 | `feats` | 368 | 368 | 365 | 0 | 0 | 0 | 3 |
 | `item_enhancements.json` | 1 | 38 | 29 | 8 | 1 | 0 | 0 |
-| `items` | 308 | 308 | 213 | 16 | 26 | 0 | 53 |
+| `items` | 308 | 308 | 214 | 16 | 25 | 0 | 53 |
 | `leadership.json` | 1 | 2 | 2 | 0 | 0 | 0 | 0 |
-| `maneuvers` | 19 | 19 | 19 | 0 | 0 | 0 | 0 |
+| `maneuvers` | 24 | 24 | 24 | 0 | 0 | 0 | 0 |
 | `poisons` | 49 | 49 | 49 | 0 | 0 | 0 | 0 |
-| `psionic_powers` | 42 | 42 | 33 | 2 | 2 | 0 | 5 |
+| `psionic_powers` | 42 | 42 | 42 | 0 | 0 | 0 | 0 |
 | `races` | 175 | 175 | 175 | 0 | 0 | 0 | 0 |
 | `reincarnate_tables.json` | 1 | 1 | 1 | 0 | 0 | 0 | 0 |
 | `settlement_categories.json` | 1 | 8 | 8 | 0 | 0 | 0 | 0 |
 | `shadow_mysteries` | 3 | 3 | 3 | 0 | 0 | 0 | 0 |
-| `skill_tricks` | 1 | 1 | 0 | 0 | 1 | 0 | 0 |
-| `skills` | 56 | 56 | 53 | 0 | 2 | 0 | 1 |
+| `skill_tricks` | 1 | 1 | 1 | 0 | 0 | 0 | 0 |
+| `skills` | 56 | 56 | 55 | 0 | 0 | 0 | 1 |
 | `soulmelds` | 4 | 4 | 4 | 0 | 0 | 0 | 0 |
 | `species_compatibility.json` | 1 | 15 | 15 | 0 | 0 | 0 | 0 |
 | `spells` | 516 | 516 | 433 | 0 | 81 | 1 | 1 |
@@ -65,7 +65,7 @@
 | `subtypes` | 25 | 25 | 25 | 0 | 0 | 0 | 0 |
 | `templates` | 16 | 16 | 16 | 0 | 0 | 0 | 0 |
 | `truename_utterances` | 3 | 3 | 3 | 0 | 0 | 0 | 0 |
-| `vestiges` | 2 | 2 | 0 | 0 | 2 | 0 | 0 |
+| `vestiges` | 2 | 2 | 2 | 0 | 0 | 0 | 0 |
 
 ## 3. Phase 65 Milestone Backlog Overview (`M236`–`M251`)
 
@@ -80,12 +80,12 @@
 | **M242** | True Dragon Races Parity | 0 | 0 | 0 | 0 | 0 |
 | **M243** | Feats Parity — Part 1: A–L | 0 | 0 | 0 | 0 | 0 |
 | **M244** | Feats Parity — Part 2: M–Z | 0 | 0 | 0 | 0 | 0 |
-| **M245** | Skills, Skill Tricks & Alternate Subsystems Parity | 14 | 10 | 2 | 2 | 0 |
+| **M245** | Skills, Skill Tricks & Alternate Subsystems Parity | 0 | 0 | 0 | 0 | 0 |
 | **M246** | Spells (Conj/Necro/Univ), Conditions, Diseases & Poisons | 18 | 18 | 0 | 0 | 0 |
 | **M247** | Spells — Abjuration & Divination | 72 | 71 | 0 | 1 | 0 |
 | **M248** | Spells — Evocation, Enchantment & Illusion | 19 | 19 | 0 | 0 | 0 |
 | **M249** | Spells — Transmutation | 19 | 17 | 2 | 0 | 0 |
-| **M250** | Items, Item Enhancements & Crafting Rules | 59 | 33 | 0 | 23 | 3 |
+| **M250** | Items, Item Enhancements & Crafting Rules | 58 | 32 | 0 | 23 | 3 |
 | **M251** | Ruleset Status/Effects & All 5 Campaigns Alignment | 1 | 0 | 0 | 1 | 0 |
 
 ## 4. Prioritized Backlog by Milestone (`M236`–`M251`)
@@ -217,36 +217,9 @@ _0 automated findings — perform manual SRD spot-check during milestone audit._
 
 _0 automated findings — perform manual SRD spot-check during milestone audit._
 
-### M245 — Skills, Skill Tricks & Alternate Subsystems Parity (14 findings)
+### M245 — Skills, Skill Tricks & Alternate Subsystems Parity (0 findings)
 
-#### Engine Primitive Gaps (10)
-
-| Entry | Classification | Confidence | Code | Details |
-| --- | --- | --- | --- | --- |
-| `psionic_powers/adapt_body` | `tag-or-schema-mismatch` | `high` | `dead_tag_no_src_consumer` | Prefixed tag "breath:vacuum" uses unregistered namespace "breath:" with zero consumers in src/. *(evidence: `adapt_body.grantedTags = "breath:vacuum"`)* |
-| `psionic_powers/adapt_body` | `tag-or-schema-mismatch` | `high` | `dead_tag_no_src_consumer` | Prefixed tag "breath:water" uses unregistered namespace "breath:" with zero consumers in src/. *(evidence: `adapt_body.grantedTags = "breath:water"`)* |
-| `psionic_powers/adapt_body` | `tag-or-schema-mismatch` | `high` | `dead_tag_no_src_consumer` | Prefixed tag "environmental:adapted" uses unregistered namespace "environmental:" with zero consumers in src/. *(evidence: `adapt_body.grantedTags = "environmental:adapted"`)* |
-| `skill_tricks/collector_of_stories` | `tag-or-schema-mismatch` | `high` | `dead_tag_no_src_consumer` | Prefixed tag "skill_trick:collector_of_stories" uses unregistered namespace "skill_trick:" with zero consumers in src/. *(evidence: `collector_of_stories.effectBundle.grantedTags = "skill_trick:collector_of_storie`)* |
-| `skills/balance` | `tag-or-schema-mismatch` | `high` | `unknown_rule_key` | RuleOverride ruleKey "retain_dex_to_ac_while_balancing" has no consumer in src/rulesets/dnd35e/. *(evidence: `balance.rankThresholdModifiers[0].ruleOverrides.ruleKey = "retain_dex_to_ac_whil`)* |
-| `skills/knowledge_religion` | `tag-or-schema-mismatch` | `high` | `dead_tag_no_src_consumer` | Prefixed tag "skill_ranks_5plus:knowledge_religion" uses unregistered namespace "skill_ranks_5plus:" with zero consumers in src/. *(evidence: `knowledge_religion.rankThresholdModifiers[0].grantedTags = "skill_ranks_5plus:kn`)* |
-| `vestiges/amon` | `tag-or-schema-mismatch` | `high` | `dead_senses_tag` | Sense tag "senses:darkvision:60" is not consumed anywhere in src/ (use structured senses/sense_range modifiers or wire consumer). *(evidence: `amon.grantedTags = "senses:darkvision:60"`)* |
-| `vestiges/amon` | `tag-or-schema-mismatch` | `high` | `dead_tag_no_src_consumer` | Prefixed tag "vestige:amon" uses unregistered namespace "vestige:" with zero consumers in src/. *(evidence: `amon.grantedTags = "vestige:amon"`)* |
-| `vestiges/naberius` | `tag-or-schema-mismatch` | `high` | `dead_tag_no_src_consumer` | Prefixed tag "vestige:naberius" uses unregistered namespace "vestige:" with zero consumers in src/. *(evidence: `naberius.grantedTags = "vestige:naberius"`)* |
-| `vestiges/naberius` | `tag-or-schema-mismatch` | `high` | `dead_tag_no_src_consumer` | Prefixed tag "vestige:naberius_silver_tongue" uses unregistered namespace "vestige:" with zero consumers in src/. *(evidence: `naberius.grantedAbilities[0].effectBundle.grantedTags = "vestige:naberius_silver`)* |
-
-#### Schema & Tag Alignment (2)
-
-| Entry | Classification | Confidence | Code | Details |
-| --- | --- | --- | --- | --- |
-| `psionic_powers/breathless` | `tag-or-schema-mismatch` | `high` | `immunity_prefix_drift` | Tag "immunity:inhaled_poison" uses unregistered "immunity:" prefix with no runtime consumer (use canonical "immune:inhaled_poison" or immunities[]). *(evidence: `breathless.grantedTags = "immunity:inhaled_poison"`)* |
-| `psionic_powers/breathless` | `tag-or-schema-mismatch` | `high` | `immunity_prefix_drift` | Tag "immunity:suffocation" uses unregistered "immunity:" prefix with no runtime consumer (use canonical "immune:suffocation" or immunities[]). *(evidence: `breathless.grantedTags = "immunity:suffocation"`)* |
-
-#### Pure JSON Fixes (2)
-
-| Entry | Classification | Confidence | Code | Details |
-| --- | --- | --- | --- | --- |
-| `psionic_powers/brain_lock` | `prose-only` | `high` | `prose_only_entry` | Entry "psionic_powers/brain_lock" describes mechanics (negation_or_bypass) with no backing modifiers, ruleOverrides, tags, or profiles. *(evidence: `Mentally paralyzes higher cognitive motor action, leaving the target unable to t`)* |
-| `psionic_powers/microcosm` | `prose-only` | `high` | `prose_only_entry` | Entry "psionic_powers/microcosm" describes mechanics (saving_throw, healing_or_damage) with no backing modifiers, ruleOverrides, tags, or profiles. *(evidence: `Traps a target with 100 or fewer hit points inside an inescapable solitary dream`)* |
+_0 automated findings — perform manual SRD spot-check during milestone audit._
 
 ### M246 — Spells (Conj/Necro/Univ), Conditions, Diseases & Poisons (18 findings)
 
@@ -418,11 +391,11 @@ _0 automated findings — perform manual SRD spot-check during milestone audit._
 | `spells/iron_body` | `tag-or-schema-mismatch` | `medium` | `unrecognized_immunity_token` | Immunity token "blindness" in immunities[] has no canonical key or literal consumer in src/. *(evidence: `iron_body.effectBundle.immunities = "blindness"`)* |
 | `spells/iron_body` | `tag-or-schema-mismatch` | `medium` | `unrecognized_immunity_token` | Immunity token "deafness" in immunities[] has no canonical key or literal consumer in src/. *(evidence: `iron_body.effectBundle.immunities = "deafness"`)* |
 
-### M250 — Items, Item Enhancements & Crafting Rules (59 findings)
+### M250 — Items, Item Enhancements & Crafting Rules (58 findings)
 
-#### Engine Primitive Gaps (33)
+#### Engine Primitive Gaps (32)
 
-<details><summary>Show all 33 engine primitive gaps findings</summary>
+<details><summary>Show all 32 engine primitive gaps findings</summary>
 
 | Entry | Classification | Confidence | Code | Details |
 | --- | --- | --- | --- | --- |
@@ -448,7 +421,6 @@ _0 automated findings — perform manual SRD spot-check during milestone audit._
 | `items/glyph_seal_greater` | `tag-or-schema-mismatch` | `high` | `dead_tag_no_src_consumer` | Prefixed tag "max_spell_level:5" uses unregistered namespace "max_spell_level:" with zero consumers in src/. *(evidence: `glyph_seal_greater.tags = "max_spell_level:5"`)* |
 | `items/hooded_lantern` | `tag-or-schema-mismatch` | `high` | `dead_tag_no_src_consumer` | Prefixed tag "light_radius_ft:30" uses unregistered namespace "light_radius_ft:" with zero consumers in src/. *(evidence: `hooded_lantern.tags = "light_radius_ft:30"`)* |
 | `items/lens_of_detection` | `tag-or-schema-mismatch` | `high` | `dead_tag_no_src_consumer` | Prefixed tag "context:tracking" uses unregistered namespace "context:" with zero consumers in src/. *(evidence: `lens_of_detection.effectBundle.modifiers[1].condition.effectTagsAny = "context:t`)* |
-| `items/reliquary_holy_symbol` | `tag-or-schema-mismatch` | `high` | `dead_tag_no_src_consumer` | Prefixed tag "skill_ranks_5plus:knowledge_religion" uses unregistered namespace "skill_ranks_5plus:" with zero consumers in src/. *(evidence: `reliquary_holy_symbol.conditionalPoolBonuses[0].condition.selfTagsAll = "skill_r`)* |
 | `items/rod_of_metamagic_empower_lesser` | `tag-or-schema-mismatch` | `high` | `dead_tag_no_src_consumer` | Prefixed tag "metamagic_rod:empower" uses unregistered namespace "metamagic_rod:" with zero consumers in src/. *(evidence: `rod_of_metamagic_empower_lesser.tags = "metamagic_rod:empower"`)* |
 | `items/rod_of_metamagic_enlarge_lesser` | `tag-or-schema-mismatch` | `high` | `dead_tag_no_src_consumer` | Prefixed tag "metamagic_rod:enlarge" uses unregistered namespace "metamagic_rod:" with zero consumers in src/. *(evidence: `rod_of_metamagic_enlarge_lesser.tags = "metamagic_rod:enlarge"`)* |
 | `items/rod_of_metamagic_extend_lesser` | `tag-or-schema-mismatch` | `high` | `dead_tag_no_src_consumer` | Prefixed tag "metamagic_rod:extend" uses unregistered namespace "metamagic_rod:" with zero consumers in src/. *(evidence: `rod_of_metamagic_extend_lesser.tags = "metamagic_rod:extend"`)* |

@@ -106,6 +106,8 @@ export const OPEN_DYNAMIC_TAG_PREFIXES: ReadonlySet<string> = new Set<string>([
   'size:',
   'skill:',
   'skill_context:',
+  'skill_ranks_5plus:',
+  'skill_trick:',
   'sla:',
   'slot:',
   'sneak_bypass_crit_immune:',
@@ -132,6 +134,7 @@ export const OPEN_DYNAMIC_TAG_PREFIXES: ReadonlySet<string> = new Set<string>([
   'unarmed_bypass:',
   'unarmed_damage_type:',
   'vector:',
+  'vestige:',
   'weapon:',
   'weapon_bypass:',
   'wielding:'

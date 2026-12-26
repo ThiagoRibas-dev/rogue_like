@@ -38,7 +38,17 @@
       {
         "minRanks": 5,
         "grantedTags": ["skill_ranks_5plus:knowledge_religion"],
-        "modifiers": []
+        "modifiers": [
+          {
+            "id": "knowledge_religion_turning_synergy",
+            "target": "cha_check",
+            "value": 2,
+            "type": "untyped",
+            "condition": {
+              "effectTagsAny": ["pool_action:turning"]
+            }
+          }
+        ]
       }
     ]
   }

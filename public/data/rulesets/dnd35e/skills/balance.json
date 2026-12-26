@@ -37,14 +37,7 @@
         "minRanks": 5,
         "name": "Balanced Defense",
         "modifiers": [],
-        "ruleOverrides": [
-          {
-            "id": "balance_retain_dex_to_ac",
-            "ruleKey": "retain_dex_to_ac_while_balancing",
-            "value": true,
-            "priority": 15
-          }
-        ],
+        "ruleOverrides": [],
         "grantedTags": [
           "trait:balance_uncanny_flat_footed"
         ]

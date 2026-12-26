@@ -11,12 +11,17 @@ import {
 } from '../../../types/components.types.ts';
 import type { EntityId, GameState } from '../../../types/game-state.types.ts';
 import type { DnD35EntityDAGResult } from '../cartridge/dnd35e_dag_adapter.ts';
+import { DND35E_IMMUNITY_KEY } from '../constants/protocol_keys.constants.ts';
+import { hasActorImmunity } from '../semantic_tags.ts';
 import { FEET_PER_GRID_SQUARE } from '../spatial/grid_geometry.ts';
 import { getDnD35EntityData, setDnD35EntityData } from '../srd_registry.ts';
-import type { DnD35ConditionId, DnD35EntityData } from '../types/dnd35e.types.ts';
+import type { DnD35ConditionId, DnD35EntityData, StatModifier } from '../types/dnd35e.types.ts';
+import { getDnD35SystemContent } from '../types/dnd35e_system.types.ts';
 import type { DnD35WeaponStrikeRider } from '../types/system/effect_system.types.ts';
 import { applyDnD35eAbilityLossToActor } from './ability_loss_helper.ts';
+import { applyConditionWithEscalation } from './condition_registry.ts';
 import { evaluateDeclarativeWeaponStrikeRiders } from './declarative_strike_riders.ts';
+import { resolveCombatManeuver } from './maneuvers_conditions.ts';
 
 /**
  * Evaluates declarative weapon strike riders (`aligned_damage`, `crit_bonus_dice`, `knockback_on_hit`,
@@ -243,6 +248,143 @@ export function applyDeclarativeWeaponStrikeRidersOnHit(params: {
       runningState = pushRes.state;
       if (pushRes.stepsMoved > 0) {
         riderText += ` [KNOCKBACK ${pushRes.stepsMoved * FEET_PER_GRID_SQUARE}ft]`;
+      }
+    }
+  }
+
+  for (const bundle of riderEval.appliedStatusBundles) {
+    const recipientId = bundle.target === 'attacker' ? attackerId : defenderId;
+    const sourcePath = `rider:${bundle.id}/${bundle.statusId}`;
+    const recDnd = getDnD35EntityData(runningState, recipientId);
+    const addedMods: StatModifier[] = bundle.modifiers.map((m) => ({
+      targetStat: m.target,
+      value: m.value,
+      ...(m.valueFormula !== undefined ? { valueFormula: m.valueFormula } : {}),
+      bonusType: m.type,
+      sourceId: `${bundle.statusId}:${m.id}`,
+      sourcePath,
+      origin: 'ex',
+      ...(m.effectTags !== undefined ? { effectTags: m.effectTags } : {}),
+      ...(m.condition !== undefined ? { condition: m.condition } : {}),
+      ...(bundle.excludeSourceActorFromTargetGrants ? { excludeSourceEntityId: attackerId } : {})
+    }));
+    const existingModsFiltered = (recDnd.statModifiers ?? []).filter((m) => m.sourcePath !== sourcePath);
+    const existingTempDrFiltered = (recDnd.temporaryDamageReductions ?? []).filter((d) => d.sourcePath !== sourcePath);
+    const nextTempDr = bundle.damageReduction
+      ? [
+          ...existingTempDrFiltered,
+          {
+            sourcePath,
+            amount: bundle.damageReduction.amount,
+            bypassTags: bundle.damageReduction.bypassTags,
+            ...(bundle.damageReduction.requireAllTags !== undefined
+              ? { requireAllTags: bundle.damageReduction.requireAllTags }
+              : {})
+          }
+        ]
+      : existingTempDrFiltered;
+    const { temporaryDamageReductions: _prevTempDr, ...recDndBase } = recDnd;
+    void _prevTempDr;
+    const nextRecDnd = {
+      ...recDndBase,
+      ...(addedMods.length > 0 || existingModsFiltered.length !== (recDnd.statModifiers ?? []).length
+        ? { statModifiers: [...existingModsFiltered, ...addedMods] }
+        : {}),
+      ...(nextTempDr.length > 0 ? { temporaryDamageReductions: nextTempDr } : {})
+    };
+    runningState = setDnD35EntityData(runningState, recipientId, nextRecDnd);
+    runningState = applyStatusEffect(
+      runningState,
+      recipientId,
+      bundle.statusId,
+      bundle.durationRounds,
+      attackerId,
+      undefined,
+      {
+        displayName: bundle.displayName ?? bundle.statusId,
+        sourcePath,
+        polarity: bundle.polarity,
+        replaceExisting: true,
+        ...(bundle.grantedTags.length > 0 ? { grantedTags: bundle.grantedTags } : {})
+      }
+    );
+    riderText += ` [${(bundle.displayName ?? bundle.statusId).toUpperCase()}]`;
+  }
+
+  for (const trip of riderEval.tripThrows) {
+    if (getComponent(runningState, defenderId, ComponentType.Death) !== undefined) break;
+    const defDndNow = getDnD35EntityData(runningState, defenderId);
+    const atkAbilityMods = attackerEval.dagResult.effectiveAbilityModifiers;
+    const defAbilityMods = defenderEval.dagResult.effectiveAbilityModifiers;
+    const atkStrOrDex = trip.allowDexForCheck ? Math.max(atkAbilityMods.str, atkAbilityMods.dex) : atkAbilityMods.str;
+    const defStrOrDex = Math.max(defAbilityMods.str, defAbilityMods.dex);
+    const tripRes = resolveCombatManeuver({
+      maneuver: 'trip',
+      attackerSize: attackerEval.dagResult.effectiveSize,
+      defenderSize: defenderEval.dagResult.effectiveSize,
+      attackerBab: attackerEval.dagResult.effectiveBab ?? 0,
+      defenderBab: defenderEval.dagResult.effectiveBab ?? 0,
+      attackerStrMod: atkStrOrDex,
+      defenderStrOrDexMod: defStrOrDex,
+      attackerTouchAttackBonus: attackerEval.dagResult.attackBonus,
+      defenderTouchAC: defenderEval.dagResult.acBreakdown.touchAC,
+      hasImprovedManeuverFeat: !trip.provokesAoO,
+      overrides: {
+        bypassesTouchAttack: true,
+        provokesAoO: trip.provokesAoO,
+        opposedBonus: trip.checkBonus,
+        canBeCounterTripped: false
+      },
+      attackerStatModifiers: attackerEval.statModifiers,
+      defenderStatModifiers: defenderEval.statModifiers,
+      attackerSelfTags: attackerEval.selfTags,
+      defenderSelfTags,
+      attackerRuleOverrides: attackerEval.ruleOverrides,
+      ...(forcedRiderSaveRoll !== undefined ? { forcedOpposedRolls: { rollA: forcedRiderSaveRoll, rollB: 1 } } : {})
+    });
+    if (tripRes.opposedSuccess) {
+      if (
+        trip.applyProne &&
+        !hasActorImmunity(defDndNow.immunities ?? [], defenderSelfTags, DND35E_IMMUNITY_KEY.Prone)
+      ) {
+        const nextConds = applyConditionWithEscalation(
+          defDndNow.conditions ?? [],
+          'prone',
+          getDnD35SystemContent(runningState.campaign)?.conditionEffects
+        );
+        runningState = setDnD35EntityData(runningState, defenderId, {
+          ...defDndNow,
+          conditions: nextConds
+        });
+        riderText += ' [PRONE]';
+      }
+      if (trip.throwDistanceFt > 0) {
+        const atkPos = getComponent(runningState, attackerId, ComponentType.Position) as PositionComponent | undefined;
+        const defPos = getComponent(runningState, defenderId, ComponentType.Position) as PositionComponent | undefined;
+        if (atkPos && defPos) {
+          const dx = Math.sign(defPos.x - atkPos.x);
+          const dy = Math.sign(defPos.y - atkPos.y);
+          if (dx !== 0 || dy !== 0) {
+            const steps = Math.max(1, Math.floor(trip.throwDistanceFt / FEET_PER_GRID_SQUARE));
+            const throwRes = displaceEntityAlongVector({
+              state: runningState,
+              entityId: defenderId,
+              maxSteps: steps,
+              dx,
+              dy,
+              context: {
+                mode: 'forced_push',
+                isForced: true,
+                provokesAoO: false,
+                sourceEntityId: attackerId
+              }
+            });
+            runningState = throwRes.state;
+            if (throwRes.stepsMoved > 0) {
+              riderText += ` [THROWN ${throwRes.stepsMoved * FEET_PER_GRID_SQUARE}ft]`;
+            }
+          }
+        }
       }
     }
   }

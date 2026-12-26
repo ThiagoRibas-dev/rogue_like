@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { ContentSourceOriginSchema, DnD35AlignmentSchema } from './base_system.types.ts';
+import { ContentSourceOriginSchema, DnD35AlignmentSchema, NaturalWeaponDescriptorSchema } from './base_system.types.ts';
 import {
   DnD35DeclarativeModifierSchema,
   DnD35EffectBundleSchema,
@@ -55,7 +55,7 @@ export const DnD35VestigeDefinitionSchema = z.object({
   id: z.string(),
   name: z.string(),
   title: z.string().optional(),
-  sourceOrigin: ContentSourceOriginSchema.default('third_party'),
+  sourceOrigin: ContentSourceOriginSchema.default('non_srd'),
   level: z.number().int().min(1).max(8),
   bindingDc: z.number().int().min(1),
   specialRequirementDescription: z.string().optional(),
@@ -66,6 +66,13 @@ export const DnD35VestigeDefinitionSchema = z.object({
   grantedTags: z.array(z.string()).default([]),
   modifiers: z.array(DnD35DeclarativeModifierSchema).default([]),
   ruleOverrides: z.array(DnD35RuleOverrideEntrySchema).default([]),
+  grantedNaturalWeapons: z
+    .array(
+      NaturalWeaponDescriptorSchema.extend({
+        requiresUnsuppressedSign: z.boolean().default(false)
+      })
+    )
+    .default([]),
   grantedAbilities: z.array(DnD35VestigeAbilityDescriptorSchema).default([]),
   companionGrant: DnD35VestigeCompanionGrantSchema.optional(),
   description: z.string()

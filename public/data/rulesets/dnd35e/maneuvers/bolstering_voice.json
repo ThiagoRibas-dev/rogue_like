@@ -1,0 +1,47 @@
+{
+  "bolstering_voice": {
+    "id": "bolstering_voice",
+    "name": "Bolstering Voice",
+    "sourceOrigin": "non_srd",
+    "discipline": "white_raven",
+    "level": 1,
+    "maneuverType": "stance",
+    "classification": "ex",
+    "actionCost": "swift",
+    "range": "personal",
+    "description": "Allies within 60 feet (including you) gain a +2 morale bonus on Will saves, or a +4 morale bonus on Will saves against fear effects (Tome of Battle p. 90).",
+    "stanceProfile": {
+      "modifiers": [],
+      "ruleOverrides": [],
+      "grantedTags": [
+        "stance:bolstering_voice"
+      ],
+      "passiveAura": {
+        "auraId": "bolstering_voice_aura",
+        "radiusFt": 60,
+        "includeSelf": true,
+        "recipientScope": "allies",
+        "modifiers": [
+          {
+            "id": "bolstering_voice_will",
+            "target": "save_will",
+            "value": 2,
+            "type": "morale"
+          },
+          {
+            "id": "bolstering_voice_will_fear",
+            "target": "save_will",
+            "value": 4,
+            "type": "morale",
+            "condition": {
+              "effectTagsAny": [
+                "fear"
+              ]
+            }
+          }
+        ],
+        "grantedTags": []
+      }
+    }
+  }
+}

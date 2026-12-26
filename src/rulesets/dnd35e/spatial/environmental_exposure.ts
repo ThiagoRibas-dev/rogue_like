@@ -16,7 +16,12 @@ import { evaluateDnD35eEntityDAG } from '../cartridge/dnd35e_dag_adapter.ts';
 import { applyConditionWithEscalation } from '../combat/condition_registry.ts';
 import { resolveEffectiveEnergyResistance } from '../combat/invariant_scaling.ts';
 import { resolveActorSavingThrow } from '../combat/saving_throw_resolver.ts';
-import { DND35E_CONDITION_ID, DND35E_IMMUNITY_KEY, DND35E_RULE_KEY } from '../constants/protocol_keys.constants.ts';
+import {
+  DND35E_CONDITION_ID,
+  DND35E_IMMUNITY_KEY,
+  DND35E_RULE_KEY,
+  DND35E_TRAIT_TAG
+} from '../constants/protocol_keys.constants.ts';
 import { evaluateDiceExpression } from '../math/dice.ts';
 import { hasActorImmunity } from '../semantic_tags.ts';
 import { getDnD35EntityData, setDnD35EntityData } from '../srd_registry.ts';
@@ -104,6 +109,11 @@ export function processActorEnvironmentalTemperatureExposure(
     return { state, inHarshEnvironment: false };
   }
 
+  const hasEnvironmentalAdapted = dag.selfTags.includes(DND35E_TRAIT_TAG.EnvironmentalAdapted);
+  if (hasEnvironmentalAdapted) {
+    return { state: clearEnvironmentalExposure(state, entityId), inHarshEnvironment: false };
+  }
+
   const hasEndureElements =
     dag.ruleOverrides?.some((r) => r.ruleKey === DND35E_RULE_KEY.ImmuneEnvironmentalHeatCold && r.value === true) ??
     false;
@@ -119,7 +129,8 @@ export function processActorEnvironmentalTemperatureExposure(
   const sysContent = getDnD35SystemContent(state.campaign);
   const effectTags = kind === 'cold' ? COLD_EXPOSURE_EFFECT_TAGS : HEAT_EXPOSURE_EFFECT_TAGS;
   const damageDice = kind === 'cold' ? ENV_COLD_NONLETHAL_DICE : ENV_HEAT_NONLETHAL_DICE;
-  const energyResistance = resolveEffectiveEnergyResistance(dag.dndData)[energyKey] ?? 0;
+  const energyResistance =
+    resolveEffectiveEnergyResistance(dag.dndData, dag.statModifiers, dag.selfTags)[energyKey] ?? 0;
   const immuneNonlethal = hasActorImmunity(dag.dndData.immunities, dag.selfTags, DND35E_IMMUNITY_KEY.Nonlethal);
   const immuneFatigue = hasActorImmunity(dag.dndData.immunities, dag.selfTags, DND35E_IMMUNITY_KEY.Fatigue);
 

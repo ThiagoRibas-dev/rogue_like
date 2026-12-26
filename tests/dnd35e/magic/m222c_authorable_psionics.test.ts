@@ -332,8 +332,8 @@ describe('Wave 222C-1: All 19 Authorable-Now Psionic Powers Live Pipeline', () =
     expect(adaptRes.success).toBe(true);
     const adaptStatuses = getComponent(adaptRes.state, ARENA.psionId, ComponentType.StatusEffects) as StatusEffectsComponent;
     expect(adaptStatuses.activeEffects.some((e) => e.effectId === 'psionic_adapt_body')).toBe(true);
-    expect(adaptStatuses.activeEffects.some((e) => e.effectId === DND35E_PSIONICS_KEY.HalfMagicPsionicDamageStatusId)).toBe(true);
-    expect(evaluateDnD35eEntityDAG(adaptRes.state, ARENA.psionId)!.selfTags).toContain('environmental:adapted');
+    expect(adaptStatuses.activeEffects.some((e) => e.effectId === DND35E_PSIONICS_KEY.HalfMagicPsionicDamageStatusId)).toBe(false);
+    expect(evaluateDnD35eEntityDAG(adaptRes.state, ARENA.psionId)!.selfTags).toContain('trait:environmental_adapted');
 
     const brRes = executePsionicPower(ARENA.state, ARENA.psionId, { x: 5, y: 5, z: 0 }, {
       powerId: 'breathless',
@@ -342,6 +342,7 @@ describe('Wave 222C-1: All 19 Authorable-Now Psionic Powers Live Pipeline', () =
     expect(brRes.success).toBe(true);
     const brStatuses = getComponent(brRes.state, ARENA.psionId, ComponentType.StatusEffects) as StatusEffectsComponent;
     expect(brStatuses.activeEffects.some((e) => e.effectId === 'psionic_breathless')).toBe(true);
-    expect(evaluateDnD35eEntityDAG(brRes.state, ARENA.psionId)!.selfTags).toContain('immunity:suffocation');
+    expect(evaluateDnD35eEntityDAG(brRes.state, ARENA.psionId)!.selfTags).toContain('trait:no_breathe');
+    expect(evaluateDnD35eEntityDAG(brRes.state, ARENA.psionId)!.selfTags).toContain('immune:suffocation');
   });
 });

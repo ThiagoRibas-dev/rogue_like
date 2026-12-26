@@ -486,12 +486,22 @@ export function collectActorInvariantProfiles(
 
 /**
  * Merges base `dndData.energyResistance` with any active `StatModifier` entries targeting
- * `energy_resistance:<element>` (e.g., from HD-tiered feats like Vow of Poverty), respecting suppression.
+ * `energy_resistance:<element>` (from `dndData.statModifiers` and optional DAG-projected modifiers
+ * such as martial stances, pact augmentations, active buffs, and HD-tiered feats), respecting
+ * suppression and tag conditions.
  */
-export function resolveEffectiveEnergyResistance(dndData: DnD35EntityData): Readonly<Record<string, number>> {
+export function resolveEffectiveEnergyResistance(
+  dndData: DnD35EntityData,
+  dagModifiers?: ReadonlyArray<StatModifier>,
+  selfTags?: ReadonlyArray<string>
+): Readonly<Record<string, number>> {
   const merged: Record<string, number> = { ...dndData.energyResistance };
   const suppressed = dndData.suppressedBundleIds ?? [];
-  for (const mod of dndData.statModifiers ?? []) {
+  const candidates: ReadonlyArray<StatModifier> =
+    dagModifiers && dagModifiers.length > 0
+      ? [...(dndData.statModifiers ?? []), ...dagModifiers]
+      : (dndData.statModifiers ?? []);
+  for (const mod of candidates) {
     if (!mod.targetStat.startsWith(ENERGY_RESISTANCE_STAT_PREFIX)) continue;
     const sp = mod.sourcePath ?? '';
     if (
@@ -503,6 +513,9 @@ export function resolveEffectiveEnergyResistance(dndData: DnD35EntityData): Read
           mod.sourceId.startsWith(`feat:${sid}:`)
       )
     ) {
+      continue;
+    }
+    if (mod.condition && !matchesEntityTagCondition(mod.condition, undefined, mod.effectTags, selfTags)) {
       continue;
     }
     const elem = mod.targetStat.slice(ENERGY_RESISTANCE_STAT_PREFIX.length);

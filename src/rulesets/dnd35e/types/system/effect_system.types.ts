@@ -85,6 +85,7 @@ export interface DnD35ModifierTagCondition {
   readonly anyOf?: ReadonlyArray<DnD35ModifierTagCondition> | undefined;
   readonly allOf?: ReadonlyArray<DnD35ModifierTagCondition> | undefined;
   readonly designatedOpponent?: boolean | undefined;
+  readonly targetSizeLargerThanSelf?: boolean | undefined;
   readonly deliveryMode?: 'ray' | 'ranged_touch' | 'melee_touch' | 'area' | undefined;
   readonly firstDeliveryOnly?: boolean | undefined;
   readonly combatRoundMax?: number | undefined;
@@ -105,6 +106,7 @@ export const DnD35ModifierTagConditionSchema: z.ZodType<DnD35ModifierTagConditio
     anyOf: z.array(DnD35ModifierTagConditionSchema).optional(),
     allOf: z.array(DnD35ModifierTagConditionSchema).optional(),
     designatedOpponent: z.boolean().optional(),
+    targetSizeLargerThanSelf: z.boolean().optional(),
     deliveryMode: z.enum(['ray', 'ranged_touch', 'melee_touch', 'area']).optional(),
     firstDeliveryOnly: z.boolean().optional(),
     combatRoundMax: z.number().int().positive().optional()
@@ -123,7 +125,7 @@ export const DnD35ModifierValueFormulaSchema = z.discriminatedUnion('kind', [
   }),
   z.object({
     kind: z.literal('level_matrix'),
-    source: z.enum(['character_level', 'class_level', 'scaling_pool', 'domain_level']),
+    source: z.enum(['character_level', 'class_level', 'scaling_pool', 'domain_level', 'skill_ranks']),
     sourceId: z.string().optional(),
     valuesByLevel: z.record(z.string(), z.number()),
     defaultValue: z.number().optional()
@@ -182,6 +184,13 @@ export const DnD35ModifierValueFormulaSchema = z.discriminatedUnion('kind', [
   z.object({
     kind: z.literal('class_level'),
     classId: z.string().optional(),
+    multiplier: z.number().default(1),
+    flatOffset: z.number().default(0),
+    min: z.number().optional(),
+    maxCap: z.number().optional()
+  }),
+  z.object({
+    kind: z.literal('initiator_level'),
     multiplier: z.number().default(1),
     flatOffset: z.number().default(0),
     min: z.number().optional(),
@@ -1021,6 +1030,32 @@ export const DnD35WeaponStrikeRiderSchema = z.discriminatedUnion('kind', [
     maxTargetRelativeSizeDelta: z.number().int().optional(),
     attackerCondition: DnD35ModifierTagConditionSchema.optional(),
     effectTagsAny: z.array(z.string()).default([])
+  }),
+  z.object({
+    kind: z.literal('apply_status_bundle'),
+    id: z.string(),
+    target: z.enum(['attacker', 'defender']).default('defender'),
+    statusId: z.string(),
+    displayName: z.string().optional(),
+    durationRounds: z.number().int().positive().default(1),
+    polarity: z.enum(['buff', 'debuff']).default('debuff'),
+    modifiers: z.array(DnD35DeclarativeModifierSchema).default([]),
+    grantedTags: z.array(z.string()).default([]),
+    damageReduction: DnD35DamageReductionSchema.optional(),
+    excludeSourceActorFromTargetGrants: z.boolean().default(false),
+    attackerCondition: DnD35ModifierTagConditionSchema.optional(),
+    targetCondition: DnD35ModifierTagConditionSchema.optional(),
+    weaponCondition: DnD35ModifierTagConditionSchema.optional()
+  }),
+  z.object({
+    kind: z.literal('opposed_trip_throw'),
+    id: z.string(),
+    checkBonus: z.number().int().default(0),
+    allowDexForCheck: z.boolean().default(false),
+    throwDistanceFt: z.number().int().nonnegative().default(0),
+    applyProne: z.boolean().default(true),
+    provokesAoO: z.boolean().default(false),
+    weaponCondition: DnD35ModifierTagConditionSchema.optional()
   })
 ]);
 export type DnD35WeaponStrikeRider = z.infer<typeof DnD35WeaponStrikeRiderSchema>;

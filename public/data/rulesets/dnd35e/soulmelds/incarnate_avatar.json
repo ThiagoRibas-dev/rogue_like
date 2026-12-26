@@ -43,7 +43,8 @@
           "type": "insight",
           "condition": {
             "selfTagsAll": ["alignment:lawful"],
-            "selfTagsNone": ["alignment:good", "alignment:evil"]
+            "selfTagsNone": ["alignment:good", "alignment:evil"],
+            "effectTagsAny": ["melee", "attack:melee"]
           }
         },
         {
@@ -60,7 +61,8 @@
           "type": "insight",
           "condition": {
             "selfTagsAll": ["alignment:chaotic"],
-            "selfTagsNone": ["alignment:good", "alignment:evil"]
+            "selfTagsNone": ["alignment:good", "alignment:evil"],
+            "effectTagsAny": ["ranged", "attack:ranged"]
           }
         },
         {
@@ -77,14 +79,91 @@
           "type": "insight",
           "condition": {
             "selfTagsAll": ["alignment:evil"],
-            "selfTagsNone": ["alignment:lawful", "alignment:chaotic"]
+            "selfTagsNone": ["alignment:lawful", "alignment:chaotic"],
+            "effectTagsAny": ["melee", "attack:melee"]
           }
         }
       ]
     },
     "boundEffectsByChakra": {
       "soul": {
-        "description": "Grants immunity to spells and effects of the opposed alignment and intensifies your avatar aura."
+        "description": "Grants immunity to spells and effects of the opposed alignment and intensifies your avatar aura (+1 bonus per essentia against opposed-alignment foes).",
+        "grantedTags": [
+          "soulmeld:incarnate_avatar_soul_bound"
+        ],
+        "modifiers": [
+          {
+            "id": "incarnate_avatar_soul_good_vs_evil_ac",
+            "target": "ac",
+            "value": 0,
+            "valueFormula": {
+              "kind": "allocated_points",
+              "poolId": "essentia",
+              "receptacleId": "incarnate_avatar",
+              "multiplier": 1,
+              "flatOffset": 0
+            },
+            "type": "insight",
+            "condition": {
+              "selfTagsAll": ["alignment:good"],
+              "targetTagsAny": ["alignment:evil"]
+            }
+          },
+          {
+            "id": "incarnate_avatar_soul_evil_vs_good_dmg",
+            "target": "damage",
+            "value": 0,
+            "valueFormula": {
+              "kind": "allocated_points",
+              "poolId": "essentia",
+              "receptacleId": "incarnate_avatar",
+              "multiplier": 1,
+              "flatOffset": 0
+            },
+            "type": "insight",
+            "condition": {
+              "selfTagsAll": ["alignment:evil"],
+              "selfTagsNone": ["alignment:lawful", "alignment:chaotic"],
+              "targetTagsAny": ["alignment:good"]
+            }
+          },
+          {
+            "id": "incarnate_avatar_soul_law_vs_chaos_atk",
+            "target": "attack",
+            "value": 0,
+            "valueFormula": {
+              "kind": "allocated_points",
+              "poolId": "essentia",
+              "receptacleId": "incarnate_avatar",
+              "multiplier": 1,
+              "flatOffset": 0
+            },
+            "type": "insight",
+            "condition": {
+              "selfTagsAll": ["alignment:lawful"],
+              "selfTagsNone": ["alignment:good", "alignment:evil"],
+              "targetTagsAny": ["alignment:chaotic"]
+            }
+          },
+          {
+            "id": "incarnate_avatar_soul_chaos_vs_law_atk",
+            "target": "attack",
+            "value": 0,
+            "valueFormula": {
+              "kind": "allocated_points",
+              "poolId": "essentia",
+              "receptacleId": "incarnate_avatar",
+              "multiplier": 1,
+              "flatOffset": 0
+            },
+            "type": "insight",
+            "condition": {
+              "selfTagsAll": ["alignment:chaotic"],
+              "selfTagsNone": ["alignment:good", "alignment:evil"],
+              "targetTagsAny": ["alignment:lawful"]
+            }
+          }
+        ]
       }
     }
   }

@@ -3,6 +3,7 @@ import type { PointAllocationComponent } from '../../../types/components.types.t
 import { assertNever } from '../../../utils/assert.ts';
 import { computeAbilityModifier, computeEffectiveAbilityScore } from '../abilities.ts';
 import { parseParameterizedFeatId } from '../effect_bundle.ts';
+import { computeActorInitiatorLevel } from '../combat/initiator.ts';
 import { resolveEffectiveDomainLevel } from '../progression.ts';
 import type { DnD35EntityData, HitDieTrack, StatModifier, StatModifierValueFormula } from '../types/dnd35e.types.ts';
 import type {
@@ -353,6 +354,8 @@ function evaluateLevelMatrix(
       ...(formula.sourceId !== undefined ? { domainId: formula.sourceId } : {}),
       ...(runtimeContext?.ruleOverrides !== undefined ? { ruleOverrides: runtimeContext.ruleOverrides } : {})
     });
+  } else if (formula.source === 'skill_ranks' && formula.sourceId) {
+    lvl = Math.max(0, Math.floor(dndData.skillRanks?.[formula.sourceId] ?? 0));
   }
   const direct = formula.valuesByLevel[String(lvl)];
   if (direct !== undefined) return direct;
@@ -491,6 +494,18 @@ export function resolveDynamicModifierValues(
           ? resolveEffectiveStackedClassLevel(effectiveClassId, mod, dndData, sysContent)
           : 0;
         let computed = Math.trunc(lvl * (formula.multiplier ?? 1) + (formula.flatOffset ?? 0));
+        if (formula.min !== undefined) {
+          computed = Math.max(formula.min, computed);
+        }
+        if (formula.maxCap !== undefined) {
+          computed = Math.min(formula.maxCap, computed);
+        }
+        return computed === mod.value ? mod : { ...mod, value: computed };
+      }
+      case 'initiator_level': {
+        const formula = mod.valueFormula;
+        const il = computeActorInitiatorLevel(dndData, sysContent ?? undefined);
+        let computed = Math.trunc(il * (formula.multiplier ?? 1) + (formula.flatOffset ?? 0));
         if (formula.min !== undefined) {
           computed = Math.max(formula.min, computed);
         }

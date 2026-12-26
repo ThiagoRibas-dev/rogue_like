@@ -3,27 +3,49 @@
     "id": "naberius",
     "name": "Naberius",
     "title": "The Grinning Hound",
-    "sourceOrigin": "third_party",
+    "sourceOrigin": "non_srd",
     "level": 1,
     "bindingDc": 15,
     "signDescription": "Your voice deepens with a guttural rasp whenever you speak.",
     "influenceDescription": "Naberius compels you to seek prominence in any social gathering.",
-    "grantedTags": ["vestige:naberius", "faster_ability_healing"],
+    "grantedTags": ["vestige:naberius"],
     "modifiers": [
       {
         "id": "naberius_diplomacy",
-        "target": "skill_diplomacy",
+        "target": "skill:diplomacy",
         "value": 4,
         "type": "competence"
       },
       {
         "id": "naberius_bluff",
-        "target": "skill_bluff",
+        "target": "skill:bluff",
         "value": 4,
         "type": "competence"
+      },
+      {
+        "id": "naberius_fast_ability_damage_healing",
+        "target": "ability_damage_healing_per_round",
+        "value": 1,
+        "type": "untyped"
+      },
+      {
+        "id": "naberius_fast_ability_drain_healing",
+        "target": "ability_drain_healing_per_hour",
+        "value": 1,
+        "type": "untyped"
       }
     ],
-    "ruleOverrides": [],
+    "ruleOverrides": [
+      {
+        "id": "naberius_silver_tongue_take10",
+        "ruleKey": "allow_take10_under_stress",
+        "value": true,
+        "priority": 10,
+        "condition": {
+          "effectTagsAny": ["skill:diplomacy", "skill:bluff"]
+        }
+      }
+    ],
     "grantedAbilities": [
       {
         "abilityId": "persuasive_words",
@@ -37,7 +59,7 @@
         "saveType": "none",
         "saveEffect": "none",
         "allowsSpellResistance": false,
-        "description": "Channels Naberius's silver tongue (+2 bonus on Will saves & social poise for 1 round/EBL).",
+        "description": "Channels Naberius's silver tongue (+2 enhancement to Charisma and +2 morale bonus on Will saves for 1 round/EBL).",
         "spellEffectUnits": [],
         "effectBundle": {
           "bundleId": "naberius_silver_tongue_bundle",
@@ -45,7 +67,8 @@
           "category": "trait",
           "usageMode": "passive",
           "modifiers": [
-            { "id": "naberius_cha_aura", "target": "cha", "value": 2, "type": "enhancement" }
+            { "id": "naberius_cha_aura", "target": "cha", "value": 2, "type": "enhancement" },
+            { "id": "naberius_will_aura", "target": "save_will", "value": 2, "type": "morale" }
           ],
           "ruleOverrides": [],
           "grantedTags": ["vestige:naberius_silver_tongue"],

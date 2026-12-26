@@ -22,7 +22,7 @@ import {
   resolveEffectiveDamageReduction
 } from '../combat/damage_vitality.ts';
 import { resolveEffectiveEnergyResistance } from '../combat/invariant_scaling.ts';
-import { DND35E_DAMAGE_MODE_TAG, DND35E_IMMUNITY_KEY } from '../constants/protocol_keys.constants.ts';
+import { DND35E_DAMAGE_MODE_TAG, DND35E_IMMUNITY_KEY, DND35E_TRAIT_TAG } from '../constants/protocol_keys.constants.ts';
 import { evaluateLethalDamageInterception } from '../combat/lethal_interception.ts';
 import { collectActorRegenerationProfiles, shouldConvertDamageToNonlethal } from '../combat/regeneration_helper.ts';
 import { triggerRitualPartnerDeathReactions } from '../magic/ritual_resolver.ts';
@@ -134,8 +134,12 @@ export function processDnD35eDamage(
           inst.tags.includes('weapon') ||
           inst.tags.includes('natural'));
       const preHalvedDamage = Math.max(0, inst.amount);
+      const isEnvDamage = inst.tags.includes('environmental');
+      const hasEnvAdapted = defenderDag?.selfTags.includes(DND35E_TRAIT_TAG.EnvironmentalAdapted) ?? false;
       const effectiveRawDamage =
-        halvesWeaponDamage && isPhysicalAttack ? dndFloor(preHalvedDamage / 2) : preHalvedDamage;
+        (halvesWeaponDamage && isPhysicalAttack) || (hasEnvAdapted && isEnvDamage)
+          ? dndFloor(preHalvedDamage / 2)
+          : preHalvedDamage;
       const effectiveDefenderDr = resolveEffectiveDamageReduction(defenderData);
       const itemCapForElem = defenderDag?.equippedItemEnergyAbsorption?.[dmgType] ?? 0;
       const itemAbsEffectId = `item_energy_absorption:${dmgType}`;
@@ -158,15 +162,26 @@ export function processDnD35eDamage(
         if (eff.duration <= 0 && eff.isPermanent !== true) return sum;
         return sum + (eff.energyAbsorptionRemaining?.[dmgType] ?? 0);
       }, 0);
+      const tagImmunities = (defenderDag?.selfTags ?? [])
+        .filter((t) => t.startsWith('immune:'))
+        .map((t) => t.slice('immune:'.length));
+      const effectiveImmunities =
+        tagImmunities.length > 0
+          ? Array.from(new Set([...defenderData.immunities, ...tagImmunities]))
+          : defenderData.immunities;
       const mitigated = mitigateIncomingDamage({
         rawDamage: effectiveRawDamage,
         damageType: dmgType,
         attackBypassTags: inst.tags,
         ...(effectiveDefenderDr !== undefined ? { damageReduction: effectiveDefenderDr } : {}),
-        energyResistance: resolveEffectiveEnergyResistance(defenderData),
+        energyResistance: resolveEffectiveEnergyResistance(
+          defenderData,
+          defenderDag?.statModifiers,
+          defenderDag?.selfTags
+        ),
         ...(energyResistanceCap !== undefined ? { energyResistanceCap } : {}),
         ...(absorptionAvailable > 0 ? { energyAbsorptionAvailable: absorptionAvailable } : {}),
-        immunities: defenderData.immunities,
+        immunities: effectiveImmunities,
         vulnerabilities: defenderData.vulnerabilities,
         ...(defenderData.incomingDamageMultipliers !== undefined
           ? { incomingDamageMultipliers: defenderData.incomingDamageMultipliers }

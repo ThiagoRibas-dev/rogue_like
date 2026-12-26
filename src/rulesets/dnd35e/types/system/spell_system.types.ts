@@ -166,6 +166,7 @@ export const DnD35SpellEffectUnitSchema = z.discriminatedUnion('type', [
     flatBonusScaling: DnD35SpellScalingRuleSchema.optional(),
     projectileCountScaling: DnD35SpellScalingRuleSchema.optional(),
     damageType: DnD35DamageTypeSchema.default('untyped'),
+    isNonlethal: z.boolean().default(false),
     metamagicScalable: z.boolean().default(true),
     ongoingBurnOnFailedSave: z
       .object({

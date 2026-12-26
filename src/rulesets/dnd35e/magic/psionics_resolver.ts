@@ -708,9 +708,7 @@ export function executePsionicPower(
         'classification:psionic',
         ...(power.descriptors ?? []).map((d) => `descriptor:${d}`),
         ...(power.descriptors ?? []),
-        ...(power.damageDice === undefined || power.descriptors?.includes('mind_affecting')
-          ? ['damage_mode:nonlethal']
-          : [])
+        ...(scaled.damageDiceCount === 0 && power.damageDice === undefined ? ['damage_mode:nonlethal'] : [])
       ];
       const psionicSys = getDnD35SystemContent(runningState.campaign) ?? undefined;
       const casterDag = evaluateDnD35eEntityDAG(runningState, casterId);
@@ -725,7 +723,7 @@ export function executePsionicPower(
         state: runningState,
         entityId: targetId,
         saveType: power.saveType,
-        saveModifier: saveMod,
+        saveModifier: saveMod + (power.saveModifierBonus ?? 0),
         dc: scaled.saveDc + powerDcBonus + focusRider.saveDcBonus,
         saveEffect: power.saveEffect,
         forcedNaturalRoll: options.forcedSaveRoll,
@@ -768,22 +766,18 @@ export function executePsionicPower(
           : `psionic_${power.id}`;
       const potency = power.grantedPrFormulaBase !== undefined ? scaled.grantedPr : 1 + scaled.modifierValueBonus;
       const isDebuffPower = offensivePower || power.modifiers.some((m) => m.value < 0);
-      runningState = applyStatusEffect(
-        runningState,
-        targetId,
-        statusId,
-        Math.max(1, effDurationRounds),
-        casterId,
-        undefined,
-        {
-          displayName: power.name,
-          sourcePath,
-          casterLevel: potency,
-          ...(power.grantedTags && power.grantedTags.length > 0 ? { grantedTags: power.grantedTags } : {}),
-          replaceExisting: true,
-          polarity: isDebuffPower ? 'debuff' : 'buff'
-        }
-      );
+      const appliedStatusDuration =
+        saved && power.saveEffect === 'partial' && power.partialSaveDurationRounds !== undefined
+          ? power.partialSaveDurationRounds
+          : Math.max(1, effDurationRounds);
+      runningState = applyStatusEffect(runningState, targetId, statusId, appliedStatusDuration, casterId, undefined, {
+        displayName: power.name,
+        sourcePath,
+        casterLevel: potency,
+        ...(power.grantedTags && power.grantedTags.length > 0 ? { grantedTags: power.grantedTags } : {}),
+        replaceExisting: true,
+        polarity: isDebuffPower ? 'debuff' : 'buff'
+      });
       if (power.halvesIncomingMagicOrPsionicDamage) {
         runningState = applyStatusEffect(
           runningState,
@@ -862,8 +856,11 @@ export function executePsionicPower(
       }
     }
 
-    if (power.appliesStatusId && (!saved || power.saveEffect === 'none')) {
-      const dur = Math.max(1, effDurationRounds);
+    if (power.appliesStatusId && (!saved || power.saveEffect === 'none' || power.saveEffect === 'partial')) {
+      const dur =
+        saved && power.saveEffect === 'partial' && power.partialSaveDurationRounds !== undefined
+          ? power.partialSaveDurationRounds
+          : Math.max(1, effDurationRounds);
       runningState = applyStatusEffect(runningState, targetId, power.appliesStatusId, dur, casterId, undefined, {
         displayName: power.name,
         linkedConditionId: power.appliesStatusId,

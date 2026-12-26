@@ -382,6 +382,7 @@ export const DND35E_TRAIT_TAG = {
   Telepathy: 'trait:telepathy',
   Speech: 'trait:speech',
   ManipulativeHands: 'trait:manipulative_hands',
+  EnvironmentalAdapted: 'trait:environmental_adapted',
   AdjacentAlly: 'adjacent:ally'
 } as const;
 
@@ -400,7 +401,9 @@ export const DND35E_COMBAT_EFFECT_TAG = {
   ShieldBashAcSuppressed: 'shield_bash_ac_suppressed',
   HasteActive: 'haste_active',
   TraditionArcane: 'tradition:arcane',
-  TraditionDivine: 'tradition:divine'
+  TraditionDivine: 'tradition:divine',
+  SelfBalancing: 'self:balancing',
+  AttackerIsStatusSource: 'attacker:is_status_source'
 } as const;
 
 /** Union of canonical D&D 3.5e combat/tradition effect tags. */
@@ -440,7 +443,8 @@ export const DND35E_POOL_TAG = {
   WildShape: 'pool:wild_shape',
   BardicMusic: 'pool:bardic_music',
   LuckReroll: 'pool:luck_reroll',
-  SpellLikeAbility: 'pool:spell_like_ability'
+  SpellLikeAbility: 'pool:spell_like_ability',
+  PoolActionTurning: 'pool_action:turning'
 } as const;
 
 /** Canonical D&D 3.5e semantic ability family and companion-ability tags. */
@@ -527,6 +531,7 @@ export const DND35E_RULE_KEY = {
   AutoEscapeGrappleAndPins: 'auto_escape_grapple_and_pins',
   DomainLevelUsesCharacterLevel: 'domain_level_uses_character_level',
   IgnoreNaturalUndergrowthDifficultTerrain: 'ignore_difficult_terrain:natural_undergrowth',
+  IgnoreAllDifficultTerrain: 'ignore_difficult_terrain:all',
   MovementSpeedFromLandPrefix: 'movement_speed_from_land:',
   MovementSpeedFixedPrefix: 'movement_speed_fixed:',
   FlySpeedFromLandMultiplier: 'movement_speed_from_land:fly',
@@ -577,7 +582,8 @@ export const DND35E_RULE_KEY = {
 export const DND35E_TERRAIN_TAG = {
   SolidGround: 'terrain:solid_ground',
   Airborne: 'terrain:airborne',
-  Swimming: 'terrain:swimming'
+  Swimming: 'terrain:swimming',
+  Difficult: 'terrain:difficult'
 } as const;
 
 /** Canonical D&D 3.5e Tome of Battle stance, deck, and combat status constants. */
@@ -814,7 +820,11 @@ export const DND35E_STAT_TARGET = {
   Attack: 'attack',
   Damage: 'damage',
   Ac: 'ac',
-  Initiative: 'initiative'
+  Initiative: 'initiative',
+  AbilityDamageHealingPerRound: 'ability_damage_healing_per_round',
+  AbilityDrainHealingPerHour: 'ability_drain_healing_per_hour',
+  TargetGrantsAttackerAttackBonus: 'target_grants_attacker_attack_bonus',
+  TargetGrantsAttackerDamageBonus: 'target_grants_attacker_damage_bonus'
 } as const;
 
 /** Canonical D&D 3.5e spatial suppression field tags (`FieldComponent.fieldId` / effect IDs). */
@@ -882,7 +892,10 @@ export const DND35E_IMMUNITY_KEY = {
   Polymorph: 'polymorph',
   GazeAttacks: 'gaze_attacks',
   VisualIllusions: 'visual_illusions',
-  Phantasm: 'phantasm'
+  Phantasm: 'phantasm',
+  Suffocation: 'suffocation',
+  Drowning: 'drowning',
+  Prone: 'prone'
 } as const;
 
 /** Union of canonical D&D 3.5e immunity keys. */

@@ -2,7 +2,7 @@
   "steel_shadows": {
     "id": "steel_shadows",
     "name": "Steel Shadows",
-    "sourceOrigin": "third_party",
+    "sourceOrigin": "non_srd",
     "category": "apprentice",
     "level": 1,
     "pathId": "cloak_of_shadows",

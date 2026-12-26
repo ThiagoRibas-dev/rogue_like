@@ -25,7 +25,7 @@ import {
   DND35E_RULE_KEY
 } from '../constants/protocol_keys.constants.ts';
 import { evaluateDiceExpression } from '../math/dice.ts';
-import { resolveTypedModifiers } from '../modifiers/stacking_engine.ts';
+import { resolveTargetGrantedAttackAndDamageBonuses, resolveTypedModifiers } from '../modifiers/stacking_engine.ts';
 import { aggregateProgressionChassis, getIterativeBabSequence } from '../progression.ts';
 import { hasActorImmunity } from '../semantic_tags.ts';
 import { getDnD35EntityData, getDnD35ItemDefinition } from '../srd_registry.ts';
@@ -324,9 +324,22 @@ export function resolveDnD35eRangedAttack(
     (r) => r.ruleKey === DND35E_RULE_KEY.MountedArcheryHalvePenalty && r.value === true
   );
   const mountedAttackPenalty = hasMountedArchery ? Math.trunc(rawMountedPenalty / 2) : rawMountedPenalty;
+  const { attackBonus: targetGrantedAtkBonus, damageBonus: targetGrantedDmgBonus } =
+    resolveTargetGrantedAttackAndDamageBonuses({
+      defenderModifiers: defenderEval.statModifiers,
+      defenderSelfTags: defenderEval.selfTags,
+      attackerSelfTags: attackerEval.selfTags,
+      attackerId
+    });
+
   const totalAttackBonus =
-    baseRangedAttackBonus + pbsBonus + rangePenalty + firingIntoMeleePenalty + mountedAttackPenalty;
-  const flatRangedDamageBonus = pbsBonus + (attackerEval.dagResult.damageBonus - strMod);
+    baseRangedAttackBonus +
+    pbsBonus +
+    rangePenalty +
+    firingIntoMeleePenalty +
+    mountedAttackPenalty +
+    targetGrantedAtkBonus;
+  const flatRangedDamageBonus = pbsBonus + (attackerEval.dagResult.damageBonus - strMod) + targetGrantedDmgBonus;
 
   let effectiveStrDamageBonus = 0;
   if (options.weaponCategory === 'thrown') {

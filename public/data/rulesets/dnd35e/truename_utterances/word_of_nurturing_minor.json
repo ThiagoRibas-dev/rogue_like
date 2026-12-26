@@ -2,14 +2,14 @@
   "word_of_nurturing_minor": {
     "id": "word_of_nurturing_minor",
     "name": "Word of Nurturing, Minor",
-    "sourceOrigin": "third_party",
+    "sourceOrigin": "non_srd",
     "lexicon": "evolving_mind",
     "level": 1,
     "speakingTime": "standard",
     "rangeFt": 60,
     "hasReversedForm": true,
     "normalEffect": {
-      "summary": "Restores 1d6+2 HP to an ally through soothing truenames.",
+      "summary": "Grants Fast Healing 3 to an ally for 3 rounds through soothing truenames.",
       "targetScope": "ally",
       "saveType": "none",
       "saveEffect": "none",
@@ -20,7 +20,14 @@
         "name": "Word of Nurturing, Minor",
         "category": "trait",
         "usageMode": "passive",
-        "modifiers": [],
+        "modifiers": [
+          {
+            "id": "word_of_nurturing_minor_fh",
+            "target": "fast_healing",
+            "value": 3,
+            "type": "untyped"
+          }
+        ],
         "ruleOverrides": [],
         "grantedTags": ["truename:word_of_nurturing_minor"],
         "immunities": [],
@@ -28,15 +35,7 @@
         "energyResistances": {},
         "activatedAbilities": []
       },
-      "spellEffectUnits": [
-        {
-          "type": "healing",
-          "unitId": "word_nurturing_heal",
-          "targetRole": "primary_target",
-          "dice": "1d6",
-          "flatBonusScaling": { "baseValue": 2, "perCL": 0, "clStepInterval": 1, "startAboveCL": 0 }
-        }
-      ]
+      "spellEffectUnits": []
     },
     "reversedEffect": {
       "summary": "Deals 1d6+2 damage to a hostile creature via reversed syllable stress.",

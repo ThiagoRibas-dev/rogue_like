@@ -317,7 +317,11 @@ export function resolveNaturalWeaponOnHitRiders(params: {
     damageType: params.weaponDamageType,
     attackBypassTags: params.bypassTags,
     ...(effectiveDefenderDr !== undefined ? { damageReduction: effectiveDefenderDr } : {}),
-    energyResistance: resolveEffectiveEnergyResistance(defenderData),
+    energyResistance: resolveEffectiveEnergyResistance(
+      defenderData,
+      params.defenderEval.statModifiers,
+      effectiveDefenderTags
+    ),
     ...(energyResistanceCap !== undefined ? { energyResistanceCap } : {}),
     immunities: effectiveDefenderImmunities,
     vulnerabilities: defenderData.vulnerabilities,

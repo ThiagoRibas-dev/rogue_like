@@ -1,6 +1,7 @@
 import { getComponent } from '../../core/ecs/ecs_core.ts';
 import { getTileDefAt } from '../../map/map_accessor.ts';
 import { projectActorEnvironmentContextTags } from '../../systems/environment_tags.ts';
+import { queryActiveFieldsAtPosition } from '../../systems/field.system.ts';
 import { resolveAreaEnvironmentProfile } from '../../systems/world_clock.system.ts';
 import type { AreaEnvironmentType } from '../../types/campaign.types.ts';
 import {
@@ -20,9 +21,12 @@ import { computeMaterialEquipmentStats } from './equipment/special_materials.ts'
 import { resolveEffectiveItemDefinition } from './equipment/item_inheritance.ts';
 import { resolveTileLightReading, type TileLightReading } from './spatial/cover_senses.ts';
 import { FEET_PER_GRID_SQUARE, measureDnD35Distance3DFt } from './spatial/grid_geometry.ts';
-import { DND35E_ARMOR_TAG } from './constants/protocol_keys.constants.ts';
+import { DND35E_ARMOR_TAG, DND35E_COMBAT_EFFECT_TAG, DND35E_TERRAIN_TAG } from './constants/protocol_keys.constants.ts';
 import type { DnD35EntityData } from './types/dnd35e.types.ts';
 import type { DnD35ItemDefinition } from './types/dnd35e_system.types.ts';
+
+/** Baseline movement cost for normal (non-difficult) terrain tiles (`100` = 1x cost). */
+const NORMAL_TILE_MOVEMENT_COST = 100;
 
 /** Live situational equipment and encumbrance context for Horizon 3 semantic tag projection. */
 export interface SituationalTagContext {
@@ -256,7 +260,26 @@ export function resolveEntitySituationalTagContext(
     }
   }
 
-  const environmentContextTags = projectActorEnvironmentContextTags(state, entityId);
+  const environmentContextTags = [...projectActorEnvironmentContextTags(state, entityId)];
+  if (pos) {
+    const tileDef = getTileDefAt(state, pos.x, pos.y, pos.z ?? 0);
+    if (
+      tileDef !== undefined &&
+      ((tileDef.movementCost ?? NORMAL_TILE_MOVEMENT_COST) > NORMAL_TILE_MOVEMENT_COST ||
+        tileDef.blocksCharge === true ||
+        tileDef.tags?.includes('difficult') === true) &&
+      !environmentContextTags.includes(DND35E_TERRAIN_TAG.Difficult)
+    ) {
+      environmentContextTags.push(DND35E_TERRAIN_TAG.Difficult);
+    }
+    const activeFields = queryActiveFieldsAtPosition(state, pos.x, pos.y, pos.z ?? 0);
+    if (
+      activeFields.some((f) => f.field.slipperyBalanceDc !== undefined) &&
+      !environmentContextTags.includes(DND35E_COMBAT_EFFECT_TAG.SelfBalancing)
+    ) {
+      environmentContextTags.push(DND35E_COMBAT_EFFECT_TAG.SelfBalancing);
+    }
+  }
   const hasAdjacentAlly = hasAdjacentLivingAlly(state, entityId);
 
   return {

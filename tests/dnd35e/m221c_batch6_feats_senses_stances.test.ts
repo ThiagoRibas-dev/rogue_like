@@ -629,12 +629,12 @@ describe('Milestone 221C-B Part 1 — Batch 6 Gaps 1–9 Live Pipelines', () => 
     const clubDag = evaluateDnD35eEntityDAG(state, pid)!;
     expect(clubDag.attackRoutine.strikes[0]?.flatDamageBonus).toBeLessThan(shDag.attackRoutine.strikes[0]!.flatDamageBonus);
 
-    // Switch stance to Flame's Blessing (Tumble 5 -> Fire Resistance 10)
+    // Switch stance to Flame's Blessing (Tumble 5 -> Fire Resistance 5 per ToB p. 54: 4-8 ranks = 5, 9-13 = 10)
     state = updateActorTacticalDoctrine(state, pid, {
       activeStanceGroups: { [DND35E_MARTIAL_STANCE_TAG.StanceGroupId]: 'flame_s_blessing' }
     });
     const flameDag = evaluateDnD35eEntityDAG(state, pid)!;
-    expect(flameDag.dagResult.energyResistances?.['fire']).toBe(10);
+    expect(flameDag.dagResult.energyResistances?.['fire']).toBe(5);
 
     // Switch stance to Shadow Hand vs White Raven (verify Song of the White Raven poolActionCostOverride on white_raven stance)
     const shCostCheck = resolveEffectivePoolActionCost(

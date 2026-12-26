@@ -3151,12 +3151,12 @@ Audit the second alphabetical half of `public/data/rulesets/dnd35e/feats/` (file
 
 - [x] **Task 244.1 — Feats M–Z Wiring & Conditional Tags**: All automated M244 parity findings resolved across the 199 `m*`–`z*` feat JSON files (23 JSONs updated). Enforced form-aware V/S spellcasting gates (`natural_spell`, `polymorph`, `baleful_polymorph`, `silent_spell`, `still_spell`), wired Sudden Metamagic (`sudden_empower`, `sudden_enlarge`, `sudden_maximize`, `sudden_widen`) via existing metamagic pipeline + 1/day pool & zero slot bump / no spontaneous cast-time hike, implemented declarative Shock Trooper (`directed_bull_rush` / `domino_rush`), added `split_move_attack.ts` SPOC unifying Spring Attack / Shot on the Run / Ride-By Attack / Flyby Attack, wired mounted/ranged/flight feats (`mounted_archery`, `spirited_charge`, `trample`, `manyshot`, `rapid_reload`, `snatch_arrows`, `quick_draw`, `run`, `whirlwind_attack`, `stunning_fist`, `snatch`, `wingover`), ToB/Epic/Luck/Knowledge feats (`overwhelming_critical`, `stone_power`, `tiger_blooded`, `unnerving_calm`, `white_raven_defense`, `tempting_fate`, `veteran_knowledge`), and hidden RAW fixes (`oaken_resilience`, `shadow_heritage`, `thri_kreen_carapace`, `midnight_dodge`, `song_of_the_white_raven`, `quicken_legacy`, `quicken_spell_like_ability`, `protection_devotion`, `rapid_shot`, `shadowborn_warrior`). Also fixed live-pipeline engine bugs uncovered during testing: DAG `selfTags` forwarding in `dnd35e_melee_helpers.ts`, `effectiveBab` fallback for Stone Power in `combat_exchange_pipeline.ts`, `wielding:*` / `wielding:discipline_weapon:*` tag projection in `dnd35e_passive_aura_helper.ts`, and `autoStabilized` preservation across `lethal_interception.ts` -> `dnd35e_damage_processor.ts` -> `syncDnD35eVitalityAfterHpChange`. Added live-pipeline `tests/dnd35e/m244_feats_mz_parity.test.ts` (6/6 passing).
 
-## ⬜ Milestone 245: Skills, Skill Tricks & Alternate Subsystems Parity (129 files, 142.0 KB)
+## ✅ Milestone 245: Skills, Skill Tricks & Alternate Subsystems Parity (134 files: 129 existing + 5 new Level 1 ToB stances)
 
-Audit `skills/` (56, 66.5 KB), `skill_tricks/` (1, 1.5 KB), `psionic_powers/` (42, 39.4 KB), `maneuvers/` (19, 14.0 KB), `soulmelds/` (4, 10.9 KB), `shadow_mysteries/` (3, 2.8 KB), `truename_utterances/` (3, 4.5 KB), and `vestiges/` (2, 3.4 KB).
+Audit `skills/` (56, 66.5 KB), `skill_tricks/` (1, 1.5 KB), `psionic_powers/` (42, 39.4 KB), `maneuvers/` (24: 19 existing + 5 new Level 1 stances), `soulmelds/` (4, 10.9 KB), `shadow_mysteries/` (3, 2.8 KB), `truename_utterances/` (3, 4.5 KB), and `vestiges/` (2, 3.4 KB).
 
-- [ ] **Task 245.1 — Skills & Skill Tricks (`skills/`, `skill_tricks/`)**: Audit all 56 skills and `skill_tricks/` against runtime verb/action resolvers (`dungeon_skill_verbs.ts`, downtime, crafting, social, knowledge checks) for prose-only uses, mismatched DCs, or missing synergy/tool modifiers.
-- [ ] **Task 245.2 — Non-Spell Subsystems (`psionic_powers/`, `maneuvers/`, `soulmelds/`, `shadow_mysteries/`, `truename_utterances/`, `vestiges/`)**: Audit all 73 alternate-subsystem entries for prose-only effects, dead tags, or missing runtime hook wiring.
+- [x] **Task 245.1 — Skills & Skill Tricks (`skills/`, `skill_tricks/`)**: Resolved all M245 skill findings (`0` remaining in `bun scripts/audit-content-parity.ts`). Wired `knowledge_religion` 5+ ranks `+2` untyped `cha_check` synergy scoped to `pool_action:turning` (preserving `skill_ranks_5plus:knowledge_religion` for `reliquary_holy_symbol.json`), aligned `balance` flat-footed exception via `self:balancing` context tag (`trait:balance_uncanny_flat_footed`), and removed non-RAW `knowledge_nature` synergy from `search`.
+- [x] **Task 245.2 — Non-Spell Subsystems (`psionic_powers/`, `maneuvers/`, `soulmelds/`, `shadow_mysteries/`, `truename_utterances/`, `vestiges/`)**: Resolved all baseline & hidden RAW findings across all 73 existing subsystem files (24 JSONs updated, 8 Tome of Magic entries aligned to `sourceOrigin: "non_srd"`) and authored all 5 missing Level 1 ToB stances (`leading_the_charge`, `bolstering_voice`, `stance_of_clarity`, `step_of_the_wind`, `hunters_sense`). Generalized existing Tier 2 SPOCs (`DnD35WeaponStrikeRider` with `weaponCondition` / `apply_status_bundle` / `opposed_trip_throw`, `DnD35PassiveAura` on stances, `StatModifierValueFormula` `initiator_level` / `level_matrix` `skill_ranks`, `EntityTagCondition.targetSizeLargerThanSelf`, `excludeSourceEntityId` on `target_grants_attacker_attack_bonus`, `conditionalGrantedTags` live DAG fix, `temporaryDamageReductions` status cleanup, `ignore_difficult_terrain:all`, `ability_damage_healing_per_round` / `ability_drain_healing_per_hour`, `rendProfile` on soulmeld binds, `requiresUnsuppressedSign` on vestige natural weapons, `partialSaveDurationRounds` on psionic powers, and empty-tile `spatial_field` dispatch in `alternate_magic_helpers.ts`). Refreshed scanner & baseline (`0` M245 findings), updated `m221c_batch6_feats_senses_stances.test.ts` / `m221c_batch9_alternate_magic.test.ts` / `m222c_authorable_psionics.test.ts` to RAW, and added live-pipeline `tests/dnd35e/m245_skills_subsystems_parity.test.ts` (6/6 passing).
 
 ## ⬜ Milestone 246: Spells — Conjuration, Necromancy, Universal, Conditions, Diseases & Poisons (239 files, ~296 KB)
 
@@ -3221,5 +3221,21 @@ Evaluate the codebase to identify every subsystem where exclusive subtype/taxono
 ## ⬜ Milestone 254+: Targeted Behavioral-Trait Refactors (TBD — Pending Milestone 253 Evaluation)
 
 - [ ] **Pending Evaluation**: Concrete subsystem refactoring milestones will be defined from the approved Milestone 253 evaluation report and executed incrementally with full live-pipeline regression coverage.
+
+---
+
+# 📚 Phase 67: Official D&D 3.5e Content Catalog Parity
+
+**Goal:** Author the complete official D&D 3.5e catalogs across every alternate and core magic/martial subsystem—using official source material to surface and build any remaining missing Console/Cartridge mechanical building blocks so the engine can declaratively express the full breadth of D&D 3.5e rules without content-ID branching.
+
+## ⬜ Milestone 255: Full Official Catalog Parity — Maneuvers, Mysteries, Utterances, Soulmelds, Vestiges, Powers & Spells
+
+Expand each Tier 3 content registry from its representative parity subset to full official catalog coverage, adding any generalized Tier 1/Tier 2 primitives required to express uncovered mechanics declaratively.
+
+- [ ] **Task 255.1 — Tome of Battle Full Maneuver & Stance Catalog (`maneuvers/`)**: Author the complete official selection of strikes, boosts, counters, and stances across all 9 disciplines (Levels 1–9), extending declarative strike/counter/boost/stance building blocks as needed.
+- [ ] **Task 255.2 — Tome of Magic Full Catalogs (`shadow_mysteries/`, `truename_utterances/`, `vestiges/`)**: Author the complete official selection of Shadow Mysteries (Fundamentals + Apprentice/Initiate/Master paths), Truename Utterances (all 3 Lexicons, Normal & Reversed), and Vestiges (Levels 1–8), wiring any uncovered pact/shadow/truenaming mechanics declaratively.
+- [ ] **Task 255.3 — Magic of Incarnum & Expanded Psionics Full Catalogs (`soulmelds/`, `psionic_powers/`)**: Author the complete official selection of Soulmelds (all chakra binds & essentia scaling) and Psionic Powers (Levels 1–9, full augmentation ladders), adding any missing declarative primitives.
+- [ ] **Task 255.4 — Core SRD & Splatbook Spell Catalog Completion (`spells/`)**: Complete official spell catalog coverage across all schools and levels (0–9), verifying every authored entry passes the permanent content-parity gate and live-pipeline tests.
+
 
 

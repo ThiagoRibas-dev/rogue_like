@@ -18,7 +18,7 @@ export type DnD35ShadowMysteryCastMode = z.infer<typeof DnD35ShadowMysteryCastMo
 export const DnD35ShadowMysteryDefinitionSchema = z.object({
   id: z.string(),
   name: z.string(),
-  sourceOrigin: ContentSourceOriginSchema.default('third_party'),
+  sourceOrigin: ContentSourceOriginSchema.default('non_srd'),
   category: DnD35ShadowMysteryCategorySchema,
   level: z.number().int().min(0).max(9),
   pathId: z.string().optional(),

@@ -17,7 +17,10 @@ import type { EntityId, GameState } from '../../../types/game-state.types.ts';
 import type { DisplacementContext } from '../../../types/ruleset.types.ts';
 import { matchesEntityTagCondition } from '../../../systems/reaction.system.ts';
 import { applyStatusEffect } from '../../../systems/status-effect.system.ts';
+import { getEffectiveWorldClockConfig } from '../../../systems/world_clock.system.ts';
+import { getTurnsPerHour } from '../../../utils/duration.ts';
 import { evaluateAbilityCollapseState } from '../abilities.ts';
+import type { AbilityId, AbilityScoresRecord } from '../types/stats.types.ts';
 import { DND35E_DEATH_HP_THRESHOLD } from '../combat/damage_vitality.ts';
 import { applyDnD35eHealingToActor } from '../combat/maneuver_healing.ts';
 import { evaluateActorFloorStepHazards } from '../combat/floor_hazard_resolver.ts';
@@ -45,6 +48,7 @@ import {
   DND35E_MANEUVER_KEY,
   DND35E_PACT_KEY,
   DND35E_RULE_KEY,
+  DND35E_STAT_TARGET,
   DND35E_TRAIT_TAG
 } from '../constants/protocol_keys.constants.ts';
 import { isHostile } from '../../../utils/faction.ts';
@@ -472,6 +476,59 @@ export function onDnD35eActorTurnStart(state: GameState, entityId: EntityId): Ga
             `${actorName}'s Regeneration heals ${healed} nonlethal damage.`,
             MessageLogCategory.System
           );
+        }
+      }
+      const abilityDmgHealAmt = resolveTypedModifiersWithBreakdown(
+        (fastHealDag.statModifiers ?? []).filter(
+          (m) => m.targetStat === DND35E_STAT_TARGET.AbilityDamageHealingPerRound
+        ),
+        { selfTags: fastHealDag.selfTags }
+      ).total;
+      const turnsPerHour = Math.max(1, Math.round(getTurnsPerHour(getEffectiveWorldClockConfig(nextState))));
+      const isHourBoundary = (nextState.globalTurn ?? 0) > 0 && (nextState.globalTurn ?? 0) % turnsPerHour === 0;
+      const abilityDrainHealAmt = isHourBoundary
+        ? resolveTypedModifiersWithBreakdown(
+            (fastHealDag.statModifiers ?? []).filter(
+              (m) => m.targetStat === DND35E_STAT_TARGET.AbilityDrainHealingPerHour
+            ),
+            { selfTags: fastHealDag.selfTags }
+          ).total
+        : 0;
+      if (abilityDmgHealAmt > 0 || abilityDrainHealAmt > 0) {
+        const curDnd = getDnD35EntityData(nextState, entityId);
+        const abilityKeys: ReadonlyArray<AbilityId> = ['str', 'dex', 'con', 'int', 'wis', 'cha'];
+        const updatedScores: Record<AbilityId, AbilityScoresRecord[AbilityId]> = { ...curDnd.abilityScores };
+        let totalDmgHealed = 0;
+        let totalDrainHealed = 0;
+        for (const ab of abilityKeys) {
+          const entry = updatedScores[ab];
+          if (!entry || entry.base === null) continue;
+          let nextDamage = entry.damage;
+          let nextDrain = entry.drain;
+          if (abilityDmgHealAmt > 0 && nextDamage > 0) {
+            const heal = Math.min(nextDamage, abilityDmgHealAmt);
+            nextDamage -= heal;
+            totalDmgHealed += heal;
+          }
+          if (abilityDrainHealAmt > 0 && nextDrain > 0) {
+            const heal = Math.min(nextDrain, abilityDrainHealAmt);
+            nextDrain -= heal;
+            totalDrainHealed += heal;
+          }
+          if (nextDamage !== entry.damage || nextDrain !== entry.drain) {
+            updatedScores[ab] = { ...entry, damage: nextDamage, drain: nextDrain };
+          }
+        }
+        if (totalDmgHealed > 0 || totalDrainHealed > 0) {
+          nextState = setDnD35EntityData(nextState, entityId, {
+            ...curDnd,
+            abilityScores: updatedScores
+          });
+          const actorName = resolveEntityDisplayName(nextState, entityId, 'Creature');
+          const parts: string[] = [];
+          if (totalDmgHealed > 0) parts.push(`${totalDmgHealed} ability damage`);
+          if (totalDrainHealed > 0) parts.push(`${totalDrainHealed} ability drain`);
+          nextState = addMessage(nextState, `${actorName} heals ${parts.join(' and ')}.`, MessageLogCategory.System);
         }
       }
     }

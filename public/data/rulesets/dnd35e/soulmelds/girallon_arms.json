@@ -94,6 +94,14 @@
       },
       "arms": {
         "description": "Rend additional claw damage when both claws hit and gain +2 competence on Climb per invested essentia.",
+        "rendProfile": {
+          "requiredNaturalWeaponId": "girallon_claw",
+          "minHitsInRoutine": 2,
+          "damageDice": "1d4",
+          "strMultiplier": 1.5,
+          "damageType": "slashing",
+          "label": "Girallon Rend"
+        },
         "modifiers": [
           {
             "id": "girallon_arms_climb",

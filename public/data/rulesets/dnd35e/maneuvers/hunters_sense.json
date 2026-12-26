@@ -1,0 +1,28 @@
+{
+  "hunters_sense": {
+    "id": "hunters_sense",
+    "name": "Hunter's Sense",
+    "sourceOrigin": "non_srd",
+    "discipline": "tiger_claw",
+    "level": 1,
+    "maneuverType": "stance",
+    "classification": "ex",
+    "actionCost": "swift",
+    "range": "personal",
+    "description": "Sharpen your senses like a predator, gaining the Scent extraordinary ability out to 30 feet (Tome of Battle p. 88).",
+    "stanceProfile": {
+      "modifiers": [
+        {
+          "id": "hunters_sense_scent",
+          "target": "sense_range:scent",
+          "value": 30,
+          "type": "untyped"
+        }
+      ],
+      "ruleOverrides": [],
+      "grantedTags": [
+        "stance:hunters_sense"
+      ]
+    }
+  }
+}

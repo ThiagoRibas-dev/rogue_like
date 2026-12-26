@@ -45,6 +45,7 @@ import {
   buildBypassTag,
   DND35E_IMMUNITY_KEY,
   DND35E_INCARNUM_KEY,
+  DND35E_POOL_TAG,
   DND35E_RULE_KEY,
   DND35E_SCALING_POOL_KEY,
   DR_BYPASS_KEY
@@ -484,8 +485,15 @@ function resolveTurnUndeadPool(
 
   const chaCheckMods = (dag?.statModifiers ?? []).filter((m) => m.targetStat === 'cha_check');
   const chaCheckBonus =
-    chaCheckMods.length > 0 ? resolveTypedModifiers(chaCheckMods, { selfTags: dag?.selfTags ?? [] }) : 0;
-  const effectiveRangeFt = resolveEffectivePoolActionRangeFt(state, actorId, action.rangeFt, ['pool_action:turning']);
+    chaCheckMods.length > 0
+      ? resolveTypedModifiers(chaCheckMods, {
+          selfTags: dag?.selfTags ?? [],
+          effectTags: [DND35E_POOL_TAG.PoolActionTurning]
+        })
+      : 0;
+  const effectiveRangeFt = resolveEffectivePoolActionRangeFt(state, actorId, action.rangeFt, [
+    DND35E_POOL_TAG.PoolActionTurning
+  ]);
   const checkRoll = rollD20('ability_check', chaMod + chaCheckBonus);
   const maxHdAffected = turningLevel + computeTurnCheckMaxHdDelta(checkRoll.total);
   const dmgRoll = evaluateDiceExpression(action.turningDamageDice || TURNING_DAMAGE_DICE);

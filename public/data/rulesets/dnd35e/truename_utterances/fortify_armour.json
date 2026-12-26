@@ -2,14 +2,14 @@
   "fortify_armour": {
     "id": "fortify_armour",
     "name": "Fortify Armor",
-    "sourceOrigin": "third_party",
+    "sourceOrigin": "non_srd",
     "lexicon": "crafted_tool",
     "level": 1,
     "speakingTime": "standard",
     "rangeFt": 30,
     "hasReversedForm": false,
     "normalEffect": {
-      "summary": "Reinforces worn armor via its crafted truename, granting +2 enhancement bonus to AC for 5 rounds.",
+      "summary": "Reinforces worn armor via its crafted truename, granting Light Fortification (25% chance to negate critical hits and sneak attacks) for 5 rounds.",
       "targetScope": "self",
       "saveType": "none",
       "saveEffect": "none",
@@ -22,7 +22,7 @@
         "category": "trait",
         "usageMode": "passive",
         "modifiers": [
-          { "id": "fortify_armour_ac", "target": "ac", "value": 2, "type": "enhancement" }
+          { "id": "fortify_armour_light", "target": "fortification", "value": 25, "type": "untyped" }
         ],
         "ruleOverrides": [],
         "grantedTags": ["truename:fortified_armor"],

@@ -76,6 +76,10 @@ export interface DeclarativeWeaponStrikeRiderEvaluationResult {
   readonly queuedDelayedSaves: ReadonlyArray<QueuedDelayedSecondarySaveRider>;
   readonly queuedSustainedDamage: ReadonlyArray<QueuedSustainedWeaponDamageRider>;
   readonly instantDeathTriggers: ReadonlyArray<{ readonly effectTags: ReadonlyArray<string> }>;
+  readonly appliedStatusBundles: ReadonlyArray<
+    Extract<DnD35WeaponStrikeRider, { readonly kind: 'apply_status_bundle' }>
+  >;
+  readonly tripThrows: ReadonlyArray<Extract<DnD35WeaponStrikeRider, { readonly kind: 'opposed_trip_throw' }>>;
 }
 
 /**
@@ -102,6 +106,8 @@ export function evaluateDeclarativeWeaponStrikeRiders(
   const queuedDelayedSaves: QueuedDelayedSecondarySaveRider[] = [];
   const queuedSustainedDamage: QueuedSustainedWeaponDamageRider[] = [];
   const instantDeathTriggers: Array<{ readonly effectTags: ReadonlyArray<string> }> = [];
+  const appliedStatusBundles: Array<Extract<DnD35WeaponStrikeRider, { readonly kind: 'apply_status_bundle' }>> = [];
+  const tripThrows: Array<Extract<DnD35WeaponStrikeRider, { readonly kind: 'opposed_trip_throw' }>> = [];
 
   const totalHitsAfterThis = params.priorHitsOnTarget + 1;
 
@@ -180,6 +186,12 @@ export function evaluateDeclarativeWeaponStrikeRiders(
         break;
       }
       case 'aligned_damage': {
+        if (
+          rider.weaponCondition &&
+          !matchesEntityTagCondition(rider.weaponCondition, params.defenderTags, params.weaponTags, params.attackerTags)
+        ) {
+          break;
+        }
         const matchesTags =
           rider.requiredTargetTagsAny.length === 0 ||
           rider.requiredTargetTagsAny.some((t: string) => params.defenderTags.includes(t));
@@ -260,6 +272,48 @@ export function evaluateDeclarativeWeaponStrikeRiders(
         }
         break;
       }
+      case 'apply_status_bundle': {
+        if (
+          rider.weaponCondition &&
+          !matchesEntityTagCondition(rider.weaponCondition, params.defenderTags, params.weaponTags, params.attackerTags)
+        ) {
+          break;
+        }
+        if (
+          rider.attackerCondition &&
+          !matchesEntityTagCondition(
+            rider.attackerCondition,
+            params.defenderTags,
+            params.effectTags ?? params.weaponTags,
+            params.attackerTags
+          )
+        ) {
+          break;
+        }
+        if (
+          rider.targetCondition &&
+          !matchesEntityTagCondition(
+            rider.targetCondition,
+            params.defenderTags,
+            params.effectTags ?? params.weaponTags,
+            params.attackerTags
+          )
+        ) {
+          break;
+        }
+        appliedStatusBundles.push(rider);
+        break;
+      }
+      case 'opposed_trip_throw': {
+        if (
+          rider.weaponCondition &&
+          !matchesEntityTagCondition(rider.weaponCondition, params.defenderTags, params.weaponTags, params.attackerTags)
+        ) {
+          break;
+        }
+        tripThrows.push(rider);
+        break;
+      }
       default:
         return assertNever(rider);
     }
@@ -279,7 +333,9 @@ export function evaluateDeclarativeWeaponStrikeRiders(
     bypassDrTagsGranted,
     queuedDelayedSaves,
     queuedSustainedDamage,
-    instantDeathTriggers
+    instantDeathTriggers,
+    appliedStatusBundles,
+    tripThrows
   };
 }
 

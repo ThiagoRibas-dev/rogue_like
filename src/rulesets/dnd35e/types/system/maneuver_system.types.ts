@@ -7,7 +7,9 @@ import { ContentSourceOriginSchema } from './base_system.types.ts';
 import {
   DnD35DeclarativeModifierSchema,
   DnD35ModifierTagConditionSchema,
+  DnD35PassiveAuraSchema,
   DnD35RuleOverrideEntrySchema,
+  DnD35WeaponStrikeRiderSchema,
   PrerequisiteNodeSchema
 } from './effect_system.types.ts';
 
@@ -42,6 +44,24 @@ export const DnD35ManeuverStrikeProfileSchema = z.object({
       })
     ])
     .optional(),
+  touchAttackOnly: z.boolean().default(false),
+  dealsNoHpDamage: z.boolean().default(false),
+  weaponStrikeRiders: z.array(DnD35WeaponStrikeRiderSchema).default([]),
+  preAttackSkillCheck: z
+    .object({
+      skillId: z.string(),
+      dcMode: z.enum(['target_ac']).default('target_ac'),
+      onSuccessFlatFooted: z.boolean().default(true),
+      onSuccessExtraDamageDice: z.string().optional(),
+      onFailureAttackPenalty: z.number().int().default(0)
+    })
+    .optional(),
+  dualWeaponStrike: z
+    .object({
+      requireTwoWeapons: z.boolean().default(true),
+      attackPenaltyAll: z.number().int().default(-2)
+    })
+    .optional(),
   onHitHeal: z
     .object({
       dice: z.string().optional(),
@@ -55,11 +75,27 @@ export const DnD35ManeuverStrikeProfileSchema = z.object({
 });
 export type DnD35ManeuverStrikeProfile = z.infer<typeof DnD35ManeuverStrikeProfileSchema>;
 
+/** Conditional semantic tag grant evaluated against actor skill ranks or tag conditions. */
+export const DnD35ConditionalGrantedTagSchema = z.object({
+  tag: z.string(),
+  minSkillRanks: z
+    .object({
+      skillId: z.string(),
+      ranks: z.number().int().nonnegative()
+    })
+    .optional(),
+  condition: DnD35ModifierTagConditionSchema.optional()
+});
+export type DnD35ConditionalGrantedTag = z.infer<typeof DnD35ConditionalGrantedTagSchema>;
+
 /** Declarative Stance maneuver passive/triggered effects descriptor. */
 export const DnD35ManeuverStanceProfileSchema = z.object({
   modifiers: z.array(DnD35DeclarativeModifierSchema).default([]),
   ruleOverrides: z.array(DnD35RuleOverrideEntrySchema).default([]),
   grantedTags: z.array(z.string()).default([]),
+  conditionalGrantedTags: z.array(DnD35ConditionalGrantedTagSchema).default([]),
+  weaponStrikeRiders: z.array(DnD35WeaponStrikeRiderSchema).default([]),
+  passiveAura: DnD35PassiveAuraSchema.optional(),
   onMeleeHitHeal: z
     .object({
       flatBonus: z.number().int().positive(),

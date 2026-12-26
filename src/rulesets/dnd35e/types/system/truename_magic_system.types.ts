@@ -24,7 +24,7 @@ export type DnD35TruenameUtteranceEffectMode = z.infer<typeof DnD35TruenameUtter
 export const DnD35TruenameUtteranceDefinitionSchema = z.object({
   id: z.string(),
   name: z.string(),
-  sourceOrigin: ContentSourceOriginSchema.default('third_party'),
+  sourceOrigin: ContentSourceOriginSchema.default('non_srd'),
   lexicon: DnD35TruenameLexiconSchema,
   level: z.number().int().min(1).max(6),
   speakingTime: z.enum(['standard', 'move', 'full_round', 'swift', 'free']).default('standard'),

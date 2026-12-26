@@ -195,6 +195,9 @@ function isDifficultTerrainIgnoredByModes(
   ignoreTerrainTags: ReadonlyArray<string>
 ): boolean {
   for (const ignored of ignoreTerrainTags) {
+    if (ignored === 'all') {
+      return true;
+    }
     if (ignored === 'natural_undergrowth') {
       const isMagical = tileTags.some((t) => MAGICAL_TERRAIN_BLOCK_TAGS.has(t));
       if (!isMagical && tileTags.some((t) => NATURAL_UNDERGROWTH_TILE_TAGS.has(t))) {

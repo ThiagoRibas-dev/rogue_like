@@ -79,6 +79,8 @@ export interface StatModifierCondition {
   readonly effectTagsAny?: ReadonlyArray<string> | undefined;
   /** When true, the modifier only applies when the active attacker/target is a designated opponent (e.g., Dodge feat). */
   readonly designatedOpponent?: boolean | undefined;
+  /** When true, the modifier only applies when the target's `size:*` rank exceeds the actor's own `size:*` rank. */
+  readonly targetSizeLargerThanSelf?: boolean | undefined;
 }
 
 /**
@@ -95,7 +97,7 @@ export type StatModifierValueFormula =
     }
   | {
       readonly kind: 'level_matrix';
-      readonly source: 'character_level' | 'class_level' | 'scaling_pool' | 'domain_level';
+      readonly source: 'character_level' | 'class_level' | 'scaling_pool' | 'domain_level' | 'skill_ranks';
       readonly sourceId?: string | undefined;
       readonly valuesByLevel: Readonly<Record<string, number>>;
       readonly defaultValue?: number | undefined;
@@ -157,6 +159,13 @@ export type StatModifierValueFormula =
       readonly flatOffset?: number | undefined;
       readonly min?: number | undefined;
       readonly maxCap?: number | undefined;
+    }
+  | {
+      readonly kind: 'initiator_level';
+      readonly multiplier?: number | undefined;
+      readonly flatOffset?: number | undefined;
+      readonly min?: number | undefined;
+      readonly maxCap?: number | undefined;
     };
 
 /**
@@ -178,6 +187,8 @@ export interface StatModifier {
   readonly origin?: ModifierSourceOrigin | undefined;
   /** Optional descriptor tags on the effect itself (e.g. `['force']` on Mage Armor / Shield spells). */
   readonly effectTags?: ReadonlyArray<string> | undefined;
+  /** Optional actor entity ID excluded from target-granted modifier benefits (e.g. ally-only marks). */
+  readonly excludeSourceEntityId?: number | undefined;
   readonly condition?: StatModifierCondition | undefined;
 }
 

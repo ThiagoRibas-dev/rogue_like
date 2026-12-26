@@ -38,6 +38,7 @@ import {
   buildNaturalLimbMagicTag,
   buildNaturalLimbTag,
   DND35E_CREATURE_TYPE_TAG,
+  DND35E_DAMAGE_MODE_TAG,
   DND35E_DELIVERY_TAG,
   DND35E_ENERGY_BYPASS_TAG,
   DND35E_IMMUNITY_KEY,
@@ -598,7 +599,7 @@ function applySingleSpellUnit(
         (conv.requiredSourceDamageTypes === undefined ||
           conv.requiredSourceDamageTypes.length === 0 ||
           conv.requiredSourceDamageTypes.includes(unit.damageType));
-      const bypassTags: string[] = [...deliveryTags];
+      const bypassTags: string[] = [...deliveryTags, ...(unit.isNonlethal ? [DND35E_DAMAGE_MODE_TAG.Nonlethal] : [])];
       if (convApplies) {
         if (conv.bypassEnergyResistance) {
           bypassTags.push(DND35E_ENERGY_BYPASS_TAG.EnergyResistance);
@@ -627,7 +628,7 @@ function applySingleSpellUnit(
             casterId,
             splitAmt,
             conv.splitDamageType ?? 'divine',
-            deliveryTags
+            unit.isNonlethal ? [...deliveryTags, DND35E_DAMAGE_MODE_TAG.Nonlethal] : deliveryTags
           );
         }
       } else {

@@ -1,0 +1,62 @@
+{
+  "step_of_the_wind": {
+    "id": "step_of_the_wind",
+    "name": "Step of the Wind",
+    "sourceOrigin": "non_srd",
+    "discipline": "setting_sun",
+    "level": 1,
+    "maneuverType": "stance",
+    "classification": "ex",
+    "actionCost": "swift",
+    "range": "personal",
+    "description": "Ignore movement penalties from difficult terrain and gain +2 on attack rolls and +4 on bull rush and trip checks against foes in difficult terrain (Tome of Battle p. 74).",
+    "stanceProfile": {
+      "modifiers": [
+        {
+          "id": "step_of_the_wind_attack",
+          "target": "attack",
+          "value": 2,
+          "type": "untyped",
+          "condition": {
+            "targetTagsAny": [
+              "terrain:difficult"
+            ]
+          }
+        },
+        {
+          "id": "step_of_the_wind_bull_rush",
+          "target": "bull_rush",
+          "value": 4,
+          "type": "untyped",
+          "condition": {
+            "targetTagsAny": [
+              "terrain:difficult"
+            ]
+          }
+        },
+        {
+          "id": "step_of_the_wind_trip",
+          "target": "trip",
+          "value": 4,
+          "type": "untyped",
+          "condition": {
+            "targetTagsAny": [
+              "terrain:difficult"
+            ]
+          }
+        }
+      ],
+      "ruleOverrides": [
+        {
+          "id": "step_of_the_wind_ignore_difficult",
+          "ruleKey": "ignore_difficult_terrain:all",
+          "value": true,
+          "priority": 10
+        }
+      ],
+      "grantedTags": [
+        "stance:step_of_the_wind"
+      ]
+    }
+  }
+}

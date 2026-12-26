@@ -34,6 +34,7 @@ import {
 import { canExecuteTrampleMountFollowup } from '../companions/ride_mount_tactics.ts';
 import { DND35E_COMBAT_EFFECT_TAG, DND35E_RULE_KEY } from '../constants/protocol_keys.constants.ts';
 import { collectActorEffectBundles } from '../effect_bundle.ts';
+import { collectActorIncarnumDAGContributions } from '../magic/incarnum.ts';
 import { evaluateDiceExpression } from '../math/dice.ts';
 import { dndFloor } from '../math/multipliers.ts';
 import { isRiderInFullMountCover } from '../ride_mount_resolver.ts';
@@ -71,6 +72,7 @@ export function resolveDnD35eMeleeAttack(
     readonly interaction?: InteractionChain | undefined;
     readonly skipActionBudgetCheck?: boolean | undefined;
     readonly forceSingleStrike?: boolean | undefined;
+    readonly dualWeaponStrike?: boolean | undefined;
     readonly strikeOverlay?: StrikeManeuverOverlay | undefined;
     readonly allowStructuralTarget?: boolean | undefined;
     readonly forcedAttackRoll?: number | undefined;
@@ -250,6 +252,7 @@ export function resolveDnD35eMeleeAttack(
       ? { allowFullAttackOnCharge: options.allowFullAttackOnCharge }
       : {}),
     forceSingleStrike: options?.forceSingleStrike,
+    ...(options?.dualWeaponStrike !== undefined ? { dualWeaponStrike: options.dualWeaponStrike } : {}),
     skipActionBudgetCheck: options?.skipActionBudgetCheck,
     ...(contextualDefenderEffectTags.length > 0 ? { defenderEffectTags: contextualDefenderEffectTags } : {})
   });
@@ -337,6 +340,14 @@ export function resolveDnD35eMeleeAttack(
         if (bundle.rendProfile) {
           rendProfiles.push(bundle.rendProfile);
         }
+      }
+      const incarnumRendContrib = collectActorIncarnumDAGContributions(
+        prep.attackerData,
+        sysContent,
+        prep.attackerSelfTags
+      );
+      if (incarnumRendContrib.rendProfiles.length > 0) {
+        rendProfiles.push(...incarnumRendContrib.rendProfiles);
       }
       const strMod = prep.attackerEval.dagResult.effectiveAbilityModifiers.str;
       for (const rend of rendProfiles) {

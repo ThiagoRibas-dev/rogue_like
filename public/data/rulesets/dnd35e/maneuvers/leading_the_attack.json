@@ -12,7 +12,27 @@
     "description": "Make a disciplined White Raven strike that inspires your allies to press the attack against your foe (Tome of Battle p. 91).",
     "strikeProfile": {
       "bypassesAllDrAndHardness": false,
-      "allowStructuralTarget": false
+      "allowStructuralTarget": false,
+      "weaponStrikeRiders": [
+        {
+          "kind": "apply_status_bundle",
+          "id": "leading_the_attack_mark",
+          "target": "defender",
+          "statusId": "leading_the_attack_opening",
+          "displayName": "Leading the Attack",
+          "durationRounds": 1,
+          "polarity": "debuff",
+          "excludeSourceActorFromTargetGrants": true,
+          "modifiers": [
+            {
+              "id": "leading_the_attack_ally_atk",
+              "target": "target_grants_attacker_attack_bonus",
+              "value": 4,
+              "type": "morale"
+            }
+          ]
+        }
+      ]
     }
   }
 }

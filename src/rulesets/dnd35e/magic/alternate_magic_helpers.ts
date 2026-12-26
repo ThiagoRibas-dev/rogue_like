@@ -133,6 +133,8 @@ export function applyDeclarativeMagicEffects(params: DeclarativeMagicDispatchPar
   readonly blockedBySrCount: number;
 } {
   let runningState = params.state;
+  const fieldUnits = params.units.filter((u) => u.type === 'spatial_field');
+  const targetUnits = params.units.filter((u) => u.type !== 'spatial_field');
   const targets = collectTargetEntityIds(
     runningState,
     params.casterId,
@@ -140,7 +142,7 @@ export function applyDeclarativeMagicEffects(params: DeclarativeMagicDispatchPar
     params.targetPos,
     params.areaRadiusFt ?? 0
   );
-  if (targets.length === 0) {
+  if (targets.length === 0 && fieldUnits.length === 0) {
     return {
       state: reportActorActionBlocked(runningState, params.casterId, {
         headText: 'No Target',
@@ -156,7 +158,7 @@ export function applyDeclarativeMagicEffects(params: DeclarativeMagicDispatchPar
   const synthSpell: DnD35SpellDefinition = {
     id: params.effectId,
     name: params.displayName,
-    sourceOrigin: 'third_party',
+    sourceOrigin: 'non_srd',
     description: params.displayName,
     level: params.level,
     levelByClass: {},
@@ -191,7 +193,33 @@ export function applyDeclarativeMagicEffects(params: DeclarativeMagicDispatchPar
   let blockedBySrCount = 0;
   const castId = `alt_${runningState.globalTurn}_${params.effectId}`;
 
+  if (fieldUnits.length > 0) {
+    runningState = applyResolvedSpellEffectsToTarget({
+      state: runningState,
+      casterId: params.casterId,
+      targetId: params.casterId,
+      targetPos: params.targetPos,
+      spell: synthSpell,
+      units: fieldUnits,
+      casterLevel: params.casterLevel,
+      castId,
+      metamagic: {},
+      casterAbilityMod: params.casterAbilityMod,
+      totalBab,
+      saveResultByUnitId: {},
+      sysContent: params.sysContent,
+      ...(params.statusIdOverride !== undefined ? { statusIdOverride: params.statusIdOverride } : {}),
+      ...(params.sourcePathOverride !== undefined ? { sourcePathOverride: params.sourcePathOverride } : {})
+    });
+    hitCount += 1;
+  }
+
+  const effectiveTargetUnits = targetUnits.length > 0 || fieldUnits.length > 0 ? targetUnits : params.units;
+
   for (const tid of targets) {
+    if (effectiveTargetUnits.length === 0 && !params.effectBundle) {
+      continue;
+    }
     const checkSr =
       params.allowsSpellResistance &&
       params.classification !== 'su' &&
@@ -247,7 +275,7 @@ export function applyDeclarativeMagicEffects(params: DeclarativeMagicDispatchPar
       targetId: tid,
       targetPos: params.targetPos,
       spell: synthSpell,
-      units: params.units,
+      units: effectiveTargetUnits,
       casterLevel: params.casterLevel,
       castId,
       metamagic: {},

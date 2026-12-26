@@ -191,11 +191,13 @@ export function executeCombatStrikeExchange(params: StrikeExchangeParams): Strik
   const sysContent = getDnD35SystemContent(runningState.campaign);
   const { attackerWeaponRiders, strikeWeaponTags, bypassTags } = collectAttackerWeaponStrikeRidersAndBypassTags({
     state: runningState,
+    attackerId,
     attackerData,
     attackerSelfTags,
     defenderSelfTags,
     strike,
     extraBypassTags: params.strikeOverlay?.extraBypassTags,
+    strikeOverlay: params.strikeOverlay,
     sysContent
   });
   const planarCheck = isAttackBlockedByPlanarPhase(attackerData, defenderData, bypassTags);
@@ -346,7 +348,13 @@ export function executeCombatStrikeExchange(params: StrikeExchangeParams): Strik
     defenderEval,
     smiteCtx,
     isDecisiveStrike,
-    forcedAttackRoll: params.forcedAttackRoll
+    forcedAttackRoll: params.forcedAttackRoll,
+    ...(params.strikeOverlay?.touchAttackOnly === true ? { touchAttackOnly: true } : {}),
+    ...(params.strikeOverlay?.dealsNoHpDamage === true ? { dealsNoHpDamage: true } : {}),
+    ...(params.strikeOverlay?.targetFlatFootedForStrike === true ? { targetFlatFootedForStrike: true } : {}),
+    ...(params.strikeOverlay?.attackBonusOffset !== undefined
+      ? { attackBonusOffset: params.strikeOverlay.attackBonusOffset }
+      : {})
   });
 
   if (!rollPhase.hit) {

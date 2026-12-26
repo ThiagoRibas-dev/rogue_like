@@ -270,7 +270,8 @@ describe('Milestone 221C-D — Batch 9 Alternate Class Magic Live Pipelines (Gap
       forcedSaveRoll: 1
     });
     expect(suHit.castMode).toBe('su');
-    expect((getComponent(suHit.state, foeId, ComponentType.Fighter) as FighterComponent).hp).toBeLessThan(preHp7);
+    expect(getDnD35EntityData(suHit.state, foeId).nonlethalDamage ?? 0).toBeGreaterThan(0);
+    expect(getDnD35EntityData(suHit.state, foeId).conditions).toContain('fatigued');
   });
 
   test('Gap 30 (Truename Magic): Lexicon DCs, Silence vocal gate, Law of Resistance (+2/success, 8h reset), and cross-entity Law of Sequence', () => {
@@ -336,7 +337,9 @@ describe('Milestone 221C-D — Batch 9 Alternate Class Magic Live Pipelines (Gap
       forcedTruespeakRoll: 12
     });
     expect(okHeal.success).toBe(true);
-    expect((getComponent(okHeal.state, allyId, ComponentType.Fighter) as FighterComponent).hp).toBeGreaterThan(10);
+    const tickedAlly = runActorTurnStart(okHeal.state, allyId);
+    const allyFighterAfter = getComponent(tickedAlly, allyId, ComponentType.Fighter) as FighterComponent;
+    expect(allyFighterAfter.hp).toBe(Math.min(allyFighterAfter.maxHp, 13));
     expect(computeTruespeakDc(okHeal.state, pid, sys.truenameUtterances['word_of_nurturing_minor']!, { targetId: allyId }).dc).toBe(19);
 
     // Cross-entity Law of Sequence: caster2 CANNOT recite word_of_nurturing_minor while active on ally!

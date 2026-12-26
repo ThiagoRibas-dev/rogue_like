@@ -11,12 +11,14 @@
     "range": "melee_attack",
     "description": "Focus your mind with a Concentration check against your target's AC to catch them flat-footed and deal +1d6 bonus damage (Tome of Battle p. 65).",
     "strikeProfile": {
-      "extraDamageDice": "1d6",
       "bypassesAllDrAndHardness": false,
       "allowStructuralTarget": false,
-      "onHitTargetStatus": {
-        "kind": "apply_condition_until_target_turn_start",
-        "conditionId": "flat_footed"
+      "preAttackSkillCheck": {
+        "skillId": "concentration",
+        "dcMode": "target_ac",
+        "onSuccessFlatFooted": true,
+        "onSuccessExtraDamageDice": "1d6",
+        "onFailureAttackPenalty": -2
       }
     }
   }

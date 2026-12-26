@@ -92,6 +92,30 @@
             }
           }
         ]
+      },
+      "brow": {
+        "description": "Projects detect evil and grants a +2 deflection bonus to AC and +2 resistance bonus on saves against evil creatures (Magic of Incarnum p. 91).",
+        "grantedTags": ["senses:detect_evil"],
+        "modifiers": [
+          {
+            "id": "unicorn_brow_ac_vs_evil",
+            "target": "ac",
+            "value": 2,
+            "type": "deflection",
+            "condition": {
+              "targetTagsAny": ["alignment:evil"]
+            }
+          },
+          {
+            "id": "unicorn_brow_saves_vs_evil",
+            "target": "save_all",
+            "value": 2,
+            "type": "resistance",
+            "condition": {
+              "targetTagsAny": ["alignment:evil"]
+            }
+          }
+        ]
       }
     }
   }

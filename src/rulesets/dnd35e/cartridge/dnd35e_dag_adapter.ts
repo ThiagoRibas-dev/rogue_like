@@ -774,6 +774,19 @@ function evaluateDnD35eEntityDAGInternal(
       preItemTags.push(sTag);
     }
   }
+  if (activeStanceDef) {
+    for (const cTag of activeStanceDef.stanceProfile?.conditionalGrantedTags ?? []) {
+      if (cTag.minSkillRanks && (dndData.skillRanks[cTag.minSkillRanks.skillId] ?? 0) < cTag.minSkillRanks.ranks) {
+        continue;
+      }
+      if (cTag.condition && !matchesEntityTagCondition(cTag.condition, undefined, undefined, preItemTags)) {
+        continue;
+      }
+      if (!preItemTags.includes(cTag.tag)) {
+        preItemTags.push(cTag.tag);
+      }
+    }
+  }
   if (dndData.deityFavoredWeaponId) {
     const matchesFavored = (wpn: typeof resolvedWeapons.primaryWeapon): boolean =>
       wpn.isArmed &&
@@ -1568,7 +1581,7 @@ function evaluateDnD35eEntityDAGInternal(
     dndData,
     dagResult.effectiveSize,
     resolvedExtraModifiers,
-    incarnumContrib.grantedNaturalWeapons
+    [...incarnumContrib.grantedNaturalWeapons, ...pactContrib.grantedNaturalWeapons]
   );
 
   const strMod = dagResult.effectiveAbilityModifiers.str;

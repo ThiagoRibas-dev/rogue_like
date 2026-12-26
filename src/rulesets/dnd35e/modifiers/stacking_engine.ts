@@ -1,5 +1,6 @@
 import { matchesEntityTagCondition } from '../../../systems/reaction.system.ts';
-import { DR_BYPASS_KEY } from '../constants/protocol_keys.constants.ts';
+import type { EntityId } from '../../../types/game-state.types.ts';
+import { DND35E_STAT_TARGET, DR_BYPASS_KEY } from '../constants/protocol_keys.constants.ts';
 import type {
   BonusType,
   OriginLayer,
@@ -441,3 +442,41 @@ export function resolveTypedModifiers(modifiers: ReadonlyArray<StatModifier>, co
 
 /** Alias for resolveTypedModifiers. */
 export const resolveStatModifiers = resolveTypedModifiers;
+
+/**
+ * Resolves attack and damage bonuses granted to an attacker by active debuff/mark modifiers
+ * on the defender (e.g. *Leading the Attack*, *Vanguard Strike*), respecting `excludeSourceEntityId`
+ * and D&D 3.5e typed bonus stacking.
+ *
+ * @param params Defender modifiers, self/target tag contexts, and attacker entity ID.
+ * @returns Resolved `{ attackBonus, damageBonus }` granted to the attacker against this defender.
+ */
+export function resolveTargetGrantedAttackAndDamageBonuses(params: {
+  readonly defenderModifiers: ReadonlyArray<StatModifier> | undefined;
+  readonly defenderSelfTags: ReadonlyArray<string>;
+  readonly attackerSelfTags: ReadonlyArray<string>;
+  readonly attackerId: EntityId;
+}): { readonly attackBonus: number; readonly damageBonus: number } {
+  const mods = params.defenderModifiers ?? [];
+  if (mods.length === 0) {
+    return { attackBonus: 0, damageBonus: 0 };
+  }
+  const grantCtx: StatQueryContext = {
+    selfTags: params.defenderSelfTags,
+    targetTags: params.attackerSelfTags
+  };
+  const atkMods = mods.filter(
+    (m) =>
+      m.targetStat === DND35E_STAT_TARGET.TargetGrantsAttackerAttackBonus &&
+      m.excludeSourceEntityId !== params.attackerId
+  );
+  const dmgMods = mods.filter(
+    (m) =>
+      m.targetStat === DND35E_STAT_TARGET.TargetGrantsAttackerDamageBonus &&
+      m.excludeSourceEntityId !== params.attackerId
+  );
+  return {
+    attackBonus: atkMods.length > 0 ? resolveTypedModifiers(atkMods, grantCtx) : 0,
+    damageBonus: dmgMods.length > 0 ? resolveTypedModifiers(dmgMods, grantCtx) : 0
+  };
+}

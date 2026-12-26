@@ -5,6 +5,7 @@ import {
   DnD35ActivatedAbilityDescriptorSchema,
   DnD35DeclarativeModifierSchema,
   DnD35EffectBundleSchema,
+  DnD35RendProfileSchema,
   DnD35RuleOverrideEntrySchema
 } from './effect_system.types.ts';
 
@@ -41,6 +42,7 @@ export const DnD35SoulmeldChakraBindEffectSchema = z.object({
   grantedTags: z.array(z.string()).default([]),
   immunities: z.array(z.string()).default([]),
   grantedNaturalWeapons: z.array(NaturalWeaponDescriptorSchema).default([]),
+  rendProfile: DnD35RendProfileSchema.optional(),
   activatedAbilityActionCostOverride: z
     .enum(['standard', 'move', 'full_round', 'swift', 'immediate', 'free', 'none'])
     .optional(),

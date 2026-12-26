@@ -126,10 +126,19 @@ export function prepareMeleeAttackCombatantsAndBudget(params: {
   readonly isChargeAttack: boolean | undefined;
   readonly allowFullAttackOnCharge?: boolean | undefined;
   readonly forceSingleStrike: boolean | undefined;
+  readonly dualWeaponStrike?: boolean | undefined;
   readonly skipActionBudgetCheck: boolean | undefined;
   readonly defenderEffectTags?: ReadonlyArray<string> | undefined;
 }): { readonly ok: false; readonly state: GameState } | PreparedMeleeCombatantsAndBudget {
-  const { activeState, attackerId, defenderId, forceSingleStrike, skipActionBudgetCheck, defenderEffectTags } = params;
+  const {
+    activeState,
+    attackerId,
+    defenderId,
+    forceSingleStrike,
+    dualWeaponStrike,
+    skipActionBudgetCheck,
+    defenderEffectTags
+  } = params;
   const attackerData = resolveEffectiveEntityDataWithOverlays(
     getDnD35EntityData(activeState, attackerId),
     getComponent(activeState, attackerId, ComponentType.PropertyOverlay) as PropertyOverlayComponent | undefined
@@ -228,7 +237,14 @@ export function prepareMeleeAttackCombatantsAndBudget(params: {
       : isChargeAttack
         ? hasPounce || params.allowFullAttackOnCharge === true
         : distanceMovedFt <= FIVE_FOOT_STEP_MAX_DISTANCE_FT && (actionBudget ? actionBudget.moveRemaining >= 1 : true);
-  const strikes = isFullAttack ? attackerEval.attackRoutine.strikes : attackerEval.attackRoutine.strikes.slice(0, 1);
+  let strikes: ReadonlyArray<DnD35ResolvedStrikeProfile>;
+  if (dualWeaponStrike === true) {
+    const firstPrimary = attackerEval.attackRoutine.strikes.find((s) => s.attackSource === 'manufactured_primary');
+    const firstOffhand = attackerEval.attackRoutine.strikes.find((s) => s.attackSource === 'manufactured_offhand');
+    strikes = [...(firstPrimary ? [firstPrimary] : []), ...(firstOffhand ? [firstOffhand] : [])];
+  } else {
+    strikes = isFullAttack ? attackerEval.attackRoutine.strikes : attackerEval.attackRoutine.strikes.slice(0, 1);
+  }
 
   if (strikes.length === 0) {
     return { ok: false, state: activeState };

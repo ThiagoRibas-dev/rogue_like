@@ -19,12 +19,11 @@
     "durationPerMlRounds": 600,
     "modifiers": [],
     "description": "Your body automatically adapts to hostile underwater, extreme heat/cold, or airless environments and halves continuous environmental energy damage (1 hr/level).",
-    "halvesIncomingMagicOrPsionicDamage": true,
     "grantedTags": [
       "adapt_body_active",
-      "environmental:adapted",
-      "breath:water",
-      "breath:vacuum"
+      "trait:environmental_adapted",
+      "trait:water_breathing",
+      "trait:no_breathe"
     ]
   }
 }

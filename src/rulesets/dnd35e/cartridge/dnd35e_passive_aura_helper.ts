@@ -13,12 +13,17 @@ import {
   type FighterComponent,
   type ItemComponent,
   type PositionComponent,
-  type StatusEffectsComponent
+  type StatusEffectsComponent,
+  type TacticalDoctrineComponent
 } from '../../../types/components.types.ts';
 import type { EntityId, GameState } from '../../../types/game-state.types.ts';
 import { isHostile } from '../../../utils/faction.ts';
 import { collectWeaponDisciplineTags } from '../combat/initiator.ts';
-import { DND35E_MARTIAL_STANCE_TAG, DND35E_RULE_KEY } from '../constants/protocol_keys.constants.ts';
+import {
+  DND35E_MANEUVER_KEY,
+  DND35E_MARTIAL_STANCE_TAG,
+  DND35E_RULE_KEY
+} from '../constants/protocol_keys.constants.ts';
 import { parseParameterizedFeatId } from '../effect_bundle.ts';
 import { resolveEffectiveItemDefinition } from '../equipment/item_inheritance.ts';
 import { resolveDynamicModifierValues } from '../modifiers/dynamic_formulas.ts';
@@ -164,6 +169,17 @@ function collectSourcePassiveAuras(
       if (itemAura && !suppressed.includes(itemDef.effectBundle?.bundleId ?? '')) {
         results.push({ kindPrefix: 'aura:item', aura: itemAura });
       }
+    }
+  }
+
+  const doctrine = getComponent(state, sourceId, ComponentType.TacticalDoctrine) as
+    TacticalDoctrineComponent | undefined;
+  const activeStanceId = doctrine?.activeStanceGroups?.[DND35E_MANEUVER_KEY.StanceGroupMartial];
+  if (activeStanceId) {
+    const stanceDef = sysContent.maneuvers?.[activeStanceId];
+    const stanceAura = stanceDef?.maneuverType === 'stance' ? stanceDef.stanceProfile?.passiveAura : undefined;
+    if (stanceAura && !suppressed.includes(activeStanceId)) {
+      results.push({ kindPrefix: 'aura:stance', aura: stanceAura });
     }
   }
 

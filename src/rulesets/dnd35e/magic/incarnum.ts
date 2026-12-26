@@ -42,6 +42,7 @@ import type { DnD35EntityData, NaturalWeaponDescriptor, StatModifier } from '../
 import {
   type DnD35ChakraId,
   type DnD35EssentiaReceptacleDescriptor,
+  type DnD35RendProfile,
   type DnD35RuleOverrideEntry,
   type DnD35SoulmeldDefinition,
   type DnD35SystemContent,
@@ -654,11 +655,12 @@ export interface ActorIncarnumDAGContributions {
   readonly ruleOverrides: ReadonlyArray<DnD35RuleOverrideEntry>;
   readonly immunities: ReadonlyArray<string>;
   readonly grantedNaturalWeapons: ReadonlyArray<NaturalWeaponDescriptor>;
+  readonly rendProfiles: ReadonlyArray<DnD35RendProfile>;
 }
 
 /**
  * Evaluates shaped soulmeld bundles and active chakra-bind effects (modifiers, tags,
- * immunities, rule overrides, and dynamically injected natural weapons like *Girallon Arms* claws).
+ * immunities, rule overrides, rend profiles, and dynamically injected natural weapons like *Girallon Arms* claws).
  */
 export function collectActorIncarnumDAGContributions(
   dndData: DnD35EntityData,
@@ -668,7 +670,14 @@ export function collectActorIncarnumDAGContributions(
   const shapedIds = dndData.shapedSoulmelds ?? [];
   const summary = computeActorMeldshapingSummary(dndData, sysContent);
   if (!sysContent || (shapedIds.length === 0 && summary.extraReceptacles.length === 0)) {
-    return { modifiers: [], grantedTags: [], ruleOverrides: [], immunities: [], grantedNaturalWeapons: [] };
+    return {
+      modifiers: [],
+      grantedTags: [],
+      ruleOverrides: [],
+      immunities: [],
+      grantedNaturalWeapons: [],
+      rendProfiles: []
+    };
   }
   const validBounds = getEffectiveBoundSoulmelds(shapedIds, dndData.boundSoulmelds, summary);
   const suppressedIds = dndData.suppressedBundleIds ?? [];
@@ -677,6 +686,7 @@ export function collectActorIncarnumDAGContributions(
   const ruleOverrides: DnD35RuleOverrideEntry[] = [];
   const immunities: string[] = [];
   const grantedNaturalWeapons: NaturalWeaponDescriptor[] = [];
+  const rendProfiles: DnD35RendProfile[] = [];
 
   for (const rec of summary.extraReceptacles) {
     for (const m of rec.perPointModifiers) {
@@ -743,6 +753,9 @@ export function collectActorIncarnumDAGContributions(
       grantedNaturalWeapons.push(nw);
       grantedTags.push(buildWeaponTag(nw.id));
     }
+    if (bindEffect.rendProfile) {
+      rendProfiles.push(bindEffect.rendProfile);
+    }
   }
 
   return {
@@ -750,7 +763,8 @@ export function collectActorIncarnumDAGContributions(
     grantedTags: Array.from(new Set(grantedTags)),
     ruleOverrides,
     immunities: Array.from(new Set(immunities)),
-    grantedNaturalWeapons
+    grantedNaturalWeapons,
+    rendProfiles
   };
 }
 

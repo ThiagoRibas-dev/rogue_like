@@ -9,30 +9,42 @@
     "classification": "su",
     "actionCost": "swift",
     "range": "personal",
-    "description": "Your affinity with flame grants Fire Resistance 5 (increasing to 10 with 5+ ranks in Tumble) (Tome of Battle p. 53).",
+    "description": "Your affinity with flame grants Fire Resistance scaling with your Tumble ranks (4-8: 5, 9-13: 10, 14-18: 20, 19+: immunity to fire) (Tome of Battle p. 53).",
     "stanceProfile": {
       "modifiers": [
         {
-          "id": "flames_blessing_fire_res_base",
+          "id": "flames_blessing_fire_res",
           "target": "energy_resistance:fire",
-          "value": 5,
+          "value": 0,
+          "valueFormula": {
+            "kind": "level_matrix",
+            "source": "skill_ranks",
+            "sourceId": "tumble",
+            "defaultValue": 0,
+            "valuesByLevel": {
+              "4": 5, "5": 5, "6": 5, "7": 5, "8": 5,
+              "9": 10, "10": 10, "11": 10, "12": 10, "13": 10,
+              "14": 20, "15": 20, "16": 20, "17": 20, "18": 20,
+              "19": 20, "20": 20, "21": 20, "22": 20, "23": 20,
+              "24": 20, "25": 20, "26": 20, "27": 20, "28": 20,
+              "29": 20, "30": 20
+            }
+          },
           "type": "untyped"
-        },
-        {
-          "id": "flames_blessing_fire_res_tumble5",
-          "target": "energy_resistance:fire",
-          "value": 5,
-          "type": "untyped",
-          "condition": {
-            "selfTagsAny": [
-              "trait:tumble_acrobatic_defense"
-            ]
-          }
         }
       ],
       "ruleOverrides": [],
       "grantedTags": [
         "stance:flame_s_blessing"
+      ],
+      "conditionalGrantedTags": [
+        {
+          "tag": "immune:fire",
+          "minSkillRanks": {
+            "skillId": "tumble",
+            "ranks": 19
+          }
+        }
       ]
     }
   }

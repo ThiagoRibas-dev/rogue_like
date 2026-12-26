@@ -49,6 +49,7 @@ export interface EntityTagCondition {
   readonly effectTagsAny?: ReadonlyArray<string> | undefined;
   readonly effectTagsNone?: ReadonlyArray<string> | undefined;
   readonly targetSizeMin?: string | undefined;
+  readonly targetSizeLargerThanSelf?: boolean | undefined;
   readonly anyOf?: ReadonlyArray<EntityTagCondition> | undefined;
   readonly allOf?: ReadonlyArray<EntityTagCondition> | undefined;
   readonly designatedOpponent?: boolean | undefined;
@@ -68,6 +69,27 @@ export interface EntityTagCondition {
  * @param selfTags Optional tags of the subject entity itself (e.g., `size:large`, `type:construct`).
  * @returns True if all specified conditions are satisfied.
  */
+const SIZE_TAG_RANK_MAP: Readonly<Record<string, number>> = {
+  'size:fine': 0,
+  'size:diminutive': 1,
+  'size:tiny': 2,
+  'size:small': 3,
+  'size:medium': 4,
+  'size:large': 5,
+  'size:huge': 6,
+  'size:gargantuan': 7,
+  'size:colossal': 8
+};
+
+function extractSizeRankFromTags(tags: ReadonlyArray<string> | undefined): number | undefined {
+  if (!tags) return undefined;
+  for (const tag of tags) {
+    const rank = SIZE_TAG_RANK_MAP[tag];
+    if (rank !== undefined) return rank;
+  }
+  return undefined;
+}
+
 export function matchesEntityTagCondition(
   condition: EntityTagCondition,
   targetTags?: ReadonlyArray<string> | undefined,
@@ -77,6 +99,13 @@ export function matchesEntityTagCondition(
   if (condition.designatedOpponent !== undefined) {
     const isDesignated = Boolean(targetTags?.includes('target:designated_opponent'));
     if (condition.designatedOpponent !== isDesignated) return false;
+  }
+
+  if (condition.targetSizeLargerThanSelf !== undefined) {
+    const selfRank = extractSizeRankFromTags(selfTags);
+    const targetRank = extractSizeRankFromTags(targetTags);
+    const isLarger = selfRank !== undefined && targetRank !== undefined && targetRank > selfRank;
+    if (condition.targetSizeLargerThanSelf !== isLarger) return false;
   }
 
   if (condition.deliveryMode !== undefined) {

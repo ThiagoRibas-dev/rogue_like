@@ -3,14 +3,35 @@
     "id": "amon",
     "name": "Amon",
     "title": "The Void Before the Stars",
-    "sourceOrigin": "third_party",
+    "sourceOrigin": "non_srd",
     "level": 1,
     "bindingDc": 20,
     "signDescription": "A pair of curved ram's horns sprouts from your forehead.",
     "influenceDescription": "Amon makes you sullen and hostile toward lawful creatures and worshippers of deities.",
-    "grantedTags": ["senses:darkvision:60", "vestige:amon"],
-    "modifiers": [],
+    "grantedTags": ["vestige:amon"],
+    "modifiers": [
+      {
+        "id": "amon_darkvision",
+        "target": "sense_range:darkvision",
+        "value": 60,
+        "type": "untyped"
+      }
+    ],
     "ruleOverrides": [],
+    "grantedNaturalWeapons": [
+      {
+        "id": "amon_ram_attack",
+        "name": "Ram Attack",
+        "naturalType": "gore",
+        "damageDice": "1d6",
+        "damageType": "bludgeoning",
+        "isPrimary": true,
+        "count": 1,
+        "critThreatMin": 20,
+        "critMultiplier": 2,
+        "requiresUnsuppressedSign": true
+      }
+    ],
     "grantedAbilities": [
       {
         "abilityId": "fire_breath",

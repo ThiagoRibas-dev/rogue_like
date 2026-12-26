@@ -1,0 +1,40 @@
+{
+  "stance_of_clarity": {
+    "id": "stance_of_clarity",
+    "name": "Stance of Clarity",
+    "sourceOrigin": "non_srd",
+    "discipline": "diamond_mind",
+    "level": 1,
+    "maneuverType": "stance",
+    "classification": "ex",
+    "actionCost": "swift",
+    "range": "personal",
+    "description": "Gain a +2 insight bonus to AC against a single designated opponent, while taking a -2 penalty to AC against all other foes (Tome of Battle p. 66).",
+    "stanceProfile": {
+      "modifiers": [
+        {
+          "id": "stance_of_clarity_ac_vs_designated",
+          "target": "ac",
+          "value": 2,
+          "type": "insight",
+          "condition": {
+            "designatedOpponent": true
+          }
+        },
+        {
+          "id": "stance_of_clarity_ac_vs_others",
+          "target": "ac",
+          "value": -2,
+          "type": "untyped",
+          "condition": {
+            "designatedOpponent": false
+          }
+        }
+      ],
+      "ruleOverrides": [],
+      "grantedTags": [
+        "stance:stance_of_clarity"
+      ]
+    }
+  }
+}

@@ -16,6 +16,7 @@ import {
   setDnD35EntityData
 } from '../srd_registry.ts';
 import type { DnD35ManeuverStrikeProfile, DnD35SystemContent } from '../types/dnd35e_system.types.ts';
+import type { DnD35WeaponStrikeRider } from '../types/system/effect_system.types.ts';
 import type { DnD35ResolvedStrikeProfile } from './attack_routine.ts';
 import { activateItemSpecialAttacks } from './breath_weapon_resolver.ts';
 import { applyAndConsumeWeaponCoatingOnHit } from './floor_hazard_resolver.ts';
@@ -39,6 +40,11 @@ export interface StrikeManeuverOverlay {
   readonly onHitTargetStatus?: DnD35ManeuverStrikeProfile['onHitTargetStatus'] | undefined;
   readonly onHitHeal?: DnD35ManeuverStrikeProfile['onHitHeal'] | undefined;
   readonly preferredHealRecipientId?: EntityId | undefined;
+  readonly touchAttackOnly?: boolean | undefined;
+  readonly dealsNoHpDamage?: boolean | undefined;
+  readonly weaponStrikeRiders?: ReadonlyArray<DnD35WeaponStrikeRider> | undefined;
+  readonly targetFlatFootedForStrike?: boolean | undefined;
+  readonly attackBonusOffset?: number | undefined;
 }
 
 /**

@@ -1,0 +1,48 @@
+{
+  "leading_the_charge": {
+    "id": "leading_the_charge",
+    "name": "Leading the Charge",
+    "sourceOrigin": "non_srd",
+    "discipline": "white_raven",
+    "level": 1,
+    "maneuverType": "stance",
+    "classification": "ex",
+    "actionCost": "swift",
+    "range": "personal",
+    "description": "Allies within 60 feet (including you) add your initiator level as a bonus on damage rolls made on a charge attack (Tome of Battle p. 91).",
+    "stanceProfile": {
+      "modifiers": [],
+      "ruleOverrides": [],
+      "grantedTags": [
+        "stance:leading_the_charge"
+      ],
+      "passiveAura": {
+        "auraId": "leading_the_charge_aura",
+        "radiusFt": 60,
+        "includeSelf": true,
+        "recipientScope": "allies",
+        "modifiers": [
+          {
+            "id": "leading_the_charge_bonus_damage",
+            "target": "damage",
+            "value": 0,
+            "valueFormula": {
+              "kind": "initiator_level",
+              "multiplier": 1,
+              "flatOffset": 0,
+              "min": 1
+            },
+            "type": "untyped",
+            "condition": {
+              "selfTagsAny": [
+                "stance:charge",
+                "condition:charging"
+              ]
+            }
+          }
+        ],
+        "grantedTags": []
+      }
+    }
+  }
+}

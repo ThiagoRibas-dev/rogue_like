@@ -10,11 +10,11 @@ const REPO_ROOT = resolve(import.meta.dir, '..', '..');
 describe('Milestone 235 — Content-Parity Scanner & Baseline Report', () => {
   const audit = runContentParityAudit(REPO_ROOT);
 
-  test('scans all 21 D&D 3.5e subdirectories, 12 top-level files (1,799 JSON files), and all 5 campaigns', () => {
+  test('scans all 21 D&D 3.5e subdirectories, 12 top-level files (1,804 JSON files), and all 5 campaigns', () => {
     expect(audit.baseline.schemaVersion).toBe(1);
     expect(audit.baseline.rulesetDirCount).toBe(21);
     expect(audit.baseline.rulesetTopLevelCount).toBe(12);
-    expect(audit.baseline.rulesetFilesScanned).toBe(1799);
+    expect(audit.baseline.rulesetFilesScanned).toBe(1804);
     expect(audit.baseline.campaignsScanned).toEqual([
       'default',
       'dnd35e-crypt',
@@ -52,6 +52,7 @@ describe('Milestone 235 — Content-Parity Scanner & Baseline Report', () => {
     const m237Issues = audit.baseline.findings.filter((f) => f.milestone === 'M237');
     const m240Issues = audit.baseline.findings.filter((f) => f.milestone === 'M240');
     const m241Issues = audit.baseline.findings.filter((f) => f.milestone === 'M241');
+    const m245Issues = audit.baseline.findings.filter((f) => f.milestone === 'M245');
     expect(necklaceIssues).toEqual([]);
     expect(healIssues).toEqual([]);
     expect(poisonSpellIssues).toEqual([]);
@@ -60,6 +61,7 @@ describe('Milestone 235 — Content-Parity Scanner & Baseline Report', () => {
     expect(m237Issues).toEqual([]);
     expect(m240Issues).toEqual([]);
     expect(m241Issues).toEqual([]);
+    expect(m245Issues).toEqual([]);
   });
 
   test('negative calibration: detects real live prose-only, dead tags, prefix drift, and campaign drift anomalies', () => {
@@ -75,7 +77,7 @@ describe('Milestone 235 — Content-Parity Scanner & Baseline Report', () => {
     expect(soulbornIncarnumDefense?.confidence).toBe('high');
 
     const unconsumedDeadTag = audit.baseline.findings.find(
-      (f) => f.registry === 'psionic_powers' && f.entryId === 'adapt_body' && f.code === 'dead_tag_no_src_consumer'
+      (f) => f.registry === 'items' && f.entryId === 'arrows_20' && f.code === 'dead_tag_no_src_consumer'
     );
     expect(unconsumedDeadTag).toBeDefined();
 
@@ -84,8 +86,8 @@ describe('Milestone 235 — Content-Parity Scanner & Baseline Report', () => {
     );
     expect(thievesToolsLikelyWired?.confidence).toBe('likely-id-wired-in-ts');
 
-    const immunityDrift = audit.baseline.findings.find((f) => f.code === 'immunity_prefix_drift');
-    expect(immunityDrift).toBeDefined();
+    const unrecognizedImmunity = audit.baseline.findings.find((f) => f.code === 'unrecognized_immunity_token');
+    expect(unrecognizedImmunity).toBeDefined();
 
     const tierADrift = audit.baseline.campaignDrift.filter((d) => d.tier === 'tier_a_rule_shadow');
     expect(tierADrift.length).toBeGreaterThan(0);

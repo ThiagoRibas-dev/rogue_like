@@ -12,7 +12,20 @@
     "description": "Use your opponent's momentum with a melee touch attack and opposed trip attempt (+4 bonus) to throw the foe up to 10 feet prone (Tome of Battle p. 73).",
     "strikeProfile": {
       "bypassesAllDrAndHardness": false,
-      "allowStructuralTarget": false
+      "allowStructuralTarget": false,
+      "touchAttackOnly": true,
+      "dealsNoHpDamage": true,
+      "weaponStrikeRiders": [
+        {
+          "kind": "opposed_trip_throw",
+          "id": "mighty_throw_trip",
+          "checkBonus": 4,
+          "allowDexForCheck": true,
+          "throwDistanceFt": 10,
+          "applyProne": true,
+          "provokesAoO": false
+        }
+      ]
     }
   }
 }

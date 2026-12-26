@@ -19,6 +19,7 @@
     "scalingAbility": "cha",
     "baseDurationRounds": 0,
     "durationPerMlRounds": 1,
+    "partialSaveDurationRounds": 1,
     "modifiers": [
       {
         "id": "inflict_pain_atk",

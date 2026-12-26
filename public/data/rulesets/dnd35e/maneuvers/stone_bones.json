@@ -15,7 +15,22 @@
     },
     "strikeProfile": {
       "bypassesAllDrAndHardness": false,
-      "allowStructuralTarget": false
+      "allowStructuralTarget": false,
+      "weaponStrikeRiders": [
+        {
+          "kind": "apply_status_bundle",
+          "id": "stone_bones_dr",
+          "target": "attacker",
+          "statusId": "stone_bones_active",
+          "displayName": "Stone Bones",
+          "durationRounds": 1,
+          "polarity": "buff",
+          "damageReduction": {
+            "amount": 5,
+            "bypassTags": ["adamantine"]
+          }
+        }
+      ]
     }
   }
 }

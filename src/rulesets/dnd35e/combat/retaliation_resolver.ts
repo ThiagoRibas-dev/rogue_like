@@ -28,7 +28,7 @@ import {
   resolveDnD35eRulesetOptions,
   setDnD35EntityData
 } from '../srd_registry.ts';
-import type { DamageReductionRule, DnD35EntityData } from '../types/dnd35e.types.ts';
+import type { DamageReductionRule, DnD35EntityData, StatModifier } from '../types/dnd35e.types.ts';
 import { getDnD35SystemContent, type DnD35DamageType } from '../types/dnd35e_system.types.ts';
 import type { DnD35SpellEffectUnit } from '../types/system/spell_system.types.ts';
 import { resolveAttackRoll } from './attack_roll.ts';
@@ -195,7 +195,9 @@ export function applyPostStrikeRetaliationPhase(
   attackerId: EntityId,
   defenderId: EntityId,
   attackerData: DnD35EntityData,
-  defenderSelfTags: ReadonlyArray<string>
+  defenderSelfTags: ReadonlyArray<string>,
+  attackerStatModifiers?: ReadonlyArray<StatModifier>,
+  attackerSelfTags?: ReadonlyArray<string>
 ): GameState {
   const defenderAuraContrib = evaluateActiveSpellAuraContributions(state, defenderId, defenderSelfTags);
   const directRiders = collectDirectSpellRetaliationRiders(state, defenderId, defenderSelfTags);
@@ -241,7 +243,7 @@ export function applyPostStrikeRetaliationPhase(
       attackerName,
       defenderName,
       attackerDr: resolveEffectiveDamageReduction(attackerData),
-      attackerEnergyResistance: resolveEffectiveEnergyResistance(attackerData),
+      attackerEnergyResistance: resolveEffectiveEnergyResistance(attackerData, attackerStatModifiers, attackerSelfTags),
       ...(energyResistanceCap !== undefined ? { energyResistanceCap } : {}),
       attackerImmunities: attackerData.immunities,
       attackerVulnerabilities: attackerData.vulnerabilities,

@@ -21,8 +21,19 @@
       ],
       "ruleOverrides": [],
       "grantedTags": [
-        "stance:punishing_stance",
-        "bonus_melee_damage_1d6"
+        "stance:punishing_stance"
+      ],
+      "weaponStrikeRiders": [
+        {
+          "kind": "aligned_damage",
+          "id": "punishing_stance_melee_1d6",
+          "requiredTargetTagsAny": [],
+          "damageDice": "1d6",
+          "damageType": "untyped",
+          "weaponCondition": {
+            "effectTagsNone": ["ranged", "attack:ranged", "weapon:ranged"]
+          }
+        }
       ]
     }
   }

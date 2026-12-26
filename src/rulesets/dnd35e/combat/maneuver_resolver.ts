@@ -31,8 +31,10 @@ import { evaluateDnD35eEntityDAG } from '../cartridge/dnd35e_dag_adapter.ts';
 import { hydrateEntityRoundActionBudget } from '../cartridge/action_budget_hydration.ts';
 import { DND35E_MANEUVER_KEY, DND35E_PSIONICS_KEY, DR_BYPASS_KEY } from '../constants/protocol_keys.constants.ts';
 import { clearPsionicFocusOnZeroPpOrSleep, expendPsionicFocus } from '../magic/psionic_focus.ts';
+import { rollD20 } from '../math/dice.ts';
 import { resolveTypedModifiers } from '../modifiers/stacking_engine.ts';
 import { projectDnD35ActorSemanticTags, resolveEntitySituationalTagContext } from '../semantic_tags.ts';
+import { getDnD35eActorSkillModifier } from '../skills/trade_social_checks.ts';
 import { isTargetWithinMeleeReach } from '../spatial/footprint_resolver.ts';
 import { getDnD35EntityData, setDnD35EntityData } from '../srd_registry.ts';
 import { getDnD35SystemContent } from '../types/dnd35e_system.types.ts';
@@ -43,6 +45,7 @@ import { computeActorInitiatorLevel } from './initiator.ts';
 /** Optional runtime parameters when initiating a martial maneuver or stance. */
 export interface ManeuverInitiationOptions {
   readonly forcedAttackRoll?: number | undefined;
+  readonly forcedPreAttackSkillRoll?: number | undefined;
   readonly preferredHealRecipientId?: EntityId | undefined;
   readonly skipActionBudgetCheck?: boolean | undefined;
 }
@@ -232,11 +235,54 @@ export function executeDnD35eManeuverInitiation(
       };
     }
 
+    if (strikeProfile?.dualWeaponStrike?.requireTwoWeapons) {
+      const hasPrimary = attackerEval?.attackRoutine.strikes.some((s) => s.attackSource === 'manufactured_primary');
+      const hasOffhand = attackerEval?.attackRoutine.strikes.some((s) => s.attackSource === 'manufactured_offhand');
+      if (!hasPrimary || !hasOffhand) {
+        const msg = `${maneuverDef.name}: requires wielding a weapon in each hand.`;
+        return {
+          state: reportActorActionBlocked(state, actorId, {
+            headText: 'Two Weapons',
+            logMessage: msg
+          }),
+          success: false,
+          reason: msg
+        };
+      }
+    }
+
     const expRes = expendTacticalDeckCard(state, actorId, owningDeckId, maneuverId);
     let runningState = setDnD35EntityData(expRes.state, actorId, {
       ...getDnD35EntityData(expRes.state, actorId),
       actionBudget: nextBudget
     });
+
+    let preCheckFlatFooted = false;
+    let preCheckExtraDice: string | undefined;
+    let preCheckAttackPenalty = 0;
+    const preSkillCheck = strikeProfile?.preAttackSkillCheck;
+    if (preSkillCheck) {
+      const defenderEval = evaluateDnD35eEntityDAG(runningState, targetEntityId);
+      const targetCheckDc = defenderEval?.dagResult.acBreakdown.fullAC ?? 10;
+      const skillMod = getDnD35eActorSkillModifier(runningState, actorId, preSkillCheck.skillId);
+      const skillRoll = rollD20('skill_check', skillMod, options?.forcedPreAttackSkillRoll);
+      if (skillRoll.total >= targetCheckDc) {
+        preCheckFlatFooted = preSkillCheck.onSuccessFlatFooted;
+        preCheckExtraDice = preSkillCheck.onSuccessExtraDamageDice;
+        runningState = addMessage(
+          runningState,
+          `${maneuverDef.name} (${preSkillCheck.skillId} ${skillRoll.total} vs AC ${targetCheckDc}): Success!`,
+          MessageLogCategory.CombatHit
+        );
+      } else {
+        preCheckAttackPenalty = preSkillCheck.onFailureAttackPenalty;
+        runningState = addMessage(
+          runningState,
+          `${maneuverDef.name} (${preSkillCheck.skillId} ${skillRoll.total} vs AC ${targetCheckDc}): Failed (${preCheckAttackPenalty} attack penalty).`,
+          MessageLogCategory.CombatMiss
+        );
+      }
+    }
 
     const initiatorLevel = computeActorInitiatorLevel(rawDnd, sysContent);
     const strikeEffectTags = ['maneuver:strike', `discipline:${maneuverDef.discipline}`];
@@ -252,17 +298,24 @@ export function executeDnD35eManeuverInitiation(
           { selfTags: attackerEval.selfTags, effectTags: strikeEffectTags }
         )
       : 0;
+    const combinedAttackOffset = preCheckAttackPenalty + (strikeProfile?.dualWeaponStrike?.attackPenaltyAll ?? 0);
+    const effectiveExtraDamageDice = preCheckExtraDice ?? strikeProfile?.extraDamageDice;
     const strikeOverlay: StrikeManeuverOverlay = {
       maneuverId: maneuverDef.id,
       maneuverName: maneuverDef.name,
       initiatorLevel,
       disciplineId: maneuverDef.discipline,
-      ...(strikeProfile?.extraDamageDice !== undefined ? { extraDamageDice: strikeProfile.extraDamageDice } : {}),
+      ...(effectiveExtraDamageDice !== undefined ? { extraDamageDice: effectiveExtraDamageDice } : {}),
       ...(extraFlatDamage !== 0 ? { extraFlatDamage } : {}),
       ...(saveDcBonus !== 0 ? { saveDcBonus } : {}),
       extraBypassTags: strikeProfile?.bypassesAllDrAndHardness ? [DR_BYPASS_KEY.All] : [],
       ...(strikeProfile?.onHitTargetStatus !== undefined ? { onHitTargetStatus: strikeProfile.onHitTargetStatus } : {}),
       ...(strikeProfile?.onHitHeal !== undefined ? { onHitHeal: strikeProfile.onHitHeal } : {}),
+      ...(strikeProfile?.touchAttackOnly === true ? { touchAttackOnly: true } : {}),
+      ...(strikeProfile?.dealsNoHpDamage === true ? { dealsNoHpDamage: true } : {}),
+      ...(strikeProfile?.weaponStrikeRiders?.length ? { weaponStrikeRiders: strikeProfile.weaponStrikeRiders } : {}),
+      ...(preCheckFlatFooted ? { targetFlatFootedForStrike: true } : {}),
+      ...(combinedAttackOffset !== 0 ? { attackBonusOffset: combinedAttackOffset } : {}),
       ...(options?.preferredHealRecipientId !== undefined
         ? { preferredHealRecipientId: options.preferredHealRecipientId }
         : {})
@@ -277,7 +330,8 @@ export function executeDnD35eManeuverInitiation(
       },
       {
         skipActionBudgetCheck: true,
-        forceSingleStrike: true,
+        forceSingleStrike: strikeProfile?.dualWeaponStrike === undefined,
+        ...(strikeProfile?.dualWeaponStrike !== undefined ? { dualWeaponStrike: true } : {}),
         allowStructuralTarget: strikeProfile?.allowStructuralTarget ?? false,
         enforceReach: true,
         strikeOverlay,

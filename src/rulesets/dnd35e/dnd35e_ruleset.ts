@@ -133,9 +133,11 @@ import { DnD35ItemDefinitionSchema } from './types/system/item_system.types.ts';
 import {
   DND35E_CREATURE_TYPE_TAG,
   DND35E_GAZE_DEFENSE_KEY,
+  DND35E_IMMUNITY_KEY,
   DND35E_RULE_KEY,
   DND35E_TRAIT_TAG
 } from './constants/protocol_keys.constants.ts';
+import { hasActorImmunity } from './semantic_tags.ts';
 import { DND35E_GAZE_DEFENSE_STANCE_OPTIONS } from './combat/gaze_defense.ts';
 import {
   canDnD35eActorPerformIntent,
@@ -492,6 +494,8 @@ export const dnd35eRulesetContract: RulesetContract = {
     return (
       dag.selfTags.includes(DND35E_TRAIT_TAG.WaterBreathing) ||
       dag.selfTags.includes(DND35E_TRAIT_TAG.NoBreathe) ||
+      hasActorImmunity(dndData.immunities ?? [], dag.selfTags, DND35E_IMMUNITY_KEY.Suffocation) ||
+      hasActorImmunity(dndData.immunities ?? [], dag.selfTags, DND35E_IMMUNITY_KEY.Drowning) ||
       dag.selfTags.includes(DND35E_CREATURE_TYPE_TAG.Undead) ||
       dag.selfTags.includes(DND35E_CREATURE_TYPE_TAG.Construct)
     );

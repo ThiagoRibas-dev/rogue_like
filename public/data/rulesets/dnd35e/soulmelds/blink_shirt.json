@@ -24,12 +24,12 @@
         "activatedAbilityActionCostOverride": "move"
       },
       "heart": {
-        "description": "Grants blur concealment (20% miss chance).",
+        "description": "Grants displacement concealment (50% miss chance; Magic of Incarnum p. 60).",
         "modifiers": [
           {
             "id": "blink_shirt_heart_miss",
             "target": "miss_chance",
-            "value": 20,
+            "value": 50,
             "type": "untyped"
           }
         ],

@@ -11,9 +11,12 @@
     "range": "melee_attack",
     "description": "Strike simultaneously with two wielded weapons at a -2 penalty each as a single standard action (Tome of Battle p. 90).",
     "strikeProfile": {
-      "extraDamageDice": "1d6",
       "bypassesAllDrAndHardness": false,
-      "allowStructuralTarget": false
+      "allowStructuralTarget": false,
+      "dualWeaponStrike": {
+        "requireTwoWeapons": true,
+        "attackPenaltyAll": -2
+      }
     }
   }
 }

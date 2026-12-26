@@ -17,7 +17,7 @@ import {
   DND35E_STAT_TARGET
 } from '../constants/protocol_keys.constants.ts';
 import { resolveTypedModifiers } from '../modifiers/stacking_engine.ts';
-import type { DnD35EntityData, StatModifier } from '../types/dnd35e.types.ts';
+import type { DnD35EntityData, NaturalWeaponDescriptor, StatModifier } from '../types/dnd35e.types.ts';
 import type { DnD35RuleOverrideEntry, DnD35SystemContent } from '../types/dnd35e_system.types.ts';
 import type { DnD35VestigeDefinition } from '../types/system/pact_magic_system.types.ts';
 
@@ -26,6 +26,7 @@ export interface ActorPactMagicDAGContributions {
   readonly grantedTags: ReadonlyArray<string>;
   readonly modifiers: ReadonlyArray<StatModifier>;
   readonly ruleOverrides: ReadonlyArray<DnD35RuleOverrideEntry>;
+  readonly grantedNaturalWeapons: ReadonlyArray<NaturalWeaponDescriptor>;
 }
 
 /** Checks whether an actor owns a feat or class feature granting `ruleKey: true`. */
@@ -144,12 +145,13 @@ export function collectActorPactMagicDAGContributions(
 ): ActorPactMagicDAGContributions {
   const active = (dndData.boundVestiges ?? []).filter((b) => b.expiresAtTurn > currentTurn);
   if (active.length === 0) {
-    return { grantedTags: [], modifiers: [], ruleOverrides: [] };
+    return { grantedTags: [], modifiers: [], ruleOverrides: [], grantedNaturalWeapons: [] };
   }
 
   const grantedTags: string[] = [DND35E_PACT_KEY.TagBoundVestige];
   const modifiers: StatModifier[] = [];
   const ruleOverrides: DnD35RuleOverrideEntry[] = [];
+  const grantedNaturalWeapons: NaturalWeaponDescriptor[] = [];
 
   for (const bound of active) {
     const vestige = sysContent?.vestiges?.[bound.vestigeId];
@@ -182,16 +184,22 @@ export function collectActorPactMagicDAGContributions(
         ...(m.valueFormula !== undefined ? { valueFormula: m.valueFormula } : {}),
         bonusType: m.type,
         sourceId: m.id,
-        sourcePath: `${prefix}/${m.id}`
+        sourcePath: `${prefix}/${m.id}`,
+        ...(m.effectTags !== undefined ? { effectTags: m.effectTags } : {}),
+        ...(m.condition !== undefined ? { condition: m.condition } : {})
       });
     }
     for (const r of vestige.ruleOverrides) ruleOverrides.push(r);
+    for (const nw of vestige.grantedNaturalWeapons ?? []) {
+      if (nw.requiresUnsuppressedSign && bound.signSuppressed === true) continue;
+      grantedNaturalWeapons.push(nw);
+    }
     for (let i = 0; i < (bound.activeAugmentations?.length ?? 0); i++) {
       modifiers.push(...materializeAugmentationModifiers(bound.activeAugmentations![i]!, vestige.id, i));
     }
   }
 
-  return { grantedTags, modifiers, ruleOverrides };
+  return { grantedTags, modifiers, ruleOverrides, grantedNaturalWeapons };
 }
 
 /** Validates Vestige special alignment and minimum skill-rank requirements. */

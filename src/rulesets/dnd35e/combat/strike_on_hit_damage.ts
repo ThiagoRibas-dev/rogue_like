@@ -38,6 +38,7 @@ import {
   resolveSneakAttackDiceCount
 } from './combat_acf_riders.ts';
 import { summarizeConditionEffects } from './maneuvers_conditions.ts';
+import { resolveActiveMartialStanceDefinition } from './maneuver_healing.ts';
 import { applyDeclarativeWeaponStrikeRidersOnHit } from './strike_declarative_rider_apply.ts';
 import { buildQueuedWeaponRiderFrame, type StrikeManeuverOverlay } from './strike_on_hit_effects.ts';
 
@@ -49,19 +50,40 @@ type SmiteAndChargeContext = ReturnType<typeof resolveSmiteAndChargeContext>;
  */
 export function collectAttackerWeaponStrikeRidersAndBypassTags(params: {
   readonly state?: GameState | undefined;
+  readonly attackerId?: EntityId | undefined;
   readonly attackerData: DnD35EntityData;
   readonly attackerSelfTags: ReadonlyArray<string>;
   readonly defenderSelfTags: ReadonlyArray<string>;
   readonly strike: DnD35ResolvedStrikeProfile;
   readonly extraBypassTags: ReadonlyArray<string> | undefined;
+  readonly strikeOverlay?: StrikeManeuverOverlay | undefined;
   readonly sysContent: DnD35SystemContent | null;
 }): {
   readonly attackerWeaponRiders: ReadonlyArray<DnD35WeaponStrikeRider>;
   readonly strikeWeaponTags: ReadonlyArray<string>;
   readonly bypassTags: ReadonlyArray<string>;
 } {
-  const { state, attackerData, attackerSelfTags, defenderSelfTags, strike, extraBypassTags, sysContent } = params;
+  const {
+    state,
+    attackerId,
+    attackerData,
+    attackerSelfTags,
+    defenderSelfTags,
+    strike,
+    extraBypassTags,
+    strikeOverlay,
+    sysContent
+  } = params;
   const attackerWeaponRiders: DnD35WeaponStrikeRider[] = [];
+  if (strikeOverlay?.weaponStrikeRiders?.length) {
+    attackerWeaponRiders.push(...strikeOverlay.weaponStrikeRiders);
+  }
+  if (state && attackerId !== undefined && sysContent) {
+    const stanceDef = resolveActiveMartialStanceDefinition(state, attackerId, sysContent);
+    if (stanceDef?.stanceProfile?.weaponStrikeRiders?.length) {
+      attackerWeaponRiders.push(...stanceDef.stanceProfile.weaponStrikeRiders);
+    }
+  }
   if (sysContent?.feats) {
     const suppressedIds = attackerData.suppressedBundleIds ?? [];
     for (const rawFeatId of attackerData.feats ?? []) {

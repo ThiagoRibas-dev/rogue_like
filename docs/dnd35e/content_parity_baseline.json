@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
-  "rulesetFilesScanned": 1799,
+  "rulesetFilesScanned": 1804,
   "rulesetDirCount": 21,
   "rulesetTopLevelCount": 12,
-  "unitsEvaluated": 2465,
+  "unitsEvaluated": 2470,
   "campaignsScanned": [
     "default",
     "dnd35e-crypt",
@@ -12,11 +12,11 @@
     "shroudgarde"
   ],
   "totalsByClassification": {
-    "wired": 2116,
-    "prose-only": 99,
-    "tag-or-schema-mismatch": 120,
+    "wired": 2136,
+    "prose-only": 97,
+    "tag-or-schema-mismatch": 112,
     "missing-reference": 1,
-    "intentionally-narrative": 129
+    "intentionally-narrative": 124
   },
   "totalsByMilestone": {
     "M236": 0,
@@ -28,18 +28,18 @@
     "M242": 0,
     "M243": 0,
     "M244": 0,
-    "M245": 14,
+    "M245": 0,
     "M246": 18,
     "M247": 72,
     "M248": 19,
     "M249": 19,
-    "M250": 59,
+    "M250": 58,
     "M251": 1
   },
   "totalsByRemediation": {
-    "json-only": 98,
-    "engine-primitive-gap": 168,
-    "schema-or-tag-alignment": 4,
+    "json-only": 96,
+    "engine-primitive-gap": 157,
+    "schema-or-tag-alignment": 2,
     "cross-campaign-drift": 0,
     "manual-review": 4
   },
@@ -205,9 +205,9 @@
       "fileCount": 308,
       "unitsScanned": 308,
       "countsByClassification": {
-        "wired": 213,
+        "wired": 214,
         "prose-only": 16,
-        "tag-or-schema-mismatch": 26,
+        "tag-or-schema-mismatch": 25,
         "missing-reference": 0,
         "intentionally-narrative": 53
       }
@@ -226,10 +226,10 @@
     },
     {
       "registry": "maneuvers",
-      "fileCount": 19,
-      "unitsScanned": 19,
+      "fileCount": 24,
+      "unitsScanned": 24,
       "countsByClassification": {
-        "wired": 19,
+        "wired": 24,
         "prose-only": 0,
         "tag-or-schema-mismatch": 0,
         "missing-reference": 0,
@@ -253,11 +253,11 @@
       "fileCount": 42,
       "unitsScanned": 42,
       "countsByClassification": {
-        "wired": 33,
-        "prose-only": 2,
-        "tag-or-schema-mismatch": 2,
+        "wired": 42,
+        "prose-only": 0,
+        "tag-or-schema-mismatch": 0,
         "missing-reference": 0,
-        "intentionally-narrative": 5
+        "intentionally-narrative": 0
       }
     },
     {
@@ -313,9 +313,9 @@
       "fileCount": 1,
       "unitsScanned": 1,
       "countsByClassification": {
-        "wired": 0,
+        "wired": 1,
         "prose-only": 0,
-        "tag-or-schema-mismatch": 1,
+        "tag-or-schema-mismatch": 0,
         "missing-reference": 0,
         "intentionally-narrative": 0
       }
@@ -325,9 +325,9 @@
       "fileCount": 56,
       "unitsScanned": 56,
       "countsByClassification": {
-        "wired": 53,
+        "wired": 55,
         "prose-only": 0,
-        "tag-or-schema-mismatch": 2,
+        "tag-or-schema-mismatch": 0,
         "missing-reference": 0,
         "intentionally-narrative": 1
       }
@@ -433,9 +433,9 @@
       "fileCount": 2,
       "unitsScanned": 2,
       "countsByClassification": {
-        "wired": 0,
+        "wired": 2,
         "prose-only": 0,
-        "tag-or-schema-mismatch": 2,
+        "tag-or-schema-mismatch": 0,
         "missing-reference": 0,
         "intentionally-narrative": 0
       }
@@ -1449,188 +1449,6 @@
       "code": "feature_id_wired_no_json",
       "message": "Class feature \"ronin.infamy\" has no JSON modifiers/tags/pools, though \"infamy\" is referenced in src/ (verify live projection).",
       "evidence": "-4 penalty on Charisma-based checks with lawful authority."
-    },
-    {
-      "id": "M245|psionic_powers|adapt_body|dead_tag_no_src_consumer:breath:vacuum",
-      "milestone": "M245",
-      "registry": "psionic_powers",
-      "file": "rulesets/dnd35e/psionic_powers/adapt_body.json",
-      "entryId": "adapt_body",
-      "classification": "tag-or-schema-mismatch",
-      "confidence": "high",
-      "remediation": "engine-primitive-gap",
-      "code": "dead_tag_no_src_consumer",
-      "message": "Prefixed tag \"breath:vacuum\" uses unregistered namespace \"breath:\" with zero consumers in src/.",
-      "evidence": "adapt_body.grantedTags = \"breath:vacuum\""
-    },
-    {
-      "id": "M245|psionic_powers|adapt_body|dead_tag_no_src_consumer:breath:water",
-      "milestone": "M245",
-      "registry": "psionic_powers",
-      "file": "rulesets/dnd35e/psionic_powers/adapt_body.json",
-      "entryId": "adapt_body",
-      "classification": "tag-or-schema-mismatch",
-      "confidence": "high",
-      "remediation": "engine-primitive-gap",
-      "code": "dead_tag_no_src_consumer",
-      "message": "Prefixed tag \"breath:water\" uses unregistered namespace \"breath:\" with zero consumers in src/.",
-      "evidence": "adapt_body.grantedTags = \"breath:water\""
-    },
-    {
-      "id": "M245|psionic_powers|adapt_body|dead_tag_no_src_consumer:environmental:adapted",
-      "milestone": "M245",
-      "registry": "psionic_powers",
-      "file": "rulesets/dnd35e/psionic_powers/adapt_body.json",
-      "entryId": "adapt_body",
-      "classification": "tag-or-schema-mismatch",
-      "confidence": "high",
-      "remediation": "engine-primitive-gap",
-      "code": "dead_tag_no_src_consumer",
-      "message": "Prefixed tag \"environmental:adapted\" uses unregistered namespace \"environmental:\" with zero consumers in src/.",
-      "evidence": "adapt_body.grantedTags = \"environmental:adapted\""
-    },
-    {
-      "id": "M245|skill_tricks|collector_of_stories|dead_tag_no_src_consumer:skill_trick:collector_of_stories",
-      "milestone": "M245",
-      "registry": "skill_tricks",
-      "file": "rulesets/dnd35e/skill_tricks/collector_of_stories.json",
-      "entryId": "collector_of_stories",
-      "classification": "tag-or-schema-mismatch",
-      "confidence": "high",
-      "remediation": "engine-primitive-gap",
-      "code": "dead_tag_no_src_consumer",
-      "message": "Prefixed tag \"skill_trick:collector_of_stories\" uses unregistered namespace \"skill_trick:\" with zero consumers in src/.",
-      "evidence": "collector_of_stories.effectBundle.grantedTags = \"skill_trick:collector_of_stories\""
-    },
-    {
-      "id": "M245|skills|balance|unknown_rule_key:retain_dex_to_ac_while_balancing",
-      "milestone": "M245",
-      "registry": "skills",
-      "file": "rulesets/dnd35e/skills/balance.json",
-      "entryId": "balance",
-      "classification": "tag-or-schema-mismatch",
-      "confidence": "high",
-      "remediation": "engine-primitive-gap",
-      "code": "unknown_rule_key",
-      "message": "RuleOverride ruleKey \"retain_dex_to_ac_while_balancing\" has no consumer in src/rulesets/dnd35e/.",
-      "evidence": "balance.rankThresholdModifiers[0].ruleOverrides.ruleKey = \"retain_dex_to_ac_while_balancing\""
-    },
-    {
-      "id": "M245|skills|knowledge_religion|dead_tag_no_src_consumer:skill_ranks_5plus:knowledge_religion",
-      "milestone": "M245",
-      "registry": "skills",
-      "file": "rulesets/dnd35e/skills/knowledge_religion.json",
-      "entryId": "knowledge_religion",
-      "classification": "tag-or-schema-mismatch",
-      "confidence": "high",
-      "remediation": "engine-primitive-gap",
-      "code": "dead_tag_no_src_consumer",
-      "message": "Prefixed tag \"skill_ranks_5plus:knowledge_religion\" uses unregistered namespace \"skill_ranks_5plus:\" with zero consumers in src/.",
-      "evidence": "knowledge_religion.rankThresholdModifiers[0].grantedTags = \"skill_ranks_5plus:knowledge_religion\""
-    },
-    {
-      "id": "M245|vestiges|amon|dead_senses_tag:senses:darkvision:60",
-      "milestone": "M245",
-      "registry": "vestiges",
-      "file": "rulesets/dnd35e/vestiges/amon.json",
-      "entryId": "amon",
-      "classification": "tag-or-schema-mismatch",
-      "confidence": "high",
-      "remediation": "engine-primitive-gap",
-      "code": "dead_senses_tag",
-      "message": "Sense tag \"senses:darkvision:60\" is not consumed anywhere in src/ (use structured senses/sense_range modifiers or wire consumer).",
-      "evidence": "amon.grantedTags = \"senses:darkvision:60\""
-    },
-    {
-      "id": "M245|vestiges|amon|dead_tag_no_src_consumer:vestige:amon",
-      "milestone": "M245",
-      "registry": "vestiges",
-      "file": "rulesets/dnd35e/vestiges/amon.json",
-      "entryId": "amon",
-      "classification": "tag-or-schema-mismatch",
-      "confidence": "high",
-      "remediation": "engine-primitive-gap",
-      "code": "dead_tag_no_src_consumer",
-      "message": "Prefixed tag \"vestige:amon\" uses unregistered namespace \"vestige:\" with zero consumers in src/.",
-      "evidence": "amon.grantedTags = \"vestige:amon\""
-    },
-    {
-      "id": "M245|vestiges|naberius|dead_tag_no_src_consumer:vestige:naberius",
-      "milestone": "M245",
-      "registry": "vestiges",
-      "file": "rulesets/dnd35e/vestiges/naberius.json",
-      "entryId": "naberius",
-      "classification": "tag-or-schema-mismatch",
-      "confidence": "high",
-      "remediation": "engine-primitive-gap",
-      "code": "dead_tag_no_src_consumer",
-      "message": "Prefixed tag \"vestige:naberius\" uses unregistered namespace \"vestige:\" with zero consumers in src/.",
-      "evidence": "naberius.grantedTags = \"vestige:naberius\""
-    },
-    {
-      "id": "M245|vestiges|naberius|dead_tag_no_src_consumer:vestige:naberius_silver_tongue",
-      "milestone": "M245",
-      "registry": "vestiges",
-      "file": "rulesets/dnd35e/vestiges/naberius.json",
-      "entryId": "naberius",
-      "classification": "tag-or-schema-mismatch",
-      "confidence": "high",
-      "remediation": "engine-primitive-gap",
-      "code": "dead_tag_no_src_consumer",
-      "message": "Prefixed tag \"vestige:naberius_silver_tongue\" uses unregistered namespace \"vestige:\" with zero consumers in src/.",
-      "evidence": "naberius.grantedAbilities[0].effectBundle.grantedTags = \"vestige:naberius_silver_tongue\""
-    },
-    {
-      "id": "M245|psionic_powers|brain_lock|prose_only_entry",
-      "milestone": "M245",
-      "registry": "psionic_powers",
-      "file": "rulesets/dnd35e/psionic_powers/brain_lock.json",
-      "entryId": "brain_lock",
-      "classification": "prose-only",
-      "confidence": "high",
-      "remediation": "json-only",
-      "code": "prose_only_entry",
-      "message": "Entry \"psionic_powers/brain_lock\" describes mechanics (negation_or_bypass) with no backing modifiers, ruleOverrides, tags, or profiles.",
-      "evidence": "Mentally paralyzes higher cognitive motor action, leaving the target unable to take physical actions (Will negates)."
-    },
-    {
-      "id": "M245|psionic_powers|microcosm|prose_only_entry",
-      "milestone": "M245",
-      "registry": "psionic_powers",
-      "file": "rulesets/dnd35e/psionic_powers/microcosm.json",
-      "entryId": "microcosm",
-      "classification": "prose-only",
-      "confidence": "high",
-      "remediation": "json-only",
-      "code": "prose_only_entry",
-      "message": "Entry \"psionic_powers/microcosm\" describes mechanics (saving_throw, healing_or_damage) with no backing modifiers, ruleOverrides, tags, or profiles.",
-      "evidence": "Traps a target with 100 or fewer hit points inside an inescapable solitary dreamworld (no saving throw)."
-    },
-    {
-      "id": "M245|psionic_powers|breathless|immunity_prefix_drift:immunity:inhaled_poison",
-      "milestone": "M245",
-      "registry": "psionic_powers",
-      "file": "rulesets/dnd35e/psionic_powers/breathless.json",
-      "entryId": "breathless",
-      "classification": "tag-or-schema-mismatch",
-      "confidence": "high",
-      "remediation": "schema-or-tag-alignment",
-      "code": "immunity_prefix_drift",
-      "message": "Tag \"immunity:inhaled_poison\" uses unregistered \"immunity:\" prefix with no runtime consumer (use canonical \"immune:inhaled_poison\" or immunities[]).",
-      "evidence": "breathless.grantedTags = \"immunity:inhaled_poison\""
-    },
-    {
-      "id": "M245|psionic_powers|breathless|immunity_prefix_drift:immunity:suffocation",
-      "milestone": "M245",
-      "registry": "psionic_powers",
-      "file": "rulesets/dnd35e/psionic_powers/breathless.json",
-      "entryId": "breathless",
-      "classification": "tag-or-schema-mismatch",
-      "confidence": "high",
-      "remediation": "schema-or-tag-alignment",
-      "code": "immunity_prefix_drift",
-      "message": "Tag \"immunity:suffocation\" uses unregistered \"immunity:\" prefix with no runtime consumer (use canonical \"immune:suffocation\" or immunities[]).",
-      "evidence": "breathless.grantedTags = \"immunity:suffocation\""
     },
     {
       "id": "M246|conditions|calmed|unknown_rule_key:can_attack",
@@ -3580,19 +3398,6 @@
       "code": "dead_tag_no_src_consumer",
       "message": "Prefixed tag \"context:tracking\" uses unregistered namespace \"context:\" with zero consumers in src/.",
       "evidence": "lens_of_detection.effectBundle.modifiers[1].condition.effectTagsAny = \"context:tracking\""
-    },
-    {
-      "id": "M250|items|reliquary_holy_symbol|dead_tag_no_src_consumer:skill_ranks_5plus:knowledge_religion",
-      "milestone": "M250",
-      "registry": "items",
-      "file": "rulesets/dnd35e/items/reliquary_holy_symbol.json",
-      "entryId": "reliquary_holy_symbol",
-      "classification": "tag-or-schema-mismatch",
-      "confidence": "high",
-      "remediation": "engine-primitive-gap",
-      "code": "dead_tag_no_src_consumer",
-      "message": "Prefixed tag \"skill_ranks_5plus:knowledge_religion\" uses unregistered namespace \"skill_ranks_5plus:\" with zero consumers in src/.",
-      "evidence": "reliquary_holy_symbol.conditionalPoolBonuses[0].condition.selfTagsAll = \"skill_ranks_5plus:knowledge_religion\""
     },
     {
       "id": "M250|items|rod_of_metamagic_empower_lesser|dead_tag_no_src_consumer:metamagic_rod:empower",
