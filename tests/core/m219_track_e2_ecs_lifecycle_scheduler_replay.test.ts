@@ -13,6 +13,7 @@ import { getEntitiesAtPosition } from '../../src/core/ecs/ecs_spatial.ts';
 import { spawnEntity } from '../../src/core/ecs/ecs_spawner.ts';
 import { getGameState, queuePlayerIntent, setGameState } from '../../src/core/game-loop.ts';
 import { clearInputQueue } from '../../src/core/input_queue.ts';
+import { perfTracker } from '../../src/core/performance.ts';
 import {
   CURRENT_REPLAY_BUILD_FINGERPRINT,
   getActiveReplay,
@@ -83,6 +84,7 @@ import { EngineMode, type EntityId, type GameState } from '../../src/types/game-
 import { IntentType } from '../../src/types/intents/intent.enum.ts';
 import { buildOpenArenaState } from '../_helpers/fixtures.ts';
 import { createMemoryStorage } from '../_helpers/mock_browser_storage.ts';
+import { waitForCondition } from '../_helpers/ui_dom.ts';
 
 const ORIGINAL_LOCAL_STORAGE = globalThis.localStorage;
 const ORIGINAL_RAF = globalThis.requestAnimationFrame;
@@ -675,10 +677,58 @@ describe('Milestone 219 — Track E2: ECS Lifecycle, Inventory, Pools, Decks, Sc
     const seed = 4242;
     const sessionA = buildSeededSession(seed);
     startRecording(campaign.manifest.id, seed);
+
+    const yieldsBefore = perfTracker.schedulerSliceYields;
+    const turnCountBeforeMove = perfTracker.turnCount;
+    const moveStartMs = performance.now();
     queuePlayerIntent({ type: IntentType.Move, actorId: sessionA.playerId, dx: 1, dy: 0 });
+    const moveSyncMs = performance.now() - moveStartMs;
+    const moveStillProcessing = isTurnProcessingActive();
+    const moveTurnCountDelta = perfTracker.turnCount - turnCountBeforeMove;
+    const moveSyncYieldDelta = perfTracker.schedulerSliceYields - yieldsBefore;
+    const moveSyncBreakdown = perfTracker.lastTurnBreakdown;
+    await waitForCondition(() => !isTurnProcessingActive());
+    const moveSettleMs = performance.now() - moveStartMs;
+    const moveTotalYieldDelta = perfTracker.schedulerSliceYields - yieldsBefore;
+
+    const yieldsBeforeWait = perfTracker.schedulerSliceYields;
+    const turnCountBeforeWait = perfTracker.turnCount;
+    const waitStartMs = performance.now();
     queuePlayerIntent({ type: IntentType.Wait, actorId: sessionA.playerId });
+    const waitSyncMs = performance.now() - waitStartMs;
+    const waitStillProcessing = isTurnProcessingActive();
+    const waitTurnCountDelta = perfTracker.turnCount - turnCountBeforeWait;
+    const waitSyncYieldDelta = perfTracker.schedulerSliceYields - yieldsBeforeWait;
+    const waitSyncBreakdown = perfTracker.lastTurnBreakdown;
+    await waitForCondition(() => !isTurnProcessingActive());
+    const waitSettleMs = performance.now() - waitStartMs;
+    const waitTotalYieldDelta = perfTracker.schedulerSliceYields - yieldsBeforeWait;
 
     const active = getActiveReplay();
+    console.log(
+      '[ReplayTimingDiag]',
+      JSON.stringify({
+        move: {
+          syncMs: Number(moveSyncMs.toFixed(3)),
+          settleMs: Number(moveSettleMs.toFixed(3)),
+          stillProcessingAfterSync: moveStillProcessing,
+          syncYieldDelta: moveSyncYieldDelta,
+          totalYieldDelta: moveTotalYieldDelta,
+          turnCountDelta: moveTurnCountDelta,
+          breakdown: moveTurnCountDelta > 0 ? moveSyncBreakdown : null
+        },
+        wait: {
+          syncMs: Number(waitSyncMs.toFixed(3)),
+          settleMs: Number(waitSettleMs.toFixed(3)),
+          stillProcessingAfterSync: waitStillProcessing,
+          syncYieldDelta: waitSyncYieldDelta,
+          totalYieldDelta: waitTotalYieldDelta,
+          turnCountDelta: waitTurnCountDelta,
+          breakdown: waitTurnCountDelta > 0 ? waitSyncBreakdown : null
+        },
+        recordedIntentCount: active?.intents.length ?? 0
+      })
+    );
     expect(active).not.toBeNull();
     expect(active!.intents).toHaveLength(2);
     expect(active!.buildFingerprint).toBe(CURRENT_REPLAY_BUILD_FINGERPRINT);
