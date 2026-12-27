@@ -1,0 +1,102 @@
+{
+  "wall_of_fire": {
+    "id": "wall_of_fire",
+    "name": "Wall of Fire",
+    "sourceOrigin": "srd",
+    "description": "Raises an immobile, blazing curtain of violet fire that blocks line of sight and deals 2d6 + 1 per caster level (max +20) fire damage to creatures passing through or standing within it.",
+    "level": 4,
+    "levelByClass": {
+      "wizard": 4,
+      "sorcerer": 4,
+      "druid": 5
+    },
+    "levelByDomain": {
+      "fire": 4
+    },
+    "levelByAccessTag": {},
+    "school": "evocation",
+    "descriptors": [
+      "fire"
+    ],
+    "classification": "spell",
+    "castingTime": "standard",
+    "range": "medium",
+    "duration": "concentration + 1 round/level",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": true,
+      "focus": false,
+      "divineFocus": true,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": true,
+    "savingThrow": {
+      "saveType": "none",
+      "effect": "none"
+    },
+    "targeting": {
+      "mode": "area"
+    },
+    "aoeShape": "wall",
+    "aoeRadiusFt": 15,
+    "effectUnits": [
+      {
+        "unitId": "wall_of_fire_pass_damage",
+        "targetRole": "area_occupant",
+        "type": "damage",
+        "dice": "2d6",
+        "flatBonusScaling": {
+          "baseValue": 0,
+          "perCL": 1,
+          "clStepInterval": 1,
+          "startAboveCL": 0,
+          "maxCap": 20
+        },
+        "damageType": "fire",
+        "savingThrow": {
+          "saveType": "none",
+          "effect": "none"
+        },
+        "allowsSpellResistance": true,
+        "metamagicScalable": true
+      },
+      {
+        "unitId": "wall_of_fire_field",
+        "targetRole": "caster",
+        "type": "spatial_field",
+        "fieldType": "field_wall_of_fire",
+        "radiusFt": 15,
+        "anchorToCaster": false,
+        "blocksLoS": true,
+        "blocksLoE": false,
+        "suppressedTags": [],
+        "hazardDamage": {
+          "dice": "2d6",
+          "flatBonusScaling": {
+            "baseValue": 0,
+            "perCL": 1,
+            "clStepInterval": 1,
+            "startAboveCL": 0,
+            "maxCap": 20
+          },
+          "damageType": "fire",
+          "triggerOn": [
+            "enter",
+            "turn_start"
+          ]
+        }
+      }
+    ],
+    "tags": [
+      "arcane",
+      "divine",
+      "evocation",
+      "fire",
+      "barrier",
+      "spatial_field"
+    ]
+  }
+}

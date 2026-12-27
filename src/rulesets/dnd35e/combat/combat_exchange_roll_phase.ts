@@ -18,6 +18,7 @@ import { resolveAttackRoll, type AttackResolutionResult } from './attack_roll.ts
 import type { DnD35ResolvedStrikeProfile } from './attack_routine.ts';
 import { finalizeStrikeAcfStateUpdates, type resolveSmiteAndChargeContext } from './combat_acf_riders.ts';
 import { resolveNaturalWeaponOnHitRiders, resolveOnDropCleaveFollowup } from './combat_exchange_phases.ts';
+import { resolveIncomingDecoyInterception } from './decoy_interception.ts';
 import { executeDnD35eGrappleAction } from './grapple_resolver.ts';
 import { resolveMeleeHitExaltedAndAuraTriggers } from './invariant_enforcement.ts';
 import { applyPostStrikeRetaliationPhase } from './retaliation_resolver.ts';
@@ -61,9 +62,11 @@ export function resolveStrikeExchangeRollPhase(params: {
   readonly smiteCtx: SmiteAndChargeContext;
   readonly isDecisiveStrike: boolean;
   readonly forcedAttackRoll: number | undefined;
+  readonly forcedDecoyRoll?: number | undefined;
   readonly touchAttackOnly?: boolean | undefined;
   readonly dealsNoHpDamage?: boolean | undefined;
   readonly targetFlatFootedForStrike?: boolean | undefined;
+  readonly attackerUnseenByDefender?: boolean | undefined;
   readonly attackBonusOffset?: number | undefined;
 }): StrikeRollPhaseOutcome {
   const {
@@ -83,9 +86,11 @@ export function resolveStrikeExchangeRollPhase(params: {
     smiteCtx,
     isDecisiveStrike,
     forcedAttackRoll,
+    forcedDecoyRoll,
     touchAttackOnly,
     dealsNoHpDamage,
     targetFlatFootedForStrike,
+    attackerUnseenByDefender,
     attackBonusOffset
   } = params;
   let runningState = params.state;
@@ -131,7 +136,8 @@ export function resolveStrikeExchangeRollPhase(params: {
   const flatFootedTargetAC = effectiveIsTouch
     ? Math.min(defenderEval.dagResult.acBreakdown.touchAC, defenderEval.dagResult.acBreakdown.flatFootedAC)
     : brilliantAdjustedDefenderEval.dagResult.acBreakdown.flatFootedAC;
-  const targetAC = targetFlatFootedForStrike === true ? Math.min(baseTargetAC, flatFootedTargetAC) : baseTargetAC;
+  const denyDefenderDexForStrike = targetFlatFootedForStrike === true || attackerUnseenByDefender === true;
+  const targetAC = denyDefenderDexForStrike ? Math.min(baseTargetAC, flatFootedTargetAC) : baseTargetAC;
 
   const isIncorporealWithoutGhostTouch =
     defenderSelfTags.includes(`${DND35E_TAG_PREFIX.Subtype}incorporeal`) &&
@@ -236,6 +242,35 @@ export function resolveStrikeExchangeRollPhase(params: {
       (rerollRes.total !== rollResult.totalAttackRoll || rerollRes.naturalRoll !== rollResult.naturalAttackRoll)
     ) {
       rollResult = rerolledOutcome;
+    }
+  }
+
+  if (!rollResult.missedDueToConcealment && !rollResult.missedDueToNonVisual) {
+    const decoyRes = resolveIncomingDecoyInterception({
+      state: runningState,
+      attackerId,
+      defenderId,
+      attackTotal: rollResult.totalAttackRoll,
+      naturalAttackRoll: rollResult.naturalAttackRoll,
+      autoHit: strike.autoHit === true,
+      attackerEval,
+      defenderEval,
+      attackerSelfTags,
+      defenderSelfTags,
+      ...(forcedDecoyRoll !== undefined ? { forcedDecoyRoll } : {})
+    });
+    runningState = decoyRes.state;
+    if (decoyRes.intercepted) {
+      runningState = finalizeStrikeAcfStateUpdates({
+        state: runningState,
+        attackerId,
+        defenderId,
+        attackerSelfTags,
+        hit: false,
+        smiteCtx,
+        isDecisiveStrike
+      });
+      return { hit: false, state: runningState };
     }
   }
 

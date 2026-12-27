@@ -35,7 +35,11 @@
       "effect": "harmless"
     },
     "targeting": {
-      "mode": "area"
+      "mode": "area",
+      "validTargetCategories": [
+        "ally",
+        "self"
+      ]
     },
     "aoeShape": "burst",
     "aoeRadiusFt": 50,
@@ -44,6 +48,10 @@
         "type": "stat_bundle",
         "unitId": "bless_buff",
         "targetRole": "secondary_ally",
+        "validTargetCategories": [
+          "ally",
+          "self"
+        ],
         "effectBundle": {
           "bundleId": "bless_buff_bundle",
           "name": "Bless",
@@ -58,12 +66,14 @@
             },
             {
               "id": "bless_fear_save_bonus",
-              "target": "saving_throw",
+              "target": "saves",
               "value": 1,
               "type": "morale",
-              "effectTags": [
-                "descriptor:fear"
-              ]
+              "condition": {
+                "effectTagsAny": [
+                  "descriptor:fear"
+                ]
+              }
             }
           ],
           "ruleOverrides": [],

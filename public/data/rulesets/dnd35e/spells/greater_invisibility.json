@@ -42,13 +42,7 @@
       "ruleOverrides": [
         {
           "id": "gi_invisible",
-          "ruleKey": "is_invisible",
-          "value": true,
-          "priority": 10
-        },
-        {
-          "id": "gi_no_break",
-          "ruleKey": "invisibility_persists_on_attack",
+          "ruleKey": "invisible",
           "value": true,
           "priority": 10
         }

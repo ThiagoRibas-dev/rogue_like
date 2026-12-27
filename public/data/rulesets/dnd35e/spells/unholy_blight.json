@@ -2,10 +2,10 @@
   "unholy_blight": {
     "id": "unholy_blight",
     "name": "Unholy Blight",
-    "description": "Unleashes cold, clammy unholy power dealing 1d8 damage per 2 CL (max 5d8) to good creatures and sickening them for 1d4 rounds.",
+    "description": "Unleashes cold, clammy unholy power dealing 1d8 damage per 2 CL (max 5d8) to good creatures (1d6/CL max 10d6 to good outsiders), half damage to neutral creatures, and sickening good creatures for 1d4 rounds (Will partial).",
     "level": 4,
     "levelByClass": { "cleric": 4 },
-    "levelByDomain": {},
+    "levelByDomain": { "evil": 4 },
     "levelByAccessTag": {},
     "school": "evocation",
     "descriptors": ["evil"],
@@ -16,27 +16,85 @@
     "components": { "verbal": true, "somatic": true, "material": false, "focus": false, "divineFocus": false, "sacrifice": false, "corrupt": false, "casterCosts": [] },
     "allowsSpellResistance": true,
     "savingThrow": { "saveType": "will", "effect": "partial" },
+    "targeting": { "mode": "area" },
     "aoeShape": "burst",
     "aoeRadiusFt": 20,
-    "damageDice": "5d8",
-    "damageType": "untyped",
     "effectUnits": [
       {
-        "unitId": "unholy_blight_dmg",
+        "unitId": "unholy_blight_good_dmg",
         "targetRole": "area_occupant",
+        "condition": {
+          "targetTagsAll": ["alignment:good"],
+          "targetTagsNone": ["type:outsider"]
+        },
         "savingThrow": { "saveType": "will", "effect": "half" },
+        "allowsSpellResistance": true,
         "type": "damage",
         "dice": "1d8",
+        "diceCountScaling": {
+          "baseValue": 0,
+          "perCL": 1,
+          "clStepInterval": 2,
+          "startAboveCL": 0,
+          "minCap": 1,
+          "maxCap": 5
+        },
+        "damageType": "untyped",
+        "metamagicScalable": true
+      },
+      {
+        "unitId": "unholy_blight_good_outsider_dmg",
+        "targetRole": "area_occupant",
+        "condition": {
+          "targetTagsAll": ["alignment:good", "type:outsider"]
+        },
+        "savingThrow": { "saveType": "will", "effect": "half" },
+        "allowsSpellResistance": true,
+        "type": "damage",
+        "dice": "1d6",
+        "diceCountScaling": {
+          "baseValue": 0,
+          "perCL": 1,
+          "clStepInterval": 1,
+          "startAboveCL": 0,
+          "minCap": 1,
+          "maxCap": 10
+        },
+        "damageType": "untyped",
+        "metamagicScalable": true
+      },
+      {
+        "unitId": "unholy_blight_neutral_dmg",
+        "targetRole": "area_occupant",
+        "condition": {
+          "targetTagsNone": ["alignment:good", "alignment:evil"]
+        },
+        "savingThrow": { "saveType": "will", "effect": "half" },
+        "allowsSpellResistance": true,
+        "type": "damage",
+        "dice": "1d4",
+        "diceCountScaling": {
+          "baseValue": 0,
+          "perCL": 1,
+          "clStepInterval": 2,
+          "startAboveCL": 0,
+          "minCap": 1,
+          "maxCap": 5
+        },
         "damageType": "untyped",
         "metamagicScalable": true
       },
       {
         "unitId": "unholy_blight_sicken",
         "targetRole": "area_occupant",
+        "condition": {
+          "targetTagsAll": ["alignment:good"]
+        },
         "savingThrow": { "saveType": "will", "effect": "negates" },
+        "allowsSpellResistance": true,
         "type": "condition",
         "conditionId": "sickened",
-        "durationRoundsScaling": { "baseValue": 2, "perCL": 0, "clStepInterval": 1, "startAboveCL": 0 },
+        "duration": "1d4 rounds",
         "eachRoundSaveRetry": false,
         "curesConditions": []
       }

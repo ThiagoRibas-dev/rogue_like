@@ -84,6 +84,24 @@
         "vulnerabilities": [],
         "energyResistances": {},
         "activatedAbilities": []
+      },
+      {
+        "bundleId": "vampire_spawn_sunlight_vulnerability",
+        "name": "Sunlight Vulnerability",
+        "category": "ex",
+        "usageMode": "passive",
+        "modifiers": [],
+        "ruleOverrides": [],
+        "grantedTags": [
+          "trait:sunlight_vulnerability"
+        ],
+        "grantedFeats": [],
+        "virtualFeatGrants": [],
+        "classSkillsAdded": [],
+        "immunities": [],
+        "vulnerabilities": [],
+        "energyResistances": {},
+        "activatedAbilities": []
       }
     ],
     "weaponFamiliarityIds": [],

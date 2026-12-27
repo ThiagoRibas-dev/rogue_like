@@ -148,8 +148,13 @@ describe('Milestone 116: Tag-Driven Modular Spell Architecture & 0th-3rd Level S
     });
     expect(undeadUnits.map((u) => u.unitId)).toEqual(['searing_undead_damage']);
 
+    const constructUnits = evaluateSpellEffectUnitsForTarget(searing, {
+      targetTags: ['type:construct']
+    });
+    expect(constructUnits.map((u) => u.unitId)).toEqual(['searing_construct_damage']);
+
     const vampireUnits = evaluateSpellEffectUnitsForTarget(searing, {
-      targetTags: ['type:undead', 'vulnerability:light']
+      targetTags: ['type:undead', 'trait:sunlight_vulnerability']
     });
     expect(vampireUnits.map((u) => u.unitId)).toEqual(['searing_vulnerable_undead_damage']);
   });

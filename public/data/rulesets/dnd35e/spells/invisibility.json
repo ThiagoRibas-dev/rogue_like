@@ -47,6 +47,7 @@
       "name": "Invisibility",
       "category": "trait",
       "usageMode": "passive",
+      "breaksOnHostileAction": true,
       "modifiers": [
         {
           "id": "invis_hide_bonus",
@@ -63,8 +64,7 @@
         }
       ],
       "grantedTags": [
-        "invisible",
-        "concealment:total"
+        "invisible"
       ],
       "immunities": [],
       "vulnerabilities": [],
@@ -90,7 +90,6 @@
           "ruleOverrides": [],
           "grantedTags": [
             "invisible",
-            "concealment:total",
             "concealed:visual"
           ],
           "immunities": [],

@@ -1,0 +1,82 @@
+{
+  "message": {
+    "id": "message",
+    "name": "Message",
+    "sourceOrigin": "srd",
+    "description": "Establishes a whispered communication link with pointed creatures within medium range, granting a +2 circumstance bonus on Listen checks to receive whispered replies.",
+    "level": 0,
+    "levelByClass": {
+      "wizard": 0,
+      "sorcerer": 0,
+      "bard": 0
+    },
+    "levelByDomain": {},
+    "levelByAccessTag": {},
+    "school": "transmutation",
+    "descriptors": [
+      "language_dependent"
+    ],
+    "classification": "spell",
+    "castingTime": "standard",
+    "range": "medium",
+    "duration": "10 min/level",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": false,
+      "focus": true,
+      "divineFocus": false,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": false,
+    "savingThrow": {
+      "saveType": "none",
+      "effect": "none"
+    },
+    "targeting": {
+      "mode": "multi_creature"
+    },
+    "aoeShape": "single",
+    "aoeRadiusFt": 0,
+    "effectUnits": [
+      {
+        "unitId": "message_whisper_unit",
+        "targetRole": "primary_target",
+        "type": "stat_bundle",
+        "effectBundle": {
+          "bundleId": "message_bundle",
+          "name": "Message",
+          "category": "trait",
+          "usageMode": "passive",
+          "modifiers": [
+            {
+              "id": "message_whisper_listen",
+              "target": "skill:listen",
+              "value": 2,
+              "type": "circumstance"
+            }
+          ],
+          "ruleOverrides": [],
+          "grantedTags": [
+            "message_whisper_link"
+          ],
+          "grantedFeats": [],
+          "virtualFeatGrants": [],
+          "classSkillsAdded": [],
+          "immunities": [],
+          "vulnerabilities": [],
+          "energyResistances": {},
+          "activatedAbilities": []
+        }
+      }
+    ],
+    "tags": [
+      "arcane",
+      "transmutation",
+      "language_dependent",
+      "social"
+    ]
+  }
+}

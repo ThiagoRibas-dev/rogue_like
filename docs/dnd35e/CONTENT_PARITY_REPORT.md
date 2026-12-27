@@ -4,18 +4,18 @@
 
 ## 1. Executive Summary
 
-- **Ruleset files scanned:** **1817** JSON files across **21** subdirectories + **12** top-level files (`public/data/rulesets/dnd35e/`).
-- **Units evaluated:** **2483** (class `featureDetails` entries scored individually).
-- **Actionable findings (non-`wired`):** **166**
+- **Ruleset files scanned:** **1832** JSON files across **21** subdirectories + **12** top-level files (`public/data/rulesets/dnd35e/`).
+- **Units evaluated:** **2498** (class `featureDetails` entries scored individually).
+- **Actionable findings (non-`wired`):** **149**
 - **Campaigns scanned:** **5** (`default`, `dnd35e-crypt`, `megacampaign`, `realms-of-shroudgarde`, `shroudgarde`) — **50** drift records across Tiers A–C.
 
 ### Classification Totals (Unit-Level)
 
 | Classification | Units |
 | --- | ---: |
-| `wired` | 2209 |
+| `wired` | 2238 |
 | `prose-only` | 97 |
-| `tag-or-schema-mismatch` | 53 |
+| `tag-or-schema-mismatch` | 39 |
 | `missing-reference` | 0 |
 | `intentionally-narrative` | 124 |
 
@@ -24,7 +24,7 @@
 | Remediation Triage | Findings |
 | --- | ---: |
 | Pure JSON Fixes (`json-only`) | 95 |
-| Engine Primitive Gaps (`engine-primitive-gap`) | 65 |
+| Engine Primitive Gaps (`engine-primitive-gap`) | 48 |
 | Schema & Tag Alignment (`schema-or-tag-alignment`) | 2 |
 | Cross-Campaign Drift (`cross-campaign-drift`) | 0 |
 | Manual Review / ID-Wired Verification (`manual-review`) | 4 |
@@ -59,7 +59,7 @@
 | `skills` | 56 | 56 | 55 | 0 | 0 | 0 | 1 |
 | `soulmelds` | 4 | 4 | 4 | 0 | 0 | 0 | 0 |
 | `species_compatibility.json` | 1 | 15 | 15 | 0 | 0 | 0 | 0 |
-| `spells` | 526 | 526 | 498 | 0 | 27 | 0 | 1 |
+| `spells` | 541 | 541 | 527 | 0 | 13 | 0 | 1 |
 | `stage_tables.json` | 1 | 19 | 19 | 0 | 0 | 0 | 0 |
 | `status.json` | 1 | 13 | 12 | 1 | 0 | 0 | 0 |
 | `subtypes` | 25 | 25 | 25 | 0 | 0 | 0 | 0 |
@@ -83,7 +83,7 @@
 | **M245** | Skills, Skill Tricks & Alternate Subsystems Parity | 0 | 0 | 0 | 0 | 0 |
 | **M246** | Spells (Conj/Necro/Univ), Conditions, Diseases & Poisons | 0 | 0 | 0 | 0 | 0 |
 | **M247** | Spells — Abjuration & Divination | 0 | 0 | 0 | 0 | 0 |
-| **M248** | Spells — Evocation, Enchantment & Illusion | 17 | 17 | 0 | 0 | 0 |
+| **M248** | Spells — Evocation, Enchantment & Illusion | 0 | 0 | 0 | 0 | 0 |
 | **M249** | Spells — Transmutation | 18 | 16 | 2 | 0 | 0 |
 | **M250** | Items, Item Enhancements & Crafting Rules | 58 | 32 | 0 | 23 | 3 |
 | **M251** | Ruleset Status/Effects & All 5 Campaigns Alignment | 1 | 0 | 0 | 1 | 0 |
@@ -229,29 +229,9 @@ _0 automated findings — perform manual SRD spot-check during milestone audit._
 
 _0 automated findings — perform manual SRD spot-check during milestone audit._
 
-### M248 — Spells — Evocation, Enchantment & Illusion (17 findings)
+### M248 — Spells — Evocation, Enchantment & Illusion (0 findings)
 
-#### Engine Primitive Gaps (17)
-
-| Entry | Classification | Confidence | Code | Details |
-| --- | --- | --- | --- | --- |
-| `spells/blessing_of_the_righteous` | `tag-or-schema-mismatch` | `high` | `dead_tag_no_src_consumer` | Prefixed tag "bonus_damage:1d6:positive" uses unregistered namespace "bonus_damage:" with zero consumers in src/. *(evidence: `blessing_of_the_righteous.effectUnits[0].effectBundle.grantedTags = "bonus_damag`)* |
-| `spells/bloodbriars` | `tag-or-schema-mismatch` | `high` | `dead_tag_no_src_consumer` | Prefixed tag "hazard:movement_thorns" uses unregistered namespace "hazard:" with zero consumers in src/. *(evidence: `bloodbriars.effectUnits[1].effectBundle.grantedTags = "hazard:movement_thorns"`)* |
-| `spells/blur` | `tag-or-schema-mismatch` | `high` | `dead_tag_no_src_consumer` | Prefixed tag "concealment:20" uses unregistered namespace "concealment:" with zero consumers in src/. *(evidence: `blur.effectBundle.grantedTags = "concealment:20"`)* |
-| `spells/displacement` | `tag-or-schema-mismatch` | `high` | `dead_tag_no_src_consumer` | Prefixed tag "concealment:50" uses unregistered namespace "concealment:" with zero consumers in src/. *(evidence: `displacement.effectBundle.grantedTags = "concealment:50"`)* |
-| `spells/false_vision` | `tag-or-schema-mismatch` | `high` | `dead_tag_no_src_consumer` | Prefixed tag "ward:false_vision" uses unregistered namespace "ward:" with zero consumers in src/. *(evidence: `false_vision.effectUnits[0].effectBundle.grantedTags = "ward:false_vision"`)* |
-| `spells/false_vision` | `tag-or-schema-mismatch` | `high` | `unknown_rule_key` | RuleOverride ruleKey "anti_scrying_false_vision" has no consumer in src/rulesets/dnd35e/. *(evidence: `false_vision.effectUnits[0].effectBundle.ruleOverrides.ruleKey = "anti_scrying_f`)* |
-| `spells/fire_shield` | `tag-or-schema-mismatch` | `high` | `unknown_rule_key` | RuleOverride ruleKey "retaliatory_damage_dice" has no consumer in src/rulesets/dnd35e/. *(evidence: `fire_shield.effectBundle.ruleOverrides.ruleKey = "retaliatory_damage_dice"`)* |
-| `spells/greater_invisibility` | `tag-or-schema-mismatch` | `high` | `unknown_rule_key` | RuleOverride ruleKey "invisibility_persists_on_attack" has no consumer in src/rulesets/dnd35e/. *(evidence: `greater_invisibility.effectBundle.ruleOverrides.ruleKey = "invisibility_persists`)* |
-| `spells/greater_invisibility` | `tag-or-schema-mismatch` | `high` | `unknown_rule_key` | RuleOverride ruleKey "is_invisible" has no consumer in src/rulesets/dnd35e/. *(evidence: `greater_invisibility.effectBundle.ruleOverrides.ruleKey = "is_invisible"`)* |
-| `spells/imbue_with_spell_ability` | `tag-or-schema-mismatch` | `high` | `unknown_rule_key` | RuleOverride ruleKey "imbued_spell_ability_active" has no consumer in src/rulesets/dnd35e/. *(evidence: `imbue_with_spell_ability.effectUnits[0].effectBundle.ruleOverrides.ruleKey = "im`)* |
-| `spells/invisibility` | `tag-or-schema-mismatch` | `high` | `dead_tag_no_src_consumer` | Prefixed tag "concealment:total" uses unregistered namespace "concealment:" with zero consumers in src/. *(evidence: `invisibility.effectBundle.grantedTags = "concealment:total"`)* |
-| `spells/magic_aura` | `tag-or-schema-mismatch` | `high` | `unknown_rule_key` | RuleOverride ruleKey "aura_masking_active" has no consumer in src/rulesets/dnd35e/. *(evidence: `magic_aura.effectUnits[0].effectBundle.ruleOverrides.ruleKey = "aura_masking_act`)* |
-| `spells/mirror_image` | `tag-or-schema-mismatch` | `high` | `unknown_rule_key` | RuleOverride ruleKey "mirror_image_active" has no consumer in src/rulesets/dnd35e/. *(evidence: `mirror_image.effectBundle.ruleOverrides.ruleKey = "mirror_image_active"`)* |
-| `spells/righteous_wrath_of_the_faithful` | `tag-or-schema-mismatch` | `high` | `dead_tag_no_src_consumer` | Prefixed tag "effect_group:haste_extra_attack" uses unregistered namespace "effect_group:" with zero consumers in src/. *(evidence: `righteous_wrath_of_the_faithful.effectUnits[0].effectBundle.grantedTags = "effec`)* |
-| `spells/screen` | `tag-or-schema-mismatch` | `high` | `dead_tag_no_src_consumer` | Prefixed tag "ward:screen" uses unregistered namespace "ward:" with zero consumers in src/. *(evidence: `screen.effectUnits[1].effectBundle.grantedTags = "ward:screen"`)* |
-| `spells/screen` | `tag-or-schema-mismatch` | `high` | `unknown_rule_key` | RuleOverride ruleKey "screen_illusion_active" has no consumer in src/rulesets/dnd35e/. *(evidence: `screen.effectUnits[1].effectBundle.ruleOverrides.ruleKey = "screen_illusion_acti`)* |
-| `spells/searing_light` | `tag-or-schema-mismatch` | `high` | `dead_tag_no_src_consumer` | Prefixed tag "vulnerability:light" uses unregistered namespace "vulnerability:" with zero consumers in src/. *(evidence: `searing_light.effectUnits[1].condition.targetTagsNone = "vulnerability:light"`)* |
+_0 automated findings — perform manual SRD spot-check during milestone audit._
 
 ### M249 — Spells — Transmutation (18 findings)
 

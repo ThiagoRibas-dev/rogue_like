@@ -1,0 +1,85 @@
+{
+  "wind_wall": {
+    "id": "wind_wall",
+    "name": "Wind Wall",
+    "sourceOrigin": "srd",
+    "description": "Creates an invisible vertical curtain of howling wind that deflects arrows, bolts, and other small ranged projectiles while dispersing gases and fog.",
+    "level": 3,
+    "levelByClass": {
+      "wizard": 3,
+      "sorcerer": 3,
+      "cleric": 3,
+      "druid": 3,
+      "ranger": 2
+    },
+    "levelByDomain": {
+      "air": 3
+    },
+    "levelByAccessTag": {},
+    "school": "evocation",
+    "descriptors": [
+      "air"
+    ],
+    "classification": "spell",
+    "castingTime": "standard",
+    "range": "medium",
+    "duration": "1 round/level",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": true,
+      "focus": false,
+      "divineFocus": true,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": true,
+    "savingThrow": {
+      "saveType": "none",
+      "effect": "none"
+    },
+    "targeting": {
+      "mode": "spatial_zone"
+    },
+    "aoeShape": "wall",
+    "aoeRadiusFt": 15,
+    "effectUnits": [
+      {
+        "unitId": "wind_wall_field",
+        "targetRole": "caster",
+        "type": "spatial_field",
+        "fieldType": "field_wind_wall",
+        "radiusFt": 15,
+        "anchorToCaster": false,
+        "blocksLoS": false,
+        "blocksLoE": false,
+        "suppressedTags": [],
+        "interactionWards": [
+          {
+            "id": "wind_wall_ranged_block",
+            "gatedActions": [
+              "attack"
+            ],
+            "condition": {
+              "effectTagsAny": [
+                "ranged"
+              ]
+            },
+            "bypassGate": "none",
+            "breaksOnWardedAttack": false,
+            "breakScope": "entire_effect"
+          }
+        ]
+      }
+    ],
+    "tags": [
+      "arcane",
+      "divine",
+      "evocation",
+      "air",
+      "barrier",
+      "spatial_field"
+    ]
+  }
+}

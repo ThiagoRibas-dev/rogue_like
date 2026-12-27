@@ -44,9 +44,20 @@ const DEFAULT_TAG_TREMORSENSE_FT = 60;
 const DEFAULT_TAG_SCENT_FT = 30;
 const DEFAULT_TRUE_SEEING_RANGE_FT = 120;
 const DUSTED_TAG_ID = 'dusted';
+const DUSTED_INVISIBLE_CONCEALMENT_PERCENT = 20;
 const ROUNDS_PER_MINUTE = 10;
 const DOWNWIND_SCENT_MULTIPLIER = 2;
 const UPWIND_SCENT_MULTIPLIER = 0.5;
+
+/** Standard D&D 3.5e attack bonus granted to an attacker who is unseen by their defender (PHB p. 151–152). */
+export const UNSEEN_ATTACKER_ATTACK_BONUS = 2;
+
+/** Outcome of evaluating whether an attacker is unseen by their defender (PHB p. 151–152). */
+export interface UnseenAttackerEvaluationResult {
+  readonly attackerUnseenByDefender: boolean;
+  readonly denyDefenderDex: boolean;
+  readonly unseenAttackBonus: number;
+}
 
 type SenseOverlayAction = Extract<DnD35PoolActionDescriptor, { readonly kind: 'sense_overlay' }>;
 type ProximitySweepAction = Extract<DnD35PoolActionDescriptor, { readonly kind: 'proximity_sense_sweep' }>;
@@ -282,6 +293,12 @@ export function resolveActorCombatConcealment(params: {
     tgtEval?.dagResult.naturalConcealmentPercent ?? 0,
     params.explicitNaturalConcealmentPercent ?? 0
   );
+  const targetInvisible =
+    tgtSelfTags.includes(DND35E_TRAIT_TAG.Invisible) ||
+    tgtSelfTags.includes(DND35E_STATUS_TAG.ConditionInvisible) ||
+    tgtSelfTags.includes(DND35E_STATUS_TAG.Invisible) ||
+    hasRuleFlag(tgtEval, DND35E_RULE_KEY.Invisible);
+  const targetDusted = isTargetPhysicallyDusted(state, targetId);
 
   if (!obsPos || !tgtPos) {
     let fallbackVisual = 0;
@@ -291,6 +308,19 @@ export function resolveActorCombatConcealment(params: {
       const magSurvives = !pierceMagicalConcealment && !suppressTargetMagicalConcealment ? dagMagicalConcealment : 0;
       const natSurvives = !pierceNaturalConcealment ? dagNaturalConcealment : 0;
       fallbackVisual = Math.max(magSurvives, natSurvives);
+      if (targetInvisible && !suppressTargetInvisibility) {
+        const obsSenses = resolveActorEffectiveSensoryProfile(state, observerId, obsEval);
+        const seesInvis =
+          obsSenses.seeInvisibility === true ||
+          (obsSenses.trueSeeingRangeFt ?? 0) > 0 ||
+          obsSenses.blindsightRangeFt > 0;
+        if (!seesInvis) {
+          fallbackVisual = Math.max(
+            fallbackVisual,
+            targetDusted ? DUSTED_INVISIBLE_CONCEALMENT_PERCENT : TOTAL_CONCEALMENT_MISS_CHANCE_PERCENT
+          );
+        }
+      }
     }
     if (params.observerAvertingGaze === true) {
       fallbackVisual = Math.max(fallbackVisual, TOTAL_CONCEALMENT_MISS_CHANCE_PERCENT);
@@ -323,13 +353,7 @@ export function resolveActorCombatConcealment(params: {
     targetSelfTags: tgtSelfTags
   });
   const observerSenses: SensoryProfile = { ...rawObserverSenses, scentRangeFt: effScentRangeFt };
-  const targetInvisible =
-    tgtSelfTags.includes(DND35E_TRAIT_TAG.Invisible) ||
-    tgtSelfTags.includes(DND35E_STATUS_TAG.ConditionInvisible) ||
-    tgtSelfTags.includes(DND35E_STATUS_TAG.Invisible) ||
-    hasRuleFlag(tgtEval, DND35E_RULE_KEY.Invisible);
   const targetBlurred = tgtSelfTags.includes(DND35E_TRAIT_TAG.Blurred);
-  const targetDusted = isTargetPhysicallyDusted(state, targetId);
 
   const combinedMagical = Math.max(dagMagicalConcealment, spatialObscurement.magicalVisualPercent);
   const combinedNatural = Math.max(dagNaturalConcealment, spatialObscurement.naturalPhysicalPercent);
@@ -361,6 +385,60 @@ export function resolveActorCombatConcealment(params: {
     visible: visualConcealmentPercent < TOTAL_CONCEALMENT_MISS_CHANCE_PERCENT,
     pinpointed: sensory.pinpointed,
     blocksAoO: visualConcealmentPercent >= TOTAL_CONCEALMENT_MISS_CHANCE_PERCENT
+  };
+}
+
+/**
+ * Evaluates whether `attackerId` is visually unseen by `defenderId` via the canonical
+ * `resolveActorCombatConcealment` SPOC (in reverse: defender observing attacker).
+ *
+ * Per PHB p. 151–152, an unseen attacker denies the defender's Dex bonus to AC (honoring
+ * Uncanny Dodge downstream via `flatFootedAC`) and gains a `+2` attack bonus — suppressed
+ * when the defender is already `blinded` (`-2 AC`) to avoid double-dipping.
+ *
+ * @param params Structured attacker/defender perception inputs.
+ * @returns Unseen status, Dex-denial flag, and applicable unseen attack bonus (`0` or `2`).
+ */
+export function evaluateUnseenAttackerStatus(params: {
+  readonly state: GameState;
+  readonly attackerId: EntityId;
+  readonly defenderId: EntityId;
+  readonly attackerEval?: DnD35EntityDAGResult | null | undefined;
+  readonly defenderEval?: DnD35EntityDAGResult | null | undefined;
+  readonly attackerPos?: PositionComponent | undefined;
+  readonly defenderPos?: PositionComponent | undefined;
+}): UnseenAttackerEvaluationResult {
+  const { state, attackerId, defenderId } = params;
+  const atkEval = params.attackerEval !== undefined ? params.attackerEval : evaluateDnD35eEntityDAG(state, attackerId);
+  const defEval = params.defenderEval !== undefined ? params.defenderEval : evaluateDnD35eEntityDAG(state, defenderId);
+
+  const reversePerception = resolveActorCombatConcealment({
+    state,
+    observerId: defenderId,
+    targetId: attackerId,
+    observerEval: defEval,
+    targetEval: atkEval,
+    ...(params.defenderPos ? { observerPos: params.defenderPos } : {}),
+    ...(params.attackerPos ? { targetPos: params.attackerPos } : {})
+  });
+
+  if (reversePerception.visualConcealmentPercent < TOTAL_CONCEALMENT_MISS_CHANCE_PERCENT) {
+    return {
+      attackerUnseenByDefender: false,
+      denyDefenderDex: false,
+      unseenAttackBonus: 0
+    };
+  }
+
+  const defenderSelfTags = defEval?.selfTags ?? [];
+  const defenderBlinded =
+    defenderSelfTags.includes(DND35E_STATUS_TAG.ConditionBlinded) ||
+    (defEval?.dndData.conditions.includes('blinded') ?? false);
+
+  return {
+    attackerUnseenByDefender: true,
+    denyDefenderDex: true,
+    unseenAttackBonus: defenderBlinded ? 0 : UNSEEN_ATTACKER_ATTACK_BONUS
   };
 }
 

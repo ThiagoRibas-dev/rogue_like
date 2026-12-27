@@ -34,9 +34,24 @@
       "saveType": "none",
       "effect": "none"
     },
-    "aoeShape": "single",
-    "aoeRadiusFt": 0,
+    "aoeShape": "emanation",
+    "aoeRadiusFt": 40,
     "effectUnits": [
+      {
+        "unitId": "false_vision_field",
+        "targetRole": "area_occupant",
+        "type": "spatial_field",
+        "fieldType": "field_false_vision",
+        "radiusFt": 40,
+        "anchorToCaster": false,
+        "blocksLoS": false,
+        "blocksLoE": false,
+        "suppressedTags": [],
+        "illusionMaskProfile": {
+          "maskKind": "false_scrying",
+          "falseSceneSummary": "Your scrying reveals an unremarkable, mundane scene."
+        }
+      },
       {
         "unitId": "false_vision_ward",
         "targetRole": "primary_target",
@@ -47,17 +62,14 @@
           "category": "trait",
           "usageMode": "passive",
           "modifiers": [],
-          "ruleOverrides": [
-            {
-              "id": "false_vision_rule",
-              "ruleKey": "anti_scrying_false_vision",
-              "value": true,
-              "priority": 10
-            }
-          ],
+          "ruleOverrides": [],
           "grantedTags": [
-            "ward:false_vision"
+            "false_vision_active"
           ],
+          "illusionMaskProfile": {
+            "maskKind": "false_scrying",
+            "falseSceneSummary": "Your scrying reveals an unremarkable, mundane scene."
+          },
           "grantedFeats": [],
           "virtualFeatGrants": [],
           "classSkillsAdded": [],

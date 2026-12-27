@@ -1,0 +1,73 @@
+{
+  "dancing_lights": {
+    "id": "dancing_lights",
+    "name": "Dancing Lights",
+    "sourceOrigin": "srd",
+    "description": "Conjures up to four glowing lanterns, torches, or a faintly glowing humanoid shape that shed shadowy illumination in a 20-foot radius.",
+    "level": 0,
+    "levelByClass": {
+      "wizard": 0,
+      "sorcerer": 0,
+      "bard": 0
+    },
+    "levelByDomain": {},
+    "levelByAccessTag": {},
+    "school": "evocation",
+    "descriptors": [
+      "light"
+    ],
+    "classification": "spell",
+    "castingTime": "standard",
+    "range": "medium",
+    "duration": "1 minute",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": false,
+      "focus": false,
+      "divineFocus": false,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": false,
+    "savingThrow": {
+      "saveType": "none",
+      "effect": "none"
+    },
+    "targeting": {
+      "mode": "spatial_zone"
+    },
+    "aoeShape": "emanation",
+    "aoeRadiusFt": 20,
+    "effectUnits": [
+      {
+        "unitId": "dancing_lights_field",
+        "targetRole": "caster",
+        "type": "spatial_field",
+        "fieldType": "field_dancing_lights",
+        "radiusFt": 20,
+        "anchorToCaster": false,
+        "blocksLoS": false,
+        "blocksLoE": false,
+        "suppressedTags": [],
+        "illuminationOverride": {
+          "level": "shadowy",
+          "spellLevel": 0,
+          "descriptors": [
+            "light"
+          ],
+          "yieldsToDescriptors": [
+            "darkness"
+          ]
+        }
+      }
+    ],
+    "tags": [
+      "arcane",
+      "evocation",
+      "light",
+      "spatial_field"
+    ]
+  }
+}

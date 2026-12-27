@@ -10,7 +10,7 @@ import {
   type TacticalDoctrineComponent
 } from '../../../types/components.types.ts';
 import type { EntityId, GameState } from '../../../types/game-state.types.ts';
-import type { DnD35EntityDAGResult } from '../cartridge/dnd35e_dag_adapter.ts';
+import { evaluateDnD35eEntityDAG, type DnD35EntityDAGResult } from '../cartridge/dnd35e_dag_adapter.ts';
 import { DND35E_COMBAT_EFFECT_TAG, DND35E_RULE_KEY, DND35E_STATUS_TAG } from '../constants/protocol_keys.constants.ts';
 import { isAttackBlockedByPlanarPhase } from '../magic/planar_transit_resolver.ts';
 import { resolvePsionicFocusRiders } from '../magic/metapsionic_resolver.ts';
@@ -72,6 +72,7 @@ export interface StrikeExchangeParams {
   readonly defenderHpRemaining: number;
   readonly cleavesUsedThisTurn: number;
   readonly forcedAttackRoll?: number | undefined;
+  readonly forcedDecoyRoll?: number | undefined;
   readonly forcedRiderSaveRoll?: number | undefined;
   readonly isChargeAttack?: boolean | undefined;
   readonly interaction?: InteractionChain | undefined;
@@ -173,12 +174,17 @@ export function executeCombatStrikeExchange(params: StrikeExchangeParams): Strik
         })
       : strikeChain;
 
+  const liveAttackerEval =
+    strikeIndex > 0 ? (evaluateDnD35eEntityDAG(runningState, attackerId) ?? attackerEval) : attackerEval;
+  const liveAttackerData = strikeIndex > 0 ? liveAttackerEval.dndData : attackerData;
+  const liveAttackerSelfTags = strikeIndex > 0 ? liveAttackerEval.selfTags : attackerSelfTags;
+
   const sysContent = getDnD35SystemContent(runningState.campaign);
   const { attackerWeaponRiders, strikeWeaponTags, bypassTags } = collectAttackerWeaponStrikeRidersAndBypassTags({
     state: runningState,
     attackerId,
-    attackerData,
-    attackerSelfTags,
+    attackerData: liveAttackerData,
+    attackerSelfTags: liveAttackerSelfTags,
     defenderSelfTags,
     strike,
     extraBypassTags: params.strikeOverlay?.extraBypassTags,
@@ -186,6 +192,8 @@ export function executeCombatStrikeExchange(params: StrikeExchangeParams): Strik
     sysContent
   });
 
+  // PHB p. 245: Resolve pre-attack unseen advantage BEFORE breaking `breaksOnHostileAction` statuses
+  // (e.g., Invisibility), so strike #1 retains its unseen bonus/Dex-denial while iterative strikes #2+ do not.
   const preContext = resolveStrikePreAttackContext(
     runningState,
     attackerId,
@@ -193,16 +201,16 @@ export function executeCombatStrikeExchange(params: StrikeExchangeParams): Strik
     strike,
     strikeIndex,
     totalStrikes,
-    attackerData,
+    liveAttackerData,
     defenderData,
-    attackerSelfTags,
+    liveAttackerSelfTags,
     defenderSelfTags,
-    attackerEval,
+    liveAttackerEval,
     defenderEval,
     params.isChargeAttack,
     bypassTags
   );
-  const planarCheck = isAttackBlockedByPlanarPhase(attackerData, defenderData, bypassTags);
+  const planarCheck = isAttackBlockedByPlanarPhase(liveAttackerData, defenderData, bypassTags);
   if (planarCheck.blocked) {
     return {
       state: addMessage(
@@ -369,17 +377,19 @@ export function executeCombatStrikeExchange(params: StrikeExchangeParams): Strik
     effectiveAttackBonus: preContext.effectiveAttackBonus,
     concealmentMissChance: preContext.concealmentMissChance,
     nonVisualMissChance: preContext.nonVisualMissChance,
-    attackerSelfTags,
+    attackerSelfTags: liveAttackerSelfTags,
     defenderSelfTags,
     defenderData,
-    attackerEval,
+    attackerEval: liveAttackerEval,
     defenderEval,
     smiteCtx,
     isDecisiveStrike,
     forcedAttackRoll: params.forcedAttackRoll,
+    ...(params.forcedDecoyRoll !== undefined ? { forcedDecoyRoll: params.forcedDecoyRoll } : {}),
     ...(params.strikeOverlay?.touchAttackOnly === true ? { touchAttackOnly: true } : {}),
     ...(params.strikeOverlay?.dealsNoHpDamage === true ? { dealsNoHpDamage: true } : {}),
     ...(params.strikeOverlay?.targetFlatFootedForStrike === true ? { targetFlatFootedForStrike: true } : {}),
+    ...(preContext.attackerUnseenByDefender === true ? { attackerUnseenByDefender: true } : {}),
     ...(params.strikeOverlay?.attackBonusOffset !== undefined
       ? { attackBonusOffset: params.strikeOverlay.attackBonusOffset }
       : {})
@@ -392,8 +402,8 @@ export function executeCombatStrikeExchange(params: StrikeExchangeParams): Strik
         attackerId,
         defenderId,
         hit: false,
-        isChargeAttack: params.isChargeAttack === true || attackerSelfTags.includes('stance:charge'),
-        selfTags: attackerSelfTags,
+        isChargeAttack: params.isChargeAttack === true || liveAttackerSelfTags.includes('stance:charge'),
+        selfTags: liveAttackerSelfTags,
         sysContent
       }),
       hit: false,
@@ -415,15 +425,16 @@ export function executeCombatStrikeExchange(params: StrikeExchangeParams): Strik
     weaponDamageType,
     bypassTags,
     hitChain,
-    attackerData,
+    attackerData: liveAttackerData,
     defenderData,
-    attackerSelfTags,
+    attackerSelfTags: liveAttackerSelfTags,
     defenderSelfTags,
-    attackerEval,
+    attackerEval: liveAttackerEval,
     defenderEval,
     rollResult,
     smiteCtx,
     isFlanking: preContext.isFlanking,
+    attackerUnseenByDefender: preContext.attackerUnseenByDefender === true,
     concealmentMissChance: preContext.concealmentMissChance,
     targetImmuneToCrits,
     strikeOverlay: params.strikeOverlay,

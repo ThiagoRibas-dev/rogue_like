@@ -770,13 +770,15 @@ describe('Milestone 115: Complete SRD Weapons, Armors, Special Materials, Magic 
     expect(hasteBundle?.ruleOverrides).toEqual([]);
 
     const blurSpell = sys.spells['blur']!;
-    expect(blurSpell.effectBundle?.modifiers.some((m) => m.target === 'miss_chance' && m.value === 20)).toBe(true);
+    expect(blurSpell.effectBundle?.modifiers.some((m) => m.target === 'magical_concealment' && m.value === 20)).toBe(
+      true
+    );
     expect(blurSpell.effectBundle?.ruleOverrides).toEqual([]);
 
     const displacementSpell = sys.spells['displacement']!;
-    expect(displacementSpell.effectBundle?.modifiers.some((m) => m.target === 'miss_chance' && m.value === 50)).toBe(
-      true
-    );
+    expect(
+      displacementSpell.effectBundle?.modifiers.some((m) => m.target === 'magical_concealment' && m.value === 50)
+    ).toBe(true);
     expect(displacementSpell.effectBundle?.ruleOverrides).toEqual([]);
 
     // 2. Verify Spell Focus (Evocation), Ability Focus (Poison), and Improved Trip emit StatModifiers

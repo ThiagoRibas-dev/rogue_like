@@ -1427,6 +1427,23 @@
       "Do not duplicate or bypass exports from src/rulesets/dnd35e/combat/combat_exchange_pipeline.ts."
     ]
   },
+  "src/rulesets/dnd35e/combat/decoy_interception.ts": {
+    "domain": "D&D 3.5e: Layer 5 — Combat, Maneuvers & Damage",
+    "tier": "tier2_cartridge",
+    "responsibility": "Evaluates incoming targeted melee, ranged, and ray/touch spell strikes against a defender's active illusory decoyPool (Mirror Image, Mislead, Project Image, Gift of the Spider Queen).",
+    "canonicalEntryPoints": [
+      "DecoyInterceptionParams",
+      "DecoyInterceptionResult",
+      "resolveIncomingDecoyInterception"
+    ],
+    "ownershipBoundary": {
+      "includes": "Visual-sight bypass checks (True Seeing, Blindsight, Blinded, unseen defender), deterministic rng target selection, decoy AC destruction, and sourcePath revocation on depletion.",
+      "excludes": "Spell-ID branching or non-decoy concealment miss-chance resolution."
+    },
+    "antiPatterns": [
+      "Do not branch on mirror_image_active inside combat or spell resolvers; declare decoy_pool in JSON and evaluate via this SPOC."
+    ]
+  },
   "src/rulesets/dnd35e/combat/interaction_ward_resolver.ts": {
     "domain": "D&D 3.5e: Layer 5 — Combat, Maneuvers & Damage",
     "tier": "tier2_cartridge",
@@ -4348,6 +4365,26 @@
     },
     "antiPatterns": [
       "Do not import heavy combat or lifecycle modules here; keep psionics_scaling.ts an acyclic leaf module."
+    ]
+  },
+  "src/rulesets/dnd35e/magic/illusion_mask_resolver.ts": {
+    "domain": "D&D 3.5e: Aura & Custom Substance Detection",
+    "tier": "tier2_cartridge",
+    "responsibility": "Evaluates active illusionMask profiles (False Vision, Screen, Magic Aura, figment fields), divination immunity (Mind Blank), and divination_ward_dc checks (Nondetection) for Tier 1 information queries and aura sweeps.",
+    "canonicalEntryPoints": [
+      "DivinationInterceptRequest",
+      "EntityDivinationMaskEvaluation",
+      "AuraMaskResolutionResult",
+      "evaluateEntityDivinationMask",
+      "evaluateDivinationCountermeasures",
+      "resolveItemOrEntityAuraMask"
+    ],
+    "ownershipBoundary": {
+      "includes": "Unified divination countermeasure filtering, Will disbelief checks, and aura suppression/school overrides across statuses, item overlays, and spatial fields.",
+      "excludes": "Spell-ID branching or Tier 1 information-query storage."
+    },
+    "antiPatterns": [
+      "Do not add bespoke ruleKeys like anti_scrying_false_vision or aura_masking_active; author illusionMaskProfile in JSON and resolve via this SPOC."
     ]
   },
   "src/rulesets/dnd35e/magic/aura_detection_resolver.ts": {

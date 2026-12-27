@@ -1,0 +1,137 @@
+{
+  "unhallow": {
+    "id": "unhallow",
+    "name": "Unhallow",
+    "sourceOrigin": "srd",
+    "description": "Desecrates a 40-foot-radius site as unholy ground, hedging out nonevil summoned creatures like Magic Circle against Good and suppressing mental control and possession within the warded zone.",
+    "level": 5,
+    "levelByClass": {
+      "cleric": 5,
+      "druid": 5
+    },
+    "levelByDomain": {},
+    "levelByAccessTag": {},
+    "school": "evocation",
+    "descriptors": [
+      "evil"
+    ],
+    "classification": "spell",
+    "castingTime": "1_hour",
+    "range": "touch",
+    "duration": "instantaneous",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": true,
+      "focus": false,
+      "divineFocus": true,
+      "sacrifice": false,
+      "corrupt": false,
+      "materialCostGp": 1000,
+      "casterCosts": [
+        {
+          "costType": "material_gp",
+          "amountGp": 1000,
+          "description": "herbs, oils, and incense worth at least 1,000 gp"
+        }
+      ]
+    },
+    "allowsSpellResistance": false,
+    "savingThrow": {
+      "saveType": "none",
+      "effect": "none"
+    },
+    "targeting": {
+      "mode": "spatial_zone"
+    },
+    "aoeShape": "emanation",
+    "aoeRadiusFt": 40,
+    "effectUnits": [
+      {
+        "unitId": "unhallow_field",
+        "targetRole": "caster",
+        "type": "spatial_field",
+        "fieldType": "field_unhallow",
+        "radiusFt": 40,
+        "anchorToCaster": false,
+        "blocksLoS": false,
+        "blocksLoE": false,
+        "suppressedTags": [],
+        "interactionWards": [
+          {
+            "id": "unhallow_good_summon_hedge",
+            "gatedActions": [
+              "melee_contact"
+            ],
+            "condition": {
+              "targetTagsAll": [
+                "origin:summoned"
+              ],
+              "targetTagsNone": [
+                "alignment:evil"
+              ]
+            },
+            "bypassGate": "sr",
+            "breaksOnWardedAttack": true,
+            "breakScope": "ward_only"
+          }
+        ]
+      },
+      {
+        "unitId": "unhallow_ward_bundle",
+        "targetRole": "primary_target",
+        "type": "stat_bundle",
+        "effectBundle": {
+          "bundleId": "unhallow_bundle",
+          "name": "Unhallow",
+          "category": "trait",
+          "usageMode": "passive",
+          "modifiers": [
+            {
+              "id": "unhallow_ac",
+              "target": "ac",
+              "value": 2,
+              "type": "deflection",
+              "condition": {
+                "targetTagsAny": [
+                  "alignment:good"
+                ]
+              }
+            },
+            {
+              "id": "unhallow_save",
+              "target": "saves",
+              "value": 2,
+              "type": "resistance",
+              "condition": {
+                "targetTagsAny": [
+                  "alignment:good"
+                ]
+              }
+            }
+          ],
+          "ruleOverrides": [],
+          "grantedTags": [
+            "unhallow_zone",
+            "suspend_status_tag:effect:mental_control",
+            "suspend_status_tag:effect:possession"
+          ],
+          "grantedFeats": [],
+          "virtualFeatGrants": [],
+          "classSkillsAdded": [],
+          "immunities": [],
+          "vulnerabilities": [],
+          "energyResistances": {},
+          "activatedAbilities": []
+        }
+      }
+    ],
+    "tags": [
+      "divine",
+      "evocation",
+      "evil",
+      "profane_zone",
+      "ward"
+    ]
+  }
+}

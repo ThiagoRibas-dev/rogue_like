@@ -110,6 +110,7 @@ import {
 import { resolveDnD35eActorSpatialProfile, syncDnD35eActorSpatialFootprint } from './spatial/footprint_resolver.ts';
 import { evaluateActorTileHazardOccupation } from './spatial/terrain_traversal_resolver.ts';
 import { executeDnD35eSpellCast, resolveDnD35eSpellItemEffect } from './magic/spell_cast_resolver.ts';
+import { evaluateDivinationCountermeasures } from './magic/illusion_mask_resolver.ts';
 import { completeDnD35eResurrection } from './magic/resurrection_resolver.ts';
 import { collectDnD35eSpellSubTargetCandidates } from './magic/spell_subtarget.ts';
 import { syncActorResourcePoolsComponent } from './level_ledger.ts';
@@ -409,6 +410,7 @@ export const dnd35eRulesetContract: RulesetContract = {
   projectActorSemanticTags: projectDnD35eActorSemanticTags,
   onEntitySpawned: onDnD35eEntitySpawned,
   resolveKillXpReward: resolveDnD35eKillXpReward,
+  interceptInformationQuery: evaluateDivinationCountermeasures,
   onAmbushSurprise(state, surprisedEntityIds) {
     let nextState = state;
     for (const entityId of surprisedEntityIds) {

@@ -71,7 +71,8 @@
       "blood_drain",
       "dominate_gaze",
       "fast_healing_5",
-      "darkvision_60"
+      "darkvision_60",
+      "trait:sunlight_vulnerability"
     ],
     "levelAdjustmentDelta": 8
   }

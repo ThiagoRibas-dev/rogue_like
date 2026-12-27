@@ -261,6 +261,28 @@ export interface FieldComponent {
   readonly interactionWards?: ReadonlyArray<FieldInteractionWard> | undefined;
   /** Declarative ward IDs broken on this field when `breakScope: 'ward_only'` applies. */
   readonly brokenWardIds?: ReadonlyArray<string> | undefined;
+  /** Optional declarative hazard damage dealt when an actor enters or starts their turn inside this field. */
+  readonly hazardDamage?: FieldHazardDamage | undefined;
+  /** Optional declarative illusion/divination countermeasure mask carried by this spatial field. */
+  readonly illusionMask?: FieldIllusionMask | undefined;
+}
+
+/** Plain JSON-serializable per-entry / per-turn hazard damage descriptor attached to a `FieldComponent`. */
+export interface FieldHazardDamage {
+  readonly dice: string;
+  readonly flatBonus?: number | undefined;
+  readonly damageType: string;
+  readonly saveType?: 'fort' | 'ref' | 'will' | undefined;
+  readonly saveEffect?: 'half' | 'negates' | undefined;
+  readonly triggerOn: ReadonlyArray<'enter' | 'turn_start'>;
+}
+
+/** Plain JSON-serializable illusion/divination countermeasure mask attached to a `FieldComponent`. */
+export interface FieldIllusionMask {
+  readonly maskKind: 'false_scrying' | 'aura_mask' | 'sensory_screen' | 'figment_field';
+  readonly maskedAuraSchool?: string | undefined;
+  readonly willDisbeliefDc?: number | undefined;
+  readonly falseSceneSummary?: string | undefined;
 }
 
 /** Canonical interaction channels that a declarative ward can gate. */

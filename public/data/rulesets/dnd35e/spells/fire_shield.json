@@ -32,39 +32,114 @@
       "casterCosts": []
     },
     "allowsSpellResistance": false,
+    "targeting": {
+      "mode": "personal"
+    },
     "aoeShape": "single",
     "aoeRadiusFt": 0,
-    "damageDice": "1d6",
-    "damageType": "fire",
-    "effectBundle": {
-      "bundleId": "fire_shield_bundle",
-      "name": "Fire Shield",
-      "category": "trait",
-      "usageMode": "passive",
-      "modifiers": [],
-      "ruleOverrides": [
-        {
-          "id": "fire_shield_retaliate",
-          "ruleKey": "retaliatory_damage_dice",
-          "value": "1d6",
-          "priority": 10
+    "effectUnits": [
+      {
+        "unitId": "fire_shield_modes",
+        "type": "stat_bundle",
+        "targetRole": "primary_target",
+        "effectBundle": {
+          "bundleId": "fire_shield_bundle",
+          "name": "Fire Shield",
+          "category": "trait",
+          "usageMode": "toggle",
+          "modifiers": [],
+          "ruleOverrides": [],
+          "grantedTags": [
+            "fire_shield_active"
+          ],
+          "grantedFeats": [],
+          "virtualFeatGrants": [],
+          "classSkillsAdded": [],
+          "immunities": [],
+          "vulnerabilities": [],
+          "energyResistances": {},
+          "incomingDamageMultipliers": [
+            {
+              "effectTagsAny": [
+                "cold"
+              ],
+              "selfTagsAll": [
+                "stance:fire_shield_mode:warm"
+              ],
+              "multiplier": 0.5,
+              "zeroOnSuccessfulRefHalf": true
+            },
+            {
+              "effectTagsAny": [
+                "fire"
+              ],
+              "selfTagsAll": [
+                "stance:fire_shield_mode:chill"
+              ],
+              "multiplier": 0.5,
+              "zeroOnSuccessfulRefHalf": true
+            }
+          ],
+          "activatedAbilities": [
+            {
+              "abilityId": "warm_shield",
+              "name": "Fire Shield: Warm Shield",
+              "shortLabel": "Warm Shield",
+              "description": "Warm flames deal 1d6 + 1/CL (max +15) fire damage to melee attackers and halve incoming cold damage (0 on successful Reflex-half save).",
+              "actionCost": "free",
+              "toggleGroup": "fire_shield_mode",
+              "grantsSelfTag": "stance:fire_shield_mode:warm",
+              "isDefaultInGroup": true
+            },
+            {
+              "abilityId": "chill_shield",
+              "name": "Fire Shield: Chill Shield",
+              "shortLabel": "Chill Shield",
+              "description": "Chill flames deal 1d6 + 1/CL (max +15) cold damage to melee attackers and halve incoming fire damage (0 on successful Reflex-half save).",
+              "actionCost": "free",
+              "toggleGroup": "fire_shield_mode",
+              "grantsSelfTag": "stance:fire_shield_mode:chill"
+            }
+          ]
         }
-      ],
-      "grantedTags": [
-        "fire_shield_active"
-      ],
-      "grantedFeats": [],
-      "virtualFeatGrants": [],
-      "classSkillsAdded": [],
-      "immunities": [],
-      "vulnerabilities": [],
-      "energyResistances": {
-        "cold": 10,
-        "fire": 10
       },
-      "activatedAbilities": []
-    },
-    "effectUnits": [],
+      {
+        "unitId": "fire_shield_warm_retaliate",
+        "type": "retaliation_rider",
+        "targetRole": "primary_target",
+        "triggerCondition": "melee_adjacent",
+        "dice": "1d6",
+        "flatBonusScaling": {
+          "baseValue": 0,
+          "perCL": 1,
+          "clStepInterval": 1,
+          "startAboveCL": 0,
+          "maxCap": 15
+        },
+        "damageType": "fire",
+        "bypassesDr": true,
+        "maxUsesPerRound": 99,
+        "requiredStanceTag": "stance:fire_shield_mode:warm"
+      },
+      {
+        "unitId": "fire_shield_chill_retaliate",
+        "type": "retaliation_rider",
+        "targetRole": "primary_target",
+        "triggerCondition": "melee_adjacent",
+        "dice": "1d6",
+        "flatBonusScaling": {
+          "baseValue": 0,
+          "perCL": 1,
+          "clStepInterval": 1,
+          "startAboveCL": 0,
+          "maxCap": 15
+        },
+        "damageType": "cold",
+        "bypassesDr": true,
+        "maxUsesPerRound": 99,
+        "requiredStanceTag": "stance:fire_shield_mode:chill"
+      }
+    ],
     "tags": [
       "evocation",
       "fire",

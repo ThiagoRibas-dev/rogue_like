@@ -41,7 +41,7 @@
       "modifiers": [
         {
           "id": "disguise_self_skill",
-          "target": "disguise",
+          "target": "skill:disguise",
           "value": 10,
           "type": "untyped"
         }

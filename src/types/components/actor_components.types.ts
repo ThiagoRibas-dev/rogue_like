@@ -403,6 +403,40 @@ export interface ActiveStatusEffect {
   readonly abilityDamageAbsorptionRemaining?: ActiveStatusAbilityDamageAbsorption | undefined;
   /** Declarative ward IDs broken on this status (for `breakScope: 'ward_only'` spells like *Protection from Evil*). */
   readonly brokenWardIds?: ReadonlyArray<string> | undefined;
+  /** When true, initiating a hostile attack or targeted hostile spell immediately breaks and revokes this status. */
+  readonly breaksOnHostileAction?: boolean | undefined;
+  /** Serializable illusory decoy pool attached to this status (e.g. *Mirror Image*, *Mislead*, *Project Image*). */
+  readonly decoyPool?: ActiveStatusDecoyPool | undefined;
+  /** Serializable damage triggered whenever the afflicted actor moves a tactical step (e.g. *Bloodbriars*). */
+  readonly onMovementStepDamage?: ActiveStatusMovementStepDamage | undefined;
+  /** Serializable divination/aura masking descriptor attached to this status (e.g. *False Vision*, *Magic Aura*, *Screen*). */
+  readonly illusionMask?: ActiveStatusIllusionMask | undefined;
+}
+
+/** Pure JSON-serializable depleting illusory decoy pool stored on `ActiveStatusEffect`. */
+export interface ActiveStatusDecoyPool {
+  readonly remainingDecoys: number;
+  readonly maxDecoys: number;
+  readonly piercedByVisualSight: boolean;
+}
+
+/** Pure JSON-serializable per-step movement hazard damage stored on `ActiveStatusEffect`. */
+export interface ActiveStatusMovementStepDamage {
+  readonly dice: string;
+  readonly damageType: string;
+  readonly saveType?: 'fort' | 'ref' | 'will' | undefined;
+  readonly saveEffect?: 'half' | 'negates' | undefined;
+}
+
+/** Canonical illusion/divination countermeasure mask modes. */
+export type IllusionMaskKind = 'false_scrying' | 'aura_mask' | 'sensory_screen' | 'figment_field';
+
+/** Pure JSON-serializable illusion/divination masking descriptor stored on `ActiveStatusEffect` or `FieldComponent`. */
+export interface ActiveStatusIllusionMask {
+  readonly maskKind: IllusionMaskKind;
+  readonly maskedAuraSchool?: string | undefined;
+  readonly willDisbeliefDc?: number | undefined;
+  readonly falseSceneSummary?: string | undefined;
 }
 
 /** Pure JSON-serializable depleting ability-damage absorption pool stored on `ActiveStatusEffect`. */

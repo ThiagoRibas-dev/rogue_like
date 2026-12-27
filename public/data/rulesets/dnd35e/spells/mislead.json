@@ -42,8 +42,15 @@
       "name": "Mislead",
       "category": "trait",
       "usageMode": "passive",
+      "breaksOnHostileAction": false,
       "modifiers": [],
-      "ruleOverrides": [],
+      "ruleOverrides": [
+        {
+          "id": "mislead_invisible",
+          "ruleKey": "invisible",
+          "value": true
+        }
+      ],
       "grantedTags": [
         "invisible",
         "mislead_active"
@@ -56,7 +63,16 @@
       "energyResistances": {},
       "activatedAbilities": []
     },
-    "effectUnits": [],
+    "effectUnits": [
+      {
+        "unitId": "mislead_double",
+        "type": "decoy_pool",
+        "targetRole": "primary_target",
+        "countDice": "1",
+        "maxCount": 1,
+        "piercedByVisualSight": true
+      }
+    ],
     "tags": [
       "illusion",
       "figment",

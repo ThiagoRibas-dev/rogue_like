@@ -310,7 +310,7 @@ export function evaluateDnD35ActorStatDAG(input: DnD35ActorStatDAGInput): DnD35R
   const strMod = effectiveAbilityModifiersPartial.str;
   const dexMod = effectiveAbilityModifiersPartial.dex;
 
-  const sharedSaveMods = modsByStat['saves'] ?? [];
+  const sharedSaveMods = [...(modsByStat['saves'] ?? []), ...(modsByStat['save_all'] ?? [])];
   const fortBreakdown = resolveTypedModifiersWithBreakdown(
     [...(modsByStat['fort'] ?? []), ...sharedSaveMods],
     stageContext

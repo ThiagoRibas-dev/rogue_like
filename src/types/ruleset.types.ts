@@ -1388,6 +1388,29 @@ export interface RulesetContract {
     readonly state: GameState;
     readonly findings: ReadonlyArray<InformationQueryFinding>;
   };
+
+  /**
+   * Optional hook invoked by `executeInformationQuery` after findings are assembled and before
+   * memory recording / `InformationQueried` event emission, allowing ruleset countermeasures
+   * (e.g. *False Vision*, *Screen*, *Magic Aura*, *Nondetection*, *Mind Blank*) to redact or substitute findings.
+   */
+  interceptInformationQuery?(
+    state: GameState,
+    actorId: EntityId,
+    request: {
+      readonly sourceId: string;
+      readonly queryKind: InformationQueryKind;
+      readonly rangeFt?: number | undefined;
+      readonly targetEntityId?: EntityId | undefined;
+      readonly targetPos?: { readonly x: number; readonly y: number; readonly z?: number | undefined } | undefined;
+      readonly maxItems?: number | undefined;
+      readonly revealTargetLore?: boolean | undefined;
+    },
+    findings: ReadonlyArray<InformationQueryFinding>
+  ): {
+    readonly state: GameState;
+    readonly findings: ReadonlyArray<InformationQueryFinding>;
+  };
 }
 
 /** Optional Cartridge-supplied Zod schemas overlaid by the Campaign Editor & Reference Indexer (`M226`). */

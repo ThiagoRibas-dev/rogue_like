@@ -86,6 +86,7 @@
     },
     "slaUnlocksByHd": {
       "1": [
+        { "spellId": "daylight", "usesPerDay": 0, "casterLevelFormula": "total_hd", "scalingAbility": "cha" },
         { "spellId": "protection_from_evil", "usesPerDay": 3, "casterLevelFormula": "total_hd", "scalingAbility": "cha" },
         { "spellId": "bless", "usesPerDay": 1, "casterLevelFormula": "total_hd", "scalingAbility": "cha" }
       ],
@@ -107,7 +108,11 @@
         { "spellId": "holy_word", "usesPerDay": 1, "casterLevelFormula": "total_hd", "scalingAbility": "cha" }
       ],
       "13": [
-        { "spellId": "holy_aura", "usesPerDay": 3, "casterLevelFormula": "total_hd", "scalingAbility": "cha" }
+        { "spellId": "holy_aura", "usesPerDay": 3, "casterLevelFormula": "total_hd", "scalingAbility": "cha" },
+        { "spellId": "hallow", "usesPerDay": 1, "casterLevelFormula": "total_hd", "scalingAbility": "cha" }
+      ],
+      "15": [
+        { "spellId": "mass_charm_monster", "usesPerDay": 1, "casterLevelFormula": "total_hd", "scalingAbility": "cha" }
       ],
       "17": [
         { "spellId": "summon_monster_ix", "usesPerDay": 1, "casterLevelFormula": "total_hd", "scalingAbility": "cha" }

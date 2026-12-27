@@ -249,12 +249,16 @@ export const DnD35ConditionAbilityPenaltiesSchema = z.object({
   dex: z.number().int().nonnegative().default(0)
 });
 
-/** Zod schema for a declarative tag-scoped incoming damage multiplier (e.g. Swarm half-weapon / 1.5x AoE). */
+/** Zod schema for a declarative tag-scoped incoming damage multiplier (e.g. Swarm half-weapon / Fire Shield half-cold). */
 export const DnD35IncomingDamageMultiplierSchema = z.object({
   effectTagsAny: z.array(z.string().min(1)).min(1),
   effectTagsAll: z.array(z.string().min(1)).optional(),
   effectTagsNone: z.array(z.string().min(1)).optional(),
-  multiplier: z.number().min(0).max(5)
+  /** Optional bearer self-tag gate (e.g. `stance:fire_shield_mode:warm`). */
+  selfTagsAll: z.array(z.string().min(1)).optional(),
+  multiplier: z.number().min(0).max(5),
+  /** When true (PHB *Fire Shield*), succeeding on a Reflex-for-half save against matching energy deals 0 damage. */
+  zeroOnSuccessfulRefHalf: z.boolean().optional()
 });
 export type DnD35IncomingDamageMultiplier = z.infer<typeof DnD35IncomingDamageMultiplierSchema>;
 
@@ -1633,6 +1637,23 @@ export const DnD35InteractionWardSchema = z.object({
 });
 export type DnD35InteractionWard = z.infer<typeof DnD35InteractionWardSchema>;
 
+/** Declarative per-step movement hazard damage attached to an effect bundle (e.g. *Bloodbriars*). */
+export const DnD35MovementStepDamageSchema = z.object({
+  dice: z.string().min(1),
+  damageType: DnD35DamageTypeSchema.default('slashing'),
+  saveType: z.enum(['fort', 'ref', 'will']).optional(),
+  saveEffect: z.enum(['half', 'negates']).optional()
+});
+export type DnD35MovementStepDamage = z.infer<typeof DnD35MovementStepDamageSchema>;
+
+/** Declarative illusion/divination countermeasure profile (e.g. *False Vision*, *Magic Aura*, *Screen*). */
+export const DnD35IllusionMaskProfileSchema = z.object({
+  maskKind: z.enum(['false_scrying', 'aura_mask', 'sensory_screen', 'figment_field']),
+  maskedAuraSchool: z.string().optional(),
+  falseSceneSummary: z.string().optional()
+});
+export type DnD35IllusionMaskProfile = z.infer<typeof DnD35IllusionMaskProfileSchema>;
+
 /** Declarative finite ability-damage absorption pool (e.g. *Body Ward*: 5 pts of Str/Dex/Con damage). */
 export const DnD35AbilityDamageAbsorptionSchema = z.object({
   amount: z.number().int().positive(),
@@ -1707,7 +1728,11 @@ export const DnD35EffectBundleSchema = z.object({
   antimagicCone: DnD35AntimagicConeProfileSchema.optional(),
   skillSubstitutions: z.array(DnD35SkillSubstitutionSchema).default([]),
   classLevelStackingOverrides: z.array(DnD35ClassLevelStackingOverrideSchema).default([]),
-  incomingDamageRiders: z.array(DnD35IncomingDamageRiderSchema).default([])
+  incomingDamageRiders: z.array(DnD35IncomingDamageRiderSchema).default([]),
+  incomingDamageMultipliers: z.array(DnD35IncomingDamageMultiplierSchema).default([]),
+  breaksOnHostileAction: z.boolean().optional(),
+  onMovementStepDamage: DnD35MovementStepDamageSchema.optional(),
+  illusionMaskProfile: DnD35IllusionMaskProfileSchema.optional()
 });
 export type DnD35EffectBundle = z.infer<typeof DnD35EffectBundleSchema>;
 

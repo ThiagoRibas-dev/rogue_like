@@ -48,15 +48,14 @@
       "modifiers": [
         {
           "id": "displacement_concealment",
-          "target": "miss_chance",
+          "target": "magical_concealment",
           "value": 50,
           "type": "enhancement"
         }
       ],
       "ruleOverrides": [],
       "grantedTags": [
-        "displacement_active",
-        "concealment:50"
+        "displacement_active"
       ],
       "immunities": [],
       "vulnerabilities": [],

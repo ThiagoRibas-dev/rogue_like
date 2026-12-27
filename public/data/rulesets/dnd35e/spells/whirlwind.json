@@ -1,0 +1,88 @@
+{
+  "whirlwind": {
+    "id": "whirlwind",
+    "name": "Whirlwind",
+    "sourceOrigin": "srd",
+    "description": "Conjures a violent cyclone of howling winds that hampers movement and deals 3d6 bludgeoning damage to creatures caught within its path (Reflex negates).",
+    "level": 8,
+    "levelByClass": {
+      "druid": 8
+    },
+    "levelByDomain": {
+      "air": 8
+    },
+    "levelByAccessTag": {},
+    "school": "evocation",
+    "descriptors": [
+      "air"
+    ],
+    "classification": "spell",
+    "castingTime": "standard",
+    "range": "long",
+    "duration": "1 round/level",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": false,
+      "focus": false,
+      "divineFocus": true,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": true,
+    "savingThrow": {
+      "saveType": "ref",
+      "effect": "negates"
+    },
+    "targeting": {
+      "mode": "area"
+    },
+    "aoeShape": "cylinder",
+    "aoeRadiusFt": 15,
+    "effectUnits": [
+      {
+        "unitId": "whirlwind_initial_damage",
+        "targetRole": "area_occupant",
+        "type": "damage",
+        "dice": "3d6",
+        "damageType": "bludgeoning",
+        "savingThrow": {
+          "saveType": "ref",
+          "effect": "negates"
+        },
+        "allowsSpellResistance": true,
+        "metamagicScalable": true
+      },
+      {
+        "unitId": "whirlwind_field",
+        "targetRole": "caster",
+        "type": "spatial_field",
+        "fieldType": "field_whirlwind",
+        "radiusFt": 15,
+        "anchorToCaster": false,
+        "blocksLoS": false,
+        "blocksLoE": false,
+        "movementCostMultiplier": 2,
+        "suppressedTags": [],
+        "hazardDamage": {
+          "dice": "3d6",
+          "damageType": "bludgeoning",
+          "saveType": "ref",
+          "saveEffect": "negates",
+          "triggerOn": [
+            "enter",
+            "turn_start"
+          ]
+        }
+      }
+    ],
+    "tags": [
+      "divine",
+      "evocation",
+      "air",
+      "aoe",
+      "spatial_field"
+    ]
+  }
+}

@@ -53,18 +53,26 @@
           "name": "Blessing of the Righteous",
           "category": "trait",
           "usageMode": "passive",
-          "modifiers": [
-            {
-              "id": "botr_dmg",
-              "target": "damage",
-              "value": 3,
-              "type": "sacred"
-            }
-          ],
+          "modifiers": [],
           "ruleOverrides": [],
           "grantedTags": [
-            "bypass:good",
-            "bonus_damage:1d6:positive"
+            "blessing_of_the_righteous_active"
+          ],
+          "weaponStrikeRiders": [
+            {
+              "kind": "aligned_damage",
+              "id": "botr_holy_1d6",
+              "requiredTargetTagsAny": [],
+              "damageDice": "1d6",
+              "damageType": "positive"
+            },
+            {
+              "kind": "dr_penetration",
+              "id": "botr_good_bypass",
+              "bypassTags": [
+                "good"
+              ]
+            }
           ],
           "grantedFeats": [],
           "virtualFeatGrants": [],

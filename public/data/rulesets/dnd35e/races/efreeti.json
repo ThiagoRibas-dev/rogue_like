@@ -222,6 +222,13 @@
           "scalingAbility": "cha"
         },
         {
+          "spellId": "wall_of_fire",
+          "usesPerDay": 1,
+          "casterLevel": 12,
+          "casterLevelFormula": "fixed",
+          "scalingAbility": "cha"
+        },
+        {
           "spellId": "plane_shift",
           "usesPerDay": 0,
           "casterLevel": 13,

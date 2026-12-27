@@ -478,6 +478,12 @@ export function executeInformationQuery(
     nextState = extRes.state;
     findings.push(...extRes.findings);
   }
+  if (ruleset.interceptInformationQuery) {
+    const intercepted = ruleset.interceptInformationQuery(nextState, actorId, effectiveRequest, findings);
+    nextState = intercepted.state;
+    findings.length = 0;
+    findings.push(...intercepted.findings);
+  }
 
   nextState = recordKnowledgeFindings(
     nextState,

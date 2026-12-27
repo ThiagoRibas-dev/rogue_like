@@ -1,6 +1,10 @@
 import { addComponent, getComponent } from '../../../core/ecs/ecs_core.ts';
 import { matchesEntityTagCondition } from '../../../systems/reaction.system.ts';
 import {
+  collectSuspendedStatusSets,
+  isStatusEffectSuspended
+} from '../../../systems/status/status_condition_semantics.ts';
+import {
   ComponentType,
   type DamageComponent,
   type DamageInstance,
@@ -14,9 +18,11 @@ import {
   DND35E_DAMAGE_MODE_TAG,
   DND35E_FEATURE_TAG,
   DND35E_RULE_KEY,
+  DND35E_STATUS_TAG,
   DND35E_TRAIT_TAG
 } from '../constants/protocol_keys.constants.ts';
 import { collectItemEnhancementIds, resolveEffectiveItemDefinition } from '../equipment/item_inheritance.ts';
+import { isEntityInAntimagicZone } from '../magic/antimagic_zone.ts';
 import {
   consumeManifestedWeaponPsychicStrikeOnHit,
   resolveManifestedWeaponEssentiaBonusDice
@@ -45,8 +51,8 @@ import { buildQueuedWeaponRiderFrame, type StrikeManeuverOverlay } from './strik
 type SmiteAndChargeContext = ReturnType<typeof resolveSmiteAndChargeContext>;
 
 /**
- * Collects feat-based `DnD35WeaponStrikeRider` definitions and resolves cumulative DR bypass tags
- * for an individual strike.
+ * Collects feat, stance, race, equipped weapon, and active spell-status `DnD35WeaponStrikeRider`
+ * definitions and resolves cumulative DR bypass tags for an individual strike.
  */
 export function collectAttackerWeaponStrikeRidersAndBypassTags(params: {
   readonly state?: GameState | undefined;
@@ -54,7 +60,17 @@ export function collectAttackerWeaponStrikeRidersAndBypassTags(params: {
   readonly attackerData: DnD35EntityData;
   readonly attackerSelfTags: ReadonlyArray<string>;
   readonly defenderSelfTags: ReadonlyArray<string>;
-  readonly strike: DnD35ResolvedStrikeProfile;
+  readonly strike: Pick<
+    DnD35ResolvedStrikeProfile,
+    | 'weaponEntityId'
+    | 'weaponId'
+    | 'baseWeaponId'
+    | 'isProficient'
+    | 'isRanged'
+    | 'weaponDamageType'
+    | 'isNaturalOrUnarmed'
+    | 'bypassTags'
+  >;
   readonly extraBypassTags: ReadonlyArray<string> | undefined;
   readonly strikeOverlay?: StrikeManeuverOverlay | undefined;
   readonly sysContent: DnD35SystemContent | null;
@@ -136,6 +152,31 @@ export function collectAttackerWeaponStrikeRidersAndBypassTags(params: {
           }
           if (enh?.effectBundle?.weaponStrikeRiders?.length) {
             attackerWeaponRiders.push(...enh.effectBundle.weaponStrikeRiders);
+          }
+        }
+      }
+    }
+  }
+  if (state && attackerId !== undefined && sysContent?.spells) {
+    const statusComp = getComponent(state, attackerId, ComponentType.StatusEffects) as
+      StatusEffectsComponent | undefined;
+    if (statusComp && statusComp.activeEffects.length > 0) {
+      const suspended = collectSuspendedStatusSets(statusComp.activeEffects);
+      const inAntimagic = isEntityInAntimagicZone(state, attackerId);
+      for (const eff of statusComp.activeEffects) {
+        if (eff.duration <= 0 && eff.isPermanent !== true) continue;
+        const statusDef = state.campaign.status[eff.baseStatusId ?? eff.effectId];
+        if (isStatusEffectSuspended(eff, statusDef, suspended)) continue;
+        const spellId = eff.effectId.startsWith('spell:') ? eff.effectId.slice('spell:'.length) : eff.effectId;
+        const spellDef = sysContent.spells[spellId];
+        if (!spellDef) continue;
+        if (inAntimagic && spellDef.classification !== 'ex') continue;
+        if (spellDef.effectBundle?.weaponStrikeRiders?.length) {
+          attackerWeaponRiders.push(...spellDef.effectBundle.weaponStrikeRiders);
+        }
+        for (const unit of spellDef.effectUnits ?? []) {
+          if (unit.type === 'stat_bundle' && unit.effectBundle?.weaponStrikeRiders?.length) {
+            attackerWeaponRiders.push(...unit.effectBundle.weaponStrikeRiders);
           }
         }
       }
@@ -270,6 +311,7 @@ export function applyOnHitDamageAndDeclarativeRiders(params: {
   readonly rollResult: AttackResolutionResult;
   readonly smiteCtx: SmiteAndChargeContext;
   readonly isFlanking: boolean;
+  readonly attackerUnseenByDefender?: boolean | undefined;
   readonly concealmentMissChance: number;
   readonly targetImmuneToCrits: boolean;
   readonly strikeOverlay: StrikeManeuverOverlay | undefined;
@@ -398,8 +440,13 @@ export function applyOnHitDamageAndDeclarativeRiders(params: {
   const nonFlatFootedDeniedDex = (defenderData.conditions ?? []).some(
     (c) => c === 'blinded' || c === 'stunned' || c === 'helpless' || c === 'paralyzed' || c === 'unconscious'
   );
-  const isTargetDeniedDex =
+  const attackerInvisibleFallback =
     attackerSelfTags.includes(DND35E_TRAIT_TAG.Invisible) ||
+    attackerSelfTags.includes(DND35E_STATUS_TAG.ConditionInvisible) ||
+    attackerSelfTags.includes(DND35E_STATUS_TAG.Invisible);
+  const effectiveAttackerUnseen = params.attackerUnseenByDefender ?? attackerInvisibleFallback;
+  const isTargetDeniedDex =
+    (effectiveAttackerUnseen && !defenderHasUncanny) ||
     nonFlatFootedDeniedDex ||
     (defenderCond.losesDexToAC && !defenderHasUncanny);
 

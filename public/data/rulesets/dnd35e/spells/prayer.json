@@ -27,6 +27,14 @@
       "casterCosts": []
     },
     "allowsSpellResistance": true,
+    "targeting": {
+      "mode": "area",
+      "validTargetCategories": [
+        "ally",
+        "self",
+        "enemy"
+      ]
+    },
     "aoeShape": "burst",
     "aoeRadiusFt": 40,
     "effectUnits": [
@@ -34,6 +42,10 @@
         "type": "stat_bundle",
         "unitId": "prayer_ally_buff",
         "targetRole": "secondary_ally",
+        "validTargetCategories": [
+          "ally",
+          "self"
+        ],
         "effectBundle": {
           "bundleId": "prayer_ally_bundle",
           "name": "Prayer (Allies)",
@@ -54,7 +66,7 @@
             },
             {
               "id": "prayer_ally_save",
-              "target": "saving_throw",
+              "target": "saves",
               "value": 1,
               "type": "luck"
             },
@@ -82,6 +94,9 @@
         "type": "stat_bundle",
         "unitId": "prayer_enemy_debuff",
         "targetRole": "secondary_enemy",
+        "validTargetCategories": [
+          "enemy"
+        ],
         "allowsSpellResistance": true,
         "effectBundle": {
           "bundleId": "prayer_enemy_bundle",
@@ -103,7 +118,7 @@
             },
             {
               "id": "prayer_foe_save",
-              "target": "saving_throw",
+              "target": "saves",
               "value": -1,
               "type": "luck"
             },

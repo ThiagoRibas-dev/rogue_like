@@ -21,6 +21,7 @@ import { GameEventType } from '../../../types/events.types.ts';
 import type { EntityId, GameState } from '../../../types/game-state.types.ts';
 import {
   absorbDamageIntoTempHp,
+  collectActorIncomingDamageMultipliers,
   evaluateVitalityStatus,
   mitigateIncomingDamage,
   PHYSICAL_DAMAGE_TYPES,
@@ -123,6 +124,14 @@ export function processDnD35eDamage(
         defenderDag?.ruleOverrides?.some((r) => r.ruleKey === DND35E_RULE_KEY.HalvesWeaponDamage && r.value === true) ??
         false;
       const sysContent = getDnD35SystemContent(nextState.campaign) ?? undefined;
+      const defenderSelfTags = defenderDag?.selfTags ?? [];
+      const activeIncomingMultipliers = collectActorIncomingDamageMultipliers(
+        nextState,
+        entityId,
+        defenderData,
+        defenderSelfTags,
+        sysContent
+      );
       const regenProfiles = collectActorRegenerationProfiles(nextState, entityId, defenderData, sysContent);
       const activeIncomingRiders: DnD35IncomingDamageRider[] = [];
       if (sysContent?.spells && initialStatusComp) {
@@ -239,9 +248,7 @@ export function processDnD35eDamage(
           ...(absorptionAvailable > 0 ? { energyAbsorptionAvailable: absorptionAvailable } : {}),
           immunities: effectiveImmunities,
           vulnerabilities: defenderData.vulnerabilities,
-          ...(defenderData.incomingDamageMultipliers !== undefined
-            ? { incomingDamageMultipliers: defenderData.incomingDamageMultipliers }
-            : {})
+          ...(activeIncomingMultipliers.length > 0 ? { incomingDamageMultipliers: activeIncomingMultipliers } : {})
         });
         if (mitigated.drAbsorbed > 0 && effectiveDrEntry?.sourcePath !== undefined) {
           const currentTempDrs = liveDefenderData.temporaryDamageReductions ?? [];
@@ -313,7 +320,6 @@ export function processDnD35eDamage(
           !inst.tags.includes(DND35E_STATUS_TAG.IncomingDamageRiderTag)
         ) {
           const isPhysicalType = PHYSICAL_DAMAGE_TYPES.includes(dmgType);
-          const defenderSelfTags = defenderDag?.selfTags ?? [];
           for (const rider of activeIncomingRiders) {
             if (rider.requirePhysical && !isPhysicalType) continue;
             if (rider.requiredDamageTypes.length > 0 && !rider.requiredDamageTypes.includes(dmgType)) continue;
@@ -371,8 +377,8 @@ export function processDnD35eDamage(
                         ...(energyResistanceCap !== undefined ? { energyResistanceCap } : {}),
                         immunities: effectiveImmunities,
                         vulnerabilities: defenderData.vulnerabilities,
-                        ...(defenderData.incomingDamageMultipliers !== undefined
-                          ? { incomingDamageMultipliers: defenderData.incomingDamageMultipliers }
+                        ...(activeIncomingMultipliers.length > 0
+                          ? { incomingDamageMultipliers: activeIncomingMultipliers }
                           : {})
                       }).finalDamage;
                 if (riderFinalDmg > 0) {

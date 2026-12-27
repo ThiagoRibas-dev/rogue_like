@@ -43,10 +43,16 @@ import { getDnD35SystemContent, type DnD35RuleOverrideEntry } from '../types/dnd
 import { resolveEffectiveItemDefinition } from '../equipment/item_inheritance.ts';
 import { collectEquippedItemDAGContributions } from '../cartridge/dnd35e_equipped_item_dag.ts';
 import { collectPassiveAuraContributions } from '../cartridge/dnd35e_passive_aura_helper.ts';
-import { resolveSavingThrow } from './damage_vitality.ts';
+import {
+  collectActorIncomingDamageMultipliers,
+  hasZeroDamageOnSuccessfulRefHalf,
+  resolveSavingThrow
+} from './damage_vitality.ts';
 import { evaluateSaveImmediateReaction } from './immediate_reactions.ts';
 import { isSourcePathSuppressed } from './invariant_scaling.ts';
 import { consumeArmedDeclaredRollBonus, tryExecuteDeclarativeRollReroll } from './roll_intervention.ts';
+
+export { hasZeroDamageOnSuccessfulRefHalf };
 
 /** Parameters for resolving an actor's saving throw through the canonical SPOC resolver. */
 export interface ActorSavingThrowParams {
@@ -147,6 +153,43 @@ function resolveActorEvasionTier(
     return 'evasion';
   }
   return 'none';
+}
+
+/**
+ * Evaluates whether `entityId` currently holds an active incoming-damage multiplier
+ * with `zeroOnSuccessfulRefHalf: true` (e.g. PHB *Fire Shield* p. 230) covering `effectTags`,
+ * taking into account the actor's live stances and semantic tags.
+ *
+ * @param state Current immutable GameState.
+ * @param entityId Saving actor entity ID.
+ * @param effectTags Semantic tags of the incoming Reflex-for-half effect.
+ * @returns True if a successful Reflex-for-half save reduces incoming damage to `0`.
+ */
+export function doesActorZeroDamageOnSuccessfulRefHalf(
+  state: GameState,
+  entityId: EntityId,
+  effectTags: ReadonlyArray<string>
+): boolean {
+  if (effectTags.length === 0) return false;
+  const sysContent = getDnD35SystemContent(state.campaign) ?? undefined;
+  const dndData = getDnD35EntityData(state, entityId);
+  const situationalContext = resolveEntitySituationalTagContext(state, entityId, dndData);
+  const selfTags = projectDnD35ActorSemanticTags(
+    dndData,
+    [],
+    situationalContext,
+    sysContent?.classes,
+    sysContent?.skills,
+    sysContent?.domains,
+    sysContent?.feats,
+    sysContent?.conditionEffects,
+    sysContent?.maneuvers,
+    sysContent?.creatureTypes,
+    sysContent?.subtypes,
+    sysContent?.templates
+  );
+  const multipliers = collectActorIncomingDamageMultipliers(state, entityId, dndData, selfTags, sysContent);
+  return hasZeroDamageOnSuccessfulRefHalf(multipliers, effectTags);
 }
 
 const DELIVERY_VECTOR_TAG_MAP: Readonly<Record<NonNullable<ActorSavingThrowParams['deliveryVector']>, string>> = {
@@ -660,21 +703,30 @@ export function resolveActorSavingThrow(params: ActorSavingThrowParams): ActorSa
     }
   });
 
+  const zeroOnSuccessfulRefHalf =
+    isReflexHalfDamageEffect && effectiveEffectTags !== undefined && effectiveEffectTags.length > 0
+      ? doesActorZeroDamageOnSuccessfulRefHalf(runningState, params.entityId, effectiveEffectTags)
+      : false;
+
   if (!rerollRes.rerolled) {
     const withRetry = !initial.success ? maybeScheduleNextRoundSaveRetry(runningState, params) : runningState;
+    const effectiveDamageMultiplier: 0 | 0.5 | 1 =
+      initial.success && zeroOnSuccessfulRefHalf ? 0 : initial.damageMultiplier;
     return {
       state: withRetry,
       success: initial.success,
       naturalRoll: initial.naturalRoll,
       total: initial.total,
-      damageMultiplier: initial.damageMultiplier
+      damageMultiplier: effectiveDamageMultiplier
     };
   }
 
   const keptInitial = rerollRes.total === initial.total && rerollRes.naturalRoll === initial.naturalRoll;
-  const finalDamageMultiplier = keptInitial
+  const rawFinalDamageMultiplier = keptInitial
     ? initial.damageMultiplier
     : (rerollDamageMultiplier ?? initial.damageMultiplier);
+  const finalDamageMultiplier: 0 | 0.5 | 1 =
+    rerollRes.succeeded && zeroOnSuccessfulRefHalf ? 0 : rawFinalDamageMultiplier;
   const nextState = !rerollRes.succeeded ? maybeScheduleNextRoundSaveRetry(rerollRes.state, params) : rerollRes.state;
 
   return {

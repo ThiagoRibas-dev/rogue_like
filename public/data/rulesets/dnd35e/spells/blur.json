@@ -48,15 +48,14 @@
       "modifiers": [
         {
           "id": "blur_concealment",
-          "target": "miss_chance",
+          "target": "magical_concealment",
           "value": 20,
           "type": "enhancement"
         }
       ],
       "ruleOverrides": [],
       "grantedTags": [
-        "blur_active",
-        "concealment:20"
+        "blur_active"
       ],
       "immunities": [],
       "vulnerabilities": [],

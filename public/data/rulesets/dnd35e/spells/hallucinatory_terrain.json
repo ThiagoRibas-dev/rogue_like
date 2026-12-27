@@ -1,0 +1,67 @@
+{
+  "hallucinatory_terrain": {
+    "id": "hallucinatory_terrain",
+    "name": "Hallucinatory Terrain",
+    "sourceOrigin": "srd",
+    "description": "Makes natural terrain look, sound, and smell like some other sort of natural terrain across a 30-foot-radius area (Will disbelief if interacted with).",
+    "level": 4,
+    "levelByClass": {
+      "wizard": 4,
+      "sorcerer": 4,
+      "bard": 4
+    },
+    "levelByDomain": {},
+    "levelByAccessTag": {},
+    "school": "illusion",
+    "subschool": "glamer",
+    "descriptors": [],
+    "classification": "spell",
+    "castingTime": "10_minutes",
+    "range": "long",
+    "duration": "2 hours/level",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": true,
+      "focus": false,
+      "divineFocus": false,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": false,
+    "savingThrow": {
+      "saveType": "will",
+      "effect": "disbelief"
+    },
+    "targeting": {
+      "mode": "spatial_zone"
+    },
+    "aoeShape": "spread",
+    "aoeRadiusFt": 30,
+    "effectUnits": [
+      {
+        "unitId": "hallucinatory_terrain_field",
+        "targetRole": "caster",
+        "type": "spatial_field",
+        "fieldType": "field_hallucinatory_terrain",
+        "radiusFt": 30,
+        "anchorToCaster": false,
+        "blocksLoS": false,
+        "blocksLoE": false,
+        "suppressedTags": [],
+        "illusionMaskProfile": {
+          "maskKind": "sensory_screen",
+          "falseSceneSummary": "Natural terrain appears disguised as another landscape."
+        }
+      }
+    ],
+    "tags": [
+      "arcane",
+      "illusion",
+      "glamer",
+      "spatial_field",
+      "deception"
+    ]
+  }
+}

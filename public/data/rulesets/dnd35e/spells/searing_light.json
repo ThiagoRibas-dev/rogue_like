@@ -65,6 +65,32 @@
       },
       {
         "type": "damage",
+        "unitId": "searing_construct_damage",
+        "targetRole": "primary_target",
+        "condition": {
+          "targetTagsAll": [
+            "type:construct"
+          ]
+        },
+        "dice": "1d6",
+        "diceCountScaling": {
+          "baseValue": 0,
+          "perCL": 1,
+          "clStepInterval": 2,
+          "startAboveCL": 0,
+          "minCap": 1,
+          "maxCap": 5
+        },
+        "damageType": "untyped",
+        "savingThrow": {
+          "saveType": "none",
+          "effect": "none"
+        },
+        "allowsSpellResistance": true,
+        "metamagicScalable": true
+      },
+      {
+        "type": "damage",
         "unitId": "searing_undead_damage",
         "targetRole": "primary_target",
         "condition": {
@@ -72,7 +98,7 @@
             "type:undead"
           ],
           "targetTagsNone": [
-            "vulnerability:light"
+            "trait:sunlight_vulnerability"
           ]
         },
         "dice": "1d6",
@@ -99,7 +125,7 @@
         "condition": {
           "targetTagsAll": [
             "type:undead",
-            "vulnerability:light"
+            "trait:sunlight_vulnerability"
           ]
         },
         "dice": "1d8",

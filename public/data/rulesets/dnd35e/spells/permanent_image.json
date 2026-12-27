@@ -1,0 +1,82 @@
+{
+  "permanent_image": {
+    "id": "permanent_image",
+    "name": "Permanent Image",
+    "sourceOrigin": "srd",
+    "description": "Creates a permanent, self-sustaining visual, auditory, olfactory, and thermal figment occupying a 20-foot-radius area without requiring ongoing concentration (Will disbelief).",
+    "level": 6,
+    "levelByClass": {
+      "wizard": 6,
+      "sorcerer": 6,
+      "bard": 6
+    },
+    "levelByDomain": {},
+    "levelByAccessTag": {},
+    "school": "illusion",
+    "subschool": "figment",
+    "descriptors": [],
+    "classification": "spell",
+    "castingTime": "standard",
+    "range": "long",
+    "duration": "permanent",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": true,
+      "focus": false,
+      "divineFocus": false,
+      "sacrifice": false,
+      "corrupt": false,
+      "materialCostGp": 100,
+      "casterCosts": [
+        {
+          "costType": "material_gp",
+          "amountGp": 100,
+          "description": "powdered jade worth 100 gp"
+        }
+      ]
+    },
+    "allowsSpellResistance": false,
+    "savingThrow": {
+      "saveType": "will",
+      "effect": "disbelief"
+    },
+    "targeting": {
+      "mode": "spatial_zone"
+    },
+    "aoeShape": "burst",
+    "aoeRadiusFt": 20,
+    "effectUnits": [
+      {
+        "unitId": "permanent_image_field",
+        "targetRole": "caster",
+        "type": "spatial_field",
+        "fieldType": "field_permanent_image",
+        "radiusFt": 20,
+        "anchorToCaster": false,
+        "blocksLoS": false,
+        "blocksLoE": false,
+        "suppressedTags": [],
+        "illusionMaskProfile": {
+          "maskKind": "figment_field",
+          "falseSceneSummary": "A permanent visual, auditory, olfactory, and thermal figment occupies the area."
+        }
+      }
+    ],
+    "effectLifecycle": {
+      "effectId": "permanent_image",
+      "displayName": "Permanent Image",
+      "isPermanent": true,
+      "dismissible": true,
+      "grantsPermanentTags": [],
+      "makeTargetExistingEffectPermanent": false
+    },
+    "tags": [
+      "arcane",
+      "illusion",
+      "figment",
+      "spatial_field",
+      "deception"
+    ]
+  }
+}

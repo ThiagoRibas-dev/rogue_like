@@ -36,7 +36,10 @@
       "effect": "negates"
     },
     "targeting": {
-      "mode": "area"
+      "mode": "area",
+      "validTargetCategories": [
+        "enemy"
+      ]
     },
     "aoeShape": "burst",
     "aoeRadiusFt": 50,
@@ -45,6 +48,9 @@
         "type": "stat_bundle",
         "unitId": "bane_debuff",
         "targetRole": "secondary_enemy",
+        "validTargetCategories": [
+          "enemy"
+        ],
         "savingThrow": {
           "saveType": "will",
           "effect": "negates"
@@ -64,12 +70,14 @@
             },
             {
               "id": "bane_fear_save_penalty",
-              "target": "saving_throw",
+              "target": "saves",
               "value": -1,
               "type": "untyped",
-              "effectTags": [
-                "descriptor:fear"
-              ]
+              "condition": {
+                "effectTagsAny": [
+                  "descriptor:fear"
+                ]
+              }
             }
           ],
           "ruleOverrides": [],

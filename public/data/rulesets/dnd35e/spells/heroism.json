@@ -25,7 +25,7 @@
       "category": "trait",
       "usageMode": "passive",
       "modifiers": [
-        { "id": "heroism_atk", "target": "attack_bonus", "value": 2, "type": "morale" },
+        { "id": "heroism_atk", "target": "attack", "value": 2, "type": "morale" },
         { "id": "heroism_saves", "target": "saves", "value": 2, "type": "morale" },
         { "id": "heroism_skills", "target": "all_skills", "value": 2, "type": "morale" }
       ],

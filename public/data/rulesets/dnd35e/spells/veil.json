@@ -1,0 +1,88 @@
+{
+  "veil": {
+    "id": "veil",
+    "name": "Veil",
+    "sourceOrigin": "srd",
+    "description": "Instantly changes the appearance of one or more subjects within a 30-foot-radius burst, granting a +10 circumstance bonus on Disguise checks (Will negates for unwilling targets).",
+    "level": 6,
+    "levelByClass": {
+      "wizard": 6,
+      "sorcerer": 6,
+      "bard": 6
+    },
+    "levelByDomain": {},
+    "levelByAccessTag": {},
+    "school": "illusion",
+    "subschool": "glamer",
+    "descriptors": [],
+    "classification": "spell",
+    "castingTime": "standard",
+    "range": "long",
+    "duration": "concentration + 1 hour/level",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": false,
+      "focus": false,
+      "divineFocus": false,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": true,
+    "savingThrow": {
+      "saveType": "will",
+      "effect": "negates"
+    },
+    "targeting": {
+      "mode": "multi_creature",
+      "maxClusterSpanFt": 30
+    },
+    "aoeShape": "burst",
+    "aoeRadiusFt": 30,
+    "effectUnits": [
+      {
+        "unitId": "veil_disguise_unit",
+        "targetRole": "area_occupant",
+        "type": "stat_bundle",
+        "effectBundle": {
+          "bundleId": "veil_bundle",
+          "name": "Veil",
+          "category": "trait",
+          "usageMode": "passive",
+          "modifiers": [
+            {
+              "id": "veil_disguise",
+              "target": "skill:disguise",
+              "value": 10,
+              "type": "circumstance"
+            }
+          ],
+          "ruleOverrides": [],
+          "grantedTags": [
+            "disguised",
+            "veil_active"
+          ],
+          "grantedFeats": [],
+          "virtualFeatGrants": [],
+          "classSkillsAdded": [],
+          "immunities": [],
+          "vulnerabilities": [],
+          "energyResistances": {},
+          "activatedAbilities": [],
+          "illusionMaskProfile": {
+            "maskKind": "sensory_screen",
+            "falseSceneSummary": "Subjects appear disguised under an illusory veil."
+          }
+        }
+      }
+    ],
+    "tags": [
+      "arcane",
+      "illusion",
+      "glamer",
+      "social",
+      "deception"
+    ]
+  }
+}

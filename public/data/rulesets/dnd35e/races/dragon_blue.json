@@ -832,6 +832,38 @@
           "casterLevelFormula": "tier_or_caster_level",
           "scalingAbility": "cha"
         }
+      ],
+      "6": [
+        {
+          "spellId": "ventriloquism",
+          "usesPerDay": 3,
+          "casterLevelFormula": "tier_or_caster_level",
+          "scalingAbility": "cha"
+        }
+      ],
+      "8": [
+        {
+          "spellId": "hallucinatory_terrain",
+          "usesPerDay": 1,
+          "casterLevelFormula": "tier_or_caster_level",
+          "scalingAbility": "cha"
+        }
+      ],
+      "10": [
+        {
+          "spellId": "veil",
+          "usesPerDay": 1,
+          "casterLevelFormula": "tier_or_caster_level",
+          "scalingAbility": "cha"
+        }
+      ],
+      "12": [
+        {
+          "spellId": "mirage_arcana",
+          "usesPerDay": 1,
+          "casterLevelFormula": "tier_or_caster_level",
+          "scalingAbility": "cha"
+        }
       ]
     },
     "innateSpellLoadout": {

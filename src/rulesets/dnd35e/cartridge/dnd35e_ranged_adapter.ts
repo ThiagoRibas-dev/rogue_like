@@ -15,11 +15,16 @@ import {
 } from '../../../types/components.types.ts';
 import type { EntityId, GameState } from '../../../types/game-state.types.ts';
 import { resolveAttackRoll, type AttackResolutionResult } from '../combat/attack_roll.ts';
+import { resolvePrecisionDamageOnHit, resolveSneakAttackDiceCount } from '../combat/combat_acf_riders.ts';
+import { evaluateDeclarativeWeaponStrikeRiders } from '../combat/declarative_strike_riders.ts';
+import { resolveIncomingDecoyInterception } from '../combat/decoy_interception.ts';
 import { consumeOneChargeOrDestroyActorItem } from '../combat/floor_hazard_resolver.ts';
 import { evaluateAllyAttackInterceptReactions } from '../combat/immediate_reactions.ts';
 import { breakWardsOnHostileAction, evaluateIncomingInteractionWards } from '../combat/interaction_ward_resolver.ts';
+import { summarizeConditionEffects } from '../combat/maneuvers_conditions.ts';
 import { consumeArmedDeclaredRollBonus, tryExecuteDeclarativeRollReroll } from '../combat/roll_intervention.ts';
 import { resolveSplitMoveAttackEligibility } from '../combat/split_move_attack.ts';
+import { collectAttackerWeaponStrikeRidersAndBypassTags } from '../combat/strike_on_hit_damage.ts';
 import {
   DND35E_COMBAT_EFFECT_TAG,
   DND35E_IMMUNITY_KEY,
@@ -30,8 +35,9 @@ import { resolveTargetGrantedAttackAndDamageBonuses, resolveTypedModifiers } fro
 import { aggregateProgressionChassis, getIterativeBabSequence } from '../progression.ts';
 import { hasActorImmunity } from '../semantic_tags.ts';
 import { getDnD35EntityData, getDnD35ItemDefinition } from '../srd_registry.ts';
-import { resolveActorCombatConcealment } from '../spatial/sense_resolver.ts';
+import { evaluateUnseenAttackerStatus, resolveActorCombatConcealment } from '../spatial/sense_resolver.ts';
 import type { DnD35DamageType } from '../types/dnd35e.types.ts';
+import { getDnD35SystemContent } from '../types/dnd35e_system.types.ts';
 import { evaluateDnD35eEntityDAG, isDnD35ActorImmuneToFlatFooted } from './dnd35e_dag_adapter.ts';
 import { processDnD35eDamage } from './dnd35e_damage_processor.ts';
 
@@ -143,6 +149,7 @@ export function resolveDnD35eRangedAttack(
     readonly ammoRemaining?: number | undefined;
     readonly forcedAttackRoll?: number | undefined;
     readonly forcedConfirmRoll?: number | undefined;
+    readonly forcedDecoyRoll?: number | undefined;
     readonly rerollOnMiss?:
       { readonly bonusDelta?: number | undefined; readonly forcedReroll?: number | undefined } | undefined;
     readonly take10OnAttackRoll?: boolean | undefined;
@@ -274,6 +281,56 @@ export function resolveDnD35eRangedAttack(
     return makeAbortResult('Failed to evaluate attacker or defender DAG.', effectiveAmmoRemaining ?? 0);
   }
 
+  // PHB p. 245: Evaluate unseen attacker advantage for shot #1 BEFORE breaking `breaksOnHostileAction`
+  // statuses (e.g. Invisibility), so shot #1 benefits while iterative follow-ups #2+ do not.
+  const initialUnseenStatus = evaluateUnseenAttackerStatus({
+    state: activeState,
+    attackerId,
+    defenderId: effectiveDefenderId,
+    attackerEval,
+    defenderEval
+  });
+
+  const sysContent = getDnD35SystemContent(activeState.campaign);
+  let equippedRangedWeaponEntityId: EntityId | undefined;
+  let equippedRangedWeaponItemId: string | undefined;
+  const attackerEquip = getComponent(activeState, attackerId, ComponentType.Equipment) as
+    EquipmentComponent | undefined;
+  const mainHandSlot = attackerEquip?.slots.find(
+    (s) => (s.id === 'main_hand' || s.slotType === 'main_hand') && s.equippedItem !== null && s.suppressed !== true
+  );
+  if (mainHandSlot?.equippedItem !== null && mainHandSlot?.equippedItem !== undefined) {
+    const mhItem = getComponent(activeState, mainHandSlot.equippedItem, ComponentType.Item) as
+      ItemComponent | undefined;
+    const mhDef = mhItem ? getDnD35ItemDefinition(activeState.campaign, mhItem.itemId) : undefined;
+    if (mhDef?.weaponStats && (mhDef.weaponStats.rangeIncrementFt ?? 0) > 0) {
+      equippedRangedWeaponEntityId = mainHandSlot.equippedItem;
+      equippedRangedWeaponItemId = mhItem?.itemId;
+    }
+  }
+  const {
+    attackerWeaponRiders,
+    strikeWeaponTags,
+    bypassTags: rangedBypassTags
+  } = collectAttackerWeaponStrikeRidersAndBypassTags({
+    state: activeState,
+    attackerId,
+    attackerData: attackerEval.dndData,
+    attackerSelfTags: attackerEval.selfTags,
+    defenderSelfTags: defenderEval.selfTags,
+    strike: {
+      ...(equippedRangedWeaponEntityId !== undefined ? { weaponEntityId: equippedRangedWeaponEntityId } : {}),
+      ...(equippedRangedWeaponItemId !== undefined ? { weaponId: equippedRangedWeaponItemId } : {}),
+      isProficient: true,
+      isRanged: true,
+      weaponDamageType: options.damageType ?? 'piercing',
+      isNaturalOrUnarmed: false,
+      bypassTags: []
+    },
+    extraBypassTags: undefined,
+    sysContent
+  });
+
   activeState = breakWardsOnHostileAction(activeState, attackerId, effectiveDefenderId);
   const rangedWardRes = evaluateIncomingInteractionWards({
     state: activeState,
@@ -371,7 +428,8 @@ export function resolveDnD35eRangedAttack(
     rangePenalty +
     firingIntoMeleePenalty +
     mountedAttackPenalty +
-    targetGrantedAtkBonus;
+    targetGrantedAtkBonus +
+    initialUnseenStatus.unseenAttackBonus;
   const flatRangedDamageBonus = pbsBonus + (attackerEval.dagResult.damageBonus - strMod) + targetGrantedDmgBonus;
 
   let effectiveStrDamageBonus = 0;
@@ -466,7 +524,24 @@ export function resolveDnD35eRangedAttack(
   const armedBonus = consumeArmedDeclaredRollBonus(nextState, attackerId, 'attack');
   nextState = armedBonus.state;
   const effectiveAttackBonus = totalAttackBonus + armedBonus.bonusValue;
-  const targetAC = defenderEval.dagResult.acBreakdown.fullAC + effectiveCoverAcBonus;
+  const baseTargetAC = defenderEval.dagResult.acBreakdown.fullAC + effectiveCoverAcBonus;
+  const flatFootedTargetAC =
+    Math.min(defenderEval.dagResult.acBreakdown.fullAC, defenderEval.dagResult.acBreakdown.flatFootedAC) +
+    effectiveCoverAcBonus;
+  const postBreakAttackerEval =
+    shotPenalties.length > 1
+      ? (evaluateDnD35eEntityDAG(activeState, attackerId, { effectTags: rangedEffectTags }) ?? attackerEval)
+      : attackerEval;
+  const postBreakUnseenStatus =
+    shotPenalties.length > 1
+      ? evaluateUnseenAttackerStatus({
+          state: activeState,
+          attackerId,
+          defenderId: effectiveDefenderId,
+          attackerEval: postBreakAttackerEval,
+          defenderEval
+        })
+      : initialUnseenStatus;
   const weaponReturned = options.weaponCategory === 'thrown' && options.returning === true;
 
   let remainingAmmoCounter = effectiveAmmoRemaining;
@@ -490,10 +565,21 @@ export function resolveDnD35eRangedAttack(
     (r) => r.ruleKey === DND35E_RULE_KEY.SnatchDeflectedArrow && r.value === true
   );
   const defenderImmuneToFlatFooted = isDnD35ActorImmuneToFlatFooted(defenderEval);
+  const defenderCond = summarizeConditionEffects(defenderEval.dndData.conditions ?? []);
+  const defenderNonFlatFootedDeniedDex = (defenderEval.dndData.conditions ?? []).some(
+    (c) => c === 'blinded' || c === 'stunned' || c === 'helpless' || c === 'paralyzed' || c === 'unconscious'
+  );
   const defenderIsFlatFooted =
     !defenderImmuneToFlatFooted &&
     (defenderEval.selfTags.includes('condition:flat_footed') ||
       (defenderEval.dndData.conditions ?? []).includes('flat_footed'));
+  const sneakDiceCount = isPointBlank
+    ? resolveSneakAttackDiceCount(attackerEval.dndData, attackerEval.selfTags, attackerEval.statModifiers)
+    : 0;
+  const attackerHdTotal = Math.max(
+    1,
+    attackerEval.dndData.tracks.reduce((sum, t) => sum + t.levels, 0)
+  );
   const defenderHasFreeHand = (() => {
     const eq = getComponent(activeState, effectiveDefenderId, ComponentType.Equipment) as
       EquipmentComponent | undefined;
@@ -511,11 +597,16 @@ export function resolveDnD35eRangedAttack(
     if (remainingAmmoCounter !== undefined && remainingAmmoCounter < 1 && !weaponReturned) {
       break;
     }
+    const shotAttackerEval = shotIdx === 0 ? attackerEval : postBreakAttackerEval;
+    const shotUnseenStatus = shotIdx === 0 ? initialUnseenStatus : postBreakUnseenStatus;
+    const shotTargetAC = shotUnseenStatus.denyDefenderDex ? flatFootedTargetAC : baseTargetAC;
+    const shotUnseenDelta =
+      shotIdx === 0 ? 0 : shotUnseenStatus.unseenAttackBonus - initialUnseenStatus.unseenAttackBonus;
     const shotAttackBonus =
-      effectiveAttackBonus + (shotIdx === 0 ? 0 : -armedBonus.bonusValue) + shotPenalties[shotIdx]!;
+      effectiveAttackBonus + (shotIdx === 0 ? 0 : -armedBonus.bonusValue) + shotUnseenDelta + shotPenalties[shotIdx]!;
     let rollResult: AttackResolutionResult = resolveAttackRoll({
       attackBonus: shotAttackBonus,
-      targetAC,
+      targetAC: shotTargetAC,
       weaponDice: options.weaponDice,
       strModifier: effectiveStrDamageBonus,
       handedness: 'one_handed',
@@ -543,7 +634,7 @@ export function resolveDnD35eRangedAttack(
         rerollFn: (bonusDelta) => {
           const retry = resolveAttackRoll({
             attackBonus: shotAttackBonus + bonusDelta,
-            targetAC,
+            targetAC: shotTargetAC,
             weaponDice: options.weaponDice,
             strModifier: effectiveStrDamageBonus,
             handedness: 'one_handed',
@@ -573,8 +664,35 @@ export function resolveDnD35eRangedAttack(
     const arrowsThisShot = options.useManyshot === true ? manyshotArrowCount : 1;
     shotsFired += arrowsThisShot;
     let shotHit = rollResult.hit;
+    let interceptedByDecoy = false;
+    if (!rollResult.missedDueToConcealment && !rollResult.missedDueToNonVisual) {
+      const decoyRes = resolveIncomingDecoyInterception({
+        state: nextState,
+        attackerId,
+        defenderId: effectiveDefenderId,
+        attackTotal: rollResult.totalAttackRoll,
+        naturalAttackRoll: rollResult.naturalAttackRoll,
+        attackerEval: shotAttackerEval,
+        defenderEval,
+        attackerSelfTags: shotAttackerEval.selfTags,
+        defenderSelfTags: defenderEval.selfTags,
+        ...(options.forcedDecoyRoll !== undefined ? { forcedDecoyRoll: options.forcedDecoyRoll } : {})
+      });
+      nextState = decoyRes.state;
+      if (decoyRes.intercepted) {
+        interceptedByDecoy = true;
+        shotHit = false;
+      }
+    }
+
     let shotSnatched = false;
-    if (shotHit && defenderHasDeflectArrows && !defenderIsFlatFooted && defenderHasFreeHand) {
+    const defenderDeniedDexThisShot =
+      (shotUnseenStatus.denyDefenderDex && !defenderImmuneToFlatFooted) ||
+      defenderNonFlatFootedDeniedDex ||
+      (defenderCond.losesDexToAC && !defenderImmuneToFlatFooted);
+    const defenderCanPerceiveArrow =
+      !defenderIsFlatFooted && !(shotUnseenStatus.attackerUnseenByDefender && !defenderImmuneToFlatFooted);
+    if (shotHit && !interceptedByDecoy && defenderHasDeflectArrows && defenderCanPerceiveArrow && defenderHasFreeHand) {
       const defDoctrine = getComponent(nextState, effectiveDefenderId, ComponentType.TacticalDoctrine) as
         TacticalDoctrineComponent | undefined;
       if (canUseTriggeredReactionThisRound(defDoctrine, DND35E_RULE_KEY.DeflectRangedOncePerRound, 1)) {
@@ -607,6 +725,20 @@ export function resolveDnD35eRangedAttack(
       precisionBonus = Math.max(0, evaluateDiceExpression(`${rangedPrecisionPoolDice}d8`).total);
       rangedPrecisionDiceUsed = rangedPrecisionPoolDice;
     }
+    let sneakAttackBonus = 0;
+    if (shotHit && sneakDiceCount > 0 && isPointBlank) {
+      const sneakRes = resolvePrecisionDamageOnHit({
+        sneakAttackDice: sneakDiceCount,
+        isFlanking: false,
+        isTargetDeniedDex: defenderDeniedDexThisShot,
+        targetImmuneToCrits: defenderCritImmune,
+        fortificationNegated: rollResult.precisionNegated === true,
+        concealmentMissChance: effectiveConcealmentPercent,
+        attackerSelfTags: shotAttackerEval.selfTags,
+        targetSelfTags: defenderEval.selfTags
+      });
+      sneakAttackBonus = sneakRes.damage;
+    }
     let extraManyshotDamage = 0;
     if (shotHit && arrowsThisShot > 1) {
       for (let extraIdx = 1; extraIdx < arrowsThisShot; extraIdx++) {
@@ -614,29 +746,68 @@ export function resolveDnD35eRangedAttack(
         extraManyshotDamage += Math.max(1, extraRoll + effectiveStrDamageBonus + flatRangedDamageBonus);
       }
     }
-    const rawShotDamage = shotHit ? rollResult.totalDamage + extraManyshotDamage + precisionBonus : 0;
+    let riderAlignedBonus = 0;
+    let riderAlignedDamageType = 'positive';
+    if (shotHit && attackerWeaponRiders.length > 0) {
+      const riderEval = evaluateDeclarativeWeaponStrikeRiders({
+        riders: attackerWeaponRiders,
+        isCriticalConfirmed: rollResult.isCriticalConfirmed,
+        critMultiplier: options.critMultiplier ?? 2,
+        attackerHd: attackerHdTotal,
+        attackerAbilityMods: shotAttackerEval.dagResult.effectiveAbilityModifiers,
+        defenderSaveMods: defenderEval.dagResult.saves,
+        attackerTags: shotAttackerEval.selfTags,
+        defenderTags: defenderEval.selfTags,
+        weaponTags: strikeWeaponTags,
+        effectTags: rangedEffectTags,
+        attackerSize: shotAttackerEval.dagResult.effectiveSize,
+        defenderSize: defenderEval.dagResult.effectiveSize,
+        priorHitsOnTarget: hitsCount,
+        currentRound: nextState.globalTurn ?? 1
+      });
+      if (riderEval.bonusAlignedDamage > 0) {
+        riderAlignedBonus =
+          effectiveIncomingDamageMultiplier !== undefined && effectiveIncomingDamageMultiplier !== 1
+            ? Math.max(0, Math.floor(riderEval.bonusAlignedDamage * effectiveIncomingDamageMultiplier))
+            : riderEval.bonusAlignedDamage;
+        riderAlignedDamageType = riderEval.alignedDamageTypes[0] ?? 'positive';
+      }
+    }
+    const rawShotDamage = shotHit
+      ? rollResult.totalDamage + extraManyshotDamage + precisionBonus + sneakAttackBonus
+      : 0;
     const shotDamage =
       effectiveIncomingDamageMultiplier !== undefined && effectiveIncomingDamageMultiplier !== 1
         ? Math.max(0, Math.floor(rawShotDamage * effectiveIncomingDamageMultiplier))
         : rawShotDamage;
     if (shotHit) {
       hitsCount += arrowsThisShot;
-      cumulativeDamage += shotDamage;
+      cumulativeDamage += shotDamage + riderAlignedBonus;
     }
     if (rollResult.isCriticalConfirmed) anyCritConfirmed = true;
     if (rollResult.rerolledMiss === true) anyRerolledMiss = true;
 
-    if (shotHit && shotDamage > 0) {
+    if (shotHit && (shotDamage > 0 || riderAlignedBonus > 0)) {
       const existingDmg = getComponent(nextState, effectiveDefenderId, ComponentType.Damage) as
         DamageComponent | undefined;
-      const inst = {
-        amount: shotDamage,
-        sourceEntityId: attackerId,
-        tags: [DND35E_COMBAT_EFFECT_TAG.Ranged, 'physical', options.damageType ?? 'piercing']
-      };
+      const queuedInstances = [...(existingDmg?.instances ?? [])];
+      if (shotDamage > 0) {
+        queuedInstances.push({
+          amount: shotDamage,
+          sourceEntityId: attackerId,
+          tags: [DND35E_COMBAT_EFFECT_TAG.Ranged, 'physical', options.damageType ?? 'piercing', ...rangedBypassTags]
+        });
+      }
+      if (riderAlignedBonus > 0) {
+        queuedInstances.push({
+          amount: riderAlignedBonus,
+          sourceEntityId: attackerId,
+          tags: [DND35E_COMBAT_EFFECT_TAG.Ranged, riderAlignedDamageType, ...rangedBypassTags]
+        });
+      }
       nextState = addComponent(nextState, effectiveDefenderId, {
         type: ComponentType.Damage,
-        instances: [...(existingDmg?.instances ?? []), inst]
+        instances: queuedInstances
       });
       nextState = processDnD35eDamage(nextState);
     }

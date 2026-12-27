@@ -103,6 +103,12 @@
     "slaUnlocksByTier": {
       "all": [
         {
+          "spellId": "dancing_lights",
+          "usesPerDay": 1,
+          "casterLevelFormula": "total_hd",
+          "scalingAbility": "cha"
+        },
+        {
           "spellId": "darkness",
           "usesPerDay": 1,
           "casterLevelFormula": "total_hd",

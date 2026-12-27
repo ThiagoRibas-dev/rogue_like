@@ -1,0 +1,85 @@
+{
+  "ventriloquism": {
+    "id": "ventriloquism",
+    "name": "Ventriloquism",
+    "sourceOrigin": "srd",
+    "description": "Projects your voice so it appears to originate from another nearby point, granting a +4 circumstance bonus on Bluff checks to deceive listeners (Will disbelief).",
+    "level": 1,
+    "levelByClass": {
+      "wizard": 1,
+      "sorcerer": 1,
+      "bard": 1
+    },
+    "levelByDomain": {},
+    "levelByAccessTag": {},
+    "school": "illusion",
+    "subschool": "figment",
+    "descriptors": [],
+    "classification": "spell",
+    "castingTime": "standard",
+    "range": "close",
+    "duration": "1 min/level",
+    "components": {
+      "verbal": true,
+      "somatic": false,
+      "material": false,
+      "focus": true,
+      "divineFocus": false,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": false,
+    "savingThrow": {
+      "saveType": "will",
+      "effect": "disbelief"
+    },
+    "targeting": {
+      "mode": "personal"
+    },
+    "aoeShape": "single",
+    "aoeRadiusFt": 0,
+    "effectUnits": [
+      {
+        "unitId": "ventriloquism_bundle_unit",
+        "targetRole": "caster",
+        "type": "stat_bundle",
+        "effectBundle": {
+          "bundleId": "ventriloquism_bundle",
+          "name": "Ventriloquism",
+          "category": "trait",
+          "usageMode": "passive",
+          "modifiers": [
+            {
+              "id": "ventriloquism_bluff",
+              "target": "skill:bluff",
+              "value": 4,
+              "type": "circumstance"
+            }
+          ],
+          "ruleOverrides": [],
+          "grantedTags": [
+            "ventriloquism_active"
+          ],
+          "grantedFeats": [],
+          "virtualFeatGrants": [],
+          "classSkillsAdded": [],
+          "immunities": [],
+          "vulnerabilities": [],
+          "energyResistances": {},
+          "activatedAbilities": [],
+          "illusionMaskProfile": {
+            "maskKind": "figment_field",
+            "falseSceneSummary": "Voices appear to issue from a different point nearby."
+          }
+        }
+      }
+    ],
+    "tags": [
+      "arcane",
+      "illusion",
+      "figment",
+      "deception"
+    ]
+  }
+}

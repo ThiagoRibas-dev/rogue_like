@@ -39,13 +39,7 @@
       "category": "trait",
       "usageMode": "passive",
       "modifiers": [],
-      "ruleOverrides": [
-        {
-          "id": "mirror_image_override",
-          "ruleKey": "mirror_image_active",
-          "value": true
-        }
-      ],
+      "ruleOverrides": [],
       "grantedTags": [
         "mirror_image_active"
       ],
@@ -57,6 +51,22 @@
       "grantedFeats": [],
       "virtualFeatGrants": []
     },
+    "effectUnits": [
+      {
+        "unitId": "mirror_image_decoys",
+        "type": "decoy_pool",
+        "targetRole": "primary_target",
+        "countDice": "1d4",
+        "countScaling": {
+          "baseValue": 0,
+          "perCL": 1,
+          "clStepInterval": 3,
+          "startAboveCL": 0
+        },
+        "maxCount": 8,
+        "piercedByVisualSight": true
+      }
+    ],
     "tags": [
       "arcane",
       "illusion",

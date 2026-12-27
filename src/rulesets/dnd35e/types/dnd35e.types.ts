@@ -227,7 +227,9 @@ export interface DnD35EntityData {
         readonly effectTagsAny: ReadonlyArray<string>;
         readonly effectTagsAll?: ReadonlyArray<string> | undefined;
         readonly effectTagsNone?: ReadonlyArray<string> | undefined;
+        readonly selfTagsAll?: ReadonlyArray<string> | undefined;
         readonly multiplier: number;
+        readonly zeroOnSuccessfulRefHalf?: boolean | undefined;
       }>
     | undefined;
   readonly nonlethalDamage: number;
@@ -254,6 +256,8 @@ export interface DnD35EntityData {
   readonly spellResistance?: number | undefined;
   readonly powerResistance?: number | undefined;
   readonly spellLikeAbilities?: ReadonlyArray<DnD35ActorSpellLikeAbilityEntry> | undefined;
+  /** Temporary castable SLAs granted by spells like *Imbue with Spell Ability*, revocable by `sourcePath`. */
+  readonly temporaryGrantedSlas?: ReadonlyArray<DnD35TemporaryGrantedSlaEntry> | undefined;
   readonly metaSlaUsesRemainingByKey?: Readonly<Record<string, number>> | undefined;
   readonly metaSlaLastRefreshedDay?: number | undefined;
   readonly psiLikeAbilities?: ReadonlyArray<DnD35ActorPsiLikeAbilityEntry> | undefined;
@@ -597,6 +601,15 @@ export interface DnD35ImbuedTouchSpell {
 }
 
 /** Unlocked Spell-Like Ability grant stored on an actor (e.g., from Racial Traits or Templates). */
+export interface DnD35TemporaryGrantedSlaEntry {
+  readonly spellId: string;
+  readonly usesRemaining: number;
+  readonly maxUses: number;
+  readonly casterLevel: number;
+  readonly saveDc?: number | undefined;
+  readonly sourcePath: string;
+}
+
 export interface DnD35ActorSpellLikeAbilityEntry {
   readonly spellId: string;
   readonly usesPerDay: number;

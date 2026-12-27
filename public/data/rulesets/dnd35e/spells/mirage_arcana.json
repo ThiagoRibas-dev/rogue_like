@@ -1,0 +1,67 @@
+{
+  "mirage_arcana": {
+    "id": "mirage_arcana",
+    "name": "Mirage Arcana",
+    "sourceOrigin": "srd",
+    "description": "Alters the appearance, sound, smell, and texture of natural terrain and structures across a 30-foot-radius zone, concealing real landmarks and blocking line of sight with illusory constructions (Will disbelief).",
+    "level": 5,
+    "levelByClass": {
+      "wizard": 5,
+      "sorcerer": 5,
+      "bard": 5
+    },
+    "levelByDomain": {},
+    "levelByAccessTag": {},
+    "school": "illusion",
+    "subschool": "glamer",
+    "descriptors": [],
+    "classification": "spell",
+    "castingTime": "standard",
+    "range": "long",
+    "duration": "concentration + 1 hour/level",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": false,
+      "focus": false,
+      "divineFocus": false,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": false,
+    "savingThrow": {
+      "saveType": "will",
+      "effect": "disbelief"
+    },
+    "targeting": {
+      "mode": "spatial_zone"
+    },
+    "aoeShape": "spread",
+    "aoeRadiusFt": 30,
+    "effectUnits": [
+      {
+        "unitId": "mirage_arcana_field",
+        "targetRole": "caster",
+        "type": "spatial_field",
+        "fieldType": "field_mirage_arcana",
+        "radiusFt": 30,
+        "anchorToCaster": false,
+        "blocksLoS": true,
+        "blocksLoE": false,
+        "suppressedTags": [],
+        "illusionMaskProfile": {
+          "maskKind": "sensory_screen",
+          "falseSceneSummary": "Terrain and structures appear altered by an extensive glamer."
+        }
+      }
+    ],
+    "tags": [
+      "arcane",
+      "illusion",
+      "glamer",
+      "spatial_field",
+      "deception"
+    ]
+  }
+}

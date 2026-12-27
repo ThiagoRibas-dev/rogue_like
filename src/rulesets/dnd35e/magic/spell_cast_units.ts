@@ -17,7 +17,8 @@ import {
 import { executeInformationQuery } from '../../../systems/information_query.system.ts';
 import { addMessage, MessageLogCategory } from '../../../systems/message.system.ts';
 import { matchesEntityTagCondition } from '../../../systems/reaction.system.ts';
-import { getTurnsPerDay } from '../../../systems/world_clock.system.ts';
+import { applyStatusEffect } from '../../../systems/status-effect.system.ts';
+import { getEffectiveWorldClockConfig, getTurnsPerDay } from '../../../systems/world_clock.system.ts';
 import {
   ComponentType,
   type EquipmentComponent,
@@ -25,6 +26,8 @@ import {
   type FieldComponent,
   type FieldCoverGeometry,
   type FieldCoverTier,
+  type FieldHazardDamage,
+  type FieldIllusionMask,
   type FighterComponent,
   type InvariantConditionRule,
   type InventoryComponent,
@@ -34,8 +37,12 @@ import {
   VALID_INVARIANT_CONDITION_RULES
 } from '../../../types/components.types.ts';
 import type { EntityId, GameState, SubTargetRef } from '../../../types/game-state.types.ts';
+import { assertNever } from '../../../utils/assert.ts';
 import { evaluateDiceExpression } from '../math/dice.ts';
 import { evaluateDnD35eEntityDAG } from '../cartridge/dnd35e_dag_adapter.ts';
+import { applyDnD35eAbilityLossToActor } from '../combat/ability_loss_helper.ts';
+import { applyConditionWithEscalation } from '../combat/condition_registry.ts';
+import { resolveActorSavingThrow } from '../combat/saving_throw_resolver.ts';
 import { spawnSummonedRaceActor } from '../companions.ts';
 import { enforceSummonControlBudget, type SummonControlLinkMeta } from '../companions/companion_spawning.ts';
 import { executeDnD35ePlanarTransit } from './planar_transit_resolver.ts';
@@ -49,17 +56,24 @@ import { DND35E_IMMUNITY_KEY, DND35E_RULE_KEY, DND35E_STATUS_TAG } from '../cons
 import { hasActorImmunity } from '../semantic_tags.ts';
 import { collectActiveClassAndDomainRuleOverrides, collectActiveFeatRuleOverrides } from '../level_ledger.ts';
 import { revokeModifiersByPathPrefix } from '../modifiers/provenance.ts';
+import { aggregateProgressionChassis } from '../progression.ts';
+import { syncActorResourcePoolsComponent } from '../progression/ledger_resource_pools.ts';
 import { syncDnD35eActorSpatialFootprint } from '../spatial/footprint_resolver.ts';
 import { evaluateActorLightExposure } from '../spatial/light_exposure.ts';
 import { resolveActorCombatConcealment } from '../spatial/sense_resolver.ts';
 import { getDnD35EntityData, setDnD35EntityData } from '../srd_registry.ts';
-import type { DnD35ConditionId } from '../types/dnd35e.types.ts';
+import type { DnD35ConditionId, DnD35TemporaryGrantedSlaEntry } from '../types/dnd35e.types.ts';
 import type { DnD35SystemContent } from '../types/dnd35e_system.types.ts';
 import type { StatModifier } from '../types/stats.types.ts';
 import type { DnD35SpellDefinition, DnD35SpellEffectUnit } from '../types/system/spell_system.types.ts';
-import { resolveDispelCheck, type MetamagicSpellModifiers } from './metamagic_dispel.ts';
+import { evaluateMetamagicDamage, resolveDispelCheck, type MetamagicSpellModifiers } from './metamagic_dispel.ts';
 import { evaluateSpellScalingRule, projectSpellEffectTags } from './spell_effects.ts';
-import { DEFAULT_DISPEL_FALLBACK_CL } from './spell_duration.ts';
+import {
+  DEFAULT_DISPEL_FALLBACK_CL,
+  EXTEND_METAMAGIC_DURATION_MULTIPLIER,
+  parseSpellDurationTurns,
+  POLARITY_COLORS
+} from './spell_duration.ts';
 import { materializeSummonedCreatureModifiers } from './spell_modifiers.ts';
 import { resolveIterativeSpellStrike } from './spell_strike_resolver.ts';
 
@@ -68,6 +82,9 @@ function mapFieldCoverTier(raw: 'none' | 'partial' | 'standard' | 'improved' | '
 }
 
 const DEFAULT_FIELD_DURATION_ROUNDS = 10;
+const BASE_SPELL_SAVE_DC = 10;
+const MAX_DOUBLE_ROLL_RETRIES = 16;
+const DEFAULT_DECOY_FALLBACK_TURNS_PER_CL = 10;
 
 export type QueueDamageFn = (
   state: GameState,
@@ -79,7 +96,7 @@ export type QueueDamageFn = (
 
 export type BuildDiceFn = (baseDice: string, scaledDiceCount: number, scaledFlat: number) => string;
 
-/** Applies a spatial_field, dispel, summon, spell_strike, save_or_die, or energy_drain effect unit. */
+/** Applies specialized D&D 3.5e spell effect units (`spatial_field`, `dispel`, `summon`, `spell_strike`, `save_or_die`, `energy_drain`, `decoy_pool`, `grant_temporary_sla`, `random_effect_table`, etc.). */
 export function applySpecialSpellUnit(params: {
   readonly state: GameState;
   readonly casterId: EntityId;
@@ -95,6 +112,7 @@ export function applySpecialSpellUnit(params: {
   readonly totalBab: number;
   readonly sysContent: DnD35SystemContent | undefined;
   readonly dcBonus?: number | undefined;
+  readonly effectiveSaveDc?: number | undefined;
   readonly subTarget?: SubTargetRef | undefined;
   readonly queueDamage: QueueDamageFn;
   readonly buildDice: BuildDiceFn;
@@ -113,6 +131,8 @@ export function applySpecialSpellUnit(params: {
     queueDamage,
     buildDice
   } = params;
+  const effectiveSaveDc =
+    params.effectiveSaveDc ?? BASE_SPELL_SAVE_DC + spell.level + params.casterAbilityMod + (params.dcBonus ?? 0);
   let runningState = params.state;
 
   switch (unit.type) {
@@ -169,6 +189,30 @@ export function applySpecialSpellUnit(params: {
             ...(unit.coverGeometry.blocksLoE ? { blocksLoE: true } : {})
           }
         : undefined;
+      const fieldHazardDamage: FieldHazardDamage | undefined = unit.hazardDamage
+        ? {
+            dice: unit.hazardDamage.dice,
+            ...(unit.hazardDamage.flatBonusScaling !== undefined
+              ? { flatBonus: evaluateSpellScalingRule(unit.hazardDamage.flatBonusScaling, casterLevel) }
+              : {}),
+            damageType: unit.hazardDamage.damageType,
+            ...(unit.hazardDamage.saveType !== undefined ? { saveType: unit.hazardDamage.saveType } : {}),
+            ...(unit.hazardDamage.saveEffect !== undefined ? { saveEffect: unit.hazardDamage.saveEffect } : {}),
+            triggerOn: [...unit.hazardDamage.triggerOn]
+          }
+        : undefined;
+      const fieldIllusionMask: FieldIllusionMask | undefined = unit.illusionMaskProfile
+        ? {
+            maskKind: unit.illusionMaskProfile.maskKind,
+            ...(unit.illusionMaskProfile.maskedAuraSchool !== undefined
+              ? { maskedAuraSchool: unit.illusionMaskProfile.maskedAuraSchool }
+              : {}),
+            willDisbeliefDc: effectiveSaveDc,
+            ...(unit.illusionMaskProfile.falseSceneSummary !== undefined
+              ? { falseSceneSummary: unit.illusionMaskProfile.falseSceneSummary }
+              : {})
+          }
+        : undefined;
       const fieldComp: FieldComponent = {
         type: ComponentType.Field,
         fieldType: unit.fieldType,
@@ -189,7 +233,9 @@ export function applySpecialSpellUnit(params: {
         ...(unit.illuminationOverride !== undefined ? { illuminationOverride: unit.illuminationOverride } : {}),
         ...(coverGeometry !== undefined ? { coverGeometry } : {}),
         ...(unit.obscurementProfile !== undefined ? { obscurementProfile: unit.obscurementProfile } : {}),
-        ...(unit.interactionWards.length > 0 ? { interactionWards: unit.interactionWards } : {})
+        ...(unit.interactionWards.length > 0 ? { interactionWards: unit.interactionWards } : {}),
+        ...(fieldHazardDamage !== undefined ? { hazardDamage: fieldHazardDamage } : {}),
+        ...(fieldIllusionMask !== undefined ? { illusionMask: fieldIllusionMask } : {})
       };
       let nextState = addComponent(sWithEnt, fieldEntityId, {
         type: ComponentType.Position,
@@ -222,6 +268,13 @@ export function applySpecialSpellUnit(params: {
           clByRoot.set(rootPath, eff.casterLevel);
         } else if (!clByRoot.has(rootPath)) {
           clByRoot.set(rootPath, DEFAULT_DISPEL_FALLBACK_CL);
+        }
+      }
+      for (const tempSla of targetDnd.temporaryGrantedSlas ?? []) {
+        if (!tempSla.sourcePath.startsWith(unit.revokesPathPrefix)) continue;
+        const rootPath = tempSla.sourcePath.split('/').slice(0, 2).join('/');
+        if (!clByRoot.has(rootPath)) {
+          clByRoot.set(rootPath, Math.max(1, tempSla.casterLevel));
         }
       }
 
@@ -360,12 +413,31 @@ export function applySpecialSpellUnit(params: {
                   return remainingStatuses.some((rem) => rem.linkedConditionId === cond);
                 })
               : curTargetDnd.conditions;
-
-          runningState = setDnD35EntityData(runningState, targetId, {
+          const prevTempSlas = curTargetDnd.temporaryGrantedSlas ?? [];
+          const nextTempSlas = prevTempSlas.filter((entry) => {
+            const entryRoot = entry.sourcePath.split('/').slice(0, 2).join('/');
+            if (dispelledRoots.has(entryRoot)) return false;
+            for (const dispRoot of dispelledRoots) {
+              if (entry.sourcePath.startsWith(dispRoot)) return false;
+            }
+            return true;
+          });
+          const tempSlasChanged = nextTempSlas.length !== prevTempSlas.length;
+          const updatedTargetDnd = {
             ...curTargetDnd,
             statModifiers: cleaned,
-            conditions: nextConditions
-          });
+            conditions: nextConditions,
+            ...(tempSlasChanged
+              ? { temporaryGrantedSlas: nextTempSlas }
+              : curTargetDnd.temporaryGrantedSlas !== undefined
+                ? { temporaryGrantedSlas: curTargetDnd.temporaryGrantedSlas }
+                : {})
+          };
+
+          runningState = setDnD35EntityData(runningState, targetId, updatedTargetDnd);
+          if (tempSlasChanged && sysContent) {
+            runningState = syncActorResourcePoolsComponent(runningState, targetId, updatedTargetDnd, sysContent);
+          }
 
           if (curStatusComp) {
             if (remainingStatuses.length === 0) {
@@ -544,8 +616,15 @@ export function applySpecialSpellUnit(params: {
           : {}),
         targetFortificationPercent: targetDag.dagResult.fortificationPercent,
         deityFavoredWeaponId: casterDnd.deityFavoredWeaponId,
-        itemsRegistry: sysContent?.items
+        itemsRegistry: sysContent?.items,
+        state: runningState,
+        attackerId: casterId,
+        defenderId: targetId,
+        defenderEval: targetDag
       });
+      if (strikeRes.state !== undefined) {
+        runningState = strikeRes.state;
+      }
       if (strikeRes.blockedBySpellResistance) {
         return addMessage(
           runningState,
@@ -565,7 +644,43 @@ export function applySpecialSpellUnit(params: {
             ? evaluateSpellScalingRule(unit.onSavePartialFlatScaling, casterLevel)
             : 0;
           const dmg = evaluateDiceExpression(buildDice(unit.onSavePartialDamageDice, 0, flat)).total;
-          return queueDamage(runningState, targetId, casterId, dmg, unit.onSaveDamageType ?? 'untyped');
+          runningState = queueDamage(runningState, targetId, casterId, dmg, unit.onSaveDamageType ?? 'untyped');
+        }
+        if (unit.onSavePartialAbilityHarm) {
+          const harm = unit.onSavePartialAbilityHarm;
+          const amount = Math.max(1, evaluateDiceExpression(harm.dice).total);
+          if (harm.harmKind === 'damage' || harm.harmKind === 'drain') {
+            const lossRes = applyDnD35eAbilityLossToActor(
+              runningState,
+              targetId,
+              [{ ability: harm.ability, kind: harm.harmKind, amount }],
+              { killerId: casterId }
+            );
+            runningState = lossRes.state;
+            const appliedAmt = lossRes.applied.reduce((sum, entry) => sum + entry.amount, 0);
+            if (appliedAmt > 0) {
+              const targetName = resolveEntityDisplayName(runningState, targetId, 'Target');
+              runningState = addMessage(
+                runningState,
+                `${spell.name} deals ${appliedAmt} ${harm.ability.toUpperCase()} ${harm.harmKind} to ${targetName} (partial on save).`,
+                MessageLogCategory.CombatHit
+              );
+            }
+          } else {
+            const curDnd = getDnD35EntityData(runningState, targetId);
+            const mod: StatModifier = {
+              sourceId: `${unit.unitId}:partial_harm`,
+              sourcePath: `spell:${spell.id}:${castId}/unit:${unit.unitId}`,
+              targetStat: harm.ability,
+              bonusType: 'untyped',
+              value: -amount,
+              origin: 'spell'
+            };
+            runningState = setDnD35EntityData(runningState, targetId, {
+              ...curDnd,
+              statModifiers: [...(curDnd.statModifiers ?? []), mod]
+            });
+          }
         }
         return runningState;
       }
@@ -887,6 +1002,294 @@ export function applySpecialSpellUnit(params: {
         ...(unit.revealTargetLore ? { revealTargetLore: true } : {})
       });
       return qRes.state;
+    }
+
+    case 'decoy_pool': {
+      const rolledBase = evaluateDiceExpression(unit.countDice).total;
+      const scaledBonus = unit.countScaling ? evaluateSpellScalingRule(unit.countScaling, casterLevel) : 0;
+      const decoyCount = Math.max(1, Math.min(unit.maxCount, rolledBase + scaledBonus));
+      const parsedDuration = parseSpellDurationTurns(spell.duration, casterLevel, {
+        extend: metamagic.extend === true,
+        persistent: metamagic.persistent === true,
+        isConditionOrBuffSpell: true,
+        clock: getEffectiveWorldClockConfig(runningState)
+      });
+      const fallbackTurns =
+        Math.max(1, casterLevel * DEFAULT_DECOY_FALLBACK_TURNS_PER_CL) *
+        (metamagic.extend ? EXTEND_METAMAGIC_DURATION_MULTIPLIER : 1);
+      const durationTurns = parsedDuration.isPermanent
+        ? 1
+        : parsedDuration.durationTurns > 0
+          ? parsedDuration.durationTurns
+          : fallbackTurns;
+      const effectId = `spell:${spell.id}:decoy_pool`;
+      const sourcePath = `spell:${spell.id}:${castId}/unit:${unit.unitId}`;
+      runningState = applyStatusEffect(runningState, targetId, effectId, durationTurns, casterId, undefined, {
+        displayName: spell.name,
+        summary: `${decoyCount} illusory decoy(s) active`,
+        polarity: 'buff',
+        color: POLARITY_COLORS.buff,
+        sourcePath,
+        casterLevel,
+        ...(parsedDuration.isPermanent ? { isPermanent: true } : {}),
+        decoyPool: {
+          remainingDecoys: decoyCount,
+          maxDecoys: decoyCount,
+          piercedByVisualSight: unit.piercedByVisualSight
+        },
+        replaceExisting: true
+      });
+      const targetName = resolveEntityDisplayName(runningState, targetId, 'Target');
+      return addMessage(
+        runningState,
+        `${spell.name} surrounds ${targetName} with ${decoyCount} illusory decoy(s).`,
+        MessageLogCategory.System
+      );
+    }
+
+    case 'grant_temporary_sla': {
+      const targetDnd = getDnD35EntityData(runningState, targetId);
+      const recipientHd = Math.max(1, aggregateProgressionChassis(targetDnd.tracks, 0).totalHD);
+      let chosenSpellIds: ReadonlyArray<string> = unit.defaultSpellIds;
+      let highestMatchedHd = -1;
+      for (const tier of unit.hdTiers) {
+        if (recipientHd >= tier.minHd && tier.minHd >= highestMatchedHd) {
+          highestMatchedHd = tier.minHd;
+          chosenSpellIds = tier.spellIds;
+        }
+      }
+      if (chosenSpellIds.length === 0) return runningState;
+
+      const slaCl = Math.max(
+        1,
+        unit.casterLevelFormula === 'fixed' ? (unit.fixedCasterLevel ?? casterLevel) : casterLevel
+      );
+      const sourcePath = `spell:${spell.id}:${castId}`;
+      const spellPrefix = `spell:${spell.id}:`;
+      const grantedSet = new Set(chosenSpellIds);
+      const preserved = (targetDnd.temporaryGrantedSlas ?? []).filter(
+        (entry) => !(entry.sourcePath.startsWith(spellPrefix) && grantedSet.has(entry.spellId))
+      );
+      const added: DnD35TemporaryGrantedSlaEntry[] = chosenSpellIds.map((grantedSpellId) => ({
+        spellId: grantedSpellId,
+        usesRemaining: unit.usesPerSpell,
+        maxUses: unit.usesPerSpell,
+        casterLevel: slaCl,
+        saveDc: effectiveSaveDc,
+        sourcePath
+      }));
+      const nextTargetDnd = {
+        ...targetDnd,
+        temporaryGrantedSlas: [...preserved, ...added]
+      };
+      runningState = setDnD35EntityData(runningState, targetId, nextTargetDnd);
+      if (sysContent) {
+        runningState = syncActorResourcePoolsComponent(runningState, targetId, nextTargetDnd, sysContent);
+      }
+      const targetName = resolveEntityDisplayName(runningState, targetId, 'Target');
+      const labels = chosenSpellIds.map((id) => sysContent?.spells?.[id]?.name ?? id.replace(/_/g, ' '));
+      return addMessage(
+        runningState,
+        `${spell.name} imbues ${targetName} with temporary SLA(s): ${labels.join(', ')}.`,
+        MessageLogCategory.System
+      );
+    }
+
+    case 'random_effect_table': {
+      const firstRoll = evaluateDiceExpression(unit.rollDice).total;
+      let rolledValues: ReadonlyArray<number> = [firstRoll];
+      if (unit.doubleRollOnValue !== undefined && firstRoll === unit.doubleRollOnValue) {
+        const pickDistinctRoll = (excludeVal?: number): number => {
+          let fallback = unit.entries[0]?.rollValues[0] ?? 1;
+          for (let attempt = 0; attempt < MAX_DOUBLE_ROLL_RETRIES; attempt++) {
+            const candidate = evaluateDiceExpression(unit.rollDice).total;
+            if (candidate === unit.doubleRollOnValue) continue;
+            fallback = candidate;
+            if (excludeVal === undefined || candidate !== excludeVal) {
+              return candidate;
+            }
+          }
+          return fallback;
+        };
+        const rollA = pickDistinctRoll();
+        const rollB = pickDistinctRoll(rollA);
+        rolledValues = [rollA, rollB];
+      }
+
+      const targetName = resolveEntityDisplayName(runningState, targetId, 'Target');
+      const spellTags = projectSpellEffectTags(spell, metamagic);
+      for (const rolledVal of rolledValues) {
+        const matchedEntry = unit.entries.find((entry) => entry.rollValues.includes(rolledVal));
+        if (!matchedEntry) continue;
+        if (matchedEntry.label !== undefined) {
+          runningState = addMessage(
+            runningState,
+            `${spell.name} strikes ${targetName} with ${matchedEntry.label}!`,
+            MessageLogCategory.CombatHit
+          );
+        }
+
+        const subUnit = matchedEntry.unit;
+        const subSave = subUnit.savingThrow;
+        let subSaved = false;
+        let subDamageMultiplier: 0 | 0.5 | 1 = 1;
+        if (subSave && subSave.saveType !== 'none' && subSave.effect !== 'harmless') {
+          const rayEffectTags =
+            subUnit.type === 'damage'
+              ? Array.from(new Set([...spellTags, subUnit.damageType, `descriptor:${subUnit.damageType}`]))
+              : spellTags;
+          const targetDag = evaluateDnD35eEntityDAG(runningState, targetId, { effectTags: rayEffectTags });
+          const saveRes = resolveActorSavingThrow({
+            state: runningState,
+            entityId: targetId,
+            saveType: subSave.saveType,
+            saveModifier: (targetDag?.dagResult.saves[subSave.saveType] ?? 0) + (subSave.saveModifier ?? 0),
+            dc: effectiveSaveDc,
+            saveEffect: subSave.effect,
+            effectId: spell.id,
+            effectTags: rayEffectTags,
+            sourceEntityId: casterId,
+            conditionalEffectModsAlreadyApplied: true
+          });
+          runningState = saveRes.state;
+          subSaved = saveRes.success;
+          subDamageMultiplier = saveRes.damageMultiplier;
+        }
+
+        const subSaveEffect = subSave?.effect ?? 'negates';
+        if (subSaved && (subSaveEffect === 'negates' || subSaveEffect === 'disbelief')) {
+          continue;
+        }
+
+        switch (subUnit.type) {
+          case 'damage': {
+            const usePartialDice =
+              subSaved && subSaveEffect === 'partial' && subUnit.partialSaveDamageDice !== undefined;
+            const diceCount =
+              !usePartialDice && subUnit.diceCountScaling
+                ? evaluateSpellScalingRule(subUnit.diceCountScaling, casterLevel)
+                : 0;
+            const flatBonus =
+              !usePartialDice && subUnit.flatBonusScaling
+                ? evaluateSpellScalingRule(subUnit.flatBonusScaling, casterLevel)
+                : 0;
+            const expr = usePartialDice
+              ? subUnit.partialSaveDamageDice!
+              : buildDice(subUnit.dice, diceCount, flatBonus);
+            let dmgAmt = evaluateMetamagicDamage(expr, subUnit.metamagicScalable ? metamagic : undefined).totalDamage;
+            if (subSave && subSaveEffect === 'half') {
+              dmgAmt = Math.floor(dmgAmt * subDamageMultiplier);
+            }
+            if (dmgAmt > 0) {
+              runningState = queueDamage(runningState, targetId, casterId, dmgAmt, subUnit.damageType);
+            }
+            break;
+          }
+          case 'condition': {
+            const targetDnd = getDnD35EntityData(runningState, targetId);
+            if (subUnit.maxTargetHitDice !== undefined) {
+              const targetHd = Math.max(1, aggregateProgressionChassis(targetDnd.tracks, 0).totalHD);
+              if (targetHd > subUnit.maxTargetHitDice) break;
+            }
+            const nextConds = applyConditionWithEscalation(
+              targetDnd.conditions,
+              subUnit.conditionId as DnD35ConditionId,
+              sysContent?.conditionEffects
+            );
+            runningState = setDnD35EntityData(runningState, targetId, { ...targetDnd, conditions: nextConds });
+            const parsedCond = parseSpellDurationTurns(subUnit.duration ?? spell.duration, casterLevel, {
+              extend: metamagic.extend === true,
+              persistent: metamagic.persistent === true,
+              fallbackRoundsForCondition: true,
+              clock: getEffectiveWorldClockConfig(runningState)
+            });
+            const condTurns = parsedCond.isPermanent
+              ? 1
+              : parsedCond.durationTurns > 0
+                ? parsedCond.durationTurns
+                : Math.max(1, subUnit.duration ? evaluateDiceExpression(subUnit.duration).total : 1);
+            const condGrantedTags = sysContent?.conditionEffects?.[subUnit.conditionId]?.grantedTags ?? [];
+            runningState = applyStatusEffect(
+              runningState,
+              targetId,
+              `spell:${spell.id}:${subUnit.unitId}`,
+              condTurns,
+              casterId,
+              undefined,
+              {
+                displayName: matchedEntry.label ?? spell.name,
+                polarity: 'debuff',
+                color: POLARITY_COLORS.debuff,
+                sourcePath: `spell:${spell.id}:${castId}/unit:${subUnit.unitId}`,
+                casterLevel,
+                linkedConditionId: subUnit.conditionId,
+                ...(condGrantedTags.length > 0 ? { grantedTags: condGrantedTags } : {}),
+                ...(parsedCond.isPermanent ? { isPermanent: true } : {}),
+                replaceExisting: true
+              }
+            );
+            break;
+          }
+          case 'save_or_die': {
+            runningState = applySpecialSpellUnit({
+              ...params,
+              state: runningState,
+              unit: subUnit,
+              saved: subSaved,
+              effectiveSaveDc
+            });
+            break;
+          }
+          case 'ability_harm': {
+            const flat = subUnit.flatBonusScaling ? evaluateSpellScalingRule(subUnit.flatBonusScaling, casterLevel) : 0;
+            const rawLoss = Math.max(1, evaluateDiceExpression(buildDice(subUnit.dice, 0, flat)).total);
+            if (subUnit.harmKind === 'damage' || subUnit.harmKind === 'drain') {
+              const lossRes = applyDnD35eAbilityLossToActor(
+                runningState,
+                targetId,
+                [
+                  {
+                    ability: subUnit.ability,
+                    kind: subUnit.harmKind,
+                    amount: rawLoss,
+                    ...(subUnit.minimumScore !== undefined ? { minimumScore: subUnit.minimumScore } : {})
+                  }
+                ],
+                { killerId: casterId }
+              );
+              runningState = lossRes.state;
+            } else {
+              const curDnd = getDnD35EntityData(runningState, targetId);
+              const mod: StatModifier = {
+                sourceId: subUnit.unitId,
+                sourcePath: `spell:${spell.id}:${castId}/unit:${subUnit.unitId}`,
+                targetStat: subUnit.ability,
+                bonusType: 'untyped',
+                value: -rawLoss,
+                origin: 'spell'
+              };
+              runningState = setDnD35EntityData(runningState, targetId, {
+                ...curDnd,
+                statModifiers: [...(curDnd.statModifiers ?? []), mod]
+              });
+            }
+            break;
+          }
+          case 'planar_transit': {
+            runningState = applySpecialSpellUnit({
+              ...params,
+              state: runningState,
+              unit: subUnit,
+              saved: subSaved,
+              effectiveSaveDc
+            });
+            break;
+          }
+          default:
+            return assertNever(subUnit);
+        }
+      }
+      return runningState;
     }
 
     default:

@@ -1,259 +1,241 @@
-# Milestone 247 — Implementation Plan (`docs/implementation_plan.md`)
+# Milestone 248 — Implementation Plan (`docs/implementation_plan.md`)
 
-**Milestone:** M247 — Spells: Abjuration & Divination Parity (`docs/MILESTONES.md:3167–3171`)  
-**Phase:** Phase 2 — Concrete Solution Space, Schema Stress-Testing & Integration Plan  
-**Status:** Ready for User Review & Approval before Phase 3 (Coding)
+**Milestone:** M248 — Spells: Evocation, Enchantment & Illusion (`docs/MILESTONES.md:3173–3179`)  
+**Phase:** Phase 4 — Implemented & Verified  
+**Confirmed Research:** `docs/research_notes.md`
 
 ---
 
-## 1. Phase 2 Architectural Re-Evaluation & Checklist
+## 1. Re-Evaluation of Generalizations Against Concrete Design
 
-### 1.1 Re-Evaluation of Generalizations Against Concrete Code
+With real interfaces, Zod schemas, and call flows inspected, each generalization from Phase 1 is re-tested at code level:
 
-| Primitive / Generalization | Concrete Code Location & Contract | Reuse Contract | Explicit Non-Goals (Where to Stop) | Verdict |
+| Primitive | Concrete Shape & File | Reuse Contract | Explicit Non-Goals | Final Verdict |
 | --- | --- | --- | --- | --- |
-| **Tier 1 `information_query.system.ts`** + `GameEventType.InformationQueried` | `src/systems/information_query.system.ts` (`executeInformationQuery`), `src/types/events/interaction_events.types.ts` (`InformationQueriedEvent`), optional `RulesetContract.onInformationQuery?` | Accepts `{ queryKind, sourceId, rangeFt?, targetEntityId?, targetPos? }`. Resolves built-in Console intelligence (`identifiedItems`, hidden `TrapComponent`/secret doors, active `quests`, `schemes`/`ClueComponent`/`socialSecrets`, NPC `AttitudeComponent`, nearby entities/exits), invokes optional `ruleset.onInformationQuery` for ruleset-specific lore (e.g., D&D 3.5e `monster_lore_tracker.ts`), writes discoveries to `MemoryComponent.knowledge`, and emits `GameEventType.InformationQueried` to `state.events`. | Do **not** build an AI oracle or procedural prose generator; do **not** add new ECS components or alter Ring-2 save schemas (`MemoryComponent.knowledge` and `state.events` already exist). | **KEEP & BUILD (Tier 1 SPOC)** |
-| **Tier 1 `RulesetContract.evaluateMovementStep?`** | `src/types/ruleset.types.ts` + single check in `src/systems/movement.system.ts` (right after `placement.valid` check) | Optional `(state, entityId, fromPos, toPos) => { state, allowed, blockedReason? }`. Runs only when `placement.valid` is true and the moving actor is attempting to enter `toPos`. | Do **not** embed D&D SR, Will saves, or spell field definitions in `movement.system.ts`. Do **not** intercept teleportation (`planar_transit`), which is gated by *Dimensional Lock* separately. | **KEEP & BUILD (Tier 1 thin hook)** |
-| **Tier 1 `suspend_status_tag:<tag>` Reuse** | Existing `src/systems/status/status_condition_semantics.ts` (`collectSuspendedStatusSets`, `isStatusEffectSuspended`) | Mental-control conditions (`dominated.json`, `charmed.json`) carry `effect:mental_control`. `spell_cast_effects.ts` copies linked condition `grantedTags` onto `ActiveStatusEffect.grantedTags`. Alignment wards grant `["suspend_status_tag:effect:mental_control", "suspend_status_tag:effect:possession"]`. `command_authority_profile.ts` and `attitude_projection.ts` filter suspended statuses. | Do **not** add any `suppress_mental_control` or `immune_mental_control_*` ruleKey. Do **not** suspend non-control compulsions (*Hold Person*, *Confusion*) unless tagged `effect:mental_control`. | **REUSE EXISTING (Zero new ruleKeys)** |
-| **Tier 2 Declarative `interactionWards`** | `src/rulesets/dnd35e/combat/interaction_ward_resolver.ts` + `DnD35InteractionWardSchema` on `DnD35EffectBundle` & `spatial_field` | Single orthogonal 4-trait schema (`gatedActions`, `condition`, `bypassGate`, `saveType`, `breaksOnWardedAttack`) evaluated via `matchesEntityTagCondition` (`selfTags` = warded actor, `targetTags` = intruding/attacking actor, `effectTags` = attack/spell tags). Consumes canonical `origin:summoned` & `alignment:*` tags. | Do **not** duplicate existing `antimagic_zone.ts` or `globe_of_invulnerability` spell-level suppression logic; `interactionWards` governs actor-targeted/approach wards (`protection_from_*`, `magic_circle_*`, `sanctuary`, `shield`, `spell_immunity`, `antilife_shell`, `antiplant_shell`, `anti_ectoplasm_shell`, `anticold_sphere`, `antifire_sphere`, `repulsion`). | **KEEP & BUILD (Tier 2 unified SPOC)** |
-| **Tier 2 Conditional `non_visual_miss_chance`** | Existing `src/rulesets/dnd35e/spatial/sense_resolver.ts:244` (`resolveActorCombatConcealment`) | Already resolves `StatModifier` targeting `non_visual_miss_chance` against `attackEffectTags` via `resolveTypedModifiers`! Only needs `'ranged'` / `'melee'` / `'melee_touch'` delivery tags added to `spell_cast_units.ts:case 'spell_strike'`. | Never fold ranged miss chance into visual concealment (must NOT be bypassed by *True Seeing*, *Blindsight*, or *Blind-Fight*). | **REUSE EXISTING (1-line caller tag fix)** |
-| **Tier 2 Finite DR & Ability Absorption Pools** | `TemporaryDamageReductionEntry.remainingAbsorb?` + `ActiveStatusEffect.abilityDamageAbsorptionRemaining?` | Mirrors proven `ActiveStatusEffect.energyAbsorptionRemaining` (`protection_from_energy`). `stoneskin` scales `absorbPerCl: 10, absorbMax: 150` on `DnD35DamageReductionSchema`; `body_ward` declares `abilityDamageAbsorption: { amount: 5, abilities: ['str', 'dex', 'con'] }` on `DnD35EffectBundleSchema`. | Do **not** introduce a new ECS component or separate HP shield layer; consume in `dnd35e_damage_processor.ts` (for DR pool) and `ability_loss_helper.ts` (for ability damage pool). | **KEEP & BUILD (Extend existing pattern)** |
+| **Tier 1 `breaksOnHostileAction`** | Optional `breaksOnHostileAction?: boolean` on `ActiveStatusEffect` (`src/types/components/actor_components.types.ts`) + forwarded via `ActiveStatusEffectMetadata` (`status_condition_semantics.ts` / `status_apply.ts`). | Any ruleset status (invisibility, truce buffs, stealth cloaks, pacifism charms) can declare `breaksOnHostileAction: true`; ruleset combat/spell hostile entry points sweep & revoke matching statuses cleanly. | Tier 1 does **not** define what constitutes a "hostile action" or interpret D&D targeting/alignment rules. | **KEEP TIER 1** |
+| **Tier 1 `interceptInformationQuery?`** | Optional hook on `RulesetContract` (`src/types/ruleset.types.ts`): `(state, actorId, request, findings) => { state, findings, blocked? }` invoked inside `executeInformationQuery` (`src/systems/information_query.system.ts`) **before** recording `MemoryComponent.knowledge` and emitting `InformationQueried`. | Any ruleset can redact, block, or substitute deceptive findings (e.g., *False Vision*, *Screen*, *Magic Aura*, *Nondetection*, *Mind Blank*) for any `InformationQueryKind` in one place. | Tier 1 does **not** inspect D&D spell schools, CL checks, or Will disbelief saves. | **KEEP TIER 1** |
+| **Tier 1 `FieldComponent` hazard & mask metadata** | Optional serializable `hazardDamage?: { dice, damageType, saveType?, saveEffect?, triggerOn: ('enter' \| 'turn_start')[] }` & `illusionMask?: { maskKind, maskedAuraSchool?, willDisbeliefDc?, falseSceneSummary? }` on `FieldComponent` (`world_components.types.ts`). | Lets any ruleset spawn persistent damaging zones (*Wall of Fire*, *Whirlwind*, *Blade Barrier*, lava clouds) or deceptive illusion zones (*False Vision*, *Screen*, *Hallucinatory Terrain*, *Mirage Arcana*, *Persistent/Permanent Image*) as pure serializable ECS fields. | Tier 1 does **not** roll D&D saves or apply D&D mitigation; Tier 2 lifecycle/query handlers read these fields. | **KEEP TIER 1 (data-only optional fields)** |
+| **Tier 2 Unseen Attacker via existing `resolveActorCombatConcealment`** | Extend `PreAttackContext` (`combat_exchange_phases.ts`) + `dnd35e_ranged_adapter.ts` + `strike_on_hit_damage.ts` to call `resolveActorCombatConcealment({ observerId: defenderId, targetId: attackerId, ... })`. | Zero new perception systems! Automatically covers `invisibility`, `greater_invisibility`, `mislead`, `conditions/invisible`, total darkness, heavy fog, and blinded defenders; automatically negated by *See Invisibility*, *True Seeing*, *Blindsight*, *Faerie Fire*, *Glitterdust*; automatically honors *Uncanny Dodge* via `flatFootedAC`. | Does not stack `+2` with `condition:blinded`'s existing `-2 AC` (PHB p. 151 equivalence). | **REUSE EXISTING TIER 2 SPOC** |
+| **Tier 2 `decoy_pool` & `resolveIncomingDecoyInterception`** | New SPOC `src/rulesets/dnd35e/combat/decoy_interception.ts` + `type: 'decoy_pool'` unit (`spell_system.types.ts`) + serializable `decoyPool?: { remainingDecoys, maxDecoys, destroyOnNearMissMargin?, piercedByVisualSight }` on `ActiveStatusEffect`. | Single interception SPOC shared by melee (`combat_exchange_roll_phase.ts`), ranged (`dnd35e_ranged_adapter.ts`), and ray/touch spell strikes (`spell_strike_resolver.ts`). Powers *Mirror Image*, *Gift of the Spider Queen*, *Mislead*, and *Project Image*. | Area spells do not roll against decoys (PHB p. 254). | **KEEP TIER 2** |
+| **Tier 2 `incomingDamageMultipliers` on `DnD35EffectBundle`** | Reuse existing `DnD35IncomingDamageMultiplierSchema` (`effect_system.types.ts:253`), adding optional `selfTagsAll?: string[]` and `zeroOnSuccessfulRefHalf?: boolean` + projecting active spell-status multipliers in `dnd35e_damage_processor.ts` & `saving_throw_resolver.ts`. | Warm/Chill *Fire Shield* reuses the exact same multiplier primitive as Swarms (`multiplier: 0.5` for `['cold']` when `stance:fire_shield_mode:warm`, `['fire']` when `stance:fire_shield_mode:chill`, plus 0 dmg on successful Ref-half save). | Zero bespoke `fire_shield_half_damage` ruleKey. | **REUSE & EXTEND EXISTING TIER 2** |
+| **Tier 2 `random_effect_table` & `grant_temporary_sla` & `onMovementStepDamage`** | Three small declarative `DnD35SpellEffectUnit` / `DnD35EffectBundle` schemas in `spell_system.types.ts` / `effect_system.types.ts`. | Expresses *Prismatic Spray* (7 rays + roll-8-twice + ≤8 HD blind), *Imbue with Spell Ability* (temporary castable SLAs via `sla_scaling.ts`), and *Bloodbriars* (movement-step slashing via `onDnD35eActorMovementStep`) with zero spell-ID branching. | `random_effect_table` enforces depth guard (`maxDepth = 2`) to prevent cyclic JSON. | **KEEP TIER 2** |
 
 ---
 
-### 1.2 SPOC & Reuse Table (Step 1 First + Old-Brain Eviction)
+## 2. SPOC & Reuse Table (Step 1 Primitives & Old-Brain Eviction)
 
 | Operation / Concern | Canonical SPOC Unit (Reuse / Extend / Create) | Call Sites Routed Through It | Bypass / Duplication Prevented |
 | --- | --- | --- | --- |
-| Information / Divination Queries | **CREATE (Step 1):** `src/systems/information_query.system.ts` (`executeInformationQuery`) + `dnd35e_ruleset.ts:onInformationQuery` | `spell_cast_units.ts` (`case 'information_query'`) for all 11 divination spells (`identify`, `analyze_dweomer`, `detect_secret_doors`, `clairaudience_clairvoyance`, `commune_with_nature`, `detect_thoughts`, `discern_location`, `divination`, `find_the_path`, `legend_lore`, `locate_object`) | Evicts 18 dead `senses:*` / `navigation:*` / `divination:*` / `*_active` ruleKeys across 11 spells. |
-| Incoming Attack / Spell / Approach Wards | **CREATE (Step 1):** `src/rulesets/dnd35e/combat/interaction_ward_resolver.ts` (`evaluateIncomingInteractionWards`, `evaluateMovementApproachWards`, `breakWardsOnHostileAction`) | `combat_exchange_pipeline.ts`, `dnd35e_ranged_adapter.ts`, `spell_cast_resolver.ts`, `dnd35e_ruleset.ts:evaluateMovementStep` (`movement.system.ts`) | Evicts 10 dead ruleKeys (`block_summoned_bodily_contact_*`, `sanctuary_ward_active`, `immune_magic_missile`) and activates 6 previously dead shell/sphere/repulsion fields. |
-| Status Suspension by Tag | **EXTEND (Step 1):** `spell_cast_effects.ts` (copy linked condition `grantedTags`), `command_authority_profile.ts`, `attitude_projection.ts` | All `protection_from_*` and `magic_circle_*` spells via `suspend_status_tag:effect:mental_control` + `suspend_status_tag:effect:possession` | Evicts 5 dead `immune_mental_control_*` ruleKeys; prevents raw `statusComp` bypass in command authority & attitude projection. |
-| Semantic Tag Projection (`alignment:*`, `origin:summoned`, `never_flat_footed`) | **EXTEND (Step 1):** `dnd35e_dag_adapter.ts` (`projectDnD35eActorSemanticTags`, `evaluateDnD35eEntityDAG`), `isActorImmuneToFlatFooted` helper | `dnd35e_dag_adapter.ts`, `dnd35e_ruleset.ts:onAmbushSurprise`, `action_budget_hydration.ts`, `dnd35e_ranged_adapter.ts` | Eliminates lowercase/axis mismatch on deed/alignment tags, projects `origin:summoned` once for all summons, enforces `never_flat_footed` consistently. |
-| Spell School / Scrying / Nondetection Gate | **EXTEND (Step 2):** `spell_cast_resolver.ts` (`findBlockingSpellImmunityKey` + `divination_ward_dc` CL check) | `executeDnD35eSpellCast` per-target gate (before SR/save) | Evicts dead `immune_mind_affecting` & `immune_scrying` ruleKeys on `mind_blank` & `nondetection`; wires real RAW CL check on `nondetection` (`11 + CL` self / `15 + CL` other). |
-| Dispel vs. *Break Enchantment* | **EXTEND (Step 2):** `spell_cast_units.ts` (`case 'dispel'`) | `dispel_magic`, `greater_dispel_magic`, `mages_disjunction`, `break_enchantment` | Lets `break_enchantment` (`ignoresUndispellable: true`) lift curses while keeping `bestow_curse` immune to `dispel_magic`. |
-| Finite DR & Ability-Damage Absorption | **EXTEND (Step 2):** `spell_cast_effects.ts`, `dnd35e_damage_processor.ts`, `ability_loss_helper.ts`, `damage_vitality.ts` | `stoneskin` (`10 * CL` max 150), `body_ward` (5 pts Str/Dex/Con damage), plus any modded ablative ward | Evicts dead `dr:10/adamantine`, `dr:5/evil`, `ward:ability_damage_5` tags and fixes `ancient_wisdom` `bypassTags: ["evil"]`. |
-| Damage-Sharing Bonds (`shield_other`) | **EXTEND (Step 2):** `dnd35e_damage_processor.ts` | Any active unsuspended status granting `split_damage_with_caster: true` (forwards `floor(finalDamage / 2)` to `sourceEntityId` with non-recursive `shield_other_split` tag guard) | Wires `shield_other` (and future *Share Pain*) cleanly without infinite mutual-split loops. |
-| Tag-Scoped Evasion (`aura_of_evasion`) | **EXTEND (Step 2):** `saving_throw_resolver.ts` (`resolveActorEvasionTier`) | `resolveActorSavingThrow` (passes `effectTags` to `resolveActorEvasionTier`) | Evicts dead `evasion:breath_weapons` tag; grants Evasion on Reflex saves when `effectTags` includes `'breath_weapon'`. |
-| Non-Visual Ranged Miss Chance | **REUSE + FIX CALLER (Step 2):** `sense_resolver.ts:244` + `spell_cast_units.ts:514` | `entropic_shield.json` (`non_visual_miss_chance: 20`, `condition: { effectTagsAny: ['ranged'] }`) | Evicts dead `ranged_attack_miss_chance` ruleKey; ensures rays & ranged touch spells respect *Entropic Shield* while melee attacks do not. |
+| **Unseen attacker advantage (+2 atk, deny Dex)** | **Reuse + Extend** `resolveActorCombatConcealment` (`src/rulesets/dnd35e/spatial/sense_resolver.ts`) via thin helper `evaluateUnseenAttackerStatus` in `sense_resolver.ts` | `combat_exchange_phases.ts`, `combat_exchange_roll_phase.ts`, `dnd35e_ranged_adapter.ts`, `strike_on_hit_damage.ts` | Evicts static unconditional `+2` from `conditions/invisible.json` and fragmented `attackerSelfTags.includes('trait:invisible')` check in `strike_on_hit_damage.ts:402` |
+| **Hostile-action buff/ward breaking** | **Extend** `breakWardsOnHostileAction` (`src/rulesets/dnd35e/combat/interaction_ward_resolver.ts`) | `combat_exchange_pipeline.ts:220`, `dnd35e_ranged_adapter.ts:277`, `spell_cast_resolver.ts:1273` | Evicts dead `invisibility_persists_on_attack` ruleKey; unifies `invisibility`, `mislead`, and `interactionWards` breaking |
+| **Illusory decoy interception** | **Create (Step 1)** `src/rulesets/dnd35e/combat/decoy_interception.ts` (`resolveIncomingDecoyInterception`) | `combat_exchange_roll_phase.ts`, `dnd35e_ranged_adapter.ts`, `spell_strike_resolver.ts` | Evicts dead `mirror_image_active` ruleKey |
+| **Divination / Aura deception & masking** | **Extend (Step 1)** `executeInformationQuery` (`src/systems/information_query.system.ts`) + `executeAuraDetectionSweep` (`aura_detection_resolver.ts`) + `spell_cast_resolver.ts` via shared helper `evaluateDivinationCountermeasures` in `src/rulesets/dnd35e/magic/illusion_mask_resolver.ts` | `information_query.system.ts` (`dnd35e_ruleset.ts:interceptInformationQuery`), `aura_detection_resolver.ts`, `spell_cast_resolver.ts` | Evicts dead `anti_scrying_false_vision`, `aura_masking_active`, `screen_illusion_active`, `ward:false_vision`, `ward:screen` |
+| **Retaliatory damage shields** | **Extend** `retaliation_resolver.ts` (`resolveRetaliationRiders`, `collectDirectSpellRetaliationRiders`, `applyPostStrikeRetaliationPhase`) | `combat_exchange_roll_phase.ts:334`, `fire_shield.json` | Evicts dead `retaliatory_damage_dice` ruleKey and hardcoded `'force'` / `"Retaliating spectral blade"` strings |
+| **Active-spell incoming damage multipliers** | **Extend** `collectActorIncomingDamageMultipliers` helper in `src/rulesets/dnd35e/combat/damage_vitality.ts` (merges race/subtype + active spell status multipliers matching `selfTags`) | `dnd35e_damage_processor.ts`, `combat_exchange_phases.ts`, `retaliation_resolver.ts`, `saving_throw_resolver.ts` | Prevents bespoke `fire_shield` cold/fire halving branches |
+| **Attacker weapon strike riders (melee + ranged + spell buffs)** | **Extend** `collectAttackerWeaponStrikeRidersAndBypassTags` (`src/rulesets/dnd35e/combat/strike_on_hit_damage.ts`) | `combat_exchange_roll_phase.ts`, `dnd35e_ranged_adapter.ts` | Evicts dead `bonus_damage:1d6:positive` tag and flat `+3` sacred approximation on `blessing_of_the_righteous.json` |
+| **Movement-step status & field hazard damage** | **Extend** `onDnD35eActorMovementStep` & `onDnD35eTurnStart` (`src/rulesets/dnd35e/cartridge/dnd35e_lifecycle_adapter.ts`) | `movement.system.ts` (`runActorMovementStep`), turn-start loop | Evicts dead `hazard:movement_thorns` tag; serves `bloodbriars`, `wall_of_fire`, `whirlwind`, `blade_barrier` |
+| **Temporary granted SLAs** | **Extend** `collectActorSpellLikeAbilities` (`src/rulesets/dnd35e/magic/sla_scaling.ts`) & `syncActorResourcePoolsComponent` (`level_ledger.ts`) | `spell_cast_units.ts` (`case 'grant_temporary_sla'`), `sla_resolver.ts`, `dnd35e_quickcast_model.ts` | Evicts dead `imbued_spell_ability_active` ruleKey |
+| **Random multi-effect spell tables** | **Extend** `spell_cast_effects.ts` / `spell_cast_units.ts` (`case 'random_effect_table'`) | `prismatic_spray.json` | Eliminates hardcoded 20d6 fire stub and any spell-ID branches |
 
 ---
 
-### 1.3 Declarative Purity & Canonical Schema Audit
+## 3. Declarative Purity & Canonical Schema Audit
 
 | Behavior | Rejected Imperative Shortcut | Chosen Declarative Schema / JSON Mechanism | Passes "New Content Mod" Litmus Test? |
 | --- | --- | --- | --- |
-| Alignment ward mental control | `if (hasSpell('protection_from_evil'))` or 4x `immune_mental_control_<align>` | Tier 1 `grantedTags: ["suspend_status_tag:effect:mental_control", "suspend_status_tag:effect:possession"]` | **YES** |
-| Summoned contact hedge, Sanctuary, Shield vs. Magic Missile, Shell/Sphere/Repulsion barriers | 8x `block_summoned_*` + `sanctuary_ward_active` + `immune_magic_missile` + per-field `if` switches | `interactionWards: [{ id, gatedActions, condition, bypassGate, saveType?, breaksOnWardedAttack? }]` on `DnD35EffectBundle` & `spatial_field` | **YES** |
-| Entropic Shield 20% ranged miss chance | `ruleKey: "ranged_attack_miss_chance"` (violates Rule 17) | `StatModifier { target: "non_visual_miss_chance", value: 20, type: "untyped", condition: { effectTagsAny: ["ranged"] } }` | **YES** |
-| True Strike ignore concealment | Bespoke `ruleKey: "ignore_concealment"` | Existing orthogonal sight `ruleOverrides`: `negate_invisibility_concealment`, `pierce_magical_concealment`, `pierce_natural_concealment` | **YES** |
-| Stoneskin finite DR cap | `if (spell.id === 'stoneskin')` | `damageReduction: { amount: 10, bypassTags: ["adamantine"], absorbPerCl: 10, absorbMax: 150 }` on `DnD35DamageReductionSchema` | **YES** |
-| Body Ward 5-pt physical ability absorption | Hardcoded spell check in `ability_loss_helper.ts` | `abilityDamageAbsorption: { amount: 5, abilities: ["str", "dex", "con"] }` on `DnD35EffectBundleSchema` -> `ActiveStatusEffect.abilityDamageAbsorptionRemaining` | **YES** |
-| Break Enchantment removing undispellable curses | `if (spell.id === 'break_enchantment')` in `case 'dispel'` | `ignoresUndispellable: true` (optional boolean, default `false`) on `dispel` effect unit | **YES** |
-| Nondetection divination CL check | `if (spell.id === 'nondetection')` | `divinationWardDcBase: 11` / `divinationWardDcOtherBase: 15` (or `StatModifier` `target: 'divination_ward_dc'` scaled with CL: `11 + CL` / `15 + CL`) checked in `spell_cast_resolver.ts` | **YES** |
-| Divination intelligence spells | 11 bespoke `*_active` ruleKeys + fake no-op code | `effectUnits: [{ type: "information_query", queryKind, rangeFt }]` -> Tier 1 `executeInformationQuery` + `InformationQueried` event | **YES** |
-| Protection from Spells scope | Unscoped `+8 resistance` on all saves | `condition: { effectTagsAny: ["spell", "sla"] }` (verifying `spell_effects.ts` emits `'spell'` / `'sla'`!) | **YES** |
+| `blur` / `displacement` miss chance | Keep `concealment:20` / `concealment:50` tags or legacy `miss_chance` | `StatModifier { target: "magical_concealment", value: 20\|50, type: "enhancement" }` | ✅ Yes |
+| `invisibility` breaks on attack; `greater_invisibility` persists | `if (spell.id === 'invisibility')` or `ruleKey: 'invisibility_persists_on_attack'` | `DnD35EffectBundle.breaksOnHostileAction: true` on `invisibility` (default `false` on `greater_invisibility`) + canonical `ruleKey: "invisible"` | ✅ Yes |
+| `mirror_image` / `mislead` / `project_image` decoys | `if (hasRuleOverride('mirror_image_active'))` | `type: 'decoy_pool'` spell unit `{ countDice, countScaling, maxCount, piercedByVisualSight: true }` | ✅ Yes |
+| `fire_shield` Warm/Chill retaliation + element halving | `ruleKey: 'retaliatory_damage_dice'` + hardcoded cold/fire resistance 10 | Modal `activatedAbilities` (`stance:fire_shield_mode:{warm,chill}`) + 2 stance-gated `retaliation_rider` units (`1d6 + 1/CL max +15`, `fire`/`cold`) + `incomingDamageMultipliers` (`0.5` vs `cold`/`fire`, `zeroOnSuccessfulRefHalf: true`) | ✅ Yes |
+| `blessing_of_the_righteous` `+1d6` holy + Good bypass | `grantedTags: ["bonus_damage:1d6:positive", "bypass:good"]` + flat `+3` | `weaponStrikeRiders: [{ kind: "aligned_damage", damageDice: "1d6", damageType: "positive", requiredTargetTagsAny: [] }, { kind: "dr_penetration", bypassTags: ["good"] }]` | ✅ Yes |
+| `bloodbriars` damage on movement | `if (selfTags.includes('hazard:movement_thorns'))` | `DnD35EffectBundle.onMovementStepDamage: { dice: "1d8", damageType: "slashing" }` | ✅ Yes |
+| `false_vision`, `magic_aura`, `screen`, `hallucinatory_terrain`, `mirage_arcana`, `veil`, `permanent_image`, `persistent_image`, `ventriloquism` | Bespoke `anti_scrying_false_vision`, `aura_masking_active`, `screen_illusion_active`, `ward:*` | Unified `illusionMaskProfile: { maskKind: 'false_scrying' \| 'aura_mask' \| 'sensory_screen' \| 'figment_field', maskedAuraSchool?, blocksDivinationSubschools?, falseSceneSummary? }` on `DnD35EffectBundle` & `spatial_field` (+ `item_overlay` on `magic_aura.json`) | ✅ Yes |
+| `imbue_with_spell_ability` | `ruleKey: 'imbued_spell_ability_active'` | `type: 'grant_temporary_sla'` unit `{ spellPoolByMaxLevel, hdTiers, usesPerSpell: 1, casterLevelFormula: 'caster' }` | ✅ Yes |
+| `prismatic_spray` 7 rays + ≤8 HD blind | `if (spell.id === 'prismatic_spray')` | `condition` unit (`maxTargetHitDice: 8`, `blinded`, `2d4`) + `type: 'random_effect_table'` unit (`rollDice: '1d8'`, `doubleRollOnValue: 8`, 7 declarative ray units) | ✅ Yes |
+| `searing_light` undead/construct/sunlight | Unemitted `vulnerability:light` + missing construct branch | Canonical `trait:sunlight_vulnerability` + `type:construct` `1d6/2 CL max 5d6` unit + tag `wraith`, `vampire_spawn`, `vampire` | ✅ Yes |
+| `righteous_wrath_of_the_faithful` extra attack | Dead `effect_group:haste_extra_attack` tag | Existing `StatModifier { target: "extra_full_bab_attacks", value: 1, type: "haste" }` (remove dead tag) | ✅ Yes |
+| `wind_wall`, `whirlwind`, `wall_of_fire`, `hallow`, `unhallow`, `dancing_lights` | Bespoke field-ID switches | Existing `spatial_field` (`interactionWards`, `illuminationOverride`, `fieldHazardDamage`, `movementCostMultiplier`) | ✅ Yes |
 
-**Schema Hygiene Confirmations:**
-- Zero new uncached Zod `.parse()` calls in turn/DAG/render loops (all new fields live on existing load-time-validated schemas).
-- Zero alias sprawl: remove all dead `ward:*`, `sense:*`, `dr:*`, `divination:*`, `navigation:*`, and obsolete `*_active` ruleKeys from the M247 JSONs rather than keeping duplicate aliases.
-
----
-
-### 1.4 Detailed Implementation Steps & Integration Snippets
-
-#### Step 1 — Tier 1 Console Primitives & Event Types (Foundation)
-1. **`src/types/events.types.ts` & `src/types/events/interaction_events.types.ts`:**
-   - Add `GameEventType.InformationQueried = 'InformationQueried'` and `InformationQueriedEvent`:
-     ```ts
-     export interface InformationQueriedEvent extends BaseGameEvent {
-       readonly type: GameEventType.InformationQueried;
-       readonly actorId: EntityId;
-       readonly sourceId: string;
-       readonly queryKind: InformationQueryKind;
-       readonly targetEntityId?: EntityId | undefined;
-       readonly areaId: string;
-       readonly findingsCount: number;
-       readonly summary: string;
-     }
-     ```
-2. **`src/types/components/actor_components.types.ts` & `src/systems/status/status_condition_semantics.ts`:**
-   - Add optional `abilityDamageAbsorptionRemaining?: { readonly remaining: number; readonly abilities?: ReadonlyArray<string> | undefined } | undefined` to `ActiveStatusEffect` and `ActiveStatusEffectMetadata` (and thread it in `status_apply.ts`).
-   - Add optional `sourceCastId?: string | undefined` or reuse existing `sourcePath` + `casterLevel` + `sourceEntityId` (already on `ActiveStatusEffect`!) for ward DC/SR/break tracking.
-3. **`src/types/components/world_components.types.ts`:**
-   - Add optional `interactionWards?: ReadonlyArray<FieldInteractionWard> | undefined` (plain JSON-serializable mirror of `DnD35InteractionWard`) on `FieldComponent` so `spatial_field` barriers (`antilife_shell`, `antiplant_shell`, `anti_ectoplasm_shell`, `anticold_sphere`, `antifire_sphere`, `repulsion`) carry their ward configuration cleanly across save/load and without re-parsing spell JSONs in movement hot loops.
-4. **`src/types/ruleset.types.ts` & `src/systems/movement.system.ts`:**
-   - Add optional `RulesetContract.evaluateMovementStep?(state, entityId, fromPos, toPos): { readonly state: GameState; readonly allowed: boolean; readonly blockedReason?: string | undefined }` and optional `RulesetContract.onInformationQuery?(state, actorId, request): { readonly state: GameState; readonly findings: ReadonlyArray<InformationQueryFinding> }`.
-   - In `movement.system.ts`, immediately after `if (!placement.valid)` succeeds (before moving the actor onto `(targetX, targetY, targetZ)`), call `ruleset.evaluateMovementStep?.(state, entityId, position, { x: targetX, y: targetY, z: targetZ })`. If `!allowed`, log `blockedReason` (if player) and return `{ state: stepRes.state, success: false }`.
-5. **`src/systems/information_query.system.ts` (New Tier 1 SPOC):**
-   - Exports `InformationQueryKind` (`'identify_items' | 'detect_hidden' | 'creature_lore' | 'quest_omen' | 'surface_thoughts' | 'locate_target' | 'route_guidance' | 'wilderness_survey' | 'remote_perception'`), `InformationQueryFinding`, and `executeInformationQuery(state, actorId, request)`:
-     - `'identify_items'`: Identifies unidentified items carried by `actorId` or `targetEntityId` (adding `itemComp.itemId` to `state.identifiedItems`, respecting `maxItems` cap when provided — e.g. `1` for *Identify*, unlimited for *Analyze Dweomer*).
-     - `'detect_hidden'`: Scans entities/tiles within `rangeFt` (default 60 ft) for hidden `TrapComponent`s (`detected: false` -> `detected: true`) and hidden/secret door tiles, reporting discovered count & coordinates.
-     - `'quest_omen'`: Summarizes active `state.quests` objectives and any unexamined `ClueComponent` / active `SchemeComponent` leads in the current area.
-     - `'surface_thoughts'`: Inspects `targetEntityId` (or nearest thinking actor within `rangeFt`), revealing `AttitudeComponent`, active `SocialSecrets` known/subject to them, and disposition/intent tags.
-     - `'creature_lore'`: Delegates to `ruleset.onInformationQuery` (D&D 3.5e unlocks & logs `collectCreatureLoreTraitDescriptors` / `evaluateAndRecordMonsterLore`), plus reports Console entity identity/faction/secrets.
-     - `'locate_target'` / `'route_guidance'` / `'wilderness_survey'` / `'remote_perception'`: Reports direction/distance to matching items/portals/stairs/exits/creatures in the current area, records findings in `MemoryComponent.knowledge` under `divination:<queryKind>:<sourceId>`, and always emits `GameEventType.InformationQueried` so future quest/narrative/NPC subscribers can attach cleanly!
-
-#### Step 2 — Tier 2 Cartridge Schemas, Protocol Keys & SPOC Resolvers
-1. **`src/rulesets/dnd35e/constants/protocol_keys.constants.ts`:**
-   - Register canonical constants:
-     - `DND35E_ORIGIN_TAG.Summoned = 'origin:summoned'`
-     - `DND35E_STATUS_TAG.EffectMentalControl = 'effect:mental_control'`, `EffectPossession = 'effect:possession'`, `ShieldOtherSplitDamageTag = 'shield_other_split'`
-     - `DND35E_TRAIT_TAG.EvasionBreathWeapons = 'trait:evasion_breath_weapons'`
-     - `DND35E_RULE_KEY.NeverFlatFooted = 'never_flat_footed'`, `SplitDamageWithCaster = 'split_damage_with_caster'`
-     - `DND35E_STAT_TARGET.DivinationWardDc = 'divination_ward_dc'`
-     - `DND35E_DETECT_KEY.SenseDetectTighmaevril = 'senses:detect_tighmaevril'` (or use `substanceDetectionProfiles` on `detect_tighmaevril.json`!)
-2. **`src/rulesets/dnd35e/types/system/effect_system.types.ts`, `src/rulesets/dnd35e/types/system/spell_system.types.ts`, `src/rulesets/dnd35e/types/dnd35e.types.ts`:**
-   - Add `DnD35InteractionWardSchema` (on `DnD35EffectBundleSchema` as `interactionWards: z.array(DnD35InteractionWardSchema).default([])` AND on `spatial_field` spell unit).
-   - Extend `DnD35DamageReductionSchema` with optional `absorbPerCl?: number`, `absorbMax?: number`, `absorbFlat?: number` and `TemporaryDamageReductionEntry` with optional `remainingAbsorb?: number`.
-   - Add optional `abilityDamageAbsorption: z.object({ amount: z.number().int().positive(), abilities: z.array(z.enum(['str', 'dex', 'con', 'int', 'wis', 'cha'])).optional() }).optional()` on `DnD35EffectBundleSchema`.
-   - Add optional `ignoresUndispellable: z.boolean().default(false)` on `dispel` effect unit.
-   - Add `type: z.literal('information_query')` effect unit (`queryKind`, `rangeFt?`, `maxItems?`, `revealTargetLore?`).
-   - Update `src/rulesets/dnd35e/effect_bundle.ts` default bundle normalizer for `interactionWards: []`.
-3. **`src/rulesets/dnd35e/combat/interaction_ward_resolver.ts` (New Tier 2 SPOC):**
-   - Collects active unsuspended `interactionWards` from `StatusEffectsComponent` (resolving backing spell/bundle definitions) + active `FieldComponent`s anchored to or covering the warded actor.
-   - `evaluateIncomingInteractionWards({ state, actingEntityId, wardedEntityId, actionKind, effectTags, forcedSaveRoll?, forcedSrRoll? })`:
-     - Evaluates `ward.gatedActions.includes(actionKind)` and `matchesEntityTagCondition(ward.condition, actingSelfTags, effectTags, wardedSelfTags)`.
-     - Resolves `bypassGate`:
-       - `'none'` -> blocked immediately.
-       - `'save'` -> runs `resolveActorSavingThrow` (`ward.saveType ?? 'will'`, DC = `10 + spellLevel + castingMod` or `10 + floor(casterLevel / 2) + 2` fallback); remembers result per cast if needed; failed save blocks action.
-       - `'sr'` -> checks `actingEval`'s Spell Resistance vs. ward's `casterLevel` (`d20 + CL >= actorSR` means ward holds; if actor SR beats ward's CL check, actor penetrates the hedge — exact SRD *Protection from Evil* / *Antilife Shell* SR rule!).
-   - `evaluateMovementApproachWards({ state, movingEntityId, fromPos, toPos })`:
-     - Scans `FieldComponent`s with `interactionWards` containing `'approach'`; if `toPos` moves inside `radiusFt` (or strictly closer while inside `radiusFt` for *Repulsion*) of an anchored/stationary barrier not owned by `movingEntityId`, runs `evaluateIncomingInteractionWards(..., 'approach', ['movement', 'approach'])`.
-   - `breakWardsOnHostileAction(state, attackerId, targetId)`:
-     - Removes any active `StatusEffectsComponent` effect or caster-anchored `FieldComponent` owned by `attackerId` whose `interactionWards` have `breaksOnWardedAttack === true` (and whose `condition` matches `targetId` — or unconditionally for *Sanctuary* where `condition` is empty).
-4. **Wire Tag Projection, Status Suspension & Flat-Footed Immunity:**
-   - `dnd35e_dag_adapter.ts:434` (`projectDnD35eActorSemanticTags`): emit canonical alignment axis tags (`alignment:evil`, `alignment:good`, `alignment:lawful`, `alignment:chaotic`, `alignment:neutral`) alongside lowercase code.
-   - `dnd35e_dag_adapter.ts:691` (`evaluateDnD35eEntityDAG`): project `DND35E_ORIGIN_TAG.Summoned` (`'origin:summoned'`) into `preClassTags` whenever `ControllerLinkComponent.tags.includes('summon')`.
-   - `dnd35e_dag_adapter.ts:733` + `dnd35e_ruleset.ts:409` + `action_budget_hydration.ts:134` + `dnd35e_ranged_adapter.ts:476`: add `isActorImmuneToFlatFooted(ruleOverrides, selfTags)` honoring `DND35E_RULE_KEY.NeverFlatFooted` / `'never_flat_footed'` tag so *Foresight* prevents flat-footedness everywhere.
-   - `spell_cast_effects.ts`: copy linked condition's `grantedTags` (e.g., `effect:mental_control` from `dominated.json`/`charmed.json`) onto `ActiveStatusEffect.grantedTags`; materialize `damageReduction` `absorbPerCl`/`absorbMax` into `TemporaryDamageReductionEntry.remainingAbsorb`; materialize `abilityDamageAbsorption` into `ActiveStatusEffect.abilityDamageAbsorptionRemaining`; copy `unit.interactionWards` onto `FieldComponent` in `spell_cast_units.ts:case 'spatial_field'`.
-   - `command_authority_profile.ts:86–92` & `attitude_projection.ts`: use `collectSuspendedStatusSets` / `isStatusEffectSuspended` and `targetDag.dndData.conditions` so suspended `dominated`/`charmed` statuses do not grant command authority or force attitude floors while *Protection from Evil* is active!
-5. **Wire Combat, Spell, Damage, Save & Ability-Loss Callers:**
-   - `combat_exchange_pipeline.ts`: check `evaluateIncomingInteractionWards` (`actionKind: strike.isNaturalOrUnarmed ? 'melee_contact' : 'attack'`, also checking `'attack'` for natural strikes so *Sanctuary* blocks both weapon & natural strikes, while *Protection from Evil* only declares `'melee_contact'` so manufactured weapons bypass it per RAW!), and call `breakWardsOnHostileAction(runningState, attackerId, defenderId)` when the attacker attacks.
-   - `dnd35e_ranged_adapter.ts`: check `evaluateIncomingInteractionWards` (`actionKind: 'attack'`) and call `breakWardsOnHostileAction`.
-   - `spell_cast_resolver.ts`:
-     - Verify `projectSpellEffectTags` (`spell_effects.ts`) emits `'spell'` (or `'sla'` for SLAs) + `spell:<id>` so `protection_from_spells` (`condition: { effectTagsAny: ['spell', 'sla'] }`) and `shield` (`effectTagsAny: ['spell:magic_missile']`) match cleanly!
-     - Extend `findBlockingSpellImmunityKey` to also match `spell.school` (`divination`) and `spell.subschool` (`scrying`) for *Mind Blank*.
-     - Add generic `divination_ward_dc` CL check (`d20 + casterLevel >= dc`) when `spell.school === 'divination'` (for *Nondetection*: `11 + wardCL` self / `15 + wardCL` other).
-     - Check `evaluateIncomingInteractionWards` (`actionKind: 'targeted_spell'`, plus `'melee_contact'` if `spell.range === 'touch' && spell.savingThrow?.effect !== 'harmless'`) and call `breakWardsOnHostileAction` when caster casts a hostile spell.
-   - `spell_cast_units.ts`:
-     - `case 'dispel'`: honor `unit.ignoresUndispellable === true` so *Break Enchantment* can lift undispellable curses while *Dispel Magic* still respects `curse:undispellable`.
-     - `case 'spell_strike'`: pass delivery tags (`'ranged'` for ranged touch/ray, `'melee'` / `'melee_touch'` for melee touch) in `attackEffectTags` so *Entropic Shield* applies to rays/ranged touch spells only.
-     - `case 'information_query'`: dispatch to Tier 1 `executeInformationQuery`.
-   - `dnd35e_damage_processor.ts`:
-     - Decrement `TemporaryDamageReductionEntry.remainingAbsorb` by `mitigated.drAbsorbed` (and drop depleted DR entries + their backing status if `remainingAbsorb <= 0`) so *Stoneskin*'s `10 * CL` (max 150) cap depletes authentically!
-     - After final lethal HP damage `> 0` (and `!inst.tags.includes(DND35E_STATUS_TAG.ShieldOtherSplitDamageTag)`), if defender has an active unsuspended `split_damage_with_caster: true` status with a living `sourceEntityId !== entityId` in the same area, halve the damage (`const forwarded = Math.floor(netDamage / 2)`) and queue `forwarded` tagged `['untyped', DND35E_STATUS_TAG.ShieldOtherSplitDamageTag]` onto `sourceEntityId` (re-invoking or queuing for immediate delivery without recursion).
-   - `ability_loss_helper.ts`:
-     - Before applying `delta.kind === 'damage'`, check `StatusEffectsComponent` for any active unsuspended effect with `abilityDamageAbsorptionRemaining.remaining > 0` (matching `abilities` filter if specified). Absorb `min(actualAmount, remaining)`, decrement `remaining`, and remove the status when depleted (implementing *Body Ward* cleanly!).
-   - `saving_throw_resolver.ts`:
-     - Pass `effectTags` into `resolveActorEvasionTier` and grant `'evasion'` when `selfTags` includes `DND35E_TRAIT_TAG.EvasionBreathWeapons` (or `'evasion:breath_weapons'`) and `effectTags` includes `'breath_weapon'`.
-   - `dnd35e_ruleset.ts`:
-     - Wire `evaluateMovementStep` -> `evaluateMovementApproachWards` and `onInformationQuery` -> D&D 3.5e creature lore (`evaluateAndRecordMonsterLore` / `collectCreatureLoreTraitDescriptors`).
-
-#### Step 3 — Tier 3 JSON Parity Updates (All Flagged + Hidden RAW + M236 Handoff)
-1. **Conditions (2 files):**
-   - `conditions/dominated.json`, `conditions/charmed.json`: add `"effect:mental_control"` to `grantedTags`.
-2. **Alignment Wards & Hedging (16 spells):**
-   - `protection_from_{evil,good,law,chaos}.json` & `magic_circle_against_{evil,good,law,chaos}.json`:
-     - Standardize modifier conditions to canonical `alignment:{evil,good,lawful,chaotic}`.
-     - Replace dead `ward:*`, `immune_mental_control_*`, `block_summoned_bodily_contact_*` with `grantedTags: ["suspend_status_tag:effect:mental_control", "suspend_status_tag:effect:possession"]` + declarative `interactionWards` (`gatedActions: ["melee_contact"]`, `condition: { targetTagsAll: ["origin:summoned"], targetTagsNone: ["alignment:<own>"] }`, `bypassGate: "sr"`, `breaksOnWardedAttack: true`).
-   - `holy_aura.json`, `unholy_aura.json`, `cloak_of_chaos.json`, `shield_of_law.json`:
-     - Remove dead `ward:{good,chaos,law}` tags; scope `spell_resistance: 25` to opposed alignment descriptor (`descriptor:evil`, `descriptor:good`, `descriptor:lawful`, `descriptor:chaotic`) and ensure `holy_aura`/`unholy_aura`/`shield_of_law` match `cloak_of_chaos` SRD fidelity.
-   - `dispel_{evil,good,chaos,law}.json`:
-     - Scope `+4 deflection AC` to `targetTagsAny: ["alignment:{evil,good,chaotic,lawful}"]`.
-3. **Barrier / Shell / Sphere / Ward Spells (14 spells):**
-   - `sanctuary.json`: replace dead `sanctuary_ward_active` with `interactionWards` (`gatedActions: ["attack", "targeted_spell"]`, `bypassGate: "save"`, `saveType: "will"`, `breaksOnWardedAttack: true`).
-   - `shield.json`: replace dead `immune_magic_missile` with `interactionWards` (`gatedActions: ["targeted_spell"]`, `condition: { effectTagsAny: ["spell:magic_missile"] }`, `bypassGate: "none"`).
-   - `antilife_shell.json`, `antiplant_shell.json`, `anti_ectoplasm_shell.json`, `anticold_sphere.json`, `antifire_sphere.json`, `repulsion.json`: add declarative `interactionWards` onto their `spatial_field` units (`approach` + `melee_contact` with type/subtype conditions & `sr`/`save`/`none`).
-   - `prismatic_sphere.json`: remove dead `ward:prismatic` tag (retaining `prismatic_sphere_active`).
-   - `stoneskin.json`: replace dead `dr:10/adamantine` + legacy `target: "dr"`/`dr_bypass_tags` with canonical `damageReduction: { amount: 10, bypassTags: ["adamantine"], absorbPerCl: 10, absorbMax: 150 }`.
-   - `ancient_wisdom.json`: fix `damageReduction.bypassTags` from `["magic"]` -> `["evil"]` and remove dead `dr:5/evil` tag.
-   - `body_ward.json`: replace dead `ward:ability_damage_5` tag with `abilityDamageAbsorption: { amount: 5, abilities: ["str", "dex", "con"] }` (removing non-RAW `+5` save modifier).
-   - `protection_from_energy.json`: remove redundant dead `absorb_energy_active` ruleOverride (`chosenEnergyResistance.mode: "absorption"` is already live).
-   - `protection_from_spells.json`: scope `+8 resistance` saves with `condition: { effectTagsAny: ["spell", "sla"] }`.
-4. **Combat Defense, Dispel & Mind/Scrying Wards (8 spells):**
-   - `break_enchantment.json`: add `ignoresUndispellable: true` on its `dispel` unit.
-   - `entropic_shield.json`: replace dead `ranged_attack_miss_chance` ruleOverride with `StatModifier { id: "entropic_shield_ranged_miss", target: "non_visual_miss_chance", value: 20, type: "untyped", condition: { effectTagsAny: ["ranged"] } }`.
-   - `true_strike.json`: replace dead `ignore_concealment` with orthogonal sight ruleOverrides (`negate_invisibility_concealment`, `pierce_magical_concealment`, `pierce_natural_concealment`).
-   - `foresight.json`: keep `never_flat_footed` (now live in `DND35E_RULE_KEY.NeverFlatFooted`).
-   - `shield_other.json`: keep `split_damage_with_caster` (now live in `dnd35e_damage_processor.ts`).
-   - `aura_of_evasion.json`: replace dead `evasion:breath_weapons` with canonical `trait:evasion_breath_weapons`.
-   - `mind_blank.json`: remove redundant dead `immune_mind_affecting` & `immune_scrying` ruleOverrides (`immunities: ["mind_affecting", "divination"]` is now fully enforced for both descriptors and school/scrying!).
-   - `nondetection.json`: replace dead `immune_scrying` with `StatModifier { id: "nondetection_ward_dc", target: "divination_ward_dc", value: 11, type: "untyped", valueFormula: ... }` (or `statScalingRules` `11 + CL` self / `15 + CL` other).
-5. **Sense Prefix Fixes & Divination Information Queries (16 spells):**
-   - `animal_spirit.json` & `animal_spirit_mass.json`: fix `sense:low_light_vision` / `sense:scent` -> `trait:low_light_vision` / `trait:scent`.
-   - `armor_of_darkness.json`: remove dead `sense:darkvision_60` (already has live `sense_range:darkvision:60`).
-   - `read_magic.json`: replace dead `senses:read_magic` & `read_magic_active` with canonical `trait:read_magic`.
-   - `detect_tighmaevril.json`: replace dead `sense:detect_tighmaevril` with canonical `substanceDetectionProfiles` (`tighmaevril`) / `senses:detect_tighmaevril` wired into `aura_detection_resolver.ts`.
-   - `identify.json` (`queryKind: "identify_items", maxItems: 1`), `analyze_dweomer.json` (`queryKind: "identify_items"`), `detect_secret_doors.json` (`queryKind: "detect_hidden", rangeFt: 60`), `detect_thoughts.json` (`queryKind: "surface_thoughts", rangeFt: 60`), `clairaudience_clairvoyance.json` (`queryKind: "remote_perception"`), `commune_with_nature.json` (`queryKind: "wilderness_survey"`), `discern_location.json` (`queryKind: "locate_target"`), `divination.json` (`queryKind: "quest_omen"`), `find_the_path.json` (`queryKind: "route_guidance"`), `legend_lore.json` (`queryKind: "creature_lore"`), `locate_object.json` (`queryKind: "locate_target", rangeFt: 400`): add `information_query` effectUnit and remove dead `senses:*` / `navigation:*` / `divination:*` / `*_active` ruleKeys while preserving all existing insight skill modifiers!
-6. **M236 Handoff (3 files):**
-   - `domains/knowledge.json`: swap duplicate L5 `legend_lore` -> `true_seeing` (PHB p. 187).
-   - `domains/evil.json`: swap duplicate L8 `blasphemy` -> `unholy_aura` (PHB p. 186).
-   - `templates/half_fiend.json`: add HD 13 SLA `unholy_aura` (3/day, matching Half-Celestial's HD 13 `holy_aura` 3/day per MM p. 147).
-7. **Scanner Calibration (`scripts/audit-content-parity/ruleset_checks.ts`):**
-   - Recognize virtual cure tokens `'cursed'`, `'curse'`, `'lock:curse'` in `curesConditions` (matching `affliction_cure.ts:186`) so `remove_curse` passes with 0 false positives.
-   - Recognize `information_query` unit and `interactionWards` schema fields cleanly.
+**Hot-Loop & Schema Discipline:** All new Zod schemas are validated only at load/edit boundaries (zero uncached `.parse()` in turn/combat/DAG/render loops). Canonical field names only (zero alias sprawl).
 
 ---
 
-### 1.5 Cascading Effects & Dependency Check
+## 4. Concrete Implementation Steps & Key Snippets
 
-- **Downward Dependency Direction (`lint:arch`):**
-  - `src/systems/information_query.system.ts` imports ONLY `src/core/`, `src/systems/message.system.ts`, `src/rulesets/registry.ts`, `src/types/` (zero imports from `src/rulesets/dnd35e/`).
-  - `src/rulesets/dnd35e/combat/interaction_ward_resolver.ts` imports downward from `src/core/`, `src/systems/`, `src/types/`, and sibling D&D helpers (`saving_throw_resolver.ts`, `resistance_resolver.ts`, `dnd35e_dag_adapter.ts`). No circular imports with `combat_exchange_pipeline.ts` or `spell_cast_resolver.ts`.
-- **Save-Schema Compatibility:**
-  - All new fields (`ActiveStatusEffect.abilityDamageAbsorptionRemaining`, `FieldComponent.interactionWards`, `TemporaryDamageReductionEntry.remainingAbsorb`) are optional, JSON-serializable plain objects/arrays with zero `Map`/`Set` usage. Existing saves deserialize cleanly with zero migration breakage.
-- **Ledger & Baseline Maintenance:**
-  - Refresh primitive fingerprints (`bun scripts/recompute-primitive-fingerprints.ts`), content parity report/baseline (`bun scripts/audit-content-parity.ts`), and SSOT maps (`bun scripts/map-codebase.ts`) in Phase 4.
+### Step 1 — Tier 1 Console Primitives (`src/types/`, `src/systems/`)
+1. **`src/types/components/actor_components.types.ts`:** Add optional serializable fields to `ActiveStatusEffect`:
+   ```ts
+   readonly breaksOnHostileAction?: boolean | undefined;
+   readonly decoyPool?: {
+     readonly remainingDecoys: number;
+     readonly maxDecoys: number;
+     readonly piercedByVisualSight: boolean;
+   } | undefined;
+   readonly onMovementStepDamage?: {
+     readonly dice: string;
+     readonly damageType: string;
+     readonly saveType?: 'fort' | 'ref' | 'will' | undefined;
+     readonly saveEffect?: 'half' | 'negates' | undefined;
+   } | undefined;
+   readonly illusionMask?: {
+     readonly maskKind: 'false_scrying' | 'aura_mask' | 'sensory_screen' | 'figment_field';
+     readonly maskedAuraSchool?: string | undefined;
+     readonly willDisbeliefDc?: number | undefined;
+     readonly falseSceneSummary?: string | undefined;
+   } | undefined;
+   ```
+2. **`src/types/components/world_components.types.ts`:** Add optional `hazardDamage` & `illusionMask` to `FieldComponent`.
+3. **`src/systems/status/status_condition_semantics.ts` & `src/systems/status/status_apply.ts`:** Forward `breaksOnHostileAction`, `decoyPool`, `onMovementStepDamage`, and `illusionMask` on `ActiveStatusEffectMetadata` → `ActiveStatusEffect`.
+4. **`src/types/ruleset.types.ts` & `src/systems/information_query.system.ts`:** Add optional `interceptInformationQuery?` on `RulesetContract` and invoke it in `executeInformationQuery` right after `onInformationQuery` and before `recordKnowledgeFindings` / `InformationQueried` emission:
+   ```ts
+   if (ruleset.interceptInformationQuery) {
+     const filtered = ruleset.interceptInformationQuery(nextState, actorId, effectiveRequest, findings);
+     nextState = filtered.state;
+     findings.length = 0;
+     findings.push(...filtered.findings);
+   }
+   ```
+
+### Step 2 — Tier 2 Cartridge Schemas & Canonical SPOCs (`src/rulesets/dnd35e/`)
+1. **Schemas & Protocol Keys:**
+   - `src/rulesets/dnd35e/types/system/effect_system.types.ts`:
+     - Add `selfTagsAll?: string[]` and `zeroOnSuccessfulRefHalf?: boolean` to `DnD35IncomingDamageMultiplierSchema`.
+     - Add `breaksOnHostileAction?: boolean`, `incomingDamageMultipliers?: DnD35IncomingDamageMultiplier[]`, `onMovementStepDamage?`, and `illusionMaskProfile?` to `DnD35EffectBundleSchema`.
+     - Allow `requiredTargetTagsAny` to default to `[]` (empty = matches any target) on `DnD35WeaponStrikeRiderSchema` (`kind: 'aligned_damage'`).
+   - `src/rulesets/dnd35e/types/system/spell_system.types.ts`:
+     - Add optional `requiredStanceTag?: string` on `retaliation_rider`.
+     - Add optional `hazardDamage?` & `illusionMaskProfile?` on `spatial_field`.
+     - Add `type: 'decoy_pool'`, `type: 'grant_temporary_sla'`, and `type: 'random_effect_table'` (non-recursive 1-level sub-unit array or `z.lazy` bounded at runtime with `MAX_RANDOM_TABLE_DEPTH = 2`) to `DnD35SpellEffectUnitSchema`.
+   - `src/rulesets/dnd35e/types/dnd35e.types.ts`: Add optional `temporaryGrantedSlas?: ReadonlyArray<DnD35TemporaryGrantedSlaEntry>` to `DnD35EntityData` (pure JSON-serializable with `sourcePath` provenance).
+   - `src/rulesets/dnd35e/constants/protocol_keys.constants.ts`: Verify/register any new canonical tags (no dead prefixes!).
+2. **New SPOC `src/rulesets/dnd35e/combat/decoy_interception.ts`:**
+   - `resolveIncomingDecoyInterception(params)` — finds active `decoyPool` status (`remainingDecoys > 0`), skips if attacker has `trueSeeing` / `blindsight` / `blinded` / `pierce_magical_concealment` (when `piercedByVisualSight`), rolls `1..(N+1)` via `rng` (or optional `forcedDecoyRoll`), compares against decoy AC `10 + DexMod + sizeMod` (PHB p. 254), decrements `remainingDecoys` (removing status + revoking `sourcePath` when `0`), and returns `{ state, intercepted, decoyDestroyed, logMessage }`.
+   - Wired into `combat_exchange_roll_phase.ts`, `dnd35e_ranged_adapter.ts`, and `spell_strike_resolver.ts`.
+3. **New SPOC `src/rulesets/dnd35e/magic/illusion_mask_resolver.ts`:**
+   - `evaluateDivinationCountermeasures(state, observerId, request, findings)` — inspects target entity statuses, item overlays, and overlapping `FieldComponent.illusionMask` / `divination_ward_dc` / `immunities: ['divination']`:
+     - `false_scrying`: replaces `remote_perception` / `locate_target` / `surface_thoughts` findings with deceptive `falseSceneSummary` (zero real leak!).
+     - `sensory_screen`: replaces/redacts `remote_perception` / `detect_hidden` / `locate_target` for entities inside the screened field unless observer passes Will disbelief.
+     - `aura_mask`: masks `magicAuras` in `aura_detection_resolver.ts` (`maskedAuraSchool === 'none'` hides aura; otherwise overrides reported school/potency) and masks `identify_items` findings unless observer disbelieves.
+     - Also enforces `nondetection` (`divination_ward_dc` CL check) and `mind_blank` (`divination` immunity) inside `executeInformationQuery` & `executeAuraDetectionSweep`!
+   - Wired into `dnd35e_ruleset.ts:interceptInformationQuery` and `aura_detection_resolver.ts:executeAuraDetectionSweep`.
+4. **Extend Existing SPOCs:**
+   - **`sense_resolver.ts` + `combat_exchange_phases.ts` + `combat_exchange_roll_phase.ts` + `dnd35e_ranged_adapter.ts` + `strike_on_hit_damage.ts`:**
+     - Add `evaluateUnseenAttackerStatus(params)` reusing `resolveActorCombatConcealment` in reverse (`observer: defender, target: attacker`): returns `{ attackerUnseenByDefender, grantUnseenAttackBonus, denyDefenderDex }` (granting `+2` when unseen & defender is not already penalized by `condition:blinded`; denying Dex via existing `targetFlatFootedForStrike` / `flatFootedAC` which respects Uncanny Dodge!).
+     - Update `conditions/invisible.json`: replace static `+2 attack` modifier with `ruleKey: "invisible"` so invisible condition and invisible spells use ONE perception-aware path.
+   - **`interaction_ward_resolver.ts:breakWardsOnHostileAction`:** Also revoke any `ActiveStatusEffect` with `breaksOnHostileAction === true` (and its `sourcePath` modifiers).
+   - **`retaliation_resolver.ts`:** Use `unit.damageType`, `spell.name` (instead of hardcoded `'force'` / `"Retaliating spectral blade"`), and honor `unit.requiredStanceTag` against `defenderSelfTags`.
+   - **`damage_vitality.ts` + `dnd35e_damage_processor.ts` + `combat_exchange_phases.ts` + `saving_throw_resolver.ts`:** Add `collectActorIncomingDamageMultipliers(state, entityId, dndData, selfTags)` merging `dndData.incomingDamageMultipliers` + active spell status `incomingDamageMultipliers` (filtering by `selfTagsAll`), and when `zeroOnSuccessfulRefHalf` matches on a successful Reflex-half save, reduce damage to `0` (PHB *Fire Shield* RAW).
+   - **`strike_on_hit_damage.ts` + `dnd35e_ranged_adapter.ts`:** Collect `weaponStrikeRiders` from active spell statuses (via `StatusEffectsComponent` backing spells) and evaluate them on both melee and ranged hits!
+   - **`dnd35e_lifecycle_adapter.ts` (`onDnD35eActorMovementStep` + turn-start):** Process `onMovementStepDamage` on active statuses (`bloodbriars`) and `FieldComponent.hazardDamage` on field entry / turn-start (`wall_of_fire`, `whirlwind`).
+   - **`spell_cast_effects.ts` & `spell_cast_units.ts`:**
+     - Wire `breaksOnHostileAction`, `onMovementStepDamage`, `illusionMaskProfile` onto applied `ActiveStatusEffect`s and `FieldComponent`s.
+     - Handle `decoy_pool`, `grant_temporary_sla`, and `random_effect_table` (calling recursive unit execution bounded by `MAX_RANDOM_TABLE_DEPTH = 2`).
+     - Ensure `dispel` / status expiry revokes matching `temporaryGrantedSlas` by `sourcePath`.
+   - **`sla_scaling.ts` & `level_ledger.ts`:** Include `dndData.temporaryGrantedSlas` in `collectActorSpellLikeAbilities` and `syncActorResourcePoolsComponent`, and decrement `usesRemaining` on cast in `sla_resolver.ts` (evicting when 0).
+   - **`modifiers/dag_resolver.ts:313`:** Defensively include `modsByStat['save_all']` alongside `modsByStat['saves']` (while canonicalizing `miracle.json` to `'saves'`).
+
+### Step 3 — Tier 3 Content Updates & 15 New Handoff Spells (`public/data/rulesets/dnd35e/`)
+1. **Fix all 13 flagged M248 spells (17 findings -> 0):**
+   - `blur.json`, `displacement.json`: `magical_concealment` (20 / 50), remove dead `concealment:*` tags.
+   - `invisibility.json`: `breaksOnHostileAction: true`, canonical `ruleKey: "invisible"`, remove dead `concealment:total`.
+   - `greater_invisibility.json`: canonical `ruleKey: "invisible"`, remove dead `is_invisible` & `invisibility_persists_on_attack`.
+   - `mirror_image.json`: `decoy_pool` (`1d4`, `perCL: 1, clStepInterval: 3`, `maxCount: 8`, `piercedByVisualSight: true`), remove dead `mirror_image_active`.
+   - `fire_shield.json`: Warm/Chill modal `activatedAbilities` (`stance:fire_shield_mode:{warm,chill}`, warm default) + 2 stance-gated `retaliation_rider` units (`1d6 + 1/CL max +15` fire / cold) + `incomingDamageMultipliers` (`0.5` vs cold/fire, `zeroOnSuccessfulRefHalf: true`), remove dead `retaliatory_damage_dice`.
+   - `blessing_of_the_righteous.json`: `weaponStrikeRiders` (`1d6` positive + `dr_penetration: ["good"]`), remove flat `+3`, `bypass:good`, `bonus_damage:1d6:positive`.
+   - `bloodbriars.json`: `onMovementStepDamage: { dice: "1d8", damageType: "slashing" }`, remove dead `hazard:movement_thorns`.
+   - `false_vision.json`: 40-ft `spatial_field` + `illusionMaskProfile` (`maskKind: 'false_scrying'`), remove dead `anti_scrying_false_vision` & `ward:false_vision`.
+   - `magic_aura.json`: `item_overlay` (`allowCreatureTarget: true`) + `illusionMaskProfile` (`maskKind: 'aura_mask'`, `maskedAuraSchool: 'none'`), remove dead `aura_masking_active`.
+   - `screen.json`: 15-ft `spatial_field` + `illusionMaskProfile` (`maskKind: 'sensory_screen'`), remove dead `screen_illusion_active` & `ward:screen`.
+   - `imbue_with_spell_ability.json`: `grant_temporary_sla` unit (1–2 HD: `cure_light_wounds`; 3–4 HD: + `shield_of_faith`; 5+ HD: + `aid`), remove dead `imbued_spell_ability_active`.
+   - `righteous_wrath_of_the_faithful.json`: remove dead `effect_group:haste_extra_attack` tag.
+   - `searing_light.json`: `trait:sunlight_vulnerability` + add `searing_construct_damage` (`1d6/2 CL max 5d6`).
+2. **Fix all hidden RAW / hollow spells in M248:**
+   - `bless.json`, `bane.json`: `"target": "saves"` + `"condition": { "effectTagsAny": ["descriptor:fear"] }`.
+   - `prayer.json`: `"target": "saves"` (×2).
+   - `heroism.json`: `"target": "attack"`.
+   - `disguise_self.json`: `"target": "skill:disguise"`.
+   - `miracle.json`: `"target": "saves"` on `major_boon`.
+   - `prismatic_spray.json`: `<= 8 HD` `2d4` `blinded` + `random_effect_table` (1d8, double on 8: Red 20 fire, Orange 40 acid, Yellow 80 elec, Green poison save-or-die / 1d6 Con, Blue petrify, Indigo insanity, Violet planar banish).
+   - `unholy_blight.json`: full SRD CL scaling (`1d8/2 CL max 5d8`, `1d6/CL max 10d6` vs Good Outsiders, half vs Neutral, 0 vs Evil, `1d4` sickened, `levelByDomain: { evil: 4 }`).
+   - `mislead.json`: `breaksOnHostileAction: false` (SRD *Mislead* grants *Greater Invisibility* + figment double!) + `ruleKey: "invisible"` + `decoy_pool` (`countDice: "1"`, `maxCount: 1`).
+   - `persistent_image.json` & `project_image.json`: upgrade from hollow empty bundles to live `spatial_field` (`illusionMaskProfile: { maskKind: 'figment_field' }`) and `decoy_pool` + `illusionMaskProfile`.
+   - `conditions/invisible.json`: replace static `+2 attack` with `ruleKey: "invisible"`.
+   - `races/wraith.json`, `races/vampire_spawn.json`, `templates/vampire.json`: add `trait:sunlight_vulnerability`.
+3. **Author 15 Missing Handoff Spells + Register in `system_content_spell_ids_*.ts`:**
+   - **M236 (6):** `wind_wall.json`, `whirlwind.json`, `wall_of_fire.json`, `hallow.json`, `unhallow.json`, `mass_charm_monster.json`.
+   - **M242 Dragons (6):** `charm_reptiles.json`, `geas_quest.json`, `ventriloquism.json`, `hallucinatory_terrain.json`, `veil.json`, `mirage_arcana.json`.
+   - **M246 Genies (1):** `permanent_image.json` (while keeping `races/djinni.json` on SRD-verbatim `persistent_image`).
+   - **Task 248.2 Cantrips (2):** `dancing_lights.json` (Evocation `[Light]`, 20-ft shadowy illumination field), `message.json` (Transmutation `[Language-Dependent]`, whispered communication).
+4. **Wire Handoff Targets:**
+   - `domains/air.json`: L3 → `wind_wall`, L8 → `whirlwind`.
+   - `domains/fire.json`: L4 → `wall_of_fire`.
+   - `domains/evil.json`: L4 → `unholy_blight`.
+   - `templates/half_celestial.json`: HD 1 add `daylight` (at will), HD 13 add `hallow` (1/day), HD 15 add `mass_charm_monster` (1/day).
+   - `templates/half_fiend.json`: HD 5 add `unholy_blight` (1/day), HD 13 add `unhallow` (1/day).
+   - `races/dragon_black.json`: T12 add `charm_reptiles` (3/day).
+   - `races/dragon_gold.json`: T8 add `geas_quest` (1/day).
+   - `races/dragon_blue.json`: T6 `ventriloquism` (3/day), T8 `hallucinatory_terrain` (1/day), T10 `veil` (1/day), T12 `mirage_arcana` (1/day).
+   - `races/efreeti.json`: add `wall_of_fire` (1/day, CL 12).
+   - `races/drow.json`: add `dancing_lights` (1/day).
+   - `feats/communicator.json`: add `message` (1/day, CL 1) as 3rd SLA.
 
 ---
 
-### 1.6 Authentic Live-Pipeline Test Strategy
+## 5. Cascading Effects & Dependency Check
 
-Author `tests/dnd35e/m247_abjuration_divination_parity.test.ts` exercising **real creation (`applyCharacterCreationToPlayer`), chronological `applyLevelUpToActor`, real equipment, live `executeDnD35eSpellCast`, live combat (`resolveStrikePreAttackContext` / `executeCombatExchange` / `resolveDnD35eRangedAttack`), live movement (`processMoveIntent`), and live `processDnD35eDamage`**:
-1. **Alignment Wards, Tag-Driven Mental Control Suspension & Summoned Contact Hedging:**
-   - Cast `dominate_person` on target -> target is `dominated` and `command_authority_profile` sees `dominated`. Cast `protection_from_evil` -> `dominated` is **suspended** (not deleted!) while ward is active, and resumes when ward expires!
-   - Evil creature attacks warded target -> `+2 deflection` AC & `+2 resistance` saves apply against evil, NOT against neutral/good.
-   - Summoned evil creature (`origin:summoned`) attempts natural melee attack -> blocked by `interactionWards` (`melee_contact`) when SR fails, passes if SR succeeds, and ward drops (`breaksOnWardedAttack`) if warded actor attacks the summoned creature. Good summoned creature bypasses *Protection from Evil*'s hedge!
-2. **Unified `interactionWards` (`sanctuary`, `shield`, `antilife_shell`, `antiplant_shell`):**
-   - `sanctuary` blocks attacker failing Will save on melee, ranged, and targeted spell; allows attacker passing Will save; drops immediately if warded actor attacks.
-   - `shield` blocks `magic_missile` (`targeted_spell`, `spell:magic_missile`) while letting `scorching_ray` through.
-   - `antilife_shell` blocks a living creature moving into the 10-ft field (`processMoveIntent` returns `success: false`) while allowing an undead/construct actor to walk right in.
-3. **Conditional Non-Visual Miss Chance (`entropic_shield`), Orthogonal Sight (`true_strike`), & `never_flat_footed` (`foresight`):**
-   - `entropic_shield` grants `20%` non-visual miss chance against ranged bow attacks AND ranged touch `spell_strike`, `0%` against melee attacks, and is NOT negated by *True Seeing* or *Blindsight*.
-   - `true_strike` ignores invisibility, magical concealment (*Displacement*), and natural fog concealment, while still suffering `Incorporeal` 50% non-visual miss chance.
-   - `foresight` prevents `onAmbushSurprise` from making the actor `flat_footed` and keeps Dex-to-AC intact.
-4. **Ablative Wards & Damage Sharing (`stoneskin`, `ancient_wisdom`, `body_ward`, `shield_other`, `aura_of_evasion`):**
-   - `stoneskin` at CL 7 absorbs 10 physical damage per hit up to 70 HP total (depleting `remainingAbsorb` and ending when 0), bypassed by Adamantine.
-   - `ancient_wisdom` grants DR `5/evil` (blocked by magic non-evil weapon, bypassed by evil-aligned attack).
-   - `body_ward` absorbs 5 pts of physical (`str`/`dex`/`con`) ability damage before passing overflow through, and does NOT absorb mental (`wis`) ability damage.
-   - `shield_other` splits final HP damage 50/50 with caster without infinite recursion even when two actors cast *Shield Other* on each other.
-   - `aura_of_evasion` grants Evasion (0 damage on successful Reflex save) against `breath_weapon` saves, NOT against ordinary *Fireball*.
-5. **Dispel, Curse, Mind/Scrying Immunities & Divination Information Queries:**
-   - `bestow_curse` resists `dispel_magic` (`curse:undispellable`), is lifted by `break_enchantment` (`ignoresUndispellable: true`), and is lifted by `remove_curse`.
-   - `protection_from_spells` grants `+8 resistance` against spells/SLAs, NOT against mundane poison/trap saves.
-   - `mind_blank` blocks both `mind_affecting` and `divination` (`scrying`) spells; `nondetection` forces a CL check against divinations.
-   - `identify` / `analyze_dweomer` identify carried unidentified items, `detect_secret_doors` reveals hidden traps within 60 ft, and `divination` / `legend_lore` / `detect_thoughts` record discoveries in `MemoryComponent.knowledge` and emit `GameEventType.InformationQueried`!
-6. **M236 Domain/Template Handoff & Zero M247 Parity Findings:**
-   - Verify `domains/knowledge.json` L5 = `true_seeing`, `domains/evil.json` L8 = `unholy_aura`, `templates/half_fiend.json` HD 13 grants `unholy_aura` 3/day, and `bun scripts/audit-content-parity.ts --no-write` reports **0** M247 findings.
+- **Downward Dependency Integrity (`lint:arch`):**
+  - `src/systems/information_query.system.ts` imports only Tier 1 types & `getActiveRuleset` (already valid).
+  - New `src/rulesets/dnd35e/combat/decoy_interception.ts` and `src/rulesets/dnd35e/magic/illusion_mask_resolver.ts` sit strictly inside Tier 2 (`src/rulesets/dnd35e/`), importing only downward into types/utils/math/spatial/constants (zero circular imports).
+- **Save-Schema Compatibility:** All new fields on `ActiveStatusEffect`, `FieldComponent`, and `DnD35EntityData` are strictly optional plain JSON values (zero `Map`/`Set`, zero breaking schema changes).
+- **SSOT, Content Parity & Validator Parity:**
+  - Register the 2 new `.ts` files (`decoy_interception.ts`, `illusion_mask_resolver.ts`) in `docs/ssot/ssot_dnd35e.json` and regenerate `docs/SSOT_*.md` via `bun scripts/map-codebase.ts`.
+  - Register all 15 new spell IDs in `system_content_spell_ids_{a_to_b,c_to_h,i_to_z}.ts` (so `run-validator.ts` disk parity stays 100%).
+  - Re-run `bun scripts/audit-content-parity.ts` (confirming **0 remaining M248 findings** and **0 new findings** on all 15 new spells), update `tests/scripts/audit_content_parity.test.ts` file count (`1817 -> 1832`), and recompute `primitives-{console,cartridge}.jsonl` fingerprints.
 
 ---
 
-### 1.7 Task-Specific Planning Considerations *(Self-Extending)*
+## 6. Authentic Live-Pipeline Test Strategy (`tests/dnd35e/m248_evocation_enchantment_illusion_parity.test.ts`)
 
-1. **Ordering Trap — `shield_other` Damage Forwarding Inside `processDnD35eDamage`:**
-   - `processDnD35eDamage` loops over `state.entities` once. If `entityA` is processed *after* `entityB` (the caster), simply queuing a `DamageComponent` onto `entityB` wouldn't resolve until the next damage tick unless we either (a) process forwarded split-damage in a second bounded pass (`maxPasses = 2`) inside `processDnD35eDamage`, or (b) apply it cleanly via a follow-up pass. **Resolution:** Add a clean bounded `while (hasQueuedDamage && pass < 2)` loop in `processDnD35eDamage` (with the `shield_other_split` tag guaranteeing zero re-splitting!).
-2. **Interaction Trap — `protection_from_evil` Blocking Natural Weapons vs. Manufactured Weapons:**
-   - RAW: *Protection from Evil* blocks **bodily contact** (natural weapons, unarmed strikes, melee touch spells) from hedged summons, NOT a summoned demon swinging a manufactured greatsword or firing a bow!
-   - **Resolution:** In `combat_exchange_pipeline.ts`, classify strikes with `strike.isNaturalOrUnarmed === true` as BOTH `'melee_contact'` and `'attack'`, while manufactured weapons only check `'attack'`. Thus *Protection from Evil* (`gatedActions: ['melee_contact']`) blocks natural weapons & touch spells only, while *Sanctuary* (`gatedActions: ['attack', 'targeted_spell']`) blocks all attacks!
-3. **Case & Compatibility Trap — Existing Tests Checking `alignment:CE` or `stoneskin`:**
-   - Existing tests (`semantic_tags.test.ts`, `m222a_declared_spells_*.test.ts`, `perception_concealment_matrix.test.ts`) may assert specific tags or DR behavior on `stoneskin`, `true_strike`, `protection_from_evil`, or `break_enchantment`.
-   - **Resolution:** Keep `semantic_tags.ts` emitting BOTH `alignment:CE` and `alignment:evil` (zero regressions), and inspect/update any legacy M222 test that asserted old dead stub tags (like `ward:protection_from_evil` or `ignore_concealment`) to verify the live behavior instead.
-4. **Antimagic Suppression Trap — `interactionWards` & `shield_other` Inside an Antimagic Field:**
-   - Magical wards (`protection_from_evil`, `sanctuary`, `shield`, `shield_other`, `stoneskin`) MUST be suppressed inside an `antimagic_field` or Beholder `antimagic_cone`!
-   - **Resolution:** In `interaction_ward_resolver.ts` and `dnd35e_damage_processor.ts`, check `isEntityInAntimagicZone(state, entityId)` before honoring spell-sourced `interactionWards` or `split_damage_with_caster`.
-5. **Save/Load Round-Trip Trap — `FieldComponent.interactionWards`:**
-   - Ensure `FieldInteractionWard` contains only plain primitives (`string`, `boolean`, `ReadonlyArray<string>`, plain nested condition object) — zero functions, zero `Set`/`Map` — so `JSON.stringify` save/load preserves active shell/sphere/repulsion barriers losslessly.
+All integration tests will exercise real creation (`applyCharacterCreationToPlayer` / real race/template spawning), real `resolveDnD35eSpellCast`, real `resolveDnD35eMeleeAttack` / ranged / movement / `executeInformationQuery` / `executeAuraDetectionSweep`, and real save/load serialization (zero synthetic shortcut blobs):
+
+1. **Invisibility Lifecycle & Unseen Attacker Parity:**
+   - Cast `invisibility` -> verify 50% visual concealment + unseen attacker gets `+2` attack & denies defender Dex-to-AC -> verify hostile melee/ranged/spell action **breaks** `invisibility` and revokes its modifiers.
+   - Cast `greater_invisibility` -> verify hostile attack does **NOT** break it, and *See Invisibility* / *True Seeing* negates both concealment AND the unseen `+2` / Dex-denial.
+   - Verify `blur` (20%) & `displacement` (50%) feed Channel 4 (`magical_concealment`) and are pierced by *True Seeing*.
+2. **Mirror Image Decoy Interception & Gift of the Spider Queen:**
+   - Cast `mirror_image` (and test Drow with `gift_of_the_spider_queen` immediate SLA) -> verify decoy pool rolls `1d4 + floor(CL/3)` (max 8), melee/ranged hits against decoys destroy 1 image and deal 0 HP damage to caster, and *True Seeing* bypasses decoys completely.
+3. **Fire Shield, Blessing of the Righteous & Bloodbriars:**
+   - Cast `fire_shield` -> verify Warm Shield deals `1d6 + CL` (max +15) **fire** retaliation on melee hit and halves incoming cold damage (0 on successful Ref-half save); toggle to Chill Shield -> **cold** retaliation and halves fire damage.
+   - Cast `blessing_of_the_righteous` -> verify melee & ranged weapon strikes deal extra `+1d6` positive damage and bypass `DR/good`.
+   - Cast `bloodbriars` -> move target 1 tile via live movement pipeline -> verify `1d8` slashing damage fires per step.
+4. **Divination Countermeasures & Illusion Masking (`false_vision`, `magic_aura`, `screen`, `nondetection`, `mind_blank`):**
+   - Cast `magic_aura` on a magical item -> `executeAuraDetectionSweep` hides/masks its aura!
+   - Cast `false_vision` / `screen` -> `executeInformationQuery` (`remote_perception` / `locate_target`) returns deceptive/redacted results rather than leaking real target location!
+5. **Prismatic Spray, Searing Light, Imbue with Spell Ability & Silent RAW Fixes:**
+   - Cast `prismatic_spray` with deterministic seeds -> verify ≤8 HD targets become `blinded` (`2d4` rounds) and rays resolve distinct Red/Orange/Yellow/Green(poison)/Blue/Indigo/Violet/double-ray outcomes.
+   - Cast `searing_light` on Living (`1d8/2 CL`), Construct (`1d6/2 CL`, no longer 0!), Undead (`1d6/CL`), and Sunlight-Vulnerable Wraith (`1d8/CL`).
+   - Cast `imbue_with_spell_ability` on a 5 HD ally -> verify ally gains castable temporary SLAs via `collectActorSpellLikeAbilities`, casts one cleanly, and loses it when expended/dispelled.
+   - Cast `bless`, `bane`, `prayer`, `heroism`, `disguise_self`, and `miracle` (`major_boon`) -> verify EVERY modifier (fear saves, all saves, attack, Disguise skill, +4 luck saves) projects accurately into live DAG/skill checks!
+   - Verify `righteous_wrath_of_the_faithful` + `haste` do NOT stack extra full-BAB attacks.
+6. **All 15 Handoff Spells & Target Swaps (Domains, Templates, Dragons, Genies, Drow, Communicator):**
+   - Verify `domains/{air,fire,evil}`, `templates/{half_celestial,half_fiend}`, `dragon_{black,blue,gold}`, `efreeti`, `djinni` (keeping SRD `persistent_image`), `drow` (`dancing_lights`), and `communicator` (`message`) hydrate cleanly, pass `dnd35e_validator`, cast live (`wall_of_fire` field hazard damage, `wind_wall` blocking arrows, `dancing_lights` shadowy illumination, `unholy_blight` alignment scaling, `charm_reptiles` reptilian filter), and survive save/load round-trip.
 
 ---
 
-**STOP HERE — Awaiting your approval of `docs/implementation_plan.md` before beginning Phase 3 implementation.**
+## 7. Task-Specific Planning Considerations *(Self-Extending)*
+
+1. **Perception Matrix Regression Safety (`conditions/invisible.json` change):**
+   - **Risk:** Removing static `+2 attack` from `conditions/invisible.json` could break an existing unit test that checks `dagResult.attackBonus` directly on an actor with `conditions: ['invisible']` (without a defender in `resolveStrikePreAttackContext`).
+   - **Mitigation:** Before editing `conditions/invisible.json`, grep `tests/` for `'invisible'` assertions on `attackBonus`. If any isolated DAG test expects `conditions/invisible` to show `+2` without a defender, keep `conditions/invisible` clean by checking `attackerDag` vs `defenderDag` properly (e.g., only suppressing the `+2` when defender perceives attacker, OR checking which tests exist and aligning appropriately — we will verify with grep in Phase 3!).
+2. **Break-on-Attack Timing vs. Unseen Attacker Advantage (`invisibility`):**
+   - **Ordering Trap:** `breakWardsOnHostileAction` is currently called at the **start** of `combat_exchange_pipeline.ts:220` / `dnd35e_ranged_adapter.ts:277` — **BEFORE** the first strike's attack roll! If `invisibility` breaks *before* resolving the triggering attack, the attacker would lose their PHB RAW `+2` / Dex-denial on the very attack that breaks invisibility!
+   - **Resolution:** In PHB p. 245, the attack that breaks *Invisibility* **still benefits from being invisible** (then invisibility ends immediately after that strike / before iterative follow-ups or at the end of the single attack!). Ensure `breaksOnHostileAction` fires **after** the triggering first strike's pre-attack context (or snapshot `attackerEval` before breaking, and break before any subsequent iterative strikes on a full attack!).
+3. **Decoy Destruction vs. Concealment Order (`mirror_image` + `blur`):**
+   - **Ordering Trap:** If an attacker attacks a target with both `mirror_image` and `blur`/`invisibility`, PHB RAW states: if the attacker cannot see the figments (e.g. target is `invisible` and attacker lacks *See Invisibility*, or attacker is `blinded`), `mirror_image` has **no effect** (attacker just rolls normal 50% invisibility concealment!).
+   - **Resolution:** Inside `resolveIncomingDecoyInterception`, check `perception.targetInvisible && !attackerSeesInvisibility` (or `attackerBlinded`) and skip decoy interception automatically!
+4. **Ranged `weaponStrikeRiders` & `blessing_of_the_righteous` Cleanliness:**
+   - **Risk:** Calling `collectAttackerWeaponStrikeRidersAndBypassTags` inside `dnd35e_ranged_adapter.ts` must not double-apply riders or fail when ranged attack uses ammunition.
+   - **Resolution:** Pass the active ranged weapon + active spell statuses into the same SPOC and merge any `aligned_damage` / `dr_penetration` riders cleanly into the ranged hit's damage & bypass tags.
+5. **Non-Cyclic `random_effect_table` Schema & Prismatic Spray 8-Roll Cap:**
+   - **Risk:** A naive recursive Zod schema can cause TypeScript `z.infer` depth issues or infinite loops if a custom mod writes `rollValues: [8]` triggering itself.
+   - **Resolution:** Keep `random_effect_table` entries typed as a flat union of leaf spell effect units (`damage`, `condition`, `save_or_die`, `ability_harm`, `planar_transit`, `stat_bundle`), and in `doubleRollOnValue` explicitly reroll ignoring `doubleRollOnValue` (exact PHB p. 264 RAW: *"roll twice more, ignoring any '8' results"*), guaranteeing termination in O(1) rolls!

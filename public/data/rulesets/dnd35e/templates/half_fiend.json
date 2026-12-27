@@ -91,6 +91,9 @@
       "3": [
         { "spellId": "desecrate", "usesPerDay": 1, "casterLevelFormula": "total_hd", "scalingAbility": "cha" }
       ],
+      "5": [
+        { "spellId": "unholy_blight", "usesPerDay": 1, "casterLevelFormula": "total_hd", "scalingAbility": "cha" }
+      ],
       "7": [
         { "spellId": "poison", "usesPerDay": 3, "casterLevelFormula": "total_hd", "scalingAbility": "cha" }
       ],
@@ -101,7 +104,8 @@
         { "spellId": "blasphemy", "usesPerDay": 1, "casterLevelFormula": "total_hd", "scalingAbility": "cha" }
       ],
       "13": [
-        { "spellId": "unholy_aura", "usesPerDay": 3, "casterLevelFormula": "total_hd", "scalingAbility": "cha" }
+        { "spellId": "unholy_aura", "usesPerDay": 3, "casterLevelFormula": "total_hd", "scalingAbility": "cha" },
+        { "spellId": "unhallow", "usesPerDay": 1, "casterLevelFormula": "total_hd", "scalingAbility": "cha" }
       ],
       "15": [
         { "spellId": "horrid_wilting", "usesPerDay": 1, "casterLevelFormula": "total_hd", "scalingAbility": "cha" }

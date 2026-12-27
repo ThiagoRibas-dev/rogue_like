@@ -1,0 +1,69 @@
+{
+  "charm_reptiles": {
+    "id": "charm_reptiles",
+    "name": "Charm Reptiles",
+    "sourceOrigin": "srd",
+    "description": "Black dragon spell-like ability functioning like Mass Charm Monster, except that it affects only reptilian animals (Will negates).",
+    "level": 4,
+    "levelByClass": {},
+    "levelByDomain": {},
+    "levelByAccessTag": {},
+    "school": "enchantment",
+    "subschool": "charm",
+    "descriptors": [
+      "mind_affecting"
+    ],
+    "classification": "sp",
+    "castingTime": "standard",
+    "range": "close",
+    "duration": "1 day/level",
+    "components": {
+      "verbal": false,
+      "somatic": false,
+      "material": false,
+      "focus": false,
+      "divineFocus": false,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": true,
+    "savingThrow": {
+      "saveType": "will",
+      "effect": "negates"
+    },
+    "targeting": {
+      "mode": "multi_creature",
+      "maxClusterSpanFt": 30
+    },
+    "aoeShape": "burst",
+    "aoeRadiusFt": 30,
+    "effectUnits": [
+      {
+        "unitId": "charm_reptiles_condition",
+        "targetRole": "area_occupant",
+        "type": "condition",
+        "conditionId": "charmed",
+        "condition": {
+          "targetTagsAny": [
+            "type:animal",
+            "subtype:reptilian"
+          ]
+        },
+        "eachRoundSaveRetry": false,
+        "curesConditions": [],
+        "savingThrow": {
+          "saveType": "will",
+          "effect": "negates"
+        },
+        "allowsSpellResistance": true
+      }
+    ],
+    "tags": [
+      "enchantment",
+      "charm",
+      "mind_affecting",
+      "sla_only"
+    ]
+  }
+}

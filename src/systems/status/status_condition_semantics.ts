@@ -9,10 +9,13 @@ import {
   type ActiveStatusAuraAnchor,
   type ActiveStatusBreathModeDescriptor,
   type ActiveStatusContingency,
+  type ActiveStatusDecoyPool,
   type ActiveStatusDischargePayload,
   type ActiveStatusEffect,
+  type ActiveStatusIllusionMask,
   type ActiveStatusDeclaredRollBonus,
   type ActiveStatusModifierEntry,
+  type ActiveStatusMovementStepDamage,
   type ActiveStatusOngoingBurn,
   type ActiveStatusTriggerRelease,
   type ResourceRefreshCycle,
@@ -72,6 +75,10 @@ export interface ActiveStatusEffectMetadata {
   readonly ageStageOffset?: number | undefined;
   readonly grantedTempHpAmount?: number | undefined;
   readonly abilityDamageAbsorptionRemaining?: ActiveStatusAbilityDamageAbsorption | undefined;
+  readonly breaksOnHostileAction?: boolean | undefined;
+  readonly decoyPool?: ActiveStatusDecoyPool | undefined;
+  readonly onMovementStepDamage?: ActiveStatusMovementStepDamage | undefined;
+  readonly illusionMask?: ActiveStatusIllusionMask | undefined;
 }
 
 /** Built-in Console condition flag semantics extended declaratively via `campaign.conditionFlags`. */

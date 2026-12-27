@@ -997,6 +997,14 @@
           "scalingAbility": "cha"
         }
       ],
+      "8": [
+        {
+          "spellId": "geas_quest",
+          "usesPerDay": 1,
+          "casterLevelFormula": "tier_or_caster_level",
+          "scalingAbility": "cha"
+        }
+      ],
       "10": [
         {
           "spellId": "sunburst",

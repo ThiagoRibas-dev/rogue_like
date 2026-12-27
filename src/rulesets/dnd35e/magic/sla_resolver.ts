@@ -12,6 +12,7 @@ import { addMessage, MessageLogCategory } from '../../../systems/message.system.
 import { ComponentType, type PositionComponent, type ResourcePoolComponent } from '../../../types/components.types.ts';
 import type { EntityId, GameState } from '../../../types/game-state.types.ts';
 import { DND35E_SLA_KEY } from '../constants/protocol_keys.constants.ts';
+import { syncActorResourcePoolsComponent } from '../progression/ledger_resource_pools.ts';
 import { FEET_PER_GRID_SQUARE } from '../spatial/grid_geometry.ts';
 import { getDnD35EntityData, setDnD35EntityData } from '../srd_registry.ts';
 import { getDnD35SystemContent } from '../types/dnd35e_system.types.ts';
@@ -244,6 +245,10 @@ export function executeSpellLikeAbility(
     };
   }
 
+  const matchingTempSla = (dndData.temporaryGrantedSlas ?? []).find(
+    (entry) => entry.spellId === spell.id && entry.usesRemaining > 0
+  );
+
   const castRes = executeDnD35eSpellCast(state, casterId, targetPos, {
     classId: '__sla__',
     spellId: spell.id,
@@ -252,6 +257,7 @@ export function executeSpellLikeAbility(
     bypassSlotSpend: true,
     casterLevelOverride: slaCl,
     slaSaveAbilityId: slaEntry.scalingAbility,
+    ...(matchingTempSla?.saveDc !== undefined ? { fixedSaveDcOverride: matchingTempSla.saveDc } : {}),
     ...(metaCheck.actionOverride !== undefined ? { actionTimeOverride: metaCheck.actionOverride } : {}),
     ...(metaCheck.damageMultiplier !== undefined ? { metaDamageMultiplier: metaCheck.damageMultiplier } : {}),
     ...(metaCheck.alignmentDamageProfile !== undefined
@@ -269,6 +275,24 @@ export function executeSpellLikeAbility(
   const postPoolEntry = postPoolComp?.pools[poolId];
   if (postPoolEntry !== undefined && postPoolEntry.unlimitedUses !== true) {
     runningState = consumeResourcePool(runningState, casterId, poolId, 1).state;
+  }
+
+  const postDndForTemp = getDnD35EntityData(runningState, casterId);
+  const existingTempSlas = postDndForTemp.temporaryGrantedSlas ?? [];
+  const tempMatchIdx = existingTempSlas.findIndex((entry) => entry.spellId === spell.id && entry.usesRemaining > 0);
+  if (tempMatchIdx >= 0) {
+    const nextTempSlas = existingTempSlas.flatMap((entry, idx) => {
+      if (idx !== tempMatchIdx) return [entry];
+      const nextRemaining = entry.usesRemaining - 1;
+      return nextRemaining > 0 ? [{ ...entry, usesRemaining: nextRemaining }] : [];
+    });
+    const { temporaryGrantedSlas: _prevTemp, ...restPostDnd } = postDndForTemp;
+    const updatedPostDnd =
+      nextTempSlas.length > 0 ? { ...restPostDnd, temporaryGrantedSlas: nextTempSlas } : restPostDnd;
+    runningState = setDnD35EntityData(runningState, casterId, updatedPostDnd);
+    if (sys) {
+      runningState = syncActorResourcePoolsComponent(runningState, casterId, updatedPostDnd, sys);
+    }
   }
 
   if (metaCheck.appliedFeatIds.length > 0) {

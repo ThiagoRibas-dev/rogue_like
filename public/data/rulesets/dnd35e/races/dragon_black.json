@@ -809,6 +809,14 @@
           "casterLevelFormula": "tier_or_caster_level",
           "scalingAbility": "cha"
         }
+      ],
+      "12": [
+        {
+          "spellId": "charm_reptiles",
+          "usesPerDay": 3,
+          "casterLevelFormula": "tier_or_caster_level",
+          "scalingAbility": "cha"
+        }
       ]
     },
     "innateSpellLoadout": {

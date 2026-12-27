@@ -5,7 +5,7 @@
 ## Table of Contents
 
 - [D&D 3.5e: Alternate Magic Shared Delivery SPOC (1 files)](#d-d-3-5e-alternate-magic-shared-delivery-spoc)
-- [D&D 3.5e: Aura & Custom Substance Detection (1 files)](#d-d-3-5e-aura-custom-substance-detection)
+- [D&D 3.5e: Aura & Custom Substance Detection (2 files)](#d-d-3-5e-aura-custom-substance-detection)
 - [D&D 3.5e: Cartridge Adapters, Core & Validation (58 files)](#d-d-3-5e-cartridge-adapters-core-validation)
 - [D&D 3.5e: Cartridge Hooks & Adapters (8 files)](#d-d-3-5e-cartridge-hooks-adapters)
 - [D&D 3.5e: Character Builder, Progression & Ledger (32 files)](#d-d-3-5e-character-builder-progression-ledger)
@@ -20,7 +20,7 @@
 - [D&D 3.5e: Layer 1 — Math, Bonus Stacking & Stat DAG (9 files)](#d-d-3-5e-layer-1-math-bonus-stacking-stat-dag)
 - [D&D 3.5e: Layer 3 — Skills & Social Systems (1 files)](#d-d-3-5e-layer-3-skills-social-systems)
 - [D&D 3.5e: Layer 3 — Spatial Geometry & Senses (10 files)](#d-d-3-5e-layer-3-spatial-geometry-senses)
-- [D&D 3.5e: Layer 5 — Combat, Maneuvers & Damage (45 files)](#d-d-3-5e-layer-5-combat-maneuvers-damage)
+- [D&D 3.5e: Layer 5 — Combat, Maneuvers & Damage (46 files)](#d-d-3-5e-layer-5-combat-maneuvers-damage)
 - [D&D 3.5e: Layer 6 — Vancian Magic & Fields (22 files)](#d-d-3-5e-layer-6-vancian-magic-fields)
 - [D&D 3.5e: Magic of Incarnum & Chakra Binds (4 files)](#d-d-3-5e-magic-of-incarnum-chakra-binds)
 - [D&D 3.5e: Magic, Spellbooks & Psionics (6 files)](#d-d-3-5e-magic-spellbooks-psionics)
@@ -54,11 +54,12 @@
 
 ## D&D 3.5e: Aura & Custom Substance Detection
 
-**Modules in this domain:** 1
+**Modules in this domain:** 2
 
 | File | Tier | Responsibility | Canonical Entry Points | Ownership Boundary (Includes / Excludes) | Anti-Patterns |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | `src/rulesets/dnd35e/magic/aura_detection_resolver.ts` | `tier2_cartridge` | Resolves 3-round concentration escalation sweeps for magical/psionic auras and declarative substanceDetectionProfiles[] (Gap 23, Thoon Quintessence). | `executeAuraDetectionSweep` | **Includes:** 3-round escalation aura/substance scans driven by detect_magic_active and substanceDetectionProfiles.<br>**Excludes:** Generic trap/hidden door Search checks (owned by dungeon_skill_verbs.ts). | • Never hardcode substance IDs like quintessence; read declarative substanceDetectionProfiles. |
+| `src/rulesets/dnd35e/magic/illusion_mask_resolver.ts` | `tier2_cartridge` | Evaluates active illusionMask profiles (False Vision, Screen, Magic Aura, figment fields), divination immunity (Mind Blank), and divination_ward_dc checks (Nondetection) for Tier 1 information queries and aura sweeps. | `DivinationInterceptRequest`, `EntityDivinationMaskEvaluation`, `AuraMaskResolutionResult`, `evaluateEntityDivinationMask`, `evaluateDivinationCountermeasures`, `resolveItemOrEntityAuraMask` | **Includes:** Unified divination countermeasure filtering, Will disbelief checks, and aura suppression/school overrides across statuses, item overlays, and spatial fields.<br>**Excludes:** Spell-ID branching or Tier 1 information-query storage. | • Do not add bespoke ruleKeys like anti_scrying_false_vision or aura_masking_active; author illusionMaskProfile in JSON and resolve via this SPOC. |
 
 ## D&D 3.5e: Cartridge Adapters, Core & Validation
 
@@ -322,7 +323,7 @@
 
 ## D&D 3.5e: Layer 5 — Combat, Maneuvers & Damage
 
-**Modules in this domain:** 45
+**Modules in this domain:** 46
 
 | File | Tier | Responsibility | Canonical Entry Points | Ownership Boundary (Includes / Excludes) | Anti-Patterns |
 | :--- | :--- | :--- | :--- | :--- | :--- |
@@ -339,6 +340,7 @@
 | `src/rulesets/dnd35e/combat/condition_registry.ts` | `tier2_cartridge` | Evaluates declarative conditionEffects JSON registries for escalation chains, stat modifiers, and aggregate combat/ability/action summaries. | `applyConditionWithEscalation`, `buildConditionStatModifiers`, `summarizeConditionEffects` | **Includes:** Pure implementation and exports for src/rulesets/dnd35e/combat/condition_registry.ts.<br>**Excludes:** Hardcoded condition effect switches or circular skill-resolution imports. | • Do not reintroduce hardcoded condition switch tables in TypeScript; declare effects in conditions/*.json. |
 | `src/rulesets/dnd35e/combat/damage_vitality.ts` | `tier2_cartridge` | HP threshold at which a living creature dies in D&D 3.5e (`-10`). | `DND35E_DEATH_HP_THRESHOLD`, `MASSIVE_DAMAGE_THRESHOLD`, `doesAttackBypassDR`, `mitigateIncomingDamage`, `evaluateVitalityStatus`, `rollDyingStabilization`, `resolveSavingThrow` | **Includes:** Pure implementation and exports for src/rulesets/dnd35e/combat/damage_vitality.ts.<br>**Excludes:** External state mutation or unrelated subsystem logic. | • Do not duplicate or bypass exports from src/rulesets/dnd35e/combat/damage_vitality.ts. |
 | `src/rulesets/dnd35e/combat/declarative_strike_riders.ts` | `tier2_cartridge` | Pure evaluators for the 7 declarative DnD35WeaponStrikeRider kinds and delayed secondary save round ticks. | `EvaluateDeclarativeWeaponStrikeRidersParams`, `QueuedDelayedSecondarySaveRider`, `QueuedSustainedWeaponDamageRider`, `DeclarativeWeaponStrikeRiderEvaluationResult`, `evaluateDeclarativeWeaponStrikeRiders`, `tickDelayedSecondarySaveRiders` | **Includes:** Pure implementation and exports for src/rulesets/dnd35e/combat/declarative_strike_riders.ts.<br>**Excludes:** External state mutation or unrelated subsystem logic. | • Do not duplicate or bypass exports from src/rulesets/dnd35e/combat/declarative_strike_riders.ts. |
+| `src/rulesets/dnd35e/combat/decoy_interception.ts` | `tier2_cartridge` | Evaluates incoming targeted melee, ranged, and ray/touch spell strikes against a defender's active illusory decoyPool (Mirror Image, Mislead, Project Image, Gift of the Spider Queen). | `DecoyInterceptionParams`, `DecoyInterceptionResult`, `resolveIncomingDecoyInterception` | **Includes:** Visual-sight bypass checks (True Seeing, Blindsight, Blinded, unseen defender), deterministic rng target selection, decoy AC destruction, and sourcePath revocation on depletion.<br>**Excludes:** Spell-ID branching or non-decoy concealment miss-chance resolution. | • Do not branch on mirror_image_active inside combat or spell resolvers; declare decoy_pool in JSON and evaluate via this SPOC. |
 | `src/rulesets/dnd35e/combat/floor_hazard_item_utils.ts` | `tier2_cartridge` | Shared item definition/tag lookup, charge consumption, footwear foot-AC bonus, and tactical floor hazard deployment. | `resolveMergedItemDefinition`, `resolveItemTags`, `isTargetCoatableWeaponOrAmmo`, `consumeOneChargeOrDestroyActorItem`, `resolveFootwearArmorContribution`, `addProneCondition` | **Includes:** Pure implementation and exports for src/rulesets/dnd35e/combat/floor_hazard_item_utils.ts.<br>**Excludes:** External state mutation or unrelated subsystem logic. | • Do not duplicate or bypass exports from src/rulesets/dnd35e/combat/floor_hazard_item_utils.ts. |
 | `src/rulesets/dnd35e/combat/floor_hazard_resolver.ts` | `tier2_cartridge` | Resolves D&D 3.5e floor hazards (`caltrops`, `marbles`, `grease`, `ice` Balance checks), weapon liquid/poison dipping (`CoatingComponent` with 5% natural-1 mishap), on-hit coating consumption, and Craft (Alchemy) DC 15 potion identification. | `resolveCaltropsStepHazard`, `resolveSlipperyFloorStepHazard`, `evaluateActorFloorStepHazards`, `resolveDipWeaponCoating`, `applyAndConsumeWeaponCoatingOnHit`, `resolveCraftAlchemyPotionIdentification`, `deployTacticalFloorHazardItem` | **Includes:** Pure implementation and exports for src/rulesets/dnd35e/combat/floor_hazard_resolver.ts.<br>**Excludes:** Tier 1 spatial field reaction chemistry (owned by src/systems/field.system.ts). | • Do not duplicate or bypass exports from src/rulesets/dnd35e/combat/floor_hazard_resolver.ts. |
 | `src/rulesets/dnd35e/combat/full_attack_sequence.ts` | `tier2_cartridge` | Builds full-attack strike sequences across iterative BAB, Two-Weapon Fighting, and limb-aware natural weapons. | `buildFullAttackSequence` | **Includes:** Pure implementation and exports for src/rulesets/dnd35e/combat/full_attack_sequence.ts.<br>**Excludes:** External state mutation or unrelated subsystem logic. | • Do not duplicate or bypass exports from src/rulesets/dnd35e/combat/full_attack_sequence.ts. |

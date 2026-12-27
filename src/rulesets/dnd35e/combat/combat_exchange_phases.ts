@@ -14,7 +14,7 @@ import { FLANKING_ATTACK_BONUS } from '../spatial/cover_senses.ts';
 import { evaluateDnD35eElevationCombat } from '../spatial/dnd35e_spatial_3d.ts';
 import { evaluateEntityFlankingTarget } from '../spatial/flanking_graph.ts';
 import { isTargetWithinMeleeReach } from '../spatial/footprint_resolver.ts';
-import { resolveActorCombatConcealment } from '../spatial/sense_resolver.ts';
+import { evaluateUnseenAttackerStatus, resolveActorCombatConcealment } from '../spatial/sense_resolver.ts';
 import { resolveDnD35eRulesetOptions } from '../srd_registry.ts';
 import { DND35E_GAZE_DEFENSE_KEY } from '../constants/protocol_keys.constants.ts';
 import { hasActorImmunity } from '../semantic_tags.ts';
@@ -24,7 +24,11 @@ import { resolveAttackRoll } from './attack_roll.ts';
 import type { DnD35ResolvedStrikeProfile } from './attack_routine.ts';
 import { exposeActorToAffliction } from '../afflictions/affliction_exposure.ts';
 import { resolveCleaveFollowupEligibility } from './cleave_whirlwind.ts';
-import { mitigateIncomingDamage, resolveEffectiveDamageReduction } from './damage_vitality.ts';
+import {
+  collectActorIncomingDamageMultipliers,
+  mitigateIncomingDamage,
+  resolveEffectiveDamageReduction
+} from './damage_vitality.ts';
 import { actorEmitsGazeAura } from './gaze_defense.ts';
 import { resolveEffectiveEnergyResistance } from './invariant_scaling.ts';
 import { resolveSpecialAbilitySaveDc, shouldTriggerOnHitRider } from './maneuvers_conditions.ts';
@@ -41,6 +45,8 @@ export interface PreAttackContext {
   readonly concealmentMissChance: number;
   readonly nonVisualMissChance: number;
   readonly isFlanking: boolean;
+  readonly attackerUnseenByDefender?: boolean | undefined;
+  readonly unseenAttackBonus?: number | undefined;
 }
 
 /**
@@ -112,6 +118,16 @@ export function resolveStrikePreAttackContext(
     ...(observerAvertingGaze ? { observerAvertingGaze: true } : {})
   });
 
+  const unseenStatus = evaluateUnseenAttackerStatus({
+    state,
+    attackerId,
+    defenderId,
+    attackerEval,
+    defenderEval,
+    ...(attackerPos ? { attackerPos } : {}),
+    ...(defenderPos ? { defenderPos } : {})
+  });
+
   const chargeBonus = isChargeAttack === true ? CHARGE_ATTACK_BONUS : 0;
   const elevationEval = evaluateDnD35eElevationCombat(state, attackerId, defenderId);
   let strikeLabel = strike.label;
@@ -127,13 +143,19 @@ export function resolveStrikePreAttackContext(
   if (isFlanking) {
     strikeLabel = `${strikeLabel} [Flanking +${flankingBonus}]`;
   }
+  if (unseenStatus.unseenAttackBonus > 0) {
+    strikeLabel = `${strikeLabel} [Unseen +${unseenStatus.unseenAttackBonus}]`;
+  }
 
   return {
-    effectiveAttackBonus: strike.attackBonus + flankingBonus + chargeBonus + elevationEval.attackBonus,
+    effectiveAttackBonus:
+      strike.attackBonus + flankingBonus + chargeBonus + elevationEval.attackBonus + unseenStatus.unseenAttackBonus,
     strikeLabel,
     concealmentMissChance: perception.visualConcealmentPercent,
     nonVisualMissChance: perception.nonVisualMissChancePercent,
-    isFlanking
+    isFlanking,
+    ...(unseenStatus.attackerUnseenByDefender ? { attackerUnseenByDefender: true } : {}),
+    ...(unseenStatus.unseenAttackBonus > 0 ? { unseenAttackBonus: unseenStatus.unseenAttackBonus } : {})
   };
 }
 
@@ -287,6 +309,12 @@ export function resolveNaturalWeaponOnHitRiders(params: {
   const effectiveDefenderImmunities = params.defenderEval.dndData.immunities ?? defenderData.immunities;
   const effectiveDefenderDr = resolveEffectiveDamageReduction(defenderData);
   const energyResistanceCap = resolveDnD35eRulesetOptions(runningState.campaign).energyResistanceCap;
+  const effectiveIncomingMultipliers = collectActorIncomingDamageMultipliers(
+    runningState,
+    params.defenderId,
+    defenderData,
+    effectiveDefenderTags
+  );
   const physMitigation = mitigateIncomingDamage({
     rawDamage: params.rawPhysicalDamage,
     damageType: params.weaponDamageType,
@@ -300,9 +328,7 @@ export function resolveNaturalWeaponOnHitRiders(params: {
     ...(energyResistanceCap !== undefined ? { energyResistanceCap } : {}),
     immunities: effectiveDefenderImmunities,
     vulnerabilities: defenderData.vulnerabilities,
-    ...(defenderData.incomingDamageMultipliers !== undefined
-      ? { incomingDamageMultipliers: defenderData.incomingDamageMultipliers }
-      : {})
+    ...(effectiveIncomingMultipliers.length > 0 ? { incomingDamageMultipliers: effectiveIncomingMultipliers } : {})
   });
   const defenderConNull = defenderData.abilityScores.con.base === null;
   const activeAttackerMods = params.attackerEval.statModifiers ?? params.attackerData.statModifiers ?? [];

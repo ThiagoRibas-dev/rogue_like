@@ -1,3 +1,4 @@
+import { CONSOLE_EFFECT_TAG } from '../../../constants/protocol_keys.constants.ts';
 import { addComponent, getComponent, removeComponent, isPlayerEntity } from '../../../core/ecs/ecs_core.ts';
 import { resolveEntityDisplayName } from '../../../core/ecs/ecs_display.ts';
 import { computeCalendarDayFromState, refreshResourcePools } from '../../../core/ecs/ecs_lifecycle.ts';
@@ -7,6 +8,7 @@ import { queryActiveFieldsAtPosition } from '../../../systems/field.system.ts';
 import { isTileKeyInFov } from '../../../map/map_accessor.ts';
 import {
   ComponentType,
+  type DamageComponent,
   type FieldComponent,
   type FighterComponent,
   type PositionComponent,
@@ -17,6 +19,10 @@ import type { EntityId, GameState } from '../../../types/game-state.types.ts';
 import type { DisplacementContext } from '../../../types/ruleset.types.ts';
 import { matchesEntityTagCondition } from '../../../systems/reaction.system.ts';
 import { applyStatusEffect } from '../../../systems/status-effect.system.ts';
+import {
+  collectSuspendedStatusSets,
+  isStatusEffectSuspended
+} from '../../../systems/status/status_condition_semantics.ts';
 import { getEffectiveWorldClockConfig } from '../../../systems/world_clock.system.ts';
 import { getTurnsPerHour } from '../../../utils/duration.ts';
 import { evaluateAbilityCollapseState } from '../abilities.ts';
@@ -40,8 +46,9 @@ import {
 import { evaluateAdjacentEnemyReactionsOnMove } from '../combat/immediate_reactions.ts';
 import { consumeArmedDeclaredRollBonus, tryExecuteDeclarativeRollReroll } from '../combat/roll_intervention.ts';
 import { pruneExpiredStolenArcana } from '../combat/steal_arcana_state.ts';
-import { processPendingSaveRetryOnTurnStart } from '../combat/saving_throw_resolver.ts';
-import { rollD20 } from '../math/dice.ts';
+import { processPendingSaveRetryOnTurnStart, resolveActorSavingThrow } from '../combat/saving_throw_resolver.ts';
+import { evaluateDiceExpression, rollD20 } from '../math/dice.ts';
+import { dndFloor } from '../math/multipliers.ts';
 import { processPendingDawnCompanionRespawns, syncDeadCompanionRespawnMarkers } from '../companions.ts';
 import { handleSummonControlLostByCastId } from '../companions/companion_spawning.ts';
 import {
@@ -78,6 +85,7 @@ import { getDnD35EntityData, setDnD35EntityData } from '../srd_registry.ts';
 import type { DnD35ConditionId } from '../types/dnd35e.types.ts';
 import { getDnD35SystemContent } from '../types/dnd35e_system.types.ts';
 import { evaluateDnD35eEntityDAG } from './dnd35e_dag_adapter.ts';
+import { processDnD35eDamage } from './dnd35e_damage_processor.ts';
 import { syncDnD35eVitalityAfterHpChange } from './dnd35e_downed_state.ts';
 import { hydrateEntityRoundActionBudget } from './action_budget_hydration.ts';
 import {
@@ -102,6 +110,9 @@ const DEFAULT_CASTER_LEVEL = 1;
 
 /** Standard base DC constant (`10`). */
 const BASE_SPELL_DC = 10;
+
+/** Divisor (`2`) for fallback hazard DC (`10 + floor(CL / 2)`). */
+const HAZARD_DC_CL_DIVISOR = 2;
 
 /**
  * Maximum Chebyshev tile radius (`12` = 60 ft, covering Colossal footprints + 30 ft reach) within which
@@ -284,6 +295,259 @@ export function evaluateActorAuraEntrySaves(state: GameState, occupantId: Entity
   }
 
   return runningState;
+}
+
+function resolveHazardSaveDc(
+  state: GameState,
+  casterLevel: number,
+  spellId: string | undefined,
+  sourceEntityId: EntityId | undefined,
+  targetSelfTags: ReadonlyArray<string>
+): number {
+  const sysContent = getDnD35SystemContent(state.campaign);
+  const spell = spellId !== undefined ? sysContent?.spells?.[spellId] : undefined;
+  if (!sysContent || !spell) {
+    return BASE_SPELL_DC + Math.floor(casterLevel / HAZARD_DC_CL_DIVISOR);
+  }
+  const sourceDag = sourceEntityId !== undefined ? evaluateDnD35eEntityDAG(state, sourceEntityId) : undefined;
+  let casterAbMod = Math.floor(casterLevel / HAZARD_DC_CL_DIVISOR);
+  let dcBonus = 0;
+  if (sourceDag) {
+    const spellbooks = Object.values(sourceDag.dndData.spellbooksByClass ?? {});
+    const firstBook = spellbooks[0];
+    const governingAbility = firstBook?.saveDcAbility ?? firstBook?.governingAbility ?? 'wis';
+    casterAbMod = sourceDag.dagResult.effectiveAbilityModifiers[governingAbility] ?? casterAbMod;
+    const effectTags = projectSpellEffectTags(spell);
+    const sourceMods = sourceDag.statModifiers ?? sourceDag.dndData.statModifiers ?? [];
+    const dcMods = sourceMods.filter((m) => m.targetStat === 'spell_save_dc' || m.targetStat === 'spell_dc');
+    dcBonus =
+      resolveTypedModifiers(dcMods, {
+        selfTags: sourceDag.selfTags,
+        targetTags: targetSelfTags,
+        effectTags
+      }) +
+      resolveActorSaveDcBonusFromModifiers(
+        sourceDag.dndData,
+        sysContent,
+        sourceDag.selfTags,
+        targetSelfTags,
+        effectTags
+      );
+  }
+  return BASE_SPELL_DC + spell.level + casterAbMod + dcBonus;
+}
+
+/**
+ * Evaluates active `StatusEffectsComponent` entries bearing declarative `onMovementStepDamage`
+ * (e.g. *Bloodbriars*) when `entityId` completes a tactical movement step, rolling dice,
+ * honoring optional saves via `resolveActorSavingThrow`, queueing damage, and invoking `processDnD35eDamage`.
+ *
+ * @param state Current immutable GameState.
+ * @param entityId Moving actor entity ID.
+ * @returns Updated GameState after processing movement-step status damage.
+ */
+export function evaluateActorMovementStepStatusDamage(state: GameState, entityId: EntityId): GameState {
+  const fighter = getComponent(state, entityId, ComponentType.Fighter) as FighterComponent | undefined;
+  if (!fighter || getComponent(state, entityId, ComponentType.Death) !== undefined) return state;
+
+  const statusComp = getComponent(state, entityId, ComponentType.StatusEffects) as StatusEffectsComponent | undefined;
+  if (!statusComp || statusComp.activeEffects.length === 0) return state;
+
+  const suspendedStatusSets = collectSuspendedStatusSets(statusComp.activeEffects);
+  const matchingStatuses = statusComp.activeEffects.filter((eff) => {
+    if (eff.onMovementStepDamage === undefined) return false;
+    if (eff.duration <= 0 && eff.isPermanent !== true) return false;
+    const sDef = state.campaign.status[eff.baseStatusId ?? eff.effectId];
+    return !isStatusEffectSuspended(eff, sDef, suspendedStatusSets);
+  });
+  if (matchingStatuses.length === 0) return state;
+
+  let runningState = state;
+  let anyQueued = false;
+  const actorName = resolveEntityDisplayName(runningState, entityId, `Creature #${entityId}`);
+
+  for (const eff of matchingStatuses) {
+    const payload = eff.onMovementStepDamage;
+    if (!payload) continue;
+    const rawRolled = Math.max(0, evaluateDiceExpression(payload.dice).total);
+    if (rawRolled <= 0) continue;
+
+    let dmgAmount = rawRolled;
+    if (payload.saveType !== undefined) {
+      const dag = evaluateDnD35eEntityDAG(runningState, entityId);
+      const saveMod = dag?.dagResult.saves[payload.saveType] ?? 0;
+      const bareSpellId = eff.effectId.startsWith('spell:') ? eff.effectId.slice('spell:'.length) : eff.effectId;
+      const spellId = bareSpellId.includes(':') ? bareSpellId.split(':')[0] : bareSpellId;
+      const saveDc = resolveHazardSaveDc(
+        runningState,
+        eff.casterLevel ?? DEFAULT_CASTER_LEVEL,
+        spellId,
+        eff.sourceEntityId,
+        dag?.selfTags ?? []
+      );
+      const saveRes = resolveActorSavingThrow({
+        state: runningState,
+        entityId,
+        saveType: payload.saveType,
+        saveModifier: saveMod,
+        dc: saveDc,
+        saveEffect: payload.saveEffect ?? 'negates',
+        effectId: eff.effectId,
+        effectTags: [CONSOLE_EFFECT_TAG.Spell, 'movement_hazard', payload.damageType],
+        ...(eff.sourceEntityId !== undefined ? { sourceEntityId: eff.sourceEntityId } : {})
+      });
+      runningState = saveRes.state;
+      dmgAmount = dndFloor(rawRolled * saveRes.damageMultiplier);
+    }
+
+    const statusLabel = eff.displayName ?? eff.effectId;
+    if (dmgAmount <= 0) {
+      runningState = addMessage(
+        runningState,
+        `${actorName} resists movement damage from ${statusLabel}.`,
+        MessageLogCategory.CombatMiss
+      );
+      continue;
+    }
+
+    const existingDmg = getComponent(runningState, entityId, ComponentType.Damage) as DamageComponent | undefined;
+    runningState = addComponent(runningState, entityId, {
+      type: ComponentType.Damage,
+      instances: [
+        ...(existingDmg?.instances ?? []),
+        {
+          amount: dmgAmount,
+          ...(eff.sourceEntityId !== undefined ? { sourceEntityId: eff.sourceEntityId } : {}),
+          tags: [CONSOLE_EFFECT_TAG.Spell, 'movement_hazard', payload.damageType]
+        }
+      ]
+    });
+    runningState = addMessage(
+      runningState,
+      `${statusLabel} damages ${actorName} during movement for ${dmgAmount} ${payload.damageType} damage!`,
+      MessageLogCategory.CombatHit
+    );
+    anyQueued = true;
+  }
+
+  return anyQueued ? processDnD35eDamage(runningState) : runningState;
+}
+
+/**
+ * Evaluates overlapping `FieldComponent` hazards carrying declarative `hazardDamage`
+ * (e.g. *Wall of Fire*, *Whirlwind*, *Blade Barrier*) matching `trigger` (`'enter' | 'turn_start'`),
+ * resolving optional saving throws via `resolveActorSavingThrow`, queueing damage, and running `processDnD35eDamage`.
+ *
+ * @param state Current immutable GameState.
+ * @param entityId Actor inside or entering the spatial field.
+ * @param trigger Lifecycle trigger window (`'enter'` on movement step or `'turn_start'` on turn start).
+ * @param positionOverride Optional grid position override (defaults to `entityId`'s current `PositionComponent`).
+ * @returns Updated GameState after processing field hazard damage.
+ */
+export function evaluateActorFieldHazardDamage(
+  state: GameState,
+  entityId: EntityId,
+  trigger: 'enter' | 'turn_start',
+  positionOverride?: { readonly x: number; readonly y: number; readonly z?: number | undefined }
+): GameState {
+  const fighter = getComponent(state, entityId, ComponentType.Fighter) as FighterComponent | undefined;
+  if (!fighter || getComponent(state, entityId, ComponentType.Death) !== undefined) return state;
+
+  const actorPos = getComponent(state, entityId, ComponentType.Position) as PositionComponent | undefined;
+  const checkX = positionOverride?.x ?? actorPos?.x;
+  const checkY = positionOverride?.y ?? actorPos?.y;
+  const checkZ = positionOverride?.z ?? actorPos?.z ?? 0;
+  if (checkX === undefined || checkY === undefined) return state;
+
+  const activeFields = queryActiveFieldsAtPosition(state, checkX, checkY, checkZ);
+  if (activeFields.length === 0) return state;
+
+  const matchingFields = activeFields.filter(
+    ({ field }) =>
+      field.hazardDamage !== undefined &&
+      field.hazardDamage.triggerOn.includes(trigger) &&
+      field.anchorEntityId !== entityId
+  );
+  if (matchingFields.length === 0) return state;
+
+  const sysContent = getDnD35SystemContent(state.campaign);
+  let runningState = state;
+  let anyQueued = false;
+  const actorName = resolveEntityDisplayName(runningState, entityId, `Creature #${entityId}`);
+
+  for (const { field } of matchingFields) {
+    const hazard = field.hazardDamage;
+    if (!hazard) continue;
+    const rawDamage = Math.max(0, evaluateDiceExpression(hazard.dice).total + (hazard.flatBonus ?? 0));
+    if (rawDamage <= 0) continue;
+
+    const spell = field.spellId !== undefined ? sysContent?.spells?.[field.spellId] : undefined;
+    const fieldLabel = spell?.name ?? field.fieldType.replace(/_/g, ' ');
+    let dmgAmount = rawDamage;
+
+    if (hazard.saveType !== undefined) {
+      const dag = evaluateDnD35eEntityDAG(runningState, entityId);
+      const saveMod = dag?.dagResult.saves[hazard.saveType] ?? 0;
+      const saveDc = resolveHazardSaveDc(
+        runningState,
+        field.casterLevel ?? DEFAULT_CASTER_LEVEL,
+        field.spellId,
+        field.sourceEntityId,
+        dag?.selfTags ?? []
+      );
+      const effectTags = Array.from(
+        new Set([
+          CONSOLE_EFFECT_TAG.Spell,
+          'field_hazard',
+          hazard.damageType,
+          ...(spell ? projectSpellEffectTags(spell) : [])
+        ])
+      );
+      const saveRes = resolveActorSavingThrow({
+        state: runningState,
+        entityId,
+        saveType: hazard.saveType,
+        saveModifier: saveMod,
+        dc: saveDc,
+        saveEffect: hazard.saveEffect ?? 'half',
+        ...(field.spellId !== undefined ? { effectId: field.spellId } : {}),
+        effectTags,
+        ...(field.sourceEntityId !== undefined ? { sourceEntityId: field.sourceEntityId } : {})
+      });
+      runningState = saveRes.state;
+      dmgAmount = dndFloor(rawDamage * saveRes.damageMultiplier);
+    }
+
+    if (dmgAmount <= 0) {
+      runningState = addMessage(
+        runningState,
+        `${actorName} avoids hazard damage from ${fieldLabel}.`,
+        MessageLogCategory.CombatMiss
+      );
+      continue;
+    }
+
+    const existingDmg = getComponent(runningState, entityId, ComponentType.Damage) as DamageComponent | undefined;
+    runningState = addComponent(runningState, entityId, {
+      type: ComponentType.Damage,
+      instances: [
+        ...(existingDmg?.instances ?? []),
+        {
+          amount: dmgAmount,
+          ...(field.sourceEntityId !== undefined ? { sourceEntityId: field.sourceEntityId } : {}),
+          tags: [CONSOLE_EFFECT_TAG.Spell, 'field_hazard', hazard.damageType]
+        }
+      ]
+    });
+    runningState = addMessage(
+      runningState,
+      `${fieldLabel} deals ${dmgAmount} ${hazard.damageType} hazard damage to ${actorName}!`,
+      MessageLogCategory.CombatHit
+    );
+    anyQueued = true;
+  }
+
+  return anyQueued ? processDnD35eDamage(runningState) : runningState;
 }
 
 /**
@@ -537,6 +801,7 @@ export function onDnD35eActorTurnStart(state: GameState, entityId: EntityId): Ga
   const actorPos = getComponent(nextState, entityId, ComponentType.Position) as PositionComponent | undefined;
   if (actorPos) {
     nextState = evaluateActorTileHazardOccupation(nextState, entityId, actorPos.x, actorPos.y, { isTurnStart: true });
+    nextState = evaluateActorFieldHazardDamage(nextState, entityId, 'turn_start', actorPos);
   }
 
   for (const otherId of nextState.entities) {
@@ -598,6 +863,10 @@ export function onDnD35eActorMovementStep(
   displacementContext?: DisplacementContext
 ): GameState {
   let nextState = evaluateActorAuraEntrySaves(state, entityId);
+  if (displacementContext?.mode !== 'teleport') {
+    nextState = evaluateActorMovementStepStatusDamage(nextState, entityId);
+  }
+  nextState = evaluateActorFieldHazardDamage(nextState, entityId, 'enter', toPos);
   nextState = evaluateActorTileHazardOccupation(nextState, entityId, toPos.x, toPos.y);
   nextState = evaluateActorFloorStepHazards(nextState, entityId, toPos.x, toPos.y, {
     isChargingOrRunning: displacementContext?.mode === 'charge_step',

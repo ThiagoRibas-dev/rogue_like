@@ -47,7 +47,7 @@
           "flatHeal": 150,
           "cureConditionIds": ["blinded", "deafened", "diseased", "paralyzed", "stunned", "exhausted", "fatigued", "shaken", "frightened", "panicked", "nauseated", "sickened"]
         },
-        { "optionId": "major_boon", "kind": "grant_stat_bundle", "xpCost": 5000, "durationRounds": 100, "grantedModifiers": [{ "id": "miracle_luck", "target": "save_all", "value": 4, "type": "luck" }] },
+        { "optionId": "major_boon", "kind": "grant_stat_bundle", "xpCost": 5000, "durationRounds": 100, "grantedModifiers": [{ "id": "miracle_luck", "target": "saves", "value": 4, "type": "luck" }] },
         { "optionId": "resurrection", "kind": "resurrection", "xpCost": 5000 },
         { "optionId": "inherent_bonus", "kind": "inherent_ability_bonus", "xpCost": 5000, "inherentCapTotal": 5 }
       ]

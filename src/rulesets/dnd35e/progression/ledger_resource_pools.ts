@@ -1142,6 +1142,26 @@ export function buildActorResourcePoolsComponent(
     };
   }
 
+  const tempSlaTotalsBySpellId = new Map<
+    string,
+    { usesRemaining: number; maxUses: number; readonly sourcePaths: Set<string> }
+  >();
+  for (const temp of dndData.temporaryGrantedSlas ?? []) {
+    if (temp.usesRemaining <= 0) continue;
+    const prev = tempSlaTotalsBySpellId.get(temp.spellId);
+    if (prev) {
+      prev.usesRemaining += temp.usesRemaining;
+      prev.maxUses += temp.maxUses;
+      prev.sourcePaths.add(temp.sourcePath);
+    } else {
+      tempSlaTotalsBySpellId.set(temp.spellId, {
+        usesRemaining: temp.usesRemaining,
+        maxUses: temp.maxUses,
+        sourcePaths: new Set([temp.sourcePath])
+      });
+    }
+  }
+
   for (const sla of collectActorSpellLikeAbilities(dndData, sysContent)) {
     if (sla.usesPerDay <= 0) continue;
     const spellDef = sysContent.spells?.[sla.spellId];
@@ -1150,14 +1170,20 @@ export function buildActorResourcePoolsComponent(
     const prevEntry = previousPoolComp?.pools[poolId];
     const preservedDay = prevEntry?.lastRefreshedDay ?? currentDay;
     const existingMax = pools[poolId]?.max ?? 0;
-    const effectiveMax = Math.max(existingMax, sla.usesPerDay);
+    const tempTotals = tempSlaTotalsBySpellId.get(sla.spellId);
+    const isPurelyTemporary = tempTotals !== undefined && tempTotals.sourcePaths.has(sla.sourceId);
+    const effectiveMax = isPurelyTemporary ? Math.max(1, tempTotals.maxUses) : Math.max(existingMax, sla.usesPerDay);
+    const effectiveCurrent = isPurelyTemporary
+      ? Math.max(0, Math.min(effectiveMax, tempTotals.usesRemaining))
+      : resolvePreservedPoolCurrent(prevEntry, effectiveMax);
     const labelBase = sla.sharedPoolId
       ? sla.sharedPoolId.replace(/_/g, ' ').replace(/\b\w/g, (ch) => ch.toUpperCase())
       : (spellDef?.name ?? sla.spellId.replace(/_/g, ' '));
     pools[poolId] = {
-      current: resolvePreservedPoolCurrent(prevEntry, effectiveMax),
+      current: effectiveCurrent,
       max: effectiveMax,
       resetOnRest: false,
+      ...(isPurelyTemporary ? { manualRechargeOnly: true } : {}),
       label: `${labelBase} (SLA)`,
       refreshCycle: 'daily',
       actionCost: normalizeSpellCastingTimeToActionCost(spellDef?.castingTime),

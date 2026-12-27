@@ -32,7 +32,11 @@ import type { DamageReductionRule, DnD35EntityData, StatModifier } from '../type
 import { getDnD35SystemContent, type DnD35DamageType } from '../types/dnd35e_system.types.ts';
 import type { DnD35SpellEffectUnit } from '../types/system/spell_system.types.ts';
 import { resolveAttackRoll } from './attack_roll.ts';
-import { mitigateIncomingDamage, resolveEffectiveDamageReduction } from './damage_vitality.ts';
+import {
+  collectActorIncomingDamageMultipliers,
+  mitigateIncomingDamage,
+  resolveEffectiveDamageReduction
+} from './damage_vitality.ts';
 import { resolveEffectiveEnergyResistance } from './invariant_scaling.ts';
 import { resolveItemOverlayContactTriggers } from './item_overlay_triggers.ts';
 
@@ -44,9 +48,20 @@ const ADJACENT_MAX_TILE_DISTANCE = 1;
  */
 export interface ActiveRetaliationRiderEntry {
   readonly spellId: string;
+  readonly spellName?: string | undefined;
   readonly castId: string;
   readonly casterLevel: number;
   readonly unit: Extract<DnD35SpellEffectUnit, { readonly type: 'retaliation_rider' }>;
+}
+
+/**
+ * Single damage payload emitted by a triggered retaliation rider.
+ */
+export interface RetaliationDamageInstance {
+  readonly amount: number;
+  readonly rawAmount: number;
+  readonly damageType: DnD35DamageType;
+  readonly bypassesDr: boolean;
 }
 
 /**
@@ -54,6 +69,7 @@ export interface ActiveRetaliationRiderEntry {
  */
 export interface RetaliationResolutionResult {
   readonly totalDamageToAttacker: number;
+  readonly damageInstances: ReadonlyArray<RetaliationDamageInstance>;
   readonly updatedDefenderDoctrine: TacticalDoctrineComponent | undefined;
   readonly logMessages: ReadonlyArray<string>;
 }
@@ -64,6 +80,7 @@ export interface RetaliationResolutionResult {
 export function resolveRetaliationRiders(params: {
   readonly activeRiders: ReadonlyArray<ActiveRetaliationRiderEntry>;
   readonly defenderDoctrine: TacticalDoctrineComponent | undefined;
+  readonly defenderSelfTags?: ReadonlyArray<string> | undefined;
   readonly triggerType: 'melee' | 'spell' | 'ranged';
   readonly chebyshevDistanceTiles: number;
   readonly attackerName: string;
@@ -74,12 +91,21 @@ export function resolveRetaliationRiders(params: {
   readonly attackerImmunities?: ReadonlyArray<string> | undefined;
   readonly attackerVulnerabilities?: ReadonlyArray<string> | undefined;
   readonly attackerIncomingDamageMultipliers?:
-    ReadonlyArray<{ readonly effectTagsAny: ReadonlyArray<string>; readonly multiplier: number }> | undefined;
+    | ReadonlyArray<{
+        readonly effectTagsAny: ReadonlyArray<string>;
+        readonly effectTagsAll?: ReadonlyArray<string> | undefined;
+        readonly effectTagsNone?: ReadonlyArray<string> | undefined;
+        readonly selfTagsAll?: ReadonlyArray<string> | undefined;
+        readonly multiplier: number;
+        readonly zeroOnSuccessfulRefHalf?: boolean | undefined;
+      }>
+    | undefined;
   readonly forcedDiceTotal?: number | undefined;
 }): RetaliationResolutionResult {
   if (params.activeRiders.length === 0) {
     return {
       totalDamageToAttacker: 0,
+      damageInstances: [],
       updatedDefenderDoctrine: params.defenderDoctrine,
       logMessages: []
     };
@@ -87,11 +113,19 @@ export function resolveRetaliationRiders(params: {
 
   let runningDoctrine = params.defenderDoctrine;
   let totalDamageToAttacker = 0;
+  const damageInstances: RetaliationDamageInstance[] = [];
   const logMessages: string[] = [];
   const isAdjacent = params.chebyshevDistanceTiles <= ADJACENT_MAX_TILE_DISTANCE;
 
   for (const entry of params.activeRiders) {
     const { unit, spellId, castId, casterLevel } = entry;
+    if (
+      unit.requiredStanceTag !== undefined &&
+      params.defenderSelfTags !== undefined &&
+      !params.defenderSelfTags.includes(unit.requiredStanceTag)
+    ) {
+      continue;
+    }
     if (unit.triggerCondition === 'melee_adjacent') {
       if (params.triggerType !== 'melee' || !isAdjacent) continue;
     } else if (unit.triggerCondition === 'melee_or_spell_adjacent') {
@@ -130,13 +164,23 @@ export function resolveRetaliationRiders(params: {
     });
 
     totalDamageToAttacker += mitigated.finalDamage;
+    if (mitigated.finalDamage > 0) {
+      damageInstances.push({
+        amount: mitigated.finalDamage,
+        rawAmount: rawDamage,
+        damageType: dmgType,
+        bypassesDr: unit.bypassesDr
+      });
+    }
+    const riderLabel = entry.spellName ?? 'ward';
     logMessages.push(
-      `Retaliating spectral blade (${params.defenderName}) strikes ${params.attackerName} for ${mitigated.finalDamage} ${dmgType} damage!`
+      `Retaliating ${riderLabel} (${params.defenderName}) strikes ${params.attackerName} for ${mitigated.finalDamage} ${dmgType} damage!`
     );
   }
 
   return {
     totalDamageToAttacker,
+    damageInstances,
     updatedDefenderDoctrine: runningDoctrine,
     logMessages
   };
@@ -172,12 +216,16 @@ function collectDirectSpellRetaliationRiders(
         u.type === 'retaliation_rider' && u.unitId === unitId
     );
     if (!unit) continue;
+    if (unit.requiredStanceTag !== undefined && !defenderSelfTags.includes(unit.requiredStanceTag)) {
+      continue;
+    }
     const effectTags = projectSpellEffectTags(spell);
     if (unit.condition && !matchesEntityTagCondition(unit.condition, defenderSelfTags, effectTags, defenderSelfTags)) {
       continue;
     }
     directRiders.push({
       spellId: spell.id,
+      spellName: spell.name,
       castId,
       casterLevel: Math.max(1, mod.value),
       unit
@@ -199,15 +247,23 @@ export function applyPostStrikeRetaliationPhase(
   attackerStatModifiers?: ReadonlyArray<StatModifier>,
   attackerSelfTags?: ReadonlyArray<string>
 ): GameState {
+  const sysContent = getDnD35SystemContent(state.campaign) ?? undefined;
   const defenderAuraContrib = evaluateActiveSpellAuraContributions(state, defenderId, defenderSelfTags);
   const directRiders = collectDirectSpellRetaliationRiders(state, defenderId, defenderSelfTags);
   const seenKeys = new Set<string>();
   const combinedRiders: ActiveRetaliationRiderEntry[] = [];
   for (const entry of [...defenderAuraContrib.retaliationRiders, ...directRiders]) {
+    if (entry.unit.requiredStanceTag !== undefined && !defenderSelfTags.includes(entry.unit.requiredStanceTag)) {
+      continue;
+    }
     const k = `${entry.spellId}:${entry.castId}:${entry.unit.unitId}`;
     if (!seenKeys.has(k)) {
       seenKeys.add(k);
-      combinedRiders.push(entry);
+      const resolvedSpellName = entry.spellName ?? sysContent?.spells?.[entry.spellId]?.name;
+      combinedRiders.push({
+        ...entry,
+        ...(resolvedSpellName !== undefined ? { spellName: resolvedSpellName } : {})
+      });
     }
   }
   let runningState = state;
@@ -234,21 +290,35 @@ export function applyPostStrikeRetaliationPhase(
     const attackerName = resolveEntityDisplayName(runningState, attackerId, 'Attacker');
     const defenderName = resolveEntityDisplayName(runningState, defenderId, 'Defender');
 
+    const resolvedAttackerSelfTags =
+      attackerSelfTags ?? evaluateDnD35eEntityDAG(runningState, attackerId)?.selfTags ?? [];
+    const attackerIncomingMultipliers = collectActorIncomingDamageMultipliers(
+      runningState,
+      attackerId,
+      attackerData,
+      resolvedAttackerSelfTags,
+      sysContent
+    );
     const energyResistanceCap = resolveDnD35eRulesetOptions(runningState.campaign).energyResistanceCap;
     const retResult = resolveRetaliationRiders({
       activeRiders: combinedRiders,
       defenderDoctrine,
+      defenderSelfTags,
       triggerType: 'melee',
       chebyshevDistanceTiles: distTiles,
       attackerName,
       defenderName,
       attackerDr: resolveEffectiveDamageReduction(attackerData),
-      attackerEnergyResistance: resolveEffectiveEnergyResistance(attackerData, attackerStatModifiers, attackerSelfTags),
+      attackerEnergyResistance: resolveEffectiveEnergyResistance(
+        attackerData,
+        attackerStatModifiers,
+        resolvedAttackerSelfTags
+      ),
       ...(energyResistanceCap !== undefined ? { energyResistanceCap } : {}),
       attackerImmunities: attackerData.immunities,
       attackerVulnerabilities: attackerData.vulnerabilities,
-      ...(attackerData.incomingDamageMultipliers !== undefined
-        ? { attackerIncomingDamageMultipliers: attackerData.incomingDamageMultipliers }
+      ...(attackerIncomingMultipliers.length > 0
+        ? { attackerIncomingDamageMultipliers: attackerIncomingMultipliers }
         : {})
     });
 
@@ -258,20 +328,27 @@ export function applyPostStrikeRetaliationPhase(
     for (const msg of retResult.logMessages) {
       runningState = addMessage(runningState, msg, MessageLogCategory.CombatHit);
     }
-    if (retResult.totalDamageToAttacker > 0) {
+    if (retResult.damageInstances.length > 0) {
       const attackerExistingDmg = getComponent(runningState, attackerId, ComponentType.Damage) as
         DamageComponent | undefined;
-      runningState = addComponent(runningState, attackerId, {
-        type: ComponentType.Damage,
-        instances: [
-          ...(attackerExistingDmg?.instances ?? []),
-          {
-            amount: retResult.totalDamageToAttacker,
-            sourceEntityId: defenderId,
-            tags: ['retaliation', 'force', 'spell']
-          }
-        ]
-      });
+      const queuedInstances = retResult.damageInstances
+        .filter((inst) => inst.amount > 0)
+        .map((inst) => ({
+          amount: inst.rawAmount,
+          sourceEntityId: defenderId,
+          tags: [
+            'retaliation',
+            inst.damageType,
+            CONSOLE_EFFECT_TAG.Spell,
+            ...(inst.bypassesDr ? [buildBypassTag(DR_BYPASS_KEY.All)] : [])
+          ]
+        }));
+      if (queuedInstances.length > 0) {
+        runningState = addComponent(runningState, attackerId, {
+          type: ComponentType.Damage,
+          instances: [...(attackerExistingDmg?.instances ?? []), ...queuedInstances]
+        });
+      }
     }
   }
 

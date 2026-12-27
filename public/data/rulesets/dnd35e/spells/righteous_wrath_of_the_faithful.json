@@ -79,8 +79,7 @@
           ],
           "ruleOverrides": [],
           "grantedTags": [
-            "righteous_wrath_active",
-            "effect_group:haste_extra_attack"
+            "righteous_wrath_active"
           ],
           "immunities": [],
           "vulnerabilities": [],

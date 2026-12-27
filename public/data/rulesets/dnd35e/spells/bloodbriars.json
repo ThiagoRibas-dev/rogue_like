@@ -55,9 +55,12 @@
           "modifiers": [],
           "ruleOverrides": [],
           "grantedTags": [
-            "bloodbriars_active",
-            "hazard:movement_thorns"
+            "bloodbriars_active"
           ],
+          "onMovementStepDamage": {
+            "dice": "1d8",
+            "damageType": "slashing"
+          },
           "grantedFeats": [],
           "virtualFeatGrants": [],
           "classSkillsAdded": [],

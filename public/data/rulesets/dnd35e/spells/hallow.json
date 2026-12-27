@@ -1,0 +1,137 @@
+{
+  "hallow": {
+    "id": "hallow",
+    "name": "Hallow",
+    "sourceOrigin": "srd",
+    "description": "Sanctifies a 40-foot-radius site as holy ground, hedging out nongood summoned creatures like Magic Circle against Evil and suppressing mental control and possession within the warded zone.",
+    "level": 5,
+    "levelByClass": {
+      "cleric": 5,
+      "druid": 5
+    },
+    "levelByDomain": {},
+    "levelByAccessTag": {},
+    "school": "evocation",
+    "descriptors": [
+      "good"
+    ],
+    "classification": "spell",
+    "castingTime": "1_hour",
+    "range": "touch",
+    "duration": "instantaneous",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": true,
+      "focus": false,
+      "divineFocus": true,
+      "sacrifice": false,
+      "corrupt": false,
+      "materialCostGp": 1000,
+      "casterCosts": [
+        {
+          "costType": "material_gp",
+          "amountGp": 1000,
+          "description": "herbs, oils, and incense worth at least 1,000 gp"
+        }
+      ]
+    },
+    "allowsSpellResistance": false,
+    "savingThrow": {
+      "saveType": "none",
+      "effect": "none"
+    },
+    "targeting": {
+      "mode": "spatial_zone"
+    },
+    "aoeShape": "emanation",
+    "aoeRadiusFt": 40,
+    "effectUnits": [
+      {
+        "unitId": "hallow_field",
+        "targetRole": "caster",
+        "type": "spatial_field",
+        "fieldType": "field_hallow",
+        "radiusFt": 40,
+        "anchorToCaster": false,
+        "blocksLoS": false,
+        "blocksLoE": false,
+        "suppressedTags": [],
+        "interactionWards": [
+          {
+            "id": "hallow_evil_summon_hedge",
+            "gatedActions": [
+              "melee_contact"
+            ],
+            "condition": {
+              "targetTagsAll": [
+                "origin:summoned"
+              ],
+              "targetTagsNone": [
+                "alignment:good"
+              ]
+            },
+            "bypassGate": "sr",
+            "breaksOnWardedAttack": true,
+            "breakScope": "ward_only"
+          }
+        ]
+      },
+      {
+        "unitId": "hallow_ward_bundle",
+        "targetRole": "primary_target",
+        "type": "stat_bundle",
+        "effectBundle": {
+          "bundleId": "hallow_bundle",
+          "name": "Hallow",
+          "category": "trait",
+          "usageMode": "passive",
+          "modifiers": [
+            {
+              "id": "hallow_ac",
+              "target": "ac",
+              "value": 2,
+              "type": "deflection",
+              "condition": {
+                "targetTagsAny": [
+                  "alignment:evil"
+                ]
+              }
+            },
+            {
+              "id": "hallow_save",
+              "target": "saves",
+              "value": 2,
+              "type": "resistance",
+              "condition": {
+                "targetTagsAny": [
+                  "alignment:evil"
+                ]
+              }
+            }
+          ],
+          "ruleOverrides": [],
+          "grantedTags": [
+            "hallow_zone",
+            "suspend_status_tag:effect:mental_control",
+            "suspend_status_tag:effect:possession"
+          ],
+          "grantedFeats": [],
+          "virtualFeatGrants": [],
+          "classSkillsAdded": [],
+          "immunities": [],
+          "vulnerabilities": [],
+          "energyResistances": {},
+          "activatedAbilities": []
+        }
+      }
+    ],
+    "tags": [
+      "divine",
+      "evocation",
+      "good",
+      "sacred_zone",
+      "ward"
+    ]
+  }
+}

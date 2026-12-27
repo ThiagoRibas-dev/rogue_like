@@ -29,19 +29,162 @@
     },
     "allowsSpellResistance": true,
     "savingThrow": {
-      "saveType": "ref",
-      "effect": "half"
+      "saveType": "none",
+      "effect": "none"
+    },
+    "targeting": {
+      "mode": "area"
     },
     "aoeShape": "cone",
     "aoeRadiusFt": 60,
     "effectUnits": [
       {
-        "unitId": "prismatic_spray_damage",
-        "targetRole": "primary_target",
-        "type": "damage",
-        "dice": "20d6",
-        "damageType": "fire",
-        "metamagicScalable": true
+        "unitId": "prismatic_blind_low_hd",
+        "targetRole": "area_occupant",
+        "type": "condition",
+        "conditionId": "blinded",
+        "duration": "2d4 rounds",
+        "maxTargetHitDice": 8,
+        "savingThrow": {
+          "saveType": "none",
+          "effect": "none"
+        },
+        "allowsSpellResistance": true,
+        "eachRoundSaveRetry": false,
+        "curesConditions": []
+      },
+      {
+        "unitId": "prismatic_rays",
+        "targetRole": "area_occupant",
+        "type": "random_effect_table",
+        "savingThrow": {
+          "saveType": "none",
+          "effect": "none"
+        },
+        "allowsSpellResistance": true,
+        "rollDice": "1d8",
+        "doubleRollOnValue": 8,
+        "entries": [
+          {
+            "rollValues": [1],
+            "label": "Red Ray (Fire)",
+            "unit": {
+              "unitId": "prismatic_red",
+              "targetRole": "area_occupant",
+              "type": "damage",
+              "dice": "20",
+              "damageType": "fire",
+              "savingThrow": {
+                "saveType": "ref",
+                "effect": "half"
+              },
+              "allowsSpellResistance": true,
+              "metamagicScalable": true
+            }
+          },
+          {
+            "rollValues": [2],
+            "label": "Orange Ray (Acid)",
+            "unit": {
+              "unitId": "prismatic_orange",
+              "targetRole": "area_occupant",
+              "type": "damage",
+              "dice": "40",
+              "damageType": "acid",
+              "savingThrow": {
+                "saveType": "ref",
+                "effect": "half"
+              },
+              "allowsSpellResistance": true,
+              "metamagicScalable": true
+            }
+          },
+          {
+            "rollValues": [3],
+            "label": "Yellow Ray (Electricity)",
+            "unit": {
+              "unitId": "prismatic_yellow",
+              "targetRole": "area_occupant",
+              "type": "damage",
+              "dice": "80",
+              "damageType": "electricity",
+              "savingThrow": {
+                "saveType": "ref",
+                "effect": "half"
+              },
+              "allowsSpellResistance": true,
+              "metamagicScalable": true
+            }
+          },
+          {
+            "rollValues": [4],
+            "label": "Green Ray (Poison)",
+            "unit": {
+              "unitId": "prismatic_green",
+              "targetRole": "area_occupant",
+              "type": "save_or_die",
+              "onFailOutcome": "dead",
+              "savingThrow": {
+                "saveType": "fort",
+                "effect": "partial"
+              },
+              "allowsSpellResistance": true,
+              "onSavePartialAbilityHarm": {
+                "ability": "con",
+                "harmKind": "damage",
+                "dice": "1d6"
+              }
+            }
+          },
+          {
+            "rollValues": [5],
+            "label": "Blue Ray (Petrification)",
+            "unit": {
+              "unitId": "prismatic_blue",
+              "targetRole": "area_occupant",
+              "type": "save_or_die",
+              "onFailOutcome": "petrified",
+              "savingThrow": {
+                "saveType": "fort",
+                "effect": "negates"
+              },
+              "allowsSpellResistance": true
+            }
+          },
+          {
+            "rollValues": [6],
+            "label": "Indigo Ray (Insanity)",
+            "unit": {
+              "unitId": "prismatic_indigo",
+              "targetRole": "area_occupant",
+              "type": "condition",
+              "conditionId": "confused",
+              "duration": "permanent",
+              "savingThrow": {
+                "saveType": "will",
+                "effect": "negates"
+              },
+              "allowsSpellResistance": true,
+              "eachRoundSaveRetry": false,
+              "curesConditions": []
+            }
+          },
+          {
+            "rollValues": [7],
+            "label": "Violet Ray (Banishment)",
+            "unit": {
+              "unitId": "prismatic_violet",
+              "targetRole": "area_occupant",
+              "type": "save_or_die",
+              "onFailOutcome": "banished",
+              "savingThrow": {
+                "saveType": "will",
+                "effect": "negates"
+              },
+              "allowsSpellResistance": true
+            }
+          }
+        ]
       }
     ],
     "tags": [

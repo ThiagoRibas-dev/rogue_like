@@ -1,0 +1,96 @@
+{
+  "geas_quest": {
+    "id": "geas_quest",
+    "name": "Geas/Quest",
+    "sourceOrigin": "srd",
+    "description": "Places a magical command on a creature to carry out a service or refrain from an action, binding it under a geas compulsion track until the task is fulfilled.",
+    "level": 6,
+    "levelByClass": {
+      "wizard": 6,
+      "sorcerer": 6,
+      "cleric": 6,
+      "bard": 6
+    },
+    "levelByDomain": {},
+    "levelByAccessTag": {},
+    "school": "enchantment",
+    "subschool": "compulsion",
+    "descriptors": [
+      "language_dependent",
+      "mind_affecting"
+    ],
+    "classification": "spell",
+    "castingTime": "10_minutes",
+    "range": "close",
+    "duration": "1 day/level",
+    "components": {
+      "verbal": true,
+      "somatic": false,
+      "material": false,
+      "focus": false,
+      "divineFocus": false,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": true,
+    "savingThrow": {
+      "saveType": "none",
+      "effect": "none"
+    },
+    "targeting": {
+      "mode": "single_creature"
+    },
+    "aoeShape": "single",
+    "aoeRadiusFt": 0,
+    "effectUnits": [
+      {
+        "unitId": "geas_quest_compulsion",
+        "targetRole": "primary_target",
+        "type": "penance_assignment",
+        "trackId": "geas_quest_compulsion",
+        "label": "Geas/Quest",
+        "durationDays": 10,
+        "completionDeedTags": [
+          "quest_completed"
+        ],
+        "watchedRules": [],
+        "clearsViolatedTrackIds": [],
+        "atonesAllViolatedTracks": false,
+        "allowsSpellResistance": true
+      },
+      {
+        "unitId": "geas_quest_bound_bundle",
+        "targetRole": "primary_target",
+        "type": "stat_bundle",
+        "allowsSpellResistance": true,
+        "effectBundle": {
+          "bundleId": "geas_quest_bundle",
+          "name": "Geas/Quest",
+          "category": "trait",
+          "usageMode": "passive",
+          "modifiers": [],
+          "ruleOverrides": [],
+          "grantedTags": [
+            "geas_bound"
+          ],
+          "grantedFeats": [],
+          "virtualFeatGrants": [],
+          "classSkillsAdded": [],
+          "immunities": [],
+          "vulnerabilities": [],
+          "energyResistances": {},
+          "activatedAbilities": []
+        }
+      }
+    ],
+    "tags": [
+      "arcane",
+      "divine",
+      "enchantment",
+      "compulsion",
+      "mind_affecting",
+      "language_dependent"
+    ]
+  }
+}

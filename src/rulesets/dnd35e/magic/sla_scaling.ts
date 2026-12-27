@@ -209,6 +209,27 @@ export function collectActorSpellLikeAbilities(
     }
   }
 
+  for (const temp of dndData.temporaryGrantedSlas ?? []) {
+    if (temp.usesRemaining <= 0) continue;
+    if (sysContent?.spells && !sysContent.spells[temp.spellId]) continue;
+    const prev = slaMap.get(temp.spellId);
+    if (!prev) {
+      slaMap.set(temp.spellId, {
+        spellId: temp.spellId,
+        usesPerDay: temp.maxUses,
+        casterLevelFormula: 'fixed',
+        fixedCasterLevel: temp.casterLevel,
+        scalingAbility: 'cha',
+        sourceId: temp.sourcePath
+      });
+    } else {
+      slaMap.set(temp.spellId, {
+        ...prev,
+        usesPerDay: mergeSlaUsesPerDay(prev.usesPerDay, temp.maxUses)
+      });
+    }
+  }
+
   return Array.from(slaMap.values());
 }
 

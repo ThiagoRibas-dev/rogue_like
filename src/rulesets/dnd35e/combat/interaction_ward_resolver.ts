@@ -362,7 +362,8 @@ export function evaluateMovementApproachWards(params: {
 }
 
 /**
- * Breaks any active `interactionWards` owned by `attackerId` whose `breaksOnWardedAttack === true`
+ * Breaks any active `breaksOnHostileAction` statuses (e.g., *Invisibility*) and any active
+ * `interactionWards` owned by `attackerId` whose `breaksOnWardedAttack === true`
  * when `attackerId` initiates a hostile attack or targeted spell against `targetId`.
  */
 export function breakWardsOnHostileAction(state: GameState, attackerId: EntityId, targetId: EntityId): GameState {
@@ -375,13 +376,36 @@ export function breakWardsOnHostileAction(state: GameState, attackerId: EntityId
   const attackerSelfTags = attackerDag?.selfTags ?? [];
   const targetSelfTags = targetDag?.selfTags ?? [];
 
-  if (statusComp && sysContent) {
+  if (statusComp) {
     const surviving: ActiveStatusEffect[] = [];
     const revokedSourcePaths: string[] = [];
+    const revokedLinkedConditionIds: string[] = [];
     let statusChanged = false;
     for (const eff of statusComp.activeEffects) {
       const spellId = eff.effectId.startsWith('spell:') ? eff.effectId.slice('spell:'.length) : eff.effectId;
-      const spellDef = sysContent.spells?.[spellId];
+      const spellDef = sysContent?.spells?.[spellId];
+      const breaksOnHostile =
+        eff.breaksOnHostileAction === true ||
+        spellDef?.effectBundle?.breaksOnHostileAction === true ||
+        (spellDef?.effectUnits ?? []).some(
+          (u) => u.type === 'stat_bundle' && u.effectBundle?.breaksOnHostileAction === true
+        );
+      if (breaksOnHostile) {
+        statusChanged = true;
+        if (eff.sourcePath) {
+          revokedSourcePaths.push(eff.sourcePath);
+        }
+        if (eff.linkedConditionId) {
+          revokedLinkedConditionIds.push(eff.linkedConditionId);
+        }
+        runningState = addMessage(
+          runningState,
+          `${resolveEntityDisplayName(runningState, attackerId, 'Actor')}'s ${eff.displayName ?? spellDef?.name ?? eff.effectId} breaks upon taking a hostile action!`,
+          MessageLogCategory.System
+        );
+        continue;
+      }
+
       const existingBrokenIds = eff.brokenWardIds ?? [];
       const wards: DnD35InteractionWard[] = [
         ...(spellDef?.effectBundle?.interactionWards ?? []),
@@ -404,6 +428,9 @@ export function breakWardsOnHostileAction(state: GameState, attackerId: EntityId
       if (breaksEntireEffect) {
         if (eff.sourcePath) {
           revokedSourcePaths.push(eff.sourcePath);
+        }
+        if (eff.linkedConditionId) {
+          revokedLinkedConditionIds.push(eff.linkedConditionId);
         }
         runningState = addMessage(
           runningState,
@@ -429,15 +456,30 @@ export function breakWardsOnHostileAction(state: GameState, attackerId: EntityId
           ? removeComponent(runningState, attackerId, ComponentType.StatusEffects)
           : addComponent(runningState, attackerId, { ...statusComp, activeEffects: surviving });
     }
-    if (revokedSourcePaths.length > 0) {
+    if (revokedSourcePaths.length > 0 || revokedLinkedConditionIds.length > 0) {
       const attackerDnd = getDnD35EntityData(runningState, attackerId);
       let nextMods = attackerDnd.statModifiers ?? [];
+      let nextTempDr = attackerDnd.temporaryDamageReductions ?? [];
       for (const path of revokedSourcePaths) {
         nextMods = revokeModifiersByPathPrefix(nextMods, path);
+        nextTempDr = nextTempDr.filter(
+          (entry) => entry.sourcePath !== path && !entry.sourcePath.startsWith(`${path}/`)
+        );
+      }
+      let nextConditions = attackerDnd.conditions ?? [];
+      if (revokedLinkedConditionIds.length > 0) {
+        const survivingLinked = new Set(
+          surviving.map((s) => s.linkedConditionId).filter((id): id is string => id !== undefined)
+        );
+        nextConditions = nextConditions.filter((c) => !revokedLinkedConditionIds.includes(c) || survivingLinked.has(c));
       }
       runningState = setDnD35EntityData(runningState, attackerId, {
         ...attackerDnd,
-        statModifiers: nextMods
+        statModifiers: nextMods,
+        conditions: nextConditions,
+        ...(nextTempDr.length > 0
+          ? { temporaryDamageReductions: nextTempDr }
+          : { temporaryDamageReductions: undefined })
       });
     }
   }

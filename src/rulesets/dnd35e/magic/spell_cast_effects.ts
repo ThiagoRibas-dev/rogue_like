@@ -17,8 +17,10 @@ import {
   type ActiveStatusBreathModeDescriptor,
   type ActiveStatusContingency,
   type ActiveStatusDischargePayload,
+  type ActiveStatusIllusionMask,
   type ActiveStatusModifierCondition,
   type ActiveStatusModifierEntry,
+  type ActiveStatusMovementStepDamage,
   type DamageComponent,
   type FighterComponent,
   type ItemComponent,
@@ -521,6 +523,46 @@ interface AppliedTargetSpellEffectsTracker {
     { readonly remaining: number; readonly abilities?: ReadonlyArray<string> | undefined } | undefined;
   grantedBreathModes?: ActiveStatusBreathModeDescriptor[] | undefined;
   appliedSpellDamageBonus?: boolean | undefined;
+  breaksOnHostileAction?: boolean | undefined;
+  onMovementStepDamage?: ActiveStatusMovementStepDamage | undefined;
+  illusionMask?: ActiveStatusIllusionMask | undefined;
+  hasPersistentBundlePayload?: boolean | undefined;
+}
+
+function resolveEffectiveSpellSaveDc(ctx: ApplySpellEffectsContext): number {
+  return ctx.effectiveSaveDc ?? BASE_SPELL_SAVE_DC + ctx.spell.level + ctx.casterAbilityMod + (ctx.dcBonus ?? 0);
+}
+
+function captureEffectBundleStatusMetadata(
+  tracker: AppliedTargetSpellEffectsTracker,
+  bundle: DnD35EffectBundle,
+  effectiveSaveDc: number
+): void {
+  if (bundle.breaksOnHostileAction === true) {
+    tracker.breaksOnHostileAction = true;
+  }
+  if (bundle.onMovementStepDamage !== undefined) {
+    tracker.onMovementStepDamage = {
+      dice: bundle.onMovementStepDamage.dice,
+      damageType: bundle.onMovementStepDamage.damageType,
+      ...(bundle.onMovementStepDamage.saveType !== undefined ? { saveType: bundle.onMovementStepDamage.saveType } : {}),
+      ...(bundle.onMovementStepDamage.saveEffect !== undefined
+        ? { saveEffect: bundle.onMovementStepDamage.saveEffect }
+        : {})
+    };
+  }
+  if (bundle.illusionMaskProfile !== undefined) {
+    const prof = bundle.illusionMaskProfile;
+    tracker.illusionMask = {
+      maskKind: prof.maskKind,
+      ...(prof.maskedAuraSchool !== undefined ? { maskedAuraSchool: prof.maskedAuraSchool } : {}),
+      willDisbeliefDc: effectiveSaveDc,
+      ...(prof.falseSceneSummary !== undefined ? { falseSceneSummary: prof.falseSceneSummary } : {})
+    };
+  }
+  if ((bundle.weaponStrikeRiders?.length ?? 0) > 0 || (bundle.incomingDamageMultipliers?.length ?? 0) > 0) {
+    tracker.hasPersistentBundlePayload = true;
+  }
 }
 
 function resolveOncePerTargetSpellDamageBonus(
@@ -825,6 +867,7 @@ function applySingleSpellUnit(
     }
 
     case 'stat_bundle': {
+      captureEffectBundleStatusMetadata(tracker, unit.effectBundle, resolveEffectiveSpellSaveDc(ctx));
       const unitMods = materializeSpellUnitModifiers(spell, unit, casterLevel, castId, {
         isSelfTarget: targetId === casterId
       });
@@ -1249,6 +1292,9 @@ function applySingleSpellUnit(
     case 'purify_consumables':
     case 'apply_reactive_affliction_ward':
     case 'information_query':
+    case 'decoy_pool':
+    case 'grant_temporary_sla':
+    case 'random_effect_table':
       return applySpecialSpellUnit({
         state: runningState,
         casterId,
@@ -1264,6 +1310,7 @@ function applySingleSpellUnit(
         totalBab: ctx.totalBab,
         sysContent,
         ...(ctx.dcBonus !== undefined ? { dcBonus: ctx.dcBonus } : {}),
+        effectiveSaveDc: resolveEffectiveSpellSaveDc(ctx),
         ...(ctx.subTarget !== undefined ? { subTarget: ctx.subTarget } : {}),
         queueDamage: queueDamageOnEntity,
         buildDice: buildScaledDiceExpression
@@ -1436,6 +1483,9 @@ function applySingleSpellUnit(
       let chosenRef: SubTargetRef | undefined = ctx.subTarget;
       if (!chosenRef && ctx.targetItemEntityId !== undefined) {
         chosenRef = { kind: 'item', itemEntityId: ctx.targetItemEntityId };
+      }
+      if (!chosenRef && getComponent(runningState, targetId, ComponentType.Item) !== undefined) {
+        chosenRef = { kind: 'item', itemEntityId: targetId };
       }
       if (unit.allowCreatureTarget === true && (!chosenRef || chosenRef.kind === 'entity')) {
         return runningState;
@@ -1841,6 +1891,9 @@ export function applyResolvedSpellEffectsToTarget(ctx: ApplySpellEffectsContext)
   };
 
   if (!skipTopLevelCreatureBundle) {
+    if (ctx.spell.effectBundle !== undefined) {
+      captureEffectBundleStatusMetadata(tracker, ctx.spell.effectBundle, resolveEffectiveSpellSaveDc(ctx));
+    }
     const topEnergyAbs = ctx.spell.effectBundle?.energyAbsorption;
     if (topEnergyAbs) {
       for (const [el, amt] of Object.entries(topEnergyAbs)) {
@@ -1961,7 +2014,11 @@ export function applyResolvedSpellEffectsToTarget(ctx: ApplySpellEffectsContext)
     tracker.dynamicEnergyResistances !== undefined ||
     tracker.energyAbsorptionRemaining !== undefined ||
     tracker.abilityDamageAbsorptionRemaining !== undefined ||
-    tracker.grantedBreathModes !== undefined
+    tracker.grantedBreathModes !== undefined ||
+    tracker.breaksOnHostileAction === true ||
+    tracker.onMovementStepDamage !== undefined ||
+    tracker.illusionMask !== undefined ||
+    tracker.hasPersistentBundlePayload === true
   ) {
     const parsed = parseSpellDurationTurns(ctx.spell.duration, ctx.casterLevel, {
       extend: isExtended,
@@ -2042,6 +2099,9 @@ export function applyResolvedSpellEffectsToTarget(ctx: ApplySpellEffectsContext)
             ? { abilityDamageAbsorptionRemaining: tracker.abilityDamageAbsorptionRemaining }
             : {}),
           ...(tracker.grantedBreathModes !== undefined ? { grantedBreathModes: tracker.grantedBreathModes } : {}),
+          ...(tracker.breaksOnHostileAction === true ? { breaksOnHostileAction: true } : {}),
+          ...(tracker.onMovementStepDamage !== undefined ? { onMovementStepDamage: tracker.onMovementStepDamage } : {}),
+          ...(tracker.illusionMask !== undefined ? { illusionMask: tracker.illusionMask } : {}),
           replaceExisting: true
         }
       );

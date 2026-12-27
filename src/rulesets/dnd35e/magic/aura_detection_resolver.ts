@@ -33,6 +33,7 @@ import {
   getDnD35SystemContent
 } from '../types/dnd35e_system.types.ts';
 import { isEntityInAntimagicZone } from './antimagic_zone.ts';
+import { resolveItemOrEntityAuraMask } from './illusion_mask_resolver.ts';
 
 /** Detected magical/psionic aura entry returned by `executeAuraDetectionSweep`. */
 export interface DetectedMagicAuraEntry {
@@ -268,7 +269,12 @@ export function executeAuraDetectionSweep(
       obsPos && pos ? measureDnD35Distance3DFt(obsPos.x, obsPos.y, obsPos.z ?? 0, pos.x, pos.y, pos.z ?? 0) : 0;
     if (eid !== observerId && obsPos && (!pos || distFt > rangeFt)) continue;
 
-    if (detectMagicActive) {
+    const auraMask =
+      detectMagicActive || (activeSpecs.length > 0 && eid !== observerId)
+        ? resolveItemOrEntityAuraMask(state, eid, observerId)
+        : undefined;
+
+    if (detectMagicActive && auraMask?.suppressed !== true) {
       const statuses = getComponent(state, eid, ComponentType.StatusEffects) as StatusEffectsComponent | undefined;
       const itemComp = getComponent(state, eid, ComponentType.Item) as ItemComponent | undefined;
       const activeBuffs = (statuses?.activeEffects ?? []).filter(
@@ -276,24 +282,27 @@ export function executeAuraDetectionSweep(
       );
       const itemCl = itemComp?.casterLevel ?? 0;
       const auraCount = activeBuffs.length + (itemCl > 0 ? 1 : 0);
-      if (auraCount > 0) {
-        const maxCl = Math.max(itemCl, ...activeBuffs.map((e) => e.casterLevel ?? 1), 1);
+      if (auraCount > 0 || auraMask?.overriddenSchool !== undefined) {
+        const effectiveAuraCount = Math.max(1, auraCount);
+        const maxCl = auraCount > 0 ? Math.max(itemCl, ...activeBuffs.map((e) => e.casterLevel ?? 1), 1) : 1;
         const schools =
           clampedRound >= 3
-            ? Array.from(new Set(activeBuffs.map((e) => sys?.spells?.[e.effectId]?.school ?? 'universal')))
+            ? auraMask?.overriddenSchool !== undefined
+              ? [auraMask.overriddenSchool]
+              : Array.from(new Set(activeBuffs.map((e) => sys?.spells?.[e.effectId]?.school ?? 'universal')))
             : [];
         magicAuras.push({
           entityId: eid,
           name: resolveEntityDisplayName(state, eid, `Target #${eid}`),
           distanceFt: distFt,
-          auraCount: clampedRound >= 2 ? auraCount : 1,
+          auraCount: clampedRound >= 2 ? effectiveAuraCount : 1,
           strongestPotencyLabel: resolveMagicAuraPotency(maxCl),
           schools
         });
       }
     }
 
-    if (activeSpecs.length > 0 && eid !== observerId) {
+    if (activeSpecs.length > 0 && eid !== observerId && auraMask?.blockedByDivinationImmunity !== true) {
       const targetDnd = readDndData(state, eid);
       if (targetDnd) {
         const targetDag = evaluateDnD35eEntityDAG(state, eid);

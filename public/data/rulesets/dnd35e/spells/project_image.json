@@ -21,6 +21,14 @@
     "aoeRadiusFt": 0,
     "effectUnits": [
       {
+        "unitId": "project_image_decoy",
+        "type": "decoy_pool",
+        "targetRole": "caster",
+        "countDice": "1",
+        "maxCount": 1,
+        "piercedByVisualSight": true
+      },
+      {
         "unitId": "project_image_buff",
         "targetRole": "caster",
         "type": "stat_bundle",
@@ -31,7 +39,12 @@
           "usageMode": "passive",
           "modifiers": [],
           "ruleOverrides": [],
-          "grantedTags": [],
+          "grantedTags": [
+            "project_image_active"
+          ],
+          "illusionMaskProfile": {
+            "maskKind": "figment_field"
+          },
           "grantedFeats": [],
           "virtualFeatGrants": [],
           "classSkillsAdded": [],

@@ -1,4 +1,12 @@
+import { getComponent } from '../../../core/ecs/ecs_core.ts';
 import { rng } from '../../../core/rng.ts';
+import { matchesEntityTagCondition } from '../../../systems/reaction.system.ts';
+import {
+  collectSuspendedStatusSets,
+  isStatusEffectSuspended
+} from '../../../systems/status/status_condition_semantics.ts';
+import { ComponentType, type StatusEffectsComponent } from '../../../types/components.types.ts';
+import type { EntityId, GameState } from '../../../types/game-state.types.ts';
 import {
   DND35E_DAMAGE_MODE_TAG,
   DND35E_ENERGY_BYPASS_TAG,
@@ -9,7 +17,15 @@ import {
 } from '../constants/protocol_keys.constants.ts';
 import { rollD20 } from '../math/dice.ts';
 import { dndFloor } from '../math/multipliers.ts';
-import type { DamageReductionRule, DnD35DamageType, SaveType, VitalityStatus } from '../types/dnd35e.types.ts';
+import type {
+  DamageReductionRule,
+  DnD35DamageType,
+  DnD35EntityData,
+  SaveType,
+  VitalityStatus
+} from '../types/dnd35e.types.ts';
+import { getDnD35SystemContent, type DnD35SystemContent } from '../types/dnd35e_system.types.ts';
+import type { DnD35IncomingDamageMultiplier } from '../types/system/effect_system.types.ts';
 
 /** HP threshold at which a living creature dies in D&D 3.5e (`-10`). */
 export const DND35E_DEATH_HP_THRESHOLD = -10;
@@ -107,6 +123,163 @@ export function resolveEffectiveDamageReduction(dndData: {
 }
 
 /**
+ * Collects all active `DnD35IncomingDamageMultiplier` rules on `entityId`, merging
+ * permanent/template multipliers (`dndData.incomingDamageMultipliers`) with multipliers
+ * carried by active, non-suspended spell status effects (`spellDef.effectBundle.incomingDamageMultipliers`
+ * and matching `stat_bundle` units), filtering out any rule whose `selfTagsAll` requirement
+ * is not satisfied by `selfTags`.
+ *
+ * @param state Current immutable GameState.
+ * @param entityId Subject actor entity ID.
+ * @param dndData Actor's `DnD35EntityData`.
+ * @param selfTags Active semantic tags projected for the actor.
+ * @param sysContent Optional loaded D&D 3.5e system content (resolved from `state.campaign` if omitted).
+ * @returns Active incoming damage multiplier rules satisfied by the actor's current tags/stances.
+ */
+export function collectActorIncomingDamageMultipliers(
+  state: Readonly<GameState>,
+  entityId: EntityId,
+  dndData: Readonly<DnD35EntityData>,
+  selfTags: ReadonlyArray<string>,
+  sysContent?: Readonly<DnD35SystemContent>
+): ReadonlyArray<DnD35IncomingDamageMultiplier> {
+  const selfTagSet = new Set<string>(selfTags);
+  const resolvedSys = sysContent ?? getDnD35SystemContent(state.campaign) ?? undefined;
+  const statusComp = getComponent(state, entityId, ComponentType.StatusEffects) as StatusEffectsComponent | undefined;
+
+  // Enrich selfTagSet with active non-suspended status tags & modal spell stance tags so callers
+  // outside `dnd35e_dag_adapter` (such as `saving_throw_resolver`) evaluate `selfTagsAll` identically.
+  const activeNonSuspendedEffects =
+    statusComp && statusComp.activeEffects.length > 0
+      ? (() => {
+          const suspendedStatusSets = collectSuspendedStatusSets(statusComp.activeEffects);
+          return statusComp.activeEffects.filter((eff) => {
+            if (eff.duration <= 0 && eff.isPermanent !== true) return false;
+            const sDef = state.campaign.status[eff.baseStatusId ?? eff.effectId];
+            return !isStatusEffectSuspended(eff, sDef, suspendedStatusSets);
+          });
+        })()
+      : [];
+
+  for (const eff of activeNonSuspendedEffects) {
+    for (const tag of eff.grantedTags ?? []) {
+      selfTagSet.add(tag);
+    }
+    if (eff.modalSpellId && eff.activeModeId && resolvedSys?.spells) {
+      const modalSpell = resolvedSys.spells[eff.modalSpellId];
+      const modalAbilities = [
+        ...(modalSpell?.effectBundle?.activatedAbilities ?? []),
+        ...(modalSpell?.effectUnits ?? []).flatMap((u) =>
+          u.type === 'stat_bundle' ? u.effectBundle.activatedAbilities : []
+        )
+      ];
+      const activeAbility = modalAbilities.find((a) => a.abilityId === eff.activeModeId);
+      if (activeAbility?.toggleGroup) {
+        selfTagSet.add(`stance:${activeAbility.toggleGroup}:${activeAbility.abilityId}`);
+      }
+      if (activeAbility?.grantsSelfTag) {
+        selfTagSet.add(activeAbility.grantsSelfTag);
+      }
+    }
+  }
+
+  const results: DnD35IncomingDamageMultiplier[] = [];
+  const pushIfMatching = (rule: DnD35IncomingDamageMultiplier): void => {
+    if (rule.selfTagsAll && rule.selfTagsAll.length > 0) {
+      if (!rule.selfTagsAll.every((tag) => selfTagSet.has(tag))) return;
+    }
+    results.push(rule);
+  };
+
+  for (const baseRule of dndData.incomingDamageMultipliers ?? []) {
+    pushIfMatching({
+      effectTagsAny: [...baseRule.effectTagsAny],
+      ...(baseRule.effectTagsAll !== undefined ? { effectTagsAll: [...baseRule.effectTagsAll] } : {}),
+      ...(baseRule.effectTagsNone !== undefined ? { effectTagsNone: [...baseRule.effectTagsNone] } : {}),
+      ...(baseRule.selfTagsAll !== undefined ? { selfTagsAll: [...baseRule.selfTagsAll] } : {}),
+      multiplier: baseRule.multiplier,
+      ...(baseRule.zeroOnSuccessfulRefHalf !== undefined
+        ? { zeroOnSuccessfulRefHalf: baseRule.zeroOnSuccessfulRefHalf }
+        : {})
+    });
+  }
+
+  if (resolvedSys?.spells && activeNonSuspendedEffects.length > 0) {
+    const seenSpellIds = new Set<string>();
+    const enrichedSelfTags = Array.from(selfTagSet);
+    for (const eff of activeNonSuspendedEffects) {
+      const bareSpellId = eff.effectId.startsWith('spell:') ? eff.effectId.slice('spell:'.length) : eff.effectId;
+      const firstSegSpellId = bareSpellId.includes(':') ? bareSpellId.split(':')[0]! : bareSpellId;
+      const spellDef =
+        resolvedSys.spells[eff.effectId] ??
+        resolvedSys.spells[bareSpellId] ??
+        resolvedSys.spells[firstSegSpellId] ??
+        (eff.modalSpellId !== undefined ? resolvedSys.spells[eff.modalSpellId] : undefined);
+      if (!spellDef || seenSpellIds.has(spellDef.id)) continue;
+      seenSpellIds.add(spellDef.id);
+
+      for (const rule of spellDef.effectBundle?.incomingDamageMultipliers ?? []) {
+        pushIfMatching(rule);
+      }
+      for (const unit of spellDef.effectUnits ?? []) {
+        if (unit.type !== 'stat_bundle') continue;
+        if (
+          unit.condition &&
+          !matchesEntityTagCondition(unit.condition, enrichedSelfTags, undefined, enrichedSelfTags)
+        ) {
+          continue;
+        }
+        for (const rule of unit.effectBundle.incomingDamageMultipliers ?? []) {
+          pushIfMatching(rule);
+        }
+      }
+    }
+  }
+
+  return results;
+}
+
+/**
+ * Returns `true` when any active incoming damage multiplier rule sets `zeroOnSuccessfulRefHalf: true`
+ * (PHB *Fire Shield* p. 230 RAW) and matches the incoming effect's semantic tags.
+ * Normalizes `descriptor:<elem>` and `damage_type:<elem>` tags to bare `<elem>` tokens for matching.
+ *
+ * @param multipliers Active incoming damage multiplier rules (pre-filtered by bearer stances/self-tags).
+ * @param effectTags Semantic tags carried by the incoming effect (e.g. `['cold', 'descriptor:cold', 'spell']`).
+ * @returns True if a successful Reflex save for half damage reduces damage to `0`.
+ */
+export function hasZeroDamageOnSuccessfulRefHalf(
+  multipliers: ReadonlyArray<{
+    readonly effectTagsAny: ReadonlyArray<string>;
+    readonly effectTagsAll?: ReadonlyArray<string> | undefined;
+    readonly effectTagsNone?: ReadonlyArray<string> | undefined;
+    readonly zeroOnSuccessfulRefHalf?: boolean | undefined;
+  }>,
+  effectTags: ReadonlyArray<string>
+): boolean {
+  if (multipliers.length === 0 || effectTags.length === 0) return false;
+  const tagSet = new Set<string>(effectTags);
+  for (const tag of effectTags) {
+    if (tag.startsWith('descriptor:')) {
+      tagSet.add(tag.slice('descriptor:'.length));
+    } else if (tag.startsWith('damage_type:')) {
+      tagSet.add(tag.slice('damage_type:'.length));
+    }
+  }
+  for (const rule of multipliers) {
+    if (rule.zeroOnSuccessfulRefHalf !== true) continue;
+    const matchesAny = rule.effectTagsAny.some((tag) => tagSet.has(tag));
+    if (!matchesAny) continue;
+    const matchesAll = !rule.effectTagsAll || rule.effectTagsAll.every((tag) => tagSet.has(tag));
+    if (!matchesAll) continue;
+    const matchesNone = !rule.effectTagsNone || rule.effectTagsNone.every((tag) => !tagSet.has(tag));
+    if (!matchesNone) continue;
+    return true;
+  }
+  return false;
+}
+
+/**
  * Mitigates an incoming damage instance through D&D 3.5e Immunity, Vulnerability (`+50%`),
  * Damage Reduction (`DR`), Energy Resistance, and Object Hardness:
  * - **Crucial SRD Rule**: If `DR` reduces physical damage to `0`, `suppressSecondaryInjuryRiders`
@@ -125,12 +298,15 @@ export function mitigateIncomingDamage(options: {
   readonly energyAbsorptionAvailable?: number | undefined;
   readonly immunities?: ReadonlyArray<string>;
   readonly vulnerabilities?: ReadonlyArray<string>;
+  readonly defenderSelfTags?: ReadonlyArray<string> | undefined;
   readonly incomingDamageMultipliers?:
     | ReadonlyArray<{
         readonly effectTagsAny: ReadonlyArray<string>;
         readonly effectTagsAll?: ReadonlyArray<string> | undefined;
         readonly effectTagsNone?: ReadonlyArray<string> | undefined;
+        readonly selfTagsAll?: ReadonlyArray<string> | undefined;
         readonly multiplier: number;
+        readonly zeroOnSuccessfulRefHalf?: boolean | undefined;
       }>
     | undefined;
   readonly objectHardness?: number;
@@ -194,7 +370,12 @@ export function mitigateIncomingDamage(options: {
     options.damageType,
     ...(isPhysical ? ['physical'] : [])
   ]);
+  const defenderSelfTagSet =
+    options.defenderSelfTags !== undefined ? new Set<string>(options.defenderSelfTags) : undefined;
   for (const multRule of options.incomingDamageMultipliers ?? []) {
+    if (defenderSelfTagSet !== undefined && multRule.selfTagsAll && multRule.selfTagsAll.length > 0) {
+      if (!multRule.selfTagsAll.every((tag) => defenderSelfTagSet.has(tag))) continue;
+    }
     const matchesAny = multRule.effectTagsAny.some((tag) => effectiveAttackTags.has(tag));
     if (!matchesAny) continue;
     const matchesAll = !multRule.effectTagsAll || multRule.effectTagsAll.every((tag) => effectiveAttackTags.has(tag));

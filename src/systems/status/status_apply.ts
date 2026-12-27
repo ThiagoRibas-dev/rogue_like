@@ -195,7 +195,11 @@ export function applyStatusEffect(
     ...(metadata?.grantedTempHpAmount !== undefined ? { grantedTempHpAmount: metadata.grantedTempHpAmount } : {}),
     ...(metadata?.abilityDamageAbsorptionRemaining !== undefined
       ? { abilityDamageAbsorptionRemaining: metadata.abilityDamageAbsorptionRemaining }
-      : {})
+      : {}),
+    ...(metadata?.breaksOnHostileAction !== undefined ? { breaksOnHostileAction: metadata.breaksOnHostileAction } : {}),
+    ...(metadata?.decoyPool !== undefined ? { decoyPool: metadata.decoyPool } : {}),
+    ...(metadata?.onMovementStepDamage !== undefined ? { onMovementStepDamage: metadata.onMovementStepDamage } : {}),
+    ...(metadata?.illusionMask !== undefined ? { illusionMask: metadata.illusionMask } : {})
   };
 
   let nextState = state;
