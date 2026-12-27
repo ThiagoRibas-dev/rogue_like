@@ -1,0 +1,200 @@
+{
+  "janni": {
+    "id": "janni",
+    "name": "Janni",
+    "sourceOrigin": "srd",
+    "isPlayableRace": true,
+    "creatureType": "outsider",
+    "subtypes": [
+      "native"
+    ],
+    "alignment": "N",
+    "size": "medium",
+    "baseLandSpeedFt": 30,
+    "movementModes": {
+      "land": 30,
+      "fly": 20,
+      "maneuverability": "perfect"
+    },
+    "unencumberedSpeedInHeavyArmor": false,
+    "abilityAdjustments": {
+      "str": 6,
+      "dex": 4,
+      "con": 2,
+      "int": 4,
+      "wis": 4,
+      "cha": 2
+    },
+    "defaultAbilityScores": {
+      "str": 16,
+      "dex": 15,
+      "con": 12,
+      "int": 14,
+      "wis": 15,
+      "cha": 13
+    },
+    "senses": {
+      "darkvisionRangeFt": 60
+    },
+    "darkvisionFt": 60,
+    "naturalArmorBonus": 1,
+    "rhdProgression": {
+      "baseHdCount": 6,
+      "saveCurveOverrides": {
+        "fortCurve": "good",
+        "refCurve": "good",
+        "willCurve": "good"
+      },
+      "tiers": []
+    },
+    "defaultClassLevels": [],
+    "levelAdjustment": 5,
+    "favoredClass": "rogue",
+    "bonusFeatAtFirstLevel": false,
+    "extraSkillPointsFirstLevel": 0,
+    "extraSkillPointsPerLevel": 0,
+    "energyResistances": {
+      "fire": 10
+    },
+    "immunities": [],
+    "vulnerabilities": [],
+    "conditionalModifiers": [],
+    "traitBundles": [
+      {
+        "bundleId": "janni_telepathy",
+        "name": "Telepathy (100 ft.)",
+        "category": "su",
+        "usageMode": "passive",
+        "modifiers": [],
+        "ruleOverrides": [],
+        "grantedTags": [
+          "trait:telepathy",
+          "trait:change_size_eligible"
+        ],
+        "grantedFeats": [],
+        "virtualFeatGrants": [],
+        "classSkillsAdded": [],
+        "immunities": [],
+        "vulnerabilities": [],
+        "energyResistances": {},
+        "activatedAbilities": []
+      },
+      {
+        "bundleId": "janni_elemental_endurance",
+        "name": "Elemental Endurance",
+        "category": "ex",
+        "usageMode": "passive",
+        "modifiers": [],
+        "ruleOverrides": [],
+        "grantedTags": [
+          "elemental_endurance",
+          "trait:environmental_adapted"
+        ],
+        "grantedFeats": [],
+        "virtualFeatGrants": [],
+        "classSkillsAdded": [],
+        "immunities": [],
+        "vulnerabilities": [],
+        "energyResistances": {},
+        "activatedAbilities": []
+      }
+    ],
+    "weaponFamiliarityIds": [],
+    "automaticLanguages": [
+      "common",
+      "auran",
+      "celestial"
+    ],
+    "naturalWeapons": [],
+    "defaultEquipment": [
+      {
+        "itemId": "scimitar",
+        "equipSlot": "main_hand"
+      },
+      {
+        "itemId": "chainmail",
+        "equipSlot": "body"
+      },
+      {
+        "itemId": "longbow"
+      }
+    ],
+    "armorBonus": 0,
+    "shieldBonus": 0,
+    "feats": [
+      "combat_reflexes",
+      "dodge",
+      "improved_initiative",
+      "mobility"
+    ],
+    "skillRanks": {
+      "appraise": 9,
+      "concentration": 9,
+      "diplomacy": 2,
+      "escape_artist": 9,
+      "listen": 9,
+      "move_silently": 9,
+      "ride": 9,
+      "sense_motive": 9,
+      "spot": 9
+    },
+    "hasPounce": false,
+    "singleActionsOnly": false,
+    "cr": 4,
+    "slaUnlocksByTier": {
+      "6": [
+        {
+          "spellId": "invisibility",
+          "usesPerDay": 3,
+          "casterLevel": 12,
+          "casterLevelFormula": "fixed",
+          "scalingAbility": "cha"
+        },
+        {
+          "spellId": "speak_with_animals",
+          "usesPerDay": 3,
+          "casterLevel": 12,
+          "casterLevelFormula": "fixed",
+          "scalingAbility": "cha"
+        },
+        {
+          "spellId": "change_size_enlarge",
+          "usesPerDay": 2,
+          "sharedPoolId": "change_size",
+          "casterLevel": 12,
+          "casterLevelFormula": "fixed",
+          "scalingAbility": "cha"
+        },
+        {
+          "spellId": "change_size_reduce",
+          "usesPerDay": 2,
+          "sharedPoolId": "change_size",
+          "casterLevel": 12,
+          "casterLevelFormula": "fixed",
+          "scalingAbility": "cha"
+        },
+        {
+          "spellId": "create_food_and_water",
+          "usesPerDay": 1,
+          "casterLevel": 7,
+          "casterLevelFormula": "fixed",
+          "scalingAbility": "cha"
+        },
+        {
+          "spellId": "ethereal_jaunt",
+          "usesPerDay": 1,
+          "casterLevel": 12,
+          "casterLevelFormula": "fixed",
+          "scalingAbility": "cha"
+        },
+        {
+          "spellId": "plane_shift",
+          "usesPerDay": 0,
+          "casterLevel": 13,
+          "casterLevelFormula": "fixed",
+          "scalingAbility": "cha"
+        }
+      ]
+    }
+  }
+}

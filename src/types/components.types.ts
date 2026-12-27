@@ -221,6 +221,8 @@ export type {
   ClueComponent,
   FieldCoverTier,
   FieldCoverGeometry,
+  FieldObscurementKind,
+  FieldObscurementProfile,
   FieldComponent,
   DialogueComponent,
   ShopComponent,

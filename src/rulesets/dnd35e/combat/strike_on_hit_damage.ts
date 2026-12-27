@@ -107,6 +107,14 @@ export function collectAttackerWeaponStrikeRidersAndBypassTags(params: {
       }
     }
   }
+  if (sysContent?.races && attackerData.raceId) {
+    const raceDef = sysContent.races[attackerData.raceId];
+    for (const bundle of raceDef?.traitBundles ?? []) {
+      if (bundle.weaponStrikeRiders?.length) {
+        attackerWeaponRiders.push(...bundle.weaponStrikeRiders);
+      }
+    }
+  }
   if (state && strike.weaponEntityId !== undefined) {
     const itemComp = getComponent(state, strike.weaponEntityId, ComponentType.Item) as ItemComponent | undefined;
     if (itemComp) {

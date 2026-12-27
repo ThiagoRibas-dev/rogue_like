@@ -44,12 +44,13 @@ import { applyTaintDelta } from './taint.ts';
 import { detectActorTaintAura } from './taint_summary.ts';
 import { dispelMagicAfflictionsOnTarget, executeDetectDiseaseScan } from '../afflictions/affliction_reactive_magic.ts';
 import { purifyConsumableItems } from '../afflictions/affliction_vectors.ts';
-import { DND35E_IMMUNITY_KEY, DND35E_RULE_KEY } from '../constants/protocol_keys.constants.ts';
+import { DND35E_IMMUNITY_KEY, DND35E_RULE_KEY, DND35E_STATUS_TAG } from '../constants/protocol_keys.constants.ts';
 import { hasActorImmunity } from '../semantic_tags.ts';
 import { collectActiveClassAndDomainRuleOverrides, collectActiveFeatRuleOverrides } from '../level_ledger.ts';
 import { revokeModifiersByPathPrefix } from '../modifiers/provenance.ts';
 import { syncDnD35eActorSpatialFootprint } from '../spatial/footprint_resolver.ts';
 import { evaluateActorLightExposure } from '../spatial/light_exposure.ts';
+import { resolveActorCombatConcealment } from '../spatial/sense_resolver.ts';
 import { getDnD35EntityData, setDnD35EntityData } from '../srd_registry.ts';
 import type { DnD35ConditionId } from '../types/dnd35e.types.ts';
 import type { DnD35SystemContent } from '../types/dnd35e_system.types.ts';
@@ -185,7 +186,8 @@ export function applySpecialSpellUnit(params: {
         castId,
         casterLevel,
         ...(unit.illuminationOverride !== undefined ? { illuminationOverride: unit.illuminationOverride } : {}),
-        ...(coverGeometry !== undefined ? { coverGeometry } : {})
+        ...(coverGeometry !== undefined ? { coverGeometry } : {}),
+        ...(unit.obscurementProfile !== undefined ? { obscurementProfile: unit.obscurementProfile } : {})
       };
       let nextState = addComponent(sWithEnt, fieldEntityId, {
         type: ComponentType.Position,
@@ -231,9 +233,47 @@ export function applySpecialSpellUnit(params: {
         ])
       );
 
+      const isRootUndispellable = (rootPath: string): boolean => {
+        for (const eff of activeStatuses) {
+          if (!eff.sourcePath || eff.sourcePath.split('/').slice(0, 2).join('/') !== rootPath) continue;
+          const tags = eff.grantedTags ?? [];
+          if (tags.includes(DND35E_STATUS_TAG.Undispellable) || tags.includes(DND35E_STATUS_TAG.CurseUndispellable)) {
+            return true;
+          }
+          const spellId = eff.effectId.startsWith('spell:') ? eff.effectId.slice('spell:'.length) : eff.effectId;
+          const backingSpell = sysContent?.spells?.[spellId];
+          if (backingSpell) {
+            const bundleTags = backingSpell.effectBundle?.grantedTags ?? [];
+            if (
+              bundleTags.includes(DND35E_STATUS_TAG.Undispellable) ||
+              bundleTags.includes(DND35E_STATUS_TAG.CurseUndispellable)
+            ) {
+              return true;
+            }
+            for (const su of backingSpell.effectUnits ?? []) {
+              if (su.type === 'stat_bundle') {
+                const uTags = su.effectBundle?.grantedTags ?? [];
+                if (
+                  uTags.includes(DND35E_STATUS_TAG.Undispellable) ||
+                  uTags.includes(DND35E_STATUS_TAG.CurseUndispellable)
+                ) {
+                  return true;
+                }
+              }
+            }
+          }
+        }
+        return false;
+      };
+
       let cleaned: ReadonlyArray<StatModifier> = [...existing];
       const dispelledRoots = new Set<string>();
+      const undispellableSkipped: string[] = [];
       for (const rootPath of spellRoots) {
+        if (isRootUndispellable(rootPath)) {
+          undispellableSkipped.push(rootPath);
+          continue;
+        }
         const targetSpellCl = clByRoot.get(rootPath) ?? DEFAULT_DISPEL_FALLBACK_CL;
         const res = resolveDispelCheck(
           Math.min(casterLevel, unit.maxCasterLevelBonus),
@@ -244,6 +284,13 @@ export function applySpecialSpellUnit(params: {
           cleaned = revokeModifiersByPathPrefix(cleaned, rootPath);
           dispelledRoots.add(rootPath);
         }
+      }
+      if (undispellableSkipped.length > 0) {
+        runningState = addMessage(
+          runningState,
+          `${spell.name} cannot dispel ${undispellableSkipped.length} undispellable effect(s) (requires specialized magic such as Remove Curse).`,
+          MessageLogCategory.System
+        );
       }
 
       let dispelledItemOverlayCount = 0;
@@ -459,6 +506,13 @@ export function applySpecialSpellUnit(params: {
       const casterDnd = getDnD35EntityData(runningState, casterId);
       if (!targetDag) return runningState;
       const targetDnd = targetDag.dndData;
+      const spellStrikePerception = resolveActorCombatConcealment({
+        state: runningState,
+        observerId: casterId,
+        targetId,
+        targetEval: targetDag,
+        attackEffectTags: [unit.spellStrike.damageType ?? 'force']
+      });
       const strikeRes = resolveIterativeSpellStrike({
         descriptor: unit.spellStrike,
         totalBab: params.totalBab,
@@ -472,7 +526,10 @@ export function applySpecialSpellUnit(params: {
           targetSelfTags: targetDag.selfTags
         }).effectiveResistance,
         targetImmuneToCrits: targetDnd.immunities.includes('critical_hits'),
-        targetConcealmentPercent: targetDag.dagResult.concealmentMissChancePercent,
+        targetConcealmentPercent: spellStrikePerception.visualConcealmentPercent,
+        ...(spellStrikePerception.nonVisualMissChancePercent > 0
+          ? { targetNonVisualMissChancePercent: spellStrikePerception.nonVisualMissChancePercent }
+          : {}),
         targetFortificationPercent: targetDag.dagResult.fortificationPercent,
         deityFavoredWeaponId: casterDnd.deityFavoredWeaponId,
         itemsRegistry: sysContent?.items
@@ -573,11 +630,34 @@ export function applySpecialSpellUnit(params: {
           if (unit.requiredSourceTags.length > 0) {
             const tileTags = new Set(curDef.tags ?? []);
             if (curDef.isSolidObstacle || !curDef.walkable) tileTags.add('solid');
+            if (curDef.walkable && !curDef.isSolidObstacle) tileTags.add('walkable');
             if (!unit.requiredSourceTags.some((req) => tileTags.has(req))) continue;
           }
 
-          if (nextState.campaign.tiles[unit.targetTileId]) {
-            nextState = sculptTerrainVoxel(nextState, vx, vy, targetZ, unit.targetTileId, { dropYield: false });
+          let resolvedTargetTileId: string | undefined = nextState.campaign.tiles[unit.targetTileId]
+            ? unit.targetTileId
+            : undefined;
+          if (!resolvedTargetTileId && (unit.fallbackTileTags.length > 0 || unit.sculptMode === 'fill')) {
+            const tileEntries = Object.entries(nextState.campaign.tiles);
+            const fallbackMatch =
+              tileEntries.find(([, t]) => {
+                if (unit.sculptMode === 'fill' && t.walkable) return false;
+                const tags = t.tags ?? [];
+                return unit.fallbackTileTags.length > 0 && unit.fallbackTileTags.every((ft) => tags.includes(ft));
+              }) ??
+              tileEntries.find(([, t]) => {
+                if (unit.sculptMode === 'fill' && t.walkable) return false;
+                const tags = t.tags ?? [];
+                return unit.fallbackTileTags.some((ft) => tags.includes(ft));
+              }) ??
+              (unit.sculptMode === 'fill'
+                ? tileEntries.find(([, t]) => !t.walkable && (t.isSolidObstacle === true || !t.transparent))
+                : undefined);
+            resolvedTargetTileId = fallbackMatch?.[0];
+          }
+
+          if (resolvedTargetTileId) {
+            nextState = sculptTerrainVoxel(nextState, vx, vy, targetZ, resolvedTargetTileId, { dropYield: false });
             sculptedCount += 1;
             if (revertDuration !== undefined) {
               nextState = scheduleTimedTerrainRevert(nextState, {

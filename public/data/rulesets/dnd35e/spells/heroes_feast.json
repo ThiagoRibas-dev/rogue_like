@@ -2,7 +2,7 @@
   "heroes_feast": {
     "id": "heroes_feast",
     "name": "Heroes' Feast",
-    "description": "Magnificent feast cures disease, grants +1 morale attack, +1 Will saves, +4 save vs poison/fear, and 1d8+CL temp HP.",
+    "description": "Magnificent feast cures disease and nausea, grants immunity to poison and fear, +1 morale bonus on attack rolls and Will saves, and 1d8 + 1/2 CL (max +10) temporary HP.",
     "level": 6,
     "levelByClass": {
       "cleric": 6,

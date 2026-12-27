@@ -58,8 +58,18 @@
           ],
           "ruleOverrides": [
             {
-              "id": "faerie_fire_negate_concealment",
-              "ruleKey": "negate_invisibility_concealment",
+              "id": "faerie_fire_suppress_invisibility",
+              "ruleKey": "suppress_target_invisibility",
+              "value": true
+            },
+            {
+              "id": "faerie_fire_suppress_magical_concealment",
+              "ruleKey": "suppress_target_magical_concealment",
+              "value": true
+            },
+            {
+              "id": "faerie_fire_suppress_darkness_concealment",
+              "ruleKey": "suppress_target_darkness_concealment",
               "value": true
             }
           ],

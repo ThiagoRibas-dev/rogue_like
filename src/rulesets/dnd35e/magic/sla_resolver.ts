@@ -21,6 +21,7 @@ import {
   parseSlaEffectId,
   resolveMetaSlaBudgetRemaining,
   resolveSlaCasterLevel,
+  resolveSlaResourcePoolId,
   validateMetaSlaApplication
 } from './sla_scaling.ts';
 import { computeSpellRangeTiles } from './spell_cast_helpers.ts';
@@ -85,7 +86,7 @@ export function initiateSpellLikeAbilityUse(
     };
   }
 
-  const poolId = `${DND35E_SLA_KEY.PoolPrefix}${spell.id}`;
+  const poolId = resolveSlaResourcePoolId(slaEntry);
   const poolComp = getComponent(state, actorId, ComponentType.ResourcePool) as ResourcePoolComponent | undefined;
   const poolEntry = poolComp?.pools[poolId];
   const isUnlimited = poolEntry?.unlimitedUses === true || slaEntry.usesPerDay <= 0;
@@ -214,7 +215,7 @@ export function executeSpellLikeAbility(
     };
   }
 
-  const poolId = `${DND35E_SLA_KEY.PoolPrefix}${spell.id}`;
+  const poolId = resolveSlaResourcePoolId(slaEntry);
   const poolComp = getComponent(state, casterId, ComponentType.ResourcePool) as ResourcePoolComponent | undefined;
   const poolEntry = poolComp?.pools[poolId];
   const isUnlimited = poolEntry?.unlimitedUses === true || slaEntry.usesPerDay <= 0;

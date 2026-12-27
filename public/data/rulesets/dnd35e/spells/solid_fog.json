@@ -41,6 +41,12 @@
         "anchorToCaster": false,
         "blocksLoS": true,
         "blocksLoE": false,
+        "obscurementProfile": {
+          "kind": "natural_physical",
+          "closeRangeFt": 5,
+          "closeRangeConcealmentPercent": 20,
+          "distantConcealmentPercent": 50
+        },
         "movementCostMultiplier": 6,
         "suppressedTags": []
       }

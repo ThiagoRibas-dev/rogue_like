@@ -189,6 +189,35 @@ export const DEFAULT_CONDITION_FLAGS: Readonly<Record<string, ConditionFlagDefin
     blocksMovement: false,
     statusIdsAny: ['knocked_down'],
     tagsAny: ['condition:knocked_down']
+  },
+  calmed: {
+    id: 'calmed',
+    label: 'Calmed',
+    skipsTurn: false,
+    blocksActions: false,
+    blocksMovement: false,
+    blocksAttacks: true,
+    statusIdsAny: ['calmed'],
+    tagsAny: ['condition:calmed']
+  },
+  pinned: {
+    id: 'pinned',
+    label: 'Pinned',
+    skipsTurn: false,
+    blocksActions: false,
+    blocksMovement: true,
+    statusIdsAny: ['pinned'],
+    tagsAny: ['condition:pinned']
+  },
+  confused: {
+    id: 'confused',
+    label: 'Confused',
+    skipsTurn: false,
+    blocksActions: false,
+    blocksMovement: false,
+    causesConfusion: true,
+    statusIdsAny: ['confused'],
+    tagsAny: ['condition:confused']
   }
 };
 
@@ -198,8 +227,10 @@ export interface ResolvedActorConditionSemantics {
   readonly skipsTurn: boolean;
   readonly blocksActions: boolean;
   readonly blocksMovement: boolean;
+  readonly blocksAttacks: boolean;
   readonly blocksReactions: boolean;
   readonly causesForcedFlee: boolean;
+  readonly causesConfusion: boolean;
   readonly forcedFleeSourceEntityId?: EntityId | undefined;
   readonly grantsInvisibility: boolean;
   readonly statModifiers: Readonly<Record<string, number>>;
@@ -304,8 +335,10 @@ export function resolveActorConditionSemantics(
       skipsTurn: false,
       blocksActions: false,
       blocksMovement: false,
+      blocksAttacks: false,
       blocksReactions: false,
       causesForcedFlee: false,
+      causesConfusion: false,
       grantsInvisibility: false,
       statModifiers: {}
     };
@@ -318,8 +351,10 @@ export function resolveActorConditionSemantics(
   let skipsTurn = false;
   let blocksActions = false;
   let blocksMovement = false;
+  let blocksAttacks = false;
   let blocksReactions = false;
   let causesForcedFlee = false;
+  let causesConfusion = false;
   let forcedFleeSourceEntityId: EntityId | undefined;
   let grantsInvisibility = false;
   const statModifiers: Record<string, number> = {};
@@ -335,8 +370,10 @@ export function resolveActorConditionSemantics(
     if (flagDef.skipsTurn === true) skipsTurn = true;
     if (flagDef.blocksActions === true) blocksActions = true;
     if (flagDef.blocksMovement === true) blocksMovement = true;
+    if (flagDef.blocksAttacks === true) blocksAttacks = true;
     if (flagDef.blocksReactions === true) blocksReactions = true;
     if (flagDef.causesForcedFlee === true) causesForcedFlee = true;
+    if (flagDef.causesConfusion === true) causesConfusion = true;
     if (flagDef.grantsInvisibility === true) grantsInvisibility = true;
     if (flagDef.statModifiers) {
       for (const [statKey, delta] of Object.entries(flagDef.statModifiers)) {
@@ -351,6 +388,9 @@ export function resolveActorConditionSemantics(
 
     if (def?.flags?.skipTurn === true) {
       accumulateFlag('skip_turn', eff.sourceEntityId);
+    }
+    if (def?.flags?.confused === true) {
+      accumulateFlag('confused', eff.sourceEntityId);
     }
     if (def?.conditionFlags) {
       for (const flagId of def.conditionFlags) {
@@ -395,8 +435,10 @@ export function resolveActorConditionSemantics(
     skipsTurn,
     blocksActions,
     blocksMovement,
+    blocksAttacks,
     blocksReactions,
     causesForcedFlee,
+    causesConfusion,
     ...(forcedFleeSourceEntityId !== undefined ? { forcedFleeSourceEntityId } : {}),
     grantsInvisibility,
     statModifiers

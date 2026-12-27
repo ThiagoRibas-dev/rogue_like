@@ -109,6 +109,16 @@ export function buildSlaEffectId(spellId: string, metaFeatIds?: ReadonlyArray<st
 }
 
 /**
+ * Resolves the canonical `ResourcePoolComponent` key (`'sla:<sharedPoolId | spellId>'`) backing an SLA entry.
+ */
+export function resolveSlaResourcePoolId(entry: {
+  readonly spellId: string;
+  readonly sharedPoolId?: string | undefined;
+}): string {
+  return `${DND35E_SLA_KEY.PoolPrefix}${entry.sharedPoolId ?? entry.spellId}`;
+}
+
+/**
  * Collects all effective Spell-Like Abilities granted to an actor across `dndData.spellLikeAbilities`,
  * live `race.slaUnlocksByTier`, and applied `template.slaUnlocksByHd` entries.
  *
@@ -149,9 +159,11 @@ export function collectActorSpellLikeAbilities(
         const prev = slaMap.get(grant.spellId);
         const resolvedFormula: DnD35ActorSpellLikeAbilityEntry['casterLevelFormula'] =
           grant.casterLevelFormula ?? (grant.casterLevel !== undefined ? 'fixed' : 'total_hd');
+        const resolvedSharedPoolId = grant.sharedPoolId ?? prev?.sharedPoolId;
         slaMap.set(grant.spellId, {
           spellId: grant.spellId,
           usesPerDay: mergeSlaUsesPerDay(prev?.usesPerDay, grant.usesPerDay),
+          ...(resolvedSharedPoolId !== undefined ? { sharedPoolId: resolvedSharedPoolId } : {}),
           casterLevelFormula: resolvedFormula,
           ...(grant.casterLevel !== undefined
             ? { fixedCasterLevel: grant.casterLevel }

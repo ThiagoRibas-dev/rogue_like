@@ -8,10 +8,12 @@ import {
   type FieldComponent,
   type FieldCoverGeometry,
   type FieldCoverTier,
+  type FieldObscurementProfile,
   type PositionComponent
 } from '../../../types/components.types.ts';
 import type { EntityId, GameState } from '../../../types/game-state.types.ts';
 import { getBresenhamLine3D } from '../../../utils/grid.ts';
+import { DND35E_TILE_TAG } from '../constants/protocol_keys.constants.ts';
 import { FEET_PER_GRID_SQUARE, measureDnD35Distance3DFt } from './grid_geometry.ts';
 import type { CoverState, IlluminationLevel, SensoryProfile } from '../types/dnd35e.types.ts';
 
@@ -506,17 +508,107 @@ export function isFlankingTarget(
   return false;
 }
 
+/** Default close-range distance threshold in feet (`5 ft`) for fog/foliage obscurement scaling. */
+const DEFAULT_OBSCUREMENT_CLOSE_RANGE_FT = 5;
+
+/** Spatial obscurement reading split strictly between natural physical obscurement and magical visual obscurement. */
+export interface SpatialObscurementReading {
+  readonly naturalPhysicalPercent: number;
+  readonly magicalVisualPercent: number;
+}
+
 /**
- * Evaluates observer perception and Concealment miss-chance % (`0%`, `20%`, or `50%`)
- * given tile illumination, distance, target invisibility/blur, and observer `SensoryProfile`.
- * Note: Any target with Total Concealment (`50%`) **cannot** be targeted by an Attack of Opportunity.
+ * Resolves a single-point default `FieldObscurementProfile` for a map tile from explicit
+ * `obscurementProfile` metadata or canonical foliage/undergrowth/smoke tile tags (`AGENTS.md` Rule 21).
+ */
+function resolveTileObscurementProfile(
+  state: GameState,
+  x: number,
+  y: number,
+  z: number
+): FieldObscurementProfile | undefined {
+  if (!isInMapBounds(state.map, x, y, z)) return undefined;
+  const tileDef = getTileDefAt(state, x, y, z);
+  if (!tileDef) return undefined;
+  if (tileDef.obscurementProfile) return tileDef.obscurementProfile;
+  const tags = tileDef.tags ?? [];
+  if (tags.length === 0) return undefined;
+  if (tags.some((t) => DND35E_TILE_TAG.DenseObscurementFoliage.includes(t))) {
+    return {
+      kind: 'natural_physical',
+      closeRangeFt: DEFAULT_OBSCUREMENT_CLOSE_RANGE_FT,
+      closeRangeConcealmentPercent: CONCEALMENT_MISS_CHANCE_PERCENT,
+      distantConcealmentPercent: TOTAL_CONCEALMENT_MISS_CHANCE_PERCENT
+    };
+  }
+  if (tags.some((t) => DND35E_TILE_TAG.LightObscurementFoliage.includes(t))) {
+    return {
+      kind: 'natural_physical',
+      closeRangeFt: DEFAULT_OBSCUREMENT_CLOSE_RANGE_FT,
+      closeRangeConcealmentPercent: CONCEALMENT_MISS_CHANCE_PERCENT,
+      distantConcealmentPercent: CONCEALMENT_MISS_CHANCE_PERCENT
+    };
+  }
+  return undefined;
+}
+
+/**
+ * Traces the 3D line of sight between `observerPos` and `targetPos` (including both endpoints)
+ * to collect spatial visual obscurement from active `FieldComponent.obscurementProfile` clouds
+ * and foliage/undergrowth/smoke terrain tiles.
+ * Strictly separates conjured/real `natural_physical` obscurement from `magical_visual` obscurement.
+ */
+export function evaluateSpatialObscurementAlongRay(
+  state: GameState,
+  observerPos: { readonly x: number; readonly y: number; readonly z?: number | undefined },
+  targetPos: { readonly x: number; readonly y: number; readonly z?: number | undefined },
+  distanceFt: number
+): SpatialObscurementReading {
+  const az = observerPos.z ?? 0;
+  const tz = targetPos.z ?? 0;
+  const ray = getBresenhamLine3D(observerPos.x, observerPos.y, az, targetPos.x, targetPos.y, tz);
+
+  let naturalPhysicalPercent = 0;
+  let magicalVisualPercent = 0;
+
+  const applyProfile = (profile: FieldObscurementProfile): void => {
+    const closeThreshold = profile.closeRangeFt ?? DEFAULT_OBSCUREMENT_CLOSE_RANGE_FT;
+    const pct = distanceFt <= closeThreshold ? profile.closeRangeConcealmentPercent : profile.distantConcealmentPercent;
+    if (profile.kind === 'magical_visual') {
+      if (pct > magicalVisualPercent) magicalVisualPercent = pct;
+    } else {
+      if (pct > naturalPhysicalPercent) naturalPhysicalPercent = pct;
+    }
+  };
+
+  for (const pt of ray) {
+    const tileProfile = resolveTileObscurementProfile(state, pt.x, pt.y, pt.z);
+    if (tileProfile) {
+      applyProfile(tileProfile);
+    }
+    const activeFields = queryActiveFieldsAtPosition(state, pt.x, pt.y);
+    for (const entry of activeFields) {
+      const fPos = getComponent(state, entry.entityId, ComponentType.Position) as PositionComponent | undefined;
+      if (fPos && (fPos.z ?? 0) !== pt.z) continue;
+      if (entry.field.obscurementProfile) {
+        applyProfile(entry.field.obscurementProfile);
+      }
+    }
+  }
+
+  return { naturalPhysicalPercent, magicalVisualPercent };
+}
+
+/**
+ * Evaluates observer perception and visual Concealment miss-chance % (`0%`, `20%`, or `50%`)
+ * across five orthogonal visual channels (`invisibility`, `natural_darkness`, `magical_darkness`,
+ * `magical_concealment`, and `natural_physical_obscurement`), honoring `observerBlinded`,
+ * observer-side piercing senses (`blindsight`, `trueSeeing`, `seeInvisibility`, `darkvision`,
+ * `seeInDarkness`, `lowLightVision`, `pierceMagicalConcealment`, `pierceNaturalConcealment`),
+ * and target-side suppression (`suppressTargetInvisibility`, `suppressTargetMagicalConcealment`,
+ * `suppressTargetDarknessConcealment`, `targetDusted`).
  *
- * @param illumination Target tile's `IlluminationLevel` (`'bright' | 'shadowy' | 'darkness'`).
- * @param observerPos Observer `{ x, y }` position.
- * @param targetPos Target `{ x, y }` position.
- * @param senses Observer's `SensoryProfile`.
- * @param options Optional `{ targetInvisible?, targetBlurred?, targetGrounded? }`.
- * @returns `{ visible: boolean, pinpointed: boolean, missChancePercent: 0 | 20 | 50, blocksAoO: boolean }`.
+ * Non-visual miss chance (e.g., *Incorporeal* 50%) is intentionally excluded and resolved separately.
  */
 export function evaluateConcealmentAndSenses(
   illumination: IlluminationLevel,
@@ -536,10 +628,20 @@ export function evaluateConcealmentAndSenses(
   },
   senses: SensoryProfile,
   options?: {
+    readonly observerBlinded?: boolean;
     readonly targetInvisible?: boolean;
     readonly targetBlurred?: boolean;
     readonly targetGrounded?: boolean;
     readonly targetDusted?: boolean;
+    /** @deprecated Alias for `suppressTargetInvisibility`. */
+    readonly invisibilityConcealmentNegated?: boolean;
+    readonly suppressTargetInvisibility?: boolean;
+    readonly suppressTargetMagicalConcealment?: boolean;
+    readonly suppressTargetDarknessConcealment?: boolean;
+    readonly pierceMagicalConcealment?: boolean;
+    readonly pierceNaturalConcealment?: boolean;
+    readonly targetMagicalConcealmentPercent?: number;
+    readonly targetNaturalConcealmentPercent?: number;
     readonly isMagicalDarkness?: boolean;
   }
 ): {
@@ -573,7 +675,7 @@ export function evaluateConcealmentAndSenses(
     }
   }
 
-  // Blindsight within range negates darkness, invisibility, and blur concealment completely.
+  // Non-visual Blindsight within range negates Blinded and ALL visual concealment (including fog & magical concealment).
   if (senses.blindsightRangeFt >= distanceFt && distanceFt > 0) {
     return {
       visible: true,
@@ -583,31 +685,86 @@ export function evaluateConcealmentAndSenses(
     };
   }
 
-  const canSeeInDark =
-    options?.isMagicalDarkness === true
-      ? senses.seeInDarkness === true && senses.darkvisionRangeFt >= distanceFt
-      : senses.darkvisionRangeFt >= distanceFt;
-  const isDarkClearedByDarkvision = illumination === 'darkness' && canSeeInDark;
-  const isShadowyClearedByLowLight = illumination === 'shadowy' && senses.lowLightVision;
-
-  let missChance: 0 | 20 | 50 = 0;
-  if (options?.targetInvisible === true) {
-    missChance =
-      options.targetDusted === true ? CONCEALMENT_MISS_CHANCE_PERCENT : TOTAL_CONCEALMENT_MISS_CHANCE_PERCENT;
-  } else if (illumination === 'darkness' && !isDarkClearedByDarkvision) {
-    missChance = TOTAL_CONCEALMENT_MISS_CHANCE_PERCENT;
-  } else if (
-    options?.targetBlurred === true ||
-    (illumination === 'shadowy' && !isShadowyClearedByLowLight && !isDarkClearedByDarkvision)
-  ) {
-    missChance = CONCEALMENT_MISS_CHANCE_PERCENT;
-  }
-
-  const visible = missChance < TOTAL_CONCEALMENT_MISS_CHANCE_PERCENT;
   const pinpointedByExtraSense =
     senses.blindsenseRangeFt >= distanceFt ||
     (senses.tremorsenseRangeFt >= distanceFt && options?.targetGrounded !== false) ||
     (senses.scentRangeFt >= distanceFt && distanceFt <= SCENT_PINPOINT_RANGE_FT);
+
+  // Blinded observer without Blindsight suffers Total Concealment (50%) regardless of visual senses or target outlining.
+  if (options?.observerBlinded === true) {
+    return {
+      visible: false,
+      pinpointed: pinpointedByExtraSense,
+      missChancePercent: TOTAL_CONCEALMENT_MISS_CHANCE_PERCENT,
+      blocksAoO: true
+    };
+  }
+
+  const trueSeeingActive = (senses.trueSeeingRangeFt ?? 0) >= distanceFt && distanceFt >= 0;
+  const pierceMagical = options?.pierceMagicalConcealment === true;
+  const pierceNatural = options?.pierceNaturalConcealment === true;
+  const targetInvisSuppressed =
+    options?.suppressTargetInvisibility === true || options?.invisibilityConcealmentNegated === true;
+  const targetMagicalSuppressed = options?.suppressTargetMagicalConcealment === true;
+  const targetDarknessSuppressed = options?.suppressTargetDarknessConcealment === true;
+
+  // Channel 1: Invisibility
+  let invisibilityMiss = 0;
+  if (options?.targetInvisible === true) {
+    const invisPierced = senses.seeInvisibility === true || trueSeeingActive || pierceMagical || targetInvisSuppressed;
+    if (!invisPierced) {
+      invisibilityMiss =
+        options.targetDusted === true ? CONCEALMENT_MISS_CHANCE_PERCENT : TOTAL_CONCEALMENT_MISS_CHANCE_PERCENT;
+    }
+  }
+
+  // Channel 2 & 3: Natural Darkness / Shadowy vs. Magical Darkness
+  let darknessMiss = 0;
+  const isMagicalDarkness = options?.isMagicalDarkness === true;
+  if (isMagicalDarkness) {
+    const seesMagicalDark =
+      trueSeeingActive || (senses.seeInDarkness === true && senses.darkvisionRangeFt >= distanceFt);
+    if (!seesMagicalDark) {
+      if (illumination === 'darkness') {
+        darknessMiss = TOTAL_CONCEALMENT_MISS_CHANCE_PERCENT;
+      } else if (illumination === 'shadowy') {
+        darknessMiss = CONCEALMENT_MISS_CHANCE_PERCENT;
+      }
+    }
+  } else {
+    const seesNaturalDark = senses.darkvisionRangeFt >= distanceFt || trueSeeingActive || targetDarknessSuppressed;
+    const seesShadowy = senses.lowLightVision || seesNaturalDark;
+    if (illumination === 'darkness' && !seesNaturalDark) {
+      darknessMiss = TOTAL_CONCEALMENT_MISS_CHANCE_PERCENT;
+    } else if (illumination === 'shadowy' && !seesShadowy) {
+      darknessMiss = CONCEALMENT_MISS_CHANCE_PERCENT;
+    }
+  }
+
+  // Channel 4: Magical / Glamer Concealment (Blur, Displacement, Shadow-stuff, magical visual fog)
+  const rawMagicalConcealment = Math.max(
+    options?.targetBlurred === true ? CONCEALMENT_MISS_CHANCE_PERCENT : 0,
+    options?.targetMagicalConcealmentPercent ?? 0
+  );
+  const magicalConcealmentMiss =
+    rawMagicalConcealment > 0 && !trueSeeingActive && !pierceMagical && !targetMagicalSuppressed
+      ? rawMagicalConcealment
+      : 0;
+
+  // Channel 5: Natural Physical Obscurement (conjured fog/mist, foliage/undergrowth/smoke tiles, physical terrain)
+  // NEVER pierced by True Seeing, See Invisibility, Glitterdust, Faerie Fire, or Pierce Magical Concealment.
+  const rawNaturalConcealment = options?.targetNaturalConcealmentPercent ?? 0;
+  const naturalConcealmentMiss = rawNaturalConcealment > 0 && !pierceNatural ? rawNaturalConcealment : 0;
+
+  const rawMax = Math.max(invisibilityMiss, darknessMiss, magicalConcealmentMiss, naturalConcealmentMiss);
+  const missChance: 0 | 20 | 50 =
+    rawMax >= TOTAL_CONCEALMENT_MISS_CHANCE_PERCENT
+      ? TOTAL_CONCEALMENT_MISS_CHANCE_PERCENT
+      : rawMax > 0
+        ? CONCEALMENT_MISS_CHANCE_PERCENT
+        : 0;
+
+  const visible = missChance < TOTAL_CONCEALMENT_MISS_CHANCE_PERCENT;
 
   return {
     visible,

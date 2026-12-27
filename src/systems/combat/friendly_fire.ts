@@ -31,6 +31,7 @@ import { assertNever } from '../../utils/assert.ts';
 import { getFactionRelation, isHostile } from '../../utils/faction.ts';
 import { getPositionFootprintCells } from '../../utils/footprint_geometry.ts';
 import { getBresenhamLine, getBresenhamLine3D } from '../../utils/grid.ts';
+import { resolveActorConditionSemantics } from '../status/status_condition_semantics.ts';
 
 /**
  * Optional behavioral overrides supplied to {@link canAttackHarmTarget}.
@@ -134,13 +135,11 @@ export function isOffensiveItemEffect(
  * @returns True when reckless mental-break/confusion override is active.
  */
 export function isActorRecklessOverrideActive(state: Readonly<GameState>, actorId: EntityId): boolean {
+  if (resolveActorConditionSemantics(state, actorId).causesConfusion) {
+    return true;
+  }
   const statusComp = getComponent(state, actorId, ComponentType.StatusEffects) as StatusEffectsComponent | undefined;
-  if (
-    statusComp?.activeEffects.some(
-      (eff) =>
-        state.campaign.status[eff.effectId]?.flags?.confused === true || RECKLESS_OVERRIDE_STATUS_IDS.has(eff.effectId)
-    )
-  ) {
+  if (statusComp?.activeEffects.some((eff) => RECKLESS_OVERRIDE_STATUS_IDS.has(eff.effectId))) {
     return true;
   }
   const memoryComp = getComponent(state, actorId, ComponentType.Memory) as MemoryComponent | undefined;

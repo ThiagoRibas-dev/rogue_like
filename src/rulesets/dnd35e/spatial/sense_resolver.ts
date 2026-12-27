@@ -7,12 +7,19 @@ import {
   ComponentType,
   type FighterComponent,
   type PositionComponent,
-  type StatusEffectsComponent
+  type StatusEffectsComponent,
+  type TagsComponent
 } from '../../../types/components.types.ts';
 import type { EntityId, GameState } from '../../../types/game-state.types.ts';
 import { isHostile } from '../../../utils/faction.ts';
 import { evaluateDnD35eEntityDAG, type DnD35EntityDAGResult } from '../cartridge/dnd35e_dag_adapter.ts';
-import { DND35E_SENSE_STAT_KEY, DND35E_TRAIT_TAG } from '../constants/protocol_keys.constants.ts';
+import {
+  DND35E_RULE_KEY,
+  DND35E_SENSE_STAT_KEY,
+  DND35E_STAT_TARGET,
+  DND35E_STATUS_TAG,
+  DND35E_TRAIT_TAG
+} from '../constants/protocol_keys.constants.ts';
 import { parseParameterizedFeatId } from '../effect_bundle.ts';
 import { evaluateActiveSpellAuraContributions } from '../magic/spell_aura_resolver.ts';
 import { resolveTypedModifiers } from '../modifiers/stacking_engine.ts';
@@ -24,11 +31,19 @@ import {
   type DnD35PoolActionDescriptor,
   type DnD35SystemContent
 } from '../types/dnd35e_system.types.ts';
+import {
+  evaluateConcealmentAndSenses,
+  evaluateSpatialObscurementAlongRay,
+  resolveTileLightReading,
+  TOTAL_CONCEALMENT_MISS_CHANCE_PERCENT
+} from './cover_senses.ts';
 import { measureFootprintToFootprintDistanceFt } from './footprint_resolver.ts';
 
 const DEFAULT_TAG_DARKVISION_FT = 60;
 const DEFAULT_TAG_TREMORSENSE_FT = 60;
 const DEFAULT_TAG_SCENT_FT = 30;
+const DEFAULT_TRUE_SEEING_RANGE_FT = 120;
+const DUSTED_TAG_ID = 'dusted';
 const ROUNDS_PER_MINUTE = 10;
 const DOWNWIND_SCENT_MULTIPLIER = 2;
 const UPWIND_SCENT_MULTIPLIER = 0.5;
@@ -147,6 +162,16 @@ export function resolveActorEffectiveSensoryProfile(
   }
 
   const seeInDarkness = tags.includes(DND35E_TRAIT_TAG.SeeInDarkness);
+  const seeInvisibility =
+    directSenses?.seeInvisibility === true ||
+    tags.includes(DND35E_STATUS_TAG.SenseSeeInvisibility) ||
+    (dag?.ruleOverrides?.some((r) => r.ruleKey === DND35E_RULE_KEY.SeeInvisibilityActive && r.value === true) ?? false);
+  const trueSeeingRangeFt = Math.max(
+    directSenses?.trueSeeingRangeFt ?? 0,
+    tags.includes(DND35E_STATUS_TAG.SenseTrueSeeing) || tags.includes(DND35E_TRAIT_TAG.TrueSeeing)
+      ? DEFAULT_TRUE_SEEING_RANGE_FT
+      : 0
+  );
   return {
     lowLightVision,
     darkvisionRangeFt,
@@ -154,7 +179,188 @@ export function resolveActorEffectiveSensoryProfile(
     blindsightRangeFt,
     tremorsenseRangeFt,
     scentRangeFt,
-    ...(seeInDarkness ? { seeInDarkness: true } : {})
+    ...(seeInDarkness ? { seeInDarkness: true } : {}),
+    ...(seeInvisibility ? { seeInvisibility: true } : {}),
+    ...(trueSeeingRangeFt > 0 ? { trueSeeingRangeFt } : {})
+  };
+}
+
+/** Resolved visual concealment + non-visual miss chance returned by the canonical combat perception SPOC. */
+export interface ActorCombatConcealmentResult {
+  readonly visualConcealmentPercent: number;
+  readonly nonVisualMissChancePercent: number;
+  readonly visible: boolean;
+  readonly pinpointed: boolean;
+  readonly blocksAoO: boolean;
+}
+
+function hasRuleFlag(evalResult: DnD35EntityDAGResult | null | undefined, ruleKey: string): boolean {
+  return evalResult?.ruleOverrides?.some((r) => r.ruleKey === ruleKey && r.value === true) ?? false;
+}
+
+function isTargetPhysicallyDusted(state: GameState, targetId: EntityId): boolean {
+  const statusComp = getComponent(state, targetId, ComponentType.StatusEffects) as StatusEffectsComponent | undefined;
+  if (
+    statusComp?.activeEffects.some(
+      (e) =>
+        (e.duration > 0 || e.isPermanent === true) && (e.effectId === DUSTED_TAG_ID || e.baseStatusId === DUSTED_TAG_ID)
+    )
+  ) {
+    return true;
+  }
+  const tags = getComponent(state, targetId, ComponentType.Tags) as TagsComponent | undefined;
+  return tags?.tags.includes(DUSTED_TAG_ID) ?? false;
+}
+
+/**
+ * Canonical SPOC resolving visual concealment (`0 | 20 | 50`) and independent non-visual miss chance
+ * (e.g., *Incorporeal* 50%) between an observer/attacker and a target/defender.
+ * Used uniformly by melee, ranged, spell-strike, and stealth checks.
+ */
+export function resolveActorCombatConcealment(params: {
+  readonly state: GameState;
+  readonly observerId: EntityId;
+  readonly targetId: EntityId;
+  readonly observerEval?: DnD35EntityDAGResult | null | undefined;
+  readonly targetEval?: DnD35EntityDAGResult | null | undefined;
+  readonly observerPos?: PositionComponent | undefined;
+  readonly targetPos?: PositionComponent | undefined;
+  readonly attackEffectTags?: ReadonlyArray<string> | undefined;
+  readonly explicitNaturalConcealmentPercent?: number | undefined;
+  readonly observerAvertingGaze?: boolean | undefined;
+  readonly targetGrounded?: boolean | undefined;
+}): ActorCombatConcealmentResult {
+  const { state, observerId, targetId } = params;
+  const obsEval = params.observerEval !== undefined ? params.observerEval : evaluateDnD35eEntityDAG(state, observerId);
+  const tgtEval = params.targetEval !== undefined ? params.targetEval : evaluateDnD35eEntityDAG(state, targetId);
+  const obsPos =
+    params.observerPos ?? (getComponent(state, observerId, ComponentType.Position) as PositionComponent | undefined);
+  const tgtPos =
+    params.targetPos ?? (getComponent(state, targetId, ComponentType.Position) as PositionComponent | undefined);
+
+  const obsSelfTags = obsEval?.selfTags ?? [];
+  const tgtSelfTags = tgtEval?.selfTags ?? [];
+
+  // Resolve non-visual miss chance (e.g. Incorporeal 50%) honoring attack effectTags (force, ghost_touch).
+  let nonVisualMissChancePercent = 0;
+  if (tgtEval) {
+    const nonVisualMods = (tgtEval.statModifiers ?? []).filter(
+      (m) => m.targetStat === DND35E_STAT_TARGET.NonVisualMissChance
+    );
+    if (nonVisualMods.length > 0) {
+      nonVisualMissChancePercent = Math.min(
+        100,
+        Math.max(
+          0,
+          resolveTypedModifiers(nonVisualMods, {
+            selfTags: tgtSelfTags,
+            targetTags: obsSelfTags,
+            effectTags: params.attackEffectTags ?? []
+          })
+        )
+      );
+    } else if (tgtEval.dagResult.nonVisualMissChancePercent !== undefined) {
+      nonVisualMissChancePercent = tgtEval.dagResult.nonVisualMissChancePercent;
+    }
+  }
+
+  // Strictly directional flags: observer piercing vs. target outlining/suppression.
+  const observerBlinded =
+    obsSelfTags.includes(DND35E_STATUS_TAG.ConditionBlinded) ||
+    (obsEval?.dndData?.conditions?.includes('blinded') ?? false);
+  const pierceMagicalConcealment = hasRuleFlag(obsEval, DND35E_RULE_KEY.PierceMagicalConcealment);
+  const pierceNaturalConcealment = hasRuleFlag(obsEval, DND35E_RULE_KEY.PierceNaturalConcealment);
+
+  const suppressTargetInvisibility =
+    hasRuleFlag(tgtEval, DND35E_RULE_KEY.SuppressTargetInvisibility) ||
+    hasRuleFlag(tgtEval, DND35E_RULE_KEY.NegateInvisibilityConcealment);
+  const suppressTargetMagicalConcealment = hasRuleFlag(tgtEval, DND35E_RULE_KEY.SuppressTargetMagicalConcealment);
+  const suppressTargetDarknessConcealment = hasRuleFlag(tgtEval, DND35E_RULE_KEY.SuppressTargetDarknessConcealment);
+
+  const dagMagicalConcealment = tgtEval?.dagResult.magicalConcealmentPercent ?? 0;
+  const dagNaturalConcealment = Math.max(
+    tgtEval?.dagResult.naturalConcealmentPercent ?? 0,
+    params.explicitNaturalConcealmentPercent ?? 0
+  );
+
+  if (!obsPos || !tgtPos) {
+    let fallbackVisual = 0;
+    if (observerBlinded) {
+      fallbackVisual = TOTAL_CONCEALMENT_MISS_CHANCE_PERCENT;
+    } else {
+      const magSurvives = !pierceMagicalConcealment && !suppressTargetMagicalConcealment ? dagMagicalConcealment : 0;
+      const natSurvives = !pierceNaturalConcealment ? dagNaturalConcealment : 0;
+      fallbackVisual = Math.max(magSurvives, natSurvives);
+    }
+    if (params.observerAvertingGaze === true) {
+      fallbackVisual = Math.max(fallbackVisual, TOTAL_CONCEALMENT_MISS_CHANCE_PERCENT);
+    }
+    return {
+      visualConcealmentPercent: fallbackVisual,
+      nonVisualMissChancePercent,
+      visible: fallbackVisual < TOTAL_CONCEALMENT_MISS_CHANCE_PERCENT,
+      pinpointed: fallbackVisual < TOTAL_CONCEALMENT_MISS_CHANCE_PERCENT,
+      blocksAoO: fallbackVisual >= TOTAL_CONCEALMENT_MISS_CHANCE_PERCENT
+    };
+  }
+
+  const distanceFt = measureFootprintToFootprintDistanceFt(
+    obsPos.x,
+    obsPos.y,
+    obsPos.footprintWidth ?? 1,
+    obsPos.footprintHeight ?? 1,
+    tgtPos.x,
+    tgtPos.y,
+    tgtPos.footprintWidth ?? 1,
+    tgtPos.footprintHeight ?? 1
+  );
+  const spatialObscurement = evaluateSpatialObscurementAlongRay(state, obsPos, tgtPos, distanceFt);
+  const tileLight = resolveTileLightReading(state, tgtPos.x, tgtPos.y, undefined, tgtPos.z ?? 0);
+  const rawObserverSenses = resolveActorEffectiveSensoryProfile(state, observerId, obsEval);
+  const effScentRangeFt = resolveEffectiveScentDetectionRangeFt({
+    baseScentRangeFt: rawObserverSenses.scentRangeFt,
+    targetModifiers: tgtEval?.statModifiers,
+    targetSelfTags: tgtSelfTags
+  });
+  const observerSenses: SensoryProfile = { ...rawObserverSenses, scentRangeFt: effScentRangeFt };
+  const targetInvisible =
+    tgtSelfTags.includes(DND35E_TRAIT_TAG.Invisible) ||
+    tgtSelfTags.includes(DND35E_STATUS_TAG.ConditionInvisible) ||
+    tgtSelfTags.includes(DND35E_STATUS_TAG.Invisible) ||
+    hasRuleFlag(tgtEval, DND35E_RULE_KEY.Invisible);
+  const targetBlurred = tgtSelfTags.includes(DND35E_TRAIT_TAG.Blurred);
+  const targetDusted = isTargetPhysicallyDusted(state, targetId);
+
+  const combinedMagical = Math.max(dagMagicalConcealment, spatialObscurement.magicalVisualPercent);
+  const combinedNatural = Math.max(dagNaturalConcealment, spatialObscurement.naturalPhysicalPercent);
+
+  const sensory = evaluateConcealmentAndSenses(tileLight.level, obsPos, tgtPos, observerSenses, {
+    ...(observerBlinded ? { observerBlinded: true } : {}),
+    ...(targetInvisible ? { targetInvisible: true } : {}),
+    ...(targetBlurred ? { targetBlurred: true } : {}),
+    ...(targetDusted ? { targetDusted: true } : {}),
+    ...(params.targetGrounded !== undefined ? { targetGrounded: params.targetGrounded } : {}),
+    ...(suppressTargetInvisibility ? { suppressTargetInvisibility: true } : {}),
+    ...(suppressTargetMagicalConcealment ? { suppressTargetMagicalConcealment: true } : {}),
+    ...(suppressTargetDarknessConcealment ? { suppressTargetDarknessConcealment: true } : {}),
+    ...(pierceMagicalConcealment ? { pierceMagicalConcealment: true } : {}),
+    ...(pierceNaturalConcealment ? { pierceNaturalConcealment: true } : {}),
+    ...(combinedMagical > 0 ? { targetMagicalConcealmentPercent: combinedMagical } : {}),
+    ...(combinedNatural > 0 ? { targetNaturalConcealmentPercent: combinedNatural } : {}),
+    ...(tileLight.isMagicalDarkness === true ? { isMagicalDarkness: true } : {})
+  });
+
+  let visualConcealmentPercent: number = sensory.missChancePercent;
+  if (params.observerAvertingGaze === true) {
+    visualConcealmentPercent = Math.max(visualConcealmentPercent, TOTAL_CONCEALMENT_MISS_CHANCE_PERCENT);
+  }
+
+  return {
+    visualConcealmentPercent,
+    nonVisualMissChancePercent,
+    visible: visualConcealmentPercent < TOTAL_CONCEALMENT_MISS_CHANCE_PERCENT,
+    pinpointed: sensory.pinpointed,
+    blocksAoO: visualConcealmentPercent >= TOTAL_CONCEALMENT_MISS_CHANCE_PERCENT
   };
 }
 

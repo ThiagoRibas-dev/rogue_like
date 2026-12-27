@@ -51,6 +51,9 @@ export interface DnD35ResolvedActorStats {
     Readonly<Partial<Record<'land' | 'fly' | 'swim' | 'climb' | 'burrow', number>>> | undefined;
   readonly fortificationPercent?: number | undefined;
   readonly concealmentMissChancePercent?: number | undefined;
+  readonly magicalConcealmentPercent?: number | undefined;
+  readonly naturalConcealmentPercent?: number | undefined;
+  readonly nonVisualMissChancePercent?: number | undefined;
   readonly flankingBonus?: number | undefined;
   readonly initiativeBonus?: number | undefined;
   readonly initiative?: number | undefined;
@@ -596,6 +599,7 @@ export interface DnD35ImbuedTouchSpell {
 export interface DnD35ActorSpellLikeAbilityEntry {
   readonly spellId: string;
   readonly usesPerDay: number;
+  readonly sharedPoolId?: string | undefined;
   readonly casterLevelFormula: 'total_hd' | 'class_level' | 'racial_hd' | 'fixed' | 'tier_or_caster_level';
   readonly fixedCasterLevel?: number | undefined;
   readonly classId?: string | undefined;

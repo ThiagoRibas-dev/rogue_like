@@ -529,9 +529,11 @@ export function collectRaceSlaUnlocks(
       const prev = slaMap.get(grant.spellId);
       const resolvedFormula: DnD35ActorSpellLikeAbilityEntry['casterLevelFormula'] =
         grant.casterLevelFormula ?? (grant.casterLevel !== undefined ? 'fixed' : 'total_hd');
+      const resolvedSharedPoolId = grant.sharedPoolId ?? prev?.sharedPoolId;
       slaMap.set(grant.spellId, {
         spellId: grant.spellId,
         usesPerDay: mergeSlaUsesPerDay(prev?.usesPerDay, grant.usesPerDay),
+        ...(resolvedSharedPoolId !== undefined ? { sharedPoolId: resolvedSharedPoolId } : {}),
         casterLevelFormula: resolvedFormula,
         ...(grant.casterLevel !== undefined
           ? { fixedCasterLevel: grant.casterLevel }

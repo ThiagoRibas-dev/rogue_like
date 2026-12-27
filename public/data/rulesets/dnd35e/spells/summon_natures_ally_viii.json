@@ -1,0 +1,58 @@
+{
+  "summon_natures_ally_viii": {
+    "id": "summon_natures_ally_viii",
+    "name": "Summon Nature's Ally VIII",
+    "sourceOrigin": "srd",
+    "description": "Summons powerful natural allies, multiple dire bears, elementals, or unicorns to fight on your behalf.",
+    "level": 8,
+    "levelByClass": {
+      "druid": 8
+    },
+    "levelByDomain": {
+      "animal": 8
+    },
+    "levelByAccessTag": {},
+    "school": "conjuration",
+    "subschool": "summoning",
+    "descriptors": [],
+    "classification": "spell",
+    "castingTime": "1_round",
+    "range": "close",
+    "duration": "1 round/level",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": false,
+      "focus": false,
+      "divineFocus": true,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": false,
+    "savingThrow": {
+      "saveType": "none",
+      "effect": "none"
+    },
+    "effectUnits": [
+      {
+        "unitId": "sna_viii_summon",
+        "type": "summon",
+        "summonPool": [
+          { "raceId": "dire_bear", "countDice": "1d3", "minCasterLevel": 1 },
+          { "raceId": "elemental_air", "countDice": "1d3", "minCasterLevel": 1 },
+          { "raceId": "elemental_earth", "countDice": "1d3", "minCasterLevel": 1 },
+          { "raceId": "elemental_fire", "countDice": "1d3", "minCasterLevel": 1 },
+          { "raceId": "elemental_water", "countDice": "1d3", "minCasterLevel": 1 },
+          { "raceId": "unicorn", "countDice": "1d4+1", "minCasterLevel": 1 }
+        ]
+      }
+    ],
+    "tags": [
+      "divine",
+      "conjuration",
+      "summoning",
+      "nature"
+    ]
+  }
+}

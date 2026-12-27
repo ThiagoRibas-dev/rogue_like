@@ -172,6 +172,19 @@ export function executeCombatStrikeExchange(params: StrikeExchangeParams): Strik
         })
       : strikeChain;
 
+  const sysContent = getDnD35SystemContent(runningState.campaign);
+  const { attackerWeaponRiders, strikeWeaponTags, bypassTags } = collectAttackerWeaponStrikeRidersAndBypassTags({
+    state: runningState,
+    attackerId,
+    attackerData,
+    attackerSelfTags,
+    defenderSelfTags,
+    strike,
+    extraBypassTags: params.strikeOverlay?.extraBypassTags,
+    strikeOverlay: params.strikeOverlay,
+    sysContent
+  });
+
   const preContext = resolveStrikePreAttackContext(
     runningState,
     attackerId,
@@ -185,21 +198,9 @@ export function executeCombatStrikeExchange(params: StrikeExchangeParams): Strik
     defenderSelfTags,
     attackerEval,
     defenderEval,
-    params.isChargeAttack
+    params.isChargeAttack,
+    bypassTags
   );
-
-  const sysContent = getDnD35SystemContent(runningState.campaign);
-  const { attackerWeaponRiders, strikeWeaponTags, bypassTags } = collectAttackerWeaponStrikeRidersAndBypassTags({
-    state: runningState,
-    attackerId,
-    attackerData,
-    attackerSelfTags,
-    defenderSelfTags,
-    strike,
-    extraBypassTags: params.strikeOverlay?.extraBypassTags,
-    strikeOverlay: params.strikeOverlay,
-    sysContent
-  });
   const planarCheck = isAttackBlockedByPlanarPhase(attackerData, defenderData, bypassTags);
   if (planarCheck.blocked) {
     return {
@@ -341,6 +342,7 @@ export function executeCombatStrikeExchange(params: StrikeExchangeParams): Strik
     strikeLabel: preContext.strikeLabel,
     effectiveAttackBonus: preContext.effectiveAttackBonus,
     concealmentMissChance: preContext.concealmentMissChance,
+    nonVisualMissChance: preContext.nonVisualMissChance,
     attackerSelfTags,
     defenderSelfTags,
     defenderData,

@@ -1,0 +1,60 @@
+{
+  "summon_monster_ix": {
+    "id": "summon_monster_ix",
+    "name": "Summon Monster IX",
+    "sourceOrigin": "srd",
+    "description": "Summons mighty extraplanar allies—archons, fiends, or elder elementals—to battle your enemies.",
+    "level": 9,
+    "levelByClass": {
+      "cleric": 9,
+      "sorcerer": 9,
+      "wizard": 9
+    },
+    "levelByDomain": {},
+    "levelByAccessTag": {},
+    "school": "conjuration",
+    "subschool": "summoning",
+    "descriptors": [],
+    "classification": "spell",
+    "castingTime": "1_round",
+    "range": "close",
+    "duration": "1 round/level",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": false,
+      "focus": true,
+      "divineFocus": true,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": false,
+    "savingThrow": {
+      "saveType": "none",
+      "effect": "none"
+    },
+    "effectUnits": [
+      {
+        "unitId": "sm_ix_summon",
+        "type": "summon",
+        "summonPool": [
+          { "raceId": "lantern_archon", "countDice": "1d4+1", "minCasterLevel": 1 },
+          { "raceId": "unicorn", "templateId": "celestial", "countDice": "1d4+1", "minCasterLevel": 1 },
+          { "raceId": "bearded_devil", "countDice": "1d4+1", "minCasterLevel": 1 },
+          { "raceId": "vrock", "countDice": "1d3", "minCasterLevel": 1 },
+          { "raceId": "elemental_air", "countDice": "1", "minCasterLevel": 1 },
+          { "raceId": "elemental_earth", "countDice": "1", "minCasterLevel": 1 },
+          { "raceId": "elemental_fire", "countDice": "1", "minCasterLevel": 1 },
+          { "raceId": "elemental_water", "countDice": "1", "minCasterLevel": 1 }
+        ]
+      }
+    ],
+    "tags": [
+      "arcane",
+      "divine",
+      "conjuration",
+      "summoning"
+    ]
+  }
+}

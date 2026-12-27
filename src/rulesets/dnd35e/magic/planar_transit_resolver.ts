@@ -364,7 +364,20 @@ export function executePlanarTransitEffect(params: {
     new Set([targetId, ...(params.linkedTargetIds ?? []).slice(0, descriptor.linkedWillingMaxTargets)])
   );
 
-  if (descriptor.transitKind === 'short_range_teleport' || descriptor.transitKind === 'long_range_teleport') {
+  const isCoordinateShift =
+    descriptor.transitKind === 'plane_shift' &&
+    (() => {
+      const cPos = getComponent(nextState, targetId, ComponentType.Position) as PositionComponent | undefined;
+      if (!cPos) return false;
+      const destZ = targetPos.z ?? cPos.z ?? 0;
+      return targetPos.x !== cPos.x || targetPos.y !== cPos.y || destZ !== (cPos.z ?? 0);
+    })();
+
+  if (
+    descriptor.transitKind === 'short_range_teleport' ||
+    descriptor.transitKind === 'long_range_teleport' ||
+    isCoordinateShift
+  ) {
     const casterPos = getComponent(nextState, targetId, ComponentType.Position) as PositionComponent | undefined;
     const destZ = targetPos.z ?? casterPos?.z ?? 0;
     if (!isInMapBounds(nextState.map, targetPos.x, targetPos.y, destZ)) {

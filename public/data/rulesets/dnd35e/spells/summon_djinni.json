@@ -1,0 +1,56 @@
+{
+  "summon_djinni": {
+    "id": "summon_djinni",
+    "name": "Summon Djinni",
+    "sourceOrigin": "srd",
+    "description": "Summons a djinni from the Elemental Plane of Air to serve you in combat and aerial skirmishes.",
+    "level": 7,
+    "levelByClass": {},
+    "levelByDomain": {},
+    "levelByAccessTag": {},
+    "school": "conjuration",
+    "subschool": "summoning",
+    "descriptors": [
+      "air"
+    ],
+    "classification": "spell",
+    "castingTime": "standard",
+    "range": "close",
+    "duration": "1 round/level",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": false,
+      "focus": false,
+      "divineFocus": false,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": false,
+    "savingThrow": {
+      "saveType": "none",
+      "effect": "none"
+    },
+    "effectUnits": [
+      {
+        "unitId": "summon_djinni_unit",
+        "type": "summon",
+        "summonPool": [
+          {
+            "raceId": "djinni",
+            "countDice": "1",
+            "minCasterLevel": 1
+          }
+        ]
+      }
+    ],
+    "tags": [
+      "arcane",
+      "divine",
+      "conjuration",
+      "summoning",
+      "air"
+    ]
+  }
+}

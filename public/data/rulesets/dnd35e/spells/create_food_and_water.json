@@ -1,0 +1,85 @@
+{
+  "create_food_and_water": {
+    "id": "create_food_and_water",
+    "name": "Create Food and Water",
+    "sourceOrigin": "srd",
+    "description": "Conjures wholesome food and drinkable water sufficient to sustain three humans or one horse per caster level for 24 hours.",
+    "level": 3,
+    "levelByClass": {
+      "cleric": 3
+    },
+    "levelByDomain": {},
+    "levelByAccessTag": {},
+    "school": "conjuration",
+    "subschool": "creation",
+    "descriptors": [],
+    "classification": "spell",
+    "castingTime": "10_minutes",
+    "range": "close",
+    "duration": "24 hours",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": false,
+      "focus": false,
+      "divineFocus": false,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": false,
+    "savingThrow": {
+      "saveType": "none",
+      "effect": "none"
+    },
+    "targeting": {
+      "mode": "area",
+      "validTargetCategories": [
+        "self",
+        "ally"
+      ]
+    },
+    "aoeShape": "burst",
+    "aoeRadiusFt": 5,
+    "effectUnits": [
+      {
+        "unitId": "cfaw_water_spawn",
+        "targetRole": "area_occupant",
+        "type": "fluid_spawn",
+        "fluidKind": "water",
+        "depth": 2,
+        "radiusTiles": 1
+      },
+      {
+        "unitId": "cfaw_sustenance",
+        "targetRole": "area_occupant",
+        "type": "stat_bundle",
+        "effectBundle": {
+          "bundleId": "create_food_and_water_bundle",
+          "name": "Sustained by Conjured Food",
+          "category": "trait",
+          "usageMode": "passive",
+          "modifiers": [],
+          "ruleOverrides": [],
+          "grantedTags": [
+            "trait:sustenance"
+          ],
+          "grantedFeats": [],
+          "virtualFeatGrants": [],
+          "classSkillsAdded": [],
+          "immunities": [],
+          "vulnerabilities": [],
+          "energyResistances": {},
+          "activatedAbilities": []
+        }
+      }
+    ],
+    "tags": [
+      "divine",
+      "conjuration",
+      "creation",
+      "sustenance",
+      "utility"
+    ]
+  }
+}

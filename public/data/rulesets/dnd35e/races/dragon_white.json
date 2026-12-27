@@ -768,6 +768,14 @@
           "scalingAbility": "cha"
         }
       ],
+      "8": [
+        {
+          "spellId": "freezing_fog",
+          "usesPerDay": 3,
+          "casterLevelFormula": "tier_or_caster_level",
+          "scalingAbility": "cha"
+        }
+      ],
       "10": [
         {
           "spellId": "wall_of_ice",

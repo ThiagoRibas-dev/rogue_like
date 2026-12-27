@@ -202,6 +202,15 @@ export function processMoveIntent(
       targetZ
     });
     if (occupancyZ.meleeTargetId !== undefined) {
+      if (condSemantics.blocksAttacks) {
+        return {
+          state: reportActorActionBlocked(state, entityId, {
+            headText: 'Attack Blocked',
+            logMessage: 'Active status conditions prevent offensive actions.'
+          }),
+          success: false
+        };
+      }
       return processMeleeAttackIntent(state, {
         type: IntentType.MeleeAttack,
         entityId,
@@ -269,6 +278,7 @@ export function processMoveIntent(
   }
 
   // 1. Multi-Tile Footprint Placement, Hard-Corner Diagonals & SRD Squeezing
+  const ruleset = getActiveRuleset(state);
   const placement = resolveMovementFootprintPlacement({
     state,
     entityId,
@@ -276,7 +286,9 @@ export function processMoveIntent(
     dx,
     dy,
     targetZ,
-    canTraverse: (def, tx, ty) => canTraverseTile(def, movementModes, state, tx, ty, targetZ)
+    canTraverse: (def, tx, ty) =>
+      canTraverseTile(def, movementModes, state, tx, ty, targetZ) ||
+      (def !== undefined && ruleset.canActorPassSolidObstacle?.(state, entityId, def, tx, ty, targetZ) === true)
   });
 
   if (!placement.valid) {
@@ -352,6 +364,15 @@ export function processMoveIntent(
   });
 
   if (occupancy.meleeTargetId !== undefined) {
+    if (condSemantics.blocksAttacks) {
+      return {
+        state: reportActorActionBlocked(state, entityId, {
+          headText: 'Attack Blocked',
+          logMessage: 'Active status conditions prevent offensive actions.'
+        }),
+        success: false
+      };
+    }
     return processMeleeAttackIntent(state, {
       type: IntentType.MeleeAttack,
       entityId,
@@ -484,6 +505,15 @@ export function processMoveIntent(
             verb: 'open',
             target: { type: 'entity', entityId: blockedByEntityId }
           });
+        }
+        if (condSemantics.blocksAttacks) {
+          return {
+            state: reportActorActionBlocked(state, entityId, {
+              headText: 'Attack Blocked',
+              logMessage: 'Active status conditions prevent offensive actions.'
+            }),
+            success: false
+          };
         }
         return processMeleeAttackIntent(state, {
           type: IntentType.MeleeAttack,

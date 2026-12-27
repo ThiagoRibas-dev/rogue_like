@@ -25,8 +25,12 @@ export interface AttackRollParams {
   readonly bonusUnmultipliedDice?: ReadonlyArray<string>;
   readonly precisionDice?: ReadonlyArray<string>;
   readonly concealmentMissChancePercent?: number;
+  /** Independent non-visual miss chance % (e.g., *Incorporeal* 50%), never bypassed by visual senses or plain Blind-Fight. */
+  readonly nonVisualMissChancePercent?: number;
   readonly fortificationPercent?: number;
   readonly hasBlindFight?: boolean;
+  /** True only when an ability explicitly allows rerolling non-visual miss chance (e.g., Smite vs. Incorporeal). */
+  readonly canRerollNonVisualMissChance?: boolean;
   readonly targetImmuneToCrits?: boolean;
   readonly forcedAttackRoll?: number;
   readonly forcedConfirmRoll?: number;
@@ -45,6 +49,7 @@ export interface AttackRollParams {
 /** Result of resolving a single attack roll, concealment check, and critical confirmation. */
 export interface AttackResolutionResult {
   readonly missedDueToConcealment: boolean;
+  readonly missedDueToNonVisual?: boolean | undefined;
   readonly hit: boolean;
   readonly isThreat: boolean;
   readonly isCriticalConfirmed: boolean;
@@ -112,6 +117,30 @@ export function resolveAttackRoll(params: AttackRollParams): AttackResolutionRes
     if (missed) {
       return {
         missedDueToConcealment: true,
+        hit: false,
+        isThreat: false,
+        isCriticalConfirmed: false,
+        naturalAttackRoll: 0,
+        totalAttackRoll: 0,
+        totalDamage: 0,
+        baseMultipliedDamage: 0,
+        unmultipliedExtraDamage: 0
+      };
+    }
+  }
+
+  const nonVisualMissChance = params.nonVisualMissChancePercent ?? 0;
+  if (nonVisualMissChance > 0) {
+    const firstRoll = Math.floor(rng.getUniform() * PERCENT_ROLL_MODULUS) + 1;
+    let missedNonVisual = firstRoll <= nonVisualMissChance;
+    if (missedNonVisual && params.canRerollNonVisualMissChance === true) {
+      const reroll = Math.floor(rng.getUniform() * PERCENT_ROLL_MODULUS) + 1;
+      missedNonVisual = reroll <= nonVisualMissChance;
+    }
+    if (missedNonVisual) {
+      return {
+        missedDueToConcealment: true,
+        missedDueToNonVisual: true,
         hit: false,
         isThreat: false,
         isCriticalConfirmed: false,

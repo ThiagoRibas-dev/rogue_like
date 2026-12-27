@@ -453,6 +453,7 @@ function canModeTraverseEvaluation(
 
 function evaluateFootprintMaxTier(
   state: GameState,
+  entityId: EntityId,
   anchorX: number,
   anchorY: number,
   width: number,
@@ -470,6 +471,7 @@ function evaluateFootprintMaxTier(
   let enteredHazard = false;
   let blockedReason: DisplacementResult['stopReason'] | undefined;
   let collidedTileId: string | undefined;
+  const ruleset = getActiveRuleset(state);
 
   const sampleCells: Array<{ readonly tx: number; readonly ty: number; readonly tz: number }> = [];
   if (footprintCells !== undefined && footprintCells.length > 0) {
@@ -496,6 +498,12 @@ function evaluateFootprintMaxTier(
     }
     if (!canModeTraverseEvaluation(evalRes, context, tileDef)) {
       if (evalRes.passability === 'solid_obstacle') {
+        if (
+          tileDef !== undefined &&
+          ruleset.canActorPassSolidObstacle?.(state, entityId, tileDef, tx, ty, tz) === true
+        ) {
+          continue;
+        }
         return {
           allowed: false,
           enteredHazard: false,
@@ -614,12 +622,14 @@ export function displaceEntityStep(params: {
   let activeFootprintCells: ReadonlyArray<VoxelOffset> | undefined = fromPos.footprintCells;
   let enteredHazard = false;
 
+  const activeRuleset = getActiveRuleset(state);
   if (precomputedPlacement === undefined && (context.mode === 'teleport' || !isAdjacentStep)) {
     width = profile.baseWidth;
     height = profile.baseHeight;
     isSqueezing = false;
     const tierCheck = evaluateFootprintMaxTier(
       state,
+      entityId,
       anchorX,
       anchorY,
       width,
@@ -657,12 +667,15 @@ export function displaceEntityStep(params: {
             evaluateTileTraversal(tileDef, movementModes, state, tx, ty, resolvedZ),
             context,
             tileDef
-          )
+          ) ||
+          (tileDef !== undefined &&
+            activeRuleset.canActorPassSolidObstacle?.(state, entityId, tileDef, tx, ty, resolvedZ) === true)
       });
 
     if (!placement.valid) {
       const tierCheck = evaluateFootprintMaxTier(
         state,
+        entityId,
         targetX,
         targetY,
         profile.baseWidth,
@@ -697,6 +710,7 @@ export function displaceEntityStep(params: {
 
     const postTierCheck = evaluateFootprintMaxTier(
       state,
+      entityId,
       anchorX,
       anchorY,
       width,

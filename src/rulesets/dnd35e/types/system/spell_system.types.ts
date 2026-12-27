@@ -248,6 +248,14 @@ export const DnD35SpellEffectUnitSchema = z.discriminatedUnion('type', [
         blocksLoS: z.boolean().default(false),
         blocksLoE: z.boolean().default(false)
       })
+      .optional(),
+    obscurementProfile: z
+      .object({
+        kind: z.enum(['natural_physical', 'magical_visual']).default('natural_physical'),
+        closeRangeFt: z.number().int().nonnegative().optional(),
+        closeRangeConcealmentPercent: z.number().min(0).max(100),
+        distantConcealmentPercent: z.number().min(0).max(100)
+      })
       .optional()
   }),
   SpellEffectUnitBaseSchema.extend({
@@ -331,6 +339,7 @@ export const DnD35SpellEffectUnitSchema = z.discriminatedUnion('type', [
     sculptMode: z.enum(['carve', 'shape', 'transmute', 'fill']).default('carve'),
     requiredSourceTags: z.array(z.string()).default([]),
     targetTileId: z.string(),
+    fallbackTileTags: z.array(z.string()).default([]),
     radiusTiles: z.number().int().nonnegative().default(0),
     durationTurnsScaling: DnD35SpellScalingRuleSchema.optional(),
     revertTileId: z.string().optional(),
@@ -458,7 +467,8 @@ export const DnD35SpellEffectUnitSchema = z.discriminatedUnion('type', [
       'long_range_teleport',
       'ethereal_jaunt',
       'blink',
-      'astral_projection'
+      'astral_projection',
+      'plane_shift'
     ]),
     maxRangeFt: z.number().int().nonnegative().optional(),
     endsCasterTurnAfterTransit: z.boolean().default(false),

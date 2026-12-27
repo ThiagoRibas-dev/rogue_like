@@ -1,0 +1,69 @@
+{
+  "wall_of_stone": {
+    "id": "wall_of_stone",
+    "name": "Wall of Stone",
+    "sourceOrigin": "srd",
+    "description": "Creates a permanent wall of solid stone that merges with adjoining rock and blocks movement and line of sight.",
+    "level": 5,
+    "levelByClass": {
+      "cleric": 5,
+      "druid": 6,
+      "sorcerer": 5,
+      "wizard": 5
+    },
+    "levelByDomain": {
+      "earth": 5
+    },
+    "levelByAccessTag": {},
+    "school": "conjuration",
+    "subschool": "creation",
+    "descriptors": [
+      "earth"
+    ],
+    "classification": "spell",
+    "castingTime": "standard",
+    "range": "medium",
+    "duration": "instantaneous",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": true,
+      "focus": false,
+      "divineFocus": true,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": false,
+    "savingThrow": {
+      "saveType": "none",
+      "effect": "none"
+    },
+    "targeting": {
+      "mode": "spatial_zone"
+    },
+    "aoeShape": "wall",
+    "aoeRadiusFt": 5,
+    "effectUnits": [
+      {
+        "unitId": "wall_of_stone_sculpt",
+        "targetRole": "area_occupant",
+        "type": "terrain_sculpt",
+        "sculptMode": "fill",
+        "requiredSourceTags": ["walkable"],
+        "targetTileId": "stone_wall",
+        "fallbackTileTags": ["stone", "wall"],
+        "radiusTiles": 1
+      }
+    ],
+    "tags": [
+      "arcane",
+      "divine",
+      "conjuration",
+      "creation",
+      "earth",
+      "wall",
+      "terrain"
+    ]
+  }
+}

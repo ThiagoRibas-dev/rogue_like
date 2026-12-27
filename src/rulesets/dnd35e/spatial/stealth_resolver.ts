@@ -22,9 +22,13 @@ import { getTileDefAt, isInMapBounds } from '../../../map/map_accessor.ts';
 import { evaluateDnD35eEntityDAG } from '../cartridge/dnd35e_dag_adapter.ts';
 import { rollD20 } from '../math/dice.ts';
 import type { CreatureSizeCategory, SensoryProfile } from '../types/dnd35e.types.ts';
-import { evaluateConcealmentAndSenses, evaluateSpatialCoverInState, resolveTileLightReading } from './cover_senses.ts';
+import { evaluateSpatialCoverInState } from './cover_senses.ts';
 import { measureDnD35DistanceFt } from './grid_geometry.ts';
-import { resolveActorEffectiveSensoryProfile, resolveEffectiveScentDetectionRangeFt } from './sense_resolver.ts';
+import {
+  resolveActorCombatConcealment,
+  resolveActorEffectiveSensoryProfile,
+  resolveEffectiveScentDetectionRangeFt
+} from './sense_resolver.ts';
 import { getShallowWaterStealthAndTumblePenalty } from './terrain_traversal_resolver.ts';
 
 /** SRD penalty to Hide and Move Silently when moving at full speed instead of half-speed (`-5`). */
@@ -105,6 +109,22 @@ export function isActorDusted(state: Readonly<GameState>, entityId: EntityId): b
   return tags?.tags.includes(DUSTED_STATUS_ID) ?? false;
 }
 
+/**
+ * Returns `true` if `entityId` is currently outlined/suppressed against invisibility concealment
+ * (e.g., *Glitterdust*, *Faerie Fire*, *Invisibility Purge*). Strictly target-side — never grants observer sight.
+ */
+export function hasNegateInvisibilityConcealment(state: GameState, entityId: EntityId): boolean {
+  const dag = evaluateDnD35eEntityDAG(state, entityId);
+  return (
+    dag?.ruleOverrides?.some(
+      (r) =>
+        (r.ruleKey === DND35E_RULE_KEY.SuppressTargetInvisibility ||
+          r.ruleKey === DND35E_RULE_KEY.NegateInvisibilityConcealment) &&
+        r.value === true
+    ) ?? false
+  );
+}
+
 function getCurrentWorldRound(state: Readonly<GameState>): number {
   return state.globalTurn ?? 0;
 }
@@ -146,9 +166,7 @@ function hasDirectHostileObserverWithoutConcealment(
   if (hasHideInPlainSight(selfTags)) {
     return false;
   }
-  const lightReading = resolveTileLightReading(state, actorPos.x, actorPos.y);
   const isWallAt = (x: number, y: number): boolean => isTileOpaqueWall(state, x, y);
-  const targetInvisible = selfTags.includes(DND35E_TRAIT_TAG.Invisible);
 
   for (const otherId of state.entities) {
     if (otherId === actorId) continue;
@@ -161,12 +179,14 @@ function hasDirectHostileObserverWithoutConcealment(
     if (cover.blocksLineOfEffect) continue;
     if (cover.coverState === 'standard' || cover.coverState === 'total') continue;
 
-    const senses = resolveObserverSensoryProfile(state, otherId);
-    const concealment = evaluateConcealmentAndSenses(lightReading.level, otherPos, actorPos, senses, {
-      ...(targetInvisible ? { targetInvisible: true } : {}),
-      ...(lightReading.isMagicalDarkness === true ? { isMagicalDarkness: true } : {})
+    const perception = resolveActorCombatConcealment({
+      state,
+      observerId: otherId,
+      targetId: actorId,
+      observerPos: otherPos,
+      targetPos: actorPos
     });
-    if (concealment.missChancePercent === 0) {
+    if (perception.visualConcealmentPercent === 0) {
       return true;
     }
   }
@@ -208,6 +228,9 @@ export function canActorEnterStealth(
 
   if (isActorDusted(state, entityId)) {
     return { allowed: false, reason: 'You are coated in flour dust and cannot Hide!' };
+  }
+  if (hasNegateInvisibilityConcealment(state, entityId)) {
+    return { allowed: false, reason: 'You are visibly outlined and cannot Hide!' };
   }
 
   const doctrine = getComponent(state, entityId, ComponentType.TacticalDoctrine) as
@@ -378,6 +401,14 @@ export function evaluateStealthDetection(
       reason: 'dusted'
     };
   }
+  if (hasNegateInvisibilityConcealment(state, stealthActorId)) {
+    return {
+      state: breakActorStealth(state, stealthActorId, 'visibly outlined'),
+      broken: true,
+      skippedDueToCadence: false,
+      reason: 'outlined'
+    };
+  }
 
   const actorPos = getComponent(state, stealthActorId, ComponentType.Position) as PositionComponent | undefined;
   if (!actorPos) return { state, broken: false, skippedDueToCadence: false };
@@ -387,7 +418,6 @@ export function evaluateStealthDetection(
   const actorHasHideInPlainSight = hasHideInPlainSight(actorSelfTags);
   const actorModes = getEntityMovementModes(state, stealthActorId);
   const actorGrounded = (actorModes?.fly ?? 0) <= 0;
-  const lightReading = resolveTileLightReading(state, actorPos.x, actorPos.y);
   const isWallAt = (x: number, y: number): boolean => isTileOpaqueWall(state, x, y);
 
   const hideRoll =
@@ -473,24 +503,21 @@ export function evaluateStealthDetection(
 
     // Visual detection when observer has unobstructed Line of Effect
     if (!cover.blocksLineOfEffect) {
-      const concealment = evaluateConcealmentAndSenses(
-        lightReading.level,
-        obsPos,
-        actorPos,
-        { ...senses, scentRangeFt: effScentRangeFt },
-        {
-          ...(actorSelfTags.includes(DND35E_TRAIT_TAG.Invisible) ? { targetInvisible: true } : {}),
-          targetGrounded: actorGrounded,
-          ...(lightReading.isMagicalDarkness === true ? { isMagicalDarkness: true } : {})
-        }
-      );
+      const perception = resolveActorCombatConcealment({
+        state: runningState,
+        observerId,
+        targetId: stealthActorId,
+        observerPos: obsPos,
+        targetPos: actorPos,
+        targetGrounded: actorGrounded
+      });
 
       const hasHideEnablingCondition =
         actorHasHideInPlainSight ||
         hasNaturalCamouflageInTerrain(actorSelfTags) ||
         cover.coverState === 'standard' ||
         cover.coverState === 'total' ||
-        concealment.missChancePercent > 0;
+        perception.visualConcealmentPercent > 0;
 
       if (!hasHideEnablingCondition) {
         runningState = alertObserverAI(runningState, observerId, actorPos);
@@ -503,7 +530,7 @@ export function evaluateStealthDetection(
         };
       }
 
-      if (concealment.visible) {
+      if (perception.visible) {
         const obsDag = evaluateDnD35eEntityDAG(runningState, observerId);
         const spotMod = (obsDag?.resolvedSkills['spot']?.totalModifier ?? 0) + distPenalty;
         const spotRoll = rollD20('skill_check', spotMod, options?.forcedObserverSpotD20?.[String(observerId)]).total;

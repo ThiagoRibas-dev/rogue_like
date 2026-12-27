@@ -37,35 +37,11 @@
     "aoeRadiusFt": 0,
     "effectUnits": [
       {
-        "unitId": "astral_projection_state",
+        "unitId": "astral_projection_transit",
         "targetRole": "primary_target",
-        "type": "stat_bundle",
-        "effectBundle": {
-          "bundleId": "astral_projection_bundle",
-          "name": "Astral Projection",
-          "category": "trait",
-          "usageMode": "passive",
-          "modifiers": [],
-          "ruleOverrides": [
-            {
-              "id": "astral_proj_rule",
-              "ruleKey": "astral_projection_active",
-              "value": true,
-              "priority": 10
-            }
-          ],
-          "grantedTags": [
-            "astral_projection_active",
-            "planar:astral"
-          ],
-          "grantedFeats": [],
-          "virtualFeatGrants": [],
-          "classSkillsAdded": [],
-          "immunities": [],
-          "vulnerabilities": [],
-          "energyResistances": {},
-          "activatedAbilities": []
-        }
+        "type": "planar_transit",
+        "transitKind": "astral_projection",
+        "endsCasterTurnAfterTransit": false
       }
     ],
     "tags": [

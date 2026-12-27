@@ -844,6 +844,14 @@
           "casterLevelFormula": "tier_or_caster_level",
           "scalingAbility": "cha"
         }
+      ],
+      "12": [
+        {
+          "spellId": "summon_djinni",
+          "usesPerDay": 1,
+          "casterLevelFormula": "tier_or_caster_level",
+          "scalingAbility": "cha"
+        }
       ]
     },
     "innateSpellLoadout": {

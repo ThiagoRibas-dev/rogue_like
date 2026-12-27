@@ -5,6 +5,7 @@ import { FLANKING_ATTACK_BONUS } from '../spatial/cover_senses.ts';
 import {
   DND35E_COMBAT_EFFECT_TAG,
   DND35E_ENERGY_RESISTANCE_STAT_PREFIX,
+  DND35E_STAT_TARGET,
   DND35E_SUBTYPE_TAG
 } from '../constants/protocol_keys.constants.ts';
 import { SIZE_METRICS } from '../spatial/grid_geometry.ts';
@@ -480,9 +481,26 @@ export function evaluateDnD35ActorStatDAG(input: DnD35ActorStatDAGInput): DnD35R
   const rawFortification = resolveTypedModifiers(fortificationMods, stageContext);
   const fortificationPercent = Math.min(100, Math.max(0, rawFortification));
 
-  const missChanceMods = [...(modsByStat['miss_chance'] ?? []), ...(modsByStat['concealment'] ?? [])];
-  const rawMissChance = resolveTypedModifiers(missChanceMods, stageContext);
-  const concealmentMissChancePercent = Math.min(100, Math.max(0, rawMissChance));
+  const magicalConcealmentMods = [
+    ...(modsByStat[DND35E_STAT_TARGET.MagicalConcealment] ?? []),
+    ...(modsByStat['miss_chance'] ?? []),
+    ...(modsByStat['concealment'] ?? [])
+  ];
+  const magicalConcealmentPercent = Math.min(
+    100,
+    Math.max(0, resolveTypedModifiers(magicalConcealmentMods, stageContext))
+  );
+  const naturalConcealmentMods = modsByStat[DND35E_STAT_TARGET.NaturalConcealment] ?? [];
+  const naturalConcealmentPercent = Math.min(
+    100,
+    Math.max(0, resolveTypedModifiers(naturalConcealmentMods, stageContext))
+  );
+  const nonVisualMissChanceMods = modsByStat[DND35E_STAT_TARGET.NonVisualMissChance] ?? [];
+  const nonVisualMissChancePercent = Math.min(
+    100,
+    Math.max(0, resolveTypedModifiers(nonVisualMissChanceMods, stageContext))
+  );
+  const concealmentMissChancePercent = Math.max(magicalConcealmentPercent, naturalConcealmentPercent);
 
   const flankingMods = [...(modsByStat['flanking_attack_bonus'] ?? []), ...(modsByStat['flanking_bonus'] ?? [])];
   const flankingBonus = FLANKING_ATTACK_BONUS + resolveTypedModifiers(flankingMods, stageContext);
@@ -529,6 +547,9 @@ export function evaluateDnD35ActorStatDAG(input: DnD35ActorStatDAGInput): DnD35R
     initiative: initiativeBonus,
     ...(Object.keys(energyResistances).length > 0 ? { energyResistances } : {}),
     ...(fortificationPercent > 0 ? { fortificationPercent } : {}),
-    ...(concealmentMissChancePercent > 0 ? { concealmentMissChancePercent } : {})
+    ...(concealmentMissChancePercent > 0 ? { concealmentMissChancePercent } : {}),
+    ...(magicalConcealmentPercent > 0 ? { magicalConcealmentPercent } : {}),
+    ...(naturalConcealmentPercent > 0 ? { naturalConcealmentPercent } : {}),
+    ...(nonVisualMissChancePercent > 0 ? { nonVisualMissChancePercent } : {})
   };
 }

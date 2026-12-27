@@ -57,6 +57,44 @@
           "effect": "negates"
         },
         "allowsSpellResistance": true
+      },
+      {
+        "type": "spatial_field",
+        "unitId": "ghoul_stench_field",
+        "fieldType": "field_ghoul_stench",
+        "radiusFt": 10,
+        "anchorToCaster": false,
+        "blocksLoS": false,
+        "blocksLoE": false,
+        "movementCostMultiplier": 1,
+        "suppressedTags": []
+      },
+      {
+        "type": "condition",
+        "unitId": "ghoul_stench_sicken",
+        "targetRole": "secondary_enemy",
+        "conditionId": "sickened",
+        "durationRoundsScaling": {
+          "baseValue": 3,
+          "perCL": 0,
+          "clStepInterval": 1,
+          "startAboveCL": 0,
+          "minCap": 3,
+          "maxCap": 8
+        },
+        "curesConditions": [],
+        "savingThrow": {
+          "saveType": "fort",
+          "effect": "negates"
+        },
+        "allowsSpellResistance": true,
+        "condition": {
+          "targetTagsNone": [
+            "type:undead",
+            "type:construct",
+            "immune:poison"
+          ]
+        }
       }
     ],
     "tags": [

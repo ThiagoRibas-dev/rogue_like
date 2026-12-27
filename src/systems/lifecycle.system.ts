@@ -14,6 +14,7 @@ import {
 } from '../types/components.types.ts';
 import type { EntityId, GameState } from '../types/game-state.types.ts';
 import { IntentType } from '../types/intents/intent.enum.ts';
+import type { UseAbilityIntent } from '../types/intents/combat.intents.ts';
 import type { Intent } from '../types/intents/intent.union.ts';
 import type { DisplacementContext, IntentAffordabilityEvaluation } from '../types/ruleset.types.ts';
 import { processActorBreathTick } from './breath.system.ts';
@@ -376,9 +377,41 @@ export function evaluateActorIntentAffordability(state: GameState, intent: Inten
         reason: 'Active status conditions prevent movement.'
       };
     }
+    const isAttackIntent =
+      intent.type === IntentType.MeleeAttack ||
+      intent.type === IntentType.FireAimed ||
+      (intent.type === IntentType.UseAbility && isOffensiveUseAbilityIntent(state, intent));
+    if (isAttackIntent && semantics.blocksAttacks) {
+      return {
+        allowed: false,
+        headText: 'Attack Blocked',
+        reason: 'Active status conditions prevent taking offensive actions.'
+      };
+    }
   }
 
   return { allowed: true };
+}
+
+/**
+ * Returns true if a Console `UseAbility` intent resolves an offensive effect (damage, detrimental
+ * status application, or hostile-targeted ability) that should be suppressed by `blocksAttacks`.
+ *
+ * @param state Current immutable GameState.
+ * @param intent Candidate UseAbilityIntent.
+ * @returns True if the ability effect is offensive.
+ */
+export function isOffensiveUseAbilityIntent(state: GameState, intent: UseAbilityIntent): boolean {
+  const effectDef = state.campaign.effects[intent.effectId];
+  if (!effectDef) return false;
+  if (effectDef.type === 'damage' || effectDef.type === 'damage_nearest' || effectDef.type === 'damage_area') {
+    return true;
+  }
+  if (effectDef.type === 'apply_status') {
+    const statusDef = effectDef.statusId ? state.campaign.status[effectDef.statusId] : undefined;
+    return statusDef?.detrimental !== false;
+  }
+  return effectDef.targetFilters?.factions?.includes('hostile') === true;
 }
 
 /**

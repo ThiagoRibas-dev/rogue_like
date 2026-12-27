@@ -55,7 +55,7 @@
             {
               "priority": 10,
               "id": "asg_see_inv",
-              "ruleKey": "negate_invisibility_concealment",
+              "ruleKey": "see_invisibility_active",
               "value": true
             }
           ],

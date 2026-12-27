@@ -352,6 +352,8 @@ export interface SensoryProfile {
   readonly tremorsenseRangeFt: number;
   readonly scentRangeFt: number;
   readonly seeInDarkness?: boolean | undefined;
+  readonly seeInvisibility?: boolean | undefined;
+  readonly trueSeeingRangeFt?: number | undefined;
 }
 
 /** Complete diagnostic and numeric breakdown of a single resolved Ability Score. */

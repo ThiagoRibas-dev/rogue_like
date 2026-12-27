@@ -37,6 +37,7 @@ import {
   buildCombatRoundTag,
   buildNaturalLimbMagicTag,
   buildNaturalLimbTag,
+  DND35E_CONDITION_ID,
   DND35E_CREATURE_TYPE_TAG,
   DND35E_DAMAGE_MODE_TAG,
   DND35E_DELIVERY_TAG,
@@ -44,6 +45,7 @@ import {
   DND35E_IMMUNITY_KEY,
   DND35E_NATURAL_LIMB_KEY,
   DND35E_RULE_KEY,
+  DND35E_STATUS_TAG,
   DND35E_TEMPORAL_TAG,
   DR_BYPASS_KEY
 } from '../constants/protocol_keys.constants.ts';
@@ -58,6 +60,7 @@ import {
   measureFootprintToFootprintDistanceFt,
   syncDnD35eActorSpatialFootprint
 } from '../spatial/footprint_resolver.ts';
+import { revokeModifiersByPathPrefix } from '../modifiers/provenance.ts';
 import { resolveTypedModifiers } from '../modifiers/stacking_engine.ts';
 import { checkMagicalAbilityHealingAllowed, cureOrTreatDnD35eAfflictions } from '../afflictions/affliction_cure.ts';
 import { exposeActorToAffliction } from '../afflictions/affliction_exposure.ts';
@@ -1047,9 +1050,40 @@ function applySingleSpellUnit(
         blockedCureSet = new Set(cureRes.blockedCureTags);
         const postCureStatusComp = getComponent(runningState, targetId, ComponentType.StatusEffects) as
           StatusEffectsComponent | undefined;
+        const curedCurseSourcePaths: string[] = [];
         for (const eff of postCureStatusComp?.activeEffects ?? []) {
-          if (cureSet.has(eff.effectId) && !blockedCureSet.has(eff.effectId.toLowerCase())) {
+          const effTags = eff.grantedTags ?? [];
+          const effSpellId = eff.effectId.startsWith('spell:') ? eff.effectId.slice('spell:'.length) : eff.effectId;
+          const effSpell = sysContent?.spells?.[effSpellId];
+          const isCurseEffect =
+            effTags.includes(DND35E_STATUS_TAG.CurseUndispellable) ||
+            (effSpell?.tags?.includes(DND35E_STATUS_TAG.Curse) ?? false) ||
+            (effSpell?.effectBundle?.grantedTags?.includes(DND35E_STATUS_TAG.CurseUndispellable) ?? false) ||
+            (effSpell?.effectUnits?.some(
+              (su) =>
+                su.type === 'stat_bundle' && su.effectBundle.grantedTags.includes(DND35E_STATUS_TAG.CurseUndispellable)
+            ) ??
+              false);
+          const matchesCurseCure =
+            cureSet.has(DND35E_CONDITION_ID.Cursed) && isCurseEffect && !blockedCureSet.has(DND35E_CONDITION_ID.Cursed);
+          if ((cureSet.has(eff.effectId) || matchesCurseCure) && !blockedCureSet.has(eff.effectId.toLowerCase())) {
             runningState = removeStatusEffect(runningState, targetId, eff.effectId, 'cured');
+            if (eff.sourcePath) {
+              curedCurseSourcePaths.push(eff.sourcePath.split('/').slice(0, 2).join('/'));
+            }
+          }
+        }
+        if (curedCurseSourcePaths.length > 0) {
+          const curTargetDnd = getDnD35EntityData(runningState, targetId);
+          let remainingMods = curTargetDnd.statModifiers ?? [];
+          for (const prefix of curedCurseSourcePaths) {
+            remainingMods = revokeModifiersByPathPrefix(remainingMods, prefix);
+          }
+          if (remainingMods.length !== (curTargetDnd.statModifiers ?? []).length) {
+            runningState = setDnD35EntityData(runningState, targetId, {
+              ...curTargetDnd,
+              statModifiers: remainingMods
+            });
           }
         }
       }

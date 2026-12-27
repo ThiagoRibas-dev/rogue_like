@@ -67,8 +67,8 @@
           ],
           "ruleOverrides": [
             {
-              "id": "glitterdust_negate_concealment",
-              "ruleKey": "negate_invisibility_concealment",
+              "id": "glitterdust_suppress_invisibility",
+              "ruleKey": "suppress_target_invisibility",
               "value": true
             }
           ],

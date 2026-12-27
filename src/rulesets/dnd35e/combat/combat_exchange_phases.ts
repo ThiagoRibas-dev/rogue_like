@@ -10,21 +10,13 @@ import {
   type PositionComponent
 } from '../../../types/components.types.ts';
 import type { EntityId, GameState } from '../../../types/game-state.types.ts';
-import {
-  evaluateConcealmentAndSenses,
-  FLANKING_ATTACK_BONUS,
-  resolveTileLightReading
-} from '../spatial/cover_senses.ts';
+import { FLANKING_ATTACK_BONUS } from '../spatial/cover_senses.ts';
 import { evaluateDnD35eElevationCombat } from '../spatial/dnd35e_spatial_3d.ts';
 import { evaluateEntityFlankingTarget } from '../spatial/flanking_graph.ts';
 import { isTargetWithinMeleeReach } from '../spatial/footprint_resolver.ts';
-import {
-  resolveActorEffectiveSensoryProfile,
-  resolveEffectiveScentDetectionRangeFt
-} from '../spatial/sense_resolver.ts';
-import { isActorDusted } from '../spatial/stealth_resolver.ts';
+import { resolveActorCombatConcealment } from '../spatial/sense_resolver.ts';
 import { resolveDnD35eRulesetOptions } from '../srd_registry.ts';
-import { DND35E_GAZE_DEFENSE_KEY, DND35E_TRAIT_TAG } from '../constants/protocol_keys.constants.ts';
+import { DND35E_GAZE_DEFENSE_KEY } from '../constants/protocol_keys.constants.ts';
 import { hasActorImmunity } from '../semantic_tags.ts';
 import type { DnD35DamageType, DnD35EntityData, OnHitRiderDescriptor } from '../types/dnd35e.types.ts';
 import { evaluateDnD35eEntityDAG, type DnD35EntityDAGResult } from '../cartridge/dnd35e_dag_adapter.ts';
@@ -42,14 +34,12 @@ import { resolveActorSavingThrow } from './saving_throw_resolver.ts';
 /** Standard untyped Charge attack roll bonus (`+2`, PHB p. 154). */
 export const CHARGE_ATTACK_BONUS = 2;
 
-/** Standard total concealment miss chance percentage (`50%`). */
-const TOTAL_CONCEALMENT_MISS_CHANCE_PERCENT = 50;
-
 /** Context resolved during Phase 1 (`PreAttackPhase`) of a strike exchange. */
 export interface PreAttackContext {
   readonly effectiveAttackBonus: number;
   readonly strikeLabel: string;
   readonly concealmentMissChance: number;
+  readonly nonVisualMissChance: number;
   readonly isFlanking: boolean;
 }
 
@@ -83,7 +73,8 @@ export function resolveStrikePreAttackContext(
   defenderSelfTags: ReadonlyArray<string>,
   attackerEval: DnD35EntityDAGResult,
   defenderEval: DnD35EntityDAGResult,
-  isChargeAttack?: boolean
+  isChargeAttack?: boolean,
+  attackEffectTags?: ReadonlyArray<string>
 ): PreAttackContext {
   const attackerPos = getComponent(state, attackerId, ComponentType.Position) as PositionComponent | undefined;
   const defenderPos = getComponent(state, defenderId, ComponentType.Position) as PositionComponent | undefined;
@@ -107,36 +98,19 @@ export function resolveStrikePreAttackContext(
     }
   }
 
-  let concealmentMissChance = defenderEval.dagResult.concealmentMissChancePercent ?? 0;
-  if (attackerPos && defenderPos) {
-    const tileLight = resolveTileLightReading(state, defenderPos.x, defenderPos.y, undefined, defenderPos.z ?? 0);
-    const rawObserverSenses = resolveActorEffectiveSensoryProfile(state, attackerId, attackerEval);
-    const effScentRangeFt = resolveEffectiveScentDetectionRangeFt({
-      baseScentRangeFt: rawObserverSenses.scentRangeFt,
-      targetModifiers: defenderEval.statModifiers,
-      targetSelfTags: defenderSelfTags
-    });
-    const observerSenses = { ...rawObserverSenses, scentRangeFt: effScentRangeFt };
-    const targetInvisible = defenderSelfTags.includes(DND35E_TRAIT_TAG.Invisible);
-    const targetBlurred = defenderSelfTags.includes(DND35E_TRAIT_TAG.Blurred);
-    const targetDusted = isActorDusted(state, defenderId);
-    const sensoryConcealment = evaluateConcealmentAndSenses(tileLight.level, attackerPos, defenderPos, observerSenses, {
-      ...(targetInvisible ? { targetInvisible: true } : {}),
-      ...(targetBlurred ? { targetBlurred: true } : {}),
-      ...(targetDusted ? { targetDusted: true } : {}),
-      ...(tileLight.isMagicalDarkness === true ? { isMagicalDarkness: true } : {})
-    });
-    concealmentMissChance = Math.max(concealmentMissChance, sensoryConcealment.missChancePercent);
-    if (attackerSelfTags.includes('condition:blinded')) {
-      const distFt = Math.max(Math.abs(attackerPos.x - defenderPos.x), Math.abs(attackerPos.y - defenderPos.y)) * 5;
-      if (observerSenses.blindsightRangeFt <= 0 || distFt > observerSenses.blindsightRangeFt) {
-        concealmentMissChance = Math.max(concealmentMissChance, TOTAL_CONCEALMENT_MISS_CHANCE_PERCENT);
-      }
-    }
-    if (attackerSelfTags.includes(DND35E_GAZE_DEFENSE_KEY.TagAvertingEyes) && actorEmitsGazeAura(state, defenderId)) {
-      concealmentMissChance = Math.max(concealmentMissChance, TOTAL_CONCEALMENT_MISS_CHANCE_PERCENT);
-    }
-  }
+  const observerAvertingGaze =
+    attackerSelfTags.includes(DND35E_GAZE_DEFENSE_KEY.TagAvertingEyes) && actorEmitsGazeAura(state, defenderId);
+  const perception = resolveActorCombatConcealment({
+    state,
+    observerId: attackerId,
+    targetId: defenderId,
+    observerEval: attackerEval,
+    targetEval: defenderEval,
+    ...(attackerPos ? { observerPos: attackerPos } : {}),
+    ...(defenderPos ? { targetPos: defenderPos } : {}),
+    ...(attackEffectTags !== undefined ? { attackEffectTags } : {}),
+    ...(observerAvertingGaze ? { observerAvertingGaze: true } : {})
+  });
 
   const chargeBonus = isChargeAttack === true ? CHARGE_ATTACK_BONUS : 0;
   const elevationEval = evaluateDnD35eElevationCombat(state, attackerId, defenderId);
@@ -157,7 +131,8 @@ export function resolveStrikePreAttackContext(
   return {
     effectiveAttackBonus: strike.attackBonus + flankingBonus + chargeBonus + elevationEval.attackBonus,
     strikeLabel,
-    concealmentMissChance,
+    concealmentMissChance: perception.visualConcealmentPercent,
+    nonVisualMissChance: perception.nonVisualMissChancePercent,
     isFlanking
   };
 }

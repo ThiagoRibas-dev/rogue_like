@@ -52,6 +52,7 @@ export function resolveStrikeExchangeRollPhase(params: {
   readonly strikeLabel: string;
   readonly effectiveAttackBonus: number;
   readonly concealmentMissChance: number;
+  readonly nonVisualMissChance?: number | undefined;
   readonly attackerSelfTags: ReadonlyArray<string>;
   readonly defenderSelfTags: ReadonlyArray<string>;
   readonly defenderData: DnD35EntityData;
@@ -73,6 +74,7 @@ export function resolveStrikeExchangeRollPhase(params: {
     strikeLabel,
     effectiveAttackBonus,
     concealmentMissChance,
+    nonVisualMissChance,
     attackerSelfTags,
     defenderSelfTags,
     defenderData,
@@ -166,8 +168,9 @@ export function resolveStrikeExchangeRollPhase(params: {
     strike.flatDamageBonus +
     smiteCtx.smiteDamageBonus +
     targetGrantedDmgBonus;
-  const hasBlindFight =
-    attackerEval.hasBlindFight || (smiteCtx.rerollIncorporealMissChance && isIncorporealWithoutGhostTouch);
+  const hasBlindFight = attackerEval.hasBlindFight;
+  const effectiveNonVisualMiss = nonVisualMissChance ?? 0;
+  const canRerollNonVisualMissChance = smiteCtx.rerollIncorporealMissChance && isIncorporealWithoutGhostTouch;
 
   let rollResult = resolveAttackRoll({
     attackBonus: effectiveRollAttackBonus,
@@ -180,10 +183,12 @@ export function resolveStrikeExchangeRollPhase(params: {
     critMultiplier: strike.critMultiplier,
     targetImmuneToCrits,
     hasBlindFight,
+    ...(canRerollNonVisualMissChance ? { canRerollNonVisualMissChance: true } : {}),
     ...(defenderEval.dagResult.fortificationPercent !== undefined
       ? { fortificationPercent: defenderEval.dagResult.fortificationPercent }
       : {}),
     ...(concealmentMissChance > 0 ? { concealmentMissChancePercent: concealmentMissChance } : {}),
+    ...(effectiveNonVisualMiss > 0 ? { nonVisualMissChancePercent: effectiveNonVisualMiss } : {}),
     ...(strike.autoHit === true ? { autoHit: true } : {}),
     ...(strike.dealsNoHpDamage === true || dealsNoHpDamage === true ? { dealsNoHpDamage: true } : {}),
     ...(forcedAttackRoll !== undefined ? { forcedAttackRoll } : {})
@@ -235,7 +240,11 @@ export function resolveStrikeExchangeRollPhase(params: {
   }
 
   if (!rollResult.hit) {
-    const missReason = rollResult.missedDueToConcealment ? ' (Missed due to Concealment!)' : '';
+    const missReason = rollResult.missedDueToNonVisual
+      ? ' (Missed due to Incorporeality!)'
+      : rollResult.missedDueToConcealment
+        ? ' (Missed due to Concealment!)'
+        : '';
     runningState = addMessage(
       runningState,
       `[d20: ${rollResult.naturalAttackRoll} + ${effectiveRollAttackBonus} = ${rollResult.totalAttackRoll} vs AC ${targetAC}] ${strikeLabel} misses${missReason}!`,

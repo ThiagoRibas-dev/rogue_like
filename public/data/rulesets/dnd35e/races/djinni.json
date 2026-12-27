@@ -1,0 +1,229 @@
+{
+  "djinni": {
+    "id": "djinni",
+    "name": "Djinni",
+    "sourceOrigin": "srd",
+    "isPlayableRace": false,
+    "creatureType": "outsider",
+    "subtypes": [
+      "air",
+      "extraplanar"
+    ],
+    "alignment": "CG",
+    "size": "large",
+    "baseLandSpeedFt": 20,
+    "movementModes": {
+      "land": 20,
+      "fly": 60,
+      "maneuverability": "perfect"
+    },
+    "unencumberedSpeedInHeavyArmor": false,
+    "abilityAdjustments": {
+      "str": 8,
+      "dex": 8,
+      "con": 4,
+      "int": 4,
+      "wis": 4,
+      "cha": 4
+    },
+    "defaultAbilityScores": {
+      "str": 18,
+      "dex": 19,
+      "con": 14,
+      "int": 14,
+      "wis": 15,
+      "cha": 15
+    },
+    "senses": {
+      "darkvisionRangeFt": 60
+    },
+    "darkvisionFt": 60,
+    "naturalArmorBonus": 3,
+    "rhdProgression": {
+      "baseHdCount": 7,
+      "saveCurveOverrides": {
+        "fortCurve": "good",
+        "refCurve": "good",
+        "willCurve": "good"
+      },
+      "tiers": []
+    },
+    "defaultClassLevels": [],
+    "levelAdjustment": 6,
+    "favoredClass": "any",
+    "bonusFeatAtFirstLevel": false,
+    "extraSkillPointsFirstLevel": 0,
+    "extraSkillPointsPerLevel": 0,
+    "energyResistances": {},
+    "immunities": [
+      "acid"
+    ],
+    "vulnerabilities": [],
+    "conditionalModifiers": [],
+    "traitBundles": [
+      {
+        "bundleId": "djinni_telepathy",
+        "name": "Telepathy (100 ft.)",
+        "category": "su",
+        "usageMode": "passive",
+        "modifiers": [],
+        "ruleOverrides": [],
+        "grantedTags": [
+          "trait:telepathy"
+        ],
+        "grantedFeats": [],
+        "virtualFeatGrants": [],
+        "classSkillsAdded": [],
+        "immunities": [],
+        "vulnerabilities": [],
+        "energyResistances": {},
+        "activatedAbilities": []
+      },
+      {
+        "bundleId": "djinni_air_mastery",
+        "name": "Air Mastery",
+        "category": "ex",
+        "usageMode": "passive",
+        "modifiers": [
+          {
+            "id": "air_mastery_atk_pen",
+            "target": "target_grants_attacker_attack_bonus",
+            "value": -1,
+            "type": "untyped",
+            "condition": {
+              "targetTagsAny": ["terrain:airborne", "airborne", "flying"]
+            }
+          },
+          {
+            "id": "air_mastery_dmg_pen",
+            "target": "target_grants_attacker_damage_bonus",
+            "value": -1,
+            "type": "untyped",
+            "condition": {
+              "targetTagsAny": ["terrain:airborne", "airborne", "flying"]
+            }
+          }
+        ],
+        "ruleOverrides": [],
+        "grantedTags": [
+          "air_mastery"
+        ],
+        "grantedFeats": [],
+        "virtualFeatGrants": [],
+        "classSkillsAdded": [],
+        "immunities": [],
+        "vulnerabilities": [],
+        "energyResistances": {},
+        "activatedAbilities": []
+      }
+    ],
+    "weaponFamiliarityIds": [],
+    "automaticLanguages": [
+      "auran",
+      "celestial",
+      "common",
+      "ignan"
+    ],
+    "naturalWeapons": [
+      {
+        "id": "slam",
+        "name": "Slam",
+        "naturalType": "slam",
+        "isPrimary": true,
+        "count": 2,
+        "damageDice": "1d8",
+        "damageType": "bludgeoning",
+        "critThreatMin": 20,
+        "critMultiplier": 2
+      }
+    ],
+    "defaultEquipment": [],
+    "armorBonus": 0,
+    "shieldBonus": 0,
+    "feats": [
+      "combat_casting",
+      "combat_reflexes",
+      "dodge",
+      "improved_initiative"
+    ],
+    "skillRanks": {
+      "appraise": 10,
+      "concentration": 10,
+      "diplomacy": 2,
+      "escape_artist": 10,
+      "listen": 10,
+      "move_silently": 10,
+      "sense_motive": 10,
+      "spellcraft": 10,
+      "spot": 10
+    },
+    "hasPounce": false,
+    "singleActionsOnly": false,
+    "cr": 5,
+    "specialAttacks": [
+      {
+        "id": "djinni_whirlwind",
+        "name": "Whirlwind",
+        "kind": "aura_pulse",
+        "category": "su",
+        "actionCost": "standard",
+        "shape": "burst",
+        "rangeFt": 30,
+        "saveType": "ref",
+        "dcBase": 10,
+        "dcScaling": "half_hd",
+        "dcAbility": "str",
+        "fixedSaveDc": 20,
+        "damageDice": "3d6",
+        "damageType": "bludgeoning",
+        "cooldownRounds": 100
+      }
+    ],
+    "slaUnlocksByTier": {
+      "7": [
+        {
+          "spellId": "invisibility",
+          "usesPerDay": 0,
+          "casterLevel": 20,
+          "casterLevelFormula": "fixed",
+          "scalingAbility": "cha"
+        },
+        {
+          "spellId": "create_food_and_water",
+          "usesPerDay": 1,
+          "casterLevel": 20,
+          "casterLevelFormula": "fixed",
+          "scalingAbility": "cha"
+        },
+        {
+          "spellId": "create_water",
+          "usesPerDay": 1,
+          "casterLevel": 20,
+          "casterLevelFormula": "fixed",
+          "scalingAbility": "cha"
+        },
+        {
+          "spellId": "persistent_image",
+          "usesPerDay": 1,
+          "casterLevel": 20,
+          "casterLevelFormula": "fixed",
+          "scalingAbility": "cha"
+        },
+        {
+          "spellId": "gaseous_form",
+          "usesPerDay": 1,
+          "casterLevel": 20,
+          "casterLevelFormula": "fixed",
+          "scalingAbility": "cha"
+        },
+        {
+          "spellId": "plane_shift",
+          "usesPerDay": 0,
+          "casterLevel": 13,
+          "casterLevelFormula": "fixed",
+          "scalingAbility": "cha"
+        }
+      ]
+    }
+  }
+}

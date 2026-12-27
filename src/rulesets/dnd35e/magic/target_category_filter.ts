@@ -357,7 +357,10 @@ export function enumerateSpellTargets(
         skipAllies,
         isExplicitTarget: deliveryKind === AttackDeliveryKind.SingleTarget,
         allowSelfHit:
-          deliveryKind === AttackDeliveryKind.AreaEffect && effectiveShape !== 'cone' && !excludesCasterFromPersonalAoE
+          (validCategories?.includes('self') ?? false) ||
+          (deliveryKind === AttackDeliveryKind.AreaEffect &&
+            effectiveShape !== 'cone' &&
+            !excludesCasterFromPersonalAoE)
       })
     ) {
       return false;

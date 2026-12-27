@@ -1,0 +1,234 @@
+{
+  "efreeti": {
+    "id": "efreeti",
+    "name": "Efreeti",
+    "sourceOrigin": "srd",
+    "isPlayableRace": false,
+    "creatureType": "outsider",
+    "subtypes": [
+      "fire",
+      "extraplanar"
+    ],
+    "alignment": "LE",
+    "size": "large",
+    "baseLandSpeedFt": 20,
+    "movementModes": {
+      "land": 20,
+      "fly": 40,
+      "maneuverability": "perfect"
+    },
+    "unencumberedSpeedInHeavyArmor": false,
+    "abilityAdjustments": {
+      "str": 12,
+      "dex": 6,
+      "con": 4,
+      "int": 2,
+      "wis": 4,
+      "cha": 4
+    },
+    "defaultAbilityScores": {
+      "str": 23,
+      "dex": 17,
+      "con": 14,
+      "int": 12,
+      "wis": 15,
+      "cha": 15
+    },
+    "senses": {
+      "darkvisionRangeFt": 60
+    },
+    "darkvisionFt": 60,
+    "naturalArmorBonus": 6,
+    "rhdProgression": {
+      "baseHdCount": 10,
+      "saveCurveOverrides": {
+        "fortCurve": "good",
+        "refCurve": "good",
+        "willCurve": "good"
+      },
+      "tiers": []
+    },
+    "defaultClassLevels": [],
+    "levelAdjustment": 0,
+    "favoredClass": "any",
+    "bonusFeatAtFirstLevel": false,
+    "extraSkillPointsFirstLevel": 0,
+    "extraSkillPointsPerLevel": 0,
+    "energyResistances": {},
+    "immunities": [
+      "fire"
+    ],
+    "vulnerabilities": [
+      "cold"
+    ],
+    "conditionalModifiers": [],
+    "traitBundles": [
+      {
+        "bundleId": "efreeti_telepathy",
+        "name": "Telepathy (100 ft.)",
+        "category": "su",
+        "usageMode": "passive",
+        "modifiers": [],
+        "ruleOverrides": [],
+        "grantedTags": [
+          "trait:telepathy",
+          "trait:change_size_eligible"
+        ],
+        "grantedFeats": [],
+        "virtualFeatGrants": [],
+        "classSkillsAdded": [],
+        "immunities": [],
+        "vulnerabilities": [],
+        "energyResistances": {},
+        "activatedAbilities": []
+      },
+      {
+        "bundleId": "efreeti_heat",
+        "name": "Heat",
+        "category": "ex",
+        "usageMode": "passive",
+        "modifiers": [],
+        "ruleOverrides": [],
+        "grantedTags": [
+          "efreeti_heat"
+        ],
+        "grantedFeats": [],
+        "virtualFeatGrants": [],
+        "classSkillsAdded": [],
+        "immunities": [],
+        "vulnerabilities": [],
+        "energyResistances": {},
+        "activatedAbilities": [],
+        "weaponStrikeRiders": [
+          {
+            "kind": "aligned_damage",
+            "id": "efreeti_heat_fire_1d6",
+            "requiredTargetTagsAny": [],
+            "damageDice": "1d6",
+            "damageType": "fire"
+          }
+        ]
+      }
+    ],
+    "weaponFamiliarityIds": [],
+    "automaticLanguages": [
+      "auran",
+      "common",
+      "ignan",
+      "infernal"
+    ],
+    "naturalWeapons": [
+      {
+        "id": "slam",
+        "name": "Slam",
+        "naturalType": "slam",
+        "isPrimary": true,
+        "count": 2,
+        "damageDice": "1d8",
+        "damageType": "bludgeoning",
+        "critThreatMin": 20,
+        "critMultiplier": 2
+      }
+    ],
+    "defaultEquipment": [],
+    "armorBonus": 0,
+    "shieldBonus": 0,
+    "feats": [
+      "combat_casting",
+      "combat_reflexes",
+      "dodge",
+      "improved_initiative",
+      "quicken_spell_like_ability"
+    ],
+    "skillRanks": {
+      "bluff": 13,
+      "concentration": 13,
+      "diplomacy": 2,
+      "intimidate": 13,
+      "listen": 13,
+      "move_silently": 13,
+      "sense_motive": 13,
+      "spellcraft": 13,
+      "spot": 13
+    },
+    "hasPounce": false,
+    "singleActionsOnly": false,
+    "cr": 8,
+    "slaUnlocksByTier": {
+      "10": [
+        {
+          "spellId": "detect_magic",
+          "usesPerDay": 0,
+          "casterLevel": 12,
+          "casterLevelFormula": "fixed",
+          "scalingAbility": "cha"
+        },
+        {
+          "spellId": "produce_flame",
+          "usesPerDay": 0,
+          "casterLevel": 12,
+          "casterLevelFormula": "fixed",
+          "scalingAbility": "cha"
+        },
+        {
+          "spellId": "pyrotechnics",
+          "usesPerDay": 0,
+          "casterLevel": 12,
+          "casterLevelFormula": "fixed",
+          "scalingAbility": "cha"
+        },
+        {
+          "spellId": "scorching_ray",
+          "usesPerDay": 0,
+          "casterLevel": 12,
+          "casterLevelFormula": "fixed",
+          "scalingAbility": "cha"
+        },
+        {
+          "spellId": "invisibility",
+          "usesPerDay": 3,
+          "casterLevel": 12,
+          "casterLevelFormula": "fixed",
+          "scalingAbility": "cha"
+        },
+        {
+          "spellId": "change_size_enlarge",
+          "usesPerDay": 2,
+          "sharedPoolId": "change_size",
+          "casterLevel": 12,
+          "casterLevelFormula": "fixed",
+          "scalingAbility": "cha"
+        },
+        {
+          "spellId": "change_size_reduce",
+          "usesPerDay": 2,
+          "sharedPoolId": "change_size",
+          "casterLevel": 12,
+          "casterLevelFormula": "fixed",
+          "scalingAbility": "cha"
+        },
+        {
+          "spellId": "wish",
+          "usesPerDay": 1,
+          "casterLevel": 12,
+          "casterLevelFormula": "fixed",
+          "scalingAbility": "cha"
+        },
+        {
+          "spellId": "gaseous_form",
+          "usesPerDay": 1,
+          "casterLevel": 12,
+          "casterLevelFormula": "fixed",
+          "scalingAbility": "cha"
+        },
+        {
+          "spellId": "plane_shift",
+          "usesPerDay": 0,
+          "casterLevel": 13,
+          "casterLevelFormula": "fixed",
+          "scalingAbility": "cha"
+        }
+      ]
+    }
+  }
+}

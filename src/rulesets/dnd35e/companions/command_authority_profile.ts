@@ -29,6 +29,7 @@ import type { EntityId, GameState } from '../../../types/game-state.types.ts';
 import { isHostile } from '../../../utils/faction.ts';
 import { evaluateDnD35eEntityDAG } from '../cartridge/dnd35e_dag_adapter.ts';
 import { DND35E_COMMAND_AUTHORITY_MATRIX, STARTER_CLASS_COMPANION_TRICKS } from '../constants/leadership.constants.ts';
+import { DND35E_RULE_KEY } from '../constants/protocol_keys.constants.ts';
 import { computeHandleAnimalCheckContext } from '../handle_animal_resolver.ts';
 import { getDnD35EntityData } from '../srd_registry.ts';
 
@@ -87,7 +88,8 @@ export function resolveDnD35eCommandAuthorityProfile(
   const isDominated =
     statusIds.some((id: string) => id.includes('dominate')) ||
     conditionIds.includes('dominated') ||
-    (link?.tags ?? []).includes('dominated');
+    (link?.tags ?? []).includes('dominated') ||
+    (targetDag?.ruleOverrides?.some((r) => r.ruleKey === DND35E_RULE_KEY.MindControlled && r.value === true) ?? false);
   const isRebukedUndead =
     statusIds.some((id: string) => id.includes('rebuked') || id.includes('command_undead')) ||
     conditionIds.includes('rebuked_undead') ||

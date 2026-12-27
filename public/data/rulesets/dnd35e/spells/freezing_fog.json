@@ -1,0 +1,85 @@
+{
+  "freezing_fog": {
+    "id": "freezing_fog",
+    "name": "Freezing Fog",
+    "sourceOrigin": "non_srd",
+    "description": "Creates a thick bank of frigid mist that obscures sight, hampers movement, coats the floor in slippery ice (Balance DC 10), and deals 1d6 cold damage each round.",
+    "level": 6,
+    "levelByClass": {
+      "sorcerer": 6,
+      "wizard": 6
+    },
+    "levelByDomain": {},
+    "levelByAccessTag": {},
+    "school": "conjuration",
+    "subschool": "creation",
+    "descriptors": [
+      "cold"
+    ],
+    "classification": "spell",
+    "castingTime": "standard",
+    "range": "medium",
+    "duration": "1 min/level",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": false,
+      "focus": false,
+      "divineFocus": false,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": false,
+    "savingThrow": {
+      "saveType": "none",
+      "effect": "none"
+    },
+    "targeting": {
+      "mode": "spatial_zone"
+    },
+    "aoeShape": "spread",
+    "aoeRadiusFt": 20,
+    "effectUnits": [
+      {
+        "unitId": "freezing_fog_field",
+        "type": "spatial_field",
+        "fieldType": "freezing_fog",
+        "radiusFt": 20,
+        "anchorToCaster": false,
+        "blocksLoS": true,
+        "blocksLoE": false,
+        "obscurementProfile": {
+          "kind": "natural_physical",
+          "closeRangeFt": 5,
+          "closeRangeConcealmentPercent": 20,
+          "distantConcealmentPercent": 50
+        },
+        "movementCostMultiplier": 6,
+        "slipperyBalanceDc": 10,
+        "triggerSlipOnTurnStart": true,
+        "suppressedTags": []
+      },
+      {
+        "unitId": "freezing_fog_cold_damage",
+        "targetRole": "area_occupant",
+        "type": "damage",
+        "dice": "1d6",
+        "damageType": "cold",
+        "allowsSpellResistance": false,
+        "savingThrow": {
+          "saveType": "none",
+          "effect": "none"
+        }
+      }
+    ],
+    "tags": [
+      "arcane",
+      "conjuration",
+      "creation",
+      "cold",
+      "fog",
+      "hazard"
+    ]
+  }
+}

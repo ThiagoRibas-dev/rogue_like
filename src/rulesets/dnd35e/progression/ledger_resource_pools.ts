@@ -29,7 +29,11 @@ import {
   resolveActiveProgressionTier,
   resolveActorBreathWeaponModes
 } from '../families/dragon_tier_effects.ts';
-import { collectActorSpellLikeAbilities, normalizeSpellCastingTimeToActionCost } from '../magic/sla_scaling.ts';
+import {
+  collectActorSpellLikeAbilities,
+  normalizeSpellCastingTimeToActionCost,
+  resolveSlaResourcePoolId
+} from '../magic/sla_scaling.ts';
 import { resolveTypedModifiers } from '../modifiers/stacking_engine.ts';
 import {
   aggregateProgressionChassis,
@@ -1141,15 +1145,20 @@ export function buildActorResourcePoolsComponent(
   for (const sla of collectActorSpellLikeAbilities(dndData, sysContent)) {
     if (sla.usesPerDay <= 0) continue;
     const spellDef = sysContent.spells?.[sla.spellId];
-    const poolId = `${DND35E_SLA_KEY.PoolPrefix}${sla.spellId}`;
+    const poolId = resolveSlaResourcePoolId(sla);
     registerPoolMeta(poolId, [DND35E_POOL_TAG.SpellLikeAbility, DND35E_SLA_KEY.PoolTag]);
     const prevEntry = previousPoolComp?.pools[poolId];
     const preservedDay = prevEntry?.lastRefreshedDay ?? currentDay;
+    const existingMax = pools[poolId]?.max ?? 0;
+    const effectiveMax = Math.max(existingMax, sla.usesPerDay);
+    const labelBase = sla.sharedPoolId
+      ? sla.sharedPoolId.replace(/_/g, ' ').replace(/\b\w/g, (ch) => ch.toUpperCase())
+      : (spellDef?.name ?? sla.spellId.replace(/_/g, ' '));
     pools[poolId] = {
-      current: resolvePreservedPoolCurrent(prevEntry, sla.usesPerDay),
-      max: sla.usesPerDay,
+      current: resolvePreservedPoolCurrent(prevEntry, effectiveMax),
+      max: effectiveMax,
       resetOnRest: false,
-      label: `${spellDef?.name ?? sla.spellId.replace(/_/g, ' ')} (SLA)`,
+      label: `${labelBase} (SLA)`,
       refreshCycle: 'daily',
       actionCost: normalizeSpellCastingTimeToActionCost(spellDef?.castingTime),
       icon: '✨',

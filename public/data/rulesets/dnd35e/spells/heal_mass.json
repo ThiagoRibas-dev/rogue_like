@@ -33,12 +33,77 @@
       "saveType": "will",
       "effect": "harmless"
     },
-    "aoeShape": "single",
-    "aoeRadiusFt": 0,
+    "aoeShape": "burst",
+    "aoeRadiusFt": 15,
     "effectUnits": [
       {
+        "unitId": "mass_heal_cures",
+        "targetRole": "area_occupant",
+        "validTargetCategories": [
+          "self",
+          "ally"
+        ],
+        "condition": {
+          "targetTagsNone": [
+            "type:undead"
+          ]
+        },
+        "type": "condition",
+        "conditionId": "heal_restoration",
+        "eachRoundSaveRetry": false,
+        "curesConditions": [
+          "blinded",
+          "deafened",
+          "diseased",
+          "fatigued",
+          "exhausted",
+          "nauseated",
+          "sickened",
+          "poisoned",
+          "dazed",
+          "stunned"
+        ]
+      },
+      {
         "unitId": "mass_heal_healing",
-        "targetRole": "primary_target",
+        "targetRole": "area_occupant",
+        "validTargetCategories": [
+          "self",
+          "ally"
+        ],
+        "condition": {
+          "targetTagsNone": [
+            "type:undead"
+          ]
+        },
+        "type": "healing",
+        "dice": "0",
+        "flatBonusScaling": {
+          "baseValue": 0,
+          "perCL": 10,
+          "clStepInterval": 1,
+          "startAboveCL": 0,
+          "maxCap": 250
+        },
+        "invertsForUndead": false,
+        "isTemporaryHp": false,
+        "metamagicScalable": true
+      },
+      {
+        "unitId": "mass_heal_undead_harm",
+        "targetRole": "area_occupant",
+        "validTargetCategories": [
+          "enemy"
+        ],
+        "condition": {
+          "targetTagsAny": [
+            "type:undead"
+          ]
+        },
+        "savingThrow": {
+          "saveType": "will",
+          "effect": "half"
+        },
         "type": "healing",
         "dice": "0",
         "flatBonusScaling": {

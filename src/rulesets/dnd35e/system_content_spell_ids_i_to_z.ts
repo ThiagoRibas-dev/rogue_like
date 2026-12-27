@@ -148,7 +148,11 @@ export const SPELL_IDS_I_TO_Z = [
   'stoneskin',
   'sublime_revelry',
   'suggestion',
+  'summon_djinni',
   'summon_monster_iii',
+  'summon_monster_ix',
+  'summon_natures_ally_iv',
+  'summon_natures_ally_viii',
   'sunbeam',
   'sunburst',
   'superior_resistance',
@@ -168,6 +172,8 @@ export const SPELL_IDS_I_TO_Z = [
   'visions_of_the_future',
   'wall_of_force',
   'wall_of_ice',
+  'wall_of_stone',
+  'wall_of_thorns',
   'web',
   'wish'
 ] as const;

@@ -21,7 +21,7 @@ import {
   computeBreathAbilityDamageCount,
   resolveBreathWeaponSaveDc
 } from '../combat/breath_weapon_resolver.ts';
-import { DND35E_INCARNUM_KEY, DND35E_PSIONICS_KEY, DND35E_SLA_KEY } from '../constants/protocol_keys.constants.ts';
+import { DND35E_INCARNUM_KEY, DND35E_PSIONICS_KEY } from '../constants/protocol_keys.constants.ts';
 import {
   BREATH_WEAPON_POOL_PREFIX,
   resolveActorBreathWeaponModes,
@@ -44,6 +44,7 @@ import {
   normalizeSpellCastingTimeToActionCost,
   resolveMetaSlaBudgetRemaining,
   resolveSlaCasterLevel,
+  resolveSlaResourcePoolId,
   validateMetaSlaApplication
 } from '../magic/sla_scaling.ts';
 import {
@@ -793,7 +794,7 @@ export function buildDnD35eQuickcastModel(
         computeAbilityModifier(effectiveAbilities?.[saveAb]?.base ?? 10);
       const saveDc = BASE_SPELL_DC + spellDef.level + abMod;
 
-      const poolId = `${DND35E_SLA_KEY.PoolPrefix}${slaEntry.spellId}`;
+      const poolId = resolveSlaResourcePoolId(slaEntry);
       const poolEntry = poolComp?.pools[poolId];
       const isUnlimited = poolEntry?.unlimitedUses === true || slaEntry.usesPerDay <= 0;
       const maxUses = poolEntry?.max ?? slaEntry.usesPerDay;

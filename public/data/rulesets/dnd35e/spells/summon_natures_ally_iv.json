@@ -1,0 +1,62 @@
+{
+  "summon_natures_ally_iv": {
+    "id": "summon_natures_ally_iv",
+    "name": "Summon Nature's Ally IV",
+    "sourceOrigin": "srd",
+    "description": "Summons a natural creature, elemental, or unicorn to fight on your behalf for 1 round per caster level.",
+    "level": 4,
+    "levelByClass": {
+      "druid": 4,
+      "ranger": 4
+    },
+    "levelByDomain": {
+      "animal": 4
+    },
+    "levelByAccessTag": {},
+    "school": "conjuration",
+    "subschool": "summoning",
+    "descriptors": [],
+    "classification": "spell",
+    "castingTime": "1_round",
+    "range": "close",
+    "duration": "1 round/level",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": false,
+      "focus": false,
+      "divineFocus": true,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": false,
+    "savingThrow": {
+      "saveType": "none",
+      "effect": "none"
+    },
+    "effectUnits": [
+      {
+        "unitId": "sna_iv_summon",
+        "type": "summon",
+        "summonPool": [
+          { "raceId": "brown_bear", "countDice": "1", "minCasterLevel": 1 },
+          { "raceId": "dire_wolf", "countDice": "1", "minCasterLevel": 1 },
+          { "raceId": "giant_eagle", "countDice": "1", "minCasterLevel": 1 },
+          { "raceId": "unicorn", "countDice": "1", "minCasterLevel": 1 },
+          { "raceId": "elemental_air", "countDice": "1", "minCasterLevel": 1 },
+          { "raceId": "elemental_earth", "countDice": "1", "minCasterLevel": 1 },
+          { "raceId": "elemental_fire", "countDice": "1", "minCasterLevel": 1 },
+          { "raceId": "elemental_water", "countDice": "1", "minCasterLevel": 1 },
+          { "raceId": "wolf", "countDice": "1d3", "minCasterLevel": 1 }
+        ]
+      }
+    ],
+    "tags": [
+      "divine",
+      "conjuration",
+      "summoning",
+      "nature"
+    ]
+  }
+}

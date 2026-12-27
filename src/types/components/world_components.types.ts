@@ -253,6 +253,22 @@ export interface FieldComponent {
   readonly gravityMultiplier?: number | undefined;
   /** Optional declarative cover geometry provided by this field (e.g., Blade Barrier, Wind Wall, Interposing Hand). */
   readonly coverGeometry?: FieldCoverGeometry | undefined;
+  /** Optional declarative visual obscurement profile distinguishing natural physical fog from magical visual fog. */
+  readonly obscurementProfile?: FieldObscurementProfile | undefined;
+}
+
+/** Classification of visual obscurement provided by a spatial field or terrain tile. */
+export type FieldObscurementKind = 'natural_physical' | 'magical_visual';
+
+/** Declarative visual obscurement profile attached to a `FieldComponent` or `TileDefinition`. */
+export interface FieldObscurementProfile {
+  readonly kind: FieldObscurementKind;
+  /** Distance threshold in feet at or below which `closeRangeConcealmentPercent` applies (default `5`). */
+  readonly closeRangeFt?: number | undefined;
+  /** Concealment miss chance % within `closeRangeFt` (e.g., `20` for fog/foliage at 5 ft). */
+  readonly closeRangeConcealmentPercent: number;
+  /** Concealment miss chance % beyond `closeRangeFt` (e.g., `50` for dense fog beyond 5 ft). */
+  readonly distantConcealmentPercent: number;
 }
 
 /** Canonical cover tier conferred by a tactical spell or terrain field (`B3.12`). */

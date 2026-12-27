@@ -70,7 +70,8 @@
           "ruleOverrides": [],
           "grantedTags": [
             "bestow_curse_active",
-            "curse:undispellable"
+            "curse:undispellable",
+            "effect:undispellable"
           ],
           "grantedFeats": [],
           "virtualFeatGrants": [],

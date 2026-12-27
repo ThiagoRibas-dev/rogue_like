@@ -46,6 +46,7 @@ export function resolveIterativeSpellStrike(params: {
   readonly targetSpellResistance?: number | undefined;
   readonly targetImmuneToCrits?: boolean | undefined;
   readonly targetConcealmentPercent?: number | undefined;
+  readonly targetNonVisualMissChancePercent?: number | undefined;
   readonly targetFortificationPercent?: number | undefined;
   readonly deityFavoredWeaponId?: string | undefined;
   readonly itemsRegistry?: Readonly<Record<string, DnD35ItemDefinition>> | undefined;
@@ -106,6 +107,9 @@ export function resolveIterativeSpellStrike(params: {
       critMultiplier,
       ...(params.targetConcealmentPercent !== undefined
         ? { concealmentMissChancePercent: params.targetConcealmentPercent }
+        : {}),
+      ...(params.targetNonVisualMissChancePercent !== undefined
+        ? { nonVisualMissChancePercent: params.targetNonVisualMissChancePercent }
         : {}),
       ...(params.targetFortificationPercent !== undefined
         ? { fortificationPercent: params.targetFortificationPercent }

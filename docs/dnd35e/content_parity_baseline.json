@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
-  "rulesetFilesScanned": 1804,
+  "rulesetFilesScanned": 1817,
   "rulesetDirCount": 21,
   "rulesetTopLevelCount": 12,
-  "unitsEvaluated": 2470,
+  "unitsEvaluated": 2483,
   "campaignsScanned": [
     "default",
     "dnd35e-crypt",
@@ -12,9 +12,9 @@
     "shroudgarde"
   ],
   "totalsByClassification": {
-    "wired": 2136,
+    "wired": 2167,
     "prose-only": 97,
-    "tag-or-schema-mismatch": 112,
+    "tag-or-schema-mismatch": 94,
     "missing-reference": 1,
     "intentionally-narrative": 124
   },
@@ -29,16 +29,16 @@
     "M243": 0,
     "M244": 0,
     "M245": 0,
-    "M246": 18,
-    "M247": 72,
-    "M248": 19,
-    "M249": 19,
+    "M246": 0,
+    "M247": 70,
+    "M248": 17,
+    "M249": 18,
     "M250": 58,
     "M251": 1
   },
   "totalsByRemediation": {
     "json-only": 96,
-    "engine-primitive-gap": 157,
+    "engine-primitive-gap": 134,
     "schema-or-tag-alignment": 2,
     "cross-campaign-drift": 0,
     "manual-review": 4
@@ -73,9 +73,9 @@
       "fileCount": 48,
       "unitsScanned": 48,
       "countsByClassification": {
-        "wired": 43,
+        "wired": 48,
         "prose-only": 0,
-        "tag-or-schema-mismatch": 5,
+        "tag-or-schema-mismatch": 0,
         "missing-reference": 0,
         "intentionally-narrative": 0
       }
@@ -262,10 +262,10 @@
     },
     {
       "registry": "races",
-      "fileCount": 175,
-      "unitsScanned": 175,
+      "fileCount": 178,
+      "unitsScanned": 178,
       "countsByClassification": {
-        "wired": 175,
+        "wired": 178,
         "prose-only": 0,
         "tag-or-schema-mismatch": 0,
         "missing-reference": 0,
@@ -358,12 +358,12 @@
     },
     {
       "registry": "spells",
-      "fileCount": 516,
-      "unitsScanned": 516,
+      "fileCount": 526,
+      "unitsScanned": 526,
       "countsByClassification": {
-        "wired": 433,
+        "wired": 456,
         "prose-only": 0,
-        "tag-or-schema-mismatch": 81,
+        "tag-or-schema-mismatch": 68,
         "missing-reference": 1,
         "intentionally-narrative": 1
       }
@@ -1451,240 +1451,6 @@
       "evidence": "-4 penalty on Charisma-based checks with lawful authority."
     },
     {
-      "id": "M246|conditions|calmed|unknown_rule_key:can_attack",
-      "milestone": "M246",
-      "registry": "conditions",
-      "file": "rulesets/dnd35e/conditions/calmed.json",
-      "entryId": "calmed",
-      "classification": "tag-or-schema-mismatch",
-      "confidence": "high",
-      "remediation": "engine-primitive-gap",
-      "code": "unknown_rule_key",
-      "message": "RuleOverride ruleKey \"can_attack\" has no consumer in src/rulesets/dnd35e/.",
-      "evidence": "calmed.ruleOverrides.ruleKey = \"can_attack\""
-    },
-    {
-      "id": "M246|conditions|confused|unknown_rule_key:confused_behavior",
-      "milestone": "M246",
-      "registry": "conditions",
-      "file": "rulesets/dnd35e/conditions/confused.json",
-      "entryId": "confused",
-      "classification": "tag-or-schema-mismatch",
-      "confidence": "high",
-      "remediation": "engine-primitive-gap",
-      "code": "unknown_rule_key",
-      "message": "RuleOverride ruleKey \"confused_behavior\" has no consumer in src/rulesets/dnd35e/.",
-      "evidence": "confused.ruleOverrides.ruleKey = \"confused_behavior\""
-    },
-    {
-      "id": "M246|conditions|dominated|unknown_rule_key:mind_controlled",
-      "milestone": "M246",
-      "registry": "conditions",
-      "file": "rulesets/dnd35e/conditions/dominated.json",
-      "entryId": "dominated",
-      "classification": "tag-or-schema-mismatch",
-      "confidence": "high",
-      "remediation": "engine-primitive-gap",
-      "code": "unknown_rule_key",
-      "message": "RuleOverride ruleKey \"mind_controlled\" has no consumer in src/rulesets/dnd35e/.",
-      "evidence": "dominated.ruleOverrides.ruleKey = \"mind_controlled\""
-    },
-    {
-      "id": "M246|conditions|pinned|unknown_rule_key:can_move",
-      "milestone": "M246",
-      "registry": "conditions",
-      "file": "rulesets/dnd35e/conditions/pinned.json",
-      "entryId": "pinned",
-      "classification": "tag-or-schema-mismatch",
-      "confidence": "high",
-      "remediation": "engine-primitive-gap",
-      "code": "unknown_rule_key",
-      "message": "RuleOverride ruleKey \"can_move\" has no consumer in src/rulesets/dnd35e/.",
-      "evidence": "pinned.ruleOverrides.ruleKey = \"can_move\""
-    },
-    {
-      "id": "M246|conditions|slowed|unknown_rule_key:staggered_to_single_action",
-      "milestone": "M246",
-      "registry": "conditions",
-      "file": "rulesets/dnd35e/conditions/slowed.json",
-      "entryId": "slowed",
-      "classification": "tag-or-schema-mismatch",
-      "confidence": "high",
-      "remediation": "engine-primitive-gap",
-      "code": "unknown_rule_key",
-      "message": "RuleOverride ruleKey \"staggered_to_single_action\" has no consumer in src/rulesets/dnd35e/.",
-      "evidence": "slowed.ruleOverrides.ruleKey = \"staggered_to_single_action\""
-    },
-    {
-      "id": "M246|spells|airbubble|dead_tag_no_src_consumer:breath:water_pocket",
-      "milestone": "M246",
-      "registry": "spells",
-      "file": "rulesets/dnd35e/spells/airbubble.json",
-      "entryId": "airbubble",
-      "classification": "tag-or-schema-mismatch",
-      "confidence": "high",
-      "remediation": "engine-primitive-gap",
-      "code": "dead_tag_no_src_consumer",
-      "message": "Prefixed tag \"breath:water_pocket\" uses unregistered namespace \"breath:\" with zero consumers in src/.",
-      "evidence": "airbubble.effectUnits[0].effectBundle.grantedTags = \"breath:water_pocket\""
-    },
-    {
-      "id": "M246|spells|astral_projection|dead_tag_no_src_consumer:planar:astral",
-      "milestone": "M246",
-      "registry": "spells",
-      "file": "rulesets/dnd35e/spells/astral_projection.json",
-      "entryId": "astral_projection",
-      "classification": "tag-or-schema-mismatch",
-      "confidence": "high",
-      "remediation": "engine-primitive-gap",
-      "code": "dead_tag_no_src_consumer",
-      "message": "Prefixed tag \"planar:astral\" uses unregistered namespace \"planar:\" with zero consumers in src/.",
-      "evidence": "astral_projection.effectUnits[0].effectBundle.grantedTags = \"planar:astral\""
-    },
-    {
-      "id": "M246|spells|astral_projection|unknown_rule_key:astral_projection_active",
-      "milestone": "M246",
-      "registry": "spells",
-      "file": "rulesets/dnd35e/spells/astral_projection.json",
-      "entryId": "astral_projection",
-      "classification": "tag-or-schema-mismatch",
-      "confidence": "high",
-      "remediation": "engine-primitive-gap",
-      "code": "unknown_rule_key",
-      "message": "RuleOverride ruleKey \"astral_projection_active\" has no consumer in src/rulesets/dnd35e/.",
-      "evidence": "astral_projection.effectUnits[0].effectBundle.ruleOverrides.ruleKey = \"astral_projection_active\""
-    },
-    {
-      "id": "M246|spells|bestow_curse|dead_tag_no_src_consumer:curse:undispellable",
-      "milestone": "M246",
-      "registry": "spells",
-      "file": "rulesets/dnd35e/spells/bestow_curse.json",
-      "entryId": "bestow_curse",
-      "classification": "tag-or-schema-mismatch",
-      "confidence": "high",
-      "remediation": "engine-primitive-gap",
-      "code": "dead_tag_no_src_consumer",
-      "message": "Prefixed tag \"curse:undispellable\" uses unregistered namespace \"curse:\" with zero consumers in src/.",
-      "evidence": "bestow_curse.effectUnits[0].effectBundle.grantedTags = \"curse:undispellable\""
-    },
-    {
-      "id": "M246|spells|bleed|dead_tag_no_src_consumer:wound:bleed_con_1",
-      "milestone": "M246",
-      "registry": "spells",
-      "file": "rulesets/dnd35e/spells/bleed.json",
-      "entryId": "bleed",
-      "classification": "tag-or-schema-mismatch",
-      "confidence": "high",
-      "remediation": "engine-primitive-gap",
-      "code": "dead_tag_no_src_consumer",
-      "message": "Prefixed tag \"wound:bleed_con_1\" uses unregistered namespace \"wound:\" with zero consumers in src/.",
-      "evidence": "bleed.effectUnits[0].effectBundle.grantedTags = \"wound:bleed_con_1\""
-    },
-    {
-      "id": "M246|spells|death_ward|unknown_rule_key:immune_death_effects",
-      "milestone": "M246",
-      "registry": "spells",
-      "file": "rulesets/dnd35e/spells/death_ward.json",
-      "entryId": "death_ward",
-      "classification": "tag-or-schema-mismatch",
-      "confidence": "high",
-      "remediation": "engine-primitive-gap",
-      "code": "unknown_rule_key",
-      "message": "RuleOverride ruleKey \"immune_death_effects\" has no consumer in src/rulesets/dnd35e/.",
-      "evidence": "death_ward.effectBundle.ruleOverrides.ruleKey = \"immune_death_effects\""
-    },
-    {
-      "id": "M246|spells|death_ward|unknown_rule_key:immune_energy_drain",
-      "milestone": "M246",
-      "registry": "spells",
-      "file": "rulesets/dnd35e/spells/death_ward.json",
-      "entryId": "death_ward",
-      "classification": "tag-or-schema-mismatch",
-      "confidence": "high",
-      "remediation": "engine-primitive-gap",
-      "code": "unknown_rule_key",
-      "message": "RuleOverride ruleKey \"immune_energy_drain\" has no consumer in src/rulesets/dnd35e/.",
-      "evidence": "death_ward.effectBundle.ruleOverrides.ruleKey = \"immune_energy_drain\""
-    },
-    {
-      "id": "M246|spells|dimension_door|dead_tag_no_src_consumer:mobility:dimension_door",
-      "milestone": "M246",
-      "registry": "spells",
-      "file": "rulesets/dnd35e/spells/dimension_door.json",
-      "entryId": "dimension_door",
-      "classification": "tag-or-schema-mismatch",
-      "confidence": "high",
-      "remediation": "engine-primitive-gap",
-      "code": "dead_tag_no_src_consumer",
-      "message": "Prefixed tag \"mobility:dimension_door\" uses unregistered namespace \"mobility:\" with zero consumers in src/.",
-      "evidence": "dimension_door.effectUnits[0].effectBundle.grantedTags = \"mobility:dimension_door\""
-    },
-    {
-      "id": "M246|spells|dimension_door|unknown_rule_key:dimension_door_active",
-      "milestone": "M246",
-      "registry": "spells",
-      "file": "rulesets/dnd35e/spells/dimension_door.json",
-      "entryId": "dimension_door",
-      "classification": "tag-or-schema-mismatch",
-      "confidence": "high",
-      "remediation": "engine-primitive-gap",
-      "code": "unknown_rule_key",
-      "message": "RuleOverride ruleKey \"dimension_door_active\" has no consumer in src/rulesets/dnd35e/.",
-      "evidence": "dimension_door.effectUnits[0].effectBundle.ruleOverrides.ruleKey = \"dimension_door_active\""
-    },
-    {
-      "id": "M246|spells|glitterdust|unknown_rule_key:negate_invisibility_concealment",
-      "milestone": "M246",
-      "registry": "spells",
-      "file": "rulesets/dnd35e/spells/glitterdust.json",
-      "entryId": "glitterdust",
-      "classification": "tag-or-schema-mismatch",
-      "confidence": "high",
-      "remediation": "engine-primitive-gap",
-      "code": "unknown_rule_key",
-      "message": "RuleOverride ruleKey \"negate_invisibility_concealment\" has no consumer in src/rulesets/dnd35e/.",
-      "evidence": "glitterdust.effectUnits[1].effectBundle.ruleOverrides.ruleKey = \"negate_invisibility_concealment\""
-    },
-    {
-      "id": "M246|spells|greater_teleport|dead_tag_no_src_consumer:mobility:greater_teleport",
-      "milestone": "M246",
-      "registry": "spells",
-      "file": "rulesets/dnd35e/spells/greater_teleport.json",
-      "entryId": "greater_teleport",
-      "classification": "tag-or-schema-mismatch",
-      "confidence": "high",
-      "remediation": "engine-primitive-gap",
-      "code": "dead_tag_no_src_consumer",
-      "message": "Prefixed tag \"mobility:greater_teleport\" uses unregistered namespace \"mobility:\" with zero consumers in src/.",
-      "evidence": "greater_teleport.effectUnits[0].effectBundle.grantedTags = \"mobility:greater_teleport\""
-    },
-    {
-      "id": "M246|spells|greater_teleport|unknown_rule_key:greater_teleport_active",
-      "milestone": "M246",
-      "registry": "spells",
-      "file": "rulesets/dnd35e/spells/greater_teleport.json",
-      "entryId": "greater_teleport",
-      "classification": "tag-or-schema-mismatch",
-      "confidence": "high",
-      "remediation": "engine-primitive-gap",
-      "code": "unknown_rule_key",
-      "message": "RuleOverride ruleKey \"greater_teleport_active\" has no consumer in src/rulesets/dnd35e/.",
-      "evidence": "greater_teleport.effectUnits[0].effectBundle.ruleOverrides.ruleKey = \"greater_teleport_active\""
-    },
-    {
-      "id": "M246|spells|phase_door|unknown_rule_key:phase_door_active",
-      "milestone": "M246",
-      "registry": "spells",
-      "file": "rulesets/dnd35e/spells/phase_door.json",
-      "entryId": "phase_door",
-      "classification": "tag-or-schema-mismatch",
-      "confidence": "high",
-      "remediation": "engine-primitive-gap",
-      "code": "unknown_rule_key",
-      "message": "RuleOverride ruleKey \"phase_door_active\" has no consumer in src/rulesets/dnd35e/.",
-      "evidence": "phase_door.effectUnits[0].effectBundle.ruleOverrides.ruleKey = \"phase_door_active\""
-    },
-    {
       "id": "M247|spells|analyze_dweomer|unknown_rule_key:identify_magic_items_active",
       "milestone": "M247",
       "registry": "spells",
@@ -1761,19 +1527,6 @@
       "code": "dead_tag_no_src_consumer",
       "message": "Prefixed tag \"sense:scent\" uses unregistered namespace \"sense:\" with zero consumers in src/.",
       "evidence": "animal_spirit_mass.effectUnits[0].effectBundle.grantedTags = \"sense:scent\""
-    },
-    {
-      "id": "M247|spells|arcane_sight_greater|unknown_rule_key:negate_invisibility_concealment",
-      "milestone": "M247",
-      "registry": "spells",
-      "file": "rulesets/dnd35e/spells/arcane_sight_greater.json",
-      "entryId": "arcane_sight_greater",
-      "classification": "tag-or-schema-mismatch",
-      "confidence": "high",
-      "remediation": "engine-primitive-gap",
-      "code": "unknown_rule_key",
-      "message": "RuleOverride ruleKey \"negate_invisibility_concealment\" has no consumer in src/rulesets/dnd35e/.",
-      "evidence": "arcane_sight_greater.effectUnits[0].effectBundle.ruleOverrides.ruleKey = \"negate_invisibility_concealment\""
     },
     {
       "id": "M247|spells|armor_of_darkness|dead_tag_no_src_consumer:sense:darkvision_60",
@@ -2530,19 +2283,6 @@
       "evidence": "sanctuary.effectBundle.ruleOverrides.ruleKey = \"sanctuary_ward_active\""
     },
     {
-      "id": "M247|spells|see_invisibility|unknown_rule_key:see_invisibility_active",
-      "milestone": "M247",
-      "registry": "spells",
-      "file": "rulesets/dnd35e/spells/see_invisibility.json",
-      "entryId": "see_invisibility",
-      "classification": "tag-or-schema-mismatch",
-      "confidence": "high",
-      "remediation": "engine-primitive-gap",
-      "code": "unknown_rule_key",
-      "message": "RuleOverride ruleKey \"see_invisibility_active\" has no consumer in src/rulesets/dnd35e/.",
-      "evidence": "see_invisibility.effectBundle.ruleOverrides.ruleKey = \"see_invisibility_active\""
-    },
-    {
       "id": "M247|spells|shield|unknown_rule_key:immune_magic_missile",
       "milestone": "M247",
       "registry": "spells",
@@ -2672,19 +2412,6 @@
       "evidence": "displacement.effectBundle.grantedTags = \"concealment:50\""
     },
     {
-      "id": "M248|spells|faerie_fire|unknown_rule_key:negate_invisibility_concealment",
-      "milestone": "M248",
-      "registry": "spells",
-      "file": "rulesets/dnd35e/spells/faerie_fire.json",
-      "entryId": "faerie_fire",
-      "classification": "tag-or-schema-mismatch",
-      "confidence": "high",
-      "remediation": "engine-primitive-gap",
-      "code": "unknown_rule_key",
-      "message": "RuleOverride ruleKey \"negate_invisibility_concealment\" has no consumer in src/rulesets/dnd35e/.",
-      "evidence": "faerie_fire.effectUnits[0].effectBundle.ruleOverrides.ruleKey = \"negate_invisibility_concealment\""
-    },
-    {
       "id": "M248|spells|false_vision|dead_tag_no_src_consumer:ward:false_vision",
       "milestone": "M248",
       "registry": "spells",
@@ -2774,19 +2501,6 @@
       "code": "dead_tag_no_src_consumer",
       "message": "Prefixed tag \"concealment:total\" uses unregistered namespace \"concealment:\" with zero consumers in src/.",
       "evidence": "invisibility.effectBundle.grantedTags = \"concealment:total\""
-    },
-    {
-      "id": "M248|spells|invisibility|unknown_rule_key:invisible",
-      "milestone": "M248",
-      "registry": "spells",
-      "file": "rulesets/dnd35e/spells/invisibility.json",
-      "entryId": "invisibility",
-      "classification": "tag-or-schema-mismatch",
-      "confidence": "high",
-      "remediation": "engine-primitive-gap",
-      "code": "unknown_rule_key",
-      "message": "RuleOverride ruleKey \"invisible\" has no consumer in src/rulesets/dnd35e/.",
-      "evidence": "invisibility.effectBundle.ruleOverrides.ruleKey = \"invisible\""
     },
     {
       "id": "M248|spells|magic_aura|unknown_rule_key:aura_masking_active",
@@ -3073,19 +2787,6 @@
       "code": "unknown_rule_key",
       "message": "RuleOverride ruleKey \"shillelagh_2d6_damage\" has no consumer in src/rulesets/dnd35e/.",
       "evidence": "shillelagh.effectBundle.ruleOverrides.ruleKey = \"shillelagh_2d6_damage\""
-    },
-    {
-      "id": "M249|spells|slow|unknown_rule_key:staggered_to_single_action",
-      "milestone": "M249",
-      "registry": "spells",
-      "file": "rulesets/dnd35e/spells/slow.json",
-      "entryId": "slow",
-      "classification": "tag-or-schema-mismatch",
-      "confidence": "high",
-      "remediation": "engine-primitive-gap",
-      "code": "unknown_rule_key",
-      "message": "RuleOverride ruleKey \"staggered_to_single_action\" has no consumer in src/rulesets/dnd35e/.",
-      "evidence": "slow.effectUnits[0].effectBundle.ruleOverrides.ruleKey = \"staggered_to_single_action\""
     },
     {
       "id": "M249|spells|iron_body|unrecognized_immunity_token:blindness",

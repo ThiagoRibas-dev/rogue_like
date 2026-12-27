@@ -183,6 +183,13 @@ function collectSourcePassiveAuras(
     }
   }
 
+  const activeRaceDef = sourceDnd.raceId ? sysContent.races?.[sourceDnd.raceId] : undefined;
+  for (const bundle of activeRaceDef?.traitBundles ?? []) {
+    if (bundle.passiveAura && !suppressed.includes(bundle.bundleId)) {
+      results.push({ kindPrefix: 'aura:race', aura: bundle.passiveAura });
+    }
+  }
+
   if (entityCompRecord !== undefined) {
     if (perEntityCache === undefined) {
       perEntityCache = new WeakMap<object, CachedSourcePassiveAuras>();

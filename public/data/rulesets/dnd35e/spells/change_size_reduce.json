@@ -1,0 +1,103 @@
+{
+  "change_size_reduce": {
+    "id": "change_size_reduce",
+    "name": "Change Size (Reduce)",
+    "sourceOrigin": "srd",
+    "description": "Genie spell-like ability equivalent to a 2nd-level spell that reduces a humanoid or the genie itself by one size category (-2 size Str, +2 size Dex).",
+    "level": 2,
+    "levelByClass": {},
+    "levelByDomain": {},
+    "levelByAccessTag": {},
+    "school": "transmutation",
+    "descriptors": [],
+    "classification": "sp",
+    "castingTime": "standard",
+    "range": "close",
+    "duration": "1 min/level",
+    "components": {
+      "verbal": false,
+      "somatic": false,
+      "material": false,
+      "focus": false,
+      "divineFocus": false,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": true,
+    "savingThrow": {
+      "saveType": "fort",
+      "effect": "negates"
+    },
+    "targeting": {
+      "mode": "single_creature",
+      "validTargetCategories": [
+        "self",
+        "ally",
+        "enemy"
+      ]
+    },
+    "aoeShape": "single",
+    "aoeRadiusFt": 0,
+    "effectUnits": [
+      {
+        "type": "stat_bundle",
+        "unitId": "change_size_reduce_bundle",
+        "targetRole": "primary_target",
+        "condition": {
+          "targetTagsAny": [
+            "type:humanoid",
+            "trait:change_size_eligible"
+          ]
+        },
+        "savingThrow": {
+          "saveType": "fort",
+          "effect": "negates"
+        },
+        "allowsSpellResistance": true,
+        "effectBundle": {
+          "bundleId": "change_size_reduce_effect",
+          "name": "Change Size (Reduce)",
+          "category": "sp",
+          "usageMode": "passive",
+          "modifiers": [
+            {
+              "id": "change_size_reduce_step",
+              "target": "size",
+              "value": -1,
+              "type": "size_step"
+            },
+            {
+              "id": "change_size_reduce_str",
+              "target": "str",
+              "value": -2,
+              "type": "size"
+            },
+            {
+              "id": "change_size_reduce_dex",
+              "target": "dex",
+              "value": 2,
+              "type": "size"
+            }
+          ],
+          "ruleOverrides": [],
+          "grantedTags": [
+            "reduced"
+          ],
+          "immunities": [],
+          "vulnerabilities": [],
+          "energyResistances": {},
+          "activatedAbilities": [],
+          "classSkillsAdded": [],
+          "grantedFeats": [],
+          "virtualFeatGrants": []
+        }
+      }
+    ],
+    "tags": [
+      "transmutation",
+      "size_change",
+      "sla_only"
+    ]
+  }
+}

@@ -29,6 +29,7 @@ import { resolveTargetGrantedAttackAndDamageBonuses, resolveTypedModifiers } fro
 import { aggregateProgressionChassis, getIterativeBabSequence } from '../progression.ts';
 import { hasActorImmunity } from '../semantic_tags.ts';
 import { getDnD35EntityData, getDnD35ItemDefinition } from '../srd_registry.ts';
+import { resolveActorCombatConcealment } from '../spatial/sense_resolver.ts';
 import type { DnD35DamageType } from '../types/dnd35e.types.ts';
 import { evaluateDnD35eEntityDAG } from './dnd35e_dag_adapter.ts';
 import { processDnD35eDamage } from './dnd35e_damage_processor.ts';
@@ -305,10 +306,25 @@ export function resolveDnD35eRangedAttack(
     !deniesCover && rules.some((r) => r.ruleKey === DND35E_RULE_KEY.HalveCoverAcBonus && r.value === true);
   const rawCoverBonus = Math.max(0, options.coverAcBonus ?? 0);
   const effectiveCoverAcBonus = deniesCover ? 0 : halvesCover ? Math.floor(rawCoverBonus / 2) : rawCoverBonus;
+  const rangedAttackTags: string[] = ['ranged'];
+  if (options.damageType !== undefined) rangedAttackTags.push(options.damageType);
+  if (options.damageType === 'force') rangedAttackTags.push('force');
+  const rangedPerception = resolveActorCombatConcealment({
+    state: activeState,
+    observerId: attackerId,
+    targetId: effectiveDefenderId,
+    observerEval: attackerEval,
+    targetEval: defenderEval,
+    attackEffectTags: rangedAttackTags,
+    ...(options.concealmentMissChancePercent !== undefined
+      ? { explicitNaturalConcealmentPercent: options.concealmentMissChancePercent }
+      : {})
+  });
+  const isTotalVisualConcealment =
+    options.isTotalConcealment === true || rangedPerception.visualConcealmentPercent >= 50;
   const effectiveConcealmentPercent =
-    hasImprovedPreciseShot && options.isTotalConcealment !== true
-      ? 0
-      : Math.max(0, options.concealmentMissChancePercent ?? 0);
+    hasImprovedPreciseShot && !isTotalVisualConcealment ? 0 : rangedPerception.visualConcealmentPercent;
+  const effectiveNonVisualMissPercent = rangedPerception.nonVisualMissChancePercent;
 
   const strMod = attackerEval.dagResult.effectiveAbilityModifiers.str;
   const dexMod = attackerEval.dagResult.effectiveAbilityModifiers.dex;
@@ -488,6 +504,7 @@ export function resolveDnD35eRangedAttack(
       critThreatMin: options.critThreatMin ?? 20,
       critMultiplier: options.critMultiplier ?? 2,
       concealmentMissChancePercent: effectiveConcealmentPercent,
+      ...(effectiveNonVisualMissPercent > 0 ? { nonVisualMissChancePercent: effectiveNonVisualMissPercent } : {}),
       ...(options.forcedAttackRoll !== undefined ? { forcedAttackRoll: options.forcedAttackRoll } : {}),
       ...(options.forcedConfirmRoll !== undefined ? { forcedConfirmRoll: options.forcedConfirmRoll } : {}),
       ...(options.take10OnAttackRoll !== undefined ? { take10OnAttackRoll: options.take10OnAttackRoll } : {}),

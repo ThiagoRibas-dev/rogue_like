@@ -109,6 +109,9 @@
       "13": [
         { "spellId": "holy_aura", "usesPerDay": 3, "casterLevelFormula": "total_hd", "scalingAbility": "cha" }
       ],
+      "17": [
+        { "spellId": "summon_monster_ix", "usesPerDay": 1, "casterLevelFormula": "total_hd", "scalingAbility": "cha" }
+      ],
       "19": [
         { "spellId": "resurrection", "usesPerDay": 1, "casterLevelFormula": "total_hd", "scalingAbility": "cha" }
       ]

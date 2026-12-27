@@ -55,6 +55,7 @@ import type {
   RulesetReligionDeedOutcome,
   SocialInsightAccessResult
 } from '../../../types/ruleset.types.ts';
+import { DND35E_RULE_KEY } from '../constants/protocol_keys.constants.ts';
 import { resolveTypedModifiersWithBreakdown } from '../modifiers.ts';
 import { getDnD35EntityData, setDnD35EntityData } from '../srd_registry.ts';
 import type { DnD35Alignment, DnD35ConditionId } from '../types/dnd35e.types.ts';
@@ -168,6 +169,9 @@ export function projectDnD35eAttitudeFromOpinion(
       const label = effect.displayName ?? condDef?.name ?? effect.effectId;
       if (condDef?.attitudeFloor) {
         considerFloor(condDef.attitudeFloor, label);
+      }
+      if (condDef?.ruleOverrides?.some((r) => r.ruleKey === DND35E_RULE_KEY.MindControlled && r.value === true)) {
+        considerFloor('helpful', label);
       }
       considerFloor(extractAttitudeFloorFromTags(condDef?.grantedTags), label);
       considerFloor(extractAttitudeFloorFromTags(effect.grantedTags), label);

@@ -197,7 +197,18 @@ export const DND35E_STATUS_TAG = {
   WhirlingFrenzyActive: 'status:whirling_frenzy_active',
   PoolWhirlingFrenzyActive: 'status:pool_whirling_frenzy_active',
   DecisiveStrikeAooActive: 'status:decisive_strike_aoo_active',
-  DistractedFlanked: 'status:distracted_flanked'
+  DistractedFlanked: 'status:distracted_flanked',
+  Undispellable: 'effect:undispellable',
+  CurseUndispellable: 'curse:undispellable',
+  Curse: 'curse',
+  EtherealWallPassage: 'ethereal_wall_passage',
+  SenseSeeInvisibility: 'senses:see_invisibility',
+  SenseTrueSeeing: 'senses:true_seeing',
+  IncomingDamageRiderTag: 'incoming_damage_rider',
+  ConditionBlinded: 'condition:blinded',
+  ConditionInvisible: 'condition:invisible',
+  Invisible: 'invisible',
+  ConditionIncorporeal: 'condition:incorporeal'
 } as const;
 
 /** Union of canonical D&D 3.5e combat status tags. */
@@ -383,6 +394,7 @@ export const DND35E_TRAIT_TAG = {
   Speech: 'trait:speech',
   ManipulativeHands: 'trait:manipulative_hands',
   EnvironmentalAdapted: 'trait:environmental_adapted',
+  ChangeSizeEligible: 'trait:change_size_eligible',
   AdjacentAlly: 'adjacent:ally'
 } as const;
 
@@ -575,7 +587,23 @@ export const DND35E_RULE_KEY = {
   WhirlwindFullAttack: 'whirlwind_full_attack',
   StunningFistAttack: 'stunning_fist_attack',
   SnatchImprovedGrab: 'snatch_improved_grab',
-  FlyWingoverTurn: 'fly_wingover_turn'
+  FlyWingoverTurn: 'fly_wingover_turn',
+  CanAttack: 'can_attack',
+  CanMove: 'can_move',
+  ConfusedBehavior: 'confused_behavior',
+  MindControlled: 'mind_controlled',
+  StaggeredToSingleAction: 'staggered_to_single_action',
+  HalveMovementSpeed: 'halve_movement_speed',
+  /** @deprecated Prefer directional `SuppressTargetInvisibility` or observer `SeeInvisibilityActive`. */
+  NegateInvisibilityConcealment: 'negate_invisibility_concealment',
+  SeeInvisibilityActive: 'see_invisibility_active',
+  PierceMagicalConcealment: 'pierce_magical_concealment',
+  PierceNaturalConcealment: 'pierce_natural_concealment',
+  SuppressTargetInvisibility: 'suppress_target_invisibility',
+  SuppressTargetMagicalConcealment: 'suppress_target_magical_concealment',
+  SuppressTargetDarknessConcealment: 'suppress_target_darkness_concealment',
+  Invisible: 'invisible',
+  PhaseDoorActive: 'phase_door_active'
 } as const;
 
 /** Canonical D&D 3.5e actor ground/terrain occupation semantic tags (`terrain:*`). */
@@ -824,12 +852,31 @@ export const DND35E_STAT_TARGET = {
   AbilityDamageHealingPerRound: 'ability_damage_healing_per_round',
   AbilityDrainHealingPerHour: 'ability_drain_healing_per_hour',
   TargetGrantsAttackerAttackBonus: 'target_grants_attacker_attack_bonus',
-  TargetGrantsAttackerDamageBonus: 'target_grants_attacker_damage_bonus'
+  TargetGrantsAttackerDamageBonus: 'target_grants_attacker_damage_bonus',
+  MagicalConcealment: 'magical_concealment',
+  NaturalConcealment: 'natural_concealment',
+  NonVisualMissChance: 'non_visual_miss_chance'
 } as const;
 
 /** Canonical D&D 3.5e spatial suppression field tags (`FieldComponent.fieldId` / effect IDs). */
 export const DND35E_FIELD_TAG = {
   Silence: 'field_silence'
+} as const;
+
+/** Canonical D&D 3.5e tile tags for wall passage blocking and natural physical obscurement. */
+export const DND35E_TILE_TAG = {
+  WallPassageBlocked: ['force', 'lead', 'indestructible'] as ReadonlyArray<string>,
+  WallPassageNonSolidHazards: ['chasm', 'pit', 'liquid', 'water', 'lava', 'acid'] as ReadonlyArray<string>,
+  WallSolidIndicators: ['wall', 'solid'] as ReadonlyArray<string>,
+  LightObscurementFoliage: [
+    'foliage',
+    'undergrowth',
+    'brush',
+    'tall_grass',
+    'light_foliage',
+    'smoke'
+  ] as ReadonlyArray<string>,
+  DenseObscurementFoliage: ['dense_foliage', 'heavy_undergrowth', 'dense_smoke', 'thick_fog'] as ReadonlyArray<string>
 } as const;
 
 /** Canonical D&D 3.5e spell/utterance/ritual component tags. */
@@ -842,7 +889,8 @@ export const DND35E_COMPONENT_TAG = {
 export const DND35E_CONDITION_ID = {
   Unconscious: 'unconscious',
   Asleep: 'asleep',
-  Fatigued: 'fatigued'
+  Fatigued: 'fatigued',
+  Cursed: 'cursed'
 } as const;
 
 /** Canonical D&D 3.5e Shadow Magic & Mysteries keys (`Gap 29`, Tome of Magic RAW). */

@@ -52,7 +52,9 @@
           "ruleOverrides": [],
           "grantedTags": [
             "airbubble_active",
-            "breath:water_pocket"
+            "trait:water_breathing",
+            "immune:drowning",
+            "immune:suffocation"
           ],
           "grantedFeats": [],
           "virtualFeatGrants": [],

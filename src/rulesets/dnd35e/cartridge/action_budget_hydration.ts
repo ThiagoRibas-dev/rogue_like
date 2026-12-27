@@ -139,6 +139,7 @@ export function hydrateEntityRoundActionBudget(state: GameState, entityId: Entit
     selfTags.includes('single_actions_only') ||
     selfTags.includes(DND35E_TRAIT_TAG.SingleActionsOnly) ||
     selfTags.includes('condition:staggered') ||
+    ruleOverrides.some((r) => r.ruleKey === DND35E_RULE_KEY.StaggeredToSingleAction && r.value === true) ||
     vitality.status === 'staggered' ||
     vitality.status === 'disabled';
 
@@ -191,15 +192,22 @@ export function computeActorTacticalLandSpeedFt(
     isMediumOrHeavyArmor,
     hasUnencumberedSpeedTrait
   );
+  const ruleOverrides = dagEval?.ruleOverrides ?? [];
+  const isSlowedHalfSpeed =
+    selfTags.includes('condition:slowed') ||
+    ruleOverrides.some((r) => r.ruleKey === DND35E_RULE_KEY.HalveMovementSpeed && r.value === true);
+  const speedAfterSlowFt = isSlowedHalfSpeed
+    ? Math.max(FEET_PER_GRID_SQUARE, Math.floor(armorAdjustedFt / 2 / FEET_PER_GRID_SQUARE) * FEET_PER_GRID_SQUARE)
+    : armorAdjustedFt;
   const stealthDoctrine = getComponent(state, entityId, ComponentType.TacticalDoctrine) as
     TacticalDoctrineComponent | undefined;
   if (stealthDoctrine?.stealth?.isStealthed === true && stealthDoctrine.stealth.fastStealth !== true) {
     return Math.max(
       FEET_PER_GRID_SQUARE,
-      Math.floor(armorAdjustedFt / 2 / FEET_PER_GRID_SQUARE) * FEET_PER_GRID_SQUARE
+      Math.floor(speedAfterSlowFt / 2 / FEET_PER_GRID_SQUARE) * FEET_PER_GRID_SQUARE
     );
   }
-  return armorAdjustedFt;
+  return speedAfterSlowFt;
 }
 
 /** Standard Run speed multiplier without the Run feat (`4x` normal, `3x` in heavy armor/load). */

@@ -349,6 +349,7 @@ export function resolveFeatEffectBundle(featDef: DnD35FeatDefinition, targetId?:
         specialAttacks: featDef.specialAttacks ?? [],
         proximityAuras: [],
         weaponStrikeRiders: featDef.weaponStrikeRiders ?? [],
+        incomingDamageRiders: [],
         grantedLanguages: [],
         poolActionCostOverrides: [],
         performanceEligibilityOverrides: [],

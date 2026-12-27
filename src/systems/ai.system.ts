@@ -58,8 +58,9 @@ import type { Intent } from '../types/intents/intent.union.ts';
 import { assertNever } from '../utils/assert.ts';
 import { isHostile } from '../utils/faction.ts';
 import { resolveActorFriendlyFireDisposition } from './combat/friendly_fire.ts';
-import { canActorPerformIntent, hasActorActedThisTurn } from './lifecycle.system.ts';
+import { canActorPerformIntent, hasActorActedThisTurn, isOffensiveUseAbilityIntent } from './lifecycle.system.ts';
 import { executeSay } from './message.system.ts';
+import { evaluateFootprintOccupancy } from './movement_footprint.ts';
 import {
   defaultPlaceTagForActivity,
   resolveActiveScheduleBlock,
@@ -550,10 +551,8 @@ export function processAITurn(state: GameState, entityId: EntityId): { intent: I
   const pos = getComponent(state, entityId, ComponentType.Position) as PositionComponent | undefined;
   if (!ai || !pos) return { intent: null, state };
 
-  const statuses = getComponent(state, entityId, ComponentType.StatusEffects);
-  const isConfused = statuses?.activeEffects.some((e) => state.campaign.status[e.effectId]?.flags?.confused);
-
-  if (isConfused) {
+  const condSem = resolveActorConditionSemantics(state, entityId);
+  if (condSem.causesConfusion) {
     const directions = [
       { dx: 0, dy: -1 },
       { dx: 0, dy: 1 },
@@ -572,7 +571,19 @@ export function processAITurn(state: GameState, entityId: EntityId): { intent: I
         dx: randomDir.dx,
         dy: randomDir.dy
       };
-      if (canActorPerformIntent(state, confusedMove)) {
+      const wouldBumpAttackHostile =
+        condSem.blocksAttacks &&
+        evaluateFootprintOccupancy({
+          state,
+          moverId: entityId,
+          moverPos: pos,
+          targetX: pos.x + randomDir.dx,
+          targetY: pos.y + randomDir.dy,
+          targetW: Math.max(1, pos.footprintWidth ?? 1),
+          targetH: Math.max(1, pos.footprintHeight ?? 1),
+          targetZ: pos.z ?? 0
+        }).meleeTargetId !== undefined;
+      if (!wouldBumpAttackHostile && canActorPerformIntent(state, confusedMove)) {
         return {
           intent: confusedMove,
           state
@@ -582,7 +593,6 @@ export function processAITurn(state: GameState, entityId: EntityId): { intent: I
     return { intent: null, state };
   }
 
-  const condSem = resolveActorConditionSemantics(state, entityId);
   if (condSem.causesForcedFlee) {
     const fleeIntent = fleeBehavior(state, entityId, {
       threshold: Number.MAX_SAFE_INTEGER,
@@ -756,6 +766,30 @@ export function processAITurn(state: GameState, entityId: EntityId): { intent: I
     }
 
     if (intent !== null) {
+      if (condSem.blocksAttacks) {
+        if (
+          intent.type === IntentType.MeleeAttack ||
+          intent.type === IntentType.FireAimed ||
+          (intent.type === IntentType.UseAbility && isOffensiveUseAbilityIntent(nextState, intent))
+        ) {
+          continue;
+        }
+        if (intent.type === IntentType.Move) {
+          const moveOcc = evaluateFootprintOccupancy({
+            state: nextState,
+            moverId: entityId,
+            moverPos: pos,
+            targetX: pos.x + intent.dx,
+            targetY: pos.y + intent.dy,
+            targetW: Math.max(1, pos.footprintWidth ?? 1),
+            targetH: Math.max(1, pos.footprintHeight ?? 1),
+            targetZ: (pos.z ?? 0) + (intent.dz ?? 0)
+          });
+          if (moveOcc.meleeTargetId !== undefined) {
+            continue;
+          }
+        }
+      }
       if (!canActorPerformIntent(nextState, intent)) {
         continue;
       }

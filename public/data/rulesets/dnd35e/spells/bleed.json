@@ -56,8 +56,26 @@
           "modifiers": [],
           "ruleOverrides": [],
           "grantedTags": [
-            "bleed_active",
-            "wound:bleed_con_1"
+            "bleed_active"
+          ],
+          "incomingDamageRiders": [
+            {
+              "riderId": "bleed_con_on_slashing_piercing",
+              "requiredDamageTypes": ["piercing", "slashing"],
+              "abilityDamage": {
+                "ability": "con",
+                "dice": "1",
+                "harmKind": "damage"
+              },
+              "condition": {
+                "selfTagsNone": [
+                  "type:undead",
+                  "type:construct",
+                  "type:plant",
+                  "type:ooze"
+                ]
+              }
+            }
           ],
           "grantedFeats": [],
           "virtualFeatGrants": [],
@@ -66,22 +84,6 @@
           "vulnerabilities": [],
           "energyResistances": {},
           "activatedAbilities": []
-        }
-      },
-      {
-        "unitId": "bleed_con_harm",
-        "type": "ability_harm",
-        "targetRole": "primary_target",
-        "ability": "con",
-        "dice": "1d1",
-        "harmKind": "damage",
-        "condition": {
-          "targetTagsNone": [
-            "type:undead",
-            "type:construct",
-            "type:plant",
-            "type:ooze"
-          ]
         }
       }
     ],

@@ -9,13 +9,13 @@
     "modifiers": [
       {
         "id": "fascinated_spot_penalty",
-        "target": "skill_spot",
+        "target": "skill:spot",
         "value": -4,
         "type": "untyped"
       },
       {
         "id": "fascinated_listen_penalty",
-        "target": "skill_listen",
+        "target": "skill:listen",
         "value": -4,
         "type": "untyped"
       }

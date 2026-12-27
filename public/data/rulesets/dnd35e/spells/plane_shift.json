@@ -21,25 +21,11 @@
     "aoeRadiusFt": 0,
     "effectUnits": [
       {
-        "unitId": "plane_shift_buff",
-        "targetRole": "caster",
-        "type": "stat_bundle",
-        "effectBundle": {
-          "bundleId": "plane_shift_bundle",
-          "name": "Plane Shift",
-          "category": "trait",
-          "usageMode": "passive",
-          "modifiers": [],
-          "ruleOverrides": [],
-          "grantedTags": [],
-          "grantedFeats": [],
-          "virtualFeatGrants": [],
-          "classSkillsAdded": [],
-          "immunities": [],
-          "vulnerabilities": [],
-          "energyResistances": {},
-          "activatedAbilities": []
-        }
+        "unitId": "plane_shift_transit",
+        "targetRole": "primary_target",
+        "type": "planar_transit",
+        "transitKind": "plane_shift",
+        "endsCasterTurnAfterTransit": false
       }
     ],
     "tags": ["arcane", "divine", "conjuration", "teleportation", "planar"]

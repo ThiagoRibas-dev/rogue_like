@@ -839,6 +839,14 @@
           "casterLevelFormula": "tier_or_caster_level",
           "scalingAbility": "cha"
         }
+      ],
+      "10": [
+        {
+          "spellId": "wall_of_stone",
+          "usesPerDay": 1,
+          "casterLevelFormula": "tier_or_caster_level",
+          "scalingAbility": "cha"
+        }
       ]
     },
     "innateSpellLoadout": {

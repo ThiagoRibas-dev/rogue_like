@@ -18,12 +18,11 @@
     },
     "castingTime": "1_round",
     "range": "close",
-    "target": "one_summoned_creature",
-    "duration": "1_round_per_level",
+    "duration": "1 round/level",
     "savingThrow": {
       "saveType": "none"
     },
-    "spellResistance": false,
+    "allowsSpellResistance": false,
     "description": "Summons an extraplanar creature to attack your enemies.",
     "tags": ["subschool:summoning", "summoning"],
     "effectUnits": [

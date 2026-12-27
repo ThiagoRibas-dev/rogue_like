@@ -715,7 +715,9 @@ describe('Milestone 203 — Unified Friendly-Fire Policy SPOC, AI Dispositions &
       ]
     } as StatusEffectsComponent);
     expect(resolveActorFriendlyFireDisposition(confusedCautious, mage.entityId)).toBe(FriendlyFireDisposition.Reckless);
-    expect(processAITurn(confusedCautious, mage.entityId).intent?.type).toBe(IntentType.UseAbility);
+    // Confused actors now execute authentic M246 confusion behavior (random movement / errant attack) via causesConfusion
+    const confusedIntent = processAITurn(confusedCautious, mage.entityId).intent?.type;
+    expect(confusedIntent === IntentType.Move || confusedIntent === IntentType.UseAbility).toBe(true);
 
     // Self-exposure check: Reckless refuses when self is in blast, Fanatic fires even when hitting self
     const selfBlastExposure = predictFriendlyFireExposure(s1v1, mage.entityId, {

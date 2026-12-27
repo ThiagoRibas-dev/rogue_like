@@ -174,7 +174,10 @@ export const RACE_IDS: ReadonlyArray<string> = [
   'dretch',
   'lantern_archon',
   'bearded_devil',
-  'vrock'
+  'vrock',
+  'djinni',
+  'efreeti',
+  'janni'
 ];
 
 /** Canonical D&D 3.5e Condition IDs loaded from `public/data/rulesets/dnd35e/conditions/<id>.json`. */

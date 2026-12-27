@@ -50,13 +50,19 @@
           "grantedTags": [
             "amplify_damage_active"
           ],
+          "incomingDamageRiders": [
+            {
+              "riderId": "amplify_damage_physical_1d6",
+              "requirePhysical": true,
+              "bonusDamageDice": "1d6",
+              "bonusDamageType": "untyped"
+            }
+          ],
           "grantedFeats": [],
           "virtualFeatGrants": [],
           "classSkillsAdded": [],
           "immunities": [],
-          "vulnerabilities": [
-            "physical_amplified_1d6"
-          ],
+          "vulnerabilities": [],
           "energyResistances": {},
           "activatedAbilities": []
         }

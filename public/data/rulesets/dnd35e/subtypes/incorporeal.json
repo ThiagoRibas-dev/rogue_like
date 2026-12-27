@@ -16,7 +16,7 @@
     "modifiers": [
       {
         "id": "incorporeal_miss_chance",
-        "target": "miss_chance",
+        "target": "non_visual_miss_chance",
         "value": 50,
         "type": "base",
         "condition": {
@@ -41,7 +41,7 @@
         "modifiers": [
           {
             "id": "incorporeal_miss_chance",
-            "target": "miss_chance",
+            "target": "non_visual_miss_chance",
             "value": 50,
             "type": "base",
             "condition": {

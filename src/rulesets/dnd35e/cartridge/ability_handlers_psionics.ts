@@ -23,6 +23,7 @@ import {
   type ParsedSlaEffectId,
   parseSlaEffectId,
   resolveSlaCasterLevel,
+  resolveSlaResourcePoolId,
   validateMetaSlaApplication
 } from '../magic/sla_scaling.ts';
 import { evaluateAndSpendDnD35eXp } from '../progression/xp_expenditure.ts';
@@ -74,7 +75,7 @@ export const slaUseAbilityHandler: DnD35eUseAbilityHandler<ParsedSlaEffectId> = 
       };
     }
     const poolComp = getComponent(state, actorId, ComponentType.ResourcePool) as ResourcePoolComponent | undefined;
-    const remaining = poolComp?.pools[`${DND35E_SLA_KEY.PoolPrefix}${spellDef.id}`]?.current ?? slaEntry.usesPerDay;
+    const remaining = poolComp?.pools[resolveSlaResourcePoolId(slaEntry)]?.current ?? slaEntry.usesPerDay;
     if (remaining <= 0) {
       return {
         allowed: false,

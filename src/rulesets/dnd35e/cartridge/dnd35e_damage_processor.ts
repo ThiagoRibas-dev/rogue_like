@@ -4,6 +4,11 @@ import { addMessage, MessageLogCategory } from '../../../systems/message.system.
 import { CONSOLE_DAMAGE_TAG } from '../../../constants/protocol_keys.constants.ts';
 import { absorbDamageIntoDelayedBuffer } from '../../../systems/delayed_damage.system.ts';
 import { resolveInteractionOriginator } from '../../../systems/interaction_provenance.system.ts';
+import { matchesEntityTagCondition } from '../../../systems/reaction.system.ts';
+import {
+  collectSuspendedStatusSets,
+  isStatusEffectSuspended
+} from '../../../systems/status/status_condition_semantics.ts';
 import {
   ComponentType,
   type DamageComponent,
@@ -31,11 +36,14 @@ import { applySrdObjectAttackDamage } from '../combat/object_durability_resolver
 import {
   DND35E_MANEUVER_KEY,
   DND35E_RULE_KEY,
+  DND35E_STATUS_TAG,
   DR_BYPASS_KEY,
   hasBypassTag
 } from '../constants/protocol_keys.constants.ts';
 import { dndFloor } from '../math/multipliers.ts';
 import { onActorDamagedConcentrationCheck } from '../magic/concentration_lifecycle.ts';
+import { applyDnD35eAbilityLossToActor } from '../combat/ability_loss_helper.ts';
+import { evaluateDiceExpression } from '../math/dice.ts';
 import {
   getDnD35EntityData,
   resolveDamageTypeFromTags,
@@ -43,6 +51,7 @@ import {
   setDnD35EntityData
 } from '../srd_registry.ts';
 import { getDnD35SystemContent } from '../types/dnd35e_system.types.ts';
+import type { DnD35IncomingDamageRider } from '../types/system/effect_system.types.ts';
 import { evaluateDnD35eEntityDAG } from './dnd35e_dag_adapter.ts';
 import {
   resolveDnD35eNegativeHpProfile,
@@ -106,12 +115,28 @@ export function processDnD35eDamage(
     const halvesWeaponDamage =
       defenderDag?.ruleOverrides?.some((r) => r.ruleKey === DND35E_RULE_KEY.HalvesWeaponDamage && r.value === true) ??
       false;
-    const regenProfiles = collectActorRegenerationProfiles(
-      nextState,
-      entityId,
-      defenderData,
-      getDnD35SystemContent(nextState.campaign) ?? undefined
-    );
+    const sysContent = getDnD35SystemContent(nextState.campaign) ?? undefined;
+    const regenProfiles = collectActorRegenerationProfiles(nextState, entityId, defenderData, sysContent);
+    const activeIncomingRiders: DnD35IncomingDamageRider[] = [];
+    if (sysContent?.spells && initialStatusComp) {
+      const suspendedStatusSets = collectSuspendedStatusSets(initialStatusComp.activeEffects);
+      for (const eff of initialStatusComp.activeEffects) {
+        if (eff.duration <= 0 && eff.isPermanent !== true) continue;
+        const sDef = nextState.campaign.status[eff.baseStatusId ?? eff.effectId];
+        if (isStatusEffectSuspended(eff, sDef, suspendedStatusSets)) continue;
+        const spellId = eff.effectId.startsWith('spell:') ? eff.effectId.slice('spell:'.length) : eff.effectId;
+        const spellDef = sysContent.spells[spellId];
+        if (!spellDef) continue;
+        if (spellDef.effectBundle?.incomingDamageRiders?.length) {
+          activeIncomingRiders.push(...spellDef.effectBundle.incomingDamageRiders);
+        }
+        for (const unit of spellDef.effectUnits ?? []) {
+          if (unit.type === 'stat_bundle' && unit.effectBundle.incomingDamageRiders?.length) {
+            activeIncomingRiders.push(...unit.effectBundle.incomingDamageRiders);
+          }
+        }
+      }
+    }
     let bufferableDamage = 0;
     let nonlethalToAdd = 0;
     let unbufferableDrainDamage = 0;
@@ -217,6 +242,83 @@ export function processDnD35eDamage(
       const instOriginator =
         inst.interaction !== undefined ? resolveInteractionOriginator(inst.interaction) : inst.sourceEntityId;
       if (instOriginator !== undefined) lastAttackerId = instOriginator;
+      if (
+        mitigated.finalDamage > 0 &&
+        activeIncomingRiders.length > 0 &&
+        !inst.tags.includes(DND35E_STATUS_TAG.IncomingDamageRiderTag)
+      ) {
+        const isPhysicalType = PHYSICAL_DAMAGE_TYPES.includes(dmgType);
+        const defenderSelfTags = defenderDag?.selfTags ?? [];
+        for (const rider of activeIncomingRiders) {
+          if (rider.requirePhysical && !isPhysicalType) continue;
+          if (rider.requiredDamageTypes.length > 0 && !rider.requiredDamageTypes.includes(dmgType)) continue;
+          if (rider.condition && !matchesEntityTagCondition(rider.condition, undefined, inst.tags, defenderSelfTags)) {
+            continue;
+          }
+          if (rider.abilityDamage) {
+            const rolled = Math.max(0, evaluateDiceExpression(rider.abilityDamage.dice).total);
+            if (rolled > 0) {
+              const lossRes = applyDnD35eAbilityLossToActor(
+                nextState,
+                entityId,
+                [
+                  {
+                    ability: rider.abilityDamage.ability,
+                    kind: rider.abilityDamage.harmKind,
+                    amount: rolled
+                  }
+                ],
+                {
+                  ...(lastAttackerId !== undefined ? { killerId: lastAttackerId } : {}),
+                  ...(sysContent?.conditionEffects ? { conditionEffects: sysContent.conditionEffects } : {})
+                }
+              );
+              nextState = lossRes.state;
+              const appliedTotal = lossRes.applied.reduce((sum, entry) => sum + entry.amount, 0);
+              if (appliedTotal > 0) {
+                nextState = addMessage(
+                  nextState,
+                  `[Incoming Rider: ${appliedTotal} ${rider.abilityDamage.ability.toUpperCase()} ${rider.abilityDamage.harmKind}]`,
+                  MessageLogCategory.System
+                );
+              }
+            }
+          }
+          if (rider.bonusDamageDice) {
+            const rawBonusDmg = Math.max(0, evaluateDiceExpression(rider.bonusDamageDice).total);
+            if (rawBonusDmg > 0) {
+              const riderFinalDmg =
+                rider.bonusDamageType === 'untyped'
+                  ? rawBonusDmg
+                  : mitigateIncomingDamage({
+                      rawDamage: rawBonusDmg,
+                      damageType: rider.bonusDamageType,
+                      attackBypassTags: [DND35E_STATUS_TAG.IncomingDamageRiderTag],
+                      ...(effectiveDefenderDr !== undefined ? { damageReduction: effectiveDefenderDr } : {}),
+                      energyResistance: resolveEffectiveEnergyResistance(
+                        defenderData,
+                        defenderDag?.statModifiers,
+                        defenderDag?.selfTags
+                      ),
+                      ...(energyResistanceCap !== undefined ? { energyResistanceCap } : {}),
+                      immunities: effectiveImmunities,
+                      vulnerabilities: defenderData.vulnerabilities,
+                      ...(defenderData.incomingDamageMultipliers !== undefined
+                        ? { incomingDamageMultipliers: defenderData.incomingDamageMultipliers }
+                        : {})
+                    }).finalDamage;
+              if (riderFinalDmg > 0) {
+                bufferableDamage += riderFinalDmg;
+                nextState = addMessage(
+                  nextState,
+                  `[Incoming Rider: +${riderFinalDmg} ${rider.bonusDamageType} damage]`,
+                  MessageLogCategory.System
+                );
+              }
+            }
+          }
+        }
+      }
     }
 
     if (absorptionModified && updatedActiveEffects) {

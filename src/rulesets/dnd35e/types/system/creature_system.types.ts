@@ -111,6 +111,8 @@ export const DnD35SlaUnlockEntrySchema = z.object({
   spellId: z.string(),
   /** Number of uses per day; `0` denotes At-Will (unlimited daily uses). */
   usesPerDay: z.number().int().nonnegative(),
+  /** Optional shared daily resource pool ID when multiple SLA options draw from one daily budget (e.g. Genie Change Size). */
+  sharedPoolId: z.string().min(1).optional(),
   casterLevel: z.number().int().positive().optional(),
   casterLevelFormula: z.enum(['fixed', 'total_hd', 'class_level', 'racial_hd', 'tier_or_caster_level']).optional(),
   scalingAbility: z.enum(['str', 'dex', 'con', 'int', 'wis', 'cha']).default('cha')

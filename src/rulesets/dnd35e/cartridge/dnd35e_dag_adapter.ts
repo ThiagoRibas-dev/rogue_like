@@ -1815,7 +1815,9 @@ function evaluateDnD35eEntityDAGInternal(
     dndData: mergedDndData,
     dagResult,
     selfTags: mergedSelfTags,
-    canAttack: doctrineMod.canAttack,
+    canAttack:
+      doctrineMod.canAttack &&
+      !combinedRuleOverrides.some((r) => r.ruleKey === DND35E_RULE_KEY.CanAttack && r.value === false),
     canCharge,
     resolvedWeapons: finalWeapons,
     attackRoutine,

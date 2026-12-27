@@ -1458,7 +1458,8 @@ export const DnD35PlanarTransitDescriptorSchema = z.object({
     'astral_projection',
     'dream',
     'demiplane',
-    'astral_seed'
+    'astral_seed',
+    'plane_shift'
   ]),
   maxRangeFt: z.number().int().nonnegative().optional(),
   endsCasterTurnAfterTransit: z.boolean().default(false),
@@ -1598,6 +1599,24 @@ export const DnD35ProximityAuraDescriptorSchema = z.object({
 });
 export type DnD35ProximityAuraDescriptor = z.infer<typeof DnD35ProximityAuraDescriptorSchema>;
 
+/** Declarative incoming-damage vulnerability or bleed rider evaluated when net HP damage > 0. */
+export const DnD35IncomingDamageRiderSchema = z.object({
+  riderId: z.string(),
+  requiredDamageTypes: z.array(DnD35DamageTypeSchema).default([]),
+  requirePhysical: z.boolean().default(false),
+  abilityDamage: z
+    .object({
+      ability: z.enum(['str', 'dex', 'con', 'int', 'wis', 'cha']),
+      dice: z.string().default('1'),
+      harmKind: z.enum(['damage', 'drain']).default('damage')
+    })
+    .optional(),
+  bonusDamageDice: z.string().optional(),
+  bonusDamageType: DnD35DamageTypeSchema.default('untyped'),
+  condition: DnD35ModifierTagConditionSchema.optional()
+});
+export type DnD35IncomingDamageRider = z.infer<typeof DnD35IncomingDamageRiderSchema>;
+
 export const DnD35EffectBundleSchema = z.object({
   bundleId: z.string(),
   name: z.string().default(''),
@@ -1662,7 +1681,8 @@ export const DnD35EffectBundleSchema = z.object({
   rendProfile: DnD35RendProfileSchema.optional(),
   antimagicCone: DnD35AntimagicConeProfileSchema.optional(),
   skillSubstitutions: z.array(DnD35SkillSubstitutionSchema).default([]),
-  classLevelStackingOverrides: z.array(DnD35ClassLevelStackingOverrideSchema).default([])
+  classLevelStackingOverrides: z.array(DnD35ClassLevelStackingOverrideSchema).default([]),
+  incomingDamageRiders: z.array(DnD35IncomingDamageRiderSchema).default([])
 });
 export type DnD35EffectBundle = z.infer<typeof DnD35EffectBundleSchema>;
 

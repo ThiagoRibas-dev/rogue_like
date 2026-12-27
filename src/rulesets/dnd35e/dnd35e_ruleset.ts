@@ -47,6 +47,7 @@ import { evaluateActorGearInvariants, onActorInvariantStateChangedHandler } from
 import { onDnD35eEntitySpawned } from './cartridge/dnd35e_spawn_hydrator.ts';
 import { validateChargeLine } from './combat/charge_resolver.ts';
 import { resolveBullRushImpact } from './combat/bull_rush_resolver.ts';
+import { collectConditionRuleOverrides } from './combat/condition_registry.ts';
 import { resolveSavingThrow } from './combat/damage_vitality.ts';
 import { computeActorCarriedWeightLbs, computeEncumbranceState } from './combat/tactical_doctrine.ts';
 import { evaluateDnD35eNpcFriendlyFireInfightingChance } from './combat/npc_infighting_matrix.ts';
@@ -135,6 +136,8 @@ import {
   DND35E_GAZE_DEFENSE_KEY,
   DND35E_IMMUNITY_KEY,
   DND35E_RULE_KEY,
+  DND35E_STATUS_TAG,
+  DND35E_TILE_TAG,
   DND35E_TRAIT_TAG
 } from './constants/protocol_keys.constants.ts';
 import { hasActorImmunity } from './semantic_tags.ts';
@@ -633,7 +636,49 @@ export const dnd35eRulesetContract: RulesetContract = {
         }
       }
     }
+    for (const rule of collectConditionRuleOverrides(conditions, condEffects)) {
+      if (rule.ruleKey === DND35E_RULE_KEY.CanAttack && rule.value === false) {
+        expanded.add('calmed');
+      } else if (rule.ruleKey === DND35E_RULE_KEY.CanMove && rule.value === false) {
+        expanded.add('pinned');
+      } else if (rule.ruleKey === DND35E_RULE_KEY.ConfusedBehavior && rule.value === true) {
+        expanded.add('confused');
+      }
+    }
     return Array.from(expanded);
+  },
+  canActorPassSolidObstacle(state, entityId, tileDef, _x, _y, _z) {
+    const tileTags = tileDef.tags ?? [];
+    if (tileTags.some((t) => DND35E_TILE_TAG.WallPassageBlocked.includes(t))) {
+      return false;
+    }
+    if (
+      tileDef.isOpenAir === true ||
+      tileDef.hazardKind !== undefined ||
+      tileTags.some((t) => DND35E_TILE_TAG.WallPassageNonSolidHazards.includes(t))
+    ) {
+      return false;
+    }
+    const isPassableWall =
+      tileDef.isSolidObstacle === true ||
+      (tileDef.walkable === false &&
+        (tileTags.some((t) => DND35E_TILE_TAG.WallSolidIndicators.includes(t)) || !tileDef.transparent));
+    if (!isPassableWall) {
+      return false;
+    }
+    const dndData = getDnD35EntityData(state as GameState, entityId);
+    if (dndData.planarPhase === 'ethereal') {
+      return true;
+    }
+    const dag = evaluateDnD35eEntityDAG(state as GameState, entityId);
+    const selfTags = dag?.selfTags ?? [];
+    if (
+      selfTags.includes(DND35E_STATUS_TAG.ConditionIncorporeal) ||
+      selfTags.includes(DND35E_STATUS_TAG.EtherealWallPassage)
+    ) {
+      return true;
+    }
+    return dag?.ruleOverrides?.some((r) => r.ruleKey === DND35E_RULE_KEY.PhaseDoorActive && r.value === true) ?? false;
   },
   resolveActorCarryWeightLimitLbs(state, entityId) {
     const dndData = getDnD35EntityData(state as GameState, entityId);

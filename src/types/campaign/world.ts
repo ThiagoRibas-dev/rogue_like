@@ -55,6 +55,17 @@ export const EnvironmentalHazardConfigSchema = z.object({
 /** Inferred type for a declarative environmental hazard configuration. */
 export type EnvironmentalHazardConfig = z.infer<typeof EnvironmentalHazardConfigSchema>;
 
+/** Zod schema for declarative tile visual obscurement (e.g., foliage, undergrowth, smoke, magical mist). */
+export const TileObscurementProfileSchema = z.object({
+  kind: z.enum(['natural_physical', 'magical_visual']).default('natural_physical'),
+  closeRangeFt: z.number().int().nonnegative().optional(),
+  closeRangeConcealmentPercent: z.number().min(0).max(100),
+  distantConcealmentPercent: z.number().min(0).max(100)
+});
+
+/** Inferred type for a tile visual obscurement profile. */
+export type TileObscurementProfile = z.infer<typeof TileObscurementProfileSchema>;
+
 /** Zod schema defining structural map tiles. */
 export const TileDefinitionSchema = z.object({
   walkable: z.boolean(),
@@ -92,7 +103,8 @@ export const TileDefinitionSchema = z.object({
   surfaceLayer: SurfaceLayerConfigSchema.optional(),
   materialId: zRef('material').optional(),
   gravityMultiplier: z.number().nonnegative().optional(),
-  environmentalHazard: EnvironmentalHazardConfigSchema.optional()
+  environmentalHazard: EnvironmentalHazardConfigSchema.optional(),
+  obscurementProfile: TileObscurementProfileSchema.optional()
 });
 /** Inferred type for a tile definition. */
 export type TileDefinition = z.infer<typeof TileDefinitionSchema>;

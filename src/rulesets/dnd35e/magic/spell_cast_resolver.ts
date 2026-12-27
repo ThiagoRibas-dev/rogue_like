@@ -388,7 +388,15 @@ export function executeDnD35eSpellCast(
     }
   }
   const distTiles = Math.round(minDistanceFt / FEET_PER_GRID_SQUARE);
-  if (spell.range !== 'personal' && distTiles > maxRangeTiles) {
+  const hasOtherLivingTargetAtTile = targetOccupants.some(
+    (id) => id !== casterId && getComponent(state, id, ComponentType.Fighter) !== undefined
+  );
+  const isUnlimitedDestinationTransit = spell.effectUnits.some(
+    (u) =>
+      u.type === 'planar_transit' &&
+      (u.transitKind === 'long_range_teleport' || (u.transitKind === 'plane_shift' && !hasOtherLivingTargetAtTile))
+  );
+  if (spell.range !== 'personal' && !isUnlimitedDestinationTransit && distTiles > maxRangeTiles) {
     return {
       state: reportActorActionBlocked(state, casterId, {
         headText: 'Out of Range',
@@ -1286,12 +1294,17 @@ function resolveSpellDeliveryAfterCounterspell(params: {
         if (isHarmfulDnD35SpellEffectUnit(u, spell.savingThrow, runningState.campaign.status)) {
           const unitDeliveryKind =
             spell.aoeRadiusFt > 0 ? AttackDeliveryKind.AreaEffect : AttackDeliveryKind.SingleTarget;
+          const allowsSelfTarget =
+            u.validTargetCategories?.includes('self') ??
+            spell.targeting?.validTargetCategories?.includes('self') ??
+            false;
           if (
             !canAttackHarmTarget(runningState, casterId, targetId, unitDeliveryKind, {
               isOffensive: true,
               skipAllies: meta.flags.judicious,
               isExplicitTarget: unitDeliveryKind === AttackDeliveryKind.SingleTarget,
-              allowSelfHit: unitDeliveryKind === AttackDeliveryKind.AreaEffect && spell.aoeShape !== 'cone'
+              allowSelfHit:
+                allowsSelfTarget || (unitDeliveryKind === AttackDeliveryKind.AreaEffect && spell.aoeShape !== 'cone')
             })
           ) {
             return false;

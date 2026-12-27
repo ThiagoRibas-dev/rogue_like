@@ -90,7 +90,12 @@ describe('Wave 222C-1: Exhaustive Authorable Spells Batch B-D (93 Spells)', () =
     expect(allyPos.x).toBe(4);
     expect(allyPos.y).toBe(4);
 
-    const colRes = executeDnD35eSpellCast(ARENA.state, wizId, { x: 5, y: 4, z: 0 }, {
+    const wizEquipForOrb = getComponent(ARENA.state, wizId, ComponentType.Equipment) as EquipmentComponent;
+    const unarmoredForOrb = addComponent(ARENA.state, wizId, {
+      ...wizEquipForOrb,
+      slots: wizEquipForOrb.slots.map((s) => (s.id === 'torso_1' ? { ...s, equippedItem: null } : s))
+    });
+    const colRes = executeDnD35eSpellCast(unarmoredForOrb, wizId, { x: 5, y: 4, z: 0 }, {
       classId: 'wizard',
       spellId: 'cold_orb_lesser',
       bypassSlotSpend: true

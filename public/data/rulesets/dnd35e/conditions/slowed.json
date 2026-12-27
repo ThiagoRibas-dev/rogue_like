@@ -10,7 +10,8 @@
       { "id": "slowed_ref", "target": "ref", "value": -1, "type": "untyped" }
     ],
     "ruleOverrides": [
-      { "id": "slowed_staggered", "ruleKey": "staggered_to_single_action", "value": true, "priority": 10 }
+      { "id": "slowed_staggered", "ruleKey": "staggered_to_single_action", "value": true, "priority": 10 },
+      { "id": "slowed_half_speed", "ruleKey": "halve_movement_speed", "value": true, "priority": 10 }
     ]
   }
 }

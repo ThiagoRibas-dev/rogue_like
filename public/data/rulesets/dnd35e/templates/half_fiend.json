@@ -103,6 +103,9 @@
       "15": [
         { "spellId": "horrid_wilting", "usesPerDay": 1, "casterLevelFormula": "total_hd", "scalingAbility": "cha" }
       ],
+      "17": [
+        { "spellId": "summon_monster_ix", "usesPerDay": 1, "casterLevelFormula": "total_hd", "scalingAbility": "cha" }
+      ],
       "19": [
         { "spellId": "destruction", "usesPerDay": 1, "casterLevelFormula": "total_hd", "scalingAbility": "cha" }
       ]

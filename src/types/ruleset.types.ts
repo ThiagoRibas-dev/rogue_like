@@ -14,6 +14,7 @@ import type { HusbandryProfile } from './campaign/settlement.ts';
 import type { DemographicProfileDefinition, SettlementCategoryDefinition } from './campaign/settlement_demographics.ts';
 import type { DeityDefinition, SocialActionDefinition } from './campaign/social.ts';
 import type { SettlementRoleDefinition } from './campaign/vocabularies.ts';
+import type { TileDefinition } from './campaign/world.ts';
 import type { CommandAuthorityProfile, CommandGranularityTier } from './command_authority.types.ts';
 import type {
   ActiveStatusEffect,
@@ -1223,6 +1224,19 @@ export interface RulesetContract {
    * action, and turn-skip semantics uniformly without importing cartridge internals.
    */
   getActorConditionFlagIds?(state: Readonly<GameState>, entityId: EntityId): ReadonlyArray<string>;
+
+  /**
+   * Optional hook allowing a ruleset cartridge to permit an actor to traverse an in-bounds
+   * solid non-hazard obstacle tile (e.g. Phase Door, Ethereal Jaunt, or incorporeal wall passage).
+   */
+  canActorPassSolidObstacle?(
+    state: Readonly<GameState>,
+    entityId: EntityId,
+    tileDef: TileDefinition,
+    x: number,
+    y: number,
+    z: number
+  ): boolean;
 
   /**
    * Optional hook returning an actor's current carried weight and maximum carry weight limit in pounds (`M219`).
