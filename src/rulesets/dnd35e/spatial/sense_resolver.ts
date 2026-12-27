@@ -161,7 +161,7 @@ export function resolveActorEffectiveSensoryProfile(
     }
   }
 
-  const seeInDarkness = tags.includes(DND35E_TRAIT_TAG.SeeInDarkness);
+  const seeInDarkness = directSenses?.seeInDarkness === true || tags.includes(DND35E_TRAIT_TAG.SeeInDarkness);
   const seeInvisibility =
     directSenses?.seeInvisibility === true ||
     tags.includes(DND35E_STATUS_TAG.SenseSeeInvisibility) ||

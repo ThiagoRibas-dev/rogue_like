@@ -25,7 +25,7 @@
       "usageMode": "passive",
       "modifiers": [],
       "ruleOverrides": [],
-      "grantedTags": ["senses:true_seeing", "senses:see_invisibility"],
+      "grantedTags": ["senses:true_seeing"],
       "immunities": [],
       "vulnerabilities": [],
       "energyResistances": {},
