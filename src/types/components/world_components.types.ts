@@ -69,6 +69,8 @@ export interface TrapComponent {
   readonly canReset?: boolean | undefined;
   readonly resetByEntityId?: EntityId | undefined;
   readonly captureProfile?: TrapCaptureProfile | undefined;
+  /** Whether this trap has been discovered by searching or divination. */
+  readonly detected?: boolean | undefined;
 }
 
 /**
@@ -255,6 +257,37 @@ export interface FieldComponent {
   readonly coverGeometry?: FieldCoverGeometry | undefined;
   /** Optional declarative visual obscurement profile distinguishing natural physical fog from magical visual fog. */
   readonly obscurementProfile?: FieldObscurementProfile | undefined;
+  /** Optional declarative interaction/approach wards enforced by the active ruleset cartridge. */
+  readonly interactionWards?: ReadonlyArray<FieldInteractionWard> | undefined;
+  /** Declarative ward IDs broken on this field when `breakScope: 'ward_only'` applies. */
+  readonly brokenWardIds?: ReadonlyArray<string> | undefined;
+}
+
+/** Canonical interaction channels that a declarative ward can gate. */
+export type FieldInteractionWardAction = 'melee_contact' | 'attack' | 'targeted_spell' | 'approach';
+
+/** Plain JSON-serializable semantic tag condition attached to a `FieldInteractionWard`. */
+export interface FieldInteractionWardCondition {
+  readonly selfTagsAll?: ReadonlyArray<string> | undefined;
+  readonly selfTagsAny?: ReadonlyArray<string> | undefined;
+  readonly selfTagsNone?: ReadonlyArray<string> | undefined;
+  readonly targetTagsAll?: ReadonlyArray<string> | undefined;
+  readonly targetTagsAny?: ReadonlyArray<string> | undefined;
+  readonly targetTagsNone?: ReadonlyArray<string> | undefined;
+  readonly effectTagsAll?: ReadonlyArray<string> | undefined;
+  readonly effectTagsAny?: ReadonlyArray<string> | undefined;
+  readonly effectTagsNone?: ReadonlyArray<string> | undefined;
+}
+
+/** Plain JSON-serializable declarative ward carried by a `FieldComponent` across saves. */
+export interface FieldInteractionWard {
+  readonly id: string;
+  readonly gatedActions: ReadonlyArray<FieldInteractionWardAction>;
+  readonly condition?: FieldInteractionWardCondition | undefined;
+  readonly bypassGate: 'none' | 'save' | 'sr';
+  readonly saveType?: 'fort' | 'ref' | 'will' | undefined;
+  readonly breaksOnWardedAttack?: boolean | undefined;
+  readonly breakScope?: 'entire_effect' | 'ward_only' | undefined;
 }
 
 /** Classification of visual obscurement provided by a spatial field or terrain tile. */

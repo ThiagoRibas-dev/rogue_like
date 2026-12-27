@@ -45,7 +45,13 @@
           "id": "pfs_saves",
           "target": "saves",
           "value": 8,
-          "type": "resistance"
+          "type": "resistance",
+          "condition": {
+            "effectTagsAny": [
+              "spell",
+              "sla"
+            ]
+          }
         }
       ],
       "ruleOverrides": [],

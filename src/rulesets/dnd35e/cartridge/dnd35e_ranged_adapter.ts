@@ -17,6 +17,7 @@ import type { EntityId, GameState } from '../../../types/game-state.types.ts';
 import { resolveAttackRoll, type AttackResolutionResult } from '../combat/attack_roll.ts';
 import { consumeOneChargeOrDestroyActorItem } from '../combat/floor_hazard_resolver.ts';
 import { evaluateAllyAttackInterceptReactions } from '../combat/immediate_reactions.ts';
+import { breakWardsOnHostileAction, evaluateIncomingInteractionWards } from '../combat/interaction_ward_resolver.ts';
 import { consumeArmedDeclaredRollBonus, tryExecuteDeclarativeRollReroll } from '../combat/roll_intervention.ts';
 import { resolveSplitMoveAttackEligibility } from '../combat/split_move_attack.ts';
 import {
@@ -31,7 +32,7 @@ import { hasActorImmunity } from '../semantic_tags.ts';
 import { getDnD35EntityData, getDnD35ItemDefinition } from '../srd_registry.ts';
 import { resolveActorCombatConcealment } from '../spatial/sense_resolver.ts';
 import type { DnD35DamageType } from '../types/dnd35e.types.ts';
-import { evaluateDnD35eEntityDAG } from './dnd35e_dag_adapter.ts';
+import { evaluateDnD35eEntityDAG, isDnD35ActorImmuneToFlatFooted } from './dnd35e_dag_adapter.ts';
 import { processDnD35eDamage } from './dnd35e_damage_processor.ts';
 
 /** Iterative BAB step interval (`5`, PHB p. 139). */
@@ -273,6 +274,22 @@ export function resolveDnD35eRangedAttack(
     return makeAbortResult('Failed to evaluate attacker or defender DAG.', effectiveAmmoRemaining ?? 0);
   }
 
+  activeState = breakWardsOnHostileAction(activeState, attackerId, effectiveDefenderId);
+  const rangedWardRes = evaluateIncomingInteractionWards({
+    state: activeState,
+    actingEntityId: attackerId,
+    wardedEntityId: effectiveDefenderId,
+    actionKind: 'attack',
+    effectTags: rangedEffectTags
+  });
+  activeState = rangedWardRes.state;
+  if (rangedWardRes.blocked) {
+    return {
+      ...makeAbortResult(rangedWardRes.reason ?? 'Ward blocks ranged attack.', effectiveAmmoRemaining ?? 0),
+      state: activeState
+    };
+  }
+
   const rules = attackerEval.ruleOverrides ?? [];
   const hasImprovedPreciseShot = rules.some(
     (r) =>
@@ -472,9 +489,11 @@ export function resolveDnD35eRangedAttack(
   const defenderHasSnatchArrows = (defenderEval.ruleOverrides ?? []).some(
     (r) => r.ruleKey === DND35E_RULE_KEY.SnatchDeflectedArrow && r.value === true
   );
+  const defenderImmuneToFlatFooted = isDnD35ActorImmuneToFlatFooted(defenderEval);
   const defenderIsFlatFooted =
-    defenderEval.selfTags.includes('condition:flat_footed') ||
-    (defenderEval.dndData.conditions ?? []).includes('flat_footed');
+    !defenderImmuneToFlatFooted &&
+    (defenderEval.selfTags.includes('condition:flat_footed') ||
+      (defenderEval.dndData.conditions ?? []).includes('flat_footed'));
   const defenderHasFreeHand = (() => {
     const eq = getComponent(activeState, effectiveDefenderId, ComponentType.Equipment) as
       EquipmentComponent | undefined;

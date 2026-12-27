@@ -201,6 +201,7 @@ export interface TemporaryDamageReductionEntry {
   readonly amount: number;
   readonly bypassTags: ReadonlyArray<string>;
   readonly requireAllTags?: boolean | undefined;
+  readonly remainingAbsorb?: number | undefined;
 }
 
 export interface DnD35EntityData {

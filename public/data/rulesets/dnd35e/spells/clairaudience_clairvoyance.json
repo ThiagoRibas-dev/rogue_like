@@ -57,17 +57,8 @@
               "type": "insight"
             }
           ],
-          "ruleOverrides": [
-            {
-              "id": "clair_remote_sense",
-              "ruleKey": "remote_perception_active",
-              "value": true,
-              "priority": 10
-            }
-          ],
-          "grantedTags": [
-            "senses:clairaudience_clairvoyance"
-          ],
+          "ruleOverrides": [],
+          "grantedTags": [],
           "grantedFeats": [],
           "virtualFeatGrants": [],
           "classSkillsAdded": [],
@@ -76,6 +67,12 @@
           "energyResistances": {},
           "activatedAbilities": []
         }
+      },
+      {
+        "unitId": "clairaudience_clairvoyance_query",
+        "type": "information_query",
+        "targetRole": "caster",
+        "queryKind": "remote_perception"
       }
     ],
     "tags": [

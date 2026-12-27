@@ -47,29 +47,26 @@
           "type": "deflection",
           "condition": {
             "targetTagsAny": [
-              "alignment:LG",
-              "alignment:NG",
-              "alignment:CG"
+              "alignment:good"
             ]
           }
         },
         {
           "id": "prot_good_save",
-          "target": "saving_throw",
+          "target": "saves",
           "value": 2,
           "type": "resistance",
           "condition": {
             "targetTagsAny": [
-              "alignment:LG",
-              "alignment:NG",
-              "alignment:CG"
+              "alignment:good"
             ]
           }
         }
       ],
       "ruleOverrides": [],
       "grantedTags": [
-        "ward:protection_from_good"
+        "suspend_status_tag:effect:mental_control",
+        "suspend_status_tag:effect:possession"
       ],
       "immunities": [],
       "vulnerabilities": [],
@@ -77,7 +74,26 @@
       "activatedAbilities": [],
       "classSkillsAdded": [],
       "grantedFeats": [],
-      "virtualFeatGrants": []
+      "virtualFeatGrants": [],
+      "interactionWards": [
+        {
+          "id": "prot_good_summon_hedge",
+          "gatedActions": [
+            "melee_contact"
+          ],
+          "condition": {
+            "targetTagsAll": [
+              "origin:summoned"
+            ],
+            "targetTagsNone": [
+              "alignment:evil"
+            ]
+          },
+          "bypassGate": "sr",
+          "breaksOnWardedAttack": true,
+          "breakScope": "ward_only"
+        }
+      ]
     },
     "tags": [
       "arcane",

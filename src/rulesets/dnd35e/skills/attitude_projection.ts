@@ -1,4 +1,8 @@
 import {
+  collectSuspendedStatusSets,
+  isStatusEffectSuspended
+} from '../../../systems/status/status_condition_semantics.ts';
+import {
   DEED_TAG,
   DEFAULT_ATTITUDE_FRIENDLY_MAX_OPINION,
   DEFAULT_ATTITUDE_HOSTILE_MAX_OPINION,
@@ -157,8 +161,21 @@ export function projectDnD35eAttitudeFromOpinion(
   };
 
   const statusComp = getComponent(state, observerId, ComponentType.StatusEffects) as StatusEffectsComponent | undefined;
+  const suspendedLinkedConditions = new Set<string>();
+  const activeUnsuspendedLinkedConditions = new Set<string>();
   if (statusComp) {
+    const suspendedSets = collectSuspendedStatusSets(statusComp.activeEffects);
     for (const effect of statusComp.activeEffects) {
+      const sDef = state.campaign.status[effect.baseStatusId ?? effect.effectId];
+      if (isStatusEffectSuspended(effect, sDef, suspendedSets)) {
+        if (effect.linkedConditionId) {
+          suspendedLinkedConditions.add(effect.linkedConditionId);
+        }
+        continue;
+      }
+      if (effect.linkedConditionId) {
+        activeUnsuspendedLinkedConditions.add(effect.linkedConditionId);
+      }
       const lookupId = effect.linkedConditionId ?? effect.effectId;
       const condDef = conditionCatalog?.[lookupId];
       const sourceOnly = condDef?.attitudeAppliesToSourceOnly === true;
@@ -182,6 +199,7 @@ export function projectDnD35eAttitudeFromOpinion(
   if (conditionCatalog) {
     const dndData = getDnD35EntityData(state as GameState, observerId);
     for (const condId of dndData.conditions) {
+      if (suspendedLinkedConditions.has(condId) && !activeUnsuspendedLinkedConditions.has(condId)) continue;
       const condDef = conditionCatalog[condId];
       if (!condDef || condDef.attitudeAppliesToSourceOnly === true) continue;
       if (condDef.attitudeFloor) {

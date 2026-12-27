@@ -19,7 +19,7 @@
 - [Core Console: Constants & World Chunk Layout (1 files)](#core-console-constants-world-chunk-layout)
 - [Core Console: Core Engine & Loop (1 files)](#core-console-core-engine-loop)
 - [Core Console: ECS & State Management (1 files)](#core-console-ecs-state-management)
-- [Core Console: ECS Systems & Simulation (132 files)](#core-console-ecs-systems-simulation)
+- [Core Console: ECS Systems & Simulation (133 files)](#core-console-ecs-systems-simulation)
 - [Core Console: ECS, Loop, RNG & Loader (55 files)](#core-console-ecs-loop-rng-loader)
 - [Core Console: Engine Foundations & Utilities (2 files)](#core-console-engine-foundations-utilities)
 - [Core Console: Engine Types & Schemas (44 files)](#core-console-engine-types-schemas)
@@ -259,7 +259,7 @@
 
 ## Core Console: ECS Systems & Simulation
 
-**Modules in this domain:** 132
+**Modules in this domain:** 133
 
 | File | Tier | Responsibility | Canonical Entry Points | Ownership Boundary (Includes / Excludes) | Anti-Patterns |
 | :--- | :--- | :--- | :--- | :--- | :--- |
@@ -293,6 +293,7 @@
 | `src/systems/gravity.system.ts` | `tier1_console` | Detects unsupported actors in multi-Z maps and resolves gravity drops and RulesetContract fall-impact delegation. | `isEntitySupportedAt`, `resolveGravityForEntity` | **Includes:** Support checks (floors, stairs, ladders, ramps, crossings, flight) and vertical fall displacement.<br>**Excludes:** Ruleset-specific fall reduction math or Feather Fall item/spell definitions. | • Do not hardcode flying or falling damage formulas outside gravity.system.ts + RulesetContract hooks. |
 | `src/systems/healing.system.ts` | `tier1_console` | Resolves declarative actor natural healing rates, wound bleed lifecycle ticks, bleed negation riders, and healing rate projection. | `ResolvedActorVitalityProfile`, `resolveActorVitalityProfile`, `syncActorVitalityProjection`, `applyBleedWound`, `cureBleedWounds`, `processNaturalHealingAndBleedTick` | **Includes:** Rule-driven vitality rate aggregation, WoundComponent bleed ticks, and ResourcePoolComponent.healingRate sync.<br>**Excludes:** Ruleset-specific spellcasting recovery or hit-die rest formulas. | • Do not scatter bleed damage or healing-rate multiplier checks across combat or rest systems. |
 | `src/systems/hunger.system.ts` | `tier1_console` | Represents the status levels of nutritional satiation for the player. | `HungerState`, `getHungerState`, `processHungerTick` | **Includes:** Pure implementation and exports for src/systems/hunger.system.ts.<br>**Excludes:** External state mutation or unrelated subsystem logic. | • Do not duplicate or bypass exports from src/systems/hunger.system.ts. |
+| `src/systems/information_query.system.ts` | `tier1_console` | Canonical Tier 1 Console SPOC for divination and investigative intelligence queries, recording findings to MemoryComponent.knowledge and emitting InformationQueried events. | `InformationQueryRequest`, `InformationQueryResult`, `executeInformationQuery` | **Includes:** Live resolution of identify_items, detect_hidden, quest_omen, surface_thoughts, creature_lore, locate_target, route_guidance, wilderness_survey, and remote_perception queries plus RulesetContract.onInformationQuery delegation.<br>**Excludes:** Ruleset-specific spell execution, SR/CL gates, or monster lore math (owned by ruleset cartridges). | • Do not duplicate divination/information discovery logic inside individual spell handlers; route through executeInformationQuery. |
 | `src/systems/inspect.system.ts` | `tier1_console` | Toggles inspect mode on or off. Centers the cursor on the player when opening. | `processToggleInspectIntent`, `processMoveInspectIntent` | **Includes:** Pure implementation and exports for src/systems/inspect.system.ts.<br>**Excludes:** External state mutation or unrelated subsystem logic. | • Do not duplicate or bypass exports from src/systems/inspect.system.ts. |
 | `src/systems/intent.system.ts` | `tier1_console` | Handles processing of an InteractIntent. | `processInteractIntent` | **Includes:** Pure implementation and exports for src/systems/intent.system.ts.<br>**Excludes:** External state mutation or unrelated subsystem logic. | • Do not duplicate or bypass exports from src/systems/intent.system.ts. |
 | `src/systems/interaction_provenance.system.ts` | `tier1_console` | Constructs, appends, inspects, and runs ruleset frame-hook evaluations on first-class multi-hop InteractionChain provenance. | `createInteractionChain`, `appendInteractionFrame`, `findLastInteractionFrame`, `resolveInteractionOriginator`, `evaluateInteractionFrameWithHook` | **Includes:** Pure implementation and exports for src/systems/interaction_provenance.system.ts.<br>**Excludes:** External state mutation or unrelated subsystem logic. | • Do not duplicate or bypass exports from src/systems/interaction_provenance.system.ts. |

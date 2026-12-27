@@ -2,7 +2,7 @@
   "nondetection": {
     "id": "nondetection",
     "name": "Nondetection",
-    "description": "Hides subject from divination and scrying (CL check DC 11 + CL).",
+    "description": "Hides subject from divination and scrying (CL check DC 15 + CL on self, 11 + CL on others).",
     "level": 3,
     "levelByClass": {
       "wizard": 3,
@@ -31,32 +31,47 @@
     "allowsSpellResistance": false,
     "aoeShape": "single",
     "aoeRadiusFt": 0,
-    "effectBundle": {
-      "bundleId": "nondetection_bundle",
-      "name": "Nondetection",
-      "category": "trait",
-      "usageMode": "passive",
-      "modifiers": [],
-      "ruleOverrides": [
-        {
-          "id": "nondetection_scrying_ward",
-          "ruleKey": "immune_scrying",
-          "value": true,
-          "priority": 10
+    "effectUnits": [
+      {
+        "unitId": "nondetection_ward",
+        "type": "stat_bundle",
+        "targetRole": "primary_target",
+        "statScalingRules": {
+          "divination_ward_dc": {
+            "baseValue": 11,
+            "perCL": 1,
+            "clStepInterval": 1,
+            "startAboveCL": 0,
+            "selfTargetBonus": 4
+          }
+        },
+        "effectBundle": {
+          "bundleId": "nondetection_bundle",
+          "name": "Nondetection",
+          "category": "trait",
+          "usageMode": "passive",
+          "modifiers": [
+            {
+              "id": "nondetection_ward_dc",
+              "target": "divination_ward_dc",
+              "value": 11,
+              "type": "untyped"
+            }
+          ],
+          "ruleOverrides": [],
+          "grantedTags": [
+            "nondetection_active"
+          ],
+          "grantedFeats": [],
+          "virtualFeatGrants": [],
+          "classSkillsAdded": [],
+          "immunities": [],
+          "vulnerabilities": [],
+          "energyResistances": {},
+          "activatedAbilities": []
         }
-      ],
-      "grantedTags": [
-        "nondetection_active"
-      ],
-      "grantedFeats": [],
-      "virtualFeatGrants": [],
-      "classSkillsAdded": [],
-      "immunities": [],
-      "vulnerabilities": [],
-      "energyResistances": {},
-      "activatedAbilities": []
-    },
-    "effectUnits": [],
+      }
+    ],
     "tags": [
       "abjuration",
       "stealth",

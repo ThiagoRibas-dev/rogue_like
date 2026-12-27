@@ -36,20 +36,7 @@
       "category": "trait",
       "usageMode": "passive",
       "modifiers": [],
-      "ruleOverrides": [
-        {
-          "id": "mb_immune_mind",
-          "ruleKey": "immune_mind_affecting",
-          "value": true,
-          "priority": 10
-        },
-        {
-          "id": "mb_immune_scry",
-          "ruleKey": "immune_scrying",
-          "value": true,
-          "priority": 10
-        }
-      ],
+      "ruleOverrides": [],
       "grantedTags": [
         "mind_blank_active"
       ],

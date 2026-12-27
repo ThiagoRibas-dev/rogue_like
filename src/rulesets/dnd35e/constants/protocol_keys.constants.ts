@@ -208,7 +208,11 @@ export const DND35E_STATUS_TAG = {
   ConditionBlinded: 'condition:blinded',
   ConditionInvisible: 'condition:invisible',
   Invisible: 'invisible',
-  ConditionIncorporeal: 'condition:incorporeal'
+  ConditionIncorporeal: 'condition:incorporeal',
+  EffectMentalControl: 'effect:mental_control',
+  EffectPossession: 'effect:possession',
+  ShieldOtherSplitDamageTag: 'shield_other_split',
+  OriginSummoned: 'origin:summoned'
 } as const;
 
 /** Union of canonical D&D 3.5e combat status tags. */
@@ -395,7 +399,8 @@ export const DND35E_TRAIT_TAG = {
   ManipulativeHands: 'trait:manipulative_hands',
   EnvironmentalAdapted: 'trait:environmental_adapted',
   ChangeSizeEligible: 'trait:change_size_eligible',
-  AdjacentAlly: 'adjacent:ally'
+  AdjacentAlly: 'adjacent:ally',
+  EvasionBreathWeapons: 'trait:evasion_breath_weapons'
 } as const;
 
 /** Union of canonical engine-evaluated D&D 3.5e mechanical trait tags. */
@@ -603,7 +608,9 @@ export const DND35E_RULE_KEY = {
   SuppressTargetMagicalConcealment: 'suppress_target_magical_concealment',
   SuppressTargetDarknessConcealment: 'suppress_target_darkness_concealment',
   Invisible: 'invisible',
-  PhaseDoorActive: 'phase_door_active'
+  PhaseDoorActive: 'phase_door_active',
+  NeverFlatFooted: 'never_flat_footed',
+  SplitDamageWithCaster: 'split_damage_with_caster'
 } as const;
 
 /** Canonical D&D 3.5e actor ground/terrain occupation semantic tags (`terrain:*`). */
@@ -716,7 +723,9 @@ export const DND35E_BREATH_KEY = {
 /** Canonical D&D 3.5e active spell-ability & spell-ray targeting protocol keys. */
 export const DND35E_SPELL_KEY = {
   EffectPrefixSpellAbility: 'spell_ability:',
-  VerbSpellRayAttack: 'spell_ray_attack'
+  VerbSpellRayAttack: 'spell_ray_attack',
+  TagSpellHostile: 'spell:hostile',
+  TagSpellHarmless: 'spell:harmless'
 } as const;
 
 /** Canonical D&D 3.5e attack/spell delivery semantic tags (`delivery:*`) (`B3.7`). */
@@ -855,7 +864,8 @@ export const DND35E_STAT_TARGET = {
   TargetGrantsAttackerDamageBonus: 'target_grants_attacker_damage_bonus',
   MagicalConcealment: 'magical_concealment',
   NaturalConcealment: 'natural_concealment',
-  NonVisualMissChance: 'non_visual_miss_chance'
+  NonVisualMissChance: 'non_visual_miss_chance',
+  DivinationWardDc: 'divination_ward_dc'
 } as const;
 
 /** Canonical D&D 3.5e spatial suppression field tags (`FieldComponent.fieldId` / effect IDs). */

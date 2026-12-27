@@ -42,25 +42,10 @@
       "name": "Stoneskin",
       "category": "trait",
       "usageMode": "passive",
-      "modifiers": [
-        {
-          "id": "stoneskin_dr",
-          "target": "dr",
-          "value": 10,
-          "type": "untyped"
-        }
-      ],
-      "ruleOverrides": [
-        {
-          "id": "stoneskin_dr_bypass",
-          "ruleKey": "dr_bypass_tags",
-          "value": "adamantine",
-          "priority": 10
-        }
-      ],
+      "modifiers": [],
+      "ruleOverrides": [],
       "grantedTags": [
-        "stoneskin_active",
-        "dr:10/adamantine"
+        "stoneskin_active"
       ],
       "grantedFeats": [],
       "virtualFeatGrants": [],
@@ -68,7 +53,15 @@
       "immunities": [],
       "vulnerabilities": [],
       "energyResistances": {},
-      "activatedAbilities": []
+      "activatedAbilities": [],
+      "damageReduction": {
+        "amount": 10,
+        "bypassTags": [
+          "adamantine"
+        ],
+        "absorbPerCl": 10,
+        "absorbMax": 150
+      }
     },
     "effectUnits": [],
     "tags": [

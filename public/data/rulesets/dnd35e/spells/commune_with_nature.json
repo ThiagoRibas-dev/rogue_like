@@ -47,17 +47,8 @@
               "type": "insight"
             }
           ],
-          "ruleOverrides": [
-            {
-              "id": "commune_nature_rule",
-              "ruleKey": "wilderness_lore_revealed",
-              "value": true,
-              "priority": 10
-            }
-          ],
-          "grantedTags": [
-            "senses:commune_with_nature"
-          ],
+          "ruleOverrides": [],
+          "grantedTags": [],
           "grantedFeats": [],
           "virtualFeatGrants": [],
           "classSkillsAdded": [],
@@ -66,6 +57,12 @@
           "energyResistances": {},
           "activatedAbilities": []
         }
+      },
+      {
+        "unitId": "commune_with_nature_query",
+        "type": "information_query",
+        "targetRole": "caster",
+        "queryKind": "wilderness_survey"
       }
     ],
     "tags": [

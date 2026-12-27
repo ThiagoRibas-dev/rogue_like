@@ -351,6 +351,30 @@ export function processMoveIntent(
     return { state, success: false };
   }
 
+  // 1b. Ruleset pre-step movement gate (e.g., approach wards / repulsion / antilife shell)
+  if (ruleset.evaluateMovementStep) {
+    const stepGate = ruleset.evaluateMovementStep(
+      state,
+      entityId,
+      { x: position.x, y: position.y, z: currentZ },
+      { x: placement.anchorX, y: placement.anchorY, z: targetZ }
+    );
+    state = stepGate.state;
+    if (!stepGate.allowed) {
+      if (isPlayerEntity(state, entityId) && stepGate.blockedReason) {
+        return {
+          state: reportActorActionBlocked(state, entityId, {
+            headText: 'Warded',
+            logMessage: stepGate.blockedReason,
+            logCategory: MessageLogCategory.System
+          }),
+          success: false
+        };
+      }
+      return { state, success: false };
+    }
+  }
+
   // 2. Entity Collision across Occupied Footprint
   const occupancy = evaluateFootprintOccupancy({
     state,

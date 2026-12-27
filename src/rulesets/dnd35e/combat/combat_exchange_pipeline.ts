@@ -30,6 +30,7 @@ import {
 } from './combat_acf_riders.ts';
 import { resolveStrikePreAttackContext } from './combat_exchange_phases.ts';
 import { finalizePostHitStrikeFollowup, resolveStrikeExchangeRollPhase } from './combat_exchange_roll_phase.ts';
+import { breakWardsOnHostileAction, evaluateIncomingInteractionWards } from './interaction_ward_resolver.ts';
 import {
   evaluateDeclarativeWeaponStrikeRiders,
   tickDelayedSecondarySaveRiders,
@@ -214,6 +215,31 @@ export function executeCombatStrikeExchange(params: StrikeExchangeParams): Strik
       cleavesUsedThisTurn: cleavesCount,
       foeDropped: false
     };
+  }
+
+  runningState = breakWardsOnHostileAction(runningState, attackerId, defenderId);
+  const wardActionKinds: ReadonlyArray<'melee_contact' | 'attack'> = strike.isNaturalOrUnarmed
+    ? ['melee_contact', 'attack']
+    : ['attack'];
+  const meleeEffectTags = ['melee', ...strikeWeaponTags, ...bypassTags];
+  for (const actionKind of wardActionKinds) {
+    const wardRes = evaluateIncomingInteractionWards({
+      state: runningState,
+      actingEntityId: attackerId,
+      wardedEntityId: defenderId,
+      actionKind,
+      effectTags: meleeEffectTags
+    });
+    runningState = wardRes.state;
+    if (wardRes.blocked) {
+      return {
+        state: runningState,
+        hit: false,
+        defenderHpRemaining: currentDefenderHp,
+        cleavesUsedThisTurn: cleavesCount,
+        foeDropped: false
+      };
+    }
   }
 
   const weaponDamageType = strike.weaponDamageType;

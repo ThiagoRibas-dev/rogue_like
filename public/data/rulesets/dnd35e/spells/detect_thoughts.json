@@ -55,17 +55,8 @@
               "type": "insight"
             }
           ],
-          "ruleOverrides": [
-            {
-              "id": "detect_thoughts_rule",
-              "ruleKey": "detect_thoughts_active",
-              "value": true,
-              "priority": 10
-            }
-          ],
-          "grantedTags": [
-            "senses:detect_thoughts"
-          ],
+          "ruleOverrides": [],
+          "grantedTags": [],
           "grantedFeats": [],
           "virtualFeatGrants": [],
           "classSkillsAdded": [],
@@ -74,6 +65,13 @@
           "energyResistances": {},
           "activatedAbilities": []
         }
+      },
+      {
+        "unitId": "detect_thoughts_query",
+        "type": "information_query",
+        "targetRole": "caster",
+        "queryKind": "surface_thoughts",
+        "rangeFt": 60
       }
     ],
     "tags": [

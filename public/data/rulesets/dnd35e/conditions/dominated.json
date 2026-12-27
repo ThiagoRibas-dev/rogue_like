@@ -3,7 +3,7 @@
     "id": "dominated",
     "name": "Dominated",
     "description": "The creature's will is telepathically subordinated to the caster, obeying commands as an ally for the duration.",
-    "grantedTags": ["condition:dominated"],
+    "grantedTags": ["condition:dominated", "effect:mental_control"],
     "attitudeFloor": "helpful",
     "attitudeAppliesToSourceOnly": true,
     "modifiers": [],

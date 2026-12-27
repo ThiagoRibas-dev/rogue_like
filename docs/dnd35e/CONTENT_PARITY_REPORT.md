@@ -6,25 +6,25 @@
 
 - **Ruleset files scanned:** **1817** JSON files across **21** subdirectories + **12** top-level files (`public/data/rulesets/dnd35e/`).
 - **Units evaluated:** **2483** (class `featureDetails` entries scored individually).
-- **Actionable findings (non-`wired`):** **236**
+- **Actionable findings (non-`wired`):** **166**
 - **Campaigns scanned:** **5** (`default`, `dnd35e-crypt`, `megacampaign`, `realms-of-shroudgarde`, `shroudgarde`) — **50** drift records across Tiers A–C.
 
 ### Classification Totals (Unit-Level)
 
 | Classification | Units |
 | --- | ---: |
-| `wired` | 2167 |
+| `wired` | 2209 |
 | `prose-only` | 97 |
-| `tag-or-schema-mismatch` | 94 |
-| `missing-reference` | 1 |
+| `tag-or-schema-mismatch` | 53 |
+| `missing-reference` | 0 |
 | `intentionally-narrative` | 124 |
 
 ### Actionable Findings by Remediation Triage
 
 | Remediation Triage | Findings |
 | --- | ---: |
-| Pure JSON Fixes (`json-only`) | 96 |
-| Engine Primitive Gaps (`engine-primitive-gap`) | 134 |
+| Pure JSON Fixes (`json-only`) | 95 |
+| Engine Primitive Gaps (`engine-primitive-gap`) | 65 |
 | Schema & Tag Alignment (`schema-or-tag-alignment`) | 2 |
 | Cross-Campaign Drift (`cross-campaign-drift`) | 0 |
 | Manual Review / ID-Wired Verification (`manual-review`) | 4 |
@@ -59,7 +59,7 @@
 | `skills` | 56 | 56 | 55 | 0 | 0 | 0 | 1 |
 | `soulmelds` | 4 | 4 | 4 | 0 | 0 | 0 | 0 |
 | `species_compatibility.json` | 1 | 15 | 15 | 0 | 0 | 0 | 0 |
-| `spells` | 526 | 526 | 456 | 0 | 68 | 1 | 1 |
+| `spells` | 526 | 526 | 498 | 0 | 27 | 0 | 1 |
 | `stage_tables.json` | 1 | 19 | 19 | 0 | 0 | 0 | 0 |
 | `status.json` | 1 | 13 | 12 | 1 | 0 | 0 | 0 |
 | `subtypes` | 25 | 25 | 25 | 0 | 0 | 0 | 0 |
@@ -82,7 +82,7 @@
 | **M244** | Feats Parity — Part 2: M–Z | 0 | 0 | 0 | 0 | 0 |
 | **M245** | Skills, Skill Tricks & Alternate Subsystems Parity | 0 | 0 | 0 | 0 | 0 |
 | **M246** | Spells (Conj/Necro/Univ), Conditions, Diseases & Poisons | 0 | 0 | 0 | 0 | 0 |
-| **M247** | Spells — Abjuration & Divination | 70 | 69 | 0 | 1 | 0 |
+| **M247** | Spells — Abjuration & Divination | 0 | 0 | 0 | 0 | 0 |
 | **M248** | Spells — Evocation, Enchantment & Illusion | 17 | 17 | 0 | 0 | 0 |
 | **M249** | Spells — Transmutation | 18 | 16 | 2 | 0 | 0 |
 | **M250** | Items, Item Enhancements & Crafting Rules | 58 | 32 | 0 | 23 | 3 |
@@ -225,91 +225,9 @@ _0 automated findings — perform manual SRD spot-check during milestone audit._
 
 _0 automated findings — perform manual SRD spot-check during milestone audit._
 
-### M247 — Spells — Abjuration & Divination (70 findings)
+### M247 — Spells — Abjuration & Divination (0 findings)
 
-#### Engine Primitive Gaps (69)
-
-<details><summary>Show all 69 engine primitive gaps findings</summary>
-
-| Entry | Classification | Confidence | Code | Details |
-| --- | --- | --- | --- | --- |
-| `spells/analyze_dweomer` | `tag-or-schema-mismatch` | `high` | `unknown_rule_key` | RuleOverride ruleKey "identify_magic_items_active" has no consumer in src/rulesets/dnd35e/. *(evidence: `analyze_dweomer.effectUnits[0].effectBundle.ruleOverrides.ruleKey = "identify_ma`)* |
-| `spells/ancient_wisdom` | `tag-or-schema-mismatch` | `high` | `dead_tag_no_src_consumer` | Prefixed tag "dr:5/evil" uses unregistered namespace "dr:" with zero consumers in src/. *(evidence: `ancient_wisdom.effectUnits[0].effectBundle.grantedTags = "dr:5/evil"`)* |
-| `spells/animal_spirit` | `tag-or-schema-mismatch` | `high` | `dead_tag_no_src_consumer` | Prefixed tag "sense:low_light_vision" uses unregistered namespace "sense:" with zero consumers in src/. *(evidence: `animal_spirit.effectUnits[0].effectBundle.grantedTags = "sense:low_light_vision"`)* |
-| `spells/animal_spirit` | `tag-or-schema-mismatch` | `high` | `dead_tag_no_src_consumer` | Prefixed tag "sense:scent" uses unregistered namespace "sense:" with zero consumers in src/. *(evidence: `animal_spirit.effectUnits[0].effectBundle.grantedTags = "sense:scent"`)* |
-| `spells/animal_spirit_mass` | `tag-or-schema-mismatch` | `high` | `dead_tag_no_src_consumer` | Prefixed tag "sense:low_light_vision" uses unregistered namespace "sense:" with zero consumers in src/. *(evidence: `animal_spirit_mass.effectUnits[0].effectBundle.grantedTags = "sense:low_light_vi`)* |
-| `spells/animal_spirit_mass` | `tag-or-schema-mismatch` | `high` | `dead_tag_no_src_consumer` | Prefixed tag "sense:scent" uses unregistered namespace "sense:" with zero consumers in src/. *(evidence: `animal_spirit_mass.effectUnits[0].effectBundle.grantedTags = "sense:scent"`)* |
-| `spells/armor_of_darkness` | `tag-or-schema-mismatch` | `high` | `dead_tag_no_src_consumer` | Prefixed tag "sense:darkvision_60" uses unregistered namespace "sense:" with zero consumers in src/. *(evidence: `armor_of_darkness.effectUnits[0].effectBundle.grantedTags = "sense:darkvision_60`)* |
-| `spells/aura_of_evasion` | `tag-or-schema-mismatch` | `high` | `dead_tag_no_src_consumer` | Prefixed tag "evasion:breath_weapons" uses unregistered namespace "evasion:" with zero consumers in src/. *(evidence: `aura_of_evasion.effectUnits[0].effectBundle.grantedTags = "evasion:breath_weapon`)* |
-| `spells/body_ward` | `tag-or-schema-mismatch` | `high` | `dead_tag_no_src_consumer` | Prefixed tag "ward:ability_damage_5" uses unregistered namespace "ward:" with zero consumers in src/. *(evidence: `body_ward.effectUnits[0].effectBundle.grantedTags = "ward:ability_damage_5"`)* |
-| `spells/clairaudience_clairvoyance` | `tag-or-schema-mismatch` | `high` | `dead_senses_tag` | Sense tag "senses:clairaudience_clairvoyance" is not consumed anywhere in src/ (use structured senses/sense_range modifiers or wire consumer). *(evidence: `clairaudience_clairvoyance.effectUnits[0].effectBundle.grantedTags = "senses:cla`)* |
-| `spells/clairaudience_clairvoyance` | `tag-or-schema-mismatch` | `high` | `unknown_rule_key` | RuleOverride ruleKey "remote_perception_active" has no consumer in src/rulesets/dnd35e/. *(evidence: `clairaudience_clairvoyance.effectUnits[0].effectBundle.ruleOverrides.ruleKey = "`)* |
-| `spells/cloak_of_chaos` | `tag-or-schema-mismatch` | `high` | `dead_tag_no_src_consumer` | Prefixed tag "ward:chaos" uses unregistered namespace "ward:" with zero consumers in src/. *(evidence: `cloak_of_chaos.effectUnits[0].effectBundle.grantedTags = "ward:chaos"`)* |
-| `spells/commune_with_nature` | `tag-or-schema-mismatch` | `high` | `dead_senses_tag` | Sense tag "senses:commune_with_nature" is not consumed anywhere in src/ (use structured senses/sense_range modifiers or wire consumer). *(evidence: `commune_with_nature.effectUnits[0].effectBundle.grantedTags = "senses:commune_wi`)* |
-| `spells/commune_with_nature` | `tag-or-schema-mismatch` | `high` | `unknown_rule_key` | RuleOverride ruleKey "wilderness_lore_revealed" has no consumer in src/rulesets/dnd35e/. *(evidence: `commune_with_nature.effectUnits[0].effectBundle.ruleOverrides.ruleKey = "wildern`)* |
-| `spells/detect_secret_doors` | `tag-or-schema-mismatch` | `high` | `dead_senses_tag` | Sense tag "senses:detect_secret_doors" is not consumed anywhere in src/ (use structured senses/sense_range modifiers or wire consumer). *(evidence: `detect_secret_doors.effectUnits[0].effectBundle.grantedTags = "senses:detect_sec`)* |
-| `spells/detect_secret_doors` | `tag-or-schema-mismatch` | `high` | `unknown_rule_key` | RuleOverride ruleKey "detect_secret_doors_active" has no consumer in src/rulesets/dnd35e/. *(evidence: `detect_secret_doors.effectUnits[0].effectBundle.ruleOverrides.ruleKey = "detect_`)* |
-| `spells/detect_thoughts` | `tag-or-schema-mismatch` | `high` | `dead_senses_tag` | Sense tag "senses:detect_thoughts" is not consumed anywhere in src/ (use structured senses/sense_range modifiers or wire consumer). *(evidence: `detect_thoughts.effectUnits[0].effectBundle.grantedTags = "senses:detect_thought`)* |
-| `spells/detect_thoughts` | `tag-or-schema-mismatch` | `high` | `unknown_rule_key` | RuleOverride ruleKey "detect_thoughts_active" has no consumer in src/rulesets/dnd35e/. *(evidence: `detect_thoughts.effectUnits[0].effectBundle.ruleOverrides.ruleKey = "detect_thou`)* |
-| `spells/detect_tighmaevril` | `tag-or-schema-mismatch` | `high` | `dead_tag_no_src_consumer` | Prefixed tag "sense:detect_tighmaevril" uses unregistered namespace "sense:" with zero consumers in src/. *(evidence: `detect_tighmaevril.effectUnits[0].effectBundle.grantedTags = "sense:detect_tighm`)* |
-| `spells/discern_location` | `tag-or-schema-mismatch` | `high` | `dead_senses_tag` | Sense tag "senses:discern_location" is not consumed anywhere in src/ (use structured senses/sense_range modifiers or wire consumer). *(evidence: `discern_location.effectUnits[0].effectBundle.grantedTags = "senses:discern_locat`)* |
-| `spells/discern_location` | `tag-or-schema-mismatch` | `high` | `unknown_rule_key` | RuleOverride ruleKey "discern_location_active" has no consumer in src/rulesets/dnd35e/. *(evidence: `discern_location.effectUnits[0].effectBundle.ruleOverrides.ruleKey = "discern_lo`)* |
-| `spells/divination` | `tag-or-schema-mismatch` | `high` | `dead_tag_no_src_consumer` | Prefixed tag "divination:omen" uses unregistered namespace "divination:" with zero consumers in src/. *(evidence: `divination.effectUnits[0].effectBundle.grantedTags = "divination:omen"`)* |
-| `spells/divination` | `tag-or-schema-mismatch` | `high` | `unknown_rule_key` | RuleOverride ruleKey "divination_omen_active" has no consumer in src/rulesets/dnd35e/. *(evidence: `divination.effectUnits[0].effectBundle.ruleOverrides.ruleKey = "divination_omen_`)* |
-| `spells/entropic_shield` | `tag-or-schema-mismatch` | `high` | `unknown_rule_key` | RuleOverride ruleKey "ranged_attack_miss_chance" has no consumer in src/rulesets/dnd35e/. *(evidence: `entropic_shield.effectBundle.ruleOverrides.ruleKey = "ranged_attack_miss_chance"`)* |
-| `spells/find_the_path` | `tag-or-schema-mismatch` | `high` | `dead_tag_no_src_consumer` | Prefixed tag "navigation:find_the_path" uses unregistered namespace "navigation:" with zero consumers in src/. *(evidence: `find_the_path.effectUnits[0].effectBundle.grantedTags = "navigation:find_the_pat`)* |
-| `spells/find_the_path` | `tag-or-schema-mismatch` | `high` | `unknown_rule_key` | RuleOverride ruleKey "find_the_path_active" has no consumer in src/rulesets/dnd35e/. *(evidence: `find_the_path.effectUnits[0].effectBundle.ruleOverrides.ruleKey = "find_the_path`)* |
-| `spells/foresight` | `tag-or-schema-mismatch` | `high` | `unknown_rule_key` | RuleOverride ruleKey "never_flat_footed" has no consumer in src/rulesets/dnd35e/. *(evidence: `foresight.effectBundle.ruleOverrides.ruleKey = "never_flat_footed"`)* |
-| `spells/holy_aura` | `tag-or-schema-mismatch` | `high` | `dead_tag_no_src_consumer` | Prefixed tag "ward:good" uses unregistered namespace "ward:" with zero consumers in src/. *(evidence: `holy_aura.effectBundle.grantedTags = "ward:good"`)* |
-| `spells/identify` | `tag-or-schema-mismatch` | `high` | `dead_senses_tag` | Sense tag "senses:identify" is not consumed anywhere in src/ (use structured senses/sense_range modifiers or wire consumer). *(evidence: `identify.effectUnits[0].effectBundle.grantedTags = "senses:identify"`)* |
-| `spells/identify` | `tag-or-schema-mismatch` | `high` | `unknown_rule_key` | RuleOverride ruleKey "identify_magic_items_active" has no consumer in src/rulesets/dnd35e/. *(evidence: `identify.effectUnits[0].effectBundle.ruleOverrides.ruleKey = "identify_magic_ite`)* |
-| `spells/legend_lore` | `tag-or-schema-mismatch` | `high` | `dead_senses_tag` | Sense tag "senses:legend_lore" is not consumed anywhere in src/ (use structured senses/sense_range modifiers or wire consumer). *(evidence: `legend_lore.effectUnits[0].effectBundle.grantedTags = "senses:legend_lore"`)* |
-| `spells/legend_lore` | `tag-or-schema-mismatch` | `high` | `unknown_rule_key` | RuleOverride ruleKey "legend_lore_active" has no consumer in src/rulesets/dnd35e/. *(evidence: `legend_lore.effectUnits[0].effectBundle.ruleOverrides.ruleKey = "legend_lore_act`)* |
-| `spells/locate_object` | `tag-or-schema-mismatch` | `high` | `dead_senses_tag` | Sense tag "senses:locate_object" is not consumed anywhere in src/ (use structured senses/sense_range modifiers or wire consumer). *(evidence: `locate_object.effectUnits[0].effectBundle.grantedTags = "senses:locate_object"`)* |
-| `spells/locate_object` | `tag-or-schema-mismatch` | `high` | `unknown_rule_key` | RuleOverride ruleKey "locate_object_active" has no consumer in src/rulesets/dnd35e/. *(evidence: `locate_object.effectUnits[0].effectBundle.ruleOverrides.ruleKey = "locate_object`)* |
-| `spells/magic_circle_against_chaos` | `tag-or-schema-mismatch` | `high` | `dead_tag_no_src_consumer` | Prefixed tag "ward:anti_chaos" uses unregistered namespace "ward:" with zero consumers in src/. *(evidence: `magic_circle_against_chaos.effectUnits[1].effectBundle.grantedTags = "ward:anti_`)* |
-| `spells/magic_circle_against_chaos` | `tag-or-schema-mismatch` | `high` | `dead_tag_no_src_consumer` | Prefixed tag "ward:magic_circle_against_chaos" uses unregistered namespace "ward:" with zero consumers in src/. *(evidence: `magic_circle_against_chaos.effectUnits[1].effectBundle.grantedTags = "ward:magic`)* |
-| `spells/magic_circle_against_chaos` | `tag-or-schema-mismatch` | `high` | `unknown_rule_key` | RuleOverride ruleKey "block_summoned_bodily_contact_chaos" has no consumer in src/rulesets/dnd35e/. *(evidence: `magic_circle_against_chaos.effectUnits[1].effectBundle.ruleOverrides.ruleKey = "`)* |
-| `spells/magic_circle_against_chaos` | `tag-or-schema-mismatch` | `high` | `unknown_rule_key` | RuleOverride ruleKey "immune_mental_control_chaos" has no consumer in src/rulesets/dnd35e/. *(evidence: `magic_circle_against_chaos.effectUnits[1].effectBundle.ruleOverrides.ruleKey = "`)* |
-| `spells/magic_circle_against_evil` | `tag-or-schema-mismatch` | `high` | `dead_tag_no_src_consumer` | Prefixed tag "ward:anti_evil" uses unregistered namespace "ward:" with zero consumers in src/. *(evidence: `magic_circle_against_evil.effectUnits[1].effectBundle.grantedTags = "ward:anti_e`)* |
-| `spells/magic_circle_against_evil` | `tag-or-schema-mismatch` | `high` | `dead_tag_no_src_consumer` | Prefixed tag "ward:magic_circle_against_evil" uses unregistered namespace "ward:" with zero consumers in src/. *(evidence: `magic_circle_against_evil.effectUnits[1].effectBundle.grantedTags = "ward:magic_`)* |
-| `spells/magic_circle_against_evil` | `tag-or-schema-mismatch` | `high` | `unknown_rule_key` | RuleOverride ruleKey "block_summoned_bodily_contact_evil" has no consumer in src/rulesets/dnd35e/. *(evidence: `magic_circle_against_evil.effectUnits[1].effectBundle.ruleOverrides.ruleKey = "b`)* |
-| `spells/magic_circle_against_evil` | `tag-or-schema-mismatch` | `high` | `unknown_rule_key` | RuleOverride ruleKey "immune_mental_control_evil" has no consumer in src/rulesets/dnd35e/. *(evidence: `magic_circle_against_evil.effectUnits[1].effectBundle.ruleOverrides.ruleKey = "i`)* |
-| `spells/magic_circle_against_good` | `tag-or-schema-mismatch` | `high` | `dead_tag_no_src_consumer` | Prefixed tag "ward:anti_good" uses unregistered namespace "ward:" with zero consumers in src/. *(evidence: `magic_circle_against_good.effectUnits[1].effectBundle.grantedTags = "ward:anti_g`)* |
-| `spells/magic_circle_against_good` | `tag-or-schema-mismatch` | `high` | `dead_tag_no_src_consumer` | Prefixed tag "ward:magic_circle_against_good" uses unregistered namespace "ward:" with zero consumers in src/. *(evidence: `magic_circle_against_good.effectUnits[1].effectBundle.grantedTags = "ward:magic_`)* |
-| `spells/magic_circle_against_good` | `tag-or-schema-mismatch` | `high` | `unknown_rule_key` | RuleOverride ruleKey "block_summoned_bodily_contact_good" has no consumer in src/rulesets/dnd35e/. *(evidence: `magic_circle_against_good.effectUnits[1].effectBundle.ruleOverrides.ruleKey = "b`)* |
-| `spells/magic_circle_against_good` | `tag-or-schema-mismatch` | `high` | `unknown_rule_key` | RuleOverride ruleKey "immune_mental_control_good" has no consumer in src/rulesets/dnd35e/. *(evidence: `magic_circle_against_good.effectUnits[1].effectBundle.ruleOverrides.ruleKey = "i`)* |
-| `spells/magic_circle_against_law` | `tag-or-schema-mismatch` | `high` | `dead_tag_no_src_consumer` | Prefixed tag "ward:anti_law" uses unregistered namespace "ward:" with zero consumers in src/. *(evidence: `magic_circle_against_law.effectUnits[1].effectBundle.grantedTags = "ward:anti_la`)* |
-| `spells/magic_circle_against_law` | `tag-or-schema-mismatch` | `high` | `dead_tag_no_src_consumer` | Prefixed tag "ward:magic_circle_against_law" uses unregistered namespace "ward:" with zero consumers in src/. *(evidence: `magic_circle_against_law.effectUnits[1].effectBundle.grantedTags = "ward:magic_c`)* |
-| `spells/magic_circle_against_law` | `tag-or-schema-mismatch` | `high` | `unknown_rule_key` | RuleOverride ruleKey "block_summoned_bodily_contact_law" has no consumer in src/rulesets/dnd35e/. *(evidence: `magic_circle_against_law.effectUnits[1].effectBundle.ruleOverrides.ruleKey = "bl`)* |
-| `spells/magic_circle_against_law` | `tag-or-schema-mismatch` | `high` | `unknown_rule_key` | RuleOverride ruleKey "immune_mental_control_law" has no consumer in src/rulesets/dnd35e/. *(evidence: `magic_circle_against_law.effectUnits[1].effectBundle.ruleOverrides.ruleKey = "im`)* |
-| `spells/mind_blank` | `tag-or-schema-mismatch` | `high` | `unknown_rule_key` | RuleOverride ruleKey "immune_mind_affecting" has no consumer in src/rulesets/dnd35e/. *(evidence: `mind_blank.effectBundle.ruleOverrides.ruleKey = "immune_mind_affecting"`)* |
-| `spells/mind_blank` | `tag-or-schema-mismatch` | `high` | `unknown_rule_key` | RuleOverride ruleKey "immune_scrying" has no consumer in src/rulesets/dnd35e/. *(evidence: `mind_blank.effectBundle.ruleOverrides.ruleKey = "immune_scrying"`)* |
-| `spells/nondetection` | `tag-or-schema-mismatch` | `high` | `unknown_rule_key` | RuleOverride ruleKey "immune_scrying" has no consumer in src/rulesets/dnd35e/. *(evidence: `nondetection.effectBundle.ruleOverrides.ruleKey = "immune_scrying"`)* |
-| `spells/prismatic_sphere` | `tag-or-schema-mismatch` | `high` | `dead_tag_no_src_consumer` | Prefixed tag "ward:prismatic" uses unregistered namespace "ward:" with zero consumers in src/. *(evidence: `prismatic_sphere.effectBundle.grantedTags = "ward:prismatic"`)* |
-| `spells/protection_from_chaos` | `tag-or-schema-mismatch` | `high` | `dead_tag_no_src_consumer` | Prefixed tag "ward:protection_from_chaos" uses unregistered namespace "ward:" with zero consumers in src/. *(evidence: `protection_from_chaos.effectBundle.grantedTags = "ward:protection_from_chaos"`)* |
-| `spells/protection_from_energy` | `tag-or-schema-mismatch` | `high` | `unknown_rule_key` | RuleOverride ruleKey "absorb_energy_active" has no consumer in src/rulesets/dnd35e/. *(evidence: `protection_from_energy.effectUnits[0].effectBundle.ruleOverrides.ruleKey = "abso`)* |
-| `spells/protection_from_evil` | `tag-or-schema-mismatch` | `high` | `dead_tag_no_src_consumer` | Prefixed tag "ward:protection_from_evil" uses unregistered namespace "ward:" with zero consumers in src/. *(evidence: `protection_from_evil.effectBundle.grantedTags = "ward:protection_from_evil"`)* |
-| `spells/protection_from_evil` | `tag-or-schema-mismatch` | `high` | `unknown_rule_key` | RuleOverride ruleKey "block_summoned_bodily_contact_evil" has no consumer in src/rulesets/dnd35e/. *(evidence: `protection_from_evil.effectBundle.ruleOverrides.ruleKey = "block_summoned_bodily`)* |
-| `spells/protection_from_evil` | `tag-or-schema-mismatch` | `high` | `unknown_rule_key` | RuleOverride ruleKey "immune_mental_control_evil" has no consumer in src/rulesets/dnd35e/. *(evidence: `protection_from_evil.effectBundle.ruleOverrides.ruleKey = "immune_mental_control`)* |
-| `spells/protection_from_good` | `tag-or-schema-mismatch` | `high` | `dead_tag_no_src_consumer` | Prefixed tag "ward:protection_from_good" uses unregistered namespace "ward:" with zero consumers in src/. *(evidence: `protection_from_good.effectBundle.grantedTags = "ward:protection_from_good"`)* |
-| `spells/protection_from_law` | `tag-or-schema-mismatch` | `high` | `dead_tag_no_src_consumer` | Prefixed tag "ward:protection_from_law" uses unregistered namespace "ward:" with zero consumers in src/. *(evidence: `protection_from_law.effectBundle.grantedTags = "ward:protection_from_law"`)* |
-| `spells/read_magic` | `tag-or-schema-mismatch` | `high` | `dead_senses_tag` | Sense tag "senses:read_magic" is not consumed anywhere in src/ (use structured senses/sense_range modifiers or wire consumer). *(evidence: `read_magic.effectUnits[0].effectBundle.grantedTags = "senses:read_magic"`)* |
-| `spells/read_magic` | `tag-or-schema-mismatch` | `high` | `unknown_rule_key` | RuleOverride ruleKey "read_magic_active" has no consumer in src/rulesets/dnd35e/. *(evidence: `read_magic.effectUnits[0].effectBundle.ruleOverrides.ruleKey = "read_magic_activ`)* |
-| `spells/sanctuary` | `tag-or-schema-mismatch` | `high` | `unknown_rule_key` | RuleOverride ruleKey "sanctuary_ward_active" has no consumer in src/rulesets/dnd35e/. *(evidence: `sanctuary.effectBundle.ruleOverrides.ruleKey = "sanctuary_ward_active"`)* |
-| `spells/shield` | `tag-or-schema-mismatch` | `high` | `unknown_rule_key` | RuleOverride ruleKey "immune_magic_missile" has no consumer in src/rulesets/dnd35e/. *(evidence: `shield.effectBundle.ruleOverrides.ruleKey = "immune_magic_missile"`)* |
-| `spells/shield_of_law` | `tag-or-schema-mismatch` | `high` | `dead_tag_no_src_consumer` | Prefixed tag "ward:law" uses unregistered namespace "ward:" with zero consumers in src/. *(evidence: `shield_of_law.effectBundle.grantedTags = "ward:law"`)* |
-| `spells/shield_other` | `tag-or-schema-mismatch` | `high` | `unknown_rule_key` | RuleOverride ruleKey "split_damage_with_caster" has no consumer in src/rulesets/dnd35e/. *(evidence: `shield_other.effectBundle.ruleOverrides.ruleKey = "split_damage_with_caster"`)* |
-| `spells/stoneskin` | `tag-or-schema-mismatch` | `high` | `dead_tag_no_src_consumer` | Prefixed tag "dr:10/adamantine" uses unregistered namespace "dr:" with zero consumers in src/. *(evidence: `stoneskin.effectBundle.grantedTags = "dr:10/adamantine"`)* |
-| `spells/true_strike` | `tag-or-schema-mismatch` | `high` | `unknown_rule_key` | RuleOverride ruleKey "ignore_concealment" has no consumer in src/rulesets/dnd35e/. *(evidence: `true_strike.effectBundle.ruleOverrides.ruleKey = "ignore_concealment"`)* |
-
-</details>
-
-#### Pure JSON Fixes (1)
-
-| Entry | Classification | Confidence | Code | Details |
-| --- | --- | --- | --- | --- |
-| `spells/remove_curse` | `missing-reference` | `high` | `unknown_cured_condition` | Spell "remove_curse" curesConditions references unknown condition/status "cursed". |
+_0 automated findings — perform manual SRD spot-check during milestone audit._
 
 ### M248 — Spells — Evocation, Enchantment & Illusion (17 findings)
 

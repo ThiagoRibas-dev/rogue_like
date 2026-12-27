@@ -59,28 +59,51 @@ export function doesAttackBypassDR(rule: DamageReductionRule, attackBypassTags: 
  * @param dndData Effective actor ruleset data.
  * @returns Highest active `DamageReductionRule` or `undefined` if none apply.
  */
-export function resolveEffectiveDamageReduction(dndData: {
+export function resolveEffectiveDamageReductionWithSource(dndData: {
   readonly damageReduction?: DamageReductionRule | undefined;
   readonly temporaryDamageReductions?:
     | ReadonlyArray<{
+        readonly sourcePath?: string | undefined;
         readonly amount: number;
         readonly bypassTags: ReadonlyArray<string>;
         readonly requireAllTags?: boolean | undefined;
+        readonly remainingAbsorb?: number | undefined;
       }>
     | undefined;
-}): DamageReductionRule | undefined {
-  let best = dndData.damageReduction;
+}): { readonly rule: DamageReductionRule; readonly sourcePath?: string | undefined } | undefined {
+  let best: { readonly rule: DamageReductionRule; readonly sourcePath?: string | undefined } | undefined =
+    dndData.damageReduction ? { rule: dndData.damageReduction } : undefined;
   for (const temp of dndData.temporaryDamageReductions ?? []) {
     if (temp.amount <= 0) continue;
-    if (!best || temp.amount >= best.amount) {
+    if (temp.remainingAbsorb !== undefined && temp.remainingAbsorb <= 0) continue;
+    const cappedAmount = temp.remainingAbsorb !== undefined ? Math.min(temp.amount, temp.remainingAbsorb) : temp.amount;
+    if (!best || cappedAmount >= best.rule.amount) {
       best = {
-        amount: temp.amount,
-        bypassTags: temp.bypassTags,
-        ...(temp.requireAllTags !== undefined ? { requireAllTags: temp.requireAllTags } : {})
+        rule: {
+          amount: cappedAmount,
+          bypassTags: temp.bypassTags,
+          ...(temp.requireAllTags !== undefined ? { requireAllTags: temp.requireAllTags } : {})
+        },
+        ...(temp.sourcePath !== undefined ? { sourcePath: temp.sourcePath } : {})
       };
     }
   }
   return best;
+}
+
+export function resolveEffectiveDamageReduction(dndData: {
+  readonly damageReduction?: DamageReductionRule | undefined;
+  readonly temporaryDamageReductions?:
+    | ReadonlyArray<{
+        readonly sourcePath?: string | undefined;
+        readonly amount: number;
+        readonly bypassTags: ReadonlyArray<string>;
+        readonly requireAllTags?: boolean | undefined;
+        readonly remainingAbsorb?: number | undefined;
+      }>
+    | undefined;
+}): DamageReductionRule | undefined {
+  return resolveEffectiveDamageReductionWithSource(dndData)?.rule;
 }
 
 /**

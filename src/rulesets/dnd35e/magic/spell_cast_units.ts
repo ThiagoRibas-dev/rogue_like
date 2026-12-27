@@ -14,6 +14,7 @@ import {
   atoneInvariantTrack,
   upsertInvariantTrack
 } from '../../../systems/invariant_track.system.ts';
+import { executeInformationQuery } from '../../../systems/information_query.system.ts';
 import { addMessage, MessageLogCategory } from '../../../systems/message.system.ts';
 import { matchesEntityTagCondition } from '../../../systems/reaction.system.ts';
 import { getTurnsPerDay } from '../../../systems/world_clock.system.ts';
@@ -187,7 +188,8 @@ export function applySpecialSpellUnit(params: {
         casterLevel,
         ...(unit.illuminationOverride !== undefined ? { illuminationOverride: unit.illuminationOverride } : {}),
         ...(coverGeometry !== undefined ? { coverGeometry } : {}),
-        ...(unit.obscurementProfile !== undefined ? { obscurementProfile: unit.obscurementProfile } : {})
+        ...(unit.obscurementProfile !== undefined ? { obscurementProfile: unit.obscurementProfile } : {}),
+        ...(unit.interactionWards.length > 0 ? { interactionWards: unit.interactionWards } : {})
       };
       let nextState = addComponent(sWithEnt, fieldEntityId, {
         type: ComponentType.Position,
@@ -270,7 +272,7 @@ export function applySpecialSpellUnit(params: {
       const dispelledRoots = new Set<string>();
       const undispellableSkipped: string[] = [];
       for (const rootPath of spellRoots) {
-        if (isRootUndispellable(rootPath)) {
+        if (!unit.ignoresUndispellable && isRootUndispellable(rootPath)) {
           undispellableSkipped.push(rootPath);
           continue;
         }
@@ -506,12 +508,22 @@ export function applySpecialSpellUnit(params: {
       const casterDnd = getDnD35EntityData(runningState, casterId);
       if (!targetDag) return runningState;
       const targetDnd = targetDag.dndData;
+      const deliveryTags: string[] = [unit.spellStrike.damageType ?? 'force'];
+      if (spell.range === 'touch') {
+        deliveryTags.push('melee', 'melee_touch', 'delivery:melee_touch');
+      } else if (spell.range === 'personal') {
+        deliveryTags.push('melee');
+      } else if (unit.spellStrike.touchAttack) {
+        deliveryTags.push('ranged', 'attack:ranged', 'delivery:ranged_touch');
+      } else {
+        deliveryTags.push('ranged', 'attack:ranged');
+      }
       const spellStrikePerception = resolveActorCombatConcealment({
         state: runningState,
         observerId: casterId,
         targetId,
         targetEval: targetDag,
-        attackEffectTags: [unit.spellStrike.damageType ?? 'force']
+        attackEffectTags: deliveryTags
       });
       const strikeRes = resolveIterativeSpellStrike({
         descriptor: unit.spellStrike,
@@ -862,6 +874,19 @@ export function applySpecialSpellUnit(params: {
         `${spell.name} wards ${targetName} with ${wardName} (DC ${dcOverride}).`,
         MessageLogCategory.System
       );
+    }
+
+    case 'information_query': {
+      const qRes = executeInformationQuery(runningState, casterId, {
+        sourceId: spell.id,
+        queryKind: unit.queryKind,
+        ...(unit.rangeFt !== undefined ? { rangeFt: unit.rangeFt } : {}),
+        ...(targetId !== casterId ? { targetEntityId: targetId } : {}),
+        targetPos,
+        ...(unit.maxItems !== undefined ? { maxItems: unit.maxItems } : {}),
+        ...(unit.revealTargetLore ? { revealTargetLore: true } : {})
+      });
+      return qRes.state;
     }
 
     default:

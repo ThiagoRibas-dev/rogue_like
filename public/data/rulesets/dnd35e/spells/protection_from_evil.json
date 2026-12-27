@@ -48,40 +48,26 @@
           "type": "deflection",
           "condition": {
             "targetTagsAny": [
-              "alignment:LE",
-              "alignment:NE",
-              "alignment:CE"
+              "alignment:evil"
             ]
           }
         },
         {
           "id": "prot_evil_save",
-          "target": "saving_throw",
+          "target": "saves",
           "value": 2,
           "type": "resistance",
           "condition": {
             "targetTagsAny": [
-              "alignment:LE",
-              "alignment:NE",
-              "alignment:CE"
+              "alignment:evil"
             ]
           }
         }
       ],
-      "ruleOverrides": [
-        {
-          "id": "prot_evil_mental_ctrl",
-          "ruleKey": "immune_mental_control_evil",
-          "value": true
-        },
-        {
-          "id": "prot_evil_summon_contact",
-          "ruleKey": "block_summoned_bodily_contact_evil",
-          "value": true
-        }
-      ],
+      "ruleOverrides": [],
       "grantedTags": [
-        "ward:protection_from_evil"
+        "suspend_status_tag:effect:mental_control",
+        "suspend_status_tag:effect:possession"
       ],
       "immunities": [],
       "vulnerabilities": [],
@@ -89,7 +75,26 @@
       "activatedAbilities": [],
       "classSkillsAdded": [],
       "grantedFeats": [],
-      "virtualFeatGrants": []
+      "virtualFeatGrants": [],
+      "interactionWards": [
+        {
+          "id": "prot_evil_summon_hedge",
+          "gatedActions": [
+            "melee_contact"
+          ],
+          "condition": {
+            "targetTagsAll": [
+              "origin:summoned"
+            ],
+            "targetTagsNone": [
+              "alignment:good"
+            ]
+          },
+          "bypassGate": "sr",
+          "breaksOnWardedAttack": true,
+          "breakScope": "ward_only"
+        }
+      ]
     },
     "tags": [
       "arcane",

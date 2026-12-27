@@ -54,17 +54,8 @@
               "type": "insight"
             }
           ],
-          "ruleOverrides": [
-            {
-              "id": "legend_lore_rule",
-              "ruleKey": "legend_lore_active",
-              "value": true,
-              "priority": 10
-            }
-          ],
-          "grantedTags": [
-            "senses:legend_lore"
-          ],
+          "ruleOverrides": [],
+          "grantedTags": [],
           "grantedFeats": [],
           "virtualFeatGrants": [],
           "classSkillsAdded": [],
@@ -73,6 +64,12 @@
           "energyResistances": {},
           "activatedAbilities": []
         }
+      },
+      {
+        "unitId": "legend_lore_query",
+        "type": "information_query",
+        "targetRole": "caster",
+        "queryKind": "creature_lore"
       }
     ],
     "tags": [

@@ -33,6 +33,7 @@ import { onDnD35eStatusEffectExpired, projectDnD35eActiveEffects } from './cartr
 import {
   computeDnD35eEffectiveStats,
   evaluateDnD35eEntityDAG,
+  isDnD35ActorImmuneToFlatFooted,
   projectDnD35eActorSemanticTags
 } from './cartridge/dnd35e_dag_adapter.ts';
 import {
@@ -49,10 +50,12 @@ import { validateChargeLine } from './combat/charge_resolver.ts';
 import { resolveBullRushImpact } from './combat/bull_rush_resolver.ts';
 import { collectConditionRuleOverrides } from './combat/condition_registry.ts';
 import { resolveSavingThrow } from './combat/damage_vitality.ts';
+import { evaluateMovementApproachWards } from './combat/interaction_ward_resolver.ts';
 import { computeActorCarriedWeightLbs, computeEncumbranceState } from './combat/tactical_doctrine.ts';
 import { evaluateDnD35eNpcFriendlyFireInfightingChance } from './combat/npc_infighting_matrix.ts';
 import { resolveDnD35ePendingReactionPrompt } from './magic/pending_reaction_resolver.ts';
 import { computeDnD35eTargetingPreviewTiles } from './magic/target_category_filter.ts';
+import { collectCreatureLoreTraitDescriptors, evaluateAndRecordMonsterLore } from './skills/monster_lore_tracker.ts';
 import {
   evaluateDnD35eAltitudeAdjustment,
   evaluateDnD35eElevationCombat,
@@ -409,6 +412,13 @@ export const dnd35eRulesetContract: RulesetContract = {
   onAmbushSurprise(state, surprisedEntityIds) {
     let nextState = state;
     for (const entityId of surprisedEntityIds) {
+      const dag = evaluateDnD35eEntityDAG(nextState, entityId);
+      const isImmuneToFlatFooted = isDnD35ActorImmuneToFlatFooted(dag);
+      if (isImmuneToFlatFooted) {
+        const actorName = resolveEntityDisplayName(nextState, entityId, 'Actor');
+        nextState = addMessage(nextState, `${actorName} cannot be caught flat-footed!`, MessageLogCategory.System);
+        continue;
+      }
       const dndData = getDnD35EntityData(nextState, entityId);
       const conds = dndData.conditions ?? [];
       const nextConds = conds.includes('flat_footed') ? conds : [...conds, 'flat_footed' as const];
@@ -818,6 +828,53 @@ export const dnd35eRulesetContract: RulesetContract = {
   onWorkshopRecipeCompleted: onDnD35eWorkshopRecipeCompleted,
   onItemConsumed: onDnD35eItemConsumed,
   onFieldOccupantTick: onDnD35eFieldOccupantTick,
+  evaluateMovementStep(state, entityId, fromPos, toPos) {
+    const wardRes = evaluateMovementApproachWards({
+      state,
+      movingEntityId: entityId,
+      fromPos,
+      toPos
+    });
+    if (!wardRes.blocked) {
+      return { state: wardRes.state, allowed: true };
+    }
+    return {
+      state: wardRes.state,
+      allowed: false,
+      ...(wardRes.reason !== undefined ? { blockedReason: wardRes.reason } : {})
+    };
+  },
+  onInformationQuery(state, actorId, request) {
+    if (request.queryKind !== 'creature_lore') {
+      return { state, findings: [] };
+    }
+    const targetId = request.targetEntityId;
+    if (targetId === undefined) {
+      return { state, findings: [] };
+    }
+    const loreRes = evaluateAndRecordMonsterLore(state, actorId, targetId, { announceInLog: true });
+    const descriptors = collectCreatureLoreTraitDescriptors(loreRes.state, targetId);
+    const details =
+      loreRes.revealedTraits.length > 0
+        ? loreRes.revealedTraits.join(', ')
+        : descriptors.map((d) => d.value).join(', ');
+    if (!details) {
+      return { state: loreRes.state, findings: [] };
+    }
+    const targetName = resolveEntityDisplayName(loreRes.state, targetId, 'creature');
+    return {
+      state: loreRes.state,
+      findings: [
+        {
+          id: `creature_lore:${targetId}`,
+          knowledgeType: 'weakness',
+          summary: `${targetName}: ${details}`,
+          targetEntityId: targetId,
+          tags: loreRes.revealedTraits.length > 0 ? loreRes.revealedTraits : descriptors.map((d) => d.value)
+        }
+      ]
+    };
+  },
   builtInStanceGroups: {
     [DND35E_GAZE_DEFENSE_KEY.StanceGroup]: DND35E_GAZE_DEFENSE_STANCE_OPTIONS.map((o) => o.stanceId)
   }

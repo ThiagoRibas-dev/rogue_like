@@ -85,8 +85,7 @@
           ],
           "ruleOverrides": [],
           "grantedTags": [
-            "armor_of_darkness_active",
-            "sense:darkvision_60"
+            "armor_of_darkness_active"
           ],
           "grantedFeats": [],
           "virtualFeatGrants": [],

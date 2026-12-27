@@ -33,7 +33,7 @@ import type {
 } from './components/world_components.types.ts';
 import type { CraftingRecipe } from './campaign/meta.ts';
 import type { CraftingBill } from './colony.types.ts';
-import type { GameEvent } from './events.types.ts';
+import type { GameEvent, InformationQueryFinding, InformationQueryKind } from './events.types.ts';
 import type { EntityId, GameState, SubTargetCandidateDTO, TargetingContext } from './game-state.types.ts';
 import type { MeleeAttackIntent, UseAbilityIntent } from './intents/combat.intents.ts';
 import type { ApplyIntent, ApplyIntentTarget } from './intents/interaction.intents.ts';
@@ -1352,6 +1352,42 @@ export interface RulesetContract {
    * `validateTacticalDoctrineComponent` without top-level module-init registration side effects.
    */
   readonly builtInStanceGroups?: Readonly<Record<string, ReadonlyArray<string>>> | undefined;
+
+  /**
+   * Optional pre-step movement gate invoked before an actor voluntarily moves onto `toPos`
+   * (e.g., *Antilife Shell*, *Repulsion*, or declarative approach wards).
+   */
+  evaluateMovementStep?(
+    state: GameState,
+    entityId: EntityId,
+    fromPos: { readonly x: number; readonly y: number; readonly z?: number | undefined },
+    toPos: { readonly x: number; readonly y: number; readonly z?: number | undefined }
+  ): {
+    readonly state: GameState;
+    readonly allowed: boolean;
+    readonly blockedReason?: string | undefined;
+  };
+
+  /**
+   * Optional ruleset-specific extension hook for Tier 1 `executeInformationQuery`
+   * (e.g., D&D 3.5e monster lore knowledge tracking and creature trait disclosure).
+   */
+  onInformationQuery?(
+    state: GameState,
+    actorId: EntityId,
+    request: {
+      readonly sourceId: string;
+      readonly queryKind: InformationQueryKind;
+      readonly rangeFt?: number | undefined;
+      readonly targetEntityId?: EntityId | undefined;
+      readonly targetPos?: { readonly x: number; readonly y: number; readonly z?: number | undefined } | undefined;
+      readonly maxItems?: number | undefined;
+      readonly revealTargetLore?: boolean | undefined;
+    }
+  ): {
+    readonly state: GameState;
+    readonly findings: ReadonlyArray<InformationQueryFinding>;
+  };
 }
 
 /** Optional Cartridge-supplied Zod schemas overlaid by the Campaign Editor & Reference Indexer (`M226`). */

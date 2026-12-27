@@ -42,6 +42,23 @@
         "blocksLoE": false,
         "suppressedTags": [
           "ectoplasmic"
+        ],
+        "interactionWards": [
+          {
+            "id": "anti_ectoplasm_barrier_ward",
+            "gatedActions": [
+              "approach",
+              "melee_contact"
+            ],
+            "condition": {
+              "targetTagsAny": [
+                "ectoplasmic",
+                "subtype:ectoplasmic"
+              ]
+            },
+            "bypassGate": "none",
+            "breaksOnWardedAttack": true
+          }
         ]
       },
       {

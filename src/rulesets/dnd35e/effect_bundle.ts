@@ -345,6 +345,7 @@ export function resolveFeatEffectBundle(featDef: DnD35FeatDefinition, targetId?:
         vulnerabilities: [],
         energyResistances: {},
         energyAbsorption: {},
+        interactionWards: [],
         activatedAbilities: featDef.activatedAbilities ?? [],
         specialAttacks: featDef.specialAttacks ?? [],
         proximityAuras: [],

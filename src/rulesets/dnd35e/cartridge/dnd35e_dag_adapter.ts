@@ -84,6 +84,7 @@ import {
   DND35E_PACT_KEY,
   DND35E_RULE_KEY,
   DND35E_SHADOW_MAGIC_KEY,
+  DND35E_STATUS_TAG,
   DND35E_TAG_PREFIX,
   DND35E_TAINT_TAG,
   DND35E_TRAIT_TAG,
@@ -441,7 +442,13 @@ export function projectDnD35eActorSemanticTags(state: Readonly<GameState>, entit
     tags.push(`subtype:${sub}`);
   }
   if (dndData.alignment) {
+    const code = dndData.alignment.toUpperCase();
     tags.push(`alignment:${dndData.alignment.toLowerCase()}`);
+    if (code.includes('L')) tags.push('alignment:lawful');
+    if (code.includes('C')) tags.push('alignment:chaotic');
+    if (code.includes('G')) tags.push('alignment:good');
+    if (code.includes('E')) tags.push('alignment:evil');
+    if (code.includes('N')) tags.push('alignment:neutral');
   }
   if (dndData.raceId) {
     tags.push(`race:${dndData.raceId}`);
@@ -653,6 +660,27 @@ export function evaluateDnD35eEntityDAG(
   return result;
 }
 
+/**
+ * Canonical SPOC helper determining whether an evaluated actor is immune to being caught flat-footed
+ * (e.g., *Foresight* `never_flat_footed` ruleOverride or granted semantic tag).
+ * @param evalResult Evaluated DAG snapshot (or subset containing `ruleOverrides` and `selfTags`).
+ * @returns True if the actor cannot be caught flat-footed.
+ */
+export function isDnD35ActorImmuneToFlatFooted(
+  evalResult:
+    | {
+        readonly ruleOverrides?: ReadonlyArray<{ readonly ruleKey: string; readonly value: unknown }> | undefined;
+        readonly selfTags: ReadonlyArray<string>;
+      }
+    | undefined
+): boolean {
+  if (!evalResult) return false;
+  return (
+    evalResult.selfTags.includes(DND35E_RULE_KEY.NeverFlatFooted) ||
+    (evalResult.ruleOverrides?.some((r) => r.ruleKey === DND35E_RULE_KEY.NeverFlatFooted && r.value === true) ?? false)
+  );
+}
+
 function evaluateDnD35eEntityDAGInternal(
   state: GameState,
   entityId: EntityId,
@@ -689,10 +717,15 @@ function evaluateDnD35eEntityDAGInternal(
   );
   const sysContent = getDnD35SystemContent(state.campaign);
   const hasActiveBoundVestige = (dndData.boundVestiges ?? []).some((b) => b.expiresAtTurn > (state.globalTurn ?? 0));
-  const preClassTags =
-    hasActiveBoundVestige && !existingTags.includes(DND35E_PACT_KEY.TagBoundVestige)
-      ? [...existingTags, DND35E_PACT_KEY.TagBoundVestige]
-      : existingTags;
+  const ctrlLink = getComponent(state, entityId, ComponentType.ControllerLink) as ControllerLinkComponent | undefined;
+  const isSummoned = ctrlLink?.tags?.includes('summon') === true;
+  const preClassTags = [...existingTags];
+  if (hasActiveBoundVestige && !preClassTags.includes(DND35E_PACT_KEY.TagBoundVestige)) {
+    preClassTags.push(DND35E_PACT_KEY.TagBoundVestige);
+  }
+  if (isSummoned && !preClassTags.includes(DND35E_STATUS_TAG.OriginSummoned)) {
+    preClassTags.push(DND35E_STATUS_TAG.OriginSummoned);
+  }
   const selfTags =
     prehydrated?.selfTags ??
     projectDnD35ActorSemanticTags(
@@ -730,11 +763,41 @@ function evaluateDnD35eEntityDAGInternal(
           (c) => !suspendedLinkedConditions.has(c) || activeUnsuspendedLinkedConditions.has(c)
         )
       : (dndData.conditions ?? []);
+  const neverFlatFooted =
+    selfTags.includes(DND35E_RULE_KEY.NeverFlatFooted) ||
+    (statusComp?.activeEffects ?? []).some((eff) => {
+      if (eff.duration <= 0 && eff.isPermanent !== true) return false;
+      const sDef = state.campaign.status[eff.baseStatusId ?? eff.effectId];
+      if (suspendedStatusSets && isStatusEffectSuspended(eff, sDef, suspendedStatusSets)) return false;
+      const spellId = eff.effectId.startsWith('spell:') ? eff.effectId.slice('spell:'.length) : eff.effectId;
+      const spDef = sysContent?.spells?.[spellId];
+      const isSpellSourced =
+        spDef !== undefined ? spDef.classification !== 'ex' : eff.sourcePath?.startsWith('spell:') === true;
+      if (inAntimagicField && isSpellSourced) return false;
+      if (eff.grantedTags?.includes(DND35E_RULE_KEY.NeverFlatFooted)) return true;
+      const bundleHasOverride =
+        spDef?.effectBundle?.ruleOverrides?.some(
+          (r) => r.ruleKey === DND35E_RULE_KEY.NeverFlatFooted && r.value === true
+        ) ?? false;
+      if (bundleHasOverride) return true;
+      return (
+        spDef?.effectUnits?.some(
+          (u) =>
+            u.type === 'stat_bundle' &&
+            (u.effectBundle.ruleOverrides ?? []).some(
+              (r) => r.ruleKey === DND35E_RULE_KEY.NeverFlatFooted && r.value === true
+            )
+        ) ?? false
+      );
+    });
+  const unflattenedConditions: ReadonlyArray<DnD35ConditionId> = neverFlatFooted
+    ? baseEffectiveConditions.filter((c) => c !== 'flat_footed')
+    : baseEffectiveConditions;
   const eyesClosed = resolveActorGazeDefenseMode(doctrine) === DND35E_GAZE_DEFENSE_KEY.CloseEyes;
   const effectiveConditions: ReadonlyArray<DnD35ConditionId> =
-    eyesClosed && !baseEffectiveConditions.includes('blinded')
-      ? [...baseEffectiveConditions, 'blinded']
-      : baseEffectiveConditions;
+    eyesClosed && !unflattenedConditions.includes('blinded')
+      ? [...unflattenedConditions, 'blinded']
+      : unflattenedConditions;
   const condAbilityPenalties = collectConditionAbilityPenalties(effectiveConditions, sysContent?.conditionEffects);
   const condRuleOverrides = collectConditionRuleOverrides(effectiveConditions, sysContent?.conditionEffects);
   const condStatModifiers = buildConditionStatModifiers(effectiveConditions, sysContent?.conditionEffects);
@@ -745,7 +808,7 @@ function evaluateDnD35eEntityDAGInternal(
   const mainHandProfile = resolveEquippedWeaponProfile(state, entityId, 'main_hand');
   const resolvedWeapons = resolveAllEquippedWeaponProfiles(state, entityId, dndData.sizeCategory);
   const itemsReg = sysContent?.items ?? {};
-  const preItemTags = [...selfTags];
+  const preItemTags = neverFlatFooted ? selfTags.filter((t) => t !== 'condition:flat_footed') : [...selfTags];
   for (const wpn of [resolvedWeapons.primaryWeapon, ...resolvedWeapons.offHandWeapons]) {
     if (!wpn.isArmed) continue;
     if (wpn.weaponItemId) preItemTags.push(`wielding:${wpn.weaponItemId}`);
@@ -1045,6 +1108,9 @@ function evaluateDnD35eEntityDAGInternal(
   extraModifiers.push(...taintSummary.severityModifiers);
   if (taintImmune) {
     mergedSelfTags = mergedSelfTags.filter((t) => t !== DND35E_TAINT_TAG.Tainted);
+  }
+  if (neverFlatFooted || mergedSelfTags.includes(DND35E_RULE_KEY.NeverFlatFooted)) {
+    mergedSelfTags = mergedSelfTags.filter((t) => t !== 'condition:flat_footed');
   }
   for (const tTag of taintSummary.emittedTags) {
     if (!mergedSelfTags.includes(tTag)) mergedSelfTags.push(tTag);

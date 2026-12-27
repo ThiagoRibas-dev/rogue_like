@@ -51,17 +51,8 @@
               "type": "insight"
             }
           ],
-          "ruleOverrides": [
-            {
-              "id": "divination_rule",
-              "ruleKey": "divination_omen_active",
-              "value": true,
-              "priority": 10
-            }
-          ],
-          "grantedTags": [
-            "divination:omen"
-          ],
+          "ruleOverrides": [],
+          "grantedTags": [],
           "grantedFeats": [],
           "virtualFeatGrants": [],
           "classSkillsAdded": [],
@@ -70,6 +61,12 @@
           "energyResistances": {},
           "activatedAbilities": []
         }
+      },
+      {
+        "unitId": "divination_query",
+        "type": "information_query",
+        "targetRole": "caster",
+        "queryKind": "quest_omen"
       }
     ],
     "tags": [

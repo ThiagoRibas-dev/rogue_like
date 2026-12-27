@@ -278,3 +278,37 @@ export interface InvestigationCustomEvent extends BaseGameEvent {
   readonly subjectEntityId?: EntityId | undefined;
   readonly areaId?: string | undefined;
 }
+
+/** Canonical query categories supported by the Tier 1 Console information query hook. */
+export type InformationQueryKind =
+  | 'identify_items'
+  | 'detect_hidden'
+  | 'creature_lore'
+  | 'quest_omen'
+  | 'surface_thoughts'
+  | 'locate_target'
+  | 'route_guidance'
+  | 'wilderness_survey'
+  | 'remote_perception';
+
+/** Single structured finding produced by `executeInformationQuery`. */
+export interface InformationQueryFinding {
+  readonly id: string;
+  readonly knowledgeType: 'rumor' | 'location' | 'weakness' | 'secret';
+  readonly summary: string;
+  readonly tags: ReadonlyArray<string>;
+  readonly targetEntityId?: EntityId | undefined;
+  readonly position?: { readonly x: number; readonly y: number; readonly z?: number | undefined } | undefined;
+}
+
+/** Fired when an actor executes a generic Tier 1 information query (e.g., divination spells, lore probes). */
+export interface InformationQueriedEvent extends BaseGameEvent {
+  readonly type: GameEventType.InformationQueried;
+  readonly actorId: EntityId;
+  readonly sourceId: string;
+  readonly queryKind: InformationQueryKind;
+  readonly targetEntityId?: EntityId | undefined;
+  readonly areaId: string;
+  readonly findingsCount: number;
+  readonly summary: string;
+}

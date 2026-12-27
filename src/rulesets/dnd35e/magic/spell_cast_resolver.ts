@@ -88,18 +88,20 @@ import {
   DND35E_IMMUNITY_KEY,
   DND35E_RULE_KEY,
   DND35E_SPELL_KEY,
+  DND35E_STAT_TARGET,
   DND35E_TRAIT_TAG,
   DR_BYPASS_KEY
 } from '../constants/protocol_keys.constants.ts';
 import { collectActiveClassAndDomainRuleOverrides, collectActiveFeatRuleOverrides } from '../level_ledger.ts';
 import { resolveActorSavingThrow } from '../combat/saving_throw_resolver.ts';
+import { breakWardsOnHostileAction, evaluateIncomingInteractionWards } from '../combat/interaction_ward_resolver.ts';
 import { consumeArmedDeclaredRollBonus, tryExecuteDeclarativeRollReroll } from '../combat/roll_intervention.ts';
 import {
   isClassCastingSuppressed,
   isSpellOpposedToActorAlignmentPolicy,
   resolveActorSaveDcBonusFromModifiers
 } from '../combat/invariant_scaling.ts';
-import { evaluateDiceExpression } from '../math/dice.ts';
+import { evaluateDiceExpression, rollD20 } from '../math/dice.ts';
 import { aggregateProgressionChassis } from '../progression.ts';
 import { evaluateAndSpendDnD35eXp } from '../progression/xp_expenditure.ts';
 import { isRiderInFullMountCover } from '../ride_mount_resolver.ts';
@@ -132,19 +134,27 @@ const SPELL_DESCRIPTOR_IMMUNITY_MAP: Readonly<Record<string, ReadonlyArray<strin
   death_effects: [DND35E_IMMUNITY_KEY.DeathEffects, 'death']
 };
 
+/** Canonical spell school -> actor immunity token(s) checked generically before SR/save. */
+const SPELL_SCHOOL_IMMUNITY_MAP: Readonly<Record<string, ReadonlyArray<string>>> = {
+  divination: ['divination'],
+  enchantment: ['enchantment']
+};
+
 /** Canonical spell subschool -> actor immunity token(s) checked generically before SR/save. */
 const SPELL_SUBSCHOOL_IMMUNITY_MAP: Readonly<Record<string, ReadonlyArray<string>>> = {
   phantasm: [DND35E_IMMUNITY_KEY.Phantasm],
   charm: ['charm', 'charms'],
-  compulsion: ['compulsion']
+  compulsion: ['compulsion'],
+  scrying: ['scrying', 'divination']
 };
 
 /**
  * Returns the first matching canonical immunity token blocking a spell based on its
- * `descriptors` and `subschool`, or `undefined` if the target is not immune.
+ * `descriptors`, `school`, and `subschool`, or `undefined` if the target is not immune.
  */
 function findBlockingSpellImmunityKey(
   descriptors: ReadonlyArray<string>,
+  school: string | undefined,
   subschool: string | undefined,
   targetImmunities: ReadonlyArray<string>,
   targetSelfTags: ReadonlyArray<string>
@@ -154,6 +164,14 @@ function findBlockingSpellImmunityKey(
     if (!mapped) continue;
     for (const key of mapped) {
       if (hasActorImmunity(targetImmunities, targetSelfTags, key)) return key;
+    }
+  }
+  if (school !== undefined) {
+    const mappedSchool = SPELL_SCHOOL_IMMUNITY_MAP[school];
+    if (mappedSchool) {
+      for (const key of mappedSchool) {
+        if (hasActorImmunity(targetImmunities, targetSelfTags, key)) return key;
+      }
     }
   }
   if (subschool !== undefined) {
@@ -1207,6 +1225,7 @@ function resolveSpellDeliveryAfterCounterspell(params: {
       if (targetDag && targetId !== casterId && spell.savingThrow?.effect !== 'harmless') {
         const matchedImmunity = findBlockingSpellImmunityKey(
           spell.descriptors,
+          spell.school,
           spell.subschool,
           targetDag.dndData.immunities,
           targetDag.selfTags
@@ -1221,9 +1240,66 @@ function resolveSpellDeliveryAfterCounterspell(params: {
           continue;
         }
       }
+      const isHostileSpell = isOffensiveDnD35Spell(spell, runningState.campaign.status);
+      const spellHostilityTag = isHostileSpell ? DND35E_SPELL_KEY.TagSpellHostile : DND35E_SPELL_KEY.TagSpellHarmless;
       const relationalTags = buildCasterTargetRelationalTags(runningState, casterId, targetId);
-      const targetEffectTags =
-        relationalTags.length > 0 ? Array.from(new Set([...spellEffectTags, ...relationalTags])) : spellEffectTags;
+      const targetEffectTags = Array.from(new Set([...spellEffectTags, ...relationalTags, spellHostilityTag]));
+      if (targetDag && targetId !== casterId && spell.school === 'divination') {
+        const divWardMods = (targetDag.statModifiers ?? []).filter(
+          (m) => m.targetStat === DND35E_STAT_TARGET.DivinationWardDc
+        );
+        if (divWardMods.length > 0) {
+          const wardDc = resolveTypedModifiers(divWardMods, {
+            selfTags: targetDag.selfTags,
+            targetTags: casterDag.selfTags,
+            effectTags: targetEffectTags
+          });
+          if (wardDc > 0) {
+            const clRoll = rollD20('caster_level_check', effectiveCasterLevel);
+            if (clRoll.total < wardDc) {
+              const targetName = resolveEntityDisplayName(runningState, targetId, 'Target');
+              runningState = addMessage(
+                runningState,
+                `${targetName}'s ward foils ${spell.name} (CL check ${clRoll.total} vs DC ${wardDc})!`,
+                MessageLogCategory.CombatMiss
+              );
+              continue;
+            }
+          }
+        }
+      }
+      if (targetId !== casterId && !isReflected) {
+        if (isHostileSpell) {
+          runningState = breakWardsOnHostileAction(runningState, casterId, targetId);
+        }
+        const isTargetedSpell =
+          spell.aoeShape === 'single' && (spell.aoeRadiusFt ?? 0) <= 0 && spell.targeting?.mode !== 'area';
+        const isHostileTouchSpell =
+          spell.range === 'touch' && spell.savingThrow?.effect !== 'harmless' && isHostileSpell;
+        const spellWardKinds: Array<'targeted_spell' | 'melee_contact'> = [];
+        if (isTargetedSpell) {
+          spellWardKinds.push('targeted_spell');
+        }
+        if (isHostileTouchSpell) {
+          spellWardKinds.push('melee_contact');
+        }
+        let wardBlockedSpell = false;
+        for (const actionKind of spellWardKinds) {
+          const wardRes = evaluateIncomingInteractionWards({
+            state: runningState,
+            actingEntityId: casterId,
+            wardedEntityId: targetId,
+            actionKind,
+            effectTags: targetEffectTags
+          });
+          runningState = wardRes.state;
+          if (wardRes.blocked) {
+            wardBlockedSpell = true;
+            break;
+          }
+        }
+        if (wardBlockedSpell) continue;
+      }
       const targetSr = targetDag
         ? resolveEffectiveResistanceAgainstEffect(runningState, targetId, 'magic', {
             targetDndData: targetDag.dndData,

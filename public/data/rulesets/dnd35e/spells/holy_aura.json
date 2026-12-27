@@ -34,45 +34,57 @@
     },
     "aoeShape": "emanation",
     "aoeRadiusFt": 20,
-    "effectBundle": {
-      "bundleId": "holy_aura_bundle",
-      "name": "Holy Aura",
-      "category": "trait",
-      "usageMode": "passive",
-      "modifiers": [
-        {
-          "id": "ha_ac",
-          "target": "ac",
-          "value": 4,
-          "type": "deflection"
-        },
-        {
-          "id": "ha_saves",
-          "target": "saves",
-          "value": 4,
-          "type": "resistance"
-        },
-        {
-          "id": "ha_sr",
-          "target": "spell_resistance",
-          "value": 25,
-          "type": "untyped"
+    "effectUnits": [
+      {
+        "unitId": "holy_aura_ward",
+        "targetRole": "area_occupant",
+        "type": "stat_bundle",
+        "effectBundle": {
+          "bundleId": "holy_aura_bundle",
+          "name": "Holy Aura",
+          "category": "trait",
+          "usageMode": "passive",
+          "modifiers": [
+            {
+              "id": "ha_ac",
+              "target": "ac",
+              "value": 4,
+              "type": "deflection"
+            },
+            {
+              "id": "ha_saves",
+              "target": "saves",
+              "value": 4,
+              "type": "resistance"
+            },
+            {
+              "id": "ha_sr",
+              "target": "spell_resistance",
+              "value": 25,
+              "type": "untyped",
+              "condition": {
+                "effectTagsAny": [
+                  "descriptor:evil"
+                ]
+              }
+            }
+          ],
+          "ruleOverrides": [],
+          "grantedTags": [
+            "holy_aura_active",
+            "suspend_status_tag:effect:mental_control",
+            "suspend_status_tag:effect:possession"
+          ],
+          "grantedFeats": [],
+          "virtualFeatGrants": [],
+          "classSkillsAdded": [],
+          "immunities": [],
+          "vulnerabilities": [],
+          "energyResistances": {},
+          "activatedAbilities": []
         }
-      ],
-      "ruleOverrides": [],
-      "grantedTags": [
-        "holy_aura_active",
-        "ward:good"
-      ],
-      "grantedFeats": [],
-      "virtualFeatGrants": [],
-      "classSkillsAdded": [],
-      "immunities": [],
-      "vulnerabilities": [],
-      "energyResistances": {},
-      "activatedAbilities": []
-    },
-    "effectUnits": [],
+      }
+    ],
     "tags": [
       "abjuration",
       "good",

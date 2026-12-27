@@ -56,16 +56,9 @@
               "type": "insight"
             }
           ],
-          "ruleOverrides": [
-            {
-              "id": "read_magic_rule",
-              "ruleKey": "read_magic_active",
-              "value": true,
-              "priority": 10
-            }
-          ],
+          "ruleOverrides": [],
           "grantedTags": [
-            "senses:read_magic"
+            "trait:read_magic"
           ],
           "grantedFeats": [],
           "virtualFeatGrants": [],

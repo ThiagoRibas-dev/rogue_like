@@ -53,8 +53,7 @@
             }
           ],
           "grantedTags": [
-            "detect_tighmaevril_active",
-            "sense:detect_tighmaevril"
+            "detect_tighmaevril_active"
           ],
           "grantedFeats": [],
           "virtualFeatGrants": [],
@@ -62,7 +61,33 @@
           "immunities": [],
           "vulnerabilities": [],
           "energyResistances": {},
-          "activatedAbilities": []
+          "activatedAbilities": [],
+          "substanceDetectionProfiles": [
+            {
+              "substanceId": "tighmaevril",
+              "name": "Tighmaevril (Bloodsilver)",
+              "requiresDetectMagicActive": false,
+              "revealPresenceRound": 1,
+              "revealPotencyRound": 3,
+              "rangeFt": 60,
+              "potencyThresholds": [
+                {
+                  "label": "faint",
+                  "minAmount": 1,
+                  "maxAmount": 2
+                },
+                {
+                  "label": "moderate",
+                  "minAmount": 3,
+                  "maxAmount": 10
+                },
+                {
+                  "label": "strong",
+                  "minAmount": 11
+                }
+              ]
+            }
+          ]
         }
       }
     ],

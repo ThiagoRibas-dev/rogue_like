@@ -33,7 +33,7 @@ import { FEET_PER_GRID_SQUARE } from '../spatial/grid_geometry.ts';
 import { getDnD35EntityData } from '../srd_registry.ts';
 import type { DnD35ActionBudget, StatModifier } from '../types/dnd35e.types.ts';
 import type { DnD35ItemDefinition, DnD35RuleOverrideEntry } from '../types/dnd35e_system.types.ts';
-import { evaluateDnD35eEntityDAG } from './dnd35e_dag_adapter.ts';
+import { evaluateDnD35eEntityDAG, isDnD35ActorImmuneToFlatFooted } from './dnd35e_dag_adapter.ts';
 
 /** Standard full round energy cost (`100` = 6.0s in RTwP). */
 export const FULL_ROUND_ENERGY_COST = DEFAULT_ACTOR_TURN_DURATION;
@@ -131,7 +131,9 @@ export function hydrateEntityRoundActionBudget(state: GameState, entityId: Entit
       (r.ruleKey === DND35E_RULE_KEY.BonusAooFromDex || r.ruleKey === DND35E_RULE_KEY.AooWhileFlatFooted) &&
       r.value === true
   );
-  const isFlatFooted = conditions.includes('flat_footed') || selfTags.includes('condition:flat_footed');
+  const neverFlatFooted = isDnD35ActorImmuneToFlatFooted({ ruleOverrides, selfTags });
+  const isFlatFooted =
+    !neverFlatFooted && (conditions.includes('flat_footed') || selfTags.includes('condition:flat_footed'));
   const isNauseated = conditions.includes('nauseated') || selfTags.includes('condition:nauseated');
   const singleActionOnly =
     dndData.singleActionsOnly === true ||

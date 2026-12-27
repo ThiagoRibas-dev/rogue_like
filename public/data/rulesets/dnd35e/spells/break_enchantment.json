@@ -44,7 +44,8 @@
         "targetRole": "primary_target",
         "type": "dispel",
         "maxCasterLevelBonus": 15,
-        "revokesPathPrefix": "spell:"
+        "revokesPathPrefix": "spell:",
+        "ignoresUndispellable": true
       }
     ],
     "tags": [

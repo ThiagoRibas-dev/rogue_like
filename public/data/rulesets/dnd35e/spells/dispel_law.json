@@ -44,7 +44,12 @@
           "id": "dl_ac",
           "target": "ac",
           "value": 4,
-          "type": "deflection"
+          "type": "deflection",
+          "condition": {
+            "targetTagsAny": [
+              "alignment:lawful"
+            ]
+          }
         }
       ],
       "ruleOverrides": [],

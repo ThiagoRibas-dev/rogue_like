@@ -43,6 +43,22 @@
         "blocksLoE": false,
         "suppressedTags": [
           "type:plant"
+        ],
+        "interactionWards": [
+          {
+            "id": "antiplant_barrier_ward",
+            "gatedActions": [
+              "approach",
+              "melee_contact"
+            ],
+            "condition": {
+              "targetTagsAll": [
+                "type:plant"
+              ]
+            },
+            "bypassGate": "none",
+            "breaksOnWardedAttack": true
+          }
         ]
       },
       {

@@ -43,7 +43,26 @@
         "anchorToCaster": true,
         "blocksLoS": false,
         "blocksLoE": false,
-        "suppressedTags": []
+        "suppressedTags": [],
+        "interactionWards": [
+          {
+            "id": "magic_circle_evil_summon_hedge",
+            "gatedActions": [
+              "melee_contact"
+            ],
+            "condition": {
+              "targetTagsAll": [
+                "origin:summoned"
+              ],
+              "targetTagsNone": [
+                "alignment:good"
+              ]
+            },
+            "bypassGate": "sr",
+            "breaksOnWardedAttack": true,
+            "breakScope": "ward_only"
+          }
+        ]
       },
       {
         "unitId": "magic_circle_against_evil_ward_bundle",
@@ -62,9 +81,7 @@
               "type": "deflection",
               "condition": {
                 "targetTagsAny": [
-                  "alignment:LE",
-                  "alignment:NE",
-                  "alignment:CE"
+                  "alignment:evil"
                 ]
               }
             },
@@ -75,30 +92,15 @@
               "type": "resistance",
               "condition": {
                 "targetTagsAny": [
-                  "alignment:LE",
-                  "alignment:NE",
-                  "alignment:CE"
+                  "alignment:evil"
                 ]
               }
             }
           ],
-          "ruleOverrides": [
-            {
-              "id": "magic_circle_against_evil_mental",
-              "ruleKey": "immune_mental_control_evil",
-              "value": true,
-              "priority": 10
-            },
-            {
-              "id": "magic_circle_against_evil_contact",
-              "ruleKey": "block_summoned_bodily_contact_evil",
-              "value": true,
-              "priority": 10
-            }
-          ],
+          "ruleOverrides": [],
           "grantedTags": [
-            "ward:magic_circle_against_evil",
-            "ward:anti_evil"
+            "suspend_status_tag:effect:mental_control",
+            "suspend_status_tag:effect:possession"
           ],
           "grantedFeats": [],
           "virtualFeatGrants": [],

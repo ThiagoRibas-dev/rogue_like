@@ -399,6 +399,16 @@ export interface ActiveStatusEffect {
   readonly ageStageOffset?: number | undefined;
   /** Tracked temporary HP granted by this status effect so expiry cleans up any unexpended portion. */
   readonly grantedTempHpAmount?: number | undefined;
+  /** Depleting pool absorbing incoming ability damage (e.g. *Body Ward*: 5 pts of Str/Dex/Con damage). */
+  readonly abilityDamageAbsorptionRemaining?: ActiveStatusAbilityDamageAbsorption | undefined;
+  /** Declarative ward IDs broken on this status (for `breakScope: 'ward_only'` spells like *Protection from Evil*). */
+  readonly brokenWardIds?: ReadonlyArray<string> | undefined;
+}
+
+/** Pure JSON-serializable depleting ability-damage absorption pool stored on `ActiveStatusEffect`. */
+export interface ActiveStatusAbilityDamageAbsorption {
+  readonly remaining: number;
+  readonly abilities?: ReadonlyArray<string> | undefined;
 }
 
 /**

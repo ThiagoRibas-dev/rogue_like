@@ -9,6 +9,10 @@ import { getComponent } from '../../../core/ecs/ecs_core.ts';
 import { resolveEntityDisplayName } from '../../../core/ecs/ecs_display.ts';
 import { addMessage, MessageLogCategory } from '../../../systems/message.system.ts';
 import {
+  collectSuspendedStatusSets,
+  isStatusEffectSuspended
+} from '../../../systems/status/status_condition_semantics.ts';
+import {
   ComponentType,
   type ItemComponent,
   type PositionComponent,
@@ -28,6 +32,7 @@ import {
   type DnD35SystemContent,
   getDnD35SystemContent
 } from '../types/dnd35e_system.types.ts';
+import { isEntityInAntimagicZone } from './antimagic_zone.ts';
 
 /** Detected magical/psionic aura entry returned by `executeAuraDetectionSweep`. */
 export interface DetectedMagicAuraEntry {
@@ -79,15 +84,42 @@ function readDndData(state: Readonly<GameState>, eid: EntityId): DnD35EntityData
 }
 
 function collectSubstanceProfiles(
+  state: Readonly<GameState>,
+  observerId: EntityId,
   dndData: DnD35EntityData | undefined,
   sys: DnD35SystemContent | null
 ): ReadonlyArray<DnD35SubstanceDetectionProfile> {
-  if (!dndData || !sys?.feats) return [];
+  if (!sys) return [];
   const out: DnD35SubstanceDetectionProfile[] = [];
-  for (const rawFeatId of dndData.feats ?? []) {
-    const fDef = sys.feats[rawFeatId] ?? sys.feats[parseParameterizedFeatId(rawFeatId).baseFeatId];
-    if (!fDef) continue;
-    out.push(...(fDef.substanceDetectionProfiles ?? []), ...(fDef.effectBundle?.substanceDetectionProfiles ?? []));
+  if (dndData && sys.feats) {
+    for (const rawFeatId of dndData.feats ?? []) {
+      const fDef = sys.feats[rawFeatId] ?? sys.feats[parseParameterizedFeatId(rawFeatId).baseFeatId];
+      if (!fDef) continue;
+      out.push(...(fDef.substanceDetectionProfiles ?? []), ...(fDef.effectBundle?.substanceDetectionProfiles ?? []));
+    }
+  }
+  const statusComp = getComponent(state as GameState, observerId, ComponentType.StatusEffects) as
+    StatusEffectsComponent | undefined;
+  if (statusComp && sys.spells) {
+    const suspended = collectSuspendedStatusSets(statusComp.activeEffects);
+    const inAmf = isEntityInAntimagicZone(state, observerId);
+    for (const eff of statusComp.activeEffects) {
+      if (eff.duration <= 0 && eff.isPermanent !== true) continue;
+      const statusDef = state.campaign.status[eff.baseStatusId ?? eff.effectId];
+      if (isStatusEffectSuspended(eff, statusDef, suspended)) continue;
+      const spellId = eff.effectId.startsWith('spell:') ? eff.effectId.slice('spell:'.length) : eff.effectId;
+      const spDef = sys.spells[spellId];
+      if (!spDef) continue;
+      if (inAmf && spDef.classification !== 'ex') continue;
+      if (spDef.effectBundle?.substanceDetectionProfiles?.length) {
+        out.push(...spDef.effectBundle.substanceDetectionProfiles);
+      }
+      for (const unit of spDef.effectUnits ?? []) {
+        if (unit.type === 'stat_bundle' && unit.effectBundle.substanceDetectionProfiles?.length) {
+          out.push(...unit.effectBundle.substanceDetectionProfiles);
+        }
+      }
+    }
   }
   return out;
 }
@@ -223,7 +255,7 @@ export function executeAuraDetectionSweep(
   const activeSpecs = ALIGNMENT_DETECT_SPECS.filter((spec) => obsDag?.selfTags.includes(spec.senseTag) ?? false);
   const activeAlignmentAxes: AlignmentAuraAxis[] = activeSpecs.map((spec) => spec.axis);
   const detectEvilActive = activeAlignmentAxes.includes('evil');
-  const profiles = collectSubstanceProfiles(obsDnd, sys);
+  const profiles = collectSubstanceProfiles(state, observerId, obsDnd, sys);
   const obsPos = getComponent(state, observerId, ComponentType.Position) as PositionComponent | undefined;
 
   const magicAuras: DetectedMagicAuraEntry[] = [];

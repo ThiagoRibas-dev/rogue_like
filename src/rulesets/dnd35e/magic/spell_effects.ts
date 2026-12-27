@@ -60,7 +60,14 @@ export function projectSpellEffectTags(
   if (hasNonlethalOrIncapacitatingUnit) {
     tags.add('damage_mode:nonlethal');
   }
-  tags.add(`classification:${options?.classificationOverride ?? spell.classification}`);
+  const effectiveClassification = options?.classificationOverride ?? spell.classification;
+  tags.add(`classification:${effectiveClassification}`);
+  if (effectiveClassification === 'spell') {
+    tags.add('spell');
+  } else if (effectiveClassification === 'sp') {
+    tags.add('sla');
+  }
+  tags.add(`${DND35E_TAG_PREFIX.SourceSpell}${spell.id}`);
 
   if (spell.components.verbal && !metamagic?.silent) {
     tags.add('component:verbal');
@@ -120,11 +127,18 @@ export function projectSpellEffectTags(
  * @param casterLevel Effective caster level.
  * @returns Computed numeric value.
  */
-export function evaluateSpellScalingRule(rule: DnD35SpellScalingRule | undefined, casterLevel: number): number {
+export function evaluateSpellScalingRule(
+  rule: DnD35SpellScalingRule | undefined,
+  casterLevel: number,
+  options?: { readonly isSelfTarget?: boolean | undefined }
+): number {
   if (!rule) return 0;
   const effectiveCl = Math.max(0, casterLevel - rule.startAboveCL);
   const steps = rule.clStepInterval > 0 ? Math.floor(effectiveCl / rule.clStepInterval) : 0;
   let val = rule.baseValue + steps * rule.perCL;
+  if (options?.isSelfTarget && rule.selfTargetBonus !== undefined) {
+    val += rule.selfTargetBonus;
+  }
   if (rule.minCap !== undefined) {
     val = Math.max(rule.minCap, val);
   }
@@ -226,7 +240,8 @@ export function materializeSpellUnitModifiers(
   spell: DnD35SpellDefinition,
   unit: DnD35SpellEffectUnit,
   casterLevel: number,
-  castId: string
+  castId: string,
+  options?: { readonly isSelfTarget?: boolean | undefined }
 ): ReadonlyArray<StatModifier> {
   if (unit.type !== 'stat_bundle') {
     return [];
@@ -239,7 +254,7 @@ export function materializeSpellUnitModifiers(
     let finalValue = declMod.value;
     const scalingRule = unit.statScalingRules?.[declMod.target];
     if (scalingRule) {
-      finalValue = evaluateSpellScalingRule(scalingRule, casterLevel);
+      finalValue = evaluateSpellScalingRule(scalingRule, casterLevel, options);
     }
 
     modifiers.push({

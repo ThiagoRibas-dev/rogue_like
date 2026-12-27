@@ -45,6 +45,22 @@
         "blocksLoE": false,
         "suppressedTags": [
           "subtype:cold"
+        ],
+        "interactionWards": [
+          {
+            "id": "anticold_barrier_ward",
+            "gatedActions": [
+              "approach",
+              "melee_contact"
+            ],
+            "condition": {
+              "targetTagsAny": [
+                "subtype:cold"
+              ]
+            },
+            "bypassGate": "sr",
+            "breaksOnWardedAttack": false
+          }
         ]
       },
       {

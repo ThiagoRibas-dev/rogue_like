@@ -74,7 +74,8 @@
           "ruleOverrides": [],
           "grantedTags": [
             "cloak_of_chaos_active",
-            "ward:chaos"
+            "suspend_status_tag:effect:mental_control",
+            "suspend_status_tag:effect:possession"
           ],
           "grantedFeats": [],
           "virtualFeatGrants": [],

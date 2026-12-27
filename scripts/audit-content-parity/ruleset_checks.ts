@@ -41,6 +41,8 @@ const VIRTUAL_CONDITION_TOKENS: ReadonlySet<string> = new Set<string>([
   'asleep',
   'blinded',
   'confused',
+  'curse',
+  'cursed',
   'dazed',
   'deafened',
   'diseased',
@@ -51,6 +53,7 @@ const VIRTUAL_CONDITION_TOKENS: ReadonlySet<string> = new Set<string>([
   'frightened',
   'heal_restoration',
   'insanity',
+  'lock:curse',
   'nauseated',
   'panicked',
   'paralyzed',
@@ -154,6 +157,8 @@ function hasEffectBundleMechanics(bundle: unknown, actionBackedPoolIds?: Readonl
     nonEmptyArray(b['poolActionCostOverrides']) ||
     nonEmptyArray(b['skillSubstitutions']) ||
     nonEmptyArray(b['classLevelStackingOverrides']) ||
+    nonEmptyArray(b['interactionWards']) ||
+    nonEmptyObject(b['abilityDamageAbsorption']) ||
     (typeof b['essentiaPoolBonus'] === 'number' && b['essentiaPoolBonus'] !== 0) ||
     (typeof b['essentiaPoolBonusIfMeldshaper'] === 'number' && b['essentiaPoolBonusIfMeldshaper'] !== 0) ||
     hasActivatedAbilityPayload(b['activatedAbilities']) ||
@@ -280,7 +285,9 @@ function hasGeneralBackingMechanics(
     'tacticalOptions',
     'grantedSocialActions',
     'skillSubstitutions',
-    'classLevelStackingOverrides'
+    'classLevelStackingOverrides',
+    'interactionWards',
+    'abilityDamageAbsorption'
   ];
   for (const k of directKeys) {
     const val = obj[k];

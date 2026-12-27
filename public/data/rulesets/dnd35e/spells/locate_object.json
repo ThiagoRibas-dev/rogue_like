@@ -49,17 +49,8 @@
               "type": "insight"
             }
           ],
-          "ruleOverrides": [
-            {
-              "id": "locate_obj_rule",
-              "ruleKey": "locate_object_active",
-              "value": true,
-              "priority": 10
-            }
-          ],
-          "grantedTags": [
-            "senses:locate_object"
-          ],
+          "ruleOverrides": [],
+          "grantedTags": [],
           "grantedFeats": [],
           "virtualFeatGrants": [],
           "classSkillsAdded": [],
@@ -68,6 +59,13 @@
           "energyResistances": {},
           "activatedAbilities": []
         }
+      },
+      {
+        "unitId": "locate_object_query",
+        "type": "information_query",
+        "targetRole": "caster",
+        "queryKind": "locate_target",
+        "rangeFt": 400
       }
     ],
     "tags": [

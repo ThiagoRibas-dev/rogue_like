@@ -1427,6 +1427,24 @@
       "Do not duplicate or bypass exports from src/rulesets/dnd35e/combat/combat_exchange_pipeline.ts."
     ]
   },
+  "src/rulesets/dnd35e/combat/interaction_ward_resolver.ts": {
+    "domain": "D&D 3.5e: Layer 5 — Combat, Maneuvers & Damage",
+    "tier": "tier2_cartridge",
+    "responsibility": "Evaluates declarative interactionWards on active status effects and spatial fields for melee contact, attacks, targeted spells, movement approach barriers, and ward-breaking hostile actions.",
+    "canonicalEntryPoints": [
+      "InteractionWardCheckResult",
+      "evaluateIncomingInteractionWards",
+      "evaluateMovementApproachWards",
+      "breakWardsOnHostileAction"
+    ],
+    "ownershipBoundary": {
+      "includes": "Unified SR/save/hard-block ward gating respecting antimagic suppression and status suspension across combat, ranged, spell, and movement pipelines.",
+      "excludes": "Content-specific spell ID branching or non-ward concealment/miss-chance resolution."
+    },
+    "antiPatterns": [
+      "Do not branch on spell IDs like sanctuary or shield inside combat or spell resolvers; declare interactionWards in JSON and evaluate via this SPOC."
+    ]
+  },
   "src/rulesets/dnd35e/combat/item_overlay_triggers.ts": {
     "domain": "D&D 3.5e: Layer 5 — Combat, Maneuvers & Damage",
     "tier": "tier2_cartridge",

@@ -47,7 +47,8 @@ import type {
   HookAcquiredEvent,
   InventoryOverflowEvent,
   AgreementExposedEvent,
-  InvestigationCustomEvent
+  InvestigationCustomEvent,
+  InformationQueriedEvent
 } from './events/interaction_events.types.ts';
 import type { InteractionChain, InteractionFrame, InteractionFrameKind } from './interaction_provenance.types.ts';
 
@@ -105,7 +106,10 @@ export type {
   HookAcquiredEvent,
   InventoryOverflowEvent,
   AgreementExposedEvent,
-  InvestigationCustomEvent
+  InvestigationCustomEvent,
+  InformationQueriedEvent,
+  InformationQueryKind,
+  InformationQueryFinding
 } from './events/interaction_events.types.ts';
 
 /**
@@ -158,7 +162,8 @@ export enum GameEventType {
   HookAcquired = 'HookAcquired',
   InventoryOverflow = 'InventoryOverflow',
   AgreementExposed = 'AgreementExposed',
-  InvestigationRecorded = 'InvestigationRecorded'
+  InvestigationRecorded = 'InvestigationRecorded',
+  InformationQueried = 'InformationQueried'
 }
 
 /** Base interface for all ledger events. */
@@ -220,4 +225,5 @@ export type GameEvent =
   | HookAcquiredEvent
   | InventoryOverflowEvent
   | AgreementExposedEvent
-  | InvestigationCustomEvent;
+  | InvestigationCustomEvent
+  | InformationQueriedEvent;

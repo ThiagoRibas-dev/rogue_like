@@ -52,17 +52,8 @@
               "type": "insight"
             }
           ],
-          "ruleOverrides": [
-            {
-              "id": "ftp_rule",
-              "ruleKey": "find_the_path_active",
-              "value": true,
-              "priority": 10
-            }
-          ],
-          "grantedTags": [
-            "navigation:find_the_path"
-          ],
+          "ruleOverrides": [],
+          "grantedTags": [],
           "grantedFeats": [],
           "virtualFeatGrants": [],
           "classSkillsAdded": [],
@@ -71,6 +62,12 @@
           "energyResistances": {},
           "activatedAbilities": []
         }
+      },
+      {
+        "unitId": "find_the_path_query",
+        "type": "information_query",
+        "targetRole": "caster",
+        "queryKind": "route_guidance"
       }
     ],
     "tags": [

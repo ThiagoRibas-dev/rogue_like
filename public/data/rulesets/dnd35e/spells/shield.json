@@ -48,13 +48,7 @@
           ]
         }
       ],
-      "ruleOverrides": [
-        {
-          "id": "shield_magic_missile",
-          "ruleKey": "immune_magic_missile",
-          "value": true
-        }
-      ],
+      "ruleOverrides": [],
       "grantedTags": [
         "shield_spell_active",
         "effect:force_shield"
@@ -65,7 +59,22 @@
       "activatedAbilities": [],
       "classSkillsAdded": [],
       "grantedFeats": [],
-      "virtualFeatGrants": []
+      "virtualFeatGrants": [],
+      "interactionWards": [
+        {
+          "id": "shield_magic_missile_block",
+          "gatedActions": [
+            "targeted_spell"
+          ],
+          "condition": {
+            "effectTagsAny": [
+              "spell:magic_missile"
+            ]
+          },
+          "bypassGate": "none",
+          "breaksOnWardedAttack": false
+        }
+      ]
     },
     "tags": [
       "arcane",

@@ -39,7 +39,24 @@
         "anchorToCaster": true,
         "blocksLoS": false,
         "blocksLoE": false,
-        "suppressedTags": []
+        "suppressedTags": [],
+        "interactionWards": [
+          {
+            "id": "antilife_barrier_ward",
+            "gatedActions": [
+              "approach",
+              "melee_contact"
+            ],
+            "condition": {
+              "targetTagsNone": [
+                "type:undead",
+                "type:construct"
+              ]
+            },
+            "bypassGate": "none",
+            "breaksOnWardedAttack": true
+          }
+        ]
       }
     ],
     "tags": [

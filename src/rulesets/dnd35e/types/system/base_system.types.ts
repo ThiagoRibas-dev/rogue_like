@@ -119,7 +119,10 @@ export type DnD35ProgressionTrack = z.infer<typeof DnD35ProgressionTrackSchema>;
 export const DnD35DamageReductionSchema = z.object({
   amount: z.number().int().nonnegative(),
   bypassTags: z.array(z.string()),
-  requireAllTags: z.boolean().optional()
+  requireAllTags: z.boolean().optional(),
+  absorbPerCl: z.number().int().positive().optional(),
+  absorbMax: z.number().int().positive().optional(),
+  absorbFlat: z.number().int().positive().optional()
 });
 /** Inferred type for Damage Reduction rules. */
 export type DnD35DamageReduction = z.infer<typeof DnD35DamageReductionSchema>;

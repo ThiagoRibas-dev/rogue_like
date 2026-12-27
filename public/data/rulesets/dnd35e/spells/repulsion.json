@@ -42,10 +42,21 @@
         "type": "spatial_field",
         "fieldType": "barrier",
         "radiusFt": 30,
-        "anchorToCaster": false,
+        "anchorToCaster": true,
         "blocksLoS": false,
         "blocksLoE": false,
-        "suppressedTags": []
+        "suppressedTags": [],
+        "interactionWards": [
+          {
+            "id": "repulsion_barrier_ward",
+            "gatedActions": [
+              "approach"
+            ],
+            "bypassGate": "save",
+            "saveType": "will",
+            "breaksOnWardedAttack": false
+          }
+        ]
       }
     ],
     "tags": [

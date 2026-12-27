@@ -48,17 +48,8 @@
               "type": "insight"
             }
           ],
-          "ruleOverrides": [
-            {
-              "id": "identify_rule",
-              "ruleKey": "identify_magic_items_active",
-              "value": true,
-              "priority": 10
-            }
-          ],
-          "grantedTags": [
-            "senses:identify"
-          ],
+          "ruleOverrides": [],
+          "grantedTags": [],
           "grantedFeats": [],
           "virtualFeatGrants": [],
           "classSkillsAdded": [],
@@ -67,6 +58,13 @@
           "energyResistances": {},
           "activatedAbilities": []
         }
+      },
+      {
+        "unitId": "identify_query",
+        "type": "information_query",
+        "targetRole": "caster",
+        "queryKind": "identify_items",
+        "maxItems": 1
       }
     ],
     "tags": [

@@ -45,14 +45,7 @@
           "category": "trait",
           "usageMode": "passive",
           "modifiers": [],
-          "ruleOverrides": [
-            {
-              "priority": 10,
-              "id": "ad_identify",
-              "ruleKey": "identify_magic_items_active",
-              "value": true
-            }
-          ],
+          "ruleOverrides": [],
           "grantedTags": [
             "analyze_dweomer_active"
           ],
@@ -64,6 +57,12 @@
           "energyResistances": {},
           "activatedAbilities": []
         }
+      },
+      {
+        "unitId": "analyze_dweomer_query",
+        "type": "information_query",
+        "targetRole": "caster",
+        "queryKind": "identify_items"
       }
     ],
     "tags": [

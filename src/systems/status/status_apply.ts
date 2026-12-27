@@ -192,7 +192,10 @@ export function applyStatusEffect(
     ...(metadata?.grantedModifiers !== undefined ? { grantedModifiers: metadata.grantedModifiers } : {}),
     ...(metadata?.ageYearsDelta !== undefined ? { ageYearsDelta: metadata.ageYearsDelta } : {}),
     ...(metadata?.ageStageOffset !== undefined ? { ageStageOffset: metadata.ageStageOffset } : {}),
-    ...(metadata?.grantedTempHpAmount !== undefined ? { grantedTempHpAmount: metadata.grantedTempHpAmount } : {})
+    ...(metadata?.grantedTempHpAmount !== undefined ? { grantedTempHpAmount: metadata.grantedTempHpAmount } : {}),
+    ...(metadata?.abilityDamageAbsorptionRemaining !== undefined
+      ? { abilityDamageAbsorptionRemaining: metadata.abilityDamageAbsorptionRemaining }
+      : {})
   };
 
   let nextState = state;
@@ -279,7 +282,10 @@ export function applyStatusEffect(
             : {}),
           ...(metadata?.auraAnchor !== undefined ? { auraAnchor: metadata.auraAnchor } : {}),
           ...(metadata?.grantedModifiers !== undefined ? { grantedModifiers: metadata.grantedModifiers } : {}),
-          ...(metadata?.grantedTempHpAmount !== undefined ? { grantedTempHpAmount: metadata.grantedTempHpAmount } : {})
+          ...(metadata?.grantedTempHpAmount !== undefined ? { grantedTempHpAmount: metadata.grantedTempHpAmount } : {}),
+          ...(metadata?.abilityDamageAbsorptionRemaining !== undefined
+            ? { abilityDamageAbsorptionRemaining: metadata.abilityDamageAbsorptionRemaining }
+            : {})
         };
       }
     } else {

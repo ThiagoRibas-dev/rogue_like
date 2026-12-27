@@ -73,8 +73,8 @@
           ],
           "ruleOverrides": [],
           "grantedTags": [
-            "sense:low_light_vision",
-            "sense:scent",
+            "trait:low_light_vision",
+            "trait:scent",
             "animal_spirit_active"
           ],
           "grantedFeats": [],

@@ -256,15 +256,24 @@ export function isTargetInsideEmitterAntimagicCone(
 }
 
 /**
- * Checks whether `entityId` is currently inside any radial `antimagic_field` spatial field
- * OR any active directional `antimagicCone` projected by a conscious actor.
+ * Checks whether a spatial footprint at `pos` is inside any radial `antimagic_field` spatial field
+ * OR any active directional `antimagicCone` projected by a conscious actor (optionally excluding `excludeEmitterId`).
  * @param state Readonly GameState.
- * @param entityId Subject entity ID.
- * @returns True if magic/supernatural/spell-like effects are suppressed on `entityId`.
+ * @param pos World position (with optional footprint dimensions).
+ * @param excludeEmitterId Optional cone emitter entity ID to exclude (e.g., an actor testing its own square).
+ * @returns True if magic/supernatural/spell-like effects are suppressed at `pos`.
  */
-export function isEntityInAntimagicZone(state: Readonly<GameState>, entityId: EntityId): boolean {
-  const pos = getComponent(state, entityId, ComponentType.Position) as PositionComponent | undefined;
-  if (!pos) return false;
+export function isPositionInAntimagicZone(
+  state: Readonly<GameState>,
+  pos: {
+    readonly x: number;
+    readonly y: number;
+    readonly z?: number | undefined;
+    readonly footprintWidth?: number | undefined;
+    readonly footprintHeight?: number | undefined;
+  },
+  excludeEmitterId?: EntityId
+): boolean {
   const z = pos.z ?? 0;
   const fw = pos.footprintWidth ?? 1;
   const fh = pos.footprintHeight ?? 1;
@@ -292,10 +301,23 @@ export function isEntityInAntimagicZone(state: Readonly<GameState>, entityId: En
 
   const cones = collectActorAntimagicCones(state);
   for (const cone of cones) {
-    if (cone.emitterId === entityId) continue;
+    if (excludeEmitterId !== undefined && cone.emitterId === excludeEmitterId) continue;
     if (isPointInsideConeSnapshot(state, cone, pos.x, pos.y, z, fw, fh)) {
       return true;
     }
   }
   return false;
+}
+
+/**
+ * Checks whether `entityId` is currently inside any radial `antimagic_field` spatial field
+ * OR any active directional `antimagicCone` projected by a conscious actor.
+ * @param state Readonly GameState.
+ * @param entityId Subject entity ID.
+ * @returns True if magic/supernatural/spell-like effects are suppressed on `entityId`.
+ */
+export function isEntityInAntimagicZone(state: Readonly<GameState>, entityId: EntityId): boolean {
+  const pos = getComponent(state, entityId, ComponentType.Position) as PositionComponent | undefined;
+  if (!pos) return false;
+  return isPositionInAntimagicZone(state, pos, entityId);
 }

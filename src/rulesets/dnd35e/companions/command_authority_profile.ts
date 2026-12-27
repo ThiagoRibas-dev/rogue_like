@@ -9,6 +9,10 @@ import {
   resolveEffectiveCommandAuthorityMatrix
 } from '../../../systems/companion_commands.system.ts';
 import { classifyMoodTier } from '../../../systems/psychology/thoughts.system.ts';
+import {
+  collectSuspendedStatusSets,
+  isStatusEffectSuspended
+} from '../../../systems/status/status_condition_semantics.ts';
 import { getDirectedSocialEdge } from '../../../systems/social/social_graph.system.ts';
 import type {
   CommandAuthorityFactContext,
@@ -83,8 +87,13 @@ export function resolveDnD35eCommandAuthorityProfile(
     isHostile(state as GameState, targetId, leaderId);
   const isLivestock = link?.role === 'livestock';
 
-  const statusIds = (statusComp?.activeEffects ?? []).map((e) => e.effectId);
-  const conditionIds: ReadonlyArray<string> = targetDnd?.conditions ?? [];
+  const activeEffects = statusComp?.activeEffects ?? [];
+  const suspendedSets = collectSuspendedStatusSets(activeEffects);
+  const unsuspendedEffects = activeEffects.filter(
+    (e) => !isStatusEffectSuspended(e, state.campaign.status[e.baseStatusId ?? e.effectId], suspendedSets)
+  );
+  const statusIds = unsuspendedEffects.map((e) => e.effectId);
+  const conditionIds: ReadonlyArray<string> = targetDag?.dndData.conditions ?? targetDnd?.conditions ?? [];
   const isDominated =
     statusIds.some((id: string) => id.includes('dominate')) ||
     conditionIds.includes('dominated') ||

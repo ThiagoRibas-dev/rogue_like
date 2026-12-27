@@ -112,7 +112,11 @@ function actorHasDeclarativeMettle(state: GameState, entityId: EntityId): boolea
   return false;
 }
 
-function resolveActorEvasionTier(state: GameState, entityId: EntityId): 'none' | 'evasion' | 'improved_evasion' {
+function resolveActorEvasionTier(
+  state: GameState,
+  entityId: EntityId,
+  effectTags?: ReadonlyArray<string>
+): 'none' | 'evasion' | 'improved_evasion' {
   const sysContent = getDnD35SystemContent(state.campaign);
   const dndData = getDnD35EntityData(state, entityId);
   const situationalContext = resolveEntitySituationalTagContext(state, entityId, dndData);
@@ -134,6 +138,12 @@ function resolveActorEvasionTier(state: GameState, entityId: EntityId): 'none' |
     return 'improved_evasion';
   }
   if (selfTags.includes(DND35E_FEATURE_TAG.Evasion)) {
+    return 'evasion';
+  }
+  if (
+    selfTags.includes(DND35E_TRAIT_TAG.EvasionBreathWeapons) &&
+    (effectTags?.some((t) => t === 'breath_weapon' || t === 'trait:breath_weapon') ?? false)
+  ) {
     return 'evasion';
   }
   return 'none';
@@ -552,7 +562,9 @@ export function resolveActorSavingThrow(params: ActorSavingThrowParams): ActorSa
   const isReflexHalfDamageEffect = resolvedSaveType === 'ref' && (saveEffect === 'half' || saveEffect === 'partial');
   const resolvedEvasionTier =
     params.evasionTier ??
-    (resolvedSaveType === 'ref' ? resolveActorEvasionTier(runningState, params.entityId) : undefined);
+    (resolvedSaveType === 'ref'
+      ? resolveActorEvasionTier(runningState, params.entityId, params.effectTags)
+      : undefined);
   const isFortOrWillPartialEffect =
     (resolvedSaveType === 'fort' || resolvedSaveType === 'will') && (saveEffect === 'half' || saveEffect === 'partial');
   const hasMettle =

@@ -216,14 +216,27 @@ export interface ApplySpellEffectsContext {
   readonly casterSelfTags?: ReadonlyArray<string> | undefined;
 }
 
-function extractEffectBundleDamageReduction(bundle: DnD35EffectBundle): DamageReductionRule | undefined {
+function extractEffectBundleDamageReduction(
+  bundle: DnD35EffectBundle,
+  casterLevel: number
+): TemporaryDamageReductionEntry | undefined {
   if (bundle.damageReduction !== undefined && bundle.damageReduction.amount > 0) {
+    let remainingAbsorb: number | undefined;
+    if (bundle.damageReduction.absorbPerCl !== undefined) {
+      const scaled = bundle.damageReduction.absorbPerCl * Math.max(1, casterLevel);
+      remainingAbsorb =
+        bundle.damageReduction.absorbMax !== undefined ? Math.min(scaled, bundle.damageReduction.absorbMax) : scaled;
+    } else if (bundle.damageReduction.absorbFlat !== undefined) {
+      remainingAbsorb = bundle.damageReduction.absorbFlat;
+    }
     return {
+      sourcePath: '',
       amount: bundle.damageReduction.amount,
       bypassTags: bundle.damageReduction.bypassTags,
       ...(bundle.damageReduction.requireAllTags !== undefined
         ? { requireAllTags: bundle.damageReduction.requireAllTags }
-        : {})
+        : {}),
+      ...(remainingAbsorb !== undefined ? { remainingAbsorb } : {})
     };
   }
   const drMod = bundle.modifiers.find((m) => m.target === 'dr' && m.value > 0);
@@ -238,6 +251,7 @@ function extractEffectBundleDamageReduction(bundle: DnD35EffectBundle): DamageRe
           .filter((t) => t.length > 0)
       : [];
   return {
+    sourcePath: '',
     amount: drMod.value,
     bypassTags
   };
@@ -247,7 +261,7 @@ function appendSpellTemporaryDamageReduction(
   state: GameState,
   targetId: EntityId,
   spellSourcePath: string,
-  drRule: DamageReductionRule
+  drRule: DamageReductionRule & { readonly remainingAbsorb?: number | undefined }
 ): GameState {
   if (drRule.amount <= 0) return state;
   const targetDnd = getDnD35EntityData(state, targetId);
@@ -258,7 +272,8 @@ function appendSpellTemporaryDamageReduction(
     sourcePath: spellSourcePath,
     amount: drRule.amount,
     bypassTags: drRule.bypassTags,
-    ...(drRule.requireAllTags !== undefined ? { requireAllTags: drRule.requireAllTags } : {})
+    ...(drRule.requireAllTags !== undefined ? { requireAllTags: drRule.requireAllTags } : {}),
+    ...(drRule.remainingAbsorb !== undefined ? { remainingAbsorb: drRule.remainingAbsorb } : {})
   };
   return setDnD35EntityData(state, targetId, {
     ...targetDnd,
@@ -502,6 +517,8 @@ interface AppliedTargetSpellEffectsTracker {
   activeModeId?: string | undefined;
   dynamicEnergyResistances?: Record<string, number> | undefined;
   energyAbsorptionRemaining?: Record<string, number> | undefined;
+  abilityDamageAbsorptionRemaining?:
+    { readonly remaining: number; readonly abilities?: ReadonlyArray<string> | undefined } | undefined;
   grantedBreathModes?: ActiveStatusBreathModeDescriptor[] | undefined;
   appliedSpellDamageBonus?: boolean | undefined;
 }
@@ -808,7 +825,9 @@ function applySingleSpellUnit(
     }
 
     case 'stat_bundle': {
-      const unitMods = materializeSpellUnitModifiers(spell, unit, casterLevel, castId);
+      const unitMods = materializeSpellUnitModifiers(spell, unit, casterLevel, castId, {
+        isSelfTarget: targetId === casterId
+      });
       tracker.modifiers.push(...unitMods);
       for (const gTag of unit.effectBundle.grantedTags) {
         if (!tracker.grantedTags.includes(gTag)) tracker.grantedTags.push(gTag);
@@ -878,11 +897,19 @@ function applySingleSpellUnit(
         }
       }
       runningState = appendTargetModifiers(runningState, targetId, spell.id, castId, unitMods);
-      const unitDr = extractEffectBundleDamageReduction(unit.effectBundle);
+      const unitDr = extractEffectBundleDamageReduction(unit.effectBundle, casterLevel);
       if (unitDr !== undefined) {
         const drSourcePath = ctx.sourcePathOverride ?? `spell:${spell.id}:${castId}`;
         runningState = appendSpellTemporaryDamageReduction(runningState, targetId, drSourcePath, unitDr);
         tracker.hasTemporaryDr = true;
+      }
+      if (unit.effectBundle.abilityDamageAbsorption !== undefined) {
+        tracker.abilityDamageAbsorptionRemaining = {
+          remaining: unit.effectBundle.abilityDamageAbsorption.amount,
+          ...(unit.effectBundle.abilityDamageAbsorption.abilities !== undefined
+            ? { abilities: unit.effectBundle.abilityDamageAbsorption.abilities }
+            : {})
+        };
       }
       const clearsDrain = unit.effectBundle.ruleOverrides.some(
         (r) => r.ruleKey === 'clears_negative_levels_and_ability_drain' && r.value === true
@@ -1221,6 +1248,7 @@ function applySingleSpellUnit(
     case 'diagnose_afflictions':
     case 'purify_consumables':
     case 'apply_reactive_affliction_ward':
+    case 'information_query':
       return applySpecialSpellUnit({
         state: runningState,
         casterId,
@@ -1830,11 +1858,21 @@ export function applyResolvedSpellEffectsToTarget(ctx: ApplySpellEffectsContext)
       tracker.modifiers.push(...topMods);
       runningState = appendTargetModifiers(runningState, ctx.targetId, ctx.spell.id, ctx.castId, topMods);
     }
-    const topDr = ctx.spell.effectBundle ? extractEffectBundleDamageReduction(ctx.spell.effectBundle) : undefined;
+    const topDr = ctx.spell.effectBundle
+      ? extractEffectBundleDamageReduction(ctx.spell.effectBundle, ctx.casterLevel)
+      : undefined;
     if (topDr !== undefined) {
       const topDrSourcePath = ctx.sourcePathOverride ?? `spell:${ctx.spell.id}:${ctx.castId}`;
       runningState = appendSpellTemporaryDamageReduction(runningState, ctx.targetId, topDrSourcePath, topDr);
       tracker.hasTemporaryDr = true;
+    }
+    if (ctx.spell.effectBundle?.abilityDamageAbsorption !== undefined) {
+      tracker.abilityDamageAbsorptionRemaining = {
+        remaining: ctx.spell.effectBundle.abilityDamageAbsorption.amount,
+        ...(ctx.spell.effectBundle.abilityDamageAbsorption.abilities !== undefined
+          ? { abilities: ctx.spell.effectBundle.abilityDamageAbsorption.abilities }
+          : {})
+      };
     }
   }
 
@@ -1922,6 +1960,7 @@ export function applyResolvedSpellEffectsToTarget(ctx: ApplySpellEffectsContext)
     tracker.modalSpellId !== undefined ||
     tracker.dynamicEnergyResistances !== undefined ||
     tracker.energyAbsorptionRemaining !== undefined ||
+    tracker.abilityDamageAbsorptionRemaining !== undefined ||
     tracker.grantedBreathModes !== undefined
   ) {
     const parsed = parseSpellDurationTurns(ctx.spell.duration, ctx.casterLevel, {
@@ -1933,12 +1972,15 @@ export function applyResolvedSpellEffectsToTarget(ctx: ApplySpellEffectsContext)
     if (parsed.isPermanent || parsed.durationTurns > 0) {
       const singleCondId =
         tracker.appliedConditions.length === 1 ? tracker.appliedConditions[0]!.conditionId : undefined;
+      const linkedCondTags =
+        singleCondId !== undefined ? (ctx.sysContent?.conditionEffects?.[singleCondId]?.grantedTags ?? []) : [];
+      const mergedGrantedTags = Array.from(new Set([...tracker.grantedTags, ...linkedCondTags]));
       const polarity = classifyEffectPolarity(tracker.modifiers, {
         ...(singleCondId !== undefined ? { linkedConditionId: singleCondId } : {}),
         hasAbilityHarm: tracker.hasAbilityHarm
       });
       const baseSummary = formatSpellModifiersSummary(tracker.modifiers, {
-        grantedTags: tracker.grantedTags,
+        grantedTags: mergedGrantedTags,
         ...(singleCondId !== undefined ? { linkedConditionId: singleCondId } : {})
       });
       const dynamicSummaryParts: string[] = [];
@@ -1952,6 +1994,9 @@ export function applyResolvedSpellEffectsToTarget(ctx: ApplySpellEffectsContext)
         for (const [el, amt] of Object.entries(tracker.energyAbsorptionRemaining)) {
           dynamicSummaryParts.push(`Absorb ${el} ${amt}`);
         }
+      }
+      if (tracker.abilityDamageAbsorptionRemaining) {
+        dynamicSummaryParts.push(`Absorb Ability Dmg ${tracker.abilityDamageAbsorptionRemaining.remaining}`);
       }
       if (tracker.grantedBreathModes) {
         for (const bm of tracker.grantedBreathModes) {
@@ -1974,7 +2019,7 @@ export function applyResolvedSpellEffectsToTarget(ctx: ApplySpellEffectsContext)
           sourcePath: spellSourcePath,
           casterLevel: ctx.casterLevel,
           ...(singleCondId !== undefined ? { linkedConditionId: singleCondId } : {}),
-          ...(tracker.grantedTags.length > 0 ? { grantedTags: tracker.grantedTags } : {}),
+          ...(mergedGrantedTags.length > 0 ? { grantedTags: mergedGrantedTags } : {}),
           ...(parsed.isPermanent ? { isPermanent: true } : {}),
           ...(tracker.contingency !== undefined ? { contingency: tracker.contingency } : {}),
           ...(tracker.dischargePayload !== undefined ? { dischargePayload: tracker.dischargePayload } : {}),
@@ -1992,6 +2037,9 @@ export function applyResolvedSpellEffectsToTarget(ctx: ApplySpellEffectsContext)
             : {}),
           ...(tracker.energyAbsorptionRemaining !== undefined
             ? { energyAbsorptionRemaining: tracker.energyAbsorptionRemaining }
+            : {}),
+          ...(tracker.abilityDamageAbsorptionRemaining !== undefined
+            ? { abilityDamageAbsorptionRemaining: tracker.abilityDamageAbsorptionRemaining }
             : {}),
           ...(tracker.grantedBreathModes !== undefined ? { grantedBreathModes: tracker.grantedBreathModes } : {}),
           replaceExisting: true
@@ -2030,6 +2078,7 @@ export function applyResolvedSpellEffectsToTarget(ctx: ApplySpellEffectsContext)
       });
       const summary = formatSpellModifiersSummary([], { linkedConditionId: entry.conditionId });
       const condStatusId = singleCond ? spellStatusId : `${spellStatusId}:${entry.unitId}`;
+      const condGrantedTags = ctx.sysContent?.conditionEffects?.[entry.conditionId]?.grantedTags ?? [];
       runningState = applyStatusEffect(
         runningState,
         ctx.targetId,
@@ -2045,6 +2094,7 @@ export function applyResolvedSpellEffectsToTarget(ctx: ApplySpellEffectsContext)
           sourcePath: spellSourcePath,
           casterLevel: ctx.casterLevel,
           linkedConditionId: entry.conditionId,
+          ...(condGrantedTags.length > 0 ? { grantedTags: condGrantedTags } : {}),
           ...(condIsPermanent ? { isPermanent: true } : {}),
           replaceExisting: true
         }

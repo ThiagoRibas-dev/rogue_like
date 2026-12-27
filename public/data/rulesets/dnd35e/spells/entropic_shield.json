@@ -34,15 +34,20 @@
       "name": "Entropic Shield",
       "category": "trait",
       "usageMode": "passive",
-      "modifiers": [],
-      "ruleOverrides": [
+      "modifiers": [
         {
-          "id": "entropic_shield_miss_chance",
-          "ruleKey": "ranged_attack_miss_chance",
+          "id": "entropic_shield_ranged_miss",
+          "target": "non_visual_miss_chance",
           "value": 20,
-          "priority": 10
+          "type": "untyped",
+          "condition": {
+            "effectTagsAny": [
+              "ranged"
+            ]
+          }
         }
       ],
+      "ruleOverrides": [],
       "grantedTags": [
         "entropic_shield_active"
       ],

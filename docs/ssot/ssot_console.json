@@ -4509,6 +4509,23 @@
       "Do not duplicate or bypass exports from src/systems/hunger.system.ts."
     ]
   },
+  "src/systems/information_query.system.ts": {
+    "domain": "Core Console: ECS Systems & Simulation",
+    "tier": "tier1_console",
+    "responsibility": "Canonical Tier 1 Console SPOC for divination and investigative intelligence queries, recording findings to MemoryComponent.knowledge and emitting InformationQueried events.",
+    "canonicalEntryPoints": [
+      "InformationQueryRequest",
+      "InformationQueryResult",
+      "executeInformationQuery"
+    ],
+    "ownershipBoundary": {
+      "includes": "Live resolution of identify_items, detect_hidden, quest_omen, surface_thoughts, creature_lore, locate_target, route_guidance, wilderness_survey, and remote_perception queries plus RulesetContract.onInformationQuery delegation.",
+      "excludes": "Ruleset-specific spell execution, SR/CL gates, or monster lore math (owned by ruleset cartridges)."
+    },
+    "antiPatterns": [
+      "Do not duplicate divination/information discovery logic inside individual spell handlers; route through executeInformationQuery."
+    ]
+  },
   "src/systems/inspect.system.ts": {
     "domain": "Core Console: ECS Systems & Simulation",
     "tier": "tier1_console",

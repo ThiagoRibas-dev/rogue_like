@@ -46,17 +46,8 @@
           "category": "trait",
           "usageMode": "passive",
           "modifiers": [],
-          "ruleOverrides": [
-            {
-              "id": "discern_loc_rule",
-              "ruleKey": "discern_location_active",
-              "value": true,
-              "priority": 10
-            }
-          ],
-          "grantedTags": [
-            "senses:discern_location"
-          ],
+          "ruleOverrides": [],
+          "grantedTags": [],
           "grantedFeats": [],
           "virtualFeatGrants": [],
           "classSkillsAdded": [],
@@ -65,6 +56,12 @@
           "energyResistances": {},
           "activatedAbilities": []
         }
+      },
+      {
+        "unitId": "discern_location_query",
+        "type": "information_query",
+        "targetRole": "caster",
+        "queryKind": "locate_target"
       }
     ],
     "tags": [

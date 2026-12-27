@@ -3,6 +3,7 @@ import { ContentSourceOriginSchema, DnD35DamageTypeSchema } from './base_system.
 import {
   DnD35EffectBundleSchema,
   DnD35EffectLifecycleDescriptorSchema,
+  DnD35InteractionWardSchema,
   DnD35InvariantConditionRuleSchema,
   DnD35ModifierTagConditionSchema,
   DnD35SpellStrikeDescriptorSchema,
@@ -20,6 +21,7 @@ export const DnD35SpellScalingRuleSchema = z.object({
   perCL: z.number().default(0),
   clStepInterval: z.number().int().positive().default(1),
   startAboveCL: z.number().int().nonnegative().default(0),
+  selfTargetBonus: z.number().optional(),
   minCap: z.number().optional(),
   maxCap: z.number().optional()
 });
@@ -256,7 +258,8 @@ export const DnD35SpellEffectUnitSchema = z.discriminatedUnion('type', [
         closeRangeConcealmentPercent: z.number().min(0).max(100),
         distantConcealmentPercent: z.number().min(0).max(100)
       })
-      .optional()
+      .optional(),
+    interactionWards: z.array(DnD35InteractionWardSchema).default([])
   }),
   SpellEffectUnitBaseSchema.extend({
     type: z.literal('retaliation_rider'),
@@ -276,7 +279,8 @@ export const DnD35SpellEffectUnitSchema = z.discriminatedUnion('type', [
   SpellEffectUnitBaseSchema.extend({
     type: z.literal('dispel'),
     maxCasterLevelBonus: z.number().int().positive().default(10),
-    revokesPathPrefix: z.string().default('spell:')
+    revokesPathPrefix: z.string().default('spell:'),
+    ignoresUndispellable: z.boolean().default(false)
   }),
   SpellEffectUnitBaseSchema.extend({
     type: z.literal('quicken_cast_grant'),
@@ -520,6 +524,23 @@ export const DnD35SpellEffectUnitSchema = z.discriminatedUnion('type', [
     afflictionId: z.string().min(1),
     durationTurnsPerLevel: z.number().int().positive().optional(),
     dcOverride: z.number().int().positive().optional()
+  }),
+  SpellEffectUnitBaseSchema.extend({
+    type: z.literal('information_query'),
+    queryKind: z.enum([
+      'identify_items',
+      'detect_hidden',
+      'creature_lore',
+      'quest_omen',
+      'surface_thoughts',
+      'locate_target',
+      'route_guidance',
+      'wilderness_survey',
+      'remote_perception'
+    ]),
+    rangeFt: z.number().int().positive().optional(),
+    maxItems: z.number().int().positive().optional(),
+    revealTargetLore: z.boolean().default(false)
   })
 ]);
 export type DnD35SpellEffectUnit = z.infer<typeof DnD35SpellEffectUnitSchema>;

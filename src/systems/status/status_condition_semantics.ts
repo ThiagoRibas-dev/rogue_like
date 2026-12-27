@@ -5,6 +5,7 @@ import type { CampaignData } from '../../types/campaign.types.ts';
 import type { ConditionFlagDefinition } from '../../types/campaign/vocabularies.ts';
 import {
   ComponentType,
+  type ActiveStatusAbilityDamageAbsorption,
   type ActiveStatusAuraAnchor,
   type ActiveStatusBreathModeDescriptor,
   type ActiveStatusContingency,
@@ -70,6 +71,7 @@ export interface ActiveStatusEffectMetadata {
   readonly ageYearsDelta?: number | undefined;
   readonly ageStageOffset?: number | undefined;
   readonly grantedTempHpAmount?: number | undefined;
+  readonly abilityDamageAbsorptionRemaining?: ActiveStatusAbilityDamageAbsorption | undefined;
 }
 
 /** Built-in Console condition flag semantics extended declaratively via `campaign.conditionFlags`. */

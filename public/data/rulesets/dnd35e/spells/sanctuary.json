@@ -44,15 +44,9 @@
       "category": "trait",
       "usageMode": "passive",
       "modifiers": [],
-      "ruleOverrides": [
-        {
-          "id": "sanctuary_ward",
-          "ruleKey": "sanctuary_ward_active",
-          "value": true
-        }
-      ],
+      "ruleOverrides": [],
       "grantedTags": [
-        "sanctuary_ward"
+        "sanctuary_active"
       ],
       "immunities": [],
       "vulnerabilities": [],
@@ -60,7 +54,24 @@
       "activatedAbilities": [],
       "classSkillsAdded": [],
       "grantedFeats": [],
-      "virtualFeatGrants": []
+      "virtualFeatGrants": [],
+      "interactionWards": [
+        {
+          "id": "sanctuary_ward",
+          "gatedActions": [
+            "attack",
+            "targeted_spell"
+          ],
+          "condition": {
+            "effectTagsNone": [
+              "spell:harmless"
+            ]
+          },
+          "bypassGate": "save",
+          "saveType": "will",
+          "breaksOnWardedAttack": true
+        }
+      ]
     },
     "tags": [
       "divine",

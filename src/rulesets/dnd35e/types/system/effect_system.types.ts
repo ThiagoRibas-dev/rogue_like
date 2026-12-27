@@ -1617,6 +1617,29 @@ export const DnD35IncomingDamageRiderSchema = z.object({
 });
 export type DnD35IncomingDamageRider = z.infer<typeof DnD35IncomingDamageRiderSchema>;
 
+/** Canonical interaction channels that a declarative ward can gate. */
+export const DnD35InteractionWardActionSchema = z.enum(['melee_contact', 'attack', 'targeted_spell', 'approach']);
+export type DnD35InteractionWardAction = z.infer<typeof DnD35InteractionWardActionSchema>;
+
+/** Declarative 4-trait interaction/approach ward schema unifying alignment hedges, Sanctuary, Shield, and shell barriers. */
+export const DnD35InteractionWardSchema = z.object({
+  id: z.string().min(1),
+  gatedActions: z.array(DnD35InteractionWardActionSchema).min(1),
+  condition: DnD35ModifierTagConditionSchema.optional(),
+  bypassGate: z.enum(['none', 'save', 'sr']).default('none'),
+  saveType: z.enum(['fort', 'ref', 'will']).optional(),
+  breaksOnWardedAttack: z.boolean().default(false),
+  breakScope: z.enum(['entire_effect', 'ward_only']).default('entire_effect')
+});
+export type DnD35InteractionWard = z.infer<typeof DnD35InteractionWardSchema>;
+
+/** Declarative finite ability-damage absorption pool (e.g. *Body Ward*: 5 pts of Str/Dex/Con damage). */
+export const DnD35AbilityDamageAbsorptionSchema = z.object({
+  amount: z.number().int().positive(),
+  abilities: z.array(z.enum(['str', 'dex', 'con', 'int', 'wis', 'cha'])).optional()
+});
+export type DnD35AbilityDamageAbsorption = z.infer<typeof DnD35AbilityDamageAbsorptionSchema>;
+
 export const DnD35EffectBundleSchema = z.object({
   bundleId: z.string(),
   name: z.string().default(''),
@@ -1647,6 +1670,8 @@ export const DnD35EffectBundleSchema = z.object({
   energyResistances: z.record(z.string(), z.number().int().nonnegative()).default({}),
   energyAbsorption: z.record(z.string(), z.number().int().nonnegative()).default({}),
   damageReduction: DnD35DamageReductionSchema.optional(),
+  abilityDamageAbsorption: DnD35AbilityDamageAbsorptionSchema.optional(),
+  interactionWards: z.array(DnD35InteractionWardSchema).default([]),
   spellResistance: z.number().int().nonnegative().optional(),
   activatedAbilities: z.array(DnD35ActivatedAbilityDescriptorSchema).default([]),
   specialAttacks: z.array(DnD35SpecialAttackUnitSchema).default([]),

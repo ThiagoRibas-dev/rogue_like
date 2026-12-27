@@ -48,8 +48,7 @@
           "modifiers": [],
           "ruleOverrides": [],
           "grantedTags": [
-            "ancient_wisdom_active",
-            "dr:5/evil"
+            "ancient_wisdom_active"
           ],
           "grantedFeats": [],
           "virtualFeatGrants": [],
@@ -61,7 +60,7 @@
           "damageReduction": {
             "amount": 5,
             "bypassTags": [
-              "magic"
+              "evil"
             ]
           }
         }

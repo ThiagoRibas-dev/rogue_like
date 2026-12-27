@@ -65,7 +65,7 @@
           "ruleOverrides": [],
           "grantedTags": [
             "aura_of_evasion_active",
-            "evasion:breath_weapons"
+            "trait:evasion_breath_weapons"
           ],
           "grantedFeats": [],
           "virtualFeatGrants": [],

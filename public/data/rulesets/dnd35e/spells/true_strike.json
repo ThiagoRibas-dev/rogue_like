@@ -46,9 +46,22 @@
       ],
       "ruleOverrides": [
         {
-          "id": "true_strike_concealment",
-          "ruleKey": "ignore_concealment",
-          "value": true
+          "id": "ts_negate_invis",
+          "ruleKey": "negate_invisibility_concealment",
+          "value": true,
+          "priority": 10
+        },
+        {
+          "id": "ts_pierce_magic",
+          "ruleKey": "pierce_magical_concealment",
+          "value": true,
+          "priority": 10
+        },
+        {
+          "id": "ts_pierce_natural",
+          "ruleKey": "pierce_natural_concealment",
+          "value": true,
+          "priority": 10
         }
       ],
       "grantedTags": [
