@@ -16,7 +16,7 @@
     "classification": "spell",
     "castingTime": "standard",
     "range": "close",
-    "duration": "instantaneous",
+    "duration": "permanent",
     "components": {
       "verbal": true,
       "somatic": true,

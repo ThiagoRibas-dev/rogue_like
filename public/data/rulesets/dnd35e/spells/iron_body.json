@@ -48,25 +48,24 @@
           "target": "dex",
           "value": -6,
           "type": "untyped"
-        },
-        {
-          "id": "ib_dr",
-          "target": "dr",
-          "value": 15,
-          "type": "untyped"
         }
       ],
       "ruleOverrides": [
         {
-          "id": "ib_dr_tag",
-          "ruleKey": "dr_bypass_tags",
-          "value": "adamantine",
+          "id": "ib_half_speed",
+          "ruleKey": "halve_movement_speed",
+          "value": true,
           "priority": 10
         }
       ],
+      "damageReduction": {
+        "amount": 15,
+        "bypassTags": [
+          "adamantine"
+        ]
+      },
       "grantedTags": [
-        "iron_body_active",
-        "dr:15/adamantine"
+        "iron_body_active"
       ],
       "grantedFeats": [],
       "virtualFeatGrants": [],
@@ -76,7 +75,14 @@
         "blindness",
         "deafness",
         "disease",
-        "critical_hits"
+        "critical_hits",
+        "stunning",
+        "ability_damage",
+        "drowning",
+        "suffocation",
+        "fatigue",
+        "exhaustion",
+        "electricity"
       ],
       "vulnerabilities": [],
       "energyResistances": {},

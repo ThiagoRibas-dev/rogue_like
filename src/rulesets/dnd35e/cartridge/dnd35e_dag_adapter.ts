@@ -1414,6 +1414,7 @@ function evaluateDnD35eEntityDAGInternal(
   const babEqualsCharacterLevel = hasActiveRuleOverride(DND35E_RULE_KEY.BabEqualsCharacterLevel);
   const allowFlyInMediumArmorOrLoad = hasActiveRuleOverride(DND35E_RULE_KEY.FlyInMediumArmorOrLoad);
   const swimSpeedStepUp = hasActiveRuleOverride(DND35E_RULE_KEY.SwimSpeedStepUp);
+  const halveMovementSpeed = hasActiveRuleOverride(DND35E_RULE_KEY.HalveMovementSpeed);
   const movementSpeedFromLandMultipliers: Partial<Record<'fly' | 'swim' | 'climb' | 'burrow', number>> = {};
   const movementSpeedFixedOverrides: Partial<Record<'fly' | 'swim' | 'climb' | 'burrow', number>> = {};
   for (const ov of combinedRuleOverrides) {
@@ -1547,6 +1548,7 @@ function evaluateDnD35eEntityDAGInternal(
     ...(saveAbilityOverrides !== undefined ? { saveAbilityOverrides } : {}),
     ...(allowFlyInMediumArmorOrLoad ? { allowFlyInMediumArmorOrLoad: true } : {}),
     ...(swimSpeedStepUp ? { swimSpeedStepUp: true } : {}),
+    ...(halveMovementSpeed ? { halveMovementSpeed: true } : {}),
     ...(hasMovementFromLand ? { movementSpeedFromLandMultipliers } : {}),
     statModifiers: mods,
     context: ctx

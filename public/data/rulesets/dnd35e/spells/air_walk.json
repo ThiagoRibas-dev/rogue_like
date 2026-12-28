@@ -8,7 +8,9 @@
       "cleric": 4,
       "druid": 4
     },
-    "levelByDomain": {},
+    "levelByDomain": {
+      "air": 4
+    },
     "levelByAccessTag": {},
     "school": "transmutation",
     "descriptors": [

@@ -15,7 +15,7 @@
     "classification": "spell",
     "castingTime": "1_hour",
     "range": "personal",
-    "duration": "instantaneous",
+    "duration": "24 hours",
     "components": {
       "verbal": true,
       "somatic": true,
@@ -42,10 +42,22 @@
           "name": "Anvil of the Kami",
           "category": "trait",
           "usageMode": "passive",
-          "modifiers": [],
+          "modifiers": [
+            {
+              "id": "anvil_kami_prereq_sub",
+              "target": "crafting_prereq_substitute_max_level",
+              "value": 5,
+              "type": "untyped",
+              "condition": {
+                "effectTagsAny": [
+                  "crafting_prereq:spell"
+                ]
+              }
+            }
+          ],
           "ruleOverrides": [],
           "grantedTags": [
-            "crafting:spell_substitute_5"
+            "anvil_of_the_kami_active"
           ],
           "grantedFeats": [],
           "virtualFeatGrants": [],

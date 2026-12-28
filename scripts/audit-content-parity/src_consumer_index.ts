@@ -102,6 +102,7 @@ export const OPEN_DYNAMIC_TAG_PREFIXES: ReadonlySet<string> = new Set<string>([
   'school:',
   'sense_range:',
   'shadow:',
+  'settlement:',
   'shield:',
   'size:',
   'skill:',

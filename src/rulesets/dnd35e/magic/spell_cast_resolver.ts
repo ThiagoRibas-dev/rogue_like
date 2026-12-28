@@ -1010,7 +1010,8 @@ function resolveSpellDeliveryAfterCounterspell(params: {
     spell,
     meta.areaMultiplier,
     meta.flags.judicious,
-    sculptAoeOverride
+    sculptAoeOverride,
+    effectiveCasterLevel
   );
   runningState = addMessage(
     runningState,

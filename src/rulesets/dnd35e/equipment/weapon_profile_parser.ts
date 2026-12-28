@@ -40,7 +40,7 @@ import {
 } from './item_inheritance.ts';
 import { getDnD35ItemsRegistry } from '../srd_registry.ts';
 import { type SpecialMaterialType, applyMaterialPhysics, computeMaterialEquipmentStats } from './special_materials.ts';
-import { evaluateWeaponWieldingProfile, scaleWeaponDamageDice } from './weapon_scaling.ts';
+import { evaluateWeaponWieldingProfile, scaleWeaponDamageDice, stepDamageDiceLadder } from './weapon_scaling.ts';
 import { resolveTypedModifiersWithBreakdown } from '../modifiers/stacking_engine.ts';
 
 export {
@@ -299,7 +299,29 @@ export function parseEquippedItem(
   const baseDice =
     weaponStats?.damageDice ?? (diceTag ? diceTag.replace(/^(?:weaponDice:|dice:)/, '') : DEFAULT_WEAPON_MEDIUM_DICE);
 
-  const scaledDice = scaleWeaponDamageDice(baseDice, 'medium', weaponSize);
+  const sizeScaledDice = scaleWeaponDamageDice(baseDice, 'medium', weaponSize);
+  const existingMods = dndData?.statModifiers ?? [];
+  const overlayMods: StatModifier[] = [];
+  for (const ov of itemComp.itemOverlays ?? []) {
+    if (ov.isPermanent !== true && ov.remainingTurns <= 0) continue;
+    for (const m of (ov.statModifiers ?? []) as ReadonlyArray<StatModifier>) {
+      overlayMods.push(m);
+    }
+  }
+  const weaponEffectTags = [
+    `${DND35E_TAG_PREFIX.Weapon}${baseWeaponId}`,
+    `${DND35E_TAG_PREFIX.Weapon}${baseItemDef.id}`,
+    ...itemTags
+  ];
+  const candidateDiceStepMods: StatModifier[] = [
+    ...existingMods.filter((m) => m.targetStat === 'weapon_damage_size_step'),
+    ...overlayMods.filter((m) => m.targetStat === 'weapon_damage_size_step')
+  ];
+  const diceStepDelta =
+    candidateDiceStepMods.length > 0
+      ? resolveTypedModifiersWithBreakdown(candidateDiceStepMods, { effectTags: weaponEffectTags }).total
+      : 0;
+  const scaledDice = diceStepDelta !== 0 ? stepDamageDiceLadder(sizeScaledDice, diceStepDelta) : sizeScaledDice;
 
   let critThreatMin = weaponStats?.critThreatMin ?? DEFAULT_CRIT_THREAT_MIN;
   const threatTag = itemTags.find((t) => t.startsWith('critThreatMin:') || t.startsWith('threat:'));
@@ -308,7 +330,6 @@ export function parseEquippedItem(
     if (!Number.isNaN(parsed) && parsed >= 1 && parsed <= DEFAULT_CRIT_THREAT_MIN) critThreatMin = parsed;
   }
 
-  const existingMods = dndData?.statModifiers ?? [];
   const hasFeatMods = existingMods.some((m) => (m.sourcePath ?? '').startsWith('feat:'));
   const sysFeats = state.campaign.systemContent?.['feats'] as Record<string, DnD35FeatDefinition> | undefined;
   const derivedFeatMods =
@@ -317,6 +338,7 @@ export function parseEquippedItem(
       : [];
   const candidateCritMods: StatModifier[] = [
     ...existingMods.filter((m) => m.targetStat === 'crit_threat_doubling'),
+    ...overlayMods.filter((m) => m.targetStat === 'crit_threat_doubling'),
     ...derivedFeatMods.filter((m) => m.targetStat === 'crit_threat_doubling')
   ];
   if (
@@ -338,7 +360,7 @@ export function parseEquippedItem(
 
   const baseCritThreatMin = critThreatMin;
   const threatDoublingBreakdown = resolveTypedModifiersWithBreakdown(candidateCritMods, {
-    effectTags: [`${DND35E_TAG_PREFIX.Weapon}${baseWeaponId}`, `${DND35E_TAG_PREFIX.Weapon}${baseItemDef.id}`]
+    effectTags: weaponEffectTags
   });
   critThreatMin = computeExpandedCritThreatMin(baseCritThreatMin, threatDoublingBreakdown.total);
 

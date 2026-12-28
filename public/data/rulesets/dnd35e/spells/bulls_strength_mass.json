@@ -35,8 +35,14 @@
       "effect": "harmless"
     },
     "targeting": {
-      "mode": "multi_creature",
+      "mode": "area",
       "maxClusterSpanFt": 30,
+      "maxTargetsScaling": {
+        "baseValue": 0,
+        "perCL": 1,
+        "clStepInterval": 1,
+        "startAboveCL": 0
+      },
       "validTargetCategories": [
         "self",
         "ally"

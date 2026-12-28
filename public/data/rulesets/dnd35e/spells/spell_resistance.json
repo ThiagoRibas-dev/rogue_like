@@ -7,9 +7,12 @@
     "levelByClass": {
       "cleric": 5
     },
-    "levelByDomain": {},
+    "levelByDomain": {
+      "magic": 5,
+      "protection": 5
+    },
     "levelByAccessTag": {},
-    "school": "transmutation",
+    "school": "abjuration",
     "descriptors": [],
     "classification": "spell",
     "castingTime": "standard",

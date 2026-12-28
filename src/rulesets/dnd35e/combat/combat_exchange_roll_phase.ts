@@ -195,6 +195,10 @@ export function resolveStrikeExchangeRollPhase(params: {
       : {}),
     ...(concealmentMissChance > 0 ? { concealmentMissChancePercent: concealmentMissChance } : {}),
     ...(effectiveNonVisualMiss > 0 ? { nonVisualMissChancePercent: effectiveNonVisualMiss } : {}),
+    ...(attackerEval.dagResult.outgoingMissChancePercent !== undefined &&
+    attackerEval.dagResult.outgoingMissChancePercent > 0
+      ? { outgoingMissChancePercent: attackerEval.dagResult.outgoingMissChancePercent }
+      : {}),
     ...(strike.autoHit === true ? { autoHit: true } : {}),
     ...(strike.dealsNoHpDamage === true || dealsNoHpDamage === true ? { dealsNoHpDamage: true } : {}),
     ...(forcedAttackRoll !== undefined ? { forcedAttackRoll } : {})

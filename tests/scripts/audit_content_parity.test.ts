@@ -10,11 +10,11 @@ const REPO_ROOT = resolve(import.meta.dir, '..', '..');
 describe('Milestone 235 — Content-Parity Scanner & Baseline Report', () => {
   const audit = runContentParityAudit(REPO_ROOT);
 
-  test('scans all 21 D&D 3.5e subdirectories, 12 top-level files (1,832 JSON files), and all 5 campaigns', () => {
+  test('scans all 21 D&D 3.5e subdirectories, 12 top-level files (1,843 JSON files), and all 5 campaigns', () => {
     expect(audit.baseline.schemaVersion).toBe(1);
     expect(audit.baseline.rulesetDirCount).toBe(21);
     expect(audit.baseline.rulesetTopLevelCount).toBe(12);
-    expect(audit.baseline.rulesetFilesScanned).toBe(1832);
+    expect(audit.baseline.rulesetFilesScanned).toBe(1843);
     expect(audit.baseline.campaignsScanned).toEqual([
       'default',
       'dnd35e-crypt',
@@ -86,8 +86,8 @@ describe('Milestone 235 — Content-Parity Scanner & Baseline Report', () => {
     );
     expect(thievesToolsLikelyWired?.confidence).toBe('likely-id-wired-in-ts');
 
-    const unrecognizedImmunity = audit.baseline.findings.find((f) => f.code === 'unrecognized_immunity_token');
-    expect(unrecognizedImmunity).toBeDefined();
+    const unrecognizedImmunity = audit.baseline.findings.filter((f) => f.code === 'unrecognized_immunity_token');
+    expect(unrecognizedImmunity).toEqual([]);
 
     const tierADrift = audit.baseline.campaignDrift.filter((d) => d.tier === 'tier_a_rule_shadow');
     expect(tierADrift.length).toBeGreaterThan(0);

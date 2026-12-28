@@ -4,7 +4,7 @@
     "name": "Bloodlust",
     "sourceOrigin": "non_srd",
     "description": "Target gains +4 enhancement to Strength and 1 extra full-BAB attack per round.",
-    "level": 3,
+    "level": 4,
     "levelByClass": {
       "sorcerer": 4,
       "wizard": 4

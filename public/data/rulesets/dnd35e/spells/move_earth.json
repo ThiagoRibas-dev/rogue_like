@@ -1,0 +1,63 @@
+{
+  "move_earth": {
+    "id": "move_earth",
+    "name": "Move Earth",
+    "sourceOrigin": "srd",
+    "description": "Moves dirt, clay, or sand, collapsing embankments, moving hills, shifting dunes, and sculpting natural earth terrain.",
+    "level": 6,
+    "levelByClass": {
+      "druid": 6,
+      "sorcerer": 6,
+      "wizard": 6
+    },
+    "levelByDomain": {},
+    "levelByAccessTag": {},
+    "school": "transmutation",
+    "descriptors": [
+      "earth"
+    ],
+    "classification": "spell",
+    "castingTime": "standard",
+    "range": "long",
+    "duration": "instantaneous",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": true,
+      "focus": false,
+      "divineFocus": false,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": false,
+    "savingThrow": {
+      "saveType": "none",
+      "effect": "none"
+    },
+    "aoeShape": "burst",
+    "aoeRadiusFt": 15,
+    "effectUnits": [
+      {
+        "unitId": "move_earth_sculpt",
+        "targetRole": "area_occupant",
+        "type": "terrain_sculpt",
+        "sculptMode": "transmute",
+        "requiredSourceTags": [
+          "earth",
+          "solid",
+          "terrain"
+        ],
+        "targetTileId": "floor",
+        "radiusTiles": 2
+      }
+    ],
+    "tags": [
+      "arcane",
+      "divine",
+      "transmutation",
+      "earth",
+      "terrain"
+    ]
+  }
+}

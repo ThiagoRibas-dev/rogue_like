@@ -838,11 +838,25 @@
           "usesPerDay": 1,
           "casterLevelFormula": "tier_or_caster_level",
           "scalingAbility": "cha"
+        },
+        {
+          "spellId": "transmute_mud_to_rock",
+          "usesPerDay": 1,
+          "casterLevelFormula": "tier_or_caster_level",
+          "scalingAbility": "cha"
         }
       ],
       "10": [
         {
           "spellId": "wall_of_stone",
+          "usesPerDay": 1,
+          "casterLevelFormula": "tier_or_caster_level",
+          "scalingAbility": "cha"
+        }
+      ],
+      "12": [
+        {
+          "spellId": "move_earth",
           "usesPerDay": 1,
           "casterLevelFormula": "tier_or_caster_level",
           "scalingAbility": "cha"

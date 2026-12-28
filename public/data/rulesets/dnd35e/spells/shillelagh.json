@@ -28,43 +28,56 @@
     "allowsSpellResistance": false,
     "aoeShape": "single",
     "aoeRadiusFt": 0,
-    "effectBundle": {
-      "bundleId": "shillelagh_bundle",
-      "name": "Shillelagh",
-      "category": "trait",
-      "usageMode": "passive",
-      "modifiers": [
-        {
-          "id": "shillelagh_atk",
-          "target": "attack",
-          "value": 1,
-          "type": "enhancement"
+    "effectUnits": [
+      {
+        "type": "item_overlay",
+        "unitId": "shillelagh_overlay",
+        "targetRole": "primary_target",
+        "targetItemFilter": "weapon",
+        "enhancementScaling": {
+          "baseValue": 1,
+          "perCL": 0,
+          "clStepInterval": 1,
+          "startAboveCL": 0,
+          "minCap": 1,
+          "maxCap": 1
         },
-        {
-          "id": "shillelagh_dmg",
-          "target": "damage",
-          "value": 1,
-          "type": "enhancement"
+        "emitsTargetItemTag": "shillelagh_active",
+        "effectBundle": {
+          "bundleId": "shillelagh_bundle",
+          "name": "Shillelagh",
+          "category": "trait",
+          "usageMode": "passive",
+          "modifiers": [
+            {
+              "id": "shillelagh_dice_step",
+              "target": "weapon_damage_size_step",
+              "value": 2,
+              "type": "size",
+              "condition": {
+                "effectTagsAny": [
+                  "weapon:club",
+                  "weapon:quarterstaff",
+                  "club",
+                  "quarterstaff"
+                ]
+              }
+            }
+          ],
+          "ruleOverrides": [],
+          "grantedTags": [
+            "shillelagh_active"
+          ],
+          "immunities": [],
+          "vulnerabilities": [],
+          "energyResistances": {},
+          "activatedAbilities": [],
+          "classSkillsAdded": [],
+          "grantedFeats": [],
+          "virtualFeatGrants": []
         }
-      ],
-      "ruleOverrides": [
-        {
-          "id": "shillelagh_damage",
-          "ruleKey": "shillelagh_2d6_damage",
-          "value": true
-        }
-      ],
-      "grantedTags": [
-        "shillelagh_active"
-      ],
-      "immunities": [],
-      "vulnerabilities": [],
-      "energyResistances": {},
-      "activatedAbilities": [],
-      "classSkillsAdded": [],
-      "grantedFeats": [],
-      "virtualFeatGrants": []
-    },
+      }
+    ],
     "tags": [
       "divine",
       "transmutation",

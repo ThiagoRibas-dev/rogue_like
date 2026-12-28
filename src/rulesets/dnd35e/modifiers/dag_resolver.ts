@@ -426,7 +426,8 @@ export function evaluateDnD35ActorStatDAG(input: DnD35ActorStatDAGInput): DnD35R
         bonus -= enhancementOverCap;
       }
     }
-    return Math.max(0, baseVal + bonus);
+    const rawTotal = Math.max(0, baseVal + bonus);
+    return input.halveMovementSpeed === true ? Math.max(5, Math.floor(rawTotal / 10) * 5) : rawTotal;
   };
 
   const speed = computeEffectiveLandSpeed(rawBaseSpeed);
@@ -500,6 +501,11 @@ export function evaluateDnD35ActorStatDAG(input: DnD35ActorStatDAGInput): DnD35R
     100,
     Math.max(0, resolveTypedModifiers(nonVisualMissChanceMods, stageContext))
   );
+  const outgoingMissChanceMods = modsByStat[DND35E_STAT_TARGET.OutgoingMissChance] ?? [];
+  const outgoingMissChancePercent = Math.min(
+    100,
+    Math.max(0, resolveTypedModifiers(outgoingMissChanceMods, stageContext))
+  );
   const concealmentMissChancePercent = Math.max(magicalConcealmentPercent, naturalConcealmentPercent);
 
   const flankingMods = [...(modsByStat['flanking_attack_bonus'] ?? []), ...(modsByStat['flanking_bonus'] ?? [])];
@@ -550,6 +556,7 @@ export function evaluateDnD35ActorStatDAG(input: DnD35ActorStatDAGInput): DnD35R
     ...(concealmentMissChancePercent > 0 ? { concealmentMissChancePercent } : {}),
     ...(magicalConcealmentPercent > 0 ? { magicalConcealmentPercent } : {}),
     ...(naturalConcealmentPercent > 0 ? { naturalConcealmentPercent } : {}),
-    ...(nonVisualMissChancePercent > 0 ? { nonVisualMissChancePercent } : {})
+    ...(nonVisualMissChancePercent > 0 ? { nonVisualMissChancePercent } : {}),
+    ...(outgoingMissChancePercent > 0 ? { outgoingMissChancePercent } : {})
   };
 }

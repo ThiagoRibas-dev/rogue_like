@@ -45,6 +45,11 @@
         "unitId": "armored_vermin_buff",
         "type": "stat_bundle",
         "targetRole": "secondary_ally",
+        "condition": {
+          "targetTagsAll": [
+            "type:vermin"
+          ]
+        },
         "statScalingRules": {
           "natural_armor": {
             "baseValue": 2,
@@ -65,7 +70,7 @@
               "id": "av_na",
               "target": "natural_armor",
               "value": 2,
-              "type": "enhancement"
+              "type": "natural_armor_enhancement"
             }
           ],
           "ruleOverrides": [],

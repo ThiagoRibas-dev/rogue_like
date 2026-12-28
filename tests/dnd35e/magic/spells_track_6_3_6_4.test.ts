@@ -275,13 +275,14 @@ describe('Phase F.3 (Milestone 198.3) — Track 6.3 & 6.4 Spells, Mounts, Legacy
     );
 
     // 5. Snowshoes (+10 enhancement speed + ignore_difficult_terrain:snow_ice) & Superior Resistance (+6 resistance saves)
+    // diffAllyId is already under Haste (+30 enhancement speed), so Snowshoes' +10 enhancement does not stack.
     state = hydratePreparedSpellSlot(state, casterId, 'cleric', 'snowshoes', 1);
     const preSnowSpeed = evaluateDnD35eEntityDAG(state, diffAllyId)!.dagResult.speed;
     const snowRes = executeDnD35eSpellCast(state, casterId, { x: 11, y: 6 }, { classId: 'cleric', spellId: 'snowshoes' });
     expect(snowRes.success).toBe(true);
     state = snowRes.state;
     const postSnowDag = evaluateDnD35eEntityDAG(state, diffAllyId)!;
-    expect(postSnowDag.dagResult.speed).toBe(preSnowSpeed + 10);
+    expect(postSnowDag.dagResult.speed).toBe(preSnowSpeed);
     expect(postSnowDag.ruleOverrides?.some((r) => r.ruleKey === 'ignore_difficult_terrain:snow_ice' && r.value === true)).toBe(
       true
     );

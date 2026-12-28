@@ -37,11 +37,75 @@
     "aoeRadiusFt": 0,
     "effectUnits": [
       {
-        "unitId": "align_weapon_ov",
+        "unitId": "align_weapon_good",
         "type": "item_overlay",
         "targetRole": "primary_target",
         "targetItemFilter": "weapon",
-        "emitsTargetItemTag": "weapon:aligned"
+        "condition": {
+          "selfTagsAny": [
+            "alignment:good"
+          ]
+        },
+        "emitsTargetItemTag": "bypass:good"
+      },
+      {
+        "unitId": "align_weapon_evil",
+        "type": "item_overlay",
+        "targetRole": "primary_target",
+        "targetItemFilter": "weapon",
+        "condition": {
+          "selfTagsAny": [
+            "alignment:evil"
+          ]
+        },
+        "emitsTargetItemTag": "bypass:evil"
+      },
+      {
+        "unitId": "align_weapon_lawful",
+        "type": "item_overlay",
+        "targetRole": "primary_target",
+        "targetItemFilter": "weapon",
+        "condition": {
+          "selfTagsAny": [
+            "alignment:lawful"
+          ],
+          "selfTagsNone": [
+            "alignment:good",
+            "alignment:evil"
+          ]
+        },
+        "emitsTargetItemTag": "bypass:lawful"
+      },
+      {
+        "unitId": "align_weapon_chaotic",
+        "type": "item_overlay",
+        "targetRole": "primary_target",
+        "targetItemFilter": "weapon",
+        "condition": {
+          "selfTagsAny": [
+            "alignment:chaotic"
+          ],
+          "selfTagsNone": [
+            "alignment:good",
+            "alignment:evil"
+          ]
+        },
+        "emitsTargetItemTag": "bypass:chaotic"
+      },
+      {
+        "unitId": "align_weapon_neutral_fallback",
+        "type": "item_overlay",
+        "targetRole": "primary_target",
+        "targetItemFilter": "weapon",
+        "condition": {
+          "selfTagsNone": [
+            "alignment:good",
+            "alignment:evil",
+            "alignment:lawful",
+            "alignment:chaotic"
+          ]
+        },
+        "emitsTargetItemTag": "bypass:good"
       }
     ],
     "tags": [

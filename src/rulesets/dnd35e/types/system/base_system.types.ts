@@ -122,7 +122,16 @@ export const DnD35DamageReductionSchema = z.object({
   requireAllTags: z.boolean().optional(),
   absorbPerCl: z.number().int().positive().optional(),
   absorbMax: z.number().int().positive().optional(),
-  absorbFlat: z.number().int().positive().optional()
+  absorbFlat: z.number().int().positive().optional(),
+  /** Optional caster-level-stepped DR amount overrides (e.g. Righteous Might: 3 at CL 1, 6 at CL 12, 9 at CL 15). */
+  tiers: z
+    .array(
+      z.object({
+        minCl: z.number().int().positive(),
+        amount: z.number().int().nonnegative()
+      })
+    )
+    .optional()
 });
 /** Inferred type for Damage Reduction rules. */
 export type DnD35DamageReduction = z.infer<typeof DnD35DamageReductionSchema>;

@@ -615,6 +615,10 @@ export function resolveDnD35eRangedAttack(
       critMultiplier: options.critMultiplier ?? 2,
       concealmentMissChancePercent: effectiveConcealmentPercent,
       ...(effectiveNonVisualMissPercent > 0 ? { nonVisualMissChancePercent: effectiveNonVisualMissPercent } : {}),
+      ...(shotAttackerEval.dagResult.outgoingMissChancePercent !== undefined &&
+      shotAttackerEval.dagResult.outgoingMissChancePercent > 0
+        ? { outgoingMissChancePercent: shotAttackerEval.dagResult.outgoingMissChancePercent }
+        : {}),
       ...(options.forcedAttackRoll !== undefined ? { forcedAttackRoll: options.forcedAttackRoll } : {}),
       ...(options.forcedConfirmRoll !== undefined ? { forcedConfirmRoll: options.forcedConfirmRoll } : {}),
       ...(options.take10OnAttackRoll !== undefined ? { take10OnAttackRoll: options.take10OnAttackRoll } : {}),

@@ -1,0 +1,96 @@
+{
+  "wind_walk": {
+    "id": "wind_walk",
+    "name": "Wind Walk",
+    "sourceOrigin": "srd",
+    "description": "Alters the substance of your body (and touched allies) to a cloudlike vapor, allowing travel at up to 60 mph (fly speed 60 ft tactically) with DR 10/magic.",
+    "level": 6,
+    "levelByClass": {
+      "cleric": 6,
+      "druid": 7
+    },
+    "levelByDomain": {},
+    "levelByAccessTag": {},
+    "school": "transmutation",
+    "descriptors": [
+      "air"
+    ],
+    "classification": "spell",
+    "castingTime": "standard",
+    "range": "touch",
+    "duration": "1 hour/level",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": false,
+      "focus": false,
+      "divineFocus": true,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": true,
+    "savingThrow": {
+      "saveType": "will",
+      "effect": "harmless"
+    },
+    "targeting": {
+      "mode": "single_creature"
+    },
+    "aoeShape": "single",
+    "aoeRadiusFt": 0,
+    "effectUnits": [
+      {
+        "unitId": "wind_walk_buff",
+        "type": "stat_bundle",
+        "targetRole": "primary_target",
+        "effectBundle": {
+          "bundleId": "wind_walk_bundle",
+          "name": "Wind Walk",
+          "category": "trait",
+          "usageMode": "passive",
+          "modifiers": [],
+          "ruleOverrides": [
+            {
+              "id": "ww_can_fly",
+              "ruleKey": "can_fly",
+              "value": true,
+              "priority": 10
+            },
+            {
+              "id": "ww_fly_speed",
+              "ruleKey": "movement_speed_fixed:fly",
+              "value": 60,
+              "priority": 10
+            }
+          ],
+          "damageReduction": {
+            "amount": 10,
+            "bypassTags": [
+              "magic"
+            ]
+          },
+          "grantedTags": [
+            "wind_walk_active",
+            "gaseous",
+            "trait:walk_on_air"
+          ],
+          "immunities": [],
+          "vulnerabilities": [],
+          "energyResistances": {},
+          "activatedAbilities": [],
+          "classSkillsAdded": [],
+          "grantedFeats": [],
+          "virtualFeatGrants": []
+        }
+      }
+    ],
+    "tags": [
+      "divine",
+      "transmutation",
+      "air",
+      "flight",
+      "mobility"
+    ]
+  }
+}

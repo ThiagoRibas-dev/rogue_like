@@ -113,7 +113,7 @@
           ],
           "ruleOverrides": [],
           "grantedTags": [
-            "debuff:hindered_malice"
+            "hindered_malice_active"
           ],
           "immunities": [],
           "vulnerabilities": [],
@@ -172,8 +172,7 @@
           ],
           "ruleOverrides": [],
           "grantedTags": [
-            "buff:coordinated_host",
-            "sense:darkvision_60ft"
+            "coordinated_host_active"
           ],
           "grantedSenses": {
             "darkvisionRangeFt": 60,

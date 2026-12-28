@@ -28,6 +28,7 @@ import type {
   DnD35SpellSavingThrow
 } from '../types/system/spell_system.types.ts';
 import { computeAoEAffectedSquares, computeAoEAffectedSquares3D, type AoETemplateShape } from './aoe_rest.ts';
+import { evaluateSpellScalingRule } from './spell_effects.ts';
 
 const ALLEGIANCE_CATEGORIES: ReadonlySet<DnD35TargetCategory> = new Set(['self', 'ally', 'enemy', 'neutral']);
 
@@ -305,7 +306,8 @@ export function enumerateSpellTargets(
   aoeOverride?: {
     readonly shape?: DnD35SpellDefinition['aoeShape'] | undefined;
     readonly radiusFt?: number | undefined;
-  }
+  },
+  casterLevel?: number
 ): ReadonlyArray<EntityId> {
   const effectiveShape = aoeOverride?.shape ?? spell.aoeShape;
   const effectiveRadiusFt = aoeOverride?.radiusFt ?? spell.aoeRadiusFt;
@@ -418,7 +420,7 @@ export function enumerateSpellTargets(
         squareKeys.add(`${p.x},${p.y},0`);
       }
     }
-    return state.entities.filter((id) => {
+    const matchedIds = state.entities.filter((id) => {
       const p = getComponent(state, id, ComponentType.Position) as PositionComponent | undefined;
       if (!p || !isEligible(id)) return false;
       const w = Math.max(1, p.footprintWidth ?? 1);
@@ -433,6 +435,32 @@ export function enumerateSpellTargets(
       }
       return false;
     });
+    const maxTargetsRule = spell.targeting?.maxTargetsScaling;
+    if (maxTargetsRule !== undefined && casterLevel !== undefined) {
+      const maxTargets = Math.max(0, evaluateSpellScalingRule(maxTargetsRule, casterLevel));
+      if (matchedIds.length > maxTargets) {
+        const distSq = (id: EntityId): number => {
+          const p = getComponent(state, id, ComponentType.Position) as PositionComponent | undefined;
+          if (!p) return Number.MAX_SAFE_INTEGER;
+          const dx = p.x - targetPos.x;
+          const dy = p.y - targetPos.y;
+          return dx * dx + dy * dy;
+        };
+        return [...matchedIds]
+          .sort((a, b) => {
+            if (!offensiveSpell) {
+              if (a === casterId && b !== casterId) return -1;
+              if (b === casterId && a !== casterId) return 1;
+            }
+            const da = distSq(a);
+            const db = distSq(b);
+            if (da !== db) return da - db;
+            return a - b;
+          })
+          .slice(0, maxTargets);
+      }
+    }
+    return matchedIds;
   }
 
   const entitiesHere = getEntitiesAtPosition(state, targetPos.x, targetPos.y, targetPos.z ?? 0);

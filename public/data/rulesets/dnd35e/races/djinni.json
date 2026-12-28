@@ -222,6 +222,20 @@
           "casterLevel": 13,
           "casterLevelFormula": "fixed",
           "scalingAbility": "cha"
+        },
+        {
+          "spellId": "wind_walk",
+          "usesPerDay": 1,
+          "casterLevel": 20,
+          "casterLevelFormula": "fixed",
+          "scalingAbility": "cha"
+        },
+        {
+          "spellId": "major_creation",
+          "usesPerDay": 1,
+          "casterLevel": 20,
+          "casterLevelFormula": "fixed",
+          "scalingAbility": "cha"
         }
       ]
     }

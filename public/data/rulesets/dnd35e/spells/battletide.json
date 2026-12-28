@@ -138,8 +138,7 @@
           ],
           "ruleOverrides": [],
           "grantedTags": [
-            "battletide_buff_active",
-            "effect_group:haste_extra_attack"
+            "battletide_buff_active"
           ],
           "immunities": [],
           "vulnerabilities": [],

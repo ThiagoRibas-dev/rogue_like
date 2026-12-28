@@ -36,6 +36,11 @@
       {
         "unitId": "control_plants_dominate",
         "targetRole": "primary_target",
+        "condition": {
+          "targetTagsAll": [
+            "type:plant"
+          ]
+        },
         "savingThrow": {
           "saveType": "will",
           "effect": "negates"

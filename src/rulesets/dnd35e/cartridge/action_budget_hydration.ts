@@ -176,13 +176,23 @@ export function computeActorTacticalLandSpeedFt(
   }
   const baseActorSpeed = actor?.speed ?? FULL_ROUND_ENERGY_COST;
   const resolvedSpeed = dagEval?.dagResult.speed ?? baseActorSpeed;
-  const speedBonusFt = resolvedSpeed - baseActorSpeed;
+  const ruleOverrides = dagEval?.ruleOverrides ?? [];
+  const hasHalveRuleOverride = ruleOverrides.some(
+    (r) => r.ruleKey === DND35E_RULE_KEY.HalveMovementSpeed && r.value === true
+  );
+  // Avoid double-halving: when HalveMovementSpeed is active, dagResult.speed is already halved in dag_resolver.
+  // Compute the unhalved bonus delta here so armor reduction and the single halving step apply once in RAW order.
+  const speedBonusFt = hasHalveRuleOverride
+    ? resolveTypedModifiersWithBreakdown(
+        (dagEval?.statModifiers ?? []).filter((m) => m.targetStat === 'speed'),
+        { selfTags }
+      ).total
+    : resolvedSpeed - baseActorSpeed;
   const effectiveLandFt = overlay?.movementModesOverride?.land ?? baseLandSpeedFt ?? BASELINE_LAND_SPEED_FT;
   const unadjustedSpeedFt = effectiveLandFt + speedBonusFt;
-  const ignoreMediumArmorSpeedPenalty =
-    dagEval?.ruleOverrides?.some(
-      (r) => r.ruleKey === DND35E_RULE_KEY.IgnoreMediumArmorSpeedPenalty && r.value === true
-    ) ?? false;
+  const ignoreMediumArmorSpeedPenalty = ruleOverrides.some(
+    (r) => r.ruleKey === DND35E_RULE_KEY.IgnoreMediumArmorSpeedPenalty && r.value === true
+  );
   const isMediumOrHeavyArmor =
     (selfTags.includes(DND35E_ARMOR_TAG.Medium) && !ignoreMediumArmorSpeedPenalty) ||
     selfTags.includes(DND35E_ARMOR_TAG.Heavy) ||
@@ -194,10 +204,7 @@ export function computeActorTacticalLandSpeedFt(
     isMediumOrHeavyArmor,
     hasUnencumberedSpeedTrait
   );
-  const ruleOverrides = dagEval?.ruleOverrides ?? [];
-  const isSlowedHalfSpeed =
-    selfTags.includes('condition:slowed') ||
-    ruleOverrides.some((r) => r.ruleKey === DND35E_RULE_KEY.HalveMovementSpeed && r.value === true);
+  const isSlowedHalfSpeed = selfTags.includes('condition:slowed') || hasHalveRuleOverride;
   const speedAfterSlowFt = isSlowedHalfSpeed
     ? Math.max(FEET_PER_GRID_SQUARE, Math.floor(armorAdjustedFt / 2 / FEET_PER_GRID_SQUARE) * FEET_PER_GRID_SQUARE)
     : armorAdjustedFt;

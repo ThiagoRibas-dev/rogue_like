@@ -51,8 +51,7 @@
           "modifiers": [],
           "ruleOverrides": [],
           "grantedTags": [
-            "air_breathing_active",
-            "breath:air"
+            "air_breathing_active"
           ],
           "grantedFeats": [],
           "virtualFeatGrants": [],

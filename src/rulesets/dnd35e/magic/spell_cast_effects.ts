@@ -133,7 +133,9 @@ const CURE_ONLY_CONDITION_SENTINELS: ReadonlySet<string> = new Set([
 const CONDITION_IMMUNITY_KEY_MAP: Readonly<Record<string, ReadonlyArray<string>>> = {
   paralyzed: [DND35E_IMMUNITY_KEY.Paralysis],
   asleep: [DND35E_IMMUNITY_KEY.Sleep],
-  stunned: [DND35E_IMMUNITY_KEY.Stunning, 'stun']
+  stunned: [DND35E_IMMUNITY_KEY.Stunning, 'stun'],
+  blinded: [DND35E_IMMUNITY_KEY.Blindness, 'blind'],
+  deafened: [DND35E_IMMUNITY_KEY.Deafness, 'deaf']
 };
 
 /** Maximum radius in feet for Healing Hymn performance aura (`30 ft`, Complete Champion p. 47). */
@@ -222,7 +224,18 @@ function extractEffectBundleDamageReduction(
   bundle: DnD35EffectBundle,
   casterLevel: number
 ): TemporaryDamageReductionEntry | undefined {
-  if (bundle.damageReduction !== undefined && bundle.damageReduction.amount > 0) {
+  if (bundle.damageReduction !== undefined) {
+    let resolvedAmount = bundle.damageReduction.amount;
+    if (bundle.damageReduction.tiers && bundle.damageReduction.tiers.length > 0) {
+      let bestMinCl = -1;
+      for (const tier of bundle.damageReduction.tiers) {
+        if (casterLevel >= tier.minCl && tier.minCl >= bestMinCl) {
+          bestMinCl = tier.minCl;
+          resolvedAmount = tier.amount;
+        }
+      }
+    }
+    if (resolvedAmount <= 0) return undefined;
     let remainingAbsorb: number | undefined;
     if (bundle.damageReduction.absorbPerCl !== undefined) {
       const scaled = bundle.damageReduction.absorbPerCl * Math.max(1, casterLevel);
@@ -233,7 +246,7 @@ function extractEffectBundleDamageReduction(
     }
     return {
       sourcePath: '',
-      amount: bundle.damageReduction.amount,
+      amount: resolvedAmount,
       bypassTags: bundle.damageReduction.bypassTags,
       ...(bundle.damageReduction.requireAllTags !== undefined
         ? { requireAllTags: bundle.damageReduction.requireAllTags }

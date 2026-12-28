@@ -30,37 +30,40 @@
     "allowsSpellResistance": false,
     "aoeShape": "single",
     "aoeRadiusFt": 0,
-    "effectBundle": {
-      "bundleId": "keen_edge_bundle",
-      "name": "Keen Edge",
-      "category": "trait",
-      "usageMode": "passive",
-      "modifiers": [
-        {
-          "id": "keen_threat_expansion",
-          "target": "threat_range",
-          "value": 1,
-          "type": "threat_expansion"
+    "effectUnits": [
+      {
+        "type": "item_overlay",
+        "unitId": "keen_edge_overlay",
+        "targetRole": "primary_target",
+        "targetItemFilter": "weapon",
+        "emitsTargetItemTag": "keen_edge_active",
+        "effectBundle": {
+          "bundleId": "keen_edge_bundle",
+          "name": "Keen Edge",
+          "category": "trait",
+          "usageMode": "passive",
+          "modifiers": [
+            {
+              "id": "keen_threat_expansion",
+              "target": "crit_threat_doubling",
+              "value": 1,
+              "type": "threat_expansion"
+            }
+          ],
+          "ruleOverrides": [],
+          "grantedTags": [
+            "keen_edge_active"
+          ],
+          "immunities": [],
+          "vulnerabilities": [],
+          "energyResistances": {},
+          "activatedAbilities": [],
+          "classSkillsAdded": [],
+          "grantedFeats": [],
+          "virtualFeatGrants": []
         }
-      ],
-      "ruleOverrides": [
-        {
-          "id": "keen_edge_override",
-          "ruleKey": "keen_threat_doubled",
-          "value": true
-        }
-      ],
-      "grantedTags": [
-        "keen_edge_active"
-      ],
-      "immunities": [],
-      "vulnerabilities": [],
-      "energyResistances": {},
-      "activatedAbilities": [],
-      "classSkillsAdded": [],
-      "grantedFeats": [],
-      "virtualFeatGrants": []
-    },
+      }
+    ],
     "tags": [
       "arcane",
       "transmutation",

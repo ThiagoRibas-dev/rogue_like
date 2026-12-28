@@ -54,14 +54,7 @@
               "type": "untyped"
             }
           ],
-          "ruleOverrides": [
-            {
-              "id": "mage_hand_rule",
-              "ruleKey": "telekinetic_object_manipulation",
-              "value": true,
-              "priority": 10
-            }
-          ],
+          "ruleOverrides": [],
           "grantedTags": [
             "mage_hand_active"
           ],

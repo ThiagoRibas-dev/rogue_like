@@ -35,17 +35,32 @@
       "name": "Blink",
       "category": "trait",
       "usageMode": "passive",
-      "modifiers": [],
-      "ruleOverrides": [
+      "modifiers": [
         {
-          "id": "blink_ethereal_override",
-          "ruleKey": "blink_ethereal_active",
-          "value": true
+          "id": "blink_incoming_miss",
+          "target": "non_visual_miss_chance",
+          "value": 50,
+          "type": "untyped"
+        },
+        {
+          "id": "blink_outgoing_miss",
+          "target": "outgoing_miss_chance",
+          "value": 20,
+          "type": "untyped"
         }
       ],
+      "ruleOverrides": [],
       "grantedTags": [
-        "blink_active",
-        "concealment:50"
+        "blink_active"
+      ],
+      "incomingDamageMultipliers": [
+        {
+          "effectTagsAny": [
+            "delivery:area",
+            "area"
+          ],
+          "multiplier": 0.5
+        }
       ],
       "immunities": [],
       "vulnerabilities": [],

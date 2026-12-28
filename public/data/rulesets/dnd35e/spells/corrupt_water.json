@@ -1,0 +1,56 @@
+{
+  "corrupt_water": {
+    "id": "corrupt_water",
+    "name": "Corrupt Water",
+    "sourceOrigin": "srd",
+    "description": "Causes stagnant water in a 10-ft radius to become foul and unfit to drink, creating a stagnant corrupted water zone (black dragon adult spell-like ability).",
+    "level": 2,
+    "levelByClass": {},
+    "levelByDomain": {},
+    "levelByAccessTag": {},
+    "school": "transmutation",
+    "descriptors": [],
+    "classification": "spell",
+    "castingTime": "standard",
+    "range": "close",
+    "duration": "1 min/level",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": false,
+      "focus": false,
+      "divineFocus": false,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": false,
+    "savingThrow": {
+      "saveType": "will",
+      "effect": "negates"
+    },
+    "targeting": {
+      "mode": "area"
+    },
+    "aoeShape": "spread",
+    "aoeRadiusFt": 10,
+    "effectUnits": [
+      {
+        "unitId": "corrupt_water_field",
+        "type": "spatial_field",
+        "targetRole": "area_occupant",
+        "fieldType": "field_corrupted_water",
+        "radiusFt": 10,
+        "anchorToCaster": false,
+        "blocksLoS": false,
+        "blocksLoE": false,
+        "suppressedTags": []
+      }
+    ],
+    "tags": [
+      "transmutation",
+      "water",
+      "hazard"
+    ]
+  }
+}

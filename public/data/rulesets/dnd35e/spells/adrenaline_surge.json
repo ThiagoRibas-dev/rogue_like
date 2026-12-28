@@ -46,6 +46,11 @@
         "unitId": "adrenaline_surge_buff",
         "type": "stat_bundle",
         "targetRole": "secondary_ally",
+        "condition": {
+          "targetTagsAll": [
+            "origin:summoned"
+          ]
+        },
         "effectBundle": {
           "bundleId": "adrenaline_surge_bundle",
           "name": "Adrenaline Surge",

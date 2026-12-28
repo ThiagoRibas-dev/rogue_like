@@ -19,11 +19,11 @@
     "range": "touch",
     "duration": "2 min/level",
     "components": {
-      "verbal": true,
+      "verbal": false,
       "somatic": true,
       "material": true,
       "focus": false,
-      "divineFocus": false,
+      "divineFocus": true,
       "sacrifice": false,
       "corrupt": false,
       "casterCosts": []
@@ -36,32 +36,31 @@
       "name": "Gaseous Form",
       "category": "trait",
       "usageMode": "passive",
-      "modifiers": [
-        {
-          "id": "gf_dr",
-          "target": "dr",
-          "value": 10,
-          "type": "untyped"
-        }
-      ],
+      "modifiers": [],
       "ruleOverrides": [
         {
           "id": "gf_flight",
-          "ruleKey": "fly_speed",
+          "ruleKey": "movement_speed_fixed:fly",
           "value": 10,
           "priority": 10
         }
       ],
+      "damageReduction": {
+        "amount": 10,
+        "bypassTags": [
+          "magic"
+        ]
+      },
       "grantedTags": [
-        "gaseous",
-        "dr:10/magic"
+        "gaseous"
       ],
       "grantedFeats": [],
       "virtualFeatGrants": [],
       "classSkillsAdded": [],
       "immunities": [
         "poison",
-        "critical_hits"
+        "critical_hits",
+        "sneak_attack"
       ],
       "vulnerabilities": [],
       "energyResistances": {},

@@ -31,7 +31,7 @@
     },
     "allowsSpellResistance": true,
     "targeting": {
-      "mode": "multi_creature",
+      "mode": "area",
       "maxClusterSpanFt": 30,
       "maxTargetsScaling": {
         "baseValue": 0,
@@ -42,17 +42,16 @@
       },
       "validTargetCategories": [
         "self",
-        "ally",
-        "creature"
+        "ally"
       ]
     },
-    "aoeShape": "single",
-    "aoeRadiusFt": 0,
+    "aoeShape": "burst",
+    "aoeRadiusFt": 30,
     "effectUnits": [
       {
         "unitId": "burrow_mass_speed",
         "type": "stat_bundle",
-        "targetRole": "primary_target",
+        "targetRole": "secondary_ally",
         "effectBundle": {
           "bundleId": "burrow_mass_bundle",
           "name": "Burrow, Mass",

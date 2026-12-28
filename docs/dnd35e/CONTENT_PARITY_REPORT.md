@@ -4,28 +4,28 @@
 
 ## 1. Executive Summary
 
-- **Ruleset files scanned:** **1832** JSON files across **21** subdirectories + **12** top-level files (`public/data/rulesets/dnd35e/`).
-- **Units evaluated:** **2498** (class `featureDetails` entries scored individually).
-- **Actionable findings (non-`wired`):** **149**
+- **Ruleset files scanned:** **1843** JSON files across **21** subdirectories + **12** top-level files (`public/data/rulesets/dnd35e/`).
+- **Units evaluated:** **2509** (class `featureDetails` entries scored individually).
+- **Actionable findings (non-`wired`):** **131**
 - **Campaigns scanned:** **5** (`default`, `dnd35e-crypt`, `megacampaign`, `realms-of-shroudgarde`, `shroudgarde`) — **50** drift records across Tiers A–C.
 
 ### Classification Totals (Unit-Level)
 
 | Classification | Units |
 | --- | ---: |
-| `wired` | 2238 |
+| `wired` | 2263 |
 | `prose-only` | 97 |
-| `tag-or-schema-mismatch` | 39 |
+| `tag-or-schema-mismatch` | 26 |
 | `missing-reference` | 0 |
-| `intentionally-narrative` | 124 |
+| `intentionally-narrative` | 123 |
 
 ### Actionable Findings by Remediation Triage
 
 | Remediation Triage | Findings |
 | --- | ---: |
 | Pure JSON Fixes (`json-only`) | 95 |
-| Engine Primitive Gaps (`engine-primitive-gap`) | 48 |
-| Schema & Tag Alignment (`schema-or-tag-alignment`) | 2 |
+| Engine Primitive Gaps (`engine-primitive-gap`) | 32 |
+| Schema & Tag Alignment (`schema-or-tag-alignment`) | 0 |
 | Cross-Campaign Drift (`cross-campaign-drift`) | 0 |
 | Manual Review / ID-Wired Verification (`manual-review`) | 4 |
 
@@ -59,7 +59,7 @@
 | `skills` | 56 | 56 | 55 | 0 | 0 | 0 | 1 |
 | `soulmelds` | 4 | 4 | 4 | 0 | 0 | 0 | 0 |
 | `species_compatibility.json` | 1 | 15 | 15 | 0 | 0 | 0 | 0 |
-| `spells` | 541 | 541 | 527 | 0 | 13 | 0 | 1 |
+| `spells` | 552 | 552 | 552 | 0 | 0 | 0 | 0 |
 | `stage_tables.json` | 1 | 19 | 19 | 0 | 0 | 0 | 0 |
 | `status.json` | 1 | 13 | 12 | 1 | 0 | 0 | 0 |
 | `subtypes` | 25 | 25 | 25 | 0 | 0 | 0 | 0 |
@@ -84,7 +84,7 @@
 | **M246** | Spells (Conj/Necro/Univ), Conditions, Diseases & Poisons | 0 | 0 | 0 | 0 | 0 |
 | **M247** | Spells — Abjuration & Divination | 0 | 0 | 0 | 0 | 0 |
 | **M248** | Spells — Evocation, Enchantment & Illusion | 0 | 0 | 0 | 0 | 0 |
-| **M249** | Spells — Transmutation | 18 | 16 | 2 | 0 | 0 |
+| **M249** | Spells — Transmutation | 0 | 0 | 0 | 0 | 0 |
 | **M250** | Items, Item Enhancements & Crafting Rules | 58 | 32 | 0 | 23 | 3 |
 | **M251** | Ruleset Status/Effects & All 5 Campaigns Alignment | 1 | 0 | 0 | 1 | 0 |
 
@@ -233,35 +233,9 @@ _0 automated findings — perform manual SRD spot-check during milestone audit._
 
 _0 automated findings — perform manual SRD spot-check during milestone audit._
 
-### M249 — Spells — Transmutation (18 findings)
+### M249 — Spells — Transmutation (0 findings)
 
-#### Engine Primitive Gaps (16)
-
-| Entry | Classification | Confidence | Code | Details |
-| --- | --- | --- | --- | --- |
-| `spells/air_breathing` | `tag-or-schema-mismatch` | `high` | `dead_tag_no_src_consumer` | Prefixed tag "breath:air" uses unregistered namespace "breath:" with zero consumers in src/. *(evidence: `air_breathing.effectUnits[0].effectBundle.grantedTags = "breath:air"`)* |
-| `spells/animate_city` | `tag-or-schema-mismatch` | `high` | `dead_tag_no_src_consumer` | Prefixed tag "settlement:min_category:small_city" uses unregistered namespace "settlement:" with zero consumers in src/. *(evidence: `animate_city.castCondition.selfTagsAll = "settlement:min_category:small_city"`)* |
-| `spells/anvil_of_the_kami` | `tag-or-schema-mismatch` | `high` | `dead_tag_no_src_consumer` | Prefixed tag "crafting:spell_substitute_5" uses unregistered namespace "crafting:" with zero consumers in src/. *(evidence: `anvil_of_the_kami.effectUnits[0].effectBundle.grantedTags = "crafting:spell_subs`)* |
-| `spells/aspect_of_the_deity` | `tag-or-schema-mismatch` | `high` | `dead_tag_no_src_consumer` | Prefixed tag "sense:darkvision_60" uses unregistered namespace "sense:" with zero consumers in src/. *(evidence: `aspect_of_the_deity.effectUnits[0].effectBundle.grantedTags = "sense:darkvision_`)* |
-| `spells/battletide` | `tag-or-schema-mismatch` | `high` | `dead_tag_no_src_consumer` | Prefixed tag "effect_group:haste_extra_attack" uses unregistered namespace "effect_group:" with zero consumers in src/. *(evidence: `battletide.effectUnits[1].effectBundle.grantedTags = "effect_group:haste_extra_a`)* |
-| `spells/blade_tempest_invocation` | `tag-or-schema-mismatch` | `high` | `dead_tag_no_src_consumer` | Prefixed tag "buff:coordinated_host" uses unregistered namespace "buff:" with zero consumers in src/. *(evidence: `blade_tempest_invocation.effectUnits[2].effectBundle.grantedTags = "buff:coordin`)* |
-| `spells/blade_tempest_invocation` | `tag-or-schema-mismatch` | `high` | `dead_tag_no_src_consumer` | Prefixed tag "debuff:hindered_malice" uses unregistered namespace "debuff:" with zero consumers in src/. *(evidence: `blade_tempest_invocation.effectUnits[1].effectBundle.grantedTags = "debuff:hinde`)* |
-| `spells/blade_tempest_invocation` | `tag-or-schema-mismatch` | `high` | `dead_tag_no_src_consumer` | Prefixed tag "sense:darkvision_60ft" uses unregistered namespace "sense:" with zero consumers in src/. *(evidence: `blade_tempest_invocation.effectUnits[2].effectBundle.grantedTags = "sense:darkvi`)* |
-| `spells/blink` | `tag-or-schema-mismatch` | `high` | `dead_tag_no_src_consumer` | Prefixed tag "concealment:50" uses unregistered namespace "concealment:" with zero consumers in src/. *(evidence: `blink.effectBundle.grantedTags = "concealment:50"`)* |
-| `spells/blink` | `tag-or-schema-mismatch` | `high` | `unknown_rule_key` | RuleOverride ruleKey "blink_ethereal_active" has no consumer in src/rulesets/dnd35e/. *(evidence: `blink.effectBundle.ruleOverrides.ruleKey = "blink_ethereal_active"`)* |
-| `spells/gaseous_form` | `tag-or-schema-mismatch` | `high` | `dead_tag_no_src_consumer` | Prefixed tag "dr:10/magic" uses unregistered namespace "dr:" with zero consumers in src/. *(evidence: `gaseous_form.effectBundle.grantedTags = "dr:10/magic"`)* |
-| `spells/haste` | `tag-or-schema-mismatch` | `high` | `dead_tag_no_src_consumer` | Prefixed tag "effect_group:haste_extra_attack" uses unregistered namespace "effect_group:" with zero consumers in src/. *(evidence: `haste.effectUnits[0].effectBundle.grantedTags = "effect_group:haste_extra_attack`)* |
-| `spells/iron_body` | `tag-or-schema-mismatch` | `high` | `dead_tag_no_src_consumer` | Prefixed tag "dr:15/adamantine" uses unregistered namespace "dr:" with zero consumers in src/. *(evidence: `iron_body.effectBundle.grantedTags = "dr:15/adamantine"`)* |
-| `spells/keen_edge` | `tag-or-schema-mismatch` | `high` | `unknown_rule_key` | RuleOverride ruleKey "keen_threat_doubled" has no consumer in src/rulesets/dnd35e/. *(evidence: `keen_edge.effectBundle.ruleOverrides.ruleKey = "keen_threat_doubled"`)* |
-| `spells/mage_hand` | `tag-or-schema-mismatch` | `high` | `unknown_rule_key` | RuleOverride ruleKey "telekinetic_object_manipulation" has no consumer in src/rulesets/dnd35e/. *(evidence: `mage_hand.effectUnits[0].effectBundle.ruleOverrides.ruleKey = "telekinetic_objec`)* |
-| `spells/shillelagh` | `tag-or-schema-mismatch` | `high` | `unknown_rule_key` | RuleOverride ruleKey "shillelagh_2d6_damage" has no consumer in src/rulesets/dnd35e/. *(evidence: `shillelagh.effectBundle.ruleOverrides.ruleKey = "shillelagh_2d6_damage"`)* |
-
-#### Schema & Tag Alignment (2)
-
-| Entry | Classification | Confidence | Code | Details |
-| --- | --- | --- | --- | --- |
-| `spells/iron_body` | `tag-or-schema-mismatch` | `medium` | `unrecognized_immunity_token` | Immunity token "blindness" in immunities[] has no canonical key or literal consumer in src/. *(evidence: `iron_body.effectBundle.immunities = "blindness"`)* |
-| `spells/iron_body` | `tag-or-schema-mismatch` | `medium` | `unrecognized_immunity_token` | Immunity token "deafness" in immunities[] has no canonical key or literal consumer in src/. *(evidence: `iron_body.effectBundle.immunities = "deafness"`)* |
+_0 automated findings — perform manual SRD spot-check during milestone audit._
 
 ### M250 — Items, Item Enhancements & Crafting Rules (58 findings)
 

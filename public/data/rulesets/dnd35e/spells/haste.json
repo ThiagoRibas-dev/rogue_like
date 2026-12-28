@@ -35,11 +35,17 @@
       "effect": "harmless"
     },
     "targeting": {
-      "mode": "multi_creature",
-      "maxClusterSpanFt": 30
+      "mode": "area",
+      "maxClusterSpanFt": 30,
+      "maxTargetsScaling": {
+        "baseValue": 0,
+        "perCL": 1,
+        "clStepInterval": 1,
+        "startAboveCL": 0
+      }
     },
-    "aoeShape": "single",
-    "aoeRadiusFt": 0,
+    "aoeShape": "burst",
+    "aoeRadiusFt": 30,
     "effectUnits": [
       {
         "type": "stat_bundle",
@@ -84,8 +90,7 @@
           ],
           "ruleOverrides": [],
           "grantedTags": [
-            "haste_active",
-            "effect_group:haste_extra_attack"
+            "haste_active"
           ],
           "immunities": [],
           "vulnerabilities": [],

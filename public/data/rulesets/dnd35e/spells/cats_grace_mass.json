@@ -35,7 +35,7 @@
       "effect": "harmless"
     },
     "targeting": {
-      "mode": "multi_creature",
+      "mode": "area",
       "maxClusterSpanFt": 30,
       "maxTargetsScaling": {
         "baseValue": 0,
@@ -46,17 +46,16 @@
       },
       "validTargetCategories": [
         "self",
-        "ally",
-        "creature"
+        "ally"
       ]
     },
-    "aoeShape": "single",
-    "aoeRadiusFt": 0,
+    "aoeShape": "burst",
+    "aoeRadiusFt": 30,
     "effectUnits": [
       {
         "unitId": "cats_grace_mass_dex",
         "type": "stat_bundle",
-        "targetRole": "primary_target",
+        "targetRole": "secondary_ally",
         "effectBundle": {
           "bundleId": "cats_grace_mass_bundle",
           "name": "Cat's Grace, Mass",

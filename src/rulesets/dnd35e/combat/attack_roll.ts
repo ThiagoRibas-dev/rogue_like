@@ -27,6 +27,8 @@ export interface AttackRollParams {
   readonly concealmentMissChancePercent?: number;
   /** Independent non-visual miss chance % (e.g., *Incorporeal* 50%), never bypassed by visual senses or plain Blind-Fight. */
   readonly nonVisualMissChancePercent?: number;
+  /** Attacker-side outgoing miss chance % (e.g., *Blink* 20%). */
+  readonly outgoingMissChancePercent?: number;
   readonly fortificationPercent?: number;
   readonly hasBlindFight?: boolean;
   /** True only when an ability explicitly allows rerolling non-visual miss chance (e.g., Smite vs. Incorporeal). */
@@ -138,6 +140,25 @@ export function resolveAttackRoll(params: AttackRollParams): AttackResolutionRes
       missedNonVisual = reroll <= nonVisualMissChance;
     }
     if (missedNonVisual) {
+      return {
+        missedDueToConcealment: true,
+        missedDueToNonVisual: true,
+        hit: false,
+        isThreat: false,
+        isCriticalConfirmed: false,
+        naturalAttackRoll: 0,
+        totalAttackRoll: 0,
+        totalDamage: 0,
+        baseMultipliedDamage: 0,
+        unmultipliedExtraDamage: 0
+      };
+    }
+  }
+
+  const outgoingMissChance = params.outgoingMissChancePercent ?? 0;
+  if (outgoingMissChance > 0) {
+    const outRoll = Math.floor(rng.getUniform() * PERCENT_ROLL_MODULUS) + 1;
+    if (outRoll <= outgoingMissChance) {
       return {
         missedDueToConcealment: true,
         missedDueToNonVisual: true,

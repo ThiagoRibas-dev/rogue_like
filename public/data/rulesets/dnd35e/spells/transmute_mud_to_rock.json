@@ -1,0 +1,63 @@
+{
+  "transmute_mud_to_rock": {
+    "id": "transmute_mud_to_rock",
+    "name": "Transmute Mud to Rock",
+    "sourceOrigin": "srd",
+    "description": "Transforms normal mud or quicksand of any depth into soft stone (sandstone or a similar soft mineral) permanently.",
+    "level": 5,
+    "levelByClass": {
+      "druid": 5,
+      "sorcerer": 5,
+      "wizard": 5
+    },
+    "levelByDomain": {},
+    "levelByAccessTag": {},
+    "school": "transmutation",
+    "descriptors": [
+      "earth"
+    ],
+    "classification": "spell",
+    "castingTime": "standard",
+    "range": "medium",
+    "duration": "permanent",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": true,
+      "focus": false,
+      "divineFocus": true,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": false,
+    "savingThrow": {
+      "saveType": "ref",
+      "effect": "negates"
+    },
+    "aoeShape": "burst",
+    "aoeRadiusFt": 10,
+    "effectUnits": [
+      {
+        "unitId": "mud_to_rock_sculpt",
+        "targetRole": "area_occupant",
+        "type": "terrain_sculpt",
+        "sculptMode": "transmute",
+        "requiredSourceTags": [
+          "mud",
+          "liquid",
+          "terrain"
+        ],
+        "targetTileId": "stone_floor",
+        "radiusTiles": 1
+      }
+    ],
+    "tags": [
+      "arcane",
+      "divine",
+      "transmutation",
+      "earth",
+      "terrain"
+    ]
+  }
+}

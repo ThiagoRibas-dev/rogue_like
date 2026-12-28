@@ -10,7 +10,8 @@
       "cleric": 2,
       "druid": 2,
       "sorcerer": 2,
-      "wizard": 2
+      "wizard": 2,
+      "spellthief": 2
     },
     "levelByDomain": {},
     "levelByAccessTag": {},

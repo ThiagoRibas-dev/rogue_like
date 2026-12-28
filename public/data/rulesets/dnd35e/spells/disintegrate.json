@@ -33,6 +33,9 @@
       "saveType": "fort",
       "effect": "partial"
     },
+    "targeting": {
+      "mode": "ray"
+    },
     "aoeShape": "single",
     "aoeRadiusFt": 0,
     "effectUnits": [

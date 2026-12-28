@@ -7,7 +7,9 @@
     "levelByClass": {
       "cleric": 5
     },
-    "levelByDomain": {},
+    "levelByDomain": {
+      "strength": 5
+    },
     "levelByAccessTag": {},
     "school": "transmutation",
     "descriptors": [],
@@ -28,58 +30,149 @@
     "allowsSpellResistance": false,
     "aoeShape": "single",
     "aoeRadiusFt": 0,
-    "effectBundle": {
-      "bundleId": "righteous_might_bundle",
-      "name": "Righteous Might",
-      "category": "trait",
-      "usageMode": "passive",
-      "modifiers": [
-        {
-          "id": "rm_size",
-          "target": "size",
-          "value": 1,
-          "type": "size_step"
-        },
-        {
-          "id": "rm_str",
-          "target": "str",
-          "value": 4,
-          "type": "size"
-        },
-        {
-          "id": "rm_con",
-          "target": "con",
-          "value": 2,
-          "type": "size"
-        },
-        {
-          "id": "rm_na",
-          "target": "natural_armor",
-          "value": 2,
-          "type": "enhancement"
+    "effectUnits": [
+      {
+        "unitId": "righteous_might_size_and_stats",
+        "type": "stat_bundle",
+        "targetRole": "caster",
+        "effectBundle": {
+          "bundleId": "righteous_might_bundle",
+          "name": "Righteous Might",
+          "category": "trait",
+          "usageMode": "passive",
+          "modifiers": [
+            {
+              "id": "rm_size",
+              "target": "size",
+              "value": 1,
+              "type": "size_step"
+            },
+            {
+              "id": "rm_str",
+              "target": "str",
+              "value": 4,
+              "type": "size"
+            },
+            {
+              "id": "rm_con",
+              "target": "con",
+              "value": 2,
+              "type": "size"
+            },
+            {
+              "id": "rm_na",
+              "target": "natural_armor",
+              "value": 2,
+              "type": "natural_armor_enhancement"
+            }
+          ],
+          "ruleOverrides": [],
+          "grantedTags": [
+            "righteous_might_active",
+            "enlarged"
+          ],
+          "grantedFeats": [],
+          "virtualFeatGrants": [],
+          "classSkillsAdded": [],
+          "immunities": [],
+          "vulnerabilities": [],
+          "energyResistances": {},
+          "activatedAbilities": []
         }
-      ],
-      "ruleOverrides": [
-        {
-          "id": "rm_dr",
-          "ruleKey": "damage_reduction",
-          "value": 3,
-          "priority": 10
+      },
+      {
+        "unitId": "righteous_might_dr_good_caster",
+        "type": "stat_bundle",
+        "targetRole": "caster",
+        "condition": {
+          "targetTagsAny": [
+            "alignment:good"
+          ]
+        },
+        "effectBundle": {
+          "bundleId": "righteous_might_dr_evil_bypass",
+          "name": "Righteous Might DR (Evil)",
+          "category": "trait",
+          "usageMode": "passive",
+          "modifiers": [],
+          "ruleOverrides": [],
+          "damageReduction": {
+            "amount": 3,
+            "bypassTags": [
+              "evil"
+            ],
+            "tiers": [
+              {
+                "minCl": 1,
+                "amount": 3
+              },
+              {
+                "minCl": 12,
+                "amount": 6
+              },
+              {
+                "minCl": 15,
+                "amount": 9
+              }
+            ]
+          },
+          "grantedTags": [],
+          "grantedFeats": [],
+          "virtualFeatGrants": [],
+          "classSkillsAdded": [],
+          "immunities": [],
+          "vulnerabilities": [],
+          "energyResistances": {},
+          "activatedAbilities": []
         }
-      ],
-      "grantedTags": [
-        "righteous_might_active",
-        "enlarged"
-      ],
-      "grantedFeats": [],
-      "virtualFeatGrants": [],
-      "classSkillsAdded": [],
-      "immunities": [],
-      "vulnerabilities": [],
-      "energyResistances": {},
-      "activatedAbilities": []
-    },
-    "effectUnits": [],
+      },
+      {
+        "unitId": "righteous_might_dr_other_caster",
+        "type": "stat_bundle",
+        "targetRole": "caster",
+        "condition": {
+          "targetTagsNone": [
+            "alignment:good"
+          ]
+        },
+        "effectBundle": {
+          "bundleId": "righteous_might_dr_good_bypass",
+          "name": "Righteous Might DR (Good)",
+          "category": "trait",
+          "usageMode": "passive",
+          "modifiers": [],
+          "ruleOverrides": [],
+          "damageReduction": {
+            "amount": 3,
+            "bypassTags": [
+              "good"
+            ],
+            "tiers": [
+              {
+                "minCl": 1,
+                "amount": 3
+              },
+              {
+                "minCl": 12,
+                "amount": 6
+              },
+              {
+                "minCl": 15,
+                "amount": 9
+              }
+            ]
+          },
+          "grantedTags": [],
+          "grantedFeats": [],
+          "virtualFeatGrants": [],
+          "classSkillsAdded": [],
+          "immunities": [],
+          "vulnerabilities": [],
+          "energyResistances": {},
+          "activatedAbilities": []
+        }
+      }
+    ],
     "tags": [
       "divine",
       "transmutation",

@@ -1,0 +1,112 @@
+{
+  "enlarge_person_mass": {
+    "id": "enlarge_person_mass",
+    "name": "Enlarge Person, Mass",
+    "sourceOrigin": "srd",
+    "description": "Causes instant growth of 1 humanoid creature/level within 30 ft (+1 size step, +2 size Str, -2 size Dex).",
+    "level": 4,
+    "levelByClass": {
+      "sorcerer": 4,
+      "wizard": 4
+    },
+    "levelByDomain": {},
+    "levelByAccessTag": {},
+    "school": "transmutation",
+    "descriptors": [],
+    "classification": "spell",
+    "castingTime": "1_round",
+    "range": "close",
+    "duration": "1 min/level",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": true,
+      "focus": false,
+      "divineFocus": false,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": true,
+    "savingThrow": {
+      "saveType": "fort",
+      "effect": "negates"
+    },
+    "targeting": {
+      "mode": "area",
+      "maxClusterSpanFt": 30,
+      "maxTargetsScaling": {
+        "baseValue": 0,
+        "perCL": 1,
+        "clStepInterval": 1,
+        "startAboveCL": 0
+      },
+      "validTargetCategories": [
+        "self",
+        "ally"
+      ]
+    },
+    "aoeShape": "burst",
+    "aoeRadiusFt": 30,
+    "effectUnits": [
+      {
+        "type": "stat_bundle",
+        "unitId": "enlarge_mass_bundle",
+        "targetRole": "secondary_ally",
+        "condition": {
+          "targetTagsAll": [
+            "type:humanoid"
+          ]
+        },
+        "savingThrow": {
+          "saveType": "fort",
+          "effect": "negates"
+        },
+        "allowsSpellResistance": true,
+        "effectBundle": {
+          "bundleId": "enlarge_person_mass_bundle",
+          "name": "Enlarge Person, Mass",
+          "category": "trait",
+          "usageMode": "passive",
+          "modifiers": [
+            {
+              "id": "enlarge_mass_size_step",
+              "target": "size",
+              "value": 1,
+              "type": "size_step"
+            },
+            {
+              "id": "enlarge_mass_str",
+              "target": "str",
+              "value": 2,
+              "type": "size"
+            },
+            {
+              "id": "enlarge_mass_dex",
+              "target": "dex",
+              "value": -2,
+              "type": "size"
+            }
+          ],
+          "ruleOverrides": [],
+          "grantedTags": [
+            "enlarged"
+          ],
+          "immunities": [],
+          "vulnerabilities": [],
+          "energyResistances": {},
+          "activatedAbilities": [],
+          "classSkillsAdded": [],
+          "grantedFeats": [],
+          "virtualFeatGrants": []
+        }
+      }
+    ],
+    "tags": [
+      "arcane",
+      "transmutation",
+      "size_change",
+      "mass"
+    ]
+  }
+}

@@ -22,7 +22,7 @@
       "verbal": true,
       "somatic": true,
       "material": false,
-      "focus": false,
+      "focus": true,
       "divineFocus": false,
       "sacrifice": false,
       "corrupt": false,
@@ -43,19 +43,18 @@
       "name": "Fly",
       "category": "trait",
       "usageMode": "passive",
-      "modifiers": [
-        {
-          "id": "fly_speed_bonus",
-          "target": "speed",
-          "value": 60,
-          "type": "enhancement"
-        }
-      ],
+      "modifiers": [],
       "ruleOverrides": [
         {
           "id": "fly_override",
           "ruleKey": "can_fly",
           "value": true
+        },
+        {
+          "id": "fly_fixed_speed",
+          "ruleKey": "movement_speed_fixed:fly",
+          "value": 60,
+          "priority": 10
         }
       ],
       "grantedTags": [

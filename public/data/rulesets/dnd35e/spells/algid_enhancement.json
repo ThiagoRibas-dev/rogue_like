@@ -43,24 +43,32 @@
         "unitId": "algid_buff",
         "type": "stat_bundle",
         "targetRole": "secondary_ally",
+        "condition": {
+          "targetTagsAny": [
+            "subtype:cold"
+          ]
+        },
         "statScalingRules": {
           "ac": {
             "baseValue": 1,
             "perCL": 1,
             "clStepInterval": 3,
-            "startAboveCL": 1
+            "startAboveCL": 1,
+            "maxCap": 6
           },
           "attack": {
             "baseValue": 1,
             "perCL": 1,
             "clStepInterval": 3,
-            "startAboveCL": 1
+            "startAboveCL": 1,
+            "maxCap": 6
           },
           "saves": {
             "baseValue": 2,
             "perCL": 1,
             "clStepInterval": 3,
-            "startAboveCL": 1
+            "startAboveCL": 1,
+            "maxCap": 7
           }
         },
         "effectBundle": {

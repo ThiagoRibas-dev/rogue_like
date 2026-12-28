@@ -34,10 +34,21 @@
       "effect": "harmless"
     },
     "targeting": {
-      "mode": "multi_creature"
+      "mode": "area",
+      "maxClusterSpanFt": 20,
+      "maxTargetsScaling": {
+        "baseValue": 0,
+        "perCL": 1,
+        "clStepInterval": 1,
+        "startAboveCL": 0
+      },
+      "validTargetCategories": [
+        "self",
+        "ally"
+      ]
     },
-    "aoeShape": "single",
-    "aoeRadiusFt": 0,
+    "aoeShape": "burst",
+    "aoeRadiusFt": 20,
     "effectBundle": {
       "bundleId": "feather_fall_bundle",
       "name": "Feather Fall",

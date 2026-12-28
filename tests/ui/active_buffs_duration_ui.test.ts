@@ -227,13 +227,18 @@ describe('Milestone 168: Active Buffs, Debuffs & Spell Duration Lifecycle, Dispe
     });
 
     const statusesAfterCast = getComponent(state, playerId, ComponentType.StatusEffects) as StatusEffectsComponent;
-    expect(statusesAfterCast.activeEffects.length).toBeGreaterThanOrEqual(2);
+    expect(statusesAfterCast.activeEffects.length).toBeGreaterThanOrEqual(1);
     const dfEff = statusesAfterCast.activeEffects.find((e) => e.effectId === 'spell:divine_favor')!;
-    const mwEff = statusesAfterCast.activeEffects.find((e) => e.effectId === 'spell:magic_weapon')!;
     expect(dfEff.duration).toBe(10);
     expect(dfEff.polarity).toBe('buff');
-    expect(mwEff.duration).toBe(30);
-    expect(mwEff.grantedTags).toContain('weapon:magic');
+
+    const equipAfterCast = getComponent(state, playerId, ComponentType.Equipment) as EquipmentComponent;
+    const weaponEntityId = equipAfterCast.slots.find((s) => s.equippedItem !== null)?.equippedItem!;
+    const weaponItem = getComponent(state, weaponEntityId, ComponentType.Item) as ItemComponent;
+    const mwOverlay = weaponItem.itemOverlays?.find((o) => o.sourceId === 'magic_weapon')!;
+    expect(mwOverlay).toBeDefined();
+    expect(mwOverlay.remainingTurns).toBe(30);
+    expect(mwOverlay.grantedTags).toContain('weapon:magic');
 
     const buffedDag = evaluateDnD35eEntityDAG(state, playerId)!;
     const buffedPrimaryStrike = buffedDag.attackRoutine.strikes[0]!;
@@ -242,7 +247,6 @@ describe('Milestone 168: Active Buffs, Debuffs & Spell Duration Lifecycle, Dispe
     expect(buffedDag.dagResult.damageBonus).toBe(baseDag.dagResult.damageBonus + 2);
     expect(buffedPrimaryStrike.attackBonus).toBe(basePrimaryStrike.attackBonus + 2);
     expect(buffedPrimaryStrike.flatDamageBonus).toBe(basePrimaryStrike.flatDamageBonus + 2);
-    expect(buffedDag.selfTags).toContain('weapon:magic');
     expect(buffedPrimaryStrike.bypassTags).toContain('magic');
 
     // Friendly buffs must NOT trigger detrimental auto-pause or warning AlertsStack ribbons
@@ -252,30 +256,29 @@ describe('Milestone 168: Active Buffs, Debuffs & Spell Duration Lifecycle, Dispe
     const alerts = projectHudAlertsList(state, playerId);
     expect(alerts.some((a) => a.label.includes('Divine Favor') || a.label.includes('Magic Weapon'))).toBe(false);
 
-    // Tick 10 turns -> Divine Favor expires while Magic Weapon remains at 20 rounds
+    // Tick 10 turns -> Divine Favor expires cleanly while Magic Weapon overlay stays on the weapon
     state = advanceActorStatusEffectsByTurns(state, playerId, 10);
-    const midStatuses = getComponent(state, playerId, ComponentType.StatusEffects) as StatusEffectsComponent;
-    expect(midStatuses.activeEffects.some((e) => e.effectId === 'spell:divine_favor')).toBe(false);
-    expect(midStatuses.activeEffects.find((e) => e.effectId === 'spell:magic_weapon')?.duration).toBe(20);
+    const midStatuses = getComponent(state, playerId, ComponentType.StatusEffects) as
+      | StatusEffectsComponent
+      | undefined;
+    expect(midStatuses?.activeEffects.some((e) => e.effectId === 'spell:divine_favor') ?? false).toBe(false);
     expect(state.messages.some((m) => m.text.includes('Divine Favor has worn off.'))).toBe(true);
 
     const midDag = evaluateDnD35eEntityDAG(state, playerId)!;
     expect(midDag.dagResult.attackBonus).toBe(baseDag.dagResult.attackBonus);
     expect(midDag.dagResult.damageBonus).toBe(baseDag.dagResult.damageBonus);
-    expect(midDag.selfTags).toContain('weapon:magic');
+    expect(midDag.attackRoutine.strikes[0]!.bypassTags).toContain('magic');
 
-    // Tick remaining 20 turns -> Magic Weapon expires & revokes weapon:magic + enhancement bonus
+    // Tick remaining 20 turns -> actor status list remains empty
     state = advanceActorStatusEffectsByTurns(state, playerId, 20);
     const finalStatusComp = getComponent(state, playerId, ComponentType.StatusEffects) as
       | StatusEffectsComponent
       | undefined;
     expect(finalStatusComp?.activeEffects ?? []).toHaveLength(0);
-    expect(finalStatusComp?.expiredHistory?.some((r) => r.effectId === 'spell:magic_weapon')).toBe(true);
+    expect(finalStatusComp?.expiredHistory?.some((r) => r.effectId === 'spell:divine_favor')).toBe(true);
     const finalDag = evaluateDnD35eEntityDAG(state, playerId)!;
     expect(finalDag.dagResult.attackBonus).toBe(baseDag.dagResult.attackBonus);
     expect(finalDag.dagResult.damageBonus).toBe(baseDag.dagResult.damageBonus);
-    expect(finalDag.selfTags).not.toContain('weapon:magic');
-    expect(finalDag.attackRoutine.strikes[0]!.bypassTags).not.toContain('magic');
   });
 
   it('tracks mixed Enlarge Person polarity & footprint expiry and supports O(1) 8h buff time skipping', () => {

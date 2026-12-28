@@ -679,7 +679,7 @@ export const dnd35eRulesetContract: RulesetContract = {
       return false;
     }
     const dndData = getDnD35EntityData(state as GameState, entityId);
-    if (dndData.planarPhase === 'ethereal') {
+    if (dndData.planarPhase === 'ethereal' || dndData.planarPhase === 'blinking') {
       return true;
     }
     const dag = evaluateDnD35eEntityDAG(state as GameState, entityId);

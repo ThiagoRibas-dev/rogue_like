@@ -6,6 +6,7 @@ import { resolveActorEffectiveSensoryProfile } from '../../../src/rulesets/dnd35
 import { getDnD35EntityData } from '../../../src/rulesets/dnd35e/srd_registry.ts';
 import { ComponentType, type FighterComponent, type FieldComponent } from '../../../src/types/components.types.ts';
 import { getComponent, queryEntities } from '../../../src/core/ecs/ecs_core.ts';
+import { initRNG } from '../../../src/core/rng.ts';
 import { buildAuthorableSpellArena, runAuthorableSpellBatch } from './_helpers/m222c_spell_arena.ts';
 
 const AUTHORABLE_SPELLS_A: ReadonlyArray<string> = [
@@ -24,7 +25,7 @@ const AUTHORABLE_SPELLS_A: ReadonlyArray<string> = [
   'armor_of_darkness', 'armor_piercing_missile', 'armored_vermin', 'arrow_mind',
   'aspect_of_the_deity', 'aspect_of_the_deity_lesser', 'aspect_of_the_icy_hunter',
   'aspect_of_the_platinum_dragon', 'attraction', 'attune_form', 'augment_familiar',
-  'augment_truefiend', 'augment_truefriend', 'aura_against_flame', 'aura_of_cold_greater',
+  'augment_truefriend', 'aura_against_flame', 'aura_of_cold_greater',
   'aura_of_cold_lesser', 'aura_of_evasion', 'aura_of_glory', 'aura_of_power', 'aura_of_vitality',
   'avoid_planar_effects', 'awaken_sin', 'awaken_the_mind', 'awaken_the_spirit'
 ];
@@ -41,6 +42,7 @@ describe('Wave 222C-1: Exhaustive Authorable Spells Batch A (82 Spells)', () => 
   }, 15_000);
 
   test('live mechanical verification for representative A spells (stat buffs, temp HP, damage, fields)', () => {
+    initRNG(22205);
     const wizId = ARENA.castersByClass['wizard']!;
     const clrId = ARENA.castersByClass['cleric']!;
 

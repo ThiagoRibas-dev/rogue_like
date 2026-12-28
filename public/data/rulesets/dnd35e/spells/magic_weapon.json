@@ -34,38 +34,23 @@
     "allowsSpellResistance": false,
     "aoeShape": "single",
     "aoeRadiusFt": 0,
-    "effectBundle": {
-      "bundleId": "magic_weapon_bundle",
-      "name": "Magic Weapon",
-      "category": "trait",
-      "usageMode": "passive",
-      "modifiers": [
-        {
-          "id": "mw_atk",
-          "target": "attack",
-          "value": 1,
-          "type": "enhancement"
+    "effectUnits": [
+      {
+        "type": "item_overlay",
+        "unitId": "mw_overlay_unit",
+        "targetRole": "primary_target",
+        "targetItemFilter": "weapon",
+        "enhancementScaling": {
+          "baseValue": 1,
+          "perCL": 0,
+          "clStepInterval": 1,
+          "startAboveCL": 0,
+          "minCap": 1,
+          "maxCap": 1
         },
-        {
-          "id": "mw_dmg",
-          "target": "damage",
-          "value": 1,
-          "type": "enhancement"
-        }
-      ],
-      "ruleOverrides": [],
-      "grantedTags": [
-        "weapon:magic"
-      ],
-      "grantedFeats": [],
-      "virtualFeatGrants": [],
-      "classSkillsAdded": [],
-      "immunities": [],
-      "vulnerabilities": [],
-      "energyResistances": {},
-      "activatedAbilities": []
-    },
-    "effectUnits": [],
+        "emitsTargetItemTag": "weapon:magic"
+      }
+    ],
     "tags": [
       "transmutation",
       "buff",

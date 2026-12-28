@@ -12,7 +12,9 @@ import { advanceWorldTimeBulk } from '../../../systems/world_time_skip.ts';
 import { ComponentType, type InventoryComponent, toItemInstanceId } from '../../../types/components.types.ts';
 import type { EntityId, GameState } from '../../../types/game-state.types.ts';
 import { DND35E_CP_PER_GP } from '../currency.ts';
-import { DND35E_RITUAL_TAG } from '../constants/protocol_keys.constants.ts';
+import { DND35E_RITUAL_TAG, DND35E_STAT_TARGET } from '../constants/protocol_keys.constants.ts';
+import { evaluateDnD35eEntityDAG } from '../cartridge/dnd35e_dag_adapter.ts';
+import { resolveTypedModifiers } from '../modifiers/stacking_engine.ts';
 import { evaluateAndSpendCooperativeDnD35eXp, evaluateAndSpendDnD35eXp } from '../progression/xp_expenditure.ts';
 import { getDnD35EntityData } from '../srd_registry.ts';
 import { type DnD35ItemCreationProfile, getDnD35SystemContent } from '../types/dnd35e_system.types.ts';
@@ -76,6 +78,23 @@ function providersSatisfyPrerequisite(
   request: ItemConstructionRequest
 ): boolean {
   const targetSpellId = request.spellOrPowerOrManeuverId;
+  const sys = getDnD35SystemContent(state.campaign);
+  const prereqEffectTags: string[] = [`item_kind:${request.itemKind}`];
+  if (targetSpellId !== undefined) {
+    const matchedSpell = sys?.spells?.[targetSpellId];
+    const matchedPower = sys?.psionicPowers?.[targetSpellId];
+    const matchedManeuver = sys?.maneuvers?.[targetSpellId];
+    if (matchedSpell) {
+      prereqEffectTags.push('crafting_prereq:spell', `school:${matchedSpell.school}`);
+      for (const desc of matchedSpell.descriptors) prereqEffectTags.push(`descriptor:${desc}`);
+    } else if (matchedPower) {
+      prereqEffectTags.push('crafting_prereq:power');
+    } else if (matchedManeuver) {
+      prereqEffectTags.push('crafting_prereq:maneuver');
+    } else {
+      prereqEffectTags.push('crafting_prereq:spell');
+    }
+  }
   for (const pid of providerIds) {
     const pData = getDnD35EntityData(state, pid);
     if (request.deityId && pData.deityId === request.deityId) return true;
@@ -86,6 +105,18 @@ function providersSatisfyPrerequisite(
     const hasPower = Object.values(pData.knownPsionicPowersByClass ?? {}).some((l) => l.includes(targetSpellId));
     const hasManeuver = (pData.knownManeuvers ?? []).includes(targetSpellId);
     if (hasSpell || hasPower || hasManeuver) return true;
+
+    const pDag = evaluateDnD35eEntityDAG(state as GameState, pid, { effectTags: prereqEffectTags });
+    const subMods = (pDag?.statModifiers ?? []).filter(
+      (m) => m.targetStat === DND35E_STAT_TARGET.CraftingPrereqSubstituteMaxLevel
+    );
+    if (subMods.length > 0) {
+      const maxSubstitutedLevel = resolveTypedModifiers(subMods, {
+        selfTags: pDag?.selfTags ?? [],
+        effectTags: prereqEffectTags
+      });
+      if (maxSubstitutedLevel >= request.spellOrPowerLevel) return true;
+    }
   }
   return targetSpellId === undefined && request.deityId === undefined;
 }

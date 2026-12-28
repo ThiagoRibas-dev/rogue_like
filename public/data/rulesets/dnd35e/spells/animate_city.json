@@ -38,8 +38,7 @@
     "minSettlementCategoryId": "small_city",
     "castCondition": {
       "selfTagsAll": [
-        "context:in_settlement",
-        "settlement:min_category:small_city"
+        "context:in_settlement"
       ]
     },
     "effectUnits": [

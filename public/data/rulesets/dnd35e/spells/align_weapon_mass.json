@@ -28,22 +28,92 @@
     },
     "allowsSpellResistance": true,
     "targeting": {
-      "mode": "multi_creature",
+      "mode": "area",
       "maxClusterSpanFt": 30,
+      "maxTargetsScaling": {
+        "baseValue": 0,
+        "perCL": 1,
+        "clStepInterval": 1,
+        "startAboveCL": 0
+      },
       "validTargetCategories": [
         "self",
         "ally"
       ]
     },
-    "aoeShape": "single",
-    "aoeRadiusFt": 0,
+    "aoeShape": "burst",
+    "aoeRadiusFt": 30,
     "effectUnits": [
       {
-        "unitId": "align_weapon_mass_ov",
+        "unitId": "align_weapon_mass_good",
         "type": "item_overlay",
         "targetRole": "secondary_ally",
         "targetItemFilter": "weapon",
-        "emitsTargetItemTag": "weapon:aligned"
+        "condition": {
+          "selfTagsAny": [
+            "alignment:good"
+          ]
+        },
+        "emitsTargetItemTag": "bypass:good"
+      },
+      {
+        "unitId": "align_weapon_mass_evil",
+        "type": "item_overlay",
+        "targetRole": "secondary_ally",
+        "targetItemFilter": "weapon",
+        "condition": {
+          "selfTagsAny": [
+            "alignment:evil"
+          ]
+        },
+        "emitsTargetItemTag": "bypass:evil"
+      },
+      {
+        "unitId": "align_weapon_mass_lawful",
+        "type": "item_overlay",
+        "targetRole": "secondary_ally",
+        "targetItemFilter": "weapon",
+        "condition": {
+          "selfTagsAny": [
+            "alignment:lawful"
+          ],
+          "selfTagsNone": [
+            "alignment:good",
+            "alignment:evil"
+          ]
+        },
+        "emitsTargetItemTag": "bypass:lawful"
+      },
+      {
+        "unitId": "align_weapon_mass_chaotic",
+        "type": "item_overlay",
+        "targetRole": "secondary_ally",
+        "targetItemFilter": "weapon",
+        "condition": {
+          "selfTagsAny": [
+            "alignment:chaotic"
+          ],
+          "selfTagsNone": [
+            "alignment:good",
+            "alignment:evil"
+          ]
+        },
+        "emitsTargetItemTag": "bypass:chaotic"
+      },
+      {
+        "unitId": "align_weapon_mass_neutral_fallback",
+        "type": "item_overlay",
+        "targetRole": "secondary_ally",
+        "targetItemFilter": "weapon",
+        "condition": {
+          "selfTagsNone": [
+            "alignment:good",
+            "alignment:evil",
+            "alignment:lawful",
+            "alignment:chaotic"
+          ]
+        },
+        "emitsTargetItemTag": "bypass:good"
       }
     ],
     "tags": [

@@ -63,7 +63,8 @@ const WEAPON_SCOPED_TARGET_STATS: ReadonlySet<string> = new Set([
   'crit_threat_doubling',
   'extra_full_bab_attacks',
   'strike_attack',
-  'strike_damage'
+  'strike_damage',
+  'weapon_damage_size_step'
 ]);
 
 /** Effective enhancement bonus increase (+2) granted by a Bane weapon against its designated foe (DMG p. 224). */

@@ -54,6 +54,7 @@ export interface DnD35ResolvedActorStats {
   readonly magicalConcealmentPercent?: number | undefined;
   readonly naturalConcealmentPercent?: number | undefined;
   readonly nonVisualMissChancePercent?: number | undefined;
+  readonly outgoingMissChancePercent?: number | undefined;
   readonly flankingBonus?: number | undefined;
   readonly initiativeBonus?: number | undefined;
   readonly initiative?: number | undefined;

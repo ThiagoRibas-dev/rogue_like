@@ -54,15 +54,15 @@
           "name": "Armor Lock",
           "category": "trait",
           "usageMode": "passive",
-          "modifiers": [
+          "modifiers": [],
+          "ruleOverrides": [
             {
-              "id": "al_spd",
-              "target": "speed",
-              "value": -20,
-              "type": "untyped"
+              "id": "al_half_speed",
+              "ruleKey": "halve_movement_speed",
+              "value": true,
+              "priority": 10
             }
           ],
-          "ruleOverrides": [],
           "grantedTags": [
             "armor_lock_active"
           ],

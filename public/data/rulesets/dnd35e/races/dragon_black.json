@@ -794,6 +794,14 @@
           "scalingAbility": "cha"
         }
       ],
+      "6": [
+        {
+          "spellId": "corrupt_water",
+          "usesPerDay": 1,
+          "casterLevelFormula": "tier_or_caster_level",
+          "scalingAbility": "cha"
+        }
+      ],
       "8": [
         {
           "spellId": "plant_growth",

@@ -865,6 +865,9 @@ export const DND35E_STAT_TARGET = {
   MagicalConcealment: 'magical_concealment',
   NaturalConcealment: 'natural_concealment',
   NonVisualMissChance: 'non_visual_miss_chance',
+  OutgoingMissChance: 'outgoing_miss_chance',
+  WeaponDamageSizeStep: 'weapon_damage_size_step',
+  CraftingPrereqSubstituteMaxLevel: 'crafting_prereq_substitute_max_level',
   DivinationWardDc: 'divination_ward_dc'
 } as const;
 
@@ -953,6 +956,8 @@ export const DND35E_IMMUNITY_KEY = {
   Phantasm: 'phantasm',
   Suffocation: 'suffocation',
   Drowning: 'drowning',
+  Blindness: 'blindness',
+  Deafness: 'deafness',
   Prone: 'prone'
 } as const;
 

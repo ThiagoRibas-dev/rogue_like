@@ -38,10 +38,15 @@
         "unitId": "command_plants_charm",
         "targetRole": "primary_target",
         "type": "condition",
+        "condition": {
+          "targetTagsAll": [
+            "type:plant"
+          ]
+        },
         "conditionId": "charmed",
         "durationRoundsScaling": {
-          "baseValue": 14400,
-          "perCL": 0,
+          "baseValue": 0,
+          "perCL": 14400,
           "clStepInterval": 1,
           "startAboveCL": 0
         },
