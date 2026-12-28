@@ -151,6 +151,10 @@ export interface ItemComponent {
   readonly activationBudget?: ActivationBudgetState | undefined;
   /** Optional item-level caster level override (wands, staves, potions, scrolls) (`B3.10`). */
   readonly casterLevel?: number | undefined;
+  /** Optional target mundane item ID when a matter-shaping item (e.g. Shapesand) is reshaped non-destructively. */
+  readonly shapedAsItemId?: string | undefined;
+  /** Optional bound owner entity ID for recallable/bonded gear (e.g. Crystal of Return). */
+  readonly boundOwnerId?: EntityId | undefined;
 }
 
 /**

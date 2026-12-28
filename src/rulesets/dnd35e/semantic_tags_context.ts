@@ -17,13 +17,13 @@ import {
 import type { EntityId, GameState } from '../../types/game-state.types.ts';
 import { isHostile } from '../../utils/faction.ts';
 import { computeActorCarriedWeightLbs, computeEncumbranceState } from './combat/tactical_doctrine.ts';
-import { computeMaterialEquipmentStats } from './equipment/special_materials.ts';
+import { resolveEffectiveArmorStats } from './equipment/special_materials.ts';
 import { resolveEffectiveItemDefinition } from './equipment/item_inheritance.ts';
 import { resolveTileLightReading, type TileLightReading } from './spatial/cover_senses.ts';
 import { FEET_PER_GRID_SQUARE, measureDnD35Distance3DFt } from './spatial/grid_geometry.ts';
 import { DND35E_ARMOR_TAG, DND35E_COMBAT_EFFECT_TAG, DND35E_TERRAIN_TAG } from './constants/protocol_keys.constants.ts';
+import { getDnD35ItemsRegistry } from './types/dnd35e_system.types.ts';
 import type { DnD35EntityData } from './types/dnd35e.types.ts';
-import type { DnD35ItemDefinition } from './types/dnd35e_system.types.ts';
 
 /** Baseline movement cost for normal (non-difficult) terrain tiles (`100` = 1x cost). */
 const NORMAL_TILE_MOVEMENT_COST = 100;
@@ -105,32 +105,25 @@ export function resolveEntitySituationalTagContext(
   let hasShield = dndData.shieldBonus > 0;
   let isMetalArmorOrShield = false;
 
+  const itemsRegistry = getDnD35ItemsRegistry(state.campaign);
   if (equipment && Array.isArray(equipment.slots)) {
     for (const slot of equipment.slots) {
       if (slot.equippedItem === null || slot.suppressed === true) continue;
       const itemComp = getComponent(state, slot.equippedItem, ComponentType.Item) as ItemComponent | undefined;
-      const rawItemDef = itemComp
-        ? (state.campaign.items[itemComp.itemId] as DnD35ItemDefinition | undefined)
-        : undefined;
+      const rawItemDef = itemComp ? itemsRegistry[itemComp.itemId] : undefined;
       if (!rawItemDef) continue;
-      const itemDef = resolveEffectiveItemDefinition(rawItemDef, state.campaign.items, itemComp);
+      const itemDef = resolveEffectiveItemDefinition(rawItemDef, itemsRegistry, itemComp);
 
       const itemTags = itemDef.tags ?? [];
-      const armorStats = itemDef.armorStats;
-      const isMithral =
-        itemDef.specialMaterial === 'mithral' || itemTags.includes('mithral') || itemTags.includes('material:mithral');
-
-      if (armorStats) {
-        if (armorStats.isMetal && itemDef.specialMaterial !== 'darkwood') {
+      const effectiveArmor = resolveEffectiveArmorStats(itemDef);
+      if (effectiveArmor) {
+        if (effectiveArmor.isMetal) {
           isMetalArmorOrShield = true;
         }
-        if (armorStats.armorCategory === 'shield' || armorStats.armorCategory === 'tower_shield') {
+        if (effectiveArmor.armorCategory === 'shield' || effectiveArmor.armorCategory === 'tower_shield') {
           hasShield = true;
         } else {
-          const effectiveCat = isMithral
-            ? (computeMaterialEquipmentStats('mithral', armorStats.armorCategory).effectiveArmorCategory ??
-              armorStats.armorCategory)
-            : armorStats.armorCategory;
+          const effectiveCat = effectiveArmor.effectiveCategory;
           if (effectiveCat === 'heavy') {
             armorCategory = 'heavy';
           } else if (effectiveCat === 'medium' && armorCategory !== 'heavy') {
@@ -169,10 +162,17 @@ export function resolveEntitySituationalTagContext(
           rawCat = 'light';
         }
         if (rawCat) {
-          const effectiveCat = isMithral
-            ? ((computeMaterialEquipmentStats('mithral', rawCat).effectiveArmorCategory as
-                'light' | 'medium' | 'heavy') ?? rawCat)
-            : rawCat;
+          const fallbackStats = resolveEffectiveArmorStats({
+            ...itemDef,
+            armorStats: {
+              armorCategory: rawCat,
+              armorBonus: defBonus,
+              maxDexBonus: null,
+              armorCheckPenalty: 0,
+              arcaneSpellFailure: 0
+            }
+          });
+          const effectiveCat = fallbackStats?.effectiveCategory ?? rawCat;
           if (effectiveCat === 'heavy') armorCategory = 'heavy';
           else if (effectiveCat === 'medium' && armorCategory !== 'heavy') armorCategory = 'medium';
           else if (effectiveCat === 'light' && !armorCategory) armorCategory = 'light';

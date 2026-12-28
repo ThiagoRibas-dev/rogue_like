@@ -13,10 +13,10 @@
     "tags": [
       "magic",
       "wondrous",
-      "slot:torso"
+      "slot:waist"
     ],
     "equippable": {
-      "slot": "torso",
+      "slot": "waist",
       "attackBonus": 0,
       "defenseBonus": 0,
       "maxHpBonus": 0,

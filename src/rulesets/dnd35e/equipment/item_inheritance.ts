@@ -210,6 +210,28 @@ export function resolveEffectiveItemDefinition(
         keen: isKeen
       }
     };
+
+    if (itemComp.shapedAsItemId && itemComp.shapedAsItemId !== rawItemDef.id && !visited.has(itemComp.shapedAsItemId)) {
+      const targetRaw = itemsRegistry[itemComp.shapedAsItemId] as DnD35ItemDefinition | undefined;
+      if (targetRaw) {
+        const shapedDef = resolveEffectiveItemDefinition(targetRaw, itemsRegistry, undefined, visited);
+        const mergedTags = Array.from(new Set([...(effective.tags ?? []), ...(shapedDef.tags ?? [])]));
+        effective = {
+          ...effective,
+          category: shapedDef.category,
+          name: itemComp.customName ?? `${effective.name} (${shapedDef.name})`,
+          tags: mergedTags,
+          ...(shapedDef.weaponStats !== undefined ? { weaponStats: shapedDef.weaponStats } : {}),
+          ...(shapedDef.armorStats !== undefined ? { armorStats: shapedDef.armorStats } : {}),
+          ...(shapedDef.equippable !== undefined ? { equippable: shapedDef.equippable } : {}),
+          ...(shapedDef.crossingRecipe !== undefined ? { crossingRecipe: shapedDef.crossingRecipe } : {}),
+          ...(shapedDef.lightSource !== undefined ? { lightSource: shapedDef.lightSource } : {}),
+          ...(shapedDef.probeReachFt !== undefined ? { probeReachFt: shapedDef.probeReachFt } : {}),
+          ...(shapedDef.deployment !== undefined ? { deployment: shapedDef.deployment } : {}),
+          ...(shapedDef.throwable !== undefined ? { throwable: shapedDef.throwable } : {})
+        };
+      }
+    }
   }
 
   return effective;

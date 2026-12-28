@@ -1594,20 +1594,38 @@ function evaluateDnD35eEntityDAGInternal(
       ro.value === true &&
       (!ro.condition || matchesEntityTagCondition(ro.condition, contextOverride?.targetTags, undefined, mergedSelfTags))
   );
-  const skillModifiersWithHideSize: StatModifier[] =
-    SIZE_METRICS[dagResult.effectiveSize].hideModifier !== 0 && !ignoreHideSizePenalty
+  const passiveNegLevelMods = resolvedExtraModifiers.filter((m) => m.targetStat === 'negative_levels');
+  const passiveNegativeLevels =
+    passiveNegLevelMods.length > 0
+      ? Math.max(0, Math.floor(resolveTypedModifiers(passiveNegLevelMods, dagContext)))
+      : 0;
+
+  const skillModifiersWithHideSize: StatModifier[] = [
+    ...resolvedExtraModifiers,
+    ...(SIZE_METRICS[dagResult.effectiveSize].hideModifier !== 0 && !ignoreHideSizePenalty
       ? [
-          ...resolvedExtraModifiers,
           {
-            targetStat: 'skill:hide',
+            targetStat: 'skill:hide' as const,
             value: SIZE_METRICS[dagResult.effectiveSize].hideModifier,
-            bonusType: 'size',
+            bonusType: 'size' as const,
             sourceId: 'size_effect_provider',
             sourcePath: 'size/hide_size_mod',
-            origin: 'ex'
+            origin: 'ex' as const
           }
         ]
-      : resolvedExtraModifiers;
+      : []),
+    ...(passiveNegativeLevels > 0
+      ? [
+          {
+            targetStat: 'skill_all' as const,
+            value: -passiveNegativeLevels,
+            bonusType: 'untyped' as const,
+            sourceId: 'condition:negative_level:passive:skills',
+            sourcePath: 'condition:negative_level/passive/skills'
+          }
+        ]
+      : [])
+  ];
 
   const resolvedSkills = resolveActorSkillsSnapshot({
     skillRanks: dndData.skillRanks ?? {},

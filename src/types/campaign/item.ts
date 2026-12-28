@@ -139,7 +139,43 @@ export const ItemDefinitionSchema = z.object({
     .object({
       range: z.number().int().positive(),
       damage: z.number().int().nonnegative().optional(),
+      damageDice: z.string().optional(),
+      damageType: z.string().optional(),
+      splashRadiusFt: z.number().nonnegative().optional(),
+      splashDamage: z.number().int().nonnegative().optional(),
+      targetTagsAny: z.array(z.string()).optional(),
+      secondaryBurn: z
+        .object({
+          statusId: zRef('status', { inlineCreateTarget: 'status' }).optional(),
+          damageDice: z.string(),
+          damageType: z.string(),
+          durationTurns: z.number().int().positive()
+        })
+        .optional(),
+      areaStatusEffect: z
+        .object({
+          statusId: zRef('status', { inlineCreateTarget: 'status' }),
+          radiusFt: z.number().nonnegative(),
+          durationTurns: z.number().int().positive(),
+          durationDice: z.string().optional(),
+          saveType: z.enum(['fort', 'ref', 'will']).optional(),
+          saveDc: z.number().int().positive().optional(),
+          directHitAlsoAppliesStatusId: zRef('status', { inlineCreateTarget: 'status' }).optional(),
+          acousticDb: z.number().nonnegative().optional(),
+          revealsStealth: z.boolean().optional()
+        })
+        .optional(),
+      deployFieldOnImpact: z.boolean().optional(),
       destroyOnImpact: z.boolean().optional()
+    })
+    .optional(),
+  probeReachFt: z.number().int().positive().optional(),
+  matterShaping: z
+    .object({
+      checkAbility: z.enum(['str', 'dex', 'con', 'int', 'wis', 'cha']).default('wis'),
+      checkDc: z.number().int().positive(),
+      maxWeightLbs: z.number().nonnegative(),
+      forbidMagical: z.boolean().default(true)
     })
     .optional(),
   zappable: z

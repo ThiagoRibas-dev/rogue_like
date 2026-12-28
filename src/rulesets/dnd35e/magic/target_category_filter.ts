@@ -307,7 +307,8 @@ export function enumerateSpellTargets(
     readonly shape?: DnD35SpellDefinition['aoeShape'] | undefined;
     readonly radiusFt?: number | undefined;
   },
-  casterLevel?: number
+  casterLevel?: number,
+  allowSelfTarget = false
 ): ReadonlyArray<EntityId> {
   const effectiveShape = aoeOverride?.shape ?? spell.aoeShape;
   const effectiveRadiusFt = aoeOverride?.radiusFt ?? spell.aoeRadiusFt;
@@ -359,6 +360,7 @@ export function enumerateSpellTargets(
         skipAllies,
         isExplicitTarget: deliveryKind === AttackDeliveryKind.SingleTarget,
         allowSelfHit:
+          allowSelfTarget ||
           (validCategories?.includes('self') ?? false) ||
           (deliveryKind === AttackDeliveryKind.AreaEffect &&
             effectiveShape !== 'cone' &&

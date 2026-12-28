@@ -65,6 +65,8 @@ export interface EquippedWeaponProfile {
   readonly weaponDamageType: DnD35DamageType;
   readonly rangeIncrementFt?: number | undefined;
   readonly isThrown?: boolean | undefined;
+  readonly isReturning?: boolean | undefined;
+  readonly ammunitionType?: string | undefined;
   readonly baseCritThreatMin?: number | undefined;
   readonly critThreatMin: number;
   readonly critMultiplier: number;
@@ -202,9 +204,10 @@ export function parseEquippedItem(
 
   const mergedItems = getDnD35ItemsRegistry(state.campaign);
   const rawItemDef = mergedItems[itemComp.itemId];
-  if (!rawItemDef || rawItemDef.category !== 'weapon') return undefined;
+  if (!rawItemDef) return undefined;
 
   const baseItemDef = resolveEffectiveItemDefinition(rawItemDef, mergedItems, itemComp);
+  if (baseItemDef.category !== 'weapon') return undefined;
   const baseWeaponId = baseItemDef.baseItemId ?? baseItemDef.id;
 
   const itemTags = collectEffectiveItemTags(state, slot.equippedItem, itemComp, baseItemDef);
@@ -278,10 +281,11 @@ export function parseEquippedItem(
 
   const baneType = magicalProps?.baneCreatureType;
   if (baneType) {
+    const baneDice = sysEnhancements['bane']?.conditionalExtraDamageDice ?? '2d6';
     damageRiders.push({
       id: `bane_${baneType}_hit`,
       trigger: 'on_hit',
-      dice: '2d6',
+      dice: baneDice,
       damageType: 'untyped',
       condition: {
         targetTagsAny: [`type:${baneType}`, `subtype:${baneType}`]
@@ -400,6 +404,22 @@ export function parseEquippedItem(
       : undefined;
   const isThrown =
     weaponStats?.weaponCategory === 'thrown' || itemTags.includes('thrown') || grantedThrownRangeFt !== undefined;
+  let isReturning =
+    weaponStats?.returning === true || enhancementsList.includes('returning') || itemTags.includes('returning');
+  if (!isReturning) {
+    for (const socketId of itemComp.attachedSockets ?? []) {
+      const sComp = getComponent(state, socketId, ComponentType.Item) as ItemComponent | undefined;
+      const sDef = sComp ? (mergedItems[sComp.itemId] as DnD35ItemDefinition | undefined) : undefined;
+      if (
+        sDef?.socketDescriptor?.grantsReturning === true ||
+        sDef?.effectBundle?.grantedTags?.includes('crystal:returning') === true
+      ) {
+        isReturning = true;
+        break;
+      }
+    }
+  }
+  const ammunitionType = weaponStats?.ammunitionType;
   const isRanged =
     itemTags.includes('ranged') ||
     itemTags.includes('weapon_ranged') ||
@@ -417,6 +437,8 @@ export function parseEquippedItem(
     weaponDamageType: damageType,
     ...(effectiveRangeIncrementFt !== undefined ? { rangeIncrementFt: effectiveRangeIncrementFt } : {}),
     ...(isThrown ? { isThrown: true } : {}),
+    ...(isReturning ? { isReturning: true } : {}),
+    ...(ammunitionType !== undefined ? { ammunitionType } : {}),
     baseCritThreatMin,
     critThreatMin,
     critMultiplier,

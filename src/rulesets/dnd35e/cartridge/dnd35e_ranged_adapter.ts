@@ -34,7 +34,8 @@ import { evaluateDiceExpression } from '../math/dice.ts';
 import { resolveTargetGrantedAttackAndDamageBonuses, resolveTypedModifiers } from '../modifiers/stacking_engine.ts';
 import { aggregateProgressionChassis, getIterativeBabSequence } from '../progression.ts';
 import { hasActorImmunity } from '../semantic_tags.ts';
-import { getDnD35EntityData, getDnD35ItemDefinition } from '../srd_registry.ts';
+import { resolveEffectiveItemDefinition } from '../equipment/item_inheritance.ts';
+import { getDnD35EntityData, getDnD35ItemDefinition, getDnD35ItemsRegistry } from '../srd_registry.ts';
 import { evaluateUnseenAttackerStatus, resolveActorCombatConcealment } from '../spatial/sense_resolver.ts';
 import type { DnD35DamageType } from '../types/dnd35e.types.ts';
 import { getDnD35SystemContent } from '../types/dnd35e_system.types.ts';
@@ -238,6 +239,32 @@ export function resolveDnD35eRangedAttack(
     if (!ammoItem || (ammoItem.charges !== undefined && ammoItem.charges < 1)) {
       return makeAbortResult('Out of ammunition.', 0);
     }
+    const itemsRegistry = getDnD35ItemsRegistry(state.campaign);
+    const rawAmmoDef = itemsRegistry[ammoItem.itemId];
+    const ammoDef = rawAmmoDef ? resolveEffectiveItemDefinition(rawAmmoDef, itemsRegistry, ammoItem) : undefined;
+    const attackerEq = getComponent(state, attackerId, ComponentType.Equipment) as EquipmentComponent | undefined;
+    const mhSlot = attackerEq?.slots.find(
+      (s) => (s.id === 'main_hand' || s.slotType === 'main_hand') && s.equippedItem !== null && s.suppressed !== true
+    );
+    const mhItemComp =
+      mhSlot?.equippedItem !== null && mhSlot?.equippedItem !== undefined
+        ? (getComponent(state, mhSlot.equippedItem, ComponentType.Item) as ItemComponent | undefined)
+        : undefined;
+    const rawMhWeaponDef = mhItemComp ? itemsRegistry[mhItemComp.itemId] : undefined;
+    const mhWeaponDef = rawMhWeaponDef
+      ? resolveEffectiveItemDefinition(rawMhWeaponDef, itemsRegistry, mhItemComp)
+      : undefined;
+    const requiredAmmoType = mhWeaponDef?.weaponStats?.ammunitionType;
+    if (requiredAmmoType !== undefined && ammoDef !== undefined) {
+      const requiredAmmoTag = `ammo:${requiredAmmoType}`;
+      const ammoTags = ammoDef.tags ?? [];
+      if (!ammoTags.includes(requiredAmmoTag)) {
+        return makeAbortResult(
+          `Incompatible ammunition: ${mhWeaponDef?.name ?? 'weapon'} requires ${requiredAmmoType}.`,
+          ammoItem.charges ?? 1
+        );
+      }
+    }
     effectiveAmmoRemaining = ammoItem.charges ?? 1;
   }
 
@@ -302,7 +329,9 @@ export function resolveDnD35eRangedAttack(
   if (mainHandSlot?.equippedItem !== null && mainHandSlot?.equippedItem !== undefined) {
     const mhItem = getComponent(activeState, mainHandSlot.equippedItem, ComponentType.Item) as
       ItemComponent | undefined;
-    const mhDef = mhItem ? getDnD35ItemDefinition(activeState.campaign, mhItem.itemId) : undefined;
+    const itemsReg = getDnD35ItemsRegistry(activeState.campaign);
+    const rawMhDef = mhItem ? itemsReg[mhItem.itemId] : undefined;
+    const mhDef = rawMhDef ? resolveEffectiveItemDefinition(rawMhDef, itemsReg, mhItem) : undefined;
     if (mhDef?.weaponStats && (mhDef.weaponStats.rangeIncrementFt ?? 0) > 0) {
       equippedRangedWeaponEntityId = mainHandSlot.equippedItem;
       equippedRangedWeaponItemId = mhItem?.itemId;
@@ -542,7 +571,9 @@ export function resolveDnD35eRangedAttack(
           defenderEval
         })
       : initialUnseenStatus;
-  const weaponReturned = options.weaponCategory === 'thrown' && options.returning === true;
+  const weaponReturned =
+    options.weaponCategory === 'thrown' &&
+    (options.returning ?? attackerEval.resolvedWeapons?.primaryWeapon.isReturning === true);
 
   let remainingAmmoCounter = effectiveAmmoRemaining;
   let shotsFired = 0;

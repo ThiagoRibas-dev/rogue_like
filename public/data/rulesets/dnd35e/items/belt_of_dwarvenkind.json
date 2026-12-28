@@ -271,6 +271,303 @@
           }
         },
         {
+          "id": "belt_dwarf_vs_other_cha_check",
+          "target": "cha_check",
+          "value": -2,
+          "type": "competence",
+          "condition": {
+            "targetTagsAny": [
+              "type:humanoid",
+              "type:monstrous_humanoid",
+              "type:giant",
+              "type:fey",
+              "type:outsider",
+              "type:dragon",
+              "type:aberration",
+              "type:magical_beast",
+              "type:animal",
+              "type:undead",
+              "type:construct",
+              "type:elemental",
+              "type:plant",
+              "type:ooze",
+              "type:vermin"
+            ],
+            "targetTagsNone": [
+              "subtype:dwarf",
+              "race:dwarf",
+              "subtype:gnome",
+              "race:gnome",
+              "subtype:halfling",
+              "race:halfling"
+            ]
+          }
+        },
+        {
+          "id": "belt_dwarf_vs_other_bluff",
+          "target": "skill:bluff",
+          "value": -2,
+          "type": "competence",
+          "condition": {
+            "targetTagsAny": [
+              "type:humanoid",
+              "type:monstrous_humanoid",
+              "type:giant",
+              "type:fey",
+              "type:outsider",
+              "type:dragon",
+              "type:aberration",
+              "type:magical_beast",
+              "type:animal",
+              "type:undead",
+              "type:construct",
+              "type:elemental",
+              "type:plant",
+              "type:ooze",
+              "type:vermin"
+            ],
+            "targetTagsNone": [
+              "subtype:dwarf",
+              "race:dwarf",
+              "subtype:gnome",
+              "race:gnome",
+              "subtype:halfling",
+              "race:halfling"
+            ]
+          }
+        },
+        {
+          "id": "belt_dwarf_vs_other_diplomacy",
+          "target": "skill:diplomacy",
+          "value": -2,
+          "type": "competence",
+          "condition": {
+            "targetTagsAny": [
+              "type:humanoid",
+              "type:monstrous_humanoid",
+              "type:giant",
+              "type:fey",
+              "type:outsider",
+              "type:dragon",
+              "type:aberration",
+              "type:magical_beast",
+              "type:animal",
+              "type:undead",
+              "type:construct",
+              "type:elemental",
+              "type:plant",
+              "type:ooze",
+              "type:vermin"
+            ],
+            "targetTagsNone": [
+              "subtype:dwarf",
+              "race:dwarf",
+              "subtype:gnome",
+              "race:gnome",
+              "subtype:halfling",
+              "race:halfling"
+            ]
+          }
+        },
+        {
+          "id": "belt_dwarf_vs_other_disguise",
+          "target": "skill:disguise",
+          "value": -2,
+          "type": "competence",
+          "condition": {
+            "targetTagsAny": [
+              "type:humanoid",
+              "type:monstrous_humanoid",
+              "type:giant",
+              "type:fey",
+              "type:outsider",
+              "type:dragon",
+              "type:aberration",
+              "type:magical_beast",
+              "type:animal",
+              "type:undead",
+              "type:construct",
+              "type:elemental",
+              "type:plant",
+              "type:ooze",
+              "type:vermin"
+            ],
+            "targetTagsNone": [
+              "subtype:dwarf",
+              "race:dwarf",
+              "subtype:gnome",
+              "race:gnome",
+              "subtype:halfling",
+              "race:halfling"
+            ]
+          }
+        },
+        {
+          "id": "belt_dwarf_vs_other_gather_information",
+          "target": "skill:gather_information",
+          "value": -2,
+          "type": "competence",
+          "condition": {
+            "targetTagsAny": [
+              "type:humanoid",
+              "type:monstrous_humanoid",
+              "type:giant",
+              "type:fey",
+              "type:outsider",
+              "type:dragon",
+              "type:aberration",
+              "type:magical_beast",
+              "type:animal",
+              "type:undead",
+              "type:construct",
+              "type:elemental",
+              "type:plant",
+              "type:ooze",
+              "type:vermin"
+            ],
+            "targetTagsNone": [
+              "subtype:dwarf",
+              "race:dwarf",
+              "subtype:gnome",
+              "race:gnome",
+              "subtype:halfling",
+              "race:halfling"
+            ]
+          }
+        },
+        {
+          "id": "belt_dwarf_vs_other_handle_animal",
+          "target": "skill:handle_animal",
+          "value": -2,
+          "type": "competence",
+          "condition": {
+            "targetTagsAny": [
+              "type:humanoid",
+              "type:monstrous_humanoid",
+              "type:giant",
+              "type:fey",
+              "type:outsider",
+              "type:dragon",
+              "type:aberration",
+              "type:magical_beast",
+              "type:animal",
+              "type:undead",
+              "type:construct",
+              "type:elemental",
+              "type:plant",
+              "type:ooze",
+              "type:vermin"
+            ],
+            "targetTagsNone": [
+              "subtype:dwarf",
+              "race:dwarf",
+              "subtype:gnome",
+              "race:gnome",
+              "subtype:halfling",
+              "race:halfling"
+            ]
+          }
+        },
+        {
+          "id": "belt_dwarf_vs_other_intimidate",
+          "target": "skill:intimidate",
+          "value": -2,
+          "type": "competence",
+          "condition": {
+            "targetTagsAny": [
+              "type:humanoid",
+              "type:monstrous_humanoid",
+              "type:giant",
+              "type:fey",
+              "type:outsider",
+              "type:dragon",
+              "type:aberration",
+              "type:magical_beast",
+              "type:animal",
+              "type:undead",
+              "type:construct",
+              "type:elemental",
+              "type:plant",
+              "type:ooze",
+              "type:vermin"
+            ],
+            "targetTagsNone": [
+              "subtype:dwarf",
+              "race:dwarf",
+              "subtype:gnome",
+              "race:gnome",
+              "subtype:halfling",
+              "race:halfling"
+            ]
+          }
+        },
+        {
+          "id": "belt_dwarf_vs_other_perform",
+          "target": "skill:perform",
+          "value": -2,
+          "type": "competence",
+          "condition": {
+            "targetTagsAny": [
+              "type:humanoid",
+              "type:monstrous_humanoid",
+              "type:giant",
+              "type:fey",
+              "type:outsider",
+              "type:dragon",
+              "type:aberration",
+              "type:magical_beast",
+              "type:animal",
+              "type:undead",
+              "type:construct",
+              "type:elemental",
+              "type:plant",
+              "type:ooze",
+              "type:vermin"
+            ],
+            "targetTagsNone": [
+              "subtype:dwarf",
+              "race:dwarf",
+              "subtype:gnome",
+              "race:gnome",
+              "subtype:halfling",
+              "race:halfling"
+            ]
+          }
+        },
+        {
+          "id": "belt_dwarf_vs_other_use_magic_device",
+          "target": "skill:use_magic_device",
+          "value": -2,
+          "type": "competence",
+          "condition": {
+            "targetTagsAny": [
+              "type:humanoid",
+              "type:monstrous_humanoid",
+              "type:giant",
+              "type:fey",
+              "type:outsider",
+              "type:dragon",
+              "type:aberration",
+              "type:magical_beast",
+              "type:animal",
+              "type:undead",
+              "type:construct",
+              "type:elemental",
+              "type:plant",
+              "type:ooze",
+              "type:vermin"
+            ],
+            "targetTagsNone": [
+              "subtype:dwarf",
+              "race:dwarf",
+              "subtype:gnome",
+              "race:gnome",
+              "subtype:halfling",
+              "race:halfling"
+            ]
+          }
+        },
+        {
           "id": "belt_dwarf_con",
           "target": "con",
           "value": 2,
@@ -305,7 +602,7 @@
               "race:dwarf"
             ],
             "effectTagsAny": [
-              "context:stonework"
+              "skill_context:stonework"
             ]
           }
         },

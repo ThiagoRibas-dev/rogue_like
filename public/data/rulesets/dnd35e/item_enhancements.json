@@ -182,7 +182,18 @@
       "category": "item",
       "usageMode": "passive",
       "description": "Good-aligned weapon bypassing DR/good.",
-      "grantedTags": ["bypass:good"]
+      "grantedTags": ["bypass:good"],
+      "modifiers": [
+        {
+          "id": "holy_evil_wielder_negative_level",
+          "target": "negative_levels",
+          "value": 1,
+          "type": "untyped",
+          "condition": {
+            "selfTagsAny": ["alignment:evil"]
+          }
+        }
+      ]
     }
   },
   "unholy": {
@@ -208,7 +219,18 @@
       "category": "item",
       "usageMode": "passive",
       "description": "Evil-aligned weapon bypassing DR/evil.",
-      "grantedTags": ["bypass:evil"]
+      "grantedTags": ["bypass:evil"],
+      "modifiers": [
+        {
+          "id": "unholy_good_wielder_negative_level",
+          "target": "negative_levels",
+          "value": 1,
+          "type": "untyped",
+          "condition": {
+            "selfTagsAny": ["alignment:good"]
+          }
+        }
+      ]
     }
   },
   "bane": {
@@ -216,7 +238,10 @@
     "name": "Bane",
     "description": "A bane weapon excels at attacking one type or subtype of creature. Against its designated foe, its effective enhancement bonus is +2 higher than normal and it deals an extra 2d6 points of damage.",
     "appliesTo": ["melee_weapon", "ranged_weapon", "thrown_weapon"],
-    "bonusEquivalent": 1
+    "bonusEquivalent": 1,
+    "requiresDesignatedCreatureType": true,
+    "conditionalEnhancementBonusDelta": 2,
+    "conditionalExtraDamageDice": "2d6"
   },
   "speed": {
     "id": "speed",
@@ -512,7 +537,7 @@
       "category": "item",
       "usageMode": "passive",
       "description": "Ignores armor and shield bonuses to AC (nonliving matter) and emits 20-foot light.",
-      "grantedTags": ["bypass:brilliant_energy", "light_source:20ft"]
+      "grantedTags": ["bypass:brilliant_energy", "light_radius_ft:20", "permanent_light"]
     }
   },
   "distance": {

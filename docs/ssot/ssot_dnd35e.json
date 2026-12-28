@@ -1444,6 +1444,22 @@
       "Do not branch on mirror_image_active inside combat or spell resolvers; declare decoy_pool in JSON and evaluate via this SPOC."
     ]
   },
+  "src/rulesets/dnd35e/combat/splash_weapon_resolver.ts": {
+    "domain": "D&D 3.5e: Layer 5 — Combat, Maneuvers & Damage",
+    "tier": "tier2_cartridge",
+    "responsibility": "Resolves declarative D&D 3.5e alchemical and splash thrown weapon impact profiles (direct dice, splash burst, secondaryBurn, areaStatusEffect, deployFieldOnImpact) invoked via RulesetContract.onProjectileImpact.",
+    "canonicalEntryPoints": [
+      "DnD35eProjectileImpactParams",
+      "resolveDnD35eProjectileImpact"
+    ],
+    "ownershipBoundary": {
+      "includes": "Direct/splash damage queueing, targetTagsAny filtering, secondary burn synthesis, saving-throw area status effects, stealth/flour dusting, acoustic emission, and floor hazard field deployment.",
+      "excludes": "Mundane non-splash object throwing fallback or projectile trajectory math (owned by projectile.system.ts)."
+    },
+    "antiPatterns": [
+      "Do not hardcode acid_flask, alchemists_fire, or holy_water IDs in projectile.system.ts; author throwable profiles in JSON."
+    ]
+  },
   "src/rulesets/dnd35e/combat/interaction_ward_resolver.ts": {
     "domain": "D&D 3.5e: Layer 5 — Combat, Maneuvers & Damage",
     "tier": "tier2_cartridge",
@@ -1900,6 +1916,28 @@
     },
     "antiPatterns": [
       "Do not duplicate item ability activation outside src/rulesets/dnd35e/equipment/item_activation.ts."
+    ]
+  },
+  "src/rulesets/dnd35e/equipment/item_utility_resolvers.ts": {
+    "domain": "D&D 3.5e: Layer 5 — Combat, Maneuvers & Damage",
+    "tier": "tier2_cartridge",
+    "responsibility": "Reusable Tier 2 item utility resolvers for spell-storing triggered seals (Glyph Seal / Greater Glyph Seal), bound weapon recall crystals (Crystal of Return), and psychoreactive matter shaping (Shapesand).",
+    "canonicalEntryPoints": [
+      "TriggerStoredSpellTrapParams",
+      "storeSpellInGlyphSeal",
+      "affixGlyphSeal",
+      "triggerStoredSpellTrap",
+      "getSocketCallRangeFt",
+      "recallBoundWeaponToHand",
+      "shapeMatterItem",
+      "revertShapedMatterItem"
+    ],
+    "ownershipBoundary": {
+      "includes": "Validating spellStorageProfile, arming/discharging one-shot TrapComponent.storedSpellPayload, 30-ft recall range checks and move-action consumption, and matterShaping ability check + ItemComponent.shapedAsItemId projection.",
+      "excludes": "Spell resolution math (delegated to executeDnD35eSpellCast) or actor-wide Quick Draw feat mutation."
+    },
+    "antiPatterns": [
+      "Do not mutate actor-level Quick Draw feats when equipping/unequipping socketed weapons; check per-item grantsFreeDraw inside resolveDrawWeaponActionCost."
     ]
   },
   "src/rulesets/dnd35e/equipment/magic_item_activation.ts": {

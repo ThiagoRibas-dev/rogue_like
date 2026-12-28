@@ -10,6 +10,7 @@ import {
   type InventoryComponent,
   type ItemComponent,
   type ItemOverlayEntry,
+  type PositionComponent,
   type ResourcePoolComponent
 } from '../../../types/components.types.ts';
 import { EngineMode, type EntityId, type GameState } from '../../../types/game-state.types.ts';
@@ -17,6 +18,7 @@ import { consumeActionCostFromBudget, createRoundActionBudget, grantExtraActionT
 import { getDnD35EntityData, setDnD35EntityData } from '../srd_registry.ts';
 import type { StatModifier } from '../types/dnd35e.types.ts';
 import { activateItemSpecialAttacks } from '../combat/breath_weapon_resolver.ts';
+import { executeDnD35eSpellCast } from '../magic/spell_cast_resolver.ts';
 import { resolveItemAbilityDescriptor, type ResolvedItemAbilityMatch } from './item_ability_lookup.ts';
 
 export { resolveItemAbilityDescriptor, type ResolvedItemAbilityMatch };
@@ -31,8 +33,10 @@ export function activateEquippedItemAbility(
   state: GameState,
   actorId: EntityId,
   itemEntityId: EntityId,
-  abilityId: string
+  abilityId: string,
+  targetPos?: { readonly x: number; readonly y: number; readonly z?: number | undefined }
 ): { readonly state: GameState; readonly success: boolean } {
+  // 1. VALIDATE (read-only checks against clean `state` — zero state mutations before fallible steps succeed)
   const eq = getComponent(state, actorId, ComponentType.Equipment) as EquipmentComponent | undefined;
   const inv = getComponent(state, actorId, ComponentType.Inventory) as InventoryComponent | undefined;
   const isEquipped = eq?.slots.some((s) => s.equippedItem === itemEntityId) ?? false;
@@ -58,29 +62,85 @@ export function activateEquippedItemAbility(
     };
   }
 
-  let nextState = state;
   const { itemComp, ability, resourcePool } = match;
-  const itemName = resolveEntityDisplayName(nextState, itemEntityId, match.itemDef.name);
+  const itemName = resolveEntityDisplayName(state, itemEntityId, match.itemDef.name);
 
-  const dndData = getDnD35EntityData(nextState, actorId);
-  let nextBudget = dndData.actionBudget;
-  if (nextState.engineMode === EngineMode.TurnBased) {
+  const dndData = getDnD35EntityData(state, actorId);
+  let validatedNextBudget = dndData.actionBudget;
+  if (state.engineMode === EngineMode.TurnBased) {
     const activeBudget = dndData.actionBudget ?? createRoundActionBudget({ dexModifier: 0 });
     const actRes = consumeActionCostFromBudget(activeBudget, ability.actionCost);
     if (!actRes.allowed) {
       return {
-        state: reportActorActionBlocked(nextState, actorId, {
+        state: reportActorActionBlocked(state, actorId, {
           headText: actRes.shortLabel ?? 'No Action',
           logMessage: `${ability.name}: Required ${ability.actionCost} action unavailable.`
         }),
         success: false
       };
     }
-    nextBudget = actRes.budget;
+    validatedNextBudget = actRes.budget;
   }
 
   const poolId = ability.usageLimitPoolId ?? resourcePool?.poolId;
   const chargeCost = ability.chargeCost ?? 1;
+  if (poolId !== undefined) {
+    const existingPools = getComponent(state, itemEntityId, ComponentType.ResourcePool) as
+      ResourcePoolComponent | undefined;
+    const existingPool = existingPools?.pools[poolId];
+    const availableCharges =
+      existingPool !== undefined
+        ? existingPool.current
+        : resourcePool && resourcePool.poolId === poolId
+          ? resourcePool.maxBase
+          : 0;
+    const maxCharges = existingPool?.max ?? resourcePool?.maxBase ?? chargeCost;
+    if (availableCharges < chargeCost) {
+      return {
+        state: reportActorActionBlocked(state, actorId, {
+          headText: `${availableCharges}/${maxCharges} Charges`,
+          logMessage: `${itemName}: Insufficient charges for ${ability.name}.`
+        }),
+        success: false
+      };
+    }
+  }
+
+  let resolvedSpellTarget: { readonly x: number; readonly y: number; readonly z?: number | undefined } | undefined;
+  if (ability.spellLikeSpellId !== undefined) {
+    const actorPos = getComponent(state, actorId, ComponentType.Position) as PositionComponent | undefined;
+    resolvedSpellTarget =
+      targetPos ??
+      (actorPos ? { x: actorPos.x, y: actorPos.y, ...(actorPos.z !== undefined ? { z: actorPos.z } : {}) } : undefined);
+    if (resolvedSpellTarget === undefined) {
+      return {
+        state: reportActorActionBlocked(state, actorId, {
+          headText: 'No Target',
+          logMessage: `${ability.name}: Unable to resolve a valid target position.`
+        }),
+        success: false
+      };
+    }
+  }
+
+  // 2. EXECUTE fallible effect(s) against clean `state` before committing costs
+  let nextState = state;
+  if (ability.spellLikeSpellId !== undefined && resolvedSpellTarget !== undefined) {
+    const castRes = executeDnD35eSpellCast(nextState, actorId, resolvedSpellTarget, {
+      classId: 'item_sla',
+      spellId: ability.spellLikeSpellId,
+      isSpellLikeAbility: true,
+      bypassSlotSpend: true,
+      bypassActionCost: true,
+      ...(ability.spellLikeCasterLevel !== undefined ? { casterLevelOverride: ability.spellLikeCasterLevel } : {})
+    });
+    if (!castRes.success) {
+      return castRes;
+    }
+    nextState = castRes.state;
+  }
+
+  // 3. COMMIT costs & non-fallible side effects only after all fallible steps succeed
   if (poolId !== undefined) {
     let itemPools = getComponent(nextState, itemEntityId, ComponentType.ResourcePool) as
       ResourcePoolComponent | undefined;
@@ -101,29 +161,18 @@ export function activateEquippedItemAbility(
       };
       nextState = addComponent(nextState, itemEntityId, itemPools);
     }
-    const spent = consumeResourcePool(nextState, itemEntityId, poolId, chargeCost);
-    if (!spent.allowed) {
-      const currentCharges = itemPools?.pools[poolId]?.current ?? 0;
-      const maxCharges = itemPools?.pools[poolId]?.max ?? resourcePool?.maxBase ?? chargeCost;
-      return {
-        state: reportActorActionBlocked(nextState, actorId, {
-          headText: `${currentCharges}/${maxCharges} Charges`,
-          logMessage: `${itemName}: Insufficient charges for ${ability.name}.`
-        }),
-        success: false
-      };
-    }
-    nextState = spent.state;
+    nextState = consumeResourcePool(nextState, itemEntityId, poolId, chargeCost).state;
   }
 
+  let committedBudget = validatedNextBudget;
   if (ability.grantBudgetAction) {
-    const budgetBase = nextBudget ?? createRoundActionBudget({ dexModifier: 0 });
-    nextBudget = grantExtraActionToBudget(budgetBase, ability.grantBudgetAction);
+    const budgetBase = committedBudget ?? createRoundActionBudget({ dexModifier: 0 });
+    committedBudget = grantExtraActionToBudget(budgetBase, ability.grantBudgetAction);
   }
-  if (nextBudget !== undefined) {
+  if (committedBudget !== undefined) {
     nextState = setDnD35EntityData(nextState, actorId, {
       ...getDnD35EntityData(nextState, actorId),
-      actionBudget: nextBudget
+      actionBudget: committedBudget
     });
   }
 

@@ -6,28 +6,28 @@
 
 - **Ruleset files scanned:** **1843** JSON files across **21** subdirectories + **12** top-level files (`public/data/rulesets/dnd35e/`).
 - **Units evaluated:** **2509** (class `featureDetails` entries scored individually).
-- **Actionable findings (non-`wired`):** **131**
+- **Actionable findings (non-`wired`):** **73**
 - **Campaigns scanned:** **5** (`default`, `dnd35e-crypt`, `megacampaign`, `realms-of-shroudgarde`, `shroudgarde`) — **50** drift records across Tiers A–C.
 
 ### Classification Totals (Unit-Level)
 
 | Classification | Units |
 | --- | ---: |
-| `wired` | 2263 |
-| `prose-only` | 97 |
-| `tag-or-schema-mismatch` | 26 |
+| `wired` | 2312 |
+| `prose-only` | 73 |
+| `tag-or-schema-mismatch` | 0 |
 | `missing-reference` | 0 |
-| `intentionally-narrative` | 123 |
+| `intentionally-narrative` | 124 |
 
 ### Actionable Findings by Remediation Triage
 
 | Remediation Triage | Findings |
 | --- | ---: |
-| Pure JSON Fixes (`json-only`) | 95 |
-| Engine Primitive Gaps (`engine-primitive-gap`) | 32 |
+| Pure JSON Fixes (`json-only`) | 72 |
+| Engine Primitive Gaps (`engine-primitive-gap`) | 0 |
 | Schema & Tag Alignment (`schema-or-tag-alignment`) | 0 |
 | Cross-Campaign Drift (`cross-campaign-drift`) | 0 |
-| Manual Review / ID-Wired Verification (`manual-review`) | 4 |
+| Manual Review / ID-Wired Verification (`manual-review`) | 1 |
 
 ## 2. Ruleset Registry Coverage (`public/data/rulesets/dnd35e/`)
 
@@ -45,8 +45,8 @@
 | `effects.json` | 1 | 6 | 6 | 0 | 0 | 0 | 0 |
 | `familiars.json` | 1 | 2 | 2 | 0 | 0 | 0 | 0 |
 | `feats` | 368 | 368 | 365 | 0 | 0 | 0 | 3 |
-| `item_enhancements.json` | 1 | 38 | 29 | 8 | 1 | 0 | 0 |
-| `items` | 308 | 308 | 214 | 16 | 25 | 0 | 53 |
+| `item_enhancements.json` | 1 | 38 | 38 | 0 | 0 | 0 | 0 |
+| `items` | 308 | 308 | 254 | 0 | 0 | 0 | 54 |
 | `leadership.json` | 1 | 2 | 2 | 0 | 0 | 0 | 0 |
 | `maneuvers` | 24 | 24 | 24 | 0 | 0 | 0 | 0 |
 | `poisons` | 49 | 49 | 49 | 0 | 0 | 0 | 0 |
@@ -85,7 +85,7 @@
 | **M247** | Spells — Abjuration & Divination | 0 | 0 | 0 | 0 | 0 |
 | **M248** | Spells — Evocation, Enchantment & Illusion | 0 | 0 | 0 | 0 | 0 |
 | **M249** | Spells — Transmutation | 0 | 0 | 0 | 0 | 0 |
-| **M250** | Items, Item Enhancements & Crafting Rules | 58 | 32 | 0 | 23 | 3 |
+| **M250** | Items, Item Enhancements & Crafting Rules | 0 | 0 | 0 | 0 | 0 |
 | **M251** | Ruleset Status/Effects & All 5 Campaigns Alignment | 1 | 0 | 0 | 1 | 0 |
 
 ## 4. Prioritized Backlog by Milestone (`M236`–`M251`)
@@ -237,84 +237,9 @@ _0 automated findings — perform manual SRD spot-check during milestone audit._
 
 _0 automated findings — perform manual SRD spot-check during milestone audit._
 
-### M250 — Items, Item Enhancements & Crafting Rules (58 findings)
+### M250 — Items, Item Enhancements & Crafting Rules (0 findings)
 
-#### Engine Primitive Gaps (32)
-
-<details><summary>Show all 32 engine primitive gaps findings</summary>
-
-| Entry | Classification | Confidence | Code | Details |
-| --- | --- | --- | --- | --- |
-| `item_enhancements.json/brilliant_energy` | `tag-or-schema-mismatch` | `high` | `dead_tag_no_src_consumer` | Prefixed tag "light_source:20ft" uses unregistered namespace "light_source:" with zero consumers in src/. *(evidence: `brilliant_energy.effectBundle.grantedTags = "light_source:20ft"`)* |
-| `items/arrows_20` | `tag-or-schema-mismatch` | `high` | `dead_tag_no_src_consumer` | Prefixed tag "ammo:arrow" uses unregistered namespace "ammo:" with zero consumers in src/. *(evidence: `arrows_20.tags = "ammo:arrow"`)* |
-| `items/belt_of_dwarvenkind` | `tag-or-schema-mismatch` | `high` | `dead_tag_no_src_consumer` | Prefixed tag "context:stonework" uses unregistered namespace "context:" with zero consumers in src/. *(evidence: `belt_of_dwarvenkind.effectBundle.modifiers[20].condition.effectTagsAny = "contex`)* |
-| `items/bullseye_lantern` | `tag-or-schema-mismatch` | `high` | `dead_tag_no_src_consumer` | Prefixed tag "light_radius_ft:60" uses unregistered namespace "light_radius_ft:" with zero consumers in src/. *(evidence: `bullseye_lantern.tags = "light_radius_ft:60"`)* |
-| `items/candle` | `tag-or-schema-mismatch` | `high` | `dead_tag_no_src_consumer` | Prefixed tag "light_radius_ft:5" uses unregistered namespace "light_radius_ft:" with zero consumers in src/. *(evidence: `candle.tags = "light_radius_ft:5"`)* |
-| `items/common_lamp` | `tag-or-schema-mismatch` | `high` | `dead_tag_no_src_consumer` | Prefixed tag "light_radius_ft:15" uses unregistered namespace "light_radius_ft:" with zero consumers in src/. *(evidence: `common_lamp.tags = "light_radius_ft:15"`)* |
-| `items/crossbow_bolts_10` | `tag-or-schema-mismatch` | `high` | `dead_tag_no_src_consumer` | Prefixed tag "ammo:bolt" uses unregistered namespace "ammo:" with zero consumers in src/. *(evidence: `crossbow_bolts_10.tags = "ammo:bolt"`)* |
-| `items/crystal_of_return_greater` | `tag-or-schema-mismatch` | `high` | `dead_tag_no_src_consumer` | Prefixed tag "crystal:call_30ft" uses unregistered namespace "crystal:" with zero consumers in src/. *(evidence: `crystal_of_return_greater.effectBundle.grantedTags = "crystal:call_30ft"`)* |
-| `items/crystal_of_return_greater` | `tag-or-schema-mismatch` | `high` | `dead_tag_no_src_consumer` | Prefixed tag "crystal:greater" uses unregistered namespace "crystal:" with zero consumers in src/. *(evidence: `crystal_of_return_greater.tags = "crystal:greater"`)* |
-| `items/crystal_of_return_greater` | `tag-or-schema-mismatch` | `high` | `dead_tag_no_src_consumer` | Prefixed tag "crystal:quick_draw" uses unregistered namespace "crystal:" with zero consumers in src/. *(evidence: `crystal_of_return_greater.effectBundle.grantedTags = "crystal:quick_draw"`)* |
-| `items/crystal_of_return_greater` | `tag-or-schema-mismatch` | `high` | `dead_tag_no_src_consumer` | Prefixed tag "crystal:returning" uses unregistered namespace "crystal:" with zero consumers in src/. *(evidence: `crystal_of_return_greater.effectBundle.grantedTags = "crystal:returning"`)* |
-| `items/crystal_of_return_least` | `tag-or-schema-mismatch` | `high` | `dead_tag_no_src_consumer` | Prefixed tag "crystal:least" uses unregistered namespace "crystal:" with zero consumers in src/. *(evidence: `crystal_of_return_least.tags = "crystal:least"`)* |
-| `items/crystal_of_return_least` | `tag-or-schema-mismatch` | `high` | `dead_tag_no_src_consumer` | Prefixed tag "crystal:quick_draw" uses unregistered namespace "crystal:" with zero consumers in src/. *(evidence: `crystal_of_return_least.effectBundle.grantedTags = "crystal:quick_draw"`)* |
-| `items/crystal_of_return_lesser` | `tag-or-schema-mismatch` | `high` | `dead_tag_no_src_consumer` | Prefixed tag "crystal:call_30ft" uses unregistered namespace "crystal:" with zero consumers in src/. *(evidence: `crystal_of_return_lesser.effectBundle.grantedTags = "crystal:call_30ft"`)* |
-| `items/crystal_of_return_lesser` | `tag-or-schema-mismatch` | `high` | `dead_tag_no_src_consumer` | Prefixed tag "crystal:lesser" uses unregistered namespace "crystal:" with zero consumers in src/. *(evidence: `crystal_of_return_lesser.tags = "crystal:lesser"`)* |
-| `items/crystal_of_return_lesser` | `tag-or-schema-mismatch` | `high` | `dead_tag_no_src_consumer` | Prefixed tag "crystal:quick_draw" uses unregistered namespace "crystal:" with zero consumers in src/. *(evidence: `crystal_of_return_lesser.effectBundle.grantedTags = "crystal:quick_draw"`)* |
-| `items/everburning_torch` | `tag-or-schema-mismatch` | `high` | `dead_tag_no_src_consumer` | Prefixed tag "light_radius_ft:20" uses unregistered namespace "light_radius_ft:" with zero consumers in src/. *(evidence: `everburning_torch.tags = "light_radius_ft:20"`)* |
-| `items/expandable_pole` | `tag-or-schema-mismatch` | `high` | `dead_tag_no_src_consumer` | Prefixed tag "probe_reach:11ft" uses unregistered namespace "probe_reach:" with zero consumers in src/. *(evidence: `expandable_pole.tags = "probe_reach:11ft"`)* |
-| `items/glyph_seal` | `tag-or-schema-mismatch` | `high` | `dead_tag_no_src_consumer` | Prefixed tag "max_spell_level:2" uses unregistered namespace "max_spell_level:" with zero consumers in src/. *(evidence: `glyph_seal.tags = "max_spell_level:2"`)* |
-| `items/glyph_seal_greater` | `tag-or-schema-mismatch` | `high` | `dead_tag_no_src_consumer` | Prefixed tag "max_spell_level:5" uses unregistered namespace "max_spell_level:" with zero consumers in src/. *(evidence: `glyph_seal_greater.tags = "max_spell_level:5"`)* |
-| `items/hooded_lantern` | `tag-or-schema-mismatch` | `high` | `dead_tag_no_src_consumer` | Prefixed tag "light_radius_ft:30" uses unregistered namespace "light_radius_ft:" with zero consumers in src/. *(evidence: `hooded_lantern.tags = "light_radius_ft:30"`)* |
-| `items/lens_of_detection` | `tag-or-schema-mismatch` | `high` | `dead_tag_no_src_consumer` | Prefixed tag "context:tracking" uses unregistered namespace "context:" with zero consumers in src/. *(evidence: `lens_of_detection.effectBundle.modifiers[1].condition.effectTagsAny = "context:t`)* |
-| `items/rod_of_metamagic_empower_lesser` | `tag-or-schema-mismatch` | `high` | `dead_tag_no_src_consumer` | Prefixed tag "metamagic_rod:empower" uses unregistered namespace "metamagic_rod:" with zero consumers in src/. *(evidence: `rod_of_metamagic_empower_lesser.tags = "metamagic_rod:empower"`)* |
-| `items/rod_of_metamagic_enlarge_lesser` | `tag-or-schema-mismatch` | `high` | `dead_tag_no_src_consumer` | Prefixed tag "metamagic_rod:enlarge" uses unregistered namespace "metamagic_rod:" with zero consumers in src/. *(evidence: `rod_of_metamagic_enlarge_lesser.tags = "metamagic_rod:enlarge"`)* |
-| `items/rod_of_metamagic_extend_lesser` | `tag-or-schema-mismatch` | `high` | `dead_tag_no_src_consumer` | Prefixed tag "metamagic_rod:extend" uses unregistered namespace "metamagic_rod:" with zero consumers in src/. *(evidence: `rod_of_metamagic_extend_lesser.tags = "metamagic_rod:extend"`)* |
-| `items/rod_of_metamagic_maximize_lesser` | `tag-or-schema-mismatch` | `high` | `dead_tag_no_src_consumer` | Prefixed tag "metamagic_rod:maximize" uses unregistered namespace "metamagic_rod:" with zero consumers in src/. *(evidence: `rod_of_metamagic_maximize_lesser.tags = "metamagic_rod:maximize"`)* |
-| `items/rod_of_metamagic_quicken_lesser` | `tag-or-schema-mismatch` | `high` | `dead_tag_no_src_consumer` | Prefixed tag "metamagic_rod:quicken" uses unregistered namespace "metamagic_rod:" with zero consumers in src/. *(evidence: `rod_of_metamagic_quicken_lesser.tags = "metamagic_rod:quicken"`)* |
-| `items/rod_of_metamagic_silent_lesser` | `tag-or-schema-mismatch` | `high` | `dead_tag_no_src_consumer` | Prefixed tag "metamagic_rod:silent" uses unregistered namespace "metamagic_rod:" with zero consumers in src/. *(evidence: `rod_of_metamagic_silent_lesser.tags = "metamagic_rod:silent"`)* |
-| `items/shapesand` | `tag-or-schema-mismatch` | `high` | `dead_tag_no_src_consumer` | Prefixed tag "wis_dc:16" uses unregistered namespace "wis_dc:" with zero consumers in src/. *(evidence: `shapesand.tags = "wis_dc:16"`)* |
-| `items/sling_bullets_10` | `tag-or-schema-mismatch` | `high` | `dead_tag_no_src_consumer` | Prefixed tag "ammo:sling_bullet" uses unregistered namespace "ammo:" with zero consumers in src/. *(evidence: `sling_bullets_10.tags = "ammo:sling_bullet"`)* |
-| `items/sunrod` | `tag-or-schema-mismatch` | `high` | `dead_tag_no_src_consumer` | Prefixed tag "light_radius_ft:30" uses unregistered namespace "light_radius_ft:" with zero consumers in src/. *(evidence: `sunrod.tags = "light_radius_ft:30"`)* |
-| `items/torch` | `tag-or-schema-mismatch` | `high` | `dead_tag_no_src_consumer` | Prefixed tag "light_radius_ft:20" uses unregistered namespace "light_radius_ft:" with zero consumers in src/. *(evidence: `torch.tags = "light_radius_ft:20"`)* |
-
-</details>
-
-#### Pure JSON Fixes (23)
-
-| Entry | Classification | Confidence | Code | Details |
-| --- | --- | --- | --- | --- |
-| `item_enhancements.json/bane` | `prose-only` | `high` | `prose_only_item_enhancement` | Item enhancement "bane" describes mechanics (numeric_modifier, dice_expression, bonus_or_penalty, healing_or_damage) without structured backing. *(evidence: `A bane weapon excels at attacking one type or subtype of creature. Against its d`)* |
-| `item_enhancements.json/blurring` | `prose-only` | `high` | `prose_only_item_enhancement` | Item enhancement "blurring" describes mechanics (usage_cadence, combat_rule) without structured backing. *(evidence: `Three times per day on swift command, cloak wearer in illusory concealment (20%`)* |
-| `item_enhancements.json/greater_blurring` | `prose-only` | `high` | `prose_only_item_enhancement` | Item enhancement "greater_blurring" describes mechanics (combat_rule) without structured backing. *(evidence: `Upgrades Blurring armor to unlimited swift-action concealment lasting 10 minutes`)* |
-| `item_enhancements.json/spell_resistance_13` | `prose-only` | `high` | `prose_only_item_enhancement` | Item enhancement "spell_resistance_13" describes mechanics (resistance) without structured backing. *(evidence: `This property grants the armor or shield wearer spell resistance 13 while worn (`)* |
-| `item_enhancements.json/spell_resistance_15` | `prose-only` | `high` | `prose_only_item_enhancement` | Item enhancement "spell_resistance_15" describes mechanics (resistance) without structured backing. *(evidence: `This property grants the armor or shield wearer spell resistance 15 while worn (`)* |
-| `item_enhancements.json/spell_resistance_17` | `prose-only` | `high` | `prose_only_item_enhancement` | Item enhancement "spell_resistance_17" describes mechanics (resistance) without structured backing. *(evidence: `This property grants the armor or shield wearer spell resistance 17 while worn (`)* |
-| `item_enhancements.json/spell_resistance_19` | `prose-only` | `high` | `prose_only_item_enhancement` | Item enhancement "spell_resistance_19" describes mechanics (resistance) without structured backing. *(evidence: `This property grants the armor or shield wearer spell resistance 19 while worn (`)* |
-| `item_enhancements.json/throwing` | `prose-only` | `high` | `prose_only_item_enhancement` | Item enhancement "throwing" describes mechanics (speed_or_range) without structured backing. *(evidence: `A melee weapon crafted with this ability gains a range increment of 10 feet and`)* |
-| `items/acid_flask` | `prose-only` | `high` | `prose_only_entry` | Entry "items/acid_flask" describes mechanics (dice_expression, healing_or_damage) with no backing modifiers, ruleOverrides, tags, or profiles. *(evidence: `Splash weapon (10-ft. range increment) dealing 1d6 acid damage on a direct hit a`)* |
-| `items/alchemists_fire` | `prose-only` | `high` | `prose_only_entry` | Entry "items/alchemists_fire" describes mechanics (dice_expression, healing_or_damage) with no backing modifiers, ruleOverrides, tags, or profiles. *(evidence: `Splash weapon dealing 1d6 fire damage on a direct hit (plus 1d6 next round) and`)* |
-| `items/artisan_tools` | `prose-only` | `high` | `prose_only_entry` | Entry "items/artisan_tools" describes mechanics (numeric_modifier, bonus_or_penalty) with no backing modifiers, ruleOverrides, tags, or profiles. *(evidence: `Standard tools needed to pursue Craft checks without the -2 improvised tool pena`)* |
-| `items/crowbar` | `prose-only` | `high` | `prose_only_entry` | Entry "items/crowbar" describes mechanics (numeric_modifier, bonus_or_penalty) with no backing modifiers, ruleOverrides, tags, or profiles. *(evidence: `An iron bar for levering chests and doors open (+2 circumstance bonus on Strengt`)* |
-| `items/expandable_pole` | `prose-only` | `high` | `prose_only_entry` | Entry "items/expandable_pole" describes mechanics (action_economy, speed_or_range) with no backing modifiers, ruleOverrides, tags, or profiles. *(evidence: `Telescoping wooden-and-iron pole extending from 1 ft. to 11 ft. as a Move action`)* |
-| `items/flour_pouch` | `prose-only` | `high` | `prose_only_entry` | Entry "items/flour_pouch" describes mechanics (combat_rule) with no backing modifiers, ruleOverrides, tags, or profiles. *(evidence: `Loosely tied satchel of white flour used as a splash weapon to coat invisible fo`)* |
-| `items/hempen_rope` | `prose-only` | `high` | `prose_only_entry` | Entry "items/hempen_rope" describes mechanics (dc_check, healing_or_damage) with no backing modifiers, ruleOverrides, tags, or profiles. *(evidence: `A 50-foot coil of sturdy hemp rope (2 hp, burst DC 23 Strength check).`)* |
-| `items/ladder_10ft` | `prose-only` | `high` | `prose_only_entry` | Entry "items/ladder_10ft" describes mechanics (speed_or_range) with no backing modifiers, ruleOverrides, tags, or profiles. *(evidence: `A straight, simple wooden ladder (10 feet long) that can bridge a 5-foot pit or`)* |
-| `items/manacles` | `prose-only` | `high` | `prose_only_entry` | Entry "items/manacles" describes mechanics (dc_check) with no backing modifiers, ruleOverrides, tags, or profiles. *(evidence: `Heavy iron restraints that can bind a Medium creature (Escape Artist DC 30, Brea`)* |
-| `items/nightstick` | `prose-only` | `high` | `prose_only_entry` | Entry "items/nightstick" describes mechanics (numeric_modifier) with no backing modifiers, ruleOverrides, tags, or profiles. *(evidence: `Black rod carved of darkwood/obsidian granting any possessor with Turn or Rebuke`)* |
-| `items/portable_ram` | `prose-only` | `high` | `prose_only_entry` | Entry "items/portable_ram" describes mechanics (numeric_modifier, bonus_or_penalty) with no backing modifiers, ruleOverrides, tags, or profiles. *(evidence: `An iron-shod wooden beam granting a +2 circumstance bonus on Strength checks to`)* |
-| `items/shapesand` | `prose-only` | `high` | `prose_only_entry` | Entry "items/shapesand" describes mechanics (dc_check) with no backing modifiers, ruleOverrides, tags, or profiles. *(evidence: `Psychoreactive sand reshaped via a DC 16 Wisdom check into any non-magical tool`)* |
-| `items/thunderstone` | `prose-only` | `high` | `prose_only_entry` | Entry "items/thunderstone" describes mechanics (dc_check) with no backing modifiers, ruleOverrides, tags, or profiles. *(evidence: `Thrown alchemical stone (20-ft. range increment) that erupts with a deafening so`)* |
-| `items/tindertwig` | `prose-only` | `high` | `prose_only_entry` | Entry "items/tindertwig" describes mechanics (action_economy) with no backing modifiers, ruleOverrides, tags, or profiles. *(evidence: `An alchemically tipped wooden stick that ignites instantly when struck (lights a`)* |
-| `items/wand_of_cure_light_wounds` | `prose-only` | `high` | `prose_only_entry` | Entry "items/wand_of_cure_light_wounds" describes mechanics (healing_or_damage) with no backing modifiers, ruleOverrides, tags, or profiles. *(evidence: `A slender ivory wand inscribed with healing prayers (CL 1st, Cure Light Wounds).`)* |
-
-#### Manual Review / ID-Wired Verification (3)
-
-| Entry | Classification | Confidence | Code | Details |
-| --- | --- | --- | --- | --- |
-| `items/flint_and_steel` | `prose-only` | `likely-id-wired-in-ts` | `entry_id_wired_no_json` | Entry "items/flint_and_steel" has no JSON mechanical fields, though "flint_and_steel" appears in src/ (verify wiring). *(evidence: `Striking steel and flint together creates sparks to light a torch or campfire (f`)* |
-| `items/marbles` | `prose-only` | `likely-id-wired-in-ts` | `entry_id_wired_no_json` | Entry "items/marbles" has no JSON mechanical fields, though "marbles" appears in src/ (verify wiring). *(evidence: `Glass spheres covering a 5-ft. square; creatures moving through must pass a DC 1`)* |
-| `items/thieves_tools` | `prose-only` | `likely-id-wired-in-ts` | `entry_id_wired_no_json` | Entry "items/thieves_tools" has no JSON mechanical fields, though "thieves_tools" appears in src/ (verify wiring). *(evidence: `Skeleton keys, picks, pries, and clamps required for Disable Device and Open Loc`)* |
+_0 automated findings — perform manual SRD spot-check during milestone audit._
 
 ### M251 — Ruleset Status/Effects & All 5 Campaigns Alignment (1 findings)
 

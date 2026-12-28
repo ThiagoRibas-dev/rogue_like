@@ -415,7 +415,8 @@ export function resolveActorSkillCheckWithReactions(
   dc: number,
   takeMode: 'roll' | 'take10' | 'take20' = 'roll',
   effectTags?: ReadonlyArray<string>,
-  forcedD20?: number
+  forcedD20?: number,
+  callerExtraModifiers?: ReadonlyArray<StatModifier>
 ): SkillCheckWithReactionsResult {
   const dischargeRes = tryDischargeActiveStatusReaction(state, actorId, 'on_skill_check', {
     skillId,
@@ -464,7 +465,11 @@ export function resolveActorSkillCheckWithReactions(
           }
         ]
       : [];
-  const extraModifiers: ReadonlyArray<StatModifier> = [...dischargeRes.grantedModifiers, ...armedModifier];
+  const extraModifiers: ReadonlyArray<StatModifier> = [
+    ...dischargeRes.grantedModifiers,
+    ...armedModifier,
+    ...(callerExtraModifiers ?? [])
+  ];
   const dischargedEffectIds: ReadonlyArray<string> = dischargeRes.dischargedEffectIds;
 
   let evalRes = evaluateActorSkillCheck(

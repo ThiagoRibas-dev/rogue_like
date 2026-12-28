@@ -6,6 +6,7 @@ import type {
   CurrencyConfig,
   EntityTemplate,
   FieldDefinition,
+  ItemDefinition,
   StatusEffectDefinition,
   WorldClockConfig
 } from './campaign.types.ts';
@@ -21,10 +22,13 @@ import type {
   ActorDeathDisposition,
   AttitudeTier,
   FieldComponent,
+  ItemComponent,
   ItemLegacyComponent,
   ItemOverlayEntry,
+  ItemOverlayStoredSpellPayload,
   MovementModes,
-  StatusEffectPolarity
+  StatusEffectPolarity,
+  TrapComponent
 } from './components.types.ts';
 import type {
   CardinalFacing,
@@ -1344,6 +1348,44 @@ export interface RulesetContract {
       readonly fieldComponent: FieldComponent;
       readonly occupantId: EntityId;
       readonly interaction?: InteractionChain | undefined;
+    }
+  ) => GameState;
+
+  /**
+   * Optional hook invoked when a thrown projectile impacts a target entity or tile, allowing
+   * ruleset cartridges to resolve declarative dice, splash damage, saves, secondary burn,
+   * area statuses, acoustic pulses, or field deployments without leaking rules to Tier 1.
+   */
+  readonly onProjectileImpact?: (
+    state: GameState,
+    params: {
+      readonly throwerId: EntityId;
+      readonly itemEntityId: EntityId;
+      readonly itemComp: ItemComponent;
+      readonly itemDef: ItemDefinition;
+      readonly impactX: number;
+      readonly impactY: number;
+      readonly impactZ: number;
+      readonly hitEntityId?: EntityId | undefined;
+      readonly missed: boolean;
+      readonly interaction?: InteractionChain | undefined;
+    }
+  ) => { readonly state: GameState; readonly handled: boolean };
+
+  /**
+   * Optional hook invoked when a creature triggers a `TrapComponent` carrying a `storedSpellPayload`
+   * (e.g., *Glyph Seal* / *Greater Glyph Seal* / *Glyph of Warding*).
+   */
+  readonly onSpellTrapTriggered?: (
+    state: GameState,
+    params: {
+      readonly trapEntityId: EntityId;
+      readonly trap: TrapComponent;
+      readonly payload: ItemOverlayStoredSpellPayload;
+      readonly triggererId: EntityId;
+      readonly x: number;
+      readonly y: number;
+      readonly z: number;
     }
   ) => GameState;
 

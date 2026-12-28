@@ -95,32 +95,154 @@ export function isPointWithinEmitterCone(
   return angleDeg <= coneAngleDeg / 2 + 0.001;
 }
 
-function getItemDefinitionRecord(
-  state: Readonly<GameState>,
-  itemId: string
-):
-  | {
-      readonly name: string;
-      readonly tags?: ReadonlyArray<string> | undefined;
-      readonly lightSource?:
-        | {
-            readonly radiusFt: number;
-            readonly shadowyRadiusFt?: number | undefined;
-            readonly coneAngleDeg?: number | undefined;
-            readonly fuelTurns?: number | undefined;
-            readonly requiresIgnition?: boolean | undefined;
-            readonly defaultLit?: boolean | undefined;
-          }
-        | undefined;
-    }
-  | undefined {
-  const campaignDef = state.campaign.items[itemId];
+const PERMANENT_LIGHT_TAG = 'permanent_light';
+const LIGHT_RADIUS_FT_TAG_PREFIX = 'light_radius_ft:';
+const MAX_ITEM_INHERITANCE_DEPTH = 4;
+
+interface ItemLightDefRecord {
+  readonly name: string;
+  readonly baseItemId?: string | undefined;
+  readonly tags?: ReadonlyArray<string> | undefined;
+  readonly enhancements?: ReadonlyArray<string> | undefined;
+  readonly magicalProperties?: { readonly enhancements?: ReadonlyArray<string> | undefined } | undefined;
+  readonly lightSource?:
+    | {
+        readonly radiusFt: number;
+        readonly shadowyRadiusFt?: number | undefined;
+        readonly coneAngleDeg?: number | undefined;
+        readonly fuelTurns?: number | undefined;
+        readonly requiresIgnition?: boolean | undefined;
+        readonly defaultLit?: boolean | undefined;
+      }
+    | undefined;
+}
+
+function getItemDefinitionRecord(state: Readonly<GameState>, itemId: string): ItemLightDefRecord | undefined {
+  const campaignDef = state.campaign.items[itemId] as ItemLightDefRecord | undefined;
   if (campaignDef) return campaignDef;
   const sysItems = (
     state.campaign.systemContent as
-      { readonly items?: Readonly<Record<string, typeof campaignDef>> | undefined } | undefined
+      { readonly items?: Readonly<Record<string, ItemLightDefRecord>> | undefined } | undefined
   )?.items;
   return sysItems?.[itemId];
+}
+
+function resolveInheritedLightSource(
+  state: Readonly<GameState>,
+  def: ItemLightDefRecord
+): ItemLightDefRecord['lightSource'] {
+  let cursor: ItemLightDefRecord | undefined = def;
+  const visited = new Set<string>();
+  for (let depth = 0; depth < MAX_ITEM_INHERITANCE_DEPTH && cursor; depth++) {
+    if (cursor.lightSource) return cursor.lightSource;
+    const baseId = cursor.baseItemId;
+    if (!baseId || visited.has(baseId)) break;
+    visited.add(baseId);
+    cursor = getItemDefinitionRecord(state, baseId);
+  }
+  return undefined;
+}
+
+function parsePermanentLightRadiusFromTags(tags: ReadonlyArray<string>): number | undefined {
+  if (!tags.includes(PERMANENT_LIGHT_TAG)) return undefined;
+  const radiusTag = tags.find((t) => t.startsWith(LIGHT_RADIUS_FT_TAG_PREFIX));
+  if (!radiusTag) return undefined;
+  const parsed = Number(radiusTag.slice(LIGHT_RADIUS_FT_TAG_PREFIX.length));
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : undefined;
+}
+
+function getEffectiveItemLightDefinition(
+  state: Readonly<GameState>,
+  itemComp: ItemComponent
+): ItemLightDefRecord | undefined {
+  if (itemComp.shapedAsItemId !== undefined && itemComp.shapedAsItemId !== itemComp.itemId) {
+    const shapedDef = getItemDefinitionRecord(state, itemComp.shapedAsItemId);
+    if (shapedDef) return shapedDef;
+  }
+  return getItemDefinitionRecord(state, itemComp.itemId);
+}
+
+function collectInheritedEnhancementIds(
+  state: Readonly<GameState>,
+  def: ItemLightDefRecord,
+  itemComp: ItemComponent
+): ReadonlyArray<string> {
+  const result = new Set<string>(itemComp.enhancements ?? []);
+  let cursor: ItemLightDefRecord | undefined = def;
+  const visited = new Set<string>();
+  for (let depth = 0; depth < MAX_ITEM_INHERITANCE_DEPTH && cursor; depth++) {
+    for (const id of cursor.enhancements ?? []) result.add(id);
+    for (const id of cursor.magicalProperties?.enhancements ?? []) result.add(id);
+    const baseId = cursor.baseItemId;
+    if (!baseId || visited.has(baseId)) break;
+    visited.add(baseId);
+    cursor = getItemDefinitionRecord(state, baseId);
+  }
+  return Array.from(result);
+}
+
+function deriveImplicitLightEmitter(
+  state: Readonly<GameState>,
+  itemComp: ItemComponent,
+  isEquipped: boolean
+):
+  | { readonly radiusFt: number; readonly shadowyRadiusFt: number; readonly coneAngleDeg?: number | undefined }
+  | undefined {
+  const def = getEffectiveItemLightDefinition(state, itemComp);
+  if (!def) return undefined;
+
+  const inheritedLight = resolveInheritedLightSource(state, def);
+  if (inheritedLight?.defaultLit === true && inheritedLight.radiusFt > 0) {
+    return {
+      radiusFt: inheritedLight.radiusFt,
+      shadowyRadiusFt: inheritedLight.shadowyRadiusFt ?? inheritedLight.radiusFt * 2,
+      ...(inheritedLight.coneAngleDeg !== undefined ? { coneAngleDeg: inheritedLight.coneAngleDeg } : {})
+    };
+  }
+
+  const itemRadius = parsePermanentLightRadiusFromTags(def.tags ?? []);
+  if (itemRadius !== undefined) {
+    return {
+      radiusFt: itemRadius,
+      shadowyRadiusFt: itemRadius * 2
+    };
+  }
+
+  if (isEquipped) {
+    const sysEnhancements = (
+      state.campaign.systemContent as
+        | {
+            readonly itemEnhancements?:
+              | Readonly<
+                  Record<
+                    string,
+                    { readonly effectBundle?: { readonly grantedTags?: ReadonlyArray<string> | undefined } | undefined }
+                  >
+                >
+              | undefined;
+          }
+        | undefined
+    )?.itemEnhancements;
+    if (sysEnhancements) {
+      const enhancementIds = collectInheritedEnhancementIds(state, def, itemComp);
+      let bestRadius = 0;
+      for (const enhId of enhancementIds) {
+        const enhTags = sysEnhancements[enhId]?.effectBundle?.grantedTags ?? [];
+        const enhRadius = parsePermanentLightRadiusFromTags(enhTags);
+        if (enhRadius !== undefined && enhRadius > bestRadius) {
+          bestRadius = enhRadius;
+        }
+      }
+      if (bestRadius > 0) {
+        return {
+          radiusFt: bestRadius,
+          shadowyRadiusFt: bestRadius * 2
+        };
+      }
+    }
+  }
+
+  return undefined;
 }
 
 /**
@@ -140,20 +262,21 @@ export function buildLightEmitterFromItem(
 
   const itemComp = getComponent(state, itemEntityId, ComponentType.Item) as ItemComponent | undefined;
   if (!itemComp) return undefined;
-  const def = getItemDefinitionRecord(state, itemComp.itemId);
+  const def = getEffectiveItemLightDefinition(state, itemComp);
   if (!def) return undefined;
 
-  if (def.lightSource) {
+  const lightSource = resolveInheritedLightSource(state, def);
+  if (lightSource) {
     return {
       type: ComponentType.LightEmitter,
-      radiusFt: def.lightSource.radiusFt,
-      shadowyRadiusFt: def.lightSource.shadowyRadiusFt ?? def.lightSource.radiusFt * 2,
-      ...(def.lightSource.coneAngleDeg !== undefined ? { coneAngleDeg: def.lightSource.coneAngleDeg } : {}),
-      ...(def.lightSource.fuelTurns !== undefined
-        ? { fuelTurns: def.lightSource.fuelTurns, maxFuelTurns: def.lightSource.fuelTurns }
+      radiusFt: lightSource.radiusFt,
+      shadowyRadiusFt: lightSource.shadowyRadiusFt ?? lightSource.radiusFt * 2,
+      ...(lightSource.coneAngleDeg !== undefined ? { coneAngleDeg: lightSource.coneAngleDeg } : {}),
+      ...(lightSource.fuelTurns !== undefined
+        ? { fuelTurns: lightSource.fuelTurns, maxFuelTurns: lightSource.fuelTurns }
         : {}),
-      isLit: def.lightSource.defaultLit === true,
-      ...(def.lightSource.requiresIgnition !== undefined ? { requiresIgnition: def.lightSource.requiresIgnition } : {})
+      isLit: lightSource.defaultLit === true,
+      ...(lightSource.requiresIgnition !== undefined ? { requiresIgnition: lightSource.requiresIgnition } : {})
     };
   }
 
@@ -191,39 +314,61 @@ export function getActiveLightEmitters(state: Readonly<GameState>): ReadonlyArra
     const fighter = getComponent(state, actorId, ComponentType.Fighter) as FighterComponent | undefined;
     if (fighter && fighter.hp <= 0) continue;
 
-    const candidateItemIds: EntityId[] = [];
+    const candidateItems: Array<{ readonly id: EntityId; readonly equipped: boolean }> = [];
     const equip = getComponent(state, actorId, ComponentType.Equipment) as EquipmentComponent | undefined;
     if (equip) {
       for (const slot of equip.slots) {
         if (slot.equippedItem !== null && slot.suppressed !== true) {
-          candidateItemIds.push(slot.equippedItem);
+          candidateItems.push({ id: slot.equippedItem, equipped: true });
         }
       }
     }
     const inv = getComponent(state, actorId, ComponentType.Inventory) as InventoryComponent | undefined;
     if (inv) {
       for (const itemId of inv.items) {
-        candidateItemIds.push(itemId);
+        candidateItems.push({ id: itemId, equipped: false });
       }
     }
 
-    for (const itemId of candidateItemIds) {
+    for (const candidate of candidateItems) {
+      const itemId = candidate.id;
       if (seenItemIds.has(itemId)) continue;
       const emitter = getComponent(state, itemId, ComponentType.LightEmitter) as LightEmitterComponent | undefined;
-      if (!emitter || !emitter.isLit) continue;
-      if (emitter.fuelTurns !== undefined && emitter.fuelTurns <= 0) continue;
-      seenItemIds.add(itemId);
+      if (emitter) {
+        if (!emitter.isLit) continue;
+        if (emitter.fuelTurns !== undefined && emitter.fuelTurns <= 0) continue;
+        seenItemIds.add(itemId);
 
-      const effectiveFacing = emitter.facing ?? pos.facing ?? 'east';
+        const effectiveFacing = emitter.facing ?? pos.facing ?? 'east';
+        emitters.push({
+          emitterEntityId: itemId,
+          carrierEntityId: actorId,
+          x: pos.x,
+          y: pos.y,
+          ...(pos.z !== undefined && pos.z !== 0 ? { z: pos.z } : {}),
+          radiusFt: emitter.radiusFt,
+          shadowyRadiusFt: emitter.shadowyRadiusFt ?? emitter.radiusFt * 2,
+          ...(emitter.coneAngleDeg !== undefined ? { coneAngleDeg: emitter.coneAngleDeg, facing: effectiveFacing } : {})
+        });
+        continue;
+      }
+
+      const itemComp = getComponent(state, itemId, ComponentType.Item) as ItemComponent | undefined;
+      if (!itemComp) continue;
+      const implicit = deriveImplicitLightEmitter(state, itemComp, candidate.equipped);
+      if (!implicit) continue;
+      seenItemIds.add(itemId);
       emitters.push({
         emitterEntityId: itemId,
         carrierEntityId: actorId,
         x: pos.x,
         y: pos.y,
         ...(pos.z !== undefined && pos.z !== 0 ? { z: pos.z } : {}),
-        radiusFt: emitter.radiusFt,
-        shadowyRadiusFt: emitter.shadowyRadiusFt ?? emitter.radiusFt * 2,
-        ...(emitter.coneAngleDeg !== undefined ? { coneAngleDeg: emitter.coneAngleDeg, facing: effectiveFacing } : {})
+        radiusFt: implicit.radiusFt,
+        shadowyRadiusFt: implicit.shadowyRadiusFt,
+        ...(implicit.coneAngleDeg !== undefined
+          ? { coneAngleDeg: implicit.coneAngleDeg, facing: pos.facing ?? 'east' }
+          : {})
       });
     }
   }
@@ -231,21 +376,39 @@ export function getActiveLightEmitters(state: Readonly<GameState>): ReadonlyArra
   // 2. World-placed / dropped emitters with direct PositionComponent
   for (const entityId of state.entities) {
     if (seenItemIds.has(entityId)) continue;
-    const emitter = getComponent(state, entityId, ComponentType.LightEmitter) as LightEmitterComponent | undefined;
-    if (!emitter || !emitter.isLit) continue;
-    if (emitter.fuelTurns !== undefined && emitter.fuelTurns <= 0) continue;
     const pos = getComponent(state, entityId, ComponentType.Position) as PositionComponent | undefined;
     if (!pos) continue;
+    const emitter = getComponent(state, entityId, ComponentType.LightEmitter) as LightEmitterComponent | undefined;
+    if (emitter) {
+      if (!emitter.isLit) continue;
+      if (emitter.fuelTurns !== undefined && emitter.fuelTurns <= 0) continue;
+      const effectiveFacing = emitter.facing ?? pos.facing ?? 'east';
+      emitters.push({
+        emitterEntityId: entityId,
+        x: pos.x,
+        y: pos.y,
+        ...(pos.z !== undefined && pos.z !== 0 ? { z: pos.z } : {}),
+        radiusFt: emitter.radiusFt,
+        shadowyRadiusFt: emitter.shadowyRadiusFt ?? emitter.radiusFt * 2,
+        ...(emitter.coneAngleDeg !== undefined ? { coneAngleDeg: emitter.coneAngleDeg, facing: effectiveFacing } : {})
+      });
+      continue;
+    }
 
-    const effectiveFacing = emitter.facing ?? pos.facing ?? 'east';
+    const itemComp = getComponent(state, entityId, ComponentType.Item) as ItemComponent | undefined;
+    if (!itemComp) continue;
+    const implicit = deriveImplicitLightEmitter(state, itemComp, false);
+    if (!implicit) continue;
     emitters.push({
       emitterEntityId: entityId,
       x: pos.x,
       y: pos.y,
       ...(pos.z !== undefined && pos.z !== 0 ? { z: pos.z } : {}),
-      radiusFt: emitter.radiusFt,
-      shadowyRadiusFt: emitter.shadowyRadiusFt ?? emitter.radiusFt * 2,
-      ...(emitter.coneAngleDeg !== undefined ? { coneAngleDeg: emitter.coneAngleDeg, facing: effectiveFacing } : {})
+      radiusFt: implicit.radiusFt,
+      shadowyRadiusFt: implicit.shadowyRadiusFt,
+      ...(implicit.coneAngleDeg !== undefined
+        ? { coneAngleDeg: implicit.coneAngleDeg, facing: pos.facing ?? 'east' }
+        : {})
     });
   }
 

@@ -12,7 +12,7 @@
     "baseValue": 1,
     "currencyUnit": "gp",
     "equippable": {
-      "slot": "leg",
+      "slot": "waist",
       "attackBonus": 0,
       "defenseBonus": 0,
       "maxHpBonus": 0,
@@ -21,7 +21,8 @@
     "tags": [
       "adventuring_gear",
       "container",
-      "quick_draw_container"
+      "quick_draw_container",
+      "slot:waist"
     ],
     "spriteId": "item_coin_purse"
   }

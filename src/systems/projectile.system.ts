@@ -19,6 +19,7 @@ import { processReactions } from './reaction.system.ts';
 import { rng } from '../core/rng.ts';
 import { addMessage, MessageLogCategory } from './message.system.ts';
 import { applyStatusEffect } from './status-effect.system.ts';
+import { getActiveRuleset } from '../rulesets/registry.ts';
 
 /**
  * Processes the deterministic 3D flight of a thrown item, including 3D Bresenham trajectory,
@@ -177,23 +178,45 @@ export function processProjectileThrow(state: GameState, intent: ApplyIntent): {
 
   nextState = addMessage(nextState, `${throwerName} ${verb} the ${itemName}.`, MessageLogCategory.System);
 
-  // Apply base physical damage
+  // Invoke ruleset-specific projectile impact hook (e.g. declarative alchemical splash profiles)
+  const impactHook = getActiveRuleset(nextState).onProjectileImpact;
+  let impactHandled = false;
+  if (impactHook !== undefined) {
+    const impactRes = impactHook(nextState, {
+      throwerId: intent.entityId,
+      itemEntityId: intent.toolEntityId,
+      itemComp,
+      itemDef,
+      impactX,
+      impactY,
+      impactZ,
+      ...(hitEntityId !== undefined ? { hitEntityId } : {}),
+      missed,
+      ...(intent.interaction !== undefined ? { interaction: intent.interaction } : {})
+    });
+    nextState = impactRes.state;
+    impactHandled = impactRes.handled;
+  }
+
+  // Apply base physical damage (skipped when ruleset hook handled declarative splash impact)
   if (hitEntityId) {
-    const baseDamage = itemDef.throwable?.damage ?? Math.max(1, Math.floor(itemDef.weight / 10));
-    const existingDmg = getComponent(nextState, hitEntityId, ComponentType.Damage) as DamageComponent | undefined;
-    const dmgComp: DamageComponent = {
-      type: ComponentType.Damage,
-      instances: [
-        ...(existingDmg?.instances || []),
-        {
-          sourceEntityId: intent.entityId,
-          amount: baseDamage,
-          tags: ['throw', itemDef.category, ...(itemDef.tags ?? [])],
-          ...(intent.interaction !== undefined ? { interaction: intent.interaction } : {})
-        }
-      ]
-    };
-    nextState = addComponent(nextState, hitEntityId, dmgComp);
+    if (!impactHandled) {
+      const baseDamage = itemDef.throwable?.damage ?? Math.max(1, Math.floor(itemDef.weight / 10));
+      const existingDmg = getComponent(nextState, hitEntityId, ComponentType.Damage) as DamageComponent | undefined;
+      const dmgComp: DamageComponent = {
+        type: ComponentType.Damage,
+        instances: [
+          ...(existingDmg?.instances || []),
+          {
+            sourceEntityId: intent.entityId,
+            amount: baseDamage,
+            tags: ['throw', itemDef.category, ...(itemDef.tags ?? [])],
+            ...(intent.interaction !== undefined ? { interaction: intent.interaction } : {})
+          }
+        ]
+      };
+      nextState = addComponent(nextState, hitEntityId, dmgComp);
+    }
     nextState = addMessage(nextState, `The ${itemName} hits!`, MessageLogCategory.CombatHit);
 
     // Apply weapon coating if present
@@ -231,6 +254,21 @@ export function processProjectileThrow(state: GameState, intent: ApplyIntent): {
     expiresAt: performance.now() + 300 // brief flash
   };
   nextState = { ...nextState, visualEffects: [...nextState.visualEffects, visualEffect] };
+
+  // Stacked destroy-on-impact throwables consume 1 unit/charge while leaving remaining units in inventory.
+  const latestThrownItem = getComponent(nextState, intent.toolEntityId, ComponentType.Item) as
+    ItemComponent | undefined;
+  if (
+    itemDef.throwable?.destroyOnImpact === true &&
+    latestThrownItem?.charges !== undefined &&
+    latestThrownItem.charges > 1
+  ) {
+    nextState = addComponent(nextState, intent.toolEntityId, {
+      ...latestThrownItem,
+      charges: latestThrownItem.charges - 1
+    });
+    return { state: nextState, success: true };
+  }
 
   // Remove from thrower's inventory list and move to map
   const throwerInv = getComponent(nextState, intent.entityId, ComponentType.Inventory);

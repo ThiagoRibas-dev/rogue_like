@@ -26,7 +26,8 @@
       "critMultiplier": 2,
       "rangeIncrementFt": 30,
       "reachFt": 5,
-      "strikesAdjacent": true
+      "strikesAdjacent": true,
+      "ammunitionType": "bolt"
     },
     "equippable": {
       "slot": "hand",

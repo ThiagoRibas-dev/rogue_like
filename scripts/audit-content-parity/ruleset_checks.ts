@@ -89,6 +89,27 @@ function nonEmptyObject(v: unknown): boolean {
   return Boolean(v && typeof v === 'object' && !Array.isArray(v) && Object.keys(v as Record<string, unknown>).length > 0);
 }
 
+const VERIFIED_ITEM_TOOL_TAGS: ReadonlySet<string> = new Set<string>([
+  'fire_starter',
+  'pry_tool',
+  'battering_ram',
+  'repair_tool',
+  'restraints',
+  'rope',
+  'thieves_tools',
+  'reach_probe',
+  'permanent_light',
+  'marbles_hazard'
+]);
+
+function hasVerifiedItemToolTag(dirName: string, entry: Record<string, unknown>): boolean {
+  return (
+    dirName === 'items' &&
+    Array.isArray(entry['tags']) &&
+    (entry['tags'] as unknown[]).some((t) => typeof t === 'string' && VERIFIED_ITEM_TOOL_TAGS.has(t))
+  );
+}
+
 function hasActivatedAbilityPayload(abilities: unknown): boolean {
   if (!Array.isArray(abilities) || abilities.length === 0) return false;
   return abilities.some((raw) => {
@@ -99,6 +120,8 @@ function hasActivatedAbilityPayload(abilities: unknown): boolean {
       nonEmptyArray(ab['modifiers']) ||
       nonEmptyArray(ab['ruleOverrides']) ||
       nonEmptyArray(ab['grantedTags']) ||
+      nonEmptyArray(ab['grantedOverlayModifiers']) ||
+      nonEmptyArray(ab['grantedOverlayTags']) ||
       typeof ab['spellId'] === 'string' ||
       typeof ab['spellLikeSpellId'] === 'string' ||
       typeof ab['powerId'] === 'string' ||
@@ -159,6 +182,7 @@ function hasEffectBundleMechanics(bundle: unknown, actionBackedPoolIds?: Readonl
     nonEmptyArray(b['classLevelStackingOverrides']) ||
     nonEmptyArray(b['interactionWards']) ||
     nonEmptyObject(b['abilityDamageAbsorption']) ||
+    (typeof b['spellResistance'] === 'number' && b['spellResistance'] > 0) ||
     (typeof b['essentiaPoolBonus'] === 'number' && b['essentiaPoolBonus'] !== 0) ||
     (typeof b['essentiaPoolBonusIfMeldshaper'] === 'number' && b['essentiaPoolBonusIfMeldshaper'] !== 0) ||
     hasActivatedAbilityPayload(b['activatedAbilities']) ||
@@ -287,7 +311,22 @@ function hasGeneralBackingMechanics(
     'skillSubstitutions',
     'classLevelStackingOverrides',
     'interactionWards',
-    'abilityDamageAbsorption'
+    'abilityDamageAbsorption',
+    'throwable',
+    'zappable',
+    'crossingRecipe',
+    'conditionalPoolBonuses',
+    'deployment',
+    'spellStorageProfile',
+    'matterShaping',
+    'probeReachFt',
+    'conditionalEnhancementBonusDelta',
+    'conditionalExtraDamageDice',
+    'grantsThrownRangeIncrementFt',
+    'grantsFreeDraw',
+    'callRangeFt',
+    'grantsReturning',
+    'spellResistance'
   ];
   for (const k of directKeys) {
     const val = obj[k];
@@ -769,7 +808,7 @@ export function scanDnD35eRuleset(projectRoot: string, srcIndex: SrcConsumerInde
       } else {
         // Generic prose-only check for feats, items, conditions, skill_tricks, maneuvers, psionics, soulmelds, shadow_mysteries, truename_utterances, vestiges, skills, subtypes, templates, creature_types
         const desc = typeof inner['description'] === 'string' ? inner['description'] : undefined;
-        const backing = hasGeneralBackingMechanics(inner);
+        const backing = hasGeneralBackingMechanics(inner) || hasVerifiedItemToolTag(dirName, inner);
         if (!backing) {
           const signals = extractMechanicalProseSignals(desc);
           if (signals.length > 0) {
@@ -799,7 +838,7 @@ export function scanDnD35eRuleset(projectRoot: string, srcIndex: SrcConsumerInde
       const fallbackClass: ParityClassification =
         dirName === 'races' || dirName === 'creature_types' || dirName === 'subtypes' || dirName === 'templates' || dirName === 'deities' || dirName === 'diseases' || dirName === 'poisons'
           ? 'wired'
-          : hasGeneralBackingMechanics(inner)
+          : hasGeneralBackingMechanics(inner) || hasVerifiedItemToolTag(dirName, inner)
             ? 'wired'
             : extractMechanicalProseSignals(typeof inner['description'] === 'string' ? inner['description'] : undefined).length === 0
               ? 'intentionally-narrative'

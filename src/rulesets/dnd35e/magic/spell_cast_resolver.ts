@@ -849,6 +849,7 @@ export function executeDnD35eSpellCast(
     ...(castContext.targetItemEntityId !== undefined ? { targetItemEntityId: castContext.targetItemEntityId } : {}),
     ...(castContext.subTarget !== undefined ? { subTarget: castContext.subTarget } : {}),
     ...(castContext.wishRequest !== undefined ? { wishRequest: castContext.wishRequest } : {}),
+    ...(castContext.allowSelfTarget !== undefined ? { allowSelfTarget: castContext.allowSelfTarget } : {}),
     sysContent: sysContent ?? undefined
   });
 }
@@ -920,6 +921,7 @@ function resolveSpellDeliveryAfterCounterspell(params: {
   readonly targetItemEntityId?: EntityId | undefined;
   readonly subTarget?: DnD35SpellCastContext['subTarget'] | undefined;
   readonly wishRequest?: DnD35SpellCastContext['wishRequest'] | undefined;
+  readonly allowSelfTarget?: boolean | undefined;
   readonly sysContent: DnD35SystemContent | undefined;
 }): { readonly state: GameState; readonly success: boolean } {
   const {
@@ -1011,7 +1013,8 @@ function resolveSpellDeliveryAfterCounterspell(params: {
     meta.areaMultiplier,
     meta.flags.judicious,
     sculptAoeOverride,
-    effectiveCasterLevel
+    effectiveCasterLevel,
+    params.allowSelfTarget === true
   );
   runningState = addMessage(
     runningState,
@@ -1326,7 +1329,11 @@ function resolveSpellDeliveryAfterCounterspell(params: {
           spell
         }).state;
       }
-      if (spell.allowsSpellResistance && targetSr > 0 && (targetId !== casterId || isReflected)) {
+      if (
+        spell.allowsSpellResistance &&
+        targetSr > 0 &&
+        (targetId !== casterId || isReflected || params.allowSelfTarget === true)
+      ) {
         const targetSrPenBonus = resolveTypedModifiers(srPenMods, {
           selfTags: casterDag.selfTags,
           targetTags: targetDag?.selfTags,

@@ -191,6 +191,7 @@ export function resolveSurvivalForageOrTrack(
   let dc = baseDc;
   const effectTags: string[] = ['skill:survival'];
   if (mode === 'track') {
+    effectTags.push('skill_context:tracking');
     const trackerDag = evaluateDnD35eEntityDAG(state, actorId);
     const hasScent =
       trackerDag !== undefined &&

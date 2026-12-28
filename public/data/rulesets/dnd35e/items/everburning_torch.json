@@ -19,6 +19,12 @@
       "magical",
       "permanent_light"
     ],
+    "lightSource": {
+      "radiusFt": 20,
+      "shadowyRadiusFt": 40,
+      "defaultLit": true,
+      "requiresIgnition": false
+    },
     "spriteId": "dcss_dungeon_wall_torches_torch_4"
   }
 }

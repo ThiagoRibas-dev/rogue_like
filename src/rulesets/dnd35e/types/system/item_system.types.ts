@@ -112,6 +112,9 @@ export const DnD35ItemEnhancementSchema = z.object({
   flatCostGp: z.number().nonnegative().optional(),
   rangeIncrementMultiplier: z.number().positive().optional(),
   grantsThrownRangeIncrementFt: z.number().int().positive().optional(),
+  requiresDesignatedCreatureType: z.boolean().optional(),
+  conditionalEnhancementBonusDelta: z.number().int().optional(),
+  conditionalExtraDamageDice: z.string().optional(),
   damageRiders: z.array(DnD35WeaponDamageRiderSchema).default([]),
   onHitRiders: z.array(OnHitRiderDescriptorSchema).default([]),
   weaponStrikeRiders: z.array(DnD35WeaponStrikeRiderSchema).default([]),
@@ -125,9 +128,21 @@ export const DnD35SocketDescriptorSchema = z.object({
   minPermanentEnhancement: z.number().int().min(0).max(5).default(0),
   requireMasterwork: z.boolean().default(true),
   attachAction: z.enum(['free', 'move', 'standard']).default('move'),
-  provokesAoO: z.boolean().default(false)
+  provokesAoO: z.boolean().default(false),
+  grantsFreeDraw: z.boolean().optional(),
+  callRangeFt: z.number().int().positive().optional(),
+  grantsReturning: z.boolean().optional()
 });
 export type DnD35SocketDescriptor = z.infer<typeof DnD35SocketDescriptorSchema>;
+
+/** Declarative spell-storage seal/ward descriptor (e.g. Glyph Seal, Greater Glyph Seal). */
+export const DnD35SpellStorageProfileSchema = z.object({
+  maxSpellLevel: z.number().int().min(0).max(9),
+  triggerKind: z.enum(['glyph_ward']).default('glyph_ward'),
+  defaultSearchDc: z.number().int().positive().optional(),
+  defaultDisableDc: z.number().int().positive().optional()
+});
+export type DnD35SpellStorageProfile = z.infer<typeof DnD35SpellStorageProfileSchema>;
 
 /** Declarative Relic activation gate (e.g. Boots of the Unending Journey true relic power). */
 export const DnD35RelicGateSchema = z.object({
@@ -229,6 +244,7 @@ export const DnD35ItemDefinitionSchema = ItemDefinitionSchema.extend({
   requiredNeutralAlignmentComponent: z.boolean().optional(),
   allowedAlignments: z.array(DnD35AlignmentSchema).optional(),
   socketDescriptor: DnD35SocketDescriptorSchema.optional(),
+  spellStorageProfile: DnD35SpellStorageProfileSchema.optional(),
   relicGate: DnD35RelicGateSchema.optional(),
   conditionalPoolBonuses: z.array(DnD35ConditionalPoolBonusSchema).default([]),
   metamagicRodDescriptor: DnD35MetamagicRodDescriptorSchema.optional(),

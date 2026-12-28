@@ -11,7 +11,13 @@
     "category": "tool",
     "weight": 0,
     "baseValue": 4000,
-    "tags": ["magic", "wondrous", "glyph_seal", "max_spell_level:5"],
+    "spellStorageProfile": {
+      "maxSpellLevel": 5,
+      "triggerKind": "glyph_ward",
+      "defaultSearchDc": 25,
+      "defaultDisableDc": 25
+    },
+    "tags": ["magic", "wondrous", "glyph_seal"],
     "spriteId": "dcss_item_misc_misc_disc_new"
   }
 }

@@ -37,6 +37,7 @@
     - **Layer D — Domain Resolvers:** Baseline math/simulation resolvers consuming Layers A–C with zero content-ID branches.
 20. **Three-Horizon Computation Boundaries:** Separate **Horizon 1** (immutable `levelHistory` ledger), **Horizon 2** (rebuilt totals: `tracks`, `feats`, `skillRanks`, `scalingPools`, `spellbooksByClass` keeping conditional modifiers intact), and **Horizon 3** (live equipment/environment tag projection without invalidating `levelHistory`).
 21. **Behavioral Traits & Macro-Behavior Strategies (Zero Scattered Taxonomy Branching):** Never scatter exclusive `if (def.kind === ...)` / subtype-taxonomy branches across multiple resolvers. Treat taxonomy labels (`kind`, `category`, `subschool`, etc.) as display metadata plus a **single-point default preset resolver** (e.g., `resolveAfflictionBehaviorProfile(def)`) that projects orthogonal, JSON-overridable **behavioral traits** (`effectTags`, `stackingMode`, `cadence`, `concealableDuringIncubation`, `diagnosableByHeal`, `craftable`, `trigger` blocks). Engine resolvers must be organized around a small number of **macro-behavior clusters** (triggers, temporal lifecycle, stacking/multiplicity, tag-based immunity/suspension/curing, payload execution) dispatched via typed strategy maps (`Record<Mode, HandlerFn>`) rather than taxonomy switches.
+22. **Validate → Execute → Commit for Fallible Actions & Resource Costs:** For any action that can fail or be blocked (item activation, spell/SLA casting, crafting, charge/pool/action-budget expenditure, conditional state mutation), prefer strict **Validate → Execute → Commit** ordering over mutate-then-rollback: (1) run all read-only preconditions (possession, target resolution, action budget availability, resource pool sufficiency) against clean `state` without mutating it; (2) execute fallible sub-resolvers against clean `state` and return their failure result directly on `!success` so blocked-action diagnostics/messages are preserved with zero partial state; (3) commit resource deductions, action-budget writes, and non-fallible side effects only after all fallible steps succeed.
 
 ---
 
@@ -203,6 +204,7 @@ Run `./verify.sh` (or `.\verify.bat` on Windows) across all 8 stages (`tsc`, `fo
 | Use synthetic shortcut fixtures in integration tests | Use real creation/level-up/equip and live Console/Cartridge hooks |
 | Copy-paste sibling pipelines or bypass SPOCs | Extend and route through the canonical SPOC unit (extracting first if fragmented) |
 | Scatter `if (def.kind === ...)` taxonomy branches across resolvers | Resolve orthogonal behavioral traits via one single-point preset profile and dispatch macro-behavior strategies |
+| Mutate action budgets/charges before fallible steps and roll back on failure | Follow **Validate → Execute → Commit**: check preconditions read-only, run fallible steps on clean state, then commit costs on success |
 
 ---
 

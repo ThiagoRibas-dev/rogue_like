@@ -5,7 +5,7 @@ import type { EntityId, GameState } from '../../../types/game-state.types.ts';
 import type { NaturalWeaponLimbEntry } from '../combat/attack_resolver.ts';
 import { DND35E_COMBAT_EFFECT_TAG } from '../constants/protocol_keys.constants.ts';
 import { resolveCraftingRules, validateSocketAttachment } from '../equipment/item_crafting.ts';
-import { computeMaterialEquipmentStats } from '../equipment/special_materials.ts';
+import { resolveEffectiveArmorStats } from '../equipment/special_materials.ts';
 import {
   collectItemEnhancementIds,
   isEnhancementCompatibleWithDamageType,
@@ -187,14 +187,13 @@ export function collectEquippedItemDAGContributions(
     const itemRoot = `item:${itemDef.id}`;
     const itemTags = itemDef.tags ?? [];
     const isGhostTouch = itemDef.magicalProperties?.ghostTouch === true || itemTags.includes('ghost_touch');
-    const isMithral =
-      itemDef.specialMaterial === 'mithral' || itemTags.includes('mithral') || itemTags.includes('material:mithral');
     const enhResolved = resolveEffectiveItemEnhancementBonus(itemDef, itemComp);
-
-    if (itemDef.armorStats) {
+    const effectiveArmor = resolveEffectiveArmorStats(itemDef, {
+      permanentEnhancementBonus: enhResolved.permanentBonus
+    });
+    if (effectiveArmor) {
       hasStructuredArmorOrShield = true;
-      const isShield =
-        itemDef.armorStats.armorCategory === 'shield' || itemDef.armorStats.armorCategory === 'tower_shield';
+      const isShield = effectiveArmor.armorCategory === 'shield' || effectiveArmor.armorCategory === 'tower_shield';
       const isBuckler =
         isShield &&
         (itemTags.includes('buckler') ||
@@ -211,10 +210,10 @@ export function collectEquippedItemDAGContributions(
       const enhType = isShield ? 'shield_enhancement' : 'armor_enhancement';
       const enhVal = enhResolved.effectiveBonus;
 
-      if (itemDef.armorStats.armorBonus > 0) {
+      if (effectiveArmor.armorBonus > 0) {
         modifiers.push({
           targetStat: targetSubStat,
-          value: itemDef.armorStats.armorBonus,
+          value: effectiveArmor.armorBonus,
           bonusType: 'base',
           sourceId: `${itemRoot}:${baseType}`,
           sourcePath: `${itemRoot}/${baseType}`,
@@ -235,38 +234,21 @@ export function collectEquippedItemDAGContributions(
           ...bucklerCond
         });
       }
-      if (itemDef.armorStats.maxDexBonus !== null && itemDef.armorStats.maxDexBonus !== undefined) {
-        const mithralDelta = isMithral ? computeMaterialEquipmentStats('mithral').maxDexBonusDelta : 0;
-        const effectiveCap = itemDef.armorStats.maxDexBonus + mithralDelta;
-        maxDexBonusCap = maxDexBonusCap === undefined ? effectiveCap : Math.min(maxDexBonusCap, effectiveCap);
+      if (effectiveArmor.maxDexBonus !== null) {
+        maxDexBonusCap =
+          maxDexBonusCap === undefined
+            ? effectiveArmor.maxDexBonus
+            : Math.min(maxDexBonusCap, effectiveArmor.maxDexBonus);
       }
-      const rawAcp = itemDef.armorStats.armorCheckPenalty ?? 0;
-      if (rawAcp < 0) {
-        const mat = itemDef.specialMaterial;
-        const matReduction =
-          isMithral || mat === 'mithral'
-            ? computeMaterialEquipmentStats('mithral').acpReduction
-            : mat === 'adamantine' || mat === 'darkwood'
-              ? computeMaterialEquipmentStats(mat).acpReduction
-              : enhResolved.permanentBonus > 0 || mat === 'masterwork' || itemTags.includes('masterwork')
-                ? 1
-                : 0;
-        armorCheckPenalty += Math.min(0, rawAcp + matReduction);
+      if (effectiveArmor.armorCheckPenalty < 0) {
+        armorCheckPenalty += effectiveArmor.armorCheckPenalty;
       }
-      const isAdamantine =
-        itemDef.specialMaterial === 'adamantine' ||
-        itemTags.includes('adamantine') ||
-        itemTags.includes('material:adamantine');
-      const armorCat = itemDef.armorStats.armorCategory;
-      if (isAdamantine && (armorCat === 'light' || armorCat === 'medium' || armorCat === 'heavy')) {
-        const adamantineDr = computeMaterialEquipmentStats('adamantine', armorCat).grantedDrAmount;
-        if (adamantineDr > 0) {
-          temporaryDamageReductions.push({
-            sourcePath: `${itemRoot}/material:adamantine/dr`,
-            amount: adamantineDr,
-            bypassTags: ['-']
-          });
-        }
+      if (effectiveArmor.adamantineDrAmount > 0) {
+        temporaryDamageReductions.push({
+          sourcePath: `${itemRoot}/material:adamantine/dr`,
+          amount: effectiveArmor.adamantineDrAmount,
+          bypassTags: ['-']
+        });
       }
     }
 
@@ -296,10 +278,11 @@ export function collectEquippedItemDAGContributions(
     const baneType = itemDef.magicalProperties?.baneCreatureType;
     if (itemDef.category === 'weapon' && baneType) {
       const baneTargetTags = [`type:${baneType}`, `subtype:${baneType}`];
+      const baneBonusDelta = sysEnhancements['bane']?.conditionalEnhancementBonusDelta ?? BANE_ENHANCEMENT_BONUS_DELTA;
       modifiers.push(
         {
           targetStat: 'strike_attack',
-          value: BANE_ENHANCEMENT_BONUS_DELTA,
+          value: baneBonusDelta,
           bonusType: 'untyped',
           sourceId: `${itemRoot}:bane_atk`,
           sourcePath: `${itemRoot}/enh:bane/attack`,
@@ -311,7 +294,7 @@ export function collectEquippedItemDAGContributions(
         },
         {
           targetStat: 'strike_damage',
-          value: BANE_ENHANCEMENT_BONUS_DELTA,
+          value: baneBonusDelta,
           bonusType: 'untyped',
           sourceId: `${itemRoot}:bane_dmg`,
           sourcePath: `${itemRoot}/enh:bane/damage`,

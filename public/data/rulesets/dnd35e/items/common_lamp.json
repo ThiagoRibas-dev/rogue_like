@@ -14,8 +14,15 @@
     "tags": [
       "adventuring_gear",
       "light_source",
-      "light_radius_ft:15"
+      "light_radius_ft:15",
+      "refuelable_oil"
     ],
+    "lightSource": {
+      "radiusFt": 15,
+      "shadowyRadiusFt": 30,
+      "fuelTurns": 3600,
+      "requiresIgnition": true
+    },
     "spriteId": "dcss_item_misc_misc_lamp_new"
   }
 }

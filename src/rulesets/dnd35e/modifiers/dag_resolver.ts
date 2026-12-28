@@ -15,6 +15,9 @@ const HASTE_SPEED_CAP_MULTIPLIER = 2;
 
 /** SRD penalty (`-4`) applied to attack rolls and AC while squeezing in a narrow space. */
 const SQUEEZING_ATTACK_AND_AC_PENALTY = -4;
+
+/** SRD max HP penalty (`-5`) per active negative level (PHB p. 308). */
+const HP_PENALTY_PER_NEGATIVE_LEVEL = 5;
 import {
   type AbilityId,
   type AbilityScoreState,
@@ -310,7 +313,24 @@ export function evaluateDnD35ActorStatDAG(input: DnD35ActorStatDAGInput): DnD35R
   const strMod = effectiveAbilityModifiersPartial.str;
   const dexMod = effectiveAbilityModifiersPartial.dex;
 
-  const sharedSaveMods = [...(modsByStat['saves'] ?? []), ...(modsByStat['save_all'] ?? [])];
+  const passiveNegativeLevels = Math.max(
+    0,
+    Math.floor(resolveTypedModifiers(modsByStat['negative_levels'] ?? [], stageContext))
+  );
+  const passiveNegSaveMods: ReadonlyArray<StatModifier> =
+    passiveNegativeLevels > 0
+      ? [
+          {
+            targetStat: 'save_all',
+            value: -passiveNegativeLevels,
+            bonusType: 'untyped',
+            sourceId: 'condition:negative_level:passive:saves',
+            sourcePath: 'condition:negative_level/passive/saves'
+          }
+        ]
+      : [];
+
+  const sharedSaveMods = [...(modsByStat['saves'] ?? []), ...(modsByStat['save_all'] ?? []), ...passiveNegSaveMods];
   const fortBreakdown = resolveTypedModifiersWithBreakdown(
     [...(modsByStat['fort'] ?? []), ...sharedSaveMods],
     stageContext
@@ -364,6 +384,15 @@ export function evaluateDnD35ActorStatDAG(input: DnD35ActorStatDAGInput): DnD35R
   };
 
   const attackMods: StatModifier[] = [...(modsByStat['attack'] ?? [])];
+  if (passiveNegativeLevels > 0) {
+    attackMods.push({
+      targetStat: 'attack',
+      value: -passiveNegativeLevels,
+      bonusType: 'untyped',
+      sourceId: 'condition:negative_level:passive:attack',
+      sourcePath: 'condition:negative_level/passive/attack'
+    });
+  }
   if (stageSelfTagSet.has('condition:squeezing')) {
     attackMods.push({
       targetStat: 'attack',
@@ -383,7 +412,16 @@ export function evaluateDnD35ActorStatDAG(input: DnD35ActorStatDAGInput): DnD35R
   const damageBonus = strMod + resolveTypedModifiers(damageMods, stageContext);
 
   const conIsNull = input.rawAbilities.con.base === null;
-  const maxHpMods = modsByStat['max_hp'] ?? [];
+  const maxHpMods: StatModifier[] = [...(modsByStat['max_hp'] ?? [])];
+  if (passiveNegativeLevels > 0) {
+    maxHpMods.push({
+      targetStat: 'max_hp',
+      value: -passiveNegativeLevels * HP_PENALTY_PER_NEGATIVE_LEVEL,
+      bonusType: 'untyped',
+      sourceId: 'condition:negative_level:passive:max_hp',
+      sourcePath: 'condition:negative_level/passive/max_hp'
+    });
+  }
   const maxHpBonus = resolveTypedModifiers(maxHpMods, stageContext);
   const usesProvidedBaseMaxHp = input.baseMaxHp !== undefined && input.baseMaxHp > 0;
   const baseHp = usesProvidedBaseMaxHp ? input.baseMaxHp : chassis.maxHp;

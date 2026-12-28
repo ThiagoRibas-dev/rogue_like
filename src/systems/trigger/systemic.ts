@@ -66,6 +66,7 @@ export function processTraps(state: GameState, entityId: EntityId): GameState {
 
     if (
       trap.resetByEntityId !== undefined &&
+      nextState.entities.includes(trap.resetByEntityId) &&
       (trap.resetByEntityId === entityId || !isHostile(nextState, trap.resetByEntityId, entityId))
     ) {
       continue;
@@ -144,6 +145,21 @@ export function processTraps(state: GameState, entityId: EntityId): GameState {
       nextState = addMessage(nextState, `${targetName} is caught alive in a capture snare!`, MessageLogCategory.System);
     } else {
       nextState = addMessage(nextState, `${targetName} triggered a trap!`, MessageLogCategory.System);
+    }
+
+    if (trap.storedSpellPayload !== undefined) {
+      const spellTrapHook = getActiveRuleset(nextState).onSpellTrapTriggered;
+      if (spellTrapHook !== undefined) {
+        nextState = spellTrapHook(nextState, {
+          trapEntityId: id,
+          trap: nextTrap,
+          payload: trap.storedSpellPayload,
+          triggererId: entityId,
+          x: pos.x,
+          y: pos.y,
+          z: pos.z ?? 0
+        });
+      }
     }
 
     nextState = {

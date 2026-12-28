@@ -12,7 +12,8 @@
     "weight": 1,
     "baseValue": 5,
     "retrieveAction": "move",
-    "tags": ["mundane", "gear", "expandable_pole", "probe_reach:11ft"],
+    "probeReachFt": 11,
+    "tags": ["mundane", "gear", "expandable_pole", "reach_probe"],
     "spriteId": "dcss_item_staff_staff_0"
   }
 }

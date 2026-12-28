@@ -20,6 +20,7 @@
     "throwable": {
       "range": 3,
       "damage": 2,
+      "deployFieldOnImpact": true,
       "destroyOnImpact": true
     },
     "coating": {

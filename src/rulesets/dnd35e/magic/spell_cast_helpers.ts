@@ -19,6 +19,7 @@ import type { EntityId, GameState, SubTargetRef } from '../../../types/game-stat
 import { isHostile } from '../../../utils/faction.ts';
 import { parseParameterizedFeatId } from '../effect_bundle.ts';
 import { resolveEffectiveItemDefinition } from '../equipment/item_inheritance.ts';
+import { resolveEffectiveArmorStats } from '../equipment/special_materials.ts';
 import { DND35E_RELATION_TAG, DND35E_RULE_KEY } from '../constants/protocol_keys.constants.ts';
 import { getSpontaneousMetamagicActionType, type MetamagicSpellModifiers } from './metamagic_dispel.ts';
 import { computeClassLevelSlotSummaries, reconcilePreparedSlots } from './spellbook_slots.ts';
@@ -77,6 +78,7 @@ export interface DnD35SpellCastContext {
   readonly metaDamageMultiplier?: number | undefined;
   readonly metaAlignmentDamageProfile?: DnD35MetamagicDescriptor['alignmentDamageProfile'] | undefined;
   readonly wishRequest?: WishEffectRequest | undefined;
+  readonly allowSelfTarget?: boolean | undefined;
 }
 
 /** Aggregated metamagic state computed from active feat IDs. */
@@ -927,19 +929,23 @@ export function collectEquippedArcaneSpellFailure(
     const def = rawDef
       ? resolveEffectiveItemDefinition(rawDef, getDnD35ItemsRegistry(state.campaign), itemComp)
       : undefined;
-    const armorStats = def?.armorStats;
+    const armorStats = def ? resolveEffectiveArmorStats(def) : undefined;
     const asf = armorStats?.arcaneSpellFailure ?? 0;
     if (asf <= 0 || !armorStats) continue;
 
-    if (armorStats.armorCategory === 'light' && (ignoreLightArmor || ignoreMediumArmor || ignoreHeavyArmor)) continue;
-    if (armorStats.armorCategory === 'medium' && (ignoreMediumArmor || ignoreHeavyArmor)) continue;
-    if (armorStats.armorCategory === 'heavy' && ignoreHeavyArmor) continue;
-    if (armorStats.armorCategory === 'shield') {
+    if (armorStats.effectiveCategory === 'light' && (ignoreLightArmor || ignoreMediumArmor || ignoreHeavyArmor))
+      continue;
+    if (armorStats.effectiveCategory === 'medium' && (ignoreMediumArmor || ignoreHeavyArmor)) continue;
+    if (armorStats.effectiveCategory === 'heavy' && ignoreHeavyArmor) continue;
+    if (armorStats.armorCategory === 'shield' || armorStats.armorCategory === 'tower_shield') {
       const lowerId = (def?.id ?? itemComp.itemId).toLowerCase();
       const lowerName = (def?.name ?? '').toLowerCase();
       const tags = (def?.tags ?? []).map((t) => t.toLowerCase());
       const isTowerShield =
-        tags.includes('tower_shield') || lowerId.includes('tower_shield') || lowerName.includes('tower shield');
+        armorStats.armorCategory === 'tower_shield' ||
+        tags.includes('tower_shield') ||
+        lowerId.includes('tower_shield') ||
+        lowerName.includes('tower shield');
       if (isTowerShield) {
         totalAsf += asf;
         continue;

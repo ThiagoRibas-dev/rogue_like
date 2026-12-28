@@ -30,9 +30,9 @@ import { resolveEffectiveItemDefinition } from '../equipment/item_inheritance.ts
 import { resolveTypedModifiersWithBreakdown } from '../modifiers/stacking_engine.ts';
 import { computeTacticalLandSpeedWithArmor } from '../spatial/footprint_resolver.ts';
 import { FEET_PER_GRID_SQUARE } from '../spatial/grid_geometry.ts';
-import { getDnD35EntityData } from '../srd_registry.ts';
+import { getDnD35EntityData, getDnD35ItemsRegistry } from '../srd_registry.ts';
 import type { DnD35ActionBudget, StatModifier } from '../types/dnd35e.types.ts';
-import type { DnD35ItemDefinition, DnD35RuleOverrideEntry } from '../types/dnd35e_system.types.ts';
+import type { DnD35RuleOverrideEntry } from '../types/dnd35e_system.types.ts';
 import { evaluateDnD35eEntityDAG, isDnD35ActorImmuneToFlatFooted } from './dnd35e_dag_adapter.ts';
 
 /** Standard full round energy cost (`100` = 6.0s in RTwP). */
@@ -62,13 +62,14 @@ export function isEntityCurrentlyOnTurn(state: Readonly<GameState>, entityId: En
 export function hasEquippedQuickDrawContainer(state: GameState, entityId: EntityId): boolean {
   const equipment = getComponent(state, entityId, ComponentType.Equipment) as EquipmentComponent | undefined;
   if (!equipment) return false;
+  const registry = getDnD35ItemsRegistry(state.campaign);
   for (const slot of equipment.slots) {
     if (slot.equippedItem === null || slot.suppressed === true || isEquipmentSlotBlocked(slot)) continue;
     const itemComp = getComponent(state, slot.equippedItem, ComponentType.Item) as ItemComponent | undefined;
     if (!itemComp) continue;
-    const rawDef = state.campaign.items[itemComp.itemId] as DnD35ItemDefinition | undefined;
+    const rawDef = registry[itemComp.itemId];
     if (!rawDef) continue;
-    const itemDef = resolveEffectiveItemDefinition(rawDef, state.campaign.items, itemComp);
+    const itemDef = resolveEffectiveItemDefinition(rawDef, registry, itemComp);
     if ((itemDef.tags ?? []).includes(QUICK_DRAW_CONTAINER_TAG)) {
       return true;
     }
@@ -232,22 +233,41 @@ const FEAT_HEAVY_RUN_SPEED_MULTIPLIER = 4;
  */
 export function resolveDrawWeaponActionCost(state: GameState, entityId: EntityId, itemIndex?: number): 'free' | 'move' {
   const dag = evaluateDnD35eEntityDAG(state, entityId);
-  const hasQuickDraw =
+  const hasActorQuickDraw =
     dag?.ruleOverrides?.some((r) => r.ruleKey === DND35E_RULE_KEY.DrawWeaponFreeAction && r.value === true) ?? false;
-  if (!hasQuickDraw) return 'move';
-  if (itemIndex === undefined) return 'free';
+
+  if (itemIndex === undefined) {
+    return hasActorQuickDraw ? 'free' : 'move';
+  }
 
   const inv = getComponent(state, entityId, ComponentType.Inventory) as InventoryComponent | undefined;
   const itemEntityId = inv?.items[itemIndex];
   if (itemEntityId === undefined) return 'move';
   const itemComp = getComponent(state, itemEntityId, ComponentType.Item) as ItemComponent | undefined;
   if (!itemComp) return 'move';
-  const rawDef = state.campaign.items[itemComp.itemId] as DnD35ItemDefinition | undefined;
+  const itemsRegistry = getDnD35ItemsRegistry(state.campaign);
+  const rawDef = itemsRegistry[itemComp.itemId];
   if (!rawDef) return 'move';
-  const itemDef = resolveEffectiveItemDefinition(rawDef, state.campaign.items, itemComp);
+  const itemDef = resolveEffectiveItemDefinition(rawDef, itemsRegistry, itemComp);
   const isWeapon =
     itemDef.category === 'weapon' || (itemDef.weaponStats !== undefined && itemDef.armorStats === undefined);
-  return isWeapon ? 'free' : 'move';
+  if (!isWeapon) return 'move';
+
+  if (hasActorQuickDraw) return 'free';
+
+  // Per-item socket Quick Draw (e.g. Crystal of Return) never mutates actor-level ruleOverrides.
+  for (const socketId of itemComp.attachedSockets ?? []) {
+    const socketComp = getComponent(state, socketId, ComponentType.Item) as ItemComponent | undefined;
+    if (!socketComp) continue;
+    const socketDef = itemsRegistry[socketComp.itemId];
+    if (
+      socketDef?.socketDescriptor?.grantsFreeDraw === true ||
+      socketDef?.effectBundle?.grantedTags?.includes('crystal:quick_draw') === true
+    ) {
+      return 'free';
+    }
+  }
+  return 'move';
 }
 
 /**

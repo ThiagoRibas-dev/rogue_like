@@ -29,6 +29,8 @@ import {
 import { resolveDnD35eAfflictionStage } from './afflictions/affliction_progression.ts';
 import { onDnD35eFieldOccupantTick, onDnD35eItemConsumed } from './afflictions/affliction_vectors.ts';
 import { processDnD35eDamage, resolveDnD35eMeleeAttack } from './cartridge/dnd35e_combat_adapter.ts';
+import { resolveDnD35eProjectileImpact } from './combat/splash_weapon_resolver.ts';
+import { triggerStoredSpellTrap } from './equipment/item_utility_resolvers.ts';
 import { onDnD35eStatusEffectExpired, projectDnD35eActiveEffects } from './cartridge/dnd35e_active_effects.ts';
 import {
   computeDnD35eEffectiveStats,
@@ -830,6 +832,8 @@ export const dnd35eRulesetContract: RulesetContract = {
   onWorkshopRecipeCompleted: onDnD35eWorkshopRecipeCompleted,
   onItemConsumed: onDnD35eItemConsumed,
   onFieldOccupantTick: onDnD35eFieldOccupantTick,
+  onProjectileImpact: resolveDnD35eProjectileImpact,
+  onSpellTrapTriggered: triggerStoredSpellTrap,
   evaluateMovementStep(state, entityId, fromPos, toPos) {
     const wardRes = evaluateMovementApproachWards({
       state,

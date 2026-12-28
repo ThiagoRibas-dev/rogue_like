@@ -19,6 +19,14 @@
     "throwable": {
       "range": 4,
       "damage": 5,
+      "damageDice": "2d4",
+      "damageType": "positive",
+      "splashRadiusFt": 5,
+      "splashDamage": 1,
+      "targetTagsAny": [
+        "type:undead",
+        "subtype:evil"
+      ],
       "destroyOnImpact": true
     },
     "coating": {

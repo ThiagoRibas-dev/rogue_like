@@ -27,6 +27,7 @@
       "rangeIncrementFt": 100,
       "reachFt": 5,
       "strikesAdjacent": true,
+      "ammunitionType": "arrow",
       "proficiencyEquivalentWeaponId": "composite_longbow"
     },
     "equippable": {

@@ -1,124 +1,228 @@
-# Milestone 249 — Implementation Plan (`docs/implementation_plan.md`)
+# Milestone 250 — Implementation Plan (`docs/implementation_plan.md`)
 
-**Milestone:** M249 — Spells: Transmutation (`docs/MILESTONES.md:3180–3184`)  
-**Phase:** Phase 4 — Implemented & Verified  
-**Confirmed Research:** `docs/research_notes.md` (Gate 1 confirmed with Q1=RAW `(Ex)` dragons, Q2=Full scope + generic crafting prereq substitute + all missing SRD `*_mass` spells, Q3=RAW `align_weapon`, Q4=Keep ToM `augment_truefriend.json` & remove typo `augment_truefiend.json`)
+**Milestone:** M250 — Items, Item Enhancements & Crafting Rules (`docs/MILESTONES.md:3186–3191`)  
+**Phase:** Phase 2 — Implementation Plan Pass (Awaiting Explicit User Approval)  
+**Confirmed Research:** `docs/research_notes.md` (Gate 1 confirmed with Q1–Q4 decisions)
 
 ---
 
-## 1. Re-Evaluation of Generalizations Against Concrete Design
+## 1. Confirmed Scope Decisions (from Gate 1)
 
-| Primitive | Concrete Shape & File | Reuse Contract | Explicit Non-Goals | Final Verdict |
+- **Q1 (Core M250 Fixes):** Approved in full (`bottle_of_air`, `belt_of_dwarvenkind`, `lens_of_detection`, `expandable_pole`, `everburning_torch`/`candle`/`common_lamp`, `belt_of_giant_strength_plus{2,4,6}`, `darkwood_heavy_shield`, `resolveEffectiveArmorStats` SPOC + 5 inherited armors, `activateEquippedItemAbility` SLA dispatch, `item_enhancements.json` `bane`/`holy`/`unholy`/`brilliant_energy`, `crafting_rules.json` `"back"` slot affinity, auditor blindspot fixes).
+- **Q2 (`crystal_of_return_*` & `ammo:*`):** Approved using reusable Console/Cartridge primitives, strictly avoiding actor-state Quick Draw clobbering when equipping/unequipping a crystal-socketed weapon.
+- **Q3 (`thieves_tools` & `potion_belt`):** Enforce PHB `-2` improvised penalty when lacking `thieves_tools` on `open_lock`/`disable_device`; move `potion_belt.json` from `"leg"` to `"waist"` (aligning with FRCS p. 96 and all other belts).
+- **Q4 (Full Functionality on Touched Items):** Implement full, reusable declarative functionality for **alchemical splash/thrown weapons** (`acid_flask`, `alchemists_fire`, `holy_water`, `thunderstone`, `tanglefoot_bag`, `smokestick`, `oil_flask`, `flour_pouch`), **spell-storing triggered seals** (`glyph_seal`, `glyph_seal_greater`), and **psychoreactive matter-shaping** (`shapesand`).
+
+---
+
+## 2. Phase 2 Checklist
+
+### 2.1 Re-Evaluated Generalizations Against Concrete Design (Reuse Contracts & Non-Goals)
+
+| Primitive / Extension | Tier | Concrete Reuse Contract | Explicit Non-Goals | Still the Right Call? |
 | --- | --- | --- | --- | --- |
-| **Tier 2 `weapon_damage_size_step` StatModifier** | `DND35E_STAT_TARGET.WeaponDamageSizeStep = 'weapon_damage_size_step'` (`src/rulesets/dnd35e/constants/protocol_keys.constants.ts`), added to `WEAPON_SCOPED_TARGET_STATS` (`dnd35e_equipped_item_dag.ts:62-67`), and resolved inside `parseEquippedItem` (`weapon_profile_parser.ts:302`) via existing `stepDamageDiceLadder` (`weapon_scaling.ts:72-101`). | Any weapon `item_overlay`, enhancement, feat, or buff can step a manufactured weapon's damage die ladder (e.g., *Shillelagh* `+2` steps: `1d6 → 1d8 → 2d6` club/quarterstaff, future *Lead Blades* `+1`, *Impact* `+1`). | Does not alter physical wield size / handedness penalties (those remain `weaponSize` / `size_step`). | **KEEP TIER 2** |
-| **Tier 2 `crafting_prereq_substitute_max_level` StatModifier** *(Answering Q2b)* | `DND35E_STAT_TARGET.CraftingPrereqSubstituteMaxLevel = 'crafting_prereq_substitute_max_level'` resolved via `resolveTypedModifiers` in `providersSatisfyPrerequisite` (`item_construction.ts:73-91`) against semantic `effectTags`: `['crafting_prereq:spell' \| 'crafting_prereq:power' \| 'crafting_prereq:maneuver', 'item_kind:<kind>', ...spellSchoolOrTagMetadata]`. | More general than a spell-only flag! Any active spell (*Anvil of the Kami* ≤5th spell), feat, item, or class feature can substitute for **any** crafting prerequisite (spell, power, maneuver, or scoped school/item kind) up to `maxLevel` with zero new `.ts` code. | Does not bypass feat/XP/GP costs or deity requirements (`deityId` stays explicit). | **KEEP TIER 2 (Generalized beyond spell-only)** |
-| **Tier 2 `DND35E_IMMUNITY_KEY.{Blindness,Deafness}`** | Add `Blindness: 'blindness'` & `Deafness: 'deafness'` (`protocol_keys.constants.ts:930-957`) + map `blinded: [Blindness]` & `deafened: [Deafness]` in `CONDITION_IMMUNITY_KEY_MAP` (`spell_cast_effects.ts:133-137`). | Any spell, template, race, or condition-applicator checking `CONDITION_IMMUNITY_KEY_MAP` automatically blocks `blinded` / `deafened` on immune actors (*Iron Body*, future Constructs/Oozes/Elementals). | Does not retroactively rewrite unrelated monster JSONs outside M249 scope. | **KEEP TIER 2** |
-| **Tier 2 `targeting.maxTargetsScaling` Enforcement** | Read `spell.targeting?.maxTargetsScaling` via `evaluateSpellScalingRule` inside `enumerateSpellTargets` (`target_category_filter.ts:297-443`) using deterministic ordering: caster first (if eligible buff), then ascending distance to `targetPos`, tie-break by `EntityId`. | Automatically enforces `1 creature/level` caps across **all** `*_mass` buffs, `haste`, `slow`, and `feather_fall` in both execution and `predictSpellAoEVictims` preview! | Does not change single-target spells or area spells lacking `maxTargetsScaling`. | **WIRE EXISTING TIER 2 SCHEMA** |
-| **Tier 2 `outgoing_miss_chance` StatModifier + `'blinking'` Wall Passage** | Add `DND35E_STAT_TARGET.OutgoingMissChance = 'outgoing_miss_chance'` in `protocol_keys.constants.ts`, resolve in `dag_resolver.ts` (capped `0–100%`), check inside `resolveAttackRoll` (`attack_roll.ts:132-154`), and allow `dndData.planarPhase === 'blinking'` in `canActorPassSolidObstacle` (`dnd35e_ruleset.ts:682`). | Unlocks strict RAW *Blink* (`non_visual_miss_chance: 50` incoming, `outgoing_miss_chance: 20` outgoing, solid wall passage via `'blinking'` + half damage from area attacks via existing `incomingDamageMultipliers`!). | Does not invent a bespoke `blink_ethereal_active` ruleKey. Does not alter `'ethereal'` phase rules. | **KEEP TIER 2** |
-| **Tier 2 `align_weapon` Modal / Sub-Target Choice** | Use existing `effectUnits` `item_overlay` + `stat_bundle` toggle group (`toggleGroup: "align_weapon_alignment"` with `good`/`evil`/`lawful`/`chaotic` options granting `bypass:<align>` OR declarative `item_overlay` per stance). *(Simpler & cleaner: check `item_overlay` emitting `emitsTargetItemTag` from `subTarget` OR 4 conditional `item_overlay` units matching caster/requested alignment tag, defaulting to caster alignment or `good`!)* | Zero new Tier 1 UI modals! Weapons actually receive canonical `bypass:good` / `bypass:evil` / `bypass:lawful` / `bypass:chaotic` tags via `item_overlay`, bypassing matching DR X/good etc. | Does not hardcode spell ID `'align_weapon'`. | **REUSE EXISTING TIER 2 (`item_overlay` + `grantedTags`)** |
-| **Tier 2 `halve_movement_speed` Sheet Parity** | Verify & wire `DND35E_RULE_KEY.HalveMovementSpeed` in `dag_resolver.ts` (alongside `action_budget_hydration.ts:200`) so `derivedMovementSpeedsFt.land` reflects half speed on character sheets and movement budgets alike. | Makes `iron_body.json` and `slow.json` display exact halved speeds (e.g., 20 ft dwarf → 10 ft; 40 ft barbarian → 20 ft) everywhere. | No Tier 1 change. | **REUSE & SYNC EXISTING TIER 2** |
-| **Tier 2 `item_overlay` Overlay Modifier Projection** | Verify `weapon_profile_parser.ts` & `dnd35e_equipped_item_dag.ts` read `itemComp.itemOverlays[].statModifiers` (specifically `crit_threat_doubling`, `weapon_damage_size_step`, `enhancement` atk/dmg, and `grantedTags` `bypass:*`) so `keen_edge`, `magic_weapon`, `shillelagh`, and `align_weapon` affect **only** the targeted weapon! | Eliminates actor-wide leakage (off-hand/unarmed/ray receiving `magic_weapon`/`keen_edge`/`shillelagh` bonuses). | Does not alter permanent weapon definitions on disk. | **VERIFY & EXTEND EXISTING TIER 2** |
-| **Tier 2 `corrupt_water` & `major_creation`** | `corrupt_water.json`: `spatial_field` (`field_corrupted_water` + hazard/poison exposure, sibling `befoul_water.json`). `major_creation.json`: Conjuration `(Creation)` using `create_food_and_water.json` pattern (declarative `stat_bundle` marker + `terrain_sculpt` / `fluid_spawn` utility tag). | Reuses existing spell units cleanly with zero bespoke item-crafting menu bloat. | Does not build a free-form arbitrary-item-spawner UI. | **REUSE EXISTING TIER 2** |
+| **`resolveEffectiveArmorStats(itemDef, itemComp)`** (`src/rulesets/dnd35e/equipment/special_materials.ts`) | Tier 2 | Single SPOC computing `{ effectiveCategory, armorBonus, enhancementBonus, maxDexBonus, armorCheckPenalty, arcaneSpellFailure, adamantineDrAmount }` from raw base `armorStats` + `specialMaterial` + `isMasterwork`/`permanentBonus`. Consumed by `dnd35e_equipped_item_dag.ts`, `semantic_tags_context.ts`, and `spell_cast_helpers.ts`. | Does NOT mutate `ItemDefinition` or re-compute item GP value/weight. | **Yes** — eliminates 3 fragmented call sites and fixes both Mithral ASF and 5 double-counted armors at once. |
+| **Passive / Default-Lit & Enhancement-Emitted Light** (`src/systems/light_emitter.system.ts`) | Tier 1 | `getActiveLightEmitters` evaluates both explicit `LightEmitterComponent` AND implicit `defaultLit` items (`def.lightSource.defaultLit === true`, `permanent_light` + `light_radius_ft:<N>`, or attached enhancement `grantedTags` carrying `light_radius_ft:<N>` + `permanent_light` via `RulesetContract` / item enhancement metadata). `buildLightEmitterFromItem` also follows `baseItemId` inheritance when `lightSource` is absent. | Does NOT scan arbitrary ground props without `LightEmitter` or `lightSource.defaultLit`; zero D&D imports in Tier 1. | **Yes** — makes *Everburning Torch* and *Brilliant Energy* weapons illuminate automatically upon equip/carry. |
+| **Declarative Thrown Impact Profile + `RulesetContract.onProjectileImpact`** (`src/types/campaign/item.ts`, `src/systems/projectile.system.ts`, `src/rulesets/dnd35e/combat/splash_weapon_resolver.ts`) | Tier 1 + Tier 2 | Tier 1 `ItemDefinitionSchema.throwable` declares pure data (`damageDice`, `damageType`, `splashRadiusFt`, `splashDamage`, `targetTagsAny`, `secondaryBurn`, `areaStatusEffect`, `deployFieldOnImpact`). `projectile.system.ts` resolves 3D trajectory, collision, scatter, and `destroyOnImpact` destruction, then invokes `ruleset.onProjectileImpact?.(...)` for ruleset dice/saves/splash/fields/acoustics (falling back to flat `throwable.damage` when no ruleset hook is present). | Does NOT rewrite ranged bow/thrown weapon attack routines (`dnd35e_ranged_adapter.ts`). | **Yes** — powers all 8 alchemical/utility flasks declaratively with zero item-ID switches. |
+| **Spell-Triggered Trap Primitive (`TrapComponent.storedSpellPayload` + `RulesetContract.onSpellTrapTriggered`)** (`src/types/components/world_components.types.ts`, `src/systems/trigger/systemic.ts`, `src/rulesets/dnd35e/equipment/item_utility_resolvers.ts`) | Tier 1 + Tier 2 | Reuses existing `ItemOverlayStoredSpellPayload` on `TrapComponent` so any item with `spellStorageProfile` (`glyph_seal`, `glyph_seal_greater`, future *Glyph of Warding* / *Symbol* / *Explosive Runes*) can store a spell via `ItemOverlayEntry.storedSpellPayload` and affix it as a triggered `TrapComponent` that executes `castDnD35eSpell` on intruder entry. | Does NOT build a bespoke container-locking UI modal; supports both world tile and object/container entity targets cleanly via `affixGlyphSeal`. | **Yes** — directly reuses `ItemOverlayStoredSpellPayload` + `TrapComponent` + `processTraps`! |
+| **Non-Destructive Matter-Shaping Overlay (`ItemDefinitionSchema.matterShaping` + `ItemComponent.shapedAsItemId`)** (`src/types/campaign/item.ts`, `src/types/components/item_components.types.ts`, `src/rulesets/dnd35e/equipment/item_inheritance.ts`, `src/rulesets/dnd35e/equipment/item_utility_resolvers.ts`) | Tier 1 + Tier 2 | Any item declaring `matterShaping: { checkAbility, checkDc, maxWeightLbs, forbidMagical }` can be reshaped via `shapeMatterItem(...)` (ability check vs DC) by setting `ItemComponent.shapedAsItemId`. `resolveEffectiveItemDefinition` projects the target mundane item's `tags`, `weaponStats`, `armorStats`, `equippable`, `crossingRecipe`, `lightSource`, `probeReachFt` while preserving `itemId: "shapesand"` and reversibility (`revertShapedMatterItem`). | Does NOT create/destroy entities or allow duplicating magical/charged consumables. | **Yes** — cleanly reusable for *Shapesand*, *Marvelous Pigments*, or *Rod of Lordly Might* modes. |
+| **Host-Item Scoped Quick Draw, Call Weapon, Returning & Ammo Matching** (`action_budget_hydration.ts`, `weapon_profile_parser.ts`, `dnd35e_ranged_adapter.ts`, `item_utility_resolvers.ts`) | Tier 2 | Reuses `DND35E_RULE_KEY.DrawWeaponFreeAction` (Horizon 2 feat stays untouched!) + per-item socket/overlay `grantsFreeDraw` check inside `resolveDrawWeaponActionCost`; `isReturning` projected in `weapon_profile_parser.ts` and honored in `dnd35e_ranged_adapter.ts`; `recallBoundWeaponToHand` consumes `callRangeFt` (`30 ft` Move action); `isAmmoCompatibleWithWeapon` consumes `weaponStats.ammunitionType` vs `ammo:<type>` tags. | Does NOT project host-item `grantsFreeDraw` into actor-wide `ruleOverrides` (prevents leaking Quick Draw onto un-socketed weapons OR clobbering the *Quick Draw* feat). | **Yes** — directly satisfies Q2's anti-clobbering invariant! |
+| **Item-Activated SLA Dispatch** (`src/rulesets/dnd35e/equipment/item_activation.ts`) | Tier 2 | `activateEquippedItemAbility` dispatches `ability.spellLikeSpellId` through `castDnD35eSpell` (`asSpellLike: true`, `casterLevelOverride: ability.spellLikeCasterLevel`, default target = actor position or optional `targetPos`). | Does NOT duplicate spell resolution logic; strictly delegates to `castDnD35eSpell`. | **Yes** — 15 lines of code activates 4 SRD items and all future command-word SLAs. |
 
 ---
 
-## 2. SPOC & Reuse Table (Step 1 Primitives & Old-Brain Eviction)
+### 2.2 SPOC & Reuse Table (with Step 1 SPOC Scheduling & Old-Brain Eviction)
 
 | Operation / Concern | Canonical SPOC Unit (Reuse / Extend / Create) | Call Sites Routed Through It | Bypass / Duplication Prevented |
 | --- | --- | --- | --- |
-| **Weapon damage-dice size stepping** | **Extend** `parseEquippedItem` (`weapon_profile_parser.ts:302`) reusing `stepDamageDiceLadder` (`weapon_scaling.ts:72`) + `WEAPON_SCOPED_TARGET_STATS` (`dnd35e_equipped_item_dag.ts:62`) | `shillelagh.json` (`item_overlay` `+2` `weapon_damage_size_step` scoped to `club`/`quarterstaff` tags) + future *Lead Blades*/*Impact* | Evicts dead `ruleKey: "shillelagh_2d6_damage"` |
-| **Weapon crit threat doubling** | **Reuse** `crit_threat_doubling` + `threat_expansion` (`weapon_profile_parser.ts:318-343`) | `keen_edge.json` (`item_overlay` on piercing/slashing weapon) | Evicts dead target `"threat_range"` & dead `ruleKey: "keen_threat_doubled"` |
-| **Crafting prerequisite substitution** | **Extend** `providersSatisfyPrerequisite` (`item_construction.ts:73-91`) | `anvil_of_the_kami.json` (`crafting_prereq_substitute_max_level: 5` conditioned on `crafting_prereq:spell`) | Evicts dead tag `"crafting:spell_substitute_5"` |
-| **Blindness / Deafness immunity** | **Extend** `DND35E_IMMUNITY_KEY` (`protocol_keys.constants.ts:930`) + `CONDITION_IMMUNITY_KEY_MAP` (`spell_cast_effects.ts:133`) | `iron_body.json` (`immunities: ["blindness", "deafness", ...]`) | Unifies condition immunity enforcement |
-| **Mass target count cap** | **Extend** `enumerateSpellTargets` (`target_category_filter.ts:297`) | `spell_cast_resolver.ts` (`casterLevel` param), `predictSpellAoEVictims`, all `*_mass` spells, `haste`, `slow`, `feather_fall` | Activates orphaned `targeting.maxTargetsScaling` schema field |
-| **Outgoing miss chance & Blink wall passage** | **Extend** `dag_resolver.ts` + `attack_roll.ts` + `dnd35e_ruleset.ts:682` | `blink.json` (`non_visual_miss_chance: 50`, `outgoing_miss_chance: 20`, `planar_transit: blink`) | Evicts dead `concealment:50` tag & dead `blink_ethereal_active` ruleKey |
-| **Halved & fixed movement speed** | **Reuse + Sync** `halve_movement_speed` (`dag_resolver.ts` + `action_budget_hydration.ts:200`) & `movement_speed_fixed:<mode>` (`dnd35e_dag_adapter.ts:1421`) | `iron_body.json`, `slow.json`, `gaseous_form.json`, `fly.json`, `armor_lock.json` | Evicts dead `fly_speed` ruleKey, land-speed boost bug on `fly.json`, flat `-20` on `armor_lock.json` |
-| **Effect-bundle Damage Reduction** | **Reuse** `extractEffectBundleDamageReduction` (`spell_cast_effects.ts:221`) | `gaseous_form.json` (`DR 10/magic`), `iron_body.json` (`DR 15/adamantine`), `righteous_might.json` (`DR 3/6/9` by CL, `evil`/`good` bypass) | Evicts dead `dr:*` tags, dead `ruleKey: "damage_reduction": 3`, and `gaseous_form`'s silent `DR 10/-` bug |
-| **Natural armor enhancement stacking** | **Reuse** `natural_armor_enhancement` compound group (`stacking_engine.ts:333`) | `righteous_might.json`, `armored_vermin.json` | Prevents illegal stacking with *Barkskin* / Amulet of NA |
-| **Audit namespace recognition** | **Extend** `OPEN_DYNAMIC_TAG_PREFIXES` (`scripts/audit-content-parity/src_consumer_index.ts:46-141`) | Add `'settlement:'` (matches `CONSOLE_SETTLEMENT_TAG_PREFIX.MinCategory`) | Prevents false-positive `dead_tag_no_src_consumer` on `animate_city.json` & future settlement-gated spells |
+| Armor/Shield effective stats (Max Dex, ACP, ASF, category, Adamantine DR) | **Create** `resolveEffectiveArmorStats` in `src/rulesets/dnd35e/equipment/special_materials.ts` *(Step 1)* | `dnd35e_equipped_item_dag.ts:194–271`, `semantic_tags_context.ts:123–143`, `spell_cast_helpers.ts:922–955` | Evicts duplicated inline Mithral/Adamantine/Masterwork math in 3 files and fixes missing `-10%` Mithral ASF & 5 double-counted armors. |
+| Weapon draw action cost (`'free'` vs `'move'`) | **Extend** `resolveDrawWeaponActionCost` in `src/rulesets/dnd35e/cartridge/action_budget_hydration.ts:233` *(Step 1)* | `dnd35e_turn_budget.ts:356` (`IntentType.EquipItem`) | Prevents separate crystal-vs-feat Quick Draw paths and guarantees *Quick Draw* feat is never clobbered on equip/unequip. |
+| Returning weapon & ammo-type compatibility | **Extend** `weapon_profile_parser.ts` (`isReturning`, `ammunitionType`) + `dnd35e_ranged_adapter.ts:545` *(Step 1)* | `resolveDnD35eRangedAttack` | Eliminates dead `crystal:returning` & `ammo:*` tags; callers no longer must hand-pass `returning: true`. |
+| Thrown alchemical/splash impact effects | **Create** `resolveDnD35eProjectileImpact` in `src/rulesets/dnd35e/combat/splash_weapon_resolver.ts`, invoked via `RulesetContract.onProjectileImpact` from `src/systems/projectile.system.ts` *(Step 1)* | `processProjectileThrow` (`apply.system.ts:317` → `projectile.system.ts`) | Evicts flat-only damage fallback for alchemical flasks; reuses existing `applyStatusEffect`, `resolveSavingThrow`, `emitAcousticPulse`, `deployTacticalFloorHazardItem`, `DUSTED_STATUS_ID`. |
+| Stored spell trigger traps, weapon recall & matter shaping | **Create** `src/rulesets/dnd35e/equipment/item_utility_resolvers.ts` (`storeSpellInGlyphSeal`, `affixGlyphSeal`, `triggerStoredSpellTrap`, `recallBoundWeaponToHand`, `shapeMatterItem`, `revertShapedMatterItem`) *(Step 1)* | `dnd35e_ruleset.ts` (`onSpellTrapTriggered`), `item_inheritance.ts` (`shapedAsItemId` projection), `dungeon_skill_verbs.ts` | Reuses `ItemOverlayStoredSpellPayload`, `TrapComponent`, `processTraps`, `castDnD35eSpell`, `measureDnD35Distance3DFt`. |
+| Item-activated SLAs | **Extend** `activateEquippedItemAbility` in `src/rulesets/dnd35e/equipment/item_activation.ts` *(Step 1)* | All equipped/carried item `activatedAbilities` with `spellLikeSpellId` | Evicts silent no-op on `hand_of_the_mage`, `hat_of_disguise`, `helm_of_comprehend_languages_and_read_magic`, `ring_of_blinking`. |
+| Carried tool-tag lookup (`thieves_tools`, `reach_probe`) | **Extend** `src/rulesets/dnd35e/skills/dungeon_skill_verbs.ts` (`hasActorCarriedToolWithTag` + `probeReachFt`) *(Step 2)* | `case 'unlock'`, `case 'disarm'`, `case 'probe'` | Ensures `masterwork_thieves_tools` (inherited), `expandable_pole`, AND `shapesand` shaped as `thieves_tools`/`pole_10ft` all work through one lookup! |
+| Dynamic light emission (`defaultLit`, `permanent_light`, enhancement light) | **Extend** `src/systems/light_emitter.system.ts` (`buildLightEmitterFromItem`, `getActiveLightEmitters`) *(Step 1)* | `evaluateDynamicLightAtTile`, `cover_senses.ts` | Evicts requirement to manually attach `LightEmitterComponent` to *Everburning Torch* or *Brilliant Energy* weapons. |
+| Contextual tracking skill tag | **Extend** `src/rulesets/dnd35e/skills/living_world_field_skills.ts:193` *(Step 2)* | `resolveFieldSurvivalAction` (`mode === 'track'`) | Wires canonical `'skill_context:tracking'` (matching `skill_context:stonework`, `skill_context:running_jump`, `skill_context:demoralize`). |
+| Declarative `bane` enhancement | **Extend** `DnD35ItemEnhancementSchema` + `dnd35e_equipped_item_dag.ts:296` + `weapon_profile_parser.ts:279` *(Step 2)* | `item_enhancements.json/bane` | Evicts hardcoded `BANE_ENHANCEMENT_BONUS_DELTA = 2` and `'2d6'` literals from `.ts`. |
 
 ---
 
-## 3. Declarative Purity & Canonical Schema Audit
+### 2.3 Declarative Purity & Canonical Schema Audit
 
 | Behavior | Rejected Imperative Shortcut | Chosen Declarative Schema / JSON Mechanism | Passes "New Content Mod" Litmus Test? |
 | --- | --- | --- | --- |
-| *Shillelagh* `2d6` club/quarterstaff | `if (spell.id === 'shillelagh') dice = '2d6'` | `item_overlay` with `targetItemFilter: 'weapon'`, `weapon_damage_size_step: 2` (`condition: { effectTagsAny: ['weapon:club', 'weapon:quarterstaff'] }`), `+1` enhancement | **Yes** |
-| *Keen Edge* double threat | `if (hasTag('keen_edge_active')) crit--` | `item_overlay` emitting `crit_threat_doubling: 1` (`type: 'threat_expansion'`) | **Yes** |
-| *Anvil of the Kami* ≤5th crafting prereq | `if (hasTag('crafting:spell_substitute_5')) return true` | `StatModifier { target: 'crafting_prereq_substitute_max_level', value: 5, condition: { effectTagsAny: ['crafting_prereq:spell'] } }` | **Yes** |
-| *Righteous Might* DR 3/6/9 evil/good | Hardcoded CL switch in `spell_cast_effects.ts` | 3 conditional CL-gated `stat_bundle` units (`minCl`/`maxCl` or `casterSelfTags` alignment condition) with canonical `effectBundle.damageReduction` | **Yes** |
-| *Blink* miss chance & wall passage | `if (spell.id === 'blink')` | `non_visual_miss_chance: 50`, `outgoing_miss_chance: 20`, `planar_transit: 'blink'`, `incomingDamageMultipliers` area `0.5` | **Yes** |
-| *Align Weapon* choice | Hardcoded `"weapon:aligned"` tag | `item_overlay` emitting canonical `bypass:good\|evil\|lawful\|chaotic` based on `subTarget` / caster alignment condition | **Yes** |
-| *Mass* ability & size buffs | Per-spell target counting | `targeting.maxTargetsScaling: { baseValue: 0, perCL: 1, clStepInterval: 1, startAboveCL: 0 }` inside `enumerateSpellTargets` | **Yes** |
-| *Blindness* / *Deafness* immunity | `if (dndData.immunities.includes('blindness'))` scattered | `DND35E_IMMUNITY_KEY.{Blindness,Deafness}` inside canonical `CONDITION_IMMUNITY_KEY_MAP` | **Yes** |
+| Alchemical splash damage, secondary burn, deafen, tanglefoot, smoke, flour reveal | `if (itemId === 'alchemists_fire') ... else if (itemId === 'thunderstone') ...` | Extended `ItemDefinitionSchema.throwable` (`damageDice`, `damageType`, `splashRadiusFt`, `splashDamage`, `targetTagsAny`, `secondaryBurn`, `areaStatusEffect`, `deployFieldOnImpact`) | **Yes** — new alchemical bombs/flasks require JSON only. |
+| Glyph Seal spell storage & triggered discharge | `if (itemId.startsWith('glyph_seal'))` checking tag `max_spell_level:2` | `DnD35ItemDefinitionSchema.spellStorageProfile: { maxSpellLevel, triggerKind: 'glyph_ward' }` + `ItemOverlayStoredSpellPayload` + `TrapComponent.storedSpellPayload` | **Yes** — new seals/runes require JSON only. |
+| Shapesand reshaping into mundane items | `if (itemId === 'shapesand')` parsing `wis_dc:16` | `ItemDefinitionSchema.matterShaping: { checkAbility, checkDc, maxWeightLbs, forbidMagical }` + `ItemComponent.shapedAsItemId` | **Yes** — new morphing putty/pigments require JSON only. |
+| Crystal of Return (Quick Draw, 30-ft Call, Returning) | `if (crystalId === 'crystal_of_return_greater')` | `DnD35SocketDescriptorSchema` fields (`grantsFreeDraw`, `callRangeFt`, `grantsReturning`) + existing `crystal:*` tags preserved for benchmark compatibility | **Yes** — new weapon crystals require JSON only. |
+| Expandable Pole 11-ft probe reach | Parsing dead `probe_reach:11ft` string | `ItemDefinitionSchema.probeReachFt` + canonical `reach_probe` tag | **Yes** — new telescoping poles require JSON only. |
+| Bane `+2` / `+2d6` bonus | Hardcoded `BANE_ENHANCEMENT_BONUS_DELTA = 2` / `'2d6'` | `DnD35ItemEnhancementSchema` fields (`conditionalEnhancementBonusDelta`, `conditionalExtraDamageDice`, `requiresDesignatedCreatureType`) | **Yes** — *Greater Bane* (`+3`/`+3d6`) requires JSON only. |
+| Holy / Unholy opposite-alignment negative level | Hardcoded alignment check in combat | Declarative `effectBundle.modifiers` `{ target: "negative_levels", value: 1, type: "untyped", condition: { selfTagsAny: ["alignment:evil"] } }` (mirroring `axiomatic`) | **Yes** — *Anarchic* or custom aligned weapons require JSON only. |
+| Brilliant Energy 20-ft light | Dead `light_source:20ft` tag | Canonical `light_radius_ft:20` + `permanent_light` tags on `effectBundle.grantedTags` (consumed by `light_emitter.system.ts`) | **Yes** — any glowing weapon enhancement requires JSON only. |
+| Zero hot-loop Zod `.parse()` | Running `ItemDefinitionSchema.parse()` inside DAG/render/throw loops | All schemas validated strictly at load/validator boundaries (`scripts/run-validator.ts` & loader); runtime reads typed properties directly. | **Yes** — zero hot-loop parsing overhead. |
 
 ---
 
-## 4. Cascading Effects & Dependency Check
+### 2.4 Cascading Effects & Dependency Check
 
-- **Downward dependency rule (`lint:arch`):** All new logic stays inside Tier 2 (`src/rulesets/dnd35e/`). Zero `combat → cartridge` cycles; `dag_resolver.ts` and `attack_roll.ts` stay pure math/data functions.
-- **Save schema impact:** Zero new Tier 1 component fields or breaking save migrations! All new spell metadata serializes inside existing `ItemOverlayEntry.statModifiers` / `StatusEffectsComponent` / `DnD35EntityData.statModifiers`.
-- **Registry & disk counts:**
-  - **+6 handoff spells:** `water_breathing`, `corrupt_water`, `transmute_mud_to_rock`, `move_earth`, `wind_walk`, `major_creation`
-  - **+6 missing SRD `*_mass` spells:** `bears_endurance_mass`, `eagles_splendor_mass`, `foxs_cunning_mass`, `owls_wisdom_mass`, `enlarge_person_mass`, `reduce_person_mass`
-  - **−1 typo duplicate:** remove `augment_truefiend.json` (keeping ToM `augment_truefriend.json`, updated with `spellthief: 2` if `spellthief` class exists)
-  - Net change: **+11 spell JSON files** (`1832 → 1843` in `audit_content_parity.test.ts` and `1822 → 1833` in `run-validator.ts`).
-- **Existing tests to verify/update:**
-  - `tests/ui/active_buffs_duration_ui.test.ts` (casts `magic_weapon` — verify whether actor holds a weapon & overlay displays properly)
-  - `tests/dnd35e/combat/equipment_and_strike_modifiers.test.ts`
-  - `tests/scripts/audit_content_parity.test.ts` (updated total file count)
-- **Campaign & SSOT sync:** `docs/SSOT_DND35E.md`, `docs/dnd35e/CONTENT_PARITY_REPORT.md`, `docs/dnd35e/content_parity_baseline.json`, primitive fingerprints (`primitives-console.jsonl`, `primitives-cartridge.jsonl`), `docs/MILESTONES.md`.
-
----
-
-## 5. Implementation Waves (Parallel Subagent Execution Plan)
-
-### Wave 1 — Tier 2 Primitives & SPOCs (Sequential / Lead Agent)
-1. **`src/rulesets/dnd35e/constants/protocol_keys.constants.ts`**: Add `WeaponDamageSizeStep`, `CraftingPrereqSubstituteMaxLevel`, `OutgoingMissChance`, `DND35E_IMMUNITY_KEY.Blindness`, `DND35E_IMMUNITY_KEY.Deafness`.
-2. **`src/rulesets/dnd35e/equipment/weapon_profile_parser.ts` + `src/rulesets/dnd35e/cartridge/dnd35e_equipped_item_dag.ts`**:
-   - Add `'weapon_damage_size_step'` to `WEAPON_SCOPED_TARGET_STATS`.
-   - Ensure `itemComp.itemOverlays[].statModifiers` and `itemOverlays[].grantedTags` feed into `parseEquippedItem` (`crit_threat_doubling`, `weapon_damage_size_step`, `enhancement` atk/dmg, `bypass:*` tags).
-   - Resolve `weapon_damage_size_step` via `stepDamageDiceLadder`.
-3. **`src/rulesets/dnd35e/equipment/item_construction.ts`**:
-   - Add `crafting_prereq_substitute_max_level` check inside `providersSatisfyPrerequisite`, projecting `effectTags` (`crafting_prereq:<kind>`, `item_kind:<kind>`, spell school/tags if available).
-4. **`src/rulesets/dnd35e/magic/spell_cast_effects.ts`**:
-   - Map `blinded` and `deafened` in `CONDITION_IMMUNITY_KEY_MAP`.
-   - Support conditional `weapon` overlay matching via `item_overlay` (check `targetItemFilter` + `statModifiers` scoping).
-   - Allow `item_overlay` `grantedTags` to carry `bypass:<align>` tags cleanly.
-5. **`src/rulesets/dnd35e/magic/target_category_filter.ts` + `src/rulesets/dnd35e/magic/spell_cast_resolver.ts`**:
-   - Wire `targeting.maxTargetsScaling` inside `enumerateSpellTargets` (accept optional `casterLevel` parameter; deterministic caster-first + ascending distance + `EntityId` tie-break).
-6. **`src/rulesets/dnd35e/modifiers/dag_resolver.ts` + `src/rulesets/dnd35e/combat/attack_roll.ts` + `src/rulesets/dnd35e/combat/combat_exchange_phases.ts` / `combat_exchange_roll_phase.ts` / `dnd35e_ranged_adapter.ts` + `src/rulesets/dnd35e/dnd35e_ruleset.ts`**:
-   - Resolve `outgoing_miss_chance` in `dag_resolver.ts` (`outgoingMissChancePercent`) and check in `resolveAttackRoll` (melee & ranged).
-   - Sync `halve_movement_speed` into `dag_resolver.ts` `derivedMovementSpeedsFt.land` (when passed via `dag_adapter.ts`).
-   - Support `dndData.planarPhase === 'blinking'` in `canActorPassSolidObstacle` (`dnd35e_ruleset.ts:682`).
-7. **`scripts/audit-content-parity/src_consumer_index.ts`**: Add `'settlement:'` to `OPEN_DYNAMIC_TAG_PREFIXES`.
-
-### Wave 2 — Disjoint Parallel Subagents (JSON & Content)
-- **Subagent A (13 Automated Parity Flagged Spells):** Fix `air_breathing`, `animate_city`, `anvil_of_the_kami` (also set `"duration": "24 hours"` so buff persists during crafting), `aspect_of_the_deity`, `battletide`, `blade_tempest_invocation`, `blink` (incoming 50%, outgoing 20%, area 0.5x, `planar_transit`), `gaseous_form` (`DR 10/magic`, `movement_speed_fixed:fly: 10`, `sneak_attack` immunity, `verbal: false`, `divineFocus: true`), `haste` (drop dead tag + add `maxTargetsScaling`), `iron_body` (`DR 15/adamantine`, `halve_movement_speed`, full SRD immunities `blindness`, `deafness`, `electricity`, `ability_damage`, `drowning`, `stunning`, `fatigue`, `exhaustion`, drop dead tag), `keen_edge` (`item_overlay` + `crit_threat_doubling`), `mage_hand` (drop dead ruleKey), `shillelagh` (`item_overlay` + `+1` + `weapon_damage_size_step: 2` scoped to `club`/`quarterstaff`).
-- **Subagent B (Hidden RAW Fixes on Existing Transmutation Spells + Duplicate Removal):** Fix `righteous_might` (move to `effectUnits`, `natural_armor_enhancement`, CL-scaled DR 3/6/9 evil/good, `strength: 5` domain), `fly` (`movement_speed_fixed:fly: 60`, remove land `speed: 60`, `focus: true`), `levitate` (real vertical-lift `stat_bundle` + `trait:levitation`), `slow` (`halve_movement_speed` + `maxTargetsScaling`), `magic_weapon` (`item_overlay` +1), `align_weapon` & `align_weapon_mass` (RAW alignment choice → `bypass:<align>`), `spell_resistance` (`school: "abjuration"`, `magic: 5`/`protection: 5` domains), `command_plants` (`perCL: 14400` + `type:plant`), `control_plants` (`type:plant`), `armored_vermin` (`natural_armor_enhancement` + `type:vermin`), `adrenaline_surge` (`origin:summoned`), `algid_enhancement` (`subtype:cold` + caps), `armor_lock` (`speed` fix / fixed cap), `baleful_polymorph` (`permanent` + secondary Will save unit), `disintegrate` (`targeting.mode: "ray"`), `bloodlust` (reconcile `level: 4`), `air_walk` (`air: 4` domain), `bulls_strength_mass` / `cats_grace_mass` / `animalistic_power_mass` / `burrow_mass` / `feather_fall` (`maxTargetsScaling` + consistent `aoeShape`/`targetRole`), `augment_truefriend.json` (ToM classes, check `spellthief`), **delete** `augment_truefiend.json` + remove from `system_content_spell_ids_a_to_b.ts`.
-- **Subagent C (6 Handoff Spells + 6 Missing SRD `*_mass` Spells + Target Wiring):**
-  - Author **6 handoffs:** `water_breathing`, `corrupt_water`, `transmute_mud_to_rock`, `move_earth`, `wind_walk`, `major_creation`.
-  - Author **6 missing SRD `*_mass` spells:** `bears_endurance_mass`, `eagles_splendor_mass`, `foxs_cunning_mass`, `owls_wisdom_mass`, `enlarge_person_mass`, `reduce_person_mass`.
-  - Register all 12 new IDs in `system_content_spell_ids_{a_to_b,c_to_h,i_to_z}.ts`.
-  - Wire `domains/water.json` slot `"3"` → `"water_breathing"`, `races/dragon_black.json` tier `"6"` → `corrupt_water`, `races/dragon_copper.json` tier `"8"` → `transmute_mud_to_rock` & tier `"12"` → `move_earth`, `races/djinni.json` tier `"7"` → `wind_walk` & `major_creation` (CL 20 fixed, 1/day). Keep Black/Green/Bronze/Gold dragons SRD-verbatim on `(Ex)` *Water Breathing*.
-
-### Wave 3 — Audit, Live-Pipeline Tests & Full Verification
-- Create `tests/dnd35e/m249_transmutation_parity.test.ts` testing through **live gameplay pipelines**:
-  1. `shillelagh` (club `1d6 → 2d6` + `+1` atk/dmg, NOT applied to unarmed/longsword), `keen_edge` (crit threat doubled on targeted weapon only), `magic_weapon` (overlay on targeted weapon only).
-  2. `gaseous_form` (`DR 10/magic` bypassed by magic weapon, NOT by mundane weapon; fly 10 ft; immune poison/sneak_attack) & `iron_body` (`DR 15/adamantine`, halved speed, immune blindness/deafness/electricity/stunning/ability_damage).
-  3. `righteous_might` (size +1, +4 Str, +2 Con, `natural_armor_enhancement` does NOT stack with *Barkskin*, CL-scaled DR 3/6/9 evil/good).
-  4. `fly` (fly speed 60 ft, land speed **unchanged**), `slow` (halved speed + single action), `blink` (50% incoming miss chance, 20% outgoing miss chance, passes solid wall via `'blinking'`).
-  5. `anvil_of_the_kami` (substitutes for a ≤5th-level spell prerequisite inside real `executeItemConstruction`, rejects 6th-level!).
-  6. `maxTargetsScaling` enforcement (`bulls_strength_mass` / `haste` / `slow` caps targets at CL), `align_weapon` (`bypass:good` bypasses `DR/good`), `spell_resistance` (`school: abjuration`), `disintegrate` (`ray` tag).
-  7. All 6 handoff spells + 6 new `*_mass` spells + domain/dragon/djinni swaps + `augment_truefiend` removed + save/load round-trip + **0 remaining M249 findings** in `scanDnD35eRuleset`.
-- Sync SSOT (`map-codebase.ts`), parity baseline (`audit-content-parity.ts --update-baseline`), primitive fingerprints, `docs/MILESTONES.md`, and run `.\verify.bat` (all 8 stages).
+- **Downward dependency direction (`lint:arch`):**
+  - Tier 1 (`src/types/` → `src/systems/light_emitter.system.ts`, `src/systems/projectile.system.ts`, `src/systems/trigger/systemic.ts`) NEVER imports `src/rulesets/dnd35e/*`; delegates via `RulesetContract` optional hooks (`onProjectileImpact`, `onSpellTrapTriggered`, `resolveItemEnhancementLightRadiusFt` or generic enhancement tag lookup via `state.campaign.systemContent`).
+  - Tier 2 (`equipment/item_activation.ts` → `magic/spell_cast_resolver.ts`; `equipment/item_utility_resolvers.ts` → `magic/spell_cast_resolver.ts` & `equipment/item_inheritance.ts`; `combat/splash_weapon_resolver.ts` → `combat/floor_hazard_item_utils.ts`, `spatial/stealth_resolver.ts`, `systems/sound.system.ts`): strictly acyclic! (Verified `spell_cast_resolver.ts` does NOT import `item_activation.ts` or `item_utility_resolvers.ts`.)
+- **Save-schema compatibility:** All new fields on `ItemComponent` (`shapedAsItemId?: string`) and `TrapComponent` (`storedSpellPayload?: ItemOverlayStoredSpellPayload`) are optional plain-JSON primitives — 100% backward-compatible with existing saves (zero save migration break!).
+- **SSOT sync:** Adding 2 new Tier 2 files (`src/rulesets/dnd35e/combat/splash_weapon_resolver.ts` and `src/rulesets/dnd35e/equipment/item_utility_resolvers.ts`) requires registering them in `docs/ssot/ssot_dnd35e.json` and regenerating `docs/SSOT_DND35E.md` via `bun scripts/map-codebase.ts` in Phase 4!
+- **Existing tests verified against cascades:**
+  - `tests/dnd35e/combat/equipment_and_strike_modifiers.test.ts:231` (manually constructs `slots` with `belt_of_giant_strength_plus4`): unaffected (and we can keep it passing cleanly).
+  - `tests/dnd35e/m222c2_authorable_items.test.ts`: DR on `adamantine_breastplate`/`dwarven_plate`, aura on `breastplate_of_command`, `belt_of_dwarvenkind` language/CON — all stay green AND gain exact RAW ACP/MaxDex/ASF!
+  - `tests/dnd35e/combat/items_sockets_crafting.test.ts` & `l20_triel_remi_myn_benchmark.test.tsx`: `crystal:quick_draw` & `crystal:call_30ft` tags preserved!
+  - `tests/dnd35e/character_builder/skills_matrix.test.ts:276` & `tests/dnd35e/combat/incursion_tactical_enhancements.test.ts:66`: both use `25` skill ranks vs DC `20`, so `-2` improvised tool penalty when lacking `thieves_tools` still passes cleanly!
+  - `tests/scripts/audit_content_parity.test.ts`: update positive calibration to assert `m250Issues === []` and update negative calibration lines 79–87 (which previously pinned `arrows_20` and `thieves_tools`) to assert remaining genuine M238/M251 findings!
+- **`default` campaign showcase:** Verify `scripts/run-validator.ts` passes with 0 errors across all 5 campaigns (no shadow drift introduced).
 
 ---
 
-## 6. Task-Specific Planning Considerations *(Self-Extending)*
+### 2.5 Authentic Live-Pipeline Test Strategy (`tests/dnd35e/m250_items_enhancements_crafting_parity.test.ts`)
 
-1. **`item_overlay` + `weapon_profile_parser.ts` interaction for non-equipped vs. equipped weapons:** When casting `magic_weapon`/`keen_edge`/`shillelagh` on an ally who holds a club in hand, `parseEquippedItem` must read `itemComp.itemOverlays` directly on that specific `ItemEntityId` (not merge into actor-wide `dndData.statModifiers`), ensuring dual-wielding only buffs the targeted weapon!
-2. **`anvil_of_the_kami` casting/duration vs `executeItemConstruction`:** In `anvil_of_the_kami.json`, `"duration": "instantaneous"` would expire immediately before `executeItemConstruction` checks the crafter's live DAG. Setting `"duration": "24 hours"` makes the spell's `crafting_prereq_substitute_max_level: 5` persist cleanly across crafting checks.
-3. **`righteous_might` DR scaling vs. `extractEffectBundleDamageReduction`:** Because `extractEffectBundleDamageReduction` takes a static `amount` per `effectBundle`, authoring 3 `stat_bundle` units gated by `minCasterLevel` / `maxCasterLevel` (wait — verify if `DnD35SpellEffectUnit` supports `minCl`/`maxCl` or if we need `damageReductionScaling`!) — **check before coding**: if `SpellEffectUnitBaseSchema` lacks `minCl`/`maxCl`, add optional `minCasterLevel?`/`maxCasterLevel?` OR `amountScaling` on `effectBundle.damageReduction` (a tiny 3-line extension to `extractEffectBundleDamageReduction` using existing `evaluateSpellScalingRule`!).
-4. **`align_weapon` + `item_overlay` alignment choice without new UI:** Check `spell_cast_effects.ts` to verify how `item_overlay` receives `subTarget` or caster alignment tags so `good`/`evil`/`lawful`/`chaotic` maps deterministically (defaulting to matching caster's non-neutral alignment, else `good`) and emits `bypass:<align>`.
-5. **`augment_truefriend.json` ToM `spellthief` check:** Verify whether `spellthief` exists in `public/data/rulesets/dnd35e/classes/` before adding `"spellthief": 2` to `augment_truefriend.json` (avoiding a broken class-ID reference in validator Stage 8).
+Every test runs through authentic creation, equipment, and live system/cartridge pipelines (`applyCharacterCreationToPlayer`, `processEquipItemIntent`, `applyIntentWithCost`, `processApplyIntent`, `activateEquippedItemAbility`, `resolveDnD35eRangedAttack`, `castDnD35eSpell`, `processTraps`, `evaluateDynamicLightAtTile`, `collectEquippedArcaneSpellFailure`, `computeCustomItemCost`, `resolveFieldSurvivalAction`) — ZERO synthetic `DnD35EntityData` shortcut blobs:
+
+1. **Task 250.1 — Breathing, Poison, Tracking, Stonecunning & Slots:**
+   - Equip `bottle_of_air` → blocks inhaled poison (`effect:poison+vector:inhaled`), `gas`, `suffocation`, `drowning` (matching `necklace_of_adaptation`), while contact/injury poison still applies.
+   - Verify `antitoxin` (+5 alchemical Fort vs poison) & `periapt_of_proof_against_poison` (full poison immunity).
+   - Equip `belt_of_dwarvenkind` on a human → `+2` Search with `skill_context:stonework`, `+4` Diplomacy vs dwarf, `+2` vs gnome/halfling, `-2` vs elf (and `0` on blank untargeted sheet!).
+   - Equip `lens_of_detection` → `resolveFieldSurvivalAction(..., 'track')` automatically applies `+5` Survival bonus via `'skill_context:tracking'`.
+   - Equip `belt_of_giant_strength_plus4` and `potion_belt` via `processEquipItemIntent` → both equip cleanly into `waist_1` (not `torso`/`leg`!).
+2. **Task 250.1 — Lights, Activated SLAs, Thieves' Tools & Expandable Pole:**
+   - Carry `everburning_torch` (without manually adding `LightEmitterComponent`) → `evaluateDynamicLightAtTile` returns `'bright'` at 20 ft, `'shadowy'` at 40 ft! Same for an equipped `brilliant_energy` longsword (20 ft bright / 40 ft shadowy)!
+   - Equip `ring_of_blinking` / `hat_of_disguise` / `helm_of_comprehend_languages_and_read_magic` → `activateEquippedItemAbility` actually casts `blink` / `disguise_self` / `comprehend_languages` as an SLA at the item's CL and applies the spell's live status effect!
+   - Attempt `unlock` / `disarm` via `processApplyIntent` without `thieves_tools` vs carrying `thieves_tools` vs `masterwork_thieves_tools` → verifies exact `-2` improvised penalty vs `0` vs `+2` circumstance bonus!
+   - Probe with `expandable_pole` → recognized as `reach_probe` with 11-ft probe reach!
+3. **Task 250.1/Q2 — Crystal of Return (Anti-Clobbering Quick Draw, 30-ft Call, Returning) & Ammo Compatibility:**
+   - **Anti-Clobbering Quick Draw test:**
+     - Fighter *without* Quick Draw feat sockets `crystal_of_return_least` onto a masterwork longsword → equipping that longsword costs `'free'` (0 Move actions spent), while equipping an un-socketed dagger still costs `'move'`!
+     - Fighter *with* Quick Draw feat equips and unequips the crystal-socketed longsword → Fighter STILL draws any weapon as a `'free'` action (feat NEVER clobbered!).
+   - **30-ft Call (`crystal_of_return_lesser`):** Drop the socketed weapon 25 ft away → `recallBoundWeaponToHand` spends a Move action and teleports it into hand; fails cleanly if > 30 ft away!
+   - **Returning (`crystal_of_return_greater`):** Throw the socketed weapon via `resolveDnD35eRangedAttack` (without passing `returning: true`) → `weaponReturned === true` automatically!
+   - **Ammo matching (`ammo:*`):** Firing `longbow` with `arrows_20` succeeds; firing `longbow` with `crossbow_bolts_10` or `sling_bullets_10` aborts cleanly with an incompatible-ammunition reason!
+4. **Task 250.1/Q4 — Alchemical Splash Weapons, Glyph Seals & Shapesand:**
+   - **Splash weapons (`processApplyIntent` `'throw'`):**
+     - `acid_flask` deals `1d6` acid to direct hit + `1` acid splash to adjacent 5-ft enemy and destroys flask on impact.
+     - `alchemists_fire` deals `1d6` fire + `1` fire splash + applies secondary burning status (`1d6` next round).
+     - `holy_water` damages an undead target (`2d4` positive + `1` splash to adjacent undead) and deals `0` damage to a neutral human!
+     - `thunderstone` triggers Fort DC 15 deafened save in 10-ft radius + emits 80 dB acoustic event!
+     - `tanglefoot_bag` applies `entangled` + Ref DC 15 glued (`immobilized`).
+     - `smokestick` spawns `smoke` field at impact tile; `flour_pouch` applies `dusted` to invisible target in 5-ft radius!
+   - **Glyph Seal & Greater Glyph Seal:**
+     - Wizard stores a 2nd-level spell (e.g., `scorching_ray` / `glitterdust`) into `glyph_seal` (rejects 3rd-level spell `fireball` cleanly!), affixes it to a tile/container, and when a hostile goblin steps onto it (`processTraps`), the stored spell triggers on the goblin and discharges!
+     - `glyph_seal_greater` accepts up to 5th-level spells (e.g., `fireball`), rejects 6th-level!
+   - **Shapesand:**
+     - Succeeding DC 16 Wisdom check shapes `shapesand` into `thieves_tools` (weight 1 lb <= 12 lb) → actor now has no `-2` penalty on `open_lock`!
+     - Rejects magical items (e.g., `longsword_plus1`) and items > 12 lb (e.g., `full_plate` 50 lb)!
+     - Failing DC 16 Wisdom check leaves `shapesand` unshaped; `revertShapedMatterItem` cleanly restores raw `shapesand`!
+5. **Task 250.2 — Armor Special Material De-Duplication, Mithral ASF, Enhancements & Crafting:**
+   - Equip `elven_chain` (Max Dex `+4`, ACP `-2`, ASF `20%`, `armor:light`, 30 ft speed), `mithral_shirt` (Max Dex `+6`, ACP `0`, ASF `10%`), `mithral_chain_shirt` (Max Dex `+6`, ACP `0`, ASF `10%`), `adamantine_breastplate` (ACP `-3`, DR `2/-`), `dwarven_plate` (ACP `-5`, DR `3/-`), `breastplate_of_command` (AC `+7`, ACP `-3`) — ZERO double-counting!
+   - Equip `holy` longsword on an Evil actor → suffers `1` negative level (`-1` attack/saves, `-5` max HP); Good actor suffers `0`! Mirror for `unholy` on Good vs Evil actor!
+   - Equip `bane` (undead) longsword → reads `+2` / `2d6` from `item_enhancements.json/bane` cleanly.
+   - `computeCustomItemCost` crafting Cloak of Resistance (`slot: 'back'`) and Cloak of Charisma (`slot: 'back'`) → `isAffinitySlot === true` (NO 1.5× surcharge!).
+
+---
+
+### 2.6 Task-Specific Planning Considerations *(Self-Extending)*
+
+1. **`belt_of_dwarvenkind` `-2` CHA penalty when `targetTags` is empty vs. populated:**
+   - Verified in `stacking_engine.ts`: when `targetTags` is `undefined`/`[]`, `targetTagsNone` evaluates to `true`, while `targetTagsAny` evaluates to `false`.
+   - **Resolution:** Put BOTH `targetTagsAny` (all creature types: `["type:humanoid", "type:monstrous_humanoid", "type:giant", "type:fey", "type:outsider", "type:dragon", "type:aberration", "type:magical_beast", "type:animal", "type:undead", "type:construct", "type:elemental", "type:plant", "type:ooze", "type:vermin"]`) AND `targetTagsNone: ["subtype:dwarf", "race:dwarf", "subtype:gnome", "race:gnome", "subtype:halfling", "race:halfling"]` on the `-2` competence modifier! On an untargeted character sheet (`targetTags` empty), the penalty is inactive (`0`); against any actual non-dwarf/gnome/halfling creature (e.g., Elf, Orc, Human), it applies `-2` accurately!
+2. **`elven_chain` / `mithral_shirt` / `adamantine_breastplate` / `dwarven_plate` / `breastplate_of_command` `baseValue` & `weight` preservation:**
+   - Removing only `armorStats` from those 5 JSON files keeps their explicit `weight`, `baseValue`, `tags`, `equippable`, `specialMaterial`, `magicalProperties`, and `effectBundle` intact! `resolveEffectiveItemDefinition` inherits ONLY `armorStats` from `baseItemId` (`chainmail`, `chain_shirt`, `breastplate`, `full_plate`), and `resolveEffectiveArmorStats` applies Mithral/Adamantine/Masterwork deltas **once**!
+3. **`projectile.system.ts` `destroyOnImpact` cleanup ordering:**
+   - Currently `projectile.system.ts:236–250` moves a thrown item onto the map (`addComponent(..., Position)`) even when `itemDef.throwable?.destroyOnImpact === true`!
+   - **Resolution:** Pass `itemComp` & `itemDef` to `ruleset.onProjectileImpact(...)` BEFORE removing the destroyed flask entity (so the hook can read `itemComp`/`itemDef`/tags/coating), and if `itemDef.throwable?.destroyOnImpact === true`, remove the item entity from inventory AND `removeEntity(nextState, intent.toolEntityId)` cleanly after impact (instead of leaving broken flask entities on the floor!). Non-destroyed thrown items (e.g., `caltrops` with `destroyOnImpact: false`, or daggers) keep exact existing drop-on-floor + gravity behavior!
+4. **Preventing double-damage on thrown flasks (`projectile.system.ts` vs `onProjectileImpact`):**
+   - If `ruleset.onProjectileImpact` is defined AND returns `{ handled: true, state }`, `projectile.system.ts` skips its generic flat `baseDamage` block (so `acid_flask` doesn't take BOTH generic flat `4` damage AND `1d6` acid damage!). Non-alchemical thrown objects (e.g., throwing a brick or dagger where `throwable` has no `damageDice`/`splashRadiusFt`/`areaStatusEffect`/`deployFieldOnImpact`) return `{ handled: false, state }` and continue through the existing generic flat-damage path!
+5. **Shapesand + `resolveEffectiveItemDefinition` recursion & weight guard:**
+   - If `itemComp.shapedAsItemId` is set (and `!== rawItemDef.id` and `!visited.has(itemComp.shapedAsItemId)`), `resolveEffectiveItemDefinition` resolves the target mundane item definition (`shapedDef`) and overlays `tags`, `weaponStats`, `armorStats`, `equippable`, `crossingRecipe`, `lightSource`, `probeReachFt` onto the Shapesand item while keeping `id: rawItemDef.id`, `matterShaping: rawItemDef.matterShaping`, and `name: "${rawItemDef.name} (${shapedDef.name})"`. That guarantees `hasActorCarriedToolWithTag`, `weapon_profile_parser`, `dungeon_skill_verbs`, and `light_emitter` ALL recognize shaped Shapesand automatically without breaking `itemId` provenance!
+
+---
+
+## 3. Concrete Implementation Steps & Key Code Snippets
+
+### Step 1 — Core Tier 1 & Tier 2 Primitives & SPOCs
+1. **`src/types/campaign/item.ts` & `src/types/components/item_components.types.ts` & `src/types/components/world_components.types.ts` & `src/types/ruleset.types.ts`:**
+   - Extend `ItemDefinitionSchema.throwable` with optional declarative splash/burn/area-status/deploy fields; add `ItemDefinitionSchema.matterShaping` & `ItemDefinitionSchema.probeReachFt`.
+   - Add `readonly shapedAsItemId?: string | undefined` to `ItemComponent`.
+   - Add `readonly storedSpellPayload?: ItemOverlayStoredSpellPayload | undefined` to `TrapComponent`.
+   - Add optional hooks `onProjectileImpact?` and `onSpellTrapTriggered?` to `RulesetContract`.
+2. **`src/rulesets/dnd35e/types/system/item_system.types.ts`:**
+   - Extend `DnD35ItemEnhancementSchema` with `conditionalEnhancementBonusDelta?: number`, `conditionalExtraDamageDice?: string`, `requiresDesignatedCreatureType?: boolean`.
+   - Extend `DnD35SocketDescriptorSchema` with `grantsFreeDraw?: boolean`, `callRangeFt?: number`, `grantsReturning?: boolean`.
+   - Add `DnD35SpellStorageProfileSchema` (`maxSpellLevel`, `triggerKind: z.enum(['glyph_ward'])`) to `DnD35ItemDefinitionSchema.spellStorageProfile`.
+3. **`src/rulesets/dnd35e/equipment/special_materials.ts`:**
+   - Add `resolveEffectiveArmorStats(itemDef, itemComp)` SPOC:
+   ```ts
+   export interface EffectiveArmorStats {
+     readonly armorCategory: 'light' | 'medium' | 'heavy' | 'shield' | 'tower_shield';
+     readonly effectiveCategory: 'light' | 'medium' | 'heavy' | 'shield' | 'tower_shield';
+     readonly armorBonus: number;
+     readonly maxDexBonus: number | null;
+     readonly armorCheckPenalty: number;
+     readonly arcaneSpellFailure: number;
+     readonly adamantineDrAmount: number;
+     readonly isMetal: boolean;
+   }
+   ```
+   - Route `dnd35e_equipped_item_dag.ts:194–271`, `semantic_tags_context.ts:123–143`, and `spell_cast_helpers.ts:922–955` through `resolveEffectiveArmorStats`.
+4. **`src/rulesets/dnd35e/equipment/item_inheritance.ts`:**
+   - Project `itemComp.shapedAsItemId` cleanly inside `resolveEffectiveItemDefinition`.
+5. **`src/systems/light_emitter.system.ts`:**
+   - Follow `baseItemId` in `buildLightEmitterFromItem`; in `getActiveLightEmitters`, also derive implicit lit emitters for equipped/carried items with `lightSource.defaultLit === true` or `permanent_light` + `light_radius_ft:<N>` (including equipped weapon/armor enhancement `grantedTags` carrying `light_radius_ft:<N>` + `permanent_light`).
+6. **`src/systems/projectile.system.ts` & `src/rulesets/dnd35e/combat/splash_weapon_resolver.ts`:**
+   - Delegate declarative thrown impact profiles via `ruleset.onProjectileImpact`; properly destroy `destroyOnImpact: true` items after impact.
+   - Implement `resolveDnD35eProjectileImpact` in `splash_weapon_resolver.ts` handling direct dice + damage type + target filter (`holy_water`), 5-ft splash damage (`acid_flask`, `alchemists_fire`, `holy_water`), secondary burn (`alchemists_fire`), area status + save + acoustic pulse (`thunderstone`, `tanglefoot_bag`, `flour_pouch`), and field deployment (`smokestick`, `oil_flask`).
+7. **`src/systems/trigger/systemic.ts` & `src/rulesets/dnd35e/equipment/item_utility_resolvers.ts`:**
+   - In `processTraps`, when `trap.storedSpellPayload !== undefined`, invoke `getActiveRuleset(nextState).onSpellTrapTriggered?.(...)`.
+   - Implement `storeSpellInGlyphSeal`, `affixGlyphSeal`, `triggerStoredSpellTrap`, `recallBoundWeaponToHand`, `shapeMatterItem`, `revertShapedMatterItem` in `item_utility_resolvers.ts`.
+   - Wire `onProjectileImpact` and `onSpellTrapTriggered` on `dnd35eRuleset` in `src/rulesets/dnd35e/dnd35e_ruleset.ts`.
+
+### Step 2 — Tier 2 Cartridge Wiring (Action Budget, Ranged, Item SLAs, Skills, Bane)
+1. **`src/rulesets/dnd35e/cartridge/action_budget_hydration.ts`:**
+   - Extend `resolveDrawWeaponActionCost` so after checking actor-wide `DND35E_RULE_KEY.DrawWeaponFreeAction`, it checks `itemEntityId.attachedSockets` for `socketDescriptor.grantsFreeDraw === true` or `crystal:quick_draw` (never mutating actor state!).
+2. **`src/rulesets/dnd35e/equipment/weapon_profile_parser.ts` & `src/rulesets/dnd35e/cartridge/dnd35e_ranged_adapter.ts`:**
+   - Expose `isReturning` (from `weaponStats.returning`, `enhancements`, or attached sockets `grantsReturning` / `crystal:returning`) and `ammunitionType` on `ResolvedWeaponProfile`.
+   - Default `weaponReturned` in `dnd35e_ranged_adapter.ts` to `options.returning ?? attackerEval.resolvedWeapons.primaryWeapon.isReturning === true`.
+   - Validate `ammo:<ammunitionType>` compatibility when both weapon `ammunitionType` and `ammoItemEntityId` are provided.
+   - Read `bane`'s `conditionalExtraDamageDice` from `sysEnhancements['bane']` (fallback `'2d6'`).
+3. **`src/rulesets/dnd35e/cartridge/dnd35e_equipped_item_dag.ts`:**
+   - Read `bane`'s `conditionalEnhancementBonusDelta` from `sysEnhancements['bane']` (fallback `2`).
+4. **`src/rulesets/dnd35e/equipment/item_activation.ts`:**
+   - When `ability.spellLikeSpellId` is set, invoke `castDnD35eSpell` with `asSpellLike: true`, `casterLevelOverride: ability.spellLikeCasterLevel`, targeting optional `targetPos` or actor's current position.
+5. **`src/rulesets/dnd35e/skills/living_world_field_skills.ts` & `src/rulesets/dnd35e/skills/dungeon_skill_verbs.ts`:**
+   - Push `'skill_context:tracking'` in `living_world_field_skills.ts` when `mode === 'track'`.
+   - Add `hasActorCarriedToolWithTag` (`'thieves_tools'`) in `dungeon_skill_verbs.ts`, applying `IMPROVISED_TOOL_SKILL_PENALTY = -2` on `unlock` (`open_lock`) and `disarm` (`disable_device`) when absent, and honor `probeReachFt` alongside `reach_probe` in `probe`.
+
+### Step 3 — Tier 3 Data Parity (`public/data/rulesets/dnd35e/`)
+- **Items (26 files):**
+  - `bottle_of_air.json`: add `immunities: ["effect:poison+vector:inhaled", "gas", "suffocation", "drowning"]`.
+  - `belt_of_dwarvenkind.json`: `context:stonework` → `skill_context:stonework`; add DMG `-2` competence CHA penalty vs non-dwarf/gnome/halfling creatures.
+  - `lens_of_detection.json`: `context:tracking` → `skill_context:tracking`.
+  - `expandable_pole.json`: add `reach_probe` tag + `probeReachFt: 11`, remove dead `probe_reach:11ft`.
+  - `everburning_torch.json`, `candle.json`, `common_lamp.json`: add declarative `lightSource` blocks (`defaultLit: true, requiresIgnition: false` on `everburning_torch`; `refuelable_oil` on `common_lamp`).
+  - `belt_of_giant_strength_plus{2,4,6}.json`, `potion_belt.json`: update `equippable.slot` to `"waist"` (and `"slot:waist"` tag on belts).
+  - `darkwood_heavy_shield.json`: deduplicate `"shield"` tag.
+  - `elven_chain.json`, `mithral_shirt.json`, `adamantine_breastplate.json`, `dwarven_plate.json`, `breastplate_of_command.json`: remove redundant pre-baked `armorStats` (inherited cleanly via `baseItemId`).
+  - `crystal_of_return_{least,lesser,greater}.json`: add `grantsFreeDraw: true`, `callRangeFt: 30`, `grantsReturning: true` on `socketDescriptor`.
+  - `longbow.json`, `shortbow.json`, `composite_longbow.json`, `composite_shortbow.json` (`ammunitionType: "arrow"`), `light_crossbow.json`, `heavy_crossbow.json`, `hand_crossbow.json` (`ammunitionType: "bolt"`), `sling.json` (`ammunitionType: "sling_bullet"`).
+  - `acid_flask.json`, `alchemists_fire.json`, `holy_water.json`, `thunderstone.json`, `tanglefoot_bag.json`, `smokestick.json`, `oil_flask.json`, `flour_pouch.json`: populate full declarative `throwable` impact profiles.
+  - `glyph_seal.json`, `glyph_seal_greater.json`: add `spellStorageProfile` (`maxSpellLevel: 2` / `5`, `triggerKind: "glyph_ward"`), remove dead `max_spell_level:*` tags.
+  - `shapesand.json`: add `matterShaping: { checkAbility: "wis", checkDc: 16, maxWeightLbs: 12, forbidMagical: true }`, remove dead `wis_dc:16` tag.
+- **`item_enhancements.json`:**
+  - `bane`: add `conditionalEnhancementBonusDelta: 2`, `conditionalExtraDamageDice: "2d6"`, `requiresDesignatedCreatureType: true`.
+  - `holy` & `unholy`: add opposite-aligned `negative_levels: 1` modifiers.
+  - `brilliant_energy`: replace dead `light_source:20ft` with `light_radius_ft:20` + `permanent_light`.
+- **`crafting_rules.json`:**
+  - Add `"back"` to `allowedSlots` for `ability_cha`, `deflection_bonus`, and `resistance_saves`.
+
+### Step 4 — Auditor Blindspots, Tests, Verification & SSOT Sync
+1. Update `scripts/audit-content-parity/src_consumer_index.ts` and `ruleset_checks.ts` for verified live fields/tags (so M250 drops from **58 findings → 0 findings**!).
+2. Regenerate `docs/dnd35e/CONTENT_PARITY_REPORT.md` & `docs/dnd35e/content_parity_baseline.json` via `bun scripts/audit-content-parity.ts --write`.
+3. Update `tests/scripts/audit_content_parity.test.ts` (`m250Issues === []` in positive calibration, fresh negative calibration target).
+4. Write `tests/dnd35e/m250_items_enhancements_crafting_parity.test.ts` covering all 5 live-pipeline suites above.
+5. Update `docs/ssot/ssot_dnd35e.json`, run `bun scripts/map-codebase.ts`, update `docs/MILESTONES.md`, and run all 8 stages of `bash ./verify.sh`.

@@ -31,6 +31,12 @@
       "grantedTags": [
         "trait:water_breathing",
         "trait:protected_from_gas_and_vacuum"
+      ],
+      "immunities": [
+        "effect:poison+vector:inhaled",
+        "gas",
+        "suffocation",
+        "drowning"
       ]
     },
     "spriteId": "dcss_item_potion_cyan_new"

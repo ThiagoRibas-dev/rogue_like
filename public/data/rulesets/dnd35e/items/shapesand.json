@@ -11,7 +11,13 @@
     "category": "tool",
     "weight": 12,
     "baseValue": 100,
-    "tags": ["alchemical", "mundane", "shapesand", "wis_dc:16"],
+    "matterShaping": {
+      "checkAbility": "wis",
+      "checkDc": 16,
+      "maxWeightLbs": 12,
+      "forbidMagical": true
+    },
+    "tags": ["alchemical", "mundane", "shapesand"],
     "spriteId": "item_coin_purse"
   }
 }

@@ -17,7 +17,10 @@
       "minPermanentEnhancement": 3,
       "requireMasterwork": true,
       "attachAction": "move",
-      "provokesAoO": false
+      "provokesAoO": false,
+      "grantsFreeDraw": true,
+      "callRangeFt": 30,
+      "grantsReturning": true
     },
     "effectBundle": {
       "bundleId": "socket_crystal_of_return_greater",

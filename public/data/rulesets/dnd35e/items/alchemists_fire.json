@@ -18,6 +18,16 @@
     "throwable": {
       "range": 4,
       "damage": 6,
+      "damageDice": "1d6",
+      "damageType": "fire",
+      "splashRadiusFt": 5,
+      "splashDamage": 1,
+      "secondaryBurn": {
+        "statusId": "burning",
+        "damageDice": "1d6",
+        "damageType": "fire",
+        "durationTurns": 1
+      },
       "destroyOnImpact": true
     },
     "spriteId": "item_orange_potion"

@@ -53,6 +53,7 @@ describe('Milestone 235 — Content-Parity Scanner & Baseline Report', () => {
     const m240Issues = audit.baseline.findings.filter((f) => f.milestone === 'M240');
     const m241Issues = audit.baseline.findings.filter((f) => f.milestone === 'M241');
     const m245Issues = audit.baseline.findings.filter((f) => f.milestone === 'M245');
+    const m250Issues = audit.baseline.findings.filter((f) => f.milestone === 'M250');
     expect(necklaceIssues).toEqual([]);
     expect(healIssues).toEqual([]);
     expect(poisonSpellIssues).toEqual([]);
@@ -62,6 +63,7 @@ describe('Milestone 235 — Content-Parity Scanner & Baseline Report', () => {
     expect(m240Issues).toEqual([]);
     expect(m241Issues).toEqual([]);
     expect(m245Issues).toEqual([]);
+    expect(m250Issues).toEqual([]);
   });
 
   test('negative calibration: detects real live prose-only, dead tags, prefix drift, and campaign drift anomalies', () => {
@@ -76,15 +78,13 @@ describe('Milestone 235 — Content-Parity Scanner & Baseline Report', () => {
     expect(soulbornIncarnumDefense?.classification).toBe('prose-only');
     expect(soulbornIncarnumDefense?.confidence).toBe('high');
 
-    const unconsumedDeadTag = audit.baseline.findings.find(
-      (f) => f.registry === 'items' && f.entryId === 'arrows_20' && f.code === 'dead_tag_no_src_consumer'
-    );
-    expect(unconsumedDeadTag).toBeDefined();
+    const deadTags = audit.baseline.findings.filter((f) => f.code === 'dead_tag_no_src_consumer');
+    expect(deadTags).toEqual([]);
 
-    const thievesToolsLikelyWired = audit.baseline.findings.find(
-      (f) => f.registry === 'items' && f.entryId === 'thieves_tools'
+    const roninInfamyLikelyWired = audit.baseline.findings.find(
+      (f) => f.registry === 'classes' && f.entryId === 'ronin' && f.subKey === 'infamy'
     );
-    expect(thievesToolsLikelyWired?.confidence).toBe('likely-id-wired-in-ts');
+    expect(roninInfamyLikelyWired?.confidence).toBe('likely-id-wired-in-ts');
 
     const unrecognizedImmunity = audit.baseline.findings.filter((f) => f.code === 'unrecognized_immunity_token');
     expect(unrecognizedImmunity).toEqual([]);

@@ -143,7 +143,8 @@ export function deployTacticalFloorHazardItem(
   itemEntityId: EntityId,
   targetX: number,
   targetY: number,
-  interaction?: InteractionChain
+  interaction?: InteractionChain,
+  options?: { readonly skipConsume?: boolean | undefined }
 ): { readonly state: GameState; readonly success: boolean } {
   const itemComp = getComponent(state, itemEntityId, ComponentType.Item) as ItemComponent | undefined;
   if (!itemComp) return { state, success: false };
@@ -208,7 +209,10 @@ export function deployTacticalFloorHazardItem(
   );
 
   const [spawnedState] = spawnField(nextState, fieldId, targetX, targetY, 1, duration, undefined, deployChain);
-  const consumedState = consumeOneChargeOrDestroyActorItem(spawnedState, actorId, itemEntityId);
+  const consumedState =
+    options?.skipConsume === true
+      ? spawnedState
+      : consumeOneChargeOrDestroyActorItem(spawnedState, actorId, itemEntityId);
   return {
     state: addMessage(
       consumedState,

@@ -16,6 +16,12 @@
       "light_source",
       "light_radius_ft:5"
     ],
+    "lightSource": {
+      "radiusFt": 5,
+      "shadowyRadiusFt": 10,
+      "fuelTurns": 600,
+      "requiresIgnition": true
+    },
     "spriteId": "dcss_item_misc_misc_lamp_inert"
   }
 }

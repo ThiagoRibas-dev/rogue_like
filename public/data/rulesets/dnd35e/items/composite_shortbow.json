@@ -27,6 +27,7 @@
       "rangeIncrementFt": 70,
       "reachFt": 5,
       "strikesAdjacent": true,
+      "ammunitionType": "arrow",
       "proficiencyEquivalentWeaponId": "shortbow"
     },
     "equippable": {

@@ -26,7 +26,8 @@
       "critMultiplier": 2,
       "rangeIncrementFt": 50,
       "reachFt": 5,
-      "strikesAdjacent": true
+      "strikesAdjacent": true,
+      "ammunitionType": "sling_bullet"
     },
     "equippable": {
       "slot": "hand",

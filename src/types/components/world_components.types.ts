@@ -1,5 +1,6 @@
 import type { ComponentType } from '../components.types.ts';
 import type { EntityId } from '../game-state.types.ts';
+import type { ItemOverlayStoredSpellPayload } from './item_components.types.ts';
 import type { InteractionChain } from '../interaction_provenance.types.ts';
 import type { Intent } from '../intents/intent.union.ts';
 import type { PhaseBlock } from '../campaign/social.ts';
@@ -71,6 +72,12 @@ export interface TrapComponent {
   readonly captureProfile?: TrapCaptureProfile | undefined;
   /** Whether this trap has been discovered by searching or divination. */
   readonly detected?: boolean | undefined;
+  /** Optional custom Search DC to detect this trap (falls back to ruleset default if omitted). */
+  readonly searchDc?: number | undefined;
+  /** Optional custom Disable Device DC to disarm this trap (falls back to ruleset default if omitted). */
+  readonly disableDc?: number | undefined;
+  /** Optional stored spell payload discharged when a creature triggers a glyph/seal trap. */
+  readonly storedSpellPayload?: ItemOverlayStoredSpellPayload | undefined;
 }
 
 /**

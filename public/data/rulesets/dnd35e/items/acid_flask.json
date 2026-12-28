@@ -18,6 +18,10 @@
     "throwable": {
       "range": 4,
       "damage": 4,
+      "damageDice": "1d6",
+      "damageType": "acid",
+      "splashRadiusFt": 5,
+      "splashDamage": 1,
       "destroyOnImpact": true
     },
     "spriteId": "item_green_potion"

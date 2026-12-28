@@ -42,7 +42,7 @@
           "type": "untyped",
           "condition": {
             "effectTagsAny": [
-              "context:tracking"
+              "skill_context:tracking"
             ]
           }
         }

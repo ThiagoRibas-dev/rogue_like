@@ -26,15 +26,6 @@
       "maxHpBonus": 0,
       "carryBonus": 0
     },
-    "armorStats": {
-      "armorCategory": "light",
-      "armorBonus": 5,
-      "maxDexBonus": 4,
-      "armorCheckPenalty": -2,
-      "arcaneSpellFailure": 20,
-      "speed30Ft": 30,
-      "speed20Ft": 20
-    },
     "specialMaterial": "mithral",
     "magicalProperties": {
       "enhancementBonus": 0,

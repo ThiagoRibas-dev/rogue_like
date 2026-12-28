@@ -366,9 +366,14 @@ export function attachSocketToItem(
   const validation = validateSocketAttachment(hostDef, hostComp, socketDef);
   if (!validation.valid) return { state, success: false, reason: validation.reason };
 
+  const grantsRecall =
+    socketDef.socketDescriptor?.callRangeFt !== undefined ||
+    socketDef.effectBundle?.grantedTags?.includes('crystal:call_30ft') === true;
+
   let nextState = addComponent(state, hostItemEntityId, {
     ...hostComp,
-    attachedSockets: [...(hostComp.attachedSockets ?? []), socketItemEntityId]
+    attachedSockets: [...(hostComp.attachedSockets ?? []), socketItemEntityId],
+    ...(grantsRecall ? { boundOwnerId: actorId } : {})
   });
   nextState = addComponent(nextState, actorId, {
     ...inv,
@@ -391,11 +396,26 @@ export function detachSocketFromItem(
   }
 
   const remaining = (hostComp.attachedSockets ?? []).filter((id) => id !== socketItemEntityId);
+  const stillHasRecallSocket = remaining.some((sid) => {
+    const sComp = getComponent(state, sid, ComponentType.Item) as ItemComponent | undefined;
+    const sDef = sComp ? getDnD35ItemDefinition(state.campaign, sComp.itemId) : undefined;
+    return (
+      sDef?.socketDescriptor?.callRangeFt !== undefined ||
+      sDef?.effectBundle?.grantedTags?.includes('crystal:call_30ft') === true
+    );
+  });
+
+  const baseHost = (() => {
+    if (stillHasRecallSocket || hostComp.boundOwnerId === undefined) return hostComp;
+    const { boundOwnerId: _clearedOwner, ...withoutOwner } = hostComp;
+    return withoutOwner;
+  })();
+
   const nextHost =
     remaining.length > 0
-      ? { ...hostComp, attachedSockets: remaining }
+      ? { ...baseHost, attachedSockets: remaining }
       : (() => {
-          const { attachedSockets: _removed, ...rest } = hostComp;
+          const { attachedSockets: _removed, ...rest } = baseHost;
           return rest;
         })();
 

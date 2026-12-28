@@ -9,6 +9,8 @@ import { triggerContagiousPoisonContactTransfer } from '../afflictions/afflictio
 import { contaminateConsumableItem, isTaintableConsumableItem } from '../afflictions/affliction_vectors.ts';
 import {
   ComponentType,
+  type EquipmentComponent,
+  type InventoryComponent,
   type ItemComponent,
   type LockComponent,
   type PositionComponent,
@@ -40,7 +42,9 @@ import {
 import { consumeOneChargeOrDestroyActorItem } from '../combat/floor_hazard_item_utils.ts';
 import { resolveSrdBreakObjectCheck } from '../combat/object_durability_resolver.ts';
 import { resolveEffectiveItemDefinition } from '../equipment/item_inheritance.ts';
+import { getDnD35ItemsRegistry } from '../srd_registry.ts';
 import { getDnD35SystemContent } from '../types/dnd35e_system.types.ts';
+import { FEET_PER_GRID_SQUARE } from '../spatial/grid_geometry.ts';
 import { collectInventoryMedicalKitHealModifiers } from '../magic/rest_recovery.ts';
 import { transcribeSpellFromBook } from '../magic/spellbook_loot.ts';
 import { rollD20 } from '../math/dice.ts';
@@ -54,7 +58,7 @@ import {
   resolveTrapSearchCheck
 } from '../skills.ts';
 import { resolveRigCrossingWithGear } from '../spatial/terrain_traversal_resolver.ts';
-import type { DnD35ConditionId, DnD35EntityData } from '../types/dnd35e.types.ts';
+import type { DnD35ConditionId, DnD35EntityData, StatModifier } from '../types/dnd35e.types.ts';
 import type { DnD35ItemDefinition } from '../types/dnd35e_system.types.ts';
 import {
   DEFAULT_TRAP_DISABLE_DC,
@@ -71,6 +75,57 @@ const TRAP_RESET_MARGIN = 5;
 
 /** Declarative item tag identifying physical restraint tools (`manacles`, `masterwork_manacles`). */
 const RESTRAINTS_ITEM_TAG = 'restraints';
+
+/** Declarative item tag identifying thieves' tools (`thieves_tools`, `masterwork_thieves_tools`). */
+const THIEVES_TOOLS_TAG = 'thieves_tools';
+
+/** PHB p. 72/79 improvised tool circumstance penalty when attempting Open Lock or Disable Device without thieves' tools (`-2`). */
+const IMPROVISED_TOOL_SKILL_PENALTY = -2;
+
+/**
+ * Checks whether `actorId` carries any item whose resolved effective definition (including
+ * `baseItemId` inheritance and `shapedAsItemId` psychoreactive shaping) contains `requiredTag`.
+ */
+export function hasActorCarriedToolWithTag(
+  state: Readonly<GameState>,
+  actorId: EntityId,
+  requiredTag: string
+): boolean {
+  const inv = getComponent(state, actorId, ComponentType.Inventory) as InventoryComponent | undefined;
+  const equip = getComponent(state, actorId, ComponentType.Equipment) as EquipmentComponent | undefined;
+  const candidateIds: EntityId[] = [...(inv?.items ?? [])];
+  for (const slot of equip?.slots ?? []) {
+    if (slot.equippedItem !== null && slot.suppressed !== true) {
+      candidateIds.push(slot.equippedItem);
+    }
+  }
+  if (candidateIds.length === 0) return false;
+  const itemsRegistry = getDnD35ItemsRegistry(state.campaign);
+  for (const itemEntityId of candidateIds) {
+    const itemComp = getComponent(state, itemEntityId, ComponentType.Item) as ItemComponent | undefined;
+    if (!itemComp) continue;
+    const rawDef = itemsRegistry[itemComp.itemId];
+    if (!rawDef) continue;
+    const effectiveDef = resolveEffectiveItemDefinition(rawDef, itemsRegistry, itemComp);
+    if ((effectiveDef.tags ?? []).includes(requiredTag)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function buildImprovisedThievesToolPenalty(skillId: 'open_lock' | 'disable_device'): ReadonlyArray<StatModifier> {
+  return [
+    {
+      targetStat: skillId,
+      value: IMPROVISED_TOOL_SKILL_PENALTY,
+      bonusType: 'circumstance',
+      sourceId: 'improvised_tool:missing_thieves_tools',
+      sourcePath: `rule:improvised_tool/${skillId}`,
+      origin: 'mundane'
+    }
+  ];
+}
 
 /** Standard Escape Artist DC to slip out of iron manacles (`30` per PHB p. 126). */
 const STANDARD_MANACLES_ESCAPE_ARTIST_DC = 30;
@@ -228,7 +283,8 @@ export function resolveDungeonSkillVerb(
             for (const eid of entitiesAt) {
               const trap = getComponent(afterSkillState, eid, ComponentType.Trap) as TrapComponent | undefined;
               if (trap && !trap.triggered) {
-                if (resolveTrapSearchCheck(check.totalRoll, DEFAULT_TRAP_SEARCH_DC, hasTrapfinding)) {
+                const searchDc = trap.searchDc ?? DEFAULT_TRAP_SEARCH_DC;
+                if (resolveTrapSearchCheck(check.totalRoll, searchDc, hasTrapfinding)) {
                   spottedTraps++;
                 }
               }
@@ -264,11 +320,16 @@ export function resolveDungeonSkillVerb(
           : undefined;
       const lockDc = lockComp && lockComp.difficulty > 0 ? lockComp.difficulty : OPEN_LOCK_DEFAULT_SIMPLE_DC;
 
+      const hasThievesTools = hasActorCarriedToolWithTag(state, intent.entityId, THIEVES_TOOLS_TAG);
       const { state: afterSkillState, check } = resolveActorSkillCheckWithReactions(
         state,
         intent.entityId,
         'open_lock',
-        lockDc
+        lockDc,
+        'roll',
+        undefined,
+        undefined,
+        hasThievesTools ? undefined : buildImprovisedThievesToolPenalty('open_lock')
       );
       if (!check.allowed) {
         return {
@@ -337,13 +398,18 @@ export function resolveDungeonSkillVerb(
         trapEntityId !== undefined
           ? (getComponent(state, trapEntityId, ComponentType.Trap) as TrapComponent | undefined)
           : undefined;
-      const trapDc = DEFAULT_TRAP_DISABLE_DC;
+      const trapDc = trapComp?.disableDc ?? DEFAULT_TRAP_DISABLE_DC;
 
+      const hasThievesTools = hasActorCarriedToolWithTag(state, intent.entityId, THIEVES_TOOLS_TAG);
       const { state: afterSkillState, check } = resolveActorSkillCheckWithReactions(
         state,
         intent.entityId,
         'disable_device',
-        trapDc
+        trapDc,
+        'roll',
+        undefined,
+        undefined,
+        hasThievesTools ? undefined : buildImprovisedThievesToolPenalty('disable_device')
       );
       if (!check.allowed) {
         return {
@@ -360,7 +426,7 @@ export function resolveDungeonSkillVerb(
       const hasTrapfinding =
         (disarmDag?.selfTags.includes(DND35E_TRAIT_TAG.Trapfinding) ?? false) ||
         (disarmDag?.ruleOverrides?.some((r) => r.ruleKey === DND35E_RULE_KEY.Trapfinding && r.value === true) ?? false);
-      const isMagicTrap = trapComp?.triggerId.includes('magic') === true;
+      const isMagicTrap = trapComp?.triggerId.includes('magic') === true || trapComp?.storedSpellPayload !== undefined;
       const disarmOutcome = resolveDisableTrapCheck(check.totalRoll, trapDc, isMagicTrap, hasTrapfinding);
 
       let nextState = afterSkillState;
@@ -613,14 +679,25 @@ export function resolveDungeonSkillVerb(
       }
       const itemComp = getComponent(state, intent.toolEntityId, ComponentType.Item) as ItemComponent | undefined;
       if (!itemComp) return null;
-      const rawDef = state.campaign.items[itemComp.itemId] as DnD35ItemDefinition | undefined;
+      const itemsRegistry = getDnD35ItemsRegistry(state.campaign);
+      const rawDef = itemsRegistry[itemComp.itemId];
       if (!rawDef) return null;
-      const itemDef = resolveEffectiveItemDefinition(rawDef, state.campaign.items, itemComp);
+      const itemDef = resolveEffectiveItemDefinition(rawDef, itemsRegistry, itemComp);
       const toolTags = itemDef.tags ?? [];
 
       if (intent.target.type === 'tile') {
-        if (toolTags.includes('reach_probe')) {
-          const probeRes = probeTrapWithReachTool(state, intent.entityId, intent.target.x, intent.target.y);
+        if (toolTags.includes('reach_probe') || itemDef.probeReachFt !== undefined) {
+          const maxRangeTiles =
+            itemDef.probeReachFt !== undefined
+              ? Math.max(1, Math.floor(itemDef.probeReachFt / FEET_PER_GRID_SQUARE))
+              : undefined;
+          const probeRes = probeTrapWithReachTool(
+            state,
+            intent.entityId,
+            intent.target.x,
+            intent.target.y,
+            maxRangeTiles
+          );
           return { state: probeRes.state, success: probeRes.success };
         }
         if (toolTags.includes('door_spike')) {

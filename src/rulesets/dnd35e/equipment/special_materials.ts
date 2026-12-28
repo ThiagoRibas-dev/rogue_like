@@ -164,3 +164,113 @@ export function applyMaterialPhysics(baseItem: ItemDefinition, material: Special
     ...(nextEquippable !== undefined ? { equippable: nextEquippable } : {})
   };
 }
+
+/** Input slice accepted by {@link resolveEffectiveArmorStats}. */
+export interface EffectiveArmorStatsInput {
+  readonly armorStats?:
+    | {
+        readonly armorCategory: 'light' | 'medium' | 'heavy' | 'shield' | 'tower_shield';
+        readonly armorBonus: number;
+        readonly maxDexBonus?: number | null | undefined;
+        readonly armorCheckPenalty?: number | undefined;
+        readonly arcaneSpellFailure?: number | undefined;
+        readonly isMetal?: boolean | undefined;
+      }
+    | undefined;
+  readonly specialMaterial?: string | undefined;
+  readonly tags?: ReadonlyArray<string> | undefined;
+  readonly magicalProperties?:
+    | {
+        readonly enhancementBonus?: number | undefined;
+        readonly isMasterwork?: boolean | undefined;
+      }
+    | undefined;
+}
+
+/** Resolved effective armor/shield statistics after applying special material and masterwork adjustments once. */
+export interface EffectiveArmorStats {
+  readonly armorCategory: 'light' | 'medium' | 'heavy' | 'shield' | 'tower_shield';
+  readonly effectiveCategory: 'light' | 'medium' | 'heavy' | 'shield' | 'tower_shield';
+  readonly armorBonus: number;
+  readonly maxDexBonus: number | null;
+  readonly armorCheckPenalty: number;
+  readonly arcaneSpellFailure: number;
+  readonly adamantineDrAmount: number;
+  readonly isMetal: boolean;
+}
+
+/**
+ * Canonical SPOC resolving effective armor/shield statistics (category downgrade, Max Dex, ACP, ASF,
+ * and Adamantine DR) from raw base `armorStats` plus special material and masterwork status.
+ * Never mutates the input item definition.
+ */
+export function resolveEffectiveArmorStats(
+  itemDef: EffectiveArmorStatsInput,
+  options?: {
+    readonly permanentEnhancementBonus?: number | undefined;
+    readonly materialOverride?: string | undefined;
+  }
+): EffectiveArmorStats | undefined {
+  const armorStats = itemDef.armorStats;
+  if (!armorStats) return undefined;
+
+  const tags = itemDef.tags ?? [];
+  const rawMat = options?.materialOverride ?? itemDef.specialMaterial;
+  const isMithral = rawMat === 'mithral' || tags.includes('mithral') || tags.includes('material:mithral');
+  const isAdamantine = rawMat === 'adamantine' || tags.includes('adamantine') || tags.includes('material:adamantine');
+  const isDarkwood = rawMat === 'darkwood' || tags.includes('darkwood') || tags.includes('material:darkwood');
+  const permanentEnh = options?.permanentEnhancementBonus ?? itemDef.magicalProperties?.enhancementBonus ?? 0;
+  const isMasterwork =
+    permanentEnh > 0 ||
+    itemDef.magicalProperties?.isMasterwork === true ||
+    rawMat === 'masterwork' ||
+    tags.includes('masterwork');
+
+  const isShield = armorStats.armorCategory === 'shield' || armorStats.armorCategory === 'tower_shield';
+  const weightCat: ArmorWeightCategory = isShield ? 'shield' : armorStats.armorCategory;
+
+  let effectiveCategory: EffectiveArmorStats['effectiveCategory'] = armorStats.armorCategory;
+  let maxDexDelta = 0;
+  let acpReduction = 0;
+  let asfReduction = 0;
+  let adamantineDrAmount = 0;
+
+  if (isMithral) {
+    const adj = computeMaterialEquipmentStats('mithral', weightCat);
+    if (!isShield && adj.effectiveArmorCategory !== undefined) {
+      effectiveCategory = adj.effectiveArmorCategory;
+    }
+    maxDexDelta = adj.maxDexBonusDelta;
+    acpReduction = adj.acpReduction;
+    asfReduction = adj.asfReductionPercent;
+  } else if (isAdamantine) {
+    const adj = computeMaterialEquipmentStats('adamantine', weightCat);
+    acpReduction = adj.acpReduction;
+    adamantineDrAmount = isShield ? 0 : adj.grantedDrAmount;
+  } else if (isDarkwood) {
+    acpReduction = computeMaterialEquipmentStats('darkwood', weightCat).acpReduction;
+  } else if (isMasterwork) {
+    acpReduction = 1;
+  }
+
+  const maxDexBonus =
+    armorStats.maxDexBonus !== null && armorStats.maxDexBonus !== undefined
+      ? armorStats.maxDexBonus + maxDexDelta
+      : null;
+  const rawAcp = armorStats.armorCheckPenalty ?? 0;
+  const armorCheckPenalty = rawAcp < 0 ? Math.min(0, rawAcp + acpReduction) : rawAcp;
+  const rawAsf = armorStats.arcaneSpellFailure ?? 0;
+  const arcaneSpellFailure = Math.max(0, rawAsf - asfReduction);
+  const isMetal = Boolean(armorStats.isMetal) && !isDarkwood;
+
+  return {
+    armorCategory: armorStats.armorCategory,
+    effectiveCategory,
+    armorBonus: armorStats.armorBonus,
+    maxDexBonus,
+    armorCheckPenalty,
+    arcaneSpellFailure,
+    adamantineDrAmount,
+    isMetal
+  };
+}

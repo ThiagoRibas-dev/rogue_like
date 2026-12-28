@@ -622,7 +622,8 @@ export function probeTrapWithReachTool(
   state: GameState,
   actorId: EntityId,
   targetX: number,
-  targetY: number
+  targetY: number,
+  maxRangeTiles: number = REACH_PROBE_MAX_RANGE_TILES
 ): {
   readonly state: GameState;
   readonly success: boolean;
@@ -631,9 +632,13 @@ export function probeTrapWithReachTool(
   const actorPos = getComponent(state, actorId, ComponentType.Position) as PositionComponent | undefined;
   if (actorPos) {
     const dist = Math.max(Math.abs(actorPos.x - targetX), Math.abs(actorPos.y - targetY));
-    if (dist > REACH_PROBE_MAX_RANGE_TILES) {
+    if (dist > maxRangeTiles) {
       return {
-        state: addMessage(state, 'That tile is beyond the 10-foot reach of your pole.', MessageLogCategory.System),
+        state: addMessage(
+          state,
+          `That tile is beyond the ${maxRangeTiles * 5}-foot reach of your pole.`,
+          MessageLogCategory.System
+        ),
         success: false,
         triggeredTrapCount: 0
       };

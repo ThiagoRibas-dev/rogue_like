@@ -186,6 +186,7 @@ export type {
   ItemInstanceId,
   AttachedItemEffectRecord,
   ItemOverlayTriggerDescriptor,
+  ItemOverlayStoredSpellPayload,
   ItemOverlayEntry,
   ActivationBudgetState,
   ItemComponent,

@@ -26,15 +26,6 @@
       "maxHpBonus": 0,
       "carryBonus": 0
     },
-    "armorStats": {
-      "armorCategory": "medium",
-      "armorBonus": 5,
-      "maxDexBonus": 3,
-      "armorCheckPenalty": -3,
-      "arcaneSpellFailure": 25,
-      "speed30Ft": 20,
-      "speed20Ft": 15
-    },
     "specialMaterial": "adamantine",
     "magicalProperties": {
       "enhancementBonus": 0,

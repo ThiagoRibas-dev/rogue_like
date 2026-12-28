@@ -1131,3 +1131,15 @@ This document records architectural decisions whose rationale is **non-obvious o
 
 ---
 
+### Milestone 250: Validate → Execute → Commit Ordering for Fallible Actions & Resource Expenditure
+
+- **Decision 34: Prefer `Validate → Execute → Commit` Over Mutate-Then-Rollback for Fallible Actions & Resource Usage (`AGENTS.md` Rule #22, `src/rulesets/dnd35e/equipment/item_activation.ts`, `src/rulesets/dnd35e/magic/sla_resolver.ts`, `src/rulesets/dnd35e/equipment/item_utility_resolvers.ts`)**:
+  - **Context:** During the Milestone 250 audit, `activateEquippedItemAbility` was found to deduct actor action budgets, hydrate/spend item `ResourcePoolComponent` charges, and attach item overlays *before* invoking fallible `executeDnD35eSpellCast`, leaking spent resources whenever the spell cast failed (e.g., invalid target, out of range, antimagic). Rolling back to the initial `state` would avoid the leak, but would also discard the blocked-action feedback and log messages emitted by the failed sub-resolver.
+  - **Decision:** Standardize all fallible state-mutating action pipelines on a strict three-phase **Validate → Execute → Commit** pattern (matching `executeSpellLikeAbility` in `sla_resolver.ts`):
+    1. **Validate (Read-Only):** Verify all preconditions (possession, target resolution, action budget availability, resource pool sufficiency, ownership/range) against clean `state` without mutating it.
+    2. **Execute (Fallible Steps on Clean State):** Invoke fallible sub-resolvers (`executeDnD35eSpellCast`, checks, etc.) against clean `state`; on `!result.success`, return the sub-resolver's failure result directly so exact floating-text / combat-log diagnostics are preserved with zero partial state mutations.
+    3. **Commit (Costs & Side Effects):** Deduct charges/pools, commit action budgets, attach overlays, and fire non-fallible side effects only after all fallible steps succeed.
+  - **Rationale:** Prevents partial-mutation leaks and double-consumption bugs, preserves user-facing blocked-action diagnostics without manual error-message copying, and keeps immutable state transitions flat and easy to audit.
+
+---
+
