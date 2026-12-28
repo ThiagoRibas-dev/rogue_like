@@ -1,16 +1,23 @@
 /**
- * @file Milestone 235 CLI entry point: Automated D&D 3.5e Content-Parity Scanner & Baseline Report.
+ * @file Milestone 235 / 252 CLI entry point: Automated D&D 3.5e Content-Parity Scanner, Baseline Report & Permanent CI Gate.
  *
  * Usage:
  *   bun scripts/audit-content-parity.ts             # Scan & write report MD + baseline JSON
  *   bun scripts/audit-content-parity.ts --no-write  # Read-only scan (prints summary only)
- *   bun scripts/audit-content-parity.ts --check     # Alias for --no-write (read-only CI preview)
+ *   bun scripts/audit-content-parity.ts --check     # Read-only CI gate (exits non-zero on unallowlisted findings, Tier A/C drift, or stale/invalid allowlist)
  *   bun scripts/audit-content-parity.ts --json      # Print baseline JSON to stdout
  */
 
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import {
+  buildParityAllowlistKey,
+  evaluateParityGate,
+  loadParityAllowlist,
+  PARITY_ALLOWLIST_REL_PATH,
+  type ParityGateEvaluation
+} from './audit-content-parity/allowlist.ts';
 import { scanCampaignDrift } from './audit-content-parity/campaign_drift.ts';
 import { renderParityBaselineJson, renderParityMarkdown } from './audit-content-parity/report_writer.ts';
 import { scanDnD35eRuleset } from './audit-content-parity/ruleset_checks.ts';
@@ -100,6 +107,9 @@ export function runContentParityAudit(projectRoot: string = DEFAULT_PROJECT_ROOT
     totalsByRemediation[f.remediation] += 1;
   }
 
+  const allowlistLoad = loadParityAllowlist(projectRoot);
+  const gate = evaluateParityGate({ findings, campaignDrift: sortedDrift }, allowlistLoad);
+
   return {
     baseline: {
       schemaVersion: 1,
@@ -111,12 +121,43 @@ export function runContentParityAudit(projectRoot: string = DEFAULT_PROJECT_ROOT
       totalsByClassification,
       totalsByMilestone,
       totalsByRemediation,
+      allowlistedFindingsCount: gate.allowlistedFindings.length,
+      blockingFindingsCount: gate.blockingFindings.length,
+      blockingCampaignDriftCount: gate.blockingDrift.length,
       registrySummaries: rulesetScan.registrySummaries,
       findings,
       campaignDrift: sortedDrift
     },
-    campaigns: driftScan.campaigns
+    campaigns: driftScan.campaigns,
+    gate
   };
+}
+
+function printGateFailures(gate: ParityGateEvaluation): void {
+  console.error(`[ERROR] Content parity gate failed (${PARITY_ALLOWLIST_REL_PATH}):`);
+  for (const err of gate.schemaErrors) {
+    console.error(`  - [allowlist_schema] ${err}`);
+  }
+  for (const key of gate.duplicateAllowlistKeys) {
+    console.error(`  - [allowlist_duplicate] Duplicate allowlist key "${key}".`);
+  }
+  for (const match of gate.disallowedAllowlistMatches) {
+    console.error(
+      `  - [allowlist_disallowed] "${match.entry.key}" (${match.finding.classification}) cannot be allowlisted — fix the underlying error.`
+    );
+  }
+  for (const stale of gate.staleAllowlistEntries) {
+    console.error(
+      `  - [allowlist_stale] Stale allowlist entry "${stale.key}" no longer matches any finding — remove it from ${PARITY_ALLOWLIST_REL_PATH}.`
+    );
+  }
+  for (const finding of gate.blockingFindings) {
+    const key = buildParityAllowlistKey(finding);
+    console.error(`  - [${finding.classification}] ${key}: ${finding.message} (${finding.file})`);
+  }
+  for (const drift of gate.blockingDrift) {
+    console.error(`  - [${drift.tier}] ${drift.id}: ${drift.summary}`);
+  }
 }
 
 function runCli(): void {
@@ -127,17 +168,18 @@ function runCli(): void {
         'Usage: bun scripts/audit-content-parity.ts [options]',
         '  (default)     Scan ruleset + campaigns and write CONTENT_PARITY_REPORT.md + content_parity_baseline.json',
         '  --no-write    Read-only scan without updating docs/dnd35e/ files',
-        '  --check       Alias for --no-write',
+        '  --check       Read-only CI gate (exits non-zero on unallowlisted findings, Tier A/C drift, or stale/invalid allowlist)',
         '  --json        Print baseline JSON to stdout'
       ].join('\n')
     );
     return;
   }
 
+  const isCheckMode = args.has('--check');
+  const shouldWrite = !args.has('--no-write') && !isCheckMode;
   const result = runContentParityAudit(DEFAULT_PROJECT_ROOT);
   const md = renderParityMarkdown(result);
   const json = renderParityBaselineJson(result.baseline);
-  const shouldWrite = !args.has('--no-write') && !args.has('--check');
 
   if (shouldWrite) {
     const mdPath = join(DEFAULT_PROJECT_ROOT, REPORT_MD_REL);
@@ -149,6 +191,9 @@ function runCli(): void {
 
   if (args.has('--json')) {
     process.stdout.write(json);
+    if (isCheckMode && !result.gate.passed) {
+      process.exit(1);
+    }
     return;
   }
 
@@ -159,9 +204,20 @@ function runCli(): void {
   console.log(
     `Classifications: wired=${b.totalsByClassification.wired}, prose-only=${b.totalsByClassification['prose-only']}, tag-or-schema=${b.totalsByClassification['tag-or-schema-mismatch']}, missing-ref=${b.totalsByClassification['missing-reference']}, narrative=${b.totalsByClassification['intentionally-narrative']}`
   );
-  console.log(`Actionable findings: ${b.findings.length} | Campaign drift records: ${b.campaignDrift.length}`);
+  console.log(
+    `Actionable findings: ${b.findings.length} (allowlisted=${b.allowlistedFindingsCount}, blocking=${b.blockingFindingsCount}) | Campaign drift: ${b.campaignDrift.length} (blocking Tier A/C=${b.blockingCampaignDriftCount})`
+  );
   if (shouldWrite) {
     console.log(`Wrote ${REPORT_MD_REL} and ${BASELINE_JSON_REL}`);
+  }
+  if (isCheckMode) {
+    if (!result.gate.passed) {
+      printGateFailures(result.gate);
+      process.exit(1);
+    }
+    console.log(
+      `[OK] Content parity gate passed (0 blocking findings, 0 Tier A/C drift, ${b.allowlistedFindingsCount} allowlisted, 0 stale allowlist entries).`
+    );
   }
 }
 

@@ -6,8 +6,8 @@
 
 - **Ruleset files scanned:** **1843** JSON files across **21** subdirectories + **12** top-level files (`public/data/rulesets/dnd35e/`).
 - **Units evaluated:** **2511** (class `featureDetails` entries scored individually).
-- **Actionable findings (non-`wired`):** **72**
-- **Campaigns scanned:** **5** (`default`, `dnd35e-crypt`, `megacampaign`, `realms-of-shroudgarde`, `shroudgarde`) — **34** drift records across Tiers A–C.
+- **Actionable findings (raw):** **72** (**72** allowlisted deferred/narrative, **0** unallowlisted blocking)
+- **Campaigns scanned:** **5** (`default`, `dnd35e-crypt`, `megacampaign`, `realms-of-shroudgarde`, `shroudgarde`) — **34** drift records across Tiers A–C (**0** blocking Tier A + Tier C).
 
 ### Classification Totals (Unit-Level)
 
@@ -305,4 +305,16 @@ _None detected._
 ### Tier C — Campaign Content Dangling References (0)
 
 _None detected._
+
+## 6. Explicit Allowlist Summary (`M252`)
+
+> Authoritative allowlist file: `docs/dnd35e/content_parity_allowlist.json` (enforced by `bun run lint:parity`). Only `prose-only` entries may be allowlisted; stale entries fail verification immediately.
+
+| Target Milestone | Allowlisted Deferred Entries |
+| --- | ---: |
+| `M255.1` | 7 |
+| `M255.2` | 9 |
+| `M255.3` | 11 |
+| `M255.4` | 3 |
+| `M256` | 42 |
 

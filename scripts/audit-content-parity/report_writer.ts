@@ -82,9 +82,11 @@ export function renderParityMarkdown(result: ParityAuditResult): string {
     `- **Ruleset files scanned:** **${baseline.rulesetFilesScanned}** JSON files across **${baseline.rulesetDirCount}** subdirectories + **${baseline.rulesetTopLevelCount}** top-level files (\`public/data/rulesets/dnd35e/\`).`
   );
   lines.push(`- **Units evaluated:** **${baseline.unitsEvaluated}** (class \`featureDetails\` entries scored individually).`);
-  lines.push(`- **Actionable findings (non-\`wired\`):** **${baseline.findings.length}**`);
   lines.push(
-    `- **Campaigns scanned:** **${baseline.campaignsScanned.length}** (${baseline.campaignsScanned.map((c) => `\`${c}\``).join(', ')}) — **${baseline.campaignDrift.length}** drift records across Tiers A–C.`
+    `- **Actionable findings (raw):** **${baseline.findings.length}** (**${baseline.allowlistedFindingsCount}** allowlisted deferred/narrative, **${baseline.blockingFindingsCount}** unallowlisted blocking)`
+  );
+  lines.push(
+    `- **Campaigns scanned:** **${baseline.campaignsScanned.length}** (${baseline.campaignsScanned.map((c) => `\`${c}\``).join(', ')}) — **${baseline.campaignDrift.length}** drift records across Tiers A–C (**${baseline.blockingCampaignDriftCount}** blocking Tier A + Tier C).`
   );
   lines.push('');
 
@@ -208,6 +210,30 @@ export function renderParityMarkdown(result: ParityAuditResult): string {
   lines.push('');
   lines.push(...renderDriftTable(tierC));
   lines.push('');
+
+  // 6. Explicit Allowlist Summary (M252)
+  lines.push('## 6. Explicit Allowlist Summary (`M252`)');
+  lines.push('');
+  lines.push(
+    '> Authoritative allowlist file: `docs/dnd35e/content_parity_allowlist.json` (enforced by `bun run lint:parity`). Only `prose-only` entries may be allowlisted; stale entries fail verification immediately.'
+  );
+  lines.push('');
+  if (result.gate.allowlistedFindings.length === 0) {
+    lines.push('_No allowlisted findings active._');
+    lines.push('');
+  } else {
+    const byTarget = new Map<string, number>();
+    for (const match of result.gate.allowlistedFindings) {
+      const target = match.entry.targetMilestone ?? 'unassigned';
+      byTarget.set(target, (byTarget.get(target) ?? 0) + 1);
+    }
+    lines.push('| Target Milestone | Allowlisted Deferred Entries |');
+    lines.push('| --- | ---: |');
+    for (const [target, count] of Array.from(byTarget.entries()).sort(([a], [b]) => a.localeCompare(b))) {
+      lines.push(`| \`${target}\` | ${count} |`);
+    }
+    lines.push('');
+  }
 
   return `${lines.join('\n')}\n`;
 }

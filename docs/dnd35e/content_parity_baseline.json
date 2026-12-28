@@ -43,6 +43,9 @@
     "cross-campaign-drift": 0,
     "manual-review": 1
   },
+  "allowlistedFindingsCount": 72,
+  "blockingFindingsCount": 0,
+  "blockingCampaignDriftCount": 0,
   "registrySummaries": [
     {
       "registry": "classes",

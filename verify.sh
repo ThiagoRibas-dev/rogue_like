@@ -66,6 +66,14 @@ echo ""
 echo "[5c/8] Running dev tooling parity audit..."
 bun run lint:devtools
 
+# [5d/8] Running content parity gate...
+echo ""
+echo "[5d/8] Running content parity gate..."
+T1=$(node -e "console.log(Date.now())")
+bun run lint:parity
+T2=$(node -e "console.log(Date.now())")
+node -e "console.log('\x1b[36m=> Content parity gate completed in ' + (($T2 - $T1)/1000).toFixed(2) + ' seconds\x1b[0m')"
+
 # [6/8] Running regression tests...
 echo ""
 echo "[6/8] Running regression tests..."

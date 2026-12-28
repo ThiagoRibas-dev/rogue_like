@@ -91,6 +91,18 @@ if %errorlevel% neq 0 (
 )
 
 echo.
+echo [5d/8] Running content parity gate...
+for /f %%a in ('powershell -NoProfile -Command "(Get-Date).Ticks"') do set T1=%%a
+call bun run lint:parity
+if %errorlevel% neq 0 (
+    echo.
+    echo [ERROR] Content parity gate failed!
+    exit /b %errorlevel%
+)
+for /f %%a in ('powershell -NoProfile -Command "(Get-Date).Ticks"') do set T2=%%a
+powershell -NoProfile -Command "Write-Host ('=> Content parity gate completed in {0:N2} seconds' -f (([long]%T2% - [long]%T1%) / 10000000)) -ForegroundColor Cyan"
+
+echo.
 echo [6/8] Running regression tests...
 for /f %%a in ('powershell -NoProfile -Command "(Get-Date).Ticks"') do set T1=%%a
 call bun test --timeout 15000 --parallel --no-isolate

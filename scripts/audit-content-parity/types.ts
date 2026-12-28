@@ -3,6 +3,8 @@
  * Markdown report emitter, and structured baseline JSON.
  */
 
+import type { ParityGateEvaluation } from './allowlist.ts';
+
 /** Phase 65 cleanup milestone buckets keyed to M236–M251. */
 export type ParityMilestoneId =
   | 'M236'
@@ -150,6 +152,9 @@ export interface ParityBaselineJson {
   readonly totalsByClassification: Readonly<Record<ParityClassification, number>>;
   readonly totalsByMilestone: Readonly<Record<ParityMilestoneId, number>>;
   readonly totalsByRemediation: Readonly<Record<ParityRemediationKind, number>>;
+  readonly allowlistedFindingsCount: number;
+  readonly blockingFindingsCount: number;
+  readonly blockingCampaignDriftCount: number;
   readonly registrySummaries: ReadonlyArray<RegistrySummary>;
   readonly findings: ReadonlyArray<ParityFinding>;
   readonly campaignDrift: ReadonlyArray<CampaignDriftEntry>;
@@ -167,4 +172,5 @@ export interface CampaignMetaSummary {
 export interface ParityAuditResult {
   readonly baseline: ParityBaselineJson;
   readonly campaigns: ReadonlyArray<CampaignMetaSummary>;
+  readonly gate: ParityGateEvaluation;
 }

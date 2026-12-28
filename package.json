@@ -15,6 +15,7 @@
     "lint:orphans": "bun scripts/audit-orphan-exports.ts",
     "lint:scripts": "tsc -p tsconfig.scripts.json --noEmit",
     "lint:devtools": "bun scripts/audit-dev-tools.ts",
+    "lint:parity": "bun scripts/audit-content-parity.ts --check",
     "format": "prettier --write \"src/**/*.{ts,tsx,css,html}\"",
     "format:check": "prettier --check \"src/**/*.{ts,tsx,css,html}\"",
     "validate:campaigns": "bun scripts/run-validator.ts",

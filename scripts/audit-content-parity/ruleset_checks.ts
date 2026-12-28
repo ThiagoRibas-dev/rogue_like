@@ -428,11 +428,11 @@ function routeValidatorPath(path: string, sys: DnD35SystemContent): {
  */
 export function scanDnD35eRuleset(projectRoot: string, srcIndex: SrcConsumerIndex): RulesetScanOutput {
   const rulesetRoot = join(projectRoot, 'public', 'data', 'rulesets', 'dnd35e');
-  const rawSystemContent: Record<string, unknown> = {};
+  const rawSystemContent: Record<string, Record<string, unknown>> = {};
   for (const desc of DND35E_SYSTEM_CONTENT_FILES) {
     const fullPath = join(rulesetRoot, desc.filename);
     if (!existsSync(fullPath)) continue;
-    const parsed = JSON.parse(readFileSync(fullPath, 'utf-8')) as unknown;
+    const parsed = JSON.parse(readFileSync(fullPath, 'utf-8')) as Record<string, unknown>;
     mergeSystemContentEntry(rawSystemContent, desc.key, parsed);
   }
 
@@ -461,6 +461,33 @@ export function scanDnD35eRuleset(projectRoot: string, srcIndex: SrcConsumerInde
 
   const findings: ParityFinding[] = [];
   const statsByRegistry = new Map<string, MutableRegistryStats>();
+
+  // 0. Fail-closed schema validation: never silently skip integrity checks on malformed system content
+  if (!parsedSys.success) {
+    const sortedIssues = [...parsedSys.error.issues].sort((a, b) => {
+      const pA = a.path.join('.');
+      const pB = b.path.join('.');
+      return pA.localeCompare(pB) || a.message.localeCompare(b.message);
+    });
+    for (const issue of sortedIssues) {
+      const pathStr = issue.path.length > 0 ? issue.path.join('.') : '<root>';
+      const topBucket = typeof issue.path[0] === 'string' ? issue.path[0] : 'system_content';
+      const entryId = typeof issue.path[1] === 'string' ? issue.path[1] : topBucket;
+      findings.push({
+        id: buildFindingId('M236', topBucket, entryId, `system_content_schema_invalid:${pathStr}`),
+        milestone: 'M236',
+        registry: topBucket,
+        file: `rulesets/dnd35e/${topBucket}`,
+        entryId,
+        classification: 'tag-or-schema-mismatch',
+        confidence: 'high',
+        remediation: 'schema-or-tag-alignment',
+        code: 'system_content_schema_invalid',
+        message: `DnD35SystemContentSchema validation failed at "${pathStr}": ${issue.message}`,
+        evidence: pathStr
+      });
+    }
+  }
 
   // 1. Reuse canonical SPOC `validateDnD35eSystemContentIntegrity`
   if (sys) {

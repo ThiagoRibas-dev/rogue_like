@@ -1,0 +1,437 @@
+{
+  "schemaVersion": 1,
+  "entries": [
+    {
+      "key": "classes/arcane_archer.arrow_of_death#prose_only_feature",
+      "category": "deferred-mechanic",
+      "rationale": "Deferred M239 feature: 1/day enchanted arrow crafting & DC 20 Fortitude save-or-die rider on hit.",
+      "targetMilestone": "M256"
+    },
+    {
+      "key": "classes/arcane_archer.hail_of_arrows#prose_only_feature",
+      "category": "deferred-mechanic",
+      "rationale": "Deferred M239 feature: 1/day multi-target volley firing one arrow per enemy in range (up to class level).",
+      "targetMilestone": "M256"
+    },
+    {
+      "key": "classes/arcane_archer.phase_arrow#prose_only_feature",
+      "category": "deferred-mechanic",
+      "rationale": "Deferred M239 feature: 1/day line-of-effect wall-piercing arrow ignoring cover, concealment, and armor/shield AC.",
+      "targetMilestone": "M256"
+    },
+    {
+      "key": "classes/arcane_archer.seeker_arrow#prose_only_feature",
+      "category": "deferred-mechanic",
+      "rationale": "Deferred M239 feature: 1/day homing arrow ignoring cover and concealment modifiers against a known target.",
+      "targetMilestone": "M256"
+    },
+    {
+      "key": "classes/archivist.dark_knowledge_dread_secret#prose_only_feature",
+      "category": "deferred-mechanic",
+      "rationale": "Deferred M238 feature: Knowledge-check-driven studied-foe daze/stun debuff.",
+      "targetMilestone": "M256"
+    },
+    {
+      "key": "classes/archivist.dark_knowledge_foe#prose_only_feature",
+      "category": "deferred-mechanic",
+      "rationale": "Deferred M238 feature: Knowledge-check-driven allied bonus damage aura vs studied creature type.",
+      "targetMilestone": "M256"
+    },
+    {
+      "key": "classes/archivist.dark_knowledge_foreknowledge#prose_only_feature",
+      "category": "deferred-mechanic",
+      "rationale": "Deferred M238 feature: Knowledge-check-driven allied insight bonus to AC vs studied creature type.",
+      "targetMilestone": "M256"
+    },
+    {
+      "key": "classes/archivist.dark_knowledge_puissance#prose_only_feature",
+      "category": "deferred-mechanic",
+      "rationale": "Deferred M238 feature: Knowledge-check-driven allied saving throw bonus vs studied creature type.",
+      "targetMilestone": "M256"
+    },
+    {
+      "key": "classes/beguiler.cloaked_casting_dc_2#prose_only_feature",
+      "category": "deferred-mechanic",
+      "rationale": "Deferred M238 feature: +2 spell save DC conditionally against targets denied Dexterity to AC.",
+      "targetMilestone": "M256"
+    },
+    {
+      "key": "classes/beguiler.cloaked_casting_overcome_sr#prose_only_feature",
+      "category": "deferred-mechanic",
+      "rationale": "Deferred M238 feature: automatic SR bypass conditionally against targets denied Dexterity to AC.",
+      "targetMilestone": "M256"
+    },
+    {
+      "key": "classes/beguiler.cloaked_casting_sr_2#prose_only_feature",
+      "category": "deferred-mechanic",
+      "rationale": "Deferred M238 feature: +2 CL check to overcome SR conditionally against targets denied Dexterity to AC.",
+      "targetMilestone": "M256"
+    },
+    {
+      "key": "classes/beguiler.surprise_casting_move#prose_only_feature",
+      "category": "deferred-mechanic",
+      "rationale": "Deferred M238 feature: upgrades Surprise Casting feint action cost to a move action.",
+      "targetMilestone": "M256"
+    },
+    {
+      "key": "classes/beguiler.surprise_casting#prose_only_feature",
+      "category": "deferred-mechanic",
+      "rationale": "Deferred M238 feature: standard-action feint denying target Dexterity bonus against the next spell.",
+      "targetMilestone": "M256"
+    },
+    {
+      "key": "classes/binder.binder_bonus_feat#prose_only_feature",
+      "category": "deferred-mechanic",
+      "rationale": "Deferred M238 feature: 7 of 8 Tome of Magic Binder bonus feats are not yet authored in feats/.",
+      "targetMilestone": "M255.2"
+    },
+    {
+      "key": "classes/dragon_disciple.dd_breath_weapon_2d8#prose_only_feature",
+      "category": "deferred-mechanic",
+      "rationale": "Deferred M239 feature: 2d8 dragon-heritage breath weapon pending selectable dragon heritage binding.",
+      "targetMilestone": "M256"
+    },
+    {
+      "key": "classes/dragon_disciple.dd_breath_weapon_4d8#prose_only_feature",
+      "category": "deferred-mechanic",
+      "rationale": "Deferred M239 feature: 4d8 dragon-heritage breath weapon scaling pending selectable dragon heritage binding.",
+      "targetMilestone": "M256"
+    },
+    {
+      "key": "classes/duelist.enhanced_mobility#prose_only_feature",
+      "category": "deferred-mechanic",
+      "rationale": "Deferred M239 feature: +4 dodge AC vs movement-provoked AoOs in light/no armor (pending AoO-movement context tag).",
+      "targetMilestone": "M256"
+    },
+    {
+      "key": "classes/duelist.precise_strike_1d6#prose_only_feature",
+      "category": "deferred-mechanic",
+      "rationale": "Deferred M239 feature: +1d6 precision damage with light/1H piercing weapon and empty off-hand.",
+      "targetMilestone": "M256"
+    },
+    {
+      "key": "classes/duelist.precise_strike_2d6#prose_only_feature",
+      "category": "deferred-mechanic",
+      "rationale": "Deferred M239 feature: +2d6 precision damage scaling with light/1H piercing weapon and empty off-hand.",
+      "targetMilestone": "M256"
+    },
+    {
+      "key": "classes/duskblade.arcane_attunement#prose_only_feature",
+      "category": "deferred-mechanic",
+      "rationale": "Deferred M238 minor utility SLA bundle (3 + Int mod/day) pending remaining utility cantrip spell definitions.",
+      "targetMilestone": "M255.4"
+    },
+    {
+      "key": "classes/duskblade.quick_cast#prose_only_feature",
+      "category": "deferred-mechanic",
+      "rationale": "Deferred M238 feature: daily pool allowing a spell to be cast as a swift action without Quicken Spell slot bump.",
+      "targetMilestone": "M256"
+    },
+    {
+      "key": "classes/duskblade.spell_power_2#prose_only_feature",
+      "category": "deferred-mechanic",
+      "rationale": "Deferred M238 feature: +2 bonus on CL checks to overcome SR triggered by a melee hit in the same round.",
+      "targetMilestone": "M256"
+    },
+    {
+      "key": "classes/duskblade.spell_power_3#prose_only_feature",
+      "category": "deferred-mechanic",
+      "rationale": "Deferred M238 feature: +3 bonus on CL checks to overcome SR triggered by a melee hit in the same round.",
+      "targetMilestone": "M256"
+    },
+    {
+      "key": "classes/duskblade.spell_power_4#prose_only_feature",
+      "category": "deferred-mechanic",
+      "rationale": "Deferred M238 feature: +4 bonus on CL checks to overcome SR triggered by a melee hit in the same round.",
+      "targetMilestone": "M256"
+    },
+    {
+      "key": "classes/duskblade.spell_power_5#prose_only_feature",
+      "category": "deferred-mechanic",
+      "rationale": "Deferred M238 feature: +5 bonus on CL checks to overcome SR triggered by a melee hit in the same round.",
+      "targetMilestone": "M256"
+    },
+    {
+      "key": "classes/favoredsoul.energy_resistance_10#prose_only_feature",
+      "category": "deferred-mechanic",
+      "rationale": "Deferred M238 feature: choice-gated Energy Resistance 10 selector (player picks energy type at Lv5/10/15).",
+      "targetMilestone": "M256"
+    },
+    {
+      "key": "classes/forestreeve.natures_rejuvenation#prose_only_feature",
+      "category": "deferred-mechanic",
+      "rationale": "Deferred M239 feature: 1/2/3-per-day targeted self-or-ally healing pool at Lv2/Lv4/Lv5.",
+      "targetMilestone": "M256"
+    },
+    {
+      "key": "classes/fortunesfriend.lucky_strike#prose_only_feature",
+      "category": "deferred-mechanic",
+      "rationale": "Deferred M239 feature: spend a luck reroll to add bonus damage or confirm a critical hit.",
+      "targetMilestone": "M256"
+    },
+    {
+      "key": "classes/incarnate.expanded_soulmeld_capacity_1#prose_only_feature",
+      "category": "deferred-mechanic",
+      "rationale": "Deferred M238 Incarnum feature: +1 essentia investment capacity cap for incarnate soulmelds.",
+      "targetMilestone": "M255.3"
+    },
+    {
+      "key": "classes/incarnate.expanded_soulmeld_capacity_2#prose_only_feature",
+      "category": "deferred-mechanic",
+      "rationale": "Deferred M238 Incarnum feature: +2 essentia investment capacity cap for incarnate soulmelds.",
+      "targetMilestone": "M255.3"
+    },
+    {
+      "key": "classes/incarnate.perfect_meldshaper#prose_only_feature",
+      "category": "deferred-mechanic",
+      "rationale": "Deferred M238 Incarnum feature: 1/day treat all shaped soulmelds as invested at maximum essentia capacity.",
+      "targetMilestone": "M255.3"
+    },
+    {
+      "key": "classes/incarnate.rapid_meldshaping#prose_only_feature",
+      "category": "deferred-mechanic",
+      "rationale": "Deferred M238 Incarnum feature: unshape and reshape one soulmeld as a full-round action.",
+      "targetMilestone": "M255.3"
+    },
+    {
+      "key": "classes/jesterbase.jesters_performance#prose_only_feature",
+      "category": "deferred-mechanic",
+      "rationale": "Deferred M238 feature: Perform-keyed magical performance suite (1/day per Jester level).",
+      "targetMilestone": "M256"
+    },
+    {
+      "key": "classes/jobber.favored_mark#prose_only_feature",
+      "category": "deferred-mechanic",
+      "rationale": "Deferred M239 feature: +2/+4/+6 bonus on social and Appraise checks against designated marks.",
+      "targetMilestone": "M256"
+    },
+    {
+      "key": "classes/legendarydreadnought.unmovable#prose_only_feature",
+      "category": "deferred-mechanic",
+      "rationale": "Deferred M239 feature: activated +20 bonus resisting bull rush, trip, or grapple attempts.",
+      "targetMilestone": "M256"
+    },
+    {
+      "key": "classes/legendarydreadnought.unstoppable#prose_only_feature",
+      "category": "deferred-mechanic",
+      "rationale": "Deferred M239 feature: activated +20 bonus on Strength checks to break objects, bull rush, overrun, or grapple.",
+      "targetMilestone": "M256"
+    },
+    {
+      "key": "classes/loremaster.lore#prose_only_feature",
+      "category": "deferred-mechanic",
+      "rationale": "Deferred M239 feature: Bardic-Knowledge-equivalent 1d20 + loremaster level + Int mod lore check.",
+      "targetMilestone": "M256"
+    },
+    {
+      "key": "classes/loremaster.true_lore#prose_only_feature",
+      "category": "deferred-mechanic",
+      "rationale": "Deferred M239 1/day SLA pending legend_lore / analyze_dweomer spell authoring.",
+      "targetMilestone": "M255.4"
+    },
+    {
+      "key": "classes/mamluk.rally#prose_only_feature",
+      "category": "deferred-mechanic",
+      "rationale": "Deferred M239 feature: scaling allied morale aura (+1/+2/+3 at Lv3/6/9).",
+      "targetMilestone": "M256"
+    },
+    {
+      "key": "classes/ronin.banzai_charge#prose_only_feature",
+      "category": "deferred-mechanic",
+      "rationale": "Deferred M239 feature: variable charge dial trading up to BAB of AC for extra melee damage on a charge.",
+      "targetMilestone": "M256"
+    },
+    {
+      "key": "classes/ronin.infamy#feature_id_wired_no_json",
+      "category": "deferred-mechanic",
+      "rationale": "Deferred M239 feature (-4 CHA checks with lawful authority); src/ infamy hits belong to Tier-1 global renown axis, not this class feature.",
+      "targetMilestone": "M256"
+    },
+    {
+      "key": "classes/shadowcaster.fundamentals_of_shadow#prose_only_feature",
+      "category": "deferred-mechanic",
+      "rationale": "Deferred M238 feature pending full Tome of Magic fundamentals catalog and 14th-level unlimited scaling.",
+      "targetMilestone": "M255.2"
+    },
+    {
+      "key": "classes/shadowdancer.shadow_illusion#prose_only_feature",
+      "category": "deferred-mechanic",
+      "rationale": "Deferred M239 SLA pending silent_image spell authoring.",
+      "targetMilestone": "M255.4"
+    },
+    {
+      "key": "classes/shadowdancer.shadow_jump_160#prose_only_feature",
+      "category": "deferred-mechanic",
+      "rationale": "Deferred M239 feature: shadow-to-shadow teleportation daily distance budget upgrade to 160 ft/day.",
+      "targetMilestone": "M256"
+    },
+    {
+      "key": "classes/shadowdancer.shadow_jump_20#prose_only_feature",
+      "category": "deferred-mechanic",
+      "rationale": "Deferred M239 feature: shadow-to-shadow teleportation (dimension door between shadows, 20 ft/day base pool).",
+      "targetMilestone": "M256"
+    },
+    {
+      "key": "classes/shadowdancer.shadow_jump_40#prose_only_feature",
+      "category": "deferred-mechanic",
+      "rationale": "Deferred M239 feature: shadow-to-shadow teleportation daily distance budget upgrade to 40 ft/day.",
+      "targetMilestone": "M256"
+    },
+    {
+      "key": "classes/shadowdancer.shadow_jump_80#prose_only_feature",
+      "category": "deferred-mechanic",
+      "rationale": "Deferred M239 feature: shadow-to-shadow teleportation daily distance budget upgrade to 80 ft/day.",
+      "targetMilestone": "M256"
+    },
+    {
+      "key": "classes/skullclanhunter.immunity_undead_fear#prose_only_feature",
+      "category": "deferred-mechanic",
+      "rationale": "Deferred M239 feature: source-scoped immunity to fear effects originating specifically from undead.",
+      "targetMilestone": "M256"
+    },
+    {
+      "key": "classes/skullclanhunter.track_undead#prose_only_feature",
+      "category": "deferred-mechanic",
+      "rationale": "Deferred M239 feature: conditional Survival/tracking bonus specifically to locate and track undead.",
+      "targetMilestone": "M256"
+    },
+    {
+      "key": "classes/soulborn.incarnum_defense#prose_only_feature",
+      "category": "deferred-mechanic",
+      "rationale": "Deferred M238 Incarnum feature: alignment-keyed immunity (fear/paralysis/exhaustion/ability penalties by LG/CG/LE/CE).",
+      "targetMilestone": "M255.3"
+    },
+    {
+      "key": "classes/soulborn.share_incarnum_defense#prose_only_feature",
+      "category": "deferred-mechanic",
+      "rationale": "Deferred M238 Incarnum feature: shares active alignment-keyed Incarnum Defense immunity with adjacent allies.",
+      "targetMilestone": "M255.3"
+    },
+    {
+      "key": "classes/soulknife.bladewind#prose_only_feature",
+      "category": "deferred-mechanic",
+      "rationale": "Deferred M238 XPH feature: full-round whirlwind melee strike against all adjacent foes with a mind blade.",
+      "targetMilestone": "M255.3"
+    },
+    {
+      "key": "classes/soulknife.free_draw#prose_only_feature",
+      "category": "deferred-mechanic",
+      "rationale": "Deferred M238 XPH feature: materialize a mind blade as a free action once per round.",
+      "targetMilestone": "M255.3"
+    },
+    {
+      "key": "classes/soulknife.knife_to_the_soul#prose_only_feature",
+      "category": "deferred-mechanic",
+      "rationale": "Deferred M238 XPH feature: trade psychic strike dice for Int/Wis/Cha ability damage on hit.",
+      "targetMilestone": "M255.3"
+    },
+    {
+      "key": "classes/spellthief.steal_spell_grace#prose_only_feature",
+      "category": "deferred-mechanic",
+      "rationale": "Deferred M238 feature: sacrifice 1d6 Sneak Attack damage to borrow a target's spell-related save bonus.",
+      "targetMilestone": "M256"
+    },
+    {
+      "key": "classes/swordsage.discipline_focus_defensive_stance#prose_only_feature",
+      "category": "deferred-mechanic",
+      "rationale": "Deferred M238 ToB feature: +2 bonus on saves while in a stance of a player-chosen Swordsage discipline.",
+      "targetMilestone": "M255.1"
+    },
+    {
+      "key": "classes/swordsage.discipline_focus_insightful_strike#prose_only_feature",
+      "category": "deferred-mechanic",
+      "rationale": "Deferred M238 ToB feature: add Wisdom bonus to damage with strikes from a player-chosen discipline.",
+      "targetMilestone": "M255.1"
+    },
+    {
+      "key": "classes/swordsage.dual_boost#prose_only_feature",
+      "category": "deferred-mechanic",
+      "rationale": "Deferred M238 ToB feature: 3/day initiate two boost maneuvers with a single swift action.",
+      "targetMilestone": "M255.1"
+    },
+    {
+      "key": "classes/totemist.rebind_totem_soulmeld#prose_only_feature",
+      "category": "deferred-mechanic",
+      "rationale": "Deferred M238 Incarnum feature: 1/day full-round action to unbind and rebind a shaped soulmeld to the Totem chakra.",
+      "targetMilestone": "M255.3"
+    },
+    {
+      "key": "classes/totemist.totem_chakra_bind#prose_only_feature",
+      "category": "deferred-mechanic",
+      "rationale": "Deferred M238 Incarnum feature: unlocks non-item-occupying Totem chakra bind with +1 essentia capacity.",
+      "targetMilestone": "M255.3"
+    },
+    {
+      "key": "classes/truenamer.bonus_recitation_feat#prose_only_feature",
+      "category": "deferred-mechanic",
+      "rationale": "Deferred M238 Tome of Magic feature: bonus Recitation feat selection pending Tome of Magic Recitation feats.",
+      "targetMilestone": "M255.2"
+    },
+    {
+      "key": "classes/truenamer.knowledge_focus#prose_only_feature",
+      "category": "deferred-mechanic",
+      "rationale": "Deferred M238 Tome of Magic feature: permanent +3 bonus on a player-chosen Knowledge skill.",
+      "targetMilestone": "M255.2"
+    },
+    {
+      "key": "classes/truenamer.known_personal_truename#prose_only_feature",
+      "category": "deferred-mechanic",
+      "rationale": "Deferred M238 Tome of Magic feature: personal truename tracking (+4 Truespeak checks to speak own truename).",
+      "targetMilestone": "M255.2"
+    },
+    {
+      "key": "classes/truenamer.see_the_named#prose_only_feature",
+      "category": "deferred-mechanic",
+      "rationale": "Deferred M238 Tome of Magic feature: 1/day Truespeak-checked scrying on a creature whose personal truename is known.",
+      "targetMilestone": "M255.2"
+    },
+    {
+      "key": "classes/truenamer.sending_truename#prose_only_feature",
+      "category": "deferred-mechanic",
+      "rationale": "Deferred M238 Tome of Magic feature: 3/day Truespeak-checked long-distance contact to a known personal truename.",
+      "targetMilestone": "M255.2"
+    },
+    {
+      "key": "classes/truenamer.speak_unto_the_masses#prose_only_feature",
+      "category": "deferred-mechanic",
+      "rationale": "Deferred M238 Tome of Magic feature: multi-target utterance expansion within 30 ft (+2 DC per extra creature).",
+      "targetMilestone": "M255.2"
+    },
+    {
+      "key": "classes/truenamer.truename_research#prose_only_feature",
+      "category": "deferred-mechanic",
+      "rationale": "Deferred M238 Tome of Magic feature: grants Truename Research bonus feat at 6th level (not yet authored in feats/).",
+      "targetMilestone": "M255.2"
+    },
+    {
+      "key": "classes/urbansavant.urban_savvy#prose_only_feature",
+      "category": "deferred-mechanic",
+      "rationale": "Deferred M239 feature: Knowledge-check foe analysis uncovering weaknesses and granting bonus damage.",
+      "targetMilestone": "M256"
+    },
+    {
+      "key": "classes/warblade.battle_ardor#prose_only_feature",
+      "category": "deferred-mechanic",
+      "rationale": "Deferred M238 ToB feature: add Intelligence bonus to critical confirmation rolls.",
+      "targetMilestone": "M255.1"
+    },
+    {
+      "key": "classes/warblade.battle_cunning#prose_only_feature",
+      "category": "deferred-mechanic",
+      "rationale": "Deferred M238 ToB feature: add Intelligence bonus to melee damage against flat-footed or flanked foes.",
+      "targetMilestone": "M255.1"
+    },
+    {
+      "key": "classes/warblade.battle_mastery#prose_only_feature",
+      "category": "deferred-mechanic",
+      "rationale": "Deferred M238 ToB feature: add Intelligence bonus to attack and damage rolls on attacks of opportunity.",
+      "targetMilestone": "M255.1"
+    },
+    {
+      "key": "classes/warblade.battle_skill#prose_only_feature",
+      "category": "deferred-mechanic",
+      "rationale": "Deferred M238 ToB feature: add Intelligence bonus on opposed combat maneuver checks (bull rush, disarm, feint, overrun, sunder, trip).",
+      "targetMilestone": "M255.1"
+    }
+  ]
+}

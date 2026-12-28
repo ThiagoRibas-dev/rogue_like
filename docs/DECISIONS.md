@@ -1143,3 +1143,16 @@ This document records architectural decisions whose rationale is **non-obvious o
 
 ---
 
+### Milestone 252: Permanent Content-Parity Gate, Strict Allowlist & Phase 65 Regression Lock
+
+- **Decision 35: Permanent `[5d/8] lint:parity` Gate, Strict `prose-only`-Only Allowlist & Live Baseline Drift Tests (`scripts/audit-content-parity/allowlist.ts`, `scripts/audit-content-parity/ruleset_checks.ts`, `scripts/audit-content-parity.ts`, `docs/dnd35e/content_parity_allowlist.json`, `verify.sh`, `verify.bat`, `tests/scripts/audit_content_parity.test.ts`, `tests/dnd35e/m252_phase65_live_pipeline_regression.test.ts`)**:
+  - **Fail-Fast Permanent Parity Gate (`[5d/8] lint:parity`):** Added `"lint:parity": "bun scripts/audit-content-parity.ts --check"` as stage `[5d/8]` in both `verify.sh` and `verify.bat`. Any unallowlisted finding, `tag-or-schema-mismatch`, `missing-reference`, Tier A (`tier_a_rule_shadow`) or Tier C (`tier_c_content_ref`) campaign drift, malformed/missing allowlist, duplicate allowlist key, or stale allowlist entry unconditionally fails the gate with exit code `1`. Informational Tier B (`tier_b_policy`) divergences remain non-blocking.
+  - **Strict `prose-only`-Only Explicit Allowlist:** Validated via `ParityAllowlistSchema` (`schemaVersion: 1`, milestone-agnostic keys `registry/entryId[.subKey]#code`). Only `prose-only` findings may be allowlisted; attempts to allowlist `tag-or-schema-mismatch` or `missing-reference` findings are rejected at gate evaluation time. All 72 explicitly deferred M238/M239 features are cataloged under `category: "deferred-mechanic"` with per-entry rationales and `targetMilestone` mapped to Phase 67 (`M255.1`: 7, `M255.2`: 9, `M255.3`: 11, `M255.4`: 3, `M256`: 42).
+  - **Fail-Closed `DnD35SystemContentSchema` Check:** Closed a silent skip in `scripts/audit-content-parity/ruleset_checks.ts` where invalid system content skipped `validateDnD35eSystemContentIntegrity` without emitting a finding; schema failures now emit deterministic `system_content_schema_invalid` (`tag-or-schema-mismatch`, `high`) findings.
+  - **Artifact Freshness vs. Gate Separation (Q2 Option A):** `[5d/8] lint:parity` evaluates live repository parity, allowlist hygiene, and Tier A/C drift, while `[6/8]` `tests/scripts/audit_content_parity.test.ts` enforces byte-identity of committed `docs/dnd35e/CONTENT_PARITY_REPORT.md` and `docs/dnd35e/content_parity_baseline.json` with an explicit hint to run `bun scripts/audit-content-parity.ts`.
+  - **Cross-Milestone Live-Pipeline Regression Lock:** Added `tests/dnd35e/m252_phase65_live_pipeline_regression.test.ts` composing M236/M237/M240/M242b/M245/M246/M247/M248/M249/M250/M251 through real actor creation, chronological level-up, equipment socketing, spellcasting, affliction exposure/cure, dragon aging, decoy interception, splash impact, shipped campaign hydration, and JSON save/load round-trips.
+  - **Rationale:** Locks Phase 65 content parity in permanently so newly authored JSON cannot silently ship prose-only, dead tags, or broken references while forcing Phase 67 milestones to actively retire deferred allowlist rows as mechanics land.
+
+---
+
+

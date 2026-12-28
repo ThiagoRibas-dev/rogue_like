@@ -1,408 +1,315 @@
-# Milestone 251 Implementation Plan — Ruleset Status/Effects & All 5 Campaigns Alignment
+# Milestone 252 Implementation Plan — Permanent Parity Gate & Live-Pipeline Regression Verification
 
-> **Phase 2 Status:** Draft complete — awaiting explicit User approval before modifying any codebase or campaign files.
-> **Confirmed Scope (from `./docs/research_notes.md` & User Q1–Q4):**
-> - **Q1:** Delete redundant/drifted ruleset shadow copies from `dnd35e-crypt` and `realms-of-shroudgarde`, fix `realms-of-shroudgarde/fields.json`, promote shared `burning` & `regeneration` into `public/data/rulesets/dnd35e/status.json`, and update `scripts/build-realms-of-shroudgarde.ts` in lockstep.
-> - **Q2:** Add declarative `movementSpeedMultiplier` to Tier 1 `StatusEffectDefinitionSchema` + Console SPOC `resolveStatusMovementSpeedMultiplier`, wire `statusDef.conditionFlags` into D&D 3.5e `effectiveConditions`, and wire typed `customStatModifiers` + non-duplicating `statusDef.statModifiers` fallback projection in `dnd35e_dag_adapter.ts`.
-> - **Q3:** Align all shared Classic statuses (`poison` + `antitoxin`, `regeneration`, `limping`, `snared`), `smoke` field tags, shared item defects (`short_sword`, wands, `"organic"` tags) and `baseValue` across `default`, `megacampaign`, and `shroudgarde`, plus update `scripts/data_importers/compile_megacampaign.ts`.
-> - **Q4:** Upgrade `scripts/audit-content-parity/campaign_drift.ts` & `ruleset_checks.ts` to detect `dnd35e` `items.json` shadow copies (Tier A) and `reactions.json` / `effects.json` dangling `statusId` refs (Tier C), classify intentional campaign scenario configs (`rules.json`, `tag_registry.json`, `trait_registry.json`) as Tier B, and regenerate `CONTENT_PARITY_REPORT.md` & `content_parity_baseline.json`.
-> - **Q5 (User Request):** Consolidate all 5 fragmented D&D 3.5e `isMetal` checks (`invariant_enforcement.ts`, `on_hit_rider_strategies.ts`, `special_materials.ts`, `item_crafting.ts`, `semantic_tags_context.ts`) onto the canonical Tier 1 Console SPOC `isMaterialMetallic` (`src/utils/material_registry.ts`).
+> **Phase 2 Status:** Drafted from confirmed Phase 1 research (`./docs/research_notes.md`) — awaiting explicit User approval before editing codebase files.
+> **Scope (`docs/MILESTONES.md`, lines 3199–3205):**
+> - **Task 252.1 — CI/Verification Gate & Explicit Allowlist (`scripts/audit-content-parity.ts`, `verify.sh`, `verify.bat`, `package.json`, `docs/dnd35e/content_parity_allowlist.json`)**
+> - **Task 252.2 — Live-Pipeline Tests & SSOT Sync (`tests/dnd35e/m252_phase65_live_pipeline_regression.test.ts`, `tests/scripts/audit_content_parity.test.ts`, `docs/SSOT_*.md`, `docs/DECISIONS.md`, `docs/MILESTONES.md`)**
 
 ---
 
-## 1. Phase 2 Checklist
+## 1. Re-Evaluation of Generalizations Against Concrete Design
 
-### Checklist Item 1 — Re-Evaluating Generalizations Against Concrete Design
-
-1. **Tier 1 `StatusEffectDefinition.movementSpeedMultiplier` + `resolveStatusMovementSpeedMultiplier` SPOC (`src/types/campaign/entity.ts`, `src/systems/status/status_condition_semantics.ts`):**
-   - **Code-level re-check:** Cleanly separates multiplicative speed scaling (`0.5×`, `2×`, `0.25×`, etc.) from flat additive `statModifiers.speed` (Classic energy points vs D&D 3.5e feet). Works cleanly with existing `collectSuspendedStatusSets` / `isStatusEffectSuspended` so suspended statuses never scale speed!
-   - **Reuse contract:** `resolveStatusMovementSpeedMultiplier(state: Readonly<GameState>, entityId: EntityId): number` returns the compounded multiplicative product (`1` when no active non-suspended status declares `movementSpeedMultiplier`), clamped to `[MIN_STATUS_SPEED_MULTIPLIER, MAX_STATUS_SPEED_MULTIPLIER]` (`[0.1, 10]`). Both `classic_stats.ts` and D&D 3.5e (`dnd35e_dag_adapter.ts` → `dag_resolver.ts` & `action_budget_hydration.ts`) consume this single SPOC.
-   - **Explicit non-goals:** Does NOT apply to non-land speed modes automatically unless derived from land speed via `movementSpeedFromLandMultipliers` (in D&D 3.5e, `computeModeSpeed` already derives land-proportional modes from `landSpeedFt`). Does NOT replace D&D 3.5e `HalveMovementSpeed` rule overrides on `conditions/slowed.json` (both compose cleanly via `(halveMovementSpeed ? 0.5 : 1) * movementSpeedMultiplier`).
-
-2. **D&D 3.5e `statusDef.conditionFlags` & `statusDef.statModifiers` Projection (`src/rulesets/dnd35e/cartridge/dnd35e_dag_adapter.ts`):**
-   - **Code-level re-check:**
-     - `statusDef.conditionFlags`: iterating active non-suspended statuses and checking `sysContent?.conditionEffects?.[flagId] !== undefined` safely projects any valid D&D 3.5e condition ID (e.g., `helpless` on `sleeping`) into `effectiveConditions` without hardcoding status IDs, and respects status wards (`isStatusEffectSuspended`)!
-     - `statusDef.statModifiers`: tracking `coveredTargets = new Set<string>()` from `statusDef.customStatModifiers` ensures that when a canonical D&D 3.5e status declares typed `customStatModifiers` (e.g., `divine_blessing` `+1 sacred` `attack`/`ac`), the fallback bridge skips those targets and NEVER double-counts, while simple campaign-editor statuses (`bless`, `weakness`) that only declare `statModifiers` seamlessly work in D&D 3.5e!
-     - **Unit guard for `statModifiers.speed`:** Skip `statusDef.statModifiers.speed` whenever `statusDef.movementSpeedMultiplier !== undefined` OR `coveredTargets.has('speed')`.
-   - **Explicit non-goals:** Does NOT invent bonus types for raw `statModifiers` (fallback uses `'untyped'`; typed D&D 3.5e bonuses belong in `customStatModifiers`).
-
-3. **Ruleset Base Inheritance & Parity Scanner Generalization (`scripts/audit-content-parity/`):**
-   - **Code-level re-check:** Passing `baseItemsMap` (raw merged `public/data/rulesets/dnd35e/items/*.json`) into `CampaignDriftContext` lets `campaign_drift.ts` check `items.json` shadow copies alongside `status.json` and `effects.json` using one unified loop — flagging both drifted shadow copies (`shadow_copy_drifts_from_ruleset_base`) AND redundant identical shadow copies (`redundant_ruleset_shadow_copy`) in `dnd35e` campaigns!
-   - **Explicit non-goals:** Does NOT merge or flatten `classic` campaigns into a new `rulesets/classic/` base directory (rejected in Phase 1). Does NOT weaken Tier A checks for `status.json`, `effects.json`, `fields.json`, `items.json`, or `law_profiles.json`.
-
-4. **Tier 1 `isMaterialMetallic` SPOC Consolidation (`src/utils/material_registry.ts` + 5 D&D 3.5e Callers):**
-   - **Code-level re-check:** `src/utils/material_registry.ts` lives in `utils/` (bottom of the dependency DAG), so every `systems/` and `rulesets/dnd35e/` module can import `isMaterialMetallic` with zero circular imports. Expanding `DEFAULT_CONSOLE_MATERIALS` with `cold_iron`, `silver`, `alchemical_silver`, `bronze`, `copper`, and `brass` and making `state` optional on `resolveMaterialDefinition` / `isMaterialMetallic` lets both stateful resolvers (`invariant_enforcement.ts`, `on_hit_rider_strategies.ts`, `semantic_tags_context.ts`, `religion.system.ts`) and pure helpers (`special_materials.ts`, `item_crafting.ts`) route through one single precedence chain:
-     1. Explicit `materialId` → `MaterialDefinition.isMetal` (from `campaign.rules.materials` + `DEFAULT_CONSOLE_MATERIALS`) wins unconditionally.
-     2. Explicit negative tags (`'material:non_metal'`, `'non_metal'`) or a `material:<id>` tag whose `MaterialDefinition.isMetal === false` → returns `false` BEFORE checking generic `'metal'` or legacy `armorStats.isMetal` (fixing Rust Monster / Druid vow bugs on `darkwood`, `dragonhide`, and custom mod `chitin`!).
-     3. Explicit positive tags (`'material:metal'`, `'metal'`, `'metallic'`, `'armor_material:metal'`) or a `material:<id>` / bare material tag whose `MaterialDefinition.isMetal === true` → returns `true`.
-     4. Legacy fallback → `fallbackArmorIsMetal === true`.
-   - **Explicit non-goals:** Does NOT delete `armorStats.isMetal` from `DnD35ItemDefinitionSchema` or strip it from 300+ existing JSON files (kept strictly as backward-compatible fallback parameter to `isMaterialMetallic`).
+| Component | Reuse Contract | Explicit Non-Goals | Still Right at Code Level? |
+| --- | --- | --- | --- |
+| **`scripts/audit-content-parity/allowlist.ts`** | Pure Zod schema (`ParityAllowlistSchema`), canonical key builder (`buildParityAllowlistKey`), file loader (`loadParityAllowlist`), and pure gate evaluator (`evaluateParityGate`) accepting any `ParityBaselineJson` + `ParityAllowlist`. Zero filesystem coupling inside `evaluateParityGate` so unit tests can test every failure path deterministically without touching disk. | Do **not** couple to `audit-dev-tools.ts`, `audit-orphan-exports.ts`, or `run-validator.ts`; do **not** support wildcard/regex allowlist patterns; do **not** allow bypassing `tag-or-schema-mismatch`, `missing-reference`, `tier_a_rule_shadow`, or `tier_c_content_ref`. | **Yes.** Clean 180-line pure module cleanly separating gate policy from D&D 3.5e file scanning. |
+| **`docs/dnd35e/content_parity_allowlist.json`** | Strictly typed, sorted JSON array of explicit allowlist entries (`key`, `category`, `rationale`, `targetMilestone`). Co-located beside `CONTENT_PARITY_REPORT.md` & `content_parity_baseline.json`. | Never stores `wired` or `intentionally-narrative` (zero-signal) entries; never permits non-`prose-only` classifications; never permits stale keys. | **Yes.** Zero `.ts` edits required to retire an allowlist row when wiring any M238/M239 feature later. |
+| **Fail-Closed `DnD35SystemContentSchema` Handling (`ruleset_checks.ts`)** | Emits deterministic `system_content_schema_invalid` (`tag-or-schema-mismatch`, `high`) findings when `DnD35SystemContentSchema.safeParse` fails instead of silently skipping `validateDnD35eSystemContentIntegrity`. | Does **not** replace full campaign Zod validation in `[8/8] run-validator.ts`. | **Yes.** Closes a real fail-open hole in 15 lines. |
+| **Cross-Milestone Live-Pipeline Suite (`tests/dnd35e/m252_phase65_live_pipeline_regression.test.ts`)** | Composes real Phase 65 mechanics (M236–M251) on the same live actors via `createLiveDnD35eActor`, `levelUpActorTo`, real item equip/socketing, `executeDnD35eSpellCast`, combat/save/affliction hooks, and `serializeGameState`/`deserializeGameState`. | Zero `src/` test-only exports (`lint:orphans` clean); does **not** re-test isolated unit matrices already covered by `m236`–`m251`. | **Yes.** High-signal regression guard for cross-system composition. |
 
 ---
 
-### Checklist Item 2 — SPOC & Reuse Table
+## 2. SPOC & Reuse Table
 
 | Operation / Concern | Canonical SPOC Unit (Reuse / Extend / Create) | Call Sites Routed Through It | Bypass / Duplication Prevented |
-| :--- | :--- | :--- | :--- |
-| **Active status movement speed multiplier** | **CREATE** `resolveStatusMovementSpeedMultiplier` in `src/systems/status/status_condition_semantics.ts` (Step 1) | `computeClassicEffectiveStats` (`classic_stats.ts`), `evaluateDnD35eEntityDAG` (`dnd35e_dag_adapter.ts`), `computeActorTacticalLandSpeedFt` (`action_budget_hydration.ts`) | Eliminates ad-hoc `statusDef.movementSpeedMultiplier` loops, guarantees status-ward suspension parity (`isStatusEffectSuspended`), and removes one-turn-only speed halving blind spots. |
-| **D&D 3.5e multiplicative land speed resolution** | **EXTEND** `DnD35ActorStatDAGInput.movementSpeedMultiplier` in `src/rulesets/dnd35e/modifiers/dag_helpers.ts` & `computeEffectiveLandSpeed` in `dag_resolver.ts` (Step 1) | `dnd35e_dag_adapter.ts` → `evaluateDnD35ActorStatDAG`, `computeActorTacticalLandSpeedFt` (`action_budget_hydration.ts`) | Prevents double-scaling between `dagResult.speed` and `computeActorTacticalLandSpeedFt` (mirrors existing `hasHalveRuleOverride` unscaled-delta guard). |
-| **D&D 3.5e static status stat & condition projection** | **EXTEND** `evaluateDnD35eEntityDAG` in `src/rulesets/dnd35e/cartridge/dnd35e_dag_adapter.ts` (Step 2) | All D&D 3.5e attack/AC/HP/speed/action-economy/HUD consumers | Eliminates silent dropping of `statusDef.statModifiers` and `statusDef.conditionFlags` in D&D 3.5e while preventing double-counting with `customStatModifiers`. |
-| **Ruleset base content hydration** | **REUSE** `applyRulesetContentToRecord` (`src/core/loader/campaign_hydration.ts`) & `scripts/run-validator.ts` | `dnd35e-crypt` & `realms-of-shroudgarde` runtime load, editor hydration, and validation | **Old-Brain Eviction:** Deletes 10 drifted/stale items + 6 statuses + 1 effect from `dnd35e-crypt` and 3 drifted items + 3 statuses from `realms-of-shroudgarde`. |
-| **Cross-campaign drift & dangling status audit** | **EXTEND** `scanDnD35eRuleset` & `scanCampaignDrift` (`scripts/audit-content-parity/`) (Step 6) | `scripts/audit-content-parity.ts`, `tests/scripts/audit_content_parity.test.ts` | Closes the `void ctx.knownItemIds` blind spot, catches redundant & drifted `dnd35e` shadow copies across `items`/`status`/`effects`, and checks `reactions.json` + `effects.json` for dangling `statusId`s. |
-| **Metallic item/material detection** | **EXTEND** `isMaterialMetallic` & `DEFAULT_CONSOLE_MATERIALS` in `src/utils/material_registry.ts` (Step 1B) | `religion.system.ts`, `invariant_enforcement.ts`, `on_hit_rider_strategies.ts`, `special_materials.ts`, `item_crafting.ts`, `semantic_tags_context.ts` | **Old-Brain Eviction:** Deletes duplicate `METALLIC_MATERIAL_TOKENS`, `METAL_MATERIALS`, hardcoded `darkwood`/`dragonhide` branches, and broken `armorStats.isMetal` short-circuits; enables custom `campaign.rules.materials` everywhere. |
+| --- | --- | --- | --- |
+| **Allowlist Key Construction & Gate Evaluation** | **Create (Step 1):** `scripts/audit-content-parity/allowlist.ts` (`buildParityAllowlistKey`, `loadParityAllowlist`, `evaluateParityGate`) | `scripts/audit-content-parity.ts` (`runContentParityAudit`, `runCli`), `scripts/audit-content-parity/report_writer.ts`, `tests/scripts/audit_content_parity.test.ts` | Prevents CLI, Markdown renderer, and tests from computing conflicting blocking/allowlisted counts or drifting on stale-entry checks. |
+| **Core Protocol Tag Validation** | **Reuse:** `scripts/shared/protocol_tag_validator.ts` (`validateCoreProtocolTag`) | `scripts/audit-content-parity/tag_and_prose_checks.ts`, `scripts/run-validator.ts` | Zero duplicated tag-prefix logic. |
+| **System Content Integrity Validation** | **Extend caller:** `scripts/audit-content-parity/ruleset_checks.ts` wrapping `validateDnD35eSystemContentIntegrity` | `scanDnD35eRuleset` | Prevents malformed system content from silently setting `sys = undefined` and skipping referential integrity checks. |
+| **Verification Pipeline Stage Registration** | **Extend:** `package.json` (`lint:parity`), `verify.sh` (`[5d/8]`), `verify.bat` (`[5d/8]`) | Local dev, Linux/macOS CI, Windows CI | Prevents OS script drift between `verify.sh` and `verify.bat` and guarantees fail-fast execution (~1.4s) before `[6/8] bun test`. |
+| **SSOT Registry & Docs Generation** | **Reuse:** `scripts/map-codebase.ts` (`bun run map:ssot`) + `scripts/ssot_parity.ts` | Executed at Phase 4 and verified in `[8/8] run-validator.ts` | Zero manual SSOT markdown edits. |
 
 ---
 
-### Checklist Item 3 — Declarative Purity & Canonical Schema Audit
+## 3. Declarative Purity & Canonical Schema Audit
 
 | Behavior | Rejected Imperative Shortcut | Chosen Declarative Schema / JSON Mechanism | Passes "New Content Mod" Litmus Test? |
-| :--- | :--- | :--- | :--- |
-| **`limping` / `snared` persistent speed reduction** | `if (hasStatus(state, id, 'limping')) speed /= 2` in `action_budget_hydration.ts` | `StatusEffectDefinitionSchema.movementSpeedMultiplier?: number` (`0.5` in `status.json`) resolved via `resolveStatusMovementSpeedMultiplier` | **YES** — any mod status declaring `"movementSpeedMultiplier": 0.5` or `2` works automatically in Classic & D&D 3.5e. |
-| **`sleeping` helpless AC & DEX=0 penalty** | `if (hasStatus(state, id, 'sleeping')) effectiveConditions.push('helpless')` | `"conditionFlags": ["helpless"]` in `status.json` projected generically when `sysContent.conditionEffects[flagId]` exists | **YES** — any mod status with `"conditionFlags": ["helpless" \| "blinded" \| "entangled" \| ...]` projects into D&D 3.5e conditions automatically. |
-| **`divine_wrath` / `divine_blessing` / `haste` / `bless` typed D&D 3.5e stat bonuses** | Hardcoding `divine_blessing` `+1 sacred` in `religion.system.ts` | Typed `customStatModifiers` in `status.json` + generic non-duplicating `statusDef.statModifiers` fallback bridge in `dnd35e_dag_adapter.ts` | **YES** — any mod status using either `customStatModifiers` or `statModifiers` works without `.ts` changes. |
-| **`realms-of-shroudgarde` floor fields (`fire_field`, `poison_cloud`)** | Special-casing `fire_field` ID in `field.system.ts` | Canonical `FieldDefinitionSchema` fields (`damagePerTurn: 5`, `blocksSight: true`, `statusEffectId: "poison"`), removing invalid `"duration"` key | **YES** — standard Tier 1 `FieldDefinitionSchema`. |
-| **Metallic material checks (Druid vows, Rust Monster, crafting, armor tags)** | Hardcoded `mat === 'darkwood' \|\| mat === 'dragonhide'` and per-file `METAL_MATERIALS` / `METALLIC_MATERIAL_TOKENS` sets | Tier 1 `MaterialDefinition.isMetal` (`DEFAULT_CONSOLE_MATERIALS` + `campaign.rules.materials`) + `material:*` tags via `isMaterialMetallic` SPOC | **YES** — a campaign author adding `"chitin": { "isMetal": false }` or `"orichalcum": { "isMetal": true }` in `rules.json.materials` gets automatic Druid vow, Rust Monster, crafting, and tag behavior with zero `.ts` edits. |
-
-- **Canonical Schema & Hot-Loop Audit:** Zero alias sprawl (`movementSpeedMultiplier` is a single canonical name), zero uncached Zod `.parse()` in turn/DAG/render loops (validated only at campaign load / editor boundaries).
+| --- | --- | --- | --- |
+| **Deferred / Narrative Exceptions** | Hardcoding `const DEFERRED_FEATURE_IDS = new Set([...])` inside `ruleset_checks.ts` | Zod-validated `docs/dnd35e/content_parity_allowlist.json` (`ParityAllowlistSchema`) checked by `evaluateParityGate` | **Yes** — zero Tier 3 content IDs in `.ts`; adding wired JSON passes automatically; wiring a deferred entry fails fast until its allowlist row is deleted. |
+| **Hard-Fail Classification Guard** | Treating all finding IDs identically in the allowlist | Explicit `ALLOWLISTABLE_CLASSIFICATIONS = new Set(['prose-only'])`; any allowlist entry targeting `tag-or-schema-mismatch` or `missing-reference` fails `disallowedAllowlistEntries`, and all `tier_a_rule_shadow` / `tier_c_content_ref` drift always fails `blockingDrift` | **Yes** — dead tags, invalid core tags, unknown ruleKeys, broken cross-registry refs, and campaign shadow/ref drift can never be silenced. |
+| **Committed Report Freshness** | Silent doc drift or noisy mid-edit `--check` failures | `[5d/8] lint:parity` checks live parity + allowlist hygiene + Tier A/C drift; `[6/8] audit_content_parity.test.ts` asserts byte-identical committed `CONTENT_PARITY_REPORT.md` & `content_parity_baseline.json` with an explicit *"run `bun scripts/audit-content-parity.ts`"* hint on mismatch | **Yes** — fast content-only feedback during editing + guaranteed committed-doc freshness in `verify.sh`. |
 
 ---
 
-### Checklist Item 4 — Cascading Effects & Dependency Check
+## 4. Implementation Steps & Concrete Code Snippets
 
-- **Downward Dependency Direction (`lint:arch`):**
-  - `src/types/campaign/entity.ts` (types) → no new imports.
-  - `src/systems/status/status_condition_semantics.ts` (systems) → exports `resolveStatusMovementSpeedMultiplier`; already imported by `dnd35e_dag_adapter.ts` and `classic_stats.ts` (wait: check `classic_stats.ts` imports `systems/religion.system.ts`, `systems/lifecycle/age_stage.system.ts`, `systems/social/bond_synergies.ts` — importing `status_condition_semantics.ts` follows the exact same `rulesets → systems` downward edge!).
-  - `action_budget_hydration.ts` → already imports from `systems/inventory/` and `systems/reaction.system.ts`; importing `resolveStatusMovementSpeedMultiplier` from `systems/status/status_condition_semantics.ts` is strictly acyclic!
-- **Save Schema Compatibility:** Zero breaking changes to persisted `GameState` or `ActiveStatusEffect` (new field lives on static `StatusEffectDefinition` in campaign/ruleset JSON).
-- **SSOT Boundaries:** Adding `resolveStatusMovementSpeedMultiplier` to `src/systems/status/status_condition_semantics.ts` will be synced to `docs/ssot/ssot_console.json` and regenerated via `bun scripts/map-codebase.ts` in Phase 4!
-- **`default` Campaign Showcase:** `default/status.json` gains `movementSpeedMultiplier: 0.5` on `limping` & `snared`, `conditionFlags: ["helpless"]` on `sleeping`, `tags` on `holy_water_splash`, and `regeneration` so `drink_fountain` actively heals!
-- **Generator Parity:** Both `scripts/build-realms-of-shroudgarde.ts` and `scripts/data_importers/compile_megacampaign.ts` updated in lockstep so re-running them preserves 0 Tier A drift.
+### Step 1 — Create `scripts/audit-content-parity/allowlist.ts` (Canonical Allowlist & Gate SPOC)
+Create a pure, Zod-validated allowlist and gate evaluation module with explicit return types, `exactOptionalPropertyTypes` discipline, and JSDoc on every export:
 
----
-
-### Checklist Item 5 — Authentic Live-Pipeline Test Strategy
-
-Create a dedicated integration test suite `tests/dnd35e/m251_status_effects_and_campaigns_alignment.test.ts` exercising **real live pipelines** (zero synthetic `DnD35EntityData` shortcut blobs):
-1. **Live Caltrops → `limping` multi-turn half-speed & Heal/Rest cure:** Create a real Level 1 Fighter via `applyCharacterCreationToPlayer` on `loadCampaignFromDisk('dnd35e-crypt')`, step onto caltrops via `resolveCaltropsStepHazard` (forced hit), verify `limping` is active AND `evaluateDnD35eEntityDAG` (`derivedMovementSpeedsFt.land === 15`) + `computeActorTacticalLandSpeedFt` (`15 ft`, NOT double-halved to `5 ft`!) persist across turns, AND verify medium armor + `limping` (`20 ft -> 10 ft`), AND verify `movementSpeedMultiplier: 2` accelerates `30 ft -> 60 ft`, AND verify Classic `computeClassicEffectiveStats` scales `100 -> 50` (and `100 -> 200` for `2×`) while respecting status suspension wards!
-2. **Live `divine_blessing`, `divine_wrath`, `snared`, `sleeping`, `haste`, `bless` in D&D 3.5e DAG:** Apply each status via `applyStatusEffect` on an authentic created character and assert:
-   - `divine_blessing` grants `+1 sacred` to attack, AC, and saves (zero double-counting with `statModifiers`!).
-   - `divine_wrath` applies `-2 untyped` to attack, AC, and saves (zero double-counting!).
-   - `snared` halves tactical land speed (`30 ft -> 15 ft`) without applying `-50 ft`.
-   - `sleeping` projects `helpless` (`-4` AC, `loses_dex_to_ac`, `condition:helpless` tag, `skipsTurn: true`).
-   - `haste` (campaign-local in `dnd35e-crypt` / `realms-of-shroudgarde`) grants `+30 ft` enhancement speed (`30 ft -> 60 ft`), and `bless` grants `+1 morale` attack!
-3. **All 5 Campaigns Load & Alignment Verification (`loadCampaignFromDisk`):**
-   - `dnd35e-crypt`: inherits canonical SRD `chainmail` (`isMetal: true`, `tags: ["armor","medium","metal"]`, `baseValue: 150`), `scale_mail` (`isMetal: true`), `leather_armor` (`armorStats` +2 AC), `short_sword` (`weaponStats` 1d6 piercing), `fertilized_egg` (`currencyUnit: "cp"`), `poison`, `antitoxin`, `limping`, `burning`, `regeneration`, `antitoxin_dose`.
-   - `realms-of-shroudgarde`: inherits canonical SRD `barn_egg`, `fresh_milk`, `raw_wool` (`currencyUnit: "cp"`), canonical `poison` (`detrimental: true`, secondary stage, `resistedByStatusIds: ["antitoxin"]`), `burning`, `regeneration`; `fields.json[fire_field].damagePerTurn === 5` and `fields.json[poison_cloud].statusEffectId === 'poison'`.
-   - `default`, `megacampaign`, `shroudgarde`: all 3 have `regeneration` & `antitoxin` & aligned `poison`, `smoke` has `tags: ["smoke"]`, `megacampaign` `short_sword` has `weight: 3, attackBonus: 3, baseValue: 10`, `shroudgarde` wands have no legacy `charges` key and `hay_bale` has `"organic"`.
-4. **Parity Scanner Regression Gate (`tests/scripts/audit_content_parity.test.ts`):**
-   - Assert `m251Issues === []`, `tierADrift === []` (0 Tier A drifts across all 5 campaigns!), and `tierCDrift === []` (0 dangling status/effect refs across fields, items, effects, and reactions!).
-5. **Live `isMaterialMetallic` SPOC Consolidation Verification:**
-   - Verify custom non-metal campaign material (e.g., `chitin` with `isMetal: false` in `campaign.rules.materials`) AND `dragonhide`/`darkwood` on a base-metal armor (`chainmail` / `full_plate`):
-     - `resolveEffectiveArmorStats(itemDef, { state })` returns `isMetal: false`,
-     - Druid `no_metal_armor_or_shield` invariant (`invariant_enforcement.ts`) permits wearing it without vow violation,
-     - Rust Monster `rust_equipment` (`on_hit_rider_strategies.ts`) does NOT target/rust it,
-     - `isItemMetalMaterial` (`item_crafting.ts`) returns `false`,
-     - `resolveEntitySituationalTagContext` (`semantic_tags_context.ts`) reports `isMetalArmorOrShield: false`.
-   - Verify custom metallic campaign material (e.g., `orichalcum` with `isMetal: true`) and canonical `cold_iron`/`mithral`/`chainmail` return `true` across all 5 callers!
-
----
-
-### Checklist Item 6 — Task-Specific Planning Considerations *(Self-Extending)*
-
-1. **Trap 1 — Double-Halving / Double-Scaling Speed in `action_budget_hydration.ts`:**
-   - `evaluateDnD35ActorStatDAG` scales `dagResult.speed` using `effectiveMultiplier = (halve ? 0.5 : 1) * statusSpeedMultiplier`. Meanwhile `computeActorTacticalLandSpeedFt` previously subtracted `resolvedSpeed - baseActorSpeed` to recover flat speed bonuses when `!hasHalveRuleOverride`!
-   - **Resolution:** Set `hasSpeedMultiplier = hasHalveRuleOverride || statusSpeedMultiplier !== 1` in `computeActorTacticalLandSpeedFt` so whenever ANY multiplier is active, `speedBonusFt` is computed directly from `statModifiers` (`targetStat === 'speed' | 'land_speed' | 'speed:land'`), armor reduction runs next, and `effectiveMultiplier = (isSlowedHalfSpeed ? 0.5 : 1) * statusSpeedMultiplier` is applied **strictly once**!
-2. **Trap 2 — `default` / `dnd35e-crypt` / `realms-of-shroudgarde` Tests Asserting Old Shadow-Copied `items.json` or `status.json`:**
-   - Checked `tests/combat/terrain_fields_hazards.test.ts:473`: uses an inline campaign fixture for `limping` — unaffected, and real `dnd35e-crypt` tests will now get the real SRD `short_sword`, `leather_armor`, `chainmail`, `scale_mail` (which all have proper `weaponStats` / `armorStats` and `baseValue`!).
-   - Checked `tests/social/m209_religion_worship.test.ts` & `tests/dnd35e/m236_foundation_taxonomy_domains_deities.test.ts`: test presence of `divine_blessing` / `divine_wrath` — unaffected, and combat math is now RAW-accurate!
-   - Checked `tests/dnd35e/combat/items_sockets_crafting.test.ts:481` (`sleeping` Listen check): Listen is WIS-based, unaffected by `helpless` DEX/AC changes; `tests/combat/acoustics_light_stealth.test.ts` & `tests/combat/rest_pressure_logistics.test.ts` also check Listen / manacles (which *expect* sleeping actors to be helpless!).
-3. **Trap 3 — `campaign_drift.ts` Comparing Raw Disk `items.json` vs Zod-Parsed `sys.items`:**
-   - If `campaign_drift.ts` compared raw campaign JSON against Zod-parsed `sys.items` (which injects `.default(...)` fields not written in raw JSON), valid overrides could show false diffs!
-   - **Resolution:** Pass `baseItemsMap` built directly from raw `public/data/rulesets/dnd35e/items/*.json` files (just like `baseStatusMap` and `baseEffectsMap` are read raw from disk!), AND flag **any** `dnd35e` campaign entry whose key exists in `baseStatusMap` / `baseEffectsMap` / `baseItemsMap` as either `shadow_copy_drifts_from_ruleset_base` (if mechanically different) or `redundant_ruleset_shadow_copy` (if mechanically identical).
-4. **Trap 4 — `tests/scripts/audit_content_parity.test.ts` Negative Calibration Lines 92–95:**
-   - Currently lines 92–95 assert `tierADrift.length > 0` and `tierADrift.some(d => d.code === 'shadow_copy_drifts_from_ruleset_base') === true` (written back in M235 as a pre-fix negative calibration!).
-   - **Resolution:** Move M251 into the positive calibration block (`m251Issues === []`, `tierADrift === []`, `tierCDrift === []`) and add a unit test calling `scanCampaignDrift` against an in-memory / temp-fixture drifted campaign (or verifying the negative calibration via `soulborn` / `ronin` + a focused unit test for `scanCampaignDrift` catching `shadow_copy_drifts_from_ruleset_base`, `redundant_ruleset_shadow_copy`, and `dangling_reaction_status_ref`!) so negative calibration stays rock-solid without leaving intentional bugs in shipped campaigns!
-
----
-
-## 2. Step-by-Step Implementation & Exact Code Snippets
-
-### Step 1 — Tier 1 Console `movementSpeedMultiplier` Schema & SPOC + D&D 3.5e DAG Speed Multiplier
-
-1. **`src/types/campaign/entity.ts` (`StatusEffectDefinitionSchema`, around line 267):**
 ```ts
-  statModifiers: z
-    .object({
-      attack: z.number().int().optional(),
-      defense: z.number().int().optional(),
-      maxHp: z.number().int().optional(),
-      speed: z.number().int().optional()
-    })
-    .optional(),
-  /** Optional multiplicative movement speed factor (e.g. `0.5` for half-speed limping, `2` for double speed). */
-  movementSpeedMultiplier: z.number().positive().max(10).optional(),
-  customStatModifiers: z.array(LifeStageStatModifierSchema).optional(),
-```
+// scripts/audit-content-parity/allowlist.ts
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { z } from 'zod';
+import type { CampaignDriftEntry, ParityBaselineJson, ParityClassification, ParityFinding } from './types.ts';
 
-2. **`src/systems/status/status_condition_semantics.ts` (add canonical SPOC `resolveStatusMovementSpeedMultiplier`):**
-```ts
-const MIN_STATUS_SPEED_MULTIPLIER = 0.1;
-const MAX_STATUS_SPEED_MULTIPLIER = 10;
+/** Default repo-relative path to the documented D&D 3.5e parity allowlist JSON. */
+export const PARITY_ALLOWLIST_REL_PATH = join('docs', 'dnd35e', 'content_parity_allowlist.json');
 
-/**
- * Resolves the compounded movement speed multiplier from all active, non-suspended
- * status effects on `entityId` that declare `movementSpeedMultiplier` (defaults to `1`).
- *
- * @param state Readonly GameState.
- * @param entityId Target actor EntityId.
- * @returns Clamped multiplicative speed factor in `[0.1, 10]` (`1` when unaffected).
- */
-export function resolveStatusMovementSpeedMultiplier(
-  state: Readonly<GameState>,
-  entityId: EntityId
-): number {
-  const statuses = getComponent(state, entityId, ComponentType.StatusEffects) as StatusEffectsComponent | undefined;
-  const activeEffects = statuses?.activeEffects ?? [];
-  if (activeEffects.length === 0) return 1;
+/** Classifications permitted to appear in the explicit allowlist (strictly `prose-only`). */
+export const ALLOWLISTABLE_CLASSIFICATIONS: ReadonlySet<ParityClassification> = new Set<ParityClassification>([
+  'prose-only'
+]);
 
-  const suspended = collectSuspendedStatusSets(activeEffects);
-  let multiplier = 1;
-  let hasAny = false;
-  for (const eff of activeEffects) {
-    if (eff.duration <= 0 && eff.isPermanent !== true) continue;
-    const def = state.campaign.status[eff.baseStatusId ?? eff.effectId];
-    if (isStatusEffectSuspended(eff, def, suspended)) continue;
-    if (def?.movementSpeedMultiplier !== undefined && def.movementSpeedMultiplier > 0) {
-      multiplier *= def.movementSpeedMultiplier;
-      hasAny = true;
-    }
-  }
-  if (!hasAny) return 1;
-  return Math.min(MAX_STATUS_SPEED_MULTIPLIER, Math.max(MIN_STATUS_SPEED_MULTIPLIER, multiplier));
+/** Campaign drift tiers that unconditionally fail the permanent parity gate. */
+export const BLOCKING_CAMPAIGN_DRIFT_TIERS: ReadonlySet<CampaignDriftEntry['tier']> = new Set<
+  CampaignDriftEntry['tier']
+>(['tier_a_rule_shadow', 'tier_c_content_ref']);
+
+export const ParityAllowlistCategorySchema = z.enum(['intentionally-narrative', 'deferred-mechanic']);
+export type ParityAllowlistCategory = z.infer<typeof ParityAllowlistCategorySchema>;
+
+export const ParityAllowlistEntrySchema = z
+  .object({
+    key: z.string().min(3),
+    category: ParityAllowlistCategorySchema,
+    rationale: z.string().min(10),
+    targetMilestone: z.string().min(2).optional()
+  })
+  .strict();
+export type ParityAllowlistEntry = z.infer<typeof ParityAllowlistEntrySchema>;
+
+export const ParityAllowlistSchema = z
+  .object({
+    schemaVersion: z.literal(1),
+    entries: z.array(ParityAllowlistEntrySchema)
+  })
+  .strict();
+export type ParityAllowlist = z.infer<typeof ParityAllowlistSchema>;
+
+/** Builds the canonical milestone-agnostic allowlist key for a finding. */
+export function buildParityAllowlistKey(
+  finding: Pick<ParityFinding, 'registry' | 'entryId' | 'subKey' | 'code'>
+): string {
+  const target =
+    finding.subKey !== undefined && finding.subKey.length > 0
+      ? `${finding.registry}/${finding.entryId}.${finding.subKey}`
+      : `${finding.registry}/${finding.entryId}`;
+  return `${target}#${finding.code}`;
+}
+
+export interface AllowlistLoadResult {
+  readonly allowlist: ParityAllowlist;
+  readonly schemaErrors: ReadonlyArray<string>;
+}
+
+export interface ParityGateEvaluation {
+  readonly passed: boolean;
+  readonly blockingFindings: ReadonlyArray<ParityFinding>;
+  readonly allowlistedFindings: ReadonlyArray<{
+    readonly finding: ParityFinding;
+    readonly entry: ParityAllowlistEntry;
+  }>;
+  readonly blockingDrift: ReadonlyArray<CampaignDriftEntry>;
+  readonly staleAllowlistEntries: ReadonlyArray<ParityAllowlistEntry>;
+  readonly duplicateAllowlistKeys: ReadonlyArray<string>;
+  readonly disallowedAllowlistMatches: ReadonlyArray<{
+    readonly finding: ParityFinding;
+    readonly entry: ParityAllowlistEntry;
+  }>;
+  readonly schemaErrors: ReadonlyArray<string>;
 }
 ```
 
-3. **`src/rulesets/classic/classic_stats.ts` (consume `resolveStatusMovementSpeedMultiplier` & respect suspended statuses):**
-```ts
-  const statusSpeedMultiplier = resolveStatusMovementSpeedMultiplier(state, entityId);
-  const rawFinalSpeed = Math.max(0, baseSpeed + speedBonus);
-  const finalSpeed =
-    statusSpeedMultiplier !== 1 && rawFinalSpeed > 0
-      ? Math.max(1, Math.floor(rawFinalSpeed * statusSpeedMultiplier))
-      : rawFinalSpeed;
-```
-
-4. **`src/rulesets/dnd35e/modifiers/dag_helpers.ts` & `src/rulesets/dnd35e/modifiers/dag_resolver.ts`:**
-- Add `readonly movementSpeedMultiplier?: number | undefined;` to `DnD35ActorStatDAGInput`.
-- In `dag_resolver.ts:467-469`:
-```ts
-    const rawTotal = Math.max(0, baseVal + bonus);
-    const effectiveMultiplier =
-      (input.halveMovementSpeed === true ? 0.5 : 1) * (input.movementSpeedMultiplier ?? 1);
-    return effectiveMultiplier !== 1
-      ? Math.max(5, Math.floor((rawTotal * effectiveMultiplier) / 5) * 5)
-      : rawTotal;
-```
-
-5. **`src/rulesets/dnd35e/cartridge/action_budget_hydration.ts` (`computeActorTacticalLandSpeedFt`, lines 180–212):**
-```ts
-  const statusSpeedMultiplier = resolveStatusMovementSpeedMultiplier(state, entityId);
-  const hasSpeedMultiplier = hasHalveRuleOverride || statusSpeedMultiplier !== 1;
-  const speedBonusFt = hasSpeedMultiplier
-    ? resolveTypedModifiersWithBreakdown(
-        (dagEval?.statModifiers ?? []).filter(
-          (m) => m.targetStat === 'speed' || m.targetStat === 'land_speed' || m.targetStat === 'speed:land'
-        ),
-        { selfTags }
-      ).total
-    : resolvedSpeed - baseActorSpeed;
-  ...
-  const isSlowedHalfSpeed = selfTags.includes('condition:slowed') || hasHalveRuleOverride;
-  const effectiveSpeedMultiplier = (isSlowedHalfSpeed ? 0.5 : 1) * statusSpeedMultiplier;
-  const speedAfterSlowFt =
-    effectiveSpeedMultiplier !== 1
-      ? Math.max(
-          FEET_PER_GRID_SQUARE,
-          Math.floor((armorAdjustedFt * effectiveSpeedMultiplier) / FEET_PER_GRID_SQUARE) * FEET_PER_GRID_SQUARE
-        )
-      : armorAdjustedFt;
-```
+Key invariants enforced inside `evaluateParityGate(baseline, loadResult)`:
+1. Detect any `duplicateAllowlistKeys` inside `allowlist.entries`.
+2. For each `finding` in `baseline.findings`:
+   - Compute `key = buildParityAllowlistKey(finding)`.
+   - Look up `entry = entryByKey.get(key)`.
+   - If `entry !== undefined`:
+     - Mark `matchedKeys.add(key)`.
+     - If `!ALLOWLISTABLE_CLASSIFICATIONS.has(finding.classification)`: record in BOTH `disallowedAllowlistMatches` AND `blockingFindings` (never allows bypassing dead tags or missing references!).
+     - Else: record in `allowlistedFindings`.
+   - Else: record in `blockingFindings`.
+3. Any `entry` in `allowlist.entries` whose `key` is not in `matchedKeys` → push to `staleAllowlistEntries`.
+4. Filter `baseline.campaignDrift` where `BLOCKING_CAMPAIGN_DRIFT_TIERS.has(d.tier)` → `blockingDrift`.
+5. `passed = schemaErrors.length === 0 && duplicateAllowlistKeys.length === 0 && disallowedAllowlistMatches.length === 0 && staleAllowlistEntries.length === 0 && blockingFindings.length === 0 && blockingDrift.length === 0`.
 
 ---
 
-### Step 1B — Consolidate Metallic Material Detection onto Tier 1 `isMaterialMetallic` SPOC
+### Step 2 — Close Fail-Open Schema Parse Hole in `scripts/audit-content-parity/ruleset_checks.ts`
+Right after line 439 (`const parsedSys = DnD35SystemContentSchema.safeParse(rawSystemContent);`), emit deterministic high-confidence `tag-or-schema-mismatch` findings whenever `!parsedSys.success` so malformed system content can never silently bypass `validateDnD35eSystemContentIntegrity`:
 
-1. **`src/utils/material_registry.ts`:**
-   - Add `cold_iron`, `silver`, `alchemical_silver`, `bronze`, `copper`, and `brass` (`isMetal: true`) to `DEFAULT_CONSOLE_MATERIALS`.
-   - Make `state` optional (`state?: Readonly<GameState> | undefined`) on `resolveMaterialDefinition` and `isMaterialMetallic` so pure helpers fall back cleanly to `DEFAULT_CONSOLE_MATERIALS` when `state` is omitted.
-   - Normalize `materialId` case-insensitively and check `material:<id>` non-metal tags before positive `'metal'` / legacy `fallbackArmorIsMetal`:
 ```ts
-export function resolveMaterialDefinition(
-  state: Readonly<GameState> | undefined,
-  materialId: string | undefined
-): MaterialDefinition | undefined {
-  if (!materialId) return undefined;
-  const normalized = materialId.trim().toLowerCase();
-  if (normalized.length === 0) return undefined;
-  const campaignMat = state?.campaign.rules.materials?.[normalized];
-  const defaultMat = DEFAULT_CONSOLE_MATERIALS[normalized];
-  if (campaignMat && defaultMat) {
-    return {
-      ...defaultMat,
-      ...campaignMat,
-      ...(defaultMat.durability || campaignMat.durability
-        ? { durability: { ...(defaultMat.durability ?? {}), ...(campaignMat.durability ?? {}) } }
-        : {})
-    };
-  }
-  return campaignMat ?? defaultMat;
-}
-
-export function isMaterialMetallic(
-  state: Readonly<GameState> | undefined,
-  materialId: string | undefined,
-  itemTags?: ReadonlyArray<string>,
-  fallbackArmorIsMetal?: boolean
-): boolean {
-  if (materialId) {
-    const cleanId = materialId.trim().toLowerCase().replace(/^material:/, '');
-    if (cleanId === 'non_metal') return false;
-    if (cleanId === 'metal' || cleanId === 'metallic') return true;
-    const def = resolveMaterialDefinition(state, cleanId);
-    if (def?.isMetal !== undefined) return def.isMetal;
-  }
-  if (itemTags && itemTags.length > 0) {
-    let sawPositiveMetalTag = false;
-    for (const rawTag of itemTags) {
-      const lower = rawTag.trim().toLowerCase();
-      if (lower === 'material:non_metal' || lower === 'non_metal') return false;
-      if (lower === 'material:metal' || lower === 'metal' || lower === 'metallic' || lower === 'armor_material:metal') {
-        sawPositiveMetalTag = true;
-        continue;
-      }
-      const isPrefixedMat = lower.startsWith('material:');
-      const cleanToken = isPrefixedMat ? lower.slice('material:'.length) : lower;
-      const matDef = resolveMaterialDefinition(state, cleanToken);
-      if (matDef?.isMetal === false) return false;
-      if (matDef?.isMetal === true) sawPositiveMetalTag = true;
+  if (!parsedSys.success) {
+    const sortedIssues = [...parsedSys.error.issues].sort((a, b) => {
+      const pA = a.path.join('.');
+      const pB = b.path.join('.');
+      return pA.localeCompare(pB) || a.message.localeCompare(b.message);
+    });
+    for (const issue of sortedIssues) {
+      const pathStr = issue.path.length > 0 ? issue.path.join('.') : '<root>';
+      const topBucket = typeof issue.path[0] === 'string' ? issue.path[0] : 'system_content';
+      const entryId = typeof issue.path[1] === 'string' ? issue.path[1] : topBucket;
+      findings.push({
+        id: buildFindingId('M236', topBucket, entryId, `system_content_schema_invalid:${pathStr}`),
+        milestone: 'M236',
+        registry: topBucket,
+        file: `rulesets/dnd35e/${topBucket}`,
+        entryId,
+        classification: 'tag-or-schema-mismatch',
+        confidence: 'high',
+        remediation: 'schema-or-tag-alignment',
+        code: 'system_content_schema_invalid',
+        message: `DnD35SystemContentSchema validation failed at "${pathStr}": ${issue.message}`,
+        evidence: pathStr
+      });
     }
-    if (sawPositiveMetalTag) return true;
   }
-  return fallbackArmorIsMetal === true;
-}
 ```
-2. **Route all 5 D&D 3.5e callers through `isMaterialMetallic`:**
-   - `src/rulesets/dnd35e/combat/invariant_enforcement.ts:297-306`: replace hardcoded `darkwood`/`dragonhide` & raw tag checks with `isArmorOrShield && isMaterialMetallic(state, effectiveMaterial, itemTags, dndItemDef.armorStats?.isMetal === true)`.
-   - `src/rulesets/dnd35e/combat/on_hit_rider_strategies.ts:273-292`: remove `METALLIC_MATERIAL_TOKENS`, pass `itemComp.specialMaterial ?? def.specialMaterial ?? structural?.materialTag` + merged `def.tags` & overlay tags + `def.armorStats?.isMetal === true` into `isMaterialMetallic`.
-   - `src/rulesets/dnd35e/equipment/special_materials.ts:207-276`: accept optional `state?: Readonly<GameState>` in `resolveEffectiveArmorStats` options and replace `Boolean(armorStats.isMetal) && !isDarkwood` with `isMaterialMetallic(options?.state, rawMat, tags, armorStats.isMetal === true)`.
-   - `src/rulesets/dnd35e/equipment/item_crafting.ts:85-91`: remove `METAL_MATERIALS`, update `isItemMetalMaterial(itemDef, itemComp?, state?)` to delegate directly to `isMaterialMetallic(state, itemComp?.specialMaterial ?? itemDef.specialMaterial, itemDef.tags, itemDef.armorStats?.isMetal === true)`.
-   - `src/rulesets/dnd35e/semantic_tags_context.ts:118-140`: pass `{ state }` to `resolveEffectiveArmorStats(itemDef, { state })` and replace raw `itemTags.includes('metal') || itemTags.includes('armor_material:metal')` fallback with `isMaterialMetallic(state, itemComp?.specialMaterial ?? itemDef.specialMaterial, itemTags, itemDef.armorStats?.isMetal === true)`.
 
 ---
 
-### Step 2 — D&D 3.5e Cartridge `statusDef.conditionFlags`, `statusDef.statModifiers` Bridge & `movementSpeedMultiplier` Wiring
-
-In **`src/rulesets/dnd35e/cartridge/dnd35e_dag_adapter.ts`**:
-1. **Lines 749–765 (`statusDef.conditionFlags` → `effectiveConditions`):**
-   Collect active, non-suspended `sDef?.conditionFlags` whose `flagId` exists in `sysContent?.conditionEffects` and merge deduplicated into `baseEffectiveConditions` (also injecting `condition:${flagId}` into `selfTags` via `conditionEffects` `grantedTags` so `condition:helpless` is immediately live).
-2. **Lines 944–956 (`statusDef.statModifiers` non-duplicating fallback bridge):**
-```ts
-    const coveredCustomTargets = new Set<string>();
-    if (statusDef.customStatModifiers) {
-      for (const customMod of statusDef.customStatModifiers) {
-        coveredCustomTargets.add(customMod.targetStat);
-        extraModifiers.push({
-          targetStat: customMod.targetStat,
-          value: customMod.value,
-          bonusType: customMod.bonusType as StatModifier['bonusType'],
-          sourceId: `status:${activeEffect.effectId}:${customMod.id}`,
-          sourcePath: `status:${activeEffect.effectId}/${customMod.id}`,
-          origin: 'mundane'
-        });
-      }
-    }
-    if (statusDef.statModifiers) {
-      const legacyEntries: ReadonlyArray<readonly [StatModifier['targetStat'], number | undefined]> = [
-        ['attack', statusDef.statModifiers.attack],
-        ['ac', statusDef.statModifiers.defense],
-        ['max_hp', statusDef.statModifiers.maxHp],
-        ...(statusDef.movementSpeedMultiplier === undefined ? ([['speed', statusDef.statModifiers.speed]] as const) : [])
-      ];
-      for (const [targetStat, value] of legacyEntries) {
-        if (value === undefined || value === 0 || coveredCustomTargets.has(targetStat)) continue;
-        extraModifiers.push({
-          targetStat,
-          value,
-          bonusType: 'untyped',
-          sourceId: `status:${activeEffect.effectId}:stat:${targetStat}`,
-          sourcePath: `status:${activeEffect.effectId}/stat:${targetStat}`,
-          origin: 'mundane'
-        });
-      }
-    }
-```
-3. **Lines 1549–1554 (`buildDagInput`):**
-   Compute `const statusMovementSpeedMultiplier = resolveStatusMovementSpeedMultiplier(state, entityId);` and pass `...(statusMovementSpeedMultiplier !== 1 ? { movementSpeedMultiplier: statusMovementSpeedMultiplier } : {})` to `buildDagInput`.
+### Step 3 — Author `docs/dnd35e/content_parity_allowlist.json` (72 Documented Deferred Entries)
+Populate `docs/dnd35e/content_parity_allowlist.json` with all **72** explicitly deferred M238 (45) and M239 (27) class features, deterministically sorted by `key`, each with:
+- `key`: exact `buildParityAllowlistKey` value (e.g., `"classes/archivist.dark_knowledge_dread_secret#prose_only_feature"`, `"classes/ronin.infamy#feature_id_wired_no_json"`)
+- `category`: `"deferred-mechanic"`
+- `rationale`: concise per-feature explanation of the uncovered mechanic deferred without hollow stubs
+- `targetMilestone`: mapped directly to its Phase 67 destination (`"M255.1"` for ToB `swordsage`/`warblade`, `"M255.2"` for ToM `binder`/`shadowcaster`/`truenamer`, `"M255.3"` for Incarnum/Psionics `incarnate`/`soulborn`/`soulknife`/`totemist`, `"M255.4"` for spell-backed `duskblade.arcane_attunement`/`shadowdancer.shadow_illusion`/`loremaster.true_lore`, and `"M256"` for the remaining non-subsystem M238/M239 base & prestige class features).
 
 ---
 
-### Step 3 — Canonical `public/data/rulesets/dnd35e/status.json` Updates
-
-Update `public/data/rulesets/dnd35e/status.json`:
-- `limping`: add `"movementSpeedMultiplier": 0.5`, `"tags": ["effect:wound", "effect:slow"]`.
-- `sleeping`: add `"conditionFlags": ["helpless"]`.
-- `holy_water_splash`: add `"tags": ["effect:holy_water", "holy"]`.
-- `divine_wrath`: add `"customStatModifiers"` (`attack: -2 untyped`, `ac: -2 untyped`) alongside `statModifiers` & `saveModifiers`.
-- `divine_blessing`: add `"customStatModifiers"` (`attack: 1 sacred`, `ac: 1 sacred`) alongside `statModifiers` & `saveModifiers`.
-- `snared`: replace `"statModifiers": { "speed": -50 }` with `"movementSpeedMultiplier": 0.5`, `"tags": ["effect:snared"]`.
-- Add canonical `burning` (`detrimental: true`, `perTurnDamage: 2`, `tags: ["effect:fire"]`) and `regeneration` (`detrimental: false`, `perTurnHeal: 2`, `tags: ["effect:healing"]`).
-
----
-
-### Step 4 — D&D 3.5e Campaigns Alignment (`dnd35e-crypt` & `realms-of-shroudgarde` + Generator)
-
-1. **`public/data/campaigns/dnd35e-crypt/`:**
-   - `status.json`: delete 6 ruleset entries (`antitoxin`, `burning`, `holy_water_splash`, `limping`, `poison`, `sleeping`); align `haste` (`detrimental: false`, `statModifiers: { speed: 30 }`, `customStatModifiers` +30 ft enhancement) with `realms-of-shroudgarde`; keep `confusion`, `stun`, `weakness`.
-   - `effects.json`: delete `antitoxin_dose` (inherited from `rulesets/dnd35e/effects.json`).
-   - `items.json`: delete all 10 ruleset shadow copies (`backpack`, `chainmail`, `fertilized_egg`, `heavy_mace`, `heavy_wooden_shield`, `leather_armor`, `longsword`, `quarterstaff`, `scale_mail`, `short_sword`).
-   - `fields.json`: add `"tags": ["smoke"]` to `smoke`.
-2. **`public/data/campaigns/realms-of-shroudgarde/` + `scripts/build-realms-of-shroudgarde.ts`:**
-   - `status.json`: delete `poison`, `burning`, `regeneration` (inherited from `rulesets/dnd35e/status.json`); align `confusion` (`detrimental: true`, no empty `flags`), `haste` (`detrimental: false`, `statModifiers: { speed: 30 }`, `customStatModifiers` +30 ft enhancement, no empty `flags`), and `bless` (`detrimental: false`, `statModifiers: { attack: 1 }`, `customStatModifiers` +1 morale attack, no empty `flags`).
-   - `items.json`: delete 3 ruleset shadow copies (`barn_egg`, `fresh_milk`, `raw_wool`).
-   - `fields.json`: fix `fire_field` (`blocksSight: false`, `damagePerTurn: 5`, remove invalid `duration`) and `poison_cloud` (`blocksSight: true`, `statusEffectId: "poison"`, remove invalid `duration`).
-   - Mirror the exact `status`, `fields`, and `campaignItems` changes in `scripts/build-realms-of-shroudgarde.ts`!
+### Step 4 — Wire Allowlist & Fail-Fast Gate into `types.ts`, `report_writer.ts`, and `scripts/audit-content-parity.ts`
+1. **`scripts/audit-content-parity/types.ts`:**
+   - Extend `ParityBaselineJson` additively with deterministic gate summary fields (keeping `schemaVersion: 1` and preserving all existing fields):
+     ```ts
+     readonly allowlistedFindingsCount: number;
+     readonly blockingFindingsCount: number;
+     readonly blockingCampaignDriftCount: number;
+     ```
+   - Extend `ParityAuditResult` with `readonly gate: ParityGateEvaluation;` (non-serialized in-memory audit summary + full diagnostics for CLI & tests).
+2. **`scripts/audit-content-parity/report_writer.ts`:**
+   - Update Executive Summary in `CONTENT_PARITY_REPORT.md` to show:
+     - `Actionable findings (raw): 72 (72 allowlisted deferred/narrative, 0 unallowlisted blocking)`
+     - `Blocking campaign drift (Tier A + Tier C): 0`
+   - Annotate allowlisted rows cleanly in the findings table (or add a concise `## 6. Explicit Allowlist Summary` table listing count by `targetMilestone` and `category` referencing `docs/dnd35e/content_parity_allowlist.json`) so deferred backlog stays 100% transparent without cluttering the report.
+3. **`scripts/audit-content-parity.ts`:**
+   - Load `docs/dnd35e/content_parity_allowlist.json` via `loadParityAllowlist(projectRoot)` inside `runContentParityAudit(projectRoot, options?)` and evaluate `const gate = evaluateParityGate(baseline, allowlistResult)`.
+   - Upgrade `--check` CLI behavior to **fail fast with `process.exit(1)`** whenever `!result.gate.passed`, printing clear grouped diagnostics for:
+     - Allowlist schema errors / duplicate keys / disallowed non-`prose-only` allowlist attempts
+     - Stale allowlist entries (telling the author which keys to delete from `docs/dnd35e/content_parity_allowlist.json`)
+     - Unallowlisted blocking findings (exact key, file, classification, message, and remediation hint)
+     - Blocking Tier A / Tier C cross-campaign drift
+   - Print a clean `[OK] Content parity gate passed (0 blocking findings, 0 Tier A/C drift, 72 allowlisted, 0 stale allowlist entries).` on pass!
 
 ---
 
-### Step 5 — Classic Campaigns Alignment (`default`, `megacampaign`, `shroudgarde` + Importer)
-
-1. **`public/data/campaigns/default/`:**
-   - `status.json`: add `movementSpeedMultiplier: 0.5` + `tags: ["effect:wound", "effect:slow"]` on `limping`; replace `statModifiers: { speed: -50 }` with `movementSpeedMultiplier: 0.5` + `tags: ["effect:snared"]` on `snared`; add `conditionFlags: ["helpless"]` on `sleeping`; add `tags: ["effect:holy_water", "holy"]` on `holy_water_splash`; add `regeneration` (`detrimental: false`, `perTurnHeal: 1`).
-   - `items.json`: add canonical `baseValue` on `apple` (`5`), `food_ration` (`10`), `health_potion` (`20`), `potion_haste` (`40`), `scroll_identify` (`15`), `short_sword` (`10`), `wand_of_fire` (`150`), `wand_of_lightning` (`150`).
-2. **`public/data/campaigns/megacampaign/` + `scripts/data_importers/compile_megacampaign.ts`:**
-   - `status.json`: align `poison` with `default`, add `antitoxin` & `regeneration`.
-   - `fields.json`: add `"tags": ["smoke"]` to `smoke`.
-   - `items.json`: align `short_sword` (`name: "Short Sword"`, `weight: 3`, `attackBonus: 3`, `baseValue: 10`, matching `default`), add `"organic"` tag to `bones`, and backfill `baseValue` on `apple`, `food_ration`, `health_potion`, `potion_haste`, `scroll_identify`, `wand_of_fire`, `wand_of_lightning`.
-   - `scripts/data_importers/compile_megacampaign.ts`: ensure canonical `defaultItems` take precedence over raw Incursion duplicates on shared IDs (so `short_sword` and `bones` never regress when re-running the importer).
-3. **`public/data/campaigns/shroudgarde/`:**
-   - `status.json`: align `poison` with `default` and add `antitoxin`.
-   - `fields.json`: add `"tags": ["smoke"]` to `smoke`.
-   - `items.json`: remove stale `"charges": 5` from `wand_of_fire` and `wand_of_lightning`; add `"organic"` tag to `hay_bale`.
+### Step 5 — Wire `lint:parity` into `package.json`, `verify.sh`, and `verify.bat`
+1. **`package.json` (`scripts`):**
+   ```json
+   "lint:devtools": "bun scripts/audit-dev-tools.ts",
+   "lint:parity": "bun scripts/audit-content-parity.ts --check",
+   ```
+2. **`verify.sh` (right after `[5c/8]`):**
+   ```bash
+   # [5d/8] Running content parity gate...
+   echo ""
+   echo "[5d/8] Running content parity gate..."
+   T1=$(node -e "console.log(Date.now())")
+   bun run lint:parity
+   T2=$(node -e "console.log(Date.now())")
+   node -e "console.log('\x1b[36m=> Content parity gate completed in ' + (($T2 - $T1)/1000).toFixed(2) + ' seconds\x1b[0m')"
+   ```
+3. **`verify.bat` (exact 1:1 mirror right after `[5c/8]`):**
+   ```bat
+   echo.
+   echo [5d/8] Running content parity gate...
+   for /f %%a in ('powershell -NoProfile -Command "(Get-Date).Ticks"') do set T1=%%a
+   call bun run lint:parity
+   if %errorlevel% neq 0 (
+       echo.
+       echo [ERROR] Content parity gate failed!
+       exit /b %errorlevel%
+   )
+   for /f %%a in ('powershell -NoProfile -Command "(Get-Date).Ticks"') do set T2=%%a
+   powershell -NoProfile -Command "Write-Host ('=> Content parity gate completed in {0:N2} seconds' -f (([long]%T2% - [long]%T1%) / 10000000)) -ForegroundColor Cyan"
+   ```
 
 ---
 
-### Step 6 — Content-Parity Scanner Upgrade, Regeneration & Tests
+### Step 6 — Refresh Baseline Artifacts & Expand `tests/scripts/audit_content_parity.test.ts`
+1. Run `bun scripts/audit-content-parity.ts` to regenerate `docs/dnd35e/CONTENT_PARITY_REPORT.md` and `docs/dnd35e/content_parity_baseline.json`.
+2. Update `tests/scripts/audit_content_parity.test.ts`:
+   - Keep all existing M235 calibration assertions AND add an explicit remediation message on committed doc mismatch:
+     ```ts
+     if (committedMd !== md1) {
+       throw new Error(
+         'docs/dnd35e/CONTENT_PARITY_REPORT.md is stale — run `bun scripts/audit-content-parity.ts` to refresh baseline docs.'
+       );
+     }
+     ```
+   - Add **M252 Permanent Parity Gate test block**:
+     - Live repo gate passes (`audit.gate.passed === true`, `blockingFindings.length === 0`, `blockingDrift.length === 0`, `staleAllowlistEntries.length === 0`, `allowlistedFindings.length === 72`).
+     - CLI smoke test: `Bun.spawnSync(['bun', 'scripts/audit-content-parity.ts', '--check'])` exits `0`.
+     - Negative unit tests on `evaluateParityGate`:
+       1. Unallowlisted `prose-only` finding → fails (`passed: false`, in `blockingFindings`).
+       2. `tag-or-schema-mismatch` (`dead_tag_no_src_consumer` / `invalid_core_tag` / `system_content_schema_invalid`) → **fails even when its key is added to the allowlist** (`disallowedAllowlistMatches.length === 1`).
+       3. `missing-reference` (`missing_domain_ref`) → **fails even when its key is added to the allowlist** (`disallowedAllowlistMatches.length === 1`).
+       4. `tier_a_rule_shadow` and `tier_c_content_ref` campaign drift → fails (`blockingDrift.length === 2`), while `tier_b_policy` alone passes.
+       5. Stale allowlist entry (not present in findings) → fails (`staleAllowlistEntries.length === 1`).
+       6. Duplicate allowlist keys and malformed allowlist JSON (`loadParityAllowlist` on bad schema) → fails.
+     - End-to-end negative temp-workspace fixture test proving `scanDnD35eRuleset` emits `system_content_schema_invalid` instead of silently skipping when system content JSON violates `DnD35SystemContentSchema`.
 
-1. **`scripts/audit-content-parity/ruleset_checks.ts`:**
-   - Add `'movementSpeedMultiplier'` and `'conditionFlags'` to `hasGeneralBackingMechanics` (`directKeys`).
-   - Collect and return raw `baseItemsMap` from `public/data/rulesets/dnd35e/items/*.json` on `RulesetScanOutput`.
-2. **`scripts/audit-content-parity/campaign_drift.ts` & `scripts/audit-content-parity.ts`:**
-   - Pass `baseItemsMap` in `CampaignDriftContext`.
-   - Move `'rules.json'`, `'tag_registry.json'`, `'trait_registry.json'` from `TIER_A_RULE_SHADOW_FILES` to `TIER_B_POLICY_FILES`.
-   - Extend the `dnd35e` ruleset-shadow check to cover `'items.json'` alongside `'status.json'` and `'effects.json'`, emitting `shadow_copy_drifts_from_ruleset_base` when mechanically different and `redundant_ruleset_shadow_copy` when mechanically identical!
-   - Add Tier C checks for `reactions.json` (`consequences[]` with `type === 'apply_status'` → `statusId` in `localStatuses`) and `effects.json` (`type === 'apply_status'` → `statusId` in `localStatuses`).
-3. **Regenerate parity artifacts:** Run `bun scripts/audit-content-parity.ts` to update `docs/dnd35e/CONTENT_PARITY_REPORT.md` and `docs/dnd35e/content_parity_baseline.json`.
-4. **Tests:**
-   - Add `tests/dnd35e/m251_status_effects_and_campaigns_alignment.test.ts` (live pipeline tests + targeted `scanCampaignDrift` negative-calibration test).
-   - Update `tests/scripts/audit_content_parity.test.ts` (`m251Issues === []`, `tierADrift === []`, `tierCDrift === []`).
-5. **Phase 4 Verification:** Run `./verify.sh` (all 8 stages), sync `docs/ssot/ssot_console.json` + regenerate `docs/SSOT_*.md`, update `docs/MILESTONES.md`, and run `compile_applet` + `lint_applet`.
+---
+
+### Step 7 — Add Authentic Cross-Milestone Live-Pipeline Regression Suite (`tests/dnd35e/m252_phase65_live_pipeline_regression.test.ts`)
+Compose M236–M251 end-to-end through real entry points (zero synthetic `DnD35EntityData` blobs):
+1. **Test 1 — Real Dwarf Cleric Lifecycle (`M236` + `M237` + `M240` + `M243/M244` + `M246` + `M247` + `M249` + `M250` + `M251`):**
+   - Create Dwarf Cleric via `createLiveDnD35eActor` (`applyCharacterCreationToPlayer`) with M236 wired Domains (`strength`, `good`) and level chronologically to L7 via `levelUpActorTo` (`applyLevelUpToActor`).
+   - Equip real M250 items (`mithral_shirt`, `belt_of_dwarvenkind`, `longsword` with `holy` enhancement + socketed `crystal_of_return_least` + carried `everburning_torch`) and verify live `resolveEffectiveArmorStats` Mithral `-10%` ASF, Quick Draw free-draw flag, light emission, and M240 Dwarf scoped `+2` save vs spells/poison (without leaking onto mundane traps!).
+   - Cast live M247–M249 spells (`protection_from_evil`, `keen_edge`, `align_weapon`, `haste`) through `executeDnD35eSpellCast`; verify mental-control suspension (`charmed`/`dominated`), doubled crit threat (`19-20` → `17-20`), `bypass:good`, and `haste` speed cap (`+30 ft` capped by base speed) + M251 `limping` `0.5x` multiplier & `divine_blessing` `+1` attack/AC/saves bridge.
+   - Expose to live M246 affliction (`filth_fever`), verify live saving throw & cure via `remove_disease`/`heal`, then round-trip the entire state through `serializeGameState` / `deserializeGameState` and assert identical recomputed DAG stats, active overlays, wards, and light emitters!
+2. **Test 2 — Real Multiclass Non-PHB / Prestige Hero vs. True Dragon (`M238` + `M239` + `M242/M242b` + `M245` + `M248` + `M250`):**
+   - Create and chronologically level a live Drow / Human martial-caster (`crusader` with M245 ToB Level 1 stance `leading_the_charge` + `duelist` or `wizard` casting M248 `mirror_image` & throwing M250 `alchemists_fire` via `processProjectileThrow`).
+   - Spawn a live M242/M242b True Dragon (`dragon_red` with reversible age-category progression), verify live age-shift projection (`ActiveStatusEffect.ageYearsDelta`), Frightful Presence aura, `Mirror Image` decoy interception on live attack, and `Alchemist's Fire` splash + `burning` status application.
+3. **Test 3 — Shipped Campaign Live Hydration & Cross-Campaign Alignment (`M251` across `dnd35e-crypt`, `realms-of-shroudgarde`, and `default`):**
+   - Hydrate `dnd35e-crypt`, `realms-of-shroudgarde`, and `default` from disk via `loadCampaignFromDisk`, verify canonical SRD items (`chainmail` `isMaterialMetallic === true`), `burning` / `regeneration` statuses, `limping` / `snared` `movementSpeedMultiplier: 0.5` across both D&D 3.5e and Classic engines, and zero `Tier A` / `Tier C` drift.
+
+---
+
+### Step 8 — SSOT Sync, ADR (`docs/DECISIONS.md`) & Milestone Tracking (`docs/MILESTONES.md`)
+1. Run `bun run map:ssot` (`scripts/map-codebase.ts`) to ensure `docs/SSOT_CONSOLE.md`, `docs/SSOT_DND35E.md`, and `docs/SSOT_CLASSIC.md` are 100% synced and pass `validateSsotRegistries` with 0 errors.
+2. Append **Decision 35** to `docs/DECISIONS.md` documenting the Permanent Content-Parity Gate (`lint:parity`, `[5d/8]`), strict `prose-only`-only allowlist policy, stale-entry enforcement, fail-closed `DnD35SystemContentSchema` check, and Phase 65 cross-milestone live-pipeline verification.
+3. Update `docs/MILESTONES.md`:
+   - Mark **Milestone 252** (`Task 252.1` and `Task 252.2`) complete with concise audit summary.
+   - Add allowlist-cleanup reminders to **Phase 67 `Tasks 255.1–255.4`** referencing `docs/dnd35e/content_parity_allowlist.json`.
+   - Add **Milestone 256 — Deferred Non-PHB & Prestige Class Features Parity** under Phase 67 listing the remaining deferred M238/M239 class features and noting that retiring each entry must also prune its row from `docs/dnd35e/content_parity_allowlist.json` (enforced automatically by `[5d/8] lint:parity`).
+
+---
+
+## 5. Cascading Effects & Dependency Verification
+
+- **Downward Dependencies (`lint:arch`):** Zero changes under `src/` planned (pure `scripts/`, `tests/`, `docs/`, `verify.sh`, `verify.bat`, `package.json`), so `dependency-cruiser` (`src/`) cannot gain any cycle.
+- **Script Type-Checking (`lint:scripts`):** Must run `bun run lint:scripts` (`tsc -p tsconfig.scripts.json --noEmit`) in addition to full `bash ./verify.sh` to guarantee zero strict TS errors in `scripts/audit-content-parity/`.
+- **Dead Code (`knip`) & Orphan Exports (`lint:orphans`):** `knip.json` treats `scripts/**/*.ts` as entry points; we will keep all exports in `scripts/audit-content-parity/allowlist.ts` actively used by `audit-content-parity.ts` and `tests/scripts/audit_content_parity.test.ts` so `knip` stays 100% clean.
+- **Existing Tests (`tests/scripts/audit_content_parity.test.ts`):** All existing M235 assertions stay green while gaining M252 gate assertions.
+
+---
+
+## 6. Task-Specific Planning Considerations *(Self-Extending)*
+
+1. **Allowlist Key Stability (`buildParityAllowlistKey`):** Using `${registry}/${entryId}${subKey ? '.' + subKey : ''}#${code}` decouples allowlist rows from historical Phase 65 milestone buckets (`M238`/`M239`) while still pinning the exact finding `code` (including `ronin.infamy#feature_id_wired_no_json`). If a future refactor changes `ronin.infamy`'s code or wires it, the gate catches the stale key immediately.
+2. **Fail-Closed Allowlist File Absence:** If `docs/dnd35e/content_parity_allowlist.json` is deleted or contains invalid JSON, `loadParityAllowlist` returns a non-empty `schemaErrors` list rather than silently defaulting to an empty allowlist (only an explicitly passed `allowlistPath: undefined` or unit-test helper may omit a file on disk).
+3. **Deterministic Ordering in `content_parity_allowlist.json` & `CONTENT_PARITY_REPORT.md`:** `content_parity_allowlist.json` entries are sorted lexicographically by `key`, and `evaluateParityGate` preserves deterministic sorting across all output arrays (`blockingFindings`, `allowlistedFindings`, `staleAllowlistEntries`, `blockingDrift`) so consecutive runs are byte-identical.
+4. **Windows & Linux Verification Parity:** Both `verify.sh` and `verify.bat` receive identical `[5d/8]` stage labels, timing output, and non-zero exit propagation.
+5. **Zero Flaky RNG in Live-Pipeline Regression Tests:** `tests/dnd35e/m252_phase65_live_pipeline_regression.test.ts` seeds `initRNG(...)` deterministically per test and checks deterministic invariants (exact modifiers, tags, flags, DR bypass, save/load equality) rather than probabilistic roll luck.
+
+---
+
+## Phase 2 Planning Checklist
+
+- [x] **Re-Evaluate Generalizations Against Concrete Design:** Completed (§1).
+- [x] **SPOC & Reuse Table:** Completed with Step 1 creating `scripts/audit-content-parity/allowlist.ts` (§2).
+- [x] **Declarative Purity & Canonical Schema Audit:** Completed with Zod schemas & litmus test (§3).
+- [x] **Cascading Effects & Dependency Check:** Completed (§5).
+- [x] **Authentic Live-Pipeline Test Strategy:** Completed (§4 Steps 6–7).
+- [x] **Task-Specific Planning Considerations *(Self-Extending)*:** 5 edge cases identified and resolved (§6).
