@@ -3,7 +3,7 @@
   "rulesetFilesScanned": 1843,
   "rulesetDirCount": 21,
   "rulesetTopLevelCount": 12,
-  "unitsEvaluated": 2509,
+  "unitsEvaluated": 2511,
   "campaignsScanned": [
     "default",
     "dnd35e-crypt",
@@ -12,8 +12,8 @@
     "shroudgarde"
   ],
   "totalsByClassification": {
-    "wired": 2312,
-    "prose-only": 73,
+    "wired": 2315,
+    "prose-only": 72,
     "tag-or-schema-mismatch": 0,
     "missing-reference": 0,
     "intentionally-narrative": 124
@@ -34,10 +34,10 @@
     "M248": 0,
     "M249": 0,
     "M250": 0,
-    "M251": 1
+    "M251": 0
   },
   "totalsByRemediation": {
-    "json-only": 72,
+    "json-only": 71,
     "engine-primitive-gap": 0,
     "schema-or-tag-alignment": 0,
     "cross-campaign-drift": 0,
@@ -383,10 +383,10 @@
     {
       "registry": "status.json",
       "fileCount": 1,
-      "unitsScanned": 13,
+      "unitsScanned": 15,
       "countsByClassification": {
-        "wired": 12,
-        "prose-only": 1,
+        "wired": 15,
+        "prose-only": 0,
         "tag-or-schema-mismatch": 0,
         "missing-reference": 0,
         "intentionally-narrative": 0
@@ -1449,322 +1449,9 @@
       "code": "feature_id_wired_no_json",
       "message": "Class feature \"ronin.infamy\" has no JSON modifiers/tags/pools, though \"infamy\" is referenced in src/ (verify live projection).",
       "evidence": "-4 penalty on Charisma-based checks with lawful authority."
-    },
-    {
-      "id": "M251|status.json|limping|prose_only_status",
-      "milestone": "M251",
-      "registry": "status.json",
-      "file": "rulesets/dnd35e/status.json",
-      "entryId": "limping",
-      "classification": "prose-only",
-      "confidence": "high",
-      "remediation": "json-only",
-      "code": "prose_only_status",
-      "message": "Status \"limping\" describes mechanics (dc_check, healing_or_damage) with no statModifiers/saveModifiers/customStatModifiers/flags/perTurnDamage.",
-      "evidence": "Foot wound reduces movement speed until treated with a DC 15 Heal check or 8-hour rest."
     }
   ],
   "campaignDrift": [
-    {
-      "id": "tier_a|classic|fields.json|smoke",
-      "tier": "tier_a_rule_shadow",
-      "filename": "fields.json",
-      "rulesetGroup": "classic",
-      "campaignsCompared": [
-        "default",
-        "megacampaign",
-        "shroudgarde"
-      ],
-      "entryId": "smoke",
-      "code": "shared_entry_mechanical_drift",
-      "summary": "fields.json[smoke] differs mechanically across classic campaigns (default vs megacampaign vs shroudgarde) on: tags",
-      "details": "tags"
-    },
-    {
-      "id": "tier_a|classic|items.json|apple",
-      "tier": "tier_a_rule_shadow",
-      "filename": "items.json",
-      "rulesetGroup": "classic",
-      "campaignsCompared": [
-        "default",
-        "megacampaign",
-        "shroudgarde"
-      ],
-      "entryId": "apple",
-      "code": "shared_entry_mechanical_drift",
-      "summary": "items.json[apple] differs mechanically across classic campaigns (default vs megacampaign vs shroudgarde) on: baseValue",
-      "details": "baseValue"
-    },
-    {
-      "id": "tier_a|classic|items.json|bones",
-      "tier": "tier_a_rule_shadow",
-      "filename": "items.json",
-      "rulesetGroup": "classic",
-      "campaignsCompared": [
-        "default",
-        "megacampaign"
-      ],
-      "entryId": "bones",
-      "code": "shared_entry_mechanical_drift",
-      "summary": "items.json[bones] differs mechanically across classic campaigns (default vs megacampaign) on: tags",
-      "details": "tags"
-    },
-    {
-      "id": "tier_a|classic|items.json|food_ration",
-      "tier": "tier_a_rule_shadow",
-      "filename": "items.json",
-      "rulesetGroup": "classic",
-      "campaignsCompared": [
-        "default",
-        "megacampaign",
-        "shroudgarde"
-      ],
-      "entryId": "food_ration",
-      "code": "shared_entry_mechanical_drift",
-      "summary": "items.json[food_ration] differs mechanically across classic campaigns (default vs megacampaign vs shroudgarde) on: baseValue",
-      "details": "baseValue"
-    },
-    {
-      "id": "tier_a|classic|items.json|hay_bale",
-      "tier": "tier_a_rule_shadow",
-      "filename": "items.json",
-      "rulesetGroup": "classic",
-      "campaignsCompared": [
-        "default",
-        "shroudgarde"
-      ],
-      "entryId": "hay_bale",
-      "code": "shared_entry_mechanical_drift",
-      "summary": "items.json[hay_bale] differs mechanically across classic campaigns (default vs shroudgarde) on: tags",
-      "details": "tags"
-    },
-    {
-      "id": "tier_a|classic|items.json|health_potion",
-      "tier": "tier_a_rule_shadow",
-      "filename": "items.json",
-      "rulesetGroup": "classic",
-      "campaignsCompared": [
-        "default",
-        "megacampaign",
-        "shroudgarde"
-      ],
-      "entryId": "health_potion",
-      "code": "shared_entry_mechanical_drift",
-      "summary": "items.json[health_potion] differs mechanically across classic campaigns (default vs megacampaign vs shroudgarde) on: baseValue",
-      "details": "baseValue"
-    },
-    {
-      "id": "tier_a|classic|items.json|potion_haste",
-      "tier": "tier_a_rule_shadow",
-      "filename": "items.json",
-      "rulesetGroup": "classic",
-      "campaignsCompared": [
-        "default",
-        "megacampaign",
-        "shroudgarde"
-      ],
-      "entryId": "potion_haste",
-      "code": "shared_entry_mechanical_drift",
-      "summary": "items.json[potion_haste] differs mechanically across classic campaigns (default vs megacampaign vs shroudgarde) on: baseValue",
-      "details": "baseValue"
-    },
-    {
-      "id": "tier_a|classic|items.json|scroll_identify",
-      "tier": "tier_a_rule_shadow",
-      "filename": "items.json",
-      "rulesetGroup": "classic",
-      "campaignsCompared": [
-        "default",
-        "megacampaign",
-        "shroudgarde"
-      ],
-      "entryId": "scroll_identify",
-      "code": "shared_entry_mechanical_drift",
-      "summary": "items.json[scroll_identify] differs mechanically across classic campaigns (default vs megacampaign vs shroudgarde) on: baseValue",
-      "details": "baseValue"
-    },
-    {
-      "id": "tier_a|classic|items.json|short_sword",
-      "tier": "tier_a_rule_shadow",
-      "filename": "items.json",
-      "rulesetGroup": "classic",
-      "campaignsCompared": [
-        "default",
-        "megacampaign"
-      ],
-      "entryId": "short_sword",
-      "code": "shared_entry_mechanical_drift",
-      "summary": "items.json[short_sword] differs mechanically across classic campaigns (default vs megacampaign) on: baseValue, equippable, tags, weight",
-      "details": "baseValue, equippable, tags, weight"
-    },
-    {
-      "id": "tier_a|classic|items.json|wand_of_fire",
-      "tier": "tier_a_rule_shadow",
-      "filename": "items.json",
-      "rulesetGroup": "classic",
-      "campaignsCompared": [
-        "default",
-        "megacampaign",
-        "shroudgarde"
-      ],
-      "entryId": "wand_of_fire",
-      "code": "shared_entry_mechanical_drift",
-      "summary": "items.json[wand_of_fire] differs mechanically across classic campaigns (default vs megacampaign vs shroudgarde) on: baseValue, zappable",
-      "details": "baseValue, zappable"
-    },
-    {
-      "id": "tier_a|classic|items.json|wand_of_lightning",
-      "tier": "tier_a_rule_shadow",
-      "filename": "items.json",
-      "rulesetGroup": "classic",
-      "campaignsCompared": [
-        "default",
-        "megacampaign",
-        "shroudgarde"
-      ],
-      "entryId": "wand_of_lightning",
-      "code": "shared_entry_mechanical_drift",
-      "summary": "items.json[wand_of_lightning] differs mechanically across classic campaigns (default vs megacampaign vs shroudgarde) on: baseValue, zappable",
-      "details": "baseValue, zappable"
-    },
-    {
-      "id": "tier_a|classic|rules.json|file",
-      "tier": "tier_a_rule_shadow",
-      "filename": "rules.json",
-      "rulesetGroup": "classic",
-      "campaignsCompared": [
-        "default",
-        "megacampaign",
-        "shroudgarde"
-      ],
-      "code": "rule_config_drift",
-      "summary": "rules.json diverges across classic campaigns (default, megacampaign, shroudgarde) on keys: blueprints, cadence, calendarFestivals, corpse, craftingRecipes, lifeSim, macroWorld, map",
-      "details": "blueprints, cadence, calendarFestivals, corpse, craftingRecipes, lifeSim, macroWorld, map, materials, psychology, reputation, restPressure, sound, spawning, workRate, worldClock"
-    },
-    {
-      "id": "tier_a|classic|status.json|poison",
-      "tier": "tier_a_rule_shadow",
-      "filename": "status.json",
-      "rulesetGroup": "classic",
-      "campaignsCompared": [
-        "default",
-        "megacampaign",
-        "shroudgarde"
-      ],
-      "entryId": "poison",
-      "code": "shared_entry_mechanical_drift",
-      "summary": "status.json[poison] differs mechanically across classic campaigns (default vs megacampaign vs shroudgarde) on: resistedByStatusIds, secondaryDamage, secondarySaveDc, secondaryTriggerAfterTurns, tags",
-      "details": "resistedByStatusIds, secondaryDamage, secondarySaveDc, secondaryTriggerAfterTurns, tags"
-    },
-    {
-      "id": "tier_a|classic|tag_registry.json|file",
-      "tier": "tier_a_rule_shadow",
-      "filename": "tag_registry.json",
-      "rulesetGroup": "classic",
-      "campaignsCompared": [
-        "default",
-        "megacampaign",
-        "shroudgarde"
-      ],
-      "code": "rule_config_drift",
-      "summary": "tag_registry.json diverges across classic campaigns (default, megacampaign, shroudgarde) on keys: adamantium, air, alchemical, amphibious, animal, antitoxin, appetizer, bandit",
-      "details": "adamantium, air, alchemical, amphibious, animal, antitoxin, appetizer, bandit, beverage, bond:ally, bond:family, bond:household, bond:rival, bond:romantic, bone, bugbear, burnt, camp, carnivore, chaotic, cloth, clue, coating, colonist, contraceptive, corrupted, crafted_poison_vial, creature:animal, crop:grain, crop:hearth_berry, crop:root, crop:staple, crop:turnip, crop:vegetable, crop:wheat, crop:winter_root, dairy, deity:pelor, demon, dessert, divine, draconic, dwarf, earth, egg, elemental, elf, env:unsanitary, evil, farmer, farms, feed:livestock, fire_level, flammable, flyer, food, forest, fruit, fungus, furniture:bed, glass, gnome, good, grain, harvest_yield:venom_gland, haulable, herbivore, human, incubating, incursion, interactable, iron, journal, key:bronze, key:gold, key:iron, key:serpent, kobold, lawful, leather, liquid, livestock, lycanthrope, material:stone, material:stone_block, metal, mithril, moathouse, nethack, nonlethal, note, orc, orc_camp, organic, place:guest_room, place:home, place:patrol_route, place:shop, place:shrine, place:tavern, place:workplace, plastic, poison, potion, produce, protein, quest_item, raw_venom_reagent, relic, relic:gem, relic:staff, relic:trident, seed, settlement:hearthstone, settlement:notice_board, shrine_vault, side, sigil, silver, smoke, snare, species:bovine, species:caprine, species:equine, species:ovine, species:porcine, species:poultry, species:wolf, swamp, swarm, textile, toee, toee_earth, toee_fire, tool:farming, tool:mining, torch, town, toxic_mead, trap, type:animal, undead, valuable, valve, vegetable, vodyanoi, vodyanoi_domain, warlord, weapon, wild, wood, workshop:alchemy, workshop:masonry"
-    },
-    {
-      "id": "tier_a|dnd35e_shadow|status.json|realms-of-shroudgarde|poison",
-      "tier": "tier_a_rule_shadow",
-      "filename": "status.json",
-      "rulesetGroup": "dnd35e_vs_ruleset_base",
-      "campaignsCompared": [
-        "rulesets/dnd35e",
-        "realms-of-shroudgarde"
-      ],
-      "entryId": "poison",
-      "code": "shadow_copy_drifts_from_ruleset_base",
-      "summary": "Campaign \"realms-of-shroudgarde\" status.json[poison] shadows rulesets/dnd35e/status.json with mechanical diffs on: detrimental, flags, resistedByStatusIds, secondaryDamage, secondarySaveDc, secondaryTriggerAfterTurns, tags",
-      "details": "detrimental, flags, resistedByStatusIds, secondaryDamage, secondarySaveDc, secondaryTriggerAfterTurns, tags"
-    },
-    {
-      "id": "tier_a|dnd35e|rules.json|file",
-      "tier": "tier_a_rule_shadow",
-      "filename": "rules.json",
-      "rulesetGroup": "dnd35e",
-      "campaignsCompared": [
-        "dnd35e-crypt",
-        "realms-of-shroudgarde"
-      ],
-      "code": "rule_config_drift",
-      "summary": "rules.json diverges across dnd35e campaigns (dnd35e-crypt, realms-of-shroudgarde) on keys: corpse, currency, lifeSim, macroWorld, map, psychology, reputation, restPressure",
-      "details": "corpse, currency, lifeSim, macroWorld, map, psychology, reputation, restPressure, spawning, workRate"
-    },
-    {
-      "id": "tier_a|dnd35e|status.json|confusion",
-      "tier": "tier_a_rule_shadow",
-      "filename": "status.json",
-      "rulesetGroup": "dnd35e",
-      "campaignsCompared": [
-        "dnd35e-crypt",
-        "realms-of-shroudgarde"
-      ],
-      "entryId": "confusion",
-      "code": "shared_entry_mechanical_drift",
-      "summary": "status.json[confusion] differs mechanically across dnd35e campaigns (dnd35e-crypt vs realms-of-shroudgarde) on: detrimental",
-      "details": "detrimental"
-    },
-    {
-      "id": "tier_a|dnd35e|status.json|haste",
-      "tier": "tier_a_rule_shadow",
-      "filename": "status.json",
-      "rulesetGroup": "dnd35e",
-      "campaignsCompared": [
-        "dnd35e-crypt",
-        "realms-of-shroudgarde"
-      ],
-      "entryId": "haste",
-      "code": "shared_entry_mechanical_drift",
-      "summary": "status.json[haste] differs mechanically across dnd35e campaigns (dnd35e-crypt vs realms-of-shroudgarde) on: detrimental, flags, statModifiers",
-      "details": "detrimental, flags, statModifiers"
-    },
-    {
-      "id": "tier_a|dnd35e|status.json|poison",
-      "tier": "tier_a_rule_shadow",
-      "filename": "status.json",
-      "rulesetGroup": "dnd35e",
-      "campaignsCompared": [
-        "dnd35e-crypt",
-        "realms-of-shroudgarde"
-      ],
-      "entryId": "poison",
-      "code": "shared_entry_mechanical_drift",
-      "summary": "status.json[poison] differs mechanically across dnd35e campaigns (dnd35e-crypt vs realms-of-shroudgarde) on: detrimental, flags, resistedByStatusIds, secondaryDamage, secondarySaveDc, secondaryTriggerAfterTurns, tags",
-      "details": "detrimental, flags, resistedByStatusIds, secondaryDamage, secondarySaveDc, secondaryTriggerAfterTurns, tags"
-    },
-    {
-      "id": "tier_a|dnd35e|tag_registry.json|file",
-      "tier": "tier_a_rule_shadow",
-      "filename": "tag_registry.json",
-      "rulesetGroup": "dnd35e",
-      "campaignsCompared": [
-        "dnd35e-crypt",
-        "realms-of-shroudgarde"
-      ],
-      "code": "rule_config_drift",
-      "summary": "tag_registry.json diverges across dnd35e campaigns (dnd35e-crypt, realms-of-shroudgarde) on keys: arcane, artifact, black_market, boss, chasm, clergy, cohort_eligible, contraband",
-      "details": "arcane, artifact, black_market, boss, chasm, clergy, cohort_eligible, contraband, contraceptive, corrupted, crop:hearth_berry, crop:turnip, crop:wheat, crop:winter_root, crypt, cult_relic, customs, deep_vault, deity:bahamut, deity:corellon_larethian, deity:moradin, deity:pelor, diamond, draconic, dwarf, edible, elf, floor, frontier, gem, grain, guard, healing, heirloom, herb, interactable, key, key:gold, key:iron, liquid, livestock, material_component, meat, megadungeon, merchant, necromancy, noble, nonlethal, npc, outdoor, place:guest_room, place:home, place:patrol_route, place:shop, place:shrine, place:tavern, place:workplace, poison, role:fence, role:guard, romanceable, seed, settlement:hearthstone, settlement:notice_board, smuggled_spice, snare, species:bovine, species:human, species:ovine, species:poultry, species:wolf, spell:blade_barrier, spell:dimensional_anchor, spell:raise_dead, spell:revivify, spell:speak_with_dead, temple, tool, tower, town, trap, type:animal, valuable, vegetable, wild, wood"
-    },
-    {
-      "id": "tier_a|dnd35e|trait_registry.json|file",
-      "tier": "tier_a_rule_shadow",
-      "filename": "trait_registry.json",
-      "rulesetGroup": "dnd35e",
-      "campaignsCompared": [
-        "dnd35e-crypt",
-        "realms-of-shroudgarde"
-      ],
-      "code": "rule_config_drift",
-      "summary": "trait_registry.json diverges across dnd35e campaigns (dnd35e-crypt, realms-of-shroudgarde) on keys: corrupted, elite",
-      "details": "corrupted, elite"
-    },
     {
       "id": "tier_b|classic|agreements.json",
       "tier": "tier_b_policy",
@@ -1903,6 +1590,19 @@
       "summary": "preference_pools.json entry key sets differ across classic campaigns (default:3, shroudgarde:2)."
     },
     {
+      "id": "tier_b|classic|rules.json",
+      "tier": "tier_b_policy",
+      "filename": "rules.json",
+      "rulesetGroup": "classic",
+      "campaignsCompared": [
+        "default",
+        "megacampaign",
+        "shroudgarde"
+      ],
+      "code": "policy_keyset_divergence",
+      "summary": "rules.json entry key sets differ across classic campaigns (default:16, megacampaign:3, shroudgarde:9)."
+    },
+    {
       "id": "tier_b|classic|schedules.json",
       "tier": "tier_b_policy",
       "filename": "schedules.json",
@@ -1939,6 +1639,19 @@
       ],
       "code": "policy_keyset_divergence",
       "summary": "spawn_pools.json entry key sets differ across classic campaigns (default:7, megacampaign:5, shroudgarde:18)."
+    },
+    {
+      "id": "tier_b|classic|tag_registry.json",
+      "tier": "tier_b_policy",
+      "filename": "tag_registry.json",
+      "rulesetGroup": "classic",
+      "campaignsCompared": [
+        "default",
+        "megacampaign",
+        "shroudgarde"
+      ],
+      "code": "policy_keyset_divergence",
+      "summary": "tag_registry.json entry key sets differ across classic campaigns (default:116, megacampaign:79, shroudgarde:102)."
     },
     {
       "id": "tier_b|classic|triggers.json",
@@ -2063,6 +1776,18 @@
       "summary": "phase_blocks.json entry key sets differ across dnd35e campaigns (dnd35e-crypt:2, realms-of-shroudgarde:2)."
     },
     {
+      "id": "tier_b|dnd35e|rules.json",
+      "tier": "tier_b_policy",
+      "filename": "rules.json",
+      "rulesetGroup": "dnd35e",
+      "campaignsCompared": [
+        "dnd35e-crypt",
+        "realms-of-shroudgarde"
+      ],
+      "code": "policy_keyset_divergence",
+      "summary": "rules.json entry key sets differ across dnd35e campaigns (dnd35e-crypt:9, realms-of-shroudgarde:8)."
+    },
+    {
       "id": "tier_b|dnd35e|schemes.json",
       "tier": "tier_b_policy",
       "filename": "schemes.json",
@@ -2085,6 +1810,30 @@
       ],
       "code": "policy_keyset_divergence",
       "summary": "spawn_pools.json entry key sets differ across dnd35e campaigns (dnd35e-crypt:7, realms-of-shroudgarde:9)."
+    },
+    {
+      "id": "tier_b|dnd35e|tag_registry.json",
+      "tier": "tier_b_policy",
+      "filename": "tag_registry.json",
+      "rulesetGroup": "dnd35e",
+      "campaignsCompared": [
+        "dnd35e-crypt",
+        "realms-of-shroudgarde"
+      ],
+      "code": "policy_keyset_divergence",
+      "summary": "tag_registry.json entry key sets differ across dnd35e campaigns (dnd35e-crypt:224, realms-of-shroudgarde:266)."
+    },
+    {
+      "id": "tier_b|dnd35e|trait_registry.json",
+      "tier": "tier_b_policy",
+      "filename": "trait_registry.json",
+      "rulesetGroup": "dnd35e",
+      "campaignsCompared": [
+        "dnd35e-crypt",
+        "realms-of-shroudgarde"
+      ],
+      "code": "policy_keyset_divergence",
+      "summary": "trait_registry.json entry key sets differ across dnd35e campaigns (dnd35e-crypt:2, realms-of-shroudgarde:3)."
     },
     {
       "id": "tier_b|dnd35e|trigger_templates.json",

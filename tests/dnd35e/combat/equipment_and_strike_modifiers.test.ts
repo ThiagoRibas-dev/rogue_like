@@ -703,9 +703,9 @@ describe('Milestone 115: Complete SRD Weapons, Armors, Special Materials, Magic 
     expect(evalOffSpeed.dagResult.attackBonus).toBe(4);
     const offHandStrikes = evalOffSpeed.attackRoutine.strikes.filter((s) => s.attackSource === 'manufactured_offhand');
     expect(primaryStrikes[0]?.attackBonus).toBe(0);
-    // Off-hand short_sword has its Keen expansion (19-20 -> 17-20) and its own attack bonus (-4 TWF + 3 item = -1)
+    // Off-hand +1 short_sword has its Keen expansion (19-20 -> 17-20) and its own attack bonus (-4 TWF + 1 enhancement = -3)
     expect(offHandStrikes[0]?.critThreatMin).toBe(17);
-    expect(offHandStrikes[0]?.attackBonus).toBe(-1);
+    expect(offHandStrikes[0]?.attackBonus).toBe(-3);
   });
 
   test('M124: Bane weapon enhancement grants +2 attack, +2 damage, and +2d6 on-hit rider against matching creature type', () => {

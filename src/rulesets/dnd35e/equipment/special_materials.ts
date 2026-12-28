@@ -1,4 +1,6 @@
 import type { ItemDefinition } from '../../../types/campaign/item.ts';
+import type { GameState } from '../../../types/game-state.types.ts';
+import { isMaterialMetallic } from '../../../utils/material_registry.ts';
 import { buildBypassTag, DR_BYPASS_KEY, MATERIAL_TAG_PREFIX } from '../constants/protocol_keys.constants.ts';
 import { dndFloor } from '../math/multipliers.ts';
 
@@ -209,6 +211,7 @@ export function resolveEffectiveArmorStats(
   options?: {
     readonly permanentEnhancementBonus?: number | undefined;
     readonly materialOverride?: string | undefined;
+    readonly state?: Readonly<GameState> | undefined;
   }
 ): EffectiveArmorStats | undefined {
   const armorStats = itemDef.armorStats;
@@ -261,7 +264,7 @@ export function resolveEffectiveArmorStats(
   const armorCheckPenalty = rawAcp < 0 ? Math.min(0, rawAcp + acpReduction) : rawAcp;
   const rawAsf = armorStats.arcaneSpellFailure ?? 0;
   const arcaneSpellFailure = Math.max(0, rawAsf - asfReduction);
-  const isMetal = Boolean(armorStats.isMetal) && !isDarkwood;
+  const isMetal = isMaterialMetallic(options?.state, rawMat, tags, armorStats.isMetal === true);
 
   return {
     armorCategory: armorStats.armorCategory,

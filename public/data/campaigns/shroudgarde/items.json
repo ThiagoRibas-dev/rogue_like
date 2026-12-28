@@ -176,7 +176,6 @@
       "effectId": "damage_10",
       "pattern": "beam",
       "range": 6,
-      "charges": 5,
       "maxCharges": 5,
       "currentCharges": 5
     },
@@ -281,7 +280,6 @@
       "effectId": "damage_10",
       "pattern": "bolt",
       "range": 5,
-      "charges": 5,
       "maxCharges": 5,
       "currentCharges": 5
     },
@@ -481,6 +479,7 @@
     "baseValue": 8,
     "tags": [
       "feed:livestock",
+      "organic",
       "haulable"
     ]
   },

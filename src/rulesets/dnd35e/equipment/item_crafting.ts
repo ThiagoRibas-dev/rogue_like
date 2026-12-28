@@ -9,6 +9,7 @@ import {
 } from '../../../types/components.types.ts';
 import type { EntityId, GameState } from '../../../types/game-state.types.ts';
 import { getTurnsPerDay } from '../../../utils/duration.ts';
+import { isMaterialMetallic } from '../../../utils/material_registry.ts';
 import { DND35E_CP_PER_GP } from '../currency.ts';
 import { evaluateAndSpendDnD35eXp } from '../progression/xp_expenditure.ts';
 import { getDnD35ItemDefinition, getDnD35ItemsRegistry, resolveDnD35eRulesetOptions } from '../srd_registry.ts';
@@ -33,13 +34,6 @@ const DEFAULT_FALLBACK_CRAFTING_RULES: DnD35CraftingRules = DnD35CraftingRulesSc
 const DEFAULT_MAX_SOCKETS_PER_HOST = 1;
 const MAGIC_GLOW_BRIGHT_FT = 20;
 const MAGIC_GLOW_SHADOWY_FT = 40;
-const METAL_MATERIALS: ReadonlySet<string> = new Set([
-  'mithral',
-  'adamantine',
-  'cold_iron',
-  'alchemical_silver',
-  'silver'
-]);
 
 /** Result of SRD crafting cost, XP, and duration calculation. */
 export interface CraftingCostSummary {
@@ -82,12 +76,13 @@ export function resolveItemHardnessAndHp(
 }
 
 /** Checks whether an item definition / instance represents metallic armor or shield material. */
-export function isItemMetalMaterial(itemDef: DnD35ItemDefinition, itemComp?: ItemComponent): boolean {
+export function isItemMetalMaterial(
+  itemDef: DnD35ItemDefinition,
+  itemComp?: ItemComponent,
+  state?: Readonly<GameState>
+): boolean {
   const mat = itemComp?.specialMaterial ?? itemDef.specialMaterial;
-  if (mat === 'darkwood') return false;
-  if (mat && METAL_MATERIALS.has(mat)) return true;
-  if (itemDef.armorStats?.isMetal === true) return true;
-  return (itemDef.tags ?? []).includes('metal');
+  return isMaterialMetallic(state, mat, itemDef.tags, itemDef.armorStats?.isMetal === true);
 }
 
 /** Resolves whether an item definition is crafted under weapon, armor, or shield pricing rules. */
@@ -255,7 +250,8 @@ export function validateEnhancementCompatibility(
   itemComp: ItemComponent | undefined,
   enhDef: DnD35ItemEnhancement,
   existingEnhancements: ReadonlyArray<DnD35ItemEnhancement> = [],
-  rules: DnD35CraftingRules = DEFAULT_FALLBACK_CRAFTING_RULES
+  rules: DnD35CraftingRules = DEFAULT_FALLBACK_CRAFTING_RULES,
+  state?: Readonly<GameState>
 ): { readonly valid: boolean; readonly reason?: string | undefined } {
   const hostCat = resolveHostItemCraftCategory(itemDef);
   if (!hostCat) return { valid: false, reason: `${itemDef.name} is neither a weapon nor armor/shield.` };
@@ -274,7 +270,7 @@ export function validateEnhancementCompatibility(
   }
 
   for (const matTag of enhDef.requiredMaterialTags ?? []) {
-    if (matTag === 'metal' && !isItemMetalMaterial(itemDef, itemComp)) {
+    if (matTag === 'metal' && !isItemMetalMaterial(itemDef, itemComp, state)) {
       return { valid: false, reason: `${enhDef.name} requires a metal item.` };
     }
     if (matTag !== 'metal' && !(itemDef.tags ?? []).includes(matTag)) {
@@ -487,7 +483,7 @@ export function applyWorkbenchEnchantment(
       if (existingEnhIds.includes(operation.enhancementId)) {
         return { state, success: false, reason: `${enhDef.name} is already applied to ${rawDef.name}.` };
       }
-      const compat = validateEnhancementCompatibility(rawDef, itemComp, enhDef, existingEnhs, rules);
+      const compat = validateEnhancementCompatibility(rawDef, itemComp, enhDef, existingEnhs, rules, state);
       if (!compat.valid) return { state, success: false, reason: compat.reason };
       nextEnhs = [...existingEnhs, enhDef];
       nextEnhIds = Array.from(new Set([...nextEnhIds, operation.enhancementId]));

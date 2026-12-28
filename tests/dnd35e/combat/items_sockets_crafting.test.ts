@@ -482,6 +482,10 @@ describe('Phase 51 — Phase B (M194): Item Composition, Sockets, MIC Combining,
     });
     const listenRes = evaluateSleepingActorAwareness(state, actorId, 15, 13);
     expect(listenRes.wokeUp).toBe(true);
+    state = addComponent(state, actorId, {
+      type: ComponentType.StatusEffects,
+      activeEffects: []
+    });
     // Check Ring of Sustenance attunement before day 7 (Protection +2 works immediately, sleep_2h does not!), at day >= 7 works, then unequip resets!
     const preAttuneDag = evaluateDnD35eEntityDAG(state, actorId)!;
     expect(preAttuneDag.selfTags).not.toContain('trait:sleep_2h_full_rest');

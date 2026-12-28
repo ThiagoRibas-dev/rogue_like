@@ -21,6 +21,7 @@ import {
   type StructuralComponent
 } from '../../../types/components.types.ts';
 import type { EntityId, GameState } from '../../../types/game-state.types.ts';
+import { isMaterialMetallic } from '../../../utils/material_registry.ts';
 import type { DnD35EntityDAGResult } from '../cartridge/dnd35e_dag_adapter.ts';
 import { processDnD35eDamage } from '../cartridge/dnd35e_damage_processor.ts';
 import { DND35E_IMMUNITY_KEY } from '../constants/protocol_keys.constants.ts';
@@ -39,22 +40,6 @@ const DEFAULT_RIDER_CONDITION_DURATION_ROUNDS = 1;
 const DEFAULT_EXTRACT_REQUIRED_HITS = 4;
 /** Flat lethal damage applied by Extract on creatures immune to instant death or with huge HP pools. */
 const EXTRACT_LETHAL_DAMAGE_FALLBACK = 999;
-
-/** Canonical material tokens considered metallic and vulnerable to Rust Monster rust attacks. */
-const METALLIC_MATERIAL_TOKENS: ReadonlySet<string> = new Set([
-  'iron',
-  'steel',
-  'metal',
-  'metallic',
-  'mithral',
-  'adamantine',
-  'cold_iron',
-  'silver',
-  'alchemical_silver',
-  'bronze',
-  'copper',
-  'brass'
-]);
 
 /** Shared context passed to every typed on-hit rider strategy handler. */
 export interface OnHitRiderExecutionContext {
@@ -275,20 +260,11 @@ function isItemMetallic(
   itemComp: ItemComponent,
   structural: StructuralComponent | undefined
 ): boolean {
-  if (structural && METALLIC_MATERIAL_TOKENS.has(structural.materialTag.toLowerCase())) {
-    return true;
-  }
   const def = getDnD35ItemDefinition(state.campaign, itemComp.itemId);
-  if (!def) return false;
-  if (def.armorStats?.isMetal === true) return true;
   const overlayTags = (itemComp.itemOverlays ?? []).flatMap((o) => o.grantedTags ?? []);
-  const tokens: string[] = [...(def.tags ?? []), ...overlayTags];
-  if (def.specialMaterial) tokens.push(def.specialMaterial);
-  for (const raw of tokens) {
-    const clean = raw.toLowerCase().replace(/^material:/, '');
-    if (METALLIC_MATERIAL_TOKENS.has(clean)) return true;
-  }
-  return false;
+  const combinedTags = [...(def?.tags ?? []), ...overlayTags];
+  const effectiveMaterial = itemComp.specialMaterial ?? def?.specialMaterial ?? structural?.materialTag;
+  return isMaterialMetallic(state, effectiveMaterial, combinedTags, def?.armorStats?.isMetal === true);
 }
 
 function isItemMagical(state: Readonly<GameState>, itemComp: ItemComponent): boolean {

@@ -929,7 +929,7 @@ export function collectEquippedArcaneSpellFailure(
     const def = rawDef
       ? resolveEffectiveItemDefinition(rawDef, getDnD35ItemsRegistry(state.campaign), itemComp)
       : undefined;
-    const armorStats = def ? resolveEffectiveArmorStats(def) : undefined;
+    const armorStats = def ? resolveEffectiveArmorStats(def, { state }) : undefined;
     const asf = armorStats?.arcaneSpellFailure ?? 0;
     if (asf <= 0 || !armorStats) continue;
 

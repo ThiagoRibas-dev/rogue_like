@@ -10066,7 +10066,8 @@
       "SuspendedStatusSets",
       "collectSuspendedStatusSets",
       "isStatusEffectSuspended",
-      "resolveActorConditionSemantics"
+      "resolveActorConditionSemantics",
+      "resolveStatusMovementSpeedMultiplier"
     ],
     "ownershipBoundary": {
       "includes": "Condition flags and status suspension semantics.",

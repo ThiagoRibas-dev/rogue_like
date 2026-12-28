@@ -498,23 +498,18 @@
   },
   "short_sword": {
     "id": "short_sword",
-    "name": "short sword",
-    "unidentifiedName": "Weapon",
-    "description": "A weapon from incursion.",
-    "glyph": ")",
-    "fg": "#808080",
+    "name": "Short Sword",
+    "unidentifiedName": "Short Sword",
+    "description": "A light, double-edged blade favored by adventurers for its speed.",
+    "glyph": "/",
+    "fg": "#bdc3c7",
     "bg": "transparent",
     "category": "weapon",
-    "tags": [
-      "incursion",
-      "iron",
-      "metal"
-    ],
-    "weight": 30,
+    "weight": 3,
     "baseValue": 10,
     "equippable": {
       "slot": "hand",
-      "attackBonus": 4,
+      "attackBonus": 3,
       "defenseBonus": 0,
       "maxHpBonus": 0,
       "carryBonus": 0
@@ -4290,6 +4285,7 @@
     "bg": "transparent",
     "category": "consumable",
     "weight": 1,
+    "baseValue": 20,
     "consumable": {
       "effectId": "heal_5",
       "charges": 1
@@ -4320,6 +4316,7 @@
     "bg": "transparent",
     "category": "consumable",
     "weight": 1,
+    "baseValue": 40,
     "consumable": {
       "effectId": "potion_haste",
       "charges": 1
@@ -4365,6 +4362,7 @@
     "bg": "transparent",
     "category": "consumable",
     "weight": 1,
+    "baseValue": 15,
     "consumable": {
       "effectId": "scroll_identify",
       "charges": 1
@@ -4380,6 +4378,7 @@
     "bg": "transparent",
     "category": "consumable",
     "weight": 1,
+    "baseValue": 10,
     "consumable": {
       "effectId": "food_ration",
       "charges": 1
@@ -4395,6 +4394,7 @@
     "bg": "transparent",
     "category": "consumable",
     "weight": 1,
+    "baseValue": 5,
     "consumable": {
       "effectId": "apple",
       "charges": 1
@@ -4545,6 +4545,7 @@
     "bg": "transparent",
     "category": "tool",
     "weight": 2,
+    "baseValue": 150,
     "zappable": {
       "effectId": "damage_10",
       "pattern": "beam",
@@ -4563,6 +4564,7 @@
     "bg": "transparent",
     "category": "tool",
     "weight": 2,
+    "baseValue": 150,
     "zappable": {
       "effectId": "damage_10",
       "pattern": "bolt",
@@ -4646,6 +4648,7 @@
     "weight": 1,
     "tags": [
       "bones",
+      "organic",
       "quest_item"
     ]
   }

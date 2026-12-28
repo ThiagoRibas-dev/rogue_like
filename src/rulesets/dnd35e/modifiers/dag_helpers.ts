@@ -33,6 +33,7 @@ export interface DnD35ActorStatDAGInput {
   readonly allowFlyInMediumArmorOrLoad?: boolean | undefined;
   readonly swimSpeedStepUp?: boolean | undefined;
   readonly halveMovementSpeed?: boolean | undefined;
+  readonly movementSpeedMultiplier?: number | undefined;
   readonly movementSpeedFromLandMultipliers?:
     Readonly<Partial<Record<'fly' | 'swim' | 'climb' | 'burrow', number>>> | undefined;
   readonly statModifiers?: ReadonlyArray<StatModifier> | undefined;
@@ -272,4 +273,39 @@ export function refineStage4AcBreakdownOriginLayers(
     ...resolution,
     byOriginLayer: nextByOriginLayer
   };
+}
+
+/** SRD Haste maximum speed multiplier (enhancement bonus capped at doubling normal speed). */
+export const HASTE_SPEED_CAP_MULTIPLIER = 2;
+
+/**
+ * Computes the effective additive speed bonus from a resolved speed breakdown, enforcing the SRD
+ * Haste enhancement cap (`<= normalSpeed`) whenever `hasteActive` is true.
+ *
+ * @param baseSpeed Actor baseline speed (in energy units or tactical feet).
+ * @param speedBreakdown Resolved typed modifier breakdown across speed target aliases.
+ * @param hasteActive Whether the actor currently has `effect:haste_active`.
+ * @returns Effective additive speed bonus after Haste enhancement capping.
+ */
+export function computeHasteCappedSpeedBonus(
+  baseSpeed: number,
+  speedBreakdown: StatResolutionBreakdown,
+  hasteActive: boolean
+): number {
+  let bonus = speedBreakdown.total;
+  if (!hasteActive || bonus <= 0) {
+    return bonus;
+  }
+  const nonEnhancementBonus = speedBreakdown.activeModifiers
+    .filter((m) => m.bonusType !== 'enhancement')
+    .reduce((sum, m) => sum + m.value, 0);
+  const normalSpeed = Math.max(0, baseSpeed + nonEnhancementBonus);
+  const maxHasteGain = Math.max(0, normalSpeed * (HASTE_SPEED_CAP_MULTIPLIER - 1));
+  const enhancementOverCap = speedBreakdown.activeModifiers
+    .filter((m) => m.bonusType === 'enhancement' && m.value > maxHasteGain)
+    .reduce((maxExcess, m) => Math.max(maxExcess, m.value - maxHasteGain), 0);
+  if (enhancementOverCap > 0) {
+    bonus -= enhancementOverCap;
+  }
+  return bonus;
 }

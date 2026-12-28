@@ -60,6 +60,7 @@ export function runContentParityAudit(projectRoot: string = DEFAULT_PROJECT_ROOT
   const driftScan = scanCampaignDrift(projectRoot, {
     baseStatusMap: rulesetScan.baseStatusMap,
     baseEffectsMap: rulesetScan.baseEffectsMap,
+    baseItemsMap: rulesetScan.baseItemsMap,
     knownConditionAndStatusIds: rulesetScan.knownConditionAndStatusIds,
     knownItemIds: rulesetScan.knownItemIds,
     knownEffectIds: rulesetScan.knownEffectIds

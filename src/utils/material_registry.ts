@@ -141,6 +141,78 @@ export const DEFAULT_CONSOLE_MATERIALS: Readonly<Record<string, MaterialDefiniti
     isMetal: false,
     repairToolTags: ['repair_tool', 'leatherwork_tool'],
     durability: { wearMultiplier: 0.65, baseHpMultiplier: 1.25, repairable: true }
+  },
+  cold_iron: {
+    id: 'cold_iron',
+    name: 'Cold Iron',
+    hardness: 10,
+    thermalConductivity: 0.8,
+    meltTempC: 1538,
+    isMetal: true,
+    structuralLoadCapacity: 18,
+    maxSpanTiles: 8,
+    repairToolTags: ['repair_tool', 'smithing_tool'],
+    durability: { wearMultiplier: 0.75, baseHpMultiplier: 1.35, repairable: true }
+  },
+  silver: {
+    id: 'silver',
+    name: 'Silver',
+    hardness: 8,
+    thermalConductivity: 0.95,
+    meltTempC: 962,
+    isMetal: true,
+    structuralLoadCapacity: 12,
+    maxSpanTiles: 6,
+    repairToolTags: ['repair_tool', 'smithing_tool'],
+    durability: { wearMultiplier: 1.1, baseHpMultiplier: 0.9, repairable: true }
+  },
+  alchemical_silver: {
+    id: 'alchemical_silver',
+    name: 'Alchemical Silver',
+    hardness: 8,
+    thermalConductivity: 0.95,
+    meltTempC: 962,
+    isMetal: true,
+    structuralLoadCapacity: 12,
+    maxSpanTiles: 6,
+    repairToolTags: ['repair_tool', 'smithing_tool'],
+    durability: { wearMultiplier: 1.0, baseHpMultiplier: 0.95, repairable: true }
+  },
+  bronze: {
+    id: 'bronze',
+    name: 'Bronze',
+    hardness: 9,
+    thermalConductivity: 0.75,
+    meltTempC: 950,
+    isMetal: true,
+    structuralLoadCapacity: 16,
+    maxSpanTiles: 7,
+    repairToolTags: ['repair_tool', 'smithing_tool'],
+    durability: { wearMultiplier: 0.85, baseHpMultiplier: 1.2, repairable: true }
+  },
+  copper: {
+    id: 'copper',
+    name: 'Copper',
+    hardness: 6,
+    thermalConductivity: 0.9,
+    meltTempC: 1085,
+    isMetal: true,
+    structuralLoadCapacity: 10,
+    maxSpanTiles: 5,
+    repairToolTags: ['repair_tool', 'smithing_tool'],
+    durability: { wearMultiplier: 1.15, baseHpMultiplier: 0.85, repairable: true }
+  },
+  brass: {
+    id: 'brass',
+    name: 'Brass',
+    hardness: 8,
+    thermalConductivity: 0.8,
+    meltTempC: 930,
+    isMetal: true,
+    structuralLoadCapacity: 14,
+    maxSpanTiles: 6,
+    repairToolTags: ['repair_tool', 'smithing_tool'],
+    durability: { wearMultiplier: 0.95, baseHpMultiplier: 1.05, repairable: true }
   }
 };
 
@@ -155,13 +227,13 @@ export function resolveMaterialRegistry(state: Readonly<GameState>): Readonly<Re
  * Resolves a single {@link MaterialDefinition} by ID across shipped Console defaults and campaign overrides.
  */
 export function resolveMaterialDefinition(
-  state: Readonly<GameState>,
+  state: Readonly<GameState> | undefined,
   materialId: string | undefined
 ): MaterialDefinition | undefined {
   if (!materialId) return undefined;
-  const normalized = materialId.trim();
+  const normalized = materialId.trim().toLowerCase();
   if (normalized.length === 0) return undefined;
-  const campaignMat = state.campaign.rules.materials?.[normalized];
+  const campaignMat = state?.campaign.rules.materials?.[normalized];
   const defaultMat = DEFAULT_CONSOLE_MATERIALS[normalized];
   if (campaignMat && defaultMat) {
     return {
@@ -182,22 +254,76 @@ export function resolveMaterialDefinition(
 
 /**
  * Deterministically checks whether an item/material should be treated as metallic using declarative
- * `MaterialDefinition.isMetal` and semantic tags (`'material:metal'` / `'material:non_metal'`),
- * replacing legacy hardcoded `NON_METAL_SPECIAL_MATERIALS` checks.
+ * `MaterialDefinition.isMetal` (`DEFAULT_CONSOLE_MATERIALS` + `campaign.rules.materials`) and semantic
+ * tags (`'material:<id>'`, `'material:metal'` / `'material:non_metal'`, `'metal'`), falling back to
+ * legacy `armorStats.isMetal` only when neither an explicit material ID nor material tags resolve it.
+ *
+ * Precedence:
+ * 1. Explicit `materialId` matching a registered material or `'metal'` / `'non_metal'`.
+ * 2. Explicit `'material:non_metal'` / `'non_metal'` tag (unconditional non-metal override).
+ * 3. Prefixed `'material:<id>'` tags (metallic wins if both metal & non-metal prefixed parts exist).
+ * 4. Specific bare registered material tags (metallic wins if both metal & non-metal bare parts exist;
+ *    non-metal specific material tag overrides generic `'metal'` / legacy `fallbackArmorIsMetal`).
+ * 5. Generic metal tags (`'material:metal'`, `'metal'`, `'metallic'`, `'armor_material:metal'`).
+ * 6. Legacy `fallbackArmorIsMetal`.
  */
 export function isMaterialMetallic(
-  state: Readonly<GameState>,
+  state: Readonly<GameState> | undefined,
   materialId: string | undefined,
   itemTags?: ReadonlyArray<string>,
   fallbackArmorIsMetal?: boolean
 ): boolean {
   if (materialId) {
-    const def = resolveMaterialDefinition(state, materialId);
+    const cleanId = materialId
+      .trim()
+      .toLowerCase()
+      .replace(/^material:/, '');
+    if (cleanId === 'non_metal') return false;
+    if (cleanId === 'metal' || cleanId === 'metallic') return true;
+    const def = resolveMaterialDefinition(state, cleanId);
     if (def?.isMetal !== undefined) {
       return def.isMetal;
     }
   }
-  if (itemTags?.includes('material:non_metal')) return false;
-  if (itemTags?.includes('material:metal') || itemTags?.includes('metal')) return true;
+  if (itemTags && itemTags.length > 0) {
+    let hasPrefixedPositive = false;
+    let hasPrefixedNegative = false;
+    let hasSpecificPositive = false;
+    let hasSpecificNegative = false;
+    let hasGenericPositive = false;
+
+    for (const rawTag of itemTags) {
+      const lower = rawTag.trim().toLowerCase();
+      if (lower === 'material:non_metal' || lower === 'non_metal') {
+        return false;
+      }
+      if (lower === 'material:metal' || lower === 'metal' || lower === 'metallic' || lower === 'armor_material:metal') {
+        hasGenericPositive = true;
+        continue;
+      }
+      const isPrefixed = lower.startsWith('material:');
+      const cleanToken = isPrefixed ? lower.slice('material:'.length) : lower;
+      const matDef = resolveMaterialDefinition(state, cleanToken);
+      if (matDef?.isMetal === false) {
+        if (isPrefixed) {
+          hasPrefixedNegative = true;
+        } else {
+          hasSpecificNegative = true;
+        }
+      } else if (matDef?.isMetal === true) {
+        if (isPrefixed) {
+          hasPrefixedPositive = true;
+        } else {
+          hasSpecificPositive = true;
+        }
+      }
+    }
+
+    if (hasPrefixedPositive) return true;
+    if (hasPrefixedNegative) return false;
+    if (hasSpecificPositive) return true;
+    if (hasSpecificNegative) return false;
+    if (hasGenericPositive) return true;
+  }
   return fallbackArmorIsMetal === true;
 }

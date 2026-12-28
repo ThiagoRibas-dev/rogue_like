@@ -6,7 +6,8 @@
     "fg": "#e74c3c",
     "bg": "transparent",
     "spriteId": "tile_red_stone_floor_1_red_bg",
-    "duration": 5,
+    "blocksSight": false,
+    "damagePerTurn": 5,
     "tags": [
       "fire"
     ]
@@ -18,7 +19,8 @@
     "fg": "#2ecc71",
     "bg": "transparent",
     "spriteId": "tile_blank_floor_dark_grey",
-    "duration": 6,
+    "blocksSight": true,
+    "statusEffectId": "poison",
     "tags": [
       "poison"
     ]

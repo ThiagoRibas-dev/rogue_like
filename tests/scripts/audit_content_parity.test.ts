@@ -54,6 +54,7 @@ describe('Milestone 235 — Content-Parity Scanner & Baseline Report', () => {
     const m241Issues = audit.baseline.findings.filter((f) => f.milestone === 'M241');
     const m245Issues = audit.baseline.findings.filter((f) => f.milestone === 'M245');
     const m250Issues = audit.baseline.findings.filter((f) => f.milestone === 'M250');
+    const m251Issues = audit.baseline.findings.filter((f) => f.milestone === 'M251');
     expect(necklaceIssues).toEqual([]);
     expect(healIssues).toEqual([]);
     expect(poisonSpellIssues).toEqual([]);
@@ -64,6 +65,7 @@ describe('Milestone 235 — Content-Parity Scanner & Baseline Report', () => {
     expect(m241Issues).toEqual([]);
     expect(m245Issues).toEqual([]);
     expect(m250Issues).toEqual([]);
+    expect(m251Issues).toEqual([]);
   });
 
   test('negative calibration: detects real live prose-only, dead tags, prefix drift, and campaign drift anomalies', () => {
@@ -90,8 +92,9 @@ describe('Milestone 235 — Content-Parity Scanner & Baseline Report', () => {
     expect(unrecognizedImmunity).toEqual([]);
 
     const tierADrift = audit.baseline.campaignDrift.filter((d) => d.tier === 'tier_a_rule_shadow');
-    expect(tierADrift.length).toBeGreaterThan(0);
-    expect(tierADrift.some((d) => d.code === 'shadow_copy_drifts_from_ruleset_base')).toBe(true);
+    const tierCDrift = audit.baseline.campaignDrift.filter((d) => d.tier === 'tier_c_content_ref');
+    expect(tierADrift).toEqual([]);
+    expect(tierCDrift).toEqual([]);
   });
 
   test('renders byte-identical Markdown and JSON matching committed baseline artifacts', () => {

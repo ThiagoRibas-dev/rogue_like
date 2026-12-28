@@ -10,9 +10,6 @@ import {
 } from '../constants/protocol_keys.constants.ts';
 import { SIZE_METRICS } from '../spatial/grid_geometry.ts';
 
-/** SRD Haste maximum speed multiplier (capped at 2x normal speed). */
-const HASTE_SPEED_CAP_MULTIPLIER = 2;
-
 /** SRD penalty (`-4`) applied to attack rolls and AC while squeezing in a narrow space. */
 const SQUEEZING_ATTACK_AND_AC_PENALTY = -4;
 
@@ -34,6 +31,7 @@ import {
 import { buildSizeEffectProviderModifiers, resolveEffectiveSizeCategory } from './ac_breakdown.ts';
 import {
   buildStage3CompoundEmittedModifier,
+  computeHasteCappedSpeedBonus,
   type DnD35ActorStatDAGInput,
   partitionDAGModifiers,
   refineStage4AcBreakdownOriginLayers
@@ -450,22 +448,10 @@ export function evaluateDnD35ActorStatDAG(input: DnD35ActorStatDAGInput): DnD35R
   const hasteActive = stageContext.selfTags?.includes(DND35E_COMBAT_EFFECT_TAG.HasteActive) === true;
 
   const computeEffectiveLandSpeed = (baseVal: number): number => {
-    let bonus = speedBreakdown.total;
-    if (hasteActive && bonus > 0) {
-      const nonEnhancementBonus = speedBreakdown.activeModifiers
-        .filter((m) => m.bonusType !== 'enhancement')
-        .reduce((sum, m) => sum + m.value, 0);
-      const normalSpeed = Math.max(0, baseVal + nonEnhancementBonus);
-      const maxHasteGain = Math.max(0, normalSpeed * (HASTE_SPEED_CAP_MULTIPLIER - 1));
-      const enhancementOverCap = speedBreakdown.activeModifiers
-        .filter((m) => m.bonusType === 'enhancement' && m.value > maxHasteGain)
-        .reduce((maxExcess, m) => Math.max(maxExcess, m.value - maxHasteGain), 0);
-      if (enhancementOverCap > 0) {
-        bonus -= enhancementOverCap;
-      }
-    }
+    const bonus = computeHasteCappedSpeedBonus(baseVal, speedBreakdown, hasteActive);
     const rawTotal = Math.max(0, baseVal + bonus);
-    return input.halveMovementSpeed === true ? Math.max(5, Math.floor(rawTotal / 10) * 5) : rawTotal;
+    const effectiveMultiplier = (input.halveMovementSpeed === true ? 0.5 : 1) * (input.movementSpeedMultiplier ?? 1);
+    return effectiveMultiplier !== 1 ? Math.max(5, Math.floor((rawTotal * effectiveMultiplier) / 5) * 5) : rawTotal;
   };
 
   const speed = computeEffectiveLandSpeed(rawBaseSpeed);

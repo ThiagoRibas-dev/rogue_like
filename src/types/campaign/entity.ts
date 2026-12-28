@@ -265,6 +265,8 @@ export const StatusEffectDefinitionSchema = z.object({
       speed: z.number().int().optional()
     })
     .optional(),
+  /** Optional multiplicative movement speed factor (e.g. `0.5` for half-speed limping, `2` for double speed). */
+  movementSpeedMultiplier: z.number().positive().max(10).optional(),
   customStatModifiers: z.array(LifeStageStatModifierSchema).optional(),
   perTurnDamage: z.number().int().nonnegative().optional(),
   perTurnHeal: z.number().int().nonnegative().optional(),

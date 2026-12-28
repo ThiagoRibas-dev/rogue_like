@@ -193,7 +193,7 @@ export function renderParityMarkdown(result: ParityAuditResult): string {
   lines.push(`### Tier A — Rule-Bearing Shadow-Copy Mechanical Drift (${tierA.length})`);
   lines.push('');
   lines.push(
-    '_Compares mechanical fields (ignoring cosmetic `fg`/`bg`/`spriteId`/`description`/`message`) across campaigns sharing the same `rulesetId`, plus `dnd35e` campaign shadow copies vs. `public/data/rulesets/dnd35e/{status,effects}.json`._'
+    '_Compares mechanical fields (ignoring cosmetic `fg`/`bg`/`spriteId`/`description`/`message`) across campaigns sharing the same `rulesetId`, plus `dnd35e` campaign shadow copies vs. `public/data/rulesets/dnd35e/{status,effects,items}.json`._'
   );
   lines.push('');
   lines.push(...renderDriftTable(tierA));

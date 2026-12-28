@@ -29,6 +29,7 @@ export interface RulesetScanOutput {
   readonly knownEffectIds: ReadonlySet<string>;
   readonly baseStatusMap: Readonly<Record<string, unknown>>;
   readonly baseEffectsMap: Readonly<Record<string, unknown>>;
+  readonly baseItemsMap: Readonly<Record<string, unknown>>;
 }
 
 interface MutableRegistryStats {
@@ -261,6 +262,8 @@ function hasGeneralBackingMechanics(
     'appliesStatusId',
     'planarTransit',
     'flags',
+    'conditionFlags',
+    'movementSpeedMultiplier',
     'perTurnDamage',
     'damageDice',
     'healingDice',
@@ -442,6 +445,11 @@ export function scanDnD35eRuleset(projectRoot: string, srcIndex: SrcConsumerInde
   const baseEffectsMap = existsSync(join(rulesetRoot, 'effects.json'))
     ? (JSON.parse(readFileSync(join(rulesetRoot, 'effects.json'), 'utf-8')) as Record<string, unknown>)
     : {};
+  const rawBaseItems = rawSystemContent['items'];
+  const baseItemsMap: Readonly<Record<string, unknown>> =
+    rawBaseItems && typeof rawBaseItems === 'object' && !Array.isArray(rawBaseItems)
+      ? (rawBaseItems as Record<string, unknown>)
+      : {};
 
   const knownConditionAndStatusIds = new Set<string>([
     ...VIRTUAL_CONDITION_TOKENS,
@@ -1001,6 +1009,7 @@ export function scanDnD35eRuleset(projectRoot: string, srcIndex: SrcConsumerInde
     knownItemIds,
     knownEffectIds,
     baseStatusMap,
-    baseEffectsMap
+    baseEffectsMap,
+    baseItemsMap
   };
 }

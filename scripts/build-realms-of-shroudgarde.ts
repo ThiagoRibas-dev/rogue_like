@@ -250,11 +250,32 @@ writeJson('trait_registry.json', traitRegistry);
 // 8. STATUS & EFFECTS & AI & FIELDS & REACTIONS
 // ─────────────────────────────────────────────────────────────────────────────
 const status = {
-  poison: { id: 'poison', name: 'Poisoned', description: 'Taking periodic poison damage.', color: '#2ecc71', perTurnDamage: 2, flags: {} },
-  haste: { id: 'haste', name: 'Haste', description: 'Moving and attacking with supernatural swiftness.', color: '#3498db', statModifiers: { speed: 30 }, flags: {} },
-  confusion: { id: 'confusion', name: 'Confused', description: 'Disoriented and erratic.', color: '#9b59b6', flags: { confused: true } },
-  regeneration: { id: 'regeneration', name: 'Regenerating', description: 'Slowly recovering health over time.', color: '#2ecc71', perTurnHeal: 2, flags: {} },
-  bless: { id: 'bless', name: 'Blessed', description: 'Divine inspiration grants +1 to attack rolls.', color: '#f1c40f', statModifiers: { attack: 1 }, flags: {} }
+  haste: {
+    id: 'haste',
+    name: 'Haste',
+    description: 'Moving and attacking with supernatural swiftness.',
+    color: '#3498db',
+    detrimental: false,
+    statModifiers: { speed: 30 },
+    customStatModifiers: [{ id: 'haste_speed', targetStat: 'speed', value: 30, bonusType: 'enhancement', category: 'general' }]
+  },
+  confusion: {
+    id: 'confusion',
+    name: 'Confused',
+    description: 'Disoriented and erratic.',
+    color: '#9b59b6',
+    detrimental: true,
+    flags: { confused: true }
+  },
+  bless: {
+    id: 'bless',
+    name: 'Blessed',
+    description: 'Divine inspiration grants +1 to attack rolls.',
+    color: '#f1c40f',
+    detrimental: false,
+    statModifiers: { attack: 1 },
+    customStatModifiers: [{ id: 'bless_attack', targetStat: 'attack', value: 1, bonusType: 'morale', category: 'general' }]
+  }
 };
 writeJson('status.json', status);
 
@@ -278,8 +299,8 @@ const ai = {
 writeJson('ai.json', ai);
 
 const fields = {
-  fire_field: { id: 'fire_field', name: 'Roaring Flame', glyph: '^', fg: '#e74c3c', bg: 'transparent', spriteId: 'tile_red_stone_floor_1_red_bg', duration: 5, tags: ['fire'] },
-  poison_cloud: { id: 'poison_cloud', name: 'Noxious Vapor', glyph: '*', fg: '#2ecc71', bg: 'transparent', spriteId: 'tile_blank_floor_dark_grey', duration: 6, tags: ['poison'] }
+  fire_field: { id: 'fire_field', name: 'Roaring Flame', glyph: '^', fg: '#e74c3c', bg: 'transparent', spriteId: 'tile_red_stone_floor_1_red_bg', blocksSight: false, damagePerTurn: 5, tags: ['fire'] },
+  poison_cloud: { id: 'poison_cloud', name: 'Noxious Vapor', glyph: '*', fg: '#2ecc71', bg: 'transparent', spriteId: 'tile_blank_floor_dark_grey', blocksSight: true, statusEffectId: 'poison', tags: ['poison'] }
 };
 writeJson('fields.json', fields);
 

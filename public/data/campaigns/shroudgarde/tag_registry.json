@@ -503,5 +503,10 @@
     "category": "trait",
     "color": "#38bdf8",
     "description": "Familial kinship bond."
+  },
+  "organic": {
+    "category": "item",
+    "color": "#84cc16",
+    "description": "Organic biological matter consumable by scavenging traits."
   }
 }

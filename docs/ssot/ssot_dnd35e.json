@@ -2582,7 +2582,9 @@
       "PartitionedDAGModifiers",
       "partitionDAGModifiers",
       "buildStage3CompoundEmittedModifier",
-      "refineStage4AcBreakdownOriginLayers"
+      "refineStage4AcBreakdownOriginLayers",
+      "HASTE_SPEED_CAP_MULTIPLIER",
+      "computeHasteCappedSpeedBonus"
     ],
     "ownershipBoundary": {
       "includes": "Pure implementation and exports for src/rulesets/dnd35e/modifiers/dag_helpers.ts.",

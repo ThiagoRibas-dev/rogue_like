@@ -423,69 +423,6 @@
       "charges": 1
     }
   },
-  "fresh_milk": {
-    "spriteId": "item_red_potion",
-    "id": "fresh_milk",
-    "name": "Pail of Fresh Milk",
-    "unidentifiedName": "Milk",
-    "description": "Rich dairy milk collected from a well-fed homestead cow.",
-    "glyph": "!",
-    "fg": "#f8fafc",
-    "bg": "transparent",
-    "category": "consumable",
-    "weight": 1,
-    "baseValue": 24,
-    "tags": [
-      "produce",
-      "food",
-      "dairy",
-      "haulable"
-    ],
-    "consumable": {
-      "effectId": "food_ration",
-      "charges": 1
-    }
-  },
-  "raw_wool": {
-    "spriteId": "tile_large_rock_1",
-    "id": "raw_wool",
-    "name": "Fleece of Raw Wool",
-    "unidentifiedName": "Wool",
-    "description": "Thick, clean fleece shorn from a pasture sheep.",
-    "glyph": "*",
-    "fg": "#f1f5f9",
-    "bg": "transparent",
-    "category": "tool",
-    "weight": 2,
-    "baseValue": 32,
-    "tags": [
-      "produce",
-      "textile",
-      "haulable"
-    ]
-  },
-  "barn_egg": {
-    "spriteId": "item_apple",
-    "id": "barn_egg",
-    "name": "Fresh Barn Egg",
-    "unidentifiedName": "Egg",
-    "description": "A speckled farm egg gathered from the coop.",
-    "glyph": "o",
-    "fg": "#fef3c7",
-    "bg": "transparent",
-    "category": "consumable",
-    "weight": 0.3,
-    "baseValue": 14,
-    "tags": [
-      "produce",
-      "food",
-      "haulable"
-    ],
-    "consumable": {
-      "effectId": "food_ration",
-      "charges": 1
-    }
-  },
   "moonleaf_seed": {
     "id": "moonleaf_seed",
     "name": "Moonleaf Spores",

@@ -6,6 +6,11 @@ import { addMessage, MessageLogCategory } from '../../systems/message.system.ts'
 import { collectActiveDeityFavorBoons } from '../../systems/religion.system.ts';
 import { collectActiveLifeStageEffects } from '../../systems/lifecycle/age_stage.system.ts';
 import { collectActiveBondTacticalSynergies } from '../../systems/social/bond_synergies.ts';
+import {
+  collectSuspendedStatusSets,
+  isStatusEffectSuspended,
+  resolveStatusMovementSpeedMultiplier
+} from '../../systems/status/status_condition_semantics.ts';
 
 /** Default actor speed when ActorComponent is absent. */
 const DEFAULT_CLASSIC_ACTOR_SPEED = 100;
@@ -96,8 +101,11 @@ export function computeClassicEffectiveStats(state: GameState, entityId: EntityI
 
   const statuses = getComponent(state, entityId, ComponentType.StatusEffects);
   if (statuses) {
+    const suspended = collectSuspendedStatusSets(statuses.activeEffects);
     for (const active of statuses.activeEffects) {
-      const def = state.campaign.status[active.effectId];
+      if (active.duration <= 0 && active.isPermanent !== true) continue;
+      const def = state.campaign.status[active.baseStatusId ?? active.effectId];
+      if (isStatusEffectSuspended(active, def, suspended)) continue;
       if (def?.statModifiers) {
         attackBonus += def.statModifiers.attack ?? 0;
         defenseBonus += def.statModifiers.defense ?? 0;
@@ -165,11 +173,18 @@ export function computeClassicEffectiveStats(state: GameState, entityId: EntityI
     }
   }
 
+  const statusSpeedMultiplier = resolveStatusMovementSpeedMultiplier(state, entityId);
+  const rawFinalSpeed = Math.max(0, finalSpeed);
+  const scaledFinalSpeed =
+    statusSpeedMultiplier !== 1 && rawFinalSpeed > 0
+      ? Math.max(1, Math.floor(rawFinalSpeed * statusSpeedMultiplier))
+      : rawFinalSpeed;
+
   return {
     attack: Math.max(0, finalAttack),
     defense: Math.max(0, finalDefense),
     maxHp: Math.max(MIN_EFFECTIVE_MAX_HP, finalMaxHp),
-    speed: Math.max(0, finalSpeed)
+    speed: scaledFinalSpeed
   };
 }
 

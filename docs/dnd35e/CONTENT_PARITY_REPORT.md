@@ -5,16 +5,16 @@
 ## 1. Executive Summary
 
 - **Ruleset files scanned:** **1843** JSON files across **21** subdirectories + **12** top-level files (`public/data/rulesets/dnd35e/`).
-- **Units evaluated:** **2509** (class `featureDetails` entries scored individually).
-- **Actionable findings (non-`wired`):** **73**
-- **Campaigns scanned:** **5** (`default`, `dnd35e-crypt`, `megacampaign`, `realms-of-shroudgarde`, `shroudgarde`) — **50** drift records across Tiers A–C.
+- **Units evaluated:** **2511** (class `featureDetails` entries scored individually).
+- **Actionable findings (non-`wired`):** **72**
+- **Campaigns scanned:** **5** (`default`, `dnd35e-crypt`, `megacampaign`, `realms-of-shroudgarde`, `shroudgarde`) — **34** drift records across Tiers A–C.
 
 ### Classification Totals (Unit-Level)
 
 | Classification | Units |
 | --- | ---: |
-| `wired` | 2312 |
-| `prose-only` | 73 |
+| `wired` | 2315 |
+| `prose-only` | 72 |
 | `tag-or-schema-mismatch` | 0 |
 | `missing-reference` | 0 |
 | `intentionally-narrative` | 124 |
@@ -23,7 +23,7 @@
 
 | Remediation Triage | Findings |
 | --- | ---: |
-| Pure JSON Fixes (`json-only`) | 72 |
+| Pure JSON Fixes (`json-only`) | 71 |
 | Engine Primitive Gaps (`engine-primitive-gap`) | 0 |
 | Schema & Tag Alignment (`schema-or-tag-alignment`) | 0 |
 | Cross-Campaign Drift (`cross-campaign-drift`) | 0 |
@@ -61,7 +61,7 @@
 | `species_compatibility.json` | 1 | 15 | 15 | 0 | 0 | 0 | 0 |
 | `spells` | 552 | 552 | 552 | 0 | 0 | 0 | 0 |
 | `stage_tables.json` | 1 | 19 | 19 | 0 | 0 | 0 | 0 |
-| `status.json` | 1 | 13 | 12 | 1 | 0 | 0 | 0 |
+| `status.json` | 1 | 15 | 15 | 0 | 0 | 0 | 0 |
 | `subtypes` | 25 | 25 | 25 | 0 | 0 | 0 | 0 |
 | `templates` | 16 | 16 | 16 | 0 | 0 | 0 | 0 |
 | `truename_utterances` | 3 | 3 | 3 | 0 | 0 | 0 | 0 |
@@ -86,7 +86,7 @@
 | **M248** | Spells — Evocation, Enchantment & Illusion | 0 | 0 | 0 | 0 | 0 |
 | **M249** | Spells — Transmutation | 0 | 0 | 0 | 0 | 0 |
 | **M250** | Items, Item Enhancements & Crafting Rules | 0 | 0 | 0 | 0 | 0 |
-| **M251** | Ruleset Status/Effects & All 5 Campaigns Alignment | 1 | 0 | 0 | 1 | 0 |
+| **M251** | Ruleset Status/Effects & All 5 Campaigns Alignment | 0 | 0 | 0 | 0 | 0 |
 
 ## 4. Prioritized Backlog by Milestone (`M236`–`M251`)
 
@@ -241,13 +241,9 @@ _0 automated findings — perform manual SRD spot-check during milestone audit._
 
 _0 automated findings — perform manual SRD spot-check during milestone audit._
 
-### M251 — Ruleset Status/Effects & All 5 Campaigns Alignment (1 findings)
+### M251 — Ruleset Status/Effects & All 5 Campaigns Alignment (0 findings)
 
-#### Pure JSON Fixes (1)
-
-| Entry | Classification | Confidence | Code | Details |
-| --- | --- | --- | --- | --- |
-| `status.json/limping` | `prose-only` | `high` | `prose_only_status` | Status "limping" describes mechanics (dc_check, healing_or_damage) with no statModifiers/saveModifiers/customStatModifiers/flags/perTurnDamage. *(evidence: `Foot wound reduces movement speed until treated with a DC 15 Heal check or 8-hou`)* |
+_0 automated findings — perform manual SRD spot-check during milestone audit._
 
 ## 5. Cross-Campaign Drift Diff (All 5 Campaigns — M251)
 
@@ -261,35 +257,13 @@ _0 automated findings — perform manual SRD spot-check during milestone audit._
 | `realms-of-shroudgarde` | `dnd35e` | 45 | no |
 | `shroudgarde` | `classic` | 46 | no |
 
-### Tier A — Rule-Bearing Shadow-Copy Mechanical Drift (21)
+### Tier A — Rule-Bearing Shadow-Copy Mechanical Drift (0)
 
-_Compares mechanical fields (ignoring cosmetic `fg`/`bg`/`spriteId`/`description`/`message`) across campaigns sharing the same `rulesetId`, plus `dnd35e` campaign shadow copies vs. `public/data/rulesets/dnd35e/{status,effects}.json`._
+_Compares mechanical fields (ignoring cosmetic `fg`/`bg`/`spriteId`/`description`/`message`) across campaigns sharing the same `rulesetId`, plus `dnd35e` campaign shadow copies vs. `public/data/rulesets/dnd35e/{status,effects,items}.json`._
 
-| Ruleset Group | File | Entry | Code | Summary |
-| --- | --- | --- | --- | --- |
-| `classic` | `fields.json` | `smoke` | `shared_entry_mechanical_drift` | fields.json[smoke] differs mechanically across classic campaigns (default vs megacampaign vs shroudgarde) on: tags |
-| `classic` | `items.json` | `apple` | `shared_entry_mechanical_drift` | items.json[apple] differs mechanically across classic campaigns (default vs megacampaign vs shroudgarde) on: baseValue |
-| `classic` | `items.json` | `bones` | `shared_entry_mechanical_drift` | items.json[bones] differs mechanically across classic campaigns (default vs megacampaign) on: tags |
-| `classic` | `items.json` | `food_ration` | `shared_entry_mechanical_drift` | items.json[food_ration] differs mechanically across classic campaigns (default vs megacampaign vs shroudgarde) on: baseValue |
-| `classic` | `items.json` | `hay_bale` | `shared_entry_mechanical_drift` | items.json[hay_bale] differs mechanically across classic campaigns (default vs shroudgarde) on: tags |
-| `classic` | `items.json` | `health_potion` | `shared_entry_mechanical_drift` | items.json[health_potion] differs mechanically across classic campaigns (default vs megacampaign vs shroudgarde) on: baseValue |
-| `classic` | `items.json` | `potion_haste` | `shared_entry_mechanical_drift` | items.json[potion_haste] differs mechanically across classic campaigns (default vs megacampaign vs shroudgarde) on: baseValue |
-| `classic` | `items.json` | `scroll_identify` | `shared_entry_mechanical_drift` | items.json[scroll_identify] differs mechanically across classic campaigns (default vs megacampaign vs shroudgarde) on: baseValue |
-| `classic` | `items.json` | `short_sword` | `shared_entry_mechanical_drift` | items.json[short_sword] differs mechanically across classic campaigns (default vs megacampaign) on: baseValue, equippable, tags, weight |
-| `classic` | `items.json` | `wand_of_fire` | `shared_entry_mechanical_drift` | items.json[wand_of_fire] differs mechanically across classic campaigns (default vs megacampaign vs shroudgarde) on: baseValue, zappable |
-| `classic` | `items.json` | `wand_of_lightning` | `shared_entry_mechanical_drift` | items.json[wand_of_lightning] differs mechanically across classic campaigns (default vs megacampaign vs shroudgarde) on: baseValue, zappable |
-| `classic` | `rules.json` | _(file)_ | `rule_config_drift` | rules.json diverges across classic campaigns (default, megacampaign, shroudgarde) on keys: blueprints, cadence, calendarFestivals, corpse, craftingRecipes, lifeSim, macroWorld, map |
-| `classic` | `status.json` | `poison` | `shared_entry_mechanical_drift` | status.json[poison] differs mechanically across classic campaigns (default vs megacampaign vs shroudgarde) on: resistedByStatusIds, secondaryDamage, secondarySaveDc, secondaryTriggerAfterTurns, tags |
-| `classic` | `tag_registry.json` | _(file)_ | `rule_config_drift` | tag_registry.json diverges across classic campaigns (default, megacampaign, shroudgarde) on keys: adamantium, air, alchemical, amphibious, animal, antitoxin, appetizer, bandit |
-| `dnd35e_vs_ruleset_base` | `status.json` | `poison` | `shadow_copy_drifts_from_ruleset_base` | Campaign "realms-of-shroudgarde" status.json[poison] shadows rulesets/dnd35e/status.json with mechanical diffs on: detrimental, flags, resistedByStatusIds, secondaryDamage, secondarySaveDc, secondaryTriggerAfterTurns, tags |
-| `dnd35e` | `rules.json` | _(file)_ | `rule_config_drift` | rules.json diverges across dnd35e campaigns (dnd35e-crypt, realms-of-shroudgarde) on keys: corpse, currency, lifeSim, macroWorld, map, psychology, reputation, restPressure |
-| `dnd35e` | `status.json` | `confusion` | `shared_entry_mechanical_drift` | status.json[confusion] differs mechanically across dnd35e campaigns (dnd35e-crypt vs realms-of-shroudgarde) on: detrimental |
-| `dnd35e` | `status.json` | `haste` | `shared_entry_mechanical_drift` | status.json[haste] differs mechanically across dnd35e campaigns (dnd35e-crypt vs realms-of-shroudgarde) on: detrimental, flags, statModifiers |
-| `dnd35e` | `status.json` | `poison` | `shared_entry_mechanical_drift` | status.json[poison] differs mechanically across dnd35e campaigns (dnd35e-crypt vs realms-of-shroudgarde) on: detrimental, flags, resistedByStatusIds, secondaryDamage, secondarySaveDc, secondaryTriggerAfterTurns, tags |
-| `dnd35e` | `tag_registry.json` | _(file)_ | `rule_config_drift` | tag_registry.json diverges across dnd35e campaigns (dnd35e-crypt, realms-of-shroudgarde) on keys: arcane, artifact, black_market, boss, chasm, clergy, cohort_eligible, contraband |
-| `dnd35e` | `trait_registry.json` | _(file)_ | `rule_config_drift` | trait_registry.json diverges across dnd35e campaigns (dnd35e-crypt, realms-of-shroudgarde) on keys: corrupted, elite |
+_None detected._
 
-### Tier B — World & Simulation Policy Key-Set Divergence (29)
+### Tier B — World & Simulation Policy Key-Set Divergence (34)
 
 | Ruleset Group | File | Entry | Code | Summary |
 | --- | --- | --- | --- | --- |
@@ -304,9 +278,11 @@ _Compares mechanical fields (ignoring cosmetic `fg`/`bg`/`spriteId`/`description
 | `classic` | `phase_blocks.json` | _(file)_ | `policy_keyset_divergence` | phase_blocks.json entry key sets differ across classic campaigns (default:2, megacampaign:0, shroudgarde:2). |
 | `classic` | `policies.json` | _(file)_ | `policy_keyset_divergence` | policies.json entry key sets differ across classic campaigns (default:6, shroudgarde:3). |
 | `classic` | `preference_pools.json` | _(file)_ | `policy_keyset_divergence` | preference_pools.json entry key sets differ across classic campaigns (default:3, shroudgarde:2). |
+| `classic` | `rules.json` | _(file)_ | `policy_keyset_divergence` | rules.json entry key sets differ across classic campaigns (default:16, megacampaign:3, shroudgarde:9). |
 | `classic` | `schedules.json` | _(file)_ | `policy_keyset_divergence` | schedules.json entry key sets differ across classic campaigns (default:1, shroudgarde:4). |
 | `classic` | `schemes.json` | _(file)_ | `policy_keyset_divergence` | schemes.json entry key sets differ across classic campaigns (default:1, megacampaign:0, shroudgarde:1). |
 | `classic` | `spawn_pools.json` | _(file)_ | `policy_keyset_divergence` | spawn_pools.json entry key sets differ across classic campaigns (default:7, megacampaign:5, shroudgarde:18). |
+| `classic` | `tag_registry.json` | _(file)_ | `policy_keyset_divergence` | tag_registry.json entry key sets differ across classic campaigns (default:116, megacampaign:79, shroudgarde:102). |
 | `classic` | `triggers.json` | _(file)_ | `policy_keyset_divergence` | triggers.json entry key sets differ across classic campaigns (default:4, megacampaign:0, shroudgarde:1). |
 | `classic` | `villains.json` | _(file)_ | `policy_keyset_divergence` | villains.json entry key sets differ across classic campaigns (default:1, megacampaign:0, shroudgarde:1). |
 | `dnd35e` | `agreements.json` | _(file)_ | `policy_keyset_divergence` | agreements.json entry key sets differ across dnd35e campaigns (dnd35e-crypt:2, realms-of-shroudgarde:0). |
@@ -317,8 +293,11 @@ _Compares mechanical fields (ignoring cosmetic `fg`/`bg`/`spriteId`/`description
 | `dnd35e` | `factions.json` | _(file)_ | `policy_keyset_divergence` | factions.json entry key sets differ across dnd35e campaigns (dnd35e-crypt:5, realms-of-shroudgarde:13). |
 | `dnd35e` | `nemesis_hierarchies.json` | _(file)_ | `policy_keyset_divergence` | nemesis_hierarchies.json entry key sets differ across dnd35e campaigns (dnd35e-crypt:2, realms-of-shroudgarde:2). |
 | `dnd35e` | `phase_blocks.json` | _(file)_ | `policy_keyset_divergence` | phase_blocks.json entry key sets differ across dnd35e campaigns (dnd35e-crypt:2, realms-of-shroudgarde:2). |
+| `dnd35e` | `rules.json` | _(file)_ | `policy_keyset_divergence` | rules.json entry key sets differ across dnd35e campaigns (dnd35e-crypt:9, realms-of-shroudgarde:8). |
 | `dnd35e` | `schemes.json` | _(file)_ | `policy_keyset_divergence` | schemes.json entry key sets differ across dnd35e campaigns (dnd35e-crypt:1, realms-of-shroudgarde:2). |
 | `dnd35e` | `spawn_pools.json` | _(file)_ | `policy_keyset_divergence` | spawn_pools.json entry key sets differ across dnd35e campaigns (dnd35e-crypt:7, realms-of-shroudgarde:9). |
+| `dnd35e` | `tag_registry.json` | _(file)_ | `policy_keyset_divergence` | tag_registry.json entry key sets differ across dnd35e campaigns (dnd35e-crypt:224, realms-of-shroudgarde:266). |
+| `dnd35e` | `trait_registry.json` | _(file)_ | `policy_keyset_divergence` | trait_registry.json entry key sets differ across dnd35e campaigns (dnd35e-crypt:2, realms-of-shroudgarde:3). |
 | `dnd35e` | `trigger_templates.json` | _(file)_ | `policy_keyset_divergence` | trigger_templates.json entry key sets differ across dnd35e campaigns (dnd35e-crypt:2, realms-of-shroudgarde:0). |
 | `dnd35e` | `triggers.json` | _(file)_ | `policy_keyset_divergence` | triggers.json entry key sets differ across dnd35e campaigns (dnd35e-crypt:4, realms-of-shroudgarde:0). |
 | `dnd35e` | `villains.json` | _(file)_ | `policy_keyset_divergence` | villains.json entry key sets differ across dnd35e campaigns (dnd35e-crypt:1, realms-of-shroudgarde:2). |

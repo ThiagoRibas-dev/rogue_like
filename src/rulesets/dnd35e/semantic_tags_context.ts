@@ -16,6 +16,7 @@ import {
 } from '../../types/components.types.ts';
 import type { EntityId, GameState } from '../../types/game-state.types.ts';
 import { isHostile } from '../../utils/faction.ts';
+import { isMaterialMetallic } from '../../utils/material_registry.ts';
 import { computeActorCarriedWeightLbs, computeEncumbranceState } from './combat/tactical_doctrine.ts';
 import { resolveEffectiveArmorStats } from './equipment/special_materials.ts';
 import { resolveEffectiveItemDefinition } from './equipment/item_inheritance.ts';
@@ -115,7 +116,7 @@ export function resolveEntitySituationalTagContext(
       const itemDef = resolveEffectiveItemDefinition(rawItemDef, itemsRegistry, itemComp);
 
       const itemTags = itemDef.tags ?? [];
-      const effectiveArmor = resolveEffectiveArmorStats(itemDef);
+      const effectiveArmor = resolveEffectiveArmorStats(itemDef, { state });
       if (effectiveArmor) {
         if (effectiveArmor.isMetal) {
           isMetalArmorOrShield = true;
@@ -135,13 +136,28 @@ export function resolveEntitySituationalTagContext(
         continue;
       }
 
-      if (itemTags.includes('metal') || itemTags.includes('armor_material:metal')) {
-        isMetalArmorOrShield = true;
+      const isFallbackShield =
+        (slot.slotType === 'off_hand' || itemTags.includes('shield')) &&
+        ((itemDef.equippable?.defenseBonus ?? 0) > 0 || itemTags.includes('shield'));
+      if (isFallbackShield) {
+        hasShield = true;
       }
-      if (slot.slotType === 'off_hand' || itemTags.includes('shield')) {
-        if ((itemDef.equippable?.defenseBonus ?? 0) > 0 || itemTags.includes('shield')) {
-          hasShield = true;
-        }
+      const isFallbackArmorSlot =
+        slot.slotType === 'torso' ||
+        slot.slotType === 'body' ||
+        itemDef.category === 'armor' ||
+        itemTags.includes('armor') ||
+        itemTags.includes(DND35E_ARMOR_TAG.Light) ||
+        itemTags.includes(DND35E_ARMOR_TAG.Medium) ||
+        itemTags.includes(DND35E_ARMOR_TAG.Heavy) ||
+        itemTags.includes('light_armor') ||
+        itemTags.includes('medium_armor') ||
+        itemTags.includes('heavy_armor');
+      if (
+        (isFallbackShield || isFallbackArmorSlot) &&
+        isMaterialMetallic(state, itemComp?.specialMaterial ?? itemDef.specialMaterial, itemTags, false)
+      ) {
+        isMetalArmorOrShield = true;
       }
       if (slot.slotType === 'torso' || slot.slotType === 'body' || (itemDef.equippable?.defenseBonus ?? 0) > 0) {
         const defBonus = itemDef.equippable?.defenseBonus ?? 0;
@@ -162,16 +178,19 @@ export function resolveEntitySituationalTagContext(
           rawCat = 'light';
         }
         if (rawCat) {
-          const fallbackStats = resolveEffectiveArmorStats({
-            ...itemDef,
-            armorStats: {
-              armorCategory: rawCat,
-              armorBonus: defBonus,
-              maxDexBonus: null,
-              armorCheckPenalty: 0,
-              arcaneSpellFailure: 0
-            }
-          });
+          const fallbackStats = resolveEffectiveArmorStats(
+            {
+              ...itemDef,
+              armorStats: {
+                armorCategory: rawCat,
+                armorBonus: defBonus,
+                maxDexBonus: null,
+                armorCheckPenalty: 0,
+                arcaneSpellFailure: 0
+              }
+            },
+            { state }
+          );
           const effectiveCat = fallbackStats?.effectiveCategory ?? rawCat;
           if (effectiveCat === 'heavy') armorCategory = 'heavy';
           else if (effectiveCat === 'medium' && armorCategory !== 'heavy') armorCategory = 'medium';

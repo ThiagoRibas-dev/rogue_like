@@ -8,6 +8,7 @@ import { DEFAULT_ACTOR_TURN_DURATION } from '../../../constants/scheduler.consta
 import { getComponent } from '../../../core/ecs/ecs_core.ts';
 import { isEquipmentSlotBlocked } from '../../../systems/inventory/equipment_slots.ts';
 import { matchesEntityTagCondition } from '../../../systems/reaction.system.ts';
+import { resolveStatusMovementSpeedMultiplier } from '../../../systems/status/status_condition_semantics.ts';
 import {
   ComponentType,
   type EquipmentComponent,
@@ -22,11 +23,13 @@ import { createRoundActionBudget } from '../action_economy.ts';
 import { evaluateVitalityStatus } from '../combat/damage_vitality.ts';
 import {
   DND35E_ARMOR_TAG,
+  DND35E_COMBAT_EFFECT_TAG,
   DND35E_LOAD_TAG,
   DND35E_RULE_KEY,
   DND35E_TRAIT_TAG
 } from '../constants/protocol_keys.constants.ts';
 import { resolveEffectiveItemDefinition } from '../equipment/item_inheritance.ts';
+import { computeHasteCappedSpeedBonus } from '../modifiers/dag_helpers.ts';
 import { resolveTypedModifiersWithBreakdown } from '../modifiers/stacking_engine.ts';
 import { computeTacticalLandSpeedWithArmor } from '../spatial/footprint_resolver.ts';
 import { FEET_PER_GRID_SQUARE } from '../spatial/grid_geometry.ts';
@@ -168,29 +171,29 @@ export function computeActorTacticalLandSpeedFt(
   entityId: EntityId,
   baseLandSpeedFt: number | undefined
 ): number {
-  const actor = getComponent(state, entityId, ComponentType.Actor);
   const overlay = getComponent(state, entityId, ComponentType.PropertyOverlay) as PropertyOverlayComponent | undefined;
   const dagEval = evaluateDnD35eEntityDAG(state, entityId);
   const selfTags = dagEval?.selfTags ?? [];
   if (selfTags.includes(DND35E_LOAD_TAG.Overloaded)) {
     return OVERLOADED_TACTICAL_SPEED_FT;
   }
-  const baseActorSpeed = actor?.speed ?? FULL_ROUND_ENERGY_COST;
-  const resolvedSpeed = dagEval?.dagResult.speed ?? baseActorSpeed;
+  const effectiveLandFt = overlay?.movementModesOverride?.land ?? baseLandSpeedFt ?? BASELINE_LAND_SPEED_FT;
   const ruleOverrides = dagEval?.ruleOverrides ?? [];
   const hasHalveRuleOverride = ruleOverrides.some(
     (r) => r.ruleKey === DND35E_RULE_KEY.HalveMovementSpeed && r.value === true
   );
-  // Avoid double-halving: when HalveMovementSpeed is active, dagResult.speed is already halved in dag_resolver.
-  // Compute the unhalved bonus delta here so armor reduction and the single halving step apply once in RAW order.
-  const speedBonusFt = hasHalveRuleOverride
-    ? resolveTypedModifiersWithBreakdown(
-        (dagEval?.statModifiers ?? []).filter((m) => m.targetStat === 'speed'),
-        { selfTags }
-      ).total
-    : resolvedSpeed - baseActorSpeed;
-  const effectiveLandFt = overlay?.movementModesOverride?.land ?? baseLandSpeedFt ?? BASELINE_LAND_SPEED_FT;
-  const unadjustedSpeedFt = effectiveLandFt + speedBonusFt;
+  // Resolve additive speed modifiers directly against tactical land speed (with Haste 2x cap)
+  // so armor reduction and combined multiplicative speed factors apply once in RAW order.
+  const statusSpeedMultiplier = resolveStatusMovementSpeedMultiplier(state, entityId);
+  const speedBreakdown = resolveTypedModifiersWithBreakdown(
+    (dagEval?.statModifiers ?? []).filter(
+      (m) => m.targetStat === 'speed' || m.targetStat === 'land_speed' || m.targetStat === 'speed:land'
+    ),
+    { selfTags }
+  );
+  const hasteActive = selfTags.includes(DND35E_COMBAT_EFFECT_TAG.HasteActive);
+  const speedBonusFt = computeHasteCappedSpeedBonus(effectiveLandFt, speedBreakdown, hasteActive);
+  const unadjustedSpeedFt = Math.max(0, effectiveLandFt + speedBonusFt);
   const ignoreMediumArmorSpeedPenalty = ruleOverrides.some(
     (r) => r.ruleKey === DND35E_RULE_KEY.IgnoreMediumArmorSpeedPenalty && r.value === true
   );
@@ -206,9 +209,14 @@ export function computeActorTacticalLandSpeedFt(
     hasUnencumberedSpeedTrait
   );
   const isSlowedHalfSpeed = selfTags.includes('condition:slowed') || hasHalveRuleOverride;
-  const speedAfterSlowFt = isSlowedHalfSpeed
-    ? Math.max(FEET_PER_GRID_SQUARE, Math.floor(armorAdjustedFt / 2 / FEET_PER_GRID_SQUARE) * FEET_PER_GRID_SQUARE)
-    : armorAdjustedFt;
+  const effectiveSpeedMultiplier = (isSlowedHalfSpeed ? 0.5 : 1) * statusSpeedMultiplier;
+  const speedAfterSlowFt =
+    effectiveSpeedMultiplier !== 1
+      ? Math.max(
+          FEET_PER_GRID_SQUARE,
+          Math.floor((armorAdjustedFt * effectiveSpeedMultiplier) / FEET_PER_GRID_SQUARE) * FEET_PER_GRID_SQUARE
+        )
+      : armorAdjustedFt;
   const stealthDoctrine = getComponent(state, entityId, ComponentType.TacticalDoctrine) as
     TacticalDoctrineComponent | undefined;
   if (stealthDoctrine?.stealth?.isStealthed === true && stealthDoctrine.stealth.fastStealth !== true) {

@@ -332,7 +332,8 @@ export function DnD35eWorkbenchModal({ state }: DnD35eWorkbenchModalProps): JSX.
                           activeComp,
                           enh,
                           existingEnhs,
-                          craftingRules
+                          craftingRules,
+                          state
                         );
                         const alreadyHas = existingEnhIds.includes(enh.id);
                         if (!compat.valid && !alreadyHas) return null;

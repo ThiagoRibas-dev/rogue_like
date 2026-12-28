@@ -189,7 +189,8 @@ export function collectEquippedItemDAGContributions(
     const isGhostTouch = itemDef.magicalProperties?.ghostTouch === true || itemTags.includes('ghost_touch');
     const enhResolved = resolveEffectiveItemEnhancementBonus(itemDef, itemComp);
     const effectiveArmor = resolveEffectiveArmorStats(itemDef, {
-      permanentEnhancementBonus: enhResolved.permanentBonus
+      permanentEnhancementBonus: enhResolved.permanentBonus,
+      state
     });
     if (effectiveArmor) {
       hasStructuredArmorOrShield = true;

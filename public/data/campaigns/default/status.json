@@ -32,14 +32,17 @@
     "name": "Holy Water Splash",
     "description": "Blessed water sears undead and evil outsiders on contact.",
     "color": "#f1c40f",
-    "detrimental": true
+    "detrimental": true,
+    "tags": ["effect:holy_water", "holy"]
   },
   "limping": {
     "id": "limping",
     "name": "Limping",
     "description": "Foot wound reduces movement speed until treated with a DC 15 Heal check or 8-hour rest.",
     "color": "#e67e22",
-    "detrimental": true
+    "detrimental": true,
+    "movementSpeedMultiplier": 0.5,
+    "tags": ["effect:wound", "effect:slow"]
   },
   "sleeping": {
     "id": "sleeping",
@@ -47,6 +50,7 @@
     "description": "Asleep and helpless (-10 penalty on Listen checks to wake up).",
     "color": "#9b59b6",
     "detrimental": true,
+    "conditionFlags": ["helpless"],
     "flags": {
       "skipTurn": true
     }
@@ -120,9 +124,17 @@
     "description": "Non-lethally restrained by a beast-capture snare without injury.",
     "color": "#f59e0b",
     "detrimental": true,
-    "statModifiers": {
-      "speed": -50
-    }
+    "movementSpeedMultiplier": 0.5,
+    "tags": ["effect:snared"]
+  },
+  "regeneration": {
+    "id": "regeneration",
+    "name": "Regenerating",
+    "description": "Heals 1 HP at the start of each turn.",
+    "color": "#2ecc71",
+    "detrimental": false,
+    "perTurnHeal": 1,
+    "tags": ["effect:healing"]
   },
   "chimeric_blessing": {
     "id": "chimeric_blessing",

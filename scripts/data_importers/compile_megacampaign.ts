@@ -221,12 +221,10 @@ function compileItems(rawItems: RawItem[]): void {
     items[id] = baseItem;
   }
 
-  // Also import ALL default items to satisfy references from default entities (like merchant shop inventories)
+  // Also import ALL default items to satisfy references from default entities and prevent raw importer drift on shared IDs
   const defaultItems = JSON.parse(fs.readFileSync(path.join(DEFAULT_CAMPAIGN_DIR, 'items.json'), 'utf-8'));
   for (const [key, val] of Object.entries(defaultItems)) {
-    if (!items[key]) {
-      items[key] = val;
-    }
+    items[key] = val;
   }
 
   fs.writeFileSync(path.join(OUT_DIR, 'items.json'), JSON.stringify(items, null, 2));

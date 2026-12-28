@@ -2,10 +2,30 @@
   "poison": {
     "id": "poison",
     "name": "Poisoned",
-    "description": "Takes 2 damage at the start of each turn.",
+    "description": "Takes 2 damage at the start of each turn, plus secondary poison damage after 10 rounds unless a Fortitude save succeeds.",
     "color": "#00d2d3",
     "detrimental": true,
-    "perTurnDamage": 2
+    "tags": ["effect:poison"],
+    "perTurnDamage": 2,
+    "secondaryTriggerAfterTurns": 10,
+    "secondarySaveDc": 14,
+    "secondaryDamage": 3,
+    "resistedByStatusIds": ["antitoxin"]
+  },
+  "antitoxin": {
+    "id": "antitoxin",
+    "name": "Antitoxin Protection",
+    "description": "Grants a +5 alchemical bonus on Fortitude saving throws against poison.",
+    "color": "#1abc9c",
+    "detrimental": false,
+    "saveModifiers": [
+      {
+        "saveType": "fort",
+        "value": 5,
+        "bonusType": "alchemical",
+        "effectTagsAll": ["effect:poison"]
+      }
+    ]
   },
   "haste": {
     "id": "haste",
@@ -53,6 +73,7 @@
     "description": "Heals 1 HP at the start of each turn.",
     "color": "#2ecc71",
     "detrimental": false,
-    "perTurnHeal": 1
+    "perTurnHeal": 1,
+    "tags": ["effect:healing"]
   }
 }

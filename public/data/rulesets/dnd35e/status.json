@@ -32,7 +32,9 @@
     "name": "Limping",
     "description": "Foot wound reduces movement speed until treated with a DC 15 Heal check or 8-hour rest.",
     "color": "#e67e22",
-    "detrimental": true
+    "detrimental": true,
+    "movementSpeedMultiplier": 0.5,
+    "tags": ["effect:wound", "effect:slow"]
   },
   "sleeping": {
     "id": "sleeping",
@@ -40,6 +42,7 @@
     "description": "Asleep and helpless (-10 penalty on Listen checks to wake up).",
     "color": "#9b59b6",
     "detrimental": true,
+    "conditionFlags": ["helpless"],
     "flags": {
       "skipTurn": true
     }
@@ -49,7 +52,8 @@
     "name": "Holy Water Splash",
     "description": "Blessed water sears undead and evil outsiders on contact.",
     "color": "#f1c40f",
-    "detrimental": true
+    "detrimental": true,
+    "tags": ["effect:holy_water", "holy"]
   },
   "divine_wrath": {
     "id": "divine_wrath",
@@ -61,6 +65,22 @@
       "attack": -2,
       "defense": -2
     },
+    "customStatModifiers": [
+      {
+        "id": "divine_wrath_attack",
+        "targetStat": "attack",
+        "value": -2,
+        "bonusType": "untyped",
+        "category": "general"
+      },
+      {
+        "id": "divine_wrath_ac",
+        "targetStat": "ac",
+        "value": -2,
+        "bonusType": "untyped",
+        "category": "general"
+      }
+    ],
     "saveModifiers": [
       {
         "saveType": "all",
@@ -79,6 +99,22 @@
       "attack": 1,
       "defense": 1
     },
+    "customStatModifiers": [
+      {
+        "id": "divine_blessing_attack",
+        "targetStat": "attack",
+        "value": 1,
+        "bonusType": "sacred",
+        "category": "general"
+      },
+      {
+        "id": "divine_blessing_ac",
+        "targetStat": "ac",
+        "value": 1,
+        "bonusType": "sacred",
+        "category": "general"
+      }
+    ],
     "saveModifiers": [
       {
         "saveType": "all",
@@ -116,9 +152,8 @@
     "description": "Non-lethally restrained by a beast-capture snare without injury.",
     "color": "#f59e0b",
     "detrimental": true,
-    "statModifiers": {
-      "speed": -50
-    }
+    "movementSpeedMultiplier": 0.5,
+    "tags": ["effect:snared"]
   },
   "elixir_of_hiding": {
     "id": "elixir_of_hiding",
@@ -183,5 +218,23 @@
         "category": "general"
       }
     ]
+  },
+  "burning": {
+    "id": "burning",
+    "name": "Burning",
+    "description": "Engulfed in open flames, taking fire damage each round until extinguished.",
+    "color": "#e67e22",
+    "detrimental": true,
+    "perTurnDamage": 2,
+    "tags": ["effect:fire"]
+  },
+  "regeneration": {
+    "id": "regeneration",
+    "name": "Regenerating",
+    "description": "Slowly recovering health over time.",
+    "color": "#2ecc71",
+    "detrimental": false,
+    "perTurnHeal": 2,
+    "tags": ["effect:healing"]
   }
 }

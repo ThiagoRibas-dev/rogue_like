@@ -24,6 +24,7 @@ import {
   resolveActorSurfaceLayerContext
 } from '../../../systems/environment_tags.ts';
 import { collectSuspendedStatusSets, isStatusEffectSuspended } from '../../../systems/status-effect.system.ts';
+import { resolveStatusMovementSpeedMultiplier } from '../../../systems/status/status_condition_semantics.ts';
 import { resolveAreaEnvironmentProfile } from '../../../systems/world_clock.system.ts';
 import {
   ComponentType,
@@ -748,21 +749,42 @@ function evaluateDnD35eEntityDAGInternal(
   const suspendedStatusSets = statusComp ? collectSuspendedStatusSets(statusComp.activeEffects) : undefined;
   const activeUnsuspendedLinkedConditions = new Set<string>();
   const suspendedLinkedConditions = new Set<string>();
+  const statusConditionFlagIds = new Set<string>();
   for (const activeEffect of statusComp?.activeEffects ?? []) {
-    if (!activeEffect.linkedConditionId) continue;
+    if (activeEffect.duration <= 0 && activeEffect.isPermanent !== true) continue;
     const sDef = state.campaign.status[activeEffect.baseStatusId ?? activeEffect.effectId];
-    if (suspendedStatusSets && isStatusEffectSuspended(activeEffect, sDef, suspendedStatusSets)) {
-      suspendedLinkedConditions.add(activeEffect.linkedConditionId);
-    } else {
-      activeUnsuspendedLinkedConditions.add(activeEffect.linkedConditionId);
+    const isSuspended =
+      suspendedStatusSets !== undefined && isStatusEffectSuspended(activeEffect, sDef, suspendedStatusSets);
+    if (activeEffect.linkedConditionId) {
+      if (isSuspended) {
+        suspendedLinkedConditions.add(activeEffect.linkedConditionId);
+      } else {
+        activeUnsuspendedLinkedConditions.add(activeEffect.linkedConditionId);
+      }
+    }
+    if (!isSuspended && sDef?.conditionFlags) {
+      for (const flagId of sDef.conditionFlags) {
+        if (sysContent?.conditionEffects?.[flagId] !== undefined) {
+          statusConditionFlagIds.add(flagId);
+        }
+      }
     }
   }
-  const baseEffectiveConditions: ReadonlyArray<DnD35ConditionId> =
+  const filteredBaseConditions: ReadonlyArray<DnD35ConditionId> =
     suspendedLinkedConditions.size > 0
       ? (dndData.conditions ?? []).filter(
           (c) => !suspendedLinkedConditions.has(c) || activeUnsuspendedLinkedConditions.has(c)
         )
       : (dndData.conditions ?? []);
+  const baseEffectiveConditions: ReadonlyArray<DnD35ConditionId> =
+    statusConditionFlagIds.size > 0
+      ? Array.from(
+          new Set<DnD35ConditionId>([
+            ...filteredBaseConditions,
+            ...(Array.from(statusConditionFlagIds) as DnD35ConditionId[])
+          ])
+        )
+      : filteredBaseConditions;
   const neverFlatFooted =
     selfTags.includes(DND35E_RULE_KEY.NeverFlatFooted) ||
     (statusComp?.activeEffects ?? []).some((eff) => {
@@ -941,14 +963,38 @@ function evaluateDnD35eEntityDAGInternal(
         });
       }
     }
+    const coveredCustomTargets = new Set<string>();
     if (statusDef.customStatModifiers) {
       for (const customMod of statusDef.customStatModifiers) {
+        coveredCustomTargets.add(customMod.targetStat);
+        if (customMod.targetStat === 'land_speed' || customMod.targetStat === 'speed:land') {
+          coveredCustomTargets.add('speed');
+        }
         extraModifiers.push({
           targetStat: customMod.targetStat,
           value: customMod.value,
           bonusType: customMod.bonusType as StatModifier['bonusType'],
           sourceId: `status:${activeEffect.effectId}:${customMod.id}`,
           sourcePath: `status:${activeEffect.effectId}/${customMod.id}`,
+          origin: 'mundane'
+        });
+      }
+    }
+    if (statusDef.statModifiers) {
+      const legacyEntries: ReadonlyArray<readonly [StatModifier['targetStat'], number | undefined]> = [
+        ['attack', statusDef.statModifiers.attack],
+        ['ac', statusDef.statModifiers.defense],
+        ['max_hp', statusDef.statModifiers.maxHp],
+        ['speed', statusDef.statModifiers.speed]
+      ];
+      for (const [targetStat, value] of legacyEntries) {
+        if (value === undefined || value === 0 || coveredCustomTargets.has(targetStat)) continue;
+        extraModifiers.push({
+          targetStat,
+          value,
+          bonusType: 'untyped',
+          sourceId: `status:${activeEffect.effectId}:stat:${targetStat}`,
+          sourcePath: `status:${activeEffect.effectId}/stat:${targetStat}`,
           origin: 'mundane'
         });
       }
@@ -1094,6 +1140,7 @@ function evaluateDnD35eEntityDAGInternal(
       ...passiveAuraGrantedTags,
       ...deityBoonGrantedTags,
       ...stanceTags,
+      ...Array.from(statusConditionFlagIds).map((id) => `condition:${id}`),
       ...(contextOverride?.selfTags ?? [])
     ])
   );
@@ -1508,6 +1555,7 @@ function evaluateDnD35eEntityDAGInternal(
     selfTags: mergedSelfTags,
     ...(includeShieldInTouchAc ? { includeShieldInTouchAc: true } : {})
   };
+  const statusMovementSpeedMultiplier = resolveStatusMovementSpeedMultiplier(state, entityId);
   const buildDagInput = (
     mods: ReadonlyArray<StatModifier>,
     ctx: StatQueryContext,
@@ -1549,6 +1597,7 @@ function evaluateDnD35eEntityDAGInternal(
     ...(allowFlyInMediumArmorOrLoad ? { allowFlyInMediumArmorOrLoad: true } : {}),
     ...(swimSpeedStepUp ? { swimSpeedStepUp: true } : {}),
     ...(halveMovementSpeed ? { halveMovementSpeed: true } : {}),
+    ...(statusMovementSpeedMultiplier !== 1 ? { movementSpeedMultiplier: statusMovementSpeedMultiplier } : {}),
     ...(hasMovementFromLand ? { movementSpeedFromLandMultipliers } : {}),
     statModifiers: mods,
     context: ctx

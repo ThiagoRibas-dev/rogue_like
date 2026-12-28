@@ -15,10 +15,7 @@ const TIER_A_RULE_SHADOW_FILES: ReadonlySet<string> = new Set<string>([
   'fields.json',
   'items.json',
   'law_profiles.json',
-  'reactions.json',
-  'tag_registry.json',
-  'trait_registry.json',
-  'rules.json'
+  'reactions.json'
 ]);
 
 /** Tier B: world & simulation policy files summarized by entry-key divergence. */
@@ -41,11 +38,14 @@ const TIER_B_POLICY_FILES: ReadonlySet<string> = new Set<string>([
   'policies.json',
   'preference_pools.json',
   'relationship_thresholds.json',
+  'rules.json',
   'rumor_propagation.json',
   'schedules.json',
   'schemes.json',
   'settlement_categories.json',
   'spawn_pools.json',
+  'tag_registry.json',
+  'trait_registry.json',
   'trigger_templates.json',
   'triggers.json',
   'villains.json'
@@ -70,6 +70,7 @@ const COSMETIC_KEYS_IGNORED: ReadonlySet<string> = new Set<string>([
 export interface CampaignDriftContext {
   readonly baseStatusMap: Readonly<Record<string, unknown>>;
   readonly baseEffectsMap: Readonly<Record<string, unknown>>;
+  readonly baseItemsMap?: Readonly<Record<string, unknown>> | undefined;
   readonly knownConditionAndStatusIds: ReadonlySet<string>;
   readonly knownItemIds: ReadonlySet<string>;
   readonly knownEffectIds: ReadonlySet<string>;
@@ -115,6 +116,12 @@ function loadJsonObject(filePath: string): Record<string, unknown> | undefined {
   const parsed = JSON.parse(readFileSync(filePath, 'utf-8')) as unknown;
   if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return undefined;
   return parsed as Record<string, unknown>;
+}
+
+function loadJsonArray(filePath: string): ReadonlyArray<unknown> | undefined {
+  if (!existsSync(filePath)) return undefined;
+  const parsed = JSON.parse(readFileSync(filePath, 'utf-8')) as unknown;
+  return Array.isArray(parsed) ? parsed : undefined;
 }
 
 /**
@@ -167,65 +174,48 @@ export function scanCampaignDrift(projectRoot: string, ctx: CampaignDriftContext
     for (const filename of Array.from(TIER_A_RULE_SHADOW_FILES).sort()) {
       const presentCamps = groupCamps.filter((c) => dataByCampaign.get(c)?.has(filename));
       if (presentCamps.length >= 2) {
-        if (filename === 'rules.json' || filename === 'tag_registry.json' || filename === 'trait_registry.json') {
-          const baseCamp = presentCamps[0]!;
-          const baseObj = dataByCampaign.get(baseCamp)!.get(filename)!;
-          const baseSig = stableJson(baseObj);
-          const divergent = presentCamps.slice(1).filter((c) => stableJson(dataByCampaign.get(c)!.get(filename)!) !== baseSig);
-          if (divergent.length > 0) {
-            const changedKeys = Array.from(
-              new Set(divergent.flatMap((c) => diffMechanicalKeys(baseObj, dataByCampaign.get(c)!.get(filename)!)))
+        // Record-map files: compare every shared entry ID mechanically
+        const entryIdToCamps = new Map<string, string[]>();
+        for (const c of presentCamps) {
+          const map = dataByCampaign.get(c)!.get(filename)!;
+          for (const entryId of Object.keys(map)) {
+            const arr = entryIdToCamps.get(entryId) ?? [];
+            arr.push(c);
+            entryIdToCamps.set(entryId, arr);
+          }
+        }
+        for (const [entryId, owners] of Array.from(entryIdToCamps.entries()).sort(([a], [b]) => a.localeCompare(b))) {
+          if (owners.length < 2) continue;
+          const firstObj = dataByCampaign.get(owners[0]!)!.get(filename)![entryId];
+          const firstSig = stableJson(firstObj);
+          const divergentOwners = owners.slice(1).filter((c) => stableJson(dataByCampaign.get(c)!.get(filename)![entryId]) !== firstSig);
+          if (divergentOwners.length > 0) {
+            const keys = Array.from(
+              new Set(divergentOwners.flatMap((c) => diffMechanicalKeys(firstObj, dataByCampaign.get(c)!.get(filename)![entryId])))
             ).sort();
             driftEntries.push({
-              id: `tier_a|${rulesetId}|${filename}|file`,
+              id: `tier_a|${rulesetId}|${filename}|${entryId}`,
               tier: 'tier_a_rule_shadow',
               filename,
               rulesetGroup: rulesetId,
-              campaignsCompared: presentCamps,
-              code: 'rule_config_drift',
-              summary: `${filename} diverges across ${rulesetId} campaigns (${presentCamps.join(', ')}) on keys: ${changedKeys.slice(0, 8).join(', ')}`,
-              details: changedKeys.join(', ')
+              campaignsCompared: owners,
+              entryId,
+              code: 'shared_entry_mechanical_drift',
+              summary: `${filename}[${entryId}] differs mechanically across ${rulesetId} campaigns (${owners.join(' vs ')}) on: ${keys.join(', ')}`,
+              details: keys.join(', ')
             });
-          }
-        } else {
-          // Record-map files: compare every shared entry ID mechanically
-          const entryIdToCamps = new Map<string, string[]>();
-          for (const c of presentCamps) {
-            const map = dataByCampaign.get(c)!.get(filename)!;
-            for (const entryId of Object.keys(map)) {
-              const arr = entryIdToCamps.get(entryId) ?? [];
-              arr.push(c);
-              entryIdToCamps.set(entryId, arr);
-            }
-          }
-          for (const [entryId, owners] of Array.from(entryIdToCamps.entries()).sort(([a], [b]) => a.localeCompare(b))) {
-            if (owners.length < 2) continue;
-            const firstObj = dataByCampaign.get(owners[0]!)!.get(filename)![entryId];
-            const firstSig = stableJson(firstObj);
-            const divergentOwners = owners.slice(1).filter((c) => stableJson(dataByCampaign.get(c)!.get(filename)![entryId]) !== firstSig);
-            if (divergentOwners.length > 0) {
-              const keys = Array.from(
-                new Set(divergentOwners.flatMap((c) => diffMechanicalKeys(firstObj, dataByCampaign.get(c)!.get(filename)![entryId])))
-              ).sort();
-              driftEntries.push({
-                id: `tier_a|${rulesetId}|${filename}|${entryId}`,
-                tier: 'tier_a_rule_shadow',
-                filename,
-                rulesetGroup: rulesetId,
-                campaignsCompared: owners,
-                entryId,
-                code: 'shared_entry_mechanical_drift',
-                summary: `${filename}[${entryId}] differs mechanically across ${rulesetId} campaigns (${owners.join(' vs ')}) on: ${keys.join(', ')}`,
-                details: keys.join(', ')
-              });
-            }
           }
         }
       }
 
-      // Shadow-copy comparison for dnd35e campaigns against canonical rulesets/dnd35e/{status,effects}.json
-      if (rulesetId === 'dnd35e' && (filename === 'status.json' || filename === 'effects.json')) {
-        const canonicalMap = filename === 'status.json' ? ctx.baseStatusMap : ctx.baseEffectsMap;
+      // Shadow-copy comparison for dnd35e campaigns against canonical rulesets/dnd35e/{status,effects,items}.json
+      if (rulesetId === 'dnd35e' && (filename === 'status.json' || filename === 'effects.json' || filename === 'items.json')) {
+        const canonicalMap =
+          filename === 'status.json'
+            ? ctx.baseStatusMap
+            : filename === 'effects.json'
+              ? ctx.baseEffectsMap
+              : (ctx.baseItemsMap ?? {});
         for (const c of presentCamps) {
           const campMap = dataByCampaign.get(c)!.get(filename)!;
           for (const entryId of Object.keys(campMap).sort()) {
@@ -243,6 +233,17 @@ export function scanCampaignDrift(projectRoot: string, ctx: CampaignDriftContext
                 code: 'shadow_copy_drifts_from_ruleset_base',
                 summary: `Campaign "${c}" ${filename}[${entryId}] shadows rulesets/dnd35e/${filename} with mechanical diffs on: ${keys.join(', ')}`,
                 details: keys.join(', ')
+              });
+            } else {
+              driftEntries.push({
+                id: `tier_a|dnd35e_redundant|${filename}|${c}|${entryId}`,
+                tier: 'tier_a_rule_shadow',
+                filename,
+                rulesetGroup: 'dnd35e_vs_ruleset_base',
+                campaignsCompared: ['rulesets/dnd35e', c],
+                entryId,
+                code: 'redundant_ruleset_shadow_copy',
+                summary: `Campaign "${c}" ${filename}[${entryId}] duplicates canonical rulesets/dnd35e/${filename} identically.`
               });
             }
           }
@@ -329,6 +330,62 @@ export function scanCampaignDrift(projectRoot: string, ctx: CampaignDriftContext
         }
       }
     }
+    const effects = fileMap.get('effects.json');
+    if (effects) {
+      for (const [eId, rawEff] of Object.entries(effects).sort(([a], [b]) => a.localeCompare(b))) {
+        if (!rawEff || typeof rawEff !== 'object') continue;
+        const effRec = rawEff as { type?: unknown; statusId?: unknown };
+        if (
+          effRec.type === 'apply_status' &&
+          typeof effRec.statusId === 'string' &&
+          effRec.statusId.length > 0 &&
+          !localStatuses.has(effRec.statusId)
+        ) {
+          driftEntries.push({
+            id: `tier_c|${camp.campaignId}|effects.json|${eId}|missing_status:${effRec.statusId}`,
+            tier: 'tier_c_content_ref',
+            filename: 'effects.json',
+            rulesetGroup: camp.rulesetId,
+            campaignsCompared: [camp.campaignId],
+            entryId: eId,
+            code: 'dangling_effect_status_ref',
+            summary: `Campaign "${camp.campaignId}" effects.json[${eId}].statusId references unknown status "${effRec.statusId}".`
+          });
+        }
+      }
+    }
+
+    const reactionsArr = loadJsonArray(join(campaignsRoot, camp.campaignId, 'reactions.json'));
+    if (reactionsArr) {
+      for (const rawReaction of reactionsArr) {
+        if (!rawReaction || typeof rawReaction !== 'object') continue;
+        const rRec = rawReaction as { id?: unknown; consequences?: unknown };
+        const rId = typeof rRec.id === 'string' ? rRec.id : 'unknown';
+        const consequences = Array.isArray(rRec.consequences) ? rRec.consequences : [];
+        for (const rawCons of consequences) {
+          if (!rawCons || typeof rawCons !== 'object') continue;
+          const cons = rawCons as { type?: unknown; statusId?: unknown };
+          if (
+            cons.type === 'apply_status' &&
+            typeof cons.statusId === 'string' &&
+            cons.statusId.length > 0 &&
+            !localStatuses.has(cons.statusId)
+          ) {
+            driftEntries.push({
+              id: `tier_c|${camp.campaignId}|reactions.json|${rId}|missing_status:${cons.statusId}`,
+              tier: 'tier_c_content_ref',
+              filename: 'reactions.json',
+              rulesetGroup: camp.rulesetId,
+              campaignsCompared: [camp.campaignId],
+              entryId: rId,
+              code: 'dangling_reaction_status_ref',
+              summary: `Campaign "${camp.campaignId}" reactions.json[${rId}] apply_status references unknown status "${cons.statusId}".`
+            });
+          }
+        }
+      }
+    }
+
     void ctx.knownItemIds;
   }
 

@@ -454,6 +454,38 @@ export function resolveActorConditionSemantics(
   };
 }
 
+const MIN_STATUS_SPEED_MULTIPLIER = 0.1;
+const MAX_STATUS_SPEED_MULTIPLIER = 10;
+
+/**
+ * Resolves the compounded movement speed multiplier from all active, non-suspended
+ * status effects on `entityId` that declare `movementSpeedMultiplier` (defaults to `1`).
+ *
+ * @param state Readonly GameState.
+ * @param entityId Target actor EntityId.
+ * @returns Clamped multiplicative speed factor in `[0.1, 10]` (`1` when unaffected).
+ */
+export function resolveStatusMovementSpeedMultiplier(state: Readonly<GameState>, entityId: EntityId): number {
+  const statuses = getComponent(state, entityId, ComponentType.StatusEffects) as StatusEffectsComponent | undefined;
+  const activeEffects = statuses?.activeEffects ?? [];
+  if (activeEffects.length === 0) return 1;
+
+  const suspended = collectSuspendedStatusSets(activeEffects);
+  let multiplier = 1;
+  let hasAny = false;
+  for (const eff of activeEffects) {
+    if (eff.duration <= 0 && eff.isPermanent !== true) continue;
+    const def = state.campaign.status[eff.baseStatusId ?? eff.effectId];
+    if (isStatusEffectSuspended(eff, def, suspended)) continue;
+    if (def?.movementSpeedMultiplier !== undefined && def.movementSpeedMultiplier > 0) {
+      multiplier *= def.movementSpeedMultiplier;
+      hasAny = true;
+    }
+  }
+  if (!hasAny) return 1;
+  return Math.min(MAX_STATUS_SPEED_MULTIPLIER, Math.max(MIN_STATUS_SPEED_MULTIPLIER, multiplier));
+}
+
 /**
  * Checks whether any active non-suspended status effect or condition flag on this entity skips its turn.
  *

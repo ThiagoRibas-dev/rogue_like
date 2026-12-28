@@ -30,6 +30,7 @@ import {
   type TagsComponent
 } from '../../../types/components.types.ts';
 import type { EntityId, GameState } from '../../../types/game-state.types.ts';
+import { isMaterialMetallic } from '../../../utils/material_registry.ts';
 import { computeAbilityModifier, computeEffectiveAbilityScore } from '../abilities.ts';
 import { exposeActorToAffliction } from '../afflictions/affliction_exposure.ts';
 import { evaluateDnD35eEntityDAG } from '../cartridge/dnd35e_dag_adapter.ts';
@@ -295,14 +296,9 @@ function evaluateItemAgainstInvariantRuleHit(
   }
 
   const effectiveMaterial = itemComp.specialMaterial ?? dndItemDef.specialMaterial;
-  const isNonMetalSpecialMaterial = effectiveMaterial === 'darkwood' || effectiveMaterial === 'dragonhide';
   const itemTags = dndItemDef.tags ?? itemDef.tags ?? [];
   const isMetalArmorOrShield =
-    isArmorOrShield &&
-    !isNonMetalSpecialMaterial &&
-    (dndItemDef.armorStats?.isMetal === true ||
-      itemTags.includes('metal') ||
-      itemTags.includes('armor_material:metal'));
+    isArmorOrShield && isMaterialMetallic(state, effectiveMaterial, itemTags, dndItemDef.armorStats?.isMetal === true);
 
   if (watchedRules.includes('no_metal_armor_or_shield') && isEquipped && isMetalArmorOrShield) {
     return {
