@@ -35,8 +35,7 @@ import { evaluateDiceExpression } from '../math/dice.ts';
 import { resolveEffectiveProgressionTier } from '../families/progression_tier_projection.ts';
 import { aggregateProgressionChassis } from '../progression.ts';
 import { hasActorImmunity, projectDnD35ActorSemanticTags } from '../semantic_tags.ts';
-import { measureFootprintToFootprintDistanceFt } from '../spatial/footprint_resolver.ts';
-import { FEET_PER_GRID_SQUARE } from '../spatial/grid_geometry.ts';
+import { measureFootprintToFootprintDistance3DFt } from '../spatial/grid_geometry.ts';
 import { getDnD35EntityData, setDnD35EntityData } from '../srd_registry.ts';
 import type { DnD35ConditionId, DnD35EntityData, SaveType } from '../types/dnd35e.types.ts';
 import {
@@ -504,18 +503,7 @@ function evaluateSingleSourceAgainstTarget(
   const auras = collectActorProximityAuras(nextState, sourceId, sourceDnd, sourceSelfTags, sysContent);
   if (auras.length === 0) return nextState;
 
-  const horizDistFt = measureFootprintToFootprintDistanceFt(
-    sourcePos.x,
-    sourcePos.y,
-    sourcePos.footprintWidth ?? 1,
-    sourcePos.footprintHeight ?? 1,
-    targetPos.x,
-    targetPos.y,
-    targetPos.footprintWidth ?? 1,
-    targetPos.footprintHeight ?? 1
-  );
-  const dzFt = Math.abs((sourcePos.z ?? 0) - (targetPos.z ?? 0)) * FEET_PER_GRID_SQUARE;
-  const distFt = Math.max(horizDistFt, dzFt);
+  const distFt = measureFootprintToFootprintDistance3DFt(sourcePos, targetPos);
   const sourceHd = getActorTotalHitDice(sourceDnd);
 
   for (const entry of auras) {

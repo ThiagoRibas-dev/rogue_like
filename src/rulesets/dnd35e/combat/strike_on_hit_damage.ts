@@ -1,4 +1,4 @@
-import { addComponent, getComponent } from '../../../core/ecs/ecs_core.ts';
+import { getComponent } from '../../../core/ecs/ecs_core.ts';
 import { matchesEntityTagCondition } from '../../../systems/reaction.system.ts';
 import {
   collectSuspendedStatusSets,
@@ -6,7 +6,6 @@ import {
 } from '../../../systems/status/status_condition_semantics.ts';
 import {
   ComponentType,
-  type DamageComponent,
   type DamageInstance,
   type InteractionChain,
   type ItemComponent,
@@ -47,6 +46,7 @@ import { summarizeConditionEffects } from './maneuvers_conditions.ts';
 import { resolveActiveMartialStanceDefinition } from './maneuver_healing.ts';
 import { applyDeclarativeWeaponStrikeRidersOnHit } from './strike_declarative_rider_apply.ts';
 import { buildQueuedWeaponRiderFrame, type StrikeManeuverOverlay } from './strike_on_hit_effects.ts';
+import { queueAndProcessStrikeDamage } from './strike_shared_phases.ts';
 
 type SmiteAndChargeContext = ReturnType<typeof resolveSmiteAndChargeContext>;
 
@@ -356,7 +356,6 @@ export function applyOnHitDamageAndDeclarativeRiders(params: {
   } = params;
 
   let runningState = params.state;
-  const existingDamage = getComponent(runningState, defenderId, ComponentType.Damage) as DamageComponent | undefined;
   const nat20SmiteBonus =
     smiteCtx.doubleBonusDamageOnNat20WithoutConfirm &&
     rollResult.naturalAttackRoll === 20 &&
@@ -610,18 +609,18 @@ export function applyOnHitDamageAndDeclarativeRiders(params: {
     riderText += declRes.riderText;
   }
 
-  const finalInstances =
-    incomingDamageMultiplier !== undefined && incomingDamageMultiplier !== 1
-      ? newInstances.map((inst) => ({
-          ...inst,
-          amount: Math.max(0, Math.floor(inst.amount * incomingDamageMultiplier))
-        }))
-      : newInstances;
-
-  runningState = addComponent(runningState, defenderId, {
-    type: ComponentType.Damage,
-    instances: existingDamage ? [...existingDamage.instances, ...finalInstances] : finalInstances
-  });
+  runningState = queueAndProcessStrikeDamage({
+    state: runningState,
+    attackerId,
+    defenderId,
+    entries: newInstances.map((inst) => ({
+      baseAmount: inst.amount,
+      ...(incomingDamageMultiplier !== undefined ? { incomingDamageMultiplier } : {}),
+      tags: inst.tags,
+      ...(inst.interaction !== undefined ? { interaction: inst.interaction } : {})
+    })),
+    processImmediately: false
+  }).state;
 
   return { state: runningState, multipliedBaseDamage, totalRiderDamage, riderText };
 }

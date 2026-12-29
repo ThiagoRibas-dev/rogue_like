@@ -1,433 +1,408 @@
-# Milestone 254b — Console Targeting/Transaction Primitives, Polymorphic Pool Action & Capability Units, Magic Rule #22 & Psionics `effectUnits` (Phase 2 Implementation Plan)
+# Phase 2 Implementation Plan — Milestone 254c (Tier 2 Combat Pipelines — Reactions, Maneuvers, Breath/Special Attacks & Melee/Ranged Phases + `B9`)
 
-> **Milestone Spec:** `docs/MILESTONES.md` — **Phase 66**, **Milestone 254b** (`Task 254b.1`, `Task 254b.2`, `Task 254b.3`).
-> **Confirmed Research:** `docs/research_notes.md` (**Pass 2**; covers bugs **`B5`**, **`B6`**, Tier 2 **`B10`**, plus multi-Z `targetingMode` preservation and ADR **Decision 36** Option B).
-> **Rules Enforced:** `AGENTS.md` Rules #12 (zero `any`), #13 (zero magic gameplay literals), #16 (Console-first composition), #17 (modifiers/overrides over content branches), #19 (`sourcePath` provenance), #21 (generic mechanisms & self-contained polymorphic `unit.doThing` objects), #22 (`Validate → Execute → Commit`), §3 (`exactOptionalPropertyTypes: true`, exhaustive switches with `assertNever`), §8 (downward acyclic dependencies, modular file sizes).
-
----
-
-## Phase 2 Planning Checklist
-
-- [x] **Re-Evaluate Console-First Composition & Polymorphic Units Against Concrete Design** (Section 1)
-- [x] **SPOC & Reuse Table + Old-Brain Eviction** (Section 2)
-- [x] **Declarative Purity, Generic Mechanism & Canonical Schema Audit** (Section 3)
-- [x] **Step-by-Step Concrete Design & Code Snippets** (Section 4)
-- [x] **Cascading Effects & Dependency Check** (Section 5)
-- [x] **Authentic Live-Pipeline Test Strategy** (Section 6)
-- [x] **Task-Specific Planning Considerations *(Self-Extending)*** (Section 7)
+*Built from confirmed Phase 1 Research (`docs/research_notes.md`), incorporating user confirmations:*
+- **Q1 (Lance Mounted Charge RAW):** Use D&D 3.5e PHB p. 118 RAW (`lance` deals `×2` mounted charge damage even without *Spirited Charge*) AND route **all** abstract strike/charge damage multipliers through the existing canonical SRD combinator `combineAbstractMultipliers` (`src/rulesets/dnd35e/math/multipliers.ts`) instead of hardcoding any inline `a + b - 1` formula.
+- **Q2 (Pure Validate → Execute → Commit in `maneuver_resolver.ts`):** Reorder `executeDnD35eManeuverInitiation` strictly to **Validate → Execute → Check → Commit** (matching `perception_check_resolver.ts` and `dnd35e_combat_adapter.ts`). `resolveDnD35eMeleeAttack` returns `readonly deferred?: boolean` when paused on an off-turn reaction prompt, so `maneuver_resolver.ts` commits `expendTacticalDeckCard` + `actionBudget` strictly on `meleeRes.success && !meleeRes.deferred` without touching `pending_reaction_resolver.ts`.
 
 ---
 
-## 1. Re-Evaluate Console-First Composition & Polymorphic Units Against Concrete Design
+## 1. Phase 2 Checklist — Architectural Stress-Testing
 
-Testing every Tier 1 Console primitive and Tier 2 polymorphic unit against real TypeScript signatures, `depcruise` dependency direction, and `lint:orphans` constraints:
+### 1.1 Console-First Composition & Polymorphic Units Re-Evaluation
 
-| Primitive / Unit | Still the Right Design at Code Level? | Reuse Contract | Explicit Non-Goals |
+| Unit / Primitive | Tier | Reuse Contract | Explicit Non-Goals |
 | --- | --- | --- | --- |
-| **Tier 1 `src/systems/targeting_primitives.ts`** (`enterTargetingMode`, `pickLivingTargetAtPosition`, `collectTargetsInScope`) | **Yes.** A ~150-LOC pure leaf (imports only `ecs_core`, `ecs_spatial`, `message.system`, `faction`, `types/`) consolidates 9 hand-rolled `targetingMode` sites (fixing multi-Z `z: pos.z` drops at 7 of them) and 6 target-selection loops across Tier 1 & Tier 2 with zero cycles. | `enterTargetingMode(state, actorId, spec)` reads `Position`, preserves `z`, clamps `maxRangeTiles`, sets `targetingMode`, and logs `promptMessage`. `pickLivingTargetAtPosition` selects a living/structural occupant by mode. `collectTargetsInScope` enumerates targets in `self \| single_creature \| creature \| ally \| enemy \| area` using an optional injected `distanceFn` (defaulting to Console grid distance). | Does **not** absorb D&D 3.5e spell AoE templates (`cone`/`line`/`wall` + *Sculpt Spell* + `target_category_filter.ts` creature-type filters). |
-| **Tier 1 `canConsumeResourcePool`** (`src/core/ecs/ecs_lifecycle.ts`) + **`runValidatedAction`** (`src/systems/effects/action_transaction.ts`) | **Yes.** `canConsumeResourcePool` (~15 LOC) adds the missing read-only sibling to `consumeResourcePool`; `runValidatedAction` (~45 LOC pure functional leaf) enforces Rule #22 structurally so `commit` is unreachable when `validate` or `execute` fails. | `canConsumeResourcePool(state, entityId, poolId, amount)` returns `{ allowed, resolvedKey?, entry? }` without mutating state. `runValidatedAction({ state, validate, execute, commit })` runs `validate(state)` → if `!ok` returns failure state; runs `execute(state, plan)` on clean state → if `!result.success` returns `result` verbatim (preserving floating text/logs); runs `commit(result.state, plan, result)` only on success. | Does **not** swallow in-fiction D&D 3.5e RAW mid-cast roll failures (ASF/Concentration/Truespeak/SR): those occur *after* target/preflight validation succeeds (see Section 7 Q1). |
-| **Tier 2 `PoolActionDescriptorUnit` → `PoolActionUnit`** (`combat/pool_action_descriptors.ts` + `combat/pool_actions/*` + `combat/pool_ability_resolver.ts`) | **Yes.** Splitting pure descriptor methods (`isUnlimitedUses`, `resolveFuelSpec`, `resolveTargeting`, `activationSurface`, `reactionFamily`) into a zero-cycle leaf and composing `{ ...descriptor, validate, execute, commit? }` into full `PoolActionUnit` objects lets **every** caller (`ledger_resource_pools`, `dnd35e_ui_hotbar`, `ability_handlers_tactical`, `immediate_reactions`, `pool_ability_resolver`) call `unit.doThing(...)` directly with zero `if (action.kind === ...)` branches and zero `depcruise` cycles. | Compile-time exhaustive `Record<DnD35PoolActionDescriptor['kind'], ...>` maps ensure adding a 37th `PoolAction` kind forces TypeScript to require its descriptor & executor unit immediately. `pool_ability_resolver.ts` shrinks from 3,901 LOC to ~260 LOC and preserves all existing exported symbols. | Does **not** refactor `immediate_reactions.ts` / `lethal_interception.ts` / `roll_intervention.ts` internal reaction policy engines (reserved for `M254c`). |
-| **Tier 2 `CapabilityUnit`** (`modifiers/capability_units.ts`, re-exported as `CAPABILITY_RULES` from `magic/spellcasting.ts`) | **Yes.** Placing `CAPABILITY_UNITS` in a leaf under `modifiers/` breaks the `modifiers/provenance.ts` → `stacking_engine.ts` → `magic/spellcasting.ts` cycle risk cleanly. Callers invoke `cap.isSuppressedInAntimagic(inAmf)`, `cap.checksSpellResistance(allowsSr)`, `cap.isDispellable()`, `cap.requiresComponents(isSla)`, `cap.validateKeyAbility(score, level)` with zero `classification ===` / `origin ===` conditionals. | Accepts `CapabilityClassification` (`'spell' \| 'sp' \| 'su' \| 'ex'`) or optional `StatModifier['origin']` (`isOriginSuppressedByAntimagic`). Fixes `pact_magic.ts:257` `'ex' → 'sp'` bug cleanly. | Does **not** conflate spell-specific penalty stripping (`m.origin === 'spell'` in `spell_cast_effects.ts:1002, 1088` for *Remove Curse*-style dispels of spell penalties) with Antimagic suppression. |
-| **Tier 2 Alternate Magic Units & Additive `power.effectUnits`** (`shadow_magic.ts`, `truename_magic.ts`, `pact_magic_dag.ts`, `psionics_resolver.ts`, `psionics_system.types.ts`) | **Yes.** Polymorphic units (`SHADOW_MYSTERY_CATEGORY_UNITS`, `TRUENAME_LEXICON_UNITS`, `PACT_AUGMENTATION_UNITS`) eliminate `if/switch` cascades; additive `power.effectUnits` composes directly onto `applyResolvedSpellEffectsToTarget` so `M255.3` XPH powers author 100% in JSON. | `power.effectUnits` is optional (defaults `[]`). Placement/field/summon units run once before target iteration; target units run after PR & live-DAG Save checks, passing `saveResultByUnitId` and mapped metapsionic flags. | Does **not** delete or rewrite existing flat fields on the 42 shipped SRD psionic powers. Does **not** merge Vancian/Psionic/Pact/Shadow/Truename into one mega-resolver. |
-| **Tier 2 Generic Tiered Race Synthesizer, `FEAT_SLOT_POLICIES`, `classifyDnD35eItemRole` & `resolveClassSpellAcquisitionMode`** | **Yes.** `synthesizeRaceFromProgressionTier` reads `creatureTypes[raceDef.creatureType]` (including new optional `defaultStageTableId`) so any tiered monster race synthesizes with zero `dragon`/`elemental` branches across all 5 files. `FEAT_SLOT_POLICIES[poolType].allowsFeat(featDef, slot)` replaces `switch (slot.poolType)` and evicts `WIZARD_BONUS_ITEM_CREATION_AND_MASTERY_FEATS`. | Thin wrappers `synthesizeDragonFromRaceTier`, `synthesizeTrueDragonArchetype`, `synthesizeElementalFromRaceTier`, `synthesizeElementalArchetype` delegate directly to `synthesizeRaceFromProgressionTier` for 100% backward compatibility. | Does **not** remove optional `tierSynthesizerKind` from `DnD35RhdProgressionSchema` (keeps existing race JSONs valid without mass churn). |
+| **`src/systems/combat/reaction_prompt.ts`** | **Tier 1 Console** | Exports 4 ruleset-agnostic primitives over Tier 1 types (`GameState`, `TacticalDoctrineComponent`, `PendingReactionPrompt`, `PendingReactionOption`, `PendingReactionDeferredContext`, `ControllerLink`):<br/>1. `isPlayerOrCompanionReactor(state, entityId): boolean`<br/>2. `resolveReactionPolicyDecision(state, reactorId, trigger): ImmediateReactionPolicy`<br/>3. `clearPreArmedReactionPolicy(state, reactorId, trigger): GameState`<br/>4. `raisePendingReactionPrompt(state, params): GameState` (constructs `PendingReactionPrompt`, sets `isPaused: true`, `autoPauseReason: 'reaction_opportunity'`, appends combat log). | Zero D&D 3.5e imports, zero `actionBudget`, zero `ResourcePoolComponent` D&D schemas, zero spell-slot or `DnD35EntityData` knowledge. |
+| **`src/rulesets/dnd35e/combat/reaction_orchestrator.ts`** | **Tier 2 Cartridge** | Composes on Tier 1 `reaction_prompt.ts` to provide:<br/>1. `canCommitImmediateOrSwiftAction(state, reactorId, costKind)` & `commitImmediateOrSwiftAction(state, reactorId, costKind)` (Validate vs. Commit split for Rule #22!).<br/>2. Polymorphic `INCOMING_REACTION_POOL_UNITS: Readonly<Record<IncomingReactionPoolKind, IncomingReactionPoolUnit>>` where each unit (`immediate_evade_teleport`, `immediate_self_status`, `ally_attack_intercept`) brings its own `matchesTrigger`, `buildOption`, and `execute` methods — eliminating both mirrored kind-switches in `immediate_reactions.ts`. | Does **not** absorb `magic/pending_reaction_resolver.ts` (Audit §5 Keep-As-Is) or spell counterspelling math (only its prompt/policy gate delegates to Tier 1 `reaction_prompt.ts`). |
+| **`COMBAT_MANEUVER_UNITS`** in `combat/maneuvers_conditions.ts` | **Tier 2 Cartridge** | Exhaustive `Readonly<Record<CombatManeuverType, CombatManeuverUnit>>`. Every maneuver (`trip`, `disarm`, `sunder`, `bull_rush`, `overrun`, `grapple`, `feint`) brings its own `ruleOverrideKeys`, `resolveOpposedRoll`, and `applyOutcome` — eliminating all 20 `maneuver ===` conditionals. | Does **not** move D&D maneuver math into Tier 1; preserves existing exported function signatures (`resolveManeuverRuleOverrides`, `resolveCombatManeuver`, `executeDnD35eCombatManeuverAction`) so `grapple_resolver.ts` & `bull_rush_resolver.ts` stay untouched and green. |
+| **`src/rulesets/dnd35e/combat/aoe_save_payload_engine.ts`** | **Tier 2 Cartridge** | Shared AoE/target-acquisition + per-target DAG + immunity + saving throw + Reflex Evasion/Improved Evasion + damage/ability-damage/condition/ongoing-burn/negative-level delivery engine. Both `executeDragonBreathWeaponMode` and `executeLiveDnD35eSpecialAttackUnit` build a normalized `AoESavePayloadRequest` and invoke `executeAoESavePayload(state, req)`. | Does **not** import `spell_cast_resolver.ts` (keeps `combat/special_attack_executor.ts` acyclic via `spellCastCallback`). Does **not** merge into spell casting pipeline. |
+| **`src/rulesets/dnd35e/combat/strike_shared_phases.ts`** | **Tier 2 Cartridge** | Exports 6 clean modality-agnostic strike phase helpers shared by melee (`dnd35e_combat_adapter.ts`, `combat_exchange_{pipeline,roll_phase}.ts`) and ranged (`dnd35e_ranged_adapter.ts`):<br/>1. `runAllyAttackInterceptPhase`<br/>2. `runHostileWardBreakAndIncomingWardGate`<br/>3. `resolveStrikeTargetAndDeclaredBonuses`<br/>4. `runAttackRollWithDeclarativeReroll`<br/>5. `runDecoyInterceptionPhase`<br/>6. `queueStrikeDamageInstance` (crit immunity + incoming damage multiplier + `DamageComponent` + `processDnD35eDamage`). | Does **not** merge melee-only (reach, flanking, Cleave, Rend, Opportunist, Snatch) or ranged-only (range increments, Manyshot, Deflect/Snatch Arrows, ammo recovery) logic. |
+| **`measureFootprintToFootprintDistance3DFt`** in `spatial/grid_geometry.ts` | **Tier 2 Cartridge** | Canonical O(1) 3D footprint-to-footprint distance using `measureDnD35Distance3DFt`. Reused by `dnd35e_passive_aura_helper.ts`, `proximity_aura_resolver.ts`, and `semantic_tags_context.ts`. | Keeps Passive DAG Auras, Proximity Status Auras, and Tile-Field Spell Auras as **3 permanently separate horizon-distinct resolvers** (Audit §4). |
+| **`resolveIntentActionCostProfile`** in `cartridge/dnd35e_turn_budget.ts` | **Tier 2 Cartridge** | Single `IntentType` resolver returning a normalized `IntentActionCostProfile`, consumed by both `resolveDnD35eActionEnergyCost` and `evaluateDnD35eActorIntentAffordability`. | Does **not** alter `IntentType` enum or RTwP scheduler timing semantics. |
 
 ---
 
-## 2. SPOC & Reuse Table + Old-Brain Eviction
+### 1.2 SPOC & Reuse Table (Step-1-First Ordering)
 
-Tier 1 Console primitives (**Step 1**) and Tier 2 leaf SPOCs (**Step 2**) are created **first**, before any callers are migrated.
-
-| Operation / Concern | Canonical SPOC Unit (Create / Extend / Reuse) | Call Sites Routed Through It | Old-Brain Eviction / Duplication Prevented |
+| Operation / Concern | Canonical SPOC Unit (Reuse / Extend / Create) | Call Sites Routed Through It | Bypass / Duplication Prevented |
 | --- | --- | --- | --- |
-| **Targeting mode entry** | **Create (Tier 1)** `enterTargetingMode` (`src/systems/targeting_primitives.ts`) | **Tier 1:** `targeting.system.ts:51`, `companion_commands.system.ts:1322`<br>**Tier 2:** `ability_handlers_combat.ts` (3 sites), `ability_handlers_alt_magic.ts` (3 sites), `ability_handlers_tactical.ts`, `spell_cast_resolver.ts:2019`, `sla_resolver.ts:152`, `incarnum.ts:940`, `psionics_resolver.ts:228` | Evicts `enterAbilityTargetingMode` (`ability_handlers_alt_magic.ts:42`) and 8 hand-rolled `targetingMode` blocks; fixes 7 multi-Z `z: pos.z` omissions. |
-| **Spatial target picking & scope enumeration** | **Create (Tier 1)** `pickLivingTargetAtPosition`, `collectTargetsInScope` (`src/systems/targeting_primitives.ts`) | **Tier 1:** `targeting.system.ts:117, 204`<br>**Tier 2:** `ability_handlers_combat.ts`, `ability_handlers_alt_magic.ts:268`, `alternate_magic_helpers.ts:97`, `ability_handlers_tactical.ts` | Evicts local `pickLivingTargetAtPos` (`ability_handlers_combat.ts:29`, kept as re-export only if external callers exist; verified internal-only to `cartridge/`) and inline `collectTargetEntityIds` (`alternate_magic_helpers.ts:97`). |
-| **Read-only pool validation + Rule #22 transactions** | **Extend (Tier 1)** `canConsumeResourcePool` (`src/core/ecs/ecs_lifecycle.ts`) + **Create (Tier 1)** `runValidatedAction` (`src/systems/effects/action_transaction.ts`) | `pool_ability_resolver.ts`, `psionics_resolver.ts`, `pact_magic.ts`, `shadow_magic.ts`, `truename_magic.ts`, `wish_effect_resolver.ts` | Evicts premature charge/PP/XP/cooldown/Law-of-Resistance deductions (**`B5`**, **`B6`**) and `actionBudget: undefined` hacks (`psionics_resolver.ts:518`, `spell_cast_resolver.ts:1037`). |
-| **Damage queue append in Psionics** | **Reuse (Tier 1 M254a)** `queueDamageInstance` (`src/systems/combat/damage_queue.ts`) | `magic/psionics_resolver.ts:80` (`queuePsionicDamage`) | Evicts inline `ComponentType.Damage` get/spread/add boilerplate. |
-| **36-kind `PoolAction` metadata & execution** | **Create (Tier 2)** `POOL_ACTION_DESCRIPTORS` (`combat/pool_action_descriptors.ts`) + `POOL_ACTION_UNITS` (`combat/pool_actions/*`) + `pool_ability_resolver.ts` facade | `pool_ability_resolver.ts`, `ledger_resource_pools.ts`, `dnd35e_ui_hotbar.ts`, `ability_handlers_tactical.ts`, `immediate_reactions.ts`, `roll_intervention.ts`, `lethal_interception.ts`, `combat_acf_riders.ts`, `sense_resolver.ts`, `dnd35e_dag_adapter.ts` | Evicts 36-case `switch (poolAction.kind)` monolith (`B5`), `ledger_resource_pools.ts` drift (`B10`), duplicated hotbar/tactical targeting switches, and hardcoded `t.trackId === 'monk'` (`L3799`). |
-| **Ex/Su/Sp/Spell laws & Antimagic** | **Create (Tier 2 leaf)** `CAPABILITY_UNITS`, `getCapabilityUnit`, `isOriginSuppressedByAntimagic` (`modifiers/capability_units.ts`, re-exported as `CAPABILITY_RULES` from `magic/spellcasting.ts`) | `spellcasting.ts`, `modifiers/provenance.ts`, `ac_breakdown.ts`, `stacking_engine.ts`, `dnd35e_dag_adapter.ts:938`, `templates.ts:738`, `spell_cast_resolver.ts`, `spell_cast_components.ts`, `pact_magic.ts:257`, `alternate_magic_helpers.ts:225` | Evicts 19 ad-hoc `classification ===`/`origin ===` checks and fixes `pact_magic.ts:257` `'ex' → 'sp'` bug (`B10`). |
-| **Scaling range, DAG saves, Spell budget, Shared Zod enums** | **Create (Tier 2 leaves)** `computeScalingRangeFt` (`magic/magic_range.ts`), `resolveActorSaveModifierFromDAG` (`combat/save_modifier_helper.ts`), shared enums in `types/system/base_system.types.ts`; **Reuse** `consumeActionCostFromBudget` (`action_economy.ts`) | `spell_cast_helpers.ts`, `ability_handlers_alt_magic.ts`, `psionics_resolver.ts`, `alternate_magic_helpers.ts`, 10+ `types/system/*.ts` files | Evicts `computeMysteryRangeFt`, `resolvePowerRangeTiles`, `computeSaveModifier`, `resolveSaveModifierForEntity`, inline swift/full-round/standard pip math in `consumeSpellActionBudget`, and 20+ repeated save/action Zod enums. |
-| **Alternate Magic category/lexicon/augmentation dispatch** | **Create (Tier 2 units)** `SHADOW_MYSTERY_CATEGORY_UNITS`, `TRUENAME_LEXICON_UNITS`, `PACT_AUGMENTATION_UNITS` | `shadow_magic.ts`, `truename_magic.ts`, `pact_magic_dag.ts` | Evicts 3 multi-branch `if/switch` cascades. |
-| **Tiered race synthesis & stage table resolution** | **Create (Tier 2)** `synthesizeRaceFromProgressionTier`, `resolveRaceDefaultStageTableId` (`families/tiered_race_synthesizer.ts`) | `race_hydrator.ts`, `dragon_synthesizer.ts` (thin wrapper), `elemental_synthesizer.ts` (thin wrapper), `dnd35e_spawn_hydrator.ts:158`, `builder_hydrator_creation.ts:480` | Evicts hardcoded `dragon`/`elemental` chassis/senses/stageTable branches across 5 files. |
-| **Feat slot eligibility, Item role, Spell acquisition mode, Affliction stragglers** | **Extend** `FEAT_SLOT_POLICIES` (`builder/builder_feats.ts`); **Create (Tier 2 leaves)** `classifyDnD35eItemRole` (`equipment/item_role.ts`), `resolveClassSpellAcquisitionMode` (`magic/spell_acquisition_mode.ts`); **Reuse** `resolveAfflictionBehaviorProfile` (`afflictions/affliction_profile.ts`) | `builder_feats.ts`, `builder_core.ts`, `dnd35e_equipped_item_dag.ts`, `spell_subtarget.ts`, `special_materials.ts`, `invariant_enforcement.ts`, `action_budget_hydration.ts`, `dnd35e_ui_projection.ts`, `channel_spell.ts`, `ledger_features_spells.ts`, `builder_spell_eligibility.ts`, `builder_prereq_helpers.ts`, `spellbook_loot.ts`, `spell_cast_effects.ts:1211` | **Old-Brain Eviction:** Deletes `WIZARD_BONUS_ITEM_CREATION_AND_MASTERY_FEATS` (0 test callers), 7 inline `isShield`/`isArmor`/`isWeapon` checks, duplicate `spellAcquisitionMode` logic, and the 2 post-M234 `affDef.kind ===` stragglers. |
+| Reaction policy gate & auto-pause prompt emission | **Create (Step 1):** `src/systems/combat/reaction_prompt.ts` | `immediate_reactions.ts` (4 prompt sites), `lethal_interception.ts` (1 site), `counterspell_interrupt.ts` (1 site), `roll_intervention.ts` (policy check), `reaction_orchestrator.ts` | Eliminates 6 duplicate `PendingReactionPrompt` builders & 4 divergent policy-gate helpers. |
+| Incoming-reaction pool dispatch & immediate-action validate/commit | **Create (Step 1):** `src/rulesets/dnd35e/combat/reaction_orchestrator.ts` | `immediate_reactions.ts`, `lethal_interception.ts`, `roll_intervention.ts` | Eliminates both mirrored `immediate_evade_teleport` / `immediate_self_status` / `ally_attack_intercept` switches and fixes `B9` Site 4. |
+| 3D footprint-to-footprint distance | **Extend (Step 1):** `measureFootprintToFootprintDistance3DFt` in `spatial/grid_geometry.ts` | `dnd35e_passive_aura_helper.ts`, `proximity_aura_resolver.ts`, `semantic_tags_context.ts` | Eliminates 2 inline O(1) clamp blocks + 1 O(W₁×H₁×W₂×H₂) nested loop + 3D diagonal discrepancy. |
+| Abstract damage multiplier stacking | **Reuse (Existing):** `combineAbstractMultipliers` in `math/multipliers.ts` | `combat_acf_riders.ts` (`collectMountedChargeDamageMultipliers`), `combat_exchange_pipeline.ts` | Eliminates inline `a + b - 1` math and supports arbitrary stacking/non-stacking mounted charge multipliers (PHB p. 118 + p. 304). |
+| Combat maneuver behavior dispatch | **Extend (Step 2):** `COMBAT_MANEUVER_UNITS` in `combat/maneuvers_conditions.ts` | `resolveManeuverRuleOverrides`, `resolveCombatManeuver`, `executeDnD35eCombatManeuverAction` (and transitively `grapple_resolver.ts`, `bull_rush_resolver.ts`) | Eliminates 20 scattered `maneuver ===` conditionals. |
+| Breath & special attack AoE / save / evasion / payload | **Create (Step 3):** `combat/aoe_save_payload_engine.ts` | `executeDragonBreathWeaponMode`, `executeLiveDnD35eSpecialAttackUnit` in `combat/breath_weapon_resolver.ts` | Eliminates 2 parallel 300+ LOC engines; grants special attacks Reflex Evasion & cone/line geometry. |
+| Modality-agnostic strike phases | **Create (Step 4):** `combat/strike_shared_phases.ts` | `dnd35e_ranged_adapter.ts`, `dnd35e_combat_adapter.ts`, `combat_exchange_pipeline.ts`, `combat_exchange_roll_phase.ts` | Eliminates 6 duplicated combat blocks (~180 LOC). |
+| Intent → Action cost profile | **Extend (Step 5):** `resolveIntentActionCostProfile` in `cartridge/dnd35e_turn_budget.ts` | `resolveDnD35eActionEnergyCost`, `evaluateDnD35eActorIntentAffordability` | Eliminates mirrored 200-line `IntentType` switches and closes `Apply` (`order_harry` / `charge` / `targetingMode`) drift. |
+| On-hit rider pre-save gate | **Extend (Step 5):** `evaluateOnHitRiderPreSave` in `combat/on_hit_rider_strategies.ts` | `combat/combat_exchange_phases.ts` | Evicts inline `if (rider.type === 'rust_equipment')` branch from `combat_exchange_phases.ts`. |
 
 ---
 
-## 3. Declarative Purity, Generic Mechanism & Canonical Schema Audit
+### 1.3 Declarative Purity, Generic Mechanism & Canonical Schema Audit
 
 | Behavior | Rejected Specific Branch / Imperative Shortcut | Chosen Generic / Polymorphic Unit / JSON Mechanism | Passes "New Content Mod" Litmus Test? |
 | --- | --- | --- | --- |
-| **Targeting & spatial selection** | Hand-rolling `targetingMode` and tile loops inside each Cartridge ability handler | Tier 1 Console `enterTargetingMode` + `pickLivingTargetAtPosition` + `collectTargetsInScope`; `PoolActionDescriptorUnit.resolveTargeting` composes directly onto them | **Yes.** New abilities inherit multi-Z targeting and scope filtering automatically. |
-| **Pool Action unlimited uses, fuel pools, targeting & execution** | 75+ scattered `if (poolAction.kind === ...)` checks + passive flag cascades | Polymorphic `PoolActionDescriptorUnit` → `PoolActionUnit` (`unit.isUnlimitedUses(a)`, `unit.resolveFuelSpec(a)`, `unit.resolveTargeting(...)`, `unit.validate`, `unit.execute`) composed on Tier 1 `runValidatedAction` | **Yes.** Any JSON pool using any of the 36 kinds shares 100% consistent ledger, hotbar, tactical, and execution behavior. |
-| **Stunning Fist full daily progression** | `tracks.filter((t) => t.trackId === 'monk')` (`pool_ability_resolver.ts:3799`) | Canonical `scalingPoolContribution: { poolId: "stunning_fist_full_progression_level", multiplier: 1, offset: 0, minClassLevel: 1 }` on `monk.json` → `featureDetails.unarmed_strike` (never replaced by ACFs) + `DND35E_SCALING_POOL_KEY.StunningFistFullLevel` | **Yes.** Any modded martial class or prestige class declares the same `scalingPoolContribution` in JSON. |
-| **Ex / Su / Sp / Spell laws** | `ability.abilityType === 'su' ? 'su' : 'sp'` (`pact_magic.ts:257`) & 19 inline `origin ===` / `classification ===` checks | Polymorphic `CAPABILITY_UNITS[cls]` (`cap.isSuppressedInAntimagic(inAmf)`, `cap.checksSpellResistance(allowsSr)`, `cap.requiresComponents(isSla)`, `cap.validateKeyAbility(score, lvl)`) | **Yes.** Extraordinary vestige powers bypass AMF & SR out of the box. |
-| **Complex XPH Psionic Powers (`M255.3`)** | Adding more flat fields (`summonRaceId`, `fieldType`, `teleportRangeFt`, etc.) to `psionics_resolver.ts` | Additive `effectUnits: z.array(DnD35SpellEffectUnitSchema).default([])` on `DnD35PsionicPowerDefinitionSchema` delegating to `applyResolvedSpellEffectsToTarget` | **Yes.** *Astral Construct*, *Energy Wall*, *Dimension Door*, *Dispel Psionics*, *Dominate*, *Metamorphosis* author purely in JSON. |
-| **Tiered monster synthesis & default aging table** | `if (kind === 'dragon') ... else if (kind === 'elemental') ...` across 5 files | `synthesizeRaceFromProgressionTier` reads `creatureTypes[raceDef.creatureType]` (chassis, `traitBundles[].grantedSenses`, optional `defaultStageTableId?: string` on `DnD35CreatureTypeEngineSchema` set on `dragon.json` & `elemental.json`) | **Yes.** Any new tiered monster family (*Inevitables*, *Linnorms*, *Slaadi*) synthesizes from `races/<id>.json` + `creature_types/<type>.json` with zero `.ts` edits. |
-| **Wizard bonus feat eligibility** | Hardcoded 9-ID `WIZARD_BONUS_ITEM_CREATION_AND_MASTERY_FEATS` + `switch (slot.poolType)` | Polymorphic `FEAT_SLOT_POLICIES[slot.poolType].allowsFeat(featDef, slot)` matching `featCategory === 'item_creation'`, `metamagicDescriptor !== undefined`, or `grantedTags.includes('feat:wizard_bonus')` | **Yes.** All 11 existing item-creation feats plus any modded item-creation or spell-mastery feat qualify automatically. |
-| **Spell-delivered poison DC & ravage lookup** | `affDef?.kind === 'poison'` (`spell_cast_effects.ts:1211`) & `p.kind === 'ravage'` (`invariant_enforcement.ts:1071`) | `resolveAfflictionBehaviorProfile(affDef).baseStatusId === 'poison'` and `resolveAfflictionBehaviorProfile(def).effectTags.includes('effect:ravage')` | **Yes.** Custom afflictions overriding `behaviorProfile` work seamlessly. |
-
-*Canonical Schema / Hot-Loop Check:* All new Zod fields (`effectUnits` default `[]`, `defaultStageTableId` optional) are validated strictly at load time in `loader.ts` / `dnd35e_validator.ts` — zero uncached `.parse()` in turn/DAG/render loops, zero alias sprawl.
+| Mounted charge weapon multiplier | `strikeWeaponId === 'lance' \|\| strikeBaseWeaponId === 'lance' \|\| tags.includes('lance')` + hardcoded `baseMult + 1` | `DnD35WeaponStatsSchema.mountedChargeDamageMultiplier` (`z.number().min(1).optional()`) propagated via `EquippedWeaponProfile` → `DnD35ResolvedStrikeProfile`, authored as `"mountedChargeDamageMultiplier": 2` on `lance.json`, combined generically via `combineAbstractMultipliers([...mountedChargeFactors, baseStrikeDmgMult])` | **YES** — any weapon JSON can declare `mountedChargeDamageMultiplier` and any future charge multiplier source slots into `combineAbstractMultipliers` cleanly. |
+| On-hit rider pre-save filtering | `if (rider.type === 'rust_equipment')` in `combat_exchange_phases.ts` | `evaluateOnHitRiderPreSave(rider, state, defenderId)` in `on_hit_rider_strategies.ts` backed by a typed optional `preSaveCheck` hook on the strategy registry | **YES** — callers never inspect `rider.type`. |
+| Combat maneuver resolution | 20 `if (maneuver === 'trip') ...` branches across 3 functions | `COMBAT_MANEUVER_UNITS[maneuver].resolveOpposedRoll(...)` / `.applyOutcome(...)` | **YES** — exhaustive `Record<CombatManeuverType, CombatManeuverUnit>` with zero scattered switches. |
+| Incoming-reaction pool dispatch | Mirrored `if (poolAction.kind === 'immediate_evade_teleport') ...` switches in evaluation & execution | `INCOMING_REACTION_POOL_UNITS[kind]` polymorphic units bringing `matchesTrigger`, `buildOption`, `execute` | **YES** — new JSON abilities using any incoming-reaction pool kind route cleanly without touching callers. |
+| Dragon breath vs. monster special attacks | Two parallel AoE/save/damage implementations | One `executeAoESavePayload` engine parameterized by declarative JSON breath/special-attack fields | **YES** — any JSON monster special attack gets full AoE geometry, Evasion, and payload parity automatically. |
+| Schema validation discipline | Uncached `.parse()` in combat loops | `mountedChargeDamageMultiplier` validated strictly at load/import boundary via existing `DnD35WeaponStatsSchema` (zero hot-loop parsing). | **YES**. |
 
 ---
 
-## 4. Step-by-Step Concrete Design & Code Snippets
+## 2. Detailed Step-by-Step Implementation & Concrete Snippets
 
-### Step 1 — Tier 1 Console Primitives (Targeting, Spatial Selection, Pool Preflight & Rule #22 Transactions)
+### Step 1 — Tier 1 Console Reaction Prompt Primitive, Tier 2 Reaction Orchestrator & 3D Footprint SPOC
 
-1. **`src/systems/targeting_primitives.ts` *(new acyclic leaf, ~150 LOC)***:
-   Imports only `ecs_core.ts`, `ecs_spatial.ts`, `message.system.ts`, `faction.ts`, and `types/`.
-   ```ts
-   export interface EnterTargetingModeSpec {
-     readonly maxRangeTiles?: number | undefined;
-     readonly radius?: number | undefined;
-     readonly context: TargetingContext;
-     readonly promptMessage: string;
-     readonly initialPos?: { readonly x: number; readonly y: number; readonly z?: number | undefined } | undefined;
-     /** Returned as `{ state, success }` (default `true` for UseAbility flows; `false` for ToggleTargetingIntent). */
-     readonly returnSuccess?: boolean | undefined;
-   }
+#### 1A. Create `src/systems/combat/reaction_prompt.ts` (Tier 1 Console, ~130 LOC)
+```ts
+import { getComponent, setComponent } from '../../core/ecs/ecs_core.ts';
+import { addMessage, MessageLogCategory } from '../message.system.ts';
+import {
+  ComponentType,
+  type ControllerLinkComponent,
+  type ImmediateReactionPolicy,
+  type ImmediateReactionTrigger,
+  type TacticalDoctrineComponent
+} from '../../types/components.types.ts';
+import type {
+  EntityId,
+  GameState,
+  PendingReactionDeferredContext,
+  PendingReactionOption,
+  PendingReactionPrompt
+} from '../../types/game-state.types.ts';
 
-   export function enterTargetingMode(
-     state: GameState,
-     actorId: EntityId,
-     spec: EnterTargetingModeSpec
-   ): { readonly state: GameState; readonly success: boolean } {
-     const pos = spec.initialPos ?? (getComponent(state, actorId, ComponentType.Position) as PositionComponent | undefined);
-     if (!pos) return { state, success: false };
-     const nextState = addMessage(
-       {
-         ...state,
-         targetingMode: {
-           active: true,
-           x: pos.x,
-           y: pos.y,
-           ...((pos.z ?? 0) !== 0 ? { z: pos.z } : {}),
-           ...(spec.radius !== undefined ? { radius: spec.radius } : {}),
-           ...(spec.maxRangeTiles !== undefined ? { maxRangeTiles: Math.max(1, spec.maxRangeTiles) } : {}),
-           context: spec.context
-         }
-       },
-       spec.promptMessage,
-       MessageLogCategory.System
-     );
-     return { state: nextState, success: spec.returnSuccess ?? true };
-   }
+/** Parameters for raising a ruleset-agnostic tactical reaction prompt & RTwP auto-pause. */
+export interface RaisePendingReactionPromptParams {
+  readonly trigger: ImmediateReactionTrigger;
+  readonly reactorEntityId: EntityId;
+  readonly title: string;
+  readonly summary: string;
+  readonly options: ReadonlyArray<PendingReactionOption>;
+  readonly deferredContext: PendingReactionDeferredContext;
+  readonly logMessage?: string | undefined;
+}
 
-   export type TargetPickMode = 'hostile_first' | 'hostile_only' | 'ally_only' | 'hostile_or_structural';
+/** Returns true if `entityId` is the player or a player-controlled companion. */
+export function isPlayerOrCompanionReactor(state: Readonly<GameState>, entityId: EntityId): boolean {
+  if (entityId === state.playerId) return true;
+  const link = getComponent(state, entityId, ComponentType.ControllerLink) as ControllerLinkComponent | undefined;
+  return link?.controllerId === state.playerId;
+}
 
-   export function pickLivingTargetAtPosition(
-     state: Readonly<GameState>,
-     actorId: EntityId,
-     pos: { readonly x: number; readonly y: number; readonly z?: number | undefined },
-     mode: TargetPickMode
-   ): EntityId | undefined { /* ... */ }
+/** Resolves the actor's configured doctrine policy for a reaction trigger (defaulting by player vs. AI). */
+export function resolveReactionPolicyDecision(
+  state: Readonly<GameState>,
+  reactorId: EntityId,
+  trigger: ImmediateReactionTrigger,
+  defaultPolicy?: ImmediateReactionPolicy
+): ImmediateReactionPolicy {
+  const doctrine = getComponent(state, reactorId, ComponentType.TacticalDoctrine) as TacticalDoctrineComponent | undefined;
+  const configured = doctrine?.reactionPolicies?.[trigger];
+  if (configured !== undefined) return configured;
+  if (defaultPolicy !== undefined) return defaultPolicy;
+  return isPlayerOrCompanionReactor(state, reactorId) ? 'auto_pause_prompt' : 'auto_spend';
+}
 
-   export type TargetScopeKind = 'self' | 'single_creature' | 'ally' | 'enemy' | 'area' | 'creature' | 'object';
+/** Resets a one-shot `pre_armed` reaction policy back to `auto_pause_prompt` after consumption. */
+export function clearPreArmedReactionPolicy(
+  state: GameState,
+  reactorId: EntityId,
+  trigger: ImmediateReactionTrigger
+): GameState {
+  const doctrine = getComponent(state, reactorId, ComponentType.TacticalDoctrine) as TacticalDoctrineComponent | undefined;
+  if (doctrine?.reactionPolicies?.[trigger] !== 'pre_armed') return state;
+  return setComponent(state, reactorId, {
+    ...doctrine,
+    reactionPolicies: { ...doctrine.reactionPolicies, [trigger]: 'auto_pause_prompt' }
+  });
+}
 
-   export function collectTargetsInScope(
-     state: Readonly<GameState>,
-     actorId: EntityId,
-     scope: TargetScopeKind,
-     targetPos: { readonly x: number; readonly y: number; readonly z?: number | undefined },
-     areaRadius: number,
-     distanceFn?: (ax: number, ay: number, az: number, bx: number, by: number, bz: number) => number
-   ): ReadonlyArray<EntityId> { /* ... */ }
-   ```
-   - Wire `src/systems/targeting.system.ts` (`processToggleTargetingIntent`, `processFireAimedIntent`) and `src/systems/companion_commands.system.ts:1319` (`enterTargetingMode`) directly onto this Console primitive.
+/** Emits a `PendingReactionPrompt`, pauses RTwP with `reaction_opportunity`, and logs the prompt. */
+export function raisePendingReactionPrompt(state: GameState, params: RaisePendingReactionPromptParams): GameState {
+  const prompt: PendingReactionPrompt = {
+    trigger: params.trigger,
+    reactorEntityId: params.reactorEntityId,
+    title: params.title,
+    summary: params.summary,
+    options: params.options,
+    deferredContext: params.deferredContext
+  };
+  let nextState: GameState = {
+    ...state,
+    pendingReactionPrompt: prompt,
+    isPaused: true,
+    autoPauseReason: 'reaction_opportunity'
+  };
+  if (params.logMessage) {
+    nextState = addMessage(nextState, params.logMessage, MessageLogCategory.System);
+  }
+  return nextState;
+}
+```
 
-2. **`src/core/ecs/ecs_lifecycle.ts` *(extend)***:
-   Add read-only `canConsumeResourcePool` immediately above `consumeResourcePool`:
-   ```ts
-   export function canConsumeResourcePool(
-     state: Readonly<GameState>,
-     entityId: EntityId,
-     poolId: string,
-     amount = 1
-   ): { readonly allowed: boolean; readonly resolvedKey?: string | undefined; readonly entry?: ResourcePoolEntry | undefined } {
-     const resolved = resolveResourcePoolEntry(state, entityId, poolId);
-     if (!resolved || resolved.entry.current < amount) {
-       return { allowed: false };
-     }
-     return { allowed: true, resolvedKey: resolved.resolvedKey, entry: resolved.entry };
-   }
-   ```
+#### 1B. Create `src/rulesets/dnd35e/combat/reaction_orchestrator.ts` (Tier 2 Cartridge, ~240 LOC)
+- Exports **Validate / Commit** immediate-or-swift action helpers (so callers never mutate `actionBudget` before verifying resource pool sufficiency — fixing `B9` Site 4 cleanly!):
+  ```ts
+  export interface ImmediateActionCheckResult {
+    readonly allowed: boolean;
+    readonly nextBudget?: DnD35ActionBudget | undefined;
+  }
+  export function validateImmediateOrSwiftAction(
+    state: Readonly<GameState>,
+    entityId: EntityId,
+    costKind: 'immediate' | 'swift' | 'free'
+  ): ImmediateActionCheckResult;
+  export function commitValidatedActionBudget(
+    state: GameState,
+    entityId: EntityId,
+    nextBudget: DnD35ActionBudget | undefined
+  ): GameState;
+  ```
+- Exports polymorphic **`INCOMING_REACTION_POOL_UNITS`**:
+  ```ts
+  export type IncomingReactionPoolKind =
+    | 'immediate_evade_teleport'
+    | 'immediate_self_status'
+    | 'ally_attack_intercept';
 
-3. **`src/systems/effects/action_transaction.ts` *(new acyclic leaf, ~50 LOC)***:
-   ```ts
-   export type ActionValidationResult<TPlan> =
-     | { readonly ok: true; readonly plan: TPlan }
-     | { readonly ok: false; readonly state: GameState };
+  export interface IncomingReactionPoolUnit {
+    readonly kind: IncomingReactionPoolKind;
+    readonly matchesTrigger: (trigger: IncomingReactionTriggerKind) => boolean;
+    readonly buildPromptOption: (ctx: IncomingPoolOptionBuildContext) => PendingReactionOption | null;
+    readonly execute: (ctx: IncomingPoolExecuteContext) => IncomingPoolExecuteResult;
+  }
 
-   export interface ValidatedActionSpec<TPlan, TExec extends { readonly state: GameState; readonly success: boolean }> {
-     readonly state: GameState;
-     readonly validate: (state: GameState) => ActionValidationResult<TPlan>;
-     readonly execute: (cleanState: GameState, plan: TPlan) => TExec;
-     readonly commit: (executedState: GameState, plan: TPlan, execResult: TExec) => GameState;
-   }
+  export const INCOMING_REACTION_POOL_UNITS: Readonly<Record<IncomingReactionPoolKind, IncomingReactionPoolUnit>> = { ... };
+  ```
+- Refactor callers to delegate to Tier 1 `reaction_prompt.ts` + Tier 2 `reaction_orchestrator.ts`:
+  - `src/rulesets/dnd35e/combat/immediate_reactions.ts` (removes 4 inline prompt builders, local `isPlayerOrCompanionReactor`/`clearPolicyPreArmed`, and both mirrored `poolAction.kind ===` switches).
+  - `src/rulesets/dnd35e/combat/lethal_interception.ts` (delegates prompt build & policy gate to Tier 1 `reaction_prompt.ts` and immediate-action validation/commit to `reaction_orchestrator.ts`).
+  - `src/rulesets/dnd35e/combat/roll_intervention.ts` (delegates policy check to `reaction_prompt.ts` and fixes **`B9` Site 4** at lines `533–556`: validates both `validateImmediateOrSwiftAction` AND `poolEntry.current >= action.costPerUse` BEFORE committing either `actionBudget` or `consumeResourcePool`!).
+  - `src/rulesets/dnd35e/magic/counterspell_interrupt.ts` (delegates its prompt builder & policy check at lines `290–348` to Tier 1 `reaction_prompt.ts`).
 
-   /** Structural Rule #22 Validate → Execute → Commit Console transaction primitive. */
-   export function runValidatedAction<TPlan, TExec extends { readonly state: GameState; readonly success: boolean }>(
-     spec: ValidatedActionSpec<TPlan, TExec>
-   ): TExec | { readonly state: GameState; readonly success: false } {
-     const validation = spec.validate(spec.state);
-     if (!validation.ok) {
-       return { state: validation.state, success: false };
-     }
-     const execResult = spec.execute(spec.state, validation.plan);
-     if (!execResult.success) {
-       return execResult;
-     }
-     return { ...execResult, state: spec.commit(execResult.state, validation.plan, execResult) };
-   }
-   ```
+#### 1C. Extend `src/rulesets/dnd35e/spatial/grid_geometry.ts`
+Add canonical O(1) `measureFootprintToFootprintDistance3DFt`:
+```ts
+/**
+ * Minimal positional shape required for O(1) 3D footprint-to-footprint distance measurement.
+ */
+export interface FootprintPositionLike {
+  readonly x: number;
+  readonly y: number;
+  readonly z?: number | undefined;
+  readonly footprintWidth?: number | undefined;
+  readonly footprintHeight?: number | undefined;
+}
 
----
-
-### Step 2 — Tier 2 Shared Leaf Primitives & Canonical Zod Enums
-
-1. **`src/rulesets/dnd35e/types/system/base_system.types.ts`:**
-   Export canonical shared Zod enums and replace 20+ inline copies across `types/system/*.ts`:
-   - `DnD35SaveTypeSchema = z.enum(['fort', 'ref', 'will'])`
-   - `DnD35OptionalSaveTypeSchema = z.enum(['none', 'fort', 'ref', 'will'])`
-   - `DnD35ActionCostSchema = z.enum(['standard', 'move', 'full_round', 'swift', 'immediate', 'free', 'none'])`
-   - `DnD35ActiveActionCostSchema = z.enum(['standard', 'move', 'full_round', 'swift', 'immediate', 'free'])`
-
-2. **`src/rulesets/dnd35e/modifiers/capability_units.ts` *(new acyclic leaf, ~120 LOC)***:
-   Polymorphic `CapabilityUnit` registry (`cap.doThing(...)`) + `isOriginSuppressedByAntimagic`:
-   ```ts
-   export interface CapabilityUnit {
-     readonly classification: CapabilityClassification;
-     readonly suppressedByAntimagic: boolean;
-     readonly subjectToSpellResistance: boolean;
-     readonly subjectToDispel: boolean;
-     readonly provokesAoO: boolean;
-     readonly requiresConcentration: boolean;
-     readonly requiresKeyAbilityGate: boolean;
-     readonly exemptFromSpellComponents: boolean;
-     readonly isSuppressedInAntimagic: (inAntimagicField: boolean) => boolean;
-     readonly checksSpellResistance: (effectAllowsSr: boolean) => boolean;
-     readonly isDispellable: () => boolean;
-     readonly requiresComponents: (isSlaOverride?: boolean) => boolean;
-     readonly validateKeyAbility: (keyAbilityScore: number | null, spellLevel: number) => boolean;
-   }
-
-   export const CAPABILITY_UNITS: Readonly<Record<CapabilityClassification, CapabilityUnit>> = { /* spell, sp, su, ex */ };
-
-   export function getCapabilityUnit(classification: CapabilityClassification): CapabilityUnit {
-     return CAPABILITY_UNITS[classification];
-   }
-
-   export function isOriginSuppressedByAntimagic(origin: StatModifier['origin']): boolean {
-     if (origin === undefined || origin === 'natural') return false;
-     if (origin === 'magic_item') return true;
-     return CAPABILITY_UNITS[origin].suppressedByAntimagic;
-   }
-   ```
-   - `magic/spellcasting.ts` re-exports `CAPABILITY_RULES = CAPABILITY_UNITS` and delegates `resolveCastPipeline` key-ability & AMF checks to `getCapabilityUnit(params.classification)`.
-   - `modifiers/provenance.ts:185` (`isSuppressedByAntimagic`) delegates directly to `isOriginSuppressedByAntimagic(modifier.origin)`.
-
-3. **4 Small Tier 2 Acyclic Leaves (<80 LOC each):**
-   - `src/rulesets/dnd35e/magic/magic_range.ts`: `computeScalingRangeFt(rangeType, casterOrManifesterLevel, fixedRangeFt?)` + `computeScalingRangeTiles(...)`.
-   - `src/rulesets/dnd35e/combat/save_modifier_helper.ts`: `resolveActorSaveModifierFromDAG(state, entityId, saveType)` (evaluates live `evaluateDnD35eEntityDAG(state, entityId)?.dagResult.saves[saveType]` with pure chassis+ability+modifier fallback if DAG unavailable).
-   - `src/rulesets/dnd35e/equipment/item_role.ts`: `classifyDnD35eItemRole(def, slot?)` returning `{ isWeapon, isArmor, isShield, isArmorOrShield, isConsumable, uiCategory }`.
-   - `src/rulesets/dnd35e/magic/spell_acquisition_mode.ts`: `resolveClassSpellAcquisitionMode(classDef)` (re-exported by `builder/builder_spell_eligibility.ts`).
-
----
-
-### Step 3 — Task 254b.1: Polymorphic `PoolAction` Units, Rule #22 (`B5`), `ledger_resource_pools.ts` (`B10`) & Monk Pool
-
-1. **`src/rulesets/dnd35e/combat/pool_action_descriptors.ts` *(new acyclic leaf, ~260 LOC, imports ONLY types/constants)***:
-   Every one of the 36 `DnD35PoolActionDescriptor['kind']` values defines a cohesive `PoolActionDescriptorUnit`:
-   ```ts
-   export interface PoolActionTargetingResolution {
-     readonly mode: 'self' | 'aimed';
-     readonly maxRangeFt?: number | undefined;
-     readonly verb?: string | undefined;
-     readonly isOffensive?: boolean | undefined;
-     readonly skipAllies?: boolean | undefined;
-     readonly promptLabel?: string | undefined;
-   }
-
-   export interface PoolActionDescriptorUnit<TAction extends DnD35PoolActionDescriptor = DnD35PoolActionDescriptor> {
-     readonly kind: TAction['kind'];
-     readonly activationSurface: 'active' | 'reactive' | 'passive_modal' | 'passive_sense' | 'combat_rider';
-     readonly reactionFamily?: 'immediate_self_status' | 'immediate_evade' | 'roll_reroll' | 'ally_intercept' | 'lethal_intercept' | undefined;
-     readonly isUnlimitedUses: (action: TAction) => boolean;
-     readonly resolveFuelSpec: (action: TAction) => { readonly poolTag: string; readonly cost: number } | undefined;
-     readonly resolveTargeting: (action: TAction, actorContext: { readonly meleeReachFt: number }) => PoolActionTargetingResolution;
-   }
-   ```
-   - `ledger_resource_pools.ts:785–835` replaces its drifted `kind` checks with `const desc = getPoolActionDescriptor(action); desc.isUnlimitedUses(action); desc.resolveFuelSpec(action);` — immediately fixing **`B10`** (`toggle_meta_breath`, `reserve_save_or_condition`, `animate_corpse_zone`).
-   - `dnd35e_ui_hotbar.ts` and `ability_handlers_tactical.ts` call `getPoolActionDescriptor(action).resolveTargeting(action, { meleeReachFt })` and hand aimed abilities directly to Tier 1 `enterTargetingMode`!
-   - `immediate_reactions.ts`, `roll_intervention.ts`, `lethal_interception.ts`, `combat_acf_riders.ts`, `sense_resolver.ts`, and `dnd35e_dag_adapter.ts` query `getPoolActionDescriptor(action)` for discovery/filtering instead of scattering raw `kind` lists (leaving `M254c` internal reaction logic untouched).
-
-2. **`src/rulesets/dnd35e/combat/pool_actions/` *(5 focused modules)*:**
-   - `pool_action_unit.types.ts`: `PoolActionUnitContext`, `PoolActionUnit<TAction>` extending `PoolActionDescriptorUnit<TAction>` with `{ validate, execute, commit? }`, where `execute` returns `{ readonly state: GameState; readonly success: boolean; readonly chargeCostOverride?: number | undefined; readonly skipDefaultCommit?: boolean | undefined }`.
-   - `pool_units_combat.ts`: combat/offense/breath/intercept units (`turn_or_rebuke_undead`, `aoe_damage_burst`, `arm_smite`, `ranged_touch_ray`, `breath_weapon_mode`, `toggle_meta_breath`, `melee_touch_hp_threshold_death`, `melee_save_or_effect`, `ally_attack_intercept`, `lethal_stabilize_intercept`).
-   - `pool_units_buffs_healing.ts`: buff/healing/negative-level/roll units (`aoe_ally_buff`, `self_heal`, `spell_slot_sacrifice_buff`, `modal_allocation_buff`, `status_buff`, `shed_negative_level_will`, `aoe_remove_negative_levels_turning`, `arm_declared_roll_bonus`, `reserve_save_or_condition`, `con_sacrifice_touch_heal`, `roll_reroll`).
-   - `pool_units_subsystems.ts`: subsystem/tactical units (`wild_shape`, `animate_corpse_zone`, `sense_overlay`, `proximity_sense_sweep`, `opposed_social_attack`, `modify_taint`, `essentia_capacity_override`, `manifest_weapon_action`, `reshape_soulmeld`, `perform_ritual`, `gain_psionic_focus`, `recover_single_maneuver`, `cast_sla_spell`, `immediate_self_status`, `immediate_evade_teleport`).
-   - `pool_action_registry.ts`: compiles exhaustive `POOL_ACTION_UNITS: Readonly<Record<DnD35PoolActionDescriptor['kind'], PoolActionUnit>>`.
-
-3. **`src/rulesets/dnd35e/combat/pool_ability_resolver.ts` *(canonical facade, ~280 LOC)*:**
-   - `executeDnD35eResourcePoolAbility` composes directly onto Tier 1 **`runValidatedAction`**:
-     1. **`validate` (read-only):** Resolve pool descriptor + `const unit = POOL_ACTION_UNITS[action.kind]`; check `minSkillRanks`, `actionBudget` affordability (`consumeActionCostFromBudget` read-only without writing to state), `canConsumeResourcePool` (or fuel pool via `unit.resolveFuelSpec(action)` when `!unit.isUnlimitedUses(action)`), and `unit.validate(ctx)`.
-     2. **`execute` (clean state):** Run `unit.execute(cleanState, plan)`. On `!res.success`, `runValidatedAction` returns `res` directly — zero leaked charges, zero burned fuel, zero spent actions (**`B5` fixed!**).
-     3. **`commit` (on `res.success === true` only):** Unless `res.skipDefaultCommit`, write `actionBudget` and call `consumeResourcePool` (pool or fuel pool, honoring `res.chargeCostOverride`), then run `unit.commit?.(committedState, plan, res)`.
-   - `resolveActorStunningFistAttempt`: add `DND35E_SCALING_POOL_KEY.StunningFistFullLevel = 'stunning_fist_full_progression_level'` in `protocol_keys.constants.ts`, add `"scalingPoolContribution": { "poolId": "stunning_fist_full_progression_level", "multiplier": 1, "offset": 0, "minClassLevel": 1 }` on `public/data/rulesets/dnd35e/classes/monk.json` (`featureDetails.unarmed_strike`), and replace `t.trackId === 'monk'` with `const fullLevels = attackerDnd.scalingPools?.[DND35E_SCALING_POOL_KEY.StunningFistFullLevel] ?? 0; const otherLevels = Math.max(0, totalCharacterLevel - fullLevels);`.
+/**
+ * Measures the shortest 3D D&D 3.5e `1-2-1-2` distance in feet between two rectangular
+ * creature footprints in O(1) time. Reduces identically to 2D distance when `z` matches.
+ */
+export function measureFootprintToFootprintDistance3DFt(
+  posA: FootprintPositionLike,
+  posB: FootprintPositionLike
+): number {
+  const aMaxX = posA.x + (posA.footprintWidth ?? 1) - 1;
+  const aMaxY = posA.y + (posA.footprintHeight ?? 1) - 1;
+  const bMaxX = posB.x + (posB.footprintWidth ?? 1) - 1;
+  const bMaxY = posB.y + (posB.footprintHeight ?? 1) - 1;
+  const nearAx = Math.max(posA.x, Math.min(aMaxX, posB.x));
+  const nearAy = Math.max(posA.y, Math.min(aMaxY, posB.y));
+  const nearBx = Math.max(posB.x, Math.min(bMaxX, nearAx));
+  const nearBy = Math.max(posB.y, Math.min(bMaxY, nearAy));
+  return measureDnD35Distance3DFt(nearAx, nearAy, posA.z ?? 0, nearBx, nearBy, posB.z ?? 0);
+}
+```
+Route all **3** call sites through `measureFootprintToFootprintDistance3DFt`:
+- `src/rulesets/dnd35e/cartridge/dnd35e_passive_aura_helper.ts:346–355`
+- `src/rulesets/dnd35e/combat/proximity_aura_resolver.ts:507–518` (removing the O(W₁×H₁×W₂×H₂) nested loop)
+- `src/rulesets/dnd35e/semantic_tags_context.ts:60–76` (`hasAdjacentLivingAlly`)
 
 ---
 
-### Step 4 — Task 254b.2: `CapabilityUnit`, Magic/Psionics/Wish Rule #22 (`B6`), Alternate Magic Units & Additive Psionics `effectUnits`
+### Step 2 — Polymorphic `COMBAT_MANEUVER_UNITS` (`combat/maneuvers_conditions.ts`)
 
-1. **`CapabilityUnit` Rollout across 19 Sites + `pact_magic.ts:257` Fix (`B10`):**
-   - `pact_magic.ts:257`: Pass `ability.abilityType` (`'ex' | 'su' | 'sp'`) directly into `applyDeclarativeMagicEffects` (widen `DeclarativeMagicDispatchParams.classification` to `CapabilityClassification`) and check `getCapabilityUnit(ability.abilityType).isSuppressedInAntimagic(inAmf)` instead of hardcoding `abilityType === 'su' ? 'su' : 'sp'`.
-   - `alternate_magic_helpers.ts:225`: `getCapabilityUnit(params.classification).checksSpellResistance(params.allowsSpellResistance)`.
-   - `spell_cast_resolver.ts:523, 607, 695` & `spell_cast_components.ts:367`: `getCapabilityUnit(spell.classification).requiresComponents(isSla)`.
-   - `dnd35e_dag_adapter.ts:938` & `templates.ts:738`: `isOriginSuppressedByAntimagic(origin)` / `getCapabilityUnit(origin).suppressedByAntimagic`.
-   - `spellcasting.ts:192`: `const cap = getCapabilityUnit(params.classification); if (!cap.validateKeyAbility(params.keyAbilityScore, params.spellLevel)) ... if (cap.isSuppressedInAntimagic(params.inAntimagicField === true)) ...`.
+Replace all 20 `maneuver ===` conditionals in `src/rulesets/dnd35e/combat/maneuvers_conditions.ts` with a self-contained polymorphic unit table:
+```ts
+/** Self-contained polymorphic unit bundling all D&D 3.5e rules for one combat maneuver. */
+export interface CombatManeuverUnit {
+  readonly maneuver: CombatManeuverType;
+  readonly noProvokeRuleKeys: ReadonlyArray<string>;
+  readonly bonusRuleKeys: ReadonlyArray<string>;
+  readonly resolveOpposedRoll: (ctx: ManeuverRollContext) => ManeuverResolutionResult;
+  readonly applyActionOutcome: (ctx: ManeuverActionApplyContext) => CombatManeuverActionResult;
+}
 
-2. **Rule #22 Fixes (`B6`) via Tier 1 `runValidatedAction` + `collectTargetsInScope`:**
-   - **`alternate_magic_helpers.ts`:**
-     - Replace local `collectTargetEntityIds` with Tier 1 `collectTargetsInScope(..., measureDnD35Distance3DFt)` and export `hasValidDeclarativeMagicTarget(...)` (read-only target preflight!) + add `readonly noValidTarget: boolean` to `applyDeclarativeMagicEffects` result.
-     - Replace local `computeSaveModifier` (`L82`) with `resolveActorSaveModifierFromDAG(runningState, tid, params.saveType)`.
-   - **`pact_magic.ts`:** Wrap `executeVestigeGrantedAbility` in `runValidatedAction`:
-     - `validate`: verify binding, ability, cooldown, `getCapabilityUnit(ability.abilityType).isSuppressedInAntimagic(inAmf)`, `actionBudget`, AND `hasValidDeclarativeMagicTarget(...)` (no cost spent on `No Target`!).
-     - `execute` + `commit`: once valid target exists, commit `actionBudget` + 5-round cooldown and dispatch `applyDeclarativeMagicEffects` (return `success: !dispatched.noValidTarget`).
-   - **`shadow_magic.ts`:**
-     - Replace `L83–101` with `SHADOW_MYSTERY_CATEGORY_UNITS: Record<ShadowMysteryCategory, ShadowMysteryCategoryUnit>` (`unit.resolveEffectiveCapability(effectiveTier)`, `unit.resolveBaseUsesPerDay(effectiveTier)`).
-     - Validate mystery ownership, `Int >= 10 + level`, `canConsumeResourcePool`, `actionBudget`, AMF (via `cap.isSuppressedInAntimagic`), AND `hasValidDeclarativeMagicTarget(...)` **before** committing pool use + `actionBudget`. Then commit action + use and run `resolveCastPipeline` (preserving RAW ASF/Concentration fizzle expenditure!) + `applyDeclarativeMagicEffects`.
-   - **`truename_magic.ts`:**
-     - Replace `L76–109` with `TRUENAME_LEXICON_UNITS: Record<TruenameLexicon, TruenameLexiconUnit>` (`unit.computeBaseDc(ctx)`).
-     - Validate utterance ownership, AMF, `actionBudget`, AND `hasValidDeclarativeMagicTarget(...)` **before** committing action budget or rolling Truespeak. On valid target, commit `actionBudget`, roll Truespeak (failed Truespeak returns `success: false` with action spent and Law of Resistance untouched per RAW; succeeded Truespeak increments Law of Resistance and applies effects).
-   - **`wish_effect_resolver.ts`:**
-     - Wrap `executeWishLikeEffect` in `runValidatedAction`: `validate` runs `evaluateAndSpendDnD35eXp(..., { dryRun: true })`; `execute` runs `resolveWishOptionOutcome` on clean state; `commit` runs `evaluateAndSpendDnD35eXp(..., { dryRun: false })` **only** when `outcome.success === true`.
-   - **`psionics_resolver.ts` & `spell_cast_resolver.ts`:**
-     - Replace `actionBudget: undefined` save/restore hacks (`psionics_resolver.ts:518–536` and `spell_cast_resolver.ts:1037–1048`) with `bypassActionCost: true` in `executeDnD35eSpellCast`.
-     - Replace `resolvePowerRangeTiles` (`L102`) with `computeScalingRangeTiles`, `resolveSaveModifierForEntity` (`L112`) with `resolveActorSaveModifierFromDAG`, `queuePsionicDamage` (`L80`) with Tier 1 `queueDamageInstance`, and `targetingMode` (`L228`) with Tier 1 `enterTargetingMode`.
-     - Wrap `executePsionicPower` in Rule #22 ordering via `runValidatedAction`: validate PP, focus, XP (`dryRun: true`), `actionBudget`, AND target availability (accounting for placement/field `effectUnits`, `wishDescriptor`, and `planarTransit`) **before** spending any resource. For `wishDescriptor` / `planarTransit`, execute on clean state and commit PP/focus/XP/`actionBudget` **only** on `success: true`.
-   - **`pact_magic_dag.ts`:** Replace `materializeAugmentationModifiers` 8-case switch with `PACT_AUGMENTATION_UNITS: Record<PactAugmentationId, PactAugmentationUnit>` (`unit.materializeModifiers(vestigeId, index)`).
-   - **`spell_cast_helpers.ts:715–788` (`consumeSpellActionBudget`):** Resolve effective action cost (`'swift' | 'full_round' | 'standard'`) from metamagic + spontaneous rules, then delegate pip validation & mutation directly to `consumeActionCostFromBudget`.
-
-3. **Additive Psionics `power.effectUnits` (`psionics_system.types.ts` + `psionics_resolver.ts`):**
-   - Add `effectUnits: z.array(DnD35SpellEffectUnitSchema).default([])` to `DnD35PsionicPowerDefinitionSchema` (imports `DnD35SpellEffectUnitSchema` from `./spell_system.types.ts` — verify acyclic in Section 5!).
-   - In `psionics_resolver.ts`:
-     - Split `power.effectUnits` into `placementUnits` (`isPlacementOrFieldUnit(u)`) and `targetUnits`.
-     - Allow 0-creature target tiles whenever `placementUnits.length > 0`.
-     - Synthesize a lightweight `DnD35SpellDefinition` adapter (`classification: options.isPsiLikeAbility ? 'sp' : 'su'`, `level: power.level`, `descriptors: power.descriptors`, `effectUnits: power.effectUnits`).
-     - Run `placementUnits` once via `applyResolvedSpellEffectsToTarget` before the target loop.
-     - Inside the target loop, **after** PR & live-DAG Save checks, if `targetUnits.length > 0 && (!saved || power.saveEffect !== 'negates')`, call `applyResolvedSpellEffectsToTarget` with `casterLevel: scaled.manifesterLevel`, `saveResultByUnitId` populated from `saved`, mapped `metamagic` (`maximize: meta.maximizeDice`, `empower: (meta.damageMultiplier ?? 1) > 1`, `extend: (meta.extendDurationMultiplier ?? 1) > 1`), `effectiveSaveDc`, and `sourcePathOverride`, followed by `processDnD35eDamage(runningState)`.
+export const COMBAT_MANEUVER_UNITS: Readonly<Record<CombatManeuverType, CombatManeuverUnit>> = {
+  trip: { ... },
+  disarm: { ... },
+  sunder: { ... },
+  bull_rush: { ... },
+  overrun: { ... },
+  grapple: { ... },
+  feint: { ... }
+};
+```
+- `resolveManeuverRuleOverrides`, `resolveCombatManeuver`, and `executeDnD35eCombatManeuverAction` keep their exact public signatures and delegate directly via `COMBAT_MANEUVER_UNITS[maneuver]`.
+- `grapple_resolver.ts` and `bull_rush_resolver.ts` remain cleanly routed through those exported functions with zero code duplication.
 
 ---
 
-### Step 5 — Task 254b.3: Generic Tiered Race Synthesizer & Tier 2 Hygiene
+### Step 3 — Unified Breath Weapon & Monster Special Attack Engine (`combat/aoe_save_payload_engine.ts`)
 
-1. **Generic Tiered Race Synthesizer (`families/tiered_race_synthesizer.ts` + `creature_system.types.ts` + `creature_types/{dragon,elemental}.json`):**
-   - Add optional `defaultStageTableId: z.string().min(1).optional()` to `DnD35CreatureTypeEngineSchema`, and set `"defaultStageTableId": "dragon_external"` on `creature_types/dragon.json` and `"defaultStageTableId": "ageless"` on `creature_types/elemental.json`.
-   - Implement `synthesizeRaceFromProgressionTier(raceDef, tierId, systemContent?)` reading `ctEngine = systemContent?.creatureTypes?.[raceDef.creatureType]`:
-     - Track: `trackId: 'racial_' + raceDef.creatureType`, `levels: snap.hitDice`, `hitDieSides: raceDef.racialHitDice?.hitDieSides ?? ctEngine?.hitDieSides ?? 8`, `babCurve: raceDef.racialHitDice?.babCurve ?? ctEngine?.babCurve ?? 'three_quarters'`, save curves from `raceDef.rhdProgression.saveCurveOverrides` → `ctEngine.goodSaveBySubtype` → `ctEngine` defaults, `skillPointsPerLevel: ctEngine?.skillPointsPerLevel ?? 2`.
-     - Senses: `raceDef.senses ?? ctEngine?.traitBundles.find((b) => b.grantedSenses)?.grantedSenses ?? ...`.
-     - Movement maneuverability: if `snap.movementModes.fly` exists and `maneuverability` is omitted, derive `'clumsy'` for Gargantuan+ else `'poor'`.
-     - Feats / skills / weapon bypass / subtypes / SR / DR / LA: exact parity with `foldProgressionTierSnapshot`.
-   - Export `resolveRaceDefaultStageTableId(raceDef, systemContent)` reading `raceDef.stageTableId ?? ctEngine?.defaultStageTableId ?? raceDef.id`.
-   - Update `race_hydrator.ts:32–42` to invoke `synthesizeRaceFromProgressionTier(raceDef, options.tierId, systemContent)` for **any** race with `(raceDef.rhdProgression?.tiers.length ?? 0) > 0` — zero `'dragon'` / `'elemental'` checks!
-   - Update `dnd35e_spawn_hydrator.ts:158` and `builder_hydrator_creation.ts:480` to call `resolveRaceDefaultStageTableId(raceDef, sysContent)`.
-   - Keep `dragon_synthesizer.ts` and `elemental_synthesizer.ts` as thin ~25-LOC compat wrappers delegating to `synthesizeRaceFromProgressionTier` (passing creature-type fallback defaults only when a legacy 2-arg test omits `systemContent`).
+Create `src/rulesets/dnd35e/combat/aoe_save_payload_engine.ts` (~300–350 LOC) handling:
+1. **Target Acquisition (`resolveAoESaveTargets`):**
+   - Single-target explicit `targetEntityId` → validate range + LOS (`canAttackHarmTarget`).
+   - Cone / Line AoE (`shape: 'cone' | 'line'`) → derive aim point from `targetPos ?? targetEntityPos` (preserving `m241_non_dragon_monster_races_parity.test.ts` where `mind_flayer_mind_blast` passes `targetEntityId` without `targetPos`), compute affected tiles via `computeAoEAffectedSquares`, filter by `canAttackHarmTarget(..., AttackDeliveryKind.Breath)`, faction/friendly-fire rules, and `exemptSubtypes` / `exemptTypes`.
+   - Radius / Emanation AoE (`shape: 'radius'`) → scan entities within `areaRadiusFt` (or scoped `targetEntityId` if explicitly targeted), apply `canAttackHarmTarget` + subtype exemptions.
+2. **Per-Target Resolution (`executeAoESavePayload`):**
+   - Evaluate target DAG (`evaluateDnD35eEntityDAG`), check elemental/effect immunities.
+   - Roll saving throw (`resolveActorSavingThrow`) when `saveType !== 'none'`.
+   - Resolve **Reflex Evasion & Improved Evasion** cleanly for both Dragon Breath modes and Monster Special Attack units (closing the parity gap!).
+   - Deliver all declarative payloads: HP damage (energy/typed + resistance/vulnerability via `DamageComponent` + `processDnD35eDamage`), ability damage/drain, condition/status application (with save-negates vs. partial), ongoing burn/DoT status, and negative levels.
+3. **Thin Wrappers in `combat/breath_weapon_resolver.ts`:**
+   - `executeDragonBreathWeaponMode` handles dragon breath-mode lookup, cooldown/recharge, metabreath/DC calculation, builds `AoESavePayloadRequest`, and delegates to `executeAoESavePayload`.
+   - `executeLiveDnD35eSpecialAttackUnit` handles spell-callback dispatch (preserving `special_attack_executor.ts` acyclicity), usage/recharge checks, HD-scaled DC calculation, builds `AoESavePayloadRequest`, and delegates to `executeAoESavePayload`.
 
-2. **Declarative `FEAT_SLOT_POLICIES` (`builder/builder_feats.ts` + `builder_core.ts`):**
-   - Replace `switch (slot.poolType)` and **evict** `WIZARD_BONUS_ITEM_CREATION_AND_MASTERY_FEATS` with:
+---
+
+### Step 4 — Shared Melee/Ranged Strike Phases (`combat/strike_shared_phases.ts`)
+
+Create `src/rulesets/dnd35e/combat/strike_shared_phases.ts` (~220–260 LOC) extracting the 6 genuinely modality-agnostic phases duplicated between `dnd35e_ranged_adapter.ts` and `dnd35e_combat_adapter.ts` / `combat_exchange_{pipeline,roll_phase}.ts`:
+1. `runAllyAttackInterceptPhase` — wraps `evaluateAllyAttackInterceptReactions`, returning `{ state, promptedForReaction, effectiveDefenderId, effectiveIncomingDamageMultiplier }`.
+2. `runHostileWardBreakAndIncomingWardGate` — wraps `breakWardsOnHostileAction` + `evaluateIncomingInteractionWards` loop over `actionKinds` (`['melee_contact', 'attack']` vs. `['ranged', 'attack']`).
+3. `resolveStrikeTargetAndDeclaredBonuses` — combines `resolveTargetGrantedAttackAndDamageBonuses` + `consumeArmedDeclaredRollBonus` cleanly.
+4. `runAttackRollWithDeclarativeReroll` — unifies the duplicated 35-line `tryExecuteDeclarativeRollReroll` + re-evaluation wrapper.
+5. `runDecoyInterceptionPhase` — unifies the duplicated 20-line `resolveIncomingDecoyInterception` + Mirror Image miss/log branch.
+6. `applyCritImmunityAndQueueStrikeDamage` — unifies critical-hit immunity check (`isCriticalHitImmune`), incoming damage multiplier scaling, `ComponentType.Damage` queueing, and `processDnD35eDamage`.
+
+Melee-only and ranged-only mechanics remain completely isolated in their respective adapters.
+
+---
+
+### Step 5 — `B9` Validate → Execute → Commit Fixes, Turn-Budget SPOC & Purity Cleanups
+
+#### 5A. Live Bug `B9` — All 4 Verified Sites
+1. **Site 1 (`cartridge/dnd35e_melee_helpers.ts` + `cartridge/dnd35e_combat_adapter.ts`):**
+   - Split `prepareMeleeAttackCombatantsAndBudget` so it returns `{ ok, runningState (uncommitted budget), pendingActionBudget, strikes, ... }`.
+   - In `dnd35e_combat_adapter.ts`, **before** writing `pendingActionBudget`: filter `strikes` to executable strikes (checking per-strike `isTargetWithinMeleeReach` when `enforceReach !== false`, and read-only pool balance check `pool.current >= cost` for any strike with `volleyPoolId`).
+   - If `executableStrikes.length === 0` → report blocked (`Out of Reach` / `Volley Exhausted`) and return `{ state: activeState, success: false }` with **`actionBudget` untouched**!
+   - Commit `pendingActionBudget` only once at least 1 executable strike is confirmed, then run the strike loop.
+   - Also add `readonly deferred?: boolean` to `resolveDnD35eMeleeAttack`'s return type, setting `deferred: true` at lines `189` and `226` when `promptedForReaction === true`.
+2. **Site 2 (`combat/maneuver_resolver.ts:254–343`) — Pure Validate → Execute → Check → Commit:**
+   - **Validate** (on clean `state`): readied card in deck, `nextBudget` valid, target in reach, dual-weapon check.
+   - **Execute** (on clean `state` — zero card or budget mutation yet): run optional `preAttackSkillCheck` + `resolveDnD35eMeleeAttack(runningState, ..., { skipActionBudgetCheck: true, ... })`.
+   - **Check → Commit:**
+     - If `!meleeRes.success` → return `{ state: meleeRes.state, success: false }` (deck card & budget untouched!).
+     - If `meleeRes.deferred === true` → return `{ state: meleeRes.state, success: true }` (reaction modal paused; deck card & budget untouched!).
+     - Otherwise → commit `expendTacticalDeckCard(meleeRes.state, actorId, owningDeckId, maneuverId)` + write `actionBudget: nextBudget` + `processDnD35eDamage(...)` and return `{ state: finalState, success: true }`.
+3. **Site 3 (`skills/perception_check_resolver.ts:41–89`) — Pure Validate → Execute → Check → Commit:**
+   - **Validate** (on clean `state`): check `consumeActionCostFromBudget(budget, costRes.actionCost)` purely; if `!budgetRes.allowed`, return blocked immediately without mutation. Hold `pendingBudget = budgetRes.budget` in a local variable.
+   - **Execute** (on clean `state`): call `resolveActorSkillCheckWithReactions(state, ...)`.
+   - **Check → Commit:**
+     - If `res.deferred === true` → return `{ state: res.state, success: true, deferred: true, actionCost: costRes.actionCost, check: res.check }` (zero budget spent, zero Quick Reconnoiter free-use spent, zero bogus `"rolled 0"` log!).
+     - If `!res.check.allowed` → return `{ state: res.state, success: false, actionCost: costRes.actionCost, check: res.check }` (zero budget/free-use spent!).
+     - Otherwise → commit `pendingBudget` + `consumeActiveSkillActionUse` + combat log, and return `{ state: nextState, success: ..., actionCost: costRes.actionCost, check: res.check }`.
+4. **Site 4 (`combat/roll_intervention.ts:533–556`):**
+   - Validate `validateImmediateOrSwiftAction` AND verify `poolEntry.unlimitedUses === true || poolEntry.current >= action.costPerUse` on clean `req.state` BEFORE committing either `commitValidatedActionBudget` or `consumeResourcePool`.
+
+#### 5B. Turn-Budget SPOC (`cartridge/dnd35e_turn_budget.ts`)
+- Introduce `resolveIntentActionCostProfile(state, entityId, intent, context)` returning a structured `IntentActionCostProfile` (covering `actionTier`: `'free' | 'swift' | 'immediate' | 'move' | 'standard' | 'full_round' | 'move_distance' | 'none'`, energy multiplier, and `Apply` sub-actions including `order_harry`, `charge`, `targetingMode`).
+- Route both `resolveDnD35eActionEnergyCost` and `evaluateDnD35eActorIntentAffordability` through `resolveIntentActionCostProfile`, removing ~200 LOC of duplicated `IntentType` switches and eliminating the existing `Apply` drift.
+
+#### 5C. Purity Cleanups (Zero Content-ID / Rider-Kind Leaks)
+1. **`combat/on_hit_rider_strategies.ts` + `combat/combat_exchange_phases.ts:380–385`:**
+   - Add `evaluateOnHitRiderPreSave(rider, state, defenderId): boolean` to `on_hit_rider_strategies.ts` (backed by a typed pre-save evaluator table keyed by rider type; `rust_equipment` checks metallic gear eligibility, default returns `true`), keeping the rest of `on_hit_rider_strategies.ts` untouched.
+   - Replace `if (rider.type === 'rust_equipment') { ... }` in `combat_exchange_phases.ts:380–385` with `if (!evaluateOnHitRiderPreSave(rider, runningState, defenderId)) continue;`.
+2. **`weaponStats.mountedChargeDamageMultiplier` + `combineAbstractMultipliers` (`item_system.types.ts` → `weapon_profile_parser.ts` → `attack_routine.ts` → `combat_exchange_pipeline.ts` → `combat_acf_riders.ts` + `lance.json`):**
+   - `src/types/system/item_system.types.ts`: add `mountedChargeDamageMultiplier: z.number().min(1).optional()` to `DnD35WeaponStatsSchema`.
+   - `public/data/rulesets/dnd35e/items/lance.json`: add `"mountedChargeDamageMultiplier": 2` inside `weaponStats`.
+   - `src/rulesets/dnd35e/equipment/weapon_profile_parser.ts` & `src/rulesets/dnd35e/combat/attack_routine.ts`: propagate `readonly mountedChargeDamageMultiplier?: number | undefined` onto `EquippedWeaponProfile` and `DnD35ResolvedStrikeProfile`.
+   - `src/rulesets/dnd35e/combat/combat_acf_riders.ts`: replace literal `'lance'` check with generic `collectMountedChargeDamageMultipliers(ruleOverrides, selfTags, strikeMountedChargeDamageMultiplier)` returning `ReadonlyArray<number>` of independent abstract multiplier factors (weapon's `mountedChargeDamageMultiplier` if `> 1`, plus non-stacking best `SpiritedChargeMultiplier` override if `> 1`, when `selfTags.includes('mounted:true')`), and keep `resolveMountedChargeDamageMultiplier(...)` delegating to `combineAbstractMultipliers(collectMountedChargeDamageMultipliers(...))`.
+   - `src/rulesets/dnd35e/combat/combat_exchange_pipeline.ts:255–270`: replace inline `mountedChargeMult + baseStrikeDmgMult - 1` with:
      ```ts
-     const FEAT_SLOT_POLICIES: Readonly<Record<FeatSlotPoolType, { readonly allowsFeat: (featDef: DnD35FeatDefinition, slot: FeatSlotDescriptor, baseFeatId: string) => boolean }>> = {
-       general: { allowsFeat: () => true },
-       racial_bonus: { allowsFeat: () => true },
-       fighter_bonus: {
-         allowsFeat: (featDef, slot) =>
-           featDef.isFighterBonusFeat === true ||
-           (slot.allowedFeatCategories !== undefined &&
-             featDef.featCategory !== undefined &&
-             slot.allowedFeatCategories.includes(featDef.featCategory))
-       },
-       wizard_bonus: {
-         allowsFeat: (featDef) =>
-           featDef.metamagicDescriptor !== undefined ||
-           featDef.featCategory === 'item_creation' ||
-           featDef.featCategory === 'metamagic' ||
-           (featDef.effectBundle?.grantedTags ?? []).includes('feat:wizard_bonus')
-       },
-       monk_bonus: {
-         allowsFeat: (featDef, slot, baseFeatId) =>
-           slot.allowedFeatIds !== undefined &&
-           (slot.allowedFeatIds.includes(featDef.id) || slot.allowedFeatIds.includes(baseFeatId))
-       }
-     };
+     const mountedChargeFactors = isCharge
+       ? collectMountedChargeDamageMultipliers(
+           attackerEval.ruleOverrides,
+           attackerSelfTags,
+           strike.mountedChargeDamageMultiplier
+         )
+       : [];
+     const strikeDmgMult = combineAbstractMultipliers([...mountedChargeFactors, baseStrikeDmgMult]);
      ```
 
-3. **2 Affliction Stragglers, `classifyDnD35eItemRole` (7 sites) & `resolveClassSpellAcquisitionMode` (4 sites):**
-   - `magic/spell_cast_effects.ts:1211`: `const affProfile = affDef ? resolveAfflictionBehaviorProfile(affDef) : undefined;` → `...(affProfile?.baseStatusId === 'poison' && ctx.effectiveSaveDc !== undefined ? { dcOverride: ctx.effectiveSaveDc } : {})`.
-   - `combat/invariant_enforcement.ts:1071`: find first affliction in `poisons`/`diseases` where `resolveAfflictionBehaviorProfile(def).effectTags.includes('effect:ravage')`.
-   - Wire `classifyDnD35eItemRole` across `dnd35e_equipped_item_dag.ts:197`, `spell_subtarget.ts:67`, `special_materials.ts:232`, `invariant_enforcement.ts:283`, `action_budget_hydration.ts:260`, `dnd35e_ui_projection.ts:141`, and `channel_spell.ts:175`.
-   - Wire `resolveClassSpellAcquisitionMode` across `ledger_features_spells.ts:258`, `builder_spell_eligibility.ts:129`, `builder_prereq_helpers.ts:221`, and `spellbook_loot.ts:104, 157`.
+---
+
+## 3. Cascading Effects & Dependency Verification
+
+- **Downward Dependency Check (`lint:arch`):**
+  - `src/systems/combat/reaction_prompt.ts` imports ONLY `core/ecs/ecs_core.ts`, `systems/message.system.ts`, `types/components.types.ts`, `types/game-state.types.ts` (zero upward or ruleset imports!).
+  - `src/rulesets/dnd35e/combat/reaction_orchestrator.ts` imports Tier 1 `reaction_prompt.ts` + Tier 2 `action_economy.ts` / `srd_registry.ts` / `pool_action_descriptors.ts` (acyclic).
+  - `src/rulesets/dnd35e/combat/aoe_save_payload_engine.ts` does NOT import `magic/spell_cast_resolver.ts` (preserves `special_attack_executor.ts` acyclicity).
+  - `src/rulesets/dnd35e/combat/strike_shared_phases.ts` sits below `cartridge/dnd35e_{combat,ranged}_adapter.ts` and `combat/combat_exchange_{pipeline,roll_phase}.ts` (strictly downward, acyclic).
+- **Save-Schema & Parity Preservation:**
+  - `PendingReactionPrompt`, `GameState`, and `DnD35EntityData` shapes remain 100% backward-compatible.
+  - `docs/dnd35e/content_parity_allowlist.json` is NOT modified (`[5d/8] lint:parity` remains exact **72 allowlisted / 0 stale / 0 blocking**).
+  - `docs/ssot/ssot_console.json` and `docs/ssot/ssot_dnd35e.json` will be updated for all 4 newly added `.ts` files (`src/systems/combat/reaction_prompt.ts`, `src/rulesets/dnd35e/combat/reaction_orchestrator.ts`, `src/rulesets/dnd35e/combat/aoe_save_payload_engine.ts`, `src/rulesets/dnd35e/combat/strike_shared_phases.ts`), followed by `bun scripts/map-codebase.ts`.
+  - Default campaign showcase: `lance.json` is part of the core `dnd35e` ruleset loaded by the `default` campaign (verified via `scripts/run-validator.ts`).
 
 ---
 
-### Step 6 — Documentation, SSOT Sync & Full 8-Stage Verification
-- Update `docs/ARCHITECTURE.md` (Subsystems Inventory: add `src/systems/targeting_primitives.ts` and `src/systems/effects/action_transaction.ts` so all 4 master-doc freshness checks pass).
-- Update `docs/ssot/ssot_console.json` and `docs/ssot/ssot_dnd35e.json`, regenerate `docs/SSOT_CONSOLE.md` and `docs/SSOT_DND35E.md` via `bun scripts/map-codebase.ts`.
-- Record Decision 37 in `docs/DECISIONS.md` and check off Milestone 254b in `docs/MILESTONES.md`.
-- Run full 8-stage `bash verify.sh` (`tsc`, `format`, `lint`, `lint:arch`, `lint:orphans`, `lint:deadcode`, `lint:parity` at exact `72` allowlisted / `0` stale / `0` blocking, `bun test`, `build`, `scripts/run-validator.ts`).
+## 4. Authentic Live-Pipeline Test Strategy
+
+Create a dedicated Milestone 254c live-pipeline test suite (`tests/dnd35e/m254c_combat_pipelines_parity.test.ts`) exercising real actor creation, chronological level-up, real item equip, and live Console/Cartridge hooks (zero synthetic `DnD35EntityData` shortcut blobs):
+1. **Tier 1 `reaction_prompt.ts` + Tier 2 `reaction_orchestrator.ts` Parity:**
+   - Live player/companion defender with `auto_pause_prompt` triggers off-turn immediate reaction (*Abrupt Jaunt* / ally intercept / lethal interception / counterspell) → sets `pendingReactionPrompt`, `isPaused: true`, `autoPauseReason: 'reaction_opportunity'`.
+   - Live `pre_armed` policy auto-executes and resets back to `auto_pause_prompt`.
+2. **Polymorphic `COMBAT_MANEUVER_UNITS` Parity:**
+   - Live trip, disarm, sunder, bull rush, overrun, grapple, and feint via `executeDnD35eCombatManeuverAction` and `resolveCombatManeuver` (verifying Improved feat `+4` + no-AoO overrides and exact outcomes).
+3. **Unified Breath & Special Attack AoE/Save/Evasion Engine:**
+   - Live rogue with Evasion targeted by a Reflex-half monster special attack (and dragon breath cone) takes `0` damage on successful Reflex save.
+   - Live Mind Flayer Mind Blast / Vrock Screech parity preserved with `targetEntityId` (without explicit `targetPos`).
+4. **Shared Melee/Ranged Strike Phases:**
+   - Live ranged & melee attacks both trigger ally intercept, decoy/Mirror Image interception, declarative reroll retry, and crit-immunity damage queueing identically.
+5. **Live Bug `B9` Regression Tests (All 4 Sites):**
+   - **Site 1 (Melee reach/volley):** Equipped reach weapon (`lance`, `strikesAdjacent: false`) attacking an adjacent enemy returns `success: false` and leaves `actionBudget.standardRemaining` completely untouched.
+   - **Site 2 (Martial strike):** Blocked martial strike (e.g., target out of reach or blocked strike) returns `success: false` and leaves both `TacticalDeck.expendedIds` AND `actionBudget` untouched; deferred reaction prompt (`deferred: true`) leaves card & budget uncommitted; legal strike (hit OR miss) commits both card & budget.
+   - **Site 3 (Active perception check):** Active Spot check when a reaction prompt defers (`res.deferred === true`) leaves `actionBudget`, Quick Reconnoiter free-use counter, and combat log clean (no `"rolled 0"`).
+   - **Site 4 (Roll intervention):** Immediate-action roll reroll with an exhausted resource pool leaves immediate/swift `actionBudget` completely untouched.
+6. **Lance Mounted Charge RAW + `combineAbstractMultipliers`:**
+   - Live mounted Fighter wielding equipped `lance` charging *without* Spirited Charge deals `×2` damage (PHB p. 118 RAW).
+   - Live mounted Fighter wielding equipped `lance` charging *with* Spirited Charge deals `×3` damage (`combineAbstractMultipliers([2, 2]) = 3`).
+   - Custom weapon with `mountedChargeDamageMultiplier: 2` + Decisive Strike (`×2`) + Spirited Charge (`×2`) combines via `combineAbstractMultipliers([2, 2, 2]) = 4` with zero hardcoded weapon-ID checks.
+7. **Turn-Budget SPOC & 3D Footprint Distance SPOC:**
+   - `Apply` (`order_harry` / `charge` / `targetingMode`) affordability and energy cost agree 100%.
+   - Large (`2×2`) vs Medium (`1×1`) footprints at elevated `z` produce identical O(1) `1-2-1-2` 3D distances across passive auras, proximity auras, and `hasAdjacentLivingAlly`.
 
 ---
 
-## 5. Cascading Effects & Dependency Check
+## 5. Task-Specific Planning Considerations *(Self-Extending)*
 
-- **Acyclic Import Topology (`lint:arch` verified):**
-  - **Tier 1:** `targeting_primitives.ts` → (`ecs_core`, `ecs_spatial`, `message.system`, `faction`, `types/`) — **zero** imports from `targeting.system.ts`, `companion_commands.system.ts`, or `rulesets/`. `action_transaction.ts` → (`types/game-state.types.ts` only!).
-  - **Tier 2 Leaves (import ONLY `types/` / `constants/`):** `modifiers/capability_units.ts`, `combat/pool_action_descriptors.ts`, `magic/magic_range.ts`, `equipment/item_role.ts`, `magic/spell_acquisition_mode.ts`.
-  - **Schema Cycle Check (`psionics_system.types.ts` → `spell_system.types.ts`):** `spell_system.types.ts` imports `base_system.types.ts` and `effect_system.types.ts` (NOT `psionics_system.types.ts`), while `psionics_system.types.ts` imports `base_system.types.ts`, `effect_system.types.ts`, and now `spell_system.types.ts` — strictly downward, **zero cycles**!
-  - **Resolver Cycle Check (`psionics_resolver.ts` → `spell_cast_effects.ts`):** `spell_cast_effects.ts` does NOT import `psionics_resolver.ts` — strictly downward, **zero cycles**!
-- **Save-Schema Compatibility:** Zero changes to serialized ECS components, `GameState`, or save versions. All existing saves load cleanly.
-- **`lint:orphans` & `lint:parity` Invariants:** Every new exported helper is called in live runtime code (0 orphans); `WIZARD_BONUS_ITEM_CREATION_AND_MASTERY_FEATS` evicted cleanly (0 callers); `[5d/8] lint:parity` remains at exact **72 allowlisted / 0 stale / 0 blocking**, 0 Tier A/C drift.
-
----
-
-## 6. Authentic Live-Pipeline Test Strategy
-
-Two dedicated live-pipeline test suites exercising real actor creation, chronological level-up, real equipment/binding/manifesting, and live Console/Cartridge hooks:
-
-1. **`tests/systems/m254b_console_targeting_transactions.test.ts` (Tier 1 Console Primitives):**
-   - `enterTargetingMode` preserves multi-Z (`z: -2`), `radius`, `maxRangeTiles`, and integrates with `processToggleTargetingIntent` & `initiateCompanionFocusTarget` (`companion_commands.system.ts`).
-   - `pickLivingTargetAtPosition` & `collectTargetsInScope` across `hostile_only`, `ally_only`, `hostile_or_structural`, `area`, and custom `distanceFn`.
-   - `canConsumeResourcePool` read-only invariant + `runValidatedAction` structural guarantee (`commit` skipped when `validate` fails OR when `execute` returns `success: false`, preserving exact blocked-action feedback; `commit` executed once on `success: true`).
-
-2. **`tests/dnd35e/m254b_pool_magic_psionics_hygiene.test.ts` (Tier 2 Live-Pipeline Verification):**
-   - **`B5` & `B10` Pool Actions:** Real level-up Paladin/Cleric/Monk/Dragonborn via `applyCharacterCreationToPlayer` + `applyLevelUpToActor`: failed pool action (`ranged_touch_ray` / `con_sacrifice_touch_heal` / `cast_sla_spell` on empty tile or out of range) spends **0 charges** and **0 action budget**; `ledger_resource_pools` matches `POOL_ACTION_DESCRIPTORS` on `toggle_meta_breath`, `reserve_save_or_condition`, and `animate_corpse_zone`; Monk Stunning Fist uses scale via `scalingPools['stunning_fist_full_progression_level']` AND a synthetic modded class declaring that same `scalingPoolContribution` gets full progression without `'monk'` track ID.
-   - **`B10` `CapabilityUnit` & `pact_magic.ts:257`:** Real Binder binding a vestige with an `'ex'` granted ability activates it successfully inside an Antimagic Field and against high-SR target (no longer coerced to `'sp'`), while `'su'` and `'sp'` vestige abilities are properly suppressed by AMF.
-   - **`B6` Rule #22 Across Magic/Psionics/Wish:**
-     - Pact / Shadow / Truename aimed at an empty tile (`No Target`) spend **0 cooldown, 0 pool uses, 0 action budget, 0 Law of Resistance** and return `success: false`.
-     - RAW Mid-Cast Failure parity: Shadowcaster failing ASF or Truenamer failing Truespeak check against a **valid target** DOES expend action/use per RAW (with Law of Resistance untouched on failed Truespeak).
-     - Psionics (`executePsionicPower`) on `No Target` or failing `wishDescriptor` / `planarTransit` spends **0 PP, 0 focus, 0 XP, 0 action budget**; Wish `duplicateSpell` preserves caster's remaining `actionBudget` via `bypassActionCost: true`.
-     - `executeWishLikeEffect` failing option validation spends **0 XP**.
-   - **Additive Psionics `power.effectUnits`:** Real Psion manifesting a power with `effectUnits` (`summon` / `spatial_field` / `damage` + `condition`) delegates cleanly through `applyResolvedSpellEffectsToTarget`, respects PR and live-DAG saves (cloaks/Shaken), spawns the summon/field, and leaves existing SRD powers (`energy_ray`, `mind_thrust`, `vigor`) 100% intact.
-   - **Task 254b.3 Generic Tiered Race & Hygiene:** Hydrating `dragon_red` (`adult`) and `elemental_fire` (`elder`) yields exact canonical HD/BAB/saves/senses/CR/stageTable via `synthesizeRaceFromProgressionTier`; a brand-new modded tiered `outsider` race synthesizes cleanly from `creature_types/outsider.json` with zero `.ts` edits; Wizard bonus feat slot accepts `sanctify_relic`, `scribe_scroll`, metamagic feats, and a custom `'feat:wizard_bonus'`-tagged feat; `classifyDnD35eItemRole` and `resolveClassSpellAcquisitionMode` match across all callers; JSON save/load round-trip preserves state cleanly.
+1. **File-Length Gate (`npm run lint:filelength`):**
+   - All 4 new files (`reaction_prompt.ts`, `reaction_orchestrator.ts`, `aoe_save_payload_engine.ts`, `strike_shared_phases.ts`) must stay strictly under the repo's file-length ceiling (~250–350 LOC each), and extracting them will shrink `immediate_reactions.ts` (`1588` → ~`900` LOC), `breath_weapon_resolver.ts` (`1332` → ~`600` LOC), and `dnd35e_ranged_adapter.ts` (`984` → ~`800` LOC).
+2. **Orphan Exports & Dead-Code Gate (`lint:orphans` + `lint:deadcode` / `knip`):**
+   - Every exported function/type/constant in the 4 new files must be imported by at least one live consumer (keep helper types internal unless genuinely consumed externally). Check all removed internal helpers in `immediate_reactions.ts` / `breath_weapon_resolver.ts` so `knip` reports 0 unused exports.
+3. **Preserve `preAttackSkillCheck` Ordering in `maneuver_resolver.ts` (`B9` Site 2):**
+   - Under `Validate → Execute → Commit`, `preAttackSkillCheck` runs right before `resolveDnD35eMeleeAttack` (as part of the Execute phase). If `resolveDnD35eMeleeAttack` fails (`!meleeRes.success`) — e.g. blocked before attack resolution — returning `{ state, success: false }` (or `meleeRes.state` with failure message only) must not leave a stale skill-check success message if the attack was illegal! Validating reach/mount-cover/two-weapons BEFORE `preAttackSkillCheck` (already done at lines 225–252) ensures `preAttackSkillCheck` only executes on legal strike attempts, and if `resolveDnD35eMeleeAttack` still returns `!meleeRes.success`, zero deck card or action budget is committed.
+4. **Volley Pool Deduction Ordering in `dnd35e_combat_adapter.ts` (`B9` Site 1):**
+   - When filtering strikes before committing `actionBudget`, perform a **read-only** check of `ResourcePoolComponent` (`pool.unlimitedUses === true || pool.current >= cost`, accounting for multiple strikes drawing from the same `volleyPoolId` via a local `Map<string, number>` remaining-charge counter) so we never mutate `ResourcePoolComponent` during the Validate pass — actual `consumeResourcePool` stays inside the Execute/Commit strike loop!
+5. **`exactOptionalPropertyTypes: true` Hygiene:**
+   - All new optional properties (`mountedChargeDamageMultiplier?: number`, `deferred?: boolean`, `logMessage?: string`, `nextBudget?: DnD35ActionBudget`) must use conditional spread `...(val !== undefined ? { prop: val } : {})` rather than assigning `undefined`.
 
 ---
 
-## 7. Task-Specific Planning Considerations *(Self-Extending)*
+## 6. Phase 2 Checklist Verification
 
-1. **Q1 — Preserving RAW Mid-Cast Expenditure Inside `runValidatedAction`:**
-   *Trap:* If `shadow_magic.ts` or `truename_magic.ts` puts `resolveCastPipeline` (ASF/Concentration) or the Truespeak skill check inside `execute` returning `success: false` before `commit`, then an ASF fizzle or failed Truespeak check would wrongly refund the Standard Action / mystery use!
-   *Resolution:* In `shadow_magic.ts` and `truename_magic.ts`, `validate` performs all read-only preflight + `hasValidDeclarativeMagicTarget` checks (blocking with 0 cost spent on `No Target` / AMF / no uses / no action). Once `validate` passes, the cast is **committed** (action budget + Shadow daily use deducted), and then in-fiction rolls (`resolveCastPipeline`, Truespeak roll + conditional Law of Resistance increment, `applyDeclarativeMagicEffects` SR/saves) run. Conversely, in `pool_ability_resolver.ts`, `wish_effect_resolver.ts`, and `psionics_resolver.ts` (for `wishDescriptor` / `planarTransit` / target resolution), `runValidatedAction` commits costs strictly after fallible execution succeeds.
-2. **Q2 — `pool_ability_resolver.ts` Actions With Dynamic Charge Costs or Self-Managed Commits:**
-   *Trap:* A couple of the 36 pool actions (e.g., `modal_allocation_buff` or `con_sacrifice_touch_heal` or `breath_weapon_mode` which tracks a breath cooldown rather than pool charges, or `spell_slot_sacrifice_buff` which spends a spell slot instead of pool charges) have custom cost semantics (`isUnlimitedUses: true`, or variable charge count).
-   *Resolution:* `PoolActionUnit.execute` returns optional `chargeCostOverride?: number` and `skipDefaultCommit?: boolean` alongside `success: boolean`, and `PoolActionDescriptorUnit.isUnlimitedUses(action)` accurately marks non-charge actions (`toggle_meta_breath`, `reserve_save_or_condition`, `spell_slot_sacrifice_buff`, `shed_negative_level_will`, etc.) so the facade never double-charges or wrongly blocks unlimited pools.
-3. **Q3 — `dragon_synthesizer.ts` / `elemental_synthesizer.ts` 2-Arg Compat Callers Without `systemContent`:**
-   *Trap:* Direct callers of `synthesizeDragonFromRaceTier(dragonRace, 'adult')` or `synthesizeElementalFromRaceTier(elementalRace, 'elder')` do not pass `systemContent`, so `systemContent?.creatureTypes?.[raceDef.creatureType]` would be `undefined`!
-   *Resolution:* `synthesizeRaceFromProgressionTier(raceDef, tierId, systemContent?, fallbackChassis?)` reads `systemContent?.creatureTypes?.[raceDef.creatureType]` first (canonical path used by `hydrateRaceAsArchetype` for *every* tiered race), and the two legacy 2-arg wrappers pass an optional minimal fallback (`dragon` / `elemental` SRD chassis) only when `systemContent` is omitted. Zero branches inside `synthesizeRaceFromProgressionTier` itself!
-4. **Q4 — `psionics_resolver.ts` `effectUnits` + `action_budget` + `damage_queue` Integration:**
-   *Trap:* If a psionic power defines *both* `effectUnits` (with a `damage` unit) and `power.damageDice`, or `effectUnits` with `saveType` set, we must ensure `applyResolvedSpellEffectsToTarget` does not re-roll saves or miss `processDnD35eDamage`.
-   *Resolution:* `applyResolvedSpellEffectsToTarget` already accepts pre-rolled `saveResultByUnitId` (exact pattern used in `alternate_magic_helpers.ts:263–288`) and queues `DamageComponent` instances, so calling `processDnD35eDamage(runningState)` once after `effectUnits` complete guarantees exact damage/vitality/death resolution with zero double-saves.
-5. **Q5 — `exactOptionalPropertyTypes: true` & `lint:orphans` Guard Across New Leaf Modules:**
-   *Trap:* Extracting 6+ new leaf modules (`targeting_primitives.ts`, `action_transaction.ts`, `capability_units.ts`, `pool_action_descriptors.ts`, `magic_range.ts`, `save_modifier_helper.ts`, `item_role.ts`, `spell_acquisition_mode.ts`, `tiered_race_synthesizer.ts`) risks exporting convenience helpers that nothing in `src/` calls (tripping `[5b/8] lint:orphans`) or assigning `prop: undefined` (tripping `tsc` `exactOptionalPropertyTypes`).
-   *Resolution:* Every exported symbol in every new module is mapped to at least one live `src/` call site in Section 2's SPOC table, and all optional object keys use conditional spreads `...(val !== undefined ? { key: val } : {})`.
+- [x] **Re-Evaluate Console-First Composition & Polymorphic Units Against Concrete Design:** Completed (§1.1 with reuse contracts & explicit non-goals).
+- [x] **SPOC & Reuse Table:** Completed (§1.2 with Step-1-first ordering).
+- [x] **Declarative Purity, Generic Mechanism & Canonical Schema Audit:** Completed (§1.3 + `combineAbstractMultipliers` reuse).
+- [x] **Cascading Effects & Dependency Check:** Completed (§3).
+- [x] **Authentic Live-Pipeline Test Strategy:** Completed (§4).
+- [x] **Task-Specific Planning Considerations *(Self-Extending)*:** Completed (§5 items 1–5).
 
 ---
 
-**Phase 2 Status:** Complete. Waiting for explicit User approval of `./docs/implementation_plan.md` before modifying any codebase files (`src/`, `public/`, `tests/`).
+*Awaiting explicit User approval of `./docs/implementation_plan.md` before entering Phase 3 (Coding). No codebase files have been modified.*

@@ -113,6 +113,7 @@ export interface PreparedMeleeCombatantsAndBudget {
   readonly strikes: ReadonlyArray<DnD35ResolvedStrikeProfile>;
   readonly isFullAttack: boolean;
   readonly isChargeAttack: boolean;
+  readonly pendingActionBudget?: DnD35ActionBudget | undefined;
 }
 
 /**
@@ -250,32 +251,28 @@ export function prepareMeleeAttackCombatantsAndBudget(params: {
     return { ok: false, state: activeState };
   }
 
-  let runningState = activeState;
+  let pendingActionBudget: DnD35ActionBudget | undefined;
   if (actionBudget && skipActionBudgetCheck !== true) {
     const consumesFullRound = isFullAttack || isChargeAttack;
     const nextStd = consumesFullRound ? 0 : Math.max(0, actionBudget.standardRemaining - 1);
     const nextMove = consumesFullRound ? 0 : actionBudget.moveRemaining;
     const movedBeforeAttack = distanceMovedFt > 0;
     const nextRemainingFt = consumesFullRound || movedBeforeAttack ? 0 : actionBudget.movementRemainingFt;
-    const updatedAttackerData: DnD35EntityData = {
-      ...attackerData,
-      actionBudget: {
-        ...actionBudget,
-        standardRemaining: nextStd,
-        moveRemaining: nextMove,
-        movementRemainingFt: nextRemainingFt,
-        fiveFootStepAvailable: false,
-        canMoveFurtherThisRound:
-          !consumesFullRound && (nextMove > 0 || !movedBeforeAttack) && (nextMove > 0 || nextStd > 0),
-        hasActedThisRound: true
-      }
+    pendingActionBudget = {
+      ...actionBudget,
+      standardRemaining: nextStd,
+      moveRemaining: nextMove,
+      movementRemainingFt: nextRemainingFt,
+      fiveFootStepAvailable: false,
+      canMoveFurtherThisRound:
+        !consumesFullRound && (nextMove > 0 || !movedBeforeAttack) && (nextMove > 0 || nextStd > 0),
+      hasActedThisRound: true
     };
-    runningState = setDnD35EntityData(activeState, attackerId, updatedAttackerData);
   }
 
   return {
     ok: true,
-    runningState,
+    runningState: activeState,
     attackerData,
     defenderData,
     attackerSelfTags: attackerEval.selfTags,
@@ -284,6 +281,7 @@ export function prepareMeleeAttackCombatantsAndBudget(params: {
     defenderEval,
     strikes,
     isFullAttack,
-    isChargeAttack
+    isChargeAttack,
+    ...(pendingActionBudget !== undefined ? { pendingActionBudget } : {})
   };
 }

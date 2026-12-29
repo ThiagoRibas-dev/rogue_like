@@ -21,7 +21,7 @@ import { computeActorCarriedWeightLbs, computeEncumbranceState } from './combat/
 import { resolveEffectiveArmorStats } from './equipment/special_materials.ts';
 import { resolveEffectiveItemDefinition } from './equipment/item_inheritance.ts';
 import { resolveTileLightReading, type TileLightReading } from './spatial/cover_senses.ts';
-import { FEET_PER_GRID_SQUARE, measureDnD35Distance3DFt } from './spatial/grid_geometry.ts';
+import { FEET_PER_GRID_SQUARE, measureFootprintToFootprintDistance3DFt } from './spatial/grid_geometry.ts';
 import { DND35E_ARMOR_TAG, DND35E_COMBAT_EFFECT_TAG, DND35E_TERRAIN_TAG } from './constants/protocol_keys.constants.ts';
 import { getDnD35ItemsRegistry } from './types/dnd35e_system.types.ts';
 import type { DnD35EntityData } from './types/dnd35e.types.ts';
@@ -57,8 +57,6 @@ export interface SituationalTagContext {
 export function hasAdjacentLivingAlly(state: Readonly<GameState>, entityId: EntityId): boolean {
   const actorPos = getComponent(state, entityId, ComponentType.Position) as PositionComponent | undefined;
   if (!actorPos) return false;
-  const aMaxX = actorPos.x + (actorPos.footprintWidth ?? 1) - 1;
-  const aMaxY = actorPos.y + (actorPos.footprintHeight ?? 1) - 1;
   for (const otherId of state.entities) {
     if (otherId === entityId) continue;
     const otherFighter = getComponent(state, otherId, ComponentType.Fighter) as FighterComponent | undefined;
@@ -66,13 +64,7 @@ export function hasAdjacentLivingAlly(state: Readonly<GameState>, entityId: Enti
     if (isHostile(state, entityId, otherId)) continue;
     const otherPos = getComponent(state, otherId, ComponentType.Position) as PositionComponent | undefined;
     if (!otherPos) continue;
-    const oMaxX = otherPos.x + (otherPos.footprintWidth ?? 1) - 1;
-    const oMaxY = otherPos.y + (otherPos.footprintHeight ?? 1) - 1;
-    const nearAx = Math.max(actorPos.x, Math.min(aMaxX, otherPos.x));
-    const nearAy = Math.max(actorPos.y, Math.min(aMaxY, otherPos.y));
-    const nearOx = Math.max(otherPos.x, Math.min(oMaxX, nearAx));
-    const nearOy = Math.max(otherPos.y, Math.min(oMaxY, nearAy));
-    const distFt = measureDnD35Distance3DFt(nearAx, nearAy, actorPos.z ?? 0, nearOx, nearOy, otherPos.z ?? 0);
+    const distFt = measureFootprintToFootprintDistance3DFt(actorPos, otherPos);
     if (distFt <= FEET_PER_GRID_SQUARE) {
       return true;
     }

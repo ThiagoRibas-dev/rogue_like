@@ -171,6 +171,49 @@
       "Never roll raw breath weapon saves outside resolveActorSavingThrow."
     ]
   },
+  "src/rulesets/dnd35e/combat/aoe_save_payload_engine.ts": {
+    "domain": "D&D 3.5e: Combat & Tactical Action Resolution",
+    "tier": "tier2_cartridge",
+    "responsibility": "Acyclic shared AoE target acquisition, Reflex Evasion/Improved Evasion tier resolution, typed AoE damage queueing, condition status delivery, and ability-damage payload helpers backing both Dragon Breath modes and monster special attack units.",
+    "canonicalEntryPoints": [
+      "ReflexEvasionTier",
+      "AoETargetAcquisitionParams",
+      "resolveTargetEvasionTier",
+      "resolveAoESaveTargetIds",
+      "queueAndProcessTypedAoEDamage",
+      "applyConditionStatusPayload",
+      "applyAbilityDamagePayload"
+    ],
+    "ownershipBoundary": {
+      "includes": "Geometric cone/line/radius AoE targeting, Reflex Evasion resolution, and shared damage/condition/ability-damage payloads for breath and special attacks.",
+      "excludes": "Spell casting execution or spell_cast_resolver.ts imports (keeps special_attack_executor.ts acyclic)."
+    },
+    "antiPatterns": [
+      "Never import magic/spell_cast_resolver.ts into aoe_save_payload_engine.ts."
+    ]
+  },
+  "src/rulesets/dnd35e/combat/strike_shared_phases.ts": {
+    "domain": "D&D 3.5e: Combat & Tactical Action Resolution",
+    "tier": "tier2_cartridge",
+    "responsibility": "Modality-agnostic strike resolution phases shared between Melee and Ranged adapters (ally intercept, hostile ward break/gate, target/armed bonuses, declarative reroll wrapper, decoy interception, crit immunity, and strike damage queueing).",
+    "canonicalEntryPoints": [
+      "AllyAttackInterceptPhaseResult",
+      "runAllyAttackInterceptPhase",
+      "runHostileWardBreakAndIncomingWardGate",
+      "resolveStrikeTargetAndDeclaredBonuses",
+      "runAttackRollWithDeclarativeReroll",
+      "runDecoyInterceptionPhase",
+      "isTargetImmuneToCriticalHits",
+      "queueAndProcessStrikeDamage"
+    ],
+    "ownershipBoundary": {
+      "includes": "Shared modality-agnostic combat strike phases consumed by melee and ranged adapters.",
+      "excludes": "Melee-only (reach, flanking, Cleave, Rend) or ranged-only (range increments, Manyshot, Deflect Arrows) mechanics."
+    },
+    "antiPatterns": [
+      "Never duplicate decoy interception, crit-immunity detection, or declarative reroll wrappers across melee and ranged adapters."
+    ]
+  },
   "src/rulesets/dnd35e/combat/npc_infighting_matrix.ts": {
     "domain": "D&D 3.5e: Combat & Tactical Action Resolution",
     "tier": "tier2_cartridge",
@@ -1567,6 +1610,27 @@
     },
     "antiPatterns": [
       "Do not duplicate or bypass exports from src/rulesets/dnd35e/combat/full_attack_sequence.ts."
+    ]
+  },
+  "src/rulesets/dnd35e/combat/reaction_orchestrator.ts": {
+    "domain": "D&D 3.5e: Layer 5 — Combat, Maneuvers & Damage",
+    "tier": "tier2_cartridge",
+    "responsibility": "Composes on Tier 1 reaction_prompt.ts to provide Validate/Commit swift & immediate action budget helpers and polymorphic INCOMING_REACTION_POOL_UNITS dispatch across evade teleport, self status, and ally attack intercept.",
+    "canonicalEntryPoints": [
+      "IncomingReactionPoolKind",
+      "ImmediateOrSwiftCostKind",
+      "ImmediateActionCheckResult",
+      "validateImmediateOrSwiftAction",
+      "commitValidatedActionBudget",
+      "isIncomingReactionPoolKind",
+      "INCOMING_REACTION_POOL_UNITS"
+    ],
+    "ownershipBoundary": {
+      "includes": "Immediate/swift action budget validate-vs-commit split and polymorphic incoming-attack reaction pool unit registry.",
+      "excludes": "Tier 1 PendingReactionPrompt emission (owned by src/systems/combat/reaction_prompt.ts) and spell counterspelling."
+    },
+    "antiPatterns": [
+      "Never mutate actionBudget before verifying resource-pool sufficiency for immediate reactions; use validateImmediateOrSwiftAction followed by commitValidatedActionBudget."
     ]
   },
   "src/rulesets/dnd35e/combat/immediate_reactions.ts": {
@@ -6451,4 +6515,3 @@
     ]
   }
 }
-

@@ -14,8 +14,9 @@ import {
 import { resolveActorSkillCheckWithReactions } from './skill_verb_helpers.ts';
 
 /**
- * Executes an active perception skill check (`spot`, `listen`, or `search`), consuming the resolved
- * action cost (`free` once/round with *Quick Reconnoiter*, otherwise `move`/`standard`) and recording usage.
+ * Executes an active perception skill check (`spot`, `listen`, or `search`), validating the resolved
+ * action cost upfront (`free` once/round with *Quick Reconnoiter*, otherwise `move`/`standard`) and
+ * committing budget, usage, and log output only once the check resolves non-deferred and allowed.
  */
 export function executeActivePerceptionCheck(
   state: GameState,
@@ -30,24 +31,25 @@ export function executeActivePerceptionCheck(
 ): {
   readonly state: GameState;
   readonly success: boolean;
+  readonly deferred?: boolean | undefined;
   readonly actionCost: ActiveSkillActionCost;
   readonly check?: SkillCheckResult | undefined;
 } {
   const defaultCost: ActiveSkillActionCost = skillId === 'search' ? 'standard' : 'move';
   const costRes = resolveActiveSkillActionCost(state, actorId, skillId, defaultCost);
-  let nextState = state;
-  const dndData = getDnD35EntityData(nextState, actorId);
+  const dndData = getDnD35EntityData(state, actorId);
 
+  let shouldDeductBudget = false;
   if (
     options?.skipBudgetConsume !== true &&
-    (nextState.engineMode === EngineMode.TurnBased || dndData.actionBudget !== undefined)
+    (state.engineMode === EngineMode.TurnBased || dndData.actionBudget !== undefined)
   ) {
     const budget = dndData.actionBudget;
     if (budget) {
       const budgetRes = consumeActionCostFromBudget(budget, costRes.actionCost);
       if (!budgetRes.allowed) {
         return {
-          state: reportActorActionBlocked(nextState, actorId, {
+          state: reportActorActionBlocked(state, actorId, {
             headText: budgetRes.shortLabel ?? 'No Action',
             logMessage: `${skillId}: Required ${costRes.actionCost} action is unavailable.`
           }),
@@ -55,15 +57,12 @@ export function executeActivePerceptionCheck(
           actionCost: costRes.actionCost
         };
       }
-      nextState = setDnD35EntityData(nextState, actorId, { ...dndData, actionBudget: budgetRes.budget });
+      shouldDeductBudget = true;
     }
   }
 
-  nextState = consumeActiveSkillActionUse(nextState, actorId, costRes.overrideKey);
-
-  const actorPos = getComponent(nextState, actorId, ComponentType.Position) as PositionComponent | undefined;
   const res = resolveActorSkillCheckWithReactions(
-    nextState,
+    state,
     actorId,
     skillId,
     options?.dc ?? 0,
@@ -71,7 +70,38 @@ export function executeActivePerceptionCheck(
     undefined,
     options?.forcedD20
   );
-  nextState = res.state;
+  if (res.deferred) {
+    return {
+      state: res.state,
+      success: true,
+      deferred: true,
+      actionCost: costRes.actionCost,
+      check: res.check
+    };
+  }
+  if (!res.check.allowed) {
+    return {
+      state: res.state,
+      success: false,
+      actionCost: costRes.actionCost,
+      check: res.check
+    };
+  }
+
+  let nextState = res.state;
+  if (shouldDeductBudget) {
+    const liveDnd = getDnD35EntityData(nextState, actorId);
+    if (liveDnd.actionBudget !== undefined) {
+      const commitRes = consumeActionCostFromBudget(liveDnd.actionBudget, costRes.actionCost);
+      nextState = setDnD35EntityData(nextState, actorId, {
+        ...liveDnd,
+        actionBudget: commitRes.allowed ? commitRes.budget : liveDnd.actionBudget
+      });
+    }
+  }
+  nextState = consumeActiveSkillActionUse(nextState, actorId, costRes.overrideKey);
+
+  const actorPos = getComponent(nextState, actorId, ComponentType.Position) as PositionComponent | undefined;
   const costLabel = costRes.actionCost === 'free' ? ' (Free Action)' : ` (${costRes.actionCost} action)`;
   const posNote = actorPos ? ` at (${actorPos.x}, ${actorPos.y})` : '';
   nextState = addMessage(
@@ -82,7 +112,7 @@ export function executeActivePerceptionCheck(
 
   return {
     state: nextState,
-    success: res.check.allowed && (options?.dc === undefined || options.dc <= 0 || res.check.success),
+    success: options?.dc === undefined || options.dc <= 0 || res.check.success,
     actionCost: costRes.actionCost,
     check: res.check
   };

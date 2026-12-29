@@ -32,7 +32,7 @@ import {
 import { actorEmitsGazeAura } from './gaze_defense.ts';
 import { resolveEffectiveEnergyResistance } from './invariant_scaling.ts';
 import { resolveSpecialAbilitySaveDc, shouldTriggerOnHitRider } from './maneuvers_conditions.ts';
-import { findEquippedRustTargetMetalItem, ON_HIT_RIDER_STRATEGIES } from './on_hit_rider_strategies.ts';
+import { evaluateOnHitRiderPreSave, ON_HIT_RIDER_STRATEGIES } from './on_hit_rider_strategies.ts';
 import { resolveActorSavingThrow } from './saving_throw_resolver.ts';
 
 /** Standard untyped Charge attack roll bonus (`+2`, PHB p. 154). */
@@ -376,15 +376,10 @@ export function resolveNaturalWeaponOnHitRiders(params: {
       continue;
     }
 
-    let skipSaveForRust = false;
-    if (rider.type === 'rust_equipment') {
-      const rustTarget = findEquippedRustTargetMetalItem(runningState, params.defenderId);
-      if (!rustTarget) continue;
-      // SRD 3.5e Rust Monster: nonmagical ferrous metal corrodes automatically; magical items get a Ref save.
-      skipSaveForRust = !rustTarget.isMagical;
-    }
+    const preSave = evaluateOnHitRiderPreSave(rider, runningState, params.defenderId);
+    if (preSave.skip) continue;
 
-    if (!skipSaveForRust && rider.saveType !== undefined && rider.dc !== undefined) {
+    if (!preSave.skipSave && rider.saveType !== undefined && rider.dc !== undefined) {
       const baseDc = resolveSpecialAbilitySaveDc(rider.dc, rider.type, activeAttackerMods, params.attackerSelfTags);
       const effectiveDc =
         rider.riderId !== rider.type

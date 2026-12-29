@@ -4134,6 +4134,25 @@
       "Never write inline isHostile or Euclidean ally-check guards in combat, spell, breath, zap, projectile, or AI modules; always route through src/systems/combat/friendly_fire.ts."
     ]
   },
+  "src/systems/combat/reaction_prompt.ts": {
+    "domain": "Core Console: ECS Systems & Simulation",
+    "tier": "tier1_console",
+    "responsibility": "Ruleset-agnostic Tier 1 Console SPOC for checking player/companion reactor ownership, resolving TacticalDoctrine reaction policies, clearing one-shot pre-armed flags, and raising PendingReactionPrompt auto-pauses.",
+    "canonicalEntryPoints": [
+      "RaisePendingReactionPromptParams",
+      "isPlayerOrCompanionReactor",
+      "resolveReactionPolicyMode",
+      "clearPreArmedReactionPolicy",
+      "raisePendingReactionPrompt"
+    ],
+    "ownershipBoundary": {
+      "includes": "Generic reaction policy mode evaluation, pre-armed reset, and RTwP auto-pause prompt emission over Tier 1 GameState and TacticalDoctrineComponent.",
+      "excludes": "Ruleset-specific action budgets, spell/counterspell rules, resource pool costs, or DOM rendering."
+    },
+    "antiPatterns": [
+      "Never duplicate inline PendingReactionPrompt construction or player/companion reactor checks inside ruleset modules; route through src/systems/combat/reaction_prompt.ts."
+    ]
+  },
   "src/systems/combat/damage_queue.ts": {
     "domain": "Core Console: ECS Systems & Simulation",
     "tier": "tier1_console",

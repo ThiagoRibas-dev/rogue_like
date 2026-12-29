@@ -4,25 +4,26 @@ import { ComponentType } from '../../../types/components.types.ts';
 import type { EntityId, GameState } from '../../../types/game-state.types.ts';
 import { evaluateDnD35eEntityDAG, type DnD35EntityDAGResult } from '../cartridge/dnd35e_dag_adapter.ts';
 import {
-  DND35E_IMMUNITY_KEY,
   DND35E_RULE_KEY,
   DND35E_TAG_PREFIX,
   DR_BYPASS_KEY,
   hasBypassTag
 } from '../constants/protocol_keys.constants.ts';
-import { resolveTargetGrantedAttackAndDamageBonuses } from '../modifiers/stacking_engine.ts';
-import { hasActorImmunity } from '../semantic_tags.ts';
 import { SIZE_METRICS } from '../spatial/grid_geometry.ts';
 import type { DnD35DamageType, DnD35EntityData } from '../types/dnd35e.types.ts';
 import { resolveAttackRoll, type AttackResolutionResult } from './attack_roll.ts';
 import type { DnD35ResolvedStrikeProfile } from './attack_routine.ts';
 import { finalizeStrikeAcfStateUpdates, type resolveSmiteAndChargeContext } from './combat_acf_riders.ts';
 import { resolveNaturalWeaponOnHitRiders, resolveOnDropCleaveFollowup } from './combat_exchange_phases.ts';
-import { resolveIncomingDecoyInterception } from './decoy_interception.ts';
 import { executeDnD35eGrappleAction } from './grapple_resolver.ts';
 import { resolveMeleeHitExaltedAndAuraTriggers } from './invariant_enforcement.ts';
 import { applyPostStrikeRetaliationPhase } from './retaliation_resolver.ts';
-import { consumeArmedDeclaredRollBonus, tryExecuteDeclarativeRollReroll } from './roll_intervention.ts';
+import {
+  isTargetImmuneToCriticalHits,
+  resolveStrikeTargetAndDeclaredBonuses,
+  runAttackRollWithDeclarativeReroll,
+  runDecoyInterceptionPhase
+} from './strike_shared_phases.ts';
 
 type SmiteAndChargeContext = ReturnType<typeof resolveSmiteAndChargeContext>;
 
@@ -143,29 +144,24 @@ export function resolveStrikeExchangeRollPhase(params: {
     defenderSelfTags.includes(`${DND35E_TAG_PREFIX.Subtype}incorporeal`) &&
     !bypassTags.includes('ghost_touch') &&
     !hasBypassTag(bypassTags, DR_BYPASS_KEY.Incorporeal);
-  const targetImmuneToCrits =
-    defenderData.abilityScores?.con?.base === null ||
-    hasActorImmunity(defenderData.immunities ?? [], defenderSelfTags, DND35E_IMMUNITY_KEY.CriticalHits) ||
-    defenderSelfTags.includes(`${DND35E_TAG_PREFIX.Type}elemental`) ||
-    defenderSelfTags.includes(`${DND35E_TAG_PREFIX.Type}ooze`) ||
-    defenderSelfTags.includes(`${DND35E_TAG_PREFIX.Type}plant`) ||
-    defenderSelfTags.includes(`${DND35E_TAG_PREFIX.Subtype}swarm`) ||
-    isIncorporealWithoutGhostTouch;
+  const targetImmuneToCrits = isTargetImmuneToCriticalHits(defenderData, defenderSelfTags, {
+    isIncorporealWithoutGhostTouch
+  });
 
-  const { attackBonus: targetGrantedAtkBonus, damageBonus: targetGrantedDmgBonus } =
-    resolveTargetGrantedAttackAndDamageBonuses({
-      defenderModifiers: defenderEval.statModifiers,
-      defenderSelfTags,
-      attackerSelfTags,
-      attackerId
-    });
-
-  const armedBonus = consumeArmedDeclaredRollBonus(runningState, attackerId, 'attack');
-  runningState = armedBonus.state;
+  const strikeBonuses = resolveStrikeTargetAndDeclaredBonuses({
+    state: runningState,
+    attackerId,
+    attackerSelfTags,
+    defenderModifiers: defenderEval.statModifiers,
+    defenderSelfTags
+  });
+  runningState = strikeBonuses.state;
+  const targetGrantedAtkBonus = strikeBonuses.targetGrantedAttackBonus;
+  const targetGrantedDmgBonus = strikeBonuses.targetGrantedDamageBonus;
   const effectiveRollAttackBonus =
     effectiveAttackBonus +
     smiteCtx.smiteAttackBonus +
-    armedBonus.bonusValue +
+    strikeBonuses.armedDeclaredAttackBonus +
     targetGrantedAtkBonus +
     (attackBonusOffset ?? 0);
   const effectiveFlatDamageBonus =
@@ -204,78 +200,56 @@ export function resolveStrikeExchangeRollPhase(params: {
     ...(forcedAttackRoll !== undefined ? { forcedAttackRoll } : {})
   });
 
-  if (!rollResult.missedDueToConcealment) {
-    let rerolledOutcome: AttackResolutionResult | undefined;
-    const rerollRes = tryExecuteDeclarativeRollReroll({
-      state: runningState,
-      entityId: attackerId,
-      rollKind: 'attack',
-      initialNaturalRoll: rollResult.naturalAttackRoll,
-      initialTotal: rollResult.totalAttackRoll,
-      succeeded: rollResult.hit,
-      rollLabel: strikeLabel,
-      rerollFn: (bonusDelta) => {
-        const retry = resolveAttackRoll({
-          attackBonus: effectiveRollAttackBonus + bonusDelta,
-          targetAC,
-          weaponDice: strike.weaponDice,
-          strModifier: 0,
-          handedness: 'one_handed',
-          flatDamageBonus: effectiveFlatDamageBonus,
-          critThreatMin: strike.critThreatMin,
-          critMultiplier: strike.critMultiplier,
-          targetImmuneToCrits,
-          hasBlindFight,
-          ...(strike.dealsNoHpDamage === true || dealsNoHpDamage === true ? { dealsNoHpDamage: true } : {}),
-          ...(defenderEval.dagResult.fortificationPercent !== undefined
-            ? { fortificationPercent: defenderEval.dagResult.fortificationPercent }
-            : {})
-        });
-        rerolledOutcome = retry;
-        return {
-          naturalRoll: retry.naturalAttackRoll,
-          total: retry.totalAttackRoll,
-          succeeded: retry.hit
-        };
-      }
-    });
-    runningState = rerollRes.state;
-    if (
-      rerollRes.rerolled &&
-      rerolledOutcome &&
-      (rerollRes.total !== rollResult.totalAttackRoll || rerollRes.naturalRoll !== rollResult.naturalAttackRoll)
-    ) {
-      rollResult = rerolledOutcome;
-    }
-  }
+  const rerollPhase = runAttackRollWithDeclarativeReroll({
+    state: runningState,
+    attackerId,
+    rollLabel: strikeLabel,
+    initialResult: rollResult,
+    retryRoll: (bonusDelta) =>
+      resolveAttackRoll({
+        attackBonus: effectiveRollAttackBonus + bonusDelta,
+        targetAC,
+        weaponDice: strike.weaponDice,
+        strModifier: 0,
+        handedness: 'one_handed',
+        flatDamageBonus: effectiveFlatDamageBonus,
+        critThreatMin: strike.critThreatMin,
+        critMultiplier: strike.critMultiplier,
+        targetImmuneToCrits,
+        hasBlindFight,
+        ...(strike.dealsNoHpDamage === true || dealsNoHpDamage === true ? { dealsNoHpDamage: true } : {}),
+        ...(defenderEval.dagResult.fortificationPercent !== undefined
+          ? { fortificationPercent: defenderEval.dagResult.fortificationPercent }
+          : {})
+      })
+  });
+  runningState = rerollPhase.state;
+  rollResult = rerollPhase.rollResult;
 
-  if (!rollResult.missedDueToConcealment && !rollResult.missedDueToNonVisual) {
-    const decoyRes = resolveIncomingDecoyInterception({
+  const decoyPhase = runDecoyInterceptionPhase({
+    state: runningState,
+    attackerId,
+    defenderId,
+    rollResult,
+    autoHit: strike.autoHit === true,
+    attackerEval,
+    defenderEval,
+    attackerSelfTags,
+    defenderSelfTags,
+    ...(forcedDecoyRoll !== undefined ? { forcedDecoyRoll } : {})
+  });
+  runningState = decoyPhase.state;
+  if (decoyPhase.intercepted) {
+    runningState = finalizeStrikeAcfStateUpdates({
       state: runningState,
       attackerId,
       defenderId,
-      attackTotal: rollResult.totalAttackRoll,
-      naturalAttackRoll: rollResult.naturalAttackRoll,
-      autoHit: strike.autoHit === true,
-      attackerEval,
-      defenderEval,
       attackerSelfTags,
-      defenderSelfTags,
-      ...(forcedDecoyRoll !== undefined ? { forcedDecoyRoll } : {})
+      hit: false,
+      smiteCtx,
+      isDecisiveStrike
     });
-    runningState = decoyRes.state;
-    if (decoyRes.intercepted) {
-      runningState = finalizeStrikeAcfStateUpdates({
-        state: runningState,
-        attackerId,
-        defenderId,
-        attackerSelfTags,
-        hit: false,
-        smiteCtx,
-        isDecisiveStrike
-      });
-      return { hit: false, state: runningState };
-    }
+    return { hit: false, state: runningState };
   }
 
   if (!rollResult.hit) {

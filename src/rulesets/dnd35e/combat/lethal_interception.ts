@@ -7,15 +7,19 @@
  *    `auto_trigger`, `pre_arm_next_roll`, and `auto_pause_prompt` reaction modes.
  */
 
-import { AUTOPAUSE_REASON_LABELS } from '../../../constants/autopause.constants.ts';
-import { addComponent, getComponent, removeComponent, isPlayerEntity } from '../../../core/ecs/ecs_core.ts';
+import { addComponent, getComponent, isPlayerEntity, removeComponent } from '../../../core/ecs/ecs_core.ts';
 import { resolveEntityDisplayName } from '../../../core/ecs/ecs_display.ts';
+import {
+  clearPreArmedReactionPolicy,
+  isPlayerOrCompanionReactor,
+  raisePendingReactionPrompt,
+  resolveReactionPolicyMode
+} from '../../../systems/combat/reaction_prompt.ts';
 import { addFloatingText } from '../../../systems/damage.system.ts';
 import { addMessage, MessageLogCategory } from '../../../systems/message.system.ts';
 import { getPoolActionDescriptor } from './pool_action_descriptors.ts';
 import {
   ComponentType,
-  type ControllerLinkComponent,
   type FighterComponent,
   type InteractionChain,
   type PositionComponent,
@@ -23,17 +27,12 @@ import {
   type StatusEffectsComponent,
   type TacticalDoctrineComponent
 } from '../../../types/components.types.ts';
-import {
-  type EntityId,
-  EngineMode,
-  type GameState,
-  type PendingReactionOption
-} from '../../../types/game-state.types.ts';
+import { type EntityId, type GameState, type PendingReactionOption } from '../../../types/game-state.types.ts';
 import { consumeResourcePool } from '../../../core/ecs/ecs_lifecycle.ts';
 import { isHostile } from '../../../utils/faction.ts';
-import { useImmediateAction } from '../action_economy_reactions.ts';
 import { evaluateDnD35eEntityDAG, type DnD35EntityDAGResult } from '../cartridge/dnd35e_dag_adapter.ts';
-import { hydrateEntityRoundActionBudget, isEntityCurrentlyOnTurn } from '../cartridge/action_budget_hydration.ts';
+import { isEntityCurrentlyOnTurn } from '../cartridge/action_budget_hydration.ts';
+import { validateImmediateOrSwiftAction } from './reaction_orchestrator.ts';
 import { DND35E_RULE_KEY } from '../constants/protocol_keys.constants.ts';
 import { findActorResourcePoolDescriptor } from '../progression/ledger_resource_pools.ts';
 import { triggerStatusEffectRelease } from '../magic/effect_lifecycle_resolver.ts';
@@ -65,12 +64,6 @@ export interface LethalInterceptionResult {
   readonly promptedForReaction: boolean;
   readonly resultingHp: number;
   readonly autoStabilized?: boolean;
-}
-
-function isPlayerOrCompanionReactor(state: Readonly<GameState>, actorId: EntityId): boolean {
-  if (isPlayerEntity(state, actorId)) return true;
-  const ctrl = getComponent(state, actorId, ComponentType.ControllerLink) as ControllerLinkComponent | undefined;
-  return ctrl !== undefined && isPlayerEntity(state, ctrl.controllerEntityId);
 }
 
 function findCastableClassForSpell(
@@ -113,22 +106,6 @@ function parseSpellIdFromPolicyKey(policyKey: string): string {
   return policyKey.startsWith(POLICY_SPELL_PREFIX) ? policyKey.slice(POLICY_SPELL_PREFIX.length) : policyKey;
 }
 
-function clearPolicyPreArmed(state: GameState, reactorId: EntityId, policyKey: string): GameState {
-  const doc = getComponent(state, reactorId, ComponentType.TacticalDoctrine) as TacticalDoctrineComponent | undefined;
-  const existing = doc?.reactionPolicies?.[policyKey];
-  if (!doc || !existing || existing.mode !== 'pre_arm_next_roll') return state;
-  return addComponent(state, reactorId, {
-    ...doc,
-    reactionPolicies: {
-      ...doc.reactionPolicies,
-      [policyKey]: {
-        ...existing,
-        preArmed: false
-      }
-    }
-  });
-}
-
 /**
  * Executes an armed immediate-cast defensive spell (such as *Delay Death*) from `reactorId` onto `targetId`,
  * consuming one spell slot and an off-turn (or on-turn) Immediate Action and applying the spell's resolved effects.
@@ -150,10 +127,11 @@ export function executeArmedImmediateSpellOption(params: {
   if (!reactorDag) return { state: params.state, success: false };
 
   const isOnTurn = params.isOnTurn === true;
-  const activeBudget =
-    reactorDag.dndData.actionBudget ?? hydrateEntityRoundActionBudget(params.state, params.reactorId);
-  const immRes = useImmediateAction(activeBudget, isOnTurn);
-  if (!immRes.allowed) {
+  const immCheck = validateImmediateOrSwiftAction(params.state, params.reactorId, 'immediate', {
+    isOnTurn,
+    enforceMode: 'always'
+  });
+  if (!immCheck.allowed) {
     return {
       state: addMessage(
         params.state,
@@ -198,11 +176,11 @@ export function executeArmedImmediateSpellOption(params: {
       ...(rawReactorDnd.spellbooksByClass ?? {}),
       [slotCandidate.classId]: slotRes.updatedBook
     },
-    actionBudget: immRes.budget
+    ...(immCheck.nextBudget !== undefined ? { actionBudget: immCheck.nextBudget } : {})
   });
 
   if (params.policyKey) {
-    nextState = clearPolicyPreArmed(nextState, params.reactorId, params.policyKey);
+    nextState = clearPreArmedReactionPolicy(nextState, params.reactorId, params.policyKey);
   }
 
   const noMeta = summarizeMetamagic(undefined, sysContent).flags;
@@ -564,16 +542,12 @@ export function evaluateLethalDamageInterception(params: {
         continue;
       if (preHitHp < poolAction.minPreviousHp) continue;
 
-      let nextBudget = currentDndForPool.actionBudget;
-      if (
-        poolAction.actionCost === 'immediate' &&
-        (nextState.engineMode === EngineMode.TurnBased || currentDndForPool.actionBudget !== undefined)
-      ) {
-        const activeBudget = nextBudget ?? hydrateEntityRoundActionBudget(nextState, entityId);
-        const immRes = useImmediateAction(activeBudget, isEntityCurrentlyOnTurn(nextState, entityId));
-        if (!immRes.allowed) continue;
-        nextBudget = immRes.budget;
-      }
+      const immCheck = validateImmediateOrSwiftAction(
+        nextState,
+        entityId,
+        poolAction.actionCost === 'immediate' ? 'immediate' : 'free'
+      );
+      if (!immCheck.allowed) continue;
 
       const spentPool = consumeResourcePool(nextState, entityId, poolId, 1);
       if (!spentPool.allowed) continue;
@@ -587,7 +561,7 @@ export function evaluateLethalDamageInterception(params: {
       const updatedDnd = getDnD35EntityData(nextState, entityId);
       nextState = setDnD35EntityData(nextState, entityId, {
         ...updatedDnd,
-        ...(nextBudget !== undefined ? { actionBudget: nextBudget } : {}),
+        ...(immCheck.nextBudget !== undefined ? { actionBudget: immCheck.nextBudget } : {}),
         ...(poolAction.autoStabilize ? { isStable: true } : {})
       });
       const poolLabel = poolEntry.label ?? poolDesc?.label ?? poolId.replace(/_/g, ' ');
@@ -638,9 +612,15 @@ export function evaluateLethalDamageInterception(params: {
 
     const reactorDag = evaluateDnD35eEntityDAG(nextState, reactorId);
     if (!reactorDag) continue;
-    const activeBudget = reactorDag.dndData.actionBudget ?? hydrateEntityRoundActionBudget(nextState, reactorId);
     const reactorOnTurn = isEntityCurrentlyOnTurn(nextState, reactorId);
-    if (!useImmediateAction(activeBudget, reactorOnTurn).allowed) continue;
+    if (
+      !validateImmediateOrSwiftAction(nextState, reactorId, 'immediate', {
+        isOnTurn: reactorOnTurn,
+        enforceMode: 'always'
+      }).allowed
+    ) {
+      continue;
+    }
 
     const reactorPos = getComponent(nextState, reactorId, ComponentType.Position) as PositionComponent | undefined;
 
@@ -652,8 +632,8 @@ export function evaluateLethalDamageInterception(params: {
       if (!spell.immediateReaction?.triggerWindows.includes('on_lethal_hp_threshold')) continue;
       if (reactorId !== entityId && !spell.immediateReaction.allowProtectAlly) continue;
 
-      const mode = policy.mode ?? 'auto_trigger';
-      if (mode === 'pre_arm_next_roll' && policy.preArmed !== true) continue;
+      const { eligible, mode } = resolveReactionPolicyMode(policy, 'auto_trigger');
+      if (!eligible) continue;
 
       const slotCandidate = findCastableClassForSpell(nextState, reactorId, spell, sysContent);
       if (!slotCandidate) continue;
@@ -723,29 +703,21 @@ export function evaluateLethalDamageInterception(params: {
   if (promptOptions.length > 0 && nextState.pendingReactionPrompt === undefined) {
     const first = promptOptions[0]!;
     const cleanOptions: PendingReactionOption[] = promptOptions.map(({ policyMode: _m, ...rest }) => rest);
-    const pausedState: GameState = addMessage(
-      {
-        ...nextState,
-        rtwpState: { ...nextState.rtwpState, paused: true },
-        pendingReactionPrompt: {
-          promptId: `react_${nextState.globalTurn}_${nextState.messages.length}`,
-          reactorId: first.reactorId,
-          trigger: 'on_lethal_hp_threshold',
-          title: `Lethal Damage Opportunity (${targetName})`,
-          summary: `${targetName} dropped to ${currentHp} HP! Cast an immediate rescue reaction before death resolves?`,
-          options: cleanOptions,
-          deferredContext: {
-            kind: 'lethal_damage',
-            victimId: entityId,
-            newHp: currentHp,
-            ...(params.killerId !== undefined ? { killerId: params.killerId } : {}),
-            ...(params.interaction !== undefined ? { interaction: params.interaction } : {})
-          }
-        }
+    const pausedState = raisePendingReactionPrompt(nextState, {
+      reactorId: first.reactorId,
+      trigger: 'on_lethal_hp_threshold',
+      title: `Lethal Damage Opportunity (${targetName})`,
+      summary: `${targetName} dropped to ${currentHp} HP! Cast an immediate rescue reaction before death resolves?`,
+      options: cleanOptions,
+      deferredContext: {
+        kind: 'lethal_damage',
+        victimId: entityId,
+        newHp: currentHp,
+        ...(params.killerId !== undefined ? { killerId: params.killerId } : {}),
+        ...(params.interaction !== undefined ? { interaction: params.interaction } : {})
       },
-      `[Auto-Pause] ${AUTOPAUSE_REASON_LABELS.reaction_opportunity}: ${first.label} to save ${targetName}!`,
-      MessageLogCategory.System
-    );
+      logDetail: `${first.label} to save ${targetName}!`
+    });
     return {
       state: pausedState,
       deathPrevented: true,

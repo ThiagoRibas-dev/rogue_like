@@ -5,19 +5,22 @@
  * and expends a counterable spell slot (`resolveCounterspellAttempt`) to fizzle the enemy spell.
  */
 
-import { AUTOPAUSE_REASON_LABELS } from '../../../constants/autopause.constants.ts';
-import { addComponent, getComponent, isPlayerEntity } from '../../../core/ecs/ecs_core.ts';
+import { getComponent } from '../../../core/ecs/ecs_core.ts';
 import { resolveEntityDisplayName } from '../../../core/ecs/ecs_display.ts';
+import {
+  clearPreArmedReactionPolicy,
+  isPlayerOrCompanionReactor,
+  raisePendingReactionPrompt,
+  resolveReactionPolicyMode
+} from '../../../systems/combat/reaction_prompt.ts';
 import { addMessage, MessageLogCategory } from '../../../systems/message.system.ts';
 import {
   ComponentType,
-  type ControllerLinkComponent,
   type FighterComponent,
   type PositionComponent,
   type TacticalDoctrineComponent
 } from '../../../types/components.types.ts';
 import {
-  EngineMode,
   type EntityId,
   type GameState,
   type PendingReactionDeferredContext,
@@ -25,9 +28,8 @@ import {
 } from '../../../types/game-state.types.ts';
 import { isHostile } from '../../../utils/faction.ts';
 import { getTileDefAt, isInMapBounds } from '../../../map/map_accessor.ts';
-import { useImmediateAction } from '../action_economy_reactions.ts';
 import { evaluateDnD35eEntityDAG } from '../cartridge/dnd35e_dag_adapter.ts';
-import { hydrateEntityRoundActionBudget, isEntityCurrentlyOnTurn } from '../cartridge/action_budget_hydration.ts';
+import { validateImmediateOrSwiftAction } from '../combat/reaction_orchestrator.ts';
 import { resolveSkillCheck } from '../skills.ts';
 import { evaluateSpatialCoverInState } from '../spatial/cover_senses.ts';
 import { getDnD35EntityData, setDnD35EntityData } from '../srd_registry.ts';
@@ -48,12 +50,6 @@ interface SelectedCounterSlot {
   readonly classId: string;
   readonly counterSpellId: string;
   readonly updatedBook: DnD35ClassSpellbookState;
-}
-
-function isPlayerOrCompanionReactor(state: Readonly<GameState>, actorId: EntityId): boolean {
-  if (isPlayerEntity(state, actorId)) return true;
-  const ctrl = getComponent(state, actorId, ComponentType.ControllerLink) as ControllerLinkComponent | undefined;
-  return ctrl !== undefined && isPlayerEntity(state, ctrl.controllerEntityId);
 }
 
 function findBestCounterspellSlot(
@@ -152,17 +148,7 @@ function findBestCounterspellSlot(
 }
 
 function clearCounterspellPreArmed(state: GameState, reactorId: EntityId): GameState {
-  const doctrine = getComponent(state, reactorId, ComponentType.TacticalDoctrine) as
-    TacticalDoctrineComponent | undefined;
-  const policy = doctrine?.reactionPolicies?.['counterspell'];
-  if (!doctrine || !policy || policy.mode !== 'pre_arm_next_roll') return state;
-  return addComponent(state, reactorId, {
-    ...doctrine,
-    reactionPolicies: {
-      ...doctrine.reactionPolicies,
-      counterspell: { ...policy, preArmed: false }
-    }
-  });
+  return clearPreArmedReactionPolicy(state, reactorId, 'counterspell');
 }
 
 /**
@@ -180,9 +166,10 @@ export function commitCounterspellSlotReaction(params: {
   const reactorDag = evaluateDnD35eEntityDAG(state, reactorId);
   if (!reactorDag) return { state, countered: false };
 
-  const activeBudget = reactorDag.dndData.actionBudget ?? hydrateEntityRoundActionBudget(state, reactorId);
-  const immRes = useImmediateAction(activeBudget, isEntityCurrentlyOnTurn(state, reactorId));
-  if (!immRes.allowed && state.engineMode === EngineMode.TurnBased) return { state, countered: false };
+  const immCheck = validateImmediateOrSwiftAction(state, reactorId, 'immediate', {
+    enforceMode: 'turn_based_only'
+  });
+  if (!immCheck.allowed) return { state, countered: false };
 
   const hasImproved =
     reactorDag.selfTags.includes(DND35E_TRAIT_TAG.ImprovedCounterspell) ||
@@ -207,7 +194,7 @@ export function commitCounterspellSlotReaction(params: {
       ...(rawCandDnd.spellbooksByClass ?? {}),
       [selectedSlot.classId]: selectedSlot.updatedBook
     },
-    actionBudget: immRes.allowed ? immRes.budget : activeBudget
+    ...(immCheck.nextBudget !== undefined ? { actionBudget: immCheck.nextBudget } : {})
   });
   nextState = clearCounterspellPreArmed(nextState, reactorId);
 
@@ -254,8 +241,8 @@ export function evaluateReactiveCounterspellInterrupt(
       TacticalDoctrineComponent | undefined;
     const policy = doctrine?.reactionPolicies?.['counterspell'];
     if (!policy?.enabled || policy.trigger !== 'on_enemy_spell_cast') continue;
-    const mode = policy.mode ?? 'auto_trigger';
-    if (mode === 'pre_arm_next_roll' && policy.preArmed !== true) continue;
+    const { eligible, mode } = resolveReactionPolicyMode(policy, 'auto_trigger');
+    if (!eligible) continue;
 
     if (evaluateSpatialCoverInState(state, candPos, casterPos, { isWallAt, attackerId: candId }).blocksLineOfEffect) {
       continue;
@@ -263,9 +250,10 @@ export function evaluateReactiveCounterspellInterrupt(
 
     const candDag = evaluateDnD35eEntityDAG(state, candId);
     if (!candDag) continue;
-    const activeBudget = candDag.dndData.actionBudget ?? hydrateEntityRoundActionBudget(state, candId);
-    const immRes = useImmediateAction(activeBudget, isEntityCurrentlyOnTurn(state, candId));
-    if (!immRes.allowed && state.engineMode === EngineMode.TurnBased) continue;
+    const immCheck = validateImmediateOrSwiftAction(state, candId, 'immediate', {
+      enforceMode: 'turn_based_only'
+    });
+    if (!immCheck.allowed) continue;
 
     const hasImproved =
       candDag.selfTags.includes(DND35E_TRAIT_TAG.ImprovedCounterspell) ||
@@ -327,23 +315,15 @@ export function evaluateReactiveCounterspellInterrupt(
         spellId: selectedSlot.counterSpellId,
         classId: selectedSlot.classId
       };
-      const pausedState = addMessage(
-        {
-          ...state,
-          rtwpState: { ...state.rtwpState, paused: true },
-          pendingReactionPrompt: {
-            promptId: `react_${state.globalTurn}_${state.messages.length}`,
-            reactorId: candId,
-            trigger: 'on_enemy_spell_cast',
-            title: `Counterspell Opportunity (${reactorName})`,
-            summary: `${casterName} is casting ${spell.name}! Counterspell with ${counterSpellName}?`,
-            options: [option],
-            deferredContext: deferredCastContext
-          }
-        },
-        `[Auto-Pause] ${AUTOPAUSE_REASON_LABELS.reaction_opportunity}: Counterspell ${spell.name}?`,
-        MessageLogCategory.System
-      );
+      const pausedState = raisePendingReactionPrompt(state, {
+        reactorId: candId,
+        trigger: 'on_enemy_spell_cast',
+        title: `Counterspell Opportunity (${reactorName})`,
+        summary: `${casterName} is casting ${spell.name}! Counterspell with ${counterSpellName}?`,
+        options: [option],
+        deferredContext: deferredCastContext,
+        logDetail: `Counterspell ${spell.name}?`
+      });
       return { state: pausedState, countered: false, deferred: true, reactorId: candId };
     }
 

@@ -56,6 +56,7 @@ export const DnD35WeaponStatsSchema = z.object({
   maxStrengthBonus: z.number().int().nonnegative().optional(),
   ammunitionType: z.string().optional(),
   returning: z.boolean().optional(),
+  mountedChargeDamageMultiplier: z.number().min(1).optional(),
   maneuverTags: z
     .array(z.enum(['trip', 'disarm', 'brace_vs_charge', 'monk', 'nonlethal_only', 'composite_str']))
     .default([])

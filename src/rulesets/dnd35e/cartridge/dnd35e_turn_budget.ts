@@ -15,12 +15,7 @@ import { assertNever } from '../../../utils/assert.ts';
 import { getTileDefAt, isInMapBounds } from '../../../map/map_accessor.ts';
 import { resolveEffectiveItemDefinition } from '../equipment/item_inheritance.ts';
 import type { DnD35ItemDefinition } from '../types/dnd35e_system.types.ts';
-import {
-  consumeActionCostFromBudget,
-  consumeMoveActionFromBudget,
-  consumeMovementStepFt,
-  consumeStandardActionFromBudget
-} from '../action_economy.ts';
+import { consumeActionCostFromBudget, consumeMovementStepFt } from '../action_economy.ts';
 import { resolveDnD35eActorSpatialProfile } from '../spatial/footprint_resolver.ts';
 import { FEET_PER_GRID_SQUARE } from '../spatial/grid_geometry.ts';
 import { getDnD35EntityData, setDnD35EntityData } from '../srd_registry.ts';
@@ -166,6 +161,225 @@ function finalizeBudgetForEngineMode(
   return { state: nextState, energyCost };
 }
 
+type ActionCostType = Parameters<typeof consumeActionCostFromBudget>[1];
+
+/** Canonical intent action-cost classification shared by affordability checks and post-action energy settlement. */
+type IntentActionCostProfile =
+  | { readonly kind: 'free_trade' }
+  | { readonly kind: 'free_no_spend' }
+  | { readonly kind: 'end_round' }
+  | { readonly kind: 'move_step' }
+  | {
+      readonly kind: 'cost';
+      readonly actionCost: ActionCostType;
+      readonly blockedHeadText?: string | undefined;
+      readonly blockedReason?: string | undefined;
+      readonly overrideHeadText?: string | undefined;
+      readonly overrideReason?: string | undefined;
+      readonly skillOverrideKey?: string | undefined;
+      readonly quickDrawContainerUsed?: boolean | undefined;
+      readonly selfManagedBudget?: boolean | undefined;
+    };
+
+/**
+ * Single point of truth classifying the D&D 3.5e action-economy cost profile of any `Intent`
+ * so `evaluateDnD35eActorIntentAffordability` and `resolveDnD35eActionEnergyCost` never drift.
+ */
+function resolveIntentActionCostProfile(
+  state: GameState,
+  intent: Intent,
+  currentBudget: DnD35ActionBudget | undefined,
+  preActionState?: GameState
+): IntentActionCostProfile {
+  const refState = preActionState ?? state;
+
+  switch (intent.type) {
+    case IntentType.Wait:
+    case IntentType.ChangeArea:
+      return { kind: 'end_round' };
+
+    case IntentType.Move:
+      return { kind: 'move_step' };
+
+    case IntentType.UseAbility: {
+      if (
+        preActionState !== undefined &&
+        (state.pendingSubTargetSelection !== undefined ||
+          (state.targetingMode?.active &&
+            findDnD35eAbilityHandlerByTargetingVerb(state.targetingMode.context?.verb) !== undefined))
+      ) {
+        return { kind: 'free_no_spend' };
+      }
+      const matched = findDnD35eAbilityHandler(intent.effectId);
+      if (matched) {
+        const preflight = matched.handler.resolveCostAndPreflight(state, intent.entityId, matched.parsed);
+        return {
+          kind: 'cost',
+          actionCost: preflight.actionCost,
+          ...(preflight.selfManagedBudget === true ? { selfManagedBudget: true } : {}),
+          ...(preActionState === undefined && !preflight.allowed
+            ? {
+                blockedHeadText: preflight.headText,
+                blockedReason: preflight.reason
+              }
+            : {}),
+          ...(preflight.headText !== undefined ? { overrideHeadText: preflight.headText } : {}),
+          ...(preflight.reason !== undefined ? { overrideReason: preflight.reason } : {})
+        };
+      }
+      return { kind: 'cost', actionCost: 'standard' };
+    }
+
+    case IntentType.MeleeAttack:
+    case IntentType.FireAimed: {
+      const activeTargeting = refState.targetingMode;
+      if (activeTargeting?.active && activeTargeting.context) {
+        const targetHandler = findDnD35eAbilityHandlerByTargetingVerb(activeTargeting.context.verb);
+        if (targetHandler?.resolveTargetedActionCost) {
+          const targetCost = targetHandler.resolveTargetedActionCost(state, intent.entityId, activeTargeting.context);
+          return {
+            kind: 'cost',
+            actionCost: targetCost.actionCost,
+            ...(preActionState === undefined && !targetCost.allowed
+              ? {
+                  blockedHeadText: targetCost.headText,
+                  blockedReason: targetCost.reason
+                }
+              : {}),
+            ...(targetCost.headText !== undefined ? { overrideHeadText: targetCost.headText } : {}),
+            ...(targetCost.reason !== undefined ? { overrideReason: targetCost.reason } : {})
+          };
+        }
+      }
+      return { kind: 'cost', actionCost: 'standard' };
+    }
+
+    case IntentType.Apply: {
+      if (isFreeTradeModeIntent(state, intent)) {
+        return { kind: 'free_trade' };
+      }
+      if (intent.verb === 'talk') {
+        return { kind: 'free_no_spend' };
+      }
+      if (intent.verb === 'order_harry') {
+        return { kind: 'cost', actionCost: 'swift' };
+      }
+      if (intent.verb === 'charge') {
+        return {
+          kind: 'cost',
+          actionCost: 'full_round',
+          overrideHeadText: 'No Full-Round Action',
+          overrideReason:
+            '[Charge] Charge requires a Full-Round action (both Standard and Move actions available and 0 ft moved).'
+        };
+      }
+      const activeTargeting = refState.targetingMode;
+      if (activeTargeting?.active && activeTargeting.context) {
+        const targetHandler = findDnD35eAbilityHandlerByTargetingVerb(activeTargeting.context.verb);
+        if (targetHandler?.resolveTargetedActionCost) {
+          const targetCost = targetHandler.resolveTargetedActionCost(state, intent.entityId, activeTargeting.context);
+          return {
+            kind: 'cost',
+            actionCost: targetCost.actionCost,
+            ...(preActionState === undefined && !targetCost.allowed
+              ? {
+                  blockedHeadText: targetCost.headText,
+                  blockedReason: targetCost.reason
+                }
+              : {}),
+            ...(targetCost.headText !== undefined ? { overrideHeadText: targetCost.headText } : {}),
+            ...(targetCost.reason !== undefined ? { overrideReason: targetCost.reason } : {})
+          };
+        }
+      }
+      if (intent.verb === 'search' || intent.verb === 'spot' || intent.verb === 'listen') {
+        const defaultSkillCost = intent.verb === 'search' ? 'standard' : 'move';
+        const skillBudgetRes = resolveActiveSkillActionCost(refState, intent.entityId, intent.verb, defaultSkillCost);
+        return {
+          kind: 'cost',
+          actionCost: skillBudgetRes.actionCost,
+          ...(skillBudgetRes.overrideKey !== undefined ? { skillOverrideKey: skillBudgetRes.overrideKey } : {})
+        };
+      }
+      return { kind: 'cost', actionCost: 'standard' };
+    }
+
+    case IntentType.EquipItem: {
+      if (resolveDrawWeaponActionCost(refState, intent.entityId, intent.itemIndex) === 'free') {
+        return { kind: 'cost', actionCost: 'free' };
+      }
+      if (
+        currentBudget?.quickDrawContainerUsedThisRound !== true &&
+        hasEquippedQuickDrawContainer(refState, intent.entityId) &&
+        isItemEligibleForQuickDrawContainer(refState, intent.entityId, intent.itemIndex)
+      ) {
+        return { kind: 'cost', actionCost: 'free', quickDrawContainerUsed: true };
+      }
+      return { kind: 'cost', actionCost: 'move' };
+    }
+
+    case IntentType.PickUp:
+    case IntentType.UnequipItem:
+    case IntentType.Interact:
+      return { kind: 'cost', actionCost: 'move' };
+
+    case IntentType.Drop:
+    case IntentType.Say:
+    case IntentType.DebugRevealMap:
+    case IntentType.DebugGodMode:
+    case IntentType.DebugSpawnEntity:
+    case IntentType.DebugSpawnItem:
+    case IntentType.DebugTeleport:
+    case IntentType.DebugAdvanceClock:
+    case IntentType.DebugMacroWorldAction:
+    case IntentType.DebugFastForwardSchemes:
+    case IntentType.DebugPromote:
+    case IntentType.DebugHealAndRestore:
+    case IntentType.DebugGrantXp:
+    case IntentType.DebugGrantCurrency:
+    case IntentType.DebugManageStatus:
+    case IntentType.DebugResetNeedsMood:
+    case IntentType.DebugAdjustFactionStanding:
+    case IntentType.DebugAdjustPiety:
+    case IntentType.DebugClearBounties:
+    case IntentType.DebugDespawnEntity:
+    case IntentType.ToggleTargeting:
+    case IntentType.MoveTarget:
+    case IntentType.ToggleInventory:
+    case IntentType.ToggleFactions:
+    case IntentType.ToggleSettings:
+    case IntentType.ToggleEngineMode:
+    case IntentType.TogglePause:
+    case IntentType.SetRTwPSpeed:
+    case IntentType.ToggleInspect:
+    case IntentType.MoveInspect:
+    case IntentType.ToggleRotated:
+    case IntentType.Toggle3D:
+    case IntentType.SetZoomLevel:
+    case IntentType.AdjustCameraZ:
+    case IntentType.StartDialogue:
+    case IntentType.SelectDialogueOption:
+    case IntentType.CloseDialogue:
+    case IntentType.CloseTrade:
+    case IntentType.ToggleQuests:
+    case IntentType.ToggleInvestigation:
+    case IntentType.ToggleDebug:
+    case IntentType.ToggleDossier:
+    case IntentType.AskAbout:
+    case IntentType.Gossip:
+    case IntentType.ToggleLedger:
+    case IntentType.ToggleLegends:
+    case IntentType.ToggleAutomap:
+    case IntentType.SetAutomapNote:
+    case IntentType.ToggleHomestead:
+    case IntentType.ToggleCartridgeModal:
+      return { kind: 'free_no_spend' };
+
+    default:
+      return assertNever(intent);
+  }
+}
+
 /**
  * Resolves D&D 3.5e 5-tier action budget consumption and energy cost symmetrically for ALL actors across TB & RTwP.
  * In TurnBased mode returns `0` while round actions remain or `100` when the round ends;
@@ -192,12 +406,21 @@ export function resolveDnD35eActionEnergyCost(
     preDndData?.actionBudget ??
     (preActionState ? hydrateEntityRoundActionBudget(preActionState, intent.entityId) : currentBudget);
 
-  switch (intent.type) {
-    case IntentType.Wait:
-    case IntentType.ChangeArea:
+  const profile = resolveIntentActionCostProfile(state, intent, currentBudget, preActionState ?? state);
+
+  switch (profile.kind) {
+    case 'end_round':
       return clearBudgetAndEndRound(state, intent.entityId, dndData);
 
-    case IntentType.Move: {
+    case 'free_trade':
+      return { state, energyCost: 0 };
+
+    case 'free_no_spend':
+      return hasAnyRoundActionsRemaining(currentBudget)
+        ? { state, energyCost: 0 }
+        : clearBudgetAndEndRound(state, intent.entityId, dndData);
+
+    case 'move_step': {
       const actorSpeedFt = computeActorTacticalLandSpeedFt(state, intent.entityId, dndData.movementModes?.land);
       const prePos = preActionState
         ? (getComponent(preActionState, intent.entityId, ComponentType.Position) as PositionComponent | undefined)
@@ -271,181 +494,40 @@ export function resolveDnD35eActionEnergyCost(
       );
     }
 
-    case IntentType.UseAbility: {
-      if (
-        state.pendingSubTargetSelection !== undefined ||
-        (state.targetingMode?.active &&
-          findDnD35eAbilityHandlerByTargetingVerb(state.targetingMode.context?.verb) !== undefined)
-      ) {
-        return hasAnyRoundActionsRemaining(currentBudget)
-          ? { state, energyCost: 0 }
-          : clearBudgetAndEndRound(state, intent.entityId, dndData);
-      }
+    case 'cost': {
       if (budgetAlreadyMutated) {
         return finalizeBudgetForEngineMode(state, intent.entityId, dndData, preActionBudget, currentBudget);
       }
-      const matched = findDnD35eAbilityHandler(intent.effectId);
-      const preflight = matched?.handler.resolveCostAndPreflight(state, intent.entityId, matched.parsed);
-      if (preflight?.selfManagedBudget === true) {
+      if (profile.selfManagedBudget === true) {
         return hasAnyRoundActionsRemaining(currentBudget)
           ? { state, energyCost: 0 }
           : clearBudgetAndEndRound(state, intent.entityId, dndData);
       }
-      const costRes = consumeActionCostFromBudget(currentBudget, preflight?.actionCost ?? 'standard');
-      return costRes.allowed
-        ? finalizeBudgetForEngineMode(state, intent.entityId, dndData, currentBudget, costRes.budget)
-        : clearBudgetAndEndRound(state, intent.entityId, dndData);
-    }
-
-    case IntentType.MeleeAttack:
-    case IntentType.FireAimed:
-    case IntentType.Apply: {
-      if (isFreeTradeModeIntent(state, intent)) {
-        return { state, energyCost: 0 };
+      if (intent.type === IntentType.EquipItem && profile.actionCost === 'free') {
+        const freeEquipBudget: DnD35ActionBudget = {
+          ...currentBudget,
+          ...(profile.quickDrawContainerUsed === true ? { quickDrawContainerUsedThisRound: true } : {}),
+          hasActedThisRound: true
+        };
+        return finalizeBudgetForEngineMode(state, intent.entityId, dndData, currentBudget, freeEquipBudget);
       }
-      if (intent.type === IntentType.Apply && intent.verb === 'talk') {
-        return hasAnyRoundActionsRemaining(currentBudget)
-          ? { state, energyCost: 0 }
-          : clearBudgetAndEndRound(state, intent.entityId, dndData);
-      }
-      if (budgetAlreadyMutated) {
-        return finalizeBudgetForEngineMode(state, intent.entityId, dndData, preActionBudget, currentBudget);
-      }
-      const activeTargeting = (preActionState ?? state).targetingMode;
-      if (
-        (intent.type === IntentType.FireAimed || intent.type === IntentType.MeleeAttack) &&
-        activeTargeting?.active &&
-        activeTargeting.context
-      ) {
-        const targetHandler = findDnD35eAbilityHandlerByTargetingVerb(activeTargeting.context.verb);
-        if (targetHandler?.resolveTargetedActionCost) {
-          const targetCost = targetHandler.resolveTargetedActionCost(state, intent.entityId, activeTargeting.context);
-          const costRes = consumeActionCostFromBudget(currentBudget, targetCost.actionCost);
-          return costRes.allowed
-            ? finalizeBudgetForEngineMode(state, intent.entityId, dndData, currentBudget, costRes.budget)
-            : clearBudgetAndEndRound(state, intent.entityId, dndData);
-        }
-      }
-      const isPerceptionVerb =
-        intent.type === IntentType.Apply &&
-        (intent.verb === 'search' || intent.verb === 'spot' || intent.verb === 'listen');
-      const skillRefState = preActionState ?? state;
-      const defaultSkillCost = intent.type === IntentType.Apply && intent.verb === 'search' ? 'standard' : 'move';
-      const skillBudgetRes = isPerceptionVerb
-        ? resolveActiveSkillActionCost(skillRefState, intent.entityId, intent.verb, defaultSkillCost)
-        : undefined;
       const doctrineChangedByVerb =
+        intent.type === IntentType.Apply &&
         preActionState !== undefined &&
         getComponent(preActionState, intent.entityId, ComponentType.TacticalDoctrine) !==
           getComponent(state, intent.entityId, ComponentType.TacticalDoctrine);
-      const stdRes = consumeActionCostFromBudget(currentBudget, skillBudgetRes?.actionCost ?? 'standard');
+      const costRes = consumeActionCostFromBudget(currentBudget, profile.actionCost);
       const budgetedState =
-        skillBudgetRes?.overrideKey && !doctrineChangedByVerb
-          ? consumeActiveSkillActionUse(state, intent.entityId, skillBudgetRes.overrideKey)
+        profile.skillOverrideKey !== undefined && !doctrineChangedByVerb
+          ? consumeActiveSkillActionUse(state, intent.entityId, profile.skillOverrideKey)
           : state;
-      return stdRes.allowed
-        ? finalizeBudgetForEngineMode(budgetedState, intent.entityId, dndData, currentBudget, stdRes.budget)
+      return costRes.allowed
+        ? finalizeBudgetForEngineMode(budgetedState, intent.entityId, dndData, currentBudget, costRes.budget)
         : clearBudgetAndEndRound(budgetedState, intent.entityId, dndData);
     }
 
-    case IntentType.EquipItem: {
-      if (budgetAlreadyMutated) {
-        return finalizeBudgetForEngineMode(state, intent.entityId, dndData, preActionBudget, currentBudget);
-      }
-      const checkState = preActionState ?? state;
-      if (resolveDrawWeaponActionCost(checkState, intent.entityId, intent.itemIndex) === 'free') {
-        const freeEquipBudget: DnD35ActionBudget = {
-          ...currentBudget,
-          hasActedThisRound: true
-        };
-        return finalizeBudgetForEngineMode(state, intent.entityId, dndData, currentBudget, freeEquipBudget);
-      }
-      if (
-        currentBudget.quickDrawContainerUsedThisRound !== true &&
-        hasEquippedQuickDrawContainer(checkState, intent.entityId) &&
-        isItemEligibleForQuickDrawContainer(checkState, intent.entityId, intent.itemIndex)
-      ) {
-        const freeEquipBudget: DnD35ActionBudget = {
-          ...currentBudget,
-          quickDrawContainerUsedThisRound: true,
-          hasActedThisRound: true
-        };
-        return finalizeBudgetForEngineMode(state, intent.entityId, dndData, currentBudget, freeEquipBudget);
-      }
-      const moveRes = consumeMoveActionFromBudget(currentBudget);
-      return moveRes.allowed
-        ? finalizeBudgetForEngineMode(state, intent.entityId, dndData, currentBudget, moveRes.budget)
-        : clearBudgetAndEndRound(state, intent.entityId, dndData);
-    }
-
-    case IntentType.PickUp:
-    case IntentType.UnequipItem:
-    case IntentType.Interact: {
-      if (budgetAlreadyMutated) {
-        return finalizeBudgetForEngineMode(state, intent.entityId, dndData, preActionBudget, currentBudget);
-      }
-      const moveRes = consumeMoveActionFromBudget(currentBudget);
-      return moveRes.allowed
-        ? finalizeBudgetForEngineMode(state, intent.entityId, dndData, currentBudget, moveRes.budget)
-        : clearBudgetAndEndRound(state, intent.entityId, dndData);
-    }
-
-    case IntentType.Drop:
-    case IntentType.Say:
-    case IntentType.DebugRevealMap:
-    case IntentType.DebugGodMode:
-    case IntentType.DebugSpawnEntity:
-    case IntentType.DebugSpawnItem:
-    case IntentType.DebugTeleport:
-    case IntentType.DebugAdvanceClock:
-    case IntentType.DebugMacroWorldAction:
-    case IntentType.DebugFastForwardSchemes:
-    case IntentType.DebugPromote:
-    case IntentType.DebugHealAndRestore:
-    case IntentType.DebugGrantXp:
-    case IntentType.DebugGrantCurrency:
-    case IntentType.DebugManageStatus:
-    case IntentType.DebugResetNeedsMood:
-    case IntentType.DebugAdjustFactionStanding:
-    case IntentType.DebugAdjustPiety:
-    case IntentType.DebugClearBounties:
-    case IntentType.DebugDespawnEntity:
-    case IntentType.ToggleTargeting:
-    case IntentType.MoveTarget:
-    case IntentType.ToggleInventory:
-    case IntentType.ToggleFactions:
-    case IntentType.ToggleSettings:
-    case IntentType.ToggleEngineMode:
-    case IntentType.TogglePause:
-    case IntentType.SetRTwPSpeed:
-    case IntentType.ToggleInspect:
-    case IntentType.MoveInspect:
-    case IntentType.ToggleRotated:
-    case IntentType.Toggle3D:
-    case IntentType.SetZoomLevel:
-    case IntentType.AdjustCameraZ:
-    case IntentType.StartDialogue:
-    case IntentType.SelectDialogueOption:
-    case IntentType.CloseDialogue:
-    case IntentType.CloseTrade:
-    case IntentType.ToggleQuests:
-    case IntentType.ToggleInvestigation:
-    case IntentType.ToggleDebug:
-    case IntentType.ToggleDossier:
-    case IntentType.AskAbout:
-    case IntentType.Gossip:
-    case IntentType.ToggleLedger:
-    case IntentType.ToggleLegends:
-    case IntentType.ToggleAutomap:
-    case IntentType.SetAutomapNote:
-    case IntentType.ToggleHomestead:
-    case IntentType.ToggleCartridgeModal:
-      return hasAnyRoundActionsRemaining(currentBudget)
-        ? { state, energyCost: 0 }
-        : clearBudgetAndEndRound(state, intent.entityId, dndData);
-
     default:
-      return assertNever(intent);
+      return assertNever(profile);
   }
 }
 
@@ -460,8 +542,15 @@ export function evaluateDnD35eActorIntentAffordability(
   const budget = getDnD35EntityData(state, intent.entityId).actionBudget;
   if (!budget) return { allowed: true };
 
-  switch (intent.type) {
-    case IntentType.Move: {
+  const profile = resolveIntentActionCostProfile(state, intent, budget);
+
+  switch (profile.kind) {
+    case 'end_round':
+    case 'free_trade':
+    case 'free_no_spend':
+      return { allowed: true };
+
+    case 'move_step': {
       const canWalk =
         budget.canMoveFurtherThisRound &&
         (budget.movementRemainingFt >= FEET_PER_GRID_SQUARE ||
@@ -477,179 +566,30 @@ export function evaluateDnD35eActorIntentAffordability(
               : 'Cannot move further this round.'
           };
     }
-    case IntentType.UseAbility: {
-      const matched = findDnD35eAbilityHandler(intent.effectId);
-      if (matched) {
-        const preflight = matched.handler.resolveCostAndPreflight(state, intent.entityId, matched.parsed);
-        if (!preflight.allowed) {
-          return {
-            allowed: false,
-            ...(preflight.headText !== undefined ? { headText: preflight.headText } : {}),
-            ...(preflight.reason !== undefined ? { reason: preflight.reason } : {})
-          };
-        }
-        const costRes = consumeActionCostFromBudget(budget, preflight.actionCost);
-        return costRes.allowed
-          ? { allowed: true }
-          : {
-              allowed: false,
-              headText: preflight.headText ?? costRes.shortLabel,
-              reason: preflight.reason ?? costRes.reason
-            };
+
+    case 'cost': {
+      if (profile.blockedHeadText !== undefined || profile.blockedReason !== undefined) {
+        return {
+          allowed: false,
+          ...(profile.blockedHeadText !== undefined ? { headText: profile.blockedHeadText } : {}),
+          ...(profile.blockedReason !== undefined ? { reason: profile.blockedReason } : {})
+        };
       }
-      const stdRes = consumeStandardActionFromBudget(budget);
-      return stdRes.allowed
+      if (profile.actionCost === 'free') {
+        return { allowed: true };
+      }
+      const res = consumeActionCostFromBudget(budget, profile.actionCost);
+      return res.allowed
         ? { allowed: true }
-        : { allowed: false, headText: stdRes.shortLabel, reason: stdRes.reason };
+        : {
+            allowed: false,
+            headText: profile.overrideHeadText ?? res.shortLabel,
+            reason: profile.overrideReason ?? res.reason
+          };
     }
-    case IntentType.MeleeAttack:
-    case IntentType.FireAimed: {
-      if (state.targetingMode?.active && state.targetingMode.context) {
-        const targetHandler = findDnD35eAbilityHandlerByTargetingVerb(state.targetingMode.context.verb);
-        if (targetHandler?.resolveTargetedActionCost) {
-          const targetCost = targetHandler.resolveTargetedActionCost(
-            state,
-            intent.entityId,
-            state.targetingMode.context
-          );
-          if (!targetCost.allowed) {
-            return {
-              allowed: false,
-              ...(targetCost.headText !== undefined ? { headText: targetCost.headText } : {}),
-              ...(targetCost.reason !== undefined ? { reason: targetCost.reason } : {})
-            };
-          }
-          const costRes = consumeActionCostFromBudget(budget, targetCost.actionCost);
-          return costRes.allowed
-            ? { allowed: true }
-            : {
-                allowed: false,
-                headText: targetCost.headText ?? costRes.shortLabel,
-                reason: targetCost.reason ?? costRes.reason
-              };
-        }
-      }
-      const res = consumeStandardActionFromBudget(budget);
-      return res.allowed ? { allowed: true } : { allowed: false, headText: res.shortLabel, reason: res.reason };
-    }
-    case IntentType.Apply: {
-      if (isFreeTradeModeIntent(state, intent) || intent.verb === 'talk') {
-        return { allowed: true };
-      }
-      if (intent.verb === 'order_harry') {
-        const res = consumeActionCostFromBudget(budget, 'swift');
-        return res.allowed ? { allowed: true } : { allowed: false, headText: res.shortLabel, reason: res.reason };
-      }
-      if (intent.verb === 'charge') {
-        const canCharge =
-          budget.standardRemaining >= 1 && budget.moveRemaining >= 1 && budget.distanceMovedThisRoundFt === 0;
-        return canCharge
-          ? { allowed: true }
-          : {
-              allowed: false,
-              headText: 'No Full-Round Action',
-              reason:
-                '[Charge] Charge requires a Full-Round action (both Standard and Move actions available and 0 ft moved).'
-            };
-      }
-      if (state.targetingMode?.active && state.targetingMode.context) {
-        const targetHandler = findDnD35eAbilityHandlerByTargetingVerb(state.targetingMode.context.verb);
-        if (targetHandler?.resolveTargetedActionCost) {
-          const targetCost = targetHandler.resolveTargetedActionCost(
-            state,
-            intent.entityId,
-            state.targetingMode.context
-          );
-          const costRes = consumeActionCostFromBudget(budget, targetCost.actionCost);
-          return costRes.allowed
-            ? { allowed: true }
-            : { allowed: false, headText: costRes.shortLabel, reason: costRes.reason };
-        }
-      }
-      if (intent.verb === 'search' || intent.verb === 'spot' || intent.verb === 'listen') {
-        const defaultSkillCost = intent.verb === 'search' ? 'standard' : 'move';
-        const costRes = resolveActiveSkillActionCost(state, intent.entityId, intent.verb, defaultSkillCost);
-        const res = consumeActionCostFromBudget(budget, costRes.actionCost);
-        return res.allowed ? { allowed: true } : { allowed: false, headText: res.shortLabel, reason: res.reason };
-      }
-      const res = consumeStandardActionFromBudget(budget);
-      return res.allowed ? { allowed: true } : { allowed: false, headText: res.shortLabel, reason: res.reason };
-    }
-    case IntentType.EquipItem: {
-      if (resolveDrawWeaponActionCost(state, intent.entityId, intent.itemIndex) === 'free') {
-        return { allowed: true };
-      }
-      if (
-        budget.quickDrawContainerUsedThisRound !== true &&
-        hasEquippedQuickDrawContainer(state, intent.entityId) &&
-        isItemEligibleForQuickDrawContainer(state, intent.entityId, intent.itemIndex)
-      ) {
-        return { allowed: true };
-      }
-      const res = consumeMoveActionFromBudget(budget);
-      return res.allowed ? { allowed: true } : { allowed: false, headText: res.shortLabel, reason: res.reason };
-    }
-    case IntentType.PickUp:
-    case IntentType.UnequipItem:
-    case IntentType.Interact: {
-      const res = consumeMoveActionFromBudget(budget);
-      return res.allowed ? { allowed: true } : { allowed: false, headText: res.shortLabel, reason: res.reason };
-    }
-    case IntentType.Wait:
-    case IntentType.ChangeArea:
-    case IntentType.Drop:
-    case IntentType.Say:
-    case IntentType.DebugRevealMap:
-    case IntentType.DebugGodMode:
-    case IntentType.DebugSpawnEntity:
-    case IntentType.DebugSpawnItem:
-    case IntentType.DebugTeleport:
-    case IntentType.DebugAdvanceClock:
-    case IntentType.DebugMacroWorldAction:
-    case IntentType.DebugFastForwardSchemes:
-    case IntentType.DebugPromote:
-    case IntentType.DebugHealAndRestore:
-    case IntentType.DebugGrantXp:
-    case IntentType.DebugGrantCurrency:
-    case IntentType.DebugManageStatus:
-    case IntentType.DebugResetNeedsMood:
-    case IntentType.DebugAdjustFactionStanding:
-    case IntentType.DebugAdjustPiety:
-    case IntentType.DebugClearBounties:
-    case IntentType.DebugDespawnEntity:
-    case IntentType.ToggleTargeting:
-    case IntentType.MoveTarget:
-    case IntentType.ToggleInventory:
-    case IntentType.ToggleFactions:
-    case IntentType.ToggleSettings:
-    case IntentType.ToggleEngineMode:
-    case IntentType.TogglePause:
-    case IntentType.SetRTwPSpeed:
-    case IntentType.ToggleInspect:
-    case IntentType.MoveInspect:
-    case IntentType.ToggleRotated:
-    case IntentType.Toggle3D:
-    case IntentType.SetZoomLevel:
-    case IntentType.AdjustCameraZ:
-    case IntentType.StartDialogue:
-    case IntentType.SelectDialogueOption:
-    case IntentType.CloseDialogue:
-    case IntentType.CloseTrade:
-    case IntentType.ToggleQuests:
-    case IntentType.ToggleInvestigation:
-    case IntentType.ToggleDebug:
-    case IntentType.ToggleDossier:
-    case IntentType.AskAbout:
-    case IntentType.Gossip:
-    case IntentType.ToggleLedger:
-    case IntentType.ToggleLegends:
-    case IntentType.ToggleAutomap:
-    case IntentType.SetAutomapNote:
-    case IntentType.ToggleHomestead:
-    case IntentType.ToggleCartridgeModal:
-      return { allowed: true };
+
     default:
-      return assertNever(intent);
+      return assertNever(profile);
   }
 }
 

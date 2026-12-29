@@ -29,7 +29,7 @@ import { resolveEffectiveItemDefinition } from '../equipment/item_inheritance.ts
 import { resolveDynamicModifierValues } from '../modifiers/dynamic_formulas.ts';
 import { collectClassFeaturesUpToLevel } from '../progression.ts';
 import { projectDnD35ActorSemanticTags, resolveEntitySituationalTagContext } from '../semantic_tags.ts';
-import { measureDnD35Distance3DFt } from '../spatial/grid_geometry.ts';
+import { measureFootprintToFootprintDistance3DFt } from '../spatial/grid_geometry.ts';
 import { getDnD35EntityData, getDnD35ItemsRegistry } from '../srd_registry.ts';
 import type { AbilityId, DnD35EntityData, SaveType, StatModifier } from '../types/dnd35e.types.ts';
 import type { DnD35PassiveAura, DnD35RuleOverrideEntry, DnD35SystemContent } from '../types/dnd35e_system.types.ts';
@@ -343,15 +343,7 @@ export function collectPassiveAuraContributions(
       }
       if (aura.requiresDesignatedLeader && sourceDnd.designatedLeaderEntityId !== entityId) continue;
       if (sourceId !== entityId && targetPos && sourcePos) {
-        const sMaxX = sourcePos.x + (sourcePos.footprintWidth ?? 1) - 1;
-        const sMaxY = sourcePos.y + (sourcePos.footprintHeight ?? 1) - 1;
-        const tMaxX = targetPos.x + (targetPos.footprintWidth ?? 1) - 1;
-        const tMaxY = targetPos.y + (targetPos.footprintHeight ?? 1) - 1;
-        const nearSx = Math.max(sourcePos.x, Math.min(sMaxX, targetPos.x));
-        const nearSy = Math.max(sourcePos.y, Math.min(sMaxY, targetPos.y));
-        const nearTx = Math.max(targetPos.x, Math.min(tMaxX, nearSx));
-        const nearTy = Math.max(targetPos.y, Math.min(tMaxY, nearSy));
-        const distFt = measureDnD35Distance3DFt(nearSx, nearSy, sourcePos.z ?? 0, nearTx, nearTy, targetPos.z ?? 0);
+        const distFt = measureFootprintToFootprintDistance3DFt(sourcePos, targetPos);
         if (distFt > aura.radiusFt) continue;
       }
 

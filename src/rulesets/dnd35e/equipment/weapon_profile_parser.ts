@@ -81,6 +81,7 @@ export interface EquippedWeaponProfile {
   readonly reachFt?: number | undefined;
   readonly isRanged?: boolean | undefined;
   readonly strikesAdjacent?: boolean | undefined;
+  readonly mountedChargeDamageMultiplier?: number | undefined;
   readonly attackBonus: number;
   readonly sizeAttackPenalty: number;
   readonly nonproficiencyPenalty: number;
@@ -453,6 +454,9 @@ export function parseEquippedItem(
     reachFt: weaponStats?.reachFt ?? (hasReachTag ? 10 : 5),
     isRanged,
     strikesAdjacent: weaponStats?.strikesAdjacent ?? !hasReachTag,
+    ...(weaponStats?.mountedChargeDamageMultiplier !== undefined
+      ? { mountedChargeDamageMultiplier: weaponStats.mountedChargeDamageMultiplier }
+      : {}),
     attackBonus,
     sizeAttackPenalty: wieldProfile.attackPenalty,
     nonproficiencyPenalty,

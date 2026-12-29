@@ -160,6 +160,38 @@ export function measureDnD35Distance3DFt(
   return totalSquares * FEET_PER_GRID_SQUARE;
 }
 
+/** Minimal positional shape required for O(1) 3D footprint-to-footprint distance measurement. */
+export interface FootprintPositionLike {
+  readonly x: number;
+  readonly y: number;
+  readonly z?: number | undefined;
+  readonly footprintWidth?: number | undefined;
+  readonly footprintHeight?: number | undefined;
+}
+
+/**
+ * Measures the shortest 3D D&D 3.5e `1-2-1-2` distance in feet between two rectangular
+ * creature footprints in O(1) time. Reduces identically to 2D distance when `z` matches.
+ *
+ * @param posA First entity position and optional footprint dimensions.
+ * @param posB Second entity position and optional footprint dimensions.
+ * @returns Shortest 3D tactical distance in feet (`0, 5, 10, 15, ...`).
+ */
+export function measureFootprintToFootprintDistance3DFt(
+  posA: FootprintPositionLike,
+  posB: FootprintPositionLike
+): number {
+  const aMaxX = posA.x + Math.max(1, posA.footprintWidth ?? 1) - 1;
+  const aMaxY = posA.y + Math.max(1, posA.footprintHeight ?? 1) - 1;
+  const bMaxX = posB.x + Math.max(1, posB.footprintWidth ?? 1) - 1;
+  const bMaxY = posB.y + Math.max(1, posB.footprintHeight ?? 1) - 1;
+  const nearAx = Math.max(posA.x, Math.min(aMaxX, posB.x));
+  const nearAy = Math.max(posA.y, Math.min(aMaxY, posB.y));
+  const nearBx = Math.max(posB.x, Math.min(bMaxX, nearAx));
+  const nearBy = Math.max(posB.y, Math.min(bMaxY, nearAy));
+  return measureDnD35Distance3DFt(nearAx, nearAy, posA.z ?? 0, nearBx, nearBy, posB.z ?? 0);
+}
+
 /**
  * Checks whether a single diagonal step `(x1, y1) -> (x2, y2)` is blocked by a hard wall corner.
  * In D&D 3.5e, an actor cannot move or make a melee attack diagonally past a corner if either

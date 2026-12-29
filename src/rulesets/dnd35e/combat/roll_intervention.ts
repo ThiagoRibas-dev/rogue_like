@@ -26,16 +26,15 @@ import {
   type ResourcePoolComponent,
   type StatusEffectsComponent
 } from '../../../types/components.types.ts';
-import { EngineMode, type EntityId, type GameState } from '../../../types/game-state.types.ts';
-import { createRoundActionBudget } from '../action_economy.ts';
-import { useImmediateAction } from '../action_economy_reactions.ts';
+import type { EntityId, GameState } from '../../../types/game-state.types.ts';
+import { commitValidatedActionBudget, validateImmediateOrSwiftAction } from './reaction_orchestrator.ts';
 import { parseParameterizedFeatId } from '../effect_bundle.ts';
 import { resolveActiveProgressionTier } from '../families/progression_tier_lookup.ts';
 import { resolveEffectiveItemDefinition } from '../equipment/item_inheritance.ts';
 import { resolveDynamicModifierValues } from '../modifiers/dynamic_formulas.ts';
 import { resolveTypedModifiers } from '../modifiers/stacking_engine.ts';
 import { projectDnD35ActorSemanticTags } from '../semantic_tags.ts';
-import { getDnD35EntityData, getDnD35ItemsRegistry, setDnD35EntityData } from '../srd_registry.ts';
+import { getDnD35EntityData, getDnD35ItemsRegistry } from '../srd_registry.ts';
 import type { BonusType, SaveType, StatModifier } from '../types/dnd35e.types.ts';
 import {
   getDnD35SystemContent,
@@ -530,29 +529,27 @@ export function tryExecuteDeclarativeRollReroll(req: RollRerollRequest): RollRer
     if (!action.eligibleRollKinds.includes(req.rollKind)) continue;
     if (!matchesRerollTriggerCondition(action, req)) continue;
 
-    let runningState = req.state;
-    if (action.actionCost === 'immediate' || action.actionCost === 'swift') {
-      const dndData = getDnD35EntityData(runningState, req.entityId);
-      const isTurnBasedActive = runningState.engineMode === EngineMode.TurnBased || dndData.actionBudget !== undefined;
-      if (isTurnBasedActive) {
-        const budget = dndData.actionBudget ?? createRoundActionBudget({ dexModifier: 0 });
-        const isOnTurn = action.actionCost === 'swift' ? true : runningState.activeTurnEntityId === req.entityId;
-        const immRes = useImmediateAction(budget, isOnTurn);
-        if (!immRes.allowed) {
-          continue;
-        }
-        runningState = setDnD35EntityData(runningState, req.entityId, { ...dndData, actionBudget: immRes.budget });
-      }
-    }
+    // Rule #22 Validate → Commit: verify BOTH action budget AND pool sufficiency before mutating state.
+    const actionCheck =
+      action.actionCost === 'immediate' || action.actionCost === 'swift'
+        ? validateImmediateOrSwiftAction(req.state, req.entityId, action.actionCost)
+        : { allowed: true as const };
+    if (!actionCheck.allowed) continue;
 
     const poolEntry = (
-      getComponent(runningState, req.entityId, ComponentType.ResourcePool) as ResourcePoolComponent | undefined
+      getComponent(req.state, req.entityId, ComponentType.ResourcePool) as ResourcePoolComponent | undefined
     )?.pools[candidate.poolId];
+    if (poolEntry?.unlimitedUses !== true && (poolEntry?.current ?? 0) < action.costPerUse) {
+      continue;
+    }
+
+    let runningState = req.state;
     if (poolEntry?.unlimitedUses !== true) {
       const consumed = consumeResourcePool(runningState, req.entityId, candidate.poolId, action.costPerUse);
       if (!consumed.allowed) continue;
       runningState = consumed.state;
     }
+    runningState = commitValidatedActionBudget(runningState, req.entityId, actionCheck.nextBudget);
 
     const rerollOutcome = req.rerollFn(action.bonusDelta);
     let chosen = rerollOutcome;

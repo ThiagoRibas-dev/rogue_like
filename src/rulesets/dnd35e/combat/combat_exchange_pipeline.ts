@@ -20,17 +20,18 @@ import { breakActorStealth } from '../spatial/stealth_resolver.ts';
 import { resolveOpportunistFollowups } from './opportunist_reaction.ts';
 import { extractActorTacticalDials, resolveDoctrineTempHpGrant } from './tactical_doctrine.ts';
 import { syncTacticalOptionLedgerForStrike } from './tactical_options.ts';
+import { combineAbstractMultipliers } from '../math/multipliers.ts';
 import { getDnD35SystemContent } from '../types/dnd35e_system.types.ts';
 import type { DnD35EntityData } from '../types/dnd35e.types.ts';
 import type { DnD35ResolvedStrikeProfile } from './attack_routine.ts';
 import {
+  collectMountedChargeDamageMultipliers,
   finalizeStrikeAcfStateUpdates,
-  resolveMountedChargeDamageMultiplier,
   resolveSmiteAndChargeContext
 } from './combat_acf_riders.ts';
 import { resolveStrikePreAttackContext } from './combat_exchange_phases.ts';
 import { finalizePostHitStrikeFollowup, resolveStrikeExchangeRollPhase } from './combat_exchange_roll_phase.ts';
-import { breakWardsOnHostileAction, evaluateIncomingInteractionWards } from './interaction_ward_resolver.ts';
+import { runHostileWardBreakAndIncomingWardGate } from './strike_shared_phases.ts';
 import {
   evaluateDeclarativeWeaponStrikeRiders,
   tickDelayedSecondarySaveRiders,
@@ -225,48 +226,41 @@ export function executeCombatStrikeExchange(params: StrikeExchangeParams): Strik
     };
   }
 
-  runningState = breakWardsOnHostileAction(runningState, attackerId, defenderId);
   const wardActionKinds: ReadonlyArray<'melee_contact' | 'attack'> = strike.isNaturalOrUnarmed
     ? ['melee_contact', 'attack']
     : ['attack'];
   const meleeEffectTags = ['melee', ...strikeWeaponTags, ...bypassTags];
-  for (const actionKind of wardActionKinds) {
-    const wardRes = evaluateIncomingInteractionWards({
+  const wardPhase = runHostileWardBreakAndIncomingWardGate({
+    state: runningState,
+    attackerId,
+    defenderId,
+    breakWardsFirst: true,
+    actionKinds: wardActionKinds,
+    effectTags: meleeEffectTags
+  });
+  runningState = wardPhase.state;
+  if (wardPhase.blocked) {
+    return {
       state: runningState,
-      actingEntityId: attackerId,
-      wardedEntityId: defenderId,
-      actionKind,
-      effectTags: meleeEffectTags
-    });
-    runningState = wardRes.state;
-    if (wardRes.blocked) {
-      return {
-        state: runningState,
-        hit: false,
-        defenderHpRemaining: currentDefenderHp,
-        cleavesUsedThisTurn: cleavesCount,
-        foeDropped: false
-      };
-    }
+      hit: false,
+      defenderHpRemaining: currentDefenderHp,
+      cleavesUsedThisTurn: cleavesCount,
+      foeDropped: false
+    };
   }
 
   const weaponDamageType = strike.weaponDamageType;
   const isCharge = params.isChargeAttack === true || attackerSelfTags.includes('stance:charge');
-  const mountedChargeMult = isCharge
-    ? resolveMountedChargeDamageMultiplier(
+  const mountedChargeFactors = isCharge
+    ? collectMountedChargeDamageMultipliers(
         attackerEval.ruleOverrides,
         attackerSelfTags,
-        strike.weaponId,
-        strike.baseWeaponId,
-        strikeWeaponTags
+        strike.mountedChargeDamageMultiplier
       )
-    : 1;
+    : [];
   const baseStrikeDmgMult =
     strike.damageMultiplier ?? (attackerSelfTags.includes(DND35E_STATUS_TAG.DecisiveStrikeAooActive) ? 2 : 1);
-  const strikeDmgMult =
-    mountedChargeMult > 1 && baseStrikeDmgMult > 1
-      ? mountedChargeMult + baseStrikeDmgMult - 1
-      : Math.max(baseStrikeDmgMult, mountedChargeMult);
+  const strikeDmgMult = combineAbstractMultipliers([...mountedChargeFactors, baseStrikeDmgMult]);
   const isDecisiveStrike = strikeDmgMult > 1;
   const smiteCtx = resolveSmiteAndChargeContext({
     attackerData,

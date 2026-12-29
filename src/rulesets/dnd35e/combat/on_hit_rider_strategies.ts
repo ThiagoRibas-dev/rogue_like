@@ -441,3 +441,47 @@ export const ON_HIT_RIDER_STRATEGIES: Readonly<Record<OnHitRiderDescriptor['type
   rust_equipment: applyRustEquipmentRider,
   engulf: applyEngulfRider
 };
+
+/** Pre-save eligibility and save-bypass result for a single on-hit rider. */
+export interface OnHitRiderPreSaveResult {
+  /** True when the rider has no valid target/precondition and should be skipped entirely. */
+  readonly skip: boolean;
+  /** True when the rider applies without allowing its configured saving throw. */
+  readonly skipSave: boolean;
+}
+
+/** Pre-save hook signature for an on-hit rider strategy. */
+export type OnHitRiderPreSaveCheckFn = (
+  rider: OnHitRiderDescriptor,
+  state: GameState,
+  defenderId: EntityId
+) => OnHitRiderPreSaveResult;
+
+const DEFAULT_PRE_SAVE_RESULT: OnHitRiderPreSaveResult = { skip: false, skipSave: false };
+
+/** Declarative pre-save precondition hooks keyed by `OnHitRiderDescriptor['type']`. */
+export const ON_HIT_RIDER_PRE_SAVE_CHECKS: Partial<
+  Readonly<Record<OnHitRiderDescriptor['type'], OnHitRiderPreSaveCheckFn>>
+> = {
+  rust_equipment: (_rider, state, defenderId) => {
+    const rustTarget = findEquippedRustTargetMetalItem(state, defenderId);
+    if (!rustTarget) {
+      return { skip: true, skipSave: false };
+    }
+    // SRD 3.5e Rust Monster: nonmagical ferrous metal corrodes automatically; magical items get a Ref save.
+    return { skip: false, skipSave: !rustTarget.isMagical };
+  }
+};
+
+/**
+ * Evaluates pre-save preconditions for an `OnHitRiderDescriptor` by dispatching through
+ * `ON_HIT_RIDER_PRE_SAVE_CHECKS` (zero inline `rider.type ===` branching).
+ */
+export function evaluateOnHitRiderPreSave(
+  rider: OnHitRiderDescriptor,
+  state: GameState,
+  defenderId: EntityId
+): OnHitRiderPreSaveResult {
+  const preSaveHook = ON_HIT_RIDER_PRE_SAVE_CHECKS[rider.type];
+  return preSaveHook ? preSaveHook(rider, state, defenderId) : DEFAULT_PRE_SAVE_RESULT;
+}

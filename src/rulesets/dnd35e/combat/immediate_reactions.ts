@@ -1,14 +1,13 @@
-import { AUTOPAUSE_REASON_LABELS } from '../../../constants/autopause.constants.ts';
-import {
-  addComponent,
-  getComponent,
-  queryEntities,
-  removeComponent,
-  isPlayerEntity
-} from '../../../core/ecs/ecs_core.ts';
+import { addComponent, getComponent, queryEntities, removeComponent } from '../../../core/ecs/ecs_core.ts';
 import { resolveEntityDisplayName } from '../../../core/ecs/ecs_display.ts';
 import { consumeResourcePool } from '../../../core/ecs/ecs_lifecycle.ts';
 import { getTileDefAt, isInMapBounds } from '../../../map/map_accessor.ts';
+import {
+  clearPreArmedReactionPolicy,
+  isPlayerOrCompanionReactor,
+  raisePendingReactionPrompt,
+  resolveReactionPolicyMode
+} from '../../../systems/combat/reaction_prompt.ts';
 import { addFloatingText } from '../../../systems/damage.system.ts';
 import { addMessage, MessageLogCategory } from '../../../systems/message.system.ts';
 import {
@@ -20,8 +19,14 @@ import { evaluateFootprintOccupancy, getEntitySpatialProfile } from '../../../sy
 import { applyStatusEffect } from '../../../systems/status-effect.system.ts';
 import { getPoolActionDescriptor } from './pool_action_descriptors.ts';
 import {
+  commitValidatedActionBudget,
+  INCOMING_REACTION_POOL_UNITS,
+  isIncomingReactionPoolKind,
+  validateImmediateOrSwiftAction,
+  type IncomingPoolReactionHooks
+} from './reaction_orchestrator.ts';
+import {
   ComponentType,
-  type ControllerLinkComponent,
   type FighterComponent,
   type ImmediateReactionPolicy,
   type ImmediateReactionTrigger,
@@ -38,8 +43,7 @@ import type {
   PendingReactionOption
 } from '../../../types/game-state.types.ts';
 import { isHostile } from '../../../utils/faction.ts';
-import { resolveAttackRedirectionReaction, useImmediateAction } from '../action_economy_reactions.ts';
-import { hydrateEntityRoundActionBudget, isEntityCurrentlyOnTurn } from '../cartridge/action_budget_hydration.ts';
+import { isEntityCurrentlyOnTurn } from '../cartridge/action_budget_hydration.ts';
 import { DND35E_PSIONICS_KEY, DND35E_REACTION_KEY } from '../constants/protocol_keys.constants.ts';
 import { parsePsionicEffectId, resolvePsionicPowerScale } from '../magic/psionics_scaling.ts';
 import { revokeModifiersByPathPrefix } from '../modifiers/provenance.ts';
@@ -71,25 +75,6 @@ export const INVISIBLE_FIST_COOLDOWN_STATUS_ID = 'invisible_fist_cooldown';
 
 /** Prefix used when storing reaction policy preferences for active dischargeable status effects. */
 export const STATUS_REACTION_POLICY_PREFIX = 'status:';
-
-function isPlayerOrCompanionReactor(state: Readonly<GameState>, actorId: EntityId): boolean {
-  if (isPlayerEntity(state, actorId)) return true;
-  const ctrl = getComponent(state, actorId, ComponentType.ControllerLink) as ControllerLinkComponent | undefined;
-  return ctrl !== undefined && isPlayerEntity(state, ctrl.controllerEntityId);
-}
-
-function clearPolicyPreArmed(state: GameState, actorId: EntityId, policyKey: string): GameState {
-  const doc = getComponent(state, actorId, ComponentType.TacticalDoctrine) as TacticalDoctrineComponent | undefined;
-  const existing = doc?.reactionPolicies?.[policyKey];
-  if (!doc || !existing || existing.mode !== 'pre_arm_next_roll') return state;
-  return addComponent(state, actorId, {
-    ...doc,
-    reactionPolicies: {
-      ...doc.reactionPolicies,
-      [policyKey]: { ...existing, preArmed: false }
-    }
-  });
-}
 
 function matchesDischargeTriggerWindow(
   configuredWindows: ReadonlyArray<ImmediateReactionTrigger>,
@@ -169,8 +154,6 @@ export function tryDischargeActiveStatusReaction(
   const doc = getComponent(state, actorId, ComponentType.TacticalDoctrine) as TacticalDoctrineComponent | undefined;
   const policies = doc?.reactionPolicies ?? {};
   const dndData = getDnD35EntityData(state, actorId);
-  const activeBudget = dndData.actionBudget ?? hydrateEntityRoundActionBudget(state, actorId);
-
   let runningState = state;
   const dischargedEffectIds: string[] = [];
   const allGrantedModifiers: StatModifier[] = [];
@@ -212,19 +195,23 @@ export function tryDischargeActiveStatusReaction(
 
     const isPlayerControlled = isPlayerOrCompanionReactor(runningState, actorId);
     const defaultPolicyMode = isPlayerControlled ? 'pre_arm_next_roll' : 'auto_trigger';
-    const mode = options?.forceImmediatePromptChoice ? 'auto_trigger' : (policy?.mode ?? defaultPolicyMode);
-    if (mode === 'pre_arm_next_roll' && policy?.preArmed !== true) continue;
+    const { eligible, mode } = options?.forceImmediatePromptChoice
+      ? { eligible: !(policy && !policy.enabled), mode: 'auto_trigger' as const }
+      : resolveReactionPolicyMode(policy, defaultPolicyMode);
+    if (!eligible) continue;
 
-    let nextBudget = activeBudget;
-    if (eff.dischargePayload.actionCost === 'immediate') {
-      const isOnTurn =
-        options?.isOnTurn ??
-        (isEntityCurrentlyOnTurn(runningState, actorId) ||
-          (triggerWindow === 'on_skill_check' && activeBudget.swiftRemaining >= 1));
-      const immRes = useImmediateAction(activeBudget, isOnTurn);
-      if (!immRes.allowed) continue;
-      nextBudget = immRes.budget;
-    }
+    const isOnTurn =
+      options?.isOnTurn ??
+      (isEntityCurrentlyOnTurn(runningState, actorId) ||
+        (triggerWindow === 'on_skill_check' && (dndData.actionBudget?.swiftRemaining ?? 1) >= 1));
+    const immCheck =
+      eff.dischargePayload.actionCost === 'immediate'
+        ? validateImmediateOrSwiftAction(runningState, actorId, 'immediate', {
+            isOnTurn,
+            enforceMode: 'always'
+          })
+        : { allowed: true as const };
+    if (!immCheck.allowed) continue;
 
     const actorName = resolveEntityDisplayName(runningState, actorId, 'Actor');
     if (
@@ -289,23 +276,15 @@ export function tryDischargeActiveStatusReaction(
           ...(options?.forcedNaturalRoll !== undefined ? { forcedNaturalRoll: options.forcedNaturalRoll } : {})
         };
       }
-      const pausedState: GameState = addMessage(
-        {
-          ...runningState,
-          rtwpState: { ...runningState.rtwpState, paused: true },
-          pendingReactionPrompt: {
-            promptId: `react_${runningState.globalTurn}_${runningState.messages.length}`,
-            reactorId: actorId,
-            trigger: triggerWindow,
-            title: `Discharge Ward (${actorName})`,
-            summary: `Discharge ${eff.displayName ?? eff.effectId} now?`,
-            options: [option],
-            deferredContext
-          }
-        },
-        `[Auto-Pause] ${AUTOPAUSE_REASON_LABELS.reaction_opportunity}: Discharge ${eff.displayName ?? eff.effectId}?`,
-        MessageLogCategory.System
-      );
+      const pausedState = raisePendingReactionPrompt(runningState, {
+        reactorId: actorId,
+        trigger: triggerWindow,
+        title: `Discharge Ward (${actorName})`,
+        summary: `Discharge ${eff.displayName ?? eff.effectId} now?`,
+        options: [option],
+        deferredContext,
+        logDetail: `Discharge ${eff.displayName ?? eff.effectId}?`
+      });
       return {
         state: pausedState,
         triggered: false,
@@ -368,7 +347,7 @@ export function tryDischargeActiveStatusReaction(
     runningState = setDnD35EntityData(runningState, actorId, {
       ...latestDnd,
       statModifiers: nextMods,
-      actionBudget: nextBudget
+      ...(immCheck.nextBudget !== undefined ? { actionBudget: immCheck.nextBudget } : {})
     });
 
     if (persistRounds > 0) {
@@ -389,7 +368,7 @@ export function tryDischargeActiveStatusReaction(
     }
 
     if (policy) {
-      runningState = clearPolicyPreArmed(runningState, actorId, policyKey);
+      runningState = clearPreArmedReactionPolicy(runningState, actorId, policyKey);
     }
 
     dischargedEffectIds.push(eff.effectId);
@@ -489,10 +468,11 @@ function tryConsumeImmediatePoolAndAction(
       allowed: false
     };
   }
-  const dndData = getDnD35EntityData(state, actorId);
-  const activeBudget = dndData.actionBudget ?? hydrateEntityRoundActionBudget(state, actorId);
-  const immRes = useImmediateAction(activeBudget, isOnTurn);
-  if (!immRes.allowed) {
+  const immCheck = validateImmediateOrSwiftAction(state, actorId, 'immediate', {
+    isOnTurn,
+    enforceMode: 'always'
+  });
+  if (!immCheck.allowed) {
     return {
       state: addMessage(state, `${abilityName}: No Swift or Immediate Action available.`, MessageLogCategory.System),
       allowed: false
@@ -505,10 +485,7 @@ function tryConsumeImmediatePoolAndAction(
       allowed: false
     };
   }
-  const nextState = setDnD35EntityData(consumed.state, actorId, {
-    ...getDnD35EntityData(consumed.state, actorId),
-    actionBudget: immRes.allowed ? immRes.budget : activeBudget
-  });
+  const nextState = commitValidatedActionBudget(consumed.state, actorId, immCheck.nextBudget);
   return { state: nextState, allowed: true };
 }
 
@@ -594,9 +571,7 @@ export function initiateImmediateEvadeTeleportTargeting(
       success: false
     };
   }
-  const activeBudget =
-    getDnD35EntityData(state, actorId).actionBudget ?? hydrateEntityRoundActionBudget(state, actorId);
-  if (!useImmediateAction(activeBudget, true).allowed) {
+  if (!validateImmediateOrSwiftAction(state, actorId, 'immediate', { isOnTurn: true, enforceMode: 'always' }).allowed) {
     return {
       state: addMessage(state, `${abilityName}: No Swift or Immediate Action available.`, MessageLogCategory.System),
       success: false
@@ -666,9 +641,7 @@ export function executeAbruptJauntTeleport(
       success: false
     };
   }
-  const dndData = getDnD35EntityData(state, actorId);
-  const activeBudget = dndData.actionBudget ?? hydrateEntityRoundActionBudget(state, actorId);
-  if (!useImmediateAction(activeBudget, isOnTurn).allowed) {
+  if (!validateImmediateOrSwiftAction(state, actorId, 'immediate', { isOnTurn, enforceMode: 'always' }).allowed) {
     return {
       state: addMessage(state, `${abilityName}: No Swift or Immediate Action available.`, MessageLogCategory.System),
       success: false
@@ -804,152 +777,85 @@ export function evaluateOffTurnImmediateReactions(
     ...(attackContext?.interaction !== undefined ? { interaction: attackContext.interaction } : {})
   });
 
+  const reactionHooks: IncomingPoolReactionHooks = {
+    findBestEvadeTile,
+    executeEvadeTeleport: executeAbruptJauntTeleport,
+    executeSelfStatus: executeImmediateSelfStatusReaction
+  };
+
   for (const [poolId, policy] of Object.entries(policies)) {
-    if (!policy.enabled || !matchesWindow(policy.trigger)) continue;
-    const mode = policy.mode ?? 'auto_trigger';
-    if (mode === 'pre_arm_next_roll' && policy.preArmed !== true) continue;
+    if (!matchesWindow(policy.trigger)) continue;
+    const { eligible, mode } = resolveReactionPolicyMode(policy, 'auto_trigger');
+    if (!eligible) continue;
 
     const desc =
       findActorResourcePoolDescriptor(dndData, poolId, sysContent) ??
       (poolComp?.pools[poolId] !== undefined ? findSystemResourcePoolDescriptor(poolId, sysContent) : undefined);
     const poolAction = desc?.poolDesc.poolAction;
-    if (!poolAction) continue;
-
-    const activeBudget = dndData.actionBudget ?? hydrateEntityRoundActionBudget(workingState, defenderId);
-    if ((poolComp?.pools[poolId]?.current ?? 0) <= 0 || !useImmediateAction(activeBudget, defenderOnTurn).allowed) {
+    if (
+      !desc ||
+      !poolAction ||
+      !isIncomingReactionPoolKind(poolAction.kind) ||
+      poolAction.kind === 'ally_attack_intercept'
+    ) {
       continue;
     }
 
-    if (poolAction.kind === 'immediate_evade_teleport') {
-      const defPos = getComponent(workingState, defenderId, ComponentType.Position) as PositionComponent | undefined;
-      const atkPos = getComponent(workingState, triggeringActorId, ComponentType.Position) as
-        PositionComponent | undefined;
-      const evadeTile =
-        defPos && atkPos
-          ? findBestEvadeTile(workingState, defenderId, defPos, atkPos, poolAction.maxRangeTiles)
-          : undefined;
-      if (evadeTile && atkPos && defPos) {
-        if (
-          mode === 'auto_pause_prompt' &&
-          isPlayerOrCompanionReactor(workingState, defenderId) &&
-          !workingState.pendingReactionPrompt
-        ) {
-          const defName = resolveEntityDisplayName(workingState, defenderId, 'Defender');
-          const atkName = resolveEntityDisplayName(workingState, triggeringActorId, 'Attacker');
-          const option: PendingReactionOption = {
-            optionId: `pool:${defenderId}:${poolId}`,
-            reactionKey: poolId,
-            label: `Use ${desc.label}`,
-            detail: `Immediate Action — Teleport away from ${atkName}`,
-            actionCost: 'immediate',
-            kind: 'pool_ability',
-            reactorId: defenderId,
-            poolId
-          };
-          const pausedState = addMessage(
-            {
-              ...workingState,
-              rtwpState: { ...workingState.rtwpState, paused: true },
-              pendingReactionPrompt: {
-                promptId: `react_${workingState.globalTurn}_${workingState.messages.length}`,
-                reactorId: defenderId,
-                trigger: triggerWindow,
-                title: `Reaction Opportunity (${defName})`,
-                summary: `${atkName} threatens ${defName}! Trigger ${desc.label}?`,
-                options: [option],
-                deferredContext: buildAttackDeferredContext()
-              }
-            },
-            `[Auto-Pause] ${AUTOPAUSE_REASON_LABELS.reaction_opportunity}: Trigger ${desc.label}?`,
-            MessageLogCategory.System
-          );
-          return {
-            state: pausedState,
-            triggered: false,
-            defenderTeleportedOutOfReach: false,
-            promptedForReaction: true
-          };
-        }
-        const res = executeAbruptJauntTeleport(workingState, defenderId, evadeTile.x, evadeTile.y, defenderOnTurn, {
-          poolId,
-          abilityName: desc.label,
-          maxRangeTiles: poolAction.maxRangeTiles,
-          floatingText: poolAction.floatingText,
-          actionVerb: poolAction.actionVerb
-        });
-        if (res.success) {
-          const clearedState = clearPolicyPreArmed(res.state, defenderId, poolId);
-          const reachRes = isTargetWithinMeleeReach(clearedState, triggeringActorId, defenderId, undefined, {
-            targetPosOverride: { x: evadeTile.x, y: evadeTile.y, z: defPos.z ?? 0 }
-          });
-          return {
-            state: clearedState,
-            triggered: true,
-            defenderTeleportedOutOfReach: !reachRes.inReach,
-            promptedForReaction: false
-          };
-        }
-      }
-    } else if (poolAction.kind === 'immediate_self_status') {
-      if (
-        mode === 'auto_pause_prompt' &&
-        isPlayerOrCompanionReactor(workingState, defenderId) &&
-        !workingState.pendingReactionPrompt
-      ) {
-        const defName = resolveEntityDisplayName(workingState, defenderId, 'Defender');
-        const atkName = resolveEntityDisplayName(workingState, triggeringActorId, 'Attacker');
-        const option: PendingReactionOption = {
-          optionId: `pool:${defenderId}:${poolId}`,
-          reactionKey: poolId,
-          label: `Use ${desc.label}`,
-          detail: `Immediate Action — Activate ${desc.label} before ${atkName}'s strike`,
-          actionCost: 'immediate',
-          kind: 'pool_ability',
-          reactorId: defenderId,
-          poolId
-        };
-        const pausedState = addMessage(
-          {
-            ...workingState,
-            rtwpState: { ...workingState.rtwpState, paused: true },
-            pendingReactionPrompt: {
-              promptId: `react_${workingState.globalTurn}_${workingState.messages.length}`,
-              reactorId: defenderId,
-              trigger: triggerWindow,
-              title: `Reaction Opportunity (${defName})`,
-              summary: `${atkName} threatens ${defName}! Trigger ${desc.label}?`,
-              options: [option],
-              deferredContext: buildAttackDeferredContext()
-            }
-          },
-          `[Auto-Pause] ${AUTOPAUSE_REASON_LABELS.reaction_opportunity}: Trigger ${desc.label}?`,
-          MessageLogCategory.System
-        );
-        return {
-          state: pausedState,
-          triggered: false,
-          defenderTeleportedOutOfReach: false,
-          promptedForReaction: true
-        };
-      }
-      const res = executeImmediateSelfStatusReaction(workingState, defenderId, {
-        poolId,
-        abilityName: desc.label,
-        statusId: poolAction.statusId,
-        durationRounds: poolAction.durationRounds,
-        cooldownStatusId: poolAction.cooldownStatusId,
-        cooldownRounds: poolAction.cooldownRounds,
-        floatingText: poolAction.floatingText,
-        isOnTurn: defenderOnTurn
+    if (
+      (poolComp?.pools[poolId]?.current ?? 0) <= 0 ||
+      !validateImmediateOrSwiftAction(workingState, defenderId, 'immediate', {
+        isOnTurn: defenderOnTurn,
+        enforceMode: 'always'
+      }).allowed
+    ) {
+      continue;
+    }
+
+    const unit = INCOMING_REACTION_POOL_UNITS[poolAction.kind];
+    const unitCtx = {
+      state: workingState,
+      reactorId: defenderId,
+      attackerId: triggeringActorId,
+      poolId,
+      abilityLabel: desc.label,
+      isOnTurn: defenderOnTurn,
+      poolAction,
+      hooks: reactionHooks
+    };
+    if (!unit.canEvaluatePrompt(unitCtx)) continue;
+
+    if (
+      mode === 'auto_pause_prompt' &&
+      isPlayerOrCompanionReactor(workingState, defenderId) &&
+      !workingState.pendingReactionPrompt
+    ) {
+      const defName = resolveEntityDisplayName(workingState, defenderId, 'Defender');
+      const atkName = resolveEntityDisplayName(workingState, triggeringActorId, 'Attacker');
+      const pausedState = raisePendingReactionPrompt(workingState, {
+        reactorId: defenderId,
+        trigger: triggerWindow,
+        title: `Reaction Opportunity (${defName})`,
+        summary: `${atkName} threatens ${defName}! Trigger ${desc.label}?`,
+        options: [unit.buildPromptOption(unitCtx, atkName)],
+        deferredContext: buildAttackDeferredContext(),
+        logDetail: `Trigger ${desc.label}?`
       });
-      if (res.success) {
-        return {
-          state: clearPolicyPreArmed(res.state, defenderId, poolId),
-          triggered: true,
-          defenderTeleportedOutOfReach: false,
-          promptedForReaction: false
-        };
-      }
+      return {
+        state: pausedState,
+        triggered: false,
+        defenderTeleportedOutOfReach: false,
+        promptedForReaction: true
+      };
+    }
+
+    const execRes = unit.execute(unitCtx);
+    if (execRes.triggered) {
+      return {
+        state: execRes.state,
+        triggered: true,
+        defenderTeleportedOutOfReach: execRes.defenderTeleportedOutOfReach,
+        promptedForReaction: false
+      };
     }
   }
 
@@ -1073,15 +979,21 @@ export function evaluateAllyAttackInterceptReactions(
       }
 
       const allyOnTurn = isEntityCurrentlyOnTurn(state, allyId);
-      const activeBudget = allyDnd.actionBudget ?? hydrateEntityRoundActionBudget(state, allyId);
-      if (!useImmediateAction(activeBudget, allyOnTurn).allowed) continue;
+      if (
+        !validateImmediateOrSwiftAction(state, allyId, 'immediate', {
+          isOnTurn: allyOnTurn,
+          enforceMode: 'always'
+        }).allowed
+      ) {
+        continue;
+      }
 
+      const defName = resolveEntityDisplayName(state, defenderId, 'Ally');
       if (mode === 'auto_pause_prompt' && isPlayerOrCompanionReactor(state, allyId)) {
         if (attackContext?.isRangedAttack === true || state.pendingReactionPrompt) {
           continue;
         }
         const allyName = resolveEntityDisplayName(state, allyId, 'Ally');
-        const defName = resolveEntityDisplayName(state, defenderId, 'Ally');
         const atkName = resolveEntityDisplayName(state, attackerId, 'Attacker');
         const option: PendingReactionOption = {
           optionId: `pool:${allyId}:${poolId}`,
@@ -1106,57 +1018,39 @@ export function evaluateAllyAttackInterceptReactions(
           ...(attackContext?.damageBonus !== undefined ? { damageBonus: attackContext.damageBonus } : {}),
           ...(attackContext?.interaction !== undefined ? { interaction: attackContext.interaction } : {})
         };
-        const pausedState = addMessage(
-          {
-            ...state,
-            rtwpState: { ...state.rtwpState, paused: true },
-            pendingReactionPrompt: {
-              promptId: `react_${state.globalTurn}_${state.messages.length}`,
-              reactorId: allyId,
-              trigger: attackContext?.isRangedAttack ? 'before_any_attack' : 'before_melee_attack',
-              title: `Reaction Opportunity (${allyName})`,
-              summary: `${atkName} attacks ${defName}! Intercept with ${desc.label}?`,
-              options: [option],
-              deferredContext
-            }
-          },
-          `[Auto-Pause] ${AUTOPAUSE_REASON_LABELS.reaction_opportunity}: Intercept for ${defName} with ${desc.label}?`,
-          MessageLogCategory.System
-        );
+        const pausedState = raisePendingReactionPrompt(state, {
+          reactorId: allyId,
+          trigger: attackContext?.isRangedAttack ? 'before_any_attack' : 'before_melee_attack',
+          title: `Reaction Opportunity (${allyName})`,
+          summary: `${atkName} attacks ${defName}! Intercept with ${desc.label}?`,
+          options: [option],
+          deferredContext,
+          logDetail: `Intercept for ${defName} with ${desc.label}?`
+        });
         return { state: pausedState, intercepted: false, promptedForReaction: true };
       }
 
-      const redirectRes = resolveAttackRedirectionReaction({
-        defenderBudget: activeBudget,
-        consumeKind: 'immediate',
+      const interceptRes = INCOMING_REACTION_POOL_UNITS.ally_attack_intercept.execute({
+        state,
+        reactorId: allyId,
+        attackerId,
+        poolId,
+        abilityLabel: desc.label,
         isOnTurn: allyOnTurn,
-        incomingAttackTotal: 0,
-        candidateTargets: [{ entityId: allyId, ac: 0, isAdjacentAndInReach: true }]
+        poolAction,
+        protectedTargetName: defName,
+        hooks: {
+          findBestEvadeTile,
+          executeEvadeTeleport: executeAbruptJauntTeleport,
+          executeSelfStatus: executeImmediateSelfStatusReaction
+        }
       });
-      if (!redirectRes.redirected) continue;
-
-      const spend = consumeResourcePool(state, allyId, poolId, 1);
-      if (!spend.allowed) continue;
-      let nextState = spend.state;
-      const latestAllyDnd = getDnD35EntityData(nextState, allyId);
-      nextState = setDnD35EntityData(nextState, allyId, {
-        ...latestAllyDnd,
-        actionBudget: redirectRes.updatedDefenderBudget
-      });
-      nextState = clearPolicyPreArmed(nextState, allyId, poolId);
-      const allyName = resolveEntityDisplayName(nextState, allyId, 'Ally');
-      const defName = resolveEntityDisplayName(nextState, defenderId, 'Ally');
-      nextState = addFloatingText(nextState, allyId, 'INTERCEPT!', '#fbbf24');
-      nextState = addMessage(
-        nextState,
-        `[Immediate Action] ${allyName} triggers ${desc.label}, intercepting the attack meant for ${defName} (${poolAction.incomingDamageMultiplier}× damage)!`,
-        MessageLogCategory.System
-      );
+      if (!interceptRes.triggered) continue;
       return {
-        state: nextState,
+        state: interceptRes.state,
         intercepted: true,
-        redirectedToId: allyId,
-        incomingDamageMultiplier: poolAction.incomingDamageMultiplier,
+        redirectedToId: interceptRes.redirectedToId ?? allyId,
+        incomingDamageMultiplier: interceptRes.incomingDamageMultiplier ?? poolAction.incomingDamageMultiplier,
         promptedForReaction: false
       };
     }
@@ -1295,7 +1189,7 @@ export function evaluateSaveImmediateReaction(
         polarity: 'buff'
       }
     );
-    nextState = clearPolicyPreArmed(nextState, entityId, policyKey);
+    nextState = clearPreArmedReactionPolicy(nextState, entityId, policyKey);
     if (reaction.floatingText) {
       nextState = addFloatingText(nextState, entityId, reaction.floatingText, '#74b9ff');
     }
@@ -1400,7 +1294,7 @@ export function evaluateIncomingMagicOrPsionicReaction(
         }
       );
     }
-    nextState = clearPolicyPreArmed(nextState, targetId, policyKey);
+    nextState = clearPreArmedReactionPolicy(nextState, targetId, policyKey);
     if (reaction.floatingText) {
       nextState = addFloatingText(nextState, targetId, reaction.floatingText, '#a29bfe');
     }
@@ -1439,92 +1333,25 @@ export function executeIncomingReactionOption(
     findActorResourcePoolDescriptor(dndData, poolId, sysContent) ??
     (poolComp?.pools[poolId] !== undefined ? findSystemResourcePoolDescriptor(poolId, sysContent) : undefined);
   const poolAction = desc?.poolDesc.poolAction;
-  if (!desc || !poolAction) return { state, triggered: false, defenderTeleportedOutOfReach: false };
-
-  const defenderOnTurn = isEntityCurrentlyOnTurn(state, defenderId);
-
-  if (poolAction.kind === 'immediate_evade_teleport') {
-    const defPos = getComponent(state, defenderId, ComponentType.Position) as PositionComponent | undefined;
-    const atkPos = getComponent(state, attackerId, ComponentType.Position) as PositionComponent | undefined;
-    const evadeTile =
-      defPos && atkPos ? findBestEvadeTile(state, defenderId, defPos, atkPos, poolAction.maxRangeTiles) : undefined;
-    if (!evadeTile || !defPos) return { state, triggered: false, defenderTeleportedOutOfReach: false };
-    const res = executeAbruptJauntTeleport(state, defenderId, evadeTile.x, evadeTile.y, defenderOnTurn, {
-      poolId,
-      abilityName: desc.label,
-      maxRangeTiles: poolAction.maxRangeTiles,
-      floatingText: poolAction.floatingText,
-      actionVerb: poolAction.actionVerb
-    });
-    if (!res.success) return { state: res.state, triggered: false, defenderTeleportedOutOfReach: false };
-    const clearedState = clearPolicyPreArmed(res.state, defenderId, poolId);
-    const reachRes = isTargetWithinMeleeReach(clearedState, attackerId, defenderId, undefined, {
-      targetPosOverride: { x: evadeTile.x, y: evadeTile.y, z: defPos.z ?? 0 }
-    });
-    return {
-      state: clearedState,
-      triggered: true,
-      defenderTeleportedOutOfReach: !reachRes.inReach
-    };
+  if (!desc || !poolAction || !isIncomingReactionPoolKind(poolAction.kind)) {
+    return { state, triggered: false, defenderTeleportedOutOfReach: false };
   }
 
-  if (poolAction.kind === 'immediate_self_status') {
-    const res = executeImmediateSelfStatusReaction(state, defenderId, {
-      poolId,
-      abilityName: desc.label,
-      statusId: poolAction.statusId,
-      durationRounds: poolAction.durationRounds,
-      cooldownStatusId: poolAction.cooldownStatusId,
-      cooldownRounds: poolAction.cooldownRounds,
-      floatingText: poolAction.floatingText,
-      isOnTurn: defenderOnTurn
-    });
-    return {
-      state: res.success ? clearPolicyPreArmed(res.state, defenderId, poolId) : res.state,
-      triggered: res.success,
-      defenderTeleportedOutOfReach: false
-    };
-  }
-
-  if (poolAction.kind === 'ally_attack_intercept') {
-    const activeBudget = dndData.actionBudget ?? hydrateEntityRoundActionBudget(state, defenderId);
-    const redirectRes = resolveAttackRedirectionReaction({
-      defenderBudget: activeBudget,
-      consumeKind: 'immediate',
-      isOnTurn: defenderOnTurn,
-      incomingAttackTotal: 0,
-      candidateTargets: [{ entityId: defenderId, ac: 0, isAdjacentAndInReach: true }]
-    });
-    if (!redirectRes.redirected) {
-      return { state, triggered: false, defenderTeleportedOutOfReach: false };
+  const unit = INCOMING_REACTION_POOL_UNITS[poolAction.kind];
+  return unit.execute({
+    state,
+    reactorId: defenderId,
+    attackerId,
+    poolId,
+    abilityLabel: desc.label,
+    isOnTurn: isEntityCurrentlyOnTurn(state, defenderId),
+    poolAction,
+    hooks: {
+      findBestEvadeTile,
+      executeEvadeTeleport: executeAbruptJauntTeleport,
+      executeSelfStatus: executeImmediateSelfStatusReaction
     }
-    const spend = consumeResourcePool(state, defenderId, poolId, 1);
-    if (!spend.allowed) {
-      return { state, triggered: false, defenderTeleportedOutOfReach: false };
-    }
-    let nextState = spend.state;
-    const latestDnd = getDnD35EntityData(nextState, defenderId);
-    nextState = setDnD35EntityData(nextState, defenderId, {
-      ...latestDnd,
-      actionBudget: redirectRes.updatedDefenderBudget
-    });
-    nextState = clearPolicyPreArmed(nextState, defenderId, poolId);
-    nextState = addFloatingText(nextState, defenderId, 'INTERCEPT!', '#fbbf24');
-    nextState = addMessage(
-      nextState,
-      `[Immediate Action] ${resolveEntityDisplayName(nextState, defenderId, 'Ally')} intercepts the attack with ${desc.label} (${poolAction.incomingDamageMultiplier}× damage)!`,
-      MessageLogCategory.System
-    );
-    return {
-      state: nextState,
-      triggered: true,
-      defenderTeleportedOutOfReach: false,
-      redirectedToId: defenderId,
-      incomingDamageMultiplier: poolAction.incomingDamageMultiplier
-    };
-  }
-
-  return { state, triggered: false, defenderTeleportedOutOfReach: false };
+  });
 }
 
 /** Cycles a reaction policy's execution mode across `'auto_trigger'`, `'auto_pause_prompt'`, and `'pre_arm_next_roll'`. */

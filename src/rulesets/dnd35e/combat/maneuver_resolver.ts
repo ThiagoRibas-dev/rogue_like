@@ -70,7 +70,12 @@ export function executeDnD35eManeuverInitiation(
   maneuverId: string,
   targetEntityId?: EntityId,
   options?: ManeuverInitiationOptions
-): { readonly state: GameState; readonly success: boolean; readonly reason?: string } {
+): {
+  readonly state: GameState;
+  readonly success: boolean;
+  readonly deferred?: boolean | undefined;
+  readonly reason?: string | undefined;
+} {
   const sysContent = getDnD35SystemContent(state.campaign);
   const maneuverDef = sysContent?.maneuvers?.[maneuverId];
   if (!sysContent || !maneuverDef) {
@@ -110,11 +115,11 @@ export function executeDnD35eManeuverInitiation(
     };
   }
 
+  type ActionCostType = Parameters<typeof consumeActionCostFromBudget>[1];
+  const maneuverActionCost = maneuverDef.actionCost as ActionCostType;
   const budget = rawDnd.actionBudget ?? hydrateEntityRoundActionBudget(state, actorId);
-  let nextBudget = budget;
   if (options?.skipActionBudgetCheck !== true) {
-    type ActionCostType = Parameters<typeof consumeActionCostFromBudget>[1];
-    const costRes = consumeActionCostFromBudget(budget, maneuverDef.actionCost as ActionCostType);
+    const costRes = consumeActionCostFromBudget(budget, maneuverActionCost);
     if (!costRes.allowed) {
       const msg = costRes.reason ?? `Not enough actions for ${maneuverDef.name}.`;
       return {
@@ -126,7 +131,6 @@ export function executeDnD35eManeuverInitiation(
         reason: msg
       };
     }
-    nextBudget = costRes.budget;
   }
 
   if (maneuverDef.maneuverType === 'stance') {
@@ -149,8 +153,15 @@ export function executeDnD35eManeuverInitiation(
       actorId,
       toggleConsoleStanceGroup(doctrine, DND35E_MANEUVER_KEY.StanceGroupMartial, maneuverId, false)
     );
-    const liveDnd = getDnD35EntityData(nextState, actorId);
-    nextState = setDnD35EntityData(nextState, actorId, { ...liveDnd, actionBudget: nextBudget });
+    if (options?.skipActionBudgetCheck !== true) {
+      const liveDnd = getDnD35EntityData(nextState, actorId);
+      const liveBudget = liveDnd.actionBudget ?? hydrateEntityRoundActionBudget(nextState, actorId);
+      const commitRes = consumeActionCostFromBudget(liveBudget, maneuverActionCost);
+      nextState = setDnD35EntityData(nextState, actorId, {
+        ...liveDnd,
+        actionBudget: commitRes.allowed ? commitRes.budget : liveBudget
+      });
+    }
     const actorName = resolveEntityDisplayName(nextState, actorId, 'Initiator');
     nextState = addMessage(
       nextState,
@@ -251,36 +262,30 @@ export function executeDnD35eManeuverInitiation(
       }
     }
 
-    const expRes = expendTacticalDeckCard(state, actorId, owningDeckId, maneuverId);
-    let runningState = setDnD35EntityData(expRes.state, actorId, {
-      ...getDnD35EntityData(expRes.state, actorId),
-      actionBudget: nextBudget
-    });
-
+    // Validate -> Execute -> Check -> Commit (B9 Site 2): evaluate pre-check and execute strike on clean state.
     let preCheckFlatFooted = false;
     let preCheckExtraDice: string | undefined;
     let preCheckAttackPenalty = 0;
+    let preCheckLog: { readonly text: string; readonly category: MessageLogCategory } | undefined;
     const preSkillCheck = strikeProfile?.preAttackSkillCheck;
     if (preSkillCheck) {
-      const defenderEval = evaluateDnD35eEntityDAG(runningState, targetEntityId);
+      const defenderEval = evaluateDnD35eEntityDAG(state, targetEntityId);
       const targetCheckDc = defenderEval?.dagResult.acBreakdown.fullAC ?? 10;
-      const skillMod = getDnD35eActorSkillModifier(runningState, actorId, preSkillCheck.skillId);
+      const skillMod = getDnD35eActorSkillModifier(state, actorId, preSkillCheck.skillId);
       const skillRoll = rollD20('skill_check', skillMod, options?.forcedPreAttackSkillRoll);
       if (skillRoll.total >= targetCheckDc) {
         preCheckFlatFooted = preSkillCheck.onSuccessFlatFooted;
         preCheckExtraDice = preSkillCheck.onSuccessExtraDamageDice;
-        runningState = addMessage(
-          runningState,
-          `${maneuverDef.name} (${preSkillCheck.skillId} ${skillRoll.total} vs AC ${targetCheckDc}): Success!`,
-          MessageLogCategory.CombatHit
-        );
+        preCheckLog = {
+          text: `${maneuverDef.name} (${preSkillCheck.skillId} ${skillRoll.total} vs AC ${targetCheckDc}): Success!`,
+          category: MessageLogCategory.CombatHit
+        };
       } else {
         preCheckAttackPenalty = preSkillCheck.onFailureAttackPenalty;
-        runningState = addMessage(
-          runningState,
-          `${maneuverDef.name} (${preSkillCheck.skillId} ${skillRoll.total} vs AC ${targetCheckDc}): Failed (${preCheckAttackPenalty} attack penalty).`,
-          MessageLogCategory.CombatMiss
-        );
+        preCheckLog = {
+          text: `${maneuverDef.name} (${preSkillCheck.skillId} ${skillRoll.total} vs AC ${targetCheckDc}): Failed (${preCheckAttackPenalty} attack penalty).`,
+          category: MessageLogCategory.CombatMiss
+        };
       }
     }
 
@@ -322,7 +327,7 @@ export function executeDnD35eManeuverInitiation(
     };
 
     const meleeRes = resolveDnD35eMeleeAttack(
-      runningState,
+      state,
       {
         type: IntentType.MeleeAttack,
         entityId: actorId,
@@ -339,8 +344,30 @@ export function executeDnD35eManeuverInitiation(
       }
     );
 
-    runningState = processDnD35eDamage(meleeRes.state);
-    return { state: runningState, success: meleeRes.success };
+    if (!meleeRes.success) {
+      return { state: meleeRes.state, success: false };
+    }
+    if (meleeRes.deferred === true) {
+      return { state: meleeRes.state, success: true, deferred: true };
+    }
+
+    let runningState = meleeRes.state;
+    if (preCheckLog !== undefined) {
+      runningState = addMessage(runningState, preCheckLog.text, preCheckLog.category);
+    }
+    const expRes = expendTacticalDeckCard(runningState, actorId, owningDeckId, maneuverId);
+    runningState = expRes.state;
+    if (options?.skipActionBudgetCheck !== true) {
+      const liveDnd = getDnD35EntityData(runningState, actorId);
+      const liveBudget = liveDnd.actionBudget ?? hydrateEntityRoundActionBudget(runningState, actorId);
+      const commitRes = consumeActionCostFromBudget(liveBudget, maneuverActionCost);
+      runningState = setDnD35EntityData(runningState, actorId, {
+        ...liveDnd,
+        actionBudget: commitRes.allowed ? commitRes.budget : liveBudget
+      });
+    }
+    runningState = processDnD35eDamage(runningState);
+    return { state: runningState, success: true };
   }
 
   return { state, success: false, reason: `Unsupported maneuver type "${maneuverDef.maneuverType}".` };

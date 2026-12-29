@@ -10,12 +10,7 @@
     "category": "weapon",
     "weight": 10,
     "baseValue": 10,
-    "tags": [
-      "weapon",
-      "martial",
-      "two_handed",
-      "piercing"
-    ],
+    "tags": ["weapon", "martial", "two_handed", "piercing"],
     "weaponStats": {
       "proficiencyCategory": "martial",
       "weaponCategory": "melee",
@@ -25,7 +20,8 @@
       "critThreatMin": 20,
       "critMultiplier": 3,
       "reachFt": 10,
-      "strikesAdjacent": false
+      "strikesAdjacent": false,
+      "mountedChargeDamageMultiplier": 2
     },
     "equippable": {
       "slot": "hand",

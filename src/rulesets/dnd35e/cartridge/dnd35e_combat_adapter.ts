@@ -27,10 +27,8 @@ import {
 } from '../action_economy.ts';
 import { executeCombatStrikeExchange, type StrikeManeuverOverlay } from '../combat/combat_exchange_pipeline.ts';
 import { canExecuteWhirlwindAttack, resolveWhirlwindTargets } from '../combat/cleave_whirlwind.ts';
-import {
-  evaluateAllyAttackInterceptReactions,
-  evaluateOffTurnImmediateReactions
-} from '../combat/immediate_reactions.ts';
+import { evaluateOffTurnImmediateReactions } from '../combat/immediate_reactions.ts';
+import { runAllyAttackInterceptPhase } from '../combat/strike_shared_phases.ts';
 import { canExecuteTrampleMountFollowup } from '../companions/ride_mount_tactics.ts';
 import { DND35E_COMBAT_EFFECT_TAG, DND35E_RULE_KEY } from '../constants/protocol_keys.constants.ts';
 import { collectActorEffectBundles } from '../effect_bundle.ts';
@@ -83,7 +81,7 @@ export function resolveDnD35eMeleeAttack(
     readonly defenderEffectTags?: ReadonlyArray<string> | undefined;
     readonly incomingDamageMultiplier?: number | undefined;
   }
-): { state: GameState; success: boolean } {
+): { state: GameState; success: boolean; readonly deferred?: boolean | undefined } {
   const { entityId: attackerId, defenderId } = intent;
   const attackerFighter = getComponent(state, attackerId, ComponentType.Fighter);
   const targetFighter = getComponent(state, defenderId, ComponentType.Fighter);
@@ -186,7 +184,7 @@ export function resolveDnD35eMeleeAttack(
         });
   let activeState = reactionRes.state;
   if (reactionRes.promptedForReaction) {
-    return { state: activeState, success: true };
+    return { state: activeState, success: true, deferred: true };
   }
 
   if (reactionRes.defenderTeleportedOutOfReach) {
@@ -212,24 +210,25 @@ export function resolveDnD35eMeleeAttack(
     };
   }
 
-  let effectiveDefenderId = defenderId;
-  let effectiveIncomingDamageMultiplier = options?.incomingDamageMultiplier;
-  if (options?.skipOffTurnReactions !== true) {
-    const interceptRes = evaluateAllyAttackInterceptReactions(activeState, attackerId, effectiveDefenderId, {
-      ...(options?.isChargeAttack !== undefined ? { isChargeAttack: options.isChargeAttack } : {}),
-      ...(options?.skipActionBudgetCheck !== undefined ? { skipActionBudgetCheck: options.skipActionBudgetCheck } : {}),
-      interaction: actionInteraction,
-      isRangedAttack: false
-    });
-    activeState = interceptRes.state;
-    if (interceptRes.promptedForReaction) {
-      return { state: activeState, success: true };
-    }
-    if (interceptRes.intercepted && interceptRes.redirectedToId !== undefined) {
-      effectiveDefenderId = interceptRes.redirectedToId;
-      effectiveIncomingDamageMultiplier = interceptRes.incomingDamageMultiplier;
-    }
+  const interceptPhase = runAllyAttackInterceptPhase({
+    state: activeState,
+    attackerId,
+    defenderId,
+    isRangedAttack: false,
+    ...(options?.skipOffTurnReactions !== undefined ? { skipOffTurnReactions: options.skipOffTurnReactions } : {}),
+    ...(options?.incomingDamageMultiplier !== undefined
+      ? { incomingDamageMultiplier: options.incomingDamageMultiplier }
+      : {}),
+    ...(options?.isChargeAttack !== undefined ? { isChargeAttack: options.isChargeAttack } : {}),
+    ...(options?.skipActionBudgetCheck !== undefined ? { skipActionBudgetCheck: options.skipActionBudgetCheck } : {}),
+    interaction: actionInteraction
+  });
+  activeState = interceptPhase.state;
+  if (interceptPhase.promptedForReaction) {
+    return { state: activeState, success: true, deferred: true };
   }
+  const effectiveDefenderId = interceptPhase.effectiveDefenderId;
+  const effectiveIncomingDamageMultiplier = interceptPhase.effectiveIncomingDamageMultiplier;
   const effectiveTargetFighter =
     effectiveDefenderId === defenderId
       ? targetFighter
@@ -260,28 +259,30 @@ export function resolveDnD35eMeleeAttack(
     return { state: prep.state, success: false };
   }
 
-  let runningState = prep.runningState;
-  let anyStrikeAttempted = false;
-  let defenderHpRemaining = effectiveTargetFighter.hp;
-  let cleavesUsedThisTurn = 0;
-  const hitsByNaturalWeaponId: Record<string, number> = {};
+  // Read-only pre-filter for executable strikes BEFORE committing actionBudget or consuming resource pools (B9 Site 1).
+  const initialPoolComp = getComponent(prep.runningState, attackerId, ComponentType.ResourcePool) as
+    ResourcePoolComponent | undefined;
+  const projectedPoolBalances = new Map<string, number>();
+  let blockedByReach = false;
+  let blockedByVolley = false;
+  let firstOutOfReachInfo: { readonly distanceFt: number; readonly maxReachFt: number } | undefined;
+  const executableStrikes: Array<(typeof prep.strikes)[number]> = [];
 
-  for (let sIdx = 0; sIdx < prep.strikes.length; sIdx++) {
-    const strike = prep.strikes[sIdx]!;
+  for (const strike of prep.strikes) {
     if (strike.volleyPoolId !== undefined) {
-      const poolComp = getComponent(runningState, attackerId, ComponentType.ResourcePool) as
-        ResourcePoolComponent | undefined;
-      if (poolComp?.pools[strike.volleyPoolId] !== undefined) {
-        const spend = consumeResourcePool(runningState, attackerId, strike.volleyPoolId, 1);
-        if (!spend.allowed) {
+      const poolEntry = initialPoolComp?.pools[strike.volleyPoolId];
+      if (poolEntry !== undefined) {
+        const remaining = projectedPoolBalances.get(strike.volleyPoolId) ?? poolEntry.current;
+        if (remaining < 1) {
+          blockedByVolley = true;
           continue;
         }
-        runningState = spend.state;
+        projectedPoolBalances.set(strike.volleyPoolId, remaining - 1);
       }
     }
     if ((options?.enforceReach === true || prep.isFullAttack) && strike.isRanged !== true) {
       const strikeReachCheck = isTargetWithinMeleeReach(
-        runningState,
+        prep.runningState,
         attackerId,
         effectiveDefenderId,
         prep.attackerEval,
@@ -291,7 +292,65 @@ export function resolveDnD35eMeleeAttack(
         }
       );
       if (!strikeReachCheck.inReach) {
+        blockedByReach = true;
+        if (firstOutOfReachInfo === undefined) {
+          firstOutOfReachInfo = {
+            distanceFt: strikeReachCheck.distanceFt,
+            maxReachFt: strikeReachCheck.band.maxReachFt
+          };
+        }
         continue;
+      }
+    }
+    executableStrikes.push(strike);
+  }
+
+  if (executableStrikes.length === 0) {
+    if (blockedByReach && firstOutOfReachInfo !== undefined) {
+      return {
+        state: reportActorActionBlocked(prep.runningState, attackerId, {
+          headText: 'Out of Reach',
+          logMessage: `Target is out of melee reach (${firstOutOfReachInfo.distanceFt} ft; reach ${firstOutOfReachInfo.maxReachFt} ft).`
+        }),
+        success: false
+      };
+    }
+    if (blockedByVolley) {
+      return {
+        state: reportActorActionBlocked(prep.runningState, attackerId, {
+          headText: 'Volley Exhausted',
+          logMessage: 'No volley charges remaining for this attack.'
+        }),
+        success: false
+      };
+    }
+    return { state: prep.runningState, success: false };
+  }
+
+  let runningState = prep.runningState;
+  if (prep.pendingActionBudget !== undefined) {
+    runningState = setDnD35EntityData(runningState, attackerId, {
+      ...getDnD35EntityData(runningState, attackerId),
+      actionBudget: prep.pendingActionBudget
+    });
+  }
+
+  let anyStrikeAttempted = false;
+  let defenderHpRemaining = effectiveTargetFighter.hp;
+  let cleavesUsedThisTurn = 0;
+  const hitsByNaturalWeaponId: Record<string, number> = {};
+
+  for (let sIdx = 0; sIdx < executableStrikes.length; sIdx++) {
+    const strike = executableStrikes[sIdx]!;
+    if (strike.volleyPoolId !== undefined) {
+      const poolComp = getComponent(runningState, attackerId, ComponentType.ResourcePool) as
+        ResourcePoolComponent | undefined;
+      if (poolComp?.pools[strike.volleyPoolId] !== undefined) {
+        const spend = consumeResourcePool(runningState, attackerId, strike.volleyPoolId, 1);
+        if (!spend.allowed) {
+          continue;
+        }
+        runningState = spend.state;
       }
     }
     anyStrikeAttempted = true;

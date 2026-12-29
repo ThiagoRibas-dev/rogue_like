@@ -9,6 +9,7 @@ import {
 } from '../../../types/components.types.ts';
 import type { EntityId, GameState } from '../../../types/game-state.types.ts';
 import { evaluateDiceExpression } from '../math/dice.ts';
+import { combineAbstractMultipliers } from '../math/multipliers.ts';
 import {
   DISTRACTED_FLANKED_STATUS_ID,
   removeStatusEffectById,
@@ -48,30 +49,46 @@ const WHIRLING_FRENZY_DODGE_GREATER = 3;
 const WHIRLING_FRENZY_DODGE_MIGHTY = 4;
 
 /**
- * Resolves the Spirited Charge melee charge damage multiplier while mounted
- * (`2x` standard melee weapon, `3x` when wielding a `lance`). Returns `1` when not mounted or inactive.
+ * Collects independent abstract damage multiplier factors active on a mounted charge:
+ * - The weapon's declarative `weaponStats.mountedChargeDamageMultiplier` (e.g., `2` on a lance, PHB p. 118 RAW),
+ * - The highest active `SpiritedChargeMultiplier` rule override (e.g., `2` from *Spirited Charge*).
+ * Pass the returned array (plus any other strike multiplier factors) into `combineAbstractMultipliers`.
  */
-export function resolveMountedChargeDamageMultiplier(
+export function collectMountedChargeDamageMultipliers(
   ruleOverrides: ReadonlyArray<DnD35RuleOverrideEntry> | undefined,
   selfTags: ReadonlyArray<string>,
-  strikeWeaponId?: string,
-  strikeBaseWeaponId?: string,
-  strikeTags?: ReadonlyArray<string>
-): number {
-  if (!selfTags.includes('mounted:true')) return 1;
-  let baseMult = 1;
+  strikeMountedChargeDamageMultiplier?: number
+): ReadonlyArray<number> {
+  if (!selfTags.includes('mounted:true')) return [];
+  const factors: number[] = [];
+  if (strikeMountedChargeDamageMultiplier !== undefined && strikeMountedChargeDamageMultiplier > 1) {
+    factors.push(strikeMountedChargeDamageMultiplier);
+  }
+  let bestOverrideMult = 1;
   for (const r of ruleOverrides ?? []) {
     if (r.ruleKey !== DND35E_RULE_KEY.SpiritedChargeMultiplier) continue;
     if (r.condition && !matchesEntityTagCondition(r.condition, undefined, undefined, selfTags)) continue;
     const val = typeof r.value === 'number' ? r.value : r.value === true ? 2 : 1;
-    if (val > baseMult) baseMult = val;
+    if (val > bestOverrideMult) bestOverrideMult = val;
   }
-  if (baseMult <= 1) return 1;
-  const isLance =
-    strikeWeaponId === 'lance' ||
-    strikeBaseWeaponId === 'lance' ||
-    (strikeTags ?? []).some((t) => t === 'lance' || t === 'weapon:lance');
-  return isLance ? Math.max(3, baseMult + 1) : baseMult;
+  if (bestOverrideMult > 1) {
+    factors.push(bestOverrideMult);
+  }
+  return factors;
+}
+
+/**
+ * Resolves the combined mounted charge damage multiplier using the canonical SRD
+ * `combineAbstractMultipliers` combinator (PHB p. 118 & p. 304).
+ */
+export function resolveMountedChargeDamageMultiplier(
+  ruleOverrides: ReadonlyArray<DnD35RuleOverrideEntry> | undefined,
+  selfTags: ReadonlyArray<string>,
+  strikeMountedChargeDamageMultiplier?: number
+): number {
+  return combineAbstractMultipliers(
+    collectMountedChargeDamageMultipliers(ruleOverrides, selfTags, strikeMountedChargeDamageMultiplier)
+  );
 }
 
 /** Resolved Smite & Charging Smite attack/damage context for a single strike. */

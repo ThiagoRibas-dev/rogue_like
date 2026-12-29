@@ -1,19 +1,13 @@
-import { AttackDeliveryKind } from '../../../constants/friendly_fire.constants.ts';
 import { addComponent, getComponent } from '../../../core/ecs/ecs_core.ts';
 import { resolveEntityDisplayName } from '../../../core/ecs/ecs_display.ts';
 import { consumeResourcePool } from '../../../core/ecs/ecs_lifecycle.ts';
-import { has3DLineOfSight } from '../../../map/fov_3d.ts';
-import { getTileDefAt, isInMapBounds } from '../../../map/map_accessor.ts';
-import { canAttackHarmTarget } from '../../../systems/combat/friendly_fire.ts';
 import { addFloatingText } from '../../../systems/damage.system.ts';
 import { addMessage, MessageLogCategory } from '../../../systems/message.system.ts';
-import { resolveCardinalFacingVector } from '../../../systems/movement_footprint.ts';
 import { applyStatusEffect, removeStatusEffect } from '../../../systems/status-effect.system.ts';
 import {
   ComponentType,
   type DamageComponent,
   type EquipmentComponent,
-  type FighterComponent,
   type ItemComponent,
   type ItemOverlayEntry,
   type PositionComponent,
@@ -21,15 +15,14 @@ import {
   type StatusEffectsComponent
 } from '../../../types/components.types.ts';
 import type { EntityId, GameState } from '../../../types/game-state.types.ts';
-import { applyDnD35eAbilityLossToActor } from './ability_loss_helper.ts';
-import { processDnD35eDamage } from '../cartridge/dnd35e_damage_processor.ts';
-import { evaluateDnD35eEntityDAG } from '../cartridge/dnd35e_dag_adapter.ts';
 import {
-  DND35E_BREATH_KEY,
-  DND35E_DELIVERY_TAG,
-  DND35E_FEATURE_TAG,
-  DND35E_IMMUNITY_KEY
-} from '../constants/protocol_keys.constants.ts';
+  applyConditionStatusPayload,
+  executeAoESavePayloadLoop,
+  resolveAoESaveTargetIds
+} from './aoe_save_payload_engine.ts';
+import { evaluateDnD35eEntityDAG } from '../cartridge/dnd35e_dag_adapter.ts';
+import { processDnD35eDamage } from '../cartridge/dnd35e_damage_processor.ts';
+import { DND35E_BREATH_KEY, DND35E_DELIVERY_TAG, DND35E_IMMUNITY_KEY } from '../constants/protocol_keys.constants.ts';
 import { resolveEffectiveItemDefinition } from '../equipment/item_inheritance.ts';
 import {
   BREATH_WEAPON_POOL_PREFIX,
@@ -37,12 +30,9 @@ import {
   resolveActorBreathWeaponModes
 } from '../families/dragon_tier_effects.ts';
 import { resolveEffectiveProgressionTier } from '../families/progression_tier_projection.ts';
-import { isEntityInAntimagicZone, isTargetInsideEmitterAntimagicCone } from '../magic/antimagic_zone.ts';
-import { computeAoEAffectedSquares } from '../magic/aoe_rest.ts';
+import { isEntityInAntimagicZone } from '../magic/antimagic_zone.ts';
 import { evaluateDiceExpression, rollD20 } from '../math/dice.ts';
 import { dndFloor } from '../math/multipliers.ts';
-import { hasActorImmunity } from '../semantic_tags.ts';
-import { measureFootprintToFootprintDistanceFt } from '../spatial/footprint_resolver.ts';
 import { FEET_PER_GRID_SQUARE, SIZE_METRICS } from '../spatial/grid_geometry.ts';
 import {
   getDnD35EntityData,
@@ -50,13 +40,7 @@ import {
   getDnD35ItemsRegistry,
   setDnD35EntityData
 } from '../srd_registry.ts';
-import type {
-  AbilityId,
-  DnD35ConditionId,
-  DnD35EntityData,
-  DnD35ResolvedActorStats,
-  StatModifier
-} from '../types/dnd35e.types.ts';
+import type { AbilityId, DnD35EntityData, DnD35ResolvedActorStats, StatModifier } from '../types/dnd35e.types.ts';
 import {
   getDnD35SystemContent,
   type DnD35BreathWeaponMode,
@@ -65,9 +49,7 @@ import {
   type DnD35SpecialAttackUnit,
   type DnD35SystemContent
 } from '../types/dnd35e_system.types.ts';
-import { applyConditionWithEscalation } from './condition_registry.ts';
 import { resolveActorSaveDcBonusFromModifiers } from './invariant_scaling.ts';
-import { resolveActorSavingThrow } from './saving_throw_resolver.ts';
 
 export { BREATH_WEAPON_POOL_PREFIX, findActorBreathWeaponPoolDescriptor, resolveActorBreathWeaponModes };
 
@@ -382,7 +364,6 @@ export function executeDragonBreathWeaponMode(
       })
     : preSpentState;
 
-  const actorPos = getComponent(nextState, actorId, ComponentType.Position) as PositionComponent | undefined;
   const effSize = dag?.dagResult.effectiveSize ?? dndData.sizeCategory;
   const rawBreathRangeFt = mode.rangeFtBySize?.[effSize] ?? mode.baseRangeFt ?? DEFAULT_BREATH_RANGE_FT;
   const breathRangeFt =
@@ -394,124 +375,15 @@ export function executeDragonBreathWeaponMode(
           : rawBreathRangeFt
       : rawBreathRangeFt;
 
-  const targets: EntityId[] = [];
-  if (options?.targetEntityId !== undefined) {
-    if (
-      canAttackHarmTarget(nextState, actorId, options.targetEntityId, AttackDeliveryKind.Breath, {
-        isOffensive: true,
-        isExplicitTarget: true,
-        allowSelfHit: false
-      })
-    ) {
-      targets.push(options.targetEntityId);
-    }
-  } else {
-    let aoeTileSet: ReadonlySet<string> | undefined;
-    if (actorPos && (effectiveShape === 'cone' || effectiveShape === 'line')) {
-      const fw = actorPos.footprintWidth ?? 1;
-      const fh = actorPos.footprintHeight ?? 1;
-      const rawAim = options?.targetPos;
-      const facingVec = resolveCardinalFacingVector(actorPos.facing);
-      const minX = actorPos.x;
-      const maxX = actorPos.x + fw - 1;
-      const minY = actorPos.y;
-      const maxY = actorPos.y + fh - 1;
-
-      let originX: number;
-      let originY: number;
-      let dirX: number;
-      let dirY: number;
-
-      if (rawAim && (rawAim.x < minX || rawAim.x > maxX || rawAim.y < minY || rawAim.y > maxY)) {
-        if (rawAim.x > maxX) {
-          originX = maxX;
-          dirX = rawAim.x - maxX;
-        } else if (rawAim.x < minX) {
-          originX = minX;
-          dirX = rawAim.x - minX;
-        } else {
-          originX = rawAim.x;
-          dirX = 0;
-        }
-
-        if (rawAim.y > maxY) {
-          originY = maxY;
-          dirY = rawAim.y - maxY;
-        } else if (rawAim.y < minY) {
-          originY = minY;
-          dirY = rawAim.y - minY;
-        } else {
-          originY = rawAim.y;
-          dirY = 0;
-        }
-      } else {
-        dirX = facingVec.dx || 1;
-        dirY = facingVec.dy;
-        originX = dirX > 0 ? maxX : dirX < 0 ? minX : actorPos.x + Math.floor((fw - 1) / 2);
-        originY = dirY > 0 ? maxY : dirY < 0 ? minY : actorPos.y + Math.floor((fh - 1) / 2);
-      }
-
-      const origin = { x: originX, y: originY };
-      const tileRadius = Math.max(1, dndFloor(breathRangeFt / FEET_PER_GRID_SQUARE));
-      const len = Math.hypot(dirX, dirY) || 1;
-      const aimTarget =
-        effectiveShape === 'line'
-          ? {
-              x: origin.x + Math.round((dirX / len) * tileRadius),
-              y: origin.y + Math.round((dirY / len) * tileRadius)
-            }
-          : rawAim && (rawAim.x !== origin.x || rawAim.y !== origin.y)
-            ? rawAim
-            : { x: origin.x + (Math.sign(dirX) || 1), y: origin.y + Math.sign(dirY) };
-      const isWallAt = (x: number, y: number): boolean =>
-        !isInMapBounds(nextState.map, x, y) || !(getTileDefAt(nextState, x, y)?.transparent ?? false);
-      const affectedSquares = computeAoEAffectedSquares(effectiveShape, origin, aimTarget, breathRangeFt, isWallAt, {
-        state: nextState
-      });
-      aoeTileSet = new Set(affectedSquares.map((sq) => `${sq.x},${sq.y}`));
-    }
-
-    for (const candId of nextState.entities) {
-      if (candId === actorId) continue;
-      const fighter = getComponent(nextState, candId, ComponentType.Fighter) as FighterComponent | undefined;
-      const candPos = getComponent(nextState, candId, ComponentType.Position) as PositionComponent | undefined;
-      if (!fighter || fighter.hp <= 0 || !candPos) continue;
-      if (
-        !canAttackHarmTarget(nextState, actorId, candId, AttackDeliveryKind.Breath, {
-          isOffensive: true,
-          allowSelfHit: false
-        })
-      ) {
-        continue;
-      }
-      if (aoeTileSet) {
-        const cw = candPos.footprintWidth ?? 1;
-        const ch = candPos.footprintHeight ?? 1;
-        let overlaps = false;
-        for (let oy = 0; oy < ch && !overlaps; oy++) {
-          for (let ox = 0; ox < cw && !overlaps; ox++) {
-            if (aoeTileSet.has(`${candPos.x + ox},${candPos.y + oy}`)) {
-              overlaps = true;
-            }
-          }
-        }
-        if (!overlaps) continue;
-      } else if (actorPos) {
-        const distFt = measureFootprintToFootprintDistanceFt(
-          actorPos.x,
-          actorPos.y,
-          actorPos.footprintWidth ?? 1,
-          actorPos.footprintHeight ?? 1,
-          candPos.x,
-          candPos.y,
-          candPos.footprintWidth ?? 1,
-          candPos.footprintHeight ?? 1
-        );
-        if (distFt > breathRangeFt) continue;
-      }
-      targets.push(candId);
-    }
-  }
+  const targets = resolveAoESaveTargetIds(nextState, {
+    attackerId: actorId,
+    targetEntityId: options?.targetEntityId,
+    validateExplicitTarget: true,
+    shape: effectiveShape,
+    rangeFt: breathRangeFt,
+    targetPos: options?.targetPos,
+    useGeometricShapeTiles: true
+  });
 
   nextState = addMessage(
     nextState,
@@ -520,198 +392,137 @@ export function executeDragonBreathWeaponMode(
   );
 
   const actorSelfTags = dag?.selfTags ?? [];
-  for (const tid of targets) {
-    const tName = resolveEntityDisplayName(nextState, tid, `Creature #${tid}`);
-    const tDag =
-      evaluateDnD35eEntityDAG(nextState, tid, { effectTags: breathTags, targetTags: actorSelfTags }) ??
-      evaluateDnD35eEntityDAG(nextState, tid);
-    if (mode.effectKind === 'condition' || mode.effectKind === 'ability_damage') {
-      const tDndForImm = tDag?.dndData ?? getDnD35EntityData(nextState, tid);
-      const tTagsForImm = tDag?.selfTags ?? [];
-      const mappedCondKey =
-        mode.applyConditionId === 'asleep'
-          ? DND35E_IMMUNITY_KEY.Sleep
-          : mode.applyConditionId === 'paralyzed'
-            ? DND35E_IMMUNITY_KEY.Paralysis
-            : mode.applyConditionId;
-      const immKeys = Array.from(
-        new Set([
-          ...(mode.effectTags ?? []),
-          ...(mappedCondKey ? [mappedCondKey] : []),
-          ...(mode.effectKind === 'ability_damage' ? [DND35E_IMMUNITY_KEY.AbilityDamage] : [])
-        ])
-      );
-      if (immKeys.some((k) => hasActorImmunity(tDndForImm.immunities, tTagsForImm, k))) {
-        nextState = addMessage(nextState, `${tName} is immune to ${mode.name}!`, MessageLogCategory.CombatMiss);
-        continue;
-      }
-    }
-    const saveMod = tDag?.dagResult.saves[mode.saveType] ?? 0;
-    const evasionTier =
-      mode.saveType === 'ref' && (tDag?.selfTags.includes(DND35E_FEATURE_TAG.ImprovedEvasion) ?? false)
-        ? ('improved_evasion' as const)
-        : mode.saveType === 'ref' && (tDag?.selfTags.includes(DND35E_FEATURE_TAG.Evasion) ?? false)
-          ? ('evasion' as const)
-          : ('none' as const);
+  const mappedCondKey =
+    mode.applyConditionId === 'asleep'
+      ? DND35E_IMMUNITY_KEY.Sleep
+      : mode.applyConditionId === 'paralyzed'
+        ? DND35E_IMMUNITY_KEY.Paralysis
+        : mode.applyConditionId;
+  const breathImmunityTokens =
+    mode.effectKind === 'condition' || mode.effectKind === 'ability_damage'
+      ? Array.from(
+          new Set([
+            ...(mode.effectTags ?? []),
+            ...(mappedCondKey ? [mappedCondKey] : []),
+            ...(mode.effectKind === 'ability_damage' ? [DND35E_IMMUNITY_KEY.AbilityDamage] : [])
+          ])
+        )
+      : undefined;
 
-    const saveRes = resolveActorSavingThrow({
-      state: nextState,
-      entityId: tid,
-      saveType: mode.saveType,
-      saveModifier: saveMod,
-      dc: saveDc,
-      saveEffect: mode.saveEffect,
-      evasionTier,
-      effectId: `breath:${mode.modeId}`,
-      effectTags: breathTags,
-      sourceEntityId: actorId,
-      ...(options?.forcedSaveRoll !== undefined ? { forcedNaturalRoll: options.forcedSaveRoll } : {})
-    });
-    nextState = saveRes.state;
-
-    if (mode.effectKind === 'damage') {
-      const rolledRaw = Math.max(1, evaluateDiceExpression(`${baseDiceCount}${mode.dieType}`).total);
-      const afterMetaRaw =
-        activeMetaProfiles.length > 0 ? Math.max(1, Math.floor(rolledRaw * metaDamageMultiplier)) : rolledRaw;
-      const finalAmt = Math.floor(afterMetaRaw * saveRes.damageMultiplier);
-      if (finalAmt > 0) {
-        const types = mode.damageTypes.length > 0 ? mode.damageTypes : ['untyped'];
-        const existingDmg = getComponent(nextState, tid, ComponentType.Damage) as DamageComponent | undefined;
-        const perType = Math.floor(finalAmt / types.length);
-        const remainder = finalAmt % types.length;
-        const instances = types
-          .map((dType, idx) => ({
-            amount: perType + (idx === 0 ? remainder : 0),
-            sourceEntityId: actorId,
-            tags: ['breath_weapon', `breath:${mode.modeId}`, DND35E_DELIVERY_TAG.Area, dType]
-          }))
-          .filter((inst) => inst.amount > 0);
-        nextState = addComponent(nextState, tid, {
-          type: ComponentType.Damage,
-          instances: existingDmg ? [...existingDmg.instances, ...instances] : instances
-        });
-        nextState = addMessage(
-          nextState,
-          `${tName} takes ${finalAmt} ${types.join('/')} damage from ${mode.name} (${saveRes.success ? 'Save' : 'Fail'}: ${saveRes.total} vs DC ${saveDc}).`,
-          MessageLogCategory.CombatHit
-        );
-        nextState = processDnD35eDamage(nextState);
-
-        for (const metaProfile of activeMetaProfiles) {
-          if (!metaProfile.applyConditionId) continue;
-          const entRounds = Math.max(
-            MIN_ENTANGLING_DURATION_ROUNDS,
-            metaProfile.durationDice ? evaluateDiceExpression(metaProfile.durationDice).total : 1
-          );
-          const tDnd = getDnD35EntityData(nextState, tid);
-          nextState = setDnD35EntityData(nextState, tid, {
-            ...tDnd,
-            conditions: applyConditionWithEscalation(tDnd.conditions, metaProfile.applyConditionId as DnD35ConditionId)
-          });
-          nextState = applyStatusEffect(nextState, tid, metaProfile.applyConditionId, entRounds, actorId, undefined, {
-            displayName: metaProfile.name,
-            linkedConditionId: metaProfile.applyConditionId,
-            replaceExisting: true,
-            polarity: 'debuff'
-          });
-          if (metaProfile.ongoingDamageDice && types[0]) {
-            nextState = applyStatusEffect(
-              nextState,
-              tid,
-              `${DND35E_BREATH_KEY.MetaBreathBurnPrefix}${metaProfile.ongoingDamageDice}:${types[0]}`,
-              entRounds,
-              actorId,
-              undefined,
-              {
-                displayName: `${metaProfile.name} Burn`,
-                replaceExisting: true,
-                polarity: 'debuff'
+  return executeAoESavePayloadLoop({
+    state: nextState,
+    attackerId: actorId,
+    attackerName: actorName,
+    effectName: mode.name,
+    effectId: `breath:${mode.modeId}`,
+    targetIds: targets,
+    effectTags: breathTags,
+    attackerSelfTags: actorSelfTags,
+    defaultTargetLabelPrefix: 'Creature',
+    ...(breathImmunityTokens !== undefined ? { immunityTokens: breathImmunityTokens } : {}),
+    immuneLogCategory: MessageLogCategory.CombatMiss,
+    saveType: mode.saveType,
+    saveDc,
+    saveEffect: mode.saveEffect,
+    ...(options?.forcedSaveRoll !== undefined ? { forcedSaveRoll: options.forcedSaveRoll } : {}),
+    ...(mode.effectKind === 'damage'
+      ? {
+          skipSecondaryOnDamageMode: true,
+          damagePayload: {
+            rollBaseDamage: () => {
+              const rolledRaw = Math.max(1, evaluateDiceExpression(`${baseDiceCount}${mode.dieType}`).total);
+              return activeMetaProfiles.length > 0
+                ? Math.max(1, Math.floor(rolledRaw * metaDamageMultiplier))
+                : rolledRaw;
+            },
+            damageTypes: mode.damageTypes,
+            damageTags: ['breath_weapon', `breath:${mode.modeId}`, DND35E_DELIVERY_TAG.Area],
+            logOnDamage: (tName, finalAmt, types, saveSucceeded, saveTotal) =>
+              `${tName} takes ${finalAmt} ${types.join('/')} damage from ${mode.name} (${saveSucceeded ? 'Save' : 'Fail'}: ${saveTotal} vs DC ${saveDc}).`,
+            logOnEvaded: (tName) => `${tName} evades all damage from ${mode.name}!`,
+            onDamageApplied: (st, tid, tName, types) => {
+              let updated = st;
+              for (const metaProfile of activeMetaProfiles) {
+                if (!metaProfile.applyConditionId) continue;
+                const entRounds = Math.max(
+                  MIN_ENTANGLING_DURATION_ROUNDS,
+                  metaProfile.durationDice ? evaluateDiceExpression(metaProfile.durationDice).total : 1
+                );
+                updated = applyConditionStatusPayload(updated, actorId, tid, {
+                  statusId: metaProfile.applyConditionId,
+                  displayName: metaProfile.name,
+                  conditionId: metaProfile.applyConditionId,
+                  durationRounds: entRounds,
+                  shouldEscalateCondition: true
+                });
+                if (metaProfile.ongoingDamageDice && types[0]) {
+                  updated = applyStatusEffect(
+                    updated,
+                    tid,
+                    `${DND35E_BREATH_KEY.MetaBreathBurnPrefix}${metaProfile.ongoingDamageDice}:${types[0]}`,
+                    entRounds,
+                    actorId,
+                    undefined,
+                    { displayName: `${metaProfile.name} Burn`, replaceExisting: true, polarity: 'debuff' }
+                  );
+                }
+                updated = addMessage(
+                  updated,
+                  `${tName} becomes ${metaProfile.applyConditionId} for ${entRounds} round(s) by ${metaProfile.name}!`,
+                  MessageLogCategory.CombatHit
+                );
               }
-            );
+              return updated;
+            }
           }
-          nextState = addMessage(
-            nextState,
-            `${tName} becomes ${metaProfile.applyConditionId} for ${entRounds} round(s) by ${metaProfile.name}!`,
-            MessageLogCategory.CombatHit
-          );
         }
-      } else {
-        nextState = addMessage(
-          nextState,
-          `${tName} evades all damage from ${mode.name}!`,
-          MessageLogCategory.CombatMiss
-        );
-      }
-      continue;
-    }
-
-    if (saveRes.success) {
-      nextState = addMessage(
-        nextState,
-        `${tName} resists ${mode.name} (Save ${saveRes.total} vs DC ${saveDc}).`,
-        MessageLogCategory.CombatMiss
-      );
-      continue;
-    }
-
-    if (mode.effectKind === 'ability_damage' && mode.abilityDamageStat) {
-      const dmgCount = computeBreathAbilityDamageCount(mode, effectiveTierIndex);
-      const lossRes = applyDnD35eAbilityLossToActor(
-        nextState,
-        tid,
-        [{ ability: mode.abilityDamageStat, kind: 'damage', amount: dmgCount }],
-        { killerId: actorId }
-      );
-      nextState = lossRes.state;
-      const appliedAmount = lossRes.applied.reduce((sum, entry) => sum + entry.amount, 0);
-      if (appliedAmount > 0) {
-        nextState = addMessage(
-          nextState,
-          `${tName} suffers ${appliedAmount} ${mode.abilityDamageStat.toUpperCase()} damage from ${mode.name}!`,
-          MessageLogCategory.CombatHit
-        );
-      }
-      continue;
-    }
-
-    if (mode.effectKind === 'condition' && mode.applyConditionId) {
-      const baseDur = mode.conditionDurationDice
-        ? Math.max(1, evaluateDiceExpression(mode.conditionDurationDice).total)
-        : 1;
-      const totalDur = baseDur + (mode.durationAddTierIndex ? effectiveTierIndex : 0);
-      const condDef = sysContent.conditionEffects[mode.applyConditionId];
-      if (condDef !== undefined) {
-        const tDnd = getDnD35EntityData(nextState, tid);
-        nextState = setDnD35EntityData(nextState, tid, {
-          ...tDnd,
-          conditions: applyConditionWithEscalation(tDnd.conditions, mode.applyConditionId as DnD35ConditionId)
-        });
-      }
-      const condEffectTags = Array.from(
-        new Set([
-          ...(condDef?.grantedTags ?? []),
-          ...(mode.effectTags ?? []).map((t) => (t.startsWith('effect:') ? t : `effect:${t}`))
-        ])
-      );
-      nextState = applyStatusEffect(nextState, tid, mode.applyConditionId, totalDur, actorId, undefined, {
-        displayName: mode.name,
-        ...(condDef !== undefined ? { linkedConditionId: mode.applyConditionId } : {}),
-        ...(condEffectTags.length > 0 ? { grantedTags: condEffectTags } : {}),
-        ...(mode.conditionPermanent ? { isPermanent: true } : {}),
-        replaceExisting: true,
-        polarity: 'debuff'
-      });
-      nextState = addMessage(
-        nextState,
-        mode.conditionPermanent
-          ? `${tName} is permanently afflicted with ${mode.applyConditionId} by ${mode.name}!`
-          : `${tName} is afflicted with ${mode.applyConditionId} for ${totalDur} round(s) by ${mode.name}!`,
-        MessageLogCategory.CombatHit
-      );
-    }
-  }
-
-  return nextState;
+      : {
+          logOnSecondaryResisted: (tName, saveTotal) =>
+            `${tName} resists ${mode.name} (Save ${saveTotal} vs DC ${saveDc}).`,
+          secondaryPayload: {
+            ...(mode.effectKind === 'ability_damage' && mode.abilityDamageStat
+              ? {
+                  resolveAbilityDamage: () => ({
+                    ability: mode.abilityDamageStat!,
+                    amount: computeBreathAbilityDamageCount(mode, effectiveTierIndex),
+                    logMessage: (tName, appliedAmount) =>
+                      `${tName} suffers ${appliedAmount} ${mode.abilityDamageStat!.toUpperCase()} damage from ${mode.name}!`
+                  })
+                }
+              : {}),
+            ...(mode.effectKind === 'condition' && mode.applyConditionId
+              ? {
+                  resolveCondition: () => {
+                    const baseDur = mode.conditionDurationDice
+                      ? Math.max(1, evaluateDiceExpression(mode.conditionDurationDice).total)
+                      : 1;
+                    const totalDur = baseDur + (mode.durationAddTierIndex ? effectiveTierIndex : 0);
+                    const condDef = sysContent.conditionEffects[mode.applyConditionId!];
+                    const condEffectTags = Array.from(
+                      new Set([
+                        ...(condDef?.grantedTags ?? []),
+                        ...(mode.effectTags ?? []).map((t) => (t.startsWith('effect:') ? t : `effect:${t}`))
+                      ])
+                    );
+                    return {
+                      statusId: mode.applyConditionId!,
+                      displayName: mode.name,
+                      conditionId: mode.applyConditionId!,
+                      durationRounds: totalDur,
+                      shouldEscalateCondition: condDef !== undefined,
+                      grantedTags: condEffectTags,
+                      ...(mode.conditionPermanent ? { isPermanent: true } : {}),
+                      logMessage: (tName) =>
+                        mode.conditionPermanent
+                          ? `${tName} is permanently afflicted with ${mode.applyConditionId} by ${mode.name}!`
+                          : `${tName} is afflicted with ${mode.applyConditionId} for ${totalDur} round(s) by ${mode.name}!`
+                    };
+                  }
+                }
+              : {})
+          }
+        })
+  }).state;
 }
 
 /**
@@ -823,6 +634,7 @@ export type SpecialAttackSpellCastCallback = (
 /** Optional parameters for `executeLiveDnD35eSpecialAttackUnit`. */
 export interface ExecuteSpecialAttackUnitOptions {
   readonly targetEntityId?: EntityId | undefined;
+  readonly targetPos?: { readonly x: number; readonly y: number } | undefined;
   readonly forcedSaveRoll?: number | undefined;
   readonly forcedAttackRoll?: number | undefined;
   readonly spellCastCallback?: SpecialAttackSpellCastCallback | undefined;
@@ -906,52 +718,16 @@ export function executeLiveDnD35eSpecialAttackUnit(
     : 0;
   const saveDc = unit.fixedSaveDc ?? unit.dcBase + hdContrib + abilityMod + bonusDc;
 
-  const targetIds: EntityId[] = [];
-  if (options?.targetEntityId !== undefined) {
-    targetIds.push(options.targetEntityId);
-  } else {
-    const attackerPos = getComponent(state, attackerId, ComponentType.Position) as PositionComponent | undefined;
-    for (const candId of state.entities) {
-      if (candId === attackerId) continue;
-      if (
-        !canAttackHarmTarget(state, attackerId, candId, AttackDeliveryKind.Breath, {
-          isOffensive: true,
-          allowSelfHit: false
-        })
-      ) {
-        continue;
-      }
-      const candPos = getComponent(state, candId, ComponentType.Position) as PositionComponent | undefined;
-      if (attackerPos && candPos && unit.rangeFt > 0) {
-        const distFt = measureFootprintToFootprintDistanceFt(
-          attackerPos.x,
-          attackerPos.y,
-          attackerPos.footprintWidth ?? 1,
-          attackerPos.footprintHeight ?? 1,
-          candPos.x,
-          candPos.y,
-          candPos.footprintWidth ?? 1,
-          candPos.footprintHeight ?? 1
-        );
-        if (distFt > unit.rangeFt) continue;
-        if (
-          (unit.kind === 'gaze' || unit.shape === 'line' || unit.shape === 'cone') &&
-          !has3DLineOfSight(
-            state,
-            attackerPos.x,
-            attackerPos.y,
-            attackerPos.z ?? 0,
-            candPos.x,
-            candPos.y,
-            candPos.z ?? 0
-          )
-        ) {
-          continue;
-        }
-      }
-      targetIds.push(candId);
-    }
-  }
+  const targetIds = resolveAoESaveTargetIds(state, {
+    attackerId,
+    targetEntityId: options?.targetEntityId,
+    targetPos: options?.targetPos,
+    validateExplicitTarget: false,
+    shape: unit.shape,
+    rangeFt: unit.rangeFt,
+    useGeometricShapeTiles: unit.shape === 'cone' || unit.shape === 'line',
+    requireLos: unit.kind === 'gaze' || unit.shape === 'line' || unit.shape === 'cone'
+  });
 
   let runningState = state;
   if (unit.cooldownRounds !== undefined && unit.cooldownRounds > 0) {
@@ -973,175 +749,113 @@ export function executeLiveDnD35eSpecialAttackUnit(
     });
   }
 
-  const affectedTargetIds: EntityId[] = [];
-  for (const tid of targetIds) {
-    if (isMagicSuppressedKind && isTargetInsideEmitterAntimagicCone(runningState, attackerId, tid)) {
-      const blockedName = resolveEntityDisplayName(runningState, tid, 'Target');
-      runningState = addMessage(
-        runningState,
-        `${attackerName}'s ${unit.name} fizzles against ${blockedName} inside the antimagic cone.`,
-        MessageLogCategory.System
-      );
-      continue;
-    }
-
-    const tName = resolveEntityDisplayName(runningState, tid, 'Target');
-    const targetDag = evaluateDnD35eEntityDAG(runningState, tid, { effectTags });
-    const targetTags = targetDag?.selfTags ?? [];
-    if (unit.excludedTargetTagsAny.length > 0 && unit.excludedTargetTagsAny.some((t) => targetTags.includes(t))) {
-      continue;
-    }
-    const targetImmunities = targetDag?.dndData.immunities ?? getDnD35EntityData(runningState, tid).immunities;
-    const immunityTokens = [...effectTags, unit.kind, ...(unit.conditionId ? [unit.conditionId] : [])];
-    if (immunityTokens.some((tok) => hasActorImmunity(targetImmunities, targetTags, tok))) {
-      runningState = addMessage(runningState, `${tName} is immune to ${unit.name}.`, MessageLogCategory.System);
-      continue;
-    }
-
-    if (unit.requiresRangedTouch === true) {
-      const dexMod = attackerDag?.dagResult.effectiveAbilityModifiers.dex ?? 0;
-      const bab = attackerDag?.dagResult.effectiveBab ?? 0;
-      const effSize = attackerDag?.dagResult.effectiveSize ?? attackerDnd.sizeCategory;
-      const sizeMod = SIZE_METRICS[effSize].attackAndAcModifier;
-      const atkRoll = rollD20('attack', bab + dexMod + sizeMod, options?.forcedAttackRoll);
-      const touchAc = targetDag?.dagResult.touchAcResolution.total ?? 10;
-      if (atkRoll.isAutoFailure || (!atkRoll.isAutoSuccess && atkRoll.total < touchAc)) {
-        runningState = addMessage(
-          runningState,
-          `${attackerName}'s ${unit.name} misses ${tName}'s touch AC (${atkRoll.total} vs ${touchAc}).`,
-          MessageLogCategory.CombatMiss
-        );
-        continue;
-      }
-    }
-
-    if (unit.castSpellId !== undefined && options?.spellCastCallback !== undefined) {
-      const tPos = getComponent(runningState, tid, ComponentType.Position) as PositionComponent | undefined;
-      if (tPos) {
-        const castRes = options.spellCastCallback(
-          runningState,
-          attackerId,
-          { x: tPos.x, y: tPos.y, ...(tPos.z !== undefined ? { z: tPos.z } : {}) },
-          {
-            spellId: unit.castSpellId,
-            casterLevel: unit.fixedCasterLevel ?? attackerHd,
-            ...(unit.dcAbility !== undefined ? { saveAbilityId: unit.dcAbility } : {}),
-            ...(unit.fixedSaveDc !== undefined ? { fixedSaveDc: unit.fixedSaveDc } : {})
-          }
-        );
-        runningState = castRes.state;
-        if (castRes.success) {
-          affectedTargetIds.push(tid);
+  return executeAoESavePayloadLoop({
+    state: runningState,
+    attackerId,
+    attackerName,
+    effectName: unit.name,
+    effectId: `special_attack:${unit.id}`,
+    targetIds,
+    effectTags,
+    checkAntimagicCone: isMagicSuppressedKind,
+    excludedTargetTagsAny: unit.excludedTargetTagsAny,
+    immunityTokens: [...effectTags, unit.kind, ...(unit.conditionId ? [unit.conditionId] : [])],
+    immuneLogCategory: MessageLogCategory.System,
+    ...(unit.saveType !== undefined ? { saveType: unit.saveType } : {}),
+    saveDc,
+    saveEffect: unit.saveOutcome,
+    ...(options?.forcedSaveRoll !== undefined ? { forcedSaveRoll: options.forcedSaveRoll } : {}),
+    beforeTargetSave: ({ state: st, targetId: tid, targetName: tName, targetDag }) => {
+      if (unit.requiresRangedTouch === true) {
+        const dexMod = attackerDag?.dagResult.effectiveAbilityModifiers.dex ?? 0;
+        const bab = attackerDag?.dagResult.effectiveBab ?? 0;
+        const effSize = attackerDag?.dagResult.effectiveSize ?? attackerDnd.sizeCategory;
+        const sizeMod = SIZE_METRICS[effSize].attackAndAcModifier;
+        const atkRoll = rollD20('attack', bab + dexMod + sizeMod, options?.forcedAttackRoll);
+        const touchAc = targetDag?.dagResult.touchAcResolution.total ?? 10;
+        if (atkRoll.isAutoFailure || (!atkRoll.isAutoSuccess && atkRoll.total < touchAc)) {
+          return {
+            state: addMessage(
+              st,
+              `${attackerName}'s ${unit.name} misses ${tName}'s touch AC (${atkRoll.total} vs ${touchAc}).`,
+              MessageLogCategory.CombatMiss
+            ),
+            handled: true
+          };
         }
-        continue;
       }
-    }
-
-    let saveSucceeded = false;
-    let damageMult = 1;
-    if (unit.saveType !== undefined) {
-      const saveMod = targetDag?.dagResult.saves[unit.saveType] ?? 0;
-      const saveRes = resolveActorSavingThrow({
-        state: runningState,
-        entityId: tid,
-        saveType: unit.saveType,
-        saveModifier: saveMod,
-        dc: saveDc,
-        saveEffect: unit.saveOutcome,
-        effectId: `special_attack:${unit.id}`,
-        effectTags,
-        sourceEntityId: attackerId,
-        ...(options?.forcedSaveRoll !== undefined ? { forcedNaturalRoll: options.forcedSaveRoll } : {})
-      });
-      runningState = saveRes.state;
-      saveSucceeded = saveRes.success;
-      damageMult = saveRes.damageMultiplier;
-    }
-
-    if (unit.damageDice && damageMult > 0) {
-      const rawDmg = Math.max(1, evaluateDiceExpression(unit.damageDice).total);
-      const dmgAmt = damageMult === 0.5 ? Math.max(1, dndFloor(rawDmg / 2)) : rawDmg;
-      const existingDmg = getComponent(runningState, tid, ComponentType.Damage) as DamageComponent | undefined;
-      runningState = addComponent(runningState, tid, {
-        type: ComponentType.Damage,
-        instances: [
-          ...(existingDmg?.instances ?? []),
-          { amount: dmgAmt, sourceEntityId: attackerId, tags: [...effectTags, unit.damageType ?? 'untyped'] }
-        ]
-      });
-      runningState = processDnD35eDamage(runningState);
-    }
-
-    const blocksSecondary = saveSucceeded && (unit.saveOutcome === 'negates' || unit.saveOutcome === 'half');
-    if (!blocksSecondary) {
-      affectedTargetIds.push(tid);
-      if (unit.conditionId) {
-        const isPermanentCond = unit.conditionId === 'petrified';
-        const dur = unit.conditionDurationDice
-          ? Math.max(1, evaluateDiceExpression(unit.conditionDurationDice).total)
-          : unit.conditionDurationRounds;
-        const tDnd = getDnD35EntityData(runningState, tid);
-        runningState = setDnD35EntityData(runningState, tid, {
-          ...tDnd,
-          conditions: applyConditionWithEscalation(tDnd.conditions, unit.conditionId as DnD35ConditionId)
-        });
-        runningState = applyStatusEffect(
-          runningState,
-          tid,
-          `special_attack:${unit.id}:${unit.conditionId}`,
-          dur,
-          attackerId,
-          undefined,
-          {
-            displayName: unit.name,
-            linkedConditionId: unit.conditionId,
-            replaceExisting: true,
-            polarity: 'debuff',
-            ...(isPermanentCond ? { isPermanent: true } : {})
+      if (unit.castSpellId !== undefined && options?.spellCastCallback !== undefined) {
+        const tPos = getComponent(st, tid, ComponentType.Position) as PositionComponent | undefined;
+        if (tPos) {
+          const castRes = options.spellCastCallback(
+            st,
+            attackerId,
+            { x: tPos.x, y: tPos.y, ...(tPos.z !== undefined ? { z: tPos.z } : {}) },
+            {
+              spellId: unit.castSpellId,
+              casterLevel: unit.fixedCasterLevel ?? attackerHd,
+              ...(unit.dcAbility !== undefined ? { saveAbilityId: unit.dcAbility } : {}),
+              ...(unit.fixedSaveDc !== undefined ? { fixedSaveDc: unit.fixedSaveDc } : {})
+            }
+          );
+          return { state: castRes.state, handled: true, recordAffected: castRes.success };
+        }
+      }
+      return { state: st, handled: false };
+    },
+    ...(unit.damageDice
+      ? {
+          damagePayload: {
+            rollBaseDamage: () => Math.max(1, evaluateDiceExpression(unit.damageDice!).total),
+            scaleDamageOnSave: (rawDmg, mult) => (mult === 0.5 ? Math.max(1, dndFloor(rawDmg / 2)) : rawDmg),
+            damageTypes: [unit.damageType ?? 'untyped'],
+            damageTags: effectTags
           }
-        );
-        runningState = addMessage(
-          runningState,
-          `${tName} is ${unit.conditionId}${isPermanentCond ? ' permanently' : ` for ${dur} round(s)`} (${unit.name})!`,
-          MessageLogCategory.CombatHit
-        );
-      }
-      if (unit.ongoingDamageDice && unit.ongoingDamageRounds) {
-        const ongoingType = unit.ongoingDamageType ?? unit.damageType ?? 'acid';
-        runningState = applyStatusEffect(
-          runningState,
-          tid,
-          `special_attack_ongoing:${unit.id}`,
-          unit.ongoingDamageRounds,
-          attackerId,
-          undefined,
-          {
-            displayName: `${unit.name} (ongoing)`,
-            replaceExisting: true,
-            polarity: 'debuff',
-            ongoingBurn: { damageDice: unit.ongoingDamageDice, damageType: ongoingType }
+        }
+      : {}),
+    secondaryPayload: {
+      ...(unit.conditionId
+        ? {
+            resolveCondition: () => {
+              const isPermanentCond = unit.conditionId === 'petrified';
+              const dur = unit.conditionDurationDice
+                ? Math.max(1, evaluateDiceExpression(unit.conditionDurationDice).total)
+                : unit.conditionDurationRounds;
+              return {
+                statusId: `special_attack:${unit.id}:${unit.conditionId}`,
+                displayName: unit.name,
+                conditionId: unit.conditionId!,
+                durationRounds: dur,
+                shouldEscalateCondition: true,
+                ...(isPermanentCond ? { isPermanent: true } : {}),
+                logMessage: (tName) =>
+                  `${tName} is ${unit.conditionId}${isPermanentCond ? ' permanently' : ` for ${dur} round(s)`} (${unit.name})!`
+              };
+            }
           }
-        );
-      }
-      if (unit.abilityDamageStat && unit.abilityDamageDice) {
-        const abDmg = Math.max(1, evaluateDiceExpression(unit.abilityDamageDice).total);
-        runningState = applyDnD35eAbilityLossToActor(
-          runningState,
-          tid,
-          [{ ability: unit.abilityDamageStat, kind: 'damage', amount: abDmg }],
-          { killerId: attackerId }
-        ).state;
-      }
-      if (unit.negativeLevels !== undefined && unit.negativeLevels > 0) {
-        const tDnd = getDnD35EntityData(runningState, tid);
-        runningState = setDnD35EntityData(runningState, tid, {
-          ...tDnd,
-          negativeLevels: (tDnd.negativeLevels ?? 0) + unit.negativeLevels
-        });
-      }
+        : {}),
+      ...(unit.ongoingDamageDice && unit.ongoingDamageRounds
+        ? {
+            ongoingBurn: {
+              statusId: `special_attack_ongoing:${unit.id}`,
+              displayName: `${unit.name} (ongoing)`,
+              durationRounds: unit.ongoingDamageRounds,
+              damageDice: unit.ongoingDamageDice,
+              damageType: unit.ongoingDamageType ?? unit.damageType ?? 'acid'
+            }
+          }
+        : {}),
+      ...(unit.abilityDamageStat && unit.abilityDamageDice
+        ? {
+            resolveAbilityDamage: () => ({
+              ability: unit.abilityDamageStat!,
+              amount: Math.max(1, evaluateDiceExpression(unit.abilityDamageDice!).total)
+            })
+          }
+        : {}),
+      ...(unit.negativeLevels !== undefined && unit.negativeLevels > 0 ? { negativeLevels: unit.negativeLevels } : {})
     }
-  }
-  return { state: runningState, affectedTargetIds };
+  });
 }
 
 function buildRampingConcealmentOverlay(

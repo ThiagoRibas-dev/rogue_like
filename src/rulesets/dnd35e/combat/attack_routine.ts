@@ -70,6 +70,7 @@ export interface DnD35ResolvedStrikeProfile {
   readonly weaponSlotId?: string | undefined;
   readonly reachFt?: number | undefined;
   readonly strikesAdjacent?: boolean | undefined;
+  readonly mountedChargeDamageMultiplier?: number | undefined;
   readonly naturalWeaponId?: string | undefined;
   readonly damageMultiplier?: number | undefined;
   readonly isTouchAttack?: boolean | undefined;
@@ -566,6 +567,9 @@ export function resolveActorAttackRoutine(params: {
         ...(wpn.slotId !== undefined && !effectiveEphemeral && !activeManifested ? { weaponSlotId: wpn.slotId } : {}),
         ...(wpn.reachFt !== undefined ? { reachFt: wpn.reachFt } : {}),
         ...(wpn.strikesAdjacent !== undefined ? { strikesAdjacent: wpn.strikesAdjacent } : {}),
+        ...(wpn.mountedChargeDamageMultiplier !== undefined
+          ? { mountedChargeDamageMultiplier: wpn.mountedChargeDamageMultiplier }
+          : {}),
         ...(effectiveEphemeral?.isTouchAttack ? { isTouchAttack: true } : {}),
         ...(effectiveEphemeral ? { isEnergyAttack: true } : {}),
         isProficient: isProficientWithStrike,
