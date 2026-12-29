@@ -36,7 +36,7 @@ import {
   OPINION_MOD_SECRET_EXPOSED_VALUE
 } from '../../constants/social.constants.ts';
 import { MINUTES_PER_HOUR, SECONDS_PER_MINUTE } from '../../constants/world_clock.constants.ts';
-import { addComponent, getComponent, isPlayerEntity, removeComponent, removeEntity } from '../../core/ecs/ecs_core.ts';
+import { addComponent, getComponent, isPlayerEntity, removeComponent } from '../../core/ecs/ecs_core.ts';
 import { resolveEntityDisplayName } from '../../core/ecs/ecs_display.ts';
 import { rng } from '../../core/rng.ts';
 import { getActiveRuleset } from '../../rulesets/registry.ts';
@@ -75,6 +75,7 @@ import { updateControllerLink } from '../companion_commands.system.ts';
 import { isActorJuvenileByLifeCycle } from '../lifecycle/age_stage.system.ts';
 import { resolveReproductionAttempt } from '../lifecycle/reproduction.system.ts';
 import { reportActorActionBlocked } from '../feedback.system.ts';
+import { consumeItemChargeOrRemove } from '../inventory/item_charges.ts';
 import { addMessage, MessageLogCategory } from '../message.system.ts';
 import { linkAliasBountiesToTrueActor } from '../crime.system.ts';
 import { addTimedThought, resolveConfiguredThought } from '../psychology/thoughts.system.ts';
@@ -1109,20 +1110,7 @@ function consumeOneGiftItemFromInventory(state: GameState, giverId: EntityId, it
   const inv = getComponent(state, giverId, ComponentType.Inventory) as InventoryComponent | undefined;
   if (!inv) return state;
 
-  const itemComp = getComponent(state, itemEntityId, ComponentType.Item) as ItemComponent | undefined;
-  if (itemComp?.charges !== undefined && itemComp.charges > 1) {
-    return addComponent(state, itemEntityId, {
-      ...itemComp,
-      charges: itemComp.charges - 1
-    });
-  }
-
-  let nextState = addComponent(state, giverId, {
-    ...inv,
-    items: inv.items.filter((id) => id !== itemEntityId)
-  });
-  nextState = removeEntity(nextState, itemEntityId);
-  return nextState;
+  return consumeItemChargeOrRemove(state, giverId, itemEntityId).state;
 }
 
 function applySocialActionOutcomeEffects(

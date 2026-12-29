@@ -12,7 +12,7 @@ import {
   WATER_FREEZE_TEMP_C,
   type FluidKind
 } from '../../constants/world_chunk.constants.ts';
-import { addComponent, getComponent } from '../../core/ecs/ecs_core.ts';
+import { getComponent } from '../../core/ecs/ecs_core.ts';
 import { getEntitiesAtPosition } from '../../core/ecs/ecs_spatial.ts';
 import {
   collectDirtyPhysicsRegions,
@@ -29,9 +29,10 @@ import {
   updatePhysicsRegionStatus
 } from '../../map/map_accessor.ts';
 import { mutateMapTile } from '../../map/map_invalidation.ts';
-import { ComponentType, type DamageComponent, type FieldComponent } from '../../types/components.types.ts';
+import { ComponentType, type FieldComponent } from '../../types/components.types.ts';
 import type { GameState } from '../../types/game-state.types.ts';
 import { setActorSubmersionState } from '../breath.system.ts';
+import { queueDamageInstance } from '../combat/damage_queue.ts';
 import { ejectEntitiesFromBlockedVoxel } from '../construction.system.ts';
 import { queryCrossingAtPosition, spawnCrossingEntity } from '../crossing.system.ts';
 import { spawnField } from '../field.system.ts';
@@ -291,11 +292,9 @@ function syncFluidOccupants(
       }
 
       if (fluid.kind === 'magma' && fluid.depth > 0 && getComponent(nextState, entityId, ComponentType.Fighter)) {
-        const existingDmg = getComponent(nextState, entityId, ComponentType.Damage) as DamageComponent | undefined;
-        const instance = { amount: MAGMA_CONTACT_DAMAGE, tags: ['fire', 'magma'] as const };
-        nextState = addComponent(nextState, entityId, {
-          type: ComponentType.Damage,
-          instances: existingDmg ? [...existingDmg.instances, instance] : [instance]
+        nextState = queueDamageInstance(nextState, entityId, {
+          amount: MAGMA_CONTACT_DAMAGE,
+          tags: ['fire', 'magma']
         });
       }
     }

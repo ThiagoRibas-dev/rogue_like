@@ -4134,6 +4134,22 @@
       "Never write inline isHostile or Euclidean ally-check guards in combat, spell, breath, zap, projectile, or AI modules; always route through src/systems/combat/friendly_fire.ts."
     ]
   },
+  "src/systems/combat/damage_queue.ts": {
+    "domain": "Core Console: ECS Systems & Simulation",
+    "tier": "tier1_console",
+    "responsibility": "Acyclic Tier 1 Console SPOC for appending DamageInstance entries onto an entity's ComponentType.Damage queue.",
+    "canonicalEntryPoints": [
+      "queueDamageInstance",
+      "queueDamageInstances"
+    ],
+    "ownershipBoundary": {
+      "includes": "Pure DamageComponent queue creation and append without importing status, combat, or ruleset systems.",
+      "excludes": "Damage mitigation, HP subtraction, death checks, or ruleset damage typing."
+    },
+    "antiPatterns": [
+      "Never manually clone/append ComponentType.Damage instances inline in Tier 1 systems; always route through src/systems/combat/damage_queue.ts."
+    ]
+  },
   "src/systems/companion_commands.system.ts": {
     "domain": "Core Console: ECS Systems & Simulation",
     "tier": "tier1_console",
@@ -4348,9 +4364,12 @@
   "src/systems/effects.system.ts": {
     "domain": "Core Console: ECS Systems & Simulation",
     "tier": "tier1_console",
-    "responsibility": "Applies an item effect to a target entity, interpreting the declarative",
+    "responsibility": "Interprets declarative item effects and owns the canonical activateConsumableItem SPOC plus UseItem and UseAbility intent handlers (Rule #22).",
     "canonicalEntryPoints": [
       "applyItemEffect",
+      "ActivateConsumableItemParams",
+      "ActivateConsumableItemResult",
+      "activateConsumableItem",
       "processUseItemIntent",
       "processUseAbilityIntent"
     ],
@@ -4359,26 +4378,29 @@
       "excludes": "External state mutation or unrelated subsystem logic."
     },
     "antiPatterns": [
-      "Do not duplicate or bypass exports from src/systems/effects.system.ts."
+      "Do not duplicate consumable activation, identification, or onItemConsumed hooks outside activateConsumableItem."
     ]
   },
   "src/systems/effects/activation_budget.ts": {
     "domain": "Core Console: ECS Systems & Simulation",
     "tier": "tier1_console",
-    "responsibility": "Calendar-driven per-period item and ability activation use-budget tracking and rollover SPOC.",
+    "responsibility": "Calendar-driven per-period item and ability activation use-budget validation and commit SPOC (Rule #22).",
     "canonicalEntryPoints": [
       "ConsumeActivationBudgetResult",
+      "ActivationBudgetValidationResult",
       "computeActivationBudgetWindowIndex",
       "refreshActivationBudgetState",
-      "consumeItemActivationBudget",
-      "consumeActorAbilityActivationBudget"
+      "validateItemActivationBudget",
+      "commitItemActivationBudget",
+      "validateActorAbilityActivationBudget",
+      "commitActorAbilityActivationBudget"
     ],
     "ownershipBoundary": {
-      "includes": "Monotonic world-clock period computation, budget state refreshing, and single-charge consumption.",
+      "includes": "Monotonic world-clock period computation, budget state refreshing, read-only Rule #22 validation, and post-success single-charge commits.",
       "excludes": "Spell slot management or ruleset-specific feat resource math."
     },
     "antiPatterns": [
-      "Do not duplicate periodic item or ability charge decrements outside src/systems/effects/activation_budget.ts."
+      "Do not mutate activation budgets before fallible execution succeeds; always call validate* read-only first and commit* only on success."
     ]
   },
   "src/systems/effects/actor_link_effects.ts": {
@@ -4611,6 +4633,24 @@
     },
     "antiPatterns": [
       "Do not duplicate or bypass exports from src/systems/inventory/equipment_slots.ts."
+    ]
+  },
+  "src/systems/inventory/item_charges.ts": {
+    "domain": "Core Console: ECS Systems & Simulation",
+    "tier": "tier1_console",
+    "responsibility": "Acyclic Tier 1 Console SPOC for decrementing item charges/units and handling depletion ('destroy' vs 'keep_at_zero').",
+    "canonicalEntryPoints": [
+      "ItemChargeDepletionMode",
+      "ConsumeItemChargeOptions",
+      "ConsumeItemChargeResult",
+      "consumeItemChargeOrRemove"
+    ],
+    "ownershipBoundary": {
+      "includes": "Charge subtraction, inventory list removal, entity destruction, or zero-clamping on item depletion.",
+      "excludes": "Calendar activation budgets (owned by activation_budget.ts) or throwable floor-drop relocation."
+    },
+    "antiPatterns": [
+      "Never write inline charges - 1 + inventory filter + removeEntity blocks outside src/systems/inventory/item_charges.ts."
     ]
   },
   "src/systems/investigation.system.ts": {
@@ -10103,28 +10143,29 @@
   "src/systems/status/status_apply.ts": {
     "domain": "Core Console: ECS Systems & Simulation",
     "tier": "tier1_console",
-    "responsibility": "Console default secondary-stage save/damage resolver, secondary-stage tick evaluation, and applyStatusEffect registration/merging.",
+    "responsibility": "Console default secondary-stage save/damage resolver, declarative StatusStackingMode strategy map, exhaustive metadata merge helper, and applyStatusEffect registration/merging.",
     "canonicalEntryPoints": [
+      "resolveStatusStackingMode",
       "resolveConsoleSecondaryStatusStage",
       "evaluateStatusSecondaryStageTick"
     ],
     "ownershipBoundary": {
-      "includes": "Applying/replacing status effects and secondary-stage save resolution.",
+      "includes": "Applying/merging status effects with exhaustive payload key synchronization and secondary-stage save resolution.",
       "excludes": "Turn countdown ticks (owned by status_tick.ts)."
     },
     "antiPatterns": [
-      "Never mutate activeEffects directly instead of using applyStatusEffect."
+      "Never mutate activeEffects directly or hand-copy status payload fields outside buildStatusMetadataPatch."
     ]
   },
   "src/systems/status/status_tick.ts": {
     "domain": "Core Console: ECS Systems & Simulation",
     "tier": "tier1_console",
-    "responsibility": "Single-turn and O(k) multi-turn status effect ticking, DoT/HoT application, secondary-stage triggering, and expiry notification.",
+    "responsibility": "Unified single-turn and O(k) multi-turn status effect temporal evaluation, DoT/HoT application, secondary-stage triggering with provenance, and expiry notification.",
     "canonicalEntryPoints": [
       "advanceActorStatusEffectsByTurns"
     ],
     "ownershipBoundary": {
-      "includes": "Per-turn and fast-forward duration countdown loops.",
+      "includes": "Shared per-turn and fast-forward temporal lifecycle evaluation via queueDamageInstance.",
       "excludes": "Condition flag evaluation (status_condition_semantics.ts)."
     },
     "antiPatterns": [

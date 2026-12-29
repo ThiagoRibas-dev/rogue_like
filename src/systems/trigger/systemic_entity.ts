@@ -8,9 +8,7 @@ import type {
   RenderableComponent,
   LockComponent,
   InteractableComponent,
-  PositionComponent,
-  DamageComponent,
-  DamageInstance
+  PositionComponent
 } from '../../types/components.types.ts';
 import { IntentType } from '../../types/intents/intent.enum.ts';
 import type { Intent } from '../../types/intents/intent.union.ts';
@@ -20,6 +18,7 @@ import { getComponent, addComponent } from '../../core/ecs/ecs_core.ts';
 import { spawnItem } from '../../core/ecs/ecs_item_promoter.ts';
 import { spawnEntity } from '../../core/ecs/ecs_spawner.ts';
 import { addActor } from '../../core/scheduler.ts';
+import { queueDamageInstance } from '../combat/damage_queue.ts';
 import { applyStatusEffect } from '../status-effect.system.ts';
 import { rng } from '../../core/rng.ts';
 import { compileScheme } from '../scheme_compiler.ts';
@@ -205,21 +204,10 @@ export const systemicEntityConsequences = {
 
       const dist = Math.sqrt(Math.pow(pos.x - centerPos.x, 2) + Math.pow(pos.y - centerPos.y, 2));
       if (dist <= radius) {
-        const existingDamageComp = getComponent(nextState, id, ComponentType.Damage) as DamageComponent | undefined;
-        const damageInstance: DamageInstance = {
+        nextState = queueDamageInstance(nextState, id, {
           amount,
           tags: consequence.tags ?? ['trigger', 'area']
-        };
-
-        nextState = existingDamageComp
-          ? addComponent(nextState, id, {
-              ...existingDamageComp,
-              instances: [...existingDamageComp.instances, damageInstance]
-            })
-          : addComponent(nextState, id, {
-              type: ComponentType.Damage,
-              instances: [damageInstance]
-            });
+        });
       }
     }
     return nextState;

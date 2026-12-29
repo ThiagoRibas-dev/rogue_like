@@ -5,12 +5,12 @@ import { getActiveRuleset } from '../rulesets/registry.ts';
 import {
   ComponentType,
   type BreathComponent,
-  type DamageComponent,
   type FighterComponent,
   type TagsComponent,
   type TraitsComponent
 } from '../types/components.types.ts';
 import type { EntityId, GameState } from '../types/game-state.types.ts';
+import { queueDamageInstance } from './combat/damage_queue.ts';
 import { addMessage, MessageLogCategory } from './message.system.ts';
 
 /** Default fallback breath capacity in rounds when neither campaign nor ruleset overrides (`20` rounds = CON 10). */
@@ -192,15 +192,9 @@ function tickActorBreathSingleTurn(state: GameState, entityId: EntityId): GameSt
   });
 
   if (nextRemaining === 0) {
-    const existingDmg = getComponent(nextState, entityId, ComponentType.Damage) as DamageComponent | undefined;
-    const instances = existingDmg ? [...existingDmg.instances] : [];
-    instances.push({
+    nextState = queueDamageInstance(nextState, entityId, {
       amount: profile.suffocationDamage,
       tags: ['drowning', 'suffocation', 'environmental']
-    });
-    nextState = addComponent(nextState, entityId, {
-      type: ComponentType.Damage,
-      instances
     });
     nextState = addMessage(nextState, `${actorName} runs out of breath and drowns!`, MessageLogCategory.CombatHit);
   } else if (nextRemaining <= profile.lowAirWarningTurns) {

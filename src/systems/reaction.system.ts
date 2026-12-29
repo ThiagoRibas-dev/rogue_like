@@ -1,8 +1,11 @@
 import type { GameState, EntityId } from '../types/game-state.types.ts';
-import { getComponent } from '../core/ecs/ecs_core.ts';
+import { getComponent, isPlayerEntity } from '../core/ecs/ecs_core.ts';
+import { resolveEntityDisplayName } from '../core/ecs/ecs_display.ts';
 import { getTileAt } from '../map/map_accessor.ts';
 import { ComponentType } from '../types/components.types.ts';
 import type { ItemComponent, TagsComponent, TraitsComponent, MemoryComponent } from '../types/components.types.ts';
+import { validateItemActivationBudget } from './effects/activation_budget.ts';
+import { reportActorActionBlocked } from './feedback.system.ts';
 import { applyConsequence } from './trigger.system.ts';
 import { GameEventType, type GameEvent, type ReactionResolvedEvent } from '../types/events.types.ts';
 import { addMessage, MessageLogCategory } from './message.system.ts';
@@ -371,7 +374,7 @@ export function processReactions(
   sourceEntityId: EntityId,
   target: ApplyIntentTarget,
   toolEntityId?: EntityId
-): { state: GameState; success: boolean } {
+): { state: GameState; success: boolean; blocked?: boolean | undefined } {
   const matches = getValidReactionsForTarget(state, verb, sourceEntityId, target, toolEntityId);
 
   if (matches.length === 0) {
@@ -379,6 +382,35 @@ export function processReactions(
   }
 
   const winningReaction = matches[0]!;
+
+  // Attempt to resolve targetEntityId if target is an entity, to pass into context
+  let targetEntityId: EntityId | undefined;
+  if (target.type === 'entity') targetEntityId = target.entityId;
+  else if (target.type === 'item') targetEntityId = target.itemEntityId;
+
+  // Rule #22 read-only precondition check: block exhausted activation budgets before running
+  // reaction message logs or paired consequences (such as `consume_item`).
+  if (targetEntityId !== undefined && winningReaction.consequences.some((c) => c.type === 'apply_item_effect')) {
+    const itemComp = getComponent(state, targetEntityId, ComponentType.Item) as ItemComponent | undefined;
+    const itemDef = itemComp ? state.campaign.items[itemComp.itemId] : undefined;
+    const effectDef = itemDef?.consumable ? state.campaign.effects[itemDef.consumable.effectId] : undefined;
+    const budgetDef = itemDef?.activationBudget ?? effectDef?.activationBudget;
+    if (itemDef && budgetDef) {
+      const budgetCheck = validateItemActivationBudget(state, targetEntityId, budgetDef);
+      if (!budgetCheck.allowed) {
+        const itemName = resolveEntityDisplayName(state, targetEntityId, itemDef.name);
+        const reason = budgetCheck.reason ?? `The ${itemName} cannot be activated right now.`;
+        const blockedState = isPlayerEntity(state, sourceEntityId)
+          ? reportActorActionBlocked(state, sourceEntityId, {
+              headText: 'Cannot Activate',
+              logMessage: reason,
+              logCategory: MessageLogCategory.System
+            })
+          : addMessage(state, reason, MessageLogCategory.System);
+        return { state: blockedState, success: false, blocked: true };
+      }
+    }
+  }
 
   let nextState = state;
 
@@ -396,11 +428,6 @@ export function processReactions(
     target,
     toolEntityId
   } as unknown as GameEvent;
-
-  // Attempt to resolve targetEntityId if target is an entity, to pass into context
-  let targetEntityId: EntityId | undefined;
-  if (target.type === 'entity') targetEntityId = target.entityId;
-  else if (target.type === 'item') targetEntityId = target.itemEntityId;
 
   for (const consequence of winningReaction.consequences) {
     const evalCons = {

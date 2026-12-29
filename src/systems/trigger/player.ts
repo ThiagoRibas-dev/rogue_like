@@ -9,16 +9,11 @@ import type {
   PositionComponent,
   CoatingComponent
 } from '../../types/components.types.ts';
-import {
-  getComponent,
-  addComponent,
-  removeEntity,
-  getPlayerEntityId,
-  isPlayerEntity
-} from '../../core/ecs/ecs_core.ts';
+import { getComponent, addComponent, getPlayerEntityId, isPlayerEntity } from '../../core/ecs/ecs_core.ts';
 import { resolveEntityDisplayName } from '../../core/ecs/ecs_display.ts';
 import { getEntityCurrencyBalance, resolveCurrencyConfig, toBaseUnits } from '../currency.system.ts';
-import { applyItemEffect } from '../effects.system.ts';
+import { activateConsumableItem } from '../effects.system.ts';
+import { consumeItemChargeOrRemove } from '../inventory/item_charges.ts';
 import { grantItemToActorInventory } from '../inventory.system.ts';
 import { addMessage, MessageLogCategory } from '../message.system.ts';
 
@@ -83,7 +78,7 @@ export const playerConsequences = {
     consequence: Extract<ConsequenceAction, { type: 'apply_item_effect' }>
   ): GameState => {
     if (event.type !== GameEventType.ReactionResolved) return state;
-    const rxEvent = event as unknown as { sourceId: EntityId; target: unknown };
+    const rxEvent = event as unknown as { sourceId: EntityId; verb?: string; target: unknown };
     const sourceId = rxEvent.sourceId;
 
     const targetPayload = rxEvent.target as { type: string; itemEntityId?: EntityId; entityId?: EntityId } | undefined;
@@ -91,29 +86,25 @@ export const playerConsequences = {
 
     if (itemEntityId === undefined) return state;
 
-    const itemComp = getComponent(state, itemEntityId, ComponentType.Item) as ItemComponent | undefined;
-    if (!itemComp) return state;
-
-    const def = state.campaign.items[itemComp.itemId];
-    if (!def?.consumable) return state;
-
-    let nextState = state;
-    const isIdentified = state.identifiedItems.has(itemComp.itemId);
-    if (!isIdentified) {
-      const newIdentifiedSet = new Set(state.identifiedItems);
-      newIdentifiedSet.add(itemComp.itemId);
-      nextState = { ...state, identifiedItems: newIdentifiedSet };
-    }
-
-    const itemName = nextState.campaign.items[itemComp.itemId]?.name ?? itemComp.itemId;
     const effectTargetId =
       consequence.targetId === 'source'
         ? sourceId
         : consequence.targetId
-          ? (parseInt(consequence.targetId) as EntityId)
+          ? (parseInt(consequence.targetId, 10) as EntityId)
           : sourceId;
 
-    return applyItemEffect(nextState, effectTargetId, def.consumable.effectId, itemName);
+    const resolvedVerb: 'apply' | 'drink' | 'eat' =
+      rxEvent.verb === 'eat' ? 'eat' : rxEvent.verb === 'drink' ? 'drink' : 'apply';
+
+    return activateConsumableItem(state, {
+      userId: sourceId,
+      targetActorId: effectTargetId,
+      itemEntityId,
+      verb: resolvedVerb,
+      consumeCharges: false,
+      identifyPolicy: 'always',
+      logMessageMode: 'silent'
+    }).state;
   },
 
   consume_item: (
@@ -133,23 +124,16 @@ export const playerConsequences = {
     const itemComp = getComponent(state, itemEntityId, ComponentType.Item) as ItemComponent | undefined;
     if (!itemComp) return state;
 
-    let nextState = state;
-    // Decrement charges or remove
-    const remainingCharges = (itemComp.charges ?? 1) - 1;
+    const itemDef = state.campaign.items[itemComp.itemId];
+    const effectDef = itemDef?.consumable ? state.campaign.effects[itemDef.consumable.effectId] : undefined;
+    const budgetDef = itemDef?.activationBudget ?? effectDef?.activationBudget;
+    const hasExplicitFiniteCharges = itemComp.charges !== undefined || itemDef?.consumable?.charges !== undefined;
 
-    if (remainingCharges <= 0) {
-      const inventory = getComponent(nextState, sourceId, ComponentType.Inventory) as InventoryComponent | undefined;
-      if (inventory) {
-        const nextInventory = {
-          ...inventory,
-          items: inventory.items.filter((id) => id !== itemEntityId)
-        };
-        nextState = addComponent(nextState, sourceId, nextInventory);
-      }
-      nextState = removeEntity(nextState, itemEntityId);
-    } else {
-      const nextItemComp = { ...itemComp, charges: remainingCharges };
-      nextState = addComponent(nextState, itemEntityId, nextItemComp);
+    let nextState = state;
+    if (!budgetDef || hasExplicitFiniteCharges) {
+      nextState = consumeItemChargeOrRemove(nextState, sourceId, itemEntityId, {
+        fallbackInitialCharges: itemDef?.consumable?.charges ?? 1
+      }).state;
     }
 
     return {

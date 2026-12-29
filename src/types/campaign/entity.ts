@@ -243,6 +243,11 @@ export const StatusSaveModifierSchema = z.object({
 /** Inferred type for a status effect saving throw modifier. */
 export type StatusSaveModifier = z.infer<typeof StatusSaveModifierSchema>;
 
+/** Canonical declarative stacking modes when re-applying an existing status effect. */
+export const StatusStackingModeSchema = z.enum(['refresh_max', 'replace', 'stack_instances', 'extend']);
+/** Inferred union of declarative status stacking modes. */
+export type StatusStackingMode = z.infer<typeof StatusStackingModeSchema>;
+
 /** Zod schema defining static status effect templates. */
 export const StatusEffectDefinitionSchema = z.object({
   id: z.string(),
@@ -255,6 +260,8 @@ export const StatusEffectDefinitionSchema = z.object({
    * intent from damage values (many detrimental effects deal no damage).
    */
   detrimental: z.boolean().default(false),
+  /** Optional declarative stacking policy when re-applied to an actor already carrying this status. */
+  stackingMode: StatusStackingModeSchema.optional(),
   tags: zTagArray().optional(),
   saveModifiers: z.array(StatusSaveModifierSchema).optional(),
   statModifiers: z

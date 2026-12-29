@@ -15,7 +15,6 @@ import { getActiveRuleset } from '../rulesets/registry.ts';
 import {
   ComponentType,
   type ActorHealingRateProjection,
-  type DamageComponent,
   type DamageInstance,
   type EquipmentComponent,
   type FighterComponent,
@@ -28,10 +27,16 @@ import {
 } from '../types/components.types.ts';
 import type { EntityId, GameState } from '../types/game-state.types.ts';
 import { getEffectiveStats } from '../utils/stats.ts';
+import { queueDamageInstances } from './combat/damage_queue.ts';
 import { processDamageSystem } from './damage.system.ts';
 import { processDeathSystem } from './death.system.ts';
 import { applyHealingWithDelayedBuffer } from './delayed_damage.system.ts';
 import { addMessage, MessageLogCategory } from './message.system.ts';
+import {
+  collectSuspendedStatusSets,
+  isStatusEffectSuspended,
+  resolveStatusDefForEffect
+} from './status-effect.system.ts';
 
 const BLEED_DAMAGE_TAG = 'bleed';
 
@@ -111,8 +116,11 @@ export function resolveActorVitalityProfile(
 
   // 2. Active status effect vitality tags & custom stat modifiers
   const statusComp = getComponent(state, actorId, ComponentType.StatusEffects) as StatusEffectsComponent | undefined;
-  for (const active of statusComp?.activeEffects ?? []) {
-    const def = state.campaign.status[active.effectId];
+  const activeStatuses = statusComp?.activeEffects ?? [];
+  const suspendedStatuses = collectSuspendedStatusSets(activeStatuses);
+  for (const active of activeStatuses) {
+    const def = resolveStatusDefForEffect(state, active);
+    if (isStatusEffectSuspended(active, def, suspendedStatuses)) continue;
     const allTags = [...(def?.tags ?? []), ...(active.grantedTags ?? [])];
     if (allTags.includes(CONSOLE_VITALITY_TAG.NegateBleed)) {
       negateBleed = true;
@@ -341,11 +349,7 @@ export function processNaturalHealingAndBleedTick(state: GameState, actorId: Ent
   }
 
   if (queuedBleedInstances.length > 0 && totalBleedDamage > 0) {
-    const existingDmg = getComponent(nextState, actorId, ComponentType.Damage) as DamageComponent | undefined;
-    nextState = addComponent(nextState, actorId, {
-      type: ComponentType.Damage,
-      instances: [...(existingDmg?.instances ?? []), ...queuedBleedInstances]
-    });
+    nextState = queueDamageInstances(nextState, actorId, queuedBleedInstances);
     const actorName = resolveEntityDisplayName(nextState, actorId, 'Something');
     nextState = addMessage(
       nextState,

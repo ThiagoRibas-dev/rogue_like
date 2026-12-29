@@ -1,4 +1,4 @@
-import { addComponent, getComponent, removeEntity } from '../core/ecs/ecs_core.ts';
+import { addComponent, getComponent } from '../core/ecs/ecs_core.ts';
 import { resolveEntityDisplayName } from '../core/ecs/ecs_display.ts';
 import { getEntitiesAtPosition } from '../core/ecs/ecs_spatial.ts';
 import { CHUNK_DIRTY_REGION } from '../constants/world_chunk.constants.ts';
@@ -23,6 +23,7 @@ import {
   type TrapComponent
 } from '../types/components.types.ts';
 import type { EntityId, GameState } from '../types/game-state.types.ts';
+import { consumeItemChargeOrRemove } from './inventory/item_charges.ts';
 import { addMessage, MessageLogCategory } from './message.system.ts';
 import { emitSoundEvent, SOUND_DB_DOOR_KICK } from './sound.system.ts';
 
@@ -575,22 +576,7 @@ export function spikeDoorWithWedge(
   });
 
   // Consume 1 charge or remove the spike item
-  const spikeComp = getComponent(nextState, resolvedSpikeId, ComponentType.Item) as ItemComponent | undefined;
-  const remainingCharges = (spikeComp?.charges ?? 1) - 1;
-  if (remainingCharges <= 0) {
-    if (inv) {
-      nextState = addComponent(nextState, actorId, {
-        ...inv,
-        items: inv.items.filter((id) => id !== resolvedSpikeId)
-      });
-    }
-    nextState = removeEntity(nextState, resolvedSpikeId);
-  } else if (spikeComp) {
-    nextState = addComponent(nextState, resolvedSpikeId, {
-      ...spikeComp,
-      charges: remainingCharges
-    });
-  }
+  nextState = consumeItemChargeOrRemove(nextState, actorId, resolvedSpikeId).state;
 
   const doorPos = getComponent(nextState, doorEntityId, ComponentType.Position) as PositionComponent | undefined;
   if (doorPos) {

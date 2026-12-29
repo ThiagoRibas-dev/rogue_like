@@ -16,6 +16,11 @@ import { resolveEntityDisplayName } from '../../core/ecs/ecs_display.ts';
 import { rng } from '../../core/rng.ts';
 import { getActiveRuleset } from '../../rulesets/registry.ts';
 import {
+  collectSuspendedStatusSets,
+  isStatusEffectSuspended,
+  resolveStatusDefForEffect
+} from '../status-effect.system.ts';
+import {
   ComponentType,
   type EquipmentComponent,
   type FighterComponent,
@@ -171,8 +176,10 @@ export function resolveEffectiveFertilityAndVirility(
 
   const statuses = getComponent(state, entityId, ComponentType.StatusEffects) as StatusEffectsComponent | undefined;
   if (statuses) {
+    const suspended = collectSuspendedStatusSets(statuses.activeEffects);
     for (const active of statuses.activeEffects) {
-      const def = state.campaign.status[active.effectId];
+      const def = resolveStatusDefForEffect(state, active);
+      if (isStatusEffectSuspended(active, def, suspended)) continue;
       if (!def?.customStatModifiers) continue;
       for (const mod of def.customStatModifiers) {
         if (mod.targetStat === STAT_TARGET_FERTILITY) fertility += mod.value;

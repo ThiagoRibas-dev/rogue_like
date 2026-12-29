@@ -1,4 +1,4 @@
-import { addComponent, getComponent, removeEntity, isPlayerEntity } from '../core/ecs/ecs_core.ts';
+import { addComponent, getComponent, isPlayerEntity } from '../core/ecs/ecs_core.ts';
 import { resolveEntityDisplayName } from '../core/ecs/ecs_display.ts';
 import {
   ComponentType,
@@ -14,6 +14,7 @@ import type { EntityId, GameState } from '../types/game-state.types.ts';
 import { assertNever } from '../utils/assert.ts';
 import { has3DLineOfSight } from '../map/fov_3d.ts';
 import { reportActorActionBlocked } from './feedback.system.ts';
+import { consumeItemChargeOrRemove } from './inventory/item_charges.ts';
 import { addMessage, MessageLogCategory } from './message.system.ts';
 
 /** Standard grid square length in feet (`5` ft). */
@@ -640,14 +641,7 @@ export function refuelLightEmitter(
     maxFuelTurns: maxFuel
   });
 
-  const inv = getComponent(nextState, actorId, ComponentType.Inventory) as InventoryComponent | undefined;
-  if (inv && inv.items.includes(fuelItemEntityId)) {
-    nextState = addComponent(nextState, actorId, {
-      ...inv,
-      items: inv.items.filter((id) => id !== fuelItemEntityId)
-    });
-  }
-  nextState = removeEntity(nextState, fuelItemEntityId);
+  nextState = consumeItemChargeOrRemove(nextState, actorId, fuelItemEntityId).state;
 
   const lanternName = resolveEntityDisplayName(nextState, targetItemEntityId, targetDef.name);
   nextState = addMessage(

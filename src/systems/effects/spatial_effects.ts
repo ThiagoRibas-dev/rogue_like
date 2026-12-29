@@ -1,17 +1,13 @@
 import { AttackDeliveryKind } from '../../constants/friendly_fire.constants.ts';
 import { CONSOLE_EFFECT_TAG } from '../../constants/protocol_keys.constants.ts';
-import { addComponent, getComponent, isPlayerEntity } from '../../core/ecs/ecs_core.ts';
+import { getComponent, isPlayerEntity } from '../../core/ecs/ecs_core.ts';
 import { resolveEntityDisplayName } from '../../core/ecs/ecs_display.ts';
 import { queryEntitiesInRadius } from '../../core/ecs/ecs_spatial.ts';
 import type { ItemEffectDefinition } from '../../types/campaign.types.ts';
-import {
-  ComponentType,
-  type DamageComponent,
-  type DamageInstance,
-  type TagsComponent
-} from '../../types/components.types.ts';
+import { ComponentType, type TagsComponent } from '../../types/components.types.ts';
 import type { EntityId, GameState } from '../../types/game-state.types.ts';
 import { getFactionRelation } from '../../utils/faction.ts';
+import { queueDamageInstance } from '../combat/damage_queue.ts';
 import { canAttackHarmTarget } from '../combat/friendly_fire.ts';
 import { addMessage, MessageLogCategory } from '../message.system.ts';
 import { applyStatusEffect } from '../status-effect.system.ts';
@@ -118,22 +114,10 @@ export function resolveDamageNearestEffect(
   const msg = effectDef.message.replace('{target}', targetName).replace('{value}', String(effectDef.value));
   const nextState = addMessage(state, msg, MessageLogCategory.CombatHit);
 
-  const existingDamageComp = getComponent(nextState, nearestId, ComponentType.Damage) as DamageComponent | undefined;
-  const damageInstance: DamageInstance = {
+  return queueDamageInstance(nextState, nearestId, {
     amount: effectDef.value,
     sourceEntityId: userId,
     tags: [CONSOLE_EFFECT_TAG.Spell, CONSOLE_EFFECT_TAG.Magic]
-  };
-
-  if (existingDamageComp) {
-    return addComponent(nextState, nearestId, {
-      ...existingDamageComp,
-      instances: [...existingDamageComp.instances, damageInstance]
-    });
-  }
-  return addComponent(nextState, nearestId, {
-    type: ComponentType.Damage,
-    instances: [damageInstance]
   });
 }
 
@@ -170,24 +154,11 @@ export function resolveDamageAreaEffect(
     const msg = effectDef.message.replace('{target}', targetName).replace('{value}', String(effectDef.value));
     nextState = addMessage(nextState, msg, MessageLogCategory.CombatHit);
 
-    const existingDamageComp = getComponent(nextState, id, ComponentType.Damage) as DamageComponent | undefined;
-    const damageInstance: DamageInstance = {
+    nextState = queueDamageInstance(nextState, id, {
       amount: effectDef.value,
       sourceEntityId: userId,
       tags: [CONSOLE_EFFECT_TAG.Spell, CONSOLE_EFFECT_TAG.Magic, CONSOLE_EFFECT_TAG.Aoe]
-    };
-
-    if (existingDamageComp) {
-      nextState = addComponent(nextState, id, {
-        ...existingDamageComp,
-        instances: [...existingDamageComp.instances, damageInstance]
-      });
-    } else {
-      nextState = addComponent(nextState, id, {
-        type: ComponentType.Damage,
-        instances: [damageInstance]
-      });
-    }
+    });
   }
 
   if (!hitSomeone) {

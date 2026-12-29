@@ -1,161 +1,498 @@
-# Implementation Plan — Milestone 253: Codebase Evaluation & Taxonomy-Branching Audit (Phase 66)
+# Milestone 254a — Tier 1 Status Lifecycle, Consumable/Activation SPOC & Rule #22 Fixes (Phase 2 Implementation Plan)
 
-> **Status:** Phase 4 — Implemented & Verified
-> **Confirmed Scope:** Pure documentation, architectural audit report, and concrete `Milestone 254a–254f` backlog breakdown (**zero `src/` or JSON edits in M253**). All 10 verified live bugs (`B1`–`B10`) and behavioral-trait refactors (including **Option B**: additive `power.effectUnits` delegation inside `M254b`) are explicitly scoped, sequenced, and assigned to `M254a`–`M254f`.
+> **Milestone Spec:** `docs/MILESTONES.md` — **Phase 66**, **Milestone 254a** (`Task 254a.1` & `Task 254a.2`).
+> **Confirmed Research:** `docs/research_notes.md` (Phase 1 confirmed; covers bugs **`B1`**, **`B2`**, **`B3`**, **`B8`**, and Tier 1 **`B10`**).
+> **Rules Enforced:** `AGENTS.md` Rules #12 (no `any`), #13 (no magic values), #16 (Three-Tier Console placement), #21 (Behavioral Traits & Macro-Behavior Strategies), #22 (`Validate → Execute → Commit`), §3 (`exactOptionalPropertyTypes: true`, exhaustive switches with `assertNever`), §8 (downward acyclic dependencies, <300 LOC leaf modules).
 
 ---
 
 ## Phase 2 Planning Checklist
 
 - [x] **Re-Evaluate Generalizations Against Concrete Design** (Section 1)
-- [x] **SPOC & Reuse Table** (Section 2)
+- [x] **SPOC & Reuse Table + Old-Brain Eviction** (Section 2)
 - [x] **Declarative Purity & Canonical Schema Audit** (Section 3)
-- [x] **Cascading Effects & Dependency Check** (Section 4)
-- [x] **Authentic Live-Pipeline Test Strategy** (Section 5)
-- [x] **Task-Specific Planning Considerations *(Self-Extending)*** (Section 6)
+- [x] **Step-by-Step Concrete Design & Code Snippets** (Section 4)
+- [x] **Cascading Effects & Dependency Check** (Section 5)
+- [x] **Authentic Live-Pipeline Test Strategy** (Section 6)
+- [x] **Task-Specific Planning Considerations *(Self-Extending)*** (Section 7)
 
 ---
 
 ## 1. Re-Evaluate Generalizations Against Concrete Design
 
-Because Milestone 253 defines the architectural blueprint for **Phase 66 (`M254a`–`M254f`)**, each proposed generalization is re-tested here at the file/contract level with explicit **Reuse Contracts** and **Explicit Non-Goals** before locking it into `docs/PHASE_66_BEHAVIORAL_TRAITS_AUDIT.md` and `docs/MILESTONES.md`:
+Testing each confirmed research generalization against real TypeScript interfaces, file-length limits, and dependency graphs:
 
-| Milestone | Concrete Primitive / Strategy Contract | Tier | Reuse Contract | Explicit Non-Goals (Where to Stop) |
-| --- | --- | --- | --- | --- |
-| **`M254a`** | `StatusStackingMode` + single metadata merge helper (`status_apply.ts`); `evaluateStatusTemporalStep` (`status_tick.ts`); `validateActivationBudget` / `commitActivationBudget` (`activation_budget.ts`); `activateConsumableItem` + `consumeItemChargeOrRemove`; `queueDamageInstance` | **Tier 1 Console** | Shared by Classic, D&D 3.5e, and all campaign JSON items/statuses/triggers. Guarantees zero dropped fields on refresh (B1), strict Rule #22 on traps/abilities/items (B2/B3/B8), and single damage-queue append (12 sites). | Do **not** move D&D 3.5e affliction recovery (`consecutive_saves`/`magic_only`) or spell-trigger/UMD wand checks into Tier 1. |
-| **`M254b`** | `resolvePoolActionBehaviorProfile(poolAction)` + `POOL_ACTION_STRATEGIES` (`{ validate, execute, commit? }`); expanded `resolveCapabilityBehaviorProfile` (`spellcasting.ts`) + `isOriginSuppressedByAntimagic` (`provenance.ts`); `synthesizeRaceFromProgressionTier`; shared `computeScalingRangeFt` / `buildDnD35eTargetingSpec` / DAG save helper; additive `power.effectUnits` → `applyResolvedSpellEffectsToTarget` delegation (`psionics_resolver.ts`, **Option B**); `SHADOW_MYSTERY_CATEGORY_PROFILES`, `TRUENAME_LEXICON_DC_STRATEGIES`, `PACT_AUGMENTATION_SPECS`, `classifyDnD35eItemRole` | **Tier 2 Cartridge** | Eliminates 75+ scattered `poolAction.kind` checks (10 files), 19 capability/AMF bypasses, 5 Magic/Psionics/Wish Rule #22 bugs (B5/B6), and unlocks pure-JSON XPH power authoring for `M255.3` via optional `power.effectUnits`. | Do **not** push d20 pool actions, Vancian/Psionic/Shadow/Truename/Pact laws into Tier 1. Do **not** break existing flat psionic power fields (`damageDice`, `healDice`, `modifiers`, `appliesStatusId`) — `effectUnits` is strictly additive. |
-| **`M254c`** | `evaluateReactionCandidates` orchestrator (`immediate_reactions.ts`, `lethal_interception.ts`, `roll_intervention.ts`); `COMBAT_MANEUVER_PROFILES` (`maneuvers_conditions.ts`); unified AoE/save/evasion/payload engine (`breath_weapon_resolver.ts`); shared Melee/Ranged pre/post strike phases (`combat_exchange_*.ts` + `dnd35e_ranged_adapter.ts`); `resolveIntentActionCostProfile` (`dnd35e_turn_budget.ts`); shared aura footprint-distance + AMF helper | **Tier 2 Cartridge** | Collapses 8 parallel reaction loops, 20 `maneuver ===` checks, 2 parallel breath/special-attack pipelines, and Melee/Ranged drift; fixes B9 Rule #22 melee/maneuver budget leaks. | **Keep As-Is:** Do **not** merge Passive DAG Auras (`dnd35e_passive_aura_helper.ts`), Save-Gated Proximity Auras (`proximity_aura_resolver.ts`), and Tile-Field Spell Auras (`dnd35e_lifecycle_adapter.ts`) — distinct evaluation horizons. Keep `ON_HIT_RIDER_STRATEGIES`, `declarative_strike_riders.ts`, `split_move_attack.ts`, `attack_roll.ts` as-is. |
-| **`M254d`** | `resolveFieldBehaviorProfile` (`field.system.ts`), `FLUID_BEHAVIOR_PROFILES` (`fluid_physics.ts`), `CROSSING_BEHAVIOR_PROFILES` (`crossing.system.ts`), declarative `FieldDefinition.hazardProfile` + `TOOL_APPLY_STRATEGIES` (`floor_hazard_*.ts`, `dungeon_skill_verbs.ts`), extended `material_registry.ts` + data-driven `special_materials.ts`, tag-driven `corpse.system.ts` harvest defaults | **Tier 1 (traits) + Tier 2 (d20 checks)** | Eliminates 15+ `fieldType.includes(...)` sniffs, magic `=== 2` magma literal, hardcoded `'frozen ice sheet'` expiry text, 4× hazard tag copies, 3× `switch (material)` blocks, and 11 `creatureType` leaks in Tier 1 `corpse.system.ts`. | Keep D&D 3.5e foot-AC/Balance/ACP/ASF formulas in Tier 2; Tier 1 stores only ruleset-agnostic chemistry/physics/material traits. |
-| **`M254e`** | `resolveSocialActionBehaviorProfile(def)` + `SecretHookHandler` strategy map + `resolveSecretCategoryProfile` (`social_action_executor.ts`, `dialogue.system.ts`); `resolveCompanionStanceProfile` + `resolveControllerRoleProfile`; unified `resolveMentalBreakKinds` / `resolveInspirationKinds` + stateful `BEHAVIOR_REGISTRY` (`ai.system.ts`); `resolveQuestObjectiveBehaviorProfile`; shared `resolveEventPropagationContext` (`gossip.system.ts` + `knowledge.system.ts`) | **Tier 1 Console** | Removes 31 content-ID checks, 24 stance/role checks, 3-file quest scatter, Gossip/Knowledge drift; fixes live `Tantrum` bug (B7) and Social/Religion Rule #22 item/hook leaks (B4). | Do **not** turn social actions into an arbitrary scripting VM. Keep `psychology/needs`, `crime`, `reputation`, `disguise`, `shop`, `nemesis`, `scheme`, `macro`, `rivalry`, `QUEST_REWARD_APPLIERS`, and Utility AI response curves untouched. |
-| **`M254f`** | `VerbHandlerDescriptor` registry (`{ match, requiresReach, isValid, execute }`) decomposing `apply.system.ts` (1,293 LOC) + minor cleanups (`SITE_DELTA_BEHAVIOR_PROFILES` in `site_materializer.ts`, `durability.system.ts` role/trigger lookup maps, `classic_stats.ts` shared accumulator, `resolveItemDisplayName` / `collectConeTiles` / `isOffensiveItemEffect` / `rollDeterministicDice` hygiene) | **Tier 1 Console (+ `classic_stats.ts`)** | Eliminates the 1,293-line mirrored verb waterfall (`processApplyIntent` + `collectRawValidVerbsForTarget`) and remaining minor duplications. | Keep `activeRuleset.resolveApplyIntent` IoC boundary intact; do **not** pull D&D 3.5e dungeon skill verbs into Tier 1. |
+| Primitive / Module | Still the Right Generalization at Code Level? | Reuse Contract | Explicit Non-Goals |
+| --- | --- | --- | --- |
+| **`StatusStackingMode` + `STATUS_STACKING_STRATEGIES` + `buildStatusMetadataPatch`** (`src/types/campaign/entity.ts`, `src/systems/status/status_apply.ts`) | **Yes.** A 4-mode typed strategy map (`'refresh_max' \| 'replace' \| 'stack_instances' \| 'extend'`) + single compile-time-verified `ACTIVE_STATUS_METADATA_KEYS` table shrinks `status_apply.ts` by ~90 lines and makes `B1` drift a TypeScript compile error. | Resolves stacking mode in precedence order: `metadata?.stackingMode` → legacy `allowMultipleInstances` (`'stack_instances'`) / `replaceExisting` (`'replace'`) → `def?.stackingMode` → `'refresh_max'`. Applies identical metadata overlay on create, refresh, and extend. | Does **not** absorb Tier 2 D&D 3.5e affliction recovery modes (`afflictions/affliction_profile.ts`). Does **not** change `ActiveStatusEffect` serialized JSON fields. |
+| **`evaluateStatusTemporalStep`** (`src/systems/status/status_tick.ts`) | **Yes.** Unifying `step = 1` and `step = k` temporal countdown/anchor/secondary-stage evaluation eliminates ~110 duplicated lines and fixes bulk-jump secondary-stage provenance loss while keeping $O(k)$ bulk jumps intact. | Purely evaluates 1 active non-suspended status across `step >= 1` turns (aura anchor, sight anchor, permanent, finite duration, progression due flag, legacy secondary stage), returning kept/expired/auraExpired/dueProgression/secondaryResolved + damage provenance. | Does **not** merge movement-step `syncActorAuraAnchoredStatuses` (`status_aura_anchor.ts`) or break `hasPerTurnStatusActivity` / `getNextStatusProgressionJumpCap` $O(k)$ guarantees. |
+| **`validate*ActivationBudget` & `commit*ActivationBudget`** (`src/systems/effects/activation_budget.ts`) | **Yes.** Splitting validation (read-only) from commit (mutation) is ~40 lines and enforces Rule #22 across `processUseAbilityIntent`, `activateConsumableItem`, and `processReactions`. Evicting unused `consume*` wrappers avoids `lint:orphans` dead-export failures. | `validate*` returns `{ allowed, refreshedBudget, remainingIfCommitted, reason? }` with zero state mutation. `commit*` writes the decremented `ActivationBudgetState` only after fallible execution succeeds. | Does **not** manage D&D 3.5e spell slots, resource pools, or combat action economy (Tier 2 `M254b`). |
+| **`consumeItemChargeOrRemove`** (`src/systems/inventory/item_charges.ts`) | **Yes.** A ~70-line pure leaf module (imports only `ecs_core.ts` & `types/`) replaces 10 scattered inventory-filter / charge-decrement / `removeEntity` blocks and fixes `light_emitter.system.ts` multi-charge oil deletion (`B8`). | Decrements `charges` by `count` (default `1`, resolving `itemComp.charges ?? fallbackInitialCharges ?? 1`). On `<= 0`, either removes from owner's inventory + `removeEntity` (`onDepleted: 'destroy'`, default) or sets `charges: 0` (`onDepleted: 'keep_at_zero'`). Returns `{ state, consumed, depleted, remainingCharges }`. | Does **not** handle `projectile.system.ts` ground-drop relocation (1-charge thrown spears move to floor tiles, not destroyed). Does **not** handle currency absorption (`inventory.system.ts:208`). |
+| **`activateConsumableItem`** (`src/systems/effects.system.ts`) | **Yes.** Placing `activateConsumableItem` directly in `src/systems/effects.system.ts` (already imported by `apply.system.ts`, `trigger/player.ts`, `zap.system.ts`, `action.registry.ts`) prevents circular imports and unifies all 3 consumable activation flows (`processUseItemIntent`, `apply.system.ts:917`, `trigger/player.ts:apply_item_effect`) with consistent `activationBudget`, identification, `activationContext`, `onItemConsumed`, and charge consumption. | Enforces Validate (`validateItemActivationBudget`) → Execute (`applyItemEffect` with `activationContext` + `ruleset.onItemConsumed`) → Commit (`commitItemActivationBudget` + `consumeItemChargeOrRemove` when `!budgetDef || hasExplicitFiniteCharges`). Configurable flags `{ consumeCharges, emitItemUsedEvent, identifyForActor, logMessageMode }` cover all 3 callers without branching on caller identity. | Does **not** replace `apply.system.ts:1014` organic scavenging nourishment payload (which only reuses `consumeItemChargeOrRemove` and keeps its own `satisfyActorNeed` + `onItemConsumed` call). Does **not** own D&D 3.5e UMD/scroll-CL math (`item_activation.ts`). |
+| **`queueDamageInstance` & `queueDamageInstances`** (`src/systems/combat/damage_queue.ts`) | **Yes.** A ~40-line pure leaf module (imports only `ecs_core.ts` & `types/`) eliminates 17 Tier 1 copy-paste blocks across 13 files with zero circular dependencies (`damage.system.ts` imports `status-effect.system.ts`, so leaf placement is mandatory). | Appends 1 or N `DamageInstance` entries onto `targetId`'s `ComponentType.Damage` component (creating it if absent; no-op when `instances.length === 0`). | Does **not** run `processDamageSystem` or mutate HP directly. Tier 2 cartridge call-site adoption is intentionally deferred to `M254b`/`M254c` to keep `M254a` surgical. |
 
 ---
 
-## 2. SPOC & Reuse Table (Milestone 253 Deliverables)
+## 2. SPOC & Reuse Table + Old-Brain Eviction
 
-| Operation / Concern | Canonical SPOC Unit (Reuse / Extend / Create) | Call Sites / Consumers Routed Through It | Bypass / Duplication Prevented |
+New/extended SPOC units are scheduled as **Step 1** before migrating any caller.
+
+| Operation / Concern | Canonical SPOC Unit (Create / Extend / Reuse) | Call Sites Routed Through It | Bypass / Duplication Prevented (Old-Brain Eviction) |
 | --- | --- | --- | --- |
-| **Permanent Phase 66 Audit Reference** | **Create:** `docs/PHASE_66_BEHAVIORAL_TRAITS_AUDIT.md` | Referenced by `docs/MILESTONES.md` (`M253`, `M254a`–`M254f`) and `docs/DECISIONS.md` (Decision 36) | Prevents losing file/line evidence, bug IDs `B1`–`B10`, and "Keep As-Is" guardrails when future milestones overwrite `docs/research_notes.md`. |
-| **Milestone Roadmap & Phase 66 Task Breakdown** | **Extend:** `docs/MILESTONES.md` (`L3204–L3218`) | Project tracking across Phase 66 (`M253`, `M254a`–`M254f`) and Phase 67 (`M255`–`M256`) | Replaces ambiguous `Milestone 254+: TBD` placeholder with 6 topologically ordered, self-contained milestones while keeping `M255`/`M256` IDs frozen for `content_parity_allowlist.json`. |
-| **Architectural Rationale & Guardrails** | **Extend:** `docs/DECISIONS.md` (**Decision 36**) | Future agents/reviewers checking why specific subsystems are refactored vs. explicitly kept as-is | Prevents future over-abstraction of clean discriminated-union dispatchers and horizon-distinct aura resolvers, and documents `M254a–f` allowlist-preserving numbering. |
+| **Damage queue append** | **Create** `src/systems/combat/damage_queue.ts` (`queueDamageInstance`, `queueDamageInstances`) | 17 Tier 1 sites across 13 files: `effects.system.ts`, `spatial_effects.ts` (2), `status_tick.ts` (unified), `healing.system.ts` (multi-instance), `trigger/systemic.ts`, `trigger/systemic_entity.ts`, `projectile.system.ts`, `fluid_physics.ts`, `gravity.system.ts`, `breath.system.ts`, `lifecycle.system.ts`, `field.system.ts` (2), `map/structural_support.ts` (2) | Evicts 17 manual `getComponent(Damage) → spread/create → addComponent(Damage)` blocks. |
+| **Item charge decrement & removal** | **Create** `src/systems/inventory/item_charges.ts` (`consumeItemChargeOrRemove`) | 10 Tier 1 sites: `effects.system.ts` (`activateConsumableItem`), `apply.system.ts` (consumable + organic scavenge), `trigger/player.ts` (`consume_item`), `light_emitter.system.ts` (`refuelLightEmitter`), `durability.system.ts` (`spikeDoorWithIronSpike`), `disguise.system.ts` (`applyDisguiseWithTool`), `religion.system.ts`, `social_action_executor.ts`, `zap.system.ts` (`onDepleted: 'keep_at_zero'`) | Evicts `consumeOneOfferedItemFromInventory` (`religion.system.ts:753`), `consumeOneGiftItemFromInventory` (`social_action_executor.ts:1108`), and 7 inline charge/inventory removal blocks; fixes multi-charge oil deletion (`B8`). |
+| **Calendar activation budget (Rule #22)** | **Extend** `src/systems/effects/activation_budget.ts` (`validateItemActivationBudget`, `commitItemActivationBudget`, `validateActorAbilityActivationBudget`, `commitActorAbilityActivationBudget`) | `effects.system.ts` (`activateConsumableItem`, `processUseAbilityIntent`), `reaction.system.ts` (`processReactions` guard) | **Old-Brain Eviction:** Replaces single-step `consumeItemActivationBudget` and `consumeActorAbilityActivationBudget` (0 external test imports) so no caller can mutate budget before fallible execution (`B3`) and `lint:orphans` stays at 0. |
+| **Status metadata merge & stacking** | **Extend** `src/systems/status/status_apply.ts` (`buildStatusMetadataPatch`, `resolveStatusStackingMode`, `STATUS_STACKING_STRATEGIES`) + `src/types/campaign/entity.ts` (`StatusStackingModeSchema`) | `applyStatusEffect` (all 60+ Console/Cartridge callers) | Evicts the duplicated 37-field manual spread in `status_apply.ts:226–293` (fixes `B1`: 8 dropped refresh fields). |
+| **Status temporal ticking** | **Extend** `src/systems/status/status_tick.ts` (`evaluateStatusTemporalStep`) | `tickActorStatusEffectsSingleTurn` (`step = 1`) and `advanceActorStatusEffectsByTurns` (`step = k`) | Evicts duplicated countdown/progression/secondary-stage/damage logic in `status_tick.ts:442–525` and fixes bulk secondary-stage provenance loss. |
+| **Status removal & def/suspension lookups** | **Reuse** `removeStatusEffect`, `resolveStatusDefForEffect`, `collectSuspendedStatusSets`, `isStatusEffectSuspended` | `rest.system.ts` (`wakeSleepingActor`, `evaluateRestSafety`), `trigger/systemic.ts` (`applyHealAndCureConsequence`), `healing.system.ts` (`resolveActorVitalityProfile`), `lifecycle/reproduction.system.ts` (`resolveEffectiveFertility`) | Evicts 2 direct `activeEffects.filter` bypasses and 3 raw `state.campaign.status[active.effectId]` lookups (`B10`). |
+| **Consumable activation** | **Create** `activateConsumableItem` in `src/systems/effects.system.ts` | `processUseItemIntent`, `apply.system.ts:917`, `trigger/player.ts:apply_item_effect` (+ `reaction.system.ts` exhausted-budget guard) | Evicts 3 divergent consumable activation implementations; guarantees `activationBudget`, `activationContext`, `onItemConsumed`, and `def.consumable.charges` everywhere (`B8`). |
+| **Trap `captureProfile` Rule #22 ordering** | **Fix in-place** `src/systems/trigger/systemic.ts` (`processTraps`) | `processTraps` | Evicts premature disarm/reveal/triggerCount mutation before `captureProfile` tag validation (`B2`). |
 
 ---
 
 ## 3. Declarative Purity & Canonical Schema Audit
 
-Milestone 253 introduces **zero code or JSON schema edits**. Instead, it codifies the declarative purity contract enforced across `M254a`–`M254f`:
-
-| Future Behavior (`M254a`–`M254f`) | Rejected Imperative Shortcut | Chosen Declarative Schema / JSON Mechanism | Passes "New Content Mod" Litmus Test? |
+| Behavior | Rejected Imperative Shortcut | Chosen Declarative Schema / JSON Mechanism | Passes "New Content Mod" Litmus Test? |
 | --- | --- | --- | --- |
-| Custom social / taming / political actions (`M254e`) | Adding more `actionId === '...'` branches to `social_action_executor.ts` | Optional behavioral traits on `SocialActionDefinition` + single-point `resolveSocialActionBehaviorProfile(def)` fallback | **Yes** |
-| Custom tiered monster races (`M254b`) | Adding `else if (kind === 'giant')` to `race_hydrator.ts` | Single generic `synthesizeRaceFromProgressionTier` driven by `creatureTypes[raceDef.creatureType]` + `rhdProgression.tiers` | **Yes** |
-| Custom psionic powers with fields/summons/dispels (`M254b`, Option B) | Re-implementing spatial fields, summons, dispels, and overlays inside `psionics_resolver.ts` | Optional additive `effectUnits?: DnD35SpellEffectUnit[]` on `DnD35PsionicPowerDefinition` delegating to `applyResolvedSpellEffectsToTarget` | **Yes** |
-| Custom elemental / hazard fields & special materials (`M254d`) | Extending `fieldType.includes(...)` sniffs or `switch (material)` blocks | `FieldDefinition.hazardProfile` / `resolveFieldBehaviorProfile` + `material_registry.ts` traits | **Yes** |
-| Custom wizard bonus item-creation feats & affliction variants (`M254b`) | Appending literal IDs to `WIZARD_BONUS_ITEM_CREATION_AND_MASTERY_FEATS` or `kind === 'poison'` checks | `featCategory` / tag predicate + `resolveAfflictionBehaviorProfile(affDef)` | **Yes** |
+| **Status stacking behavior on re-application** | Hardcoding `if (effectId === 'poison')` or requiring `.ts` callers to pass `replaceExisting` / `allowMultipleInstances` | Canonical `StatusStackingModeSchema = z.enum(['refresh_max', 'replace', 'stack_instances', 'extend'])` added as optional `stackingMode` on `StatusEffectDefinitionSchema` (`src/types/campaign/entity.ts`) + optional runtime override on `ActiveStatusEffectMetadata` | **Yes.** A campaign author declares `"stackingMode": "extend"` / `"replace"` / `"stack_instances"` in `status.json` with zero `.ts` edits. |
+| **Item activation budget & charge depletion** | Hardcoding item categories/IDs (e.g., `if (itemId === 'oil_flask')`) for depletion vs calendar preservation | Uses existing canonical `ItemDefinition.activationBudget`, `ItemEffectDefinition.activationBudget`, `ItemDefinition.consumable.charges`, and `ItemComponent.charges` uniformly across all consumable/tool SPOCs | **Yes.** Any modded item declaring `activationBudget` and/or `charges` behaves identically across Inventory, Apply, Reactions, and Refuel with zero `.ts` edits. |
+| **Tainted consumable exposure (`onItemConsumed`)** | Only checking taint inside `apply.system.ts` for `'eat'`/`'drink'` verbs | Unified `activateConsumableItem` derives canonical verb (`'eat' \| 'drink' \| 'apply'`) and invokes `getActiveRuleset(nextState).onItemConsumed` for all consumable flows | **Yes.** Any modded tainted food/potion triggers exposure regardless of how the player activates it. |
+| **Capture snare target filtering** | Disarming/revealing before checking `captureProfile` tags | Evaluates `captureProfile.allowedTargetTagsAny` / `excludedTargetTagsAny` read-only against effective actor tags before mutating `TrapComponent` or `Renderable` | **Yes.** Any modded capture trap with custom tag filters stays armed and hidden against non-matching actors. |
+
+- **Zero alias sprawl:** `stackingMode` is the single canonical JSON field name. Legacy runtime-only booleans (`replaceExisting`, `allowMultipleInstances`) remain on `ActiveStatusEffectMetadata` strictly for call-site backward compatibility and map cleanly inside `resolveStatusStackingMode` without adding JSON aliases.
+- **Zero uncached Zod `.parse()` in hot loops:** `StatusStackingModeSchema` is parsed only at campaign load/editor validation time as part of `StatusEffectDefinitionSchema`.
 
 ---
 
-## 4. Cascading Effects & Dependency Check
+## 4. Step-by-Step Concrete Design & Code Snippets
 
-| Planned File Edit | Upstream | Downstream | Lateral / Verification Impact |
-| --- | --- | --- | --- |
-| **Create** `docs/PHASE_66_BEHAVIORAL_TRAITS_AUDIT.md` | Synthesizes confirmed `docs/research_notes.md` & 4 domain audit scans | Reference guide for `M254a`–`M254f` research/planning phases | Zero code/bundle/SSOT impact (`scripts/map-codebase.ts` only scans `src/`). |
-| **Edit** `docs/MILESTONES.md` (`L3204–L3218`) | Marks M253 (`253.1`, `253.2`) `✅`; expands `254+` into `254a`–`254f` | Guides execution order into Phase 67 (`M255`–`M256`) | **Zero impact on `docs/dnd35e/content_parity_allowlist.json`**, `CONTENT_PARITY_REPORT.md`, `content_parity_baseline.json`, or `tests/scripts/audit_content_parity.test.ts` because `M255.1`–`M255.4` and `M256` keep exact IDs. |
-| **Edit** `docs/DECISIONS.md` (append Decision 36) | Records non-obvious Phase 66 boundaries & Option B rationale | Consulted in Phase 1 of every future milestone (Rule #4) | Zero runtime or validator impact. |
+### Step 1 — Create Leaf SPOC Primitives & Extend Schemas (Zero Call-Site Drift)
 
----
+#### 1A. `src/systems/combat/damage_queue.ts` *(new leaf file, ~45 LOC)*
+```ts
+import { addComponent, getComponent } from '../../core/ecs/ecs_core.ts';
+import {
+  ComponentType,
+  type DamageComponent,
+  type DamageInstance
+} from '../../types/components.types.ts';
+import type { EntityId, GameState } from '../../types/game-state.types.ts';
 
-## 5. Authentic Live-Pipeline Test Strategy
+/**
+ * Appends one or more `DamageInstance` entries to `targetId`'s `ComponentType.Damage` queue,
+ * creating the component if absent. No-op when `instances` is empty.
+ */
+export function queueDamageInstances(
+  state: GameState,
+  targetId: EntityId,
+  instances: ReadonlyArray<DamageInstance>
+): GameState {
+  if (instances.length === 0) return state;
+  const existing = getComponent(state, targetId, ComponentType.Damage) as DamageComponent | undefined;
+  const nextDamage: DamageComponent = {
+    type: ComponentType.Damage,
+    instances: existing ? [...existing.instances, ...instances] : [...instances]
+  };
+  return addComponent(state, targetId, nextDamage);
+}
 
-- **For Milestone 253 (this commit):** Zero `.ts` or `.json` files are modified, so no new unit/integration test file is added in M253. We will still run the full **8-stage `.\verify.bat`** (including `[5d/8] lint:parity` and `[6/8] bun test` across all 1,296 tests + `[8/8]` campaign/SSOT validator) to confirm zero broken references, zero formatting/lint regressions, and 100% green parity baseline before concluding.
-- **For `M254a`–`M254f` (codified in the Audit Report & `MILESTONES.md`):** Each milestone explicitly mandates an authentic live-pipeline regression test file (`tests/dnd35e/m254a_*.test.ts` through `m254f_*.test.ts`) verifying every fixed live bug (`B1`–`B10`), Rule #22 clean-state failure retention, a "New Content Mod" custom JSON entry test (proving zero `.ts` edits needed), and save/load serialization round-trips.
-
----
-
-## 6. Exact Planned File Edits (Detailed Snippets / Diffs)
-
-### Step 1 — Create `docs/PHASE_66_BEHAVIORAL_TRAITS_AUDIT.md`
-Standalone permanent evaluation report with 8 structured sections:
-1. **Audit Scope & Methodology** (350+ files across 4 domains; M234 `affliction_profile.ts` & M250 `item_activation.ts` reference archetypes).
-2. **Verified Live Bugs Ledger (`B1`–`B10`)** — exact file paths, line ranges, root causes, and assigned remediation milestones (`M254a`/`M254b`/`M254c`/`M254e`).
-3. **Domain-by-Domain Taxonomy Smell & Duplication Inventory** — full file/line evidence tables for:
-   - Domain A: Tier 1 Core Console (`status/`, `effects/`, `trigger/`, `apply.system.ts`, `field.system.ts`, `physics/`, `crossing.system.ts`, `corpse.system.ts`, `site_materializer.ts`, `durability.system.ts`)
-   - Domain B: Tier 2 Magic, Alternate Systems, Progression, Families, Builder & UI (`poolAction.kind`, `CAPABILITY_RULES`, `race_hydrator.ts`, `shadow_magic.ts`, `truename_magic.ts`, `pact_magic*.ts`, `psionics_resolver.ts`, `wish_effect_resolver.ts`, `builder_feats.ts`, `types/system/` enums)
-   - Domain C: Tier 2 Combat, Equipment, Skills, Cartridge & Classic (`pool_ability_resolver.ts`, `immediate_reactions.ts`, `lethal_interception.ts`, `roll_intervention.ts`, `dnd35e_ranged_adapter.ts`, `breath_weapon_resolver.ts`, `maneuvers_conditions.ts`, `floor_hazard_*.ts`, `special_materials.ts`, `dungeon_skill_verbs.ts`, `dnd35e_turn_budget.ts`, `classic_stats.ts`)
-   - Domain D: Tier 1 AI, Social, Faction & Narrative (`social_action_executor.ts`, `dialogue.system.ts`, `companion_targeting.ts`, `companion_commands.system.ts`, `ai.system.ts`, `thoughts.system.ts`, `preferences.system.ts`, `quest.system.ts`, `procedural-quest.system.ts`, `settlement_hubs.ts`, `gossip.system.ts`, `knowledge.system.ts`, `religion.system.ts`, `succession.system.ts`)
-4. **Generalization & Anti-Silo Decision Table** (Tier 1 vs. Tier 2 placement & explicit boundaries).
-5. **Explicit "Keep As-Is" Anti-Over-Abstraction Registry** (Tier 1 & Tier 2 subsystems verified clean — do NOT over-abstract).
-6. **Dependency DAG & Phase 67 Multiplier Matrix** (`mermaid` flowchart showing `M254a → M254b → M254c` critical path + parallel `M254d`/`M254e`/`M254f`, mapped to `M255.1–M255.4` & `M256`).
-7. **Detailed Milestone Specifications (`M254a`–`M254f`)** — deliverables, exact files, bug IDs, Rule #21/#22 acceptance criteria, and live-pipeline test requirements for each milestone.
-8. **Verification & Regression Checklist** for Phase 66 execution.
-
-### Step 2 — Update `docs/MILESTONES.md` (`L3204–L3218`)
-Replace the pending Phase 66 header, Milestone 253 checkboxes, and `Milestone 254+` TBD block with:
-
-```markdown
-# 🧩 Phase 66: Behavioral Traits & Macro-Behavior Strategy Refactoring
-
-**Goal:** Audit the existing Console (`src/systems/`, `src/core/`) and Ruleset Cartridge (`src/rulesets/dnd35e/`, `src/rulesets/classic/`) codebases for scattered subtype/taxonomy switches (`if (def.kind === ...)`, exclusive category branches, and fragmented trigger/temporal/stacking logic) and systematically refactor high-leverage areas onto **Rule 21 (`AGENTS.md`)**: single-point preset profiles projecting orthogonal, JSON-overridable behavioral traits consumed by small macro-behavior strategy engines, while enforcing **Rule 22 (`Validate → Execute → Commit`)**. _(Afflictions were already migrated in Milestone 234 as the reference pattern; full codebase findings, live bugs `B1`–`B10`, and explicit "Keep As-Is" guardrails are documented in `docs/PHASE_66_BEHAVIORAL_TRAITS_AUDIT.md`.)_
-
-## ✅ Milestone 253: Codebase Evaluation & Taxonomy-Branching Audit
-
-Evaluate the codebase to identify every subsystem where exclusive subtype/taxonomy branching causes fragility, duplication, or mod-hostile coupling, and rank them by maintenance leverage.
-
-- [x] **Task 253.1 — Subsystem Inventory & Smell Scan**: Audited 350+ TypeScript files across Tier 1 Console (`src/systems/`, `src/ai/`, `src/actions/`, `src/core/`) and Tier 2 Cartridges (`src/rulesets/dnd35e/`, `src/rulesets/classic/`), cataloging scattered taxonomy switches (`poolAction.kind`, `CAPABILITY_RULES`, `social_action_executor.ts`, `apply.system.ts`, fields/fluids/crossings/hazards/materials, companion stances/roles, combat maneuvers, immediate reactions, tiered monster synthesis, quest objectives), 10 verified live bugs (`B1`–`B10`), and clean single-point discriminated unions/FSMs to keep untouched.
-- [x] **Task 253.2 — Prioritized Refactoring Backlog & Milestone Breakdown**: Published permanent evaluation report in `docs/PHASE_66_BEHAVIORAL_TRAITS_AUDIT.md`, recorded **Decision 36** in `docs/DECISIONS.md`, and split Phase 66 into 6 topologically ordered, Phase 67-aligned milestones (`Milestone 254a`–`254f`, preserving `M255`–`M256` IDs for `docs/dnd35e/content_parity_allowlist.json`).
-
-## ⬜ Milestone 254a: Tier 1 Status Lifecycle, Consumable/Activation SPOC & Rule #22 Fixes
-
-Stabilize the Tier 1 Console status, activation, trap, and damage-queue kernel that all Phase 66/67 systems rest on (`B1`, `B2`, `B3`, `B8`, `B10`).
-
-- [ ] **Task 254a.1 — Status Stacking, Metadata Merge & Temporal Lifecycle (`src/systems/status/`, `healing.system.ts`, `rest.system.ts`, `trigger/systemic.ts`)**: Replace the dual 45-field manual spread in `status_apply.ts` with a single metadata merge helper + typed `StatusStackingMode` strategy map (fixing `B1`: 8 silently dropped refresh fields); unify single-turn & bulk countdown/anchor expiry into `evaluateStatusTemporalStep` (`status_tick.ts`); route `wakeSleepingActor` & `applyHealAndCureConsequence` through `removeStatusEffect`; route `healing.system.ts` & `rest.system.ts` through `resolveStatusDefForEffect` + `isStatusEffectSuspended` (`B10`).
-- [ ] **Task 254a.2 — Unified Activation Budget, Consumable SPOC, `queueDamageInstance` & Trap Rule #22 (`activation_budget.ts`, `effects.system.ts`, `apply.system.ts`, `trigger/player.ts`, `trigger/systemic.ts`, `zap.system.ts`, `light_emitter.system.ts`, `durability.system.ts`)**: Split `validateActivationBudget` / `commitActivationBudget` (fixing `B3`: `processUseAbilityIntent` budget burn on failure); unify 4 consumable flows & 6 charge-deduction copies onto `activateConsumableItem` + `consumeItemChargeOrRemove` (fixing `B8`: dropped `onItemConsumed` & `light_emitter` multi-charge oil deletion); move `captureProfile` filtering ahead of trap disarm/reveal in `processTraps` (`B2`); extract `queueDamageInstance` SPOC across 12 call sites.
-
-## ⬜ Milestone 254b: Tier 2 Resource Pool Action Engine, Capability Profiles, Magic Rule #22 & Psionics `effectUnits`
-
-Eliminate the highest-severity Tier 2 taxonomy scatter (`poolAction.kind`, `CAPABILITY_RULES`, tiered races) and prepare alternate magic systems for Phase 67 (`M255.2`–`M256`) (`B5`, `B6`, `B10`).
-
-- [ ] **Task 254b.1 — `resolvePoolActionBehaviorProfile` & `POOL_ACTION_STRATEGIES` (`combat/pool_ability_resolver.ts` + 9 callers)**: Decompose the 3,900-line `pool_ability_resolver.ts` monolith into a single-point behavioral profile resolver + typed `Record<PoolAction['kind'], PoolActionStrategy>` (`{ validate, execute, commit? }` returning `{ state, success }`), enforcing Rule #22 (`B5`), eliminating 75+ scattered `poolAction.kind` branches across 10 files, fixing `ledger_resource_pools.ts` drift (`B10`), and replacing the hardcoded `t.trackId === 'monk'` check.
-- [ ] **Task 254b.2 — `CAPABILITY_RULES`, Magic/Psionics/Wish Rule #22 & Additive Psionics `effectUnits` (`magic/`, `modifiers/provenance.ts`, `cartridge/ability_handlers_*.ts`, `types/system/`)**: Expand `CAPABILITY_RULES` into `resolveCapabilityBehaviorProfile` + `isOriginSuppressedByAntimagic` (replacing 19 bypasses incl. `pact_magic.ts:257` `'ex' -> 'sp'` bug); enforce Rule #22 across `psionics_resolver.ts`, `pact_magic.ts`, `shadow_magic.ts`, `truename_magic.ts`, and `wish_effect_resolver.ts` (`B6`, removing `actionBudget: undefined` hacks); unify `computeScalingRangeFt`, `buildDnD35eTargetingSpec`, DAG-backed save modifiers, `consumeActionCostFromBudget`, and shared Zod enums; wire additive `power.effectUnits` → `applyResolvedSpellEffectsToTarget` delegation in `psionics_resolver.ts` so `M255.3` XPH powers author purely in JSON; add `SHADOW_MYSTERY_CATEGORY_PROFILES`, `TRUENAME_LEXICON_DC_STRATEGIES`, and `PACT_AUGMENTATION_SPECS`.
-- [ ] **Task 254b.3 — Generic Tiered Race Synthesizer & Tier 2 Hygiene (`archetype/race_hydrator.ts`, `families/`, `builder/builder_feats.ts`, `magic/spell_cast_effects.ts`, `combat/invariant_enforcement.ts`, `ui/`)**: Replace `dragon`/`elemental` branching with generic `synthesizeRaceFromProgressionTier` reading `creatureTypes[raceDef.creatureType]`; replace hardcoded wizard bonus feat IDs with tag/category predicates; clear the 2 post-M234 affliction `kind ===` stragglers; extract `classifyDnD35eItemRole` SPOC and deduplicate `resolveClassSpellAcquisitionMode`.
-
-## ⬜ Milestone 254c: Tier 2 Combat Pipelines — Reactions, Maneuvers, Breath/Special Attacks & Melee/Ranged Phases
-
-Consolidate parallel Tier 2 combat loops to accelerate `M255.1` (Tome of Battle) and `M256` martial/prestige features (`B9`).
-
-- [ ] **Task 254c.1 — Immediate Reaction Orchestrator & `COMBAT_MANEUVER_PROFILES` (`combat/immediate_reactions.ts`, `lethal_interception.ts`, `roll_intervention.ts`, `maneuvers_conditions.ts`, `grapple_resolver.ts`, `bull_rush_resolver.ts`)**: Extract a shared `evaluateReactionCandidates` policy/prompt/budget orchestrator eliminating 8 parallel reaction loops and 6 duplicate `PendingReactionPrompt` builders (consuming `M254b`'s `resolvePoolActionBehaviorProfile`); collapse 20 `maneuver ===` checks into `COMBAT_MANEUVER_PROFILES` + outcome strategy map.
-- [ ] **Task 254c.2 — Unified Breath/Special Attack Engine, Shared Melee/Ranged Phases & Turn-Budget SPOC (`combat/breath_weapon_resolver.ts`, `combat_exchange_*.ts`, `cartridge/dnd35e_ranged_adapter.ts`, `dnd35e_combat_adapter.ts`, `dnd35e_melee_helpers.ts`, `combat/maneuver_resolver.ts`, `cartridge/dnd35e_turn_budget.ts`)**: Unify `executeDragonBreathWeaponMode` and `executeLiveDnD35eSpecialAttackUnit` through one AoE/save/evasion/payload engine; share modality-agnostic pre/post strike phases between melee and ranged adapters while fixing Rule #22 budget-before-reach/card-expenditure leaks (`B9`); extract `resolveIntentActionCostProfile` SPOC, shared aura footprint-distance helper (keeping Passive/Proximity/Field auras as 3 horizon-distinct resolvers), `perception_check_resolver.ts` Rule #22 ordering, `rust_equipment` rider hook, and weapon charge-multiplier trait (replacing literal `'lance'`).
-
-## ⬜ Milestone 254d: Tier 1/2 Environmental, Hazard, Material & Corpse Profiles
-
-Eliminate string-sniffing and hardcoded material/creature taxonomies across fields, fluids, crossings, floor hazards, special materials, and corpse harvesting.
-
-- [ ] **Task 254d.1 — `FieldBehaviorProfile`, `FluidBehaviorProfile` & `CrossingBehaviorProfile` (`field.system.ts`, `physics/fluid_physics.ts`, `physics/temperature_physics.ts`, `physics/chunk_catchup.ts`, `crossing.system.ts`, `movement_displacement.ts`, `rest.system.ts`)**: Replace 15+ `fieldType.includes(...)` sniffs, magic `=== 2` magma literal, and hardcoded `'frozen ice sheet'` expiry message with single-point profile resolvers and shared `findFireFieldId` / chemistry tags.
-- [ ] **Task 254d.2 — Declarative Floor Hazards, Tool-Apply Strategies, Data-Driven Special Materials & Tag-Driven Corpse Harvesting (`combat/floor_hazard_*.ts`, `combat/splash_weapon_resolver.ts`, `skills/dungeon_skill_verbs.ts`, `utils/material_registry.ts`, `equipment/special_materials.ts`, `corpse.system.ts`)**: Move floor-hazard deployment/step traits into `FieldDefinition`/`ItemDefinition` + `TOOL_APPLY_STRATEGIES` (removing 4× duplicated hazard tag lists); extend `material_registry.ts` traits and replace 3 parallel `switch (material)` blocks in `special_materials.ts`; replace 11 hardcoded `creatureType` checks in Tier 1 `corpse.system.ts` with a tag-driven default harvest table.
-
-## ⬜ Milestone 254e: Tier 1 Social Actions, Companion Stances, AI Mental Breaks, Quests & Event Propagation
-
-Remove content-ID branching and live bugs across social actions, companion AI, mental breaks, quests, and gossip/knowledge (`B4`, `B7`).
-
-- [ ] **Task 254e.1 — Declarative Social Action Profiles & Rule #22 Hardening (`systems/social/social_action_executor.ts`, `dialogue.system.ts`, `types/campaign/social.ts`, `religion.system.ts`, `ending/succession.system.ts`)**: Add orthogonal behavioral traits to `SocialActionDefinition` + single-point `resolveSocialActionBehaviorProfile(def)` + `SecretHookHandler` strategy map + `resolveSecretCategoryProfile` (eliminating 31 hardcoded `actionId ===` checks); enforce Rule #22 so gifts/hooks (`B4`) and rival-altar offerings (`religion.system.ts:1038–1046`) are never consumed on blocked/failed actions; drive `succession.system.ts` kin/spouse checks from `BondTypeDefinition.roleTags`.
-- [ ] **Task 254e.2 — Companion Stances/Roles, Mental Break Fix, Quest Objective Profiles & Gossip/Knowledge SPOC (`ai/`, `systems/ai.system.ts`, `companion_commands.system.ts`, `labor/settlement.system.ts`, `psychology/`, `quest.system.ts`, `procedural-quest.system.ts`, `labor/settlement_hubs.ts`, `gossip.system.ts`, `knowledge.system.ts`)**: Add `resolveCompanionStanceProfile` & `resolveControllerRoleProfile` (replacing 24 scattered checks); route `ai.system.ts` mental breaks through `resolveMentalBreakKinds` + unify `preferences.system.ts` inspiration multipliers + support stateful `BEHAVIOR_REGISTRY` handlers (fixing `B7`: `Tantrum` silent `wander` fallthrough); add `resolveQuestObjectiveBehaviorProfile`; extract shared `resolveEventPropagationContext` eliminating `gossip.system.ts` / `knowledge.system.ts` drift.
-
-## ⬜ Milestone 254f: Tier 1 Declarative Interaction Verb Registry (`apply.system.ts`) & Minor SPOC Cleanups
-
-Decompose the 1,293-line `apply.system.ts` dual-waterfall monolith and finish remaining low-risk SPOC hygiene.
-
-- [ ] **Task 254f.1 — `VerbHandlerDescriptor` Registry for `apply.system.ts`**: Decompose the mirrored `processApplyIntent` (798 LOC) + `collectRawValidVerbsForTarget` (145 LOC) waterfalls + `TOUCH_INTERACTION_VERBS` into paired `{ match, requiresReach, isValid, execute }` handler descriptors so validity and execution stay guaranteed in sync while keeping the `activeRuleset.resolveApplyIntent` IoC boundary intact.
-- [ ] **Task 254f.2 — Low-Risk SPOC Hygiene (`site_materializer.ts`, `durability.system.ts`, `classic_stats.ts`, `zap.system.ts`, `friendly_fire.ts`, `lifecycle.system.ts`, `field.system.ts`)**: Add `SITE_DELTA_BEHAVIOR_PROFILES` (`site_materializer.ts`), lookup maps for durability tool roles/wear triggers, shared `accumulateClassicStatModifier` (`classic_stats.ts`), shared `resolveItemDisplayName` (4 sites), shared `collectConeTiles` (`zap.system.ts` + `friendly_fire.ts`), unified `isOffensiveItemEffect` (`friendly_fire.ts` + `lifecycle.system.ts`), and replace `parseSimpleDiceTotal` with `rollDeterministicDice`.
+/** Appends a single `DamageInstance` to `targetId`'s `ComponentType.Damage` queue. */
+export function queueDamageInstance(
+  state: GameState,
+  targetId: EntityId,
+  instance: DamageInstance
+): GameState {
+  return queueDamageInstances(state, targetId, [instance]);
+}
 ```
 
-### Step 3 — Append Decision 36 to `docs/DECISIONS.md`
-Record **Decision 36: Phase 66 Behavioral-Trait Audit Boundaries, `M254a–254f` Allowlist-Preserving Numbering, Additive Psionics `effectUnits` (Option B), and Explicit "Keep As-Is" Guardrails** immediately after Decision 35.
+#### 1B. `src/systems/inventory/item_charges.ts` *(new leaf file, ~80 LOC)*
+```ts
+import { addComponent, getComponent, removeEntity } from '../../core/ecs/ecs_core.ts';
+import {
+  ComponentType,
+  type InventoryComponent,
+  type ItemComponent
+} from '../../types/components.types.ts';
+import type { EntityId, GameState } from '../../types/game-state.types.ts';
+
+/** Policy applied when an item's remaining charges drop to `<= 0`. */
+export type ItemChargeDepletionMode = 'destroy' | 'keep_at_zero';
+
+/** Options controlling `consumeItemChargeOrRemove`. */
+export interface ConsumeItemChargeOptions {
+  /** Number of charges/units to deduct (defaults to `1`). */
+  readonly count?: number | undefined;
+  /** Fallback charge count when `ItemComponent.charges` is omitted (e.g., `def.consumable?.charges ?? 1`). */
+  readonly fallbackInitialCharges?: number | undefined;
+  /** Whether reaching `<= 0` removes the item from inventory & ECS (`'destroy'`, default) or keeps it at `0` (`'keep_at_zero'`). */
+  readonly onDepleted?: ItemChargeDepletionMode | undefined;
+}
+
+/** Structured result from `consumeItemChargeOrRemove`. */
+export interface ConsumeItemChargeResult {
+  readonly state: GameState;
+  readonly consumed: boolean;
+  readonly depleted: boolean;
+  readonly remainingCharges: number;
+}
+
+/**
+ * Canonical Tier 1 item charge-decrement and depletion SPOC.
+ * Decrements `charges` on `itemEntityId` by `count`, removing it from `ownerId`'s inventory and ECS
+ * when depleted (`onDepleted: 'destroy'`), or clamping to `0` (`onDepleted: 'keep_at_zero'`).
+ */
+export function consumeItemChargeOrRemove(
+  state: GameState,
+  ownerId: EntityId | undefined,
+  itemEntityId: EntityId,
+  options?: ConsumeItemChargeOptions
+): ConsumeItemChargeResult {
+  const count = Math.max(1, Math.floor(options?.count ?? 1));
+  const onDepleted = options?.onDepleted ?? 'destroy';
+  const itemComp = getComponent(state, itemEntityId, ComponentType.Item) as ItemComponent | undefined;
+
+  if (!itemComp) {
+    // Allow non-Item organic entities (e.g. corpses scavenged via `eat`) to be destroyed cleanly when `onDepleted === 'destroy'`
+    if (onDepleted === 'keep_at_zero') {
+      return { state, consumed: false, depleted: false, remainingCharges: 0 };
+    }
+    let nextState = state;
+    if (ownerId !== undefined) {
+      const inv = getComponent(nextState, ownerId, ComponentType.Inventory) as InventoryComponent | undefined;
+      if (inv && inv.items.includes(itemEntityId)) {
+        nextState = addComponent(nextState, ownerId, {
+          ...inv,
+          items: inv.items.filter((id) => id !== itemEntityId)
+        });
+      }
+    }
+    nextState = removeEntity(nextState, itemEntityId);
+    return { state: nextState, consumed: true, depleted: true, remainingCharges: 0 };
+  }
+
+  const currentCharges = itemComp.charges ?? options?.fallbackInitialCharges ?? 1;
+  const remainingCharges = Math.max(0, currentCharges - count);
+
+  if (remainingCharges > 0) {
+    const nextState = addComponent(state, itemEntityId, { ...itemComp, charges: remainingCharges });
+    return { state: nextState, consumed: true, depleted: false, remainingCharges };
+  }
+
+  if (onDepleted === 'keep_at_zero') {
+    const nextState = addComponent(state, itemEntityId, { ...itemComp, charges: 0 });
+    return { state: nextState, consumed: true, depleted: true, remainingCharges: 0 };
+  }
+
+  let nextState = state;
+  if (ownerId !== undefined) {
+    const inv = getComponent(nextState, ownerId, ComponentType.Inventory) as InventoryComponent | undefined;
+    if (inv && inv.items.includes(itemEntityId)) {
+      nextState = addComponent(nextState, ownerId, {
+        ...inv,
+        items: inv.items.filter((id) => id !== itemEntityId)
+      });
+    }
+  }
+  nextState = removeEntity(nextState, itemEntityId);
+  return { state: nextState, consumed: true, depleted: true, remainingCharges: 0 };
+}
+```
+
+#### 1C. `src/systems/effects/activation_budget.ts` *(Rule #22 Validate / Commit Split)*
+```ts
+/** Pure read-only validation result for an item or ability activation budget (Rule #22). */
+export interface ActivationBudgetValidationResult {
+  readonly allowed: boolean;
+  readonly refreshedBudget?: ActivationBudgetState | undefined;
+  readonly remainingIfCommitted: number;
+  readonly reason?: string | undefined;
+}
+
+/** Read-only Rule #22 precondition check for an item's calendar activation budget. */
+export function validateItemActivationBudget(
+  state: Readonly<GameState>,
+  itemEntityId: EntityId,
+  def: ActivationBudgetDefinition
+): ActivationBudgetValidationResult {
+  const itemComp = getComponent(state, itemEntityId, ComponentType.Item) as ItemComponent | undefined;
+  if (!itemComp) {
+    return { allowed: false, remainingIfCommitted: 0, reason: 'Item not found.' };
+  }
+  const refreshed = refreshActivationBudgetState(state, itemComp.activationBudget, def);
+  if (refreshed.usesRemaining <= 0) {
+    const periodLabel = formatBudgetPeriodLabel(def.period, def.customPeriodTurns);
+    return {
+      allowed: false,
+      refreshedBudget: refreshed,
+      remainingIfCommitted: 0,
+      reason: `Activation budget exhausted (${def.maxUses}/${periodLabel}).`
+    };
+  }
+  return {
+    allowed: true,
+    refreshedBudget: refreshed,
+    remainingIfCommitted: refreshed.usesRemaining - 1
+  };
+}
+
+/** Rule #22 commit step decrementing 1 use from an item's calendar activation budget after execution succeeds. */
+export function commitItemActivationBudget(
+  state: GameState,
+  itemEntityId: EntityId,
+  def: ActivationBudgetDefinition
+): ConsumeActivationBudgetResult { ... }
+
+/** Read-only Rule #22 precondition check for an actor's per-ability calendar activation budget. */
+export function validateActorAbilityActivationBudget(
+  state: Readonly<GameState>,
+  actorId: EntityId,
+  budgetKey: string,
+  def: ActivationBudgetDefinition
+): ActivationBudgetValidationResult { ... }
+
+/** Rule #22 commit step decrementing 1 use from an actor's per-ability calendar activation budget after execution succeeds. */
+export function commitActorAbilityActivationBudget(
+  state: GameState,
+  actorId: EntityId,
+  budgetKey: string,
+  def: ActivationBudgetDefinition
+): ConsumeActivationBudgetResult { ... }
+```
+*(Old-brain eviction: remove unused `consumeItemActivationBudget` and `consumeActorAbilityActivationBudget` so zero dead exports remain.)*
+
+#### 1D. `src/types/campaign/entity.ts` *(Declarative `StatusStackingMode` Schema)*
+```ts
+/** Canonical declarative stacking modes when re-applying an existing status effect. */
+export const StatusStackingModeSchema = z.enum(['refresh_max', 'replace', 'stack_instances', 'extend']);
+export type StatusStackingMode = z.infer<typeof StatusStackingModeSchema>;
+
+// Inside StatusEffectDefinitionSchema:
+stackingMode: StatusStackingModeSchema.optional(),
+```
+
+---
+
+### Step 2 — Task 254a.1: Status Stacking, Metadata Merge, Temporal Unification & SPOC Routing
+
+#### 2A. `src/systems/status/status_condition_semantics.ts` & `src/systems/status/status_apply.ts` (`B1`)
+- Add optional `readonly stackingMode?: StatusStackingMode | undefined;` to `ActiveStatusEffectMetadata`.
+- Define compile-time-verified payload key table inside `status_apply.ts`:
+```ts
+type ActiveStatusPayloadMetadata = Omit<
+  ActiveStatusEffectMetadata,
+  'replaceExisting' | 'allowMultipleInstances' | 'stackingMode'
+>;
+
+/** Compile-time exhaustive key registry preventing create-vs-refresh metadata field drift (`B1`). */
+const ACTIVE_STATUS_PAYLOAD_KEYS = {
+  displayName: true,
+  summary: true,
+  polarity: true,
+  color: true,
+  sourcePath: true,
+  casterLevel: true,
+  linkedConditionId: true,
+  grantedTags: true,
+  isPermanent: true,
+  breakOnHitSourceEntityId: true,
+  contingency: true,
+  dischargePayload: true,
+  dynamicEnergyResistances: true,
+  energyAbsorptionRemaining: true,
+  remainingTurnLevels: true,
+  modalRequiredStanceTag: true,
+  expireTurningWhenDepleted: true,
+  modalSpellId: true,
+  activeModeId: true,
+  grantedBreathModes: true,
+  ongoingBurn: true,
+  declaredRollBonus: true,
+  dismissible: true,
+  remainingCharges: true,
+  maxCharges: true,
+  chargeRefreshCycle: true,
+  triggerRelease: true,
+  sightAnchoredToEntityId: true,
+  afterSightLostRounds: true,
+  sightLostRemainingRounds: true,
+  progressionState: true,
+  baseStatusId: true,
+  onExpireConditionId: true,
+  onExpireDurationRounds: true,
+  onExpireSuppressedByTags: true,
+  saveReplacementRoll: true,
+  saveReplacementEffectTagsAny: true,
+  auraAnchor: true,
+  grantedModifiers: true,
+  ageYearsDelta: true,
+  ageStageOffset: true,
+  grantedTempHpAmount: true,
+  abilityDamageAbsorptionRemaining: true,
+  breaksOnHostileAction: true,
+  decoyPool: true,
+  onMovementStepDamage: true,
+  illusionMask: true
+} as const satisfies Record<keyof ActiveStatusPayloadMetadata, true>;
+
+const ACTIVE_STATUS_PAYLOAD_KEY_LIST = Object.keys(ACTIVE_STATUS_PAYLOAD_KEYS) as ReadonlyArray<
+  keyof ActiveStatusPayloadMetadata
+>;
+
+function buildStatusMetadataPatch(metadata: ActiveStatusEffectMetadata | undefined): Partial<ActiveStatusPayloadMetadata> {
+  if (!metadata) return {};
+  const patch: Record<string, unknown> = {};
+  for (const key of ACTIVE_STATUS_PAYLOAD_KEY_LIST) {
+    const value = metadata[key];
+    if (value !== undefined) {
+      patch[key] = value;
+    }
+  }
+  return patch as Partial<ActiveStatusPayloadMetadata>;
+}
+```
+- Resolve stacking mode cleanly in one function:
+```ts
+export function resolveStatusStackingMode(
+  def: StatusEffectDefinition | undefined,
+  metadata: ActiveStatusEffectMetadata | undefined
+): StatusStackingMode {
+  if (metadata?.stackingMode !== undefined) return metadata.stackingMode;
+  if (metadata?.allowMultipleInstances === true) return 'stack_instances';
+  if (metadata?.replaceExisting === true) return 'replace';
+  return def?.stackingMode ?? 'refresh_max';
+}
+```
+- Dispatch existing-entry resolution through `STATUS_STACKING_STRATEGIES: Record<StatusStackingMode, StatusStackingStrategyFn>`:
+  - `'stack_instances'`: allocates next unique `${effectId}#${seq}`, sets `baseStatusId: resolvedBaseId`, appends new instance.
+  - `'replace'`: appends old entry to `expiredHistory` (`'replaced'`), replaces entry in-place preserving `interaction ?? existing.interaction`.
+  - `'refresh_max'`: keeps `existing`, updates `duration: Math.max(existing.duration, duration)`, updates `sourceEntityId` / `hasSecondaryStage` / `interaction`, and spreads the **identical** `metadataPatch` (fixing all 8 dropped `B1` fields!).
+  - `'extend'`: identical to `'refresh_max'` except `duration: existing.duration + duration` (additive duration; respects `isPermanent`).
+
+#### 2B. `src/systems/status/status_tick.ts` *(Unified `evaluateStatusTemporalStep`)*
+- Extract a single `evaluateStatusTemporalStep` helper shared by `tickActorStatusEffectsSingleTurn` (`step = 1`) and `advanceActorStatusEffectsByTurns` (`step = k`):
+  - Handles progression countdown (`turnsUntilNextCheck - step`), legacy `secondaryTriggerAfterTurns` (`elapsedTurns + step` + `evaluateStatusSecondaryStageTick` + full `sourceEntityId`/`interaction` provenance), and expiry transitions (`auraAnchor` → `sightAnchoredToEntityId` → `isPermanent` → `duration - step`).
+  - Routes all queued status damage through `queueDamageInstance` (`src/systems/combat/damage_queue.ts`), eliminating the duplicate bulk damage write and restoring `sourceEntityId`/`interaction` provenance on bulk-triggered secondary stages.
+  - Keeps `advanceActorStatusEffectsByTurns`'s $O(k)$ jump loop (`hasPerTurnStatusActivity` + `getNextStatusProgressionJumpCap` + `shortestSuspendingWard`) 100% intact.
+
+#### 2C. Status SPOC Routing (`rest.system.ts`, `trigger/systemic.ts`, `healing.system.ts`, `reproduction.system.ts`) (`B10`)
+- **`src/systems/rest.system.ts`:**
+  - `wakeSleepingActor`: route through `removeStatusEffect(state, sleeperId, SLEEPING_STATUS_ID, 'removed')` (and also remove any stacked `baseStatusId === SLEEPING_STATUS_ID` if present).
+  - `evaluateRestSafety` (`L262–280`): compute `const suspended = collectSuspendedStatusSets(statusComp.activeEffects)`, use `resolveStatusDefForEffect(state, eff)`, and `if (isStatusEffectSuspended(eff, def, suspended)) continue;`.
+- **`src/systems/trigger/systemic.ts`:**
+  - `applyHealAndCureConsequence` (`L208–220`): collect matching `eff.effectId`s where `cureSet.has(eff.effectId) || (eff.baseStatusId !== undefined && cureSet.has(eff.baseStatusId))` and remove each via `removeStatusEffect(nextState, targetEntityId, matchedId, 'cured')`.
+- **`src/systems/healing.system.ts`:**
+  - `resolveActorVitalityProfile` (`L113–134`): compute `const suspended = collectSuspendedStatusSets(activeEffects)`, use `resolveStatusDefForEffect(state, active)`, and skip when `isStatusEffectSuspended(active, def, suspended)`.
+- **`src/systems/lifecycle/reproduction.system.ts`:**
+  - `resolveEffectiveFertility` (`L172–182`): compute `const suspended = collectSuspendedStatusSets(statuses.activeEffects)`, use `resolveStatusDefForEffect(state, active)`, and skip when `isStatusEffectSuspended(active, def, suspended)`.
+
+---
+
+### Step 3 — Task 254a.2: Consumable Activation SPOC, Activation Budget Rule #22, Trap Rule #22 & Charge Consolidation
+
+#### 3A. `src/systems/effects.system.ts` (`activateConsumableItem`, `processUseItemIntent`, `processUseAbilityIntent`) (`B3`, `B8`)
+- Add canonical `activateConsumableItem(state, params)`:
+  1. **Validate (read-only):** Resolve `itemComp`, `itemDef.consumable`, `effectDef`, `budgetDef = itemDef.activationBudget ?? effectDef?.activationBudget`. If `budgetDef`, call `validateItemActivationBudget(state, itemEntityId, budgetDef)`. On `!allowed`, return `{ state: reportedState, success: false, blockedByBudget: true, reason }` — zero state mutated!
+  2. **Execute:** Identify item if `identifyForActor` (player or inventory use), emit log message according to `logMessageMode` (`'inventory' | 'apply' | 'silent'`), call `applyItemEffect(nextState, userId, itemDef.consumable.effectId, itemNameFinal, targetActorId, { itemEntityId, ...(itemDef.category !== undefined ? { itemCategory: itemDef.category } : {}) })`, then invoke `getActiveRuleset(nextState).onItemConsumed?.(nextState, { consumerId: userId, targetId: targetActorId ?? userId, itemEntityId, verb }) ?? nextState`!
+  3. **Commit:** If `budgetDef`, call `commitItemActivationBudget(nextState, itemEntityId, budgetDef)`. If `consumeCharges !== false`, check `hasExplicitFiniteCharges = latestItemComp.charges !== undefined || itemDef.consumable.charges !== undefined`; if `!budgetDef || hasExplicitFiniteCharges`, call `consumeItemChargeOrRemove(nextState, ownerId, itemEntityId, { fallbackInitialCharges: itemDef.consumable.charges ?? 1 })`.
+- Rewrite `processUseItemIntent` to validate inventory slot + non-consumable message, then delegate directly to `activateConsumableItem` (fixing dropped `onItemConsumed` in `B8`!).
+- Fix `processUseAbilityIntent` (`B3`) with strict **Validate → Execute → Commit**:
+  1. **Validate (read-only):** If `budgetDef`, call `validateActorAbilityActivationBudget(state, intent.entityId, budgetKey, budgetDef)`. On `!allowed`, return `{ state: addMessage(state, reason, ...), success: false, reason }` without mutating state.
+  2. **Execute on clean `state`:** Call `activeRuleset.resolveUseAbility(state, intent)`. If `rulesetOutcome !== null`:
+     - If `!rulesetOutcome.success`: return `{ state: rulesetOutcome.state, success: false }` immediately (zero budget committed!).
+     - If `rulesetOutcome.success`: commit `commitActorAbilityActivationBudget` ONLY when `budgetDef !== undefined` and the handler did not merely open an interactive selection prompt (`!(state.targetingMode === undefined && rulesetOutcome.state.targetingMode !== undefined)` and `!(state.uiMode !== UIMode.CartridgeModal && rulesetOutcome.state.uiMode === UIMode.CartridgeModal)`).
+  3. **Fallback Console execution:** Run `applyItemEffect`, commit `commitActorAbilityActivationBudget` (if `budgetDef`), and apply AI `intent.cooldown`.
+
+#### 3B. `src/systems/reaction.system.ts`, `src/systems/trigger/player.ts` & `src/systems/apply.system.ts` (`B8`)
+- **`src/systems/reaction.system.ts`:**
+  - Extend `processReactions` return type to `{ state: GameState; success: boolean; blocked?: boolean | undefined }`.
+  - Before executing `winningReaction.consequences`, if any consequence has `type === 'apply_item_effect'` targeting an item entity with a `budgetDef`, run read-only `validateItemActivationBudget`. If `!allowed`, report/log the exhaustion reason once and return `{ state: blockedState, success: false, blocked: true }`.
+- **`src/systems/apply.system.ts`:**
+  - At `L852`: if `result.blocked === true`, return `{ state: result.state, success: false }` immediately (no fallthrough, no double-log, no turn burned).
+  - At `L917–1010`: replace inline consumable activation/budget/charge block with `activateConsumableItem`.
+  - At `L1039–1054` (organic scavenge): replace inline charge/inventory removal with `consumeItemChargeOrRemove`.
+- **`src/systems/trigger/player.ts`:**
+  - `apply_item_effect`: delegate to `activateConsumableItem(state, { userId: sourceId, targetActorId: effectTargetId, itemEntityId, verb: 'apply', consumeCharges: false, logMessageMode: 'silent' })` — guarantees `activationBudget`, `activationContext`, identification, and `onItemConsumed` even for standalone triggers.
+  - `consume_item`: resolve `budgetDef` and `hasExplicitFiniteCharges = itemComp.charges !== undefined || itemDef?.consumable?.charges !== undefined`. If `!budgetDef || hasExplicitFiniteCharges`, call `consumeItemChargeOrRemove(state, sourceId, itemEntityId, { fallbackInitialCharges: itemDef?.consumable?.charges ?? 1 })`, then emit `ItemUsed`.
+
+#### 3C. Remaining Charge-Deduction Sites (`light_emitter.system.ts`, `durability.system.ts`, `disguise.system.ts`, `religion.system.ts`, `social_action_executor.ts`, `zap.system.ts`) (`B8`)
+- `light_emitter.system.ts:643–650`: replace unconditional inventory filter + `removeEntity` with `consumeItemChargeOrRemove(nextState, actorId, fuelItemEntityId)` — fixes multi-charge oil flask deletion (`B8`)!
+- `durability.system.ts:578–593`: replace inline spike charge/removal block with `consumeItemChargeOrRemove(nextState, actorId, resolvedSpikeId)`.
+- `disguise.system.ts:125–142`: when `itemComp?.charges !== undefined`, call `consumeItemChargeOrRemove(nextState, actorId, toolEntityId)`.
+- `religion.system.ts:753–771`: replace `consumeOneOfferedItemFromInventory` body (or callers) with `consumeItemChargeOrRemove(state, actorId, itemEntityId)`.
+- `social_action_executor.ts:1108–1126`: replace `consumeOneGiftItemFromInventory` body (or callers) with `consumeItemChargeOrRemove(state, giverId, itemEntityId)`.
+- `zap.system.ts:203–205`: replace `addComponent(... charges: currentCharges - 1)` with `consumeItemChargeOrRemove(nextState, intent.entityId, intent.toolEntityId, { fallbackInitialCharges: currentCharges, onDepleted: 'keep_at_zero' })`.
+
+#### 3D. Trap `captureProfile` Rule #22 Fix (`src/systems/trigger/systemic.ts:74–148`) (`B2`)
+- Move the read-only `captureProfile` tag-evaluation block (`allowedTargetTagsAny` / `excludedTargetTagsAny` against `Tags` + `StatusEffects.grantedTags` + `ruleset.resolveActorEffectiveTags`) **above** `const nextTrap: TrapComponent = ...` and `addComponent(Renderable)`.
+- If `!allowedOk || excludedHit`, `continue` immediately on clean `nextState`—leaving the trap armed, hidden, with unchanged `triggerCount` / `cooldownUntilTurn`, and emitting no `TrapTriggered` event!
+
+---
+
+### Step 4 — Migrate All 17 Tier 1 `DamageComponent` Sites to `queueDamageInstance` / `queueDamageInstances`
+Route all 17 Tier 1 sites across 13 files (`effects.system.ts`, `spatial_effects.ts` [2], `status_tick.ts` [unified], `healing.system.ts` [`queueDamageInstances`], `trigger/systemic.ts`, `trigger/systemic_entity.ts`, `projectile.system.ts`, `fluid_physics.ts`, `gravity.system.ts`, `breath.system.ts`, `lifecycle.system.ts`, `field.system.ts` [2], `map/structural_support.ts` [2]) through `src/systems/combat/damage_queue.ts`, removing unused `DamageComponent` imports where appropriate.
+
+---
+
+### Step 5 — `default` Campaign Showcase & SSOT Metadata Sync
+- Showcase declarative `stackingMode` on an existing appropriate `default` campaign status (e.g., `"stackingMode": "refresh_max"` or `"extend"` on a non-breaking status, or check `default/status.json` so zero existing tests change behavior—specifically `"stackingMode": "refresh_max"` on `burning` or `"stackingMode": "extend"` on a newly added showcase status if needed; wait: adding `"stackingMode": "refresh_max"` on an existing status like `haste` or `antitoxin` proves the JSON field validates cleanly in `run-validator.ts --all` with zero gameplay regression, while our live-pipeline test exercises all 4 modes `'refresh_max' | 'replace' | 'stack_instances' | 'extend'`!).
+- Register new modules `src/systems/combat/damage_queue.ts` and `src/systems/inventory/item_charges.ts` and update modified entries (`activation_budget.ts`, `status_apply.ts`, `status_tick.ts`, `effects.system.ts`) in `docs/ssot/ssot_console.json`, then run `bun scripts/map-codebase.ts` to regenerate `docs/SSOT_*.md`.
+
+---
+
+### Step 6 — Authentic Live-Pipeline Test Suite & 8-Stage Verification
+Create `tests/dnd35e/m254a_tier1_status_activation_spoc.test.ts` and run `./verify.sh` across all 8 stages.
+
+---
+
+## 5. Cascading Effects & Dependency Check
+
+| Check Dimension | Verified Result |
+| --- | --- |
+| **Downward Acyclic Dependencies (`lint:arch`)** | `damage_queue.ts` and `item_charges.ts` depend ONLY on `src/core/ecs/ecs_core.ts` and `src/types/*` (pure leaf modules). `effects.system.ts` imports `activation_budget.ts`, `item_charges.ts`, `damage_queue.ts`; `apply.system.ts`, `trigger/player.ts`, `zap.system.ts` import `effects.system.ts` — strictly acyclic! |
+| **Orphan / Dead Exports (`lint:orphans`, `lint:deadcode`)** | Old `consumeItemActivationBudget` and `consumeActorAbilityActivationBudget` are evicted (0 external imports). Every new export (`queueDamageInstance`, `queueDamageInstances`, `consumeItemChargeOrRemove`, `validate*ActivationBudget`, `commit*ActivationBudget`, `activateConsumableItem`, `resolveStatusStackingMode`) is directly called from live `src/` chains. |
+| **Save-Schema Backward Compatibility** | Zero breaking changes to `ActiveStatusEffect`, `ItemComponent`, `ActorComponent`, `TrapComponent`, or `DamageComponent` JSON shapes. `StatusEffectDefinition.stackingMode` is optional and defaults to `'refresh_max'`. |
+| **Editor & Validator Parity** | `StatusStackingModeSchema` is declared directly on `StatusEffectDefinitionSchema` (`src/types/campaign/entity.ts`), automatically surfacing in `schema_metadata_index.ts` and `run-validator.ts --all`. |
+| **Content Parity Gate (`[5d/8] lint:parity`)** | Remains at **0 blocking findings, 0 Tier A/C drift, 72 allowlisted, 0 stale**. |
+| **File Length Hygiene (`lint:filelength`)** | New files (`damage_queue.ts` ~45 LOC, `item_charges.ts` ~80 LOC) are well under 300 LOC; `status_apply.ts` and `status_tick.ts` **shrink** significantly; `effects.system.ts`, `apply.system.ts`, `trigger/player.ts` stay cleaner or smaller. |
+
+---
+
+## 6. Authentic Live-Pipeline Test Strategy
+
+Create **`tests/dnd35e/m254a_tier1_status_activation_spoc.test.ts`** using real D&D 3.5e character creation (`applyCharacterCreationToPlayer`), real item granting (`grantItemToActorInventory`), real `dispatchAction` / `processUseItemIntent` / `processApplyIntent` / `processTraps` / `processStatusEffectsTick` / `advanceWorldTimeBulk` / `refuelLightEmitter`, and real JSON save/load round-trips (`JSON.parse(JSON.stringify(state))`):
+
+1. **`B1` Regression + Declarative `stackingMode` ("New Content Mod" Litmus Test):**
+   - Refresh an active status carrying all 8 previously dropped fields (`energyAbsorptionRemaining`, `declaredRollBonus`, `ageYearsDelta`, `ageStageOffset`, `breaksOnHostileAction`, `decoyPool`, `onMovementStepDamage`, `illusionMask`) via `applyStatusEffect` → verify **all 8 fields** survive and update cleanly (fail-before / pass-after).
+   - Add custom modded statuses in `campaign.status` with `"stackingMode": "extend"`, `"stackingMode": "replace"`, and `"stackingMode": "stack_instances"` (zero `.ts` edits) → verify additive duration (`3 + 4 = 7`), replacement history (`reason: 'replaced'`), and `#2` instance stacking with `baseStatusId`.
+2. **Unified `status_tick.ts` Temporal Step & `B10` SPOC Routing:**
+   - Verify bulk jump (`advanceActorStatusEffectsByTurns(state, actorId, 10)`) across a delayed secondary-stage poison preserves `sourceEntityId` and `interaction` provenance on the queued `DamageInstance`.
+   - Verify `wakeSleepingActor` and `applyHealAndCureConsequence` remove stacked statuses, record `expiredHistory` (`'removed'` / `'cured'`), and invoke `onStatusEffectExpired` (revoking `sourcePath` modifiers).
+   - Verify suspended statuses (`Delay Poison` ward) do **not** block `evaluateRestSafety`, do **not** modify `resolveActorVitalityProfile`, and do **not** modify `resolveEffectiveFertility`; meanwhile unsuspended stacked `effectId#2` statuses (`baseStatusId`) **do** apply in all 3 systems.
+3. **`B2` Trap `captureProfile` Rule #22 Regression:**
+   - Place an armed, hidden capture snare (`allowedTargetTagsAny: ['animal']`) on a tile; step a real D&D 3.5e Human Fighter onto it via `processTraps` → verify trap remains `armed: true`, `triggered: false`, `triggerCount: 0`, no `Renderable` added, no `TrapTriggered` event emitted. Then step a wolf (`tags: ['animal']`) onto the same tile → verify snare fires, restrains wolf, disarms, and reveals!
+4. **`B3` `processUseAbilityIntent` Rule #22 Regression:**
+   - Dispatch a `UseAbilityIntent` with `activationBudget: { period: 'day', maxUses: 1 }` targeting a failing `resolveUseAbility` handler (e.g., an ability that returns `{ state, success: false }`) → verify `abilityActivationBudgets` is NOT decremented (`usesRemaining` stays intact / unburned); then succeed and verify budget decrements to `0`, blocking the next attempt.
+5. **`B8` Consumable SPOC, `reactions.json:use_consumable`, Tainted Food & Multi-Charge Oil Regression:**
+   - Taint a consumable apple with ingested poison metadata (`DND35E_TAINT_METADATA_KEY.AfflictionId`) and consume it via `processUseItemIntent` AND via `processApplyIntent` (`verb: 'apply'`, matching `reactions.json:use_consumable`) → verify `onDnD35eItemConsumed` fires in BOTH paths and exposes the real D&D 3.5e character to the affliction!
+   - Test a hybrid `category: 'consumable'` item with `activationBudget: { period: 'day', maxUses: 1 }` AND `charges: 3` through `processApplyIntent` (`verb: 'apply'`): Use #1 succeeds (`usesRemaining: 0`, `charges: 2`); Use #2 same day is blocked cleanly (`success: false`, `charges` stays `2`, no double log, no `ItemUsed` event).
+   - Refuel an oil lantern using a 3-charge oil flask via `refuelLightEmitter` → verify flask survives in inventory with `charges: 2` instead of being deleted!
+   - Zap a 2-charge wand via `processWandZap` twice → verify wand remains in inventory with `charges: 0` (`onDepleted: 'keep_at_zero'`).
+6. **`queueDamageInstance` + Save/Load Round-Trip:**
+   - Verify multiple damage sources append cleanly onto one `DamageComponent`, and serialize/deserialize the mutated `GameState` cleanly via `JSON.stringify` / `JSON.parse` (with `Set`/`Map` helpers or component snapshots) verifying all status/budget/charge fields round-trip losslessly.
 
 ---
 
 ## 7. Task-Specific Planning Considerations *(Self-Extending)*
 
-1. **Allowlist & Parity Gate Invariant (`[5d/8] lint:parity`):** Confirm `docs/dnd35e/content_parity_allowlist.json` and `tests/scripts/audit_content_parity.test.ts` remain 100% untouched and green — zero edits to `M255.*` or `M256` milestone headings.
-2. **Line-Number Accuracy & Future Drift:** Every file/line citation placed in `docs/PHASE_66_BEHAVIORAL_TRAITS_AUDIT.md` will pair line numbers with exact symbol names (`processTraps`, `applyStatusEffect`, `executeDnD35eResourcePoolAbility`, `resolveMentalBreakKinds`, etc.) so future Phase 66 sessions can still grep directly to the exact site even as earlier `M254a`–`M254e` commits shift line numbers.
-3. **Mermaid Syntax Validity (`AGENTS.md` Artifacts/Docs Rules):** In `docs/PHASE_66_BEHAVIORAL_TRAITS_AUDIT.md`, quote all Mermaid node labels containing parentheses/punctuation and avoid HTML tags inside labels (`<br/>` avoided or plain quoted labels) so markdown renderers never choke on syntax.
-4. **No Accidental Code Churn or Stale SSOT:** Verify via `git status` after edits that ONLY `docs/PHASE_66_BEHAVIORAL_TRAITS_AUDIT.md`, `docs/MILESTONES.md`, `docs/DECISIONS.md`, `docs/research_notes.md`, and `docs/implementation_plan.md` are modified, then run `.\verify.bat` across all 8 stages.
+1. **P1 (`exactOptionalPropertyTypes: true` in `buildStatusMetadataPatch`):** Assigning `undefined` to optional keys fails strict `tsc`. `buildStatusMetadataPatch` MUST only assign `patch[key] = value` when `value !== undefined`, and `applyStatusEffect` must preserve `baseStatusId` whenever `resolvedEffectId !== effectId` (stacked `#2` instances) even if `metadata.baseStatusId` was omitted.
+2. **P2 (`lint:orphans` & `knip` Compliance on `activation_budget.ts`):** Because `consumeItemActivationBudget` and `consumeActorAbilityActivationBudget` have zero test or external `src/` callers outside `effects.system.ts` and `apply.system.ts`, keeping them as dead wrappers would trip `lint:orphans`. Replacing them outright with `validate*` + `commit*` keeps `lint:orphans` and `lint:deadcode` at 0 errors.
+3. **P3 (Hybrid `activationBudget` + Explicit `charges` Items Across All 3 Consumable Entry Points):** In `activateConsumableItem` and `trigger/player.ts:consume_item`, compute `hasExplicitFiniteCharges = latestItemComp.charges !== undefined || itemDef.consumable.charges !== undefined`. Pure calendar-budgeted items (`!hasExplicitFiniteCharges`) never decrement/destroy; hybrid items (`budgetDef && hasExplicitFiniteCharges`) decrement 1 charge on valid activation and 0 charges when blocked by exhausted budget (enforced by `processReactions`'s `blocked: true` short-circuit).
+4. **P4 (Stacked Status Matching in `applyHealAndCureConsequence` & `wakeSleepingActor`):** When curing status IDs (e.g., `'poison'`) or waking `'sleeping'`, match `eff.effectId === targetId || eff.baseStatusId === targetId` before invoking `removeStatusEffect(nextState, actorId, eff.effectId, reason)`, ensuring stacked `#2`/`#3` instances are cured alongside the primary instance and every removed instance records `expiredHistory` and notifies `onStatusEffectExpired`.
+5. **P5 (`status_tick.ts` Unified Temporal Step & Bulk Secondary-Stage Preservation):** In `evaluateStatusTemporalStep`, keep `isPlayer` expiry messaging, `aura_exited` vs `duration` history separation, and `sourceEntityId`/`interaction` extraction identical between `step = 1` and `step > 1`. Preserve `hasPerTurnStatusActivity` forcing `step = 1` when any active status has `perTurnDamage`, `perTurnHeal`, `auraAnchor`, or `sightAnchoredToEntityId`, so spatial/LOS anchors continue evaluating every turn while long finite/progression timers retain $O(k)$ jumps.
+
+---
+
+## 8. Approval Gate
+
+Ready to execute **Phase 3 (Implementation)** upon explicit User approval of this plan.

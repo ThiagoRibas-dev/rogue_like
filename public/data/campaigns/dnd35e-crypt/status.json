@@ -5,6 +5,7 @@
     "description": "Movement and action speed is significantly increased.",
     "color": "#feca57",
     "detrimental": false,
+    "stackingMode": "refresh_max",
     "statModifiers": {
       "speed": 30
     },

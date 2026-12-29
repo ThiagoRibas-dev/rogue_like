@@ -23,7 +23,7 @@ import {
   DEITY_OFFERING_VALUE_DIVISOR,
   DEITY_OFFERING_VALUE_MAX_BONUS
 } from '../constants/social.constants.ts';
-import { addComponent, getComponent, isPlayerEntity, queryEntities, removeEntity } from '../core/ecs/ecs_core.ts';
+import { addComponent, getComponent, isPlayerEntity, queryEntities } from '../core/ecs/ecs_core.ts';
 import { resolveEntityDisplayName } from '../core/ecs/ecs_display.ts';
 import { getActiveRuleset } from '../rulesets/registry.ts';
 import type { CampaignData } from '../types/campaign.types.ts';
@@ -46,6 +46,7 @@ import type { ConsequenceAction } from '../types/trigger.types.ts';
 import { processDamageSystem } from './damage.system.ts';
 import { processDeathSystem } from './death.system.ts';
 import { reportActorActionBlocked } from './feedback.system.ts';
+import { consumeItemChargeOrRemove } from './inventory/item_charges.ts';
 import { addMessage, MessageLogCategory } from './message.system.ts';
 import {
   canActorOfficiateRite,
@@ -754,20 +755,7 @@ function consumeOneOfferedItemFromInventory(state: GameState, actorId: EntityId,
   const inv = getComponent(state, actorId, ComponentType.Inventory) as InventoryComponent | undefined;
   if (!inv) return state;
 
-  const itemComp = getComponent(state, itemEntityId, ComponentType.Item) as ItemComponent | undefined;
-  if (itemComp?.charges !== undefined && itemComp.charges > 1) {
-    return addComponent(state, itemEntityId, {
-      ...itemComp,
-      charges: itemComp.charges - 1
-    });
-  }
-
-  let nextState = addComponent(state, actorId, {
-    ...inv,
-    items: inv.items.filter((id) => id !== itemEntityId)
-  });
-  nextState = removeEntity(nextState, itemEntityId);
-  return nextState;
+  return consumeItemChargeOrRemove(state, actorId, itemEntityId).state;
 }
 
 function collectOfferedItemTags(

@@ -9,7 +9,6 @@ import {
   ComponentType,
   type ActorComponent,
   type AIComponent,
-  type DamageComponent,
   type TacticalDoctrineComponent
 } from '../types/components.types.ts';
 import type { EntityId, GameState } from '../types/game-state.types.ts';
@@ -18,6 +17,7 @@ import type { UseAbilityIntent } from '../types/intents/combat.intents.ts';
 import type { Intent } from '../types/intents/intent.union.ts';
 import type { DisplacementContext, IntentAffordabilityEvaluation } from '../types/ruleset.types.ts';
 import { processActorBreathTick } from './breath.system.ts';
+import { queueDamageInstance } from './combat/damage_queue.ts';
 import { tickCorpseDecay } from './corpse.system.ts';
 import { processCrossingsTick } from './crossing.system.ts';
 import { processDyingAndStabilizationTick } from './death.system.ts';
@@ -179,7 +179,6 @@ export function runActorTurnEnd(state: GameState, entityId: EntityId): GameState
   const drainRes = drainDelayedDamageBufferAtTurnEnd(nextState, entityId);
   nextState = drainRes.state;
   if (drainRes.drainedAmount > 0) {
-    const existingDmg = getComponent(nextState, entityId, ComponentType.Damage) as DamageComponent | undefined;
     const drainChain = createInteractionChain(entityId, [
       {
         kind: 'effect',
@@ -187,17 +186,11 @@ export function runActorTurnEnd(state: GameState, entityId: EntityId): GameState
         effectKind: 'status'
       }
     ]);
-    nextState = addComponent(nextState, entityId, {
-      type: ComponentType.Damage,
-      instances: [
-        ...(existingDmg?.instances ?? []),
-        {
-          amount: drainRes.drainedAmount,
-          sourceEntityId: entityId,
-          tags: [CONSOLE_DAMAGE_TAG.DelayedBufferDrain, 'delayed_drain', 'untyped'],
-          interaction: drainChain
-        }
-      ]
+    nextState = queueDamageInstance(nextState, entityId, {
+      amount: drainRes.drainedAmount,
+      sourceEntityId: entityId,
+      tags: [CONSOLE_DAMAGE_TAG.DelayedBufferDrain, 'delayed_drain', 'untyped'],
+      interaction: drainChain
     });
     const actorName = resolveEntityDisplayName(nextState, entityId, 'Actor');
     nextState = addMessage(

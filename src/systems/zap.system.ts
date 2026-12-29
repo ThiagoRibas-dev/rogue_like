@@ -2,12 +2,13 @@ import { AttackDeliveryKind } from '../constants/friendly_fire.constants.ts';
 import type { GameState } from '../types/game-state.types.ts';
 import type { ApplyIntent } from '../types/intents/interaction.intents.ts';
 import { ComponentType, type ItemComponent, type PositionComponent } from '../types/components.types.ts';
-import { addComponent, getComponent, isPlayerEntity } from '../core/ecs/ecs_core.ts';
+import { getComponent, isPlayerEntity } from '../core/ecs/ecs_core.ts';
 import { resolveEntityDisplayName } from '../core/ecs/ecs_display.ts';
 import { getEntitiesAtPosition } from '../core/ecs/ecs_spatial.ts';
 import { getActiveRuleset } from '../rulesets/registry.ts';
 import { canAttackHarmTarget, isOffensiveItemEffect } from './combat/friendly_fire.ts';
 import { reportActorActionBlocked } from './feedback.system.ts';
+import { consumeItemChargeOrRemove } from './inventory/item_charges.ts';
 import { addMessage, MessageLogCategory } from './message.system.ts';
 import { getBresenhamLine } from '../utils/grid.ts';
 import { getTileDefAt } from '../map/map_accessor.ts';
@@ -201,7 +202,10 @@ export function processWandZap(state: GameState, intent: ApplyIntent): { state: 
   }
 
   if (currentCharges !== undefined) {
-    nextState = addComponent(nextState, intent.toolEntityId, { ...itemComp, charges: currentCharges - 1 });
+    nextState = consumeItemChargeOrRemove(nextState, intent.entityId, intent.toolEntityId, {
+      fallbackInitialCharges: currentCharges,
+      onDepleted: 'keep_at_zero'
+    }).state;
   }
 
   return { state: nextState, success: true };

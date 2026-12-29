@@ -23,14 +23,13 @@ import {
   type TagsComponent,
   type TemplateComponent
 } from '../types/components.types.ts';
-import { addComponent, getComponent, removeEntity, isPlayerEntity } from '../core/ecs/ecs_core.ts';
+import { getComponent, isPlayerEntity } from '../core/ecs/ecs_core.ts';
 import { resolveEntityDisplayName } from '../core/ecs/ecs_display.ts';
 import { getEntitiesAtPosition } from '../core/ecs/ecs_spatial.ts';
-import { isTileKeyInFov } from '../map/map_accessor.ts';
 import { getActiveRuleset } from '../rulesets/registry.ts';
 import { REACH_PROBE_ITEM_TAG, REACH_PROBE_MAX_RANGE_TILES } from './durability.system.ts';
-import { consumeItemActivationBudget } from './effects/activation_budget.ts';
-import { applyItemEffect } from './effects.system.ts';
+import { activateConsumableItem } from './effects.system.ts';
+import { consumeItemChargeOrRemove } from './inventory/item_charges.ts';
 import { displaceEntityStep, isEntityImmovable } from './movement_displacement.ts';
 import { computeRectDistanceTiles, getEntitySpatialProfile } from './movement_footprint.ts';
 import { processQuestEvent } from './quest.system.ts';
@@ -851,6 +850,10 @@ export function processApplyIntent(
 
   const result = processReactions(state, intent.verb, intent.entityId, intent.target, intent.toolEntityId);
 
+  if (result.blocked) {
+    return { state: result.state, success: false };
+  }
+
   if (result.success) {
     const nextState = emitInteractQuestEventIfApplicable(result.state, intent);
 
@@ -922,76 +925,26 @@ export function processApplyIntent(
       if (itemComp && itemDef?.consumable) {
         const targetActorId = intent.target.type === 'entity' ? intent.target.entityId : intent.entityId;
         const itemName = resolveEntityDisplayName(state, consumableEntityId, itemDef.name);
-        const isPlayer = isPlayerEntity(state, intent.entityId);
-        let nextState = state;
-        const effectDef = nextState.campaign.effects[itemDef.consumable.effectId];
-        const budgetDef = itemDef.activationBudget ?? effectDef?.activationBudget;
-        if (budgetDef) {
-          const budgetRes = consumeItemActivationBudget(nextState, consumableEntityId, budgetDef);
-          nextState = budgetRes.state;
-          if (!budgetRes.allowed) {
-            const reason = budgetRes.reason ?? `The ${itemName} cannot be activated right now.`;
-            return {
-              state: isPlayer
-                ? reportActorActionBlocked(nextState, intent.entityId, {
-                    headText: 'Cannot Activate',
-                    logMessage: reason,
-                    logCategory: MessageLogCategory.System
-                  })
-                : addMessage(nextState, reason, MessageLogCategory.System),
-              success: false
-            };
-          }
-        }
-        if (isPlayer) {
-          nextState = addMessage(nextState, `You use the ${itemName}.`, MessageLogCategory.System);
-          if (!nextState.identifiedItems.has(itemComp.itemId)) {
-            const nextIdentified = new Set(nextState.identifiedItems);
-            nextIdentified.add(itemComp.itemId);
-            nextState = { ...nextState, identifiedItems: nextIdentified };
-          }
-        } else {
-          const actorPos = getComponent(nextState, intent.entityId, ComponentType.Position) as
-            PositionComponent | undefined;
-          if (actorPos && isTileKeyInFov(nextState, actorPos.x, actorPos.y, actorPos.z ?? 0)) {
-            const actorName = resolveEntityDisplayName(nextState, intent.entityId, 'Someone');
-            nextState = addMessage(nextState, `${actorName} uses ${itemName}.`, MessageLogCategory.System);
-          }
-        }
-        nextState = applyItemEffect(nextState, intent.entityId, itemDef.consumable.effectId, itemName, targetActorId, {
+        const activation = activateConsumableItem(state, {
+          userId: intent.entityId,
+          targetActorId,
           itemEntityId: consumableEntityId,
-          ...(itemDef.category !== undefined ? { itemCategory: itemDef.category } : {})
+          verb: intent.verb === 'eat' ? 'eat' : intent.verb === 'drink' ? 'drink' : 'apply',
+          consumeCharges: true,
+          identifyPolicy: 'player_only',
+          logMessageMode: 'apply'
         });
-        nextState =
-          getActiveRuleset(nextState).onItemConsumed?.(nextState, {
-            consumerId: intent.entityId,
-            targetId: targetActorId,
-            itemEntityId: consumableEntityId,
-            verb: intent.verb === 'eat' ? 'eat' : intent.verb === 'drink' ? 'drink' : 'apply'
-          }) ?? nextState;
 
-        const latestItemComp =
-          (getComponent(nextState, consumableEntityId, ComponentType.Item) as ItemComponent | undefined) ?? itemComp;
-        const hasExplicitFiniteCharges =
-          latestItemComp.charges !== undefined || itemDef.consumable.charges !== undefined;
-        if (!budgetDef || hasExplicitFiniteCharges) {
-          const remainingCharges = (latestItemComp.charges ?? itemDef.consumable.charges ?? 1) - 1;
-          if (remainingCharges <= 0) {
-            const inv = getComponent(nextState, intent.entityId, ComponentType.Inventory) as
-              InventoryComponent | undefined;
-            if (inv && inv.items.includes(consumableEntityId)) {
-              nextState = addComponent(nextState, intent.entityId, {
-                ...inv,
-                items: inv.items.filter((id) => id !== consumableEntityId)
-              });
-            }
-            nextState = removeEntity(nextState, consumableEntityId);
-          } else {
-            nextState = addComponent(nextState, consumableEntityId, {
-              ...latestItemComp,
-              charges: remainingCharges
-            });
-          }
+        if (!activation.success) {
+          const reason = activation.reason ?? `The ${itemName} cannot be activated right now.`;
+          const blockedState = isPlayerEntity(activation.state, intent.entityId)
+            ? reportActorActionBlocked(activation.state, intent.entityId, {
+                headText: 'Cannot Activate',
+                logMessage: reason,
+                logCategory: MessageLogCategory.System
+              })
+            : addMessage(activation.state, reason, MessageLogCategory.System);
+          return { state: blockedState, success: false };
         }
 
         const resolvedEvent: ApplyResolvedEvent = {
@@ -1002,7 +955,7 @@ export function processApplyIntent(
           toolEntityId: intent.toolEntityId
         };
         return {
-          state: nextState,
+          state: activation.state,
           success: true,
           events: [resolvedEvent]
         };
@@ -1036,22 +989,7 @@ export function processApplyIntent(
           verb: 'eat'
         }) ?? nextState;
 
-      const remainingCharges = (targetItem?.charges ?? 1) - 1;
-      if (targetItem && remainingCharges > 0) {
-        nextState = addComponent(nextState, organicTargetId, {
-          ...targetItem,
-          charges: remainingCharges
-        });
-      } else {
-        const inv = getComponent(nextState, intent.entityId, ComponentType.Inventory) as InventoryComponent | undefined;
-        if (inv && inv.items.includes(organicTargetId)) {
-          nextState = addComponent(nextState, intent.entityId, {
-            ...inv,
-            items: inv.items.filter((id) => id !== organicTargetId)
-          });
-        }
-        nextState = removeEntity(nextState, organicTargetId);
-      }
+      nextState = consumeItemChargeOrRemove(nextState, intent.entityId, organicTargetId).state;
 
       const resolvedEvent: ApplyResolvedEvent = {
         type: GameEventType.ApplyResolved,

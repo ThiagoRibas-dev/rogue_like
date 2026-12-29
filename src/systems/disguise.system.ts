@@ -1,4 +1,4 @@
-import { addComponent, getComponent, isPlayerEntity, removeComponent, removeEntity } from '../core/ecs/ecs_core.ts';
+import { addComponent, getComponent, isPlayerEntity, removeComponent } from '../core/ecs/ecs_core.ts';
 import { resolveEntityDisplayName } from '../core/ecs/ecs_display.ts';
 import { getActiveRuleset } from '../rulesets/registry.ts';
 import type { DisguiseObserverModifierRule } from '../types/campaign/meta.ts';
@@ -8,7 +8,6 @@ import {
   type FactionComponent,
   type FighterComponent,
   type IdentityMaskComponent,
-  type InventoryComponent,
   type ItemComponent,
   type LaborProfileComponent,
   type PositionComponent,
@@ -19,6 +18,7 @@ import type { EntityId, GameState } from '../types/game-state.types.ts';
 import type { ApplyIntentTarget } from '../types/intents/interaction.intents.ts';
 import { linkAliasBountiesToTrueActor } from './crime.system.ts';
 import { reportActorActionBlocked } from './feedback.system.ts';
+import { consumeItemChargeOrRemove } from './inventory/item_charges.ts';
 import { addMessage, MessageLogCategory } from './message.system.ts';
 
 /** Declarative tag identifying disguise kit / costume tools (`disguise_kit`). */
@@ -123,22 +123,7 @@ export function applyDisguiseFromTool(
   let nextState = applyIdentityMask(state, actorId, disguisedAsFactionId, checkTotal);
   const itemComp = getComponent(nextState, toolEntityId, ComponentType.Item) as ItemComponent | undefined;
   if (itemComp?.charges !== undefined) {
-    const remaining = itemComp.charges - 1;
-    if (remaining <= 0) {
-      const inv = getComponent(nextState, actorId, ComponentType.Inventory) as InventoryComponent | undefined;
-      if (inv && inv.items.includes(toolEntityId)) {
-        nextState = addComponent(nextState, actorId, {
-          ...inv,
-          items: inv.items.filter((id) => id !== toolEntityId)
-        });
-      }
-      nextState = removeEntity(nextState, toolEntityId);
-    } else {
-      nextState = addComponent(nextState, toolEntityId, {
-        ...itemComp,
-        charges: remaining
-      });
-    }
+    nextState = consumeItemChargeOrRemove(nextState, actorId, toolEntityId).state;
   }
   return { state: nextState, success: true };
 }

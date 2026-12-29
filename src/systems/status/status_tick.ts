@@ -3,17 +3,17 @@ import { addComponent, getComponent, isPlayerEntity } from '../../core/ecs/ecs_c
 import { resolveEntityDisplayName } from '../../core/ecs/ecs_display.ts';
 import { has3DLineOfSight } from '../../map/fov_3d.ts';
 import { getActiveRuleset } from '../../rulesets/registry.ts';
+import type { StatusEffectDefinition } from '../../types/campaign/entity.ts';
 import {
   ComponentType,
   type ActiveStatusEffect,
-  type DamageComponent,
-  type DamageInstance,
   type FighterComponent,
   type InteractionChain,
   type StatusEffectsComponent
 } from '../../types/components.types.ts';
 import type { EntityId, GameState } from '../../types/game-state.types.ts';
 import { getEffectiveStats } from '../../utils/stats.ts';
+import { queueDamageInstance } from '../combat/damage_queue.ts';
 import { appendInteractionFrame, createInteractionChain } from '../interaction_provenance.system.ts';
 import { addMessage, MessageLogCategory } from '../message.system.ts';
 import { evaluateStatusSecondaryStageTick } from './status_apply.ts';
@@ -149,247 +149,287 @@ function isSightAnchorVisible(state: Readonly<GameState>, observerId: EntityId, 
   );
 }
 
-function tickActorStatusEffectsSingleTurn(state: GameState, entityId: EntityId): GameState {
-  let nextState = pruneStatusEffectsMissingRequiredStance(state, entityId).state;
-  const statuses = getComponent(nextState, entityId, ComponentType.StatusEffects);
-  if (!statuses || statuses.activeEffects.length === 0) return nextState;
+interface StatusTemporalStepAccumulator {
+  readonly nextActiveEffects: ActiveStatusEffect[];
+  readonly expiredEffects: ActiveStatusEffect[];
+  readonly auraExpiredEffects: ActiveStatusEffect[];
+  readonly secondaryResolvedEffects: ActiveStatusEffect[];
+  readonly dueProgressionEffects: ActiveStatusEffect[];
+  damageTaken: number;
+  secondaryDamageTaken: number;
+  healthGained: number;
+  xpToGrant: { source: EntityId; amount: number } | null;
+  damageInteraction: InteractionChain | undefined;
+}
 
-  const nextActiveEffects: ActiveStatusEffect[] = [];
-  const expiredEffects: ActiveStatusEffect[] = [];
-  const auraExpiredEffects: ActiveStatusEffect[] = [];
-  const secondaryResolvedEffects: ActiveStatusEffect[] = [];
-  const dueProgressionEffects: ActiveStatusEffect[] = [];
-  let damageTaken = 0;
-  let secondaryDamageTaken = 0;
-  let healthGained = 0;
+function createTemporalStepAccumulator(): StatusTemporalStepAccumulator {
+  return {
+    nextActiveEffects: [],
+    expiredEffects: [],
+    auraExpiredEffects: [],
+    secondaryResolvedEffects: [],
+    dueProgressionEffects: [],
+    damageTaken: 0,
+    secondaryDamageTaken: 0,
+    healthGained: 0,
+    xpToGrant: null,
+    damageInteraction: undefined
+  };
+}
 
-  const isPlayer = isPlayerEntity(nextState, entityId);
-  const name = resolveEntityDisplayName(nextState, entityId, 'Someone');
+/**
+ * Shared temporal evaluator for both single-turn (`step = 1`) and bulk $O(k)$ (`step > 1`)
+ * status advancement, preserving secondary-stage damage provenance, expiry reasons, and messaging.
+ */
+function evaluateStatusTemporalStep(
+  state: GameState,
+  entityId: EntityId,
+  active: ActiveStatusEffect,
+  def: StatusEffectDefinition | undefined,
+  step: number,
+  isPlayer: boolean,
+  acc: StatusTemporalStepAccumulator
+): GameState {
+  let nextState = state;
+  let nextElapsed = active.elapsedTurns ?? 0;
+  let nextSecondaryResolved = active.secondaryResolved === true;
+  let nextProgressionState = active.progressionState;
+  let progDueThisStep = false;
 
-  let xpToGrant: { source: EntityId; amount: number } | null = null;
-  let damageInteraction: InteractionChain | undefined;
-  const suspended = collectSuspendedStatusSets(statuses.activeEffects);
+  const statusEffectFrame = {
+    kind: 'effect' as const,
+    effectId: active.baseStatusId ?? active.effectId,
+    effectKind: 'status' as const
+  };
+  const activeChain =
+    active.interaction !== undefined
+      ? appendInteractionFrame(active.interaction, statusEffectFrame)
+      : active.sourceEntityId !== undefined
+        ? createInteractionChain(active.sourceEntityId, [statusEffectFrame])
+        : undefined;
 
-  for (const active of statuses.activeEffects) {
-    const def = resolveStatusDefForEffect(nextState, active);
-    if (isStatusEffectSuspended(active, def, suspended)) {
-      nextActiveEffects.push(active);
-      continue;
+  const recordSourceXp = (): void => {
+    if (active.sourceEntityId !== undefined && acc.xpToGrant === null) {
+      const fighter = getComponent(nextState, entityId, ComponentType.Fighter);
+      if (fighter && fighter.xpGiven > 0) {
+        acc.xpToGrant = { source: active.sourceEntityId, amount: fighter.xpGiven };
+      }
     }
-    let nextElapsed = active.elapsedTurns ?? 0;
-    let nextSecondaryResolved = active.secondaryResolved === true;
-    let nextProgressionState = active.progressionState;
-    let progDueThisTurn = false;
-    const statusEffectFrame = {
-      kind: 'effect' as const,
-      effectId: active.baseStatusId ?? active.effectId,
-      effectKind: 'status' as const
-    };
-    const activeChain =
-      active.interaction !== undefined
-        ? appendInteractionFrame(active.interaction, statusEffectFrame)
-        : active.sourceEntityId !== undefined
-          ? createInteractionChain(active.sourceEntityId, [statusEffectFrame])
-          : undefined;
+  };
 
-    if (def && !nextProgressionState) {
+  if (def && !nextProgressionState) {
+    if (step === 1) {
       if (def.perTurnDamage) {
-        damageTaken += def.perTurnDamage;
-        if (damageInteraction === undefined && activeChain !== undefined) {
-          damageInteraction = activeChain;
+        acc.damageTaken += def.perTurnDamage;
+        if (acc.damageInteraction === undefined && activeChain !== undefined) {
+          acc.damageInteraction = activeChain;
         }
+        recordSourceXp();
       }
-      if (def.perTurnHeal) healthGained += def.perTurnHeal;
-
-      if (def.perTurnDamage && active.sourceEntityId) {
-        const fighter = getComponent(nextState, entityId, ComponentType.Fighter);
-        if (fighter && fighter.xpGiven > 0) {
-          xpToGrant = { source: active.sourceEntityId, amount: fighter.xpGiven };
-        }
-      }
-
-      if (def.secondaryTriggerAfterTurns !== undefined && !nextSecondaryResolved && !nextProgressionState) {
-        nextElapsed += 1;
-        if (nextElapsed >= def.secondaryTriggerAfterTurns) {
-          nextSecondaryResolved = true;
-          secondaryResolvedEffects.push(active);
-          const stageRes = evaluateStatusSecondaryStageTick(nextState, entityId, active, def);
-          nextState = stageRes.state;
-          if (stageRes.damage > 0) {
-            secondaryDamageTaken += stageRes.damage;
-            if (damageInteraction === undefined && activeChain !== undefined) {
-              damageInteraction = activeChain;
-            }
-            if (active.sourceEntityId !== undefined && xpToGrant === null) {
-              const fighter = getComponent(nextState, entityId, ComponentType.Fighter);
-              if (fighter && fighter.xpGiven > 0) {
-                xpToGrant = { source: active.sourceEntityId, amount: fighter.xpGiven };
-              }
-            }
-          }
-        }
+      if (def.perTurnHeal) {
+        acc.healthGained += def.perTurnHeal;
       }
     }
 
-    if (nextProgressionState && nextProgressionState.stage !== 'recovered') {
-      const nextCheckTurns = Math.max(0, nextProgressionState.turnsUntilNextCheck - 1);
-      nextProgressionState = {
-        ...nextProgressionState,
-        turnsUntilNextCheck: nextCheckTurns
-      };
-      if (nextCheckTurns === 0) {
-        progDueThisTurn = true;
-      }
-    }
-
-    const updatedActiveBase: ActiveStatusEffect = {
-      ...active,
-      ...(def?.secondaryTriggerAfterTurns !== undefined && !active.progressionState
-        ? { elapsedTurns: nextElapsed, secondaryResolved: nextSecondaryResolved }
-        : {}),
-      ...(nextProgressionState !== undefined ? { progressionState: nextProgressionState } : {})
-    };
-
-    if (active.auraAnchor !== undefined) {
-      const anchor = active.auraAnchor;
-      const satisfied = isStatusAuraAnchorSatisfied(nextState, entityId, anchor);
-      if (satisfied) {
-        const { exitCountdownRemaining: _cleared, ...restAnchor } = anchor;
-        const pushed: ActiveStatusEffect = { ...updatedActiveBase, auraAnchor: restAnchor };
-        nextActiveEffects.push(pushed);
-        if (progDueThisTurn) dueProgressionEffects.push(pushed);
-      } else if (anchor.lingerRoundsOnExit <= 0) {
-        auraExpiredEffects.push(active);
-        if (isPlayer) {
-          nextState = addMessage(nextState, buildExpiryMessage(nextState, active), MessageLogCategory.System);
-        }
-      } else {
-        const countdown = anchor.exitCountdownRemaining ?? anchor.lingerRoundsOnExit;
-        if (countdown > 1) {
-          const pushed: ActiveStatusEffect = {
-            ...updatedActiveBase,
-            auraAnchor: { ...anchor, exitCountdownRemaining: countdown - 1 }
-          };
-          nextActiveEffects.push(pushed);
-          if (progDueThisTurn) dueProgressionEffects.push(pushed);
-        } else {
-          auraExpiredEffects.push(active);
-          if (isPlayer) {
-            nextState = addMessage(nextState, buildExpiryMessage(nextState, active), MessageLogCategory.System);
+    if (def.secondaryTriggerAfterTurns !== undefined && !nextSecondaryResolved) {
+      nextElapsed += step;
+      if (nextElapsed >= def.secondaryTriggerAfterTurns) {
+        nextSecondaryResolved = true;
+        acc.secondaryResolvedEffects.push(active);
+        const stageRes = evaluateStatusSecondaryStageTick(nextState, entityId, active, def);
+        nextState = stageRes.state;
+        if (stageRes.damage > 0) {
+          acc.secondaryDamageTaken += stageRes.damage;
+          if (acc.damageInteraction === undefined && activeChain !== undefined) {
+            acc.damageInteraction = activeChain;
           }
+          recordSourceXp();
         }
-      }
-    } else if (active.sightAnchoredToEntityId !== undefined) {
-      const seen = isSightAnchorVisible(nextState, entityId, active.sightAnchoredToEntityId);
-      if (seen) {
-        const { sightLostRemainingRounds: _cleared, ...restActive } = updatedActiveBase;
-        nextActiveEffects.push(restActive);
-        if (progDueThisTurn) dueProgressionEffects.push(restActive);
-      } else {
-        const countdown = active.sightLostRemainingRounds ?? active.afterSightLostRounds ?? active.duration;
-        if (countdown > 1) {
-          const pushed = { ...updatedActiveBase, sightLostRemainingRounds: countdown - 1 };
-          nextActiveEffects.push(pushed);
-          if (progDueThisTurn) dueProgressionEffects.push(pushed);
-        } else {
-          expiredEffects.push(active);
-          if (isPlayer) {
-            nextState = addMessage(nextState, buildExpiryMessage(nextState, active), MessageLogCategory.System);
-          }
-        }
-      }
-    } else if (active.isPermanent === true) {
-      nextActiveEffects.push(updatedActiveBase);
-      if (progDueThisTurn) dueProgressionEffects.push(updatedActiveBase);
-    } else if (active.duration > 1 || progDueThisTurn) {
-      const nextDur = active.duration > 1 ? active.duration - 1 : 1;
-      const pushed = { ...updatedActiveBase, duration: nextDur };
-      nextActiveEffects.push(pushed);
-      if (progDueThisTurn) dueProgressionEffects.push(pushed);
-    } else {
-      expiredEffects.push(active);
-      if (isPlayer) {
-        nextState = addMessage(nextState, buildExpiryMessage(nextState, active), MessageLogCategory.System);
       }
     }
   }
 
-  const totalDamageTaken = damageTaken + secondaryDamageTaken;
+  if (nextProgressionState && nextProgressionState.stage !== 'recovered') {
+    const nextCheckTurns = Math.max(0, nextProgressionState.turnsUntilNextCheck - step);
+    nextProgressionState = {
+      ...nextProgressionState,
+      turnsUntilNextCheck: nextCheckTurns
+    };
+    if (nextCheckTurns === 0) {
+      progDueThisStep = true;
+    }
+  }
+
+  const updatedBase: ActiveStatusEffect = {
+    ...active,
+    ...(def?.secondaryTriggerAfterTurns !== undefined && !active.progressionState
+      ? { elapsedTurns: nextElapsed, secondaryResolved: nextSecondaryResolved }
+      : {}),
+    ...(nextProgressionState !== undefined ? { progressionState: nextProgressionState } : {})
+  };
+
+  if (active.auraAnchor !== undefined) {
+    const anchor = active.auraAnchor;
+    if (isStatusAuraAnchorSatisfied(nextState, entityId, anchor)) {
+      const { exitCountdownRemaining: _cleared, ...restAnchor } = anchor;
+      const pushed: ActiveStatusEffect = { ...updatedBase, auraAnchor: restAnchor };
+      acc.nextActiveEffects.push(pushed);
+      if (progDueThisStep) acc.dueProgressionEffects.push(pushed);
+      return nextState;
+    }
+    const countdown = anchor.lingerRoundsOnExit <= 0 ? 0 : (anchor.exitCountdownRemaining ?? anchor.lingerRoundsOnExit);
+    if (countdown > step) {
+      const pushed: ActiveStatusEffect = {
+        ...updatedBase,
+        auraAnchor: { ...anchor, exitCountdownRemaining: countdown - step }
+      };
+      acc.nextActiveEffects.push(pushed);
+      if (progDueThisStep) acc.dueProgressionEffects.push(pushed);
+      return nextState;
+    }
+    acc.auraExpiredEffects.push(active);
+    if (isPlayer) {
+      nextState = addMessage(nextState, buildExpiryMessage(nextState, active), MessageLogCategory.System);
+    }
+    return nextState;
+  }
+
+  if (active.sightAnchoredToEntityId !== undefined) {
+    if (isSightAnchorVisible(nextState, entityId, active.sightAnchoredToEntityId)) {
+      const { sightLostRemainingRounds: _cleared, ...restActive } = updatedBase;
+      acc.nextActiveEffects.push(restActive);
+      if (progDueThisStep) acc.dueProgressionEffects.push(restActive);
+      return nextState;
+    }
+    const countdown = active.sightLostRemainingRounds ?? active.afterSightLostRounds ?? active.duration;
+    if (countdown > step) {
+      const pushed = { ...updatedBase, sightLostRemainingRounds: countdown - step };
+      acc.nextActiveEffects.push(pushed);
+      if (progDueThisStep) acc.dueProgressionEffects.push(pushed);
+      return nextState;
+    }
+    acc.expiredEffects.push(active);
+    if (isPlayer) {
+      nextState = addMessage(nextState, buildExpiryMessage(nextState, active), MessageLogCategory.System);
+    }
+    return nextState;
+  }
+
+  if (active.isPermanent === true) {
+    acc.nextActiveEffects.push(updatedBase);
+    if (progDueThisStep) acc.dueProgressionEffects.push(updatedBase);
+    return nextState;
+  }
+
+  const nextDuration = active.duration - step;
+  if (nextDuration > 0 || progDueThisStep) {
+    const pushed = { ...updatedBase, duration: Math.max(1, nextDuration) };
+    acc.nextActiveEffects.push(pushed);
+    if (progDueThisStep) acc.dueProgressionEffects.push(pushed);
+  } else {
+    acc.expiredEffects.push(active);
+    if (isPlayer) {
+      nextState = addMessage(nextState, buildExpiryMessage(nextState, active), MessageLogCategory.System);
+    }
+  }
+  return nextState;
+}
+
+function commitStatusTemporalStepResult(
+  state: GameState,
+  entityId: EntityId,
+  existingHistory: StatusEffectsComponent['expiredHistory'],
+  acc: StatusTemporalStepAccumulator
+): GameState {
+  let nextState = state;
+  const name = resolveEntityDisplayName(nextState, entityId, 'Someone');
+  const totalDamageTaken = acc.damageTaken + acc.secondaryDamageTaken;
   const fighter = getComponent(nextState, entityId, ComponentType.Fighter);
-  if (fighter && (totalDamageTaken > 0 || healthGained > 0)) {
+
+  if (fighter && (totalDamageTaken > 0 || acc.healthGained > 0)) {
     const isGod = getComponent(nextState, entityId, ComponentType.GodMode) !== undefined;
     const actualDamage = isGod ? 0 : totalDamageTaken;
 
-    if (healthGained > 0) {
+    if (acc.healthGained > 0) {
       const stats = getEffectiveStats(nextState, entityId);
-      const newHp = Math.min(stats.maxHp, fighter.hp + healthGained);
+      const newHp = Math.min(stats.maxHp, fighter.hp + acc.healthGained);
       const nextFighter: FighterComponent = { ...fighter, hp: newHp };
       nextState = addComponent(nextState, entityId, nextFighter);
     }
 
     if (actualDamage > 0) {
       nextState = addMessage(nextState, `${name} suffers from afflictions.`, MessageLogCategory.CombatHit);
-
-      const existingDamageComp = getComponent(nextState, entityId, ComponentType.Damage) as DamageComponent | undefined;
-      const resolvedSourceId = xpToGrant
-        ? xpToGrant.source
-        : damageInteraction !== undefined
-          ? damageInteraction.originatorEntityId
+      const resolvedSourceId = acc.xpToGrant
+        ? acc.xpToGrant.source
+        : acc.damageInteraction !== undefined
+          ? acc.damageInteraction.originatorEntityId
           : undefined;
-
       const tags: string[] = ['status_effect', 'dot'];
-      if (secondaryDamageTaken > 0) {
+      if (acc.secondaryDamageTaken > 0) {
         tags.push(CONSOLE_DAMAGE_TAG.SecondaryStatus);
       }
-
-      const damageInstance: DamageInstance = {
+      nextState = queueDamageInstance(nextState, entityId, {
         amount: actualDamage,
         sourceEntityId: resolvedSourceId,
         tags,
-        ...(damageInteraction !== undefined ? { interaction: damageInteraction } : {})
-      };
-
-      if (existingDamageComp) {
-        nextState = addComponent(nextState, entityId, {
-          ...existingDamageComp,
-          instances: [...existingDamageComp.instances, damageInstance]
-        });
-      } else {
-        nextState = addComponent(nextState, entityId, {
-          type: ComponentType.Damage,
-          instances: [damageInstance]
-        });
-      }
+        ...(acc.damageInteraction !== undefined ? { interaction: acc.damageInteraction } : {})
+      });
     }
   }
 
-  let nextHistory = statuses.expiredHistory ?? [];
-  if (secondaryResolvedEffects.length > 0) {
+  let nextHistory = existingHistory ?? [];
+  if (acc.secondaryResolvedEffects.length > 0) {
     nextHistory = appendExpiredStatusHistory(
       nextHistory,
-      secondaryResolvedEffects,
+      acc.secondaryResolvedEffects,
       nextState.globalTurn || 0,
       'secondary_resolved'
     );
   }
-  if (expiredEffects.length > 0) {
-    nextHistory = appendExpiredStatusHistory(nextHistory, expiredEffects, nextState.globalTurn || 0, 'duration');
+  if (acc.expiredEffects.length > 0) {
+    nextHistory = appendExpiredStatusHistory(nextHistory, acc.expiredEffects, nextState.globalTurn || 0, 'duration');
   }
-  if (auraExpiredEffects.length > 0) {
-    nextHistory = appendExpiredStatusHistory(nextHistory, auraExpiredEffects, nextState.globalTurn || 0, 'aura_exited');
+  if (acc.auraExpiredEffects.length > 0) {
+    nextHistory = appendExpiredStatusHistory(
+      nextHistory,
+      acc.auraExpiredEffects,
+      nextState.globalTurn || 0,
+      'aura_exited'
+    );
   }
-  const allExpired = auraExpiredEffects.length > 0 ? [...expiredEffects, ...auraExpiredEffects] : expiredEffects;
-  nextState = commitStatusEffectsComponent(nextState, entityId, nextActiveEffects, nextHistory);
+  const allExpired =
+    acc.auraExpiredEffects.length > 0 ? [...acc.expiredEffects, ...acc.auraExpiredEffects] : acc.expiredEffects;
+  nextState = commitStatusEffectsComponent(nextState, entityId, acc.nextActiveEffects, nextHistory);
   nextState = notifyExpiredStatusEffects(nextState, entityId, allExpired);
-  nextState = resolveProgressionStageEffects(nextState, entityId, dueProgressionEffects);
-
+  nextState = resolveProgressionStageEffects(nextState, entityId, acc.dueProgressionEffects);
   return nextState;
+}
+
+function advanceStatusEffectsSingleStep(state: GameState, entityId: EntityId, step: number): GameState {
+  const statuses = getComponent(state, entityId, ComponentType.StatusEffects) as StatusEffectsComponent | undefined;
+  if (!statuses || statuses.activeEffects.length === 0) return state;
+
+  let nextState = state;
+  const isPlayer = isPlayerEntity(nextState, entityId);
+  const suspended = collectSuspendedStatusSets(statuses.activeEffects);
+  const acc = createTemporalStepAccumulator();
+
+  for (const active of statuses.activeEffects) {
+    const def = resolveStatusDefForEffect(nextState, active);
+    if (isStatusEffectSuspended(active, def, suspended)) {
+      acc.nextActiveEffects.push(active);
+      continue;
+    }
+    nextState = evaluateStatusTemporalStep(nextState, entityId, active, def, step, isPlayer, acc);
+  }
+
+  return commitStatusTemporalStepResult(nextState, entityId, statuses.expiredHistory, acc);
 }
 
 /**
  * Advances active status effects on `entityId` across `turnsElapsed` turns using the
- * canonical status elapsed-stage resolver for per-turn hazards and an $O(k)$ bulk countdown
- * fast path once no per-turn DoT/HoT or unresolved secondary stage remains active.
+ * canonical `evaluateStatusTemporalStep` resolver for per-turn hazards and an $O(k)$ bulk
+ * countdown fast path once no per-turn DoT/HoT, spatial anchor, or unresolved secondary stage remains active.
  */
 export function advanceActorStatusEffectsByTurns(
   state: GameState,
@@ -402,8 +442,9 @@ export function advanceActorStatusEffectsByTurns(
 
   while (remaining > 0) {
     while (remaining > 0 && hasPerTurnStatusActivity(nextState, entityId)) {
-      nextState = tickActorStatusEffectsSingleTurn(nextState, entityId);
+      nextState = advanceStatusEffectsSingleStep(nextState, entityId, 1);
       remaining -= 1;
+      nextState = pruneStatusEffectsMissingRequiredStance(nextState, entityId).state;
     }
 
     if (remaining <= 0) return nextState;
@@ -432,97 +473,7 @@ export function advanceActorStatusEffectsByTurns(
       }
     }
 
-    const isPlayer = isPlayerEntity(nextState, entityId);
-    const nextActiveEffects: ActiveStatusEffect[] = [];
-    const expiredEffects: ActiveStatusEffect[] = [];
-    const dueProgressionEffects: ActiveStatusEffect[] = [];
-    const secondaryResolvedEffects: ActiveStatusEffect[] = [];
-    let secondaryDamageTaken = 0;
-
-    for (const active of statuses.activeEffects) {
-      const def = resolveStatusDefForEffect(nextState, active);
-      if (isStatusEffectSuspended(active, def, suspended)) {
-        nextActiveEffects.push(active);
-        continue;
-      }
-
-      let nextProg = active.progressionState;
-      let progDue = false;
-      if (nextProg && nextProg.stage !== 'recovered') {
-        const nextTurns = Math.max(0, nextProg.turnsUntilNextCheck - step);
-        nextProg = { ...nextProg, turnsUntilNextCheck: nextTurns };
-        if (nextTurns === 0) progDue = true;
-      }
-
-      let nextElapsed = active.elapsedTurns ?? 0;
-      let nextSecondaryResolved = active.secondaryResolved === true;
-      if (def?.secondaryTriggerAfterTurns !== undefined && !nextSecondaryResolved && !nextProg) {
-        nextElapsed += step;
-        if (nextElapsed >= def.secondaryTriggerAfterTurns) {
-          nextSecondaryResolved = true;
-          secondaryResolvedEffects.push(active);
-          const stageRes = evaluateStatusSecondaryStageTick(nextState, entityId, active, def);
-          nextState = stageRes.state;
-          if (stageRes.damage > 0) secondaryDamageTaken += stageRes.damage;
-        }
-      }
-
-      const updatedBase: ActiveStatusEffect = {
-        ...active,
-        ...(def?.secondaryTriggerAfterTurns !== undefined && !active.progressionState
-          ? { elapsedTurns: nextElapsed, secondaryResolved: nextSecondaryResolved }
-          : {}),
-        ...(nextProg !== undefined ? { progressionState: nextProg } : {})
-      };
-
-      if (active.isPermanent === true) {
-        nextActiveEffects.push(updatedBase);
-        if (progDue) dueProgressionEffects.push(updatedBase);
-        continue;
-      }
-
-      const nextDuration = active.duration - step;
-      if (nextDuration > 0 || progDue) {
-        const pushed = { ...updatedBase, duration: Math.max(1, nextDuration) };
-        nextActiveEffects.push(pushed);
-        if (progDue) dueProgressionEffects.push(pushed);
-      } else {
-        expiredEffects.push(active);
-        if (isPlayer) {
-          nextState = addMessage(nextState, buildExpiryMessage(nextState, active), MessageLogCategory.System);
-        }
-      }
-    }
-
-    if (secondaryDamageTaken > 0) {
-      const fighter = getComponent(nextState, entityId, ComponentType.Fighter);
-      if (fighter && getComponent(nextState, entityId, ComponentType.GodMode) === undefined) {
-        const existingDamageComp = getComponent(nextState, entityId, ComponentType.Damage) as
-          DamageComponent | undefined;
-        const dmgInst: DamageInstance = {
-          amount: secondaryDamageTaken,
-          tags: ['status_effect', 'dot', CONSOLE_DAMAGE_TAG.SecondaryStatus]
-        };
-        nextState = addComponent(nextState, entityId, {
-          type: ComponentType.Damage,
-          instances: existingDamageComp ? [...existingDamageComp.instances, dmgInst] : [dmgInst]
-        });
-      }
-    }
-
-    let nextHistory = statuses.expiredHistory ?? [];
-    if (secondaryResolvedEffects.length > 0) {
-      nextHistory = appendExpiredStatusHistory(
-        nextHistory,
-        secondaryResolvedEffects,
-        nextState.globalTurn || 0,
-        'secondary_resolved'
-      );
-    }
-    nextHistory = appendExpiredStatusHistory(nextHistory, expiredEffects, nextState.globalTurn || 0, 'duration');
-    nextState = commitStatusEffectsComponent(nextState, entityId, nextActiveEffects, nextHistory);
-    nextState = notifyExpiredStatusEffects(nextState, entityId, expiredEffects);
-    nextState = resolveProgressionStageEffects(nextState, entityId, dueProgressionEffects);
+    nextState = advanceStatusEffectsSingleStep(nextState, entityId, step);
     remaining -= step;
   }
 

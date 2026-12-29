@@ -1,6 +1,6 @@
 import { CONSOLE_DAMAGE_TAG } from '../constants/protocol_keys.constants.ts';
 import { CAVE_IN_CRUSH_DAMAGE, MAX_SUPPORT_SPAN_TILES } from '../constants/world_chunk.constants.ts';
-import { addComponent, getComponent } from '../core/ecs/ecs_core.ts';
+import { getComponent } from '../core/ecs/ecs_core.ts';
 import { spawnItem } from '../core/ecs/ecs_item_promoter.ts';
 import { getEntitiesAtPosition } from '../core/ecs/ecs_spatial.ts';
 import {
@@ -13,9 +13,10 @@ import {
 } from './map_accessor.ts';
 import { mutateMapTile } from './map_invalidation.ts';
 import { buildMaterialPaletteRegistry, getMaterialIdFromPaletteIndex } from './material_palette.ts';
+import { queueDamageInstance } from '../systems/combat/damage_queue.ts';
 import { resolveGravityForEntity } from '../systems/gravity.system.ts';
 import { addMessage, MessageLogCategory } from '../systems/message.system.ts';
-import { ComponentType, type DamageComponent } from '../types/components.types.ts';
+import { ComponentType } from '../types/components.types.ts';
 import type { GameState } from '../types/game-state.types.ts';
 import { resolveMaterialDefinition } from '../utils/material_registry.ts';
 
@@ -295,14 +296,9 @@ export function resolveCaveInAroundVoxel(state: GameState, x: number, y: number,
         if (loadEval.partialDamage > 0) {
           for (const victimId of getEntitiesAtPosition(nextState, cx, cy, landZ)) {
             if (!getComponent(nextState, victimId, ComponentType.Fighter)) continue;
-            const existingDmg = getComponent(nextState, victimId, ComponentType.Damage) as DamageComponent | undefined;
-            const instance = {
+            nextState = queueDamageInstance(nextState, victimId, {
               amount: loadEval.partialDamage,
-              tags: ['bludgeoning', CONSOLE_DAMAGE_TAG.CaveIn] as const
-            };
-            nextState = addComponent(nextState, victimId, {
-              type: ComponentType.Damage,
-              instances: existingDmg ? [...existingDmg.instances, instance] : [instance]
+              tags: ['bludgeoning', CONSOLE_DAMAGE_TAG.CaveIn]
             });
           }
         }
@@ -321,11 +317,9 @@ export function resolveCaveInAroundVoxel(state: GameState, x: number, y: number,
 
     for (const victimId of getEntitiesAtPosition(nextState, cx, cy, landZ)) {
       if (!getComponent(nextState, victimId, ComponentType.Fighter)) continue;
-      const existingDmg = getComponent(nextState, victimId, ComponentType.Damage) as DamageComponent | undefined;
-      const instance = { amount: CAVE_IN_CRUSH_DAMAGE, tags: ['bludgeoning', CONSOLE_DAMAGE_TAG.CaveIn] as const };
-      nextState = addComponent(nextState, victimId, {
-        type: ComponentType.Damage,
-        instances: existingDmg ? [...existingDmg.instances, instance] : [instance]
+      nextState = queueDamageInstance(nextState, victimId, {
+        amount: CAVE_IN_CRUSH_DAMAGE,
+        tags: ['bludgeoning', CONSOLE_DAMAGE_TAG.CaveIn]
       });
     }
 

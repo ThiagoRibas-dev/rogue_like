@@ -4,7 +4,6 @@ import { rng } from '../core/rng.ts';
 import type { FieldDefinition, FieldInteractionRule } from '../types/campaign/world.ts';
 import {
   ComponentType,
-  type DamageComponent,
   type FieldComponent,
   type FighterComponent,
   type InteractionChain,
@@ -13,6 +12,7 @@ import {
 } from '../types/components.types.ts';
 import type { EntityId, GameState } from '../types/game-state.types.ts';
 import { getTileDefAt, isInMapBounds } from '../map/map_accessor.ts';
+import { queueDamageInstance } from './combat/damage_queue.ts';
 import { destroyCrossingEntity, queryCrossingAtPosition, spawnCrossingEntity } from './crossing.system.ts';
 import { appendInteractionFrame } from './interaction_provenance.system.ts';
 import { addMessage, MessageLogCategory } from './message.system.ts';
@@ -434,19 +434,13 @@ function resolveFieldInteractionsTransaction(
           const fighter = getComponent(nextState, occId, ComponentType.Fighter) as FighterComponent | undefined;
           if (!fighter || fighter.hp <= 0) continue;
           const dmgAmount = parseSimpleDiceTotal(rule.shockDamageDice);
-          const existingDmg = getComponent(nextState, occId, ComponentType.Damage) as DamageComponent | undefined;
-          const instances = existingDmg ? [...existingDmg.instances] : [];
-          instances.push({
+          nextState = queueDamageInstance(nextState, occId, {
             amount: dmgAmount,
             ...(inheritedInteraction?.originatorEntityId !== undefined
               ? { sourceEntityId: inheritedInteraction.originatorEntityId }
               : {}),
             tags: ['electricity', 'energy', 'field', 'conductive_water'],
             ...(inheritedInteraction !== undefined ? { interaction: inheritedInteraction } : {})
-          });
-          nextState = addComponent(nextState, occId, {
-            type: ComponentType.Damage,
-            instances
           });
         }
       }
@@ -619,20 +613,13 @@ export function processFieldsTick(state: GameState): GameState {
           if (fighter) {
             // Apply Damage
             if (def.damagePerTurn !== undefined && def.damagePerTurn > 0) {
-              const existingDamage = getComponent(nextState, occupantId, ComponentType.Damage) as
-                DamageComponent | undefined;
-              const newInstances = existingDamage ? [...existingDamage.instances] : [];
-              newInstances.push({
+              nextState = queueDamageInstance(nextState, occupantId, {
                 amount: def.damagePerTurn,
                 ...(fieldChain?.originatorEntityId !== undefined
                   ? { sourceEntityId: fieldChain.originatorEntityId }
                   : {}),
                 tags: ['field', fieldCmp.fieldType],
                 ...(fieldChain !== undefined ? { interaction: fieldChain } : {})
-              });
-              nextState = addComponent(nextState, occupantId, {
-                type: ComponentType.Damage,
-                instances: newInstances
               });
             }
 

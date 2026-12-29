@@ -1,21 +1,22 @@
 import { DEFAULT_MAX_SATIATION, MIN_NEED_VALUE, NeedRecoveryDriver } from '../constants/personality.constants.ts';
 import { CONSOLE_EFFECT_TAG } from '../constants/protocol_keys.constants.ts';
-import { getComponent, removeEntity, addComponent, isPlayerEntity } from '../core/ecs/ecs_core.ts';
+import { getComponent, addComponent, isPlayerEntity } from '../core/ecs/ecs_core.ts';
 import { resolveEntityDisplayName } from '../core/ecs/ecs_display.ts';
+import { isTileKeyInFov } from '../map/map_accessor.ts';
 import {
   ComponentType,
-  type InventoryComponent,
   type ItemComponent,
-  type DamageComponent,
-  type DamageInstance,
   type NeedMeterState,
-  type NeedsComponent
+  type NeedsComponent,
+  type PositionComponent
 } from '../types/components.types.ts';
-import type { EntityId, GameState } from '../types/game-state.types.ts';
+import { UIMode, type EntityId, type GameState } from '../types/game-state.types.ts';
 import type { ItemEffectActivationContext } from '../types/ruleset.types.ts';
 import { assertNever } from '../utils/assert.ts';
 import { getEffectiveStats } from '../utils/stats.ts';
+import { queueDamageInstance } from './combat/damage_queue.ts';
 import { applyHealingWithDelayedBuffer } from './delayed_damage.system.ts';
+import { consumeItemChargeOrRemove } from './inventory/item_charges.ts';
 import { addMessage, MessageLogCategory } from './message.system.ts';
 import { GameEventType, type GameEvent } from '../types/events.types.ts';
 import type { UseAbilityIntent } from '../types/intents/combat.intents.ts';
@@ -25,7 +26,12 @@ import {
   resolveDamageAreaEffect,
   resolveApplyStatusEffect
 } from './effects/spatial_effects.ts';
-import { consumeActorAbilityActivationBudget, consumeItemActivationBudget } from './effects/activation_budget.ts';
+import {
+  commitActorAbilityActivationBudget,
+  commitItemActivationBudget,
+  validateActorAbilityActivationBudget,
+  validateItemActivationBudget
+} from './effects/activation_budget.ts';
 import { resolveSpawnActorLinkEffect } from './effects/actor_link_effects.ts';
 import { resolveNeedDefinitions } from './psychology/needs.system.ts';
 import { applySatiationGain } from './hunger.system.ts';
@@ -73,23 +79,24 @@ export function applyItemEffect(
 
   switch (effectDef.type) {
     case 'heal': {
-      const fighter = getComponent(state, userId, ComponentType.Fighter);
+      const targetId = explicitTargetId ?? userId;
+      const fighter = getComponent(state, targetId, ComponentType.Fighter);
       if (!fighter) return state;
 
-      const { maxHp } = getEffectiveStats(state, userId);
-      const healRes = applyHealingWithDelayedBuffer(state, userId, effectDef.value, maxHp);
+      const { maxHp } = getEffectiveStats(state, targetId);
+      const healRes = applyHealingWithDelayedBuffer(state, targetId, effectDef.value, maxHp);
       const totalRestored = healRes.hpRestored + healRes.bufferReduced;
       if (totalRestored <= 0) {
-        return addMessage(
-          state,
-          `You drink the ${itemName}, but you are already at full health.`,
-          MessageLogCategory.System
-        );
+        const isTargetPlayer = isPlayerEntity(state, targetId);
+        const fullHpMsg = isTargetPlayer
+          ? `You drink the ${itemName}, but you are already at full health.`
+          : `${resolveEntityDisplayName(state, targetId, 'The target')} is already at full health.`;
+        return addMessage(state, fullHpMsg, MessageLogCategory.System);
       }
 
-      const targetName = isPlayerEntity(healRes.state, userId)
+      const targetName = isPlayerEntity(healRes.state, targetId)
         ? 'You'
-        : resolveEntityDisplayName(healRes.state, userId, 'Something');
+        : resolveEntityDisplayName(healRes.state, targetId, 'Something');
       const msg = effectDef.message
         .replace('{item}', itemName)
         .replace('{value}', String(totalRestored))
@@ -109,22 +116,11 @@ export function applyItemEffect(
 
       const msg = effectDef.message.replace('{target}', targetName).replace('{value}', String(effectDef.value));
       const nextState = addMessage(state, msg, MessageLogCategory.CombatHit);
-
-      const existingDamageComp = getComponent(nextState, explicitTargetId, ComponentType.Damage) as
-        DamageComponent | undefined;
-      const damageInstance: DamageInstance = {
+      return queueDamageInstance(nextState, explicitTargetId, {
         amount: effectDef.value,
         sourceEntityId: userId,
         tags: [CONSOLE_EFFECT_TAG.Spell, CONSOLE_EFFECT_TAG.Magic]
-      };
-
-      if (existingDamageComp) {
-        const newDamageComp = { ...existingDamageComp, instances: [...existingDamageComp.instances, damageInstance] };
-        return addComponent(nextState, explicitTargetId, newDamageComp);
-      } else {
-        const newDamageComp: DamageComponent = { type: ComponentType.Damage, instances: [damageInstance] };
-        return addComponent(nextState, explicitTargetId, newDamageComp);
-      }
+      });
     }
 
     case 'damage_nearest':
@@ -213,11 +209,141 @@ export function applyItemEffect(
   }
 }
 
+/** Parameters for the canonical Tier 1 consumable activation SPOC (`activateConsumableItem`). */
+export interface ActivateConsumableItemParams {
+  readonly userId: EntityId;
+  readonly targetActorId?: EntityId | undefined;
+  readonly itemEntityId: EntityId;
+  readonly verb: 'apply' | 'drink' | 'eat';
+  readonly consumeCharges?: boolean | undefined;
+  readonly identifyPolicy?: 'always' | 'player_only' | undefined;
+  readonly logMessageMode: 'inventory' | 'apply' | 'silent';
+}
+
+/** Structured outcome returned by `activateConsumableItem`. */
+export interface ActivateConsumableItemResult {
+  readonly state: GameState;
+  readonly success: boolean;
+  readonly blockedByBudget?: boolean | undefined;
+  readonly reason?: string | undefined;
+  readonly events?: GameEvent[] | undefined;
+}
+
 /**
- * Processes a UseItem intent.
- * Looks up the item's consumable effect, applies it, and removes the item from inventory
- * (decrementing charges if > 1, removing entity entirely if charges reach 0, or preserving
- * items governed by a calendar `activationBudget`).
+ * Canonical Tier 1 consumable item activation SPOC (`M254a`, `B8`, Rule #22).
+ * Enforces Validate (read-only activation budget) → Execute (identify, log, `applyItemEffect`,
+ * `onItemConsumed`) → Commit (`commitItemActivationBudget`, `consumeItemChargeOrRemove`).
+ *
+ * @param state Current immutable GameState.
+ * @param params Activation target, verb, charge-consumption flag, and logging mode.
+ * @returns Updated GameState and structured execution/block outcome.
+ */
+export function activateConsumableItem(
+  state: GameState,
+  params: ActivateConsumableItemParams
+): ActivateConsumableItemResult {
+  const itemComp = getComponent(state, params.itemEntityId, ComponentType.Item) as ItemComponent | undefined;
+  if (!itemComp) return { state, success: false };
+
+  const itemDef = state.campaign.items[itemComp.itemId];
+  const isIdentified = state.identifiedItems.has(itemComp.itemId);
+  const initialItemName = isIdentified
+    ? (itemDef?.name ?? itemComp.itemId)
+    : (state.itemUnidentifiedNames.get(itemComp.itemId) ?? itemDef?.unidentifiedName ?? itemComp.itemId);
+
+  if (!itemDef?.consumable) {
+    return {
+      state,
+      success: false,
+      reason: `The ${initialItemName} cannot be used directly. Try equipping it.`
+    };
+  }
+
+  const effectDef = state.campaign.effects[itemDef.consumable.effectId];
+  const budgetDef = itemDef.activationBudget ?? effectDef?.activationBudget;
+  if (budgetDef) {
+    const budgetCheck = validateItemActivationBudget(state, params.itemEntityId, budgetDef);
+    if (!budgetCheck.allowed) {
+      return {
+        state,
+        success: false,
+        blockedByBudget: true,
+        reason: budgetCheck.reason ?? `The ${initialItemName} cannot be activated right now.`
+      };
+    }
+  }
+
+  let nextState = state;
+  const isPlayer = isPlayerEntity(nextState, params.userId);
+  const identifyPolicy = params.identifyPolicy ?? 'always';
+  if (!isIdentified && (identifyPolicy === 'always' || isPlayer)) {
+    const newIdentifiedSet = new Set(nextState.identifiedItems);
+    newIdentifiedSet.add(itemComp.itemId);
+    nextState = { ...nextState, identifiedItems: newIdentifiedSet };
+  }
+
+  const itemNameFinal =
+    (nextState.identifiedItems.has(itemDef.id) ? itemDef.name : nextState.itemUnidentifiedNames.get(itemDef.id)) ??
+    itemDef.unidentifiedName ??
+    itemDef.name;
+
+  if (params.logMessageMode === 'inventory') {
+    const userName = isPlayer ? 'You' : resolveEntityDisplayName(nextState, params.userId, 'Something');
+    const verbWord = isPlayer ? 'use' : 'uses';
+    nextState = addMessage(nextState, `${userName} ${verbWord} the ${itemNameFinal}.`, MessageLogCategory.System);
+  } else if (params.logMessageMode === 'apply') {
+    if (isPlayer) {
+      nextState = addMessage(nextState, `You use the ${itemNameFinal}.`, MessageLogCategory.System);
+    } else {
+      const actorPos = getComponent(nextState, params.userId, ComponentType.Position) as PositionComponent | undefined;
+      if (actorPos && isTileKeyInFov(nextState, actorPos.x, actorPos.y, actorPos.z ?? 0)) {
+        const actorName = resolveEntityDisplayName(nextState, params.userId, 'Someone');
+        nextState = addMessage(nextState, `${actorName} uses ${itemNameFinal}.`, MessageLogCategory.System);
+      }
+    }
+  }
+
+  const explicitTargetId = params.targetActorId;
+  const resolvedTargetId = explicitTargetId ?? params.userId;
+
+  nextState = applyItemEffect(nextState, params.userId, itemDef.consumable.effectId, itemNameFinal, explicitTargetId, {
+    itemEntityId: params.itemEntityId,
+    ...(itemDef.category !== undefined ? { itemCategory: itemDef.category } : {})
+  });
+
+  nextState =
+    getActiveRuleset(nextState).onItemConsumed?.(nextState, {
+      consumerId: params.userId,
+      targetId: resolvedTargetId,
+      itemEntityId: params.itemEntityId,
+      verb: params.verb
+    }) ?? nextState;
+
+  if (budgetDef) {
+    const committedBudget = commitItemActivationBudget(nextState, params.itemEntityId, budgetDef);
+    nextState = committedBudget.state;
+  }
+
+  if (params.consumeCharges !== false) {
+    const latestItemComp =
+      (getComponent(nextState, params.itemEntityId, ComponentType.Item) as ItemComponent | undefined) ?? itemComp;
+    const hasExplicitFiniteCharges = latestItemComp.charges !== undefined || itemDef.consumable.charges !== undefined;
+    if (!budgetDef || hasExplicitFiniteCharges) {
+      nextState = consumeItemChargeOrRemove(nextState, params.userId, params.itemEntityId, {
+        fallbackInitialCharges: itemDef.consumable.charges ?? 1
+      }).state;
+    }
+  }
+
+  return {
+    state: nextState,
+    success: true,
+    events: [{ type: GameEventType.ItemUsed, entityId: params.userId, itemId: params.itemEntityId }]
+  };
+}
+
+/**
+ * Processes a UseItem intent by delegating to `activateConsumableItem`.
  *
  * @param state The current GameState.
  * @param entityId The entity using the item.
@@ -235,89 +361,34 @@ export function processUseItemIntent(
   const itemEntityId = inventory.items[itemIndex];
   if (itemEntityId === undefined) return { state, success: false };
 
-  const itemComp = getComponent(state, itemEntityId, ComponentType.Item);
-  if (!itemComp) return { state, success: false };
+  const res = activateConsumableItem(state, {
+    userId: entityId,
+    itemEntityId,
+    verb: 'apply',
+    consumeCharges: true,
+    logMessageMode: 'inventory'
+  });
 
-  const def = state.campaign.items[itemComp.itemId];
-  const isIdentified = state.identifiedItems.has(itemComp.itemId);
-  const itemName = isIdentified
-    ? def?.name
-    : (state.itemUnidentifiedNames.get(itemComp.itemId) ?? def?.unidentifiedName ?? itemComp.itemId);
-
-  if (!def?.consumable) {
+  if (!res.success) {
     return {
-      state: addMessage(state, `The ${itemName} cannot be used directly. Try equipping it.`, MessageLogCategory.System),
-      success: false
+      state: res.reason ? addMessage(res.state, res.reason, MessageLogCategory.System) : res.state,
+      success: false,
+      ...(res.reason !== undefined ? { reason: res.reason } : {})
     };
   }
 
-  let nextState = state;
-  const effectDef = nextState.campaign.effects[def.consumable.effectId];
-  const budgetDef = def.activationBudget ?? effectDef?.activationBudget;
-  if (budgetDef) {
-    const budgetRes = consumeItemActivationBudget(nextState, itemEntityId, budgetDef);
-    nextState = budgetRes.state;
-    if (!budgetRes.allowed) {
-      const reason = budgetRes.reason ?? `The ${itemName ?? def.name} cannot be activated right now.`;
-      return {
-        state: addMessage(nextState, reason, MessageLogCategory.System),
-        success: false,
-        reason
-      };
-    }
-  }
-
-  if (!isIdentified) {
-    const newIdentifiedSet = new Set(nextState.identifiedItems);
-    newIdentifiedSet.add(itemComp.itemId);
-    nextState = { ...nextState, identifiedItems: newIdentifiedSet };
-  }
-
-  const itemNameFinal =
-    (nextState.identifiedItems.has(def.id) ? def.name : nextState.itemUnidentifiedNames.get(def.id)) ??
-    def.unidentifiedName ??
-    def.name;
-
-  const isPlayer = isPlayerEntity(state, entityId);
-  const userName = isPlayer ? 'You' : resolveEntityDisplayName(state, entityId, 'Something');
-  const verb = isPlayer ? 'use' : 'uses';
-  nextState = addMessage(nextState, `${userName} ${verb} the ${itemNameFinal}.`, MessageLogCategory.System);
-
-  nextState = applyItemEffect(nextState, entityId, def.consumable.effectId, itemNameFinal, undefined, {
-    itemEntityId,
-    ...(def.category !== undefined ? { itemCategory: def.category } : {})
-  });
-
-  const latestItemComp =
-    (getComponent(nextState, itemEntityId, ComponentType.Item) as ItemComponent | undefined) ?? itemComp;
-  const hasExplicitFiniteCharges = latestItemComp.charges !== undefined || def.consumable.charges !== undefined;
-
-  if (!budgetDef || hasExplicitFiniteCharges) {
-    const remainingCharges = (latestItemComp.charges ?? def.consumable.charges ?? 1) - 1;
-
-    if (remainingCharges <= 0) {
-      const nextInventory: InventoryComponent = {
-        ...inventory,
-        items: inventory.items.filter((_, i) => i !== itemIndex)
-      };
-      nextState = addComponent(nextState, entityId, nextInventory);
-      nextState = removeEntity(nextState, itemEntityId);
-    } else {
-      const nextItemComp: ItemComponent = { ...latestItemComp, charges: remainingCharges };
-      nextState = addComponent(nextState, itemEntityId, nextItemComp);
-    }
-  }
-
   return {
-    state: nextState,
+    state: res.state,
     success: true,
-    events: [{ type: GameEventType.ItemUsed, entityId, itemId: itemEntityId }]
+    ...(res.events !== undefined ? { events: res.events } : {})
   };
 }
 
 /**
  * Processes a UseAbility intent (typically from AI or innate/item abilities).
- * Re-uses applyItemEffect but doesn't require an actual Item entity.
+ * Follows Rule #22 (Validate → Execute → Commit): validates activation budget read-only,
+ * executes the ruleset or Console resolver on clean state, and commits budget only when the
+ * ability actually executed (never on failure or when merely opening targeting/modal UI).
  */
 export function processUseAbilityIntent(
   state: GameState,
@@ -325,35 +396,57 @@ export function processUseAbilityIntent(
 ): { state: GameState; success: boolean; reason?: string | undefined } {
   const effectDef = state.campaign.effects[intent.effectId];
   const budgetDef = intent.activationBudget ?? effectDef?.activationBudget;
-  let workingState = state;
-  if (budgetDef) {
-    const budgetKey = budgetDef.budgetId ?? `${intent.effectId}:${intent.abilityName}`;
-    const budgetRes = consumeActorAbilityActivationBudget(workingState, intent.entityId, budgetKey, budgetDef);
-    workingState = budgetRes.state;
-    if (!budgetRes.allowed) {
-      const reason = budgetRes.reason ?? `${intent.abilityName} cannot be used right now.`;
+  const budgetKey = budgetDef ? (budgetDef.budgetId ?? `${intent.effectId}:${intent.abilityName}`) : undefined;
+
+  if (budgetDef && budgetKey !== undefined) {
+    const budgetCheck = validateActorAbilityActivationBudget(state, intent.entityId, budgetKey, budgetDef);
+    if (!budgetCheck.allowed) {
+      const reason = budgetCheck.reason ?? `${intent.abilityName} cannot be used right now.`;
       return {
-        state: addMessage(workingState, reason, MessageLogCategory.System),
+        state: addMessage(state, reason, MessageLogCategory.System),
         success: false,
         reason
       };
     }
   }
 
-  const activeRuleset = getActiveRuleset(workingState);
+  const activeRuleset = getActiveRuleset(state);
   if (activeRuleset.resolveUseAbility) {
-    const rulesetOutcome = activeRuleset.resolveUseAbility(workingState, intent);
+    const rulesetOutcome = activeRuleset.resolveUseAbility(state, intent);
     if (rulesetOutcome !== null) {
-      return { state: rulesetOutcome.state, success: rulesetOutcome.success };
+      if (!rulesetOutcome.success) {
+        return { state: rulesetOutcome.state, success: false };
+      }
+      const openedSelectionUi =
+        (rulesetOutcome.state.targetingMode !== undefined && state.targetingMode === undefined) ||
+        (rulesetOutcome.state.uiMode === UIMode.CartridgeModal && state.uiMode !== UIMode.CartridgeModal);
+      const committedState =
+        budgetDef && budgetKey !== undefined && !openedSelectionUi
+          ? commitActorAbilityActivationBudget(rulesetOutcome.state, intent.entityId, budgetKey, budgetDef).state
+          : rulesetOutcome.state;
+      return { state: committedState, success: true };
     }
   }
 
-  const isPlayer = isPlayerEntity(workingState, intent.entityId);
-  const userName = isPlayer ? 'You' : resolveEntityDisplayName(workingState, intent.entityId, 'Something');
+  if (!effectDef) {
+    const reason = `Unknown effect: ${intent.effectId}`;
+    return {
+      state: addMessage(state, reason, MessageLogCategory.System),
+      success: false,
+      reason
+    };
+  }
+
+  const isPlayer = isPlayerEntity(state, intent.entityId);
+  const userName = isPlayer ? 'You' : resolveEntityDisplayName(state, intent.entityId, 'Something');
   const verb = isPlayer ? 'cast' : 'casts';
-  let nextState = addMessage(workingState, `${userName} ${verb} ${intent.abilityName}.`, MessageLogCategory.System);
+  let nextState = addMessage(state, `${userName} ${verb} ${intent.abilityName}.`, MessageLogCategory.System);
 
   nextState = applyItemEffect(nextState, intent.entityId, intent.effectId, intent.abilityName);
+
+  if (budgetDef && budgetKey !== undefined) {
+    nextState = commitActorAbilityActivationBudget(nextState, intent.entityId, budgetKey, budgetDef).state;
+  }
 
   if (intent.cooldown && intent.cooldown > 0) {
     const aiComponent = getComponent(nextState, intent.entityId, ComponentType.AI);

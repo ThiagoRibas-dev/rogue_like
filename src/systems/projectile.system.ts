@@ -5,7 +5,6 @@ import {
   ComponentType,
   type ItemComponent,
   type PositionComponent,
-  type DamageComponent,
   type CoatingComponent
 } from '../types/components.types.ts';
 import { getComponent, addComponent, removeComponent, removeEntity, isPlayerEntity } from '../core/ecs/ecs_core.ts';
@@ -13,6 +12,7 @@ import { resolveEntityDisplayName } from '../core/ecs/ecs_display.ts';
 import { getEntitiesAtPosition } from '../core/ecs/ecs_spatial.ts';
 import { getTileDefAt } from '../map/map_accessor.ts';
 import { getBresenhamLine3D } from '../utils/grid.ts';
+import { queueDamageInstance } from './combat/damage_queue.ts';
 import { canAttackHarmTarget } from './combat/friendly_fire.ts';
 import { resolveGravityForEntity } from './gravity.system.ts';
 import { processReactions } from './reaction.system.ts';
@@ -202,20 +202,12 @@ export function processProjectileThrow(state: GameState, intent: ApplyIntent): {
   if (hitEntityId) {
     if (!impactHandled) {
       const baseDamage = itemDef.throwable?.damage ?? Math.max(1, Math.floor(itemDef.weight / 10));
-      const existingDmg = getComponent(nextState, hitEntityId, ComponentType.Damage) as DamageComponent | undefined;
-      const dmgComp: DamageComponent = {
-        type: ComponentType.Damage,
-        instances: [
-          ...(existingDmg?.instances || []),
-          {
-            sourceEntityId: intent.entityId,
-            amount: baseDamage,
-            tags: ['throw', itemDef.category, ...(itemDef.tags ?? [])],
-            ...(intent.interaction !== undefined ? { interaction: intent.interaction } : {})
-          }
-        ]
-      };
-      nextState = addComponent(nextState, hitEntityId, dmgComp);
+      nextState = queueDamageInstance(nextState, hitEntityId, {
+        sourceEntityId: intent.entityId,
+        amount: baseDamage,
+        tags: ['throw', itemDef.category, ...(itemDef.tags ?? [])],
+        ...(intent.interaction !== undefined ? { interaction: intent.interaction } : {})
+      });
     }
     nextState = addMessage(nextState, `The ${itemName} hits!`, MessageLogCategory.CombatHit);
 

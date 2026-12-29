@@ -10,8 +10,6 @@ import { getActiveRuleset } from '../../rulesets/registry.ts';
 import type {
   ControllerLinkComponent,
   TrapComponent,
-  DamageComponent,
-  DamageInstance,
   PortalComponent,
   StatusEffectsComponent,
   TagsComponent
@@ -19,11 +17,12 @@ import type {
 import { getComponent, addComponent, removeEntity, isPlayerEntity } from '../../core/ecs/ecs_core.ts';
 import { resolveEntityDisplayName } from '../../core/ecs/ecs_display.ts';
 import { getEntitiesAtPosition } from '../../core/ecs/ecs_spatial.ts';
+import { queueDamageInstance } from '../combat/damage_queue.ts';
 import { updateControllerLink } from '../companion_commands.system.ts';
 import { applyHealingWithDelayedBuffer } from '../delayed_damage.system.ts';
 import { processChangeAreaIntent } from '../map.system.ts';
 import { addMessage, MessageLogCategory } from '../message.system.ts';
-import { applyStatusEffect } from '../status-effect.system.ts';
+import { applyStatusEffect, removeStatusEffect } from '../status-effect.system.ts';
 import { IntentType } from '../../types/intents/intent.enum.ts';
 import { isHostile } from '../../utils/faction.ts';
 import { systemicEntityConsequences } from './systemic_entity.ts';
@@ -72,6 +71,33 @@ export function processTraps(state: GameState, entityId: EntityId): GameState {
       continue;
     }
 
+    // Rule #22 Validate before mutate: evaluate captureProfile target-tag filter before disarming/revealing.
+    if (trap.captureProfile !== undefined) {
+      const profile = trap.captureProfile;
+      const rawTags = (getComponent(nextState, entityId, ComponentType.Tags) as TagsComponent | undefined)?.tags ?? [];
+      const activeStatuses =
+        (getComponent(nextState, entityId, ComponentType.StatusEffects) as StatusEffectsComponent | undefined)
+          ?.activeEffects ?? [];
+      const rulesetTags = getActiveRuleset(nextState).resolveActorEffectiveTags?.(nextState, entityId) ?? [];
+      const effectiveTagSet = new Set<string>([...rawTags, ...rulesetTags]);
+      for (const eff of activeStatuses) {
+        if (eff.grantedTags) {
+          for (const gt of eff.grantedTags) effectiveTagSet.add(gt);
+        }
+      }
+      const allowedOk =
+        !profile.allowedTargetTagsAny ||
+        profile.allowedTargetTagsAny.length === 0 ||
+        profile.allowedTargetTagsAny.some((t) => effectiveTagSet.has(t));
+      const excludedHit =
+        profile.excludedTargetTagsAny !== undefined &&
+        profile.excludedTargetTagsAny.some((t) => effectiveTagSet.has(t));
+
+      if (!allowedOk || excludedHit) {
+        continue;
+      }
+    }
+
     const nextTrap: TrapComponent = {
       ...trap,
       triggered: true,
@@ -101,29 +127,6 @@ export function processTraps(state: GameState, entityId: EntityId): GameState {
 
     if (trap.captureProfile !== undefined) {
       const profile = trap.captureProfile;
-      const rawTags = (getComponent(nextState, entityId, ComponentType.Tags) as TagsComponent | undefined)?.tags ?? [];
-      const activeStatuses =
-        (getComponent(nextState, entityId, ComponentType.StatusEffects) as StatusEffectsComponent | undefined)
-          ?.activeEffects ?? [];
-      const rulesetTags = getActiveRuleset(nextState).resolveActorEffectiveTags?.(nextState, entityId) ?? [];
-      const effectiveTagSet = new Set<string>([...rawTags, ...rulesetTags]);
-      for (const eff of activeStatuses) {
-        if (eff.grantedTags) {
-          for (const gt of eff.grantedTags) effectiveTagSet.add(gt);
-        }
-      }
-      const allowedOk =
-        !profile.allowedTargetTagsAny ||
-        profile.allowedTargetTagsAny.length === 0 ||
-        profile.allowedTargetTagsAny.some((t) => effectiveTagSet.has(t));
-      const excludedHit =
-        profile.excludedTargetTagsAny !== undefined &&
-        profile.excludedTargetTagsAny.some((t) => effectiveTagSet.has(t));
-
-      if (!allowedOk || excludedHit) {
-        continue;
-      }
-
       nextState = applyStatusEffect(
         nextState,
         entityId,
@@ -209,12 +212,11 @@ export function applyHealAndCureConsequence(
     const cureSet = new Set(consequence.cureStatusIds);
     const statuses = getComponent(nextState, targetEntityId, ComponentType.StatusEffects);
     if (statuses && statuses.activeEffects.length > 0) {
-      const remaining = statuses.activeEffects.filter((eff) => !cureSet.has(eff.effectId));
-      if (remaining.length !== statuses.activeEffects.length) {
-        nextState = addComponent(nextState, targetEntityId, {
-          ...statuses,
-          activeEffects: remaining
-        });
+      const matchedIds = statuses.activeEffects
+        .filter((eff) => cureSet.has(eff.effectId) || (eff.baseStatusId !== undefined && cureSet.has(eff.baseStatusId)))
+        .map((eff) => eff.effectId);
+      for (const effId of matchedIds) {
+        nextState = removeStatusEffect(nextState, targetEntityId, effId, 'cured');
       }
     }
   }
@@ -303,24 +305,11 @@ export const systemicConsequences = {
     const fighter = getComponent(state, eId, ComponentType.Fighter);
     if (!fighter) return state;
 
-    const existingDamageComp = getComponent(state, eId, ComponentType.Damage) as DamageComponent | undefined;
-
     const resetOwnerId = event.type === GameEventType.TrapTriggered ? event.resetByEntityId : undefined;
-    const damageInstance: DamageInstance = {
+    return queueDamageInstance(state, eId, {
       amount,
       ...(resetOwnerId !== undefined ? { sourceEntityId: resetOwnerId } : {}),
       tags: ['trigger', 'physical']
-    };
-
-    if (existingDamageComp) {
-      return addComponent(state, eId, {
-        ...existingDamageComp,
-        instances: [...existingDamageComp.instances, damageInstance]
-      });
-    }
-    return addComponent(state, eId, {
-      type: ComponentType.Damage,
-      instances: [damageInstance]
     });
   },
 

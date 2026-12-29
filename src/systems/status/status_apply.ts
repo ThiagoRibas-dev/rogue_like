@@ -1,9 +1,11 @@
 import { getComponent, isPlayerEntity } from '../../core/ecs/ecs_core.ts';
 import { resolveEntityDisplayName } from '../../core/ecs/ecs_display.ts';
 import { getRuleset } from '../../rulesets/registry.ts';
+import type { StatusEffectDefinition, StatusStackingMode } from '../../types/campaign/entity.ts';
 import {
   ComponentType,
   type ActiveStatusEffect,
+  type ExpiredStatusEffectRecord,
   type InteractionChain,
   type StatusEffectsComponent
 } from '../../types/components.types.ts';
@@ -16,6 +18,156 @@ import { appendExpiredStatusHistory, commitStatusEffectsComponent } from './stat
 
 /** Standard d20 expression used by Console default secondary-stage saving throws. */
 const CONSOLE_SECONDARY_SAVE_DICE = '1d20';
+
+type ActiveStatusPayloadMetadata = Omit<
+  ActiveStatusEffectMetadata,
+  'replaceExisting' | 'allowMultipleInstances' | 'stackingMode'
+>;
+
+/** Compile-time exhaustive key registry preventing create-vs-refresh metadata field drift (`B1`). */
+const ACTIVE_STATUS_PAYLOAD_KEYS = {
+  displayName: true,
+  summary: true,
+  polarity: true,
+  color: true,
+  sourcePath: true,
+  casterLevel: true,
+  linkedConditionId: true,
+  grantedTags: true,
+  isPermanent: true,
+  breakOnHitSourceEntityId: true,
+  contingency: true,
+  dischargePayload: true,
+  dynamicEnergyResistances: true,
+  energyAbsorptionRemaining: true,
+  remainingTurnLevels: true,
+  modalRequiredStanceTag: true,
+  expireTurningWhenDepleted: true,
+  modalSpellId: true,
+  activeModeId: true,
+  grantedBreathModes: true,
+  ongoingBurn: true,
+  declaredRollBonus: true,
+  dismissible: true,
+  remainingCharges: true,
+  maxCharges: true,
+  chargeRefreshCycle: true,
+  triggerRelease: true,
+  sightAnchoredToEntityId: true,
+  afterSightLostRounds: true,
+  sightLostRemainingRounds: true,
+  progressionState: true,
+  baseStatusId: true,
+  onExpireConditionId: true,
+  onExpireDurationRounds: true,
+  onExpireSuppressedByTags: true,
+  saveReplacementRoll: true,
+  saveReplacementEffectTagsAny: true,
+  auraAnchor: true,
+  grantedModifiers: true,
+  ageYearsDelta: true,
+  ageStageOffset: true,
+  grantedTempHpAmount: true,
+  abilityDamageAbsorptionRemaining: true,
+  breaksOnHostileAction: true,
+  decoyPool: true,
+  onMovementStepDamage: true,
+  illusionMask: true
+} as const satisfies Record<keyof ActiveStatusPayloadMetadata, true>;
+
+const ACTIVE_STATUS_PAYLOAD_KEY_LIST = Object.keys(ACTIVE_STATUS_PAYLOAD_KEYS) as ReadonlyArray<
+  keyof ActiveStatusPayloadMetadata
+>;
+
+function buildStatusMetadataPatch(
+  metadata: ActiveStatusEffectMetadata | undefined
+): Partial<ActiveStatusPayloadMetadata> {
+  if (!metadata) return {};
+  const patch: Record<string, unknown> = {};
+  for (const key of ACTIVE_STATUS_PAYLOAD_KEY_LIST) {
+    const value = metadata[key];
+    if (value !== undefined) {
+      patch[key] = value;
+    }
+  }
+  return patch as Partial<ActiveStatusPayloadMetadata>;
+}
+
+/**
+ * Resolves the effective `StatusStackingMode` for a status application.
+ * Precedence: explicit `metadata.stackingMode` → legacy `allowMultipleInstances` / `replaceExisting`
+ * → declarative `def.stackingMode` → `'refresh_max'`.
+ */
+export function resolveStatusStackingMode(
+  def: StatusEffectDefinition | undefined,
+  metadata: ActiveStatusEffectMetadata | undefined
+): StatusStackingMode {
+  if (metadata?.stackingMode !== undefined) return metadata.stackingMode;
+  if (metadata?.allowMultipleInstances === true) return 'stack_instances';
+  if (metadata?.replaceExisting === true) return 'replace';
+  return def?.stackingMode ?? 'refresh_max';
+}
+
+interface StatusStackingContext {
+  readonly existing: ActiveStatusEffect;
+  readonly incoming: ActiveStatusEffect;
+  readonly metadataPatch: Partial<ActiveStatusPayloadMetadata>;
+  readonly duration: number;
+  readonly resolvedSourceId?: EntityId | undefined;
+  readonly hasSecondaryStage: boolean;
+  readonly interaction?: InteractionChain | undefined;
+  readonly globalTurn: number;
+  readonly history: ReadonlyArray<ExpiredStatusEffectRecord>;
+}
+
+interface StatusStackingResult {
+  readonly entry: ActiveStatusEffect;
+  readonly history: ReadonlyArray<ExpiredStatusEffectRecord>;
+}
+
+type StatusStackingStrategyFn = (ctx: StatusStackingContext) => StatusStackingResult;
+
+function mergeRefreshedStatusEntry(ctx: StatusStackingContext, nextDuration: number): ActiveStatusEffect {
+  const nextInteraction = ctx.interaction ?? ctx.existing.interaction;
+  return {
+    ...ctx.existing,
+    ...ctx.metadataPatch,
+    duration: nextDuration,
+    ...(ctx.resolvedSourceId !== undefined ? { sourceEntityId: ctx.resolvedSourceId } : {}),
+    ...(ctx.hasSecondaryStage ? { elapsedTurns: 0, secondaryResolved: false } : {}),
+    ...(nextInteraction !== undefined ? { interaction: nextInteraction } : {})
+  };
+}
+
+const STATUS_STACKING_STRATEGIES: Readonly<Record<StatusStackingMode, StatusStackingStrategyFn>> = {
+  refresh_max: (ctx) => ({
+    entry: mergeRefreshedStatusEntry(ctx, Math.max(ctx.existing.duration, ctx.duration)),
+    history: ctx.history
+  }),
+  extend: (ctx) => ({
+    entry: mergeRefreshedStatusEntry(
+      ctx,
+      ctx.existing.isPermanent === true || ctx.incoming.isPermanent === true
+        ? Math.max(ctx.existing.duration, ctx.duration)
+        : ctx.existing.duration + ctx.duration
+    ),
+    history: ctx.history
+  }),
+  replace: (ctx) => {
+    const nextInteraction = ctx.interaction ?? ctx.existing.interaction;
+    return {
+      entry: {
+        ...ctx.incoming,
+        ...(nextInteraction !== undefined ? { interaction: nextInteraction } : {})
+      },
+      history: appendExpiredStatusHistory(ctx.history, [ctx.existing], ctx.globalTurn, 'replaced')
+    };
+  },
+  stack_instances: (ctx) => ({
+    entry: ctx.incoming,
+    history: ctx.history
+  })
+};
 
 /**
  * Evaluates a Console-default secondary stage for a multi-stage status effect (e.g., delayed poison)
@@ -93,10 +245,21 @@ export function evaluateStatusSecondaryStageTick(
   };
 }
 
+function allocateStackedEffectId(statuses: StatusEffectsComponent | undefined, baseEffectId: string): string {
+  if (!statuses) return baseEffectId;
+  const existingIds = new Set(statuses.activeEffects.map((e) => e.effectId));
+  if (!existingIds.has(baseEffectId)) return baseEffectId;
+  let seq = 2;
+  while (existingIds.has(`${baseEffectId}#${seq}`)) {
+    seq += 1;
+  }
+  return `${baseEffectId}#${seq}`;
+}
+
 /**
  * Helper to apply a status effect to an entity.
- * Supports `replaceExisting` (recording the replaced entry in `expiredHistory`), `breakOnHitSourceEntityId`,
- * and `modalRequiredStanceTag`.
+ * Dispatches re-applications via `resolveStatusStackingMode` and `STATUS_STACKING_STRATEGIES`
+ * (`refresh_max`, `extend`, `replace`, `stack_instances`) using a single exhaustive metadata patch.
  */
 export function applyStatusEffect(
   state: GameState,
@@ -110,188 +273,47 @@ export function applyStatusEffect(
   const statuses = getComponent(state, entityId, ComponentType.StatusEffects);
   const resolvedBaseId = metadata?.baseStatusId ?? effectId;
   const def = state.campaign.status[resolvedBaseId];
+  const stackingMode = resolveStatusStackingMode(def, metadata);
   const hasSecondaryStage = metadata?.progressionState === undefined && def?.secondaryTriggerAfterTurns !== undefined;
   const resolvedSourceId = sourceEntityId ?? interaction?.originatorEntityId;
+  const metadataPatch = buildStatusMetadataPatch(metadata);
 
-  let resolvedEffectId = effectId;
-  if (metadata?.allowMultipleInstances === true && statuses) {
-    const existingIds = new Set(statuses.activeEffects.map((e) => e.effectId));
-    if (existingIds.has(resolvedEffectId)) {
-      let seq = 2;
-      while (existingIds.has(`${effectId}#${seq}`)) {
-        seq += 1;
-      }
-      resolvedEffectId = `${effectId}#${seq}`;
-    }
-  }
-
+  const resolvedEffectId = stackingMode === 'stack_instances' ? allocateStackedEffectId(statuses, effectId) : effectId;
   const nextActive: ActiveStatusEffect = {
+    ...metadataPatch,
     effectId: resolvedEffectId,
     ...(metadata?.baseStatusId !== undefined || resolvedEffectId !== effectId ? { baseStatusId: resolvedBaseId } : {}),
     duration,
     ...(resolvedSourceId !== undefined ? { sourceEntityId: resolvedSourceId } : {}),
     ...(hasSecondaryStage ? { elapsedTurns: 0, secondaryResolved: false } : {}),
-    ...(interaction !== undefined ? { interaction } : {}),
-    ...(metadata?.displayName !== undefined ? { displayName: metadata.displayName } : {}),
-    ...(metadata?.summary !== undefined ? { summary: metadata.summary } : {}),
-    ...(metadata?.polarity !== undefined ? { polarity: metadata.polarity } : {}),
-    ...(metadata?.color !== undefined ? { color: metadata.color } : {}),
-    ...(metadata?.sourcePath !== undefined ? { sourcePath: metadata.sourcePath } : {}),
-    ...(metadata?.casterLevel !== undefined ? { casterLevel: metadata.casterLevel } : {}),
-    ...(metadata?.linkedConditionId !== undefined ? { linkedConditionId: metadata.linkedConditionId } : {}),
-    ...(metadata?.grantedTags !== undefined ? { grantedTags: metadata.grantedTags } : {}),
-    ...(metadata?.isPermanent !== undefined ? { isPermanent: metadata.isPermanent } : {}),
-    ...(metadata?.breakOnHitSourceEntityId !== undefined
-      ? { breakOnHitSourceEntityId: metadata.breakOnHitSourceEntityId }
-      : {}),
-    ...(metadata?.contingency !== undefined ? { contingency: metadata.contingency } : {}),
-    ...(metadata?.dischargePayload !== undefined ? { dischargePayload: metadata.dischargePayload } : {}),
-    ...(metadata?.dynamicEnergyResistances !== undefined
-      ? { dynamicEnergyResistances: metadata.dynamicEnergyResistances }
-      : {}),
-    ...(metadata?.energyAbsorptionRemaining !== undefined
-      ? { energyAbsorptionRemaining: metadata.energyAbsorptionRemaining }
-      : {}),
-    ...(metadata?.remainingTurnLevels !== undefined ? { remainingTurnLevels: metadata.remainingTurnLevels } : {}),
-    ...(metadata?.modalRequiredStanceTag !== undefined
-      ? { modalRequiredStanceTag: metadata.modalRequiredStanceTag }
-      : {}),
-    ...(metadata?.expireTurningWhenDepleted !== undefined
-      ? { expireTurningWhenDepleted: metadata.expireTurningWhenDepleted }
-      : {}),
-    ...(metadata?.modalSpellId !== undefined ? { modalSpellId: metadata.modalSpellId } : {}),
-    ...(metadata?.activeModeId !== undefined ? { activeModeId: metadata.activeModeId } : {}),
-    ...(metadata?.grantedBreathModes !== undefined ? { grantedBreathModes: metadata.grantedBreathModes } : {}),
-    ...(metadata?.ongoingBurn !== undefined ? { ongoingBurn: metadata.ongoingBurn } : {}),
-    ...(metadata?.declaredRollBonus !== undefined ? { declaredRollBonus: metadata.declaredRollBonus } : {}),
-    ...(metadata?.progressionState !== undefined ? { progressionState: metadata.progressionState } : {}),
-    ...(metadata?.dismissible !== undefined ? { dismissible: metadata.dismissible } : {}),
-    ...(metadata?.remainingCharges !== undefined ? { remainingCharges: metadata.remainingCharges } : {}),
-    ...(metadata?.maxCharges !== undefined ? { maxCharges: metadata.maxCharges } : {}),
-    ...(metadata?.chargeRefreshCycle !== undefined ? { chargeRefreshCycle: metadata.chargeRefreshCycle } : {}),
-    ...(metadata?.triggerRelease !== undefined ? { triggerRelease: metadata.triggerRelease } : {}),
-    ...(metadata?.sightAnchoredToEntityId !== undefined
-      ? { sightAnchoredToEntityId: metadata.sightAnchoredToEntityId }
-      : {}),
-    ...(metadata?.afterSightLostRounds !== undefined ? { afterSightLostRounds: metadata.afterSightLostRounds } : {}),
-    ...(metadata?.sightLostRemainingRounds !== undefined
-      ? { sightLostRemainingRounds: metadata.sightLostRemainingRounds }
-      : {}),
-    ...(metadata?.onExpireConditionId !== undefined ? { onExpireConditionId: metadata.onExpireConditionId } : {}),
-    ...(metadata?.onExpireDurationRounds !== undefined
-      ? { onExpireDurationRounds: metadata.onExpireDurationRounds }
-      : {}),
-    ...(metadata?.onExpireSuppressedByTags !== undefined
-      ? { onExpireSuppressedByTags: metadata.onExpireSuppressedByTags }
-      : {}),
-    ...(metadata?.saveReplacementRoll !== undefined ? { saveReplacementRoll: metadata.saveReplacementRoll } : {}),
-    ...(metadata?.saveReplacementEffectTagsAny !== undefined
-      ? { saveReplacementEffectTagsAny: metadata.saveReplacementEffectTagsAny }
-      : {}),
-    ...(metadata?.auraAnchor !== undefined ? { auraAnchor: metadata.auraAnchor } : {}),
-    ...(metadata?.grantedModifiers !== undefined ? { grantedModifiers: metadata.grantedModifiers } : {}),
-    ...(metadata?.ageYearsDelta !== undefined ? { ageYearsDelta: metadata.ageYearsDelta } : {}),
-    ...(metadata?.ageStageOffset !== undefined ? { ageStageOffset: metadata.ageStageOffset } : {}),
-    ...(metadata?.grantedTempHpAmount !== undefined ? { grantedTempHpAmount: metadata.grantedTempHpAmount } : {}),
-    ...(metadata?.abilityDamageAbsorptionRemaining !== undefined
-      ? { abilityDamageAbsorptionRemaining: metadata.abilityDamageAbsorptionRemaining }
-      : {}),
-    ...(metadata?.breaksOnHostileAction !== undefined ? { breaksOnHostileAction: metadata.breaksOnHostileAction } : {}),
-    ...(metadata?.decoyPool !== undefined ? { decoyPool: metadata.decoyPool } : {}),
-    ...(metadata?.onMovementStepDamage !== undefined ? { onMovementStepDamage: metadata.onMovementStepDamage } : {}),
-    ...(metadata?.illusionMask !== undefined ? { illusionMask: metadata.illusionMask } : {})
+    ...(interaction !== undefined ? { interaction } : {})
   };
 
   let nextState = state;
 
   if (statuses) {
     const existingIndex =
-      metadata?.allowMultipleInstances === true
+      stackingMode === 'stack_instances'
         ? -1
         : statuses.activeEffects.findIndex((e) => e.effectId === resolvedEffectId);
     const nextEffects = [...statuses.activeEffects];
     let nextHistory = statuses.expiredHistory ?? [];
 
     if (existingIndex >= 0) {
-      const existing = nextEffects[existingIndex]!;
-      const nextInteraction = interaction ?? existing.interaction;
-      if (metadata?.replaceExisting === true) {
-        nextHistory = appendExpiredStatusHistory(nextHistory, [existing], state.globalTurn || 0, 'replaced');
-        nextEffects[existingIndex] = {
-          ...nextActive,
-          ...(nextInteraction !== undefined ? { interaction: nextInteraction } : {})
-        };
-      } else {
-        const newDuration = Math.max(existing.duration, duration);
-        nextEffects[existingIndex] = {
-          ...existing,
-          duration: newDuration,
-          ...(resolvedSourceId !== undefined ? { sourceEntityId: resolvedSourceId } : {}),
-          ...(hasSecondaryStage ? { elapsedTurns: 0, secondaryResolved: false } : {}),
-          ...(nextInteraction !== undefined ? { interaction: nextInteraction } : {}),
-          ...(metadata?.baseStatusId !== undefined ? { baseStatusId: metadata.baseStatusId } : {}),
-          ...(metadata?.displayName !== undefined ? { displayName: metadata.displayName } : {}),
-          ...(metadata?.summary !== undefined ? { summary: metadata.summary } : {}),
-          ...(metadata?.polarity !== undefined ? { polarity: metadata.polarity } : {}),
-          ...(metadata?.color !== undefined ? { color: metadata.color } : {}),
-          ...(metadata?.sourcePath !== undefined ? { sourcePath: metadata.sourcePath } : {}),
-          ...(metadata?.casterLevel !== undefined ? { casterLevel: metadata.casterLevel } : {}),
-          ...(metadata?.linkedConditionId !== undefined ? { linkedConditionId: metadata.linkedConditionId } : {}),
-          ...(metadata?.grantedTags !== undefined ? { grantedTags: metadata.grantedTags } : {}),
-          ...(metadata?.isPermanent !== undefined ? { isPermanent: metadata.isPermanent } : {}),
-          ...(metadata?.breakOnHitSourceEntityId !== undefined
-            ? { breakOnHitSourceEntityId: metadata.breakOnHitSourceEntityId }
-            : {}),
-          ...(metadata?.contingency !== undefined ? { contingency: metadata.contingency } : {}),
-          ...(metadata?.dischargePayload !== undefined ? { dischargePayload: metadata.dischargePayload } : {}),
-          ...(metadata?.dynamicEnergyResistances !== undefined
-            ? { dynamicEnergyResistances: metadata.dynamicEnergyResistances }
-            : {}),
-          ...(metadata?.remainingTurnLevels !== undefined ? { remainingTurnLevels: metadata.remainingTurnLevels } : {}),
-          ...(metadata?.modalRequiredStanceTag !== undefined
-            ? { modalRequiredStanceTag: metadata.modalRequiredStanceTag }
-            : {}),
-          ...(metadata?.expireTurningWhenDepleted !== undefined
-            ? { expireTurningWhenDepleted: metadata.expireTurningWhenDepleted }
-            : {}),
-          ...(metadata?.modalSpellId !== undefined ? { modalSpellId: metadata.modalSpellId } : {}),
-          ...(metadata?.activeModeId !== undefined ? { activeModeId: metadata.activeModeId } : {}),
-          ...(metadata?.grantedBreathModes !== undefined ? { grantedBreathModes: metadata.grantedBreathModes } : {}),
-          ...(metadata?.ongoingBurn !== undefined ? { ongoingBurn: metadata.ongoingBurn } : {}),
-          ...(metadata?.progressionState !== undefined ? { progressionState: metadata.progressionState } : {}),
-          ...(metadata?.dismissible !== undefined ? { dismissible: metadata.dismissible } : {}),
-          ...(metadata?.remainingCharges !== undefined ? { remainingCharges: metadata.remainingCharges } : {}),
-          ...(metadata?.maxCharges !== undefined ? { maxCharges: metadata.maxCharges } : {}),
-          ...(metadata?.chargeRefreshCycle !== undefined ? { chargeRefreshCycle: metadata.chargeRefreshCycle } : {}),
-          ...(metadata?.triggerRelease !== undefined ? { triggerRelease: metadata.triggerRelease } : {}),
-          ...(metadata?.sightAnchoredToEntityId !== undefined
-            ? { sightAnchoredToEntityId: metadata.sightAnchoredToEntityId }
-            : {}),
-          ...(metadata?.afterSightLostRounds !== undefined
-            ? { afterSightLostRounds: metadata.afterSightLostRounds }
-            : {}),
-          ...(metadata?.sightLostRemainingRounds !== undefined
-            ? { sightLostRemainingRounds: metadata.sightLostRemainingRounds }
-            : {}),
-          ...(metadata?.onExpireConditionId !== undefined ? { onExpireConditionId: metadata.onExpireConditionId } : {}),
-          ...(metadata?.onExpireDurationRounds !== undefined
-            ? { onExpireDurationRounds: metadata.onExpireDurationRounds }
-            : {}),
-          ...(metadata?.onExpireSuppressedByTags !== undefined
-            ? { onExpireSuppressedByTags: metadata.onExpireSuppressedByTags }
-            : {}),
-          ...(metadata?.saveReplacementRoll !== undefined ? { saveReplacementRoll: metadata.saveReplacementRoll } : {}),
-          ...(metadata?.saveReplacementEffectTagsAny !== undefined
-            ? { saveReplacementEffectTagsAny: metadata.saveReplacementEffectTagsAny }
-            : {}),
-          ...(metadata?.auraAnchor !== undefined ? { auraAnchor: metadata.auraAnchor } : {}),
-          ...(metadata?.grantedModifiers !== undefined ? { grantedModifiers: metadata.grantedModifiers } : {}),
-          ...(metadata?.grantedTempHpAmount !== undefined ? { grantedTempHpAmount: metadata.grantedTempHpAmount } : {}),
-          ...(metadata?.abilityDamageAbsorptionRemaining !== undefined
-            ? { abilityDamageAbsorptionRemaining: metadata.abilityDamageAbsorptionRemaining }
-            : {})
-        };
-      }
+      const strategy = STATUS_STACKING_STRATEGIES[stackingMode];
+      const result = strategy({
+        existing: nextEffects[existingIndex]!,
+        incoming: nextActive,
+        metadataPatch,
+        duration,
+        resolvedSourceId,
+        hasSecondaryStage,
+        interaction,
+        globalTurn: state.globalTurn || 0,
+        history: nextHistory
+      });
+      nextEffects[existingIndex] = result.entry;
+      nextHistory = result.history;
     } else {
       nextEffects.push(nextActive);
     }

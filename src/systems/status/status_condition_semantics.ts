@@ -3,6 +3,7 @@ import { getComponent } from '../../core/ecs/ecs_core.ts';
 import { getActiveRuleset } from '../../rulesets/registry.ts';
 import type { CampaignData } from '../../types/campaign.types.ts';
 import type { ConditionFlagDefinition } from '../../types/campaign/vocabularies.ts';
+import type { StatusStackingMode } from '../../types/campaign/entity.ts';
 import {
   ComponentType,
   type ActiveStatusAbilityDamageAbsorption,
@@ -39,6 +40,7 @@ export interface ActiveStatusEffectMetadata {
   readonly linkedConditionId?: string | undefined;
   readonly grantedTags?: ReadonlyArray<string> | undefined;
   readonly isPermanent?: boolean | undefined;
+  readonly stackingMode?: StatusStackingMode | undefined;
   readonly replaceExisting?: boolean | undefined;
   readonly breakOnHitSourceEntityId?: EntityId | undefined;
   readonly contingency?: ActiveStatusContingency | undefined;
@@ -294,7 +296,10 @@ export function isStatusEffectSuspended(
     return false;
   }
 
-  if (suspended.effects.has(active.effectId)) {
+  if (
+    suspended.effects.has(active.effectId) ||
+    (active.baseStatusId !== undefined && suspended.effects.has(active.baseStatusId))
+  ) {
     return true;
   }
 

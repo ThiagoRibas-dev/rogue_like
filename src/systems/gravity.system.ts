@@ -9,13 +9,13 @@ import { getMapZBounds, getTileDefAt, isInMapBounds, isMultiZMap } from '../map/
 import { getActiveRuleset } from '../rulesets/registry.ts';
 import {
   ComponentType,
-  type DamageComponent,
   type FighterComponent,
   type MovementModes,
   type PositionComponent,
   type PropertyOverlayComponent
 } from '../types/components.types.ts';
 import type { EntityId, GameState } from '../types/game-state.types.ts';
+import { queueDamageInstance } from './combat/damage_queue.ts';
 import { queryCrossingAtPosition } from './crossing.system.ts';
 import { queryActiveFieldsAtPosition } from './field.system.ts';
 import { addMessage, MessageLogCategory } from './message.system.ts';
@@ -213,14 +213,9 @@ export function resolveGravityForEntity(
   if (fighter) {
     const damageAmount = Math.max(0, Math.round(fellLevels * DEFAULT_FALL_DAMAGE_PER_Z * effectiveMultiplier));
     if (damageAmount > 0) {
-      const existingDamage = getComponent(nextState, entityId, ComponentType.Damage) as DamageComponent | undefined;
-      const instance = {
+      nextState = queueDamageInstance(nextState, entityId, {
         amount: damageAmount,
-        tags: ['falling', 'bludgeoning'] as const
-      };
-      nextState = addComponent(nextState, entityId, {
-        type: ComponentType.Damage,
-        instances: existingDamage ? [...existingDamage.instances, instance] : [instance]
+        tags: ['falling', 'bludgeoning']
       });
     }
   }

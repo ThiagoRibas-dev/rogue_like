@@ -23,7 +23,11 @@ export {
   resolveStatusDefForEffect
 } from './status/status_mutation_helpers.ts';
 
-export { applyStatusEffect, resolveConsoleSecondaryStatusStage } from './status/status_apply.ts';
+export {
+  applyStatusEffect,
+  resolveConsoleSecondaryStatusStage,
+  resolveStatusStackingMode
+} from './status/status_apply.ts';
 
 export { isStatusAuraAnchorSatisfied, syncActorAuraAnchoredStatuses } from './status/status_aura_anchor.ts';
 

@@ -5,6 +5,7 @@
     "description": "Moving and attacking with supernatural swiftness.",
     "color": "#3498db",
     "detrimental": false,
+    "stackingMode": "refresh_max",
     "statModifiers": {
       "speed": 30
     },

@@ -5,7 +5,7 @@
  */
 
 import { getTurnsPerHour } from '../utils/duration.ts';
-import { addComponent, getComponent } from '../core/ecs/ecs_core.ts';
+import { getComponent } from '../core/ecs/ecs_core.ts';
 import { refreshActorAndEquipmentResourcePools } from '../core/ecs/ecs_lifecycle.ts';
 import { getEntitiesAtPosition } from '../core/ecs/ecs_spatial.ts';
 import { spawnEntity } from '../core/ecs/ecs_spawner.ts';
@@ -31,6 +31,12 @@ import { getHungerState, HungerState } from './hunger.system.ts';
 import { isPositionIlluminatedByActiveLightEmitter } from './light_emitter.system.ts';
 import { triggerActiveAreaRespawnIfDue } from './map/map_wake_respawn.ts';
 import { addMessage, MessageLogCategory } from './message.system.ts';
+import {
+  collectSuspendedStatusSets,
+  isStatusEffectSuspended,
+  removeStatusEffect,
+  resolveStatusDefForEffect
+} from './status-effect.system.ts';
 import {
   computeTurnsUntilPhase,
   getEffectiveWorldClockConfig,
@@ -260,8 +266,11 @@ export function evaluateActorRestSafety(state: GameState, playerId: EntityId): R
     }
 
     const statusComp = getComponent(state, actorId, ComponentType.StatusEffects) as StatusEffectsComponent | undefined;
-    for (const eff of statusComp?.activeEffects ?? []) {
-      const def = state.campaign.status[eff.effectId];
+    const activeStatuses = statusComp?.activeEffects ?? [];
+    const suspendedStatuses = collectSuspendedStatusSets(activeStatuses);
+    for (const eff of activeStatuses) {
+      const def = resolveStatusDefForEffect(state, eff);
+      if (isStatusEffectSuspended(eff, def, suspendedStatuses)) continue;
       if (blockPerTurn && def && def.perTurnDamage !== undefined && def.perTurnDamage > 0) {
         return {
           safe: false,
@@ -719,10 +728,16 @@ export function evaluateSleepingActorAwareness(
  */
 export function wakeSleepingActor(state: GameState, sleeperId: EntityId): GameState {
   const statusComp = getComponent(state, sleeperId, ComponentType.StatusEffects) as StatusEffectsComponent | undefined;
-  if (!statusComp) return state;
-  const filtered = statusComp.activeEffects.filter((e) => e.effectId !== SLEEPING_STATUS_ID);
-  if (filtered.length === statusComp.activeEffects.length) return state;
-  return addComponent(state, sleeperId, { ...statusComp, activeEffects: filtered });
+  if (!statusComp || statusComp.activeEffects.length === 0) return state;
+  const matchingIds = statusComp.activeEffects
+    .filter((e) => e.effectId === SLEEPING_STATUS_ID || e.baseStatusId === SLEEPING_STATUS_ID)
+    .map((e) => e.effectId);
+  if (matchingIds.length === 0) return state;
+  let nextState = state;
+  for (const id of matchingIds) {
+    nextState = removeStatusEffect(nextState, sleeperId, id, 'removed');
+  }
+  return nextState;
 }
 
 /**

@@ -91,10 +91,51 @@ export function refreshActivationBudgetState(
   };
 }
 
+/** Pure read-only validation result for an item or ability activation budget (Rule #22). */
+export interface ActivationBudgetValidationResult {
+  readonly allowed: boolean;
+  readonly refreshedBudget?: ActivationBudgetState | undefined;
+  readonly remainingIfCommitted: number;
+  readonly reason?: string | undefined;
+}
+
 /**
- * Refreshes and attempts to consume 1 activation charge from an item's `ActivationBudgetState`.
+ * Pure read-only Rule #22 precondition check for an item's calendar activation budget.
+ * Performs zero state mutation.
  */
-export function consumeItemActivationBudget(
+export function validateItemActivationBudget(
+  state: Readonly<GameState>,
+  itemEntityId: EntityId,
+  def: ActivationBudgetDefinition
+): ActivationBudgetValidationResult {
+  const itemComp = getComponent(state, itemEntityId, ComponentType.Item) as ItemComponent | undefined;
+  if (!itemComp) {
+    return { allowed: false, remainingIfCommitted: 0, reason: 'Item not found.' };
+  }
+
+  const refreshed = refreshActivationBudgetState(state, itemComp.activationBudget, def);
+  if (refreshed.usesRemaining <= 0) {
+    const periodLabel = formatBudgetPeriodLabel(def.period, def.customPeriodTurns);
+    return {
+      allowed: false,
+      refreshedBudget: refreshed,
+      remainingIfCommitted: 0,
+      reason: `Activation budget exhausted (${def.maxUses}/${periodLabel}).`
+    };
+  }
+
+  return {
+    allowed: true,
+    refreshedBudget: refreshed,
+    remainingIfCommitted: refreshed.usesRemaining - 1
+  };
+}
+
+/**
+ * Rule #22 commit step decrementing 1 activation charge from an item's `ActivationBudgetState`
+ * after fallible execution has succeeded.
+ */
+export function commitItemActivationBudget(
   state: GameState,
   itemEntityId: EntityId,
   def: ActivationBudgetDefinition
@@ -104,18 +145,18 @@ export function consumeItemActivationBudget(
     return { allowed: false, state, remainingAfter: 0, reason: 'Item not found.' };
   }
 
-  const refreshed = refreshActivationBudgetState(state, itemComp.activationBudget, def);
-  if (refreshed.usesRemaining <= 0) {
+  const check = validateItemActivationBudget(state, itemEntityId, def);
+  const refreshed = check.refreshedBudget;
+  if (!check.allowed || !refreshed) {
     const syncedState =
-      refreshed !== itemComp.activationBudget
+      refreshed !== undefined && refreshed !== itemComp.activationBudget
         ? addComponent(state, itemEntityId, { ...itemComp, activationBudget: refreshed })
         : state;
-    const periodLabel = formatBudgetPeriodLabel(def.period, def.customPeriodTurns);
     return {
       allowed: false,
       state: syncedState,
       remainingAfter: 0,
-      reason: `Activation budget exhausted (${def.maxUses}/${periodLabel}).`
+      ...(check.reason !== undefined ? { reason: check.reason } : {})
     };
   }
 
@@ -135,10 +176,45 @@ export function consumeItemActivationBudget(
 }
 
 /**
- * Refreshes and attempts to consume 1 activation charge from an actor's per-ability
- * `ActorComponent.abilityActivationBudgets` ledger.
+ * Pure read-only Rule #22 precondition check for an actor's per-ability calendar activation budget.
+ * Performs zero state mutation.
  */
-export function consumeActorAbilityActivationBudget(
+export function validateActorAbilityActivationBudget(
+  state: Readonly<GameState>,
+  actorId: EntityId,
+  budgetKey: string,
+  def: ActivationBudgetDefinition
+): ActivationBudgetValidationResult {
+  const actorComp = getComponent(state, actorId, ComponentType.Actor) as ActorComponent | undefined;
+  if (!actorComp) {
+    return { allowed: false, remainingIfCommitted: 0, reason: 'Actor lacks activation capability.' };
+  }
+
+  const resolvedKey = def.budgetId ?? budgetKey;
+  const existingMap = actorComp.abilityActivationBudgets ?? {};
+  const refreshed = refreshActivationBudgetState(state, existingMap[resolvedKey], def);
+  if (refreshed.usesRemaining <= 0) {
+    const periodLabel = formatBudgetPeriodLabel(def.period, def.customPeriodTurns);
+    return {
+      allowed: false,
+      refreshedBudget: refreshed,
+      remainingIfCommitted: 0,
+      reason: `Ability activation budget exhausted (${def.maxUses}/${periodLabel}).`
+    };
+  }
+
+  return {
+    allowed: true,
+    refreshedBudget: refreshed,
+    remainingIfCommitted: refreshed.usesRemaining - 1
+  };
+}
+
+/**
+ * Rule #22 commit step decrementing 1 activation charge from an actor's per-ability
+ * `ActorComponent.abilityActivationBudgets` ledger after fallible execution has succeeded.
+ */
+export function commitActorAbilityActivationBudget(
   state: GameState,
   actorId: EntityId,
   budgetKey: string,
@@ -151,10 +227,11 @@ export function consumeActorAbilityActivationBudget(
 
   const resolvedKey = def.budgetId ?? budgetKey;
   const existingMap = actorComp.abilityActivationBudgets ?? {};
-  const refreshed = refreshActivationBudgetState(state, existingMap[resolvedKey], def);
-  if (refreshed.usesRemaining <= 0) {
+  const check = validateActorAbilityActivationBudget(state, actorId, resolvedKey, def);
+  const refreshed = check.refreshedBudget;
+  if (!check.allowed || !refreshed) {
     const syncedState =
-      refreshed !== existingMap[resolvedKey]
+      refreshed !== undefined && refreshed !== existingMap[resolvedKey]
         ? addComponent(state, actorId, {
             ...actorComp,
             abilityActivationBudgets: {
@@ -163,12 +240,11 @@ export function consumeActorAbilityActivationBudget(
             }
           })
         : state;
-    const periodLabel = formatBudgetPeriodLabel(def.period, def.customPeriodTurns);
     return {
       allowed: false,
       state: syncedState,
       remainingAfter: 0,
-      reason: `Ability activation budget exhausted (${def.maxUses}/${periodLabel}).`
+      ...(check.reason !== undefined ? { reason: check.reason } : {})
     };
   }
 
