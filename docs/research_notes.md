@@ -1,157 +1,146 @@
-# Milestone 252 Research Notes — Permanent Parity Gate & Live-Pipeline Regression Verification
+# Milestone 253 — Codebase Evaluation & Taxonomy-Branching Audit (Phase 1 Research)
 
-> **Phase 1 Status:** Confirmed by User (Q1: allowlist all 72 deferred M238/M239 entries with per-entry rationales, add allowlist-cleanup notes to Phase 67 `Tasks 255.1–255.4`, and add **Milestone 256** for remaining non-subsystem deferred class features; Q2: Option A — `[5d/8] lint:parity` gates live content/allowlist/Tier A&C drift while `[6/8] tests/scripts/audit_content_parity.test.ts` enforces committed report/baseline doc freshness with an actionable hint). Ready for Phase 2 (`./docs/implementation_plan.md`).
-> **Scope (`docs/MILESTONES.md`, lines 3199–3205):**
-> - **Task 252.1 — CI/Verification Gate & Explicit Allowlist (`scripts/audit-content-parity.ts`, `verify.sh`, `verify.bat`):** Support a documented, minimal allowlist for intentionally narrative or explicitly deferred entries; wire `audit-content-parity.ts` into verification so unreviewed prose-only regressions, dead tag strings, and missing cross-registry references fail fast.
-> - **Task 252.2 — Live-Pipeline Tests & SSOT Sync (`tests/dnd35e/`, `docs/SSOT_DND35E.md`, `docs/DECISIONS.md`):** Add live-pipeline tests covering the newly wired class/race/spell/item mechanics through real character creation, level-up, equip, and combat/spell entry points; regenerate SSOT maps and pass all verification stages.
-
----
-
-## 1. Executive Discovery Summary (Live Codebase State)
-
-### A. Current Content-Parity Corpus Baseline (`bun scripts/audit-content-parity.ts --no-write`)
-Measured live against HEAD (`eaa2d575`), runtime **~1.40s**:
-- **Ruleset files scanned:** **1,843** JSON files across **21** subdirectories + **12** top-level files (`public/data/rulesets/dnd35e/`).
-- **Units evaluated:** **2,511** (class `featureDetails` scored individually).
-- **Campaigns scanned:** **5** (`default`, `dnd35e-crypt`, `megacampaign`, `realms-of-shroudgarde`, `shroudgarde`).
-- **Unit classifications:**
-  - `wired`: **2,315**
-  - `intentionally-narrative`: **124**
-  - `prose-only`: **72**
-  - `tag-or-schema-mismatch`: **0**
-  - `missing-reference`: **0**
-- **Cross-campaign drift:**
-  - `Tier A` (`tier_a_rule_shadow` — mechanical shadow-copy drift / redundant shadow copies): **0**
-  - `Tier B` (`tier_b_policy` — intentional scenario/policy key-set divergence): **34** (informational only)
-  - `Tier C` (`tier_c_content_ref` — dangling campaign `statusId` / `effectId` references): **0**
-
-### B. Exact Composition of the 72 Remaining `prose-only` Findings
-Every single remaining finding across the entire 1,843-file repository belongs exclusively to **M238 (45)** and **M239 (27)** — all 14 other Phase 65 milestones (`M236`, `M237`, `M240`–`M251`) are already at **0 findings**:
-
-| Milestone | Findings | Classes & Feature Counts | Status in `docs/MILESTONES.md` |
-| --- | ---: | --- | --- |
-| **M238** (Non-PHB Base Classes) | **45** | `archivist` (4), `beguiler` (5), `binder` (1), `duskblade` (6), `favoredsoul` (1: `energy_resistance_10`), `incarnate` (4), `jesterbase` (1), `shadowcaster` (1: `fundamentals_of_shadow`), `soulborn` (2), `soulknife` (3), `spellthief` (1: `steal_spell_grace`), `swordsage` (3), `totemist` (2), `truenamer` (7), `warblade` (4) | Explicitly deferred during M238 (`docs/MILESTONES.md:3100`, *"Honestly deferred (no stubs)"*). |
-| **M239** (Prestige Classes) | **27** | `arcane_archer` (4), `dragon_disciple` (2), `duelist` (3), `forestreeve` (1), `fortunesfriend` (1), `jobber` (1), `legendarydreadnought` (2), `loremaster` (2), `mamluk` (1), `ronin` (2 incl. `infamy`), `shadowdancer` (5), `skullclanhunter` (2), `urbansavant` (1) | Explicitly deferred during M239 (`docs/MILESTONES.md:3106–3121`, *"Explicitly deferred (no hollow stubs)"*). |
-| **All other milestones (`M236`, `M237`, `M240`–`M251`)** | **0** | — | 100% resolved. |
-
-- **Verified `ronin.infamy` anomaly (`feature_id_wired_no_json`):** `src/` references the word `infamy` in Tier-1 reputation (`src/systems/reputation.system.ts`, `ending_predicates.ts`, `leadership_score.ts`) for the global renown axis (`fame`/`infamy`/`wanted`), **not** for the Ronin class feature (*"-4 penalty on Charisma-based checks with lawful authority"*). `ronin.infamy` is genuinely an explicitly deferred M239 feature, not a TS-wired feature.
-
-### C. Current Gate Gaps in `scripts/audit-content-parity.ts`
-1. **Fail-Open CLI (`--check`):** `scripts/audit-content-parity.ts:140` currently treats `--check` solely as an alias for `--no-write` and **always exits `0`**, even if findings or Tier A/C drift exist.
-2. **Not Wired Into Verification:** Neither `package.json`, `verify.sh`, nor `verify.bat` invokes `scripts/audit-content-parity.ts`.
-3. **No Explicit Allowlist or Stale-Entry Guard:** There is no Zod-validated allowlist schema, no allowlist file, no enforcement preventing non-`prose-only` errors from being allowlisted, and no stale-allowlist-entry check (unlike `scripts/audit-dev-tools.ts:317–325`, which fails immediately whenever an allowlist entry becomes stale).
-4. **Silent Schema-Parse Fail-Open Hole (`ruleset_checks.ts:439–440`):**
-   - `const parsedSys = DnD35SystemContentSchema.safeParse(rawSystemContent);`
-   - When `parsedSys.success === false`, `sys` silently becomes `undefined`, skipping `validateDnD35eSystemContentIntegrity(sys)`, deity domain/weapon checks, and familiar race checks **without emitting any finding**! In a permanent fail-fast gate, a `DnD35SystemContentSchema` parse failure must emit explicit high-confidence `tag-or-schema-mismatch` finding(s) so malformed system content cannot bypass cross-registry checks.
-
----
-
-## 2. Console Generalization & Anti-Silo Decision Table
-
-| Feature / Silo | Candidate Console Primitive | Why Generalize (Reuse & Mod Leverage) | Why Not / Boundaries (Risks & Exclusions) | Verdict |
-| --- | --- | --- | --- | --- |
-| **Parity Allowlist & Gate Evaluator (`scripts/audit-content-parity/allowlist.ts`)** | Reusable Zod-validated allowlist + gate evaluator (`evaluateParityGate`) cleanly decoupled from D&D 3.5e file scanning | Separates pure gate policy (hard-fail classifications, allowlist matching, stale-entry detection, duplicate-ID detection, Tier A/C drift gating) from D&D 3.5e-specific scanning (`ruleset_checks.ts`). Easy to unit-test deterministically in isolation without copying 1,843 JSON files, and directly reusable if a second ruleset cartridge adds a content-parity scanner later. | Do **not** build a generic multi-script meta-framework trying to merge `audit-dev-tools.ts`, `audit-orphan-exports.ts`, `run-validator.ts`, and `audit-content-parity.ts` into one god-runner — each script checks a distinct domain (Zod forms/refs, TS AST exports, campaign schemas, ruleset parity) with its own error shape and CLI contract. | **Generalize cleanly within `scripts/audit-content-parity/`** (pure `allowlist.ts` + `gate.ts` module); do **not** merge unrelated audit scripts. |
-| **Allowlist Storage Format (`docs/dnd35e/content_parity_allowlist.json`)** | Declarative JSON file validated by a strict Zod schema (`ParityAllowlistSchema`) | Keeps all allowlisted entries human-auditable, diff-friendly in PRs, and co-located with `CONTENT_PARITY_REPORT.md` & `content_parity_baseline.json` (zero TS edits needed when retiring an allowlist entry after wiring a deferred feature). Mirrors the JSON-first discipline of `docs/ssot/ssot_*.json`. | Do **not** allow freeform wildcards (`*` globs) or allowlisting of `missing-reference`, `tag-or-schema-mismatch`, `tier_a_rule_shadow`, or `tier_c_content_ref`. Every allowlist entry must name one exact finding and carry a non-empty `rationale` + explicit `category` (`'intentionally-narrative' \| 'deferred-mechanic'`). | **Adopt strict JSON allowlist + Zod schema**; ban wildcards and hard-forbid non-`prose-only` allowlisting. |
-| **End-to-End Phase 65 Live-Pipeline Suite (`tests/dnd35e/m252_phase65_live_pipeline_regression.test.ts`)** | Shared authentic test harness exercising real builder, progression, equip, spell, combat, affliction, and save/load APIs | Verifies cross-milestone interactions (M236–M251) working *together* on the same actor/state rather than isolated per-milestone tests, including serialization round-trip integrity (`serializeGameState` / `deserializeGameState`). | Do **not** add runtime code to `src/` just for tests (`lint:orphans` + `AGENTS.md` Rule 14) and do **not** duplicate unit-level edge-case matrices already covered in `m236`–`m251` suites. Keep test helpers local to `tests/`. | **Create focused cross-milestone live-pipeline regression test suite** with zero `src/` test-only exports. |
-
----
-
-## 3. Existing Primitives & Fragmentation Audit (SPOC)
-
-Grep & file inspection across `scripts/`, `verify.sh`, `verify.bat`, `package.json`, and `src/rulesets/dnd35e/`:
-
-| Operation / Concern | Existing Canonical SPOC | Current Usage & Findings | M252 Action |
-| --- | --- | --- | --- |
-| **Core Protocol Tag Validation** (`trait:`, `armor:`, `load:`, `alignment:`, `lang:`, `bypass:`) | `scripts/shared/protocol_tag_validator.ts` (`validateCoreProtocolTag`) | Already shared by both `scripts/run-validator.ts` and `scripts/audit-content-parity/tag_and_prose_checks.ts`. Zero duplication. | **Reuse as-is.** |
-| **D&D 3.5e Cross-Registry Referential Integrity** | `src/rulesets/dnd35e/dnd35e_validator.ts` (`validateDnD35eSystemContentIntegrity`) | Already invoked by `scripts/audit-content-parity/ruleset_checks.ts:467`, **except** silently skipped when `DnD35SystemContentSchema.safeParse` fails (`line 439`). | **Extend `ruleset_checks.ts`** to emit `system_content_schema_invalid` (`tag-or-schema-mismatch`) findings whenever `parsedSys.success === false`. |
-| **Stale Allowlist Enforcement Pattern** | `scripts/audit-dev-tools.ts:317–325` (`matchedAllowlist` diff check) | Proven repo convention in `[5c/8] lint:devtools`: every allowlisted item must match at least one live target or the check fails. | **Mirror identical stale-entry contract** in `scripts/audit-content-parity/` (`staleAllowlistEntries`). |
-| **Verification Pipeline & Script Entry Points** | `package.json` (`lint:orphans`, `lint:devtools`), `verify.sh` (`[5b/8]`, `[5c/8]`), `verify.bat` (`[5b/8]`, `[5c/8]`) | Both `verify.sh` and `verify.bat` stay 1:1 mirrored; `[5c/8]` fails fast before `[6/8] bun test` and `[7/8] build`. | **Add `lint:parity`** (`bun scripts/audit-content-parity.ts --check`) in `package.json` and wire **`[5d/8]`** identically into both `verify.sh` and `verify.bat`. |
-| **SSOT Registry Validation & Markdown Generation** | `scripts/ssot_parity.ts` (`validateSsotRegistries`), `scripts/map-codebase.ts` (`bun run map:ssot`) | `ssot_parity.ts` validates `src/` files only (`docs/ssot/ssot_{console,dnd35e,classic}.json` → `docs/SSOT_*.md`). Already runs inside `[8/8] run-validator.ts`. | **Run `bun run map:ssot`** and verify 0 SSOT parity errors across all 3 registries/docs. |
-| **Deterministic Baseline Report & Drift Verification** | `scripts/audit-content-parity.ts`, `report_writer.ts`, `tests/scripts/audit_content_parity.test.ts` | `audit_content_parity.test.ts` already asserts byte-identical match between live scanner output and committed `CONTENT_PARITY_REPORT.md` + `content_parity_baseline.json`. | **Extend** `report_writer.ts`, `types.ts`, and `audit_content_parity.test.ts` to surface allowlisted vs. blocking counts and add negative/positive gate calibration tests. |
-
----
-
-## 4. Three-Tier & Declarative Purity Check
-
-- **Tier 1 (Console / Verification Tooling — `scripts/audit-content-parity/`, `verify.sh`, `verify.bat`, `package.json`):** Generic allowlist schema (`ParityAllowlistSchema`), pure gate evaluator (`evaluateParityGate`), and CLI exit-code enforcement (`--check`). Zero Tier 3 content IDs hardcoded in TypeScript (all deferred IDs live exclusively in declarative JSON `docs/dnd35e/content_parity_allowlist.json`!).
-- **Tier 2 (Ruleset Cartridge — `src/rulesets/dnd35e/`):** Unchanged runtime engine (unless live-pipeline cross-milestone testing in Task 252.2 uncovers a real engine defect, in which case we fix it cleanly through the canonical Tier 2 SPOC).
-- **Tier 3 (System Content & Allowlist Data — `docs/dnd35e/content_parity_allowlist.json`):** Pure JSON registry of explicitly reviewed entries with category + rationale.
-
-### "New Content Mod" Litmus Test
-> *"If a campaign or ruleset author adds a brand-new JSON entry tomorrow (spell, feat, class feature, item, disease, poison, status, campaign override) without editing any `.ts` file, what happens?"*
-1. **Properly wired JSON:** Passes `bun run lint:parity` automatically with zero `.ts` or allowlist edits.
-2. **Unreviewed prose-only JSON:** **Fails fast** at `[5d/8]` with exact finding ID, file path, matched prose signals, and actionable remediation hint.
-3. **Dead tag / invalid core tag / unknown `ruleKey` / `immunity:` drift / schema parse error:** **Fails fast** at `[5d/8]` and **cannot** be silenced via the allowlist.
-4. **Missing cross-registry reference / Tier A shadow drift / Tier C dangling campaign ref:** **Fails fast** at `[5d/8]` and **cannot** be silenced via the allowlist.
-5. **Author later wires an allowlisted deferred feature in JSON:** **Fails fast** on the now-stale allowlist entry, forcing immediate cleanup of the allowlist so technical debt shrinks monotonically!
-
----
-
-## 5. Cascading Effects Matrix (`Upstream / Downstream / Lateral`)
-
-| Planned Change | Upstream | Downstream | Lateral |
-| --- | --- | --- | --- |
-| **Add `docs/dnd35e/content_parity_allowlist.json` + Zod schema + `evaluateParityGate`** | `scripts/audit-content-parity.ts` (`runContentParityAudit`), `tests/scripts/audit_content_parity.test.ts` | `CONTENT_PARITY_REPORT.md` & `content_parity_baseline.json` (must stay deterministic & schema-coherent); `knip` (`scripts/**/*.ts` are entries); `tsc -p tsconfig.scripts.json` (`lint:scripts`) | Future Phase 66/67 content milestones: wiring any M238/M239 feature automatically flags its stale allowlist row for deletion. |
-| **Make `--check` exit non-zero on blocking findings / Tier A/C drift / stale or invalid allowlist** | `package.json` (`lint:parity`), `verify.sh` (`[5d/8]`), `verify.bat` (`[5d/8]`) | Every future `./verify.sh` / `.\verify.bat` run (+~1.4s total runtime) fails fast before `[6/8]` tests if unreviewed content regressions exist. | `AGENTS.md` / `docs/DECISIONS.md` / `docs/MILESTONES.md` documentation of the permanent gate. |
-| **Emit finding on `DnD35SystemContentSchema.safeParse` failure in `ruleset_checks.ts`** | `scanDnD35eRuleset` callers (`audit-content-parity.ts`, unit tests) | Ensures broken system content JSON cannot silently bypass `validateDnD35eSystemContentIntegrity` inside `--check`. | Complements `[8/8] run-validator.ts` earlier in the pipeline (`[5d/8]`). |
-| **Add cross-milestone live-pipeline test (`tests/dnd35e/m252_phase65_live_pipeline_regression.test.ts`)** | Imports only live public/engine entry points (`applyCharacterCreationToPlayer`, `applyLevelUpToActor`, `executeDnD35eSpellCast`, `resolveDnD35eMeleeAttack`, `serializeGameState`, etc.) | `[6/8] bun test` and `[5b/8] lint:orphans` (zero new `src/` test-only exports) | Validates Phase 65 end-to-end coherence across M236–M251; exposes any latent cross-system interaction bug. |
-| **Regenerate SSOT maps & record ADR (`docs/SSOT_*.md`, `docs/DECISIONS.md`, `docs/MILESTONES.md`)** | `bun run map:ssot` (`scripts/map-codebase.ts`) | `[8/8] run-validator.ts` (`validateSsotRegistries` 0 errors) | Keeps `docs/SSOT_DND35E.md`, `docs/SSOT_CONSOLE.md`, `docs/DECISIONS.md`, and `docs/MILESTONES.md` synchronized at Phase 65 closeout. |
-
----
-
-## 6. Task-Specific Research Considerations *(Self-Extending)*
-
-### Consideration 1 — Disposition of the 72 Remaining M238 & M239 Findings
-- **Investigation:** All 72 remaining findings across the 1,843-file corpus are the exact M238 (45 non-PHB base class features) and M239 (27 prestige class features) features that were explicitly audited and documented as *"deferred (no hollow stubs)"* during M238 and M239. Zero other milestones have any findings.
-- **Question for User Confirmation:** Should Milestone 252 record all **72** explicitly deferred M238/M239 entries in `docs/dnd35e/content_parity_allowlist.json` under `category: 'deferred-mechanic'` (with per-entry rationale and deferred scope note, leaving **0** unallowlisted blocking findings and preserving our no-hollow-stubs discipline), **OR** would you like to wire any specific subset of them before locking the allowlist?
-  - *Recommendation:* Allowlist all 72 cleanly with individual `deferred-mechanic` rationales in `content_parity_allowlist.json`. Milestone 252's mandate is locking in the permanent gate and verifying Phase 65 live pipelines (not re-opening M238/M239 new-engine-primitive work), and stale-entry enforcement guarantees that the moment any deferred feature is implemented in a future milestone, the gate forces removing its allowlist row.
-
-### Consideration 2 — Strict Allowlist Policy (What Can vs. Cannot Be Allowlisted)
-- **Investigation:** Allowing arbitrary finding IDs in an allowlist would let dead tags or broken references hide behind an exception.
-- **Proposed Hard Rules:**
-  1. **Allowlistable ONLY:** `classification === 'prose-only'` (with required `category: 'intentionally-narrative' | 'deferred-mechanic'` and non-empty `rationale` >= 10 chars).
-  2. **NEVER Allowlistable (Always Hard-Fail):**
-     - `tag-or-schema-mismatch` (dead tags, invalid core tags, unknown `ruleKey`, `immunity:` prefix drift, `DnD35SystemContentSchema` parse failures)
-     - `missing-reference` (unknown domains, weapons, conditions, statuses, races, templates, feats, spells, afflictions)
-     - `tier_a_rule_shadow` (mechanical shadow-copy drift or redundant shadow copies across campaigns)
-     - `tier_c_content_ref` (dangling `statusId`/`effectId` references in campaign `fields.json`, `items.json`, `effects.json`, `reactions.json`)
-  3. **Strict Hygiene Failures (Always Hard-Fail):**
-     - **Stale allowlist entries** (an allowlisted ID that no longer appears in live findings)
-     - **Duplicate allowlist IDs** or **invalid allowlist JSON schema**
-     - **Misclassified allowlist entries** (an allowlisted ID pointing to a non-`prose-only` finding)
-  4. **Informational Only (Never Fail):** `tier_b_policy` campaign drift (34 intentional scenario/policy key-set divergences across campaigns) and `intentionally-narrative` unit counts (124 units with zero mechanical-prose signals).
-
-### Consideration 3 — Allowlist Key Format & Report/Baseline Transparency
-- **Investigation:** `ParityFinding.id` is deterministic and structured as `${milestone}|${registry}|${entryId}|${subKey}|${code}` (e.g., `M238|classes|soulborn|incarnum_defense|prose_only_feature`).
-  - *Trade-off:* Keying the allowlist directly by exact `findingId` is zero-ambiguity (matches `content_parity_baseline.json` 1:1 and immediately catches if a finding's `code` changes, e.g., from `prose_only_feature` to `invalid_core_tag`). However, if `milestone_router.ts` ever re-routes an entry, `id` changes (which is actually desirable — it triggers a stale-entry review!).
-  - *Alternative:* Key by `${registry}/${entryId}` (+ optional `.${subKey}`) + `code` (milestone-agnostic).
-  - *Recommendation:* Key by **canonical tuple `(registry, entryId, subKey?, code)`** (or stable milestone-free target key `classes/soulborn.incarnum_defense#prose_only_feature`, derived by one SPOC helper `buildParityAllowlistKey(finding)`), because Phase 65 milestone IDs (`M236`–`M251`) are historical cleanup buckets, whereas `(registry, entryId, subKey, code)` stays clean and readable for all future post-Phase-65 content!
-- **Report Transparency (`CONTENT_PARITY_REPORT.md` & `content_parity_baseline.json`):**
-  - Keep `schemaVersion` bumped cleanly (or add optional/additive `allowlistedFindingsCount`, `blockingFindingsCount`, `allowlistedFindingIds`, `staleAllowlistKeys` fields — keeping `findings` honest so the report clearly distinguishes **72 allowlisted deferred entries** vs. **0 unallowlisted blocking findings**!).
-  - Wait: keeping `findings` in `content_parity_baseline.json` with an `allowlisted?: { category, rationale }` or separate summary table in `CONTENT_PARITY_REPORT.md` makes the backlog 100% visible (nothing swept under the rug) while making `blockingFindingsCount === 0` immediately scannable!
-
-### Consideration 4 — `--check` Gate Behavior vs. Committed Report/Baseline Freshness
-- **Investigation:** `tests/scripts/audit_content_parity.test.ts:100–113` already asserts that `CONTENT_PARITY_REPORT.md` and `content_parity_baseline.json` are byte-identical to `runContentParityAudit(REPO_ROOT)`.
-- **Question:** Should `bun scripts/audit-content-parity.ts --check` (stage `[5d/8]`) strictly enforce **live content parity** (blocking findings, Tier A/C drift, allowlist validity/staleness) while leaving committed-report byte-identity in `[6/8] tests/scripts/audit_content_parity.test.ts`, OR should `--check` also fail if `CONTENT_PARITY_REPORT.md` / `content_parity_baseline.json` are out of date?
-  - *Analysis:* If `--check` gates **live content parity** (0 blocking findings, 0 Tier A/C drift, 0 stale/invalid allowlist entries) AND optionally accepts `--check-docs` (or checks baseline freshness too), wait — during normal editing, if someone wires a new spell (`wired: +1`), `CONTENT_PARITY_REPORT.md` unit totals change by `+1`. Having `audit_content_parity.test.ts` catch stale report docs in `[6/8]` (with a clear hint: *"run `bun scripts/audit-content-parity.ts` to refresh baseline docs"*) keeps `[5d/8] lint:parity` focused purely on **content/allowlist regressions** (and fast/clean for single-purpose CI checks), OR `--check` can check both in one place.
-  - *Recommendation:* Keep `--check` focused on **live content parity + allowlist hygiene + Tier A/C drift** (zero false noise when adding valid new wired content before regenerating docs), while `tests/scripts/audit_content_parity.test.ts` continues enforcing deterministic committed-report freshness in `[6/8]`!
-
-### Consideration 5 — Authentic Cross-Milestone Live-Pipeline Test Coverage (Task 252.2)
-- **Audit of existing Phase 65 suites (`m236`–`m251`, 17 files):** Each individual milestone already has strong live-pipeline tests for its own scope. The genuine uncovered surface is **multi-milestone composition + full lifecycle round-tripping** plus **permanent gate negative/positive calibration**:
-  1. **Cross-Milestone Hero & Encounter Composition (`tests/dnd35e/m252_phase65_live_pipeline_regression.test.ts`):**
-     - **Scenario A (Builder → Chronological Level-Up → Equip → Buff → Combat → Save/Load):** Construct a real Dwarf Cleric (`applyCharacterCreationToPlayer` + chronological `applyLevelUpToActor` with M236 wired Domains + M240 scoped saves/immunities + M243/M244 feats + M250 Mithral armor / `Crystal of Return` / `Holy` weapon / `Belt of Dwarvenkind`), cast M247–M249 spells (`Protection from Evil`, `Keen Edge`, `Align Weapon`, `Haste`) through `executeDnD35eSpellCast`, resolve live combat & saving throws against an evil undead/fiend, apply an M246 disease/poison + M251 `limping`/`divine_blessing` status, verify every stacked modifier/ward/multiplier projects accurately, then round-trip through `serializeGameState` / `deserializeGameState` and re-verify identical DAG & combat invariants!
-     - **Scenario B (Multiclass Non-PHB/Prestige + ToB Stance + Dragon/Monster Live Interaction):** Real creation + chronological level-up of a Martial/Prestige hero (`Crusader`/`Duelist` or `Shadowdancer` with M245 ToB stance + M248 `Mirror Image` / `Blur` + M250 alchemical splash weapon) engaging a live M242 True Dragon (reversible age-category progression + Frightful Presence aura + breath weapon) through live combat/spell/save entry points.
-     - **Scenario C (Real Campaign Hydration Across Shipped Campaigns):** Verify `dnd35e-crypt` and `realms-of-shroudgarde` hydrate canonical SRD items/statuses/effects cleanly with zero shadow drift and functional live status multipliers + reactions.
-  2. **Permanent Parity Gate Calibration (`tests/scripts/audit_content_parity.test.ts`):**
-     - Negative tests proving `evaluateParityGate` + temp-dir fixture runs **hard-fail** on: (a) unallowlisted `prose-only` entry, (b) `dead_tag_no_src_consumer` / `invalid_core_tag` (even if placed in allowlist!), (c) `missing-reference` (even if placed in allowlist!), (d) `Tier A` / `Tier C` campaign drift, (e) stale allowlist entry, (f) duplicate/malformed allowlist entry, and (g) `DnD35SystemContentSchema` parse failure.
-     - Positive test proving the real repository passes `evaluateParityGate` with **0 blocking findings**, **72 allowlisted deferred entries**, **0 stale allowlist entries**, **0 Tier A/C drift**, and **exit code 0** from `bun scripts/audit-content-parity.ts --check`.
+> **Milestone Spec:** `docs/MILESTONES.md` — **Phase 66: Behavioral Traits & Macro-Behavior Strategy Refactoring**, **Milestone 253** (`Task 253.1`: Subsystem Inventory & Smell Scan; `Task 253.2`: Prioritized Refactoring Backlog & Milestone Breakdown).
+> **Reference Archetypes:**
+> - **Rule #21 (`AGENTS.md`)** — M234 Afflictions (`src/rulesets/dnd35e/afflictions/affliction_profile.ts`: single-point preset resolver `resolveAfflictionBehaviorProfile` + typed strategy maps like `RECOVERY_STRATEGIES`) and `src/rulesets/dnd35e/combat/on_hit_rider_strategies.ts` (`ON_HIT_RIDER_STRATEGIES`).
+> - **Rule #22 (`AGENTS.md`)** — M250 `Validate → Execute → Commit` (`src/rulesets/dnd35e/equipment/item_activation.ts:30–213`, `src/rulesets/dnd35e/magic/sla_resolver.ts:242–315`).
+> **Scope Audited:** Full sweep across **350+ TypeScript files** in Tier 1 Core Console (`src/systems/`, `src/ai/`, `src/actions/`, `src/core/`) and Tier 2 Ruleset Cartridges (`src/rulesets/dnd35e/`, `src/rulesets/classic/`), spot-checked directly against live source code.
 
 ---
 
 ## Phase 1 Research Checklist
 
-- [x] **Console Generalization & Anti-Silo Trade-Off Check:** Completed with Decision Table (§2).
-- [x] **Existing Primitives & Fragmentation Audit (SPOC):** Completed across `scripts/`, `verify.sh`, `verify.bat`, `package.json`, and `dnd35e_validator.ts` (§3).
-- [x] **Three-Tier & Declarative Purity Check:** Completed with "New Content Mod" Litmus Test (§4).
-- [x] **Cascading Effects Map (`Upstream / Downstream / Lateral`):** Completed with Matrix (§5).
-- [x] **Task-Specific Research Considerations *(Self-Extending)*:** Added and investigated 5 M252-specific considerations (§6).
+- [x] **Console Generalization & Anti-Silo Trade-Off Check** (Section 2)
+- [x] **Existing Primitives & Fragmentation Audit (SPOC)** (Section 3)
+- [x] **Three-Tier & Declarative Purity Check + "Keep As-Is" Counter-Evidence** (Section 4)
+- [x] **Cascading Effects Map (`Upstream / Downstream / Lateral`)** (Section 5)
+- [x] **Task-Specific Research Considerations *(Self-Extending)*** (Section 6)
+
+---
+
+## 1. Executive Summary & Live Bugs Uncovered
+
+The codebase is **already healthier than average** in several major subsystems: M219 open vocabularies, Utility AI response curves, Gambit evaluators, `ConditionEvaluatorMap` / `ConsequenceApplierMap`, `QUEST_REWARD_APPLIERS`, `ON_HIT_RIDER_STRATEGIES`, M234 afflictions, `modifiers/`, `spatial/`, `companions/`, `psychology/needs`, `macro/`, `nemesis/`, `scheme/`, `crime`, `reputation`, and `classic/` are cleanly decoupled and should **not** be over-abstracted.
+
+However, the audit surfaced **12 high/medium-leverage taxonomy-branching & duplication hotspots** AND **10 concrete live bugs** (Rule #22 early-mutation leaks, field-drop bugs, and registry drift):
+
+### Live Bugs Uncovered During Audit (Verified in Source)
+| # | Severity | File & Lines | Exact Live Defect |
+| --- | --- | --- | --- |
+| **B1** | **High** | `src/systems/status/status_apply.ts:140–295` | Refresh/merge `else` branch manually repeats 45+ field spreads and **silently drops 8 fields**: `energyAbsorptionRemaining`, `declaredRollBonus`, `ageYearsDelta`, `ageStageOffset`, `breaksOnHostileAction`, `decoyPool`, `onMovementStepDamage`, `illusionMask`. |
+| **B2** | **High** | `src/systems/trigger/systemic.ts:74–125` | **Rule #22 violation:** `processTraps` disarms trap, increments `triggerCount`, sets cooldown, and adds visible `Renderable` **before** checking `captureProfile` target tag filters (`continue` at L124) — non-matching actors permanently disarm/reveal capture traps without triggering them. |
+| **B3** | **High** | `src/systems/effects.system.ts:323–341` | **Rule #22 violation:** `processUseAbilityIntent` mutates `activationBudget` **before** calling fallible `activeRuleset.resolveUseAbility`, burning the budget on failed/blocked ability casts. |
+| **B4** | **High** | `src/systems/social/social_action_executor.ts:1612, 1628` vs `1638–1680` | **Rule #22 violation:** consumes gift item AND `useHookId` hook **before** fallible `resolveTamingCheck` returns `outcome: 'blocked'`, permanently destroying the item/hook on blocked actions. |
+| **B5** | **High** | `src/rulesets/dnd35e/combat/pool_ability_resolver.ts:3554–3571` | **Rule #22 violation:** `consumeActionAndCharges` commits action budget + primary/alternate pool charges **before** `executeDeclarativePoolAction` (which returns raw `GameState` with no `success` signal), leaking charges on failed `cast_sla_spell`, `animate_corpse_zone`, `ranged_touch_ray`, etc. |
+| **B6** | **High** | `src/rulesets/dnd35e/magic/{psionics_resolver.ts:364–563, pact_magic.ts:220–277, shadow_magic.ts:225–299, truename_magic.ts:173–259, wish_effect_resolver.ts:165–169}` | **5 Rule #22 violations across magic subsystems:** PP/focus/XP/action/cooldown/daily-use/Law-of-Resistance/Wish-XP are committed **before** target validation or fallible `wish`/`planarTransit`/`resolveWishOptionOutcome` execution (and Pact/Shadow/Truename return `success: true` on `No Target`!). |
+| **B7** | **High** | `src/systems/ai.system.ts:615–637` vs `src/systems/psychology/thoughts.system.ts:56–89` | `ai.system.ts` bypasses `resolveMentalBreakKinds(campaign)` and checks `category === 'berserk' \| 'withdraw'`, whereas `DEFAULT_MENTAL_BREAK_KINDS` uses `'extreme' \| 'major' \| 'minor'` and `aiOverrideBehavior: 'berserk'` (unregistered in `BEHAVIOR_REGISTRY`) — **`Tantrum` silently falls through to `wanderBehavior`**. |
+| **B8** | **Med** | `src/systems/effects.system.ts:224–312` vs `apply.system.ts:917–1009` vs `trigger/player.ts:81–160` vs `light_emitter.system.ts:649–658` | 4 divergent consumable paths: `processUseItemIntent` drops `onItemConsumed`, `trigger/player.ts` skips both `activationBudget` and `onItemConsumed`, and `light_emitter.system.ts` deletes multi-charge oil flasks instead of decrementing charges. |
+| **B9** | **Med** | `src/rulesets/dnd35e/cartridge/dnd35e_melee_helpers.ts:251–270` + `dnd35e_combat_adapter.ts:247–300` & `combat/maneuver_resolver.ts:234–324` | **Rule #22 violations:** Melee action budget commits before per-strike reach/volley checks (`anyStrikeAttempted === false` still burns action); martial strike expends card + action budget before fallible `resolveDnD35eMeleeAttack`. |
+| **B10** | **Med** | `src/rulesets/dnd35e/progression/ledger_resource_pools.ts:801–819` vs `combat/pool_ability_resolver.ts:3279–3305` & `src/systems/gossip.system.ts` vs `knowledge.system.ts` & `src/systems/healing.system.ts:107–125` / `rest.system.ts:255–270` | Active copy-paste drift: `ledger_resource_pools` omits `animate_corpse_zone` / `toggle_meta_breath` / `reserve_save_or_condition`; `knowledge.system.ts` misses `AreaRespawned` / `DeedWitnessed`; `healing.system.ts` & `rest.system.ts` ignore `isStatusEffectSuspended` and `baseStatusId`; `pact_magic.ts:257` turns `'ex'` vestige abilities into `'sp'`. |
+
+---
+
+## 2. Console Generalization & Anti-Silo Trade-Off Check
+
+| Feature / Silo | Candidate Console Primitive | Why Generalize (Reuse & Mod Leverage) | Why Not / Boundaries (Risks & Exclusions) | Verdict |
+| --- | --- | --- | --- | --- |
+| **Status Apply/Merge, Temporal/Anchor Lifecycle & Removal** (`status_apply.ts`, `status_tick.ts`, `healing.system.ts`, `rest.system.ts`, `trigger/systemic.ts`) | Tier 1 `StatusStackingMode` strategy map + single metadata-merge helper + `evaluateStatusTemporalStep` SPOC | Every spell buff, condition, affliction, aura, and curse in both Classic & D&D 3.5e runs through `StatusEffectsComponent`. Fixes the 8-field refresh drop (B1) and eliminates SPOC bypasses in rest/healing/triggers. | Keep D&D 3.5e-specific affliction recovery rules (`consecutive_saves`, `magic_only`) in Tier 2 `afflictions/`; Tier 1 owns only generic stacking/anchor/countdown mechanics. | **Generalize in Tier 1** |
+| **Consumable Activation, Activation Budget & Charge Consumption** (`effects.system.ts`, `apply.system.ts`, `trigger/player.ts`, `zap.system.ts`, `light_emitter.system.ts`, `durability.system.ts`) | Tier 1 `validateActivationBudget` / `commitActivationBudget` + `activateConsumableItem` + `consumeItemChargeOrRemove` | Unifies 4 divergent consumable paths and 6 charge-deduction copies; fixes Rule #22 budget leaks (B3) and `onItemConsumed` drop (B8) for both Classic & 3.5e and Phase 67 items/potions/scrolls/wands. | Keep D&D 3.5e spell-trigger / UMD / wand-CL checks in Tier 2 `item_activation.ts`; Tier 1 owns generic budget validate/commit + stack/charge decrement + hook dispatch. | **Generalize in Tier 1** |
+| **Field, Fluid & Crossing Behavior Profiles** (`field.system.ts`, `fluid_physics.ts`, `temperature_physics.ts`, `crossing.system.ts`, `corpse.system.ts`, `rest.system.ts`, `floor_hazard_*.ts`) | Tier 1 `resolveFieldBehaviorProfile`, `FLUID_BEHAVIOR_PROFILES`, `CROSSING_BEHAVIOR_PROFILES` + declarative `FieldDefinition.hazardProfile` | Eliminates 15+ `fieldType.includes(...)` sniffs, magic `=== 2` magma literal, hardcoded `'frozen ice sheet'` expiry message, and 4× duplicated floor-hazard tag lists (`caltrops`/`marbles`/`oil`/`smoke`). Passes "New Content Mod" litmus test for Phase 67 spells & alchemical fields. | Keep D&D 3.5e-specific Reflex/Balance/foot-AC resolution math in Tier 2 `floor_hazard_resolver.ts`; Tier 1 stores only declarative field/fluid/crossing traits & chemistry tags. | **Generalize in Tier 1 (traits) + Tier 2 (d20 checks)** |
+| **Special Material Equipment Traits** (`special_materials.ts` + `src/utils/material_registry.ts`) | Extend Tier 1 `material_registry.ts` with optional open equipment/physics trait metadata (`weightMultiplier`, `bypassTags`, `rulesetTraits`) | Replaces 3 parallel `switch (material)` / `if (isMithral)` blocks in `special_materials.ts`; already established in M251 (`isMaterialMetallic`) as the Console material SPOC. | Keep D&D 3.5e ACP/ASF/MaxDex/DR formulas in Tier 2 `special_materials.ts` consuming JSON/registry traits (no d20 terms hardcoded into Tier 1 schema). | **Extend Tier 1 registry + Tier 2 consumer** |
+| **Social Action Behavior Profile & Rule #22 Executor** (`social_action_executor.ts`, `dialogue.system.ts`, `types/campaign/social.ts`) | Tier 1 `resolveSocialActionBehaviorProfile(def)` + `SecretHookHandler` strategy map + `resolveSecretCategoryProfile` | Eliminates **29 hardcoded `actionId ===` content-ID checks** across 10 IDs + 2 in `dialogue.system.ts` + fixes gift/hook Rule #22 burn (B4). Directly enables modded social/taming/political verbs in any campaign or ruleset. | Do not turn `social_action_executor.ts` into a generic scripting VM; keep a small, closed set of orthogonal behavioral traits (`itemConsumptionMode`, `tamingMode`, `secretHookHandler`, `removeBondRoleTags`, `triggersReproduction`, `affectsMerchantMarkup`). | **Generalize in Tier 1** |
+| **Interaction Verb Handler Registry** (`apply.system.ts` — 1,293 LOC) | Tier 1 `VerbHandlerDescriptor` registry (`{ match, requiresReach, isValid, execute }`) | Eliminates 2 mirrored 40-branch waterfalls (`processApplyIntent` + `collectRawValidVerbsForTarget`), guaranteeing validity/execute parity by construction and shrinking a 1,293-line monolith. | Keep ruleset-specific dungeon skill verbs (`dungeon_skill_verbs.ts`) in Tier 2 via the existing `activeRuleset.resolveApplyIntent` IoC hook; only decompose Tier 1's own verb dispatch. | **Refactor in Tier 1** |
+| **Companion Stance, Controller Role, Quest Objective & Event Propagation Profiles** (`ai/`, `companion_commands`, `quest`, `gossip`, `knowledge`) | Tier 1 `resolveCompanionStanceProfile`, `resolveControllerRoleProfile`, `resolveQuestObjectiveBehaviorProfile`, `resolveEventPropagationContext` | Eliminates 24+ scattered stance/role checks across 6 files, 3-file quest objective scatter, Gossip/Knowledge drift, and the live `Tantrum` mental-break bug (B7). | Keep utility response curves, gambits, schedules, schemes, nemesis, crime, and reputation untouched (already clean). | **Generalize in Tier 1** |
+| **Immediate Reaction & Auto-Pause Orchestrator** (`immediate_reactions.ts`, `lethal_interception.ts`, `roll_intervention.ts`) | Tier 2 Reaction Orchestrator (optionally sharing a thin Tier 1 `PendingReactionPrompt` factory if Classic ever needs reactions) | Eliminates 8 parallel policy-scan loops (`pre_arm_next_roll` / `auto_pause_prompt` / `auto_trigger`) and 6×40-line duplicate prompt builders. | **Do NOT force into Tier 1** unless Classic needs off-turn reactions; immediate-action economy, AoO/save/spell triggers, and pool charges are D&D 3.5e laws. Keep in Tier 2 `combat/`. | **Keep in Tier 2** |
+| **Resource Pool Action Engine (`poolAction.kind`)** (`pool_ability_resolver.ts` + 9 caller files, 75+ branches) | Tier 2 `resolvePoolActionBehaviorProfile(poolAction)` + `Record<PoolAction['kind'], PoolActionStrategy>` | Worst single taxonomy violation in the entire repo (3,900-line file, 10 files branching on 36 `kind`s, live drift B10, Rule #22 leak B5). Critical accelerator for Phase 67 M256 (42 class features). | Strictly Tier 2 D&D 3.5e rules (`smite`, `turn_undead`, `wild_shape`, `meta_breath`, `soulmeld`, `psionic_focus`). Must NOT leak into Tier 1 Console. | **Refactor in Tier 2** |
+| **Magic/Alternate-System Capability & Delivery Unification** (`CAPABILITY_RULES`, `shadow_magic`, `pact_magic`, `truename_magic`, `psionics_resolver`, `breath_weapon_resolver`, `race_hydrator`) | Tier 2 `resolveCapabilityBehaviorProfile`, `synthesizeRaceFromProgressionTier`, shared `computeScalingRangeFt` / `buildDnD35eTargetingSpec` / DAG save helper, `COMBAT_MANEUVER_PROFILES`, shared Melee/Ranged exchange phases | Directly accelerates Phase 67 M255.1–M255.4 (full official catalogs for Maneuvers, Mysteries, Utterances, Vestiges, Soulmelds, Powers, Spells) + fixes 5 live Rule #22 bugs (B6). | Strictly Tier 2. Do **NOT** unify `psionics_resolver.ts`'s entire 600-line payload executor into `spell_cast_effects.ts` yet (high risk, diminishing return vs. unifying range/targeting/saves/Rule #22/enums first). Do **NOT** merge Passive DAG Auras + Proximity Auras + Field Auras (distinct horizons). | **Refactor in Tier 2 (scoped boundaries)** |
+
+---
+
+## 3. Existing Primitives & Fragmentation Audit (SPOC)
+
+| Recurring Operation / Concern | Canonical SPOC (Existing or Needed) | Fragmented Call Sites / Drift Found |
+| --- | --- | --- |
+| **`poolAction.kind` trait projection & execution** | **Create:** `resolvePoolActionBehaviorProfile` + `POOL_ACTION_STRATEGIES` (Tier 2) | **75+ branches across 10 files:** `pool_ability_resolver.ts` (36-case switch + 27 `if`s), `ledger_resource_pools.ts` (9 — drifted!), `immediate_reactions.ts` (8), `dnd35e_ui_hotbar.ts` (6), `combat_acf_riders.ts` (4), `dnd35e_dag_adapter.ts` (3), `ability_handlers_tactical.ts` (2), `lethal_interception.ts` (1), `roll_intervention.ts` (1), `sense_resolver.ts` (1). |
+| **Status metadata merge, removal & suspension lookup** | **Extend:** `status_apply.ts` + reuse `removeStatusEffect`, `resolveStatusDefForEffect`, `isStatusEffectSuspended` | `status_apply.ts` drops 8 fields on refresh; `trigger/systemic.ts:206` & `rest.system.ts:623` bypass `removeStatusEffect`; `healing.system.ts:107` & `rest.system.ts:255` bypass `resolveStatusDefForEffect` & `isStatusEffectSuspended`; `status_tick.ts` duplicates single-turn vs bulk countdown. |
+| **Consumable activation & charge/stack deduction** | **Create:** `activateConsumableItem` + `consumeItemChargeOrRemove` + split `validateActivationBudget`/`commitActivationBudget` (Tier 1) | 4 consumable flows (`effects.system.ts`, `apply.system.ts`, `trigger/player.ts`, `zap.system.ts`) + 6 charge-decrement copies (`light_emitter.system.ts:649` deletes multi-charge oil!). |
+| **`DamageComponent` queue append** | **Create:** `queueDamageInstance(state, targetId, instance)` (Tier 1) | **12 identical copies across 11 files** (`effects.system.ts`, `spatial_effects.ts`, `status_tick.ts`, `field.system.ts`, `fluid_physics.ts`, `trigger/systemic*.ts`, `projectile.system.ts`, `healing.system.ts`, `gravity.system.ts`, `breath.system.ts`, `lifecycle.system.ts`). |
+| **Field / Fluid / Crossing identity & hazard traits** | **Create:** `resolveFieldBehaviorProfile`, `FLUID_BEHAVIOR_PROFILES`, `CROSSING_BEHAVIOR_PROFILES` (Tier 1) | 15+ `fieldType.includes(...)` sniffs across 5 files; 7 `FluidKind` checks across 3 files (incl. magic `=== 2`); 5 `CrossingKind` checks across 3 files; 4× duplicated hazard tag lists (`floor_hazard_item_utils`, `floor_hazard_resolver`, `splash_weapon_resolver`, `dungeon_skill_verbs`). |
+| **Capability rules (`spell`/`sp`/`su`/`ex`) & AMF suppression** | **Extend:** `CAPABILITY_RULES` -> `resolveCapabilityBehaviorProfile` (`spellcasting.ts`) + `isOriginSuppressedByAntimagic` (`provenance.ts`) | **19 inline bypasses across 11 files:** `shadow_magic.ts` (6), `spell_cast_resolver.ts` (3), `spell_cast_components.ts` (1), `alternate_magic_helpers.ts` (1), `aura_detection_resolver.ts` (1), `pact_magic.ts` (1 — bug turning `ex` into `sp`), `builder_prereq_helpers.ts` (1), `breath_weapon_resolver.ts` (1), `proximity_aura_resolver.ts` (2), `regeneration_helper.ts` (1), `dnd35e_dag_adapter.ts` (2). |
+| **Scaling magic range, targeting-mode entry & save modifier** | **Reuse/Extract:** `computeScalingRangeFt`, `buildDnD35eTargetingSpec`, DAG-backed `resolveActorSaveModifier`, `consumeActionCostFromBudget` | 3 range copies (`spell_cast_helpers`, `psionics_resolver`, `ability_handlers_alt_magic`); 6 hand-rolled `targetingMode` objects missing AoE previews; 2 inline save-modifier copies bypassing DAG bonuses; `consumeSpellActionBudget` bypassing `consumeActionCostFromBudget`. |
+| **Tiered race/monster synthesis (`rhdProgression.tiers`)** | **Create:** `synthesizeRaceFromProgressionTier` (Tier 2) | `race_hydrator.ts:32–41` hardcodes `dragon` vs `elemental`; `dragon_synthesizer.ts` & `elemental_synthesizer.ts` duplicate ~85% of archetype assembly. |
+| **Immediate reactions & policy scan loops** | **Create:** `evaluateReactionCandidates` orchestrator (Tier 2) | 8 parallel loops across `immediate_reactions.ts` (6), `lethal_interception.ts` (1), `roll_intervention.ts` (1). |
+| **Melee vs. Ranged strike exchange phases** | **Extract:** shared `combat_exchange_phases.ts` hooks for modality-agnostic pre/post strike phases | `dnd35e_ranged_adapter.ts` (983 LOC) re-implements unseen attacker, ward break, concealment, iterative attacks, sneak attack, decoy interception, and weapon riders from scratch. |
+| **Breath Weapon vs. Special Attack Unit resolution** | **Unify:** shared AoE/save/evasion/immunity/payload macro-engine in `breath_weapon_resolver.ts` | Two parallel 340–450 line pipelines in the same file (`executeDragonBreathWeaponMode` vs `executeLiveDnD35eSpecialAttackUnit`). |
+| **Turn-budget cost vs. affordability (`IntentType`)** | **Create:** `resolveIntentActionCostProfile` SPOC (`dnd35e_turn_budget.ts`) | `resolveDnD35eActionEnergyCost` & `evaluateDnD35eActorIntentAffordability` mirror the same `IntentType` + `Apply` verb + `EquipItem` branches. |
+| **Social actions, Companion stances, Quest objectives, Gossip/Knowledge** | **Create:** `resolveSocialActionBehaviorProfile`, `resolveCompanionStanceProfile`, `resolveControllerRoleProfile`, `resolveQuestObjectiveBehaviorProfile`, `resolveEventPropagationContext` | 31 content-ID checks in `social_action_executor.ts`/`dialogue.system.ts`; 24 stance/role checks across 6 files; 3-file quest objective scatter; duplicated Gossip/Knowledge event extractors. |
+| **Small SPOC hygiene items** | `resolveItemDisplayName` (4 copies), `classifyDnD35eItemRole` (10 checks across 5 files), shared `collectConeTiles` (`zap.system.ts` + `friendly_fire.ts`), shared `isOffensiveItemEffect` (`friendly_fire.ts` + `lifecycle.system.ts`), `rollDeterministicDice` replacing `parseSimpleDiceTotal`, `corpse.system.ts` tag-driven harvest defaults replacing 11 `creatureType` checks, `builder_feats.ts` tag predicate replacing 9 hardcoded wizard bonus feat IDs, `classic_stats.ts` shared accumulator, 2 post-M234 affliction `kind ===` stragglers (`spell_cast_effects.ts:1211`, `invariant_enforcement.ts:1071`). | Low-risk high-clarity cleanups that eliminate recurring drift and Tier 1/Tier 2 boundary leaks (`corpse.system.ts`). |
+
+---
+
+## 4. Three-Tier & Declarative Purity Check (+ "Keep As-Is" Registry)
+
+### A. "New Content Mod" Litmus Test Failures Identified
+Every candidate below currently **fails** the litmus test (*"If a campaign author adds a brand-new JSON entry with this same behavior tomorrow, would they have to edit a `.ts` file?"*):
+1. **Custom Social Action** (e.g., `calm_dragon`, `extort`, `annul_marriage`) → fails: `social_action_executor.ts` & `dialogue.system.ts` check 10 literal `actionId`s.
+2. **Custom Tiered Monster Race** (e.g., tiered `giant`, `outsider`, `fey` with `rhdProgression.tiers`) → fails: `race_hydrator.ts:32–41` only handles `dragon` and `elemental`.
+3. **Custom Wizard Bonus Item-Creation Feat** → fails: `builder_feats.ts:23–33` hardcodes 9 Tier-3 feat IDs.
+4. **Custom Hazard / Elemental Field** (e.g., `bramble_patch`, `acid_mire`, `hearth_fire`) → fails: `field.system.ts` & `floor_hazard_*.ts` sniff `fieldType.includes(...)` and hardcoded 4-tag lists.
+5. **Custom Special Material** (e.g., `glassteel`, `riverine`, `deep_crystal`) → fails: `special_materials.ts` switches on 5 literal material IDs in 3 places.
+6. **Custom Affliction Subtype** (e.g., custom toxin/ravage) → fails at 2 straggler sites (`spell_cast_effects.ts:1211` checks `affDef?.kind === 'poison'`, `invariant_enforcement.ts:1071` checks `kind === 'ravage'`).
+7. **Custom Charge-Multiplier Weapon / Stunning Fist Track** → fails at `combat_acf_riders.ts:68` (`strikeWeaponId === 'lance'`) and `pool_ability_resolver.ts:3772` (`t.trackId === 'monk'`).
+8. **Custom Mental Break / Custom Companion Role** → fails: `ai.system.ts:615–637` ignores `resolveMentalBreakKinds` defaults and `companion_commands`/`settlement` hardcode `'livestock'`/`'resident'`.
+9. **Custom Resource Pool Action Variant** → fails: requires editing up to **10 `.ts` files** instead of 1 profile + 1 strategy handler.
+
+### B. Explicit "Keep As-Is" Registry (Anti-Over-Abstraction Counter-Evidence)
+Equally vital to Task 253.2: **do NOT refactor** clean, single-point discriminated-union dispatchers, finite state machines, or already-declarative registries into generic trait bags:
+- **Tier 1 Console (Keep As-Is):** `action.registry.ts` (`IntentType` router), `effects.system.ts:74` (`EffectDefinition` union), `trigger.system.ts` (`ConditionEvaluatorMap`) & `consequence_executor.ts` (`ConsequenceApplierMap`), `ecs_world_relocation.ts`, `friendly_fire.ts` policy switches, `equipment_slots.ts`, `status_condition_semantics.ts`, `ai.system.ts` response curves & consideration evaluators, `companion_targeting.ts` Gambit interpreter, `routine.behavior.ts` schedule switch, `psychology/needs.system.ts`, `quest.system.ts` (`QUEST_REWARD_APPLIERS`), `crime.system.ts` (3-mode resolution), `reputation.system.ts`, `disguise.system.ts`, `shop.system.ts`, `rivalry.system.ts`, `nemesis/*`, `scheme/*`, `macro/*`, `ending/end_condition.system.ts`.
+- **Tier 2 Cartridge (Keep As-Is):** `afflictions/*` (M234 reference), `on_hit_rider_strategies.ts` (only hoist 1-line `rust_equipment` pre-save check from `combat_exchange_phases.ts:380`), `ability_dispatch_registry.ts`, `declarative_strike_riders.ts`, `spell_cast_effects.ts` / `spell_cast_units.ts` (`switch (unit.type)` over canonical Zod union), `wish_effect_handlers.ts` (`switch (option.kind)`), `pending_reaction_resolver.ts`, `illusion_mask_resolver.ts`, `planar_transit_resolver.ts`, `sla_scaling.ts`, `modifiers/` (18-type stacking + `dynamic_formulas.ts`), `spatial/` geometry/cover/sense switches, `object_durability_resolver.ts`, `split_move_attack.ts`, `attack_roll.ts`, `companions/*`, `splash_weapon_resolver.ts`, `classic/` (except the 4× copy-paste loop in `classic_stats.ts:83–156`).
+
+---
+
+## 5. Cascading Effects Map (`Upstream / Downstream / Lateral`)
+
+| Change | Upstream | Downstream | Lateral |
+| --- | --- | --- | --- |
+| **Milestone 253 Deliverable** (Audit Report + `MILESTONES.md` `254a–254f` breakdown) | User confirmation at Phase 1 & Phase 2 gates; feeds Phase 66 execution order | Future Phase 66 milestones (`M254a`–`M254f`) and Phase 67 catalog authoring (`M255`–`M256`) | **CRITICAL:** `docs/dnd35e/content_parity_allowlist.json` & `tests/scripts/audit_content_parity.test.ts` lock 72 deferred entries to `M255.1`–`M255.4` and `M256`. Numbering Phase 66 milestones as **`M254a`–`M254f`** avoids renumbering M255/M256 and guarantees zero allowlist churn. |
+| **Future `M254a`–`M254f` Schema Additions** (optional `behaviorProfile`, `hazardProfile`, `SocialActionDefinition` traits, `material_registry` traits) | Campaign/ruleset JSON authors; Zod form renderer (`editor/`) | `serializeGameState` / `deserializeGameState` (must stay 100% additive/optional for save compatibility); `run-validator.ts`; `[5d/8] lint:parity` | `default` campaign showcase, `ai-prompt-kit` mirror (48 files), `primitives-console.jsonl` / `primitives-cartridge.jsonl` fingerprints, `docs/SSOT_*.md` (`map-codebase.ts`). |
+| **Future Rule #22 Ordering Fixes** (B2–B6, B9) | Callers of `processUseAbilityIntent`, `processTraps`, `executeSocialAction`, `executeDnD35eResourcePoolAbility`, `executePsionicPower`, `executeVestigeGrantedAbility`, `castShadowMystery`, `reciteTruenameUtterance`, `resolveWishEffect` | Combat log / floating-text UX (blocked-action messages preserved on clean state); RTwP action-economy pacing | Existing tests that assert side effects or `success: true` when casting Pact/Shadow/Truename abilities on empty tiles or triggering capture traps with invalid targets must be audited and updated where they tested the buggy behavior. |
+
+---
+
+## 6. Task-Specific Research Considerations *(Self-Extending)*
+
+### Q1. Should Milestone 253 itself modify `src/` code (e.g., to hotfix bugs B1–B10), or stay strictly an Evaluation & Backlog Milestone?
+- **Answer:** **Keep Milestone 253 strictly an evaluation, audit-report, and milestone-breakdown deliverable** (zero `src/` edits), matching `docs/MILESTONES.md` (`Task 253.1` & `Task 253.2`). Grouping the 10 live bugs into the very first execution milestone (**Milestone 254a**) gives every bug fix its own focused Phase 1–4 implementation plan, authentic live-pipeline regression tests, SSOT/fingerprint sync, and clean 8-stage `verify.bat` commit — rather than mixing an architecture evaluation with a sprawling multi-subsystem hotfix commit.
+
+### Q2. How should Phase 66's split milestones be numbered so we don't break Phase 67's allowlist (`M255` / `M256`)?
+- **Answer:** Number the concrete Phase 66 milestones **`Milestone 254a` through `Milestone 254f`** (matching the repo's existing lettered sub-milestone convention such as `M242b`, `M219a`, `M219b`). That preserves `M255.1`–`M255.4` and `M256` verbatim across `docs/dnd35e/content_parity_allowlist.json`, `docs/MILESTONES.md`, and `tests/scripts/audit_content_parity.test.ts` with zero churn.
+
+### Q3. Which Phase 66 refactors deliver the biggest direct multiplier for Phase 67 (`M255` Full Official Catalogs & `M256` 42 Deferred Class Features)?
+- **Direct Phase 67 Multipliers (Do First):**
+  1. **`M254a` (Tier 1 Status/Activation/Rule #22 Hardening & Live Bug Fixes):** Fixes B1 (`status_apply.ts` 8-field drop), B2 (`processTraps`), B3 (`processUseAbilityIntent`), B8 (4 consumable paths + `light_emitter` charge bug), B10 (`healing`/`rest` suspension bypasses), and `queueDamageInstance` (12 sites) — stabilizes the Console foundation every Phase 67 spell/item/buff rests on.
+  2. **`M254b` (Tier 2 Resource Pool Action Engine & Capability/Magic Delivery Unification):** Replaces 75+ scattered `poolAction.kind` branches with `resolvePoolActionBehaviorProfile` + `POOL_ACTION_STRATEGIES` (fixing B5 & B10 drift), expands `CAPABILITY_RULES` (19 bypasses), unifies Shadow/Truename/Pact profiles & fixes all 5 Magic/Psionics/Wish Rule #22 bugs (B6), unifies `synthesizeRaceFromProgressionTier` (dragon/elemental), unifies range/targeting/DAG-saves/Zod-enums, and clears the 2 affliction stragglers + `builder_feats.ts` ID list. **Directly accelerates `M255.2`, `M255.3`, `M255.4`, and `M256`!**
+  3. **`M254c` (Tier 2 Combat Pipelines: Immediate Reactions, Maneuver Profiles, Breath/Special Attacks & Melee/Ranged Exchange):** Unifies the 8 immediate reaction loops, collapses 20 `maneuver ===` checks into `COMBAT_MANEUVER_PROFILES`, unifies `breath_weapon_resolver.ts`'s 2 AoE pipelines, shares Melee/Ranged strike exchange phases (fixing B9 Rule #22 melee/maneuver leaks), and unifies `dnd35e_turn_budget.ts` cost/affordability. **Directly accelerates `M255.1` (Tome of Battle strikes/counters/boosts) & `M256` (Arcane Archer, Duelist, Shadowdancer, Dragon Disciple, Beguiler).**
+- **High-Leverage Console Architecture Refactors (Cleanly Decoupled After or In Parallel):**
+  4. **`M254d` (Tier 1 Environmental/Physical Profiles & Special Materials):** Single-point `FieldBehaviorProfile`, `FluidBehaviorProfile`, `CrossingBehaviorProfile`, declarative floor-hazard & tool-apply strategies, data-driven `special_materials.ts` on `material_registry.ts`, and tag-driven `corpse.system.ts` harvest defaults.
+  5. **`M254e` (Tier 1 Social Actions, Companion Stances, AI Mental Breaks & Narrative Profiles):** Replaces 31 content-ID checks in `social_action_executor.ts`/`dialogue.system.ts` + fixes B4 & `religion.system.ts` Rule #22 bugs; adds `resolveCompanionStanceProfile`, `resolveControllerRoleProfile`, `resolveQuestObjectiveBehaviorProfile`, shared Gossip/Knowledge `resolveEventPropagationContext`; fixes live `Tantrum` mental-break bug (B7) & stateful AI registry.
+  6. **`M254f` (Tier 1 Declarative Interaction Verb Registry — `apply.system.ts`):** Decomposes the 1,293-line `apply.system.ts` dual-waterfall (`processApplyIntent` + `collectRawValidVerbsForTarget`) into paired `VerbHandlerDescriptor` handlers + minor cleanups (`site_materializer.ts`, `durability.system.ts`, `classic_stats.ts`).
+
+### Q4. Are there ordering dependencies between `M254a`–`M254f`?
+- **Yes — clean DAG:**
+  - `M254a` should run **first** (stabilizes `StatusEffectsComponent` merge, activation budgets, consumable charges, and `queueDamageInstance`, which `M254b`, `M254c`, `M254d`, and `M254f` all call).
+  - `M254b` must precede `M254c` (because `M254c`'s Immediate Reaction Orchestrator consumes `resolvePoolActionBehaviorProfile` from `M254b` instead of branching on `poolAction.kind`!).
+  - `M254d`, `M254e`, and `M254f` are mutually independent after `M254a` (note `M254f`'s `apply.system.ts` decomposition benefits from `M254a`'s `activateConsumableItem` SPOC already removing lines 917–1009 from `apply.system.ts`, and `M254d`'s `FieldBehaviorProfile`/`toolAction` simplifying `dungeon_skill_verbs.ts`).
+
+### Q5. Where should the permanent Milestone 253 Evaluation Report live?
+- **Answer:** Write a permanent, standalone reference report at **`docs/PHASE_66_BEHAVIORAL_TRAITS_AUDIT.md`** (matching top-level architecture reports like `docs/QUEST_AND_NARRATIVE_ARCHITECTURE.md` and `docs/EMERGENT_SYSTEMS_INTERACTION.md`) and link to it from **`docs/MILESTONES.md`** under Phase 66 (`Milestone 253` & `Milestone 254a–254f`), so every future Phase 66 session can consult exact file paths, line counts, bug IDs, and "Keep As-Is" guardrails long after `docs/research_notes.md` is overwritten by subsequent milestones.
+
+---
+
+## 7. Confirmed Decisions (Phase 1 Gate — Approved)
+
+1. **Scope of Milestone 253:** **Confirmed** — Strictly permanent evaluation report (`docs/PHASE_66_BEHAVIORAL_TRAITS_AUDIT.md`), `docs/MILESTONES.md` `M254a`–`M254f` roadmap breakdown, and `docs/DECISIONS.md` Decision 36 (zero `src/` edits in M253; bugs `B1`–`B10` scheduled inside `M254a`/`M254b`/`M254c`/`M254e`).
+2. **Milestone Numbering:** **Confirmed** — **`Milestone 254a`–`254f`** so `M255` and `M256` preserve exact IDs in `docs/dnd35e/content_parity_allowlist.json` (zero allowlist churn).
+3. **6-Milestone Split & Phase 67-First Order:** **Confirmed** — `M254a` → `M254b` → `M254c` → `M254d` → `M254e` → `M254f`.
+4. **Aura & Psionics Boundaries:** **Confirmed (Option B)** — Keep Passive/Proximity/Field auras permanently as 3 horizon-distinct resolvers (sharing only footprint-distance + AMF helper in `M254c`); **pull optional `power.effectUnits` → `applyResolvedSpellEffectsToTarget` delegation directly into `M254b`** so `M255.3` (Expanded Psionics Full Catalog) can author XPH powers purely in JSON from day one.

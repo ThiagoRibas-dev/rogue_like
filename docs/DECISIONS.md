@@ -1155,4 +1155,14 @@ This document records architectural decisions whose rationale is **non-obvious o
 
 ---
 
+### Milestone 253: Phase 66 Behavioral-Trait Audit Boundaries, `M254a–254f` Numbering & Additive Psionics `effectUnits`
+
+- **Decision 36: Keep M253 Audit-Only, Number Phase 66 Refactors `M254a–254f`, Include Additive `power.effectUnits` in `M254b` (Option B), and Maintain Explicit "Keep As-Is" Guardrails (`docs/PHASE_66_BEHAVIORAL_TRAITS_AUDIT.md`, `docs/MILESTONES.md`)**:
+  - **Audit-Only M253:** Auditing 350+ files uncovered 10 live bugs (`B1`–`B10`) alongside high-leverage taxonomy scatter (`poolAction.kind`, `social_action_executor.ts`, `apply.system.ts`, `CAPABILITY_RULES`, fields/fluids/crossings/hazards/materials, companion stances/roles, combat maneuvers, immediate reactions). Rather than mixing an architectural audit with a multi-subsystem hotfix commit, all fixes are assigned cleanly to their owning `M254*` milestone with dedicated live-pipeline regression tests.
+  - **Allowlist-Preserving `M254a–254f` Numbering:** Using lettered sub-milestones preserves exact `M255.1`–`M255.4` and `M256` target IDs across all 72 entries in `docs/dnd35e/content_parity_allowlist.json` with zero allowlist churn.
+  - **Additive `power.effectUnits` Delegation in `M254b` (Option B):** Rather than deferring psionic `effectUnits` dispatch into `M255.3`, `M254b` adds optional `power.effectUnits?: DnD35SpellEffectUnit[]` delegating to `applyResolvedSpellEffectsToTarget` (preserving existing flat fields for full backward compatibility) so Phase 67 `M255.3` can focus purely on official XPH catalog authoring.
+  - **Permanent Horizon Separation & "Keep As-Is" Guardrails:** Passive DAG Auras (`dnd35e_passive_aura_helper.ts`), Save-Gated Proximity Auras (`proximity_aura_resolver.ts`), and Tile-Field Spell Auras (`dnd35e_lifecycle_adapter.ts`) remain permanently separate because they operate on distinct evaluation horizons (sharing only footprint-distance + AMF helpers). Clean single-point discriminated unions, FSMs, and already-declarative engines (e.g., `action.registry.ts`, `trigger.system.ts`, `consequence_executor.ts`, `QUEST_REWARD_APPLIERS`, `ON_HIT_RIDER_STRATEGIES`, `afflictions/*`, `modifiers/`, `spatial/`, `companions/`, `crime`, `reputation`, `nemesis`, `scheme`, `macro`) are explicitly excluded from unnecessary indirection.
+
+---
+
 
