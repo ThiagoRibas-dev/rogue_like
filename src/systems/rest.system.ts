@@ -5,6 +5,7 @@
  */
 
 import { getTurnsPerHour } from '../utils/duration.ts';
+import { resolveFieldBehaviorProfile } from '../utils/field_profiles.ts';
 import { getComponent } from '../core/ecs/ecs_core.ts';
 import { refreshActorAndEquipmentResourcePools } from '../core/ecs/ecs_lifecycle.ts';
 import { getEntitiesAtPosition } from '../core/ecs/ecs_spatial.ts';
@@ -61,9 +62,6 @@ const CAMP_GEAR_TAG = 'camp_gear';
 
 /** Declarative tag identifying carried light source items (`torch`, `hooded_lantern`, `bullseye_lantern`). */
 const LIGHT_SOURCE_TAG = 'light_source';
-
-/** Declarative tag identifying active campfire spatial fields. */
-const CAMP_FIRE_TAG = 'campfire';
 
 /** Ambush chance reduction granted per distinct camp gear item carried by the party (`3%`). */
 const CAMP_GEAR_RISK_REDUCTION_PER_ITEM = 0.03;
@@ -373,7 +371,7 @@ export function evaluatePartyCampPreparedness(state: GameState, playerId: Entity
         hasCampLight = true;
       } else {
         for (const activeField of queryActiveFieldsAtPosition(state, pos.x, pos.y)) {
-          if (activeField.field.fieldType.includes(CAMP_FIRE_TAG)) {
+          if (resolveFieldBehaviorProfile(state.campaign.fields[activeField.field.fieldType]).providesCampLight) {
             hasCampLight = true;
           }
         }

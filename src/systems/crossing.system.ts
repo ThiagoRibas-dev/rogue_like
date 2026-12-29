@@ -14,6 +14,7 @@ import {
   type RenderableComponent
 } from '../types/components.types.ts';
 import type { EntityId, GameState } from '../types/game-state.types.ts';
+import { resolveCrossingBehaviorProfile } from '../utils/crossing_profiles.ts';
 import {
   getCrossingCoveredCells,
   getCrossingRelativeSpanOffsets,
@@ -23,16 +24,6 @@ import { toSpatialKey } from '../utils/grid.ts';
 import { addMessage, MessageLogCategory } from './message.system.ts';
 import { getEntityMovementModes } from './movement_displacement.ts';
 import { resolveGravityForEntity } from './gravity.system.ts';
-
-/** Visual descriptors for each world-owned `CrossingKind`. */
-const CROSSING_RENDER_PALETTE: Readonly<
-  Record<CrossingKind, { readonly glyph: string; readonly fg: string; readonly bg: string }>
-> = {
-  bridge: { glyph: '=', fg: '#d35400', bg: '#3e2723' },
-  rope_line: { glyph: '-', fg: '#f39c12', bg: 'transparent' },
-  ladder_span: { glyph: 'H', fg: '#e67e22', bg: 'transparent' },
-  frozen_surface: { glyph: '~', fg: '#a8e6cf', bg: '#1b4f72' }
-};
 
 /** Parameters for spawning a world-owned `CrossingComponent` entity at `(x, y)`. */
 export interface SpawnCrossingParams {
@@ -137,7 +128,7 @@ export function spawnCrossingEntity(params: SpawnCrossingParams): [GameState, En
     ...(z !== 0 ? { z } : {}),
     ...(spanOffsets.length > 1 ? { footprintCells: spanOffsets } : {})
   };
-  const palette = CROSSING_RENDER_PALETTE[params.crossingKind];
+  const palette = resolveCrossingBehaviorProfile(params.crossingKind);
   const render: RenderableComponent = {
     type: ComponentType.Renderable,
     glyph: palette.glyph,
@@ -234,7 +225,8 @@ export function advanceCrossingsByTurns(state: GameState, turnsElapsed: number):
     if (!crossing || crossing.durationTurns === undefined) continue;
     const remaining = crossing.durationTurns - turnsElapsed;
     if (remaining <= 0) {
-      nextState = destroyCrossingEntity(nextState, entityId, 'The frozen ice sheet thaws and gives way!');
+      const expiryMessage = resolveCrossingBehaviorProfile(crossing.crossingKind).expiryMessage;
+      nextState = destroyCrossingEntity(nextState, entityId, expiryMessage);
     } else {
       nextState = addComponent(nextState, entityId, { ...crossing, durationTurns: remaining });
     }
@@ -285,9 +277,7 @@ function evaluateCrossingChainCell(
         ? rawCost > 10
           ? rawCost / 100
           : rawCost
-        : crossingHit.crossing.crossingKind === 'bridge'
-          ? 1
-          : 2;
+        : resolveCrossingBehaviorProfile(crossingHit.crossing.crossingKind).defaultTraversalCost;
     return { traversable: true, cost, crossingEntityId: crossingHit.entityId };
   }
   if (tileDef?.walkable === true) {

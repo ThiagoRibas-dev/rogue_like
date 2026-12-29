@@ -29,7 +29,7 @@ import { getDnD35EntityData, setDnD35EntityData } from '../srd_registry.ts';
 import type { DnD35ConditionId } from '../types/dnd35e.types.ts';
 import { getDnD35SystemContent } from '../types/dnd35e_system.types.ts';
 import { resolveActorSavingThrow } from './saving_throw_resolver.ts';
-import { deployTacticalFloorHazardItem } from './floor_hazard_item_utils.ts';
+import { deployTacticalFloorHazardItem, isDeployableFieldItem } from './floor_hazard_item_utils.ts';
 
 /** Default status ID applied when `secondaryBurn.statusId` is omitted. */
 const DEFAULT_SECONDARY_BURN_STATUS_ID = 'burning';
@@ -322,12 +322,7 @@ export function resolveDnD35eProjectileImpact(
   // 5. Optional floor hazard field deployment (e.g. smokestick smoke cloud, oil_flask oil slick)
   // Item consumption/destruction is owned solely by processProjectileThrow (`skipConsume: true`).
   if (throwable.deployFieldOnImpact === true) {
-    const hasFieldCfg =
-      params.itemDef.deployment?.fieldId !== undefined ||
-      (params.itemDef.tags ?? []).some(
-        (t) => t === 'caltrops_hazard' || t === 'marbles_hazard' || t === 'flammable_oil' || t === 'smoke_emitter'
-      );
-    if (hasFieldCfg) {
+    if (isDeployableFieldItem(params.itemDef)) {
       const deployRes = deployTacticalFloorHazardItem(
         nextState,
         params.throwerId,

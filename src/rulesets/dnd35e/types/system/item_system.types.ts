@@ -17,17 +17,8 @@ import {
   DnD35WeaponStrikeRiderSchema
 } from './effect_system.types.ts';
 
-/** Canonical D&D 3.5e special material types. */
-export const DnD35SpecialMaterialSchema = z.enum([
-  'mundane',
-  'masterwork',
-  'mithral',
-  'adamantine',
-  'darkwood',
-  'alchemical_silver',
-  'silver',
-  'cold_iron'
-]);
+/** Open string schema for special material IDs (resolves against `DEFAULT_CONSOLE_MATERIALS` + `campaign.rules.materials`). */
+export const DnD35SpecialMaterialSchema = z.string().min(1);
 export type DnD35SpecialMaterial = z.infer<typeof DnD35SpecialMaterialSchema>;
 
 /** Structured D&D 3.5e weapon statistics driving `weapon_profile_parser.ts` without hardcoded IDs. */

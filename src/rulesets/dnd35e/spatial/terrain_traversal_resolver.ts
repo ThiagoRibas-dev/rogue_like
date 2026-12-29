@@ -19,6 +19,7 @@ import {
   type StatusEffectsComponent
 } from '../../../types/components.types.ts';
 import type { EntityId, GameState } from '../../../types/game-state.types.ts';
+import { resolveCrossingBehaviorProfile } from '../../../utils/crossing_profiles.ts';
 import { getTileDefAt, isInMapBounds } from '../../../map/map_accessor.ts';
 import { evaluateDnD35eEntityDAG } from '../cartridge/dnd35e_dag_adapter.ts';
 import { resolveEffectiveItemDefinition } from '../equipment/item_inheritance.ts';
@@ -596,7 +597,7 @@ export function resolveRigCrossingWithGear(params: {
   const ladderItemId =
     findInventoryItemWithTag(state, entityId, 'crossing_ladder') ?? findInventoryItemWithTag(state, entityId, 'ladder');
   const requestedKind: CrossingKind = params.crossingKind ?? (ladderItemId !== undefined ? 'ladder_span' : 'rope_line');
-  const maxRangeTiles = requestedKind === 'ladder_span' ? 2 : 4;
+  const maxRangeTiles = resolveCrossingBehaviorProfile(requestedKind).defaultMaxRigRangeTiles;
 
   const actorPos = getComponent(state, entityId, ComponentType.Position) as PositionComponent | undefined;
   if (actorPos) {

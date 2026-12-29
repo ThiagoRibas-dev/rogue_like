@@ -30,8 +30,14 @@ export const CONSOLE_TAG_PREFIX = {
   Deity: 'deity:',
   Slot: 'slot:',
   Status: 'status:',
-  Key: 'key:'
+  Key: 'key:',
+  Bypass: 'bypass:'
 } as const;
+
+/** Builds a canonical resistance/DR bypass semantic tag (`bypass:<key>`). */
+export function buildConsoleBypassTag(key: string): string {
+  return `${CONSOLE_TAG_PREFIX.Bypass}${key}`;
+}
 
 /** Universal biological/physical trait tags read by Tier 1 Console systems. */
 export const CONSOLE_TRAIT_TAG = {

@@ -7,7 +7,6 @@ import {
   FLUID_DEPTH_MASK,
   FLUID_KIND_MASK,
   FLUID_KIND_SHIFT,
-  FluidKindCode,
   SHALLOW_EVAPORATION_TURNS,
   TEMP_AMBIENT_RELAXATION_LAMBDA,
   TEMP_CONVERGENCE_EPSILON_C
@@ -29,6 +28,7 @@ import {
 import type { EntityId, FinitePhysicsSlice, GameState } from '../../types/game-state.types.ts';
 import type { WorldChunk } from '../../types/world-chunk.types.ts';
 import { isHostile } from '../../utils/faction.ts';
+import { resolveFluidBehaviorProfileByCode } from '../../utils/fluid_profiles.ts';
 import { processDeathSystem } from '../death.system.ts';
 import { applyCropPlotCatchUp, emitDelegatedFarmingDesignations } from '../labor/farming.system.ts';
 import { applyPastureHusbandryCatchUp, emitPastureCareDesignations } from '../labor/pasture.system.ts';
@@ -65,12 +65,9 @@ function settleTemperatureValue(
 function evaporateShallowFluidByte(byte: number, deltaTurns: number): number {
   if (byte === 0) return 0;
   const depth = byte & FLUID_DEPTH_MASK;
-  const kind = (byte & FLUID_KIND_MASK) >> FLUID_KIND_SHIFT;
-  if (
-    depth === 1 &&
-    deltaTurns >= SHALLOW_EVAPORATION_TURNS &&
-    (kind === FluidKindCode.Water || kind === FluidKindCode.Oil)
-  ) {
+  const kindCode = (byte & FLUID_KIND_MASK) >> FLUID_KIND_SHIFT;
+  const profile = resolveFluidBehaviorProfileByCode(kindCode);
+  if (depth === 1 && deltaTurns >= SHALLOW_EVAPORATION_TURNS && profile?.evaporatesWhenShallow === true) {
     return 0;
   }
   return byte;

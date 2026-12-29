@@ -183,6 +183,25 @@ export const DurabilityConfigSchema = z.object({
 /** Inferred type for campaign equipment durability configuration. */
 export type DurabilityConfig = z.infer<typeof DurabilityConfigSchema>;
 
+/** Optional ruleset-consumable equipment adjustments carried directly on a `MaterialDefinition`. */
+export const MaterialEquipmentModifiersSchema = z.object({
+  armorCategoryShift: z.number().int().min(-2).max(2).optional(),
+  maxDexBonusDelta: z.number().int().optional(),
+  acpReduction: z.number().int().nonnegative().optional(),
+  asfReductionPercent: z.number().int().nonnegative().optional(),
+  armorDrByCategory: z
+    .object({
+      light: z.number().int().nonnegative().optional(),
+      medium: z.number().int().nonnegative().optional(),
+      heavy: z.number().int().nonnegative().optional()
+    })
+    .optional(),
+  weaponDamagePenalty: z.number().int().nonnegative().optional(),
+  countsAsMasterwork: z.boolean().optional()
+});
+/** Inferred type for optional material equipment modifiers. */
+export type MaterialEquipmentModifiers = z.infer<typeof MaterialEquipmentModifiersSchema>;
+
 /** Zod schema defining physical voxel/item material thermal, durability, metallic, and structural properties. */
 export const MaterialDefinitionSchema = z.object({
   id: z.string().min(1),
@@ -202,6 +221,11 @@ export const MaterialDefinitionSchema = z.object({
       repairable: z.boolean().optional()
     })
     .optional(),
+  weightMultiplier: z.number().positive().optional(),
+  ignoresHardnessBelow: z.number().int().nonnegative().optional(),
+  bypassTags: z.array(z.string().min(1)).optional(),
+  aliases: z.array(z.string().min(1)).optional(),
+  equipmentModifiers: MaterialEquipmentModifiersSchema.optional(),
   boulderItemId: zRef('item', { inlineCreateTarget: 'item' }).optional(),
   obsidianTileId: zRef('tile', { inlineCreateTarget: 'tile' }).optional()
 });
@@ -761,6 +785,7 @@ export type CampWatchRulesConfig = z.infer<typeof CampWatchRulesConfigSchema>;
 export const CorpseHarvestYieldRuleSchema = z.object({
   id: z.string().min(1),
   matchTagsAny: z.array(z.string().min(1)).min(1),
+  excludeTagsAny: z.array(z.string().min(1)).optional(),
   yieldTag: z.string().min(1),
   itemId: zRef('item', { inlineCreateTarget: 'item' }).optional(),
   count: z.number().int().positive().default(1),

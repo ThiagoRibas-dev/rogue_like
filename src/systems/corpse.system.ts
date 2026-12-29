@@ -15,8 +15,9 @@ import {
   toItemInstanceId
 } from '../types/components.types.ts';
 import { getActiveRuleset } from '../rulesets/registry.ts';
-import type { CorpseDecayValue } from '../types/campaign/meta.ts';
+import type { CorpseDecayValue, CorpseHarvestYieldRule } from '../types/campaign/meta.ts';
 import type { EntityId, GameState } from '../types/game-state.types.ts';
+import { resolveFieldBehaviorProfile } from '../utils/field_profiles.ts';
 import { reportActorActionBlocked } from './feedback.system.ts';
 import { addMessage, MessageLogCategory } from './message.system.ts';
 
@@ -58,50 +59,74 @@ function collectVictimSemanticTags(state: Readonly<GameState>, victimId: EntityI
   return Array.from(combined);
 }
 
+/** Default tag-driven corpse harvest yield rules (zero hardcoded `creatureType` checks in Tier 1). */
+const DEFAULT_CORPSE_HARVEST_RULES: ReadonlyArray<CorpseHarvestYieldRule> = [
+  {
+    id: 'default_zombie_husk',
+    matchTagsAny: ['*'],
+    excludeTagsAny: ['undead', 'type:undead', 'construct', 'type:construct', 'elemental', 'type:elemental'],
+    yieldTag: 'zombie_husk',
+    count: 1
+  },
+  {
+    id: 'default_pelt',
+    matchTagsAny: ['animal', 'type:animal', 'magical_beast', 'type:magical_beast', 'furred'],
+    yieldTag: 'pelt',
+    count: 1
+  },
+  {
+    id: 'default_venom_gland',
+    matchTagsAny: ['vermin', 'type:vermin', 'poisonous', 'venomous'],
+    yieldTag: 'venom_gland',
+    count: 1
+  },
+  {
+    id: 'default_reagent',
+    matchTagsAny: [
+      'aberration',
+      'type:aberration',
+      'dragon',
+      'type:dragon',
+      'outsider',
+      'type:outsider',
+      'fey',
+      'type:fey'
+    ],
+    yieldTag: 'reagent',
+    count: 1
+  }
+];
+
+function applyCorpseHarvestRules(
+  rules: ReadonlyArray<CorpseHarvestYieldRule>,
+  semanticTags: ReadonlyArray<string>,
+  harvestable: Set<string>
+): void {
+  for (const rule of rules) {
+    if (rule.excludeTagsAny?.some((t) => semanticTags.includes(t))) continue;
+    const matches = rule.matchTagsAny.includes('*') || rule.matchTagsAny.some((t) => semanticTags.includes(t));
+    if (matches) {
+      harvestable.add(rule.yieldTag);
+    }
+  }
+}
+
 /**
- * Derives the harvestable tags for a slain creature based on its declarative tags, creature type,
- * and optional campaign `rules.corpse.harvestYieldRules`.
+ * Derives the harvestable tags for a slain creature strictly from its semantic tags,
+ * `DEFAULT_CORPSE_HARVEST_RULES`, and optional campaign `rules.corpse.harvestYieldRules`.
  *
  * @param state Current GameState.
  * @param victimId Slain entity ID.
  * @returns Array of harvestable tag strings.
  */
 export function deriveHarvestableCorpseTags(state: Readonly<GameState>, victimId: EntityId): ReadonlyArray<string> {
-  const tagsComp = getComponent(state, victimId, ComponentType.Tags) as TagsComponent | undefined;
-  const tags = tagsComp?.tags ?? [];
-  const rulesetComp = getComponent(state, victimId, ComponentType.RulesetData) as RulesetDataComponent | undefined;
-  const creatureType =
-    typeof rulesetComp?.payload?.['creatureType'] === 'string'
-      ? (rulesetComp.payload['creatureType'] as string)
-      : undefined;
-
+  const semanticTags = collectVictimSemanticTags(state, victimId);
   const harvestable = new Set<string>(['bounty_trophy']);
-  if (creatureType !== 'undead' && creatureType !== 'construct' && creatureType !== 'elemental') {
-    harvestable.add('zombie_husk');
-  }
-  if (creatureType === 'animal' || creatureType === 'magical_beast' || tags.includes('furred')) {
-    harvestable.add('pelt');
-  }
-  if (creatureType === 'vermin' || tags.includes('poisonous') || tags.includes('venomous')) {
-    harvestable.add('venom_gland');
-  }
-  if (
-    creatureType === 'aberration' ||
-    creatureType === 'dragon' ||
-    creatureType === 'outsider' ||
-    creatureType === 'fey'
-  ) {
-    harvestable.add('reagent');
-  }
+  applyCorpseHarvestRules(DEFAULT_CORPSE_HARVEST_RULES, semanticTags, harvestable);
 
   const customRules = state.campaign.rules.corpse?.harvestYieldRules;
   if (customRules && customRules.length > 0) {
-    const semanticTags = collectVictimSemanticTags(state, victimId);
-    for (const rule of customRules) {
-      if (rule.matchTagsAny.some((t) => semanticTags.includes(t))) {
-        harvestable.add(rule.yieldTag);
-      }
-    }
+    applyCorpseHarvestRules(customRules, semanticTags, harvestable);
   }
 
   return Array.from(harvestable);
@@ -280,13 +305,6 @@ export function spawnCorpseForSlainEntity(
     typeof rulesetComp?.payload?.['creatureType'] === 'string'
       ? (rulesetComp.payload['creatureType'] as string)
       : undefined;
-  const subtypes = Array.isArray(rulesetComp?.payload?.['subtypes'])
-    ? (rulesetComp.payload['subtypes'] as ReadonlyArray<unknown>).filter((s): s is string => typeof s === 'string')
-    : [];
-  if (creatureType === 'elemental' || subtypes.includes('incorporeal') || subtypes.includes('elemental')) {
-    return { state };
-  }
-
   const sourceRaceId =
     typeof rulesetComp?.payload?.['raceId'] === 'string' ? (rulesetComp.payload['raceId'] as string) : undefined;
   const templateComp = getComponent(state, victimId, ComponentType.Template) as TemplateComponent | undefined;
@@ -583,7 +601,8 @@ export function tickCorpseDecay(state: GameState): GameState {
       const tileEntities = getEntitiesAtPosition(nextState, pos.x, pos.y, pos.z ?? 0);
       const hasFireOnTile = tileEntities.some((eid) => {
         const field = getComponent(nextState, eid, ComponentType.Field);
-        return field !== undefined && 'fieldType' in field && field.fieldType.includes('fire');
+        if (!field || !('fieldType' in field)) return false;
+        return resolveFieldBehaviorProfile(nextState.campaign.fields[field.fieldType]).incineratesCorpse;
       });
       if (hasFireOnTile) {
         nextState = removeEntity(nextState, entityId);

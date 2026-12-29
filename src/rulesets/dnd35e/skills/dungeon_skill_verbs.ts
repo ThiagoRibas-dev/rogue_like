@@ -25,26 +25,16 @@ import {
 } from '../../../types/events.types.ts';
 import type { EntityId, GameState } from '../../../types/game-state.types.ts';
 import type { ApplyIntent } from '../../../types/intents/interaction.intents.ts';
-import {
-  closeStructuralDoor,
-  openStructuralDoor,
-  probeTrapWithReachTool,
-  repairRuinedItem,
-  spikeDoorWithWedge
-} from '../../../systems/durability.system.ts';
+import { closeStructuralDoor, openStructuralDoor } from '../../../systems/durability.system.ts';
+import { TOOL_APPLY_STRATEGIES, type ToolApplyContext } from './tool_apply_strategies.ts';
 import { DND35E_RULE_KEY, DND35E_TRAIT_TAG } from '../constants/protocol_keys.constants.ts';
 import { evaluateDnD35eEntityDAG } from '../cartridge/dnd35e_dag_adapter.ts';
-import {
-  deployTacticalFloorHazardItem,
-  resolveCraftAlchemyPotionIdentification,
-  resolveDipWeaponCoating
-} from '../combat/floor_hazard_resolver.ts';
+import { resolveDipWeaponCoating } from '../combat/floor_hazard_resolver.ts';
 import { consumeOneChargeOrDestroyActorItem } from '../combat/floor_hazard_item_utils.ts';
 import { resolveSrdBreakObjectCheck } from '../combat/object_durability_resolver.ts';
 import { resolveEffectiveItemDefinition } from '../equipment/item_inheritance.ts';
 import { getDnD35ItemsRegistry } from '../srd_registry.ts';
 import { getDnD35SystemContent } from '../types/dnd35e_system.types.ts';
-import { FEET_PER_GRID_SQUARE } from '../spatial/grid_geometry.ts';
 import { collectInventoryMedicalKitHealModifiers } from '../magic/rest_recovery.ts';
 import { transcribeSpellFromBook } from '../magic/spellbook_loot.ts';
 import { rollD20 } from '../math/dice.ts';
@@ -57,7 +47,6 @@ import {
   resolveOpenLockCheck,
   resolveTrapSearchCheck
 } from '../skills.ts';
-import { resolveRigCrossingWithGear } from '../spatial/terrain_traversal_resolver.ts';
 import type { DnD35ConditionId, DnD35EntityData, StatModifier } from '../types/dnd35e.types.ts';
 import type { DnD35ItemDefinition } from '../types/dnd35e_system.types.ts';
 import {
@@ -72,9 +61,6 @@ import {
 
 /** Margin above disarm DC required to safely invert ownership and reset a trap (`+5`). */
 const TRAP_RESET_MARGIN = 5;
-
-/** Declarative item tag identifying physical restraint tools (`manacles`, `masterwork_manacles`). */
-const RESTRAINTS_ITEM_TAG = 'restraints';
 
 /** Declarative item tag identifying thieves' tools (`thieves_tools`, `masterwork_thieves_tools`). */
 const THIEVES_TOOLS_TAG = 'thieves_tools';
@@ -130,14 +116,8 @@ function buildImprovisedThievesToolPenalty(skillId: 'open_lock' | 'disable_devic
 /** Standard Escape Artist DC to slip out of iron manacles (`30` per PHB p. 126). */
 const STANDARD_MANACLES_ESCAPE_ARTIST_DC = 30;
 
-/** Masterwork Escape Artist DC to slip out of masterwork manacles (`35` per PHB p. 126). */
-const MASTERWORK_MANACLES_ESCAPE_ARTIST_DC = 35;
-
 /** Standard Strength Break DC to burst iron manacles (`26` per PHB p. 126). */
 const STANDARD_MANACLES_BREAK_DC = 26;
-
-/** Masterwork Strength Break DC to burst masterwork manacles (`28` per PHB p. 126). */
-const MASTERWORK_MANACLES_BREAK_DC = 28;
 
 /** Conditions on a target that allow applying physical restraints (`manacles`). */
 const RESTRAINABLE_CONDITIONS: ReadonlySet<DnD35ConditionId> = new Set([
@@ -683,145 +663,29 @@ export function resolveDungeonSkillVerb(
       const rawDef = itemsRegistry[itemComp.itemId];
       if (!rawDef) return null;
       const itemDef = resolveEffectiveItemDefinition(rawDef, itemsRegistry, itemComp);
-      const toolTags = itemDef.tags ?? [];
-
-      if (intent.target.type === 'tile') {
-        if (toolTags.includes('reach_probe') || itemDef.probeReachFt !== undefined) {
-          const maxRangeTiles =
-            itemDef.probeReachFt !== undefined
-              ? Math.max(1, Math.floor(itemDef.probeReachFt / FEET_PER_GRID_SQUARE))
-              : undefined;
-          const probeRes = probeTrapWithReachTool(
-            state,
-            intent.entityId,
-            intent.target.x,
-            intent.target.y,
-            maxRangeTiles
-          );
-          return { state: probeRes.state, success: probeRes.success };
-        }
-        if (toolTags.includes('door_spike')) {
-          const doorId = findTargetEntityWithComponent(state, intent.target, ComponentType.Structural);
-          if (doorId !== undefined) {
-            const spikeRes = spikeDoorWithWedge(state, intent.entityId, doorId, intent.toolEntityId);
-            return { state: spikeRes.state, success: spikeRes.success };
-          }
-        }
-        if (
-          toolTags.includes('grappling_anchor') ||
-          toolTags.includes('crossing_ladder') ||
-          toolTags.includes('rope')
-        ) {
-          const rigRes = resolveRigCrossingWithGear({
-            state,
-            entityId: intent.entityId,
-            targetX: intent.target.x,
-            targetY: intent.target.y,
-            crossingKind: toolTags.includes('crossing_ladder') ? 'ladder_span' : 'rope_line'
-          });
+      const ctx: ToolApplyContext = {
+        state,
+        intent,
+        toolEntityId: intent.toolEntityId,
+        itemDef,
+        toolTags: itemDef.tags ?? [],
+        findTargetEntityWithComponent,
+        isTargetEligibleForRestraints,
+        resolveEntityDnD35Data,
+        saveEntityDnD35Data
+      };
+      for (const strategy of TOOL_APPLY_STRATEGIES) {
+        if (!strategy.targetTypes.includes(intent.target.type) || !strategy.matches(ctx)) continue;
+        const result = strategy.execute(ctx);
+        if (result !== null) {
           return {
-            state: rigRes.state,
-            success: rigRes.success
+            state: result.state,
+            success: result.success,
+            ...(result.events !== undefined ? { events: result.events } : {})
           };
         }
-        if (
-          toolTags.includes('caltrops_hazard') ||
-          toolTags.includes('marbles_hazard') ||
-          toolTags.includes('flammable_oil') ||
-          toolTags.includes('smoke_emitter')
-        ) {
-          return deployTacticalFloorHazardItem(
-            state,
-            intent.entityId,
-            intent.toolEntityId,
-            intent.target.x,
-            intent.target.y
-          );
-        }
-        return null;
       }
-
-      if (intent.target.type === 'item') {
-        if (toolTags.includes('repair_tool')) {
-          const repairRes = repairRuinedItem(state, intent.entityId, intent.target.itemEntityId);
-          return { state: repairRes.state, success: repairRes.success };
-        }
-        return resolveCraftAlchemyPotionIdentification(state, intent.entityId, intent.target.itemEntityId);
-      }
-
-      if (intent.target.type !== 'entity') {
-        return null;
-      }
-      if (toolTags.includes('door_spike')) {
-        const spikeRes = spikeDoorWithWedge(state, intent.entityId, intent.target.entityId, intent.toolEntityId);
-        return { state: spikeRes.state, success: spikeRes.success };
-      }
-      if (toolTags.includes('repair_tool')) {
-        const repairRes = repairRuinedItem(state, intent.entityId, intent.target.entityId);
-        return { state: repairRes.state, success: repairRes.success };
-      }
-      if (!toolTags.includes(RESTRAINTS_ITEM_TAG)) {
-        return null;
-      }
-
-      const targetId = intent.target.entityId;
-      if (!isTargetEligibleForRestraints(state, targetId)) {
-        const failedEvent: ApplyFailedEvent = {
-          type: GameEventType.ApplyFailed,
-          entityId: intent.entityId,
-          verb: intent.verb,
-          target: intent.target,
-          toolEntityId: intent.toolEntityId,
-          reason: 'Target is not helpless or incapacitated'
-        };
-        return {
-          state: addMessage(
-            state,
-            `You can only lock ${itemDef.name} onto a helpless, sleeping, or incapacitated target!`,
-            MessageLogCategory.System
-          ),
-          success: false,
-          events: [failedEvent]
-        };
-      }
-
-      const isMasterwork = itemDef.magicalProperties?.isMasterwork === true || toolTags.includes('masterwork');
-      const escapeArtistDc = isMasterwork ? MASTERWORK_MANACLES_ESCAPE_ARTIST_DC : STANDARD_MANACLES_ESCAPE_ARTIST_DC;
-      const breakDc = isMasterwork ? MASTERWORK_MANACLES_BREAK_DC : STANDARD_MANACLES_BREAK_DC;
-
-      const targetDnd = resolveEntityDnD35Data(state, targetId);
-      const conds = targetDnd.conditions ?? [];
-      const nextConditions: ReadonlyArray<DnD35ConditionId> = conds.includes('bound') ? conds : [...conds, 'bound'];
-      const updatedTarget: DnD35EntityData = {
-        ...targetDnd,
-        conditions: nextConditions,
-        restraintBinding: {
-          escapeArtistDc,
-          breakDc,
-          restraintItemId: itemDef.id
-        }
-      };
-
-      const targetName = resolveEntityDisplayName(state, targetId, 'the captive');
-      let nextState = saveEntityDnD35Data(state, targetId, updatedTarget);
-      nextState = addMessage(
-        nextState,
-        `You lock ${itemDef.name} onto ${targetName} (Escape Artist DC ${escapeArtistDc}, Break DC ${breakDc})!`,
-        MessageLogCategory.System
-      );
-
-      const resolvedEvent: ApplyResolvedEvent = {
-        type: GameEventType.ApplyResolved,
-        entityId: intent.entityId,
-        verb: intent.verb,
-        target: intent.target,
-        toolEntityId: intent.toolEntityId
-      };
-      return {
-        state: nextState,
-        success: true,
-        events: [resolvedEvent]
-      };
+      return null;
     }
 
     case 'open': {

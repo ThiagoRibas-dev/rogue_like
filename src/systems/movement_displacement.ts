@@ -26,6 +26,7 @@ import type {
 } from '../types/ruleset.types.ts';
 import { CONSOLE_TRAIT_TAG } from '../constants/protocol_keys.constants.ts';
 import { FLUID_WADING_DEPTH } from '../constants/world_chunk.constants.ts';
+import { resolveCrossingBehaviorProfile } from '../utils/crossing_profiles.ts';
 import {
   getFluidByteAt,
   getMapZBounds,
@@ -327,6 +328,7 @@ export function evaluateTileTraversal(
   // World-owned crossing entity (`bridge`, `rope_line`, `ladder_span`, `frozen_surface`) overrides underlying hazards
   const activeCrossing = findActiveCrossingAtPosition(state, x, y, z);
   if (activeCrossing && tileDef.isSolidObstacle !== true) {
+    const crossingProfile = resolveCrossingBehaviorProfile(activeCrossing.crossingKind);
     const crossingCostMultiplier =
       activeCrossing.traversalCost !== undefined &&
       Number.isFinite(activeCrossing.traversalCost) &&
@@ -334,10 +336,8 @@ export function evaluateTileTraversal(
         ? activeCrossing.traversalCost > 10
           ? activeCrossing.traversalCost / NORMAL_TILE_MOVEMENT_COST
           : activeCrossing.traversalCost
-        : activeCrossing.crossingKind === 'bridge'
-          ? 1
-          : DIFFICULT_TERRAIN_MIN_MULTIPLIER;
-    if (activeCrossing.crossingKind === 'bridge' && crossingCostMultiplier <= 1) {
+        : crossingProfile.defaultTraversalCost;
+    if (!crossingProfile.blocksCharge && crossingCostMultiplier <= 1) {
       return {
         passability: 'unimpeded',
         moveCostMultiplier: 1,
@@ -349,7 +349,7 @@ export function evaluateTileTraversal(
       passability: crossingCostMultiplier > 1 ? 'difficult' : 'unimpeded',
       moveCostMultiplier: Math.max(1, crossingCostMultiplier),
       triggersSolidCollision: false,
-      blocksCharge: crossingCostMultiplier > 1 || activeCrossing.crossingKind !== 'bridge'
+      blocksCharge: crossingCostMultiplier > 1 || crossingProfile.blocksCharge
     };
   }
 

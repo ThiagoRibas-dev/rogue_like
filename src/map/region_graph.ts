@@ -9,6 +9,7 @@ import { registerMapInvalidationListener } from './map_invalidation.ts';
 import { ComponentType, type CrossingComponent, type PositionComponent } from '../types/components.types.ts';
 import type { GameState } from '../types/game-state.types.ts';
 import type { WorldChunk } from '../types/world-chunk.types.ts';
+import { resolveCrossingBehaviorProfile } from '../utils/crossing_profiles.ts';
 import { packWorldCoord3D, toSpatialKey } from '../utils/grid.ts';
 
 /** Cluster edge length used to partition finite non-chunked maps for HPA* region graphs. */
@@ -113,7 +114,7 @@ function getRegionCellTraversalCost(state: Readonly<GameState>, x: number, y: nu
           ? crossing.traversalCost / NORMAL_TILE_REGISTRY_COST
           : crossing.traversalCost;
       }
-      return crossing.crossingKind === 'bridge' ? 1 : 2;
+      return resolveCrossingBehaviorProfile(crossing.crossingKind).defaultTraversalCost;
     }
     return REGION_INTER_PORTAL_COST;
   }

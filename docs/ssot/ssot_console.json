@@ -10074,6 +10074,58 @@
       "Never expand footprintWidth x footprintHeight loops inline when getPositionFootprintCells handles both rectangular and arbitrary footprintCells."
     ]
   },
+  "src/utils/field_profiles.ts": {
+    "domain": "Core Console: Utility Helpers",
+    "tier": "tier1_console",
+    "responsibility": "Single-point pure behavioral profile resolver for Tier 1 FieldDefinition entries, reading strictly from declared tags and explicit schema fields with zero ID substring sniffing.",
+    "canonicalEntryPoints": [
+      "resolveFieldBehaviorProfile",
+      "collectFieldChemistryTags",
+      "findFieldIdByBehavior",
+      "findFireFieldId"
+    ],
+    "ownershipBoundary": {
+      "includes": "Pure FieldDefinition tag/trait projection and fire/heat field lookup.",
+      "excludes": "ECS mutations, synthetic fallback fields, or d20 step-hazard math."
+    },
+    "antiPatterns": [
+      "Never sniff fieldType.includes('fire'/'oil'/'water'); call resolveFieldBehaviorProfile or collectFieldChemistryTags."
+    ]
+  },
+  "src/utils/fluid_profiles.ts": {
+    "domain": "Core Console: Utility Helpers",
+    "tier": "tier1_console",
+    "responsibility": "Single-point behavioral profile table for packed Tier 1 cellular fluids indexed directly by FluidKindCode for O(1) physics and catch-up lookups.",
+    "canonicalEntryPoints": [
+      "FLUID_BEHAVIOR_PROFILES",
+      "FLUID_BEHAVIOR_PROFILES_BY_CODE",
+      "resolveFluidBehaviorProfile",
+      "resolveFluidBehaviorProfileByCode"
+    ],
+    "ownershipBoundary": {
+      "includes": "Pure per-fluid thermal anchoring, viscosity cadence, evaporation, contact damage, and phase-threshold metadata.",
+      "excludes": "WorldChunk fluid byte packing mutations or tile mutation side effects."
+    },
+    "antiPatterns": [
+      "Never hardcode magic FluidKindCode literals (e.g. === 2) or kind === 'magma' checks; read resolveFluidBehaviorProfile/ByCode."
+    ]
+  },
+  "src/utils/crossing_profiles.ts": {
+    "domain": "Core Console: Utility Helpers",
+    "tier": "tier1_console",
+    "responsibility": "Single-point behavioral profile table for Tier 1 CrossingKind entities shared cleanly across map/, systems/, and rulesets/.",
+    "canonicalEntryPoints": [
+      "CROSSING_BEHAVIOR_PROFILES",
+      "resolveCrossingBehaviorProfile"
+    ],
+    "ownershipBoundary": {
+      "includes": "Render palette, default traversal cost, charge blocking, chemistry tags, expiry messages, and rigging range defaults for CrossingKind.",
+      "excludes": "Ruleset skill-check resolution (Use Rope/Balance)."
+    },
+    "antiPatterns": [
+      "Never branch crossingKind === 'bridge' ? 1 : 2 or hardcode ice thaw expiry messages; use resolveCrossingBehaviorProfile."
+    ]
+  },
   "src/utils/material_registry.ts": {
     "domain": "Core Console: Utility Helpers",
     "tier": "tier1_console",

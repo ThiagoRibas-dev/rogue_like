@@ -589,7 +589,8 @@ describe('Milestone 254a: Tier 1 Status Lifecycle, Consumable/Activation SPOC & 
             color: '#f39c12',
             weight: 1,
             value: 5,
-            tags: ['fuel', 'flammable_oil']
+            tags: ['fuel', 'flammable_oil'],
+            deployment: { fieldId: 'oil', duration: 50 }
           },
           m254a_lantern: {
             id: 'm254a_lantern',

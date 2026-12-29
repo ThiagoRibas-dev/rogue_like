@@ -3059,6 +3059,21 @@
       "Do not duplicate or bypass exports from src/rulesets/dnd35e/skills.ts."
     ]
   },
+  "src/rulesets/dnd35e/skills/tool_apply_strategies.ts": {
+    "domain": "D&D 3.5e: Cartridge Adapters, Core & Validation",
+    "tier": "tier2_cartridge",
+    "responsibility": "Ordered polymorphic TOOL_APPLY_STRATEGIES registry dispatching D&D 3.5e IntentType.Apply (verb 'apply') tool interactions against tiles, items, and entities.",
+    "canonicalEntryPoints": [
+      "TOOL_APPLY_STRATEGIES"
+    ],
+    "ownershipBoundary": {
+      "includes": "Self-contained polymorphic units for reach_probe, door_spike, rig_crossing, deploy_floor_hazard, repair_tool, identify_potion, and apply_restraints.",
+      "excludes": "Tier 1 apply.system.ts verb waterfall dispatch."
+    },
+    "antiPatterns": [
+      "Do not add nested target.type x toolTags if/else chains in dungeon_skill_verbs.ts; append a ToolApplyStrategy unit here."
+    ]
+  },
   "src/rulesets/dnd35e/skills/dungeon_skill_verbs.ts": {
     "domain": "D&D 3.5e: Cartridge Adapters, Core & Validation",
     "tier": "tier2_cartridge",

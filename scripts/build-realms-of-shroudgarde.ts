@@ -299,7 +299,14 @@ const ai = {
 writeJson('ai.json', ai);
 
 const fields = {
-  fire_field: { id: 'fire_field', name: 'Roaring Flame', glyph: '^', fg: '#e74c3c', bg: 'transparent', spriteId: 'tile_red_stone_floor_1_red_bg', blocksSight: false, damagePerTurn: 5, tags: ['fire'] },
+  fire_field: { id: 'fire_field', name: 'Roaring Flame', glyph: '^', fg: '#e74c3c', bg: 'transparent', spriteId: 'tile_red_stone_floor_1_red_bg', blocksSight: false, damagePerTurn: 5, tags: ['fire', 'heat', 'camp_light'] },
+  smoke: { id: 'smoke', spriteId: 'tile_blank_floor_dark_grey', name: 'Smoke', glyph: '8', fg: '#aaaaaa', bg: 'transparent', blocksSight: true, tags: ['smoke'] },
+  steam_cloud: { id: 'steam_cloud', spriteId: 'tile_blank_floor_dark_grey', name: 'Steam Cloud', glyph: '8', fg: '#ecf0f1', bg: '#7f8c8d', blocksSight: true, tags: ['steam_cloud', 'obscurement', 'vapor'] },
+  oil: { id: 'oil', spriteId: 'tile_slime_small', name: 'Oil Slick', glyph: '~', fg: '#d35400', bg: 'transparent', blocksSight: false, tags: ['oil', 'flammable', 'liquid'] },
+  caltrops: { id: 'caltrops', spriteId: 'tile_blank_floor_dark_grey', name: 'Caltrops', glyph: '^', fg: '#95a5a6', bg: 'transparent', blocksSight: false, stepHazard: { kind: 'puncture', attackBonus: 0, damage: 1, damageType: 'piercing', statusEffectId: 'limping', statusDurationTurns: 14400, allowHalfSpeedBypass: true }, tags: ['caltrops_hazard', 'hazard'] },
+  marbles: { id: 'marbles', spriteId: 'tile_blank_floor_dark_grey', name: 'Marbles', glyph: ':', fg: '#85c1e9', bg: 'transparent', blocksSight: false, stepHazard: { kind: 'slippery', balanceDc: 10, label: 'marbles' }, tags: ['marbles_hazard', 'slippery', 'hazard'] },
+  grease: { id: 'grease', spriteId: 'tile_slime_small', name: 'Grease Slick', glyph: '~', fg: '#d4ac0d', bg: 'transparent', blocksSight: false, stepHazard: { kind: 'slippery', balanceDc: 15, label: 'grease slick' }, tags: ['slippery', 'hazard'] },
+  ice: { id: 'ice', spriteId: 'tile_blank_floor_dark_grey', name: 'Ice Sheet', glyph: '~', fg: '#a8e6cf', bg: '#1b4f72', blocksSight: false, stepHazard: { kind: 'slippery', balanceDc: 10, label: 'ice slick' }, tags: ['cold', 'ice', 'slippery'] },
   poison_cloud: { id: 'poison_cloud', name: 'Noxious Vapor', glyph: '*', fg: '#2ecc71', bg: 'transparent', spriteId: 'tile_blank_floor_dark_grey', blocksSight: true, statusEffectId: 'poison', tags: ['poison'] }
 };
 writeJson('fields.json', fields);

@@ -366,6 +366,55 @@ export const VesselContextConfigSchema = z.object({
 /** Inferred type for area vessel context metadata. */
 export type VesselContextConfig = z.infer<typeof VesselContextConfigSchema>;
 
+/** Declarative per-step physical or spell-trigger hazard attached to a field definition/component. */
+export const FieldStepHazardSchema = z.discriminatedUnion('kind', [
+  z.object({
+    kind: z.literal('puncture'),
+    attackBonus: z.number().int().default(0),
+    damage: z.number().int().positive().default(1),
+    damageType: z.string().min(1).default('piercing'),
+    statusEffectId: zRef('status', { inlineCreateTarget: 'status' }).optional(),
+    statusDurationTurns: z.number().int().positive().optional(),
+    allowHalfSpeedBypass: z.boolean().default(true)
+  }),
+  z.object({
+    kind: z.literal('slippery'),
+    balanceDc: z.number().int().positive().default(10),
+    triggerOnTurnStart: z.boolean().optional(),
+    label: z.string().min(1).optional()
+  }),
+  z.object({
+    kind: z.literal('trigger_spell'),
+    spellId: z.string().min(1),
+    casterLevel: z.number().int().positive().default(1),
+    consumeFieldOnTrigger: z.boolean().default(true)
+  })
+]);
+/** Inferred type for a declarative per-step field hazard. */
+export type FieldStepHazard = z.infer<typeof FieldStepHazardSchema>;
+
+/** Declarative per-entry / per-turn hazard damage descriptor attachable to a field definition. */
+export const FieldHazardDamageSchema = z.object({
+  dice: z.string().min(1),
+  flatBonus: z.number().int().optional(),
+  damageType: z.string().min(1),
+  saveType: z.enum(['fort', 'ref', 'will']).optional(),
+  saveEffect: z.enum(['half', 'negates']).optional(),
+  triggerOn: z.array(z.enum(['enter', 'turn_start'])).min(1)
+});
+/** Inferred type for a declarative field hazard damage descriptor. */
+export type FieldHazardDamage = z.infer<typeof FieldHazardDamageSchema>;
+
+/** Declarative illumination override descriptor attachable to a field definition. */
+export const FieldIlluminationOverrideSchema = z.object({
+  level: z.enum(['bright', 'shadowy', 'darkness']),
+  spellLevel: z.number().int().nonnegative(),
+  descriptors: z.array(z.string().min(1)).optional(),
+  yieldsToDescriptors: z.array(z.string().min(1)).optional()
+});
+/** Inferred type for a declarative field illumination override descriptor. */
+export type FieldIlluminationOverride = z.infer<typeof FieldIlluminationOverrideSchema>;
+
 /** Zod schema for persistent area field definitions. */
 export const FieldDefinitionSchema = z.object({
   id: z.string(),
@@ -375,10 +424,20 @@ export const FieldDefinitionSchema = z.object({
   bg: zColor(),
   spriteId: zRef('sprite').optional(),
   blocksSight: z.boolean().default(false),
+  blocksLoS: z.boolean().optional(),
+  blocksLoE: z.boolean().optional(),
   damagePerTurn: z.number().int().nonnegative().optional(),
   statusEffectId: zRef('status', { inlineCreateTarget: 'status' }).optional(),
   tags: zTagArray().optional(),
   gravityMultiplier: z.number().nonnegative().optional(),
+  suppressedTags: zTagArray().optional(),
+  movementCostMultiplier: z.number().positive().optional(),
+  hazardDamage: FieldHazardDamageSchema.optional(),
+  spellId: z.string().min(1).optional(),
+  casterLevel: z.number().int().positive().optional(),
+  obscurementProfile: TileObscurementProfileSchema.optional(),
+  illuminationOverride: FieldIlluminationOverrideSchema.optional(),
+  stepHazard: FieldStepHazardSchema.optional(),
   hazardPayloadId: z.string().min(1).optional(),
   hazardVector: z.string().min(1).optional(),
   hazardDc: z.number().int().positive().optional(),

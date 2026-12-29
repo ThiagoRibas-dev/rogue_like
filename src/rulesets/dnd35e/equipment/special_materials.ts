@@ -1,22 +1,31 @@
 import type { ItemDefinition } from '../../../types/campaign/item.ts';
 import type { GameState } from '../../../types/game-state.types.ts';
-import { isMaterialMetallic } from '../../../utils/material_registry.ts';
-import { buildBypassTag, DR_BYPASS_KEY, MATERIAL_TAG_PREFIX } from '../constants/protocol_keys.constants.ts';
+import {
+  isMaterialMetallic,
+  resolveMaterialDefinition,
+  resolveMaterialRegistry
+} from '../../../utils/material_registry.ts';
+import { MATERIAL_TAG_PREFIX } from '../constants/protocol_keys.constants.ts';
 import { classifyDnD35eItemRole } from './item_role.ts';
 import { dndFloor } from '../math/multipliers.ts';
 
 /**
- * Canonical D&D 3.5e Special Material types from the Dungeon Master's Guide.
+ * Open special material identifier (resolved via `DEFAULT_CONSOLE_MATERIALS` + `campaign.rules.materials`).
  */
-export type SpecialMaterialType = 'mithral' | 'adamantine' | 'silver' | 'cold_iron' | 'darkwood';
+export type SpecialMaterialType = string;
+
+/** Canonical SRD special material identifiers kept as typed constants. */
+export const KNOWN_SRD_SPECIAL_MATERIALS = ['mithral', 'adamantine', 'silver', 'cold_iron', 'darkwood'] as const;
 
 /**
- * Armor weight categories used for Mithral category reduction and Adamantine innate DR.
+ * Armor weight categories used for category shifts and innate DR lookup.
  */
 export type ArmorWeightCategory = 'light' | 'medium' | 'heavy' | 'shield';
 
+const ARMOR_WEIGHT_ORDER: ReadonlyArray<ArmorWeightCategory> = ['light', 'medium', 'heavy'];
+
 /**
- * Computed mechanical adjustments granted by a special material (PRIM-5.1 / DMG p. 283-284).
+ * Computed mechanical adjustments granted by a special material (DMG p. 283-284 + custom campaign materials).
  */
 export interface MaterialEquipmentAdjustments {
   readonly effectiveArmorCategory?: ArmorWeightCategory | undefined;
@@ -27,144 +36,138 @@ export interface MaterialEquipmentAdjustments {
   readonly weaponDamagePenalty: number;
   readonly ignoresHardnessBelow: number;
   readonly weightMultiplier: number;
+  readonly countsAsMasterwork: boolean;
+  readonly bypassTags: ReadonlyArray<string>;
 }
 
-const MITHRAL_MAX_DEX_BONUS_DELTA = 2;
-const MITHRAL_ACP_REDUCTION = 3;
-const MITHRAL_ASF_REDUCTION_PERCENT = 10;
-const DARKWOOD_ACP_REDUCTION = 2;
-const HALF_WEIGHT_MULTIPLIER = 0.5;
-const FULL_WEIGHT_MULTIPLIER = 1.0;
-const ADAMANTINE_HARDNESS_THRESHOLD = 20;
-const ADAMANTINE_LIGHT_DR = 1;
-const ADAMANTINE_MEDIUM_DR = 2;
-const ADAMANTINE_HEAVY_DR = 3;
-const SILVER_WEAPON_DAMAGE_PENALTY = 1;
+const DEFAULT_WEIGHT_MULTIPLIER = 1.0;
+
+function shiftArmorCategory(
+  armorCategory: ArmorWeightCategory | undefined,
+  shift: number | undefined
+): ArmorWeightCategory | undefined {
+  if (armorCategory === undefined || armorCategory === 'shield' || !shift) {
+    return armorCategory;
+  }
+  const idx = ARMOR_WEIGHT_ORDER.indexOf(armorCategory);
+  if (idx < 0) return armorCategory;
+  const nextIdx = Math.max(0, Math.min(ARMOR_WEIGHT_ORDER.length - 1, idx + shift));
+  return ARMOR_WEIGHT_ORDER[nextIdx];
+}
 
 /**
- * Computes the exact mechanical stat adjustments for an item crafted from a Special Material.
+ * Resolves all unique special material IDs carried on an item via `specialMaterial`,
+ * `material:<id>` tags, or bare tags matching registered material IDs/aliases.
+ */
+export function resolveItemSpecialMaterialIds(
+  itemDef: { readonly specialMaterial?: string | undefined },
+  tags: ReadonlyArray<string>,
+  state?: Readonly<GameState>
+): ReadonlyArray<string> {
+  const registry = state ? resolveMaterialRegistry(state) : undefined;
+  const found = new Set<string>();
+
+  const tryAdd = (raw: string | undefined): void => {
+    if (!raw) return;
+    const clean = raw.trim().toLowerCase();
+    if (clean.length === 0 || clean === 'mundane' || clean === 'masterwork') return;
+    const resolved = resolveMaterialDefinition(state, clean);
+    if (resolved) {
+      found.add(resolved.id);
+    } else if (!registry && clean.length > 0) {
+      found.add(clean);
+    }
+  };
+
+  tryAdd(itemDef.specialMaterial);
+  for (const rawTag of tags) {
+    const lower = rawTag.trim().toLowerCase();
+    if (lower.startsWith(MATERIAL_TAG_PREFIX)) {
+      tryAdd(lower.slice(MATERIAL_TAG_PREFIX.length));
+      continue;
+    }
+    if (
+      resolveMaterialDefinition(state, lower)?.equipmentModifiers ||
+      resolveMaterialDefinition(state, lower)?.bypassTags
+    ) {
+      tryAdd(lower);
+    }
+  }
+
+  return Array.from(found);
+}
+
+/**
+ * Computes the exact mechanical stat adjustments for an item crafted from a Special Material
+ * directly from `DEFAULT_CONSOLE_MATERIALS` + `campaign.rules.materials` (zero hardcoded switches).
  */
 export function computeMaterialEquipmentStats(
   material: SpecialMaterialType,
-  armorCategory?: ArmorWeightCategory
+  armorCategory?: ArmorWeightCategory,
+  state?: Readonly<GameState>
 ): MaterialEquipmentAdjustments {
-  switch (material) {
-    case 'mithral': {
-      let effectiveCategory = armorCategory;
-      if (armorCategory === 'heavy') {
-        effectiveCategory = 'medium';
-      } else if (armorCategory === 'medium') {
-        effectiveCategory = 'light';
-      }
-      return {
-        ...(effectiveCategory !== undefined ? { effectiveArmorCategory: effectiveCategory } : {}),
-        maxDexBonusDelta: MITHRAL_MAX_DEX_BONUS_DELTA,
-        acpReduction: MITHRAL_ACP_REDUCTION,
-        asfReductionPercent: MITHRAL_ASF_REDUCTION_PERCENT,
-        grantedDrAmount: 0,
-        weaponDamagePenalty: 0,
-        ignoresHardnessBelow: 0,
-        weightMultiplier: HALF_WEIGHT_MULTIPLIER
-      };
-    }
+  const matDef = resolveMaterialDefinition(state, material);
+  const eq = matDef?.equipmentModifiers;
+  const effectiveCategory = shiftArmorCategory(armorCategory, eq?.armorCategoryShift);
+  const grantedDrAmount =
+    armorCategory && armorCategory !== 'shield' ? (eq?.armorDrByCategory?.[armorCategory] ?? 0) : 0;
 
-    case 'adamantine': {
-      let dr = 0;
-      if (armorCategory === 'light') dr = ADAMANTINE_LIGHT_DR;
-      else if (armorCategory === 'medium') dr = ADAMANTINE_MEDIUM_DR;
-      else if (armorCategory === 'heavy') dr = ADAMANTINE_HEAVY_DR;
-
-      return {
-        ...(armorCategory !== undefined ? { effectiveArmorCategory: armorCategory } : {}),
-        maxDexBonusDelta: 0,
-        acpReduction: 1,
-        asfReductionPercent: 0,
-        grantedDrAmount: dr,
-        weaponDamagePenalty: 0,
-        ignoresHardnessBelow: ADAMANTINE_HARDNESS_THRESHOLD,
-        weightMultiplier: FULL_WEIGHT_MULTIPLIER
-      };
-    }
-
-    case 'silver':
-      return {
-        ...(armorCategory !== undefined ? { effectiveArmorCategory: armorCategory } : {}),
-        maxDexBonusDelta: 0,
-        acpReduction: 0,
-        asfReductionPercent: 0,
-        grantedDrAmount: 0,
-        weaponDamagePenalty: SILVER_WEAPON_DAMAGE_PENALTY,
-        ignoresHardnessBelow: 0,
-        weightMultiplier: FULL_WEIGHT_MULTIPLIER
-      };
-
-    case 'cold_iron':
-      return {
-        ...(armorCategory !== undefined ? { effectiveArmorCategory: armorCategory } : {}),
-        maxDexBonusDelta: 0,
-        acpReduction: 0,
-        asfReductionPercent: 0,
-        grantedDrAmount: 0,
-        weaponDamagePenalty: 0,
-        ignoresHardnessBelow: 0,
-        weightMultiplier: FULL_WEIGHT_MULTIPLIER
-      };
-
-    case 'darkwood':
-      return {
-        ...(armorCategory !== undefined ? { effectiveArmorCategory: armorCategory } : {}),
-        maxDexBonusDelta: 0,
-        acpReduction: DARKWOOD_ACP_REDUCTION,
-        asfReductionPercent: 0,
-        grantedDrAmount: 0,
-        weaponDamagePenalty: 0,
-        ignoresHardnessBelow: 0,
-        weightMultiplier: HALF_WEIGHT_MULTIPLIER
-      };
-  }
+  return {
+    ...(effectiveCategory !== undefined ? { effectiveArmorCategory: effectiveCategory } : {}),
+    maxDexBonusDelta: eq?.maxDexBonusDelta ?? 0,
+    acpReduction: eq?.acpReduction ?? 0,
+    asfReductionPercent: eq?.asfReductionPercent ?? 0,
+    grantedDrAmount,
+    weaponDamagePenalty: eq?.weaponDamagePenalty ?? 0,
+    ignoresHardnessBelow: matDef?.ignoresHardnessBelow ?? 0,
+    weightMultiplier: matDef?.weightMultiplier ?? DEFAULT_WEIGHT_MULTIPLIER,
+    countsAsMasterwork: eq?.countsAsMasterwork === true,
+    bypassTags: matDef?.bypassTags ?? []
+  };
 }
 
 /**
- * Applies special material physics and rules modifications to an item definition.
+ * Applies special material physics and rules modifications to an item definition
+ * strictly from `MaterialDefinition` traits (works identically for SRD and custom campaign materials).
  */
-export function applyMaterialPhysics(baseItem: ItemDefinition, material: SpecialMaterialType): ItemDefinition {
+export function applyMaterialPhysics(
+  baseItem: ItemDefinition,
+  material: SpecialMaterialType,
+  state?: Readonly<GameState>
+): ItemDefinition {
+  const matDef = resolveMaterialDefinition(state, material);
+  const canonicalId = matDef?.id ?? material;
+  const adj = computeMaterialEquipmentStats(canonicalId, undefined, state);
   const existingTags = baseItem.tags ?? [];
-  const nextTags = Array.from(new Set([...existingTags, material, `${MATERIAL_TAG_PREFIX}${material}`]));
-  let nextWeight = baseItem.weight;
-  const nextEquippable = baseItem.equippable ? { ...baseItem.equippable } : undefined;
+  const nextTags = new Set<string>([...existingTags, canonicalId, `${MATERIAL_TAG_PREFIX}${canonicalId}`]);
 
-  switch (material) {
-    case 'mithral':
-      nextWeight = Math.max(1, dndFloor(baseItem.weight * HALF_WEIGHT_MULTIPLIER));
-      nextTags.push('mithral_acp_reduce:3', 'mithral_max_dex_add:2', 'mithral_asf_reduce:10');
-      break;
+  const nextWeight =
+    adj.weightMultiplier !== 1.0 ? Math.max(1, dndFloor(baseItem.weight * adj.weightMultiplier)) : baseItem.weight;
 
-    case 'adamantine':
-      nextTags.push(buildBypassTag(DR_BYPASS_KEY.Adamantine), buildBypassTag(DR_BYPASS_KEY.Hardness20));
-      break;
-
-    case 'silver':
-      nextTags.push(buildBypassTag(DR_BYPASS_KEY.Silver));
-      if (baseItem.category === 'weapon') {
-        nextTags.push('weapon_damage_penalty:1');
-      }
-      break;
-
-    case 'cold_iron':
-      nextTags.push(buildBypassTag(DR_BYPASS_KEY.ColdIron));
-      break;
-
-    case 'darkwood':
-      nextWeight = Math.max(1, dndFloor(baseItem.weight * HALF_WEIGHT_MULTIPLIER));
-      nextTags.push('darkwood_acp_reduce:2');
-      break;
+  if (adj.acpReduction > 0) {
+    nextTags.add(`${canonicalId}_acp_reduce:${adj.acpReduction}`);
+  }
+  if (adj.maxDexBonusDelta > 0) {
+    nextTags.add(`${canonicalId}_max_dex_add:${adj.maxDexBonusDelta}`);
+  }
+  if (adj.asfReductionPercent > 0) {
+    nextTags.add(`${canonicalId}_asf_reduce:${adj.asfReductionPercent}`);
+  }
+  for (const bypassTag of adj.bypassTags) {
+    nextTags.add(bypassTag);
+  }
+  if (adj.ignoresHardnessBelow > 0) {
+    nextTags.add(`bypass:hardness_${adj.ignoresHardnessBelow}`);
+  }
+  if (baseItem.category === 'weapon' && adj.weaponDamagePenalty > 0) {
+    nextTags.add(`weapon_damage_penalty:${adj.weaponDamagePenalty}`);
   }
 
   return {
     ...baseItem,
     weight: nextWeight,
-    tags: nextTags,
-    ...(nextEquippable !== undefined ? { equippable: nextEquippable } : {})
+    tags: Array.from(nextTags),
+    ...(baseItem.equippable !== undefined ? { equippable: { ...baseItem.equippable } } : {})
   };
 }
 
@@ -203,8 +206,8 @@ export interface EffectiveArmorStats {
 }
 
 /**
- * Canonical SPOC resolving effective armor/shield statistics (category downgrade, Max Dex, ACP, ASF,
- * and Adamantine DR) from raw base `armorStats` plus special material and masterwork status.
+ * Canonical SPOC resolving effective armor/shield statistics (category shift, Max Dex, ACP, ASF,
+ * and material DR) from raw base `armorStats` plus data-driven `MaterialDefinition` traits and masterwork status.
  * Never mutates the input item definition.
  */
 export function resolveEffectiveArmorStats(
@@ -220,9 +223,6 @@ export function resolveEffectiveArmorStats(
 
   const tags = itemDef.tags ?? [];
   const rawMat = options?.materialOverride ?? itemDef.specialMaterial;
-  const isMithral = rawMat === 'mithral' || tags.includes('mithral') || tags.includes('material:mithral');
-  const isAdamantine = rawMat === 'adamantine' || tags.includes('adamantine') || tags.includes('material:adamantine');
-  const isDarkwood = rawMat === 'darkwood' || tags.includes('darkwood') || tags.includes('material:darkwood');
   const permanentEnh = options?.permanentEnhancementBonus ?? itemDef.magicalProperties?.enhancementBonus ?? 0;
   const isMasterwork =
     permanentEnh > 0 ||
@@ -239,27 +239,31 @@ export function resolveEffectiveArmorStats(
       ? armorStats.armorCategory
       : 'shield';
 
+  const materialIds = resolveItemSpecialMaterialIds({ specialMaterial: rawMat }, tags, options?.state);
   let effectiveCategory: EffectiveArmorStats['effectiveCategory'] = armorStats.armorCategory;
   let maxDexDelta = 0;
   let acpReduction = 0;
   let asfReduction = 0;
-  let adamantineDrAmount = 0;
+  let grantedDrAmount = 0;
+  let appliedMaterialWithEquipMods = false;
 
-  if (isMithral) {
-    const adj = computeMaterialEquipmentStats('mithral', weightCat);
-    if (!isShield && adj.effectiveArmorCategory !== undefined) {
+  for (const matId of materialIds) {
+    const adj = computeMaterialEquipmentStats(matId, weightCat, options?.state);
+    if (!isShield && adj.effectiveArmorCategory !== undefined && adj.effectiveArmorCategory !== weightCat) {
       effectiveCategory = adj.effectiveArmorCategory;
     }
-    maxDexDelta = adj.maxDexBonusDelta;
-    acpReduction = adj.acpReduction;
-    asfReduction = adj.asfReductionPercent;
-  } else if (isAdamantine) {
-    const adj = computeMaterialEquipmentStats('adamantine', weightCat);
-    acpReduction = adj.acpReduction;
-    adamantineDrAmount = isShield ? 0 : adj.grantedDrAmount;
-  } else if (isDarkwood) {
-    acpReduction = computeMaterialEquipmentStats('darkwood', weightCat).acpReduction;
-  } else if (isMasterwork) {
+    maxDexDelta += adj.maxDexBonusDelta;
+    acpReduction = Math.max(acpReduction, adj.acpReduction);
+    asfReduction = Math.max(asfReduction, adj.asfReductionPercent);
+    if (!isShield) {
+      grantedDrAmount = Math.max(grantedDrAmount, adj.grantedDrAmount);
+    }
+    if (adj.acpReduction > 0 || adj.maxDexBonusDelta > 0 || adj.asfReductionPercent > 0 || adj.countsAsMasterwork) {
+      appliedMaterialWithEquipMods = true;
+    }
+  }
+
+  if (!appliedMaterialWithEquipMods && isMasterwork) {
     acpReduction = 1;
   }
 
@@ -280,7 +284,7 @@ export function resolveEffectiveArmorStats(
     maxDexBonus,
     armorCheckPenalty,
     arcaneSpellFailure,
-    adamantineDrAmount,
+    adamantineDrAmount: grantedDrAmount,
     isMetal
   };
 }

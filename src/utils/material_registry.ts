@@ -1,3 +1,4 @@
+import { buildConsoleBypassTag } from '../constants/protocol_keys.constants.ts';
 import type { MaterialDefinition } from '../types/campaign/meta.ts';
 import type { GameState } from '../types/game-state.types.ts';
 import { resolveMergedVocabulary } from './vocabulary_registry.ts';
@@ -107,7 +108,15 @@ export const DEFAULT_CONSOLE_MATERIALS: Readonly<Record<string, MaterialDefiniti
     structuralLoadCapacity: 22,
     maxSpanTiles: 10,
     repairToolTags: ['repair_tool', 'smithing_tool'],
-    durability: { wearMultiplier: 0.5, baseHpMultiplier: 1.6, repairable: true }
+    durability: { wearMultiplier: 0.5, baseHpMultiplier: 1.6, repairable: true },
+    weightMultiplier: 0.5,
+    equipmentModifiers: {
+      armorCategoryShift: -1,
+      maxDexBonusDelta: 2,
+      acpReduction: 3,
+      asfReductionPercent: 10,
+      countsAsMasterwork: true
+    }
   },
   adamantine: {
     id: 'adamantine',
@@ -119,7 +128,15 @@ export const DEFAULT_CONSOLE_MATERIALS: Readonly<Record<string, MaterialDefiniti
     structuralLoadCapacity: 28,
     maxSpanTiles: 12,
     repairToolTags: ['repair_tool', 'smithing_tool'],
-    durability: { wearMultiplier: 0.25, baseHpMultiplier: 2.0, repairable: true }
+    durability: { wearMultiplier: 0.25, baseHpMultiplier: 2.0, repairable: true },
+    weightMultiplier: 1.0,
+    ignoresHardnessBelow: 20,
+    bypassTags: [buildConsoleBypassTag('adamantine'), buildConsoleBypassTag('hardness_20')],
+    equipmentModifiers: {
+      acpReduction: 1,
+      armorDrByCategory: { light: 1, medium: 2, heavy: 3 },
+      countsAsMasterwork: true
+    }
   },
   darkwood: {
     id: 'darkwood',
@@ -131,7 +148,12 @@ export const DEFAULT_CONSOLE_MATERIALS: Readonly<Record<string, MaterialDefiniti
     structuralLoadCapacity: 10,
     maxSpanTiles: 7,
     repairToolTags: ['repair_tool', 'carpentry_tool'],
-    durability: { wearMultiplier: 0.85, baseHpMultiplier: 1.1, repairable: true }
+    durability: { wearMultiplier: 0.85, baseHpMultiplier: 1.1, repairable: true },
+    weightMultiplier: 0.5,
+    equipmentModifiers: {
+      acpReduction: 2,
+      countsAsMasterwork: true
+    }
   },
   dragonhide: {
     id: 'dragonhide',
@@ -140,7 +162,10 @@ export const DEFAULT_CONSOLE_MATERIALS: Readonly<Record<string, MaterialDefiniti
     thermalConductivity: 0.2,
     isMetal: false,
     repairToolTags: ['repair_tool', 'leatherwork_tool'],
-    durability: { wearMultiplier: 0.65, baseHpMultiplier: 1.25, repairable: true }
+    durability: { wearMultiplier: 0.65, baseHpMultiplier: 1.25, repairable: true },
+    equipmentModifiers: {
+      countsAsMasterwork: true
+    }
   },
   cold_iron: {
     id: 'cold_iron',
@@ -152,7 +177,9 @@ export const DEFAULT_CONSOLE_MATERIALS: Readonly<Record<string, MaterialDefiniti
     structuralLoadCapacity: 18,
     maxSpanTiles: 8,
     repairToolTags: ['repair_tool', 'smithing_tool'],
-    durability: { wearMultiplier: 0.75, baseHpMultiplier: 1.35, repairable: true }
+    durability: { wearMultiplier: 0.75, baseHpMultiplier: 1.35, repairable: true },
+    weightMultiplier: 1.0,
+    bypassTags: [buildConsoleBypassTag('cold_iron')]
   },
   silver: {
     id: 'silver',
@@ -164,7 +191,13 @@ export const DEFAULT_CONSOLE_MATERIALS: Readonly<Record<string, MaterialDefiniti
     structuralLoadCapacity: 12,
     maxSpanTiles: 6,
     repairToolTags: ['repair_tool', 'smithing_tool'],
-    durability: { wearMultiplier: 1.1, baseHpMultiplier: 0.9, repairable: true }
+    durability: { wearMultiplier: 1.1, baseHpMultiplier: 0.9, repairable: true },
+    weightMultiplier: 1.0,
+    bypassTags: [buildConsoleBypassTag('silver')],
+    aliases: ['alchemical_silver'],
+    equipmentModifiers: {
+      weaponDamagePenalty: 1
+    }
   },
   alchemical_silver: {
     id: 'alchemical_silver',
@@ -176,7 +209,12 @@ export const DEFAULT_CONSOLE_MATERIALS: Readonly<Record<string, MaterialDefiniti
     structuralLoadCapacity: 12,
     maxSpanTiles: 6,
     repairToolTags: ['repair_tool', 'smithing_tool'],
-    durability: { wearMultiplier: 1.0, baseHpMultiplier: 0.95, repairable: true }
+    durability: { wearMultiplier: 1.0, baseHpMultiplier: 0.95, repairable: true },
+    weightMultiplier: 1.0,
+    bypassTags: [buildConsoleBypassTag('silver')],
+    equipmentModifiers: {
+      weaponDamagePenalty: 1
+    }
   },
   bronze: {
     id: 'bronze',
@@ -223,8 +261,45 @@ export function resolveMaterialRegistry(state: Readonly<GameState>): Readonly<Re
   return resolveMergedVocabulary(DEFAULT_CONSOLE_MATERIALS, undefined, state.campaign.rules.materials);
 }
 
+function mergeMaterialDefinitions(defaultMat: MaterialDefinition, campaignMat: MaterialDefinition): MaterialDefinition {
+  const mergedDurability =
+    defaultMat.durability || campaignMat.durability
+      ? {
+          ...(defaultMat.durability ?? {}),
+          ...(campaignMat.durability ?? {})
+        }
+      : undefined;
+  const mergedEquipMods =
+    defaultMat.equipmentModifiers || campaignMat.equipmentModifiers
+      ? {
+          ...(defaultMat.equipmentModifiers ?? {}),
+          ...(campaignMat.equipmentModifiers ?? {}),
+          ...(defaultMat.equipmentModifiers?.armorDrByCategory || campaignMat.equipmentModifiers?.armorDrByCategory
+            ? {
+                armorDrByCategory: {
+                  ...(defaultMat.equipmentModifiers?.armorDrByCategory ?? {}),
+                  ...(campaignMat.equipmentModifiers?.armorDrByCategory ?? {})
+                }
+              }
+            : {})
+        }
+      : undefined;
+  const mergedBypassTags =
+    defaultMat.bypassTags || campaignMat.bypassTags
+      ? Array.from(new Set([...(defaultMat.bypassTags ?? []), ...(campaignMat.bypassTags ?? [])]))
+      : undefined;
+  return {
+    ...defaultMat,
+    ...campaignMat,
+    ...(mergedDurability !== undefined ? { durability: mergedDurability } : {}),
+    ...(mergedEquipMods !== undefined ? { equipmentModifiers: mergedEquipMods } : {}),
+    ...(mergedBypassTags !== undefined ? { bypassTags: mergedBypassTags } : {})
+  };
+}
+
 /**
- * Resolves a single {@link MaterialDefinition} by ID across shipped Console defaults and campaign overrides.
+ * Resolves a single {@link MaterialDefinition} by ID or declared alias across shipped Console
+ * defaults and campaign overrides.
  */
 export function resolveMaterialDefinition(
   state: Readonly<GameState> | undefined,
@@ -233,21 +308,27 @@ export function resolveMaterialDefinition(
   if (!materialId) return undefined;
   const normalized = materialId.trim().toLowerCase();
   if (normalized.length === 0) return undefined;
-  const campaignMat = state?.campaign.rules.materials?.[normalized];
-  const defaultMat = DEFAULT_CONSOLE_MATERIALS[normalized];
+  const campaignMaterials = state?.campaign.rules.materials;
+  let campaignMat = campaignMaterials?.[normalized];
+  let defaultMat = DEFAULT_CONSOLE_MATERIALS[normalized];
+  if (!campaignMat && campaignMaterials) {
+    for (const mat of Object.values(campaignMaterials)) {
+      if (mat.aliases?.some((a) => a.trim().toLowerCase() === normalized)) {
+        campaignMat = mat;
+        break;
+      }
+    }
+  }
+  if (!defaultMat) {
+    for (const mat of Object.values(DEFAULT_CONSOLE_MATERIALS)) {
+      if (mat.aliases?.some((a) => a.trim().toLowerCase() === normalized)) {
+        defaultMat = mat;
+        break;
+      }
+    }
+  }
   if (campaignMat && defaultMat) {
-    return {
-      ...defaultMat,
-      ...campaignMat,
-      ...(defaultMat.durability || campaignMat.durability
-        ? {
-            durability: {
-              ...(defaultMat.durability ?? {}),
-              ...(campaignMat.durability ?? {})
-            }
-          }
-        : {})
-    };
+    return mergeMaterialDefinitions(defaultMat, campaignMat);
   }
   return campaignMat ?? defaultMat;
 }

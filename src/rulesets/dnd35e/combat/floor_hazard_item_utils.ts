@@ -1,13 +1,13 @@
-import { addComponent, getComponent, removeEntity } from '../../../core/ecs/ecs_core.ts';
+import { addComponent, getComponent } from '../../../core/ecs/ecs_core.ts';
 import { spawnField } from '../../../systems/field.system.ts';
 import { appendInteractionFrame, createInteractionChain } from '../../../systems/interaction_provenance.system.ts';
+import { consumeItemChargeOrRemove } from '../../../systems/inventory/item_charges.ts';
 import { addMessage, MessageLogCategory } from '../../../systems/message.system.ts';
 import type { ItemDefinition } from '../../../types/campaign/item.ts';
 import {
   ComponentType,
   type EquipmentComponent,
   type InteractionChain,
-  type InventoryComponent,
   type ItemComponent
 } from '../../../types/components.types.ts';
 import type { EntityId, GameState } from '../../../types/game-state.types.ts';
@@ -18,6 +18,9 @@ import { getDnD35SystemContent } from '../types/dnd35e_system.types.ts';
 
 /** Default SRD footwear armor bonus (`+2` for shoes or boots). */
 const DEFAULT_FOOTWEAR_ARMOR_BONUS = 2;
+
+/** Default field duration in turns when `ItemDefinition.deployment.duration` is omitted. */
+const DEFAULT_DEPLOYED_FIELD_DURATION_TURNS = 20;
 
 export function resolveMergedItemDefinition(
   state: Readonly<GameState>,
@@ -70,40 +73,39 @@ export function isTargetCoatableWeaponOrAmmo(
 
 /**
  * Consumes 1 charge of `itemEntityId` or removes it from `actorId`'s inventory/equipment and deletes the entity.
+ * Delegates canonically to Tier 1 `consumeItemChargeOrRemove`.
  */
 export function consumeOneChargeOrDestroyActorItem(
   state: GameState,
   actorId: EntityId,
   itemEntityId: EntityId
 ): GameState {
-  const itemComp = getComponent(state, itemEntityId, ComponentType.Item) as ItemComponent | undefined;
-  if (!itemComp) return state;
-
-  if (itemComp.charges !== undefined && itemComp.charges > 1) {
-    return addComponent(state, itemEntityId, {
-      ...itemComp,
-      charges: itemComp.charges - 1
-    });
-  }
-
-  let nextState = state;
-  const inv = getComponent(nextState, actorId, ComponentType.Inventory) as InventoryComponent | undefined;
-  if (inv && inv.items.includes(itemEntityId)) {
-    nextState = addComponent(nextState, actorId, {
-      ...inv,
-      items: inv.items.filter((id) => id !== itemEntityId)
-    });
-  }
-
-  const equip = getComponent(nextState, actorId, ComponentType.Equipment) as EquipmentComponent | undefined;
+  const res = consumeItemChargeOrRemove(state, actorId, itemEntityId, { count: 1, onDepleted: 'destroy' });
+  if (!res.depleted) return res.state;
+  const equip = getComponent(res.state, actorId, ComponentType.Equipment) as EquipmentComponent | undefined;
   if (equip && equip.slots.some((s) => s.equippedItem === itemEntityId)) {
-    nextState = addComponent(nextState, actorId, {
+    return addComponent(res.state, actorId, {
       ...equip,
       slots: equip.slots.map((s) => (s.equippedItem === itemEntityId ? { ...s, equippedItem: null } : s))
     });
   }
+  return res.state;
+}
 
-  return removeEntity(nextState, itemEntityId);
+/** Resolves an item's declared deployment specification strictly from `itemDef.deployment`. */
+export function resolveItemDeploymentSpec(
+  itemDef: Pick<ItemDefinition, 'deployment'> | undefined
+): { readonly fieldId: string; readonly duration: number } | undefined {
+  if (!itemDef?.deployment?.fieldId) return undefined;
+  return {
+    fieldId: itemDef.deployment.fieldId,
+    duration: itemDef.deployment.duration ?? DEFAULT_DEPLOYED_FIELD_DURATION_TURNS
+  };
+}
+
+/** Returns whether an item carries a declarative `deployment.fieldId` configuration. */
+export function isDeployableFieldItem(itemDef: Pick<ItemDefinition, 'deployment'> | undefined): boolean {
+  return resolveItemDeploymentSpec(itemDef) !== undefined;
 }
 
 export function resolveFootwearArmorContribution(state: Readonly<GameState>, entityId: EntityId): number {
@@ -150,46 +152,18 @@ export function deployTacticalFloorHazardItem(
   if (!itemComp) return { state, success: false };
 
   const mergedDef = resolveMergedItemDefinition(state, itemComp);
-  const tags = mergedDef?.tags ?? [];
-  let fieldId = mergedDef?.deployment?.fieldId;
-  let duration = mergedDef?.deployment?.duration ?? 20;
+  const deploySpec = resolveItemDeploymentSpec(mergedDef);
+  if (!deploySpec) return { state, success: false };
 
-  if (!fieldId) {
-    if (tags.includes('caltrops_hazard')) {
-      fieldId = 'caltrops';
-      duration = 100;
-    } else if (tags.includes('marbles_hazard')) {
-      fieldId = 'marbles';
-      duration = 100;
-    } else if (tags.includes('flammable_oil')) {
-      fieldId = 'oil';
-      duration = 50;
-    } else if (tags.includes('smoke_emitter')) {
-      fieldId = 'smoke';
-      duration = 10;
-    }
-  }
-
-  if (!fieldId) return { state, success: false };
-
-  let nextState = state;
-  if (!nextState.campaign.fields[fieldId]) {
-    nextState = {
-      ...nextState,
-      campaign: {
-        ...nextState.campaign,
-        fields: {
-          ...nextState.campaign.fields,
-          [fieldId]: {
-            id: fieldId,
-            name: fieldId.replace(/_/g, ' '),
-            glyph: fieldId === 'caltrops' ? '^' : fieldId === 'marbles' ? ':' : '~',
-            fg: fieldId === 'caltrops' ? '#95a5a6' : fieldId === 'smoke' ? '#bdc3c7' : '#d35400',
-            bg: 'transparent',
-            blocksSight: fieldId === 'smoke'
-          }
-        }
-      }
+  const { fieldId, duration } = deploySpec;
+  if (!state.campaign.fields[fieldId]) {
+    return {
+      state: addMessage(
+        state,
+        `Cannot deploy ${itemComp.itemId}: unknown field "${fieldId}".`,
+        MessageLogCategory.System
+      ),
+      success: false
     };
   }
 
@@ -208,7 +182,7 @@ export function deployTacticalFloorHazardItem(
     }
   );
 
-  const [spawnedState] = spawnField(nextState, fieldId, targetX, targetY, 1, duration, undefined, deployChain);
+  const [spawnedState] = spawnField(state, fieldId, targetX, targetY, 1, duration, undefined, deployChain);
   const consumedState =
     options?.skipConsume === true
       ? spawnedState

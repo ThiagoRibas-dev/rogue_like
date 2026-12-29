@@ -1,7 +1,7 @@
 import { addComponent, createEntity, getComponent, removeEntity } from '../core/ecs/ecs_core.ts';
 import { getEntitiesAtPosition } from '../core/ecs/ecs_spatial.ts';
 import { rng } from '../core/rng.ts';
-import type { FieldDefinition, FieldInteractionRule } from '../types/campaign/world.ts';
+import type { FieldInteractionRule } from '../types/campaign/world.ts';
 import {
   ComponentType,
   type FieldComponent,
@@ -12,6 +12,8 @@ import {
 } from '../types/components.types.ts';
 import type { EntityId, GameState } from '../types/game-state.types.ts';
 import { getTileDefAt, isInMapBounds } from '../map/map_accessor.ts';
+import { resolveCrossingBehaviorProfile } from '../utils/crossing_profiles.ts';
+import { collectFieldChemistryTags } from '../utils/field_profiles.ts';
 import { queueDamageInstance } from './combat/damage_queue.ts';
 import { destroyCrossingEntity, queryCrossingAtPosition, spawnCrossingEntity } from './crossing.system.ts';
 import { appendInteractionFrame } from './interaction_provenance.system.ts';
@@ -89,51 +91,6 @@ function parseSimpleDiceTotal(diceExpr: string): number {
   return Math.max(1, total);
 }
 
-function ensureFieldDefinitionExists(state: GameState, fieldType: string): GameState {
-  if (state.campaign.fields[fieldType]) return state;
-  const fallbackDef: FieldDefinition =
-    fieldType === 'steam_cloud' || fieldType === 'smoke'
-      ? {
-          id: fieldType,
-          name: fieldType === 'steam_cloud' ? 'Steam Cloud' : 'Smoke Cloud',
-          glyph: '8',
-          fg: '#ecf0f1',
-          bg: '#7f8c8d',
-          blocksSight: true,
-          tags: [fieldType, 'obscurement', 'vapor']
-        }
-      : fieldType === 'oil'
-        ? {
-            id: 'oil',
-            name: 'Oil Slick',
-            glyph: '~',
-            fg: '#d35400',
-            bg: 'transparent',
-            blocksSight: false,
-            tags: ['oil', 'flammable', 'liquid']
-          }
-        : {
-            id: fieldType,
-            name: fieldType.replace(/_/g, ' '),
-            glyph: '^',
-            fg: '#e74c3c',
-            bg: 'transparent',
-            blocksSight: false,
-            damagePerTurn: fieldType === 'fire' ? 4 : 0,
-            tags: [fieldType]
-          };
-  return {
-    ...state,
-    campaign: {
-      ...state.campaign,
-      fields: {
-        ...state.campaign.fields,
-        [fieldType]: fallbackDef
-      }
-    }
-  };
-}
-
 function collectTargetTagsAtTile(
   state: GameState,
   x: number,
@@ -158,9 +115,12 @@ function collectTargetTagsAtTile(
 
   const crossing = queryCrossingAtPosition(state, x, y, z);
   if (crossing) {
+    const crossingProfile = resolveCrossingBehaviorProfile(crossing.crossing.crossingKind);
     tags.add(crossing.crossing.crossingKind);
-    if (crossing.crossing.crossingKind === 'frozen_surface') {
-      tags.add('ice');
+    for (const extraTag of crossingProfile.extraChemistryTags) {
+      tags.add(extraTag);
+    }
+    if (crossingProfile.extinguishableByChemistry) {
       frozenCrossingEntityId = crossing.entityId;
     }
   }
@@ -170,19 +130,9 @@ function collectTargetTagsAtTile(
     const f = getComponent(state, eid, ComponentType.Field) as FieldComponent | undefined;
     if (!f) continue;
     matchingFieldEntityIds.push(eid);
-    tags.add(f.fieldType);
     const fDef = state.campaign.fields[f.fieldType];
-    for (const t of fDef?.tags ?? []) tags.add(t);
-    if (f.fieldType.includes('oil')) {
-      tags.add('oil');
-      tags.add('flammable');
-    }
-    if (f.fieldType.includes('fire')) {
-      tags.add('fire');
-    }
-    if (f.fieldType.includes('water')) {
-      tags.add('water');
-      tags.add('liquid');
+    for (const chemTag of collectFieldChemistryTags(f.fieldType, fDef)) {
+      tags.add(chemTag);
     }
   }
 
@@ -200,13 +150,16 @@ function spawnFieldRaw(
   interaction?: InteractionChain,
   z = 0
 ): [GameState, EntityId] {
-  const readyState = ensureFieldDefinitionExists(state, fieldType);
-  const def = readyState.campaign.fields[fieldType]!;
+  const def = state.campaign.fields[fieldType];
+  if (!def) {
+    console.warn(`Attempted to spawn undeclared field: ${fieldType}`);
+    return [state, -1 as unknown as EntityId];
+  }
 
   // Deduplicate same-type stationary field on the exact same tile
-  const existingAtTile = getEntitiesAtPosition(readyState, x, y, z);
+  const existingAtTile = getEntitiesAtPosition(state, x, y, z);
   for (const existingId of existingAtTile) {
-    const existingField = getComponent(readyState, existingId, ComponentType.Field) as FieldComponent | undefined;
+    const existingField = getComponent(state, existingId, ComponentType.Field) as FieldComponent | undefined;
     if (existingField && existingField.fieldType === fieldType && existingField.anchorEntityId === undefined) {
       const mergedField: FieldComponent = {
         ...existingField,
@@ -224,11 +177,11 @@ function spawnFieldRaw(
             }
           : {})
       };
-      return [addComponent(readyState, existingId, mergedField), existingId];
+      return [addComponent(state, existingId, mergedField), existingId];
     }
   }
 
-  const [createdState, entityId] = createEntity(readyState);
+  const [createdState, entityId] = createEntity(state);
   let nextState = createdState;
 
   const fieldInteraction =
@@ -259,6 +212,25 @@ function spawnFieldRaw(
     intensity,
     duration,
     ...(spreadRuleId !== undefined ? { spreadRuleId } : {}),
+    ...(def.blocksLoS !== undefined ? { blocksLoS: def.blocksLoS } : {}),
+    ...(def.blocksLoE !== undefined ? { blocksLoE: def.blocksLoE } : {}),
+    ...(def.suppressedTags !== undefined ? { suppressedTags: def.suppressedTags } : {}),
+    ...(def.movementCostMultiplier !== undefined ? { movementCostMultiplier: def.movementCostMultiplier } : {}),
+    ...(def.gravityMultiplier !== undefined ? { gravityMultiplier: def.gravityMultiplier } : {}),
+    ...(def.hazardDamage !== undefined ? { hazardDamage: def.hazardDamage } : {}),
+    ...(def.spellId !== undefined ? { spellId: def.spellId } : {}),
+    ...(def.casterLevel !== undefined ? { casterLevel: def.casterLevel } : {}),
+    ...(def.obscurementProfile !== undefined ? { obscurementProfile: def.obscurementProfile } : {}),
+    ...(def.illuminationOverride !== undefined ? { illuminationOverride: def.illuminationOverride } : {}),
+    ...(def.stepHazard !== undefined ? { stepHazard: def.stepHazard } : {}),
+    ...(def.stepHazard?.kind === 'slippery'
+      ? {
+          slipperyBalanceDc: def.stepHazard.balanceDc,
+          ...(def.stepHazard.triggerOnTurnStart !== undefined
+            ? { triggerSlipOnTurnStart: def.stepHazard.triggerOnTurnStart }
+            : {})
+        }
+      : {}),
     ...(fieldInteraction !== undefined
       ? {
           sourceEntityId: fieldInteraction.originatorEntityId,
@@ -384,9 +356,7 @@ function resolveFieldInteractionsTransaction(
             });
           }
           const fDef = nextState.campaign.fields[fComp.fieldType];
-          const fTags = new Set<string>([fComp.fieldType, ...(fDef?.tags ?? [])]);
-          if (fComp.fieldType.includes('oil')) fTags.add('oil');
-          if (fComp.fieldType.includes('fire')) fTags.add('fire');
+          const fTags = new Set<string>(collectFieldChemistryTags(fComp.fieldType, fDef));
           if (rule.targetTags.some((t) => fTags.has(t))) {
             if (fDef?.blocksSight) nextState = { ...nextState, fovNeedsUpdate: true };
             nextState = removeEntity(nextState, fId);
@@ -494,33 +464,12 @@ export function spawnField(
   z = 0
 ): [GameState, EntityId] {
   const def = state.campaign.fields[fieldType];
-  if (
-    !def &&
-    ![
-      'steam_cloud',
-      'smoke',
-      'oil',
-      'fire',
-      'caltrops',
-      'marbles',
-      'grease',
-      'ice',
-      'water',
-      'cold',
-      'electricity',
-      'acid',
-      'web'
-    ].includes(fieldType)
-  ) {
+  if (!def) {
     console.warn(`Attempted to spawn unknown field: ${fieldType}`);
     return [state, -1 as unknown as EntityId];
   }
 
-  const incomingTags: string[] = [fieldType, ...(def?.tags ?? [])];
-  if (fieldType.includes('fire')) incomingTags.push('fire');
-  if (fieldType.includes('cold') || fieldType.includes('ice')) incomingTags.push('cold', 'ice');
-  if (fieldType.includes('elec') || fieldType.includes('lightning')) incomingTags.push('electricity');
-  if (fieldType.includes('water')) incomingTags.push('water', 'liquid');
+  const incomingTags: ReadonlyArray<string> = collectFieldChemistryTags(fieldType, def);
 
   // Detect and commit transmutations BEFORE committing a raw incoming field (prevents double-spawning fire on oil).
   const reaction = resolveFieldInteractionsTransaction(state, x, y, incomingTags, interaction, z);

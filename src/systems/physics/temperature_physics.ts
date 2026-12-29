@@ -2,11 +2,8 @@ import {
   CHUNK_DIRTY_PERSIST,
   CHUNK_DIRTY_TEMP,
   CHUNK_FLAG_OUTDOOR,
-  COLD_FIELD_SOURCE_TEMP_C,
   DEFAULT_AMBIENT_TEMP_C,
   DEFAULT_THERMAL_CONDUCTIVITY,
-  FIRE_FIELD_SOURCE_TEMP_C,
-  MAGMA_SOURCE_TEMP_C,
   MAX_CELL_TEMP_C,
   MIN_CELL_TEMP_C,
   TEMP_AMBIENT_RELAXATION_LAMBDA,
@@ -31,6 +28,8 @@ import { mutateMapTilesBatch } from '../../map/map_invalidation.ts';
 import { ComponentType, type FieldComponent, type PositionComponent } from '../../types/components.types.ts';
 import type { GameState } from '../../types/game-state.types.ts';
 import { spawnField } from '../field.system.ts';
+import { findFireFieldId, resolveFieldBehaviorProfile } from '../../utils/field_profiles.ts';
+import { resolveFluidBehaviorProfileByCode } from '../../utils/fluid_profiles.ts';
 import { unpackFluidKindCode } from './fluid_codec.ts';
 
 const HORIZONTAL_OFFSETS: ReadonlyArray<readonly [number, number]> = [
@@ -61,38 +60,18 @@ function injectThermalFieldEmitters(state: GameState): GameState {
     const z = pos.z ?? 0;
     if (!isInMapBounds(nextMap, pos.x, pos.y, z)) continue;
 
-    const fieldDef = state.campaign.fields[field.fieldType];
-    const tags = new Set<string>([field.fieldType, ...(fieldDef?.tags ?? [])]);
-    if (tags.has('fire') || tags.has('lava') || tags.has('heat')) {
-      const cur = getTemperatureAt(nextMap, pos.x, pos.y, z);
-      if (cur < FIRE_FIELD_SOURCE_TEMP_C) {
-        nextMap = setTemperatureAt(nextMap, pos.x, pos.y, FIRE_FIELD_SOURCE_TEMP_C, z, state.globalTurn);
-      } else {
-        nextMap = markMapPhysicsDirtyAt(nextMap, pos.x, pos.y, z, CHUNK_DIRTY_TEMP, state.globalTurn);
-      }
-    } else if (tags.has('cold') || tags.has('ice') || tags.has('frost')) {
-      const cur = getTemperatureAt(nextMap, pos.x, pos.y, z);
-      if (cur > COLD_FIELD_SOURCE_TEMP_C) {
-        nextMap = setTemperatureAt(nextMap, pos.x, pos.y, COLD_FIELD_SOURCE_TEMP_C, z, state.globalTurn);
-      } else {
-        nextMap = markMapPhysicsDirtyAt(nextMap, pos.x, pos.y, z, CHUNK_DIRTY_TEMP, state.globalTurn);
-      }
+    const profile = resolveFieldBehaviorProfile(state.campaign.fields[field.fieldType]);
+    const targetTemp = profile.thermalEmitterTempC;
+    if (targetTemp === undefined) continue;
+    const cur = getTemperatureAt(nextMap, pos.x, pos.y, z);
+    const shouldClamp = profile.isFireOrHeat ? cur < targetTemp : cur > targetTemp;
+    if (shouldClamp) {
+      nextMap = setTemperatureAt(nextMap, pos.x, pos.y, targetTemp, z, state.globalTurn);
+    } else {
+      nextMap = markMapPhysicsDirtyAt(nextMap, pos.x, pos.y, z, CHUNK_DIRTY_TEMP, state.globalTurn);
     }
   }
   return nextMap === state.map ? state : { ...state, map: nextMap };
-}
-
-function findThermalFireFieldId(state: Readonly<GameState>): string | undefined {
-  for (const def of Object.values(state.campaign.fields)) {
-    if (
-      def.tags?.includes('fire') ||
-      def.tags?.includes('heat') ||
-      (def.tags === undefined && (def.damagePerTurn ?? 0) > 0 && def.statusEffectId === undefined)
-    ) {
-      return def.id;
-    }
-  }
-  return undefined;
 }
 
 /**
@@ -108,7 +87,7 @@ export function processDirtyTemperatureChunks(state: GameState): GameState {
   const isOutdoorArea = nextState.campaign.areas[nextState.currentAreaId]?.environmentType === 'outdoors';
   const multiZ = isMultiZMap(nextState.map);
   const zBounds = getMapZBounds(nextState.map);
-  const fireFieldId = findThermalFireFieldId(nextState);
+  const fireFieldId = findFireFieldId(nextState.campaign.fields);
   let nextMap = nextState.map;
 
   for (const region of regions) {
@@ -147,13 +126,15 @@ export function processDirtyTemperatureChunks(state: GameState): GameState {
         if (!isInMapBounds(nextMap, wx, wy, wz)) continue;
 
         const fluidByte = getFluidByteAt(nextMap, wx, wy, wz);
-        if (fluidByte !== 0 && unpackFluidKindCode(fluidByte) === 2) {
-          // Active magma anchors cell temperature at magma source level
-          if (getTemperatureAt(nextMap, wx, wy, wz) !== MAGMA_SOURCE_TEMP_C) {
-            updates.push({ x: wx, y: wy, z: wz, temp: MAGMA_SOURCE_TEMP_C });
+        if (fluidByte !== 0) {
+          const fluidProfile = resolveFluidBehaviorProfileByCode(unpackFluidKindCode(fluidByte));
+          if (fluidProfile?.anchoredSourceTempC !== undefined) {
+            if (getTemperatureAt(nextMap, wx, wy, wz) !== fluidProfile.anchoredSourceTempC) {
+              updates.push({ x: wx, y: wy, z: wz, temp: fluidProfile.anchoredSourceTempC });
+            }
+            anyActiveCell = true;
+            continue;
           }
-          anyActiveCell = true;
-          continue;
         }
 
         const curTemp = getTemperatureAt(nextMap, wx, wy, wz);

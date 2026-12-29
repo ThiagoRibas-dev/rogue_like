@@ -39,7 +39,11 @@ import {
   resolveEffectiveItemEnhancementBonus
 } from './item_inheritance.ts';
 import { getDnD35ItemsRegistry } from '../srd_registry.ts';
-import { type SpecialMaterialType, applyMaterialPhysics, computeMaterialEquipmentStats } from './special_materials.ts';
+import {
+  applyMaterialPhysics,
+  computeMaterialEquipmentStats,
+  resolveItemSpecialMaterialIds
+} from './special_materials.ts';
 import { evaluateWeaponWieldingProfile, scaleWeaponDamageDice, stepDamageDiceLadder } from './weapon_scaling.ts';
 import { resolveTypedModifiersWithBreakdown } from '../modifiers/stacking_engine.ts';
 
@@ -219,19 +223,9 @@ export function parseEquippedItem(
   let weaponPenalty = 0;
   const bypassTags: string[] = [];
 
-  const declaredMat = baseItemDef.specialMaterial === 'alchemical_silver' ? 'silver' : baseItemDef.specialMaterial;
-
-  for (const mat of [
-    'mithral',
-    'adamantine',
-    'silver',
-    'cold_iron',
-    'darkwood'
-  ] as const satisfies ReadonlyArray<SpecialMaterialType>) {
-    if (declaredMat === mat || itemTags.includes(mat) || itemTags.includes(`${MATERIAL_TAG_PREFIX}${mat}`)) {
-      finalItemDef = applyMaterialPhysics(finalItemDef, mat) as DnD35ItemDefinition;
-      weaponPenalty += computeMaterialEquipmentStats(mat).weaponDamagePenalty;
-    }
+  for (const matId of resolveItemSpecialMaterialIds(baseItemDef, itemTags, state)) {
+    finalItemDef = applyMaterialPhysics(finalItemDef, matId, state) as DnD35ItemDefinition;
+    weaponPenalty += computeMaterialEquipmentStats(matId, undefined, state).weaponDamagePenalty;
   }
 
   for (const tag of finalItemDef.tags ?? []) {

@@ -115,6 +115,11 @@
       "structuralLoadCapacity": 11,
       "maxSpanTiles": 5,
       "repairToolTags": ["repair_tool"],
+      "weightMultiplier": 0.85,
+      "equipmentModifiers": {
+        "maxDexBonusDelta": 1,
+        "acpReduction": 1
+      },
       "durability": { "wearMultiplier": 0.9, "baseHpMultiplier": 1.1, "repairable": true }
     }
   },

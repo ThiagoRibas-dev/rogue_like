@@ -4,12 +4,8 @@ import {
   CHUNK_DIRTY_TEMP,
   FLUID_SUBMERSION_DEPTH,
   FluidKindCode,
-  MAGMA_SOURCE_TEMP_C,
   MAX_FLUID_DEPTH,
   OBSIDIAN_CONTACT_TEMP_BOOST_C,
-  OIL_IGNITION_TEMP_C,
-  WATER_BOIL_TEMP_C,
-  WATER_FREEZE_TEMP_C,
   type FluidKind
 } from '../../constants/world_chunk.constants.ts';
 import { getComponent } from '../../core/ecs/ecs_core.ts';
@@ -31,6 +27,8 @@ import {
 import { mutateMapTile } from '../../map/map_invalidation.ts';
 import { ComponentType, type FieldComponent } from '../../types/components.types.ts';
 import type { GameState } from '../../types/game-state.types.ts';
+import { findFireFieldId, resolveFieldBehaviorProfile } from '../../utils/field_profiles.ts';
+import { resolveFluidBehaviorProfile } from '../../utils/fluid_profiles.ts';
 import { setActorSubmersionState } from '../breath.system.ts';
 import { queueDamageInstance } from '../combat/damage_queue.ts';
 import { ejectEntitiesFromBlockedVoxel } from '../construction.system.ts';
@@ -48,8 +46,6 @@ const ORTHOGONAL_DIRS: ReadonlyArray<readonly [number, number]> = [
   [0, -1]
 ];
 
-const MAGMA_CONTACT_DAMAGE = 10;
-const MAGMA_EQUALIZATION_INTERVAL_TURNS = 2;
 const STEAM_CLOUD_DURATION_TURNS = 4;
 const OIL_FIRE_DURATION_TURNS = 5;
 const FROZEN_ICE_DURATION_TURNS = 12;
@@ -99,8 +95,9 @@ export function applyFluidToVoxel(
   const nextByte = nextDepth <= 0 ? 0 : packFluidCell(resolvedKind, nextDepth);
   let nextMap = setFluidByteAt(state.map, x, y, nextByte, z, state.globalTurn);
 
-  if (resolvedKind === 'magma' && nextDepth > 0) {
-    nextMap = setTemperatureAt(nextMap, x, y, MAGMA_SOURCE_TEMP_C, z, state.globalTurn);
+  const resolvedProfile = resolveFluidBehaviorProfile(resolvedKind);
+  if (resolvedProfile.anchoredSourceTempC !== undefined && nextDepth > 0) {
+    nextMap = setTemperatureAt(nextMap, x, y, resolvedProfile.anchoredSourceTempC, z, state.globalTurn);
   }
   return nextMap === state.map ? state : { ...state, map: nextMap };
 }
@@ -123,20 +120,6 @@ function resolveSolidifiedMagmaTileId(state: Readonly<GameState>): string | unde
   return undefined;
 }
 
-function isFireOrHeatField(state: Readonly<GameState>, fieldType: string): boolean {
-  const def = state.campaign.fields[fieldType];
-  if (!def) return false;
-  if (def.tags?.includes('fire') || def.tags?.includes('heat') || def.tags?.includes('lava')) return true;
-  return def.tags === undefined && (def.damagePerTurn ?? 0) > 0 && def.statusEffectId === undefined;
-}
-
-function findFireFieldId(state: Readonly<GameState>): string | undefined {
-  for (const def of Object.values(state.campaign.fields)) {
-    if (isFireOrHeatField(state, def.id)) return def.id;
-  }
-  return undefined;
-}
-
 function resolveFluidPhaseTransitions(
   state: GameState,
   wx: number,
@@ -151,15 +134,15 @@ function resolveFluidPhaseTransitions(
 
   let nextState = state;
   const temp = getTemperatureAt(nextState.map, wx, wy, wz);
+  const profile = resolveFluidBehaviorProfile(cur.kind);
 
-  if (cur.kind === 'water') {
-    // Check adjacent magma contact -> solidified stone/obsidian + thermal spike + steam cloud
+  if (profile.solidifiesWithFluid !== undefined) {
     for (const [dx, dy] of ORTHOGONAL_DIRS) {
       const nx = wx + dx;
       const ny = wy + dy;
       if (!isInMapBounds(nextState.map, nx, ny, wz)) continue;
       const neighbor = unpackFluidCell(getFluidByteAt(nextState.map, nx, ny, wz));
-      if (neighbor.kind === 'magma' && neighbor.depth > 0) {
+      if (neighbor.kind === profile.solidifiesWithFluid && neighbor.depth > 0) {
         const obsidianTile = resolveSolidifiedMagmaTileId(nextState);
         if (obsidianTile) {
           nextState = ejectEntitiesFromBlockedVoxel(nextState, nx, ny, wz);
@@ -207,7 +190,11 @@ function resolveFluidPhaseTransitions(
       }
     }
 
-    if (temp <= WATER_FREEZE_TEMP_C && !queryCrossingAtPosition(nextState, wx, wy, wz)) {
+    if (
+      profile.freezeTempC !== undefined &&
+      temp <= profile.freezeTempC &&
+      !queryCrossingAtPosition(nextState, wx, wy, wz)
+    ) {
       [nextState] = spawnCrossingEntity({
         state: nextState,
         crossingKind: 'frozen_surface',
@@ -219,14 +206,14 @@ function resolveFluidPhaseTransitions(
       return { state: nextState, changed: true };
     }
 
-    if (temp >= WATER_BOIL_TEMP_C) {
+    if (profile.boilTempC !== undefined && temp >= profile.boilTempC) {
       nextState = {
         ...nextState,
         map: setFluidByteAt(
           nextState.map,
           wx,
           wy,
-          cur.depth > 1 ? packFluidCell('water', cur.depth - 1) : 0,
+          cur.depth > 1 ? packFluidCell(cur.kind, cur.depth - 1) : 0,
           wz,
           nextState.globalTurn
         )
@@ -244,13 +231,14 @@ function resolveFluidPhaseTransitions(
       );
       return { state: nextState, changed: true };
     }
-  } else if (cur.kind === 'oil') {
+  }
+  if (profile.ignitionTempC !== undefined) {
     const hasFireField = getEntitiesAtPosition(nextState, wx, wy, wz).some((eid) => {
       const f = getComponent(nextState, eid, ComponentType.Field) as FieldComponent | undefined;
-      return f !== undefined && isFireOrHeatField(nextState, f.fieldType);
+      return f !== undefined && resolveFieldBehaviorProfile(nextState.campaign.fields[f.fieldType]).isFireOrHeat;
     });
-    if (temp >= OIL_IGNITION_TEMP_C || hasFireField) {
-      const fireFieldId = findFireFieldId(nextState);
+    if (temp >= profile.ignitionTempC || hasFireField) {
+      const fireFieldId = findFireFieldId(nextState.campaign.fields);
       nextState = {
         ...nextState,
         map: setFluidByteAt(nextState.map, wx, wy, 0, wz, nextState.globalTurn)
@@ -291,10 +279,11 @@ function syncFluidOccupants(
         }
       }
 
-      if (fluid.kind === 'magma' && fluid.depth > 0 && getComponent(nextState, entityId, ComponentType.Fighter)) {
+      const fluidProfile = resolveFluidBehaviorProfile(fluid.kind);
+      if (fluidProfile.contactDamage && fluid.depth > 0 && getComponent(nextState, entityId, ComponentType.Fighter)) {
         nextState = queueDamageInstance(nextState, entityId, {
-          amount: MAGMA_CONTACT_DAMAGE,
-          tags: ['fire', 'magma']
+          amount: fluidProfile.contactDamage.amount,
+          tags: fluidProfile.contactDamage.tags
         });
       }
     }
@@ -316,7 +305,7 @@ export function processDirtyFluidChunks(state: GameState): GameState {
   const multiZ = isMultiZMap(nextState.map);
   const { minZ } = getMapZBounds(nextState.map);
   const touchedCoords: Array<readonly [number, number, number]> = [];
-  const allowMagmaFlow = (nextState.globalTurn ?? 0) % MAGMA_EQUALIZATION_INTERVAL_TURNS === 0;
+  const currentTurn = nextState.globalTurn ?? 0;
   const receivedThisTick = new Set<string>();
 
   for (const region of regions) {
@@ -381,7 +370,8 @@ export function processDirtyFluidChunks(state: GameState): GameState {
         }
 
         // Pass B: Horizontal hydrostatic equalization (strictly >= 2 gradient or >= 2 into empty cell prevents ping-pong)
-        if (cell.kind === 'magma' && !allowMagmaFlow) {
+        const cellProfile = resolveFluidBehaviorProfile(cell.kind);
+        if (cellProfile.equalizationIntervalTurns > 1 && currentTurn % cellProfile.equalizationIntervalTurns !== 0) {
           anyChangedInRegion = true;
           continue;
         }

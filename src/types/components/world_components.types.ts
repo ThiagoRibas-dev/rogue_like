@@ -4,6 +4,7 @@ import type { ItemOverlayStoredSpellPayload } from './item_components.types.ts';
 import type { InteractionChain } from '../interaction_provenance.types.ts';
 import type { Intent } from '../intents/intent.union.ts';
 import type { PhaseBlock } from '../campaign/social.ts';
+import type { FieldStepHazard } from '../campaign/world.ts';
 import type { TrapCaptureProfile } from '../lifecycle.types.ts';
 import type { VoxelOffset } from '../../utils/footprint_geometry.ts';
 
@@ -272,6 +273,8 @@ export interface FieldComponent {
   readonly hazardDamage?: FieldHazardDamage | undefined;
   /** Optional declarative illusion/divination countermeasure mask carried by this spatial field. */
   readonly illusionMask?: FieldIllusionMask | undefined;
+  /** Optional declarative per-step physical or spell-trigger hazard hydrated from `FieldDefinition.stepHazard`. */
+  readonly stepHazard?: FieldStepHazard | undefined;
 }
 
 /** Plain JSON-serializable per-entry / per-turn hazard damage descriptor attached to a `FieldComponent`. */

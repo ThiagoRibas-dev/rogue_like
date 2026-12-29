@@ -456,7 +456,16 @@ describe('Milestone 154: Universal Terrain Traversal, Crossing Entities, Element
             fg: '#95a5a6',
             bg: 'transparent',
             blocksSight: false,
-            tags: ['caltrops']
+            stepHazard: {
+              kind: 'puncture',
+              attackBonus: 0,
+              damage: 1,
+              damageType: 'piercing',
+              statusEffectId: 'limping',
+              statusDurationTurns: 14400,
+              allowHalfSpeedBypass: true
+            },
+            tags: ['caltrops_hazard', 'hazard']
           },
           marbles: {
             id: 'marbles',
@@ -465,7 +474,12 @@ describe('Milestone 154: Universal Terrain Traversal, Crossing Entities, Element
             fg: '#bdc3c7',
             bg: 'transparent',
             blocksSight: false,
-            tags: ['marbles']
+            stepHazard: {
+              kind: 'slippery',
+              balanceDc: 10,
+              label: 'marbles'
+            },
+            tags: ['marbles_hazard', 'slippery', 'hazard']
           }
         },
         status: {

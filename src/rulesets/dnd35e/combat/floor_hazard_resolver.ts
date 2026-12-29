@@ -1,23 +1,35 @@
-import { addComponent, getComponent } from '../../../core/ecs/ecs_core.ts';
+import { getComponent, removeEntity } from '../../../core/ecs/ecs_core.ts';
 import { resolveEntityDisplayName } from '../../../core/ecs/ecs_display.ts';
 import { getEntitiesAtPosition } from '../../../core/ecs/ecs_spatial.ts';
+import { queueDamageInstance } from '../../../systems/combat/damage_queue.ts';
 import { queryActiveFieldsAtPosition } from '../../../systems/field.system.ts';
 import { createInteractionChain } from '../../../systems/interaction_provenance.system.ts';
 import { addMessage, MessageLogCategory } from '../../../systems/message.system.ts';
 import { getEntityMovementModes } from '../../../systems/movement_displacement.ts';
 import { applyStatusEffect } from '../../../systems/status-effect.system.ts';
-import { ComponentType, type DamageComponent, type InteractionChain } from '../../../types/components.types.ts';
+import type { FieldStepHazard } from '../../../types/campaign/world.ts';
+import {
+  ComponentType,
+  type FieldComponent,
+  type InteractionChain,
+  type ItemComponent
+} from '../../../types/components.types.ts';
 import type { EntityId, GameState } from '../../../types/game-state.types.ts';
+import { resolveFieldBehaviorProfile } from '../../../utils/field_profiles.ts';
 import { evaluateDnD35eEntityDAG } from '../cartridge/dnd35e_dag_adapter.ts';
+import { executeDnD35eSpellCast } from '../magic/spell_cast_resolver.ts';
 import { rollD20 } from '../math/dice.ts';
 import { resolveActorSkillCheckWithReactions } from '../skills/skill_verb_helpers.ts';
 import { getDnD35EntityData, setDnD35EntityData } from '../srd_registry.ts';
+import { getDnD35SystemContent } from '../types/dnd35e_system.types.ts';
 import {
   addProneCondition,
   consumeOneChargeOrDestroyActorItem,
   deployTacticalFloorHazardItem,
+  isDeployableFieldItem,
   resolveFootwearArmorContribution,
-  resolveItemTags
+  resolveItemDeploymentSpec,
+  resolveMergedItemDefinition
 } from './floor_hazard_item_utils.ts';
 import { applyAndConsumeWeaponCoatingOnHit } from './weapon_coating_on_hit.ts';
 import { resolveCraftAlchemyPotionIdentification, resolveDipWeaponCoating } from './weapon_coating_resolver.ts';
@@ -26,24 +38,74 @@ export {
   applyAndConsumeWeaponCoatingOnHit,
   consumeOneChargeOrDestroyActorItem,
   deployTacticalFloorHazardItem,
+  isDeployableFieldItem,
   resolveCraftAlchemyPotionIdentification,
   resolveDipWeaponCoating
 };
 
-/** SRD Caltrops base attack bonus (`+0`). */
-const CALTROPS_ATTACK_BONUS = 0;
+/** Default SRD limping wound duration in turns (`14400` = 24 hours unless cured by DC 15 Heal or 8h rest). */
+const DEFAULT_PUNCTURE_STATUS_DURATION_TURNS = 14400;
 
-/** SRD Caltrops pierce damage (`1`). */
-const CALTROPS_PIERCE_DAMAGE = 1;
+interface ResolvedStepHazardSource {
+  readonly hazard: FieldStepHazard;
+  readonly fieldEntityId?: EntityId | undefined;
+  readonly field?: FieldComponent | undefined;
+  readonly label: string;
+}
 
-/** SRD Caltrops limping wound duration in turns (`14400` = 24 hours unless cured by DC 15 Heal or 8h rest). */
-const CALTROPS_LIMP_DURATION_TURNS = 14400;
+function collectStepHazardSources(
+  state: Readonly<GameState>,
+  x: number,
+  y: number,
+  z: number
+): ReadonlyArray<ResolvedStepHazardSource> {
+  const sources: ResolvedStepHazardSource[] = [];
 
-/** SRD Marbles / Slippery Ice Balance check DC (`10`). */
-const MARBLES_BALANCE_DC = 10;
+  for (const { entityId, field } of queryActiveFieldsAtPosition(state, x, y, z)) {
+    const fieldDef = state.campaign.fields[field.fieldType];
+    const profile = resolveFieldBehaviorProfile(fieldDef);
+    const hazard: FieldStepHazard | undefined =
+      field.stepHazard ??
+      profile.stepHazard ??
+      (field.slipperyBalanceDc !== undefined
+        ? {
+            kind: 'slippery',
+            balanceDc: field.slipperyBalanceDc,
+            ...(field.triggerSlipOnTurnStart !== undefined ? { triggerOnTurnStart: field.triggerSlipOnTurnStart } : {})
+          }
+        : undefined);
+    if (!hazard) continue;
+    sources.push({
+      hazard,
+      fieldEntityId: entityId,
+      field,
+      label:
+        hazard.kind === 'slippery' && hazard.label
+          ? hazard.label
+          : (fieldDef?.name ?? field.fieldType.replace(/_/g, ' ')).toLowerCase()
+    });
+  }
 
-/** SRD Grease Balance / Reflex check DC (`15`). */
-const GREASE_BALANCE_DC = 15;
+  for (const eid of getEntitiesAtPosition(state as GameState, x, y, z)) {
+    const itemComp = getComponent(state, eid, ComponentType.Item) as ItemComponent | undefined;
+    if (!itemComp) continue;
+    const itemDef = resolveMergedItemDefinition(state, itemComp);
+    const deploySpec = resolveItemDeploymentSpec(itemDef);
+    if (!deploySpec) continue;
+    const fieldDef = state.campaign.fields[deploySpec.fieldId];
+    const stepHazard = resolveFieldBehaviorProfile(fieldDef).stepHazard;
+    if (!stepHazard) continue;
+    sources.push({
+      hazard: stepHazard,
+      label:
+        stepHazard.kind === 'slippery' && stepHazard.label
+          ? stepHazard.label
+          : (fieldDef?.name ?? deploySpec.fieldId.replace(/_/g, ' ')).toLowerCase()
+    });
+  }
+
+  return sources;
+}
 
 /** Movement context flags evaluated when stepping onto floor hazards. */
 export interface FloorStepHazardContext {
@@ -82,32 +144,27 @@ export function resolveCaltropsStepHazard(
   readonly hit: boolean;
   readonly haltMovement: boolean;
 } {
-  if (context?.isHalfSpeedOrSlower === true) {
-    return { state, triggered: false, hit: false, haltMovement: false };
-  }
-
-  const modes = getEntityMovementModes(state, entityId);
-  if (modes?.fly !== undefined && modes.fly > 0) {
-    return { state, triggered: false, hit: false, haltMovement: false };
-  }
-
   const pos = getComponent(state, entityId, ComponentType.Position);
   const resolvedZ = z ?? pos?.z ?? 0;
-  const activeFields = queryActiveFieldsAtPosition(state, x, y, resolvedZ);
-  const caltropFieldEntry = activeFields.find((f) => f.field.fieldType === 'caltrops');
-  const tileEntities = getEntitiesAtPosition(state, x, y, resolvedZ);
-  const caltropItemId = tileEntities.find((eid) => resolveItemTags(state, eid).includes('caltrops_hazard'));
+  const punctureSource = collectStepHazardSources(state, x, y, resolvedZ).find(
+    (s): s is ResolvedStepHazardSource & { readonly hazard: Extract<FieldStepHazard, { readonly kind: 'puncture' }> } =>
+      s.hazard.kind === 'puncture'
+  );
 
-  if (!caltropFieldEntry && caltropItemId === undefined) {
+  if (!punctureSource) {
+    return { state, triggered: false, hit: false, haltMovement: false };
+  }
+  if (context?.isHalfSpeedOrSlower === true && punctureSource.hazard.allowHalfSpeedBypass) {
     return { state, triggered: false, hit: false, haltMovement: false };
   }
 
+  const hazard = punctureSource.hazard;
   const dag = evaluateDnD35eEntityDAG(state, entityId);
   const baseFootAc = dag?.dagResult.acBreakdown.footAC ?? 10 + (dag?.dagResult.acBreakdown.sizeContribution ?? 0);
   const footwearBonus = resolveFootwearArmorContribution(state, entityId);
   const targetFootAc = baseFootAc + footwearBonus;
 
-  const roll = rollD20('attack', CALTROPS_ATTACK_BONUS, forcedD20);
+  const roll = rollD20('attack', hazard.attackBonus, forcedD20);
   const actorName = resolveEntityDisplayName(state, entityId, 'The mover');
   const hit = roll.naturalRoll === 20 || (roll.naturalRoll !== 1 && roll.total >= targetFootAc);
 
@@ -115,7 +172,7 @@ export function resolveCaltropsStepHazard(
     return {
       state: addMessage(
         state,
-        `Caltrops clatter underfoot (${roll.total} vs Foot AC ${targetFootAc}) without piercing ${actorName}.`,
+        `${punctureSource.label} clatter underfoot (${roll.total} vs Foot AC ${targetFootAc}) without piercing ${actorName}.`,
         MessageLogCategory.CombatMiss
       ),
       triggered: true,
@@ -124,41 +181,38 @@ export function resolveCaltropsStepHazard(
     };
   }
 
-  const sourceEntityId = caltropFieldEntry?.field.sourceEntityId;
+  const sourceEntityId = punctureSource.field?.sourceEntityId;
+  const fieldType = punctureSource.field?.fieldType ?? punctureSource.label;
   const baseChain =
-    caltropFieldEntry?.field.interaction ??
+    punctureSource.field?.interaction ??
     context?.interaction ??
-    (sourceEntityId !== undefined && caltropFieldEntry?.entityId !== undefined
+    (sourceEntityId !== undefined && punctureSource.fieldEntityId !== undefined
       ? createInteractionChain(sourceEntityId, {
           kind: 'field',
-          fieldEntityId: caltropFieldEntry.entityId,
-          fieldType: 'caltrops'
+          fieldEntityId: punctureSource.fieldEntityId,
+          fieldType
         })
       : undefined);
 
-  const existingDmg = getComponent(state, entityId, ComponentType.Damage) as DamageComponent | undefined;
-  const instances = existingDmg ? [...existingDmg.instances] : [];
-  instances.push({
-    amount: CALTROPS_PIERCE_DAMAGE,
+  let nextState = queueDamageInstance(state, entityId, {
+    amount: hazard.damage,
     ...(sourceEntityId !== undefined ? { sourceEntityId } : {}),
-    tags: ['piercing', 'physical', 'hazard', 'caltrops'],
+    tags: [hazard.damageType, 'physical', 'hazard', fieldType],
     ...(baseChain !== undefined ? { interaction: baseChain } : {})
   });
-  let nextState = addComponent(state, entityId, {
-    type: ComponentType.Damage,
-    instances
-  });
-  nextState = applyStatusEffect(
-    nextState,
-    entityId,
-    'limping',
-    CALTROPS_LIMP_DURATION_TURNS,
-    sourceEntityId,
-    baseChain
-  );
+  if (hazard.statusEffectId) {
+    nextState = applyStatusEffect(
+      nextState,
+      entityId,
+      hazard.statusEffectId,
+      hazard.statusDurationTurns ?? DEFAULT_PUNCTURE_STATUS_DURATION_TURNS,
+      sourceEntityId,
+      baseChain
+    );
+  }
   nextState = addMessage(
     nextState,
-    `A caltrop pierces ${actorName}'s foot (${roll.total} vs Foot AC ${targetFootAc}) for ${CALTROPS_PIERCE_DAMAGE} damage, causing a half-speed limp!`,
+    `A ${punctureSource.label} hazard pierces ${actorName}'s foot (${roll.total} vs Foot AC ${targetFootAc}) for ${hazard.damage} ${hazard.damageType} damage!`,
     MessageLogCategory.CombatHit
   );
 
@@ -214,31 +268,22 @@ export function resolveSlipperyFloorStepHazard(
 
   const pos = getComponent(state, entityId, ComponentType.Position);
   const resolvedZ = z ?? pos?.z ?? 0;
-  const activeFields = queryActiveFieldsAtPosition(state, x, y, resolvedZ);
   const dndData = getDnD35EntityData(state, entityId);
   if (dndData.conditions.includes('prone')) {
     return { state, triggered: false, fellProne: false };
   }
 
-  const declarativeSlipField = activeFields.find((f) => f.field.slipperyBalanceDc !== undefined);
-  const hasGrease = activeFields.some((f) => f.field.fieldType === 'grease' || f.field.fieldType === 'field_grease');
-  const hasMarblesField = activeFields.some(
-    (f) => f.field.fieldType === 'marbles' || f.field.fieldType === 'ice' || f.field.fieldType === 'frozen_surface'
+  const slipSource = collectStepHazardSources(state, x, y, resolvedZ).find(
+    (s): s is ResolvedStepHazardSource & { readonly hazard: Extract<FieldStepHazard, { readonly kind: 'slippery' }> } =>
+      s.hazard.kind === 'slippery'
   );
-  const tileEntities = getEntitiesAtPosition(state, x, y, resolvedZ);
-  const hasMarblesItem = tileEntities.some((eid) => resolveItemTags(state, eid).includes('marbles_hazard'));
 
-  if (!declarativeSlipField && !hasGrease && !hasMarblesField && !hasMarblesItem) {
+  if (!slipSource) {
     return { state, triggered: false, fellProne: false };
   }
 
-  const dc = declarativeSlipField?.field.slipperyBalanceDc ?? (hasGrease ? GREASE_BALANCE_DC : MARBLES_BALANCE_DC);
-  const hazardLabel =
-    declarativeSlipField?.field.fieldType === 'frozen_surface' || declarativeSlipField?.field.fieldType === 'ice'
-      ? 'ice slick'
-      : hasGrease || declarativeSlipField?.field.fieldType === 'field_grease'
-        ? 'grease slick'
-        : 'marbles';
+  const dc = slipSource.hazard.balanceDc;
+  const hazardLabel = slipSource.label;
   const skillRes = resolveActorSkillCheckWithReactions(state, entityId, 'balance', dc, 'roll', undefined, forcedD20);
   const actorName = resolveEntityDisplayName(skillRes.state, entityId, 'The mover');
 
@@ -268,7 +313,8 @@ export function resolveSlipperyFloorStepHazard(
 }
 
 /**
- * Evaluates all floor step hazards (`caltrops`, `marbles`, `grease`, `ice`) when an actor steps onto `(x, y)`.
+ * Evaluates all declarative floor step hazards (`puncture`, `slippery`, `trigger_spell`)
+ * when an actor steps onto `(x, y, z)`.
  */
 export function evaluateActorFloorStepHazards(
   state: GameState,
@@ -278,7 +324,46 @@ export function evaluateActorFloorStepHazards(
   context?: FloorStepHazardContext,
   z?: number
 ): GameState {
-  const caltropRes = resolveCaltropsStepHazard(state, entityId, x, y, undefined, context, z);
-  const slipRes = resolveSlipperyFloorStepHazard(caltropRes.state, entityId, x, y, undefined, z);
-  return slipRes.state;
+  const modes = getEntityMovementModes(state, entityId);
+  const isFlying = modes?.fly !== undefined && modes.fly > 0;
+  let nextState = state;
+  if (!isFlying) {
+    nextState = resolveCaltropsStepHazard(nextState, entityId, x, y, undefined, context, z).state;
+    nextState = resolveSlipperyFloorStepHazard(nextState, entityId, x, y, undefined, z).state;
+  }
+
+  const pos = getComponent(nextState, entityId, ComponentType.Position);
+  const resolvedZ = z ?? pos?.z ?? 0;
+  const spellSources = collectStepHazardSources(nextState, x, y, resolvedZ).filter(
+    (
+      s
+    ): s is ResolvedStepHazardSource & {
+      readonly hazard: Extract<FieldStepHazard, { readonly kind: 'trigger_spell' }>;
+    } => s.hazard.kind === 'trigger_spell'
+  );
+  for (const src of spellSources) {
+    const casterId = src.field?.sourceEntityId ?? entityId;
+    const spellDef = getDnD35SystemContent(nextState.campaign)?.spells?.[src.hazard.spellId];
+    const resolvedClassId = Object.keys(spellDef?.levelByClass ?? {})[0] ?? 'wizard';
+    if (src.hazard.consumeFieldOnTrigger && src.fieldEntityId !== undefined) {
+      nextState = removeEntity(nextState, src.fieldEntityId);
+    }
+    const castRes = executeDnD35eSpellCast(
+      nextState,
+      casterId,
+      { x, y, z: resolvedZ },
+      {
+        classId: resolvedClassId,
+        spellId: src.hazard.spellId,
+        allowSelfTarget: true,
+        bypassSlotSpend: true,
+        bypassActionCost: true,
+        isSpellLikeAbility: true,
+        casterLevelOverride: src.hazard.casterLevel
+      }
+    );
+    nextState = castRes.state;
+  }
+
+  return nextState;
 }
