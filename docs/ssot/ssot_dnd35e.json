@@ -890,9 +890,10 @@
     "canonicalEntryPoints": [
       "FeatSlotPoolType",
       "FeatSlotDescriptor",
-      "WIZARD_BONUS_ITEM_CREATION_AND_MASTERY_FEATS",
       "isFeatAllowedInSlot",
+      "buildOwnedFeatAcquisitionLevelMap",
       "computeFirstLevelFeatSlotBudget",
+      "LevelUpFeatSlotOptions",
       "computeLevelUpFeatSlots"
     ],
     "ownershipBoundary": {
@@ -1017,8 +1018,7 @@
     "responsibility": "Determines spell level and school/alignment eligibility for Character Creation and Level-Up drafts.",
     "canonicalEntryPoints": [
       "getSpellLevelForClass",
-      "isSpellSelectableForDraft",
-      "resolveClassSpellAcquisitionMode"
+      "isSpellSelectableForDraft"
     ],
     "ownershipBoundary": {
       "includes": "Pure implementation and exports for src/rulesets/dnd35e/builder/builder_spell_eligibility.ts.",
@@ -1655,17 +1655,22 @@
   "src/rulesets/dnd35e/combat/pool_ability_resolver.ts": {
     "domain": "D&D 3.5e: Layer 5 — Combat, Maneuvers & Damage",
     "tier": "tier2_cartridge",
-    "responsibility": "Executes activated class/domain ResourcePoolComponent abilities (Turn/Rebuke Undead 60-ft LoE bursts, Lay on Hands healing, and daily buff pools) using Standard Actions.",
+    "responsibility": "Slimmed Rule #22 facade executing activated class/domain ResourcePoolComponent abilities via runValidatedAction, POOL_ACTION_DESCRIPTORS, and exhaustive POOL_ACTION_UNITS, plus Stunning Fist helpers.",
     "canonicalEntryPoints": [
-      "TURN_UNDEAD_RANGE_FT",
-      "executeDnD35eResourcePoolAbility"
+      "executeDnD35eResourcePoolAbility",
+      "ComputeStunningFistDailyUsesParams",
+      "computeStunningFistDailyUses",
+      "ResolveStunningFistStrikeParams",
+      "StunningFistStrikeResolutionResult",
+      "resolveStunningFistStrike",
+      "resolveActorStunningFistAttempt"
     ],
     "ownershipBoundary": {
-      "includes": "Pure implementation and exports for src/rulesets/dnd35e/combat/pool_ability_resolver.ts.",
-      "excludes": "External state mutation or unrelated subsystem logic."
+      "includes": "Validate -> Execute -> Commit orchestration for ResourcePoolComponent abilities and Stunning Fist daily-use/strike resolution.",
+      "excludes": "Per-kind pool action execution logic (delegated to combat/pool_actions/*) or metadata descriptors (owned by combat/pool_action_descriptors.ts)."
     },
     "antiPatterns": [
-      "Do not duplicate or bypass exports from src/rulesets/dnd35e/combat/pool_ability_resolver.ts."
+      "Do not add switch (poolAction.kind) execution blocks here; register self-contained PoolActionUnit handlers under src/rulesets/dnd35e/combat/pool_actions/."
     ]
   },
   "src/rulesets/dnd35e/combat/invariant_enforcement.ts": {
@@ -2269,6 +2274,7 @@
       "consumeSpellActionBudget",
       "expendCasterSpellSlot",
       "isCasterThreatenedInMelee",
+      "isPlacementOrFieldUnit",
       "collectEquippedArcaneSpellFailure"
     ],
     "ownershipBoundary": {
@@ -6200,6 +6206,248 @@
     },
     "antiPatterns": [
       "Never duplicate split-move speed checks or hardcode feat IDs outside RULE_KEY_BY_MODALITY."
+    ]
+  },
+  "src/rulesets/dnd35e/modifiers/capability_units.ts": {
+    "domain": "D&D 3.5e: Layer 2 — Modifiers, Stacking & DAG",
+    "tier": "tier2_cartridge",
+    "responsibility": "Self-contained polymorphic CAPABILITY_UNITS registry defining Ex/Su/Sp/Natural/Psionic/Spell behavioral traits and antimagic suppression checks.",
+    "canonicalEntryPoints": [
+      "CapabilityUnit",
+      "CAPABILITY_UNITS",
+      "getCapabilityUnit",
+      "isOriginSuppressedByAntimagic"
+    ],
+    "ownershipBoundary": {
+      "includes": "Single-point capability origin semantics, antimagic suppression, SR/AoO/concentration traits.",
+      "excludes": "Spell/power resolution or hardcoding origin branches outside CAPABILITY_UNITS."
+    },
+    "antiPatterns": [
+      "Never scatter origin === 'su' | 'sp' | 'ex' checks; call getCapabilityUnit(origin) or isOriginSuppressedByAntimagic(origin)."
+    ]
+  },
+  "src/rulesets/dnd35e/magic/magic_range.ts": {
+    "domain": "D&D 3.5e: Magic, Spells, Psionics & Effects",
+    "tier": "tier2_cartridge",
+    "responsibility": "Shared D&D 3.5e range band scaling SPOC computing spell/power/SLA/pool ranges in feet and grid tiles.",
+    "canonicalEntryPoints": [
+      "DnD35RangeBand",
+      "computeScalingRangeFt",
+      "computeScalingRangeTiles"
+    ],
+    "ownershipBoundary": {
+      "includes": "Pure personal/touch/close/medium/long/fixed_ft/unlimited/self scaling calculations in feet and tiles.",
+      "excludes": "Targeting mode UI state or LoS/LoE geometry checks."
+    },
+    "antiPatterns": [
+      "Never duplicate close (25 + 5/2 CL), medium (100 + 10/CL), or long (400 + 40/CL) formulas inline."
+    ]
+  },
+  "src/rulesets/dnd35e/combat/save_modifier_helper.ts": {
+    "domain": "D&D 3.5e: Layer 5 — Combat, Maneuvers & Damage",
+    "tier": "tier2_cartridge",
+    "responsibility": "DAG-backed saving throw modifier SPOC unifying Fort/Ref/Will reads across spells, psionics, and pool abilities.",
+    "canonicalEntryPoints": [
+      "resolveActorSaveModifierFromDAG"
+    ],
+    "ownershipBoundary": {
+      "includes": "Reading resolved actor save bonuses from the live modifier DAG with contextual tags.",
+      "excludes": "Rolling saves or applying save success/failure payloads."
+    },
+    "antiPatterns": [
+      "Never recompute base+ability save totals inline when DAG resolution is available."
+    ]
+  },
+  "src/rulesets/dnd35e/equipment/item_role.ts": {
+    "domain": "D&D 3.5e: Equipment, Materials & Crafting",
+    "tier": "tier2_cartridge",
+    "responsibility": "Single-point item role classifier (weapon/armor/shield/wand/scroll/potion/etc.) unifying equipment DAG, subtarget, special material, invariant, action-budget, and UI checks.",
+    "canonicalEntryPoints": [
+      "DnD35ItemRoleClassification",
+      "classifyDnD35eItemRole"
+    ],
+    "ownershipBoundary": {
+      "includes": "Pure classification of D&D 3.5e item definitions and instances into canonical role flags.",
+      "excludes": "Equipping items, crafting, or applying item modifiers."
+    },
+    "antiPatterns": [
+      "Never duplicate inline weapon/armor/shield role heuristics across cartridge callers."
+    ]
+  },
+  "src/rulesets/dnd35e/magic/spell_acquisition_mode.ts": {
+    "domain": "D&D 3.5e: Magic, Spells, Psionics & Effects",
+    "tier": "tier2_cartridge",
+    "responsibility": "Canonical leaf SPOC resolving a class's spell acquisition mode (prepared spellbook, prepared divine, spontaneous, etc.).",
+    "canonicalEntryPoints": [
+      "DnD35SpellAcquisitionMode",
+      "resolveClassSpellAcquisitionMode"
+    ],
+    "ownershipBoundary": {
+      "includes": "Pure derivation of class spell acquisition mode from class definitions.",
+      "excludes": "Spellbook loot generation, builder UI rendering, or daily slot tracking."
+    },
+    "antiPatterns": [
+      "Never duplicate class spell-acquisition checks in builder, ledger, or loot modules."
+    ]
+  },
+  "src/rulesets/dnd35e/combat/pool_action_descriptors.ts": {
+    "domain": "D&D 3.5e: Layer 5 — Combat, Maneuvers & Damage",
+    "tier": "tier2_cartridge",
+    "responsibility": "Declarative POOL_ACTION_DESCRIPTORS table defining activation surface, reaction family, fuel spec, and targeting metadata for every PoolActionKind.",
+    "canonicalEntryPoints": [
+      "PoolActionKind",
+      "PoolActionActivationSurface",
+      "PoolActionReactionFamily",
+      "PoolActionFuelSpec",
+      "PoolActionTargetingMeta",
+      "PoolActionDescriptor",
+      "POOL_ACTION_DESCRIPTORS",
+      "getPoolActionDescriptor",
+      "resolvePoolFuelSpec",
+      "resolvePoolTargetingMeta"
+    ],
+    "ownershipBoundary": {
+      "includes": "Pure metadata lookup for ResourcePoolComponent action kinds consumed by hotbar, ledger, reactions, and pool_ability_resolver.",
+      "excludes": "Stateful validation or execution logic (owned by combat/pool_actions/*)."
+    },
+    "antiPatterns": [
+      "Never scatter if (poolAction.kind === ...) metadata checks in UI, ledger, or reaction callers."
+    ]
+  },
+  "src/rulesets/dnd35e/combat/pool_actions/pool_action_unit.types.ts": {
+    "domain": "D&D 3.5e: Layer 5 — Combat, Maneuvers & Damage",
+    "tier": "tier2_cartridge",
+    "responsibility": "Shared PoolActionUnit<K> interface and pure helper utilities (range, turning level, spell-slot sacrifice, recipient/melee/reserve target resolution).",
+    "canonicalEntryPoints": [
+      "resolveEffectivePoolActionRangeFt",
+      "getEffectiveActorLevel",
+      "getEffectiveTurningLevel",
+      "computeTurnCheckMaxHdDelta",
+      "orderPoolIdsWithPreference",
+      "planAndConsumeSpellSlotSacrifice",
+      "resolveBonusTypeByAlignment",
+      "resolvePoolRecipientTarget",
+      "resolveMeleePoolTarget",
+      "evaluateReserveFormulaLevel",
+      "findReservePoolTarget"
+    ],
+    "ownershipBoundary": {
+      "includes": "Shared types and reusable read/target/math helpers consumed by pool action unit modules.",
+      "excludes": "Concrete unit registrations or top-level transaction orchestration."
+    },
+    "antiPatterns": [
+      "Never duplicate pool range or recipient resolution logic across individual pool action units."
+    ]
+  },
+  "src/rulesets/dnd35e/combat/pool_actions/pool_units_combat.ts": {
+    "domain": "D&D 3.5e: Layer 5 — Combat, Maneuvers & Damage",
+    "tier": "tier2_cartridge",
+    "responsibility": "Self-contained combat PoolActionUnit implementations (Turn/Rebuke Undead, AoE bursts, smite, rays, touch attacks, breath modes, immediate reactions/interceptions).",
+    "canonicalEntryPoints": [
+      "turnOrRebukeUndeadUnit",
+      "aoeDamageBurstUnit",
+      "armSmiteUnit",
+      "rangedTouchRayUnit",
+      "meleeTouchHpThresholdDeathUnit",
+      "meleeSaveOrEffectUnit",
+      "breathWeaponModeUnit",
+      "toggleMetaBreathUnit",
+      "rollRerollUnit",
+      "immediateSelfStatusUnit",
+      "immediateEvadeTeleportUnit",
+      "allyAttackInterceptUnit",
+      "lethalStabilizeInterceptUnit"
+    ],
+    "ownershipBoundary": {
+      "includes": "Combat/tactical/reaction PoolActionUnit validate/execute handlers.",
+      "excludes": "Buff/healing units, subsystem units, or top-level pool fuel commits."
+    },
+    "antiPatterns": [
+      "Never mutate pool charges or action budgets inside individual PoolActionUnit handlers; rely on pool_ability_resolver's runValidatedAction commit phase."
+    ]
+  },
+  "src/rulesets/dnd35e/combat/pool_actions/pool_units_buffs_healing.ts": {
+    "domain": "D&D 3.5e: Layer 5 — Combat, Maneuvers & Damage",
+    "tier": "tier2_cartridge",
+    "responsibility": "Self-contained buff, healing, Wild Shape, reserve, negative-level, and animate-corpse PoolActionUnit implementations.",
+    "canonicalEntryPoints": [
+      "aoeAllyBuffUnit",
+      "selfHealUnit",
+      "spellSlotSacrificeBuffUnit",
+      "modalAllocationBuffUnit",
+      "statusBuffUnit",
+      "shedNegativeLevelWillUnit",
+      "aoeRemoveNegativeLevelsTurningUnit",
+      "armDeclaredRollBonusUnit",
+      "wildShapeUnit",
+      "reserveSaveOrConditionUnit",
+      "conSacrificeTouchHealUnit",
+      "animateCorpseZoneUnit"
+    ],
+    "ownershipBoundary": {
+      "includes": "Buff, healing, transformation, and reserve PoolActionUnit validate/execute handlers.",
+      "excludes": "Combat burst/smite units, subsystem units, or pool charge deductions."
+    },
+    "antiPatterns": [
+      "Never commit resource costs inside execute; return failure diagnostics cleanly for Rule #22."
+    ]
+  },
+  "src/rulesets/dnd35e/combat/pool_actions/pool_units_subsystems.ts": {
+    "domain": "D&D 3.5e: Layer 5 — Combat, Maneuvers & Damage",
+    "tier": "tier2_cartridge",
+    "responsibility": "Self-contained subsystem PoolActionUnit implementations (senses, social attacks, taint, incarnum, mindblade, rituals, psionic focus, maneuver recovery, SLA casting).",
+    "canonicalEntryPoints": [
+      "senseOverlayUnit",
+      "proximitySenseSweepUnit",
+      "opposedSocialAttackUnit",
+      "modifyTaintUnit",
+      "essentiaCapacityOverrideUnit",
+      "manifestWeaponActionUnit",
+      "reshapeSoulmeldUnit",
+      "performRitualUnit",
+      "gainPsionicFocusUnit",
+      "recoverSingleManeuverUnit",
+      "castSlaSpellUnit"
+    ],
+    "ownershipBoundary": {
+      "includes": "Cross-subsystem PoolActionUnit validate/execute handlers delegating to their owning resolvers.",
+      "excludes": "Direct duplication of incarnum/psionics/maneuver/SLA resolution logic."
+    },
+    "antiPatterns": [
+      "Keep handlers thin and delegate subsystem math to their canonical module."
+    ]
+  },
+  "src/rulesets/dnd35e/combat/pool_actions/pool_action_registry.ts": {
+    "domain": "D&D 3.5e: Layer 5 — Combat, Maneuvers & Damage",
+    "tier": "tier2_cartridge",
+    "responsibility": "Exhaustive POOL_ACTION_UNITS registry and dispatch helpers (validatePoolActionUnit, executePoolActionUnit) eliminating switch (action.kind) scatter.",
+    "canonicalEntryPoints": [
+      "POOL_ACTION_UNITS",
+      "validatePoolActionUnit",
+      "executePoolActionUnit"
+    ],
+    "ownershipBoundary": {
+      "includes": "Exhaustive Record<PoolActionKind, PoolActionUnit> map and typed validate/execute dispatch.",
+      "excludes": "Implementing concrete action math directly inside the registry."
+    },
+    "antiPatterns": [
+      "Never bypass validatePoolActionUnit / executePoolActionUnit with inline switch (poolAction.kind) chains."
+    ]
+  },
+  "src/rulesets/dnd35e/families/tiered_race_synthesizer.ts": {
+    "domain": "D&D 3.5e: Layer 3 — Families & Tiered Synthesis",
+    "tier": "tier2_cartridge",
+    "responsibility": "Generic data-driven race tier synthesizer resolving default progression stage tables and synthesizing stats from creatureType templates without dragon/elemental branching.",
+    "canonicalEntryPoints": [
+      "resolveRaceDefaultStageTableId",
+      "synthesizeRaceFromProgressionTier"
+    ],
+    "ownershipBoundary": {
+      "includes": "Generic progression-tier race stage table lookup and stat/movement synthesis.",
+      "excludes": "Hardcoding family/creature-type IDs outside Tier 3 JSON definitions."
+    },
+    "antiPatterns": [
+      "Never add if (raceDef.creatureType === 'dragon' || 'elemental') branches in spawn or builder hydrators."
     ]
   }
 }

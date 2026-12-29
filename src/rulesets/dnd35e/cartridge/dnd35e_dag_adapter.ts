@@ -1,4 +1,5 @@
 import { DEFAULT_RENOWN_SKILL_MODIFIERS, type RenownTierSkillBonus } from '../../../constants/reputation.constants.ts';
+import { isOriginSuppressedByAntimagic } from '../modifiers/capability_units.ts';
 import { MOOD_BREAKING_MORALE_PENALTY, MOOD_ECSTATIC_MORALE_BONUS } from '../../../constants/personality.constants.ts';
 import { getComponent, isPlayerEntity } from '../../../core/ecs/ecs_core.ts';
 import { computeActorWantedSummary } from '../../../systems/crime.system.ts';
@@ -935,7 +936,7 @@ function evaluateDnD35eEntityDAGInternal(
     if (activeEffect.grantedModifiers && activeEffect.grantedModifiers.length > 0) {
       for (const gm of activeEffect.grantedModifiers) {
         const origin = (gm.origin ?? 'mundane') as StatModifier['origin'];
-        if (inAntimagicField && (origin === 'su' || origin === 'sp')) continue;
+        if (inAntimagicField && isOriginSuppressedByAntimagic(origin)) continue;
         extraModifiers.push({
           targetStat: gm.targetStat as StatModifier['targetStat'],
           value: gm.value,

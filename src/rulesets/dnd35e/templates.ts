@@ -2,6 +2,7 @@ import { computeAbilityModifier, computeEffectiveAbilityScore } from './abilitie
 import { buildPrerequisiteContextForActor } from './builder/builder_prereq_context.ts';
 import { evaluateEffectBundle } from './effect_bundle.ts';
 import { resolveDragonTierSnapshot } from './families/dragon_tier_effects.ts';
+import { isOriginSuppressedByAntimagic } from './modifiers/capability_units.ts';
 import { evaluatePrerequisiteAST } from './prerequisites.ts';
 import { mergeSlaUsesPerDay } from './races.ts';
 import { buildCreatureTypeAndSubtypeModifiers } from './semantic_tags.ts';
@@ -735,7 +736,7 @@ export function applyCreatureTemplate(
   const isPreExistingRacialOrTemplateSuSp = (m: StatModifier): boolean => {
     const sp = m.sourcePath ?? '';
     const isFromRaceOrTpl = sp.startsWith('race:') || sp.startsWith('template:');
-    return isFromRaceOrTpl && (m.origin === 'su' || m.origin === 'sp');
+    return isFromRaceOrTpl && isOriginSuppressedByAntimagic(m.origin);
   };
 
   const filteredBaseModifiers = (base.statModifiers ?? []).filter((m) => {

@@ -13,6 +13,7 @@ import {
   hydrateRaceAsArchetype
 } from '../archetype_resolver.ts';
 import { advanceMonsterByHitDice } from '../creature_advancement.ts';
+import { resolveRaceDefaultStageTableId } from '../families/tiered_race_synthesizer.ts';
 import { evaluateDnD35eEntityDAG } from './dnd35e_dag_adapter.ts';
 import { DND35E_BASE_AC } from '../modifiers.ts';
 import { aggregateProgressionChassis } from '../progression.ts';
@@ -155,10 +156,7 @@ export function onDnD35eEntitySpawned(state: GameState, entityId: EntityId): Gam
 
   const resolvedRace = dndData.raceId ? getDnD35Race(sysContent, dndData.raceId) : raceDef;
   if (template.lifeCycle === undefined && getComponent(nextState, entityId, ComponentType.LifeCycle) === undefined) {
-    const tierKind = resolvedRace?.rhdProgression?.tierSynthesizerKind;
-    const candidateStageTableId =
-      resolvedRace?.stageTableId ??
-      (tierKind === 'dragon' ? 'dragon_external' : tierKind === 'elemental' ? 'ageless' : dndData.raceId);
+    const candidateStageTableId = resolveRaceDefaultStageTableId(resolvedRace, sysContent, dndData.raceId);
     if (candidateStageTableId !== undefined && resolveLifeStageTable(nextState, candidateStageTableId) !== undefined) {
       nextState = addComponent(
         nextState,

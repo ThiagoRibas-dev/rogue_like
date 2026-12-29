@@ -4,12 +4,15 @@
 
 import { CONSOLE_ACTION_EFFECT_ID } from '../../../constants/protocol_keys.constants.ts';
 import { getComponent } from '../../../core/ecs/ecs_core.ts';
-import { getEntitiesAtPosition } from '../../../core/ecs/ecs_spatial.ts';
 import { reportActorActionBlocked } from '../../../systems/feedback.system.ts';
 import { addMessage, MessageLogCategory } from '../../../systems/message.system.ts';
-import { ComponentType, type FighterComponent } from '../../../types/components.types.ts';
+import {
+  enterTargetingMode,
+  pickLivingTargetAtPosition,
+  type TargetPickMode
+} from '../../../systems/targeting_primitives.ts';
+import { ComponentType } from '../../../types/components.types.ts';
 import type { EntityId, GameState } from '../../../types/game-state.types.ts';
-import { isHostile } from '../../../utils/faction.ts';
 import { executeDnD35eChargeAction, initiateDnD35eChargeTargeting } from '../combat/charge_resolver.ts';
 import { executeHarrierHarryCommand, HARRIER_COMMAND_RANGE_FT } from '../combat/harrier_orders.ts';
 import { executeDnD35eManeuverInitiation } from '../combat/maneuver_resolver.ts';
@@ -30,33 +33,9 @@ export function pickLivingTargetAtPos(
   state: Readonly<GameState>,
   actorId: EntityId,
   pos: { readonly x: number; readonly y: number; readonly z?: number | undefined },
-  mode: 'hostile_first' | 'hostile_only' | 'ally_only' | 'hostile_or_structural'
+  mode: TargetPickMode
 ): EntityId | undefined {
-  const occupants = getEntitiesAtPosition(state as GameState, pos.x, pos.y, pos.z ?? 0);
-  if (mode === 'hostile_only') {
-    return occupants.find((id) => {
-      const f = getComponent(state, id, ComponentType.Fighter) as FighterComponent | undefined;
-      return id !== actorId && f && f.hp > 0 && isHostile(state as GameState, actorId, id);
-    });
-  }
-  if (mode === 'ally_only') {
-    return occupants.find((id) => {
-      const f = getComponent(state, id, ComponentType.Fighter) as FighterComponent | undefined;
-      return f && f.hp > 0 && (id === actorId || !isHostile(state as GameState, actorId, id));
-    });
-  }
-  return (
-    occupants.find((id) => {
-      const f = getComponent(state, id, ComponentType.Fighter) as FighterComponent | undefined;
-      return id !== actorId && f && f.hp > 0 && isHostile(state as GameState, actorId, id);
-    }) ??
-    occupants.find((id) => {
-      if (id === actorId) return false;
-      const f = getComponent(state, id, ComponentType.Fighter) as FighterComponent | undefined;
-      if (f && f.hp > 0) return true;
-      return mode === 'hostile_or_structural' && getComponent(state, id, ComponentType.Structural) !== undefined;
-    })
-  );
+  return pickLivingTargetAtPosition(state, actorId, pos, mode);
 }
 
 /** Combat Charge handler (`charge`). */
@@ -112,23 +91,12 @@ export const martialManeuverHandler: DnD35eUseAbilityHandler<string> = {
     const pos = getComponent(state, actorId, ComponentType.Position);
     if (!pos) return { state, success: false };
     const reachBand = resolveActorMeleeReachBand(state, actorId);
-    return {
-      state: addMessage(
-        {
-          ...state,
-          targetingMode: {
-            active: true,
-            x: pos.x,
-            y: pos.y,
-            maxRangeTiles: Math.max(1, Math.floor(reachBand.maxReachFt / FEET_PER_GRID_SQUARE)),
-            context: { verb: 'initiate_maneuver', convertedSpellId: maneuverId }
-          }
-        },
-        `Select a melee target for ${mDef.name}.`,
-        MessageLogCategory.System
-      ),
-      success: true
-    };
+    return enterTargetingMode(state, actorId, {
+      initialPos: pos,
+      maxRangeTiles: Math.max(1, Math.floor(reachBand.maxReachFt / FEET_PER_GRID_SQUARE)),
+      context: { verb: 'initiate_maneuver', convertedSpellId: maneuverId },
+      promptMessage: `Select a melee target for ${mDef.name}.`
+    });
   },
   resolveTargetedActionCost: (state, _actorId, context) => ({
     allowed: true,
@@ -163,23 +131,12 @@ export const harrierHarryHandler: DnD35eUseAbilityHandler<true> = {
   execute(state, actorId) {
     const pos = getComponent(state, actorId, ComponentType.Position);
     if (!pos) return { state, success: false };
-    return {
-      state: addMessage(
-        {
-          ...state,
-          targetingMode: {
-            active: true,
-            x: pos.x,
-            y: pos.y,
-            maxRangeTiles: Math.floor(HARRIER_COMMAND_RANGE_FT / FEET_PER_GRID_SQUARE),
-            context: { verb: 'order_harry' }
-          }
-        },
-        'Select a hostile target within 30 ft for your Harrier to Harry.',
-        MessageLogCategory.System
-      ),
-      success: true
-    };
+    return enterTargetingMode(state, actorId, {
+      initialPos: pos,
+      maxRangeTiles: Math.floor(HARRIER_COMMAND_RANGE_FT / FEET_PER_GRID_SQUARE),
+      context: { verb: 'order_harry' },
+      promptMessage: 'Select a hostile target within 30 ft for your Harrier to Harry.'
+    });
   },
   resolveTargetedActionCost: () => ({ allowed: true, actionCost: 'swift' }),
   executeTargeted(state, actorId, targetPos) {
@@ -285,27 +242,16 @@ export const specialAttackUseAbilityHandler: DnD35eUseAbilityHandler<string> = {
     }
     const pos = getComponent(state, actorId, ComponentType.Position);
     if (!pos) return { state, success: false };
-    return {
-      state: addMessage(
-        {
-          ...state,
-          targetingMode: {
-            active: true,
-            x: pos.x,
-            y: pos.y,
-            maxRangeTiles: Math.max(1, Math.floor((unit.rangeFt || 30) / FEET_PER_GRID_SQUARE)),
-            context: {
-              verb: DND35E_SPECIAL_ATTACK_KEY.VerbSpecialAttack,
-              convertedSpellId: unit.id,
-              isOffensive: true
-            }
-          }
-        },
-        `Select a target within ${unit.rangeFt} ft for ${unit.name}.`,
-        MessageLogCategory.System
-      ),
-      success: true
-    };
+    return enterTargetingMode(state, actorId, {
+      initialPos: pos,
+      maxRangeTiles: Math.max(1, Math.floor((unit.rangeFt || 30) / FEET_PER_GRID_SQUARE)),
+      context: {
+        verb: DND35E_SPECIAL_ATTACK_KEY.VerbSpecialAttack,
+        convertedSpellId: unit.id,
+        isOffensive: true
+      },
+      promptMessage: `Select a target within ${unit.rangeFt} ft for ${unit.name}.`
+    });
   },
   resolveTargetedActionCost(state, actorId, context) {
     const unitId = context.convertedSpellId;

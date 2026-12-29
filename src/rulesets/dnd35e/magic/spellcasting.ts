@@ -2,6 +2,7 @@ import { rng } from '../../../core/rng.ts';
 import { computeAbilityModifier } from '../abilities.ts';
 import { rollD20 } from '../math/dice.ts';
 import { dndFloor } from '../math/multipliers.ts';
+import { CAPABILITY_UNITS, getCapabilityUnit } from '../modifiers/capability_units.ts';
 import type { CapabilityClassification } from '../types/dnd35e.types.ts';
 export * from './metamagic_dispel.ts';
 export * from './spell_effects.ts';
@@ -30,37 +31,8 @@ export interface CapabilityRuleDescriptor {
   readonly requiresConcentration: boolean;
 }
 
-/** Canonical D&D 3.5e `Spell` / `Ex` / `Sp` / `Su` classification matrix. */
-export const CAPABILITY_RULES: Readonly<Record<CapabilityClassification, CapabilityRuleDescriptor>> = {
-  spell: {
-    suppressedByAntimagic: true,
-    subjectToSpellResistance: true,
-    subjectToDispel: true,
-    provokesAoO: true,
-    requiresConcentration: true
-  },
-  sp: {
-    suppressedByAntimagic: true,
-    subjectToSpellResistance: true,
-    subjectToDispel: true,
-    provokesAoO: true,
-    requiresConcentration: true
-  },
-  su: {
-    suppressedByAntimagic: true,
-    subjectToSpellResistance: false,
-    subjectToDispel: false,
-    provokesAoO: false,
-    requiresConcentration: false
-  },
-  ex: {
-    suppressedByAntimagic: false,
-    subjectToSpellResistance: false,
-    subjectToDispel: false,
-    provokesAoO: false,
-    requiresConcentration: false
-  }
-};
+/** Canonical D&D 3.5e `Spell` / `Ex` / `Sp` / `Su` classification matrix (backed by `CAPABILITY_UNITS`). */
+export const CAPABILITY_RULES: Readonly<Record<CapabilityClassification, CapabilityRuleDescriptor>> = CAPABILITY_UNITS;
 
 /** State of a single Vancian prepared spell slot. */
 export interface PreparedSpellSlot {
@@ -189,9 +161,9 @@ export interface CastResolutionResult {
  * @returns Complete `CastResolutionResult`.
  */
 export function resolveCastPipeline(params: CastResolutionParams): CastResolutionResult {
-  const rules = CAPABILITY_RULES[params.classification];
+  const rules = getCapabilityUnit(params.classification);
 
-  if (params.classification === 'spell' && !canCastSpellOfLevel(params.keyAbilityScore, params.spellLevel)) {
+  if (!rules.validateKeyAbility(params.keyAbilityScore, Math.max(0, params.spellLevel))) {
     return {
       succeeded: false,
       failureReason: 'insufficient_ability_score',
@@ -200,7 +172,7 @@ export function resolveCastPipeline(params: CastResolutionParams): CastResolutio
     };
   }
 
-  if (params.inAntimagicField === true && rules.suppressedByAntimagic) {
+  if (rules.isSuppressedInAntimagic(params.inAntimagicField === true)) {
     return {
       succeeded: false,
       failureReason: 'antimagic_suppressed',
@@ -275,7 +247,7 @@ export function resolveCastPipeline(params: CastResolutionParams): CastResolutio
   }
 
   const targetSr = params.targetSpellResistance ?? 0;
-  if (rules.subjectToSpellResistance && targetSr > 0) {
+  if (rules.checksSpellResistance(targetSr > 0)) {
     const clMod = params.casterLevel + (params.spellPenetrationBonus ?? 0);
     const srRoll = rollD20('caster_level_check', clMod, params.forcedSrRoll);
     if (srRoll.total < targetSr) {

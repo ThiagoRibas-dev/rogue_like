@@ -12,6 +12,7 @@ import { addComponent, getComponent, removeComponent, isPlayerEntity } from '../
 import { resolveEntityDisplayName } from '../../../core/ecs/ecs_display.ts';
 import { addFloatingText } from '../../../systems/damage.system.ts';
 import { addMessage, MessageLogCategory } from '../../../systems/message.system.ts';
+import { getPoolActionDescriptor } from './pool_action_descriptors.ts';
 import {
   ComponentType,
   type ControllerLinkComponent,
@@ -556,7 +557,11 @@ export function evaluateLethalDamageInterception(params: {
       if (poolEntry.current <= 0) continue;
       const poolDesc = findActorResourcePoolDescriptor(currentDndForPool, poolId, interceptSys, currentStatusForPool);
       const poolAction = poolDesc?.poolDesc.poolAction;
-      if (poolAction?.kind !== 'lethal_stabilize_intercept') continue;
+      if (
+        getPoolActionDescriptor(poolAction)?.reactionFamily !== 'lethal_stabilize_intercept' ||
+        poolAction?.kind !== 'lethal_stabilize_intercept'
+      )
+        continue;
       if (preHitHp < poolAction.minPreviousHp) continue;
 
       let nextBudget = currentDndForPool.actionBudget;

@@ -1,4 +1,5 @@
 import { isSpellAlignmentAllowedForActor } from '../builder/builder_spells.ts';
+import { resolveClassSpellAcquisitionMode } from '../magic/spell_acquisition_mode.ts';
 import { collectActorDomainSpellIds } from '../magic/spellbook_slots.ts';
 import { collectClassFeaturesUpToLevel, computeEffectiveClassCastingLevel, getClassLevelRow } from '../progression.ts';
 import { isActivationConditionMet, parseParameterizedFeatId } from '../effect_bundle.ts';
@@ -255,15 +256,8 @@ export function buildActorSpellbooksByClass(
       .filter((n) => !Number.isNaN(n));
     const maxCastableSpellLevel = slotLevels.length > 0 ? Math.max(...slotLevels) : -1;
 
-    const spellAcquisitionMode:
-      'spellbook_scribed' | 'spontaneous_known' | 'prayerbook_full_list' | 'spontaneous_full_list' =
-      classDef.spellAcquisitionMode && classDef.spellAcquisitionMode !== 'none'
-        ? classDef.spellAcquisitionMode
-        : classDef.castingTradition === 'divine' && classDef.castingMode === 'prepared'
-          ? 'prayerbook_full_list'
-          : classDef.castingMode === 'spontaneous'
-            ? 'spontaneous_known'
-            : 'spellbook_scribed';
+    const rawSpellMode = resolveClassSpellAcquisitionMode(classDef);
+    const spellAcquisitionMode = rawSpellMode === 'none' ? 'spellbook_scribed' : rawSpellMode;
 
     const knownSet = new Set<string>();
     const expandedSpellLevels = collectFeatExpandedClassSpells(classDef, feats, suppressedBundleIds, sysContent);

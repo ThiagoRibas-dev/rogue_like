@@ -4,27 +4,25 @@
  */
 
 import { getComponent, queryEntities } from '../../../core/ecs/ecs_core.ts';
-import { getEntitiesAtPosition } from '../../../core/ecs/ecs_spatial.ts';
 import { addMessage, MessageLogCategory } from '../../../systems/message.system.ts';
 import { reportActorActionBlocked } from '../../../systems/feedback.system.ts';
+import { collectTargetsInScope } from '../../../systems/targeting_primitives.ts';
 import {
   ComponentType,
   type FieldComponent,
-  type FighterComponent,
   type PositionComponent,
   type StatusEffectsComponent
 } from '../../../types/components.types.ts';
 import type { EntityId, GameState } from '../../../types/game-state.types.ts';
 import { isHostile } from '../../../utils/faction.ts';
-import { computeAbilityModifier, computeEffectiveAbilityScore } from '../abilities.ts';
 import { processDnD35eDamage } from '../cartridge/dnd35e_combat_adapter.ts';
+import { resolveActorSaveModifierFromDAG } from '../combat/save_modifier_helper.ts';
 import { resolveActorSavingThrow } from '../combat/saving_throw_resolver.ts';
+import { getCapabilityUnit } from '../modifiers/capability_units.ts';
 import { aggregateProgressionChassis } from '../progression.ts';
 import { measureDnD35Distance3DFt } from '../spatial/grid_geometry.ts';
 import { getDnD35EntityData } from '../srd_registry.ts';
-import { DND35E_STAT_TARGET } from '../constants/protocol_keys.constants.ts';
-import { resolveTypedModifiers } from '../modifiers/stacking_engine.ts';
-import { type AbilityId, type DnD35EntityData } from '../types/dnd35e.types.ts';
+import { type CapabilityClassification } from '../types/dnd35e.types.ts';
 import { type DnD35SystemContent } from '../types/dnd35e_system.types.ts';
 import type { DnD35EffectBundle } from '../types/system/effect_system.types.ts';
 import type { DnD35SpellDefinition, DnD35SpellEffectUnit } from '../types/system/spell_system.types.ts';
@@ -38,7 +36,7 @@ export interface DeclarativeMagicDispatchParams {
   readonly effectId: string;
   readonly displayName: string;
   readonly level: number;
-  readonly classification: 'spell' | 'sp' | 'su';
+  readonly classification: CapabilityClassification;
   readonly duration: string;
   readonly targetPos: { readonly x: number; readonly y: number; readonly z?: number | undefined };
   readonly targetScope: 'self' | 'single_creature' | 'ally' | 'enemy' | 'area' | 'creature' | 'object';
@@ -78,22 +76,7 @@ export function isActorUnderSpatialSuppression(
   return false;
 }
 
-/** Computes a save modifier for an actor from chassis base save, ability modifier, and static modifiers. */
-function computeSaveModifier(dndData: DnD35EntityData, saveType: 'fort' | 'ref' | 'will'): number {
-  const chassis = aggregateProgressionChassis(dndData.tracks, 0, dndData.levelAdjustment ?? 0);
-  const ab: AbilityId = saveType === 'fort' ? 'con' : saveType === 'ref' ? 'dex' : 'wis';
-  const score = computeEffectiveAbilityScore(dndData.abilityScores[ab]);
-  const abMod = score === null ? 0 : computeAbilityModifier(score);
-  const modBonus = resolveTypedModifiers(
-    (dndData.statModifiers ?? []).filter(
-      (m) =>
-        m.targetStat === `save_${saveType}` || m.targetStat === saveType || m.targetStat === DND35E_STAT_TARGET.SaveAll
-    )
-  );
-  return chassis.baseSaves[saveType] + abMod + modBonus;
-}
-
-/** Resolves all living targets in scope around `targetPos`. */
+/** Resolves all living targets in scope around `targetPos` via Tier 1 `collectTargetsInScope`. */
 function collectTargetEntityIds(
   state: Readonly<GameState>,
   casterId: EntityId,
@@ -101,29 +84,32 @@ function collectTargetEntityIds(
   targetPos: { readonly x: number; readonly y: number; readonly z?: number | undefined },
   areaRadiusFt: number
 ): ReadonlyArray<EntityId> {
-  if (targetScope === 'self') return [casterId];
-  const tz = targetPos.z ?? 0;
-  if (areaRadiusFt > 0 && targetScope === 'area') {
-    const out: EntityId[] = [];
-    for (const eid of queryEntities(state, [ComponentType.Fighter, ComponentType.Position])) {
-      const f = getComponent(state, eid, ComponentType.Fighter) as FighterComponent | undefined;
-      const p = getComponent(state, eid, ComponentType.Position) as PositionComponent | undefined;
-      if (!f || f.hp <= 0 || !p || (p.z ?? 0) !== tz) continue;
-      if (measureDnD35Distance3DFt(targetPos.x, targetPos.y, tz, p.x, p.y, p.z ?? 0) <= areaRadiusFt) {
-        out.push(eid);
-      }
-    }
-    return out;
-  }
-  const atTile = getEntitiesAtPosition(state, targetPos.x, targetPos.y, tz);
-  const filtered = atTile.filter((eid) => {
-    const f = getComponent(state, eid, ComponentType.Fighter) as FighterComponent | undefined;
-    if (!f || f.hp <= 0) return false;
-    if (targetScope === 'enemy') return isHostile(state, casterId, eid);
-    if (targetScope === 'ally') return !isHostile(state, casterId, eid);
+  return collectTargetsInScope(state, casterId, targetScope, targetPos, areaRadiusFt, measureDnD35Distance3DFt);
+}
+
+/**
+ * Read-only Zone 1 preflight verifying that `units` include a spatial field or at least one valid target exists.
+ */
+export function hasValidDeclarativeMagicTarget(params: {
+  readonly state: Readonly<GameState>;
+  readonly casterId: EntityId;
+  readonly targetScope: DeclarativeMagicDispatchParams['targetScope'];
+  readonly targetPos: { readonly x: number; readonly y: number; readonly z?: number | undefined };
+  readonly areaRadiusFt?: number | undefined;
+  readonly units: ReadonlyArray<DnD35SpellEffectUnit>;
+}): boolean {
+  if (params.units.some((u) => u.type === 'spatial_field')) {
     return true;
-  });
-  return filtered.length > 0 ? filtered : targetScope === 'ally' ? [casterId] : [];
+  }
+  return (
+    collectTargetEntityIds(
+      params.state,
+      params.casterId,
+      params.targetScope,
+      params.targetPos,
+      params.areaRadiusFt ?? 0
+    ).length > 0
+  );
 }
 
 /** Dispatches declarative `spellEffectUnits` and `effectBundle` from Pact, Shadow, or Truename abilities. */
@@ -131,6 +117,7 @@ export function applyDeclarativeMagicEffects(params: DeclarativeMagicDispatchPar
   readonly state: GameState;
   readonly hitCount: number;
   readonly blockedBySrCount: number;
+  readonly noValidTarget: boolean;
 } {
   let runningState = params.state;
   const fieldUnits = params.units.filter((u) => u.type === 'spatial_field');
@@ -149,7 +136,8 @@ export function applyDeclarativeMagicEffects(params: DeclarativeMagicDispatchPar
         logMessage: `${params.displayName}: No valid target at destination.`
       }),
       hitCount: 0,
-      blockedBySrCount: 0
+      blockedBySrCount: 0,
+      noValidTarget: true
     };
   }
 
@@ -221,8 +209,7 @@ export function applyDeclarativeMagicEffects(params: DeclarativeMagicDispatchPar
       continue;
     }
     const checkSr =
-      params.allowsSpellResistance &&
-      params.classification !== 'su' &&
+      getCapabilityUnit(params.classification).checksSpellResistance(params.allowsSpellResistance) &&
       tid !== params.casterId &&
       isHostile(runningState, params.casterId, tid);
     if (checkSr) {
@@ -247,12 +234,11 @@ export function applyDeclarativeMagicEffects(params: DeclarativeMagicDispatchPar
 
     const saveResultByUnitId: Record<string, boolean> = {};
     if (params.saveType !== 'none' && params.saveEffect !== 'none') {
-      const targetDnd = getDnD35EntityData(runningState, tid);
       const saveRes = resolveActorSavingThrow({
         state: runningState,
         entityId: tid,
         saveType: params.saveType,
-        saveModifier: computeSaveModifier(targetDnd, params.saveType),
+        saveModifier: resolveActorSaveModifierFromDAG(runningState, tid, params.saveType),
         dc: params.saveDc,
         saveEffect: params.saveEffect,
         effectId: params.effectId,
@@ -292,7 +278,7 @@ export function applyDeclarativeMagicEffects(params: DeclarativeMagicDispatchPar
   if (hitCount > 0) {
     runningState = processDnD35eDamage(runningState);
   }
-  return { state: runningState, hitCount, blockedBySrCount };
+  return { state: runningState, hitCount, blockedBySrCount, noValidTarget: false };
 }
 
 /** Checks whether any active `StatusEffectsComponent` entry on any entity matches `statusPrefix`. */

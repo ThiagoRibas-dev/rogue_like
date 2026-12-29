@@ -12,6 +12,7 @@ import { getTileDefAt, isInMapBounds } from '../../../map/map_accessor.ts';
 import { syncEquipmentSlotOverlayLocks } from '../../../systems/inventory/equipment_slots.ts';
 import { reportActorActionBlocked } from '../../../systems/feedback.system.ts';
 import { addMessage, MessageLogCategory } from '../../../systems/message.system.ts';
+import { enterTargetingMode } from '../../../systems/targeting_primitives.ts';
 import {
   evaluateTileTraversal,
   displaceEntityStep,
@@ -933,23 +934,12 @@ export function initiateSoulmeldTeleportTargeting(
     }
   }
 
-  return {
-    state: addMessage(
-      {
-        ...state,
-        targetingMode: {
-          active: true,
-          x: pos.x,
-          y: pos.y,
-          maxRangeTiles: resolved.maxRangeTiles,
-          context: { verb: DND35E_INCARNUM_KEY.VerbSoulmeldTeleport, spellId: meldId }
-        }
-      },
-      `${meldDef.name}: Select teleport destination within ${resolved.maxRangeFt} ft.`,
-      MessageLogCategory.System
-    ),
-    success: true
-  };
+  return enterTargetingMode(state, entityId, {
+    initialPos: pos,
+    maxRangeTiles: resolved.maxRangeTiles,
+    context: { verb: DND35E_INCARNUM_KEY.VerbSoulmeldTeleport, spellId: meldId },
+    promptMessage: `${meldDef.name}: Select teleport destination within ${resolved.maxRangeFt} ft.`
+  });
 }
 
 function isValidSoulmeldTeleportDestination(

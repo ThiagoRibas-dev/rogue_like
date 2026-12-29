@@ -31,6 +31,7 @@ import {
 import { aggregateProgressionChassis, buildHitDieTrackFromClass } from '../progression.ts';
 import { DND35E_TRAIT_TAG } from '../constants/protocol_keys.constants.ts';
 import { applyRaceToActorChassis } from '../races.ts';
+import { resolveRaceDefaultStageTableId } from '../families/tiered_race_synthesizer.ts';
 import { applyCreatureTemplate } from '../templates.ts';
 import { syncActorIncarnumState } from '../magic/incarnum.ts';
 import {
@@ -477,11 +478,11 @@ export function applyCharacterCreationToPlayer(
   runningState = evaluateActorGearInvariants(runningState, entityId);
 
   if (getComponent(runningState, entityId, ComponentType.LifeCycle) === undefined) {
-    const tierKind = raceDef.rhdProgression?.tierSynthesizerKind;
-    const candidateStageTableId =
-      raceDef.stageTableId ??
-      (tierKind === 'dragon' ? 'dragon_external' : tierKind === 'elemental' ? 'ageless' : draft.raceId);
-    if (resolveLifeStageTable(runningState, candidateStageTableId) !== undefined) {
+    const candidateStageTableId = resolveRaceDefaultStageTableId(raceDef, sysContent, draft.raceId);
+    if (
+      candidateStageTableId !== undefined &&
+      resolveLifeStageTable(runningState, candidateStageTableId) !== undefined
+    ) {
       const createdDnd = getDnD35EntityData(runningState, entityId);
       runningState = addComponent(
         runningState,

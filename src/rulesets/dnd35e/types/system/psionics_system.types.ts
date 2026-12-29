@@ -1,11 +1,17 @@
 import { z } from 'zod';
-import { ContentSourceOriginSchema, DnD35DamageTypeSchema } from './base_system.types.ts';
+import {
+  ContentSourceOriginSchema,
+  DnD35ActiveActionCostSchema,
+  DnD35DamageTypeSchema,
+  DnD35OptionalSaveTypeSchema
+} from './base_system.types.ts';
 import {
   DnD35DeclarativeModifierSchema,
   DnD35EffectLifecycleDescriptorSchema,
   DnD35PlanarTransitDescriptorSchema,
   DnD35WishLikeDescriptorSchema
 } from './effect_system.types.ts';
+import { DnD35SpellEffectUnitSchema } from './spell_system.types.ts';
 
 /** Canonical XPH Psionic discipline identifiers. */
 export const DnD35PsionicDisciplineSchema = z.enum([
@@ -57,7 +63,7 @@ export const DnD35PsionicPowerDefinitionSchema = z.object({
   subdiscipline: z.string().optional(),
   level: z.number().int().min(1).max(9),
   basePpCost: z.number().int().positive(),
-  manifestingTime: z.enum(['standard', 'move', 'full_round', 'swift', 'immediate', 'free']).default('standard'),
+  manifestingTime: DnD35ActiveActionCostSchema.default('standard'),
   rangeType: z.enum(['personal', 'touch', 'close', 'medium', 'long', 'fixed_ft', 'unlimited']).default('close'),
   rangeFt: z.number().int().nonnegative().optional(),
   areaShape: z.enum(['single', 'cone', 'burst_self']).default('single'),
@@ -66,7 +72,7 @@ export const DnD35PsionicPowerDefinitionSchema = z.object({
     .enum(['self', 'creature', 'ally', 'hostile', 'area_enemies', 'area_allies', 'area_all'])
     .default('creature'),
   descriptors: z.array(z.string()).default([]),
-  saveType: z.enum(['none', 'fort', 'ref', 'will']).default('none'),
+  saveType: DnD35OptionalSaveTypeSchema.default('none'),
   saveEffect: z.enum(['negates', 'half', 'partial', 'none']).default('negates'),
   saveModifierBonus: z.number().int().default(0),
   allowsPowerResistance: z.boolean().default(true),
@@ -98,6 +104,7 @@ export const DnD35PsionicPowerDefinitionSchema = z.object({
   wishDescriptor: DnD35WishLikeDescriptorSchema.optional(),
   augmentation: DnD35PsionicAugmentationSchema.optional(),
   immediateReaction: DnD35PsionicImmediateReactionSchema.optional(),
+  effectUnits: z.array(DnD35SpellEffectUnitSchema).default([]),
   description: z.string()
 });
 export type DnD35PsionicPowerDefinition = z.infer<typeof DnD35PsionicPowerDefinitionSchema>;

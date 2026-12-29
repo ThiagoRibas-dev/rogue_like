@@ -10,6 +10,7 @@ import {
 } from '../../../types/components.types.ts';
 import type { EntityId, GameState } from '../../../types/game-state.types.ts';
 import { exposeActorToAffliction } from '../afflictions/affliction_exposure.ts';
+import { resolveAfflictionBehaviorProfile } from '../afflictions/affliction_profile.ts';
 import { evaluateDiceExpression } from '../math/dice.ts';
 import { getDnD35SystemContent } from '../types/dnd35e_system.types.ts';
 
@@ -122,7 +123,10 @@ export function applyAndConsumeWeaponCoatingOnHit(
     const poisons = getDnD35SystemContent(nextState.campaign)?.poisons;
     const resolvedPoisonId =
       coating.poisonId ??
-      Object.values(poisons ?? {}).find((p) => p.kind === 'poison' && p.deliveryVectors.includes('injury'))?.id;
+      Object.values(poisons ?? {}).find((p) => {
+        const prof = resolveAfflictionBehaviorProfile(p);
+        return prof.baseStatusId === 'poison' && prof.craftableAsToxin && p.deliveryVectors.includes('injury');
+      })?.id;
     if (resolvedPoisonId !== undefined) {
       const expRes = exposeActorToAffliction({
         state: nextState,

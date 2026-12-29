@@ -20,7 +20,9 @@ import { isHostile } from '../../../utils/faction.ts';
 import { parseParameterizedFeatId } from '../effect_bundle.ts';
 import { resolveEffectiveItemDefinition } from '../equipment/item_inheritance.ts';
 import { resolveEffectiveArmorStats } from '../equipment/special_materials.ts';
+import { consumeActionCostFromBudget } from '../action_economy.ts';
 import { DND35E_RELATION_TAG, DND35E_RULE_KEY } from '../constants/protocol_keys.constants.ts';
+import { computeScalingRangeTiles } from './magic_range.ts';
 import { getSpontaneousMetamagicActionType, type MetamagicSpellModifiers } from './metamagic_dispel.ts';
 import { computeClassLevelSlotSummaries, reconcilePreparedSlots } from './spellbook_slots.ts';
 
@@ -29,7 +31,6 @@ export {
   matchesTargetCategoryFilter,
   predictSpellAoEVictims
 } from './target_category_filter.ts';
-import { FEET_PER_GRID_SQUARE } from '../spatial/grid_geometry.ts';
 import {
   getDnD35EntityData,
   getDnD35ItemDefinition,
@@ -47,7 +48,7 @@ import {
   type DnD35SystemContent,
   getDnD35SystemContent
 } from '../types/dnd35e_system.types.ts';
-import type { DnD35SpellDefinition } from '../types/system/spell_system.types.ts';
+import type { DnD35SpellDefinition, DnD35SpellEffectUnit } from '../types/system/spell_system.types.ts';
 import type { WishEffectRequest } from './wish_effect_resolver.ts';
 
 /** Context payload describing a player or AI spell cast request. */
@@ -110,15 +111,7 @@ export function computeSpellRangeTiles(
   if (range === 'touch' && !projectTouch) return 1;
   if (range === 'unlimited') return 999;
   const effectiveRange = range === 'touch' && projectTouch ? 'close' : range;
-  const rangeFt =
-    effectiveRange === 'close'
-      ? 25 + Math.floor(casterLevel / 2) * 5
-      : effectiveRange === 'medium'
-        ? 100 + casterLevel * 10
-        : effectiveRange === 'long'
-          ? 400 + casterLevel * 40
-          : 25;
-  return Math.max(1, Math.floor((rangeFt * rangeMultiplier) / FEET_PER_GRID_SQUARE));
+  return computeScalingRangeTiles(effectiveRange, Math.max(1, casterLevel), undefined, rangeMultiplier);
 }
 
 /** Summarizes metamagic flags and slot/range/area adjustments from active feat and rod IDs. */
@@ -722,23 +715,13 @@ export function consumeSpellActionBudget(
   readonly allowed: boolean;
   readonly budget?: DnD35ActionBudget | undefined;
   readonly shortLabel?: string | undefined;
-  readonly reason?: string;
+  readonly reason?: string | undefined;
 } {
   if (!budget) return { allowed: true };
 
   const effectiveCastingTime = resolveMetamagicEffectiveCastingTime(castingTime, meta);
   if (meta.isQuickened || effectiveCastingTime === 'swift' || effectiveCastingTime === 'immediate') {
-    if (budget.swiftRemaining < 1) {
-      return {
-        allowed: false,
-        shortLabel: 'No Swift Action',
-        reason: 'No Swift action remaining this round.'
-      };
-    }
-    return {
-      allowed: true,
-      budget: { ...budget, swiftRemaining: budget.swiftRemaining - 1, hasActedThisRound: true }
-    };
+    return consumeActionCostFromBudget(budget, effectiveCastingTime === 'immediate' ? 'immediate' : 'swift');
   }
 
   const hasTimeIncrease = meta.hasTimeIncreasingNonQuickenMetamagic ?? meta.hasNonQuickenMetamagic;
@@ -746,45 +729,10 @@ export function consumeSpellActionBudget(
     ? 'standard'
     : getSpontaneousMetamagicActionType(isSpontaneous, hasTimeIncrease);
   if (effectiveCastingTime === 'full_round' || effectiveCastingTime === '1_round' || spMetaAction === 'full_round') {
-    if (budget.standardRemaining < 1 || budget.moveRemaining < 1 || budget.distanceMovedThisRoundFt > 5) {
-      return {
-        allowed: false,
-        shortLabel: 'No Full-Round Action',
-        reason: 'Requires a Full-Round Action (Standard + Move).'
-      };
-    }
-    return {
-      allowed: true,
-      budget: {
-        ...budget,
-        standardRemaining: 0,
-        moveRemaining: 0,
-        movementRemainingFt: 0,
-        canMoveFurtherThisRound: false,
-        hasActedThisRound: true
-      }
-    };
+    return consumeActionCostFromBudget(budget, 'full_round', { allowFiveFootStepBeforeFullRound: true });
   }
 
-  if (budget.standardRemaining < 1) {
-    return {
-      allowed: false,
-      shortLabel: 'No Standard Action',
-      reason: 'No Standard action remaining this round.'
-    };
-  }
-  const movedBeforeCast = budget.distanceMovedThisRoundFt > 0;
-  return {
-    allowed: true,
-    budget: {
-      ...budget,
-      standardRemaining: budget.standardRemaining - 1,
-      movementRemainingFt: movedBeforeCast ? 0 : budget.movementRemainingFt,
-      fiveFootStepAvailable: movedBeforeCast ? false : budget.fiveFootStepAvailable,
-      canMoveFurtherThisRound: movedBeforeCast ? budget.moveRemaining > 0 : budget.canMoveFurtherThisRound,
-      hasActedThisRound: true
-    }
-  };
+  return consumeActionCostFromBudget(budget, 'standard');
 }
 
 /** Expends the appropriate prepared or spontaneous daily spell slot on the caster's class spellbook. */
@@ -1043,4 +991,23 @@ export function buildCasterTargetRelationalTags(
   }
 
   return tags;
+}
+
+/**
+ * Returns `true` when an effect unit targets a tile/placement/field/corpse rather than a living occupant,
+ * allowing empty-tile targeting and pre-occupant placement dispatch across spells and psionic powers.
+ *
+ * @param u Declarative spell/power effect unit to inspect.
+ * @returns `true` if the unit is a placement, field, summon, terrain, fluid, corpse, or caster-transit unit.
+ */
+export function isPlacementOrFieldUnit(u: DnD35SpellEffectUnit): boolean {
+  return (
+    u.type === 'spatial_field' ||
+    u.type === 'summon' ||
+    u.type === 'terrain_sculpt' ||
+    u.type === 'fluid_spawn' ||
+    u.type === 'resurrection' ||
+    u.type === 'corpse_commune' ||
+    (u.type === 'planar_transit' && u.targetRole === 'caster')
+  );
 }

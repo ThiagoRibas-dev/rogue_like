@@ -1,5 +1,9 @@
 import { z } from 'zod';
-import { ContentSourceOriginSchema } from './base_system.types.ts';
+import {
+  ContentSourceOriginSchema,
+  DnD35ActiveActionCostSchema,
+  DnD35OptionalSaveTypeSchema
+} from './base_system.types.ts';
 import { DnD35EffectBundleSchema } from './effect_system.types.ts';
 import { DnD35SpellEffectUnitSchema } from './spell_system.types.ts';
 
@@ -24,13 +28,13 @@ export const DnD35ShadowMysteryDefinitionSchema = z.object({
   pathId: z.string().optional(),
   stepIndex: z.number().int().nonnegative().default(0),
   prerequisiteMysteryId: z.string().optional(),
-  castingTime: z.enum(['standard', 'move', 'full_round', 'swift', 'immediate', 'free']).default('standard'),
+  castingTime: DnD35ActiveActionCostSchema.default('standard'),
   rangeType: z.enum(['personal', 'touch', 'close', 'medium', 'long', 'fixed_ft']).default('personal'),
   rangeFt: z.number().int().nonnegative().optional(),
   targetScope: z.enum(['self', 'single_creature', 'ally', 'enemy', 'area']).default('self'),
   areaRadiusFt: z.number().int().nonnegative().optional(),
   duration: z.string().default('1 round/level'),
-  saveType: z.enum(['none', 'fort', 'ref', 'will']).default('none'),
+  saveType: DnD35OptionalSaveTypeSchema.default('none'),
   saveEffect: z.enum(['none', 'half', 'negates', 'partial']).default('none'),
   allowsSpellResistance: z.boolean().default(true),
   description: z.string(),

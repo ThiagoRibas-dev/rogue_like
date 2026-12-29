@@ -176,6 +176,33 @@ export function resolveResourcePoolEntry(
 }
 
 /**
+ * Read-only preflight check verifying whether `entityId` holds at least `amount` charges in `poolId`.
+ * Companion to `consumeResourcePool` for strict Rule #22 (`Validate → Execute → Commit`) workflows.
+ *
+ * @param state Readonly GameState.
+ * @param entityId Target entity ID.
+ * @param poolId Resource pool identifier (bare or namespaced `actor:*` / `item:*`).
+ * @param amount Number of charges required (default 1).
+ * @returns `{ allowed, resolvedKey?, entry? }` without mutating state.
+ */
+export function canConsumeResourcePool(
+  state: Readonly<GameState>,
+  entityId: EntityId,
+  poolId: string,
+  amount = 1
+): {
+  readonly allowed: boolean;
+  readonly resolvedKey?: string | undefined;
+  readonly entry?: ResourcePoolEntry | undefined;
+} {
+  const resolved = resolveResourcePoolEntry(state, entityId, poolId);
+  if (!resolved || resolved.entry.current < amount) {
+    return { allowed: false };
+  }
+  return { allowed: true, resolvedKey: resolved.resolvedKey, entry: resolved.entry };
+}
+
+/**
  * Consumes charges from a named resource pool on an entity's ResourcePoolComponent.
  *
  * @param state Current GameState.

@@ -17,6 +17,7 @@ import { getDnD35SystemContent } from '../types/dnd35e_system.types.ts';
 import { evaluateDnD35eEntityDAG } from '../cartridge/dnd35e_dag_adapter.ts';
 import { rollD20 } from '../math/dice.ts';
 import { resolveEntityDnD35Data, saveEntityDnD35Data } from '../skills/skill_verb_helpers.ts';
+import { resolveClassSpellAcquisitionMode } from './spell_acquisition_mode.ts';
 import type { DnD35SpellDefinition } from '../types/system/spell_system.types.ts';
 
 /** Canonical spell rarity tiers parsed from `DnD35SpellDefinition.tags` (`rarity:*`). */
@@ -101,7 +102,7 @@ function resolveSpellbookScribingClassIds(state: Readonly<GameState>, actorId: E
   for (const t of dndData.tracks) {
     if (t.levels <= 0) continue;
     const cls = sys?.classes[t.trackId];
-    if (cls?.spellAcquisitionMode === 'spellbook_scribed') {
+    if (resolveClassSpellAcquisitionMode(cls) === 'spellbook_scribed') {
       classIds.push(t.trackId);
     }
   }
@@ -154,7 +155,7 @@ export function spawnArcaneCasterSpellbookLoot(
       const cls = sys?.classes[t.trackId];
       return (
         scribingClassIds.includes(t.trackId) ||
-        cls?.spellAcquisitionMode === 'spellbook_scribed' ||
+        resolveClassSpellAcquisitionMode(cls) === 'spellbook_scribed' ||
         (cls?.isPrestige === true && cls.castingTradition === 'arcane')
       );
     })

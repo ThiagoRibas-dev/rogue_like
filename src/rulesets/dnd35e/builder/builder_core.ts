@@ -43,7 +43,6 @@ export {
   type FeatSlotPoolType,
   type FeatSlotDescriptor,
   type LevelUpFeatSlotOptions,
-  WIZARD_BONUS_ITEM_CREATION_AND_MASTERY_FEATS,
   buildOwnedFeatAcquisitionLevelMap,
   isFeatAllowedInSlot,
   computeFirstLevelFeatSlotBudget,

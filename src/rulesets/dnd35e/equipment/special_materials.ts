@@ -2,6 +2,7 @@ import type { ItemDefinition } from '../../../types/campaign/item.ts';
 import type { GameState } from '../../../types/game-state.types.ts';
 import { isMaterialMetallic } from '../../../utils/material_registry.ts';
 import { buildBypassTag, DR_BYPASS_KEY, MATERIAL_TAG_PREFIX } from '../constants/protocol_keys.constants.ts';
+import { classifyDnD35eItemRole } from './item_role.ts';
 import { dndFloor } from '../math/multipliers.ts';
 
 /**
@@ -229,8 +230,14 @@ export function resolveEffectiveArmorStats(
     rawMat === 'masterwork' ||
     tags.includes('masterwork');
 
-  const isShield = armorStats.armorCategory === 'shield' || armorStats.armorCategory === 'tower_shield';
-  const weightCat: ArmorWeightCategory = isShield ? 'shield' : armorStats.armorCategory;
+  const isShield = classifyDnD35eItemRole({ armorStats }).isShield;
+  const weightCat: ArmorWeightCategory = isShield
+    ? 'shield'
+    : armorStats.armorCategory === 'light' ||
+        armorStats.armorCategory === 'medium' ||
+        armorStats.armorCategory === 'heavy'
+      ? armorStats.armorCategory
+      : 'shield';
 
   let effectiveCategory: EffectiveArmorStats['effectiveCategory'] = armorStats.armorCategory;
   let maxDexDelta = 0;

@@ -27,6 +27,7 @@ import type {
 import { buildActorNaturalWeaponLimbs } from '../cartridge/dnd35e_equipped_item_dag.ts';
 import { buildNaturalLimbMagicTag, DND35E_NATURAL_LIMB_KEY } from '../constants/protocol_keys.constants.ts';
 import { resolveEffectiveItemDefinition, resolveEffectiveItemEnhancementBonus } from '../equipment/item_inheritance.ts';
+import { classifyDnD35eItemRole } from '../equipment/item_role.ts';
 import { measureFootprintToTileDistanceFt } from '../spatial/footprint_resolver.ts';
 import { FEET_PER_GRID_SQUARE, measureDnD35Distance3DFt } from '../spatial/grid_geometry.ts';
 import { getDnD35EntityData, getDnD35ItemsRegistry } from '../srd_registry.ts';
@@ -60,13 +61,13 @@ export function formatEquipmentSlotLabel(slot: EquipmentSlotInstance): string {
 export function itemMatchesOverlayFilter(def: DnD35ItemDefinition, filter: DnD35SubTargetFilter): boolean {
   if (filter === 'natural_weapon') return false;
   if (filter === 'any' || filter === 'item') return true;
+  const role = classifyDnD35eItemRole(def);
   if (filter === 'weapon' || filter === 'weapon_or_natural') {
-    return def.category === 'weapon' || def.weaponStats !== undefined;
+    return role.isWeapon;
   }
   if (!def.armorStats) return false;
-  const isShield = def.armorStats.armorCategory === 'shield' || def.armorStats.armorCategory === 'tower_shield';
   if (filter === 'armor_or_shield') return true;
-  return filter === 'shield' ? isShield : !isShield;
+  return filter === 'shield' ? role.isShield : !role.isShield;
 }
 
 /** Resolved natural-limb candidate metadata on a target entity. */

@@ -23,6 +23,7 @@ import type {
 import type { DnD35ResolvedStrikeProfile } from '../combat/attack_routine.ts';
 import { DND35E_INCARNUM_KEY } from '../constants/protocol_keys.constants.ts';
 import { resolveEffectiveItemDefinition } from '../equipment/item_inheritance.ts';
+import { classifyDnD35eItemRole } from '../equipment/item_role.ts';
 import { CHAKRA_SLOT_DEFINITIONS } from '../magic/incarnum.ts';
 import type { DnD35EntityData } from '../types/dnd35e.types.ts';
 import {
@@ -138,9 +139,10 @@ export function mapEntityItemToUI(
   const name = def?.name ?? itemComp.itemId.replace(/_/g, ' ');
   const renderable = getComponent(state, itemEntityId, ComponentType.Renderable);
   const slot = def?.equippable?.slot ?? 'held';
-  const isWeapon = def?.category === 'weapon' || slot === 'main_hand' || slot === 'off_hand' || slot === 'two_handed';
-  const isArmor = def?.category === 'armor' || slot === 'torso' || slot === 'body';
-  const isConsumable = def?.category === 'consumable' || def?.consumable !== undefined;
+  const role = classifyDnD35eItemRole(def, slot);
+  const isWeapon = role.isWeapon;
+  const isArmor = role.isArmorOrShield;
+  const isConsumable = role.isConsumable || def?.consumable !== undefined;
   const weight = def?.weight ?? DEFAULT_ITEM_WEIGHT_LBS;
   const metrics = [
     ...(def?.equippable?.attackBonus ? [{ label: 'Attack Bonus', value: `+${def.equippable.attackBonus}` }] : []),

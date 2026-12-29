@@ -5,6 +5,7 @@
  */
 
 import { getComponent } from '../../../core/ecs/ecs_core.ts';
+import { runValidatedAction } from '../../../systems/effects/action_transaction.ts';
 import { reportActorActionBlocked } from '../../../systems/feedback.system.ts';
 import { addMessage, MessageLogCategory } from '../../../systems/message.system.ts';
 import { getTurnsPerDay } from '../../../systems/world_clock.system.ts';
@@ -14,12 +15,18 @@ import { computeAbilityModifier, computeEffectiveAbilityScore } from '../abiliti
 import { consumeActionCostFromBudget } from '../action_economy.ts';
 import { DND35E_COMPONENT_TAG, DND35E_FIELD_TAG, DND35E_PACT_KEY } from '../constants/protocol_keys.constants.ts';
 import { rollD20 } from '../math/dice.ts';
+import { getCapabilityUnit } from '../modifiers/capability_units.ts';
 import { resolveTypedModifiers } from '../modifiers/stacking_engine.ts';
 import { getDnD35EntityData, setDnD35EntityData } from '../srd_registry.ts';
 import type { DnD35BoundVestigeState } from '../types/dnd35e.types.ts';
 import { getDnD35SystemContent } from '../types/dnd35e_system.types.ts';
 import type { DnD35PactAugmentationId } from '../types/system/pact_magic_system.types.ts';
-import { applyDeclarativeMagicEffects, isActorUnderSpatialSuppression } from './alternate_magic_helpers.ts';
+import {
+  applyDeclarativeMagicEffects,
+  hasValidDeclarativeMagicTarget,
+  isActorUnderSpatialSuppression
+} from './alternate_magic_helpers.ts';
+import { isEntityInAntimagicZone } from './antimagic_zone.ts';
 import {
   checkVestigeSpecialRequirements,
   resolveEffectiveBinderLevel,
@@ -201,78 +208,125 @@ export function executeVestigeGrantedAbility(
   const vestige = sys?.vestiges?.[vestigeId];
   const ability = vestige?.grantedAbilities.find((a) => a.abilityId === abilityId);
   if (!vestige || !ability) return { state, success: false };
-  const dndData = getDnD35EntityData(state, actorId);
-  const bound = (dndData.boundVestiges ?? []).find(
-    (b) => b.vestigeId === vestigeId && b.expiresAtTurn > state.globalTurn
-  );
-  if (!bound) return { state, success: false };
-  const cdUntil = bound.cooldownEndsTurnByAbilityId?.[abilityId] ?? 0;
-  if (cdUntil > state.globalTurn) {
-    return {
-      state: reportActorActionBlocked(state, actorId, {
-        headText: 'Recharging',
-        logMessage: `${ability.name}: Recharges in ${cdUntil - state.globalTurn} round(s).`
-      }),
-      success: false
-    };
-  }
-  let runningState = state;
-  if (dndData.actionBudget) {
-    const res = consumeActionCostFromBudget(dndData.actionBudget, ability.actionCost);
-    if (!res.allowed) return { state, success: false };
-    runningState = setDnD35EntityData(runningState, actorId, { ...dndData, actionBudget: res.budget });
-  }
-  const cdDelta = resolveTypedModifiers(
-    (dndData.statModifiers ?? []).filter((m) => m.targetStat === DND35E_PACT_KEY.PactCooldownStat)
-  );
-  const effCd =
-    ability.cooldownRounds > 0 ? Math.max(MIN_VESTIGE_COOLDOWN_WHEN_SET, ability.cooldownRounds + cdDelta) : 0;
-  if (effCd > 0) {
-    const latest = getDnD35EntityData(runningState, actorId);
-    const updated = (latest.boundVestiges ?? []).map((b) =>
-      b.vestigeId === vestigeId
-        ? {
-            ...b,
-            cooldownEndsTurnByAbilityId: {
-              ...(b.cooldownEndsTurnByAbilityId ?? {}),
-              [abilityId]: runningState.globalTurn + effCd
-            }
-          }
-        : b
-    );
-    runningState = setDnD35EntityData(runningState, actorId, { ...latest, boundVestiges: updated });
-  }
-  const binder = resolveEffectiveBinderLevel(dndData, sys);
-  const chaScore = computeEffectiveAbilityScore(dndData.abilityScores.cha);
-  const chaMod = chaScore === null ? 0 : computeAbilityModifier(chaScore);
-  const actorPos = getComponent(runningState, actorId, ComponentType.Position) as PositionComponent | undefined;
-  const resolvedPos =
-    targetPos ?? (actorPos ? { x: actorPos.x, y: actorPos.y, z: actorPos.z ?? 0 } : { x: 0, y: 0, z: 0 });
-  const dispatched = applyDeclarativeMagicEffects({
-    state: runningState,
-    casterId: actorId,
-    effectId: `${vestigeId}_${abilityId}`,
-    displayName: ability.name,
-    level: vestige.level,
-    classification: ability.abilityType === 'su' ? 'su' : 'sp',
-    duration: ability.duration,
-    targetPos: resolvedPos,
-    targetScope: ability.targetScope,
-    areaRadiusFt: ability.areaRadiusFt,
-    saveType: ability.saveType,
-    saveEffect: ability.saveEffect,
-    saveDc: 10 + Math.floor(binder.ebl / 2) + chaMod,
-    casterLevel: binder.ebl,
-    casterAbilityMod: chaMod,
-    allowsSpellResistance: ability.allowsSpellResistance,
-    units: ability.spellEffectUnits,
-    effectBundle: ability.effectBundle,
-    sysContent: sys ?? undefined,
-    sourcePathOverride: `${DND35E_PACT_KEY.SourcePathPrefix}${vestigeId}/${abilityId}`,
-    ...(options?.forcedSaveRoll !== undefined ? { forcedSaveRoll: options.forcedSaveRoll } : {})
+
+  return runValidatedAction({
+    state,
+    validate: (cleanState) => {
+      const dndData = getDnD35EntityData(cleanState, actorId);
+      const bound = (dndData.boundVestiges ?? []).find(
+        (b) => b.vestigeId === vestigeId && b.expiresAtTurn > cleanState.globalTurn
+      );
+      if (!bound) return { ok: false, state: cleanState };
+      if (
+        getCapabilityUnit(ability.abilityType).isSuppressedInAntimagic(isEntityInAntimagicZone(cleanState, actorId))
+      ) {
+        return {
+          ok: false,
+          state: reportActorActionBlocked(cleanState, actorId, {
+            headText: 'Antimagic',
+            logMessage: `${ability.name}: Suppressed by an Antimagic Field.`
+          })
+        };
+      }
+      const cdUntil = bound.cooldownEndsTurnByAbilityId?.[abilityId] ?? 0;
+      if (cdUntil > cleanState.globalTurn) {
+        return {
+          ok: false,
+          state: reportActorActionBlocked(cleanState, actorId, {
+            headText: 'Recharging',
+            logMessage: `${ability.name}: Recharges in ${cdUntil - cleanState.globalTurn} round(s).`
+          })
+        };
+      }
+      if (dndData.actionBudget) {
+        const res = consumeActionCostFromBudget(dndData.actionBudget, ability.actionCost);
+        if (!res.allowed) return { ok: false, state: cleanState };
+      }
+      const actorPos = getComponent(cleanState, actorId, ComponentType.Position) as PositionComponent | undefined;
+      const resolvedPos =
+        targetPos ?? (actorPos ? { x: actorPos.x, y: actorPos.y, z: actorPos.z ?? 0 } : { x: 0, y: 0, z: 0 });
+      if (
+        !hasValidDeclarativeMagicTarget({
+          state: cleanState,
+          casterId: actorId,
+          targetScope: ability.targetScope,
+          targetPos: resolvedPos,
+          areaRadiusFt: ability.areaRadiusFt,
+          units: ability.spellEffectUnits
+        })
+      ) {
+        return {
+          ok: false,
+          state: reportActorActionBlocked(cleanState, actorId, {
+            headText: 'No Target',
+            logMessage: `${ability.name}: No valid target at destination.`
+          })
+        };
+      }
+      return { ok: true, plan: { resolvedPos } };
+    },
+    execute: (cleanState, plan) => {
+      const dndData = getDnD35EntityData(cleanState, actorId);
+      const binder = resolveEffectiveBinderLevel(dndData, sys);
+      const chaScore = computeEffectiveAbilityScore(dndData.abilityScores.cha);
+      const chaMod = chaScore === null ? 0 : computeAbilityModifier(chaScore);
+      const dispatched = applyDeclarativeMagicEffects({
+        state: cleanState,
+        casterId: actorId,
+        effectId: `${vestigeId}_${abilityId}`,
+        displayName: ability.name,
+        level: vestige.level,
+        classification: ability.abilityType,
+        duration: ability.duration,
+        targetPos: plan.resolvedPos,
+        targetScope: ability.targetScope,
+        areaRadiusFt: ability.areaRadiusFt,
+        saveType: ability.saveType,
+        saveEffect: ability.saveEffect,
+        saveDc: 10 + Math.floor(binder.ebl / 2) + chaMod,
+        casterLevel: binder.ebl,
+        casterAbilityMod: chaMod,
+        allowsSpellResistance: ability.allowsSpellResistance,
+        units: ability.spellEffectUnits,
+        effectBundle: ability.effectBundle,
+        sysContent: sys ?? undefined,
+        sourcePathOverride: `${DND35E_PACT_KEY.SourcePathPrefix}${vestigeId}/${abilityId}`,
+        ...(options?.forcedSaveRoll !== undefined ? { forcedSaveRoll: options.forcedSaveRoll } : {})
+      });
+      return {
+        state: dispatched.state,
+        success: !dispatched.noValidTarget
+      };
+    },
+    commit: (executedState) => {
+      const latest = getDnD35EntityData(executedState, actorId);
+      const nextBudget = latest.actionBudget
+        ? consumeActionCostFromBudget(latest.actionBudget, ability.actionCost).budget
+        : undefined;
+      const cdDelta = resolveTypedModifiers(
+        (latest.statModifiers ?? []).filter((m) => m.targetStat === DND35E_PACT_KEY.PactCooldownStat)
+      );
+      const effCd =
+        ability.cooldownRounds > 0 ? Math.max(MIN_VESTIGE_COOLDOWN_WHEN_SET, ability.cooldownRounds + cdDelta) : 0;
+      const updatedVestiges =
+        effCd > 0
+          ? (latest.boundVestiges ?? []).map((b) =>
+              b.vestigeId === vestigeId
+                ? {
+                    ...b,
+                    cooldownEndsTurnByAbilityId: {
+                      ...(b.cooldownEndsTurnByAbilityId ?? {}),
+                      [abilityId]: executedState.globalTurn + effCd
+                    }
+                  }
+                : b
+            )
+          : latest.boundVestiges;
+      return setDnD35EntityData(executedState, actorId, {
+        ...latest,
+        ...(nextBudget !== undefined ? { actionBudget: nextBudget } : {}),
+        ...(updatedVestiges !== undefined ? { boundVestiges: updatedVestiges } : {})
+      });
+    }
   });
-  return {
-    state: dispatched.state,
-    success: dispatched.hitCount > 0 || dispatched.blockedBySrCount === 0
-  };
 }

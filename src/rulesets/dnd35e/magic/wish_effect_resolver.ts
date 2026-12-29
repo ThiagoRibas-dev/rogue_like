@@ -6,6 +6,7 @@
 
 import { getComponent } from '../../../core/ecs/ecs_core.ts';
 import { getEntitiesAtPosition } from '../../../core/ecs/ecs_spatial.ts';
+import { runValidatedAction } from '../../../systems/effects/action_transaction.ts';
 import { addMessage, MessageLogCategory } from '../../../systems/message.system.ts';
 import { ComponentType } from '../../../types/components.types.ts';
 import type { EntityId, GameState } from '../../../types/game-state.types.ts';
@@ -161,30 +162,60 @@ export function executeWishLikeEffect(params: {
     }
   }
 
-  const dupValidation = validateDuplicationRequest(state, effectName, descriptor, option, request, sys);
-  if (dupValidation) return dupValidation;
+  let failureReason: string | undefined;
+  let spentXpOut = 0;
+  let partialOut = false;
 
-  const nextState =
-    xpRequired > 0 ? evaluateAndSpendDnD35eXp(state, casterId, xpRequired, effectName, { dryRun: false }).state : state;
-
-  return resolveWishOptionOutcome({
-    state: nextState,
-    casterId,
-    resolvedTargetId,
-    targetPos,
-    effectId: params.effectId,
-    effectName,
-    option,
-    xpRequired,
-    casterOrManifesterLevel,
-    sourcePath,
-    sys,
-    ...(request?.abilityId !== undefined ? { abilityId: request.abilityId } : {}),
-    ...(request?.bonusAmount !== undefined ? { bonusAmount: request.bonusAmount } : {}),
-    ...(request?.duplicatedId !== undefined ? { duplicatedId: request.duplicatedId } : {}),
-    ...(request?.duplicatedClassId !== undefined ? { duplicatedClassId: request.duplicatedClassId } : {}),
-    ...(request?.linkedTargetIds !== undefined ? { linkedTargetIds: request.linkedTargetIds } : {}),
-    ...(params.duplicateSpell !== undefined ? { duplicateSpell: params.duplicateSpell } : {}),
-    ...(params.duplicatePower !== undefined ? { duplicatePower: params.duplicatePower } : {})
+  const tx = runValidatedAction({
+    state,
+    validate: (cleanState) => {
+      const dupValidation = validateDuplicationRequest(cleanState, effectName, descriptor, option, request, sys);
+      if (dupValidation) {
+        failureReason = dupValidation.reason;
+        return { ok: false, state: dupValidation.state };
+      }
+      return { ok: true, plan: option };
+    },
+    execute: (cleanState, validOption) => {
+      const outcome = resolveWishOptionOutcome({
+        state: cleanState,
+        casterId,
+        resolvedTargetId,
+        targetPos,
+        effectId: params.effectId,
+        effectName,
+        option: validOption,
+        xpRequired,
+        casterOrManifesterLevel,
+        sourcePath,
+        sys,
+        ...(request?.abilityId !== undefined ? { abilityId: request.abilityId } : {}),
+        ...(request?.bonusAmount !== undefined ? { bonusAmount: request.bonusAmount } : {}),
+        ...(request?.duplicatedId !== undefined ? { duplicatedId: request.duplicatedId } : {}),
+        ...(request?.duplicatedClassId !== undefined ? { duplicatedClassId: request.duplicatedClassId } : {}),
+        ...(request?.linkedTargetIds !== undefined ? { linkedTargetIds: request.linkedTargetIds } : {}),
+        ...(params.duplicateSpell !== undefined ? { duplicateSpell: params.duplicateSpell } : {}),
+        ...(params.duplicatePower !== undefined ? { duplicatePower: params.duplicatePower } : {})
+      });
+      if (!outcome.success) {
+        failureReason = outcome.reason;
+      } else {
+        spentXpOut = outcome.spentXp;
+        partialOut = outcome.partial;
+      }
+      return outcome;
+    },
+    commit: (executedState) =>
+      xpRequired > 0
+        ? evaluateAndSpendDnD35eXp(executedState, casterId, xpRequired, effectName, { dryRun: false }).state
+        : executedState
   });
+
+  return {
+    state: tx.state,
+    success: tx.success,
+    spentXp: tx.success ? spentXpOut : 0,
+    partial: tx.success ? partialOut : false,
+    ...(failureReason !== undefined ? { reason: failureReason } : {})
+  };
 }

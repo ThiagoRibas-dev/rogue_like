@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { ContentSourceOriginSchema } from './base_system.types.ts';
+import { ContentSourceOriginSchema, DnD35OptionalSaveTypeSchema } from './base_system.types.ts';
 import { DnD35EffectBundleSchema } from './effect_system.types.ts';
 import { DnD35SpellEffectUnitSchema } from './spell_system.types.ts';
 
@@ -11,7 +11,7 @@ export type DnD35TruenameLexicon = z.infer<typeof DnD35TruenameLexiconSchema>;
 export const DnD35TruenameUtteranceEffectModeSchema = z.object({
   summary: z.string(),
   targetScope: z.enum(['self', 'ally', 'enemy', 'creature', 'object', 'area']).default('creature'),
-  saveType: z.enum(['none', 'fort', 'ref', 'will']).default('none'),
+  saveType: DnD35OptionalSaveTypeSchema.default('none'),
   saveEffect: z.enum(['none', 'half', 'negates', 'partial']).default('none'),
   allowsSpellResistance: z.boolean().default(true),
   duration: z.string().default('5 rounds'),

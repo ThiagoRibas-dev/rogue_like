@@ -1,4 +1,4 @@
-import { synthesizeDragonFromRaceTier, synthesizeElementalFromRaceTier } from '../family_synthesizer.ts';
+import { synthesizeRaceFromProgressionTier } from '../families/tiered_race_synthesizer.ts';
 import { buildHitDieTrackFromClass, computeNpcClassCrContribution, NPC_CLASS_LEVEL_1_CR } from '../progression.ts';
 
 /** Fallback Challenge Rating (`1`) when neither `raceDef.cr` nor class progression tracks specify a CR. */
@@ -29,21 +29,13 @@ export function hydrateRaceAsArchetype(
     readonly classLevels?: ReadonlyArray<{ readonly classId: string; readonly levels: number }> | undefined;
   }
 ): DnD35Archetype {
-  if (options?.tierId) {
-    const kind =
-      raceDef.rhdProgression?.tierSynthesizerKind ??
-      (raceDef.creatureType === 'dragon' || raceDef.creatureType === 'elemental' ? raceDef.creatureType : undefined);
-    if (kind === 'dragon') {
-      return synthesizeDragonFromRaceTier(raceDef, options.tierId);
-    }
-    if (kind === 'elemental') {
-      return synthesizeElementalFromRaceTier(raceDef, options.tierId);
-    }
-  }
-
   const creatureTypes = systemContent?.['creatureTypes'] as Record<string, DnD35CreatureTypeEngine> | undefined;
   const classes = systemContent?.['classes'] as Record<string, DnD35ClassDefinition> | undefined;
   const ctEngine = creatureTypes?.[raceDef.creatureType];
+
+  if (options?.tierId && (raceDef.rhdProgression?.tiers.length ?? 0) > 0) {
+    return synthesizeRaceFromProgressionTier(raceDef, options.tierId, ctEngine);
+  }
 
   const baseHdCount = raceDef.rhdProgression?.baseHdCount ?? raceDef.racialHitDice?.count ?? 0;
   const tracks: DnD35ProgressionTrack[] = [];

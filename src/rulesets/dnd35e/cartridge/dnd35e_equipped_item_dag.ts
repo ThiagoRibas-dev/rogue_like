@@ -5,6 +5,7 @@ import type { EntityId, GameState } from '../../../types/game-state.types.ts';
 import type { NaturalWeaponLimbEntry } from '../combat/attack_resolver.ts';
 import { DND35E_COMBAT_EFFECT_TAG } from '../constants/protocol_keys.constants.ts';
 import { resolveCraftingRules, validateSocketAttachment } from '../equipment/item_crafting.ts';
+import { classifyDnD35eItemRole } from '../equipment/item_role.ts';
 import { resolveEffectiveArmorStats } from '../equipment/special_materials.ts';
 import {
   collectItemEnhancementIds,
@@ -194,7 +195,7 @@ export function collectEquippedItemDAGContributions(
     });
     if (effectiveArmor) {
       hasStructuredArmorOrShield = true;
-      const isShield = effectiveArmor.armorCategory === 'shield' || effectiveArmor.armorCategory === 'tower_shield';
+      const isShield = classifyDnD35eItemRole(itemDef).isShield;
       const isBuckler =
         isShield &&
         (itemTags.includes('buckler') ||

@@ -198,7 +198,8 @@ export function consumeMoveActionFromBudget(budget: DnD35ActionBudget): {
  */
 export function consumeActionCostFromBudget(
   budget: DnD35ActionBudget,
-  actionCost: 'standard' | 'move' | 'full_round' | 'swift' | 'immediate' | 'free' | 'none'
+  actionCost: 'standard' | 'move' | 'full_round' | 'swift' | 'immediate' | 'free' | 'none',
+  options?: { readonly allowFiveFootStepBeforeFullRound?: boolean | undefined }
 ): {
   readonly allowed: boolean;
   readonly budget: DnD35ActionBudget;
@@ -244,7 +245,12 @@ export function consumeActionCostFromBudget(
           };
     }
     case 'full_round': {
-      if (budget.standardRemaining < 1 || budget.moveRemaining < 1 || budget.distanceMovedThisRoundFt > 0) {
+      const maxPriorMovementFt = options?.allowFiveFootStepBeforeFullRound === true ? FEET_PER_GRID_SQUARE : 0;
+      if (
+        budget.standardRemaining < 1 ||
+        budget.moveRemaining < 1 ||
+        budget.distanceMovedThisRoundFt > maxPriorMovementFt
+      ) {
         return {
           allowed: false,
           budget,

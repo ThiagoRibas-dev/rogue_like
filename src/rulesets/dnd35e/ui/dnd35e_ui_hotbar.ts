@@ -28,6 +28,7 @@ import {
 } from '../../../types/components.types.ts';
 import type { EntityId, GameState } from '../../../types/game-state.types.ts';
 import type { UIActionEconomyPip, UIHotbarSlot, UIStanceModeEntry } from '../../../types/ui_adapter.types.ts';
+import { getPoolActionDescriptor, resolvePoolTargetingMeta } from '../combat/pool_action_descriptors.ts';
 import { isHandWieldSlot } from '../../../utils/equipment.ts';
 import { canAffordActionCost, canMakeAttackOfOpportunity } from '../action_economy.ts';
 import { extractActorTacticalDials, resolveEffectiveTacticalDialEvaluation } from '../combat/tactical_doctrine.ts';
@@ -408,11 +409,13 @@ export function buildActorHotbarSlots(
         ? findActorResourcePoolDescriptor(dndData as DnD35EntityData, poolId, sys, statusCompForPool)?.poolDesc
             .poolAction
         : undefined) ?? findSystemResourcePoolDescriptor(poolId, sys)?.poolDesc.poolAction;
-    const bwCooldown =
-      poolAction?.kind === 'breath_weapon_mode' ? Math.max(0, dndData.breathCooldownRemainingRounds ?? 0) : 0;
-    const isMetaBreathToggle = poolAction?.kind === 'toggle_meta_breath';
+    const poolDescMeta = getPoolActionDescriptor(poolAction);
+    const bwCooldown = poolDescMeta?.hasCooldown === true ? Math.max(0, dndData.breathCooldownRemainingRounds ?? 0) : 0;
+    const isMetaBreathToggle = poolDescMeta?.isMetaBreathToggle === true;
     const isMetaBreathOn =
-      isMetaBreathToggle && (dndData.activeMetaBreathFeatIds?.includes(poolAction.featId) ?? false);
+      isMetaBreathToggle &&
+      poolAction?.kind === 'toggle_meta_breath' &&
+      (dndData.activeMetaBreathFeatIds?.includes(poolAction.featId) ?? false);
 
     const slotLabel =
       bwCooldown > 0
@@ -437,22 +440,9 @@ export function buildActorHotbarSlots(
     const isDisabled =
       bwCooldown > 0 ||
       (isUnlimited ? false : entry.current <= 0 && (fuelTag === undefined || fuelAvailable < fuelCost));
-    const targetMode =
-      poolAction?.kind === 'status_buff' || poolAction?.kind === 'arm_declared_roll_bonus'
-        ? poolAction.targetMode
-        : undefined;
-    const actionRangeFt =
-      poolAction?.kind === 'status_buff' ||
-      poolAction?.kind === 'arm_declared_roll_bonus' ||
-      poolAction?.kind === 'reserve_save_or_condition'
-        ? poolAction.rangeFt
-        : undefined;
-    const requiresTargetKind =
-      targetMode === 'chosen_ally' || targetMode === 'self_or_chosen_ally'
-        ? ('ally' as const)
-        : poolAction?.kind === 'reserve_save_or_condition'
-          ? ('enemy' as const)
-          : undefined;
+    const targetingMeta = resolvePoolTargetingMeta(poolAction);
+    const actionRangeFt = targetingMeta.rangeFt;
+    const requiresTargetKind = targetingMeta.requiresTargetKind;
     pushCand(
       slotLabel,
       entry.icon ?? getPoolAbilityIcon(poolId),

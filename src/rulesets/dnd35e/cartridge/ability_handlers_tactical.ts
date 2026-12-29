@@ -5,7 +5,7 @@
 import { CONSOLE_EFFECT_ID_PREFIX, parseItemAbilityEffectId } from '../../../constants/protocol_keys.constants.ts';
 import { getComponent } from '../../../core/ecs/ecs_core.ts';
 import { reportActorActionBlocked } from '../../../systems/feedback.system.ts';
-import { addMessage, MessageLogCategory } from '../../../systems/message.system.ts';
+import { enterTargetingMode } from '../../../systems/targeting_primitives.ts';
 import {
   ComponentType,
   type PointAllocationComponent,
@@ -14,6 +14,7 @@ import {
 import type { EntityId, GameState } from '../../../types/game-state.types.ts';
 import { executeAbruptJauntTeleport } from '../combat/immediate_reactions.ts';
 import { executeDnD35eResourcePoolAbility } from '../combat/pool_ability_resolver.ts';
+import { resolvePoolTargetingMeta } from '../combat/pool_action_descriptors.ts';
 import { DND35E_INCARNUM_KEY, DND35E_REACTION_KEY } from '../constants/protocol_keys.constants.ts';
 import { resolveItemAbilityDescriptor } from '../equipment/item_ability_lookup.ts';
 import { activateEquippedItemAbility } from '../equipment/item_activation.ts';
@@ -151,32 +152,23 @@ export const resourcePoolUseAbilityHandler: DnD35eUseAbilityHandler<string> = {
     const resolvedDesc =
       findActorResourcePoolDescriptor(dndData, poolId, sys) ?? findSystemResourcePoolDescriptor(poolId, sys);
     const poolAction = resolvedDesc?.poolDesc.poolAction;
-    const needsAlly =
-      (poolAction?.kind === 'status_buff' || poolAction?.kind === 'arm_declared_roll_bonus') &&
-      (poolAction.targetMode === 'chosen_ally' || poolAction.targetMode === 'self_or_chosen_ally');
-    const needsEnemy = poolAction?.kind === 'reserve_save_or_condition';
+    const targeting = resolvePoolTargetingMeta(poolAction);
+    const needsAlly = targeting.requiresTargetKind === 'ally';
+    const needsEnemy = targeting.requiresTargetKind === 'enemy';
     if (needsAlly || needsEnemy) {
-      const pos = getComponent(state, actorId, ComponentType.Position);
-      if (!pos) return { state, success: false };
+      const rangeFt = targeting.rangeFt ?? 30;
+      const entered = enterTargetingMode(state, actorId, {
+        maxRangeTiles: Math.max(1, Math.floor(rangeFt / FEET_PER_GRID_SQUARE)),
+        promptMessage: `Select a target within ${rangeFt} ft for ${resolvedDesc?.label ?? poolId.replace(/_/g, ' ')}.`,
+        context: {
+          verb: 'pool_ability',
+          convertedSpellId: poolId,
+          ...(needsEnemy ? { isOffensive: true, skipAllies: true } : { isOffensive: false })
+        }
+      });
+      if (!entered.success) return { state, success: false };
       return {
-        state: addMessage(
-          {
-            ...state,
-            targetingMode: {
-              active: true,
-              x: pos.x,
-              y: pos.y,
-              maxRangeTiles: Math.max(1, Math.floor(poolAction.rangeFt / FEET_PER_GRID_SQUARE)),
-              context: {
-                verb: 'pool_ability',
-                convertedSpellId: poolId,
-                ...(needsEnemy ? { isOffensive: true, skipAllies: true } : { isOffensive: false })
-              }
-            }
-          },
-          `Select a target within ${poolAction.rangeFt} ft for ${resolvedDesc?.label ?? poolId.replace(/_/g, ' ')}.`,
-          MessageLogCategory.System
-        ),
+        state: entered.state,
         success: true
       };
     }

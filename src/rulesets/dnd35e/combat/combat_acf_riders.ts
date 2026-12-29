@@ -23,6 +23,7 @@ import {
   DND35E_TRAIT_TAG
 } from '../constants/protocol_keys.constants.ts';
 import { resolveTypedModifiers } from '../modifiers/stacking_engine.ts';
+import { getPoolActionDescriptor } from './pool_action_descriptors.ts';
 import { resolveEffectiveDomainLevel } from '../progression.ts';
 import type { AbilityId, DnD35EntityData, StatModifier } from '../types/dnd35e.types.ts';
 import type { DnD35RuleOverrideEntry, DnD35SmiteProfile, DnD35SystemContent } from '../types/dnd35e_system.types.ts';
@@ -109,7 +110,10 @@ export function collectActiveSmiteProfiles(
       for (const [fid, detail] of Object.entries(cls.featureDetails ?? {})) {
         if (activeFeatures.size > 0 && !activeFeatures.has(fid)) continue;
         pushProfile(detail.smiteProfile);
-        if (detail.resourcePool?.poolAction?.kind === 'arm_smite') {
+        if (
+          getPoolActionDescriptor(detail.resourcePool?.poolAction)?.isSmiteAction &&
+          detail.resourcePool?.poolAction?.kind === 'arm_smite'
+        ) {
           pushProfile(detail.resourcePool.poolAction.smiteProfile);
         }
       }
@@ -121,7 +125,7 @@ export function collectActiveSmiteProfiles(
       if (bundle && suppressedIds.includes(bundle.bundleId)) continue;
       pushProfile(bundle?.smiteProfile);
       const rp = domDef?.resourcePool ?? bundle?.resourcePool;
-      if (rp?.poolAction?.kind === 'arm_smite') {
+      if (getPoolActionDescriptor(rp?.poolAction)?.isSmiteAction && rp?.poolAction?.kind === 'arm_smite') {
         pushProfile(rp.poolAction.smiteProfile);
       }
     }
@@ -129,8 +133,9 @@ export function collectActiveSmiteProfiles(
       const featDef = sysContent.feats[featId];
       if (!featDef) continue;
       pushProfile(featDef.effectBundle?.smiteProfile);
-      if (featDef.effectBundle?.resourcePool?.poolAction?.kind === 'arm_smite') {
-        pushProfile(featDef.effectBundle.resourcePool.poolAction.smiteProfile);
+      const featAction = featDef.effectBundle?.resourcePool?.poolAction;
+      if (getPoolActionDescriptor(featAction)?.isSmiteAction && featAction?.kind === 'arm_smite') {
+        pushProfile(featAction.smiteProfile);
       }
     }
     for (const tplId of attackerData.appliedTemplateIds ?? []) {
@@ -140,7 +145,10 @@ export function collectActiveSmiteProfiles(
       for (const sq of tplDef.specialQualityBundles ?? []) {
         if (suppressedIds.includes(sq.bundleId)) continue;
         pushProfile(sq.smiteProfile);
-        if (sq.resourcePool?.poolAction?.kind === 'arm_smite') {
+        if (
+          getPoolActionDescriptor(sq.resourcePool?.poolAction)?.isSmiteAction &&
+          sq.resourcePool?.poolAction?.kind === 'arm_smite'
+        ) {
           pushProfile(sq.resourcePool.poolAction.smiteProfile);
         }
       }

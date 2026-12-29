@@ -9,6 +9,7 @@
     "willCurve": "good",
     "skillPointsPerLevel": 6,
     "advancementCrDivisor": 2,
+    "defaultStageTableId": "dragon_external",
     "classSkills": [
       "concentration",
       "diplomacy",

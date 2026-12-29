@@ -21,18 +21,33 @@ export interface FeatSlotDescriptor {
   readonly ignorePrerequisites?: boolean | undefined;
 }
 
-/** Item creation and spell mastery feats eligible for Wizard bonus feat slots. */
-export const WIZARD_BONUS_ITEM_CREATION_AND_MASTERY_FEATS: ReadonlyArray<string> = [
-  'scribe_scroll',
-  'brew_potion',
-  'craft_wondrous_item',
-  'craft_magic_arms_and_armor',
-  'craft_wand',
-  'craft_rod',
-  'craft_staff',
-  'forge_ring',
-  'spell_mastery'
-];
+type FeatSlotEligibilityPolicy = (featDef: DnD35FeatDefinition, slot: FeatSlotDescriptor) => boolean;
+
+/** Exhaustive polymorphic eligibility policies keyed by `FeatSlotPoolType`. */
+const FEAT_SLOT_POLICIES: Readonly<Record<FeatSlotPoolType, FeatSlotEligibilityPolicy>> = {
+  general: () => true,
+  racial_bonus: () => true,
+  fighter_bonus: (featDef, slot) => {
+    if (featDef.isFighterBonusFeat === true) return true;
+    return (
+      slot.allowedFeatCategories !== undefined &&
+      featDef.featCategory !== undefined &&
+      slot.allowedFeatCategories.includes(featDef.featCategory)
+    );
+  },
+  wizard_bonus: (featDef) =>
+    featDef.metamagicDescriptor !== undefined ||
+    featDef.featCategory === 'item_creation' ||
+    featDef.featCategory === 'metamagic' ||
+    (featDef.effectBundle?.grantedTags ?? []).some((t) => t === 'wizard_bonus' || t === 'spell_mastery'),
+  monk_bonus: (featDef, slot) => {
+    const { baseFeatId } = parseParameterizedFeatId(featDef.id);
+    return (
+      slot.allowedFeatIds !== undefined &&
+      (slot.allowedFeatIds.includes(featDef.id) || slot.allowedFeatIds.includes(baseFeatId))
+    );
+  }
+};
 
 /**
  * Checks whether a candidate feat definition is allowed in a given feat slot.
@@ -47,20 +62,10 @@ export function isFeatAllowedInSlot(featDef: DnD35FeatDefinition, slot: FeatSlot
   if (slot.allowedFeatIds && slot.allowedFeatIds.length > 0) {
     return slot.allowedFeatIds.includes(featDef.id) || slot.allowedFeatIds.includes(baseFeatId);
   }
-  if (slot.poolType === 'fighter_bonus') {
-    if (featDef.isFighterBonusFeat === true) return true;
-    if (
-      slot.allowedFeatCategories &&
-      featDef.featCategory !== undefined &&
-      slot.allowedFeatCategories.includes(featDef.featCategory)
-    ) {
-      return true;
-    }
-    return false;
-  }
   if (
-    (slot.allowedFeatCategories && slot.allowedFeatCategories.length > 0) ||
-    (slot.allowedFeatTags && slot.allowedFeatTags.length > 0)
+    slot.poolType !== 'fighter_bonus' &&
+    ((slot.allowedFeatCategories && slot.allowedFeatCategories.length > 0) ||
+      (slot.allowedFeatTags && slot.allowedFeatTags.length > 0))
   ) {
     const matchesCategory =
       slot.allowedFeatCategories !== undefined &&
@@ -72,23 +77,7 @@ export function isFeatAllowedInSlot(featDef: DnD35FeatDefinition, slot: FeatSlot
     return matchesCategory || matchesTag;
   }
 
-  switch (slot.poolType) {
-    case 'general':
-    case 'racial_bonus':
-      return true;
-    case 'wizard_bonus': {
-      const isMetamagic = featDef.metamagicDescriptor !== undefined;
-      const isItemCreationOrMastery =
-        WIZARD_BONUS_ITEM_CREATION_AND_MASTERY_FEATS.includes(featDef.id) ||
-        WIZARD_BONUS_ITEM_CREATION_AND_MASTERY_FEATS.includes(baseFeatId);
-      return isMetamagic || isItemCreationOrMastery;
-    }
-    case 'monk_bonus':
-      return (
-        slot.allowedFeatIds !== undefined &&
-        (slot.allowedFeatIds.includes(featDef.id) || slot.allowedFeatIds.includes(baseFeatId))
-      );
-  }
+  return FEAT_SLOT_POLICIES[slot.poolType](featDef, slot);
 }
 
 /**

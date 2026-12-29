@@ -196,7 +196,13 @@
             "minClassLevel": 20,
             "priority": 60
           }
-        ]
+        ],
+        "scalingPoolContribution": {
+          "poolId": "stunning_fist_full_progression_level",
+          "multiplier": 1,
+          "offset": 0,
+          "minClassLevel": 1
+        }
       },
       "monk_bonus_feat_1": {
         "id": "monk_bonus_feat_1",

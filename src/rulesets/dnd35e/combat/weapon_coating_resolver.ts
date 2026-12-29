@@ -11,6 +11,7 @@ import {
 } from '../../../types/components.types.ts';
 import type { EntityId, GameState } from '../../../types/game-state.types.ts';
 import { exposeActorToAffliction } from '../afflictions/affliction_exposure.ts';
+import { resolveAfflictionBehaviorProfile } from '../afflictions/affliction_profile.ts';
 import { resolveEffectivePoisonQualities } from '../afflictions/affliction_qualities.ts';
 import { evaluateDnD35eEntityDAG } from '../cartridge/dnd35e_dag_adapter.ts';
 import {
@@ -160,7 +161,10 @@ export function resolveDipWeaponCoating(params: {
         const poisons = getDnD35SystemContent(nextState.campaign)?.poisons;
         const resolvedPoisonId =
           resolvedOverridePoisonId ??
-          Object.values(poisons ?? {}).find((p) => p.kind === 'poison' && p.deliveryVectors.includes('injury'))?.id;
+          Object.values(poisons ?? {}).find((p) => {
+            const prof = resolveAfflictionBehaviorProfile(p);
+            return prof.baseStatusId === 'poison' && prof.craftableAsToxin && p.deliveryVectors.includes('injury');
+          })?.id;
         if (resolvedPoisonId !== undefined) {
           nextState = exposeActorToAffliction({
             state: nextState,

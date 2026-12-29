@@ -1,5 +1,11 @@
 import { z } from 'zod';
-import { ContentSourceOriginSchema, DnD35AlignmentSchema, NaturalWeaponDescriptorSchema } from './base_system.types.ts';
+import {
+  ContentSourceOriginSchema,
+  DnD35ActionCostSchema,
+  DnD35AlignmentSchema,
+  DnD35OptionalSaveTypeSchema,
+  NaturalWeaponDescriptorSchema
+} from './base_system.types.ts';
 import {
   DnD35DeclarativeModifierSchema,
   DnD35EffectBundleSchema,
@@ -25,13 +31,13 @@ export const DnD35VestigeAbilityDescriptorSchema = z.object({
   abilityId: z.string(),
   name: z.string(),
   abilityType: z.enum(['su', 'sp', 'ex']).default('su'),
-  actionCost: z.enum(['standard', 'move', 'full_round', 'swift', 'immediate', 'free', 'none']).default('standard'),
+  actionCost: DnD35ActionCostSchema.default('standard'),
   cooldownRounds: z.number().int().nonnegative().default(0),
   rangeFt: z.number().int().nonnegative().default(30),
   targetScope: z.enum(['self', 'single_creature', 'ally', 'enemy', 'area']).default('self'),
   areaRadiusFt: z.number().int().nonnegative().optional(),
   duration: z.string().default('instantaneous'),
-  saveType: z.enum(['none', 'fort', 'ref', 'will']).default('none'),
+  saveType: DnD35OptionalSaveTypeSchema.default('none'),
   saveEffect: z.enum(['none', 'half', 'negates', 'partial']).default('none'),
   allowsSpellResistance: z.boolean().default(false),
   description: z.string(),

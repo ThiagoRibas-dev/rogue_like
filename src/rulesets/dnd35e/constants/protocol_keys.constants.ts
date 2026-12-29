@@ -448,7 +448,8 @@ export const DND35E_SCALING_POOL_KEY = {
   AnimalCompanionEffectiveLevel: 'animal_companion_effective_level',
   FamiliarMasterEffectiveLevel: 'familiar_master_effective_level',
   HarrierEffectiveLevel: 'harrier_effective_level',
-  WildEmpathyEffectiveLevel: 'wild_empathy_effective_level'
+  WildEmpathyEffectiveLevel: 'wild_empathy_effective_level',
+  StunningFistFullLevel: 'stunning_fist_full_progression_level'
 } as const;
 
 /** Union of canonical D&D 3.5e scaling pool keys. */

@@ -5,6 +5,7 @@ import { countPhysicalHandSlots } from '../../../utils/equipment.ts';
 import { resolveActiveProgressionTier } from '../families/progression_tier_lookup.ts';
 import { resolveActorSpellAndPowerResistance } from '../magic/resistance_resolver.ts';
 import { resolveSlaCasterLevel } from '../magic/sla_scaling.ts';
+import { resolveClassSpellAcquisitionMode } from '../magic/spell_acquisition_mode.ts';
 import { dndFloor } from '../math/multipliers.ts';
 import { computeEffectiveClassCastingLevel } from '../progression.ts';
 import { resolveSpellLevelForActorClass } from '../progression/ledger_features_spells.ts';
@@ -217,17 +218,15 @@ export function computeActorSpellcastingPrereqMetrics(
 
     if (sysContent) {
       const bookExpanded = spellbooksByClass?.[classDef.id]?.expandedSpellLevels;
-      if (
-        classDef.spellAcquisitionMode === 'prayerbook_full_list' ||
-        classDef.spellAcquisitionMode === 'spontaneous_full_list'
-      ) {
+      const acquisitionMode = resolveClassSpellAcquisitionMode(classDef);
+      if (acquisitionMode === 'prayerbook_full_list' || acquisitionMode === 'spontaneous_full_list') {
         for (const [spellId, spellDef] of Object.entries(sysContent.spells)) {
           const lvl = resolveSpellLevelForActorClass(spellDef, classDef.id, bookExpanded, classDef.spellListAliasIds);
           if (lvl !== undefined && lvl <= highestSlot) {
             recordSpellSchool(spellId, lvl);
           }
         }
-        if (classDef.spellAcquisitionMode === 'prayerbook_full_list' || classDef.addsDomainSpellsToKnown === true) {
+        if (acquisitionMode === 'prayerbook_full_list' || classDef.addsDomainSpellsToKnown === true) {
           for (const domId of domains) {
             const domDef = sysContent.domains[domId];
             if (!domDef) continue;
@@ -240,7 +239,7 @@ export function computeActorSpellcastingPrereqMetrics(
           }
         }
       }
-      if (classDef.spellAcquisitionMode !== 'prayerbook_full_list') {
+      if (acquisitionMode !== 'prayerbook_full_list') {
         const knownIds = new Set<string>(spellbooksByClass?.[classDef.id]?.knownSpellIds ?? []);
         if (addedSpellsForClass && addedSpellsForClass.classId === classDef.id) {
           for (const sId of addedSpellsForClass.spellIds) {

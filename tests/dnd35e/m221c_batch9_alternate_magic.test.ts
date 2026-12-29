@@ -117,6 +117,7 @@ describe('Milestone 221C-D — Batch 9 Alternate Class Magic Live Pipelines (Gap
     const [s2, foeId] = createEntity(state);
     state = createLiveHero(s2, pid, 'binder', { x: 4, y: 4 }, 'player');
     state = createLiveHero(state, foeId, 'fighter', { x: 4, y: 5 }, 'monsters');
+    state = advanceClassLevels(state, foeId, 'fighter', 7); // Fighter 8 so foe survives Fire Breath for cooldown expiry test
     state = advanceClassLevels(state, pid, 'binder', 1); // Binder 2 (EBL 2, Suppress Sign, 1 Pact Augmentation)
     expect(resolveEffectiveBinderLevel(getDnD35EntityData(state, pid), sys).ebl).toBe(2);
 

@@ -3,12 +3,14 @@ import { INVARIANT_CONDITION_RULE_VALUES } from '../../../../types/components/ac
 import { DeityDefinitionSchema, SocialActionDefinitionSchema } from '../../../../types/campaign/social.ts';
 import {
   ContentSourceOriginSchema,
+  DnD35ActionCostSchema,
   DnD35AlignmentSchema,
   DnD35DamageReductionSchema,
   DnD35DamageTypeSchema,
   DnD35FootprintDimensionsSchema,
   DnD35FootprintsBySizeSchema,
   DnD35MovementModesSchema,
+  DnD35SaveTypeSchema,
   DnD35SensoryProfileSchema,
   NaturalWeaponDescriptorSchema,
   SizeCategorySchema
@@ -449,7 +451,7 @@ export const DnD35PoolActionDescriptorSchema = z.discriminatedUnion('kind', [
     levelSource: z.enum(['scaling_pool', 'class_level', 'character_level']).default('scaling_pool'),
     levelSourceId: z.string().optional(),
     damageType: DnD35DamageTypeSchema.default('positive'),
-    saveType: z.enum(['fort', 'ref', 'will']).default('will'),
+    saveType: DnD35SaveTypeSchema.default('will'),
     saveDcFormula: z
       .enum(['10_plus_level_plus_ability', '10_plus_half_level_plus_ability'])
       .default('10_plus_level_plus_ability'),
@@ -593,7 +595,7 @@ export const DnD35PoolActionDescriptorSchema = z.discriminatedUnion('kind', [
         belowExpectedAverage: z.boolean().optional(),
         naturalRollMax: z.number().int().positive().optional(),
         naturalRollMin: z.number().int().positive().optional(),
-        saveTypes: z.array(z.enum(['fort', 'ref', 'will'])).optional(),
+        saveTypes: z.array(DnD35SaveTypeSchema).optional(),
         effectTagsAny: z.array(z.string()).optional()
       })
       .default({ onFailureOnly: true }),
@@ -657,7 +659,7 @@ export const DnD35PoolActionDescriptorSchema = z.discriminatedUnion('kind', [
     rangeFt: z.number().int().positive().default(30),
     requiredReserveFormula: DnD35ModifierValueFormulaSchema,
     minSpellLevel: z.number().int().min(1).max(9).default(1),
-    saveType: z.enum(['fort', 'ref', 'will']).default('will'),
+    saveType: DnD35SaveTypeSchema.default('will'),
     saveDcAbility: z.enum(['str', 'dex', 'con', 'int', 'wis', 'cha']).optional(),
     statusId: z.string(),
     durationRounds: z.number().int().positive().default(1),
@@ -751,7 +753,7 @@ export const DnD35PoolActionDescriptorSchema = z.discriminatedUnion('kind', [
     delta: z.number().int().default(1),
     targetMode: z.enum(['self', 'chosen_target']).default('chosen_target'),
     rangeFt: z.number().int().positive().default(5),
-    saveType: z.enum(['fort', 'ref', 'will']).optional(),
+    saveType: DnD35SaveTypeSchema.optional(),
     saveDcFormula: z.enum(['10_plus_half_hd_plus_ability', '10_plus_level_plus_ability']).optional(),
     saveAbility: z.enum(['str', 'dex', 'con', 'int', 'wis', 'cha']).optional(),
     statusId: z.string().optional(),
@@ -814,7 +816,7 @@ export const DnD35PoolActionDescriptorSchema = z.discriminatedUnion('kind', [
     kind: z.literal('melee_save_or_effect'),
     rangeFt: z.number().int().positive().default(5),
     requireUnarmed: z.boolean().default(false),
-    saveType: z.enum(['fort', 'ref', 'will']).default('fort'),
+    saveType: DnD35SaveTypeSchema.default('fort'),
     dcBase: z.number().int().default(10),
     dcLevelSource: z.enum(['class_level', 'character_level', 'total_hd']).default('class_level'),
     dcLevelDivisor: z.number().positive().default(1),
@@ -905,10 +907,10 @@ export const DnD35SpecialAttackUnitSchema = z.object({
     'breath_like',
     'aura_pulse'
   ]),
-  actionCost: z.enum(['standard', 'move', 'full_round', 'swift', 'immediate', 'free', 'none']).default('standard'),
+  actionCost: DnD35ActionCostSchema.default('standard'),
   shape: z.enum(['single', 'cone', 'line', 'burst', 'emanation']).default('single'),
   rangeFt: z.number().int().nonnegative().default(30),
-  saveType: z.enum(['fort', 'ref', 'will']).optional(),
+  saveType: DnD35SaveTypeSchema.optional(),
   dcBase: z.number().int().default(10),
   dcScaling: z.enum(['half_hd', 'full_hd', 'none']).default('half_hd'),
   dcAbility: z.enum(['str', 'dex', 'con', 'int', 'wis', 'cha']).optional(),
@@ -951,7 +953,7 @@ export const DnD35WeaponStrikeRiderSchema = z.discriminatedUnion('kind', [
     kind: z.literal('crit_gated_save'),
     id: z.string(),
     requireCritical: z.boolean().default(true),
-    saveType: z.enum(['fort', 'ref', 'will']),
+    saveType: DnD35SaveTypeSchema,
     dcBase: z.number().int().default(10),
     dcHalfHd: z.boolean().default(true),
     dcAbility: z.enum(['str', 'dex', 'con', 'int', 'wis', 'cha']).optional(),
@@ -969,7 +971,7 @@ export const DnD35WeaponStrikeRiderSchema = z.discriminatedUnion('kind', [
     kind: z.literal('delayed_secondary_save'),
     id: z.string(),
     delayRounds: z.number().int().positive().default(10),
-    saveType: z.enum(['fort', 'ref', 'will']),
+    saveType: DnD35SaveTypeSchema,
     dc: z.number().int().positive(),
     conditionId: z.string().optional(),
     abilityDamageStat: z.enum(['str', 'dex', 'con', 'int', 'wis', 'cha']).optional(),
@@ -1027,7 +1029,7 @@ export const DnD35WeaponStrikeRiderSchema = z.discriminatedUnion('kind', [
     id: z.string(),
     pushDistanceFt: z.number().int().positive().default(5),
     provokesAoO: z.boolean().default(false),
-    saveType: z.enum(['fort', 'ref', 'will']).default('fort'),
+    saveType: DnD35SaveTypeSchema.default('fort'),
     dcBase: z.number().int().default(10),
     dcHalfHd: z.boolean().default(true),
     dcAbility: z.enum(['str', 'dex', 'con', 'int', 'wis', 'cha']).optional(),
@@ -1568,7 +1570,7 @@ export const DnD35ProximityAuraDescriptorSchema = z.object({
   maxTargetHdBelowSource: z.boolean().default(false),
   saveGate: z
     .object({
-      saveType: z.enum(['fort', 'ref', 'will']),
+      saveType: DnD35SaveTypeSchema,
       dcBase: z.number().int().default(10),
       dcScaling: z.enum(['half_hd', 'full_hd', 'none']).default('half_hd'),
       dcAbility: z.enum(['str', 'dex', 'con', 'int', 'wis', 'cha']).optional(),
@@ -1631,7 +1633,7 @@ export const DnD35InteractionWardSchema = z.object({
   gatedActions: z.array(DnD35InteractionWardActionSchema).min(1),
   condition: DnD35ModifierTagConditionSchema.optional(),
   bypassGate: z.enum(['none', 'save', 'sr']).default('none'),
-  saveType: z.enum(['fort', 'ref', 'will']).optional(),
+  saveType: DnD35SaveTypeSchema.optional(),
   breaksOnWardedAttack: z.boolean().default(false),
   breakScope: z.enum(['entire_effect', 'ward_only']).default('entire_effect')
 });
@@ -1641,7 +1643,7 @@ export type DnD35InteractionWard = z.infer<typeof DnD35InteractionWardSchema>;
 export const DnD35MovementStepDamageSchema = z.object({
   dice: z.string().min(1),
   damageType: DnD35DamageTypeSchema.default('slashing'),
-  saveType: z.enum(['fort', 'ref', 'will']).optional(),
+  saveType: DnD35SaveTypeSchema.optional(),
   saveEffect: z.enum(['half', 'negates']).optional()
 });
 export type DnD35MovementStepDamage = z.infer<typeof DnD35MovementStepDamageSchema>;

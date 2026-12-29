@@ -21,6 +21,7 @@ import {
 import type { EntityId, GameState } from '../../../types/game-state.types.ts';
 import { DND35E_RULE_KEY, DND35E_TRAIT_TAG } from '../constants/protocol_keys.constants.ts';
 import { DND35E_CP_PER_GP } from '../currency.ts';
+import { getCapabilityUnit } from '../modifiers/capability_units.ts';
 import { getDnD35EntityData, getDnD35ItemDefinition } from '../srd_registry.ts';
 import type { DnD35SystemContent } from '../types/dnd35e_system.types.ts';
 import type { DnD35RuleOverrideEntry } from '../types/system/effect_system.types.ts';
@@ -364,7 +365,7 @@ export function validateAndConsumeSpellComponents(
     readonly requireDivineFocusItem?: boolean | undefined;
   }
 ): SpellComponentValidationResult {
-  if (options?.isSpellLikeAbility === true || spell.classification === 'sp') {
+  if (!getCapabilityUnit(spell.classification).requiresComponents(options?.isSpellLikeAbility)) {
     return { state, ok: true, consumedItemIds: [], gpDebited: 0 };
   }
 

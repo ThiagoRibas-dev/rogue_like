@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import type { PrerequisiteNode } from '../../prerequisites.ts';
-import { DnD35AlignmentSchema, SizeCategorySchema } from './base_system.types.ts';
+import { DnD35AlignmentSchema, DnD35SaveTypeSchema, SizeCategorySchema } from './base_system.types.ts';
 
 /** Canonical D&D 3.5e school of magic enum schema. */
 export const DnD35SpellSchoolSchema = z.enum([
@@ -28,7 +28,7 @@ export const PrerequisiteNodeSchema: z.ZodType<PrerequisiteNode> = z.lazy(() =>
     z.object({ type: z.literal('min_bab'), minBab: z.number().int() }),
     z.object({
       type: z.literal('min_base_save'),
-      save: z.enum(['fort', 'ref', 'will']),
+      save: DnD35SaveTypeSchema,
       minValue: z.number().int()
     }),
     z.object({ type: z.literal('min_skill_ranks'), skillId: z.string(), minRanks: z.number() }),

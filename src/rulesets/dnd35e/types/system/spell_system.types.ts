@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { ContentSourceOriginSchema, DnD35DamageTypeSchema } from './base_system.types.ts';
+import { ContentSourceOriginSchema, DnD35DamageTypeSchema, DnD35SaveTypeSchema } from './base_system.types.ts';
 import {
   DnD35EffectBundleSchema,
   DnD35EffectLifecycleDescriptorSchema,
@@ -266,7 +266,7 @@ export const DnD35SpellEffectUnitSchema = z.discriminatedUnion('type', [
         dice: z.string().min(1),
         flatBonusScaling: DnD35SpellScalingRuleSchema.optional(),
         damageType: DnD35DamageTypeSchema.default('fire'),
-        saveType: z.enum(['fort', 'ref', 'will']).optional(),
+        saveType: DnD35SaveTypeSchema.optional(),
         saveEffect: z.enum(['half', 'negates']).optional(),
         triggerOn: z
           .array(z.enum(['enter', 'turn_start']))
@@ -398,7 +398,7 @@ export const DnD35SpellEffectUnitSchema = z.discriminatedUnion('type', [
         damageDice: z.string().default('1d4'),
         damageDiceCountScaling: DnD35SpellScalingRuleSchema.optional(),
         damageType: DnD35DamageTypeSchema.default('positive'),
-        saveType: z.enum(['fort', 'ref', 'will']).optional(),
+        saveType: DnD35SaveTypeSchema.optional(),
         onFailedSaveConditionId: z.string().optional(),
         onFailedSaveDurationFormula: z.string().optional(),
         onSavedConditionId: z.string().optional(),
@@ -470,7 +470,7 @@ export const DnD35SpellEffectUnitSchema = z.discriminatedUnion('type', [
         damageTypes: z.array(DnD35DamageTypeSchema).default([]),
         dieType: z.enum(['d4', 'd6', 'd8', 'd10', 'd12']).default('d8'),
         diceCountOverride: z.number().int().nonnegative().optional(),
-        saveType: z.enum(['fort', 'ref', 'will']).default('ref'),
+        saveType: DnD35SaveTypeSchema.default('ref'),
         saveEffect: z.enum(['half', 'negates']).default('half'),
         rechargeDice: z.string().default('1d4'),
         applyConditionId: z.string().optional(),
@@ -523,7 +523,7 @@ export const DnD35SpellEffectUnitSchema = z.discriminatedUnion('type', [
     type: z.literal('corpse_commune'),
     questionsPerTwoCl: z.number().int().positive().default(1),
     cooldownDays: z.number().int().positive().default(7),
-    saveType: z.enum(['fort', 'ref', 'will']).default('will')
+    saveType: DnD35SaveTypeSchema.default('will')
   }),
   SpellEffectUnitBaseSchema.extend({
     type: z.literal('modify_taint'),
@@ -531,7 +531,7 @@ export const DnD35SpellEffectUnitSchema = z.discriminatedUnion('type', [
     axis: z.enum(['corruption', 'depravity', 'both']).default('both'),
     delta: z.number().int().optional(),
     removeDice: z.string().optional(),
-    saveType: z.enum(['fort', 'ref', 'will']).optional(),
+    saveType: DnD35SaveTypeSchema.optional(),
     rangeFt: z.number().int().positive().default(60)
   }),
   SpellEffectUnitBaseSchema.extend({

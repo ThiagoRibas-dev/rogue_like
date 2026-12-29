@@ -29,6 +29,7 @@ import {
   DND35E_TRAIT_TAG
 } from '../constants/protocol_keys.constants.ts';
 import { resolveEffectiveItemDefinition } from '../equipment/item_inheritance.ts';
+import { classifyDnD35eItemRole } from '../equipment/item_role.ts';
 import { computeHasteCappedSpeedBonus } from '../modifiers/dag_helpers.ts';
 import { resolveTypedModifiersWithBreakdown } from '../modifiers/stacking_engine.ts';
 import { computeTacticalLandSpeedWithArmor } from '../spatial/footprint_resolver.ts';
@@ -257,8 +258,8 @@ export function resolveDrawWeaponActionCost(state: GameState, entityId: EntityId
   const rawDef = itemsRegistry[itemComp.itemId];
   if (!rawDef) return 'move';
   const itemDef = resolveEffectiveItemDefinition(rawDef, itemsRegistry, itemComp);
-  const isWeapon =
-    itemDef.category === 'weapon' || (itemDef.weaponStats !== undefined && itemDef.armorStats === undefined);
+  const itemRole = classifyDnD35eItemRole(itemDef);
+  const isWeapon = itemRole.isWeapon && !itemRole.isArmorOrShield;
   if (!isWeapon) return 'move';
 
   if (hasActorQuickDraw) return 'free';

@@ -51,6 +51,7 @@ import { reportActorActionBlocked } from './feedback.system.ts';
 import { addMessage, MessageLogCategory } from './message.system.ts';
 import { classifyMoodTier } from './psychology/thoughts.system.ts';
 import { getDirectedSocialEdge } from './social/social_graph.system.ts';
+import { enterTargetingMode } from './targeting_primitives.ts';
 
 function reportCompanionBlocked(
   state: GameState,
@@ -1316,22 +1317,13 @@ export function beginCompanionTargetSelection(
   const companionLabel =
     companionId !== undefined ? resolveCompanionOrTargetName(state, companionId) : 'your companions';
 
-  return addMessage(
-    {
-      ...state,
-      targetingMode: {
-        active: true,
-        x: pos.x,
-        y: pos.y,
-        context: {
-          verb: 'order_target',
-          ...(companionId !== undefined ? { companionEntityId: companionId } : {})
-        }
-      }
+  return enterTargetingMode(state, controllerId, {
+    context: {
+      verb: 'order_target',
+      ...(companionId !== undefined ? { companionEntityId: companionId } : {})
     },
-    `Select a hostile enemy for ${companionLabel} to focus on (click or press Space/Enter).`,
-    MessageLogCategory.System
-  );
+    promptMessage: `Select a hostile enemy for ${companionLabel} to focus on (click or press Space/Enter).`
+  }).state;
 }
 
 /**

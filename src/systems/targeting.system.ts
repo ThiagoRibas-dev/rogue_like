@@ -1,8 +1,7 @@
-import { getComponent, isPlayerEntity } from '../core/ecs/ecs_core.ts';
+import { isPlayerEntity } from '../core/ecs/ecs_core.ts';
 import { resolveEntityDisplayName } from '../core/ecs/ecs_display.ts';
 import { getEntitiesAtPosition } from '../core/ecs/ecs_spatial.ts';
 import { getRuleset } from '../rulesets/registry.ts';
-import { ComponentType, type FighterComponent } from '../types/components.types.ts';
 import { type GameState } from '../types/game-state.types.ts';
 import {
   type FireAimedIntent,
@@ -10,13 +9,14 @@ import {
   type ToggleTargetingIntent
 } from '../types/intents/combat.intents.ts';
 import { IntentType } from '../types/intents/intent.enum.ts';
-import { isHostile, provokeActorHostility } from '../utils/faction.ts';
+import { provokeActorHostility } from '../utils/faction.ts';
 import { isInMapBounds } from '../map/map_accessor.ts';
 import { computeInteractionTargetDistanceTiles, resolveActorInteractionReachTiles } from './apply.system.ts';
 import { processMeleeAttackIntent } from './combat.system.ts';
 import { assignCompanionCommandTarget } from './companion_commands.system.ts';
 import { addMessage, MessageLogCategory } from './message.system.ts';
 import { isAltarOrShrineEntity, offerAtAltarOrShrine } from './religion.system.ts';
+import { enterTargetingMode, pickLivingTargetAtPosition } from './targeting_primitives.ts';
 
 /**
  * Toggles targeting mode on or off.
@@ -36,33 +36,18 @@ export function processToggleTargetingIntent(
   }
 
   // Turn on targeting mode (or switch active targeting context), defaulting cursor to the entity's current position
-  const pos = getComponent(state, intent.entityId, ComponentType.Position);
-  if (!pos) return { state, success: false };
-
   const spellLabel =
     (intent.context?.convertedSpellId ?? intent.context?.spellId)
       ? ` for ${(intent.context.convertedSpellId ?? intent.context.spellId ?? '').replace(/_/g, ' ')}`
       : '';
 
-  return {
-    state: addMessage(
-      {
-        ...state,
-        targetingMode: {
-          active: true,
-          x: pos.x,
-          y: pos.y,
-          ...((pos.z ?? 0) !== 0 ? { z: pos.z } : {}),
-          ...(intent.radius !== undefined ? { radius: intent.radius } : {}),
-          ...(intent.maxRangeTiles !== undefined ? { maxRangeTiles: intent.maxRangeTiles } : {}),
-          context: intent.context
-        }
-      },
-      `Targeting mode active${spellLabel}. Move cursor or click to aim.`,
-      MessageLogCategory.System
-    ),
-    success: false
-  };
+  return enterTargetingMode(state, intent.entityId, {
+    ...(intent.radius !== undefined ? { radius: intent.radius } : {}),
+    ...(intent.maxRangeTiles !== undefined ? { maxRangeTiles: intent.maxRangeTiles } : {}),
+    ...(intent.context !== undefined ? { context: intent.context } : {}),
+    promptMessage: `Targeting mode active${spellLabel}. Move cursor or click to aim.`,
+    returnSuccess: false
+  }) as { state: GameState; success: boolean };
 }
 
 /**
@@ -113,12 +98,11 @@ export function processFireAimedIntent(
   const context = state.targetingMode.context;
 
   if (context?.verb === 'order_target') {
-    const entitiesAtTile = getEntitiesAtPosition(state, targetX, targetY, targetZ);
-    const hostileTargetId = entitiesAtTile.find(
-      (id) =>
-        id !== intent.entityId &&
-        getComponent(state, id, ComponentType.Fighter) !== undefined &&
-        isHostile(state, intent.entityId, id)
+    const hostileTargetId = pickLivingTargetAtPosition(
+      state,
+      intent.entityId,
+      { x: targetX, y: targetY, z: targetZ },
+      'hostile_only'
     );
 
     const assigned =
@@ -201,13 +185,12 @@ export function processFireAimedIntent(
     return ruleset.resolveAimedAction(cleanState, intent.entityId, targetPos, context);
   }
 
-  const entitiesAtTarget = getEntitiesAtPosition(state, targetX, targetY, targetZ);
-  const livingTargets = entitiesAtTarget.filter((id) => {
-    if (id === intent.entityId) return false;
-    const f = getComponent(state, id, ComponentType.Fighter) as FighterComponent | undefined;
-    return f !== undefined && f.hp > 0;
-  });
-  const chosenTargetId = livingTargets.find((id) => isHostile(state, intent.entityId, id)) ?? livingTargets[0];
+  const chosenTargetId = pickLivingTargetAtPosition(
+    state,
+    intent.entityId,
+    { x: targetX, y: targetY, z: targetZ },
+    'hostile_first'
+  );
 
   if (chosenTargetId !== undefined) {
     const { targetingMode: _targetingMode, ...restState } = state;

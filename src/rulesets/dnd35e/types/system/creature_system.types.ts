@@ -15,6 +15,7 @@ import {
   NaturalWeaponDescriptorSchema,
   RawAbilityScoresSchema,
   SaveCurveIdSchema,
+  DnD35SaveTypeSchema,
   SizeCategorySchema
 } from './base_system.types.ts';
 import { HusbandryProfileSchema } from '../../../../types/campaign/settlement.ts';
@@ -215,7 +216,7 @@ export const DnD35TemplateSchema = z.object({
       auraId: z.string().default('aura_of_menace'),
       name: z.string().default('Aura of Menace'),
       radiusFt: z.number().int().positive().default(20),
-      saveType: z.enum(['fort', 'ref', 'will']).default('will'),
+      saveType: DnD35SaveTypeSchema.default('will'),
       durationHours: z.number().int().positive().default(24),
       immunityCooldownHours: z.number().int().positive().default(24),
       breakOnTargetHit: z.boolean().default(true),
@@ -266,7 +267,7 @@ export const DnD35BreathWeaponModeSchema = z.object({
   conditionDurationDice: z.string().optional(),
   conditionPermanent: z.boolean().optional(),
   durationAddTierIndex: z.boolean().default(false),
-  saveType: z.enum(['fort', 'ref', 'will']).default('ref'),
+  saveType: DnD35SaveTypeSchema.default('ref'),
   saveEffect: z.enum(['half', 'negates', 'partial']).default('half'),
   rechargeDice: z.string().default('1d4'),
   usesPerDay: z.number().int().positive().optional(),
@@ -485,7 +486,9 @@ export const DnD35CreatureTypeEngineSchema = z.object({
   /** Optional display label fallback for magic enabling speech with this creature type (e.g. `'Speak with Dead'`, `'Speak with Vermin'`). */
   speechMagicFallbackLabel: z.string().min(1).optional(),
   /** When true, mindless instances of this creature type require dead-commune magic (`lang:speak_creature_type:<typeId>`) to communicate. */
-  requiresDeadCommuneWhenMindless: z.boolean().default(false)
+  requiresDeadCommuneWhenMindless: z.boolean().default(false),
+  /** Optional default life-stage table ID for tiered RHD races of this creature type (e.g. `'dragon_external'`, `'ageless'`). */
+  defaultStageTableId: z.string().min(1).optional()
 });
 export type DnD35CreatureTypeEngine = z.infer<typeof DnD35CreatureTypeEngineSchema>;
 

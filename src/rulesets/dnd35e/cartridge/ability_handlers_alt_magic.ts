@@ -4,11 +4,12 @@
 
 import { getComponent } from '../../../core/ecs/ecs_core.ts';
 import { getEntitiesAtPosition } from '../../../core/ecs/ecs_spatial.ts';
-import { addMessage, MessageLogCategory } from '../../../systems/message.system.ts';
+import { enterTargetingMode } from '../../../systems/targeting_primitives.ts';
 import { ComponentType, type FighterComponent } from '../../../types/components.types.ts';
 import type { EntityId, GameState, TargetingContext } from '../../../types/game-state.types.ts';
 import { isHostile } from '../../../utils/faction.ts';
 import { DND35E_PACT_KEY, DND35E_SHADOW_MAGIC_KEY, DND35E_TRUENAME_KEY } from '../constants/protocol_keys.constants.ts';
+import { computeScalingRangeFt } from '../magic/magic_range.ts';
 import {
   bindVestige,
   executeVestigeGrantedAbility,
@@ -23,20 +24,7 @@ import { getDnD35SystemContent } from '../types/dnd35e_system.types.ts';
 import type { DnD35eUseAbilityHandler } from './ability_handler.types.ts';
 
 function computeMysteryRangeFt(rangeType: string, rangeFt: number | undefined, cl: number): number {
-  switch (rangeType) {
-    case 'touch':
-      return FEET_PER_GRID_SQUARE;
-    case 'close':
-      return 25 + 5 * Math.floor(Math.max(1, cl) / 2);
-    case 'medium':
-      return 100 + 10 * Math.max(1, cl);
-    case 'long':
-      return 400 + 40 * Math.max(1, cl);
-    case 'fixed_ft':
-      return rangeFt ?? 30;
-    default:
-      return 0;
-  }
+  return computeScalingRangeFt(rangeType, cl, rangeFt);
 }
 
 function enterAbilityTargetingMode(
@@ -46,17 +34,12 @@ function enterAbilityTargetingMode(
   label: string,
   context: TargetingContext
 ): { readonly state: GameState; readonly success: boolean } {
-  const pos = getComponent(state, actorId, ComponentType.Position);
-  if (!pos) return { state, success: false };
   const maxRangeTiles = Math.max(1, Math.floor(rangeFt / FEET_PER_GRID_SQUARE));
-  return {
-    state: addMessage(
-      { ...state, targetingMode: { active: true, x: pos.x, y: pos.y, maxRangeTiles, context } },
-      `${label}: Select target within ${maxRangeTiles * FEET_PER_GRID_SQUARE} ft.`,
-      MessageLogCategory.System
-    ),
-    success: true
-  };
+  return enterTargetingMode(state, actorId, {
+    maxRangeTiles,
+    context,
+    promptMessage: `${label}: Select target within ${maxRangeTiles * FEET_PER_GRID_SQUARE} ft.`
+  });
 }
 
 /** Pact Magic vestige binding handler (`bind_vestige:<id>[:rushed]`). */

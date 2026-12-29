@@ -9,6 +9,7 @@ import { getComponent } from '../../../core/ecs/ecs_core.ts';
 import { computeCalendarDayFromState, consumeResourcePool } from '../../../core/ecs/ecs_lifecycle.ts';
 import { reportActorActionBlocked } from '../../../systems/feedback.system.ts';
 import { addMessage, MessageLogCategory } from '../../../systems/message.system.ts';
+import { enterTargetingMode } from '../../../systems/targeting_primitives.ts';
 import { ComponentType, type PositionComponent, type ResourcePoolComponent } from '../../../types/components.types.ts';
 import type { EntityId, GameState } from '../../../types/game-state.types.ts';
 import { DND35E_SLA_KEY } from '../constants/protocol_keys.constants.ts';
@@ -145,25 +146,13 @@ export function initiateSpellLikeAbilityUse(
     isOffensive: isOffensiveDnD35Spell(spell, state.campaign.status)
   });
 
-  return {
-    state: addMessage(
-      {
-        ...state,
-        targetingMode: {
-          active: true,
-          x: pos.x,
-          y: pos.y,
-          ...(pos.z !== undefined ? { z: pos.z } : {}),
-          radius: targetingSpec.radiusTiles,
-          maxRangeTiles: targetingSpec.maxRangeTiles,
-          context: targetingSpec.context
-        }
-      },
-      `${spell.name} (SLA, CL ${slaCl}): Select target within ${maxRangeTiles * FEET_PER_GRID_SQUARE} ft.`,
-      MessageLogCategory.System
-    ),
-    success: true
-  };
+  return enterTargetingMode(state, actorId, {
+    initialPos: pos,
+    radius: targetingSpec.radiusTiles,
+    maxRangeTiles: targetingSpec.maxRangeTiles,
+    context: targetingSpec.context,
+    promptMessage: `${spell.name} (SLA, CL ${slaCl}): Select target within ${maxRangeTiles * FEET_PER_GRID_SQUARE} ft.`
+  });
 }
 
 /**

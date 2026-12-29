@@ -7,7 +7,7 @@ import {
 } from '../../../types/campaign/settlement_demographics.ts';
 import { DND35E_ALIGNMENT_TAG } from '../constants/protocol_keys.constants.ts';
 import { DnD35AfflictionDefinitionSchema, type DnD35AfflictionDefinition } from '../afflictions/affliction_schemas.ts';
-import { ContentSourceOriginSchema, DnD35AlignmentSchema } from './system/base_system.types.ts';
+import { ContentSourceOriginSchema, DnD35AlignmentSchema, DnD35SaveTypeSchema } from './system/base_system.types.ts';
 import {
   DnD35AcfSwapSchema,
   DnD35ActivatedAbilityDescriptorSchema,
@@ -425,7 +425,7 @@ export const DnD35FeatDefinitionSchema = z.object({
       conditionId: z.string(),
       afflictionId: z.string().optional(),
       delivery: z.enum(['unarmed_or_natural_hit', 'melee_hit']).default('unarmed_or_natural_hit'),
-      saveType: z.enum(['fort', 'ref', 'will']).default('fort'),
+      saveType: DnD35SaveTypeSchema.default('fort'),
       dc: z.number().int().positive(),
       abilityDamageStat: z.enum(['str', 'dex', 'con', 'int', 'wis', 'cha']).default('dex'),
       initialDice: z.string(),
@@ -439,7 +439,7 @@ export const DnD35FeatDefinitionSchema = z.object({
     .optional(),
   shatterAttackingWeapons: z
     .object({
-      saveType: z.enum(['fort', 'ref', 'will']).default('fort'),
+      saveType: DnD35SaveTypeSchema.default('fort'),
       dcBase: z.number().int().nonnegative().default(10),
       hdHalfScaling: z.boolean().default(true),
       abilityMod: z.enum(['str', 'dex', 'con', 'int', 'wis', 'cha']).default('con'),

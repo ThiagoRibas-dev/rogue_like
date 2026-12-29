@@ -21,6 +21,10 @@ import {
   DND35E_SHADOW_MAGIC_KEY,
   DND35E_SLA_KEY
 } from '../constants/protocol_keys.constants.ts';
+import {
+  getPoolActionDescriptor,
+  resolvePoolFuelSpec as resolvePoolActionFuelSpec
+} from '../combat/pool_action_descriptors.ts';
 import { buildShadowMysteryPoolDefinitions } from '../magic/shadow_magic.ts';
 import { parseParameterizedFeatId } from '../effect_bundle.ts';
 import {
@@ -796,28 +800,16 @@ export function buildActorResourcePoolsComponent(
     readonly fuelPoolCost?: number | undefined;
   } => {
     const action = rp.poolAction;
+    const desc = getPoolActionDescriptor(action as Parameters<typeof getPoolActionDescriptor>[0]);
     const unlimitedUses =
       rp.unlimitedUses === true ||
-      action?.kind === 'spell_slot_sacrifice_buff' ||
-      action?.kind === 'shed_negative_level_will';
-    const fuelPoolTag =
-      rp.fuelPoolTag ??
-      (action?.kind === 'arm_smite'
-        ? action.smiteProfile?.alternatePoolTag
-        : action?.kind === 'modal_allocation_buff'
-          ? action.extraUsePoolTag
-          : action?.kind === 'status_buff' || action?.kind === 'aoe_remove_negative_levels_turning'
-            ? action.alternatePoolTag
-            : undefined);
-    const fuelPoolCost =
-      rp.fuelPoolCost ??
-      (action?.kind === 'arm_smite'
-        ? action.smiteProfile?.alternatePoolCost
-        : action?.kind === 'modal_allocation_buff'
-          ? action.extraUsePoolCost
-          : action?.kind === 'status_buff' || action?.kind === 'aoe_remove_negative_levels_turning'
-            ? action.alternatePoolCost
-            : undefined);
+      (action !== undefined && desc !== undefined && desc.isUnlimitedUsesInLedger(action as never));
+    const fuelSpec = resolvePoolActionFuelSpec(action as Parameters<typeof resolvePoolActionFuelSpec>[0], {
+      ...(rp.fuelPoolTag !== undefined ? { fuelPoolTag: rp.fuelPoolTag } : {}),
+      ...(rp.fuelPoolCost !== undefined ? { fuelPoolCost: rp.fuelPoolCost } : {})
+    });
+    const fuelPoolTag = rp.fuelPoolTag ?? fuelSpec.fuelPoolTag;
+    const fuelPoolCost = rp.fuelPoolCost ?? fuelSpec.fuelPoolCost;
     return {
       unlimitedUses,
       ...(fuelPoolTag !== undefined ? { fuelPoolTag } : {}),

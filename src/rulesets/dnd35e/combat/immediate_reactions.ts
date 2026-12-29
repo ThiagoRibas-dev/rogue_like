@@ -18,6 +18,7 @@ import {
 } from '../../../systems/movement_displacement.ts';
 import { evaluateFootprintOccupancy, getEntitySpatialProfile } from '../../../systems/movement_footprint.ts';
 import { applyStatusEffect } from '../../../systems/status-effect.system.ts';
+import { getPoolActionDescriptor } from './pool_action_descriptors.ts';
 import {
   ComponentType,
   type ControllerLinkComponent,
@@ -966,7 +967,12 @@ export function resolveEffectivePoolReactionPolicy(
   explicitPolicy: ImmediateReactionPolicy | undefined
 ): ImmediateReactionPolicy | undefined {
   if (explicitPolicy !== undefined) return explicitPolicy;
-  if (poolAction?.kind === 'ally_attack_intercept' && poolAction.defaultPolicyEnabled === true) {
+  if (
+    getPoolActionDescriptor(poolAction as Parameters<typeof getPoolActionDescriptor>[0])?.reactionFamily ===
+      'ally_attack_intercept' &&
+    poolAction?.kind === 'ally_attack_intercept' &&
+    poolAction.defaultPolicyEnabled === true
+  ) {
     return { enabled: true, trigger: 'before_any_attack', mode: 'auto_trigger' };
   }
   return undefined;
@@ -1018,7 +1024,13 @@ export function evaluateAllyAttackInterceptReactions(
         findActorResourcePoolDescriptor(allyDnd, poolId, sysContent) ??
         findSystemResourcePoolDescriptor(poolId, sysContent);
       const poolAction = desc?.poolDesc.poolAction;
-      if (!desc || !poolAction || poolAction.kind !== 'ally_attack_intercept') continue;
+      if (
+        !desc ||
+        !poolAction ||
+        getPoolActionDescriptor(poolAction)?.reactionFamily !== 'ally_attack_intercept' ||
+        poolAction.kind !== 'ally_attack_intercept'
+      )
+        continue;
 
       const policy = resolveEffectivePoolReactionPolicy(poolAction, explicitPolicies?.[poolId]);
       if (!policy?.enabled || !matchesAttackWindow(policy.trigger)) continue;

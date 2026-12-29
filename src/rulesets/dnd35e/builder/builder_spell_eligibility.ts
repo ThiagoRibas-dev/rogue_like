@@ -123,19 +123,4 @@ export function isSpellSelectableForDraft(
   return { selectable: true, effectiveLevel };
 }
 
-/**
- * Resolves the canonical spell acquisition mode for a class.
- */
-export function resolveClassSpellAcquisitionMode(
-  classDef: DnD35ClassDefinition | undefined
-): 'none' | 'spellbook_scribed' | 'spontaneous_known' | 'prayerbook_full_list' | 'spontaneous_full_list' {
-  if (!classDef || classDef.castingMode === 'none' || classDef.castingTradition === 'none') {
-    return 'none';
-  }
-  if (classDef.spellAcquisitionMode) return classDef.spellAcquisitionMode;
-  if (classDef.castingTradition === 'divine' && classDef.castingMode === 'prepared') {
-    return 'prayerbook_full_list';
-  }
-  if (classDef.castingMode === 'spontaneous') return 'spontaneous_known';
-  return 'spellbook_scribed';
-}
+export { resolveClassSpellAcquisitionMode } from '../magic/spell_acquisition_mode.ts';

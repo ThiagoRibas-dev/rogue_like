@@ -4436,6 +4436,46 @@
       "Do not duplicate or bypass exports from src/systems/effects/spatial_effects.ts."
     ]
   },
+  "src/systems/targeting_primitives.ts": {
+    "domain": "Core Console: ECS Systems & Simulation",
+    "tier": "tier1_console",
+    "responsibility": "Reusable Tier 1 Console primitives for entering targeting mode, picking living/structural targets at a grid position, and collecting targets within a scope.",
+    "canonicalEntryPoints": [
+      "TargetPickMode",
+      "TargetScopeKind",
+      "TargetGridPosition",
+      "TargetDistanceFn",
+      "EnterTargetingModeSpec",
+      "enterTargetingMode",
+      "pickLivingTargetAtPosition",
+      "collectTargetsInScope"
+    ],
+    "ownershipBoundary": {
+      "includes": "Ruleset-agnostic targetingMode setup, hostile/ally/structural tile picking, and scope target collection with injectable distance metrics.",
+      "excludes": "Ruleset-specific spell/power range formulas, action budgets, or DOM/canvas cursor rendering."
+    },
+    "antiPatterns": [
+      "Never duplicate targetingMode construction or hostile/ally tile picking inline in ruleset cartridges; compose on src/systems/targeting_primitives.ts."
+    ]
+  },
+  "src/systems/effects/action_transaction.ts": {
+    "domain": "Core Console: ECS Systems & Simulation",
+    "tier": "tier1_console",
+    "responsibility": "Generic Validate -> Execute -> Commit transaction runner (Rule #22) ensuring fallible actions mutate state and spend costs only after validation and execution succeed.",
+    "canonicalEntryPoints": [
+      "ActionValidationResult",
+      "ValidatedActionOutcome",
+      "ValidatedActionSpec",
+      "runValidatedAction"
+    ],
+    "ownershipBoundary": {
+      "includes": "Pure three-phase Validate -> Execute -> Commit orchestration that preserves failure diagnostics with zero partial state.",
+      "excludes": "Ruleset-specific resource costs, action budgets, or domain effects."
+    },
+    "antiPatterns": [
+      "Never deduct resources or action budgets before fallible sub-resolvers succeed; compose fallible actions through runValidatedAction."
+    ]
+  },
   "src/systems/environment_tags.ts": {
     "domain": "Core Console: ECS Systems & Simulation",
     "tier": "tier1_console",

@@ -33,9 +33,11 @@ import type { EntityId, GameState } from '../../../types/game-state.types.ts';
 import { isMaterialMetallic } from '../../../utils/material_registry.ts';
 import { computeAbilityModifier, computeEffectiveAbilityScore } from '../abilities.ts';
 import { exposeActorToAffliction } from '../afflictions/affliction_exposure.ts';
+import { resolveAfflictionBehaviorProfile } from '../afflictions/affliction_profile.ts';
 import { evaluateDnD35eEntityDAG } from '../cartridge/dnd35e_dag_adapter.ts';
 import { syncActorCompanionsAndFamiliars } from '../companions.ts';
 import { parseParameterizedFeatId } from '../effect_bundle.ts';
+import { classifyDnD35eItemRole } from '../equipment/item_role.ts';
 import { collectActiveClassFeaturesAndPools } from '../progression/ledger_features_spells.ts';
 import { syncActorResourcePoolsComponent } from '../progression/ledger_resource_pools.ts';
 import { projectDnD35ActorSemanticTags } from '../semantic_tags.ts';
@@ -280,8 +282,9 @@ function evaluateItemAgainstInvariantRuleHit(
     };
   }
 
+  const itemRole = classifyDnD35eItemRole(dndItemDef);
   const isArmorOrShield =
-    dndItemDef.armorStats !== undefined ||
+    (itemRole.isArmorOrShield && dndItemDef.armorStats !== undefined) ||
     (dndItemDef.equippable?.armorClassBonus ?? 0) > 0 ||
     (dndItemDef.equippable?.defenseBonus ?? 0) > 0;
   if (
@@ -1068,8 +1071,12 @@ export function resolveMeleeHitExaltedAndAuraTriggers(params: {
 
     const ravageAfflictionId =
       ravage.afflictionId ??
-      Object.values(sysContent.poisons ?? {}).find((p) => p.kind === 'ravage')?.id ??
-      Object.values(sysContent.diseases ?? {}).find((d) => d.kind === 'ravage')?.id;
+      Object.values(sysContent.poisons ?? {}).find((p) =>
+        resolveAfflictionBehaviorProfile(p).effectTags.includes('effect:ravage')
+      )?.id ??
+      Object.values(sysContent.diseases ?? {}).find((d) =>
+        resolveAfflictionBehaviorProfile(d).effectTags.includes('effect:ravage')
+      )?.id;
     if (ravageAfflictionId !== undefined) {
       nextState = exposeActorToAffliction({
         state: nextState,

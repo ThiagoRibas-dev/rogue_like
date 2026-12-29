@@ -12,6 +12,7 @@ import { getEntitiesAtPosition } from '../../../core/ecs/ecs_spatial.ts';
 import { canAttackHarmTarget } from '../../../systems/combat/friendly_fire.ts';
 import { reportActorActionBlocked } from '../../../systems/feedback.system.ts';
 import { addMessage, MessageLogCategory } from '../../../systems/message.system.ts';
+import { enterTargetingMode } from '../../../systems/targeting_primitives.ts';
 import { triggerContagiousPoisonContactTransfer } from '../afflictions/affliction_contagion.ts';
 import { triggerReactiveSpellAfflictions } from '../afflictions/affliction_reactive_magic.ts';
 import { evaluateIncomingMagicOrPsionicReaction } from '../combat/immediate_reactions.ts';
@@ -60,6 +61,7 @@ import { resolveAttackRoll } from '../combat/attack_roll.ts';
 import { consumeActionCostFromBudget } from '../action_economy.ts';
 import { resolveEffectiveItemDefinition } from '../equipment/item_inheritance.ts';
 import { resolveActorMagicItemActivation } from '../equipment/magic_item_activation.ts';
+import { getCapabilityUnit } from '../modifiers/capability_units.ts';
 import { DND35E_BASE_AC, resolveTypedModifiers } from '../modifiers.ts';
 import {
   buildCasterTargetRelationalTags,
@@ -71,6 +73,7 @@ import {
   enumerateSpellTargets,
   expendCasterSpellSlot,
   isCasterThreatenedInMelee,
+  isPlacementOrFieldUnit,
   matchesTargetCategoryFilter,
   type MetamagicSubstitutionPlan,
   planMetamagicSubstitutions,
@@ -520,7 +523,7 @@ export function executeDnD35eSpellCast(
       casterDag.dndData.tradedDomainPowers ?? []
     )
   ];
-  if (!isSla && spell.classification !== 'sp') {
+  if (getCapabilityUnit(spell.classification).requiresComponents(isSla)) {
     const needsVerbal = spell.components.verbal && !meta.flags.silent;
     const needsSomatic = spell.components.somatic && !meta.flags.still;
     if (needsVerbal || needsSomatic) {
@@ -604,7 +607,7 @@ export function executeDnD35eSpellCast(
 
   const compDryRun = validateAndConsumeSpellComponents(state, casterId, spell, casterRules, {
     dryRun: true,
-    isSpellLikeAbility: isSla || spell.classification === 'sp'
+    isSpellLikeAbility: !getCapabilityUnit(spell.classification).requiresComponents(isSla)
   });
   if (!compDryRun.ok) {
     return {
@@ -692,7 +695,7 @@ export function executeDnD35eSpellCast(
   });
   runningState = validateAndConsumeSpellComponents(runningState, casterId, spell, casterRules, {
     dryRun: false,
-    isSpellLikeAbility: isSla || spell.classification === 'sp'
+    isSpellLikeAbility: !getCapabilityUnit(spell.classification).requiresComponents(isSla)
   }).state;
   if (totalXpCost > 0) {
     runningState = evaluateAndSpendDnD35eXp(runningState, casterId, totalXpCost, spell.name, { dryRun: false }).state;
@@ -883,18 +886,6 @@ export function resumeDeferredSpellCast(
   });
 }
 
-function isPlacementOrFieldUnit(u: NonNullable<DnD35SystemContent>['spells'][string]['effectUnits'][number]): boolean {
-  return (
-    u.type === 'spatial_field' ||
-    u.type === 'summon' ||
-    u.type === 'terrain_sculpt' ||
-    u.type === 'fluid_spawn' ||
-    u.type === 'resurrection' ||
-    u.type === 'corpse_commune' ||
-    (u.type === 'planar_transit' && u.targetRole === 'caster')
-  );
-}
-
 function resolveSpellDeliveryAfterCounterspell(params: {
   readonly state: GameState;
   readonly casterId: EntityId;
@@ -1034,18 +1025,14 @@ function resolveSpellDeliveryAfterCounterspell(params: {
       sourcePath: `spell:${spell.id}:${castId}`,
       request: params.wishRequest,
       duplicateSpell: (s, dupSpellId, dupClassId) => {
-        const prevDnd = getDnD35EntityData(s, casterId);
-        const dupRes = executeDnD35eSpellCast(
-          prevDnd.actionBudget ? setDnD35EntityData(s, casterId, { ...prevDnd, actionBudget: undefined }) : s,
-          casterId,
-          targetPos,
-          { classId: dupClassId, spellId: dupSpellId, bypassSlotSpend: true, casterLevelOverride: effectiveCasterLevel }
-        );
-        const afterDnd = getDnD35EntityData(dupRes.state, casterId);
-        const restored = prevDnd.actionBudget
-          ? setDnD35EntityData(dupRes.state, casterId, { ...afterDnd, actionBudget: prevDnd.actionBudget })
-          : dupRes.state;
-        return { state: restored, success: dupRes.success };
+        const dupRes = executeDnD35eSpellCast(s, casterId, targetPos, {
+          classId: dupClassId,
+          spellId: dupSpellId,
+          bypassSlotSpend: true,
+          bypassActionCost: true,
+          casterLevelOverride: effectiveCasterLevel
+        });
+        return { state: dupRes.state, success: dupRes.success };
       }
     });
     return { state: wishRes.state, success: wishRes.success };
@@ -2012,28 +1999,16 @@ export function initiateActiveSpellAbilityTargeting(
   const pos = getComponent(state, actorId, ComponentType.Position) as PositionComponent | undefined;
   if (!pos) return { state, success: false };
 
-  return {
-    state: addMessage(
-      {
-        ...state,
-        targetingMode: {
-          active: true,
-          x: pos.x,
-          y: pos.y,
-          ...(pos.z !== undefined ? { z: pos.z } : {}),
-          maxRangeTiles: Math.max(1, Math.floor(ray.rangeFt / FEET_PER_GRID_SQUARE)),
-          context: {
-            verb: DND35E_SPELL_KEY.VerbSpellRayAttack,
-            spellId: parsed.spellId,
-            slotId: parsed.abilityId
-          }
-        }
-      },
-      `Select a target within ${ray.rangeFt} ft for ${entry.ability.name}.`,
-      MessageLogCategory.System
-    ),
-    success: true
-  };
+  return enterTargetingMode(state, actorId, {
+    initialPos: pos,
+    maxRangeTiles: Math.max(1, Math.floor(ray.rangeFt / FEET_PER_GRID_SQUARE)),
+    context: {
+      verb: DND35E_SPELL_KEY.VerbSpellRayAttack,
+      spellId: parsed.spellId,
+      slotId: parsed.abilityId
+    },
+    promptMessage: `Select a target within ${ray.rangeFt} ft for ${entry.ability.name}.`
+  });
 }
 
 /**

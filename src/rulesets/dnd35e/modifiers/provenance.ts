@@ -1,3 +1,4 @@
+import { isOriginSuppressedByAntimagic } from './capability_units.ts';
 import type {
   BonusType,
   CreatureSizeCategory,
@@ -183,17 +184,7 @@ export function classifyModifierOriginLayer(modifier: StatModifier): OriginLayer
  * @returns True if suppressed by Antimagic Field.
  */
 export function isSuppressedByAntimagic(modifier: StatModifier): boolean {
-  if (modifier.origin === undefined) return false;
-  switch (modifier.origin) {
-    case 'magical':
-    case 'spell':
-    case 'sp':
-    case 'su':
-      return true;
-    case 'ex':
-    case 'mundane':
-      return false;
-  }
+  return isOriginSuppressedByAntimagic(modifier.origin);
 }
 
 /**

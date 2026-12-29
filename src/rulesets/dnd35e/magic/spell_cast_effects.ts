@@ -66,6 +66,7 @@ import { revokeModifiersByPathPrefix } from '../modifiers/provenance.ts';
 import { resolveTypedModifiers } from '../modifiers/stacking_engine.ts';
 import { checkMagicalAbilityHealingAllowed, cureOrTreatDnD35eAfflictions } from '../afflictions/affliction_cure.ts';
 import { exposeActorToAffliction } from '../afflictions/affliction_exposure.ts';
+import { resolveAfflictionBehaviorProfile } from '../afflictions/affliction_profile.ts';
 import { applyDnD35eAbilityLossToActor } from '../combat/ability_loss_helper.ts';
 import { hasActorImmunity } from '../semantic_tags.ts';
 import { getDnD35EntityData, getDnD35ItemsRegistry, setDnD35EntityData } from '../srd_registry.ts';
@@ -1200,6 +1201,11 @@ function applySingleSpellUnit(
           runningState = setDnD35EntityData(runningState, targetId, { ...targetDnd, conditions: filtered });
         }
         const affDef = sysContent?.poisons?.[unit.afflictionId] ?? sysContent?.diseases?.[unit.afflictionId];
+        const affProfile = affDef ? resolveAfflictionBehaviorProfile(affDef) : undefined;
+        const isPurePoison =
+          affProfile !== undefined &&
+          affProfile.effectTags.includes('effect:poison') &&
+          !affProfile.effectTags.includes('effect:ravage');
         const expRes = exposeActorToAffliction({
           state: runningState,
           targetId,
@@ -1208,9 +1214,7 @@ function applySingleSpellUnit(
           originOverride: 'sp',
           skipInitialSave: true,
           immediateOnset: unit.immediateOnset ?? true,
-          ...(affDef?.kind === 'poison' && ctx.effectiveSaveDc !== undefined
-            ? { dcOverride: ctx.effectiveSaveDc }
-            : {}),
+          ...(isPurePoison && ctx.effectiveSaveDc !== undefined ? { dcOverride: ctx.effectiveSaveDc } : {}),
           sourcePath: `spell:${spell.id}:${castId}`,
           casterLevel
         });

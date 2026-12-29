@@ -19,7 +19,7 @@ import {
 import { resolveTypedModifiers } from '../modifiers/stacking_engine.ts';
 import type { DnD35EntityData, NaturalWeaponDescriptor, StatModifier } from '../types/dnd35e.types.ts';
 import type { DnD35RuleOverrideEntry, DnD35SystemContent } from '../types/dnd35e_system.types.ts';
-import type { DnD35VestigeDefinition } from '../types/system/pact_magic_system.types.ts';
+import type { DnD35PactAugmentationId, DnD35VestigeDefinition } from '../types/system/pact_magic_system.types.ts';
 
 /** Result of `collectActorPactMagicDAGContributions` injected into `dnd35e_dag_adapter.ts`. */
 export interface ActorPactMagicDAGContributions {
@@ -94,47 +94,44 @@ export function resolveEffectiveBinderLevel(
   return { ebl, maxVestigeLevel, maxBoundVestiges, canSuppressSign };
 }
 
+/** Self-contained Pact Augmentation unit building its own modifiers (`AGENTS.md` Rule #21). */
+export interface PactAugmentationUnit {
+  readonly id: DnD35PactAugmentationId;
+  readonly materialize: (sourceId: string, sourcePath: string) => ReadonlyArray<StatModifier>;
+}
+
+function makeAugUnit(
+  id: DnD35PactAugmentationId,
+  targetStat: StatModifier['targetStat'],
+  value: number,
+  bonusType: StatModifier['bonusType']
+): PactAugmentationUnit {
+  return {
+    id,
+    materialize: (sourceId, sourcePath) => [{ targetStat, value, bonusType, sourceId, sourcePath }]
+  };
+}
+
+/** Exhaustive polymorphic registry of Pact Augmentation bonuses (*Tome of Magic* p. 10). */
+export const PACT_AUGMENTATION_UNITS: Readonly<Record<DnD35PactAugmentationId, PactAugmentationUnit>> = {
+  bonus_hp_5: makeAugUnit('bonus_hp_5', DND35E_STAT_TARGET.MaxHp, 5, 'untyped'),
+  energy_resistance_5: makeAugUnit('energy_resistance_5', `${DND35E_ENERGY_RESISTANCE_STAT_PREFIX}fire`, 5, 'untyped'),
+  insight_saves_1: makeAugUnit('insight_saves_1', DND35E_STAT_TARGET.SaveAll, 1, 'insight'),
+  damage_reduction_1: makeAugUnit('damage_reduction_1', DND35E_STAT_TARGET.DrAmount, 1, 'untyped'),
+  insight_ac_1: makeAugUnit('insight_ac_1', DND35E_STAT_TARGET.Ac, 1, 'insight'),
+  insight_attack_1: makeAugUnit('insight_attack_1', DND35E_STAT_TARGET.Attack, 1, 'insight'),
+  insight_damage_1: makeAugUnit('insight_damage_1', DND35E_STAT_TARGET.Damage, 1, 'insight'),
+  insight_initiative_2: makeAugUnit('insight_initiative_2', DND35E_STAT_TARGET.Initiative, 2, 'insight')
+};
+
 function materializeAugmentationModifiers(
-  augId: string,
+  augId: DnD35PactAugmentationId,
   vestigeId: string,
   index: number
 ): ReadonlyArray<StatModifier> {
   const sp = `${DND35E_PACT_KEY.AugmentationSourcePrefix}${vestigeId}/${augId}/${index}`;
   const sid = `${augId}_${index}`;
-  switch (augId) {
-    case 'bonus_hp_5':
-      return [{ targetStat: DND35E_STAT_TARGET.MaxHp, value: 5, bonusType: 'untyped', sourceId: sid, sourcePath: sp }];
-    case 'energy_resistance_5':
-      return [
-        {
-          targetStat: `${DND35E_ENERGY_RESISTANCE_STAT_PREFIX}fire`,
-          value: 5,
-          bonusType: 'untyped',
-          sourceId: sid,
-          sourcePath: sp
-        }
-      ];
-    case 'insight_saves_1':
-      return [
-        { targetStat: DND35E_STAT_TARGET.SaveAll, value: 1, bonusType: 'insight', sourceId: sid, sourcePath: sp }
-      ];
-    case 'damage_reduction_1':
-      return [
-        { targetStat: DND35E_STAT_TARGET.DrAmount, value: 1, bonusType: 'untyped', sourceId: sid, sourcePath: sp }
-      ];
-    case 'insight_ac_1':
-      return [{ targetStat: DND35E_STAT_TARGET.Ac, value: 1, bonusType: 'insight', sourceId: sid, sourcePath: sp }];
-    case 'insight_attack_1':
-      return [{ targetStat: DND35E_STAT_TARGET.Attack, value: 1, bonusType: 'insight', sourceId: sid, sourcePath: sp }];
-    case 'insight_damage_1':
-      return [{ targetStat: DND35E_STAT_TARGET.Damage, value: 1, bonusType: 'insight', sourceId: sid, sourcePath: sp }];
-    case 'insight_initiative_2':
-      return [
-        { targetStat: DND35E_STAT_TARGET.Initiative, value: 2, bonusType: 'insight', sourceId: sid, sourcePath: sp }
-      ];
-    default:
-      return [];
-  }
+  return PACT_AUGMENTATION_UNITS[augId].materialize(sid, sp);
 }
 
 /** Projects active bound vestiges, Pact Augmentations, and Poor-Pact disobedience penalties into DAG. */
@@ -195,7 +192,10 @@ export function collectActorPactMagicDAGContributions(
       grantedNaturalWeapons.push(nw);
     }
     for (let i = 0; i < (bound.activeAugmentations?.length ?? 0); i++) {
-      modifiers.push(...materializeAugmentationModifiers(bound.activeAugmentations![i]!, vestige.id, i));
+      const augId = bound.activeAugmentations![i]!;
+      if (augId in PACT_AUGMENTATION_UNITS) {
+        modifiers.push(...materializeAugmentationModifiers(augId as DnD35PactAugmentationId, vestige.id, i));
+      }
     }
   }
 

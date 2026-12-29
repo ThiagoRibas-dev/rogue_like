@@ -30,10 +30,30 @@ export const BabCurveIdSchema = z.enum(['full', 'three_quarters', 'half']);
 /** Inferred type for BAB progression curves. */
 export type BabCurveId = z.infer<typeof BabCurveIdSchema>;
 
-/** Zod schema for Saving Throw progression curve identifiers. */
+/** Zod schema for Saving Throw progression curves. */
 export const SaveCurveIdSchema = z.enum(['good', 'poor']);
 /** Inferred type for Saving Throw progression curves. */
 export type SaveCurveId = z.infer<typeof SaveCurveIdSchema>;
+
+/** Canonical Zod schema for the three D&D 3.5e saving throw categories. */
+export const DnD35SaveTypeSchema = z.enum(['fort', 'ref', 'will']);
+/** Inferred type for D&D 3.5e saving throw categories. */
+export type DnD35SaveType = z.infer<typeof DnD35SaveTypeSchema>;
+
+/** Canonical Zod schema for optional saving throw entries (`'none'` or one of the 3 saves). */
+export const DnD35OptionalSaveTypeSchema = z.enum(['none', 'fort', 'ref', 'will']);
+/** Inferred type for optional saving throw entries. */
+export type DnD35OptionalSaveType = z.infer<typeof DnD35OptionalSaveTypeSchema>;
+
+/** Canonical Zod schema for D&D 3.5e action costs (including `'none'`). */
+export const DnD35ActionCostSchema = z.enum(['standard', 'move', 'full_round', 'swift', 'immediate', 'free', 'none']);
+/** Inferred type for D&D 3.5e action costs. */
+export type DnD35ActionCost = z.infer<typeof DnD35ActionCostSchema>;
+
+/** Canonical Zod schema for active D&D 3.5e action costs (excluding `'none'`). */
+export const DnD35ActiveActionCostSchema = z.enum(['standard', 'move', 'full_round', 'swift', 'immediate', 'free']);
+/** Inferred type for active D&D 3.5e action costs. */
+export type DnD35ActiveActionCost = z.infer<typeof DnD35ActiveActionCostSchema>;
 
 /** Zod schema for D&D 3.5e 9-tier size categories. */
 export const SizeCategorySchema = z.enum([
@@ -206,7 +226,7 @@ export const OnHitRiderDescriptorSchema = z.object({
     'engulf'
   ]),
   delivery: z.enum(['injury', 'contact']),
-  saveType: z.enum(['fort', 'ref', 'will']).optional(),
+  saveType: DnD35SaveTypeSchema.optional(),
   dc: z.number().int().positive().optional(),
   poisonId: z.string().optional(),
   diseaseId: z.string().optional(),
