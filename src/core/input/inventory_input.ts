@@ -6,6 +6,7 @@ import {
   type ItemComponent
 } from '../../types/components.types.ts';
 import { getComponent } from '../ecs/ecs_core.ts';
+import { resolveItemDisplayName } from '../ecs/ecs_display.ts';
 import { queuePlayerIntent, setGameState } from '../game-loop.ts';
 import { addMessage, MessageLogCategory } from '../../systems/message.system.ts';
 import {
@@ -98,13 +99,7 @@ export function handleInventoryKey(event: KeyboardEvent, state: GameState, playe
       : undefined;
   const definition = itemComponent !== undefined ? state.campaign.items[itemComponent.itemId] : undefined;
 
-  let itemName = 'item';
-  if (definition !== undefined && itemComponent !== undefined) {
-    const isIdentified = state.identifiedItems.has(itemComponent.itemId);
-    itemName = isIdentified
-      ? definition.name
-      : (state.itemUnidentifiedNames.get(itemComponent.itemId) ?? definition.unidentifiedName ?? itemComponent.itemId);
-  }
+  const itemName = definition !== undefined ? resolveItemDisplayName(state, itemComponent, definition) : 'item';
 
   const isEquipped =
     itemEntityId !== undefined && equipment !== undefined

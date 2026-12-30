@@ -1,6 +1,43 @@
-import { type Component, ComponentType, type MemoryComponent } from '../../types/components.types.ts';
+import type { ItemDefinition } from '../../types/campaign.types.ts';
+import {
+  type Component,
+  ComponentType,
+  type ItemComponent,
+  type MemoryComponent
+} from '../../types/components.types.ts';
 import type { EntityId, GameState } from '../../types/game-state.types.ts';
 import { locateEntityInWorld } from './ecs_world_storage.ts';
+
+/**
+ * Resolves the human-readable display name for an item component & optional definition,
+ * honoring custom names, identification state, and unidentified name overrides.
+ *
+ * @param state Current GameState.
+ * @param itemComp Optional item component.
+ * @param itemDef Optional pre-resolved item definition.
+ * @param fallback Fallback label if no name or ID is available (default `'item'`).
+ * @returns Resolved display name string.
+ */
+export function resolveItemDisplayName(
+  state: Readonly<GameState>,
+  itemComp: Readonly<ItemComponent> | undefined,
+  itemDef?: Readonly<ItemDefinition> | undefined,
+  fallback = 'item'
+): string {
+  if (!itemComp) return fallback;
+  if (itemComp.customName && itemComp.customName.trim().length > 0) {
+    return itemComp.customName;
+  }
+  const resolvedDef = itemDef ?? state.campaign.items[itemComp.itemId];
+  const isIdentified = state.identifiedItems.has(itemComp.itemId);
+  const candidate = isIdentified
+    ? resolvedDef?.name
+    : (state.itemUnidentifiedNames.get(itemComp.itemId) ?? resolvedDef?.unidentifiedName);
+  if (candidate && candidate.trim().length > 0) {
+    return candidate;
+  }
+  return itemComp.itemId.trim().length > 0 ? itemComp.itemId : fallback;
+}
 
 /**
  * Resolves the human-readable display name for any entity or item reactively from its ECS components
@@ -29,19 +66,9 @@ export function resolveEntityDisplayName(state: Readonly<GameState>, entityId: E
 
   const item = readComp(ComponentType.Item);
   if (item) {
-    if (item.customName && item.customName.trim().length > 0) {
-      return item.customName;
-    }
-    const itemDef = state.campaign.items[item.itemId];
-    const isIdentified = state.identifiedItems.has(item.itemId);
-    const resolvedItemName = isIdentified
-      ? itemDef?.name
-      : (state.itemUnidentifiedNames.get(item.itemId) ?? itemDef?.unidentifiedName);
-    if (resolvedItemName && resolvedItemName.trim().length > 0) {
+    const resolvedItemName = resolveItemDisplayName(state, item, undefined, '');
+    if (resolvedItemName.length > 0) {
       return resolvedItemName;
-    }
-    if (item.itemId.trim().length > 0) {
-      return item.itemId;
     }
   }
 

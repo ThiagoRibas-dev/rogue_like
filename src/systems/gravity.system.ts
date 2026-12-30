@@ -7,18 +7,13 @@ import { addComponent, getComponent, isPlayerEntity } from '../core/ecs/ecs_core
 import { resolveEntityDisplayName } from '../core/ecs/ecs_display.ts';
 import { getMapZBounds, getTileDefAt, isInMapBounds, isMultiZMap } from '../map/map_accessor.ts';
 import { getActiveRuleset } from '../rulesets/registry.ts';
-import {
-  ComponentType,
-  type FighterComponent,
-  type MovementModes,
-  type PositionComponent,
-  type PropertyOverlayComponent
-} from '../types/components.types.ts';
+import { ComponentType, type FighterComponent, type PositionComponent } from '../types/components.types.ts';
 import type { EntityId, GameState } from '../types/game-state.types.ts';
 import { queueDamageInstance } from './combat/damage_queue.ts';
 import { queryCrossingAtPosition } from './crossing.system.ts';
 import { queryActiveFieldsAtPosition } from './field.system.ts';
 import { addMessage, MessageLogCategory } from './message.system.ts';
+import { getEntityMovementModes } from './movement_modes.ts';
 
 /** Resolved effective gravity multiplier and its authoritative provenance layer (`M219`). */
 export interface GravityResolution {
@@ -58,14 +53,6 @@ export function resolveGravityAtCoord(state: Readonly<GameState>, x: number, y: 
   return { multiplier: 1, source: 'default' };
 }
 
-function resolveGravityMovementModes(state: Readonly<GameState>, entityId: EntityId): MovementModes | undefined {
-  const overlay = getComponent(state, entityId, ComponentType.PropertyOverlay) as PropertyOverlayComponent | undefined;
-  if (overlay?.movementModesOverride) {
-    return overlay.movementModesOverride;
-  }
-  return getActiveRuleset(state as GameState).getEntityMovementModes?.(state as GameState, entityId);
-}
-
 /**
  * Evaluates whether an entity has physical, magical, or zero-G support preventing gravity from pulling it down from `(x, y, z)`.
  *
@@ -88,7 +75,7 @@ export function isEntitySupportedAt(
     return true;
   }
 
-  const modes = resolveGravityMovementModes(state, entityId);
+  const modes = getEntityMovementModes(state, entityId);
   if (modes?.fly !== undefined && modes.fly > 0) {
     return true;
   }

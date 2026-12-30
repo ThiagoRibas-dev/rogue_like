@@ -8,7 +8,7 @@ import {
   type CoatingComponent
 } from '../types/components.types.ts';
 import { getComponent, addComponent, removeComponent, removeEntity, isPlayerEntity } from '../core/ecs/ecs_core.ts';
-import { resolveEntityDisplayName } from '../core/ecs/ecs_display.ts';
+import { resolveEntityDisplayName, resolveItemDisplayName } from '../core/ecs/ecs_display.ts';
 import { getEntitiesAtPosition } from '../core/ecs/ecs_spatial.ts';
 import { getTileDefAt } from '../map/map_accessor.ts';
 import { getBresenhamLine3D } from '../utils/grid.ts';
@@ -168,9 +168,7 @@ export function processProjectileThrow(state: GameState, intent: ApplyIntent): {
   let nextState = state;
 
   // Log message
-  const itemName = state.identifiedItems.has(itemComp.itemId)
-    ? itemDef.name
-    : (state.itemUnidentifiedNames.get(itemComp.itemId) ?? itemDef.unidentifiedName ?? itemComp.itemId);
+  const itemName = resolveItemDisplayName(state, itemComp, itemDef);
 
   const isPlayerThrowing = isPlayerEntity(state, intent.entityId);
   const throwerName = isPlayerThrowing ? 'You' : resolveEntityDisplayName(state, intent.entityId, 'Something');

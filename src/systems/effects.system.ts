@@ -1,7 +1,7 @@
 import { DEFAULT_MAX_SATIATION, MIN_NEED_VALUE, NeedRecoveryDriver } from '../constants/personality.constants.ts';
 import { CONSOLE_EFFECT_TAG } from '../constants/protocol_keys.constants.ts';
 import { getComponent, addComponent, isPlayerEntity } from '../core/ecs/ecs_core.ts';
-import { resolveEntityDisplayName } from '../core/ecs/ecs_display.ts';
+import { resolveEntityDisplayName, resolveItemDisplayName } from '../core/ecs/ecs_display.ts';
 import { isTileKeyInFov } from '../map/map_accessor.ts';
 import {
   ComponentType,
@@ -247,9 +247,7 @@ export function activateConsumableItem(
 
   const itemDef = state.campaign.items[itemComp.itemId];
   const isIdentified = state.identifiedItems.has(itemComp.itemId);
-  const initialItemName = isIdentified
-    ? (itemDef?.name ?? itemComp.itemId)
-    : (state.itemUnidentifiedNames.get(itemComp.itemId) ?? itemDef?.unidentifiedName ?? itemComp.itemId);
+  const initialItemName = resolveItemDisplayName(state, itemComp, itemDef);
 
   if (!itemDef?.consumable) {
     return {
@@ -282,10 +280,7 @@ export function activateConsumableItem(
     nextState = { ...nextState, identifiedItems: newIdentifiedSet };
   }
 
-  const itemNameFinal =
-    (nextState.identifiedItems.has(itemDef.id) ? itemDef.name : nextState.itemUnidentifiedNames.get(itemDef.id)) ??
-    itemDef.unidentifiedName ??
-    itemDef.name;
+  const itemNameFinal = resolveItemDisplayName(nextState, itemComp, itemDef);
 
   if (params.logMessageMode === 'inventory') {
     const userName = isPlayer ? 'You' : resolveEntityDisplayName(nextState, params.userId, 'Something');

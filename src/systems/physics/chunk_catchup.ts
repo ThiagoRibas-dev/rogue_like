@@ -278,6 +278,41 @@ export function applyAnalyticalActiveGridCatchUp(
  * - Actors visible in player FOV (or the player / active hostiles / followers) are never teleported and
  *   receive monotonic discrete `syncActorNeedsToTurn`.
  */
+function syncSingleActorLifeCycleToTurn(
+  state: GameState,
+  entityId: EntityId,
+  targetTurn: number
+): { readonly state: GameState; readonly triggeredNaturalDeath: boolean; readonly isDead: boolean } {
+  let nextState = state;
+  let triggeredNaturalDeath = false;
+  const lifeCycle = getComponent(nextState, entityId, ComponentType.LifeCycle) as LifeCycleComponent | undefined;
+  if (lifeCycle !== undefined && lifeCycle.eggIncubation === undefined) {
+    const wasAlreadyDead = getComponent(nextState, entityId, ComponentType.Death) !== undefined;
+    nextState = syncActorLifeCycleToTurn(nextState, entityId, targetTurn);
+    if (getComponent(nextState, entityId, ComponentType.Death) === undefined) {
+      nextState = deliverDueGestation(nextState, entityId, targetTurn).state;
+    } else if (!wasAlreadyDead) {
+      triggeredNaturalDeath = true;
+    }
+  }
+
+  const isDead = getComponent(nextState, entityId, ComponentType.Death) !== undefined;
+  if (!isDead) {
+    const inventory = getComponent(nextState, entityId, ComponentType.Inventory) as InventoryComponent | undefined;
+    if (
+      inventory !== undefined &&
+      inventory.items.some((itemId) => {
+        const eggLc = getComponent(nextState, itemId, ComponentType.LifeCycle) as LifeCycleComponent | undefined;
+        return eggLc?.eggIncubation !== undefined;
+      })
+    ) {
+      nextState = hatchCarriedIncubatingEggs(nextState, entityId, targetTurn);
+    }
+  }
+
+  return { state: nextState, triggeredNaturalDeath, isDead };
+}
+
 export function applyAnalyticalActorCatchUp(state: GameState, candidateEntityIds?: ReadonlyArray<EntityId>): GameState {
   const candidates = candidateEntityIds ? [...candidateEntityIds] : [...state.entities];
   if (candidates.length === 0) return state;
@@ -296,29 +331,13 @@ export function applyAnalyticalActorCatchUp(state: GameState, candidateEntityIds
     const pos = getComponent(nextState, entityId, ComponentType.Position) as PositionComponent | undefined;
     const schedule = getComponent(nextState, entityId, ComponentType.Schedule) as ScheduleComponent | undefined;
     const needs = getComponent(nextState, entityId, ComponentType.Needs) as NeedsComponent | undefined;
-    const lifeCycle = getComponent(nextState, entityId, ComponentType.LifeCycle) as LifeCycleComponent | undefined;
-    const inventory = getComponent(nextState, entityId, ComponentType.Inventory) as InventoryComponent | undefined;
-    const hasCarriedEggs =
-      inventory !== undefined &&
-      inventory.items.some((itemId) => {
-        const eggLc = getComponent(nextState, itemId, ComponentType.LifeCycle) as LifeCycleComponent | undefined;
-        return eggLc?.eggIncubation !== undefined;
-      });
 
-    if (lifeCycle !== undefined && lifeCycle.eggIncubation === undefined) {
-      const wasAlreadyDead = getComponent(nextState, entityId, ComponentType.Death) !== undefined;
-      nextState = syncActorLifeCycleToTurn(nextState, entityId, targetTurn);
-      if (getComponent(nextState, entityId, ComponentType.Death) === undefined) {
-        nextState = deliverDueGestation(nextState, entityId, targetTurn).state;
-      } else if (!wasAlreadyDead) {
-        anyNaturalDeathTriggered = true;
-      }
+    const lifeSync = syncSingleActorLifeCycleToTurn(nextState, entityId, targetTurn);
+    nextState = lifeSync.state;
+    if (lifeSync.triggeredNaturalDeath) {
+      anyNaturalDeathTriggered = true;
     }
-    if (hasCarriedEggs && getComponent(nextState, entityId, ComponentType.Death) === undefined) {
-      nextState = hatchCarriedIncubatingEggs(nextState, entityId, targetTurn);
-    }
-
-    if (getComponent(nextState, entityId, ComponentType.Death) !== undefined) continue;
+    if (lifeSync.isDead) continue;
     if (!schedule && !needs) continue;
 
     const isVisibleToPlayer = pos !== undefined && isTileKeyInFov(nextState, pos.x, pos.y, pos.z ?? 0);
@@ -396,27 +415,10 @@ export function syncActiveActorsLifeCycleToTurn(state: GameState, targetTurn: nu
     const fighter = getComponent(nextState, entityId, ComponentType.Fighter) as FighterComponent | undefined;
     if (fighter && fighter.hp <= 0) continue;
 
-    const lifeCycle = getComponent(nextState, entityId, ComponentType.LifeCycle) as LifeCycleComponent | undefined;
-    if (lifeCycle !== undefined && lifeCycle.eggIncubation === undefined) {
-      const wasAlreadyDead = getComponent(nextState, entityId, ComponentType.Death) !== undefined;
-      nextState = syncActorLifeCycleToTurn(nextState, entityId, targetTurn);
-      if (getComponent(nextState, entityId, ComponentType.Death) === undefined) {
-        nextState = deliverDueGestation(nextState, entityId, targetTurn).state;
-      } else if (!wasAlreadyDead) {
-        anyNaturalDeathTriggered = true;
-      }
-    }
-
-    if (getComponent(nextState, entityId, ComponentType.Death) !== undefined) continue;
-    const inventory = getComponent(nextState, entityId, ComponentType.Inventory) as InventoryComponent | undefined;
-    if (
-      inventory !== undefined &&
-      inventory.items.some((itemId) => {
-        const eggLc = getComponent(nextState, itemId, ComponentType.LifeCycle) as LifeCycleComponent | undefined;
-        return eggLc?.eggIncubation !== undefined;
-      })
-    ) {
-      nextState = hatchCarriedIncubatingEggs(nextState, entityId, targetTurn);
+    const lifeSync = syncSingleActorLifeCycleToTurn(nextState, entityId, targetTurn);
+    nextState = lifeSync.state;
+    if (lifeSync.triggeredNaturalDeath) {
+      anyNaturalDeathTriggered = true;
     }
   }
 

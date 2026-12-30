@@ -155,6 +155,24 @@ export function syncStructuralDoorState(
 /** Supported durability tool role categories (`M219`). */
 export type DurabilityToolRole = 'repair' | 'hammer' | 'doorSpike' | 'reachProbe';
 
+const DURABILITY_TOOL_ROLE_DEFAULT_TAG: Readonly<Record<DurabilityToolRole, string>> = {
+  repair: REPAIR_TOOL_ITEM_TAG,
+  hammer: HAMMER_TOOL_ITEM_TAG,
+  doorSpike: DOOR_SPIKE_ITEM_TAG,
+  reachProbe: REACH_PROBE_ITEM_TAG
+};
+
+/** Supported opt-in combat durability wear triggers (`M219`). */
+export type CombatWearTrigger = 'fumble' | 'hard_armor_impact' | 'crit_armor_impact';
+
+const COMBAT_WEAR_TRIGGER_CONFIG_KEY: Readonly<
+  Record<CombatWearTrigger, 'enableFumbleWearChance' | 'enableHardArmorWearChance' | 'enableCritArmorWearChance'>
+> = {
+  fumble: 'enableFumbleWearChance',
+  hard_armor_impact: 'enableHardArmorWearChance',
+  crit_armor_impact: 'enableCritArmorWearChance'
+};
+
 /**
  * Resolves declarative item tags accepted for a durability tool role (`repair`, `hammer`,
  * `doorSpike`, `reachProbe`), merging Console defaults, `rules.durabilityConfig.toolTags`,
@@ -170,14 +188,7 @@ export function resolveDurabilityToolTags(
   role: DurabilityToolRole,
   materialId?: string
 ): ReadonlyArray<string> {
-  const defaultTag =
-    role === 'repair'
-      ? REPAIR_TOOL_ITEM_TAG
-      : role === 'hammer'
-        ? HAMMER_TOOL_ITEM_TAG
-        : role === 'doorSpike'
-          ? DOOR_SPIKE_ITEM_TAG
-          : REACH_PROBE_ITEM_TAG;
+  const defaultTag = DURABILITY_TOOL_ROLE_DEFAULT_TAG[role];
   const configured = state.campaign.rules.durabilityConfig?.toolTags?.[role] ?? [];
   const materialTags =
     role === 'repair' && materialId ? (resolveMaterialDefinition(state, materialId)?.repairToolTags ?? []) : [];
@@ -366,7 +377,7 @@ export function repairRuinedItem(
 export function evaluateOptInCombatWear(
   state: GameState,
   itemEntityId: EntityId,
-  trigger: 'fumble' | 'hard_armor_impact' | 'crit_armor_impact',
+  trigger: CombatWearTrigger,
   forcedRoll?: number
 ): { readonly state: GameState; readonly triggered: boolean } {
   const structural = getComponent(state, itemEntityId, ComponentType.Structural) as StructuralComponent | undefined;
@@ -376,12 +387,7 @@ export function evaluateOptInCombatWear(
     materialId: structural?.materialTag ?? itemComp?.specialMaterial,
     itemCategory: itemDef?.category
   });
-  const chance =
-    trigger === 'fumble'
-      ? cfg.enableFumbleWearChance
-      : trigger === 'hard_armor_impact'
-        ? cfg.enableHardArmorWearChance
-        : cfg.enableCritArmorWearChance;
+  const chance = cfg[COMBAT_WEAR_TRIGGER_CONFIG_KEY[trigger]];
 
   if (chance <= 0) {
     return { state, triggered: false };

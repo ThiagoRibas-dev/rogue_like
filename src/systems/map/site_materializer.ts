@@ -265,6 +265,49 @@ function spawnCaravanEntities(state: GameState, caravan: MacroCaravanRecord, wx:
   return nextState;
 }
 
+interface SiteDeltaBehaviorProfile {
+  readonly isRaidOrBurn: boolean;
+  readonly effectKind: 'trauma' | 'caravan_arrival' | 'rebuild_guard' | 'none';
+  readonly traumaThoughtSlot?: string | undefined;
+  readonly spawnsEmbersAndSmoke: boolean;
+}
+
+const NO_OP_SITE_DELTA_PROFILE: SiteDeltaBehaviorProfile = {
+  isRaidOrBurn: false,
+  effectKind: 'none',
+  spawnsEmbersAndSmoke: false
+};
+
+export const SITE_DELTA_BEHAVIOR_PROFILES: Readonly<Record<MacroSiteDelta['kind'], SiteDeltaBehaviorProfile>> = {
+  site_founded: NO_OP_SITE_DELTA_PROFILE,
+  site_prospered: NO_OP_SITE_DELTA_PROFILE,
+  site_raided: {
+    isRaidOrBurn: true,
+    effectKind: 'trauma',
+    traumaThoughtSlot: THOUGHT_SLOT_SITE_RAIDED,
+    spawnsEmbersAndSmoke: false
+  },
+  site_burned: {
+    isRaidOrBurn: true,
+    effectKind: 'trauma',
+    traumaThoughtSlot: THOUGHT_SLOT_SITE_BURNED,
+    spawnsEmbersAndSmoke: true
+  },
+  site_ruined: NO_OP_SITE_DELTA_PROFILE,
+  site_rebuilt: {
+    isRaidOrBurn: false,
+    effectKind: 'rebuild_guard',
+    spawnsEmbersAndSmoke: false
+  },
+  caravan_arrived: {
+    isRaidOrBurn: false,
+    effectKind: 'caravan_arrival',
+    spawnsEmbersAndSmoke: false
+  },
+  army_camped: NO_OP_SITE_DELTA_PROFILE,
+  artifact_relocated: NO_OP_SITE_DELTA_PROFILE
+};
+
 function spawnSiteDeltaEffects(
   state: GameState,
   site: MacroSiteRecord,
@@ -274,7 +317,8 @@ function spawnSiteDeltaEffects(
   originZ: number
 ): GameState {
   let nextState = state;
-  if (delta.kind === 'site_burned' || delta.kind === 'site_raided') {
+  const profile = SITE_DELTA_BEHAVIOR_PROFILES[delta.kind];
+  if (profile.effectKind === 'trauma') {
     const requestedTags = delta.actorTemplateTags ?? [];
     const survivorTplId =
       (requestedTags.length > 0
@@ -299,15 +343,16 @@ function spawnSiteDeltaEffects(
         coreMemories: [...(existingChron?.coreMemories ?? []), delta.summary],
         eventExcerpts: existingChron?.eventExcerpts ?? []
       });
-      const traumaSlotKey = delta.kind === 'site_burned' ? THOUGHT_SLOT_SITE_BURNED : THOUGHT_SLOT_SITE_RAIDED;
-      nextState = addTimedThought(
-        nextState,
-        survId,
-        resolveConfiguredThought(nextState.campaign, traumaSlotKey, delta.summary, delta.thoughtOverride)
-      );
+      if (profile.traumaThoughtSlot !== undefined) {
+        nextState = addTimedThought(
+          nextState,
+          survId,
+          resolveConfiguredThought(nextState.campaign, profile.traumaThoughtSlot, delta.summary, delta.thoughtOverride)
+        );
+      }
     }
 
-    if (delta.kind === 'site_burned') {
+    if (profile.spawnsEmbersAndSmoke) {
       const smokeFieldId = findSmokeFieldId(nextState.campaign);
       const emberX = isInMapBounds(nextState.map, originX + 1, originY, originZ) ? originX + 1 : originX;
       if (isInMapBounds(nextState.map, emberX, originY, originZ)) {
@@ -337,7 +382,7 @@ function spawnSiteDeltaEffects(
         };
       }
     }
-  } else if (delta.kind === 'caravan_arrived') {
+  } else if (profile.effectKind === 'caravan_arrival') {
     const targetAreaId = site.boundAreaId ?? nextState.currentAreaId;
     for (const eid of nextState.entities) {
       const activeShop = getComponent(nextState, eid, ComponentType.Shop) as ShopComponent | undefined;
@@ -407,7 +452,7 @@ function spawnSiteDeltaEffects(
         });
       }
     }
-  } else if (delta.kind === 'site_rebuilt') {
+  } else if (profile.effectKind === 'rebuild_guard') {
     const guardTplId = findTemplateIdByCriteria(
       nextState.campaign,
       (t) =>
@@ -546,7 +591,7 @@ export function materializeMacroSitesForChunk(
   for (const site of matchingSites) {
     const stampKey = `chunk_stamp:${areaId}:${chunk.cx},${chunk.cy}:${site.id}`;
     const siteDeltas = macro.pendingSiteDeltas.filter((d) => d.siteId === site.id && !realized.has(d.id));
-    const pendingRaidOrBurn = siteDeltas.filter((d) => d.kind === 'site_burned' || d.kind === 'site_raided');
+    const pendingRaidOrBurn = siteDeltas.filter((d) => SITE_DELTA_BEHAVIOR_PROFILES[d.kind].isRaidOrBurn);
     let stampedBurntStructure = false;
 
     if (!realized.has(stampKey)) {
@@ -625,7 +670,7 @@ export function materializeMacroSitesForChunk(
     // Apply unmaterialized Ring 2 deltas targeting this site without duplicating raid/burn effects
     const latestRaidBurnId = pendingRaidOrBurn[pendingRaidOrBurn.length - 1]?.id;
     for (const delta of siteDeltas) {
-      const isRaidOrBurn = delta.kind === 'site_burned' || delta.kind === 'site_raided';
+      const isRaidOrBurn = SITE_DELTA_BEHAVIOR_PROFILES[delta.kind].isRaidOrBurn;
       if (isRaidOrBurn) {
         if (delta.id !== latestRaidBurnId) {
           newlyMaterializedKeys.push(delta.id);
@@ -728,7 +773,7 @@ export function materializeMacroSitesForArea(state: GameState, areaId: string): 
   const realized = new Set(macro.materializedDeltaIds);
   const stampKey = `area_stamp:${areaId}:${site.id}`;
   const pending = macro.pendingSiteDeltas.filter((d) => d.siteId === siteId && !realized.has(d.id));
-  const pendingRaidOrBurn = pending.filter((d) => d.kind === 'site_burned' || d.kind === 'site_raided');
+  const pendingRaidOrBurn = pending.filter((d) => SITE_DELTA_BEHAVIOR_PROFILES[d.kind].isRaidOrBurn);
   const needsInitialStamp = !realized.has(stampKey);
   const canMaterializeResidents = canSiteMaterializeCohortResidents(site.status) && (site.cohorts?.length ?? 0) > 0;
   if (!needsInitialStamp && pending.length === 0 && !canMaterializeResidents) return state;
@@ -786,7 +831,7 @@ export function materializeMacroSitesForArea(state: GameState, areaId: string): 
 
   const latestRaidBurnId = pendingRaidOrBurn[pendingRaidOrBurn.length - 1]?.id;
   for (const delta of pending) {
-    const isRaidOrBurn = delta.kind === 'site_burned' || delta.kind === 'site_raided';
+    const isRaidOrBurn = SITE_DELTA_BEHAVIOR_PROFILES[delta.kind].isRaidOrBurn;
     if (isRaidOrBurn && delta.id !== latestRaidBurnId) {
       appliedIds.push(delta.id);
       continue;

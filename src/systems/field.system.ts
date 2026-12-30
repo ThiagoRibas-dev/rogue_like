@@ -1,6 +1,7 @@
 import { addComponent, createEntity, getComponent, removeEntity } from '../core/ecs/ecs_core.ts';
 import { getEntitiesAtPosition } from '../core/ecs/ecs_spatial.ts';
 import { rng } from '../core/rng.ts';
+import { rollDeterministicDice } from '../utils/dice.ts';
 import type { FieldInteractionRule } from '../types/campaign/world.ts';
 import {
   ComponentType,
@@ -77,19 +78,6 @@ export const DEFAULT_FIELD_INTERACTION_RULES: ReadonlyArray<FieldInteractionRule
     message: 'Water douses the flames in a dense cloud of scalding steam!'
   }
 ];
-
-function parseSimpleDiceTotal(diceExpr: string): number {
-  const match = /^(\d+)d(\d+)(?:([+-]\d+))?$/i.exec(diceExpr.trim());
-  if (!match) return 4;
-  const count = Number(match[1]);
-  const sides = Number(match[2]);
-  const flat = match[3] ? Number(match[3]) : 0;
-  let total = flat;
-  for (let i = 0; i < count; i++) {
-    total += Math.floor(rng.getUniform() * sides) + 1;
-  }
-  return Math.max(1, total);
-}
 
 function collectTargetTagsAtTile(
   state: GameState,
@@ -403,7 +391,7 @@ function resolveFieldInteractionsTransaction(
         for (const occId of occupants) {
           const fighter = getComponent(nextState, occId, ComponentType.Fighter) as FighterComponent | undefined;
           if (!fighter || fighter.hp <= 0) continue;
-          const dmgAmount = parseSimpleDiceTotal(rule.shockDamageDice);
+          const dmgAmount = Math.max(1, rollDeterministicDice(rule.shockDamageDice));
           nextState = queueDamageInstance(nextState, occId, {
             amount: dmgAmount,
             ...(inheritedInteraction?.originatorEntityId !== undefined

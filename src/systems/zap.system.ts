@@ -3,14 +3,14 @@ import type { GameState } from '../types/game-state.types.ts';
 import type { ApplyIntent } from '../types/intents/interaction.intents.ts';
 import { ComponentType, type ItemComponent, type PositionComponent } from '../types/components.types.ts';
 import { getComponent, isPlayerEntity } from '../core/ecs/ecs_core.ts';
-import { resolveEntityDisplayName } from '../core/ecs/ecs_display.ts';
+import { resolveEntityDisplayName, resolveItemDisplayName } from '../core/ecs/ecs_display.ts';
 import { getEntitiesAtPosition } from '../core/ecs/ecs_spatial.ts';
 import { getActiveRuleset } from '../rulesets/registry.ts';
 import { canAttackHarmTarget, isOffensiveItemEffect } from './combat/friendly_fire.ts';
 import { reportActorActionBlocked } from './feedback.system.ts';
 import { consumeItemChargeOrRemove } from './inventory/item_charges.ts';
 import { addMessage, MessageLogCategory } from './message.system.ts';
-import { getBresenhamLine } from '../utils/grid.ts';
+import { collectConeTiles, getBresenhamLine } from '../utils/grid.ts';
 import { getTileDefAt } from '../map/map_accessor.ts';
 import { applyItemEffect } from './effects.system.ts';
 import { processReactions } from './reaction.system.ts';
@@ -67,9 +67,7 @@ export function processWandZap(state: GameState, intent: ApplyIntent): { state: 
   const isPlayer = isPlayerEntity(state, intent.entityId);
   const userName = isPlayer ? 'You' : resolveEntityDisplayName(state, intent.entityId, 'Something');
   const verb = isPlayer ? 'zap' : 'zaps';
-  const itemName = state.identifiedItems.has(itemComp.itemId)
-    ? itemDef.name
-    : (state.itemUnidentifiedNames.get(itemComp.itemId) ?? itemDef.unidentifiedName ?? itemComp.itemId);
+  const itemName = resolveItemDisplayName(state, itemComp, itemDef);
 
   const currentCharges = itemComp.charges ?? zappable.charges ?? zappable.currentCharges ?? zappable.maxCharges;
   if (currentCharges !== undefined && currentCharges <= 0) {
@@ -127,27 +125,8 @@ export function processWandZap(state: GameState, intent: ApplyIntent): { state: 
       }
     }
   } else if (zappable.pattern === 'cone') {
-    // Basic cone implementation based on distance and angle
-    const dx = targetX - userPos.x;
-    const dy = targetY - userPos.y;
-    const targetAngle = Math.atan2(dy, dx);
-    const coneAngle = Math.PI / 4; // 45 degrees spread
-
-    for (let y = userPos.y - zappable.range; y <= userPos.y + zappable.range; y++) {
-      for (let x = userPos.x - zappable.range; x <= userPos.x + zappable.range; x++) {
-        if (x === userPos.x && y === userPos.y) continue;
-
-        const dist = Math.sqrt(Math.pow(x - userPos.x, 2) + Math.pow(y - userPos.y, 2));
-        if (dist <= zappable.range) {
-          const angle = Math.atan2(y - userPos.y, x - userPos.x);
-          let diff = Math.abs(angle - targetAngle);
-          if (diff > Math.PI) diff = 2 * Math.PI - diff;
-
-          if (diff <= coneAngle / 2) {
-            affectedTiles.push({ x, y });
-          }
-        }
-      }
+    for (const pt of collectConeTiles(userPos.x, userPos.y, targetX, targetY, zappable.range)) {
+      affectedTiles.push({ x: pt.x, y: pt.y });
     }
   }
 

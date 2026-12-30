@@ -24,6 +24,22 @@ const CLASSIC_TOUGH_DEFENSE_BONUS = 2;
 /** Minimum allowed effective max HP. */
 const MIN_EFFECTIVE_MAX_HP = 1;
 
+function accumulateClassicStatModifier(
+  totals: { attack: number; defense: number; maxHp: number; speed: number },
+  targetStat: string | undefined,
+  value: number
+): void {
+  if (targetStat === 'attack' || targetStat === 'attack_bonus') {
+    totals.attack += value;
+  } else if (targetStat === 'ac' || targetStat === 'defense') {
+    totals.defense += value;
+  } else if (targetStat === 'maxHp' || targetStat === 'max_hp') {
+    totals.maxHp += value;
+  } else if (targetStat === 'speed') {
+    totals.speed += value;
+  }
+}
+
 /** Percentage multiplier for HUD bar calculation. */
 const PERCENT_MULTIPLIER = 100;
 
@@ -54,10 +70,7 @@ export function computeClassicEffectiveStats(state: GameState, entityId: EntityI
     baseSpeed = actor.speed;
   }
 
-  let attackBonus = 0;
-  let defenseBonus = 0;
-  let maxHpBonus = 0;
-  let speedBonus = 0;
+  const modifierTotals = { attack: 0, defense: 0, maxHp: 0, speed: 0 };
 
   const equipment = getComponent(state, entityId, ComponentType.Equipment);
   if (equipment) {
@@ -67,9 +80,9 @@ export function computeClassicEffectiveStats(state: GameState, entityId: EntityI
         if (item) {
           const def = state.campaign.items[item.itemId];
           if (def?.equippable) {
-            attackBonus += def.equippable.attackBonus;
-            defenseBonus += def.equippable.defenseBonus;
-            maxHpBonus += def.equippable.maxHpBonus;
+            modifierTotals.attack += def.equippable.attackBonus;
+            modifierTotals.defense += def.equippable.defenseBonus;
+            modifierTotals.maxHp += def.equippable.maxHpBonus;
           }
           for (const overlay of item.itemOverlays ?? []) {
             if (!overlay.isPermanent && overlay.remainingTurns <= 0) continue;
@@ -79,19 +92,10 @@ export function computeClassicEffectiveStats(state: GameState, entityId: EntityI
             }>;
             if (mods.length > 0) {
               for (const mod of mods) {
-                const val = mod.value ?? 0;
-                if (mod.targetStat === 'attack' || mod.targetStat === 'attack_bonus') {
-                  attackBonus += val;
-                } else if (mod.targetStat === 'ac' || mod.targetStat === 'defense') {
-                  defenseBonus += val;
-                } else if (mod.targetStat === 'maxHp' || mod.targetStat === 'max_hp') {
-                  maxHpBonus += val;
-                } else if (mod.targetStat === 'speed') {
-                  speedBonus += val;
-                }
+                accumulateClassicStatModifier(modifierTotals, mod.targetStat, mod.value ?? 0);
               }
             } else if (overlay.bonusMagnitude !== undefined && overlay.bonusMagnitude > 0) {
-              attackBonus += overlay.bonusMagnitude;
+              modifierTotals.attack += overlay.bonusMagnitude;
             }
           }
         }
@@ -107,61 +111,37 @@ export function computeClassicEffectiveStats(state: GameState, entityId: EntityI
       const def = state.campaign.status[active.baseStatusId ?? active.effectId];
       if (isStatusEffectSuspended(active, def, suspended)) continue;
       if (def?.statModifiers) {
-        attackBonus += def.statModifiers.attack ?? 0;
-        defenseBonus += def.statModifiers.defense ?? 0;
-        maxHpBonus += def.statModifiers.maxHp ?? 0;
-        speedBonus += def.statModifiers.speed ?? 0;
+        modifierTotals.attack += def.statModifiers.attack ?? 0;
+        modifierTotals.defense += def.statModifiers.defense ?? 0;
+        modifierTotals.maxHp += def.statModifiers.maxHp ?? 0;
+        modifierTotals.speed += def.statModifiers.speed ?? 0;
       }
     }
   }
 
   for (const synergy of collectActiveBondTacticalSynergies(state, entityId)) {
-    if (synergy.targetStat === 'attack') {
-      attackBonus += synergy.value;
-    } else if (synergy.targetStat === 'ac' || synergy.targetStat === 'defense') {
-      defenseBonus += synergy.value;
-    } else if (synergy.targetStat === 'maxHp') {
-      maxHpBonus += synergy.value;
-    } else if (synergy.targetStat === 'speed') {
-      speedBonus += synergy.value;
-    }
+    accumulateClassicStatModifier(modifierTotals, synergy.targetStat, synergy.value);
   }
 
   for (const boonEntry of collectActiveDeityFavorBoons(state, entityId)) {
-    attackBonus += boonEntry.boon.classicAttackBonus;
-    defenseBonus += boonEntry.boon.classicDefenseBonus;
+    modifierTotals.attack += boonEntry.boon.classicAttackBonus;
+    modifierTotals.defense += boonEntry.boon.classicDefenseBonus;
     for (const mod of boonEntry.boon.statModifiers) {
-      if (mod.targetStat === 'attack') {
-        attackBonus += mod.value;
-      } else if (mod.targetStat === 'ac' || mod.targetStat === 'defense') {
-        defenseBonus += mod.value;
-      } else if (mod.targetStat === 'maxHp') {
-        maxHpBonus += mod.value;
-      } else if (mod.targetStat === 'speed') {
-        speedBonus += mod.value;
-      }
+      accumulateClassicStatModifier(modifierTotals, mod.targetStat, mod.value);
     }
   }
 
   const lifeStageEffects = collectActiveLifeStageEffects(state, entityId);
   if (lifeStageEffects) {
     for (const mod of lifeStageEffects.statModifiers) {
-      if (mod.targetStat === 'attack') {
-        attackBonus += mod.value;
-      } else if (mod.targetStat === 'ac' || mod.targetStat === 'defense') {
-        defenseBonus += mod.value;
-      } else if (mod.targetStat === 'maxHp') {
-        maxHpBonus += mod.value;
-      } else if (mod.targetStat === 'speed') {
-        speedBonus += mod.value;
-      }
+      accumulateClassicStatModifier(modifierTotals, mod.targetStat, mod.value);
     }
   }
 
-  const finalAttack = baseAttack + attackBonus;
-  let finalDefense = baseDefense + defenseBonus;
-  const finalMaxHp = baseMaxHp + maxHpBonus;
-  const finalSpeed = baseSpeed + speedBonus;
+  const finalAttack = baseAttack + modifierTotals.attack;
+  let finalDefense = baseDefense + modifierTotals.defense;
+  const finalMaxHp = baseMaxHp + modifierTotals.maxHp;
+  const finalSpeed = baseSpeed + modifierTotals.speed;
 
   const traitsCmp = getComponent(state, entityId, ComponentType.Traits);
   if (traitsCmp) {

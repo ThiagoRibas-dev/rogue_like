@@ -18,6 +18,7 @@ import type { Intent } from '../types/intents/intent.union.ts';
 import type { DisplacementContext, IntentAffordabilityEvaluation } from '../types/ruleset.types.ts';
 import { processActorBreathTick } from './breath.system.ts';
 import { queueDamageInstance } from './combat/damage_queue.ts';
+import { isOffensiveItemEffect } from './combat/friendly_fire.ts';
 import { tickCorpseDecay } from './corpse.system.ts';
 import { processCrossingsTick } from './crossing.system.ts';
 import { processDyingAndStabilizationTick } from './death.system.ts';
@@ -396,15 +397,7 @@ export function evaluateActorIntentAffordability(state: GameState, intent: Inten
  */
 export function isOffensiveUseAbilityIntent(state: GameState, intent: UseAbilityIntent): boolean {
   const effectDef = state.campaign.effects[intent.effectId];
-  if (!effectDef) return false;
-  if (effectDef.type === 'damage' || effectDef.type === 'damage_nearest' || effectDef.type === 'damage_area') {
-    return true;
-  }
-  if (effectDef.type === 'apply_status') {
-    const statusDef = effectDef.statusId ? state.campaign.status[effectDef.statusId] : undefined;
-    return statusDef?.detrimental !== false;
-  }
-  return effectDef.targetFilters?.factions?.includes('hostile') === true;
+  return isOffensiveItemEffect(state, effectDef, { defaultWhenUndefined: false });
 }
 
 /**

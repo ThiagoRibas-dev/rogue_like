@@ -12,6 +12,7 @@ import {
   type ItemComponent
 } from '../../types/components.types.ts';
 import { getComponent, addComponent } from '../../core/ecs/ecs_core.ts';
+import { resolveItemDisplayName } from '../../core/ecs/ecs_display.ts';
 import { getActiveRuleset } from '../../rulesets/registry.ts';
 import { addMessage, MessageLogCategory } from '../message.system.ts';
 import { readWorldClock } from '../world_clock.system.ts';
@@ -139,14 +140,7 @@ function clearGripLockIfMatching(
 
 function resolveDisplayItemName(state: GameState, itemEntityId: EntityId): string {
   const itemComp = getComponent(state, itemEntityId, ComponentType.Item);
-  if (!itemComp) return 'item';
-  const def = state.campaign.items[itemComp.itemId];
-  const isIdentified = state.identifiedItems.has(def?.id ?? itemComp.itemId);
-  return (
-    (isIdentified
-      ? def?.name
-      : (state.itemUnidentifiedNames.get(def?.id ?? itemComp.itemId) ?? def?.unidentifiedName)) ?? itemComp.itemId
-  );
+  return resolveItemDisplayName(state, itemComp, undefined, 'item');
 }
 
 /**

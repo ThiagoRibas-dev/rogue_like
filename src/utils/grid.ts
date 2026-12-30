@@ -333,3 +333,49 @@ export function getBresenhamLine(x0: number, y0: number, x1: number, y1: number)
   }
   return points;
 }
+
+/** Default half-angle spread (radians) used by Console 45° cone projections (~22.5° per side). */
+export const DEFAULT_CONSOLE_CONE_HALF_SPREAD_RADIANS = Math.PI / 8;
+
+/**
+ * Collects all 2D grid tiles within a directional cone from `(originX, originY)` toward `(targetX, targetY)`,
+ * excluding the origin tile. Returns `[]` when `target` equals `origin` (`dx === 0 && dy === 0`).
+ *
+ * @param originX Origin X coordinate.
+ * @param originY Origin Y coordinate.
+ * @param targetX Target direction X coordinate.
+ * @param targetY Target direction Y coordinate.
+ * @param rangeTiles Maximum Euclidean radius in tiles.
+ * @param halfSpreadRadians Half-angle spread in radians (default `Math.PI / 8`).
+ * @returns Array of affected `(x, y)` coordinates.
+ */
+export function collectConeTiles(
+  originX: number,
+  originY: number,
+  targetX: number,
+  targetY: number,
+  rangeTiles: number,
+  halfSpreadRadians = DEFAULT_CONSOLE_CONE_HALF_SPREAD_RADIANS
+): ReadonlyArray<{ readonly x: number; readonly y: number }> {
+  const dx = targetX - originX;
+  const dy = targetY - originY;
+  if (dx === 0 && dy === 0) return [];
+
+  const mainAngle = Math.atan2(dy, dx);
+  const radius = Math.ceil(rangeTiles);
+  const tiles: Array<{ readonly x: number; readonly y: number }> = [];
+
+  for (let y = originY - radius; y <= originY + radius; y++) {
+    for (let x = originX - radius; x <= originX + radius; x++) {
+      if (x === originX && y === originY) continue;
+      if (Math.hypot(x - originX, y - originY) > rangeTiles) continue;
+      const angle = Math.atan2(y - originY, x - originX);
+      let diff = Math.abs(angle - mainAngle);
+      if (diff > Math.PI) diff = 2 * Math.PI - diff;
+      if (diff <= halfSpreadRadians) {
+        tiles.push({ x, y });
+      }
+    }
+  }
+  return tiles;
+}

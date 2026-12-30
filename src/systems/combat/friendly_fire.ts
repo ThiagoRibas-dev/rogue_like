@@ -30,7 +30,7 @@ import type { EntityId, GameState } from '../../types/game-state.types.ts';
 import { assertNever } from '../../utils/assert.ts';
 import { getFactionRelation, isHostile } from '../../utils/faction.ts';
 import { getPositionFootprintCells } from '../../utils/footprint_geometry.ts';
-import { getBresenhamLine, getBresenhamLine3D } from '../../utils/grid.ts';
+import { collectConeTiles, getBresenhamLine, getBresenhamLine3D } from '../../utils/grid.ts';
 import { resolveActorConditionSemantics } from '../status/status_condition_semantics.ts';
 
 /**
@@ -91,29 +91,33 @@ export interface FriendlyFireExposureResult {
   readonly previewTiles?: ReadonlyArray<{ readonly x: number; readonly y: number; readonly z: number }> | undefined;
 }
 
-/** Half-angle spread (radians) used by Console cone projections (~45 deg total spread). */
-const CONE_HALF_SPREAD_RADIANS = Math.PI / 8;
-
 /** Non-offensive Console item effect types that never trigger friendly-fire blocking or warnings. */
 const NON_OFFENSIVE_ITEM_EFFECT_TYPES: ReadonlySet<ItemEffectDefinition['type']> = new Set([
   'heal',
   'satiate',
-  'identify'
+  'identify',
+  'spawn_actor_link'
 ]);
 
 /**
  * Evaluates whether a Console `ItemEffectDefinition` (e.g. wand zap or scroll effect) is offensive.
- * Beneficial heals, satiation, identification, and non-detrimental status buffs return `false`.
+ * Beneficial heals, satiation, identification, allied spawns, and non-detrimental status buffs return `false`
+ * unless explicitly targeting `'hostile'` factions.
  *
  * @param state Current GameState.
- * @param effectDef Item effect definition (undefined defaults to offensive for safety).
+ * @param effectDef Item effect definition.
+ * @param opts Optional behavior flags (`defaultWhenUndefined` defaults to `true` for fail-safe FF).
  * @returns True if the effect is harmful/offensive.
  */
 export function isOffensiveItemEffect(
   state: Readonly<GameState>,
-  effectDef: ItemEffectDefinition | undefined
+  effectDef: ItemEffectDefinition | undefined,
+  opts?: { readonly defaultWhenUndefined?: boolean | undefined }
 ): boolean {
-  if (!effectDef) return true;
+  if (!effectDef) return opts?.defaultWhenUndefined ?? true;
+  if (effectDef.targetFilters?.factions?.includes('hostile')) {
+    return true;
+  }
   if (NON_OFFENSIVE_ITEM_EFFECT_TYPES.has(effectDef.type)) {
     return false;
   }
@@ -673,25 +677,7 @@ function buildConePreviewTiles(
   rangeTiles: number,
   z: number
 ): ReadonlyArray<{ readonly x: number; readonly y: number; readonly z: number }> {
-  const dx = targetX - originX;
-  const dy = targetY - originY;
-  if (dx === 0 && dy === 0) return [];
-  const targetAngle = Math.atan2(dy, dx);
-  const tiles: Array<{ readonly x: number; readonly y: number; readonly z: number }> = [];
-  for (let y = originY - rangeTiles; y <= originY + rangeTiles; y++) {
-    for (let x = originX - rangeTiles; x <= originX + rangeTiles; x++) {
-      if (x === originX && y === originY) continue;
-      const dist = Math.hypot(x - originX, y - originY);
-      if (dist > rangeTiles) continue;
-      const angle = Math.atan2(y - originY, x - originX);
-      let diff = Math.abs(angle - targetAngle);
-      if (diff > Math.PI) diff = 2 * Math.PI - diff;
-      if (diff <= CONE_HALF_SPREAD_RADIANS) {
-        tiles.push({ x, y, z });
-      }
-    }
-  }
-  return tiles;
+  return collectConeTiles(originX, originY, targetX, targetY, rangeTiles).map(({ x, y }) => ({ x, y, z }));
 }
 
 /**

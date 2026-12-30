@@ -4048,18 +4048,101 @@
   "src/systems/apply.system.ts": {
     "domain": "Core Console: ECS Systems & Simulation",
     "tier": "tier1_console",
-    "responsibility": "Processes an ApplyIntent, which represents a generic attempt by an actor",
+    "responsibility": "Declarative VERB_HANDLER_REGISTRY orchestrator for ApplyIntent dispatch, valid verb projection, and verb option sorting.",
     "canonicalEntryPoints": [
+      "VERB_HANDLER_REGISTRY",
       "processApplyIntent",
       "getValidVerbsForTarget",
-      "getVerbOptionsForTarget"
+      "getVerbOptionsForTarget",
+      "hasOutOfReachVerbsForTarget"
     ],
     "ownershipBoundary": {
-      "includes": "Pure implementation and exports for src/systems/apply.system.ts.",
-      "excludes": "External state mutation or unrelated subsystem logic."
+      "includes": "Ordered VERB_HANDLER_REGISTRY and public ApplyIntent / verb-query entry points.",
+      "excludes": "Individual verb handler implementations (src/systems/apply/*)."
     },
     "antiPatterns": [
-      "Do not duplicate or bypass exports from src/systems/apply.system.ts."
+      "Never add parallel if (verb === ...) waterfalls in apply.system.ts; register VerbHandlerDescriptor units."
+    ]
+  },
+  "src/systems/apply/verb_handler.types.ts": {
+    "domain": "Core Console: ECS Systems & Simulation",
+    "tier": "tier1_console",
+    "responsibility": "Shared VerbHandlerDescriptor contract, buildApplyResolvedEvent, emitInteractQuestEventIfApplicable, and resolveTargetEntityAtTile SPOCs.",
+    "canonicalEntryPoints": [
+      "buildApplyResolvedEvent",
+      "emitInteractQuestEventIfApplicable",
+      "resolveTargetEntityAtTile"
+    ],
+    "ownershipBoundary": {
+      "includes": "Descriptor interfaces and shared ApplyIntent event/target resolution helpers.",
+      "excludes": "Verb-specific business logic."
+    },
+    "antiPatterns": [
+      "Never duplicate ApplyResolvedEvent literals across verb handlers."
+    ]
+  },
+  "src/systems/apply/interaction_reach.ts": {
+    "domain": "Core Console: ECS Systems & Simulation",
+    "tier": "tier1_console",
+    "responsibility": "Interaction reach calculation, Chebyshev target distance, and TOUCH_INTERACTION_VERBS derivation from VerbHandlerDescriptors.",
+    "canonicalEntryPoints": [
+      "deriveTouchInteractionVerbs",
+      "resolveActorInteractionReachTiles",
+      "computeInteractionTargetDistanceTiles",
+      "checkTargetWithinInteractionReach"
+    ],
+    "ownershipBoundary": {
+      "includes": "Touch verb reach enforcement, reach-probe tools, and ruleset reach hooks.",
+      "excludes": "Verb execution or menu option sorting."
+    },
+    "antiPatterns": [
+      "Never hardcode ad-hoc distance checks inside individual verb handlers."
+    ]
+  },
+  "src/systems/apply/verb_handlers_interaction.ts": {
+    "domain": "Core Console: ECS Systems & Simulation",
+    "tier": "tier1_console",
+    "responsibility": "Core interaction VerbHandlerDescriptors (throw, zap, trade, social, command, talk, attack, shove, companion_orders).",
+    "canonicalEntryPoints": [
+      "INTERACTION_VERB_HANDLERS"
+    ],
+    "ownershipBoundary": {
+      "includes": "Combat, trade, social, dialogue, and companion VerbHandlerDescriptors.",
+      "excludes": "World/labor descriptors (verb_handlers_world.ts) and item/reaction descriptors (verb_handlers_items.ts)."
+    },
+    "antiPatterns": [
+      "Never diverge collectValidVerbs and execute target checks."
+    ]
+  },
+  "src/systems/apply/verb_handlers_world.ts": {
+    "domain": "Core Console: ECS Systems & Simulation",
+    "tier": "tier1_console",
+    "responsibility": "World, religion, construction, workshop, farming, and husbandry VerbHandlerDescriptors.",
+    "canonicalEntryPoints": [
+      "WORLD_VERB_HANDLERS"
+    ],
+    "ownershipBoundary": {
+      "includes": "World/religion/labor VerbHandlerDescriptors.",
+      "excludes": "Core combat/social/trade descriptors (verb_handlers_interaction.ts) and item/reaction descriptors (verb_handlers_items.ts)."
+    },
+    "antiPatterns": [
+      "Never bypass VERB_HANDLER_REGISTRY for world/labor verbs."
+    ]
+  },
+  "src/systems/apply/verb_handlers_items.ts": {
+    "domain": "Core Console: ECS Systems & Simulation",
+    "tier": "tier1_console",
+    "responsibility": "Disguise, ruleset-skill, data-driven reaction, light-emitter, consumable, and organic scavenging VerbHandlerDescriptors.",
+    "canonicalEntryPoints": [
+      "ITEM_AND_REACTION_VERB_HANDLERS",
+      "evaluateActorItemEdibility"
+    ],
+    "ownershipBoundary": {
+      "includes": "Item/reaction/ruleset-skill VerbHandlerDescriptors and organic edibility evaluation.",
+      "excludes": "World/labor descriptors (verb_handlers_world.ts) and combat/social descriptors (verb_handlers_interaction.ts)."
+    },
+    "antiPatterns": [
+      "Never loop over hardcoded VERBS when discovering campaign.reactions verbs."
     ]
   },
   "src/systems/breath.system.ts": {
@@ -4912,13 +4995,27 @@
       "Do not duplicate or bypass exports from src/systems/message.system.ts."
     ]
   },
+  "src/systems/movement_modes.ts": {
+    "domain": "Core Console: ECS Systems & Simulation",
+    "tier": "tier1_console",
+    "responsibility": "Acyclic leaf SPOC resolving an entity's active MovementModes from PropertyOverlayComponent or RulesetContract.",
+    "canonicalEntryPoints": [
+      "getEntityMovementModes"
+    ],
+    "ownershipBoundary": {
+      "includes": "Read-only active MovementModes resolution shared by gravity.system.ts and movement_displacement.ts.",
+      "excludes": "Spatial displacement or gravity physics."
+    },
+    "antiPatterns": [
+      "Never import movement_displacement.ts into gravity.system.ts; use this leaf module."
+    ]
+  },
   "src/systems/movement_displacement.ts": {
     "domain": "Core Console: ECS Systems & Simulation",
     "tier": "tier1_console",
     "responsibility": "Provides the unified Tier 1 atomic spatial displacement kernel (3-tier declarative passability evaluation, single-step and vector displacement, mode-aware AoO/lifecycle dispatching).",
     "canonicalEntryPoints": [
       "buildUpdatedPositionComponent",
-      "getEntityMovementModes",
       "evaluateTileTraversal",
       "displaceEntityStep",
       "displaceEntityAlongVector"

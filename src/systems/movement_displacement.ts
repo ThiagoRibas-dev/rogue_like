@@ -38,6 +38,7 @@ import {
 import { unpackFluidCell } from './physics/fluid_codec.ts';
 import { resolveGravityForEntity } from './gravity.system.ts';
 import { runActorMovementStep } from './lifecycle.system.ts';
+import { getEntityMovementModes } from './movement_modes.ts';
 import {
   evaluateFootprintOccupancy,
   type FootprintPlacementResult,
@@ -155,25 +156,7 @@ export function buildUpdatedPositionComponent(
   };
 }
 
-/**
- * Resolves an entity's active `MovementModes` from Tier 1 `PropertyOverlayComponent` overrides
- * or via `RulesetContract.getEntityMovementModes` without cartridge-specific imports or ID branches.
- *
- * @param state Current immutable GameState.
- * @param entityId The acting entity ID.
- * @returns Active MovementModes or `undefined`.
- */
-export function getEntityMovementModes(state: GameState, entityId: EntityId): MovementModes | undefined {
-  const overlay = getComponent(state, entityId, ComponentType.PropertyOverlay) as PropertyOverlayComponent | undefined;
-  if (overlay?.movementModesOverride) {
-    return overlay.movementModesOverride;
-  }
-  const activeRuleset = getActiveRuleset(state);
-  if (activeRuleset.getEntityMovementModes) {
-    return activeRuleset.getEntityMovementModes(state, entityId);
-  }
-  return undefined;
-}
+export { getEntityMovementModes };
 
 const NATURAL_UNDERGROWTH_TILE_TAGS: ReadonlySet<string> = new Set([
   'natural_undergrowth',
