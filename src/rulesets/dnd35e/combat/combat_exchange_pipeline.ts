@@ -460,6 +460,7 @@ export function executeCombatStrikeExchange(params: StrikeExchangeParams): Strik
     defenderSelfTags,
     attackerEval: liveAttackerEval,
     defenderEval,
+    currentDefenderHp,
     rollResult,
     smiteCtx,
     isFlanking: preContext.isFlanking,
@@ -531,6 +532,7 @@ export function executeCombatStrikeExchange(params: StrikeExchangeParams): Strik
         casterAbilityMod: saveMod,
         totalBab: liveAttackerEval.dagResult.effectiveBab ?? 0,
         casterSelfTags: liveAttackerSelfTags,
+        ...(strikeOv.forcedSaveRoll !== undefined ? { forcedSaveRoll: strikeOv.forcedSaveRoll } : {}),
         ...(sysContent ? { sysContent } : {})
       }).state;
     }

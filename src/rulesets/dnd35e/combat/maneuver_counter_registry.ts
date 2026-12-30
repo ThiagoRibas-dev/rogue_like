@@ -15,6 +15,7 @@ import { ComponentType, type PositionComponent } from '../../../types/components
 import type { EntityId, GameState } from '../../../types/game-state.types.ts';
 import { DND35E_FEATURE_TAG, DND35E_MANEUVER_KEY } from '../constants/protocol_keys.constants.ts';
 import { rollD20 } from '../math/dice.ts';
+import { isTargetWithinMeleeReach } from '../spatial/footprint_resolver.ts';
 import { FEET_PER_GRID_SQUARE } from '../spatial/grid_geometry.ts';
 import { getDnD35EntityData } from '../srd_registry.ts';
 import type { SaveType, StatModifier } from '../types/dnd35e.types.ts';
@@ -237,6 +238,7 @@ export const MARTIAL_COUNTER_UNITS: Readonly<Record<DnD35CounterKind, MartialCou
       if (!defPos || !atkPos) return { state: ctx.state, success: false };
       const maxTiles = Math.max(1, Math.floor(ctx.counterProfile.extraStepFt / FEET_PER_GRID_SQUARE));
       const isApproach = ctx.counterProfile.evadeMode === 'adjacent_to_attacker';
+      const isStepAway = ctx.counterProfile.evadeMode === 'step_away';
       const tile = isApproach
         ? ctx.hooks?.findBestApproachTile?.(ctx.state, ctx.reactorId, defPos, atkPos, maxTiles)
         : ctx.hooks?.findBestEvadeTile?.(ctx.state, ctx.reactorId, defPos, atkPos, maxTiles);
@@ -246,7 +248,12 @@ export const MARTIAL_COUNTER_UNITS: Readonly<Record<DnD35CounterKind, MartialCou
         entityId: ctx.reactorId,
         targetX: tile.x,
         targetY: tile.y,
-        context: { mode: 'teleport', isForced: false, provokesAoO: false, sourceEntityId: ctx.reactorId }
+        context: {
+          mode: isStepAway ? 'voluntary_walk' : 'teleport',
+          isForced: false,
+          provokesAoO: false,
+          sourceEntityId: ctx.reactorId
+        }
       });
       if (!movedRes.moved) return { state: ctx.state, success: false };
       const name = resolveEntityDisplayName(movedRes.state, ctx.reactorId, 'Initiator');
@@ -256,7 +263,8 @@ export const MARTIAL_COUNTER_UNITS: Readonly<Record<DnD35CounterKind, MartialCou
         `[Counter] ${name} ${isApproach ? 'flashes adjacent via' : 'evades via'} ${ctx.maneuverDef.name} to (${tile.x}, ${tile.y})!`,
         MessageLogCategory.System
       );
-      return { state: next, success: true, defenderTeleportedOutOfReach: !isApproach };
+      const stillInReach = isTargetWithinMeleeReach(next, ctx.attackerId, ctx.reactorId).inReach;
+      return { state: next, success: true, defenderTeleportedOutOfReach: !stillInReach };
     }
   },
   immediate_buff_or_effect: {
@@ -333,6 +341,7 @@ export const MARTIAL_COUNTER_UNITS: Readonly<Record<DnD35CounterKind, MartialCou
     kind: 'counter_melee_strike',
     canTrigger: (ctx) => {
       if (!ctx.attackerId) return false;
+      if (!isTargetWithinMeleeReach(ctx.state, ctx.reactorId, ctx.attackerId).inReach) return false;
       if (ctx.counterProfile.touchDamageDice) {
         return ctx.hooks?.executeTouchCounterAttack !== undefined || ctx.hooks?.executeCounterAttack !== undefined;
       }
@@ -340,6 +349,9 @@ export const MARTIAL_COUNTER_UNITS: Readonly<Record<DnD35CounterKind, MartialCou
     },
     execute: (ctx) => {
       if (!ctx.attackerId) return { state: ctx.state, success: false };
+      if (!isTargetWithinMeleeReach(ctx.state, ctx.reactorId, ctx.attackerId).inReach) {
+        return { state: ctx.state, success: false };
+      }
       if (ctx.counterProfile.touchDamageDice && ctx.hooks?.executeTouchCounterAttack) {
         const res = ctx.hooks.executeTouchCounterAttack(
           ctx.state,

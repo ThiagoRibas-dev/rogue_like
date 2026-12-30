@@ -100,8 +100,8 @@ function grantManeuversReady(
   state: GameState,
   actorId: EntityId,
   deckId: string,
-  ownerClassId: string,
-  refreshPolicy: 'full_recovery_swift_attack' | 'single_recovery_full_round' | 'random_draw_auto_refresh',
+  ownerSourceId: string,
+  recoveryRuleKey: 'full_recovery_swift_attack' | 'single_recovery_full_round' | 'random_draw_auto_refresh',
   maneuverIds: ReadonlyArray<string>,
   stanceIds: ReadonlyArray<string> = []
 ): GameState {
@@ -113,13 +113,15 @@ function grantManeuversReady(
     knownStances: Array.from(new Set([...(dnd.knownStances ?? []), ...stanceIds])),
     actionBudget: createRoundActionBudget({ dexModifier: 2 })
   });
+  const refreshPolicy = recoveryRuleKey === 'random_draw_auto_refresh' ? 'random_draw_auto_refresh' : 'action_recovery';
   next = addComponent(next, actorId, {
     type: ComponentType.TacticalDeck,
     decks: {
       [deckId]: {
         deckId,
-        ownerClassId,
+        ownerSourceId,
         refreshPolicy,
+        recoveryRuleKey,
         knownIds: [...maneuverIds],
         readiedIds: [...maneuverIds],
         grantedIds: [...maneuverIds],
@@ -234,8 +236,9 @@ describe('Milestone 255.1a — Unified Martial Primitives, Recovery & Proof Mane
       state,
       entityId: heroId,
       saveType: 'will',
+      saveModifier: 0,
       dc: 6,
-      forcedRoll: 1,
+      forcedNaturalRoll: 1,
       forcedCounterNaturalRoll: 1
     });
     expect(saveRes.success).toBe(true);
@@ -674,12 +677,28 @@ describe('Milestone 255.1a — Unified Martial Primitives, Recovery & Proof Mane
     expect(getDnD35EntityData(resolvedRecState, atkId).actionBudget?.swiftRemaining).toBe(0);
     expect(getDnD35EntityData(resolvedRecState, atkId).actionBudget?.standardRemaining).toBe(0);
 
-    // 5. Hybrid-class casting guard: advancing martial_initiation must NEVER inflate spellcasting caster level
+    // 5. Hybrid-class casting guard: advancing martial_initiator must NEVER inflate spellcasting caster level
     const clericDef = sys.classes['cleric']!;
     const casterLvl = computeEffectiveClassCastingLevel(
       [
-        { trackId: 'cleric', levels: 5, hitDieSides: 8, babProgression: 'medium', saves: { fort: 'good', ref: 'poor', will: 'good' } },
-        { trackId: 'master_of_nine', levels: 2, hitDieSides: 8, babProgression: 'medium', saves: { fort: 'poor', ref: 'good', will: 'good' } }
+        {
+          trackId: 'cleric',
+          levels: 5,
+          hitDieSides: 8,
+          babCurve: 'medium',
+          fortCurve: 'good',
+          refCurve: 'poor',
+          willCurve: 'good'
+        },
+        {
+          trackId: 'master_of_nine',
+          levels: 2,
+          hitDieSides: 8,
+          babCurve: 'medium',
+          fortCurve: 'poor',
+          refCurve: 'good',
+          willCurve: 'good'
+        }
       ],
       clericDef,
       sys.classes,
@@ -687,10 +706,13 @@ describe('Milestone 255.1a — Unified Martial Primitives, Recovery & Proof Mane
         {
           characterLevel: 6,
           classId: 'master_of_nine',
-          hpGained: 5,
+          classLevel: 1,
+          hpRolled: 5,
           addedSkillRanks: {},
           selectedFeats: [],
-          advancedPrestigeTargets: { martial_initiation: 'cleric' }
+          selectedAcfs: [],
+          learnedSpells: [],
+          advancedPrestigeTargets: { martial_initiator: 'cleric' }
         }
       ]
     );

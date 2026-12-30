@@ -1,8 +1,7 @@
 /**
  * @file Universal Tier 1 Console Tactical Deck System (`TacticalDeckComponent`).
  * Provides serializable `known / readied / granted / withheld / expended` card/maneuver hand tracking
- * with pluggable refresh policies (`random_draw_auto_refresh`, `full_recovery_swift_attack`,
- * `single_recovery_full_round`, `encounter_once`).
+ * with pluggable refresh policies (`random_draw_auto_refresh`, `action_recovery`, `encounter_once`).
  */
 
 import { addComponent, getComponent } from '../core/ecs/ecs_core.ts';

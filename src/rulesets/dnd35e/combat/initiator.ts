@@ -27,6 +27,7 @@ import type { DnD35EntityData } from '../types/dnd35e.types.ts';
 import type {
   DnD35ClassDefinition,
   DnD35FeatDefinition,
+  DnD35InitiatorRecoveryMode,
   DnD35ItemDefinition,
   DnD35ManeuverDefinition,
   DnD35MartialDiscipline,
@@ -85,31 +86,40 @@ export function countBaseFeatOccurrences(feats: ReadonlyArray<string>, baseFeatI
  */
 export function computeActorInitiatorLevel(
   dndData: Pick<DnD35EntityData, 'tracks' | 'feats'>,
-  sysContent: (Pick<DnD35SystemContent, 'classes'> & Partial<Pick<DnD35SystemContent, 'feats'>>) | undefined
+  sysContent: (Pick<DnD35SystemContent, 'classes'> & Partial<Pick<DnD35SystemContent, 'feats'>>) | undefined,
+  targetClassId?: string
 ): number {
-  let fullAdeptLevels = 0;
-  let nonAdeptLevels = 0;
+  if (targetClassId !== undefined) {
+    return computeClassInitiatorLevel(dndData.tracks, targetClassId, sysContent);
+  }
+
+  let bestAdeptIl = 0;
+  let totalLevels = 0;
+  let hasAdeptClass = false;
 
   for (const track of dndData.tracks) {
     if (track.levels <= 0) continue;
+    totalLevels += track.levels;
     const cls = sysContent?.classes?.[track.trackId];
     if (cls?.initiatorProfile?.fullInitiatorProgression) {
-      fullAdeptLevels += track.levels;
-    } else {
-      nonAdeptLevels += track.levels;
+      hasAdeptClass = true;
+      const classIl = computeClassInitiatorLevel(dndData.tracks, track.trackId, sysContent);
+      if (classIl > bestAdeptIl) {
+        bestAdeptIl = classIl;
+      }
     }
   }
 
-  if (fullAdeptLevels > 0) {
-    return fullAdeptLevels + Math.floor(nonAdeptLevels / 2);
+  if (hasAdeptClass) {
+    return bestAdeptIl;
   }
   const hasMartialFeat = (dndData.feats ?? []).some((f) => {
     const { baseFeatId } = parseParameterizedFeatId(f);
     const featDef = sysContent?.feats?.[f] ?? sysContent?.feats?.[baseFeatId];
     return featDef?.grantsManeuverSelection !== undefined;
   });
-  if (hasMartialFeat || nonAdeptLevels > 0) {
-    return Math.max(1, Math.floor(nonAdeptLevels / 2));
+  if (hasMartialFeat) {
+    return Math.max(1, Math.floor(totalLevels / 2));
   }
   return 0;
 }
@@ -213,19 +223,32 @@ export function countKnownManeuversByDiscipline(
   return counts;
 }
 
+/** Maps a Tier 2 D&D 3.5e initiator recovery mode to the Tier 1 `TacticalDeckRefreshPolicy`. */
+export function mapInitiatorRecoveryModeToDeckPolicy(mode: DnD35InitiatorRecoveryMode): TacticalDeckRefreshPolicy {
+  switch (mode) {
+    case 'random_draw_auto_refresh':
+      return 'random_draw_auto_refresh';
+    case 'full_recovery_swift_attack':
+    case 'single_recovery_full_round':
+      return 'action_recovery';
+    case 'encounter_once':
+      return 'encounter_once';
+  }
+}
+
 /**
- * Resolves the list of active initiator `TacticalDeckRefreshPolicy` values possessed by `dndData.tracks`.
+ * Resolves the list of active initiator `DnD35InitiatorRecoveryMode` values possessed by `dndData.tracks`.
  */
 export function collectActorTacticalDeckPolicies(
   tracks: DnD35EntityData['tracks'],
   classes: Readonly<Record<string, DnD35ClassDefinition>> | undefined
-): ReadonlyArray<TacticalDeckRefreshPolicy> {
+): ReadonlyArray<DnD35InitiatorRecoveryMode> {
   if (!classes) return [];
-  const policies: TacticalDeckRefreshPolicy[] = [];
+  const policies: DnD35InitiatorRecoveryMode[] = [];
   for (const track of tracks) {
     if (track.levels <= 0) continue;
     const prof = classes[track.trackId]?.initiatorProfile;
-    if (!prof || prof.deckMode === 'attaches_to_existing' || prof.refreshPolicy === 'attaches_to_existing') {
+    if (!prof || prof.deckMode === 'attaches_to_existing' || !prof.refreshPolicy) {
       continue;
     }
     if (!policies.includes(prof.refreshPolicy)) {
@@ -469,7 +492,10 @@ export function validateManeuverGrantingFeats(
   featPrereqCtx: PrerequisiteEvalContext,
   sysContent: DnD35SystemContent
 ): ManeuverValidationResult {
-  const postIl = featPrereqCtx.initiatorLevel ?? 0;
+  const postIl = Math.max(
+    featPrereqCtx.initiatorLevel ?? 0,
+    Math.max(1, Math.floor((featPrereqCtx.characterLevel ?? 1) / 2))
+  );
   const maxLearnLvl = computeMaxLearnableManeuverLevel(postIl);
   const runningFeats = [...priorFeats];
 
@@ -657,7 +683,8 @@ export function syncActorTacticalDecksAndDelayedBuffer(
             if (profile.disciplines.includes(mDef.discipline)) return true;
             return idx === 0 && featGrantedManeuvers.includes(mId) && !otherDeckDisciplines.has(mDef.discipline);
           });
-    const finalKnown = baseClassKnown.length > 0 ? baseClassKnown : [...knownManeuvers];
+    const finalKnown =
+      baseClassKnown.length > 0 ? baseClassKnown : initiatorClassEntries.length === 1 ? [...knownManeuvers] : [];
     for (const kId of finalKnown) coveredByInitiatorDeck.add(kId);
 
     const maxReadied =
@@ -668,8 +695,8 @@ export function syncActorTacticalDecksAndDelayedBuffer(
     const readiedIds =
       explicitReadied.length > 0 ? explicitReadied.slice(0, maxReadied) : finalKnown.slice(0, maxReadied);
 
-    const deckRefreshPolicy: TacticalDeckRefreshPolicy =
-      profile.refreshPolicy === 'attaches_to_existing' ? 'encounter_once' : profile.refreshPolicy;
+    const recoveryRuleKey: DnD35InitiatorRecoveryMode = profile.refreshPolicy ?? 'encounter_once';
+    const deckRefreshPolicy: TacticalDeckRefreshPolicy = mapInitiatorRecoveryModeToDeckPolicy(recoveryRuleKey);
 
     let extraGranted = 0;
     for (const rawFeat of dndData.feats ?? []) {
@@ -678,7 +705,7 @@ export function syncActorTacticalDecksAndDelayedBuffer(
       const featDef = sysContent.feats[rawFeat] ?? sysContent.feats[baseFeatId];
       const mod = featDef?.tacticalDeckModifiers;
       if (!mod) continue;
-      if (mod.requiredRefreshPolicy !== undefined && mod.requiredRefreshPolicy !== deckRefreshPolicy) {
+      if (mod.requiredRefreshPolicy !== undefined && mod.requiredRefreshPolicy !== recoveryRuleKey) {
         continue;
       }
       extraGranted += mod.extraInitialGranted ?? 0;
@@ -691,16 +718,23 @@ export function syncActorTacticalDecksAndDelayedBuffer(
     if (
       prevDeck &&
       prevDeck.refreshPolicy === deckRefreshPolicy &&
-      prevDeck.ownerClassId === track.trackId &&
+      prevDeck.recoveryRuleKey === recoveryRuleKey &&
+      prevDeck.ownerSourceId === track.trackId &&
       prevDeck.initialGrantedCount === initialGrantedCount &&
       sameOrderedIds(prevDeck.readiedIds, readiedIds)
     ) {
-      nextDecks[profile.deckId] = { ...prevDeck, knownIds: finalKnown, ownerClassId: track.trackId };
+      nextDecks[profile.deckId] = {
+        ...prevDeck,
+        knownIds: finalKnown,
+        ownerSourceId: track.trackId,
+        recoveryRuleKey
+      };
     } else {
       const freshDeck: TacticalDeckState = {
         deckId: profile.deckId,
         refreshPolicy: deckRefreshPolicy,
-        ownerClassId: track.trackId,
+        ownerSourceId: track.trackId,
+        recoveryRuleKey,
         knownIds: finalKnown,
         readiedIds,
         grantedIds: [],

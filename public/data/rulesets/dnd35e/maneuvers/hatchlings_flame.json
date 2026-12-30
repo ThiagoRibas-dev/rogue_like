@@ -5,6 +5,11 @@
     "sourceOrigin": "non_srd",
     "discipline": "desert_wind",
     "level": 2,
+    "prerequisites": {
+      "type": "min_discipline_maneuvers",
+      "discipline": "desert_wind",
+      "minCount": 1
+    },
     "maneuverType": "strike",
     "classification": "su",
     "actionCost": "standard",

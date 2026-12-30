@@ -18,6 +18,7 @@ import { executeUnifiedCapabilityEffects } from '../capabilities/capability_effe
 import { processDnD35eDamage, resolveDnD35eMeleeAttack } from '../cartridge/dnd35e_combat_adapter.ts';
 import { evaluateDnD35eEntityDAG } from '../cartridge/dnd35e_dag_adapter.ts';
 import { DND35E_MANEUVER_KEY, DR_BYPASS_KEY } from '../constants/protocol_keys.constants.ts';
+import { isOriginSuppressedByAntimagic } from '../modifiers/capability_units.ts';
 import { aggregateProgressionChassis } from '../progression.ts';
 import { isTargetWithinMeleeReach } from '../spatial/footprint_resolver.ts';
 import { resolveAoESaveTargetIds } from './aoe_save_payload_engine.ts';
@@ -65,7 +66,8 @@ function executeAoEStrike(
     shape: aoeShape,
     rangeFt: aoeRangeFt,
     targetPos: options?.targetPos,
-    useGeometricShapeTiles: true
+    useGeometricShapeTiles: true,
+    ...(strikeProfile?.aoeExcludeAllyTags === true ? { excludeAllies: true } : {})
   });
   if (strikeProfile?.aoeExcludeAllyTags === true) {
     targetIds = targetIds.filter((tid) => tid !== actorId && isHostile(state, actorId, tid));
@@ -110,16 +112,21 @@ function executeAoEStrike(
     totalBab,
     ...(actorEval?.statModifiers !== undefined ? { casterStatModifiers: actorEval.statModifiers } : {}),
     casterSelfTags: actorEval?.selfTags ?? ctx.selfTags,
-    aoeSavePayload: {
-      damageDice: strikeProfile?.aoeDamageDice ?? '1d6',
-      damageTypes: [strikeProfile?.aoeDamageType ?? 'fire'],
-      damageTags,
-      saveType,
-      saveEffect,
-      saveDc,
-      checkAntimagicCone: maneuverDef.classification !== 'ex',
-      ...(options?.forcedSaveRoll !== undefined ? { forcedSaveRoll: options.forcedSaveRoll } : {})
-    },
+    ...(options?.forcedSaveRoll !== undefined ? { forcedSaveRoll: options.forcedSaveRoll } : {}),
+    ...(strikeProfile?.aoeDamageDice !== undefined
+      ? {
+          aoeSavePayload: {
+            damageDice: strikeProfile.aoeDamageDice,
+            damageTypes: [strikeProfile.aoeDamageType ?? 'fire'],
+            damageTags,
+            saveType,
+            saveEffect,
+            saveDc,
+            checkAntimagicCone: isOriginSuppressedByAntimagic(maneuverDef.classification),
+            ...(options?.forcedSaveRoll !== undefined ? { forcedSaveRoll: options.forcedSaveRoll } : {})
+          }
+        }
+      : {}),
     sysContent
   });
 
@@ -234,7 +241,11 @@ export function executeStrikeUnit(ctx: ManeuverTypeExecutionContext): ManeuverIn
     extraFlatAttack;
   const effectiveExtraDamageDice = preCheck.extraDamageDice ?? strikeProfile?.extraDamageDice;
   const combinedDamageMult = (strikeProfile?.damageMultiplier ?? 1) * (preCheck.damageMultiplier ?? 1);
-  const routineMode = strikeProfile?.attackRoutineMode ?? (strikeProfile?.dualWeaponStrike ? 'dual_weapon' : 'single');
+  const routineMode =
+    strikeProfile?.dualWeaponStrike !== undefined &&
+    (strikeProfile.attackRoutineMode === undefined || strikeProfile.attackRoutineMode === 'single')
+      ? 'dual_weapon'
+      : (strikeProfile?.attackRoutineMode ?? 'single');
 
   const strikeOverlay: StrikeManeuverOverlay = {
     maneuverId: maneuverDef.id,
@@ -355,8 +366,10 @@ export function executeStrikeUnit(ctx: ManeuverTypeExecutionContext): ManeuverIn
         enforceReach: true,
         strikeOverlay,
         ...(i > 0 || options?.skipOffTurnReactions === true ? { skipOffTurnReactions: true } : {}),
-        ...(options?.defenseAcFloor !== undefined ? { defenseAcFloor: options.defenseAcFloor } : {}),
-        ...(options?.extraDefenderAcBonus !== undefined ? { extraDefenderAcBonus: options.extraDefenderAcBonus } : {}),
+        ...(i === 0 && options?.defenseAcFloor !== undefined ? { defenseAcFloor: options.defenseAcFloor } : {}),
+        ...(i === 0 && options?.extraDefenderAcBonus !== undefined
+          ? { extraDefenderAcBonus: options.extraDefenderAcBonus }
+          : {}),
         ...(options?.incomingDamageMultiplier !== undefined
           ? { incomingDamageMultiplier: options.incomingDamageMultiplier }
           : {}),

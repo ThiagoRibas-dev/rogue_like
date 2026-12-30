@@ -18,16 +18,13 @@ import {
   type TacticalDeckComponent,
   type TacticalDoctrineComponent
 } from '../../../types/components.types.ts';
-import type {
-  EntityId,
-  GameState,
-  PendingReactionDeferredContext,
-  PendingReactionOption
-} from '../../../types/game-state.types.ts';
+import type { EntityId, GameState, PendingReactionDeferredContext } from '../../../types/game-state.types.ts';
+import { buildDnD35ReactionOption } from '../types/dnd35e_reaction.types.ts';
 import { isEntityCurrentlyOnTurn } from '../cartridge/action_budget_hydration.ts';
-import { DND35E_MANEUVER_KEY, DND35E_RULE_KEY } from '../constants/protocol_keys.constants.ts';
+import { DND35E_MANEUVER_KEY, DND35E_STAT_TARGET } from '../constants/protocol_keys.constants.ts';
 import { isEntityInAntimagicZone } from '../magic/antimagic_zone.ts';
 import { isOriginSuppressedByAntimagic } from '../modifiers/capability_units.ts';
+import { resolveTypedModifiers } from '../modifiers/stacking_engine.ts';
 import { measureFootprintToFootprintDistanceFt } from '../spatial/footprint_resolver.ts';
 import type { DnD35ActionBudget, SaveType, StatModifier } from '../types/dnd35e.types.ts';
 import {
@@ -40,6 +37,7 @@ import { computeClassInitiatorLevel } from './initiator.ts';
 import {
   collectMartialCounterReactorContext,
   commitMartialCounterState,
+  isActorDeadOrIncapacitatedForCounter,
   matchesCounterWindow
 } from './maneuver_counter_context.ts';
 import {
@@ -149,15 +147,20 @@ function evaluateCounterWindow(
   if (!sysContent || !doctrine?.reactionPolicies || !deckComp) return baseNoop;
 
   const reactorCtx = collectMartialCounterReactorContext(params.state, params.reactorId, sysContent);
-  const hasFreeCounterOncePerRound = reactorCtx.ruleOverrides.some(
-    (r) => r.ruleKey === DND35E_RULE_KEY.FreeCounterOncePerRound && r.value === true
+  if (isActorDeadOrIncapacitatedForCounter(params.state, params.reactorId, reactorCtx.selfTags)) return baseNoop;
+  const freeCountersPerRound = Math.max(
+    0,
+    resolveTypedModifiers(
+      reactorCtx.statModifiers.filter((m) => m.targetStat === DND35E_STAT_TARGET.FreeCountersPerRound),
+      { selfTags: reactorCtx.selfTags }
+    )
   );
   const isOnTurn = isEntityCurrentlyOnTurn(params.state, params.reactorId);
   const immCheck = validateImmediateOrSwiftAction(params.state, params.reactorId, 'immediate', {
     isOnTurn,
     enforceMode: 'always',
     isMartialCounter: true,
-    hasFreeCounterOncePerRound
+    freeCountersPerRound
   });
   if (!immCheck.allowed) return baseNoop;
 
@@ -176,6 +179,7 @@ function evaluateCounterWindow(
     const maneuverDef = sysContent.maneuvers?.[maneuverId];
     const counterProfile = maneuverDef?.counterProfile;
     if (!maneuverDef || maneuverDef.maneuverType !== 'counter' || !counterProfile) continue;
+    if (counterProfile.allyRangeFt !== undefined || counterProfile.allyAcBonusMode !== undefined) continue;
     if (!matchesCounterWindow(counterProfile.triggerWindows, params.triggerWindow)) continue;
     if (counterProfile.counterKind === 'reroll_attack_or_save' && counterProfile.rerollRollKind !== undefined) {
       continue;
@@ -192,7 +196,7 @@ function evaluateCounterWindow(
 
     const il = computeClassInitiatorLevel(
       reactorCtx.rawDnd.tracks,
-      owningDeck.ownerClassId ?? 'martial_study',
+      owningDeck.ownerSourceId ?? 'martial_study',
       sysContent
     );
     const unit = MARTIAL_COUNTER_UNITS[counterProfile.counterKind];
@@ -215,17 +219,21 @@ function evaluateCounterWindow(
       !params.state.pendingReactionPrompt
     ) {
       const defName = resolveEntityDisplayName(params.state, params.reactorId, 'Initiator');
-      const opt: PendingReactionOption = {
-        optionId: `maneuver:${params.reactorId}:${maneuverId}`,
-        reactionKey: policyKey,
-        label: `Initiate ${maneuverDef.name}`,
-        detail: `Immediate Counter — ${maneuverDef.description}`,
-        actionCost: 'immediate',
-        kind: 'maneuver_counter',
-        reactorId: params.reactorId,
-        maneuverId,
-        ...(params.switchToStanceId !== undefined ? { switchToStanceId: params.switchToStanceId } : {})
-      };
+      const opt = buildDnD35ReactionOption(
+        {
+          optionId: `maneuver:${params.reactorId}:${maneuverId}`,
+          reactionKey: policyKey,
+          label: `Initiate ${maneuverDef.name}`,
+          detail: `Immediate Counter — ${maneuverDef.description}`,
+          actionCost: 'immediate',
+          reactorId: params.reactorId
+        },
+        {
+          kind: 'maneuver_counter',
+          maneuverId,
+          ...(params.switchToStanceId !== undefined ? { switchToStanceId: params.switchToStanceId } : {})
+        }
+      );
       const paused = raisePendingReactionPrompt(params.state, {
         reactorId: params.reactorId,
         trigger: params.triggerWindow,
@@ -297,15 +305,20 @@ export function executeDeferredMartialCounterOption(
   if (!sysContent || !maneuverDef || !counterProfile || !owningDeck) return baseNoop;
 
   const reactorCtx = collectMartialCounterReactorContext(params.state, params.reactorId, sysContent);
-  const hasFreeCounterOncePerRound = reactorCtx.ruleOverrides.some(
-    (r) => r.ruleKey === DND35E_RULE_KEY.FreeCounterOncePerRound && r.value === true
+  if (isActorDeadOrIncapacitatedForCounter(params.state, params.reactorId, reactorCtx.selfTags)) return baseNoop;
+  const freeCountersPerRound = Math.max(
+    0,
+    resolveTypedModifiers(
+      reactorCtx.statModifiers.filter((m) => m.targetStat === DND35E_STAT_TARGET.FreeCountersPerRound),
+      { selfTags: reactorCtx.selfTags }
+    )
   );
   const isOnTurn = isEntityCurrentlyOnTurn(params.state, params.reactorId);
   const immCheck = validateImmediateOrSwiftAction(params.state, params.reactorId, 'immediate', {
     isOnTurn,
     enforceMode: 'always',
     isMartialCounter: true,
-    hasFreeCounterOncePerRound
+    freeCountersPerRound
   });
   if (!immCheck.allowed) return baseNoop;
 
@@ -317,7 +330,7 @@ export function executeDeferredMartialCounterOption(
   }
   const il = computeClassInitiatorLevel(
     reactorCtx.rawDnd.tracks,
-    owningDeck.ownerClassId ?? 'martial_study',
+    owningDeck.ownerSourceId ?? 'martial_study',
     sysContent
   );
   const unit = MARTIAL_COUNTER_UNITS[counterProfile.counterKind];
@@ -367,15 +380,20 @@ export function evaluateAllyMartialCounter(
   const allyPos = getComponent(params.state, params.allyId, ComponentType.Position) as PositionComponent | undefined;
   const defPos = getComponent(params.state, params.defenderId, ComponentType.Position) as PositionComponent | undefined;
   const reactorCtx = collectMartialCounterReactorContext(params.state, params.allyId, sysContent);
-  const hasFreeCounterOncePerRound = reactorCtx.ruleOverrides.some(
-    (r) => r.ruleKey === DND35E_RULE_KEY.FreeCounterOncePerRound && r.value === true
+  if (isActorDeadOrIncapacitatedForCounter(params.state, params.allyId, reactorCtx.selfTags)) return baseNoop;
+  const freeCountersPerRound = Math.max(
+    0,
+    resolveTypedModifiers(
+      reactorCtx.statModifiers.filter((m) => m.targetStat === DND35E_STAT_TARGET.FreeCountersPerRound),
+      { selfTags: reactorCtx.selfTags }
+    )
   );
   const isOnTurn = isEntityCurrentlyOnTurn(params.state, params.allyId);
   const immCheck = validateImmediateOrSwiftAction(params.state, params.allyId, 'immediate', {
     isOnTurn,
     enforceMode: 'always',
     isMartialCounter: true,
-    hasFreeCounterOncePerRound
+    freeCountersPerRound
   });
   if (!immCheck.allowed) return baseNoop;
 
@@ -412,7 +430,7 @@ export function evaluateAllyMartialCounter(
     if (!owningDeck) continue;
     const il = computeClassInitiatorLevel(
       reactorCtx.rawDnd.tracks,
-      owningDeck.ownerClassId ?? 'martial_study',
+      owningDeck.ownerSourceId ?? 'martial_study',
       sysContent
     );
     const unit = MARTIAL_COUNTER_UNITS[counterProfile.counterKind];
@@ -435,17 +453,21 @@ export function evaluateAllyMartialCounter(
     ) {
       const allyName = resolveEntityDisplayName(params.state, params.allyId, 'Ally');
       const defName = resolveEntityDisplayName(params.state, params.defenderId, 'Ally');
-      const opt: PendingReactionOption = {
-        optionId: `maneuver:${params.allyId}:${maneuverId}`,
-        reactionKey: policyKey,
-        label: `Initiate ${maneuverDef.name}`,
-        detail: `Immediate Counter — Protect ${defName} with ${maneuverDef.name}`,
-        actionCost: 'immediate',
-        kind: 'maneuver_counter',
-        reactorId: params.allyId,
-        maneuverId,
-        ...(params.switchToStanceId !== undefined ? { switchToStanceId: params.switchToStanceId } : {})
-      };
+      const opt = buildDnD35ReactionOption(
+        {
+          optionId: `maneuver:${params.allyId}:${maneuverId}`,
+          reactionKey: policyKey,
+          label: `Initiate ${maneuverDef.name}`,
+          detail: `Immediate Counter — Protect ${defName} with ${maneuverDef.name}`,
+          actionCost: 'immediate',
+          reactorId: params.allyId
+        },
+        {
+          kind: 'maneuver_counter',
+          maneuverId,
+          ...(params.switchToStanceId !== undefined ? { switchToStanceId: params.switchToStanceId } : {})
+        }
+      );
       const paused = raisePendingReactionPrompt(params.state, {
         reactorId: params.allyId,
         trigger: params.triggerWindow,

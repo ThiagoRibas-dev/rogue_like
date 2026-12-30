@@ -12,8 +12,7 @@
     "description": "When targeted by a melee or ranged attack while not flat-footed, make an attack roll and use the higher of that result or your AC against the attack (Tome of Battle p. 70).",
     "counterProfile": {
       "counterKind": "attack_replaces_ac",
-      "triggerWindows": ["before_melee_attack", "before_any_attack"],
-      "allowAutoFailOnOne": true
+      "triggerWindows": ["before_melee_attack", "before_any_attack"]
     }
   }
 }

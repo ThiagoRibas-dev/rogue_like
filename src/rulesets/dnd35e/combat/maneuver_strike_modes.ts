@@ -22,8 +22,8 @@ import { rollD20 } from '../math/dice.ts';
 import { isOriginSuppressedByAntimagic } from '../modifiers/capability_units.ts';
 import { aggregateProgressionChassis } from '../progression.ts';
 import { getDnD35eActorSkillModifier } from '../skills/trade_social_checks.ts';
-import { resolveActorMeleeReachBand } from '../spatial/footprint_resolver.ts';
-import { FEET_PER_GRID_SQUARE } from '../spatial/grid_geometry.ts';
+import { isTargetWithinMeleeReach, resolveActorMeleeReachBand } from '../spatial/footprint_resolver.ts';
+import { measureFootprintToFootprintDistance3DFt } from '../spatial/grid_geometry.ts';
 import type {
   DnD35ManeuverDefinition,
   DnD35ManeuverStrikeProfile,
@@ -133,7 +133,10 @@ export function resolveStrikeMultiTargets(
     candidates.push({ entityId: id, pos: { x: p.x, y: p.y } });
   }
   const inReach = resolveWhirlwindTargets(atkPos, reachBand.maxReachFt, candidates) as EntityId[];
-  const ordered = [primaryTargetId, ...inReach.filter((id) => id !== primaryTargetId)];
+  const verifiedInReach = inReach.filter(
+    (id) => isTargetWithinMeleeReach(state, actorId, id, attackerEval ?? undefined).inReach
+  );
+  const ordered = [primaryTargetId, ...verifiedInReach.filter((id) => id !== primaryTargetId)];
   return mode === 'up_to_two_in_reach' ? ordered.slice(0, 2) : ordered;
 }
 
@@ -170,7 +173,9 @@ export function executeManeuverPostHitAoe(params: {
     shape: postHitAoe.shape,
     rangeFt: postHitAoe.radiusFt,
     targetPos: centerPos,
-    useGeometricShapeTiles: true
+    useGeometricShapeTiles: true,
+    excludeSelf: postHitAoe.excludeSelf,
+    excludeAllies: postHitAoe.excludeAllies
   }).filter((tid) => {
     if (postHitAoe.excludeSelf && tid === attackerId) return false;
     if (postHitAoe.excludeAllies && tid !== attackerId && !isHostile(params.state, attackerId, tid)) return false;
@@ -213,6 +218,7 @@ export function executeManeuverPostHitAoe(params: {
     casterAbilityMod: params.casterAbilityMod,
     totalBab: params.totalBab,
     casterSelfTags: params.casterSelfTags,
+    ...(params.forcedSaveRoll !== undefined ? { forcedSaveRoll: params.forcedSaveRoll } : {}),
     ...(postHitAoe.damageDice !== undefined
       ? {
           aoeSavePayload: {
@@ -222,7 +228,7 @@ export function executeManeuverPostHitAoe(params: {
             saveType: saveType ?? 'ref',
             saveEffect,
             saveDc,
-            checkAntimagicCone: classification !== 'ex',
+            checkAntimagicCone: isOriginSuppressedByAntimagic(classification),
             ...(params.forcedSaveRoll !== undefined ? { forcedSaveRoll: params.forcedSaveRoll } : {})
           }
         }
@@ -242,11 +248,15 @@ export function executeManeuverRangedTouchStrike(
   if (targetEntityId === undefined) {
     return blockManeuverInitiation(state, actorId, 'No Target', `${maneuverDef.name}: requires a target.`);
   }
+  const defFighter = getComponent(state, targetEntityId, ComponentType.Fighter) as FighterComponent | undefined;
+  if (!defFighter || defFighter.hp <= 0) {
+    return blockManeuverInitiation(state, actorId, 'Invalid Target', `${maneuverDef.name}: requires a living target.`);
+  }
   const atkPos = getComponent(state, actorId, ComponentType.Position) as PositionComponent | undefined;
   const defPos = getComponent(state, targetEntityId, ComponentType.Position) as PositionComponent | undefined;
   if (!atkPos || !defPos) return { state, success: false, reason: 'Missing position.' };
   const rangeFt = resolveManeuverRangeFt(maneuverDef, initiatorLevel);
-  const distFt = Math.max(Math.abs(atkPos.x - defPos.x), Math.abs(atkPos.y - defPos.y)) * FEET_PER_GRID_SQUARE;
+  const distFt = measureFootprintToFootprintDistance3DFt(atkPos, defPos);
   if (distFt > rangeFt) {
     return blockManeuverInitiation(
       state,
@@ -256,6 +266,15 @@ export function executeManeuverRangedTouchStrike(
     );
   }
   const actorEval = evaluateDnD35eEntityDAG(state, actorId);
+  if (actorEval && !actorEval.canAttack) {
+    return blockManeuverInitiation(
+      state,
+      actorId,
+      'Total Defense',
+      `Cannot initiate ${maneuverDef.name} while in Total Defense stance!`,
+      MessageLogCategory.CombatMiss
+    );
+  }
   const defenderEval = evaluateDnD35eEntityDAG(state, targetEntityId);
   const strikeTags = ['maneuver:strike', 'ranged', 'touch', `discipline:${maneuverDef.discipline}`];
   const dexMod = actorEval?.dagResult.effectiveAbilityModifiers.dex ?? 0;
@@ -317,6 +336,7 @@ export function executeManeuverRangedTouchStrike(
         casterAbilityMod: saveMod,
         totalBab,
         casterSelfTags: actorEval?.selfTags ?? ctx.selfTags,
+        ...(options?.forcedSaveRoll !== undefined ? { forcedSaveRoll: options.forcedSaveRoll } : {}),
         sysContent
       }).state;
     }

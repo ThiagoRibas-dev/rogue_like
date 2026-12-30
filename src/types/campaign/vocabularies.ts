@@ -204,6 +204,7 @@ export const StanceGroupDefinitionSchema = z.object({
   label: z.string().min(1),
   exclusive: z.boolean().default(true),
   allowDeselect: z.boolean().default(false),
+  maxConcurrent: z.number().int().min(1).optional(),
   options: z.array(StanceOptionDefinitionSchema).min(1)
 });
 /** Inferred declarative stance group definition. */

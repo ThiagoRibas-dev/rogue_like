@@ -16,13 +16,15 @@ import {
 import type { TileDefinition } from '../../../types/campaign/world.ts';
 import {
   ComponentType,
+  type DamageComponent,
   type FighterComponent,
   type MovementModes,
   type PositionComponent,
   type PropertyOverlayComponent,
   type ResourcePoolComponent
 } from '../../../types/components.types.ts';
-import type { EntityId, GameState, PendingReactionDeferredContext } from '../../../types/game-state.types.ts';
+import type { EntityId, GameState } from '../../../types/game-state.types.ts';
+import type { DnD35DeferredStrikeManeuver } from '../types/dnd35e_reaction.types.ts';
 import type { DnD35ChargeProfile } from '../types/system/effect_system.types.ts';
 import { resolveBullRushImpact } from './bull_rush_resolver.ts';
 import type { StrikeManeuverOverlay } from './strike_on_hit_effects.ts';
@@ -176,6 +178,7 @@ export function validateChargeLine(
   options?: {
     readonly waypointPos?: { readonly x: number; readonly y: number } | undefined;
     readonly chargeProfileOverride?: DnD35ChargeProfile | undefined;
+    readonly skipActionBudgetCheck?: boolean | undefined;
   }
 ): ChargeValidationResult {
   const fail = (reason: string, shortLabel = 'Cannot Charge'): ChargeValidationResult => ({
@@ -211,7 +214,7 @@ export function validateChargeLine(
   }
 
   const budget = attackerData.actionBudget;
-  if (budget) {
+  if (options?.skipActionBudgetCheck !== true && budget) {
     if (budget.standardRemaining < 1 || budget.moveRemaining < 1 || budget.distanceMovedThisRoundFt > 0) {
       return fail('Charge requires a Full-Round Action with no prior movement this round.', 'No Full-Round Action');
     }
@@ -524,9 +527,7 @@ export function executeDnD35eChargeAction(
     readonly incomingDamageMultiplier?: number | undefined;
     readonly forcedAttackRoll?: number | undefined;
     readonly forcedDamageRolls?: ReadonlyArray<number> | undefined;
-    readonly deferredStrikeManeuver?:
-      | Extract<PendingReactionDeferredContext, { readonly kind: 'incoming_attack' }>['deferredStrikeManeuver']
-      | undefined;
+    readonly deferredStrikeManeuver?: DnD35DeferredStrikeManeuver | undefined;
   }
 ): { readonly state: GameState; readonly success: boolean; readonly deferred?: boolean | undefined } {
   const skipMove = options?.skipChargeMovementOnReplay === true;
@@ -660,6 +661,7 @@ export function executeDnD35eChargeAction(
     ...(profileOverride ? [{ ...profileOverride, profileId: profileOverride.id }] : [])
   ];
   const activeChargeProfile = resolveActorChargeBonusProfile({
+    ...(profileOverride?.id !== undefined ? { requestedProfileId: profileOverride.id } : {}),
     availableProfiles: availableChargeProfiles,
     isFirstRoundOfCombat: (nextState.globalTurn ?? 1) <= 1
   });
@@ -675,11 +677,17 @@ export function executeDnD35eChargeAction(
   );
 
   const preDefHp = postDefFighter.hp;
+  const preDefDamageCount =
+    (getComponent(nextState, defenderId, ComponentType.Damage) as DamageComponent | undefined)?.instances.length ?? 0;
   const chargeAttackBonusDelta = activeChargeProfile.attackBonus - DEFAULT_CHARGE_ATTACK_BONUS;
   const hasChargeOverlayDelta =
     chargeAttackBonusDelta !== 0 ||
     activeChargeProfile.damageMultiplier !== DEFAULT_CHARGE_DAMAGE_MULTIPLIER ||
     activeChargeProfile.bonusDamageDice !== undefined;
+  const combinedExtraDamageDice =
+    options?.strikeOverlay?.extraDamageDice !== undefined && activeChargeProfile.bonusDamageDice !== undefined
+      ? `${options.strikeOverlay.extraDamageDice}+${activeChargeProfile.bonusDamageDice}`
+      : (options?.strikeOverlay?.extraDamageDice ?? activeChargeProfile.bonusDamageDice);
   const effectiveStrikeOverlay: StrikeManeuverOverlay | undefined =
     options?.strikeOverlay !== undefined
       ? {
@@ -692,9 +700,7 @@ export function executeDnD35eChargeAction(
                 damageMultiplier: (options.strikeOverlay.damageMultiplier ?? 1) * activeChargeProfile.damageMultiplier
               }
             : {}),
-          ...(activeChargeProfile.bonusDamageDice !== undefined && options.strikeOverlay.extraDamageDice === undefined
-            ? { extraDamageDice: activeChargeProfile.bonusDamageDice }
-            : {})
+          ...(combinedExtraDamageDice !== undefined ? { extraDamageDice: combinedExtraDamageDice } : {})
         }
       : hasChargeOverlayDelta
         ? {
@@ -743,9 +749,13 @@ export function executeDnD35eChargeAction(
     return { state: nextState, success: true, deferred: true };
   }
 
-  if (profileOverride?.bullRushOnHit === true) {
+  if (profileOverride?.bullRushOnHit === true && meleeRes.success) {
     const postDefAfter = getComponent(nextState, defenderId, ComponentType.Fighter) as FighterComponent | undefined;
-    if (postDefAfter && postDefAfter.hp > 0 && postDefAfter.hp < preDefHp) {
+    const postDefDamageCount =
+      (getComponent(nextState, defenderId, ComponentType.Damage) as DamageComponent | undefined)?.instances.length ?? 0;
+    const hitLanded =
+      (postDefAfter !== undefined && postDefAfter.hp < preDefHp) || postDefDamageCount > preDefDamageCount;
+    if (postDefAfter && postDefAfter.hp > 0 && hitLanded) {
       nextState = resolveBullRushImpact(nextState, { attackerId, defenderId, isCharge: true }).state;
     }
   }

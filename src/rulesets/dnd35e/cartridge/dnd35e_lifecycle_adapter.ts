@@ -88,7 +88,7 @@ import { resolveMovementProvokedAttacksOfOpportunity } from './dnd35e_combat_ada
 import { evaluateDnD35eEntityDAG } from './dnd35e_dag_adapter.ts';
 import { processDnD35eDamage } from './dnd35e_damage_processor.ts';
 import { syncDnD35eVitalityAfterHpChange } from './dnd35e_downed_state.ts';
-import { hydrateEntityRoundActionBudget } from './action_budget_hydration.ts';
+import { hydrateEntityRoundActionBudget, resolveActorMaxFiveFootStepsPerRound } from './action_budget_hydration.ts';
 import {
   canDnD35eActorPerformIntent,
   evaluateDnD35eActorIntentAffordability,
@@ -917,12 +917,19 @@ export function onDnD35eActorMovementStep(
   const noProvokeMovementAoo = entityTagsComp?.tags.includes(DND35E_TRAIT_TAG.NoProvokeMovementAoo) === true;
 
   const isSingleTileStep = Math.max(Math.abs(toPos.x - fromPos.x), Math.abs(toPos.y - fromPos.y)) <= 1;
+  const moverBudget = getDnD35EntityData(nextState, entityId).actionBudget;
+  const maxFiveFootSteps = resolveActorMaxFiveFootStepsPerRound(nextState, entityId);
+  const movedWithinFiveFootStepLimit =
+    (moverBudget?.distanceMovedThisRoundFt ?? 0) <= maxFiveFootSteps * FEET_PER_GRID_SQUARE &&
+    (moverBudget === undefined ||
+      moverBudget.distanceMovedThisRoundFt <= FEET_PER_GRID_SQUARE ||
+      !moverBudget.canMoveFurtherThisRound);
   const isFiveFootStep =
     !noProvokeMovementAoo &&
     displacementContext?.mode !== 'teleport' &&
     displacementContext?.isForced !== true &&
     isSingleTileStep &&
-    (getDnD35EntityData(nextState, entityId).actionBudget?.distanceMovedThisRoundFt ?? 0) <= FEET_PER_GRID_SQUARE &&
+    movedWithinFiveFootStepLimit &&
     displacementContext?.provokesAoO === false;
   const falterRes = evaluateHarrierFalterOnMovementStep(nextState, entityId, fromPos, toPos, isFiveFootStep);
   nextState = falterRes.state;

@@ -21,6 +21,9 @@ import { FEET_PER_GRID_SQUARE } from '../spatial/grid_geometry.ts';
 import { getDnD35EntityData, setDnD35EntityData } from '../srd_registry.ts';
 import type { DnD35ActionBudget } from '../types/dnd35e.types.ts';
 import { consumeActiveSkillActionUse, resolveActiveSkillActionCost } from '../skills/active_skill_action.ts';
+import { validateCapabilityActionCost } from '../capabilities/capability_action_economy.ts';
+import { DND35E_MANEUVER_KEY } from '../constants/protocol_keys.constants.ts';
+import { getDnD35SystemContent } from '../types/dnd35e_system.types.ts';
 import { findDnD35eAbilityHandler, findDnD35eAbilityHandlerByTargetingVerb } from './ability_dispatch_registry.ts';
 import {
   computeActorTacticalLandSpeedFt,
@@ -183,6 +186,7 @@ type IntentActionCostProfile =
       readonly skillOverrideKey?: string | undefined;
       readonly quickDrawContainerUsed?: boolean | undefined;
       readonly selfManagedBudget?: boolean | undefined;
+      readonly allowFiveFootStepBeforeFullRound?: boolean | undefined;
     };
 
 /**
@@ -244,6 +248,7 @@ function resolveIntentActionCostProfile(
           return {
             kind: 'cost',
             actionCost: targetCost.actionCost,
+            ...(activeTargeting.context.verb === 'initiate_maneuver' ? { allowFiveFootStepBeforeFullRound: true } : {}),
             ...(preActionState === undefined && !targetCost.allowed
               ? {
                   blockedHeadText: targetCost.headText,
@@ -285,6 +290,7 @@ function resolveIntentActionCostProfile(
           return {
             kind: 'cost',
             actionCost: targetCost.actionCost,
+            ...(activeTargeting.context.verb === 'initiate_maneuver' ? { allowFiveFootStepBeforeFullRound: true } : {}),
             ...(preActionState === undefined && !targetCost.allowed
               ? {
                   blockedHeadText: targetCost.headText,
@@ -397,6 +403,9 @@ export function resolveDnD35eActionEnergyCost(
 ): { readonly state: GameState; readonly energyCost: number } {
   if (baseEnergyCost <= 0) {
     return { state, energyCost: baseEnergyCost };
+  }
+  if (state.pendingReactionPrompt !== undefined && preActionState?.pendingReactionPrompt === undefined) {
+    return { state, energyCost: 0 };
   }
 
   const dndData = getDnD35EntityData(state, intent.entityId);
@@ -563,10 +572,11 @@ export function evaluateDnD35eActorIntentAffordability(
 
     case 'move_step': {
       const canWalk =
-        budget.canMoveFurtherThisRound &&
-        (budget.movementRemainingFt >= FEET_PER_GRID_SQUARE ||
-          budget.moveRemaining > 0 ||
-          budget.standardRemaining > 0);
+        (budget.canMoveFurtherThisRound &&
+          (budget.movementRemainingFt >= FEET_PER_GRID_SQUARE ||
+            budget.moveRemaining > 0 ||
+            budget.standardRemaining > 0)) ||
+        budget.fiveFootStepAvailable;
       return canWalk
         ? { allowed: true }
         : {
@@ -589,7 +599,36 @@ export function evaluateDnD35eActorIntentAffordability(
       if (profile.actionCost === 'free') {
         return { allowed: true };
       }
-      const res = consumeActionCostFromBudget(budget, profile.actionCost);
+      if (profile.selfManagedBudget === true) {
+        const sysContent = getDnD35SystemContent(state.campaign) ?? undefined;
+        let effectTags: ReadonlyArray<string> | undefined;
+        if (
+          intent.type === IntentType.UseAbility &&
+          intent.effectId.startsWith(DND35E_MANEUVER_KEY.EffectPrefixManeuver)
+        ) {
+          const maneuverId = intent.effectId.slice(DND35E_MANEUVER_KEY.EffectPrefixManeuver.length);
+          const mDef = sysContent?.maneuvers?.[maneuverId];
+          if (mDef?.maneuverType === 'boost') {
+            effectTags = ['maneuver:boost'];
+          }
+        }
+        const capCheck = validateCapabilityActionCost(state, intent.entityId, profile.actionCost, {
+          ...(effectTags !== undefined ? { effectTags } : {}),
+          ...(sysContent !== undefined ? { sysContent } : {})
+        });
+        return capCheck.allowed
+          ? { allowed: true }
+          : {
+              allowed: false,
+              headText: profile.overrideHeadText ?? capCheck.shortLabel,
+              reason: profile.overrideReason ?? capCheck.reason
+            };
+      }
+      const res = consumeActionCostFromBudget(
+        budget,
+        profile.actionCost,
+        profile.allowFiveFootStepBeforeFullRound === true ? { allowFiveFootStepBeforeFullRound: true } : undefined
+      );
       return res.allowed
         ? { allowed: true }
         : {

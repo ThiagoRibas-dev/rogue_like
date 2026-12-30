@@ -91,7 +91,11 @@ import {
 
 // Re-export maneuver types and schemas
 export * from './system/maneuver_system.types.ts';
-import { DnD35ClassInitiatorProfileSchema, DnD35ManeuverDefinitionSchema } from './system/maneuver_system.types.ts';
+import {
+  DnD35ClassInitiatorProfileSchema,
+  DnD35InitiatorRecoveryModeSchema,
+  DnD35ManeuverDefinitionSchema
+} from './system/maneuver_system.types.ts';
 export * from './system/pact_magic_system.types.ts';
 import { DnD35ClassPactBinderProfileSchema, DnD35VestigeDefinitionSchema } from './system/pact_magic_system.types.ts';
 export * from './system/shadow_magic_system.types.ts';
@@ -405,9 +409,7 @@ export const DnD35FeatDefinitionSchema = z.object({
   tacticalDeckModifiers: z
     .object({
       extraInitialGranted: z.number().int().nonnegative().optional(),
-      requiredRefreshPolicy: z
-        .enum(['random_draw_auto_refresh', 'full_recovery_swift_attack', 'single_recovery_full_round'])
-        .optional()
+      requiredRefreshPolicy: DnD35InitiatorRecoveryModeSchema.optional()
     })
     .optional(),
   grantsManeuverSelection: z

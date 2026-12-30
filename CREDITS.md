@@ -40,3 +40,10 @@ This project gratefully credits the open-source libraries, tilesets, and contrib
 
 - **ROT.js** (`rot-js`) — BSD-3-Clause License — https://ondras.github.io/rot.js/
 - **Zod** (`zod`) & **JSZip** (`jszip`) — MIT / Dual-licensed MIT/GPLv3
+
+---
+
+## 5. Ruleset Reference & System Documentation
+
+- **Dungeons & Dragons 3.5e System Reference Document (SRD 3.5)** — Wizards of the Coast, Inc. — Open Game License v1.0a (OGL)
+- **srd.dndtools.org** (`https://srd.dndtools.org/`) — Community D&D 3.5e rules reference consulted for mechanical verification and catalog parity

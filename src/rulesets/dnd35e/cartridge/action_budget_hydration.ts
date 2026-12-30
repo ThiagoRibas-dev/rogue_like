@@ -26,6 +26,7 @@ import {
   DND35E_COMBAT_EFFECT_TAG,
   DND35E_LOAD_TAG,
   DND35E_RULE_KEY,
+  DND35E_STAT_TARGET,
   DND35E_TRAIT_TAG
 } from '../constants/protocol_keys.constants.ts';
 import { resolveEffectiveItemDefinition } from '../equipment/item_inheritance.ts';
@@ -326,21 +327,23 @@ export function resolveCrossbowReloadActionCost(
 
 /**
  * Resolves the maximum number of 5-foot steps `actorId` may take in a single round from the live DAG
- * (`2` when `extra_five_foot_step_per_round` is active, e.g., *Press the Advantage*; `1` baseline).
+ * (`1 + extra_five_foot_steps_per_round`, e.g. `2` under *Press the Advantage*; `1` baseline).
  */
 export function resolveActorMaxFiveFootStepsPerRound(state: GameState, actorId: EntityId): number {
   const dag = evaluateDnD35eEntityDAG(state, actorId);
-  const extraSteps =
-    dag?.ruleOverrides?.some((r) => r.ruleKey === DND35E_RULE_KEY.ExtraFiveFootStepPerRound && r.value === true) ===
-    true
-      ? 1
-      : 0;
+  const extraSteps = Math.max(
+    0,
+    resolveTypedModifiersWithBreakdown(
+      (dag?.statModifiers ?? []).filter((m) => m.targetStat === DND35E_STAT_TARGET.ExtraFiveFootStepsPerRound),
+      { selfTags: dag?.selfTags ?? [] }
+    ).total
+  );
   return 1 + extraSteps;
 }
 
 /**
  * Executes a 5-foot step on `actorId`'s round `DnD35ActionBudget`, automatically honoring
- * `extra_five_foot_step_per_round` via `resolveActorMaxFiveFootStepsPerRound`.
+ * `extra_five_foot_steps_per_round` via `resolveActorMaxFiveFootStepsPerRound`.
  */
 export function executeActorFiveFootStep(
   state: GameState,

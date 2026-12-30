@@ -20,12 +20,12 @@ import {
   type PositionComponent,
   type TacticalDoctrineComponent
 } from '../../../types/components.types.ts';
+import { type EntityId, type GameState, type PendingReactionDeferredContext } from '../../../types/game-state.types.ts';
 import {
-  type EntityId,
-  type GameState,
-  type PendingReactionDeferredContext,
-  type PendingReactionOption
-} from '../../../types/game-state.types.ts';
+  buildDnD35DeferredContext,
+  buildDnD35ReactionOption,
+  type DnD35PendingReactionDeferredPayload
+} from '../types/dnd35e_reaction.types.ts';
 import { isHostile } from '../../../utils/faction.ts';
 import { getTileDefAt, isInMapBounds } from '../../../map/map_accessor.ts';
 import { evaluateDnD35eEntityDAG } from '../cartridge/dnd35e_dag_adapter.ts';
@@ -44,7 +44,10 @@ import { computeClassLevelSlotSummaries, reconcilePreparedSlots } from './spellb
 export const SPELLCRAFT_COUNTERSPELL_BASE_DC = 15;
 
 /** Deferred enemy spell payload supplied by `spell_cast_resolver` when an interactive counterspell prompt may pause execution. */
-export type DeferredEnemySpellCastContext = Extract<PendingReactionDeferredContext, { readonly kind: 'enemy_spell' }>;
+export type DeferredEnemySpellCastContext = Extract<
+  DnD35PendingReactionDeferredPayload,
+  { readonly kind: 'enemy_spell' }
+>;
 
 interface SelectedCounterSlot {
   readonly classId: string;
@@ -304,24 +307,29 @@ export function evaluateReactiveCounterspellInterrupt(
       isPlayerOrCompanionReactor(state, candId) &&
       state.pendingReactionPrompt === undefined
     ) {
-      const option: PendingReactionOption = {
-        optionId: `counterspell:${candId}:${selectedSlot.counterSpellId}`,
-        reactionKey: 'counterspell',
-        label: `Counterspell with ${counterSpellName}`,
-        detail: `Immediate Action — Expend ${counterSpellName} to counter ${casterName}'s ${spell.name}`,
-        actionCost: 'immediate',
-        kind: 'counterspell',
-        reactorId: candId,
-        spellId: selectedSlot.counterSpellId,
-        classId: selectedSlot.classId
-      };
+      const option = buildDnD35ReactionOption(
+        {
+          optionId: `counterspell:${candId}:${selectedSlot.counterSpellId}`,
+          reactionKey: 'counterspell',
+          label: `Counterspell with ${counterSpellName}`,
+          detail: `Immediate Action — Expend ${counterSpellName} to counter ${casterName}'s ${spell.name}`,
+          actionCost: 'immediate',
+          reactorId: candId
+        },
+        {
+          kind: 'counterspell',
+          spellId: selectedSlot.counterSpellId,
+          classId: selectedSlot.classId
+        }
+      );
+      const wrappedDeferred: PendingReactionDeferredContext = buildDnD35DeferredContext(deferredCastContext);
       const pausedState = raisePendingReactionPrompt(state, {
         reactorId: candId,
         trigger: 'on_enemy_spell_cast',
         title: `Counterspell Opportunity (${reactorName})`,
         summary: `${casterName} is casting ${spell.name}! Counterspell with ${counterSpellName}?`,
         options: [option],
-        deferredContext: deferredCastContext,
+        deferredContext: wrappedDeferred,
         logDetail: `Counterspell ${spell.name}?`
       });
       return { state: pausedState, countered: false, deferred: true, reactorId: candId };

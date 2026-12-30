@@ -3818,6 +3818,33 @@
       "Do not duplicate or bypass exports from src/rulesets/dnd35e/templates.ts."
     ]
   },
+  "src/rulesets/dnd35e/types/dnd35e_reaction.types.ts": {
+    "domain": "D&D 3.5e: Ruleset Types & Schemas",
+    "tier": "tier2_types",
+    "responsibility": "Typed D&D 3.5e / Tome of Battle reaction option and deferred continuation payloads wrapping opaque Tier 1 Console PendingReactionPrompt fields.",
+    "canonicalEntryPoints": [
+      "DND35_REACTION_OPTION_KINDS",
+      "DnD35PendingReactionOptionKind",
+      "DnD35PendingReactionOptionPayload",
+      "DnD35DeferredStrikeManeuver",
+      "DnD35DeferredDeckRecovery",
+      "DND35_REACTION_DEFERRED_KINDS",
+      "DnD35PendingReactionDeferredKind",
+      "DnD35PendingReactionDeferredPayload",
+      "DnD35ReactionOptionBase",
+      "buildDnD35ReactionOption",
+      "readDnD35ReactionOptionPayload",
+      "buildDnD35DeferredContext",
+      "readDnD35DeferredContext"
+    ],
+    "ownershipBoundary": {
+      "includes": "Pure implementation and exports for src/rulesets/dnd35e/types/dnd35e_reaction.types.ts.",
+      "excludes": "External state mutation or unrelated subsystem logic."
+    },
+    "antiPatterns": [
+      "Do not duplicate or bypass exports from src/rulesets/dnd35e/types/dnd35e_reaction.types.ts."
+    ]
+  },
   "src/rulesets/dnd35e/types/dnd35e_system.types.ts": {
     "domain": "D&D 3.5e: Ruleset Types & Schemas",
     "tier": "tier2_types",

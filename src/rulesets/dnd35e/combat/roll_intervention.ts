@@ -17,6 +17,7 @@ import { resolveReactionPolicyMode } from '../../../systems/combat/reaction_prom
 import { addFloatingText } from '../../../systems/damage.system.ts';
 import { getActorInvariantTracks } from '../../../systems/invariant_track.system.ts';
 import { addMessage, MessageLogCategory } from '../../../systems/message.system.ts';
+import { matchesEntityTagCondition } from '../../../systems/reaction.system.ts';
 import { applyStatusEffect } from '../../../systems/status-effect.system.ts';
 import {
   ComponentType,
@@ -31,11 +32,16 @@ import {
 } from '../../../types/components.types.ts';
 import type { EntityId, GameState } from '../../../types/game-state.types.ts';
 import { isEntityCurrentlyOnTurn } from '../cartridge/action_budget_hydration.ts';
-import { DND35E_MANEUVER_KEY, DND35E_RULE_KEY } from '../constants/protocol_keys.constants.ts';
+import { DND35E_MANEUVER_KEY, DND35E_STAT_TARGET } from '../constants/protocol_keys.constants.ts';
 import { isEntityInAntimagicZone } from '../magic/antimagic_zone.ts';
 import { isOriginSuppressedByAntimagic } from '../modifiers/capability_units.ts';
 import { computeClassInitiatorLevel } from './initiator.ts';
-import { collectMartialCounterReactorContext, commitMartialCounterState } from './maneuver_counter_context.ts';
+import {
+  collectMartialCounterReactorContext,
+  commitMartialCounterState,
+  isActorDeadOrIncapacitatedForCounter,
+  matchesCounterWindow
+} from './maneuver_counter_context.ts';
 import { resolveEffectiveCounterFlatBonus } from './maneuver_counter_registry.ts';
 import { commitValidatedActionBudget, validateImmediateOrSwiftAction } from './reaction_orchestrator.ts';
 import { parseParameterizedFeatId } from '../effect_bundle.ts';
@@ -639,15 +645,20 @@ function tryExecuteMartialCounterReroll(
   if (!doctrine?.reactionPolicies || !deckComp) return undefined;
 
   const reactorCtx = collectMartialCounterReactorContext(req.state, req.entityId, sysContent);
-  const hasFreeCounterOncePerRound = reactorCtx.ruleOverrides.some(
-    (r) => r.ruleKey === DND35E_RULE_KEY.FreeCounterOncePerRound && r.value === true
+  if (isActorDeadOrIncapacitatedForCounter(req.state, req.entityId, reactorCtx.selfTags)) return undefined;
+  const freeCountersPerRound = Math.max(
+    0,
+    resolveTypedModifiers(
+      reactorCtx.statModifiers.filter((m) => m.targetStat === DND35E_STAT_TARGET.FreeCountersPerRound),
+      { selfTags: reactorCtx.selfTags }
+    )
   );
   const isOnTurn = isEntityCurrentlyOnTurn(req.state, req.entityId);
   const immCheck = validateImmediateOrSwiftAction(req.state, req.entityId, 'immediate', {
     isOnTurn,
     enforceMode: 'always',
     isMartialCounter: true,
-    hasFreeCounterOncePerRound
+    freeCountersPerRound
   });
   if (!immCheck.allowed) return undefined;
   const inAntimagic = isEntityInAntimagicZone(req.state, req.entityId);
@@ -672,14 +683,31 @@ function tryExecuteMartialCounterReroll(
     }
     const kindCfg = counterProfile.rerollRollKind ?? 'both';
     if (kindCfg !== 'both' && kindCfg !== req.rollKind) continue;
+    if (req.rollKind === 'save') {
+      const expectedSaveWindow =
+        req.saveType === 'fort'
+          ? 'on_fort_save'
+          : req.saveType === 'ref'
+            ? 'on_ref_save'
+            : req.saveType === 'will'
+              ? 'on_will_save'
+              : 'on_any_save';
+      if (!matchesCounterWindow(counterProfile.triggerWindows, expectedSaveWindow)) continue;
+    }
     if (req.succeeded === true) continue;
     if (inAntimagic && isOriginSuppressedByAntimagic(maneuverDef.classification)) continue;
+    if (
+      maneuverDef.initiationCondition &&
+      !matchesEntityTagCondition(maneuverDef.initiationCondition, undefined, req.effectTags, reactorCtx.selfTags)
+    ) {
+      continue;
+    }
     const owningDeck = Object.values(deckComp.decks).find((d) => d.grantedIds.includes(maneuverId));
     if (!owningDeck) continue;
 
     const il = computeClassInitiatorLevel(
       reactorCtx.rawDnd.tracks,
-      owningDeck.ownerClassId ?? 'martial_study',
+      owningDeck.ownerSourceId ?? 'martial_study',
       sysContent
     );
     const bonusDelta = resolveEffectiveCounterFlatBonus(counterProfile, il);

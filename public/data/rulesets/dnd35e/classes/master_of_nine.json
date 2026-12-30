@@ -83,7 +83,6 @@
         "tiger_claw",
         "white_raven"
       ],
-      "refreshPolicy": "attaches_to_existing",
       "fullInitiatorProgression": true,
       "initiatorLevelMode": "full_prestige",
       "deckMode": "attaches_to_existing",
@@ -122,16 +121,16 @@
         "name": "Dual Stance",
         "category": "ex",
         "usageMode": "activated",
-        "description": "Maintain two active martial stances from different disciplines simultaneously for 2 rounds (uses/day equal to Master of Nine class level, Tome of Battle p. 97).",
+        "description": "Maintain two active martial stances from different disciplines simultaneously for 2 rounds (1/day at 2nd level, 2/day at 4th level; RAW duration scales to Master of Nine class level, Tome of Battle p. 97).",
         "resourcePool": {
           "poolId": "dual_stance",
           "maxBase": 0,
           "maxByClassLevel": {
             "1": 0,
-            "2": 2,
-            "3": 3,
-            "4": 4,
-            "5": 5
+            "2": 1,
+            "3": 1,
+            "4": 2,
+            "5": 2
           },
           "refreshCycle": "rest_8h",
           "actionCost": "free",

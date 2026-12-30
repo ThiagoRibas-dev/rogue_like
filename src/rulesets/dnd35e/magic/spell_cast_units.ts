@@ -39,7 +39,8 @@ import {
 } from '../../../types/components.types.ts';
 import type { EntityId, GameState, SubTargetRef } from '../../../types/game-state.types.ts';
 import { assertNever } from '../../../utils/assert.ts';
-import { createRoundActionBudget, grantExtraActionToBudget } from '../action_economy.ts';
+import { grantExtraActionToBudget } from '../action_economy.ts';
+import { hydrateEntityRoundActionBudget } from '../cartridge/action_budget_hydration.ts';
 import { evaluateDiceExpression } from '../math/dice.ts';
 import { evaluateDnD35eEntityDAG } from '../cartridge/dnd35e_dag_adapter.ts';
 import { applyDnD35eAbilityLossToActor } from '../combat/ability_loss_helper.ts';
@@ -115,6 +116,7 @@ export function applySpecialSpellUnit(params: {
   readonly sysContent: DnD35SystemContent | undefined;
   readonly dcBonus?: number | undefined;
   readonly effectiveSaveDc?: number | undefined;
+  readonly sourcePathOverride?: string | undefined;
   readonly subTarget?: SubTargetRef | undefined;
   readonly queueDamage: QueueDamageFn;
   readonly buildDice: BuildDiceFn;
@@ -1297,15 +1299,29 @@ export function applySpecialSpellUnit(params: {
     case 'initiative_shift': {
       const targetDnd = getDnD35EntityData(runningState, targetId);
       const targetName = resolveEntityDisplayName(runningState, targetId, 'Target');
-      const targetDag = evaluateDnD35eEntityDAG(runningState, targetId);
-      const targetDexMod = targetDag?.dagResult.effectiveAbilityModifiers.dex ?? 0;
-      const sourcePath = `spell:${spell.id}:${castId}/unit:${unit.unitId}`;
+      const statusEffectId = `${spell.id}_${unit.unitId}`;
+      const sourcePath = params.sourcePathOverride
+        ? `${params.sourcePathOverride}/unit:${unit.unitId}`
+        : `spell:${spell.id}:${castId}/unit:${unit.unitId}`;
       const hasBonus = unit.bonus !== undefined && unit.bonus !== 0;
+      const cleanedPriorMods = (targetDnd.statModifiers ?? []).filter(
+        (m) =>
+          m.sourceId !== statusEffectId &&
+          !(
+            m.sourcePath !== undefined &&
+            m.sourcePath.startsWith(`spell:${spell.id}:`) &&
+            m.sourcePath.endsWith(`/unit:${unit.unitId}`)
+          ) &&
+          !(
+            params.sourcePathOverride !== undefined &&
+            m.sourcePath?.startsWith(`${params.sourcePathOverride}/unit:${unit.unitId}`)
+          )
+      );
       const nextMods = hasBonus
         ? [
-            ...revokeModifiersByPathPrefix(targetDnd.statModifiers ?? [], sourcePath),
+            ...revokeModifiersByPathPrefix(cleanedPriorMods, sourcePath),
             {
-              sourceId: unit.unitId,
+              sourceId: statusEffectId,
               sourcePath,
               targetStat: 'initiative',
               bonusType: 'untyped' as const,
@@ -1316,7 +1332,7 @@ export function applySpecialSpellUnit(params: {
         : (targetDnd.statModifiers ?? []);
       const nextBudget =
         unit.grantImmediateTurnRefresh || unit.setToCasterInitiativeMinusOne
-          ? createRoundActionBudget({ dexModifier: targetDexMod })
+          ? hydrateEntityRoundActionBudget(runningState, targetId)
           : targetDnd.actionBudget;
       runningState = setDnD35EntityData(runningState, targetId, {
         ...targetDnd,
@@ -1332,22 +1348,14 @@ export function applySpecialSpellUnit(params: {
         });
         const durationTurns = parsedDur.durationTurns > 0 ? parsedDur.durationTurns : 1;
         const polarity = (unit.bonus ?? 0) > 0 ? 'buff' : 'debuff';
-        runningState = applyStatusEffect(
-          runningState,
-          targetId,
-          `${spell.id}_${unit.unitId}`,
-          durationTurns,
-          casterId,
-          undefined,
-          {
-            displayName: spell.name,
-            color: POLARITY_COLORS[polarity],
-            sourcePath,
-            polarity,
-            replaceExisting: true,
-            ...(parsedDur.isPermanent ? { isPermanent: true } : {})
-          }
-        );
+        runningState = applyStatusEffect(runningState, targetId, statusEffectId, durationTurns, casterId, undefined, {
+          displayName: spell.name,
+          color: POLARITY_COLORS[polarity],
+          sourcePath,
+          polarity,
+          replaceExisting: true,
+          ...(parsedDur.isPermanent ? { isPermanent: true } : {})
+        });
       }
       if (unit.grantImmediateTurnRefresh || unit.setToCasterInitiativeMinusOne) {
         const targetActor = getComponent(runningState, targetId, ComponentType.Actor) as ActorComponent | undefined;
@@ -1375,9 +1383,7 @@ export function applySpecialSpellUnit(params: {
     case 'grant_ally_action': {
       if (unit.excludeSelf && targetId === casterId) return runningState;
       const targetDnd = getDnD35EntityData(runningState, targetId);
-      const targetDag = evaluateDnD35eEntityDAG(runningState, targetId);
-      const targetDexMod = targetDag?.dagResult.effectiveAbilityModifiers.dex ?? 0;
-      const baseBudget = targetDnd.actionBudget ?? createRoundActionBudget({ dexModifier: targetDexMod });
+      const baseBudget = targetDnd.actionBudget ?? hydrateEntityRoundActionBudget(runningState, targetId);
       const nextBudget =
         unit.actionKind === 'five_foot_step'
           ? {

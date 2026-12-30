@@ -12,6 +12,7 @@ import type { EntityId, GameState } from '../../../types/game-state.types.ts';
 import { consumeActionCostFromBudget } from '../action_economy.ts';
 import { hydrateEntityRoundActionBudget } from '../cartridge/action_budget_hydration.ts';
 import { DND35E_MANEUVER_KEY } from '../constants/protocol_keys.constants.ts';
+import { collectClassFeaturesUpToLevel } from '../progression.ts';
 import {
   collectActiveClassAndDomainRuleOverrides,
   collectActiveFeatRuleOverrides
@@ -64,7 +65,11 @@ function hasActiveDualBoostLatch(
       if (track.levels <= 0) continue;
       const cls = sysContent.classes?.[track.trackId];
       if (!cls) continue;
-      for (const detail of Object.values(cls.featureDetails ?? {})) {
+      const unlockedFeatureIds = collectClassFeaturesUpToLevel(cls, track.levels, dndData.selectedAcfs ?? []);
+      for (const featureId of unlockedFeatureIds) {
+        if (dndData.suppressedBundleIds?.includes(featureId)) continue;
+        const detail = cls.featureDetails?.[featureId];
+        if (!detail) continue;
         const pa = detail.resourcePool?.poolAction;
         if (
           pa?.kind === 'status_buff' &&

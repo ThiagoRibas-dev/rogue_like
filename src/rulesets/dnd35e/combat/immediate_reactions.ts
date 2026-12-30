@@ -42,12 +42,13 @@ import {
   type StatusEffectsComponent,
   type TacticalDoctrineComponent
 } from '../../../types/components.types.ts';
-import type {
-  EntityId,
-  GameState,
-  PendingReactionDeferredContext,
-  PendingReactionOption
-} from '../../../types/game-state.types.ts';
+import type { EntityId, GameState, PendingReactionDeferredContext } from '../../../types/game-state.types.ts';
+import {
+  buildDnD35DeferredContext,
+  buildDnD35ReactionOption,
+  type DnD35DeferredDeckRecovery,
+  type DnD35DeferredStrikeManeuver
+} from '../types/dnd35e_reaction.types.ts';
 import { isHostile } from '../../../utils/faction.ts';
 import { isEntityCurrentlyOnTurn } from '../cartridge/action_budget_hydration.ts';
 import { DND35E_PSIONICS_KEY, DND35E_REACTION_KEY } from '../constants/protocol_keys.constants.ts';
@@ -114,13 +115,12 @@ export interface IncomingAttackContinuationOptions {
   readonly skipActionBudgetCheck?: boolean | undefined;
   readonly flatAttackBonus?: number | undefined;
   readonly damageBonus?: number | undefined;
+  readonly defenseAcFloor?: number | undefined;
   readonly interaction?: InteractionChain | undefined;
   readonly forcedCounterNaturalRoll?: number | undefined;
   readonly switchToStanceId?: string | undefined;
-  readonly deferredStrikeManeuver?:
-    Extract<PendingReactionDeferredContext, { readonly kind: 'incoming_attack' }>['deferredStrikeManeuver'] | undefined;
-  readonly deferredDeckRecovery?:
-    Extract<PendingReactionDeferredContext, { readonly kind: 'incoming_attack' }>['deferredDeckRecovery'] | undefined;
+  readonly deferredStrikeManeuver?: DnD35DeferredStrikeManeuver | undefined;
+  readonly deferredDeckRecovery?: DnD35DeferredDeckRecovery | undefined;
   readonly resolveDefenderAttackBonus?: ((state: GameState, actorId: EntityId) => number) | undefined;
   readonly resolveSkillBonus?: ((state: GameState, actorId: EntityId, skillId: string) => number) | undefined;
   readonly resolveShieldAcBonus?: ((state: GameState, actorId: EntityId) => number) | undefined;
@@ -244,19 +244,23 @@ export function tryDischargeActiveStatusReaction(
       isPlayerControlled &&
       !runningState.pendingReactionPrompt
     ) {
-      const option: PendingReactionOption = {
-        optionId: `discharge:${actorId}:${eff.effectId}`,
-        reactionKey: policyKey,
-        label: `Discharge ${eff.displayName ?? eff.effectId}`,
-        detail: `${eff.dischargePayload.actionCost === 'immediate' ? 'Immediate' : 'Free'} Action — Expend ward for immediate bonus`,
-        actionCost: eff.dischargePayload.actionCost,
-        kind: 'discharge_status',
-        reactorId: actorId,
-        statusEffectId: eff.effectId
-      };
+      const option = buildDnD35ReactionOption(
+        {
+          optionId: `discharge:${actorId}:${eff.effectId}`,
+          reactionKey: policyKey,
+          label: `Discharge ${eff.displayName ?? eff.effectId}`,
+          detail: `${eff.dischargePayload.actionCost === 'immediate' ? 'Immediate' : 'Free'} Action — Expend ward for immediate bonus`,
+          actionCost: eff.dischargePayload.actionCost,
+          reactorId: actorId
+        },
+        {
+          kind: 'discharge_status',
+          statusEffectId: eff.effectId
+        }
+      );
       let deferredContext: PendingReactionDeferredContext;
       if (triggerWindow === 'on_skill_check') {
-        deferredContext = {
+        deferredContext = buildDnD35DeferredContext({
           kind: 'skill_check',
           actorId,
           skillId: options?.skillId ?? '',
@@ -264,9 +268,9 @@ export function tryDischargeActiveStatusReaction(
           ...(options?.takeMode !== undefined ? { takeMode: options.takeMode } : {}),
           ...(options?.effectTags !== undefined ? { effectTags: options.effectTags } : {}),
           ...(options?.forcedD20 !== undefined ? { forcedD20: options.forcedD20 } : {})
-        };
+        });
       } else if (triggerWindow === 'before_melee_attack' || triggerWindow === 'before_any_attack') {
-        deferredContext = {
+        deferredContext = buildDnD35DeferredContext({
           kind: 'incoming_attack',
           attackerId: options?.attackerId ?? actorId,
           defenderId: actorId,
@@ -291,9 +295,9 @@ export function tryDischargeActiveStatusReaction(
           ...(options?.attackContext?.deferredDeckRecovery !== undefined
             ? { deferredDeckRecovery: options.attackContext.deferredDeckRecovery }
             : {})
-        };
+        });
       } else {
-        deferredContext = {
+        deferredContext = buildDnD35DeferredContext({
           kind: 'incoming_save',
           targetId: actorId,
           saveType: triggerWindow === 'on_fort_save' ? 'fort' : triggerWindow === 'on_ref_save' ? 'ref' : 'will',
@@ -304,7 +308,7 @@ export function tryDischargeActiveStatusReaction(
           ...(options?.effectTags !== undefined ? { effectTags: options.effectTags } : {}),
           ...(options?.sourceEntityId !== undefined ? { sourceEntityId: options.sourceEntityId } : {}),
           ...(options?.forcedNaturalRoll !== undefined ? { forcedNaturalRoll: options.forcedNaturalRoll } : {})
-        };
+        });
       }
       const pausedState = raisePendingReactionPrompt(runningState, {
         reactorId: actorId,
@@ -664,26 +668,16 @@ export function executeAbruptJauntTeleport(
   const actorPos = getComponent(state, actorId, ComponentType.Position) as PositionComponent | undefined;
   if (!actorPos) return { state, success: false };
 
-  const poolComp = getComponent(state, actorId, ComponentType.ResourcePool) as ResourcePoolComponent | undefined;
-  if ((poolComp?.pools[poolId]?.current ?? 0) <= 0) {
-    return {
-      state: addMessage(state, `${abilityName}: No uses remaining today.`, MessageLogCategory.System),
-      success: false
-    };
-  }
-  if (!validateImmediateOrSwiftAction(state, actorId, 'immediate', { isOnTurn, enforceMode: 'always' }).allowed) {
-    return {
-      state: addMessage(state, `${abilityName}: No Swift or Immediate Action available.`, MessageLogCategory.System),
-      success: false
-    };
-  }
   if (!isTileValidEvadeDestination(state, actorId, actorPos, targetX, targetY, maxTiles)) {
     const err = `${abilityName}: Destination must be an unoccupied, visible walkable square within ${maxTiles * FEET_PER_GRID_SQUARE} ft.`;
     return { state: addMessage(state, err, MessageLogCategory.System), success: false };
   }
 
+  const consumed = tryConsumeImmediatePoolAndAction(state, actorId, poolId, abilityName, isOnTurn);
+  if (!consumed.allowed) return { state: consumed.state, success: false };
+
   const teleportRes = displaceEntityStep({
-    state,
+    state: consumed.state,
     entityId: actorId,
     targetX,
     targetY,
@@ -701,10 +695,7 @@ export function executeAbruptJauntTeleport(
     };
   }
 
-  const consumed = tryConsumeImmediatePoolAndAction(teleportRes.state, actorId, poolId, abilityName, isOnTurn);
-  if (!consumed.allowed) return { state: consumed.state, success: false };
-
-  let next = consumed.state;
+  let next = teleportRes.state;
   const name = resolveEntityDisplayName(next, actorId, 'Actor');
   const distFt = Math.max(Math.abs(targetX - actorPos.x), Math.abs(targetY - actorPos.y)) * FEET_PER_GRID_SQUARE;
   next = addFloatingText(next, actorId, options?.floatingText ?? 'JAUNT!', '#74b9ff');
@@ -823,24 +814,26 @@ export function evaluateOffTurnImmediateReactions(
   const poolComp = getComponent(workingState, defenderId, ComponentType.ResourcePool) as
     ResourcePoolComponent | undefined;
 
-  const buildAttackDeferredContext = (): PendingReactionDeferredContext => ({
-    kind: 'incoming_attack',
-    attackerId: triggeringActorId,
-    defenderId,
-    ...(attackContext?.isChargeAttack !== undefined ? { isChargeAttack: attackContext.isChargeAttack } : {}),
-    ...(attackContext?.skipActionBudgetCheck !== undefined
-      ? { skipActionBudgetCheck: attackContext.skipActionBudgetCheck }
-      : {}),
-    ...(attackContext?.flatAttackBonus !== undefined ? { flatAttackBonus: attackContext.flatAttackBonus } : {}),
-    ...(attackContext?.damageBonus !== undefined ? { damageBonus: attackContext.damageBonus } : {}),
-    ...(attackContext?.interaction !== undefined ? { interaction: attackContext.interaction } : {}),
-    ...(attackContext?.deferredStrikeManeuver !== undefined
-      ? { deferredStrikeManeuver: attackContext.deferredStrikeManeuver }
-      : {}),
-    ...(attackContext?.deferredDeckRecovery !== undefined
-      ? { deferredDeckRecovery: attackContext.deferredDeckRecovery }
-      : {})
-  });
+  const buildAttackDeferredContext = (): PendingReactionDeferredContext =>
+    buildDnD35DeferredContext({
+      kind: 'incoming_attack',
+      attackerId: triggeringActorId,
+      defenderId,
+      ...(attackContext?.isChargeAttack !== undefined ? { isChargeAttack: attackContext.isChargeAttack } : {}),
+      ...(attackContext?.skipActionBudgetCheck !== undefined
+        ? { skipActionBudgetCheck: attackContext.skipActionBudgetCheck }
+        : {}),
+      ...(attackContext?.flatAttackBonus !== undefined ? { flatAttackBonus: attackContext.flatAttackBonus } : {}),
+      ...(attackContext?.damageBonus !== undefined ? { damageBonus: attackContext.damageBonus } : {}),
+      ...(attackContext?.defenseAcFloor !== undefined ? { defenseAcFloor: attackContext.defenseAcFloor } : {}),
+      ...(attackContext?.interaction !== undefined ? { interaction: attackContext.interaction } : {}),
+      ...(attackContext?.deferredStrikeManeuver !== undefined
+        ? { deferredStrikeManeuver: attackContext.deferredStrikeManeuver }
+        : {}),
+      ...(attackContext?.deferredDeckRecovery !== undefined
+        ? { deferredDeckRecovery: attackContext.deferredDeckRecovery }
+        : {})
+    });
 
   const reactionHooks: IncomingPoolReactionHooks = {
     findBestEvadeTile,
@@ -1112,17 +1105,21 @@ export function evaluateAllyAttackInterceptReactions(
         }
         const allyName = resolveEntityDisplayName(state, allyId, 'Ally');
         const atkName = resolveEntityDisplayName(state, attackerId, 'Attacker');
-        const option: PendingReactionOption = {
-          optionId: `pool:${allyId}:${poolId}`,
-          reactionKey: poolId,
-          label: `Use ${desc.label}`,
-          detail: `Immediate Action — Redirect ${atkName}'s attack from ${defName} onto ${allyName} (${poolAction.incomingDamageMultiplier}× dmg)`,
-          actionCost: 'immediate',
-          kind: 'pool_ability',
-          reactorId: allyId,
-          poolId
-        };
-        const deferredContext: PendingReactionDeferredContext = {
+        const option = buildDnD35ReactionOption(
+          {
+            optionId: `pool:${allyId}:${poolId}`,
+            reactionKey: poolId,
+            label: `Use ${desc.label}`,
+            detail: `Immediate Action — Redirect ${atkName}'s attack from ${defName} onto ${allyName} (${poolAction.incomingDamageMultiplier}× dmg)`,
+            actionCost: 'immediate',
+            reactorId: allyId
+          },
+          {
+            kind: 'pool_ability',
+            poolId
+          }
+        );
+        const deferredContext: PendingReactionDeferredContext = buildDnD35DeferredContext({
           kind: 'incoming_attack',
           attackerId,
           defenderId,
@@ -1133,8 +1130,15 @@ export function evaluateAllyAttackInterceptReactions(
             : {}),
           ...(attackContext?.flatAttackBonus !== undefined ? { flatAttackBonus: attackContext.flatAttackBonus } : {}),
           ...(attackContext?.damageBonus !== undefined ? { damageBonus: attackContext.damageBonus } : {}),
-          ...(attackContext?.interaction !== undefined ? { interaction: attackContext.interaction } : {})
-        };
+          ...(attackContext?.defenseAcFloor !== undefined ? { defenseAcFloor: attackContext.defenseAcFloor } : {}),
+          ...(attackContext?.interaction !== undefined ? { interaction: attackContext.interaction } : {}),
+          ...(attackContext?.deferredStrikeManeuver !== undefined
+            ? { deferredStrikeManeuver: attackContext.deferredStrikeManeuver }
+            : {}),
+          ...(attackContext?.deferredDeckRecovery !== undefined
+            ? { deferredDeckRecovery: attackContext.deferredDeckRecovery }
+            : {})
+        });
         const pausedState = raisePendingReactionPrompt(state, {
           reactorId: allyId,
           trigger: attackContext?.isRangedAttack ? 'before_any_attack' : 'before_melee_attack',
@@ -1176,7 +1180,7 @@ export function evaluateAllyAttackInterceptReactions(
   const deckCandidates = queryEntities(state, [ComponentType.TacticalDeck, ComponentType.Fighter]);
   const triggerWindow: 'before_melee_attack' | 'before_any_attack' =
     attackContext?.isRangedAttack === true ? 'before_any_attack' : 'before_melee_attack';
-  const allyDeferredContext: PendingReactionDeferredContext = {
+  const allyDeferredContext: PendingReactionDeferredContext = buildDnD35DeferredContext({
     kind: 'incoming_attack',
     attackerId,
     defenderId,
@@ -1187,6 +1191,7 @@ export function evaluateAllyAttackInterceptReactions(
       : {}),
     ...(attackContext?.flatAttackBonus !== undefined ? { flatAttackBonus: attackContext.flatAttackBonus } : {}),
     ...(attackContext?.damageBonus !== undefined ? { damageBonus: attackContext.damageBonus } : {}),
+    ...(attackContext?.defenseAcFloor !== undefined ? { defenseAcFloor: attackContext.defenseAcFloor } : {}),
     ...(attackContext?.interaction !== undefined ? { interaction: attackContext.interaction } : {}),
     ...(attackContext?.deferredStrikeManeuver !== undefined
       ? { deferredStrikeManeuver: attackContext.deferredStrikeManeuver }
@@ -1194,7 +1199,7 @@ export function evaluateAllyAttackInterceptReactions(
     ...(attackContext?.deferredDeckRecovery !== undefined
       ? { deferredDeckRecovery: attackContext.deferredDeckRecovery }
       : {})
-  };
+  });
   for (const allyId of deckCandidates) {
     if (allyId === attackerId || allyId === defenderId) continue;
     const allyFighter = getComponent(state, allyId, ComponentType.Fighter) as FighterComponent | undefined;
@@ -1397,7 +1402,7 @@ export function evaluateSaveImmediateReaction(
 
   const saveDeferredContext: PendingReactionDeferredContext | undefined =
     options?.dc !== undefined
-      ? {
+      ? buildDnD35DeferredContext({
           kind: 'incoming_save',
           targetId: entityId,
           saveType,
@@ -1408,7 +1413,7 @@ export function evaluateSaveImmediateReaction(
           ...(options.effectTags !== undefined ? { effectTags: options.effectTags } : {}),
           ...(options.sourceEntityId !== undefined ? { sourceEntityId: options.sourceEntityId } : {}),
           ...(options.forcedNaturalRoll !== undefined ? { forcedNaturalRoll: options.forcedNaturalRoll } : {})
-        }
+        })
       : undefined;
 
   const counterSaveRes = evaluateSaveMartialCounters({

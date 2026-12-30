@@ -54,6 +54,25 @@ import { queueAndProcessStrikeDamage } from './strike_shared_phases.ts';
 
 type SmiteAndChargeContext = ReturnType<typeof resolveSmiteAndChargeContext>;
 
+function evaluateCompoundDiceExpression(expression: string): number {
+  const normalized = expression.replace(/\s+/g, '');
+  const terms = normalized.split(/(?=[+-])/).filter(Boolean);
+  if (terms.length <= 1) {
+    return evaluateDiceExpression(normalized).total;
+  }
+  let total = 0;
+  for (const term of terms) {
+    if (term.startsWith('+')) {
+      total += evaluateDiceExpression(term.slice(1)).total;
+    } else if (term.startsWith('-')) {
+      total -= evaluateDiceExpression(term.slice(1)).total;
+    } else {
+      total += evaluateDiceExpression(term).total;
+    }
+  }
+  return total;
+}
+
 /**
  * Collects feat, stance, race, equipped weapon, and active spell-status `DnD35WeaponStrikeRider`
  * definitions and resolves cumulative DR bypass tags for an individual strike.
@@ -314,6 +333,7 @@ export function applyOnHitDamageAndDeclarativeRiders(params: {
   readonly defenderSelfTags: ReadonlyArray<string>;
   readonly attackerEval: DnD35EntityDAGResult;
   readonly defenderEval: DnD35EntityDAGResult;
+  readonly currentDefenderHp?: number | undefined;
   readonly rollResult: AttackResolutionResult;
   readonly smiteCtx: SmiteAndChargeContext;
   readonly isFlanking: boolean;
@@ -401,7 +421,8 @@ export function applyOnHitDamageAndDeclarativeRiders(params: {
       ? bypassTags.filter((t) => !replacedPhysicalDamageTags.has(t))
       : bypassTags;
 
-  if (!(strike.dealsNoHpDamage === true && multipliedBaseDamage === 0)) {
+  const noHpDamage = strike.dealsNoHpDamage === true || strikeOverlay?.dealsNoHpDamage === true;
+  if (!(noHpDamage && multipliedBaseDamage === 0)) {
     newInstances.push({
       amount: multipliedBaseDamage,
       sourceEntityId: attackerId,
@@ -437,7 +458,7 @@ export function applyOnHitDamageAndDeclarativeRiders(params: {
     strike.isEnergyAttack || strikeOverlay?.convertsAllWeaponDamageType ? 'energy' : 'physical';
 
   if (strikeOverlay?.extraDamageDice) {
-    const maneuverExtra = Math.max(0, evaluateDiceExpression(strikeOverlay.extraDamageDice).total);
+    const maneuverExtra = Math.max(0, evaluateCompoundDiceExpression(strikeOverlay.extraDamageDice));
     if (maneuverExtra > 0) {
       newInstances.push({
         amount: maneuverExtra,
@@ -468,8 +489,9 @@ export function applyOnHitDamageAndDeclarativeRiders(params: {
   }
   if (strikeOverlay?.woundedTargetBonusDice) {
     const defFighter = getComponent(runningState, defenderId, ComponentType.Fighter) as FighterComponent | undefined;
-    if (defFighter && defFighter.maxHp > 0 && defFighter.hp < defFighter.maxHp) {
-      const hpRatio = defFighter.hp / defFighter.maxHp;
+    const effectiveDefHp = params.currentDefenderHp ?? defFighter?.hp;
+    if (defFighter && defFighter.maxHp > 0 && effectiveDefHp !== undefined && effectiveDefHp < defFighter.maxHp) {
+      const hpRatio = Math.max(0, effectiveDefHp) / defFighter.maxHp;
       const wb = strikeOverlay.woundedTargetBonusDice;
       const chosenDice =
         hpRatio <= 0.25 && wb.belowQuarterHpDice !== undefined

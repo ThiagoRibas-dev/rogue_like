@@ -1,6 +1,11 @@
 import { z } from 'zod';
 import type { PrerequisiteNode } from '../../prerequisites.ts';
-import { DnD35AlignmentSchema, DnD35SaveTypeSchema, SizeCategorySchema } from './base_system.types.ts';
+import {
+  DnD35AlignmentSchema,
+  DnD35InitiatorRecoveryModeSchema,
+  DnD35SaveTypeSchema,
+  SizeCategorySchema
+} from './base_system.types.ts';
 
 /** Canonical D&D 3.5e school of magic enum schema. */
 export const DnD35SpellSchoolSchema = z.enum([
@@ -129,12 +134,7 @@ export const PrerequisiteNodeSchema: z.ZodType<PrerequisiteNode> = z.lazy(() =>
     }),
     z.object({
       type: z.literal('has_tactical_deck_policy'),
-      policy: z.enum([
-        'random_draw_auto_refresh',
-        'full_recovery_swift_attack',
-        'single_recovery_full_round',
-        'encounter_once'
-      ])
+      policy: DnD35InitiatorRecoveryModeSchema
     }),
     z.object({
       type: z.literal('min_movement_speed'),

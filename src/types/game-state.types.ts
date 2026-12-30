@@ -1,9 +1,4 @@
-import type {
-  ActorDeathDisposition,
-  Component,
-  ImmediateReactionTrigger,
-  InteractionChain
-} from './components.types.ts';
+import type { ActorDeathDisposition, Component, ImmediateReactionTrigger } from './components.types.ts';
 import type { CampaignData } from './campaign.types.ts';
 import type { Quest } from './quests.types.ts';
 import type { Intent } from './intents/intent.union.ts';
@@ -352,107 +347,25 @@ export interface PendingSubTargetSelection {
   readonly candidates: ReadonlyArray<SubTargetCandidateDTO>;
 }
 
-/** Single actionable option presented in an off-turn immediate reaction prompt modal. */
+/** Single actionable option presented in an off-turn immediate reaction prompt modal (Tier 1 Console). */
 export interface PendingReactionOption {
   readonly optionId: string;
   readonly reactionKey: string;
   readonly label: string;
   readonly detail: string;
   readonly actionCost: 'immediate' | 'free';
-  readonly kind: 'spell' | 'discharge_status' | 'pool_ability' | 'psionic' | 'counterspell' | 'maneuver_counter';
   /** Specific acting entity for this option when multiple party reactors offer reactions in one prompt. */
   readonly reactorId?: EntityId | undefined;
-  readonly spellId?: string | undefined;
-  readonly classId?: string | undefined;
-  readonly statusEffectId?: string | undefined;
-  readonly poolId?: string | undefined;
-  readonly maneuverId?: string | undefined;
-  readonly switchToStanceId?: string | undefined;
+  /** Opaque, JSON-serializable ruleset-owned option payload (narrowed via cartridge helper). */
+  readonly cartridgeOption?: Readonly<Record<string, unknown>> | undefined;
 }
 
-/** Discriminated continuation context stored while awaiting player confirmation on a paused reaction opportunity. */
-export type PendingReactionDeferredContext =
-  | {
-      readonly kind: 'lethal_damage';
-      readonly victimId: EntityId;
-      readonly newHp: number;
-      readonly killerId?: EntityId | undefined;
-      readonly interaction?: InteractionChain | undefined;
-    }
-  | {
-      readonly kind: 'incoming_attack';
-      readonly attackerId: EntityId;
-      readonly defenderId: EntityId;
-      readonly isChargeAttack?: boolean | undefined;
-      readonly skipActionBudgetCheck?: boolean | undefined;
-      readonly flatAttackBonus?: number | undefined;
-      readonly damageBonus?: number | undefined;
-      readonly incomingDamageMultiplier?: number | undefined;
-      readonly defenseAcFloor?: number | undefined;
-      readonly attackNegated?: boolean | undefined;
-      readonly isRangedAttack?: boolean | undefined;
-      readonly interaction?: InteractionChain | undefined;
-      readonly deferredStrikeManeuver?:
-        | {
-            readonly deckId: string;
-            readonly maneuverId: string;
-            readonly actionCost: 'standard' | 'move' | 'full_round' | 'swift' | 'immediate';
-            readonly consumedDualBoostLatch?: boolean | undefined;
-            readonly skipActionBudgetCheck?: boolean | undefined;
-            readonly skipChargeMovementOnReplay?: boolean | undefined;
-            readonly forcedAttackRoll?: number | undefined;
-            readonly forcedPreAttackSkillRoll?: number | undefined;
-            readonly preferredHealRecipientId?: EntityId | undefined;
-          }
-        | undefined;
-      readonly deferredDeckRecovery?:
-        | {
-            readonly deckId: string;
-            readonly skipActionBudgetCheck?: boolean | undefined;
-            readonly forcedAttackRoll?: number | undefined;
-          }
-        | undefined;
-    }
-  | {
-      readonly kind: 'incoming_save';
-      readonly targetId: EntityId;
-      readonly saveType: 'fort' | 'ref' | 'will';
-      readonly saveModifier: number;
-      readonly dc: number;
-      readonly saveEffect?: 'negates' | 'half' | 'partial' | 'disbelief' | 'none' | undefined;
-      readonly effectId?: string | undefined;
-      readonly effectTags?: ReadonlyArray<string> | undefined;
-      readonly sourceEntityId?: number | undefined;
-      readonly forcedNaturalRoll?: number | undefined;
-      readonly replacementSaveTotal?: number | undefined;
-      readonly replacementSaveNaturalRoll?: number | undefined;
-      readonly replacementAllowAutoFailOnOne?: boolean | undefined;
-    }
-  | {
-      readonly kind: 'enemy_spell';
-      readonly casterId: EntityId;
-      readonly spellId: string;
-      readonly targetX: number;
-      readonly targetY: number;
-      readonly targetZ: number;
-      readonly effectiveCasterLevel: number;
-      readonly govAbScore: number;
-      readonly govAbMod: number;
-      readonly concMod: number;
-      readonly dcBonus: number;
-      readonly spellPenetrationBonus: number;
-      readonly totalBab: number;
-      readonly castId: string;
-    }
-  | {
-      readonly kind: 'skill_check';
-      readonly actorId: EntityId;
-      readonly skillId: string;
-      readonly dc: number;
-      readonly takeMode?: 'roll' | 'take10' | 'take20' | undefined;
-      readonly effectTags?: ReadonlyArray<string> | undefined;
-      readonly forcedD20?: number | undefined;
-    };
+/** Opaque, JSON-serializable continuation context stored while awaiting player confirmation on a paused reaction. */
+export interface PendingReactionDeferredContext {
+  readonly kind: string;
+  /** Opaque, JSON-serializable ruleset-owned continuation state (narrowed via cartridge helper). */
+  readonly payload: Readonly<Record<string, unknown>>;
+}
 
 /** Transient UI/simulation prompt paused on GameState awaiting an Accept or Decline decision for an immediate reaction. */
 export interface PendingReactionPrompt {

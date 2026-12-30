@@ -133,7 +133,7 @@
         "id": "battle_clarity",
         "name": "Battle Clarity (Reflex Saves)",
         "category": "ex",
-        "description": "Add Intelligence bonus (minimum +0) as an insight bonus on Reflex saves while not flat-footed.",
+        "description": "Add Intelligence bonus (minimum +0, capped at Warblade level) as an insight bonus on Reflex saves while not flat-footed.",
         "modifiers": [
           {
             "id": "battle_clarity_ref",
@@ -142,7 +142,8 @@
             "valueFormula": {
               "kind": "ability_modifier",
               "ability": "int",
-              "minZero": true
+              "minZero": true,
+              "capByClassLevelId": "warblade"
             },
             "type": "insight",
             "condition": {

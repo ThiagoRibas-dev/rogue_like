@@ -89,7 +89,7 @@ export function resolveOwningDeckAndIl(
   const owningDeck = deckComp
     ? Object.values(deckComp.decks).find((d) => d.grantedIds.includes(maneuverId))
     : undefined;
-  const ilClassId = owningDeck?.ownerClassId ?? 'martial_study';
+  const ilClassId = owningDeck?.ownerSourceId ?? 'martial_study';
   const initiatorLevel = computeClassInitiatorLevel(rawDnd.tracks, ilClassId, sysContent);
   return { deckId: owningDeck?.deckId, initiatorLevel };
 }

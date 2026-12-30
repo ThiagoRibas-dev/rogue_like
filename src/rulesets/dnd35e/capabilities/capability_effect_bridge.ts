@@ -11,12 +11,19 @@ import { MessageLogCategory } from '../../../systems/message.system.ts';
 import { applyStatusEffect } from '../../../systems/status-effect.system.ts';
 import { ComponentType, type PositionComponent } from '../../../types/components.types.ts';
 import type { EntityId, GameState } from '../../../types/game-state.types.ts';
-import { executeAoESavePayloadLoop } from '../combat/aoe_save_payload_engine.ts';
+import { evaluateDnD35eEntityDAG } from '../cartridge/dnd35e_dag_adapter.ts';
+import { executeAoESavePayloadLoop, resolveTargetEvasionTier } from '../combat/aoe_save_payload_engine.ts';
+import { resolveManeuverSaveAbilityMod, resolveManeuverStatBonus } from '../combat/maneuver_initiation_helpers.ts';
+import { resolveActorSavingThrow } from '../combat/saving_throw_resolver.ts';
 import { DND35E_MANEUVER_KEY } from '../constants/protocol_keys.constants.ts';
 import type { MetamagicSpellModifiers } from '../magic/metamagic_dispel.ts';
+import { executePlanarTransitEffect } from '../magic/planar_transit_resolver.ts';
 import { applyResolvedSpellEffectsToTarget } from '../magic/spell_cast_effects.ts';
 import { isPlacementOrFieldUnit } from '../magic/spell_cast_helpers.ts';
+import { EXTEND_METAMAGIC_DURATION_MULTIPLIER, parseSpellDurationTurns } from '../magic/spell_duration.ts';
+import { evaluateSpellScalingRule } from '../magic/spell_effects.ts';
 import { evaluateDiceExpression } from '../math/dice.ts';
+import { isOriginSuppressedByAntimagic } from '../modifiers/capability_units.ts';
 import type { CapabilityClassification, SaveType, StatModifier } from '../types/dnd35e.types.ts';
 import {
   getDnD35SystemContent,
@@ -144,8 +151,47 @@ export interface ExecuteUnifiedCapabilityEffectsParams {
   readonly casterStatModifiers?: ReadonlyArray<StatModifier> | undefined;
   readonly casterSelfTags?: ReadonlyArray<string> | undefined;
   readonly saveResultByTargetId?: Readonly<Record<string, Readonly<Record<string, boolean>>>> | undefined;
+  readonly forcedSaveRoll?: number | undefined;
   readonly aoeSavePayload?: UnifiedCapabilityAoESavePayload | undefined;
   readonly sysContent?: DnD35SystemContent | undefined;
+}
+
+function executeCapabilityPlanarTransitUnit(params: {
+  readonly state: GameState;
+  readonly casterId: EntityId;
+  readonly targetId: EntityId;
+  readonly targetPos: { readonly x: number; readonly y: number; readonly z?: number | undefined };
+  readonly synthSpell: DnD35SpellDefinition;
+  readonly unit: Extract<DnD35SpellEffectUnit, { readonly type: 'planar_transit' }>;
+  readonly casterLevel: number;
+  readonly castId: string;
+  readonly metamagic: MetamagicSpellModifiers;
+  readonly sourcePathOverride?: string | undefined;
+  readonly statusIdOverride?: string | undefined;
+}): { readonly state: GameState; readonly success: boolean } {
+  const extend = params.metamagic.extend === true;
+  const baseRounds = params.unit.durationRoundsScaling
+    ? evaluateSpellScalingRule(params.unit.durationRoundsScaling, params.casterLevel)
+    : parseSpellDurationTurns(params.synthSpell.duration, params.casterLevel, { extend: false }).durationTurns;
+  return executePlanarTransitEffect({
+    state: params.state,
+    casterId: params.casterId,
+    targetId: params.targetId,
+    targetPos: params.targetPos,
+    effectId: params.statusIdOverride ?? `spell:${params.synthSpell.id}`,
+    effectName: params.synthSpell.name,
+    descriptor: {
+      transitKind: params.unit.transitKind,
+      endsCasterTurnAfterTransit: params.unit.endsCasterTurnAfterTransit,
+      createSilverCord: params.unit.transitKind === 'astral_projection',
+      gestationDays: 0,
+      linkedWillingMaxTargets: 0,
+      ...(params.unit.maxRangeFt !== undefined ? { maxRangeFt: params.unit.maxRangeFt } : {})
+    },
+    casterOrManifesterLevel: params.casterLevel,
+    sourcePath: params.sourcePathOverride ?? `spell:${params.synthSpell.id}:${params.castId}`,
+    durationRoundsOverride: Math.max(1, baseRounds * (extend ? EXTEND_METAMAGIC_DURATION_MULTIPLIER : 1))
+  });
 }
 
 /**
@@ -155,10 +201,19 @@ export interface ExecuteUnifiedCapabilityEffectsParams {
 export function executeUnifiedCapabilityEffects(params: ExecuteUnifiedCapabilityEffectsParams): {
   readonly state: GameState;
   readonly affectedTargetIds: ReadonlyArray<EntityId>;
+  readonly success: boolean;
 } {
   const synthSpell = buildSyntheticCapabilitySpell(params.descriptor);
   const placementUnits = synthSpell.effectUnits.filter(isPlacementOrFieldUnit);
   const targetUnits = synthSpell.effectUnits.filter((u) => !isPlacementOrFieldUnit(u));
+  const placementTransitUnits = placementUnits.filter(
+    (u): u is Extract<DnD35SpellEffectUnit, { readonly type: 'planar_transit' }> => u.type === 'planar_transit'
+  );
+  const nonTransitPlacementUnits = placementUnits.filter((u) => u.type !== 'planar_transit');
+  const targetTransitUnits = targetUnits.filter(
+    (u): u is Extract<DnD35SpellEffectUnit, { readonly type: 'planar_transit' }> => u.type === 'planar_transit'
+  );
+  const nonTransitTargetUnits = targetUnits.filter((u) => u.type !== 'planar_transit');
   const metamagic: MetamagicSpellModifiers = params.metamagic ?? {};
   const sharedOpts = {
     casterId: params.casterId,
@@ -177,18 +232,40 @@ export function executeUnifiedCapabilityEffects(params: ExecuteUnifiedCapability
     ...(params.casterSelfTags !== undefined ? { casterSelfTags: params.casterSelfTags } : {})
   };
   let runningState = params.state;
+  let transitFailed = false;
 
-  if (placementUnits.length > 0) {
+  if (nonTransitPlacementUnits.length > 0) {
     runningState = applyResolvedSpellEffectsToTarget({
       ...sharedOpts,
       state: runningState,
       targetId: params.casterId,
-      units: placementUnits,
+      units: nonTransitPlacementUnits,
       saveResultByUnitId: {}
     });
   }
 
+  for (const transitUnit of placementTransitUnits) {
+    const transitRes = executeCapabilityPlanarTransitUnit({
+      state: runningState,
+      casterId: params.casterId,
+      targetId: params.casterId,
+      targetPos: params.targetPos,
+      synthSpell,
+      unit: transitUnit,
+      casterLevel: params.casterLevel,
+      castId: params.castId,
+      metamagic,
+      sourcePathOverride: params.sourcePathOverride,
+      statusIdOverride: params.statusIdOverride
+    });
+    runningState = transitRes.state;
+    if (!transitRes.success) {
+      transitFailed = true;
+    }
+  }
+
   let affectedTargetIds: ReadonlyArray<EntityId> = [];
+  let aoeSavedSet: ReadonlySet<EntityId> = new Set();
   if (params.aoeSavePayload !== undefined) {
     const payload = params.aoeSavePayload;
     const casterName = resolveEntityDisplayName(runningState, params.casterId, 'Initiator');
@@ -201,7 +278,7 @@ export function executeUnifiedCapabilityEffects(params: ExecuteUnifiedCapability
       targetIds: params.targetIds,
       effectTags: payload.damageTags,
       ...(params.casterSelfTags !== undefined ? { attackerSelfTags: params.casterSelfTags } : {}),
-      checkAntimagicCone: payload.checkAntimagicCone ?? synthSpell.classification !== 'ex',
+      checkAntimagicCone: payload.checkAntimagicCone ?? isOriginSuppressedByAntimagic(synthSpell.classification),
       ...(payload.excludedTargetTagsAny !== undefined ? { excludedTargetTagsAny: payload.excludedTargetTagsAny } : {}),
       ...(payload.immunityTokens !== undefined ? { immunityTokens: payload.immunityTokens } : {}),
       ...(payload.saveType !== undefined ? { saveType: payload.saveType } : {}),
@@ -220,25 +297,107 @@ export function executeUnifiedCapabilityEffects(params: ExecuteUnifiedCapability
     });
     runningState = aoeRes.state;
     affectedTargetIds = aoeRes.affectedTargetIds;
+    aoeSavedSet = new Set(aoeRes.savedTargetIds);
   }
 
   if (targetUnits.length > 0 || synthSpell.effectBundle !== undefined) {
     const unitTargets = params.aoeSavePayload !== undefined ? affectedTargetIds : params.targetIds;
     const appliedIds: EntityId[] = [...affectedTargetIds];
+    const shouldRollDirectSaves =
+      params.aoeSavePayload === undefined &&
+      params.descriptor.saveType !== undefined &&
+      params.descriptor.saveType !== 'none' &&
+      params.descriptor.saveEffect !== 'harmless' &&
+      params.descriptor.saveEffect !== 'none';
+    const effectTags = params.descriptor.tags ?? [];
+
     for (const targetId of unitTargets) {
-      runningState = applyResolvedSpellEffectsToTarget({
-        ...sharedOpts,
-        state: runningState,
-        targetId,
-        units: targetUnits,
-        saveResultByUnitId: params.saveResultByTargetId?.[String(targetId)] ?? {}
-      });
-      if (!appliedIds.includes(targetId)) appliedIds.push(targetId);
+      const explicitSaveMap = params.saveResultByTargetId?.[String(targetId)];
+      let resolvedSaveMap: Record<string, boolean> = explicitSaveMap ? { ...explicitSaveMap } : {};
+
+      if (params.aoeSavePayload !== undefined && aoeSavedSet.has(targetId)) {
+        if (resolvedSaveMap['top_level'] === undefined) resolvedSaveMap['top_level'] = true;
+        for (const unit of targetUnits) {
+          if (resolvedSaveMap[unit.unitId] === undefined) {
+            resolvedSaveMap[unit.unitId] = true;
+          }
+        }
+      } else if (shouldRollDirectSaves && explicitSaveMap === undefined) {
+        const saveType = params.descriptor.saveType as SaveType;
+        const saveEffect: 'negates' | 'half' | 'partial' | 'disbelief' | 'none' =
+          params.descriptor.saveEffect ?? 'negates';
+        const targetDag =
+          evaluateDnD35eEntityDAG(runningState, targetId, {
+            effectTags,
+            ...(params.casterSelfTags !== undefined ? { targetTags: params.casterSelfTags } : {})
+          }) ?? evaluateDnD35eEntityDAG(runningState, targetId);
+        const saveMod = targetDag?.dagResult.saves[saveType] ?? 0;
+        const evasionTier = resolveTargetEvasionTier(saveType, targetDag?.selfTags);
+        const saveRes = resolveActorSavingThrow({
+          state: runningState,
+          entityId: targetId,
+          saveType,
+          saveModifier: saveMod,
+          dc: params.effectiveSaveDc,
+          saveEffect,
+          evasionTier,
+          effectId: params.descriptor.id,
+          effectTags,
+          sourceEntityId: params.casterId,
+          ...(params.forcedSaveRoll !== undefined ? { forcedNaturalRoll: params.forcedSaveRoll } : {})
+        });
+        runningState = saveRes.state;
+        if (saveRes.success) {
+          resolvedSaveMap = { top_level: true };
+          for (const unit of targetUnits) {
+            resolvedSaveMap[unit.unitId] = true;
+          }
+        }
+      }
+
+      if (nonTransitTargetUnits.length > 0 || synthSpell.effectBundle !== undefined) {
+        runningState = applyResolvedSpellEffectsToTarget({
+          ...sharedOpts,
+          state: runningState,
+          targetId,
+          units: nonTransitTargetUnits,
+          saveResultByUnitId: resolvedSaveMap
+        });
+        if (!appliedIds.includes(targetId)) appliedIds.push(targetId);
+      }
+
+      for (const transitUnit of targetTransitUnits) {
+        if (resolvedSaveMap[transitUnit.unitId] === true) continue;
+        const transitRes = executeCapabilityPlanarTransitUnit({
+          state: runningState,
+          casterId: params.casterId,
+          targetId,
+          targetPos: params.targetPos,
+          synthSpell,
+          unit: transitUnit,
+          casterLevel: params.casterLevel,
+          castId: params.castId,
+          metamagic,
+          sourcePathOverride: params.sourcePathOverride,
+          statusIdOverride: params.statusIdOverride
+        });
+        runningState = transitRes.state;
+        if (!transitRes.success) {
+          transitFailed = true;
+        } else if (!appliedIds.includes(targetId)) {
+          appliedIds.push(targetId);
+        }
+      }
     }
     affectedTargetIds = appliedIds;
   }
 
-  return { state: runningState, affectedTargetIds };
+  const requiresTargets =
+    placementUnits.length === 0 &&
+    params.aoeSavePayload === undefined &&
+    (targetUnits.length > 0 || synthSpell.effectBundle !== undefined);
+  const success = !transitFailed && (!requiresTargets || affectedTargetIds.length > 0);
+  return { state: runningState, affectedTargetIds, success };
 }
 
 /**
@@ -270,6 +429,12 @@ export function applyImmediateManeuverBuffEffect(params: {
   }
   const pos = getComponent(state, reactorId, ComponentType.Position) as PositionComponent | undefined;
   const sysContent = getDnD35SystemContent(state.campaign) ?? undefined;
+  const reactorEval = evaluateDnD35eEntityDAG(state, reactorId);
+  const counterTags = ['maneuver:counter', `discipline:${maneuverDef.discipline}`, ...(maneuverDef.tags ?? [])];
+  const casterAbilityMod = resolveManeuverSaveAbilityMod(reactorEval, maneuverDef.saveDcAbility);
+  const saveDcBonus = resolveManeuverStatBonus(reactorEval, 'maneuver_save_dc', counterTags);
+  const effectiveSaveDc = 10 + maneuverDef.level + casterAbilityMod + saveDcBonus;
+  const totalBab = reactorEval?.dagResult.effectiveBab ?? 0;
   return executeUnifiedCapabilityEffects({
     state,
     casterId: reactorId,
@@ -287,12 +452,12 @@ export function applyImmediateManeuverBuffEffect(params: {
       duration: `${counterProfile.statusDurationRounds} rounds`,
       ...(counterProfile.effectBundle !== undefined ? { effectBundle: counterProfile.effectBundle } : {}),
       ...(mergedEffectUnits.length > 0 ? { effectUnits: mergedEffectUnits } : {}),
-      ...(maneuverDef.tags !== undefined ? { tags: maneuverDef.tags } : {})
+      tags: counterTags
     },
     castId: `counter:${maneuverDef.id}:${state.globalTurn}`,
-    effectiveSaveDc: 10 + maneuverDef.level,
-    casterAbilityMod: 0,
-    totalBab: 0,
+    effectiveSaveDc,
+    casterAbilityMod,
+    totalBab,
     sourcePathOverride: sourcePath,
     statusIdOverride: sourcePath,
     casterStatModifiers: statModifiers,

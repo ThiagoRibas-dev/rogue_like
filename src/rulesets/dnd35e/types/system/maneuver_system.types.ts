@@ -3,7 +3,13 @@
  */
 
 import { z } from 'zod';
-import { ContentSourceOriginSchema, DnD35DamageTypeSchema, DnD35SaveTypeSchema } from './base_system.types.ts';
+import {
+  ContentSourceOriginSchema,
+  DnD35DamageTypeSchema,
+  type DnD35InitiatorRecoveryMode,
+  DnD35InitiatorRecoveryModeSchema,
+  DnD35SaveTypeSchema
+} from './base_system.types.ts';
 import {
   DnD35ChargeProfileSchema,
   DnD35DeclarativeModifierSchema,
@@ -269,16 +275,13 @@ export const DnD35ManeuverDefinitionSchema = z.object({
 });
 export type DnD35ManeuverDefinition = z.infer<typeof DnD35ManeuverDefinitionSchema>;
 
+export { type DnD35InitiatorRecoveryMode, DnD35InitiatorRecoveryModeSchema };
+
 /** Declarative Initiator class configuration hosted on `DnD35ClassDefinitionSchema`. */
 export const DnD35ClassInitiatorProfileSchema = z.object({
   deckId: z.string(),
   disciplines: z.array(DnD35MartialDisciplineSchema).min(1),
-  refreshPolicy: z.enum([
-    'random_draw_auto_refresh',
-    'full_recovery_swift_attack',
-    'single_recovery_full_round',
-    'attaches_to_existing'
-  ]),
+  refreshPolicy: DnD35InitiatorRecoveryModeSchema.optional(),
   fullInitiatorProgression: z.boolean().default(true),
   initiatorLevelMode: z.enum(['base_class', 'full_prestige']).default('base_class'),
   deckMode: z.enum(['standalone', 'attaches_to_existing']).default('standalone'),

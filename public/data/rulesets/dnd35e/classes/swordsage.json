@@ -198,6 +198,13 @@
               ],
               "selfTagsAll": [
                 "shield:none"
+              ],
+              "selfTagsNone": [
+                "load:medium",
+                "load:heavy",
+                "load:overloaded",
+                "condition:helpless",
+                "condition:immobilized"
               ]
             }
           }

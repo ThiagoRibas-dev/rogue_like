@@ -42,12 +42,16 @@ export interface AoETargetAcquisitionParams {
   readonly attackerId: EntityId;
   readonly targetEntityId?: EntityId | undefined;
   readonly validateExplicitTarget?: boolean | undefined;
-  readonly shape?: 'cone' | 'line' | 'radius' | 'emanation' | 'burst' | string | undefined;
+  readonly shape?: 'cone' | 'line' | 'radius' | 'emanation' | 'burst' | 'spread' | 'cylinder' | string | undefined;
   readonly rangeFt: number;
-  readonly targetPos?: { readonly x: number; readonly y: number } | undefined;
+  readonly targetPos?: { readonly x: number; readonly y: number; readonly z?: number | undefined } | undefined;
   readonly useGeometricShapeTiles?: boolean | undefined;
   readonly requireLos?: boolean | undefined;
+  readonly excludeSelf?: boolean | undefined;
+  readonly excludeAllies?: boolean | undefined;
 }
+
+const RADIAL_CENTERED_AOE_SHAPES: ReadonlySet<string> = new Set(['burst', 'spread', 'emanation', 'cylinder', 'radius']);
 
 /** Resolves the Reflex evasion tier (`none | evasion | improved_evasion`) for an actor. */
 export function resolveTargetEvasionTier(
@@ -132,6 +136,10 @@ function buildDirectionalAoETileSet(
  * shared cone/line tile geometry, 3D footprint range, optional 3D LOS, and friendly-fire filtering.
  */
 export function resolveAoESaveTargetIds(state: GameState, params: AoETargetAcquisitionParams): ReadonlyArray<EntityId> {
+  const excludeSelf = params.excludeSelf ?? true;
+  const allowSelfHit = !excludeSelf;
+  const skipAllies = params.excludeAllies === true;
+
   if (params.targetEntityId !== undefined) {
     if (params.validateExplicitTarget !== true) {
       return [params.targetEntityId];
@@ -139,7 +147,8 @@ export function resolveAoESaveTargetIds(state: GameState, params: AoETargetAcqui
     return canAttackHarmTarget(state, params.attackerId, params.targetEntityId, AttackDeliveryKind.Breath, {
       isOffensive: true,
       isExplicitTarget: true,
-      allowSelfHit: false
+      allowSelfHit,
+      ...(skipAllies ? { skipAllies: true } : {})
     })
       ? [params.targetEntityId]
       : [];
@@ -152,17 +161,28 @@ export function resolveAoESaveTargetIds(state: GameState, params: AoETargetAcqui
     actorPos && isDirectionalShape
       ? buildDirectionalAoETileSet(state, actorPos, params.shape as 'cone' | 'line', params.rangeFt, params.targetPos)
       : undefined;
+  const radialOriginPos =
+    !isDirectionalShape &&
+    params.targetPos !== undefined &&
+    (params.shape === undefined || RADIAL_CENTERED_AOE_SHAPES.has(params.shape))
+      ? {
+          x: params.targetPos.x,
+          y: params.targetPos.y,
+          z: params.targetPos.z ?? actorPos?.z ?? 0
+        }
+      : actorPos;
 
   const targets: EntityId[] = [];
   for (const candId of state.entities) {
-    if (candId === params.attackerId) continue;
+    if (excludeSelf && candId === params.attackerId) continue;
     const fighter = getComponent(state, candId, ComponentType.Fighter) as FighterComponent | undefined;
     const candPos = getComponent(state, candId, ComponentType.Position) as PositionComponent | undefined;
     if (!fighter || fighter.hp <= 0 || !candPos) continue;
     if (
       !canAttackHarmTarget(state, params.attackerId, candId, AttackDeliveryKind.Breath, {
         isOffensive: true,
-        allowSelfHit: false
+        allowSelfHit,
+        ...(skipAllies ? { skipAllies: true } : {})
       })
     ) {
       continue;
@@ -180,12 +200,20 @@ export function resolveAoESaveTargetIds(state: GameState, params: AoETargetAcqui
         }
       }
       if (!overlaps) continue;
-    } else if (actorPos && params.rangeFt > 0) {
-      const distFt = measureFootprintToFootprintDistance3DFt(actorPos, candPos);
+    } else if (radialOriginPos && params.rangeFt > 0) {
+      const distFt = measureFootprintToFootprintDistance3DFt(radialOriginPos, candPos);
       if (distFt > params.rangeFt) continue;
       if (
         params.requireLos === true &&
-        !has3DLineOfSight(state, actorPos.x, actorPos.y, actorPos.z ?? 0, candPos.x, candPos.y, candPos.z ?? 0)
+        !has3DLineOfSight(
+          state,
+          radialOriginPos.x,
+          radialOriginPos.y,
+          radialOriginPos.z ?? 0,
+          candPos.x,
+          candPos.y,
+          candPos.z ?? 0
+        )
       ) {
         continue;
       }
@@ -378,9 +406,11 @@ export interface AoESavePayloadLoopParams {
 export function executeAoESavePayloadLoop(params: AoESavePayloadLoopParams): {
   readonly state: GameState;
   readonly affectedTargetIds: ReadonlyArray<EntityId>;
+  readonly savedTargetIds: ReadonlyArray<EntityId>;
 } {
   let runningState = params.state;
   const affectedTargetIds: EntityId[] = [];
+  const savedTargetIds: EntityId[] = [];
   const defaultPrefix = params.defaultTargetLabelPrefix ?? 'Target';
 
   for (const tid of params.targetIds) {
@@ -462,6 +492,9 @@ export function executeAoESavePayloadLoop(params: AoESavePayloadLoopParams): {
       saveSucceeded = saveRes.success;
       saveTotal = saveRes.total;
       damageMultiplier = saveRes.damageMultiplier;
+      if (saveSucceeded) {
+        savedTargetIds.push(tid);
+      }
     }
 
     let targetDamaged = false;
@@ -572,5 +605,5 @@ export function executeAoESavePayloadLoop(params: AoESavePayloadLoopParams): {
     }
   }
 
-  return { state: runningState, affectedTargetIds };
+  return { state: runningState, affectedTargetIds, savedTargetIds };
 }

@@ -614,10 +614,7 @@ export const DND35E_RULE_KEY = {
   NeverFlatFooted: 'never_flat_footed',
   SplitDamageWithCaster: 'split_damage_with_caster',
   FiveFootStepProvokesAoo: 'five_foot_step_provokes_aoo',
-  ExtraFiveFootStepPerRound: 'extra_five_foot_step_per_round',
-  FreeCounterOncePerRound: 'free_counter_once_per_round',
   ExplodingMaxDamageDice: 'exploding_max_damage_dice',
-  TakeElevenOncePerRound: 'take_eleven_once_per_round',
   LethalSaveSurviveAt1Hp: 'lethal_save_survive_at_1hp'
 } as const;
 
@@ -889,7 +886,10 @@ export const DND35E_STAT_TARGET = {
   OutgoingMissChance: 'outgoing_miss_chance',
   WeaponDamageSizeStep: 'weapon_damage_size_step',
   CraftingPrereqSubstituteMaxLevel: 'crafting_prereq_substitute_max_level',
-  DivinationWardDc: 'divination_ward_dc'
+  DivinationWardDc: 'divination_ward_dc',
+  ExtraFiveFootStepsPerRound: 'extra_five_foot_steps_per_round',
+  FreeCountersPerRound: 'free_counters_per_round',
+  TakeElevenUsesPerRound: 'take_eleven_uses_per_round'
 } as const;
 
 /** Canonical D&D 3.5e spatial suppression field tags (`FieldComponent.fieldId` / effect IDs). */

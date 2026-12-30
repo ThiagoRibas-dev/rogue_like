@@ -116,6 +116,16 @@ export const DnD35AlignmentSchema = z.enum(['LG', 'NG', 'CG', 'LN', 'N', 'CN', '
 /** Inferred type for D&D 3.5e alignments. */
 export type DnD35AlignmentSchemaType = z.infer<typeof DnD35AlignmentSchema>;
 
+/** Canonical Zod schema for D&D 3.5e Tome of Battle initiator deck recovery modes. */
+export const DnD35InitiatorRecoveryModeSchema = z.enum([
+  'random_draw_auto_refresh',
+  'full_recovery_swift_attack',
+  'single_recovery_full_round',
+  'encounter_once'
+]);
+/** Inferred type for D&D 3.5e initiator deck recovery modes. */
+export type DnD35InitiatorRecoveryMode = z.infer<typeof DnD35InitiatorRecoveryModeSchema>;
+
 /** Zod schema for a single Hit Dice / Class progression track on an archetype. */
 export const DnD35ProgressionTrackSchema = z.object({
   trackId: z.string(),

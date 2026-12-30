@@ -1013,15 +1013,23 @@ export interface PreferencesComponent {
   readonly excludedAttractionTags?: ReadonlyArray<string> | undefined;
 }
 
+/** Canonical ordered tuple of ruleset-agnostic Tier 1 Tactical Deck refresh policies. */
+export const TACTICAL_DECK_REFRESH_POLICIES = [
+  'random_draw_auto_refresh',
+  'action_recovery',
+  'encounter_once'
+] as const;
+
 /** Canonical refresh policy governing a ruleset-agnostic Tier 1 Tactical Deck. */
-export type TacticalDeckRefreshPolicy =
-  'random_draw_auto_refresh' | 'full_recovery_swift_attack' | 'single_recovery_full_round' | 'encounter_once';
+export type TacticalDeckRefreshPolicy = (typeof TACTICAL_DECK_REFRESH_POLICIES)[number];
 
 /** Serializable state for one named Tactical Deck (`known` / `readied` / `granted` / `withheld` / `expended`). */
 export interface TacticalDeckState {
   readonly deckId: string;
   readonly refreshPolicy: TacticalDeckRefreshPolicy;
-  readonly ownerClassId?: string | undefined;
+  readonly ownerSourceId?: string | undefined;
+  /** Optional Tier 2 recovery rule key (e.g. `'full_recovery_swift_attack'`, `'single_recovery_full_round'`). */
+  readonly recoveryRuleKey?: string | undefined;
   readonly knownIds: ReadonlyArray<string>;
   readonly readiedIds: ReadonlyArray<string>;
   readonly grantedIds: ReadonlyArray<string>;

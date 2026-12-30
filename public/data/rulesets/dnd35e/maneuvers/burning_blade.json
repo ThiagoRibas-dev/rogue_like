@@ -21,7 +21,10 @@
           "requiredTargetTagsAny": [],
           "damageDice": "1d6",
           "damageType": "fire",
-          "flatBonusPerCasterLevelMultiplier": 1
+          "flatBonusPerCasterLevelMultiplier": 1,
+          "weaponCondition": {
+            "effectTagsNone": ["ranged", "attack:ranged"]
+          }
         }
       ]
     }

@@ -24,6 +24,7 @@ import {
   type GameState,
   type PendingReactionOption
 } from '../../../types/game-state.types.ts';
+import { buildDnD35ReactionOption } from '../types/dnd35e_reaction.types.ts';
 import { resolveAttackRedirectionReaction, useImmediateAction } from '../action_economy_reactions.ts';
 import { hydrateEntityRoundActionBudget, isEntityCurrentlyOnTurn } from '../cartridge/action_budget_hydration.ts';
 import { DND35E_MANEUVER_KEY } from '../constants/protocol_keys.constants.ts';
@@ -54,7 +55,7 @@ export interface ValidateImmediateActionOptions {
   readonly isOnTurn?: boolean | undefined;
   readonly enforceMode?: ImmediateActionEnforceMode | undefined;
   readonly isMartialCounter?: boolean | undefined;
-  readonly hasFreeCounterOncePerRound?: boolean | undefined;
+  readonly freeCountersPerRound?: number | undefined;
 }
 
 /**
@@ -71,19 +72,27 @@ export function validateImmediateOrSwiftAction(
   const isOnTurnOverride = typeof options === 'boolean' ? options : options?.isOnTurn;
   const enforceMode: ImmediateActionEnforceMode =
     typeof options === 'object' && options?.enforceMode !== undefined ? options.enforceMode : 'turn_based_or_budget';
+  const dndData = getDnD35EntityData(state, entityId);
+  const freeCountersLimit =
+    typeof options === 'object' && options?.freeCountersPerRound !== undefined
+      ? Math.max(0, Math.floor(options.freeCountersPerRound))
+      : 0;
   if (
     costKind === 'immediate' &&
     typeof options === 'object' &&
     options?.isMartialCounter === true &&
-    options?.hasFreeCounterOncePerRound === true
+    freeCountersLimit > 0
   ) {
+    const counterBudget = dndData.actionBudget ?? hydrateEntityRoundActionBudget(state, entityId);
+    if (counterBudget.isFlatFooted) {
+      return { allowed: false };
+    }
     const doctrine = getComponent(state, entityId, ComponentType.TacticalDoctrine) as
       TacticalDoctrineComponent | undefined;
-    if (canUseTriggeredReactionThisRound(doctrine, DND35E_MANEUVER_KEY.FreeCounterReactionKey, 1)) {
+    if (canUseTriggeredReactionThisRound(doctrine, DND35E_MANEUVER_KEY.FreeCounterReactionKey, freeCountersLimit)) {
       return { allowed: true, consumedFreeCounterLatch: true };
     }
   }
-  const dndData = getDnD35EntityData(state, entityId);
   if (enforceMode === 'turn_based_or_budget') {
     const isTurnBasedActive = state.engineMode === EngineMode.TurnBased || dndData.actionBudget !== undefined;
     if (!isTurnBasedActive) return { allowed: true };
@@ -106,7 +115,7 @@ export function validateImmediateOrSwiftAction(
 }
 
 /**
- * Records consumption of the 1/round `free_counter_once_per_round` waiver on `entityId`.
+ * Records consumption of one `free_counters_per_round` waiver on `entityId`.
  */
 export function commitFreeCounterLatch(state: GameState, entityId: EntityId): GameState {
   const doctrine = getComponent(state, entityId, ComponentType.TacticalDoctrine) as
@@ -228,16 +237,21 @@ export const INCOMING_REACTION_POOL_UNITS: Readonly<Record<IncomingReactionPoolK
         ctx.hooks.findBestEvadeTile(ctx.state, ctx.reactorId, defPos, atkPos, ctx.poolAction.maxRangeTiles)
       );
     },
-    buildPromptOption: (ctx, attackerName) => ({
-      optionId: `pool:${ctx.reactorId}:${ctx.poolId}`,
-      reactionKey: ctx.poolId,
-      label: `Use ${ctx.abilityLabel}`,
-      detail: `Immediate Action — Teleport away from ${attackerName}`,
-      actionCost: 'immediate',
-      kind: 'pool_ability',
-      reactorId: ctx.reactorId,
-      poolId: ctx.poolId
-    }),
+    buildPromptOption: (ctx, attackerName) =>
+      buildDnD35ReactionOption(
+        {
+          optionId: `pool:${ctx.reactorId}:${ctx.poolId}`,
+          reactionKey: ctx.poolId,
+          label: `Use ${ctx.abilityLabel}`,
+          detail: `Immediate Action — Teleport away from ${attackerName}`,
+          actionCost: 'immediate',
+          reactorId: ctx.reactorId
+        },
+        {
+          kind: 'pool_ability',
+          poolId: ctx.poolId
+        }
+      ),
     execute: (ctx) => {
       if (ctx.poolAction.kind !== 'immediate_evade_teleport') return NO_OP_RESULT(ctx.state);
       const defPos = getComponent(ctx.state, ctx.reactorId, ComponentType.Position) as PositionComponent | undefined;
@@ -270,16 +284,21 @@ export const INCOMING_REACTION_POOL_UNITS: Readonly<Record<IncomingReactionPoolK
   immediate_self_status: {
     kind: 'immediate_self_status',
     canEvaluatePrompt: (ctx) => ctx.poolAction.kind === 'immediate_self_status',
-    buildPromptOption: (ctx, attackerName) => ({
-      optionId: `pool:${ctx.reactorId}:${ctx.poolId}`,
-      reactionKey: ctx.poolId,
-      label: `Use ${ctx.abilityLabel}`,
-      detail: `Immediate Action — Activate ${ctx.abilityLabel} before ${attackerName}'s strike`,
-      actionCost: 'immediate',
-      kind: 'pool_ability',
-      reactorId: ctx.reactorId,
-      poolId: ctx.poolId
-    }),
+    buildPromptOption: (ctx, attackerName) =>
+      buildDnD35ReactionOption(
+        {
+          optionId: `pool:${ctx.reactorId}:${ctx.poolId}`,
+          reactionKey: ctx.poolId,
+          label: `Use ${ctx.abilityLabel}`,
+          detail: `Immediate Action — Activate ${ctx.abilityLabel} before ${attackerName}'s strike`,
+          actionCost: 'immediate',
+          reactorId: ctx.reactorId
+        },
+        {
+          kind: 'pool_ability',
+          poolId: ctx.poolId
+        }
+      ),
     execute: (ctx) => {
       if (ctx.poolAction.kind !== 'immediate_self_status') return NO_OP_RESULT(ctx.state);
       const res = ctx.hooks.executeSelfStatus(ctx.state, ctx.reactorId, {
@@ -306,16 +325,20 @@ export const INCOMING_REACTION_POOL_UNITS: Readonly<Record<IncomingReactionPoolK
     buildPromptOption: (ctx, attackerName) => {
       const mult = ctx.poolAction.kind === 'ally_attack_intercept' ? ctx.poolAction.incomingDamageMultiplier : 1;
       const allyName = resolveEntityDisplayName(ctx.state, ctx.reactorId, 'Ally');
-      return {
-        optionId: `pool:${ctx.reactorId}:${ctx.poolId}`,
-        reactionKey: ctx.poolId,
-        label: `Use ${ctx.abilityLabel}`,
-        detail: `Immediate Action — Redirect ${attackerName}'s attack onto ${allyName} (${mult}× dmg)`,
-        actionCost: 'immediate',
-        kind: 'pool_ability',
-        reactorId: ctx.reactorId,
-        poolId: ctx.poolId
-      };
+      return buildDnD35ReactionOption(
+        {
+          optionId: `pool:${ctx.reactorId}:${ctx.poolId}`,
+          reactionKey: ctx.poolId,
+          label: `Use ${ctx.abilityLabel}`,
+          detail: `Immediate Action — Redirect ${attackerName}'s attack onto ${allyName} (${mult}× dmg)`,
+          actionCost: 'immediate',
+          reactorId: ctx.reactorId
+        },
+        {
+          kind: 'pool_ability',
+          poolId: ctx.poolId
+        }
+      );
     },
     execute: (ctx) => {
       if (ctx.poolAction.kind !== 'ally_attack_intercept') return NO_OP_RESULT(ctx.state);

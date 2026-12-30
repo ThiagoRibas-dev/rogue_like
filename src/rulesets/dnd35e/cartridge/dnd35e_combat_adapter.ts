@@ -15,12 +15,8 @@ import {
   type StatusEffectsComponent,
   type StructuralComponent
 } from '../../../types/components.types.ts';
-import {
-  EngineMode,
-  type EntityId,
-  type GameState,
-  type PendingReactionDeferredContext
-} from '../../../types/game-state.types.ts';
+import { EngineMode, type EntityId, type GameState } from '../../../types/game-state.types.ts';
+import type { DnD35DeferredDeckRecovery, DnD35DeferredStrikeManeuver } from '../types/dnd35e_reaction.types.ts';
 import type { MeleeAttackIntent } from '../../../types/intents/combat.intents.ts';
 import { IntentType } from '../../../types/intents/intent.enum.ts';
 import { isHostile } from '../../../utils/faction.ts';
@@ -111,6 +107,9 @@ export function executeDnD35eTouchCounterAttack(
   damageDice: string,
   damageType: string
 ): { readonly state: GameState; readonly success: boolean } {
+  if (!isTargetWithinMeleeReach(state, reactorId, targetId).inReach) {
+    return { state, success: false };
+  }
   const rEval = evaluateDnD35eEntityDAG(state, reactorId);
   const tEval = evaluateDnD35eEntityDAG(state, targetId);
   if (!rEval || !tEval) return { state, success: false };
@@ -188,11 +187,8 @@ export function resolveDnD35eMeleeAttack(
     readonly attackNegated?: boolean | undefined;
     readonly forcedCounterNaturalRoll?: number | undefined;
     readonly switchToStanceId?: string | undefined;
-    readonly deferredStrikeManeuver?:
-      | Extract<PendingReactionDeferredContext, { readonly kind: 'incoming_attack' }>['deferredStrikeManeuver']
-      | undefined;
-    readonly deferredDeckRecovery?:
-      Extract<PendingReactionDeferredContext, { readonly kind: 'incoming_attack' }>['deferredDeckRecovery'] | undefined;
+    readonly deferredStrikeManeuver?: DnD35DeferredStrikeManeuver | undefined;
+    readonly deferredDeckRecovery?: DnD35DeferredDeckRecovery | undefined;
   }
 ): { state: GameState; success: boolean; readonly deferred?: boolean | undefined } {
   const { entityId: attackerId, defenderId } = intent;
@@ -316,12 +312,14 @@ export function resolveDnD35eMeleeAttack(
           },
           resolveSkillBonus: getDnD35eActorSkillModifier,
           resolveShieldAcBonus: resolveActorShieldAcBonus,
-          executeCounterAttack: (s, rId, tId) =>
-            resolveDnD35eMeleeAttack(
+          executeCounterAttack: (s, rId, tId) => {
+            const res = resolveDnD35eMeleeAttack(
               s,
               { type: IntentType.MeleeAttack, entityId: rId, defenderId: tId },
-              { forceSingleStrike: true, skipActionBudgetCheck: true, skipOffTurnReactions: true }
-            ),
+              { forceSingleStrike: true, skipActionBudgetCheck: true, skipOffTurnReactions: true, enforceReach: true }
+            );
+            return { state: processDnD35eDamage(res.state), success: res.success };
+          },
           executeTouchCounterAttack: executeDnD35eTouchCounterAttack,
           applyImmediateBuffEffect: applyImmediateManeuverBuffEffect,
           interaction: actionInteraction
@@ -329,6 +327,16 @@ export function resolveDnD35eMeleeAttack(
   let activeState = reactionRes.state;
   if (reactionRes.promptedForReaction) {
     return { state: activeState, success: true, deferred: true };
+  }
+
+  const attackerFighterAfterReaction = getComponent(activeState, attackerId, ComponentType.Fighter) as
+    FighterComponent | undefined;
+  if (
+    getComponent(activeState, attackerId, ComponentType.Death) !== undefined ||
+    !attackerFighterAfterReaction ||
+    attackerFighterAfterReaction.hp <= 0
+  ) {
+    return { state: activeState, success: true };
   }
 
   if (reactionRes.attackNegated === true) {
@@ -386,18 +394,21 @@ export function resolveDnD35eMeleeAttack(
       ? { deferredStrikeManeuver: options.deferredStrikeManeuver }
       : {}),
     ...(options?.deferredDeckRecovery !== undefined ? { deferredDeckRecovery: options.deferredDeckRecovery } : {}),
+    ...(effectiveDefenseAcFloor !== undefined ? { defenseAcFloor: effectiveDefenseAcFloor } : {}),
     resolveDefenderAttackBonus: (s, rId) => {
       const ev = evaluateDnD35eEntityDAG(s, rId);
       return ev?.attackRoutine.strikes[0]?.attackBonus ?? ev?.dagResult.effectiveBab ?? 0;
     },
     resolveSkillBonus: getDnD35eActorSkillModifier,
     resolveShieldAcBonus: resolveActorShieldAcBonus,
-    executeCounterAttack: (s, rId, tId) =>
-      resolveDnD35eMeleeAttack(
+    executeCounterAttack: (s, rId, tId) => {
+      const res = resolveDnD35eMeleeAttack(
         s,
         { type: IntentType.MeleeAttack, entityId: rId, defenderId: tId },
-        { forceSingleStrike: true, skipActionBudgetCheck: true, skipOffTurnReactions: true }
-      ),
+        { forceSingleStrike: true, skipActionBudgetCheck: true, skipOffTurnReactions: true, enforceReach: true }
+      );
+      return { state: processDnD35eDamage(res.state), success: res.success };
+    },
     executeTouchCounterAttack: executeDnD35eTouchCounterAttack,
     applyImmediateBuffEffect: applyImmediateManeuverBuffEffect,
     interaction: actionInteraction
@@ -405,6 +416,15 @@ export function resolveDnD35eMeleeAttack(
   activeState = interceptPhase.state;
   if (interceptPhase.promptedForReaction) {
     return { state: activeState, success: true, deferred: true };
+  }
+  const attackerFighterAfterIntercept = getComponent(activeState, attackerId, ComponentType.Fighter) as
+    FighterComponent | undefined;
+  if (
+    getComponent(activeState, attackerId, ComponentType.Death) !== undefined ||
+    !attackerFighterAfterIntercept ||
+    attackerFighterAfterIntercept.hp <= 0
+  ) {
+    return { state: activeState, success: true };
   }
   if (interceptPhase.attackNegated === true) {
     const attackerDataPost = resolveEffectiveEntityDataWithOverlays(

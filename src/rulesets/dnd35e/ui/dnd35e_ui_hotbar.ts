@@ -29,8 +29,10 @@ import {
 import type { EntityId, GameState } from '../../../types/game-state.types.ts';
 import type { UIActionEconomyPip, UIHotbarSlot, UIStanceModeEntry } from '../../../types/ui_adapter.types.ts';
 import { getPoolActionDescriptor, resolvePoolTargetingMeta } from '../combat/pool_action_descriptors.ts';
+import { MARTIAL_RECOVERY_POLICY_UNITS, resolveDeckRecoveryMode } from '../combat/maneuver_recovery.ts';
 import { isHandWieldSlot } from '../../../utils/equipment.ts';
 import { canAffordActionCost, canMakeAttackOfOpportunity } from '../action_economy.ts';
+import { validateCapabilityActionCost } from '../capabilities/capability_action_economy.ts';
 import { extractActorTacticalDials, resolveEffectiveTacticalDialEvaluation } from '../combat/tactical_doctrine.ts';
 import { DND35E_GAZE_DEFENSE_STANCE_OPTIONS } from '../combat/gaze_defense.ts';
 import {
@@ -344,7 +346,12 @@ export function buildActorHotbarSlots(
           seenGranted.add(mId);
           const mDef = sys.maneuvers[mId];
           if (!mDef) continue;
-          const costUnavailable = !canAffordActionCost(dndData.actionBudget, mDef.actionCost);
+          const costUnavailable =
+            dndData.actionBudget !== undefined &&
+            !validateCapabilityActionCost(state, entityId, mDef.actionCost, {
+              ...(mDef.maneuverType === 'boost' ? { effectTags: ['maneuver:boost'] } : {}),
+              sysContent: sys
+            }).allowed;
           const condBlocked =
             mDef.initiationCondition !== undefined &&
             !matchesEntityTagCondition(mDef.initiationCondition, undefined, undefined, selfTags);
@@ -358,26 +365,20 @@ export function buildActorHotbarSlots(
           );
         }
         if (deck.expendedIds.length > 0) {
-          if (deck.refreshPolicy === 'full_recovery_swift_attack') {
+          const recoveryUnit = MARTIAL_RECOVERY_POLICY_UNITS[resolveDeckRecoveryMode(deck)];
+          const deckLabel = deck.ownerSourceId ?? deck.deckId;
+          const recoveryUi = recoveryUnit.buildManualRecoveryUiAction(deck, sys, deckLabel);
+          if (recoveryUi) {
             const canRecover =
-              canAffordActionCost(dndData.actionBudget, 'swift') &&
-              canAffordActionCost(dndData.actionBudget, 'standard');
+              dndData.actionBudget === undefined ||
+              recoveryUi.requiredCosts.every(
+                (cost) => validateCapabilityActionCost(state, entityId, cost, { sysContent: sys }).allowed
+              );
             pushCand(
-              `Recover (${deck.ownerClassId ?? deck.deckId})`,
+              recoveryUi.label,
               '🔄',
-              `Recover all ${deck.expendedIds.length} expended maneuver(s) in ${deck.ownerClassId ?? deck.deckId} (Swift + Standard flourish or Swift attack).`,
-              { kind: 'ability', id: `${DND35E_MANEUVER_KEY.EffectPrefixRecoverDeck}${deck.deckId}` },
-              !canRecover
-            );
-          } else if (deck.refreshPolicy === 'single_recovery_full_round') {
-            const firstExpId = deck.expendedIds[0]!;
-            const firstExpName = sys.maneuvers[firstExpId]?.name ?? firstExpId;
-            const canRecover = canAffordActionCost(dndData.actionBudget, 'full_round');
-            pushCand(
-              `Recover ${firstExpName}`,
-              '🔄',
-              `Full-round action: recover ${firstExpName} (or all expended maneuvers with Adaptive Style).`,
-              { kind: 'ability', id: `${DND35E_MANEUVER_KEY.EffectPrefixRecoverManeuver}${deck.deckId}:${firstExpId}` },
+              recoveryUi.tooltip,
+              { kind: 'ability', id: recoveryUi.effectId },
               !canRecover
             );
           }

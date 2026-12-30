@@ -48,6 +48,11 @@ function stripPrefix(value: string, prefix: string): string | undefined {
   return value.startsWith(prefix) ? value.slice(prefix.length) : undefined;
 }
 
+function extractLeadingSegment(raw: string | undefined): string | undefined {
+  if (raw === undefined) return undefined;
+  return raw.split(/[:/]/)[0];
+}
+
 function buildCapabilitySourceFromBundleAndUnits(params: {
   readonly capabilityKind: CapabilityKind;
   readonly id: string;
@@ -76,7 +81,15 @@ function buildCapabilitySourceFromBundleAndUnits(params: {
 
   for (const unit of units) {
     if (unit.type !== 'stat_bundle') continue;
+    ruleOverrides.push(...unit.effectBundle.ruleOverrides);
     weaponStrikeRiders.push(...unit.effectBundle.weaponStrikeRiders);
+    immunities.push(...unit.effectBundle.immunities);
+    for (const [energyType, amount] of Object.entries(unit.effectBundle.energyResistances)) {
+      const prev = energyResistances[energyType] ?? 0;
+      if (amount > prev) {
+        energyResistances[energyType] = amount;
+      }
+    }
     grantedTags.push(...unit.effectBundle.grantedTags);
   }
 
@@ -89,7 +102,7 @@ function buildCapabilitySourceFromBundleAndUnits(params: {
     effectUnits: units,
     ruleOverrides,
     weaponStrikeRiders,
-    immunities,
+    immunities: Array.from(new Set(immunities)),
     energyResistances,
     grantedTags: Array.from(new Set(grantedTags))
   };
@@ -114,7 +127,7 @@ export function resolveActiveStatusCapabilitySource(
 
   // 1. Martial Maneuvers (`maneuver:<id>`)
   const maneuverIdFromEffect = stripPrefix(effectId, DND35E_MANEUVER_KEY.EffectPrefixManeuver);
-  const maneuverIdFromSource = stripPrefix(sourcePath, DND35E_MANEUVER_KEY.EffectPrefixManeuver)?.split(':')[0];
+  const maneuverIdFromSource = extractLeadingSegment(stripPrefix(sourcePath, DND35E_MANEUVER_KEY.EffectPrefixManeuver));
   const maneuverId = maneuverIdFromEffect ?? maneuverIdFromSource;
   if (maneuverId !== undefined) {
     const man = sysContent.maneuvers?.[maneuverId];
@@ -145,7 +158,7 @@ export function resolveActiveStatusCapabilitySource(
   const mysteryId =
     stripPrefix(effectId, DND35E_SHADOW_MAGIC_KEY.SourcePathPrefix) ??
     stripPrefix(effectId, MYSTERY_STATUS_PREFIX) ??
-    stripPrefix(sourcePath, DND35E_SHADOW_MAGIC_KEY.SourcePathPrefix)?.split(':')[0];
+    extractLeadingSegment(stripPrefix(sourcePath, DND35E_SHADOW_MAGIC_KEY.SourcePathPrefix));
   if (mysteryId !== undefined) {
     const mys = sysContent.shadowMysteries?.[mysteryId];
     if (mys) {
@@ -165,7 +178,7 @@ export function resolveActiveStatusCapabilitySource(
     stripPrefix(effectId, DND35E_TRUENAME_KEY.UtteranceStatusPrefix) ??
     stripPrefix(sourcePath, DND35E_TRUENAME_KEY.SourcePathPrefix);
   if (utteranceRaw !== undefined) {
-    const utteranceId = utteranceRaw.split(':')[0] ?? utteranceRaw;
+    const utteranceId = extractLeadingSegment(utteranceRaw) ?? utteranceRaw;
     const utt = sysContent.truenameUtterances?.[utteranceId];
     if (utt) {
       const modeEffect = utt.normalEffect;
@@ -189,8 +202,8 @@ export function resolveActiveStatusCapabilitySource(
     stripPrefix(effectId, DND35E_PSIONICS_KEY.EffectPrefixPla) ??
     stripPrefix(effectId, LEGACY_PSIONIC_STATUS_PREFIX) ??
     stripPrefix(effectId, DND35E_PSIONICS_KEY.ReactivePrStatusPrefix) ??
-    stripPrefix(sourcePath, DND35E_PSIONICS_KEY.EffectPrefixPsionic)?.split(':')[0] ??
-    stripPrefix(sourcePath, DND35E_PSIONICS_KEY.EffectPrefixPla)?.split(':')[0];
+    extractLeadingSegment(stripPrefix(sourcePath, DND35E_PSIONICS_KEY.EffectPrefixPsionic)) ??
+    extractLeadingSegment(stripPrefix(sourcePath, DND35E_PSIONICS_KEY.EffectPrefixPla));
   if (psionicId !== undefined) {
     const pwr = sysContent.psionicPowers?.[psionicId];
     if (pwr) {
@@ -208,7 +221,7 @@ export function resolveActiveStatusCapabilitySource(
   // 5. Spells & SLAs (`spell:<id>` or bare spell ID)
   const spellId =
     stripPrefix(effectId, SPELL_STATUS_PREFIX) ??
-    stripPrefix(sourcePath, SPELL_STATUS_PREFIX)?.split(':')[0] ??
+    extractLeadingSegment(stripPrefix(sourcePath, SPELL_STATUS_PREFIX)) ??
     effectId;
   const spellDef = sysContent.spells?.[effectId] ?? sysContent.spells?.[spellId];
   if (spellDef) {

@@ -8,6 +8,7 @@ import {
   DND35E_FEATURE_TAG,
   DND35E_MANEUVER_KEY,
   DND35E_RULE_KEY,
+  DND35E_STAT_TARGET,
   DND35E_TAG_PREFIX,
   DR_BYPASS_KEY,
   hasBypassTag
@@ -256,15 +257,23 @@ export function resolveStrikeExchangeRollPhase(params: {
   const explodingMaxDamageDice = (attackerEval.ruleOverrides ?? []).some(
     (r) => r.ruleKey === DND35E_RULE_KEY.ExplodingMaxDamageDice && r.value === true
   );
-  const canTakeEleven =
-    forcedAttackRoll === undefined &&
-    (attackerEval.ruleOverrides ?? []).some(
-      (r) => r.ruleKey === DND35E_RULE_KEY.TakeElevenOncePerRound && r.value === true
-    );
+  const takeElevenUses =
+    forcedAttackRoll === undefined
+      ? Math.max(
+          0,
+          resolveTypedModifiers(
+            (attackerEval.statModifiers ?? []).filter(
+              (m) => m.targetStat === DND35E_STAT_TARGET.TakeElevenUsesPerRound
+            ),
+            { selfTags: attackerEval.selfTags ?? [] }
+          )
+        )
+      : 0;
   const takeElevenKey = DND35E_MANEUVER_KEY.TakeElevenReactionKey;
   const attackerDoctrine = getComponent(runningState, attackerId, ComponentType.TacticalDoctrine) as
     TacticalDoctrineComponent | undefined;
-  const takeElevenAvailable = canTakeEleven && canUseTriggeredReactionThisRound(attackerDoctrine, takeElevenKey, 1);
+  const takeElevenAvailable =
+    takeElevenUses > 0 && canUseTriggeredReactionThisRound(attackerDoctrine, takeElevenKey, takeElevenUses);
   let usedTakeEleven = false;
   if (takeElevenAvailable) {
     usedTakeEleven = true;

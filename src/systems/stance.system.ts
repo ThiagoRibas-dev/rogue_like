@@ -355,7 +355,8 @@ export function toggleActorCampaignStance(
   if (!optionExists) return state;
 
   const current = getComponent(state, actorId, ComponentType.TacticalDoctrine) as TacticalDoctrineComponent | undefined;
-  const updated = toggleConsoleStanceGroup(current, groupId, stanceId, groupDef.allowDeselect);
+  const maxConcurrent = groupDef.maxConcurrent ?? (groupDef.exclusive === false ? Number.MAX_SAFE_INTEGER : 1);
+  const updated = toggleConsoleStanceGroup(current, groupId, stanceId, groupDef.allowDeselect, maxConcurrent);
   const nextState = addComponent(state, actorId, updated);
   return pruneStatusEffectsMissingRequiredStance(nextState, actorId).state;
 }

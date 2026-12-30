@@ -245,12 +245,16 @@ export function consumeActionCostFromBudget(
           };
     }
     case 'full_round': {
-      const maxPriorMovementFt = options?.allowFiveFootStepBeforeFullRound === true ? FEET_PER_GRID_SQUARE : 0;
-      if (
-        budget.standardRemaining < 1 ||
-        budget.moveRemaining < 1 ||
-        budget.distanceMovedThisRoundFt > maxPriorMovementFt
-      ) {
+      const fiveFootStepDistanceFt = (budget.fiveFootStepsTakenThisRound ?? 0) * FEET_PER_GRID_SQUARE;
+      const movedOnlyViaFiveFootSteps =
+        budget.distanceMovedThisRoundFt === 0 ||
+        (budget.distanceMovedThisRoundFt <= Math.max(FEET_PER_GRID_SQUARE, fiveFootStepDistanceFt) &&
+          !budget.canMoveFurtherThisRound);
+      const priorMovementOk =
+        options?.allowFiveFootStepBeforeFullRound === true
+          ? movedOnlyViaFiveFootSteps
+          : budget.distanceMovedThisRoundFt === 0;
+      if (budget.standardRemaining < 1 || budget.moveRemaining < 1 || !priorMovementOk) {
         return {
           allowed: false,
           budget,
@@ -463,7 +467,7 @@ export function takeFiveFootStep(
       ...budget,
       fiveFootStepAvailable: hasMoreSteps,
       fiveFootStepsTakenThisRound: nextStepsTaken,
-      canMoveFurtherThisRound: hasMoreSteps,
+      canMoveFurtherThisRound: false,
       movementRemainingFt: 0,
       distanceMovedThisRoundFt: budget.distanceMovedThisRoundFt + FEET_PER_GRID_SQUARE,
       hasActedThisRound: true

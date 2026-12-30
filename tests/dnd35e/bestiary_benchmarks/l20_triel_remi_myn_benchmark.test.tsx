@@ -706,11 +706,11 @@ describe('Phase F.4 (Milestone 198.4) — End-to-End Level-20 Triel / Remi / Myn
     expect(chassis.baseSaves.fort).toBe(TRIEL_EXPECTED_FORT);
     expect(chassis.baseSaves.ref).toBe(TRIEL_EXPECTED_REF);
     expect(chassis.baseSaves.will).toBe(TRIEL_EXPECTED_WILL);
+    const sys = getDnD35SystemContent(state.campaign)!;
     expect(dnd.scalingPools?.['turn_undead_effective_level']).toBe(TRIEL_EXPECTED_TURNING_LVL);
-    expect(computeActorInitiatorLevel(dnd, 'crusader')).toBe(10);
+    expect(computeActorInitiatorLevel(dnd, sys, 'crusader')).toBe(10);
 
     // Practiced Spellcaster (Cleric) brings CL 17 -> Effective CL 20 (capped at 20 HD)
-    const sys = getDnD35SystemContent(state.campaign)!;
     const dag = evaluateDnD35eEntityDAG(state, trielId)!;
     const baseClericCl = dnd.spellbooksByClass?.['cleric']?.effectiveCasterLevel ?? 0;
     expect(baseClericCl).toBe(17);

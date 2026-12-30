@@ -17,6 +17,10 @@ import {
   STATUS_REACTION_POLICY_PREFIX
 } from '../../../../rulesets/dnd35e/combat/immediate_reactions.ts';
 import { computeActorInitiatorLevel } from '../../../../rulesets/dnd35e/combat/initiator.ts';
+import {
+  MARTIAL_RECOVERY_POLICY_UNITS,
+  resolveDeckRecoveryMode
+} from '../../../../rulesets/dnd35e/combat/maneuver_recovery.ts';
 import { resolveActiveMartialStanceDefinitions } from '../../../../rulesets/dnd35e/combat/maneuver_stance_helpers.ts';
 import {
   DND35E_MANEUVER_KEY,
@@ -380,30 +384,26 @@ export function DnD35eSheetAttacksCol({
                 </div>
               ) : null}
               {deckComp
-                ? Object.values(deckComp.decks).map((deck) => (
-                    <div key={deck.deckId} className="ui-dnd-card__row">
-                      <span className="ui-dnd-card__sub">
-                        {`${deck.ownerClassId ?? deck.deckId} — Granted (${deck.grantedIds.length}): ${deck.grantedIds.map((id) => sysContent?.maneuvers?.[id]?.name ?? id).join(', ') || 'None'} | Withheld: ${deck.withheldIds.length} | Expended: ${deck.expendedIds.length}`}
-                      </span>
-                      {deck.expendedIds.length > 0 &&
-                      (deck.refreshPolicy === 'full_recovery_swift_attack' ||
-                        deck.refreshPolicy === 'single_recovery_full_round') ? (
-                        <Button
-                          size="sm"
-                          onClick={() =>
-                            handleTriggerAbilityEffect(
-                              deck.refreshPolicy === 'single_recovery_full_round'
-                                ? `${DND35E_MANEUVER_KEY.EffectPrefixRecoverManeuver}${deck.deckId}:${deck.expendedIds[0]}`
-                                : `${DND35E_MANEUVER_KEY.EffectPrefixRecoverDeck}${deck.deckId}`,
-                              `Recover ${deck.ownerClassId ?? deck.deckId}`
-                            )
-                          }
-                        >
-                          Recover
-                        </Button>
-                      ) : null}
-                    </div>
-                  ))
+                ? Object.values(deckComp.decks).map((deck) => {
+                    const recoveryUnit = MARTIAL_RECOVERY_POLICY_UNITS[resolveDeckRecoveryMode(deck)];
+                    const deckLabel = deck.ownerSourceId ?? deck.deckId;
+                    const recoveryUi = recoveryUnit.buildManualRecoveryUiAction(deck, sysContent, deckLabel);
+                    return (
+                      <div key={deck.deckId} className="ui-dnd-card__row">
+                        <span className="ui-dnd-card__sub">
+                          {`${deckLabel} — Granted (${deck.grantedIds.length}): ${deck.grantedIds.map((id) => sysContent?.maneuvers?.[id]?.name ?? id).join(', ') || 'None'} | Withheld: ${deck.withheldIds.length} | Expended: ${deck.expendedIds.length}`}
+                        </span>
+                        {recoveryUi ? (
+                          <Button
+                            size="sm"
+                            onClick={() => handleTriggerAbilityEffect(recoveryUi.effectId, `Recover ${deckLabel}`)}
+                          >
+                            Recover
+                          </Button>
+                        ) : null}
+                      </div>
+                    );
+                  })
                 : null}
               {deckComp
                 ? Array.from(new Set(Object.values(deckComp.decks).flatMap((d) => d.grantedIds)))

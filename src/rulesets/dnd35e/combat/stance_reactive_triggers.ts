@@ -13,6 +13,7 @@ import { collectActorEffectBundles } from '../effect_bundle.ts';
 import { isEntityInAntimagicZone } from '../magic/antimagic_zone.ts';
 import { isOriginSuppressedByAntimagic } from '../modifiers/capability_units.ts';
 import { getDnD35EntityData } from '../srd_registry.ts';
+import type { StatModifier } from '../types/dnd35e.types.ts';
 import {
   getDnD35SystemContent,
   type DnD35ReactiveCombatTrigger,
@@ -25,6 +26,13 @@ import {
   type ReactiveCombatTriggerUnit,
   type ReactiveTriggerDispatchContext
 } from './stance_reactive_units.ts';
+
+function resolveBundleAntimagicOrigin(category: string): StatModifier['origin'] {
+  if (category === 'su' || category === 'sp' || category === 'ex' || category === 'spell') {
+    return category;
+  }
+  return undefined;
+}
 
 /** Collects all active, non-suppressed `DnD35ReactiveCombatTrigger` entries on `actorId`. */
 export function collectActorReactiveCombatTriggers(
@@ -43,6 +51,7 @@ export function collectActorReactiveCombatTriggers(
   const inAntimagic = isEntityInAntimagicZone(state, actorId);
 
   for (const { bundle } of collectActorEffectBundles(actorData, sysContent)) {
+    if (inAntimagic && isOriginSuppressedByAntimagic(resolveBundleAntimagicOrigin(bundle.category))) continue;
     if (bundle.reactiveTriggers && bundle.reactiveTriggers.length > 0) {
       results.push(...bundle.reactiveTriggers);
     }
@@ -103,6 +112,7 @@ function dispatchReactiveCombatTriggers(params: {
       ownerId: params.ownerId,
       attackerId: params.attackerId,
       ...(params.defenderId !== undefined ? { defenderId: params.defenderId } : {}),
+      ...(params.isReactiveFollowup !== undefined ? { isOpportunistReaction: params.isReactiveFollowup } : {}),
       sysContent: sysContent ?? undefined,
       ...(params.executeFreeAttack !== undefined ? { executeFreeAttack: params.executeFreeAttack } : {})
     });

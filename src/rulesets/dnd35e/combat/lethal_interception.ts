@@ -28,6 +28,7 @@ import {
   type TacticalDoctrineComponent
 } from '../../../types/components.types.ts';
 import { type EntityId, type GameState, type PendingReactionOption } from '../../../types/game-state.types.ts';
+import { buildDnD35DeferredContext, buildDnD35ReactionOption } from '../types/dnd35e_reaction.types.ts';
 import { consumeResourcePool } from '../../../core/ecs/ecs_lifecycle.ts';
 import { isHostile } from '../../../utils/faction.ts';
 import { evaluateDnD35eEntityDAG, type DnD35EntityDAGResult } from '../cartridge/dnd35e_dag_adapter.ts';
@@ -722,15 +723,22 @@ export function evaluateLethalDamageInterception(params: {
       } else if (isPlayerOrCompanionReactor(nextState, reactorId)) {
         const reactorName = resolveEntityDisplayName(nextState, reactorId, 'Caster');
         promptOptions.push({
-          optionId: `spell:${reactorId}:${spell.id}`,
-          reactionKey: policyKey,
-          label: `Cast ${spell.name}${reactorId === entityId ? '' : ` (${reactorName})`}`,
-          detail: `Immediate Action — Prevent lethal death for ${targetName} (${currentHp} HP)`,
-          actionCost: 'immediate',
-          kind: 'spell',
+          ...buildDnD35ReactionOption(
+            {
+              optionId: `spell:${reactorId}:${spell.id}`,
+              reactionKey: policyKey,
+              label: `Cast ${spell.name}${reactorId === entityId ? '' : ` (${reactorName})`}`,
+              detail: `Immediate Action — Prevent lethal death for ${targetName} (${currentHp} HP)`,
+              actionCost: 'immediate',
+              reactorId
+            },
+            {
+              kind: 'spell',
+              spellId: spell.id,
+              classId: slotCandidate.classId
+            }
+          ),
           reactorId,
-          spellId: spell.id,
-          classId: slotCandidate.classId,
           policyMode: mode
         });
       }
@@ -746,13 +754,13 @@ export function evaluateLethalDamageInterception(params: {
       title: `Lethal Damage Opportunity (${targetName})`,
       summary: `${targetName} dropped to ${currentHp} HP! Cast an immediate rescue reaction before death resolves?`,
       options: cleanOptions,
-      deferredContext: {
+      deferredContext: buildDnD35DeferredContext({
         kind: 'lethal_damage',
         victimId: entityId,
         newHp: currentHp,
         ...(params.killerId !== undefined ? { killerId: params.killerId } : {}),
         ...(params.interaction !== undefined ? { interaction: params.interaction } : {})
-      },
+      }),
       logDetail: `${first.label} to save ${targetName}!`
     });
     return {

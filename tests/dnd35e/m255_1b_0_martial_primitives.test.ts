@@ -12,8 +12,8 @@
  * 5. Counter units (`flatBonusScalesWithIl`, `allyAcBonusMode: 'shield_plus_flat' | 'attack_roll'` with real equipped shield DAG AC,
  *    deferred ally counter prompt + replay, `evadeMode: 'adjacent_to_attacker'`, `touchDamageDice` counter, `reroll_attack_or_save`).
  * 6. Generalized `retaliation_resolver.ts` (`[Su]` Antimagic), `five_foot_step_provokes_aoo` (live AoO on step away),
- *    `extra_five_foot_step_per_round` (live DAG helper), `free_counter_once_per_round`, `exploding_max_damage_dice` (incl. bonus dice),
- *    `take_eleven_once_per_round` (no crit on fixed roll), and `lethal_save_survive_at_1hp`.
+ *    `extra_five_foot_steps_per_round` (live DAG helper), `free_counters_per_round`, `exploding_max_damage_dice` (incl. bonus dice),
+ *    `take_eleven_uses_per_round` (no crit on fixed roll), and `lethal_save_survive_at_1hp`.
  * 7. Reactive combat triggers (`on_crit_stacking_bonus`, `on_miss_vs_self_stacking_ac`, `on_miss_vs_self_free_step`,
  *    `on_hit_allies_free_attack`, `on_hit_allies_free_step`, `on_drop_foe_free_aoo`, `on_drop_foe_effect` via unified capability + Antimagic)
  *    and generalized `DnD35RendProfile` firing on `>= 2` hits.
@@ -48,6 +48,13 @@ import {
   DND35E_RULE_KEY
 } from '../../src/rulesets/dnd35e/constants/protocol_keys.constants.ts';
 import { resolveDnD35ePendingReactionPrompt } from '../../src/rulesets/dnd35e/magic/pending_reaction_resolver.ts';
+import {
+  buildDnD35DeferredContext,
+  buildDnD35ReactionOption,
+  readDnD35DeferredContext,
+  readDnD35ReactionOptionPayload
+} from '../../src/rulesets/dnd35e/types/dnd35e_reaction.types.ts';
+import { raisePendingReactionPrompt } from '../../src/systems/combat/reaction_prompt.ts';
 import { getDnD35EntityData, setDnD35EntityData } from '../../src/rulesets/dnd35e/srd_registry.ts';
 import {
   DnD35EffectBundleSchema,
@@ -136,8 +143,9 @@ function grantReadyManeuvers(
     decks: {
       warblade_deck: {
         deckId: 'warblade_deck',
-        ownerClassId: 'warblade',
-        refreshPolicy: 'full_recovery_swift_attack',
+        ownerSourceId: 'warblade',
+        refreshPolicy: 'action_recovery',
+        recoveryRuleKey: 'full_recovery_swift_attack',
         knownIds: [...maneuverIds],
         readiedIds: [...maneuverIds],
         grantedIds: [...maneuverIds],
@@ -153,13 +161,12 @@ function grantReadyManeuvers(
       TacticalDoctrineComponent | undefined;
     next = addComponent(next, actorId, {
       type: ComponentType.TacticalDoctrine,
-      activeStanceIds: [...activeStanceIds],
       activeStanceGroups: {
         ...(doctrine?.activeStanceGroups ?? {}),
         [DND35E_MANEUVER_KEY.StanceGroupMartial]: [...activeStanceIds]
       },
       ...(doctrine?.reactionPolicies !== undefined ? { reactionPolicies: doctrine.reactionPolicies } : {}),
-      triggeredReactionUses: doctrine?.triggeredReactionUses ?? {}
+      triggeredUsesThisRound: doctrine?.triggeredUsesThisRound ?? {}
     });
   }
   return next;
@@ -296,7 +303,7 @@ describe('M255.1b-0 Tome of Battle Reusable Martial Primitives', () => {
       range: 'ranged_attack',
       rangeFt: 60,
       description: 'Test ranged touch strike',
-      strikeProfile: { rangedTouchAttack: true, extraDamageDice: '3d6', extraDamageType: 'fire' }
+      strikeProfile: { rangedTouchAttack: true, extraDamageDice: '3d6' }
     });
     state = withTestManeuvers(state, [aoeDef, touchDef]);
     state = grantReadyManeuvers(state, atkRes.entityId, [aoeDef.id, touchDef.id]);
@@ -380,7 +387,7 @@ describe('M255.1b-0 Tome of Battle Reusable Martial Primitives', () => {
     const defDnd = getDnD35EntityData(strState, sDef.entityId);
     let drState = setDnD35EntityData(strState, sDef.entityId, {
       ...defDnd,
-      damageReduction: [{ amount: 10, bypassTags: ['adamantine'] }]
+      damageReduction: { amount: 10, bypassTags: ['adamantine'] }
     });
     const drBypassDef = DnD35ManeuverDefinitionSchema.parse({
       id: 'test_dr_adamantine',
@@ -419,7 +426,7 @@ describe('M255.1b-0 Tome of Battle Reusable Martial Primitives', () => {
     // convertsAllWeaponDamageType converts BOTH base weapon & extraFlatDamage to fire (0 damage vs fire immunity)
     const fireImmuneState = setDnD35EntityData(drState, sDef.entityId, {
       ...getDnD35EntityData(drState, sDef.entityId),
-      damageReduction: [{ amount: 25, bypassTags: [] }],
+      damageReduction: { amount: 25, bypassTags: [] },
       immunities: ['fire']
     });
     const fireImmuneRes = executeDnD35eManeuverInitiation(
@@ -699,7 +706,13 @@ describe('M255.1b-0 Tome of Battle Reusable Martial Primitives', () => {
       description: 'Cleanses adverse conditions and boosts initiative for 3 rounds',
       utilityProfile: { targetScope: 'self', duration: '3 rounds' },
       effectUnits: [
-        { unitId: 'u_cleanse', type: 'cleanse_conditions', maxCount: 2, removeAllActiveDebuffs: true },
+        {
+          unitId: 'u_cleanse',
+          type: 'cleanse_conditions',
+          maxCount: 2,
+          includeConditions: true,
+          includeDebuffStatuses: true
+        },
         { unitId: 'u_init', type: 'initiative_shift', bonus: 4 }
       ]
     });
@@ -952,7 +965,7 @@ describe('M255.1b-0 Tome of Battle Reusable Martial Primitives', () => {
     expect(rrRes.total).toBe(19);
   });
 
-  it('Cluster 6: fires [Su] retaliation stance (Antimagic-gated), live Thicket of Blades AoO on 5-ft step away, live DAG extra 5-ft step, free_counter_once_per_round, exploding bonus dice, take_eleven & lethal_save_survive_at_1hp', () => {
+  it('Cluster 6: fires [Su] retaliation stance (Antimagic-gated), live Thicket of Blades AoO on 5-ft step away, live DAG extra 5-ft step, free_counters_per_round, exploding bonus dice, take_eleven_uses_per_round & lethal_save_survive_at_1hp', () => {
     let state = buildArena(25519);
     const hero = addActor(state, 'Phoenix', 5, 5, 'player', true);
     state = hero.state;
@@ -970,18 +983,36 @@ describe('M255.1b-0 Tome of Battle Reusable Martial Primitives', () => {
       actionCost: 'swift',
       range: 'personal',
       description: 'Deals fire retaliation damage and grants martial rule overrides',
-      effectUnits: [{ unitId: 'u_retal_fire', type: 'retaliation_rider', damageDice: '2d6', damageType: 'fire' }],
+      effectUnits: [{ unitId: 'u_retal_fire', type: 'retaliation_rider', dice: '2d6', damageType: 'fire' }],
       stanceProfile: {
         effectBundle: makeEmptyBundle({
           bundleId: 'test_retal_bundle',
           name: 'Test Retaliation Bundle',
           category: 'su',
+          modifiers: [
+            {
+              id: 'sm_extra_5ft',
+              target: 'extra_five_foot_steps_per_round',
+              type: 'untyped',
+              value: 1
+            },
+            {
+              id: 'sm_free_counter',
+              target: 'free_counters_per_round',
+              type: 'untyped',
+              value: 1
+            },
+            {
+              id: 'sm_take_eleven',
+              target: 'take_eleven_uses_per_round',
+              type: 'untyped',
+              value: 1
+            }
+          ],
           ruleOverrides: [
-            { id: 'r1', ruleKey: DND35E_RULE_KEY.ExtraFiveFootStepPerRound, value: true },
             { id: 'r2', ruleKey: DND35E_RULE_KEY.LethalSaveSurviveAt1Hp, value: true },
             { id: 'r3', ruleKey: DND35E_RULE_KEY.ExplodingMaxDamageDice, value: true },
-            { id: 'r4', ruleKey: DND35E_RULE_KEY.FiveFootStepProvokesAoo, value: true },
-            { id: 'r5', ruleKey: DND35E_RULE_KEY.FreeCounterOncePerRound, value: true }
+            { id: 'r4', ruleKey: DND35E_RULE_KEY.FiveFootStepProvokesAoo, value: true }
           ]
         })
       }
@@ -997,7 +1028,7 @@ describe('M255.1b-0 Tome of Battle Reusable Martial Primitives', () => {
     const retalIn = processDnD35eDamage(applyPostStrikeRetaliationPhase(amState, foe.entityId, hero.entityId, foeDnd, []));
     expect(getHp(retalIn, foe.entityId)).toBe(50);
 
-    // 2. Live DAG extra_five_foot_step_per_round allows 2 five-foot steps via executeActorFiveFootStep!
+    // 2. Live DAG extra_five_foot_steps_per_round allows 2 five-foot steps via executeActorFiveFootStep!
     expect(resolveActorMaxFiveFootStepsPerRound(state, hero.entityId)).toBe(2);
     expect(resolveActorMaxFiveFootStepsPerRound(state, foe.entityId)).toBe(1);
     const step1 = executeActorFiveFootStep(state, hero.entityId);
@@ -1065,6 +1096,180 @@ describe('M255.1b-0 Tome of Battle Reusable Martial Primitives', () => {
     });
     expect(surv.deathPrevented).toBe(true);
     expect(surv.resultingHp).toBe(1);
+
+    // 6. Contract C stacking & live pipelines:
+    //    (a) Second untyped +1 extra_five_foot_steps_per_round stacks to 3 steps/round
+    const heroDnd = getDnD35EntityData(state, hero.entityId);
+    const stackedState = setDnD35EntityData(state, hero.entityId, {
+      ...heroDnd,
+      statModifiers: [
+        ...(heroDnd.statModifiers ?? []),
+        {
+          targetStat: 'extra_five_foot_steps_per_round',
+          value: 1,
+          bonusType: 'untyped',
+          sourceId: 'test:extra_step_stack'
+        }
+      ]
+    });
+    expect(resolveActorMaxFiveFootStepsPerRound(stackedState, hero.entityId)).toBe(3);
+
+    //    (b) Live free_counters_per_round (+1 from stance) lets 1st counter fire without spending swift/immediate action,
+    //        and 2nd counter in the same round spends the immediate action (3rd counter blocked)
+    const freeSaveCounter = DnD35ManeuverDefinitionSchema.parse({
+      id: 'test_free_save_counter_1',
+      name: 'Free Save Counter 1',
+      discipline: 'diamond_mind',
+      level: 1,
+      maneuverType: 'counter',
+      classification: 'ex',
+      actionCost: 'immediate',
+      range: 'personal',
+      description: 'Grants +4 to save',
+      counterProfile: {
+        counterKind: 'immediate_buff_or_effect',
+        triggerWindows: ['on_fort_save'],
+        flatBonus: 4
+      }
+    });
+    const freeSaveCounter2 = DnD35ManeuverDefinitionSchema.parse({
+      ...freeSaveCounter,
+      id: 'test_free_save_counter_2',
+      name: 'Free Save Counter 2'
+    });
+    const freeSaveCounter3 = DnD35ManeuverDefinitionSchema.parse({
+      ...freeSaveCounter,
+      id: 'test_free_save_counter_3',
+      name: 'Free Save Counter 3'
+    });
+    let freeCounterState = withTestManeuvers(state, [retalStance, freeSaveCounter, freeSaveCounter2, freeSaveCounter3]);
+    freeCounterState = grantReadyManeuvers(
+      freeCounterState,
+      hero.entityId,
+      [freeSaveCounter.id, freeSaveCounter2.id, freeSaveCounter3.id],
+      [retalStance.id],
+      [retalStance.id]
+    );
+    freeCounterState = armCounterPolicy(
+      freeCounterState,
+      hero.entityId,
+      freeSaveCounter.id,
+      'on_fort_save',
+      'auto_trigger'
+    );
+    freeCounterState = armCounterPolicy(
+      freeCounterState,
+      hero.entityId,
+      freeSaveCounter2.id,
+      'on_fort_save',
+      'auto_trigger'
+    );
+    freeCounterState = armCounterPolicy(
+      freeCounterState,
+      hero.entityId,
+      freeSaveCounter3.id,
+      'on_fort_save',
+      'auto_trigger'
+    );
+    freeCounterState = setDnD35EntityData(freeCounterState, hero.entityId, {
+      ...getDnD35EntityData(freeCounterState, hero.entityId),
+      actionBudget: createRoundActionBudget({ dexModifier: 0 })
+    });
+    const save1 = resolveActorSavingThrow({
+      state: freeCounterState,
+      entityId: hero.entityId,
+      saveType: 'fort',
+      saveModifier: 2,
+      dc: 15,
+      forcedNaturalRoll: 10
+    });
+    expect(save1.success).toBe(true);
+    const budgetAfterSave1 = getDnD35EntityData(save1.state, hero.entityId).actionBudget;
+    expect(budgetAfterSave1?.swiftRemaining).toBe(1);
+    expect(budgetAfterSave1?.immediateUsedOffTurn).toBe(false);
+    const save2 = resolveActorSavingThrow({
+      state: save1.state,
+      entityId: hero.entityId,
+      saveType: 'fort',
+      saveModifier: 2,
+      dc: 15,
+      forcedNaturalRoll: 10
+    });
+    expect(save2.success).toBe(true);
+    const budgetAfterSave2 = getDnD35EntityData(save2.state, hero.entityId).actionBudget;
+    expect(budgetAfterSave2?.swiftRemaining === 0 || budgetAfterSave2?.immediateUsedOffTurn === true).toBe(true);
+    const save3 = resolveActorSavingThrow({
+      state: save2.state,
+      entityId: hero.entityId,
+      saveType: 'fort',
+      saveModifier: 2,
+      dc: 15,
+      forcedNaturalRoll: 10
+    });
+    expect(save3.success).toBe(false);
+
+    //    (c) Live take_eleven_uses_per_round (+1 from stance) consumed on 1st live melee attack, not 2nd in same round
+    const take11Atk1 = resolveDnD35eMeleeAttack(
+      state,
+      { type: IntentType.MeleeAttack, entityId: hero.entityId, defenderId: foe.entityId },
+      { forceSingleStrike: true, skipActionBudgetCheck: true, skipOffTurnReactions: true }
+    );
+    const docAfterAtk1 = getComponent(take11Atk1.state, hero.entityId, ComponentType.TacticalDoctrine) as
+      | TacticalDoctrineComponent
+      | undefined;
+    expect(docAfterAtk1?.triggeredUsesThisRound?.[DND35E_MANEUVER_KEY.TakeElevenReactionKey]).toBe(1);
+    const take11Atk2 = resolveDnD35eMeleeAttack(
+      take11Atk1.state,
+      { type: IntentType.MeleeAttack, entityId: hero.entityId, defenderId: foe.entityId },
+      { forceSingleStrike: true, skipActionBudgetCheck: true, skipOffTurnReactions: true }
+    );
+    const docAfterAtk2 = getComponent(take11Atk2.state, hero.entityId, ComponentType.TacticalDoctrine) as
+      | TacticalDoctrineComponent
+      | undefined;
+    expect(docAfterAtk2?.triggeredUsesThisRound?.[DND35E_MANEUVER_KEY.TakeElevenReactionKey]).toBe(1);
+
+    // 7. Contract A JSON round-trip: opaque Tier 1 PendingReactionPrompt survives serialization cleanly
+    const roundTripState = raisePendingReactionPrompt(state, {
+      reactorId: hero.entityId,
+      trigger: 'before_melee_attack',
+      title: 'JSON Round-Trip Prompt',
+      summary: 'Verify opaque cartridge payload round-trips cleanly.',
+      options: [
+        buildDnD35ReactionOption(
+          {
+            optionId: `maneuver:${hero.entityId}:test_counter`,
+            reactionKey: 'test_counter',
+            label: 'Test Counter',
+            detail: 'Immediate counter',
+            actionCost: 'immediate',
+            reactorId: hero.entityId
+          },
+          { kind: 'maneuver_counter', maneuverId: 'test_counter', switchToStanceId: 'test_retal_stance' }
+        )
+      ],
+      deferredContext: buildDnD35DeferredContext({
+        kind: 'incoming_attack',
+        attackerId: foe.entityId,
+        defenderId: hero.entityId,
+        isChargeAttack: true,
+        defenseAcFloor: 18
+      })
+    });
+    const parsedPrompt = JSON.parse(JSON.stringify(roundTripState.pendingReactionPrompt));
+    const decodedOpt = readDnD35ReactionOptionPayload(parsedPrompt.options[0]);
+    const decodedCtx = readDnD35DeferredContext(parsedPrompt.deferredContext);
+    expect(decodedOpt).toEqual({
+      kind: 'maneuver_counter',
+      maneuverId: 'test_counter',
+      switchToStanceId: 'test_retal_stance'
+    });
+    expect(decodedCtx?.kind).toBe('incoming_attack');
+    if (decodedCtx?.kind === 'incoming_attack') {
+      expect(decodedCtx.attackerId).toBe(foe.entityId);
+      expect(decodedCtx.defenderId).toBe(hero.entityId);
+      expect(decodedCtx.isChargeAttack).toBe(true);
+      expect(decodedCtx.defenseAcFloor).toBe(18);
+    }
   });
 
   it('Cluster 7: triggers on_miss_vs_self (stacking_ac & free_step), on_crit_stacking_bonus, on_hit_allies (free_attack & free_step), on_drop_foe (free_aoo & [Su] Antimagic-gated effect), and generalized DnD35RendProfile on >= 2 hits', () => {

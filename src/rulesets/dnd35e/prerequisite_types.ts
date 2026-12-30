@@ -1,4 +1,4 @@
-import type { TacticalDeckRefreshPolicy } from '../../types/components/actor_components.types.ts';
+import type { DnD35InitiatorRecoveryMode } from './types/system/maneuver_system.types.ts';
 import type { AbilityId, CreatureSizeCategory, DnD35Alignment, DnD35SpellSchool } from './types/dnd35e.types.ts';
 
 /** Scope categories for declarative proficiency checks (`has_proficiency`). */
@@ -99,7 +99,7 @@ export type PrerequisiteNode =
     }
   | {
       readonly type: 'has_tactical_deck_policy';
-      readonly policy: TacticalDeckRefreshPolicy;
+      readonly policy: DnD35InitiatorRecoveryMode;
     }
   | {
       readonly type: 'min_movement_speed';
@@ -165,7 +165,7 @@ export interface PrerequisiteEvalContext {
   readonly targetId?: string | undefined;
   readonly initiatorLevel?: number | undefined;
   readonly knownManeuverCountByDiscipline?: Readonly<Record<string, number>> | undefined;
-  readonly tacticalDeckPolicies?: ReadonlyArray<TacticalDeckRefreshPolicy> | undefined;
+  readonly tacticalDeckPolicies?: ReadonlyArray<DnD35InitiatorRecoveryMode> | undefined;
   readonly movementSpeedsFt?:
     Readonly<Partial<Record<'land' | 'fly' | 'swim' | 'climb' | 'burrow', number>>> | undefined;
   readonly manifesterLevel?: number | undefined;

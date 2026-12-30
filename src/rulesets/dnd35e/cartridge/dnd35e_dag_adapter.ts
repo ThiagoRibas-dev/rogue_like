@@ -194,6 +194,7 @@ interface CachedEntityDAGEntry {
   readonly poolRef: ResourcePoolComponent | undefined;
   readonly pointAllocationRef: PointAllocationComponent | undefined;
   readonly delayedBufferRef: DelayedDamageBufferComponent | undefined;
+  readonly tacticalDeckRef: TacticalDeckComponent | undefined;
   readonly equipmentRef: EquipmentComponent | undefined;
   readonly equippedItemRefs: ReadonlyArray<ItemComponent | undefined>;
   readonly inventoryRef: InventoryComponent | undefined;
@@ -518,6 +519,8 @@ export function evaluateDnD35eEntityDAG(
     PointAllocationComponent | undefined;
   const delayedBufferRef = getComponent(state, entityId, ComponentType.DelayedDamageBuffer) as
     DelayedDamageBufferComponent | undefined;
+  const tacticalDeckRef = getComponent(state, entityId, ComponentType.TacticalDeck) as
+    TacticalDeckComponent | undefined;
   const equipmentRef = getComponent(state, entityId, ComponentType.Equipment) as EquipmentComponent | undefined;
   const equippedItemRefs = collectEquippedItemRefs(state, equipmentRef);
   const inventoryRef = getComponent(state, entityId, ComponentType.Inventory) as InventoryComponent | undefined;
@@ -571,6 +574,7 @@ export function evaluateDnD35eEntityDAG(
     cached.poolRef === poolRef &&
     cached.pointAllocationRef === pointAllocationRef &&
     cached.delayedBufferRef === delayedBufferRef &&
+    cached.tacticalDeckRef === tacticalDeckRef &&
     cached.equipmentRef === equipmentRef &&
     cached.inventoryRef === inventoryRef &&
     cached.templateRef === templateRef &&
@@ -631,6 +635,7 @@ export function evaluateDnD35eEntityDAG(
     poolRef,
     pointAllocationRef,
     delayedBufferRef,
+    tacticalDeckRef,
     equipmentRef,
     equippedItemRefs,
     inventoryRef,
@@ -1210,6 +1215,19 @@ function evaluateDnD35eEntityDAGInternal(
         origin: activeStanceDef.classification,
         ...(m.effectTags !== undefined ? { effectTags: m.effectTags } : {}),
         ...(m.condition !== undefined ? { condition: m.condition } : {})
+      });
+    }
+    for (const sm of activeStanceDef.stanceProfile?.effectBundle?.modifiers ?? []) {
+      extraModifiers.push({
+        targetStat: sm.target,
+        value: sm.value,
+        ...(sm.valueFormula !== undefined ? { valueFormula: sm.valueFormula } : {}),
+        bonusType: sm.type,
+        sourceId: `stance:${activeStanceDef.id}:${sm.id}`,
+        sourcePath: `maneuver:stance/${activeStanceDef.id}/${sm.id}`,
+        origin: activeStanceDef.classification,
+        ...(sm.effectTags !== undefined ? { effectTags: sm.effectTags } : {}),
+        ...(sm.condition !== undefined ? { condition: sm.condition } : {})
       });
     }
   }

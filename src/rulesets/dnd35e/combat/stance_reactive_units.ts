@@ -4,8 +4,10 @@
  * `stance_reactive_triggers.ts` dispatches uniformly with zero scattered `if (trigger.kind === ...)` branches.
  */
 
+import { AttackDeliveryKind } from '../../../constants/friendly_fire.constants.ts';
 import { addComponent, getComponent } from '../../../core/ecs/ecs_core.ts';
 import { resolveEntityDisplayName } from '../../../core/ecs/ecs_display.ts';
+import { canAttackHarmTarget } from '../../../systems/combat/friendly_fire.ts';
 import { addFloatingText } from '../../../systems/damage.system.ts';
 import { addMessage, MessageLogCategory } from '../../../systems/message.system.ts';
 import { displaceEntityStep } from '../../../systems/movement_displacement.ts';
@@ -44,7 +46,20 @@ import { resolveActorSavingThrow } from './saving_throw_resolver.ts';
 
 const DROP_AOE_FALLBACK_RADIUS_FT = 30;
 const ON_DROP_AOE_TRIGGER_PREFIX = 'drop_foe_aoo:';
+const ON_MISS_FREE_STEP_TRIGGER_PREFIX = 'on_miss_free_step:';
+const MAX_ON_MISS_FREE_STEPS_PER_ROUND = 1;
 const BASE_DROP_EFFECT_SAVE_DC = 10;
+const FREE_STEP_BLOCKING_CONDITIONS: ReadonlySet<string> = new Set([
+  'paralyzed',
+  'stunned',
+  'dazed',
+  'unconscious',
+  'helpless',
+  'nauseated',
+  'prone',
+  'grappled',
+  'pinned'
+]);
 const EMPTY_EFFECT_BUNDLE: DnD35EffectBundle = DnD35EffectBundleSchema.parse({
   bundleId: 'reactive_drop_bundle',
   name: 'Reactive Drop Bundle',
@@ -62,8 +77,29 @@ export interface ReactiveTriggerDispatchContext {
   readonly ownerId: EntityId;
   readonly attackerId: EntityId;
   readonly defenderId?: EntityId | undefined;
+  readonly isOpportunistReaction?: boolean | undefined;
   readonly sysContent: DnD35SystemContent | undefined;
   readonly executeFreeAttack?: ((state: GameState, actorId: EntityId, targetId: EntityId) => GameState) | undefined;
+}
+
+function canActorTakeFreeStep(state: Readonly<GameState>, actorId: EntityId): boolean {
+  if (getComponent(state, actorId, ComponentType.Death) !== undefined) return false;
+  const fighter = getComponent(state, actorId, ComponentType.Fighter) as FighterComponent | undefined;
+  if (!fighter || fighter.hp <= 0) return false;
+  const dndData = getDnD35EntityData(state, actorId);
+  if ((dndData.conditions ?? []).some((c) => FREE_STEP_BLOCKING_CONDITIONS.has(c))) return false;
+  const statusComp = getComponent(state, actorId, ComponentType.StatusEffects) as StatusEffectsComponent | undefined;
+  if (
+    statusComp?.activeEffects.some(
+      (e) =>
+        (e.duration > 0 || e.isPermanent === true) &&
+        (FREE_STEP_BLOCKING_CONDITIONS.has(e.effectId) ||
+          (e.baseStatusId !== undefined && FREE_STEP_BLOCKING_CONDITIONS.has(e.baseStatusId)))
+    )
+  ) {
+    return false;
+  }
+  return true;
 }
 
 /** Self-contained polymorphic handler unit for one `DnD35ReactiveCombatTrigger` variant. */
@@ -143,6 +179,7 @@ function executeOnDropFoeEffect(
   const radiusFt = trigger.aoeRadiusFt ?? DROP_AOE_FALLBACK_RADIUS_FT;
   const targetIds: EntityId[] = [];
   for (const candId of state.entities) {
+    if (candId === ctx.defenderId) continue;
     const candFighter = getComponent(state, candId, ComponentType.Fighter) as FighterComponent | undefined;
     const candPos = getComponent(state, candId, ComponentType.Position) as PositionComponent | undefined;
     if (!candFighter || candFighter.hp <= 0 || !candPos || measurePosDistFt(atkPos, candPos) > radiusFt) continue;
@@ -295,6 +332,12 @@ export const REACTIVE_COMBAT_TRIGGER_UNITS: {
   on_miss_vs_self_free_step: {
     event: 'on_miss_vs_self',
     execute: (trigger, ctx) => {
+      if (ctx.isOpportunistReaction === true) return ctx.state;
+      if (!canActorTakeFreeStep(ctx.state, ctx.ownerId)) return ctx.state;
+      const doctrine = getComponent(ctx.state, ctx.ownerId, ComponentType.TacticalDoctrine) as
+        TacticalDoctrineComponent | undefined;
+      const latchKey = `${ON_MISS_FREE_STEP_TRIGGER_PREFIX}${ctx.ownerId}`;
+      if (!canUseTriggeredReactionThisRound(doctrine, latchKey, MAX_ON_MISS_FREE_STEPS_PER_ROUND)) return ctx.state;
       const defPos = getComponent(ctx.state, ctx.ownerId, ComponentType.Position) as PositionComponent | undefined;
       const atkPos = getComponent(ctx.state, ctx.attackerId, ComponentType.Position) as PositionComponent | undefined;
       if (!defPos || !atkPos) return ctx.state;
@@ -306,8 +349,9 @@ export const REACTIVE_COMBAT_TRIGGER_UNITS: {
         Math.max(1, Math.floor(trigger.stepFt / FEET_PER_GRID_SQUARE))
       );
       if (!tile) return ctx.state;
+      const latchedState = addComponent(ctx.state, ctx.ownerId, incrementTriggeredReactionUse(doctrine, latchKey));
       const moved = displaceEntityStep({
-        state: ctx.state,
+        state: latchedState,
         entityId: ctx.ownerId,
         targetX: tile.x,
         targetY: tile.y,
@@ -371,10 +415,9 @@ export const REACTIVE_COMBAT_TRIGGER_UNITS: {
       for (const allyId of runningState.entities) {
         if (allyId === ctx.attackerId || allyId === ctx.defenderId || isHostile(runningState, allyId, ctx.attackerId))
           continue;
-        const allyFighter = getComponent(runningState, allyId, ComponentType.Fighter) as FighterComponent | undefined;
+        if (!canActorTakeFreeStep(runningState, allyId)) continue;
         const allyPos = getComponent(runningState, allyId, ComponentType.Position) as PositionComponent | undefined;
-        if (!allyFighter || allyFighter.hp <= 0 || !allyPos || measurePosDistFt(allyPos, atkPos) > trigger.rangeFt)
-          continue;
+        if (!allyPos || measurePosDistFt(allyPos, atkPos) > trigger.rangeFt) continue;
         const tile = findBestEvadeTile(runningState, allyId, allyPos, defPos, maxTiles);
         if (!tile) continue;
         const moved = displaceEntityStep({
@@ -397,6 +440,10 @@ export const REACTIVE_COMBAT_TRIGGER_UNITS: {
     event: 'on_drop_foe',
     execute: (trigger, ctx) => {
       if (!ctx.executeFreeAttack) return ctx.state;
+      const attackerEval = evaluateDnD35eEntityDAG(ctx.state, ctx.attackerId);
+      if (!attackerEval || !attackerEval.canAttack || attackerEval.attackRoutine.strikes.length === 0) {
+        return ctx.state;
+      }
       const doctrine = getComponent(ctx.state, ctx.attackerId, ComponentType.TacticalDoctrine) as
         TacticalDoctrineComponent | undefined;
       const latchKey = `${ON_DROP_AOE_TRIGGER_PREFIX}${ctx.attackerId}`;
@@ -408,6 +455,11 @@ export const REACTIVE_COMBAT_TRIGGER_UNITS: {
           f &&
           f.hp > 0 &&
           isHostile(ctx.state, ctx.attackerId, candId) &&
+          canAttackHarmTarget(ctx.state, ctx.attackerId, candId, AttackDeliveryKind.SingleTarget, {
+            isOffensive: true,
+            allowSelfHit: false,
+            isExplicitTarget: true
+          }) &&
           isTargetWithinMeleeReach(ctx.state, ctx.attackerId, candId).inReach
         );
       });

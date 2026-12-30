@@ -23,7 +23,7 @@ import { evaluateAllyAttackInterceptReactions } from './immediate_reactions.ts';
 import { breakWardsOnHostileAction, evaluateIncomingInteractionWards } from './interaction_ward_resolver.ts';
 import { consumeArmedDeclaredRollBonus, tryExecuteDeclarativeRollReroll } from './roll_intervention.ts';
 
-import type { PendingReactionDeferredContext } from '../../../types/game-state.types.ts';
+import type { DnD35DeferredDeckRecovery, DnD35DeferredStrikeManeuver } from '../types/dnd35e_reaction.types.ts';
 import type { MartialCounterExecutionHooks } from './maneuver_counter_registry.ts';
 
 /** Result of evaluating off-turn ally attack-intercept reactions before a strike. */
@@ -48,11 +48,10 @@ export function runAllyAttackInterceptPhase(params: {
   readonly isChargeAttack?: boolean | undefined;
   readonly skipActionBudgetCheck?: boolean | undefined;
   readonly maxRangedRangeFt?: number | undefined;
+  readonly defenseAcFloor?: number | undefined;
   readonly interaction?: InteractionChain | undefined;
-  readonly deferredStrikeManeuver?:
-    Extract<PendingReactionDeferredContext, { readonly kind: 'incoming_attack' }>['deferredStrikeManeuver'] | undefined;
-  readonly deferredDeckRecovery?:
-    Extract<PendingReactionDeferredContext, { readonly kind: 'incoming_attack' }>['deferredDeckRecovery'] | undefined;
+  readonly deferredStrikeManeuver?: DnD35DeferredStrikeManeuver | undefined;
+  readonly deferredDeckRecovery?: DnD35DeferredDeckRecovery | undefined;
   readonly resolveDefenderAttackBonus?: ((state: GameState, actorId: EntityId) => number) | undefined;
   readonly resolveSkillBonus?: ((state: GameState, actorId: EntityId, skillId: string) => number) | undefined;
   readonly resolveShieldAcBonus?: ((state: GameState, actorId: EntityId) => number) | undefined;
@@ -79,6 +78,7 @@ export function runAllyAttackInterceptPhase(params: {
     ...(params.isChargeAttack !== undefined ? { isChargeAttack: params.isChargeAttack } : {}),
     ...(params.skipActionBudgetCheck !== undefined ? { skipActionBudgetCheck: params.skipActionBudgetCheck } : {}),
     ...(params.maxRangedRangeFt !== undefined ? { maxRangedRangeFt: params.maxRangedRangeFt } : {}),
+    ...(params.defenseAcFloor !== undefined ? { defenseAcFloor: params.defenseAcFloor } : {}),
     ...(params.interaction !== undefined ? { interaction: params.interaction } : {}),
     ...(params.deferredStrikeManeuver !== undefined ? { deferredStrikeManeuver: params.deferredStrikeManeuver } : {}),
     ...(params.deferredDeckRecovery !== undefined ? { deferredDeckRecovery: params.deferredDeckRecovery } : {}),
