@@ -7,12 +7,17 @@
  *    and `ally_attack_intercept` without duplicated `poolAction.kind` switches.
  */
 
-import { getComponent } from '../../../core/ecs/ecs_core.ts';
+import { addComponent, getComponent } from '../../../core/ecs/ecs_core.ts';
 import { resolveEntityDisplayName } from '../../../core/ecs/ecs_display.ts';
 import { consumeResourcePool } from '../../../core/ecs/ecs_lifecycle.ts';
 import { addFloatingText } from '../../../systems/damage.system.ts';
 import { addMessage, MessageLogCategory } from '../../../systems/message.system.ts';
-import { ComponentType, type PositionComponent } from '../../../types/components.types.ts';
+import { canUseTriggeredReactionThisRound, incrementTriggeredReactionUse } from '../../../systems/stance.system.ts';
+import {
+  ComponentType,
+  type PositionComponent,
+  type TacticalDoctrineComponent
+} from '../../../types/components.types.ts';
 import {
   EngineMode,
   type EntityId,
@@ -21,6 +26,7 @@ import {
 } from '../../../types/game-state.types.ts';
 import { resolveAttackRedirectionReaction, useImmediateAction } from '../action_economy_reactions.ts';
 import { hydrateEntityRoundActionBudget, isEntityCurrentlyOnTurn } from '../cartridge/action_budget_hydration.ts';
+import { DND35E_MANEUVER_KEY } from '../constants/protocol_keys.constants.ts';
 import { isTargetWithinMeleeReach } from '../spatial/footprint_resolver.ts';
 import { getDnD35EntityData, setDnD35EntityData } from '../srd_registry.ts';
 import type { DnD35ActionBudget } from '../types/dnd35e.types.ts';
@@ -37,6 +43,7 @@ export type ImmediateOrSwiftCostKind = 'immediate' | 'swift' | 'free';
 export interface ImmediateActionCheckResult {
   readonly allowed: boolean;
   readonly nextBudget?: DnD35ActionBudget | undefined;
+  readonly consumedFreeCounterLatch?: boolean | undefined;
 }
 
 /** Enforcement policy for `validateImmediateOrSwiftAction`. */
@@ -46,6 +53,8 @@ export type ImmediateActionEnforceMode = 'turn_based_or_budget' | 'always' | 'tu
 export interface ValidateImmediateActionOptions {
   readonly isOnTurn?: boolean | undefined;
   readonly enforceMode?: ImmediateActionEnforceMode | undefined;
+  readonly isMartialCounter?: boolean | undefined;
+  readonly hasFreeCounterOncePerRound?: boolean | undefined;
 }
 
 /**
@@ -62,6 +71,18 @@ export function validateImmediateOrSwiftAction(
   const isOnTurnOverride = typeof options === 'boolean' ? options : options?.isOnTurn;
   const enforceMode: ImmediateActionEnforceMode =
     typeof options === 'object' && options?.enforceMode !== undefined ? options.enforceMode : 'turn_based_or_budget';
+  if (
+    costKind === 'immediate' &&
+    typeof options === 'object' &&
+    options?.isMartialCounter === true &&
+    options?.hasFreeCounterOncePerRound === true
+  ) {
+    const doctrine = getComponent(state, entityId, ComponentType.TacticalDoctrine) as
+      TacticalDoctrineComponent | undefined;
+    if (canUseTriggeredReactionThisRound(doctrine, DND35E_MANEUVER_KEY.FreeCounterReactionKey, 1)) {
+      return { allowed: true, consumedFreeCounterLatch: true };
+    }
+  }
   const dndData = getDnD35EntityData(state, entityId);
   if (enforceMode === 'turn_based_or_budget') {
     const isTurnBasedActive = state.engineMode === EngineMode.TurnBased || dndData.actionBudget !== undefined;
@@ -82,6 +103,19 @@ export function validateImmediateOrSwiftAction(
     return { allowed: false };
   }
   return { allowed: true, nextBudget: immRes.budget };
+}
+
+/**
+ * Records consumption of the 1/round `free_counter_once_per_round` waiver on `entityId`.
+ */
+export function commitFreeCounterLatch(state: GameState, entityId: EntityId): GameState {
+  const doctrine = getComponent(state, entityId, ComponentType.TacticalDoctrine) as
+    TacticalDoctrineComponent | undefined;
+  return addComponent(
+    state,
+    entityId,
+    incrementTriggeredReactionUse(doctrine, DND35E_MANEUVER_KEY.FreeCounterReactionKey)
+  );
 }
 
 /**

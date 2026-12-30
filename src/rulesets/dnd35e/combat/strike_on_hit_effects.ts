@@ -15,8 +15,13 @@ import {
   getDnD35ItemsRegistry,
   setDnD35EntityData
 } from '../srd_registry.ts';
-import type { DnD35ManeuverStrikeProfile, DnD35SystemContent } from '../types/dnd35e_system.types.ts';
-import type { DnD35WeaponStrikeRider } from '../types/system/effect_system.types.ts';
+import type {
+  DnD35ManeuverDefinition,
+  DnD35ManeuverStrikeProfile,
+  DnD35SystemContent
+} from '../types/dnd35e_system.types.ts';
+import type { DnD35ReactiveCombatTrigger, DnD35WeaponStrikeRider } from '../types/system/effect_system.types.ts';
+import type { DnD35SpellEffectUnit } from '../types/system/spell_system.types.ts';
 import type { DnD35ResolvedStrikeProfile } from './attack_routine.ts';
 import { activateItemSpecialAttacks } from './breath_weapon_resolver.ts';
 import { applyAndConsumeWeaponCoatingOnHit } from './floor_hazard_resolver.ts';
@@ -45,6 +50,22 @@ export interface StrikeManeuverOverlay {
   readonly weaponStrikeRiders?: ReadonlyArray<DnD35WeaponStrikeRider> | undefined;
   readonly targetFlatFootedForStrike?: boolean | undefined;
   readonly attackBonusOffset?: number | undefined;
+  readonly damageMultiplier?: number | undefined;
+  readonly convertsAllWeaponDamageType?: string | undefined;
+  readonly noStrengthBonus?: boolean | undefined;
+  readonly bypassDamageReductionTypes?: ReadonlyArray<string> | undefined;
+  readonly skillReplacesDamage?: DnD35ManeuverStrikeProfile['skillReplacesDamage'] | undefined;
+  readonly woundedTargetBonusDice?: DnD35ManeuverStrikeProfile['woundedTargetBonusDice'] | undefined;
+  readonly postHitAoe?: DnD35ManeuverStrikeProfile['postHitAoe'] | undefined;
+  readonly effectUnits?: ReadonlyArray<DnD35SpellEffectUnit> | undefined;
+  readonly saveType?: DnD35ManeuverDefinition['saveType'] | undefined;
+  readonly saveEffect?: DnD35ManeuverDefinition['saveEffect'] | undefined;
+  readonly saveDcAbility?: DnD35ManeuverDefinition['saveDcAbility'] | undefined;
+  readonly level?: number | undefined;
+  readonly classification?: 'ex' | 'su' | undefined;
+  readonly forcedSaveRoll?: number | undefined;
+  readonly forcedDamageRolls?: ReadonlyArray<number> | undefined;
+  readonly reactiveTriggers?: ReadonlyArray<DnD35ReactiveCombatTrigger> | undefined;
 }
 
 /**

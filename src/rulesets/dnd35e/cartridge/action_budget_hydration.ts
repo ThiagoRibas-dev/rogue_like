@@ -19,7 +19,7 @@ import {
   type TacticalDoctrineComponent
 } from '../../../types/components.types.ts';
 import type { EntityId, GameState } from '../../../types/game-state.types.ts';
-import { createRoundActionBudget } from '../action_economy.ts';
+import { createRoundActionBudget, takeFiveFootStep } from '../action_economy.ts';
 import { evaluateVitalityStatus } from '../combat/damage_vitality.ts';
 import {
   DND35E_ARMOR_TAG,
@@ -34,7 +34,7 @@ import { computeHasteCappedSpeedBonus } from '../modifiers/dag_helpers.ts';
 import { resolveTypedModifiersWithBreakdown } from '../modifiers/stacking_engine.ts';
 import { computeTacticalLandSpeedWithArmor } from '../spatial/footprint_resolver.ts';
 import { FEET_PER_GRID_SQUARE } from '../spatial/grid_geometry.ts';
-import { getDnD35EntityData, getDnD35ItemsRegistry } from '../srd_registry.ts';
+import { getDnD35EntityData, getDnD35ItemsRegistry, setDnD35EntityData } from '../srd_registry.ts';
 import type { DnD35ActionBudget, StatModifier } from '../types/dnd35e.types.ts';
 import type { DnD35RuleOverrideEntry } from '../types/dnd35e_system.types.ts';
 import { evaluateDnD35eEntityDAG, isDnD35ActorImmuneToFlatFooted } from './dnd35e_dag_adapter.ts';
@@ -322,4 +322,42 @@ export function resolveCrossbowReloadActionCost(
   if (!hasRapidReloadOverride) return baseCost;
 
   return crossbowKind === 'heavy_crossbow' ? 'move' : 'free';
+}
+
+/**
+ * Resolves the maximum number of 5-foot steps `actorId` may take in a single round from the live DAG
+ * (`2` when `extra_five_foot_step_per_round` is active, e.g., *Press the Advantage*; `1` baseline).
+ */
+export function resolveActorMaxFiveFootStepsPerRound(state: GameState, actorId: EntityId): number {
+  const dag = evaluateDnD35eEntityDAG(state, actorId);
+  const extraSteps =
+    dag?.ruleOverrides?.some(
+      (r) => r.ruleKey === DND35E_RULE_KEY.ExtraFiveFootStepPerRound && r.value === true
+    ) === true
+      ? 1
+      : 0;
+  return 1 + extraSteps;
+}
+
+/**
+ * Executes a 5-foot step on `actorId`'s round `DnD35ActionBudget`, automatically honoring
+ * `extra_five_foot_step_per_round` via `resolveActorMaxFiveFootStepsPerRound`.
+ */
+export function executeActorFiveFootStep(
+  state: GameState,
+  actorId: EntityId,
+  isHamperedOrDifficultTerrain: boolean | number = false
+): { readonly state: GameState; readonly allowed: boolean; readonly budget: DnD35ActionBudget } {
+  const dndData = getDnD35EntityData(state, actorId);
+  const currentBudget = dndData.actionBudget ?? hydrateEntityRoundActionBudget(state, actorId);
+  const maxSteps = resolveActorMaxFiveFootStepsPerRound(state, actorId);
+  const res = takeFiveFootStep(currentBudget, isHamperedOrDifficultTerrain, maxSteps);
+  if (!res.allowed) {
+    return { state, allowed: false, budget: currentBudget };
+  }
+  return {
+    state: setDnD35EntityData(state, actorId, { ...dndData, actionBudget: res.budget }),
+    allowed: true,
+    budget: res.budget
+  };
 }

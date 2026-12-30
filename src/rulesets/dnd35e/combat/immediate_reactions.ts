@@ -19,7 +19,11 @@ import { evaluateFootprintOccupancy, getEntitySpatialProfile } from '../../../sy
 import { applyStatusEffect } from '../../../systems/status-effect.system.ts';
 import { getPoolActionDescriptor } from './pool_action_descriptors.ts';
 import type { MartialCounterExecutionHooks } from './maneuver_counter_registry.ts';
-import { evaluateAttackMartialCounters, evaluateSaveMartialCounters } from './maneuver_counter_units.ts';
+import {
+  evaluateAllyMartialCounter,
+  evaluateAttackMartialCounters,
+  evaluateSaveMartialCounters
+} from './maneuver_counter_units.ts';
 import {
   commitValidatedActionBudget,
   INCOMING_REACTION_POOL_UNITS,
@@ -119,6 +123,7 @@ export interface IncomingAttackContinuationOptions {
     Extract<PendingReactionDeferredContext, { readonly kind: 'incoming_attack' }>['deferredDeckRecovery'] | undefined;
   readonly resolveDefenderAttackBonus?: ((state: GameState, actorId: EntityId) => number) | undefined;
   readonly resolveSkillBonus?: ((state: GameState, actorId: EntityId, skillId: string) => number) | undefined;
+  readonly resolveShieldAcBonus?: ((state: GameState, actorId: EntityId) => number) | undefined;
   readonly executeCounterAttack?:
     | ((
         state: GameState,
@@ -126,6 +131,7 @@ export interface IncomingAttackContinuationOptions {
         targetId: EntityId
       ) => { readonly state: GameState; readonly success: boolean })
     | undefined;
+  readonly executeTouchCounterAttack?: MartialCounterExecutionHooks['executeTouchCounterAttack'] | undefined;
   readonly applyImmediateBuffEffect?: MartialCounterExecutionHooks['applyImmediateBuffEffect'] | undefined;
 }
 
@@ -732,6 +738,32 @@ export function findBestEvadeTile(
   return bestTile;
 }
 
+/** Finds the closest valid open tile adjacent to `targetPos` within `maxTiles` of `moverPos`. */
+export function findBestApproachTile(
+  state: GameState,
+  moverId: EntityId,
+  moverPos: PositionComponent,
+  targetPos: PositionComponent,
+  maxTiles: number
+): { readonly x: number; readonly y: number } | undefined {
+  let bestTile: { readonly x: number; readonly y: number } | undefined;
+  let bestDist = Number.POSITIVE_INFINITY;
+  for (let dy = -1; dy <= 1; dy++) {
+    for (let dx = -1; dx <= 1; dx++) {
+      if (dx === 0 && dy === 0) continue;
+      const cx = targetPos.x + dx;
+      const cy = targetPos.y + dy;
+      if (!isTileValidEvadeDestination(state, moverId, moverPos, cx, cy, maxTiles)) continue;
+      const moveDist = Math.max(Math.abs(cx - moverPos.x), Math.abs(cy - moverPos.y));
+      if (moveDist < bestDist) {
+        bestDist = moveDist;
+        bestTile = { x: cx, y: cy };
+      }
+    }
+  }
+  return bestTile;
+}
+
 /** Evaluates armed off-turn Immediate Action reaction policies declaratively on `defenderId` when a hostile attack/move trigger occurs. */
 export function evaluateOffTurnImmediateReactions(
   state: GameState,
@@ -903,12 +935,19 @@ export function evaluateOffTurnImmediateReactions(
     deferredContext: buildAttackDeferredContext(),
     hooks: {
       findBestEvadeTile,
+      findBestApproachTile,
       ...(attackContext?.resolveDefenderAttackBonus !== undefined
         ? { resolveMeleeAttackBonus: attackContext.resolveDefenderAttackBonus }
         : {}),
       ...(attackContext?.resolveSkillBonus !== undefined ? { resolveSkillBonus: attackContext.resolveSkillBonus } : {}),
+      ...(attackContext?.resolveShieldAcBonus !== undefined
+        ? { resolveShieldAcBonus: attackContext.resolveShieldAcBonus }
+        : {}),
       ...(attackContext?.executeCounterAttack !== undefined
         ? { executeCounterAttack: attackContext.executeCounterAttack }
+        : {}),
+      ...(attackContext?.executeTouchCounterAttack !== undefined
+        ? { executeTouchCounterAttack: attackContext.executeTouchCounterAttack }
         : {}),
       ...(attackContext?.applyImmediateBuffEffect !== undefined
         ? { applyImmediateBuffEffect: attackContext.applyImmediateBuffEffect }
@@ -976,6 +1015,9 @@ export function evaluateAllyAttackInterceptReactions(
   readonly intercepted: boolean;
   readonly redirectedToId?: EntityId | undefined;
   readonly incomingDamageMultiplier?: number | undefined;
+  readonly allyAcBonus?: number | undefined;
+  readonly defenseAcFloor?: number | undefined;
+  readonly attackNegated?: boolean | undefined;
   readonly promptedForReaction: boolean;
 } {
   const sysContent = getDnD35SystemContent(state.campaign);
@@ -1127,6 +1169,76 @@ export function evaluateAllyAttackInterceptReactions(
         redirectedToId: interceptRes.redirectedToId ?? allyId,
         incomingDamageMultiplier: interceptRes.incomingDamageMultiplier ?? poolAction.incomingDamageMultiplier,
         promptedForReaction: false
+      };
+    }
+  }
+
+  const deckCandidates = queryEntities(state, [ComponentType.TacticalDeck, ComponentType.Fighter]);
+  const triggerWindow: 'before_melee_attack' | 'before_any_attack' =
+    attackContext?.isRangedAttack === true ? 'before_any_attack' : 'before_melee_attack';
+  const allyDeferredContext: PendingReactionDeferredContext = {
+    kind: 'incoming_attack',
+    attackerId,
+    defenderId,
+    ...(attackContext?.isRangedAttack !== undefined ? { isRangedAttack: attackContext.isRangedAttack } : {}),
+    ...(attackContext?.isChargeAttack !== undefined ? { isChargeAttack: attackContext.isChargeAttack } : {}),
+    ...(attackContext?.skipActionBudgetCheck !== undefined
+      ? { skipActionBudgetCheck: attackContext.skipActionBudgetCheck }
+      : {}),
+    ...(attackContext?.flatAttackBonus !== undefined ? { flatAttackBonus: attackContext.flatAttackBonus } : {}),
+    ...(attackContext?.damageBonus !== undefined ? { damageBonus: attackContext.damageBonus } : {}),
+    ...(attackContext?.interaction !== undefined ? { interaction: attackContext.interaction } : {}),
+    ...(attackContext?.deferredStrikeManeuver !== undefined
+      ? { deferredStrikeManeuver: attackContext.deferredStrikeManeuver }
+      : {}),
+    ...(attackContext?.deferredDeckRecovery !== undefined
+      ? { deferredDeckRecovery: attackContext.deferredDeckRecovery }
+      : {})
+  };
+  for (const allyId of deckCandidates) {
+    if (allyId === attackerId || allyId === defenderId) continue;
+    const allyFighter = getComponent(state, allyId, ComponentType.Fighter) as FighterComponent | undefined;
+    if (!allyFighter || allyFighter.hp <= 0 || isHostile(state, allyId, defenderId)) continue;
+    const allyCounterRes = evaluateAllyMartialCounter({
+      state,
+      allyId,
+      defenderId,
+      attackerId,
+      triggerWindow,
+      allowAutoPausePrompt: attackContext?.isRangedAttack !== true,
+      deferredContext: allyDeferredContext,
+      hooks: {
+        findBestEvadeTile,
+        findBestApproachTile,
+        ...(attackContext?.resolveDefenderAttackBonus !== undefined
+          ? { resolveMeleeAttackBonus: attackContext.resolveDefenderAttackBonus }
+          : {}),
+        ...(attackContext?.resolveSkillBonus !== undefined ? { resolveSkillBonus: attackContext.resolveSkillBonus } : {}),
+        ...(attackContext?.resolveShieldAcBonus !== undefined
+          ? { resolveShieldAcBonus: attackContext.resolveShieldAcBonus }
+          : {}),
+        ...(attackContext?.executeCounterAttack !== undefined
+          ? { executeCounterAttack: attackContext.executeCounterAttack }
+          : {}),
+        ...(attackContext?.executeTouchCounterAttack !== undefined
+          ? { executeTouchCounterAttack: attackContext.executeTouchCounterAttack }
+          : {}),
+        ...(attackContext?.applyImmediateBuffEffect !== undefined
+          ? { applyImmediateBuffEffect: attackContext.applyImmediateBuffEffect }
+          : {})
+      }
+    });
+    if (allyCounterRes.promptedForReaction) {
+      return { state: allyCounterRes.state, intercepted: false, promptedForReaction: true };
+    }
+    if (allyCounterRes.triggered) {
+      return {
+        state: allyCounterRes.state,
+        intercepted: false,
+        promptedForReaction: false,
+        ...(allyCounterRes.allyAcBonus !== undefined ? { allyAcBonus: allyCounterRes.allyAcBonus } : {}),
+        ...(allyCounterRes.defenseAcFloor !== undefined ? { defenseAcFloor: allyCounterRes.defenseAcFloor } : {}),
+        ...(allyCounterRes.attackNegated ? { attackNegated: true } : {})
       };
     }
   }

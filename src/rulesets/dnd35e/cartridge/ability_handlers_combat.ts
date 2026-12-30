@@ -26,7 +26,9 @@ import { FEET_PER_GRID_SQUARE } from '../spatial/grid_geometry.ts';
 import { toggleActorFastStealth, toggleActorStealth } from '../spatial/stealth_resolver.ts';
 import { getDnD35EntityData } from '../srd_registry.ts';
 import { getDnD35SystemContent } from '../types/dnd35e_system.types.ts';
+import { getEntityMovementModes } from '../../../systems/movement_displacement.ts';
 import type { DnD35eUseAbilityHandler } from './ability_handler.types.ts';
+import { computeActorTacticalLandSpeedFt } from './action_budget_hydration.ts';
 
 /** Shared target resolver for Charge, Harrier, Maneuver, and Pool Ability targeting confirmation. */
 export function pickLivingTargetAtPos(
@@ -97,16 +99,43 @@ export const martialManeuverHandler: DnD35eUseAbilityHandler<string> = {
         promptMessage: `Aim ${mDef.name} (${mDef.aoeShape}, ${mDef.aoeRadiusFt ?? 30} ft).`
       });
     }
-    if (mDef.range === 'personal' || mDef.maneuverType === 'stance' || mDef.maneuverType === 'counter')
+    const boostScope = mDef.boostProfile?.targetScope;
+    const utilityScope = mDef.utilityProfile?.targetScope;
+    const explicitScope =
+      mDef.maneuverType === 'utility' ? utilityScope : mDef.maneuverType === 'boost' ? boostScope : undefined;
+    if (
+      mDef.range === 'personal' ||
+      mDef.maneuverType === 'stance' ||
+      mDef.maneuverType === 'counter' ||
+      explicitScope === 'self' ||
+      explicitScope === 'allies_in_radius'
+    ) {
       return executeDnD35eManeuverInitiation(state, actorId, maneuverId);
+    }
     const pos = getComponent(state, actorId, ComponentType.Position);
     if (!pos) return { state, success: false };
     const reachBand = resolveActorMeleeReachBand(state, actorId);
+    const chargeSpeedFt = mDef.strikeProfile?.chargeProfile
+      ? computeActorTacticalLandSpeedFt(state, actorId, getEntityMovementModes(state, actorId)?.land) * 2 +
+        FEET_PER_GRID_SQUARE
+      : undefined;
+    const rangeFt =
+      chargeSpeedFt ??
+      mDef.utilityProfile?.rangeFt ??
+      mDef.boostProfile?.rangeFt ??
+      mDef.rangeFt ??
+      (mDef.range === 'ranged_attack' || mDef.strikeProfile?.rangedTouchAttack ? 60 : reachBand.maxReachFt);
+    const prompt =
+      explicitScope === 'ally'
+        ? `Select an ally within ${rangeFt} ft for ${mDef.name}.`
+        : explicitScope === 'tile'
+          ? `Select a destination tile within ${rangeFt} ft for ${mDef.name}.`
+          : `Select a target for ${mDef.name}.`;
     return enterTargetingMode(state, actorId, {
       initialPos: pos,
-      maxRangeTiles: Math.max(1, Math.floor(reachBand.maxReachFt / FEET_PER_GRID_SQUARE)),
+      maxRangeTiles: Math.max(1, Math.floor(rangeFt / FEET_PER_GRID_SQUARE)),
       context: { verb: 'initiate_maneuver', convertedSpellId: maneuverId },
-      promptMessage: `Select a melee target for ${mDef.name}.`
+      promptMessage: prompt
     });
   },
   resolveTargetedActionCost: (state, _actorId, context) => ({
@@ -119,21 +148,28 @@ export const martialManeuverHandler: DnD35eUseAbilityHandler<string> = {
   executeTargeted(state, actorId, targetPos, context) {
     if (!context.convertedSpellId) return { state, success: false };
     const mDef = getDnD35SystemContent(state.campaign)?.maneuvers?.[context.convertedSpellId];
-    if (mDef?.aoeShape === 'cone' || mDef?.aoeShape === 'line') {
+    const explicitScope =
+      mDef?.maneuverType === 'utility'
+        ? mDef.utilityProfile?.targetScope
+        : mDef?.maneuverType === 'boost'
+          ? mDef.boostProfile?.targetScope
+          : undefined;
+    if (mDef?.aoeShape === 'cone' || mDef?.aoeShape === 'line' || explicitScope === 'tile') {
       return executeDnD35eManeuverInitiation(state, actorId, context.convertedSpellId, undefined, { targetPos });
     }
-    const targetId = pickLivingTargetAtPos(state, actorId, targetPos, 'hostile_or_structural');
+    const pickMode: TargetPickMode = explicitScope === 'ally' ? 'ally_only' : 'hostile_or_structural';
+    const targetId = pickLivingTargetAtPos(state, actorId, targetPos, pickMode);
     if (targetId === undefined) {
       return {
         state: reportActorActionBlocked(state, actorId, {
           headText: 'No Target',
-          logMessage: 'Select an adjacent target to initiate your martial strike.',
+          logMessage: 'Select a valid target to initiate your maneuver.',
           dedupeKey: `${actorId}:maneuver:no_target`
         }),
         success: false
       };
     }
-    return executeDnD35eManeuverInitiation(state, actorId, context.convertedSpellId, targetId);
+    return executeDnD35eManeuverInitiation(state, actorId, context.convertedSpellId, targetId, { targetPos });
   }
 };
 

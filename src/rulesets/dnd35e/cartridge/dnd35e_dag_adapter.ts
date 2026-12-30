@@ -1368,7 +1368,10 @@ function evaluateDnD35eEntityDAGInternal(
     ...pactContrib.ruleOverrides,
     ...statusSpellRuleOverrides,
     ...condRuleOverrides,
-    ...activeStanceDefs.flatMap((stanceDef) => stanceDef.stanceProfile?.ruleOverrides ?? [])
+    ...activeStanceDefs.flatMap((stanceDef) => [
+      ...(stanceDef.stanceProfile?.ruleOverrides ?? []),
+      ...(stanceDef.stanceProfile?.effectBundle?.ruleOverrides ?? [])
+    ])
   ];
   const tierAbilityModifiers: StatModifier[] = [];
   let dndDataForDynamicFormulas = dndData;

@@ -612,7 +612,13 @@ export const DND35E_RULE_KEY = {
   Invisible: 'invisible',
   PhaseDoorActive: 'phase_door_active',
   NeverFlatFooted: 'never_flat_footed',
-  SplitDamageWithCaster: 'split_damage_with_caster'
+  SplitDamageWithCaster: 'split_damage_with_caster',
+  FiveFootStepProvokesAoo: 'five_foot_step_provokes_aoo',
+  ExtraFiveFootStepPerRound: 'extra_five_foot_step_per_round',
+  FreeCounterOncePerRound: 'free_counter_once_per_round',
+  ExplodingMaxDamageDice: 'exploding_max_damage_dice',
+  TakeElevenOncePerRound: 'take_eleven_once_per_round',
+  LethalSaveSurviveAt1Hp: 'lethal_save_survive_at_1hp'
 } as const;
 
 /** Canonical D&D 3.5e actor ground/terrain occupation semantic tags (`terrain:*`). */
@@ -643,7 +649,10 @@ export const DND35E_MANEUVER_KEY = {
   RuleCounterAllowsFreeStanceChange: 'counter_allows_free_stance_change',
   RuleAdaptiveStyleRefreshAll: 'adaptive_style_full_round_refresh_all',
   StatusDualBoostActive: 'dual_boost_active',
-  StatusDualStanceActive: 'dual_stance_active'
+  StatusDualStanceActive: 'dual_stance_active',
+  FreeCounterReactionKey: 'stance_free_counter',
+  TakeElevenReactionKey: 'stance_take_eleven',
+  ReactiveStackPrefix: 'maneuver_stack:'
 } as const;
 
 /** Canonical D&D 3.5e Magic of Incarnum pool, overlay, effect-prefix, and targeting constants. */

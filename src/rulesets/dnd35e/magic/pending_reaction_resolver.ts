@@ -14,11 +14,16 @@ import { IntentType } from '../../../types/intents/intent.enum.ts';
 import { consumeStandardActionFromBudget } from '../action_economy.ts';
 import { commitCapabilityActionCost } from '../capabilities/capability_action_economy.ts';
 import { applyImmediateManeuverBuffEffect } from '../capabilities/capability_effect_bridge.ts';
-import { resolveDnD35eMeleeAttack } from '../cartridge/dnd35e_combat_adapter.ts';
+import {
+  executeDnD35eTouchCounterAttack,
+  resolveActorShieldAcBonus,
+  resolveDnD35eMeleeAttack
+} from '../cartridge/dnd35e_combat_adapter.ts';
 import { evaluateDnD35eEntityDAG } from '../cartridge/dnd35e_dag_adapter.ts';
 import { isEntityCurrentlyOnTurn } from '../cartridge/action_budget_hydration.ts';
 import {
   executeIncomingReactionOption,
+  findBestApproachTile,
   findBestEvadeTile,
   tryDischargeActiveStatusReaction
 } from '../combat/immediate_reactions.ts';
@@ -39,17 +44,20 @@ import { resumeDeferredSpellCast } from './spell_cast_resolver.ts';
 function buildDeferredMartialCounterHooks(): MartialCounterExecutionHooks {
   return {
     findBestEvadeTile,
+    findBestApproachTile,
     resolveMeleeAttackBonus: (s, rId) => {
       const ev = evaluateDnD35eEntityDAG(s, rId);
       return ev?.attackRoutine.strikes[0]?.attackBonus ?? ev?.dagResult.effectiveBab ?? 0;
     },
     resolveSkillBonus: getDnD35eActorSkillModifier,
+    resolveShieldAcBonus: resolveActorShieldAcBonus,
     executeCounterAttack: (s, rId, tId) =>
       resolveDnD35eMeleeAttack(
         s,
         { type: IntentType.MeleeAttack, entityId: rId, defenderId: tId },
         { forceSingleStrike: true, skipActionBudgetCheck: true, skipOffTurnReactions: true }
       ),
+    executeTouchCounterAttack: executeDnD35eTouchCounterAttack,
     applyImmediateBuffEffect: applyImmediateManeuverBuffEffect
   };
 }
@@ -91,7 +99,8 @@ function replayDeferredMeleeAttack(
   ctx: Extract<PendingReactionDeferredContext, { readonly kind: 'incoming_attack' }>,
   overrideDefenderId?: EntityId,
   overrideIncomingDamageMultiplier?: number,
-  defenseAcFloor?: number
+  defenseAcFloor?: number,
+  extraDefenderAcBonus?: number
 ): GameState {
   const effectiveDefenderId = overrideDefenderId ?? ctx.defenderId;
   const effectiveMult = overrideIncomingDamageMultiplier ?? ctx.incomingDamageMultiplier;
@@ -100,11 +109,15 @@ function replayDeferredMeleeAttack(
     return executeDnD35eManeuverInitiation(state, ctx.attackerId, dsm.maneuverId, effectiveDefenderId, {
       skipOffTurnReactions: true,
       ...(defenseAcFloor !== undefined ? { defenseAcFloor } : {}),
+      ...(extraDefenderAcBonus !== undefined ? { extraDefenderAcBonus } : {}),
       ...(effectiveMult !== undefined ? { incomingDamageMultiplier: effectiveMult } : {}),
       ...(dsm.skipActionBudgetCheck !== undefined ? { skipActionBudgetCheck: dsm.skipActionBudgetCheck } : {}),
       ...(dsm.forcedAttackRoll !== undefined ? { forcedAttackRoll: dsm.forcedAttackRoll } : {}),
       ...(dsm.forcedPreAttackSkillRoll !== undefined ? { forcedPreAttackSkillRoll: dsm.forcedPreAttackSkillRoll } : {}),
-      ...(dsm.preferredHealRecipientId !== undefined ? { preferredHealRecipientId: dsm.preferredHealRecipientId } : {})
+      ...(dsm.preferredHealRecipientId !== undefined ? { preferredHealRecipientId: dsm.preferredHealRecipientId } : {}),
+      ...(dsm.skipChargeMovementOnReplay !== undefined
+        ? { skipChargeMovementOnReplay: dsm.skipChargeMovementOnReplay }
+        : {})
     }).state;
   }
   if (ctx.deferredDeckRecovery) {
@@ -132,7 +145,8 @@ function replayDeferredMeleeAttack(
       ...(ctx.skipActionBudgetCheck !== undefined ? { skipActionBudgetCheck: ctx.skipActionBudgetCheck } : {}),
       ...(ctx.interaction !== undefined ? { interaction: ctx.interaction } : {}),
       ...(effectiveMult !== undefined ? { incomingDamageMultiplier: effectiveMult } : {}),
-      ...(defenseAcFloor !== undefined ? { defenseAcFloor } : {})
+      ...(defenseAcFloor !== undefined ? { defenseAcFloor } : {}),
+      ...(extraDefenderAcBonus !== undefined ? { extraDefenderAcBonus } : {})
     }
   ).state;
 }
@@ -307,7 +321,14 @@ export function resolveDnD35ePendingReactionPrompt(state: GameState, chosenOptio
         if (counterRes.attackNegated || counterRes.defenderTeleportedOutOfReach) {
           return commitNegatedIncomingAttackCost(runningState, ctx);
         }
-        return replayDeferredMeleeAttack(runningState, ctx, undefined, undefined, counterRes.defenseAcFloor);
+        return replayDeferredMeleeAttack(
+          runningState,
+          ctx,
+          undefined,
+          undefined,
+          counterRes.defenseAcFloor,
+          counterRes.allyAcBonus
+        );
       }
       if (chosenOption.kind === 'discharge_status' && chosenOption.statusEffectId) {
         runningState = tryDischargeActiveStatusReaction(runningState, activeReactorId, prompt.trigger, {

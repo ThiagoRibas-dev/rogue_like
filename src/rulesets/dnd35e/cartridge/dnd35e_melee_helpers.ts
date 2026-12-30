@@ -128,6 +128,8 @@ export function prepareMeleeAttackCombatantsAndBudget(params: {
   readonly allowFullAttackOnCharge?: boolean | undefined;
   readonly forceSingleStrike: boolean | undefined;
   readonly dualWeaponStrike?: boolean | undefined;
+  readonly attackRoutineMode?:
+    'single' | 'dual_weapon' | 'full_attack' | 'double_full_attack' | 'iterative_avalanche' | undefined;
   readonly skipActionBudgetCheck: boolean | undefined;
   readonly attackerEffectTags?: ReadonlyArray<string> | undefined;
   readonly defenderEffectTags?: ReadonlyArray<string> | undefined;
@@ -138,6 +140,7 @@ export function prepareMeleeAttackCombatantsAndBudget(params: {
     defenderId,
     forceSingleStrike,
     dualWeaponStrike,
+    attackRoutineMode,
     skipActionBudgetCheck,
     attackerEffectTags,
     defenderEffectTags
@@ -237,14 +240,38 @@ export function prepareMeleeAttackCombatantsAndBudget(params: {
     attackerSelfTags.includes(DND35E_TRAIT_TAG.Pounce) ||
     attackerData.hasPounce === true;
   const isChargeAttack = params.isChargeAttack === true;
+  const effectiveMode = attackRoutineMode;
   const isFullAttack =
-    forceSingleStrike === true
-      ? false
-      : isChargeAttack
-        ? hasPounce || params.allowFullAttackOnCharge === true
-        : distanceMovedFt <= FIVE_FOOT_STEP_MAX_DISTANCE_FT && (actionBudget ? actionBudget.moveRemaining >= 1 : true);
+    effectiveMode === 'full_attack' || effectiveMode === 'double_full_attack' || effectiveMode === 'iterative_avalanche'
+      ? true
+      : forceSingleStrike === true
+        ? false
+        : isChargeAttack
+          ? hasPounce || params.allowFullAttackOnCharge === true
+          : distanceMovedFt <= FIVE_FOOT_STEP_MAX_DISTANCE_FT &&
+            (actionBudget ? actionBudget.moveRemaining >= 1 : true);
   let strikes: ReadonlyArray<DnD35ResolvedStrikeProfile>;
-  if (dualWeaponStrike === true) {
+  if (effectiveMode === 'double_full_attack') {
+    strikes = [...attackerEval.attackRoutine.strikes, ...attackerEval.attackRoutine.strikes];
+  } else if (effectiveMode === 'full_attack') {
+    strikes = attackerEval.attackRoutine.strikes;
+  } else if (effectiveMode === 'iterative_avalanche') {
+    const MAX_AVALANCHE_STRIKES = 12;
+    const AVALANCHE_CUMULATIVE_ATTACK_PENALTY = 4;
+    const baseStrike = attackerEval.attackRoutine.strikes[0];
+    if (baseStrike) {
+      const generated: DnD35ResolvedStrikeProfile[] = [];
+      for (let i = 0; i < MAX_AVALANCHE_STRIKES; i++) {
+        generated.push({
+          ...baseStrike,
+          attackBonus: baseStrike.attackBonus - i * AVALANCHE_CUMULATIVE_ATTACK_PENALTY
+        });
+      }
+      strikes = generated;
+    } else {
+      strikes = [];
+    }
+  } else if (dualWeaponStrike === true || effectiveMode === 'dual_weapon') {
     const firstPrimary = attackerEval.attackRoutine.strikes.find((s) => s.attackSource === 'manufactured_primary');
     const firstOffhand = attackerEval.attackRoutine.strikes.find((s) => s.attackSource === 'manufactured_offhand');
     strikes = [...(firstPrimary ? [firstPrimary] : []), ...(firstOffhand ? [firstOffhand] : [])];

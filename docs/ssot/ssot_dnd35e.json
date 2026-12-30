@@ -1796,6 +1796,43 @@
       "Do not duplicate or bypass exports from src/rulesets/dnd35e/combat/retaliation_resolver.ts."
     ]
   },
+  "src/rulesets/dnd35e/combat/stance_reactive_triggers.ts": {
+    "domain": "D&D 3.5e: Layer 5 — Combat, Maneuvers & Damage",
+    "tier": "tier2_cartridge",
+    "responsibility": "Collects and dispatches declarative DnD35ReactiveCombatTrigger entries from effect bundles, Antimagic-gated active martial stances, and active capability statuses.",
+    "canonicalEntryPoints": [
+      "collectActorReactiveCombatTriggers",
+      "resolveOnMissReactiveTriggers",
+      "resolveOnCritReactiveTriggers",
+      "resolveOnHitAllyStepTriggers",
+      "resolveOnDropReactiveTriggers"
+    ],
+    "ownershipBoundary": {
+      "includes": "Declarative reactive trigger collection and dispatch across miss, crit, hit-ally-step, and drop combat hooks.",
+      "excludes": "Spell aura retaliation damage (retaliation_resolver.ts) or ally free-attack orchestration (opportunist_reaction.ts)."
+    },
+    "antiPatterns": [
+      "Do not read TacticalDoctrine.activeStanceGroups directly; always gate stances via resolveActiveMartialStanceDefinitions."
+    ]
+  },
+  "src/rulesets/dnd35e/combat/stance_reactive_units.ts": {
+    "domain": "D&D 3.5e: Layer 5 — Combat, Maneuvers & Damage",
+    "tier": "tier2_cartridge",
+    "responsibility": "Self-contained polymorphic REACTIVE_COMBAT_TRIGGER_UNITS registry executing each DnD35ReactiveCombatTrigger variant (including on_drop_foe_effect via executeUnifiedCapabilityEffects).",
+    "canonicalEntryPoints": [
+      "ReactiveCombatTriggerEvent",
+      "ReactiveTriggerDispatchContext",
+      "ReactiveCombatTriggerUnit",
+      "REACTIVE_COMBAT_TRIGGER_UNITS"
+    ],
+    "ownershipBoundary": {
+      "includes": "Exhaustive polymorphic handler units for every DnD35ReactiveCombatTrigger kind.",
+      "excludes": "Trigger collection across ECS/stances/statuses (stance_reactive_triggers.ts)."
+    },
+    "antiPatterns": [
+      "Do not scatter if (trigger.kind === ...) checks in callers; dispatch through REACTIVE_COMBAT_TRIGGER_UNITS."
+    ]
+  },
   "src/rulesets/dnd35e/combat/opportunist_reaction.ts": {
     "domain": "D&D 3.5e: Layer 5 — Combat, Maneuvers & Damage",
     "tier": "tier2_cartridge",
@@ -4481,6 +4518,24 @@
     },
     "antiPatterns": [
       "Do not duplicate deck ownership lookup or maneuver stat bonus resolution across maneuver units."
+    ]
+  },
+  "src/rulesets/dnd35e/combat/maneuver_strike_modes.ts": {
+    "domain": "D&D 3.5e: Tome of Battle — Initiators & Maneuvers",
+    "tier": "tier2_cartridge",
+    "responsibility": "Modular Tome of Battle Strike mode helpers for pre-attack skill checks, multi-target reach selection, post-hit AoE bursts, and ranged-touch strike execution.",
+    "canonicalEntryPoints": [
+      "resolvePreAttackSkillCheckOutcome",
+      "resolveStrikeMultiTargets",
+      "executeManeuverPostHitAoe",
+      "executeManeuverRangedTouchStrike"
+    ],
+    "ownershipBoundary": {
+      "includes": "Strike mode helper routines composed by maneuver_strike_unit.ts and combat_exchange_pipeline.ts.",
+      "excludes": "Top-level maneuver initiation gating, charge movement, or deck expenditure."
+    },
+    "antiPatterns": [
+      "Do not import dnd35e_combat_adapter.ts here (import processDnD35eDamage directly from dnd35e_damage_processor.ts)."
     ]
   },
   "src/rulesets/dnd35e/combat/maneuver_strike_unit.ts": {

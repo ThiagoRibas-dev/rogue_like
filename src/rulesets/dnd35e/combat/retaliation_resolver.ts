@@ -9,6 +9,7 @@ import {
   type EquipmentComponent,
   type ItemComponent,
   type PositionComponent,
+  type StatusEffectsComponent,
   type TacticalDoctrineComponent
 } from '../../../types/components.types.ts';
 import type { EntityId, GameState } from '../../../types/game-state.types.ts';
@@ -17,9 +18,13 @@ import { evaluateDnD35eEntityDAG } from '../cartridge/dnd35e_dag_adapter.ts';
 import { canMakeAttackOfOpportunity, consumeAttackOfOpportunity, MAX_AOO_CHAIN_DEPTH } from '../action_economy.ts';
 import { buildBypassTag, DND35E_RULE_KEY, DR_BYPASS_KEY } from '../constants/protocol_keys.constants.ts';
 import { resolveEffectiveItemDefinition } from '../equipment/item_inheritance.ts';
+import { resolveActiveStatusCapabilitySource } from '../capabilities/capability_status_source.ts';
+import { isEntityInAntimagicZone } from '../magic/antimagic_zone.ts';
 import { evaluateActiveSpellAuraContributions } from '../magic/spell_aura_resolver.ts';
 import { evaluateSpellScalingRule, projectSpellEffectTags } from '../magic/spell_effects.ts';
 import { evaluateDiceExpression } from '../math/dice.ts';
+import { getCapabilityUnit, isOriginSuppressedByAntimagic } from '../modifiers/capability_units.ts';
+import { resolveActiveMartialStanceDefinitions } from './maneuver_stance_helpers.ts';
 import { isTargetWithinMeleeReach, measureFootprintToFootprintDistanceFt } from '../spatial/footprint_resolver.ts';
 import { FEET_PER_GRID_SQUARE } from '../spatial/grid_geometry.ts';
 import {
@@ -186,7 +191,7 @@ export function resolveRetaliationRiders(params: {
   };
 }
 
-function collectDirectSpellRetaliationRiders(
+function collectDirectCapabilityRetaliationRiders(
   state: GameState,
   defenderId: EntityId,
   defenderSelfTags: ReadonlyArray<string>
@@ -194,10 +199,10 @@ function collectDirectSpellRetaliationRiders(
   const sys = getDnD35SystemContent(state.campaign);
   if (!sys) return [];
   const defenderData = getDnD35EntityData(state, defenderId);
-  const directMods = (defenderData.statModifiers ?? []).filter((m) => m.targetStat === 'retaliation_rider_active');
-  if (directMods.length === 0) return [];
-
   const directRiders: ActiveRetaliationRiderEntry[] = [];
+  const inAntimagic = isEntityInAntimagicZone(state, defenderId);
+
+  const directMods = (defenderData.statModifiers ?? []).filter((m) => m.targetStat === 'retaliation_rider_active');
   for (const mod of directMods) {
     const path = mod.sourcePath ?? '';
     const segments = path.split('/');
@@ -231,6 +236,48 @@ function collectDirectSpellRetaliationRiders(
       unit
     });
   }
+
+  for (const stanceDef of resolveActiveMartialStanceDefinitions(state, defenderId, sys, inAntimagic)) {
+    for (const unit of stanceDef.effectUnits ?? []) {
+      if (unit.type !== 'retaliation_rider') continue;
+      if (unit.requiredStanceTag !== undefined && !defenderSelfTags.includes(unit.requiredStanceTag)) continue;
+      if (unit.condition && !matchesEntityTagCondition(unit.condition, defenderSelfTags, [], defenderSelfTags))
+        continue;
+      directRiders.push({
+        spellId: stanceDef.id,
+        spellName: stanceDef.name,
+        castId: `stance_${stanceDef.id}`,
+        casterLevel: Math.max(1, stanceDef.level),
+        unit
+      });
+    }
+  }
+
+  const statusComp = getComponent(state, defenderId, ComponentType.StatusEffects) as StatusEffectsComponent | undefined;
+  if (statusComp) {
+    for (const eff of statusComp.activeEffects) {
+      if (eff.duration <= 0 && eff.isPermanent !== true) continue;
+      const capSrc = resolveActiveStatusCapabilitySource(eff.effectId, sys, { sourcePath: eff.sourcePath });
+      if (!capSrc || capSrc.capabilityKind === 'spell') continue;
+      if (inAntimagic && getCapabilityUnit(capSrc.classification).isSuppressedInAntimagic(true)) continue;
+      if (inAntimagic && isOriginSuppressedByAntimagic(capSrc.classification)) continue;
+      for (const unit of capSrc.effectUnits) {
+        if (unit.type !== 'retaliation_rider') continue;
+        if (unit.requiredStanceTag !== undefined && !defenderSelfTags.includes(unit.requiredStanceTag)) continue;
+        if (unit.condition && !matchesEntityTagCondition(unit.condition, defenderSelfTags, [], defenderSelfTags)) {
+          continue;
+        }
+        directRiders.push({
+          spellId: capSrc.id,
+          spellName: capSrc.name,
+          castId: `status_${eff.effectId}`,
+          casterLevel: Math.max(1, eff.casterLevel ?? 1),
+          unit
+        });
+      }
+    }
+  }
+
   return directRiders;
 }
 
@@ -249,7 +296,7 @@ export function applyPostStrikeRetaliationPhase(
 ): GameState {
   const sysContent = getDnD35SystemContent(state.campaign) ?? undefined;
   const defenderAuraContrib = evaluateActiveSpellAuraContributions(state, defenderId, defenderSelfTags);
-  const directRiders = collectDirectSpellRetaliationRiders(state, defenderId, defenderSelfTags);
+  const directRiders = collectDirectCapabilityRetaliationRiders(state, defenderId, defenderSelfTags);
   const seenKeys = new Set<string>();
   const combinedRiders: ActiveRetaliationRiderEntry[] = [];
   for (const entry of [...defenderAuraContrib.retaliationRiders, ...directRiders]) {

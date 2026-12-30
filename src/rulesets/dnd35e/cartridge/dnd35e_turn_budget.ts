@@ -15,7 +15,7 @@ import { assertNever } from '../../../utils/assert.ts';
 import { getTileDefAt, isInMapBounds } from '../../../map/map_accessor.ts';
 import { resolveEffectiveItemDefinition } from '../equipment/item_inheritance.ts';
 import type { DnD35ItemDefinition } from '../types/dnd35e_system.types.ts';
-import { consumeActionCostFromBudget, consumeMovementStepFt } from '../action_economy.ts';
+import { consumeActionCostFromBudget, consumeMovementStepFt, takeFiveFootStep } from '../action_economy.ts';
 import { resolveDnD35eActorSpatialProfile } from '../spatial/footprint_resolver.ts';
 import { FEET_PER_GRID_SQUARE } from '../spatial/grid_geometry.ts';
 import { getDnD35EntityData, setDnD35EntityData } from '../srd_registry.ts';
@@ -24,10 +24,12 @@ import { consumeActiveSkillActionUse, resolveActiveSkillActionCost } from '../sk
 import { findDnD35eAbilityHandler, findDnD35eAbilityHandlerByTargetingVerb } from './ability_dispatch_registry.ts';
 import {
   computeActorTacticalLandSpeedFt,
+  executeActorFiveFootStep,
   FULL_ROUND_ENERGY_COST,
   hasEquippedQuickDrawContainer,
   hydrateEntityRoundActionBudget,
   isEntityCurrentlyOnTurn,
+  resolveActorMaxFiveFootStepsPerRound,
   resolveCrossbowReloadActionCost,
   resolveDrawWeaponActionCost,
   resolveRunSpeedMultiplier
@@ -35,10 +37,12 @@ import {
 
 export {
   computeActorTacticalLandSpeedFt,
+  executeActorFiveFootStep,
   FULL_ROUND_ENERGY_COST,
   hasEquippedQuickDrawContainer,
   hydrateEntityRoundActionBudget,
   isEntityCurrentlyOnTurn,
+  resolveActorMaxFiveFootStepsPerRound,
   resolveCrossbowReloadActionCost,
   resolveDrawWeaponActionCost,
   resolveRunSpeedMultiplier
@@ -466,13 +470,20 @@ export function resolveDnD35eActionEnergyCost(
         hasLargeHelplessObstacle && !isAirborneOrIncorporeal ? DIFFICULT_TERRAIN_MOVEMENT_MULTIPLIER : 1;
       const squeezingMultiplier = posAfter?.isSqueezing === true ? SQUEEZING_MOVEMENT_MULTIPLIER : 1;
       const stepMultiplier = terrainMultiplier * squeezingMultiplier * helplessObstacleMultiplier;
-      const stepResult = consumeMovementStepFt(
+      let stepResult = consumeMovementStepFt(
         currentBudget,
         actorSpeedFt,
         FEET_PER_GRID_SQUARE,
         stepMultiplier,
         isDiagonal
       );
+      if (!stepResult.allowed && currentBudget.fiveFootStepAvailable && stepMultiplier <= 1) {
+        stepResult = takeFiveFootStep(
+          currentBudget,
+          stepMultiplier,
+          resolveActorMaxFiveFootStepsPerRound(state, intent.entityId)
+        );
+      }
       if (!stepResult.allowed) return clearBudgetAndEndRound(state, intent.entityId, dndData);
       const prevMoveEnergy = currentBudget.rtwpMoveEnergySpentThisRound ?? 0;
       const targetCumulativeEnergy = Math.round(

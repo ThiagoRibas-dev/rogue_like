@@ -14,6 +14,7 @@ import {
 import { matchesEntityTagCondition } from '../../../systems/reaction.system.ts';
 import {
   ComponentType,
+  type PositionComponent,
   type TacticalDeckComponent,
   type TacticalDoctrineComponent
 } from '../../../types/components.types.ts';
@@ -24,9 +25,10 @@ import type {
   PendingReactionOption
 } from '../../../types/game-state.types.ts';
 import { isEntityCurrentlyOnTurn } from '../cartridge/action_budget_hydration.ts';
-import { DND35E_MANEUVER_KEY } from '../constants/protocol_keys.constants.ts';
+import { DND35E_MANEUVER_KEY, DND35E_RULE_KEY } from '../constants/protocol_keys.constants.ts';
 import { isEntityInAntimagicZone } from '../magic/antimagic_zone.ts';
 import { isOriginSuppressedByAntimagic } from '../modifiers/capability_units.ts';
+import { measureFootprintToFootprintDistanceFt } from '../spatial/footprint_resolver.ts';
 import type { DnD35ActionBudget, SaveType, StatModifier } from '../types/dnd35e.types.ts';
 import {
   getDnD35SystemContent,
@@ -73,6 +75,7 @@ function buildCommittedCounterResult(params: {
   readonly execRes: MartialCounterExecuteResult;
   readonly reactorId: EntityId;
   readonly nextBudget: DnD35ActionBudget | undefined;
+  readonly consumedFreeCounterLatch?: boolean | undefined;
   readonly deckId: string;
   readonly maneuverDef: DnD35ManeuverDefinition;
   readonly policyKey: string;
@@ -94,6 +97,7 @@ function buildCommittedCounterResult(params: {
       ? { replacementAllowAutoFailOnOne: execRes.replacementAllowAutoFailOnOne }
       : {}),
     ...(execRes.defenseAcFloor !== undefined ? { defenseAcFloor: execRes.defenseAcFloor } : {}),
+    ...(execRes.allyAcBonus !== undefined ? { allyAcBonus: execRes.allyAcBonus } : {}),
     defenderTeleportedOutOfReach: execRes.defenderTeleportedOutOfReach === true,
     attackNegated: execRes.attackNegated === true
   };
@@ -144,14 +148,19 @@ function evaluateCounterWindow(
     TacticalDeckComponent | undefined;
   if (!sysContent || !doctrine?.reactionPolicies || !deckComp) return baseNoop;
 
+  const reactorCtx = collectMartialCounterReactorContext(params.state, params.reactorId, sysContent);
+  const hasFreeCounterOncePerRound = reactorCtx.ruleOverrides.some(
+    (r) => r.ruleKey === DND35E_RULE_KEY.FreeCounterOncePerRound && r.value === true
+  );
   const isOnTurn = isEntityCurrentlyOnTurn(params.state, params.reactorId);
   const immCheck = validateImmediateOrSwiftAction(params.state, params.reactorId, 'immediate', {
     isOnTurn,
-    enforceMode: 'always'
+    enforceMode: 'always',
+    isMartialCounter: true,
+    hasFreeCounterOncePerRound
   });
   if (!immCheck.allowed) return baseNoop;
 
-  const reactorCtx = collectMartialCounterReactorContext(params.state, params.reactorId, sysContent);
   const inAntimagic = isEntityInAntimagicZone(params.state, params.reactorId);
 
   for (const [policyKey, policy] of Object.entries(doctrine.reactionPolicies)) {
@@ -168,6 +177,9 @@ function evaluateCounterWindow(
     const counterProfile = maneuverDef?.counterProfile;
     if (!maneuverDef || maneuverDef.maneuverType !== 'counter' || !counterProfile) continue;
     if (!matchesCounterWindow(counterProfile.triggerWindows, params.triggerWindow)) continue;
+    if (counterProfile.counterKind === 'reroll_attack_or_save' && counterProfile.rerollRollKind !== undefined) {
+      continue;
+    }
     if (inAntimagic && isOriginSuppressedByAntimagic(maneuverDef.classification)) continue;
     if (
       maneuverDef.initiationCondition &&
@@ -232,6 +244,7 @@ function evaluateCounterWindow(
       execRes,
       reactorId: params.reactorId,
       nextBudget: immCheck.nextBudget,
+      consumedFreeCounterLatch: immCheck.consumedFreeCounterLatch,
       deckId: owningDeck.deckId,
       maneuverDef,
       policyKey,
@@ -283,14 +296,19 @@ export function executeDeferredMartialCounterOption(
     : undefined;
   if (!sysContent || !maneuverDef || !counterProfile || !owningDeck) return baseNoop;
 
+  const reactorCtx = collectMartialCounterReactorContext(params.state, params.reactorId, sysContent);
+  const hasFreeCounterOncePerRound = reactorCtx.ruleOverrides.some(
+    (r) => r.ruleKey === DND35E_RULE_KEY.FreeCounterOncePerRound && r.value === true
+  );
   const isOnTurn = isEntityCurrentlyOnTurn(params.state, params.reactorId);
   const immCheck = validateImmediateOrSwiftAction(params.state, params.reactorId, 'immediate', {
     isOnTurn,
-    enforceMode: 'always'
+    enforceMode: 'always',
+    isMartialCounter: true,
+    hasFreeCounterOncePerRound
   });
   if (!immCheck.allowed) return baseNoop;
 
-  const reactorCtx = collectMartialCounterReactorContext(params.state, params.reactorId, sysContent);
   if (
     isEntityInAntimagicZone(params.state, params.reactorId) &&
     isOriginSuppressedByAntimagic(maneuverDef.classification)
@@ -320,10 +338,138 @@ export function executeDeferredMartialCounterOption(
     execRes,
     reactorId: params.reactorId,
     nextBudget: immCheck.nextBudget,
+    consumedFreeCounterLatch: immCheck.consumedFreeCounterLatch,
     deckId: owningDeck.deckId,
     maneuverDef,
     policyKey: params.policyKey,
     switchToStanceId: params.switchToStanceId,
     sysContent
   });
+}
+
+/** Evaluates armed ally-protecting martial counters (`counterProfile.allyRangeFt !== undefined`). */
+export function evaluateAllyMartialCounter(
+  params: CounterEvalCommonParams & {
+    readonly allyId: EntityId;
+    readonly defenderId: EntityId;
+    readonly attackerId: EntityId;
+    readonly triggerWindow: 'before_melee_attack' | 'before_any_attack';
+  }
+): MartialCounterEvaluationResult {
+  const baseNoop = EMPTY_COUNTER_RESULT(params.state);
+  const sysContent = getDnD35SystemContent(params.state.campaign);
+  const doctrine = getComponent(params.state, params.allyId, ComponentType.TacticalDoctrine) as
+    TacticalDoctrineComponent | undefined;
+  const deckComp = getComponent(params.state, params.allyId, ComponentType.TacticalDeck) as
+    TacticalDeckComponent | undefined;
+  if (!sysContent || !doctrine?.reactionPolicies || !deckComp) return baseNoop;
+
+  const allyPos = getComponent(params.state, params.allyId, ComponentType.Position) as PositionComponent | undefined;
+  const defPos = getComponent(params.state, params.defenderId, ComponentType.Position) as PositionComponent | undefined;
+  const reactorCtx = collectMartialCounterReactorContext(params.state, params.allyId, sysContent);
+  const hasFreeCounterOncePerRound = reactorCtx.ruleOverrides.some(
+    (r) => r.ruleKey === DND35E_RULE_KEY.FreeCounterOncePerRound && r.value === true
+  );
+  const isOnTurn = isEntityCurrentlyOnTurn(params.state, params.allyId);
+  const immCheck = validateImmediateOrSwiftAction(params.state, params.allyId, 'immediate', {
+    isOnTurn,
+    enforceMode: 'always',
+    isMartialCounter: true,
+    hasFreeCounterOncePerRound
+  });
+  if (!immCheck.allowed) return baseNoop;
+
+  const inAntimagic = isEntityInAntimagicZone(params.state, params.allyId);
+  for (const [policyKey, policy] of Object.entries(doctrine.reactionPolicies)) {
+    if (!policy.enabled || !matchesCounterWindow([policy.trigger as DnD35CounterTriggerWindow], params.triggerWindow)) {
+      continue;
+    }
+    const { eligible, mode } = resolveReactionPolicyMode(policy, 'auto_trigger');
+    if (!eligible) continue;
+    const maneuverId = policyKey.startsWith(DND35E_MANEUVER_KEY.EffectPrefixManeuver)
+      ? policyKey.slice(DND35E_MANEUVER_KEY.EffectPrefixManeuver.length)
+      : policyKey;
+    const maneuverDef = sysContent.maneuvers?.[maneuverId];
+    const counterProfile = maneuverDef?.counterProfile;
+    if (!maneuverDef || maneuverDef.maneuverType !== 'counter' || !counterProfile) continue;
+    if (counterProfile.allyRangeFt === undefined) continue;
+    if (!matchesCounterWindow(counterProfile.triggerWindows, params.triggerWindow)) continue;
+    if (inAntimagic && isOriginSuppressedByAntimagic(maneuverDef.classification)) continue;
+    if (allyPos && defPos) {
+      const distFt = measureFootprintToFootprintDistanceFt(
+        allyPos.x,
+        allyPos.y,
+        allyPos.footprintWidth ?? 1,
+        allyPos.footprintHeight ?? 1,
+        defPos.x,
+        defPos.y,
+        defPos.footprintWidth ?? 1,
+        defPos.footprintHeight ?? 1
+      );
+      if (distFt > counterProfile.allyRangeFt) continue;
+    }
+    const owningDeck = Object.values(deckComp.decks).find((d) => d.grantedIds.includes(maneuverId));
+    if (!owningDeck) continue;
+    const il = computeClassInitiatorLevel(
+      reactorCtx.rawDnd.tracks,
+      owningDeck.ownerClassId ?? 'martial_study',
+      sysContent
+    );
+    const unit = MARTIAL_COUNTER_UNITS[counterProfile.counterKind];
+    const unitCtx = createUnitContext(
+      { ...params, reactorId: params.allyId },
+      maneuverDef,
+      counterProfile,
+      il,
+      reactorCtx.selfTags,
+      reactorCtx.statModifiers,
+      isOnTurn
+    );
+    if (!unit.canTrigger(unitCtx)) continue;
+    if (
+      mode === 'auto_pause_prompt' &&
+      params.allowAutoPausePrompt !== false &&
+      params.deferredContext !== undefined &&
+      isPlayerOrCompanionReactor(params.state, params.allyId) &&
+      !params.state.pendingReactionPrompt
+    ) {
+      const allyName = resolveEntityDisplayName(params.state, params.allyId, 'Ally');
+      const defName = resolveEntityDisplayName(params.state, params.defenderId, 'Ally');
+      const opt: PendingReactionOption = {
+        optionId: `maneuver:${params.allyId}:${maneuverId}`,
+        reactionKey: policyKey,
+        label: `Initiate ${maneuverDef.name}`,
+        detail: `Immediate Counter — Protect ${defName} with ${maneuverDef.name}`,
+        actionCost: 'immediate',
+        kind: 'maneuver_counter',
+        reactorId: params.allyId,
+        maneuverId,
+        ...(params.switchToStanceId !== undefined ? { switchToStanceId: params.switchToStanceId } : {})
+      };
+      const paused = raisePendingReactionPrompt(params.state, {
+        reactorId: params.allyId,
+        trigger: params.triggerWindow,
+        title: `Ally Counter Opportunity (${allyName})`,
+        summary: `Protect ${defName} with ${maneuverDef.name}?`,
+        options: [opt],
+        deferredContext: params.deferredContext,
+        logDetail: `Protect ${defName} with ${maneuverDef.name}?`
+      });
+      return { ...baseNoop, state: paused, promptedForReaction: true };
+    }
+    const execRes = unit.execute(unitCtx);
+    if (!execRes.success) continue;
+    return buildCommittedCounterResult({
+      execRes,
+      reactorId: params.allyId,
+      nextBudget: immCheck.nextBudget,
+      consumedFreeCounterLatch: immCheck.consumedFreeCounterLatch,
+      deckId: owningDeck.deckId,
+      maneuverDef,
+      policyKey,
+      switchToStanceId: params.switchToStanceId,
+      sysContent
+    });
+  }
+  return baseNoop;
 }

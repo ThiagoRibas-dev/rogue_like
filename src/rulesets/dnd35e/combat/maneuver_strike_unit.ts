@@ -18,17 +18,22 @@ import { executeUnifiedCapabilityEffects } from '../capabilities/capability_effe
 import { processDnD35eDamage, resolveDnD35eMeleeAttack } from '../cartridge/dnd35e_combat_adapter.ts';
 import { evaluateDnD35eEntityDAG } from '../cartridge/dnd35e_dag_adapter.ts';
 import { DND35E_MANEUVER_KEY, DR_BYPASS_KEY } from '../constants/protocol_keys.constants.ts';
-import { rollD20 } from '../math/dice.ts';
 import { aggregateProgressionChassis } from '../progression.ts';
-import { getDnD35eActorSkillModifier } from '../skills/trade_social_checks.ts';
 import { isTargetWithinMeleeReach } from '../spatial/footprint_resolver.ts';
 import { resolveAoESaveTargetIds } from './aoe_save_payload_engine.ts';
-import type { StrikeManeuverOverlay } from './combat_exchange_pipeline.ts';
+import { executeDnD35eChargeAction } from './charge_resolver.ts';
+import type { StrikeManeuverOverlay } from './strike_on_hit_effects.ts';
+import {
+  executeManeuverRangedTouchStrike,
+  resolvePreAttackSkillCheckOutcome,
+  resolveStrikeMultiTargets
+} from './maneuver_strike_modes.ts';
+import { isHostile } from '../../../utils/faction.ts';
 import {
   blockManeuverInitiation,
   checkInitiationActionCost,
+  resolveManeuverSaveAbilityMod,
   resolveManeuverStatBonus,
-  resolveMentalSaveAbilityMod,
   resolveOwningDeckAndIl,
   type ManeuverInitiationResult,
   type ManeuverTypeExecutionContext
@@ -47,7 +52,7 @@ function executeAoEStrike(
   const strikeTags = ['maneuver:strike', `discipline:${maneuverDef.discipline}`];
   const actorEval = evaluateDnD35eEntityDAG(state, actorId);
   const saveDcBonus = resolveManeuverStatBonus(actorEval, 'maneuver_save_dc', strikeTags);
-  const abilityMod = resolveMentalSaveAbilityMod(actorEval);
+  const abilityMod = resolveManeuverSaveAbilityMod(actorEval, maneuverDef.saveDcAbility);
   const saveDc = 10 + maneuverDef.level + abilityMod + saveDcBonus + (strikeProfile?.aoeSaveDcBonus ?? 0);
   const aoeShape = maneuverDef.aoeShape ?? 'cone';
   const aoeRangeFt = maneuverDef.aoeRadiusFt ?? 30;
@@ -55,13 +60,16 @@ function executeAoEStrike(
     x: 0,
     y: 0
   };
-  const targetIds = resolveAoESaveTargetIds(state, {
+  let targetIds = resolveAoESaveTargetIds(state, {
     attackerId: actorId,
     shape: aoeShape,
     rangeFt: aoeRangeFt,
     targetPos: options?.targetPos,
     useGeometricShapeTiles: true
   });
+  if (strikeProfile?.aoeExcludeAllyTags === true) {
+    targetIds = targetIds.filter((tid) => tid !== actorId && isHostile(state, actorId, tid));
+  }
   const saveType = strikeProfile?.aoeSaveType ?? maneuverDef.saveType ?? 'ref';
   const rawSaveEffect = strikeProfile?.aoeSaveEffect ?? maneuverDef.saveEffect ?? 'half';
   const saveEffect: 'negates' | 'half' | 'partial' | 'none' = rawSaveEffect === 'none' ? 'none' : rawSaveEffect;
@@ -123,7 +131,7 @@ function executeAoEStrike(
   return { state: nextState, success: true };
 }
 
-/** Executes a Tome of Battle melee or AoE Strike maneuver under Rule #22 `Validate → Execute → Commit`. */
+/** Executes a Tome of Battle melee, charge, ranged-touch, or AoE Strike maneuver under Rule #22 `Validate → Execute → Commit`. */
 export function executeStrikeUnit(ctx: ManeuverTypeExecutionContext): ManeuverInitiationResult {
   const { state, actorId, maneuverDef, rawDnd, sysContent, targetEntityId, options } = ctx;
   const strikeTags = ['maneuver:strike', `discipline:${maneuverDef.discipline}`];
@@ -141,6 +149,9 @@ export function executeStrikeUnit(ctx: ManeuverTypeExecutionContext): ManeuverIn
   }
 
   const strikeProfile = maneuverDef.strikeProfile;
+  if (strikeProfile?.rangedTouchAttack === true) {
+    return executeManeuverRangedTouchStrike(ctx, deckId, initiatorLevel, costGate);
+  }
   if (
     strikeProfile?.aoeDamageDice !== undefined ||
     (maneuverDef.aoeShape !== undefined && AOE_MANEUVER_SHAPES.has(maneuverDef.aoeShape))
@@ -172,14 +183,17 @@ export function executeStrikeUnit(ctx: ManeuverTypeExecutionContext): ManeuverIn
     );
   }
 
-  const reachCheck = isTargetWithinMeleeReach(state, actorId, targetEntityId, attackerEval);
-  if (!reachCheck.inReach) {
-    return blockManeuverInitiation(
-      state,
-      actorId,
-      'Out of Reach',
-      `${maneuverDef.name}: target is out of melee reach (${reachCheck.distanceFt} ft; reach ${reachCheck.band.maxReachFt} ft).`
-    );
+  const hasChargeProfile = strikeProfile?.chargeProfile !== undefined;
+  if (!hasChargeProfile) {
+    const reachCheck = isTargetWithinMeleeReach(state, actorId, targetEntityId, attackerEval);
+    if (!reachCheck.inReach) {
+      return blockManeuverInitiation(
+        state,
+        actorId,
+        'Out of Reach',
+        `${maneuverDef.name}: target is out of melee reach (${reachCheck.distanceFt} ft; reach ${reachCheck.band.maxReachFt} ft).`
+      );
+    }
   }
 
   if (strikeProfile?.dualWeaponStrike?.requireTwoWeapons) {
@@ -195,97 +209,169 @@ export function executeStrikeUnit(ctx: ManeuverTypeExecutionContext): ManeuverIn
     }
   }
 
-  let preCheckFlatFooted = false;
-  let preCheckExtraDice: string | undefined;
-  let preCheckAttackPenalty = 0;
-  let preCheckLog: { readonly text: string; readonly category: MessageLogCategory } | undefined;
-  const preSkillCheck = strikeProfile?.preAttackSkillCheck;
-  if (preSkillCheck) {
-    const defenderEval = evaluateDnD35eEntityDAG(state, targetEntityId);
-    const targetCheckDc = defenderEval?.dagResult.acBreakdown.fullAC ?? 10;
-    const skillMod = getDnD35eActorSkillModifier(state, actorId, preSkillCheck.skillId);
-    const skillRoll = rollD20('skill_check', skillMod, options?.forcedPreAttackSkillRoll);
-    if (skillRoll.total >= targetCheckDc) {
-      preCheckFlatFooted = preSkillCheck.onSuccessFlatFooted;
-      preCheckExtraDice = preSkillCheck.onSuccessExtraDamageDice;
-      preCheckLog = {
-        text: `${maneuverDef.name} (${preSkillCheck.skillId} ${skillRoll.total} vs AC ${targetCheckDc}): Success!`,
-        category: MessageLogCategory.CombatHit
-      };
-    } else {
-      preCheckAttackPenalty = preSkillCheck.onFailureAttackPenalty;
-      preCheckLog = {
-        text: `${maneuverDef.name} (${preSkillCheck.skillId} ${skillRoll.total} vs AC ${targetCheckDc}): Failed (${preCheckAttackPenalty} attack penalty).`,
-        category: MessageLogCategory.CombatMiss
-      };
-    }
+  const preCheck = resolvePreAttackSkillCheckOutcome(state, actorId, targetEntityId, maneuverDef, options);
+  if (preCheck.negated) {
+    let failState = state;
+    if (preCheck.log !== undefined) failState = addMessage(failState, preCheck.log.text, preCheck.log.category);
+    failState = expendTacticalDeckCard(failState, actorId, deckId, maneuverDef.id).state;
+    failState = commitCapabilityActionCost(failState, actorId, maneuverDef.actionCost as CapabilityActionCost, {
+      skipActionBudgetCheck: options?.skipActionBudgetCheck,
+      consumedDualBoostLatch: costGate.consumedDualBoostLatch
+    });
+    return { state: failState, success: true };
   }
 
   const extraFlatAttack = resolveManeuverStatBonus(attackerEval, 'maneuver_strike_attack', strikeTags);
-  const extraFlatDamage = resolveManeuverStatBonus(attackerEval, 'maneuver_strike_damage', strikeTags);
+  const extraFlatDamage =
+    (strikeProfile?.extraFlatDamage ?? 0) +
+    resolveManeuverStatBonus(attackerEval, 'maneuver_strike_damage', strikeTags);
   const saveDcBonus = resolveManeuverStatBonus(attackerEval, 'maneuver_save_dc', strikeTags);
   const combinedAttackOffset =
-    preCheckAttackPenalty + (strikeProfile?.dualWeaponStrike?.attackPenaltyAll ?? 0) + extraFlatAttack;
-  const effectiveExtraDamageDice = preCheckExtraDice ?? strikeProfile?.extraDamageDice;
+    preCheck.attackBonusOffset +
+    (strikeProfile?.dualWeaponStrike?.attackPenaltyAll ?? 0) +
+    (strikeProfile?.attackPenaltyAll ?? 0) +
+    (strikeProfile?.attackBonusAll ?? 0) +
+    extraFlatAttack;
+  const effectiveExtraDamageDice = preCheck.extraDamageDice ?? strikeProfile?.extraDamageDice;
+  const combinedDamageMult = (strikeProfile?.damageMultiplier ?? 1) * (preCheck.damageMultiplier ?? 1);
+  const routineMode = strikeProfile?.attackRoutineMode ?? (strikeProfile?.dualWeaponStrike ? 'dual_weapon' : 'single');
 
   const strikeOverlay: StrikeManeuverOverlay = {
     maneuverId: maneuverDef.id,
     maneuverName: maneuverDef.name,
     initiatorLevel,
     disciplineId: maneuverDef.discipline,
+    level: maneuverDef.level,
+    classification: maneuverDef.classification,
+    ...(maneuverDef.saveType ?? strikeProfile?.saveType
+      ? { saveType: maneuverDef.saveType ?? strikeProfile?.saveType }
+      : {}),
+    ...(maneuverDef.saveEffect ?? strikeProfile?.saveEffect
+      ? { saveEffect: maneuverDef.saveEffect ?? strikeProfile?.saveEffect }
+      : {}),
+    ...(maneuverDef.saveDcAbility !== undefined ? { saveDcAbility: maneuverDef.saveDcAbility } : {}),
     ...(effectiveExtraDamageDice !== undefined ? { extraDamageDice: effectiveExtraDamageDice } : {}),
     ...(extraFlatDamage !== 0 ? { extraFlatDamage } : {}),
+    ...(combinedDamageMult !== 1 ? { damageMultiplier: combinedDamageMult } : {}),
     ...(saveDcBonus !== 0 ? { saveDcBonus } : {}),
     extraBypassTags: strikeProfile?.bypassesAllDrAndHardness ? [DR_BYPASS_KEY.All] : [],
+    ...(strikeProfile?.bypassDamageReductionTypes?.length
+      ? { bypassDamageReductionTypes: strikeProfile.bypassDamageReductionTypes }
+      : {}),
+    ...(strikeProfile?.convertsAllWeaponDamageType !== undefined
+      ? { convertsAllWeaponDamageType: strikeProfile.convertsAllWeaponDamageType }
+      : {}),
+    ...(strikeProfile?.noStrengthBonus === true ? { noStrengthBonus: true } : {}),
+    ...(strikeProfile?.skillReplacesDamage !== undefined
+      ? { skillReplacesDamage: strikeProfile.skillReplacesDamage }
+      : {}),
+    ...(strikeProfile?.woundedTargetBonusDice !== undefined
+      ? { woundedTargetBonusDice: strikeProfile.woundedTargetBonusDice }
+      : {}),
+    ...(strikeProfile?.postHitAoe !== undefined ? { postHitAoe: strikeProfile.postHitAoe } : {}),
+    ...(maneuverDef.effectUnits?.length ? { effectUnits: maneuverDef.effectUnits } : {}),
+    ...(strikeProfile?.reactiveTriggers?.length ? { reactiveTriggers: strikeProfile.reactiveTriggers } : {}),
     ...(strikeProfile?.onHitTargetStatus !== undefined ? { onHitTargetStatus: strikeProfile.onHitTargetStatus } : {}),
     ...(strikeProfile?.onHitHeal !== undefined ? { onHitHeal: strikeProfile.onHitHeal } : {}),
     ...(strikeProfile?.touchAttackOnly === true ? { touchAttackOnly: true } : {}),
     ...(strikeProfile?.dealsNoHpDamage === true ? { dealsNoHpDamage: true } : {}),
     ...(strikeProfile?.weaponStrikeRiders?.length ? { weaponStrikeRiders: strikeProfile.weaponStrikeRiders } : {}),
-    ...(preCheckFlatFooted ? { targetFlatFootedForStrike: true } : {}),
+    ...(preCheck.flatFooted ? { targetFlatFootedForStrike: true } : {}),
     ...(combinedAttackOffset !== 0 ? { attackBonusOffset: combinedAttackOffset } : {}),
+    ...(options?.preferredHealRecipientId !== undefined
+      ? { preferredHealRecipientId: options.preferredHealRecipientId }
+      : {}),
+    ...(options?.forcedSaveRoll !== undefined ? { forcedSaveRoll: options.forcedSaveRoll } : {}),
+    ...(options?.forcedDamageRolls !== undefined ? { forcedDamageRolls: options.forcedDamageRolls } : {})
+  };
+
+  const deferredStrikeManeuver = {
+    deckId,
+    maneuverId: maneuverDef.id,
+    actionCost: maneuverDef.actionCost,
+    ...(costGate.consumedDualBoostLatch ? { consumedDualBoostLatch: true } : {}),
+    ...(options?.skipActionBudgetCheck === true ? { skipActionBudgetCheck: true } : {}),
+    ...(options?.forcedAttackRoll !== undefined ? { forcedAttackRoll: options.forcedAttackRoll } : {}),
+    ...(options?.forcedPreAttackSkillRoll !== undefined
+      ? { forcedPreAttackSkillRoll: options.forcedPreAttackSkillRoll }
+      : {}),
     ...(options?.preferredHealRecipientId !== undefined
       ? { preferredHealRecipientId: options.preferredHealRecipientId }
       : {})
   };
 
-  const meleeRes = resolveDnD35eMeleeAttack(
-    state,
-    { type: IntentType.MeleeAttack, entityId: actorId, defenderId: targetEntityId },
-    {
+  if (strikeProfile?.chargeProfile) {
+    const chargeRes = executeDnD35eChargeAction(state, actorId, targetEntityId, {
+      ...(options?.chargeWaypointPos
+        ? { waypointPos: { x: options.chargeWaypointPos.x, y: options.chargeWaypointPos.y } }
+        : {}),
+      chargeProfileOverride: strikeProfile.chargeProfile,
+      ...(options?.skipChargeMovementOnReplay === true ? { skipChargeMovementOnReplay: true } : {}),
       skipActionBudgetCheck: true,
-      forceSingleStrike: strikeProfile?.dualWeaponStrike === undefined,
-      ...(strikeProfile?.dualWeaponStrike !== undefined ? { dualWeaponStrike: true } : {}),
-      allowStructuralTarget: strikeProfile?.allowStructuralTarget ?? false,
-      enforceReach: true,
       strikeOverlay,
+      attackRoutineMode: routineMode,
       ...(options?.skipOffTurnReactions === true ? { skipOffTurnReactions: true } : {}),
       ...(options?.defenseAcFloor !== undefined ? { defenseAcFloor: options.defenseAcFloor } : {}),
+      ...(options?.extraDefenderAcBonus !== undefined ? { extraDefenderAcBonus: options.extraDefenderAcBonus } : {}),
       ...(options?.incomingDamageMultiplier !== undefined
         ? { incomingDamageMultiplier: options.incomingDamageMultiplier }
         : {}),
       ...(options?.forcedAttackRoll !== undefined ? { forcedAttackRoll: options.forcedAttackRoll } : {}),
-      deferredStrikeManeuver: {
-        deckId,
-        maneuverId: maneuverDef.id,
-        actionCost: maneuverDef.actionCost,
-        ...(costGate.consumedDualBoostLatch ? { consumedDualBoostLatch: true } : {}),
-        ...(options?.skipActionBudgetCheck === true ? { skipActionBudgetCheck: true } : {}),
-        ...(options?.forcedAttackRoll !== undefined ? { forcedAttackRoll: options.forcedAttackRoll } : {}),
-        ...(options?.forcedPreAttackSkillRoll !== undefined
-          ? { forcedPreAttackSkillRoll: options.forcedPreAttackSkillRoll }
-          : {}),
-        ...(options?.preferredHealRecipientId !== undefined
-          ? { preferredHealRecipientId: options.preferredHealRecipientId }
-          : {})
-      }
-    }
-  );
-  if (!meleeRes.success) return { state: meleeRes.state, success: false };
-  if (meleeRes.deferred === true) return { state: meleeRes.state, success: true, deferred: true };
+      ...(options?.forcedDamageRolls !== undefined ? { forcedDamageRolls: options.forcedDamageRolls } : {}),
+      deferredStrikeManeuver
+    });
+    if (!chargeRes.success) return { state: chargeRes.state, success: false };
+    if (chargeRes.deferred === true) return { state: chargeRes.state, success: true, deferred: true };
+    let runningState = chargeRes.state;
+    if (preCheck.log !== undefined) runningState = addMessage(runningState, preCheck.log.text, preCheck.log.category);
+    runningState = expendTacticalDeckCard(runningState, actorId, deckId, maneuverDef.id).state;
+    runningState = commitCapabilityActionCost(runningState, actorId, maneuverDef.actionCost as CapabilityActionCost, {
+      skipActionBudgetCheck: options?.skipActionBudgetCheck,
+      consumedDualBoostLatch: costGate.consumedDualBoostLatch
+    });
+    return { state: processDnD35eDamage(runningState), success: true };
+  }
 
-  let runningState = meleeRes.state;
-  if (preCheckLog !== undefined) runningState = addMessage(runningState, preCheckLog.text, preCheckLog.category);
+  const targetList = resolveStrikeMultiTargets(
+    state,
+    actorId,
+    targetEntityId,
+    strikeProfile?.multiTargetMode ?? 'single',
+    attackerEval
+  );
+  let runningState = state;
+  let anySucceeded = false;
+  for (let i = 0; i < targetList.length; i++) {
+    const tid = targetList[i]!;
+    const meleeRes = resolveDnD35eMeleeAttack(
+      runningState,
+      { type: IntentType.MeleeAttack, entityId: actorId, defenderId: tid },
+      {
+        skipActionBudgetCheck: true,
+        forceSingleStrike: routineMode === 'single',
+        ...(routineMode === 'dual_weapon' ? { dualWeaponStrike: true } : {}),
+        attackRoutineMode: routineMode,
+        allowStructuralTarget: strikeProfile?.allowStructuralTarget ?? false,
+        enforceReach: true,
+        strikeOverlay,
+        ...(i > 0 || options?.skipOffTurnReactions === true ? { skipOffTurnReactions: true } : {}),
+        ...(options?.defenseAcFloor !== undefined ? { defenseAcFloor: options.defenseAcFloor } : {}),
+        ...(options?.extraDefenderAcBonus !== undefined ? { extraDefenderAcBonus: options.extraDefenderAcBonus } : {}),
+        ...(options?.incomingDamageMultiplier !== undefined
+          ? { incomingDamageMultiplier: options.incomingDamageMultiplier }
+          : {}),
+        ...(options?.forcedAttackRoll !== undefined ? { forcedAttackRoll: options.forcedAttackRoll } : {}),
+        ...(options?.forcedDamageRolls !== undefined ? { forcedDamageRolls: options.forcedDamageRolls } : {}),
+        ...(i === 0 ? { deferredStrikeManeuver } : {})
+      }
+    );
+    runningState = meleeRes.state;
+    if (meleeRes.deferred === true) return { state: runningState, success: true, deferred: true };
+    if (meleeRes.success) anySucceeded = true;
+  }
+  if (!anySucceeded) return { state: runningState, success: false };
+
+  if (preCheck.log !== undefined) runningState = addMessage(runningState, preCheck.log.text, preCheck.log.category);
   runningState = expendTacticalDeckCard(runningState, actorId, deckId, maneuverDef.id).state;
   runningState = commitCapabilityActionCost(runningState, actorId, maneuverDef.actionCost as CapabilityActionCost, {
     skipActionBudgetCheck: options?.skipActionBudgetCheck,

@@ -124,7 +124,11 @@ export function resolveActiveStatusCapabilitySource(
         id: man.id,
         name: man.name,
         classification: man.classification,
-        effectBundle: man.boostProfile?.effectBundle ?? man.counterProfile?.effectBundle,
+        effectBundle:
+          man.boostProfile?.effectBundle ??
+          man.counterProfile?.effectBundle ??
+          man.utilityProfile?.effectBundle ??
+          man.stanceProfile?.effectBundle,
         effectUnits: [...(man.effectUnits ?? []), ...(man.counterProfile?.effectUnits ?? [])],
         extraRuleOverrides: man.stanceProfile?.ruleOverrides,
         extraWeaponStrikeRiders: [

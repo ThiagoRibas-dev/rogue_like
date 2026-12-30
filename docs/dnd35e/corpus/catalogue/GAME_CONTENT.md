@@ -29,7 +29,7 @@ This is the game-to-compendium view. It inventories the live Tier-3 registries u
 
 **Total reverse game-only artifacts validated (`reverse-gaps.jsonl`):** **311** (`items` `226`, `races` `28`, `domains` `22`, `spells` `19`, `classes` `7`, `templates` `7`, `feats` `2`, `psionic_powers` `0`).
 
-> **Note:** The registry artifact rows and `311` reverse-gap total above reflect the **M217 baseline snapshot** before Waves 222A–222D and M223 expanded `public/data/rulesets/dnd35e/` to **1,689** JSON files (`1,679` ruleset files validated by `run-validator.ts`; live `validate-audit-catalogue.ts` reports **`356`** reverse game-only artifacts). The **Campaign actors** row reflects the live `campaign-actor-evidence.jsonl` ledger (`828` records).
+> **Note:** The registry artifact rows and `311` reverse-gap total above reflect the **M217 baseline snapshot** before Waves 222A–222D and M223 expanded `public/data/rulesets/dnd35e/` to **1,689** JSON files (`1,679` ruleset files validated by `run-validator.ts`; live `validate-audit-catalogue.ts` reports **`356`** reverse game-only artifacts). The **Campaign actors** row reflects the live `campaign-actor-evidence.jsonl` ledger (`828` records). The [Maneuvers](game/maneuvers.md) partition was subsequently refreshed to **28** artifacts linked to the full 208-entry [`compendium/maneuvers/`](../compendium/maneuvers/README.md) tree.
 
 ## Interpretation
 

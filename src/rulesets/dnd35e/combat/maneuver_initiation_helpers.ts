@@ -23,10 +23,14 @@ export interface ManeuverInitiationOptions {
   readonly skipActionBudgetCheck?: boolean | undefined;
   readonly skipOffTurnReactions?: boolean | undefined;
   readonly defenseAcFloor?: number | undefined;
+  readonly extraDefenderAcBonus?: number | undefined;
   readonly incomingDamageMultiplier?: number | undefined;
   readonly targetPos?: { readonly x: number; readonly y: number; readonly z?: number | undefined } | undefined;
   readonly forcedSaveRoll?: number | undefined;
   readonly switchToStanceId?: string | undefined;
+  readonly forcedDamageRolls?: ReadonlyArray<number> | undefined;
+  readonly chargeWaypointPos?: { readonly x: number; readonly y: number; readonly z?: number | undefined } | undefined;
+  readonly skipChargeMovementOnReplay?: boolean | undefined;
 }
 
 /** Result returned by every `ManeuverTypeUnit` and `executeDnD35eManeuverInitiation`. */
@@ -113,6 +117,44 @@ export function resolveMentalSaveAbilityMod(actorEval: DnD35EntityDAGResult | nu
   const mods = actorEval?.dagResult.effectiveAbilityModifiers;
   if (!mods) return 0;
   return mods.wis ?? Math.max(mods.int ?? 0, mods.cha ?? 0);
+}
+
+/** Resolves the initiating actor's governing ability modifier for a maneuver save DC (`saveDcAbility` override or default mental stat). */
+export function resolveManeuverSaveAbilityMod(
+  actorEval: DnD35EntityDAGResult | null | undefined,
+  saveDcAbility?: DnD35ManeuverDefinition['saveDcAbility']
+): number {
+  const mods = actorEval?.dagResult.effectiveAbilityModifiers;
+  if (!mods) return 0;
+  if (saveDcAbility === 'highest_str_dex') {
+    return Math.max(mods.str ?? 0, mods.dex ?? 0);
+  }
+  if (saveDcAbility !== undefined) {
+    return mods[saveDcAbility] ?? 0;
+  }
+  return resolveMentalSaveAbilityMod(actorEval);
+}
+
+/** Resolves a maneuver's effective range in feet from `rangeFt`, `range`, and initiator level. */
+export function resolveManeuverRangeFt(
+  maneuverDef: DnD35ManeuverDefinition,
+  initiatorLevel: number,
+  meleeReachFt = 5
+): number {
+  if (maneuverDef.rangeFt !== undefined) return maneuverDef.rangeFt;
+  switch (maneuverDef.range) {
+    case 'personal':
+      return 0;
+    case 'touch':
+    case 'melee_attack':
+      return meleeReachFt;
+    case 'close':
+      return 25 + Math.floor(Math.max(1, initiatorLevel) / 2) * 5;
+    case 'ranged_attack':
+      return 60;
+    case 'fixed':
+      return maneuverDef.aoeRadiusFt ?? 30;
+  }
 }
 
 /** Resolves typed maneuver stat bonuses (`maneuver_save_dc`, `maneuver_strike_attack`, `maneuver_strike_damage`). */

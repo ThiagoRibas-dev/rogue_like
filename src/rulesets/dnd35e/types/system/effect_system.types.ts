@@ -5,6 +5,7 @@ import {
   ContentSourceOriginSchema,
   DnD35ActionCostSchema,
   DnD35AlignmentSchema,
+  DnD35ConditionIdSchema,
   DnD35DamageReductionSchema,
   DnD35DamageTypeSchema,
   DnD35FootprintDimensionsSchema,
@@ -1086,7 +1087,12 @@ export const DnD35ChargeProfileSchema = z.object({
   maxPathTurns: z.number().int().nonnegative().default(0),
   minTurnDistanceFt: z.number().int().nonnegative().default(10),
   bonusDamageDice: z.string().optional(),
-  grantsFullAttackOnFirstRound: z.boolean().optional()
+  grantsFullAttackOnFirstRound: z.boolean().optional(),
+  grantsFullAttack: z.boolean().optional(),
+  noAoO: z.boolean().optional(),
+  flyDuringCharge: z.boolean().optional(),
+  ignoreDifficultTerrain: z.boolean().optional(),
+  bullRushOnHit: z.boolean().optional()
 });
 export type DnD35ChargeProfile = z.infer<typeof DnD35ChargeProfileSchema>;
 
@@ -1547,16 +1553,75 @@ export const DnD35RegenerationProfileSchema = z.object({
 });
 export type DnD35RegenerationProfile = z.infer<typeof DnD35RegenerationProfileSchema>;
 
-/** Declarative multi-hit Rend profile evaluated at the end of a full-attack routine (e.g. Troll). */
+/** Declarative multi-hit Rend profile evaluated at the end of a full-attack routine (e.g. Troll, Girallon Arms, Girallon Windmill Flesh Rip). */
 export const DnD35RendProfileSchema = z.object({
-  requiredNaturalWeaponId: z.string(),
+  requiredNaturalWeaponId: z.string().optional(),
   minHitsInRoutine: z.number().int().positive().default(2),
   damageDice: z.string(),
+  extraDicePerAdditionalHit: z.string().optional(),
+  maxExtraHits: z.number().int().nonnegative().optional(),
   strMultiplier: z.number().nonnegative().default(1.5),
   damageType: DnD35DamageTypeSchema.default('slashing'),
   label: z.string().optional()
 });
 export type DnD35RendProfile = z.infer<typeof DnD35RendProfileSchema>;
+
+/** Declarative reactive combat triggers reusable across Feats, Class Features, Spells, Psionics, Stances, Boosts, and Strikes. */
+export const DnD35ReactiveCombatTriggerSchema = z.discriminatedUnion('kind', [
+  z.object({
+    kind: z.literal('on_crit_stacking_bonus'),
+    statusId: z.string(),
+    displayName: z.string(),
+    attackBonusPerStack: z.number().int().default(1),
+    damageBonusPerStack: z.number().int().default(1),
+    maxStacks: z.number().int().positive().default(20),
+    durationRounds: z.number().int().positive().default(10)
+  }),
+  z.object({
+    kind: z.literal('on_miss_vs_self_stacking_ac'),
+    statusId: z.string(),
+    displayName: z.string(),
+    acBonusPerStack: z.number().int().positive().default(2),
+    maxStacks: z.number().int().positive().default(20)
+  }),
+  z.object({
+    kind: z.literal('on_miss_vs_self_free_step'),
+    stepFt: z.number().int().positive().default(5),
+    provokesAoO: z.boolean().default(false)
+  }),
+  z.object({
+    kind: z.literal('on_drop_foe_free_aoo'),
+    maxPerRound: z.number().int().positive().default(1)
+  }),
+  z.object({
+    kind: z.literal('on_drop_foe_effect'),
+    label: z.string().optional(),
+    classification: z.enum(['ex', 'su']).default('ex'),
+    aoeRadiusFt: z.number().int().nonnegative().default(30),
+    targetScope: z.enum(['self', 'allies', 'enemies']).default('enemies'),
+    saveType: DnD35SaveTypeSchema.optional(),
+    saveEffect: z.enum(['negates', 'half', 'partial', 'none']).default('negates'),
+    saveDcAbility: z.enum(['str', 'dex', 'con', 'int', 'wis', 'cha', 'highest_str_dex']).optional(),
+    statusId: z.string().optional(),
+    conditionId: DnD35ConditionIdSchema.optional(),
+    durationRounds: z.number().int().positive().default(1),
+    damageDice: z.string().optional(),
+    damageType: DnD35DamageTypeSchema.optional(),
+    modifiers: z.array(DnD35DeclarativeModifierSchema).default([])
+  }),
+  z.object({
+    kind: z.literal('on_hit_allies_free_attack'),
+    maxAllies: z.number().int().positive().default(6),
+    requireFlanking: z.boolean().default(false),
+    attackBonus: z.number().int().default(0)
+  }),
+  z.object({
+    kind: z.literal('on_hit_allies_free_step'),
+    rangeFt: z.number().int().nonnegative().default(30),
+    stepFt: z.number().int().positive().default(5)
+  })
+]);
+export type DnD35ReactiveCombatTrigger = z.infer<typeof DnD35ReactiveCombatTriggerSchema>;
 
 /**
  * Generic declarative proximity aura emitter supporting continuous (`while_in_aura`),
@@ -1743,7 +1808,8 @@ export const DnD35EffectBundleSchema = z.object({
   incomingDamageMultipliers: z.array(DnD35IncomingDamageMultiplierSchema).default([]),
   breaksOnHostileAction: z.boolean().optional(),
   onMovementStepDamage: DnD35MovementStepDamageSchema.optional(),
-  illusionMaskProfile: DnD35IllusionMaskProfileSchema.optional()
+  illusionMaskProfile: DnD35IllusionMaskProfileSchema.optional(),
+  reactiveTriggers: z.array(DnD35ReactiveCombatTriggerSchema).default([])
 });
 export type DnD35EffectBundle = z.infer<typeof DnD35EffectBundleSchema>;
 

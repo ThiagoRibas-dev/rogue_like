@@ -22,7 +22,10 @@ import {
   type PropertyOverlayComponent,
   type ResourcePoolComponent
 } from '../../../types/components.types.ts';
-import type { EntityId, GameState } from '../../../types/game-state.types.ts';
+import type { EntityId, GameState, PendingReactionDeferredContext } from '../../../types/game-state.types.ts';
+import type { DnD35ChargeProfile } from '../types/system/effect_system.types.ts';
+import { resolveBullRushImpact } from './bull_rush_resolver.ts';
+import type { StrikeManeuverOverlay } from './strike_on_hit_effects.ts';
 import { IntentType } from '../../../types/intents/intent.enum.ts';
 import { isInMapBounds } from '../../../map/map_accessor.ts';
 import { resolveDnD35eMeleeAttack } from '../cartridge/dnd35e_combat_adapter.ts';
@@ -170,7 +173,10 @@ export function validateChargeLine(
   state: GameState,
   attackerId: EntityId,
   defenderId: EntityId,
-  options?: { readonly waypointPos?: { readonly x: number; readonly y: number } | undefined }
+  options?: {
+    readonly waypointPos?: { readonly x: number; readonly y: number } | undefined;
+    readonly chargeProfileOverride?: DnD35ChargeProfile | undefined;
+  }
 ): ChargeValidationResult {
   const fail = (reason: string, shortLabel = 'Cannot Charge'): ChargeValidationResult => ({
     valid: false,
@@ -219,7 +225,10 @@ export function validateChargeLine(
     return fail('Current condition prevents executing a Charge.');
   }
 
+  const profileOverride = options?.chargeProfileOverride;
   const ignoresDifficultTerrain =
+    profileOverride?.ignoreDifficultTerrain === true ||
+    profileOverride?.flyDuringCharge === true ||
     attackerEval?.chargeIgnoresDifficultTerrain === true ||
     (attackerEval?.selfTags.includes(DND35E_TRAIT_TAG.ChargeIgnoresDifficultTerrain) ?? false);
   const attackerProfile = resolveDnD35eActorSpatialProfile(state, attackerId, attackerPos.facing);
@@ -232,7 +241,16 @@ export function validateChargeLine(
   const defW = Math.max(1, defenderPos.footprintWidth ?? 1);
   const defH = Math.max(1, defenderPos.footprintHeight ?? 1);
 
-  const movementModes = getEntityMovementModes(state, attackerId) ?? attackerData.movementModes;
+  const rawMovementModes = getEntityMovementModes(state, attackerId) ?? attackerData.movementModes;
+  const fallbackLandSpeed = computeActorTacticalLandSpeedFt(state, attackerId, rawMovementModes?.land);
+  const movementModes: MovementModes | undefined =
+    profileOverride?.flyDuringCharge === true
+      ? {
+          ...(rawMovementModes ?? {}),
+          land: rawMovementModes?.land ?? fallbackLandSpeed,
+          fly: Math.max(rawMovementModes?.fly ?? 0, fallbackLandSpeed)
+        }
+      : rawMovementModes;
   const attackerZ = attackerPos.z ?? 0;
   const defenderZ = defenderPos.z ?? 0;
   if (attackerZ !== defenderZ && (movementModes?.fly === undefined || movementModes.fly <= 0)) {
@@ -492,9 +510,35 @@ export function executeDnD35eChargeAction(
   state: GameState,
   attackerId: EntityId,
   defenderId: EntityId,
-  options?: { readonly waypointPos?: { readonly x: number; readonly y: number } | undefined }
-): { readonly state: GameState; readonly success: boolean } {
-  const validation = validateChargeLine(state, attackerId, defenderId, options);
+  options?: {
+    readonly waypointPos?: { readonly x: number; readonly y: number } | undefined;
+    readonly chargeProfileOverride?: DnD35ChargeProfile | undefined;
+    readonly skipChargeMovementOnReplay?: boolean | undefined;
+    readonly skipActionBudgetCheck?: boolean | undefined;
+    readonly skipOffTurnReactions?: boolean | undefined;
+    readonly strikeOverlay?: StrikeManeuverOverlay | undefined;
+    readonly attackRoutineMode?:
+      'single' | 'dual_weapon' | 'full_attack' | 'double_full_attack' | 'iterative_avalanche' | undefined;
+    readonly defenseAcFloor?: number | undefined;
+    readonly extraDefenderAcBonus?: number | undefined;
+    readonly incomingDamageMultiplier?: number | undefined;
+    readonly forcedAttackRoll?: number | undefined;
+    readonly forcedDamageRolls?: ReadonlyArray<number> | undefined;
+    readonly deferredStrikeManeuver?:
+      | Extract<PendingReactionDeferredContext, { readonly kind: 'incoming_attack' }>['deferredStrikeManeuver']
+      | undefined;
+  }
+): { readonly state: GameState; readonly success: boolean; readonly deferred?: boolean | undefined } {
+  const skipMove = options?.skipChargeMovementOnReplay === true;
+  const profileOverride = options?.chargeProfileOverride;
+  const validation = skipMove
+    ? {
+        valid: true,
+        stepDeltas: [] as ReadonlyArray<{ readonly dx: number; readonly dy: number }>,
+        totalDistanceFt: CHARGE_MOVEMENT_MIN_FT,
+        ignoresDifficultTerrainForCharge: profileOverride?.ignoreDifficultTerrain === true
+      }
+    : validateChargeLine(state, attackerId, defenderId, options);
   if (!validation.valid) {
     return {
       state: reportActorActionBlocked(state, attackerId, {
@@ -533,24 +577,32 @@ export function executeDnD35eChargeAction(
     conditions: applyConditionWithEscalation(preDnd.conditions, 'charging')
   });
 
-  const dispRes = displaceEntityAlongVector({
-    state: preChargeState,
-    entityId: attackerId,
-    maxSteps: validation.stepDeltas.length,
-    stepDeltas: validation.stepDeltas,
-    context: {
-      mode: 'charge_step',
-      isForced: false,
-      provokesAoO: true,
-      sourceEntityId: attackerId,
-      ignoresDifficultTerrainForCharge: validation.ignoresDifficultTerrainForCharge,
-      interaction: chargeChain
-    }
-  });
+  const dispRes = skipMove
+    ? { state: preChargeState, stepsMoved: CHARGE_MIN_STEPS, moved: true }
+    : displaceEntityAlongVector({
+        state: preChargeState,
+        entityId: attackerId,
+        maxSteps: validation.stepDeltas.length,
+        stepDeltas: validation.stepDeltas,
+        context: {
+          mode: 'charge_step',
+          isForced: false,
+          provokesAoO: profileOverride?.noAoO === true ? false : true,
+          sourceEntityId: attackerId,
+          ignoresDifficultTerrainForCharge:
+            validation.ignoresDifficultTerrainForCharge ||
+            profileOverride?.ignoreDifficultTerrain === true ||
+            profileOverride?.flyDuringCharge === true,
+          interaction: chargeChain
+        }
+      });
 
-  const executedSteps = validation.stepDeltas.slice(0, dispRes.stepsMoved);
-  const actualDistanceMovedFt = computeActualChargeDistanceMovedFt(executedSteps);
-  let nextState = consumeFullRoundChargeBudget(dispRes.state, attackerId, actualDistanceMovedFt);
+  const executedSteps = skipMove ? [] : validation.stepDeltas.slice(0, dispRes.stepsMoved);
+  const actualDistanceMovedFt = skipMove ? CHARGE_MOVEMENT_MIN_FT : computeActualChargeDistanceMovedFt(executedSteps);
+  let nextState =
+    options?.skipActionBudgetCheck === true
+      ? dispRes.state
+      : consumeFullRoundChargeBudget(dispRes.state, attackerId, actualDistanceMovedFt);
 
   const postAtkFighter = getComponent(nextState, attackerId, ComponentType.Fighter) as FighterComponent | undefined;
   const postAtkPos = getComponent(nextState, attackerId, ComponentType.Position) as PositionComponent | undefined;
@@ -592,8 +644,7 @@ export function executeDnD35eChargeAction(
   );
   if (
     !isWithinMeleeReachBand(postDistFt, postReachBand) ||
-    dispRes.stepsMoved < CHARGE_MIN_STEPS ||
-    actualDistanceMovedFt < CHARGE_MOVEMENT_MIN_FT
+    (!skipMove && (dispRes.stepsMoved < CHARGE_MIN_STEPS || actualDistanceMovedFt < CHARGE_MOVEMENT_MIN_FT))
   ) {
     nextState = addMessage(
       nextState,
@@ -604,21 +655,62 @@ export function executeDnD35eChargeAction(
   }
 
   const chargeSysContent = getDnD35SystemContent(nextState.campaign);
-  const availableChargeProfiles = collectActorChargeProfiles(postDnd, chargeSysContent);
+  const availableChargeProfiles = [
+    ...collectActorChargeProfiles(postDnd, chargeSysContent),
+    ...(profileOverride ? [{ ...profileOverride, profileId: profileOverride.id }] : [])
+  ];
   const activeChargeProfile = resolveActorChargeBonusProfile({
     availableProfiles: availableChargeProfiles,
     isFirstRoundOfCombat: (nextState.globalTurn ?? 1) <= 1
   });
+  const grantsFullAttack = activeChargeProfile.grantsFullAttack || profileOverride?.grantsFullAttack === true;
 
   const atkName = resolveEntityDisplayName(nextState, attackerId, 'Attacker');
   const defName = resolveEntityDisplayName(nextState, defenderId, 'Target');
-  const fullAtkTag = activeChargeProfile.grantsFullAttack ? ', Full Attack' : '';
+  const fullAtkTag = grantsFullAttack ? ', Full Attack' : '';
   nextState = addMessage(
     nextState,
     `[Charge] ${atkName} charges ${actualDistanceMovedFt} ft into ${defName} (+${activeChargeProfile.attackBonus} attack, ${activeChargeProfile.acPenalty} AC until next turn${fullAtkTag})!`,
     MessageLogCategory.CombatHit
   );
 
+  const preDefHp = postDefFighter.hp;
+  const chargeAttackBonusDelta = activeChargeProfile.attackBonus - DEFAULT_CHARGE_ATTACK_BONUS;
+  const hasChargeOverlayDelta =
+    chargeAttackBonusDelta !== 0 ||
+    activeChargeProfile.damageMultiplier !== DEFAULT_CHARGE_DAMAGE_MULTIPLIER ||
+    activeChargeProfile.bonusDamageDice !== undefined;
+  const effectiveStrikeOverlay: StrikeManeuverOverlay | undefined =
+    options?.strikeOverlay !== undefined
+      ? {
+          ...options.strikeOverlay,
+          ...(chargeAttackBonusDelta !== 0
+            ? { attackBonusOffset: (options.strikeOverlay.attackBonusOffset ?? 0) + chargeAttackBonusDelta }
+            : {}),
+          ...(activeChargeProfile.damageMultiplier !== DEFAULT_CHARGE_DAMAGE_MULTIPLIER
+            ? {
+                damageMultiplier:
+                  (options.strikeOverlay.damageMultiplier ?? 1) * activeChargeProfile.damageMultiplier
+              }
+            : {}),
+          ...(activeChargeProfile.bonusDamageDice !== undefined && options.strikeOverlay.extraDamageDice === undefined
+            ? { extraDamageDice: activeChargeProfile.bonusDamageDice }
+            : {})
+        }
+      : hasChargeOverlayDelta
+        ? {
+            maneuverId: activeChargeProfile.profileId,
+            maneuverName: 'Charge',
+            initiatorLevel: 1,
+            ...(chargeAttackBonusDelta !== 0 ? { attackBonusOffset: chargeAttackBonusDelta } : {}),
+            ...(activeChargeProfile.damageMultiplier !== DEFAULT_CHARGE_DAMAGE_MULTIPLIER
+              ? { damageMultiplier: activeChargeProfile.damageMultiplier }
+              : {}),
+            ...(activeChargeProfile.bonusDamageDice !== undefined
+              ? { extraDamageDice: activeChargeProfile.bonusDamageDice }
+              : {})
+          }
+        : undefined;
   const meleeRes = resolveDnD35eMeleeAttack(
     nextState,
     {
@@ -631,10 +723,33 @@ export function executeDnD35eChargeAction(
       isChargeAttack: true,
       interaction: chargeChain,
       skipActionBudgetCheck: true,
-      ...(activeChargeProfile.grantsFullAttack ? { allowFullAttackOnCharge: true } : {})
+      ...(grantsFullAttack ? { allowFullAttackOnCharge: true } : {}),
+      ...(options?.attackRoutineMode !== undefined ? { attackRoutineMode: options.attackRoutineMode } : {}),
+      ...(options?.skipOffTurnReactions === true ? { skipOffTurnReactions: true } : {}),
+      ...(options?.defenseAcFloor !== undefined ? { defenseAcFloor: options.defenseAcFloor } : {}),
+      ...(options?.extraDefenderAcBonus !== undefined ? { extraDefenderAcBonus: options.extraDefenderAcBonus } : {}),
+      ...(options?.incomingDamageMultiplier !== undefined
+        ? { incomingDamageMultiplier: options.incomingDamageMultiplier }
+        : {}),
+      ...(effectiveStrikeOverlay !== undefined ? { strikeOverlay: effectiveStrikeOverlay } : {}),
+      ...(options?.forcedAttackRoll !== undefined ? { forcedAttackRoll: options.forcedAttackRoll } : {}),
+      ...(options?.forcedDamageRolls !== undefined ? { forcedDamageRolls: options.forcedDamageRolls } : {}),
+      ...(options?.deferredStrikeManeuver !== undefined
+        ? { deferredStrikeManeuver: { ...options.deferredStrikeManeuver, skipChargeMovementOnReplay: true } }
+        : {})
     }
   );
   nextState = meleeRes.state;
+  if (meleeRes.deferred === true) {
+    return { state: nextState, success: true, deferred: true };
+  }
+
+  if (profileOverride?.bullRushOnHit === true) {
+    const postDefAfter = getComponent(nextState, defenderId, ComponentType.Fighter) as FighterComponent | undefined;
+    if (postDefAfter && postDefAfter.hp > 0 && postDefAfter.hp < preDefHp) {
+      nextState = resolveBullRushImpact(nextState, { attackerId, defenderId, isCharge: true }).state;
+    }
+  }
 
   return {
     state: nextState,

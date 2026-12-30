@@ -41,7 +41,7 @@ import {
 } from '../types/dnd35e_system.types.ts';
 import { resolveEffectiveEntityDataWithOverlays } from '../wild_shape.ts';
 import { resolveMartialStanceCapacity, validateMartialStanceDistinctDiscipline } from './maneuver_stance_helpers.ts';
-import { commitValidatedActionBudget } from './reaction_orchestrator.ts';
+import { commitFreeCounterLatch, commitValidatedActionBudget } from './reaction_orchestrator.ts';
 
 /** Collected reactor state, semantic tags, stat modifiers, and rule overrides for counter evaluation. */
 export interface MartialCounterReactorContext {
@@ -248,8 +248,11 @@ export function commitMartialCounterState(params: {
   readonly policyKey: string;
   readonly switchToStanceId: string | undefined;
   readonly sysContent: DnD35SystemContent;
+  readonly consumedFreeCounterLatch?: boolean | undefined;
 }): GameState {
-  let committed = commitValidatedActionBudget(params.state, params.reactorId, params.nextBudget);
+  let committed = params.consumedFreeCounterLatch
+    ? commitFreeCounterLatch(params.state, params.reactorId)
+    : commitValidatedActionBudget(params.state, params.reactorId, params.nextBudget);
   committed = expendTacticalDeckCard(committed, params.reactorId, params.deckId, params.maneuverDef.id).state;
   committed = clearPreArmedReactionPolicy(committed, params.reactorId, params.policyKey);
   committed = addFloatingText(committed, params.reactorId, 'COUNTER!', '#fbbf24');

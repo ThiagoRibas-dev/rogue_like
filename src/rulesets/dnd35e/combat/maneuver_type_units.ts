@@ -17,6 +17,7 @@ import {
   type TacticalDoctrineComponent
 } from '../../../types/components.types.ts';
 import { assertNever } from '../../../utils/assert.ts';
+import { isHostile } from '../../../utils/faction.ts';
 import { commitCapabilityActionCost, type CapabilityActionCost } from '../capabilities/capability_action_economy.ts';
 import { executeUnifiedCapabilityEffects } from '../capabilities/capability_effect_bridge.ts';
 import { evaluateDnD35eEntityDAG } from '../cartridge/dnd35e_dag_adapter.ts';
@@ -24,13 +25,16 @@ import { DND35E_MANEUVER_KEY } from '../constants/protocol_keys.constants.ts';
 import { isEntityInAntimagicZone } from '../magic/antimagic_zone.ts';
 import { isOriginSuppressedByAntimagic } from '../modifiers/capability_units.ts';
 import { aggregateProgressionChassis } from '../progression.ts';
+import type { EntityId, GameState } from '../../../types/game-state.types.ts';
 import type { DnD35ManeuverDefinition } from '../types/dnd35e_system.types.ts';
+import { FEET_PER_GRID_SQUARE } from '../spatial/grid_geometry.ts';
 import { resolveMartialStanceCapacity, validateMartialStanceDistinctDiscipline } from './maneuver_stance_helpers.ts';
 import {
   blockManeuverInitiation,
   checkInitiationActionCost,
+  resolveManeuverRangeFt,
+  resolveManeuverSaveAbilityMod,
   resolveManeuverStatBonus,
-  resolveMentalSaveAbilityMod,
   resolveOwningDeckAndIl,
   type ManeuverInitiationOptions,
   type ManeuverInitiationResult,
@@ -83,6 +87,92 @@ function executeStanceUnit(ctx: ManeuverTypeExecutionContext): ManeuverInitiatio
   return { state: nextState, success: true };
 }
 
+type ScopedTargetResolution =
+  | { readonly ok: true; readonly targets: ReadonlyArray<EntityId> }
+  | { readonly ok: false; readonly headText: string; readonly reason: string };
+
+function resolveScopedManeuverTargets(
+  state: Readonly<GameState>,
+  actorId: EntityId,
+  maneuverName: string,
+  targetScope: 'self' | 'ally' | 'allies_in_radius' | 'enemy' | 'tile',
+  rangeFt: number,
+  targetEntityId: EntityId | undefined,
+  targetPos: { readonly x: number; readonly y: number } | undefined
+): ScopedTargetResolution {
+  if (targetScope === 'self') return { ok: true, targets: [actorId] };
+  const originPos = getComponent(state, actorId, ComponentType.Position) as PositionComponent | undefined;
+
+  if (targetScope === 'tile') {
+    if (!targetPos) {
+      return { ok: false, headText: 'No Destination', reason: `${maneuverName}: requires a destination tile.` };
+    }
+    if (originPos && rangeFt > 0) {
+      const distFt = Math.max(Math.abs(targetPos.x - originPos.x), Math.abs(targetPos.y - originPos.y)) * FEET_PER_GRID_SQUARE;
+      if (distFt > rangeFt) {
+        return {
+          ok: false,
+          headText: 'Out of Range',
+          reason: `${maneuverName}: destination is ${distFt} ft away (range ${rangeFt} ft).`
+        };
+      }
+    }
+    return { ok: true, targets: [actorId] };
+  }
+
+  if (targetScope === 'ally' || targetScope === 'enemy') {
+    if (targetEntityId === undefined) {
+      return {
+        ok: false,
+        headText: 'No Target',
+        reason: `${maneuverName}: requires a valid ${targetScope} target.`
+      };
+    }
+    if (targetScope === 'ally' && isHostile(state, actorId, targetEntityId)) {
+      return {
+        ok: false,
+        headText: 'Invalid Target',
+        reason: `${maneuverName}: target must be an ally.`
+      };
+    }
+    if (targetScope === 'enemy' && !isHostile(state, actorId, targetEntityId)) {
+      return {
+        ok: false,
+        headText: 'Invalid Target',
+        reason: `${maneuverName}: target must be hostile.`
+      };
+    }
+    const targetEntityPos = getComponent(state, targetEntityId, ComponentType.Position) as PositionComponent | undefined;
+    if (originPos && targetEntityPos && rangeFt > 0) {
+      const distFt =
+        Math.max(Math.abs(targetEntityPos.x - originPos.x), Math.abs(targetEntityPos.y - originPos.y)) *
+        FEET_PER_GRID_SQUARE;
+      if (distFt > rangeFt) {
+        return {
+          ok: false,
+          headText: 'Out of Range',
+          reason: `${maneuverName}: target is ${distFt} ft away (range ${rangeFt} ft).`
+        };
+      }
+    }
+    return { ok: true, targets: [targetEntityId] };
+  }
+
+  if (!originPos) return { ok: true, targets: [actorId] };
+  const radiusTiles = Math.max(0, Math.floor(rangeFt / FEET_PER_GRID_SQUARE));
+  const out: EntityId[] = [];
+  for (const id of state.entities) {
+    const pos = getComponent(state, id, ComponentType.Position) as PositionComponent | undefined;
+    if (!pos) continue;
+    const dist = Math.max(Math.abs(pos.x - originPos.x), Math.abs(pos.y - originPos.y));
+    if (dist > radiusTiles) continue;
+    if (id === actorId || !isHostile(state, actorId, id)) {
+      out.push(id);
+    }
+  }
+  return { ok: true, targets: out.length > 0 ? out : [actorId] };
+}
+
 function executeBoostUnit(ctx: ManeuverTypeExecutionContext): ManeuverInitiationResult {
   const { state, actorId, maneuverDef, rawDnd, sysContent, options } = ctx;
   const boostTags = ['maneuver:boost', `discipline:${maneuverDef.discipline}`];
@@ -100,27 +190,45 @@ function executeBoostUnit(ctx: ManeuverTypeExecutionContext): ManeuverInitiation
   }
 
   const boostProfile = maneuverDef.boostProfile;
+  const targetScope = boostProfile?.targetScope ?? 'self';
+  const effectiveRangeFt = boostProfile?.rangeFt ?? resolveManeuverRangeFt(maneuverDef, initiatorLevel);
+  const targetRes = resolveScopedManeuverTargets(
+    state,
+    actorId,
+    maneuverDef.name,
+    targetScope,
+    effectiveRangeFt,
+    ctx.targetEntityId,
+    options?.targetPos
+  );
+  if (!targetRes.ok) {
+    return blockManeuverInitiation(state, actorId, targetRes.headText, targetRes.reason);
+  }
+  const resolvedTargets = targetRes.targets;
   const statusId = `${DND35E_MANEUVER_KEY.EffectPrefixManeuver}${maneuverDef.id}`;
   const sourcePath = `${DND35E_MANEUVER_KEY.EffectPrefixManeuver}${maneuverDef.id}`;
   const pos = (getComponent(state, actorId, ComponentType.Position) as PositionComponent | undefined) ?? { x: 0, y: 0 };
   const actorEval = evaluateDnD35eEntityDAG(state, actorId);
   const saveDcBonus = resolveManeuverStatBonus(actorEval, 'maneuver_save_dc', boostTags);
-  const abilityMod = resolveMentalSaveAbilityMod(actorEval);
+  const abilityMod = resolveManeuverSaveAbilityMod(actorEval, maneuverDef.saveDcAbility);
   const totalBab = aggregateProgressionChassis(
     rawDnd.tracks,
     actorEval?.dagResult.effectiveAbilityModifiers.con ?? 0,
     rawDnd.levelAdjustment ?? 0
   ).totalBab;
 
-  let nextState = applyStatusEffect(state, actorId, statusId, 1, actorId, undefined, {
-    displayName: maneuverDef.name,
-    ...(boostProfile?.statusSummary ? { summary: boostProfile.statusSummary } : {}),
-    polarity: 'buff',
-    sourcePath,
-    casterLevel: initiatorLevel,
-    ...(boostProfile?.grantedTags?.length ? { grantedTags: boostProfile.grantedTags } : {}),
-    replaceExisting: true
-  });
+  let nextState = state;
+  for (const tid of resolvedTargets) {
+    nextState = applyStatusEffect(nextState, tid, statusId, 1, actorId, undefined, {
+      displayName: maneuverDef.name,
+      ...(boostProfile?.statusSummary ? { summary: boostProfile.statusSummary } : {}),
+      polarity: 'buff',
+      sourcePath,
+      casterLevel: initiatorLevel,
+      ...(boostProfile?.grantedTags?.length ? { grantedTags: boostProfile.grantedTags } : {}),
+      replaceExisting: true
+    });
+  }
 
   const combinedUnits = maneuverDef.effectUnits ?? [];
   if (combinedUnits.length > 0 || boostProfile?.effectBundle !== undefined) {
@@ -129,7 +237,7 @@ function executeBoostUnit(ctx: ManeuverTypeExecutionContext): ManeuverInitiation
       casterId: actorId,
       casterLevel: initiatorLevel,
       targetPos: options?.targetPos ?? pos,
-      targetIds: [actorId],
+      targetIds: [...resolvedTargets],
       descriptor: {
         id: maneuverDef.id,
         name: maneuverDef.name,
@@ -140,7 +248,7 @@ function executeBoostUnit(ctx: ManeuverTypeExecutionContext): ManeuverInitiation
         ...(maneuverDef.descriptors !== undefined ? { descriptors: maneuverDef.descriptors } : {}),
         classification: maneuverDef.classification,
         actionCost: maneuverDef.actionCost,
-        rangeType: 'personal',
+        rangeType: targetScope === 'self' ? 'personal' : 'fixed',
         duration: boostProfile?.duration ?? 'end_of_turn',
         ...(boostProfile?.effectBundle !== undefined ? { effectBundle: boostProfile.effectBundle } : {}),
         effectUnits: combinedUnits,
@@ -170,6 +278,97 @@ function executeBoostUnit(ctx: ManeuverTypeExecutionContext): ManeuverInitiation
     `${actorName} initiates ${maneuverDef.name}${costGate.consumedDualBoostLatch ? ' (Dual Boost)' : ''}.`,
     MessageLogCategory.System
   );
+  return { state: nextState, success: true };
+}
+
+function executeUtilityUnit(ctx: ManeuverTypeExecutionContext): ManeuverInitiationResult {
+  const { state, actorId, maneuverDef, rawDnd, sysContent, options } = ctx;
+  const utilityTags = ['maneuver:utility', `discipline:${maneuverDef.discipline}`];
+  const costGate = checkInitiationActionCost(ctx, utilityTags);
+  if ('result' in costGate) return costGate.result;
+
+  const { deckId, initiatorLevel } = resolveOwningDeckAndIl(state, actorId, maneuverDef.id, rawDnd, sysContent);
+  if (!deckId) {
+    return blockManeuverInitiation(
+      state,
+      actorId,
+      'Not Granted',
+      `${maneuverDef.name} is not currently granted and ready to initiate.`
+    );
+  }
+
+  const utilityProfile = maneuverDef.utilityProfile;
+  const targetScope = utilityProfile?.targetScope ?? 'self';
+  const effectiveRangeFt = utilityProfile?.rangeFt ?? resolveManeuverRangeFt(maneuverDef, initiatorLevel);
+  const targetRes = resolveScopedManeuverTargets(
+    state,
+    actorId,
+    maneuverDef.name,
+    targetScope,
+    effectiveRangeFt,
+    ctx.targetEntityId,
+    options?.targetPos
+  );
+  if (!targetRes.ok) {
+    return blockManeuverInitiation(state, actorId, targetRes.headText, targetRes.reason);
+  }
+  const resolvedTargets = targetRes.targets;
+  const pos = (getComponent(state, actorId, ComponentType.Position) as PositionComponent | undefined) ?? { x: 0, y: 0 };
+  const actorEval = evaluateDnD35eEntityDAG(state, actorId);
+  const saveDcBonus = resolveManeuverStatBonus(actorEval, 'maneuver_save_dc', utilityTags);
+  const abilityMod = resolveManeuverSaveAbilityMod(actorEval, maneuverDef.saveDcAbility);
+  const totalBab = aggregateProgressionChassis(
+    rawDnd.tracks,
+    actorEval?.dagResult.effectiveAbilityModifiers.con ?? 0,
+    rawDnd.levelAdjustment ?? 0
+  ).totalBab;
+  const sourcePath = `${DND35E_MANEUVER_KEY.EffectPrefixManeuver}${maneuverDef.id}`;
+  const combinedUnits = maneuverDef.effectUnits ?? [];
+
+  let nextState = state;
+  if (combinedUnits.length > 0 || utilityProfile?.effectBundle !== undefined) {
+    const unifiedRes = executeUnifiedCapabilityEffects({
+      state: nextState,
+      casterId: actorId,
+      casterLevel: initiatorLevel,
+      targetPos: options?.targetPos ?? pos,
+      targetIds: [...resolvedTargets],
+      descriptor: {
+        id: maneuverDef.id,
+        name: maneuverDef.name,
+        sourceOrigin: maneuverDef.sourceOrigin,
+        description: maneuverDef.description,
+        level: maneuverDef.level,
+        school: maneuverDef.discipline,
+        ...(maneuverDef.descriptors !== undefined ? { descriptors: maneuverDef.descriptors } : {}),
+        classification: maneuverDef.classification,
+        actionCost: maneuverDef.actionCost,
+        rangeType: targetScope === 'self' ? 'personal' : 'fixed',
+        duration: utilityProfile?.duration ?? 'instantaneous',
+        ...(utilityProfile?.effectBundle !== undefined ? { effectBundle: utilityProfile.effectBundle } : {}),
+        effectUnits: combinedUnits,
+        tags: [...utilityTags, ...(maneuverDef.tags ?? [])]
+      },
+      castId: `${sourcePath}:${state.globalTurn}`,
+      effectiveSaveDc: 10 + maneuverDef.level + abilityMod + saveDcBonus,
+      casterAbilityMod: abilityMod,
+      totalBab,
+      sourcePathOverride: sourcePath,
+      statusIdOverride: sourcePath,
+      ...(actorEval?.statModifiers !== undefined ? { casterStatModifiers: actorEval.statModifiers } : {}),
+      casterSelfTags: actorEval?.selfTags ?? ctx.selfTags,
+      sysContent
+    });
+    nextState = unifiedRes.state;
+  }
+
+  nextState = expendTacticalDeckCard(nextState, actorId, deckId, maneuverDef.id).state;
+  nextState = commitCapabilityActionCost(nextState, actorId, maneuverDef.actionCost as CapabilityActionCost, {
+    skipActionBudgetCheck: options?.skipActionBudgetCheck,
+    consumedDualBoostLatch: costGate.consumedDualBoostLatch
+  });
+  const actorName = resolveEntityDisplayName(nextState, actorId, 'Initiator');
+  nextState = addMessage(nextState, `${actorName} initiates ${maneuverDef.name}.`, MessageLogCategory.System);
   return { state: nextState, success: true };
 }
 
@@ -227,7 +426,8 @@ export const MANEUVER_TYPE_UNITS: Readonly<Record<DnD35ManeuverDefinition['maneu
   stance: { execute: executeStanceUnit },
   boost: { execute: executeBoostUnit },
   strike: { execute: executeStrikeUnit },
-  counter: { execute: executeCounterUnit }
+  counter: { execute: executeCounterUnit },
+  utility: { execute: executeUtilityUnit }
 };
 
 /**
@@ -254,6 +454,8 @@ export function dispatchManeuverTypeUnit(ctx: ManeuverTypeExecutionContext): Man
       return MANEUVER_TYPE_UNITS.strike.execute(ctx);
     case 'counter':
       return MANEUVER_TYPE_UNITS.counter.execute(ctx);
+    case 'utility':
+      return MANEUVER_TYPE_UNITS.utility.execute(ctx);
     default:
       return assertNever(ctx.maneuverDef.maneuverType);
   }

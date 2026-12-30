@@ -23,12 +23,18 @@ import { evaluateAllyAttackInterceptReactions } from './immediate_reactions.ts';
 import { breakWardsOnHostileAction, evaluateIncomingInteractionWards } from './interaction_ward_resolver.ts';
 import { consumeArmedDeclaredRollBonus, tryExecuteDeclarativeRollReroll } from './roll_intervention.ts';
 
+import type { PendingReactionDeferredContext } from '../../../types/game-state.types.ts';
+import type { MartialCounterExecutionHooks } from './maneuver_counter_registry.ts';
+
 /** Result of evaluating off-turn ally attack-intercept reactions before a strike. */
 export interface AllyAttackInterceptPhaseResult {
   readonly state: GameState;
   readonly promptedForReaction: boolean;
   readonly effectiveDefenderId: EntityId;
   readonly effectiveIncomingDamageMultiplier: number | undefined;
+  readonly allyAcBonus?: number | undefined;
+  readonly defenseAcFloor?: number | undefined;
+  readonly attackNegated?: boolean | undefined;
 }
 
 /** Shared Phase 1: Evaluates off-turn ally attack interception reactions. */
@@ -43,6 +49,24 @@ export function runAllyAttackInterceptPhase(params: {
   readonly skipActionBudgetCheck?: boolean | undefined;
   readonly maxRangedRangeFt?: number | undefined;
   readonly interaction?: InteractionChain | undefined;
+  readonly deferredStrikeManeuver?:
+    | Extract<PendingReactionDeferredContext, { readonly kind: 'incoming_attack' }>['deferredStrikeManeuver']
+    | undefined;
+  readonly deferredDeckRecovery?:
+    | Extract<PendingReactionDeferredContext, { readonly kind: 'incoming_attack' }>['deferredDeckRecovery']
+    | undefined;
+  readonly resolveDefenderAttackBonus?: ((state: GameState, actorId: EntityId) => number) | undefined;
+  readonly resolveSkillBonus?: ((state: GameState, actorId: EntityId, skillId: string) => number) | undefined;
+  readonly resolveShieldAcBonus?: ((state: GameState, actorId: EntityId) => number) | undefined;
+  readonly executeCounterAttack?:
+    | ((
+        state: GameState,
+        reactorId: EntityId,
+        targetId: EntityId
+      ) => { readonly state: GameState; readonly success: boolean })
+    | undefined;
+  readonly executeTouchCounterAttack?: MartialCounterExecutionHooks['executeTouchCounterAttack'] | undefined;
+  readonly applyImmediateBuffEffect?: MartialCounterExecutionHooks['applyImmediateBuffEffect'] | undefined;
 }): AllyAttackInterceptPhaseResult {
   if (params.skipOffTurnReactions === true) {
     return {
@@ -57,7 +81,21 @@ export function runAllyAttackInterceptPhase(params: {
     ...(params.isChargeAttack !== undefined ? { isChargeAttack: params.isChargeAttack } : {}),
     ...(params.skipActionBudgetCheck !== undefined ? { skipActionBudgetCheck: params.skipActionBudgetCheck } : {}),
     ...(params.maxRangedRangeFt !== undefined ? { maxRangedRangeFt: params.maxRangedRangeFt } : {}),
-    ...(params.interaction !== undefined ? { interaction: params.interaction } : {})
+    ...(params.interaction !== undefined ? { interaction: params.interaction } : {}),
+    ...(params.deferredStrikeManeuver !== undefined ? { deferredStrikeManeuver: params.deferredStrikeManeuver } : {}),
+    ...(params.deferredDeckRecovery !== undefined ? { deferredDeckRecovery: params.deferredDeckRecovery } : {}),
+    ...(params.resolveDefenderAttackBonus !== undefined
+      ? { resolveDefenderAttackBonus: params.resolveDefenderAttackBonus }
+      : {}),
+    ...(params.resolveSkillBonus !== undefined ? { resolveSkillBonus: params.resolveSkillBonus } : {}),
+    ...(params.resolveShieldAcBonus !== undefined ? { resolveShieldAcBonus: params.resolveShieldAcBonus } : {}),
+    ...(params.executeCounterAttack !== undefined ? { executeCounterAttack: params.executeCounterAttack } : {}),
+    ...(params.executeTouchCounterAttack !== undefined
+      ? { executeTouchCounterAttack: params.executeTouchCounterAttack }
+      : {}),
+    ...(params.applyImmediateBuffEffect !== undefined
+      ? { applyImmediateBuffEffect: params.applyImmediateBuffEffect }
+      : {})
   });
   return {
     state: res.state,
@@ -66,7 +104,10 @@ export function runAllyAttackInterceptPhase(params: {
     effectiveIncomingDamageMultiplier:
       res.intercepted && res.redirectedToId !== undefined
         ? res.incomingDamageMultiplier
-        : params.incomingDamageMultiplier
+        : params.incomingDamageMultiplier,
+    ...(res.allyAcBonus !== undefined ? { allyAcBonus: res.allyAcBonus } : {}),
+    ...(res.defenseAcFloor !== undefined ? { defenseAcFloor: res.defenseAcFloor } : {}),
+    ...(res.attackNegated ? { attackNegated: true } : {})
   };
 }
 

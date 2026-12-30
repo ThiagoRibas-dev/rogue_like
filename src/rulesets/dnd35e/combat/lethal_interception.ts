@@ -520,6 +520,43 @@ export function evaluateLethalDamageInterception(params: {
     }
   }
 
+  // 2.6. Immortal Fortitude / lethal_save_survive_at_1hp rule override
+  const hasLethalSurviveSave =
+    liveDag?.ruleOverrides?.some((r) => r.ruleKey === DND35E_RULE_KEY.LethalSaveSurviveAt1Hp && r.value === true) ??
+    false;
+  const fighterForSurvive = getComponent(nextState, entityId, ComponentType.Fighter) as FighterComponent | undefined;
+  if (hasLethalSurviveSave && fighterForSurvive && params.newHp <= deathThreshold) {
+    const surviveDc = Math.max(10, params.realHpDamageApplied ?? params.incomingDamage ?? 10);
+    const fortMod = liveDag?.dagResult.saves.fort ?? 0;
+    const fortOutcome = resolveSavingThrow({
+      saveType: 'fort',
+      baseSave: fortMod,
+      abilityModifier: 0,
+      dc: surviveDc,
+      ...(params.forcedDefensiveSaveRoll !== undefined ? { forcedNaturalRoll: params.forcedDefensiveSaveRoll } : {})
+    });
+    if (fortOutcome.success) {
+      nextState = addComponent(nextState, entityId, { ...fighterForSurvive, hp: 1 });
+      nextState = addFloatingText(nextState, entityId, 'UNDYING!', '#fbbf24');
+      nextState = addMessage(
+        nextState,
+        `${targetName} refuses death (Fortitude ${fortOutcome.total} vs DC ${surviveDc}), surviving at 1 HP!`,
+        MessageLogCategory.System
+      );
+      return {
+        state: nextState,
+        deathPrevented: true,
+        promptedForReaction: false,
+        resultingHp: 1
+      };
+    }
+    nextState = addMessage(
+      nextState,
+      `${targetName} fails to resist the lethal blow (Fortitude ${fortOutcome.total} vs DC ${surviveDc}).`,
+      MessageLogCategory.CombatHit
+    );
+  }
+
   // 2.75. Declarative lethal_stabilize_intercept resource pool reactions (e.g. Tempting Fate)
   const interceptSys = getDnD35SystemContent(nextState.campaign) ?? undefined;
   const currentFighterForPool = getComponent(nextState, entityId, ComponentType.Fighter) as

@@ -11,6 +11,40 @@ const TWO_HANDED_STR_MULTIPLIER = 1.5;
 /** Strength multiplier for an off-hand or secondary natural weapon (`0.5x`). */
 const OFF_HAND_STR_MULTIPLIER = 0.5;
 
+/** Hard cap on consecutive exploding max-die rerolls (Aura of Chaos). */
+const MAX_EXPLODING_DIE_REROLLS = 10;
+
+/** Evaluates a dice expression with exploding maximum rolls (capped at `MAX_EXPLODING_DIE_REROLLS`). */
+export function evaluateExplodingDiceExpression(expr: string, forcedRolls?: ReadonlyArray<number>): number {
+  const match = expr.trim().match(/^(\d*)d(\d+)([+-]\d+)?$/i);
+  if (!match) return evaluateDiceExpression(expr).total;
+  const count = match[1] ? Number.parseInt(match[1], 10) : 1;
+  const sides = Number.parseInt(match[2]!, 10);
+  const flat = match[3] ? Number.parseInt(match[3], 10) : 0;
+  if (!Number.isFinite(count) || !Number.isFinite(sides) || sides < 2) {
+    return evaluateDiceExpression(expr).total;
+  }
+  let total = flat;
+  let rollIdx = 0;
+  const nextDie = (): number => {
+    if (forcedRolls && rollIdx < forcedRolls.length) {
+      return forcedRolls[rollIdx++]!;
+    }
+    return Math.floor(rng.getUniform() * sides) + 1;
+  };
+  for (let i = 0; i < count; i++) {
+    let val = nextDie();
+    total += val;
+    let rerolls = 0;
+    while (val === sides && rerolls < MAX_EXPLODING_DIE_REROLLS) {
+      rerolls += 1;
+      val = nextDie();
+      total += val;
+    }
+  }
+  return total;
+}
+
 /** Input parameters for a single D&D 3.5e attack roll and critical confirmation. */
 export interface AttackRollParams {
   readonly attackBonus: number;
@@ -39,6 +73,9 @@ export interface AttackRollParams {
   readonly forcedConfirmRoll?: number;
   readonly forcedFortificationRoll?: number;
   readonly take10OnAttackRoll?: boolean | undefined;
+  readonly take11OnAttackRoll?: boolean | undefined;
+  readonly explodingMaxDamageDice?: boolean | undefined;
+  readonly forcedDamageRolls?: ReadonlyArray<number> | undefined;
   readonly autoHit?: boolean | undefined;
   readonly dealsNoHpDamage?: boolean | undefined;
   readonly rerollOnMiss?:
@@ -175,7 +212,9 @@ export function resolveAttackRoll(params: AttackRollParams): AttackResolutionRes
     }
   }
 
-  const effectiveForcedRoll = params.take10OnAttackRoll === true ? 10 : params.forcedAttackRoll;
+  const effectiveForcedRoll =
+    params.take11OnAttackRoll === true ? 11 : params.take10OnAttackRoll === true ? 10 : params.forcedAttackRoll;
+  const isFixedRoll = params.take10OnAttackRoll === true || params.take11OnAttackRoll === true;
   let atkRoll =
     params.autoHit === true
       ? { naturalRoll: 0, total: params.targetAC, isAutoFailure: false, isAutoSuccess: true }
@@ -183,7 +222,7 @@ export function resolveAttackRoll(params: AttackRollParams): AttackResolutionRes
   let hit =
     params.autoHit === true
       ? true
-      : params.take10OnAttackRoll === true
+      : isFixedRoll
         ? atkRoll.total >= params.targetAC
         : !atkRoll.isAutoFailure && (atkRoll.isAutoSuccess || atkRoll.total >= params.targetAC);
   let rerolledMiss = false;
@@ -215,7 +254,7 @@ export function resolveAttackRoll(params: AttackRollParams): AttackResolutionRes
 
   let isThreat =
     params.autoHit !== true &&
-    params.take10OnAttackRoll !== true &&
+    !isFixedRoll &&
     atkRoll.naturalRoll >= params.critThreatMin &&
     params.targetImmuneToCrits !== true;
   let isCriticalConfirmed = false;
@@ -250,14 +289,23 @@ export function resolveAttackRoll(params: AttackRollParams): AttackResolutionRes
   if (!noHpDmg) {
     const strDmg = computeHandednessStrDamage(params.strModifier, params.handedness);
     for (let i = 0; i < effectiveMultiplier; i++) {
-      const dieRoll = evaluateDiceExpression(params.weaponDice).total;
+      const dieRoll =
+        params.explodingMaxDamageDice === true
+          ? evaluateExplodingDiceExpression(params.weaponDice, params.forcedDamageRolls)
+          : params.forcedDamageRolls !== undefined && params.forcedDamageRolls.length > 0
+            ? params.forcedDamageRolls.reduce((sum, v) => sum + v, 0)
+            : evaluateDiceExpression(params.weaponDice).total;
       baseMultipliedDamage += Math.max(1, dieRoll + strDmg + params.flatDamageBonus);
     }
   }
 
   let unmultipliedExtraDamage = 0;
   for (const expr of params.bonusUnmultipliedDice ?? []) {
-    unmultipliedExtraDamage += Math.max(0, evaluateDiceExpression(expr).total);
+    const bonusRoll =
+      params.explodingMaxDamageDice === true
+        ? evaluateExplodingDiceExpression(expr)
+        : evaluateDiceExpression(expr).total;
+    unmultipliedExtraDamage += Math.max(0, bonusRoll);
   }
 
   let precisionNegated = false;
@@ -294,4 +342,39 @@ export function resolveAttackRoll(params: AttackRollParams): AttackResolutionRes
     unmultipliedExtraDamage,
     precisionNegated
   };
+}
+
+/** Shared ranged touch attack roll helper reusable across spells, rays, SLA, psionics, and martial strikes. */
+export function resolveRangedTouchAttackRoll(params: {
+  readonly attackBonus: number;
+  readonly targetTouchAC: number;
+  readonly damageDice: string;
+  readonly flatDamageBonus?: number | undefined;
+  readonly critThreatMin?: number | undefined;
+  readonly critMultiplier?: number | undefined;
+  readonly targetImmuneToCrits?: boolean | undefined;
+  readonly concealmentMissChancePercent?: number | undefined;
+  readonly forcedAttackRoll?: number | undefined;
+  readonly forcedConfirmRoll?: number | undefined;
+  readonly explodingMaxDamageDice?: boolean | undefined;
+  readonly forcedDamageRolls?: ReadonlyArray<number> | undefined;
+}): AttackResolutionResult {
+  return resolveAttackRoll({
+    attackBonus: params.attackBonus,
+    targetAC: params.targetTouchAC,
+    weaponDice: params.damageDice,
+    strModifier: 0,
+    handedness: 'one_handed',
+    flatDamageBonus: params.flatDamageBonus ?? 0,
+    critThreatMin: params.critThreatMin ?? 20,
+    critMultiplier: params.critMultiplier ?? 2,
+    ...(params.targetImmuneToCrits !== undefined ? { targetImmuneToCrits: params.targetImmuneToCrits } : {}),
+    ...(params.concealmentMissChancePercent !== undefined
+      ? { concealmentMissChancePercent: params.concealmentMissChancePercent }
+      : {}),
+    ...(params.forcedAttackRoll !== undefined ? { forcedAttackRoll: params.forcedAttackRoll } : {}),
+    ...(params.forcedConfirmRoll !== undefined ? { forcedConfirmRoll: params.forcedConfirmRoll } : {}),
+    ...(params.explodingMaxDamageDice !== undefined ? { explodingMaxDamageDice: params.explodingMaxDamageDice } : {}),
+    ...(params.forcedDamageRolls !== undefined ? { forcedDamageRolls: params.forcedDamageRolls } : {})
+  });
 }

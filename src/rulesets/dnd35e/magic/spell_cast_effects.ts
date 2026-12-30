@@ -1312,6 +1312,9 @@ function applySingleSpellUnit(
     case 'decoy_pool':
     case 'grant_temporary_sla':
     case 'random_effect_table':
+    case 'initiative_shift':
+    case 'grant_ally_action':
+    case 'cleanse_conditions':
       return applySpecialSpellUnit({
         state: runningState,
         casterId,

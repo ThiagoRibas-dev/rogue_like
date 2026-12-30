@@ -17,10 +17,11 @@ import {
 import { executeInformationQuery } from '../../../systems/information_query.system.ts';
 import { addMessage, MessageLogCategory } from '../../../systems/message.system.ts';
 import { matchesEntityTagCondition } from '../../../systems/reaction.system.ts';
-import { applyStatusEffect } from '../../../systems/status-effect.system.ts';
+import { applyStatusEffect, removeStatusEffect } from '../../../systems/status-effect.system.ts';
 import { getEffectiveWorldClockConfig, getTurnsPerDay } from '../../../systems/world_clock.system.ts';
 import {
   ComponentType,
+  type ActorComponent,
   type EquipmentComponent,
   type FactionComponent,
   type FieldComponent,
@@ -38,6 +39,7 @@ import {
 } from '../../../types/components.types.ts';
 import type { EntityId, GameState, SubTargetRef } from '../../../types/game-state.types.ts';
 import { assertNever } from '../../../utils/assert.ts';
+import { createRoundActionBudget, grantExtraActionToBudget } from '../action_economy.ts';
 import { evaluateDiceExpression } from '../math/dice.ts';
 import { evaluateDnD35eEntityDAG } from '../cartridge/dnd35e_dag_adapter.ts';
 import { applyDnD35eAbilityLossToActor } from '../combat/ability_loss_helper.ts';
@@ -1288,6 +1290,159 @@ export function applySpecialSpellUnit(params: {
           default:
             return assertNever(subUnit);
         }
+      }
+      return runningState;
+    }
+
+    case 'initiative_shift': {
+      const targetDnd = getDnD35EntityData(runningState, targetId);
+      const targetName = resolveEntityDisplayName(runningState, targetId, 'Target');
+      const targetDag = evaluateDnD35eEntityDAG(runningState, targetId);
+      const targetDexMod = targetDag?.dagResult.effectiveAbilityModifiers.dex ?? 0;
+      const sourcePath = `spell:${spell.id}:${castId}/unit:${unit.unitId}`;
+      const hasBonus = unit.bonus !== undefined && unit.bonus !== 0;
+      const nextMods = hasBonus
+        ? [
+            ...revokeModifiersByPathPrefix(targetDnd.statModifiers ?? [], sourcePath),
+            {
+              sourceId: unit.unitId,
+              sourcePath,
+              targetStat: 'initiative',
+              bonusType: 'untyped' as const,
+              value: unit.bonus!,
+              origin: 'spell' as const
+            }
+          ]
+        : (targetDnd.statModifiers ?? []);
+      const nextBudget =
+        unit.grantImmediateTurnRefresh || unit.setToCasterInitiativeMinusOne
+          ? createRoundActionBudget({ dexModifier: targetDexMod })
+          : targetDnd.actionBudget;
+      runningState = setDnD35EntityData(runningState, targetId, {
+        ...targetDnd,
+        statModifiers: nextMods,
+        ...(nextBudget !== undefined ? { actionBudget: nextBudget } : {})
+      });
+      if (hasBonus) {
+        const parsedDur = parseSpellDurationTurns(spell.duration, casterLevel, {
+          extend: metamagic.extend === true,
+          persistent: metamagic.persistent === true,
+          isConditionOrBuffSpell: true,
+          clock: getEffectiveWorldClockConfig(runningState)
+        });
+        const durationTurns = parsedDur.durationTurns > 0 ? parsedDur.durationTurns : 1;
+        const polarity = (unit.bonus ?? 0) > 0 ? 'buff' : 'debuff';
+        runningState = applyStatusEffect(
+          runningState,
+          targetId,
+          `${spell.id}_${unit.unitId}`,
+          durationTurns,
+          casterId,
+          undefined,
+          {
+            displayName: spell.name,
+            color: POLARITY_COLORS[polarity],
+            sourcePath,
+            polarity,
+            replaceExisting: true,
+            ...(parsedDur.isPermanent ? { isPermanent: true } : {})
+          }
+        );
+      }
+      if (unit.grantImmediateTurnRefresh || unit.setToCasterInitiativeMinusOne) {
+        const targetActor = getComponent(runningState, targetId, ComponentType.Actor) as ActorComponent | undefined;
+        const casterActor = getComponent(runningState, casterId, ComponentType.Actor) as ActorComponent | undefined;
+        if (targetActor) {
+          runningState = addComponent(runningState, targetId, {
+            ...targetActor,
+            actedThisTurn: false,
+            movementInProgress: false,
+            energySpentThisTurn: 0,
+            ...(unit.setToCasterInitiativeMinusOne
+              ? { rtwpRoundEnergyElapsed: Math.max(0, (casterActor?.rtwpRoundEnergyElapsed ?? 0) - 1) }
+              : {})
+          });
+        }
+      }
+      runningState = addMessage(
+        runningState,
+        `${spell.name} shifts ${targetName}'s initiative${unit.grantImmediateTurnRefresh ? ' and refreshes their turn' : ''}.`,
+        MessageLogCategory.System
+      );
+      return runningState;
+    }
+
+    case 'grant_ally_action': {
+      if (unit.excludeSelf && targetId === casterId) return runningState;
+      const targetDnd = getDnD35EntityData(runningState, targetId);
+      const targetDag = evaluateDnD35eEntityDAG(runningState, targetId);
+      const targetDexMod = targetDag?.dagResult.effectiveAbilityModifiers.dex ?? 0;
+      const baseBudget = targetDnd.actionBudget ?? createRoundActionBudget({ dexModifier: targetDexMod });
+      const nextBudget =
+        unit.actionKind === 'five_foot_step'
+          ? {
+              ...baseBudget,
+              fiveFootStepAvailable: true,
+              canMoveFurtherThisRound: true
+            }
+          : grantExtraActionToBudget(baseBudget, unit.actionKind);
+      runningState = setDnD35EntityData(runningState, targetId, {
+        ...targetDnd,
+        actionBudget: nextBudget
+      });
+      const targetName = resolveEntityDisplayName(runningState, targetId, 'Ally');
+      runningState = addMessage(
+        runningState,
+        `${spell.name} grants ${targetName} an extra ${unit.actionKind.replace(/_/g, ' ')} action.`,
+        MessageLogCategory.System
+      );
+      return runningState;
+    }
+
+    case 'cleanse_conditions': {
+      let remaining = unit.maxCount;
+      const removedLabels: string[] = [];
+      const revokePrefixes: string[] = [];
+      if (unit.includeDebuffStatuses && remaining > 0) {
+        const statusComp = getComponent(runningState, targetId, ComponentType.StatusEffects) as
+          StatusEffectsComponent | undefined;
+        for (const eff of statusComp?.activeEffects ?? []) {
+          if (remaining <= 0) break;
+          if (eff.polarity !== 'debuff') continue;
+          if (unit.excludeInstantaneousOrPermanent && eff.isPermanent === true) continue;
+          runningState = removeStatusEffect(runningState, targetId, eff.effectId, 'cured');
+          if (eff.sourcePath) {
+            revokePrefixes.push(eff.sourcePath.split('/').slice(0, 2).join('/'));
+          }
+          removedLabels.push(eff.displayName ?? eff.effectId);
+          remaining -= 1;
+        }
+      }
+      const targetDnd = getDnD35EntityData(runningState, targetId);
+      let nextConds = [...(targetDnd.conditions ?? [])];
+      if (unit.includeConditions && remaining > 0 && nextConds.length > 0) {
+        const dropCount = Math.min(remaining, nextConds.length);
+        const dropped = nextConds.slice(nextConds.length - dropCount);
+        nextConds = nextConds.slice(0, nextConds.length - dropCount);
+        removedLabels.push(...dropped);
+        remaining -= dropCount;
+      }
+      let nextMods = targetDnd.statModifiers ?? [];
+      for (const prefix of revokePrefixes) {
+        nextMods = revokeModifiersByPathPrefix(nextMods, prefix);
+      }
+      if (removedLabels.length > 0) {
+        runningState = setDnD35EntityData(runningState, targetId, {
+          ...targetDnd,
+          conditions: nextConds,
+          statModifiers: nextMods
+        });
+        const targetName = resolveEntityDisplayName(runningState, targetId, 'Target');
+        runningState = addMessage(
+          runningState,
+          `${spell.name} cleanses ${targetName}: ${removedLabels.join(', ')}.`,
+          MessageLogCategory.System
+        );
       }
       return runningState;
     }

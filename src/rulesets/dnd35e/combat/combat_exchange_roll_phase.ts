@@ -1,10 +1,12 @@
-import { getComponent } from '../../../core/ecs/ecs_core.ts';
+import { addComponent, getComponent } from '../../../core/ecs/ecs_core.ts';
 import { addMessage, MessageLogCategory } from '../../../systems/message.system.ts';
-import { ComponentType } from '../../../types/components.types.ts';
+import { canUseTriggeredReactionThisRound, incrementTriggeredReactionUse } from '../../../systems/stance.system.ts';
+import { ComponentType, type TacticalDoctrineComponent } from '../../../types/components.types.ts';
 import type { EntityId, GameState } from '../../../types/game-state.types.ts';
 import { evaluateDnD35eEntityDAG, type DnD35EntityDAGResult } from '../cartridge/dnd35e_dag_adapter.ts';
 import {
   DND35E_FEATURE_TAG,
+  DND35E_MANEUVER_KEY,
   DND35E_RULE_KEY,
   DND35E_TAG_PREFIX,
   DR_BYPASS_KEY,
@@ -20,6 +22,7 @@ import { resolveNaturalWeaponOnHitRiders, resolveOnDropCleaveFollowup } from './
 import { executeDnD35eGrappleAction } from './grapple_resolver.ts';
 import { resolveMeleeHitExaltedAndAuraTriggers } from './invariant_enforcement.ts';
 import { applyPostStrikeRetaliationPhase } from './retaliation_resolver.ts';
+import { resolveOnMissReactiveTriggers } from './stance_reactive_triggers.ts';
 import {
   isTargetImmuneToCriticalHits,
   resolveStrikeTargetAndDeclaredBonuses,
@@ -74,6 +77,10 @@ export function resolveStrikeExchangeRollPhase(params: {
   readonly attackEffectTags?: ReadonlyArray<string> | undefined;
   readonly isFlanking?: boolean | undefined;
   readonly defenseAcFloor?: number | undefined;
+  readonly extraDefenderAcBonus?: number | undefined;
+  readonly isReactiveFollowup?: boolean | undefined;
+  readonly noStrengthBonus?: boolean | undefined;
+  readonly forcedDamageRolls?: ReadonlyArray<number> | undefined;
 }): StrikeRollPhaseOutcome {
   const {
     attackerId,
@@ -100,7 +107,11 @@ export function resolveStrikeExchangeRollPhase(params: {
     attackBonusOffset,
     attackEffectTags,
     isFlanking,
-    defenseAcFloor
+    defenseAcFloor,
+    extraDefenderAcBonus,
+    isReactiveFollowup,
+    noStrengthBonus,
+    forcedDamageRolls
   } = params;
   let runningState = params.state;
 
@@ -146,7 +157,9 @@ export function resolveStrikeExchangeRollPhase(params: {
     ? Math.min(defenderEval.dagResult.acBreakdown.touchAC, defenderEval.dagResult.acBreakdown.flatFootedAC)
     : brilliantAdjustedDefenderEval.dagResult.acBreakdown.flatFootedAC;
   const denyDefenderDexForStrike = targetFlatFootedForStrike === true || attackerUnseenByDefender === true;
-  const computedTargetAC = denyDefenderDexForStrike ? Math.min(baseTargetAC, flatFootedTargetAC) : baseTargetAC;
+  const computedTargetAC =
+    (denyDefenderDexForStrike ? Math.min(baseTargetAC, flatFootedTargetAC) : baseTargetAC) +
+    (extraDefenderAcBonus ?? 0);
   const targetAC = defenseAcFloor !== undefined ? Math.max(computedTargetAC, defenseAcFloor) : computedTargetAC;
 
   const isIncorporealWithoutGhostTouch =
@@ -230,7 +243,7 @@ export function resolveStrikeExchangeRollPhase(params: {
     targetGrantedAtkBonus +
     (attackBonusOffset ?? 0);
   const effectiveFlatDamageBonus =
-    strike.strDamageBonus +
+    (noStrengthBonus === true ? 0 : strike.strDamageBonus) +
     strike.doctrineDamageBonus +
     strike.flatDamageBonus +
     smiteCtx.smiteDamageBonus +
@@ -239,6 +252,28 @@ export function resolveStrikeExchangeRollPhase(params: {
   const hasBlindFight = attackerEval.hasBlindFight;
   const effectiveNonVisualMiss = nonVisualMissChance ?? 0;
   const canRerollNonVisualMissChance = smiteCtx.rerollIncorporealMissChance && isIncorporealWithoutGhostTouch;
+
+  const explodingMaxDamageDice = (attackerEval.ruleOverrides ?? []).some(
+    (r) => r.ruleKey === DND35E_RULE_KEY.ExplodingMaxDamageDice && r.value === true
+  );
+  const canTakeEleven =
+    forcedAttackRoll === undefined &&
+    (attackerEval.ruleOverrides ?? []).some(
+      (r) => r.ruleKey === DND35E_RULE_KEY.TakeElevenOncePerRound && r.value === true
+    );
+  const takeElevenKey = DND35E_MANEUVER_KEY.TakeElevenReactionKey;
+  const attackerDoctrine = getComponent(runningState, attackerId, ComponentType.TacticalDoctrine) as
+    TacticalDoctrineComponent | undefined;
+  const takeElevenAvailable = canTakeEleven && canUseTriggeredReactionThisRound(attackerDoctrine, takeElevenKey, 1);
+  let usedTakeEleven = false;
+  if (takeElevenAvailable) {
+    usedTakeEleven = true;
+    runningState = addComponent(
+      runningState,
+      attackerId,
+      incrementTriggeredReactionUse(attackerDoctrine, takeElevenKey)
+    );
+  }
 
   let rollResult = resolveAttackRoll({
     attackBonus: effectiveRollAttackBonus,
@@ -264,6 +299,9 @@ export function resolveStrikeExchangeRollPhase(params: {
       : {}),
     ...(strike.autoHit === true ? { autoHit: true } : {}),
     ...(strike.dealsNoHpDamage === true || dealsNoHpDamage === true ? { dealsNoHpDamage: true } : {}),
+    ...(explodingMaxDamageDice ? { explodingMaxDamageDice: true } : {}),
+    ...(forcedDamageRolls !== undefined ? { forcedDamageRolls } : {}),
+    ...(usedTakeEleven ? { take11OnAttackRoll: true } : {}),
     ...(forcedAttackRoll !== undefined ? { forcedAttackRoll } : {})
   });
 
@@ -339,6 +377,12 @@ export function resolveStrikeExchangeRollPhase(params: {
       hit: false,
       smiteCtx,
       isDecisiveStrike
+    });
+    runningState = resolveOnMissReactiveTriggers({
+      state: runningState,
+      attackerId,
+      defenderId,
+      isReactiveFollowup
     });
     return { hit: false, state: runningState };
   }

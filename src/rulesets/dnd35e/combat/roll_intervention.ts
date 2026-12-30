@@ -13,6 +13,7 @@
 import { addComponent, getComponent, removeComponent } from '../../../core/ecs/ecs_core.ts';
 import { resolveEntityDisplayName } from '../../../core/ecs/ecs_display.ts';
 import { consumeResourcePool } from '../../../core/ecs/ecs_lifecycle.ts';
+import { resolveReactionPolicyMode } from '../../../systems/combat/reaction_prompt.ts';
 import { addFloatingText } from '../../../systems/damage.system.ts';
 import { getActorInvariantTracks } from '../../../systems/invariant_track.system.ts';
 import { addMessage, MessageLogCategory } from '../../../systems/message.system.ts';
@@ -24,9 +25,18 @@ import {
   type EquipmentComponent,
   type ItemComponent,
   type ResourcePoolComponent,
-  type StatusEffectsComponent
+  type StatusEffectsComponent,
+  type TacticalDeckComponent,
+  type TacticalDoctrineComponent
 } from '../../../types/components.types.ts';
 import type { EntityId, GameState } from '../../../types/game-state.types.ts';
+import { isEntityCurrentlyOnTurn } from '../cartridge/action_budget_hydration.ts';
+import { DND35E_MANEUVER_KEY, DND35E_RULE_KEY } from '../constants/protocol_keys.constants.ts';
+import { isEntityInAntimagicZone } from '../magic/antimagic_zone.ts';
+import { isOriginSuppressedByAntimagic } from '../modifiers/capability_units.ts';
+import { computeClassInitiatorLevel } from './initiator.ts';
+import { collectMartialCounterReactorContext, commitMartialCounterState } from './maneuver_counter_context.ts';
+import { resolveEffectiveCounterFlatBonus } from './maneuver_counter_registry.ts';
 import { commitValidatedActionBudget, validateImmediateOrSwiftAction } from './reaction_orchestrator.ts';
 import { parseParameterizedFeatId } from '../effect_bundle.ts';
 import { resolveActiveProgressionTier } from '../families/progression_tier_lookup.ts';
@@ -603,6 +613,11 @@ export function tryExecuteDeclarativeRollReroll(req: RollRerollRequest): RollRer
     };
   }
 
+  const counterReroll = tryExecuteMartialCounterReroll(req, sysContent);
+  if (counterReroll) {
+    return counterReroll;
+  }
+
   return {
     state: req.state,
     rerolled: false,
@@ -610,4 +625,98 @@ export function tryExecuteDeclarativeRollReroll(req: RollRerollRequest): RollRer
     total: req.initialTotal,
     succeeded: initialSucceeded
   };
+}
+
+function tryExecuteMartialCounterReroll(
+  req: RollRerollRequest,
+  sysContent: DnD35SystemContent
+): RollRerollResult | undefined {
+  if (req.rollKind !== 'attack' && req.rollKind !== 'save') return undefined;
+  const doctrine = getComponent(req.state, req.entityId, ComponentType.TacticalDoctrine) as
+    TacticalDoctrineComponent | undefined;
+  const deckComp = getComponent(req.state, req.entityId, ComponentType.TacticalDeck) as
+    TacticalDeckComponent | undefined;
+  if (!doctrine?.reactionPolicies || !deckComp) return undefined;
+
+  const reactorCtx = collectMartialCounterReactorContext(req.state, req.entityId, sysContent);
+  const hasFreeCounterOncePerRound = reactorCtx.ruleOverrides.some(
+    (r) => r.ruleKey === DND35E_RULE_KEY.FreeCounterOncePerRound && r.value === true
+  );
+  const isOnTurn = isEntityCurrentlyOnTurn(req.state, req.entityId);
+  const immCheck = validateImmediateOrSwiftAction(req.state, req.entityId, 'immediate', {
+    isOnTurn,
+    enforceMode: 'always',
+    isMartialCounter: true,
+    hasFreeCounterOncePerRound
+  });
+  if (!immCheck.allowed) return undefined;
+  const inAntimagic = isEntityInAntimagicZone(req.state, req.entityId);
+
+  for (const [policyKey, policy] of Object.entries(doctrine.reactionPolicies)) {
+    if (!policy.enabled) continue;
+    const { eligible } = resolveReactionPolicyMode(policy, 'auto_trigger');
+    if (!eligible) continue;
+
+    const maneuverId = policyKey.startsWith(DND35E_MANEUVER_KEY.EffectPrefixManeuver)
+      ? policyKey.slice(DND35E_MANEUVER_KEY.EffectPrefixManeuver.length)
+      : policyKey;
+    const maneuverDef = sysContent.maneuvers?.[maneuverId];
+    const counterProfile = maneuverDef?.counterProfile;
+    if (
+      !maneuverDef ||
+      maneuverDef.maneuverType !== 'counter' ||
+      !counterProfile ||
+      counterProfile.counterKind !== 'reroll_attack_or_save'
+    ) {
+      continue;
+    }
+    const kindCfg = counterProfile.rerollRollKind ?? 'both';
+    if (kindCfg !== 'both' && kindCfg !== req.rollKind) continue;
+    if (req.succeeded === true) continue;
+    if (inAntimagic && isOriginSuppressedByAntimagic(maneuverDef.classification)) continue;
+    const owningDeck = Object.values(deckComp.decks).find((d) => d.grantedIds.includes(maneuverId));
+    if (!owningDeck) continue;
+
+    const il = computeClassInitiatorLevel(
+      reactorCtx.rawDnd.tracks,
+      owningDeck.ownerClassId ?? 'martial_study',
+      sysContent
+    );
+    const bonusDelta = resolveEffectiveCounterFlatBonus(counterProfile, il);
+    const initialSucceeded = req.succeeded ?? false;
+    const rerollOutcome = req.rerollFn(bonusDelta);
+    const mode = counterProfile.rerollResolutionMode ?? 'replace';
+    const chosen =
+      mode === 'take_higher' && rerollOutcome.total < req.initialTotal
+        ? { naturalRoll: req.initialNaturalRoll, total: req.initialTotal, succeeded: initialSucceeded }
+        : rerollOutcome;
+    const finalSucceeded = chosen.succeeded ?? initialSucceeded;
+    let nextState = commitMartialCounterState({
+      state: req.state,
+      reactorId: req.entityId,
+      nextBudget: immCheck.nextBudget,
+      consumedFreeCounterLatch: immCheck.consumedFreeCounterLatch,
+      deckId: owningDeck.deckId,
+      maneuverDef,
+      policyKey,
+      switchToStanceId: undefined,
+      sysContent
+    });
+    const rollDesc = req.rollLabel ?? req.rollKind.replace(/_/g, ' ');
+    const deltaNote = bonusDelta !== 0 ? ` (${bonusDelta > 0 ? `+${bonusDelta}` : bonusDelta})` : '';
+    nextState = addMessage(
+      nextState,
+      `[Counter] ${maneuverDef.name}: Rerolled ${rollDesc}${deltaNote} (${req.initialTotal} -> ${rerollOutcome.total}, kept ${chosen.total}).`,
+      finalSucceeded ? MessageLogCategory.CombatHit : MessageLogCategory.CombatMiss
+    );
+    return {
+      state: nextState,
+      rerolled: true,
+      naturalRoll: chosen.naturalRoll,
+      total: chosen.total,
+      succeeded: finalSucceeded,
+      rerolledByFeatureName: maneuverDef.name
+    };
+  }
+  return undefined;
 }

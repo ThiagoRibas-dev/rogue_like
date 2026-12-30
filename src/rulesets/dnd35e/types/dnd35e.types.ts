@@ -164,6 +164,7 @@ export interface DnD35ActionBudget {
   readonly swiftRemaining: number;
   readonly immediateUsedOffTurn: boolean;
   readonly fiveFootStepAvailable: boolean;
+  readonly fiveFootStepsTakenThisRound?: number | undefined;
   readonly canMoveFurtherThisRound: boolean;
   readonly distanceMovedThisRoundFt: number;
   readonly diagonalsMovedThisRound?: number | undefined;

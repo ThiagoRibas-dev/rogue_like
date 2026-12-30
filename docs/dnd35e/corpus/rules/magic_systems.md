@@ -60,4 +60,6 @@ Shadowcasters use **Mysteries**, which begin as standard spells but transition i
 ## 4. Detailed Rules References
 For granular mechanical details, consult the following directories:
 *   **[Magic Mechanics](./magic/)**: Rules for casting spells, concentration, and line of effect.
+*   **[Blade Magic & Martial Maneuvers](./magic/blade_magic.md)**: Initiator level, stances, recovery mechanics, and DC rules (*Tome of Battle*).
 *   **[Spells](../compendium/spells/)**: Specific spell descriptions and definitions.
+*   **[Martial Maneuvers & Stances](../compendium/maneuvers/README.md)**: Complete 208-entry *Tome of Battle* catalog across all 9 disciplines.

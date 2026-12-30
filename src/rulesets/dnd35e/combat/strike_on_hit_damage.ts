@@ -7,6 +7,7 @@ import {
 import {
   ComponentType,
   type DamageInstance,
+  type FighterComponent,
   type InteractionChain,
   type ItemComponent,
   type StatusEffectsComponent
@@ -31,7 +32,8 @@ import {
 import { executeStealArcanaOnHit } from '../combat/steal_arcana.ts';
 import { resolveActorStealArcanaCapabilities } from '../combat/steal_arcana_state.ts';
 import { parseParameterizedFeatId, resolveFeatEffectBundle } from '../effect_bundle.ts';
-import { evaluateDiceExpression } from '../math/dice.ts';
+import { evaluateDiceExpression, rollD20 } from '../math/dice.ts';
+import { getDnD35eActorSkillModifier } from '../skills/trade_social_checks.ts';
 import { getDnD35ItemsRegistry } from '../srd_registry.ts';
 import type { DnD35EntityData } from '../types/dnd35e.types.ts';
 import { getDnD35SystemContent, type DnD35SystemContent } from '../types/dnd35e_system.types.ts';
@@ -367,7 +369,19 @@ export function applyOnHitDamageAndDeclarativeRiders(params: {
     !rollResult.isCriticalConfirmed
       ? smiteCtx.smiteDamageBonus
       : 0;
-  const multipliedBaseDamage = rollResult.totalDamage * strikeDmgMult + nat20SmiteBonus;
+  let effectiveBaseDamage = rollResult.totalDamage;
+  let effectiveWeaponDamageType = weaponDamageType;
+  if (strikeOverlay?.convertsAllWeaponDamageType) {
+    effectiveWeaponDamageType = strikeOverlay.convertsAllWeaponDamageType;
+  }
+  if (strikeOverlay?.skillReplacesDamage) {
+    const sk = strikeOverlay.skillReplacesDamage;
+    const skMod = getDnD35eActorSkillModifier(runningState, attackerId, sk.skillId);
+    const skRoll = rollD20('skill_check', skMod, strikeOverlay.forcedSaveRoll);
+    effectiveBaseDamage = Math.max(1, Math.floor(skRoll.total * sk.multiplier + sk.flatBonus));
+    if (sk.damageType) effectiveWeaponDamageType = sk.damageType;
+  }
+  const multipliedBaseDamage = effectiveBaseDamage * strikeDmgMult + nat20SmiteBonus;
   const newInstances: DamageInstance[] = [];
   const isUnarmedStrike =
     strike.weaponId === 'unarmed_strike' ||
@@ -380,15 +394,22 @@ export function applyOnHitDamageAndDeclarativeRiders(params: {
       r.value === true
   );
   const unarmedNonlethalTags = isUnarmedStrike && !dealsLethalUnarmed ? [DND35E_DAMAGE_MODE_TAG.Nonlethal] : [];
+  const replacedPhysicalDamageTags: ReadonlySet<string> = new Set(['bludgeoning', 'piercing', 'slashing']);
+  const convertedBaseBypassTags =
+    strikeOverlay?.convertsAllWeaponDamageType !== undefined &&
+    !replacedPhysicalDamageTags.has(strikeOverlay.convertsAllWeaponDamageType)
+      ? bypassTags.filter((t) => !replacedPhysicalDamageTags.has(t))
+      : bypassTags;
+
   if (!(strike.dealsNoHpDamage === true && multipliedBaseDamage === 0)) {
     newInstances.push({
       amount: multipliedBaseDamage,
       sourceEntityId: attackerId,
       tags: [
         'melee',
-        strike.isEnergyAttack ? 'touch' : 'physical',
-        weaponDamageType,
-        ...bypassTags,
+        strike.isEnergyAttack || strikeOverlay?.convertsAllWeaponDamageType ? 'energy' : 'physical',
+        effectiveWeaponDamageType,
+        ...convertedBaseBypassTags,
         ...unarmedNonlethalTags
       ],
       interaction: hitChain
@@ -412,13 +433,16 @@ export function applyOnHitDamageAndDeclarativeRiders(params: {
     }
   }
 
+  const effectiveDamageCategoryTag =
+    strike.isEnergyAttack || strikeOverlay?.convertsAllWeaponDamageType ? 'energy' : 'physical';
+
   if (strikeOverlay?.extraDamageDice) {
     const maneuverExtra = Math.max(0, evaluateDiceExpression(strikeOverlay.extraDamageDice).total);
     if (maneuverExtra > 0) {
       newInstances.push({
         amount: maneuverExtra,
         sourceEntityId: attackerId,
-        tags: ['melee', 'physical', weaponDamageType, ...bypassTags],
+        tags: ['melee', effectiveDamageCategoryTag, effectiveWeaponDamageType, ...convertedBaseBypassTags],
         interaction: hitChain
       });
       totalRiderDamage += maneuverExtra;
@@ -430,11 +454,47 @@ export function applyOnHitDamageAndDeclarativeRiders(params: {
     newInstances.push({
       amount: flatBonus,
       sourceEntityId: attackerId,
-      tags: ['melee', 'physical', weaponDamageType, 'maneuver:strike', ...bypassTags],
+      tags: [
+        'melee',
+        effectiveDamageCategoryTag,
+        effectiveWeaponDamageType,
+        'maneuver:strike',
+        ...convertedBaseBypassTags
+      ],
       interaction: hitChain
     });
     totalRiderDamage += flatBonus;
     riderText += ` + ${flatBonus} (Maneuver Mastery)`;
+  }
+  if (strikeOverlay?.woundedTargetBonusDice) {
+    const defFighter = getComponent(runningState, defenderId, ComponentType.Fighter) as FighterComponent | undefined;
+    if (defFighter && defFighter.maxHp > 0 && defFighter.hp < defFighter.maxHp) {
+      const hpRatio = defFighter.hp / defFighter.maxHp;
+      const wb = strikeOverlay.woundedTargetBonusDice;
+      const chosenDice =
+        hpRatio <= 0.25 && wb.belowQuarterHpDice !== undefined
+          ? wb.belowQuarterHpDice
+          : hpRatio <= 0.5 && wb.belowHalfHpDice !== undefined
+            ? wb.belowHalfHpDice
+            : wb.woundedDice;
+      const woundedExtra = Math.max(0, evaluateDiceExpression(chosenDice).total);
+      if (woundedExtra > 0) {
+        newInstances.push({
+          amount: woundedExtra,
+          sourceEntityId: attackerId,
+          tags: [
+            'melee',
+            effectiveDamageCategoryTag,
+            effectiveWeaponDamageType,
+            'maneuver:strike',
+            ...convertedBaseBypassTags
+          ],
+          interaction: hitChain
+        });
+        totalRiderDamage += woundedExtra;
+        riderText += ` + ${woundedExtra} (Wounded Bonus)`;
+      }
+    }
   }
 
   const defenderCond = summarizeConditionEffects(defenderData.conditions ?? []);

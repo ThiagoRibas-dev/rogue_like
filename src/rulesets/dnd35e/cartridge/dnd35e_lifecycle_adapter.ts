@@ -75,7 +75,7 @@ import {
 } from '../spatial/flanking_graph.ts';
 import { resolveTileLightReading } from '../spatial/cover_senses.ts';
 import { processActorEnvironmentalTemperatureExposure } from '../spatial/environmental_exposure.ts';
-import { syncDnD35eActorSpatialFootprint } from '../spatial/footprint_resolver.ts';
+import { isTargetWithinMeleeReach, syncDnD35eActorSpatialFootprint } from '../spatial/footprint_resolver.ts';
 import { FEET_PER_GRID_SQUARE } from '../spatial/grid_geometry.ts';
 import { evaluateActorLightExposure } from '../spatial/light_exposure.ts';
 import { evaluateStealthDetection, isActorStealthed } from '../spatial/stealth_resolver.ts';
@@ -84,6 +84,7 @@ import { evaluateAndRecordMonsterLore } from '../skills/monster_lore_tracker.ts'
 import { getDnD35EntityData, setDnD35EntityData } from '../srd_registry.ts';
 import type { DnD35ConditionId } from '../types/dnd35e.types.ts';
 import { getDnD35SystemContent } from '../types/dnd35e_system.types.ts';
+import { resolveMovementProvokedAttacksOfOpportunity } from './dnd35e_combat_adapter.ts';
 import { evaluateDnD35eEntityDAG } from './dnd35e_dag_adapter.ts';
 import { processDnD35eDamage } from './dnd35e_damage_processor.ts';
 import { syncDnD35eVitalityAfterHpChange } from './dnd35e_downed_state.ts';
@@ -925,6 +926,33 @@ export function onDnD35eActorMovementStep(
     displacementContext?.provokesAoO === false;
   const falterRes = evaluateHarrierFalterOnMovementStep(nextState, entityId, fromPos, toPos, isFiveFootStep);
   nextState = falterRes.state;
+
+  const fiveFootAooProvokers = new Set<EntityId>();
+  if (isFiveFootStep && !falterRes.provokedFiveFootAoo) {
+    const moverPos = getComponent(nextState, entityId, ComponentType.Position) as PositionComponent | undefined;
+    const fromPosWithZ = { x: fromPos.x, y: fromPos.y, z: moverPos?.z ?? 0 };
+    for (const candId of nextState.entities) {
+      if (candId === entityId || !isHostile(nextState, entityId, candId)) continue;
+      const candFighter = getComponent(nextState, candId, ComponentType.Fighter) as FighterComponent | undefined;
+      if (!candFighter || candFighter.hp <= 0) continue;
+      if (!isTargetWithinMeleeReach(nextState, candId, entityId, undefined, { targetPosOverride: fromPosWithZ }).inReach) {
+        continue;
+      }
+      const candEval = evaluateDnD35eEntityDAG(nextState, candId);
+      const provokesFiveFoot =
+        candEval?.ruleOverrides?.some(
+          (r) => r.ruleKey === DND35E_RULE_KEY.FiveFootStepProvokesAoo && r.value === true
+        ) === true;
+      if (provokesFiveFoot) {
+        fiveFootAooProvokers.add(candId);
+      }
+    }
+  }
+  if (fiveFootAooProvokers.size > 0) {
+    nextState = resolveMovementProvokedAttacksOfOpportunity(nextState, entityId, fromPos, {
+      onlyReactorIds: fiveFootAooProvokers
+    }).state;
+  }
 
   const skipAdjacentReactions =
     noProvokeMovementAoo ||

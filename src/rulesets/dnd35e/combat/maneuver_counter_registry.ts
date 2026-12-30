@@ -15,6 +15,7 @@ import { ComponentType, type PositionComponent } from '../../../types/components
 import type { EntityId, GameState } from '../../../types/game-state.types.ts';
 import { DND35E_FEATURE_TAG, DND35E_MANEUVER_KEY } from '../constants/protocol_keys.constants.ts';
 import { rollD20 } from '../math/dice.ts';
+import { FEET_PER_GRID_SQUARE } from '../spatial/grid_geometry.ts';
 import { getDnD35EntityData } from '../srd_registry.ts';
 import type { SaveType, StatModifier } from '../types/dnd35e.types.ts';
 import type {
@@ -35,13 +36,32 @@ export interface MartialCounterExecutionHooks {
         maxTiles: number
       ) => { readonly x: number; readonly y: number } | undefined)
     | undefined;
+  readonly findBestApproachTile?:
+    | ((
+        state: GameState,
+        moverId: EntityId,
+        moverPos: PositionComponent,
+        targetPos: PositionComponent,
+        maxTiles: number
+      ) => { readonly x: number; readonly y: number } | undefined)
+    | undefined;
   readonly resolveSkillBonus?: ((state: GameState, actorId: EntityId, skillId: string) => number) | undefined;
   readonly resolveMeleeAttackBonus?: ((state: GameState, actorId: EntityId) => number) | undefined;
+  readonly resolveShieldAcBonus?: ((state: GameState, actorId: EntityId) => number) | undefined;
   readonly executeCounterAttack?:
     | ((
         state: GameState,
         reactorId: EntityId,
         targetId: EntityId
+      ) => { readonly state: GameState; readonly success: boolean })
+    | undefined;
+  readonly executeTouchCounterAttack?:
+    | ((
+        state: GameState,
+        reactorId: EntityId,
+        targetId: EntityId,
+        damageDice: string,
+        damageType: string
       ) => { readonly state: GameState; readonly success: boolean })
     | undefined;
   readonly applyImmediateBuffEffect?:
@@ -82,6 +102,7 @@ export interface MartialCounterExecuteResult {
   readonly replacementSaveNaturalRoll?: number | undefined;
   readonly replacementAllowAutoFailOnOne?: boolean | undefined;
   readonly defenseAcFloor?: number | undefined;
+  readonly allyAcBonus?: number | undefined;
   readonly defenderTeleportedOutOfReach?: boolean | undefined;
   readonly attackNegated?: boolean | undefined;
 }
@@ -104,6 +125,7 @@ export interface MartialCounterEvaluationResult {
   readonly replacementSaveNaturalRoll?: number | undefined;
   readonly replacementAllowAutoFailOnOne?: boolean | undefined;
   readonly defenseAcFloor?: number | undefined;
+  readonly allyAcBonus?: number | undefined;
   readonly defenderTeleportedOutOfReach: boolean;
   readonly attackNegated: boolean;
 }
@@ -119,11 +141,16 @@ function isFlatFootedWithoutUncanny(ctx: MartialCounterUnitContext): boolean {
   return dnd.actionBudget?.isFlatFooted === true || ctx.selfTags.includes('condition:flat_footed');
 }
 
+/** Computes a counter's effective flat bonus, optionally scaling by Initiator Level (`flatBonusScalesWithIl`). */
+export function resolveEffectiveCounterFlatBonus(profile: DnD35ManeuverCounterProfile, initiatorLevel: number): number {
+  return profile.flatBonus + (profile.flatBonusScalesWithIl ? initiatorLevel : 0);
+}
+
 function resolveCounterSkillBonus(ctx: MartialCounterUnitContext, skillId: string): number {
   const base =
     ctx.hooks?.resolveSkillBonus?.(ctx.state, ctx.reactorId, skillId) ??
     computeLeafCounterSkillBonus(ctx.state, ctx.reactorId, skillId, ctx.statModifiers);
-  return base + ctx.counterProfile.flatBonus;
+  return base + resolveEffectiveCounterFlatBonus(ctx.counterProfile, ctx.initiatorLevel);
 }
 
 /** Exhaustive polymorphic registry of all 8 Tome of Battle counter execution families. */
@@ -161,7 +188,7 @@ export const MARTIAL_COUNTER_UNITS: Readonly<Record<DnD35CounterKind, MartialCou
       const atkBonus =
         (ctx.hooks?.resolveMeleeAttackBonus?.(ctx.state, ctx.reactorId) ??
           computeLeafCounterMeleeAttackBonus(ctx.state, ctx.reactorId, ctx.statModifiers)) +
-        ctx.counterProfile.flatBonus;
+        resolveEffectiveCounterFlatBonus(ctx.counterProfile, ctx.initiatorLevel);
       const roll = rollD20('attack', atkBonus, ctx.forcedNaturalRoll);
       const actorName = resolveEntityDisplayName(ctx.state, ctx.reactorId, 'Initiator');
       const next = addMessage(
@@ -193,21 +220,26 @@ export const MARTIAL_COUNTER_UNITS: Readonly<Record<DnD35CounterKind, MartialCou
   evade_step_or_teleport: {
     kind: 'evade_step_or_teleport',
     canTrigger: (ctx) => {
-      if (!ctx.attackerId || !ctx.hooks?.findBestEvadeTile) return false;
+      if (!ctx.attackerId) return false;
       const defPos = getComponent(ctx.state, ctx.reactorId, ComponentType.Position) as PositionComponent | undefined;
       const atkPos = getComponent(ctx.state, ctx.attackerId, ComponentType.Position) as PositionComponent | undefined;
-      const maxTiles = Math.max(1, Math.floor(ctx.counterProfile.extraStepFt / 5));
-      return Boolean(
-        defPos && atkPos && ctx.hooks.findBestEvadeTile(ctx.state, ctx.reactorId, defPos, atkPos, maxTiles)
-      );
+      if (!defPos || !atkPos) return false;
+      const maxTiles = Math.max(1, Math.floor(ctx.counterProfile.extraStepFt / FEET_PER_GRID_SQUARE));
+      if (ctx.counterProfile.evadeMode === 'adjacent_to_attacker') {
+        return Boolean(ctx.hooks?.findBestApproachTile?.(ctx.state, ctx.reactorId, defPos, atkPos, maxTiles));
+      }
+      return Boolean(ctx.hooks?.findBestEvadeTile?.(ctx.state, ctx.reactorId, defPos, atkPos, maxTiles));
     },
     execute: (ctx) => {
-      if (!ctx.attackerId || !ctx.hooks?.findBestEvadeTile) return { state: ctx.state, success: false };
+      if (!ctx.attackerId) return { state: ctx.state, success: false };
       const defPos = getComponent(ctx.state, ctx.reactorId, ComponentType.Position) as PositionComponent | undefined;
       const atkPos = getComponent(ctx.state, ctx.attackerId, ComponentType.Position) as PositionComponent | undefined;
-      const maxTiles = Math.max(1, Math.floor(ctx.counterProfile.extraStepFt / 5));
-      const tile =
-        defPos && atkPos ? ctx.hooks.findBestEvadeTile(ctx.state, ctx.reactorId, defPos, atkPos, maxTiles) : undefined;
+      if (!defPos || !atkPos) return { state: ctx.state, success: false };
+      const maxTiles = Math.max(1, Math.floor(ctx.counterProfile.extraStepFt / FEET_PER_GRID_SQUARE));
+      const isApproach = ctx.counterProfile.evadeMode === 'adjacent_to_attacker';
+      const tile = isApproach
+        ? ctx.hooks?.findBestApproachTile?.(ctx.state, ctx.reactorId, defPos, atkPos, maxTiles)
+        : ctx.hooks?.findBestEvadeTile?.(ctx.state, ctx.reactorId, defPos, atkPos, maxTiles);
       if (!tile) return { state: ctx.state, success: false };
       const movedRes = displaceEntityStep({
         state: ctx.state,
@@ -218,21 +250,61 @@ export const MARTIAL_COUNTER_UNITS: Readonly<Record<DnD35CounterKind, MartialCou
       });
       if (!movedRes.moved) return { state: ctx.state, success: false };
       const name = resolveEntityDisplayName(movedRes.state, ctx.reactorId, 'Initiator');
-      let next = addFloatingText(movedRes.state, ctx.reactorId, 'EVADE!', '#74b9ff');
+      let next = addFloatingText(movedRes.state, ctx.reactorId, isApproach ? 'PURSUIT!' : 'EVADE!', '#74b9ff');
       next = addMessage(
         next,
-        `[Counter] ${name} evades via ${ctx.maneuverDef.name} to (${tile.x}, ${tile.y})!`,
+        `[Counter] ${name} ${isApproach ? 'flashes adjacent via' : 'evades via'} ${ctx.maneuverDef.name} to (${tile.x}, ${tile.y})!`,
         MessageLogCategory.System
       );
-      return { state: next, success: true, defenderTeleportedOutOfReach: true };
+      return { state: next, success: true, defenderTeleportedOutOfReach: !isApproach };
     }
   },
   immediate_buff_or_effect: {
     kind: 'immediate_buff_or_effect',
     canTrigger: () => true,
     execute: (ctx) => {
+      const effectiveBonus = resolveEffectiveCounterFlatBonus(ctx.counterProfile, ctx.initiatorLevel);
+      if (ctx.counterProfile.allyAcBonusMode === 'shield_plus_flat') {
+        const shieldAc =
+          ctx.hooks?.resolveShieldAcBonus?.(ctx.state, ctx.reactorId) ??
+          getDnD35EntityData(ctx.state, ctx.reactorId).shieldBonus;
+        const allyAcBonus = shieldAc + effectiveBonus;
+        const actorName = resolveEntityDisplayName(ctx.state, ctx.reactorId, 'Initiator');
+        const next = addMessage(
+          ctx.state,
+          `[Counter] ${actorName} interposes with ${ctx.maneuverDef.name} (+${allyAcBonus} AC to ally)!`,
+          MessageLogCategory.System
+        );
+        return { state: next, success: true, allyAcBonus };
+      }
+      if (ctx.counterProfile.allyAcBonusMode === 'flat' && effectiveBonus !== 0) {
+        const actorName = resolveEntityDisplayName(ctx.state, ctx.reactorId, 'Initiator');
+        const next = addMessage(
+          ctx.state,
+          `[Counter] ${actorName} shields ally with ${ctx.maneuverDef.name} (+${effectiveBonus} AC)!`,
+          MessageLogCategory.System
+        );
+        return { state: next, success: true, allyAcBonus: effectiveBonus };
+      }
+      if (ctx.counterProfile.allyAcBonusMode === 'attack_roll') {
+        const atkBonus =
+          (ctx.hooks?.resolveMeleeAttackBonus?.(ctx.state, ctx.reactorId) ??
+            computeLeafCounterMeleeAttackBonus(ctx.state, ctx.reactorId, ctx.statModifiers)) + effectiveBonus;
+        const roll = rollD20('attack', atkBonus, ctx.forcedNaturalRoll);
+        const actorName = resolveEntityDisplayName(ctx.state, ctx.reactorId, 'Initiator');
+        const next = addMessage(
+          ctx.state,
+          `[Counter] ${actorName} intercepts for ally with ${ctx.maneuverDef.name} (attack roll ${roll.naturalRoll} + ${atkBonus} = ${roll.total} AC floor)!`,
+          MessageLogCategory.System
+        );
+        return { state: next, success: true, defenseAcFloor: roll.total };
+      }
       if (ctx.hooks?.applyImmediateBuffEffect) {
-        return { state: ctx.hooks.applyImmediateBuffEffect(ctx), success: true };
+        return {
+          state: ctx.hooks.applyImmediateBuffEffect(ctx),
+          success: true,
+          ...(ctx.saveType !== undefined && effectiveBonus !== 0 ? { saveBonus: effectiveBonus } : {})
+        };
       }
       const sourcePath = `${DND35E_MANEUVER_KEY.EffectPrefixManeuver}${ctx.maneuverDef.id}`;
       const next = applyStatusEffect(
@@ -250,14 +322,35 @@ export const MARTIAL_COUNTER_UNITS: Readonly<Record<DnD35CounterKind, MartialCou
           polarity: 'buff'
         }
       );
-      return { state: next, success: true };
+      return {
+        state: next,
+        success: true,
+        ...(ctx.saveType !== undefined && effectiveBonus !== 0 ? { saveBonus: effectiveBonus } : {})
+      };
     }
   },
   counter_melee_strike: {
     kind: 'counter_melee_strike',
-    canTrigger: (ctx) => ctx.attackerId !== undefined && ctx.hooks?.executeCounterAttack !== undefined,
+    canTrigger: (ctx) => {
+      if (!ctx.attackerId) return false;
+      if (ctx.counterProfile.touchDamageDice) {
+        return ctx.hooks?.executeTouchCounterAttack !== undefined || ctx.hooks?.executeCounterAttack !== undefined;
+      }
+      return ctx.hooks?.executeCounterAttack !== undefined;
+    },
     execute: (ctx) => {
-      if (!ctx.attackerId || !ctx.hooks?.executeCounterAttack) return { state: ctx.state, success: false };
+      if (!ctx.attackerId) return { state: ctx.state, success: false };
+      if (ctx.counterProfile.touchDamageDice && ctx.hooks?.executeTouchCounterAttack) {
+        const res = ctx.hooks.executeTouchCounterAttack(
+          ctx.state,
+          ctx.reactorId,
+          ctx.attackerId,
+          ctx.counterProfile.touchDamageDice,
+          ctx.counterProfile.touchDamageType ?? 'fire'
+        );
+        return { state: res.state, success: res.success };
+      }
+      if (!ctx.hooks?.executeCounterAttack) return { state: ctx.state, success: false };
       const res = ctx.hooks.executeCounterAttack(ctx.state, ctx.reactorId, ctx.attackerId);
       return { state: res.state, success: res.success };
     }
@@ -265,11 +358,14 @@ export const MARTIAL_COUNTER_UNITS: Readonly<Record<DnD35CounterKind, MartialCou
   reroll_attack_or_save: {
     kind: 'reroll_attack_or_save',
     canTrigger: () => true,
-    execute: (ctx) => ({
-      state: ctx.state,
-      success: true,
-      ...(ctx.counterProfile.flatBonus !== 0 ? { saveBonus: ctx.counterProfile.flatBonus } : {})
-    })
+    execute: (ctx) => {
+      const effectiveBonus = resolveEffectiveCounterFlatBonus(ctx.counterProfile, ctx.initiatorLevel);
+      return {
+        state: ctx.state,
+        success: true,
+        ...(effectiveBonus !== 0 ? { saveBonus: effectiveBonus } : {})
+      };
+    }
   },
   deflect_or_redirect_attack: {
     kind: 'deflect_or_redirect_attack',

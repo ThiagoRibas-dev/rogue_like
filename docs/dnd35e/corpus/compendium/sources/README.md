@@ -23,6 +23,8 @@ Curated compendium and rules pages remain the canonical user-facing references.
 - [abilities-and-conditions](<rules/abilities-and-conditions.md>)
 - [alignment-and-description](<rules/alignment-and-description.md>)
 - [basics](<rules/basics.md>)
+- [blade-magic](<rules/blade-magic.md>)
+- [blade-magic-maneuvers](<rules/blade-magic-maneuvers.md>)
 - [carrying-and-exploration](<rules/carrying-and-exploration.md>)
 - [combat](<rules/combat.md>)
 - [epic-skills](<rules/epic-skills.md>)

@@ -396,9 +396,10 @@ export type PendingReactionDeferredContext =
         | {
             readonly deckId: string;
             readonly maneuverId: string;
-            readonly actionCost: 'standard' | 'full_round' | 'swift' | 'immediate';
+            readonly actionCost: 'standard' | 'move' | 'full_round' | 'swift' | 'immediate';
             readonly consumedDualBoostLatch?: boolean | undefined;
             readonly skipActionBudgetCheck?: boolean | undefined;
+            readonly skipChargeMovementOnReplay?: boolean | undefined;
             readonly forcedAttackRoll?: number | undefined;
             readonly forcedPreAttackSkillRoll?: number | undefined;
             readonly preferredHealRecipientId?: EntityId | undefined;

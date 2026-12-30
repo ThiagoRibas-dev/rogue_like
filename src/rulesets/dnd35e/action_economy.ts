@@ -438,25 +438,34 @@ export function consumeMovementStepFt(
  */
 export function takeFiveFootStep(
   budget: DnD35ActionBudget,
-  isHamperedOrDifficultTerrain: boolean | number = false
+  isHamperedOrDifficultTerrain: boolean | number = false,
+  maxFiveFootStepsPerRound = 1
 ): {
   readonly allowed: boolean;
   readonly budget: DnD35ActionBudget;
 } {
   const isHampered =
     typeof isHamperedOrDifficultTerrain === 'boolean' ? isHamperedOrDifficultTerrain : isHamperedOrDifficultTerrain > 1;
-  if (!budget.fiveFootStepAvailable || budget.distanceMovedThisRoundFt > 0 || isHampered) {
+  const stepsTaken = budget.fiveFootStepsTakenThisRound ?? (budget.fiveFootStepAvailable ? 0 : 1);
+  if (stepsTaken >= maxFiveFootStepsPerRound || isHampered) {
     return { allowed: false, budget };
   }
+  const priorLimit = stepsTaken * FEET_PER_GRID_SQUARE;
+  if (!budget.fiveFootStepAvailable || budget.distanceMovedThisRoundFt > priorLimit) {
+    return { allowed: false, budget };
+  }
+  const nextStepsTaken = stepsTaken + 1;
+  const hasMoreSteps = nextStepsTaken < maxFiveFootStepsPerRound;
 
   return {
     allowed: true,
     budget: {
       ...budget,
-      fiveFootStepAvailable: false,
-      canMoveFurtherThisRound: false,
+      fiveFootStepAvailable: hasMoreSteps,
+      fiveFootStepsTakenThisRound: nextStepsTaken,
+      canMoveFurtherThisRound: hasMoreSteps,
       movementRemainingFt: 0,
-      distanceMovedThisRoundFt: FEET_PER_GRID_SQUARE,
+      distanceMovedThisRoundFt: budget.distanceMovedThisRoundFt + FEET_PER_GRID_SQUARE,
       hasActedThisRound: true
     }
   };

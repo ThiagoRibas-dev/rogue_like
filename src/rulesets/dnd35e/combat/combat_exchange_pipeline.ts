@@ -23,6 +23,15 @@ import { syncTacticalOptionLedgerForStrike } from './tactical_options.ts';
 import { combineAbstractMultipliers } from '../math/multipliers.ts';
 import { getDnD35SystemContent } from '../types/dnd35e_system.types.ts';
 import type { DnD35EntityData } from '../types/dnd35e.types.ts';
+import { executeUnifiedCapabilityEffects } from '../capabilities/capability_effect_bridge.ts';
+import { DND35E_MANEUVER_KEY } from '../constants/protocol_keys.constants.ts';
+import { resolveManeuverSaveAbilityMod, resolveManeuverStatBonus } from './maneuver_initiation_helpers.ts';
+import { executeManeuverPostHitAoe } from './maneuver_strike_modes.ts';
+import {
+  resolveOnCritReactiveTriggers,
+  resolveOnDropReactiveTriggers,
+  resolveOnHitAllyStepTriggers
+} from './stance_reactive_triggers.ts';
 import type { DnD35ResolvedStrikeProfile } from './attack_routine.ts';
 import {
   collectMountedChargeDamageMultipliers,
@@ -82,6 +91,8 @@ export interface StrikeExchangeParams {
   readonly incomingDamageMultiplier?: number | undefined;
   readonly attackEffectTags?: ReadonlyArray<string> | undefined;
   readonly defenseAcFloor?: number | undefined;
+  readonly extraDefenderAcBonus?: number | undefined;
+  readonly forcedDamageRolls?: ReadonlyArray<number> | undefined;
 }
 
 /** Result of executing a single strike exchange. */
@@ -190,6 +201,12 @@ export function executeCombatStrikeExchange(params: StrikeExchangeParams): Strik
   const liveAttackerSelfTags = strikeIndex > 0 ? liveAttackerEval.selfTags : attackerSelfTags;
 
   const sysContent = getDnD35SystemContent(runningState.campaign);
+  const mergedExtraBypassTags = Array.from(
+    new Set([
+      ...(params.strikeOverlay?.extraBypassTags ?? []),
+      ...(params.strikeOverlay?.bypassDamageReductionTypes ?? [])
+    ])
+  );
   const { attackerWeaponRiders, strikeWeaponTags, bypassTags, casterLevelByRiderId } =
     collectAttackerWeaponStrikeRidersAndBypassTags({
       state: runningState,
@@ -198,7 +215,7 @@ export function executeCombatStrikeExchange(params: StrikeExchangeParams): Strik
       attackerSelfTags: liveAttackerSelfTags,
       defenderSelfTags,
       strike,
-      extraBypassTags: params.strikeOverlay?.extraBypassTags,
+      extraBypassTags: mergedExtraBypassTags.length > 0 ? mergedExtraBypassTags : undefined,
       strikeOverlay: params.strikeOverlay,
       sysContent
     });
@@ -270,7 +287,8 @@ export function executeCombatStrikeExchange(params: StrikeExchangeParams): Strik
     : [];
   const baseStrikeDmgMult =
     strike.damageMultiplier ?? (attackerSelfTags.includes(DND35E_STATUS_TAG.DecisiveStrikeAooActive) ? 2 : 1);
-  const strikeDmgMult = combineAbstractMultipliers([...mountedChargeFactors, baseStrikeDmgMult]);
+  const overlayDmgMult = params.strikeOverlay?.damageMultiplier ?? 1;
+  const strikeDmgMult = combineAbstractMultipliers([...mountedChargeFactors, baseStrikeDmgMult, overlayDmgMult]);
   const isDecisiveStrike = strikeDmgMult > 1;
   const smiteCtx = resolveSmiteAndChargeContext({
     attackerData,
@@ -399,6 +417,10 @@ export function executeCombatStrikeExchange(params: StrikeExchangeParams): Strik
       : {}),
     ...(params.attackEffectTags !== undefined ? { attackEffectTags: params.attackEffectTags } : {}),
     ...(params.defenseAcFloor !== undefined ? { defenseAcFloor: params.defenseAcFloor } : {}),
+    ...(params.extraDefenderAcBonus !== undefined ? { extraDefenderAcBonus: params.extraDefenderAcBonus } : {}),
+    ...(params.isOpportunistReaction === true ? { isReactiveFollowup: true } : {}),
+    ...(params.strikeOverlay?.noStrengthBonus === true ? { noStrengthBonus: true } : {}),
+    ...(params.forcedDamageRolls !== undefined ? { forcedDamageRolls: params.forcedDamageRolls } : {}),
     isFlanking: preContext.isFlanking
   });
 
@@ -471,6 +493,69 @@ export function executeCombatStrikeExchange(params: StrikeExchangeParams): Strik
   });
   runningState = fxRes.state;
 
+  const strikeOv = params.strikeOverlay;
+  if (strikeOv && (strikeOv.effectUnits?.length || strikeOv.postHitAoe)) {
+    const strikeTags = ['maneuver:strike', ...(strikeOv.disciplineId ? [`discipline:${strikeOv.disciplineId}`] : [])];
+    const saveMod = resolveManeuverSaveAbilityMod(liveAttackerEval, strikeOv.saveDcAbility);
+    const saveDc =
+      10 +
+      (strikeOv.level ?? 1) +
+      saveMod +
+      resolveManeuverStatBonus(liveAttackerEval, 'maneuver_save_dc', strikeTags) +
+      (strikeOv.saveDcBonus ?? 0);
+    if (strikeOv.effectUnits?.length) {
+      const defPos = getComponent(runningState, defenderId, ComponentType.Position) ?? { x: 0, y: 0 };
+      runningState = executeUnifiedCapabilityEffects({
+        state: runningState,
+        casterId: attackerId,
+        casterLevel: strikeOv.initiatorLevel,
+        targetPos: defPos,
+        targetIds: [defenderId],
+        descriptor: {
+          id: strikeOv.maneuverId,
+          name: strikeOv.maneuverName,
+          sourceOrigin: 'non_srd',
+          description: strikeOv.maneuverName,
+          level: strikeOv.level ?? 1,
+          school: strikeOv.disciplineId ?? 'martial',
+          classification: strikeOv.classification ?? 'ex',
+          actionCost: 'standard',
+          rangeType: 'touch',
+          ...(strikeOv.saveType !== undefined ? { saveType: strikeOv.saveType } : {}),
+          ...(strikeOv.saveEffect !== undefined ? { saveEffect: strikeOv.saveEffect } : {}),
+          effectUnits: strikeOv.effectUnits,
+          tags: strikeTags
+        },
+        castId: `${DND35E_MANEUVER_KEY.EffectPrefixManeuver}${strikeOv.maneuverId}:${runningState.globalTurn}:${strikeIndex}`,
+        effectiveSaveDc: saveDc,
+        casterAbilityMod: saveMod,
+        totalBab: liveAttackerEval.dagResult.effectiveBab ?? 0,
+        casterSelfTags: liveAttackerSelfTags,
+        ...(sysContent ? { sysContent } : {})
+      }).state;
+    }
+    if (strikeOv.postHitAoe) {
+      runningState = executeManeuverPostHitAoe({
+        state: runningState,
+        attackerId,
+        centerTargetId: defenderId,
+        maneuverId: strikeOv.maneuverId,
+        maneuverName: strikeOv.maneuverName,
+        ...(strikeOv.disciplineId !== undefined ? { disciplineId: strikeOv.disciplineId } : {}),
+        ...(strikeOv.level !== undefined ? { level: strikeOv.level } : {}),
+        initiatorLevel: strikeOv.initiatorLevel,
+        ...(strikeOv.classification !== undefined ? { classification: strikeOv.classification } : {}),
+        saveDc,
+        casterAbilityMod: saveMod,
+        totalBab: liveAttackerEval.dagResult.effectiveBab ?? 0,
+        casterSelfTags: liveAttackerSelfTags,
+        postHitAoe: strikeOv.postHitAoe,
+        ...(sysContent ? { sysContent } : {}),
+        ...(strikeOv.forcedSaveRoll !== undefined ? { forcedSaveRoll: strikeOv.forcedSaveRoll } : {})
+      });
+    }
+  }
+
   const totalDealt = dmgRes.multipliedBaseDamage + dmgRes.totalRiderDamage + fxRes.bonusDamage;
   currentDefenderHp -= dmgRes.multipliedBaseDamage + dmgRes.totalRiderDamage;
   const critText = rollResult.isCriticalConfirmed ? ' CRITICAL HIT!' : '';
@@ -487,6 +572,22 @@ export function executeCombatStrikeExchange(params: StrikeExchangeParams): Strik
     hit: true,
     smiteCtx,
     isDecisiveStrike
+  });
+
+  if (rollResult.isCriticalConfirmed) {
+    runningState = resolveOnCritReactiveTriggers({
+      state: runningState,
+      attackerId,
+      isReactiveFollowup: params.isOpportunistReaction,
+      extraTriggers: params.strikeOverlay?.reactiveTriggers
+    });
+  }
+  runningState = resolveOnHitAllyStepTriggers({
+    state: runningState,
+    attackerId,
+    defenderId,
+    isReactiveFollowup: params.isOpportunistReaction,
+    extraTriggers: params.strikeOverlay?.reactiveTriggers
   });
 
   const followup = finalizePostHitStrikeFollowup({
@@ -521,11 +622,46 @@ export function executeCombatStrikeExchange(params: StrikeExchangeParams): Strik
           defenderSelfTags,
           defenderEval,
           forcedAttackRoll: params.forcedAttackRoll,
+          strikeReactiveTriggers: params.strikeOverlay?.reactiveTriggers,
           executeStrike: executeCombatStrikeExchange
         })
       : { state: followup.state, defenderHpRemaining: currentDefenderHp };
+  const foeDroppedNow = followup.foeDropped || opp.defenderHpRemaining <= 0;
+  let postDropState = opp.state;
+  if (foeDroppedNow && !params.isOpportunistReaction) {
+    postDropState = resolveOnDropReactiveTriggers({
+      state: postDropState,
+      attackerId,
+      defenderId,
+      extraTriggers: params.strikeOverlay?.reactiveTriggers,
+      executeFreeAttack: (s, actorId, targetId) => {
+        const atkEval = evaluateDnD35eEntityDAG(s, actorId);
+        const defEval = evaluateDnD35eEntityDAG(s, targetId);
+        const freeStrike = atkEval?.attackRoutine.strikes[0];
+        if (!atkEval || !defEval || !freeStrike) return s;
+        return executeCombatStrikeExchange({
+          state: s,
+          attackerId: actorId,
+          defenderId: targetId,
+          strike: freeStrike,
+          strikeIndex: 0,
+          totalStrikes: 1,
+          attackerData: atkEval.dndData,
+          defenderData: defEval.dndData,
+          attackerSelfTags: atkEval.selfTags,
+          defenderSelfTags: defEval.selfTags,
+          attackerEval: atkEval,
+          defenderEval: defEval,
+          defenderHpRemaining:
+            (getComponent(s, targetId, ComponentType.Fighter) as { hp: number } | undefined)?.hp ?? 1,
+          cleavesUsedThisTurn: 0,
+          isOpportunistReaction: true
+        }).state;
+      }
+    });
+  }
   const ledgerState = syncTacticalOptionLedgerForStrike({
-    state: opp.state,
+    state: postDropState,
     attackerId,
     defenderId,
     hit: true,
@@ -538,6 +674,6 @@ export function executeCombatStrikeExchange(params: StrikeExchangeParams): Strik
     hit: true,
     defenderHpRemaining: opp.defenderHpRemaining,
     cleavesUsedThisTurn: followup.cleavesCount,
-    foeDropped: followup.foeDropped || opp.defenderHpRemaining <= 0
+    foeDropped: foeDroppedNow
   };
 }

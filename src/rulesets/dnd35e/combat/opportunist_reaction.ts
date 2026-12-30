@@ -16,7 +16,9 @@ import { DND35E_COMBAT_EFFECT_TAG, DND35E_FEATURE_TAG, DND35E_RULE_KEY } from '.
 import { isTargetWithinMeleeReach } from '../spatial/footprint_resolver.ts';
 import { getDnD35EntityData, setDnD35EntityData } from '../srd_registry.ts';
 import type { DnD35EntityData } from '../types/dnd35e.types.ts';
+import { getDnD35SystemContent, type DnD35ReactiveCombatTrigger } from '../types/dnd35e_system.types.ts';
 import type { DnD35ResolvedStrikeProfile } from './attack_routine.ts';
+import { collectActorReactiveCombatTriggers } from './stance_reactive_triggers.ts';
 
 /** Structural strike-execution callback shape matching `executeCombatStrikeExchange` without circular imports. */
 export type OpportunistStrikeExecutor = (params: {
@@ -51,6 +53,7 @@ export function resolveOpportunistFollowups(params: {
   readonly defenderSelfTags: ReadonlyArray<string>;
   readonly defenderEval: DnD35EntityDAGResult;
   readonly forcedAttackRoll?: number | undefined;
+  readonly strikeReactiveTriggers?: ReadonlyArray<DnD35ReactiveCombatTrigger> | undefined;
   readonly executeStrike: OpportunistStrikeExecutor;
 }): { readonly state: GameState; readonly defenderHpRemaining: number } {
   let runningState = params.state;
@@ -58,6 +61,20 @@ export function resolveOpportunistFollowups(params: {
   if (hpRemaining <= 0) {
     return { state: runningState, defenderHpRemaining: hpRemaining };
   }
+
+  const sysContent = getDnD35SystemContent(runningState.campaign);
+  const coordTriggers = collectActorReactiveCombatTriggers(
+    runningState,
+    params.primaryAttackerId,
+    sysContent,
+    params.strikeReactiveTriggers
+  ).filter(
+    (t): t is Extract<DnD35ReactiveCombatTrigger, { readonly kind: 'on_hit_allies_free_attack' }> =>
+      t.kind === 'on_hit_allies_free_attack'
+  );
+  const activeCoordTrigger = coordTriggers[0];
+  const maxCoordAllies = activeCoordTrigger ? activeCoordTrigger.maxAllies : 0;
+  let coordAlliesUsed = 0;
 
   for (const candId of runningState.entities) {
     if (hpRemaining <= 0) break;
@@ -91,36 +108,56 @@ export function resolveOpportunistFollowups(params: {
     const hasOpportunist = ruleOverrides.some(
       (r) => r.ruleKey === DND35E_RULE_KEY.OpportunityStrikeOnAllyHit && r.value === true
     );
-    if (!hasOpportunist) continue;
+    const candData = getDnD35EntityData(runningState, candId);
+    const isFlankingTarget = (candData.flankingRelations?.flankingTargetIds ?? []).includes(params.defenderId);
+    const qualifiesViaCoord =
+      activeCoordTrigger !== undefined &&
+      actorAndCandAllied &&
+      coordAlliesUsed < maxCoordAllies &&
+      (!activeCoordTrigger.requireFlanking || isFlankingTarget);
+    if (!hasOpportunist && !qualifiesViaCoord) continue;
     if (!isTargetWithinMeleeReach(runningState, candId, params.defenderId, candEval).inReach) continue;
 
-    const candData = getDnD35EntityData(runningState, candId);
     const budget = candData.actionBudget;
-    if (budget && !canMakeAttackOfOpportunity(budget)) continue;
+    if (hasOpportunist && !qualifiesViaCoord && budget && !canMakeAttackOfOpportunity(budget)) continue;
     const hasReflexes = ruleOverrides.some(
       (r) =>
         (r.ruleKey === DND35E_RULE_KEY.BonusAooFromDex || r.ruleKey === DND35E_RULE_KEY.AooWhileFlatFooted) &&
         r.value === true
     );
-    if (budget?.isFlatFooted && !hasReflexes) continue;
+    if (!qualifiesViaCoord && budget?.isFlatFooted && !hasReflexes) continue;
 
     const doctrine = getComponent(runningState, candId, ComponentType.TacticalDoctrine) as
       TacticalDoctrineComponent | undefined;
-    if (!canUseTriggeredReactionThisRound(doctrine, DND35E_FEATURE_TAG.OpportunistUseKey, 1)) continue;
-    const strike = candEval.attackRoutine.strikes[0];
-    if (!strike) continue;
-
-    if (budget) {
-      runningState = setDnD35EntityData(runningState, candId, {
-        ...candData,
-        actionBudget: consumeAttackOfOpportunity(budget)
-      });
+    if (
+      hasOpportunist &&
+      !qualifiesViaCoord &&
+      !canUseTriggeredReactionThisRound(doctrine, DND35E_FEATURE_TAG.OpportunistUseKey, 1)
+    ) {
+      continue;
     }
-    runningState = addComponent(
-      runningState,
-      candId,
-      incrementTriggeredReactionUse(doctrine, DND35E_FEATURE_TAG.OpportunistUseKey)
-    );
+    const baseStrike = candEval.attackRoutine.strikes[0];
+    if (!baseStrike) continue;
+    const strike =
+      qualifiesViaCoord && activeCoordTrigger.attackBonus !== 0
+        ? { ...baseStrike, attackBonus: baseStrike.attackBonus + activeCoordTrigger.attackBonus }
+        : baseStrike;
+
+    if (qualifiesViaCoord) {
+      coordAlliesUsed += 1;
+    } else {
+      if (budget) {
+        runningState = setDnD35EntityData(runningState, candId, {
+          ...candData,
+          actionBudget: consumeAttackOfOpportunity(budget)
+        });
+      }
+      runningState = addComponent(
+        runningState,
+        candId,
+        incrementTriggeredReactionUse(doctrine, DND35E_FEATURE_TAG.OpportunistUseKey)
+      );
+    }
 
     const oppRes = params.executeStrike({
       state: runningState,

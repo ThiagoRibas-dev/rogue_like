@@ -666,6 +666,24 @@ export const DnD35SpellEffectUnitSchema = z.discriminatedUnion('type', [
         })
       )
       .min(1)
+  }),
+  SpellEffectUnitBaseSchema.extend({
+    type: z.literal('initiative_shift'),
+    bonus: z.number().int().optional(),
+    setToCasterInitiativeMinusOne: z.boolean().default(false),
+    grantImmediateTurnRefresh: z.boolean().default(false)
+  }),
+  SpellEffectUnitBaseSchema.extend({
+    type: z.literal('grant_ally_action'),
+    actionKind: z.enum(['move', 'standard', 'full_round', 'five_foot_step']),
+    excludeSelf: z.boolean().default(true)
+  }),
+  SpellEffectUnitBaseSchema.extend({
+    type: z.literal('cleanse_conditions'),
+    maxCount: z.number().int().positive().default(1),
+    includeConditions: z.boolean().default(true),
+    includeDebuffStatuses: z.boolean().default(true),
+    excludeInstantaneousOrPermanent: z.boolean().default(true)
   })
 ]);
 export type DnD35SpellEffectUnit = z.infer<typeof DnD35SpellEffectUnitSchema>;
