@@ -178,7 +178,11 @@ export function executeManeuverPostHitAoe(params: {
   });
   if (candidateIds.length === 0) return params.state;
 
-  const tags = ['maneuver:aoe', 'maneuver:strike', ...(params.disciplineId ? [`discipline:${params.disciplineId}`] : [])];
+  const tags = [
+    'maneuver:aoe',
+    'maneuver:strike',
+    ...(params.disciplineId ? [`discipline:${params.disciplineId}`] : [])
+  ];
   const saveType = postHitAoe.saveType;
   const saveEffect = postHitAoe.saveEffect;
   return executeUnifiedCapabilityEffects({

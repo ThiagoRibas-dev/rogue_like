@@ -93,12 +93,7 @@ function dispatchReactiveCombatTriggers(params: {
 }): GameState {
   if (params.isReactiveFollowup) return params.state;
   const sysContent = getDnD35SystemContent(params.state.campaign);
-  const triggers = collectActorReactiveCombatTriggers(
-    params.state,
-    params.ownerId,
-    sysContent,
-    params.extraTriggers
-  );
+  const triggers = collectActorReactiveCombatTriggers(params.state, params.ownerId, sysContent, params.extraTriggers);
   if (triggers.length === 0) return params.state;
 
   let runningState = params.state;

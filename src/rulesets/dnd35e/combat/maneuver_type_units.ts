@@ -108,7 +108,8 @@ function resolveScopedManeuverTargets(
       return { ok: false, headText: 'No Destination', reason: `${maneuverName}: requires a destination tile.` };
     }
     if (originPos && rangeFt > 0) {
-      const distFt = Math.max(Math.abs(targetPos.x - originPos.x), Math.abs(targetPos.y - originPos.y)) * FEET_PER_GRID_SQUARE;
+      const distFt =
+        Math.max(Math.abs(targetPos.x - originPos.x), Math.abs(targetPos.y - originPos.y)) * FEET_PER_GRID_SQUARE;
       if (distFt > rangeFt) {
         return {
           ok: false,
@@ -142,7 +143,8 @@ function resolveScopedManeuverTargets(
         reason: `${maneuverName}: target must be hostile.`
       };
     }
-    const targetEntityPos = getComponent(state, targetEntityId, ComponentType.Position) as PositionComponent | undefined;
+    const targetEntityPos = getComponent(state, targetEntityId, ComponentType.Position) as
+      PositionComponent | undefined;
     if (originPos && targetEntityPos && rangeFt > 0) {
       const distFt =
         Math.max(Math.abs(targetEntityPos.x - originPos.x), Math.abs(targetEntityPos.y - originPos.y)) *

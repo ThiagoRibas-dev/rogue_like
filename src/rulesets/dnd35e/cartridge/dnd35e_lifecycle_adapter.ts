@@ -935,7 +935,9 @@ export function onDnD35eActorMovementStep(
       if (candId === entityId || !isHostile(nextState, entityId, candId)) continue;
       const candFighter = getComponent(nextState, candId, ComponentType.Fighter) as FighterComponent | undefined;
       if (!candFighter || candFighter.hp <= 0) continue;
-      if (!isTargetWithinMeleeReach(nextState, candId, entityId, undefined, { targetPosOverride: fromPosWithZ }).inReach) {
+      if (
+        !isTargetWithinMeleeReach(nextState, candId, entityId, undefined, { targetPosOverride: fromPosWithZ }).inReach
+      ) {
         continue;
       }
       const candEval = evaluateDnD35eEntityDAG(nextState, candId);

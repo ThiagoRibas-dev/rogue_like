@@ -1213,7 +1213,9 @@ export function evaluateAllyAttackInterceptReactions(
         ...(attackContext?.resolveDefenderAttackBonus !== undefined
           ? { resolveMeleeAttackBonus: attackContext.resolveDefenderAttackBonus }
           : {}),
-        ...(attackContext?.resolveSkillBonus !== undefined ? { resolveSkillBonus: attackContext.resolveSkillBonus } : {}),
+        ...(attackContext?.resolveSkillBonus !== undefined
+          ? { resolveSkillBonus: attackContext.resolveSkillBonus }
+          : {}),
         ...(attackContext?.resolveShieldAcBonus !== undefined
           ? { resolveShieldAcBonus: attackContext.resolveShieldAcBonus }
           : {}),

@@ -689,8 +689,7 @@ export function executeDnD35eChargeAction(
             : {}),
           ...(activeChargeProfile.damageMultiplier !== DEFAULT_CHARGE_DAMAGE_MULTIPLIER
             ? {
-                damageMultiplier:
-                  (options.strikeOverlay.damageMultiplier ?? 1) * activeChargeProfile.damageMultiplier
+                damageMultiplier: (options.strikeOverlay.damageMultiplier ?? 1) * activeChargeProfile.damageMultiplier
               }
             : {}),
           ...(activeChargeProfile.bonusDamageDice !== undefined && options.strikeOverlay.extraDamageDice === undefined

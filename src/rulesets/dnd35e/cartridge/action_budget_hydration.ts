@@ -331,9 +331,8 @@ export function resolveCrossbowReloadActionCost(
 export function resolveActorMaxFiveFootStepsPerRound(state: GameState, actorId: EntityId): number {
   const dag = evaluateDnD35eEntityDAG(state, actorId);
   const extraSteps =
-    dag?.ruleOverrides?.some(
-      (r) => r.ruleKey === DND35E_RULE_KEY.ExtraFiveFootStepPerRound && r.value === true
-    ) === true
+    dag?.ruleOverrides?.some((r) => r.ruleKey === DND35E_RULE_KEY.ExtraFiveFootStepPerRound && r.value === true) ===
+    true
       ? 1
       : 0;
   return 1 + extraSteps;

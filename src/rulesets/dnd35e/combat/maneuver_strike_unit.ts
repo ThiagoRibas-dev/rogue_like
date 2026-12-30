@@ -243,10 +243,10 @@ export function executeStrikeUnit(ctx: ManeuverTypeExecutionContext): ManeuverIn
     disciplineId: maneuverDef.discipline,
     level: maneuverDef.level,
     classification: maneuverDef.classification,
-    ...(maneuverDef.saveType ?? strikeProfile?.saveType
+    ...((maneuverDef.saveType ?? strikeProfile?.saveType)
       ? { saveType: maneuverDef.saveType ?? strikeProfile?.saveType }
       : {}),
-    ...(maneuverDef.saveEffect ?? strikeProfile?.saveEffect
+    ...((maneuverDef.saveEffect ?? strikeProfile?.saveEffect)
       ? { saveEffect: maneuverDef.saveEffect ?? strikeProfile?.saveEffect }
       : {}),
     ...(maneuverDef.saveDcAbility !== undefined ? { saveDcAbility: maneuverDef.saveDcAbility } : {}),

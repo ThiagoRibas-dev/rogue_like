@@ -50,11 +50,9 @@ export function runAllyAttackInterceptPhase(params: {
   readonly maxRangedRangeFt?: number | undefined;
   readonly interaction?: InteractionChain | undefined;
   readonly deferredStrikeManeuver?:
-    | Extract<PendingReactionDeferredContext, { readonly kind: 'incoming_attack' }>['deferredStrikeManeuver']
-    | undefined;
+    Extract<PendingReactionDeferredContext, { readonly kind: 'incoming_attack' }>['deferredStrikeManeuver'] | undefined;
   readonly deferredDeckRecovery?:
-    | Extract<PendingReactionDeferredContext, { readonly kind: 'incoming_attack' }>['deferredDeckRecovery']
-    | undefined;
+    Extract<PendingReactionDeferredContext, { readonly kind: 'incoming_attack' }>['deferredDeckRecovery'] | undefined;
   readonly resolveDefenderAttackBonus?: ((state: GameState, actorId: EntityId) => number) | undefined;
   readonly resolveSkillBonus?: ((state: GameState, actorId: EntityId, skillId: string) => number) | undefined;
   readonly resolveShieldAcBonus?: ((state: GameState, actorId: EntityId) => number) | undefined;

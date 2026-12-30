@@ -110,7 +110,10 @@ function incrementStackingModifierStatus(params: {
   const nextStacks = Math.min(maxStacks, (isActive ? prevStacks : 0) + 1);
   const nextMods = [
     ...revokeModifiersByPathPrefix(dndData.statModifiers ?? [], sourcePath),
-    ...modifiersForStacks(nextStacks, sourcePath).map((m, idx) => ({ ...m, sourceId: `${stackPrefix}${nextStacks}:${idx}` }))
+    ...modifiersForStacks(nextStacks, sourcePath).map((m, idx) => ({
+      ...m,
+      sourceId: `${stackPrefix}${nextStacks}:${idx}`
+    }))
   ];
   const nextState = setDnD35EntityData(state, entityId, { ...dndData, statModifiers: nextMods });
   return applyStatusEffect(nextState, entityId, statusId, durationRounds, entityId, undefined, {
@@ -152,7 +155,10 @@ function executeOnDropFoeEffect(
   if (targetIds.length === 0) return state;
 
   const atkData = getDnD35EntityData(state, attackerId);
-  const totalHd = Math.max(1, atkData.tracks.reduce((sum, t) => sum + t.levels, 0));
+  const totalHd = Math.max(
+    1,
+    atkData.tracks.reduce((sum, t) => sum + t.levels, 0)
+  );
   const atkEval = evaluateDnD35eEntityDAG(state, attackerId);
   const abilityMod = resolveManeuverSaveAbilityMod(atkEval, trigger.saveDcAbility ?? 'cha');
   const saveDc = BASE_DROP_EFFECT_SAVE_DC + Math.floor(totalHd / 2) + abilityMod;
@@ -163,7 +169,17 @@ function executeOnDropFoeEffect(
   ).totalBab;
 
   const effectUnits: DnD35SpellEffectUnit[] = trigger.conditionId
-    ? [{ unitId: 'drop_condition', type: 'condition', targetRole: 'primary_target', conditionId: trigger.conditionId, duration: `${trigger.durationRounds} rounds`, eachRoundSaveRetry: false, curesConditions: [] }]
+    ? [
+        {
+          unitId: 'drop_condition',
+          type: 'condition',
+          targetRole: 'primary_target',
+          conditionId: trigger.conditionId,
+          duration: `${trigger.durationRounds} rounds`,
+          eachRoundSaveRetry: false,
+          curesConditions: []
+        }
+      ]
     : [];
   const effectBundle: DnD35EffectBundle | undefined =
     trigger.modifiers.length > 0 || trigger.statusId !== undefined
@@ -265,7 +281,14 @@ export const REACTIVE_COMBAT_TRIGGER_UNITS: {
         maxStacks: trigger.maxStacks,
         durationRounds: 1,
         modifiersForStacks: (stacks, sourcePath) => [
-          { targetStat: DND35E_STAT_TARGET.Ac, value: stacks * trigger.acBonusPerStack, bonusType: 'dodge', sourceId: sourcePath, sourcePath, origin: 'ex' }
+          {
+            targetStat: DND35E_STAT_TARGET.Ac,
+            value: stacks * trigger.acBonusPerStack,
+            bonusType: 'dodge',
+            sourceId: sourcePath,
+            sourcePath,
+            origin: 'ex'
+          }
         ]
       })
   },
@@ -275,18 +298,33 @@ export const REACTIVE_COMBAT_TRIGGER_UNITS: {
       const defPos = getComponent(ctx.state, ctx.ownerId, ComponentType.Position) as PositionComponent | undefined;
       const atkPos = getComponent(ctx.state, ctx.attackerId, ComponentType.Position) as PositionComponent | undefined;
       if (!defPos || !atkPos) return ctx.state;
-      const tile = findBestEvadeTile(ctx.state, ctx.ownerId, defPos, atkPos, Math.max(1, Math.floor(trigger.stepFt / FEET_PER_GRID_SQUARE)));
+      const tile = findBestEvadeTile(
+        ctx.state,
+        ctx.ownerId,
+        defPos,
+        atkPos,
+        Math.max(1, Math.floor(trigger.stepFt / FEET_PER_GRID_SQUARE))
+      );
       if (!tile) return ctx.state;
       const moved = displaceEntityStep({
         state: ctx.state,
         entityId: ctx.ownerId,
         targetX: tile.x,
         targetY: tile.y,
-        context: { mode: 'voluntary_walk', isForced: false, provokesAoO: trigger.provokesAoO, sourceEntityId: ctx.ownerId }
+        context: {
+          mode: 'voluntary_walk',
+          isForced: false,
+          provokesAoO: trigger.provokesAoO,
+          sourceEntityId: ctx.ownerId
+        }
       });
       if (!moved.moved) return ctx.state;
       const name = resolveEntityDisplayName(moved.state, ctx.ownerId, 'Defender');
-      return addMessage(moved.state, `${name} shifts ${trigger.stepFt} ft away on the missed attack!`, MessageLogCategory.System);
+      return addMessage(
+        moved.state,
+        `${name} shifts ${trigger.stepFt} ft away on the missed attack!`,
+        MessageLogCategory.System
+      );
     }
   },
   on_crit_stacking_bonus: {
@@ -300,8 +338,22 @@ export const REACTIVE_COMBAT_TRIGGER_UNITS: {
         maxStacks: trigger.maxStacks,
         durationRounds: trigger.durationRounds,
         modifiersForStacks: (stacks, sourcePath) => [
-          { targetStat: DND35E_STAT_TARGET.Attack, value: stacks * trigger.attackBonusPerStack, bonusType: 'untyped', sourceId: `${sourcePath}:atk`, sourcePath, origin: 'ex' },
-          { targetStat: DND35E_STAT_TARGET.Damage, value: stacks * trigger.damageBonusPerStack, bonusType: 'untyped', sourceId: `${sourcePath}:dmg`, sourcePath, origin: 'ex' }
+          {
+            targetStat: DND35E_STAT_TARGET.Attack,
+            value: stacks * trigger.attackBonusPerStack,
+            bonusType: 'untyped',
+            sourceId: `${sourcePath}:atk`,
+            sourcePath,
+            origin: 'ex'
+          },
+          {
+            targetStat: DND35E_STAT_TARGET.Damage,
+            value: stacks * trigger.damageBonusPerStack,
+            bonusType: 'untyped',
+            sourceId: `${sourcePath}:dmg`,
+            sourcePath,
+            origin: 'ex'
+          }
         ]
       });
       return addFloatingText(next, ctx.ownerId, `${trigger.displayName}!`, '#ef4444');
@@ -317,10 +369,12 @@ export const REACTIVE_COMBAT_TRIGGER_UNITS: {
       let runningState = ctx.state;
       const maxTiles = Math.max(1, Math.floor(trigger.stepFt / FEET_PER_GRID_SQUARE));
       for (const allyId of runningState.entities) {
-        if (allyId === ctx.attackerId || allyId === ctx.defenderId || isHostile(runningState, allyId, ctx.attackerId)) continue;
+        if (allyId === ctx.attackerId || allyId === ctx.defenderId || isHostile(runningState, allyId, ctx.attackerId))
+          continue;
         const allyFighter = getComponent(runningState, allyId, ComponentType.Fighter) as FighterComponent | undefined;
         const allyPos = getComponent(runningState, allyId, ComponentType.Position) as PositionComponent | undefined;
-        if (!allyFighter || allyFighter.hp <= 0 || !allyPos || measurePosDistFt(allyPos, atkPos) > trigger.rangeFt) continue;
+        if (!allyFighter || allyFighter.hp <= 0 || !allyPos || measurePosDistFt(allyPos, atkPos) > trigger.rangeFt)
+          continue;
         const tile = findBestEvadeTile(runningState, allyId, allyPos, defPos, maxTiles);
         if (!tile) continue;
         const moved = displaceEntityStep({
@@ -343,16 +397,26 @@ export const REACTIVE_COMBAT_TRIGGER_UNITS: {
     event: 'on_drop_foe',
     execute: (trigger, ctx) => {
       if (!ctx.executeFreeAttack) return ctx.state;
-      const doctrine = getComponent(ctx.state, ctx.attackerId, ComponentType.TacticalDoctrine) as TacticalDoctrineComponent | undefined;
+      const doctrine = getComponent(ctx.state, ctx.attackerId, ComponentType.TacticalDoctrine) as
+        TacticalDoctrineComponent | undefined;
       const latchKey = `${ON_DROP_AOE_TRIGGER_PREFIX}${ctx.attackerId}`;
       if (!canUseTriggeredReactionThisRound(doctrine, latchKey, trigger.maxPerRound)) return ctx.state;
       const altTarget = ctx.state.entities.find((candId) => {
         if (candId === ctx.attackerId || candId === ctx.defenderId) return false;
         const f = getComponent(ctx.state, candId, ComponentType.Fighter) as FighterComponent | undefined;
-        return Boolean(f && f.hp > 0 && isHostile(ctx.state, ctx.attackerId, candId) && isTargetWithinMeleeReach(ctx.state, ctx.attackerId, candId).inReach);
+        return Boolean(
+          f &&
+          f.hp > 0 &&
+          isHostile(ctx.state, ctx.attackerId, candId) &&
+          isTargetWithinMeleeReach(ctx.state, ctx.attackerId, candId).inReach
+        );
       });
       if (altTarget === undefined) return ctx.state;
-      return ctx.executeFreeAttack(addComponent(ctx.state, ctx.attackerId, incrementTriggeredReactionUse(doctrine, latchKey)), ctx.attackerId, altTarget);
+      return ctx.executeFreeAttack(
+        addComponent(ctx.state, ctx.attackerId, incrementTriggeredReactionUse(doctrine, latchKey)),
+        ctx.attackerId,
+        altTarget
+      );
     }
   },
   on_drop_foe_effect: {
