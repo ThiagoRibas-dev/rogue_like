@@ -13,6 +13,7 @@ import { getComponent, getPlayerEntityId } from '../../../core/ecs/ecs_core.ts';
 import { resolveEntityDisplayName } from '../../../core/ecs/ecs_display.ts';
 import { queuePlayerIntent, setGameState } from '../../../core/game-loop.ts';
 import { PresentationDomain } from '../../../core/presentation_queue.ts';
+import { COMPANION_STANCE_ORDER, DEFAULT_COMPANION_STANCE } from '../../../utils/companion_profiles.ts';
 import { getDebugModeEnabled } from '../../../core/settings.ts';
 import {
   removeCompanionGambitRule,
@@ -89,7 +90,7 @@ const HOMESTEAD_TABS: ReadonlyArray<TabItem> = [
   { id: 'legacy', label: 'Legacy & Ambitions' }
 ];
 
-const STANCE_OPTIONS: ReadonlyArray<CompanionStance> = ['aggressive', 'defensive', 'passive', 'hold'];
+const STANCE_OPTIONS: ReadonlyArray<CompanionStance> = COMPANION_STANCE_ORDER;
 const GAMBIT_CONDITIONS = Object.keys(GAMBIT_CONDITION_LABELS) as ReadonlyArray<GambitConditionId>;
 const GAMBIT_ACTIONS = Object.keys(GAMBIT_ACTION_LABELS) as ReadonlyArray<GambitActionId>;
 const GAMBIT_HP_THRESHOLD_OPTIONS: ReadonlyArray<number> = [25, 50, 75];
@@ -172,7 +173,7 @@ function renderResidentsTab(state: GameState, playerId: EntityId, debugMode: boo
                 <select
                   aria-label={`Stance for ${name}`}
                   disabled={auth.allowedStances.length === 0}
-                  value={link?.stance ?? 'defensive'}
+                  value={link?.stance ?? DEFAULT_COMPANION_STANCE}
                   onChange={(e): void =>
                     commitHomesteadState(setCompanionStance(state, resId, e.currentTarget.value as CompanionStance))
                   }

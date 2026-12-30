@@ -582,6 +582,44 @@ export function removeSocialBond(
 }
 
 /**
+ * Removes all `BondSlotRecord`s from `observerId` toward `targetId` whose merged `roleTags`
+ * (per-slot `bond.roleTags` plus `bondTypes[bond.bondKind]?.roleTags`) match any tag in `roleTagsAny`.
+ *
+ * @param state Current immutable GameState.
+ * @param observerId Observer EntityId.
+ * @param targetId Target EntityId.
+ * @param roleTagsAny Role tags identifying the bond family to sever (e.g. `'bond:romantic'`).
+ * @param bondTypes Optional resolved bond type registry (`resolveBondTypes(state.campaign)`).
+ * @returns Updated GameState.
+ */
+export function removeSocialBondsByRoleTags(
+  state: GameState,
+  observerId: EntityId,
+  targetId: EntityId,
+  roleTagsAny: ReadonlyArray<string>,
+  bondTypes?: Readonly<Record<string, { readonly roleTags?: ReadonlyArray<string> | undefined }>>
+): GameState {
+  if (roleTagsAny.length === 0) return state;
+  const graph = getComponent(state, observerId, ComponentType.SocialGraph) as SocialGraphComponent | undefined;
+  const edge = graph?.edges[String(targetId)];
+  if (!graph || !edge || edge.bonds.length === 0) return state;
+
+  const targetTagSet = new Set<string>(roleTagsAny);
+  const registry = bondTypes ?? state.campaign?.bondTypes ?? {};
+  const filtered = edge.bonds.filter((bond) => {
+    const defTags = registry[bond.bondKind]?.roleTags ?? [];
+    const slotTags = bond.roleTags ?? [];
+    return !defTags.some((t) => targetTagSet.has(t)) && !slotTags.some((t) => targetTagSet.has(t));
+  });
+  if (filtered.length === edge.bonds.length) return state;
+
+  return writeSocialEdge(state, observerId, graph, {
+    ...edge,
+    bonds: filtered
+  });
+}
+
+/**
  * Returns all active `BondSlotRecord`s from `observerId` toward `targetId`.
  *
  * @param state Current readonly GameState.

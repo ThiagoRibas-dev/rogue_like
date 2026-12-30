@@ -77,17 +77,6 @@ export const JUVENILE_STAGE_TAGS: ReadonlySet<string> = new Set([
   'stage:young'
 ]);
 
-/** Kinship and domestic bond kinds in `SocialGraphComponent` eligible for heir succession lookup. */
-export const SUCCESSION_KIN_BOND_KINDS: ReadonlyArray<string> = [
-  'child',
-  'adopted_child',
-  'spouse',
-  'partner',
-  'sibling',
-  'parent',
-  'kin'
-];
-
 /** Default declarative heirloom scaling tiers used when `rules.lifeSim.heirloomScaling.tiers` is not specified. */
 export const DEFAULT_HEIRLOOM_TIER_RULES = [
   {

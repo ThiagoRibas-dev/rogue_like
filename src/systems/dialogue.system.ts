@@ -19,7 +19,7 @@ import {
   type TemplateComponent
 } from '../types/components.types.ts';
 import type { DialogueNode, DialogueOption, DialogueTree } from '../types/dialogue.types.ts';
-import type { EntityId, GameState, HookOrigin } from '../types/game-state.types.ts';
+import type { EntityId, GameState } from '../types/game-state.types.ts';
 import { UIMode } from '../types/game-state.types.ts';
 import { isHostile } from '../utils/faction.ts';
 import {
@@ -45,6 +45,7 @@ import { resolveNoticeBoardJobsForArea } from './procedural-quest.system.ts';
 import { processQuestEvent } from './quest.system.ts';
 import { classifyDeityFavorTier } from './religion.system.ts';
 import { canActorOfficiateRite } from './religion/clergy_rites.ts';
+import { resolveSocialActionBehaviorProfile, resolveTargetFeedTags } from '../utils/social_action_profiles.ts';
 import { isBeastOrNonVerbalCreature } from './social/exclusivity.ts';
 import { buildDeceasedSoulDialogueTree } from './social/deceased_soul_dialogue.ts';
 import { composeProceduralDialogueLine } from './social/procedural_dialogue.ts';
@@ -54,6 +55,8 @@ import {
   getGiftableInventoryItems,
   resolveActorAvailableSocialActions
 } from './social/social_action_executor.ts';
+import { formatDiegeticLeverageOptionLabel } from './social/social_action_handlers.ts';
+import { SECRET_HOOK_ACTION_HANDLERS } from './social/social_secret_hook_handlers.ts';
 import { shouldSkipTurn } from './status-effect.system.ts';
 import { getEffectiveWorldClockConfig, getTurnsPerDay } from './world_clock.system.ts';
 
@@ -94,19 +97,25 @@ export function canActorEnterProceduralDialogue(
   return hasActor || hasDialogue || hasMemory || fighter !== undefined;
 }
 
-function buildProceduralGiftNode(state: Readonly<GameState>, listenerId: EntityId, returnNodeId: string): DialogueNode {
+function buildProceduralGiftNode(
+  state: Readonly<GameState>,
+  listenerId: EntityId,
+  returnNodeId: string,
+  giftActionId: string = 'gift',
+  nodeId: string = PROCEDURAL_HUB_GIFT_NODE_ID
+): DialogueNode {
   const giftable = getGiftableInventoryItems(state, listenerId);
   const options: DialogueOption[] = giftable.map((item) => ({
     id: `hub_gift_item_${item.itemEntityId}`,
     text: `[Give ${item.displayName}]`,
     nextNodeId: returnNodeId,
-    socialActionId: 'gift',
+    socialActionId: giftActionId,
     giftItemId: Number(item.itemEntityId),
     nonVerbal: true,
     consequences: [
       {
         type: 'execute_social_action' as const,
-        actionId: 'gift',
+        actionId: giftActionId,
         giftItemId: Number(item.itemEntityId)
       }
     ]
@@ -120,32 +129,13 @@ function buildProceduralGiftNode(state: Readonly<GameState>, listenerId: EntityI
   });
 
   return {
-    id: PROCEDURAL_HUB_GIFT_NODE_ID,
+    id: nodeId,
     text:
       giftable.length > 0
         ? 'Choose an item from your pack to offer:'
         : 'You have no unequipped items in your pack to offer.',
     options
   };
-}
-
-function formatDiegeticLeverageOptionLabel(origin: HookOrigin, baseActionName?: string): string {
-  switch (origin) {
-    case 'blackmail':
-      return baseActionName ? `${baseActionName} — Hint at Their Secret` : 'Hold Their Secret Over Them';
-    case 'favor':
-      return baseActionName ? `${baseActionName} — Remind Them of Your Favor` : 'Call In Your Favor';
-    case 'oath':
-      return baseActionName ? `${baseActionName} — Invoke Their Oath` : 'Invoke Their Sworn Oath';
-    case 'debt':
-      return baseActionName ? `${baseActionName} — Remind Them of Their Debt` : 'Call In Their Debt';
-    case 'scheme_leverage':
-      return baseActionName ? `${baseActionName} — Press Your Advantage` : 'Press Your Advantage';
-    default: {
-      const _exhaustive: never = origin;
-      return _exhaustive;
-    }
-  }
 }
 
 function canOfferClergyAtonementCounsel(
@@ -273,20 +263,24 @@ function buildProceduralSocialBranchNode(
   npcEntityId: EntityId,
   greetingText: string,
   returnNodeId: string
-): DialogueNode {
+): { readonly socialNode: DialogueNode; readonly extraGiftNodes: Readonly<Record<string, DialogueNode>> } {
   const allActions = resolveActorAvailableSocialActions(state, listenerId, npcEntityId);
   const strongestHook = getStrongestUsableHook(state, listenerId, npcEntityId);
   const options: DialogueOption[] = [];
+  const extraGiftNodes: Record<string, DialogueNode> = {};
 
   for (const actionDef of allActions) {
-    if (actionDef.id === 'gift') {
+    const profile = resolveSocialActionBehaviorProfile(actionDef);
+    if (profile.opensGiftPicker) {
       const avail = evaluateSocialActionAvailability(state, listenerId, npcEntityId, actionDef);
       if (!avail.visibleInHub) continue;
+      const giftNodeId = `${PROCEDURAL_HUB_GIFT_NODE_ID}_${actionDef.id}`;
+      extraGiftNodes[giftNodeId] = buildProceduralGiftNode(state, listenerId, returnNodeId, actionDef.id, giftNodeId);
       options.push({
-        id: 'hub_action_open_gift_branch',
+        id: `hub_action_open_gift_branch_${actionDef.id}`,
         text: `[${actionDef.name}...]`,
-        nextNodeId: PROCEDURAL_HUB_GIFT_NODE_ID,
-        socialActionId: 'gift',
+        nextNodeId: giftNodeId,
+        socialActionId: actionDef.id,
         nonVerbal: actionDef.nonVerbal
       });
       continue;
@@ -305,10 +299,9 @@ function buildProceduralSocialBranchNode(
         ? ` (${actionDef.skillId.replace(/_/g, ' ')} DC ${actionDef.baseDc})`
         : '';
     const privacyHint = actionDef.requiresPrivacy ? ' [Private]' : '';
-    const displayLabel =
-      actionDef.id === 'call_in_hook' && topHook !== undefined
-        ? formatDiegeticLeverageOptionLabel(topHook.origin)
-        : actionDef.name;
+    const displayLabel = profile.secretHookAction
+      ? SECRET_HOOK_ACTION_HANDLERS[profile.secretHookAction].formatHubOptionLabel(actionDef.name, topHook)
+      : actionDef.name;
 
     options.push({
       id: `hub_action_${actionDef.id}`,
@@ -367,9 +360,12 @@ function buildProceduralSocialBranchNode(
   });
 
   return {
-    id: PROCEDURAL_HUB_SOCIAL_NODE_ID,
-    text: greetingText,
-    options
+    socialNode: {
+      id: PROCEDURAL_HUB_SOCIAL_NODE_ID,
+      text: greetingText,
+      options
+    },
+    extraGiftNodes
   };
 }
 
@@ -391,7 +387,7 @@ export function buildProceduralHubDialogueTree(state: Readonly<GameState>, npcEn
 
   const greeting = composeProceduralDialogueLine(state, npcEntityId, listenerId, 'greeting');
   const giftNode = buildProceduralGiftNode(state, listenerId, PROCEDURAL_HUB_ROOT_NODE_ID);
-  const socialNode = buildProceduralSocialBranchNode(
+  const { socialNode, extraGiftNodes } = buildProceduralSocialBranchNode(
     state,
     listenerId,
     npcEntityId,
@@ -413,9 +409,7 @@ export function buildProceduralHubDialogueTree(state: Readonly<GameState>, npcEn
   if (nonVerbalBeastMode) {
     const targetTplId = (getComponent(state, npcEntityId, ComponentType.Template) as TemplateComponent | undefined)
       ?.templateId;
-    const feedTags = targetTplId
-      ? (state.campaign.entities[targetTplId]?.tamingProfile?.feedTags ?? ['food', 'edible'])
-      : ['food', 'edible'];
+    const feedTags = resolveTargetFeedTags(targetTplId ? state.campaign.entities[targetTplId] : undefined);
     const hasSuitableFeed = getGiftableInventoryItems(state, listenerId).some((item) =>
       item.tags.some((t) => feedTags.includes(t))
     );
@@ -586,6 +580,7 @@ export function buildProceduralHubDialogueTree(state: Readonly<GameState>, npcEn
     },
     [PROCEDURAL_HUB_SOCIAL_NODE_ID]: socialNode,
     [PROCEDURAL_HUB_GIFT_NODE_ID]: giftNode,
+    ...extraGiftNodes,
     [HUB_TRADE_NODE_ID]: {
       id: HUB_TRADE_NODE_ID,
       text: 'Opening trade...',
@@ -725,7 +720,7 @@ function injectProceduralSocialBranchIntoStaticTree(
 
   const listenerId = getPlayerEntityId(state) ?? npcEntityId;
   const greeting = composeProceduralDialogueLine(state, npcEntityId, listenerId, 'greeting');
-  const socialNode = buildProceduralSocialBranchNode(
+  const { socialNode, extraGiftNodes } = buildProceduralSocialBranchNode(
     state,
     listenerId,
     npcEntityId,
@@ -775,6 +770,7 @@ function injectProceduralSocialBranchIntoStaticTree(
       },
       [PROCEDURAL_HUB_SOCIAL_NODE_ID]: socialNode,
       [PROCEDURAL_HUB_GIFT_NODE_ID]: giftNode,
+      ...extraGiftNodes,
       ...(hasGuardWarrantOption && !authoredTree.nodes[HUB_GUARD_WARRANT_NODE_ID]
         ? {
             [HUB_GUARD_WARRANT_NODE_ID]: buildGuardWarrantNode(state, listenerId, npcEntityId, authoredTree.startNodeId)

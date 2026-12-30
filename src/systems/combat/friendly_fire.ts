@@ -8,7 +8,7 @@ import {
   PRAGMATIC_MIN_ENEMIES_PER_ALLY,
   RECKLESS_OVERRIDE_STATUS_IDS
 } from '../../constants/friendly_fire.constants.ts';
-import { CanonicalMentalBreakKind } from '../../constants/personality.constants.ts';
+import { resolveMentalBreakExecutionProfile } from '../psychology/thoughts.system.ts';
 import { getComponent, getPlayerEntityId } from '../../core/ecs/ecs_core.ts';
 import { getEntitiesAtPosition, getSpatialIndexEpoch } from '../../core/ecs/ecs_spatial.ts';
 import { registerDerivedWorldCacheClearer } from '../../core/cache_invalidation.ts';
@@ -143,7 +143,11 @@ export function isActorRecklessOverrideActive(state: Readonly<GameState>, actorI
     return true;
   }
   const memoryComp = getComponent(state, actorId, ComponentType.Memory) as MemoryComponent | undefined;
-  return memoryComp?.activeMentalBreak?.kind === CanonicalMentalBreakKind.Berserk;
+  const activeBreak = memoryComp?.activeMentalBreak;
+  if (activeBreak && (activeBreak.expiresAtTurn === undefined || activeBreak.expiresAtTurn > (state.globalTurn ?? 0))) {
+    return resolveMentalBreakExecutionProfile(state.campaign, activeBreak.kind).causesRecklessFriendlyFire;
+  }
+  return false;
 }
 
 /**

@@ -1,0 +1,10 @@
+{
+  "artisan_trance": {
+    "id": "artisan_trance",
+    "label": "Artisan Trance",
+    "category": "craft",
+    "durationTurns": 80,
+    "workRateMultiplier": 1.75,
+    "grantedTags": ["inspiration:artisan_trance"]
+  }
+}

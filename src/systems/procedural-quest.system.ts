@@ -11,7 +11,9 @@ import {
   type QuestLogComponent
 } from '../types/components.types.ts';
 import type { EntityId, GameState } from '../types/game-state.types.ts';
-import type { Quest, QuestReward } from '../types/quests.types.ts';
+import type { Quest, QuestObjective, QuestReward } from '../types/quests.types.ts';
+import type { QuestState } from '../types/components.types.ts';
+import { resolveQuestObjectiveBehaviorProfile, type QuestObjectiveType } from '../utils/quest_objective_profiles.ts';
 import { addEntityCurrency, formatCurrency, resolveCurrencyConfig } from './currency.system.ts';
 import { destroyItemEntity } from './labor/farming.system.ts';
 import { ensureColonyState } from './labor/job_blackboard.ts';
@@ -33,72 +35,207 @@ const CRITICAL_PERFORMANCE_TIP_RATIO = 0.25;
 const D20_MIN = 1;
 const D20_MAX = 20;
 
+interface ProceduralObjectiveUnit {
+  readonly resolveCandidates: (
+    state: Readonly<GameState>,
+    template: ProceduralQuestTemplate
+  ) => ReadonlyArray<ProceduralTargetCandidate>;
+  readonly executeCivicAction?:
+    | ((
+        state: GameState,
+        actorId: EntityId,
+        questDef: Quest,
+        qState: QuestState,
+        pendingObj: QuestObjective
+      ) => { readonly state: GameState; readonly success: boolean; readonly message: string })
+    | undefined;
+}
+
+const resolveItemCandidates = (
+  state: Readonly<GameState>,
+  template: ProceduralQuestTemplate
+): ReadonlyArray<ProceduralTargetCandidate> =>
+  Object.values(state.campaign.items)
+    .filter((itemDef) => {
+      if (template.targetTags && template.targetTags.length > 0) {
+        const itemTags = itemDef.tags ?? [];
+        return template.targetTags.some((tag) => itemTags.includes(tag));
+      }
+      return true;
+    })
+    .map((itemDef) => ({
+      id: itemDef.id,
+      name: itemDef.name,
+      wikiLink: `[${itemDef.name}](item:${itemDef.id})`
+    }));
+
+const resolveAreaCandidates = (
+  state: Readonly<GameState>,
+  template: ProceduralQuestTemplate
+): ReadonlyArray<ProceduralTargetCandidate> =>
+  Object.values(state.campaign.areas)
+    .filter((areaDef) => {
+      if (areaDef.id === state.currentAreaId) return false;
+      if (template.targetTags && template.targetTags.length > 0) {
+        const areaTags = areaDef.tags ?? [];
+        return template.targetTags.some((tag) => areaTags.includes(tag));
+      }
+      return true;
+    })
+    .map((areaDef) => ({
+      id: areaDef.id,
+      name: areaDef.name,
+      wikiLink: areaDef.name
+    }));
+
+const resolveAbstractCandidates = (
+  _state: Readonly<GameState>,
+  template: ProceduralQuestTemplate
+): ReadonlyArray<ProceduralTargetCandidate> => {
+  const fallbackId = template.targetIdFallback ?? template.boardCategory ?? template.id;
+  const label = fallbackId.replace(/_/g, ' ');
+  return [{ id: fallbackId, name: label, wikiLink: label }];
+};
+
+const resolveEntityCandidates = (
+  state: Readonly<GameState>,
+  template: ProceduralQuestTemplate
+): ReadonlyArray<ProceduralTargetCandidate> =>
+  Object.values(state.campaign.entities)
+    .filter((entityDef) => {
+      if (!entityDef.isActor || entityDef.id === 'player') return false;
+      if (template.targetTags && template.targetTags.length > 0) {
+        const entityTags = entityDef.tags ?? [];
+        const roleTags = entityDef.roleTags ?? [];
+        const encounterTags = entityDef.encounterTags ?? [];
+        const factionTag = entityDef.faction ? [entityDef.faction] : [];
+        const allTags = [...entityTags, ...roleTags, ...encounterTags, ...factionTag];
+        const hasMatchingTag = template.targetTags.some((tag) => allTags.includes(tag));
+        if (!hasMatchingTag) return false;
+      }
+      if (template.targetFactions && template.targetFactions.length > 0) {
+        if (!entityDef.faction || !template.targetFactions.includes(entityDef.faction)) {
+          return false;
+        }
+      }
+      return true;
+    })
+    .map((entityDef) => ({
+      id: entityDef.id,
+      name: entityDef.name,
+      wikiLink: `[${entityDef.name}](entity:${entityDef.id})`
+    }));
+
+const PROCEDURAL_OBJECTIVE_UNITS: Readonly<Record<QuestObjectiveType, ProceduralObjectiveUnit>> = {
+  kill: { resolveCandidates: resolveEntityCandidates },
+  interact: { resolveCandidates: resolveEntityCandidates },
+  talk: { resolveCandidates: resolveEntityCandidates },
+  escort: { resolveCandidates: resolveEntityCandidates },
+  gather: { resolveCandidates: resolveItemCandidates },
+  explore: { resolveCandidates: resolveAreaCandidates },
+  deliver: {
+    resolveCandidates: resolveItemCandidates,
+    executeCivicAction: (state, actorId, _questDef, qState, pendingObj) => {
+      const inv = getComponent(state, actorId, ComponentType.Inventory) as InventoryComponent | undefined;
+      if (!inv) {
+        return { state, success: false, message: 'You have no pack to deliver goods from.' };
+      }
+      const remainingNeeded = pendingObj.requiredAmount - (qState.objectiveProgress[pendingObj.id] ?? 0);
+      const matchingIds: EntityId[] = [];
+      for (const itemId of inv.items) {
+        const itemComp = getComponent(state, itemId, ComponentType.Item) as ItemComponent | undefined;
+        if (itemComp?.itemId === pendingObj.targetId) {
+          matchingIds.push(itemId);
+          if (matchingIds.length >= remainingNeeded) break;
+        }
+      }
+      if (matchingIds.length < remainingNeeded) {
+        const itemName = state.campaign.items[pendingObj.targetId]?.name ?? pendingObj.targetId;
+        return {
+          state,
+          success: false,
+          message: `You need ${remainingNeeded}x ${itemName} in your pack to complete this delivery.`
+        };
+      }
+
+      let nextState = addComponent(state, actorId, {
+        ...inv,
+        items: inv.items.filter((id) => !matchingIds.includes(id))
+      });
+      for (const consumedId of matchingIds) {
+        nextState = destroyItemEntity(nextState, consumedId);
+      }
+      nextState = processQuestEvent(nextState, 'deliver', pendingObj.targetId, remainingNeeded);
+      const msg = `Delivered ${remainingNeeded}x ${state.campaign.items[pendingObj.targetId]?.name ?? pendingObj.targetId}.`;
+      return { state: addMessage(nextState, msg, MessageLogCategory.System), success: true, message: msg };
+    }
+  },
+  work_shift: {
+    resolveCandidates: resolveAbstractCandidates,
+    executeCivicAction: (state, actorId, questDef, _qState, pendingObj) => {
+      const shiftTurns = questDef.workShiftTurns ?? DEFAULT_WORK_SHIFT_TURNS;
+      const timeAdvance = advanceWorldTimeBulk(state, shiftTurns, actorId);
+      let nextState: GameState = timeAdvance.state;
+      if (timeAdvance.interruptedReason) {
+        return {
+          state: addMessage(nextState, timeAdvance.interruptedReason, MessageLogCategory.System),
+          success: false,
+          message: timeAdvance.interruptedReason
+        };
+      }
+      nextState = processQuestEvent(nextState, pendingObj.type, pendingObj.targetId, 1);
+      const doneMsg = `Completed civic shift for "${questDef.title}" (${shiftTurns} turns).`;
+      return { state: addMessage(nextState, doneMsg, MessageLogCategory.System), success: true, message: doneMsg };
+    }
+  },
+  skill_performance: {
+    resolveCandidates: resolveAbstractCandidates,
+    executeCivicAction: (state, actorId, questDef, _qState, pendingObj) => {
+      const shiftTurns = questDef.workShiftTurns ?? DEFAULT_WORK_SHIFT_TURNS;
+      const timeAdvance = advanceWorldTimeBulk(state, shiftTurns, actorId);
+      let nextState: GameState = timeAdvance.state;
+      if (timeAdvance.interruptedReason) {
+        return {
+          state: addMessage(nextState, timeAdvance.interruptedReason, MessageLogCategory.System),
+          success: false,
+          message: timeAdvance.interruptedReason
+        };
+      }
+      const skillId = questDef.skillId ?? 'perform';
+      const dc = questDef.skillDc ?? DEFAULT_PERFORMANCE_DC;
+      const skillMod = getActiveRuleset(nextState).getActorSkillModifier?.(nextState, actorId, skillId) ?? 0;
+      const roll = rng.getUniformInt(D20_MIN, D20_MAX);
+      const total = roll + skillMod;
+
+      if (total < dc) {
+        const failMsg = `Street performance (${skillId} ${roll}+${skillMod}=${total} vs DC ${dc}) fell flat. Try again!`;
+        return {
+          state: addMessage(nextState, failMsg, MessageLogCategory.System),
+          success: false,
+          message: failMsg
+        };
+      }
+
+      nextState = processQuestEvent(nextState, 'skill_performance', pendingObj.targetId, 1);
+      let bonusTipText = '';
+      if (total >= dc + CRITICAL_PERFORMANCE_MARGIN) {
+        const baseCurrencyReward = questDef.rewards?.find((r) => r.type === 'currency')?.amount ?? 40;
+        const tip = Math.max(10, Math.round(baseCurrencyReward * CRITICAL_PERFORMANCE_TIP_RATIO));
+        nextState = addEntityCurrency(nextState, actorId, tip).state;
+        bonusTipText = ` Crowd tipped an extra ${formatCurrency(tip, resolveCurrencyConfig(nextState), true)}!`;
+      }
+      const okMsg = `Stellar performance (${skillId} ${roll}+${skillMod}=${total} vs DC ${dc})!${bonusTipText}`;
+      return { state: addMessage(nextState, okMsg, MessageLogCategory.System), success: true, message: okMsg };
+    }
+  }
+};
+
 function resolveTemplateCandidates(
   state: Readonly<GameState>,
   template: ProceduralQuestTemplate
 ): ReadonlyArray<ProceduralTargetCandidate> {
-  if (template.objectiveType === 'gather' || template.objectiveType === 'deliver') {
-    const items = Object.values(state.campaign.items)
-      .filter((itemDef) => {
-        if (template.targetTags && template.targetTags.length > 0) {
-          const itemTags = itemDef.tags ?? [];
-          return template.targetTags.some((tag) => itemTags.includes(tag));
-        }
-        return true;
-      })
-      .map((itemDef) => ({
-        id: itemDef.id,
-        name: itemDef.name,
-        wikiLink: `[${itemDef.name}](item:${itemDef.id})`
-      }));
-    if (items.length > 0) return items;
-  } else if (template.objectiveType === 'explore') {
-    const areas = Object.values(state.campaign.areas)
-      .filter((areaDef) => {
-        if (areaDef.id === state.currentAreaId) return false;
-        if (template.targetTags && template.targetTags.length > 0) {
-          const areaTags = areaDef.tags ?? [];
-          return template.targetTags.some((tag) => areaTags.includes(tag));
-        }
-        return true;
-      })
-      .map((areaDef) => ({
-        id: areaDef.id,
-        name: areaDef.name,
-        wikiLink: areaDef.name
-      }));
-    if (areas.length > 0) return areas;
-  } else if (template.objectiveType === 'work_shift' || template.objectiveType === 'skill_performance') {
-    const fallbackId = template.targetIdFallback ?? template.boardCategory ?? template.id;
-    const label = fallbackId.replace(/_/g, ' ');
-    return [{ id: fallbackId, name: label, wikiLink: label }];
-  } else {
-    const entities = Object.values(state.campaign.entities)
-      .filter((entityDef) => {
-        if (!entityDef.isActor || entityDef.id === 'player') return false;
-        if (template.targetTags && template.targetTags.length > 0) {
-          const entityTags = entityDef.tags ?? [];
-          const roleTags = entityDef.roleTags ?? [];
-          const encounterTags = entityDef.encounterTags ?? [];
-          const factionTag = entityDef.faction ? [entityDef.faction] : [];
-          const allTags = [...entityTags, ...roleTags, ...encounterTags, ...factionTag];
-          const hasMatchingTag = template.targetTags.some((tag) => allTags.includes(tag));
-          if (!hasMatchingTag) return false;
-        }
-        if (template.targetFactions && template.targetFactions.length > 0) {
-          if (!entityDef.faction || !template.targetFactions.includes(entityDef.faction)) {
-            return false;
-          }
-        }
-        return true;
-      })
-      .map((entityDef) => ({
-        id: entityDef.id,
-        name: entityDef.name,
-        wikiLink: `[${entityDef.name}](entity:${entityDef.id})`
-      }));
-    if (entities.length > 0) return entities;
-  }
+  const candidates = PROCEDURAL_OBJECTIVE_UNITS[template.objectiveType].resolveCandidates(state, template);
+  if (candidates.length > 0) return candidates;
 
   if (template.targetIdFallback) {
     const label = template.targetIdFallback.replace(/_/g, ' ');
@@ -134,10 +271,7 @@ export function generateProceduralQuest(
   }
 
   const [min, max] = template.amountRange;
-  const isSingleTarget =
-    template.objectiveType === 'explore' ||
-    template.objectiveType === 'work_shift' ||
-    template.objectiveType === 'skill_performance';
+  const isSingleTarget = resolveQuestObjectiveBehaviorProfile(template.objectiveType).singleTargetProceduralAmount;
   const amount = isSingleTarget ? Math.max(1, Math.floor(min)) : Math.floor(rng.getUniform() * (max - min + 1)) + min;
 
   const title = template.titleTemplate
@@ -317,84 +451,13 @@ export function executeCivicShiftOrPerformance(
     return { state, success: false, message: 'All objectives for this job are already complete.' };
   }
 
-  // Delivery turn-in: consume required items from inventory
-  if (pendingObj.type === 'deliver') {
-    const inv = getComponent(state, actorId, ComponentType.Inventory) as InventoryComponent | undefined;
-    if (!inv) {
-      return { state, success: false, message: 'You have no pack to deliver goods from.' };
-    }
-    const remainingNeeded = pendingObj.requiredAmount - (qState.objectiveProgress[pendingObj.id] ?? 0);
-    const matchingIds: EntityId[] = [];
-    for (const itemId of inv.items) {
-      const itemComp = getComponent(state, itemId, ComponentType.Item) as ItemComponent | undefined;
-      if (itemComp?.itemId === pendingObj.targetId) {
-        matchingIds.push(itemId);
-        if (matchingIds.length >= remainingNeeded) break;
-      }
-    }
-    if (matchingIds.length < remainingNeeded) {
-      const itemName = state.campaign.items[pendingObj.targetId]?.name ?? pendingObj.targetId;
-      return {
-        state,
-        success: false,
-        message: `You need ${remainingNeeded}x ${itemName} in your pack to complete this delivery.`
-      };
-    }
-
-    let nextState = addComponent(state, actorId, {
-      ...inv,
-      items: inv.items.filter((id) => !matchingIds.includes(id))
-    });
-    for (const consumedId of matchingIds) {
-      nextState = destroyItemEntity(nextState, consumedId);
-    }
-    nextState = processQuestEvent(nextState, 'deliver', pendingObj.targetId, remainingNeeded);
-    const msg = `Delivered ${remainingNeeded}x ${state.campaign.items[pendingObj.targetId]?.name ?? pendingObj.targetId}.`;
-    return { state: addMessage(nextState, msg, MessageLogCategory.System), success: true, message: msg };
-  }
-
-  // Skill performance or work shift — advance world clock, statuses, hunger, and colony catch-up cleanly
-  const shiftTurns = questDef.workShiftTurns ?? DEFAULT_WORK_SHIFT_TURNS;
-  const timeAdvance = advanceWorldTimeBulk(state, shiftTurns, actorId);
-  let nextState: GameState = timeAdvance.state;
-  if (timeAdvance.interruptedReason) {
+  const civicExecutor = PROCEDURAL_OBJECTIVE_UNITS[pendingObj.type].executeCivicAction;
+  if (!civicExecutor) {
     return {
-      state: addMessage(nextState, timeAdvance.interruptedReason, MessageLogCategory.System),
+      state,
       success: false,
-      message: timeAdvance.interruptedReason
+      message: `Objective type "${pendingObj.type}" cannot be completed at the civic notice board.`
     };
   }
-
-  if (pendingObj.type === 'skill_performance') {
-    const skillId = questDef.skillId ?? 'perform';
-    const dc = questDef.skillDc ?? DEFAULT_PERFORMANCE_DC;
-    const skillMod = getActiveRuleset(nextState).getActorSkillModifier?.(nextState, actorId, skillId) ?? 0;
-    const roll = rng.getUniformInt(D20_MIN, D20_MAX);
-    const total = roll + skillMod;
-
-    if (total < dc) {
-      const failMsg = `Street performance (${skillId} ${roll}+${skillMod}=${total} vs DC ${dc}) fell flat. Try again!`;
-      return {
-        state: addMessage(nextState, failMsg, MessageLogCategory.System),
-        success: false,
-        message: failMsg
-      };
-    }
-
-    nextState = processQuestEvent(nextState, 'skill_performance', pendingObj.targetId, 1);
-    let bonusTipText = '';
-    if (total >= dc + CRITICAL_PERFORMANCE_MARGIN) {
-      const baseCurrencyReward = questDef.rewards?.find((r) => r.type === 'currency')?.amount ?? 40;
-      const tip = Math.max(10, Math.round(baseCurrencyReward * CRITICAL_PERFORMANCE_TIP_RATIO));
-      nextState = addEntityCurrency(nextState, actorId, tip).state;
-      bonusTipText = ` Crowd tipped an extra ${formatCurrency(tip, resolveCurrencyConfig(nextState), true)}!`;
-    }
-    const okMsg = `Stellar performance (${skillId} ${roll}+${skillMod}=${total} vs DC ${dc})!${bonusTipText}`;
-    return { state: addMessage(nextState, okMsg, MessageLogCategory.System), success: true, message: okMsg };
-  }
-
-  // Standard work_shift (or fallback shiftable civic task)
-  nextState = processQuestEvent(nextState, pendingObj.type, pendingObj.targetId, 1);
-  const doneMsg = `Completed civic shift for "${questDef.title}" (${shiftTurns} turns).`;
-  return { state: addMessage(nextState, doneMsg, MessageLogCategory.System), success: true, message: doneMsg };
+  return civicExecutor(state, actorId, questDef, qState, pendingObj);
 }

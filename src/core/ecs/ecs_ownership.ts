@@ -10,6 +10,7 @@ import {
 } from '../../types/components.types.ts';
 import type { EntityId, GameState } from '../../types/game-state.types.ts';
 import type { DormantChunkEntityRecord, OwnedDormantEntityRecord } from '../../types/world-chunk.types.ts';
+import { resolveCompanionStanceProfile } from '../../utils/companion_profiles.ts';
 import { getWorldEntityComponent, locateEntityInWorld, type WorldEntityLocation } from './ecs_world_storage.ts';
 
 /** Extensible callback returning additional owned/referenced entity IDs from `currentId` (used by `save.ts` GC). */
@@ -35,7 +36,7 @@ export function shouldControlledEntityFollowAcrossAreas(
   entityId: EntityId,
   link: ControllerLinkComponent
 ): boolean {
-  if (link.stance === 'hold') return false;
+  if (!resolveCompanionStanceProfile(link.stance).followsAcrossAreas) return false;
   if (typeof link.followsAcrossAreas === 'boolean') return link.followsAcrossAreas;
   const aiComp = getWorldEntityComponent(state, entityId, ComponentType.AI) as AIComponent | undefined;
   const aiProfile = aiComp ? state.campaign?.ai?.[aiComp.profileId] : undefined;

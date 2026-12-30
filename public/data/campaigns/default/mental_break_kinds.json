@@ -1,0 +1,12 @@
+{
+  "blood_frenzy": {
+    "id": "blood_frenzy",
+    "label": "Blood Frenzy",
+    "category": "extreme",
+    "aiOverrideBehavior": "hunt",
+    "aggroRadiusOverride": 10,
+    "durationTurns": 25,
+    "causesRecklessFriendlyFire": true,
+    "grantedTags": ["mental_break:blood_frenzy"]
+  }
+}

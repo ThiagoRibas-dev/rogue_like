@@ -27,6 +27,7 @@ import { aggregateProgressionChassis } from '../../../../rulesets/dnd35e/progres
 import { getDnD35EntityData } from '../../../../rulesets/dnd35e/srd_registry.ts';
 import { getDnD35SystemContent } from '../../../../rulesets/dnd35e/types/dnd35e_system.types.ts';
 import { getPlayerCompanions } from '../../../../systems/companion_commands.system.ts';
+import { resolveCompanionStanceProfile } from '../../../../utils/companion_profiles.ts';
 import type {
   AnimalGeneralPurposeId,
   CommandTrickId,
@@ -34,6 +35,7 @@ import type {
 } from '../../../../types/command_authority.types.ts';
 import {
   ComponentType,
+  type CompanionStance,
   type ControllerLinkComponent,
   type EquipmentComponent,
   type FighterComponent,
@@ -63,21 +65,12 @@ function commitCompanionSheetState(nextState: GameState): void {
   );
 }
 
-function formatStance(stance?: string): {
+function formatStance(stance?: CompanionStance): {
   readonly label: string;
   readonly tone: 'danger' | 'info' | 'neutral' | 'warning';
 } {
-  switch (stance) {
-    case 'aggressive':
-      return { label: 'Aggressive', tone: 'danger' };
-    case 'passive':
-      return { label: 'Passive', tone: 'neutral' };
-    case 'hold':
-      return { label: 'Hold Position', tone: 'warning' };
-    case 'defensive':
-    default:
-      return { label: 'Defensive', tone: 'info' };
-  }
+  const profile = resolveCompanionStanceProfile(stance);
+  return { label: profile.shortLabel, tone: profile.uiTone };
 }
 
 /** Props for `<DnD35eSheetCompanionsTab />`. */

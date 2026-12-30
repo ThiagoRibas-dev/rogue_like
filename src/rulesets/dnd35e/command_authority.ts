@@ -13,6 +13,7 @@ import {
   type TagsComponent
 } from '../../types/components.types.ts';
 import type { EntityId, GameState } from '../../types/game-state.types.ts';
+import { resolveControllerLinkRoleProfile } from '../../utils/companion_profiles.ts';
 import { evaluateDnD35eEntityDAG } from './cartridge/dnd35e_dag_adapter.ts';
 import {
   hasExplicitDnD35EntityData,
@@ -267,7 +268,7 @@ export function isTribeOrFollowerMember(
     (link.tags.includes('follower') ||
       link.tags.includes('cohort') ||
       link.tags.includes('tribe_member') ||
-      link.role === 'resident')
+      resolveControllerLinkRoleProfile(link.role).isSettlementResidentRole)
   ) {
     return true;
   }

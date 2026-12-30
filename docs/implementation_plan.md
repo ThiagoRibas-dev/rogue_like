@@ -1,261 +1,379 @@
-# Implementation Plan — Milestone 254d: Tier 1/2 Environmental, Hazard, Material & Corpse Profiles
+# Milestone 254e — Phase 2 Implementation Plan
+## Tier 1 Social Actions, Companion Stances, AI Mental Breaks, Quests & Event Propagation (`B4`, `B7`, `B10`)
 
-> **Status:** Phase 4 — Implemented & Verified
-> **Scope Reference:** `docs/MILESTONES.md` (`Task 254d.1` & `Task 254d.2`), `docs/PHASE_66_BEHAVIORAL_TRAITS_AUDIT.md`, confirmed `docs/research_notes.md`.
-> **Hard Rule:** **No legacy fallbacks.** Fix root schemas, campaign JSONs, generator scripts, and downstream test fixtures directly rather than keeping ID-sniffing or synthetic fallback crutches in code.
+> **Phase:** Phase 2 — Implementation Plan Pass (Solution Space & Concrete Contracts)
+> **Milestone:** Milestone 254e (`Task 254e.1` & `Task 254e.2`) in [MILESTONES.md](file:///d:/Projects/Game%20Dev/rogue-like/docs/MILESTONES.md#L3248-L3253)
+> **Confirmed Research:** [research_notes.md](file:///d:/Projects/Game%20Dev/rogue-like/docs/research_notes.md)
+> **Architectural Mandates:** `AGENTS.md` Rules #16, #17, #21, #22 + **Pre-1.0 No Legacy Fallbacks Rule** (zero `actionId ===` / `bondKind ===` / `breakKind ===` fallback shims; canonical schemas, `DEFAULT_*` definitions, campaign JSONs, and callers updated directly).
 
 ---
 
 ## Phase 2 Planning Checklist
 
 - [x] **Re-Evaluate Console-First Composition & Polymorphic Units Against Concrete Design** (§1)
-- [x] **SPOC & Reuse Table + Old-Brain Eviction** (§2)
+- [x] **SPOC, Reuse & Old-Brain Eviction Table (SPOC-First Step Ordering)** (§2)
 - [x] **Declarative Purity, Generic Mechanism & Canonical Schema Audit** (§3)
-- [x] **Cascading Effects & Dependency Check** (§4)
+- [x] **Cascading Effects & Dependency (`lint:arch`) Check** (§4)
 - [x] **Authentic Live-Pipeline Test Strategy** (§5)
-- [x] **Concrete File-by-File Implementation Plan & Snippets** (§6)
-- [x] **Task-Specific Planning Considerations *(Self-Extending)*** (§7)
+- [x] **Task-Specific Planning Considerations *(Self-Extending)*** (§6 — 5 implementation traps resolved explicitly)
 
 ---
 
-## 1. Re-Evaluate Console-First Composition & Polymorphic Units
+## 1. Console-First Composition, Concrete Interfaces & Polymorphic Units
 
-| Unit / Primitive | Tier | Reuse Contract | Explicit Non-Goals |
-| :--- | :---: | :--- | :--- |
-| **`FieldBehaviorProfile`** (`src/utils/field_profiles.ts`) + **`FieldDefinitionSchema` zone traits & `stepHazard`** (`src/types/campaign/world.ts`) | **Tier 1** | Pure projection over `FieldDefinition` (strictly from `def.tags` + explicit schema fields — zero ID substring sniffing). `spawnFieldRaw` auto-hydrates all declared zone traits (`suppressedTags`, `movementCostMultiplier`, `blocksLoS`, `blocksLoE`, `gravityMultiplier`, `hazardDamage`, `spellId`, `casterLevel`, `obscurementProfile`, `illuminationOverride`, `stepHazard`) onto `FieldComponent`. Shared by `field.system.ts`, `fluid_physics.ts`, `temperature_physics.ts`, `corpse.system.ts`, `rest.system.ts`, and Tier 2 `floor_hazard_resolver.ts`. | Do **not** duplicate `TrapComponent` hidden Search/Disable Device mechanics inside fields. Do **not** put d20 Foot AC / Balance math in Tier 1. Do **not** keep `ensureFieldDefinitionExists` or `builtInFields`. |
-| **`FLUID_BEHAVIOR_PROFILES` & `FLUID_BEHAVIOR_PROFILES_BY_CODE`** (`src/utils/fluid_profiles.ts`) | **Tier 1** | Exhaustive `Record<FluidKind, FluidBehaviorProfile>` + $O(1)$ array indexed by `FluidKindCode` (`0..7`). Consumed by `fluid_physics.ts`, `temperature_physics.ts`, and `chunk_catchup.ts` with zero per-cell allocations. | Do **not** alter `WorldChunk.fluid` 8-bit packing or serialize profile data into saves/chunks. |
-| **`CROSSING_BEHAVIOR_PROFILES`** (`src/utils/crossing_profiles.ts`) | **Tier 1** | Exhaustive `Record<CrossingKind, CrossingBehaviorProfile>` (`glyph`, `fg`, `bg`, `defaultTraversalCost`, `blocksCharge`, `extraChemistryTags`, `extinguishableByChemistry`, `expiryMessage`, `defaultMaxRigRangeTiles`, `requiresAnchorCheck`). Placed in `src/utils/` so `src/map/region_graph.ts`, `src/systems/`, and `src/rulesets/` all import downward cleanly. | Do **not** move d20 `Use Rope` / `Balance` checks out of Tier 2 `terrain_traversal_resolver.ts`. |
-| **`MaterialDefinitionSchema` physics + optional `equipmentModifiers`** (`src/types/campaign/meta.ts`, `src/utils/material_registry.ts`) | **Tier 1 schema & registry; Tier 2 consumer** | Single source of truth for all shipped & custom materials (`DEFAULT_CONSOLE_MATERIALS < campaign.rules.materials`), including `weightMultiplier`, `ignoresHardnessBelow`, `bypassTags`, `aliases`, and optional `equipmentModifiers`. `special_materials.ts` and `weapon_profile_parser.ts` resolve directly via `resolveMaterialDefinition` — zero `switch (material)` blocks, zero hardcoded 5-material lists. | `equipmentModifiers` is strictly optional so non-combat structural materials (`stone`, `glass`) stay minimal. |
-| **`TOOL_APPLY_STRATEGIES`** (`src/rulesets/dnd35e/skills/tool_apply_strategies.ts`) | **Tier 2** | Ordered `ReadonlyArray<ToolApplyStrategy>` where each self-contained polymorphic unit owns `{ id, targetTypes, matches(ctx), execute(ctx) }` (`reach_probe`, `door_spike`, `rig_crossing`, `deploy_floor_hazard`, `repair_tool`, `identify_potion`, `apply_restraints`). `dungeon_skill_verbs.ts` `case 'apply'` simply finds and invokes `strategy.execute(ctx)`. | Stays in Tier 2 behind `ICartridgeHooks.resolveApplyIntent`; Tier 1 `apply.system.ts` decomposition remains `M254f`. |
-| **`DEFAULT_CORPSE_HARVEST_RULES`** (`src/systems/corpse.system.ts`) | **Tier 1** | Pure tag-driven `ReadonlyArray<CorpseHarvestYieldRule>` (with `excludeTagsAny`) evaluated through the exact same loop as `campaign.rules.corpse.harvestYieldRules`. | Keep `resolveCorpseDecayTurns`'s 7-layer decay resolution intact. |
+Every new pure profile module lives in **`src/utils/`** (zero upward imports, zero cycles) so `src/core/`, `src/ai/`, `src/systems/`, `src/rulesets/`, `src/rendering/`, and `src/editor/` all compose downward cleanly. Stateful/orchestration SPOCs live in **`src/systems/`**.
+
+### 1.1 Pure Profile Modules (`src/utils/`) — Step 1 Foundation
+
+#### A. `src/utils/social_action_profiles.ts` *(New — Tier 1 Pure SPOC)*
+- **Reuse contract:** Single-point projection of orthogonal behavioral traits from `SocialActionDefinition` (with **zero `def.id ===` fallback table**), plus shared `resolveTargetFeedTags`. Imported by `social_action_executor.ts` and `dialogue.system.ts`.
+- **Non-goals:** Does NOT execute ECS mutations or hold a scripting AST; execution lives in the typed strategy maps inside `social_action_executor.ts`.
+
+```ts
+export type SocialItemFilterMode = 'any_gift' | 'target_feed_tags';
+export type SocialSecretHookAction = 'confront_secret' | 'expose_secret' | 'call_in_hook';
+export type SocialMemoryCounterKey = 'timesIntimidated' | 'timesTalked';
+export type SocialTamingCheckMode = 'wild_empathy' | 'rear_wild';
+
+export interface SocialTamingBehaviorProfile {
+  readonly rulesetCheckMode?: SocialTamingCheckMode | undefined;
+  readonly requireRulesetSupport: boolean;
+  readonly baseBondGain: number;
+  readonly lovedItemBondBonus: number;
+}
+
+export interface SocialActionBehaviorProfile {
+  readonly actionId: string;
+  readonly consumesItemFromInventory: boolean;
+  readonly itemFilterMode: SocialItemFilterMode;
+  readonly opensGiftPicker: boolean;
+  readonly giftAlwaysSucceeds: boolean;
+  readonly taming?: SocialTamingBehaviorProfile | undefined;
+  readonly secretHookAction?: SocialSecretHookAction | undefined;
+  readonly contestPowerAxis?: string | undefined;
+  readonly traitModifierKey: string;
+  readonly affectsMerchantMarkup: boolean;
+  readonly memoryCounterKey?: SocialMemoryCounterKey | undefined;
+  readonly triggersReproduction: boolean;
+  readonly countsAsPositiveMomentum: boolean;
+  readonly replyCategoryOnSuccess: string;
+  readonly replyCategoryOnFailure: string;
+}
+
+export function resolveSocialActionBehaviorProfile(
+  def: Readonly<SocialActionDefinition>
+): SocialActionBehaviorProfile {
+  const defaultPositive = def.category !== 'coercive' && def.category !== 'hostile';
+  return {
+    actionId: def.id,
+    consumesItemFromInventory: def.consumesItemFromInventory,
+    itemFilterMode: def.itemFilterMode ?? 'any_gift',
+    opensGiftPicker: def.opensGiftPicker === true,
+    giftAlwaysSucceeds: def.giftAlwaysSucceeds === true,
+    ...(def.taming !== undefined
+      ? {
+          taming: {
+            ...(def.taming.rulesetCheckMode !== undefined ? { rulesetCheckMode: def.taming.rulesetCheckMode } : {}),
+            requireRulesetSupport: def.taming.requireRulesetSupport,
+            baseBondGain: def.taming.baseBondGain,
+            lovedItemBondBonus: def.taming.lovedItemBondBonus
+          }
+        }
+      : {}),
+    ...(def.secretHookAction !== undefined ? { secretHookAction: def.secretHookAction } : {}),
+    ...(def.contestPowerAxis !== undefined ? { contestPowerAxis: def.contestPowerAxis } : {}),
+    traitModifierKey: def.traitModifierKey ?? def.id,
+    affectsMerchantMarkup: def.affectsMerchantMarkup === true,
+    ...(def.memoryCounterKey !== undefined ? { memoryCounterKey: def.memoryCounterKey } : {}),
+    triggersReproduction: def.triggersReproduction === true,
+    countsAsPositiveMomentum: def.countsAsPositiveMomentum ?? defaultPositive,
+    replyCategoryOnSuccess: def.replyCategoryOnSuccess ?? 'social_reply',
+    replyCategoryOnFailure: def.replyCategoryOnFailure ?? 'social_reject'
+  };
+}
+```
+
+#### B. `src/utils/companion_profiles.ts` *(New — Tier 1 Pure SPOC)*
+- **Reuse contract:** Exhaustive behavioral profiles for closed unions `CompanionStance` and `ControllerLinkRole`. Imported downward by `core/ecs/ecs_ownership.ts`, `ai/{companion_targeting,follow,hunt}`, `systems/{ai,companion_commands,labor/settlement,labor/pasture,lifecycle/gestation_egg}`, `rulesets/dnd35e/{command_authority,handle_animal_resolver,companions/command_authority_profile}`, and `rendering/{inspect_tooltip,ui/modals/HomesteadModal,ui/cartridges/dnd35e/DnD35eSheetCompanionsTab}`.
+- **Non-goals:** Closed compile-time unions (not open campaign JSON vocabularies); does not touch `companion_targeting.ts` Gambit evaluation (`Keep As-Is`).
+
+```ts
+export const DEFAULT_COMPANION_STANCE: CompanionStance = 'defensive';
+export const COMPANION_STANCE_ORDER: ReadonlyArray<CompanionStance> = [
+  'aggressive',
+  'defensive',
+  'passive',
+  'hold'
+];
+
+export type CompanionTargetEngagementMode = 'none' | 'defend_radius' | 'leash_radius' | 'unrestricted';
+
+export interface CompanionStanceProfile {
+  readonly stance: CompanionStance;
+  readonly shortLabel: string;
+  readonly fullLabel: string;
+  readonly uiTone: 'danger' | 'info' | 'neutral' | 'warning';
+  readonly verb: 'order_attack' | 'order_defend' | 'order_follow' | 'order_hold';
+  readonly dialogueOptionId: string;
+  readonly dialogueOptionText: string;
+  readonly allowedInCoarseDelegation: boolean;
+  readonly initiatesCombat: boolean;
+  readonly evaluatesGambits: boolean;
+  readonly followsController: boolean;
+  readonly followsAcrossAreas: boolean;
+  readonly enforcesLeash: boolean;
+  readonly restrictsHoldMeleeToReach: boolean;
+  readonly allowsMeleeAdvance: boolean;
+  readonly targetEngagementMode: CompanionTargetEngagementMode;
+  readonly requiresDownTrickToEnterFromCombat: boolean;
+  readonly countsAsAggressiveCombatStance: boolean;
+  readonly clearsCommandTargetOnEnter: boolean;
+  readonly focusTargetPromoteToStance?: CompanionStance | undefined;
+}
+
+export interface ControllerLinkRoleProfile {
+  readonly role?: ControllerLinkRole | undefined;
+  readonly isLivestock: boolean;
+  readonly isSettlementResidentRole: boolean;
+  readonly isTacticalCompanionEligible: boolean;
+  readonly eligibleForSettlementRoster: boolean;
+  readonly autoEnrollsOffspringInPasture: boolean;
+  readonly countsAsDomesticLivestockBeast: boolean;
+  readonly defaultStance: CompanionStance;
+  readonly defaultFollowsAcrossAreas: boolean;
+  readonly defaultTags: ReadonlyArray<string>;
+}
+```
+Exports: `COMPANION_STANCE_PROFILES`, `resolveCompanionStanceProfile(stance?)`, `resolveCompanionStanceByVerb(verb)`, `CONTROLLER_LINK_ROLE_PROFILES`, `resolveControllerLinkRoleProfile(role?)`.
+
+In `src/ai/companion_targeting.ts`, pair `resolveCompanionStanceProfile` with an exhaustive polymorphic `COMPANION_STANCE_ENGAGEMENT_FILTERS: Readonly<Record<CompanionStance, (ctx) => boolean>>` so `resolveAITarget` invokes `COMPANION_STANCE_ENGAGEMENT_FILTERS[stance](ctx)` directly (zero `if (stance === 'defensive') ... if (stance === 'aggressive')`).
+
+#### C. `src/utils/quest_objective_profiles.ts` *(New — Tier 1 Pure SPOC)*
+- **Reuse contract:** Exhaustive metadata profile keyed by `QuestObjectiveType` (`QuestObjective['type']`). Imported downward by `quest.system.ts`, `procedural-quest.system.ts`, `settlement_hubs.ts`, `cohort_demotion_helpers.ts`, `editor/validator/quest.validator.ts`, and `editor/reference_index.ts`.
+- **Non-goals:** Pure metadata only (no `GameState` imports); executable objective units stay co-located in `quest.system.ts` and `procedural-quest.system.ts` to prevent cycles. `QUEST_REWARD_APPLIERS` remains untouched (`Keep As-Is`).
+
+```ts
+export type QuestObjectiveType = QuestObjective['type'];
+export type QuestObjectiveTargetKind = 'entity' | 'item' | 'area' | 'abstract';
+
+export interface QuestObjectiveProfile {
+  readonly type: QuestObjectiveType;
+  readonly targetKind: QuestObjectiveTargetKind;
+  readonly warnIfItemMissingFromLootTable: boolean;
+  readonly singleTargetProceduralAmount: boolean;
+  readonly canExecuteAtNoticeBoard: boolean;
+  readonly noticeBoardActionLabel?: string | undefined;
+  readonly noticeBoardActionPriority: number;
+  readonly protectsCohortActor: boolean; // true iff targetKind === 'entity'
+}
+```
+
+### 1.2 Shared Systems SPOCs & Polymorphic Units
+
+#### D. `src/systems/event_propagation.ts` *(New — Tier 1 Event Propagation SPOC for `B10`)*
+- **Reuse contract:** Canonical event metadata extractor + area connectivity + template formatting + NPC eligibility + delivery completion + delay countdown shared by `gossip.system.ts`, `knowledge.system.ts`, and `rendering/ui/editor/labs/knowledge_sim_helpers.ts`.
+- **Polymorphic design:** Typed `EVENT_PROPAGATION_EXTRACTORS` registry covering `EntityDied`, `SchemeAdvanced`, `RivalryScheduled`, `RivalryResolved`, `AreaRespawned`, and `DeedWitnessed` (plus `registerEventPropagationExtractor` for custom events). Both `gossip.system.ts` and `knowledge.system.ts` call `extractEventPropagationMetadata(event, state)`, permanently eliminating `B10` drift.
+
+#### E. Polymorphic Strategy Maps in `src/systems/social/social_action_executor.ts` & `src/systems/social/social_action_handlers.ts`
+To keep `social_action_executor.ts` cleanly scoped and readable (AGENTS.md §8), extract the self-contained polymorphic strategy registries into **`src/systems/social/social_action_handlers.ts`**:
+1. **`ITEM_FILTER_STRATEGIES: Readonly<Record<SocialItemFilterMode, SocialItemFilterStrategy>>`** — `{ filterItems(state, targetId, rawGiftable), missingHeadText, missingReason }` (shared by `dialogue.system.ts` beast hub too!).
+2. **`SECRET_CATEGORY_HANDLERS: Readonly<Record<SecretCategory, SecretCategoryHandler>>`** — exhaustive over all 6 `SecretCategory` values: `{ resolveScandalTargetFaction, excludeTargetFromWitnesses, applyPostExposeFallout }`.
+3. **`SECRET_HOOK_ACTION_HANDLERS: Readonly<Record<SocialSecretHookAction, SecretHookActionHandler>>`** — exhaustive over `'confront_secret' | 'expose_secret' | 'call_in_hook'`: `{ allowsInlineHookBoost, formatHubOptionLabel, execute }`. Reused directly by `dialogue.system.ts` (`formatHubOptionLabel`) so `L309` (`actionDef.id === 'call_in_hook'`) is eliminated!
+4. **`resolveSocialCheckStrategy(profile, actionDef, giftAffinity)`** — returns one of 4 self-contained `SocialCheckStrategy` units (`rulesetTamingCheckStrategy`, `giftAffinityCheckStrategy`, `skillOrContestCheckStrategy`, `autoSuccessCheckStrategy`) implementing `resolve(cleanState, plan)`.
+
+#### F. Mental Break SPOC (`B7`) & Stateful `AIBehaviorFn` (`src/types/ai.types.ts`, `thoughts.system.ts`, `ai.system.ts`, `preferences.system.ts`, `friendly_fire.ts`)
+- **`src/types/ai.types.ts`**:
+  ```ts
+  export interface AIBehaviorResult {
+    readonly intent: Intent | null;
+    readonly state: GameState;
+  }
+
+  export type AIBehaviorFn = (
+    state: GameState,
+    entityId: EntityId,
+    params: Readonly<Record<string, unknown>>
+  ) => AIBehaviorResult;
+
+  export type StatelessAIBehaviorFn = (
+    state: GameState,
+    entityId: EntityId,
+    params: Readonly<Record<string, unknown>>
+  ) => Intent | null;
+
+  export function asStatefulAIBehavior(fn: StatelessAIBehaviorFn): AIBehaviorFn {
+    return (state, entityId, params) => ({ intent: fn(state, entityId, params), state });
+  }
+  ```
+- **`src/systems/psychology/thoughts.system.ts`**:
+  - Fix `DEFAULT_MENTAL_BREAK_KINDS`:
+    - `Berserk`: `aiOverrideBehavior: AIBehaviorKey.Hunt`, `aggroRadiusOverride: MENTAL_BREAK_BERSERK_AGGRO_RADIUS`, `causesRecklessFriendlyFire: true`
+    - `Tantrum`: `aiOverrideBehavior: AIBehaviorKey.Hunt`, `aggroRadiusOverride: MENTAL_BREAK_BERSERK_AGGRO_RADIUS`
+    - `HideInRoom`: `aiOverrideBehavior: AIBehaviorKey.Flee`, `hpThresholdOverride: MENTAL_BREAK_HIDE_HP_THRESHOLD`
+    - `DazeWander`: `aiOverrideBehavior: AIBehaviorKey.Wander`
+  - Align `DEFAULT_INSPIRATION_KINDS` to canonical live baseline (`InspiredCraft: 2.0`, `WorkFrenzy: 1.5`, omit `workRateMultiplier` on `InspiredValor`).
+  - Export exhaustive `MENTAL_BREAK_CATEGORY_DEFAULTS: Readonly<Record<MentalBreakDefinition['category'], MentalBreakCategoryDefault>>` and SPOC **`resolveMentalBreakExecutionProfile(campaign, breakKind)`** returning `{ behaviorId, params, causesRecklessFriendlyFire }`.
+- **`src/systems/ai.system.ts`**:
+  - `BEHAVIOR_REGISTRY` holds uniform stateful `AIBehaviorFn` entries (wrapping pure read-only behaviors via `asStatefulAIBehavior`, registering stateful `laborBehavior` and `routineBehavior` directly).
+  - Delete `if (entry.behaviorId === AIBehaviorKey.Labor) ... else if (entry.behaviorId === AIBehaviorKey.Routine)` at `L755–765` — single uniform call `const res = behaviorFn(nextState, entityId, params); nextState = res.state; intent = res.intent;`.
+  - Replace `L612–643` mental break override with `resolveMentalBreakExecutionProfile(state.campaign, breakKind)` -> `resolveAIBehaviorHandler(profile.behaviorId, state.campaign)` -> stateful `{ intent, state }` propagation!
+- **`src/systems/combat/friendly_fire.ts:146`**:
+  - Replace `memoryComp?.activeMentalBreak?.kind === CanonicalMentalBreakKind.Berserk` with active expiry check (`expiresAtTurn > (state.globalTurn ?? 0)`) + `resolveMentalBreakExecutionProfile(state.campaign, activeBreak.kind).causesRecklessFriendlyFire`.
+- **`src/systems/psychology/preferences.system.ts`**:
+  - Empty `DEFAULT_WORK_RATE_CONFIG.inspirationMultipliers: {}` (zero duplication).
+  - In `computeFocusWorkRateMultiplier`, resolve `const inspMult = cfg.inspirationMultipliers[kind] ?? resolveInspirationKinds(state.campaign)[kind]?.workRateMultiplier;`.
 
 ---
 
-## 2. SPOC & Reuse Table + Old-Brain Eviction
+## 2. SPOC, Reuse & Old-Brain Eviction Table
 
-| Operation / Concern | Canonical SPOC Unit (Reuse / Extend / Create) | Call Sites Routed Through It | Bypass / Old-Brain Evicted |
-| :--- | :--- | :--- | :--- |
-| **Field trait projection & fire-field lookup** | **Create (Step 1):** `resolveFieldBehaviorProfile`, `findFieldIdByBehavior`, `findFireFieldId` (`src/utils/field_profiles.ts`) | `field.system.ts`, `fluid_physics.ts`, `temperature_physics.ts`, `corpse.system.ts`, `rest.system.ts`, `floor_hazard_resolver.ts` | Evicts 15+ `.includes(...)` sniffs, `ensureFieldDefinitionExists`, `builtInFields` (13-entry allowlist), `isFireOrHeatField`, `findFireFieldId`, `findThermalFireFieldId`. |
-| **Fluid physics parameters** | **Create (Step 1):** `FLUID_BEHAVIOR_PROFILES`, `resolveFluidBehaviorProfile`, `resolveFluidBehaviorProfileByCode` (`src/utils/fluid_profiles.ts`) | `fluid_physics.ts`, `temperature_physics.ts`, `chunk_catchup.ts` | Evicts magic literal `=== 2` (`temperature_physics.ts:150`), hardcoded `Water \| Oil` check (`chunk_catchup.ts:72`), and 4 `kind === 'magma'` branches. |
-| **Crossing parameters & render palette** | **Create (Step 1):** `CROSSING_BEHAVIOR_PROFILES`, `resolveCrossingBehaviorProfile` (`src/utils/crossing_profiles.ts`) | `crossing.system.ts`, `movement_displacement.ts`, `map/region_graph.ts`, `field.system.ts`, `terrain_traversal_resolver.ts` | Evicts 3× `crossingKind === 'bridge' ? 1 : 2`, hardcoded `'frozen ice sheet'` expiry message, and `crossingKind === 'frozen_surface'` check. |
-| **Item charge consumption & damage queueing** | **Reuse (M254a):** `consumeItemChargeOrRemove` (`src/systems/inventory/item_charges.ts`) & `queueDamageInstance` (`src/systems/combat/damage_queue.ts`) | `floor_hazard_item_utils.ts`, `floor_hazard_resolver.ts` | Evicts duplicated `consumeOneChargeOrDestroyActorItem` body (thin wrapper delegating to `consumeItemChargeOrRemove`) and manual `DamageComponent` clone in `floor_hazard_resolver.ts:139–150`. |
-| **Deployable field item check** | **Create:** `resolveItemDeploymentSpec` / `isDeployableFieldItem` (`floor_hazard_item_utils.ts`) | `floor_hazard_item_utils.ts`, `splash_weapon_resolver.ts` (`L325–330` only), `tool_apply_strategies.ts` | Evicts 4× duplicated 4-tag lists (`caltrops_hazard`, `marbles_hazard`, `flammable_oil`, `smoke_emitter`) and synthetic field creation (`L173–192`). |
-| **Special material equipment & physics math** | **Extend (Step 1):** `resolveMaterialDefinition` (`src/utils/material_registry.ts`) + `resolveItemSpecialMaterialIds` (`special_materials.ts`) | `special_materials.ts` (`computeMaterialEquipmentStats`, `applyMaterialPhysics`, `resolveEffectiveArmorStats`), `weapon_profile_parser.ts` | Evicts 3 parallel `switch (material)` / `isMithral` blocks and hardcoded 5-material loop + `'alchemical_silver'` special-case in `weapon_profile_parser.ts:222–235`. |
-| **Tool `apply` verb dispatch** | **Create:** `TOOL_APPLY_STRATEGIES` (`src/rulesets/dnd35e/skills/tool_apply_strategies.ts`) | `dungeon_skill_verbs.ts` (`case 'apply'`) | Evicts 135-line nested `target.type` × `toolTags.includes(...)` waterfall (including duplicated `door_spike` & `repair_tool` branches). |
-| **Corpse harvest tag derivation** | **Create:** `DEFAULT_CORPSE_HARVEST_RULES` (`src/systems/corpse.system.ts`) | `deriveHarvestableCorpseTags`, `spawnCorpseForSlainEntity`, `tickCorpseDecay` | Evicts 11 hardcoded `creatureType` checks (`L70–95`), redundant `elemental` check (`L278–288`), and `fieldType.includes('fire')` (`L586`). |
+### Execution Order (Step 1 SPOCs First!)
+- **Step 1 (Schemas, Constants & Pure SPOCs):** `types/campaign/social.ts`, `types/campaign/vocabularies.ts`, `types/ai.types.ts`, `constants/social.constants.ts`, `constants/ending.constants.ts` (evict `SUCCESSION_KIN_BOND_KINDS`), `utils/social_action_profiles.ts`, `utils/companion_profiles.ts`, `utils/quest_objective_profiles.ts`, `systems/event_propagation.ts`, `systems/social/social_action_handlers.ts`, `systems/social/social_graph.system.ts` (`removeSocialBondsByRoleTags`).
+- **Step 2 (Task 254e.1 Callers & Rule #22):** `exclusivity.ts` (`DEFAULT_BOND_TYPES`), `gestation_egg.system.ts` (offspring/parent roleTags), `social_action_executor.ts` (`DEFAULT_SOCIAL_ACTIONS` + `runValidatedAction` + zero `actionId ===`), `dialogue.system.ts` + `DialogueModal.tsx` (generalized gift picker + hook label), `religion.system.ts` (`runValidatedAction` on rival altar takeover), `succession.system.ts` (pure `roleTags` + `resolveBondTypes` + best-priority selection).
+- **Step 3 (Task 254e.2 Callers & `B7`/`B10`):** `thoughts.system.ts`, `preferences.system.ts`, `friendly_fire.ts`, `labor.behavior.ts`, `routine.behavior.ts`, `ai.system.ts`, `companion_targeting.ts`, `follow.behavior.ts`, `hunt.behavior.ts`, `ecs_ownership.ts`, `companion_commands.system.ts`, `settlement.system.ts`, `pasture.system.ts`, `dnd35e/{command_authority,handle_animal_resolver,companions/command_authority_profile}`, `rendering/{inspect_tooltip,DnD35eSheetCompanionsTab,HomesteadModal}`, `quest.system.ts`, `procedural-quest.system.ts`, `settlement_hubs.ts`, `cohort_demotion_helpers.ts`, `editor/{validator/quest.validator,reference_index}`, `gossip.system.ts`, `knowledge.system.ts`, `knowledge_sim_helpers.ts`.
+- **Step 4 (Campaign JSONs, Prompt Kit, Tests & SSOT):** Update `shroudgarde/{social_actions,bond_types}.json`, add minimal `default/{social_actions,bond_types,mental_break_kinds,inspiration_kinds}.json` showcase, run `bun run generate:prompt-kit`, update `m219b_track_d_overlays_ai_investigation.test.ts:184`, write `tests/systems/m254e_social_ai_quests_propagation.test.ts`, update `docs/ssot/ssot_console.json` + regenerate `docs/SSOT_*.md` + primitive fingerprints, and run 8-stage `.\verify.bat`.
+
+### SPOC & Reuse Table
+
+| Operation / Concern | Canonical SPOC Unit (Reuse / Extend / Create) | Call Sites Routed Through It | Bypass / Duplication Prevented |
+| --- | --- | --- | --- |
+| Fallible action transactions (Rule #22) | **Reuse** `runValidatedAction` (`src/systems/effects/action_transaction.ts`) | `social_action_executor.ts` (`B4`), `religion.system.ts` (`offerAtAltarOrShrine` rival takeover) | Gift/hook burn on blocked taming; tribute burn on failed altar conversion |
+| Item charge/unit depletion | **Reuse** `consumeItemChargeOrRemove` (`src/systems/inventory/item_charges.ts`) | Already used in `social_action_executor.ts` & `religion.system.ts` (now strictly in `commit`) | Ad-hoc inventory removal |
+| Bond registry resolution | **Reuse & Extend** `resolveBondTypes` (`exclusivity.ts`) + **Create** `removeSocialBondsByRoleTags` (`social_graph.system.ts`) | `succession.system.ts`, `social_action_executor.ts`, `reputation.system.ts` | Raw `state.campaign.bondTypes` lookup; hardcoded `break_up` & kin lists |
+| Social action trait projection & handlers | **Create** `src/utils/social_action_profiles.ts` + `src/systems/social/social_action_handlers.ts` | `social_action_executor.ts`, `dialogue.system.ts` | 30 `actionId ===` + 3 `SecretCategory` + 2 dialogue ID checks |
+| Companion stance & role traits | **Create** `src/utils/companion_profiles.ts` | 15 files across `core/`, `ai/`, `systems/`, `rulesets/dnd35e/`, `rendering/` | 19+ stance branches & 11+ role branches + 3 duplicate UI label tables |
+| Mental break execution & reckless escalation (`B7`) | **Create** `resolveMentalBreakExecutionProfile` (`thoughts.system.ts`) | `ai.system.ts`, `combat/friendly_fire.ts` | Unregistered `'berserk'` key; `Tantrum -> wander`; custom breaks ignored in AI/FF |
+| Inspiration work-rate multipliers | **Extend** `resolveInspirationKinds` (`thoughts.system.ts`) | `preferences.system.ts`, `inspect_tooltip.ts` | Divergent `DEFAULT_WORK_RATE_CONFIG.inspirationMultipliers` ignoring custom JSON |
+| Stateful AI behavior execution | **Extend** `AIBehaviorFn` (`types/ai.types.ts`) + `BEHAVIOR_REGISTRY` (`ai.system.ts`) | `ai.system.ts`, `labor.behavior.ts`, `routine.behavior.ts` | `if (Labor) / else if (Routine)` bypasses; lost state on mental-break overrides |
+| Quest objective metadata & execution | **Create** `src/utils/quest_objective_profiles.ts` + co-located `QUEST_RETROACTIVE_PROGRESS_RESOLVERS` & `PROCEDURAL_OBJECTIVE_UNITS` | `quest.system.ts`, `procedural-quest.system.ts`, `settlement_hubs.ts`, `cohort_demotion_helpers.ts`, `quest.validator.ts`, `reference_index.ts` | 6 files duplicating objective taxonomy; `deliver` cohort mismatch; non-civic shift fallthrough |
+| Gossip & Knowledge event propagation (`B10`) | **Create** `src/systems/event_propagation.ts` | `gossip.system.ts`, `knowledge.system.ts`, `knowledge_sim_helpers.ts` | Missing `AreaRespawned` & `DeedWitnessed` in knowledge; 6 copy-pasted helpers |
+
+### Old-Brain Eviction Table (No Legacy Fallbacks!)
+
+| Evicted Legacy Code | Replacement |
+| --- | --- |
+| `SUCCESSION_KIN_BOND_KINDS` (`constants/ending.constants.ts:81–89`) + 13 hardcoded `kind ===` checks in `succession.system.ts:68–79` | Pure `roleTags` lookup via `resolveBondTypes(state.campaign)` (`offspring`, `parent`, `spouse`, `kin`) selecting best priority |
+| Singular `SocialActionOpinionOutcomeSchema.removeBondKind` + hardcoded `break_up` array (`social_action_executor.ts:1859`) | Canonical `removeBondKinds` (`zRefArray('bondType')`) + `removeBondRoleTagsAny` (`zTagArray()`) |
+| All 30 `actionId ===` / `!==` checks + 3 `chosenSecret.category ===` checks in `social_action_executor.ts` + 2 in `dialogue.system.ts` | Orthogonal fields on `SocialActionDefinitionSchema` + `resolveSocialActionBehaviorProfile` + polymorphic strategy registries |
+| `ai.system.ts:614–637` raw `campaign.mentalBreakKinds` & hardcoded `Berserk`/`HideInRoom` branches | `resolveMentalBreakExecutionProfile(state.campaign, breakKind)` + `DEFAULT_MENTAL_BREAK_KINDS` fixed to valid `AIBehaviorKey`s |
+| `DEFAULT_WORK_RATE_CONFIG.inspirationMultipliers` duplicate table (`preferences.system.ts:69–72`) | Empty `{}` default; live lookup falls through to `resolveInspirationKinds(state.campaign)[kind]?.workRateMultiplier` |
+| Lossy `laborBehavior`/`routineBehavior` stateless wrappers + `if (Labor) / else if (Routine)` bypass in `ai.system.ts:755–765` | Uniform stateful `AIBehaviorFn` (`{ intent, state }`) in `BEHAVIOR_REGISTRY` |
+| Duplicate `areAreasConnected`, `formatString`, `getEventIdPlaceholder`, `getEventSourceArea`, `isNPCEligible`, `isItemFullyDelivered` in `gossip.system.ts` & `knowledge.system.ts` | Single `src/systems/event_propagation.ts` SPOC |
 
 ---
 
 ## 3. Declarative Purity, Generic Mechanism & Canonical Schema Audit
 
-| Behavior | Rejected Imperative / Legacy Shortcut | Chosen Generic / Polymorphic / JSON Mechanism | Passes "New Content Mod" Litmus Test? |
-| :--- | :--- | :--- | :---: |
-| Fire / Cold / Oil / Dead Magic / Spell-Trigger Fields | `fieldType.includes('fire')`, `ensureFieldDefinitionExists`, 13-entry `builtInFields` allowlist | Explicit `FieldDefinition` entries in `fields.json` + `FieldDefinitionSchema` zone traits (`suppressedTags`, `hazardDamage`, `spellId`, `stepHazard`) + `resolveFieldBehaviorProfile` | **Yes** |
-| Floor step hazards (puncture, slippery, trigger_spell) | `fieldType === 'caltrops' \| 'marbles' \| 'grease'`, hardcoded DCs (`10`/`15`) and attack bonus (`+0`) | `FieldStepHazardSchema` discriminated union (`puncture \| slippery \| trigger_spell`) on `FieldDefinitionSchema`, hydrated onto `FieldComponent.stepHazard` / `slipperyBalanceDc` and dispatched via `STEP_HAZARD_HANDLERS` in `floor_hazard_resolver.ts` | **Yes** |
-| Deployable field items | Checking 4 hardcoded tags (`caltrops_hazard`, etc.) | Canonical `ItemDefinition.deployment: { fieldId, duration }` | **Yes** |
-| Custom special materials (`starmetal`, `chitin`, `orichalcum`) | `switch (material)` on 5 closed literals + separate Tier 2 table | `MaterialDefinitionSchema` (`weightMultiplier`, `ignoresHardnessBelow`, `bypassTags`, `aliases`, `equipmentModifiers`) + open `DnD35SpecialMaterialSchema = z.string().min(1)` | **Yes** |
-| Tool application on tiles / items / entities | Nested `if (target.type === ...) { if (toolTags.includes(...)) }` cascade | Self-contained polymorphic `ToolApplyStrategy` units (`strategy.matches(ctx)` → `strategy.execute(ctx)`) | **Yes** |
-| Corpse harvest tags | 11 hardcoded `creatureType === '...'` checks in Tier 1 `corpse.system.ts` | `DEFAULT_CORPSE_HARVEST_RULES` using `matchTagsAny` / `excludeTagsAny` over `collectVictimSemanticTags` | **Yes** |
+| Behavior | Rejected Specific Branch / Shortcut | Chosen Generic / Polymorphic / JSON Mechanism | Passes "New Content Mod" Litmus Test? |
+| --- | --- | --- | --- |
+| Gift picker routing (`gift` / `give_gift`) | `if (actionDef.id === 'gift')` | `SocialActionDefinition.opensGiftPicker: true` + parameterized `buildProceduralGiftNode(..., giftActionId)` | **Yes** (`shroudgarde#give_gift` & `default#offer_peace_gift` work with 0 `.ts` edits) |
+| Feed vs. gift filtering & auto-success | `if (actionId === 'feed_wild_beast')` | `itemFilterMode: 'any_gift' \| 'target_feed_tags'`, `giftAlwaysSucceeds: true` + `ITEM_FILTER_STRATEGIES` | **Yes** |
+| Beast taming check & bond gain | `if (actionId === 'wild_empathy' \|\| 'rear_wild_beast')` & 4-ID check | `taming: { rulesetCheckMode?, requireRulesetSupport, baseBondGain, lovedItemBondBonus }` + `rulesetTamingCheckStrategy` | **Yes** |
+| Secret & hook actions & fallout | `if (actionId === 'confront_secret' \| 'expose_secret' \| 'call_in_hook')` + `chosenSecret.category ===` | `secretHookAction` + `SECRET_HOOK_ACTION_HANDLERS` + `SECRET_CATEGORY_HANDLERS` | **Yes** |
+| Romantic / rival / oath bond severing | `actionId === 'break_up' ? [...] : []` | `onSuccess.removeBondKinds` (`zRefArray('bondType')`) + `onSuccess.removeBondRoleTagsAny` (`zTagArray()`) | **Yes** (works for romantic, rival, ally, oath, household families) |
+| Classic contest axis, trait key, trade markup, counters, reproduction, momentum, replies | 12 `actionId ===` checks in `social_action_executor.ts` | `contestPowerAxis`, `traitModifierKey`, `affectsMerchantMarkup`, `memoryCounterKey`, `triggersReproduction`, `countsAsPositiveMomentum`, `replyCategoryOnSuccess`, `replyCategoryOnFailure` | **Yes** |
+| Heir succession kinship priority | `SUCCESSION_KIN_BOND_KINDS` & `kind === 'child' \| 'spouse'` | `BondTypeDefinition.roleTags` (`BOND_ROLE_TAG_OFFSPRING`, `BOND_ROLE_TAG_PARENT`, `BOND_ROLE_TAG_SPOUSE`, `BOND_ROLE_TAG_KIN`) via `resolveBondTypes` | **Yes** (`default#sworn_ward` & custom campaign bonds work with 0 `.ts` edits) |
+| Mental breaks & reckless FF | `breakKind === CanonicalMentalBreakKind.Berserk` | `MentalBreakDefinition` (`aiOverrideBehavior`, `aggroRadiusOverride`, `hpThresholdOverride`, `causesRecklessFriendlyFire`) + `resolveMentalBreakExecutionProfile` | **Yes** (`default#blood_frenzy` drives AI & FF with 0 `.ts` edits) |
+| Inspiration crafting work rate | Hardcoded `DEFAULT_WORK_RATE_CONFIG.inspirationMultipliers` | `InspirationDefinition.workRateMultiplier` via `resolveInspirationKinds` (with `rules.workRate.inspirationMultipliers` as optional campaign override) | **Yes** (`default#artisan_trance` scales work rate with 0 `.ts` edits) |
 
-**Hot-Loop Validation Check:** Zero uncached Zod `.parse()` in turn/tick/physics/DAG loops; `FLUID_BEHAVIOR_PROFILES_BY_CODE` and `CROSSING_BEHAVIOR_PROFILES` are static `const` tables, and `resolveFieldBehaviorProfile` / `resolveMaterialDefinition` perform pure $O(1)$ property/tag reads.
+### Canonical Zod Schema Additions (`mod_manifest_and_schema_meta.test.ts` Safe!)
+- **`src/types/campaign/social.ts`**:
+  - On `SocialActionOpinionOutcomeSchema`: replace `removeBondKind` with:
+    - `removeBondKinds: zRefArray('bondType').optional()`
+    - `removeBondRoleTagsAny: zTagArray().optional()`
+  - On `SocialActionDefinitionSchema` (all `.optional()`, preserving `.strict()` and existing JSON compatibility):
+    - `itemFilterMode: z.enum(['any_gift', 'target_feed_tags']).optional()`
+    - `opensGiftPicker: z.boolean().optional()`
+    - `giftAlwaysSucceeds: z.boolean().optional()`
+    - `taming: z.object({ rulesetCheckMode: z.enum(['wild_empathy', 'rear_wild']).optional(), requireRulesetSupport: z.boolean().default(false), baseBondGain: z.number().int().min(0).default(0), lovedItemBondBonus: z.number().int().min(0).default(0) }).strict().optional()`
+    - `secretHookAction: z.enum(['confront_secret', 'expose_secret', 'call_in_hook']).optional()`
+    - `contestPowerAxis: z.string().min(1).optional()`
+    - `traitModifierKey: z.string().min(1).optional()`
+    - `affectsMerchantMarkup: z.boolean().optional()`
+    - `memoryCounterKey: z.enum(['timesIntimidated', 'timesTalked']).optional()`
+    - `triggersReproduction: z.boolean().optional()`
+    - `countsAsPositiveMomentum: z.boolean().optional()`
+    - `replyCategoryOnSuccess: z.string().min(1).optional()`
+    - `replyCategoryOnFailure: z.string().min(1).optional()`
+- **`src/types/campaign/vocabularies.ts`**:
+  - On `MentalBreakDefinitionSchema`: add `causesRecklessFriendlyFire: z.boolean().optional()`.
+- **Zero uncached `.parse()` in hot loops:** All schema validation stays at campaign load/editor boundaries.
 
 ---
 
-## 4. Cascading Effects & Dependency Check
+## 4. Cascading Effects & Dependency (`lint:arch`) Check
 
-- **`lint:arch` (Downward Dependencies):**
-  - `src/utils/field_profiles.ts`, `src/utils/fluid_profiles.ts`, `src/utils/crossing_profiles.ts`, `src/utils/material_registry.ts` import **only** `src/types/` and `src/constants/` (and `vocabulary_registry.ts`).
-  - `src/map/region_graph.ts` imports `resolveCrossingBehaviorProfile` downward from `src/utils/crossing_profiles.ts`.
-  - `src/rulesets/dnd35e/skills/tool_apply_strategies.ts` stays inside `dnd35e/skills/` with zero upward or cyclic imports.
-- **All 5 Campaigns & Generator Scripts (No Legacy Fallbacks!):**
-  - Update `public/data/campaigns/{default,dnd35e-crypt,megacampaign,realms-of-shroudgarde,shroudgarde}/fields.json` to ensure:
-    - Existing `"fire"` / `"fire_field"` carry explicit `"tags": ["fire", "heat", "camp_light"]`
-    - Canonical chemistry & tactical fields (`smoke`, `steam_cloud`, `oil`, `caltrops`, `marbles`, `grease`, `ice`) are declared cleanly with `tags` and `stepHazard` (and `default/fields.json` also showcases a declarative `dead_magic_zone` with `suppressedTags: ["magical", "spell", "sp", "su"]`!).
-  - Sync `scripts/build-realms-of-shroudgarde.ts:301` and `scripts/data_importers/compile_megacampaign.ts:451` so re-running campaign generators produces identical `fields.json`.
-  - Update `public/data/campaigns/default/rules.json` (`materials`) to showcase custom material equipment/physics traits (e.g., `chitin` with `weightMultiplier`, `bypassTags`, `equipmentModifiers`).
-- **Downstream Test Fixtures Calling `spawnField` or Creating Tag-Only Items:**
-  - Audit and update the 5 direct `spawnField` test files (`tests/combat/terrain_fields_hazards.test.ts`, `tests/core/area_transitions_and_loader.test.ts`, `tests/core/unified_round_clock.test.ts`, `tests/dnd35e/combat/mechanics_3d.test.ts`, `tests/dnd35e/combat/reactive_interception.test.tsx`) + `tests/dnd35e/m254a_tier1_status_activation_spoc.test.ts:592` (`flammable_oil` test item → add `deployment: { fieldId: 'oil', duration: 50 }`) if any test builds a synthetic campaign missing `fields` entries or tags.
-- **Parity, Prompt-Kit & SSOT Sync:**
-  - Run `bun run generate:prompt-kit` after updating `default/fields.json` & `default/rules.json` so Stage 8 `ai-prompt-kit` mirror passes 48/48.
-  - Register new `.ts` files (`field_profiles.ts`, `fluid_profiles.ts`, `crossing_profiles.ts`, `tool_apply_strategies.ts`) in `docs/ssot/ssot_console.json` & `docs/ssot/ssot_dnd35e.json`, run `bun scripts/map-codebase.ts`, and refresh `primitives-console.jsonl` / `primitives-cartridge.jsonl` fingerprints.
-  - Confirm `[5d/8] lint:parity` stays at **0 blocking findings, 0 Tier A/C drift, 72 allowlisted, 0 stale**.
+### Exact Planned File Map
+- **New Files (5):**
+  1. `src/utils/social_action_profiles.ts` *(pure, imports `types/` only)*
+  2. `src/utils/companion_profiles.ts` *(pure, imports `types/` & type-only `constants/verbs.constants.ts`)*
+  3. `src/utils/quest_objective_profiles.ts` *(pure, imports type-only `types/quests.types.ts`)*
+  4. `src/systems/social/social_action_handlers.ts` *(polymorphic item/secret/hook/check handlers)*
+  5. `src/systems/event_propagation.ts` *(shared gossip/knowledge event propagation SPOC)*
+- **Modified Source Files:**
+  - Types & Constants: `src/types/campaign/social.ts`, `src/types/campaign/vocabularies.ts`, `src/types/ai.types.ts`, `src/constants/social.constants.ts`, `src/constants/ending.constants.ts`.
+  - Task 254e.1 Systems: `src/systems/social/exclusivity.ts`, `src/systems/social/social_graph.system.ts`, `src/systems/social/social_action_executor.ts`, `src/systems/dialogue.system.ts`, `src/systems/religion.system.ts`, `src/systems/ending/succession.system.ts`, `src/systems/lifecycle/gestation_egg.system.ts`, `src/rendering/ui/modals/DialogueModal.tsx`.
+  - Task 254e.2 Systems, AI, Core, Tier 2, Rendering & Editor:
+    - `src/systems/psychology/thoughts.system.ts`, `src/systems/psychology/preferences.system.ts`, `src/systems/combat/friendly_fire.ts`, `src/systems/ai.system.ts`, `src/ai/labor.behavior.ts`, `src/ai/routine.behavior.ts`.
+    - `src/ai/companion_targeting.ts`, `src/ai/follow.behavior.ts`, `src/ai/hunt.behavior.ts`, `src/core/ecs/ecs_ownership.ts`, `src/systems/companion_commands.system.ts`, `src/systems/labor/settlement.system.ts`, `src/systems/labor/pasture.system.ts`, `src/rulesets/dnd35e/companions/command_authority_profile.ts`, `src/rulesets/dnd35e/command_authority.ts`, `src/rulesets/dnd35e/handle_animal_resolver.ts`, `src/rendering/inspect_tooltip.ts`, `src/rendering/ui/cartridges/dnd35e/DnD35eSheetCompanionsTab.tsx`, `src/rendering/ui/modals/HomesteadModal.tsx`.
+    - `src/systems/quest.system.ts`, `src/systems/procedural-quest.system.ts`, `src/systems/labor/settlement_hubs.ts`, `src/systems/macro/cohort_demotion_helpers.ts`, `src/editor/validator/quest.validator.ts`, `src/editor/reference_index.ts`.
+    - `src/systems/gossip.system.ts`, `src/systems/knowledge.system.ts`, `src/rendering/ui/editor/labs/knowledge_sim_helpers.ts`.
+- **Campaign JSONs & Scripts:**
+  - `public/data/campaigns/shroudgarde/social_actions.json` (`give_gift` → `"opensGiftPicker": true`).
+  - `public/data/campaigns/shroudgarde/bond_types.json` (add canonical `"bond_polarity:positive"`/`"negative"`, `"kin"`, `"spouse"` to `friend`/`romance`/`spouse`/`rival`/`kin`).
+  - **Minimal `default` Showcase (4 optional files):**
+    - `public/data/campaigns/default/social_actions.json`: `offer_peace_gift` (`opensGiftPicker: true`, `consumesItemFromInventory: true`, `onSuccess: { removeBondRoleTagsAny: ["bond:rival"] }`).
+    - `public/data/campaigns/default/bond_types.json`: `sworn_ward` (`roleTags: ["bond_polarity:positive", "kin", "offspring"]`).
+    - `public/data/campaigns/default/mental_break_kinds.json`: `blood_frenzy` (`category: "extreme"`, `aiOverrideBehavior: "hunt"`, `aggroRadiusOverride: 10`, `causesRecklessFriendlyFire: true`).
+    - `public/data/campaigns/default/inspiration_kinds.json`: `artisan_trance` (`category: "craft"`, `workRateMultiplier: 1.75`).
+  - `scripts/generate-ai-prompt-kit.ts` (update `social_actions.json` cross-reference doc row + regenerate `ai-prompt-kit`).
+  - `docs/ssot/ssot_console.json` (+ `bun scripts/map-codebase.ts` + `bun scripts/recompute-primitive-fingerprints.ts`) + `docs/MILESTONES.md`.
+- **Dependency (`lint:arch`) Safety:** Zero cycles; `src/utils/*` imports only `types/` and type-only `constants/`; `src/core/ecs/ecs_ownership.ts` imports downward into `src/utils/companion_profiles.ts`; `src/editor/*` imports downward into `src/utils/quest_objective_profiles.ts`; `src/systems/event_propagation.ts` imports only `core/ecs/ecs_core.ts` and `types/*`.
+- **Save-Schema Parity:** Zero breaking save changes (all new schema fields live on `CampaignData` definitions).
 
 ---
 
 ## 5. Authentic Live-Pipeline Test Strategy
 
-Create **`tests/dnd35e/m254d_environmental_hazard_material_corpse_profiles.test.ts`** exercising real creation (`createLiveDnD35eActor`), real equip, live movement steps (`onDnD35eActorMovementStep`), live field/fluid/temperature/crossing ticks, live `IntentType.Apply` tool dispatch, live DAG/weapon evaluation, and JSON save/load round-trips:
-1. **Environmental Profiles (`Field`, `Fluid`, `Crossing`):**
-   - Custom JSON field (`brimstone_flame` with `tags: ['fire', 'heat', 'camp_light']`) ignites oil, heats cells, provides camp light for rest, and incinerates corpses with zero `.ts` edits.
-   - Fluid profile $O(1)$ lookup: magma anchors `1000°C` & deals contact fire damage; shallow water/oil evaporate on analytical catch-up while magma does not.
-   - Crossing profile: `bridge` cost `1` (`blocksCharge: false`) vs `rope_line`/`frozen_surface` cost `2` (`blocksCharge: true`); temporary `bridge` expiry logs non-ice collapse message while `frozen_surface` logs `'The frozen ice sheet thaws and gives way!'`.
-2. **Zone-Trait Bridge & All 3 `stepHazard` Variants (`puncture`, `slippery`, `trigger_spell`) + Dead Magic Zone:**
-   - Author a custom `dead_magic_zone` field (`suppressedTags: ['magical', 'spell', 'sp', 'su']`) deployed by a custom item (`deployment: { fieldId: 'dead_magic_zone', duration: 20 }`) → stepping inside suppresses spellcasting / magical bonuses via existing `FieldComponent.suppressedTags`!
-   - Author a custom `obsidian_shards` (`stepHazard: { kind: 'puncture', attackBonus: 4, damage: 3, damageType: 'slashing', statusEffectId: 'limping' }`) and `alchemical_tar` (`stepHazard: { kind: 'slippery', balanceDc: 18 }`) → live movement step resolves exact custom attack bonus, damage, and DC 18 Balance check!
-   - Author a custom `fireball_rune_zone` (`stepHazard: { kind: 'trigger_spell', spellId: 'burning_hands', casterLevel: 5, consumeFieldOnTrigger: true }`) deployed by an item → stepping onto the tile discharges the spell via `executeDnD35eSpellCast` and consumes the field!
-   - Also verify shipped `caltrops` & `marbles` via `IntentType.Apply` (`TOOL_APPLY_STRATEGIES`), charge deduction via `consumeItemChargeOrRemove`, and damage via `queueDamageInstance`.
-3. **Data-Driven Custom Special Material ("New Content Mod" Litmus Test):**
-   - Add custom `"starmetal"` in `campaign.rules.materials` (`isMetal: true`, `hardness: 18`, `weightMultiplier: 0.75`, `ignoresHardnessBelow: 15`, `bypassTags: ['bypass:adamantine', 'bypass:good']`, `equipmentModifiers: { maxDexBonusDelta: 1, acpReduction: 2, asfReductionPercent: 5, armorCategoryShift: -1, armorDrByCategory: { heavy: 2 } }`) + custom heavy armor and weapon with `specialMaterial: 'starmetal'` → live equip & DAG/weapon profile evaluation confirms category shift (`heavy -> medium`), Max Dex `+1`, ACP `-2`, ASF `-5%`, DR `2/-`, `0.75x` weight, and `bypass:good` with zero `.ts` edits!
-   - Confirm SRD `mithral`, `adamantine`, `silver` / `alchemical_silver`, `cold_iron`, and `darkwood` parity.
-4. **Tag-Driven Corpse Harvesting & Save/Load Round-Trip:**
-   - Slay live creatures tagged `animal`, `vermin`, `dragon`, `undead`, and a custom `crystal_golem` with a custom `harvestYieldRules` entry (`excludeTagsAny` honored) → verify exact harvest tags (`bounty_trophy`, `zombie_husk`, `pelt`, `venom_gland`, `reagent`, custom yield) and corpse incineration by a custom `fire`-tagged field, plus full `serializeGameState` / `deserializeGameState` round-trip of hydrated `FieldComponent` zone traits and `stepHazard`.
+1. **Update 1 Existing Test Signature:**
+   - `tests/systems/m219b_track_d_overlays_ai_investigation.test.ts:184` — update `registerAIBehaviorHandler` test callback to return `{ intent, state }`.
+2. **New Authentic Live-Pipeline Suite: `tests/systems/m254e_social_ai_quests_propagation.test.ts`** (loading real `default`, `shroudgarde`, and `dnd35e-crypt` campaigns from disk via `loadCampaignFromDisk`, exercising live `executeSocialAction`, `buildProceduralHubDialogueTree`, `offerAtAltarOrShrine`, `listEligibleSuccessors`, `processAITurn`, `isActorRecklessOverrideActive`, `computeFocusWorkRateMultiplier`, `grantQuest`, `executeCivicShiftOrPerformance`, `processKnowledgePropagationEvents`, and `deliverPendingKnowledgeToArea`):
+   - **Test 1 — `B4` Rule #22 Social Action Hardening (`Validate → Execute → Commit`):**
+     - Blocked `wild_empathy` (Fighter without capability) carrying a gift + inline hook leaves BOTH the inventory item AND the hook untouched (`outcome: 'blocked'`).
+     - Custom social action combining `consumesItemFromInventory: true` + `taming: { rulesetCheckMode: 'wild_empathy', requireRulesetSupport: true }` preserves both item and hook on blocked check, AND consumes them when allowed (even on a failed roll).
+   - **Test 2 — Religion Rival-Altar Takeover Rule #22:**
+     - `offerAtAltarOrShrine` against a rival altar where `convertRivalAltarOrShrine` returns `converted: false` (e.g., deity forbids takeover or same deity tag) preserves the sacred tribute item in inventory; when conversion succeeds, the item is consumed.
+   - **Test 3 — "New Content Mod" Social Actions, Gift Picker (`shroudgarde` & `default`), Bond Role-Tag Removal & Heir Succession:**
+     - `shroudgarde`'s `give_gift` and `default`'s `offer_peace_gift` BOTH open gift picker branches in `buildProceduralHubDialogueTree` with `actionId: 'give_gift'` / `'offer_peace_gift'`.
+     - Executing `default`'s `offer_peace_gift` consumes a gift AND removes a `'rival'` bond via `removeBondRoleTagsAny: ['bond:rival']`.
+     - Executing `break_up` removes Shroudgarde's custom `'romance'` bond (`bond:romantic`) alongside default romantic bonds.
+     - `default`'s `sworn_ward` (`roleTags: ['bond_polarity:positive', 'kin', 'offspring']`) surfaces in `listEligibleSuccessors` with Priority 1 (`Child`), ahead of `spouse` (Priority 2) and `kin` (Priority 3), even when bonds are attached in reverse array order — zero hardcoded `bondKind` strings!
+   - **Test 4 — `B7` Mental Breaks (`Tantrum`, Custom `blood_frenzy`), Custom `artisan_trance` Inspiration & Stateful `BEHAVIOR_REGISTRY`:**
+     - Actor with active `CanonicalMentalBreakKind.Tantrum` placed near a hostile chooses a `MeleeAttack`/`Move` hunt intent (NOT `wanderBehavior`).
+     - Actor with `default`'s custom `blood_frenzy` (`aiOverrideBehavior: 'hunt'`, `causesRecklessFriendlyFire: true`) hunts via AI override AND sets `isActorRecklessOverrideActive(...) === true` (and returns `false` once expired!).
+     - Actor with `default`'s custom `artisan_trance` (`workRateMultiplier: 1.75`) scales `computeFocusWorkRateMultiplier` by `1.75x`.
+     - Custom stateful behavior registered via `registerAIBehaviorHandler` mutates `GameState` and persists through `processAITurn`.
+   - **Test 5 — Companion Stances/Roles, Quest Objectives & `B10` Gossip/Knowledge Parity:**
+     - `resolveCompanionStanceProfile` & `resolveControllerLinkRoleProfile` drive `hold` cross-area exclusion (`shouldControlledEntityFollowAcrossAreas`), `passive` Gambit gating, and `livestock` exclusion from tactical companions & settlement rosters.
+     - `executeCivicShiftOrPerformance` rejects a `'kill'` quest without advancing `globalTurn` or crediting progress, while `'deliver'` / `'work_shift'` / `'skill_performance'` work as expected.
+     - `processKnowledgePropagationEvents` + `deliverPendingKnowledgeToArea` propagate BOTH `AreaRespawned` and `DeedWitnessed` with exact resolved `{eventId}` and `sourceAreaId` matching `gossip.system.ts` (`B10`).
 
 ---
 
-## 6. Concrete File-by-File Implementation Plan & Snippets
+## 6. Task-Specific Planning Considerations *(Self-Extending)*
 
-### Step 1 — Schemas & Tier 1 Profile SPOCs (`src/types/`, `src/utils/`)
-
-#### 1A. `src/types/campaign/world.ts` & `src/types/components/world_components.types.ts`
-Add `FieldStepHazardSchema` and promote existing `FieldComponent` zone traits onto `FieldDefinitionSchema` (and add `stepHazard?: FieldStepHazard` to `FieldComponent`):
-
-```ts
-/** Declarative per-step physical or spell-trigger hazard attached to a field definition/component. */
-export const FieldStepHazardSchema = z.discriminatedUnion('kind', [
-  z.object({
-    kind: z.literal('puncture'),
-    attackBonus: z.number().int().default(0),
-    damage: z.number().int().positive().default(1),
-    damageType: z.string().min(1).default('piercing'),
-    statusEffectId: z.string().min(1).optional(),
-    statusDurationTurns: z.number().int().positive().optional(),
-    allowHalfSpeedBypass: z.boolean().default(true)
-  }),
-  z.object({
-    kind: z.literal('slippery'),
-    balanceDc: z.number().int().positive().default(10),
-    triggerOnTurnStart: z.boolean().optional(),
-    label: z.string().min(1).optional()
-  }),
-  z.object({
-    kind: z.literal('trigger_spell'),
-    spellId: z.string().min(1),
-    casterLevel: z.number().int().positive().default(1),
-    consumeFieldOnTrigger: z.boolean().default(true)
-  })
-]);
-export type FieldStepHazard = z.infer<typeof FieldStepHazardSchema>;
-
-export const FieldHazardDamageSchema = z.object({
-  dice: z.string().min(1),
-  flatBonus: z.number().int().optional(),
-  damageType: z.string().min(1),
-  saveType: z.enum(['fort', 'ref', 'will']).optional(),
-  saveEffect: z.enum(['half', 'negates']).optional(),
-  triggerOn: z.array(z.enum(['enter', 'turn_start'])).min(1)
-});
-
-export const FieldIlluminationOverrideSchema = z.object({
-  level: z.enum(['bright', 'shadowy', 'darkness']),
-  spellLevel: z.number().int().nonnegative(),
-  descriptors: z.array(z.string().min(1)).optional(),
-  yieldsToDescriptors: z.array(z.string().min(1)).optional()
-});
-```
-
-On `FieldDefinitionSchema`, add optional fields:
-`blocksLoS`, `blocksLoE`, `suppressedTags`, `movementCostMultiplier`, `hazardDamage`, `spellId`, `casterLevel`, `obscurementProfile`, `illuminationOverride`, `stepHazard`.
-
-#### 1B. `src/types/campaign/meta.ts`
-Extend `MaterialDefinitionSchema` (additive optional fields) and `CorpseHarvestYieldRuleSchema`:
-```ts
-export const MaterialEquipmentModifiersSchema = z.object({
-  armorCategoryShift: z.number().int().min(-2).max(2).optional(),
-  maxDexBonusDelta: z.number().int().optional(),
-  acpReduction: z.number().int().nonnegative().optional(),
-  asfReductionPercent: z.number().int().nonnegative().optional(),
-  armorDrByCategory: z
-    .object({
-      light: z.number().int().nonnegative().optional(),
-      medium: z.number().int().nonnegative().optional(),
-      heavy: z.number().int().nonnegative().optional()
-    })
-    .optional(),
-  weaponDamagePenalty: z.number().int().nonnegative().optional(),
-  countsAsMasterwork: z.boolean().optional()
-});
-
-// Added to MaterialDefinitionSchema:
-weightMultiplier: z.number().positive().optional(),
-ignoresHardnessBelow: z.number().int().nonnegative().optional(),
-bypassTags: z.array(z.string().min(1)).optional(),
-aliases: z.array(z.string().min(1)).optional(),
-equipmentModifiers: MaterialEquipmentModifiersSchema.optional()
-
-// Added to CorpseHarvestYieldRuleSchema:
-excludeTagsAny: zTagArray().optional()
-```
-
-#### 1C. New Pure Profile Modules in `src/utils/`
-- **`src/utils/field_profiles.ts`**:
-  - `FieldBehaviorProfile`: `{ tags: ReadonlySet<string>, isFireOrHeat, isColdOrIce, isOilOrFlammable, isWaterOrLiquid, isElectricity, providesCampLight, incineratesCorpse, thermalEmitterTempC?: number, stepHazard?: FieldStepHazard }`
-  - `resolveFieldBehaviorProfile(def: FieldDefinition | undefined): FieldBehaviorProfile` — **strictly reads `def.tags` and explicit `def` fields (zero ID substring sniffing!)**.
-  - `findFieldIdByBehavior(fields, predicate)` and `findFireFieldId(fields)`.
-- **`src/utils/fluid_profiles.ts`**:
-  - `FluidBehaviorProfile`: `{ kind, code, anchoredSourceTempC?, equalizationIntervalTurns, evaporatesWhenShallow, contactDamage?: { amount, tags }, freezeTempC?, boilTempC?, ignitionTempC?, solidifiesWithFluid?: FluidKind }`
-  - `FLUID_BEHAVIOR_PROFILES: Readonly<Record<FluidKind, FluidBehaviorProfile>>`
-  - `FLUID_BEHAVIOR_PROFILES_BY_CODE: ReadonlyArray<FluidBehaviorProfile | undefined>` (direct $O(1)$ numeric index lookup)
-  - `resolveFluidBehaviorProfile(kind)` & `resolveFluidBehaviorProfileByCode(code)`.
-- **`src/utils/crossing_profiles.ts`**:
-  - `CrossingBehaviorProfile`: `{ kind, glyph, fg, bg, defaultTraversalCost, blocksCharge, extraChemistryTags, extinguishableByChemistry, expiryMessage, defaultMaxRigRangeTiles, requiresAnchorCheck }`
-  - `CROSSING_BEHAVIOR_PROFILES: Readonly<Record<CrossingKind, CrossingBehaviorProfile>>`
-  - `resolveCrossingBehaviorProfile(kind)`.
-- **`src/utils/material_registry.ts`**:
-  - Populate `weightMultiplier`, `ignoresHardnessBelow`, `bypassTags`, `aliases` (`alchemical_silver` aliased cleanly onto `silver` or sharing identical traits), and `equipmentModifiers` directly on `DEFAULT_CONSOLE_MATERIALS` entries (`mithral`, `adamantine`, `silver`, `alchemical_silver`, `cold_iron`, `darkwood`), and support alias resolution + deep-merging `equipmentModifiers` inside `resolveMaterialDefinition`.
-
----
-
-### Step 2 — Tier 1 Environmental & Corpse Systems (`src/systems/`, `src/map/`)
-1. **`src/systems/field.system.ts`**:
-   - **Delete** `ensureFieldDefinitionExists` and `spawnField`'s 13-entry `builtInFields` allowlist. Require `state.campaign.fields[fieldType]` to exist (`console.warn` + return `[state, -1]` if unknown).
-   - Hydrate all zone traits (`blocksLoS`, `blocksLoE`, `suppressedTags`, `movementCostMultiplier`, `gravityMultiplier`, `hazardDamage`, `spellId`, `casterLevel`, `obscurementProfile`, `illuminationOverride`, `stepHazard`, plus `slipperyBalanceDc`/`triggerSlipOnTurnStart` when `stepHazard?.kind === 'slippery'`) directly inside `spawnFieldRaw`.
-   - Replace all `fieldType.includes(...)` checks (`collectTargetTagsAtTile`, `resolveFieldInteractionsTransaction`, `spawnField`) with `resolveFieldBehaviorProfile(def)`.
-   - Replace `crossing.crossing.crossingKind === 'frozen_surface'` (`L160`) with `resolveCrossingBehaviorProfile(crossing.crossing.crossingKind)`.
-2. **`src/systems/physics/fluid_physics.ts`, `temperature_physics.ts`, `chunk_catchup.ts`**:
-   - Replace `isFireOrHeatField` / `findFireFieldId` / `findThermalFireFieldId` / `injectThermalFieldEmitters` tag/ID sniffing with `resolveFieldBehaviorProfile` & `findFireFieldId`.
-   - Replace magic `unpackFluidKindCode(fluidByte) === 2`, `kind === 'magma'`, `Water || Oil` checks, and inline phase constants with `resolveFluidBehaviorProfile` / `resolveFluidBehaviorProfileByCode`.
-3. **`src/systems/crossing.system.ts`, `movement_displacement.ts`, `src/map/region_graph.ts`, `rest.system.ts`**:
-   - Route `CROSSING_RENDER_PALETTE`, `advanceCrossingsByTurns` expiry message (`resolveCrossingBehaviorProfile(crossing.crossingKind).expiryMessage`), `evaluateCrossingChainCell`, `movement_displacement.ts:331, 346`, and `map/region_graph.ts:116` through `resolveCrossingBehaviorProfile`.
-   - Route `rest.system.ts:376` camp-fire check through `resolveFieldBehaviorProfile(def).providesCampLight`.
-4. **`src/systems/corpse.system.ts`**:
-   - Replace all 11 hardcoded `creatureType` checks in `deriveHarvestableCorpseTags` (`L70–95`) with `DEFAULT_CORPSE_HARVEST_RULES` + `excludeTagsAny` support in the shared rule loop over `collectVictimSemanticTags`.
-   - Remove redundant `creatureType === 'elemental'` check at `L278–288` (already covered by `INCORPOREAL_TAGS` on `semanticTags`).
-   - Replace `field.fieldType.includes('fire')` (`L586`) with `resolveFieldBehaviorProfile(state.campaign.fields[field.fieldType]).incineratesCorpse`.
-
----
-
-### Step 3 — Tier 2 Special Materials, Floor Hazards, Crossing Rigging & `TOOL_APPLY_STRATEGIES` (`src/rulesets/dnd35e/`)
-1. **`src/rulesets/dnd35e/types/system/item_system.types.ts`**:
-   - Widen `DnD35SpecialMaterialSchema` from closed enum to `z.string().min(1)` (keeping `KNOWN_SRD_SPECIAL_MATERIALS` constants for autocomplete/docs).
-2. **`src/rulesets/dnd35e/equipment/special_materials.ts` & `weapon_profile_parser.ts`**:
-   - Replace all 3 `switch (material)` / `isMithral` / `isAdamantine` / `isDarkwood` blocks with direct reads of `resolveMaterialDefinition(state, materialId)` (`weightMultiplier`, `ignoresHardnessBelow`, `bypassTags`, `equipmentModifiers`).
-   - Add `resolveItemSpecialMaterialIds(itemDef, tags, state)` reading `specialMaterial`, `material:<id>` tags, and matching registry keys from `resolveMaterialRegistry(state)` — replacing the hardcoded 5-material loop + `'alchemical_silver'` special case in `weapon_profile_parser.ts:222–235`.
-   - Clean up `item_inheritance.ts` / `item_crafting.ts` callers if any still narrow to the old 5-literal union.
-3. **`src/rulesets/dnd35e/combat/floor_hazard_item_utils.ts`, `floor_hazard_resolver.ts`, `splash_weapon_resolver.ts`**:
-   - Add `resolveItemDeploymentSpec(itemDef)` & `isDeployableFieldItem(itemDef)` reading strictly `itemDef.deployment` (**evicting** 4-tag fallback and synthetic field creation!).
-   - Delegate `consumeOneChargeOrDestroyActorItem` to M254a's `consumeItemChargeOrRemove`.
-   - Touch **only** `L325–330` of `splash_weapon_resolver.ts` to call `isDeployableFieldItem(itemDef)`.
-   - Refactor `floor_hazard_resolver.ts` to resolve `stepHazard` strictly from `field.stepHazard` / `fieldDef.stepHazard` / `field.slipperyBalanceDc` (and dropped item's `deployment.fieldId -> campaign.fields[fieldId].stepHazard`!), routing damage through M254a's `queueDamageInstance` and dispatching `puncture`, `slippery`, and `trigger_spell` (calling `executeDnD35eSpellCast` and removing field when `consumeFieldOnTrigger` is true).
-4. **`src/rulesets/dnd35e/spatial/terrain_traversal_resolver.ts`**:
-   - Replace `requestedKind === 'ladder_span' ? 2 : 4` with `resolveCrossingBehaviorProfile(requestedKind).defaultMaxRigRangeTiles` & `requiresAnchorCheck`.
-5. **`src/rulesets/dnd35e/skills/tool_apply_strategies.ts` (new) & `dungeon_skill_verbs.ts`**:
-   - Extract `TOOL_APPLY_STRATEGIES: ReadonlyArray<ToolApplyStrategy>` (`reach_probe`, `door_spike`, `rig_crossing`, `deploy_floor_hazard`, `repair_tool`, `identify_potion`, `apply_restraints`) and simplify `dungeon_skill_verbs.ts` `case 'apply'` to a flat ~15-line dispatch loop.
-
----
-
-### Step 4 — Root Campaign Data, Builders, Fixtures, Tests & SSOT Sync
-1. Update `fields.json` across all 5 campaigns (`default`, `dnd35e-crypt`, `megacampaign`, `realms-of-shroudgarde`, `shroudgarde`) + `scripts/build-realms-of-shroudgarde.ts` + `scripts/data_importers/compile_megacampaign.ts` with canonical `fire`/`fire_field` (`tags: ["fire", "heat", "camp_light"]`), `smoke`, `steam_cloud`, `oil`, `caltrops`, `marbles`, `grease`, `ice` (plus `dead_magic_zone` showcase in `default/fields.json`).
-2. Update `public/data/campaigns/default/rules.json` to showcase custom material traits on `chitin`.
-3. Update any downstream test fixtures that relied on deleted synthetic field fallbacks or tag-only `flammable_oil` items.
-4. Write `tests/dnd35e/m254d_environmental_hazard_material_corpse_profiles.test.ts`.
-5. Run `bun run generate:prompt-kit`, update `docs/ssot/ssot_{console,dnd35e}.json`, run `bun scripts/map-codebase.ts`, refresh `primitives-{console,cartridge}.jsonl`, update `docs/MILESTONES.md` (`M254d` `✅`) & `docs/DECISIONS.md` (if needed), and verify all 8 stages of `.\verify.bat`.
-
----
-
-## 7. Task-Specific Planning Considerations *(Self-Extending)*
-
-1. **`trigger_spell` Infinite Re-Trigger & Self-Cast Safety:** When `stepHazard.kind === 'trigger_spell'` fires in `floor_hazard_resolver.ts` (invoked from `onDnD35eActorMovementStep`), remove the field **before** or cleanly with `consumeFieldOnTrigger: true` and use `bypassSlotSpend: true, bypassActionCost: true, isSpellLikeAbility: true, casterLevelOverride` against the stepping actor's tile so a spell that displaces or ticks never double-triggers the same single-use field! For non-consumed (`consumeFieldOnTrigger: false`) repeatable spell zones, rely on `spellId` + `auraSaveMemory` (or 1 trigger per entry step, never firing on stationary turns).
-2. **`FieldComponent.stepHazard` Save Serialization:** `FieldComponent.stepHazard` is a plain JSON discriminated union (`puncture | slippery | trigger_spell`) with primitive fields only — 100% JSON-serializable, zero `Map`/`Set`, and optional so all existing saves deserialize cleanly.
-3. **`applyMaterialPhysics` Backward Compatibility of Emitted Tags:** Existing tests may check emitted material tags (`mithral_acp_reduce:3`, `bypass:adamantine`, `bypass:hardness_20`, `bypass:silver`, `bypass:cold_iron`, `weapon_damage_penalty:1`). `applyMaterialPhysics` will derive these tags generically from `MaterialDefinition` (`bypassTags`, `ignoresHardnessBelow`, `equipmentModifiers.acpReduction`, `maxDexBonusDelta`, `asfReductionPercent`, `weaponDamagePenalty`) rather than hardcoding 5 `case` blocks, preserving exact emitted tag compatibility for SRD materials AND generalizing automatically to custom materials!
-4. **No Accidental Regressions in `m254a` / `terrain_fields_hazards` Tests:** Because we are removing `ensureFieldDefinitionExists` and `builtInFields` cleanly (No Legacy Fallbacks), we must grep every test that constructs a minimal `campaign.fields` object and ensure those fixtures declare the fields they spawn (`oil`, `fire`, `steam_cloud`, `caltrops`, `marbles`, `grease`, `ice`, `water`, `cold`, `electricity`).
-5. **`scripts/audit-content-parity.ts --check` (`[5d/8] lint:parity`):** Any new tags added to `default/fields.json` or `default/rules.json` must be consumed by `src/` (`dead_tag_no_src_consumer === 0`) and not introduce Tier A/C campaign drift.
+1. **Gift Actions & `onSuccess` Bond Grants/Removals (`social_action_executor.ts:1805–1865`):**
+   - *Trap:* Currently `if (actionDef.consumesItemFromInventory && giftAffinity !== undefined)` skips `applySocialActionOutcomeEffects` completely, silently ignoring `onSuccess.addBond` (on `shroudgarde#give_gift`) and `onSuccess.removeBondRoleTagsAny` (on `default#offer_peace_gift`).
+   - *Resolution:* Keep gift-affinity axis/opinion math inside the gift branch (no double-counting `gift`'s affection delta), and extract `applySocialActionBondOutcomeEffects(state, targetId, initiatorId, outcomeSpec)` so bond additions/removals execute for **every** action (including gift actions!) when `actionSucceeded` (or `onFailure` on failure).
+2. **`exactOptionalPropertyTypes: true` & Schema Meta Enforcement (`mod_manifest_and_schema_meta.test.ts`):**
+   - *Trap:* Adding raw `z.array(z.string())` for bond references or tag arrays fails `tests/editor/mod_manifest_and_schema_meta.test.ts`, and assigning `undefined` to optional properties fails `tsc`.
+   - *Resolution:* Use `zRefArray('bondType')` for `removeBondKinds` and `zTagArray()` for `removeBondRoleTagsAny`, update `src/editor/reference_index.ts:182` to map `removeBondKinds` → `'bondType'`, and use conditional spreads everywhere (`...(x !== undefined ? { x } : {})`).
+3. **`runValidatedAction` Blocked vs. Failed-Roll Transaction Semantics:**
+   - *Trap:* Treating a failed Diplomacy/Intimidate roll as `success: false` inside `runValidatedAction` would skip `commit`, leaking infinite free retries without patience/cooldown/hook expenditure!
+   - *Resolution:* Inside `executeSocialAction`, `runValidatedAction`'s `execute` returns `success: checkRes.allowed` (aborts `commit` ONLY when blocked, fixing `B4`), while forwarding `checkRes.actionSucceeded` into `commit` and the outer `ExecuteSocialActionResult`.
+4. **Protocol Prefix Lint & Bond Role-Tag Constants:**
+   - *Trap:* ESLint `no-restricted-syntax` flags inline protocol prefix strings in `src/`, and `resolveKinBondLabel` previously returned on first matching bond regardless of priority.
+   - *Resolution:* Define all canonical bond role-tag constants (`BOND_ROLE_TAG_OFFSPRING = 'offspring'`, `BOND_ROLE_TAG_PARENT = 'parent'`, `BOND_ROLE_TAG_SPOUSE = 'spouse'`, `BOND_ROLE_TAG_ROMANTIC = 'bond:romantic'`, `BOND_ROLE_TAG_ALLY = 'bond:ally'`, `BOND_ROLE_TAG_RIVAL = 'bond:rival'`, `BOND_ROLE_TAG_FAMILY = 'bond:family'`) once in `src/constants/social.constants.ts` and import them everywhere; iterate ALL bonds in `resolveKinBondLabel` tracking the minimum `priority` (Child=1 < Spouse=2 < Kin=3).
+5. **Preserving Ergonomic Direct Callers When Promoting `AIBehaviorFn` to Stateful:**
+   - *Trap:* `huntBehavior`, `fleeBehavior`, `followBehavior`, `wanderBehavior` are called directly in `ai.system.ts:598` (forced flee) and `follow.behavior.ts:151` (`syncShareInitiativeCompanionsOnMove`) expecting `Intent | null`.
+   - *Resolution:* Keep those pure read-only functions typed as `StatelessAIBehaviorFn` (`Intent | null`) and register them in `BEHAVIOR_REGISTRY` via `asStatefulAIBehavior(fn)`. Only `laborBehavior` and `routineBehavior` (which genuinely mutate state) are direct stateful `AIBehaviorFn`s returning `{ intent, state }`.

@@ -8,6 +8,11 @@
 import type { CampaignData } from '../types/campaign.types.ts';
 import type { EditorReferenceKind } from '../types/editor_metadata.types.ts';
 import type { RulesetId } from '../types/ruleset.types.ts';
+import {
+  QUEST_OBJECTIVE_PROFILES,
+  resolveQuestObjectiveBehaviorProfile,
+  type QuestObjectiveType
+} from '../utils/quest_objective_profiles.ts';
 import { getCampaignSchemaMetaIndexForRuleset } from './ruleset_editor_bridge.ts';
 import {
   type SchemaMetadataIndex,
@@ -179,7 +184,12 @@ export function resolveFieldReferenceKind(
   if (fieldKey === 'demographicProfileId' || fieldKey === 'defaultDemographicProfileId') {
     return 'demographicProfile';
   }
-  if (fieldKey === 'bondKind' || fieldKey === 'requiredBondsAny' || fieldKey === 'forbiddenBondsAny') {
+  if (
+    fieldKey === 'bondKind' ||
+    fieldKey === 'requiredBondsAny' ||
+    fieldKey === 'forbiddenBondsAny' ||
+    fieldKey === 'removeBondKinds'
+  ) {
     return 'bondType';
   }
   if (fieldKey === 'jurisdictionId' || fieldKey === 'lawProfileId') return 'lawProfile';
@@ -230,16 +240,15 @@ function walkCampaignReferences(
       ? resolveSchemaRecordKeyMetaForPath(metaIndex, currentPath, rootDoc)?.referenceLookup
       : undefined;
 
-    // Quest objective: targetId depends on objective.type
     if (
       currentPath.startsWith('/quests/') &&
       currentPath.includes('/objectives/') &&
-      typeof rec.targetId === 'string'
+      typeof rec.targetId === 'string' &&
+      typeof rec.type === 'string' &&
+      rec.type in QUEST_OBJECTIVE_PROFILES
     ) {
-      const objType = rec.type;
-      if (objType !== 'work_shift' && objType !== 'skill_performance') {
-        const targetKind =
-          objType === 'gather' || objType === 'deliver' ? 'item' : objType === 'explore' ? 'area' : 'entity';
+      const targetKind = resolveQuestObjectiveBehaviorProfile(rec.type as QuestObjectiveType).targetKind;
+      if (targetKind !== 'abstract') {
         recordUsage(usages, targetKind, rec.targetId, `${currentPath}/targetId`);
       }
     }

@@ -16,7 +16,6 @@ import {
   ComponentType,
   type AttitudeTier,
   type ChronicleComponent,
-  type CompanionStance,
   type ControllerLinkComponent,
   type FieldComponent,
   type FighterComponent,
@@ -53,6 +52,8 @@ import {
 } from '../constants/social.constants.ts';
 import { evaluateActorSocialInsight, resolveEffectiveActorAttitude } from '../systems/social/opinion_calculator.ts';
 import { getDirectedSocialEdge } from '../systems/social/social_graph.system.ts';
+import { resolveInspirationKinds, resolveMentalBreakKinds } from '../systems/psychology/thoughts.system.ts';
+import { resolveCompanionStanceProfile } from '../utils/companion_profiles.ts';
 import { getEffectiveStats } from '../utils/stats.ts';
 import { resolveActiveViewZ, resolveRenderedCellZAt } from './camera.ts';
 import {
@@ -98,13 +99,6 @@ function collectInspectActiveEffects(state: GameState, entityId: EntityId): Read
 
 /** Default patience threshold when none is explicitly set on a MemoryComponent. */
 const DEFAULT_PATIENCE_THRESHOLD = 5;
-
-const STANCE_TOOLTIP_LABELS: Readonly<Record<CompanionStance, string>> = {
-  aggressive: 'Aggressive',
-  defensive: 'Defensive',
-  passive: 'Passive',
-  hold: 'Hold Position'
-};
 
 const ATTITUDE_TOOLTIP_COLORS: Readonly<Record<AttitudeTier, string>> = {
   hostile: '#ff4757',
@@ -347,16 +341,22 @@ function appendEntityComponentSections(state: GameState, entityId: EntityId, sec
       sections.push({ type: 'stat', label: 'Mood', value: moodDisplay.label, color: moodDisplay.color });
     }
     if (memory.activeInspiration) {
+      const inspLabel =
+        resolveInspirationKinds(state.campaign)[memory.activeInspiration.kind]?.label ??
+        memory.activeInspiration.kind.replace(/_/g, ' ');
       sections.push({
         type: 'desc',
-        value: `Inspired: ${memory.activeInspiration.kind.replace(/_/g, ' ')}`,
+        value: `Inspired: ${inspLabel}`,
         color: '#38bdf8'
       });
     }
     if (memory.activeMentalBreak) {
+      const breakLabel =
+        resolveMentalBreakKinds(state.campaign)[memory.activeMentalBreak.kind]?.label ??
+        memory.activeMentalBreak.kind.replace(/_/g, ' ');
       sections.push({
         type: 'desc',
-        value: `Mental Break: ${memory.activeMentalBreak.kind.replace(/_/g, ' ')}`,
+        value: `Mental Break: ${breakLabel}`,
         color: '#ff4757'
       });
     }
@@ -442,11 +442,11 @@ function appendEntityComponentSections(state: GameState, entityId: EntityId, sec
   const controllerLink = getComponent(state, entityId, ComponentType.ControllerLink) as
     ControllerLinkComponent | undefined;
   if (controllerLink) {
-    const stance = controllerLink.stance ?? 'defensive';
+    const stanceProfile = resolveCompanionStanceProfile(controllerLink.stance);
     sections.push({
       type: 'stat',
       label: 'Stance',
-      value: STANCE_TOOLTIP_LABELS[stance],
+      value: stanceProfile.shortLabel,
       color: '#88ccff'
     });
     if (controllerLink.commandTargetId !== undefined) {

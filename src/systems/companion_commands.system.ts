@@ -46,6 +46,13 @@ import type { DialogueOption, DialogueTree } from '../types/dialogue.types.ts';
 import { GameEventType, type ApplyResolvedEvent, type GameEvent } from '../types/events.types.ts';
 import type { EntityId, GameState } from '../types/game-state.types.ts';
 import type { ApplyIntent, ApplyIntentTarget } from '../types/intents/interaction.intents.ts';
+import {
+  COMPANION_STANCE_ORDER,
+  COMPANION_STANCE_PROFILES,
+  resolveCompanionStanceByVerb,
+  resolveCompanionStanceProfile,
+  resolveControllerLinkRoleProfile
+} from '../utils/companion_profiles.ts';
 import { isHostile } from '../utils/faction.ts';
 import { reportActorActionBlocked } from './feedback.system.ts';
 import { addMessage, MessageLogCategory } from './message.system.ts';
@@ -84,14 +91,7 @@ export const COMPANION_VERBS: ReadonlySet<Verb> = new Set<Verb>([
   'order_target'
 ]);
 
-const STANCE_LABELS: Readonly<Record<CompanionStance, string>> = {
-  aggressive: 'Aggressive (Attack Proactively)',
-  defensive: 'Defensive (Guard Master)',
-  passive: 'Passive (Follow Only)',
-  hold: 'Hold Position'
-};
-
-const ALL_STANCES: ReadonlyArray<CompanionStance> = ['aggressive', 'defensive', 'passive', 'hold'];
+const ALL_STANCES: ReadonlyArray<CompanionStance> = COMPANION_STANCE_ORDER;
 const ALL_COMPANION_VERBS: ReadonlyArray<Verb> = [
   'command',
   'order_attack',
@@ -100,7 +100,9 @@ const ALL_COMPANION_VERBS: ReadonlyArray<Verb> = [
   'order_hold',
   'order_target'
 ];
-const COARSE_DELEGATION_STANCES: ReadonlyArray<CompanionStance> = ['aggressive', 'defensive', 'passive'];
+const COARSE_DELEGATION_STANCES: ReadonlyArray<CompanionStance> = COMPANION_STANCE_ORDER.filter(
+  (s) => COMPANION_STANCE_PROFILES[s].allowedInCoarseDelegation
+);
 const COARSE_DELEGATION_VERBS: ReadonlyArray<Verb> = ['command', 'order_attack', 'order_defend', 'order_follow'];
 const DEFAULT_CONSOLE_INT_SCORE = 10;
 const NEARBY_HOSTILE_DISENGAGE_CHECK_RADIUS = 8;
@@ -595,17 +597,18 @@ function buildConsoleFallbackAuthorityFacts(
   const memory = getComponent(state, targetId, ComponentType.Memory) as MemoryComponent | undefined;
   const edgeToLeader = getDirectedSocialEdge(state, targetId, leaderId);
 
+  const linkRoleProfile = resolveControllerLinkRoleProfile(link?.role);
   const isLinkedToLeader = link !== undefined && link.controllerEntityId === leaderId;
   const isResident =
     labor !== undefined ||
-    link?.role === 'resident' ||
+    linkRoleProfile.isSettlementResidentRole ||
     (tagsComp?.tags ?? []).some((t) => t === 'role:resident' || t === 'resident');
   const isControlledOrResident = targetId !== leaderId && (isLinkedToLeader || isResident);
   const isHostileOrDead =
     death !== undefined ||
     (fighter !== undefined && fighter.hp <= 0) ||
     isHostile(state as GameState, targetId, leaderId);
-  const isLivestock = link?.role === 'livestock';
+  const isLivestock = linkRoleProfile.isLivestock;
 
   const provenanceTags = [
     ...new Set([
@@ -842,7 +845,7 @@ export function isPlayerControlledCompanion(
   if (targetId === controllerId) return false;
   const link = getComponent(state, targetId, ComponentType.ControllerLink) as ControllerLinkComponent | undefined;
   if (!link || link.controllerEntityId !== controllerId) return false;
-  if (link.role === 'livestock') return false;
+  if (!resolveControllerLinkRoleProfile(link.role).isTacticalCompanionEligible) return false;
   if (isHostile(state as GameState, targetId, controllerId)) return false;
   const fighter = getComponent(state, targetId, ComponentType.Fighter);
   if (fighter && fighter.hp <= 0) return false;
@@ -920,12 +923,15 @@ export function setCompanionStance(state: GameState, companionId: EntityId, stan
     );
   }
 
+  const targetProfile = resolveCompanionStanceProfile(stance);
+  const currentProfile = resolveCompanionStanceProfile(link.stance);
+
   // SRD Down (DC 15) trick check: an INT 1-2 animal in combat without 'down' refuses to back down to passive!
   if (
-    stance === 'passive' &&
+    targetProfile.requiresDownTrickToEnterFromCombat &&
     authority.requiresTricks &&
     !authority.canBreakOffCombatWithDown &&
-    ((link.stance ?? 'defensive') === 'aggressive' ||
+    (currentProfile.countsAsAggressiveCombatStance ||
       link.commandTargetId !== undefined ||
       hasNearbyHostileForCompanion(state, companionId))
   ) {
@@ -945,17 +951,17 @@ export function setCompanionStance(state: GameState, companionId: EntityId, stan
       state,
       link.controllerEntityId,
       'Stance Locked',
-      `${companionName} cannot assume ${STANCE_LABELS[stance]} stance. ${hint}`
+      `${companionName} cannot assume ${targetProfile.fullLabel} stance. ${hint}`
     );
   }
 
   let nextState = updateControllerLink(state, companionId, {
     stance,
-    ...(stance === 'passive' ? { commandTargetId: null } : {})
+    ...(targetProfile.clearsCommandTargetOnEnter ? { commandTargetId: null } : {})
   });
   nextState = addMessage(
     nextState,
-    `${companionName} switches to ${STANCE_LABELS[stance]} stance.`,
+    `${companionName} switches to ${targetProfile.fullLabel} stance.`,
     MessageLogCategory.System
   );
   return nextState;
@@ -1037,8 +1043,8 @@ export function assignCompanionCommandTarget(
       continue;
     }
 
-    const currentStance = link.stance ?? 'defensive';
-    const resolvedStance: CompanionStance = currentStance === 'passive' ? 'defensive' : currentStance;
+    const currentProfile = resolveCompanionStanceProfile(link.stance);
+    const resolvedStance: CompanionStance = currentProfile.focusTargetPromoteToStance ?? currentProfile.stance;
 
     nextState = updateControllerLink(nextState, companionId, {
       stance: resolvedStance,
@@ -1170,7 +1176,7 @@ export function removeCompanionGambitRule(
 export function buildCompanionOrdersDialogueTree(state: GameState, companionId: EntityId): DialogueTree {
   const link = getComponent(state, companionId, ComponentType.ControllerLink) as ControllerLinkComponent | undefined;
   const companionName = resolveCompanionOrTargetName(state, companionId);
-  const currentStance: CompanionStance = link?.stance ?? 'defensive';
+  const currentStanceProfile = resolveCompanionStanceProfile(link?.stance);
   const leaderId = link?.controllerEntityId ?? companionId;
   const authority = resolveActorCommandAuthorityProfile(state, leaderId, companionId);
 
@@ -1190,32 +1196,13 @@ export function buildCompanionOrdersDialogueTree(state: GameState, companionId: 
 
   const options: DialogueOption[] = [];
 
-  if (authority.allowedStances.includes('aggressive')) {
+  for (const stanceKey of COMPANION_STANCE_ORDER) {
+    if (!authority.allowedStances.includes(stanceKey)) continue;
+    const stanceProfile = COMPANION_STANCE_PROFILES[stanceKey];
     options.push({
-      id: 'opt_aggressive',
-      text: 'Attack Proactively (Aggressive — hunt nearby enemies)',
-      consequences: [{ type: 'set_companion_stance', stance: 'aggressive', targetId: String(companionId) }]
-    });
-  }
-  if (authority.allowedStances.includes('defensive')) {
-    options.push({
-      id: 'opt_defensive',
-      text: 'Defend Me (Defensive — protect me and guard nearby)',
-      consequences: [{ type: 'set_companion_stance', stance: 'defensive', targetId: String(companionId) }]
-    });
-  }
-  if (authority.allowedStances.includes('passive')) {
-    options.push({
-      id: 'opt_passive',
-      text: 'Follow Only (Passive — do not initiate combat)',
-      consequences: [{ type: 'set_companion_stance', stance: 'passive', targetId: String(companionId) }]
-    });
-  }
-  if (authority.allowedStances.includes('hold')) {
-    options.push({
-      id: 'opt_hold',
-      text: 'Hold Position (Stand ground here and strike adjacent foes)',
-      consequences: [{ type: 'set_companion_stance', stance: 'hold', targetId: String(companionId) }]
+      id: stanceProfile.dialogueOptionId,
+      text: stanceProfile.dialogueOptionText,
+      consequences: [{ type: 'set_companion_stance', stance: stanceKey, targetId: String(companionId) }]
     });
   }
   if (authority.canFocusTarget) {
@@ -1244,7 +1231,7 @@ export function buildCompanionOrdersDialogueTree(state: GameState, companionId: 
     nodes: {
       root: {
         id: 'root',
-        text: `${companionName} awaits your orders. Current stance: ${STANCE_LABELS[currentStance]}.${targetSummary} ${tierSummary}${tricksSummary}${gambitSummary}`,
+        text: `${companionName} awaits your orders. Current stance: ${currentStanceProfile.fullLabel}.${targetSummary} ${tierSummary}${tricksSummary}${gambitSummary}`,
         options
       }
     }
@@ -1395,16 +1382,7 @@ export function processCompanionVerbIntent(
     };
   }
 
-  const stanceByVerb: Readonly<
-    Record<'order_attack' | 'order_defend' | 'order_follow' | 'order_hold', CompanionStance>
-  > = {
-    order_attack: 'aggressive',
-    order_defend: 'defensive',
-    order_follow: 'passive',
-    order_hold: 'hold'
-  };
-
-  const stance = stanceByVerb[intent.verb as keyof typeof stanceByVerb];
+  const stance = resolveCompanionStanceByVerb(intent.verb);
   if (!stance) return null;
 
   const nextState = setCompanionStance(state, targetId, stance);

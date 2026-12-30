@@ -85,7 +85,8 @@ export function DialogueModal(): JSX.Element | null {
   const isProceduralPreCiphered =
     node.id === PROCEDURAL_HUB_ROOT_NODE_ID ||
     node.id === PROCEDURAL_HUB_SOCIAL_NODE_ID ||
-    node.id === PROCEDURAL_HUB_GIFT_NODE_ID;
+    node.id === PROCEDURAL_HUB_GIFT_NODE_ID ||
+    node.id.startsWith(`${PROCEDURAL_HUB_GIFT_NODE_ID}_`);
 
   const rawBaseText = state.activeDialogue.textOverride ?? node.text;
   let renderedSpeech =

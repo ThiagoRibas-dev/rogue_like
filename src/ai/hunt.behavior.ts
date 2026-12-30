@@ -8,6 +8,7 @@ import { DEFAULT_AI_AGGRO_RADIUS, resolveAITarget } from './companion_targeting.
 import { computeNextStepToward } from './follow.behavior.ts';
 import { canActorPerformIntent, hasActorMovementInProgress } from '../systems/lifecycle.system.ts';
 import { getEntitySpatialProfile } from '../systems/movement_footprint.ts';
+import { resolveCompanionStanceProfile } from '../utils/companion_profiles.ts';
 
 /**
  * Hunt behavior: finds the highest-priority hostile entity within aggroRadius
@@ -37,7 +38,7 @@ export function huntBehavior(
   }
 
   const link = getComponent(state, entityId, ComponentType.ControllerLink);
-  if (link?.stance === 'hold') {
+  if (link && !resolveCompanionStanceProfile(link.stance).allowsMeleeAdvance) {
     return null;
   }
 

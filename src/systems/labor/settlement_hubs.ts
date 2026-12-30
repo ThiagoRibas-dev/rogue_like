@@ -5,6 +5,7 @@ import { ComponentType, type QuestLogComponent } from '../../types/components.ty
 import type { DialogueNode, DialogueOption, DialogueTree } from '../../types/dialogue.types.ts';
 import type { EntityId, GameState } from '../../types/game-state.types.ts';
 import { formatCurrency, resolveCurrencyConfig } from '../currency.system.ts';
+import { resolveNoticeBoardActionLabel } from '../../utils/quest_objective_profiles.ts';
 import { getQuestDef } from '../quest.system.ts';
 import { computeAreaFertilitySummary } from './farming.system.ts';
 import {
@@ -226,15 +227,8 @@ export function buildNoticeBoardHubDialogueTree(state: Readonly<GameState>, _tar
         continue;
       }
 
-      const canRunAtBoard = def.objectives.some(
-        (o) => o.type === 'work_shift' || o.type === 'skill_performance' || o.type === 'deliver'
-      );
-      if (canRunAtBoard) {
-        const actionLabel = def.objectives.some((o) => o.type === 'deliver')
-          ? 'Deliver'
-          : def.objectives.some((o) => o.type === 'skill_performance')
-            ? 'Perform'
-            : 'Work Shift';
+      const actionLabel = resolveNoticeBoardActionLabel(def.objectives.map((o) => o.type));
+      if (actionLabel !== undefined) {
         options.push({
           id: `board_work_${questId}`,
           text: `[${actionLabel}] ${def.title}`,

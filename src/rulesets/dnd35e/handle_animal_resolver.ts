@@ -16,6 +16,7 @@ import {
 import { getComponent } from '../../core/ecs/ecs_core.ts';
 import { resolveEntityDisplayName } from '../../core/ecs/ecs_display.ts';
 import { rng } from '../../core/rng.ts';
+import { resolveControllerLinkRoleProfile } from '../../utils/companion_profiles.ts';
 import { updateControllerLink } from '../../systems/companion_commands.system.ts';
 import { addMessage, MessageLogCategory } from '../../systems/message.system.ts';
 import type { AnimalGeneralPurposeId, CommandTrickId } from '../../types/command_authority.types.ts';
@@ -166,7 +167,7 @@ export function computeHandleAnimalCheckContext(
     allTags.includes('purchased_beast') ||
     allTags.includes('tamed_beast') ||
     allTags.includes('mount') ||
-    link?.role === 'livestock';
+    resolveControllerLinkRoleProfile(link?.role).countsAsDomesticLivestockBeast;
 
   let classAgnosticCompanionBonus = 0;
   let featTargetOverrideAllowsNonAnimal = false;

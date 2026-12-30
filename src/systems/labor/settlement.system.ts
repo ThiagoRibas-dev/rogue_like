@@ -28,6 +28,7 @@ import {
   type TemplateComponent
 } from '../../types/components.types.ts';
 import type { EntityId, GameState } from '../../types/game-state.types.ts';
+import { resolveControllerLinkRoleProfile } from '../../utils/companion_profiles.ts';
 import type { MacroSiteRecord } from '../../types/macro_world.types.ts';
 import { resolveMergedVocabulary } from '../../utils/vocabulary_registry.ts';
 import { resolveActorCommandAuthorityProfile } from '../companion_commands.system.ts';
@@ -390,7 +391,7 @@ export function assignSettlementRole(
       const isControlledOrResident =
         (link !== undefined && link.controllerEntityId === resolvedLeaderId) ||
         labor !== undefined ||
-        link?.role === 'resident' ||
+        resolveControllerLinkRoleProfile(link?.role).isSettlementResidentRole ||
         actorTags.some((t) => t === 'role:resident' || t === 'resident');
       const isDeadOrHostile =
         getComponent(state, actorEntityId, ComponentType.Death) !== undefined ||
@@ -669,7 +670,7 @@ export function collectAreaSettlementResidents(
     if (getComponent(state as GameState, eid, ComponentType.Actor) === undefined) continue;
     const link = getComponent(state as GameState, eid, ComponentType.ControllerLink) as
       ControllerLinkComponent | undefined;
-    if (link?.role === 'livestock') continue;
+    if (!resolveControllerLinkRoleProfile(link?.role).eligibleForSettlementRoster) continue;
     const hasLabor = getComponent(state as GameState, eid, ComponentType.LaborProfile) !== undefined;
     if (link !== undefined || hasLabor) {
       residents.push(eid);

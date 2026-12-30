@@ -30,6 +30,7 @@ import type { EntityId, GameState } from '../types/game-state.types.ts';
 import { IntentType } from '../types/intents/intent.enum.ts';
 import type { Intent } from '../types/intents/intent.union.ts';
 import { isHostile } from '../utils/faction.ts';
+import { resolveCompanionStanceProfile } from '../utils/companion_profiles.ts';
 import { computeHpaStepForActor } from './pathfinding_hpa.ts';
 
 /** Default tile distance within which a following companion stops approaching its controller. */
@@ -215,7 +216,7 @@ function isCandidateTargetInRange(
   );
 
   if (distance > maxRange) return null;
-  if (stance === 'hold' && holdMeleeOnly) {
+  if (holdMeleeOnly && resolveCompanionStanceProfile(stance).restrictsHoldMeleeToReach) {
     const reachTiles = getEntitySpatialProfile(state, attackerId).naturalReachTiles;
     if (distance > reachTiles) return null;
   }
@@ -614,9 +615,10 @@ export function resolveAITarget(
   if (!pos) return null;
 
   const link = getComponent(state, entityId, ComponentType.ControllerLink);
-  const stance: CompanionStance | undefined = link ? (link.stance ?? 'defensive') : undefined;
+  const stanceProfile = link ? resolveCompanionStanceProfile(link.stance) : undefined;
+  const stance: CompanionStance | undefined = stanceProfile?.stance;
 
-  if (stance === 'passive') {
+  if (stanceProfile && !stanceProfile.initiatesCombat) {
     return null;
   }
 
@@ -626,7 +628,7 @@ export function resolveAITarget(
     ? Math.max(Math.abs(pos.x - controllerPos.x), Math.abs(pos.y - controllerPos.y))
     : 0;
 
-  if (link && stance !== 'hold' && controllerPos !== undefined && distToController > leashRadius) {
+  if (link && stanceProfile?.enforcesLeash && controllerPos !== undefined && distToController > leashRadius) {
     return null;
   }
 
@@ -684,7 +686,7 @@ export function resolveAITarget(
     );
     if (candidate === null) continue;
 
-    if (link && controllerPos !== undefined && stance === 'defensive') {
+    if (link && controllerPos !== undefined && stanceProfile) {
       const targetPos = getComponent(state, candidateId, ComponentType.Position);
       if (!targetPos) continue;
       const distFromController = Math.max(
@@ -692,21 +694,13 @@ export function resolveAITarget(
         Math.abs(targetPos.y - controllerPos.y)
       );
       if (
+        stanceProfile.targetEngagementMode === 'defend_radius' &&
         distFromController > DEFAULT_COMPANION_DEFEND_RADIUS &&
         candidate.distance > DEFAULT_COMPANION_SELF_DEFEND_RADIUS
       ) {
         continue;
       }
-    }
-
-    if (link && controllerPos !== undefined && stance === 'aggressive') {
-      const targetPos = getComponent(state, candidateId, ComponentType.Position);
-      if (!targetPos) continue;
-      const distFromController = Math.max(
-        Math.abs(targetPos.x - controllerPos.x),
-        Math.abs(targetPos.y - controllerPos.y)
-      );
-      if (distFromController > leashRadius) {
+      if (stanceProfile.targetEngagementMode === 'leash_radius' && distFromController > leashRadius) {
         continue;
       }
     }

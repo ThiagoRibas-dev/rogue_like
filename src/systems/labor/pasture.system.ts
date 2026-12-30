@@ -28,6 +28,7 @@ import {
   type TemplateComponent
 } from '../../types/components.types.ts';
 import type { EntityId, GameState } from '../../types/game-state.types.ts';
+import { resolveControllerLinkRoleProfile } from '../../utils/companion_profiles.ts';
 import { getActiveRuleset } from '../../rulesets/registry.ts';
 import { updateControllerLink } from '../companion_commands.system.ts';
 import { resolveCurrencyConfig, resolveItemBaseValueInBaseUnits } from '../currency.system.ts';
@@ -219,13 +220,14 @@ export function assignLivestockToPasture(
 
   const existingLink = getComponent(state, animalEntityId, ComponentType.ControllerLink) as
     ControllerLinkComponent | undefined;
+  const livestockProfile = resolveControllerLinkRoleProfile('livestock');
   let nextState = updateControllerLink(state, animalEntityId, {
     controllerEntityId,
-    tags: existingLink?.tags ?? ['livestock'],
+    tags: existingLink?.tags ?? livestockProfile.defaultTags,
     role: 'livestock',
     assignedZoneId: pastureId,
-    stance: 'passive',
-    followsAcrossAreas: false
+    stance: livestockProfile.defaultStance,
+    followsAcrossAreas: livestockProfile.defaultFollowsAcrossAreas
   });
 
   if (husbandry) {

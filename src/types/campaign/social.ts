@@ -394,7 +394,8 @@ export const SocialActionOpinionOutcomeSchema = z
     axisDeltas: z.record(z.string(), z.number().int()).optional(),
     opinionModifier: SocialActionTimedModifierSpecSchema.optional(),
     addBond: SocialActionBondGrantSpecSchema.optional(),
-    removeBondKind: zRef('bondType').min(1).optional()
+    removeBondKinds: zRefArray('bondType').optional(),
+    removeBondRoleTagsAny: zTagArray().optional()
   })
   .strict();
 /** Inferred type for a social action opinion outcome. */
@@ -422,6 +423,27 @@ export const SocialActionDefinitionSchema = z
     requiredBondsAny: zRefArray('bondType').optional(),
     forbiddenBondsAny: zRefArray('bondType').optional(),
     consumesItemFromInventory: z.boolean().default(false),
+    itemFilterMode: z.enum(['any_gift', 'target_feed_tags']).optional(),
+    opensGiftPicker: z.boolean().optional(),
+    giftAlwaysSucceeds: z.boolean().optional(),
+    taming: z
+      .object({
+        rulesetCheckMode: z.enum(['wild_empathy', 'rear_wild']).optional(),
+        requireRulesetSupport: z.boolean().default(false),
+        baseBondGain: z.number().int().min(0).default(0),
+        lovedItemBondBonus: z.number().int().min(0).default(0)
+      })
+      .strict()
+      .optional(),
+    secretHookAction: z.enum(['confront_secret', 'expose_secret', 'call_in_hook']).optional(),
+    contestPowerAxis: z.string().min(1).optional(),
+    traitModifierKey: z.string().min(1).optional(),
+    affectsMerchantMarkup: z.boolean().optional(),
+    memoryCounterKey: z.enum(['timesIntimidated', 'timesTalked']).optional(),
+    triggersReproduction: z.boolean().optional(),
+    countsAsPositiveMomentum: z.boolean().optional(),
+    replyCategoryOnSuccess: z.string().min(1).optional(),
+    replyCategoryOnFailure: z.string().min(1).optional(),
     nonVerbal: z.boolean().default(false),
     requiresKnownSecret: z.boolean().optional(),
     requiresUsableHook: z.boolean().optional(),

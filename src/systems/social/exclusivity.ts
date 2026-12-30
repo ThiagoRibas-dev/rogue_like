@@ -1,7 +1,13 @@
 import {
+  BOND_ROLE_TAG_ALLY,
   BOND_ROLE_TAG_KIN,
+  BOND_ROLE_TAG_OFFSPRING,
+  BOND_ROLE_TAG_PARENT,
   BOND_ROLE_TAG_POLARITY_NEGATIVE,
   BOND_ROLE_TAG_POLARITY_POSITIVE,
+  BOND_ROLE_TAG_RIVAL,
+  BOND_ROLE_TAG_ROMANTIC,
+  BOND_ROLE_TAG_SPOUSE,
   DEFAULT_BOND_SYNERGY_MAX_RANGE_TILES,
   DEFAULT_EXCLUSIVITY_BREACH_AFFECTION_DELTA,
   DEFAULT_EXCLUSIVITY_BREACH_LOYALTY_DELTA,
@@ -79,7 +85,7 @@ export const DEFAULT_BOND_TYPES: Readonly<Record<string, BondTypeDefinition>> = 
     polarity: 'positive',
     reciprocalByDefault: true,
     defaultStrength: 60,
-    roleTags: [BOND_ROLE_TAG_POLARITY_POSITIVE],
+    roleTags: [BOND_ROLE_TAG_POLARITY_POSITIVE, BOND_ROLE_TAG_ALLY],
     exclusivityClauses: [],
     tacticalSynergies: []
   },
@@ -90,7 +96,7 @@ export const DEFAULT_BOND_TYPES: Readonly<Record<string, BondTypeDefinition>> = 
     polarity: 'positive',
     reciprocalByDefault: true,
     defaultStrength: DEFAULT_GRANTED_BOND_STRENGTH,
-    roleTags: [BOND_ROLE_TAG_POLARITY_POSITIVE],
+    roleTags: [BOND_ROLE_TAG_POLARITY_POSITIVE, BOND_ROLE_TAG_ALLY],
     exclusivityClauses: [],
     tacticalSynergies: [
       {
@@ -136,7 +142,7 @@ export const DEFAULT_BOND_TYPES: Readonly<Record<string, BondTypeDefinition>> = 
     polarity: 'positive',
     reciprocalByDefault: true,
     defaultStrength: 60,
-    roleTags: [BOND_ROLE_TAG_POLARITY_POSITIVE],
+    roleTags: [BOND_ROLE_TAG_POLARITY_POSITIVE, BOND_ROLE_TAG_ROMANTIC],
     exclusivityClauses: createDefaultExclusivityClauses(),
     tacticalSynergies: []
   },
@@ -147,7 +153,7 @@ export const DEFAULT_BOND_TYPES: Readonly<Record<string, BondTypeDefinition>> = 
     polarity: 'positive',
     reciprocalByDefault: true,
     defaultStrength: DEFAULT_GRANTED_BOND_STRENGTH,
-    roleTags: [BOND_ROLE_TAG_POLARITY_POSITIVE],
+    roleTags: [BOND_ROLE_TAG_POLARITY_POSITIVE, BOND_ROLE_TAG_ROMANTIC],
     exclusivityClauses: createDefaultExclusivityClauses(),
     tacticalSynergies: [
       {
@@ -182,7 +188,7 @@ export const DEFAULT_BOND_TYPES: Readonly<Record<string, BondTypeDefinition>> = 
     polarity: 'positive',
     reciprocalByDefault: true,
     defaultStrength: 90,
-    roleTags: [BOND_ROLE_TAG_POLARITY_POSITIVE, BOND_ROLE_TAG_KIN],
+    roleTags: [BOND_ROLE_TAG_POLARITY_POSITIVE, BOND_ROLE_TAG_KIN, BOND_ROLE_TAG_SPOUSE, BOND_ROLE_TAG_ROMANTIC],
     exclusivityClauses: createDefaultExclusivityClauses(),
     tacticalSynergies: [
       {
@@ -217,7 +223,7 @@ export const DEFAULT_BOND_TYPES: Readonly<Record<string, BondTypeDefinition>> = 
     polarity: 'positive',
     reciprocalByDefault: true,
     defaultStrength: 70,
-    roleTags: [BOND_ROLE_TAG_POLARITY_POSITIVE],
+    roleTags: [BOND_ROLE_TAG_POLARITY_POSITIVE, BOND_ROLE_TAG_SPOUSE, BOND_ROLE_TAG_ROMANTIC],
     exclusivityClauses: createDefaultExclusivityClauses(),
     tacticalSynergies: []
   },
@@ -228,13 +234,24 @@ export const DEFAULT_BOND_TYPES: Readonly<Record<string, BondTypeDefinition>> = 
     polarity: 'positive',
     reciprocalByDefault: true,
     defaultStrength: 70,
-    roleTags: [BOND_ROLE_TAG_POLARITY_POSITIVE],
+    roleTags: [BOND_ROLE_TAG_POLARITY_POSITIVE, BOND_ROLE_TAG_ROMANTIC],
     exclusivityClauses: createDefaultExclusivityClauses(),
     tacticalSynergies: []
   },
   kin: {
     id: 'kin',
     name: 'Kin',
+    category: 'familial',
+    polarity: 'positive',
+    reciprocalByDefault: true,
+    defaultStrength: 85,
+    roleTags: [BOND_ROLE_TAG_POLARITY_POSITIVE, BOND_ROLE_TAG_KIN],
+    exclusivityClauses: [],
+    tacticalSynergies: []
+  },
+  sibling: {
+    id: 'sibling',
+    name: 'Sibling',
     category: 'familial',
     polarity: 'positive',
     reciprocalByDefault: true,
@@ -250,7 +267,7 @@ export const DEFAULT_BOND_TYPES: Readonly<Record<string, BondTypeDefinition>> = 
     polarity: 'positive',
     reciprocalByDefault: false,
     defaultStrength: 85,
-    roleTags: [BOND_ROLE_TAG_POLARITY_POSITIVE, BOND_ROLE_TAG_KIN],
+    roleTags: [BOND_ROLE_TAG_POLARITY_POSITIVE, BOND_ROLE_TAG_KIN, BOND_ROLE_TAG_PARENT],
     exclusivityClauses: [],
     tacticalSynergies: []
   },
@@ -261,7 +278,18 @@ export const DEFAULT_BOND_TYPES: Readonly<Record<string, BondTypeDefinition>> = 
     polarity: 'positive',
     reciprocalByDefault: false,
     defaultStrength: 85,
-    roleTags: [BOND_ROLE_TAG_POLARITY_POSITIVE, BOND_ROLE_TAG_KIN],
+    roleTags: [BOND_ROLE_TAG_POLARITY_POSITIVE, BOND_ROLE_TAG_KIN, BOND_ROLE_TAG_OFFSPRING],
+    exclusivityClauses: [],
+    tacticalSynergies: []
+  },
+  adopted_child: {
+    id: 'adopted_child',
+    name: 'Adopted Child',
+    category: 'familial',
+    polarity: 'positive',
+    reciprocalByDefault: false,
+    defaultStrength: 85,
+    roleTags: [BOND_ROLE_TAG_POLARITY_POSITIVE, BOND_ROLE_TAG_KIN, BOND_ROLE_TAG_OFFSPRING],
     exclusivityClauses: [],
     tacticalSynergies: []
   },
@@ -272,7 +300,7 @@ export const DEFAULT_BOND_TYPES: Readonly<Record<string, BondTypeDefinition>> = 
     polarity: 'negative',
     reciprocalByDefault: true,
     defaultStrength: DEFAULT_GRANTED_BOND_STRENGTH,
-    roleTags: [BOND_ROLE_TAG_POLARITY_NEGATIVE],
+    roleTags: [BOND_ROLE_TAG_POLARITY_NEGATIVE, BOND_ROLE_TAG_RIVAL],
     exclusivityClauses: [],
     tacticalSynergies: [
       {
@@ -295,7 +323,7 @@ export const DEFAULT_BOND_TYPES: Readonly<Record<string, BondTypeDefinition>> = 
     polarity: 'negative',
     reciprocalByDefault: true,
     defaultStrength: 90,
-    roleTags: [BOND_ROLE_TAG_POLARITY_NEGATIVE],
+    roleTags: [BOND_ROLE_TAG_POLARITY_NEGATIVE, BOND_ROLE_TAG_RIVAL],
     exclusivityClauses: [],
     tacticalSynergies: [
       {

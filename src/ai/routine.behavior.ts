@@ -353,12 +353,7 @@ export function selectRoutineActionWithState(
 }
 
 /**
- * Stateless {@link AIBehaviorFn} adapter around {@link selectRoutineActionWithState} for preview/pure callers.
- * Stateful turn orchestrators (such as `ai.system.ts`) MUST invoke {@link selectRoutineActionWithState}
- * directly so place bindings, patrol waypoint indices, and routine sleep/meal recovery mutations persist.
+ * Stateful {@link AIBehaviorFn} registered in `BEHAVIOR_REGISTRY['routine']`,
+ * preserving place bindings, patrol waypoint indices, and routine sleep/meal recovery mutations.
  */
-export const routineBehavior: AIBehaviorFn = (
-  state: GameState,
-  entityId: EntityId,
-  params: Readonly<Record<string, unknown>>
-): Intent | null => selectRoutineActionWithState(state, entityId, params).intent;
+export const routineBehavior: AIBehaviorFn = selectRoutineActionWithState;

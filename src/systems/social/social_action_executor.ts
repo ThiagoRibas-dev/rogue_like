@@ -8,17 +8,9 @@ import {
   SOOTHE_BEAST_BOND_GAIN,
   WILD_EMPATHY_BOND_GAIN
 } from '../../constants/lifecycle.constants.ts';
+import { FacetBindingKey, RelationshipAxisKey } from '../../constants/personality.constants.ts';
 import {
-  DEFAULT_FACET_NEUTRAL,
-  FacetBindingKey,
-  RelationshipAxisKey,
-  SOCIAL_AXIS_POWER_WEIGHT,
-  SOCIAL_CONTEST_BASE_POWER,
-  ThoughtSlot
-} from '../../constants/personality.constants.ts';
-import {
-  DEED_OPINION_DECAY_PER_DAY,
-  DEED_OPINION_DURATION_TURNS,
+  BOND_ROLE_TAG_ROMANTIC,
   DEED_TAG,
   DEFAULT_MAX_SOCIAL_PATIENCE,
   DEFAULT_PATIENCE_LOCKOUT_HOURS,
@@ -29,63 +21,52 @@ import {
   GIFT_LIKED_AFFECTION_DELTA,
   GIFT_LIKED_OPINION_DELTA,
   GIFT_LOVED_AFFECTION_DELTA,
-  GIFT_LOVED_OPINION_DELTA,
-  HOOK_STRONG_CALL_IN_MARKUP_DELTA,
-  HOOK_WEAK_CALL_IN_MARKUP_DELTA,
-  OPINION_MOD_SECRET_EXPOSED_ID,
-  OPINION_MOD_SECRET_EXPOSED_VALUE
+  GIFT_LOVED_OPINION_DELTA
 } from '../../constants/social.constants.ts';
 import { MINUTES_PER_HOUR, SECONDS_PER_MINUTE } from '../../constants/world_clock.constants.ts';
-import { addComponent, getComponent, isPlayerEntity, removeComponent } from '../../core/ecs/ecs_core.ts';
+import { addComponent, getComponent, isPlayerEntity } from '../../core/ecs/ecs_core.ts';
 import { resolveEntityDisplayName } from '../../core/ecs/ecs_display.ts';
-import { rng } from '../../core/rng.ts';
 import { getActiveRuleset } from '../../rulesets/registry.ts';
 import type { CampaignData } from '../../types/campaign.types.ts';
-import type {
-  ExclusivityDimension,
-  SocialActionDefinition,
-  SocialActionOpinionOutcome
-} from '../../types/campaign/social.ts';
+import type { SocialActionDefinition, SocialActionOpinionOutcome } from '../../types/campaign/social.ts';
 import {
-  type AgreementComponent,
   ComponentType,
   type ControllerLinkComponent,
   type DirectedSocialEdge,
   type EquipmentComponent,
-  type FactionComponent,
   type InventoryComponent,
   type ItemComponent,
   type MemoryComponent,
   type PositionComponent,
   type PreferencesComponent,
   type TagsComponent,
-  type TemplateComponent,
-  type TraitsComponent
+  type TemplateComponent
 } from '../../types/components.types.ts';
-import {
-  GameEventType,
-  type ApplyResolvedEvent,
-  type ClueDiscoveredEvent,
-  type GameEvent
-} from '../../types/events.types.ts';
+import { GameEventType, type ApplyResolvedEvent, type GameEvent } from '../../types/events.types.ts';
 import type { EntityId, GameState, HookRecord, SecretRecord } from '../../types/game-state.types.ts';
-import { resolveBoundFacetValue, resolveSocialTraitBonus } from '../../utils/psychology_facets.ts';
+import {
+  resolveSocialActionBehaviorProfile,
+  type SocialActionBehaviorProfile
+} from '../../utils/social_action_profiles.ts';
 import { clampSessionMarkup } from '../../utils/trade.ts';
 import { updateControllerLink } from '../companion_commands.system.ts';
+import { runValidatedAction } from '../effects/action_transaction.ts';
 import { isActorJuvenileByLifeCycle } from '../lifecycle/age_stage.system.ts';
 import { resolveReproductionAttempt } from '../lifecycle/reproduction.system.ts';
 import { reportActorActionBlocked } from '../feedback.system.ts';
 import { consumeItemChargeOrRemove } from '../inventory/item_charges.ts';
 import { addMessage, MessageLogCategory } from '../message.system.ts';
-import { linkAliasBountiesToTrueActor } from '../crime.system.ts';
-import { addTimedThought, resolveConfiguredThought } from '../psychology/thoughts.system.ts';
 import { evaluateWitnessedDeed } from '../reputation.system.ts';
 import { getEffectiveWorldClockConfig } from '../world_clock.system.ts';
 import { collectConsoleActorSemanticTags } from '../environment_tags.ts';
 import { evaluateActorDialogueComprehension } from '../language.system.ts';
 import { resolveAreaSettlementCategory } from '../macro/settlement_registry.ts';
 import { applyStatusEffect } from '../status-effect.system.ts';
-import { evaluateActorBondExclusivityBreaches, evaluateActorInterpersonalEligibility } from './exclusivity.ts';
+import {
+  evaluateActorBondExclusivityBreaches,
+  evaluateActorInterpersonalEligibility,
+  resolveBondTypes
+} from './exclusivity.ts';
 import {
   computeDirectedOpinion,
   reconcileGrudgeIfForgiven,
@@ -94,31 +75,28 @@ import {
 import { evaluateLocationPrivacy } from './privacy.ts';
 import { composeProceduralDialogueLine } from './procedural_dialogue.ts';
 import {
-  addSecretKnower,
   consumeHook,
   getHookSocialCheckBonuses,
   getKnownUnexposedSecretsAbout,
   getStrongestUsableHook,
-  getUsableHooksBetween,
-  grantHook,
-  markSecretExposed,
-  recordSecret,
-  resolveHookStrengthForSecret
+  getUsableHooksBetween
 } from './secrets_hooks.system.ts';
 import {
   addOpinionModifier,
   addOrUpdateSocialBond,
-  addTemporaryAttitudeShift,
   adjustDirectedSocialAxis,
   getDirectedSocialEdge,
   getEffectiveStandingBetween,
   getSocialBonds,
   removeSocialBond,
+  removeSocialBondsByRoleTags,
   updateDirectedSocialEdgeConversationState
 } from './social_graph.system.ts';
 import { evaluateItemTagAffinity } from './tag_affinity.ts';
+import { ITEM_FILTER_STRATEGIES, type GiftableInventoryEntry } from './social_action_handlers.ts';
+import { resolveSocialCheckStrategy, type SocialCheckOutcome } from './social_check_strategies.ts';
+import { SECRET_HOOK_ACTION_HANDLERS } from './social_secret_hook_handlers.ts';
 
-const SOCIAL_RNG_ROLL_RANGE = 20;
 const SOCIAL_FAVORABLE_MARKUP_DELTA = -0.2;
 
 function reportSocialBlocked(
@@ -143,8 +121,6 @@ function reportSocialBlocked(
 const SOCIAL_UNFAVORABLE_MARKUP_DELTA = 0.2;
 const DEFAULT_GIFT_OPINION_DECAY_PER_DAY = 2;
 const EXCLUSIVITY_BREACH_SECRET_SEVERITY = 65;
-const SCHEME_CONFESSION_SECRET_SEVERITY = 80;
-const MIN_EFFECTIVE_SOCIAL_DC = 5;
 
 /** Options accepted by `executeSocialAction`. */
 export interface ExecuteSocialActionOptions {
@@ -261,6 +237,7 @@ export const DEFAULT_SOCIAL_ACTIONS: ReadonlyArray<SocialActionDefinition> = [
     cooldownHours: 0,
     requiresPrivacy: false,
     consumesItemFromInventory: true,
+    opensGiftPicker: true,
     nonVerbal: true,
     onSuccess: {
       axisDeltas: { affection: 6, loyalty: 4 }
@@ -457,7 +434,7 @@ export const DEFAULT_SOCIAL_ACTIONS: ReadonlyArray<SocialActionDefinition> = [
     nonVerbal: false,
     onSuccess: {
       axisDeltas: { affection: 20, loyalty: 25 },
-      removeBondKind: 'courting',
+      removeBondKinds: ['courting'],
       addBond: { bondKind: 'spouse', strength: 90, reciprocal: true },
       opinionModifier: {
         modifierId: 'sworn_vows',
@@ -482,9 +459,10 @@ export const DEFAULT_SOCIAL_ACTIONS: ReadonlyArray<SocialActionDefinition> = [
     requiredBondsAny: ['courting', 'lover', 'spouse', 'consort', 'concubine'],
     consumesItemFromInventory: false,
     nonVerbal: false,
+    countsAsPositiveMomentum: false,
     onSuccess: {
       axisDeltas: { affection: -25, loyalty: -20, resentment: 25 },
-      removeBondKind: 'courting',
+      removeBondRoleTagsAny: [BOND_ROLE_TAG_ROMANTIC],
       addBond: { bondKind: 'ex_partner', strength: 50, reciprocal: true },
       opinionModifier: {
         modifierId: 'broken_heart',
@@ -508,6 +486,7 @@ export const DEFAULT_SOCIAL_ACTIONS: ReadonlyArray<SocialActionDefinition> = [
     requiredAxesMin: { attraction: 20 },
     consumesItemFromInventory: false,
     nonVerbal: false,
+    triggersReproduction: true,
     onSuccess: {
       axisDeltas: { attraction: 15, affection: 12, loyalty: 10 },
       addBond: { bondKind: 'lover', strength: 75, reciprocal: true },
@@ -527,6 +506,9 @@ export const DEFAULT_SOCIAL_ACTIONS: ReadonlyArray<SocialActionDefinition> = [
     eligibilityCategory: 'general',
     skillId: 'intimidate',
     resistanceFacetKey: FacetBindingKey.IntimidationResist,
+    contestPowerAxis: RelationshipAxisKey.Fear,
+    affectsMerchantMarkup: true,
+    memoryCounterKey: 'timesIntimidated',
     baseDc: 12,
     patienceCost: 30,
     cooldownHours: 1,
@@ -547,6 +529,9 @@ export const DEFAULT_SOCIAL_ACTIONS: ReadonlyArray<SocialActionDefinition> = [
     eligibilityCategory: 'general',
     skillId: 'diplomacy',
     resistanceFacetKey: FacetBindingKey.PersuasionResist,
+    contestPowerAxis: RelationshipAxisKey.Respect,
+    affectsMerchantMarkup: true,
+    memoryCounterKey: 'timesTalked',
     baseDc: 12,
     patienceCost: 20,
     cooldownHours: 1,
@@ -598,6 +583,13 @@ export const DEFAULT_SOCIAL_ACTIONS: ReadonlyArray<SocialActionDefinition> = [
     requiresPrivacy: false,
     consumesItemFromInventory: false,
     nonVerbal: true,
+    taming: {
+      requireRulesetSupport: false,
+      baseBondGain: SOOTHE_BEAST_BOND_GAIN,
+      lovedItemBondBonus: 0
+    },
+    replyCategoryOnSuccess: 'beast_soothed',
+    replyCategoryOnFailure: 'beast_wary',
     onSuccess: {
       axisDeltas: { loyalty: 20, affection: 15, fear: -15, resentment: -10 },
       opinionModifier: {
@@ -621,7 +613,14 @@ export const DEFAULT_SOCIAL_ACTIONS: ReadonlyArray<SocialActionDefinition> = [
     cooldownHours: 0,
     requiresPrivacy: false,
     consumesItemFromInventory: true,
+    itemFilterMode: 'target_feed_tags',
+    giftAlwaysSucceeds: true,
     nonVerbal: true,
+    taming: {
+      requireRulesetSupport: false,
+      baseBondGain: FOOD_TAMING_BASE_BOND_GAIN,
+      lovedItemBondBonus: FOOD_TAMING_LOVED_BONUS_GAIN
+    },
     onSuccess: {
       axisDeltas: { loyalty: 18, affection: 18, fear: -12 },
       opinionModifier: {
@@ -643,6 +642,12 @@ export const DEFAULT_SOCIAL_ACTIONS: ReadonlyArray<SocialActionDefinition> = [
     requiresPrivacy: false,
     consumesItemFromInventory: false,
     nonVerbal: true,
+    taming: {
+      rulesetCheckMode: 'wild_empathy',
+      requireRulesetSupport: true,
+      baseBondGain: WILD_EMPATHY_BOND_GAIN,
+      lovedItemBondBonus: 0
+    },
     onSuccess: {
       axisDeltas: { loyalty: 20, affection: 20, fear: -20, resentment: -15 },
       opinionModifier: {
@@ -667,6 +672,12 @@ export const DEFAULT_SOCIAL_ACTIONS: ReadonlyArray<SocialActionDefinition> = [
     requiresPrivacy: false,
     consumesItemFromInventory: false,
     nonVerbal: true,
+    taming: {
+      rulesetCheckMode: 'rear_wild',
+      requireRulesetSupport: false,
+      baseBondGain: 0,
+      lovedItemBondBonus: 0
+    },
     onSuccess: {
       axisDeltas: { loyalty: 35, affection: 25, fear: -25 },
       opinionModifier: {
@@ -693,6 +704,9 @@ export const DEFAULT_SOCIAL_ACTIONS: ReadonlyArray<SocialActionDefinition> = [
     cooldownHours: 2,
     requiresPrivacy: false,
     requiresKnownSecret: true,
+    secretHookAction: 'confront_secret',
+    replyCategoryOnSuccess: 'secret_confront_success',
+    replyCategoryOnFailure: 'secret_confront_fail',
     consumesItemFromInventory: false,
     nonVerbal: false,
     onFailure: {
@@ -708,6 +722,9 @@ export const DEFAULT_SOCIAL_ACTIONS: ReadonlyArray<SocialActionDefinition> = [
     cooldownHours: 0,
     requiresPrivacy: false,
     requiresKnownSecret: true,
+    secretHookAction: 'expose_secret',
+    replyCategoryOnSuccess: 'secret_exposed',
+    replyCategoryOnFailure: 'secret_exposed',
     consumesItemFromInventory: false,
     nonVerbal: false
   },
@@ -720,6 +737,9 @@ export const DEFAULT_SOCIAL_ACTIONS: ReadonlyArray<SocialActionDefinition> = [
     cooldownHours: 0,
     requiresPrivacy: false,
     requiresUsableHook: true,
+    secretHookAction: 'call_in_hook',
+    replyCategoryOnSuccess: 'hook_called_in',
+    replyCategoryOnFailure: 'hook_called_in',
     consumesItemFromInventory: false,
     nonVerbal: false
   }
@@ -1113,12 +1133,59 @@ function consumeOneGiftItemFromInventory(state: GameState, giverId: EntityId, it
   return consumeItemChargeOrRemove(state, giverId, itemEntityId).state;
 }
 
+function applySocialActionBondOutcomeEffects(
+  state: GameState,
+  targetId: EntityId,
+  initiatorId: EntityId,
+  outcomeSpec: Readonly<SocialActionOpinionOutcome> | undefined
+): GameState {
+  if (!outcomeSpec) return state;
+  let nextState = state;
+  const bondTypes = resolveBondTypes(nextState.campaign);
+
+  if (outcomeSpec.removeBondRoleTagsAny && outcomeSpec.removeBondRoleTagsAny.length > 0) {
+    nextState = removeSocialBondsByRoleTags(
+      nextState,
+      targetId,
+      initiatorId,
+      outcomeSpec.removeBondRoleTagsAny,
+      bondTypes
+    );
+    nextState = removeSocialBondsByRoleTags(
+      nextState,
+      initiatorId,
+      targetId,
+      outcomeSpec.removeBondRoleTagsAny,
+      bondTypes
+    );
+  }
+
+  for (const kind of outcomeSpec.removeBondKinds ?? []) {
+    nextState = removeSocialBond(nextState, targetId, initiatorId, kind);
+    nextState = removeSocialBond(nextState, initiatorId, targetId, kind);
+  }
+
+  if (outcomeSpec.addBond) {
+    nextState = addOrUpdateSocialBond(nextState, targetId, initiatorId, {
+      bondKind: outcomeSpec.addBond.bondKind,
+      strength: outcomeSpec.addBond.strength
+    });
+    if (outcomeSpec.addBond.reciprocal) {
+      nextState = addOrUpdateSocialBond(nextState, initiatorId, targetId, {
+        bondKind: outcomeSpec.addBond.bondKind,
+        strength: outcomeSpec.addBond.strength
+      });
+    }
+  }
+
+  return nextState;
+}
+
 function applySocialActionOutcomeEffects(
   state: GameState,
   targetId: EntityId,
   initiatorId: EntityId,
-  outcomeSpec: Readonly<SocialActionOpinionOutcome> | undefined,
-  extraRemoveBondKinds: ReadonlyArray<string> = []
+  outcomeSpec: Readonly<SocialActionOpinionOutcome> | undefined
 ): GameState {
   let nextState = state;
   if (outcomeSpec?.axisDeltas) {
@@ -1139,26 +1206,7 @@ function applySocialActionOutcomeEffects(
     });
   }
 
-  const removeKinds = new Set<string>(extraRemoveBondKinds);
-  if (outcomeSpec?.removeBondKind) removeKinds.add(outcomeSpec.removeBondKind);
-  for (const kind of removeKinds) {
-    nextState = removeSocialBond(nextState, targetId, initiatorId, kind);
-    nextState = removeSocialBond(nextState, initiatorId, targetId, kind);
-  }
-
-  if (outcomeSpec?.addBond) {
-    nextState = addOrUpdateSocialBond(nextState, targetId, initiatorId, {
-      bondKind: outcomeSpec.addBond.bondKind,
-      strength: outcomeSpec.addBond.strength
-    });
-    if (outcomeSpec.addBond.reciprocal) {
-      nextState = addOrUpdateSocialBond(nextState, initiatorId, targetId, {
-        bondKind: outcomeSpec.addBond.bondKind,
-        strength: outcomeSpec.addBond.strength
-      });
-    }
-  }
-
+  nextState = applySocialActionBondOutcomeEffects(nextState, targetId, initiatorId, outcomeSpec);
   nextState = reconcileGrudgeIfForgiven(nextState, targetId, initiatorId);
   return nextState;
 }
@@ -1198,6 +1246,21 @@ function updateActiveDialogueReplyIfPresent(state: GameState, targetId: EntityId
  * @param options Optional gift item or tool metadata.
  * @returns Structured `ExecuteSocialActionResult`.
  */
+interface ValidatedSocialActionPlan {
+  readonly actionDef: SocialActionDefinition;
+  readonly profile: SocialActionBehaviorProfile;
+  readonly patienceState: ReturnType<typeof resolveActorSocialPatience>;
+  readonly initiatorPos: PositionComponent;
+  readonly chosenSecret?: SecretRecord | undefined;
+  readonly chosenHook?: HookRecord | undefined;
+  readonly chosenGift?: GiftableInventoryEntry | undefined;
+  readonly giftAffinity?: 'loved' | 'liked' | 'neutral' | 'disliked' | undefined;
+  readonly giftItemName?: string | undefined;
+  readonly inlineHook?: HookRecord | undefined;
+  readonly inlineHookDcReduction: number;
+  readonly inlineHookPowerBonus: number;
+}
+
 export function executeSocialAction(
   state: GameState,
   initiatorId: EntityId,
@@ -1205,1119 +1268,818 @@ export function executeSocialAction(
   actionId: string,
   options: ExecuteSocialActionOptions = {}
 ): ExecuteSocialActionResult {
-  const actionDef =
-    resolveActorAvailableSocialActions(state, initiatorId, targetId).find((a) => a.id === actionId) ??
-    getSocialActionDefinition(state.campaign, actionId);
-  if (!actionDef) {
-    const msg = `Unknown social action "${actionId}".`;
-    return {
-      state: reportSocialBlocked(state, initiatorId, targetId, 'Unavailable', msg, MessageLogCategory.System),
-      success: false,
-      outcome: 'blocked',
-      replyText: msg,
-      blockedReason: msg,
-      events: []
-    };
-  }
+  const buildBlockedResult = (
+    blockedState: GameState,
+    replyText: string,
+    blockedReason: string
+  ): ExecuteSocialActionResult => ({
+    state: blockedState,
+    success: false,
+    outcome: 'blocked',
+    replyText,
+    blockedReason,
+    events: []
+  });
 
-  // 1. Check intimacyMode & Cartridge Interpersonal Eligibility
-  if (actionDef.eligibilityCategory === 'intimacy' && state.campaign?.rules?.lifeSim?.intimacyMode === 'off') {
-    const reason = 'Intimacy actions are disabled in this campaign.';
-    return {
-      state: reportSocialBlocked(state, initiatorId, targetId, 'Blocked', reason, MessageLogCategory.System),
-      success: false,
-      outcome: 'blocked',
-      replyText: reason,
-      blockedReason: reason,
-      events: []
-    };
-  }
+  let failureOutcome: ExecuteSocialActionResult | undefined;
+  let committedOutcome: ExecuteSocialActionResult | undefined;
 
-  const eligibility = evaluateActorInterpersonalEligibility(
+  const txResult = runValidatedAction<
+    ValidatedSocialActionPlan,
+    { readonly state: GameState; readonly success: boolean; readonly checkOutcome: SocialCheckOutcome }
+  >({
     state,
-    initiatorId,
-    targetId,
-    actionDef.eligibilityCategory
-  );
-  if (!eligibility.allowed) {
-    const reason = eligibility.reason ?? 'That social action is not possible with this target.';
-    return {
-      state: reportSocialBlocked(state, initiatorId, targetId, 'Blocked', reason, MessageLogCategory.System),
-      success: false,
-      outcome: 'blocked',
-      replyText: reason,
-      blockedReason: reason,
-      events: []
-    };
-  }
+    validate: (cleanState) => {
+      const actionDef =
+        resolveActorAvailableSocialActions(cleanState, initiatorId, targetId).find((a) => a.id === actionId) ??
+        getSocialActionDefinition(cleanState.campaign, actionId);
+      if (!actionDef) {
+        const msg = `Unknown social action "${actionId}".`;
+        const blockedState = reportSocialBlocked(
+          cleanState,
+          initiatorId,
+          targetId,
+          'Unavailable',
+          msg,
+          MessageLogCategory.System
+        );
+        failureOutcome = buildBlockedResult(blockedState, msg, msg);
+        return { ok: false, state: blockedState };
+      }
 
-  const contextGate = evaluateSocialActionContextPredicates(state, initiatorId, targetId, actionDef);
-  if (!contextGate.allowed) {
-    const reason = contextGate.blockedReason ?? 'That social action is not currently available.';
-    return {
-      state: reportSocialBlocked(state, initiatorId, targetId, 'Blocked', reason, MessageLogCategory.System),
-      success: false,
-      outcome: 'blocked',
-      replyText: reason,
-      blockedReason: reason,
-      events: []
-    };
-  }
+      const profile = resolveSocialActionBehaviorProfile(actionDef);
 
-  // 2. Check URR Social Patience & Lockout
-  const patienceState = resolveActorSocialPatience(state, targetId, initiatorId);
-  if (actionDef.patienceCost > 0 && (patienceState.isExhaustedLockout || patienceState.currentPatience <= 0)) {
-    const composed = composeProceduralDialogueLine(state, targetId, initiatorId, 'patience_exhausted', {
-      socialActionId: actionId,
-      actionOutcome: 'rejected'
-    });
-    const nextState = reportSocialBlocked(
-      state,
-      initiatorId,
-      targetId,
-      'No Patience',
-      composed.text,
-      MessageLogCategory.Flavor,
-      true
-    );
-    return {
-      state: nextState,
-      success: false,
-      outcome: 'blocked',
-      replyText: composed.text,
-      blockedReason: 'Their social patience is exhausted for now.',
-      events: []
-    };
-  }
-
-  // 3. Check Per-Action Cooldown
-  const cooldownUntil = patienceState.edge?.actionCooldownsUntilHour?.[actionId];
-  if (cooldownUntil !== undefined && patienceState.currentHour < cooldownUntil) {
-    const remaining = cooldownUntil - patienceState.currentHour;
-    const reason = `${actionDef.name} is on cooldown (${remaining}h remaining).`;
-    const nextState = reportSocialBlocked(
-      state,
-      initiatorId,
-      targetId,
-      'On Cooldown',
-      reason,
-      MessageLogCategory.System,
-      true
-    );
-    return {
-      state: nextState,
-      success: false,
-      outcome: 'blocked',
-      replyText: reason,
-      blockedReason: reason,
-      events: []
-    };
-  }
-
-  const initiatorPos = (getComponent(state, initiatorId, ComponentType.Position) as PositionComponent | undefined) ??
-    (getComponent(state, targetId, ComponentType.Position) as PositionComponent | undefined) ?? {
-      type: ComponentType.Position,
-      x: 0,
-      y: 0,
-      z: 0
-    };
-
-  // 4. Check Spatial Privacy (`requiresPrivacy`)
-  if (actionDef.requiresPrivacy) {
-    const privacy = evaluateLocationPrivacy(state, state.currentAreaId, initiatorPos, [initiatorId, targetId]);
-    if (!privacy.isPrivate) {
-      const composed = composeProceduralDialogueLine(state, targetId, initiatorId, 'privacy_refusal', {
-        socialActionId: actionId,
-        actionOutcome: 'rejected'
-      });
-      const nextState = reportSocialBlocked(
-        state,
-        initiatorId,
-        targetId,
-        'Not Private',
-        composed.text,
-        MessageLogCategory.Flavor,
-        true
-      );
-      return {
-        state: nextState,
-        success: false,
-        outcome: 'blocked',
-        replyText: composed.text,
-        blockedReason: privacy.reason ?? 'Requires a private location away from witnesses.',
-        events: []
-      };
-    }
-  }
-
-  // 5. Check Momentum, Opinion, Axis & Bond Prerequisites
-  if (actionDef.minEncounterMomentum !== undefined) {
-    const momentum = patienceState.edge?.encounterPositiveMomentum ?? 0;
-    if (momentum < actionDef.minEncounterMomentum) {
-      const composed = composeProceduralDialogueLine(state, targetId, initiatorId, 'social_reject', {
-        socialActionId: actionId,
-        actionOutcome: 'rejected'
-      });
-      const nextState = reportSocialBlocked(
-        state,
-        initiatorId,
-        targetId,
-        'Low Rapport',
-        composed.text,
-        MessageLogCategory.Flavor,
-        true
-      );
-      return {
-        state: nextState,
-        success: false,
-        outcome: 'blocked',
-        replyText: composed.text,
-        blockedReason: `Requires ${actionDef.minEncounterMomentum} positive interactions first.`,
-        events: []
-      };
-    }
-  }
-
-  const currentOpinion = computeDirectedOpinion(state, targetId, initiatorId);
-  if (actionDef.minOpinion !== undefined && currentOpinion.total < actionDef.minOpinion) {
-    const composed = composeProceduralDialogueLine(state, targetId, initiatorId, 'social_reject', {
-      socialActionId: actionId,
-      actionOutcome: 'rejected'
-    });
-    const nextState = reportSocialBlocked(
-      state,
-      initiatorId,
-      targetId,
-      'Not Trusted',
-      composed.text,
-      MessageLogCategory.Flavor,
-      true
-    );
-    return {
-      state: nextState,
-      success: false,
-      outcome: 'blocked',
-      replyText: composed.text,
-      blockedReason: 'Their opinion of you is not yet high enough.',
-      events: []
-    };
-  }
-
-  if (actionDef.requiredAxesMin) {
-    const axes = patienceState.edge?.axes ?? {};
-    for (const [axisKey, minVal] of Object.entries(actionDef.requiredAxesMin)) {
-      if ((axes[axisKey] ?? 0) < minVal) {
-        const composed = composeProceduralDialogueLine(state, targetId, initiatorId, 'social_reject', {
-          socialActionId: actionId,
-          actionOutcome: 'rejected'
-        });
-        const nextState = reportSocialBlocked(
-          state,
+      if (actionDef.eligibilityCategory === 'intimacy' && cleanState.campaign?.rules?.lifeSim?.intimacyMode === 'off') {
+        const reason = 'Intimacy actions are disabled in this campaign.';
+        const blockedState = reportSocialBlocked(
+          cleanState,
           initiatorId,
           targetId,
           'Blocked',
+          reason,
+          MessageLogCategory.System
+        );
+        failureOutcome = buildBlockedResult(blockedState, reason, reason);
+        return { ok: false, state: blockedState };
+      }
+
+      const eligibility = evaluateActorInterpersonalEligibility(
+        cleanState,
+        initiatorId,
+        targetId,
+        actionDef.eligibilityCategory
+      );
+      if (!eligibility.allowed) {
+        const reason = eligibility.reason ?? 'That social action is not possible with this target.';
+        const blockedState = reportSocialBlocked(
+          cleanState,
+          initiatorId,
+          targetId,
+          'Blocked',
+          reason,
+          MessageLogCategory.System
+        );
+        failureOutcome = buildBlockedResult(blockedState, reason, reason);
+        return { ok: false, state: blockedState };
+      }
+
+      const contextGate = evaluateSocialActionContextPredicates(cleanState, initiatorId, targetId, actionDef);
+      if (!contextGate.allowed) {
+        const reason = contextGate.blockedReason ?? 'That social action is not currently available.';
+        const blockedState = reportSocialBlocked(
+          cleanState,
+          initiatorId,
+          targetId,
+          'Blocked',
+          reason,
+          MessageLogCategory.System
+        );
+        failureOutcome = buildBlockedResult(blockedState, reason, reason);
+        return { ok: false, state: blockedState };
+      }
+
+      const patienceState = resolveActorSocialPatience(cleanState, targetId, initiatorId);
+      if (actionDef.patienceCost > 0 && (patienceState.isExhaustedLockout || patienceState.currentPatience <= 0)) {
+        const composed = composeProceduralDialogueLine(cleanState, targetId, initiatorId, 'patience_exhausted', {
+          socialActionId: actionId,
+          actionOutcome: 'rejected'
+        });
+        const blockedState = reportSocialBlocked(
+          cleanState,
+          initiatorId,
+          targetId,
+          'No Patience',
           composed.text,
           MessageLogCategory.Flavor,
           true
         );
-        return {
-          state: nextState,
-          success: false,
-          outcome: 'blocked',
-          replyText: composed.text,
-          blockedReason: `Requires higher ${axisKey} (${minVal}+).`,
-          events: []
-        };
+        failureOutcome = buildBlockedResult(blockedState, composed.text, 'Their social patience is exhausted for now.');
+        return { ok: false, state: blockedState };
       }
-    }
-  }
 
-  if (actionDef.requiredAxesMax) {
-    const axes = patienceState.edge?.axes ?? {};
-    for (const [axisKey, maxVal] of Object.entries(actionDef.requiredAxesMax)) {
-      if ((axes[axisKey] ?? 0) > maxVal) {
-        const composed = composeProceduralDialogueLine(state, targetId, initiatorId, 'social_reject', {
-          socialActionId: actionId,
-          actionOutcome: 'rejected'
-        });
-        const nextState = reportSocialBlocked(
-          state,
+      const cooldownUntil = patienceState.edge?.actionCooldownsUntilHour?.[actionId];
+      if (cooldownUntil !== undefined && patienceState.currentHour < cooldownUntil) {
+        const remaining = cooldownUntil - patienceState.currentHour;
+        const reason = `${actionDef.name} is on cooldown (${remaining}h remaining).`;
+        const blockedState = reportSocialBlocked(
+          cleanState,
           initiatorId,
           targetId,
-          'Blocked',
-          composed.text,
-          MessageLogCategory.Flavor,
-          true
-        );
-        return {
-          state: nextState,
-          success: false,
-          outcome: 'blocked',
-          replyText: composed.text,
-          blockedReason: `Requires lower ${axisKey} (${maxVal} or below).`,
-          events: []
-        };
-      }
-    }
-  }
-
-  const currentBonds = getSocialBonds(state, targetId, initiatorId).map((b) => b.bondKind);
-  if (
-    actionDef.requiredBondsAny &&
-    actionDef.requiredBondsAny.length > 0 &&
-    !actionDef.requiredBondsAny.some((b) => currentBonds.includes(b))
-  ) {
-    const reason = `Requires an existing bond (${actionDef.requiredBondsAny.join(' or ')}).`;
-    const nextState = reportSocialBlocked(
-      state,
-      initiatorId,
-      targetId,
-      'No Bond',
-      reason,
-      MessageLogCategory.System,
-      true
-    );
-    return {
-      state: nextState,
-      success: false,
-      outcome: 'blocked',
-      replyText: reason,
-      blockedReason: reason,
-      events: []
-    };
-  }
-
-  let nextState = state;
-  let giftAffinity: 'loved' | 'liked' | 'neutral' | 'disliked' | undefined;
-  let giftItemName: string | undefined;
-
-  // 5b. Check Secret / Hook Action Prerequisites
-  let chosenSecret: SecretRecord | undefined;
-  if (actionDef.requiresKnownSecret) {
-    const knownSecrets = getKnownUnexposedSecretsAbout(nextState, initiatorId, targetId);
-    chosenSecret =
-      (options.secretId !== undefined ? knownSecrets.find((s) => s.secretId === options.secretId) : undefined) ??
-      knownSecrets[0];
-    if (!chosenSecret) {
-      const reason = 'You know no unexposed secret about them.';
-      nextState = reportSocialBlocked(
-        nextState,
-        initiatorId,
-        targetId,
-        'No Secret',
-        reason,
-        MessageLogCategory.System,
-        true
-      );
-      return {
-        state: nextState,
-        success: false,
-        outcome: 'blocked',
-        replyText: reason,
-        blockedReason: reason,
-        events: []
-      };
-    }
-  }
-
-  let chosenHook: HookRecord | undefined;
-  if (actionDef.requiresUsableHook) {
-    const usableHooks = getUsableHooksBetween(nextState, initiatorId, targetId);
-    chosenHook =
-      (options.useHookId !== undefined ? usableHooks.find((h) => h.hookId === options.useHookId) : undefined) ??
-      getStrongestUsableHook(nextState, initiatorId, targetId);
-    if (!chosenHook) {
-      const reason = 'You hold no usable leverage over them.';
-      nextState = reportSocialBlocked(
-        nextState,
-        initiatorId,
-        targetId,
-        'No Leverage',
-        reason,
-        MessageLogCategory.System,
-        true
-      );
-      return {
-        state: nextState,
-        success: false,
-        outcome: 'blocked',
-        replyText: reason,
-        blockedReason: reason,
-        events: []
-      };
-    }
-  }
-
-  // 6. Handle Gift / Feed Item Consumption & Tag Affinity Matching
-  if (actionDef.consumesItemFromInventory) {
-    const rawGiftable = getGiftableInventoryItems(nextState, initiatorId);
-    let giftable = rawGiftable;
-    if (actionId === 'feed_wild_beast') {
-      const targetTplId = (getComponent(nextState, targetId, ComponentType.Template) as TemplateComponent | undefined)
-        ?.templateId;
-      const feedTags = targetTplId
-        ? (nextState.campaign.entities[targetTplId]?.tamingProfile?.feedTags ?? ['food', 'edible'])
-        : ['food', 'edible'];
-      giftable = rawGiftable.filter((item) => item.tags.some((t) => feedTags.includes(t)));
-    }
-    const chosenGift =
-      (options.giftItemEntityId !== undefined
-        ? giftable.find((g) => g.itemEntityId === options.giftItemEntityId)
-        : undefined) ??
-      (options.giftItemId !== undefined
-        ? giftable.find(
-            (g) => g.itemId === String(options.giftItemId) || String(g.itemEntityId) === String(options.giftItemId)
-          )
-        : undefined) ??
-      giftable[0];
-
-    if (!chosenGift) {
-      const reason =
-        actionId === 'feed_wild_beast'
-          ? 'You have no suitable food item to feed this creature.'
-          : 'You have no suitable gift item in your inventory.';
-      nextState = reportSocialBlocked(
-        nextState,
-        initiatorId,
-        targetId,
-        actionId === 'feed_wild_beast' ? 'No Food' : 'No Gift',
-        reason,
-        MessageLogCategory.System,
-        true
-      );
-      return {
-        state: nextState,
-        success: false,
-        outcome: 'blocked',
-        replyText: reason,
-        blockedReason: reason,
-        events: []
-      };
-    }
-
-    giftItemName = chosenGift.displayName;
-    giftAffinity = evaluateGiftTagAffinity(nextState, targetId, chosenGift.tags);
-    nextState = consumeOneGiftItemFromInventory(nextState, initiatorId, chosenGift.itemEntityId);
-  }
-
-  // 7. Resolve Skill Check, Ruleset Taming Check, or Facet-Weighted Contest (with optional inline hook leverage bonus)
-  let actionSucceeded = true;
-  let skillBreakdownPrefix = '';
-  let inlineHookDcReduction = 0;
-  let inlineHookPowerBonus = 0;
-  let rulesetTamingBondDelta: number | undefined;
-  let rulesetTamingDomesticated: boolean | undefined;
-
-  if (options.useHookId !== undefined && actionId !== 'call_in_hook') {
-    const usableHook = getUsableHooksBetween(nextState, initiatorId, targetId).find(
-      (h) => h.hookId === options.useHookId
-    );
-    if (usableHook) {
-      const consumed = consumeHook(nextState, usableHook.hookId);
-      if (consumed.consumed) {
-        nextState = consumed.state;
-        const bonuses = getHookSocialCheckBonuses(usableHook);
-        inlineHookDcReduction = bonuses.dcReduction;
-        inlineHookPowerBonus = bonuses.contestPowerBonus;
-      }
-    }
-  }
-
-  if (actionId === 'wild_empathy' || actionId === 'rear_wild_beast') {
-    const activeRuleset = getActiveRuleset(nextState);
-    const mode = actionId === 'wild_empathy' ? 'wild_empathy' : 'rear_wild';
-    if (activeRuleset.resolveTamingCheck) {
-      const tamingRes = activeRuleset.resolveTamingCheck(nextState, initiatorId, targetId, mode);
-      nextState = tamingRes.state;
-      if (tamingRes.allowed === false) {
-        const reason = tamingRes.blockedReason ?? tamingRes.message ?? 'Cannot perform this taming action.';
-        nextState = reportSocialBlocked(
-          nextState,
-          initiatorId,
-          targetId,
-          'Cannot Tame',
+          'On Cooldown',
           reason,
           MessageLogCategory.System,
           true
         );
-        return {
-          state: nextState,
-          success: false,
-          outcome: 'blocked',
-          replyText: reason,
-          blockedReason: reason,
-          events: []
-        };
+        failureOutcome = buildBlockedResult(blockedState, reason, reason);
+        return { ok: false, state: blockedState };
       }
-      actionSucceeded = tamingRes.success;
-      skillBreakdownPrefix = tamingRes.message;
-      rulesetTamingBondDelta = tamingRes.bondDelta;
-      rulesetTamingDomesticated = tamingRes.domesticated;
-    } else if (actionId === 'wild_empathy') {
-      const reason = 'This ruleset does not support Wild Empathy.';
-      nextState = reportSocialBlocked(
-        nextState,
-        initiatorId,
-        targetId,
-        'Cannot Tame',
-        reason,
-        MessageLogCategory.System,
-        true
-      );
-      return {
-        state: nextState,
-        success: false,
-        outcome: 'blocked',
-        replyText: reason,
-        blockedReason: reason,
-        events: []
-      };
-    } else {
-      const roll = Math.floor(rng.getUniform() * SOCIAL_RNG_ROLL_RANGE) + 1;
-      actionSucceeded = roll >= 10;
-      rulesetTamingDomesticated = actionSucceeded;
-    }
-  } else if (actionDef.consumesItemFromInventory && giftAffinity !== undefined) {
-    actionSucceeded = actionId === 'feed_wild_beast' ? true : giftAffinity !== 'disliked';
-  } else if (actionDef.skillId !== undefined || actionDef.resistanceFacetKey !== undefined) {
-    const npcMemory = getComponent(nextState, targetId, ComponentType.Memory) as MemoryComponent | undefined;
-    const initiatorTraits = getComponent(nextState, initiatorId, ComponentType.Traits) as TraitsComponent | undefined;
-    const traitBonus = resolveSocialTraitBonus(initiatorTraits?.traits, nextState.campaign.rules.psychology, actionId);
-    const resistKey =
-      actionDef.resistanceFacetKey === FacetBindingKey.IntimidationResist
-        ? FacetBindingKey.IntimidationResist
-        : actionDef.resistanceFacetKey === FacetBindingKey.PersuasionResist
-          ? FacetBindingKey.PersuasionResist
-          : undefined;
-    const npcResistance =
-      resistKey !== undefined
-        ? resolveBoundFacetValue(npcMemory?.facets, nextState.campaign.rules.psychology, resistKey)
-        : DEFAULT_FACET_NEUTRAL;
 
-    const baseDc = actionDef.baseDc ?? 12;
-    const activeRuleset = getActiveRuleset(nextState);
-    if (actionDef.skillId !== undefined && activeRuleset.evaluateDialogueSkillCheck) {
-      let typeDcDelta = 0;
-      if (actionDef.differentCreatureTypeDcDelta !== undefined && actionDef.differentCreatureTypeDcDelta !== 0) {
-        const initTypes = Array.from(collectActorCombinedSemanticTags(nextState, initiatorId)).filter((t) =>
-          t.startsWith('type:')
-        );
-        const targetTypes = Array.from(collectActorCombinedSemanticTags(nextState, targetId)).filter((t) =>
-          t.startsWith('type:')
-        );
-        if (initTypes.length > 0 && targetTypes.length > 0 && !initTypes.some((t) => targetTypes.includes(t))) {
-          typeDcDelta = actionDef.differentCreatureTypeDcDelta;
+      const initiatorPos = (getComponent(cleanState, initiatorId, ComponentType.Position) as
+        PositionComponent | undefined) ??
+        (getComponent(cleanState, targetId, ComponentType.Position) as PositionComponent | undefined) ?? {
+          type: ComponentType.Position,
+          x: 0,
+          y: 0,
+          z: 0
+        };
+
+      if (actionDef.requiresPrivacy) {
+        const privacy = evaluateLocationPrivacy(cleanState, cleanState.currentAreaId, initiatorPos, [
+          initiatorId,
+          targetId
+        ]);
+        if (!privacy.isPrivate) {
+          const composed = composeProceduralDialogueLine(cleanState, targetId, initiatorId, 'privacy_refusal', {
+            socialActionId: actionId,
+            actionOutcome: 'rejected'
+          });
+          const blockedState = reportSocialBlocked(
+            cleanState,
+            initiatorId,
+            targetId,
+            'Not Private',
+            composed.text,
+            MessageLogCategory.Flavor,
+            true
+          );
+          failureOutcome = buildBlockedResult(
+            blockedState,
+            composed.text,
+            privacy.reason ?? 'Requires a private location away from witnesses.'
+          );
+          return { ok: false, state: blockedState };
         }
       }
-      const startingAttitude = resolveEffectiveActorAttitude(nextState, targetId, initiatorId).attitude;
-      const facetDcOffset = Math.round((npcResistance - DEFAULT_FACET_NEUTRAL - traitBonus) / 5);
-      const effectiveDc = Math.max(
-        MIN_EFFECTIVE_SOCIAL_DC,
-        baseDc + facetDcOffset - inlineHookDcReduction + typeDcDelta
-      );
-      const checkRes = activeRuleset.evaluateDialogueSkillCheck(
-        nextState,
-        initiatorId,
-        targetId,
-        actionDef.skillId,
-        effectiveDc
-      );
-      nextState = checkRes.state;
-      actionSucceeded = checkRes.success;
-      skillBreakdownPrefix = checkRes.breakdown;
 
-      if (
-        (actionDef.dcFormula === 'diplomacy_attitude_ladder' || actionDef.temporaryAttitudeShift !== undefined) &&
-        activeRuleset.resolveSocialAttitudeShift
-      ) {
-        const shiftOutcome = activeRuleset.resolveSocialAttitudeShift(nextState, {
-          actorId: initiatorId,
-          targetId,
-          actionDef,
-          checkTotal: checkRes.rollTotal,
-          startingAttitude
+      if (actionDef.minEncounterMomentum !== undefined) {
+        const momentum = patienceState.edge?.encounterPositiveMomentum ?? 0;
+        if (momentum < actionDef.minEncounterMomentum) {
+          const composed = composeProceduralDialogueLine(cleanState, targetId, initiatorId, 'social_reject', {
+            socialActionId: actionId,
+            actionOutcome: 'rejected'
+          });
+          const blockedState = reportSocialBlocked(
+            cleanState,
+            initiatorId,
+            targetId,
+            'Low Rapport',
+            composed.text,
+            MessageLogCategory.Flavor,
+            true
+          );
+          failureOutcome = buildBlockedResult(
+            blockedState,
+            composed.text,
+            `Requires ${actionDef.minEncounterMomentum} positive interactions first.`
+          );
+          return { ok: false, state: blockedState };
+        }
+      }
+
+      const currentOpinion = computeDirectedOpinion(cleanState, targetId, initiatorId);
+      if (actionDef.minOpinion !== undefined && currentOpinion.total < actionDef.minOpinion) {
+        const composed = composeProceduralDialogueLine(cleanState, targetId, initiatorId, 'social_reject', {
+          socialActionId: actionId,
+          actionOutcome: 'rejected'
         });
-        if (shiftOutcome) {
-          actionSucceeded = shiftOutcome.success;
-          if (shiftOutcome.shiftedAttitude !== undefined && actionDef.temporaryAttitudeShift !== undefined) {
-            const appliedTurn = nextState.globalTurn ?? 0;
-            const expiresAtTurn = appliedTurn + actionDef.temporaryAttitudeShift.durationTurns;
-            const postDuration =
-              shiftOutcome.postExpiryDurationTurns ?? actionDef.temporaryAttitudeShift.postExpiryDurationTurns;
-            const postExpiryExpiresAtTurn =
-              shiftOutcome.postExpiryAttitude !== undefined && postDuration !== undefined
-                ? expiresAtTurn + postDuration
-                : undefined;
-            nextState = addTemporaryAttitudeShift(nextState, targetId, initiatorId, {
-              shiftId: `action:${actionDef.id}`,
-              label: actionDef.name,
-              appliedTurn,
-              expiresAtTurn,
-              startingAttitude,
-              shiftedAttitude: shiftOutcome.shiftedAttitude,
-              ...(shiftOutcome.postExpiryAttitude !== undefined
-                ? { postExpiryAttitude: shiftOutcome.postExpiryAttitude }
-                : {}),
-              ...(postExpiryExpiresAtTurn !== undefined ? { postExpiryExpiresAtTurn } : {})
+        const blockedState = reportSocialBlocked(
+          cleanState,
+          initiatorId,
+          targetId,
+          'Not Trusted',
+          composed.text,
+          MessageLogCategory.Flavor,
+          true
+        );
+        failureOutcome = buildBlockedResult(
+          blockedState,
+          composed.text,
+          'Their opinion of you is not yet high enough.'
+        );
+        return { ok: false, state: blockedState };
+      }
+
+      if (actionDef.requiredAxesMin) {
+        const axes = patienceState.edge?.axes ?? {};
+        for (const [axisKey, minVal] of Object.entries(actionDef.requiredAxesMin)) {
+          if ((axes[axisKey] ?? 0) < minVal) {
+            const composed = composeProceduralDialogueLine(cleanState, targetId, initiatorId, 'social_reject', {
+              socialActionId: actionId,
+              actionOutcome: 'rejected'
             });
+            const blockedState = reportSocialBlocked(
+              cleanState,
+              initiatorId,
+              targetId,
+              'Blocked',
+              composed.text,
+              MessageLogCategory.Flavor,
+              true
+            );
+            failureOutcome = buildBlockedResult(
+              blockedState,
+              composed.text,
+              `Requires higher ${axisKey} (${minVal}+).`
+            );
+            return { ok: false, state: blockedState };
           }
         }
       }
-    } else {
-      let initiatorPower = SOCIAL_CONTEST_BASE_POWER + inlineHookPowerBonus;
-      initiatorPower += getEffectiveStandingBetween(nextState, targetId, initiatorId);
-      initiatorPower += traitBonus;
 
-      const axes = patienceState.edge?.axes ?? {};
-      if (actionId === 'intimidate') {
-        const fear = axes[RelationshipAxisKey.Fear] ?? 0;
-        if (fear > 0) initiatorPower += fear * SOCIAL_AXIS_POWER_WEIGHT;
-      } else if (actionId === 'persuade') {
-        const respect = axes[RelationshipAxisKey.Respect] ?? 0;
-        if (respect > 0) initiatorPower += respect * SOCIAL_AXIS_POWER_WEIGHT;
+      if (actionDef.requiredAxesMax) {
+        const axes = patienceState.edge?.axes ?? {};
+        for (const [axisKey, maxVal] of Object.entries(actionDef.requiredAxesMax)) {
+          if ((axes[axisKey] ?? 0) > maxVal) {
+            const composed = composeProceduralDialogueLine(cleanState, targetId, initiatorId, 'social_reject', {
+              socialActionId: actionId,
+              actionOutcome: 'rejected'
+            });
+            const blockedState = reportSocialBlocked(
+              cleanState,
+              initiatorId,
+              targetId,
+              'Blocked',
+              composed.text,
+              MessageLogCategory.Flavor,
+              true
+            );
+            failureOutcome = buildBlockedResult(
+              blockedState,
+              composed.text,
+              `Requires lower ${axisKey} (${maxVal} or below).`
+            );
+            return { ok: false, state: blockedState };
+          }
+        }
       }
 
-      const roll = rng.getUniform() * SOCIAL_RNG_ROLL_RANGE;
-      actionSucceeded = initiatorPower + roll >= npcResistance;
-    }
-  }
+      const currentBonds = getSocialBonds(cleanState, targetId, initiatorId).map((b) => b.bondKind);
+      if (
+        actionDef.requiredBondsAny &&
+        actionDef.requiredBondsAny.length > 0 &&
+        !actionDef.requiredBondsAny.some((b) => currentBonds.includes(b))
+      ) {
+        const reason = `Requires an existing bond (${actionDef.requiredBondsAny.join(' or ')}).`;
+        const blockedState = reportSocialBlocked(
+          cleanState,
+          initiatorId,
+          targetId,
+          'No Bond',
+          reason,
+          MessageLogCategory.System,
+          true
+        );
+        failureOutcome = buildBlockedResult(blockedState, reason, reason);
+        return { ok: false, state: blockedState };
+      }
 
-  // 8. Evaluate Multi-Dimensional Bond Exclusivity Breaches BEFORE mutating new bonds so existing dyad count is accurate
-  const detectedBreaches =
-    actionSucceeded && actionDef.exclusivityDimension !== undefined
-      ? evaluateActorBondExclusivityBreaches(nextState, initiatorId, targetId, actionDef.exclusivityDimension)
-      : [];
+      let chosenSecret: SecretRecord | undefined;
+      if (actionDef.requiresKnownSecret) {
+        const knownSecrets = getKnownUnexposedSecretsAbout(cleanState, initiatorId, targetId);
+        chosenSecret =
+          (options.secretId !== undefined ? knownSecrets.find((s) => s.secretId === options.secretId) : undefined) ??
+          knownSecrets[0];
+        if (!chosenSecret) {
+          const reason = 'You know no unexposed secret about them.';
+          const blockedState = reportSocialBlocked(
+            cleanState,
+            initiatorId,
+            targetId,
+            'No Secret',
+            reason,
+            MessageLogCategory.System,
+            true
+          );
+          failureOutcome = buildBlockedResult(blockedState, reason, reason);
+          return { ok: false, state: blockedState };
+        }
+      }
 
-  // 9. Apply Axis Deltas, Opinion Modifiers, Bond Changes & Session Markup
-  if (actionDef.consumesItemFromInventory && giftAffinity !== undefined) {
-    if (giftAffinity === 'loved') {
-      nextState = adjustDirectedSocialAxis(
-        nextState,
-        targetId,
+      let chosenHook: HookRecord | undefined;
+      if (actionDef.requiresUsableHook) {
+        const usableHooks = getUsableHooksBetween(cleanState, initiatorId, targetId);
+        chosenHook =
+          (options.useHookId !== undefined ? usableHooks.find((h) => h.hookId === options.useHookId) : undefined) ??
+          getStrongestUsableHook(cleanState, initiatorId, targetId);
+        if (!chosenHook) {
+          const reason = 'You hold no usable leverage over them.';
+          const blockedState = reportSocialBlocked(
+            cleanState,
+            initiatorId,
+            targetId,
+            'No Leverage',
+            reason,
+            MessageLogCategory.System,
+            true
+          );
+          failureOutcome = buildBlockedResult(blockedState, reason, reason);
+          return { ok: false, state: blockedState };
+        }
+      }
+
+      let chosenGift: GiftableInventoryEntry | undefined;
+      let giftAffinity: 'loved' | 'liked' | 'neutral' | 'disliked' | undefined;
+      let giftItemName: string | undefined;
+      if (profile.consumesItemFromInventory) {
+        const filterStrategy = ITEM_FILTER_STRATEGIES[profile.itemFilterMode];
+        const rawGiftable = getGiftableInventoryItems(cleanState, initiatorId);
+        const giftable = filterStrategy.filterItems(cleanState, targetId, rawGiftable);
+        chosenGift =
+          (options.giftItemEntityId !== undefined
+            ? giftable.find((g) => g.itemEntityId === options.giftItemEntityId)
+            : undefined) ??
+          (options.giftItemId !== undefined
+            ? giftable.find(
+                (g) => g.itemId === String(options.giftItemId) || String(g.itemEntityId) === String(options.giftItemId)
+              )
+            : undefined) ??
+          giftable[0];
+
+        if (!chosenGift) {
+          const blockedState = reportSocialBlocked(
+            cleanState,
+            initiatorId,
+            targetId,
+            filterStrategy.missingHeadText,
+            filterStrategy.missingReason,
+            MessageLogCategory.System,
+            true
+          );
+          failureOutcome = buildBlockedResult(blockedState, filterStrategy.missingReason, filterStrategy.missingReason);
+          return { ok: false, state: blockedState };
+        }
+
+        giftItemName = chosenGift.displayName;
+        giftAffinity = evaluateGiftTagAffinity(cleanState, targetId, chosenGift.tags);
+      }
+
+      let inlineHook: HookRecord | undefined;
+      let inlineHookDcReduction = 0;
+      let inlineHookPowerBonus = 0;
+      const allowsInlineHookBoost = profile.secretHookAction
+        ? SECRET_HOOK_ACTION_HANDLERS[profile.secretHookAction].allowsInlineHookBoost
+        : true;
+      if (options.useHookId !== undefined && allowsInlineHookBoost) {
+        const usableHook = getUsableHooksBetween(cleanState, initiatorId, targetId).find(
+          (h) => h.hookId === options.useHookId
+        );
+        if (usableHook) {
+          inlineHook = usableHook;
+          const bonuses = getHookSocialCheckBonuses(usableHook);
+          inlineHookDcReduction = bonuses.dcReduction;
+          inlineHookPowerBonus = bonuses.contestPowerBonus;
+        }
+      }
+
+      return {
+        ok: true,
+        plan: {
+          actionDef,
+          profile,
+          patienceState,
+          initiatorPos,
+          ...(chosenSecret !== undefined ? { chosenSecret } : {}),
+          ...(chosenHook !== undefined ? { chosenHook } : {}),
+          ...(chosenGift !== undefined ? { chosenGift } : {}),
+          ...(giftAffinity !== undefined ? { giftAffinity } : {}),
+          ...(giftItemName !== undefined ? { giftItemName } : {}),
+          ...(inlineHook !== undefined ? { inlineHook } : {}),
+          inlineHookDcReduction,
+          inlineHookPowerBonus
+        }
+      };
+    },
+    execute: (cleanState, plan) => {
+      const strategy = resolveSocialCheckStrategy(plan.profile, plan.actionDef, plan.giftAffinity !== undefined);
+      const checkOutcome = strategy.resolve(cleanState, {
         initiatorId,
-        RelationshipAxisKey.Affection,
-        GIFT_LOVED_AFFECTION_DELTA
-      );
-      nextState = addOpinionModifier(nextState, targetId, initiatorId, {
-        modifierId: 'gift_loved',
-        label: `Loved gift (${giftItemName ?? 'gift'})`,
-        value: GIFT_LOVED_OPINION_DELTA,
-        decayPerDay: DEFAULT_GIFT_OPINION_DECAY_PER_DAY,
-        maxStacks: 3
+        targetId,
+        actionDef: plan.actionDef,
+        profile: plan.profile,
+        ...(plan.giftAffinity !== undefined ? { giftAffinity: plan.giftAffinity } : {}),
+        inlineHookDcReduction: plan.inlineHookDcReduction,
+        inlineHookPowerBonus: plan.inlineHookPowerBonus,
+        edgeAxes: plan.patienceState.edge?.axes ?? {},
+        targetStanding: getEffectiveStandingBetween(cleanState, targetId, initiatorId),
+        combinedSelfTagsInitiator: collectActorCombinedSemanticTags(cleanState, initiatorId),
+        combinedSelfTagsTarget: collectActorCombinedSemanticTags(cleanState, targetId)
       });
-      nextState = reconcileGrudgeIfForgiven(nextState, targetId, initiatorId);
-    } else if (giftAffinity === 'liked' || giftAffinity === 'neutral') {
-      nextState = adjustDirectedSocialAxis(
-        nextState,
-        targetId,
-        initiatorId,
-        RelationshipAxisKey.Affection,
-        GIFT_LIKED_AFFECTION_DELTA
-      );
-      nextState = addOpinionModifier(nextState, targetId, initiatorId, {
-        modifierId: 'gift_liked',
-        label: `Thoughtful gift (${giftItemName ?? 'gift'})`,
-        value: GIFT_LIKED_OPINION_DELTA,
-        decayPerDay: DEFAULT_GIFT_OPINION_DECAY_PER_DAY,
-        maxStacks: 3
-      });
-      nextState = reconcileGrudgeIfForgiven(nextState, targetId, initiatorId);
-    } else {
-      nextState = adjustDirectedSocialAxis(
-        nextState,
-        targetId,
-        initiatorId,
-        RelationshipAxisKey.Affection,
-        GIFT_DISLIKED_AFFECTION_DELTA
-      );
-      nextState = adjustDirectedSocialAxis(
-        nextState,
-        targetId,
-        initiatorId,
-        RelationshipAxisKey.Resentment,
-        GIFT_DISLIKED_RESENTMENT_DELTA
-      );
-      nextState = addOpinionModifier(nextState, targetId, initiatorId, {
-        modifierId: 'gift_disliked',
-        label: `Offensive gift (${giftItemName ?? 'gift'})`,
-        value: GIFT_DISLIKED_OPINION_DELTA,
-        decayPerDay: DEFAULT_GIFT_OPINION_DECAY_PER_DAY,
-        maxStacks: 3
-      });
-    }
-  } else {
-    const extraRemoveBonds = actionId === 'break_up' ? ['courting', 'lover', 'spouse', 'consort', 'concubine'] : [];
-    nextState = applySocialActionOutcomeEffects(
-      nextState,
-      targetId,
-      initiatorId,
-      actionSucceeded ? actionDef.onSuccess : actionDef.onFailure,
-      actionSucceeded ? extraRemoveBonds : []
-    );
-  }
 
-  // 9b. Secret & Hook Specialized Action Outcomes (M206)
-  const extraEvents: GameEvent[] = [];
-  let specialReplyNote = '';
+      if (!checkOutcome.allowed) {
+        const reason = checkOutcome.blockedReason ?? 'That social action is blocked.';
+        const blockedState = reportSocialBlocked(
+          checkOutcome.state,
+          initiatorId,
+          targetId,
+          checkOutcome.blockedHeadText ?? 'Blocked',
+          reason,
+          MessageLogCategory.System,
+          true
+        );
+        failureOutcome = buildBlockedResult(blockedState, reason, reason);
+        return { state: blockedState, success: false, checkOutcome };
+      }
 
-  if (actionId === 'confront_secret' && actionSucceeded && chosenSecret) {
-    const strength = resolveHookStrengthForSecret(chosenSecret.severity);
-    const granted = grantHook(nextState, {
-      holderEntityId: initiatorId,
-      targetEntityId: targetId,
-      strength,
-      origin: 'blackmail',
-      sourceSecretId: chosenSecret.secretId,
-      label: `Blackmail: ${chosenSecret.summary}`,
-      applyRelationalAxes: true
-    });
-    nextState = granted.state;
-  } else if (actionId === 'expose_secret' && chosenSecret) {
-    const exposedRes = markSecretExposed(nextState, chosenSecret.secretId, initiatorId);
-    nextState = exposedRes.state;
-    if (chosenSecret.linkedAliasId) {
-      nextState = linkAliasBountiesToTrueActor(nextState, chosenSecret.linkedAliasId, targetId);
-    }
-    const initiatorName = resolveEntityDisplayName(nextState, initiatorId, 'someone');
-    nextState = addOpinionModifier(nextState, targetId, initiatorId, {
-      modifierId: OPINION_MOD_SECRET_EXPOSED_ID,
-      label: 'Exposed my secret',
-      value: OPINION_MOD_SECRET_EXPOSED_VALUE,
-      decayPerDay: DEED_OPINION_DECAY_PER_DAY,
-      durationTurns: DEED_OPINION_DURATION_TURNS,
-      maxStacks: 2,
-      sourceTags: ['secret_exposed']
-    });
-    const exposedThought = resolveConfiguredThought(
-      nextState.campaign,
-      ThoughtSlot.SecretExposed,
-      `${initiatorName} publicly exposed my secret`,
-      { relatedEntityId: initiatorId }
-    );
-    nextState = addTimedThought(nextState, targetId, exposedThought);
+      return { state: checkOutcome.state, success: true, checkOutcome };
+    },
+    commit: (executedState, plan, execResult) => {
+      const {
+        actionDef,
+        profile,
+        patienceState,
+        initiatorPos,
+        chosenSecret,
+        chosenHook,
+        chosenGift,
+        giftAffinity,
+        giftItemName,
+        inlineHook
+      } = plan;
+      const { actionSucceeded, skillBreakdownPrefix, rulesetTamingBondDelta, rulesetTamingDomesticated } =
+        execResult.checkOutcome;
 
-    const accompliceFaction =
-      chosenSecret.accompliceEntityId !== undefined
-        ? (
-            getComponent(nextState, chosenSecret.accompliceEntityId, ComponentType.Faction) as
-              FactionComponent | undefined
-          )?.factionId
-        : undefined;
-    const subjectFaction = (getComponent(nextState, targetId, ComponentType.Faction) as FactionComponent | undefined)
-      ?.factionId;
-    const scandalTargetFaction =
-      chosenSecret.category === 'crime' ? (accompliceFaction ?? subjectFaction) : subjectFaction;
+      let nextState = executedState;
+      if (profile.consumesItemFromInventory && chosenGift !== undefined) {
+        nextState = consumeOneGiftItemFromInventory(nextState, initiatorId, chosenGift.itemEntityId);
+      }
+      if (inlineHook !== undefined) {
+        nextState = consumeHook(nextState, inlineHook.hookId).state;
+      }
 
-    nextState = evaluateWitnessedDeed(nextState, {
-      actorId: targetId,
-      ...(chosenSecret.accompliceEntityId !== undefined ? { targetEntityId: chosenSecret.accompliceEntityId } : {}),
-      ...(scandalTargetFaction !== undefined ? { targetFactionId: scandalTargetFaction } : {}),
-      deedTags: chosenSecret.deedTags,
-      severity: chosenSecret.severity,
-      polarity: 'negative',
-      requireLoSWitnesses: true,
-      excludeTargetFromWitnesses: chosenSecret.category === 'exclusivity_breach',
-      skipInternalDeedChecks: true,
-      skipStandingPenalty: false,
-      skipWitnessCrimeGrudge: true,
-      createSecretIfUnexposed: false
-    }).state;
+      // 8. Evaluate Multi-Dimensional Bond Exclusivity Breaches BEFORE mutating new bonds so existing dyad count is accurate
+      const detectedBreaches =
+        actionSucceeded && actionDef.exclusivityDimension !== undefined
+          ? evaluateActorBondExclusivityBreaches(nextState, initiatorId, targetId, actionDef.exclusivityDimension)
+          : [];
 
-    if (chosenSecret.category === 'exclusivity_breach' && chosenSecret.accompliceEntityId !== undefined) {
-      const dims: ExclusivityDimension[] = [];
-      if (chosenSecret.deedTags.includes('exclusivity:emotional')) dims.push('emotional');
-      if (chosenSecret.deedTags.includes('exclusivity:physical')) dims.push('physical');
-      const evalDims: ReadonlyArray<ExclusivityDimension> = dims.length > 0 ? dims : ['emotional', 'physical'];
-      const notifiedPartners = new Set<EntityId>();
-      for (const dim of evalDims) {
-        const breaches = evaluateActorBondExclusivityBreaches(
+      // 9. Apply Axis Deltas, Opinion Modifiers, Bond Changes & Session Markup
+      if (profile.consumesItemFromInventory && giftAffinity !== undefined) {
+        if (giftAffinity === 'loved') {
+          nextState = adjustDirectedSocialAxis(
+            nextState,
+            targetId,
+            initiatorId,
+            RelationshipAxisKey.Affection,
+            GIFT_LOVED_AFFECTION_DELTA
+          );
+          nextState = addOpinionModifier(nextState, targetId, initiatorId, {
+            modifierId: 'gift_loved',
+            label: `Loved gift (${giftItemName ?? 'gift'})`,
+            value: GIFT_LOVED_OPINION_DELTA,
+            decayPerDay: DEFAULT_GIFT_OPINION_DECAY_PER_DAY,
+            maxStacks: 3
+          });
+          nextState = reconcileGrudgeIfForgiven(nextState, targetId, initiatorId);
+        } else if (giftAffinity === 'liked' || giftAffinity === 'neutral') {
+          nextState = adjustDirectedSocialAxis(
+            nextState,
+            targetId,
+            initiatorId,
+            RelationshipAxisKey.Affection,
+            GIFT_LIKED_AFFECTION_DELTA
+          );
+          nextState = addOpinionModifier(nextState, targetId, initiatorId, {
+            modifierId: 'gift_liked',
+            label: `Thoughtful gift (${giftItemName ?? 'gift'})`,
+            value: GIFT_LIKED_OPINION_DELTA,
+            decayPerDay: DEFAULT_GIFT_OPINION_DECAY_PER_DAY,
+            maxStacks: 3
+          });
+          nextState = reconcileGrudgeIfForgiven(nextState, targetId, initiatorId);
+        } else {
+          nextState = adjustDirectedSocialAxis(
+            nextState,
+            targetId,
+            initiatorId,
+            RelationshipAxisKey.Affection,
+            GIFT_DISLIKED_AFFECTION_DELTA
+          );
+          nextState = adjustDirectedSocialAxis(
+            nextState,
+            targetId,
+            initiatorId,
+            RelationshipAxisKey.Resentment,
+            GIFT_DISLIKED_RESENTMENT_DELTA
+          );
+          nextState = addOpinionModifier(nextState, targetId, initiatorId, {
+            modifierId: 'gift_disliked',
+            label: `Offensive gift (${giftItemName ?? 'gift'})`,
+            value: GIFT_DISLIKED_OPINION_DELTA,
+            decayPerDay: DEFAULT_GIFT_OPINION_DECAY_PER_DAY,
+            maxStacks: 3
+          });
+        }
+        nextState = applySocialActionBondOutcomeEffects(
           nextState,
           targetId,
-          chosenSecret.accompliceEntityId,
-          dim
+          initiatorId,
+          actionSucceeded ? actionDef.onSuccess : actionDef.onFailure
         );
-        for (const breach of breaches) {
-          if (breach.actorWhoBreachedId !== targetId) continue;
+      } else {
+        nextState = applySocialActionOutcomeEffects(
+          nextState,
+          targetId,
+          initiatorId,
+          actionSucceeded ? actionDef.onSuccess : actionDef.onFailure
+        );
+      }
+
+      // 9b. Secret & Hook Specialized Action Outcomes (M206)
+      let extraEvents: ReadonlyArray<GameEvent> = [];
+      let specialReplyNote = '';
+      if (profile.secretHookAction !== undefined) {
+        const handlerRes = SECRET_HOOK_ACTION_HANDLERS[profile.secretHookAction].execute({
+          state: nextState,
+          initiatorId,
+          targetId,
+          actionSucceeded,
+          ...(chosenSecret !== undefined ? { chosenSecret } : {}),
+          ...(chosenHook !== undefined ? { chosenHook } : {})
+        });
+        nextState = handlerRes.state;
+        extraEvents = handlerRes.extraEvents;
+        specialReplyNote = handlerRes.specialReplyNote;
+      }
+
+      // 9c. M212 Biological Reproduction Hook & Unified Beast Taming Progression
+      if (profile.triggersReproduction && actionSucceeded) {
+        const fertilityMode = nextState.campaign?.rules?.lifeSim?.fertilityMode ?? 'biological_simulation';
+        if (fertilityMode === 'biological_simulation') {
+          const reproResult = resolveReproductionAttempt(nextState, initiatorId, targetId, {
+            sourceActionId: actionDef.id
+          });
+          nextState = reproResult.state;
+        }
+      } else if (actionSucceeded && profile.taming !== undefined) {
+        const existingLink = getComponent(nextState, targetId, ComponentType.ControllerLink) as
+          ControllerLinkComponent | undefined;
+        const targetTplId = (getComponent(nextState, targetId, ComponentType.Template) as TemplateComponent | undefined)
+          ?.templateId;
+        const tamingProfile = targetTplId ? nextState.campaign.entities[targetTplId]?.tamingProfile : undefined;
+        const bondGain =
+          rulesetTamingBondDelta !== undefined
+            ? rulesetTamingBondDelta
+            : profile.taming.baseBondGain + (giftAffinity === 'loved' ? profile.taming.lovedItemBondBonus : 0);
+        const nextBond = Math.max(
+          MIN_BOND_STRENGTH,
+          Math.min(MAX_BOND_STRENGTH, (existingLink?.bondStrength ?? 0) + bondGain)
+        );
+        const adultThreshold = tamingProfile?.domesticationThreshold ?? DEFAULT_ADULT_TAMING_BOND_THRESHOLD;
+        const targetIsJuvenile = isActorJuvenileByLifeCycle(nextState, targetId);
+        const becomesDomesticated =
+          existingLink?.domesticated === true ||
+          rulesetTamingDomesticated === true ||
+          (!targetIsJuvenile && nextBond >= adultThreshold);
+        const careNeedIds = existingLink?.careNeedIds ?? tamingProfile?.careNeedIds ?? DEFAULT_BEAST_CARE_NEED_IDS;
+        const nextRole =
+          existingLink?.role ?? (becomesDomesticated ? (tamingProfile?.defaultRoleOnTame ?? 'companion') : undefined);
+
+        nextState = updateControllerLink(nextState, targetId, {
+          controllerEntityId: existingLink?.controllerEntityId ?? initiatorId,
+          tags: existingLink?.tags ?? ['tamed_beast'],
+          bondStrength: nextBond,
+          domesticated: becomesDomesticated,
+          careNeedIds,
+          ...(nextRole !== undefined ? { role: nextRole } : {})
+        });
+      }
+
+      // 9d. Wave 221C temporary language comprehension & settlement supplier access rewards
+      if (actionSucceeded && actionDef.grantsTemporaryComprehension) {
+        nextState = applyStatusEffect(
+          nextState,
+          initiatorId,
+          'social_intuitive_comprehension',
+          actionDef.grantsTemporaryComprehension.durationTurns,
+          targetId,
+          undefined,
+          {
+            displayName: actionDef.name,
+            polarity: 'buff',
+            grantedTags: ['lang:comprehend_all'],
+            sourcePath: `social_action:${actionDef.id}`
+          }
+        );
+      }
+      if (actionSucceeded && actionDef.grantsSupplierAccess) {
+        const stepBonus = actionDef.grantsSupplierAccess.categoryStepBonus ?? 1;
+        nextState = applyStatusEffect(
+          nextState,
+          initiatorId,
+          'social_supplier_access',
+          actionDef.grantsSupplierAccess.durationTurns,
+          targetId,
+          undefined,
+          {
+            displayName: actionDef.name,
+            polarity: 'buff',
+            grantedTags: ['social:supplier_access', `supplier_step:${stepBonus}`],
+            sourcePath: `social_action:${actionDef.id}`
+          }
+        );
+      }
+
+      // Update merchant sessionMarkupModifier & memory counters declaratively
+      if (profile.affectsMerchantMarkup || profile.memoryCounterKey !== undefined) {
+        const npcMemory = getComponent(nextState, targetId, ComponentType.Memory) as MemoryComponent | undefined;
+        if (npcMemory) {
+          const currentMod = npcMemory.sessionMarkupModifier ?? 0;
+          const nextMarkup = profile.affectsMerchantMarkup
+            ? actionSucceeded
+              ? clampSessionMarkup(Math.min(currentMod, currentMod + SOCIAL_FAVORABLE_MARKUP_DELTA))
+              : clampSessionMarkup(Math.max(currentMod, currentMod + SOCIAL_UNFAVORABLE_MARKUP_DELTA))
+            : currentMod;
+          nextState = addComponent(nextState, targetId, {
+            ...npcMemory,
+            ...(profile.affectsMerchantMarkup ? { sessionMarkupModifier: nextMarkup } : {}),
+            ...(profile.memoryCounterKey === 'timesIntimidated'
+              ? { timesIntimidated: (npcMemory.timesIntimidated ?? 0) + 1 }
+              : profile.memoryCounterKey === 'timesTalked'
+                ? { timesTalked: (npcMemory.timesTalked ?? 0) + 1 }
+                : {})
+          });
+        }
+      }
+
+      // 10. Update URR Patience, Cooldowns, and AwSW Encounter Momentum on the DirectedSocialEdge
+      const nextPatience = Math.max(0, patienceState.currentPatience - actionDef.patienceCost);
+      const nextExhaustedUntil =
+        actionDef.patienceCost > 0 && nextPatience <= 0
+          ? patienceState.currentHour + DEFAULT_PATIENCE_LOCKOUT_HOURS
+          : undefined;
+      const existingCooldowns = patienceState.edge?.actionCooldownsUntilHour ?? {};
+      const nextCooldowns =
+        actionDef.cooldownHours > 0
+          ? {
+              ...existingCooldowns,
+              [actionId]: patienceState.currentHour + actionDef.cooldownHours
+            }
+          : existingCooldowns;
+      const prevMomentum = patienceState.edge?.encounterPositiveMomentum ?? 0;
+      const isPositiveAction = actionSucceeded && profile.countsAsPositiveMomentum;
+      const nextMomentum = isPositiveAction ? prevMomentum + 1 : Math.max(0, prevMomentum - 1);
+
+      nextState = updateDirectedSocialEdgeConversationState(nextState, targetId, initiatorId, {
+        currentPatience: nextPatience,
+        lastPatienceUpdatedHour: patienceState.currentHour,
+        ...(nextExhaustedUntil !== undefined
+          ? { patienceExhaustedUntilHour: nextExhaustedUntil }
+          : { clearPatienceExhaustedUntilHour: true }),
+        actionCooldownsUntilHour: nextCooldowns,
+        encounterPositiveMomentum: nextMomentum
+      });
+
+      // 11. Compose Stage 2 Procedural Reply
+      let replyCategory = actionSucceeded ? profile.replyCategoryOnSuccess : profile.replyCategoryOnFailure;
+      if (profile.consumesItemFromInventory && giftAffinity !== undefined) {
+        replyCategory =
+          giftAffinity === 'loved' ? 'gift_loved' : giftAffinity === 'disliked' ? 'gift_disliked' : 'gift_liked';
+      }
+
+      const composed = composeProceduralDialogueLine(nextState, targetId, initiatorId, replyCategory, {
+        socialActionId: actionId,
+        actionOutcome: actionSucceeded ? 'success' : 'failure',
+        ...(giftAffinity !== undefined ? { giftAffinity } : {}),
+        ...(giftItemName !== undefined ? { giftItemName } : {})
+      });
+
+      let finalReplyText = skillBreakdownPrefix ? `${skillBreakdownPrefix}\n\n${composed.text}` : composed.text;
+      if (specialReplyNote.length > 0) {
+        finalReplyText = `${finalReplyText}\n\n${specialReplyNote}`;
+      }
+
+      // 12. Apply Multi-Dimensional Bond Exclusivity Breach Consequences & Third-Party Secret Witnessing
+      if (detectedBreaches.length > 0) {
+        const losWitnesses = new Set<EntityId>(
+          evaluateLocationPrivacy(nextState, nextState.currentAreaId, initiatorPos, [initiatorId, targetId], {
+            privacyModeOverride: 'strict_spatial_los'
+          }).witnessIds
+        );
+
+        for (const breach of detectedBreaches) {
           const partnerId = breach.aggrievedPartnerId;
-          if (notifiedPartners.has(partnerId)) continue;
-          notifiedPartners.add(partnerId);
+          const unfaithfulActorId = breach.actorWhoBreachedId;
+          const otherActorId = breach.thirdPartyId;
+          const unfaithfulName = resolveEntityDisplayName(nextState, unfaithfulActorId, 'Someone');
+          const otherName = resolveEntityDisplayName(nextState, otherActorId, 'another');
+
+          nextState = evaluateWitnessedDeed(nextState, {
+            actorId: unfaithfulActorId,
+            targetEntityId: otherActorId,
+            deedTags: [DEED_TAG.ExclusivityBreach, DEED_TAG.Infidelity, `exclusivity:${breach.dimension}`],
+            severity: EXCLUSIVITY_BREACH_SECRET_SEVERITY,
+            polarity: 'negative',
+            requireLoSWitnesses: true,
+            excludeTargetFromWitnesses: true,
+            skipStandingPenalty: true,
+            skipWitnessCrimeGrudge: true,
+            createSecretIfUnexposed: true,
+            secretCategory: 'exclusivity_breach',
+            secretSummary: `${unfaithfulName} broke romantic exclusivity with ${otherName}.`,
+            rumorText: `Word whispers that ${unfaithfulName} had a secret liaison with ${otherName}.`
+          }).state;
+
+          const witnessedInLoS = losWitnesses.has(partnerId);
+          if (!witnessedInLoS) continue;
 
           for (const [axisKey, delta] of Object.entries(breach.breachAxisDeltas)) {
             if (delta === 0) continue;
-            nextState = adjustDirectedSocialAxis(nextState, partnerId, targetId, axisKey, delta);
+            nextState = adjustDirectedSocialAxis(nextState, partnerId, unfaithfulActorId, axisKey, delta);
           }
-          nextState = addOpinionModifier(nextState, partnerId, targetId, {
+
+          nextState = addOpinionModifier(nextState, partnerId, unfaithfulActorId, {
             modifierId: breach.breachModifierId,
             label: breach.breachModifierLabel,
             value: breach.breachOpinionValue,
             decayPerDay: 1,
             maxStacks: 2
           });
+
           if (breach.witnessAddsPersonalGrudge) {
             const partnerMem = getComponent(nextState, partnerId, ComponentType.Memory) as MemoryComponent | undefined;
-            if (partnerMem && !partnerMem.grudges.includes(String(targetId))) {
+            if (partnerMem) {
+              const unfaithfulKey = String(unfaithfulActorId);
+              const nextGrudges = partnerMem.grudges.includes(unfaithfulKey)
+                ? partnerMem.grudges
+                : [...partnerMem.grudges, unfaithfulKey];
               nextState = addComponent(nextState, partnerId, {
                 ...partnerMem,
-                grudges: [...partnerMem.grudges, String(targetId)],
+                grudges: nextGrudges,
                 timesBetrayed: (partnerMem.timesBetrayed ?? 0) + 1
               });
             }
           }
-        }
-      }
-    }
-  } else if (actionId === 'call_in_hook' && chosenHook) {
-    const consumed = consumeHook(nextState, chosenHook.hookId);
-    nextState = consumed.state;
 
-    // Consumer A: Scheme Minion Confession (`AgreementComponent`)
-    const agreement = getComponent(nextState, targetId, ComponentType.Agreement) as AgreementComponent | undefined;
-    if (agreement) {
-      nextState = removeComponent(nextState, targetId, ComponentType.Agreement);
-      const alreadyExposed = nextState.investigation.exposedAgreements.some(
-        (entry) => entry.minionId === targetId && entry.mastermindId === agreement.mastermindId
-      );
-      const nextKnownActors = nextState.investigation.knownActors.includes(agreement.mastermindId)
-        ? nextState.investigation.knownActors
-        : [...nextState.investigation.knownActors, agreement.mastermindId];
-      nextState = {
-        ...nextState,
-        investigation: {
-          ...nextState.investigation,
-          knownActors: nextKnownActors,
-          exposedAgreements: alreadyExposed
-            ? nextState.investigation.exposedAgreements
-            : [
-                ...nextState.investigation.exposedAgreements,
-                { minionId: targetId, mastermindId: agreement.mastermindId }
-              ]
-        }
-      };
-      const mastermindName = resolveEntityDisplayName(nextState, agreement.mastermindId, 'their mastermind');
-      const minionName = resolveEntityDisplayName(nextState, targetId, 'They');
-      nextState = recordSecret(nextState, {
-        subjectEntityId: agreement.mastermindId,
-        accompliceEntityId: targetId,
-        category: 'scheme',
-        deedTags: [DEED_TAG.Conspiracy],
-        severity: SCHEME_CONFESSION_SECRET_SEVERITY,
-        summary: `${minionName} confessed to conspiring with ${mastermindName}.`,
-        areaId: nextState.currentAreaId,
-        knowerEntityIds: [initiatorId, targetId, agreement.mastermindId]
-      }).state;
-      const clueEvent: ClueDiscoveredEvent = {
-        type: GameEventType.ClueDiscovered,
-        clueId: `confession_${agreement.agreementId}`,
-        sourceEntityId: targetId,
-        implicatesEntityId: agreement.mastermindId
-      };
-      extraEvents.push(clueEvent);
-      nextState = {
-        ...nextState,
-        events: [...nextState.events, clueEvent]
-      };
-      specialReplyNote = `${minionName} breaks under your leverage and confesses their secret pact with ${mastermindName}!`;
-      nextState = addMessage(nextState, specialReplyNote, MessageLogCategory.System);
-    }
-
-    // Consumer B: Merchant Discount, Annoyance Reset & Secret Rumor Extraction
-    const npcMemory = getComponent(nextState, targetId, ComponentType.Memory) as MemoryComponent | undefined;
-    if (npcMemory) {
-      const markupDelta =
-        chosenHook.strength === 'strong' ? HOOK_STRONG_CALL_IN_MARKUP_DELTA : HOOK_WEAK_CALL_IN_MARKUP_DELTA;
-      const currentMod = npcMemory.sessionMarkupModifier ?? 0;
-      nextState = addComponent(nextState, targetId, {
-        ...npcMemory,
-        sessionMarkupModifier: clampSessionMarkup(Math.min(currentMod, currentMod + markupDelta)),
-        annoyedDuration: 0
-      });
-
-      const secretRumor = (npcMemory.rumorPool ?? []).find((r) => {
-        if (!r.secretId) return false;
-        const sec = nextState.socialSecrets?.[r.secretId];
-        return sec !== undefined && !sec.exposed && !sec.knowerEntityIds.includes(initiatorId);
-      });
-      if (secretRumor && secretRumor.secretId) {
-        nextState = addSecretKnower(nextState, secretRumor.secretId, initiatorId).state;
-        const initMem = getComponent(nextState, initiatorId, ComponentType.Memory) as MemoryComponent | undefined;
-        if (initMem && !initMem.knowledge[secretRumor.id]) {
-          nextState = addComponent(nextState, initiatorId, {
-            ...initMem,
-            knowledge: {
-              ...initMem.knowledge,
-              [secretRumor.id]: {
-                id: secretRumor.id,
-                type: 'rumor',
-                description: secretRumor.text,
-                tags: [...(secretRumor.deedTags ?? [])]
-              }
+          const betrayedPartnerName = resolveEntityDisplayName(nextState, partnerId, 'A betrayed partner');
+          const confrontation = composeProceduralDialogueLine(
+            nextState,
+            otherActorId,
+            unfaithfulActorId,
+            'exclusivity_confrontation',
+            {
+              socialActionId: actionId,
+              exclusivityBreachDimension: breach.dimension,
+              betrayedPartnerName
             }
-          });
+          );
+          finalReplyText = `${finalReplyText}\n\n${confrontation.text}`;
+          nextState = addMessage(nextState, confrontation.text, MessageLogCategory.CombatHit);
         }
       }
+
+      nextState = updateActiveDialogueReplyIfPresent(nextState, targetId, finalReplyText);
+      nextState = addMessage(nextState, composed.text, MessageLogCategory.Flavor);
+
+      const event: ApplyResolvedEvent = {
+        type: GameEventType.ApplyResolved,
+        entityId: initiatorId,
+        verb: actionId,
+        target: { type: 'entity', entityId: targetId },
+        ...(options.toolEntityId !== undefined ? { toolEntityId: options.toolEntityId } : {})
+      };
+
+      committedOutcome = {
+        state: nextState,
+        success: actionSucceeded,
+        outcome: actionSucceeded ? 'success' : 'failure',
+        replyText: finalReplyText,
+        events: [event as unknown as GameEvent, ...extraEvents]
+      };
+      return nextState;
     }
-  }
-
-  // 9c. M212 Biological Reproduction Hook on spend_the_night & Unified Beast Taming Progression
-  if (actionId === 'spend_the_night' && actionSucceeded) {
-    const fertilityMode = nextState.campaign?.rules?.lifeSim?.fertilityMode ?? 'biological_simulation';
-    if (fertilityMode === 'biological_simulation') {
-      const reproResult = resolveReproductionAttempt(nextState, initiatorId, targetId, {
-        sourceActionId: 'spend_the_night'
-      });
-      nextState = reproResult.state;
-    }
-  } else if (
-    actionSucceeded &&
-    (actionId === 'soothe_beast' ||
-      actionId === 'feed_wild_beast' ||
-      actionId === 'wild_empathy' ||
-      actionId === 'rear_wild_beast')
-  ) {
-    const existingLink = getComponent(nextState, targetId, ComponentType.ControllerLink) as
-      ControllerLinkComponent | undefined;
-    const targetTplId = (getComponent(nextState, targetId, ComponentType.Template) as TemplateComponent | undefined)
-      ?.templateId;
-    const tamingProfile = targetTplId ? nextState.campaign.entities[targetTplId]?.tamingProfile : undefined;
-    const bondGain =
-      rulesetTamingBondDelta !== undefined
-        ? rulesetTamingBondDelta
-        : actionId === 'feed_wild_beast'
-          ? FOOD_TAMING_BASE_BOND_GAIN + (giftAffinity === 'loved' ? FOOD_TAMING_LOVED_BONUS_GAIN : 0)
-          : actionId === 'wild_empathy'
-            ? WILD_EMPATHY_BOND_GAIN
-            : actionId === 'soothe_beast'
-              ? SOOTHE_BEAST_BOND_GAIN
-              : 0;
-    const nextBond = Math.max(
-      MIN_BOND_STRENGTH,
-      Math.min(MAX_BOND_STRENGTH, (existingLink?.bondStrength ?? 0) + bondGain)
-    );
-    const adultThreshold = tamingProfile?.domesticationThreshold ?? DEFAULT_ADULT_TAMING_BOND_THRESHOLD;
-    const targetIsJuvenile = isActorJuvenileByLifeCycle(nextState, targetId);
-    const becomesDomesticated =
-      existingLink?.domesticated === true ||
-      rulesetTamingDomesticated === true ||
-      (!targetIsJuvenile && nextBond >= adultThreshold);
-    const careNeedIds = existingLink?.careNeedIds ?? tamingProfile?.careNeedIds ?? DEFAULT_BEAST_CARE_NEED_IDS;
-    const nextRole =
-      existingLink?.role ?? (becomesDomesticated ? (tamingProfile?.defaultRoleOnTame ?? 'companion') : undefined);
-
-    nextState = updateControllerLink(nextState, targetId, {
-      controllerEntityId: existingLink?.controllerEntityId ?? initiatorId,
-      tags: existingLink?.tags ?? ['tamed_beast'],
-      bondStrength: nextBond,
-      domesticated: becomesDomesticated,
-      careNeedIds,
-      ...(nextRole !== undefined ? { role: nextRole } : {})
-    });
-  }
-
-  // 9d. Wave 221C temporary language comprehension & settlement supplier access rewards
-  if (actionSucceeded && actionDef.grantsTemporaryComprehension) {
-    nextState = applyStatusEffect(
-      nextState,
-      initiatorId,
-      'social_intuitive_comprehension',
-      actionDef.grantsTemporaryComprehension.durationTurns,
-      targetId,
-      undefined,
-      {
-        displayName: actionDef.name,
-        polarity: 'buff',
-        grantedTags: ['lang:comprehend_all'],
-        sourcePath: `social_action:${actionDef.id}`
-      }
-    );
-  }
-  if (actionSucceeded && actionDef.grantsSupplierAccess) {
-    const stepBonus = actionDef.grantsSupplierAccess.categoryStepBonus ?? 1;
-    nextState = applyStatusEffect(
-      nextState,
-      initiatorId,
-      'social_supplier_access',
-      actionDef.grantsSupplierAccess.durationTurns,
-      targetId,
-      undefined,
-      {
-        displayName: actionDef.name,
-        polarity: 'buff',
-        grantedTags: ['social:supplier_access', `supplier_step:${stepBonus}`],
-        sourcePath: `social_action:${actionDef.id}`
-      }
-    );
-  }
-
-  // Update merchant sessionMarkupModifier on intimidate / persuade for trade parity
-  if (actionId === 'intimidate' || actionId === 'persuade') {
-    const npcMemory = getComponent(nextState, targetId, ComponentType.Memory) as MemoryComponent | undefined;
-    if (npcMemory) {
-      const currentMod = npcMemory.sessionMarkupModifier ?? 0;
-      const nextMarkup = actionSucceeded
-        ? clampSessionMarkup(Math.min(currentMod, currentMod + SOCIAL_FAVORABLE_MARKUP_DELTA))
-        : clampSessionMarkup(Math.max(currentMod, currentMod + SOCIAL_UNFAVORABLE_MARKUP_DELTA));
-      nextState = addComponent(nextState, targetId, {
-        ...npcMemory,
-        sessionMarkupModifier: nextMarkup,
-        ...(actionId === 'intimidate'
-          ? { timesIntimidated: (npcMemory.timesIntimidated ?? 0) + 1 }
-          : { timesTalked: (npcMemory.timesTalked ?? 0) + 1 })
-      });
-    }
-  }
-
-  // 10. Update URR Patience, Cooldowns, and AwSW Encounter Momentum on the DirectedSocialEdge
-  const nextPatience = Math.max(0, patienceState.currentPatience - actionDef.patienceCost);
-  const nextExhaustedUntil =
-    actionDef.patienceCost > 0 && nextPatience <= 0
-      ? patienceState.currentHour + DEFAULT_PATIENCE_LOCKOUT_HOURS
-      : undefined;
-  const existingCooldowns = patienceState.edge?.actionCooldownsUntilHour ?? {};
-  const nextCooldowns =
-    actionDef.cooldownHours > 0
-      ? {
-          ...existingCooldowns,
-          [actionId]: patienceState.currentHour + actionDef.cooldownHours
-        }
-      : existingCooldowns;
-  const prevMomentum = patienceState.edge?.encounterPositiveMomentum ?? 0;
-  const isPositiveAction = actionSucceeded && actionDef.category !== 'coercive' && actionId !== 'break_up';
-  const nextMomentum = isPositiveAction ? prevMomentum + 1 : Math.max(0, prevMomentum - 1);
-
-  nextState = updateDirectedSocialEdgeConversationState(nextState, targetId, initiatorId, {
-    currentPatience: nextPatience,
-    lastPatienceUpdatedHour: patienceState.currentHour,
-    ...(nextExhaustedUntil !== undefined
-      ? { patienceExhaustedUntilHour: nextExhaustedUntil }
-      : { clearPatienceExhaustedUntilHour: true }),
-    actionCooldownsUntilHour: nextCooldowns,
-    encounterPositiveMomentum: nextMomentum
   });
 
-  // 11. Compose Stage 2 Procedural Reply
-  let replyCategory = actionSucceeded ? 'social_reply' : 'social_reject';
-  if (actionDef.consumesItemFromInventory && giftAffinity !== undefined) {
-    replyCategory =
-      giftAffinity === 'loved' ? 'gift_loved' : giftAffinity === 'disliked' ? 'gift_disliked' : 'gift_liked';
-  } else if (actionId === 'soothe_beast') {
-    replyCategory = actionSucceeded ? 'beast_soothed' : 'beast_wary';
-  } else if (actionId === 'confront_secret') {
-    replyCategory = actionSucceeded ? 'secret_confront_success' : 'secret_confront_fail';
-  } else if (actionId === 'expose_secret') {
-    replyCategory = 'secret_exposed';
-  } else if (actionId === 'call_in_hook') {
-    replyCategory = 'hook_called_in';
+  if (!txResult.success) {
+    return failureOutcome ?? buildBlockedResult(txResult.state, 'Social action blocked.', 'Social action blocked.');
   }
 
-  const composed = composeProceduralDialogueLine(nextState, targetId, initiatorId, replyCategory, {
-    socialActionId: actionId,
-    actionOutcome: actionSucceeded ? 'success' : 'failure',
-    ...(giftAffinity !== undefined ? { giftAffinity } : {}),
-    ...(giftItemName !== undefined ? { giftItemName } : {})
-  });
-
-  let finalReplyText = skillBreakdownPrefix ? `${skillBreakdownPrefix}\n\n${composed.text}` : composed.text;
-  if (specialReplyNote.length > 0) {
-    finalReplyText = `${finalReplyText}\n\n${specialReplyNote}`;
-  }
-
-  // 12. Apply Multi-Dimensional Bond Exclusivity Breach Consequences & Third-Party Secret Witnessing
-  if (detectedBreaches.length > 0) {
-    const losWitnesses = new Set<EntityId>(
-      evaluateLocationPrivacy(nextState, nextState.currentAreaId, initiatorPos, [initiatorId, targetId], {
-        privacyModeOverride: 'strict_spatial_los'
-      }).witnessIds
-    );
-
-    for (const breach of detectedBreaches) {
-      const partnerId = breach.aggrievedPartnerId;
-      const unfaithfulActorId = breach.actorWhoBreachedId;
-      const otherActorId = breach.thirdPartyId;
-      const unfaithfulName = resolveEntityDisplayName(nextState, unfaithfulActorId, 'Someone');
-      const otherName = resolveEntityDisplayName(nextState, otherActorId, 'another');
-
-      // Route every exclusivity breach through evaluateWitnessedDeed so third-party LoS witnesses
-      // record a SecretRecord and seed gossip even when the aggrieved partner is absent.
-      nextState = evaluateWitnessedDeed(nextState, {
-        actorId: unfaithfulActorId,
-        targetEntityId: otherActorId,
-        deedTags: [DEED_TAG.ExclusivityBreach, DEED_TAG.Infidelity, `exclusivity:${breach.dimension}`],
-        severity: EXCLUSIVITY_BREACH_SECRET_SEVERITY,
-        polarity: 'negative',
-        requireLoSWitnesses: true,
-        excludeTargetFromWitnesses: true,
-        skipStandingPenalty: true,
-        skipWitnessCrimeGrudge: true,
-        createSecretIfUnexposed: true,
-        secretCategory: 'exclusivity_breach',
-        secretSummary: `${unfaithfulName} broke romantic exclusivity with ${otherName}.`,
-        rumorText: `Word whispers that ${unfaithfulName} had a secret liaison with ${otherName}.`
-      }).state;
-
-      const witnessedInLoS = losWitnesses.has(partnerId);
-      if (!witnessedInLoS) continue;
-
-      for (const [axisKey, delta] of Object.entries(breach.breachAxisDeltas)) {
-        if (delta === 0) continue;
-        nextState = adjustDirectedSocialAxis(nextState, partnerId, unfaithfulActorId, axisKey, delta);
-      }
-
-      nextState = addOpinionModifier(nextState, partnerId, unfaithfulActorId, {
-        modifierId: breach.breachModifierId,
-        label: breach.breachModifierLabel,
-        value: breach.breachOpinionValue,
-        decayPerDay: 1,
-        maxStacks: 2
-      });
-
-      if (breach.witnessAddsPersonalGrudge) {
-        const partnerMem = getComponent(nextState, partnerId, ComponentType.Memory) as MemoryComponent | undefined;
-        if (partnerMem) {
-          const unfaithfulKey = String(unfaithfulActorId);
-          const nextGrudges = partnerMem.grudges.includes(unfaithfulKey)
-            ? partnerMem.grudges
-            : [...partnerMem.grudges, unfaithfulKey];
-          nextState = addComponent(nextState, partnerId, {
-            ...partnerMem,
-            grudges: nextGrudges,
-            timesBetrayed: (partnerMem.timesBetrayed ?? 0) + 1
-          });
-        }
-      }
-
-      const betrayedPartnerName = resolveEntityDisplayName(nextState, partnerId, 'A betrayed partner');
-      const confrontation = composeProceduralDialogueLine(
-        nextState,
-        otherActorId,
-        unfaithfulActorId,
-        'exclusivity_confrontation',
-        {
-          socialActionId: actionId,
-          exclusivityBreachDimension: breach.dimension,
-          betrayedPartnerName
-        }
-      );
-      finalReplyText = `${finalReplyText}\n\n${confrontation.text}`;
-      nextState = addMessage(nextState, confrontation.text, MessageLogCategory.CombatHit);
+  return (
+    committedOutcome ?? {
+      state: txResult.state,
+      success: true,
+      outcome: 'success',
+      replyText: '',
+      events: []
     }
-  }
-
-  nextState = updateActiveDialogueReplyIfPresent(nextState, targetId, finalReplyText);
-  nextState = addMessage(nextState, composed.text, MessageLogCategory.Flavor);
-
-  const event: ApplyResolvedEvent = {
-    type: GameEventType.ApplyResolved,
-    entityId: initiatorId,
-    verb: actionId,
-    target: { type: 'entity', entityId: targetId },
-    ...(options.toolEntityId !== undefined ? { toolEntityId: options.toolEntityId } : {})
-  };
-
-  return {
-    state: nextState,
-    success: actionSucceeded,
-    outcome: actionSucceeded ? 'success' : 'failure',
-    replyText: finalReplyText,
-    events: [event as unknown as GameEvent, ...extraEvents]
-  };
+  );
 }

@@ -901,7 +901,8 @@ function main() {
   xrefMd += '## 35. Social Actions (`social_actions.json`)\n\n';
   xrefMd += '| Field | Cross-References |\n';
   xrefMd += '|-------|-----------------|\n';
-  xrefMd += '| `requiredBondsAny[]`, `forbiddenBondsAny[]`, `onSuccess.addBond.bondKind` | Keys in `bond_types.json` |\n';
+  xrefMd += '| `requiredBondsAny[]`, `forbiddenBondsAny[]`, `onSuccess.addBond.bondKind`, `onSuccess.removeBondKinds[]` | Keys in `bond_types.json` |\n';
+  xrefMd += '| `opensGiftPicker`, `onSuccess.removeBondRoleTagsAny[]`, `secretHookAction`, `taming` | Declarative behavioral traits for gift pickers, tag-family bond removal, secret/hook handlers, and taming |\n';
   xrefMd += '| `requiresKnownSecret`, `requiresUsableHook` | Gates secret/hook leverage actions (`confront_secret`, `expose_secret`, `call_in_hook`) |\n\n';
 
   // 36. Dialogue Pools

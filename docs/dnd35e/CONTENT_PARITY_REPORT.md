@@ -251,7 +251,7 @@ _0 automated findings — perform manual SRD spot-check during milestone audit._
 
 | Campaign | `rulesetId` | Top-Level JSON Files | Has `conditions/` Dir |
 | --- | --- | ---: | --- |
-| `default` | `classic` | 48 | no |
+| `default` | `classic` | 52 | no |
 | `dnd35e-crypt` | `dnd35e` | 37 | no |
 | `megacampaign` | `classic` | 31 | no |
 | `realms-of-shroudgarde` | `dnd35e` | 45 | no |

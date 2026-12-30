@@ -400,6 +400,7 @@ export const MentalBreakDefinitionSchema = z.object({
   aggroRadiusOverride: z.number().int().positive().optional(),
   hpThresholdOverride: z.number().optional(),
   durationTurns: z.number().int().positive().optional(),
+  causesRecklessFriendlyFire: z.boolean().optional(),
   grantedTags: zTagArray().optional()
 });
 export type MentalBreakDefinition = z.infer<typeof MentalBreakDefinitionSchema>;

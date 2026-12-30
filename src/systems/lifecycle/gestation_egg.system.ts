@@ -15,7 +15,12 @@ import {
   PREFERENCE_MAX_AFFINITY,
   PREFERENCE_MIN_AFFINITY
 } from '../../constants/personality.constants.ts';
-import { BOND_ROLE_TAG_KIN, BOND_ROLE_TAG_POLARITY_POSITIVE } from '../../constants/social.constants.ts';
+import {
+  BOND_ROLE_TAG_KIN,
+  BOND_ROLE_TAG_OFFSPRING,
+  BOND_ROLE_TAG_PARENT,
+  BOND_ROLE_TAG_POLARITY_POSITIVE
+} from '../../constants/social.constants.ts';
 import { withEcsBatch } from '../../core/ecs/ecs_batch.ts';
 import { addComponent, getComponent, removeEntity } from '../../core/ecs/ecs_core.ts';
 import { createDefaultMemoryComponent, resolveEntityDisplayName } from '../../core/ecs/ecs_display.ts';
@@ -23,6 +28,7 @@ import { spawnItem } from '../../core/ecs/ecs_item_promoter.ts';
 import { getEntitiesAtPosition } from '../../core/ecs/ecs_spatial.ts';
 import { spawnEntity } from '../../core/ecs/ecs_spawner.ts';
 import { rng } from '../../core/rng.ts';
+import { resolveControllerLinkRoleProfile } from '../../utils/companion_profiles.ts';
 import { getTileDefAt, isInMapBounds } from '../../map/map_accessor.ts';
 import { getActiveRuleset } from '../../rulesets/registry.ts';
 import type { HusbandryProfile, HusbandryYieldDefinition } from '../../types/campaign/settlement.ts';
@@ -755,12 +761,12 @@ function finalizeNewbornOffspring(
     nextState = addOrUpdateSocialBond(nextState, parentId, offspringId, {
       bondKind: 'child',
       strength: OFFSPRING_KIN_BOND_STRENGTH,
-      roleTags: [BOND_ROLE_TAG_POLARITY_POSITIVE, BOND_ROLE_TAG_KIN]
+      roleTags: [BOND_ROLE_TAG_POLARITY_POSITIVE, BOND_ROLE_TAG_KIN, BOND_ROLE_TAG_OFFSPRING]
     });
     nextState = addOrUpdateSocialBond(nextState, offspringId, parentId, {
       bondKind: 'parent',
       strength: OFFSPRING_KIN_BOND_STRENGTH,
-      roleTags: [BOND_ROLE_TAG_POLARITY_POSITIVE, BOND_ROLE_TAG_KIN]
+      roleTags: [BOND_ROLE_TAG_POLARITY_POSITIVE, BOND_ROLE_TAG_KIN, BOND_ROLE_TAG_PARENT]
     });
   }
 
@@ -783,16 +789,17 @@ function finalizeNewbornOffspring(
       carrierLink &&
       zoneId !== undefined &&
       pasture !== undefined &&
-      (enrollAsLivestock || carrierLink.role === 'livestock')
+      (enrollAsLivestock || resolveControllerLinkRoleProfile(carrierLink.role).autoEnrollsOffspringInPasture)
     ) {
+      const livestockProfile = resolveControllerLinkRoleProfile('livestock');
       nextState = addComponent(nextState, offspringId, {
         type: ComponentType.ControllerLink,
         controllerEntityId: carrierLink.controllerEntityId,
-        tags: ['livestock'],
+        tags: [...livestockProfile.defaultTags],
         role: 'livestock',
         assignedZoneId: zoneId,
-        stance: 'passive',
-        followsAcrossAreas: false
+        stance: livestockProfile.defaultStance,
+        followsAcrossAreas: livestockProfile.defaultFollowsAcrossAreas
       });
       const offspringHusb = getComponent(nextState, offspringId, ComponentType.Husbandry) as
         HusbandryComponent | undefined;

@@ -34,6 +34,7 @@
     "cooldownHours": 6,
     "requiresPrivacy": false,
     "consumesItemFromInventory": true,
+    "opensGiftPicker": true,
     "nonVerbal": false,
     "onSuccess": {
       "axisDeltas": {

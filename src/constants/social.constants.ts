@@ -143,6 +143,30 @@ export const BOND_ROLE_TAG_SECRET = 'secret' as const;
 /** Declarative `BondSlotRecord.roleTags` token marking familial kinship bonds. */
 export const BOND_ROLE_TAG_KIN = 'kin' as const;
 
+/** Declarative `BondSlotRecord.roleTags` token marking direct offspring/child bonds (`succession.system.ts`). */
+export const BOND_ROLE_TAG_OFFSPRING = 'offspring' as const;
+
+/** Declarative `BondSlotRecord.roleTags` token marking parent bonds (`succession.system.ts`). */
+export const BOND_ROLE_TAG_PARENT = 'parent' as const;
+
+/** Declarative `BondSlotRecord.roleTags` token marking spouse/consort bonds (`succession.system.ts`). */
+export const BOND_ROLE_TAG_SPOUSE = 'spouse' as const;
+
+/** Declarative `BondSlotRecord.roleTags` token marking romantic bonds (for breakup/annulment severing). */
+export const BOND_ROLE_TAG_ROMANTIC = 'bond:romantic' as const;
+
+/** Declarative `BondSlotRecord.roleTags` token marking allied/friendly bonds. */
+export const BOND_ROLE_TAG_ALLY = 'bond:ally' as const;
+
+/** Declarative `BondSlotRecord.roleTags` token marking adversarial/rival bonds. */
+export const BOND_ROLE_TAG_RIVAL = 'bond:rival' as const;
+
+/** Declarative `BondSlotRecord.roleTags` token marking campaign family bonds. */
+export const BOND_ROLE_TAG_FAMILY = 'bond:family' as const;
+
+/** Declarative `BondSlotRecord.roleTags` token marking household bonds. */
+export const BOND_ROLE_TAG_HOUSEHOLD = 'bond:household' as const;
+
 /** Declarative `BondSlotRecord.roleTags` token marking permanent memorialized bonds. */
 export const BOND_ROLE_TAG_MEMORIAL = 'memorial' as const;
 

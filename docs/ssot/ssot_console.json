@@ -4535,6 +4535,29 @@
       "Do not duplicate or bypass exports from src/systems/field.system.ts."
     ]
   },
+  "src/systems/event_propagation.ts": {
+    "domain": "Core Console: ECS Systems & Simulation",
+    "tier": "tier1_console",
+    "responsibility": "Shared Tier 1 Console Event Propagation SPOC unifying area connectivity, template formatting, event metadata extraction, NPC eligibility, full-delivery checks, and delay countdowns across gossip and knowledge systems.",
+    "canonicalEntryPoints": [
+      "extractEventPropagationMetadata",
+      "registerEventPropagationExtractor",
+      "areCampaignAreasConnected",
+      "areAreasConnected",
+      "formatPropagationTemplate",
+      "resolvePropagationDelay",
+      "isPropagationNpcEligible",
+      "isPropagationItemFullyDelivered",
+      "tickPendingPropagationDelays"
+    ],
+    "ownershipBoundary": {
+      "includes": "Event metadata extraction (EntityDied, SchemeAdvanced, RivalryScheduled, RivalryResolved, AreaRespawned, DeedWitnessed), bidirectional area connectivity, and eligibility/delivery/tick helpers.",
+      "excludes": "Detective clue reflection (investigation.system.ts) and UI graph layout."
+    },
+    "antiPatterns": [
+      "Never duplicate getEventIdPlaceholder, getEventSourceArea, areAreasConnected, or isNPCEligible in gossip.system.ts, knowledge.system.ts, or editor labs."
+    ]
+  },
   "src/systems/gossip.system.ts": {
     "domain": "Core Console: ECS Systems & Simulation",
     "tier": "tier1_console",
@@ -8826,6 +8849,53 @@
       "Do not maintain parallel hardcoded bark or deflection tables outside composeProceduralDialogueLine and dialogue_pools.json."
     ]
   },
+  "src/systems/social/social_action_handlers.ts": {
+    "domain": "Core Console: ECS Systems & Simulation",
+    "tier": "tier1_console",
+    "responsibility": "Self-contained item-filter, secret-category fallout, and diegetic leverage-label handlers for Tier 1 social actions.",
+    "canonicalEntryPoints": [
+      "ITEM_FILTER_STRATEGIES",
+      "SECRET_CATEGORY_HANDLERS",
+      "formatDiegeticLeverageOptionLabel"
+    ],
+    "ownershipBoundary": {
+      "includes": "ItemFilterStrategy, SecretCategoryHandler, and diegetic hook label formatting.",
+      "excludes": "Secret/hook execution (social_secret_hook_handlers.ts), check resolution (social_check_strategies.ts), and transaction orchestration (social_action_executor.ts)."
+    },
+    "antiPatterns": [
+      "Never scatter actionId === or SecretCategory === branches in social_action_executor.ts or dialogue.system.ts."
+    ]
+  },
+  "src/systems/social/social_secret_hook_handlers.ts": {
+    "domain": "Core Console: ECS Systems & Simulation",
+    "tier": "tier1_console",
+    "responsibility": "Self-contained polymorphic secret & hook execution handlers (confront_secret, expose_secret, call_in_hook) for Tier 1 social actions.",
+    "canonicalEntryPoints": [
+      "SECRET_HOOK_ACTION_HANDLERS"
+    ],
+    "ownershipBoundary": {
+      "includes": "SecretHookActionHandler strategy implementations and hub option label formatting.",
+      "excludes": "Secret category fallout (social_action_handlers.ts) and transaction lifecycle (social_action_executor.ts)."
+    },
+    "antiPatterns": [
+      "Never branch on actionId === 'confront_secret' | 'expose_secret' | 'call_in_hook' in callers."
+    ]
+  },
+  "src/systems/social/social_check_strategies.ts": {
+    "domain": "Core Console: ECS Systems & Simulation",
+    "tier": "tier1_console",
+    "responsibility": "Self-contained polymorphic social check resolution strategies (ruleset taming, gift affinity, skill/contest, auto-success).",
+    "canonicalEntryPoints": [
+      "resolveSocialCheckStrategy"
+    ],
+    "ownershipBoundary": {
+      "includes": "SocialCheckStrategy units and resolveSocialCheckStrategy dispatcher.",
+      "excludes": "Validate/Commit transaction orchestration (social_action_executor.ts)."
+    },
+    "antiPatterns": [
+      "Never mutate inventory or consume hooks inside check strategies; keep execution read-safe for Rule #22."
+    ]
+  },
   "src/systems/social/social_action_executor.ts": {
     "domain": "Core Console: ECS Systems & Simulation",
     "tier": "tier1_console",
@@ -9438,7 +9508,6 @@
       "MAX_LEGACY_CHRONICLE_HIGHLIGHTS",
       "DEFAULT_SUCCESSION_ELIGIBLE_STAGE_IDS",
       "JUVENILE_STAGE_TAGS",
-      "SUCCESSION_KIN_BOND_KINDS",
       "DEFAULT_HEIRLOOM_TIER_RULES",
       "DEFAULT_VOLUNTARY_RETIREMENT_ENDING_ID",
       "DEFAULT_DEFEAT_ENDING_ID",
@@ -10108,6 +10177,61 @@
     },
     "antiPatterns": [
       "Never hardcode magic FluidKindCode literals (e.g. === 2) or kind === 'magma' checks; read resolveFluidBehaviorProfile/ByCode."
+    ]
+  },
+  "src/utils/companion_profiles.ts": {
+    "domain": "Core Console: Utility Helpers",
+    "tier": "tier1_console",
+    "responsibility": "Single-point behavioral profile tables for CompanionStance and ControllerLinkRole shared downward across core/, ai/, systems/, rulesets/, and rendering/.",
+    "canonicalEntryPoints": [
+      "DEFAULT_COMPANION_STANCE",
+      "COMPANION_STANCE_ORDER",
+      "COMPANION_STANCE_PROFILES",
+      "resolveCompanionStanceProfile",
+      "resolveCompanionStanceByVerb",
+      "CONTROLLER_LINK_ROLE_PROFILES",
+      "resolveControllerLinkRoleProfile"
+    ],
+    "ownershipBoundary": {
+      "includes": "Pure orthogonal traits, UI labels/tones, command verbs, targeting modes, and role eligibility flags for CompanionStance and ControllerLinkRole.",
+      "excludes": "Gambit evaluation or ruleset-specific Handle Animal checks."
+    },
+    "antiPatterns": [
+      "Never scatter stance === or link.role === checks across AI, ECS ownership, settlement, or UI files; read resolveCompanionStanceProfile / resolveControllerLinkRoleProfile."
+    ]
+  },
+  "src/utils/quest_objective_profiles.ts": {
+    "domain": "Core Console: Utility Helpers",
+    "tier": "tier1_console",
+    "responsibility": "Single-point metadata profile table for QuestObjective['type'] shared cleanly across systems/ and editor/.",
+    "canonicalEntryPoints": [
+      "QUEST_OBJECTIVE_PROFILES",
+      "resolveQuestObjectiveBehaviorProfile",
+      "resolveNoticeBoardActionLabel"
+    ],
+    "ownershipBoundary": {
+      "includes": "Target kind, loot-table warning flag, single-target procedural amount flag, notice-board action labels/priorities, and cohort-actor protection flag.",
+      "excludes": "Stateful quest execution (quest.system.ts / procedural-quest.system.ts)."
+    },
+    "antiPatterns": [
+      "Never duplicate objective type switches across quest.validator.ts, reference_index.ts, settlement_hubs.ts, or cohort_demotion_helpers.ts."
+    ]
+  },
+  "src/utils/social_action_profiles.ts": {
+    "domain": "Core Console: Utility Helpers",
+    "tier": "tier1_console",
+    "responsibility": "Single-point behavioral profile projector for Tier 1 SocialActionDefinition and target feed tag resolution.",
+    "canonicalEntryPoints": [
+      "DEFAULT_BEAST_FEED_TAGS",
+      "resolveTargetFeedTags",
+      "resolveSocialActionBehaviorProfile"
+    ],
+    "ownershipBoundary": {
+      "includes": "Pure orthogonal behavioral trait projection from SocialActionDefinition.",
+      "excludes": "Hardcoded actionId === fallback tables or ECS mutations."
+    },
+    "antiPatterns": [
+      "Never maintain actionId === fallback tables in social_action_profiles.ts; author orthogonal traits directly on SocialActionDefinition."
     ]
   },
   "src/utils/crossing_profiles.ts": {

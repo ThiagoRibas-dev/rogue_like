@@ -1,0 +1,13 @@
+{
+  "sworn_ward": {
+    "id": "sworn_ward",
+    "name": "Sworn Ward",
+    "category": "familial",
+    "polarity": "positive",
+    "reciprocalByDefault": false,
+    "defaultStrength": 80,
+    "roleTags": ["bond_polarity:positive", "kin", "offspring"],
+    "exclusivityClauses": [],
+    "tacticalSynergies": []
+  }
+}

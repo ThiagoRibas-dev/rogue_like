@@ -94,21 +94,21 @@
         "partial": 763
       },
       "presence": {
-        "none": 4174,
-        "exact": 460,
+        "none": 4114,
+        "exact": 520,
         "alias": 20
       }
     },
     {
       "domain": "feats",
-      "sourceDocuments": 2006,
-      "canonicalSourceDocuments": 1966,
-      "canonicalEntries": 1966,
+      "sourceDocuments": 2008,
+      "canonicalSourceDocuments": 1968,
+      "canonicalEntries": 1968,
       "aggregateExpandedEntries": 0,
       "aggregateOnlyDocuments": 0,
       "referenceOnlySourceDocuments": 0,
       "excludedDocuments": 6,
-      "bytes": 3271763,
+      "bytes": 3272986,
       "subdivisions": {
         "boed": 52,
         "cityscape": 14,
@@ -132,6 +132,7 @@
         "frostburn": 32,
         "heroes_of_battle": 18,
         "heroes_of_horror": 30,
+        "homebrew": 1,
         "libris_mortis": 58,
         "lords_of_madness": 38,
         "magic_of_incarnum": 52,
@@ -141,6 +142,7 @@
         "monster_manual_4": 13,
         "monster_manual_5": 19,
         "planar_handbook": 23,
+        "players_guide_to_faerun": 1,
         "players_handbook_2": 106,
         "psionic": 81,
         "races_of_destiny": 35,
@@ -154,12 +156,12 @@
         "weapons_of_legacy": 13
       },
       "sourceQuality": {
-        "complete": 1410,
+        "complete": 1412,
         "partial": 556
       },
       "presence": {
-        "none": 1552,
-        "exact": 414
+        "none": 1551,
+        "exact": 417
       }
     },
     {
@@ -211,14 +213,14 @@
     },
     {
       "domain": "monsters",
-      "sourceDocuments": 987,
-      "canonicalSourceDocuments": 987,
-      "canonicalEntries": 987,
+      "sourceDocuments": 988,
+      "canonicalSourceDocuments": 988,
+      "canonicalEntries": 988,
       "aggregateExpandedEntries": 0,
       "aggregateOnlyDocuments": 0,
       "referenceOnlySourceDocuments": 0,
       "excludedDocuments": 0,
-      "bytes": 406493,
+      "bytes": 452192,
       "subdivisions": {
         "cr_1": 88,
         "cr_10": 29,
@@ -260,16 +262,16 @@
         "cr_7": 61,
         "cr_8": 49,
         "cr_9": 50,
-        "template": 62,
+        "template": 63,
         "under_1": 26
       },
       "sourceQuality": {
-        "stub": 902,
+        "stub": 903,
         "complete": 85
       },
       "presence": {
         "none": 874,
-        "exact": 93,
+        "exact": 94,
         "alias": 20
       }
     },
@@ -355,8 +357,8 @@
       }
     }
   ],
-  "totalCanonicalEntries": 9485,
-  "totalReverseGameOnlyArtifacts": 357,
-  "totalCampaignActorEvidenceRecords": 828,
-  "runtimeFingerprint": "6de7904d5260b63e2cc0bf0c60efa9b5be7a7d8df30b0ba2faf6359ffca03117"
+  "totalCanonicalEntries": 9488,
+  "totalReverseGameOnlyArtifacts": 364,
+  "totalCampaignActorEvidenceRecords": 830,
+  "runtimeFingerprint": "cc6fb286bf055bfba1ab7a7a044d1e82f0cdbf98c3e60398e4937f9ac768448c"
 }

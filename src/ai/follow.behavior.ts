@@ -7,6 +7,7 @@ import { ComponentType } from '../types/components.types.ts';
 import type { EntityId, GameState } from '../types/game-state.types.ts';
 import { IntentType } from '../types/intents/intent.enum.ts';
 import type { Intent } from '../types/intents/intent.union.ts';
+import { resolveCompanionStanceProfile } from '../utils/companion_profiles.ts';
 import { isHostile } from '../utils/faction.ts';
 import { DEFAULT_COMPANION_FOLLOW_DISTANCE } from './companion_targeting.ts';
 
@@ -57,7 +58,9 @@ export function followBehavior(
   params: Readonly<Record<string, unknown>>
 ): Intent | null {
   const link = getComponent(state, entityId, ComponentType.ControllerLink);
-  if (!link || link.stance === 'hold' || link.assignedZoneId !== undefined) return null;
+  if (!link || !resolveCompanionStanceProfile(link.stance).followsController || link.assignedZoneId !== undefined) {
+    return null;
+  }
 
   const pos = getComponent(state, entityId, ComponentType.Position);
   const controllerPos = getComponent(state, link.controllerEntityId, ComponentType.Position);
@@ -139,7 +142,13 @@ export function syncShareInitiativeCompanionsOnMove(state: GameState, controller
     if (companionId === controllerId) continue;
     const link = getComponent(runningState, companionId, ComponentType.ControllerLink);
     if (!link || link.controllerEntityId !== controllerId) continue;
-    if (link.shareInitiative === false || link.stance === 'hold' || link.assignedZoneId !== undefined) continue;
+    if (
+      link.shareInitiative === false ||
+      !resolveCompanionStanceProfile(link.stance).followsController ||
+      link.assignedZoneId !== undefined
+    ) {
+      continue;
+    }
 
     const fighter = getComponent(runningState, companionId, ComponentType.Fighter);
     if (fighter && fighter.hp <= 0) continue;

@@ -181,9 +181,12 @@ describe('M219B Track D — Overlays, Inventory Overflow, Spatial Filters, AI & 
   });
 
   test('4-6. Open registerAIBehaviorHandler, mentalBreakKinds/inspirationKinds taxonomy, and save/load AIComponent.lastUtilitySnapshot', () => {
-    registerAIBehaviorHandler('custom_salute', (_state, entityId) => ({
-      type: IntentType.Wait,
-      entityId
+    registerAIBehaviorHandler('custom_salute', (state, entityId) => ({
+      intent: {
+        type: IntentType.Wait,
+        entityId
+      },
+      state
     }));
 
     const base = createBlankSlateCampaign('classic');

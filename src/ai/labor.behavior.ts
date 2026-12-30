@@ -38,6 +38,7 @@ import {
   type TagsComponent
 } from '../types/components.types.ts';
 import type { LaborKind, VoxelCoord } from '../types/colony.types.ts';
+import type { AIBehaviorFn } from '../types/ai.types.ts';
 import type { EntityId, GameState } from '../types/game-state.types.ts';
 import { IntentType } from '../types/intents/intent.enum.ts';
 import type { Intent } from '../types/intents/intent.union.ts';
@@ -669,15 +670,15 @@ export function hasAvailableLaborJobForActor(
 }
 
 /**
- * Pure `AIBehaviorFn` adapter registered in `BEHAVIOR_REGISTRY['labor']`.
- * Selects the next labor step for an autonomous colonist/NPC without mutating reservation state directly.
+ * Stateful {@link AIBehaviorFn} registered in `BEHAVIOR_REGISTRY['labor']`.
+ * Selects the next labor step for an autonomous colonist/NPC while preserving reservation state.
  */
-export function laborBehavior(
+export const laborBehavior: AIBehaviorFn = (
   state: GameState,
   entityId: EntityId,
   params: Readonly<Record<string, unknown>>
-): Intent | null {
+) => {
   const searchRadius =
     typeof params['searchRadius'] === 'number' ? params['searchRadius'] : DEFAULT_LABOR_SEARCH_RADIUS;
-  return selectAndReserveLaborAction(state, entityId, searchRadius).intent;
-}
+  return selectAndReserveLaborAction(state, entityId, searchRadius);
+};

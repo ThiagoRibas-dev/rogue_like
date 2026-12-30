@@ -7,7 +7,8 @@ import {
   type QuestLogComponent,
   type MemoryComponent
 } from '../types/components.types.ts';
-import type { Quest, QuestReward } from '../types/quests.types.ts';
+import type { Quest, QuestObjective, QuestReward } from '../types/quests.types.ts';
+import type { QuestObjectiveType } from '../utils/quest_objective_profiles.ts';
 import { addMessage, MessageLogCategory } from './message.system.ts';
 import { addEntityCurrency, formatCurrency, resolveCurrencyConfig } from './currency.system.ts';
 import { grantXp } from './death.system.ts';
@@ -240,6 +241,38 @@ export function failQuest(state: GameState, playerId: EntityId, questId: string)
   return addComponent(nextState, playerId, nextQuestLog);
 }
 
+type RetroactiveProgressResolver = (
+  state: Readonly<GameState>,
+  playerId: EntityId,
+  obj: Readonly<QuestObjective>
+) => number;
+
+const zeroRetroactiveProgress: RetroactiveProgressResolver = () => 0;
+
+const QUEST_RETROACTIVE_PROGRESS_RESOLVERS: Readonly<Record<QuestObjectiveType, RetroactiveProgressResolver>> = {
+  gather: (state, playerId, obj) => {
+    const inventory = getComponent(state as GameState, playerId, ComponentType.Inventory) as
+      InventoryComponent | undefined;
+    if (!inventory) return 0;
+    let count = 0;
+    for (const itemEntityId of inventory.items) {
+      const itemComp = getComponent(state as GameState, itemEntityId, ComponentType.Item) as ItemComponent | undefined;
+      if (itemComp && itemComp.itemId === obj.targetId) {
+        count++;
+      }
+    }
+    return count > 0 ? Math.min(count, obj.requiredAmount) : 0;
+  },
+  explore: (state, _playerId, obj) => (state.currentAreaId === obj.targetId ? Math.min(1, obj.requiredAmount) : 0),
+  kill: zeroRetroactiveProgress,
+  interact: zeroRetroactiveProgress,
+  talk: zeroRetroactiveProgress,
+  deliver: zeroRetroactiveProgress,
+  work_shift: zeroRetroactiveProgress,
+  escort: zeroRetroactiveProgress,
+  skill_performance: zeroRetroactiveProgress
+};
+
 /**
  * Grants a new quest to a player, calculating retroactive progress for items and current area.
  */
@@ -255,24 +288,13 @@ export function grantQuest(state: GameState, playerId: EntityId, questId: string
     return state;
   }
 
-  // Calculate retroactive progress for already-owned items or current area
+  // Calculate retroactive progress via exhaustive polymorphic objective resolvers
   const objectiveProgress: Record<string, number> = {};
-  const inventory = getComponent(state, playerId, ComponentType.Inventory) as InventoryComponent | undefined;
-
   for (const obj of questDef.objectives) {
-    if (obj.type === 'gather' && inventory) {
-      let count = 0;
-      for (const itemEntityId of inventory.items) {
-        const itemComp = getComponent(state, itemEntityId, ComponentType.Item) as ItemComponent | undefined;
-        if (itemComp && itemComp.itemId === obj.targetId) {
-          count++;
-        }
-      }
-      if (count > 0) {
-        objectiveProgress[obj.id] = Math.min(count, obj.requiredAmount);
-      }
-    } else if (obj.type === 'explore' && state.currentAreaId === obj.targetId) {
-      objectiveProgress[obj.id] = Math.min(1, obj.requiredAmount);
+    const resolver = QUEST_RETROACTIVE_PROGRESS_RESOLVERS[obj.type] as RetroactiveProgressResolver | undefined;
+    const progress = resolver ? resolver(state, playerId, obj) : 0;
+    if (progress > 0) {
+      objectiveProgress[obj.id] = progress;
     }
   }
 

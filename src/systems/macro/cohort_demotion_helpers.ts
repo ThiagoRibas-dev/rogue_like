@@ -26,17 +26,10 @@ import {
 } from '../../types/components.types.ts';
 import type { EntityId, GameState } from '../../types/game-state.types.ts';
 import type { DemotedIndividualDelta, DemotedNotableEdge, MacroSiteRecord } from '../../types/macro_world.types.ts';
+import { resolveQuestObjectiveBehaviorProfile } from '../../utils/quest_objective_profiles.ts';
 import { getActorHousehold } from '../social/household.system.ts';
 import { evaluateOpinionModifierValue, getSocialBonds } from '../social/social_graph.system.ts';
 import { getTurnsPerDay } from '../world_clock.system.ts';
-
-const COHORT_QUEST_ACTOR_OBJECTIVE_TYPES: ReadonlySet<string> = new Set([
-  'kill',
-  'talk',
-  'interact',
-  'deliver',
-  'escort'
-]);
 
 /**
  * Collects deduplicated effective semantic tags from both `TagsComponent` and `EntityTemplate.tags`.
@@ -105,7 +98,7 @@ function isActorActiveQuestParticipant(state: Readonly<GameState>, entityId: Ent
     if (questDef) {
       for (const obj of questDef.objectives) {
         if (obj.targetId === entityIdStr) return true;
-        if (!COHORT_QUEST_ACTOR_OBJECTIVE_TYPES.has(obj.type)) continue;
+        if (!resolveQuestObjectiveBehaviorProfile(obj.type).protectsCohortActor) continue;
         if (tplId !== undefined && obj.targetId === tplId) return true;
         if (actorTags.has(obj.targetId)) return true;
       }

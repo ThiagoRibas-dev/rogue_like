@@ -9,6 +9,7 @@ import {
   resolveEffectiveCommandAuthorityMatrix
 } from '../../../systems/companion_commands.system.ts';
 import { classifyMoodTier } from '../../../systems/psychology/thoughts.system.ts';
+import { resolveControllerLinkRoleProfile } from '../../../utils/companion_profiles.ts';
 import {
   collectSuspendedStatusSets,
   isStatusEffectSuspended
@@ -75,17 +76,18 @@ export function resolveDnD35eCommandAuthorityProfile(
   const targetDnd = isHydratedRulesetActor ? getDnD35EntityData(state as GameState, targetId) : undefined;
   const targetDag = isHydratedRulesetActor ? evaluateDnD35eEntityDAG(state as GameState, targetId) : null;
 
+  const roleProfile = resolveControllerLinkRoleProfile(link?.role);
   const isLinkedToLeader = link !== undefined && link.controllerEntityId === leaderId;
   const isResident =
     labor !== undefined ||
-    link?.role === 'resident' ||
+    roleProfile.isSettlementResidentRole ||
     (tagsComp?.tags ?? []).some((t) => t === 'role:resident' || t === 'resident');
   const isControlledOrResident = targetId !== leaderId && (isLinkedToLeader || isResident);
   const isHostileOrDead =
     death !== undefined ||
     (fighter !== undefined && fighter.hp <= 0) ||
     isHostile(state as GameState, targetId, leaderId);
-  const isLivestock = link?.role === 'livestock';
+  const isLivestock = roleProfile.isLivestock;
 
   const activeEffects = statusComp?.activeEffects ?? [];
   const suspendedSets = collectSuspendedStatusSets(activeEffects);

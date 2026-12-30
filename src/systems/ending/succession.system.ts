@@ -3,9 +3,15 @@ import {
   HEIRLOOM_TAG,
   JUVENILE_STAGE_TAGS,
   LEGACY_ITEM_TAG,
-  QUEST_ITEM_TAG,
-  SUCCESSION_KIN_BOND_KINDS
+  QUEST_ITEM_TAG
 } from '../../constants/ending.constants.ts';
+import {
+  BOND_ROLE_TAG_FAMILY,
+  BOND_ROLE_TAG_KIN,
+  BOND_ROLE_TAG_OFFSPRING,
+  BOND_ROLE_TAG_PARENT,
+  BOND_ROLE_TAG_SPOUSE
+} from '../../constants/social.constants.ts';
 import {
   addComponent,
   getComponent,
@@ -44,6 +50,7 @@ import { computeActorAgeDays, getAgingDaysPerYear, resolveLifeStageTable } from 
 import { wakeSavedAreaFloor } from '../map/map_wake_respawn.ts';
 import { addMessage, MessageLogCategory } from '../message.system.ts';
 import { getActorHousehold, removeHouseholdMember, transferHouseholdHead } from '../social/household.system.ts';
+import { resolveBondTypes } from '../social/exclusivity.ts';
 import { getActorAmbitions } from './ambition_state.ts';
 import { advanceItemLegacyGeneration } from './item_legacy.system.ts';
 
@@ -62,28 +69,44 @@ function resolveKinBondLabel(
   const candidateGraph = candidateComps[ComponentType.SocialGraph] as SocialGraphComponent | undefined;
   const edgeFromCandidate = candidateGraph?.edges[String(outgoingId)];
 
-  const bonds = [...(edgeFromOutgoing?.bonds ?? []), ...(edgeFromCandidate?.bonds ?? [])];
-  for (const bond of bonds) {
-    const kind = bond.bondKind.toLowerCase();
-    if (kind === 'child' || kind === 'offspring' || kind === 'son' || kind === 'daughter' || kind === 'heir') {
-      return { isKinOrSpouse: true, label: 'Child', priority: 1 };
+  const bondTypes = resolveBondTypes(state.campaign);
+  let best: { readonly isKinOrSpouse: boolean; readonly label: string; readonly priority: number } = {
+    isKinOrSpouse: false,
+    label: 'Household Member',
+    priority: 4
+  };
+
+  const considerMatch = (label: string, priority: number): void => {
+    if (!best.isKinOrSpouse || priority < best.priority) {
+      best = { isKinOrSpouse: true, label, priority };
     }
-    if (kind === 'parent' && edgeFromCandidate?.bonds.includes(bond)) {
-      return { isKinOrSpouse: true, label: 'Child', priority: 1 };
-    }
-    if (kind === 'spouse' || kind === 'partner' || kind === 'consort' || kind === 'mate') {
-      return { isKinOrSpouse: true, label: 'Spouse', priority: 2 };
-    }
-    if (kind === 'sibling' || kind === 'kin' || kind === 'blood_kin' || SUCCESSION_KIN_BOND_KINDS.includes(kind)) {
-      return { isKinOrSpouse: true, label: 'Kin', priority: 3 };
-    }
-    const bondDef = state.campaign.bondTypes?.[bond.bondKind];
-    const roleTags = [...(bond.roleTags ?? []), ...(bondDef?.roleTags ?? [])];
-    if (roleTags.includes('kin') || roleTags.includes('family') || roleTags.includes('spouse')) {
-      return { isKinOrSpouse: true, label: bondDef?.name ?? 'Kin', priority: 3 };
+  };
+
+  for (const bond of edgeFromOutgoing?.bonds ?? []) {
+    const bondDef = bondTypes[bond.bondKind];
+    const roleTags = new Set<string>([...(bond.roleTags ?? []), ...(bondDef?.roleTags ?? [])]);
+    if (roleTags.has(BOND_ROLE_TAG_OFFSPRING)) {
+      considerMatch('Child', 1);
+    } else if (roleTags.has(BOND_ROLE_TAG_SPOUSE)) {
+      considerMatch('Spouse', 2);
+    } else if (roleTags.has(BOND_ROLE_TAG_KIN) || roleTags.has(BOND_ROLE_TAG_FAMILY)) {
+      considerMatch(bondDef?.name ?? 'Kin', 3);
     }
   }
-  return { isKinOrSpouse: false, label: 'Household Member', priority: 4 };
+
+  for (const bond of edgeFromCandidate?.bonds ?? []) {
+    const bondDef = bondTypes[bond.bondKind];
+    const roleTags = new Set<string>([...(bond.roleTags ?? []), ...(bondDef?.roleTags ?? [])]);
+    if (roleTags.has(BOND_ROLE_TAG_PARENT)) {
+      considerMatch('Child', 1);
+    } else if (roleTags.has(BOND_ROLE_TAG_SPOUSE)) {
+      considerMatch('Spouse', 2);
+    } else if (roleTags.has(BOND_ROLE_TAG_KIN) || roleTags.has(BOND_ROLE_TAG_FAMILY)) {
+      considerMatch(bondDef?.name ?? 'Kin', 3);
+    }
+  }
+
+  return best;
 }
 
 function itemHasDeclarativeTag(state: Readonly<GameState>, itemEntityId: EntityId, tag: string): boolean {

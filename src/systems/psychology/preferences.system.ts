@@ -1,6 +1,4 @@
 import {
-  CanonicalInspirationKind,
-  CanonicalMoodTier,
   HOBBY_AFFINITY_WEIGHT_FACTOR,
   JobBehaviorMode,
   NEED_CRITICAL_THRESHOLD,
@@ -13,7 +11,8 @@ import {
   TAG_PREFIX_HOBBY,
   TAG_PREFIX_JOB,
   WORK_RATE_MULTIPLIER_DECIMALS,
-  WorkRateRoundingMode
+  WorkRateRoundingMode,
+  CanonicalMoodTier
 } from '../../constants/personality.constants.ts';
 import { getComponent } from '../../core/ecs/ecs_core.ts';
 import { getActiveRuleset } from '../../rulesets/registry.ts';
@@ -35,6 +34,7 @@ import { assertNever } from '../../utils/assert.ts';
 import { resolveJobType, resolveOccupation } from '../labor/job_registry.ts';
 import { resolveActorBedQualityMultiplier } from '../labor/settlement.system.ts';
 import { resolveEffectiveSettlementPolicyProfile } from '../labor/settlement_policy.system.ts';
+import { resolveInspirationKinds } from './thoughts.system.ts';
 
 const OCCUPATION_TAG_DEFAULT_AFFINITY = 25;
 const WORK_RATE_DECIMAL_PRECISION = 100;
@@ -69,10 +69,7 @@ export const DEFAULT_WORK_RATE_CONFIG: ResolvedWorkRateConfig = {
     [CanonicalMoodTier.Breaking]: 0.75,
     [CanonicalMoodTier.Catatonic]: 0.5
   },
-  inspirationMultipliers: {
-    [CanonicalInspirationKind.InspiredCraft]: 2.0,
-    [CanonicalInspirationKind.WorkFrenzy]: 1.5
-  },
+  inspirationMultipliers: {},
   jobAffinityWeight: 0.0025,
   criticalNeedPenalty: 0.15,
   minMultiplier: 0.5,
@@ -312,10 +309,12 @@ export function computeFocusWorkRateMultiplier(
 
   const currentTurn = state.globalTurn ?? 0;
   if (memory?.activeInspiration && memory.activeInspiration.expiresAtTurn > currentTurn) {
-    const inspMult = cfg.inspirationMultipliers[memory.activeInspiration.kind];
+    const kind = memory.activeInspiration.kind;
+    const inspMult =
+      cfg.inspirationMultipliers[kind] ?? resolveInspirationKinds(state.campaign)[kind]?.workRateMultiplier;
     if (inspMult !== undefined && inspMult !== 1.0) {
       mult *= inspMult;
-      annotations.push(`Inspiration (${memory.activeInspiration.kind} x${inspMult.toFixed(2)})`);
+      annotations.push(`Inspiration (${kind} x${inspMult.toFixed(2)})`);
     }
   }
 

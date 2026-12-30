@@ -30,6 +30,11 @@ import {
   THOUGHT_DURATION_MEDIUM,
   THOUGHT_MOOD_TO_STRESS_DIVISOR
 } from '../../constants/personality.constants.ts';
+import {
+  AIBehaviorKey,
+  MENTAL_BREAK_BERSERK_AGGRO_RADIUS,
+  MENTAL_BREAK_HIDE_HP_THRESHOLD
+} from '../../constants/schedule.constants.ts';
 import { addComponent, getComponent } from '../../core/ecs/ecs_core.ts';
 import type {
   CampaignData,
@@ -59,7 +64,9 @@ export const DEFAULT_MENTAL_BREAK_KINDS: Readonly<Record<string, MentalBreakDefi
     label: 'Berserk',
     category: 'extreme',
     durationTurns: DEFAULT_MENTAL_BREAK_DURATION_TURNS,
-    aiOverrideBehavior: 'berserk',
+    aiOverrideBehavior: AIBehaviorKey.Hunt,
+    aggroRadiusOverride: MENTAL_BREAK_BERSERK_AGGRO_RADIUS,
+    causesRecklessFriendlyFire: true,
     grantedTags: ['mental_break:berserk']
   },
   [CanonicalMentalBreakKind.HideInRoom]: {
@@ -67,7 +74,8 @@ export const DEFAULT_MENTAL_BREAK_KINDS: Readonly<Record<string, MentalBreakDefi
     label: 'Hide in Room',
     category: 'minor',
     durationTurns: DEFAULT_MENTAL_BREAK_DURATION_TURNS,
-    aiOverrideBehavior: 'flee',
+    aiOverrideBehavior: AIBehaviorKey.Flee,
+    hpThresholdOverride: MENTAL_BREAK_HIDE_HP_THRESHOLD,
     grantedTags: ['mental_break:hide_in_room']
   },
   [CanonicalMentalBreakKind.Tantrum]: {
@@ -75,7 +83,8 @@ export const DEFAULT_MENTAL_BREAK_KINDS: Readonly<Record<string, MentalBreakDefi
     label: 'Tantrum',
     category: 'major',
     durationTurns: DEFAULT_MENTAL_BREAK_DURATION_TURNS,
-    aiOverrideBehavior: 'berserk',
+    aiOverrideBehavior: AIBehaviorKey.Hunt,
+    aggroRadiusOverride: MENTAL_BREAK_BERSERK_AGGRO_RADIUS,
     grantedTags: ['mental_break:tantrum']
   },
   [CanonicalMentalBreakKind.DazeWander]: {
@@ -83,7 +92,7 @@ export const DEFAULT_MENTAL_BREAK_KINDS: Readonly<Record<string, MentalBreakDefi
     label: 'Dazed Wander',
     category: 'minor',
     durationTurns: DEFAULT_MENTAL_BREAK_DURATION_TURNS,
-    aiOverrideBehavior: 'wander',
+    aiOverrideBehavior: AIBehaviorKey.Wander,
     grantedTags: ['mental_break:daze_wander']
   }
 };
@@ -95,7 +104,6 @@ export const DEFAULT_INSPIRATION_KINDS: Readonly<Record<string, InspirationDefin
     label: 'Inspired Valor',
     category: 'combat',
     durationTurns: DEFAULT_INSPIRATION_DURATION_TURNS,
-    workRateMultiplier: 1.25,
     grantedTags: ['inspiration:inspired_valor']
   },
   [CanonicalInspirationKind.InspiredCraft]: {
@@ -103,7 +111,7 @@ export const DEFAULT_INSPIRATION_KINDS: Readonly<Record<string, InspirationDefin
     label: 'Inspired Craft',
     category: 'craft',
     durationTurns: DEFAULT_INSPIRATION_DURATION_TURNS,
-    workRateMultiplier: 1.5,
+    workRateMultiplier: 2.0,
     grantedTags: ['inspiration:inspired_craft']
   },
   [CanonicalInspirationKind.WorkFrenzy]: {
@@ -111,10 +119,90 @@ export const DEFAULT_INSPIRATION_KINDS: Readonly<Record<string, InspirationDefin
     label: 'Work Frenzy',
     category: 'work',
     durationTurns: DEFAULT_INSPIRATION_DURATION_TURNS,
-    workRateMultiplier: 1.35,
+    workRateMultiplier: 1.5,
     grantedTags: ['inspiration:work_frenzy']
   }
 };
+
+/** Resolved AI execution and friendly-fire profile for an active mental break (`B7`). */
+export interface MentalBreakExecutionProfile {
+  readonly behaviorId: string;
+  readonly params: Readonly<Record<string, unknown>>;
+  readonly causesRecklessFriendlyFire: boolean;
+}
+
+interface MentalBreakCategoryDefault {
+  readonly behaviorId: AIBehaviorKey;
+  readonly aggroRadius?: number | undefined;
+  readonly hpThreshold?: number | undefined;
+  readonly causesRecklessFriendlyFire: boolean;
+}
+
+/** Exhaustive category defaults used when a custom `MentalBreakDefinition` omits `aiOverrideBehavior`. */
+export const MENTAL_BREAK_CATEGORY_DEFAULTS: Readonly<
+  Record<MentalBreakDefinition['category'], MentalBreakCategoryDefault>
+> = {
+  extreme: {
+    behaviorId: AIBehaviorKey.Hunt,
+    aggroRadius: MENTAL_BREAK_BERSERK_AGGRO_RADIUS,
+    causesRecklessFriendlyFire: true
+  },
+  berserk: {
+    behaviorId: AIBehaviorKey.Hunt,
+    aggroRadius: MENTAL_BREAK_BERSERK_AGGRO_RADIUS,
+    causesRecklessFriendlyFire: true
+  },
+  destructive: {
+    behaviorId: AIBehaviorKey.Hunt,
+    aggroRadius: MENTAL_BREAK_BERSERK_AGGRO_RADIUS,
+    causesRecklessFriendlyFire: false
+  },
+  major: {
+    behaviorId: AIBehaviorKey.Hunt,
+    aggroRadius: MENTAL_BREAK_BERSERK_AGGRO_RADIUS,
+    causesRecklessFriendlyFire: false
+  },
+  withdraw: {
+    behaviorId: AIBehaviorKey.Flee,
+    hpThreshold: MENTAL_BREAK_HIDE_HP_THRESHOLD,
+    causesRecklessFriendlyFire: false
+  },
+  minor: {
+    behaviorId: AIBehaviorKey.Wander,
+    causesRecklessFriendlyFire: false
+  },
+  custom: {
+    behaviorId: AIBehaviorKey.Wander,
+    causesRecklessFriendlyFire: false
+  }
+};
+
+/**
+ * Resolves the canonical AI execution behavior, parameters, and friendly-fire escalation for `breakKind`
+ * using `resolveMentalBreakKinds(campaign)` and `MENTAL_BREAK_CATEGORY_DEFAULTS` (`B7`).
+ *
+ * @param campaign Optional CampaignData declaring custom mental break kinds.
+ * @param breakKind Active mental break identifier.
+ * @returns Resolved execution profile.
+ */
+export function resolveMentalBreakExecutionProfile(
+  campaign: Readonly<CampaignData> | undefined,
+  breakKind: MentalBreakKind
+): MentalBreakExecutionProfile {
+  const def = resolveMentalBreakKinds(campaign)[breakKind];
+  const categoryDefault = MENTAL_BREAK_CATEGORY_DEFAULTS[def?.category ?? 'custom'];
+  const behaviorId = def?.aiOverrideBehavior ?? categoryDefault.behaviorId;
+  const aggroRadius = def?.aggroRadiusOverride ?? categoryDefault.aggroRadius;
+  const hpThreshold = def?.hpThresholdOverride ?? categoryDefault.hpThreshold;
+  return {
+    behaviorId,
+    params: {
+      ...(aggroRadius !== undefined ? { aggroRadius } : {}),
+      ...(hpThreshold !== undefined ? { threshold: hpThreshold } : {})
+    },
+    causesRecklessFriendlyFire: def?.causesRecklessFriendlyFire ?? categoryDefault.causesRecklessFriendlyFire
+  };
+}
 
 /**
  * Resolves the merged mental break kind registry (`DEFAULT_MENTAL_BREAK_KINDS` + `campaign.mentalBreakKinds`).

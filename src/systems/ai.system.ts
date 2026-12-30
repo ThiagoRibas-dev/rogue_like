@@ -1,14 +1,14 @@
 import { fleeBehavior } from '../ai/flee.behavior.ts';
 import { followBehavior } from '../ai/follow.behavior.ts';
 import { huntBehavior } from '../ai/hunt.behavior.ts';
-import { hasAvailableLaborJobForActor, laborBehavior, selectAndReserveLaborAction } from '../ai/labor.behavior.ts';
+import { hasAvailableLaborJobForActor, laborBehavior } from '../ai/labor.behavior.ts';
 import { computeHpaStepForActor } from '../ai/pathfinding_hpa.ts';
 import { rangedBehavior } from '../ai/ranged.behavior.ts';
-import { routineBehavior, selectRoutineActionWithState } from '../ai/routine.behavior.ts';
+import { routineBehavior } from '../ai/routine.behavior.ts';
 import { spellBehavior } from '../ai/spell.behavior.ts';
 import { wanderBehavior } from '../ai/wander.behavior.ts';
 import { evaluateCompanionGambits, sanitizeCompanionControllerLink } from '../ai/companion_targeting.ts';
-import { CanonicalMentalBreakKind, CanonicalNeedKey, RelationshipAxisKey } from '../constants/personality.constants.ts';
+import { CanonicalNeedKey, RelationshipAxisKey } from '../constants/personality.constants.ts';
 import {
   AIAlertnessLevel,
   AIBehaviorKey,
@@ -20,8 +20,6 @@ import {
   DEFAULT_RESPONSE_CURVE_THRESHOLD,
   DEFAULT_THREAT_PROXIMITY_RADIUS,
   DEFAULT_UTILITY_HYSTERESIS_BONUS,
-  MENTAL_BREAK_BERSERK_AGGRO_RADIUS,
-  MENTAL_BREAK_HIDE_HP_THRESHOLD,
   ROUTINE_WORK_SEARCH_RADIUS,
   ResponseCurveKind,
   UTILITY_FACET_MAX,
@@ -33,7 +31,7 @@ import {
 import { addComponent, getComponent } from '../core/ecs/ecs_core.ts';
 import { resolveResourcePoolEntry } from '../core/ecs/ecs_lifecycle.ts';
 import { rng } from '../core/rng.ts';
-import type { AIBehaviorFn } from '../types/ai.types.ts';
+import { asStatefulAIBehavior, type AIBehaviorFn } from '../types/ai.types.ts';
 import type { AIBehaviorEntry, CampaignData, UtilityConsideration } from '../types/campaign.types.ts';
 import {
   type AIComponent,
@@ -56,7 +54,9 @@ import type { EntityId, GameState } from '../types/game-state.types.ts';
 import { IntentType } from '../types/intents/intent.enum.ts';
 import type { Intent } from '../types/intents/intent.union.ts';
 import { assertNever } from '../utils/assert.ts';
+import { resolveCompanionStanceProfile } from '../utils/companion_profiles.ts';
 import { isHostile } from '../utils/faction.ts';
+import { resolveMentalBreakExecutionProfile } from './psychology/thoughts.system.ts';
 import { resolveActorFriendlyFireDisposition } from './combat/friendly_fire.ts';
 import { canActorPerformIntent, hasActorActedThisTurn, isOffensiveUseAbilityIntent } from './lifecycle.system.ts';
 import { executeSay } from './message.system.ts';
@@ -74,12 +74,12 @@ const RELATIONSHIP_AXIS_SATURATION = 100;
 const BARK_PROBABILITY = 0.25;
 
 const BEHAVIOR_REGISTRY = new Map<string, AIBehaviorFn>([
-  [AIBehaviorKey.Hunt, huntBehavior],
-  [AIBehaviorKey.Wander, wanderBehavior],
-  [AIBehaviorKey.Flee, fleeBehavior],
-  [AIBehaviorKey.Ranged, rangedBehavior],
-  [AIBehaviorKey.Spell, spellBehavior],
-  [AIBehaviorKey.Follow, followBehavior],
+  [AIBehaviorKey.Hunt, asStatefulAIBehavior(huntBehavior)],
+  [AIBehaviorKey.Wander, asStatefulAIBehavior(wanderBehavior)],
+  [AIBehaviorKey.Flee, asStatefulAIBehavior(fleeBehavior)],
+  [AIBehaviorKey.Ranged, asStatefulAIBehavior(rangedBehavior)],
+  [AIBehaviorKey.Spell, asStatefulAIBehavior(spellBehavior)],
+  [AIBehaviorKey.Follow, asStatefulAIBehavior(followBehavior)],
   [AIBehaviorKey.Labor, laborBehavior],
   [AIBehaviorKey.Routine, routineBehavior]
 ]);
@@ -610,34 +610,14 @@ export function processAITurn(state: GameState, entityId: EntityId): { intent: I
 
   const memory = getComponent(state, entityId, ComponentType.Memory) as MemoryComponent | undefined;
   if (memory?.activeMentalBreak && memory.activeMentalBreak.expiresAtTurn > (state.globalTurn ?? 0)) {
-    const breakKind = memory.activeMentalBreak.kind;
-    const customBreakDef = state.campaign.mentalBreakKinds?.[breakKind];
-    let breakIntent: Intent | null = null;
-    if (customBreakDef?.aiOverrideBehavior) {
-      const overrideHandler = resolveAIBehaviorHandler(customBreakDef.aiOverrideBehavior, state.campaign);
-      if (overrideHandler) {
-        breakIntent = overrideHandler(state, entityId, {
-          ...(customBreakDef.aggroRadiusOverride !== undefined
-            ? { aggroRadius: customBreakDef.aggroRadiusOverride }
-            : {}),
-          ...(customBreakDef.hpThresholdOverride !== undefined ? { threshold: customBreakDef.hpThresholdOverride } : {})
-        });
+    const breakSpec = resolveMentalBreakExecutionProfile(state.campaign, memory.activeMentalBreak.kind);
+    const overrideHandler = resolveAIBehaviorHandler(breakSpec.behaviorId, state.campaign);
+    if (overrideHandler) {
+      const breakRes = overrideHandler(state, entityId, breakSpec.params);
+      if (breakRes.intent && canActorPerformIntent(breakRes.state, breakRes.intent)) {
+        return { intent: breakRes.intent, state: breakRes.state };
       }
-    }
-    if (breakIntent === null) {
-      breakIntent =
-        breakKind === CanonicalMentalBreakKind.Berserk || customBreakDef?.category === 'berserk'
-          ? huntBehavior(state, entityId, {
-              aggroRadius: customBreakDef?.aggroRadiusOverride ?? MENTAL_BREAK_BERSERK_AGGRO_RADIUS
-            })
-          : breakKind === CanonicalMentalBreakKind.HideInRoom || customBreakDef?.category === 'withdraw'
-            ? fleeBehavior(state, entityId, {
-                threshold: customBreakDef?.hpThresholdOverride ?? MENTAL_BREAK_HIDE_HP_THRESHOLD
-              })
-            : wanderBehavior(state, entityId, {});
-    }
-    if (breakIntent && canActorPerformIntent(state, breakIntent)) {
-      return { intent: breakIntent, state };
+      return { intent: null, state: breakRes.state };
     }
     return { intent: null, state };
   }
@@ -648,7 +628,7 @@ export function processAITurn(state: GameState, entityId: EntityId): { intent: I
   if (
     controllerLink?.gambits &&
     controllerLink.gambits.length > 0 &&
-    (controllerLink.stance ?? 'defensive') !== 'passive'
+    resolveCompanionStanceProfile(controllerLink.stance).evaluatesGambits
   ) {
     const gambitDirective = evaluateCompanionGambits(nextState, entityId);
     if (gambitDirective?.immediateIntent && canActorPerformIntent(nextState, gambitDirective.immediateIntent)) {
@@ -751,19 +731,9 @@ export function processAITurn(state: GameState, entityId: EntityId): { intent: I
       friendlyFireDisposition: effectiveDisposition
     };
 
-    let intent: Intent | null;
-    if (entry.behaviorId === AIBehaviorKey.Labor) {
-      const searchRadius = typeof entry.searchRadius === 'number' ? entry.searchRadius : undefined;
-      const laborRes = selectAndReserveLaborAction(nextState, entityId, searchRadius);
-      nextState = laborRes.state;
-      intent = laborRes.intent;
-    } else if (entry.behaviorId === AIBehaviorKey.Routine) {
-      const routineRes = selectRoutineActionWithState(nextState, entityId, params);
-      nextState = routineRes.state;
-      intent = routineRes.intent;
-    } else {
-      intent = behaviorFn(nextState, entityId, params);
-    }
+    const behaviorRes = behaviorFn(nextState, entityId, params);
+    nextState = behaviorRes.state;
+    const intent = behaviorRes.intent;
 
     if (intent !== null) {
       if (condSem.blocksAttacks) {

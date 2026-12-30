@@ -1,4 +1,5 @@
 import { rng } from '../../../../core/rng.ts';
+import { areCampaignAreasConnected } from '../../../../systems/event_propagation.ts';
 import type { CampaignData, RumorPropagationRule } from '../../../../types/campaign.types.ts';
 import type { SimEdge, SimNode } from '../../knowledge_sim_canvas.ts';
 
@@ -69,15 +70,13 @@ export function isNpcEligible(
   sourceNpc: SimNode
 ): boolean {
   if (rule.eligibleTags?.length) {
-    if (!rule.eligibleTags.some((t) => npc.tags.includes(t))) return false;
+    if (!rule.eligibleTags.every((t) => npc.tags.includes(t))) return false;
   }
   if (rule.eligibleFactions?.length) {
     if (!rule.eligibleFactions.includes(npc.faction)) return false;
   }
   if (rule.requireAreaProximity) {
-    if (npc.areaId === sourceNpc.areaId) return true;
-    const isConn = doc.areas[sourceNpc.areaId]?.connections?.some((c) => c.targetAreaId === npc.areaId);
-    if (!isConn) return false;
+    if (!areCampaignAreasConnected(doc.areas, sourceNpc.areaId, npc.areaId)) return false;
   }
   return true;
 }

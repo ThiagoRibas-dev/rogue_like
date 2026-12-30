@@ -1,0 +1,29 @@
+{
+  "offer_peace_gift": {
+    "id": "offer_peace_gift",
+    "name": "Offer Peace Token",
+    "description": "Present a conciliatory gift from your pack to mend a bitter rivalry.",
+    "category": "gift",
+    "eligibilityCategory": "general",
+    "patienceCost": 10,
+    "cooldownHours": 6,
+    "requiresPrivacy": false,
+    "consumesItemFromInventory": true,
+    "opensGiftPicker": true,
+    "nonVerbal": false,
+    "onSuccess": {
+      "axisDeltas": {
+        "affection": 10,
+        "resentment": -15
+      },
+      "removeBondRoleTagsAny": ["bond:rival"],
+      "opinionModifier": {
+        "modifierId": "peace_token_accepted",
+        "label": "Accepted a peace offering",
+        "value": 15,
+        "decayPerDay": 1,
+        "maxStacks": 1
+      }
+    }
+  }
+}

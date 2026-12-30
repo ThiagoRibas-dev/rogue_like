@@ -1,6 +1,7 @@
 import type { CampaignData } from '../../types/campaign.types.ts';
 import type { ValidationError } from './validator.types.ts';
 import { assertNever } from '../../utils/assert.ts';
+import { resolveQuestObjectiveBehaviorProfile } from '../../utils/quest_objective_profiles.ts';
 
 export async function validateQuests(campaign: Readonly<CampaignData>): Promise<ReadonlyArray<ValidationError>> {
   const errors: ValidationError[] = [];
@@ -18,16 +19,17 @@ export async function validateQuests(campaign: Readonly<CampaignData>): Promise<
       const obj = quest.objectives[i];
       if (!obj) continue;
 
-      switch (obj.type) {
-        case 'gather': {
-          const targetId = obj.targetId;
+      const objProfile = resolveQuestObjectiveBehaviorProfile(obj.type);
+      const targetId = obj.targetId;
+      switch (objProfile.targetKind) {
+        case 'item': {
           if (!campaign.items[targetId]) {
             errors.push({
               path: `/quests/${questId}/objectives/${i}/targetId`,
-              message: `Quest requires gathering unknown item '${targetId}'.`,
+              message: `Quest objective requires unknown item '${targetId}'.`,
               severity: 'error'
             });
-          } else if (!lootTableItems.has(targetId)) {
+          } else if (objProfile.warnIfItemMissingFromLootTable && !lootTableItems.has(targetId)) {
             errors.push({
               path: `/quests/${questId}/objectives/${i}/targetId`,
               message: `Quest requires gathering '${targetId}', but it does not appear in the loot table (add it with weight 0 if hand-placed, or a positive weight for random drops).`,
@@ -36,43 +38,7 @@ export async function validateQuests(campaign: Readonly<CampaignData>): Promise<
           }
           break;
         }
-        case 'kill': {
-          const targetId = obj.targetId;
-          if (!campaign.entities[targetId]) {
-            errors.push({
-              path: `/quests/${questId}/objectives/${i}/targetId`,
-              message: `Quest requires killing unknown entity '${targetId}'.`,
-              severity: 'error'
-            });
-          }
-          break;
-        }
-        case 'explore': {
-          const targetId = obj.targetId;
-          if (!campaign.areas[targetId]) {
-            errors.push({
-              path: `/quests/${questId}/objectives/${i}/targetId`,
-              message: `Quest requires exploring unknown area '${targetId}'.`,
-              severity: 'error'
-            });
-          }
-          break;
-        }
-        case 'deliver': {
-          const targetId = obj.targetId;
-          if (!campaign.items[targetId]) {
-            errors.push({
-              path: `/quests/${questId}/objectives/${i}/targetId`,
-              message: `Quest requires delivering unknown item '${targetId}'.`,
-              severity: 'error'
-            });
-          }
-          break;
-        }
-        case 'interact':
-        case 'talk':
-        case 'escort': {
-          const targetId = obj.targetId;
+        case 'entity': {
           if (!campaign.entities[targetId]) {
             errors.push({
               path: `/quests/${questId}/objectives/${i}/targetId`,
@@ -82,11 +48,20 @@ export async function validateQuests(campaign: Readonly<CampaignData>): Promise<
           }
           break;
         }
-        case 'work_shift':
-        case 'skill_performance':
+        case 'area': {
+          if (!campaign.areas[targetId]) {
+            errors.push({
+              path: `/quests/${questId}/objectives/${i}/targetId`,
+              message: `Quest requires exploring unknown area '${targetId}'.`,
+              severity: 'error'
+            });
+          }
+          break;
+        }
+        case 'abstract':
           break;
         default:
-          return assertNever(obj.type);
+          return assertNever(objProfile.targetKind);
       }
     }
 

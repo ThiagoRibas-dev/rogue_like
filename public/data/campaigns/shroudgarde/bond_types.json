@@ -6,7 +6,7 @@
     "polarity": "positive",
     "reciprocalByDefault": true,
     "defaultStrength": 65,
-    "roleTags": ["bond:ally"],
+    "roleTags": ["bond_polarity:positive", "bond:ally"],
     "exclusivityClauses": [],
     "tacticalSynergies": []
   },
@@ -17,7 +17,7 @@
     "polarity": "positive",
     "reciprocalByDefault": true,
     "defaultStrength": 75,
-    "roleTags": ["bond:romantic"],
+    "roleTags": ["bond_polarity:positive", "bond:romantic"],
     "exclusivityClauses": [],
     "tacticalSynergies": []
   },
@@ -28,7 +28,7 @@
     "polarity": "positive",
     "reciprocalByDefault": true,
     "defaultStrength": 90,
-    "roleTags": ["bond:romantic", "bond:household"],
+    "roleTags": ["bond_polarity:positive", "kin", "spouse", "bond:romantic", "bond:household"],
     "exclusivityClauses": [],
     "tacticalSynergies": []
   },
@@ -39,7 +39,7 @@
     "polarity": "negative",
     "reciprocalByDefault": true,
     "defaultStrength": 60,
-    "roleTags": ["bond:rival"],
+    "roleTags": ["bond_polarity:negative", "bond:rival"],
     "exclusivityClauses": [],
     "tacticalSynergies": []
   },
@@ -50,7 +50,7 @@
     "polarity": "positive",
     "reciprocalByDefault": true,
     "defaultStrength": 85,
-    "roleTags": ["bond:family"],
+    "roleTags": ["bond_polarity:positive", "kin", "bond:family"],
     "exclusivityClauses": [],
     "tacticalSynergies": []
   }

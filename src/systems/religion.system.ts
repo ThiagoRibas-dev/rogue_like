@@ -45,6 +45,7 @@ import type { DeedEvaluationPayload } from '../types/ruleset.types.ts';
 import type { ConsequenceAction } from '../types/trigger.types.ts';
 import { processDamageSystem } from './damage.system.ts';
 import { processDeathSystem } from './death.system.ts';
+import { runValidatedAction } from './effects/action_transaction.ts';
 import { reportActorActionBlocked } from './feedback.system.ts';
 import { consumeItemChargeOrRemove } from './inventory/item_charges.ts';
 import { addMessage, MessageLogCategory } from './message.system.ts';
@@ -1024,14 +1025,27 @@ export function offerAtAltarOrShrine(
       };
     }
 
-    const nextState = consumeOneOfferedItemFromInventory(state, actorId, itemEntityId);
-    const convertRes = convertRivalAltarOrShrine(nextState, actorId, altarEntityId);
+    const takeoverRes = runValidatedAction({
+      state,
+      validate: () => ({ ok: true as const, plan: itemEntityId }),
+      execute: (cleanState) => {
+        const convertRes = convertRivalAltarOrShrine(cleanState, actorId, altarEntityId);
+        return {
+          state: convertRes.state,
+          success: convertRes.converted,
+          converted: convertRes.converted
+        };
+      },
+      commit: (executedState, offeredItemId) =>
+        consumeOneOfferedItemFromInventory(executedState, actorId, offeredItemId)
+    });
+    const converted = 'converted' in takeoverRes && takeoverRes.converted === true;
     return {
-      state: convertRes.state,
-      success: convertRes.converted,
-      accepted: convertRes.converted,
+      state: takeoverRes.state,
+      success: converted,
+      accepted: converted,
       tier: affinity.tier,
-      convertedAltar: convertRes.converted,
+      convertedAltar: converted,
       affinityTier: affinity.tier
     };
   }
