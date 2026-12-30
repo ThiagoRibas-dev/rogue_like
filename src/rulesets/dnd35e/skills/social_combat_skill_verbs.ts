@@ -8,6 +8,8 @@ import { applyDnD35eDiplomacyAttitudeShift } from './attitude_projection.ts';
 import { type ApplyResolvedEvent, type GameEvent, GameEventType } from '../../../types/events.types.ts';
 import type { GameState } from '../../../types/game-state.types.ts';
 import type { ApplyIntent } from '../../../types/intents/interaction.intents.ts';
+import { evaluateDnD35eEntityDAG } from '../cartridge/dnd35e_dag_adapter.ts';
+import { resolveManeuverStatBonus } from '../combat/maneuvers_conditions.ts';
 import { aggregateProgressionChassis } from '../progression.ts';
 import {
   DIPLOMACY_INDIFFERENT_TO_FRIENDLY_DC,
@@ -194,11 +196,20 @@ export function resolveSocialCombatSkillVerb(
         morphologyPenalty = FEINT_NON_HUMANOID_PENALTY;
       }
 
-      const feintTotal = bluffCheck.totalRoll + morphologyPenalty;
+      const atkDag = evaluateDnD35eEntityDAG(afterSkillState, intent.entityId);
+      const defDag = evaluateDnD35eEntityDAG(afterSkillState, npcId);
+      const atkFeintBonus = atkDag ? resolveManeuverStatBonus('feint', atkDag.statModifiers, atkDag.selfTags) : 0;
+      const defFeintBonus = defDag ? resolveManeuverStatBonus('feint', defDag.statModifiers, defDag.selfTags) : 0;
+      const feintTotal = bluffCheck.totalRoll + morphologyPenalty + atkFeintBonus;
       const npcChassis = aggregateProgressionChassis(npcDnd.tracks, 0);
       const npcWisMod = npcSenseCheck.totalModifier - npcSenseCheck.wholeRanks - npcSenseCheck.synergyBonus;
 
-      const success = resolveFeintCheck(feintTotal, npcSenseCheck.totalModifier, npcChassis.totalBab, npcWisMod);
+      const success = resolveFeintCheck(
+        feintTotal,
+        npcSenseCheck.totalModifier + defFeintBonus,
+        npcChassis.totalBab,
+        npcWisMod
+      );
       let nextState = afterSkillState;
 
       if (success) {

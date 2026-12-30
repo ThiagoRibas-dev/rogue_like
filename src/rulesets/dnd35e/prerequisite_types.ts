@@ -1,3 +1,4 @@
+import type { TacticalDeckRefreshPolicy } from '../../types/components/actor_components.types.ts';
 import type { AbilityId, CreatureSizeCategory, DnD35Alignment, DnD35SpellSchool } from './types/dnd35e.types.ts';
 
 /** Scope categories for declarative proficiency checks (`has_proficiency`). */
@@ -87,8 +88,18 @@ export type PrerequisiteNode =
       readonly minCount: number;
     }
   | {
+      readonly type: 'min_distinct_maneuver_disciplines';
+      readonly minCount: number;
+    }
+  | {
+      readonly type: 'min_skills_at_ranks';
+      readonly skills: ReadonlyArray<string>;
+      readonly minRanks: number;
+      readonly count: number;
+    }
+  | {
       readonly type: 'has_tactical_deck_policy';
-      readonly policy: 'random_draw_auto_refresh' | 'action_recovery' | 'encounter_once';
+      readonly policy: TacticalDeckRefreshPolicy;
     }
   | {
       readonly type: 'min_movement_speed';
@@ -154,8 +165,7 @@ export interface PrerequisiteEvalContext {
   readonly targetId?: string | undefined;
   readonly initiatorLevel?: number | undefined;
   readonly knownManeuverCountByDiscipline?: Readonly<Record<string, number>> | undefined;
-  readonly tacticalDeckPolicies?:
-    ReadonlyArray<'random_draw_auto_refresh' | 'action_recovery' | 'encounter_once'> | undefined;
+  readonly tacticalDeckPolicies?: ReadonlyArray<TacticalDeckRefreshPolicy> | undefined;
   readonly movementSpeedsFt?:
     Readonly<Partial<Record<'land' | 'fly' | 'swim' | 'climb' | 'burrow', number>>> | undefined;
   readonly manifesterLevel?: number | undefined;

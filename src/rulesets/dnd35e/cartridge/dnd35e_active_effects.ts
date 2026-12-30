@@ -1,6 +1,7 @@
 import { addComponent, getComponent, removeComponent } from '../../../core/ecs/ecs_core.ts';
 import { resolveEntityDisplayName } from '../../../core/ecs/ecs_display.ts';
 import { addMessage, MessageLogCategory } from '../../../systems/message.system.ts';
+import { trimConsoleStanceGroupToCapacity } from '../../../systems/stance.system.ts';
 import { applyStatusEffect } from '../../../systems/status-effect.system.ts';
 import { getEffectiveWorldClockConfig } from '../../../systems/world_clock.system.ts';
 import {
@@ -27,10 +28,12 @@ import {
 import { formatPoisonQualitiesLabel } from '../afflictions/affliction_qualities.ts';
 import { DND35E_MANEUVER_KEY } from '../constants/protocol_keys.constants.ts';
 import { evaluateLethalDamageInterception } from '../combat/lethal_interception.ts';
+import { resolveActiveMartialStanceDefinitions } from '../combat/maneuver_stance_helpers.ts';
 import { applyConditionWithEscalation, summarizeConditionEffects } from '../combat/maneuvers_conditions.ts';
 import { evaluateActiveSpellAuraContributions } from '../magic/spell_aura_resolver.ts';
 import { POLARITY_COLORS } from '../magic/spell_duration.ts';
 import { revokeModifiersByPathPrefix } from '../modifiers/provenance.ts';
+import { resolveTypedModifiersWithBreakdown } from '../modifiers/stacking_engine.ts';
 import { syncDnD35eActorSpatialFootprint } from '../spatial/footprint_resolver.ts';
 import { getDnD35EntityData, setDnD35EntityData } from '../srd_registry.ts';
 import type { DnD35ConditionId } from '../types/dnd35e.types.ts';
@@ -98,7 +101,11 @@ export function onDnD35eStatusEffectExpired(
     grantedUsagePools.length === 0 &&
     !needsNegativeHpCheck
   ) {
-    return state;
+    const quickDoctrine = getComponent(state, entityId, ComponentType.TacticalDoctrine) as
+      TacticalDoctrineComponent | undefined;
+    if ((quickDoctrine?.activeStanceGroups?.[DND35E_MANEUVER_KEY.StanceGroupMartial]?.length ?? 0) <= 1) {
+      return state;
+    }
   }
 
   let nextState = state;
@@ -258,6 +265,35 @@ export function onDnD35eStatusEffectExpired(
           replaceExisting: true
         }
       );
+    }
+  }
+
+  const postDoc = getComponent(nextState, entityId, ComponentType.TacticalDoctrine) as
+    TacticalDoctrineComponent | undefined;
+  const activeMartialStances = postDoc?.activeStanceGroups?.[DND35E_MANEUVER_KEY.StanceGroupMartial] ?? [];
+  if (activeMartialStances.length > 1) {
+    const postDag = evaluateDnD35eEntityDAG(nextState, entityId);
+    const maxStanceMods = (postDag?.statModifiers ?? []).filter(
+      (m) => m.targetStat === DND35E_MANEUVER_KEY.MaxConcurrentMartialStancesStat
+    );
+    const bonusStances =
+      maxStanceMods.length > 0
+        ? resolveTypedModifiersWithBreakdown(maxStanceMods, { selfTags: postDag?.selfTags ?? [] }).total
+        : 0;
+    const maxConcurrent = 1 + Math.max(0, Math.floor(bonusStances));
+    if (activeMartialStances.length > maxConcurrent) {
+      const trimRes = trimConsoleStanceGroupToCapacity(postDoc, DND35E_MANEUVER_KEY.StanceGroupMartial, maxConcurrent);
+      if (trimRes.doctrine && trimRes.trimmedIds.length > 0) {
+        nextState = addComponent(nextState, entityId, trimRes.doctrine);
+        const sysContent = getDnD35SystemContent(nextState.campaign);
+        const droppedNames = trimRes.trimmedIds.map((id) => sysContent?.maneuvers?.[id]?.name ?? id).join(', ');
+        const actorName = resolveEntityDisplayName(nextState, entityId, `Actor #${entityId}`);
+        nextState = addMessage(
+          nextState,
+          `${actorName} returns to normal stance capacity (dropped ${droppedNames}).`,
+          MessageLogCategory.System
+        );
+      }
     }
   }
 
@@ -476,13 +512,9 @@ export function projectDnD35eActiveEffects(
     });
   }
 
-  const doctrine = getComponent(state, entityId, ComponentType.TacticalDoctrine) as
-    TacticalDoctrineComponent | undefined;
-  const stanceId = doctrine?.activeStanceGroups?.[DND35E_MANEUVER_KEY.StanceGroupMartial];
-  if (stanceId && sysContent?.maneuvers?.[stanceId]) {
-    const stanceDef = sysContent.maneuvers[stanceId]!;
+  for (const stanceDef of resolveActiveMartialStanceDefinitions(state, entityId, sysContent)) {
     results.push({
-      id: `martial_stance:${stanceId}`,
+      id: `martial_stance:${stanceDef.id}`,
       label: stanceDef.name,
       polarity: 'buff',
       isPermanent: true,

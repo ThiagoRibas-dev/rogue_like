@@ -332,24 +332,6 @@
       "targetMilestone": "M256"
     },
     {
-      "key": "classes/swordsage.discipline_focus_defensive_stance#prose_only_feature",
-      "category": "deferred-mechanic",
-      "rationale": "Deferred M238 ToB feature: +2 bonus on saves while in a stance of a player-chosen Swordsage discipline.",
-      "targetMilestone": "M255.1"
-    },
-    {
-      "key": "classes/swordsage.discipline_focus_insightful_strike#prose_only_feature",
-      "category": "deferred-mechanic",
-      "rationale": "Deferred M238 ToB feature: add Wisdom bonus to damage with strikes from a player-chosen discipline.",
-      "targetMilestone": "M255.1"
-    },
-    {
-      "key": "classes/swordsage.dual_boost#prose_only_feature",
-      "category": "deferred-mechanic",
-      "rationale": "Deferred M238 ToB feature: 3/day initiate two boost maneuvers with a single swift action.",
-      "targetMilestone": "M255.1"
-    },
-    {
       "key": "classes/totemist.rebind_totem_soulmeld#prose_only_feature",
       "category": "deferred-mechanic",
       "rationale": "Deferred M238 Incarnum feature: 1/day full-round action to unbind and rebind a shaped soulmeld to the Totem chakra.",
@@ -408,30 +390,6 @@
       "category": "deferred-mechanic",
       "rationale": "Deferred M239 feature: Knowledge-check foe analysis uncovering weaknesses and granting bonus damage.",
       "targetMilestone": "M256"
-    },
-    {
-      "key": "classes/warblade.battle_ardor#prose_only_feature",
-      "category": "deferred-mechanic",
-      "rationale": "Deferred M238 ToB feature: add Intelligence bonus to critical confirmation rolls.",
-      "targetMilestone": "M255.1"
-    },
-    {
-      "key": "classes/warblade.battle_cunning#prose_only_feature",
-      "category": "deferred-mechanic",
-      "rationale": "Deferred M238 ToB feature: add Intelligence bonus to melee damage against flat-footed or flanked foes.",
-      "targetMilestone": "M255.1"
-    },
-    {
-      "key": "classes/warblade.battle_mastery#prose_only_feature",
-      "category": "deferred-mechanic",
-      "rationale": "Deferred M238 ToB feature: add Intelligence bonus to attack and damage rolls on attacks of opportunity.",
-      "targetMilestone": "M255.1"
-    },
-    {
-      "key": "classes/warblade.battle_skill#prose_only_feature",
-      "category": "deferred-mechanic",
-      "rationale": "Deferred M238 ToB feature: add Intelligence bonus on opposed combat maneuver checks (bull rush, disarm, feint, overrun, sunder, trip).",
-      "targetMilestone": "M255.1"
     }
   ]
 }

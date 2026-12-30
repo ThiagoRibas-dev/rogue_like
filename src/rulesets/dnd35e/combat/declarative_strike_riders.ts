@@ -25,6 +25,8 @@ export interface EvaluateDeclarativeWeaponStrikeRidersParams {
   readonly priorHitsOnTarget: number;
   readonly currentRound: number;
   readonly forcedSaveRoll?: number;
+  readonly casterLevelByRiderId?: Readonly<Record<string, number>> | undefined;
+  readonly attackerInitiatorLevel?: number | undefined;
 }
 
 /**
@@ -196,7 +198,12 @@ export function evaluateDeclarativeWeaponStrikeRiders(
           rider.requiredTargetTagsAny.length === 0 ||
           rider.requiredTargetTagsAny.some((t: string) => params.defenderTags.includes(t));
         if (matchesTags) {
-          const rollTotal = evaluateDiceExpression(rider.damageDice).total;
+          let rollTotal = evaluateDiceExpression(rider.damageDice).total;
+          if (rider.flatBonusPerCasterLevelMultiplier !== undefined) {
+            const cl = params.casterLevelByRiderId?.[rider.id] ?? params.attackerInitiatorLevel ?? params.attackerHd;
+            const flatScaled = Math.floor(cl * rider.flatBonusPerCasterLevelMultiplier);
+            rollTotal += rider.flatBonusMaxCap !== undefined ? Math.min(rider.flatBonusMaxCap, flatScaled) : flatScaled;
+          }
           bonusAlignedDamage += rollTotal;
           alignedDamageTypes.push(rider.alignmentTag ?? rider.damageType);
         }

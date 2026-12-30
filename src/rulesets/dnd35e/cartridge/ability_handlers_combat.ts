@@ -15,7 +15,7 @@ import { ComponentType } from '../../../types/components.types.ts';
 import type { EntityId, GameState } from '../../../types/game-state.types.ts';
 import { executeDnD35eChargeAction, initiateDnD35eChargeTargeting } from '../combat/charge_resolver.ts';
 import { executeHarrierHarryCommand, HARRIER_COMMAND_RANGE_FT } from '../combat/harrier_orders.ts';
-import { executeDnD35eManeuverInitiation } from '../combat/maneuver_resolver.ts';
+import { executeDeckRecoveryAction, executeDnD35eManeuverInitiation } from '../combat/maneuver_resolver.ts';
 import { executeDnD35eSpecialAttackWithSpells } from '../combat/special_attack_executor.ts';
 import { issueControlledSummonCommand } from '../companions/companion_spawning.ts';
 import { DND35E_MANEUVER_KEY, DND35E_SPECIAL_ATTACK_KEY } from '../constants/protocol_keys.constants.ts';
@@ -76,6 +76,7 @@ export const martialManeuverHandler: DnD35eUseAbilityHandler<string> = {
     return {
       allowed: true,
       actionCost: mDef?.actionCost ?? 'standard',
+      selfManagedBudget: true,
       ...(mDef ? { reason: `Cannot initiate ${mDef.name}: requires a ${mDef.actionCost} action.` } : {})
     };
   },
@@ -86,7 +87,17 @@ export const martialManeuverHandler: DnD35eUseAbilityHandler<string> = {
         state: addMessage(state, `Unknown martial maneuver "${maneuverId}".`, MessageLogCategory.System),
         success: false
       };
-    if (mDef.range === 'personal' || mDef.maneuverType === 'stance')
+    if (mDef.aoeShape === 'cone' || mDef.aoeShape === 'line') {
+      const pos = getComponent(state, actorId, ComponentType.Position);
+      if (!pos) return { state, success: false };
+      return enterTargetingMode(state, actorId, {
+        initialPos: pos,
+        maxRangeTiles: Math.max(1, Math.floor((mDef.aoeRadiusFt ?? 30) / FEET_PER_GRID_SQUARE)),
+        context: { verb: 'initiate_maneuver', convertedSpellId: maneuverId },
+        promptMessage: `Aim ${mDef.name} (${mDef.aoeShape}, ${mDef.aoeRadiusFt ?? 30} ft).`
+      });
+    }
+    if (mDef.range === 'personal' || mDef.maneuverType === 'stance' || mDef.maneuverType === 'counter')
       return executeDnD35eManeuverInitiation(state, actorId, maneuverId);
     const pos = getComponent(state, actorId, ComponentType.Position);
     if (!pos) return { state, success: false };
@@ -107,6 +118,10 @@ export const martialManeuverHandler: DnD35eUseAbilityHandler<string> = {
   }),
   executeTargeted(state, actorId, targetPos, context) {
     if (!context.convertedSpellId) return { state, success: false };
+    const mDef = getDnD35SystemContent(state.campaign)?.maneuvers?.[context.convertedSpellId];
+    if (mDef?.aoeShape === 'cone' || mDef?.aoeShape === 'line') {
+      return executeDnD35eManeuverInitiation(state, actorId, context.convertedSpellId, undefined, { targetPos });
+    }
     const targetId = pickLivingTargetAtPos(state, actorId, targetPos, 'hostile_or_structural');
     if (targetId === undefined) {
       return {
@@ -121,6 +136,53 @@ export const martialManeuverHandler: DnD35eUseAbilityHandler<string> = {
     return executeDnD35eManeuverInitiation(state, actorId, context.convertedSpellId, targetId);
   }
 };
+
+/** Tome of Battle Deck Recovery handler (`recover_deck:<deckId>`). */
+export const recoverDeckHandler: DnD35eUseAbilityHandler<string> = {
+  id: 'recover_deck',
+  parse: (effectId) =>
+    effectId.startsWith(DND35E_MANEUVER_KEY.EffectPrefixRecoverDeck)
+      ? effectId.slice(DND35E_MANEUVER_KEY.EffectPrefixRecoverDeck.length)
+      : undefined,
+  targetingVerbs: ['recover_deck_attack'],
+  resolveCostAndPreflight: () => ({
+    allowed: true,
+    actionCost: 'swift',
+    selfManagedBudget: true
+  }),
+  execute: (state, actorId, deckId) => executeDeckRecoveryAction(state, actorId, deckId),
+  resolveTargetedActionCost: () => ({
+    allowed: true,
+    actionCost: 'swift'
+  }),
+  executeTargeted(state, actorId, targetPos, context) {
+    const deckId = context.convertedSpellId;
+    if (!deckId) return { state, success: false };
+    const targetId = pickLivingTargetAtPos(state, actorId, targetPos, 'hostile_first');
+    return executeDeckRecoveryAction(state, actorId, deckId, undefined, {
+      ...(targetId !== undefined ? { targetEntityId: targetId } : {})
+    });
+  }
+};
+
+/** Tome of Battle Single-Maneuver Recovery handler (`recover_maneuver:<deckId>:<maneuverId>`). */
+export const recoverManeuverHandler: DnD35eUseAbilityHandler<{ readonly deckId: string; readonly maneuverId: string }> =
+  {
+    id: 'recover_maneuver',
+    parse(effectId) {
+      if (!effectId.startsWith(DND35E_MANEUVER_KEY.EffectPrefixRecoverManeuver)) return undefined;
+      const raw = effectId.slice(DND35E_MANEUVER_KEY.EffectPrefixRecoverManeuver.length);
+      const sep = raw.indexOf(':');
+      if (sep <= 0 || sep >= raw.length - 1) return undefined;
+      return { deckId: raw.slice(0, sep), maneuverId: raw.slice(sep + 1) };
+    },
+    resolveCostAndPreflight: () => ({
+      allowed: true,
+      actionCost: 'full_round',
+      selfManagedBudget: true
+    }),
+    execute: (state, actorId, parsed) => executeDeckRecoveryAction(state, actorId, parsed.deckId, parsed.maneuverId)
+  };
 
 /** Harrier Harry handler (`harrier_harry`). */
 export const harrierHarryHandler: DnD35eUseAbilityHandler<true> = {

@@ -10,7 +10,7 @@ import {
   type ConsoleStanceGroupOption,
   canUseTriggeredReactionThisRound,
   projectConsoleStanceSelfTags,
-  resolveActiveStanceInGroup
+  resolveActiveStancesInGroup
 } from '../../../systems/stance.system.ts';
 import {
   ComponentType,
@@ -164,13 +164,13 @@ export function buildActorStanceModes(
         } else if (act.doctrineToggleKey === 'whirlingFrenzy') {
           addMode(act.abilityId, label, doctrine?.whirlingFrenzy ?? false, tooltip);
         } else if (act.toggleGroup) {
-          const activeVal = activeGroups[act.toggleGroup];
+          const activeList = activeGroups[act.toggleGroup] ?? [];
           const shortKey = act.abilityId.startsWith(`${featureId}_`)
             ? act.abilityId.slice(featureId.length + 1)
             : act.abilityId;
           const isActive =
-            activeVal !== undefined
-              ? activeVal === act.abilityId || activeVal === shortKey
+            activeList.length > 0
+              ? activeList.includes(act.abilityId) || activeList.includes(shortKey)
               : act.isDefaultInGroup === true;
           addMode(act.abilityId, label, isActive, tooltip, act.toggleGroup);
         }
@@ -187,8 +187,8 @@ export function buildActorStanceModes(
     ];
     for (const act of featAbilities) {
       if (act.toggleGroup) {
-        const activeVal = activeGroups[act.toggleGroup];
-        const isActive = activeVal !== undefined ? activeVal === act.abilityId : act.isDefaultInGroup === true;
+        const activeList = activeGroups[act.toggleGroup] ?? [];
+        const isActive = activeList.length > 0 ? activeList.includes(act.abilityId) : act.isDefaultInGroup === true;
         addMode(
           act.abilityId,
           act.shortLabel ?? act.name,
@@ -202,19 +202,21 @@ export function buildActorStanceModes(
 
   const mergedStanceOptions = [...(auraStanceOptions ?? []), ...DND35E_GAZE_DEFENSE_STANCE_OPTIONS];
   for (const opt of mergedStanceOptions) {
-    const isActive = resolveActiveStanceInGroup(doctrine, opt.groupId, mergedStanceOptions, true) === opt.stanceId;
+    const isActive = resolveActiveStancesInGroup(doctrine, opt.groupId, mergedStanceOptions, true).includes(
+      opt.stanceId
+    );
     addMode(opt.stanceId, opt.label, isActive, opt.tooltipText ?? `${opt.label} (${opt.groupId})`, opt.groupId);
   }
 
   const effectiveManeuvers = getLastLoadedDnD35SystemContent()?.maneuvers;
-  const activeMartialStanceId = activeGroups[DND35E_MANEUVER_KEY.StanceGroupMartial];
+  const activeMartialStanceIds = activeGroups[DND35E_MANEUVER_KEY.StanceGroupMartial] ?? [];
   for (const stanceId of dndData.knownStances ?? []) {
     const mDef = effectiveManeuvers?.[stanceId];
     if (!mDef || mDef.maneuverType !== 'stance') continue;
     addMode(
       stanceId,
       mDef.name,
-      activeMartialStanceId === stanceId,
+      activeMartialStanceIds.includes(stanceId),
       `${mDef.name} (${mDef.discipline.replace(/_/g, ' ')} Lv ${mDef.level} Stance): ${mDef.description}`,
       DND35E_MANEUVER_KEY.StanceGroupMartial
     );
@@ -354,6 +356,31 @@ export function buildActorHotbarSlots(
             { kind: 'ability', id: `${DND35E_MANEUVER_KEY.EffectPrefixManeuver}${mId}` },
             costUnavailable || condBlocked
           );
+        }
+        if (deck.expendedIds.length > 0) {
+          if (deck.refreshPolicy === 'full_recovery_swift_attack') {
+            const canRecover =
+              canAffordActionCost(dndData.actionBudget, 'swift') &&
+              canAffordActionCost(dndData.actionBudget, 'standard');
+            pushCand(
+              `Recover (${deck.ownerClassId ?? deck.deckId})`,
+              '🔄',
+              `Recover all ${deck.expendedIds.length} expended maneuver(s) in ${deck.ownerClassId ?? deck.deckId} (Swift + Standard flourish or Swift attack).`,
+              { kind: 'ability', id: `${DND35E_MANEUVER_KEY.EffectPrefixRecoverDeck}${deck.deckId}` },
+              !canRecover
+            );
+          } else if (deck.refreshPolicy === 'single_recovery_full_round') {
+            const firstExpId = deck.expendedIds[0]!;
+            const firstExpName = sys.maneuvers[firstExpId]?.name ?? firstExpId;
+            const canRecover = canAffordActionCost(dndData.actionBudget, 'full_round');
+            pushCand(
+              `Recover ${firstExpName}`,
+              '🔄',
+              `Full-round action: recover ${firstExpName} (or all expended maneuvers with Adaptive Style).`,
+              { kind: 'ability', id: `${DND35E_MANEUVER_KEY.EffectPrefixRecoverManeuver}${deck.deckId}:${firstExpId}` },
+              !canRecover
+            );
+          }
         }
       }
     }

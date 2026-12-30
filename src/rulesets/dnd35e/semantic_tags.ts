@@ -1,9 +1,9 @@
 import { projectConsoleStanceSelfTags } from '../../systems/stance.system.ts';
+import { resolveActiveMartialStancesFromDoctrine } from './combat/maneuver_stance_helpers.ts';
 import {
   DND35E_ALIGNMENT_TAG,
   DND35E_CREATURE_TYPE_TAG,
   DND35E_FEATURE_TAG,
-  DND35E_MANEUVER_KEY,
   DND35E_MARTIAL_STANCE_TAG,
   DND35E_STEAL_ARCANA_TAG,
   DND35E_SUBTYPE_TAG,
@@ -11,7 +11,12 @@ import {
   DND35E_TERRAIN_TAG,
   DND35E_TRAIT_TAG
 } from './constants/protocol_keys.constants.ts';
-import { evaluateEffectBundle, isActivationConditionMet, parseParameterizedFeatId } from './effect_bundle.ts';
+import {
+  evaluateEffectBundle,
+  isActivationConditionMet,
+  parseParameterizedFeatId,
+  resolveClassFeatureParameterizedDetail
+} from './effect_bundle.ts';
 import { resolveActorTaintSummary } from './magic/taint_summary.ts';
 import { appendSourcePath } from './modifiers.ts';
 import {
@@ -369,18 +374,23 @@ export function projectDnD35ActorSemanticTags(
   }
 
   for (const featId of dndData.activeClassFeatures ?? []) {
+    const chosenValue = dndData.classFeatureChoiceValues?.[featId];
     if (classRegistry) {
       const currentTagSnapshot = Array.from(tags);
       let matchingDetailFound = false;
       let anyDetailActivated = false;
       for (const track of dndData.tracks) {
-        const detail = classRegistry[track.trackId]?.featureDetails?.[featId];
-        if (!detail) continue;
+        const rawDetail = classRegistry[track.trackId]?.featureDetails?.[featId];
+        if (!rawDetail) continue;
         matchingDetailFound = true;
+        const detail = resolveClassFeatureParameterizedDetail(rawDetail, chosenValue);
         if (!isActivationConditionMet(detail.activationCondition, currentTagSnapshot)) {
           continue;
         }
         anyDetailActivated = true;
+        if (rawDetail.parameterizedChoice && chosenValue) {
+          tags.add(`${DND35E_FEATURE_TAG.ClassFeatureChoicePrefix}${featId}:${chosenValue}`);
+        }
         for (const gTag of detail.grantedTags ?? []) {
           tags.add(gTag);
         }
@@ -523,9 +533,12 @@ export function projectDnD35ActorSemanticTags(
     for (const stanceTag of projectConsoleStanceSelfTags(situationalContext.doctrine)) {
       tags.add(stanceTag);
     }
-    const activeStanceId = situationalContext.doctrine.activeStanceGroups?.[DND35E_MANEUVER_KEY.StanceGroupMartial];
-    const activeStanceDef = activeStanceId ? maneuverRegistry?.[activeStanceId] : undefined;
-    if (activeStanceDef) {
+    const activeStances = resolveActiveMartialStancesFromDoctrine(
+      situationalContext.doctrine,
+      maneuverRegistry ? { maneuvers: maneuverRegistry } : undefined,
+      situationalContext.inAntimagicField === true
+    );
+    for (const activeStanceDef of activeStances) {
       tags.add(DND35E_MARTIAL_STANCE_TAG.Active);
       tags.add(`${DND35E_MARTIAL_STANCE_TAG.DisciplinePrefix}${activeStanceDef.discipline}`);
       for (const sTag of activeStanceDef.stanceProfile?.grantedTags ?? []) {

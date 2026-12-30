@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
-  "rulesetFilesScanned": 1843,
+  "rulesetFilesScanned": 1849,
   "rulesetDirCount": 21,
   "rulesetTopLevelCount": 12,
-  "unitsEvaluated": 2511,
+  "unitsEvaluated": 2521,
   "campaignsScanned": [
     "default",
     "dnd35e-crypt",
@@ -12,16 +12,16 @@
     "shroudgarde"
   ],
   "totalsByClassification": {
-    "wired": 2315,
-    "prose-only": 72,
+    "wired": 2337,
+    "prose-only": 65,
     "tag-or-schema-mismatch": 0,
     "missing-reference": 0,
-    "intentionally-narrative": 124
+    "intentionally-narrative": 119
   },
   "totalsByMilestone": {
     "M236": 0,
     "M237": 0,
-    "M238": 45,
+    "M238": 38,
     "M239": 27,
     "M240": 0,
     "M241": 0,
@@ -37,26 +37,26 @@
     "M251": 0
   },
   "totalsByRemediation": {
-    "json-only": 71,
+    "json-only": 64,
     "engine-primitive-gap": 0,
     "schema-or-tag-alignment": 0,
     "cross-campaign-drift": 0,
     "manual-review": 1
   },
-  "allowlistedFindingsCount": 72,
+  "allowlistedFindingsCount": 65,
   "blockingFindingsCount": 0,
   "blockingCampaignDriftCount": 0,
   "registrySummaries": [
     {
       "registry": "classes",
-      "fileCount": 58,
-      "unitsScanned": 619,
+      "fileCount": 59,
+      "unitsScanned": 624,
       "countsByClassification": {
-        "wired": 483,
-        "prose-only": 72,
+        "wired": 500,
+        "prose-only": 65,
         "tag-or-schema-mismatch": 0,
         "missing-reference": 0,
-        "intentionally-narrative": 64
+        "intentionally-narrative": 59
       }
     },
     {
@@ -181,10 +181,10 @@
     },
     {
       "registry": "feats",
-      "fileCount": 368,
-      "unitsScanned": 368,
+      "fileCount": 369,
+      "unitsScanned": 369,
       "countsByClassification": {
-        "wired": 365,
+        "wired": 366,
         "prose-only": 0,
         "tag-or-schema-mismatch": 0,
         "missing-reference": 0,
@@ -229,10 +229,10 @@
     },
     {
       "registry": "maneuvers",
-      "fileCount": 24,
-      "unitsScanned": 24,
+      "fileCount": 28,
+      "unitsScanned": 28,
       "countsByClassification": {
-        "wired": 24,
+        "wired": 28,
         "prose-only": 0,
         "tag-or-schema-mismatch": 0,
         "missing-reference": 0,
@@ -852,48 +852,6 @@
       "evidence": "Sacrifice 1d6 Sneak Attack damage to borrow a target's spell-related saving throw bonus (Complete Adventurer p. 18)."
     },
     {
-      "id": "M238|classes|swordsage|discipline_focus_defensive_stance|prose_only_feature",
-      "milestone": "M238",
-      "registry": "classes",
-      "file": "rulesets/dnd35e/classes/swordsage.json",
-      "entryId": "swordsage",
-      "subKey": "discipline_focus_defensive_stance",
-      "classification": "prose-only",
-      "confidence": "high",
-      "remediation": "json-only",
-      "code": "prose_only_feature",
-      "message": "Class feature \"swordsage.discipline_focus_defensive_stance\" describes mechanics (numeric_modifier, bonus_or_penalty) with no backing modifiers, ruleOverrides, tags, or poolAction.",
-      "evidence": "+2 bonus on saves while in a stance of your chosen discipline."
-    },
-    {
-      "id": "M238|classes|swordsage|discipline_focus_insightful_strike|prose_only_feature",
-      "milestone": "M238",
-      "registry": "classes",
-      "file": "rulesets/dnd35e/classes/swordsage.json",
-      "entryId": "swordsage",
-      "subKey": "discipline_focus_insightful_strike",
-      "classification": "prose-only",
-      "confidence": "high",
-      "remediation": "json-only",
-      "code": "prose_only_feature",
-      "message": "Class feature \"swordsage.discipline_focus_insightful_strike\" describes mechanics (bonus_or_penalty, healing_or_damage) with no backing modifiers, ruleOverrides, tags, or poolAction.",
-      "evidence": "Add Wisdom bonus to damage with strikes from one chosen discipline."
-    },
-    {
-      "id": "M238|classes|swordsage|dual_boost|prose_only_feature",
-      "milestone": "M238",
-      "registry": "classes",
-      "file": "rulesets/dnd35e/classes/swordsage.json",
-      "entryId": "swordsage",
-      "subKey": "dual_boost",
-      "classification": "prose-only",
-      "confidence": "high",
-      "remediation": "json-only",
-      "code": "prose_only_feature",
-      "message": "Class feature \"swordsage.dual_boost\" describes mechanics (usage_cadence, action_economy) with no backing modifiers, ruleOverrides, tags, or poolAction.",
-      "evidence": "Initiate two boost maneuvers with a single swift action (3/day)."
-    },
-    {
       "id": "M238|classes|totemist|rebind_totem_soulmeld|prose_only_feature",
       "milestone": "M238",
       "registry": "classes",
@@ -1018,62 +976,6 @@
       "code": "prose_only_feature",
       "message": "Class feature \"truenamer.truename_research\" describes mechanics (bonus_or_penalty) with no backing modifiers, ruleOverrides, tags, or poolAction.",
       "evidence": "Gains Truename Research as a bonus feat at 6th level."
-    },
-    {
-      "id": "M238|classes|warblade|battle_ardor|prose_only_feature",
-      "milestone": "M238",
-      "registry": "classes",
-      "file": "rulesets/dnd35e/classes/warblade.json",
-      "entryId": "warblade",
-      "subKey": "battle_ardor",
-      "classification": "prose-only",
-      "confidence": "high",
-      "remediation": "json-only",
-      "code": "prose_only_feature",
-      "message": "Class feature \"warblade.battle_ardor\" describes mechanics (bonus_or_penalty) with no backing modifiers, ruleOverrides, tags, or poolAction.",
-      "evidence": "Add Intelligence bonus on rolls to confirm critical hits."
-    },
-    {
-      "id": "M238|classes|warblade|battle_cunning|prose_only_feature",
-      "milestone": "M238",
-      "registry": "classes",
-      "file": "rulesets/dnd35e/classes/warblade.json",
-      "entryId": "warblade",
-      "subKey": "battle_cunning",
-      "classification": "prose-only",
-      "confidence": "high",
-      "remediation": "json-only",
-      "code": "prose_only_feature",
-      "message": "Class feature \"warblade.battle_cunning\" describes mechanics (bonus_or_penalty, combat_rule, healing_or_damage) with no backing modifiers, ruleOverrides, tags, or poolAction.",
-      "evidence": "Add Intelligence bonus to damage against flat-footed or flanked foes."
-    },
-    {
-      "id": "M238|classes|warblade|battle_mastery|prose_only_feature",
-      "milestone": "M238",
-      "registry": "classes",
-      "file": "rulesets/dnd35e/classes/warblade.json",
-      "entryId": "warblade",
-      "subKey": "battle_mastery",
-      "classification": "prose-only",
-      "confidence": "high",
-      "remediation": "json-only",
-      "code": "prose_only_feature",
-      "message": "Class feature \"warblade.battle_mastery\" describes mechanics (bonus_or_penalty, healing_or_damage) with no backing modifiers, ruleOverrides, tags, or poolAction.",
-      "evidence": "Add Intelligence bonus on attack and damage rolls for attacks of opportunity."
-    },
-    {
-      "id": "M238|classes|warblade|battle_skill|prose_only_feature",
-      "milestone": "M238",
-      "registry": "classes",
-      "file": "rulesets/dnd35e/classes/warblade.json",
-      "entryId": "warblade",
-      "subKey": "battle_skill",
-      "classification": "prose-only",
-      "confidence": "high",
-      "remediation": "json-only",
-      "code": "prose_only_feature",
-      "message": "Class feature \"warblade.battle_skill\" describes mechanics (bonus_or_penalty, combat_maneuver) with no backing modifiers, ruleOverrides, tags, or poolAction.",
-      "evidence": "Add Intelligence bonus on opposed checks to bull rush, disarm, feint, overrun, sunder, or trip."
     },
     {
       "id": "M239|classes|arcane_archer|arrow_of_death|prose_only_feature",

@@ -18,6 +18,8 @@ import {
 import { evaluateFootprintOccupancy, getEntitySpatialProfile } from '../../../systems/movement_footprint.ts';
 import { applyStatusEffect } from '../../../systems/status-effect.system.ts';
 import { getPoolActionDescriptor } from './pool_action_descriptors.ts';
+import type { MartialCounterExecutionHooks } from './maneuver_counter_registry.ts';
+import { evaluateAttackMartialCounters, evaluateSaveMartialCounters } from './maneuver_counter_units.ts';
 import {
   commitValidatedActionBudget,
   INCOMING_REACTION_POOL_UNITS,
@@ -109,6 +111,22 @@ export interface IncomingAttackContinuationOptions {
   readonly flatAttackBonus?: number | undefined;
   readonly damageBonus?: number | undefined;
   readonly interaction?: InteractionChain | undefined;
+  readonly forcedCounterNaturalRoll?: number | undefined;
+  readonly switchToStanceId?: string | undefined;
+  readonly deferredStrikeManeuver?:
+    Extract<PendingReactionDeferredContext, { readonly kind: 'incoming_attack' }>['deferredStrikeManeuver'] | undefined;
+  readonly deferredDeckRecovery?:
+    Extract<PendingReactionDeferredContext, { readonly kind: 'incoming_attack' }>['deferredDeckRecovery'] | undefined;
+  readonly resolveDefenderAttackBonus?: ((state: GameState, actorId: EntityId) => number) | undefined;
+  readonly resolveSkillBonus?: ((state: GameState, actorId: EntityId, skillId: string) => number) | undefined;
+  readonly executeCounterAttack?:
+    | ((
+        state: GameState,
+        reactorId: EntityId,
+        targetId: EntityId
+      ) => { readonly state: GameState; readonly success: boolean })
+    | undefined;
+  readonly applyImmediateBuffEffect?: MartialCounterExecutionHooks['applyImmediateBuffEffect'] | undefined;
 }
 
 /**
@@ -260,6 +278,12 @@ export function tryDischargeActiveStatusReaction(
             : {}),
           ...(options?.attackContext?.interaction !== undefined
             ? { interaction: options.attackContext.interaction }
+            : {}),
+          ...(options?.attackContext?.deferredStrikeManeuver !== undefined
+            ? { deferredStrikeManeuver: options.attackContext.deferredStrikeManeuver }
+            : {}),
+          ...(options?.attackContext?.deferredDeckRecovery !== undefined
+            ? { deferredDeckRecovery: options.attackContext.deferredDeckRecovery }
             : {})
         };
       } else {
@@ -682,7 +706,8 @@ export function executeAbruptJauntTeleport(
   return { state: addMessage(next, log, MessageLogCategory.System), success: true };
 }
 
-function findBestEvadeTile(
+/** Finds the farthest valid evade destination tile within `maxTiles` of `defenderPos`. */
+export function findBestEvadeTile(
   state: GameState,
   defenderId: EntityId,
   defenderPos: PositionComponent,
@@ -719,6 +744,8 @@ export function evaluateOffTurnImmediateReactions(
   readonly triggered: boolean;
   readonly defenderTeleportedOutOfReach: boolean;
   readonly promptedForReaction: boolean;
+  readonly defenseAcFloor?: number | undefined;
+  readonly attackNegated?: boolean | undefined;
 } {
   if (triggeringActorId === defenderId || !isHostile(state, triggeringActorId, defenderId)) {
     return { state, triggered: false, defenderTeleportedOutOfReach: false, promptedForReaction: false };
@@ -774,7 +801,13 @@ export function evaluateOffTurnImmediateReactions(
       : {}),
     ...(attackContext?.flatAttackBonus !== undefined ? { flatAttackBonus: attackContext.flatAttackBonus } : {}),
     ...(attackContext?.damageBonus !== undefined ? { damageBonus: attackContext.damageBonus } : {}),
-    ...(attackContext?.interaction !== undefined ? { interaction: attackContext.interaction } : {})
+    ...(attackContext?.interaction !== undefined ? { interaction: attackContext.interaction } : {}),
+    ...(attackContext?.deferredStrikeManeuver !== undefined
+      ? { deferredStrikeManeuver: attackContext.deferredStrikeManeuver }
+      : {}),
+    ...(attackContext?.deferredDeckRecovery !== undefined
+      ? { deferredDeckRecovery: attackContext.deferredDeckRecovery }
+      : {})
   });
 
   const reactionHooks: IncomingPoolReactionHooks = {
@@ -857,6 +890,48 @@ export function evaluateOffTurnImmediateReactions(
         promptedForReaction: false
       };
     }
+  }
+
+  const counterRes = evaluateAttackMartialCounters({
+    state: workingState,
+    defenderId,
+    attackerId: triggeringActorId,
+    triggerWindow,
+    forcedNaturalRoll: attackContext?.forcedCounterNaturalRoll,
+    switchToStanceId: attackContext?.switchToStanceId,
+    allowAutoPausePrompt: true,
+    deferredContext: buildAttackDeferredContext(),
+    hooks: {
+      findBestEvadeTile,
+      ...(attackContext?.resolveDefenderAttackBonus !== undefined
+        ? { resolveMeleeAttackBonus: attackContext.resolveDefenderAttackBonus }
+        : {}),
+      ...(attackContext?.resolveSkillBonus !== undefined ? { resolveSkillBonus: attackContext.resolveSkillBonus } : {}),
+      ...(attackContext?.executeCounterAttack !== undefined
+        ? { executeCounterAttack: attackContext.executeCounterAttack }
+        : {}),
+      ...(attackContext?.applyImmediateBuffEffect !== undefined
+        ? { applyImmediateBuffEffect: attackContext.applyImmediateBuffEffect }
+        : {})
+    }
+  });
+  if (counterRes.promptedForReaction) {
+    return {
+      state: counterRes.state,
+      triggered: false,
+      defenderTeleportedOutOfReach: false,
+      promptedForReaction: true
+    };
+  }
+  if (counterRes.triggered) {
+    return {
+      state: counterRes.state,
+      triggered: true,
+      defenderTeleportedOutOfReach: counterRes.defenderTeleportedOutOfReach,
+      promptedForReaction: false,
+      ...(counterRes.defenseAcFloor !== undefined ? { defenseAcFloor: counterRes.defenseAcFloor } : {}),
+      ...(counterRes.attackNegated ? { attackNegated: true } : {})
+    };
   }
 
   return {
@@ -1072,6 +1147,10 @@ export function evaluateSaveImmediateReaction(
     readonly effectTags?: ReadonlyArray<string> | undefined;
     readonly sourceEntityId?: number | undefined;
     readonly forcedNaturalRoll?: number | undefined;
+    readonly forcedCounterNaturalRoll?: number | undefined;
+    readonly switchToStanceId?: string | undefined;
+    readonly resolveSkillBonus?: ((state: GameState, actorId: EntityId, skillId: string) => number) | undefined;
+    readonly applyImmediateBuffEffect?: MartialCounterExecutionHooks['applyImmediateBuffEffect'] | undefined;
     readonly allowAutoPausePrompt?: boolean | undefined;
   }
 ): {
@@ -1079,6 +1158,9 @@ export function evaluateSaveImmediateReaction(
   readonly saveBonus: number;
   readonly promptedForReaction: boolean;
   readonly triggeredFeatureName?: string | undefined;
+  readonly replacementSaveTotal?: number | undefined;
+  readonly replacementSaveNaturalRoll?: number | undefined;
+  readonly replacementAllowAutoFailOnOne?: boolean | undefined;
 } {
   const expectedWindow = saveType === 'will' ? 'on_will_save' : saveType === 'fort' ? 'on_fort_save' : 'on_ref_save';
   const dischargeRes = tryDischargeActiveStatusReaction(state, entityId, expectedWindow, {
@@ -1116,93 +1198,150 @@ export function evaluateSaveImmediateReaction(
   }
 
   const sysContent = getDnD35SystemContent(runningState.campaign);
-  if (!sysContent?.psionicPowers) {
-    return {
-      state: runningState,
-      saveBonus: accumulatedBonus,
-      promptedForReaction: false,
-      ...(triggeredName !== undefined ? { triggeredFeatureName: triggeredName } : {})
-    };
-  }
-
   const dndData = getDnD35EntityData(runningState, entityId);
   const isOnTurn = isEntityCurrentlyOnTurn(runningState, entityId);
   const activeStatuses = (
     getComponent(runningState, entityId, ComponentType.StatusEffects) as StatusEffectsComponent | undefined
   )?.activeEffects;
 
-  for (const [policyKey, policy] of Object.entries(policies)) {
-    if (!policy.enabled) continue;
-    if (policy.trigger !== expectedWindow && policy.trigger !== 'on_any_save') continue;
-    const mode = policy.mode ?? 'auto_trigger';
-    if (mode === 'pre_arm_next_roll' && policy.preArmed !== true) continue;
+  if (sysContent?.psionicPowers) {
+    for (const [policyKey, policy] of Object.entries(policies)) {
+      if (!policy.enabled) continue;
+      if (policy.trigger !== expectedWindow && policy.trigger !== 'on_any_save') continue;
+      const mode = policy.mode ?? 'auto_trigger';
+      if (mode === 'pre_arm_next_roll' && policy.preArmed !== true) continue;
 
-    const parsed = parsePsionicEffectId(policyKey);
-    const powerId = parsed?.powerId ?? policyKey;
-    const isPla = parsed?.mode === 'pla' || policyKey.startsWith(DND35E_PSIONICS_KEY.PsiLikeAbilityPoolPrefix);
-    const powerDef = sysContent.psionicPowers[powerId];
-    const reaction = powerDef?.immediateReaction;
-    if (!powerDef || !reaction || !reaction.triggerWindows.includes(expectedWindow)) continue;
-    if (activeStatuses?.some((e) => e.effectId === `psionic_save_${powerDef.id}` && e.duration > 0)) continue;
+      const parsed = parsePsionicEffectId(policyKey);
+      const powerId = parsed?.powerId ?? policyKey;
+      const isPla = parsed?.mode === 'pla' || policyKey.startsWith(DND35E_PSIONICS_KEY.PsiLikeAbilityPoolPrefix);
+      const powerDef = sysContent.psionicPowers[powerId];
+      const reaction = powerDef?.immediateReaction;
+      if (!powerDef || !reaction || !reaction.triggerWindows.includes(expectedWindow)) continue;
+      if (activeStatuses?.some((e) => e.effectId === `psionic_save_${powerDef.id}` && e.duration > 0)) continue;
 
-    const scaled = resolvePsionicPowerScale(dndData, powerDef, {
-      isPsiLikeAbility: isPla,
-      ...(parsed?.explicitAugmentPp !== undefined ? { requestedAugmentPp: parsed.explicitAugmentPp } : {})
-    });
-    if (scaled.exceedsManifesterCap) continue;
+      const scaled = resolvePsionicPowerScale(dndData, powerDef, {
+        isPsiLikeAbility: isPla,
+        ...(parsed?.explicitAugmentPp !== undefined ? { requestedAugmentPp: parsed.explicitAugmentPp } : {})
+      });
+      if (scaled.exceedsManifesterCap) continue;
 
-    const poolId = isPla
-      ? `${DND35E_PSIONICS_KEY.PsiLikeAbilityPoolPrefix}${powerId}`
-      : DND35E_PSIONICS_KEY.PowerPointsPoolId;
-    const cost = isPla ? 1 : scaled.ppSpentFromPool;
-    const consumed = tryConsumeImmediatePoolAndAction(runningState, entityId, poolId, powerDef.name, isOnTurn, cost);
-    if (!consumed.allowed) continue;
+      const poolId = isPla
+        ? `${DND35E_PSIONICS_KEY.PsiLikeAbilityPoolPrefix}${powerId}`
+        : DND35E_PSIONICS_KEY.PowerPointsPoolId;
+      const cost = isPla ? 1 : scaled.ppSpentFromPool;
+      const consumed = tryConsumeImmediatePoolAndAction(runningState, entityId, poolId, powerDef.name, isOnTurn, cost);
+      if (!consumed.allowed) continue;
 
-    const totalBonus = reaction.saveBonusBase + scaled.modifierValueBonus;
-    const sourcePath = `${isPla ? 'pla' : 'psionic'}:${powerDef.id}/reaction_save`;
-    const saveTargetStat = saveType === 'will' ? 'save_will' : saveType === 'fort' ? 'save_fort' : 'save_ref';
-    const saveMod: StatModifier = {
-      targetStat: saveTargetStat,
-      value: totalBonus,
-      bonusType: (reaction.bonusType || 'untyped') as BonusType,
-      sourceId: `${sourcePath}:bonus`,
-      sourcePath,
-      origin: isPla ? 'sp' : 'su'
-    };
-    const latestDnd = getDnD35EntityData(consumed.state, entityId);
-    let nextState = setDnD35EntityData(consumed.state, entityId, {
-      ...latestDnd,
-      statModifiers: [...revokeModifiersByPathPrefix(latestDnd.statModifiers ?? [], sourcePath), saveMod]
-    });
-    nextState = applyStatusEffect(
-      nextState,
-      entityId,
-      `psionic_save_${powerDef.id}`,
-      reaction.durationRounds,
-      entityId,
-      undefined,
-      {
-        displayName: `${powerDef.name} (+${totalBonus} ${saveType.toUpperCase()})`,
+      const totalBonus = reaction.saveBonusBase + scaled.modifierValueBonus;
+      const sourcePath = `${isPla ? 'pla' : 'psionic'}:${powerDef.id}/reaction_save`;
+      const saveTargetStat = saveType === 'will' ? 'save_will' : saveType === 'fort' ? 'save_fort' : 'save_ref';
+      const saveMod: StatModifier = {
+        targetStat: saveTargetStat,
+        value: totalBonus,
+        bonusType: (reaction.bonusType || 'untyped') as BonusType,
+        sourceId: `${sourcePath}:bonus`,
         sourcePath,
-        casterLevel: totalBonus,
-        replaceExisting: true,
-        polarity: 'buff'
+        origin: isPla ? 'sp' : 'su'
+      };
+      const latestDnd = getDnD35EntityData(consumed.state, entityId);
+      let nextState = setDnD35EntityData(consumed.state, entityId, {
+        ...latestDnd,
+        statModifiers: [...revokeModifiersByPathPrefix(latestDnd.statModifiers ?? [], sourcePath), saveMod]
+      });
+      nextState = applyStatusEffect(
+        nextState,
+        entityId,
+        `psionic_save_${powerDef.id}`,
+        reaction.durationRounds,
+        entityId,
+        undefined,
+        {
+          displayName: `${powerDef.name} (+${totalBonus} ${saveType.toUpperCase()})`,
+          sourcePath,
+          casterLevel: totalBonus,
+          replaceExisting: true,
+          polarity: 'buff'
+        }
+      );
+      nextState = clearPreArmedReactionPolicy(nextState, entityId, policyKey);
+      if (reaction.floatingText) {
+        nextState = addFloatingText(nextState, entityId, reaction.floatingText, '#74b9ff');
       }
-    );
-    nextState = clearPreArmedReactionPolicy(nextState, entityId, policyKey);
-    if (reaction.floatingText) {
-      nextState = addFloatingText(nextState, entityId, reaction.floatingText, '#74b9ff');
+      nextState = addMessage(
+        nextState,
+        `[Immediate Action] ${powerDef.name} grants +${totalBonus} on ${saveType.toUpperCase()} saves!`,
+        MessageLogCategory.System
+      );
+      return {
+        state: nextState,
+        saveBonus: accumulatedBonus + totalBonus,
+        promptedForReaction: false,
+        triggeredFeatureName: powerDef.name
+      };
     }
-    nextState = addMessage(
-      nextState,
-      `[Immediate Action] ${powerDef.name} grants +${totalBonus} on ${saveType.toUpperCase()} saves!`,
-      MessageLogCategory.System
-    );
+  }
+
+  const saveDeferredContext: PendingReactionDeferredContext | undefined =
+    options?.dc !== undefined
+      ? {
+          kind: 'incoming_save',
+          targetId: entityId,
+          saveType,
+          saveModifier: options.saveModifier ?? 0,
+          dc: options.dc,
+          ...(options.saveEffect !== undefined ? { saveEffect: options.saveEffect } : {}),
+          ...(options.effectId !== undefined ? { effectId: options.effectId } : {}),
+          ...(options.effectTags !== undefined ? { effectTags: options.effectTags } : {}),
+          ...(options.sourceEntityId !== undefined ? { sourceEntityId: options.sourceEntityId } : {}),
+          ...(options.forcedNaturalRoll !== undefined ? { forcedNaturalRoll: options.forcedNaturalRoll } : {})
+        }
+      : undefined;
+
+  const counterSaveRes = evaluateSaveMartialCounters({
+    state: runningState,
+    entityId,
+    saveType,
+    forcedNaturalRoll: options?.forcedCounterNaturalRoll,
+    switchToStanceId: options?.switchToStanceId,
+    allowAutoPausePrompt: options?.allowAutoPausePrompt,
+    deferredContext: saveDeferredContext,
+    ...(options?.resolveSkillBonus !== undefined || options?.applyImmediateBuffEffect !== undefined
+      ? {
+          hooks: {
+            ...(options?.resolveSkillBonus !== undefined ? { resolveSkillBonus: options.resolveSkillBonus } : {}),
+            ...(options?.applyImmediateBuffEffect !== undefined
+              ? { applyImmediateBuffEffect: options.applyImmediateBuffEffect }
+              : {})
+          }
+        }
+      : {})
+  });
+  if (counterSaveRes.promptedForReaction) {
     return {
-      state: nextState,
-      saveBonus: accumulatedBonus + totalBonus,
+      state: counterSaveRes.state,
+      saveBonus: accumulatedBonus,
+      promptedForReaction: true
+    };
+  }
+  if (counterSaveRes.triggered) {
+    return {
+      state: counterSaveRes.state,
+      saveBonus: accumulatedBonus + counterSaveRes.saveBonus,
       promptedForReaction: false,
-      triggeredFeatureName: powerDef.name
+      ...(counterSaveRes.triggeredManeuverName !== undefined
+        ? { triggeredFeatureName: counterSaveRes.triggeredManeuverName }
+        : triggeredName !== undefined
+          ? { triggeredFeatureName: triggeredName }
+          : {}),
+      ...(counterSaveRes.replacementSaveTotal !== undefined
+        ? { replacementSaveTotal: counterSaveRes.replacementSaveTotal }
+        : {}),
+      ...(counterSaveRes.replacementSaveNaturalRoll !== undefined
+        ? { replacementSaveNaturalRoll: counterSaveRes.replacementSaveNaturalRoll }
+        : {}),
+      ...(counterSaveRes.replacementAllowAutoFailOnOne !== undefined
+        ? { replacementAllowAutoFailOnOne: counterSaveRes.replacementAllowAutoFailOnOne }
+        : {})
     };
   }
 

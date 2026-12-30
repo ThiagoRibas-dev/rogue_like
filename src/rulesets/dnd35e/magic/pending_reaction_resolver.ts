@@ -7,30 +7,117 @@
 import { addComponent } from '../../../core/ecs/ecs_core.ts';
 import { resolveEntityDisplayName } from '../../../core/ecs/ecs_display.ts';
 import { addMessage, MessageLogCategory } from '../../../systems/message.system.ts';
+import { expendTacticalDeckCard } from '../../../systems/tactical_deck.system.ts';
 import { ComponentType } from '../../../types/components.types.ts';
 import type { EntityId, GameState, PendingReactionDeferredContext } from '../../../types/game-state.types.ts';
 import { IntentType } from '../../../types/intents/intent.enum.ts';
 import { consumeStandardActionFromBudget } from '../action_economy.ts';
+import { commitCapabilityActionCost } from '../capabilities/capability_action_economy.ts';
+import { applyImmediateManeuverBuffEffect } from '../capabilities/capability_effect_bridge.ts';
 import { resolveDnD35eMeleeAttack } from '../cartridge/dnd35e_combat_adapter.ts';
+import { evaluateDnD35eEntityDAG } from '../cartridge/dnd35e_dag_adapter.ts';
 import { isEntityCurrentlyOnTurn } from '../cartridge/action_budget_hydration.ts';
-import { executeIncomingReactionOption, tryDischargeActiveStatusReaction } from '../combat/immediate_reactions.ts';
+import {
+  executeIncomingReactionOption,
+  findBestEvadeTile,
+  tryDischargeActiveStatusReaction
+} from '../combat/immediate_reactions.ts';
+import type { MartialCounterExecutionHooks } from '../combat/maneuver_counter_registry.ts';
+import { executeDeferredMartialCounterOption } from '../combat/maneuver_counter_units.ts';
+import { commitWarbladeDeckRecovery, executeDeckRecoveryAction } from '../combat/maneuver_recovery.ts';
+import { executeDnD35eManeuverInitiation } from '../combat/maneuver_resolver.ts';
 import { executeArmedImmediateSpellOption } from '../combat/lethal_interception.ts';
 import { resolveActorSavingThrow } from '../combat/saving_throw_resolver.ts';
 import { evaluateActorSkillCheck } from '../skills/skill_verb_helpers.ts';
+import { getDnD35eActorSkillModifier } from '../skills/trade_social_checks.ts';
 import { getDnD35EntityData, setDnD35EntityData } from '../srd_registry.ts';
 import type { StatModifier } from '../types/dnd35e.types.ts';
 import { getDnD35SystemContent } from '../types/dnd35e_system.types.ts';
 import { commitCounterspellSlotReaction } from './counterspell_interrupt.ts';
 import { resumeDeferredSpellCast } from './spell_cast_resolver.ts';
 
+function buildDeferredMartialCounterHooks(): MartialCounterExecutionHooks {
+  return {
+    findBestEvadeTile,
+    resolveMeleeAttackBonus: (s, rId) => {
+      const ev = evaluateDnD35eEntityDAG(s, rId);
+      return ev?.attackRoutine.strikes[0]?.attackBonus ?? ev?.dagResult.effectiveBab ?? 0;
+    },
+    resolveSkillBonus: getDnD35eActorSkillModifier,
+    executeCounterAttack: (s, rId, tId) =>
+      resolveDnD35eMeleeAttack(
+        s,
+        { type: IntentType.MeleeAttack, entityId: rId, defenderId: tId },
+        { forceSingleStrike: true, skipActionBudgetCheck: true, skipOffTurnReactions: true }
+      ),
+    applyImmediateBuffEffect: applyImmediateManeuverBuffEffect
+  };
+}
+
+function commitNegatedIncomingAttackCost(
+  state: GameState,
+  ctx: Extract<PendingReactionDeferredContext, { readonly kind: 'incoming_attack' }>
+): GameState {
+  if (ctx.deferredStrikeManeuver) {
+    const dsm = ctx.deferredStrikeManeuver;
+    let next = expendTacticalDeckCard(state, ctx.attackerId, dsm.deckId, dsm.maneuverId).state;
+    const mDef = getDnD35SystemContent(next.campaign)?.maneuvers?.[dsm.maneuverId];
+    if (dsm.skipActionBudgetCheck !== true && mDef) {
+      next = commitCapabilityActionCost(next, ctx.attackerId, mDef.actionCost);
+    }
+    return next;
+  }
+  if (ctx.deferredDeckRecovery) {
+    const ddr = ctx.deferredDeckRecovery;
+    return commitWarbladeDeckRecovery(state, ctx.attackerId, ddr.deckId, {
+      ...(ddr.skipActionBudgetCheck !== undefined ? { skipActionBudgetCheck: ddr.skipActionBudgetCheck } : {}),
+      logSuffix: ' with a swift strike flourish'
+    }).state;
+  }
+  const attackerData = getDnD35EntityData(state, ctx.attackerId);
+  const budget = attackerData.actionBudget;
+  if (ctx.skipActionBudgetCheck !== true && budget && budget.standardRemaining >= 1) {
+    const stdRes = consumeStandardActionFromBudget(budget);
+    return setDnD35EntityData(state, ctx.attackerId, {
+      ...attackerData,
+      actionBudget: stdRes.budget
+    });
+  }
+  return state;
+}
+
 function replayDeferredMeleeAttack(
   state: GameState,
   ctx: Extract<PendingReactionDeferredContext, { readonly kind: 'incoming_attack' }>,
   overrideDefenderId?: EntityId,
-  overrideIncomingDamageMultiplier?: number
+  overrideIncomingDamageMultiplier?: number,
+  defenseAcFloor?: number
 ): GameState {
   const effectiveDefenderId = overrideDefenderId ?? ctx.defenderId;
   const effectiveMult = overrideIncomingDamageMultiplier ?? ctx.incomingDamageMultiplier;
+  if (ctx.deferredStrikeManeuver) {
+    const dsm = ctx.deferredStrikeManeuver;
+    return executeDnD35eManeuverInitiation(state, ctx.attackerId, dsm.maneuverId, effectiveDefenderId, {
+      skipOffTurnReactions: true,
+      ...(defenseAcFloor !== undefined ? { defenseAcFloor } : {}),
+      ...(effectiveMult !== undefined ? { incomingDamageMultiplier: effectiveMult } : {}),
+      ...(dsm.skipActionBudgetCheck !== undefined ? { skipActionBudgetCheck: dsm.skipActionBudgetCheck } : {}),
+      ...(dsm.forcedAttackRoll !== undefined ? { forcedAttackRoll: dsm.forcedAttackRoll } : {}),
+      ...(dsm.forcedPreAttackSkillRoll !== undefined ? { forcedPreAttackSkillRoll: dsm.forcedPreAttackSkillRoll } : {}),
+      ...(dsm.preferredHealRecipientId !== undefined ? { preferredHealRecipientId: dsm.preferredHealRecipientId } : {})
+    }).state;
+  }
+  if (ctx.deferredDeckRecovery) {
+    const ddr = ctx.deferredDeckRecovery;
+    return executeDeckRecoveryAction(state, ctx.attackerId, ddr.deckId, undefined, {
+      targetEntityId: effectiveDefenderId,
+      skipOffTurnReactions: true,
+      ...(defenseAcFloor !== undefined ? { defenseAcFloor } : {}),
+      ...(effectiveMult !== undefined ? { incomingDamageMultiplier: effectiveMult } : {}),
+      ...(ddr.skipActionBudgetCheck !== undefined ? { skipActionBudgetCheck: ddr.skipActionBudgetCheck } : {}),
+      ...(ddr.forcedAttackRoll !== undefined ? { forcedAttackRoll: ddr.forcedAttackRoll } : {})
+    }).state;
+  }
   return resolveDnD35eMeleeAttack(
     state,
     {
@@ -44,7 +131,8 @@ function replayDeferredMeleeAttack(
       ...(ctx.isChargeAttack !== undefined ? { isChargeAttack: ctx.isChargeAttack } : {}),
       ...(ctx.skipActionBudgetCheck !== undefined ? { skipActionBudgetCheck: ctx.skipActionBudgetCheck } : {}),
       ...(ctx.interaction !== undefined ? { interaction: ctx.interaction } : {}),
-      ...(effectiveMult !== undefined ? { incomingDamageMultiplier: effectiveMult } : {})
+      ...(effectiveMult !== undefined ? { incomingDamageMultiplier: effectiveMult } : {}),
+      ...(defenseAcFloor !== undefined ? { defenseAcFloor } : {})
     }
   ).state;
 }
@@ -52,7 +140,12 @@ function replayDeferredMeleeAttack(
 function replayDeferredSavingThrow(
   state: GameState,
   ctx: Extract<PendingReactionDeferredContext, { readonly kind: 'incoming_save' }>,
-  extraSaveBonus: number
+  extraSaveBonus: number,
+  replacement?: {
+    readonly total?: number | undefined;
+    readonly naturalRoll?: number | undefined;
+    readonly allowAutoFailOnOne?: boolean | undefined;
+  }
 ): GameState {
   const saveRes = resolveActorSavingThrow({
     state,
@@ -65,7 +158,12 @@ function replayDeferredSavingThrow(
     ...(ctx.effectId !== undefined ? { effectId: ctx.effectId } : {}),
     ...(ctx.effectTags !== undefined ? { effectTags: ctx.effectTags } : {}),
     ...(ctx.sourceEntityId !== undefined ? { sourceEntityId: ctx.sourceEntityId } : {}),
-    ...(ctx.forcedNaturalRoll !== undefined ? { forcedNaturalRoll: ctx.forcedNaturalRoll } : {})
+    ...(ctx.forcedNaturalRoll !== undefined ? { forcedNaturalRoll: ctx.forcedNaturalRoll } : {}),
+    ...(replacement?.total !== undefined ? { forcedReplacementSaveTotal: replacement.total } : {}),
+    ...(replacement?.naturalRoll !== undefined ? { forcedReplacementSaveNaturalRoll: replacement.naturalRoll } : {}),
+    ...(replacement?.allowAutoFailOnOne !== undefined
+      ? { forcedReplacementAllowAutoFailOnOne: replacement.allowAutoFailOnOne }
+      : {})
   });
   const targetName = resolveEntityDisplayName(saveRes.state, ctx.targetId, 'Actor');
   const saveLabel = ctx.saveType.toUpperCase();
@@ -186,15 +284,7 @@ export function resolveDnD35ePendingReactionPrompt(state: GameState, chosenOptio
         );
         runningState = execRes.state;
         if (execRes.defenderTeleportedOutOfReach) {
-          const attackerData = getDnD35EntityData(runningState, ctx.attackerId);
-          const budget = attackerData.actionBudget;
-          if (ctx.skipActionBudgetCheck !== true && budget && budget.standardRemaining >= 1) {
-            const stdRes = consumeStandardActionFromBudget(budget);
-            runningState = setDnD35EntityData(runningState, ctx.attackerId, {
-              ...attackerData,
-              actionBudget: stdRes.budget
-            });
-          }
+          runningState = commitNegatedIncomingAttackCost(runningState, ctx);
           return addMessage(
             runningState,
             'Melee attack swings through empty space as defender blinks away!',
@@ -202,6 +292,22 @@ export function resolveDnD35ePendingReactionPrompt(state: GameState, chosenOptio
           );
         }
         return replayDeferredMeleeAttack(runningState, ctx, execRes.redirectedToId, execRes.incomingDamageMultiplier);
+      }
+      if (chosenOption.kind === 'maneuver_counter' && chosenOption.maneuverId) {
+        const counterRes = executeDeferredMartialCounterOption({
+          state: runningState,
+          reactorId: activeReactorId,
+          maneuverId: chosenOption.maneuverId,
+          policyKey: chosenOption.reactionKey,
+          attackerId: ctx.attackerId,
+          ...(chosenOption.switchToStanceId !== undefined ? { switchToStanceId: chosenOption.switchToStanceId } : {}),
+          hooks: buildDeferredMartialCounterHooks()
+        });
+        runningState = counterRes.state;
+        if (counterRes.attackNegated || counterRes.defenderTeleportedOutOfReach) {
+          return commitNegatedIncomingAttackCost(runningState, ctx);
+        }
+        return replayDeferredMeleeAttack(runningState, ctx, undefined, undefined, counterRes.defenseAcFloor);
       }
       if (chosenOption.kind === 'discharge_status' && chosenOption.statusEffectId) {
         runningState = tryDischargeActiveStatusReaction(runningState, activeReactorId, prompt.trigger, {
@@ -215,7 +321,33 @@ export function resolveDnD35ePendingReactionPrompt(state: GameState, chosenOptio
 
     case 'incoming_save': {
       let extraSaveBonus = 0;
-      if (chosenOption.kind === 'discharge_status' && chosenOption.statusEffectId) {
+      let replacement:
+        | {
+            readonly total?: number | undefined;
+            readonly naturalRoll?: number | undefined;
+            readonly allowAutoFailOnOne?: boolean | undefined;
+          }
+        | undefined;
+      if (chosenOption.kind === 'maneuver_counter' && chosenOption.maneuverId) {
+        const counterRes = executeDeferredMartialCounterOption({
+          state: runningState,
+          reactorId: activeReactorId,
+          maneuverId: chosenOption.maneuverId,
+          policyKey: chosenOption.reactionKey,
+          saveType: ctx.saveType,
+          ...(chosenOption.switchToStanceId !== undefined ? { switchToStanceId: chosenOption.switchToStanceId } : {}),
+          hooks: buildDeferredMartialCounterHooks()
+        });
+        runningState = counterRes.state;
+        extraSaveBonus = counterRes.saveBonus;
+        if (counterRes.replacementSaveTotal !== undefined) {
+          replacement = {
+            total: counterRes.replacementSaveTotal,
+            naturalRoll: counterRes.replacementSaveNaturalRoll,
+            allowAutoFailOnOne: counterRes.replacementAllowAutoFailOnOne
+          };
+        }
+      } else if (chosenOption.kind === 'discharge_status' && chosenOption.statusEffectId) {
         const dischargeRes = tryDischargeActiveStatusReaction(runningState, activeReactorId, prompt.trigger, {
           autoApplyModifiers: true,
           forceImmediatePromptChoice: chosenOption.statusEffectId
@@ -223,7 +355,7 @@ export function resolveDnD35ePendingReactionPrompt(state: GameState, chosenOptio
         runningState = dischargeRes.state;
         extraSaveBonus = dischargeRes.totalSaveBonus;
       }
-      return replayDeferredSavingThrow(runningState, ctx, extraSaveBonus);
+      return replayDeferredSavingThrow(runningState, ctx, extraSaveBonus, replacement);
     }
 
     case 'skill_check': {

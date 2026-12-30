@@ -25,6 +25,7 @@ export interface LevelHistoryAccumulatedSelections {
   readonly readiedManeuversByClass: Record<string, string[]>;
   readonly featManeuverClassBindings: Record<string, string>;
   readonly explicitReadiedManeuvers: ReadonlyArray<string> | undefined;
+  readonly classFeatureChoiceValues: Readonly<Record<string, string>>;
 }
 
 /** Rebuilt tracks & Dragon RHD tier snapshot from chronological `levelHistory`. */
@@ -117,7 +118,10 @@ export function accumulateLevelHistorySelections(
   const knownManeuversByClass: Record<string, string[]> = {};
   const readiedManeuversByClass: Record<string, string[]> = {};
   const featManeuverClassBindings: Record<string, string> = {};
+  const classFeatureChoiceValues: Record<string, string> = {};
   let explicitReadiedManeuvers: ReadonlyArray<string> | undefined;
+
+  const standaloneInitiatorOrder: string[] = [];
 
   for (const rec of levelHistory) {
     for (const [sId, delta] of Object.entries(rec.addedSkillRanks)) {
@@ -141,12 +145,29 @@ export function accumulateLevelHistorySelections(
         featManeuverClassBindings[maneuverId] = classId;
       }
     }
-    const isInitiatorClass =
-      rec.entryKind !== 'racial_hd' && sysContent.classes[rec.classId]?.initiatorProfile !== undefined;
+    if (rec.classFeatureChoiceValues) {
+      for (const [featureId, choiceVal] of Object.entries(rec.classFeatureChoiceValues)) {
+        classFeatureChoiceValues[featureId] = choiceVal;
+      }
+    }
+    const recInitProf = rec.entryKind !== 'racial_hd' ? sysContent.classes[rec.classId]?.initiatorProfile : undefined;
+    if (
+      recInitProf &&
+      recInitProf.deckMode !== 'attaches_to_existing' &&
+      !standaloneInitiatorOrder.includes(rec.classId)
+    ) {
+      standaloneInitiatorOrder.push(rec.classId);
+    }
+    const targetInitiatorClassId =
+      recInitProf === undefined
+        ? undefined
+        : recInitProf.deckMode === 'attaches_to_existing'
+          ? (rec.advancedPrestigeTargets?.martial_initiator ?? standaloneInitiatorOrder[0])
+          : rec.classId;
     for (const mId of rec.selectedManeuvers ?? []) {
       if (!maneuversList.includes(mId)) maneuversList.push(mId);
-      if (isInitiatorClass) {
-        const list = (knownManeuversByClass[rec.classId] ??= []);
+      if (targetInitiatorClassId !== undefined) {
+        const list = (knownManeuversByClass[targetInitiatorClassId] ??= []);
         if (!list.includes(mId)) list.push(mId);
       }
     }
@@ -156,8 +177,8 @@ export function accumulateLevelHistorySelections(
       if (!maneuversList.includes(rec.swappedManeuver.addId)) {
         maneuversList.push(rec.swappedManeuver.addId);
       }
-      if (isInitiatorClass) {
-        const list = (knownManeuversByClass[rec.classId] ??= []);
+      if (targetInitiatorClassId !== undefined) {
+        const list = (knownManeuversByClass[targetInitiatorClassId] ??= []);
         const clsRemoveIdx = list.indexOf(rec.swappedManeuver.removeId);
         if (clsRemoveIdx >= 0) list.splice(clsRemoveIdx, 1);
         if (!list.includes(rec.swappedManeuver.addId)) {
@@ -170,8 +191,8 @@ export function accumulateLevelHistorySelections(
     }
     if (rec.readiedManeuvers !== undefined && rec.readiedManeuvers.length > 0) {
       explicitReadiedManeuvers = rec.readiedManeuvers;
-      if (isInitiatorClass) {
-        readiedManeuversByClass[rec.classId] = [...rec.readiedManeuvers];
+      if (targetInitiatorClassId !== undefined) {
+        readiedManeuversByClass[targetInitiatorClassId] = [...rec.readiedManeuvers];
       }
     }
   }
@@ -187,6 +208,7 @@ export function accumulateLevelHistorySelections(
     knownManeuversByClass,
     readiedManeuversByClass,
     featManeuverClassBindings,
+    classFeatureChoiceValues,
     explicitReadiedManeuvers
   };
 }

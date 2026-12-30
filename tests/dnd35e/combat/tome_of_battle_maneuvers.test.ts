@@ -244,7 +244,7 @@ describe('Phase 51 — Phase D (M196): Tome of Battle Engine — Tactical Deck, 
         hpMethod: 'average',
         selectedFeats: charLvl === 6 || charLvl === 9 ? ['toughness'] : [],
         addedSkillRanks: { concentration: 1 },
-        ...(oc === 2 || oc === 3 || oc === 5 ? { advancedSpellcastingClassIds: ['cleric'] } : {}),
+        ...(oc === 2 || oc === 3 || oc === 5 ? { advancedPrestigeTargets: { divine: 'cleric' } } : {}),
         ...(charLvl % 4 === 0 ? { abilityScoreIncrease: 'wis' } : {})
       });
     }
@@ -259,7 +259,7 @@ describe('Phase 51 — Phase D (M196): Tome of Battle Engine — Tactical Deck, 
             hpMethod: 'average',
             selectedFeats: ['extra_granted_maneuver'],
             addedSkillRanks: { knowledge_religion: 1 },
-            advancedSpellcastingClassIds: ['cleric'],
+            advancedPrestigeTargets: { divine: 'cleric' },
             abilityScoreIncrease: 'wis'
           },
           'feats',
@@ -273,7 +273,7 @@ describe('Phase 51 — Phase D (M196): Tome of Battle Engine — Tactical Deck, 
         hpMethod: 'average',
         selectedFeats: charLvl === 12 ? ['improved_initiative'] : [],
         addedSkillRanks: { knowledge_religion: 1 },
-        ...(k >= 2 ? { advancedSpellcastingClassIds: ['cleric'] } : {}),
+        ...(k >= 2 ? { advancedPrestigeTargets: { divine: 'cleric' } } : {}),
         ...(charLvl % 4 === 0 ? { abilityScoreIncrease: 'wis' } : {})
       });
     }
@@ -318,7 +318,7 @@ describe('Phase 51 — Phase D (M196): Tome of Battle Engine — Tactical Deck, 
       hpMethod: 'average',
       selectedFeats: ['extra_granted_maneuver'],
       addedSkillRanks: { concentration: 1 },
-      advancedSpellcastingClassIds: ['cleric']
+      advancedPrestigeTargets: { divine: 'cleric' }
     });
     const deckAfterExtra = getComponent(state, playerId, ComponentType.TacticalDeck) as TacticalDeckComponent;
     expect(deckAfterExtra.decks['crusader_maneuvers']?.initialGrantedCount).toBe(3);

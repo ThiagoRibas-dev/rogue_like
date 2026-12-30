@@ -233,7 +233,7 @@ function buildTrielViaRealLevelUps(
         classId: 'ordained_champion',
         selectedFeats: generalFeats,
         addedSkillRanks: { concentration: 1 },
-        ...(oc === 2 || oc === 3 || oc === 5 ? { advancedSpellcastingClassIds: ['cleric'] } : {}),
+        ...(oc === 2 || oc === 3 || oc === 5 ? { advancedPrestigeTargets: { divine: 'cleric' } } : {}),
         ...(isAsiLvl ? { abilityScoreIncrease: 'wis' } : {})
       });
     }
@@ -255,7 +255,7 @@ function buildTrielViaRealLevelUps(
       classId: 'knight_of_the_raven',
       selectedFeats: generalFeats,
       addedSkillRanks: { knowledge_religion: 1 },
-      ...(k >= 2 ? { advancedSpellcastingClassIds: ['cleric'] } : {}),
+      ...(k >= 2 ? { advancedPrestigeTargets: { divine: 'cleric' } } : {}),
       ...(isAsiLvl ? { abilityScoreIncrease: 'wis' } : {})
     });
   }
@@ -278,7 +278,7 @@ function buildTrielViaRealLevelUps(
       classId: 'righteous_cohort_of_kiri_jolith',
       selectedFeats: feats,
       addedSkillRanks: { diplomacy: 1 },
-      advancedSpellcastingClassIds: ['cleric'],
+      advancedPrestigeTargets: { divine: 'cleric' },
       ...(isAsiLvl ? { abilityScoreIncrease: 'wis' } : {})
     });
   }

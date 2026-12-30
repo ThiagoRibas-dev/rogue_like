@@ -17,6 +17,7 @@ import {
   STATUS_REACTION_POLICY_PREFIX
 } from '../../../../rulesets/dnd35e/combat/immediate_reactions.ts';
 import { computeActorInitiatorLevel } from '../../../../rulesets/dnd35e/combat/initiator.ts';
+import { resolveActiveMartialStanceDefinitions } from '../../../../rulesets/dnd35e/combat/maneuver_stance_helpers.ts';
 import {
   DND35E_MANEUVER_KEY,
   DND35E_PSIONICS_KEY
@@ -168,10 +169,14 @@ export function DnD35eSheetAttacksCol({
     (dndData.knownManeuvers?.length ?? 0) > 0 ||
     (dndData.knownStances?.length ?? 0) > 0;
   const initiatorLevel = hasInitiatorState ? computeActorInitiatorLevel(dndData, sysContent ?? undefined) : 0;
-  const activeMartialStanceId = doctrine?.activeStanceGroups?.[DND35E_MANEUVER_KEY.StanceGroupMartial];
-  const activeMartialStanceName = activeMartialStanceId
-    ? (sysContent?.maneuvers?.[activeMartialStanceId]?.name ?? activeMartialStanceId.replace(/_/g, ' '))
-    : 'None';
+  const activeMartialStanceDefs = resolveActiveMartialStanceDefinitions(state, playerId, sysContent ?? undefined);
+  const activeMartialStanceIds = doctrine?.activeStanceGroups?.[DND35E_MANEUVER_KEY.StanceGroupMartial] ?? [];
+  const activeMartialStanceName =
+    activeMartialStanceDefs.length > 0
+      ? activeMartialStanceDefs.map((s) => s.name).join(' + ')
+      : activeMartialStanceIds.length > 0
+        ? activeMartialStanceIds.map((id) => id.replace(/_/g, ' ')).join(' + ')
+        : 'None';
 
   const statusComp = getComponent(state, playerId, ComponentType.StatusEffects) as StatusEffectsComponent | undefined;
   const activeDischargeWards = (statusComp?.activeEffects ?? []).filter(
@@ -376,10 +381,75 @@ export function DnD35eSheetAttacksCol({
               ) : null}
               {deckComp
                 ? Object.values(deckComp.decks).map((deck) => (
-                    <div key={deck.deckId} className="ui-dnd-card__sub">
-                      {`Granted (${deck.grantedIds.length}): ${deck.grantedIds.map((id) => sysContent?.maneuvers?.[id]?.name ?? id).join(', ') || 'None'} | Withheld: ${deck.withheldIds.length} | Expended: ${deck.expendedIds.length}`}
+                    <div key={deck.deckId} className="ui-dnd-card__row">
+                      <span className="ui-dnd-card__sub">
+                        {`${deck.ownerClassId ?? deck.deckId} — Granted (${deck.grantedIds.length}): ${deck.grantedIds.map((id) => sysContent?.maneuvers?.[id]?.name ?? id).join(', ') || 'None'} | Withheld: ${deck.withheldIds.length} | Expended: ${deck.expendedIds.length}`}
+                      </span>
+                      {deck.expendedIds.length > 0 &&
+                      (deck.refreshPolicy === 'full_recovery_swift_attack' ||
+                        deck.refreshPolicy === 'single_recovery_full_round') ? (
+                        <Button
+                          size="sm"
+                          onClick={() =>
+                            handleTriggerAbilityEffect(
+                              deck.refreshPolicy === 'single_recovery_full_round'
+                                ? `${DND35E_MANEUVER_KEY.EffectPrefixRecoverManeuver}${deck.deckId}:${deck.expendedIds[0]}`
+                                : `${DND35E_MANEUVER_KEY.EffectPrefixRecoverDeck}${deck.deckId}`,
+                              `Recover ${deck.ownerClassId ?? deck.deckId}`
+                            )
+                          }
+                        >
+                          Recover
+                        </Button>
+                      ) : null}
                     </div>
                   ))
+                : null}
+              {deckComp
+                ? Array.from(new Set(Object.values(deckComp.decks).flatMap((d) => d.grantedIds)))
+                    .map((mId) => sysContent?.maneuvers?.[mId])
+                    .filter(
+                      (mDef) =>
+                        mDef !== undefined && mDef.maneuverType === 'counter' && mDef.counterProfile !== undefined
+                    )
+                    .map((mDef) => {
+                      if (!mDef?.counterProfile) return null;
+                      const policyKey = `${DND35E_MANEUVER_KEY.EffectPrefixManeuver}${mDef.id}`;
+                      const policy = doctrine?.reactionPolicies?.[policyKey];
+                      const supported = mDef.counterProfile.triggerWindows as ReadonlyArray<ImmediateReactionTrigger>;
+                      const defaultTrigger = supported[0] ?? 'before_melee_attack';
+                      const curTrigger: ImmediateReactionTrigger = policy?.enabled ? policy.trigger : 'off';
+                      const curMode: ImmediateReactionPolicyMode = policy?.mode ?? 'auto_trigger';
+                      return (
+                        <div key={policyKey} className="ui-dnd-card__row">
+                          <span className="ui-dnd-card__title">{`Counter: ${mDef.name}`}</span>
+                          <div className="ui-dnd-chip-row">
+                            <Chip
+                              active={curTrigger !== 'off'}
+                              onClick={() => handleCyclePsionicReaction(policyKey, curTrigger, supported)}
+                            >
+                              {REACTION_TRIGGER_LABELS[curTrigger]}
+                            </Chip>
+                            {curTrigger !== 'off' ? (
+                              <Chip
+                                active={curMode !== 'auto_trigger'}
+                                onClick={() => handleCyclePolicyMode(policyKey, defaultTrigger, curTrigger, curMode)}
+                              >
+                                {REACTION_MODE_LABELS[curMode]}
+                              </Chip>
+                            ) : null}
+                            {curTrigger !== 'off' && curMode === 'pre_arm_next_roll' ? (
+                              <Chip
+                                active={policy?.preArmed === true}
+                                onClick={() => handleTogglePreArm(policyKey, defaultTrigger)}
+                              >
+                                {policy?.preArmed === true ? 'Armed' : 'Arm Next'}
+                              </Chip>
+                            ) : null}
+                          </div>
+                        </div>
+                      );
+                    })
                 : null}
             </div>
           </div>

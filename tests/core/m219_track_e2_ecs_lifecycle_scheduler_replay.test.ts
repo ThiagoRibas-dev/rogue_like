@@ -495,7 +495,7 @@ describe('Milestone 219 — Track E2: ECS Lifecycle, Inventory, Pools, Decks, Sc
 
     const actionDeck = initializeEncounterDeck({
       deckId: 'warblade',
-      refreshPolicy: 'action_recovery',
+      refreshPolicy: 'full_recovery_swift_attack',
       initialGrantedCount: 3,
       readiedIds: ['w1', 'w2'],
       grantedIds: [],

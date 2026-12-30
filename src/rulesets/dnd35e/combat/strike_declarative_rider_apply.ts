@@ -45,6 +45,7 @@ export function applyDeclarativeWeaponStrikeRidersOnHit(params: {
   readonly isCriticalConfirmed: boolean;
   readonly forcedRiderSaveRoll: number | undefined;
   readonly newInstances: DamageInstance[];
+  readonly casterLevelByRiderId?: Readonly<Record<string, number>> | undefined;
 }): { readonly state: GameState; readonly bonusDamage: number; readonly riderText: string } {
   const {
     attackerId,
@@ -88,7 +89,8 @@ export function applyDeclarativeWeaponStrikeRidersOnHit(params: {
     defenderSize: defenderEval.dagResult.effectiveSize,
     priorHitsOnTarget,
     currentRound: runningState.globalTurn ?? 1,
-    ...(forcedRiderSaveRoll !== undefined ? { forcedSaveRoll: forcedRiderSaveRoll } : {})
+    ...(forcedRiderSaveRoll !== undefined ? { forcedSaveRoll: forcedRiderSaveRoll } : {}),
+    ...(params.casterLevelByRiderId !== undefined ? { casterLevelByRiderId: params.casterLevelByRiderId } : {})
   });
 
   const curAtkNow = getDnD35EntityData(runningState, attackerId);
@@ -102,10 +104,11 @@ export function applyDeclarativeWeaponStrikeRidersOnHit(params: {
 
   if (riderEval.bonusAlignedDamage > 0) {
     const dmgTag = riderEval.alignedDamageTypes[0] ?? 'untyped';
+    const isEnergy = ['fire', 'cold', 'electricity', 'acid', 'sonic'].includes(dmgTag);
     newInstances.push({
       amount: riderEval.bonusAlignedDamage,
       sourceEntityId: attackerId,
-      tags: ['melee', dmgTag, ...bypassTags],
+      tags: ['melee', ...(isEnergy ? ['energy'] : []), dmgTag, ...bypassTags],
       interaction: hitChain
     });
     bonusDamage += riderEval.bonusAlignedDamage;

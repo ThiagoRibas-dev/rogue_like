@@ -171,6 +171,7 @@ export type DnD35SubtypeTag = (typeof DND35E_SUBTYPE_TAG)[keyof typeof DND35E_SU
 export const DND35E_FEATURE_TAG = {
   Prefix: 'feature:',
   ClassSelectionPrefix: 'class_selection:',
+  ClassFeatureChoicePrefix: 'class_feature_choice:',
   FreeSkillUsePrefix: 'free_skill:',
   OpportunistUseKey: 'opportunist',
   OpportunistActionTag: 'action:opportunist_aoo',
@@ -629,10 +630,20 @@ export const DND35E_MANEUVER_KEY = {
   HealPriorityHpFirst: 'hp_first',
   HealPriorityBufferFirst: 'buffer_first',
   EffectPrefixManeuver: 'maneuver:',
+  EffectPrefixRecoverDeck: 'recover_deck:',
+  EffectPrefixRecoverManeuver: 'recover_maneuver:',
+  CounterStanceTargetSetting: 'counter_stance_target_id',
   StandaloneStudyDeckId: 'martial_study_standalone',
   DamageTagDelayedDrain: 'delayed_drain',
   StatusSuppressAoO: 'doused_no_aoo',
-  StatusFlatFootedUntilTurnStart: 'flat_footed_until_turn_start'
+  StatusFlatFootedUntilTurnStart: 'flat_footed_until_turn_start',
+  MaxConcurrentMartialStancesStat: 'max_concurrent_martial_stances',
+  RuleDualBoostExtraSwiftBoost: 'dual_boost_extra_swift_boost',
+  RuleDualStanceRequireDistinctDisciplines: 'dual_stance_require_distinct_disciplines',
+  RuleCounterAllowsFreeStanceChange: 'counter_allows_free_stance_change',
+  RuleAdaptiveStyleRefreshAll: 'adaptive_style_full_round_refresh_all',
+  StatusDualBoostActive: 'dual_boost_active',
+  StatusDualStanceActive: 'dual_stance_active'
 } as const;
 
 /** Canonical D&D 3.5e Magic of Incarnum pool, overlay, effect-prefix, and targeting constants. */

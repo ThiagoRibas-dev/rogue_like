@@ -457,7 +457,7 @@ describe('Wave 222C-3 — 11 Prestige Classes & Epic HD >= 21 Scaling', () => {
       hpMethod: 'average',
       addedSkillRanks: {},
       selectedFeats: [],
-      advancedSpellcastingClassIds: ['wizard'],
+      advancedPrestigeTargets: { arcane: 'wizard' },
       sacrificedSpellSlotsByClass: { wizard: { '5': 1 } }
     });
     expect(archRes.success).toBe(true);

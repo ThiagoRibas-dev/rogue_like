@@ -45,6 +45,7 @@ export interface SituationalTagContext {
   readonly terrainSurface?: 'solid_ground' | 'airborne' | 'swimming' | undefined;
   readonly environmentContextTags?: ReadonlyArray<string> | undefined;
   readonly hasAdjacentAlly?: boolean | undefined;
+  readonly inAntimagicField?: boolean | undefined;
 }
 
 /**
@@ -307,6 +308,7 @@ export function resolveEntitySituationalTagContext(
     ...(activeStatusEffectIds.length > 0 ? { activeStatusEffectIds } : {}),
     ...(activeStatusGrantedTags.length > 0 ? { activeStatusGrantedTags } : {}),
     ...(activePoolIds.length > 0 ? { activePoolIds } : {}),
-    ...(hasAdjacentAlly ? { hasAdjacentAlly: true } : {})
+    ...(hasAdjacentAlly ? { hasAdjacentAlly: true } : {}),
+    ...(inAntimagicField ? { inAntimagicField: true } : {})
   };
 }

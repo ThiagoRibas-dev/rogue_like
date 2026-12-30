@@ -1,5 +1,7 @@
 import type {
   DnD35ActivatedAbilityDescriptor,
+  DnD35ClassDefinition,
+  DnD35ClassFeatureDetail,
   DnD35DeclarativeModifier,
   DnD35EffectBundle,
   DnD35FeatDefinition,
@@ -16,11 +18,17 @@ import type { DnD35WeaponStrikeRider } from './types/system/effect_system.types.
 
 const SAVE_MODIFIER_TARGETS: ReadonlySet<string> = new Set(['save_all', 'saves', 'fort', 'ref', 'will']);
 
-function substituteTargetToken(tags: ReadonlyArray<string>, targetId: string): string[] {
-  return tags.map((tag) => (tag.includes('{target}') ? tag.replaceAll('{target}', targetId) : tag));
+/** Replaces all occurrences of `token` in a string array when present. */
+export function substituteTokenInStrings(items: ReadonlyArray<string>, token: string, replacement: string): string[] {
+  return items.map((item) => (item.includes(token) ? item.replaceAll(token, replacement) : item));
 }
 
-function substituteTargetInCondition<
+function substituteTargetToken(tags: ReadonlyArray<string>, targetId: string): string[] {
+  return substituteTokenInStrings(tags, '{target}', targetId);
+}
+
+/** Replaces all occurrences of `token` across tag arrays inside a tag-matching condition object. */
+export function substituteTokenInCondition<
   T extends {
     readonly selfTagsAll?: ReadonlyArray<string> | undefined;
     readonly selfTagsAny?: ReadonlyArray<string> | undefined;
@@ -32,7 +40,7 @@ function substituteTargetInCondition<
     readonly effectTagsAny?: ReadonlyArray<string> | undefined;
     readonly effectTagsNone?: ReadonlyArray<string> | undefined;
   }
->(condition: T, targetId: string): T {
+>(condition: T, token: string, replacement: string): T {
   const next: Record<string, unknown> = { ...condition };
   const keys = [
     'selfTagsAll',
@@ -48,12 +56,28 @@ function substituteTargetInCondition<
   let changed = false;
   for (const key of keys) {
     const arr = condition[key];
-    if (arr && arr.some((t) => t.includes('{target}'))) {
-      next[key] = substituteTargetToken(arr, targetId);
+    if (arr && arr.some((t) => t.includes(token))) {
+      next[key] = substituteTokenInStrings(arr, token, replacement);
       changed = true;
     }
   }
   return changed ? (next as T) : condition;
+}
+
+function substituteTargetInCondition<
+  T extends {
+    readonly selfTagsAll?: ReadonlyArray<string> | undefined;
+    readonly selfTagsAny?: ReadonlyArray<string> | undefined;
+    readonly selfTagsNone?: ReadonlyArray<string> | undefined;
+    readonly targetTagsAll?: ReadonlyArray<string> | undefined;
+    readonly targetTagsAny?: ReadonlyArray<string> | undefined;
+    readonly targetTagsNone?: ReadonlyArray<string> | undefined;
+    readonly effectTagsAll?: ReadonlyArray<string> | undefined;
+    readonly effectTagsAny?: ReadonlyArray<string> | undefined;
+    readonly effectTagsNone?: ReadonlyArray<string> | undefined;
+  }
+>(condition: T, targetId: string): T {
+  return substituteTokenInCondition(condition, '{target}', targetId);
 }
 
 function substituteTargetInWeaponRider(rider: DnD35WeaponStrikeRider, targetId: string): DnD35WeaponStrikeRider {
@@ -88,6 +112,91 @@ function substituteTargetInWeaponRider(rider: DnD35WeaponStrikeRider, targetId: 
     };
   }
   return nextWeaponCond !== undefined ? { ...rider, weaponCondition: nextWeaponCond } : rider;
+}
+
+/**
+ * Resolves candidate choice options for a `parameterizedChoice` class feature, filtering out
+ * any options already selected by features listed in `excludePriorChoicesFromFeatureIds`.
+ */
+export function resolveParameterizedClassFeatureOptions(
+  detail: DnD35ClassFeatureDetail,
+  classDef: DnD35ClassDefinition,
+  priorChoiceValues?: Readonly<Record<string, string>>
+): ReadonlyArray<string> {
+  const spec = detail.parameterizedChoice;
+  if (!spec) return [];
+  const baseCandidates: ReadonlyArray<string> =
+    spec.kind === 'martial_discipline'
+      ? spec.options && spec.options.length > 0
+        ? spec.options
+        : (classDef.initiatorProfile?.disciplines ?? Object.keys(DISCIPLINE_KEY_SKILL_MAP))
+      : (spec.options ?? []);
+  const excluded = new Set<string>();
+  for (const prevFeatId of spec.excludePriorChoicesFromFeatureIds ?? []) {
+    const chosen = priorChoiceValues?.[prevFeatId];
+    if (chosen) excluded.add(chosen);
+  }
+  return baseCandidates.filter((opt) => !excluded.has(opt));
+}
+
+/**
+ * Resolves a class feature's parameterized token placeholders (e.g. `{choice}`) using the actor's
+ * chosen value, or strips unbound token-containing entries if no choice is recorded yet.
+ */
+export function resolveClassFeatureParameterizedDetail(
+  detail: DnD35ClassFeatureDetail,
+  chosenValue: string | undefined
+): DnD35ClassFeatureDetail {
+  const spec = detail.parameterizedChoice;
+  if (!spec) return detail;
+  const token = spec.replaceToken || '{choice}';
+  if (!chosenValue) {
+    return {
+      ...detail,
+      modifiers: detail.modifiers.filter(
+        (m) =>
+          !m.id.includes(token) &&
+          !m.target.includes(token) &&
+          !(m.effectTags?.some((t) => t.includes(token)) ?? false) &&
+          !(m.condition ? JSON.stringify(m.condition).includes(token) : false)
+      ),
+      ruleOverrides: detail.ruleOverrides.filter(
+        (ro) =>
+          !ro.id.includes(token) &&
+          !(typeof ro.value === 'string' && ro.value.includes(token)) &&
+          !(ro.condition ? JSON.stringify(ro.condition).includes(token) : false)
+      ),
+      grantedTags: detail.grantedTags.filter((t) => !t.includes(token)),
+      grantedFeats: detail.grantedFeats.filter((f) => !f.includes(token)),
+      virtualFeatGrants: detail.virtualFeatGrants.filter((g) => !g.featId.includes(token))
+    };
+  }
+  return {
+    ...detail,
+    modifiers: detail.modifiers.map((mod) => ({
+      ...mod,
+      id: mod.id.includes(token) ? mod.id.replaceAll(token, chosenValue) : mod.id,
+      target: mod.target.includes(token) ? mod.target.replaceAll(token, chosenValue) : mod.target,
+      ...(mod.effectTags !== undefined
+        ? { effectTags: substituteTokenInStrings(mod.effectTags, token, chosenValue) }
+        : {}),
+      ...(mod.condition !== undefined
+        ? { condition: substituteTokenInCondition(mod.condition, token, chosenValue) }
+        : {})
+    })),
+    ruleOverrides: detail.ruleOverrides.map((ro) => ({
+      ...ro,
+      id: ro.id.includes(token) ? ro.id.replaceAll(token, chosenValue) : ro.id,
+      value:
+        typeof ro.value === 'string' && ro.value.includes(token) ? ro.value.replaceAll(token, chosenValue) : ro.value,
+      ...(ro.condition !== undefined ? { condition: substituteTokenInCondition(ro.condition, token, chosenValue) } : {})
+    })),
+    grantedTags: substituteTokenInStrings(detail.grantedTags, token, chosenValue),
+    grantedFeats: substituteTokenInStrings(detail.grantedFeats, token, chosenValue),
+    virtualFeatGrants: detail.virtualFeatGrants.map((g) =>
+      g.featId.includes(token) ? { ...g, featId: g.featId.replaceAll(token, chosenValue) } : g
+    )
+  };
 }
 
 function mergeTags(a?: ReadonlyArray<string>, b?: ReadonlyArray<string>): string[] | undefined {

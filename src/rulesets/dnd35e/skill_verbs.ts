@@ -295,7 +295,12 @@ export function validateDnD35eWandActivation(
       const classDef = sysContent?.classes?.[classId];
       if (!classDef) return false;
       return (
-        classDef.castingMode !== 'none' || classDef.progression.some((row) => row.advancesSpellcasting !== undefined)
+        classDef.castingMode !== 'none' ||
+        classDef.progression.some(
+          (row) =>
+            row.advancesSpellcasting !== undefined ||
+            (row.advancesSubsystems?.some((k) => k === 'arcane' || k === 'divine' || k === 'any_spellcasting') ?? false)
+        )
       );
     });
     if (hasSpellTriggerClass) {

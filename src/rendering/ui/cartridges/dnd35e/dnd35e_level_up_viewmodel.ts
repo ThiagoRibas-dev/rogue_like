@@ -23,13 +23,14 @@ import {
 import type { PrerequisiteEvalContext } from '../../../../rulesets/dnd35e/prerequisites.ts';
 import {
   aggregateProgressionChassis,
-  type getEligibleBaseCastingClassesForPrestige
+  buildHitDieTrackFromClass,
+  type getEligiblePrestigeAdvancementSlots
 } from '../../../../rulesets/dnd35e/progression.ts';
-import { buildHitDieTrackFromClass } from '../../../../rulesets/dnd35e/progression/prestige_casting.ts';
 import {
   type AbilityId,
   ALL_ABILITY_IDS,
-  type DnD35EntityData
+  type DnD35EntityData,
+  type PrestigeAdvancementSlotKey
 } from '../../../../rulesets/dnd35e/types/dnd35e.types.ts';
 import type {
   DnD35ClassDefinition,
@@ -41,7 +42,7 @@ import { buildLevelUpTabsMetaAndValidation, type LevelUpTabId } from './dnd35e_l
 
 export type { LevelUpTabId };
 
-type PrestigeSlotDescriptor = ReturnType<typeof getEligibleBaseCastingClassesForPrestige>[number];
+type PrestigeSlotDescriptor = ReturnType<typeof getEligiblePrestigeAdvancementSlots>[number];
 
 /** Derived view-model for `<DnD35eLevelUpModal />`. */
 export interface LevelUpModalViewModel {
@@ -60,7 +61,7 @@ export interface LevelUpModalViewModel {
   readonly totalFeatSlots: number;
   readonly featSummaryLabel: string;
   readonly prestigeSlots: ReadonlyArray<PrestigeSlotDescriptor>;
-  readonly effectivePrestigeTargets: ReadonlyArray<string>;
+  readonly effectivePrestigeTargets: Readonly<Partial<Record<PrestigeAdvancementSlotKey, string>>>;
   readonly spellTabs: ReadonlyArray<SpellTabDescriptor>;
   readonly activeSpellTab: SpellTabDescriptor | undefined;
   readonly effectiveDraft: LevelUpChoice;
@@ -145,10 +146,13 @@ export function computeLevelUpModalViewModel(
     draft,
     sys
   );
-  const effectiveDraft: LevelUpChoice =
-    effectivePrestigeTargets.length > 0 && (draft.advancedSpellcastingClassIds ?? []).length === 0
-      ? { ...draft, advancedSpellcastingClassIds: effectivePrestigeTargets }
-      : draft;
+  const hasMissingPrestigeTarget = Object.entries(effectivePrestigeTargets).some(
+    ([slotKey, targetId]) =>
+      targetId !== undefined && draft.advancedPrestigeTargets?.[slotKey as PrestigeAdvancementSlotKey] !== targetId
+  );
+  const effectiveDraft: LevelUpChoice = hasMissingPrestigeTarget
+    ? { ...draft, advancedPrestigeTargets: effectivePrestigeTargets }
+    : draft;
 
   const initProf = activeCls.initiatorProfile;
   const prevClassLvl = existingTrack ? existingTrack.levels : 0;
@@ -182,7 +186,7 @@ export function computeLevelUpModalViewModel(
     .map((t) => ({
       classId: t.trackId,
       className: sys.classes[t.trackId]!.name,
-      initiatorLevel: computeClassInitiatorLevel(projectedTracksForIl, t.trackId)
+      initiatorLevel: computeClassInitiatorLevel(projectedTracksForIl, t.trackId, sys)
     }));
 
   const showManeuversTab =

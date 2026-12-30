@@ -301,7 +301,7 @@ function buildTrielFitheabenL20(
     classId: 'ordained_champion',
     hpMethod: 'average',
     selectedFeats: ['practiced_spellcaster:cleric'],
-    advancedSpellcastingClassIds: ['cleric'],
+    advancedPrestigeTargets: { divine: 'cleric' },
     addedSkillRanks: { concentration: 1, spellcraft: 1 }
   });
 
@@ -317,28 +317,28 @@ function buildTrielFitheabenL20(
     hpMethod: 'average',
     abilityScoreIncrease: 'wis',
     selectedFeats: [],
-    advancedSpellcastingClassIds: ['cleric'],
+    advancedPrestigeTargets: { divine: 'cleric' },
     addedSkillRanks: { knowledge_religion: 1, diplomacy: 1 }
   });
   state = mustLevelUp(state, trielId, {
     classId: 'knight_of_the_raven',
     hpMethod: 'average',
     selectedFeats: ['divine_metamagic:persistent_spell'],
-    advancedSpellcastingClassIds: ['cleric'],
+    advancedPrestigeTargets: { divine: 'cleric' },
     addedSkillRanks: { knowledge_religion: 1, diplomacy: 1 }
   });
   state = mustLevelUp(state, trielId, {
     classId: 'knight_of_the_raven',
     hpMethod: 'average',
     selectedFeats: [],
-    advancedSpellcastingClassIds: ['cleric'],
+    advancedPrestigeTargets: { divine: 'cleric' },
     addedSkillRanks: { knowledge_religion: 1, spot: 1 }
   });
   state = mustLevelUp(state, trielId, {
     classId: 'knight_of_the_raven',
     hpMethod: 'average',
     selectedFeats: [],
-    advancedSpellcastingClassIds: ['cleric'],
+    advancedPrestigeTargets: { divine: 'cleric' },
     addedSkillRanks: { knowledge_religion: 1, spot: 1 }
   });
   state = mustLevelUp(state, trielId, {
@@ -347,7 +347,7 @@ function buildTrielFitheabenL20(
     abilityScoreIncrease: 'wis',
     selectedFeats: ['holy_warrior'],
     selectedSkillTricks: ['collector_of_stories'],
-    advancedSpellcastingClassIds: ['cleric'],
+    advancedPrestigeTargets: { divine: 'cleric' },
     addedSkillRanks: { knowledge_religion: 1 }
   });
 
@@ -356,7 +356,7 @@ function buildTrielFitheabenL20(
     classId: 'ordained_champion',
     hpMethod: 'average',
     selectedFeats: [],
-    advancedSpellcastingClassIds: ['cleric'],
+    advancedPrestigeTargets: { divine: 'cleric' },
     addedSkillRanks: { concentration: 1, diplomacy: 1 }
   });
 
@@ -381,7 +381,7 @@ function buildTrielFitheabenL20(
     classId: 'righteous_cohort_of_kiri_jolith',
     hpMethod: 'average',
     selectedFeats: ['extra_granted_maneuver'],
-    advancedSpellcastingClassIds: ['cleric'],
+    advancedPrestigeTargets: { divine: 'cleric' },
     addedSkillRanks: { diplomacy: 1, concentration: 1 }
   });
   state = mustLevelUp(state, trielId, {
@@ -389,28 +389,28 @@ function buildTrielFitheabenL20(
     hpMethod: 'average',
     abilityScoreIncrease: 'wis',
     selectedFeats: [],
-    advancedSpellcastingClassIds: ['cleric'],
+    advancedPrestigeTargets: { divine: 'cleric' },
     addedSkillRanks: { diplomacy: 1, concentration: 1 }
   });
   state = mustLevelUp(state, trielId, {
     classId: 'righteous_cohort_of_kiri_jolith',
     hpMethod: 'average',
     selectedFeats: ['martial_study:crusaders_strike'],
-    advancedSpellcastingClassIds: ['cleric'],
+    advancedPrestigeTargets: { divine: 'cleric' },
     addedSkillRanks: { diplomacy: 1, concentration: 1 }
   });
   state = mustLevelUp(state, trielId, {
     classId: 'righteous_cohort_of_kiri_jolith',
     hpMethod: 'average',
     selectedFeats: ['dragon_cohort'],
-    advancedSpellcastingClassIds: ['cleric'],
+    advancedPrestigeTargets: { divine: 'cleric' },
     addedSkillRanks: { diplomacy: 1, concentration: 1 }
   });
   state = mustLevelUp(state, trielId, {
     classId: 'righteous_cohort_of_kiri_jolith',
     hpMethod: 'average',
     selectedFeats: [],
-    advancedSpellcastingClassIds: ['cleric'],
+    advancedPrestigeTargets: { divine: 'cleric' },
     addedSkillRanks: { diplomacy: 1, concentration: 1 }
   });
   state = mustLevelUp(state, trielId, {
@@ -418,7 +418,7 @@ function buildTrielFitheabenL20(
     hpMethod: 'average',
     abilityScoreIncrease: 'wis',
     selectedFeats: ['martial_study:leading_the_attack'],
-    advancedSpellcastingClassIds: ['cleric'],
+    advancedPrestigeTargets: { divine: 'cleric' },
     addedSkillRanks: { diplomacy: 1, concentration: 1 }
   });
 

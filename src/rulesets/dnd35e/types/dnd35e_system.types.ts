@@ -105,6 +105,19 @@ import {
   DnD35TruenameUtteranceDefinitionSchema
 } from './system/truename_magic_system.types.ts';
 
+/** Canonical Prestige Class advancement subsystem slot keys across all D&D 3.5e subsystems. */
+export const DnD35PrestigeSubsystemKeySchema = z.enum([
+  'arcane',
+  'divine',
+  'any_spellcasting',
+  'martial_initiator',
+  'psionics',
+  'shadow_magic',
+  'pact_binding',
+  'truenaming',
+  'incarnum'
+]);
+
 /** Zod schema for a single row in a class's level-by-level progression table (levels 1..maxLevel). */
 export const DnD35ClassLevelRowSchema = z.object({
   level: z.number().int().positive(),
@@ -118,6 +131,7 @@ export const DnD35ClassLevelRowSchema = z.object({
   domainSpellSlots: z.record(z.string(), z.number().int().nonnegative()).optional(),
   spellsKnown: z.record(z.string(), z.number().int().nonnegative()).optional(),
   advancesSpellcasting: z.enum(['arcane', 'divine', 'both', 'any']).optional(),
+  advancesSubsystems: z.array(DnD35PrestigeSubsystemKeySchema).optional(),
   scalingValues: z.record(z.string(), z.union([z.number(), z.string()])).optional()
 });
 /** Inferred type for a single class level progression row. */
@@ -391,7 +405,9 @@ export const DnD35FeatDefinitionSchema = z.object({
   tacticalDeckModifiers: z
     .object({
       extraInitialGranted: z.number().int().nonnegative().optional(),
-      requiredRefreshPolicy: z.enum(['random_draw_auto_refresh', 'action_recovery']).optional()
+      requiredRefreshPolicy: z
+        .enum(['random_draw_auto_refresh', 'full_recovery_swift_attack', 'single_recovery_full_round'])
+        .optional()
     })
     .optional(),
   grantsManeuverSelection: z

@@ -129,6 +129,7 @@ export function prepareMeleeAttackCombatantsAndBudget(params: {
   readonly forceSingleStrike: boolean | undefined;
   readonly dualWeaponStrike?: boolean | undefined;
   readonly skipActionBudgetCheck: boolean | undefined;
+  readonly attackerEffectTags?: ReadonlyArray<string> | undefined;
   readonly defenderEffectTags?: ReadonlyArray<string> | undefined;
 }): { readonly ok: false; readonly state: GameState } | PreparedMeleeCombatantsAndBudget {
   const {
@@ -138,6 +139,7 @@ export function prepareMeleeAttackCombatantsAndBudget(params: {
     forceSingleStrike,
     dualWeaponStrike,
     skipActionBudgetCheck,
+    attackerEffectTags,
     defenderEffectTags
   } = params;
   const attackerData = resolveEffectiveEntityDataWithOverlays(
@@ -184,7 +186,10 @@ export function prepareMeleeAttackCombatantsAndBudget(params: {
   const attackerEval = evaluateDnD35eEntityDAG(
     activeState,
     attackerId,
-    { targetTags: defenderSelfTags },
+    {
+      targetTags: defenderSelfTags,
+      ...(attackerEffectTags !== undefined && attackerEffectTags.length > 0 ? { effectTags: attackerEffectTags } : {})
+    },
     { dndData: attackerData, selfTags: attackerSelfTags }
   );
   const defenderEval = evaluateDnD35eEntityDAG(

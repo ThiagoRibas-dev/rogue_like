@@ -59,10 +59,10 @@ import { aggregateProgressionChassis } from '../progression.ts';
 import { evaluateAndSpendDnD35eXp, restoreSpentDnD35eXp } from '../progression/xp_expenditure.ts';
 import { measureFootprintToFootprintDistanceFt } from '../spatial/footprint_resolver.ts';
 import { FEET_PER_GRID_SQUARE } from '../spatial/grid_geometry.ts';
+import { buildSyntheticCapabilitySpell } from '../capabilities/capability_effect_bridge.ts';
 import { getDnD35EntityData, setDnD35EntityData } from '../srd_registry.ts';
 import type { StatModifier } from '../types/dnd35e.types.ts';
 import { type DnD35PsionicPowerDefinition, getDnD35SystemContent } from '../types/dnd35e_system.types.ts';
-import type { DnD35SpellDefinition } from '../types/system/spell_system.types.ts';
 import { computeAoEAffectedSquares } from './aoe_rest.ts';
 import { applyPermanenceToActiveEffect } from './effect_lifecycle_resolver.ts';
 import { computeScalingRangeTiles } from './magic_range.ts';
@@ -101,46 +101,6 @@ function queuePsionicDamage(
 
 function resolvePowerRangeTiles(power: DnD35PsionicPowerDefinition, ml: number): number {
   return computeScalingRangeTiles(power.rangeType, Math.max(1, ml), power.rangeFt);
-}
-
-function buildSyntheticPowerSpell(power: DnD35PsionicPowerDefinition, isPsiLikeAbility: boolean): DnD35SpellDefinition {
-  return {
-    id: power.id,
-    name: power.name,
-    sourceOrigin: power.sourceOrigin,
-    description: power.name,
-    level: power.level,
-    levelByClass: {},
-    levelByDomain: {},
-    levelByAccessTag: {},
-    school: power.discipline,
-    descriptors: [...power.descriptors],
-    classification: isPsiLikeAbility ? 'sp' : 'su',
-    castingTime:
-      power.manifestingTime === 'move'
-        ? 'standard'
-        : power.manifestingTime === 'free'
-          ? 'swift'
-          : power.manifestingTime,
-    range: power.rangeType === 'fixed_ft' ? 'close' : power.rangeType,
-    duration: `${power.baseDurationRounds} rounds`,
-    components: {
-      verbal: false,
-      somatic: false,
-      material: false,
-      focus: false,
-      divineFocus: false,
-      xpCost: 0,
-      sacrifice: false,
-      corrupt: false,
-      casterCosts: []
-    },
-    allowsSpellResistance: power.allowsPowerResistance,
-    aoeShape: power.areaShape === 'cone' ? 'cone' : power.areaShape === 'single' ? 'single' : 'burst',
-    aoeRadiusFt: power.areaRadiusFt ?? 0,
-    effectUnits: [...(power.effectUnits ?? [])],
-    tags: []
-  };
 }
 
 /** Execution options for `executePsionicPower`. */
@@ -630,7 +590,24 @@ export function executePsionicPower(
       const placementEffectUnits = powerEffectUnits.filter(isPlacementOrFieldUnit);
       const targetEffectUnits = powerEffectUnits.filter((u) => !isPlacementOrFieldUnit(u));
       const synthPowerSpell =
-        powerEffectUnits.length > 0 ? buildSyntheticPowerSpell(power, options.isPsiLikeAbility) : null;
+        powerEffectUnits.length > 0
+          ? buildSyntheticCapabilitySpell({
+              id: power.id,
+              name: power.name,
+              sourceOrigin: power.sourceOrigin,
+              level: power.level,
+              school: power.discipline,
+              descriptors: power.descriptors,
+              classification: options.isPsiLikeAbility ? 'sp' : 'su',
+              actionCost: power.manifestingTime,
+              rangeType: power.rangeType === 'fixed_ft' ? 'close' : power.rangeType,
+              duration: `${power.baseDurationRounds} rounds`,
+              allowsResistance: power.allowsPowerResistance,
+              aoeShape: power.areaShape === 'cone' ? 'cone' : power.areaShape === 'single' ? 'single' : 'burst',
+              aoeRadiusFt: power.areaRadiusFt ?? 0,
+              effectUnits: powerEffectUnits
+            })
+          : null;
       const manifestCastId = `psi_${runningState.globalTurn}_${power.id}`;
       const casterTotalBab = aggregateProgressionChassis(casterDnd.tracks, 0, casterDnd.levelAdjustment ?? 0).totalBab;
       const mappedMetamagic: MetamagicSpellModifiers = {

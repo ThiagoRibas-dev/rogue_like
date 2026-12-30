@@ -68,6 +68,12 @@ export function rebuildActorStateFromLevelHistory(
     classFeatureSelections
   } = resolveChoiceSelectionsFromHistory(currentData, levelHistory);
 
+  const mergedClassFeatureChoiceValues: Record<string, string> = {
+    ...(currentData.classFeatureChoiceValues ?? {}),
+    ...sel.classFeatureChoiceValues
+  };
+  const hasClassFeatureChoiceValues = Object.keys(mergedClassFeatureChoiceValues).length > 0;
+
   const featurePoolSummary = collectActiveClassFeaturesAndPools(
     nextTracks,
     sel.selectedAcfs,
@@ -77,7 +83,8 @@ export function rebuildActorStateFromLevelHistory(
     sel.rebuiltFeats,
     sysContent.feats,
     undefined,
-    classFeatureSelections
+    classFeatureSelections,
+    hasClassFeatureChoiceValues ? mergedClassFeatureChoiceValues : undefined
   );
 
   const domRes = resolveCumulativeDomainsAndDevotionTrades(
@@ -100,6 +107,7 @@ export function rebuildActorStateFromLevelHistory(
       : {}),
     activeClassFeatures: featurePoolSummary.activeFeatureIds,
     ...(classFeatureSelections.length > 0 ? { classFeatureSelections } : {}),
+    ...(hasClassFeatureChoiceValues ? { classFeatureChoiceValues: mergedClassFeatureChoiceValues } : {}),
     scalingPools: featurePoolSummary.scalingPools
   };
   const activeTags = projectDnD35ActorSemanticTags(
@@ -121,7 +129,8 @@ export function rebuildActorStateFromLevelHistory(
     suppressedIds,
     activeTags,
     domRes.effectiveTradedPowers,
-    domRes.domainGrantSources
+    domRes.domainGrantSources,
+    hasClassFeatureChoiceValues ? mergedClassFeatureChoiceValues : undefined
   );
   for (const f of bundleGrantedFeats) {
     if (!sel.rebuiltFeats.includes(f)) sel.rebuiltFeats.push(f);
@@ -206,6 +215,7 @@ export function rebuildActorStateFromLevelHistory(
     activeTags,
     rebuiltFeats: sel.rebuiltFeats,
     classFeatureSelections,
+    ...(hasClassFeatureChoiceValues ? { classFeatureChoiceValues: mergedClassFeatureChoiceValues } : {}),
     skillRanks: sel.skillRanks,
     learnedSkillTricks: sel.learnedSkillTricks,
     favoredEnemies,
@@ -290,6 +300,7 @@ export function rebuildActorStateFromLevelHistory(
       ...(Object.keys(favoredEnemyGrantSources).length > 0 ? { favoredEnemyGrantSources } : {}),
       rogueSpecialAbilities,
       ...(classFeatureSelections.length > 0 ? { classFeatureSelections } : {}),
+      ...(hasClassFeatureChoiceValues ? { classFeatureChoiceValues: mergedClassFeatureChoiceValues } : {}),
       temporaryDamageReductions: modResult.temporaryDamageReductions,
       statModifiers: modResult.statModifiers
     },

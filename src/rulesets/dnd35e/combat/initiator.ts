@@ -10,6 +10,7 @@ import {
   ComponentType,
   type DelayedDamageBufferComponent,
   type TacticalDeckComponent,
+  type TacticalDeckRefreshPolicy,
   type TacticalDeckState,
   type TacticalDoctrineComponent
 } from '../../../types/components.types.ts';
@@ -115,30 +116,64 @@ export function computeActorInitiatorLevel(
 
 /**
  * Computes the per-class Initiator Level (`IL`) for a specific martial adept class (or `'martial_study'`)
- * on a multiclass character per *Tome of Battle* p. 39 ("Multiclass Characters"):
- * - For an initiator class `targetClassId`: `classLevel + floor((totalHD - classLevel) / 2)`.
+ * on a multiclass character per *Tome of Battle* p. 39 & p. 96:
+ * - For a `base_class` initiator: `ownLevels + fullPrestigeLevels + floor(otherLevels / 2)`.
+ * - For a `full_prestige` initiator PrC (e.g. *Master of Nine*): stacks `1/lvl` with the attached/highest
+ *   base initiator class + `floor(otherNonAdeptLevels / 2)`.
  * - For `'martial_study'` (non-adept standalone initiator level): `max(1, floor(totalHD / 2))`.
  *
  * @param tracks - Actor's HitDieTrack array.
- * @param targetClassId - Initiator class ID (e.g. `'warblade'`, `'swordsage'`, `'crusader'`) or `'martial_study'`.
+ * @param targetClassId - Initiator class ID (e.g. `'warblade'`, `'swordsage'`, `'crusader'`, `'master_of_nine'`) or `'martial_study'`.
+ * @param sysContent - Optional system content (`classes`) enabling `full_prestige` and standalone detection.
  * @returns Per-class Initiator Level (`>= 0`).
  */
-export function computeClassInitiatorLevel(tracks: DnD35EntityData['tracks'], targetClassId: string): number {
+export function computeClassInitiatorLevel(
+  tracks: DnD35EntityData['tracks'],
+  targetClassId: string,
+  sysContent?: Pick<DnD35SystemContent, 'classes'>
+): number {
   let totalHd = 0;
   let targetClassLevels = 0;
+  let fullPrestigeLevels = 0;
+  let maxBaseAdeptLevels = 0;
+  let baseAdeptTotalLevels = 0;
   for (const track of tracks) {
     if (track.levels <= 0) continue;
     totalHd += track.levels;
     if (track.trackId === targetClassId) {
       targetClassLevels += track.levels;
     }
+    const initProf = sysContent?.classes?.[track.trackId]?.initiatorProfile;
+    if (initProf?.initiatorLevelMode === 'full_prestige') {
+      if (track.trackId !== targetClassId) {
+        fullPrestigeLevels += track.levels;
+      }
+    } else if (initProf) {
+      baseAdeptTotalLevels += track.levels;
+      if (track.levels > maxBaseAdeptLevels) {
+        maxBaseAdeptLevels = track.levels;
+      }
+    }
   }
   if (totalHd <= 0) return 0;
-  if (targetClassId === 'martial_study' || targetClassLevels <= 0) {
-    return Math.max(1, Math.floor(totalHd / 2));
+  const targetInitProf = sysContent?.classes?.[targetClassId]?.initiatorProfile;
+  if (targetInitProf?.initiatorLevelMode === 'full_prestige') {
+    if (maxBaseAdeptLevels > 0) {
+      const otherLevels = Math.max(0, totalHd - targetClassLevels - fullPrestigeLevels - maxBaseAdeptLevels);
+      return targetClassLevels + fullPrestigeLevels + maxBaseAdeptLevels + Math.floor(otherLevels / 2);
+    }
+    const nonBaseLevels = Math.max(0, totalHd - targetClassLevels - fullPrestigeLevels);
+    return targetClassLevels + fullPrestigeLevels + Math.floor(nonBaseLevels / 2);
   }
-  const otherLevels = Math.max(0, totalHd - targetClassLevels);
-  return targetClassLevels + Math.floor(otherLevels / 2);
+  if (targetClassId === 'martial_study' || targetClassLevels <= 0) {
+    return baseAdeptTotalLevels > 0
+      ? maxBaseAdeptLevels +
+          fullPrestigeLevels +
+          Math.floor(Math.max(0, totalHd - maxBaseAdeptLevels - fullPrestigeLevels) / 2)
+      : Math.max(1, Math.floor(totalHd / 2));
+  }
+  const otherLevels = Math.max(0, totalHd - targetClassLevels - fullPrestigeLevels);
+  return targetClassLevels + fullPrestigeLevels + Math.floor(otherLevels / 2);
 }
 
 /**
@@ -184,14 +219,17 @@ export function countKnownManeuversByDiscipline(
 export function collectActorTacticalDeckPolicies(
   tracks: DnD35EntityData['tracks'],
   classes: Readonly<Record<string, DnD35ClassDefinition>> | undefined
-): ReadonlyArray<'random_draw_auto_refresh' | 'action_recovery'> {
+): ReadonlyArray<TacticalDeckRefreshPolicy> {
   if (!classes) return [];
-  const policies: Array<'random_draw_auto_refresh' | 'action_recovery'> = [];
+  const policies: TacticalDeckRefreshPolicy[] = [];
   for (const track of tracks) {
     if (track.levels <= 0) continue;
-    const pol = classes[track.trackId]?.initiatorProfile?.refreshPolicy;
-    if (pol && !policies.includes(pol)) {
-      policies.push(pol);
+    const prof = classes[track.trackId]?.initiatorProfile;
+    if (!prof || prof.deckMode === 'attaches_to_existing' || prof.refreshPolicy === 'attaches_to_existing') {
+      continue;
+    }
+    if (!policies.includes(prof.refreshPolicy)) {
+      policies.push(prof.refreshPolicy);
     }
   }
   return policies;
@@ -532,13 +570,51 @@ export function syncActorTacticalDecksAndDelayedBuffer(
   }
 
   const nextDecks: Record<string, TacticalDeckState> = {};
-  const initiatorClassEntries = dndData.tracks
+  const allInitiatorEntries = dndData.tracks
     .filter((t) => t.levels > 0 && sysContent.classes[t.trackId]?.initiatorProfile !== undefined)
     .map((t) => ({
       track: t,
       cls: sysContent.classes[t.trackId]!,
       profile: sysContent.classes[t.trackId]!.initiatorProfile!
     }));
+
+  const rawStandaloneEntries = allInitiatorEntries.filter((e) => e.profile.deckMode !== 'attaches_to_existing');
+  const attachingEntries =
+    rawStandaloneEntries.length > 0
+      ? allInitiatorEntries.filter((e) => e.profile.deckMode === 'attaches_to_existing')
+      : [];
+  const initiatorClassEntries = rawStandaloneEntries.length > 0 ? rawStandaloneEntries : allInitiatorEntries;
+
+  const extraReadiedByTargetClass: Record<string, number> = {};
+  const attachingKnownByTargetClass: Record<string, string[]> = {};
+  const fallbackTargetClassId = initiatorClassEntries[0]?.track.trackId;
+  for (const att of attachingEntries) {
+    const historyForPrc = (dndData.levelHistory ?? []).filter((rec) => rec.classId === att.track.trackId);
+    if (historyForPrc.length > 0) {
+      let prevReadiedAtPrc = 0;
+      for (const rec of historyForPrc) {
+        const targetId = rec.advancedPrestigeTargets?.martial_initiator ?? fallbackTargetClassId;
+        const nextReadiedAtPrc = lookupInitiatorMatrixCount(att.profile.maneuversReadiedByLevel, rec.classLevel);
+        const deltaReadied = Math.max(0, nextReadiedAtPrc - prevReadiedAtPrc);
+        prevReadiedAtPrc = nextReadiedAtPrc;
+        if (targetId && deltaReadied > 0) {
+          extraReadiedByTargetClass[targetId] = (extraReadiedByTargetClass[targetId] ?? 0) + deltaReadied;
+        }
+        if (targetId) {
+          const list = (attachingKnownByTargetClass[targetId] ??= []);
+          for (const mId of rec.selectedManeuvers ?? []) {
+            if (!list.includes(mId)) list.push(mId);
+          }
+        }
+      }
+    } else if (fallbackTargetClassId) {
+      const readiedBonus = lookupInitiatorMatrixCount(att.profile.maneuversReadiedByLevel, att.track.levels);
+      if (readiedBonus > 0) {
+        extraReadiedByTargetClass[fallbackTargetClassId] =
+          (extraReadiedByTargetClass[fallbackTargetClassId] ?? 0) + readiedBonus;
+      }
+    }
+  }
 
   // Per ToB p. 31, if the actor has any martial adept class, cross-discipline feat-granted maneuvers
   // are added to the adept's known maneuvers (primary initiator deck) rather than a 1/encounter standalone deck.
@@ -557,17 +633,21 @@ export function syncActorTacticalDecksAndDelayedBuffer(
   for (let idx = 0; idx < initiatorClassEntries.length; idx++) {
     const { track, profile } = initiatorClassEntries[idx]!;
     const explicitForThisClass = explicitClassKnownMap[track.trackId];
-    const classKnown =
+    const attachedForThisClass = attachingKnownByTargetClass[track.trackId] ?? [];
+    const baseClassKnown =
       explicitForThisClass && explicitForThisClass.length > 0
         ? [
             ...explicitForThisClass,
+            ...attachedForThisClass.filter((mId) => !explicitForThisClass.includes(mId)),
             ...featGrantedManeuvers.filter(
               (mId) =>
                 !explicitForThisClass.includes(mId) &&
+                !attachedForThisClass.includes(mId) &&
                 (featClassBindings[mId] === track.trackId || (featClassBindings[mId] === undefined && idx === 0))
             )
           ]
         : knownManeuvers.filter((mId) => {
+            if (attachedForThisClass.includes(mId)) return true;
             const boundClass = featClassBindings[mId];
             if (boundClass !== undefined) {
               return boundClass === track.trackId;
@@ -577,14 +657,19 @@ export function syncActorTacticalDecksAndDelayedBuffer(
             if (profile.disciplines.includes(mDef.discipline)) return true;
             return idx === 0 && featGrantedManeuvers.includes(mId) && !otherDeckDisciplines.has(mDef.discipline);
           });
-    const finalKnown = classKnown.length > 0 ? classKnown : [...knownManeuvers];
+    const finalKnown = baseClassKnown.length > 0 ? baseClassKnown : [...knownManeuvers];
     for (const kId of finalKnown) coveredByInitiatorDeck.add(kId);
 
-    const maxReadied = lookupInitiatorMatrixCount(profile.maneuversReadiedByLevel, track.levels);
+    const maxReadied =
+      lookupInitiatorMatrixCount(profile.maneuversReadiedByLevel, track.levels) +
+      (extraReadiedByTargetClass[track.trackId] ?? 0);
     const rawExplicitReadied = explicitClassReadiedMap[track.trackId] ?? dndData.readiedManeuvers ?? [];
     const explicitReadied = rawExplicitReadied.filter((mId) => finalKnown.includes(mId));
     const readiedIds =
       explicitReadied.length > 0 ? explicitReadied.slice(0, maxReadied) : finalKnown.slice(0, maxReadied);
+
+    const deckRefreshPolicy: TacticalDeckRefreshPolicy =
+      profile.refreshPolicy === 'attaches_to_existing' ? 'encounter_once' : profile.refreshPolicy;
 
     let extraGranted = 0;
     for (const rawFeat of dndData.feats ?? []) {
@@ -593,7 +678,7 @@ export function syncActorTacticalDecksAndDelayedBuffer(
       const featDef = sysContent.feats[rawFeat] ?? sysContent.feats[baseFeatId];
       const mod = featDef?.tacticalDeckModifiers;
       if (!mod) continue;
-      if (mod.requiredRefreshPolicy !== undefined && mod.requiredRefreshPolicy !== profile.refreshPolicy) {
+      if (mod.requiredRefreshPolicy !== undefined && mod.requiredRefreshPolicy !== deckRefreshPolicy) {
         continue;
       }
       extraGranted += mod.extraInitialGranted ?? 0;
@@ -605,15 +690,17 @@ export function syncActorTacticalDecksAndDelayedBuffer(
 
     if (
       prevDeck &&
-      prevDeck.refreshPolicy === profile.refreshPolicy &&
+      prevDeck.refreshPolicy === deckRefreshPolicy &&
+      prevDeck.ownerClassId === track.trackId &&
       prevDeck.initialGrantedCount === initialGrantedCount &&
       sameOrderedIds(prevDeck.readiedIds, readiedIds)
     ) {
-      nextDecks[profile.deckId] = { ...prevDeck, knownIds: finalKnown };
+      nextDecks[profile.deckId] = { ...prevDeck, knownIds: finalKnown, ownerClassId: track.trackId };
     } else {
       const freshDeck: TacticalDeckState = {
         deckId: profile.deckId,
-        refreshPolicy: profile.refreshPolicy,
+        refreshPolicy: deckRefreshPolicy,
+        ownerClassId: track.trackId,
         knownIds: finalKnown,
         readiedIds,
         grantedIds: [],
@@ -682,7 +769,7 @@ export function syncActorTacticalDecksAndDelayedBuffer(
   const existingDoc = getComponent(runningState, entityId, ComponentType.TacticalDoctrine) as
     TacticalDoctrineComponent | undefined;
   if (maxDelayedCapacity > 0) {
-    const modePriority = existingDoc?.activeStanceGroups?.[DND35E_MANEUVER_KEY.StanceGroupSteelyResolveHeal];
+    const modePriority = existingDoc?.activeStanceGroups?.[DND35E_MANEUVER_KEY.StanceGroupSteelyResolveHeal]?.[0];
     const healPriority =
       modePriority === 'buffer_first' || modePriority === 'hp_first'
         ? modePriority

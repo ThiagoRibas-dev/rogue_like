@@ -343,7 +343,10 @@ function hasGeneralBackingMechanics(
     const sp = strikeProfile as Record<string, unknown>;
     if (
       (typeof sp['extraDamageDice'] === 'string' && sp['extraDamageDice'].length > 0) ||
+      (typeof sp['aoeDamageDice'] === 'string' && sp['aoeDamageDice'].length > 0) ||
       sp['bypassesAllDrAndHardness'] === true ||
+      sp['rangedTouchAttack'] === true ||
+      (typeof sp['convertsAllWeaponDamageType'] === 'string' && sp['convertsAllWeaponDamageType'].length > 0) ||
       nonEmptyObject(sp['onHitTargetStatus']) ||
       nonEmptyObject(sp['onHitHeal']) ||
       nonEmptyArray(sp['weaponStrikeRiders']) ||
@@ -597,7 +600,10 @@ export function scanDnD35eRuleset(projectRoot: string, srcIndex: SrcConsumerInde
           : [];
         const casterAdvancementFeatureIds = new Set<string>();
         for (const pRow of progressionRows) {
-          if (typeof pRow['advancesSpellcasting'] !== 'string') continue;
+          const hasSubsystemAdvancement =
+            typeof pRow['advancesSpellcasting'] === 'string' ||
+            (Array.isArray(pRow['advancesSubsystems']) && pRow['advancesSubsystems'].length > 0);
+          if (!hasSubsystemAdvancement) continue;
           const rowFeatures = Array.isArray(pRow['features']) ? pRow['features'] : [];
           for (const rf of rowFeatures) {
             if (typeof rf === 'string') casterAdvancementFeatureIds.add(rf);

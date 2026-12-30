@@ -9,6 +9,7 @@ import { addFloatingText } from '../../../systems/damage.system.ts';
 import { applyHealingWithDelayedBuffer } from '../../../systems/delayed_damage.system.ts';
 import { addMessage, MessageLogCategory } from '../../../systems/message.system.ts';
 import { matchesEntityTagCondition } from '../../../systems/reaction.system.ts';
+import { resolveActiveStanceInGroup } from '../../../systems/stance.system.ts';
 import { collectSuspendedStatusSets, isStatusEffectSuspended } from '../../../systems/status-effect.system.ts';
 import {
   ComponentType,
@@ -26,12 +27,11 @@ import { DND35E_MANEUVER_KEY, DND35E_RULE_KEY } from '../constants/protocol_keys
 import { evaluateDiceExpression } from '../math/dice.ts';
 import { measureDnD35Distance3DFt } from '../spatial/grid_geometry.ts';
 import { getDnD35EntityData, setDnD35EntityData } from '../srd_registry.ts';
-import {
-  getDnD35SystemContent,
-  type DnD35ManeuverDefinition,
-  type DnD35SystemContent
-} from '../types/dnd35e_system.types.ts';
+import { getDnD35SystemContent, type DnD35SystemContent } from '../types/dnd35e_system.types.ts';
 import { DND35E_DEATH_HP_THRESHOLD } from './damage_vitality.ts';
+import { resolveActiveMartialStanceDefinitions } from './maneuver_stance_helpers.ts';
+
+export { resolveActiveMartialStanceDefinitions } from './maneuver_stance_helpers.ts';
 
 /** Options controlling healing provenance, subschool denial, and dead-state handling. */
 export interface ApplyDnD35HealingOptions {
@@ -51,7 +51,7 @@ export interface ApplyDnD35HealingOptions {
 export function resolveSteelyResolveHealPriority(state: GameState, actorId: EntityId): DelayedDamageHealPriority {
   const doctrine = getComponent(state, actorId, ComponentType.TacticalDoctrine) as
     TacticalDoctrineComponent | undefined;
-  const active = doctrine?.activeStanceGroups?.[DND35E_MANEUVER_KEY.StanceGroupSteelyResolveHeal];
+  const active = resolveActiveStanceInGroup(doctrine, DND35E_MANEUVER_KEY.StanceGroupSteelyResolveHeal);
   return active === DND35E_MANEUVER_KEY.HealPriorityBufferFirst
     ? DND35E_MANEUVER_KEY.HealPriorityBufferFirst
     : DND35E_MANEUVER_KEY.HealPriorityHpFirst;
@@ -189,24 +189,6 @@ export function applyDnD35eHealingToActor(
 }
 
 /**
- * Resolves the actor's currently active Martial Stance definition (`activeStanceGroups['martial_stance']`),
- * if any.
- */
-export function resolveActiveMartialStanceDefinition(
-  state: GameState,
-  actorId: EntityId,
-  sysContent: DnD35SystemContent | undefined
-): DnD35ManeuverDefinition | undefined {
-  if (!sysContent?.maneuvers) return undefined;
-  const doctrine = getComponent(state, actorId, ComponentType.TacticalDoctrine) as
-    TacticalDoctrineComponent | undefined;
-  const stanceId = doctrine?.activeStanceGroups?.[DND35E_MANEUVER_KEY.StanceGroupMartial];
-  if (!stanceId) return undefined;
-  const mDef = sysContent.maneuvers[stanceId];
-  return mDef?.maneuverType === 'stance' ? mDef : undefined;
-}
-
-/**
  * Selects self or nearest/most-injured non-hostile ally within `rangeFt` for on-hit maneuver healing.
  */
 export function selectBestHealingRecipient(
@@ -260,26 +242,33 @@ export function resolveActiveMartialStanceOnHitHeal(
   sysContent: DnD35SystemContent | undefined,
   preferredRecipientId?: EntityId
 ): { readonly state: GameState; readonly riderText: string } {
-  const stanceDef = resolveActiveMartialStanceDefinition(state, attackerId, sysContent);
-  const onHitHeal = stanceDef?.stanceProfile?.onMeleeHitHeal;
-  if (!stanceDef || !onHitHeal) return { state, riderText: '' };
+  const stanceDefs = resolveActiveMartialStanceDefinitions(state, attackerId, sysContent);
+  if (stanceDefs.length === 0) return { state, riderText: '' };
 
-  const recipientId = selectBestHealingRecipient(
-    state,
-    attackerId,
-    onHitHeal.rangeFt,
-    onHitHeal.targetScope,
-    preferredRecipientId
-  );
-  if (recipientId === undefined) return { state, riderText: '' };
+  let nextState = state;
+  const riderParts: string[] = [];
+  for (const stanceDef of stanceDefs) {
+    const onHitHeal = stanceDef.stanceProfile?.onMeleeHitHeal;
+    if (!onHitHeal) continue;
 
-  const healRes = applyDnD35eHealingToActor(state, recipientId, onHitHeal.flatBonus);
-  if (healRes.hpRestored <= 0 && healRes.bufferReduced <= 0) {
-    return { state: healRes.state, riderText: '' };
+    const recipientId = selectBestHealingRecipient(
+      nextState,
+      attackerId,
+      onHitHeal.rangeFt,
+      onHitHeal.targetScope,
+      preferredRecipientId
+    );
+    if (recipientId === undefined) continue;
+
+    const healRes = applyDnD35eHealingToActor(nextState, recipientId, onHitHeal.flatBonus);
+    nextState = healRes.state;
+    if (healRes.hpRestored <= 0 && healRes.bufferReduced <= 0) continue;
+    const recipientName = resolveEntityDisplayName(nextState, recipientId, 'ally');
+    riderParts.push(` [${stanceDef.name}: ${recipientName} +${onHitHeal.flatBonus} HP]`);
   }
-  const recipientName = resolveEntityDisplayName(healRes.state, recipientId, 'ally');
+
   return {
-    state: healRes.state,
-    riderText: ` [${stanceDef.name}: ${recipientName} +${onHitHeal.flatBonus} HP]`
+    state: nextState,
+    riderText: riderParts.join('')
   };
 }

@@ -14,6 +14,7 @@ const OFF_HAND_STR_MULTIPLIER = 0.5;
 /** Input parameters for a single D&D 3.5e attack roll and critical confirmation. */
 export interface AttackRollParams {
   readonly attackBonus: number;
+  readonly critConfirmBonus?: number | undefined;
   readonly targetAC: number;
   readonly weaponDice: string;
   readonly strModifier: number;
@@ -99,7 +100,7 @@ export function computeHandednessStrDamage(strModifier: number, handedness: Atta
  * 2. Rolls `1d20 + attackBonus` (Nat 1 = auto-miss, Nat 20 = auto-hit), or uses `10 + attackBonus` when `take10OnAttackRoll === true`.
  *    If the initial roll misses and `rerollOnMiss` is configured, re-rolls once with `attackBonus + (rerollOnMiss.bonusDelta ?? 0)`.
  * 3. Checks if `naturalAttackRoll >= critThreatMin` and hits AC; if so (and `!targetImmuneToCrits`),
- *    rolls a Critical Confirmation (`1d20 + attackBonus >= targetAC`).
+ *    rolls a Critical Confirmation (`1d20 + attackBonus + (critConfirmBonus ?? 0) >= targetAC`).
  * 4. Multiplies base weapon dice + flat bonuses using `combineAbstractMultipliers`, while keeping
  *    elemental and precision dice unmultiplied (and stripping precision dice if concealment `> 0%`
  *    or `targetImmuneToCrits`).
@@ -232,7 +233,8 @@ export function resolveAttackRoll(params: AttackRollParams): AttackResolutionRes
   }
 
   if (isThreat) {
-    const confirmRoll = rollD20('attack', params.attackBonus, params.forcedConfirmRoll);
+    const confirmBonus = params.attackBonus + (params.critConfirmBonus ?? 0);
+    const confirmRoll = rollD20('attack', confirmBonus, params.forcedConfirmRoll);
     confirmNaturalRoll = confirmRoll.naturalRoll;
     confirmTotalRoll = confirmRoll.total;
     isCriticalConfirmed =

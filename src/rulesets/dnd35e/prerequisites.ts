@@ -270,6 +270,20 @@ export function evaluatePrerequisiteAST(node: PrerequisiteNode, context: Prerequ
       const totalKnown = Object.values(counts).reduce((sum, c) => sum + c, 0);
       return totalKnown >= node.minCount;
     }
+    case 'min_distinct_maneuver_disciplines': {
+      const counts = context.knownManeuverCountByDiscipline ?? {};
+      const distinctCount = Object.values(counts).filter((c) => c > 0).length;
+      return distinctCount >= node.minCount;
+    }
+    case 'min_skills_at_ranks': {
+      let metCount = 0;
+      for (const skillId of node.skills) {
+        if (dndFloor(context.skillRanks[skillId] ?? 0) >= node.minRanks) {
+          metCount += 1;
+        }
+      }
+      return metCount >= node.count;
+    }
     case 'has_tactical_deck_policy':
       return context.tacticalDeckPolicies?.includes(node.policy) === true;
     case 'min_movement_speed': {

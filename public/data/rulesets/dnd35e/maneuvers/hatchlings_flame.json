@@ -1,0 +1,25 @@
+{
+  "hatchlings_flame": {
+    "id": "hatchlings_flame",
+    "name": "Hatchling's Flame",
+    "sourceOrigin": "non_srd",
+    "discipline": "desert_wind",
+    "level": 2,
+    "maneuverType": "strike",
+    "classification": "su",
+    "actionCost": "standard",
+    "range": "personal",
+    "aoeShape": "cone",
+    "aoeRadiusFt": 30,
+    "descriptors": ["fire"],
+    "saveType": "ref",
+    "saveEffect": "half",
+    "description": "Release a 30-foot cone of fire dealing 2d6 fire damage (Reflex half, Tome of Battle p. 54).",
+    "strikeProfile": {
+      "aoeDamageDice": "2d6",
+      "aoeDamageType": "fire",
+      "aoeSaveType": "ref",
+      "aoeSaveEffect": "half"
+    }
+  }
+}

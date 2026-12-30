@@ -1,6 +1,6 @@
 import { computeAbilityModifier } from './abilities.ts';
 import { countBaseFeatOccurrences, lookupInitiatorMatrixCount } from './combat/initiator.ts';
-import { parseParameterizedFeatId } from './effect_bundle.ts';
+import { parseParameterizedFeatId, resolveParameterizedClassFeatureOptions } from './effect_bundle.ts';
 import { evaluatePrerequisiteAST, type PrerequisiteEvalContext } from './prerequisites.ts';
 import {
   calculateLevelSkillPointBudget,
@@ -141,6 +141,18 @@ export function sanitizeDraftOnRaceOrClassChange(
   const newCost = calculateSkillAllocationCost(clampedRanks, classSkills);
   const skillRanks = newCost <= budget ? clampedRanks : {};
 
+  const sanitizedChoiceValues: Record<string, string> = {};
+  if (draft.classFeatureChoiceValues) {
+    for (const fId of activeFeatures) {
+      const detail = classDef.featureDetails?.[fId];
+      if (!detail?.parameterizedChoice) continue;
+      const chosen = draft.classFeatureChoiceValues[fId];
+      if (!chosen) continue;
+      const allowed = resolveParameterizedClassFeatureOptions(detail, classDef, draft.classFeatureChoiceValues);
+      if (allowed.includes(chosen)) sanitizedChoiceValues[fId] = chosen;
+    }
+  }
+
   const intermediateDraft: CharacterCreationDraft = {
     ...draftPreSkill,
     alignment,
@@ -152,7 +164,8 @@ export function sanitizeDraftOnRaceOrClassChange(
     arcaneSchool,
     prohibitedSchools,
     favoredEnemyType,
-    skillRanks
+    skillRanks,
+    ...(Object.keys(sanitizedChoiceValues).length > 0 ? { classFeatureChoiceValues: sanitizedChoiceValues } : {})
   };
 
   const featBudget = computeFirstLevelFeatSlotBudget(

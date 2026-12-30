@@ -137,7 +137,11 @@ export function applyCharacterCreationToPlayer(
     sysContent.classes,
     sysContent.domains,
     suppressedIds,
-    activeTags
+    activeTags,
+    [],
+    undefined,
+    [],
+    draft.classFeatureChoiceValues
   );
 
   const equipPkg =
@@ -150,7 +154,10 @@ export function applyCharacterCreationToPlayer(
     sysContent.classes,
     sysContent.domains,
     suppressedIds,
-    activeTags
+    activeTags,
+    [],
+    undefined,
+    draft.classFeatureChoiceValues
   );
   const mergedFeats = Array.from(new Set([...withRace.feats, ...draft.selectedFeats, ...grantedFeats]));
 
@@ -278,7 +285,10 @@ export function applyCharacterCreationToPlayer(
         : {}),
       ...(draft.domains.length > 0 ? { domainGrantSources: initialDomainGrantSources } : {}),
       ...(draft.familiarId !== undefined ? { familiarId: draft.familiarId } : {}),
-      ...(draft.animalCompanionId !== undefined ? { animalCompanionId: draft.animalCompanionId } : {})
+      ...(draft.animalCompanionId !== undefined ? { animalCompanionId: draft.animalCompanionId } : {}),
+      ...(draft.classFeatureChoiceValues !== undefined && Object.keys(draft.classFeatureChoiceValues).length > 0
+        ? { classFeatureChoiceValues: draft.classFeatureChoiceValues }
+        : {})
     });
   }
 
@@ -323,6 +333,9 @@ export function applyCharacterCreationToPlayer(
       ? { favoredEnemies: [{ creatureType: draft.favoredEnemyType, bonus: FAVORED_ENEMY_BONUS_STEP }] }
       : {}),
     ...(draft.combatStyle !== undefined ? { combatStyle: draft.combatStyle } : {}),
+    ...(draft.classFeatureChoiceValues !== undefined && Object.keys(draft.classFeatureChoiceValues).length > 0
+      ? { classFeatureChoiceValues: draft.classFeatureChoiceValues }
+      : {}),
     skillRanks: draft.skillRanks,
     feats: mergedFeats,
     knownSpells: draft.knownSpells,

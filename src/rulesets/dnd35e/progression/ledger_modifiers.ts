@@ -4,6 +4,7 @@ import {
   evaluateEffectBundle,
   isActivationConditionMet,
   parseParameterizedFeatId,
+  resolveClassFeatureParameterizedDetail,
   resolveFeatEffectBundle
 } from '../effect_bundle.ts';
 import type { HitDieTrack, StatModifier, StatModifierCondition } from '../types/dnd35e.types.ts';
@@ -44,7 +45,8 @@ export function collectActiveGrantedAndVirtualFeats(
   suppressedBundleIds: ReadonlyArray<string> = [],
   activeSelfTags?: ReadonlyArray<string>,
   tradedDomainPowers: ReadonlyArray<string> = [],
-  domainGrantSources?: Readonly<Record<string, string>>
+  domainGrantSources?: Readonly<Record<string, string>>,
+  classFeatureChoiceValues?: Readonly<Record<string, string>>
 ): ReadonlyArray<string> {
   const granted = new Set<string>();
   const fallbackDomainRoot = resolveFallbackDomainOwnerRoot(tracks, classRegistry);
@@ -55,8 +57,9 @@ export function collectActiveGrantedAndVirtualFeats(
     const activeFeatures = collectClassFeaturesUpToLevel(classDef, track.levels, selectedAcfs);
     for (const featId of activeFeatures) {
       if (suppressedBundleIds.includes(featId)) continue;
-      const detail = classDef.featureDetails[featId];
-      if (!detail) continue;
+      const rawDetail = classDef.featureDetails[featId];
+      if (!rawDetail) continue;
+      const detail = resolveClassFeatureParameterizedDetail(rawDetail, classFeatureChoiceValues?.[featId]);
       if (!isActivationConditionMet(detail.activationCondition, activeSelfTags)) continue;
 
       for (const gf of detail.grantedFeats ?? []) granted.add(gf);
@@ -102,7 +105,8 @@ export function buildClassAndDomainEffectModifiers(
   activeSelfTags?: ReadonlyArray<string>,
   tradedDomainPowers: ReadonlyArray<string> = [],
   domainGrantSources?: Readonly<Record<string, string>>,
-  extraClassFeatureIds: ReadonlyArray<string> = []
+  extraClassFeatureIds: ReadonlyArray<string> = [],
+  classFeatureChoiceValues?: Readonly<Record<string, string>>
 ): ReadonlyArray<StatModifier> {
   const modifiers: StatModifier[] = [];
   const fallbackDomainRoot = resolveFallbackDomainOwnerRoot(tracks, classRegistry);
@@ -119,8 +123,9 @@ export function buildClassAndDomainEffectModifiers(
         : levelFeatures;
     for (const featId of activeFeatures) {
       if (suppressedBundleIds.includes(featId)) continue;
-      const detail = classDef.featureDetails[featId];
-      if (!detail) continue;
+      const rawDetail = classDef.featureDetails[featId];
+      if (!rawDetail) continue;
+      const detail = resolveClassFeatureParameterizedDetail(rawDetail, classFeatureChoiceValues?.[featId]);
 
       const featureRoot = appendSourcePath(`class:${classDef.id}`, `feature:${featId}`);
       for (const mod of detail.modifiers) {
@@ -313,7 +318,8 @@ export function collectActiveClassAndDomainRuleOverrides(
   suppressedBundleIds: ReadonlyArray<string> = [],
   activeSelfTags?: ReadonlyArray<string>,
   tradedDomainPowers: ReadonlyArray<string> = [],
-  extraClassFeatureIds: ReadonlyArray<string> = []
+  extraClassFeatureIds: ReadonlyArray<string> = [],
+  classFeatureChoiceValues?: Readonly<Record<string, string>>
 ): ReadonlyArray<DnD35RuleOverrideEntry> {
   const overrides: DnD35RuleOverrideEntry[] = [];
 
@@ -333,8 +339,9 @@ export function collectActiveClassAndDomainRuleOverrides(
           : levelFeatures;
       for (const featureId of activeFeatures) {
         if (suppressedBundleIds.includes(featureId)) continue;
-        const detail = classDef.featureDetails[featureId];
-        if (!detail || detail.ruleOverrides.length === 0) continue;
+        const rawDetail = classDef.featureDetails[featureId];
+        if (!rawDetail || rawDetail.ruleOverrides.length === 0) continue;
+        const detail = resolveClassFeatureParameterizedDetail(rawDetail, classFeatureChoiceValues?.[featureId]);
         if (!isActivationConditionMet(detail.activationCondition, activeSelfTags)) continue;
         for (const ro of detail.ruleOverrides) {
           if (ro.minClassLevel !== undefined && track.levels < ro.minClassLevel) continue;

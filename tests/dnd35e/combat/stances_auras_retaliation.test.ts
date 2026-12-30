@@ -47,11 +47,11 @@ describe('Milestone 125 — Console Stance Groups, Retaliation Riders, Mobile Au
   test('1. Tier 1 Console Stance Groups: radio exclusivity and semantic tag projection', () => {
     // 1. Initial toggle
     let doctrine = toggleConsoleStanceGroup(undefined, 'battle_cadence', 'flurry_of_steel');
-    expect(doctrine.activeStanceGroups?.['battle_cadence']).toBe('flurry_of_steel');
+    expect(doctrine.activeStanceGroups?.['battle_cadence']).toEqual(['flurry_of_steel']);
 
     // 2. Mutual exclusivity: switching to divine_celerity unseats flurry_of_steel
     doctrine = toggleConsoleStanceGroup(doctrine, 'battle_cadence', 'divine_celerity');
-    expect(doctrine.activeStanceGroups?.['battle_cadence']).toBe('divine_celerity');
+    expect(doctrine.activeStanceGroups?.['battle_cadence']).toEqual(['divine_celerity']);
 
     // 3. Project semantic tags
     const tags = projectConsoleStanceSelfTags(doctrine, [

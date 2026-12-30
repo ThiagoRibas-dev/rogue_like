@@ -7,7 +7,7 @@ import {
 } from '../combat/initiator.ts';
 import { isAlignmentWithinOneStep } from '../combat/invariant_scaling.ts';
 import { DND35E_CP_PER_GP, DND35E_DEFAULT_CURRENCY_CONFIG } from '../currency.ts';
-import { parseParameterizedFeatId } from '../effect_bundle.ts';
+import { parseParameterizedFeatId, resolveParameterizedClassFeatureOptions } from '../effect_bundle.ts';
 import { evaluatePrerequisiteAST, type PrerequisiteEvalContext } from '../prerequisites.ts';
 import { canLearnShadowMystery } from '../magic/shadow_magic.ts';
 import { collectClassFeaturesUpToLevel } from '../progression.ts';
@@ -188,6 +188,18 @@ export function validateCharacterCreationStep(
     );
     if (grantsFavoredEnemy && !draft.favoredEnemyType) {
       return { valid: false, reason: `${classDef.name} must select a 1st-level Favored Enemy.` };
+    }
+    for (const fId of activeFeatures) {
+      const detail = classDef.featureDetails[fId];
+      if (!detail?.parameterizedChoice) continue;
+      const chosen = draft.classFeatureChoiceValues?.[fId];
+      const allowed = resolveParameterizedClassFeatureOptions(detail, classDef, draft.classFeatureChoiceValues);
+      if (!chosen || !allowed.includes(chosen)) {
+        return {
+          valid: false,
+          reason: `${classDef.name} must select a valid option for ${detail.parameterizedChoice.label ?? detail.name}.`
+        };
+      }
     }
     return { valid: true };
   }

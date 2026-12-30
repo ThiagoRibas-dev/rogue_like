@@ -270,19 +270,19 @@ export function resolveActorAttackRoutine(params: {
       params.deityFavoredWeaponId !== undefined &&
       (strikeBaseWeaponId === params.deityFavoredWeaponId || strikeWeaponId === params.deityFavoredWeaponId);
 
-    const weaponDisciplineTags = isManufactured
-      ? collectWeaponDisciplineTags(undefined, strikeBaseWeaponId, strikeWeaponId).map(
-          (d) => `${DND35E_MARTIAL_STANCE_TAG.WieldingDisciplinePrefix}${d}`
-        )
+    const rawWeaponDisciplines = isManufactured
+      ? collectWeaponDisciplineTags(undefined, strikeBaseWeaponId, strikeWeaponId)
       : strikeBaseWeaponId === 'unarmed_strike' || strikeBaseWeaponId === 'claw'
-        ? collectWeaponDisciplineTags(undefined, strikeBaseWeaponId, strikeWeaponId).map(
-            (d) => `${DND35E_MARTIAL_STANCE_TAG.WieldingDisciplinePrefix}${d}`
-          )
+        ? collectWeaponDisciplineTags(undefined, strikeBaseWeaponId, strikeWeaponId)
         : [];
+    const weaponDisciplineTags = rawWeaponDisciplines.map(
+      (d) => `${DND35E_MARTIAL_STANCE_TAG.WieldingDisciplinePrefix}${d}`
+    );
     const hasWeaponFocusOnStrike =
       (strikeBaseWeaponId !== undefined &&
         params.selfTags?.includes(`feat:weapon_focus:${strikeBaseWeaponId}`) === true) ||
-      (strikeWeaponId !== undefined && params.selfTags?.includes(`feat:weapon_focus:${strikeWeaponId}`) === true);
+      (strikeWeaponId !== undefined && params.selfTags?.includes(`feat:weapon_focus:${strikeWeaponId}`) === true) ||
+      rawWeaponDisciplines.some((d) => params.selfTags?.includes(`discipline_focus:weapon_focus:${d}`) === true);
     const activeWpnForProf =
       entry.attackSource === 'manufactured_offhand' ? (offWeapon ?? primary) : isManufactured ? primary : undefined;
     const isProficientWithStrike = !isManufactured || (activeWpnForProf?.nonproficiencyPenalty ?? 0) === 0;

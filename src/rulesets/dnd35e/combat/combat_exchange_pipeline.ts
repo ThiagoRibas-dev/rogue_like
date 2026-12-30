@@ -80,6 +80,8 @@ export interface StrikeExchangeParams {
   readonly strikeOverlay?: StrikeManeuverOverlay | undefined;
   readonly isOpportunistReaction?: boolean | undefined;
   readonly incomingDamageMultiplier?: number | undefined;
+  readonly attackEffectTags?: ReadonlyArray<string> | undefined;
+  readonly defenseAcFloor?: number | undefined;
 }
 
 /** Result of executing a single strike exchange. */
@@ -176,22 +178,30 @@ export function executeCombatStrikeExchange(params: StrikeExchangeParams): Strik
       : strikeChain;
 
   const liveAttackerEval =
-    strikeIndex > 0 ? (evaluateDnD35eEntityDAG(runningState, attackerId) ?? attackerEval) : attackerEval;
+    strikeIndex > 0
+      ? (evaluateDnD35eEntityDAG(runningState, attackerId, {
+          targetTags: defenderSelfTags,
+          ...(params.attackEffectTags !== undefined && params.attackEffectTags.length > 0
+            ? { effectTags: params.attackEffectTags }
+            : {})
+        }) ?? attackerEval)
+      : attackerEval;
   const liveAttackerData = strikeIndex > 0 ? liveAttackerEval.dndData : attackerData;
   const liveAttackerSelfTags = strikeIndex > 0 ? liveAttackerEval.selfTags : attackerSelfTags;
 
   const sysContent = getDnD35SystemContent(runningState.campaign);
-  const { attackerWeaponRiders, strikeWeaponTags, bypassTags } = collectAttackerWeaponStrikeRidersAndBypassTags({
-    state: runningState,
-    attackerId,
-    attackerData: liveAttackerData,
-    attackerSelfTags: liveAttackerSelfTags,
-    defenderSelfTags,
-    strike,
-    extraBypassTags: params.strikeOverlay?.extraBypassTags,
-    strikeOverlay: params.strikeOverlay,
-    sysContent
-  });
+  const { attackerWeaponRiders, strikeWeaponTags, bypassTags, casterLevelByRiderId } =
+    collectAttackerWeaponStrikeRidersAndBypassTags({
+      state: runningState,
+      attackerId,
+      attackerData: liveAttackerData,
+      attackerSelfTags: liveAttackerSelfTags,
+      defenderSelfTags,
+      strike,
+      extraBypassTags: params.strikeOverlay?.extraBypassTags,
+      strikeOverlay: params.strikeOverlay,
+      sysContent
+    });
 
   // PHB p. 245: Resolve pre-attack unseen advantage BEFORE breaking `breaksOnHostileAction` statuses
   // (e.g., Invisibility), so strike #1 retains its unseen bonus/Dex-denial while iterative strikes #2+ do not.
@@ -386,7 +396,10 @@ export function executeCombatStrikeExchange(params: StrikeExchangeParams): Strik
     ...(preContext.attackerUnseenByDefender === true ? { attackerUnseenByDefender: true } : {}),
     ...(params.strikeOverlay?.attackBonusOffset !== undefined
       ? { attackBonusOffset: params.strikeOverlay.attackBonusOffset }
-      : {})
+      : {}),
+    ...(params.attackEffectTags !== undefined ? { attackEffectTags: params.attackEffectTags } : {}),
+    ...(params.defenseAcFloor !== undefined ? { defenseAcFloor: params.defenseAcFloor } : {}),
+    isFlanking: preContext.isFlanking
   });
 
   if (!rollPhase.hit) {
@@ -434,6 +447,7 @@ export function executeCombatStrikeExchange(params: StrikeExchangeParams): Strik
     strikeOverlay: params.strikeOverlay,
     attackerWeaponRiders,
     strikeWeaponTags,
+    casterLevelByRiderId,
     forcedRiderSaveRoll: params.forcedRiderSaveRoll,
     psionicStrikeBonusDice,
     psionicStrikeDamageType,

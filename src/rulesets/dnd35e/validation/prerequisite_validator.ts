@@ -106,6 +106,19 @@ export function validatePrerequisiteNodeReferences(
         });
       }
       return;
+    case 'min_skills_at_ranks':
+      if (Object.keys(sys.skills).length > 0) {
+        for (const skillId of node.skills) {
+          if (!sys.skills[skillId]) {
+            errors.push({
+              path: `${basePath}.skills`,
+              message: `Prerequisite references unknown skill "${skillId}".`,
+              severity: 'error'
+            });
+          }
+        }
+      }
+      return;
     case 'min_ability':
     case 'min_bab':
     case 'min_base_save':
@@ -122,6 +135,7 @@ export function validatePrerequisiteNodeReferences(
     case 'min_spell_level':
     case 'min_initiator_level':
     case 'min_discipline_maneuvers':
+    case 'min_distinct_maneuver_disciplines':
     case 'has_tactical_deck_policy':
     case 'min_movement_speed':
     case 'min_manifester_level':

@@ -286,7 +286,7 @@ describe('Milestone 219 — Track D2: Declarative Configuration & Schema Contrac
     const reloadedDoctrine = getComponent(reloaded, playerId, ComponentType.TacticalDoctrine) as TacticalDoctrineComponent;
     expect(reloadedDoctrine.powerAttackAmount).toBe(3);
     expect(reloadedDoctrine.gripMode).toBe('two_handed');
-    expect(reloadedDoctrine.activeStanceGroups?.['phalanx_formation']).toBe('pike_advance');
+    expect(reloadedDoctrine.activeStanceGroups?.['phalanx_formation']).toEqual(['pike_advance']);
     expect(validateTacticalDoctrineComponent(reloadedDoctrine, campaign).valid).toBe(true);
 
     // Corrupted persisted TacticalDoctrineComponent (negative powerAttackAmount or unknown stance) fails load validation
@@ -298,7 +298,7 @@ describe('Milestone 219 — Track D2: Declarative Configuration & Schema Contrac
     const corruptedBadStance = structuredClone(serialized);
     const playerEntry2 = corruptedBadStance.components.find(([id]) => id === playerId)!;
     (playerEntry2[1][ComponentType.TacticalDoctrine] as Record<string, unknown>)['activeStanceGroups'] = {
-      phalanx_formation: 'bogus_stance'
+      phalanx_formation: ['bogus_stance']
     };
     expect(() => deserializeGameState(corruptedBadStance, campaign)).toThrow(InvalidPersistedComponentError);
   });

@@ -252,6 +252,10 @@ export function formatPrerequisiteLeafLabel(node: PrerequisiteNode, ctx: Prerequ
       return node.discipline
         ? `${node.minCount}+ ${node.discipline.replace(/_/g, ' ')} maneuver(s)`
         : `${node.minCount}+ martial maneuver(s)`;
+    case 'min_distinct_maneuver_disciplines':
+      return `${node.minCount}+ distinct martial disciplines`;
+    case 'min_skills_at_ranks':
+      return `${node.minRanks}+ ranks in any ${node.count} of: ${node.skills.map((s) => s.replace(/_/g, ' ')).join(', ')}`;
     case 'has_tactical_deck_policy':
       return `Martial Adept Maneuver Deck (${node.policy.replace(/_/g, ' ')})`;
     case 'min_movement_speed':

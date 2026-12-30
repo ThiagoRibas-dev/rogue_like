@@ -1,5 +1,6 @@
 import { DEFAULT_RENOWN_SKILL_MODIFIERS, type RenownTierSkillBonus } from '../../../constants/reputation.constants.ts';
-import { isOriginSuppressedByAntimagic } from '../modifiers/capability_units.ts';
+import { resolveActiveStatusCapabilitySource } from '../capabilities/capability_status_source.ts';
+import { getCapabilityUnit, isOriginSuppressedByAntimagic } from '../modifiers/capability_units.ts';
 import { MOOD_BREAKING_MORALE_PENALTY, MOOD_ECSTATIC_MORALE_BONUS } from '../../../constants/personality.constants.ts';
 import { getComponent, isPlayerEntity } from '../../../core/ecs/ecs_core.ts';
 import { computeActorWantedSummary } from '../../../systems/crime.system.ts';
@@ -47,6 +48,7 @@ import {
   type ResourcePoolComponent,
   type RulesetDataComponent,
   type StatusEffectsComponent,
+  type TacticalDeckComponent,
   type TacticalDoctrineComponent,
   type TagsComponent,
   type TemplateComponent
@@ -81,7 +83,6 @@ import {
   DND35E_COMBAT_EFFECT_TAG,
   DND35E_FEATURE_TAG,
   DND35E_GAZE_DEFENSE_KEY,
-  DND35E_MANEUVER_KEY,
   DND35E_MARTIAL_STANCE_TAG,
   DND35E_PACT_KEY,
   DND35E_RULE_KEY,
@@ -94,6 +95,7 @@ import {
   DND35E_WIELDING_TAG
 } from '../constants/protocol_keys.constants.ts';
 import { collectWeaponDisciplineTags } from '../combat/initiator.ts';
+import { resolveActiveMartialStancesFromDoctrine } from '../combat/maneuver_stance_helpers.ts';
 import {
   buildConditionStatModifiers,
   collectConditionAbilityPenalties,
@@ -792,24 +794,22 @@ function evaluateDnD35eEntityDAGInternal(
       if (eff.duration <= 0 && eff.isPermanent !== true) return false;
       const sDef = state.campaign.status[eff.baseStatusId ?? eff.effectId];
       if (suspendedStatusSets && isStatusEffectSuspended(eff, sDef, suspendedStatusSets)) return false;
-      const spellId = eff.effectId.startsWith('spell:') ? eff.effectId.slice('spell:'.length) : eff.effectId;
-      const spDef = sysContent?.spells?.[spellId];
-      const isSpellSourced =
-        spDef !== undefined ? spDef.classification !== 'ex' : eff.sourcePath?.startsWith('spell:') === true;
-      if (inAntimagicField && isSpellSourced) return false;
+      const capSource = resolveActiveStatusCapabilitySource(eff.effectId, sysContent, { sourcePath: eff.sourcePath });
+      const isSuppressedSource =
+        capSource !== undefined
+          ? getCapabilityUnit(capSource.classification).isSuppressedInAntimagic(inAntimagicField)
+          : inAntimagicField && eff.sourcePath?.startsWith('spell:') === true;
+      if (isSuppressedSource) return false;
       if (eff.grantedTags?.includes(DND35E_RULE_KEY.NeverFlatFooted)) return true;
       const bundleHasOverride =
-        spDef?.effectBundle?.ruleOverrides?.some(
-          (r) => r.ruleKey === DND35E_RULE_KEY.NeverFlatFooted && r.value === true
-        ) ?? false;
+        capSource?.ruleOverrides.some((r) => r.ruleKey === DND35E_RULE_KEY.NeverFlatFooted && r.value === true) ??
+        false;
       if (bundleHasOverride) return true;
       return (
-        spDef?.effectUnits?.some(
+        capSource?.effectUnits.some(
           (u) =>
             u.type === 'stat_bundle' &&
-            (u.effectBundle.ruleOverrides ?? []).some(
-              (r) => r.ruleKey === DND35E_RULE_KEY.NeverFlatFooted && r.value === true
-            )
+            u.effectBundle.ruleOverrides.some((r) => r.ruleKey === DND35E_RULE_KEY.NeverFlatFooted && r.value === true)
         ) ?? false
       );
     });
@@ -851,16 +851,15 @@ function evaluateDnD35eEntityDAGInternal(
   ) {
     preItemTags.push(DND35E_WIELDING_TAG.WieldingMonkWeapon);
   }
-  const activeStanceId = doctrine?.activeStanceGroups?.[DND35E_MANEUVER_KEY.StanceGroupMartial];
-  const activeStanceDef = activeStanceId ? sysContent?.maneuvers?.[activeStanceId] : undefined;
-  if (activeStanceDef && prehydrated?.selfTags !== undefined) {
-    preItemTags.push(DND35E_MARTIAL_STANCE_TAG.Active);
-    preItemTags.push(`${DND35E_MARTIAL_STANCE_TAG.DisciplinePrefix}${activeStanceDef.discipline}`);
-    for (const sTag of activeStanceDef.stanceProfile?.grantedTags ?? []) {
-      preItemTags.push(sTag);
+  const activeStanceDefs = resolveActiveMartialStancesFromDoctrine(doctrine, sysContent, inAntimagicField);
+  for (const activeStanceDef of activeStanceDefs) {
+    if (prehydrated?.selfTags !== undefined) {
+      preItemTags.push(DND35E_MARTIAL_STANCE_TAG.Active);
+      preItemTags.push(`${DND35E_MARTIAL_STANCE_TAG.DisciplinePrefix}${activeStanceDef.discipline}`);
+      for (const sTag of activeStanceDef.stanceProfile?.grantedTags ?? []) {
+        preItemTags.push(sTag);
+      }
     }
-  }
-  if (activeStanceDef) {
     for (const cTag of activeStanceDef.stanceProfile?.conditionalGrantedTags ?? []) {
       if (cTag.minSkillRanks && (dndData.skillRanks[cTag.minSkillRanks.skillId] ?? 0) < cTag.minSkillRanks.ranks) {
         continue;
@@ -1199,8 +1198,8 @@ function evaluateDnD35eEntityDAGInternal(
     }
   }
 
-  if (activeStanceDef?.stanceProfile?.modifiers.length) {
-    for (const m of activeStanceDef.stanceProfile.modifiers) {
+  for (const activeStanceDef of activeStanceDefs) {
+    for (const m of activeStanceDef.stanceProfile?.modifiers ?? []) {
       extraModifiers.push({
         targetStat: m.target,
         value: m.value,
@@ -1235,7 +1234,8 @@ function evaluateDnD35eEntityDAGInternal(
     suppressedIds,
     mergedSelfTags,
     dndData.tradedDomainPowers ?? [],
-    dndData.classFeatureSelections ?? dndData.rogueSpecialAbilities ?? []
+    dndData.classFeatureSelections ?? dndData.rogueSpecialAbilities ?? [],
+    dndData.classFeatureChoiceValues
   );
   const statusSpellRuleOverrides: DnD35RuleOverrideEntry[] = [];
   const statusSpellImmunities: string[] = [];
@@ -1246,38 +1246,41 @@ function evaluateDnD35eEntityDAGInternal(
     const statusDef = state.campaign.status[activeEffect.baseStatusId ?? activeEffect.effectId];
     if (suspendedStatusSets && isStatusEffectSuspended(activeEffect, statusDef, suspendedStatusSets)) continue;
     activeStatusIdSet.add(activeEffect.effectId);
-    const bareSpellId = activeEffect.effectId.startsWith('spell:')
-      ? activeEffect.effectId.slice('spell:'.length)
-      : activeEffect.effectId;
-    const spellDef = sysContent?.spells?.[activeEffect.effectId] ?? sysContent?.spells?.[bareSpellId];
-    if (spellDef?.effectBundle) {
-      statusSpellRuleOverrides.push(...spellDef.effectBundle.ruleOverrides);
-      statusSpellImmunities.push(...spellDef.effectBundle.immunities);
-      for (const [elem, val] of Object.entries(spellDef.effectBundle.energyResistances ?? {})) {
+    const capSource = resolveActiveStatusCapabilitySource(activeEffect.effectId, sysContent, {
+      sourcePath: activeEffect.sourcePath
+    });
+    const suppressedInAmf =
+      capSource !== undefined && getCapabilityUnit(capSource.classification).isSuppressedInAntimagic(inAntimagicField);
+    if (capSource && !suppressedInAmf) {
+      statusSpellRuleOverrides.push(...capSource.ruleOverrides);
+      statusSpellImmunities.push(...capSource.immunities);
+      for (const [elem, val] of Object.entries(capSource.energyResistances)) {
         statusSpellEnergyResistances[elem] = Math.max(statusSpellEnergyResistances[elem] ?? 0, val);
       }
-    }
-    for (const unit of spellDef?.effectUnits ?? []) {
-      if (unit.type !== 'stat_bundle') continue;
-      if (
-        unit.condition &&
-        !matchesEntityTagCondition(
-          unit.condition,
-          contextOverride?.targetTags,
-          contextOverride?.effectTags,
-          mergedSelfTags
-        )
-      ) {
-        continue;
+      for (const unit of capSource.effectUnits) {
+        if (unit.type !== 'stat_bundle') continue;
+        if (
+          unit.condition &&
+          !matchesEntityTagCondition(
+            unit.condition,
+            contextOverride?.targetTags,
+            contextOverride?.effectTags,
+            mergedSelfTags
+          )
+        ) {
+          continue;
+        }
+        statusSpellRuleOverrides.push(...unit.effectBundle.ruleOverrides);
+        statusSpellImmunities.push(...unit.effectBundle.immunities);
+        for (const [elem, val] of Object.entries(unit.effectBundle.energyResistances ?? {})) {
+          statusSpellEnergyResistances[elem] = Math.max(statusSpellEnergyResistances[elem] ?? 0, val);
+        }
       }
-      statusSpellRuleOverrides.push(...unit.effectBundle.ruleOverrides);
-      statusSpellImmunities.push(...unit.effectBundle.immunities);
-      for (const [elem, val] of Object.entries(unit.effectBundle.energyResistances ?? {})) {
+    }
+    if (!suppressedInAmf) {
+      for (const [elem, val] of Object.entries(activeEffect.dynamicEnergyResistances ?? {})) {
         statusSpellEnergyResistances[elem] = Math.max(statusSpellEnergyResistances[elem] ?? 0, val);
       }
-    }
-    for (const [elem, val] of Object.entries(activeEffect.dynamicEnergyResistances ?? {})) {
-      statusSpellEnergyResistances[elem] = Math.max(statusSpellEnergyResistances[elem] ?? 0, val);
     }
   }
   if (activeStatusIdSet.size > 0 && sysContent) {
@@ -1365,7 +1368,7 @@ function evaluateDnD35eEntityDAGInternal(
     ...pactContrib.ruleOverrides,
     ...statusSpellRuleOverrides,
     ...condRuleOverrides,
-    ...(activeStanceDef?.stanceProfile?.ruleOverrides ?? [])
+    ...activeStanceDefs.flatMap((stanceDef) => stanceDef.stanceProfile?.ruleOverrides ?? [])
   ];
   const tierAbilityModifiers: StatModifier[] = [];
   let dndDataForDynamicFormulas = dndData;
@@ -1404,12 +1407,18 @@ function evaluateDnD35eEntityDAGInternal(
   }
   const extraModifiersWithTier =
     tierAbilityModifiers.length > 0 ? [...extraModifiers, ...tierAbilityModifiers] : extraModifiers;
+  const tacticalDeckComp = getComponent(state, entityId, ComponentType.TacticalDeck) as
+    TacticalDeckComponent | undefined;
+  const liveReadiedManeuverIds = tacticalDeckComp
+    ? Object.values(tacticalDeckComp.decks).flatMap((deck) => deck.readiedIds)
+    : undefined;
   const resolvedExtraModifiers: StatModifier[] = [
     ...resolveDynamicModifierValues(extraModifiersWithTier, dndDataForDynamicFormulas, sysContent, {
       delayedDamageBufferedAmount: delayedBuffer?.bufferedAmount ?? 0,
       ...(pointAllocations !== undefined ? { pointAllocations } : {}),
       currentTurn: state.globalTurn,
-      ruleOverrides: preLifeStageRuleOverrides
+      ruleOverrides: preLifeStageRuleOverrides,
+      ...(liveReadiedManeuverIds !== undefined ? { readiedManeuverIds: liveReadiedManeuverIds } : {})
     })
   ];
   const hasLiveFreezeAgingOverride = preLifeStageRuleOverrides.some(

@@ -169,6 +169,10 @@ export function resolveBullRushImpact(
       opposedBonus: resolvedBullRushBonus,
       provokesAoO: !suppressesAoO
     },
+    attackerStatModifiers: attackerEval.statModifiers,
+    attackerSelfTags: attackerEval.selfTags,
+    defenderStatModifiers: defenderEval.statModifiers,
+    defenderSelfTags: defenderEval.selfTags,
     defenderStabilityBonus: defenderEval.selfTags.includes(DND35E_TRAIT_TAG.Stability) ? BULL_RUSH_STABILITY_BONUS : 0,
     ...(params.forcedOpposedRolls !== undefined ? { forcedOpposedRolls: params.forcedOpposedRolls } : {})
   });

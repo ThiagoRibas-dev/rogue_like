@@ -1,0 +1,19 @@
+{
+  "wall_of_blades": {
+    "id": "wall_of_blades",
+    "name": "Wall of Blades",
+    "sourceOrigin": "non_srd",
+    "discipline": "iron_heart",
+    "level": 2,
+    "maneuverType": "counter",
+    "classification": "ex",
+    "actionCost": "immediate",
+    "range": "personal",
+    "description": "When targeted by a melee or ranged attack while not flat-footed, make an attack roll and use the higher of that result or your AC against the attack (Tome of Battle p. 70).",
+    "counterProfile": {
+      "counterKind": "attack_replaces_ac",
+      "triggerWindows": ["before_melee_attack", "before_any_attack"],
+      "allowAutoFailOnOne": true
+    }
+  }
+}

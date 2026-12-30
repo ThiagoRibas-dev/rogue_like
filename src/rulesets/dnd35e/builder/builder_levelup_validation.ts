@@ -5,13 +5,13 @@ import {
   validateManeuverGrantingFeats
 } from '../combat/initiator.ts';
 import { isClassProgressionBlocked } from '../combat/invariant_scaling.ts';
-import { parseParameterizedFeatId } from '../effect_bundle.ts';
+import { parseParameterizedFeatId, resolveParameterizedClassFeatureOptions } from '../effect_bundle.ts';
 import { evaluatePrerequisiteAST, type PrerequisiteEvalContext } from '../prerequisites.ts';
 import {
   aggregateProgressionChassis,
   collectClassFeaturesUpToLevel,
   computeEffectiveClassCastingLevel,
-  getEligibleBaseCastingClassesForPrestige
+  getEligiblePrestigeAdvancementSlots
 } from '../progression.ts';
 import type { DnD35EntityData } from '../types/dnd35e.types.ts';
 import type { DnD35SystemContent } from '../types/dnd35e_system.types.ts';
@@ -185,19 +185,34 @@ export function validateLevelUpStep(
     if (specialAbilityFeatId && !choice.rogueSpecialAbility) {
       return { valid: false, reason: `${classDef.name} at level ${nextClassLevel} must choose a Special Ability.` };
     }
-    const prcSlots = getEligibleBaseCastingClassesForPrestige(
-      dndData.tracks,
-      classDef,
-      nextClassLevel,
-      sysContent.classes
-    );
+    const prcSlots = getEligiblePrestigeAdvancementSlots(dndData.tracks, classDef, nextClassLevel, sysContent.classes);
     const nonEmptySlots = prcSlots.filter((s) => s.eligibleClassIds.length > 0);
     if (nonEmptySlots.length > 0) {
-      const chosen = choice.advancedSpellcastingClassIds ?? [];
-      if (chosen.length < nonEmptySlots.length || chosen.some((c) => !c)) {
+      const chosenMap = choice.advancedPrestigeTargets ?? {};
+      const missingOrInvalid = nonEmptySlots.some((slot) => {
+        const chosenId = chosenMap[slot.slotKey];
+        return chosenId === undefined || !slot.eligibleClassIds.includes(chosenId);
+      });
+      if (missingOrInvalid) {
         return {
           valid: false,
-          reason: `Select which base spellcasting class(es) ${classDef.name} advances.`
+          reason: `Select which base class(es) ${classDef.name} advances.`
+        };
+      }
+    }
+    const mergedPriorChoices: Record<string, string> = {
+      ...(dndData.classFeatureChoiceValues ?? {}),
+      ...(choice.classFeatureChoiceValues ?? {})
+    };
+    for (const fId of newFeatures) {
+      const detail = classDef.featureDetails[fId];
+      if (!detail?.parameterizedChoice) continue;
+      const chosen = choice.classFeatureChoiceValues?.[fId];
+      const allowed = resolveParameterizedClassFeatureOptions(detail, classDef, mergedPriorChoices);
+      if (!chosen || !allowed.includes(chosen)) {
+        return {
+          valid: false,
+          reason: `${classDef.name} at level ${nextClassLevel} must select a valid option for ${detail.parameterizedChoice.label ?? detail.name}.`
         };
       }
     }

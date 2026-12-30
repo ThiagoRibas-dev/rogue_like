@@ -10,7 +10,7 @@ import type {
 import type { DnD35RuleOverrideEntry, DnD35SystemContent } from './types/dnd35e_system.types.ts';
 
 export * from './progression/class_features_xp.ts';
-export * from './progression/prestige_casting.ts';
+export * from './progression/prestige_advancement.ts';
 
 /** Multiplier for the Three-Quarters (0.75) BAB progression curve. */
 const BAB_THREE_QUARTERS_RATIO = 0.75;

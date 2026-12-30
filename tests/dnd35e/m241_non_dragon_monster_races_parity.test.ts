@@ -887,9 +887,9 @@ describe('Milestone 241 — Non-Dragon Monster Races Parity', () => {
 
     const restoredDoctrine = getComponent(restored, hero.entityId, ComponentType.TacticalDoctrine) as
       TacticalDoctrineComponent | undefined;
-    expect(restoredDoctrine?.activeStanceGroups?.[DND35E_GAZE_DEFENSE_KEY.StanceGroup]).toBe(
+    expect(restoredDoctrine?.activeStanceGroups?.[DND35E_GAZE_DEFENSE_KEY.StanceGroup]).toEqual([
       DND35E_GAZE_DEFENSE_KEY.CloseEyes
-    );
+    ]);
 
     const restoredStatuses = getComponent(restored, hero.entityId, ComponentType.StatusEffects) as
       StatusEffectsComponent | undefined;

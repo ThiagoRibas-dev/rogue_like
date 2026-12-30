@@ -1,0 +1,21 @@
+{
+  "moment_of_perfect_mind": {
+    "id": "moment_of_perfect_mind",
+    "name": "Moment of Perfect Mind",
+    "sourceOrigin": "non_srd",
+    "discipline": "diamond_mind",
+    "level": 1,
+    "maneuverType": "counter",
+    "classification": "ex",
+    "actionCost": "immediate",
+    "range": "personal",
+    "description": "Make a Concentration check in place of a Will saving throw; a natural 1 does not automatically fail (Tome of Battle p. 64).",
+    "counterProfile": {
+      "counterKind": "skill_replaces_save",
+      "triggerWindows": ["on_will_save"],
+      "skillId": "concentration",
+      "replacesSaveType": "will",
+      "allowAutoFailOnOne": false
+    }
+  }
+}

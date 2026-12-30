@@ -1,7 +1,8 @@
 /**
  * @file Universal Tier 1 Console Tactical Deck System (`TacticalDeckComponent`).
  * Provides serializable `known / readied / granted / withheld / expended` card/maneuver hand tracking
- * with pluggable refresh policies (`random_draw_auto_refresh`, `action_recovery`, `encounter_once`).
+ * with pluggable refresh policies (`random_draw_auto_refresh`, `full_recovery_swift_attack`,
+ * `single_recovery_full_round`, `encounter_once`).
  */
 
 import { addComponent, getComponent } from '../core/ecs/ecs_core.ts';
@@ -26,7 +27,7 @@ function shuffleIds(ids: ReadonlyArray<string>): string[] {
 }
 
 /**
- * Deals an initial hand of `initialGrantedCount` cards (or all cards for `action_recovery` / `encounter_once`)
+ * Deals an initial hand of `initialGrantedCount` cards (or all cards for action-recovery / `encounter_once` decks)
  * from a deck's `readiedIds` into `grantedIds` and `withheldIds`.
  *
  * @param deck Input `TacticalDeckState`.

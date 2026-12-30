@@ -166,6 +166,13 @@ export type StatModifierValueFormula =
       readonly flatOffset?: number | undefined;
       readonly min?: number | undefined;
       readonly maxCap?: number | undefined;
+    }
+  | {
+      readonly kind: 'distinct_readied_maneuver_disciplines';
+      readonly multiplier?: number | undefined;
+      readonly flatOffset?: number | undefined;
+      readonly min?: number | undefined;
+      readonly maxCap?: number | undefined;
     };
 
 /**

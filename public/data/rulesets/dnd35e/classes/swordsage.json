@@ -52,8 +52,10 @@
         "stone_dragon",
         "tiger_claw"
       ],
-      "refreshPolicy": "action_recovery",
+      "refreshPolicy": "single_recovery_full_round",
       "fullInitiatorProgression": true,
+      "initiatorLevelMode": "base_class",
+      "deckMode": "standalone",
       "maneuversKnownByLevel": {
         "1": 6,
         "2": 7,
@@ -151,7 +153,27 @@
         "id": "discipline_focus_weapon_focus",
         "name": "Discipline Focus (Weapon Focus)",
         "category": "ex",
-        "description": "Gain Weapon Focus with all associated weapons of one chosen discipline."
+        "description": "Gain Weapon Focus (+1 attack) with all associated weapons of one chosen discipline.",
+        "parameterizedChoice": {
+          "kind": "martial_discipline",
+          "label": "Discipline Focus (Weapon Focus)"
+        },
+        "modifiers": [
+          {
+            "id": "df_wf_{choice}",
+            "target": "attack",
+            "value": 1,
+            "type": "untyped",
+            "condition": {
+              "selfTagsAny": [
+                "wielding:discipline_weapon:{choice}"
+              ]
+            }
+          }
+        ],
+        "grantedTags": [
+          "feature:discipline_focus_weapon_focus:{choice}"
+        ]
       },
       "swordsage_ac_bonus": {
         "id": "swordsage_ac_bonus",
@@ -185,31 +207,140 @@
         "id": "discipline_focus_insightful_strike",
         "name": "Discipline Focus (Insightful Strike)",
         "category": "ex",
-        "description": "Add Wisdom bonus to damage with strikes from one chosen discipline."
+        "description": "Add Wisdom bonus (minimum +0) to damage with strikes from one chosen discipline.",
+        "parameterizedChoice": {
+          "kind": "martial_discipline",
+          "label": "Discipline Focus (Insightful Strike)"
+        },
+        "modifiers": [
+          {
+            "id": "df_is1_{choice}",
+            "target": "maneuver_strike_damage",
+            "value": 0,
+            "valueFormula": {
+              "kind": "ability_modifier",
+              "ability": "wis",
+              "minZero": true
+            },
+            "type": "untyped",
+            "condition": {
+              "effectTagsAll": [
+                "maneuver:strike",
+                "discipline:{choice}"
+              ]
+            }
+          }
+        ],
+        "grantedTags": [
+          "feature:discipline_focus_insightful_strike:{choice}"
+        ]
       },
       "discipline_focus_insightful_strike_2": {
         "id": "discipline_focus_insightful_strike_2",
         "name": "Discipline Focus (Insightful Strike II)",
         "category": "ex",
-        "description": "Choose a second discipline for Insightful Strike."
+        "description": "Choose a second discipline for Insightful Strike.",
+        "parameterizedChoice": {
+          "kind": "martial_discipline",
+          "label": "Discipline Focus (Insightful Strike II)",
+          "excludePriorChoicesFromFeatureIds": [
+            "discipline_focus_insightful_strike"
+          ]
+        },
+        "modifiers": [
+          {
+            "id": "df_is2_{choice}",
+            "target": "maneuver_strike_damage",
+            "value": 0,
+            "valueFormula": {
+              "kind": "ability_modifier",
+              "ability": "wis",
+              "minZero": true
+            },
+            "type": "untyped",
+            "condition": {
+              "effectTagsAll": [
+                "maneuver:strike",
+                "discipline:{choice}"
+              ]
+            }
+          }
+        ],
+        "grantedTags": [
+          "feature:discipline_focus_insightful_strike_2:{choice}"
+        ]
       },
       "sense_magic": {
         "id": "sense_magic",
         "name": "Sense Magic",
         "category": "su",
-        "description": "Identify magic items after prolonged study."
+        "description": "Identify magic items after prolonged study and gain a +2 bonus on Spellcraft checks to decipher magic item properties.",
+        "modifiers": [
+          {
+            "id": "swordsage_sense_magic",
+            "target": "skill:spellcraft",
+            "value": 2,
+            "type": "untyped"
+          }
+        ],
+        "grantedTags": [
+          "feature:sense_magic"
+        ]
       },
       "discipline_focus_defensive_stance": {
         "id": "discipline_focus_defensive_stance",
         "name": "Discipline Focus (Defensive Stance)",
         "category": "ex",
-        "description": "+2 bonus on saves while in a stance of your chosen discipline."
+        "description": "+2 bonus on saves while in a stance of your chosen discipline.",
+        "parameterizedChoice": {
+          "kind": "martial_discipline",
+          "label": "Discipline Focus (Defensive Stance)"
+        },
+        "modifiers": [
+          {
+            "id": "df_ds1_{choice}",
+            "target": "save_all",
+            "value": 2,
+            "type": "untyped",
+            "condition": {
+              "selfTagsAny": [
+                "martial_stance:discipline:{choice}"
+              ]
+            }
+          }
+        ],
+        "grantedTags": [
+          "feature:discipline_focus_defensive_stance:{choice}"
+        ]
       },
       "discipline_focus_defensive_stance_2": {
         "id": "discipline_focus_defensive_stance_2",
         "name": "Discipline Focus (Defensive Stance II)",
         "category": "ex",
-        "description": "Choose a second discipline for Defensive Stance."
+        "description": "Choose a second discipline for Defensive Stance.",
+        "parameterizedChoice": {
+          "kind": "martial_discipline",
+          "label": "Discipline Focus (Defensive Stance II)",
+          "excludePriorChoicesFromFeatureIds": [
+            "discipline_focus_defensive_stance"
+          ]
+        },
+        "modifiers": [
+          {
+            "id": "df_ds2_{choice}",
+            "target": "save_all",
+            "value": 2,
+            "type": "untyped",
+            "condition": {
+              "selfTagsAny": [
+                "martial_stance:discipline:{choice}"
+              ]
+            }
+          }
+        ],
+        "grantedTags": [
+          "feature:discipline_focus_defensive_stance_2:{choice}"
+        ]
       },
       "evasion": {
         "id": "evasion",
@@ -239,7 +370,23 @@
           "poolId": "dual_boost",
           "maxBase": 3,
           "refreshCycle": "rest_8h",
-          "actionCost": "swift"
+          "actionCost": "free",
+          "poolAction": {
+            "kind": "status_buff",
+            "statusId": "dual_boost_active",
+            "durationRounds": 1,
+            "preventReactivateIfActive": true,
+            "modifiers": [],
+            "ruleOverrides": [
+              {
+                "id": "dual_boost_extra_swift",
+                "ruleKey": "dual_boost_extra_swift_boost",
+                "value": true,
+                "priority": 10
+              }
+            ],
+            "grantedTags": []
+          }
         }
       },
       "quick_to_act_2": {

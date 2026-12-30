@@ -388,7 +388,10 @@ export function applyPostStrikeRetaliationPhase(
     { readonly hp: number } | undefined;
   const defenderEval =
     attackerId !== defenderId && (defenderFighter === undefined || defenderFighter.hp > 0)
-      ? evaluateDnD35eEntityDAG(runningState, defenderId)
+      ? evaluateDnD35eEntityDAG(runningState, defenderId, {
+          targetTags: attackerSelfTags,
+          effectTags: ['attack:aoo']
+        })
       : undefined;
   const provokesPostStrikeAoo =
     defenderEval?.ruleOverrides?.some(

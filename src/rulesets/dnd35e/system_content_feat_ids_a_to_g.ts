@@ -3,6 +3,7 @@ export const FEAT_IDS_A_TO_G: ReadonlyArray<string> = [
   'aberration_blood',
   'ability_focus',
   'acrobatic',
+  'adaptive_style',
   'agile',
   'air_heritage',
   'alertness',

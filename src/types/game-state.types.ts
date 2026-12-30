@@ -359,13 +359,15 @@ export interface PendingReactionOption {
   readonly label: string;
   readonly detail: string;
   readonly actionCost: 'immediate' | 'free';
-  readonly kind: 'spell' | 'discharge_status' | 'pool_ability' | 'psionic' | 'counterspell';
+  readonly kind: 'spell' | 'discharge_status' | 'pool_ability' | 'psionic' | 'counterspell' | 'maneuver_counter';
   /** Specific acting entity for this option when multiple party reactors offer reactions in one prompt. */
   readonly reactorId?: EntityId | undefined;
   readonly spellId?: string | undefined;
   readonly classId?: string | undefined;
   readonly statusEffectId?: string | undefined;
   readonly poolId?: string | undefined;
+  readonly maneuverId?: string | undefined;
+  readonly switchToStanceId?: string | undefined;
 }
 
 /** Discriminated continuation context stored while awaiting player confirmation on a paused reaction opportunity. */
@@ -386,8 +388,29 @@ export type PendingReactionDeferredContext =
       readonly flatAttackBonus?: number | undefined;
       readonly damageBonus?: number | undefined;
       readonly incomingDamageMultiplier?: number | undefined;
+      readonly defenseAcFloor?: number | undefined;
+      readonly attackNegated?: boolean | undefined;
       readonly isRangedAttack?: boolean | undefined;
       readonly interaction?: InteractionChain | undefined;
+      readonly deferredStrikeManeuver?:
+        | {
+            readonly deckId: string;
+            readonly maneuverId: string;
+            readonly actionCost: 'standard' | 'full_round' | 'swift' | 'immediate';
+            readonly consumedDualBoostLatch?: boolean | undefined;
+            readonly skipActionBudgetCheck?: boolean | undefined;
+            readonly forcedAttackRoll?: number | undefined;
+            readonly forcedPreAttackSkillRoll?: number | undefined;
+            readonly preferredHealRecipientId?: EntityId | undefined;
+          }
+        | undefined;
+      readonly deferredDeckRecovery?:
+        | {
+            readonly deckId: string;
+            readonly skipActionBudgetCheck?: boolean | undefined;
+            readonly forcedAttackRoll?: number | undefined;
+          }
+        | undefined;
     }
   | {
       readonly kind: 'incoming_save';
@@ -400,6 +423,9 @@ export type PendingReactionDeferredContext =
       readonly effectTags?: ReadonlyArray<string> | undefined;
       readonly sourceEntityId?: number | undefined;
       readonly forcedNaturalRoll?: number | undefined;
+      readonly replacementSaveTotal?: number | undefined;
+      readonly replacementSaveNaturalRoll?: number | undefined;
+      readonly replacementAllowAutoFailOnOne?: boolean | undefined;
     }
   | {
       readonly kind: 'enemy_spell';

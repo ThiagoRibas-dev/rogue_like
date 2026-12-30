@@ -563,7 +563,7 @@ export const modalAllocationBuffUnit: PoolActionUnit<'modal_allocation_buff'> = 
 
     const doctrine = getComponent(nextState, actorId, ComponentType.TacticalDoctrine) as
       TacticalDoctrineComponent | undefined;
-    if (!doctrine?.activeStanceGroups?.[action.toggleGroup]) {
+    if ((doctrine?.activeStanceGroups?.[action.toggleGroup]?.length ?? 0) === 0) {
       nextState = addComponent(nextState, actorId, {
         type: ComponentType.TacticalDoctrine,
         powerAttackAmount: doctrine?.powerAttackAmount ?? 0,
@@ -574,7 +574,7 @@ export const modalAllocationBuffUnit: PoolActionUnit<'modal_allocation_buff'> = 
         ...(doctrine ?? {}),
         activeStanceGroups: {
           ...(doctrine?.activeStanceGroups ?? {}),
-          [action.toggleGroup]: action.defaultModeId
+          [action.toggleGroup]: [action.defaultModeId]
         }
       });
     }

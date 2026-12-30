@@ -33,6 +33,8 @@
       "disciplines": ["devoted_spirit", "stone_dragon", "white_raven"],
       "refreshPolicy": "random_draw_auto_refresh",
       "fullInitiatorProgression": true,
+      "initiatorLevelMode": "base_class",
+      "deckMode": "standalone",
       "maneuversKnownByLevel": {
         "1": 5, "2": 5, "3": 6, "4": 6, "5": 7,
         "6": 7, "7": 8, "8": 8, "9": 9, "10": 9,

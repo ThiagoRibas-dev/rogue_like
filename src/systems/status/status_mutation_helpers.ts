@@ -97,14 +97,16 @@ function collectActorStanceTagsWithoutCycle(state: Readonly<GameState>, entityId
     TacticalDoctrineComponent | undefined;
   const activeGroups = doctrine?.activeStanceGroups ?? {};
   const declaredGroups = state.campaign?.stanceGroups ?? {};
-  for (const [groupId, stanceId] of Object.entries(activeGroups)) {
-    tags.add(`stance:${groupId}:${stanceId}`);
-    const opt = declaredGroups[groupId]?.options.find((o) => o.id === stanceId);
-    if (opt?.grantsSelfTag) tags.add(opt.grantsSelfTag);
-    for (const extra of opt?.grantsSelfTags ?? []) tags.add(extra);
+  for (const [groupId, stanceIds] of Object.entries(activeGroups)) {
+    for (const stanceId of stanceIds) {
+      tags.add(`stance:${groupId}:${stanceId}`);
+      const opt = declaredGroups[groupId]?.options.find((o) => o.id === stanceId);
+      if (opt?.grantsSelfTag) tags.add(opt.grantsSelfTag);
+      for (const extra of opt?.grantsSelfTags ?? []) tags.add(extra);
+    }
   }
   for (const [groupId, groupDef] of Object.entries(declaredGroups)) {
-    if (activeGroups[groupId] !== undefined) continue;
+    if ((activeGroups[groupId]?.length ?? 0) > 0) continue;
     for (const opt of groupDef.options) {
       if (opt.isDefaultInGroup === true) {
         tags.add(`stance:${groupId}:${opt.id}`);

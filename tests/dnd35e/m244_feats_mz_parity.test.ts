@@ -983,7 +983,7 @@ describe('Milestone 244 — Feats Parity (Part 2: M–Z)', () => {
     wrState = grantAndEquipItemToActor(wrState, sLeader.entityId, 'longsword').state;
     wrState = addComponent(wrState, sLeader.entityId, {
       type: ComponentType.TacticalDoctrine,
-      activeStanceGroups: { [DND35E_MANEUVER_KEY.StanceGroupMartial]: whiteRavenStanceId },
+      activeStanceGroups: { [DND35E_MANEUVER_KEY.StanceGroupMartial]: [whiteRavenStanceId] },
       reactionPolicies: {}
     } as TacticalDoctrineComponent);
 
@@ -1288,7 +1288,7 @@ describe('Milestone 244 — Feats Parity (Part 2: M–Z)', () => {
     const bard = sBard.entityId;
     bardState = addComponent(bardState, bard, {
       type: ComponentType.TacticalDoctrine,
-      activeStanceGroups: { [DND35E_MANEUVER_KEY.StanceGroupMartial]: 'bolstering_voice_test' },
+      activeStanceGroups: { [DND35E_MANEUVER_KEY.StanceGroupMartial]: ['bolstering_voice_test'] },
       reactionPolicies: {}
     } as TacticalDoctrineComponent);
     const bardCost = resolveEffectivePoolActionCost(bardState, bard, 'bardic_music', undefined, sys);

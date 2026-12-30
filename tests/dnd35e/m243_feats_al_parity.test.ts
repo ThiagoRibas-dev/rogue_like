@@ -285,7 +285,7 @@ describe('Milestone 243 — Feats Parity (Part 1: A–L)', () => {
     const allySaveNoStance = evaluateDnD35eEntityDAG(state, ally)!.dagResult.saves.fort;
     state = addComponent(state, leader, {
       type: ComponentType.TacticalDoctrine,
-      activeStanceGroups: { [DND35E_MANEUVER_KEY.StanceGroupMartial]: 'punishing_stance' },
+      activeStanceGroups: { [DND35E_MANEUVER_KEY.StanceGroupMartial]: ['punishing_stance'] },
       reactionPolicies: {}
     } as TacticalDoctrineComponent);
     const allySaveWithStance = evaluateDnD35eEntityDAG(state, ally)!.dagResult.saves.fort;

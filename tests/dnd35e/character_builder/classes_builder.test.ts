@@ -134,6 +134,7 @@ describe('Phase 23: D&D 3.5e Core 11 Classes, 5 NPC Classes, Prestige Classes, A
       'legendarydreadnought',
       'loremaster',
       'mamluk',
+      'master_of_nine',
       'mystic_theurge',
       'ordained_champion',
       'orderofthebowinitiate',

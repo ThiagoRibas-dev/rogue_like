@@ -73,12 +73,14 @@ function resolveActiveStanceTargetingRules(
     TacticalDoctrineComponent | undefined;
   const groups = state.campaign.stanceGroups;
   if (!doctrine?.activeStanceGroups || !groups) return undefined;
-  for (const [groupId, optionId] of Object.entries(doctrine.activeStanceGroups)) {
+  for (const [groupId, optionIds] of Object.entries(doctrine.activeStanceGroups)) {
     const group = groups[groupId];
     if (!group) continue;
-    const opt = group.options.find((o) => o.id === optionId);
-    if (opt?.targetingRules) {
-      return opt.targetingRules;
+    for (const optionId of optionIds) {
+      const opt = group.options.find((o) => o.id === optionId);
+      if (opt?.targetingRules) {
+        return opt.targetingRules;
+      }
     }
   }
   return undefined;

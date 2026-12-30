@@ -1,6 +1,6 @@
 import type { ResolvedDragonTierSnapshot } from '../families/dragon_tier_effects.ts';
 import { SYNERGY_REQUIRED_RANKS } from '../skills.ts';
-import type { AbilityId, DnD35Alignment, DnD35SpellSchool } from '../types/dnd35e.types.ts';
+import type { AbilityId, DnD35Alignment, DnD35SpellSchool, PrestigeAdvancementSlotKey } from '../types/dnd35e.types.ts';
 import type { DnD35Template } from '../types/dnd35e_system.types.ts';
 import type { StartingPackageItemEntry } from './starting_packages.ts';
 
@@ -96,6 +96,7 @@ export interface CharacterCreationDraft {
   readonly readiedManeuvers?: ReadonlyArray<string> | undefined;
   readonly selectedSoulmelds?: ReadonlyArray<string> | undefined;
   readonly selectedShadowMysteries?: ReadonlyArray<string> | undefined;
+  readonly classFeatureChoiceValues?: Readonly<Record<string, string>> | undefined;
   readonly primaryAmbitionId?: string | undefined;
 }
 
@@ -110,7 +111,7 @@ export interface LevelUpChoice {
   readonly selectedFeats: ReadonlyArray<string>;
   readonly selectedAcfs?: ReadonlyArray<string> | undefined;
   readonly learnedSpells?: ReadonlyArray<string> | undefined;
-  readonly advancedSpellcastingClassIds?: ReadonlyArray<string> | undefined;
+  readonly advancedPrestigeTargets?: Readonly<Partial<Record<PrestigeAdvancementSlotKey, string>>> | undefined;
   readonly learnedSpellsByClass?: Readonly<Record<string, ReadonlyArray<string>>> | undefined;
   readonly combatStyle?: 'archery' | 'two_weapon' | undefined;
   readonly favoredEnemyAdded?: string | undefined;
@@ -130,6 +131,7 @@ export interface LevelUpChoice {
   readonly readiedManeuvers?: ReadonlyArray<string> | undefined;
   readonly swappedManeuver?: { readonly removeId: string; readonly addId: string } | undefined;
   readonly featManeuverClassBindings?: Readonly<Record<string, string>> | undefined;
+  readonly classFeatureChoiceValues?: Readonly<Record<string, string>> | undefined;
   readonly selectedSoulmelds?: ReadonlyArray<string> | undefined;
   readonly selectedShadowMysteries?: ReadonlyArray<string> | undefined;
   readonly sacrificedSpellSlotsByClass?: Readonly<Record<string, Readonly<Record<string, number>>>> | undefined;

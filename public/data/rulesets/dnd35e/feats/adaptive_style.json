@@ -1,0 +1,23 @@
+{
+  "adaptive_style": {
+    "id": "adaptive_style",
+    "name": "Adaptive Style",
+    "sourceOrigin": "non_srd",
+    "featCategory": "general",
+    "description": "You can spend a full-round action to change your readied martial maneuvers to any maneuvers you know and immediately recover all expended maneuvers (Tome of Battle p. 28).",
+    "isFighterBonusFeat": false,
+    "prerequisites": {
+      "type": "min_initiator_level",
+      "minLevel": 1
+    },
+    "ruleOverrides": [
+      {
+        "id": "adaptive_style_refresh_all",
+        "ruleKey": "adaptive_style_full_round_refresh_all",
+        "value": true,
+        "priority": 10
+      }
+    ],
+    "modifiers": []
+  }
+}

@@ -197,6 +197,13 @@ export const DnD35ModifierValueFormulaSchema = z.discriminatedUnion('kind', [
     flatOffset: z.number().default(0),
     min: z.number().optional(),
     maxCap: z.number().optional()
+  }),
+  z.object({
+    kind: z.literal('distinct_readied_maneuver_disciplines'),
+    multiplier: z.number().default(1),
+    flatOffset: z.number().default(0),
+    min: z.number().optional(),
+    maxCap: z.number().optional()
   })
 ]);
 export type DnD35ModifierValueFormula = z.infer<typeof DnD35ModifierValueFormulaSchema>;
@@ -995,6 +1002,8 @@ export const DnD35WeaponStrikeRiderSchema = z.discriminatedUnion('kind', [
     requiredTargetTagsAny: z.array(z.string()).default([]),
     damageDice: z.string().default('2d6'),
     damageType: DnD35DamageTypeSchema.default('positive'),
+    flatBonusPerCasterLevelMultiplier: z.number().nonnegative().optional(),
+    flatBonusMaxCap: z.number().int().nonnegative().optional(),
     weaponCondition: DnD35ModifierTagConditionSchema.optional()
   }),
   z.object({
@@ -1869,6 +1878,15 @@ export const DnD35ClassFeatureDetailSchema = z.object({
   grantedSubtypes: z.array(z.string()).optional(),
   milestoneOfFeatureId: z.string().optional(),
   nextRoundSaveRetry: DnD35NextRoundSaveRetrySchema.optional(),
+  parameterizedChoice: z
+    .object({
+      kind: z.enum(['martial_discipline', 'explicit_list']),
+      replaceToken: z.string().min(1).default('{choice}'),
+      options: z.array(z.string().min(1)).optional(),
+      excludePriorChoicesFromFeatureIds: z.array(z.string().min(1)).default([]),
+      label: z.string().optional()
+    })
+    .optional(),
   specialAttacks: z.array(DnD35SpecialAttackUnitSchema).default([]),
   weaponStrikeRiders: z.array(DnD35WeaponStrikeRiderSchema).default([])
 });

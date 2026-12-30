@@ -2,6 +2,7 @@ import { computeAbilityModifier, computeEffectiveAbilityScore } from '../abiliti
 import {
   collectActorTacticalDeckPolicies,
   computeActorInitiatorLevel,
+  computeClassInitiatorLevel,
   countKnownManeuversByDiscipline
 } from '../combat/initiator.ts';
 import { buildFeatCountsAsMap, isActorPsionicCreature, type PrerequisiteEvalContext } from '../prerequisites.ts';
@@ -201,8 +202,8 @@ export function buildPostLevelUpPrerequisiteContext(
       selectedFeats: choice.selectedFeats,
       selectedAcfs: choice.selectedAcfs ?? [],
       learnedSpells: choice.learnedSpells ?? [],
-      ...(choice.advancedSpellcastingClassIds !== undefined
-        ? { advancedSpellcastingClassIds: choice.advancedSpellcastingClassIds }
+      ...(choice.advancedPrestigeTargets !== undefined && Object.keys(choice.advancedPrestigeTargets).length > 0
+        ? { advancedPrestigeTargets: choice.advancedPrestigeTargets }
         : {}),
       ...(choice.learnedSpellsByClass !== undefined ? { learnedSpellsByClass: choice.learnedSpellsByClass } : {})
     }
@@ -257,7 +258,23 @@ export function buildPostLevelUpPrerequisiteContext(
     spellCountBySchool: castingMetrics.spellCountBySchool,
     maxSpellLevelBySchool: castingMetrics.maxSpellLevelBySchool,
     ...(dndData.arcaneSchool !== undefined ? { arcaneSchool: dndData.arcaneSchool } : {}),
-    initiatorLevel: computeActorInitiatorLevel({ tracks: simulatedTracks, feats: deduplicatedFeats }, sysContent),
+    initiatorLevel: (() => {
+      if (classDef.initiatorProfile?.deckMode === 'attaches_to_existing') {
+        const attachTargetId =
+          choice.advancedPrestigeTargets?.martial_initiator ??
+          simulatedTracks.find((t) => {
+            const p = sysContent.classes[t.trackId]?.initiatorProfile;
+            return p !== undefined && p.deckMode !== 'attaches_to_existing';
+          })?.trackId;
+        return attachTargetId !== undefined
+          ? computeClassInitiatorLevel(simulatedTracks, attachTargetId, sysContent)
+          : computeClassInitiatorLevel(simulatedTracks, classDef.id, sysContent);
+      }
+      if (classDef.initiatorProfile !== undefined) {
+        return computeClassInitiatorLevel(simulatedTracks, classDef.id, sysContent);
+      }
+      return computeActorInitiatorLevel({ tracks: simulatedTracks, feats: deduplicatedFeats }, sysContent);
+    })(),
     manifesterLevel: computeActorManifesterLevel(simulatedDndForTags, sysContent),
     isPsionicCreature: isActorPsionicCreature({
       manifesterLevel: computeActorManifesterLevel(simulatedDndForTags, sysContent),

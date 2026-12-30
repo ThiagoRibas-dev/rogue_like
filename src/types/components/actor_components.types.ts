@@ -951,8 +951,8 @@ export interface TacticalDoctrineComponent {
   readonly whirlingFrenzy?: boolean | undefined;
   readonly gripMode?: WeaponGripMode | undefined;
   readonly settings?: Readonly<Record<string, boolean | number | string>> | undefined;
-  /** Active stance ID keyed by mutually exclusive stance group ID (e.g. { blade_tempest_cadence: 'flurry_of_steel' }). */
-  readonly activeStanceGroups?: Readonly<Record<string, string>> | undefined;
+  /** Active stance IDs keyed by stance group ID (e.g. `{ martial_stance: ['punishing_stance', 'pearl_of_black_doubt'] }`). */
+  readonly activeStanceGroups?: Readonly<Record<string, ReadonlyArray<string>>> | undefined;
   /** Per-round usage counter for triggered or retaliatory abilities (reset at round start). */
   readonly triggeredUsesThisRound?: Readonly<Record<string, number>> | undefined;
   /** Armed off-turn Immediate Action reaction policies keyed by pool/ability ID. */
@@ -1014,12 +1014,14 @@ export interface PreferencesComponent {
 }
 
 /** Canonical refresh policy governing a ruleset-agnostic Tier 1 Tactical Deck. */
-export type TacticalDeckRefreshPolicy = 'random_draw_auto_refresh' | 'action_recovery' | 'encounter_once';
+export type TacticalDeckRefreshPolicy =
+  'random_draw_auto_refresh' | 'full_recovery_swift_attack' | 'single_recovery_full_round' | 'encounter_once';
 
 /** Serializable state for one named Tactical Deck (`known` / `readied` / `granted` / `withheld` / `expended`). */
 export interface TacticalDeckState {
   readonly deckId: string;
   readonly refreshPolicy: TacticalDeckRefreshPolicy;
+  readonly ownerClassId?: string | undefined;
   readonly knownIds: ReadonlyArray<string>;
   readonly readiedIds: ReadonlyArray<string>;
   readonly grantedIds: ReadonlyArray<string>;

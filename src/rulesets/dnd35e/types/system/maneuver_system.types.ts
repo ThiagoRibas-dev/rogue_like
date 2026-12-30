@@ -3,15 +3,17 @@
  */
 
 import { z } from 'zod';
-import { ContentSourceOriginSchema } from './base_system.types.ts';
+import { ContentSourceOriginSchema, DnD35DamageTypeSchema, DnD35SaveTypeSchema } from './base_system.types.ts';
 import {
   DnD35DeclarativeModifierSchema,
+  DnD35EffectBundleSchema,
   DnD35ModifierTagConditionSchema,
   DnD35PassiveAuraSchema,
   DnD35RuleOverrideEntrySchema,
   DnD35WeaponStrikeRiderSchema,
   PrerequisiteNodeSchema
 } from './effect_system.types.ts';
+import { DnD35SpellEffectUnitSchema } from './spell_system.types.ts';
 
 /** Canonical D&D 3.5e Tome of Battle nine martial disciplines. */
 export const DnD35MartialDisciplineSchema = z.enum([
@@ -71,7 +73,19 @@ export const DnD35ManeuverStrikeProfileSchema = z.object({
       targetScope: z.enum(['self', 'self_or_ally']).default('self_or_ally'),
       blockInanimateTargets: z.boolean().default(true)
     })
-    .optional()
+    .optional(),
+  aoeDamageDice: z.string().optional(),
+  aoeDamageType: DnD35DamageTypeSchema.optional(),
+  aoeSaveType: DnD35SaveTypeSchema.optional(),
+  aoeSaveEffect: z.enum(['negates', 'half', 'partial', 'none']).optional(),
+  aoeSaveDcBonus: z.number().int().optional(),
+  aoeExcludeAllyTags: z.boolean().optional(),
+  rangedTouchAttack: z.boolean().optional(),
+  convertsAllWeaponDamageType: DnD35DamageTypeSchema.optional(),
+  saveType: DnD35SaveTypeSchema.optional(),
+  saveEffect: z.enum(['negates', 'half', 'partial']).optional(),
+  bypassDamageReductionTypes: z.array(z.string()).optional(),
+  noStrengthBonus: z.boolean().optional()
 });
 export type DnD35ManeuverStrikeProfile = z.infer<typeof DnD35ManeuverStrikeProfileSchema>;
 
@@ -106,6 +120,58 @@ export const DnD35ManeuverStanceProfileSchema = z.object({
 });
 export type DnD35ManeuverStanceProfile = z.infer<typeof DnD35ManeuverStanceProfileSchema>;
 
+/** Declarative Boost maneuver duration, weapon riders, and self-buff descriptor. */
+export const DnD35ManeuverBoostProfileSchema = z.object({
+  duration: z.enum(['end_of_turn', '1_round']).default('end_of_turn'),
+  weaponStrikeRiders: z.array(DnD35WeaponStrikeRiderSchema).default([]),
+  effectBundle: DnD35EffectBundleSchema.optional(),
+  grantedTags: z.array(z.string()).default([]),
+  statusSummary: z.string().optional()
+});
+export type DnD35ManeuverBoostProfile = z.infer<typeof DnD35ManeuverBoostProfileSchema>;
+
+/** Supported trigger windows for reactive Tome of Battle Counter maneuvers. */
+export const DnD35CounterTriggerWindowSchema = z.enum([
+  'on_will_save',
+  'on_fort_save',
+  'on_ref_save',
+  'on_any_save',
+  'before_melee_attack',
+  'before_any_attack',
+  'on_enemy_adjacent_move',
+  'on_enemy_spell_cast',
+  'on_skill_check'
+]);
+export type DnD35CounterTriggerWindow = z.infer<typeof DnD35CounterTriggerWindowSchema>;
+
+/** Polymorphic execution families dispatched via `MARTIAL_COUNTER_UNITS`. */
+export const DnD35CounterKindSchema = z.enum([
+  'skill_replaces_save',
+  'attack_replaces_ac',
+  'skill_replaces_ac',
+  'evade_step_or_teleport',
+  'immediate_buff_or_effect',
+  'counter_melee_strike',
+  'reroll_attack_or_save',
+  'deflect_or_redirect_attack'
+]);
+export type DnD35CounterKind = z.infer<typeof DnD35CounterKindSchema>;
+
+/** Declarative Counter maneuver reaction descriptor. */
+export const DnD35ManeuverCounterProfileSchema = z.object({
+  counterKind: DnD35CounterKindSchema,
+  triggerWindows: z.array(DnD35CounterTriggerWindowSchema).min(1),
+  skillId: z.string().optional(),
+  replacesSaveType: DnD35SaveTypeSchema.optional(),
+  allowAutoFailOnOne: z.boolean().default(true),
+  flatBonus: z.number().int().default(0),
+  extraStepFt: z.number().int().nonnegative().default(0),
+  statusDurationRounds: z.number().int().positive().default(1),
+  effectBundle: DnD35EffectBundleSchema.optional(),
+  effectUnits: z.array(DnD35SpellEffectUnitSchema).default([])
+});
+export type DnD35ManeuverCounterProfile = z.infer<typeof DnD35ManeuverCounterProfileSchema>;
+
 /** Zod schema for a declarative Tome of Battle maneuver or stance (`maneuvers/<id>.json`). */
 export const DnD35ManeuverDefinitionSchema = z.object({
   id: z.string(),
@@ -116,12 +182,21 @@ export const DnD35ManeuverDefinitionSchema = z.object({
   maneuverType: z.enum(['strike', 'boost', 'counter', 'stance']),
   classification: z.enum(['ex', 'su']).default('ex'),
   actionCost: z.enum(['standard', 'full_round', 'swift', 'immediate']).default('standard'),
-  range: z.enum(['melee_attack', 'personal', 'close', 'touch']).default('melee_attack'),
+  range: z.enum(['melee_attack', 'personal', 'close', 'touch', 'fixed', 'ranged_attack']).default('melee_attack'),
+  aoeShape: z.enum(['single', 'burst', 'spread', 'cone', 'line', 'cylinder', 'emanation', 'wall']).optional(),
+  aoeRadiusFt: z.number().int().nonnegative().optional(),
+  descriptors: z.array(z.string()).optional(),
+  saveType: DnD35SaveTypeSchema.optional(),
+  saveEffect: z.enum(['negates', 'half', 'partial', 'none']).optional(),
   description: z.string(),
   prerequisites: PrerequisiteNodeSchema.optional(),
   initiationCondition: DnD35ModifierTagConditionSchema.optional(),
   strikeProfile: DnD35ManeuverStrikeProfileSchema.optional(),
-  stanceProfile: DnD35ManeuverStanceProfileSchema.optional()
+  stanceProfile: DnD35ManeuverStanceProfileSchema.optional(),
+  boostProfile: DnD35ManeuverBoostProfileSchema.optional(),
+  counterProfile: DnD35ManeuverCounterProfileSchema.optional(),
+  effectUnits: z.array(DnD35SpellEffectUnitSchema).optional(),
+  tags: z.array(z.string()).optional()
 });
 export type DnD35ManeuverDefinition = z.infer<typeof DnD35ManeuverDefinitionSchema>;
 
@@ -129,8 +204,15 @@ export type DnD35ManeuverDefinition = z.infer<typeof DnD35ManeuverDefinitionSche
 export const DnD35ClassInitiatorProfileSchema = z.object({
   deckId: z.string(),
   disciplines: z.array(DnD35MartialDisciplineSchema).min(1),
-  refreshPolicy: z.enum(['random_draw_auto_refresh', 'action_recovery']),
+  refreshPolicy: z.enum([
+    'random_draw_auto_refresh',
+    'full_recovery_swift_attack',
+    'single_recovery_full_round',
+    'attaches_to_existing'
+  ]),
   fullInitiatorProgression: z.boolean().default(true),
+  initiatorLevelMode: z.enum(['base_class', 'full_prestige']).default('base_class'),
+  deckMode: z.enum(['standalone', 'attaches_to_existing']).default('standalone'),
   maneuversKnownByLevel: z.record(z.string(), z.number().int().nonnegative()),
   maneuversReadiedByLevel: z.record(z.string(), z.number().int().nonnegative()),
   maneuversGrantedByLevel: z.record(z.string(), z.number().int().nonnegative()).optional(),

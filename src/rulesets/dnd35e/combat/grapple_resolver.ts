@@ -88,6 +88,10 @@ export function executeDnD35eGrappleAction(params: {
       provokesAoO: !suppressesAoO,
       ...(params.bypassesTouchAttack === true ? { bypassesTouchAttack: true } : {})
     },
+    attackerStatModifiers: attackerEval.statModifiers,
+    attackerSelfTags: attackerEval.selfTags,
+    defenderStatModifiers: defenderEval.statModifiers,
+    defenderSelfTags: defenderEval.selfTags,
     ...(params.singleLimbImprovedGrab === true ? { singleLimbImprovedGrab: true } : {}),
     ...(params.forcedTouchRoll !== undefined ? { forcedTouchRoll: params.forcedTouchRoll } : {}),
     ...(params.forcedOpposedRolls !== undefined ? { forcedOpposedRolls: params.forcedOpposedRolls } : {}),

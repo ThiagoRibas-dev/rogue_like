@@ -234,7 +234,7 @@ describe('Milestone 137: Core Class ACF Expansion (Druid, Sorcerer, Bard)', () =
 
       // Verify TacticalDoctrineComponent records active stance
       const doctrine = getComponent(state, druidId, ComponentType.TacticalDoctrine) as TacticalDoctrineComponent | undefined;
-      expect(doctrine?.activeStanceGroups?.[SHAPESHIFT_STANCE_GROUP_ID]).toBe('predator');
+      expect(doctrine?.activeStanceGroups?.[SHAPESHIFT_STANCE_GROUP_ID]).toEqual(['predator']);
 
       // Reset actionBudget for next round and test Aerial Form (+2 STR -> 16, +2 Natural Armor, +2 competence Reflex, 40 ft fly)
       state = setDnD35EntityData(state, druidId, { ...getDnD35EntityData(state, druidId), actionBudget: undefined });

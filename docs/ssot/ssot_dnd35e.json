@@ -2789,7 +2789,7 @@
     ],
     "ownershipBoundary": {
       "includes": "Coordinating facade and primary orchestration exports declared directly in src/rulesets/dnd35e/progression.ts.",
-      "excludes": "Underlying primitive symbols re-exported from leaf modules (e.g. src/rulesets/dnd35e/progression/prestige_casting.ts)."
+      "excludes": "Underlying primitive symbols re-exported from leaf modules (e.g. src/rulesets/dnd35e/progression/prestige_advancement.ts)."
     },
     "antiPatterns": [
       "Do not duplicate or bypass exports from src/rulesets/dnd35e/progression.ts."
@@ -2931,23 +2931,80 @@
       "Do not project passive scalingPools into ResourcePoolComponent entries."
     ]
   },
-  "src/rulesets/dnd35e/progression/prestige_casting.ts": {
+  "src/rulesets/dnd35e/progression/prestige_advancement.ts": {
     "domain": "D&D 3.5e: Character Builder, Progression & Ledger",
     "tier": "tier2_cartridge",
-    "responsibility": "Computes effective caster levels and spell slot tables when Prestige Classes advance existing base spellcasting classes.",
+    "responsibility": "Computes effective subsystem levels (spellcasting, psionics, martial maneuvers, shadow mysteries, truename utterances, binding, meldshaping) when Prestige Classes advance existing base classes.",
     "canonicalEntryPoints": [
       "getClassLevelRow",
       "buildHitDieTrackFromClass",
-      "PrestigeSpellcastingAdvancementSlot",
-      "getEligibleBaseCastingClassesForPrestige",
+      "PrestigeAdvancementSlot",
+      "resolveRowSubsystemSlotKeys",
+      "getEligiblePrestigeAdvancementSlots",
+      "computeEffectiveSubsystemClassLevel",
       "computeEffectiveClassCastingLevel"
     ],
     "ownershipBoundary": {
-      "includes": "Pure implementation and exports for src/rulesets/dnd35e/progression/prestige_casting.ts.",
-      "excludes": "External state mutation or unrelated subsystem logic."
+      "includes": "Generic multi-subsystem prestige advancement slot resolution and effective level computation.",
+      "excludes": "Class-specific spell list filtering or UI step rendering."
     },
     "antiPatterns": [
-      "Do not duplicate or bypass exports from src/rulesets/dnd35e/progression/prestige_casting.ts."
+      "Do not add spellcasting-only prestige advancement helpers outside prestige_advancement.ts."
+    ]
+  },
+  "src/rulesets/dnd35e/capabilities/capability_status_source.ts": {
+    "domain": "D&D 3.5e: Unified Capabilities & Effect Execution",
+    "tier": "tier2_cartridge",
+    "responsibility": "Acyclic resolver mapping active status effects back to their originating capability definition (spell, psionic, maneuver, shadow mystery, truename utterance).",
+    "canonicalEntryPoints": [
+      "CapabilityKind",
+      "ResolvedActiveStatusCapabilitySource",
+      "resolveActiveStatusCapabilitySource"
+    ],
+    "ownershipBoundary": {
+      "includes": "Read-only lookup of originating capability kind, definition, tags, and descriptor from active status metadata.",
+      "excludes": "Status mutation or effect execution (owned by capability_effect_bridge.ts)."
+    },
+    "antiPatterns": [
+      "Do not import maneuver or spell execution resolvers into capability_status_source.ts (must remain acyclic leaf helper)."
+    ]
+  },
+  "src/rulesets/dnd35e/capabilities/capability_action_economy.ts": {
+    "domain": "D&D 3.5e: Unified Capabilities & Effect Execution",
+    "tier": "tier2_cartridge",
+    "responsibility": "Rule #22 Validate->Commit action-budget gate shared across Spells, Psionics, Martial Maneuvers, and Recovery actions, including Dual Boost swift-action waivers.",
+    "canonicalEntryPoints": [
+      "CapabilityActionCost",
+      "CapabilityActionCostValidation",
+      "validateCapabilityActionCost",
+      "commitCapabilityActionCost"
+    ],
+    "ownershipBoundary": {
+      "includes": "Read-only action-budget validation and post-execution budget deduction across all D&D 3.5e capabilities.",
+      "excludes": "Effect execution or tactical deck card mutation (owned by capability_effect_bridge.ts and callers)."
+    },
+    "antiPatterns": [
+      "Do not duplicate action-budget validation/deduction helpers in maneuver_recovery.ts or spell/psionic resolvers."
+    ]
+  },
+  "src/rulesets/dnd35e/capabilities/capability_effect_bridge.ts": {
+    "domain": "D&D 3.5e: Unified Capabilities & Effect Execution",
+    "tier": "tier2_cartridge",
+    "responsibility": "Shared bridge translating unified capability descriptors (spells, psionics, maneuvers, mysteries, utterances) into synthetic spell payloads, AoE save/damage resolution, and immediate buff counters.",
+    "canonicalEntryPoints": [
+      "UnifiedCapabilitySpellDescriptor",
+      "buildSyntheticCapabilitySpell",
+      "UnifiedCapabilityAoESavePayload",
+      "ExecuteUnifiedCapabilityEffectsParams",
+      "executeUnifiedCapabilityEffects",
+      "applyImmediateManeuverBuffEffect"
+    ],
+    "ownershipBoundary": {
+      "includes": "Shared AoE save/damage execution, synthetic capability spell projection, and unified immediate buff counter application.",
+      "excludes": "Action-budget validation/commit (owned by capability_action_economy.ts) or tactical deck mutation."
+    },
+    "antiPatterns": [
+      "Do not duplicate AoE save/damage loops or mutate permanent statModifiers for timed counter buffs."
     ]
   },
   "src/rulesets/dnd35e/races.ts": {
@@ -3580,6 +3637,21 @@
     },
     "antiPatterns": [
       "Import ITEM_IDS from system_content_item_ids.ts outside shard aggregation."
+    ]
+  },
+  "src/rulesets/dnd35e/system_content_maneuver_ids.ts": {
+    "domain": "D&D 3.5e: Content Loading & Validation",
+    "tier": "tier2_cartridge",
+    "responsibility": "Canonical D&D 3.5e Martial Maneuver ID catalog imported by system_content_files.ts.",
+    "canonicalEntryPoints": [
+      "MANEUVER_IDS"
+    ],
+    "ownershipBoundary": {
+      "includes": "Alphabetical array of maneuver JSON IDs loaded by system_content_files.ts.",
+      "excludes": "Maneuver schema validation or combat initiation logic."
+    },
+    "antiPatterns": [
+      "Do not hardcode maneuver IDs in runtime resolvers outside system_content_maneuver_ids.ts."
     ]
   },
   "src/rulesets/dnd35e/system_content_psionic_ids.ts": {
@@ -4273,6 +4345,26 @@
       "Never roll raw d20 saves inline or re-implement failed_save_reroll loops outside saving_throw_resolver.ts."
     ]
   },
+  "src/rulesets/dnd35e/combat/maneuver_stance_helpers.ts": {
+    "domain": "D&D 3.5e: Tome of Battle — Initiators & Maneuvers",
+    "tier": "tier2_cartridge",
+    "responsibility": "Acyclic helpers computing martial stance capacity (including Dual Stance), distinct-discipline rules, and resolving active stance definitions from doctrine state.",
+    "canonicalEntryPoints": [
+      "MartialStanceRegistryContainer",
+      "MartialStanceCapacitySummary",
+      "resolveMartialStanceCapacity",
+      "validateMartialStanceDistinctDiscipline",
+      "resolveActiveMartialStancesFromDoctrine",
+      "resolveActiveMartialStanceDefinitions"
+    ],
+    "ownershipBoundary": {
+      "includes": "Stance capacity calculation, distinct-discipline validation, and live stance definition lookup.",
+      "excludes": "Stance initiation mutation or healing application (owned by maneuver_type_units.ts and maneuver_healing.ts)."
+    },
+    "antiPatterns": [
+      "Do not scatter stance capacity or active-stance lookups across combat resolvers."
+    ]
+  },
   "src/rulesets/dnd35e/combat/maneuver_healing.ts": {
     "domain": "D&D 3.5e: Tome of Battle — Initiators & Maneuvers",
     "tier": "tier2_cartridge",
@@ -4280,7 +4372,6 @@
     "canonicalEntryPoints": [
       "resolveSteelyResolveHealPriority",
       "applyDnD35eHealingToActor",
-      "resolveActiveMartialStanceDefinition",
       "selectBestHealingRecipient",
       "resolveActiveMartialStanceOnHitHeal"
     ],
@@ -4292,20 +4383,150 @@
       "Do not import combat_exchange_pipeline.ts or maneuver_resolver.ts into maneuver_healing.ts (must remain acyclic leaf helper)."
     ]
   },
+  "src/rulesets/dnd35e/combat/maneuver_counter_context.ts": {
+    "domain": "D&D 3.5e: Tome of Battle — Initiators & Maneuvers",
+    "tier": "tier2_cartridge",
+    "responsibility": "Collects reactor modifiers/overrides/tags, evaluates Counter Stance free stance swaps, provides leaf fallback math, and commits executed counter costs.",
+    "canonicalEntryPoints": [
+      "MartialCounterReactorContext",
+      "matchesCounterWindow",
+      "computeLeafCounterSkillBonus",
+      "computeLeafCounterMeleeAttackBonus",
+      "collectMartialCounterReactorContext",
+      "maybeApplyCounterStance",
+      "commitMartialCounterState"
+    ],
+    "ownershipBoundary": {
+      "includes": "Reactor context gathering, Counter Stance capacity-aware switching, and counter cost commits.",
+      "excludes": "Counter kind dispatch (owned by maneuver_counter_registry.ts) or prompt orchestration (owned by maneuver_counter_units.ts)."
+    },
+    "antiPatterns": [
+      "Do not read only rawDnd.statModifiers when computing Counter Stance capacity; include class/domain/feat modifiers and active status ruleOverrides."
+    ]
+  },
+  "src/rulesets/dnd35e/combat/maneuver_counter_registry.ts": {
+    "domain": "D&D 3.5e: Tome of Battle — Initiators & Maneuvers",
+    "tier": "tier2_cartridge",
+    "responsibility": "Exhaustive polymorphic MARTIAL_COUNTER_UNITS registry covering all 8 Tome of Battle counter execution families.",
+    "canonicalEntryPoints": [
+      "MartialCounterExecutionHooks",
+      "MartialCounterUnitContext",
+      "MartialCounterExecuteResult",
+      "MartialCounterUnit",
+      "MartialCounterEvaluationResult",
+      "MARTIAL_COUNTER_UNITS"
+    ],
+    "ownershipBoundary": {
+      "includes": "Self-contained counter unit validation and execution via MartialCounterExecutionHooks.",
+      "excludes": "Trigger-window scanning, auto-pause prompt raising, and card/budget commit (owned by maneuver_counter_units.ts)."
+    },
+    "antiPatterns": [
+      "Do not branch on specific counter maneuver IDs; dispatch through MARTIAL_COUNTER_UNITS keyed by counterProfile.counterKind."
+    ]
+  },
+  "src/rulesets/dnd35e/combat/maneuver_counter_units.ts": {
+    "domain": "D&D 3.5e: Tome of Battle — Initiators & Maneuvers",
+    "tier": "tier2_cartridge",
+    "responsibility": "Rule #22 Validate->Execute->Commit Martial Counter evaluators for incoming save and attack trigger windows plus deferred prompt replay.",
+    "canonicalEntryPoints": [
+      "evaluateSaveMartialCounters",
+      "evaluateAttackMartialCounters",
+      "executeDeferredMartialCounterOption"
+    ],
+    "ownershipBoundary": {
+      "includes": "Acyclic reactive Counter maneuver evaluation, Antimagic suppression, auto-pause prompt option building, and deferred replay execution.",
+      "excludes": "Saving throw core roll math (owned by saving_throw_resolver.ts) or attack exchange resolution (owned by combat_exchange_pipeline.ts)."
+    },
+    "antiPatterns": [
+      "Do not commit counter costs before unit.execute succeeds or while raising an auto_pause_prompt."
+    ]
+  },
+  "src/rulesets/dnd35e/combat/maneuver_recovery.ts": {
+    "domain": "D&D 3.5e: Tome of Battle — Initiators & Maneuvers",
+    "tier": "tier2_cartridge",
+    "responsibility": "Executes Tome of Battle deck recovery actions (Warblade swift+standard attack/flourish, Swordsage full-round single card, Adaptive Style full-round refresh all) and Psychic Renewal single-maneuver recovery.",
+    "canonicalEntryPoints": [
+      "DeckRecoveryActionOptions",
+      "DeckRecoveryActionResult",
+      "commitWarbladeDeckRecovery",
+      "executeDeckRecoveryAction",
+      "recoverSingleMartialManeuver"
+    ],
+    "ownershipBoundary": {
+      "includes": "Rule #22 action-budget and resource-pool validation plus TacticalDeck recovery mutations and deferred recovery commits.",
+      "excludes": "Maneuver initiation effects (owned by maneuver_type_units.ts)."
+    },
+    "antiPatterns": [
+      "Do not bypass capability_action_economy.ts or commit Warblade recovery before a deferred attack prompt resolves."
+    ]
+  },
+  "src/rulesets/dnd35e/combat/maneuver_initiation_helpers.ts": {
+    "domain": "D&D 3.5e: Tome of Battle — Initiators & Maneuvers",
+    "tier": "tier2_cartridge",
+    "responsibility": "Shared initiation context types, deck/IL lookup, action-cost gate, and maneuver stat bonus helpers for MANEUVER_TYPE_UNITS.",
+    "canonicalEntryPoints": [
+      "ManeuverInitiationOptions",
+      "ManeuverInitiationResult",
+      "ManeuverTypeExecutionContext",
+      "ManeuverTypeUnit",
+      "blockManeuverInitiation",
+      "resolveOwningDeckAndIl",
+      "checkInitiationActionCost",
+      "resolveMentalSaveAbilityMod",
+      "resolveManeuverStatBonus"
+    ],
+    "ownershipBoundary": {
+      "includes": "Shared leaf helpers and TypeScript interfaces for stance, boost, strike, and counter units.",
+      "excludes": "Combat strike execution or deck mutation (owned by maneuver_strike_unit.ts and maneuver_type_units.ts)."
+    },
+    "antiPatterns": [
+      "Do not duplicate deck ownership lookup or maneuver stat bonus resolution across maneuver units."
+    ]
+  },
+  "src/rulesets/dnd35e/combat/maneuver_strike_unit.ts": {
+    "domain": "D&D 3.5e: Tome of Battle — Initiators & Maneuvers",
+    "tier": "tier2_cartridge",
+    "responsibility": "Tome of Battle melee and AoE Strike maneuver execution unit enforcing Rule #22 Validate->Execute->Commit with deferred reaction preservation.",
+    "canonicalEntryPoints": [
+      "executeStrikeUnit"
+    ],
+    "ownershipBoundary": {
+      "includes": "Melee Strike overlay construction, deferred strike context forwarding, and AoE strike delegation to capability_effect_bridge.ts.",
+      "excludes": "Stance, boost, and counter initiation (owned by maneuver_type_units.ts)."
+    },
+    "antiPatterns": [
+      "Do not expend TacticalDeck cards or commit action budgets before resolveDnD35eMeleeAttack completes non-deferred."
+    ]
+  },
+  "src/rulesets/dnd35e/combat/maneuver_type_units.ts": {
+    "domain": "D&D 3.5e: Tome of Battle — Initiators & Maneuvers",
+    "tier": "tier2_cartridge",
+    "responsibility": "Polymorphic MANEUVER_TYPE_UNITS registry implementing stance, boost, strike delegation, and hotbar counter arming under Rule #22.",
+    "canonicalEntryPoints": [
+      "MANEUVER_TYPE_UNITS",
+      "dispatchManeuverTypeUnit"
+    ],
+    "ownershipBoundary": {
+      "includes": "Type-dispatched stance capacity/distinct-discipline checks, boost status/effect application, hotbar counter reaction arming, and strike delegation.",
+      "excludes": "Off-turn reactive counter triggers (owned by maneuver_counter_units.ts) or recovery actions (owned by maneuver_recovery.ts)."
+    },
+    "antiPatterns": [
+      "Do not duplicate AoE save/damage loops or action-budget consumption outside capability_effect_bridge.ts and capability_action_economy.ts."
+    ]
+  },
   "src/rulesets/dnd35e/combat/maneuver_resolver.ts": {
     "domain": "D&D 3.5e: Tome of Battle — Initiators & Maneuvers",
     "tier": "tier2_cartridge",
-    "responsibility": "Executes Tome of Battle martial strike and stance initiations against creatures or structural objects through the live combat pipeline and TacticalDeck expenditure.",
+    "responsibility": "Thin facade validating maneuver initiationCondition gates and delegating execution to polymorphic MANEUVER_TYPE_UNITS while re-exporting healing and recovery helpers.",
     "canonicalEntryPoints": [
-      "ManeuverInitiationOptions",
       "executeDnD35eManeuverInitiation"
     ],
     "ownershipBoundary": {
-      "includes": "Coordinating strike overlays (extra dice, DR/hardness bypass, on-hit status, on-hit healing), object durability strikes, and stance switching.",
-      "excludes": "Core combat strike damage pipeline internals (owned by combat_exchange_pipeline.ts)."
+      "includes": "Canonical public entry point for maneuver initiation, healing, and recovery re-exports.",
+      "excludes": "Inline maneuver type logic or core combat strike damage pipeline internals."
     },
     "antiPatterns": [
-      "Do not branch on specific maneuver IDs; read declarative strike/stance profiles from maneuver JSON definitions."
+      "Do not branch on specific maneuver IDs; read declarative strike/boost/counter/stance profiles from maneuver JSON definitions."
     ]
   },
   "src/rulesets/dnd35e/types/system/incarnum_system.types.ts": {

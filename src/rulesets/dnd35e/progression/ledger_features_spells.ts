@@ -2,7 +2,11 @@ import { isSpellAlignmentAllowedForActor } from '../builder/builder_spells.ts';
 import { resolveClassSpellAcquisitionMode } from '../magic/spell_acquisition_mode.ts';
 import { collectActorDomainSpellIds } from '../magic/spellbook_slots.ts';
 import { collectClassFeaturesUpToLevel, computeEffectiveClassCastingLevel, getClassLevelRow } from '../progression.ts';
-import { isActivationConditionMet, parseParameterizedFeatId } from '../effect_bundle.ts';
+import {
+  isActivationConditionMet,
+  parseParameterizedFeatId,
+  resolveClassFeatureParameterizedDetail
+} from '../effect_bundle.ts';
 import { DND35E_FEATURE_TAG, DND35E_TRAIT_TAG } from '../constants/protocol_keys.constants.ts';
 import type {
   DnD35Alignment,
@@ -44,7 +48,8 @@ export function collectActiveClassFeaturesAndPools(
   feats: ReadonlyArray<string> = [],
   featRegistry?: Readonly<Record<string, DnD35FeatDefinition>>,
   totalHdOverride?: number,
-  classFeatureSelections: ReadonlyArray<string> = []
+  classFeatureSelections: ReadonlyArray<string> = [],
+  classFeatureChoiceValues?: Readonly<Record<string, string>>
 ): AggregatedClassFeaturesAndPools {
   const grantedTags = new Set<string>();
   const hasLiterateClass = tracks.some((t) => {
@@ -74,7 +79,9 @@ export function collectActiveClassFeaturesAndPools(
     const trackFeatures = [...levelFeatures, ...chosenFeatures];
     for (const featId of trackFeatures) {
       if (suppressedBundleIds.includes(featId)) continue;
-      const detail = classDef.featureDetails[featId];
+      const rawDetail = classDef.featureDetails[featId];
+      const chosenValue = classFeatureChoiceValues?.[featId];
+      const detail = rawDetail ? resolveClassFeatureParameterizedDetail(rawDetail, chosenValue) : undefined;
       if (detail?.activationCondition) {
         const checksLiteracy =
           detail.activationCondition.selfTagsNone?.some((t) => t.startsWith('trait:')) ||
@@ -95,6 +102,9 @@ export function collectActiveClassFeaturesAndPools(
         activeFeatureIds.push(featId);
       }
 
+      if (rawDetail?.parameterizedChoice && chosenValue) {
+        grantedTags.add(`${DND35E_FEATURE_TAG.ClassFeatureChoicePrefix}${featId}:${chosenValue}`);
+      }
       for (const tag of detail?.grantedTags ?? []) {
         grantedTags.add(tag);
       }
@@ -342,7 +352,7 @@ export function buildActorSpellbooksByClass(
           continue;
         }
         const advancesThisClass =
-          rec.classId === classDef.id || (rec.advancedSpellcastingClassIds?.includes(classDef.id) ?? false);
+          rec.classId === classDef.id || Object.values(rec.advancedPrestigeTargets ?? {}).includes(classDef.id);
         if (advancesThisClass) {
           for (const spId of rec.learnedSpells) {
             const spDef = sysContent.spells[spId];

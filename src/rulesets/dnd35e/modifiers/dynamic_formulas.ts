@@ -20,6 +20,7 @@ export interface DynamicFormulaRuntimeContext {
   readonly pointAllocations?: PointAllocationComponent | undefined;
   readonly currentTurn?: number | undefined;
   readonly ruleOverrides?: ReadonlyArray<DnD35RuleOverrideEntry> | undefined;
+  readonly readiedManeuverIds?: ReadonlyArray<string> | undefined;
 }
 
 /**
@@ -506,6 +507,30 @@ export function resolveDynamicModifierValues(
         const formula = mod.valueFormula;
         const il = computeActorInitiatorLevel(dndData, sysContent ?? undefined);
         let computed = Math.trunc(il * (formula.multiplier ?? 1) + (formula.flatOffset ?? 0));
+        if (formula.min !== undefined) {
+          computed = Math.max(formula.min, computed);
+        }
+        if (formula.maxCap !== undefined) {
+          computed = Math.min(formula.maxCap, computed);
+        }
+        return computed === mod.value ? mod : { ...mod, value: computed };
+      }
+      case 'distinct_readied_maneuver_disciplines': {
+        const formula = mod.valueFormula;
+        const candidateIds = new Set<string>(
+          runtimeContext?.readiedManeuverIds ?? [
+            ...(dndData.readiedManeuvers ?? []),
+            ...Object.values(dndData.readiedManeuversByClass ?? {}).flat()
+          ]
+        );
+        const disciplines = new Set<string>();
+        for (const mId of candidateIds) {
+          const disc = sysContent?.maneuvers?.[mId]?.discipline;
+          if (disc) {
+            disciplines.add(disc);
+          }
+        }
+        let computed = Math.trunc(disciplines.size * (formula.multiplier ?? 1) + (formula.flatOffset ?? 0));
         if (formula.min !== undefined) {
           computed = Math.max(formula.min, computed);
         }

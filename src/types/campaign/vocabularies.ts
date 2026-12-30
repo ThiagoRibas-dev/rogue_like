@@ -220,7 +220,7 @@ export const TacticalDoctrineComponentSchema = z.object({
   whirlingFrenzy: z.boolean().optional(),
   gripMode: z.enum(['one_handed', 'two_handed', 'double_weapon_twf']).optional(),
   settings: z.record(z.string(), z.union([z.boolean(), z.number(), z.string()])).optional(),
-  activeStanceGroups: z.record(z.string().min(1), z.string().min(1)).optional(),
+  activeStanceGroups: z.record(z.string().min(1), z.array(z.string().min(1))).optional(),
   triggeredUsesThisRound: z.record(z.string(), z.number().int().nonnegative()).optional(),
   reactionPolicies: z
     .record(

@@ -8,6 +8,7 @@ import {
   validateSpecialistSchoolSelection
 } from '../../../../rulesets/dnd35e/character_builder.ts';
 import { isAlignmentWithinOneStep } from '../../../../rulesets/dnd35e/combat/invariant_scaling.ts';
+import { resolveParameterizedClassFeatureOptions } from '../../../../rulesets/dnd35e/effect_bundle.ts';
 import { getCanonicalBaseWeapons } from '../../../../rulesets/dnd35e/equipment_physics.ts';
 import type { DnD35SpellSchool } from '../../../../rulesets/dnd35e/types/dnd35e.types.ts';
 import type {
@@ -313,6 +314,37 @@ export function CharBuilderClassOptions({
           </div>
         </>
       ) : null}
+
+      {activeFeatures.map((fId) => {
+        const detail = activeCls.featureDetails[fId];
+        if (!detail?.parameterizedChoice) return null;
+        const options = resolveParameterizedClassFeatureOptions(detail, activeCls, draft.classFeatureChoiceValues);
+        const curVal = draft.classFeatureChoiceValues?.[fId];
+        return (
+          <div key={`param-${fId}`} className="ui-dnd-card-list">
+            <div className="ui-dnd-subbanner">{detail.parameterizedChoice.label ?? detail.name}</div>
+            <div className="ui-dnd-chip-row">
+              {options.map((opt) => (
+                <Chip
+                  key={opt}
+                  active={curVal === opt}
+                  onClick={() =>
+                    onUpdateDraft({
+                      ...draft,
+                      classFeatureChoiceValues: {
+                        ...(draft.classFeatureChoiceValues ?? {}),
+                        [fId]: opt
+                      }
+                    })
+                  }
+                >
+                  {opt}
+                </Chip>
+              ))}
+            </div>
+          </div>
+        );
+      })}
     </div>
   );
 }

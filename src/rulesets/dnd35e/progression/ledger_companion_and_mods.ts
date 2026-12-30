@@ -139,6 +139,7 @@ export function rebuildActorLedgerStatModifiers(params: {
   readonly activeTags: ReadonlyArray<string>;
   readonly rebuiltFeats: ReadonlyArray<string>;
   readonly classFeatureSelections?: ReadonlyArray<string> | undefined;
+  readonly classFeatureChoiceValues?: Readonly<Record<string, string>> | undefined;
   readonly skillRanks: Readonly<Record<string, number>>;
   readonly learnedSkillTricks: ReadonlyArray<string>;
   readonly favoredEnemies: ReadonlyArray<{ readonly creatureType: string; readonly bonus: number }>;
@@ -166,6 +167,7 @@ export function rebuildActorLedgerStatModifiers(params: {
     activeTags,
     rebuiltFeats,
     classFeatureSelections,
+    classFeatureChoiceValues,
     skillRanks,
     learnedSkillTricks,
     favoredEnemies,
@@ -199,7 +201,8 @@ export function rebuildActorLedgerStatModifiers(params: {
     activeTags,
     effectiveTradedPowers,
     domainGrantSources,
-    classFeatureSelections
+    classFeatureSelections,
+    classFeatureChoiceValues
   );
   const favoredEnemyOwnerTrack = nextTracks.find((t) => {
     const cls = sysContent.classes[t.trackId];

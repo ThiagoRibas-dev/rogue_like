@@ -61,6 +61,18 @@ export interface DnD35ResolvedActorStats {
   readonly energyResistances?: Readonly<Record<string, number>> | undefined;
 }
 
+/** Canonical Prestige Class advancement subsystem slot keys across all D&D 3.5e subsystems. */
+export type PrestigeAdvancementSlotKey =
+  | 'arcane'
+  | 'divine'
+  | 'any_spellcasting'
+  | 'martial_initiator'
+  | 'psionics'
+  | 'shadow_magic'
+  | 'pact_binding'
+  | 'truenaming'
+  | 'incarnum';
+
 /**
  * Chronological ledger entry for a single Character Level (1..20) on an actor.
  * Enables exact multiclass interleaving, retroactive CON HP recalculation, and O(1) permanent level drain rollback.
@@ -78,13 +90,14 @@ export interface DnD35CharacterLevelRecord {
   readonly selectedFeats: ReadonlyArray<string>;
   readonly selectedAcfs: ReadonlyArray<string>;
   readonly learnedSpells: ReadonlyArray<string>;
-  readonly advancedSpellcastingClassIds?: ReadonlyArray<string> | undefined;
+  readonly advancedPrestigeTargets?: Readonly<Partial<Record<PrestigeAdvancementSlotKey, string>>> | undefined;
   readonly learnedSpellsByClass?: Readonly<Record<string, ReadonlyArray<string>>> | undefined;
   readonly combatStyle?: 'archery' | 'two_weapon' | undefined;
   readonly favoredEnemyAdded?: string | undefined;
   readonly favoredEnemyBoosted?: string | undefined;
   readonly rogueSpecialAbility?: string | undefined;
   readonly classFeatureSelections?: ReadonlyArray<string> | undefined;
+  readonly classFeatureChoiceValues?: Readonly<Record<string, string>> | undefined;
   readonly deityId?: string | undefined;
   readonly deityOfferedDomains?: ReadonlyArray<string> | undefined;
   readonly deityFavoredWeaponId?: string | undefined;
@@ -292,6 +305,7 @@ export interface DnD35EntityData {
   readonly spellbooksByClass?: Readonly<Record<string, DnD35ClassSpellbookState>> | undefined;
   readonly scalingPools?: Readonly<Record<string, number>> | undefined;
   readonly activeClassFeatures?: ReadonlyArray<string> | undefined;
+  readonly classFeatureChoiceValues?: Readonly<Record<string, string>> | undefined;
   readonly spentLiteracySkillPoints?: boolean | undefined;
   readonly enforceMulticlassXpPenalty?: boolean | undefined;
   readonly levelHistory?: ReadonlyArray<DnD35CharacterLevelRecord> | undefined;

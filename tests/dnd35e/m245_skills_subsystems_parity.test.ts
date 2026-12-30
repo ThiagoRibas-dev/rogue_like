@@ -113,7 +113,7 @@ function setActiveMartialStance(state: GameState, entityId: EntityId, stanceId: 
     type: ComponentType.TacticalDoctrine,
     activeStanceGroups: {
       ...(existing?.activeStanceGroups ?? {}),
-      [DND35E_MANEUVER_KEY.StanceGroupMartial]: stanceId
+      [DND35E_MANEUVER_KEY.StanceGroupMartial]: [stanceId]
     },
     ...(existing?.designatedOpponentId !== undefined ? { designatedOpponentId: existing.designatedOpponentId } : {})
   });

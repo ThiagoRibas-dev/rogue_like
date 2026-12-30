@@ -12,7 +12,7 @@ import {
 import type { EntityId, GameState } from '../../../types/game-state.types.ts';
 import { evaluateDnD35eEntityDAG, type DnD35EntityDAGResult } from '../cartridge/dnd35e_dag_adapter.ts';
 import { canMakeAttackOfOpportunity, consumeAttackOfOpportunity } from '../action_economy.ts';
-import { DND35E_FEATURE_TAG, DND35E_RULE_KEY } from '../constants/protocol_keys.constants.ts';
+import { DND35E_COMBAT_EFFECT_TAG, DND35E_FEATURE_TAG, DND35E_RULE_KEY } from '../constants/protocol_keys.constants.ts';
 import { isTargetWithinMeleeReach } from '../spatial/footprint_resolver.ts';
 import { getDnD35EntityData, setDnD35EntityData } from '../srd_registry.ts';
 import type { DnD35EntityData } from '../types/dnd35e.types.ts';
@@ -36,6 +36,7 @@ export type OpportunistStrikeExecutor = (params: {
   readonly cleavesUsedThisTurn: number;
   readonly forcedAttackRoll?: number | undefined;
   readonly isOpportunistReaction?: boolean | undefined;
+  readonly attackEffectTags?: ReadonlyArray<string> | undefined;
 }) => { readonly state: GameState; readonly defenderHpRemaining: number };
 
 /**
@@ -83,7 +84,7 @@ export function resolveOpportunistFollowups(params: {
     }
 
     const candEval = evaluateDnD35eEntityDAG(runningState, candId, {
-      effectTags: [DND35E_FEATURE_TAG.OpportunistActionTag]
+      effectTags: [DND35E_FEATURE_TAG.OpportunistActionTag, DND35E_COMBAT_EFFECT_TAG.AttackAoo]
     });
     if (!candEval || !candEval.canAttack) continue;
     const ruleOverrides = candEval.ruleOverrides ?? [];
@@ -137,6 +138,7 @@ export function resolveOpportunistFollowups(params: {
       defenderHpRemaining: hpRemaining,
       cleavesUsedThisTurn: 0,
       isOpportunistReaction: true,
+      attackEffectTags: [DND35E_FEATURE_TAG.OpportunistActionTag, DND35E_COMBAT_EFFECT_TAG.AttackAoo],
       ...(params.forcedAttackRoll !== undefined ? { forcedAttackRoll: params.forcedAttackRoll } : {})
     });
     runningState = oppRes.state;

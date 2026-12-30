@@ -15,7 +15,7 @@ import {
 import { evaluateDnD35eEntityDAG } from '../../../src/rulesets/dnd35e/dnd35e_ruleset.ts';
 import {
   computeEffectiveClassCastingLevel,
-  getEligibleBaseCastingClassesForPrestige
+  getEligiblePrestigeAdvancementSlots
 } from '../../../src/rulesets/dnd35e/progression.ts';
 import {
   getDnD35EntityData,
@@ -477,7 +477,7 @@ describe('Milestone 112.9: Declarative Multiclass Composition, 3-Horizon Stat Pi
 
     // 5. Mystic Theurge advances both an arcane target and a divine target explicitly
     const mtClass = sys.classes['mystic_theurge']!;
-    const mtSlots = getEligibleBaseCastingClassesForPrestige(preMtData.tracks, mtClass, 1, sys.classes);
+    const mtSlots = getEligiblePrestigeAdvancementSlots(preMtData.tracks, mtClass, 1, sys.classes);
     expect(mtSlots.length).toBe(2);
     expect(mtSlots[0]?.slotKey).toBe('arcane');
     expect(mtSlots[0]?.eligibleClassIds).toEqual(['wizard', 'sorcerer']);
@@ -494,7 +494,7 @@ describe('Milestone 112.9: Declarative Multiclass Composition, 3-Horizon Stat Pi
         addedSkillRanks: {},
         selectedFeats: [],
         learnedSpells: [],
-        advancedSpellcastingClassIds: ['wizard', 'cleric'],
+        advancedPrestigeTargets: { arcane: 'wizard', divine: 'cleric' },
         learnedSpellsByClass: { wizard: ['cause_fear'] } // only 1 picked instead of 2!
       },
       'spells:wizard',
@@ -510,7 +510,7 @@ describe('Milestone 112.9: Declarative Multiclass Composition, 3-Horizon Stat Pi
         addedSkillRanks: {},
         selectedFeats: [],
         learnedSpells: [],
-        advancedSpellcastingClassIds: ['wizard', 'cleric'],
+        advancedPrestigeTargets: { arcane: 'wizard', divine: 'cleric' },
         learnedSpellsByClass: { wizard: ['cause_fear', 'ray_of_enfeeblement'] }
       },
       'spells:wizard',
@@ -525,7 +525,7 @@ describe('Milestone 112.9: Declarative Multiclass Composition, 3-Horizon Stat Pi
       addedSkillRanks: { concentration: 1, spellcraft: 1, knowledge_arcana: 1, knowledge_religion: 1 },
       selectedFeats: [],
       learnedSpells: [],
-      advancedSpellcastingClassIds: ['wizard', 'cleric'],
+      advancedPrestigeTargets: { arcane: 'wizard', divine: 'cleric' },
       learnedSpellsByClass: { wizard: ['cause_fear', 'ray_of_enfeeblement'] }
     });
     expect(mtResult.success).toBe(true);

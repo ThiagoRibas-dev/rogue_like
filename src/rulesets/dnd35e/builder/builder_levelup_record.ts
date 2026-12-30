@@ -47,8 +47,8 @@ export function buildLevelUpRecordAndUpdatedHistory(
     ...(choice.favoredEnemyBoosted !== undefined ? { favoredEnemyBoosted: choice.favoredEnemyBoosted } : {}),
     ...(choice.rogueSpecialAbility !== undefined ? { rogueSpecialAbility: choice.rogueSpecialAbility } : {}),
     ...(choice.animalCompanionId !== undefined ? { animalCompanionId: choice.animalCompanionId } : {}),
-    ...(choice.advancedSpellcastingClassIds !== undefined
-      ? { advancedSpellcastingClassIds: choice.advancedSpellcastingClassIds }
+    ...(choice.advancedPrestigeTargets !== undefined && Object.keys(choice.advancedPrestigeTargets).length > 0
+      ? { advancedPrestigeTargets: choice.advancedPrestigeTargets }
       : {}),
     ...(choice.learnedSpellsByClass !== undefined ? { learnedSpellsByClass: choice.learnedSpellsByClass } : {}),
     ...(choice.addedDomains !== undefined && choice.addedDomains.length > 0
@@ -102,6 +102,9 @@ export function buildLevelUpRecordAndUpdatedHistory(
       : {}),
     ...(choice.bonusSpellSlotsByClass !== undefined && Object.keys(choice.bonusSpellSlotsByClass).length > 0
       ? { bonusSpellSlotsByClass: choice.bonusSpellSlotsByClass }
+      : {}),
+    ...(choice.classFeatureChoiceValues !== undefined && Object.keys(choice.classFeatureChoiceValues).length > 0
+      ? { classFeatureChoiceValues: choice.classFeatureChoiceValues }
       : {})
   };
 

@@ -4,11 +4,13 @@ import { ComponentType } from '../../../types/components.types.ts';
 import type { EntityId, GameState } from '../../../types/game-state.types.ts';
 import { evaluateDnD35eEntityDAG, type DnD35EntityDAGResult } from '../cartridge/dnd35e_dag_adapter.ts';
 import {
+  DND35E_FEATURE_TAG,
   DND35E_RULE_KEY,
   DND35E_TAG_PREFIX,
   DR_BYPASS_KEY,
   hasBypassTag
 } from '../constants/protocol_keys.constants.ts';
+import { resolveTypedModifiers } from '../modifiers/stacking_engine.ts';
 import { SIZE_METRICS } from '../spatial/grid_geometry.ts';
 import type { DnD35DamageType, DnD35EntityData } from '../types/dnd35e.types.ts';
 import { resolveAttackRoll, type AttackResolutionResult } from './attack_roll.ts';
@@ -69,6 +71,9 @@ export function resolveStrikeExchangeRollPhase(params: {
   readonly targetFlatFootedForStrike?: boolean | undefined;
   readonly attackerUnseenByDefender?: boolean | undefined;
   readonly attackBonusOffset?: number | undefined;
+  readonly attackEffectTags?: ReadonlyArray<string> | undefined;
+  readonly isFlanking?: boolean | undefined;
+  readonly defenseAcFloor?: number | undefined;
 }): StrikeRollPhaseOutcome {
   const {
     attackerId,
@@ -92,7 +97,10 @@ export function resolveStrikeExchangeRollPhase(params: {
     dealsNoHpDamage,
     targetFlatFootedForStrike,
     attackerUnseenByDefender,
-    attackBonusOffset
+    attackBonusOffset,
+    attackEffectTags,
+    isFlanking,
+    defenseAcFloor
   } = params;
   let runningState = params.state;
 
@@ -138,7 +146,8 @@ export function resolveStrikeExchangeRollPhase(params: {
     ? Math.min(defenderEval.dagResult.acBreakdown.touchAC, defenderEval.dagResult.acBreakdown.flatFootedAC)
     : brilliantAdjustedDefenderEval.dagResult.acBreakdown.flatFootedAC;
   const denyDefenderDexForStrike = targetFlatFootedForStrike === true || attackerUnseenByDefender === true;
-  const targetAC = denyDefenderDexForStrike ? Math.min(baseTargetAC, flatFootedTargetAC) : baseTargetAC;
+  const computedTargetAC = denyDefenderDexForStrike ? Math.min(baseTargetAC, flatFootedTargetAC) : baseTargetAC;
+  const targetAC = defenseAcFloor !== undefined ? Math.max(computedTargetAC, defenseAcFloor) : computedTargetAC;
 
   const isIncorporealWithoutGhostTouch =
     defenderSelfTags.includes(`${DND35E_TAG_PREFIX.Subtype}incorporeal`) &&
@@ -158,6 +167,62 @@ export function resolveStrikeExchangeRollPhase(params: {
   runningState = strikeBonuses.state;
   const targetGrantedAtkBonus = strikeBonuses.targetGrantedAttackBonus;
   const targetGrantedDmgBonus = strikeBonuses.targetGrantedDamageBonus;
+
+  const critConfirmMods = (attackerEval.statModifiers ?? []).filter((m) => m.targetStat === 'crit_confirm');
+  const critConfirmBonus =
+    critConfirmMods.length > 0
+      ? resolveTypedModifiers(critConfirmMods, {
+          selfTags: attackerSelfTags,
+          targetTags: defenderSelfTags,
+          ...(attackEffectTags !== undefined ? { effectTags: attackEffectTags } : {})
+        })
+      : 0;
+
+  // Marginal flanked / flat-footed damage bonus (e.g., Warblade Battle Cunning): evaluate delta against
+  // contextual combat tags not already present on defenderSelfTags so pre-tagged flat-footed targets never double-count.
+  const defenderHasUncanny =
+    defenderSelfTags.includes(DND35E_FEATURE_TAG.UncannyDodge) ||
+    defenderSelfTags.includes(DND35E_FEATURE_TAG.ImprovedUncannyDodge);
+  const contextualTargetTags: string[] = [...defenderSelfTags];
+  if (isFlanking === true) {
+    if (!contextualTargetTags.includes('target:flanked')) contextualTargetTags.push('target:flanked');
+    if (!contextualTargetTags.includes('status:flanked')) contextualTargetTags.push('status:flanked');
+  }
+  if (denyDefenderDexForStrike && !defenderHasUncanny) {
+    if (!contextualTargetTags.includes('condition:flat_footed')) contextualTargetTags.push('condition:flat_footed');
+  }
+  let marginalContextualDamageBonus = 0;
+  if (contextualTargetTags.length > defenderSelfTags.length) {
+    const damageMods = (attackerEval.statModifiers ?? []).filter((m) => m.targetStat === 'damage');
+    if (damageMods.length > 0) {
+      const baseDmg = resolveTypedModifiers(damageMods, {
+        selfTags: attackerSelfTags,
+        targetTags: defenderSelfTags,
+        ...(attackEffectTags !== undefined ? { effectTags: attackEffectTags } : {})
+      });
+      const contextDmg = resolveTypedModifiers(damageMods, {
+        selfTags: attackerSelfTags,
+        targetTags: contextualTargetTags,
+        ...(attackEffectTags !== undefined ? { effectTags: attackEffectTags } : {})
+      });
+      marginalContextualDamageBonus += contextDmg - baseDmg;
+    }
+    const strikeDamageMods = (attackerEval.statModifiers ?? []).filter((m) => m.targetStat === 'strike_damage');
+    if (strikeDamageMods.length > 0) {
+      const baseStrikeDmg = resolveTypedModifiers(strikeDamageMods, {
+        selfTags: attackerSelfTags,
+        targetTags: defenderSelfTags,
+        ...(attackEffectTags !== undefined ? { effectTags: attackEffectTags } : {})
+      });
+      const contextStrikeDmg = resolveTypedModifiers(strikeDamageMods, {
+        selfTags: attackerSelfTags,
+        targetTags: contextualTargetTags,
+        ...(attackEffectTags !== undefined ? { effectTags: attackEffectTags } : {})
+      });
+      marginalContextualDamageBonus += contextStrikeDmg - baseStrikeDmg;
+    }
+  }
+
   const effectiveRollAttackBonus =
     effectiveAttackBonus +
     smiteCtx.smiteAttackBonus +
@@ -169,13 +234,15 @@ export function resolveStrikeExchangeRollPhase(params: {
     strike.doctrineDamageBonus +
     strike.flatDamageBonus +
     smiteCtx.smiteDamageBonus +
-    targetGrantedDmgBonus;
+    targetGrantedDmgBonus +
+    marginalContextualDamageBonus;
   const hasBlindFight = attackerEval.hasBlindFight;
   const effectiveNonVisualMiss = nonVisualMissChance ?? 0;
   const canRerollNonVisualMissChance = smiteCtx.rerollIncorporealMissChance && isIncorporealWithoutGhostTouch;
 
   let rollResult = resolveAttackRoll({
     attackBonus: effectiveRollAttackBonus,
+    ...(critConfirmBonus !== 0 ? { critConfirmBonus } : {}),
     targetAC,
     weaponDice: strike.weaponDice,
     strModifier: 0,
@@ -208,6 +275,7 @@ export function resolveStrikeExchangeRollPhase(params: {
     retryRoll: (bonusDelta) =>
       resolveAttackRoll({
         attackBonus: effectiveRollAttackBonus + bonusDelta,
+        ...(critConfirmBonus !== 0 ? { critConfirmBonus } : {}),
         targetAC,
         weaponDice: strike.weaponDice,
         strModifier: 0,

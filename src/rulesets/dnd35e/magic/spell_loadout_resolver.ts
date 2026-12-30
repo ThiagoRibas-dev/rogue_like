@@ -1,7 +1,7 @@
 import { rng } from '../../../core/rng.ts';
 import { isSpellAlignmentAllowedForActor } from '../builder/builder_spell_eligibility.ts';
 import { resolveSpellLevelForActorClass } from '../progression/ledger_features_spells.ts';
-import { getClassLevelRow } from '../progression/prestige_casting.ts';
+import { getClassLevelRow } from '../progression/prestige_advancement.ts';
 import type { DnD35Alignment, DnD35SpellSchool } from '../types/dnd35e.types.ts';
 import type {
   DnD35ClassDefinition,

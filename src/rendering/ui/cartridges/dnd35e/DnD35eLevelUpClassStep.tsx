@@ -5,15 +5,20 @@
 import type { JSX } from 'preact';
 import { hasRaceRacialHitDice } from '../../../../rulesets/dnd35e/builder/builder_ecl.ts';
 import { type LevelUpChoice, resolveClassOrRacialHdDefinition } from '../../../../rulesets/dnd35e/character_builder.ts';
+import { resolveParameterizedClassFeatureOptions } from '../../../../rulesets/dnd35e/effect_bundle.ts';
 import { evaluatePrerequisiteAST, type PrerequisiteEvalContext } from '../../../../rulesets/dnd35e/prerequisites.ts';
 import {
   buildHitDieTrackFromClass,
   calculateMulticlassXpMultiplier,
   collectClassFeaturesUpToLevel,
   getClassLevelRow,
-  type getEligibleBaseCastingClassesForPrestige
+  type getEligiblePrestigeAdvancementSlots
 } from '../../../../rulesets/dnd35e/progression.ts';
-import { ALL_ABILITY_IDS, type DnD35EntityData } from '../../../../rulesets/dnd35e/types/dnd35e.types.ts';
+import {
+  ALL_ABILITY_IDS,
+  type DnD35EntityData,
+  type PrestigeAdvancementSlotKey
+} from '../../../../rulesets/dnd35e/types/dnd35e.types.ts';
 import type {
   DnD35ClassDefinition,
   DnD35SystemContent
@@ -31,8 +36,8 @@ export interface DnD35eLevelUpClassStepProps {
   readonly activeCls: DnD35ClassDefinition;
   readonly nextClassLevel: number;
   readonly newTotalHd: number;
-  readonly prestigeSlots: ReturnType<typeof getEligibleBaseCastingClassesForPrestige>;
-  readonly effectivePrestigeTargets: ReadonlyArray<string>;
+  readonly prestigeSlots: ReturnType<typeof getEligiblePrestigeAdvancementSlots>;
+  readonly effectivePrestigeTargets: Readonly<Partial<Record<PrestigeAdvancementSlotKey, string>>>;
   readonly draft: LevelUpChoice;
   readonly sys: DnD35SystemContent;
   readonly onUpdateDraft: (next: LevelUpChoice) => void;
@@ -173,7 +178,7 @@ export function DnD35eLevelUpClassStep({
                     selectedFeats: [],
                     selectedAcfs: [],
                     learnedSpells: [],
-                    advancedSpellcastingClassIds: [],
+                    advancedPrestigeTargets: {},
                     learnedSpellsByClass: {}
                   });
                 }}
@@ -238,9 +243,9 @@ export function DnD35eLevelUpClassStep({
         ) : null}
 
         {prestigeSlots.map((slot, slotIdx) => {
-          const curTarget = effectivePrestigeTargets[slotIdx];
+          const curTarget = effectivePrestigeTargets[slot.slotKey];
           return (
-            <div key={`${slot.label}-${slotIdx}`} className="ui-dnd-card-list">
+            <div key={`${slot.slotKey}-${slotIdx}`} className="ui-dnd-card-list">
               <div className="ui-dnd-subbanner">{slot.label}</div>
               <div className="ui-dnd-chip-row">
                 {slot.eligibleClassIds.map((candId) => (
@@ -248,9 +253,13 @@ export function DnD35eLevelUpClassStep({
                     key={candId}
                     active={curTarget === candId}
                     onClick={() => {
-                      const nextTargets = [...effectivePrestigeTargets];
-                      nextTargets[slotIdx] = candId;
-                      onUpdateDraft({ ...draft, advancedSpellcastingClassIds: nextTargets });
+                      onUpdateDraft({
+                        ...draft,
+                        advancedPrestigeTargets: {
+                          ...effectivePrestigeTargets,
+                          [slot.slotKey]: candId
+                        }
+                      });
                     }}
                   >
                     {sys.classes[candId]?.name ?? candId}
@@ -376,6 +385,41 @@ export function DnD35eLevelUpClassStep({
             </div>
           </>
         ) : null}
+
+        {newFeatures.map((fId) => {
+          const detail = activeCls.featureDetails[fId];
+          if (!detail?.parameterizedChoice) return null;
+          const priorAndDraftChoices: Record<string, string> = {
+            ...(dndData.classFeatureChoiceValues ?? {}),
+            ...(draft.classFeatureChoiceValues ?? {})
+          };
+          const options = resolveParameterizedClassFeatureOptions(detail, activeCls, priorAndDraftChoices);
+          const curVal = draft.classFeatureChoiceValues?.[fId];
+          return (
+            <div key={`param-${fId}`} className="ui-dnd-card-list">
+              <div className="ui-dnd-subbanner">{detail.parameterizedChoice.label ?? detail.name}</div>
+              <div className="ui-dnd-chip-row">
+                {options.map((opt) => (
+                  <Chip
+                    key={opt}
+                    active={curVal === opt}
+                    onClick={() =>
+                      onUpdateDraft({
+                        ...draft,
+                        classFeatureChoiceValues: {
+                          ...(draft.classFeatureChoiceValues ?? {}),
+                          [fId]: opt
+                        }
+                      })
+                    }
+                  >
+                    {opt}
+                  </Chip>
+                ))}
+              </div>
+            </div>
+          );
+        })}
       </div>
     </div>
   );

@@ -46,8 +46,10 @@
         "tiger_claw",
         "white_raven"
       ],
-      "refreshPolicy": "action_recovery",
+      "refreshPolicy": "full_recovery_swift_attack",
       "fullInitiatorProgression": true,
+      "initiatorLevelMode": "base_class",
+      "deckMode": "standalone",
       "maneuversKnownByLevel": {
         "1": 3,
         "2": 4,
@@ -145,7 +147,7 @@
             "type": "insight",
             "condition": {
               "selfTagsNone": [
-                "status:cond_flat_footed"
+                "condition:flat_footed"
               ]
             }
           }
@@ -175,7 +177,20 @@
         "id": "battle_ardor",
         "name": "Battle Ardor",
         "category": "ex",
-        "description": "Add Intelligence bonus on rolls to confirm critical hits."
+        "description": "Add Intelligence bonus (minimum +0) on rolls to confirm critical hits.",
+        "modifiers": [
+          {
+            "id": "battle_ardor_crit_confirm",
+            "target": "crit_confirm",
+            "value": 0,
+            "valueFormula": {
+              "kind": "ability_modifier",
+              "ability": "int",
+              "minZero": true
+            },
+            "type": "insight"
+          }
+        ]
       },
       "warblade_bonus_feat": {
         "id": "warblade_bonus_feat",
@@ -218,25 +233,159 @@
         "id": "battle_cunning",
         "name": "Battle Cunning",
         "category": "ex",
-        "description": "Add Intelligence bonus to damage against flat-footed or flanked foes."
+        "description": "Add Intelligence bonus (minimum +0) to melee damage against flat-footed or flanked foes.",
+        "modifiers": [
+          {
+            "id": "battle_cunning_damage",
+            "target": "damage",
+            "value": 0,
+            "valueFormula": {
+              "kind": "ability_modifier",
+              "ability": "int",
+              "minZero": true
+            },
+            "type": "insight",
+            "condition": {
+              "targetTagsAny": [
+                "target:flanked",
+                "status:flanked",
+                "condition:flat_footed"
+              ],
+              "effectTagsNone": [
+                "attack:ranged",
+                "ranged"
+              ]
+            }
+          }
+        ]
       },
       "battle_skill": {
         "id": "battle_skill",
         "name": "Battle Skill",
         "category": "ex",
-        "description": "Add Intelligence bonus on opposed checks to bull rush, disarm, feint, overrun, sunder, or trip."
+        "description": "Add Intelligence bonus (minimum +0) on opposed checks to bull rush, disarm, feint, overrun, sunder, or trip.",
+        "modifiers": [
+          {
+            "id": "battle_skill_bull_rush",
+            "target": "bull_rush",
+            "value": 0,
+            "valueFormula": {
+              "kind": "ability_modifier",
+              "ability": "int",
+              "minZero": true
+            },
+            "type": "insight"
+          },
+          {
+            "id": "battle_skill_disarm",
+            "target": "disarm",
+            "value": 0,
+            "valueFormula": {
+              "kind": "ability_modifier",
+              "ability": "int",
+              "minZero": true
+            },
+            "type": "insight"
+          },
+          {
+            "id": "battle_skill_feint",
+            "target": "feint",
+            "value": 0,
+            "valueFormula": {
+              "kind": "ability_modifier",
+              "ability": "int",
+              "minZero": true
+            },
+            "type": "insight"
+          },
+          {
+            "id": "battle_skill_overrun",
+            "target": "overrun",
+            "value": 0,
+            "valueFormula": {
+              "kind": "ability_modifier",
+              "ability": "int",
+              "minZero": true
+            },
+            "type": "insight"
+          },
+          {
+            "id": "battle_skill_sunder",
+            "target": "sunder",
+            "value": 0,
+            "valueFormula": {
+              "kind": "ability_modifier",
+              "ability": "int",
+              "minZero": true
+            },
+            "type": "insight"
+          },
+          {
+            "id": "battle_skill_trip",
+            "target": "trip",
+            "value": 0,
+            "valueFormula": {
+              "kind": "ability_modifier",
+              "ability": "int",
+              "minZero": true
+            },
+            "type": "insight"
+          }
+        ]
       },
       "battle_mastery": {
         "id": "battle_mastery",
         "name": "Battle Mastery",
         "category": "ex",
-        "description": "Add Intelligence bonus on attack and damage rolls for attacks of opportunity."
+        "description": "Add Intelligence bonus (minimum +0) on attack and damage rolls for attacks of opportunity.",
+        "modifiers": [
+          {
+            "id": "battle_mastery_aoo_attack",
+            "target": "attack",
+            "value": 0,
+            "valueFormula": {
+              "kind": "ability_modifier",
+              "ability": "int",
+              "minZero": true
+            },
+            "type": "insight",
+            "condition": {
+              "effectTagsAny": [
+                "attack:aoo"
+              ]
+            }
+          },
+          {
+            "id": "battle_mastery_aoo_damage",
+            "target": "damage",
+            "value": 0,
+            "valueFormula": {
+              "kind": "ability_modifier",
+              "ability": "int",
+              "minZero": true
+            },
+            "type": "insight",
+            "condition": {
+              "effectTagsAny": [
+                "attack:aoo"
+              ]
+            }
+          }
+        ]
       },
       "stance_mastery": {
         "id": "stance_mastery",
         "name": "Stance Mastery",
         "category": "ex",
-        "description": "Benefit from two martial stances simultaneously."
+        "description": "Benefit from two martial stances simultaneously.",
+        "modifiers": [
+          {
+            "id": "stance_mastery_concurrent_stances",
+            "target": "max_concurrent_martial_stances",
+            "value": 1,
+            "type": "untyped"
+          }
+        ]
       }
     },
     "progression": [

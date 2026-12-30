@@ -2,6 +2,7 @@ import type { RulesetSystemFileDescriptor } from '../../types/ruleset.types.ts';
 import { CLASS_IDS } from './system_content_class_ids.ts';
 import { FEAT_IDS } from './system_content_feat_ids.ts';
 import { ITEM_IDS } from './system_content_item_ids.ts';
+import { MANEUVER_IDS } from './system_content_maneuver_ids.ts';
 import { PSIONIC_POWER_IDS } from './system_content_psionic_ids.ts';
 import { SPELL_IDS } from './system_content_spell_ids.ts';
 import { CONDITION_IDS, RACE_IDS } from './system_content_world_ids.ts';
@@ -158,33 +159,6 @@ const SUBTYPE_IDS: ReadonlyArray<string> = [
 const SKILL_TRICK_IDS: ReadonlyArray<string> = ['collector_of_stories'];
 
 const SOULMELD_IDS: ReadonlyArray<string> = ['blink_shirt', 'girallon_arms', 'incarnate_avatar', 'unicorn_horn'];
-
-const MANEUVER_IDS: ReadonlyArray<string> = [
-  'assassin_stance',
-  'bolstering_voice',
-  'child_of_shadow',
-  'crusaders_strike',
-  'divine_surge',
-  'douse_the_flames',
-  'flame_s_blessing',
-  'hunters_sense',
-  'island_of_blades',
-  'leading_the_attack',
-  'leading_the_charge',
-  'martial_spirit',
-  'mighty_throw',
-  'mountain_hammer',
-  'punishing_stance',
-  'revitalizing_strike',
-  'sapphire_nightmare_blade',
-  'stance_of_clarity',
-  'step_of_the_wind',
-  'stone_bones',
-  'stonefoot_stance',
-  'vanguard_strike',
-  'white_raven_strike',
-  'wolf_fang_strike'
-];
 
 const DEITY_IDS: ReadonlyArray<string> = [
   'aasterinian',

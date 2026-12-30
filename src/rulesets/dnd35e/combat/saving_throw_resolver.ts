@@ -35,8 +35,10 @@ import { evaluateAbilityModifierFormula, resolveDynamicModifierValues } from '..
 import { resolveTypedModifiers } from '../modifiers/stacking_engine.ts';
 import { revokeModifiersByPathPrefix } from '../modifiers/provenance.ts';
 import { aggregateProgressionChassis, collectClassFeaturesUpToLevel } from '../progression.ts';
+import { buildClassAndDomainEffectModifiers } from '../progression/ledger_modifiers.ts';
 import { projectDnD35ActorSemanticTags } from '../semantic_tags.ts';
 import { resolveEntitySituationalTagContext } from '../semantic_tags_context.ts';
+import { getBardicKnackFloor, resolveActorSkillsSnapshot } from '../skills.ts';
 import { getDnD35EntityData, getDnD35ItemsRegistry, setDnD35EntityData } from '../srd_registry.ts';
 import type { AbilityId, DnD35EntityData, SaveType, StatModifier } from '../types/dnd35e.types.ts';
 import { getDnD35SystemContent, type DnD35RuleOverrideEntry } from '../types/dnd35e_system.types.ts';
@@ -75,6 +77,16 @@ export interface ActorSavingThrowParams {
   readonly allowAutoPausePrompt?: boolean | undefined;
   /** When true, skips evaluating immediate save reactions (used when replaying a deferred save prompt). */
   readonly skipReactionPrompts?: boolean | undefined;
+  /** Optional forced counter d20 roll for deterministic testing. */
+  readonly forcedCounterNaturalRoll?: number | undefined;
+  /** Optional Counter Stance target stance ID to shift into when a counter fires. */
+  readonly switchToStanceId?: string | undefined;
+  /** Replay override: replacement total from a deferred counter reaction. */
+  readonly forcedReplacementSaveTotal?: number | undefined;
+  /** Replay override: replacement natural d20 from a deferred counter reaction. */
+  readonly forcedReplacementSaveNaturalRoll?: number | undefined;
+  /** Replay override: whether a natural 1 auto-fails the replacement check (false for skill checks). */
+  readonly forcedReplacementAllowAutoFailOnOne?: boolean | undefined;
 }
 
 /** Result of resolving an actor's saving throw (including updated state if a reroll pool fired). */
@@ -536,6 +548,121 @@ function trySubstituteWillForPsionicSave(
   return { state: nextState, saveType: 'will', saveModifier: substitutedMod };
 }
 
+function computeAcyclicActorSkillBonus(state: GameState, entityId: EntityId, skillId: string): number {
+  const sysContent = getDnD35SystemContent(state.campaign);
+  const skillDef = sysContent?.skills?.[skillId];
+  if (!sysContent || !skillDef) return 0;
+  const dndData = getDnD35EntityData(state, entityId);
+  const situational = resolveEntitySituationalTagContext(state, entityId, dndData);
+  const baseSelfTags = projectDnD35ActorSemanticTags(
+    dndData,
+    [],
+    situational,
+    sysContent.classes,
+    sysContent.skills,
+    sysContent.domains,
+    sysContent.feats,
+    sysContent.conditionEffects,
+    sysContent.maneuvers,
+    sysContent.creatureTypes,
+    sysContent.subtypes,
+    sysContent.templates
+  );
+  const passiveAuraContrib = collectPassiveAuraContributions(state, entityId, sysContent);
+  const suppressedIds = dndData.suppressedBundleIds ?? [];
+  const preItemSelfTags =
+    passiveAuraContrib.grantedTags.length > 0 ? [...baseSelfTags, ...passiveAuraContrib.grantedTags] : baseSelfTags;
+  const actorTotalHd = Math.max(
+    1,
+    dndData.tracks.reduce((sum, t) => sum + t.levels, 0)
+  );
+  const equippedItemContrib = collectEquippedItemDAGContributions(
+    state,
+    entityId,
+    suppressedIds,
+    preItemSelfTags,
+    actorTotalHd
+  );
+  const selfTags =
+    equippedItemContrib.grantedTags.length > 0
+      ? [...preItemSelfTags, ...equippedItemContrib.grantedTags]
+      : preItemSelfTags;
+
+  const classMods = buildClassAndDomainEffectModifiers(
+    dndData.tracks,
+    dndData.selectedAcfs ?? [],
+    dndData.domains ?? [],
+    sysContent.classes,
+    sysContent.domains,
+    suppressedIds,
+    selfTags
+  );
+  const rawMods: StatModifier[] = [
+    ...(dndData.statModifiers ?? []).filter((m) => !isSourcePathSuppressed(m.sourcePath, m.sourceId, suppressedIds)),
+    ...classMods,
+    ...equippedItemContrib.modifiers,
+    ...passiveAuraContrib.modifiers
+  ];
+  const compiledPaths = rawMods.map((m) => m.sourcePath ?? m.sourceId ?? '').filter((s) => s.length > 0);
+  for (const rawFeat of dndData.feats ?? []) {
+    const { baseFeatId, targetId } = parseParameterizedFeatId(rawFeat);
+    if (suppressedIds.includes(rawFeat) || suppressedIds.includes(baseFeatId)) continue;
+    const featDef = sysContent.feats[rawFeat] ?? sysContent.feats[baseFeatId];
+    if (!featDef) continue;
+    const bundleId = featDef.effectBundle?.bundleId;
+    const alreadyCompiled = compiledPaths.some(
+      (sp) =>
+        sp.startsWith(`feat:${rawFeat}`) ||
+        sp.startsWith(`feat:${featDef.id}`) ||
+        sp.startsWith(`bundle:${featDef.id}`) ||
+        (bundleId !== undefined && sp.startsWith(`bundle:${bundleId}`))
+    );
+    if (alreadyCompiled) continue;
+    for (const m of resolveFeatEffectBundle(featDef, targetId).modifiers) {
+      rawMods.push({
+        targetStat: m.target as StatModifier['targetStat'],
+        value: m.value,
+        ...(m.valueFormula !== undefined ? { valueFormula: m.valueFormula } : {}),
+        bonusType: m.type,
+        sourceId: `${featDef.id}:${m.id}`,
+        sourcePath: `feat:${rawFeat}/${m.id}`,
+        origin: 'ex',
+        ...(m.condition !== undefined ? { condition: m.condition } : {})
+      });
+    }
+  }
+  const seen = new Set<string>();
+  const dedupedMods: StatModifier[] = [];
+  for (const m of resolveDynamicModifierValues(rawMods, dndData, sysContent)) {
+    const key = `${m.sourcePath ?? m.sourceId}|${m.targetStat}|${m.value}|${m.bonusType}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    dedupedMods.push(m);
+  }
+  const effectiveAbilityModifiers: Record<AbilityId, number> = {
+    str: resolveEffectiveSaveAbilityModifier(state, entityId, dndData, selfTags, 'str'),
+    dex: resolveEffectiveSaveAbilityModifier(state, entityId, dndData, selfTags, 'dex'),
+    con: resolveEffectiveSaveAbilityModifier(state, entityId, dndData, selfTags, 'con'),
+    int: resolveEffectiveSaveAbilityModifier(state, entityId, dndData, selfTags, 'int'),
+    wis: resolveEffectiveSaveAbilityModifier(state, entityId, dndData, selfTags, 'wis'),
+    cha: resolveEffectiveSaveAbilityModifier(state, entityId, dndData, selfTags, 'cha')
+  };
+  const minSkillRanksFloor = getBardicKnackFloor(dndData);
+  const resolvedSkills = resolveActorSkillsSnapshot({
+    skillRanks: dndData.skillRanks ?? {},
+    effectiveAbilityModifiers,
+    isConNonability: dndData.abilityScores.con?.base === null,
+    statModifiers: dedupedMods,
+    conditions: dndData.conditions,
+    armorCheckPenalty: equippedItemContrib.armorCheckPenalty,
+    ...(minSkillRanksFloor !== undefined ? { minSkillRanksFloor } : {}),
+    skillRegistry: sysContent.skills,
+    conditionRegistry: sysContent.conditionEffects,
+    context: { selfTags }
+  });
+  return resolvedSkills[skillId]?.totalModifier ?? 0;
+}
+
 /**
  * Resolves a D&D 3.5e saving throw for `entityId` through one canonical SPOC pipeline:
  * 1. Evaluates immediate save reactions and consumes any armed declared `'save'` roll bonus.
@@ -573,9 +700,29 @@ export function resolveActorSavingThrow(params: ActorSavingThrowParams): ActorSa
       : 0;
   const baseSaveWithConditionals = psionicSub.saveModifier + marginalConditionalBonus;
 
-  const reactionRes =
+  const reactionRes: {
+    readonly state: GameState;
+    readonly saveBonus: number;
+    readonly promptedForReaction: boolean;
+    readonly replacementSaveTotal?: number | undefined;
+    readonly replacementSaveNaturalRoll?: number | undefined;
+    readonly replacementAllowAutoFailOnOne?: boolean | undefined;
+  } =
     params.skipReactionPrompts === true
-      ? { state: psionicSub.state, saveBonus: 0, promptedForReaction: false }
+      ? {
+          state: psionicSub.state,
+          saveBonus: 0,
+          promptedForReaction: false,
+          ...(params.forcedReplacementSaveTotal !== undefined
+            ? { replacementSaveTotal: params.forcedReplacementSaveTotal }
+            : {}),
+          ...(params.forcedReplacementSaveNaturalRoll !== undefined
+            ? { replacementSaveNaturalRoll: params.forcedReplacementSaveNaturalRoll }
+            : {}),
+          ...(params.forcedReplacementAllowAutoFailOnOne !== undefined
+            ? { replacementAllowAutoFailOnOne: params.forcedReplacementAllowAutoFailOnOne }
+            : {})
+        }
       : evaluateSaveImmediateReaction(psionicSub.state, params.entityId, resolvedSaveType, {
           dc: params.dc,
           saveModifier: baseSaveWithConditionals,
@@ -584,6 +731,11 @@ export function resolveActorSavingThrow(params: ActorSavingThrowParams): ActorSa
           ...(effectiveEffectTags !== undefined ? { effectTags: effectiveEffectTags } : {}),
           ...(params.sourceEntityId !== undefined ? { sourceEntityId: params.sourceEntityId } : {}),
           ...(params.forcedNaturalRoll !== undefined ? { forcedNaturalRoll: params.forcedNaturalRoll } : {}),
+          ...(params.forcedCounterNaturalRoll !== undefined
+            ? { forcedCounterNaturalRoll: params.forcedCounterNaturalRoll }
+            : {}),
+          ...(params.switchToStanceId !== undefined ? { switchToStanceId: params.switchToStanceId } : {}),
+          resolveSkillBonus: computeAcyclicActorSkillBonus,
           allowAutoPausePrompt: params.allowAutoPausePrompt === true
         });
   let runningState = reactionRes.state;
@@ -648,9 +800,39 @@ export function resolveActorSavingThrow(params: ActorSavingThrowParams): ActorSa
     }
   }
 
-  const useReplacement = bestReplacementRoll !== undefined && bestReplacementRoll > rawInitial.total;
-  const replacedSuccess = useReplacement ? bestReplacementRoll! >= params.dc : rawInitial.success;
-  let replacedDamageMultiplier: 0 | 0.5 | 1 = rawInitial.damageMultiplier;
+  const counterReplaceTotal = reactionRes.replacementSaveTotal;
+  const counterReplaceNat = reactionRes.replacementSaveNaturalRoll ?? rawInitial.naturalRoll;
+  const counterAllowNat1Fail = reactionRes.replacementAllowAutoFailOnOne !== false;
+  const hasCounterReplacement = counterReplaceTotal !== undefined;
+  const counterSuccess =
+    hasCounterReplacement &&
+    (counterAllowNat1Fail && counterReplaceNat === 1 ? false : counterReplaceTotal >= params.dc);
+
+  const counterBaseline = hasCounterReplacement
+    ? {
+        ...rawInitial,
+        naturalRoll: counterReplaceNat,
+        total: counterReplaceTotal,
+        success: counterSuccess,
+        damageMultiplier: counterSuccess
+          ? isReflexHalfDamageEffect
+            ? resolvedEvasionTier === 'evasion' || resolvedEvasionTier === 'improved_evasion'
+              ? (0 as const)
+              : (0.5 as const)
+            : isFortOrWillPartialEffect
+              ? hasMettle
+                ? (0 as const)
+                : (0.5 as const)
+              : (0 as const)
+          : isReflexHalfDamageEffect && resolvedEvasionTier === 'improved_evasion'
+            ? (0.5 as const)
+            : (1 as const)
+      }
+    : rawInitial;
+
+  const useReplacement = bestReplacementRoll !== undefined && bestReplacementRoll > counterBaseline.total;
+  const replacedSuccess = useReplacement ? bestReplacementRoll! >= params.dc : counterBaseline.success;
+  let replacedDamageMultiplier: 0 | 0.5 | 1 = counterBaseline.damageMultiplier;
   if (useReplacement && replacedSuccess) {
     if (isReflexHalfDamageEffect) {
       replacedDamageMultiplier =
@@ -664,12 +846,12 @@ export function resolveActorSavingThrow(params: ActorSavingThrowParams): ActorSa
 
   const initial = useReplacement
     ? {
-        ...rawInitial,
+        ...counterBaseline,
         total: bestReplacementRoll!,
         success: replacedSuccess,
         damageMultiplier: replacedDamageMultiplier
       }
-    : rawInitial;
+    : counterBaseline;
 
   let rerollDamageMultiplier: 0 | 0.5 | 1 | undefined;
   const rerollRes = tryExecuteDeclarativeRollReroll({

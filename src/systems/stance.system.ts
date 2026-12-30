@@ -19,30 +19,46 @@ export interface ConsoleStanceGroupOption {
 }
 
 /**
- * Toggles a stance within a mutually exclusive `groupId` on `TacticalDoctrineComponent`.
- * If `stanceId` is already active and `allowDeselect` is true, clears the group; otherwise sets
- * `activeStanceGroups[groupId] = stanceId` while deactivating any sibling stance in that group.
+ * Toggles a stance within `groupId` on `TacticalDoctrineComponent`, supporting both exclusive
+ * (`maxConcurrent = 1`) and concurrent multi-stance (`maxConcurrent > 1`) groups with FIFO eviction.
+ * Passing an empty `stanceId` clears the group. If `stanceId` is already active and `allowDeselect`
+ * is true, removes `stanceId` from that group.
  *
  * @param doctrine Existing `TacticalDoctrineComponent` (or undefined).
- * @param groupId Mutually exclusive stance group identifier.
- * @param stanceId Selected stance option identifier.
- * @param allowDeselect Whether clicking an already-active stance clears the group selection.
+ * @param groupId Stance group identifier.
+ * @param stanceId Selected stance option identifier (or empty string to clear the group).
+ * @param allowDeselect Whether clicking an already-active stance removes it.
+ * @param maxConcurrent Maximum concurrent stances permitted in `groupId` (default `1`).
  * @returns Updated `TacticalDoctrineComponent`.
  */
 export function toggleConsoleStanceGroup(
   doctrine: TacticalDoctrineComponent | undefined,
   groupId: string,
   stanceId: string,
-  allowDeselect = false
+  allowDeselect = false,
+  maxConcurrent = 1
 ): TacticalDoctrineComponent {
+  const cap = Math.max(1, Math.floor(maxConcurrent));
   const currentGroups = doctrine?.activeStanceGroups ?? {};
-  const isAlreadyActive = currentGroups[groupId] === stanceId;
-  const nextGroups: Record<string, string> = { ...currentGroups };
+  const currentList = currentGroups[groupId] ?? [];
+  const nextGroups: Record<string, ReadonlyArray<string>> = { ...currentGroups };
 
-  if (isAlreadyActive && allowDeselect) {
+  if (stanceId.length === 0) {
     delete nextGroups[groupId];
+  } else if (currentList.includes(stanceId)) {
+    if (allowDeselect) {
+      const remaining = currentList.filter((id) => id !== stanceId);
+      if (remaining.length === 0) {
+        delete nextGroups[groupId];
+      } else {
+        nextGroups[groupId] = remaining;
+      }
+    } else if (currentList.length > cap) {
+      nextGroups[groupId] = currentList.slice(currentList.length - cap);
+    }
   } else {
-    nextGroups[groupId] = stanceId;
+    const appended = [...currentList, stanceId];
+    nextGroups[groupId] = appended.slice(Math.max(0, appended.length - cap));
   }
 
   return {
@@ -53,7 +69,79 @@ export function toggleConsoleStanceGroup(
 }
 
 /**
- * Resolves the currently active stance ID for a given `groupId` from `TacticalDoctrineComponent`,
+ * Trims active stances in `groupId` down to the most recently assumed `maxConcurrent` entries
+ * (used when a temporary stance-capacity buff expires).
+ *
+ * @param doctrine Existing `TacticalDoctrineComponent`.
+ * @param groupId Stance group identifier to trim.
+ * @param maxConcurrent Maximum concurrent stances now permitted in `groupId`.
+ * @returns Updated doctrine component (if trimmed) and array of dropped stance IDs.
+ */
+export function trimConsoleStanceGroupToCapacity(
+  doctrine: TacticalDoctrineComponent | undefined,
+  groupId: string,
+  maxConcurrent: number
+): {
+  readonly doctrine: TacticalDoctrineComponent | undefined;
+  readonly trimmedIds: ReadonlyArray<string>;
+} {
+  const currentList = doctrine?.activeStanceGroups?.[groupId] ?? [];
+  const cap = Math.max(0, Math.floor(maxConcurrent));
+  if (!doctrine || currentList.length <= cap) {
+    return { doctrine, trimmedIds: [] };
+  }
+  const splitIndex = currentList.length - cap;
+  const trimmedIds = currentList.slice(0, splitIndex);
+  const kept = currentList.slice(splitIndex);
+  const nextGroups: Record<string, ReadonlyArray<string>> = { ...(doctrine.activeStanceGroups ?? {}) };
+  if (kept.length === 0) {
+    delete nextGroups[groupId];
+  } else {
+    nextGroups[groupId] = kept;
+  }
+  return {
+    doctrine: {
+      ...doctrine,
+      type: ComponentType.TacticalDoctrine,
+      activeStanceGroups: nextGroups
+    },
+    trimmedIds
+  };
+}
+
+/**
+ * Resolves all currently active stance IDs for a given `groupId` from `TacticalDoctrineComponent`,
+ * falling back to options marked `isDefaultInGroup: true` (or the first option if `fallbackToFirst` is true).
+ *
+ * @param doctrine Actor's `TacticalDoctrineComponent`.
+ * @param groupId Stance group identifier.
+ * @param options Available options in that stance group.
+ * @param fallbackToFirst Whether to default to the first option when no explicit selection exists.
+ * @returns Array of active stance IDs (empty array if none).
+ */
+export function resolveActiveStancesInGroup(
+  doctrine: TacticalDoctrineComponent | undefined,
+  groupId: string,
+  options: ReadonlyArray<ConsoleStanceGroupOption> = [],
+  fallbackToFirst = false
+): ReadonlyArray<string> {
+  const explicit = doctrine?.activeStanceGroups?.[groupId];
+  if (explicit && explicit.length > 0) {
+    return explicit;
+  }
+  const defaultOpts = options.filter((o) => o.groupId === groupId && o.isDefaultInGroup === true);
+  if (defaultOpts.length > 0) {
+    return defaultOpts.map((o) => o.stanceId);
+  }
+  if (fallbackToFirst) {
+    const firstOpt = options.find((o) => o.groupId === groupId);
+    return firstOpt ? [firstOpt.stanceId] : [];
+  }
+  return [];
+}
+
+/**
+ * Resolves the primary (first) active stance ID for a given `groupId` from `TacticalDoctrineComponent`,
  * falling back to the option marked `isDefaultInGroup: true` (or the first option in `options` if
  * `fallbackToFirst` is true).
  *
@@ -69,23 +157,12 @@ export function resolveActiveStanceInGroup(
   options: ReadonlyArray<ConsoleStanceGroupOption> = [],
   fallbackToFirst = false
 ): string | undefined {
-  const explicit = doctrine?.activeStanceGroups?.[groupId];
-  if (explicit !== undefined) {
-    return explicit;
-  }
-  const defaultOpt = options.find((o) => o.groupId === groupId && o.isDefaultInGroup === true);
-  if (defaultOpt) {
-    return defaultOpt.stanceId;
-  }
-  if (fallbackToFirst) {
-    return options.find((o) => o.groupId === groupId)?.stanceId;
-  }
-  return undefined;
+  return resolveActiveStancesInGroup(doctrine, groupId, options, fallbackToFirst)[0];
 }
 
 /**
  * Projects canonical semantic self-tags (`stance:<groupId>:<stanceId>` plus any explicit `grantsSelfTag`
- * on the active option) from an actor's `TacticalDoctrineComponent` and available `ConsoleStanceGroupOption`s.
+ * on each active option) from an actor's `TacticalDoctrineComponent` and available `ConsoleStanceGroupOption`s.
  *
  * @param doctrine Actor's `TacticalDoctrineComponent`.
  * @param availableOptions Optional list of available stance group options to resolve `grantsSelfTag` and defaults.
@@ -98,19 +175,21 @@ export function projectConsoleStanceSelfTags(
   const tags = new Set<string>();
   const explicitGroups = doctrine?.activeStanceGroups ?? {};
 
-  for (const [groupId, stanceId] of Object.entries(explicitGroups)) {
-    tags.add(`stance:${groupId}:${stanceId}`);
-    const matchingOpt = availableOptions.find((o) => o.groupId === groupId && o.stanceId === stanceId);
-    if (matchingOpt?.grantsSelfTag) {
-      tags.add(matchingOpt.grantsSelfTag);
-    }
-    for (const extraTag of matchingOpt?.grantsSelfTags ?? []) {
-      tags.add(extraTag);
+  for (const [groupId, stanceIds] of Object.entries(explicitGroups)) {
+    for (const stanceId of stanceIds) {
+      tags.add(`stance:${groupId}:${stanceId}`);
+      const matchingOpt = availableOptions.find((o) => o.groupId === groupId && o.stanceId === stanceId);
+      if (matchingOpt?.grantsSelfTag) {
+        tags.add(matchingOpt.grantsSelfTag);
+      }
+      for (const extraTag of matchingOpt?.grantsSelfTags ?? []) {
+        tags.add(extraTag);
+      }
     }
   }
 
   for (const opt of availableOptions) {
-    if (explicitGroups[opt.groupId] === undefined && opt.isDefaultInGroup === true) {
+    if ((explicitGroups[opt.groupId]?.length ?? 0) === 0 && opt.isDefaultInGroup === true) {
       tags.add(`stance:${opt.groupId}:${opt.stanceId}`);
       if (opt.grantsSelfTag) {
         tags.add(opt.grantsSelfTag);
@@ -313,11 +392,13 @@ export function validateTacticalDoctrineComponent(
   const activeGroups = parsed.data.activeStanceGroups ?? {};
   const declaredGroups = campaign?.stanceGroups;
   if (declaredGroups || extraBuiltInStanceGroups) {
-    for (const [groupId, stanceId] of Object.entries(activeGroups)) {
+    for (const [groupId, stanceIds] of Object.entries(activeGroups)) {
       const builtInOpts = extraBuiltInStanceGroups?.[groupId];
       if (builtInOpts) {
-        if (!builtInOpts.includes(stanceId)) {
-          errors.push(`activeStanceGroups.${groupId}: undeclared stance option '${stanceId}' in group '${groupId}'`);
+        for (const stanceId of stanceIds) {
+          if (!builtInOpts.includes(stanceId)) {
+            errors.push(`activeStanceGroups.${groupId}: undeclared stance option '${stanceId}' in group '${groupId}'`);
+          }
         }
         continue;
       }
@@ -327,8 +408,10 @@ export function validateTacticalDoctrineComponent(
         errors.push(`activeStanceGroups.${groupId}: undeclared stance group '${groupId}'`);
         continue;
       }
-      if (!groupDef.options.some((opt) => opt.id === stanceId)) {
-        errors.push(`activeStanceGroups.${groupId}: undeclared stance option '${stanceId}' in group '${groupId}'`);
+      for (const stanceId of stanceIds) {
+        if (!groupDef.options.some((opt) => opt.id === stanceId)) {
+          errors.push(`activeStanceGroups.${groupId}: undeclared stance option '${stanceId}' in group '${groupId}'`);
+        }
       }
     }
   }

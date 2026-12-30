@@ -118,8 +118,23 @@ export const PrerequisiteNodeSchema: z.ZodType<PrerequisiteNode> = z.lazy(() =>
       minCount: z.number().int().positive()
     }),
     z.object({
+      type: z.literal('min_distinct_maneuver_disciplines'),
+      minCount: z.number().int().positive()
+    }),
+    z.object({
+      type: z.literal('min_skills_at_ranks'),
+      skills: z.array(z.string().min(1)).min(1),
+      minRanks: z.number().nonnegative(),
+      count: z.number().int().positive()
+    }),
+    z.object({
       type: z.literal('has_tactical_deck_policy'),
-      policy: z.enum(['random_draw_auto_refresh', 'action_recovery', 'encounter_once'])
+      policy: z.enum([
+        'random_draw_auto_refresh',
+        'full_recovery_swift_attack',
+        'single_recovery_full_round',
+        'encounter_once'
+      ])
     }),
     z.object({
       type: z.literal('min_movement_speed'),

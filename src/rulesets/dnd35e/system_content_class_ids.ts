@@ -53,6 +53,7 @@ export const CLASS_IDS: ReadonlyArray<string> = [
   'jobber',
   'legendarydreadnought',
   'mamluk',
+  'master_of_nine',
   'orderofthebowinitiate',
   'ronin',
   'skullclanhunter',

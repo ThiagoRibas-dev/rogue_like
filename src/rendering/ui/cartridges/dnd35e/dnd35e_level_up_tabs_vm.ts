@@ -26,7 +26,7 @@ export function createDefaultLevelUpDraft(defaultClassId: string): LevelUpChoice
     addedSkillRanks: {},
     selectedFeats: [],
     learnedSpells: [],
-    advancedSpellcastingClassIds: [],
+    advancedPrestigeTargets: {},
     learnedSpellsByClass: {}
   };
 }

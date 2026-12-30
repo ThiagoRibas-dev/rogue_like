@@ -631,7 +631,7 @@ describe('Milestone 221C-B Part 1 — Batch 6 Gaps 1–9 Live Pipelines', () => 
 
     // Switch stance to Flame's Blessing (Tumble 5 -> Fire Resistance 5 per ToB p. 54: 4-8 ranks = 5, 9-13 = 10)
     state = updateActorTacticalDoctrine(state, pid, {
-      activeStanceGroups: { [DND35E_MARTIAL_STANCE_TAG.StanceGroupId]: 'flame_s_blessing' }
+      activeStanceGroups: { [DND35E_MARTIAL_STANCE_TAG.StanceGroupId]: ['flame_s_blessing'] }
     });
     const flameDag = evaluateDnD35eEntityDAG(state, pid)!;
     expect(flameDag.dagResult.energyResistances?.['fire']).toBe(5);
@@ -639,7 +639,7 @@ describe('Milestone 221C-B Part 1 — Batch 6 Gaps 1–9 Live Pipelines', () => 
     // Switch stance to Shadow Hand vs White Raven (verify Song of the White Raven poolActionCostOverride on white_raven stance)
     const shCostCheck = resolveEffectivePoolActionCost(
       updateActorTacticalDoctrine(state, pid, {
-        activeStanceGroups: { [DND35E_MARTIAL_STANCE_TAG.StanceGroupId]: 'child_of_shadow' }
+        activeStanceGroups: { [DND35E_MARTIAL_STANCE_TAG.StanceGroupId]: ['child_of_shadow'] }
       }),
       pid,
       'bardic_music',
@@ -664,7 +664,7 @@ describe('Milestone 221C-B Part 1 — Batch 6 Gaps 1–9 Live Pipelines', () => 
     const wrState = updateActorTacticalDoctrine(
       { ...state, campaign: wrCampaign },
       pid,
-      { activeStanceGroups: { [DND35E_MARTIAL_STANCE_TAG.StanceGroupId]: 'martial_spirit' } }
+      { activeStanceGroups: { [DND35E_MARTIAL_STANCE_TAG.StanceGroupId]: ['martial_spirit'] } }
     );
     const wrCostCheck = resolveEffectivePoolActionCost(
       wrState,

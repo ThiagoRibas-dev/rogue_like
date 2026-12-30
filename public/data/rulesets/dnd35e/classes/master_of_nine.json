@@ -1,0 +1,287 @@
+{
+  "master_of_nine": {
+    "id": "master_of_nine",
+    "name": "Master of Nine",
+    "sourceOrigin": "non_srd",
+    "isPrestige": true,
+    "maxLevel": 5,
+    "hitDieSides": 8,
+    "skillPointsPerLevel": 6,
+    "grantsLiteracy": true,
+    "classSkills": [
+      "balance",
+      "climb",
+      "concentration",
+      "craft",
+      "diplomacy",
+      "hide",
+      "intimidate",
+      "jump",
+      "listen",
+      "martial_lore",
+      "move_silently",
+      "sense_motive",
+      "swim",
+      "tumble"
+    ],
+    "castingMode": "none",
+    "castingTradition": "none",
+    "prerequisites": {
+      "type": "and",
+      "children": [
+        {
+          "type": "min_skills_at_ranks",
+          "skills": [
+            "balance",
+            "concentration",
+            "diplomacy",
+            "hide",
+            "intimidate",
+            "jump",
+            "sense_motive",
+            "tumble"
+          ],
+          "minRanks": 10,
+          "count": 4
+        },
+        {
+          "type": "has_feat",
+          "featId": "adaptive_style"
+        },
+        {
+          "type": "has_feat",
+          "featId": "blind_fight"
+        },
+        {
+          "type": "has_feat",
+          "featId": "dodge"
+        },
+        {
+          "type": "has_feat",
+          "featId": "improved_initiative"
+        },
+        {
+          "type": "has_feat",
+          "featId": "improved_unarmed_strike"
+        },
+        {
+          "type": "min_distinct_maneuver_disciplines",
+          "minCount": 6
+        }
+      ]
+    },
+    "initiatorProfile": {
+      "deckId": "master_of_nine_attaches",
+      "disciplines": [
+        "desert_wind",
+        "devoted_spirit",
+        "diamond_mind",
+        "iron_heart",
+        "setting_sun",
+        "shadow_hand",
+        "stone_dragon",
+        "tiger_claw",
+        "white_raven"
+      ],
+      "refreshPolicy": "attaches_to_existing",
+      "fullInitiatorProgression": true,
+      "initiatorLevelMode": "full_prestige",
+      "deckMode": "attaches_to_existing",
+      "maneuversKnownByLevel": {
+        "1": 1,
+        "2": 3,
+        "3": 4,
+        "4": 6,
+        "5": 8
+      },
+      "maneuversReadiedByLevel": {
+        "1": 1,
+        "2": 2,
+        "3": 3,
+        "4": 4,
+        "5": 5
+      },
+      "stancesKnownByLevel": {
+        "1": 0,
+        "2": 1,
+        "3": 1,
+        "4": 2,
+        "5": 2
+      },
+      "swapManeuverAtLevels": []
+    },
+    "featureDetails": {
+      "mo9_martial_advancement": {
+        "id": "mo9_martial_advancement",
+        "name": "Martial Advancement (Master of Nine)",
+        "category": "caster_advancement",
+        "description": "Each Master of Nine level adds full Initiator Level progression, newly learned maneuvers/stances from all nine disciplines, and readied maneuver slots attached to an existing martial initiator class."
+      },
+      "dual_stance": {
+        "id": "dual_stance",
+        "name": "Dual Stance",
+        "category": "ex",
+        "usageMode": "activated",
+        "description": "Maintain two active martial stances from different disciplines simultaneously for 2 rounds (uses/day equal to Master of Nine class level, Tome of Battle p. 97).",
+        "resourcePool": {
+          "poolId": "dual_stance",
+          "maxBase": 0,
+          "maxByClassLevel": {
+            "1": 0,
+            "2": 2,
+            "3": 3,
+            "4": 4,
+            "5": 5
+          },
+          "refreshCycle": "rest_8h",
+          "actionCost": "free",
+          "poolAction": {
+            "kind": "status_buff",
+            "statusId": "dual_stance_active",
+            "durationRounds": 2,
+            "preventReactivateIfActive": true,
+            "modifiers": [
+              {
+                "id": "mo9_dual_stance_cap",
+                "target": "max_concurrent_martial_stances",
+                "value": 1,
+                "type": "untyped"
+              }
+            ],
+            "ruleOverrides": [
+              {
+                "id": "mo9_dual_stance_distinct",
+                "ruleKey": "dual_stance_require_distinct_disciplines",
+                "value": true,
+                "priority": 10
+              }
+            ],
+            "grantedTags": []
+          }
+        }
+      },
+      "perfect_form": {
+        "id": "perfect_form",
+        "name": "Perfect Form",
+        "category": "ex",
+        "description": "The save DC of any martial maneuver you initiate increases by +1 (Tome of Battle p. 98).",
+        "modifiers": [
+          {
+            "id": "mo9_perfect_form_dc",
+            "target": "maneuver_save_dc",
+            "value": 1,
+            "type": "untyped"
+          }
+        ]
+      },
+      "counter_stance": {
+        "id": "counter_stance",
+        "name": "Counter Stance",
+        "category": "ex",
+        "description": "Whenever you initiate a martial counter maneuver, you may immediately change your active martial stance without spending an additional swift action (Tome of Battle p. 98).",
+        "ruleOverrides": [
+          {
+            "id": "mo9_counter_stance_rule",
+            "ruleKey": "counter_allows_free_stance_change",
+            "value": true,
+            "priority": 10
+          }
+        ]
+      },
+      "mastery_of_nine": {
+        "id": "mastery_of_nine",
+        "name": "Mastery of Nine",
+        "category": "ex",
+        "description": "Gain +2 on attack rolls with martial strikes and +1 damage per distinct discipline among your currently readied maneuvers (Tome of Battle p. 98).",
+        "modifiers": [
+          {
+            "id": "mo9_mastery_strike_attack",
+            "target": "maneuver_strike_attack",
+            "value": 2,
+            "type": "untyped"
+          },
+          {
+            "id": "mo9_mastery_strike_damage",
+            "target": "maneuver_strike_damage",
+            "value": 0,
+            "valueFormula": {
+              "kind": "distinct_readied_maneuver_disciplines"
+            },
+            "type": "untyped"
+          }
+        ]
+      }
+    },
+    "progression": [
+      {
+        "level": 1,
+        "bab": 0,
+        "fortSave": 2,
+        "refSave": 0,
+        "willSave": 2,
+        "advancesSubsystems": [
+          "martial_initiator"
+        ],
+        "features": [
+          "mo9_martial_advancement"
+        ]
+      },
+      {
+        "level": 2,
+        "bab": 1,
+        "fortSave": 3,
+        "refSave": 0,
+        "willSave": 3,
+        "advancesSubsystems": [
+          "martial_initiator"
+        ],
+        "features": [
+          "mo9_martial_advancement",
+          "dual_stance"
+        ]
+      },
+      {
+        "level": 3,
+        "bab": 2,
+        "fortSave": 3,
+        "refSave": 1,
+        "willSave": 3,
+        "advancesSubsystems": [
+          "martial_initiator"
+        ],
+        "features": [
+          "mo9_martial_advancement",
+          "perfect_form"
+        ]
+      },
+      {
+        "level": 4,
+        "bab": 3,
+        "fortSave": 4,
+        "refSave": 1,
+        "willSave": 4,
+        "advancesSubsystems": [
+          "martial_initiator"
+        ],
+        "features": [
+          "mo9_martial_advancement",
+          "counter_stance"
+        ]
+      },
+      {
+        "level": 5,
+        "bab": 3,
+        "fortSave": 4,
+        "refSave": 1,
+        "willSave": 4,
+        "advancesSubsystems": [
+          "martial_initiator"
+        ],
+        "features": [
+          "mo9_martial_advancement",
+          "mastery_of_nine"
+        ]
+      }
+    ]
+  }
+}

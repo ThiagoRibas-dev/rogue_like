@@ -1,0 +1,29 @@
+{
+  "burning_blade": {
+    "id": "burning_blade",
+    "name": "Burning Blade",
+    "sourceOrigin": "non_srd",
+    "discipline": "desert_wind",
+    "level": 1,
+    "maneuverType": "boost",
+    "classification": "su",
+    "actionCost": "swift",
+    "range": "personal",
+    "descriptors": ["fire"],
+    "description": "Ignite your melee weapon until the end of your turn, dealing +1d6 fire damage plus 1 point per initiator level on each melee attack (Tome of Battle p. 52).",
+    "boostProfile": {
+      "duration": "end_of_turn",
+      "statusSummary": "+1d6 + IL fire damage on melee attacks",
+      "weaponStrikeRiders": [
+        {
+          "kind": "aligned_damage",
+          "id": "burning_blade_fire",
+          "requiredTargetTagsAny": [],
+          "damageDice": "1d6",
+          "damageType": "fire",
+          "flatBonusPerCasterLevelMultiplier": 1
+        }
+      ]
+    }
+  }
+}

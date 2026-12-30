@@ -21,6 +21,8 @@ import {
   DND35E_TRAIT_TAG
 } from '../constants/protocol_keys.constants.ts';
 import { collectItemEnhancementIds, resolveEffectiveItemDefinition } from '../equipment/item_inheritance.ts';
+import { resolveActiveStatusCapabilitySource } from '../capabilities/capability_status_source.ts';
+import { getCapabilityUnit } from '../modifiers/capability_units.ts';
 import { isEntityInAntimagicZone } from '../magic/antimagic_zone.ts';
 import {
   consumeManifestedWeaponPsychicStrikeOnHit,
@@ -43,7 +45,7 @@ import {
   resolveSneakAttackDiceCount
 } from './combat_acf_riders.ts';
 import { summarizeConditionEffects } from './maneuvers_conditions.ts';
-import { resolveActiveMartialStanceDefinition } from './maneuver_healing.ts';
+import { resolveActiveMartialStanceDefinitions } from './maneuver_stance_helpers.ts';
 import { applyDeclarativeWeaponStrikeRidersOnHit } from './strike_declarative_rider_apply.ts';
 import { buildQueuedWeaponRiderFrame, type StrikeManeuverOverlay } from './strike_on_hit_effects.ts';
 import { queueAndProcessStrikeDamage } from './strike_shared_phases.ts';
@@ -78,6 +80,7 @@ export function collectAttackerWeaponStrikeRidersAndBypassTags(params: {
   readonly attackerWeaponRiders: ReadonlyArray<DnD35WeaponStrikeRider>;
   readonly strikeWeaponTags: ReadonlyArray<string>;
   readonly bypassTags: ReadonlyArray<string>;
+  readonly casterLevelByRiderId: Readonly<Record<string, number>>;
 } {
   const {
     state,
@@ -91,13 +94,15 @@ export function collectAttackerWeaponStrikeRidersAndBypassTags(params: {
     sysContent
   } = params;
   const attackerWeaponRiders: DnD35WeaponStrikeRider[] = [];
+  const casterLevelByRiderId: Record<string, number> = {};
   if (strikeOverlay?.weaponStrikeRiders?.length) {
     attackerWeaponRiders.push(...strikeOverlay.weaponStrikeRiders);
   }
   if (state && attackerId !== undefined && sysContent) {
-    const stanceDef = resolveActiveMartialStanceDefinition(state, attackerId, sysContent);
-    if (stanceDef?.stanceProfile?.weaponStrikeRiders?.length) {
-      attackerWeaponRiders.push(...stanceDef.stanceProfile.weaponStrikeRiders);
+    for (const stanceDef of resolveActiveMartialStanceDefinitions(state, attackerId, sysContent)) {
+      if (stanceDef.stanceProfile?.weaponStrikeRiders?.length) {
+        attackerWeaponRiders.push(...stanceDef.stanceProfile.weaponStrikeRiders);
+      }
     }
   }
   if (sysContent?.feats) {
@@ -157,7 +162,7 @@ export function collectAttackerWeaponStrikeRidersAndBypassTags(params: {
       }
     }
   }
-  if (state && attackerId !== undefined && sysContent?.spells) {
+  if (state && attackerId !== undefined && sysContent) {
     const statusComp = getComponent(state, attackerId, ComponentType.StatusEffects) as
       StatusEffectsComponent | undefined;
     if (statusComp && statusComp.activeEffects.length > 0) {
@@ -167,16 +172,15 @@ export function collectAttackerWeaponStrikeRidersAndBypassTags(params: {
         if (eff.duration <= 0 && eff.isPermanent !== true) continue;
         const statusDef = state.campaign.status[eff.baseStatusId ?? eff.effectId];
         if (isStatusEffectSuspended(eff, statusDef, suspended)) continue;
-        const spellId = eff.effectId.startsWith('spell:') ? eff.effectId.slice('spell:'.length) : eff.effectId;
-        const spellDef = sysContent.spells[spellId];
-        if (!spellDef) continue;
-        if (inAntimagic && spellDef.classification !== 'ex') continue;
-        if (spellDef.effectBundle?.weaponStrikeRiders?.length) {
-          attackerWeaponRiders.push(...spellDef.effectBundle.weaponStrikeRiders);
-        }
-        for (const unit of spellDef.effectUnits ?? []) {
-          if (unit.type === 'stat_bundle' && unit.effectBundle?.weaponStrikeRiders?.length) {
-            attackerWeaponRiders.push(...unit.effectBundle.weaponStrikeRiders);
+        const capSrc = resolveActiveStatusCapabilitySource(eff.effectId, sysContent, { sourcePath: eff.sourcePath });
+        if (!capSrc) continue;
+        if (getCapabilityUnit(capSrc.classification).isSuppressedInAntimagic(inAntimagic)) continue;
+        if (capSrc.weaponStrikeRiders.length > 0) {
+          attackerWeaponRiders.push(...capSrc.weaponStrikeRiders);
+          if (eff.casterLevel !== undefined) {
+            for (const r of capSrc.weaponStrikeRiders) {
+              casterLevelByRiderId[r.id] = eff.casterLevel;
+            }
           }
         }
       }
@@ -210,7 +214,7 @@ export function collectAttackerWeaponStrikeRidersAndBypassTags(params: {
       ? Array.from(new Set([...strike.bypassTags, ...(extraBypassTags ?? []), ...riderBypassTags]))
       : strike.bypassTags;
 
-  return { attackerWeaponRiders, strikeWeaponTags, bypassTags };
+  return { attackerWeaponRiders, strikeWeaponTags, bypassTags, casterLevelByRiderId };
 }
 
 function collectActiveSneakAttackRiders(
@@ -317,6 +321,7 @@ export function applyOnHitDamageAndDeclarativeRiders(params: {
   readonly strikeOverlay: StrikeManeuverOverlay | undefined;
   readonly attackerWeaponRiders: ReadonlyArray<DnD35WeaponStrikeRider>;
   readonly strikeWeaponTags: ReadonlyArray<string>;
+  readonly casterLevelByRiderId?: Readonly<Record<string, number>> | undefined;
   readonly forcedRiderSaveRoll: number | undefined;
   readonly psionicStrikeBonusDice?: string | undefined;
   readonly psionicStrikeDamageType?: string | undefined;
@@ -602,7 +607,8 @@ export function applyOnHitDamageAndDeclarativeRiders(params: {
       attackerWeaponRiders,
       isCriticalConfirmed: rollResult.isCriticalConfirmed,
       forcedRiderSaveRoll,
-      newInstances
+      newInstances,
+      ...(params.casterLevelByRiderId !== undefined ? { casterLevelByRiderId: params.casterLevelByRiderId } : {})
     });
     runningState = declRes.state;
     totalRiderDamage += declRes.bonusDamage;
