@@ -1,0 +1,30 @@
+{
+  "foehammer": {
+    "id": "foehammer",
+    "name": "Foehammer",
+    "sourceOrigin": "non_srd",
+    "discipline": "devoted_spirit",
+    "level": 2,
+    "maneuverType": "strike",
+    "classification": "ex",
+    "actionCost": "standard",
+    "range": "melee_attack",
+    "description": "Make a single melee attack dealing +2d6 extra damage and automatically overcoming all damage reduction (Tome of Battle p. 59).",
+    "strikeProfile": {
+      "extraDamageDice": "2d6",
+      "bypassesAllDrAndHardness": true,
+      "allowStructuralTarget": false,
+      "attackRoutineMode": "single",
+      "multiTargetMode": "single",
+      "adjacentOnly": false,
+      "touchAttackOnly": false,
+      "dealsNoHpDamage": false,
+      "weaponStrikeRiders": [],
+      "targetFlatFooted": false,
+      "aoeIgnoreWalls": false,
+      "aoeIncludeAllies": false,
+      "occupyLargerTargetSquare": false,
+      "reactiveTriggers": []
+    }
+  }
+}

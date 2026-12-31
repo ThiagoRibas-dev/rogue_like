@@ -1,0 +1,54 @@
+{
+  "defensive_rebuke": {
+    "id": "defensive_rebuke",
+    "name": "Defensive Rebuke",
+    "sourceOrigin": "non_srd",
+    "discipline": "devoted_spirit",
+    "level": 3,
+    "maneuverType": "boost",
+    "classification": "ex",
+    "actionCost": "swift",
+    "range": "personal",
+    "description": "For 1 round, enemies you strike provoke an attack of opportunity from you whenever they attack anyone other than you in melee (Tome of Battle p. 58).",
+    "prerequisites": {
+      "type": "min_discipline_maneuvers",
+      "discipline": "devoted_spirit",
+      "minCount": 1
+    },
+    "boostProfile": {
+      "duration": "1_round",
+      "weaponStrikeRiders": [
+        {
+          "kind": "apply_status_bundle",
+          "id": "defensive_rebuke_mark",
+          "target": "defender",
+          "statusId": "defensive_rebuke_marked",
+          "displayName": "Defensive Rebuke",
+          "durationRounds": 1,
+          "polarity": "debuff",
+          "modifiers": [],
+          "ruleOverrides": [],
+          "grantedTags": [
+            "provokes_aoo_on_attack_other_than_source"
+          ],
+          "excludeSourceActorFromTargetGrants": false,
+          "triggerOnMiss": false,
+          "suppressTargetAoOImmediately": false,
+          "oncePerEncounterPerTarget": false,
+          "clearOnFullHp": false,
+          "immuneIfCritImmune": false,
+          "durationEqualsCritMultiplierOnCrit": false,
+          "dcBase": 10,
+          "dcHalfHd": true,
+          "saveDcMode": "standard",
+          "fallIfFlyingSpeedZero": false,
+          "sharedSquareWithAttacker": false
+        }
+      ],
+      "reactiveTriggers": [],
+      "grantedTags": [],
+      "statusSummary": "Struck enemies provoke AoOs when attacking others",
+      "targetScope": "self"
+    }
+  }
+}

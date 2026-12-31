@@ -2,13 +2,21 @@ import { addComponent, getComponent } from '../../../core/ecs/ecs_core.ts';
 import { resolveEntityDisplayName } from '../../../core/ecs/ecs_display.ts';
 import { appendInteractionFrame } from '../../../systems/interaction_provenance.system.ts';
 import { applyStatusEffect } from '../../../systems/status-effect.system.ts';
-import { ComponentType, type InteractionChain, type ItemComponent } from '../../../types/components.types.ts';
+import { matchesEntityTagCondition } from '../../../systems/reaction.system.ts';
+import { removeStatusEffect } from '../../../systems/status/status_mutation_helpers.ts';
+import {
+  ComponentType,
+  type InteractionChain,
+  type ItemComponent,
+  type StatusEffectsComponent
+} from '../../../types/components.types.ts';
 import type { EntityId, GameState } from '../../../types/game-state.types.ts';
 import { DND35E_MANEUVER_KEY } from '../constants/protocol_keys.constants.ts';
 import { triggerContagiousPoisonContactTransfer } from '../afflictions/affliction_contagion.ts';
 import { resolveEffectiveItemDefinition } from '../equipment/item_inheritance.ts';
 import { dischargeChanneledSpellOnHit, dischargeImbuedTouchSpellOnHit } from '../magic/channel_spell.ts';
 import { evaluateDiceExpression } from '../math/dice.ts';
+import { buildAlignmentRelationalTags } from '../semantic_tags_context.ts';
 import {
   getDnD35EntityData,
   getDnD35ItemDefinition,
@@ -29,6 +37,7 @@ import { resolveItemOverlayContactTriggers } from './item_overlay_triggers.ts';
 import {
   applyDnD35eHealingToActor,
   resolveActiveMartialStanceOnHitHeal,
+  selectAllHealingRecipients,
   selectBestHealingRecipient
 } from './maneuver_healing.ts';
 
@@ -67,6 +76,9 @@ export interface StrikeManeuverOverlay {
   readonly forcedSaveRoll?: number | undefined;
   readonly forcedDamageRolls?: ReadonlyArray<number> | undefined;
   readonly reactiveTriggers?: ReadonlyArray<DnD35ReactiveCombatTrigger> | undefined;
+  readonly preAttackSkillRollTotal?: number | undefined;
+  readonly preAttackSkillSucceeded?: boolean | undefined;
+  readonly critConfirmBonusOffset?: number | undefined;
 }
 
 /**
@@ -170,7 +182,8 @@ export function applyStrikeWeaponAndManeuverOnHitEffects(params: {
     runningState,
     attackerId,
     sysContent ?? undefined,
-    strikeOverlay?.preferredHealRecipientId
+    strikeOverlay?.preferredHealRecipientId,
+    { defenderId, defenderSelfTags, attackerSelfTags }
   );
   runningState = stanceHealOutcome.state;
   riderText += stanceHealOutcome.riderText;
@@ -232,24 +245,84 @@ export function applyStrikeWeaponAndManeuverOnHitEffects(params: {
     const isInanimate =
       getComponent(runningState, defenderId, ComponentType.Structural) !== undefined &&
       getComponent(runningState, defenderId, ComponentType.Fighter) === undefined;
-    if (!onHitHeal.blockInanimateTargets || !isInanimate) {
-      const baseHeal = onHitHeal.dice ? Math.max(0, evaluateDiceExpression(onHitHeal.dice).total) : 0;
-      const ilBonus =
-        onHitHeal.initiatorLevelBonusCap !== undefined
-          ? Math.min(onHitHeal.initiatorLevelBonusCap, strikeOverlay!.initiatorLevel)
-          : 0;
-      const totalHeal = Math.max(0, baseHeal + onHitHeal.flatBonus + ilBonus);
+    const attackerDnd = getDnD35EntityData(runningState, attackerId);
+    const defenderDnd = getDnD35EntityData(runningState, defenderId);
+    const alignmentRelTags = buildAlignmentRelationalTags(attackerDnd, defenderDnd);
+    const condOk =
+      onHitHeal.targetCondition === undefined ||
+      matchesEntityTagCondition(
+        onHitHeal.targetCondition,
+        [...defenderSelfTags, ...alignmentRelTags],
+        alignmentRelTags,
+        attackerSelfTags
+      );
+    if (condOk && (!onHitHeal.blockInanimateTargets || !isInanimate)) {
+      const charLevel = Math.max(
+        1,
+        (attackerDnd.tracks ?? []).reduce((sum, t) => sum + t.levels, 0)
+      );
+      const restore = onHitHeal.fullHealSpellRestoration;
+      const baseHeal = restore
+        ? Math.min(restore.maxHealCap, charLevel * restore.hpPerCharacterLevel)
+        : (onHitHeal.dice ? Math.max(0, evaluateDiceExpression(onHitHeal.dice).total) : 0) +
+          onHitHeal.flatBonus +
+          (onHitHeal.initiatorLevelBonusCap !== undefined
+            ? Math.min(onHitHeal.initiatorLevelBonusCap, strikeOverlay!.initiatorLevel)
+            : 0);
+      const totalHeal = Math.max(0, baseHeal);
       if (totalHeal > 0) {
-        const recId = selectBestHealingRecipient(
-          runningState,
-          attackerId,
-          onHitHeal.rangeFt,
-          onHitHeal.targetScope,
-          strikeOverlay?.preferredHealRecipientId
-        );
-        if (recId !== undefined) {
+        const recipients: ReadonlyArray<EntityId> =
+          onHitHeal.targetScope === 'all_allies'
+            ? selectAllHealingRecipients(runningState, attackerId, onHitHeal.rangeFt)
+            : (() => {
+                const best = selectBestHealingRecipient(
+                  runningState,
+                  attackerId,
+                  onHitHeal.rangeFt,
+                  onHitHeal.targetScope,
+                  strikeOverlay?.preferredHealRecipientId
+                );
+                return best !== undefined ? [best] : [];
+              })();
+        for (const recId of recipients) {
           const healRes = applyDnD35eHealingToActor(runningState, recId, totalHeal);
           runningState = healRes.state;
+          if (restore) {
+            const recDnd = getDnD35EntityData(runningState, recId);
+            const clearSet = new Set(restore.cureConditionIds);
+            const nextConds = (recDnd.conditions ?? []).filter((c) => !clearSet.has(c));
+            const condsChanged = nextConds.length !== (recDnd.conditions ?? []).length;
+            let abilityScoresChanged = false;
+            const nextAbilityScores = { ...recDnd.abilityScores };
+            if (restore.cureAbilityDamage === true) {
+              for (const ab of ['str', 'dex', 'con', 'int', 'wis', 'cha'] as const) {
+                const entry = nextAbilityScores[ab];
+                if (entry && entry.damage > 0) {
+                  nextAbilityScores[ab] = { ...entry, damage: 0 };
+                  abilityScoresChanged = true;
+                }
+              }
+            }
+            if (condsChanged || abilityScoresChanged) {
+              runningState = setDnD35EntityData(runningState, recId, {
+                ...recDnd,
+                ...(condsChanged ? { conditions: nextConds } : {}),
+                ...(abilityScoresChanged ? { abilityScores: nextAbilityScores } : {})
+              });
+            }
+            const statuses = getComponent(runningState, recId, ComponentType.StatusEffects) as
+              StatusEffectsComponent | undefined;
+            const statusIdsToClear = (statuses?.activeEffects ?? [])
+              .filter(
+                (eff) =>
+                  clearSet.has(eff.effectId) ||
+                  (eff.linkedConditionId !== undefined && clearSet.has(eff.linkedConditionId))
+              )
+              .map((eff) => eff.effectId);
+            for (const sId of statusIdsToClear) {
+              runningState = removeStatusEffect(runningState, recId, sId);
+            }
+          }
           const recName = resolveEntityDisplayName(runningState, recId, 'ally');
           riderText += ` [${strikeOverlay!.maneuverName}: heals ${recName} ${totalHeal} HP]`;
         }

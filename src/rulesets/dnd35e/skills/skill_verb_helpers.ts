@@ -8,7 +8,12 @@ import { evaluateDnD35eEntityDAG } from '../cartridge/dnd35e_dag_adapter.ts';
 import { matchesEntityTagCondition } from '../../../systems/reaction.system.ts';
 import { tryDischargeActiveStatusReaction } from '../combat/immediate_reactions.ts';
 import { summarizeConditionEffects } from '../combat/maneuvers_conditions.ts';
-import { consumeArmedDeclaredRollBonus, tryExecuteDeclarativeRollReroll } from '../combat/roll_intervention.ts';
+import {
+  consumeArmedDeclaredRollBonus,
+  tryApplyPostRollSubstitution,
+  tryConsumePreRollSubstitution,
+  tryExecuteDeclarativeRollReroll
+} from '../combat/roll_intervention.ts';
 import { DND35E_POOL_TAG, DND35E_RULE_KEY } from '../constants/protocol_keys.constants.ts';
 import { parseParameterizedFeatId } from '../effect_bundle.ts';
 import { evaluateDnD35ActorStatDAG } from '../modifiers.ts';
@@ -472,6 +477,21 @@ export function resolveActorSkillCheckWithReactions(
   ];
   const dischargedEffectIds: ReadonlyArray<string> = dischargeRes.dischargedEffectIds;
 
+  let effectiveForcedD20 = forcedD20;
+  if (takeMode === 'roll' && effectiveForcedD20 === undefined) {
+    const preSub = tryConsumePreRollSubstitution({
+      state: nextState,
+      entityId: actorId,
+      rollKind: 'skill',
+      skillId,
+      ...(effectTags !== undefined ? { effectTags } : {})
+    });
+    nextState = preSub.state;
+    if (preSub.substituted && preSub.substitutedValue !== undefined) {
+      effectiveForcedD20 = preSub.substitutedValue;
+    }
+  }
+
   let evalRes = evaluateActorSkillCheck(
     nextState,
     actorId,
@@ -479,9 +499,33 @@ export function resolveActorSkillCheckWithReactions(
     dc,
     takeMode,
     effectTags,
-    forcedD20,
+    effectiveForcedD20,
     extraModifiers
   );
+
+  if (takeMode === 'roll' && evalRes.check.allowed && effectiveForcedD20 === undefined) {
+    const postSub = tryApplyPostRollSubstitution({
+      state: nextState,
+      entityId: actorId,
+      rollKind: 'skill',
+      skillId,
+      ...(effectTags !== undefined ? { effectTags } : {}),
+      initialNaturalRoll: evalRes.check.naturalRoll
+    });
+    nextState = postSub.state;
+    if (postSub.substituted) {
+      evalRes = evaluateActorSkillCheck(
+        nextState,
+        actorId,
+        skillId,
+        dc,
+        takeMode,
+        effectTags,
+        postSub.naturalRoll,
+        extraModifiers
+      );
+    }
+  }
 
   if (takeMode === 'roll' && evalRes.check.allowed) {
     let rerolledEval: ReturnType<typeof evaluateActorSkillCheck> | undefined;

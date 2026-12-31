@@ -15,7 +15,8 @@
       "allowStructuralTarget": false,
       "dualWeaponStrike": {
         "requireTwoWeapons": true,
-        "attackPenaltyAll": -2
+        "attackPenaltyAll": -2,
+        "allowOffHandUnarmed": true
       }
     }
   }

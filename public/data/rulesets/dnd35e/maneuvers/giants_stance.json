@@ -1,0 +1,41 @@
+{
+  "giants_stance": {
+    "id": "giants_stance",
+    "name": "Giant's Stance",
+    "sourceOrigin": "non_srd",
+    "discipline": "stone_dragon",
+    "level": 5,
+    "maneuverType": "stance",
+    "classification": "ex",
+    "actionCost": "swift",
+    "range": "personal",
+    "description": "Deal weapon and unarmed damage as if one size category larger (max Large). Ends immediately if you move more than 5 feet for any reason (Tome of Battle p. 83).",
+    "prerequisites": {
+      "type": "min_discipline_maneuvers",
+      "discipline": "stone_dragon",
+      "minCount": 2
+    },
+    "initiationCondition": {
+      "selfTagsAll": [
+        "terrain:solid_ground"
+      ]
+    },
+    "stanceProfile": {
+      "modifiers": [
+        {
+          "id": "giants_stance_size_step",
+          "target": "weapon_damage_size_step",
+          "value": 1,
+          "type": "untyped"
+        }
+      ],
+      "ruleOverrides": [],
+      "grantedTags": [
+        "stance:giants_stance"
+      ],
+      "conditionalGrantedTags": [],
+      "weaponStrikeRiders": [],
+      "maxMoveFtBeforeEnd": 5
+    }
+  }
+}

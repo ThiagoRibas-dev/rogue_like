@@ -1,0 +1,67 @@
+{
+  "entangling_blade": {
+    "id": "entangling_blade",
+    "name": "Entangling Blade",
+    "sourceOrigin": "non_srd",
+    "discipline": "devoted_spirit",
+    "level": 4,
+    "maneuverType": "strike",
+    "classification": "ex",
+    "actionCost": "standard",
+    "range": "melee_attack",
+    "description": "Deal +2d6 damage and reduce all of the target's movement speeds by 20 feet until the end of its next turn; flying creatures reduced to 0 ft fall (Tome of Battle p. 58).",
+    "prerequisites": {
+      "type": "min_discipline_maneuvers",
+      "discipline": "devoted_spirit",
+      "minCount": 1
+    },
+    "strikeProfile": {
+      "extraDamageDice": "2d6",
+      "bypassesAllDrAndHardness": false,
+      "allowStructuralTarget": false,
+      "attackRoutineMode": "single",
+      "multiTargetMode": "single",
+      "adjacentOnly": false,
+      "touchAttackOnly": false,
+      "dealsNoHpDamage": false,
+      "weaponStrikeRiders": [
+        {
+          "kind": "apply_status_bundle",
+          "id": "entangling_blade_slow",
+          "target": "defender",
+          "statusId": "entangling_blade_slowed",
+          "displayName": "Entangling Blade",
+          "durationRounds": 1,
+          "polarity": "debuff",
+          "modifiers": [
+            {
+              "id": "entangling_blade_speed_all",
+              "target": "speed_all",
+              "value": -20,
+              "type": "untyped"
+            }
+          ],
+          "ruleOverrides": [],
+          "grantedTags": [],
+          "excludeSourceActorFromTargetGrants": false,
+          "triggerOnMiss": false,
+          "suppressTargetAoOImmediately": false,
+          "oncePerEncounterPerTarget": false,
+          "clearOnFullHp": false,
+          "immuneIfCritImmune": false,
+          "durationEqualsCritMultiplierOnCrit": false,
+          "dcBase": 10,
+          "dcHalfHd": true,
+          "saveDcMode": "standard",
+          "fallIfFlyingSpeedZero": true,
+          "sharedSquareWithAttacker": false
+        }
+      ],
+      "targetFlatFooted": false,
+      "aoeIgnoreWalls": false,
+      "aoeIncludeAllies": false,
+      "occupyLargerTargetSquare": false,
+      "reactiveTriggers": []
+    }
+  }
+}

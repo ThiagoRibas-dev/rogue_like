@@ -11,13 +11,18 @@ import type { EntityId, GameState } from '../../../types/game-state.types.ts';
 import { applyGrappleContagiousContactTransfer } from '../afflictions/affliction_contagion.ts';
 import { evaluateDnD35eEntityDAG } from '../cartridge/dnd35e_dag_adapter.ts';
 import { resolveTypedModifiersWithBreakdown } from '../modifiers.ts';
+import { evaluateDiceExpression } from '../math/dice.ts';
+import { dndFloor } from '../math/multipliers.ts';
 import { setDnD35EntityData } from '../srd_registry.ts';
+import { getDnD35SystemContent } from '../types/dnd35e_system.types.ts';
 import type { DnD35ConditionId } from '../types/system/base_system.types.ts';
+import { resolveActiveMartialStanceDefinitions } from './maneuver_stance_helpers.ts';
 import {
   type CombatManeuverResult,
   executeDnD35eCombatManeuverAction,
   resolveManeuverRuleOverrides
 } from './maneuvers_conditions.ts';
+import { queueAndProcessStrikeDamage } from './strike_shared_phases.ts';
 
 /** Fallback Improved Grapple bonus (`+4`) when passed explicitly without DAG modifiers. */
 const IMPROVED_GRAPPLE_FALLBACK_BONUS = 4;
@@ -158,6 +163,29 @@ export function executeDnD35eGrappleAction(params: {
     `[Grapple] ${atkName} (${actionRes.maneuverResult.attackerTotal}) grapples ${defName} (${actionRes.maneuverResult.defenderTotal})!`,
     MessageLogCategory.CombatHit
   );
+
+  const sysContent = getDnD35SystemContent(runningState.campaign);
+  if (sysContent) {
+    const strMod = attackerEval.dagResult.effectiveAbilityModifiers.str;
+    for (const stanceDef of resolveActiveMartialStanceDefinitions(runningState, attackerId, sysContent)) {
+      const constrict = stanceDef.stanceProfile?.constrictProfile;
+      if (!constrict) continue;
+      const strBonus = constrict.strMultiplier === 0 ? 0 : strMod > 0 ? dndFloor(strMod * constrict.strMultiplier) : 0;
+      const totalConstrict = Math.max(1, evaluateDiceExpression(constrict.damageDice).total + strBonus);
+      const dmgRes = queueAndProcessStrikeDamage({
+        state: runningState,
+        attackerId,
+        defenderId,
+        entries: [{ baseAmount: totalConstrict, tags: ['melee', 'physical', 'constrict', constrict.damageType] }],
+        processImmediately: true
+      });
+      runningState = addMessage(
+        dmgRes.state,
+        `[${stanceDef.name}] ${atkName} constricts ${defName} for ${dmgRes.totalScaledAmount} ${constrict.damageType} damage!`,
+        MessageLogCategory.CombatHit
+      );
+    }
+  }
 
   return {
     state: runningState,

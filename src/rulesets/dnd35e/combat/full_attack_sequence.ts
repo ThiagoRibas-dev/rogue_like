@@ -16,6 +16,7 @@ export interface CombatRuleOverrides {
   readonly twfPrimaryPenalty?: number | undefined;
   readonly twfOffHandPenalty?: number | undefined;
   readonly extraOffHandAttacks?: number | undefined;
+  readonly extraOffHandFullBabAttacks?: number | undefined;
   readonly extraPrimaryFullBabAttacks?: number | undefined;
   readonly naturalAttacksCountMultiplier?: number | undefined;
   readonly manufacturedPrimaryCount?: number | undefined;
@@ -205,6 +206,8 @@ export function buildFullAttackSequence(options: {
   }
   const primaryAttacks = [...extraFullBabAttacks, ...basePrimaryAttacks];
 
+  const extraOffHandFullBabCount =
+    options.hasOffHandWeapon === true ? Math.max(0, options.overrides?.extraOffHandFullBabAttacks ?? 0) : 0;
   const offHandCount =
     options.offHandWeaponIds && options.offHandWeaponIds.length > 0
       ? options.offHandWeaponIds.length + (options.overrides?.extraOffHandAttacks ?? 0)
@@ -212,9 +215,14 @@ export function buildFullAttackSequence(options: {
         ? 1 + (options.overrides?.extraOffHandAttacks ?? 0)
         : 0;
   const offHandAttacks: number[] = [];
+  for (let i = 0; i < extraOffHandFullBabCount; i++) {
+    offHandAttacks.push(Math.max(1, options.totalBab) + nonBabMod + twfOffHandPenalty + extraAttackRoutinePenalty);
+  }
   for (let i = 0; i < offHandCount; i++) {
     const offHandBabPenalty = options.offHandWeaponIds && i < options.offHandWeaponIds.length ? 0 : i * 5;
-    offHandAttacks.push(Math.max(1, options.totalBab - offHandBabPenalty) + nonBabMod + twfOffHandPenalty);
+    offHandAttacks.push(
+      Math.max(1, options.totalBab - offHandBabPenalty) + nonBabMod + twfOffHandPenalty + extraAttackRoutinePenalty
+    );
   }
 
   const naturalAttacks: number[] = [];

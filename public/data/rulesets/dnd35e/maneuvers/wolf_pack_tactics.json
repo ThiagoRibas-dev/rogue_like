@@ -1,0 +1,72 @@
+{
+  "wolf_pack_tactics": {
+    "id": "wolf_pack_tactics",
+    "name": "Wolf Pack Tactics",
+    "sourceOrigin": "non_srd",
+    "discipline": "tiger_claw",
+    "level": 8,
+    "maneuverType": "stance",
+    "classification": "ex",
+    "actionCost": "swift",
+    "range": "personal",
+    "description": "Each successful melee attack allows a free 5-foot step that does not provoke AoOs, up to your current speed per round (Tome of Battle p. 90).",
+    "prerequisites": {
+      "type": "min_discipline_maneuvers",
+      "discipline": "tiger_claw",
+      "minCount": 2
+    },
+    "stanceProfile": {
+      "modifiers": [],
+      "ruleOverrides": [],
+      "grantedTags": [
+        "stance:wolf_pack_tactics"
+      ],
+      "conditionalGrantedTags": [],
+      "weaponStrikeRiders": [],
+      "effectBundle": {
+        "bundleId": "wolf_pack_tactics_bundle",
+        "name": "Wolf Pack Tactics",
+        "category": "ex",
+        "usageMode": "passive",
+        "description": "Free 5-ft step on each melee hit (up to speed/round)",
+        "modifiers": [],
+        "mountModifiers": [],
+        "ruleOverrides": [],
+        "grantedTags": [],
+        "grantedLanguages": [],
+        "grantedFeats": [],
+        "virtualFeatGrants": [],
+        "classSkillsAdded": [],
+        "immunities": [],
+        "vulnerabilities": [],
+        "energyResistances": {},
+        "energyAbsorption": {},
+        "interactionWards": [],
+        "activatedAbilities": [],
+        "specialAttacks": [],
+        "weaponStrikeRiders": [],
+        "poolActionCostOverrides": [],
+        "performanceEligibilityOverrides": [],
+        "performanceDurationModifiers": [],
+        "grantedSocialActions": [],
+        "sneakAttackRiders": [],
+        "tacticalOptions": [],
+        "spellListExpansions": [],
+        "skillActionCostOverrides": [],
+        "substanceDetectionProfiles": [],
+        "proximityAuras": [],
+        "skillSubstitutions": [],
+        "classLevelStackingOverrides": [],
+        "incomingDamageRiders": [],
+        "incomingDamageMultipliers": [],
+        "reactiveTriggers": [
+          {
+            "kind": "on_melee_hit_free_step",
+            "stepFt": 5,
+            "provokesAoO": false
+          }
+        ]
+      }
+    }
+  }
+}

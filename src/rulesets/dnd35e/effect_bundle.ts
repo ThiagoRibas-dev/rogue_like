@@ -474,6 +474,7 @@ export function resolveFeatEffectBundle(featDef: DnD35FeatDefinition, targetId?:
         skillSubstitutions: featDef.skillSubstitutions ?? [],
         classLevelStackingOverrides: featDef.classLevelStackingOverrides ?? [],
         reactiveTriggers: [],
+        rollSubstitutions: [],
         ...(featDef.essentiaPoolBonus !== undefined ? { essentiaPoolBonus: featDef.essentiaPoolBonus } : {}),
         ...(featDef.essentiaPoolBonusIfMeldshaper !== undefined
           ? { essentiaPoolBonusIfMeldshaper: featDef.essentiaPoolBonusIfMeldshaper }

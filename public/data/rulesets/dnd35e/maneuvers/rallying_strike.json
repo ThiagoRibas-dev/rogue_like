@@ -1,0 +1,47 @@
+{
+  "rallying_strike": {
+    "id": "rallying_strike",
+    "name": "Rallying Strike",
+    "sourceOrigin": "non_srd",
+    "discipline": "devoted_spirit",
+    "level": 6,
+    "maneuverType": "strike",
+    "classification": "su",
+    "actionCost": "standard",
+    "range": "melee_attack",
+    "description": "Strike an enemy of differing alignment; on a hit, you and all allies within 30 feet heal 3d6 + initiator level (max +15) HP (Tome of Battle p. 60).",
+    "prerequisites": {
+      "type": "min_discipline_maneuvers",
+      "discipline": "devoted_spirit",
+      "minCount": 2
+    },
+    "strikeProfile": {
+      "bypassesAllDrAndHardness": false,
+      "allowStructuralTarget": false,
+      "attackRoutineMode": "single",
+      "multiTargetMode": "single",
+      "adjacentOnly": false,
+      "touchAttackOnly": false,
+      "dealsNoHpDamage": false,
+      "weaponStrikeRiders": [],
+      "onHitHeal": {
+        "dice": "3d6",
+        "flatBonus": 0,
+        "initiatorLevelBonusCap": 15,
+        "rangeFt": 30,
+        "targetScope": "all_allies",
+        "blockInanimateTargets": true
+      },
+      "targetFlatFooted": false,
+      "targetCondition": {
+        "targetTagsAll": [
+          "relation:alignment_differs"
+        ]
+      },
+      "aoeIgnoreWalls": false,
+      "aoeIncludeAllies": false,
+      "occupyLargerTargetSquare": false,
+      "reactiveTriggers": []
+    }
+  }
+}

@@ -23,7 +23,12 @@ import { resolveEffectiveArmorStats } from './equipment/special_materials.ts';
 import { evaluateNonproficiencyPenalty, resolveEffectiveItemDefinition } from './equipment/item_inheritance.ts';
 import { resolveTileLightReading, type TileLightReading } from './spatial/cover_senses.ts';
 import { FEET_PER_GRID_SQUARE, measureFootprintToFootprintDistance3DFt } from './spatial/grid_geometry.ts';
-import { DND35E_ARMOR_TAG, DND35E_COMBAT_EFFECT_TAG, DND35E_TERRAIN_TAG } from './constants/protocol_keys.constants.ts';
+import {
+  DND35E_ARMOR_TAG,
+  DND35E_COMBAT_EFFECT_TAG,
+  DND35E_RELATION_TAG,
+  DND35E_TERRAIN_TAG
+} from './constants/protocol_keys.constants.ts';
 import { getDnD35ItemsRegistry, getDnD35SystemContent } from './types/dnd35e_system.types.ts';
 import type { DnD35EntityData } from './types/dnd35e.types.ts';
 
@@ -72,6 +77,23 @@ export function hasAdjacentLivingAlly(state: Readonly<GameState>, entityId: Enti
     }
   }
   return false;
+}
+
+/**
+ * Projects dynamic alignment-comparison relational semantic tags (`relation:alignment_differs`,
+ * `relation:alignment_same`) between two actors, defaulting unaligned/unspecified actors to `'N'`.
+ *
+ * @param actorA Source actor DnD35EntityData or alignment code.
+ * @param actorB Target actor DnD35EntityData or alignment code.
+ * @returns Relational tag array containing either `relation:alignment_differs` or `relation:alignment_same`.
+ */
+export function buildAlignmentRelationalTags(
+  actorA: Pick<DnD35EntityData, 'alignment'> | string | undefined,
+  actorB: Pick<DnD35EntityData, 'alignment'> | string | undefined
+): ReadonlyArray<string> {
+  const alignA = (typeof actorA === 'string' ? actorA : actorA?.alignment)?.trim().toUpperCase() || 'N';
+  const alignB = (typeof actorB === 'string' ? actorB : actorB?.alignment)?.trim().toUpperCase() || 'N';
+  return alignA !== alignB ? [DND35E_RELATION_TAG.AlignmentDiffers] : [DND35E_RELATION_TAG.AlignmentSame];
 }
 
 /** Minimum armor bonus threshold heuristic for Heavy Armor when no item tag is present. */

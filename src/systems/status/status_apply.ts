@@ -72,7 +72,9 @@ const ACTIVE_STATUS_PAYLOAD_KEYS = {
   breaksOnHostileAction: true,
   decoyPool: true,
   onMovementStepDamage: true,
-  illusionMask: true
+  illusionMask: true,
+  clearOnFullHp: true,
+  sharedSquareAnchorEntityId: true
 } as const satisfies Record<keyof ActiveStatusPayloadMetadata, true>;
 
 const ACTIVE_STATUS_PAYLOAD_KEY_LIST = Object.keys(ACTIVE_STATUS_PAYLOAD_KEYS) as ReadonlyArray<

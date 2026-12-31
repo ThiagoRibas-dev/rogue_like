@@ -1,0 +1,77 @@
+{
+  "overwhelming_mountain_strike": {
+    "id": "overwhelming_mountain_strike",
+    "name": "Overwhelming Mountain Strike",
+    "sourceOrigin": "non_srd",
+    "discipline": "stone_dragon",
+    "level": 4,
+    "maneuverType": "strike",
+    "classification": "ex",
+    "actionCost": "standard",
+    "range": "melee_attack",
+    "saveType": "fort",
+    "saveEffect": "partial",
+    "saveDcAbility": "str",
+    "description": "Deal +2d6 damage; a grounded target must succeed on Fort (DC 14 + Str) or lose its move action for 1 round (Tome of Battle p. 84).",
+    "initiationCondition": {
+      "selfTagsAll": [
+        "terrain:solid_ground"
+      ]
+    },
+    "strikeProfile": {
+      "extraDamageDice": "2d6",
+      "bypassesAllDrAndHardness": false,
+      "allowStructuralTarget": false,
+      "attackRoutineMode": "single",
+      "multiTargetMode": "single",
+      "adjacentOnly": false,
+      "touchAttackOnly": false,
+      "dealsNoHpDamage": false,
+      "weaponStrikeRiders": [
+        {
+          "kind": "apply_status_bundle",
+          "id": "overwhelming_mountain_no_move",
+          "target": "defender",
+          "statusId": "overwhelming_mountain_no_move",
+          "displayName": "Overwhelming Mountain Strike",
+          "durationRounds": 1,
+          "polarity": "debuff",
+          "modifiers": [],
+          "ruleOverrides": [
+            {
+              "id": "suppress_move",
+              "ruleKey": "suppress_move_action",
+              "value": true,
+              "priority": 10
+            }
+          ],
+          "grantedTags": [],
+          "excludeSourceActorFromTargetGrants": false,
+          "triggerOnMiss": false,
+          "suppressTargetAoOImmediately": false,
+          "oncePerEncounterPerTarget": false,
+          "clearOnFullHp": false,
+          "immuneIfCritImmune": false,
+          "durationEqualsCritMultiplierOnCrit": false,
+          "saveType": "fort",
+          "dcBase": 14,
+          "dcHalfHd": false,
+          "dcAbility": "str",
+          "saveDcMode": "standard",
+          "fallIfFlyingSpeedZero": false,
+          "sharedSquareWithAttacker": false,
+          "targetCondition": {
+            "targetTagsAll": [
+              "terrain:solid_ground"
+            ]
+          }
+        }
+      ],
+      "targetFlatFooted": false,
+      "aoeIgnoreWalls": false,
+      "aoeIncludeAllies": false,
+      "occupyLargerTargetSquare": false,
+      "reactiveTriggers": []
+    }
+  }
+}

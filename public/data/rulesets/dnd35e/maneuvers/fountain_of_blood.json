@@ -1,0 +1,41 @@
+{
+  "fountain_of_blood": {
+    "id": "fountain_of_blood",
+    "name": "Fountain of Blood",
+    "sourceOrigin": "non_srd",
+    "discipline": "tiger_claw",
+    "level": 4,
+    "maneuverType": "boost",
+    "classification": "ex",
+    "actionCost": "swift",
+    "range": "personal",
+    "rangeFt": 30,
+    "aoeRadiusFt": 30,
+    "saveType": "will",
+    "saveEffect": "partial",
+    "saveDcAbility": "str",
+    "description": "After dropping a foe this turn, deal +1d6 to that foe and force enemies within 30 ft to save (Will DC 14 + Str) or become shaken for 1 minute (Tome of Battle p. 87).",
+    "prerequisites": {
+      "type": "min_discipline_maneuvers",
+      "discipline": "tiger_claw",
+      "minCount": 2
+    },
+    "boostProfile": {
+      "duration": "end_of_turn",
+      "weaponStrikeRiders": [],
+      "reactiveTriggers": [],
+      "grantedTags": [],
+      "statusSummary": "Drop burst: +1d6 damage & Will save or shaken (30 ft)",
+      "targetScope": "self",
+      "dropBurstEffect": {
+        "extraDamageToDroppedFoeDice": "1d6",
+        "radiusFt": 30,
+        "saveType": "will",
+        "dcBase": 14,
+        "dcAbility": "str",
+        "conditionId": "shaken",
+        "durationRounds": 10
+      }
+    }
+  }
+}

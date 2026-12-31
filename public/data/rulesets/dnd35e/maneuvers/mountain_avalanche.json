@@ -1,0 +1,51 @@
+{
+  "mountain_avalanche": {
+    "id": "mountain_avalanche",
+    "name": "Mountain Avalanche",
+    "sourceOrigin": "non_srd",
+    "discipline": "stone_dragon",
+    "level": 5,
+    "maneuverType": "strike",
+    "classification": "ex",
+    "actionCost": "full_round",
+    "range": "personal",
+    "saveType": "ref",
+    "saveEffect": "half",
+    "saveDcAbility": "str",
+    "description": "Move up to double your speed and trample creatures of your size or smaller for 2d6 + 1.5x Str bludgeoning damage (Reflex DC 15 + Str half) (Tome of Battle p. 83).",
+    "prerequisites": {
+      "type": "min_discipline_maneuvers",
+      "discipline": "stone_dragon",
+      "minCount": 2
+    },
+    "initiationCondition": {
+      "selfTagsAll": [
+        "terrain:solid_ground"
+      ]
+    },
+    "strikeProfile": {
+      "bypassesAllDrAndHardness": false,
+      "allowStructuralTarget": false,
+      "attackRoutineMode": "single",
+      "multiTargetMode": "single",
+      "adjacentOnly": false,
+      "touchAttackOnly": false,
+      "dealsNoHpDamage": false,
+      "weaponStrikeRiders": [],
+      "targetFlatFooted": false,
+      "aoeIgnoreWalls": false,
+      "aoeIncludeAllies": false,
+      "trampleMoveStrike": {
+        "maxSpeedMultiplier": 2,
+        "damageDice": "2d6",
+        "strMultiplier": 1.5,
+        "damageType": "bludgeoning",
+        "saveType": "ref",
+        "saveDcAbility": "str",
+        "maxTargetSizeRelative": "same_or_smaller"
+      },
+      "occupyLargerTargetSquare": false,
+      "reactiveTriggers": []
+    }
+  }
+}

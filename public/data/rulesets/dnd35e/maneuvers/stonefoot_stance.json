@@ -36,7 +36,8 @@
       "ruleOverrides": [],
       "grantedTags": [
         "stance:stonefoot_stance"
-      ]
+      ],
+      "maxMoveFtBeforeEnd": 5
     }
   }
 }

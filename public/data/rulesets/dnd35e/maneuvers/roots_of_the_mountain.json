@@ -1,0 +1,114 @@
+{
+  "roots_of_the_mountain": {
+    "id": "roots_of_the_mountain",
+    "name": "Roots of the Mountain",
+    "sourceOrigin": "non_srd",
+    "discipline": "stone_dragon",
+    "level": 3,
+    "maneuverType": "stance",
+    "classification": "ex",
+    "actionCost": "swift",
+    "range": "personal",
+    "description": "Gain +10 vs bull rush, overrun, trip, and grapple resistance, DR 2/--, and enemies take -10 on Tumble checks through your threatened area. Ends if moved > 5 ft (Tome of Battle p. 84).",
+    "initiationCondition": {
+      "selfTagsAll": [
+        "terrain:solid_ground"
+      ]
+    },
+    "stanceProfile": {
+      "modifiers": [
+        {
+          "id": "roots_bull_rush",
+          "target": "bull_rush",
+          "value": 10,
+          "type": "untyped"
+        },
+        {
+          "id": "roots_trip",
+          "target": "trip",
+          "value": 10,
+          "type": "untyped"
+        },
+        {
+          "id": "roots_grapple",
+          "target": "grapple",
+          "value": 10,
+          "type": "untyped"
+        },
+        {
+          "id": "roots_overrun",
+          "target": "overrun",
+          "value": 10,
+          "type": "untyped"
+        }
+      ],
+      "ruleOverrides": [],
+      "grantedTags": [
+        "stance:roots_of_the_mountain"
+      ],
+      "conditionalGrantedTags": [],
+      "weaponStrikeRiders": [],
+      "passiveAura": {
+        "auraId": "roots_of_the_mountain_tumble",
+        "radiusFt": 5,
+        "radiusMode": "melee_reach",
+        "includeSelf": false,
+        "recipientScope": "enemies",
+        "requiresDesignatedLeader": false,
+        "excludeSourceActorFromTargetGrants": false,
+        "modifiers": [
+          {
+            "id": "roots_tumble_pen",
+            "target": "skill:tumble",
+            "value": -10,
+            "type": "untyped"
+          }
+        ],
+        "grantedTags": []
+      },
+      "maxMoveFtBeforeEnd": 5,
+      "effectBundle": {
+        "bundleId": "roots_of_the_mountain_dr",
+        "name": "Roots of the Mountain",
+        "category": "ex",
+        "usageMode": "passive",
+        "description": "DR 2/--",
+        "modifiers": [],
+        "mountModifiers": [],
+        "ruleOverrides": [],
+        "grantedTags": [],
+        "grantedLanguages": [],
+        "grantedFeats": [],
+        "virtualFeatGrants": [],
+        "classSkillsAdded": [],
+        "immunities": [],
+        "vulnerabilities": [],
+        "energyResistances": {},
+        "energyAbsorption": {},
+        "damageReduction": {
+          "amount": 2,
+          "bypassTags": []
+        },
+        "interactionWards": [],
+        "activatedAbilities": [],
+        "specialAttacks": [],
+        "weaponStrikeRiders": [],
+        "poolActionCostOverrides": [],
+        "performanceEligibilityOverrides": [],
+        "performanceDurationModifiers": [],
+        "grantedSocialActions": [],
+        "sneakAttackRiders": [],
+        "tacticalOptions": [],
+        "spellListExpansions": [],
+        "skillActionCostOverrides": [],
+        "substanceDetectionProfiles": [],
+        "proximityAuras": [],
+        "skillSubstitutions": [],
+        "classLevelStackingOverrides": [],
+        "incomingDamageRiders": [],
+        "incomingDamageMultipliers": [],
+        "reactiveTriggers": []
+      }
+    }
+  }
+}

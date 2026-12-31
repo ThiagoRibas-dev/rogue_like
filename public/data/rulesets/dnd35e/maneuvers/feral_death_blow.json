@@ -1,0 +1,55 @@
+{
+  "feral_death_blow": {
+    "id": "feral_death_blow",
+    "name": "Feral Death Blow",
+    "sourceOrigin": "non_srd",
+    "discipline": "tiger_claw",
+    "level": 9,
+    "maneuverType": "strike",
+    "classification": "ex",
+    "actionCost": "full_round",
+    "range": "melee_attack",
+    "saveType": "fort",
+    "saveEffect": "partial",
+    "saveDcAbility": "str",
+    "description": "Make a Jump check (DC = target AC). On success, target is flat-footed and must save (Fort DC 19 + Str) or die instantly (takes +20d6 on save) (Tome of Battle p. 87).",
+    "prerequisites": {
+      "type": "min_discipline_maneuvers",
+      "discipline": "tiger_claw",
+      "minCount": 4
+    },
+    "strikeProfile": {
+      "bypassesAllDrAndHardness": false,
+      "allowStructuralTarget": false,
+      "attackRoutineMode": "single",
+      "multiTargetMode": "single",
+      "adjacentOnly": false,
+      "touchAttackOnly": false,
+      "dealsNoHpDamage": false,
+      "weaponStrikeRiders": [
+        {
+          "kind": "save_or_die_or_bonus_damage",
+          "id": "feral_death_blow_execute",
+          "saveType": "fort",
+          "dcBase": 19,
+          "dcHalfHd": false,
+          "dcAbility": "str",
+          "saveSuccessExtraDamageDice": "20d6",
+          "immuneIfCritImmune": true,
+          "requirePreAttackSkillSuccess": true
+        }
+      ],
+      "preAttackSkillCheck": {
+        "skillId": "jump",
+        "dcMode": "target_ac",
+        "onSuccessFlatFooted": true,
+        "onFailureAttackPenalty": 0
+      },
+      "targetFlatFooted": false,
+      "aoeIgnoreWalls": false,
+      "aoeIncludeAllies": false,
+      "occupyLargerTargetSquare": false,
+      "reactiveTriggers": []
+    }
+  }
+}

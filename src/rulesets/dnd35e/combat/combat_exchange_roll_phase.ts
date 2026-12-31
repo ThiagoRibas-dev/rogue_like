@@ -1,14 +1,16 @@
-import { addComponent, getComponent } from '../../../core/ecs/ecs_core.ts';
+import { getComponent } from '../../../core/ecs/ecs_core.ts';
 import { addMessage, MessageLogCategory } from '../../../systems/message.system.ts';
-import { canUseTriggeredReactionThisRound, incrementTriggeredReactionUse } from '../../../systems/stance.system.ts';
-import { ComponentType, type TacticalDoctrineComponent } from '../../../types/components.types.ts';
+import {
+  ComponentType,
+  type FighterComponent,
+  type PositionComponent,
+  type StatusEffectsComponent
+} from '../../../types/components.types.ts';
 import type { EntityId, GameState } from '../../../types/game-state.types.ts';
 import { evaluateDnD35eEntityDAG, type DnD35EntityDAGResult } from '../cartridge/dnd35e_dag_adapter.ts';
 import {
   DND35E_FEATURE_TAG,
-  DND35E_MANEUVER_KEY,
   DND35E_RULE_KEY,
-  DND35E_STAT_TARGET,
   DND35E_TAG_PREFIX,
   DR_BYPASS_KEY,
   hasBypassTag
@@ -26,6 +28,7 @@ import { executeDnD35eGrappleAction } from './grapple_resolver.ts';
 import { resolveMeleeHitExaltedAndAuraTriggers } from './invariant_enforcement.ts';
 import { summarizeConditionEffects } from './maneuvers_conditions.ts';
 import { applyPostStrikeRetaliationPhase } from './retaliation_resolver.ts';
+import { tryApplyPostRollSubstitution, tryConsumePreRollSubstitution } from './roll_intervention.ts';
 import { collectActorReactiveCombatTriggers, resolveOnMissReactiveTriggers } from './stance_reactive_triggers.ts';
 import { REACTIVE_COMBAT_TRIGGER_UNITS } from './stance_reactive_units.ts';
 import {
@@ -81,6 +84,7 @@ export function resolveStrikeExchangeRollPhase(params: {
   readonly targetFlatFootedForStrike?: boolean | undefined;
   readonly attackerUnseenByDefender?: boolean | undefined;
   readonly attackBonusOffset?: number | undefined;
+  readonly critConfirmBonusOffset?: number | undefined;
   readonly attackEffectTags?: ReadonlyArray<string> | undefined;
   readonly isFlanking?: boolean | undefined;
   readonly defenseAcFloor?: number | undefined;
@@ -118,6 +122,7 @@ export function resolveStrikeExchangeRollPhase(params: {
     targetFlatFootedForStrike,
     attackerUnseenByDefender,
     attackBonusOffset,
+    critConfirmBonusOffset,
     attackEffectTags,
     isFlanking,
     defenseAcFloor,
@@ -170,9 +175,39 @@ export function resolveStrikeExchangeRollPhase(params: {
     ? Math.min(defenderEval.dagResult.acBreakdown.touchAC, defenderEval.dagResult.acBreakdown.flatFootedAC)
     : brilliantAdjustedDefenderEval.dagResult.acBreakdown.flatFootedAC;
   const denyDefenderDexForStrike = targetFlatFootedForStrike === true || attackerUnseenByDefender === true;
+  let sharedSquareCoverBonus = 0;
+  const defStatuses = getComponent(runningState, defenderId, ComponentType.StatusEffects) as
+    StatusEffectsComponent | undefined;
+  const defPos = getComponent(runningState, defenderId, ComponentType.Position) as PositionComponent | undefined;
+  if (defStatuses && defPos) {
+    const hasActiveOverlapHost = defStatuses.activeEffects.some((eff) => {
+      if (eff.duration <= 0 && eff.isPermanent !== true) return false;
+      if (eff.sharedSquareAnchorEntityId === undefined) return false;
+      if (eff.effectId !== 'status:shared_square_cover' && !eff.grantedTags?.includes('status:shared_square_cover')) {
+        return false;
+      }
+      const hostId = eff.sharedSquareAnchorEntityId;
+      if (getComponent(runningState, hostId, ComponentType.Death) !== undefined) return false;
+      const hostFighter = getComponent(runningState, hostId, ComponentType.Fighter) as FighterComponent | undefined;
+      if (!hostFighter || hostFighter.hp <= 0) return false;
+      const hostPos = getComponent(runningState, hostId, ComponentType.Position) as PositionComponent | undefined;
+      if (!hostPos) return false;
+      const dW = Math.max(1, defPos.footprintWidth ?? 1);
+      const dH = Math.max(1, defPos.footprintHeight ?? 1);
+      const hW = Math.max(1, hostPos.footprintWidth ?? 1);
+      const hH = Math.max(1, hostPos.footprintHeight ?? 1);
+      return (
+        defPos.x < hostPos.x + hW && defPos.x + dW > hostPos.x && defPos.y < hostPos.y + hH && defPos.y + dH > hostPos.y
+      );
+    });
+    if (hasActiveOverlapHost) {
+      sharedSquareCoverBonus = 4;
+    }
+  }
   const computedTargetAC =
     (denyDefenderDexForStrike ? Math.min(baseTargetAC, flatFootedTargetAC) : baseTargetAC) +
-    (extraDefenderAcBonus ?? 0);
+    (extraDefenderAcBonus ?? 0) +
+    sharedSquareCoverBonus;
   const targetAC = defenseAcFloor !== undefined ? Math.max(computedTargetAC, defenseAcFloor) : computedTargetAC;
 
   const isIncorporealWithoutGhostTouch =
@@ -194,15 +229,19 @@ export function resolveStrikeExchangeRollPhase(params: {
   const targetGrantedAtkBonus = strikeBonuses.targetGrantedAttackBonus;
   const targetGrantedDmgBonus = strikeBonuses.targetGrantedDamageBonus;
 
-  const critConfirmMods = (attackerEval.statModifiers ?? []).filter((m) => m.targetStat === 'crit_confirm');
+  const critConfirmMods = (attackerEval.statModifiers ?? []).filter(
+    (m) => m.targetStat === 'crit_confirm' && m.excludeSourceEntityId !== defenderId
+  );
   const critConfirmBonus =
-    critConfirmMods.length > 0
+    (critConfirmMods.length > 0
       ? resolveTypedModifiers(critConfirmMods, {
           selfTags: attackerSelfTags,
           targetTags: defenderSelfTags,
           ...(attackEffectTags !== undefined ? { effectTags: attackEffectTags } : {})
         })
-      : 0;
+      : 0) +
+    strikeBonuses.targetGrantedCritConfirmBonus +
+    (critConfirmBonusOffset ?? 0);
 
   // Marginal flanked / flat-footed damage bonus (e.g., Warblade Battle Cunning): evaluate delta against
   // contextual combat tags not already present on defenderSelfTags so pre-tagged flat-footed targets never double-count.
@@ -219,7 +258,9 @@ export function resolveStrikeExchangeRollPhase(params: {
   }
   let marginalContextualDamageBonus = 0;
   if (contextualTargetTags.length > defenderSelfTags.length) {
-    const damageMods = (attackerEval.statModifiers ?? []).filter((m) => m.targetStat === 'damage');
+    const damageMods = (attackerEval.statModifiers ?? []).filter(
+      (m) => m.targetStat === 'damage' && m.excludeSourceEntityId !== defenderId
+    );
     if (damageMods.length > 0) {
       const baseDmg = resolveTypedModifiers(damageMods, {
         selfTags: attackerSelfTags,
@@ -233,7 +274,9 @@ export function resolveStrikeExchangeRollPhase(params: {
       });
       marginalContextualDamageBonus += contextDmg - baseDmg;
     }
-    const strikeDamageMods = (attackerEval.statModifiers ?? []).filter((m) => m.targetStat === 'strike_damage');
+    const strikeDamageMods = (attackerEval.statModifiers ?? []).filter(
+      (m) => m.targetStat === 'strike_damage' && m.excludeSourceEntityId !== defenderId
+    );
     if (strikeDamageMods.length > 0) {
       const baseStrikeDmg = resolveTypedModifiers(strikeDamageMods, {
         selfTags: attackerSelfTags,
@@ -249,8 +292,27 @@ export function resolveStrikeExchangeRollPhase(params: {
     }
   }
 
+  const atkStatMods = (attackerEval.statModifiers ?? []).filter(
+    (m) => m.targetStat === 'attack' || m.targetStat === 'melee_attack'
+  );
+  let excludedSourceAttackDelta = 0;
+  if (atkStatMods.some((m) => m.excludeSourceEntityId === defenderId)) {
+    const atkEvalCtx = {
+      selfTags: attackerSelfTags,
+      targetTags: defenderSelfTags,
+      ...(attackEffectTags !== undefined ? { effectTags: attackEffectTags } : {})
+    };
+    const withAllAtk = resolveTypedModifiers(atkStatMods, atkEvalCtx);
+    const withoutExcludedAtk = resolveTypedModifiers(
+      atkStatMods.filter((m) => m.excludeSourceEntityId !== defenderId),
+      atkEvalCtx
+    );
+    excludedSourceAttackDelta = withoutExcludedAtk - withAllAtk;
+  }
+
   const effectiveRollAttackBonus =
     effectiveAttackBonus +
+    excludedSourceAttackDelta +
     smiteCtx.smiteAttackBonus +
     strikeBonuses.armedDeclaredAttackBonus +
     targetGrantedAtkBonus +
@@ -269,36 +331,26 @@ export function resolveStrikeExchangeRollPhase(params: {
   const explodingMaxDamageDice = (attackerEval.ruleOverrides ?? []).some(
     (r) => r.ruleKey === DND35E_RULE_KEY.ExplodingMaxDamageDice && r.value === true
   );
-  const takeElevenUses =
-    forcedAttackRoll === undefined
-      ? Math.max(
-          0,
-          resolveTypedModifiers(
-            (attackerEval.statModifiers ?? []).filter(
-              (m) => m.targetStat === DND35E_STAT_TARGET.TakeElevenUsesPerRound
-            ),
-            { selfTags: attackerEval.selfTags ?? [] }
-          )
-        )
-      : 0;
-  const takeElevenKey = DND35E_MANEUVER_KEY.TakeElevenReactionKey;
-  const attackerDoctrine = getComponent(runningState, attackerId, ComponentType.TacticalDoctrine) as
-    TacticalDoctrineComponent | undefined;
-  const takeElevenAvailable =
-    takeElevenUses > 0 && canUseTriggeredReactionThisRound(attackerDoctrine, takeElevenKey, takeElevenUses);
-  let usedTakeEleven = false;
-  if (takeElevenAvailable) {
-    usedTakeEleven = true;
-    runningState = addComponent(
-      runningState,
-      attackerId,
-      incrementTriggeredReactionUse(attackerDoctrine, takeElevenKey)
-    );
+  let preSubFixedRoll: number | undefined;
+  let preSubSuppressCrit = true;
+  if (forcedAttackRoll === undefined) {
+    const preSub = tryConsumePreRollSubstitution({
+      state: runningState,
+      entityId: attackerId,
+      rollKind: 'attack',
+      ...(attackEffectTags !== undefined ? { effectTags: attackEffectTags } : {}),
+      selfTags: attackerSelfTags
+    });
+    runningState = preSub.state;
+    if (preSub.substituted && preSub.substitutedValue !== undefined) {
+      preSubFixedRoll = preSub.substitutedValue;
+      preSubSuppressCrit = preSub.suppressCriticalThreat !== false;
+    }
   }
 
   let effectiveForcedAttackRoll = forcedAttackRoll;
   let dualD20BonusTriggered = false;
-  if (params.dualD20ChoiceBonus && effectiveForcedAttackRoll === undefined && !usedTakeEleven) {
+  if (params.dualD20ChoiceBonus && effectiveForcedAttackRoll === undefined && preSubFixedRoll === undefined) {
     const d1 = rollD20('attack', 0).naturalRoll;
     const d2 = rollD20('attack', 0).naturalRoll;
     const d1Hits = d1 === 20 || (d1 !== 1 && d1 + effectiveRollAttackBonus >= targetAC);
@@ -337,9 +389,48 @@ export function resolveStrikeExchangeRollPhase(params: {
     ...(strike.dealsNoHpDamage === true || dealsNoHpDamage === true ? { dealsNoHpDamage: true } : {}),
     ...(explodingMaxDamageDice ? { explodingMaxDamageDice: true } : {}),
     ...(forcedDamageRolls !== undefined ? { forcedDamageRolls } : {}),
-    ...(usedTakeEleven ? { take11OnAttackRoll: true } : {}),
+    ...(preSubFixedRoll !== undefined
+      ? { fixedNaturalRoll: preSubFixedRoll, suppressCriticalThreatOnFixedRoll: preSubSuppressCrit }
+      : {}),
     ...(effectiveForcedAttackRoll !== undefined ? { forcedAttackRoll: effectiveForcedAttackRoll } : {})
   });
+
+  if (
+    !rollResult.missedDueToConcealment &&
+    strike.autoHit !== true &&
+    preSubFixedRoll === undefined &&
+    effectiveForcedAttackRoll === undefined
+  ) {
+    const postSub = tryApplyPostRollSubstitution({
+      state: runningState,
+      entityId: attackerId,
+      rollKind: 'attack',
+      ...(attackEffectTags !== undefined ? { effectTags: attackEffectTags } : {}),
+      selfTags: attackerSelfTags,
+      initialNaturalRoll: rollResult.naturalAttackRoll
+    });
+    runningState = postSub.state;
+    if (postSub.substituted) {
+      rollResult = resolveAttackRoll({
+        attackBonus: effectiveRollAttackBonus,
+        ...(critConfirmBonus !== 0 ? { critConfirmBonus } : {}),
+        targetAC,
+        weaponDice: strike.weaponDice,
+        strModifier: 0,
+        handedness: 'one_handed',
+        flatDamageBonus: effectiveFlatDamageBonus,
+        critThreatMin: strike.critThreatMin,
+        critMultiplier: strike.critMultiplier,
+        targetImmuneToCrits,
+        hasBlindFight,
+        ...(strike.dealsNoHpDamage === true || dealsNoHpDamage === true ? { dealsNoHpDamage: true } : {}),
+        ...(explodingMaxDamageDice ? { explodingMaxDamageDice: true } : {}),
+        ...(forcedDamageRolls !== undefined ? { forcedDamageRolls } : {}),
+        fixedNaturalRoll: postSub.naturalRoll,
+        suppressCriticalThreatOnFixedRoll: postSub.suppressCriticalThreat !== false
+      });
+    }
+  }
 
   const rerollPhase = runAttackRollWithDeclarativeReroll({
     state: runningState,

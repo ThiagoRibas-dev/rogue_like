@@ -1,0 +1,38 @@
+{
+  "crushing_weight_of_the_mountain": {
+    "id": "crushing_weight_of_the_mountain",
+    "name": "Crushing Weight of the Mountain",
+    "sourceOrigin": "non_srd",
+    "discipline": "stone_dragon",
+    "level": 3,
+    "maneuverType": "stance",
+    "classification": "ex",
+    "actionCost": "swift",
+    "range": "personal",
+    "description": "Gain the ability to constrict for 2d6 + 1.5x Str bludgeoning damage on a successful grapple check (Tome of Battle p. 82).",
+    "prerequisites": {
+      "type": "min_discipline_maneuvers",
+      "discipline": "stone_dragon",
+      "minCount": 1
+    },
+    "initiationCondition": {
+      "selfTagsAll": [
+        "terrain:solid_ground"
+      ]
+    },
+    "stanceProfile": {
+      "modifiers": [],
+      "ruleOverrides": [],
+      "grantedTags": [
+        "stance:crushing_weight_of_the_mountain"
+      ],
+      "conditionalGrantedTags": [],
+      "weaponStrikeRiders": [],
+      "constrictProfile": {
+        "damageDice": "2d6",
+        "strMultiplier": 1.5,
+        "damageType": "bludgeoning"
+      }
+    }
+  }
+}

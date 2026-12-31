@@ -619,7 +619,13 @@ export const DND35E_RULE_KEY = {
   LethalSaveSurviveAt1Hp: 'lethal_save_survive_at_1hp',
   SuppressFullAttack: 'suppress_full_attack',
   CannotRun: 'cannot_run',
-  IgnoreStealthSpeedPenalty: 'ignore_stealth_speed_penalty'
+  IgnoreStealthSpeedPenalty: 'ignore_stealth_speed_penalty',
+  SuppressMoveAction: 'suppress_move_action',
+  SuppressStandardAction: 'suppress_standard_action',
+  AlwaysRunningJump: 'always_running_jump',
+  IgnoreGrappledAttackPenalty: 'ignore_grappled_attack_penalty',
+  GrappleAllowOneHandedWeapon: 'grapple_allow_one_handed_weapon',
+  ProvokesAooOnAttackOtherThanSource: 'provokes_aoo_on_attack_other_than_source'
 } as const;
 
 /** Canonical D&D 3.5e actor ground/terrain occupation semantic tags (`terrain:*`). */
@@ -652,7 +658,7 @@ export const DND35E_MANEUVER_KEY = {
   StatusDualBoostActive: 'dual_boost_active',
   StatusDualStanceActive: 'dual_stance_active',
   FreeCounterReactionKey: 'stance_free_counter',
-  TakeElevenReactionKey: 'stance_take_eleven',
+  RollSubstitutionReactionPrefix: 'roll_sub:',
   ReactiveStackPrefix: 'maneuver_stack:'
 } as const;
 
@@ -795,7 +801,9 @@ export function buildCombatRoundTag(round: number): string {
 export const DND35E_RELATION_TAG = {
   SameDeity: 'relation:same_deity',
   DifferentDeity: 'relation:different_deity',
-  WearsCasterHolySymbol: 'relation:wears_caster_holy_symbol'
+  WearsCasterHolySymbol: 'relation:wears_caster_holy_symbol',
+  AlignmentDiffers: 'relation:alignment_differs',
+  AlignmentSame: 'relation:alignment_same'
 } as const;
 
 /** Canonical D&D 3.5e hazard/attack delivery-vector tags (`vector:*`) (`Gap 8`). */
@@ -884,6 +892,9 @@ export const DND35E_STAT_TARGET = {
   AbilityDrainHealingPerHour: 'ability_drain_healing_per_hour',
   TargetGrantsAttackerAttackBonus: 'target_grants_attacker_attack_bonus',
   TargetGrantsAttackerDamageBonus: 'target_grants_attacker_damage_bonus',
+  TargetGrantsAttackerCritConfirmBonus: 'target_grants_attacker_crit_confirm_bonus',
+  ExtraPerWeaponFullBabAttacks: 'extra_per_weapon_full_bab_attacks',
+  SpeedAll: 'speed_all',
   MagicalConcealment: 'magical_concealment',
   NaturalConcealment: 'natural_concealment',
   NonVisualMissChance: 'non_visual_miss_chance',
@@ -893,7 +904,6 @@ export const DND35E_STAT_TARGET = {
   DivinationWardDc: 'divination_ward_dc',
   ExtraFiveFootStepsPerRound: 'extra_five_foot_steps_per_round',
   FreeCountersPerRound: 'free_counters_per_round',
-  TakeElevenUsesPerRound: 'take_eleven_uses_per_round',
   MeleeReachFt: 'melee_reach_ft'
 } as const;
 

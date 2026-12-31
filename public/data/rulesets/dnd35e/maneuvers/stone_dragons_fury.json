@@ -1,0 +1,51 @@
+{
+  "stone_dragons_fury": {
+    "id": "stone_dragons_fury",
+    "name": "Stone Dragon's Fury",
+    "sourceOrigin": "non_srd",
+    "discipline": "stone_dragon",
+    "level": 3,
+    "maneuverType": "strike",
+    "classification": "ex",
+    "actionCost": "standard",
+    "range": "melee_attack",
+    "description": "Make a single melee attack; against a construct or object, deal +4d6 extra damage (Tome of Battle p. 84).",
+    "prerequisites": {
+      "type": "min_discipline_maneuvers",
+      "discipline": "stone_dragon",
+      "minCount": 1
+    },
+    "initiationCondition": {
+      "selfTagsAll": [
+        "terrain:solid_ground"
+      ]
+    },
+    "strikeProfile": {
+      "bypassesAllDrAndHardness": false,
+      "allowStructuralTarget": true,
+      "attackRoutineMode": "single",
+      "multiTargetMode": "single",
+      "adjacentOnly": false,
+      "touchAttackOnly": false,
+      "dealsNoHpDamage": false,
+      "weaponStrikeRiders": [],
+      "targetFlatFooted": false,
+      "aoeIgnoreWalls": false,
+      "aoeIncludeAllies": false,
+      "conditionalTargetBonuses": [
+        {
+          "targetCondition": {
+            "targetTagsAny": [
+              "type:construct",
+              "type:object"
+            ]
+          },
+          "attackBonus": 0,
+          "extraDamageDice": "4d6"
+        }
+      ],
+      "occupyLargerTargetSquare": false,
+      "reactiveTriggers": []
+    }
+  }
+}

@@ -190,7 +190,7 @@ export function resolveOnDropReactiveTriggers(params: {
   readonly extraTriggers?: ReadonlyArray<DnD35ReactiveCombatTrigger> | undefined;
   readonly executeFreeAttack?: ((state: GameState, actorId: EntityId, targetId: EntityId) => GameState) | undefined;
 }): GameState {
-  return dispatchReactiveCombatTriggers({
+  let runningState = dispatchReactiveCombatTriggers({
     event: 'on_drop_foe',
     state: params.state,
     ownerId: params.attackerId,
@@ -200,4 +200,24 @@ export function resolveOnDropReactiveTriggers(params: {
     extraTriggers: params.extraTriggers,
     executeFreeAttack: params.executeFreeAttack
   });
+  const sysContent = getDnD35SystemContent(runningState.campaign);
+  const entityIds = [...runningState.entities];
+  for (const candId of entityIds) {
+    if (candId === params.attackerId || candId === params.defenderId) continue;
+    const triggers = collectActorReactiveCombatTriggers(runningState, candId, sysContent).filter(
+      (t) => t.kind === 'on_drop_foe_free_aoo' && t.triggerOnAnyAttackerDrop === true
+    );
+    for (const trig of triggers) {
+      runningState = executeTriggerUnit(trig, 'on_drop_foe', {
+        state: runningState,
+        ownerId: candId,
+        attackerId: params.attackerId,
+        defenderId: params.defenderId,
+        ...(params.isReactiveFollowup !== undefined ? { isOpportunistReaction: params.isReactiveFollowup } : {}),
+        sysContent: sysContent ?? undefined,
+        ...(params.executeFreeAttack !== undefined ? { executeFreeAttack: params.executeFreeAttack } : {})
+      });
+    }
+  }
+  return runningState;
 }

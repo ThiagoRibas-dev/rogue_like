@@ -57,13 +57,23 @@ function buildDeferredMartialCounterHooks(): MartialCounterExecutionHooks {
     },
     resolveSkillBonus: getDnD35eActorSkillModifier,
     resolveShieldAcBonus: resolveActorShieldAcBonus,
-    executeCounterAttack: (s, rId, tId) => {
+    executeCounterAttack: (s, rId, tId, counterOpts) => {
       const res = resolveDnD35eMeleeAttack(
         s,
         { type: IntentType.MeleeAttack, entityId: rId, defenderId: tId },
-        { forceSingleStrike: true, skipActionBudgetCheck: true, skipOffTurnReactions: true, enforceReach: true }
+        {
+          forceSingleStrike: true,
+          skipActionBudgetCheck: true,
+          skipOffTurnReactions: true,
+          enforceReach: true,
+          ...(counterOpts?.attackBonusOffset !== undefined ? { attackBonusOffset: counterOpts.attackBonusOffset } : {})
+        }
       );
-      return { state: processDnD35eDamage(res.state), success: res.success };
+      return {
+        state: processDnD35eDamage(res.state),
+        success: res.success,
+        ...(res.hit !== undefined ? { hit: res.hit } : {})
+      };
     },
     executeTouchCounterAttack: executeDnD35eTouchCounterAttack,
     applyImmediateBuffEffect: applyImmediateManeuverBuffEffect

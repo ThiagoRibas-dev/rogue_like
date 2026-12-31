@@ -979,7 +979,11 @@ function evaluateDnD35eEntityDAGInternal(
     if (statusDef.customStatModifiers) {
       for (const customMod of statusDef.customStatModifiers) {
         coveredCustomTargets.add(customMod.targetStat);
-        if (customMod.targetStat === 'land_speed' || customMod.targetStat === 'speed:land') {
+        if (
+          customMod.targetStat === 'land_speed' ||
+          customMod.targetStat === 'speed:land' ||
+          customMod.targetStat === 'speed_all'
+        ) {
           coveredCustomTargets.add('speed');
         }
         extraModifiers.push({

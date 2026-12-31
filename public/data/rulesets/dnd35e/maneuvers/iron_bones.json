@@ -1,0 +1,70 @@
+{
+  "iron_bones": {
+    "id": "iron_bones",
+    "name": "Iron Bones",
+    "sourceOrigin": "non_srd",
+    "discipline": "stone_dragon",
+    "level": 6,
+    "maneuverType": "strike",
+    "classification": "ex",
+    "actionCost": "standard",
+    "range": "melee_attack",
+    "description": "While standing on solid ground, make a single melee attack; on a hit, gain DR 10/adamantine for 1 round (Tome of Battle p. 83).",
+    "prerequisites": {
+      "type": "min_discipline_maneuvers",
+      "discipline": "stone_dragon",
+      "minCount": 2
+    },
+    "initiationCondition": {
+      "selfTagsAll": [
+        "terrain:solid_ground"
+      ]
+    },
+    "strikeProfile": {
+      "bypassesAllDrAndHardness": false,
+      "allowStructuralTarget": false,
+      "attackRoutineMode": "single",
+      "multiTargetMode": "single",
+      "adjacentOnly": false,
+      "touchAttackOnly": false,
+      "dealsNoHpDamage": false,
+      "weaponStrikeRiders": [
+        {
+          "kind": "apply_status_bundle",
+          "id": "iron_bones_dr",
+          "target": "attacker",
+          "statusId": "iron_bones_active",
+          "displayName": "Iron Bones",
+          "durationRounds": 1,
+          "polarity": "buff",
+          "modifiers": [],
+          "ruleOverrides": [],
+          "grantedTags": [],
+          "damageReduction": {
+            "amount": 10,
+            "bypassTags": [
+              "adamantine"
+            ]
+          },
+          "excludeSourceActorFromTargetGrants": false,
+          "triggerOnMiss": false,
+          "suppressTargetAoOImmediately": false,
+          "oncePerEncounterPerTarget": false,
+          "clearOnFullHp": false,
+          "immuneIfCritImmune": false,
+          "durationEqualsCritMultiplierOnCrit": false,
+          "dcBase": 10,
+          "dcHalfHd": true,
+          "saveDcMode": "standard",
+          "fallIfFlyingSpeedZero": false,
+          "sharedSquareWithAttacker": false
+        }
+      ],
+      "targetFlatFooted": false,
+      "aoeIgnoreWalls": false,
+      "aoeIncludeAllies": false,
+      "occupyLargerTargetSquare": false,
+      "reactiveTriggers": []
+    }
+  }
+}

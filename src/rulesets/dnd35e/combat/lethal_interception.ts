@@ -35,6 +35,7 @@ import { evaluateDnD35eEntityDAG, type DnD35EntityDAGResult } from '../cartridge
 import { isEntityCurrentlyOnTurn } from '../cartridge/action_budget_hydration.ts';
 import { validateImmediateOrSwiftAction } from './reaction_orchestrator.ts';
 import { DND35E_RULE_KEY } from '../constants/protocol_keys.constants.ts';
+import { deactivateMartialStanceById, resolveActiveMartialStanceDefinitions } from './maneuver_stance_helpers.ts';
 import { findActorResourcePoolDescriptor } from '../progression/ledger_resource_pools.ts';
 import { triggerStatusEffectRelease } from '../magic/effect_lifecycle_resolver.ts';
 import { evaluateDiceExpression } from '../math/dice.ts';
@@ -522,12 +523,22 @@ export function evaluateLethalDamageInterception(params: {
   }
 
   // 2.6. Immortal Fortitude / lethal_save_survive_at_1hp rule override
-  const hasLethalSurviveSave =
-    liveDag?.ruleOverrides?.some((r) => r.ruleKey === DND35E_RULE_KEY.LethalSaveSurviveAt1Hp && r.value === true) ??
-    false;
   const fighterForSurvive = getComponent(nextState, entityId, ComponentType.Fighter) as FighterComponent | undefined;
-  if (hasLethalSurviveSave && fighterForSurvive && params.newHp <= deathThreshold) {
-    const surviveDc = Math.max(10, params.realHpDamageApplied ?? params.incomingDamage ?? 10);
+  const surviveSys = getDnD35SystemContent(nextState.campaign);
+  const surviveStanceDef = resolveActiveMartialStanceDefinitions(nextState, entityId, surviveSys).find(
+    (s) => s.stanceProfile?.lethalSaveSurviveConfig !== undefined
+  );
+  const surviveCfg = surviveStanceDef?.stanceProfile?.lethalSaveSurviveConfig;
+  const hasLethalSurviveSave =
+    surviveCfg !== undefined ||
+    (liveDag?.ruleOverrides?.some((r) => r.ruleKey === DND35E_RULE_KEY.LethalSaveSurviveAt1Hp && r.value === true) ??
+      false);
+  const triggerHpThreshold = surviveCfg?.triggerAtHpOrBelow ?? deathThreshold;
+  if (hasLethalSurviveSave && fighterForSurvive && params.newHp <= triggerHpThreshold) {
+    const surviveDc =
+      surviveCfg?.dcMode === 'negative_hp'
+        ? Math.max(1, -params.newHp)
+        : Math.max(10, params.realHpDamageApplied ?? params.incomingDamage ?? 10);
     const fortMod = liveDag?.dagResult.saves.fort ?? 0;
     const fortOutcome = resolveSavingThrow({
       saveType: 'fort',
@@ -536,6 +547,40 @@ export function evaluateLethalDamageInterception(params: {
       dc: surviveDc,
       ...(params.forcedDefensiveSaveRoll !== undefined ? { forcedNaturalRoll: params.forcedDefensiveSaveRoll } : {})
     });
+    if (surviveStanceDef && surviveCfg?.maxAttemptsBeforeEndStance !== undefined) {
+      const curDnd = getDnD35EntityData(nextState, entityId);
+      const prevAttempts = curDnd.stanceLethalSaveAttempts?.[surviveStanceDef.id] ?? 0;
+      const nextAttempts = prevAttempts + 1;
+      nextState = setDnD35EntityData(nextState, entityId, {
+        ...curDnd,
+        stanceLethalSaveAttempts: {
+          ...(curDnd.stanceLethalSaveAttempts ?? {}),
+          [surviveStanceDef.id]: nextAttempts
+        }
+      });
+      if (nextAttempts >= surviveCfg.maxAttemptsBeforeEndStance) {
+        nextState = deactivateMartialStanceById(nextState, entityId, surviveStanceDef.id);
+        const afterDnd = getDnD35EntityData(nextState, entityId);
+        if (afterDnd.stanceLethalSaveAttempts && afterDnd.stanceLethalSaveAttempts[surviveStanceDef.id] !== undefined) {
+          const clearedAttempts: Record<string, number> = { ...afterDnd.stanceLethalSaveAttempts };
+          delete clearedAttempts[surviveStanceDef.id];
+          if (Object.keys(clearedAttempts).length === 0) {
+            const { stanceLethalSaveAttempts: _cleared, ...rest } = afterDnd;
+            nextState = setDnD35EntityData(nextState, entityId, rest);
+          } else {
+            nextState = setDnD35EntityData(nextState, entityId, {
+              ...afterDnd,
+              stanceLethalSaveAttempts: clearedAttempts
+            });
+          }
+        }
+        nextState = addMessage(
+          nextState,
+          `[Stance Ended] ${targetName}'s ${surviveStanceDef.name} ends after ${nextAttempts} death-defying saving throws.`,
+          MessageLogCategory.System
+        );
+      }
+    }
     if (fortOutcome.success) {
       nextState = addComponent(nextState, entityId, { ...fighterForSurvive, hp: 1 });
       nextState = addFloatingText(nextState, entityId, 'UNDYING!', '#fbbf24');

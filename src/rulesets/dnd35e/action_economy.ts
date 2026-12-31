@@ -46,6 +46,8 @@ export function createRoundActionBudget(options: {
   readonly extraSwiftActions?: number;
   readonly extraAoO?: number;
   readonly unlimitedAoO?: boolean;
+  readonly suppressMoveAction?: boolean;
+  readonly suppressStandardAction?: boolean;
 }): DnD35ActionBudget {
   const hasCombatReflexes = options.hasCombatReflexes === true;
   const isFlatFooted = options.isFlatFooted === true;
@@ -58,12 +60,12 @@ export function createRoundActionBudget(options: {
   if (options.isNauseated === true) {
     return {
       standardRemaining: 0,
-      moveRemaining: Math.max(0, 1 + (options.extraMoveActions ?? 0)),
+      moveRemaining: options.suppressMoveAction === true ? 0 : Math.max(0, 1 + (options.extraMoveActions ?? 0)),
       movementRemainingFt: 0,
       swiftRemaining: 0,
       immediateUsedOffTurn: false,
-      fiveFootStepAvailable: true,
-      canMoveFurtherThisRound: true,
+      fiveFootStepAvailable: options.suppressMoveAction !== true,
+      canMoveFurtherThisRound: options.suppressMoveAction !== true,
       distanceMovedThisRoundFt: 0,
       diagonalsMovedThisRound: 0,
       aooRemaining: aooMax,
@@ -77,17 +79,21 @@ export function createRoundActionBudget(options: {
   }
 
   const isSingleActionRestricted = options.isSurpriseRound === true || options.singleActionOnly === true;
-  const baseStandard = 1;
-  const baseMove = isSingleActionRestricted ? 0 : 1;
+  const baseStandard = options.suppressStandardAction === true ? 0 : 1;
+  const baseMove = isSingleActionRestricted || options.suppressMoveAction === true ? 0 : 1;
+  const standardRemaining =
+    options.suppressStandardAction === true ? 0 : Math.max(0, baseStandard + (options.extraStandardActions ?? 0));
+  const moveRemaining =
+    options.suppressMoveAction === true ? 0 : Math.max(0, baseMove + (options.extraMoveActions ?? 0));
 
   return {
-    standardRemaining: Math.max(0, baseStandard + (options.extraStandardActions ?? 0)),
-    moveRemaining: Math.max(0, baseMove + (options.extraMoveActions ?? 0)),
+    standardRemaining,
+    moveRemaining,
     movementRemainingFt: 0,
     swiftRemaining: consumedSwift ? 0 : Math.max(0, 1 + (options.extraSwiftActions ?? 0)),
     immediateUsedOffTurn: false,
-    fiveFootStepAvailable: true,
-    canMoveFurtherThisRound: true,
+    fiveFootStepAvailable: options.suppressMoveAction !== true,
+    canMoveFurtherThisRound: options.suppressMoveAction !== true || standardRemaining > 0,
     distanceMovedThisRoundFt: 0,
     diagonalsMovedThisRound: 0,
     aooRemaining: aooMax,

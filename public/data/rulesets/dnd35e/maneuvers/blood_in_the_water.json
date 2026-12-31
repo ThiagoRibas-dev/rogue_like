@@ -1,0 +1,76 @@
+{
+  "blood_in_the_water": {
+    "id": "blood_in_the_water",
+    "name": "Blood in the Water",
+    "sourceOrigin": "non_srd",
+    "discipline": "tiger_claw",
+    "level": 1,
+    "maneuverType": "stance",
+    "classification": "ex",
+    "actionCost": "swift",
+    "range": "personal",
+    "description": "Each time you score a critical hit, gain a stacking +1 untyped bonus on attack and damage rolls (resets after 1 minute without a crit) (Tome of Battle p. 86).",
+    "prerequisites": {
+      "type": "min_discipline_maneuvers",
+      "discipline": "tiger_claw",
+      "minCount": 1
+    },
+    "stanceProfile": {
+      "modifiers": [],
+      "ruleOverrides": [],
+      "grantedTags": [
+        "stance:blood_in_the_water"
+      ],
+      "conditionalGrantedTags": [],
+      "weaponStrikeRiders": [],
+      "effectBundle": {
+        "bundleId": "blood_in_the_water_bundle",
+        "name": "Blood in the Water",
+        "category": "ex",
+        "usageMode": "passive",
+        "description": "Stacking +1 attack and damage per critical hit",
+        "modifiers": [],
+        "mountModifiers": [],
+        "ruleOverrides": [],
+        "grantedTags": [],
+        "grantedLanguages": [],
+        "grantedFeats": [],
+        "virtualFeatGrants": [],
+        "classSkillsAdded": [],
+        "immunities": [],
+        "vulnerabilities": [],
+        "energyResistances": {},
+        "energyAbsorption": {},
+        "interactionWards": [],
+        "activatedAbilities": [],
+        "specialAttacks": [],
+        "weaponStrikeRiders": [],
+        "poolActionCostOverrides": [],
+        "performanceEligibilityOverrides": [],
+        "performanceDurationModifiers": [],
+        "grantedSocialActions": [],
+        "sneakAttackRiders": [],
+        "tacticalOptions": [],
+        "spellListExpansions": [],
+        "skillActionCostOverrides": [],
+        "substanceDetectionProfiles": [],
+        "proximityAuras": [],
+        "skillSubstitutions": [],
+        "classLevelStackingOverrides": [],
+        "incomingDamageRiders": [],
+        "incomingDamageMultipliers": [],
+        "reactiveTriggers": [
+          {
+            "kind": "on_crit_stacking_bonus",
+            "statusId": "blood_in_the_water_stacks",
+            "displayName": "Blood in the Water",
+            "attackBonusPerStack": 1,
+            "damageBonusPerStack": 1,
+            "maxStacks": 20,
+            "durationRounds": 10
+          }
+        ]
+      }
+    }
+  }
+}

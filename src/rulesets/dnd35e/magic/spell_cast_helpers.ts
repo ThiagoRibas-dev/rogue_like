@@ -22,6 +22,7 @@ import { resolveEffectiveItemDefinition } from '../equipment/item_inheritance.ts
 import { resolveEffectiveArmorStats } from '../equipment/special_materials.ts';
 import { consumeActionCostFromBudget } from '../action_economy.ts';
 import { DND35E_RELATION_TAG, DND35E_RULE_KEY } from '../constants/protocol_keys.constants.ts';
+import { buildAlignmentRelationalTags } from '../semantic_tags_context.ts';
 import { computeScalingRangeTiles } from './magic_range.ts';
 import { getSpontaneousMetamagicActionType, type MetamagicSpellModifiers } from './metamagic_dispel.ts';
 import { computeClassLevelSlotSummaries, reconcilePreparedSlots } from './spellbook_slots.ts';
@@ -940,7 +941,7 @@ export function buildCasterTargetRelationalTags(
   const targetDnd = getDnD35EntityData(state, targetId);
   const casterDeity = casterDnd.deityId?.trim().toLowerCase();
   const targetDeity = targetDnd.deityId?.trim().toLowerCase();
-  const tags: string[] = [];
+  const tags: string[] = [...buildAlignmentRelationalTags(casterDnd, targetDnd)];
 
   if (casterDeity && targetDeity && casterDeity === targetDeity) {
     tags.push(DND35E_RELATION_TAG.SameDeity);

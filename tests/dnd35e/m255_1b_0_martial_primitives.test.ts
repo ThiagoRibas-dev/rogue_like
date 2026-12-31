@@ -1001,18 +1001,24 @@ describe('M255.1b-0 Tome of Battle Reusable Martial Primitives', () => {
               target: 'free_counters_per_round',
               type: 'untyped',
               value: 1
-            },
-            {
-              id: 'sm_take_eleven',
-              target: 'take_eleven_uses_per_round',
-              type: 'untyped',
-              value: 1
             }
           ],
           ruleOverrides: [
             { id: 'r2', ruleKey: DND35E_RULE_KEY.LethalSaveSurviveAt1Hp, value: true },
             { id: 'r3', ruleKey: DND35E_RULE_KEY.ExplodingMaxDamageDice, value: true },
             { id: 'r4', ruleKey: DND35E_RULE_KEY.FiveFootStepProvokesAoo, value: true }
+          ],
+          rollSubstitutions: [
+            {
+              id: 'sm_take_eleven',
+              label: 'Test Take-11',
+              substituteValue: 11,
+              eligibleRollKinds: ['attack', 'save', 'skill'],
+              timing: 'before_roll',
+              cadence: 'per_round',
+              usesPerRound: 1,
+              suppressCriticalThreat: true
+            }
           ]
         })
       }
@@ -1077,7 +1083,7 @@ describe('M255.1b-0 Tome of Battle Reusable Martial Primitives', () => {
       flatDamageBonus: 0,
       critThreatMin: 11,
       critMultiplier: 2,
-      take11OnAttackRoll: true
+      fixedNaturalRoll: 11
     });
     expect(take11Res.naturalAttackRoll).toBe(11);
     expect(take11Res.isCriticalConfirmed).toBe(false);
@@ -1208,7 +1214,8 @@ describe('M255.1b-0 Tome of Battle Reusable Martial Primitives', () => {
     });
     expect(save3.success).toBe(false);
 
-    //    (c) Live take_eleven_uses_per_round (+1 from stance) consumed on 1st live melee attack, not 2nd in same round
+    //    (c) Live generic rollSubstitutions (+1 Take-11/round from stance) consumed on 1st live melee attack, not 2nd in same round
+    const take11ReactionKey = `${DND35E_MANEUVER_KEY.RollSubstitutionReactionPrefix}sm_take_eleven`;
     const take11Atk1 = resolveDnD35eMeleeAttack(
       state,
       { type: IntentType.MeleeAttack, entityId: hero.entityId, defenderId: foe.entityId },
@@ -1217,7 +1224,7 @@ describe('M255.1b-0 Tome of Battle Reusable Martial Primitives', () => {
     const docAfterAtk1 = getComponent(take11Atk1.state, hero.entityId, ComponentType.TacticalDoctrine) as
       | TacticalDoctrineComponent
       | undefined;
-    expect(docAfterAtk1?.triggeredUsesThisRound?.[DND35E_MANEUVER_KEY.TakeElevenReactionKey]).toBe(1);
+    expect(docAfterAtk1?.triggeredUsesThisRound?.[take11ReactionKey]).toBe(1);
     const take11Atk2 = resolveDnD35eMeleeAttack(
       take11Atk1.state,
       { type: IntentType.MeleeAttack, entityId: hero.entityId, defenderId: foe.entityId },
@@ -1226,7 +1233,7 @@ describe('M255.1b-0 Tome of Battle Reusable Martial Primitives', () => {
     const docAfterAtk2 = getComponent(take11Atk2.state, hero.entityId, ComponentType.TacticalDoctrine) as
       | TacticalDoctrineComponent
       | undefined;
-    expect(docAfterAtk2?.triggeredUsesThisRound?.[DND35E_MANEUVER_KEY.TakeElevenReactionKey]).toBe(1);
+    expect(docAfterAtk2?.triggeredUsesThisRound?.[take11ReactionKey]).toBe(1);
 
     // 7. Contract A JSON round-trip: opaque Tier 1 PendingReactionPrompt survives serialization cleanly
     const roundTripState = raisePendingReactionPrompt(state, {

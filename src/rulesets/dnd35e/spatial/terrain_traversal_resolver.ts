@@ -22,6 +22,7 @@ import type { EntityId, GameState } from '../../../types/game-state.types.ts';
 import { resolveCrossingBehaviorProfile } from '../../../utils/crossing_profiles.ts';
 import { getTileDefAt, isInMapBounds } from '../../../map/map_accessor.ts';
 import { evaluateDnD35eEntityDAG } from '../cartridge/dnd35e_dag_adapter.ts';
+import { DND35E_RULE_KEY } from '../constants/protocol_keys.constants.ts';
 import { resolveEffectiveItemDefinition } from '../equipment/item_inheritance.ts';
 import { resolveSlipperyFloorStepHazard } from '../combat/floor_hazard_resolver.ts';
 import { resolveActorSavingThrow } from '../combat/saving_throw_resolver.ts';
@@ -295,12 +296,18 @@ export function resolveGapJumpTraversal(params: {
     params.gapTiles ??
       (fromPos ? Math.max(1, Math.max(Math.abs(landingX - fromPos.x), Math.abs(landingY - fromPos.y)) - 1) : 1)
   );
-  const runningMult = params.hasRunningStart === false ? JUMP_STANDING_DC_MULTIPLIER : 1;
+  const preDag = evaluateDnD35eEntityDAG(state, entityId);
+  const alwaysRunningJump =
+    preDag?.ruleOverrides?.some((ro) => ro.ruleKey === DND35E_RULE_KEY.AlwaysRunningJump && ro.value === true) === true;
+  const effectiveHasRunningStart = alwaysRunningJump || params.hasRunningStart !== false;
+  const runningMult = effectiveHasRunningStart ? 1 : JUMP_STANDING_DC_MULTIPLIER;
   const dc = spanTiles * JUMP_RUNNING_DC_PER_5_FT * runningMult;
 
-  const dag = evaluateDnD35eEntityDAG(state, entityId, {
-    effectTags: params.hasRunningStart === false ? [] : ['skill_context:running_jump']
-  });
+  const dag = effectiveHasRunningStart
+    ? evaluateDnD35eEntityDAG(state, entityId, {
+        effectTags: ['skill_context:running_jump']
+      })
+    : preDag;
   const jumpMod = dag?.resolvedSkills['jump']?.totalModifier ?? dag?.dagResult.effectiveAbilityModifiers.str ?? 0;
   const jumpRoll = rollD20('skill_check', jumpMod, params.forcedJumpD20);
   const actorName = resolveEntityDisplayName(state, entityId, 'The jumper');

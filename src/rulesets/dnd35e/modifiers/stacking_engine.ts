@@ -456,10 +456,10 @@ export function resolveTargetGrantedAttackAndDamageBonuses(params: {
   readonly defenderSelfTags: ReadonlyArray<string>;
   readonly attackerSelfTags: ReadonlyArray<string>;
   readonly attackerId: EntityId;
-}): { readonly attackBonus: number; readonly damageBonus: number } {
+}): { readonly attackBonus: number; readonly damageBonus: number; readonly critConfirmBonus: number } {
   const mods = params.defenderModifiers ?? [];
   if (mods.length === 0) {
-    return { attackBonus: 0, damageBonus: 0 };
+    return { attackBonus: 0, damageBonus: 0, critConfirmBonus: 0 };
   }
   const grantCtx: StatQueryContext = {
     selfTags: params.defenderSelfTags,
@@ -475,8 +475,14 @@ export function resolveTargetGrantedAttackAndDamageBonuses(params: {
       m.targetStat === DND35E_STAT_TARGET.TargetGrantsAttackerDamageBonus &&
       m.excludeSourceEntityId !== params.attackerId
   );
+  const critConfirmMods = mods.filter(
+    (m) =>
+      m.targetStat === DND35E_STAT_TARGET.TargetGrantsAttackerCritConfirmBonus &&
+      m.excludeSourceEntityId !== params.attackerId
+  );
   return {
     attackBonus: atkMods.length > 0 ? resolveTypedModifiers(atkMods, grantCtx) : 0,
-    damageBonus: dmgMods.length > 0 ? resolveTypedModifiers(dmgMods, grantCtx) : 0
+    damageBonus: dmgMods.length > 0 ? resolveTypedModifiers(dmgMods, grantCtx) : 0,
+    critConfirmBonus: critConfirmMods.length > 0 ? resolveTypedModifiers(critConfirmMods, grantCtx) : 0
   };
 }

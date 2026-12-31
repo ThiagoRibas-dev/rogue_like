@@ -1,0 +1,46 @@
+{
+  "soaring_raptor_strike": {
+    "id": "soaring_raptor_strike",
+    "name": "Soaring Raptor Strike",
+    "sourceOrigin": "non_srd",
+    "discipline": "tiger_claw",
+    "level": 3,
+    "maneuverType": "strike",
+    "classification": "ex",
+    "actionCost": "standard",
+    "range": "melee_attack",
+    "description": "Against a larger foe, make a Jump check (DC = target AC). On success, attack at +4 for +6d6 damage; failure negates the attack (Tome of Battle p. 89).",
+    "prerequisites": {
+      "type": "min_discipline_maneuvers",
+      "discipline": "tiger_claw",
+      "minCount": 1
+    },
+    "strikeProfile": {
+      "bypassesAllDrAndHardness": false,
+      "allowStructuralTarget": false,
+      "attackRoutineMode": "single",
+      "multiTargetMode": "single",
+      "adjacentOnly": false,
+      "touchAttackOnly": false,
+      "dealsNoHpDamage": false,
+      "weaponStrikeRiders": [],
+      "preAttackSkillCheck": {
+        "skillId": "jump",
+        "dcMode": "target_ac",
+        "onSuccessFlatFooted": false,
+        "onSuccessExtraDamageDice": "6d6",
+        "onSuccessAttackBonus": 4,
+        "onFailureAttackPenalty": 0,
+        "onFailureNegatesAttack": true
+      },
+      "targetFlatFooted": false,
+      "targetCondition": {
+        "targetSizeLargerThanSelf": true
+      },
+      "aoeIgnoreWalls": false,
+      "aoeIncludeAllies": false,
+      "occupyLargerTargetSquare": false,
+      "reactiveTriggers": []
+    }
+  }
+}

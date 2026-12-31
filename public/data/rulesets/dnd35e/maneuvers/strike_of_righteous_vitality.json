@@ -1,0 +1,66 @@
+{
+  "strike_of_righteous_vitality": {
+    "id": "strike_of_righteous_vitality",
+    "name": "Strike of Righteous Vitality",
+    "sourceOrigin": "non_srd",
+    "discipline": "devoted_spirit",
+    "level": 9,
+    "maneuverType": "strike",
+    "classification": "su",
+    "actionCost": "standard",
+    "range": "melee_attack",
+    "description": "Strike an enemy of differing alignment; you or an ally within 10 feet receives the benefit of a Heal spell (10 HP/level, max 150, curing conditions and ability damage) (Tome of Battle p. 61).",
+    "prerequisites": {
+      "type": "min_discipline_maneuvers",
+      "discipline": "devoted_spirit",
+      "minCount": 3
+    },
+    "strikeProfile": {
+      "bypassesAllDrAndHardness": false,
+      "allowStructuralTarget": false,
+      "attackRoutineMode": "single",
+      "multiTargetMode": "single",
+      "adjacentOnly": false,
+      "touchAttackOnly": false,
+      "dealsNoHpDamage": false,
+      "weaponStrikeRiders": [],
+      "onHitHeal": {
+        "flatBonus": 0,
+        "rangeFt": 10,
+        "targetScope": "self_or_ally",
+        "blockInanimateTargets": true,
+        "fullHealSpellRestoration": {
+          "hpPerCharacterLevel": 10,
+          "maxHealCap": 150,
+          "cureConditionIds": [
+            "blinded",
+            "confused",
+            "dazed",
+            "dazzled",
+            "deafened",
+            "diseased",
+            "exhausted",
+            "fatigued",
+            "feebleminded",
+            "insane",
+            "nauseated",
+            "sickened",
+            "stunned",
+            "poisoned"
+          ],
+          "cureAbilityDamage": true
+        }
+      },
+      "targetFlatFooted": false,
+      "targetCondition": {
+        "targetTagsAll": [
+          "relation:alignment_differs"
+        ]
+      },
+      "aoeIgnoreWalls": false,
+      "aoeIncludeAllies": false,
+      "occupyLargerTargetSquare": false,
+      "reactiveTriggers": []
+    }
+  }
+}

@@ -1,0 +1,63 @@
+{
+  "daunting_strike": {
+    "id": "daunting_strike",
+    "name": "Daunting Strike",
+    "sourceOrigin": "non_srd",
+    "discipline": "devoted_spirit",
+    "level": 5,
+    "maneuverType": "strike",
+    "classification": "ex",
+    "actionCost": "standard",
+    "range": "melee_attack",
+    "saveType": "will",
+    "saveEffect": "negates",
+    "description": "Make a melee attack; if it hits, the target must succeed on a Will save (DC equal to damage dealt) or become shaken for 1 minute (Tome of Battle p. 58).",
+    "prerequisites": {
+      "type": "min_discipline_maneuvers",
+      "discipline": "devoted_spirit",
+      "minCount": 1
+    },
+    "strikeProfile": {
+      "bypassesAllDrAndHardness": false,
+      "allowStructuralTarget": false,
+      "attackRoutineMode": "single",
+      "multiTargetMode": "single",
+      "adjacentOnly": false,
+      "touchAttackOnly": false,
+      "dealsNoHpDamage": false,
+      "weaponStrikeRiders": [
+        {
+          "kind": "apply_status_bundle",
+          "id": "daunting_strike_shaken",
+          "target": "defender",
+          "statusId": "daunting_strike_shaken",
+          "displayName": "Daunted",
+          "durationRounds": 10,
+          "polarity": "debuff",
+          "modifiers": [],
+          "ruleOverrides": [],
+          "grantedTags": [],
+          "excludeSourceActorFromTargetGrants": false,
+          "triggerOnMiss": false,
+          "suppressTargetAoOImmediately": false,
+          "oncePerEncounterPerTarget": false,
+          "clearOnFullHp": false,
+          "immuneIfCritImmune": false,
+          "durationEqualsCritMultiplierOnCrit": false,
+          "saveType": "will",
+          "dcBase": 10,
+          "dcHalfHd": true,
+          "saveDcMode": "damage_dealt",
+          "linkedConditionId": "shaken",
+          "fallIfFlyingSpeedZero": false,
+          "sharedSquareWithAttacker": false
+        }
+      ],
+      "targetFlatFooted": false,
+      "aoeIgnoreWalls": false,
+      "aoeIncludeAllies": false,
+      "occupyLargerTargetSquare": false,
+      "reactiveTriggers": []
+    }
+  }
+}

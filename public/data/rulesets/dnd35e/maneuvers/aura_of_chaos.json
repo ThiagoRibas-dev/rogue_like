@@ -1,0 +1,39 @@
+{
+  "aura_of_chaos": {
+    "id": "aura_of_chaos",
+    "name": "Aura of Chaos",
+    "sourceOrigin": "non_srd",
+    "discipline": "devoted_spirit",
+    "level": 6,
+    "maneuverType": "stance",
+    "classification": "su",
+    "actionCost": "swift",
+    "range": "personal",
+    "descriptors": [
+      "chaotic"
+    ],
+    "description": "Any damage die rolling its maximum result on a melee attack explodes, rerolling and adding until a non-maximum value is rolled (Tome of Battle p. 57).",
+    "prerequisites": {
+      "type": "min_discipline_maneuvers",
+      "discipline": "devoted_spirit",
+      "minCount": 2
+    },
+    "stanceProfile": {
+      "modifiers": [],
+      "ruleOverrides": [
+        {
+          "id": "aura_of_chaos_exploding_dice",
+          "ruleKey": "exploding_max_damage_dice",
+          "value": true,
+          "priority": 10
+        }
+      ],
+      "grantedTags": [
+        "stance:aura_of_chaos",
+        "descriptor:chaotic"
+      ],
+      "conditionalGrantedTags": [],
+      "weaponStrikeRiders": []
+    }
+  }
+}

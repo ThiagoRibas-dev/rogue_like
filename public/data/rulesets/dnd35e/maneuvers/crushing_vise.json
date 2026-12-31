@@ -1,0 +1,72 @@
+{
+  "crushing_vise": {
+    "id": "crushing_vise",
+    "name": "Crushing Vise",
+    "sourceOrigin": "non_srd",
+    "discipline": "stone_dragon",
+    "level": 6,
+    "maneuverType": "strike",
+    "classification": "ex",
+    "actionCost": "standard",
+    "range": "melee_attack",
+    "description": "Deal +4d6 damage; a grounded target's speed drops to 0 feet (all movement modes) for 1 round (Tome of Battle p. 82).",
+    "initiationCondition": {
+      "selfTagsAll": [
+        "terrain:solid_ground"
+      ]
+    },
+    "strikeProfile": {
+      "extraDamageDice": "4d6",
+      "bypassesAllDrAndHardness": false,
+      "allowStructuralTarget": false,
+      "attackRoutineMode": "single",
+      "multiTargetMode": "single",
+      "adjacentOnly": false,
+      "touchAttackOnly": false,
+      "dealsNoHpDamage": false,
+      "weaponStrikeRiders": [
+        {
+          "kind": "apply_status_bundle",
+          "id": "crushing_vise_immob",
+          "target": "defender",
+          "statusId": "crushing_vise_immobilized",
+          "displayName": "Crushing Vise",
+          "durationRounds": 1,
+          "polarity": "debuff",
+          "modifiers": [
+            {
+              "id": "crushing_vise_speed_all",
+              "target": "speed_all",
+              "value": -999,
+              "type": "untyped"
+            }
+          ],
+          "ruleOverrides": [],
+          "grantedTags": [],
+          "excludeSourceActorFromTargetGrants": false,
+          "triggerOnMiss": false,
+          "suppressTargetAoOImmediately": false,
+          "oncePerEncounterPerTarget": false,
+          "clearOnFullHp": false,
+          "immuneIfCritImmune": false,
+          "durationEqualsCritMultiplierOnCrit": false,
+          "dcBase": 10,
+          "dcHalfHd": true,
+          "saveDcMode": "standard",
+          "fallIfFlyingSpeedZero": false,
+          "sharedSquareWithAttacker": false,
+          "targetCondition": {
+            "targetTagsAll": [
+              "terrain:solid_ground"
+            ]
+          }
+        }
+      ],
+      "targetFlatFooted": false,
+      "aoeIgnoreWalls": false,
+      "aoeIncludeAllies": false,
+      "occupyLargerTargetSquare": false,
+      "reactiveTriggers": []
+    }
+  }
+}

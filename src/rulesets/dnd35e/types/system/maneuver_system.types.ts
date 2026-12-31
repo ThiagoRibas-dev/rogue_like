@@ -91,7 +91,10 @@ export const DnD35ManeuverStrikeProfileSchema = z.object({
       onSuccessFlatFooted: z.boolean().default(true),
       onSuccessExtraDamageDice: z.string().optional(),
       onSuccessAttackBonus: z.number().int().optional(),
+      onSuccessCritConfirmBonus: z.number().int().optional(),
       onSuccessDamageMultiplier: z.number().positive().optional(),
+      onSuccessLandAdjacentToTargetMaxFt: z.number().int().positive().optional(),
+      jumpOverTarget: z.boolean().optional(),
       onFailureAttackPenalty: z.number().int().default(0),
       onFailureNegatesAttack: z.boolean().optional()
     })
@@ -99,7 +102,8 @@ export const DnD35ManeuverStrikeProfileSchema = z.object({
   dualWeaponStrike: z
     .object({
       requireTwoWeapons: z.boolean().default(true),
-      attackPenaltyAll: z.number().int().default(-2)
+      attackPenaltyAll: z.number().int().default(-2),
+      allowOffHandUnarmed: z.boolean().default(false)
     })
     .optional(),
   onHitHeal: z
@@ -108,8 +112,34 @@ export const DnD35ManeuverStrikeProfileSchema = z.object({
       flatBonus: z.number().int().default(0),
       initiatorLevelBonusCap: z.number().int().nonnegative().optional(),
       rangeFt: z.number().int().nonnegative().default(10),
-      targetScope: z.enum(['self', 'self_or_ally']).default('self_or_ally'),
-      blockInanimateTargets: z.boolean().default(true)
+      targetScope: z.enum(['self', 'self_or_ally', 'all_allies']).default('self_or_ally'),
+      blockInanimateTargets: z.boolean().default(true),
+      targetCondition: DnD35ModifierTagConditionSchema.optional(),
+      fullHealSpellRestoration: z
+        .object({
+          hpPerCharacterLevel: z.number().int().default(10),
+          maxHealCap: z.number().int().default(150),
+          cureConditionIds: z
+            .array(z.string())
+            .default([
+              'blinded',
+              'confused',
+              'dazed',
+              'dazzled',
+              'deafened',
+              'diseased',
+              'exhausted',
+              'fatigued',
+              'feebleminded',
+              'insane',
+              'nauseated',
+              'sickened',
+              'stunned',
+              'poisoned'
+            ]),
+          cureAbilityDamage: z.boolean().default(true)
+        })
+        .optional()
     })
     .optional(),
   postHitAoe: z
@@ -172,6 +202,40 @@ export const DnD35ManeuverStrikeProfileSchema = z.object({
     .optional(),
   bendableGroundPath: z.boolean().optional(),
   enclosingTrailBurst: z.boolean().optional(),
+  aoeIgnoreWalls: z.boolean().default(false),
+  aoeIncludeAllies: z.boolean().default(false),
+  aoeTargetCondition: DnD35ModifierTagConditionSchema.optional(),
+  conditionalTargetBonuses: z
+    .array(
+      z.object({
+        targetCondition: DnD35ModifierTagConditionSchema,
+        attackBonus: z.number().int().default(0),
+        extraDamageDice: z.string().optional(),
+        damageType: DnD35DamageTypeSchema.optional()
+      })
+    )
+    .optional(),
+  onInitiateSelfStatusBundle: DnD35WeaponStrikeRiderSchema.optional(),
+  voluntaryConSacrifice: z
+    .object({
+      settingKey: z.string(),
+      maxByInitiatorLevel: z.boolean().default(true),
+      attackBonusPerPoint: z.number().int().default(1),
+      extraDamageDicePerPoint: z.string().default('2d8')
+    })
+    .optional(),
+  trampleMoveStrike: z
+    .object({
+      maxSpeedMultiplier: z.number().positive().default(2),
+      damageDice: z.string(),
+      strMultiplier: z.number().nonnegative().default(1.5),
+      damageType: DnD35DamageTypeSchema.default('bludgeoning'),
+      saveType: DnD35SaveTypeSchema.default('ref'),
+      saveDcAbility: z.enum(['str', 'dex']).default('str'),
+      maxTargetSizeRelative: z.enum(['same_or_smaller', 'smaller']).default('same_or_smaller')
+    })
+    .optional(),
+  occupyLargerTargetSquare: z.boolean().default(false),
   convertsAllWeaponDamageType: DnD35DamageTypeSchema.optional(),
   saveType: DnD35SaveTypeSchema.optional(),
   saveEffect: z.enum(['negates', 'half', 'partial']).optional(),
@@ -206,7 +270,32 @@ export const DnD35ManeuverStanceProfileSchema = z.object({
     .object({
       flatBonus: z.number().int().positive(),
       rangeFt: z.number().int().nonnegative().default(30),
-      targetScope: z.enum(['self', 'self_or_ally']).default('self_or_ally')
+      targetScope: z.enum(['self', 'self_or_ally']).default('self_or_ally'),
+      targetCondition: DnD35ModifierTagConditionSchema.optional(),
+      sharedWithAlliesWithinFt: z.number().int().positive().optional()
+    })
+    .optional(),
+  maxMoveFtBeforeEnd: z.number().int().nonnegative().optional(),
+  endOfTurnAllyDrain: z
+    .object({
+      radiusFt: z.number().int().positive(),
+      damagePerAlly: z.number().int().positive(),
+      healPerAlly: z.number().int().positive(),
+      damageType: DnD35DamageTypeSchema.default('untyped')
+    })
+    .optional(),
+  lethalSaveSurviveConfig: z
+    .object({
+      triggerAtHpOrBelow: z.number().int().default(0),
+      dcMode: z.enum(['damage', 'negative_hp']).default('negative_hp'),
+      maxAttemptsBeforeEndStance: z.number().int().positive().optional()
+    })
+    .optional(),
+  constrictProfile: z
+    .object({
+      damageDice: z.string(),
+      strMultiplier: z.number().nonnegative().default(1.5),
+      damageType: DnD35DamageTypeSchema.default('bludgeoning')
     })
     .optional(),
   effectBundle: DnD35EffectBundleSchema.optional()
@@ -223,7 +312,30 @@ export const DnD35ManeuverBoostProfileSchema = z.object({
   convertsAllWeaponDamageType: DnD35DamageTypeSchema.optional(),
   statusSummary: z.string().optional(),
   targetScope: z.enum(['self', 'ally', 'allies_in_radius', 'tile']).default('self'),
-  rangeFt: z.number().int().nonnegative().optional()
+  rangeFt: z.number().int().nonnegative().optional(),
+  overrunBoostProfile: z
+    .object({
+      strCheckBonus: z.number().int().default(4),
+      provokesNoAoo: z.boolean().default(true),
+      cannotBeKnockedProneOnFailure: z.boolean().default(true)
+    })
+    .optional(),
+  jumpBoostMove: z
+    .object({
+      provokesAoo: z.boolean().default(true)
+    })
+    .optional(),
+  dropBurstEffect: z
+    .object({
+      extraDamageToDroppedFoeDice: z.string().default('1d6'),
+      radiusFt: z.number().int().positive().default(30),
+      saveType: DnD35SaveTypeSchema.default('will'),
+      dcBase: z.number().int().default(10),
+      dcAbility: z.enum(['str', 'dex', 'con', 'int', 'wis', 'cha']).default('str'),
+      conditionId: z.string().default('shaken'),
+      durationRounds: z.number().int().positive().default(10)
+    })
+    .optional()
 });
 export type DnD35ManeuverBoostProfile = z.infer<typeof DnD35ManeuverBoostProfileSchema>;
 
@@ -292,6 +404,9 @@ export const DnD35ManeuverCounterProfileSchema = z.object({
   allyRangeFt: z.number().int().nonnegative().optional(),
   allyAcBonusMode: z.enum(['flat', 'shield_plus_flat', 'attack_roll']).optional(),
   requireArmedMeleeAttack: z.boolean().default(false),
+  requireShieldEquipped: z.boolean().default(false),
+  attackPenalty: z.number().int().default(0),
+  negatesTriggeringAttackOnHit: z.boolean().default(false),
   opposedAttackRoll: z.boolean().default(false),
   redirectToAdjacentTarget: z.boolean().default(false),
   statusDurationRounds: z.number().int().positive().default(1),

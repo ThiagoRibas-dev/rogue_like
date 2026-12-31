@@ -436,10 +436,12 @@ export function evaluateDnD35ActorStatDAG(input: DnD35ActorStatDAGInput): DnD35R
   const rawDeathThresholdMod = resolveTypedModifiers(deathThresholdMods, stageContext);
   const deathHpThreshold = conIsNull ? 0 : DND35E_DEATH_HP_THRESHOLD - Math.abs(rawDeathThresholdMod);
 
+  const speedAllMods = modsByStat['speed_all'] ?? [];
   const speedMods = [
     ...(modsByStat['speed'] ?? []),
     ...(modsByStat['land_speed'] ?? []),
-    ...(modsByStat['speed:land'] ?? [])
+    ...(modsByStat['speed:land'] ?? []),
+    ...speedAllMods
   ];
   const speedBreakdown = resolveTypedModifiersWithBreakdown(speedMods, stageContext);
   const baseMovement = input.baseMovementSpeeds ?? {};
@@ -457,6 +459,7 @@ export function evaluateDnD35ActorStatDAG(input: DnD35ActorStatDAGInput): DnD35R
   const speed = computeEffectiveLandSpeed(rawBaseSpeed);
   const landSpeedFt = computeEffectiveLandSpeed(rawBaseLandSpeed);
 
+  const speedAllTotal = speedAllMods.length > 0 ? resolveTypedModifiers(speedAllMods, stageContext) : 0;
   const flyModTotal = resolveTypedModifiers(
     [...(modsByStat['speed:fly'] ?? []), ...(modsByStat['fly_speed'] ?? [])],
     stageContext
@@ -487,7 +490,7 @@ export function evaluateDnD35ActorStatDAG(input: DnD35ActorStatDAGInput): DnD35R
     const hasBaseOrDerived = baseMode !== undefined || derivedFromLand !== undefined;
     if (!hasBaseOrDerived && modTotal <= 0) return undefined;
     const effectiveBase = Math.max(baseMode ?? 0, derivedFromLand ?? 0);
-    return Math.max(0, effectiveBase + modTotal);
+    return Math.max(0, effectiveBase + modTotal + speedAllTotal);
   };
   const rawFlySpeed = computeModeSpeed('fly', flyModTotal);
   const effectiveFlySpeed = rawFlySpeed !== undefined ? (flyBlockedByArmorOrLoad ? 0 : rawFlySpeed) : undefined;

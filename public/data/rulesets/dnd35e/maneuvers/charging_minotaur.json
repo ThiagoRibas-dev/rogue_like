@@ -1,0 +1,49 @@
+{
+  "charging_minotaur": {
+    "id": "charging_minotaur",
+    "name": "Charging Minotaur",
+    "sourceOrigin": "non_srd",
+    "discipline": "stone_dragon",
+    "level": 1,
+    "maneuverType": "strike",
+    "classification": "ex",
+    "actionCost": "full_round",
+    "range": "melee_attack",
+    "description": "Charge and make a bull rush without provoking AoOs; on a successful check, deal 2d6 + Str bludgeoning damage and push back without following (Tome of Battle p. 82).",
+    "initiationCondition": {
+      "selfTagsAll": [
+        "terrain:solid_ground"
+      ]
+    },
+    "strikeProfile": {
+      "bypassesAllDrAndHardness": false,
+      "allowStructuralTarget": false,
+      "attackRoutineMode": "single",
+      "multiTargetMode": "single",
+      "adjacentOnly": false,
+      "chargeProfile": {
+        "id": "charging_minotaur",
+        "name": "Charging Minotaur",
+        "attackBonus": 2,
+        "acPenalty": -2,
+        "damageMultiplier": 1,
+        "damageBonus": 0,
+        "maxPathTurns": 0,
+        "minTurnDistanceFt": 10,
+        "bullRushOnly": true,
+        "bullRushNoAoo": true,
+        "bullRushDamageDice": "2d6",
+        "bullRushDamageStrMult": 1,
+        "noFollowAfterPush": true
+      },
+      "touchAttackOnly": false,
+      "dealsNoHpDamage": false,
+      "weaponStrikeRiders": [],
+      "targetFlatFooted": false,
+      "aoeIgnoreWalls": false,
+      "aoeIncludeAllies": false,
+      "occupyLargerTargetSquare": false,
+      "reactiveTriggers": []
+    }
+  }
+}

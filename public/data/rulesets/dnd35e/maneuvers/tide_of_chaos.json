@@ -1,0 +1,110 @@
+{
+  "tide_of_chaos": {
+    "id": "tide_of_chaos",
+    "name": "Tide of Chaos",
+    "sourceOrigin": "non_srd",
+    "discipline": "devoted_spirit",
+    "level": 5,
+    "maneuverType": "strike",
+    "classification": "su",
+    "actionCost": "full_round",
+    "range": "melee_attack",
+    "descriptors": [
+      "chaotic"
+    ],
+    "description": "Charge a foe; against a lawful target, gain +8 attack and +4d6 damage, and on a hit gain total concealment (50% miss chance) until your next turn (Tome of Battle p. 61).",
+    "prerequisites": {
+      "type": "and",
+      "children": [
+        {
+          "type": "min_discipline_maneuvers",
+          "discipline": "devoted_spirit",
+          "minCount": 1
+        },
+        {
+          "type": "alignment_in",
+          "allowedAlignments": [
+            "CG",
+            "CN",
+            "CE"
+          ]
+        }
+      ]
+    },
+    "strikeProfile": {
+      "bypassesAllDrAndHardness": false,
+      "allowStructuralTarget": false,
+      "attackRoutineMode": "single",
+      "multiTargetMode": "single",
+      "adjacentOnly": false,
+      "chargeProfile": {
+        "id": "tide_of_chaos",
+        "name": "Tide of Chaos",
+        "attackBonus": 2,
+        "acPenalty": -2,
+        "damageMultiplier": 1,
+        "damageBonus": 0,
+        "maxPathTurns": 0,
+        "minTurnDistanceFt": 10,
+        "bullRushDamageStrMult": 1,
+        "noFollowAfterPush": true,
+        "conditionalTargetBonuses": [
+          {
+            "targetCondition": {
+              "targetTagsAny": [
+                "alignment:lawful"
+              ]
+            },
+            "attackBonus": 8,
+            "extraDamageDice": "4d6"
+          }
+        ]
+      },
+      "touchAttackOnly": false,
+      "dealsNoHpDamage": false,
+      "weaponStrikeRiders": [
+        {
+          "kind": "apply_status_bundle",
+          "id": "tide_of_chaos_conceal",
+          "target": "attacker",
+          "statusId": "tide_of_chaos_concealment",
+          "displayName": "Tide of Chaos",
+          "durationRounds": 1,
+          "polarity": "buff",
+          "modifiers": [
+            {
+              "id": "tide_of_chaos_miss",
+              "target": "concealment",
+              "value": 50,
+              "type": "untyped"
+            }
+          ],
+          "ruleOverrides": [],
+          "grantedTags": [],
+          "excludeSourceActorFromTargetGrants": false,
+          "triggerOnMiss": false,
+          "suppressTargetAoOImmediately": false,
+          "oncePerEncounterPerTarget": false,
+          "clearOnFullHp": false,
+          "immuneIfCritImmune": false,
+          "durationEqualsCritMultiplierOnCrit": false,
+          "dcBase": 10,
+          "dcHalfHd": true,
+          "saveDcMode": "standard",
+          "fallIfFlyingSpeedZero": false,
+          "sharedSquareWithAttacker": false,
+          "targetCondition": {
+            "targetTagsAny": [
+              "alignment:lawful"
+            ]
+          }
+        }
+      ],
+      "targetFlatFooted": false,
+      "aoeIgnoreWalls": false,
+      "aoeIncludeAllies": false,
+      "occupyLargerTargetSquare": false,
+      "reactiveTriggers": []
+    }
+  }
+}

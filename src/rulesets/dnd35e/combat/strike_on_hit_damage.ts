@@ -730,9 +730,16 @@ export function applyOnHitDamageAndDeclarativeRiders(params: {
       hitChain,
       attackerWeaponRiders,
       isCriticalConfirmed: rollResult.isCriticalConfirmed,
+      targetImmuneToCrits,
       forcedRiderSaveRoll,
       newInstances,
-      ...(params.casterLevelByRiderId !== undefined ? { casterLevelByRiderId: params.casterLevelByRiderId } : {})
+      ...(params.casterLevelByRiderId !== undefined ? { casterLevelByRiderId: params.casterLevelByRiderId } : {}),
+      ...(strikeOverlay?.preAttackSkillRollTotal !== undefined
+        ? { preAttackSkillRollTotal: strikeOverlay.preAttackSkillRollTotal }
+        : {}),
+      ...(strikeOverlay?.preAttackSkillSucceeded !== undefined
+        ? { preAttackSkillSucceeded: strikeOverlay.preAttackSkillSucceeded }
+        : {})
     });
     runningState = declRes.state;
     totalRiderDamage += declRes.bonusDamage;

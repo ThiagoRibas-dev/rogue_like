@@ -1,0 +1,72 @@
+{
+  "swooping_dragon_strike": {
+    "id": "swooping_dragon_strike",
+    "name": "Swooping Dragon Strike",
+    "sourceOrigin": "non_srd",
+    "discipline": "tiger_claw",
+    "level": 7,
+    "maneuverType": "strike",
+    "classification": "ex",
+    "actionCost": "standard",
+    "range": "melee_attack",
+    "saveType": "fort",
+    "saveEffect": "partial",
+    "description": "Leap over a foe with a Jump check (DC = target AC); on success, target is flat-footed, takes +10d6 damage, and must save (Fort DC = Jump roll) or be stunned 1 round (Tome of Battle p. 89).",
+    "prerequisites": {
+      "type": "min_discipline_maneuvers",
+      "discipline": "tiger_claw",
+      "minCount": 3
+    },
+    "strikeProfile": {
+      "bypassesAllDrAndHardness": false,
+      "allowStructuralTarget": false,
+      "attackRoutineMode": "single",
+      "multiTargetMode": "single",
+      "adjacentOnly": false,
+      "touchAttackOnly": false,
+      "dealsNoHpDamage": false,
+      "weaponStrikeRiders": [
+        {
+          "kind": "apply_status_bundle",
+          "id": "swooping_dragon_stun",
+          "target": "defender",
+          "statusId": "swooping_dragon_stunned",
+          "displayName": "Swooping Dragon Strike",
+          "durationRounds": 1,
+          "polarity": "debuff",
+          "modifiers": [],
+          "ruleOverrides": [],
+          "grantedTags": [],
+          "excludeSourceActorFromTargetGrants": false,
+          "triggerOnMiss": false,
+          "suppressTargetAoOImmediately": false,
+          "oncePerEncounterPerTarget": false,
+          "clearOnFullHp": false,
+          "immuneIfCritImmune": false,
+          "durationEqualsCritMultiplierOnCrit": false,
+          "saveType": "fort",
+          "dcBase": 10,
+          "dcHalfHd": true,
+          "saveDcMode": "pre_attack_skill_roll",
+          "linkedConditionId": "stunned",
+          "fallIfFlyingSpeedZero": false,
+          "sharedSquareWithAttacker": false
+        }
+      ],
+      "preAttackSkillCheck": {
+        "skillId": "jump",
+        "dcMode": "target_ac",
+        "onSuccessFlatFooted": true,
+        "onSuccessExtraDamageDice": "10d6",
+        "onSuccessLandAdjacentToTargetMaxFt": 20,
+        "jumpOverTarget": true,
+        "onFailureAttackPenalty": 0
+      },
+      "targetFlatFooted": false,
+      "aoeIgnoreWalls": false,
+      "aoeIncludeAllies": false,
+      "occupyLargerTargetSquare": false,
+      "reactiveTriggers": []
+    }
+  }
+}

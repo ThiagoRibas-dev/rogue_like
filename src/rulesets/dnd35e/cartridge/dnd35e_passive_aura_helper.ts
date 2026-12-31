@@ -29,7 +29,7 @@ import { resolveEffectiveItemDefinition } from '../equipment/item_inheritance.ts
 import { resolveDynamicModifierValues } from '../modifiers/dynamic_formulas.ts';
 import { collectClassFeaturesUpToLevel } from '../progression.ts';
 import { projectDnD35ActorSemanticTags, resolveEntitySituationalTagContext } from '../semantic_tags.ts';
-import { measureFootprintToFootprintDistance3DFt } from '../spatial/grid_geometry.ts';
+import { measureFootprintToFootprintDistance3DFt, SIZE_METRICS } from '../spatial/grid_geometry.ts';
 import { getDnD35EntityData, getDnD35ItemsRegistry } from '../srd_registry.ts';
 import type { AbilityId, DnD35EntityData, SaveType, StatModifier } from '../types/dnd35e.types.ts';
 import type { DnD35PassiveAura, DnD35RuleOverrideEntry, DnD35SystemContent } from '../types/dnd35e_system.types.ts';
@@ -285,8 +285,22 @@ export function computePassiveAuraSourcesCacheSignature(
     const faction = getComponent(state, sourceId, ComponentType.Faction) as FactionComponent | undefined;
     const attitude = getComponent(state, sourceId, ComponentType.Attitude) as AttitudeComponent | undefined;
     const auraIds = sourceAuras.map((a) => a.aura.auraId).join(',');
+    const hasMeleeReachAura = sourceAuras.some((a) => a.aura.radiusMode === 'melee_reach');
+    let reachSig = '';
+    if (hasMeleeReachAura) {
+      const equip = getComponent(state, sourceId, ComponentType.Equipment) as EquipmentComponent | undefined;
+      if (equip) {
+        const wpnIds: string[] = [];
+        for (const slot of equip.slots) {
+          if (slot.equippedItem === null || slot.suppressed === true || slot.lockedByOverlayId !== undefined) continue;
+          const ic = getComponent(state, slot.equippedItem, ComponentType.Item) as ItemComponent | undefined;
+          if (ic) wpnIds.push(ic.itemId);
+        }
+        reachSig = `:wpn=${wpnIds.join(',')}`;
+      }
+    }
     parts.push(
-      `${sourceId}:${pos?.x ?? ''},${pos?.y ?? ''},${pos?.z ?? 0}:${faction?.factionId ?? ''}:${attitude?.attitude ?? ''}:${auraIds}`
+      `${sourceId}:${pos?.x ?? ''},${pos?.y ?? ''},${pos?.z ?? 0}:${faction?.factionId ?? ''}:${attitude?.attitude ?? ''}:${auraIds}${reachSig}`
     );
   }
   const sig = parts.join('|');
@@ -339,8 +353,33 @@ export function collectPassiveAuraContributions(
       }
       if (aura.requiresDesignatedLeader && sourceDnd.designatedLeaderEntityId !== entityId) continue;
       if (sourceId !== entityId && targetPos && sourcePos) {
-        const distFt = measureFootprintToFootprintDistance3DFt(sourcePos, targetPos);
-        if (distFt > aura.radiusFt) continue;
+        if (aura.radiusMode === 'melee_reach') {
+          const sourceMetrics = SIZE_METRICS[sourceDnd.sizeCategory ?? 'medium'] ?? SIZE_METRICS.medium;
+          const isLong = sourceDnd.anatomyBodyPlan === 'quadruped' || sourceDnd.anatomyBodyPlan === 'serpentine';
+          let reachFt = isLong ? sourceMetrics.naturalReachLongFt : sourceMetrics.naturalReachTallFt;
+          const eq = getComponent(state, sourceId, ComponentType.Equipment) as EquipmentComponent | undefined;
+          if (eq) {
+            const mergedItems = getDnD35ItemsRegistry(state.campaign);
+            for (const slot of eq.slots) {
+              if (slot.equippedItem === null || slot.suppressed === true || slot.lockedByOverlayId !== undefined) {
+                continue;
+              }
+              const itemComp = getComponent(state, slot.equippedItem, ComponentType.Item) as ItemComponent | undefined;
+              if (!itemComp) continue;
+              const rawDef = mergedItems[itemComp.itemId];
+              if (!rawDef) continue;
+              const itemDef = resolveEffectiveItemDefinition(rawDef, mergedItems, itemComp);
+              if (itemDef.weaponStats?.reachFt !== undefined && itemDef.weaponStats.reachFt > reachFt) {
+                reachFt = itemDef.weaponStats.reachFt;
+              }
+            }
+          }
+          const distFt = measureFootprintToFootprintDistance3DFt(sourcePos, targetPos);
+          if (distFt > reachFt) continue;
+        } else {
+          const distFt = measureFootprintToFootprintDistance3DFt(sourcePos, targetPos);
+          if (distFt > aura.radiusFt) continue;
+        }
       }
 
       const auraSourcePath = `${kindPrefix}/${sourceId}:${aura.auraId}`;
@@ -348,7 +387,10 @@ export function collectPassiveAuraContributions(
         const shouldExcludeSource =
           aura.excludeSourceActorFromTargetGrants === true &&
           (m.target === DND35E_STAT_TARGET.TargetGrantsAttackerAttackBonus ||
-            m.target === DND35E_STAT_TARGET.TargetGrantsAttackerDamageBonus);
+            m.target === DND35E_STAT_TARGET.TargetGrantsAttackerDamageBonus ||
+            m.target === DND35E_STAT_TARGET.TargetGrantsAttackerCritConfirmBonus ||
+            m.target === 'attack' ||
+            m.target === 'melee_attack');
         return {
           targetStat: m.target,
           value: m.value,

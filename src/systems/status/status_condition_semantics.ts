@@ -81,6 +81,8 @@ export interface ActiveStatusEffectMetadata {
   readonly decoyPool?: ActiveStatusDecoyPool | undefined;
   readonly onMovementStepDamage?: ActiveStatusMovementStepDamage | undefined;
   readonly illusionMask?: ActiveStatusIllusionMask | undefined;
+  readonly clearOnFullHp?: boolean | undefined;
+  readonly sharedSquareAnchorEntityId?: EntityId | undefined;
 }
 
 /** Built-in Console condition flag semantics extended declaratively via `campaign.conditionFlags`. */

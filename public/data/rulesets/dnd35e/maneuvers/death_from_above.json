@@ -1,0 +1,43 @@
+{
+  "death_from_above": {
+    "id": "death_from_above",
+    "name": "Death from Above",
+    "sourceOrigin": "non_srd",
+    "discipline": "tiger_claw",
+    "level": 4,
+    "maneuverType": "strike",
+    "classification": "ex",
+    "actionCost": "standard",
+    "range": "melee_attack",
+    "description": "Attempt a DC 20 Jump check; on success, treat the target as flat-footed, deal +4d6 damage, and land adjacent within 20 ft (Tome of Battle p. 87).",
+    "prerequisites": {
+      "type": "min_discipline_maneuvers",
+      "discipline": "tiger_claw",
+      "minCount": 1
+    },
+    "strikeProfile": {
+      "bypassesAllDrAndHardness": false,
+      "allowStructuralTarget": false,
+      "attackRoutineMode": "single",
+      "multiTargetMode": "single",
+      "adjacentOnly": false,
+      "touchAttackOnly": false,
+      "dealsNoHpDamage": false,
+      "weaponStrikeRiders": [],
+      "preAttackSkillCheck": {
+        "skillId": "jump",
+        "dcMode": "fixed",
+        "fixedDc": 20,
+        "onSuccessFlatFooted": true,
+        "onSuccessExtraDamageDice": "4d6",
+        "onSuccessLandAdjacentToTargetMaxFt": 20,
+        "onFailureAttackPenalty": 0
+      },
+      "targetFlatFooted": false,
+      "aoeIgnoreWalls": false,
+      "aoeIncludeAllies": false,
+      "occupyLargerTargetSquare": false,
+      "reactiveTriggers": []
+    }
+  }
+}

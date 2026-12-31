@@ -28,6 +28,8 @@ import { aggregateProgressionChassis } from '../progression.ts';
 import type { EntityId, GameState } from '../../../types/game-state.types.ts';
 import type { DnD35ManeuverDefinition } from '../types/dnd35e_system.types.ts';
 import { measureFootprintToFootprintDistance3DFt } from '../spatial/grid_geometry.ts';
+import { setDnD35EntityData } from '../srd_registry.ts';
+import { executeDropBurstBoost, executeJumpBoostMove, executeOverrunBoostCheck } from './maneuver_movement_helpers.ts';
 import { resolveMartialStanceCapacity, validateMartialStanceDistinctDiscipline } from './maneuver_stance_helpers.ts';
 import {
   blockManeuverInitiation,
@@ -78,6 +80,16 @@ function executeStanceUnit(ctx: ManeuverTypeExecutionContext): ManeuverInitiatio
       capacity.totalMaxStances
     )
   );
+  if (rawDnd.stanceLethalSaveAttempts && rawDnd.stanceLethalSaveAttempts[maneuverDef.id] !== undefined) {
+    const nextAttempts: Record<string, number> = { ...rawDnd.stanceLethalSaveAttempts };
+    delete nextAttempts[maneuverDef.id];
+    if (Object.keys(nextAttempts).length === 0) {
+      const { stanceLethalSaveAttempts: _cleared, ...rest } = rawDnd;
+      nextState = setDnD35EntityData(nextState, actorId, rest);
+    } else {
+      nextState = setDnD35EntityData(nextState, actorId, { ...rawDnd, stanceLethalSaveAttempts: nextAttempts });
+    }
+  }
   nextState = commitCapabilityActionCost(nextState, actorId, maneuverDef.actionCost as CapabilityActionCost, {
     skipActionBudgetCheck: options?.skipActionBudgetCheck,
     consumedDualBoostLatch: costGate.consumedDualBoostLatch
@@ -306,6 +318,22 @@ function executeBoostUnit(ctx: ManeuverTypeExecutionContext): ManeuverInitiation
         replaceExisting: true
       });
     }
+  }
+
+  if (boostProfile?.jumpBoostMove !== undefined) {
+    nextState = executeJumpBoostMove(
+      nextState,
+      actorId,
+      maneuverDef,
+      options?.targetPos,
+      options?.forcedPreAttackSkillRoll
+    );
+  }
+  if (boostProfile?.overrunBoostProfile !== undefined) {
+    nextState = executeOverrunBoostCheck(nextState, actorId, ctx.targetEntityId, maneuverDef);
+  }
+  if (boostProfile?.dropBurstEffect !== undefined) {
+    nextState = executeDropBurstBoost(nextState, actorId, initiatorLevel, maneuverDef, options?.forcedSaveRoll);
   }
 
   nextState = expendTacticalDeckCard(nextState, actorId, deckId, maneuverDef.id).state;

@@ -1,0 +1,37 @@
+{
+  "claw_at_the_moon": {
+    "id": "claw_at_the_moon",
+    "name": "Claw at the Moon",
+    "sourceOrigin": "non_srd",
+    "discipline": "tiger_claw",
+    "level": 2,
+    "maneuverType": "strike",
+    "classification": "ex",
+    "actionCost": "standard",
+    "range": "melee_attack",
+    "description": "Make a Jump check (DC = target AC). On success, deal +2d6 damage and gain +4 to confirm critical hits (Tome of Battle p. 86).",
+    "strikeProfile": {
+      "bypassesAllDrAndHardness": false,
+      "allowStructuralTarget": false,
+      "attackRoutineMode": "single",
+      "multiTargetMode": "single",
+      "adjacentOnly": false,
+      "touchAttackOnly": false,
+      "dealsNoHpDamage": false,
+      "weaponStrikeRiders": [],
+      "preAttackSkillCheck": {
+        "skillId": "jump",
+        "dcMode": "target_ac",
+        "onSuccessFlatFooted": false,
+        "onSuccessExtraDamageDice": "2d6",
+        "onSuccessCritConfirmBonus": 4,
+        "onFailureAttackPenalty": 0
+      },
+      "targetFlatFooted": false,
+      "aoeIgnoreWalls": false,
+      "aoeIncludeAllies": false,
+      "occupyLargerTargetSquare": false,
+      "reactiveTriggers": []
+    }
+  }
+}

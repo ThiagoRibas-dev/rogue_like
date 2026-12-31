@@ -71,6 +71,7 @@ export interface DeclarativeWeaponStrikeRiderEvaluationResult {
   readonly knockbacks: ReadonlyArray<{
     readonly pushDistanceFt: number;
     readonly provokesAoO: boolean;
+    readonly applyProneOnFail?: boolean | undefined;
   }>;
   readonly extraWeaponAttacksGranted: number;
   readonly extraWeaponAttackPenalty: number;
@@ -101,7 +102,11 @@ export function evaluateDeclarativeWeaponStrikeRiders(
   const alignedDamageTypes: string[] = [];
   let bonusCritDamage = 0;
   const bonusCritDamageTypes: string[] = [];
-  const knockbacks: Array<{ readonly pushDistanceFt: number; readonly provokesAoO: boolean }> = [];
+  const knockbacks: Array<{
+    readonly pushDistanceFt: number;
+    readonly provokesAoO: boolean;
+    readonly applyProneOnFail?: boolean | undefined;
+  }> = [];
   let extraWeaponAttacksGranted = 0;
   let extraWeaponAttackPenalty = 0;
   const bypassDrTagsGranted: string[] = [];
@@ -260,21 +265,25 @@ export function evaluateDeclarativeWeaponStrikeRiders(
         ) {
           break;
         }
-        if (rider.maxTargetRelativeSizeDelta !== undefined) {
-          const atkRank = SIZE_METRICS[params.attackerSize ?? 'medium'].rankIndex;
-          const defRank = SIZE_METRICS[params.defenderSize ?? 'medium'].rankIndex;
-          if (defRank - atkRank > rider.maxTargetRelativeSizeDelta) {
-            break;
-          }
+        const atkRank = SIZE_METRICS[params.attackerSize ?? 'medium'].rankIndex;
+        const defRank = SIZE_METRICS[params.defenderSize ?? 'medium'].rankIndex;
+        if (rider.maxTargetRelativeSizeDelta !== undefined && defRank - atkRank > rider.maxTargetRelativeSizeDelta) {
+          break;
         }
         const abMod = rider.dcAbility !== undefined ? (params.attackerAbilityMods[rider.dcAbility] ?? 0) : 0;
         const halfHd = rider.dcHalfHd === true ? Math.floor(params.attackerHd / 2) : 0;
-        const saveDc = rider.dcBase + abMod + halfHd;
+        const sizeDeltaBonus = (rider.relativeSizeSaveMod ?? 0) * (atkRank - defRank);
+        const saveDc = rider.dcBase + abMod + halfHd + sizeDeltaBonus;
         const saveRes = rollD20('save', params.defenderSaveMods[rider.saveType] ?? 0, params.forcedSaveRoll);
         if (saveRes.total < saveDc) {
+          const pushDistanceFt =
+            rider.pushDistanceDice !== undefined
+              ? Math.max(5, evaluateDiceExpression(rider.pushDistanceDice).total * 5)
+              : rider.pushDistanceFt;
           knockbacks.push({
-            pushDistanceFt: rider.pushDistanceFt,
-            provokesAoO: rider.provokesAoO
+            pushDistanceFt,
+            provokesAoO: rider.provokesAoO,
+            ...(rider.applyProneOnFail ? { applyProneOnFail: true } : {})
           });
         }
         break;
@@ -322,7 +331,9 @@ export function evaluateDeclarativeWeaponStrikeRiders(
         break;
       }
       case 'opposed_disarm':
-        // Executed directly with live combat maneuver state inside `strike_declarative_rider_apply.ts`.
+      case 'ability_damage':
+      case 'save_or_die_or_bonus_damage':
+        // Executed directly with live ECS state and saving throws inside `strike_declarative_rider_apply.ts`.
         break;
       default:
         return assertNever(rider);

@@ -1,0 +1,38 @@
+{
+  "aura_of_tyranny": {
+    "id": "aura_of_tyranny",
+    "name": "Aura of Tyranny",
+    "sourceOrigin": "non_srd",
+    "discipline": "devoted_spirit",
+    "level": 6,
+    "maneuverType": "stance",
+    "classification": "su",
+    "actionCost": "swift",
+    "range": "personal",
+    "descriptors": [
+      "evil"
+    ],
+    "description": "At the end of your turn, deal 2 damage to each ally within 10 feet and heal 1 HP per ally drained (Tome of Battle p. 57).",
+    "prerequisites": {
+      "type": "min_discipline_maneuvers",
+      "discipline": "devoted_spirit",
+      "minCount": 2
+    },
+    "stanceProfile": {
+      "modifiers": [],
+      "ruleOverrides": [],
+      "grantedTags": [
+        "stance:aura_of_tyranny",
+        "descriptor:evil"
+      ],
+      "conditionalGrantedTags": [],
+      "weaponStrikeRiders": [],
+      "endOfTurnAllyDrain": {
+        "radiusFt": 10,
+        "damagePerAlly": 2,
+        "healPerAlly": 1,
+        "damageType": "untyped"
+      }
+    }
+  }
+}

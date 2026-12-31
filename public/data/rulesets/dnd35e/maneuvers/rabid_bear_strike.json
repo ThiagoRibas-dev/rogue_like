@@ -1,0 +1,67 @@
+{
+  "rabid_bear_strike": {
+    "id": "rabid_bear_strike",
+    "name": "Rabid Bear Strike",
+    "sourceOrigin": "non_srd",
+    "discipline": "tiger_claw",
+    "level": 6,
+    "maneuverType": "strike",
+    "classification": "ex",
+    "actionCost": "standard",
+    "range": "melee_attack",
+    "description": "Make a single melee attack with +4 attack and +10d6 damage; take -4 AC until the start of your next turn (Tome of Battle p. 89).",
+    "prerequisites": {
+      "type": "min_discipline_maneuvers",
+      "discipline": "tiger_claw",
+      "minCount": 2
+    },
+    "strikeProfile": {
+      "extraDamageDice": "10d6",
+      "bypassesAllDrAndHardness": false,
+      "allowStructuralTarget": false,
+      "attackRoutineMode": "single",
+      "attackBonusAll": 4,
+      "multiTargetMode": "single",
+      "adjacentOnly": false,
+      "touchAttackOnly": false,
+      "dealsNoHpDamage": false,
+      "weaponStrikeRiders": [],
+      "targetFlatFooted": false,
+      "aoeIgnoreWalls": false,
+      "aoeIncludeAllies": false,
+      "onInitiateSelfStatusBundle": {
+        "kind": "apply_status_bundle",
+        "id": "rabid_bear_ac_pen",
+        "target": "attacker",
+        "statusId": "rabid_bear_penalty",
+        "displayName": "Rabid Bear Strike",
+        "durationRounds": 1,
+        "polarity": "debuff",
+        "modifiers": [
+          {
+            "id": "rabid_bear_ac",
+            "target": "ac",
+            "value": -4,
+            "type": "untyped"
+          }
+        ],
+        "ruleOverrides": [],
+        "grantedTags": [],
+        "excludeSourceActorFromTargetGrants": false,
+        "triggerOnMiss": false,
+        "suppressTargetAoOImmediately": false,
+        "oncePerEncounterPerTarget": false,
+        "clearOnFullHp": false,
+        "immuneIfCritImmune": false,
+        "durationEqualsCritMultiplierOnCrit": false,
+        "dcBase": 10,
+        "dcHalfHd": true,
+        "saveDcMode": "standard",
+        "fallIfFlyingSpeedZero": false,
+        "sharedSquareWithAttacker": false
+      },
+      "occupyLargerTargetSquare": false,
+      "reactiveTriggers": []
+    }
+  }
+}

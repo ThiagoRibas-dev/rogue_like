@@ -124,13 +124,7 @@ export interface IncomingAttackContinuationOptions {
   readonly resolveDefenderAttackBonus?: ((state: GameState, actorId: EntityId) => number) | undefined;
   readonly resolveSkillBonus?: ((state: GameState, actorId: EntityId, skillId: string) => number) | undefined;
   readonly resolveShieldAcBonus?: ((state: GameState, actorId: EntityId) => number) | undefined;
-  readonly executeCounterAttack?:
-    | ((
-        state: GameState,
-        reactorId: EntityId,
-        targetId: EntityId
-      ) => { readonly state: GameState; readonly success: boolean })
-    | undefined;
+  readonly executeCounterAttack?: MartialCounterExecutionHooks['executeCounterAttack'] | undefined;
   readonly executeTouchCounterAttack?: MartialCounterExecutionHooks['executeTouchCounterAttack'] | undefined;
   readonly applyImmediateBuffEffect?: MartialCounterExecutionHooks['applyImmediateBuffEffect'] | undefined;
 }

@@ -52,7 +52,12 @@ import {
 } from './damage_vitality.ts';
 import { evaluateSaveImmediateReaction } from './immediate_reactions.ts';
 import { isSourcePathSuppressed } from './invariant_scaling.ts';
-import { consumeArmedDeclaredRollBonus, tryExecuteDeclarativeRollReroll } from './roll_intervention.ts';
+import {
+  consumeArmedDeclaredRollBonus,
+  tryApplyPostRollSubstitution,
+  tryConsumePreRollSubstitution,
+  tryExecuteDeclarativeRollReroll
+} from './roll_intervention.ts';
 
 export { hasZeroDamageOnSuccessfulRefHalf };
 
@@ -765,7 +770,22 @@ export function resolveActorSavingThrow(params: ActorSavingThrowParams): ActorSa
   const hasMettle =
     params.hasMettle ?? (isFortOrWillPartialEffect ? actorHasDeclarativeMettle(runningState, params.entityId) : false);
 
-  const rawInitial = resolveSavingThrow({
+  let effectiveForcedNaturalRoll = params.forcedNaturalRoll;
+  if (effectiveForcedNaturalRoll === undefined) {
+    const preSub = tryConsumePreRollSubstitution({
+      state: runningState,
+      entityId: params.entityId,
+      rollKind: 'save',
+      saveType: resolvedSaveType,
+      ...(effectiveEffectTags !== undefined ? { effectTags: effectiveEffectTags } : {})
+    });
+    runningState = preSub.state;
+    if (preSub.substituted && preSub.substitutedValue !== undefined) {
+      effectiveForcedNaturalRoll = preSub.substitutedValue;
+    }
+  }
+
+  let rawInitial = resolveSavingThrow({
     saveType: resolvedSaveType,
     baseSave: effectiveSaveModifier,
     abilityModifier: 0,
@@ -774,8 +794,33 @@ export function resolveActorSavingThrow(params: ActorSavingThrowParams): ActorSa
     ...(resolvedEvasionTier !== undefined ? { evasionTier: resolvedEvasionTier } : {}),
     isFortOrWillPartialEffect,
     hasMettle,
-    ...(params.forcedNaturalRoll !== undefined ? { forcedNaturalRoll: params.forcedNaturalRoll } : {})
+    ...(effectiveForcedNaturalRoll !== undefined ? { forcedNaturalRoll: effectiveForcedNaturalRoll } : {})
   });
+
+  if (effectiveForcedNaturalRoll === undefined) {
+    const postSub = tryApplyPostRollSubstitution({
+      state: runningState,
+      entityId: params.entityId,
+      rollKind: 'save',
+      saveType: resolvedSaveType,
+      ...(effectiveEffectTags !== undefined ? { effectTags: effectiveEffectTags } : {}),
+      initialNaturalRoll: rawInitial.naturalRoll
+    });
+    runningState = postSub.state;
+    if (postSub.substituted) {
+      rawInitial = resolveSavingThrow({
+        saveType: resolvedSaveType,
+        baseSave: effectiveSaveModifier,
+        abilityModifier: 0,
+        dc: params.dc,
+        isReflexHalfDamageEffect,
+        ...(resolvedEvasionTier !== undefined ? { evasionTier: resolvedEvasionTier } : {}),
+        isFortOrWillPartialEffect,
+        hasMettle,
+        forcedNaturalRoll: postSub.naturalRoll
+      });
+    }
+  }
 
   // Generic status-borne save replacement (e.g. Bard Countersong Perform check replacing a sonic/language-dependent save).
   let bestReplacementRoll: number | undefined;

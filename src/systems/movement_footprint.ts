@@ -6,6 +6,7 @@ import {
   ComponentType,
   type PositionComponent,
   type PropertyOverlayComponent,
+  type StatusEffectsComponent,
   type TagsComponent
 } from '../types/components.types.ts';
 import type { CardinalFacing } from '../types/components/world_components.types.ts';
@@ -660,9 +661,21 @@ export function evaluateFootprintOccupancy(params: {
     const otherProfile = getEntitySpatialProfile(state, otherId);
     const hostile = isHostile(state, moverId, otherId);
     const sizeDiff = Math.abs(moverProfile.sizeRankIndex - otherProfile.sizeRankIndex);
+    const moverStatuses = getComponent(state, moverId, ComponentType.StatusEffects) as
+      StatusEffectsComponent | undefined;
+    const otherStatuses = getComponent(state, otherId, ComponentType.StatusEffects) as
+      StatusEffectsComponent | undefined;
+    const hasSharedSquareAnchor =
+      (moverStatuses?.activeEffects.some((e) => e.duration > 0 && e.sharedSquareAnchorEntityId === otherId) ?? false) ||
+      (otherStatuses?.activeEffects.some((e) => e.duration > 0 && e.sharedSquareAnchorEntityId === moverId) ?? false);
     const canPassSizeRule =
       !otherProfile.isCompletelyFillingSpace &&
       (moverProfile.canShareTile || sizeDiff >= SIZE_DIFF_PASS_THROUGH_THRESHOLD || otherProfile.isHelpless);
+
+    if (hasSharedSquareAnchor && !otherProfile.isCompletelyFillingSpace) {
+      friendlyShareIds.push(otherId);
+      continue;
+    }
 
     if (hostile && hasFighter) {
       // Check if mover already overlaps this target or is bumping into melee

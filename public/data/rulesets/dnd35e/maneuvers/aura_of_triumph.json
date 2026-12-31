@@ -1,0 +1,43 @@
+{
+  "aura_of_triumph": {
+    "id": "aura_of_triumph",
+    "name": "Aura of Triumph",
+    "sourceOrigin": "non_srd",
+    "discipline": "devoted_spirit",
+    "level": 6,
+    "maneuverType": "stance",
+    "classification": "su",
+    "actionCost": "swift",
+    "range": "personal",
+    "descriptors": [
+      "good"
+    ],
+    "description": "You and any ally within 10 feet both heal 4 HP with each successful melee attack either of you makes against an evil target (Tome of Battle p. 57).",
+    "prerequisites": {
+      "type": "min_discipline_maneuvers",
+      "discipline": "devoted_spirit",
+      "minCount": 2
+    },
+    "stanceProfile": {
+      "modifiers": [],
+      "ruleOverrides": [],
+      "grantedTags": [
+        "stance:aura_of_triumph",
+        "descriptor:good"
+      ],
+      "conditionalGrantedTags": [],
+      "weaponStrikeRiders": [],
+      "onMeleeHitHeal": {
+        "flatBonus": 4,
+        "rangeFt": 10,
+        "targetScope": "self",
+        "targetCondition": {
+          "targetTagsAny": [
+            "alignment:evil"
+          ]
+        },
+        "sharedWithAlliesWithinFt": 10
+      }
+    }
+  }
+}

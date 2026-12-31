@@ -152,6 +152,12 @@ export function hydrateEntityRoundActionBudget(state: GameState, entityId: Entit
     vitality.status === 'disabled';
 
   const unlimitedAoO = ruleOverrides.some((r) => r.ruleKey === DND35E_RULE_KEY.UnlimitedAoO && r.value === true);
+  const suppressMoveAction = ruleOverrides.some(
+    (r) => r.ruleKey === DND35E_RULE_KEY.SuppressMoveAction && r.value === true
+  );
+  const suppressStandardAction = ruleOverrides.some(
+    (r) => r.ruleKey === DND35E_RULE_KEY.SuppressStandardAction && r.value === true
+  );
   return createRoundActionBudget({
     dexModifier: dexMod,
     hasCombatReflexes: hasReflexes,
@@ -163,7 +169,9 @@ export function hydrateEntityRoundActionBudget(state: GameState, entityId: Entit
     extraMoveActions: sumExtraActionModifier(mods, 'extra_move_actions', selfTags),
     extraSwiftActions: sumExtraActionModifier(mods, 'extra_swift_actions', selfTags),
     extraAoO: sumExtraActionModifier(mods, 'extra_aoo', selfTags),
-    unlimitedAoO
+    unlimitedAoO,
+    suppressMoveAction,
+    suppressStandardAction
   });
 }
 
@@ -189,7 +197,11 @@ export function computeActorTacticalLandSpeedFt(
   const statusSpeedMultiplier = resolveStatusMovementSpeedMultiplier(state, entityId);
   const speedBreakdown = resolveTypedModifiersWithBreakdown(
     (dagEval?.statModifiers ?? []).filter(
-      (m) => m.targetStat === 'speed' || m.targetStat === 'land_speed' || m.targetStat === 'speed:land'
+      (m) =>
+        m.targetStat === 'speed' ||
+        m.targetStat === 'land_speed' ||
+        m.targetStat === 'speed:land' ||
+        m.targetStat === DND35E_STAT_TARGET.SpeedAll
     ),
     { selfTags }
   );

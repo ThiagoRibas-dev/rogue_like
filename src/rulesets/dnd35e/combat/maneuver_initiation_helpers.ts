@@ -31,6 +31,7 @@ export interface ManeuverInitiationOptions {
   readonly forcedDamageRolls?: ReadonlyArray<number> | undefined;
   readonly chargeWaypointPos?: { readonly x: number; readonly y: number; readonly z?: number | undefined } | undefined;
   readonly skipChargeMovementOnReplay?: boolean | undefined;
+  readonly voluntaryConSacrificePoints?: number | undefined;
 }
 
 /** Result returned by every `ManeuverTypeUnit` and `executeDnD35eManeuverInitiation`. */

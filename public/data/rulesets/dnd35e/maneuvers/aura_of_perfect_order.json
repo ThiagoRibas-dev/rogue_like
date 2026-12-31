@@ -1,0 +1,55 @@
+{
+  "aura_of_perfect_order": {
+    "id": "aura_of_perfect_order",
+    "name": "Aura of Perfect Order",
+    "sourceOrigin": "non_srd",
+    "discipline": "devoted_spirit",
+    "level": 6,
+    "maneuverType": "stance",
+    "classification": "su",
+    "actionCost": "swift",
+    "range": "personal",
+    "descriptors": [
+      "lawful"
+    ],
+    "description": "Once per round before rolling any d20 (attack, saving throw, or skill check), treat the die result as 11 (Tome of Battle p. 57).",
+    "prerequisites": {
+      "type": "min_discipline_maneuvers",
+      "discipline": "devoted_spirit",
+      "minCount": 2
+    },
+    "stanceProfile": {
+      "modifiers": [],
+      "ruleOverrides": [],
+      "grantedTags": [
+        "stance:aura_of_perfect_order",
+        "descriptor:lawful"
+      ],
+      "conditionalGrantedTags": [],
+      "weaponStrikeRiders": [],
+      "effectBundle": {
+        "bundleId": "stance:aura_of_perfect_order",
+        "name": "Aura of Perfect Order",
+        "category": "su",
+        "usageMode": "passive",
+        "rollSubstitutions": [
+          {
+            "id": "aura_of_perfect_order_take_11",
+            "label": "Aura of Perfect Order",
+            "substituteValue": 11,
+            "eligibleRollKinds": [
+              "attack",
+              "save",
+              "skill",
+              "ability_check"
+            ],
+            "timing": "before_roll",
+            "cadence": "per_round",
+            "usesPerRound": 1,
+            "suppressCriticalThreat": true
+          }
+        ]
+      }
+    }
+  }
+}

@@ -10,6 +10,11 @@
     "actionCost": "swift",
     "range": "personal",
     "description": "Sharpen your senses like a predator, gaining the Scent extraordinary ability out to 30 feet (Tome of Battle p. 88).",
+    "prerequisites": {
+      "type": "min_discipline_maneuvers",
+      "discipline": "tiger_claw",
+      "minCount": 1
+    },
     "stanceProfile": {
       "modifiers": [
         {
@@ -21,7 +26,8 @@
       ],
       "ruleOverrides": [],
       "grantedTags": [
-        "stance:hunters_sense"
+        "stance:hunters_sense",
+        "trait:scent"
       ]
     }
   }

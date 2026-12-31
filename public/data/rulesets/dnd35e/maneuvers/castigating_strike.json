@@ -1,0 +1,145 @@
+{
+  "castigating_strike": {
+    "id": "castigating_strike",
+    "name": "Castigating Strike",
+    "sourceOrigin": "non_srd",
+    "discipline": "devoted_spirit",
+    "level": 7,
+    "maneuverType": "strike",
+    "classification": "su",
+    "actionCost": "standard",
+    "range": "melee_attack",
+    "aoeRadiusFt": 30,
+    "saveType": "fort",
+    "saveEffect": "partial",
+    "saveDcAbility": "cha",
+    "description": "Strike an enemy of differing alignment to deal +8d6 damage and Fort (DC 17 + Cha) or -2 attack for 1 minute; opponents in a 30-ft burst take 5d6 and -2 attack (Fort half, negates penalty) (Tome of Battle p. 57).",
+    "prerequisites": {
+      "type": "min_discipline_maneuvers",
+      "discipline": "devoted_spirit",
+      "minCount": 2
+    },
+    "strikeProfile": {
+      "extraDamageDice": "8d6",
+      "bypassesAllDrAndHardness": false,
+      "allowStructuralTarget": false,
+      "attackRoutineMode": "single",
+      "multiTargetMode": "single",
+      "adjacentOnly": false,
+      "touchAttackOnly": false,
+      "dealsNoHpDamage": false,
+      "weaponStrikeRiders": [
+        {
+          "kind": "apply_status_bundle",
+          "id": "castigating_strike_primary_debuff",
+          "target": "defender",
+          "statusId": "castigating_strike_penalty",
+          "displayName": "Castigating Strike",
+          "durationRounds": 10,
+          "polarity": "debuff",
+          "modifiers": [
+            {
+              "id": "castigating_strike_atk_pen",
+              "target": "attack",
+              "value": -2,
+              "type": "untyped"
+            }
+          ],
+          "ruleOverrides": [],
+          "grantedTags": [],
+          "excludeSourceActorFromTargetGrants": false,
+          "triggerOnMiss": false,
+          "suppressTargetAoOImmediately": false,
+          "oncePerEncounterPerTarget": false,
+          "clearOnFullHp": false,
+          "immuneIfCritImmune": false,
+          "durationEqualsCritMultiplierOnCrit": false,
+          "saveType": "fort",
+          "dcBase": 17,
+          "dcHalfHd": false,
+          "dcAbility": "cha",
+          "saveDcMode": "standard",
+          "fallIfFlyingSpeedZero": false,
+          "sharedSquareWithAttacker": false
+        }
+      ],
+      "postHitAoe": {
+        "shape": "burst",
+        "centerOn": "target",
+        "radiusFt": 30,
+        "damageDice": "5d6",
+        "damageType": "untyped",
+        "saveType": "fort",
+        "saveEffect": "half",
+        "excludeSelf": true,
+        "excludeAllies": true,
+        "effectUnits": [
+          {
+            "unitId": "castigating_aoe_pen",
+            "targetRole": "area_occupant",
+            "savingThrow": {
+              "saveType": "fort",
+              "effect": "negates"
+            },
+            "type": "stat_bundle",
+            "effectBundle": {
+              "bundleId": "castigating_strike_aoe_pen",
+              "name": "Castigating Strike",
+              "category": "su",
+              "usageMode": "passive",
+              "description": "-2 penalty on attack rolls for 1 minute",
+              "modifiers": [
+                {
+                  "id": "castigating_aoe_atk_pen",
+                  "target": "attack",
+                  "value": -2,
+                  "type": "untyped"
+                }
+              ],
+              "mountModifiers": [],
+              "ruleOverrides": [],
+              "grantedTags": [],
+              "grantedLanguages": [],
+              "grantedFeats": [],
+              "virtualFeatGrants": [],
+              "classSkillsAdded": [],
+              "immunities": [],
+              "vulnerabilities": [],
+              "energyResistances": {},
+              "energyAbsorption": {},
+              "interactionWards": [],
+              "activatedAbilities": [],
+              "specialAttacks": [],
+              "weaponStrikeRiders": [],
+              "poolActionCostOverrides": [],
+              "performanceEligibilityOverrides": [],
+              "performanceDurationModifiers": [],
+              "grantedSocialActions": [],
+              "sneakAttackRiders": [],
+              "tacticalOptions": [],
+              "spellListExpansions": [],
+              "skillActionCostOverrides": [],
+              "substanceDetectionProfiles": [],
+              "proximityAuras": [],
+              "skillSubstitutions": [],
+              "classLevelStackingOverrides": [],
+              "incomingDamageRiders": [],
+              "incomingDamageMultipliers": [],
+              "reactiveTriggers": []
+            }
+          }
+        ]
+      },
+      "targetFlatFooted": false,
+      "targetCondition": {
+        "targetTagsAll": [
+          "relation:alignment_differs"
+        ]
+      },
+      "aoeIgnoreWalls": false,
+      "aoeIncludeAllies": false,
+      "occupyLargerTargetSquare": false,
+      "reactiveTriggers": []
+    }
+  }
+}

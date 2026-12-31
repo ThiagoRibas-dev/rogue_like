@@ -1,0 +1,107 @@
+{
+  "radiant_charge": {
+    "id": "radiant_charge",
+    "name": "Radiant Charge",
+    "sourceOrigin": "non_srd",
+    "discipline": "devoted_spirit",
+    "level": 5,
+    "maneuverType": "strike",
+    "classification": "su",
+    "actionCost": "full_round",
+    "range": "melee_attack",
+    "descriptors": [
+      "good"
+    ],
+    "description": "Charge a foe; against an evil-aligned target, deal +6d6 damage and gain DR 10/-- until the start of your next turn on a hit (Tome of Battle p. 60).",
+    "prerequisites": {
+      "type": "and",
+      "children": [
+        {
+          "type": "min_discipline_maneuvers",
+          "discipline": "devoted_spirit",
+          "minCount": 1
+        },
+        {
+          "type": "alignment_in",
+          "allowedAlignments": [
+            "LG",
+            "NG",
+            "CG"
+          ]
+        }
+      ]
+    },
+    "strikeProfile": {
+      "bypassesAllDrAndHardness": false,
+      "allowStructuralTarget": false,
+      "attackRoutineMode": "single",
+      "multiTargetMode": "single",
+      "adjacentOnly": false,
+      "chargeProfile": {
+        "id": "radiant_charge",
+        "name": "Radiant Charge",
+        "attackBonus": 2,
+        "acPenalty": -2,
+        "damageMultiplier": 1,
+        "damageBonus": 0,
+        "maxPathTurns": 0,
+        "minTurnDistanceFt": 10,
+        "bullRushDamageStrMult": 1,
+        "noFollowAfterPush": true,
+        "conditionalTargetBonuses": [
+          {
+            "targetCondition": {
+              "targetTagsAny": [
+                "alignment:evil"
+              ]
+            },
+            "attackBonus": 0,
+            "extraDamageDice": "6d6"
+          }
+        ]
+      },
+      "touchAttackOnly": false,
+      "dealsNoHpDamage": false,
+      "weaponStrikeRiders": [
+        {
+          "kind": "apply_status_bundle",
+          "id": "radiant_charge_dr",
+          "target": "attacker",
+          "statusId": "radiant_charge_ward",
+          "displayName": "Radiant Charge",
+          "durationRounds": 1,
+          "polarity": "buff",
+          "modifiers": [],
+          "ruleOverrides": [],
+          "grantedTags": [],
+          "damageReduction": {
+            "amount": 10,
+            "bypassTags": []
+          },
+          "excludeSourceActorFromTargetGrants": false,
+          "triggerOnMiss": false,
+          "suppressTargetAoOImmediately": false,
+          "oncePerEncounterPerTarget": false,
+          "clearOnFullHp": false,
+          "immuneIfCritImmune": false,
+          "durationEqualsCritMultiplierOnCrit": false,
+          "dcBase": 10,
+          "dcHalfHd": true,
+          "saveDcMode": "standard",
+          "fallIfFlyingSpeedZero": false,
+          "sharedSquareWithAttacker": false,
+          "targetCondition": {
+            "targetTagsAny": [
+              "alignment:evil"
+            ]
+          }
+        }
+      ],
+      "targetFlatFooted": false,
+      "aoeIgnoreWalls": false,
+      "aoeIncludeAllies": false,
+      "occupyLargerTargetSquare": false,
+      "reactiveTriggers": []
+    }
+  }
+}

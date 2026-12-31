@@ -411,6 +411,10 @@ export interface ActiveStatusEffect {
   readonly onMovementStepDamage?: ActiveStatusMovementStepDamage | undefined;
   /** Serializable divination/aura masking descriptor attached to this status (e.g. *False Vision*, *Magic Aura*, *Screen*). */
   readonly illusionMask?: ActiveStatusIllusionMask | undefined;
+  /** When true, this status effect is automatically removed once the bearer is healed to full HP. */
+  readonly clearOnFullHp?: boolean | undefined;
+  /** Optional host entity ID whose footprint this actor is permitted to share (e.g. underfoot tactics). */
+  readonly sharedSquareAnchorEntityId?: EntityId | undefined;
 }
 
 /** Pure JSON-serializable depleting illusory decoy pool stored on `ActiveStatusEffect`. */

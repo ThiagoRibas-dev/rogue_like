@@ -19,6 +19,7 @@ import type { EntityId, GameState } from '../../../types/game-state.types.ts';
 import type { DisplacementContext } from '../../../types/ruleset.types.ts';
 import { matchesEntityTagCondition } from '../../../systems/reaction.system.ts';
 import { applyStatusEffect } from '../../../systems/status-effect.system.ts';
+import { removeStatusEffect } from '../../../systems/status/status_mutation_helpers.ts';
 import {
   collectSuspendedStatusSets,
   isStatusEffectSuspended
@@ -29,6 +30,10 @@ import { evaluateAbilityCollapseState } from '../abilities.ts';
 import type { AbilityId, AbilityScoresRecord } from '../types/stats.types.ts';
 import { DND35E_DEATH_HP_THRESHOLD } from '../combat/damage_vitality.ts';
 import { applyDnD35eHealingToActor } from '../combat/maneuver_healing.ts';
+import {
+  deactivateMartialStanceById,
+  resolveActiveMartialStanceDefinitions
+} from '../combat/maneuver_stance_helpers.ts';
 import { evaluateActorFloorStepHazards } from '../combat/floor_hazard_resolver.ts';
 import { evaluateHarrierBaffleOnTurnStart, evaluateHarrierFalterOnMovementStep } from '../combat/harrier_orders.ts';
 import { resolveActorSaveDcBonusFromModifiers } from '../combat/invariant_scaling.ts';
@@ -76,7 +81,7 @@ import {
 import { resolveTileLightReading } from '../spatial/cover_senses.ts';
 import { processActorEnvironmentalTemperatureExposure } from '../spatial/environmental_exposure.ts';
 import { isTargetWithinMeleeReach, syncDnD35eActorSpatialFootprint } from '../spatial/footprint_resolver.ts';
-import { FEET_PER_GRID_SQUARE } from '../spatial/grid_geometry.ts';
+import { FEET_PER_GRID_SQUARE, measureDnD35Distance3DFt } from '../spatial/grid_geometry.ts';
 import { evaluateActorLightExposure } from '../spatial/light_exposure.ts';
 import { evaluateStealthDetection, isActorStealthed } from '../spatial/stealth_resolver.ts';
 import { evaluateActorTileHazardOccupation } from '../spatial/terrain_traversal_resolver.ts';
@@ -838,8 +843,74 @@ export function onDnD35eActorTurnStart(state: GameState, entityId: EntityId): Ga
  * @param _entityId The actor whose turn is ending.
  * @returns Updated GameState.
  */
-export function onDnD35eActorTurnEnd(state: GameState, _entityId: EntityId): GameState {
-  return state;
+export function onDnD35eActorTurnEnd(state: GameState, entityId: EntityId): GameState {
+  const fighter = getComponent(state, entityId, ComponentType.Fighter) as FighterComponent | undefined;
+  if (!fighter || fighter.hp <= 0 || getComponent(state, entityId, ComponentType.Death) !== undefined) {
+    return state;
+  }
+  const sysContent = getDnD35SystemContent(state.campaign);
+  const activeStances = resolveActiveMartialStanceDefinitions(state, entityId, sysContent);
+  if (activeStances.length === 0) return state;
+
+  let nextState = state;
+  const bearerPos = getComponent(nextState, entityId, ComponentType.Position) as PositionComponent | undefined;
+  if (!bearerPos) return nextState;
+
+  for (const stanceDef of activeStances) {
+    const drain = stanceDef.stanceProfile?.endOfTurnAllyDrain;
+    if (!drain) continue;
+
+    // Aura of Tyranny: deals real attributed damage to every living non-hostile ally in radius (can kill allies;
+    // naturally triggers friendly-fire hostility provocation if configured on the ally).
+    let drainedCount = 0;
+    const allyIds = [...nextState.entities];
+    for (const candId of allyIds) {
+      if (candId === entityId) continue;
+      if (getComponent(nextState, candId, ComponentType.Death) !== undefined) continue;
+      const candFighter = getComponent(nextState, candId, ComponentType.Fighter) as FighterComponent | undefined;
+      if (!candFighter || candFighter.hp <= 0) continue;
+      if (isHostile(nextState, entityId, candId)) continue;
+      const candPos = getComponent(nextState, candId, ComponentType.Position) as PositionComponent | undefined;
+      if (!candPos) continue;
+      const distFt = measureDnD35Distance3DFt(
+        bearerPos.x,
+        bearerPos.y,
+        bearerPos.z ?? 0,
+        candPos.x,
+        candPos.y,
+        candPos.z ?? 0
+      );
+      if (distFt > drain.radiusFt) continue;
+
+      const existingDmg = getComponent(nextState, candId, ComponentType.Damage) as DamageComponent | undefined;
+      nextState = addComponent(nextState, candId, {
+        type: ComponentType.Damage,
+        instances: [
+          ...(existingDmg?.instances ?? []),
+          {
+            amount: drain.damagePerAlly,
+            sourceEntityId: entityId,
+            tags: [drain.damageType, 'aura_drain', stanceDef.id]
+          }
+        ]
+      });
+      nextState = processDnD35eDamage(nextState);
+      drainedCount += 1;
+    }
+
+    if (drainedCount > 0) {
+      const totalHeal = drainedCount * drain.healPerAlly;
+      const healRes = applyDnD35eHealingToActor(nextState, entityId, totalHeal);
+      nextState = healRes.state;
+      const bearerName = resolveEntityDisplayName(nextState, entityId, 'Bearer');
+      nextState = addMessage(
+        nextState,
+        `[${stanceDef.name}] ${bearerName} drains ${drainedCount} ally(ies) for ${drain.damagePerAlly} damage each and heals ${healRes.hpRestored} HP.`,
+        MessageLogCategory.System
+      );
+    }
+  }
+  return nextState;
 }
 
 /**
@@ -918,6 +989,95 @@ export function onDnD35eActorMovementStep(
 
   const isSingleTileStep = Math.max(Math.abs(toPos.x - fromPos.x), Math.abs(toPos.y - fromPos.y)) <= 1;
   const moverBudget = getDnD35EntityData(nextState, entityId).actionBudget;
+  const stepDistFt = Math.max(Math.abs(toPos.x - fromPos.x), Math.abs(toPos.y - fromPos.y)) * FEET_PER_GRID_SQUARE;
+  const totalMovedThisRoundFt = Math.max(stepDistFt, moverBudget?.distanceMovedThisRoundFt ?? 0);
+  const sysContentForStep = getDnD35SystemContent(nextState.campaign);
+  const activeStepStances = resolveActiveMartialStanceDefinitions(nextState, entityId, sysContentForStep);
+  for (const stanceDef of activeStepStances) {
+    const maxMoveFt = stanceDef.stanceProfile?.maxMoveFtBeforeEnd;
+    if (maxMoveFt !== undefined && totalMovedThisRoundFt > maxMoveFt) {
+      nextState = deactivateMartialStanceById(nextState, entityId, stanceDef.id);
+      const moverName = resolveEntityDisplayName(nextState, entityId, 'Creature');
+      nextState = addMessage(
+        nextState,
+        `[Stance Ended] ${moverName}'s ${stanceDef.name} ends after moving more than ${maxMoveFt} ft.`,
+        MessageLogCategory.System
+      );
+    }
+  }
+
+  // Shared-square anchor lifecycle (e.g. Underfoot Combat / Giant Killing Style / Confound the Big Folk):
+  // - If the moving entity IS a host anchored by another creature's status, fire an AoO (unless teleport) and clear.
+  // - If the moving entity carries a sharedSquareAnchorEntityId status and no longer shares that host's square, clear.
+  const entityIdsSnapshot = [...nextState.entities];
+  const moverAnchorStatuses = getComponent(nextState, entityId, ComponentType.StatusEffects) as
+    StatusEffectsComponent | undefined;
+  const moverPosNow = getComponent(nextState, entityId, ComponentType.Position) as PositionComponent | undefined;
+  if (moverAnchorStatuses && moverPosNow) {
+    const toRemoveOnMover = moverAnchorStatuses.activeEffects
+      .filter((eff) => {
+        if (eff.sharedSquareAnchorEntityId === undefined) return false;
+        const hostPos = getComponent(nextState, eff.sharedSquareAnchorEntityId, ComponentType.Position) as
+          PositionComponent | undefined;
+        if (!hostPos) return true;
+        const hostW = hostPos.footprintWidth ?? 1;
+        const hostH = hostPos.footprintHeight ?? 1;
+        const mW = moverPosNow.footprintWidth ?? 1;
+        const mH = moverPosNow.footprintHeight ?? 1;
+        const overlaps =
+          moverPosNow.x < hostPos.x + hostW &&
+          moverPosNow.x + mW > hostPos.x &&
+          moverPosNow.y < hostPos.y + hostH &&
+          moverPosNow.y + mH > hostPos.y;
+        return !overlaps;
+      })
+      .map((eff) => eff.effectId);
+    for (const effId of toRemoveOnMover) {
+      nextState = removeStatusEffect(nextState, entityId, effId);
+    }
+  }
+  const sharedSquareAooReactors = new Set<EntityId>();
+  const moverPosAfter = getComponent(nextState, entityId, ComponentType.Position) as PositionComponent | undefined;
+  for (const otherId of entityIdsSnapshot) {
+    if (otherId === entityId) continue;
+    const otherStatuses = getComponent(nextState, otherId, ComponentType.StatusEffects) as
+      StatusEffectsComponent | undefined;
+    if (!otherStatuses) continue;
+    const otherPos = getComponent(nextState, otherId, ComponentType.Position) as PositionComponent | undefined;
+    const stillOverlapping =
+      moverPosAfter !== undefined &&
+      otherPos !== undefined &&
+      moverPosAfter.x < otherPos.x + (otherPos.footprintWidth ?? 1) &&
+      moverPosAfter.x + (moverPosAfter.footprintWidth ?? 1) > otherPos.x &&
+      moverPosAfter.y < otherPos.y + (otherPos.footprintHeight ?? 1) &&
+      moverPosAfter.y + (moverPosAfter.footprintHeight ?? 1) > otherPos.y;
+    if (stillOverlapping) continue;
+    const anchoredEffects = otherStatuses.activeEffects.filter(
+      (eff) => (eff.duration > 0 || eff.isPermanent === true) && eff.sharedSquareAnchorEntityId === entityId
+    );
+    if (anchoredEffects.length === 0) continue;
+    const hasClimberAnchor = anchoredEffects.some((eff) => !eff.effectId.endsWith(':host'));
+    const otherFighter = getComponent(nextState, otherId, ComponentType.Fighter) as FighterComponent | undefined;
+    if (
+      hasClimberAnchor &&
+      displacementContext?.mode !== 'teleport' &&
+      otherFighter &&
+      otherFighter.hp > 0 &&
+      getComponent(nextState, otherId, ComponentType.Death) === undefined &&
+      isHostile(nextState, otherId, entityId)
+    ) {
+      sharedSquareAooReactors.add(otherId);
+    }
+    for (const eff of anchoredEffects) {
+      nextState = removeStatusEffect(nextState, otherId, eff.effectId);
+    }
+  }
+  if (sharedSquareAooReactors.size > 0) {
+    nextState = resolveMovementProvokedAttacksOfOpportunity(nextState, entityId, fromPos, {
+      onlyReactorIds: sharedSquareAooReactors
+    }).state;
+  }
+
   const maxFiveFootSteps = resolveActorMaxFiveFootStepsPerRound(nextState, entityId);
   const movedWithinFiveFootStepLimit =
     (moverBudget?.distanceMovedThisRoundFt ?? 0) <= maxFiveFootSteps * FEET_PER_GRID_SQUARE &&
@@ -931,11 +1091,17 @@ export function onDnD35eActorMovementStep(
     isSingleTileStep &&
     movedWithinFiveFootStepLimit &&
     displacementContext?.provokesAoO === false;
+  const isWithdrawStep =
+    !noProvokeMovementAoo &&
+    displacementContext?.mode === 'voluntary_walk' &&
+    displacementContext?.isForced !== true &&
+    displacementContext?.provokesAoO === false &&
+    !isSingleTileStep;
   const falterRes = evaluateHarrierFalterOnMovementStep(nextState, entityId, fromPos, toPos, isFiveFootStep);
   nextState = falterRes.state;
 
   const fiveFootAooProvokers = new Set<EntityId>();
-  if (isFiveFootStep && !falterRes.provokedFiveFootAoo) {
+  if ((isFiveFootStep || isWithdrawStep) && !falterRes.provokedFiveFootAoo) {
     const moverPos = getComponent(nextState, entityId, ComponentType.Position) as PositionComponent | undefined;
     const fromPosWithZ = { x: fromPos.x, y: fromPos.y, z: moverPos?.z ?? 0 };
     for (const candId of nextState.entities) {

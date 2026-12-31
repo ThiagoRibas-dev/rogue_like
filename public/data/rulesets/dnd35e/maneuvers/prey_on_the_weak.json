@@ -1,0 +1,73 @@
+{
+  "prey_on_the_weak": {
+    "id": "prey_on_the_weak",
+    "name": "Prey on the Weak",
+    "sourceOrigin": "non_srd",
+    "discipline": "tiger_claw",
+    "level": 7,
+    "maneuverType": "stance",
+    "classification": "ex",
+    "actionCost": "swift",
+    "range": "personal",
+    "description": "Whenever an opponent within 10 feet drops to -1 or fewer HP from any source, immediately make an attack of opportunity against a threatened foe (Tome of Battle p. 88).",
+    "prerequisites": {
+      "type": "min_discipline_maneuvers",
+      "discipline": "tiger_claw",
+      "minCount": 2
+    },
+    "stanceProfile": {
+      "modifiers": [],
+      "ruleOverrides": [],
+      "grantedTags": [
+        "stance:prey_on_the_weak"
+      ],
+      "conditionalGrantedTags": [],
+      "weaponStrikeRiders": [],
+      "effectBundle": {
+        "bundleId": "prey_on_the_weak_bundle",
+        "name": "Prey on the Weak",
+        "category": "ex",
+        "usageMode": "passive",
+        "description": "Free AoO when any foe within 10 ft drops",
+        "modifiers": [],
+        "mountModifiers": [],
+        "ruleOverrides": [],
+        "grantedTags": [],
+        "grantedLanguages": [],
+        "grantedFeats": [],
+        "virtualFeatGrants": [],
+        "classSkillsAdded": [],
+        "immunities": [],
+        "vulnerabilities": [],
+        "energyResistances": {},
+        "energyAbsorption": {},
+        "interactionWards": [],
+        "activatedAbilities": [],
+        "specialAttacks": [],
+        "weaponStrikeRiders": [],
+        "poolActionCostOverrides": [],
+        "performanceEligibilityOverrides": [],
+        "performanceDurationModifiers": [],
+        "grantedSocialActions": [],
+        "sneakAttackRiders": [],
+        "tacticalOptions": [],
+        "spellListExpansions": [],
+        "skillActionCostOverrides": [],
+        "substanceDetectionProfiles": [],
+        "proximityAuras": [],
+        "skillSubstitutions": [],
+        "classLevelStackingOverrides": [],
+        "incomingDamageRiders": [],
+        "incomingDamageMultipliers": [],
+        "reactiveTriggers": [
+          {
+            "kind": "on_drop_foe_free_aoo",
+            "maxPerRound": 99,
+            "triggerRadiusFt": 10,
+            "triggerOnAnyAttackerDrop": true
+          }
+        ]
+      }
+    }
+  }
+}

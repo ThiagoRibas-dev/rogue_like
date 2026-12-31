@@ -180,6 +180,9 @@ export interface DnD35ActionBudget {
   readonly quickDrawContainerUsedThisRound?: boolean | undefined;
   readonly actionPointSpentThisRound?: boolean | undefined;
   readonly droppedFoeThisTurn?: boolean | undefined;
+  readonly foesDroppedThisTurnCount?: number | undefined;
+  readonly lastDroppedFoeEntityId?: number | undefined;
+  readonly freeStepsTakenFt?: number | undefined;
 }
 
 /** Damage Reduction rule (`DR X / bypassTag` or `-` unbypassable). */
@@ -418,6 +421,8 @@ export interface DnD35EntityData {
         readonly originPos: { readonly x: number; readonly y: number; readonly z?: number | undefined };
       }
     | undefined;
+  /** Count of lethal/death saving throws attempted while maintaining a stance with `maxAttemptsBeforeEndStance`. */
+  readonly stanceLethalSaveAttempts?: Readonly<Record<string, number>> | undefined;
   /** O(1) turn-stamped gestation tracker (e.g. *Astral Seed* 10 days, *Genesis* 1-week casting, `Gap 26`). */
   readonly pendingPlanarGestation?:
     | {

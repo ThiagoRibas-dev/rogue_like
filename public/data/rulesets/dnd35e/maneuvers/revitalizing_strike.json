@@ -13,8 +13,15 @@
     "prerequisites": {
       "type": "and",
       "children": [
-        { "type": "min_initiator_level", "minLevel": 5 },
-        { "type": "min_discipline_maneuvers", "discipline": "devoted_spirit", "minCount": 1 }
+        {
+          "type": "min_initiator_level",
+          "minLevel": 5
+        },
+        {
+          "type": "min_discipline_maneuvers",
+          "discipline": "devoted_spirit",
+          "minCount": 1
+        }
       ]
     },
     "strikeProfile": {
@@ -27,6 +34,11 @@
         "rangeFt": 10,
         "targetScope": "self_or_ally",
         "blockInanimateTargets": true
+      },
+      "targetCondition": {
+        "targetTagsAll": [
+          "relation:alignment_differs"
+        ]
       }
     }
   }

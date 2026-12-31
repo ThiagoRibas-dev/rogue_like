@@ -857,6 +857,7 @@ export type DnD35PoolActionDescriptor = z.infer<typeof DnD35PoolActionDescriptor
 export const DnD35PassiveAuraSchema = z.object({
   auraId: z.string(),
   radiusFt: z.number().int().positive(),
+  radiusMode: z.enum(['fixed', 'melee_reach']).default('fixed'),
   includeSelf: z.boolean().default(true),
   /** Which creatures within radiusFt receive this aura's modifiers/tags (default 'allies'). */
   recipientScope: z.enum(['allies', 'enemies', 'all']).default('allies'),
@@ -1039,7 +1040,10 @@ export const DnD35WeaponStrikeRiderSchema = z.discriminatedUnion('kind', [
     kind: z.literal('knockback_on_hit'),
     id: z.string(),
     pushDistanceFt: z.number().int().positive().default(5),
+    pushDistanceDice: z.string().optional(),
     provokesAoO: z.boolean().default(false),
+    applyProneOnFail: z.boolean().default(false),
+    relativeSizeSaveMod: z.number().int().default(0),
     saveType: DnD35SaveTypeSchema.default('fort'),
     dcBase: z.number().int().default(10),
     dcHalfHd: z.boolean().default(true),
@@ -1057,6 +1061,7 @@ export const DnD35WeaponStrikeRiderSchema = z.discriminatedUnion('kind', [
     durationRounds: z.number().int().positive().default(1),
     polarity: z.enum(['buff', 'debuff']).default('debuff'),
     modifiers: z.array(DnD35DeclarativeModifierSchema).default([]),
+    ruleOverrides: z.array(DnD35RuleOverrideEntrySchema).default([]),
     grantedTags: z.array(z.string()).default([]),
     damageReduction: DnD35DamageReductionSchema.optional(),
     excludeSourceActorFromTargetGrants: z.boolean().default(false),
@@ -1065,8 +1070,48 @@ export const DnD35WeaponStrikeRiderSchema = z.discriminatedUnion('kind', [
     oncePerEncounterPerTarget: z.boolean().default(false),
     ongoingDamageDice: z.string().optional(),
     ongoingDamageType: DnD35DamageTypeSchema.optional(),
+    clearOnFullHp: z.boolean().default(false),
+    immuneIfCritImmune: z.boolean().default(false),
+    durationEqualsCritMultiplierOnCrit: z.boolean().default(false),
+    saveType: DnD35SaveTypeSchema.optional(),
+    dcBase: z.number().int().default(10),
+    dcHalfHd: z.boolean().default(true),
+    dcAbility: z.enum(['str', 'dex', 'con', 'int', 'wis', 'cha']).optional(),
+    saveDcMode: z.enum(['standard', 'damage_dealt', 'pre_attack_skill_roll']).default('standard'),
+    linkedConditionId: z.string().optional(),
+    fallIfFlyingSpeedZero: z.boolean().default(false),
+    sharedSquareWithAttacker: z.boolean().default(false),
     attackerCondition: DnD35ModifierTagConditionSchema.optional(),
     targetCondition: DnD35ModifierTagConditionSchema.optional(),
+    weaponCondition: DnD35ModifierTagConditionSchema.optional()
+  }),
+  z.object({
+    kind: z.literal('ability_damage'),
+    id: z.string(),
+    ability: z.enum(['str', 'dex', 'con', 'int', 'wis', 'cha']),
+    damageDice: z.string(),
+    saveType: z.union([DnD35SaveTypeSchema, z.literal('none')]).default('none'),
+    saveEffect: z.enum(['negates', 'half', 'none']).default('none'),
+    dcBase: z.number().int().default(10),
+    dcHalfHd: z.boolean().default(false),
+    dcAbility: z.enum(['str', 'dex', 'con', 'int', 'wis', 'cha']).optional(),
+    speedPenaltyFt: z.number().int().nonnegative().optional(),
+    speedPenaltyDurationRounds: z.number().int().positive().default(10),
+    speedPenaltyStatusId: z.string().optional(),
+    targetCondition: DnD35ModifierTagConditionSchema.optional(),
+    weaponCondition: DnD35ModifierTagConditionSchema.optional()
+  }),
+  z.object({
+    kind: z.literal('save_or_die_or_bonus_damage'),
+    id: z.string(),
+    saveType: DnD35SaveTypeSchema.default('fort'),
+    dcBase: z.number().int().default(10),
+    dcHalfHd: z.boolean().default(false),
+    dcAbility: z.enum(['str', 'dex', 'con', 'int', 'wis', 'cha']).optional(),
+    saveSuccessExtraDamageDice: z.string(),
+    damageType: DnD35DamageTypeSchema.optional(),
+    immuneIfCritImmune: z.boolean().default(true),
+    requirePreAttackSkillSuccess: z.boolean().default(false),
     weaponCondition: DnD35ModifierTagConditionSchema.optional()
   }),
   z.object({
@@ -1121,6 +1166,21 @@ export const DnD35ChargeProfileSchema = z.object({
   flyDuringCharge: z.boolean().optional(),
   ignoreDifficultTerrain: z.boolean().optional(),
   bullRushOnHit: z.boolean().optional(),
+  bullRushOnly: z.boolean().optional(),
+  bullRushNoAoo: z.boolean().optional(),
+  bullRushDamageDice: z.string().optional(),
+  bullRushDamageStrMult: z.number().nonnegative().default(1),
+  noFollowAfterPush: z.boolean().default(true),
+  conditionalTargetBonuses: z
+    .array(
+      z.object({
+        targetCondition: DnD35ModifierTagConditionSchema,
+        attackBonus: z.number().int().default(0),
+        extraDamageDice: z.string().optional(),
+        damageType: DnD35DamageTypeSchema.optional()
+      })
+    )
+    .optional(),
   coordinatedAlliesCharge: z
     .object({
       allyRadiusFt: z.number().int().positive().default(30),
@@ -1648,7 +1708,14 @@ export const DnD35ReactiveCombatTriggerSchema = z.discriminatedUnion('kind', [
   }),
   z.object({
     kind: z.literal('on_drop_foe_free_aoo'),
-    maxPerRound: z.number().int().positive().default(1)
+    maxPerRound: z.number().int().positive().default(1),
+    triggerRadiusFt: z.number().int().positive().optional(),
+    triggerOnAnyAttackerDrop: z.boolean().default(false)
+  }),
+  z.object({
+    kind: z.literal('on_melee_hit_free_step'),
+    stepFt: z.number().int().positive().default(5),
+    provokesAoO: z.boolean().default(false)
   }),
   z.object({
     kind: z.literal('on_drop_foe_effect'),
@@ -1798,6 +1865,43 @@ export const DnD35AbilityDamageAbsorptionSchema = z.object({
 });
 export type DnD35AbilityDamageAbsorption = z.infer<typeof DnD35AbilityDamageAbsorptionSchema>;
 
+export const DnD35RollKindSchema = z.enum([
+  'save',
+  'attack',
+  'skill',
+  'ability_check',
+  'damage',
+  'power_damage',
+  'manifester_level_check',
+  'caster_level_check',
+  'initiative',
+  'healing'
+]);
+
+/**
+ * Declarative d20 roll-substitution provider (`rollSubstitutions` on `DnD35EffectBundle`).
+ * Generalizes fixed-die substitutions across stances, items, feats, class features, domains,
+ * templates, and statuses (e.g., Take-11 once/round, Take-15 on Reflex 1/day, Take-5 on Fort,
+ * or Take-10 if rolled lower).
+ */
+export const DnD35RollSubstitutionSpecSchema = z.object({
+  id: z.string(),
+  label: z.string().optional(),
+  substituteValue: z.number().int().min(1).max(20),
+  eligibleRollKinds: z.array(DnD35RollKindSchema).min(1),
+  saveTypes: z.array(DnD35SaveTypeSchema).optional(),
+  skillIds: z.array(z.string()).optional(),
+  effectTagsAny: z.array(z.string()).optional(),
+  requiredSelfTagsAll: z.array(z.string()).optional(),
+  timing: z.enum(['before_roll', 'after_roll_if_lower']).default('before_roll'),
+  cadence: z.enum(['per_round', 'resource_pool', 'unlimited']).default('per_round'),
+  usesPerRound: z.number().int().positive().default(1),
+  poolId: z.string().optional(),
+  costPerUse: z.number().int().positive().default(1),
+  suppressCriticalThreat: z.boolean().default(true)
+});
+export type DnD35RollSubstitutionSpec = z.infer<typeof DnD35RollSubstitutionSpecSchema>;
+
 export const DnD35EffectBundleSchema = z.object({
   bundleId: z.string(),
   name: z.string().default(''),
@@ -1871,7 +1975,8 @@ export const DnD35EffectBundleSchema = z.object({
   breaksOnHostileAction: z.boolean().optional(),
   onMovementStepDamage: DnD35MovementStepDamageSchema.optional(),
   illusionMaskProfile: DnD35IllusionMaskProfileSchema.optional(),
-  reactiveTriggers: z.array(DnD35ReactiveCombatTriggerSchema).default([])
+  reactiveTriggers: z.array(DnD35ReactiveCombatTriggerSchema).default([]),
+  rollSubstitutions: z.array(DnD35RollSubstitutionSpecSchema).default([])
 });
 export type DnD35EffectBundle = z.infer<typeof DnD35EffectBundleSchema>;
 

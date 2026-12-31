@@ -1,0 +1,47 @@
+{
+  "pouncing_charge": {
+    "id": "pouncing_charge",
+    "name": "Pouncing Charge",
+    "sourceOrigin": "non_srd",
+    "discipline": "tiger_claw",
+    "level": 5,
+    "maneuverType": "strike",
+    "classification": "ex",
+    "actionCost": "full_round",
+    "range": "melee_attack",
+    "description": "Make a charge attack followed by a full attack with the charge bonus applying to all attack rolls (Tome of Battle p. 88).",
+    "prerequisites": {
+      "type": "min_discipline_maneuvers",
+      "discipline": "tiger_claw",
+      "minCount": 2
+    },
+    "strikeProfile": {
+      "bypassesAllDrAndHardness": false,
+      "allowStructuralTarget": false,
+      "attackRoutineMode": "full_attack",
+      "multiTargetMode": "single",
+      "adjacentOnly": false,
+      "chargeProfile": {
+        "id": "pouncing_charge",
+        "name": "Pouncing Charge",
+        "attackBonus": 2,
+        "acPenalty": -2,
+        "damageMultiplier": 1,
+        "damageBonus": 0,
+        "maxPathTurns": 0,
+        "minTurnDistanceFt": 10,
+        "grantsFullAttack": true,
+        "bullRushDamageStrMult": 1,
+        "noFollowAfterPush": true
+      },
+      "touchAttackOnly": false,
+      "dealsNoHpDamage": false,
+      "weaponStrikeRiders": [],
+      "targetFlatFooted": false,
+      "aoeIgnoreWalls": false,
+      "aoeIncludeAllies": false,
+      "occupyLargerTargetSquare": false,
+      "reactiveTriggers": []
+    }
+  }
+}

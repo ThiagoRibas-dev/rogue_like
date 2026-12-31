@@ -1,0 +1,31 @@
+{
+  "sudden_leap": {
+    "id": "sudden_leap",
+    "name": "Sudden Leap",
+    "sourceOrigin": "non_srd",
+    "discipline": "tiger_claw",
+    "level": 1,
+    "maneuverType": "boost",
+    "classification": "ex",
+    "actionCost": "swift",
+    "range": "personal",
+    "description": "Make a Jump check as a swift action and move that distance in a straight line (provokes AoOs) (Tome of Battle p. 89).",
+    "prerequisites": {
+      "type": "min_discipline_maneuvers",
+      "discipline": "tiger_claw",
+      "minCount": 1
+    },
+    "boostProfile": {
+      "duration": "end_of_turn",
+      "weaponStrikeRiders": [],
+      "reactiveTriggers": [],
+      "grantedTags": [],
+      "statusSummary": "Swift action Jump movement",
+      "targetScope": "tile",
+      "rangeFt": 60,
+      "jumpBoostMove": {
+        "provokesAoo": true
+      }
+    }
+  }
+}

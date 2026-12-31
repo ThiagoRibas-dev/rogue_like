@@ -27,7 +27,7 @@ import { DND35E_FEATURE_TAG, DND35E_MANEUVER_KEY } from '../constants/protocol_k
 import { rollD20 } from '../math/dice.ts';
 import { isTargetWithinMeleeReach, measureFootprintToFootprintDistanceFt } from '../spatial/footprint_resolver.ts';
 import { FEET_PER_GRID_SQUARE, SIZE_METRICS } from '../spatial/grid_geometry.ts';
-import { getDnD35EntityData } from '../srd_registry.ts';
+import { getDnD35EntityData, getDnD35ItemDefinition } from '../srd_registry.ts';
 import type { SaveType, StatModifier } from '../types/dnd35e.types.ts';
 import {
   getDnD35SystemContent,
@@ -64,8 +64,9 @@ export interface MartialCounterExecutionHooks {
     | ((
         state: GameState,
         reactorId: EntityId,
-        targetId: EntityId
-      ) => { readonly state: GameState; readonly success: boolean })
+        targetId: EntityId,
+        options?: { readonly attackBonusOffset?: number | undefined }
+      ) => { readonly state: GameState; readonly success: boolean; readonly hit?: boolean | undefined })
     | undefined;
   readonly executeTouchCounterAttack?:
     | ((
@@ -188,6 +189,23 @@ function hasEquippedManufacturedWeapon(state: GameState, actorId: EntityId): boo
     if (itemDef.category === 'weapon' || tags.includes('weapon')) return true;
   }
   return false;
+}
+
+function hasEquippedShield(state: GameState, actorId: EntityId): boolean {
+  const equip = getComponent(state, actorId, ComponentType.Equipment) as EquipmentComponent | undefined;
+  if (!equip) return false;
+  for (const slot of equip.slots) {
+    if (slot.equippedItem === null || slot.suppressed === true || slot.lockedByOverlayId !== undefined) continue;
+    const itemComp = getComponent(state, slot.equippedItem, ComponentType.Item) as ItemComponent | undefined;
+    if (!itemComp) continue;
+    const itemDef = getDnD35ItemDefinition(state.campaign, itemComp.itemId);
+    if (!itemDef) continue;
+    const cat = itemDef.armorStats?.armorCategory;
+    if (cat === 'shield' || cat === 'tower_shield' || (itemDef.tags ?? []).includes('shield')) {
+      return true;
+    }
+  }
+  return (getDnD35EntityData(state, actorId).shieldBonus ?? 0) > 0;
 }
 
 function findAdjacentRedirectTarget(state: GameState, reactorId: EntityId, attackerId: EntityId): EntityId | undefined {
@@ -401,8 +419,16 @@ export const MARTIAL_COUNTER_UNITS: Readonly<Record<DnD35CounterKind, MartialCou
   },
   immediate_buff_or_effect: {
     kind: 'immediate_buff_or_effect',
-    canTrigger: () => true,
+    canTrigger: (ctx) => {
+      if (ctx.counterProfile.requireShieldEquipped === true && !hasEquippedShield(ctx.state, ctx.reactorId)) {
+        return false;
+      }
+      return true;
+    },
     execute: (ctx) => {
+      if (ctx.counterProfile.requireShieldEquipped === true && !hasEquippedShield(ctx.state, ctx.reactorId)) {
+        return { state: ctx.state, success: false };
+      }
       if (ctx.counterProfile.selfAcBonus !== undefined) {
         const selfAcBonus = ctx.counterProfile.selfAcBonus;
         const actorName = resolveEntityDisplayName(ctx.state, ctx.reactorId, 'Initiator');
@@ -483,6 +509,9 @@ export const MARTIAL_COUNTER_UNITS: Readonly<Record<DnD35CounterKind, MartialCou
     kind: 'counter_melee_strike',
     canTrigger: (ctx) => {
       if (!ctx.attackerId) return false;
+      if (ctx.counterProfile.requireShieldEquipped === true && !hasEquippedShield(ctx.state, ctx.reactorId)) {
+        return false;
+      }
       if (!isTargetWithinMeleeReach(ctx.state, ctx.reactorId, ctx.attackerId).inReach) return false;
       if (ctx.counterProfile.touchDamageDice) {
         return ctx.hooks?.executeTouchCounterAttack !== undefined || ctx.hooks?.executeCounterAttack !== undefined;
@@ -491,6 +520,9 @@ export const MARTIAL_COUNTER_UNITS: Readonly<Record<DnD35CounterKind, MartialCou
     },
     execute: (ctx) => {
       if (!ctx.attackerId) return { state: ctx.state, success: false };
+      if (ctx.counterProfile.requireShieldEquipped === true && !hasEquippedShield(ctx.state, ctx.reactorId)) {
+        return { state: ctx.state, success: false };
+      }
       if (!isTargetWithinMeleeReach(ctx.state, ctx.reactorId, ctx.attackerId).inReach) {
         return { state: ctx.state, success: false };
       }
@@ -505,8 +537,11 @@ export const MARTIAL_COUNTER_UNITS: Readonly<Record<DnD35CounterKind, MartialCou
         return { state: res.state, success: res.success };
       }
       if (!ctx.hooks?.executeCounterAttack) return { state: ctx.state, success: false };
-      const res = ctx.hooks.executeCounterAttack(ctx.state, ctx.reactorId, ctx.attackerId);
-      return { state: res.state, success: res.success };
+      const counterOpts =
+        ctx.counterProfile.attackPenalty !== 0 ? { attackBonusOffset: ctx.counterProfile.attackPenalty } : undefined;
+      const res = ctx.hooks.executeCounterAttack(ctx.state, ctx.reactorId, ctx.attackerId, counterOpts);
+      const negates = ctx.counterProfile.negatesTriggeringAttackOnHit === true && res.hit === true;
+      return { state: res.state, success: res.success, ...(negates ? { attackNegated: true } : {}) };
     }
   },
   reroll_attack_or_save: {

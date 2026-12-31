@@ -1,0 +1,35 @@
+{
+  "thicket_of_blades": {
+    "id": "thicket_of_blades",
+    "name": "Thicket of Blades",
+    "sourceOrigin": "non_srd",
+    "discipline": "devoted_spirit",
+    "level": 3,
+    "maneuverType": "stance",
+    "classification": "ex",
+    "actionCost": "swift",
+    "range": "personal",
+    "description": "Any opponent you threaten that takes any movement, including a 5-foot step or withdraw, provokes an attack of opportunity from you (Tome of Battle p. 61).",
+    "prerequisites": {
+      "type": "min_discipline_maneuvers",
+      "discipline": "devoted_spirit",
+      "minCount": 1
+    },
+    "stanceProfile": {
+      "modifiers": [],
+      "ruleOverrides": [
+        {
+          "id": "thicket_of_blades_aoo",
+          "ruleKey": "five_foot_step_provokes_aoo",
+          "value": true,
+          "priority": 10
+        }
+      ],
+      "grantedTags": [
+        "stance:thicket_of_blades"
+      ],
+      "conditionalGrantedTags": [],
+      "weaponStrikeRiders": []
+    }
+  }
+}

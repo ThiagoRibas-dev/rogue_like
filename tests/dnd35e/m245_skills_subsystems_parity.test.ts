@@ -459,10 +459,12 @@ describe('Milestone 245 — Skills, Skill Tricks & Alternate Subsystems Parity',
     });
     expect(snbPass.success).toBe(true);
 
-    // wolf_fang_strike: blocked without two weapons, succeeds with two weapons
+    // wolf_fang_strike (ToB p. 90): single weapon allows off-hand unarmed strike; also succeeds with two weapons
     let wfSingle = grantManeuverCard(state, hero.id, 'wolf_fang_strike');
-    const wfBlocked = executeDnD35eManeuverInitiation(wfSingle, hero.id, 'wolf_fang_strike', foe.id);
-    expect(wfBlocked.success).toBe(false);
+    const wfSingleOk = executeDnD35eManeuverInitiation(wfSingle, hero.id, 'wolf_fang_strike', foe.id, {
+      forcedAttackRoll: 20
+    });
+    expect(wfSingleOk.success).toBe(true);
     let wfDual = grantAndEquipItemToActor(wfSingle, hero.id, 'dagger', 'off_hand').state;
     const wfOk = executeDnD35eManeuverInitiation(wfDual, hero.id, 'wolf_fang_strike', foe.id, {
       forcedAttackRoll: 20

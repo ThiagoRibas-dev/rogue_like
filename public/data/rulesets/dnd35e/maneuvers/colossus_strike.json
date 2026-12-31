@@ -1,0 +1,58 @@
+{
+  "colossus_strike": {
+    "id": "colossus_strike",
+    "name": "Colossus Strike",
+    "sourceOrigin": "non_srd",
+    "discipline": "stone_dragon",
+    "level": 7,
+    "maneuverType": "strike",
+    "classification": "ex",
+    "actionCost": "standard",
+    "range": "melee_attack",
+    "saveType": "fort",
+    "saveEffect": "partial",
+    "saveDcAbility": "str",
+    "description": "Deal +6d6 damage; Fort (DC 17 + Str, -2 for smaller targets, +2 for larger) or be hurled 1d4 squares away and fall prone (Tome of Battle p. 82).",
+    "prerequisites": {
+      "type": "min_discipline_maneuvers",
+      "discipline": "stone_dragon",
+      "minCount": 2
+    },
+    "initiationCondition": {
+      "selfTagsAll": [
+        "terrain:solid_ground"
+      ]
+    },
+    "strikeProfile": {
+      "extraDamageDice": "6d6",
+      "bypassesAllDrAndHardness": false,
+      "allowStructuralTarget": false,
+      "attackRoutineMode": "single",
+      "multiTargetMode": "single",
+      "adjacentOnly": false,
+      "touchAttackOnly": false,
+      "dealsNoHpDamage": false,
+      "weaponStrikeRiders": [
+        {
+          "kind": "knockback_on_hit",
+          "id": "colossus_strike_hurl",
+          "pushDistanceFt": 5,
+          "pushDistanceDice": "1d4",
+          "provokesAoO": false,
+          "applyProneOnFail": true,
+          "relativeSizeSaveMod": 2,
+          "saveType": "fort",
+          "dcBase": 17,
+          "dcHalfHd": false,
+          "dcAbility": "str",
+          "effectTagsAny": []
+        }
+      ],
+      "targetFlatFooted": false,
+      "aoeIgnoreWalls": false,
+      "aoeIncludeAllies": false,
+      "occupyLargerTargetSquare": false,
+      "reactiveTriggers": []
+    }
+  }
+}

@@ -1,0 +1,72 @@
+{
+  "dancing_mongoose": {
+    "id": "dancing_mongoose",
+    "name": "Dancing Mongoose",
+    "sourceOrigin": "non_srd",
+    "discipline": "tiger_claw",
+    "level": 5,
+    "maneuverType": "boost",
+    "classification": "ex",
+    "actionCost": "swift",
+    "range": "personal",
+    "description": "Make one additional attack at your highest attack bonus with each weapon you wield (max 2 extra) this turn (Tome of Battle p. 86).",
+    "prerequisites": {
+      "type": "min_discipline_maneuvers",
+      "discipline": "tiger_claw",
+      "minCount": 2
+    },
+    "boostProfile": {
+      "duration": "end_of_turn",
+      "weaponStrikeRiders": [],
+      "reactiveTriggers": [],
+      "effectBundle": {
+        "bundleId": "dancing_mongoose_bundle",
+        "name": "Dancing Mongoose",
+        "category": "ex",
+        "usageMode": "passive",
+        "description": "+1 full-BAB attack per wielded weapon",
+        "modifiers": [
+          {
+            "id": "dancing_mongoose_extra",
+            "target": "extra_per_weapon_full_bab_attacks",
+            "value": 1,
+            "type": "untyped"
+          }
+        ],
+        "mountModifiers": [],
+        "ruleOverrides": [],
+        "grantedTags": [],
+        "grantedLanguages": [],
+        "grantedFeats": [],
+        "virtualFeatGrants": [],
+        "classSkillsAdded": [],
+        "immunities": [],
+        "vulnerabilities": [],
+        "energyResistances": {},
+        "energyAbsorption": {},
+        "interactionWards": [],
+        "activatedAbilities": [],
+        "specialAttacks": [],
+        "weaponStrikeRiders": [],
+        "poolActionCostOverrides": [],
+        "performanceEligibilityOverrides": [],
+        "performanceDurationModifiers": [],
+        "grantedSocialActions": [],
+        "sneakAttackRiders": [],
+        "tacticalOptions": [],
+        "spellListExpansions": [],
+        "skillActionCostOverrides": [],
+        "substanceDetectionProfiles": [],
+        "proximityAuras": [],
+        "skillSubstitutions": [],
+        "classLevelStackingOverrides": [],
+        "incomingDamageRiders": [],
+        "incomingDamageMultipliers": [],
+        "reactiveTriggers": []
+      },
+      "grantedTags": [],
+      "statusSummary": "+1 full-BAB attack per wielded weapon",
+      "targetScope": "self"
+    }
+  }
+}

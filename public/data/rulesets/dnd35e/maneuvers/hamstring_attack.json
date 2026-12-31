@@ -1,0 +1,52 @@
+{
+  "hamstring_attack": {
+    "id": "hamstring_attack",
+    "name": "Hamstring Attack",
+    "sourceOrigin": "non_srd",
+    "discipline": "tiger_claw",
+    "level": 7,
+    "maneuverType": "strike",
+    "classification": "ex",
+    "actionCost": "standard",
+    "range": "melee_attack",
+    "saveType": "fort",
+    "saveEffect": "half",
+    "saveDcAbility": "str",
+    "description": "Deal 1d8 Dexterity damage and -10 ft to all speeds for 1 minute; Fortitude (DC 17 + Str) halves both (Tome of Battle p. 88).",
+    "prerequisites": {
+      "type": "min_discipline_maneuvers",
+      "discipline": "tiger_claw",
+      "minCount": 3
+    },
+    "strikeProfile": {
+      "bypassesAllDrAndHardness": false,
+      "allowStructuralTarget": false,
+      "attackRoutineMode": "single",
+      "multiTargetMode": "single",
+      "adjacentOnly": false,
+      "touchAttackOnly": false,
+      "dealsNoHpDamage": false,
+      "weaponStrikeRiders": [
+        {
+          "kind": "ability_damage",
+          "id": "hamstring_dex_dmg",
+          "ability": "dex",
+          "damageDice": "1d8",
+          "saveType": "fort",
+          "saveEffect": "half",
+          "dcBase": 17,
+          "dcHalfHd": false,
+          "dcAbility": "str",
+          "speedPenaltyFt": 10,
+          "speedPenaltyDurationRounds": 10,
+          "speedPenaltyStatusId": "hamstring_attack_slow"
+        }
+      ],
+      "targetFlatFooted": false,
+      "aoeIgnoreWalls": false,
+      "aoeIncludeAllies": false,
+      "occupyLargerTargetSquare": false,
+      "reactiveTriggers": []
+    }
+  }
+}

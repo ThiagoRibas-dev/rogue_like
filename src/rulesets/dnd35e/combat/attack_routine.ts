@@ -9,6 +9,7 @@ import {
   DND35E_MARTIAL_STANCE_TAG,
   DND35E_NATURAL_LIMB_KEY,
   DND35E_RULE_KEY,
+  DND35E_STAT_TARGET,
   DND35E_STATUS_TAG,
   DND35E_TAG_PREFIX,
   DND35E_TRAIT_TAG,
@@ -192,9 +193,30 @@ export function resolveActorAttackRoutine(params: {
     targetTags: params.targetTags,
     ...(primaryEffectTags.length > 0 ? { effectTags: primaryEffectTags } : {})
   });
+  const extraPerWeaponMods = (params.statModifiers ?? []).filter(
+    (m) => m.targetStat === DND35E_STAT_TARGET.ExtraPerWeaponFullBabAttacks
+  );
+  const extraPerWeaponCount =
+    extraPerWeaponMods.length > 0
+      ? Math.max(
+          0,
+          resolveTypedModifiers(extraPerWeaponMods, {
+            selfTags: params.selfTags,
+            targetTags: params.targetTags,
+            ...(primaryEffectTags.length > 0 ? { effectTags: primaryEffectTags } : {})
+          })
+        )
+      : 0;
   const extraPrimaryFullBabAttacks = Math.max(
     0,
-    (params.overrides?.extraPrimaryFullBabAttacks ?? 0) + extraFullBabFromMods + whirlingFallbackExtra
+    (params.overrides?.extraPrimaryFullBabAttacks ?? 0) +
+      extraFullBabFromMods +
+      extraPerWeaponCount +
+      whirlingFallbackExtra
+  );
+  const extraOffHandFullBabAttacks = Math.max(
+    0,
+    (params.overrides?.extraOffHandFullBabAttacks ?? 0) + (hasOffHand ? extraPerWeaponCount : 0)
   );
 
   const seq = buildFullAttackSequence({
@@ -207,7 +229,8 @@ export function resolveActorAttackRoutine(params: {
     hasMultiattackFeat: params.hasMultiattackFeat,
     overrides: {
       ...params.overrides,
-      extraPrimaryFullBabAttacks
+      extraPrimaryFullBabAttacks,
+      extraOffHandFullBabAttacks
     },
     weaponId: primary.weaponItemId,
     offHandWeaponId: offHands[0]?.weaponItemId,
@@ -514,6 +537,13 @@ export function resolveActorAttackRoutine(params: {
           ? [...strikeBypassTags, unarmedDamageTypeOverride]
           : strikeBypassTags;
 
+      const isGrappled = params.selfTags?.includes('condition:grappled') === true;
+      const ignoresGrapplePenalty =
+        params.ruleOverrides?.some(
+          (ro) => ro.ruleKey === DND35E_RULE_KEY.IgnoreGrappledAttackPenalty && ro.value === true
+        ) === true;
+      const grappledPenalty = isGrappled && !ignoresGrapplePenalty ? -4 : 0;
+
       strikes.push({
         index: strikes.length,
         label: effectiveEphemeral ? effectiveEphemeral.name : activeManifested ? activeManifested.name : wpn.weaponName,
@@ -528,7 +558,8 @@ export function resolveActorAttackRoutine(params: {
               ? activeManifested.enhancementBonus
               : wpn.attackBonus + wpn.sizeAttackPenalty + wpn.nonproficiencyPenalty) +
           effectiveAbilityBonusDelta +
-          strikeAttackMod,
+          strikeAttackMod +
+          grappledPenalty,
         weaponDice: effectiveEphemeral
           ? effectiveEphemeral.damageDice
           : activeManifested

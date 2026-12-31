@@ -4,6 +4,7 @@ import { reportActorActionBlocked } from '../../../systems/feedback.system.ts';
 import { createInteractionChain } from '../../../systems/interaction_provenance.system.ts';
 import { addMessage, MessageLogCategory } from '../../../systems/message.system.ts';
 import { applyStatusEffect } from '../../../systems/status-effect.system.ts';
+import { matchesEntityTagCondition } from '../../../systems/reaction.system.ts';
 import { isHostile } from '../../../utils/faction.ts';
 import {
   displaceEntityAlongVector,
@@ -51,8 +52,11 @@ import type { DnD35EntityData } from '../types/dnd35e.types.ts';
 import { getDnD35SystemContent, type DnD35SystemContent } from '../types/dnd35e_system.types.ts';
 import { resolveEffectiveEntityDataWithOverlays } from '../wild_shape.ts';
 import { DND35E_PSIONICS_KEY, DND35E_RULE_KEY, DND35E_TRAIT_TAG } from '../constants/protocol_keys.constants.ts';
+import { evaluateDiceExpression } from '../math/dice.ts';
+import { buildAlignmentRelationalTags } from '../semantic_tags_context.ts';
 import { resolvePsionicFocusRiders } from '../magic/metapsionic_resolver.ts';
 import { expendPsionicFocus } from '../magic/psionic_focus.ts';
+import { processDnD35eDamage } from '../cartridge/dnd35e_combat_adapter.ts';
 import { CHARGE_MOVEMENT_MIN_FT } from './combat_acf_riders.ts';
 import { evaluateAttackMartialCounters } from './maneuver_counter_units.ts';
 import { applyConditionWithEscalation } from './maneuvers_conditions.ts';
@@ -659,7 +663,11 @@ export function executeDnD35eChargeAction(
         context: {
           mode: 'charge_step',
           isForced: false,
-          provokesAoO: profileOverride?.noAoO === true ? false : true,
+          provokesAoO:
+            profileOverride?.noAoO === true ||
+            (profileOverride?.bullRushOnly === true && profileOverride?.bullRushNoAoo === true)
+              ? false
+              : true,
           sourceEntityId: attackerId,
           ignoresDifficultTerrainForCharge:
             validation.ignoresDifficultTerrainForCharge ||
@@ -793,6 +801,63 @@ export function executeDnD35eChargeAction(
     MessageLogCategory.CombatHit
   );
 
+  if (profileOverride?.bullRushOnly === true) {
+    const bullRushRes = resolveBullRushImpact(nextState, {
+      attackerId,
+      defenderId,
+      isCharge: true,
+      ...(profileOverride.bullRushNoAoo === true ? { hasImprovedBullRush: true } : {})
+    });
+    nextState = bullRushRes.state;
+    if (bullRushRes.success && profileOverride.bullRushDamageDice !== undefined) {
+      const atkEvalForBr = evaluateDnD35eEntityDAG(nextState, attackerId);
+      const strMod = atkEvalForBr?.dagResult.effectiveAbilityModifiers.str ?? 0;
+      const rolled = evaluateDiceExpression(profileOverride.bullRushDamageDice).total;
+      const brDmg = Math.max(1, rolled + Math.floor(strMod * (profileOverride.bullRushDamageStrMult ?? 1)));
+      const existingDmg = getComponent(nextState, defenderId, ComponentType.Damage) as DamageComponent | undefined;
+      nextState = addComponent(nextState, defenderId, {
+        type: ComponentType.Damage,
+        instances: [
+          ...(existingDmg?.instances ?? []),
+          {
+            amount: brDmg,
+            sourceEntityId: attackerId,
+            tags: ['melee', 'physical', 'bludgeoning', 'bull_rush', 'maneuver']
+          }
+        ]
+      });
+      nextState = addMessage(
+        nextState,
+        `[${profileOverride.name}] ${atkName} slams ${defName} for ${brDmg} bludgeoning damage (${profileOverride.bullRushDamageDice})!`,
+        MessageLogCategory.CombatHit
+      );
+      nextState = processDnD35eDamage(nextState);
+    }
+    return { state: nextState, success: true };
+  }
+
+  let conditionalAttackBonus = 0;
+  let conditionalExtraDice: string | undefined;
+  if (profileOverride?.conditionalTargetBonuses?.length) {
+    const atkEvalCond = evaluateDnD35eEntityDAG(nextState, attackerId);
+    const defEvalCond = evaluateDnD35eEntityDAG(nextState, defenderId);
+    const defDndCond = getDnD35EntityData(nextState, defenderId);
+    const relTags = buildAlignmentRelationalTags(postDnd, defDndCond);
+    const targetTagsWithRel = Array.from(new Set([...(defEvalCond?.selfTags ?? []), ...relTags]));
+    for (const condBonus of profileOverride.conditionalTargetBonuses) {
+      if (
+        matchesEntityTagCondition(condBonus.targetCondition, targetTagsWithRel, ['charge'], atkEvalCond?.selfTags ?? [])
+      ) {
+        conditionalAttackBonus += condBonus.attackBonus;
+        if (condBonus.extraDamageDice) {
+          conditionalExtraDice = conditionalExtraDice
+            ? `${conditionalExtraDice}+${condBonus.extraDamageDice}`
+            : condBonus.extraDamageDice;
+        }
+      }
+    }
+  }
+
   let chargeExtraDefenderAcBonus = options?.extraDefenderAcBonus;
   let chargeDefenseAcFloor = options?.defenseAcFloor;
   let chargeCounterAttackBonus = 0;
@@ -828,17 +893,25 @@ export function executeDnD35eChargeAction(
   const preDefDamageCount =
     (getComponent(nextState, defenderId, ComponentType.Damage) as DamageComponent | undefined)?.instances.length ?? 0;
   const chargeAttackBonusDelta =
-    activeChargeProfile.attackBonus - DEFAULT_CHARGE_ATTACK_BONUS + coordinatedAttackBonus + chargeCounterAttackBonus;
+    activeChargeProfile.attackBonus -
+    DEFAULT_CHARGE_ATTACK_BONUS +
+    coordinatedAttackBonus +
+    chargeCounterAttackBonus +
+    conditionalAttackBonus;
   const chargeFlatDamageBonus = profileOverride?.damageBonus ?? 0;
+  const baseChargeBonusDice =
+    activeChargeProfile.bonusDamageDice !== undefined && conditionalExtraDice !== undefined
+      ? `${activeChargeProfile.bonusDamageDice}+${conditionalExtraDice}`
+      : (activeChargeProfile.bonusDamageDice ?? conditionalExtraDice);
   const hasChargeOverlayDelta =
     chargeAttackBonusDelta !== 0 ||
     chargeFlatDamageBonus !== 0 ||
     activeChargeProfile.damageMultiplier !== DEFAULT_CHARGE_DAMAGE_MULTIPLIER ||
-    activeChargeProfile.bonusDamageDice !== undefined;
+    baseChargeBonusDice !== undefined;
   const combinedExtraDamageDice =
-    options?.strikeOverlay?.extraDamageDice !== undefined && activeChargeProfile.bonusDamageDice !== undefined
-      ? `${options.strikeOverlay.extraDamageDice}+${activeChargeProfile.bonusDamageDice}`
-      : (options?.strikeOverlay?.extraDamageDice ?? activeChargeProfile.bonusDamageDice);
+    options?.strikeOverlay?.extraDamageDice !== undefined && baseChargeBonusDice !== undefined
+      ? `${options.strikeOverlay.extraDamageDice}+${baseChargeBonusDice}`
+      : (options?.strikeOverlay?.extraDamageDice ?? baseChargeBonusDice);
   const effectiveStrikeOverlay: StrikeManeuverOverlay | undefined =
     options?.strikeOverlay !== undefined
       ? {

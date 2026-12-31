@@ -1,0 +1,46 @@
+{
+  "mountain_tombstone_strike": {
+    "id": "mountain_tombstone_strike",
+    "name": "Mountain Tombstone Strike",
+    "sourceOrigin": "non_srd",
+    "discipline": "stone_dragon",
+    "level": 9,
+    "maneuverType": "strike",
+    "classification": "ex",
+    "actionCost": "standard",
+    "range": "melee_attack",
+    "description": "Make a single melee attack; on a hit, deal 2d6 points of Constitution damage in addition to normal damage (Tome of Battle p. 84).",
+    "initiationCondition": {
+      "selfTagsAll": [
+        "terrain:solid_ground"
+      ]
+    },
+    "strikeProfile": {
+      "bypassesAllDrAndHardness": false,
+      "allowStructuralTarget": false,
+      "attackRoutineMode": "single",
+      "multiTargetMode": "single",
+      "adjacentOnly": false,
+      "touchAttackOnly": false,
+      "dealsNoHpDamage": false,
+      "weaponStrikeRiders": [
+        {
+          "kind": "ability_damage",
+          "id": "mountain_tombstone_con_dmg",
+          "ability": "con",
+          "damageDice": "2d6",
+          "saveType": "none",
+          "saveEffect": "none",
+          "dcBase": 10,
+          "dcHalfHd": false,
+          "speedPenaltyDurationRounds": 10
+        }
+      ],
+      "targetFlatFooted": false,
+      "aoeIgnoreWalls": false,
+      "aoeIncludeAllies": false,
+      "occupyLargerTargetSquare": false,
+      "reactiveTriggers": []
+    }
+  }
+}

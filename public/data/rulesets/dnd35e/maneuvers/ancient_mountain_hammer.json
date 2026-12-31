@@ -1,0 +1,40 @@
+{
+  "ancient_mountain_hammer": {
+    "id": "ancient_mountain_hammer",
+    "name": "Ancient Mountain Hammer",
+    "sourceOrigin": "non_srd",
+    "discipline": "stone_dragon",
+    "level": 7,
+    "maneuverType": "strike",
+    "classification": "ex",
+    "actionCost": "standard",
+    "range": "melee_attack",
+    "description": "While standing on solid ground, make a melee attack dealing +12d6 extra damage and automatically overcoming all damage reduction and hardness (Tome of Battle p. 81).",
+    "prerequisites": {
+      "type": "min_discipline_maneuvers",
+      "discipline": "stone_dragon",
+      "minCount": 3
+    },
+    "initiationCondition": {
+      "selfTagsAll": [
+        "terrain:solid_ground"
+      ]
+    },
+    "strikeProfile": {
+      "extraDamageDice": "12d6",
+      "bypassesAllDrAndHardness": true,
+      "allowStructuralTarget": true,
+      "attackRoutineMode": "single",
+      "multiTargetMode": "single",
+      "adjacentOnly": false,
+      "touchAttackOnly": false,
+      "dealsNoHpDamage": false,
+      "weaponStrikeRiders": [],
+      "targetFlatFooted": false,
+      "aoeIgnoreWalls": false,
+      "aoeIncludeAllies": false,
+      "occupyLargerTargetSquare": false,
+      "reactiveTriggers": []
+    }
+  }
+}

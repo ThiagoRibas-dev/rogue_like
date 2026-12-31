@@ -95,6 +95,7 @@ export interface StrikeExchangeParams {
   readonly attackEffectTags?: ReadonlyArray<string> | undefined;
   readonly defenseAcFloor?: number | undefined;
   readonly extraDefenderAcBonus?: number | undefined;
+  readonly attackBonusOffset?: number | undefined;
   readonly forcedDamageRolls?: ReadonlyArray<number> | undefined;
 }
 
@@ -415,8 +416,13 @@ export function executeCombatStrikeExchange(params: StrikeExchangeParams): Strik
     ...(params.strikeOverlay?.dealsNoHpDamage === true ? { dealsNoHpDamage: true } : {}),
     ...(params.strikeOverlay?.targetFlatFootedForStrike === true ? { targetFlatFootedForStrike: true } : {}),
     ...(preContext.attackerUnseenByDefender === true ? { attackerUnseenByDefender: true } : {}),
-    ...(params.strikeOverlay?.attackBonusOffset !== undefined
-      ? { attackBonusOffset: params.strikeOverlay.attackBonusOffset }
+    ...(params.strikeOverlay?.attackBonusOffset !== undefined || params.attackBonusOffset !== undefined
+      ? {
+          attackBonusOffset: (params.strikeOverlay?.attackBonusOffset ?? 0) + (params.attackBonusOffset ?? 0)
+        }
+      : {}),
+    ...(params.strikeOverlay?.critConfirmBonusOffset !== undefined
+      ? { critConfirmBonusOffset: params.strikeOverlay.critConfirmBonusOffset }
       : {}),
     ...(params.attackEffectTags !== undefined ? { attackEffectTags: params.attackEffectTags } : {}),
     ...(params.defenseAcFloor !== undefined ? { defenseAcFloor: params.defenseAcFloor } : {}),
@@ -670,10 +676,33 @@ export function executeCombatStrikeExchange(params: StrikeExchangeParams): Strik
       triggerWindow: 'after_melee_hit',
       allowAutoPausePrompt: false,
       hooks: {
-        executeCounterAttack: (s, rId, tId) => ({
-          state: runFreeSingleStrike(s, rId, tId),
-          success: true
-        }),
+        executeCounterAttack: (s, rId, tId, counterOpts) => {
+          const atkEval = evaluateDnD35eEntityDAG(s, rId);
+          const defEval = evaluateDnD35eEntityDAG(s, tId);
+          const freeStrike = atkEval?.attackRoutine.strikes[0];
+          if (!atkEval || !defEval || !freeStrike) return { state: s, success: false, hit: false };
+          const res = executeCombatStrikeExchange({
+            state: s,
+            attackerId: rId,
+            defenderId: tId,
+            strike: freeStrike,
+            strikeIndex: 0,
+            totalStrikes: 1,
+            attackerData: atkEval.dndData,
+            defenderData: defEval.dndData,
+            attackerSelfTags: atkEval.selfTags,
+            defenderSelfTags: defEval.selfTags,
+            attackerEval: atkEval,
+            defenderEval: defEval,
+            defenderHpRemaining: (getComponent(s, tId, ComponentType.Fighter) as { hp: number } | undefined)?.hp ?? 1,
+            cleavesUsedThisTurn: 0,
+            isOpportunistReaction: true,
+            ...(counterOpts?.attackBonusOffset !== undefined
+              ? { attackBonusOffset: counterOpts.attackBonusOffset }
+              : {})
+          });
+          return { state: res.state, success: true, hit: res.hit };
+        },
         executeTouchCounterAttack: (s, rId, tId, damageDice, damageType) => {
           const rEval = evaluateDnD35eEntityDAG(s, rId);
           const tEval = evaluateDnD35eEntityDAG(s, tId);

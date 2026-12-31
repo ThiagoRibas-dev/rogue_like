@@ -1,0 +1,42 @@
+{
+  "leaping_dragon_stance": {
+    "id": "leaping_dragon_stance",
+    "name": "Leaping Dragon Stance",
+    "sourceOrigin": "non_srd",
+    "discipline": "tiger_claw",
+    "level": 3,
+    "maneuverType": "stance",
+    "classification": "ex",
+    "actionCost": "swift",
+    "range": "personal",
+    "description": "Gain a +10 enhancement bonus on Jump checks, and all jumps are considered running jumps (Tome of Battle p. 88).",
+    "prerequisites": {
+      "type": "min_discipline_maneuvers",
+      "discipline": "tiger_claw",
+      "minCount": 1
+    },
+    "stanceProfile": {
+      "modifiers": [
+        {
+          "id": "leaping_dragon_jump",
+          "target": "skill:jump",
+          "value": 10,
+          "type": "enhancement"
+        }
+      ],
+      "ruleOverrides": [
+        {
+          "id": "leaping_dragon_running_jump",
+          "ruleKey": "always_running_jump",
+          "value": true,
+          "priority": 10
+        }
+      ],
+      "grantedTags": [
+        "stance:leaping_dragon_stance"
+      ],
+      "conditionalGrantedTags": [],
+      "weaponStrikeRiders": []
+    }
+  }
+}

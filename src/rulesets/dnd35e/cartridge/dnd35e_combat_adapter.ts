@@ -164,14 +164,25 @@ function buildMartialCounterHooks(): NonNullable<Parameters<typeof evaluateAttac
     executeCounterAttack: (
       s: GameState,
       rId: EntityId,
-      tId: EntityId
-    ): { readonly state: GameState; readonly success: boolean } => {
+      tId: EntityId,
+      counterOpts?: { readonly attackBonusOffset?: number | undefined }
+    ): { readonly state: GameState; readonly success: boolean; readonly hit?: boolean | undefined } => {
       const res = resolveDnD35eMeleeAttack(
         s,
         { type: IntentType.MeleeAttack, entityId: rId, defenderId: tId },
-        { forceSingleStrike: true, skipActionBudgetCheck: true, skipOffTurnReactions: true, enforceReach: true }
+        {
+          forceSingleStrike: true,
+          skipActionBudgetCheck: true,
+          skipOffTurnReactions: true,
+          enforceReach: true,
+          ...(counterOpts?.attackBonusOffset !== undefined ? { attackBonusOffset: counterOpts.attackBonusOffset } : {})
+        }
       );
-      return { state: processDnD35eDamage(res.state), success: res.success };
+      return {
+        state: processDnD35eDamage(res.state),
+        success: res.success,
+        ...(res.hit !== undefined ? { hit: res.hit } : {})
+      };
     },
     executeTouchCounterAttack: executeDnD35eTouchCounterAttack,
     applyImmediateBuffEffect: applyImmediateManeuverBuffEffect
@@ -219,13 +230,19 @@ export function resolveDnD35eMeleeAttack(
     readonly incomingDamageMultiplier?: number | undefined;
     readonly defenseAcFloor?: number | undefined;
     readonly extraDefenderAcBonus?: number | undefined;
+    readonly attackBonusOffset?: number | undefined;
     readonly attackNegated?: boolean | undefined;
     readonly forcedCounterNaturalRoll?: number | undefined;
     readonly switchToStanceId?: string | undefined;
     readonly deferredStrikeManeuver?: DnD35DeferredStrikeManeuver | undefined;
     readonly deferredDeckRecovery?: DnD35DeferredDeckRecovery | undefined;
   }
-): { state: GameState; success: boolean; readonly deferred?: boolean | undefined } {
+): {
+  state: GameState;
+  success: boolean;
+  readonly hit?: boolean | undefined;
+  readonly deferred?: boolean | undefined;
+} {
   const { entityId: attackerId, defenderId } = intent;
   const attackerFighter = getComponent(state, attackerId, ComponentType.Fighter);
   const targetFighter = getComponent(state, defenderId, ComponentType.Fighter);
@@ -347,13 +364,25 @@ export function resolveDnD35eMeleeAttack(
           },
           resolveSkillBonus: getDnD35eActorSkillModifier,
           resolveShieldAcBonus: resolveActorShieldAcBonus,
-          executeCounterAttack: (s, rId, tId) => {
+          executeCounterAttack: (s, rId, tId, counterOpts) => {
             const res = resolveDnD35eMeleeAttack(
               s,
               { type: IntentType.MeleeAttack, entityId: rId, defenderId: tId },
-              { forceSingleStrike: true, skipActionBudgetCheck: true, skipOffTurnReactions: true, enforceReach: true }
+              {
+                forceSingleStrike: true,
+                skipActionBudgetCheck: true,
+                skipOffTurnReactions: true,
+                enforceReach: true,
+                ...(counterOpts?.attackBonusOffset !== undefined
+                  ? { attackBonusOffset: counterOpts.attackBonusOffset }
+                  : {})
+              }
             );
-            return { state: processDnD35eDamage(res.state), success: res.success };
+            return {
+              state: processDnD35eDamage(res.state),
+              success: res.success,
+              ...(res.hit !== undefined ? { hit: res.hit } : {})
+            };
           },
           executeTouchCounterAttack: executeDnD35eTouchCounterAttack,
           applyImmediateBuffEffect: applyImmediateManeuverBuffEffect,
@@ -436,13 +465,23 @@ export function resolveDnD35eMeleeAttack(
     },
     resolveSkillBonus: getDnD35eActorSkillModifier,
     resolveShieldAcBonus: resolveActorShieldAcBonus,
-    executeCounterAttack: (s, rId, tId) => {
+    executeCounterAttack: (s, rId, tId, counterOpts) => {
       const res = resolveDnD35eMeleeAttack(
         s,
         { type: IntentType.MeleeAttack, entityId: rId, defenderId: tId },
-        { forceSingleStrike: true, skipActionBudgetCheck: true, skipOffTurnReactions: true, enforceReach: true }
+        {
+          forceSingleStrike: true,
+          skipActionBudgetCheck: true,
+          skipOffTurnReactions: true,
+          enforceReach: true,
+          ...(counterOpts?.attackBonusOffset !== undefined ? { attackBonusOffset: counterOpts.attackBonusOffset } : {})
+        }
       );
-      return { state: processDnD35eDamage(res.state), success: res.success };
+      return {
+        state: processDnD35eDamage(res.state),
+        success: res.success,
+        ...(res.hit !== undefined ? { hit: res.hit } : {})
+      };
     },
     executeTouchCounterAttack: executeDnD35eTouchCounterAttack,
     applyImmediateBuffEffect: applyImmediateManeuverBuffEffect,
@@ -599,10 +638,57 @@ export function resolveDnD35eMeleeAttack(
   }
 
   let anyStrikeAttempted = false;
+  let anyStrikeHit = false;
   const initialDefenderHp = effectiveTargetFighter.hp;
   let defenderHpRemaining = effectiveTargetFighter.hp;
   let cleavesUsedThisTurn = 0;
   const hitsByNaturalWeaponId: Record<string, number> = {};
+
+  if (options?.skipOffTurnReactions !== true) {
+    const atkStatuses = getComponent(runningState, attackerId, ComponentType.StatusEffects) as
+      StatusEffectsComponent | undefined;
+    const rebukeSources = new Set<EntityId>();
+    for (const eff of atkStatuses?.activeEffects ?? []) {
+      if (eff.duration <= 0 && eff.isPermanent !== true) continue;
+      if (!eff.grantedTags?.includes(DND35E_RULE_KEY.ProvokesAooOnAttackOtherThanSource)) continue;
+      if (eff.sourceEntityId === undefined || eff.sourceEntityId === effectiveDefenderId) continue;
+      rebukeSources.add(eff.sourceEntityId);
+    }
+    for (const sourceId of rebukeSources) {
+      const srcFighter = getComponent(runningState, sourceId, ComponentType.Fighter) as FighterComponent | undefined;
+      if (!srcFighter || srcFighter.hp <= 0) continue;
+      if (getComponent(runningState, sourceId, ComponentType.Death) !== undefined) continue;
+      if (!isTargetWithinMeleeReach(runningState, sourceId, attackerId).inReach) continue;
+      const srcDnd = getDnD35EntityData(runningState, sourceId);
+      const srcBudget = srcDnd.actionBudget ?? hydrateEntityRoundActionBudget(runningState, sourceId);
+      if (!canMakeAttackOfOpportunity(srcBudget)) continue;
+      runningState = setDnD35EntityData(runningState, sourceId, {
+        ...srcDnd,
+        actionBudget: consumeAttackOfOpportunity(srcBudget)
+      });
+      const aooRes = resolveDnD35eMeleeAttack(
+        runningState,
+        { type: IntentType.MeleeAttack, entityId: sourceId, defenderId: attackerId },
+        {
+          forceSingleStrike: true,
+          skipActionBudgetCheck: true,
+          skipOffTurnReactions: true,
+          isAttackOfOpportunity: true,
+          enforceReach: true
+        }
+      );
+      runningState = processDnD35eDamage(aooRes.state);
+      const liveAtkFighter = getComponent(runningState, attackerId, ComponentType.Fighter) as
+        FighterComponent | undefined;
+      if (
+        !liveAtkFighter ||
+        liveAtkFighter.hp <= 0 ||
+        getComponent(runningState, attackerId, ComponentType.Death) !== undefined
+      ) {
+        return { state: runningState, success: true, hit: false };
+      }
+    }
+  }
 
   for (let sIdx = 0; sIdx < executableStrikes.length; sIdx++) {
     const strike = executableStrikes[sIdx]!;
@@ -644,13 +730,15 @@ export function resolveDnD35eMeleeAttack(
         ? { incomingDamageMultiplier: effectiveIncomingDamageMultiplier }
         : {}),
       ...(sIdx === 0 && mergedDefenseAcFloor !== undefined ? { defenseAcFloor: mergedDefenseAcFloor } : {}),
-      ...(sIdx === 0 && effectiveAllyAcBonus !== undefined ? { extraDefenderAcBonus: effectiveAllyAcBonus } : {})
+      ...(sIdx === 0 && effectiveAllyAcBonus !== undefined ? { extraDefenderAcBonus: effectiveAllyAcBonus } : {}),
+      ...(options?.attackBonusOffset !== undefined ? { attackBonusOffset: options.attackBonusOffset } : {})
     });
 
     runningState = exchangeRes.state;
     defenderHpRemaining = exchangeRes.defenderHpRemaining;
     cleavesUsedThisTurn = exchangeRes.cleavesUsedThisTurn;
     if (exchangeRes.hit) {
+      anyStrikeHit = true;
       hitsByNaturalWeaponId['__total_hits__'] = (hitsByNaturalWeaponId['__total_hits__'] ?? 0) + 1;
       if (strike.naturalWeaponId) {
         hitsByNaturalWeaponId[strike.naturalWeaponId] = (hitsByNaturalWeaponId[strike.naturalWeaponId] ?? 0) + 1;
@@ -714,7 +802,7 @@ export function resolveDnD35eMeleeAttack(
             ? (hitsByNaturalWeaponId[rend.requiredNaturalWeaponId] ?? 0)
             : (hitsByNaturalWeaponId['__total_hits__'] ?? 0);
         if (hitCount < rend.minHitsInRoutine) continue;
-        const strBonus = strMod > 0 ? dndFloor(strMod * rend.strMultiplier) : strMod;
+        const strBonus = rend.strMultiplier === 0 ? 0 : strMod > 0 ? dndFloor(strMod * rend.strMultiplier) : strMod;
         let rendDmg = evaluateDiceExpression(rend.damageDice).total + strBonus;
         if (rend.extraDicePerAdditionalHit && hitCount > rend.minHitsInRoutine) {
           const extraHits = Math.min(hitCount - rend.minHitsInRoutine, rend.maxExtraHits ?? Number.MAX_SAFE_INTEGER);
@@ -795,21 +883,24 @@ export function resolveDnD35eMeleeAttack(
   const postDefFighterCheck = getComponent(runningState, effectiveDefenderId, ComponentType.Fighter) as
     FighterComponent | undefined;
   const liveDefHp = postDefFighterCheck?.hp ?? defenderHpRemaining;
-  if (initialDefenderHp >= 0 && liveDefHp < 0 && isHostile(runningState, attackerId, effectiveDefenderId)) {
+  if (initialDefenderHp > 0 && liveDefHp <= 0 && isHostile(runningState, attackerId, effectiveDefenderId)) {
     const killerDnd = getDnD35EntityData(runningState, attackerId);
     const killerBudget = killerDnd.actionBudget ?? hydrateEntityRoundActionBudget(runningState, attackerId);
     runningState = setDnD35EntityData(runningState, attackerId, {
       ...killerDnd,
       actionBudget: {
         ...killerBudget,
-        droppedFoeThisTurn: true
+        droppedFoeThisTurn: true,
+        foesDroppedThisTurnCount: (killerBudget.foesDroppedThisTurnCount ?? 0) + 1,
+        lastDroppedFoeEntityId: effectiveDefenderId
       }
     });
   }
 
   return {
     state: runningState,
-    success: anyStrikeAttempted
+    success: anyStrikeAttempted,
+    hit: anyStrikeHit
   };
 }
 

@@ -4565,6 +4565,26 @@
       "Do not import dnd35e_combat_adapter.ts here (import processDnD35eDamage directly from dnd35e_damage_processor.ts)."
     ]
   },
+  "src/rulesets/dnd35e/combat/maneuver_movement_helpers.ts": {
+    "domain": "D&D 3.5e: Tome of Battle — Initiators & Maneuvers",
+    "tier": "tier2_cartridge",
+    "responsibility": "Leaf execution helpers for movement-coupled Tome of Battle maneuvers (trample, shared-square occupancy, jump boost, overrun boost, drop burst).",
+    "canonicalEntryPoints": [
+      "isSizeStrictlyLarger",
+      "executeTrampleMoveStrike",
+      "applyOccupyLargerTargetSquare",
+      "executeJumpBoostMove",
+      "executeOverrunBoostCheck",
+      "executeDropBurstBoost"
+    ],
+    "ownershipBoundary": {
+      "includes": "Trample path damage, shared-square cover anchors, swift jump movement, overrun boost checks, and drop-triggered AoE bursts.",
+      "excludes": "Top-level maneuver initiation gating, charge vectors, or deck expenditure."
+    },
+    "antiPatterns": [
+      "Do not duplicate size ranking or combat maneuver resolution outside canonical helpers."
+    ]
+  },
   "src/rulesets/dnd35e/combat/maneuver_strike_unit.ts": {
     "domain": "D&D 3.5e: Tome of Battle — Initiators & Maneuvers",
     "tier": "tier2_cartridge",

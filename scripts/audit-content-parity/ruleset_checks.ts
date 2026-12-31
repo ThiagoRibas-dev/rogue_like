@@ -375,7 +375,13 @@ function hasGeneralBackingMechanics(
       nonEmptyArray(sp['weaponStrikeRiders']) ||
       nonEmptyArray(sp['reactiveTriggers']) ||
       nonEmptyObject(sp['preAttackSkillCheck']) ||
-      nonEmptyObject(sp['dualWeaponStrike'])
+      nonEmptyObject(sp['dualWeaponStrike']) ||
+      nonEmptyObject(sp['trampleMoveStrike']) ||
+      nonEmptyArray(sp['conditionalTargetBonuses']) ||
+      nonEmptyObject(sp['voluntaryConSacrifice']) ||
+      nonEmptyObject(sp['onInitiateSelfStatusBundle']) ||
+      sp['occupyLargerTargetSquare'] === true ||
+      sp['allowStructuralTarget'] === true
     ) {
       return true;
     }

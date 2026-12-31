@@ -1,0 +1,116 @@
+{
+  "law_bearer": {
+    "id": "law_bearer",
+    "name": "Law Bearer",
+    "sourceOrigin": "non_srd",
+    "discipline": "devoted_spirit",
+    "level": 5,
+    "maneuverType": "strike",
+    "classification": "su",
+    "actionCost": "full_round",
+    "range": "melee_attack",
+    "descriptors": [
+      "lawful"
+    ],
+    "description": "Charge a foe; against a chaotic target, gain +8 attack and +4d6 damage, and on a hit gain +5 to AC and saves until your next turn (Tome of Battle p. 59).",
+    "prerequisites": {
+      "type": "and",
+      "children": [
+        {
+          "type": "min_discipline_maneuvers",
+          "discipline": "devoted_spirit",
+          "minCount": 1
+        },
+        {
+          "type": "alignment_in",
+          "allowedAlignments": [
+            "LG",
+            "LN",
+            "LE"
+          ]
+        }
+      ]
+    },
+    "strikeProfile": {
+      "bypassesAllDrAndHardness": false,
+      "allowStructuralTarget": false,
+      "attackRoutineMode": "single",
+      "multiTargetMode": "single",
+      "adjacentOnly": false,
+      "chargeProfile": {
+        "id": "law_bearer",
+        "name": "Law Bearer",
+        "attackBonus": 2,
+        "acPenalty": -2,
+        "damageMultiplier": 1,
+        "damageBonus": 0,
+        "maxPathTurns": 0,
+        "minTurnDistanceFt": 10,
+        "bullRushDamageStrMult": 1,
+        "noFollowAfterPush": true,
+        "conditionalTargetBonuses": [
+          {
+            "targetCondition": {
+              "targetTagsAny": [
+                "alignment:chaotic"
+              ]
+            },
+            "attackBonus": 8,
+            "extraDamageDice": "4d6"
+          }
+        ]
+      },
+      "touchAttackOnly": false,
+      "dealsNoHpDamage": false,
+      "weaponStrikeRiders": [
+        {
+          "kind": "apply_status_bundle",
+          "id": "law_bearer_ward",
+          "target": "attacker",
+          "statusId": "law_bearer_axiomatic",
+          "displayName": "Law Bearer",
+          "durationRounds": 1,
+          "polarity": "buff",
+          "modifiers": [
+            {
+              "id": "law_bearer_ac",
+              "target": "ac",
+              "value": 5,
+              "type": "untyped"
+            },
+            {
+              "id": "law_bearer_saves",
+              "target": "saves",
+              "value": 5,
+              "type": "untyped"
+            }
+          ],
+          "ruleOverrides": [],
+          "grantedTags": [],
+          "excludeSourceActorFromTargetGrants": false,
+          "triggerOnMiss": false,
+          "suppressTargetAoOImmediately": false,
+          "oncePerEncounterPerTarget": false,
+          "clearOnFullHp": false,
+          "immuneIfCritImmune": false,
+          "durationEqualsCritMultiplierOnCrit": false,
+          "dcBase": 10,
+          "dcHalfHd": true,
+          "saveDcMode": "standard",
+          "fallIfFlyingSpeedZero": false,
+          "sharedSquareWithAttacker": false,
+          "targetCondition": {
+            "targetTagsAny": [
+              "alignment:chaotic"
+            ]
+          }
+        }
+      ],
+      "targetFlatFooted": false,
+      "aoeIgnoreWalls": false,
+      "aoeIncludeAllies": false,
+      "occupyLargerTargetSquare": false,
+      "reactiveTriggers": []
+    }
+  }
+}

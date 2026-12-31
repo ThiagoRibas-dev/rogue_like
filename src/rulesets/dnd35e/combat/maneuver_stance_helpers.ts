@@ -4,8 +4,8 @@
  * (Warblade *Stance Mastery*, Master of Nine *Dual Stance*).
  */
 
-import { getComponent } from '../../../core/ecs/ecs_core.ts';
-import { resolveActiveStancesInGroup } from '../../../systems/stance.system.ts';
+import { addComponent, getComponent } from '../../../core/ecs/ecs_core.ts';
+import { resolveActiveStancesInGroup, toggleConsoleStanceGroup } from '../../../systems/stance.system.ts';
 import { ComponentType, type TacticalDoctrineComponent } from '../../../types/components.types.ts';
 import type { EntityId, GameState } from '../../../types/game-state.types.ts';
 import { DND35E_MANEUVER_KEY } from '../constants/protocol_keys.constants.ts';
@@ -152,4 +152,27 @@ export function resolveActiveMartialStanceDefinitions(
   if (activeIds.length === 0) return [];
   const inAntimagic = inAntimagicOverride ?? isEntityInAntimagicZone(state, actorId);
   return resolveActiveMartialStancesFromDoctrine(doctrine, sysContent, inAntimagic);
+}
+
+/**
+ * Exits an active Martial Stance (`martial_stance` group) by ID and clears any
+ * stance-scoped lethal-save attempt counter stored on `DnD35EntityData`.
+ *
+ * @param state Current immutable GameState.
+ * @param actorId Actor whose stance is ending.
+ * @param stanceId Maneuver ID of the stance to deactivate.
+ * @returns Updated GameState with the stance removed if it was active.
+ */
+export function deactivateMartialStanceById(state: GameState, actorId: EntityId, stanceId: string): GameState {
+  const doctrine = getComponent(state, actorId, ComponentType.TacticalDoctrine) as
+    TacticalDoctrineComponent | undefined;
+  const activeIds = resolveActiveStancesInGroup(doctrine, DND35E_MANEUVER_KEY.StanceGroupMartial);
+  if (!activeIds.includes(stanceId)) {
+    return state;
+  }
+  return addComponent(
+    state,
+    actorId,
+    toggleConsoleStanceGroup(doctrine, DND35E_MANEUVER_KEY.StanceGroupMartial, stanceId, true)
+  );
 }

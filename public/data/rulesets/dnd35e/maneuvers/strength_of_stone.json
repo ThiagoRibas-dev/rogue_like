@@ -1,0 +1,42 @@
+{
+  "strength_of_stone": {
+    "id": "strength_of_stone",
+    "name": "Strength of Stone",
+    "sourceOrigin": "non_srd",
+    "discipline": "stone_dragon",
+    "level": 8,
+    "maneuverType": "stance",
+    "classification": "ex",
+    "actionCost": "swift",
+    "range": "personal",
+    "description": "Gain immunity to critical hits (100% fortification). Ends immediately if you move more than 5 feet for any reason (Tome of Battle p. 85).",
+    "prerequisites": {
+      "type": "min_discipline_maneuvers",
+      "discipline": "stone_dragon",
+      "minCount": 3
+    },
+    "initiationCondition": {
+      "selfTagsAll": [
+        "terrain:solid_ground"
+      ]
+    },
+    "stanceProfile": {
+      "modifiers": [
+        {
+          "id": "strength_of_stone_fortification",
+          "target": "fortification",
+          "value": 100,
+          "type": "untyped"
+        }
+      ],
+      "ruleOverrides": [],
+      "grantedTags": [
+        "stance:strength_of_stone",
+        "immune:critical_hits"
+      ],
+      "conditionalGrantedTags": [],
+      "weaponStrikeRiders": [],
+      "maxMoveFtBeforeEnd": 5
+    }
+  }
+}

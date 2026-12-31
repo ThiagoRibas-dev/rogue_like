@@ -1,0 +1,66 @@
+{
+  "divine_surge_greater": {
+    "id": "divine_surge_greater",
+    "name": "Divine Surge, Greater",
+    "sourceOrigin": "non_srd",
+    "discipline": "devoted_spirit",
+    "level": 8,
+    "maneuverType": "strike",
+    "classification": "su",
+    "actionCost": "full_round",
+    "range": "melee_attack",
+    "description": "Deal +6d8 extra damage; optionally take up to IL points of Constitution damage for +1 attack and +2d8 damage per point. You are flat-footed until your next turn (Tome of Battle p. 58).",
+    "prerequisites": {
+      "type": "min_discipline_maneuvers",
+      "discipline": "devoted_spirit",
+      "minCount": 2
+    },
+    "strikeProfile": {
+      "extraDamageDice": "6d8",
+      "bypassesAllDrAndHardness": false,
+      "allowStructuralTarget": false,
+      "attackRoutineMode": "single",
+      "multiTargetMode": "single",
+      "adjacentOnly": false,
+      "touchAttackOnly": false,
+      "dealsNoHpDamage": false,
+      "weaponStrikeRiders": [],
+      "targetFlatFooted": false,
+      "aoeIgnoreWalls": false,
+      "aoeIncludeAllies": false,
+      "onInitiateSelfStatusBundle": {
+        "kind": "apply_status_bundle",
+        "id": "divine_surge_greater_ff",
+        "target": "attacker",
+        "statusId": "divine_surge_greater_flat_footed",
+        "displayName": "Divine Surge Recovery",
+        "durationRounds": 1,
+        "polarity": "debuff",
+        "modifiers": [],
+        "ruleOverrides": [],
+        "grantedTags": [],
+        "excludeSourceActorFromTargetGrants": false,
+        "triggerOnMiss": false,
+        "suppressTargetAoOImmediately": false,
+        "oncePerEncounterPerTarget": false,
+        "clearOnFullHp": false,
+        "immuneIfCritImmune": false,
+        "durationEqualsCritMultiplierOnCrit": false,
+        "dcBase": 10,
+        "dcHalfHd": true,
+        "saveDcMode": "standard",
+        "linkedConditionId": "flat_footed",
+        "fallIfFlyingSpeedZero": false,
+        "sharedSquareWithAttacker": false
+      },
+      "voluntaryConSacrifice": {
+        "settingKey": "divine_surge_greater_con_sacrifice",
+        "maxByInitiatorLevel": true,
+        "attackBonusPerPoint": 1,
+        "extraDamageDicePerPoint": "2d8"
+      },
+      "occupyLargerTargetSquare": false,
+      "reactiveTriggers": []
+    }
+  }
+}

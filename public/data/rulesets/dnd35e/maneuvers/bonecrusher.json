@@ -1,0 +1,72 @@
+{
+  "bonecrusher": {
+    "id": "bonecrusher",
+    "name": "Bonecrusher",
+    "sourceOrigin": "non_srd",
+    "discipline": "stone_dragon",
+    "level": 3,
+    "maneuverType": "strike",
+    "classification": "ex",
+    "actionCost": "standard",
+    "range": "melee_attack",
+    "saveType": "fort",
+    "saveEffect": "partial",
+    "saveDcAbility": "str",
+    "description": "Deal +4d6 damage; Fort (DC 13 + Str) or attackers gain +10 to confirm critical hits against the target until healed to full HP (Tome of Battle p. 81).",
+    "initiationCondition": {
+      "selfTagsAll": [
+        "terrain:solid_ground"
+      ]
+    },
+    "strikeProfile": {
+      "extraDamageDice": "4d6",
+      "bypassesAllDrAndHardness": false,
+      "allowStructuralTarget": false,
+      "attackRoutineMode": "single",
+      "multiTargetMode": "single",
+      "adjacentOnly": false,
+      "touchAttackOnly": false,
+      "dealsNoHpDamage": false,
+      "weaponStrikeRiders": [
+        {
+          "kind": "apply_status_bundle",
+          "id": "bonecrusher_fracture",
+          "target": "defender",
+          "statusId": "bonecrusher_weakened",
+          "displayName": "Bonecrusher",
+          "durationRounds": 999,
+          "polarity": "debuff",
+          "modifiers": [
+            {
+              "id": "bonecrusher_crit_confirm",
+              "target": "target_grants_attacker_crit_confirm_bonus",
+              "value": 10,
+              "type": "untyped"
+            }
+          ],
+          "ruleOverrides": [],
+          "grantedTags": [],
+          "excludeSourceActorFromTargetGrants": false,
+          "triggerOnMiss": false,
+          "suppressTargetAoOImmediately": false,
+          "oncePerEncounterPerTarget": false,
+          "clearOnFullHp": true,
+          "immuneIfCritImmune": true,
+          "durationEqualsCritMultiplierOnCrit": false,
+          "saveType": "fort",
+          "dcBase": 13,
+          "dcHalfHd": false,
+          "dcAbility": "str",
+          "saveDcMode": "standard",
+          "fallIfFlyingSpeedZero": false,
+          "sharedSquareWithAttacker": false
+        }
+      ],
+      "targetFlatFooted": false,
+      "aoeIgnoreWalls": false,
+      "aoeIncludeAllies": false,
+      "occupyLargerTargetSquare": false,
+      "reactiveTriggers": []
+    }
+  }
+}

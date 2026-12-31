@@ -1,0 +1,66 @@
+{
+  "earthstrike_quake": {
+    "id": "earthstrike_quake",
+    "name": "Earthstrike Quake",
+    "sourceOrigin": "non_srd",
+    "discipline": "stone_dragon",
+    "level": 8,
+    "maneuverType": "strike",
+    "classification": "ex",
+    "actionCost": "standard",
+    "range": "personal",
+    "rangeFt": 20,
+    "aoeShape": "burst",
+    "aoeRadiusFt": 20,
+    "saveType": "ref",
+    "saveEffect": "negates",
+    "saveDcAbility": "str",
+    "description": "20-ft.-radius burst centered on you (ignores walls, affects allies, excludes self): grounded creatures must succeed on Reflex (DC 18 + Str) or fall prone (Tome of Battle p. 82).",
+    "prerequisites": {
+      "type": "min_discipline_maneuvers",
+      "discipline": "stone_dragon",
+      "minCount": 2
+    },
+    "initiationCondition": {
+      "selfTagsAll": [
+        "terrain:solid_ground"
+      ]
+    },
+    "strikeProfile": {
+      "bypassesAllDrAndHardness": false,
+      "allowStructuralTarget": false,
+      "attackRoutineMode": "single",
+      "multiTargetMode": "single",
+      "adjacentOnly": false,
+      "touchAttackOnly": false,
+      "dealsNoHpDamage": false,
+      "weaponStrikeRiders": [],
+      "aoeSaveType": "ref",
+      "aoeSaveEffect": "negates",
+      "targetFlatFooted": false,
+      "aoeIgnoreWalls": true,
+      "aoeIncludeAllies": true,
+      "aoeTargetCondition": {
+        "targetTagsAll": [
+          "terrain:solid_ground"
+        ]
+      },
+      "occupyLargerTargetSquare": false,
+      "reactiveTriggers": []
+    },
+    "effectUnits": [
+      {
+        "unitId": "earthstrike_quake_prone",
+        "targetRole": "area_occupant",
+        "savingThrow": {
+          "saveType": "ref",
+          "effect": "negates"
+        },
+        "type": "condition",
+        "conditionId": "prone",
+        "eachRoundSaveRetry": false,
+        "curesConditions": []
+      }
+    ]
+  }
+}

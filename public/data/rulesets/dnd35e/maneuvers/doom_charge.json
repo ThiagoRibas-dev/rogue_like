@@ -1,0 +1,107 @@
+{
+  "doom_charge": {
+    "id": "doom_charge",
+    "name": "Doom Charge",
+    "sourceOrigin": "non_srd",
+    "discipline": "devoted_spirit",
+    "level": 5,
+    "maneuverType": "strike",
+    "classification": "su",
+    "actionCost": "full_round",
+    "range": "melee_attack",
+    "descriptors": [
+      "evil"
+    ],
+    "description": "Charge a foe; against a good-aligned target, deal +6d6 damage and gain DR 10/-- until the start of your next turn on a hit (Tome of Battle p. 58).",
+    "prerequisites": {
+      "type": "and",
+      "children": [
+        {
+          "type": "min_discipline_maneuvers",
+          "discipline": "devoted_spirit",
+          "minCount": 1
+        },
+        {
+          "type": "alignment_in",
+          "allowedAlignments": [
+            "LE",
+            "NE",
+            "CE"
+          ]
+        }
+      ]
+    },
+    "strikeProfile": {
+      "bypassesAllDrAndHardness": false,
+      "allowStructuralTarget": false,
+      "attackRoutineMode": "single",
+      "multiTargetMode": "single",
+      "adjacentOnly": false,
+      "chargeProfile": {
+        "id": "doom_charge",
+        "name": "Doom Charge",
+        "attackBonus": 2,
+        "acPenalty": -2,
+        "damageMultiplier": 1,
+        "damageBonus": 0,
+        "maxPathTurns": 0,
+        "minTurnDistanceFt": 10,
+        "bullRushDamageStrMult": 1,
+        "noFollowAfterPush": true,
+        "conditionalTargetBonuses": [
+          {
+            "targetCondition": {
+              "targetTagsAny": [
+                "alignment:good"
+              ]
+            },
+            "attackBonus": 0,
+            "extraDamageDice": "6d6"
+          }
+        ]
+      },
+      "touchAttackOnly": false,
+      "dealsNoHpDamage": false,
+      "weaponStrikeRiders": [
+        {
+          "kind": "apply_status_bundle",
+          "id": "doom_charge_dr",
+          "target": "attacker",
+          "statusId": "doom_charge_ward",
+          "displayName": "Doom Charge",
+          "durationRounds": 1,
+          "polarity": "buff",
+          "modifiers": [],
+          "ruleOverrides": [],
+          "grantedTags": [],
+          "damageReduction": {
+            "amount": 10,
+            "bypassTags": []
+          },
+          "excludeSourceActorFromTargetGrants": false,
+          "triggerOnMiss": false,
+          "suppressTargetAoOImmediately": false,
+          "oncePerEncounterPerTarget": false,
+          "clearOnFullHp": false,
+          "immuneIfCritImmune": false,
+          "durationEqualsCritMultiplierOnCrit": false,
+          "dcBase": 10,
+          "dcHalfHd": true,
+          "saveDcMode": "standard",
+          "fallIfFlyingSpeedZero": false,
+          "sharedSquareWithAttacker": false,
+          "targetCondition": {
+            "targetTagsAny": [
+              "alignment:good"
+            ]
+          }
+        }
+      ],
+      "targetFlatFooted": false,
+      "aoeIgnoreWalls": false,
+      "aoeIncludeAllies": false,
+      "occupyLargerTargetSquare": false,
+      "reactiveTriggers": []
+    }
+  }
+}

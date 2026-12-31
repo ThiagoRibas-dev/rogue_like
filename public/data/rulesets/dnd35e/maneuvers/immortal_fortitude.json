@@ -1,0 +1,33 @@
+{
+  "immortal_fortitude": {
+    "id": "immortal_fortitude",
+    "name": "Immortal Fortitude",
+    "sourceOrigin": "non_srd",
+    "discipline": "devoted_spirit",
+    "level": 8,
+    "maneuverType": "stance",
+    "classification": "ex",
+    "actionCost": "swift",
+    "range": "personal",
+    "description": "When reduced to 0 or fewer HP, make a Fortitude save (DC = negative HP total) to remain alive at 1 HP. Stance ends after 3 attempts (Tome of Battle p. 59).",
+    "prerequisites": {
+      "type": "min_discipline_maneuvers",
+      "discipline": "devoted_spirit",
+      "minCount": 3
+    },
+    "stanceProfile": {
+      "modifiers": [],
+      "ruleOverrides": [],
+      "grantedTags": [
+        "stance:immortal_fortitude"
+      ],
+      "conditionalGrantedTags": [],
+      "weaponStrikeRiders": [],
+      "lethalSaveSurviveConfig": {
+        "triggerAtHpOrBelow": 0,
+        "dcMode": "negative_hp",
+        "maxAttemptsBeforeEndStance": 3
+      }
+    }
+  }
+}

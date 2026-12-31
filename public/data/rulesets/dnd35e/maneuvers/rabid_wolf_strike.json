@@ -1,0 +1,62 @@
+{
+  "rabid_wolf_strike": {
+    "id": "rabid_wolf_strike",
+    "name": "Rabid Wolf Strike",
+    "sourceOrigin": "non_srd",
+    "discipline": "tiger_claw",
+    "level": 2,
+    "maneuverType": "strike",
+    "classification": "ex",
+    "actionCost": "standard",
+    "range": "melee_attack",
+    "description": "Make a single melee attack with +4 attack and +2d6 damage; take -4 AC until the start of your next turn (Tome of Battle p. 89).",
+    "strikeProfile": {
+      "extraDamageDice": "2d6",
+      "bypassesAllDrAndHardness": false,
+      "allowStructuralTarget": false,
+      "attackRoutineMode": "single",
+      "attackBonusAll": 4,
+      "multiTargetMode": "single",
+      "adjacentOnly": false,
+      "touchAttackOnly": false,
+      "dealsNoHpDamage": false,
+      "weaponStrikeRiders": [],
+      "targetFlatFooted": false,
+      "aoeIgnoreWalls": false,
+      "aoeIncludeAllies": false,
+      "onInitiateSelfStatusBundle": {
+        "kind": "apply_status_bundle",
+        "id": "rabid_wolf_ac_pen",
+        "target": "attacker",
+        "statusId": "rabid_wolf_penalty",
+        "displayName": "Rabid Wolf Strike",
+        "durationRounds": 1,
+        "polarity": "debuff",
+        "modifiers": [
+          {
+            "id": "rabid_wolf_ac",
+            "target": "ac",
+            "value": -4,
+            "type": "untyped"
+          }
+        ],
+        "ruleOverrides": [],
+        "grantedTags": [],
+        "excludeSourceActorFromTargetGrants": false,
+        "triggerOnMiss": false,
+        "suppressTargetAoOImmediately": false,
+        "oncePerEncounterPerTarget": false,
+        "clearOnFullHp": false,
+        "immuneIfCritImmune": false,
+        "durationEqualsCritMultiplierOnCrit": false,
+        "dcBase": 10,
+        "dcHalfHd": true,
+        "saveDcMode": "standard",
+        "fallIfFlyingSpeedZero": false,
+        "sharedSquareWithAttacker": false
+      },
+      "occupyLargerTargetSquare": false,
+      "reactiveTriggers": []
+    }
+  }
+}

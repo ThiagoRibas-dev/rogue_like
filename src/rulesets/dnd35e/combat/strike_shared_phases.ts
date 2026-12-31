@@ -55,13 +55,7 @@ export function runAllyAttackInterceptPhase(params: {
   readonly resolveDefenderAttackBonus?: ((state: GameState, actorId: EntityId) => number) | undefined;
   readonly resolveSkillBonus?: ((state: GameState, actorId: EntityId, skillId: string) => number) | undefined;
   readonly resolveShieldAcBonus?: ((state: GameState, actorId: EntityId) => number) | undefined;
-  readonly executeCounterAttack?:
-    | ((
-        state: GameState,
-        reactorId: EntityId,
-        targetId: EntityId
-      ) => { readonly state: GameState; readonly success: boolean })
-    | undefined;
+  readonly executeCounterAttack?: MartialCounterExecutionHooks['executeCounterAttack'] | undefined;
   readonly executeTouchCounterAttack?: MartialCounterExecutionHooks['executeTouchCounterAttack'] | undefined;
   readonly applyImmediateBuffEffect?: MartialCounterExecutionHooks['applyImmediateBuffEffect'] | undefined;
 }): AllyAttackInterceptPhaseResult {
@@ -152,20 +146,25 @@ export function resolveStrikeTargetAndDeclaredBonuses(params: {
   readonly state: GameState;
   readonly targetGrantedAttackBonus: number;
   readonly targetGrantedDamageBonus: number;
+  readonly targetGrantedCritConfirmBonus: number;
   readonly armedDeclaredAttackBonus: number;
 } {
-  const { attackBonus: targetGrantedAttackBonus, damageBonus: targetGrantedDamageBonus } =
-    resolveTargetGrantedAttackAndDamageBonuses({
-      defenderModifiers: params.defenderModifiers,
-      defenderSelfTags: params.defenderSelfTags,
-      attackerSelfTags: params.attackerSelfTags,
-      attackerId: params.attackerId
-    });
+  const {
+    attackBonus: targetGrantedAttackBonus,
+    damageBonus: targetGrantedDamageBonus,
+    critConfirmBonus: targetGrantedCritConfirmBonus
+  } = resolveTargetGrantedAttackAndDamageBonuses({
+    defenderModifiers: params.defenderModifiers,
+    defenderSelfTags: params.defenderSelfTags,
+    attackerSelfTags: params.attackerSelfTags,
+    attackerId: params.attackerId
+  });
   const armed = consumeArmedDeclaredRollBonus(params.state, params.attackerId, 'attack');
   return {
     state: armed.state,
     targetGrantedAttackBonus,
     targetGrantedDamageBonus,
+    targetGrantedCritConfirmBonus,
     armedDeclaredAttackBonus: armed.bonusValue
   };
 }

@@ -1,0 +1,38 @@
+{
+  "wolf_climbs_the_mountain": {
+    "id": "wolf_climbs_the_mountain",
+    "name": "Wolf Climbs the Mountain",
+    "sourceOrigin": "non_srd",
+    "discipline": "tiger_claw",
+    "level": 6,
+    "maneuverType": "strike",
+    "classification": "ex",
+    "actionCost": "full_round",
+    "range": "melee_attack",
+    "description": "Against a larger foe, enter its square without provoking AoOs, deal +5d6 damage, and gain +4 cover AC while sharing its space; host moving provokes an AoO (Tome of Battle p. 90).",
+    "prerequisites": {
+      "type": "min_discipline_maneuvers",
+      "discipline": "tiger_claw",
+      "minCount": 2
+    },
+    "strikeProfile": {
+      "extraDamageDice": "5d6",
+      "bypassesAllDrAndHardness": false,
+      "allowStructuralTarget": false,
+      "attackRoutineMode": "single",
+      "multiTargetMode": "single",
+      "adjacentOnly": false,
+      "touchAttackOnly": false,
+      "dealsNoHpDamage": false,
+      "weaponStrikeRiders": [],
+      "targetFlatFooted": false,
+      "targetCondition": {
+        "targetSizeLargerThanSelf": true
+      },
+      "aoeIgnoreWalls": false,
+      "aoeIncludeAllies": false,
+      "occupyLargerTargetSquare": true,
+      "reactiveTriggers": []
+    }
+  }
+}

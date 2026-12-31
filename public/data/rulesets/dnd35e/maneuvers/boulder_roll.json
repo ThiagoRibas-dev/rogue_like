@@ -1,0 +1,32 @@
+{
+  "boulder_roll": {
+    "id": "boulder_roll",
+    "name": "Boulder Roll",
+    "sourceOrigin": "non_srd",
+    "discipline": "stone_dragon",
+    "level": 4,
+    "maneuverType": "boost",
+    "classification": "ex",
+    "actionCost": "full_round",
+    "range": "personal",
+    "description": "Make an overrun attempt with a +4 Strength check bonus; you provoke no AoOs and cannot be knocked prone on failure (Tome of Battle p. 82).",
+    "initiationCondition": {
+      "selfTagsAll": [
+        "terrain:solid_ground"
+      ]
+    },
+    "boostProfile": {
+      "duration": "end_of_turn",
+      "weaponStrikeRiders": [],
+      "reactiveTriggers": [],
+      "grantedTags": [],
+      "statusSummary": "+4 on overrun checks, no AoO, no prone on failure",
+      "targetScope": "self",
+      "overrunBoostProfile": {
+        "strCheckBonus": 4,
+        "provokesNoAoo": true,
+        "cannotBeKnockedProneOnFailure": true
+      }
+    }
+  }
+}

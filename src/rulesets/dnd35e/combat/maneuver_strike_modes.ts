@@ -54,7 +54,10 @@ export interface PreAttackSkillCheckOutcome {
   readonly flatFooted: boolean;
   readonly extraDamageDice?: string | undefined;
   readonly attackBonusOffset: number;
+  readonly critConfirmBonusOffset?: number | undefined;
   readonly damageMultiplier?: number | undefined;
+  readonly skillRollTotal?: number | undefined;
+  readonly skillSucceeded?: boolean | undefined;
   readonly log?: { readonly text: string; readonly category: MessageLogCategory } | undefined;
 }
 
@@ -86,9 +89,14 @@ export function resolvePreAttackSkillCheckOutcome(
         ? { extraDamageDice: preSkillCheck.onSuccessExtraDamageDice }
         : {}),
       attackBonusOffset: preSkillCheck.onSuccessAttackBonus ?? 0,
+      ...(preSkillCheck.onSuccessCritConfirmBonus !== undefined
+        ? { critConfirmBonusOffset: preSkillCheck.onSuccessCritConfirmBonus }
+        : {}),
       ...(preSkillCheck.onSuccessDamageMultiplier !== undefined
         ? { damageMultiplier: preSkillCheck.onSuccessDamageMultiplier }
         : {}),
+      skillRollTotal: skillRoll.total,
+      skillSucceeded: true,
       log: {
         text: `${maneuverDef.name} (${preSkillCheck.skillId} ${skillRoll.total} vs ${dcLabel}): Success!`,
         category: MessageLogCategory.CombatHit
@@ -100,6 +108,8 @@ export function resolvePreAttackSkillCheckOutcome(
       negated: true,
       flatFooted: false,
       attackBonusOffset: 0,
+      skillRollTotal: skillRoll.total,
+      skillSucceeded: false,
       log: {
         text: `${maneuverDef.name} (${preSkillCheck.skillId} ${skillRoll.total} vs ${dcLabel}): Failed — strike negated.`,
         category: MessageLogCategory.CombatMiss
@@ -110,6 +120,8 @@ export function resolvePreAttackSkillCheckOutcome(
     negated: false,
     flatFooted: false,
     attackBonusOffset: preSkillCheck.onFailureAttackPenalty,
+    skillRollTotal: skillRoll.total,
+    skillSucceeded: false,
     log: {
       text: `${maneuverDef.name} (${preSkillCheck.skillId} ${skillRoll.total} vs ${dcLabel}): Failed (${preSkillCheck.onFailureAttackPenalty} attack penalty).`,
       category: MessageLogCategory.CombatMiss

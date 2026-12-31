@@ -18,6 +18,7 @@ import { addFloatingText } from '../../../systems/damage.system.ts';
 import { getActorInvariantTracks } from '../../../systems/invariant_track.system.ts';
 import { addMessage, MessageLogCategory } from '../../../systems/message.system.ts';
 import { matchesEntityTagCondition } from '../../../systems/reaction.system.ts';
+import { canUseTriggeredReactionThisRound, incrementTriggeredReactionUse } from '../../../systems/stance.system.ts';
 import { applyStatusEffect } from '../../../systems/status-effect.system.ts';
 import {
   ComponentType,
@@ -31,22 +32,14 @@ import {
   type TacticalDoctrineComponent
 } from '../../../types/components.types.ts';
 import type { EntityId, GameState } from '../../../types/game-state.types.ts';
+import { resolveActiveStatusCapabilitySource } from '../capabilities/capability_status_source.ts';
 import { isEntityCurrentlyOnTurn } from '../cartridge/action_budget_hydration.ts';
 import { DND35E_MANEUVER_KEY, DND35E_STAT_TARGET } from '../constants/protocol_keys.constants.ts';
+import { collectActorEffectBundles, parseParameterizedFeatId } from '../effect_bundle.ts';
+import { resolveEffectiveItemDefinition } from '../equipment/item_inheritance.ts';
+import { resolveActiveProgressionTier } from '../families/progression_tier_lookup.ts';
 import { isEntityInAntimagicZone } from '../magic/antimagic_zone.ts';
 import { isOriginSuppressedByAntimagic } from '../modifiers/capability_units.ts';
-import { computeClassInitiatorLevel } from './initiator.ts';
-import {
-  collectMartialCounterReactorContext,
-  commitMartialCounterState,
-  isActorDeadOrIncapacitatedForCounter,
-  matchesCounterWindow
-} from './maneuver_counter_context.ts';
-import { resolveEffectiveCounterFlatBonus } from './maneuver_counter_registry.ts';
-import { commitValidatedActionBudget, validateImmediateOrSwiftAction } from './reaction_orchestrator.ts';
-import { parseParameterizedFeatId } from '../effect_bundle.ts';
-import { resolveActiveProgressionTier } from '../families/progression_tier_lookup.ts';
-import { resolveEffectiveItemDefinition } from '../equipment/item_inheritance.ts';
 import { resolveDynamicModifierValues } from '../modifiers/dynamic_formulas.ts';
 import { resolveTypedModifiers } from '../modifiers/stacking_engine.ts';
 import { projectDnD35ActorSemanticTags } from '../semantic_tags.ts';
@@ -56,8 +49,19 @@ import {
   getDnD35SystemContent,
   type DnD35ItemDefinition,
   type DnD35PoolActionDescriptor,
+  type DnD35RollSubstitutionSpec,
   type DnD35SystemContent
 } from '../types/dnd35e_system.types.ts';
+import { computeClassInitiatorLevel } from './initiator.ts';
+import {
+  collectMartialCounterReactorContext,
+  commitMartialCounterState,
+  isActorDeadOrIncapacitatedForCounter,
+  matchesCounterWindow
+} from './maneuver_counter_context.ts';
+import { resolveEffectiveCounterFlatBonus } from './maneuver_counter_registry.ts';
+import { resolveActiveMartialStanceDefinitions } from './maneuver_stance_helpers.ts';
+import { commitValidatedActionBudget, validateImmediateOrSwiftAction } from './reaction_orchestrator.ts';
 
 /** Canonical D&D 3.5e roll categories eligible for declarative rerolls and armed declared bonuses. */
 export type DnD35RollKind =
@@ -113,6 +117,294 @@ export interface ConsumedDeclaredRollBonusResult {
   readonly bonusType?: BonusType | undefined;
   readonly consumedCount: number;
   readonly sourceNames: ReadonlyArray<string>;
+}
+
+/** Request payload for generic pre-roll d20 substitution (`timing: 'before_roll'`). */
+export interface PreRollSubstitutionRequest {
+  readonly state: GameState;
+  readonly entityId: EntityId;
+  readonly rollKind: DnD35RollKind;
+  readonly saveType?: SaveType | undefined;
+  readonly skillId?: string | undefined;
+  readonly effectTags?: ReadonlyArray<string> | undefined;
+  readonly selfTags?: ReadonlyArray<string> | undefined;
+}
+
+/** Result returned by `tryConsumePreRollSubstitution`. */
+export interface PreRollSubstitutionResult {
+  readonly state: GameState;
+  readonly substituted: boolean;
+  readonly substitutedValue?: number | undefined;
+  readonly suppressCriticalThreat?: boolean | undefined;
+  readonly sourceName?: string | undefined;
+  readonly specId?: string | undefined;
+}
+
+/** Request payload for generic post-roll floor substitution (`timing: 'after_roll_if_lower'`). */
+export interface PostRollSubstitutionRequest extends PreRollSubstitutionRequest {
+  readonly initialNaturalRoll: number;
+}
+
+/** Result returned by `tryApplyPostRollSubstitution`. */
+export interface PostRollSubstitutionResult {
+  readonly state: GameState;
+  readonly substituted: boolean;
+  readonly naturalRoll: number;
+  readonly suppressCriticalThreat?: boolean | undefined;
+  readonly sourceName?: string | undefined;
+  readonly specId?: string | undefined;
+}
+
+interface RollSubstitutionCandidate {
+  readonly spec: DnD35RollSubstitutionSpec;
+  readonly sourceName: string;
+}
+
+function resolveRollSubOrigin(category: string): StatModifier['origin'] {
+  if (category === 'su' || category === 'sp' || category === 'ex' || category === 'spell') {
+    return category;
+  }
+  return undefined;
+}
+
+function collectActorRollSubstitutionCandidates(
+  state: Readonly<GameState>,
+  entityId: EntityId,
+  sysContent: DnD35SystemContent | undefined
+): ReadonlyArray<RollSubstitutionCandidate> {
+  if (!sysContent) return [];
+  const dndData = getDnD35EntityData(state, entityId);
+  const inAntimagic = isEntityInAntimagicZone(state, entityId);
+  const suppressedIds = dndData.suppressedBundleIds ?? [];
+  const results: RollSubstitutionCandidate[] = [];
+  const seenIds = new Set<string>();
+
+  const pushSpec = (spec: DnD35RollSubstitutionSpec, fallbackName: string): void => {
+    if (seenIds.has(spec.id) || suppressedIds.includes(spec.id)) return;
+    seenIds.add(spec.id);
+    results.push({ spec, sourceName: spec.label ?? fallbackName });
+  };
+
+  for (const { bundle } of collectActorEffectBundles(dndData, sysContent)) {
+    if (inAntimagic && isOriginSuppressedByAntimagic(resolveRollSubOrigin(bundle.category))) continue;
+    for (const spec of bundle.rollSubstitutions ?? []) {
+      pushSpec(spec, bundle.name || bundle.bundleId);
+    }
+  }
+
+  for (const stanceDef of resolveActiveMartialStanceDefinitions(state, entityId, sysContent, inAntimagic)) {
+    const subs = stanceDef.stanceProfile?.effectBundle?.rollSubstitutions;
+    if (subs && subs.length > 0) {
+      for (const spec of subs) {
+        pushSpec(spec, stanceDef.name);
+      }
+    }
+  }
+
+  const equipComp = getComponent(state, entityId, ComponentType.Equipment) as EquipmentComponent | undefined;
+  if (equipComp) {
+    const itemsReg = getDnD35ItemsRegistry(state.campaign);
+    for (const slot of equipComp.slots) {
+      if (slot.equippedItem === null) continue;
+      const itemComp = getComponent(state, slot.equippedItem, ComponentType.Item) as ItemComponent | undefined;
+      if (!itemComp) continue;
+      const rawDef = itemsReg[itemComp.itemId] as DnD35ItemDefinition | undefined;
+      if (!rawDef) continue;
+      const effDef = resolveEffectiveItemDefinition(rawDef, itemsReg, itemComp);
+      const bundle = effDef.effectBundle;
+      if (!bundle?.rollSubstitutions?.length) continue;
+      if (inAntimagic && isOriginSuppressedByAntimagic(resolveRollSubOrigin(bundle.category))) continue;
+      for (const spec of bundle.rollSubstitutions) {
+        pushSpec(spec, effDef.name);
+      }
+    }
+  }
+
+  const statusComp = getComponent(state, entityId, ComponentType.StatusEffects) as StatusEffectsComponent | undefined;
+  if (statusComp) {
+    for (const eff of statusComp.activeEffects) {
+      if (eff.duration <= 0 && eff.isPermanent !== true) continue;
+      const capSrc = resolveActiveStatusCapabilitySource(eff.effectId, sysContent, { sourcePath: eff.sourcePath });
+      if (!capSrc?.effectBundle?.rollSubstitutions?.length) continue;
+      if (inAntimagic && isOriginSuppressedByAntimagic(capSrc.classification)) continue;
+      for (const spec of capSrc.effectBundle.rollSubstitutions) {
+        pushSpec(spec, capSrc.name);
+      }
+    }
+  }
+
+  return results;
+}
+
+function matchesRollSubstitutionSpec(
+  spec: DnD35RollSubstitutionSpec,
+  req: PreRollSubstitutionRequest,
+  timing: 'before_roll' | 'after_roll_if_lower',
+  getSelfTags: () => ReadonlyArray<string>
+): boolean {
+  if (spec.timing !== timing) return false;
+  if (!spec.eligibleRollKinds.includes(req.rollKind)) return false;
+  if (req.rollKind === 'save' && spec.saveTypes && spec.saveTypes.length > 0) {
+    if (!req.saveType || !spec.saveTypes.includes(req.saveType)) return false;
+  }
+  if (req.rollKind === 'skill' && spec.skillIds && spec.skillIds.length > 0) {
+    if (!req.skillId || !spec.skillIds.includes(req.skillId)) return false;
+  }
+  if (spec.effectTagsAny && spec.effectTagsAny.length > 0) {
+    const rollTags = req.effectTags ?? [];
+    if (!spec.effectTagsAny.some((t) => rollTags.includes(t))) return false;
+  }
+  if (spec.requiredSelfTagsAll && spec.requiredSelfTagsAll.length > 0) {
+    const selfTags = getSelfTags();
+    if (!spec.requiredSelfTagsAll.every((t) => selfTags.includes(t))) return false;
+  }
+  return true;
+}
+
+function canAffordRollSubstitutionCadence(
+  state: Readonly<GameState>,
+  entityId: EntityId,
+  spec: DnD35RollSubstitutionSpec
+): boolean {
+  if (spec.cadence === 'unlimited') return true;
+  if (spec.cadence === 'per_round') {
+    const doctrine = getComponent(state, entityId, ComponentType.TacticalDoctrine) as
+      TacticalDoctrineComponent | undefined;
+    const key = `${DND35E_MANEUVER_KEY.RollSubstitutionReactionPrefix}${spec.id}`;
+    return canUseTriggeredReactionThisRound(doctrine, key, spec.usesPerRound);
+  }
+  if (!spec.poolId) return false;
+  const poolComp = getComponent(state, entityId, ComponentType.ResourcePool) as ResourcePoolComponent | undefined;
+  const entry = poolComp?.pools[spec.poolId];
+  return entry?.unlimitedUses === true || (entry?.current ?? 0) >= spec.costPerUse;
+}
+
+function consumeRollSubstitutionCadence(
+  state: GameState,
+  entityId: EntityId,
+  spec: DnD35RollSubstitutionSpec
+): { readonly state: GameState; readonly consumed: boolean } {
+  if (spec.cadence === 'unlimited') return { state, consumed: true };
+  if (spec.cadence === 'per_round') {
+    const doctrine = getComponent(state, entityId, ComponentType.TacticalDoctrine) as
+      TacticalDoctrineComponent | undefined;
+    const key = `${DND35E_MANEUVER_KEY.RollSubstitutionReactionPrefix}${spec.id}`;
+    if (!canUseTriggeredReactionThisRound(doctrine, key, spec.usesPerRound)) {
+      return { state, consumed: false };
+    }
+    return {
+      state: addComponent(state, entityId, incrementTriggeredReactionUse(doctrine, key)),
+      consumed: true
+    };
+  }
+  if (!spec.poolId) return { state, consumed: false };
+  const poolComp = getComponent(state, entityId, ComponentType.ResourcePool) as ResourcePoolComponent | undefined;
+  const entry = poolComp?.pools[spec.poolId];
+  if (entry?.unlimitedUses === true) return { state, consumed: true };
+  const res = consumeResourcePool(state, entityId, spec.poolId, spec.costPerUse);
+  return { state: res.state, consumed: res.allowed };
+}
+
+/**
+ * Universal SPOC for pre-roll d20 substitutions (`timing: 'before_roll'`).
+ * Collects across all active effect bundles (stances, items, feats, class features, domains,
+ * races, templates, statuses) and consumes the highest eligible substitution.
+ */
+export function tryConsumePreRollSubstitution(req: PreRollSubstitutionRequest): PreRollSubstitutionResult {
+  const sysContent = getDnD35SystemContent(req.state.campaign) ?? undefined;
+  const candidates = collectActorRollSubstitutionCandidates(req.state, req.entityId, sysContent);
+  if (candidates.length === 0) return { state: req.state, substituted: false };
+
+  let cachedSelfTags: ReadonlyArray<string> | undefined = req.selfTags;
+  const getSelfTags = (): ReadonlyArray<string> => {
+    if (cachedSelfTags === undefined) {
+      cachedSelfTags = getActorSelfTagsLightweight(req.state, req.entityId, sysContent);
+    }
+    return cachedSelfTags;
+  };
+
+  const eligible = candidates
+    .filter(
+      (c) =>
+        matchesRollSubstitutionSpec(c.spec, req, 'before_roll', getSelfTags) &&
+        canAffordRollSubstitutionCadence(req.state, req.entityId, c.spec)
+    )
+    .sort((a, b) => b.spec.substituteValue - a.spec.substituteValue);
+
+  const chosen = eligible[0];
+  if (!chosen) return { state: req.state, substituted: false };
+
+  const consumed = consumeRollSubstitutionCadence(req.state, req.entityId, chosen.spec);
+  if (!consumed.consumed) return { state: req.state, substituted: false };
+
+  const actorName = resolveEntityDisplayName(consumed.state, req.entityId, `Actor #${req.entityId}`);
+  const nextState = addMessage(
+    consumed.state,
+    `${chosen.sourceName}: ${actorName} substitutes a natural ${chosen.spec.substituteValue} on ${req.rollKind.replace(/_/g, ' ')}.`,
+    MessageLogCategory.System
+  );
+  return {
+    state: nextState,
+    substituted: true,
+    substitutedValue: chosen.spec.substituteValue,
+    suppressCriticalThreat: chosen.spec.suppressCriticalThreat,
+    sourceName: chosen.sourceName,
+    specId: chosen.spec.id
+  };
+}
+
+/**
+ * Universal SPOC for post-roll floor substitutions (`timing: 'after_roll_if_lower'`),
+ * such as "treat a skill check / save that rolls less than 10 as a 10 once per day".
+ */
+export function tryApplyPostRollSubstitution(req: PostRollSubstitutionRequest): PostRollSubstitutionResult {
+  const sysContent = getDnD35SystemContent(req.state.campaign) ?? undefined;
+  const candidates = collectActorRollSubstitutionCandidates(req.state, req.entityId, sysContent);
+  if (candidates.length === 0) {
+    return { state: req.state, substituted: false, naturalRoll: req.initialNaturalRoll };
+  }
+
+  let cachedSelfTags: ReadonlyArray<string> | undefined = req.selfTags;
+  const getSelfTags = (): ReadonlyArray<string> => {
+    if (cachedSelfTags === undefined) {
+      cachedSelfTags = getActorSelfTagsLightweight(req.state, req.entityId, sysContent);
+    }
+    return cachedSelfTags;
+  };
+
+  const eligible = candidates
+    .filter(
+      (c) =>
+        req.initialNaturalRoll < c.spec.substituteValue &&
+        matchesRollSubstitutionSpec(c.spec, req, 'after_roll_if_lower', getSelfTags) &&
+        canAffordRollSubstitutionCadence(req.state, req.entityId, c.spec)
+    )
+    .sort((a, b) => b.spec.substituteValue - a.spec.substituteValue);
+
+  const chosen = eligible[0];
+  if (!chosen) {
+    return { state: req.state, substituted: false, naturalRoll: req.initialNaturalRoll };
+  }
+
+  const consumed = consumeRollSubstitutionCadence(req.state, req.entityId, chosen.spec);
+  if (!consumed.consumed) {
+    return { state: req.state, substituted: false, naturalRoll: req.initialNaturalRoll };
+  }
+
+  const actorName = resolveEntityDisplayName(consumed.state, req.entityId, `Actor #${req.entityId}`);
+  const nextState = addMessage(
+    consumed.state,
+    `${chosen.sourceName}: ${actorName} replaces natural ${req.initialNaturalRoll} with ${chosen.spec.substituteValue} on ${req.rollKind.replace(/_/g, ' ')}.`,
+    MessageLogCategory.System
+  );
+  return {
+    state: nextState,
+    substituted: true,
+    naturalRoll: chosen.spec.substituteValue,
+    suppressCriticalThreat: chosen.spec.suppressCriticalThreat,
+    sourceName: chosen.sourceName,
+    specId: chosen.spec.id
+  };
 }
 
 function actorSatisfiesConductPredicate(

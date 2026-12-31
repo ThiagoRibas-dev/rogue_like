@@ -1,0 +1,54 @@
+{
+  "wolverine_stance": {
+    "id": "wolverine_stance",
+    "name": "Wolverine Stance",
+    "sourceOrigin": "non_srd",
+    "discipline": "tiger_claw",
+    "level": 3,
+    "maneuverType": "stance",
+    "classification": "ex",
+    "actionCost": "swift",
+    "range": "personal",
+    "description": "While grappled, attack with any one-handed weapon without the -4 grapple penalty, and gain +4 damage against a larger grappling foe (Tome of Battle p. 90).",
+    "prerequisites": {
+      "type": "min_discipline_maneuvers",
+      "discipline": "tiger_claw",
+      "minCount": 1
+    },
+    "stanceProfile": {
+      "modifiers": [
+        {
+          "id": "wolverine_stance_dmg_vs_larger",
+          "target": "damage",
+          "value": 4,
+          "type": "untyped",
+          "condition": {
+            "selfTagsAll": [
+              "condition:grappled"
+            ],
+            "targetSizeLargerThanSelf": true
+          }
+        }
+      ],
+      "ruleOverrides": [
+        {
+          "id": "wolverine_ignore_grapple_pen",
+          "ruleKey": "ignore_grappled_attack_penalty",
+          "value": true,
+          "priority": 10
+        },
+        {
+          "id": "wolverine_grapple_1h",
+          "ruleKey": "grapple_allow_one_handed_weapon",
+          "value": true,
+          "priority": 10
+        }
+      ],
+      "grantedTags": [
+        "stance:wolverine_stance"
+      ],
+      "conditionalGrantedTags": [],
+      "weaponStrikeRiders": []
+    }
+  }
+}

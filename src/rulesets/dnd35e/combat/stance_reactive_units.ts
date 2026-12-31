@@ -24,6 +24,10 @@ import type { EntityId, GameState } from '../../../types/game-state.types.ts';
 import { isHostile } from '../../../utils/faction.ts';
 import { canMakeAttackOfOpportunity, consumeAttackOfOpportunity } from '../action_economy.ts';
 import { executeUnifiedCapabilityEffects } from '../capabilities/capability_effect_bridge.ts';
+import {
+  computeActorTacticalLandSpeedFt,
+  hydrateEntityRoundActionBudget
+} from '../cartridge/action_budget_hydration.ts';
 import { evaluateDnD35eEntityDAG } from '../cartridge/dnd35e_dag_adapter.ts';
 import { DND35E_MANEUVER_KEY, DND35E_STAT_TARGET } from '../constants/protocol_keys.constants.ts';
 import { isEntityInAntimagicZone } from '../magic/antimagic_zone.ts';
@@ -523,35 +527,93 @@ export const REACTIVE_COMBAT_TRIGGER_UNITS: {
     event: 'on_drop_foe',
     execute: (trigger, ctx) => {
       if (!ctx.executeFreeAttack) return ctx.state;
-      const attackerEval = evaluateDnD35eEntityDAG(ctx.state, ctx.attackerId);
-      if (!attackerEval || !attackerEval.canAttack || attackerEval.attackRoutine.strikes.length === 0) {
+      const reactorId = ctx.ownerId;
+      if (getComponent(ctx.state, reactorId, ComponentType.Death) !== undefined) return ctx.state;
+      const reactorFighter = getComponent(ctx.state, reactorId, ComponentType.Fighter) as FighterComponent | undefined;
+      if (!reactorFighter || reactorFighter.hp <= 0) return ctx.state;
+      if (reactorId !== ctx.attackerId && trigger.triggerOnAnyAttackerDrop !== true) {
         return ctx.state;
       }
-      const doctrine = getComponent(ctx.state, ctx.attackerId, ComponentType.TacticalDoctrine) as
+      if (ctx.defenderId !== undefined && !isHostile(ctx.state, reactorId, ctx.defenderId)) {
+        return ctx.state;
+      }
+      if (trigger.triggerRadiusFt !== undefined && ctx.defenderId !== undefined) {
+        const reactorPos = getComponent(ctx.state, reactorId, ComponentType.Position) as PositionComponent | undefined;
+        const defPos = getComponent(ctx.state, ctx.defenderId, ComponentType.Position) as PositionComponent | undefined;
+        if (!reactorPos || !defPos || measurePosDistFt(reactorPos, defPos) > trigger.triggerRadiusFt) {
+          return ctx.state;
+        }
+      }
+      const reactorEval = evaluateDnD35eEntityDAG(ctx.state, reactorId);
+      if (!reactorEval || !reactorEval.canAttack || reactorEval.attackRoutine.strikes.length === 0) {
+        return ctx.state;
+      }
+      const doctrine = getComponent(ctx.state, reactorId, ComponentType.TacticalDoctrine) as
         TacticalDoctrineComponent | undefined;
-      const latchKey = `${ON_DROP_AOE_TRIGGER_PREFIX}${ctx.attackerId}`;
+      const latchKey = `${ON_DROP_AOE_TRIGGER_PREFIX}${reactorId}`;
       if (!canUseTriggeredReactionThisRound(doctrine, latchKey, trigger.maxPerRound)) return ctx.state;
       const altTarget = ctx.state.entities.find((candId) => {
-        if (candId === ctx.attackerId || candId === ctx.defenderId) return false;
+        if (candId === reactorId || candId === ctx.defenderId) return false;
         const f = getComponent(ctx.state, candId, ComponentType.Fighter) as FighterComponent | undefined;
         return Boolean(
           f &&
           f.hp > 0 &&
-          isHostile(ctx.state, ctx.attackerId, candId) &&
-          canAttackHarmTarget(ctx.state, ctx.attackerId, candId, AttackDeliveryKind.SingleTarget, {
+          isHostile(ctx.state, reactorId, candId) &&
+          canAttackHarmTarget(ctx.state, reactorId, candId, AttackDeliveryKind.SingleTarget, {
             isOffensive: true,
             allowSelfHit: false,
             isExplicitTarget: true
           }) &&
-          isTargetWithinMeleeReach(ctx.state, ctx.attackerId, candId).inReach
+          isTargetWithinMeleeReach(ctx.state, reactorId, candId, reactorEval).inReach
         );
       });
       if (altTarget === undefined) return ctx.state;
       return ctx.executeFreeAttack(
-        addComponent(ctx.state, ctx.attackerId, incrementTriggeredReactionUse(doctrine, latchKey)),
-        ctx.attackerId,
+        addComponent(ctx.state, reactorId, incrementTriggeredReactionUse(doctrine, latchKey)),
+        reactorId,
         altTarget
       );
+    }
+  },
+  on_melee_hit_free_step: {
+    event: 'on_hit_allies',
+    execute: (trigger, ctx) => {
+      if (ctx.isOpportunistReaction === true || ctx.defenderId === undefined) return ctx.state;
+      if (!canActorTakeFreeStep(ctx.state, ctx.ownerId)) return ctx.state;
+      const ownerData = getDnD35EntityData(ctx.state, ctx.ownerId);
+      const budget = ownerData.actionBudget ?? hydrateEntityRoundActionBudget(ctx.state, ctx.ownerId);
+      const usedFreeFt = budget.freeStepsTakenFt ?? 0;
+      const maxSpeedFt = computeActorTacticalLandSpeedFt(ctx.state, ctx.ownerId, ownerData.movementModes?.land);
+      if (usedFreeFt + trigger.stepFt > maxSpeedFt) return ctx.state;
+
+      const ownerPos = getComponent(ctx.state, ctx.ownerId, ComponentType.Position) as PositionComponent | undefined;
+      const defPos = getComponent(ctx.state, ctx.defenderId, ComponentType.Position) as PositionComponent | undefined;
+      if (!ownerPos || !defPos) return ctx.state;
+      const maxTiles = Math.max(1, Math.floor(trigger.stepFt / FEET_PER_GRID_SQUARE));
+      const tile = findBestEvadeTile(ctx.state, ctx.ownerId, ownerPos, defPos, maxTiles);
+      if (!tile) return ctx.state;
+      const moved = displaceEntityStep({
+        state: ctx.state,
+        entityId: ctx.ownerId,
+        targetX: tile.x,
+        targetY: tile.y,
+        context: {
+          mode: 'voluntary_walk',
+          isForced: false,
+          provokesAoO: trigger.provokesAoO,
+          sourceEntityId: ctx.ownerId
+        }
+      });
+      if (!moved.moved) return ctx.state;
+      const postData = getDnD35EntityData(moved.state, ctx.ownerId);
+      const postBudget = postData.actionBudget ?? budget;
+      return setDnD35EntityData(moved.state, ctx.ownerId, {
+        ...postData,
+        actionBudget: {
+          ...postBudget,
+          freeStepsTakenFt: usedFreeFt + trigger.stepFt
+        }
+      });
     }
   },
   on_drop_foe_effect: {

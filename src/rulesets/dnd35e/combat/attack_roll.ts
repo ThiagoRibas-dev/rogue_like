@@ -73,7 +73,10 @@ export interface AttackRollParams {
   readonly forcedConfirmRoll?: number;
   readonly forcedFortificationRoll?: number;
   readonly take10OnAttackRoll?: boolean | undefined;
-  readonly take11OnAttackRoll?: boolean | undefined;
+  /** Generic fixed d20 natural roll substitution (e.g., 10, 11, 15). */
+  readonly fixedNaturalRoll?: number | undefined;
+  /** When `fixedNaturalRoll` is used, suppresses natural critical threats (default `true`). */
+  readonly suppressCriticalThreatOnFixedRoll?: boolean | undefined;
   readonly explodingMaxDamageDice?: boolean | undefined;
   readonly forcedDamageRolls?: ReadonlyArray<number> | undefined;
   readonly autoHit?: boolean | undefined;
@@ -212,9 +215,15 @@ export function resolveAttackRoll(params: AttackRollParams): AttackResolutionRes
     }
   }
 
-  const effectiveForcedRoll =
-    params.take11OnAttackRoll === true ? 11 : params.take10OnAttackRoll === true ? 10 : params.forcedAttackRoll;
-  const isFixedRoll = params.take10OnAttackRoll === true || params.take11OnAttackRoll === true;
+  const effectiveFixedRoll =
+    params.fixedNaturalRoll !== undefined
+      ? params.fixedNaturalRoll
+      : params.take10OnAttackRoll === true
+        ? 10
+        : undefined;
+  const effectiveForcedRoll = effectiveFixedRoll ?? params.forcedAttackRoll;
+  const isFixedRoll = effectiveFixedRoll !== undefined;
+  const suppressCritOnFixed = isFixedRoll && params.suppressCriticalThreatOnFixedRoll !== false;
   let atkRoll =
     params.autoHit === true
       ? { naturalRoll: 0, total: params.targetAC, isAutoFailure: false, isAutoSuccess: true }
@@ -254,7 +263,7 @@ export function resolveAttackRoll(params: AttackRollParams): AttackResolutionRes
 
   let isThreat =
     params.autoHit !== true &&
-    !isFixedRoll &&
+    !suppressCritOnFixed &&
     atkRoll.naturalRoll >= params.critThreatMin &&
     params.targetImmuneToCrits !== true;
   let isCriticalConfirmed = false;

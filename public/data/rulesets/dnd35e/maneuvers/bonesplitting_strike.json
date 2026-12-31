@@ -1,0 +1,51 @@
+{
+  "bonesplitting_strike": {
+    "id": "bonesplitting_strike",
+    "name": "Bonesplitting Strike",
+    "sourceOrigin": "non_srd",
+    "discipline": "stone_dragon",
+    "level": 4,
+    "maneuverType": "strike",
+    "classification": "ex",
+    "actionCost": "standard",
+    "range": "melee_attack",
+    "description": "Make a single melee attack; on a hit, deal 2 points of Constitution damage in addition to normal damage (Tome of Battle p. 81).",
+    "prerequisites": {
+      "type": "min_discipline_maneuvers",
+      "discipline": "stone_dragon",
+      "minCount": 2
+    },
+    "initiationCondition": {
+      "selfTagsAll": [
+        "terrain:solid_ground"
+      ]
+    },
+    "strikeProfile": {
+      "bypassesAllDrAndHardness": false,
+      "allowStructuralTarget": false,
+      "attackRoutineMode": "single",
+      "multiTargetMode": "single",
+      "adjacentOnly": false,
+      "touchAttackOnly": false,
+      "dealsNoHpDamage": false,
+      "weaponStrikeRiders": [
+        {
+          "kind": "ability_damage",
+          "id": "bonesplitting_con_dmg",
+          "ability": "con",
+          "damageDice": "2",
+          "saveType": "none",
+          "saveEffect": "none",
+          "dcBase": 10,
+          "dcHalfHd": false,
+          "speedPenaltyDurationRounds": 10
+        }
+      ],
+      "targetFlatFooted": false,
+      "aoeIgnoreWalls": false,
+      "aoeIncludeAllies": false,
+      "occupyLargerTargetSquare": false,
+      "reactiveTriggers": []
+    }
+  }
+}

@@ -1,0 +1,77 @@
+{
+  "flesh_ripper": {
+    "id": "flesh_ripper",
+    "name": "Flesh Ripper",
+    "sourceOrigin": "non_srd",
+    "discipline": "tiger_claw",
+    "level": 3,
+    "maneuverType": "strike",
+    "classification": "ex",
+    "actionCost": "standard",
+    "range": "melee_attack",
+    "saveType": "fort",
+    "saveEffect": "negates",
+    "saveDcAbility": "str",
+    "description": "Target must succeed on Fort (DC 13 + Str) or take -4 on attacks and AC for 1 round (or critical multiplier rounds on a crit) (Tome of Battle p. 87).",
+    "prerequisites": {
+      "type": "min_discipline_maneuvers",
+      "discipline": "tiger_claw",
+      "minCount": 2
+    },
+    "strikeProfile": {
+      "bypassesAllDrAndHardness": false,
+      "allowStructuralTarget": false,
+      "attackRoutineMode": "single",
+      "multiTargetMode": "single",
+      "adjacentOnly": false,
+      "touchAttackOnly": false,
+      "dealsNoHpDamage": false,
+      "weaponStrikeRiders": [
+        {
+          "kind": "apply_status_bundle",
+          "id": "flesh_ripper_debuff",
+          "target": "defender",
+          "statusId": "flesh_ripper_wounded",
+          "displayName": "Flesh Ripper",
+          "durationRounds": 1,
+          "polarity": "debuff",
+          "modifiers": [
+            {
+              "id": "flesh_ripper_atk",
+              "target": "attack",
+              "value": -4,
+              "type": "untyped"
+            },
+            {
+              "id": "flesh_ripper_ac",
+              "target": "ac",
+              "value": -4,
+              "type": "untyped"
+            }
+          ],
+          "ruleOverrides": [],
+          "grantedTags": [],
+          "excludeSourceActorFromTargetGrants": false,
+          "triggerOnMiss": false,
+          "suppressTargetAoOImmediately": false,
+          "oncePerEncounterPerTarget": false,
+          "clearOnFullHp": false,
+          "immuneIfCritImmune": true,
+          "durationEqualsCritMultiplierOnCrit": true,
+          "saveType": "fort",
+          "dcBase": 13,
+          "dcHalfHd": false,
+          "dcAbility": "str",
+          "saveDcMode": "standard",
+          "fallIfFlyingSpeedZero": false,
+          "sharedSquareWithAttacker": false
+        }
+      ],
+      "targetFlatFooted": false,
+      "aoeIgnoreWalls": false,
+      "aoeIncludeAllies": false,
+      "occupyLargerTargetSquare": false,
+      "reactiveTriggers": []
+    }
+  }
+}
