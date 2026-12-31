@@ -1,0 +1,47 @@
+{
+  "swarm_tactics": {
+    "id": "swarm_tactics",
+    "name": "Swarm Tactics",
+    "sourceOrigin": "non_srd",
+    "discipline": "white_raven",
+    "level": 8,
+    "maneuverType": "stance",
+    "classification": "ex",
+    "actionCost": "swift",
+    "range": "fixed",
+    "rangeFt": 60,
+    "aoeShape": "emanation",
+    "aoeRadiusFt": 60,
+    "description": "While you are in this stance, if you are adjacent to one or more opponents, your allies gain a +5 bonus on attack rolls made against any of those opponents (Tome of Battle p. 93).",
+    "prerequisites": {
+      "type": "and",
+      "children": [
+        { "type": "min_initiator_level", "minLevel": 15 },
+        { "type": "min_discipline_maneuvers", "discipline": "white_raven", "minCount": 1 }
+      ]
+    },
+    "stanceProfile": {
+      "modifiers": [],
+      "ruleOverrides": [],
+      "grantedTags": [
+        "stance:swarm_tactics"
+      ],
+      "passiveAura": {
+        "auraId": "swarm_tactics_aura",
+        "radiusFt": 5,
+        "includeSelf": false,
+        "recipientScope": "enemies",
+        "excludeSourceActorFromTargetGrants": true,
+        "modifiers": [
+          {
+            "id": "swarm_tactics_atk",
+            "target": "target_grants_attacker_attack_bonus",
+            "value": 5,
+            "type": "untyped"
+          }
+        ],
+        "grantedTags": []
+      }
+    }
+  }
+}

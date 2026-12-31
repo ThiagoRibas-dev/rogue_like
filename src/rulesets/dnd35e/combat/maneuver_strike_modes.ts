@@ -22,8 +22,12 @@ import { rollD20 } from '../math/dice.ts';
 import { isOriginSuppressedByAntimagic } from '../modifiers/capability_units.ts';
 import { aggregateProgressionChassis } from '../progression.ts';
 import { getDnD35eActorSkillModifier } from '../skills/trade_social_checks.ts';
-import { isTargetWithinMeleeReach, resolveActorMeleeReachBand } from '../spatial/footprint_resolver.ts';
-import { measureFootprintToFootprintDistance3DFt } from '../spatial/grid_geometry.ts';
+import {
+  isTargetWithinMeleeReach,
+  measureFootprintToFootprintDistanceFt,
+  resolveActorMeleeReachBand
+} from '../spatial/footprint_resolver.ts';
+import { FEET_PER_GRID_SQUARE, measureFootprintToFootprintDistance3DFt } from '../spatial/grid_geometry.ts';
 import type {
   DnD35ManeuverDefinition,
   DnD35ManeuverStrikeProfile,
@@ -118,7 +122,8 @@ export function resolveStrikeMultiTargets(
   actorId: EntityId,
   primaryTargetId: EntityId,
   mode: DnD35ManeuverStrikeProfile['multiTargetMode'],
-  attackerEval: DnD35EntityDAGResult | null | undefined
+  attackerEval: DnD35EntityDAGResult | null | undefined,
+  adjacentOnly = false
 ): ReadonlyArray<EntityId> {
   if (mode === 'single') return [primaryTargetId];
   const atkPos = getComponent(state, actorId, ComponentType.Position) as PositionComponent | undefined;
@@ -133,9 +138,24 @@ export function resolveStrikeMultiTargets(
     candidates.push({ entityId: id, pos: { x: p.x, y: p.y } });
   }
   const inReach = resolveWhirlwindTargets(atkPos, reachBand.maxReachFt, candidates) as EntityId[];
-  const verifiedInReach = inReach.filter(
-    (id) => isTargetWithinMeleeReach(state, actorId, id, attackerEval ?? undefined).inReach
-  );
+  const verifiedInReach = inReach.filter((id) => {
+    if (!isTargetWithinMeleeReach(state, actorId, id, attackerEval ?? undefined).inReach) return false;
+    if (!adjacentOnly || mode !== 'all_in_reach') return true;
+    const targetPos = getComponent(state, id, ComponentType.Position) as PositionComponent | undefined;
+    if (!targetPos) return false;
+    return (
+      measureFootprintToFootprintDistanceFt(
+        atkPos.x,
+        atkPos.y,
+        atkPos.footprintWidth ?? 1,
+        atkPos.footprintHeight ?? 1,
+        targetPos.x,
+        targetPos.y,
+        targetPos.footprintWidth ?? 1,
+        targetPos.footprintHeight ?? 1
+      ) <= FEET_PER_GRID_SQUARE
+    );
+  });
   const ordered = [primaryTargetId, ...verifiedInReach.filter((id) => id !== primaryTargetId)];
   return mode === 'up_to_two_in_reach' ? ordered.slice(0, 2) : ordered;
 }

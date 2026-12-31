@@ -1315,6 +1315,7 @@ function applySingleSpellUnit(
     case 'initiative_shift':
     case 'grant_ally_action':
     case 'cleanse_conditions':
+    case 'ally_immediate_attack_or_move':
       return applySpecialSpellUnit({
         state: runningState,
         casterId,

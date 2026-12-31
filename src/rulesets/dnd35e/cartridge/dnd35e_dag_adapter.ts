@@ -222,6 +222,7 @@ interface CachedEntityDAGEntry {
   readonly passiveAuraSignature: string;
   readonly antimagicConeSignature: string;
   readonly hasAdjacentAlly: boolean;
+  readonly p1SituationalKey: string;
   readonly fieldEntries: ReadonlyArray<ActiveFieldSnapshotEntry>;
   readonly result: DnD35EntityDAGResult | undefined;
 }
@@ -556,6 +557,7 @@ export function evaluateDnD35eEntityDAG(
   const surfaceLayerKey = surfaceLayer ? `${surfaceLayer.material}:${surfaceLayer.depthInches}` : '';
   const settlementSignature = projectSettlementContextTags(state).join('|');
   const hasAdjacentAlly = hasAdjacentLivingAlly(state, entityId);
+  const p1SituationalKey = `${fighter.maxHp > 0 && fighter.hp <= Math.floor(fighter.maxHp / 2) ? '1' : '0'}:${(rawDndData?.actionBudget?.distanceMovedThisRoundFt ?? 0) >= 10 ? '1' : '0'}:${rawDndData?.actionBudget?.droppedFoeThisTurn === true ? '1' : '0'}:${state.activeTurnEntityId === entityId ? '1' : '0'}`;
 
   const stateCache = campaignEntityDagCache.get(state.campaign);
   const cached = stateCache?.get(entityId);
@@ -596,6 +598,7 @@ export function evaluateDnD35eEntityDAG(
     cached.passiveAuraSignature === passiveAuraSignature &&
     cached.antimagicConeSignature === antimagicConeSignature &&
     cached.hasAdjacentAlly === hasAdjacentAlly &&
+    cached.p1SituationalKey === p1SituationalKey &&
     cached.factionRef === (posDependent ? factionRef : undefined) &&
     cached.attitudeRef === (posDependent ? attitudeRef : undefined) &&
     cached.posX === posX &&
@@ -663,6 +666,7 @@ export function evaluateDnD35eEntityDAG(
     passiveAuraSignature,
     antimagicConeSignature,
     hasAdjacentAlly,
+    p1SituationalKey,
     fieldEntries,
     result
   });
@@ -1825,6 +1829,35 @@ function evaluateDnD35eEntityDAGInternal(
       }
     }
   }
+  const stanceDrEntries: Array<{
+    readonly sourcePath: string;
+    readonly amount: number;
+    readonly bypassTags: ReadonlyArray<string>;
+    readonly requireAllTags?: boolean | undefined;
+  }> = [];
+  for (const stanceDef of activeStanceDefs) {
+    const bundle = stanceDef.stanceProfile?.effectBundle;
+    if (!bundle?.damageReduction || bundle.damageReduction.amount <= 0) continue;
+    if (
+      bundle.damageReductionCondition &&
+      !matchesEntityTagCondition(
+        bundle.damageReductionCondition,
+        contextOverride?.targetTags,
+        contextOverride?.effectTags,
+        mergedSelfTags
+      )
+    ) {
+      continue;
+    }
+    stanceDrEntries.push({
+      sourcePath: `maneuver:stance/${stanceDef.id}/dr`,
+      amount: bundle.damageReduction.amount,
+      bypassTags: bundle.damageReduction.bypassTags,
+      ...(bundle.damageReduction.requireAllTags !== undefined
+        ? { requireAllTags: bundle.damageReduction.requireAllTags }
+        : {})
+    });
+  }
   const effectiveCreatureType = classCreatureTypeOverride ?? dndData.creatureType;
   const mergedSubtypes = Array.from(new Set([...(dndData.subtypes ?? []), ...classGrantedSubtypes]));
 
@@ -1916,9 +1949,15 @@ function evaluateDnD35eEntityDAGInternal(
     effectiveIncarnumImmunities.length > 0 ||
     effectiveStatusSpellImmunities.length > 0 ||
     creatureTypeAndSubtypeImmunities.some((imm) => !existingImmunities.includes(imm));
-  const hasExtraDrEntries = itemContrib.temporaryDamageReductions.length > 0 || classFeatureDrEntries.length > 0;
+  const hasExtraDrEntries =
+    itemContrib.temporaryDamageReductions.length > 0 || classFeatureDrEntries.length > 0 || stanceDrEntries.length > 0;
   const mergedTempDr = hasExtraDrEntries
-    ? [...(dndData.temporaryDamageReductions ?? []), ...itemContrib.temporaryDamageReductions, ...classFeatureDrEntries]
+    ? [
+        ...(dndData.temporaryDamageReductions ?? []),
+        ...itemContrib.temporaryDamageReductions,
+        ...classFeatureDrEntries,
+        ...stanceDrEntries
+      ]
     : undefined;
   const hasCreatureTypeChange =
     classCreatureTypeOverride !== undefined && classCreatureTypeOverride !== dndData.creatureType;

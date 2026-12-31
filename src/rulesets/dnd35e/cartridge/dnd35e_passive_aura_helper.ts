@@ -19,7 +19,11 @@ import type { EntityId, GameState } from '../../../types/game-state.types.ts';
 import { isHostile } from '../../../utils/faction.ts';
 import { collectWeaponDisciplineTags } from '../combat/initiator.ts';
 import { resolveActiveMartialStanceDefinitions } from '../combat/maneuver_stance_helpers.ts';
-import { DND35E_MARTIAL_STANCE_TAG, DND35E_RULE_KEY } from '../constants/protocol_keys.constants.ts';
+import {
+  DND35E_MARTIAL_STANCE_TAG,
+  DND35E_RULE_KEY,
+  DND35E_STAT_TARGET
+} from '../constants/protocol_keys.constants.ts';
 import { parseParameterizedFeatId } from '../effect_bundle.ts';
 import { resolveEffectiveItemDefinition } from '../equipment/item_inheritance.ts';
 import { resolveDynamicModifierValues } from '../modifiers/dynamic_formulas.ts';
@@ -340,17 +344,24 @@ export function collectPassiveAuraContributions(
       }
 
       const auraSourcePath = `${kindPrefix}/${sourceId}:${aura.auraId}`;
-      const rawAuraMods: StatModifier[] = aura.modifiers.map((m) => ({
-        targetStat: m.target,
-        value: m.value,
-        ...(m.valueFormula !== undefined ? { valueFormula: m.valueFormula } : {}),
-        bonusType: m.type,
-        sourceId: `${aura.auraId}:${m.id}`,
-        sourcePath: `${auraSourcePath}/${m.id}`,
-        origin: 'su',
-        ...(m.effectTags !== undefined ? { effectTags: m.effectTags } : {}),
-        ...(m.condition !== undefined ? { condition: m.condition } : {})
-      }));
+      const rawAuraMods: StatModifier[] = aura.modifiers.map((m) => {
+        const shouldExcludeSource =
+          aura.excludeSourceActorFromTargetGrants === true &&
+          (m.target === DND35E_STAT_TARGET.TargetGrantsAttackerAttackBonus ||
+            m.target === DND35E_STAT_TARGET.TargetGrantsAttackerDamageBonus);
+        return {
+          targetStat: m.target,
+          value: m.value,
+          ...(m.valueFormula !== undefined ? { valueFormula: m.valueFormula } : {}),
+          bonusType: m.type,
+          sourceId: `${aura.auraId}:${m.id}`,
+          sourcePath: `${auraSourcePath}/${m.id}`,
+          origin: 'su',
+          ...(m.effectTags !== undefined ? { effectTags: m.effectTags } : {}),
+          ...(m.condition !== undefined ? { condition: m.condition } : {}),
+          ...(shouldExcludeSource ? { excludeSourceEntityId: sourceId } : {})
+        };
+      });
       const resolvedAuraMods = resolveDynamicModifierValues(rawAuraMods, sourceDnd, sysContent).map(
         ({ valueFormula: _resolvedFormula, ...staticMod }): StatModifier => staticMod
       );

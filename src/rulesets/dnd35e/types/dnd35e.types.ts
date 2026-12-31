@@ -179,6 +179,7 @@ export interface DnD35ActionBudget {
   readonly rtwpMoveEnergySpentThisRound?: number | undefined;
   readonly quickDrawContainerUsedThisRound?: boolean | undefined;
   readonly actionPointSpentThisRound?: boolean | undefined;
+  readonly droppedFoeThisTurn?: boolean | undefined;
 }
 
 /** Damage Reduction rule (`DR X / bypassTag` or `-` unbypassable). */

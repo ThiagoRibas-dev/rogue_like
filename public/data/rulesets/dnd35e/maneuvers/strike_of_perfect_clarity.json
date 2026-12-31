@@ -1,0 +1,23 @@
+{
+  "strike_of_perfect_clarity": {
+    "id": "strike_of_perfect_clarity",
+    "name": "Strike of Perfect Clarity",
+    "sourceOrigin": "non_srd",
+    "discipline": "iron_heart",
+    "level": 9,
+    "maneuverType": "strike",
+    "classification": "ex",
+    "actionCost": "standard",
+    "range": "melee_attack",
+    "prerequisites": {
+      "type": "min_discipline_maneuvers",
+      "discipline": "iron_heart",
+      "minCount": 4
+    },
+    "description": "Make a single melee attack. On a hit, deal an extra 100 points of damage in addition to your normal melee damage (Tome of Battle p. 69).",
+    "strikeProfile": {
+      "attackRoutineMode": "single",
+      "extraFlatDamage": 100
+    }
+  }
+}

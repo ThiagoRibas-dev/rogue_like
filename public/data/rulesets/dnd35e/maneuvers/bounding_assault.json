@@ -1,0 +1,33 @@
+{
+  "bounding_assault": {
+    "id": "bounding_assault",
+    "name": "Bounding Assault",
+    "sourceOrigin": "non_srd",
+    "discipline": "diamond_mind",
+    "level": 4,
+    "maneuverType": "strike",
+    "classification": "ex",
+    "actionCost": "full_round",
+    "range": "melee_attack",
+    "description": "Make a double move and then a single melee attack with a +2 bonus; counts as a charge attack (Tome of Battle p. 62).",
+    "prerequisites": {
+      "type": "min_discipline_maneuvers",
+      "discipline": "diamond_mind",
+      "minCount": 2
+    },
+    "strikeProfile": {
+      "bypassesAllDrAndHardness": false,
+      "allowStructuralTarget": false,
+      "chargeProfile": {
+        "id": "bounding_assault",
+        "name": "Bounding Assault",
+        "attackBonus": 2,
+        "acPenalty": 0,
+        "damageMultiplier": 1,
+        "damageBonus": 0,
+        "maxPathTurns": 99,
+        "minTurnDistanceFt": 0
+      }
+    }
+  }
+}

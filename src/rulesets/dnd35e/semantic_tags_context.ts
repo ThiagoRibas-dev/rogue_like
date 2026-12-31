@@ -15,15 +15,16 @@ import {
   type TacticalDoctrineComponent
 } from '../../types/components.types.ts';
 import type { EntityId, GameState } from '../../types/game-state.types.ts';
+import { isHandWieldSlot } from '../../utils/equipment.ts';
 import { isHostile } from '../../utils/faction.ts';
 import { isMaterialMetallic } from '../../utils/material_registry.ts';
 import { computeActorCarriedWeightLbs, computeEncumbranceState } from './combat/tactical_doctrine.ts';
 import { resolveEffectiveArmorStats } from './equipment/special_materials.ts';
-import { resolveEffectiveItemDefinition } from './equipment/item_inheritance.ts';
+import { evaluateNonproficiencyPenalty, resolveEffectiveItemDefinition } from './equipment/item_inheritance.ts';
 import { resolveTileLightReading, type TileLightReading } from './spatial/cover_senses.ts';
 import { FEET_PER_GRID_SQUARE, measureFootprintToFootprintDistance3DFt } from './spatial/grid_geometry.ts';
 import { DND35E_ARMOR_TAG, DND35E_COMBAT_EFFECT_TAG, DND35E_TERRAIN_TAG } from './constants/protocol_keys.constants.ts';
-import { getDnD35ItemsRegistry } from './types/dnd35e_system.types.ts';
+import { getDnD35ItemsRegistry, getDnD35SystemContent } from './types/dnd35e_system.types.ts';
 import type { DnD35EntityData } from './types/dnd35e.types.ts';
 
 /** Baseline movement cost for normal (non-difficult) terrain tiles (`100` = 1x cost). */
@@ -293,6 +294,49 @@ export function resolveEntitySituationalTagContext(
     }
   }
   const hasAdjacentAlly = hasAdjacentLivingAlly(state, entityId);
+
+  const fighter = getComponent(state, entityId, ComponentType.Fighter) as FighterComponent | undefined;
+  const pushSituationalSelfTag = (tag: string): void => {
+    if (!activeStatusGrantedTags.includes(tag)) activeStatusGrantedTags.push(tag);
+  };
+  if (fighter && fighter.maxHp > 0 && fighter.hp <= Math.floor(fighter.maxHp / 2)) {
+    pushSituationalSelfTag('self:below_half_hp');
+  }
+  if ((dndData.actionBudget?.distanceMovedThisRoundFt ?? 0) >= 10) {
+    pushSituationalSelfTag('self:moved_10ft_this_turn');
+  }
+  if (dndData.actionBudget?.droppedFoeThisTurn === true) {
+    pushSituationalSelfTag('self:dropped_foe_this_turn');
+  }
+  if (state.activeTurnEntityId === entityId) {
+    pushSituationalSelfTag('self:on_turn');
+  }
+  const mainHandSlot = equipment?.slots?.find(
+    (s) => isHandWieldSlot(s) && s.equippedItem !== null && s.suppressed !== true
+  );
+  if (mainHandSlot?.equippedItem !== null && mainHandSlot?.equippedItem !== undefined) {
+    const mhItem = getComponent(state, mainHandSlot.equippedItem, ComponentType.Item) as ItemComponent | undefined;
+    const rawMhDef = mhItem ? itemsRegistry[mhItem.itemId] : undefined;
+    const mhDef = rawMhDef ? resolveEffectiveItemDefinition(rawMhDef, itemsRegistry, mhItem) : undefined;
+    if (mhDef && (mhDef.weaponStats !== undefined || mhDef.category === 'weapon')) {
+      const sysContent = getDnD35SystemContent(state.campaign);
+      const handedness = mhDef.weaponStats?.effort ?? 'one_handed';
+      const nonprofPenalty = evaluateNonproficiencyPenalty(
+        mhDef.id,
+        mhDef.baseItemId,
+        mhDef.weaponStats?.isExotic1HMartial2H,
+        handedness,
+        dndData,
+        [],
+        mhDef.weaponStats?.proficiencyCategory,
+        sysContent?.classes,
+        sysContent?.feats
+      );
+      if (nonprofPenalty === 0) {
+        pushSituationalSelfTag('weapon:proficient');
+      }
+    }
+  }
 
   return {
     armorCategory,

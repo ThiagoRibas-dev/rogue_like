@@ -1,0 +1,24 @@
+{
+  "emerald_razor": {
+    "id": "emerald_razor",
+    "name": "Emerald Razor",
+    "sourceOrigin": "non_srd",
+    "discipline": "diamond_mind",
+    "level": 2,
+    "maneuverType": "strike",
+    "classification": "ex",
+    "actionCost": "standard",
+    "range": "melee_attack",
+    "description": "Make a single melee attack resolved as a touch attack, dealing normal melee damage on a hit (Tome of Battle p. 63).",
+    "prerequisites": {
+      "type": "min_discipline_maneuvers",
+      "discipline": "diamond_mind",
+      "minCount": 1
+    },
+    "strikeProfile": {
+      "bypassesAllDrAndHardness": false,
+      "allowStructuralTarget": false,
+      "touchAttackOnly": true
+    }
+  }
+}

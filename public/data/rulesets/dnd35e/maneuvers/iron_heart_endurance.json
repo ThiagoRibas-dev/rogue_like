@@ -1,0 +1,38 @@
+{
+  "iron_heart_endurance": {
+    "id": "iron_heart_endurance",
+    "name": "Iron Heart Endurance",
+    "sourceOrigin": "non_srd",
+    "discipline": "iron_heart",
+    "level": 6,
+    "maneuverType": "boost",
+    "classification": "ex",
+    "actionCost": "swift",
+    "range": "personal",
+    "prerequisites": {
+      "type": "min_discipline_maneuvers",
+      "discipline": "iron_heart",
+      "minCount": 2
+    },
+    "initiationCondition": {
+      "selfTagsAny": ["self:below_half_hp"]
+    },
+    "description": "If you have half or fewer of your full normal hit points remaining, initiate this boost to heal hit points equal to 2 × your initiator level (Tome of Battle p. 68).",
+    "boostProfile": {
+      "duration": "end_of_turn",
+      "targetScope": "self"
+    },
+    "effectUnits": [
+      {
+        "unitId": "ihe_heal",
+        "type": "healing",
+        "targetRole": "caster",
+        "dice": "0",
+        "flatBonusScaling": {
+          "perCL": 2
+        },
+        "invertsForUndead": false
+      }
+    ]
+  }
+}

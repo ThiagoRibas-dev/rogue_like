@@ -38,9 +38,12 @@ import {
   VALID_INVARIANT_CONDITION_RULES
 } from '../../../types/components.types.ts';
 import type { EntityId, GameState, SubTargetRef } from '../../../types/game-state.types.ts';
+import { IntentType } from '../../../types/intents/intent.enum.ts';
 import { assertNever } from '../../../utils/assert.ts';
+import { isHostile } from '../../../utils/faction.ts';
 import { grantExtraActionToBudget } from '../action_economy.ts';
 import { hydrateEntityRoundActionBudget } from '../cartridge/action_budget_hydration.ts';
+import { resolveDnD35eMeleeAttack } from '../cartridge/dnd35e_combat_adapter.ts';
 import { evaluateDiceExpression } from '../math/dice.ts';
 import { evaluateDnD35eEntityDAG } from '../cartridge/dnd35e_dag_adapter.ts';
 import { applyDnD35eAbilityLossToActor } from '../combat/ability_loss_helper.ts';
@@ -61,7 +64,7 @@ import { collectActiveClassAndDomainRuleOverrides, collectActiveFeatRuleOverride
 import { revokeModifiersByPathPrefix } from '../modifiers/provenance.ts';
 import { aggregateProgressionChassis } from '../progression.ts';
 import { syncActorResourcePoolsComponent } from '../progression/ledger_resource_pools.ts';
-import { syncDnD35eActorSpatialFootprint } from '../spatial/footprint_resolver.ts';
+import { isTargetWithinMeleeReach, syncDnD35eActorSpatialFootprint } from '../spatial/footprint_resolver.ts';
 import { evaluateActorLightExposure } from '../spatial/light_exposure.ts';
 import { resolveActorCombatConcealment } from '../spatial/sense_resolver.ts';
 import { getDnD35EntityData, setDnD35EntityData } from '../srd_registry.ts';
@@ -1450,6 +1453,50 @@ export function applySpecialSpellUnit(params: {
           MessageLogCategory.System
         );
       }
+      return runningState;
+    }
+
+    case 'ally_immediate_attack_or_move': {
+      if (unit.excludeSelf && targetId === casterId) return runningState;
+      const targetName = resolveEntityDisplayName(runningState, targetId, 'Ally');
+      let hostileTargetId: EntityId | undefined;
+      for (const candId of runningState.entities) {
+        if (candId === targetId) continue;
+        if (getComponent(runningState, candId, ComponentType.Death) !== undefined) continue;
+        const candFighter = getComponent(runningState, candId, ComponentType.Fighter) as FighterComponent | undefined;
+        if (!candFighter || candFighter.hp <= 0) continue;
+        if (!isHostile(runningState, targetId, candId)) continue;
+        if (isTargetWithinMeleeReach(runningState, targetId, candId).inReach) {
+          hostileTargetId = candId;
+          break;
+        }
+      }
+      if (hostileTargetId !== undefined) {
+        const atkRes = resolveDnD35eMeleeAttack(
+          runningState,
+          { type: IntentType.MeleeAttack, entityId: targetId, defenderId: hostileTargetId },
+          { forceSingleStrike: true, skipActionBudgetCheck: true, skipOffTurnReactions: true }
+        );
+        runningState = atkRes.state;
+        const enemyName = resolveEntityDisplayName(runningState, hostileTargetId, 'enemy');
+        runningState = addMessage(
+          runningState,
+          `${spell.name} prompts ${targetName} to make an immediate free melee attack against ${enemyName}!`,
+          MessageLogCategory.System
+        );
+        return runningState;
+      }
+      const targetDnd = getDnD35EntityData(runningState, targetId);
+      const baseBudget = targetDnd.actionBudget ?? hydrateEntityRoundActionBudget(runningState, targetId);
+      runningState = setDnD35EntityData(runningState, targetId, {
+        ...targetDnd,
+        actionBudget: grantExtraActionToBudget(baseBudget, 'move')
+      });
+      runningState = addMessage(
+        runningState,
+        `${spell.name} grants ${targetName} an extra move action (no enemy in melee reach).`,
+        MessageLogCategory.System
+      );
       return runningState;
     }
 

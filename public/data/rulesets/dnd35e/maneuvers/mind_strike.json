@@ -1,0 +1,40 @@
+{
+  "mind_strike": {
+    "id": "mind_strike",
+    "name": "Mind Strike",
+    "sourceOrigin": "non_srd",
+    "discipline": "diamond_mind",
+    "level": 4,
+    "maneuverType": "strike",
+    "classification": "ex",
+    "actionCost": "standard",
+    "range": "melee_attack",
+    "saveType": "will",
+    "saveEffect": "negates",
+    "saveDcAbility": "str",
+    "description": "Make a melee attack; on a hit, the target must succeed on a Will save (DC 14 + Str mod) or take 1d4 points of Wisdom damage (Tome of Battle p. 64).",
+    "prerequisites": {
+      "type": "min_discipline_maneuvers",
+      "discipline": "diamond_mind",
+      "minCount": 2
+    },
+    "strikeProfile": {
+      "bypassesAllDrAndHardness": false,
+      "allowStructuralTarget": false
+    },
+    "effectUnits": [
+      {
+        "unitId": "mind_strike_wis_dmg",
+        "type": "ability_harm",
+        "targetRole": "primary_target",
+        "ability": "wis",
+        "harmKind": "damage",
+        "dice": "1d4",
+        "savingThrow": {
+          "saveType": "will",
+          "effect": "negates"
+        }
+      }
+    ]
+  }
+}

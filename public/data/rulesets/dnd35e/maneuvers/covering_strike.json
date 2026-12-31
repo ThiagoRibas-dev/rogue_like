@@ -1,0 +1,37 @@
+{
+  "covering_strike": {
+    "id": "covering_strike",
+    "name": "Covering Strike",
+    "sourceOrigin": "non_srd",
+    "discipline": "white_raven",
+    "level": 4,
+    "maneuverType": "boost",
+    "classification": "ex",
+    "actionCost": "swift",
+    "range": "personal",
+    "description": "Foes you strike after initiating this boost cannot make attacks of opportunity for 3 rounds (still threatening normally). A creature can be affected only once per encounter (Tome of Battle p. 90).",
+    "prerequisites": {
+      "type": "and",
+      "children": [
+        { "type": "min_initiator_level", "minLevel": 7 },
+        { "type": "min_discipline_maneuvers", "discipline": "white_raven", "minCount": 1 }
+      ]
+    },
+    "boostProfile": {
+      "duration": "end_of_turn",
+      "weaponStrikeRiders": [
+        {
+          "kind": "apply_status_bundle",
+          "id": "covering_strike_no_aoo",
+          "target": "defender",
+          "statusId": "doused_no_aoo",
+          "displayName": "Covering Strike (No AoO)",
+          "durationRounds": 3,
+          "polarity": "debuff",
+          "suppressTargetAoOImmediately": true,
+          "oncePerEncounterPerTarget": true
+        }
+      ]
+    }
+  }
+}

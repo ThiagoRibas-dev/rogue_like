@@ -1,0 +1,33 @@
+{
+  "swarming_assault": {
+    "id": "swarming_assault",
+    "name": "Swarming Assault",
+    "sourceOrigin": "non_srd",
+    "discipline": "white_raven",
+    "level": 7,
+    "maneuverType": "strike",
+    "classification": "ex",
+    "actionCost": "standard",
+    "range": "melee_attack",
+    "description": "Make a single melee attack against an opponent; if it hits, any ally who threatens your target can immediately make an attack against him (Tome of Battle p. 93).",
+    "prerequisites": {
+      "type": "and",
+      "children": [
+        { "type": "min_initiator_level", "minLevel": 13 },
+        { "type": "min_discipline_maneuvers", "discipline": "white_raven", "minCount": 3 }
+      ]
+    },
+    "strikeProfile": {
+      "bypassesAllDrAndHardness": false,
+      "allowStructuralTarget": false,
+      "reactiveTriggers": [
+        {
+          "kind": "on_hit_allies_free_attack",
+          "maxAllies": 8,
+          "requireFlanking": false,
+          "attackBonus": 0
+        }
+      ]
+    }
+  }
+}

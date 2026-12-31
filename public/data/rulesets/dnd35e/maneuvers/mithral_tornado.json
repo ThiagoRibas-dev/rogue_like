@@ -1,0 +1,25 @@
+{
+  "mithral_tornado": {
+    "id": "mithral_tornado",
+    "name": "Mithral Tornado",
+    "sourceOrigin": "non_srd",
+    "discipline": "iron_heart",
+    "level": 4,
+    "maneuverType": "strike",
+    "classification": "ex",
+    "actionCost": "standard",
+    "range": "melee_attack",
+    "prerequisites": {
+      "type": "min_discipline_maneuvers",
+      "discipline": "iron_heart",
+      "minCount": 2
+    },
+    "description": "Make a melee attack at your highest attack bonus with a +2 bonus against every opponent adjacent to you (Tome of Battle p. 69).",
+    "strikeProfile": {
+      "attackRoutineMode": "single",
+      "multiTargetMode": "all_in_reach",
+      "adjacentOnly": true,
+      "attackBonusAll": 2
+    }
+  }
+}

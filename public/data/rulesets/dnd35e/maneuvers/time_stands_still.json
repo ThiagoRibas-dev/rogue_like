@@ -1,0 +1,24 @@
+{
+  "time_stands_still": {
+    "id": "time_stands_still",
+    "name": "Time Stands Still",
+    "sourceOrigin": "non_srd",
+    "discipline": "diamond_mind",
+    "level": 9,
+    "maneuverType": "strike",
+    "classification": "ex",
+    "actionCost": "full_round",
+    "range": "melee_attack",
+    "description": "Execute two full attack actions in succession as a single full-round action (Tome of Battle p. 66).",
+    "prerequisites": {
+      "type": "min_discipline_maneuvers",
+      "discipline": "diamond_mind",
+      "minCount": 4
+    },
+    "strikeProfile": {
+      "bypassesAllDrAndHardness": false,
+      "allowStructuralTarget": false,
+      "attackRoutineMode": "double_full_attack"
+    }
+  }
+}

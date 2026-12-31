@@ -11,18 +11,26 @@ import { addFloatingText } from '../../../systems/damage.system.ts';
 import { addMessage, MessageLogCategory } from '../../../systems/message.system.ts';
 import { displaceEntityStep } from '../../../systems/movement_displacement.ts';
 import { applyStatusEffect } from '../../../systems/status-effect.system.ts';
-import { ComponentType, type PositionComponent } from '../../../types/components.types.ts';
+import {
+  ComponentType,
+  type EquipmentComponent,
+  type FighterComponent,
+  type ItemComponent,
+  type PositionComponent
+} from '../../../types/components.types.ts';
 import type { EntityId, GameState } from '../../../types/game-state.types.ts';
+import { isHandWieldSlot } from '../../../utils/equipment.ts';
 import { DND35E_FEATURE_TAG, DND35E_MANEUVER_KEY } from '../constants/protocol_keys.constants.ts';
 import { rollD20 } from '../math/dice.ts';
-import { isTargetWithinMeleeReach } from '../spatial/footprint_resolver.ts';
+import { isTargetWithinMeleeReach, measureFootprintToFootprintDistanceFt } from '../spatial/footprint_resolver.ts';
 import { FEET_PER_GRID_SQUARE } from '../spatial/grid_geometry.ts';
 import { getDnD35EntityData } from '../srd_registry.ts';
 import type { SaveType, StatModifier } from '../types/dnd35e.types.ts';
-import type {
-  DnD35CounterKind,
-  DnD35ManeuverCounterProfile,
-  DnD35ManeuverDefinition
+import {
+  getDnD35SystemContent,
+  type DnD35CounterKind,
+  type DnD35ManeuverCounterProfile,
+  type DnD35ManeuverDefinition
 } from '../types/dnd35e_system.types.ts';
 import { computeLeafCounterMeleeAttackBonus, computeLeafCounterSkillBonus } from './maneuver_counter_context.ts';
 
@@ -152,6 +160,51 @@ function resolveCounterSkillBonus(ctx: MartialCounterUnitContext, skillId: strin
     ctx.hooks?.resolveSkillBonus?.(ctx.state, ctx.reactorId, skillId) ??
     computeLeafCounterSkillBonus(ctx.state, ctx.reactorId, skillId, ctx.statModifiers);
   return base + resolveEffectiveCounterFlatBonus(ctx.counterProfile, ctx.initiatorLevel);
+}
+
+function hasEquippedManufacturedWeapon(state: GameState, actorId: EntityId): boolean {
+  const equip = getComponent(state, actorId, ComponentType.Equipment) as EquipmentComponent | undefined;
+  if (!equip) return false;
+  const sysContent = getDnD35SystemContent(state.campaign);
+  for (const slot of equip.slots) {
+    if (!isHandWieldSlot(slot)) continue;
+    if (slot.equippedItem === null) continue;
+    const itemComp = getComponent(state, slot.equippedItem, ComponentType.Item) as ItemComponent | undefined;
+    if (!itemComp) continue;
+    const itemDef = sysContent?.items?.[itemComp.itemId] ?? state.campaign.items[itemComp.itemId];
+    if (!itemDef) continue;
+    const tags = itemDef.tags ?? [];
+    if (tags.includes('natural') || tags.includes('unarmed')) continue;
+    if (itemDef.category === 'weapon' || tags.includes('weapon')) return true;
+  }
+  return false;
+}
+
+function findAdjacentRedirectTarget(state: GameState, reactorId: EntityId, attackerId: EntityId): EntityId | undefined {
+  const rPos = getComponent(state, reactorId, ComponentType.Position) as PositionComponent | undefined;
+  if (!rPos) return undefined;
+  const rW = Math.max(1, rPos.footprintWidth ?? 1);
+  const rH = Math.max(1, rPos.footprintHeight ?? 1);
+  for (const candId of state.entities) {
+    if (candId === reactorId || candId === attackerId) continue;
+    if (getComponent(state, candId, ComponentType.Death) !== undefined) continue;
+    const candFighter = getComponent(state, candId, ComponentType.Fighter) as FighterComponent | undefined;
+    if (!candFighter || candFighter.hp <= 0) continue;
+    const cPos = getComponent(state, candId, ComponentType.Position) as PositionComponent | undefined;
+    if (!cPos) continue;
+    const distFt = measureFootprintToFootprintDistanceFt(
+      rPos.x,
+      rPos.y,
+      rW,
+      rH,
+      cPos.x,
+      cPos.y,
+      Math.max(1, cPos.footprintWidth ?? 1),
+      Math.max(1, cPos.footprintHeight ?? 1)
+    );
+    if (distFt <= FEET_PER_GRID_SQUARE) return candId;
+  }
+  return undefined;
 }
 
 /** Exhaustive polymorphic registry of all 8 Tome of Battle counter execution families. */
@@ -381,14 +434,53 @@ export const MARTIAL_COUNTER_UNITS: Readonly<Record<DnD35CounterKind, MartialCou
   },
   deflect_or_redirect_attack: {
     kind: 'deflect_or_redirect_attack',
-    canTrigger: (ctx) => ctx.attackerId !== undefined,
+    canTrigger: (ctx) => {
+      if (ctx.attackerId === undefined) return false;
+      if (ctx.counterProfile.requireArmedMeleeAttack === true) {
+        return hasEquippedManufacturedWeapon(ctx.state, ctx.attackerId);
+      }
+      return true;
+    },
     execute: (ctx) => {
+      if (ctx.attackerId === undefined) return { state: ctx.state, success: false };
       const actorName = resolveEntityDisplayName(ctx.state, ctx.reactorId, 'Initiator');
-      const next = addMessage(
+      if (ctx.counterProfile.opposedAttackRoll === true) {
+        const reactorBonus =
+          (ctx.hooks?.resolveMeleeAttackBonus?.(ctx.state, ctx.reactorId) ??
+            computeLeafCounterMeleeAttackBonus(ctx.state, ctx.reactorId, ctx.statModifiers)) +
+          resolveEffectiveCounterFlatBonus(ctx.counterProfile, ctx.initiatorLevel);
+        const reactorRoll = rollD20('attack', reactorBonus, ctx.forcedNaturalRoll);
+        const attackerMods = getDnD35EntityData(ctx.state, ctx.attackerId).statModifiers ?? [];
+        const attackerBonus =
+          ctx.hooks?.resolveMeleeAttackBonus?.(ctx.state, ctx.attackerId) ??
+          computeLeafCounterMeleeAttackBonus(ctx.state, ctx.attackerId, attackerMods);
+        const attackerRoll = rollD20('attack', attackerBonus);
+        if (reactorRoll.total <= attackerRoll.total) {
+          const missState = addMessage(
+            ctx.state,
+            `[Counter] ${actorName} fails to deflect with ${ctx.maneuverDef.name} (${reactorRoll.total} vs ${attackerRoll.total}).`,
+            MessageLogCategory.CombatMiss
+          );
+          return { state: missState, success: true, attackNegated: false };
+        }
+      }
+      let next = addMessage(
         ctx.state,
         `[Counter] ${actorName} deflects the incoming attack with ${ctx.maneuverDef.name}!`,
         MessageLogCategory.CombatMiss
       );
+      if (ctx.counterProfile.redirectToAdjacentTarget === true && ctx.hooks?.executeCounterAttack) {
+        const redirectTargetId = findAdjacentRedirectTarget(next, ctx.reactorId, ctx.attackerId);
+        if (redirectTargetId !== undefined) {
+          const targetName = resolveEntityDisplayName(next, redirectTargetId, 'Target');
+          const redirRes = ctx.hooks.executeCounterAttack(next, ctx.reactorId, redirectTargetId);
+          next = addMessage(
+            redirRes.state,
+            `[Counter] ${actorName} redirects the deflected blow into ${targetName} via ${ctx.maneuverDef.name}!`,
+            MessageLogCategory.CombatHit
+          );
+        }
+      }
       return { state: next, success: true, attackNegated: true };
     }
   }

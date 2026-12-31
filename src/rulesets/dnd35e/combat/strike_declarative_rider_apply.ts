@@ -1,15 +1,21 @@
 import { addComponent, getComponent } from '../../../core/ecs/ecs_core.ts';
 import { removeAlternateFormPropertyOverlayLayers } from '../../../core/ecs/property_overlay.ts';
+import { addMessage, MessageLogCategory } from '../../../systems/message.system.ts';
 import { displaceEntityAlongVector } from '../../../systems/movement_displacement.ts';
+import { matchesEntityTagCondition } from '../../../systems/reaction.system.ts';
 import { applyStatusEffect } from '../../../systems/status-effect.system.ts';
 import {
   ComponentType,
   type DamageInstance,
+  type EquipmentComponent,
   type FighterComponent,
   type InteractionChain,
-  type PositionComponent
+  type InventoryComponent,
+  type PositionComponent,
+  type StatusEffectsComponent
 } from '../../../types/components.types.ts';
 import type { EntityId, GameState } from '../../../types/game-state.types.ts';
+import { isHandWieldSlot } from '../../../utils/equipment.ts';
 import type { DnD35EntityDAGResult } from '../cartridge/dnd35e_dag_adapter.ts';
 import { DND35E_IMMUNITY_KEY } from '../constants/protocol_keys.constants.ts';
 import { hasActorImmunity } from '../semantic_tags.ts';
@@ -22,6 +28,151 @@ import { applyDnD35eAbilityLossToActor } from './ability_loss_helper.ts';
 import { applyConditionWithEscalation } from './condition_registry.ts';
 import { evaluateDeclarativeWeaponStrikeRiders } from './declarative_strike_riders.ts';
 import { resolveCombatManeuver } from './maneuvers_conditions.ts';
+
+function applyStatusBundleRider(
+  state: GameState,
+  attackerId: EntityId,
+  defenderId: EntityId,
+  bundle: Extract<DnD35WeaponStrikeRider, { readonly kind: 'apply_status_bundle' }>
+): { readonly state: GameState; readonly riderText: string } {
+  let runningState = state;
+  const recipientId = bundle.target === 'attacker' ? attackerId : defenderId;
+  const immunityStatusId = `immune_rider:${bundle.id}`;
+  if (bundle.oncePerEncounterPerTarget === true) {
+    const recStatuses = getComponent(runningState, recipientId, ComponentType.StatusEffects) as
+      StatusEffectsComponent | undefined;
+    const alreadyImmune =
+      recStatuses?.activeEffects.some(
+        (e) => e.effectId === immunityStatusId && (e.duration > 0 || e.isPermanent === true)
+      ) ?? false;
+    if (alreadyImmune) {
+      return { state: runningState, riderText: '' };
+    }
+  }
+
+  const excludeSourceId = bundle.target === 'attacker' ? defenderId : attackerId;
+  const sourcePath = `rider:${bundle.id}/${bundle.statusId}`;
+  const recDnd = getDnD35EntityData(runningState, recipientId);
+  const addedMods: StatModifier[] = bundle.modifiers.map((m) => ({
+    targetStat: m.target,
+    value: m.value,
+    ...(m.valueFormula !== undefined ? { valueFormula: m.valueFormula } : {}),
+    bonusType: m.type,
+    sourceId: `${bundle.statusId}:${m.id}`,
+    sourcePath,
+    origin: 'ex',
+    ...(m.effectTags !== undefined ? { effectTags: m.effectTags } : {}),
+    ...(m.condition !== undefined ? { condition: m.condition } : {}),
+    ...(bundle.excludeSourceActorFromTargetGrants ? { excludeSourceEntityId: excludeSourceId } : {})
+  }));
+  const existingModsFiltered = (recDnd.statModifiers ?? []).filter((m) => m.sourcePath !== sourcePath);
+  const existingTempDrFiltered = (recDnd.temporaryDamageReductions ?? []).filter((d) => d.sourcePath !== sourcePath);
+  const nextTempDr = bundle.damageReduction
+    ? [
+        ...existingTempDrFiltered,
+        {
+          sourcePath,
+          amount: bundle.damageReduction.amount,
+          bypassTags: bundle.damageReduction.bypassTags,
+          ...(bundle.damageReduction.requireAllTags !== undefined
+            ? { requireAllTags: bundle.damageReduction.requireAllTags }
+            : {})
+        }
+      ]
+    : existingTempDrFiltered;
+  const { temporaryDamageReductions: _prevTempDr, ...recDndBase } = recDnd;
+  void _prevTempDr;
+  const nextRecDnd = {
+    ...recDndBase,
+    ...(addedMods.length > 0 || existingModsFiltered.length !== (recDnd.statModifiers ?? []).length
+      ? { statModifiers: [...existingModsFiltered, ...addedMods] }
+      : {}),
+    ...(nextTempDr.length > 0 ? { temporaryDamageReductions: nextTempDr } : {})
+  };
+  runningState = setDnD35EntityData(runningState, recipientId, nextRecDnd);
+
+  if (bundle.suppressTargetAoOImmediately === true && bundle.target === 'defender') {
+    const defDndNow = getDnD35EntityData(runningState, defenderId);
+    if (defDndNow.actionBudget) {
+      runningState = setDnD35EntityData(runningState, defenderId, {
+        ...defDndNow,
+        actionBudget: { ...defDndNow.actionBudget, aooRemaining: 0, unlimitedAoO: false }
+      });
+    }
+  }
+
+  runningState = applyStatusEffect(
+    runningState,
+    recipientId,
+    bundle.statusId,
+    bundle.durationRounds,
+    attackerId,
+    undefined,
+    {
+      displayName: bundle.displayName ?? bundle.statusId,
+      sourcePath,
+      polarity: bundle.polarity,
+      replaceExisting: true,
+      ...(bundle.grantedTags.length > 0 ? { grantedTags: bundle.grantedTags } : {})
+    }
+  );
+  if (bundle.oncePerEncounterPerTarget === true) {
+    runningState = applyStatusEffect(runningState, recipientId, immunityStatusId, 100, attackerId, undefined, {
+      displayName: `Rider Immunity (${bundle.id})`,
+      polarity: 'debuff',
+      isPermanent: false,
+      replaceExisting: true
+    });
+  }
+  return { state: runningState, riderText: ` [${(bundle.displayName ?? bundle.statusId).toUpperCase()}]` };
+}
+
+/**
+ * Evaluates and applies declarative `apply_status_bundle` weapon strike riders flagged with
+ * `triggerOnMiss: true` when a strike misses.
+ */
+export function applyMissOnlyDeclarativeWeaponRiders(params: {
+  readonly state: GameState;
+  readonly attackerId: EntityId;
+  readonly defenderId: EntityId;
+  readonly attackerSelfTags: ReadonlyArray<string>;
+  readonly defenderSelfTags: ReadonlyArray<string>;
+  readonly strikeWeaponTags: ReadonlyArray<string>;
+  readonly effectTags?: ReadonlyArray<string> | undefined;
+  readonly attackerWeaponRiders: ReadonlyArray<DnD35WeaponStrikeRider>;
+}): GameState {
+  let runningState = params.state;
+  const effTags = params.effectTags ?? params.strikeWeaponTags;
+  for (const rider of params.attackerWeaponRiders) {
+    if (rider.kind !== 'apply_status_bundle' || rider.triggerOnMiss !== true) continue;
+    if (
+      rider.weaponCondition &&
+      !matchesEntityTagCondition(
+        rider.weaponCondition,
+        params.defenderSelfTags,
+        params.strikeWeaponTags,
+        params.attackerSelfTags
+      )
+    ) {
+      continue;
+    }
+    if (
+      rider.attackerCondition &&
+      !matchesEntityTagCondition(rider.attackerCondition, params.defenderSelfTags, effTags, params.attackerSelfTags)
+    ) {
+      continue;
+    }
+    if (
+      rider.targetCondition &&
+      !matchesEntityTagCondition(rider.targetCondition, params.defenderSelfTags, effTags, params.attackerSelfTags)
+    ) {
+      continue;
+    }
+    const applied = applyStatusBundleRider(runningState, params.attackerId, params.defenderId, rider);
+    runningState = applied.state;
+  }
+  return runningState;
+}
 
 /**
  * Evaluates declarative weapon strike riders (`aligned_damage`, `crit_bonus_dice`, `knockback_on_hit`,
@@ -256,62 +407,75 @@ export function applyDeclarativeWeaponStrikeRidersOnHit(params: {
   }
 
   for (const bundle of riderEval.appliedStatusBundles) {
-    const recipientId = bundle.target === 'attacker' ? attackerId : defenderId;
-    const sourcePath = `rider:${bundle.id}/${bundle.statusId}`;
-    const recDnd = getDnD35EntityData(runningState, recipientId);
-    const addedMods: StatModifier[] = bundle.modifiers.map((m) => ({
-      targetStat: m.target,
-      value: m.value,
-      ...(m.valueFormula !== undefined ? { valueFormula: m.valueFormula } : {}),
-      bonusType: m.type,
-      sourceId: `${bundle.statusId}:${m.id}`,
-      sourcePath,
-      origin: 'ex',
-      ...(m.effectTags !== undefined ? { effectTags: m.effectTags } : {}),
-      ...(m.condition !== undefined ? { condition: m.condition } : {}),
-      ...(bundle.excludeSourceActorFromTargetGrants ? { excludeSourceEntityId: attackerId } : {})
-    }));
-    const existingModsFiltered = (recDnd.statModifiers ?? []).filter((m) => m.sourcePath !== sourcePath);
-    const existingTempDrFiltered = (recDnd.temporaryDamageReductions ?? []).filter((d) => d.sourcePath !== sourcePath);
-    const nextTempDr = bundle.damageReduction
-      ? [
-          ...existingTempDrFiltered,
-          {
-            sourcePath,
-            amount: bundle.damageReduction.amount,
-            bypassTags: bundle.damageReduction.bypassTags,
-            ...(bundle.damageReduction.requireAllTags !== undefined
-              ? { requireAllTags: bundle.damageReduction.requireAllTags }
-              : {})
-          }
-        ]
-      : existingTempDrFiltered;
-    const { temporaryDamageReductions: _prevTempDr, ...recDndBase } = recDnd;
-    void _prevTempDr;
-    const nextRecDnd = {
-      ...recDndBase,
-      ...(addedMods.length > 0 || existingModsFiltered.length !== (recDnd.statModifiers ?? []).length
-        ? { statModifiers: [...existingModsFiltered, ...addedMods] }
-        : {}),
-      ...(nextTempDr.length > 0 ? { temporaryDamageReductions: nextTempDr } : {})
-    };
-    runningState = setDnD35EntityData(runningState, recipientId, nextRecDnd);
-    runningState = applyStatusEffect(
-      runningState,
-      recipientId,
-      bundle.statusId,
-      bundle.durationRounds,
-      attackerId,
-      undefined,
-      {
-        displayName: bundle.displayName ?? bundle.statusId,
-        sourcePath,
-        polarity: bundle.polarity,
-        replaceExisting: true,
-        ...(bundle.grantedTags.length > 0 ? { grantedTags: bundle.grantedTags } : {})
+    if (bundle.triggerOnMiss === true) continue;
+    const applied = applyStatusBundleRider(runningState, attackerId, defenderId, bundle);
+    runningState = applied.state;
+    riderText += applied.riderText;
+  }
+
+  const damageDealt = newInstances.reduce((sum, inst) => sum + inst.amount, 0);
+  for (const rider of attackerWeaponRiders) {
+    if (rider.kind !== 'opposed_disarm') continue;
+    if (getComponent(runningState, defenderId, ComponentType.Death) !== undefined) break;
+    if (rider.requireDamageDealt && damageDealt <= 0) continue;
+    if (
+      rider.weaponCondition &&
+      !matchesEntityTagCondition(rider.weaponCondition, defenderSelfTags, strikeWeaponTags, attackerEval.selfTags)
+    ) {
+      continue;
+    }
+    const atkAbilityMods = attackerEval.dagResult.effectiveAbilityModifiers;
+    const defAbilityMods = defenderEval.dagResult.effectiveAbilityModifiers;
+    const disarmRes = resolveCombatManeuver({
+      maneuver: 'disarm',
+      attackerSize: attackerEval.dagResult.effectiveSize,
+      defenderSize: defenderEval.dagResult.effectiveSize,
+      attackerBab: attackerEval.dagResult.effectiveBab ?? 0,
+      defenderBab: defenderEval.dagResult.effectiveBab ?? 0,
+      attackerStrMod: atkAbilityMods.str,
+      defenderStrOrDexMod: Math.max(defAbilityMods.str, defAbilityMods.dex),
+      attackerTouchAttackBonus: attackerEval.dagResult.attackBonus,
+      defenderTouchAC: defenderEval.dagResult.acBreakdown.touchAC,
+      hasImprovedManeuverFeat: !rider.provokesAoO,
+      overrides: {
+        bypassesTouchAttack: true,
+        provokesAoO: rider.provokesAoO,
+        opposedBonus: rider.checkBonus,
+        ...(rider.noCounterDisarm ? { canBeCounterTripped: false } : {})
+      },
+      attackerStatModifiers: attackerEval.statModifiers,
+      defenderStatModifiers: defenderEval.statModifiers,
+      attackerSelfTags: attackerEval.selfTags,
+      defenderSelfTags,
+      attackerRuleOverrides: attackerEval.ruleOverrides,
+      ...(forcedRiderSaveRoll !== undefined ? { forcedOpposedRolls: { rollA: forcedRiderSaveRoll, rollB: 1 } } : {})
+    });
+    if (!disarmRes.opposedSuccess) continue;
+    const defEq = getComponent(runningState, defenderId, ComponentType.Equipment) as EquipmentComponent | undefined;
+    if (!defEq) continue;
+    const mainHandIdx = defEq.slots.findIndex((s) => isHandWieldSlot(s) && s.equippedItem !== null);
+    if (mainHandIdx < 0) continue;
+    const disarmedItemId = defEq.slots[mainHandIdx]!.equippedItem;
+    if (disarmedItemId === null) continue;
+    const nextSlots = defEq.slots.map((s, idx) => (idx === mainHandIdx ? { ...s, equippedItem: null } : s));
+    runningState = addComponent(runningState, defenderId, { ...defEq, slots: nextSlots });
+    const defInv = getComponent(runningState, defenderId, ComponentType.Inventory) as InventoryComponent | undefined;
+    if (defInv) {
+      if (!defInv.items.includes(disarmedItemId)) {
+        runningState = addComponent(runningState, defenderId, {
+          ...defInv,
+          items: [...defInv.items, disarmedItemId]
+        });
       }
-    );
-    riderText += ` [${(bundle.displayName ?? bundle.statusId).toUpperCase()}]`;
+    } else {
+      runningState = addComponent(runningState, defenderId, {
+        type: ComponentType.Inventory,
+        items: [disarmedItemId],
+        baseCapacity: 20
+      });
+    }
+    runningState = addMessage(runningState, 'Defender is disarmed!', MessageLogCategory.CombatHit);
+    riderText += ' [DISARMED]';
   }
 
   for (const trip of riderEval.tripThrows) {

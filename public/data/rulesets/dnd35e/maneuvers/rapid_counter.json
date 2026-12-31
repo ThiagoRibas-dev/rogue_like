@@ -1,0 +1,18 @@
+{
+  "rapid_counter": {
+    "id": "rapid_counter",
+    "name": "Rapid Counter",
+    "sourceOrigin": "non_srd",
+    "discipline": "diamond_mind",
+    "level": 5,
+    "maneuverType": "counter",
+    "classification": "ex",
+    "actionCost": "immediate",
+    "range": "personal",
+    "description": "When a foe provokes an attack of opportunity from you, make an immediate melee attack against that foe without spending your normal attack of opportunity (Tome of Battle p. 65).",
+    "counterProfile": {
+      "counterKind": "counter_melee_strike",
+      "triggerWindows": ["on_enemy_provokes_aoo"]
+    }
+  }
+}

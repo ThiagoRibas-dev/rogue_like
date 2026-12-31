@@ -1,0 +1,25 @@
+{
+  "iron_heart_focus": {
+    "id": "iron_heart_focus",
+    "name": "Iron Heart Focus",
+    "sourceOrigin": "non_srd",
+    "discipline": "iron_heart",
+    "level": 5,
+    "maneuverType": "counter",
+    "classification": "ex",
+    "actionCost": "immediate",
+    "range": "personal",
+    "prerequisites": {
+      "type": "min_discipline_maneuvers",
+      "discipline": "iron_heart",
+      "minCount": 2
+    },
+    "description": "As an immediate action, reroll a saving throw you have just made. You must accept the result of the second roll even if it is lower (Tome of Battle p. 68).",
+    "counterProfile": {
+      "counterKind": "reroll_attack_or_save",
+      "triggerWindows": ["on_any_save", "on_will_save", "on_fort_save", "on_ref_save"],
+      "rerollRollKind": "save",
+      "rerollResolutionMode": "replace"
+    }
+  }
+}

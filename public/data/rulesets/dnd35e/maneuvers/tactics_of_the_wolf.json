@@ -1,0 +1,52 @@
+{
+  "tactics_of_the_wolf": {
+    "id": "tactics_of_the_wolf",
+    "name": "Tactics of the Wolf",
+    "sourceOrigin": "non_srd",
+    "discipline": "white_raven",
+    "level": 3,
+    "maneuverType": "stance",
+    "classification": "ex",
+    "actionCost": "swift",
+    "range": "personal",
+    "description": "When flanking a foe, you and allies who flank the enemy with you gain a bonus on damage rolls against that opponent equal to 1/2 your initiator level (Tome of Battle p. 93).",
+    "prerequisites": {
+      "type": "and",
+      "children": [
+        { "type": "min_initiator_level", "minLevel": 5 },
+        { "type": "min_discipline_maneuvers", "discipline": "white_raven", "minCount": 1 }
+      ]
+    },
+    "stanceProfile": {
+      "modifiers": [],
+      "ruleOverrides": [],
+      "grantedTags": [
+        "stance:tactics_of_the_wolf"
+      ],
+      "passiveAura": {
+        "auraId": "tactics_of_the_wolf_aura",
+        "radiusFt": 30,
+        "includeSelf": true,
+        "recipientScope": "allies",
+        "modifiers": [
+          {
+            "id": "totw_flank_dmg",
+            "target": "damage",
+            "value": 0,
+            "valueFormula": {
+              "kind": "initiator_level",
+              "multiplier": 0.5
+            },
+            "type": "untyped",
+            "condition": {
+              "targetTagsAny": [
+                "target:flanked"
+              ]
+            }
+          }
+        ],
+        "grantedTags": []
+      }
+    }
+  }
+}

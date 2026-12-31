@@ -1,0 +1,32 @@
+{
+  "lightning_throw": {
+    "id": "lightning_throw",
+    "name": "Lightning Throw",
+    "sourceOrigin": "non_srd",
+    "discipline": "iron_heart",
+    "level": 8,
+    "maneuverType": "strike",
+    "classification": "ex",
+    "actionCost": "standard",
+    "range": "fixed",
+    "rangeFt": 30,
+    "aoeShape": "line",
+    "aoeRadiusFt": 30,
+    "saveType": "ref",
+    "saveEffect": "half",
+    "prerequisites": {
+      "type": "min_discipline_maneuvers",
+      "discipline": "iron_heart",
+      "minCount": 2
+    },
+    "description": "Hurl your melee weapon in a 30-foot line, dealing normal melee damage plus 12d6 damage to each creature in the area (Reflex half, DC equal to your attack roll). Your weapon automatically returns at the end of the round (Tome of Battle p. 68).",
+    "strikeProfile": {
+      "aoeDamageDice": "12d6",
+      "aoeSaveType": "ref",
+      "aoeSaveEffect": "half",
+      "aoeExcludeAllyTags": true,
+      "aoeUseMeleeAttackRollAsReflexDc": true,
+      "aoeIncludeFullWeaponDamage": true
+    }
+  }
+}

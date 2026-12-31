@@ -216,7 +216,9 @@ function executeBoostUnit(ctx: ManeuverTypeExecutionContext): ManeuverInitiation
   ).totalBab;
 
   const rawBoostDuration = boostProfile?.duration ?? 'end_of_turn';
-  const normalizedDuration = rawBoostDuration === 'end_of_turn' ? '1 round' : rawBoostDuration;
+  const normalizedDuration =
+    rawBoostDuration === 'end_of_turn' ? '1 round' : rawBoostDuration === 'encounter' ? '10 minutes' : rawBoostDuration;
+  const fallbackDurationRounds = rawBoostDuration === 'encounter' ? 100 : 1;
   const mergedEffectBundle =
     boostProfile?.effectBundle !== undefined
       ? {
@@ -294,7 +296,7 @@ function executeBoostUnit(ctx: ManeuverTypeExecutionContext): ManeuverInitiation
       );
       nextState = addComponent(nextState, tid, { ...statusComp, activeEffects: updatedEffects });
     } else {
-      nextState = applyStatusEffect(nextState, tid, statusId, 1, actorId, undefined, {
+      nextState = applyStatusEffect(nextState, tid, statusId, fallbackDurationRounds, actorId, undefined, {
         displayName: maneuverDef.name,
         ...(boostProfile?.statusSummary ? { summary: boostProfile.statusSummary } : {}),
         polarity: 'buff',

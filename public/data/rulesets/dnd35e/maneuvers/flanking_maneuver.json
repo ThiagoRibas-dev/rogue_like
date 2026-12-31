@@ -1,0 +1,33 @@
+{
+  "flanking_maneuver": {
+    "id": "flanking_maneuver",
+    "name": "Flanking Maneuver",
+    "sourceOrigin": "non_srd",
+    "discipline": "white_raven",
+    "level": 5,
+    "maneuverType": "strike",
+    "classification": "ex",
+    "actionCost": "standard",
+    "range": "melee_attack",
+    "description": "Make a melee attack against a flanked opponent. If your attack hits, any ally flanking that foe who can see you can immediately make a melee attack against that creature (Tome of Battle p. 91).",
+    "prerequisites": {
+      "type": "and",
+      "children": [
+        { "type": "min_initiator_level", "minLevel": 9 },
+        { "type": "min_discipline_maneuvers", "discipline": "white_raven", "minCount": 2 }
+      ]
+    },
+    "strikeProfile": {
+      "bypassesAllDrAndHardness": false,
+      "allowStructuralTarget": false,
+      "reactiveTriggers": [
+        {
+          "kind": "on_hit_allies_free_attack",
+          "maxAllies": 8,
+          "requireFlanking": true,
+          "attackBonus": 0
+        }
+      ]
+    }
+  }
+}

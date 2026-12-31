@@ -684,6 +684,11 @@ export const DnD35SpellEffectUnitSchema = z.discriminatedUnion('type', [
     includeConditions: z.boolean().default(true),
     includeDebuffStatuses: z.boolean().default(true),
     excludeInstantaneousOrPermanent: z.boolean().default(true)
+  }),
+  SpellEffectUnitBaseSchema.extend({
+    type: z.literal('ally_immediate_attack_or_move'),
+    excludeSelf: z.boolean().default(true),
+    maxAllies: z.number().int().positive().default(8)
   })
 ]);
 export type DnD35SpellEffectUnit = z.infer<typeof DnD35SpellEffectUnitSchema>;

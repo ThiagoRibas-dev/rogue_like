@@ -1,0 +1,29 @@
+{
+  "scything_blade": {
+    "id": "scything_blade",
+    "name": "Scything Blade",
+    "sourceOrigin": "non_srd",
+    "discipline": "iron_heart",
+    "level": 7,
+    "maneuverType": "boost",
+    "classification": "ex",
+    "actionCost": "swift",
+    "range": "personal",
+    "prerequisites": {
+      "type": "min_discipline_maneuvers",
+      "discipline": "iron_heart",
+      "minCount": 3
+    },
+    "description": "If your first melee attack this turn hits, immediately make a free attack at your highest attack bonus against a different threatened enemy (once per initiation) (Tome of Battle p. 69).",
+    "boostProfile": {
+      "duration": "end_of_turn",
+      "targetScope": "self",
+      "reactiveTriggers": [
+        {
+          "kind": "on_first_melee_hit_free_attack_other_target",
+          "maxPerInitiation": 1
+        }
+      ]
+    }
+  }
+}

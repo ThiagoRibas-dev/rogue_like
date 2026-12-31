@@ -1,0 +1,21 @@
+{
+  "action_before_thought": {
+    "id": "action_before_thought",
+    "name": "Action Before Thought",
+    "sourceOrigin": "non_srd",
+    "discipline": "diamond_mind",
+    "level": 2,
+    "maneuverType": "counter",
+    "classification": "ex",
+    "actionCost": "immediate",
+    "range": "personal",
+    "description": "Make a Concentration check in place of a Reflex saving throw; a natural 1 does not automatically fail (Tome of Battle p. 62).",
+    "counterProfile": {
+      "counterKind": "skill_replaces_save",
+      "triggerWindows": ["on_ref_save"],
+      "skillId": "concentration",
+      "replacesSaveType": "ref",
+      "allowAutoFailOnOne": false
+    }
+  }
+}

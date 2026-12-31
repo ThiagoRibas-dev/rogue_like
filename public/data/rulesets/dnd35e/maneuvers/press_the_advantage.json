@@ -1,0 +1,35 @@
+{
+  "press_the_advantage": {
+    "id": "press_the_advantage",
+    "name": "Press the Advantage",
+    "sourceOrigin": "non_srd",
+    "discipline": "white_raven",
+    "level": 5,
+    "maneuverType": "stance",
+    "classification": "ex",
+    "actionCost": "swift",
+    "range": "personal",
+    "description": "While in this stance, you can take a second 5-foot step immediately after your first 5-foot step for the round without provoking attacks of opportunity (Tome of Battle p. 92).",
+    "prerequisites": {
+      "type": "and",
+      "children": [
+        { "type": "min_initiator_level", "minLevel": 9 },
+        { "type": "min_discipline_maneuvers", "discipline": "white_raven", "minCount": 2 }
+      ]
+    },
+    "stanceProfile": {
+      "modifiers": [
+        {
+          "id": "press_the_advantage_extra_5ft",
+          "target": "extra_five_foot_steps_per_round",
+          "value": 1,
+          "type": "untyped"
+        }
+      ],
+      "ruleOverrides": [],
+      "grantedTags": [
+        "stance:press_the_advantage"
+      ]
+    }
+  }
+}

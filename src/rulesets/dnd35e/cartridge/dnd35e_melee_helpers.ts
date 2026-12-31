@@ -129,7 +129,13 @@ export function prepareMeleeAttackCombatantsAndBudget(params: {
   readonly forceSingleStrike: boolean | undefined;
   readonly dualWeaponStrike?: boolean | undefined;
   readonly attackRoutineMode?:
-    'single' | 'dual_weapon' | 'full_attack' | 'double_full_attack' | 'iterative_avalanche' | undefined;
+    | 'single'
+    | 'dual_weapon'
+    | 'full_attack'
+    | 'double_full_attack'
+    | 'two_highest_bab'
+    | 'iterative_avalanche'
+    | undefined;
   readonly skipActionBudgetCheck: boolean | undefined;
   readonly attackerEffectTags?: ReadonlyArray<string> | undefined;
   readonly defenderEffectTags?: ReadonlyArray<string> | undefined;
@@ -253,6 +259,9 @@ export function prepareMeleeAttackCombatantsAndBudget(params: {
   let strikes: ReadonlyArray<DnD35ResolvedStrikeProfile>;
   if (effectiveMode === 'double_full_attack') {
     strikes = [...attackerEval.attackRoutine.strikes, ...attackerEval.attackRoutine.strikes];
+  } else if (effectiveMode === 'two_highest_bab') {
+    const primaryStrike = attackerEval.attackRoutine.strikes[0];
+    strikes = primaryStrike ? [primaryStrike, primaryStrike] : [];
   } else if (effectiveMode === 'full_attack') {
     strikes = attackerEval.attackRoutine.strikes;
   } else if (effectiveMode === 'iterative_avalanche') {

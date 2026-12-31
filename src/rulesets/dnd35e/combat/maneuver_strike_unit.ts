@@ -4,25 +4,37 @@
  */
 
 import { getComponent } from '../../../core/ecs/ecs_core.ts';
+import { resolveEntityDisplayName } from '../../../core/ecs/ecs_display.ts';
 import { addMessage, MessageLogCategory } from '../../../systems/message.system.ts';
 import { expendTacticalDeckCard } from '../../../systems/tactical_deck.system.ts';
+import { applyStatusEffect } from '../../../systems/status-effect.system.ts';
 import {
   ComponentType,
+  type EquipmentComponent,
   type FighterComponent,
+  type ItemComponent,
   type PositionComponent,
   type StructuralComponent
 } from '../../../types/components.types.ts';
+import type { EntityId, GameState } from '../../../types/game-state.types.ts';
 import { IntentType } from '../../../types/intents/intent.enum.ts';
 import { commitCapabilityActionCost, type CapabilityActionCost } from '../capabilities/capability_action_economy.ts';
 import { executeUnifiedCapabilityEffects } from '../capabilities/capability_effect_bridge.ts';
 import { processDnD35eDamage, resolveDnD35eMeleeAttack } from '../cartridge/dnd35e_combat_adapter.ts';
 import { evaluateDnD35eEntityDAG } from '../cartridge/dnd35e_dag_adapter.ts';
 import { DND35E_MANEUVER_KEY, DR_BYPASS_KEY } from '../constants/protocol_keys.constants.ts';
+import { classifyDnD35eItemRole } from '../equipment/item_role.ts';
+import { isHandWieldSlot } from '../../../utils/equipment.ts';
+import { evaluateDiceExpression, rollD20 } from '../math/dice.ts';
 import { isOriginSuppressedByAntimagic } from '../modifiers/capability_units.ts';
+import { revokeModifiersByPathPrefix } from '../modifiers/provenance.ts';
 import { aggregateProgressionChassis } from '../progression.ts';
 import { isTargetWithinMeleeReach } from '../spatial/footprint_resolver.ts';
+import { getDnD35EntityData, getDnD35ItemDefinition, setDnD35EntityData } from '../srd_registry.ts';
+import type { StatModifier } from '../types/dnd35e.types.ts';
 import { resolveAoESaveTargetIds } from './aoe_save_payload_engine.ts';
 import { executeDnD35eChargeAction } from './charge_resolver.ts';
+import { resolveActorSavingThrow } from './saving_throw_resolver.ts';
 import type { StrikeManeuverOverlay } from './strike_on_hit_effects.ts';
 import {
   executeManeuverRangedTouchStrike,
@@ -41,6 +53,41 @@ import {
 } from './maneuver_initiation_helpers.ts';
 
 const AOE_MANEUVER_SHAPES: ReadonlySet<string> = new Set(['cone', 'line', 'burst', 'spread', 'emanation', 'cylinder']);
+const SIMPLE_DICE_EXPR_REGEX = /^(\d+d\d+(?:kh\d+)?)(?:([+-])(\d+))?$/i;
+
+function combineDiceWithFlatBonus(baseDice: string | undefined, extraFlat: number): string {
+  const flat = Math.max(0, extraFlat);
+  if (!baseDice) return String(Math.max(1, flat));
+  if (flat === 0) return baseDice;
+  const trimmed = baseDice.replace(/\s+/g, '');
+  const match = SIMPLE_DICE_EXPR_REGEX.exec(trimmed);
+  if (!match) return trimmed;
+  const dicePart = match[1]!;
+  const existingSign = match[2] === '-' ? -1 : 1;
+  const existingConst = match[3] !== undefined ? Number.parseInt(match[3], 10) : 0;
+  const combined = existingSign * existingConst + flat;
+  if (combined === 0) return dicePart;
+  return combined > 0 ? `${dicePart}+${combined}` : `${dicePart}${combined}`;
+}
+
+function hasEquippedManufacturedWeapon(state: Readonly<GameState>, entityId: EntityId): boolean {
+  const eq = getComponent(state, entityId, ComponentType.Equipment) as EquipmentComponent | undefined;
+  if (!eq) return false;
+  for (const slot of eq.slots) {
+    if (!isHandWieldSlot(slot)) continue;
+    if (slot.equippedItem === null) continue;
+    const itemComp = getComponent(state, slot.equippedItem, ComponentType.Item) as ItemComponent | undefined;
+    if (!itemComp) continue;
+    const itemDef = getDnD35ItemDefinition(state.campaign, itemComp.itemId);
+    const role = classifyDnD35eItemRole(itemDef, slot.slotType);
+    if (!role.isWeapon) continue;
+    const tags = itemDef?.tags ?? [];
+    if (tags.includes('unarmed') || tags.includes('natural')) continue;
+    if (itemComp.itemId === 'unarmed' || itemComp.itemId === 'unarmed_strike') continue;
+    return true;
+  }
+  return false;
+}
 
 function executeAoEStrike(
   ctx: ManeuverTypeExecutionContext,
@@ -54,14 +101,43 @@ function executeAoEStrike(
   const actorEval = evaluateDnD35eEntityDAG(state, actorId);
   const saveDcBonus = resolveManeuverStatBonus(actorEval, 'maneuver_save_dc', strikeTags);
   const abilityMod = resolveManeuverSaveAbilityMod(actorEval, maneuverDef.saveDcAbility);
-  const saveDc = 10 + maneuverDef.level + abilityMod + saveDcBonus + (strikeProfile?.aoeSaveDcBonus ?? 0);
+  const totalBab = aggregateProgressionChassis(
+    rawDnd.tracks,
+    actorEval?.dagResult.effectiveAbilityModifiers.con ?? 0,
+    rawDnd.levelAdjustment ?? 0
+  ).totalBab;
+  const primaryStrike = actorEval?.attackRoutine.strikes[0];
+
+  let runningState = state;
+  let saveDc = 10 + maneuverDef.level + abilityMod + saveDcBonus + (strikeProfile?.aoeSaveDcBonus ?? 0);
+  if (strikeProfile?.aoeUseMeleeAttackRollAsReflexDc === true) {
+    const atkBonus = primaryStrike?.attackBonus ?? totalBab;
+    const atkRoll = rollD20('attack', atkBonus, options?.forcedAttackRoll);
+    saveDc = atkRoll.total;
+    const atkName = resolveEntityDisplayName(runningState, actorId, 'Initiator');
+    runningState = addMessage(
+      runningState,
+      `${atkName} hurls their weapon with ${maneuverDef.name} (attack roll ${atkRoll.naturalRoll}+${atkBonus}=${atkRoll.total} as Reflex DC) and catches it as it returns!`,
+      MessageLogCategory.CombatHit
+    );
+  }
+
+  let effectiveAoeDamageDice = strikeProfile?.aoeDamageDice;
+  if (strikeProfile?.aoeIncludeFullWeaponDamage === true && primaryStrike) {
+    const weaponRollTotal = Math.max(1, evaluateDiceExpression(primaryStrike.weaponDice).total);
+    const weaponFlatBonus =
+      primaryStrike.strDamageBonus + primaryStrike.doctrineDamageBonus + primaryStrike.flatDamageBonus;
+    const fullWeaponDamage = Math.max(1, weaponRollTotal + weaponFlatBonus);
+    effectiveAoeDamageDice = combineDiceWithFlatBonus(strikeProfile?.aoeDamageDice, fullWeaponDamage);
+  }
+
   const aoeShape = maneuverDef.aoeShape ?? 'cone';
   const aoeRangeFt = maneuverDef.aoeRadiusFt ?? 30;
-  const actorPos = (getComponent(state, actorId, ComponentType.Position) as PositionComponent | undefined) ?? {
+  const actorPos = (getComponent(runningState, actorId, ComponentType.Position) as PositionComponent | undefined) ?? {
     x: 0,
     y: 0
   };
-  let targetIds = resolveAoESaveTargetIds(state, {
+  let targetIds = resolveAoESaveTargetIds(runningState, {
     attackerId: actorId,
     shape: aoeShape,
     rangeFt: aoeRangeFt,
@@ -70,20 +146,15 @@ function executeAoEStrike(
     ...(strikeProfile?.aoeExcludeAllyTags === true ? { excludeAllies: true } : {})
   });
   if (strikeProfile?.aoeExcludeAllyTags === true) {
-    targetIds = targetIds.filter((tid) => tid !== actorId && isHostile(state, actorId, tid));
+    targetIds = targetIds.filter((tid) => tid !== actorId && isHostile(runningState, actorId, tid));
   }
   const saveType = strikeProfile?.aoeSaveType ?? maneuverDef.saveType ?? 'ref';
   const rawSaveEffect = strikeProfile?.aoeSaveEffect ?? maneuverDef.saveEffect ?? 'half';
   const saveEffect: 'negates' | 'half' | 'partial' | 'none' = rawSaveEffect === 'none' ? 'none' : rawSaveEffect;
-  const totalBab = aggregateProgressionChassis(
-    rawDnd.tracks,
-    actorEval?.dagResult.effectiveAbilityModifiers.con ?? 0,
-    rawDnd.levelAdjustment ?? 0
-  ).totalBab;
   const damageTags = Array.from(new Set([...(maneuverDef.descriptors ?? []), 'maneuver', ...strikeTags]));
 
   const unifiedRes = executeUnifiedCapabilityEffects({
-    state,
+    state: runningState,
     casterId: actorId,
     casterLevel: initiatorLevel,
     targetPos: options?.targetPos ?? actorPos,
@@ -106,18 +177,18 @@ function executeAoEStrike(
       effectUnits: maneuverDef.effectUnits ?? [],
       tags: damageTags
     },
-    castId: `${DND35E_MANEUVER_KEY.EffectPrefixManeuver}${maneuverDef.id}:${state.globalTurn}`,
+    castId: `${DND35E_MANEUVER_KEY.EffectPrefixManeuver}${maneuverDef.id}:${runningState.globalTurn}`,
     effectiveSaveDc: saveDc,
     casterAbilityMod: abilityMod,
     totalBab,
     ...(actorEval?.statModifiers !== undefined ? { casterStatModifiers: actorEval.statModifiers } : {}),
     casterSelfTags: actorEval?.selfTags ?? ctx.selfTags,
     ...(options?.forcedSaveRoll !== undefined ? { forcedSaveRoll: options.forcedSaveRoll } : {}),
-    ...(strikeProfile?.aoeDamageDice !== undefined
+    ...(effectiveAoeDamageDice !== undefined
       ? {
           aoeSavePayload: {
-            damageDice: strikeProfile.aoeDamageDice,
-            damageTypes: [strikeProfile.aoeDamageType ?? 'fire'],
+            damageDice: effectiveAoeDamageDice,
+            damageTypes: [strikeProfile?.aoeDamageType ?? primaryStrike?.weaponDamageType ?? 'fire'],
             damageTags,
             saveType,
             saveEffect,
@@ -203,6 +274,15 @@ export function executeStrikeUnit(ctx: ManeuverTypeExecutionContext): ManeuverIn
     }
   }
 
+  if (strikeProfile?.targetManufacturedWeaponOnly === true && !hasEquippedManufacturedWeapon(state, targetEntityId)) {
+    return blockManeuverInitiation(
+      state,
+      actorId,
+      'No Manufactured Weapon',
+      `${maneuverDef.name}: target is not wielding a manufactured weapon.`
+    );
+  }
+
   if (strikeProfile?.dualWeaponStrike?.requireTwoWeapons) {
     const hasPrimary = attackerEval?.attackRoutine.strikes.some((s) => s.attackSource === 'manufactured_primary');
     const hasOffhand = attackerEval?.attackRoutine.strikes.some((s) => s.attackSource === 'manufactured_offhand');
@@ -214,6 +294,87 @@ export function executeStrikeUnit(ctx: ManeuverTypeExecutionContext): ManeuverIn
         `${maneuverDef.name}: requires wielding a weapon in each hand.`
       );
     }
+  }
+
+  if (strikeProfile?.targetManufacturedWeaponOnly === true) {
+    const primaryStrike = attackerEval?.attackRoutine.strikes[0];
+    const defenderEval = evaluateDnD35eEntityDAG(state, targetEntityId);
+    const targetAc = defenderEval?.dagResult.acBreakdown.fullAC ?? 10;
+    const atkBonus =
+      (primaryStrike?.attackBonus ?? attackerEval?.dagResult.effectiveBab ?? 0) +
+      (strikeProfile.attackBonusAll ?? 0) +
+      (strikeProfile.attackPenaltyAll ?? 0) +
+      resolveManeuverStatBonus(attackerEval, 'maneuver_strike_attack', strikeTags);
+    const atkRoll = rollD20('attack', atkBonus, options?.forcedAttackRoll);
+    const atkName = resolveEntityDisplayName(state, actorId, 'Initiator');
+    const defName = resolveEntityDisplayName(state, targetEntityId, 'Target');
+    const hit = atkRoll.naturalRoll === 20 || (atkRoll.naturalRoll !== 1 && atkRoll.total >= targetAc);
+    let runningState = state;
+    if (!hit) {
+      runningState = addMessage(
+        runningState,
+        `[${maneuverDef.name} d20:${atkRoll.naturalRoll}+${atkBonus}=${atkRoll.total} vs AC ${targetAc}] ${atkName} misses ${defName}'s weapon.`,
+        MessageLogCategory.CombatMiss
+      );
+    } else {
+      runningState = addMessage(
+        runningState,
+        `[${maneuverDef.name} d20:${atkRoll.naturalRoll}+${atkBonus}=${atkRoll.total} vs AC ${targetAc}] ${atkName} strikes ${defName}'s weapon (no HP damage)!`,
+        MessageLogCategory.CombatHit
+      );
+      const bundle = strikeProfile.willHalfPenaltyBundle;
+      if (bundle) {
+        const saveMod = resolveManeuverSaveAbilityMod(attackerEval, maneuverDef.saveDcAbility);
+        const saveDc =
+          10 + maneuverDef.level + saveMod + resolveManeuverStatBonus(attackerEval, 'maneuver_save_dc', strikeTags);
+        const saveRes = resolveActorSavingThrow({
+          state: runningState,
+          entityId: targetEntityId,
+          saveType: 'will',
+          saveModifier: defenderEval?.dagResult.saves.will ?? 0,
+          dc: saveDc,
+          saveEffect: 'partial',
+          sourceEntityId: actorId,
+          ...(options?.forcedSaveRoll !== undefined ? { forcedRoll: options.forcedSaveRoll } : {})
+        });
+        runningState = saveRes.state;
+        const chosenMods = saveRes.success ? bundle.passedSaveModifiers : bundle.failedSaveModifiers;
+        const sourcePath = `${DND35E_MANEUVER_KEY.EffectPrefixManeuver}${maneuverDef.id}:${bundle.statusId}`;
+        const defData = getDnD35EntityData(runningState, targetEntityId);
+        const newMods: StatModifier[] = chosenMods.map((m, idx) => ({
+          targetStat: m.target,
+          value: m.value,
+          bonusType: m.type,
+          sourceId: `${sourcePath}:${idx}`,
+          sourcePath,
+          origin: maneuverDef.classification
+        }));
+        runningState = setDnD35EntityData(runningState, targetEntityId, {
+          ...defData,
+          statModifiers: [...revokeModifiersByPathPrefix(defData.statModifiers ?? [], sourcePath), ...newMods]
+        });
+        runningState = applyStatusEffect(
+          runningState,
+          targetEntityId,
+          bundle.statusId,
+          bundle.durationRounds,
+          actorId,
+          undefined,
+          {
+            displayName: bundle.displayName,
+            sourcePath,
+            replaceExisting: true,
+            polarity: 'debuff'
+          }
+        );
+      }
+    }
+    runningState = expendTacticalDeckCard(runningState, actorId, deckId, maneuverDef.id).state;
+    runningState = commitCapabilityActionCost(runningState, actorId, maneuverDef.actionCost as CapabilityActionCost, {
+      skipActionBudgetCheck: options?.skipActionBudgetCheck,
+      consumedDualBoostLatch: costGate.consumedDualBoostLatch
+    });
+    return { state: runningState, success: true };
   }
 
   const preCheck = resolvePreAttackSkillCheckOutcome(state, actorId, targetEntityId, maneuverDef, options);
@@ -348,7 +509,8 @@ export function executeStrikeUnit(ctx: ManeuverTypeExecutionContext): ManeuverIn
     actorId,
     targetEntityId,
     strikeProfile?.multiTargetMode ?? 'single',
-    attackerEval
+    attackerEval,
+    strikeProfile?.adjacentOnly ?? false
   );
   let runningState = state;
   let anySucceeded = false;

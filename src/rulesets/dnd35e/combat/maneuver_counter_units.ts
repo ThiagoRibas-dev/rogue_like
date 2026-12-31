@@ -277,7 +277,8 @@ export function evaluateAttackMartialCounters(
   params: CounterEvalCommonParams & {
     readonly defenderId: EntityId;
     readonly attackerId: EntityId;
-    readonly triggerWindow: 'before_melee_attack' | 'before_any_attack' | 'on_enemy_adjacent_move';
+    readonly triggerWindow:
+      'before_melee_attack' | 'before_any_attack' | 'on_enemy_adjacent_move' | 'on_enemy_provokes_aoo';
   }
 ): MartialCounterEvaluationResult {
   return evaluateCounterWindow({ ...params, reactorId: params.defenderId });

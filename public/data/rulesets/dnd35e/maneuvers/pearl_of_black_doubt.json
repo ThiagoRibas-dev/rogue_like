@@ -1,0 +1,39 @@
+{
+  "pearl_of_black_doubt": {
+    "id": "pearl_of_black_doubt",
+    "name": "Pearl of Black Doubt",
+    "sourceOrigin": "non_srd",
+    "discipline": "diamond_mind",
+    "level": 3,
+    "maneuverType": "stance",
+    "classification": "ex",
+    "actionCost": "swift",
+    "range": "personal",
+    "description": "Each time an opponent misses you with a melee attack, gain a cumulative +2 dodge bonus to AC until the start of your next turn (Tome of Battle p. 64).",
+    "prerequisites": {
+      "type": "min_discipline_maneuvers",
+      "discipline": "diamond_mind",
+      "minCount": 1
+    },
+    "stanceProfile": {
+      "modifiers": [],
+      "ruleOverrides": [],
+      "grantedTags": [
+        "stance:pearl_of_black_doubt"
+      ],
+      "effectBundle": {
+        "bundleId": "pearl_of_black_doubt_bundle",
+        "name": "Pearl of Black Doubt",
+        "reactiveTriggers": [
+          {
+            "kind": "on_miss_vs_self_stacking_ac",
+            "statusId": "pearl_of_black_doubt_ac",
+            "displayName": "Pearl of Black Doubt",
+            "acBonusPerStack": 2,
+            "maxStacks": 20
+          }
+        ]
+      }
+    }
+  }
+}

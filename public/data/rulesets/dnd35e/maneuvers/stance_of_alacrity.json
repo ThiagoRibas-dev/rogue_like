@@ -1,0 +1,33 @@
+{
+  "stance_of_alacrity": {
+    "id": "stance_of_alacrity",
+    "name": "Stance of Alacrity",
+    "sourceOrigin": "non_srd",
+    "discipline": "diamond_mind",
+    "level": 8,
+    "maneuverType": "stance",
+    "classification": "ex",
+    "actionCost": "swift",
+    "range": "personal",
+    "description": "While in this stance, you can initiate one counter per round without spending an immediate action (Tome of Battle p. 65).",
+    "prerequisites": {
+      "type": "min_discipline_maneuvers",
+      "discipline": "diamond_mind",
+      "minCount": 3
+    },
+    "stanceProfile": {
+      "modifiers": [
+        {
+          "id": "stance_of_alacrity_free_counter",
+          "target": "free_counters_per_round",
+          "value": 1,
+          "type": "untyped"
+        }
+      ],
+      "ruleOverrides": [],
+      "grantedTags": [
+        "stance:stance_of_alacrity"
+      ]
+    }
+  }
+}

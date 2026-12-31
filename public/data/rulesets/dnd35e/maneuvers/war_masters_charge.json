@@ -1,0 +1,43 @@
+{
+  "war_masters_charge": {
+    "id": "war_masters_charge",
+    "name": "War Master's Charge",
+    "sourceOrigin": "non_srd",
+    "discipline": "white_raven",
+    "level": 9,
+    "maneuverType": "strike",
+    "classification": "ex",
+    "actionCost": "full_round",
+    "range": "melee_attack",
+    "description": "Charge an opponent without provoking attacks of opportunity while allies within 30 feet also charge as an immediate action. You deal +50 extra damage, each ally deals +25 extra damage, every charger gains a cumulative +2 attack bonus per charger, and an opponent struck by you and at least one ally is stunned for 1 round (Tome of Battle p. 94).",
+    "prerequisites": {
+      "type": "and",
+      "children": [
+        { "type": "min_initiator_level", "minLevel": 17 },
+        { "type": "min_discipline_maneuvers", "discipline": "white_raven", "minCount": 4 }
+      ]
+    },
+    "strikeProfile": {
+      "bypassesAllDrAndHardness": false,
+      "allowStructuralTarget": false,
+      "chargeProfile": {
+        "id": "war_masters_charge",
+        "name": "War Master's Charge",
+        "attackBonus": 2,
+        "acPenalty": -2,
+        "damageMultiplier": 1,
+        "damageBonus": 50,
+        "maxPathTurns": 0,
+        "minTurnDistanceFt": 10,
+        "noAoO": true,
+        "coordinatedAlliesCharge": {
+          "allyRadiusFt": 30,
+          "allyBonusDamage": 25,
+          "bonusAttackPerCharger": 2,
+          "alliesNoAoO": true,
+          "dualHitStunRounds": 1
+        }
+      }
+    }
+  }
+}

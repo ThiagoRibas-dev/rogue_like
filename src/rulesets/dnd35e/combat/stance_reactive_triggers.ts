@@ -75,6 +75,12 @@ export function collectActorReactiveCombatTriggers(
       if (rt && rt.length > 0) {
         results.push(...rt);
       }
+      if (capSrc.capabilityKind === 'maneuver') {
+        const boostRt = sysContent.maneuvers?.[capSrc.id]?.boostProfile?.reactiveTriggers;
+        if (boostRt && boostRt.length > 0) {
+          results.push(...boostRt);
+        }
+      }
     }
   }
 
@@ -154,13 +160,14 @@ export function resolveOnCritReactiveTriggers(params: {
   });
 }
 
-/** Fires `on_hit_allies_free_step` triggers granting nearby allies a free step on melee hit. */
+/** Fires `on_hit_allies_free_step` and `on_first_melee_hit_free_attack_other_target` triggers on melee hit. */
 export function resolveOnHitAllyStepTriggers(params: {
   readonly state: GameState;
   readonly attackerId: EntityId;
   readonly defenderId: EntityId;
   readonly isReactiveFollowup?: boolean | undefined;
   readonly extraTriggers?: ReadonlyArray<DnD35ReactiveCombatTrigger> | undefined;
+  readonly executeFreeAttack?: ((state: GameState, actorId: EntityId, targetId: EntityId) => GameState) | undefined;
 }): GameState {
   return dispatchReactiveCombatTriggers({
     event: 'on_hit_allies',
@@ -169,7 +176,8 @@ export function resolveOnHitAllyStepTriggers(params: {
     attackerId: params.attackerId,
     defenderId: params.defenderId,
     isReactiveFollowup: params.isReactiveFollowup,
-    extraTriggers: params.extraTriggers
+    extraTriggers: params.extraTriggers,
+    executeFreeAttack: params.executeFreeAttack
   });
 }
 

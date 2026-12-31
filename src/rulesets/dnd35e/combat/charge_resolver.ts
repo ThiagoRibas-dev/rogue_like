@@ -3,6 +3,8 @@ import { resolveEntityDisplayName } from '../../../core/ecs/ecs_display.ts';
 import { reportActorActionBlocked } from '../../../systems/feedback.system.ts';
 import { createInteractionChain } from '../../../systems/interaction_provenance.system.ts';
 import { addMessage, MessageLogCategory } from '../../../systems/message.system.ts';
+import { applyStatusEffect } from '../../../systems/status-effect.system.ts';
+import { isHostile } from '../../../utils/faction.ts';
 import {
   displaceEntityAlongVector,
   evaluateTileTraversal,
@@ -32,7 +34,10 @@ import { IntentType } from '../../../types/intents/intent.enum.ts';
 import { isInMapBounds } from '../../../map/map_accessor.ts';
 import { resolveDnD35eMeleeAttack } from '../cartridge/dnd35e_combat_adapter.ts';
 import { evaluateDnD35eEntityDAG } from '../cartridge/dnd35e_dag_adapter.ts';
-import { computeActorTacticalLandSpeedFt } from '../cartridge/action_budget_hydration.ts';
+import {
+  computeActorTacticalLandSpeedFt,
+  hydrateEntityRoundActionBudget
+} from '../cartridge/action_budget_hydration.ts';
 import {
   isWithinMeleeReachBand,
   measureFootprintToFootprintDistanceFt,
@@ -179,6 +184,7 @@ export function validateChargeLine(
     readonly waypointPos?: { readonly x: number; readonly y: number } | undefined;
     readonly chargeProfileOverride?: DnD35ChargeProfile | undefined;
     readonly skipActionBudgetCheck?: boolean | undefined;
+    readonly ignoreAlliedBlockers?: boolean | undefined;
   }
 ): ChargeValidationResult {
   const fail = (reason: string, shortLabel = 'Cannot Charge'): ChargeValidationResult => ({
@@ -358,7 +364,13 @@ export function validateChargeLine(
       targetH: placement.height
     });
     if (occupancy.blocked) {
-      return fail('Charge line is obstructed by another creature.', 'Path Blocked');
+      const onlyAlliedBlockers =
+        options?.ignoreAlliedBlockers === true &&
+        occupancy.meleeTargetId === undefined &&
+        (occupancy.solidBlockerId === undefined || !isHostile(state, attackerId, occupancy.solidBlockerId));
+      if (!onlyAlliedBlockers) {
+        return fail('Charge line is obstructed by another creature.', 'Path Blocked');
+      }
     }
 
     const isDiag = step.dx !== 0 && step.dy !== 0;
@@ -521,17 +533,27 @@ export function executeDnD35eChargeAction(
     readonly skipOffTurnReactions?: boolean | undefined;
     readonly strikeOverlay?: StrikeManeuverOverlay | undefined;
     readonly attackRoutineMode?:
-      'single' | 'dual_weapon' | 'full_attack' | 'double_full_attack' | 'iterative_avalanche' | undefined;
+      | 'single'
+      | 'dual_weapon'
+      | 'full_attack'
+      | 'double_full_attack'
+      | 'two_highest_bab'
+      | 'iterative_avalanche'
+      | undefined;
     readonly defenseAcFloor?: number | undefined;
     readonly extraDefenderAcBonus?: number | undefined;
     readonly incomingDamageMultiplier?: number | undefined;
     readonly forcedAttackRoll?: number | undefined;
     readonly forcedDamageRolls?: ReadonlyArray<number> | undefined;
     readonly deferredStrikeManeuver?: DnD35DeferredStrikeManeuver | undefined;
+    readonly ignoreAlliedBlockers?: boolean | undefined;
+    readonly isCoordinatedAllyFollowup?: boolean | undefined;
   }
 ): { readonly state: GameState; readonly success: boolean; readonly deferred?: boolean | undefined } {
   const skipMove = options?.skipChargeMovementOnReplay === true;
   const profileOverride = options?.chargeProfileOverride;
+  const coordCfg = options?.isCoordinatedAllyFollowup ? undefined : profileOverride?.coordinatedAlliesCharge;
+  const ignoreAlliedBlockers = options?.ignoreAlliedBlockers === true || coordCfg !== undefined;
   const validation = skipMove
     ? {
         valid: true,
@@ -539,7 +561,10 @@ export function executeDnD35eChargeAction(
         totalDistanceFt: CHARGE_MOVEMENT_MIN_FT,
         ignoresDifficultTerrainForCharge: profileOverride?.ignoreDifficultTerrain === true
       }
-    : validateChargeLine(state, attackerId, defenderId, options);
+    : validateChargeLine(state, attackerId, defenderId, {
+        ...options,
+        ...(ignoreAlliedBlockers ? { ignoreAlliedBlockers: true } : {})
+      });
   if (!validation.valid) {
     return {
       state: reportActorActionBlocked(state, attackerId, {
@@ -551,13 +576,49 @@ export function executeDnD35eChargeAction(
     };
   }
 
+  const coordinatedAllies: EntityId[] = [];
+  if (coordCfg !== undefined) {
+    const atkPosForCoord = getComponent(state, attackerId, ComponentType.Position) as PositionComponent | undefined;
+    if (atkPosForCoord) {
+      const aW = Math.max(1, atkPosForCoord.footprintWidth ?? 1);
+      const aH = Math.max(1, atkPosForCoord.footprintHeight ?? 1);
+      for (const candId of state.entities) {
+        if (candId === attackerId || candId === defenderId) continue;
+        if (getComponent(state, candId, ComponentType.Death) !== undefined) continue;
+        if (isHostile(state, attackerId, candId)) continue;
+        const candFighter = getComponent(state, candId, ComponentType.Fighter) as FighterComponent | undefined;
+        const candPos = getComponent(state, candId, ComponentType.Position) as PositionComponent | undefined;
+        if (!candFighter || candFighter.hp <= 0 || !candPos) continue;
+        const candDnd = getDnD35EntityData(state, candId);
+        if (candDnd.conditions.some((c) => CHARGE_BLOCKING_CONDITIONS.has(c))) continue;
+        const candBudget = candDnd.actionBudget ?? hydrateEntityRoundActionBudget(state, candId);
+        if (candBudget.swiftRemaining < 1 || candBudget.immediateUsedOffTurn) continue;
+        const distFt = measureFootprintToFootprintDistanceFt(
+          atkPosForCoord.x,
+          atkPosForCoord.y,
+          aW,
+          aH,
+          candPos.x,
+          candPos.y,
+          Math.max(1, candPos.footprintWidth ?? 1),
+          Math.max(1, candPos.footprintHeight ?? 1)
+        );
+        if (distFt > coordCfg.allyRadiusFt) continue;
+        coordinatedAllies.push(candId);
+      }
+    }
+  }
+  const totalCoordinatedChargers = 1 + coordinatedAllies.length;
+  const coordinatedAttackBonus = coordCfg !== undefined ? coordCfg.bonusAttackPerCharger * totalCoordinatedChargers : 0;
+
   const chargeChain = createInteractionChain(attackerId, {
     kind: 'action',
     actionId: 'charge',
     actorId: attackerId
   });
 
-  // Apply 'charging' condition (-2 AC) immediately before displacement so AoOs observe the penalty (P3.2)
+  // Apply 'charging' condition (-2 AC) immediately before displacement so AoOs observe the penalty (P3.2),
+  // unless profileOverride explicitly sets acPenalty === 0 (e.g. Bounding Assault).
   const preDnd = getDnD35EntityData(state, attackerId);
   let focusPreState = state;
   if (options?.waypointPos) {
@@ -573,10 +634,18 @@ export function executeDnD35eChargeAction(
     }
     focusPreState = exp.state;
   }
-  const preChargeState = setDnD35EntityData(focusPreState, attackerId, {
-    ...getDnD35EntityData(focusPreState, attackerId),
-    conditions: applyConditionWithEscalation(preDnd.conditions, 'charging')
-  });
+  const preChargeState =
+    profileOverride?.acPenalty === 0
+      ? applyStatusEffect(focusPreState, attackerId, 'charge_no_ac_penalty', 1, attackerId, undefined, {
+          displayName: 'Charging (No AC Penalty)',
+          polarity: 'buff',
+          grantedTags: ['stance:charge', 'condition:charging'],
+          replaceExisting: true
+        })
+      : setDnD35EntityData(focusPreState, attackerId, {
+          ...getDnD35EntityData(focusPreState, attackerId),
+          conditions: applyConditionWithEscalation(preDnd.conditions, 'charging')
+        });
 
   const dispRes = skipMove
     ? { state: preChargeState, stepsMoved: CHARGE_MIN_STEPS, moved: true }
@@ -679,9 +748,11 @@ export function executeDnD35eChargeAction(
   const preDefHp = postDefFighter.hp;
   const preDefDamageCount =
     (getComponent(nextState, defenderId, ComponentType.Damage) as DamageComponent | undefined)?.instances.length ?? 0;
-  const chargeAttackBonusDelta = activeChargeProfile.attackBonus - DEFAULT_CHARGE_ATTACK_BONUS;
+  const chargeAttackBonusDelta = activeChargeProfile.attackBonus - DEFAULT_CHARGE_ATTACK_BONUS + coordinatedAttackBonus;
+  const chargeFlatDamageBonus = profileOverride?.damageBonus ?? 0;
   const hasChargeOverlayDelta =
     chargeAttackBonusDelta !== 0 ||
+    chargeFlatDamageBonus !== 0 ||
     activeChargeProfile.damageMultiplier !== DEFAULT_CHARGE_DAMAGE_MULTIPLIER ||
     activeChargeProfile.bonusDamageDice !== undefined;
   const combinedExtraDamageDice =
@@ -694,6 +765,9 @@ export function executeDnD35eChargeAction(
           ...options.strikeOverlay,
           ...(chargeAttackBonusDelta !== 0
             ? { attackBonusOffset: (options.strikeOverlay.attackBonusOffset ?? 0) + chargeAttackBonusDelta }
+            : {}),
+          ...(chargeFlatDamageBonus !== 0
+            ? { extraFlatDamage: (options.strikeOverlay.extraFlatDamage ?? 0) + chargeFlatDamageBonus }
             : {}),
           ...(activeChargeProfile.damageMultiplier !== DEFAULT_CHARGE_DAMAGE_MULTIPLIER
             ? {
@@ -708,6 +782,7 @@ export function executeDnD35eChargeAction(
             maneuverName: 'Charge',
             initiatorLevel: 1,
             ...(chargeAttackBonusDelta !== 0 ? { attackBonusOffset: chargeAttackBonusDelta } : {}),
+            ...(chargeFlatDamageBonus !== 0 ? { extraFlatDamage: chargeFlatDamageBonus } : {}),
             ...(activeChargeProfile.damageMultiplier !== DEFAULT_CHARGE_DAMAGE_MULTIPLIER
               ? { damageMultiplier: activeChargeProfile.damageMultiplier }
               : {}),
@@ -749,14 +824,96 @@ export function executeDnD35eChargeAction(
     return { state: nextState, success: true, deferred: true };
   }
 
+  const initiatorDefAfter = getComponent(nextState, defenderId, ComponentType.Fighter) as FighterComponent | undefined;
+  const initiatorDefDamageCount =
+    (getComponent(nextState, defenderId, ComponentType.Damage) as DamageComponent | undefined)?.instances.length ?? 0;
+  const initiatorHit =
+    (initiatorDefAfter !== undefined && initiatorDefAfter.hp < preDefHp) || initiatorDefDamageCount > preDefDamageCount;
+
   if (profileOverride?.bullRushOnHit === true && meleeRes.success) {
-    const postDefAfter = getComponent(nextState, defenderId, ComponentType.Fighter) as FighterComponent | undefined;
-    const postDefDamageCount =
-      (getComponent(nextState, defenderId, ComponentType.Damage) as DamageComponent | undefined)?.instances.length ?? 0;
-    const hitLanded =
-      (postDefAfter !== undefined && postDefAfter.hp < preDefHp) || postDefDamageCount > preDefDamageCount;
-    if (postDefAfter && postDefAfter.hp > 0 && hitLanded) {
+    if (initiatorDefAfter && initiatorDefAfter.hp > 0 && initiatorHit) {
       nextState = resolveBullRushImpact(nextState, { attackerId, defenderId, isCharge: true }).state;
+    }
+  }
+
+  if (coordCfg !== undefined && coordinatedAllies.length > 0) {
+    let anyAllyHit = false;
+    for (const allyId of coordinatedAllies) {
+      const liveDef = getComponent(nextState, defenderId, ComponentType.Fighter) as FighterComponent | undefined;
+      if (!liveDef || liveDef.hp <= 0) break;
+      const allyValidation = validateChargeLine(nextState, allyId, defenderId, {
+        skipActionBudgetCheck: true,
+        ignoreAlliedBlockers: true,
+        chargeProfileOverride: {
+          ...profileOverride!,
+          damageBonus: coordCfg.allyBonusDamage,
+          noAoO: coordCfg.alliesNoAoO
+        }
+      });
+      if (!allyValidation.valid) continue;
+      const allyDnd = getDnD35EntityData(nextState, allyId);
+      const allyBudget = allyDnd.actionBudget ?? hydrateEntityRoundActionBudget(nextState, allyId);
+      nextState = setDnD35EntityData(nextState, allyId, {
+        ...allyDnd,
+        actionBudget: {
+          ...allyBudget,
+          swiftRemaining: Math.max(0, allyBudget.swiftRemaining - 1),
+          immediateUsedOffTurn: true,
+          hasActedThisRound: true
+        }
+      });
+      const allyPreHp = liveDef.hp;
+      const allyPreDmgCount =
+        (getComponent(nextState, defenderId, ComponentType.Damage) as DamageComponent | undefined)?.instances.length ??
+        0;
+      const allyChargeRes = executeDnD35eChargeAction(nextState, allyId, defenderId, {
+        skipActionBudgetCheck: true,
+        skipOffTurnReactions: true,
+        ignoreAlliedBlockers: true,
+        isCoordinatedAllyFollowup: true,
+        ...(options?.forcedAttackRoll !== undefined ? { forcedAttackRoll: options.forcedAttackRoll } : {}),
+        chargeProfileOverride: {
+          ...profileOverride!,
+          attackBonus: DEFAULT_CHARGE_ATTACK_BONUS + coordinatedAttackBonus,
+          damageBonus: coordCfg.allyBonusDamage,
+          noAoO: coordCfg.alliesNoAoO
+        }
+      });
+      nextState = allyChargeRes.state;
+      const allyPostDef = getComponent(nextState, defenderId, ComponentType.Fighter) as FighterComponent | undefined;
+      const allyPostDmgCount =
+        (getComponent(nextState, defenderId, ComponentType.Damage) as DamageComponent | undefined)?.instances.length ??
+        0;
+      if ((allyPostDef !== undefined && allyPostDef.hp < allyPreHp) || allyPostDmgCount > allyPreDmgCount) {
+        anyAllyHit = true;
+      }
+    }
+    if (initiatorHit && anyAllyHit) {
+      const defDnd = getDnD35EntityData(nextState, defenderId);
+      nextState = setDnD35EntityData(nextState, defenderId, {
+        ...defDnd,
+        conditions: applyConditionWithEscalation(defDnd.conditions, 'stunned')
+      });
+      nextState = applyStatusEffect(
+        nextState,
+        defenderId,
+        'coordinated_charge_stun',
+        coordCfg.dualHitStunRounds,
+        attackerId,
+        undefined,
+        {
+          displayName: 'Stunned (Coordinated Charge)',
+          polarity: 'debuff',
+          linkedConditionId: 'stunned',
+          replaceExisting: true
+        }
+      );
+      const defNameStun = resolveEntityDisplayName(nextState, defenderId, 'Target');
+      nextState = addMessage(
+        nextState,
+        `[Coordinated Charge] ${defNameStun} is stunned for ${coordCfg.dualHitStunRounds} round(s) (no save)!`,
+        MessageLogCategory.CombatHit
+      );
     }
   }
 

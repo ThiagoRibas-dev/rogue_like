@@ -1,0 +1,39 @@
+{
+  "hearing_the_air": {
+    "id": "hearing_the_air",
+    "name": "Hearing the Air",
+    "sourceOrigin": "non_srd",
+    "discipline": "diamond_mind",
+    "level": 5,
+    "maneuverType": "stance",
+    "classification": "ex",
+    "actionCost": "swift",
+    "range": "personal",
+    "description": "Gain blindsense out to 30 feet and a +5 insight bonus on Listen checks while in this stance (Tome of Battle p. 63).",
+    "prerequisites": {
+      "type": "min_discipline_maneuvers",
+      "discipline": "diamond_mind",
+      "minCount": 2
+    },
+    "stanceProfile": {
+      "modifiers": [
+        {
+          "id": "hearing_the_air_blindsense",
+          "target": "sense_range:blindsense",
+          "value": 30,
+          "type": "untyped"
+        },
+        {
+          "id": "hearing_the_air_listen",
+          "target": "skill:listen",
+          "value": 5,
+          "type": "insight"
+        }
+      ],
+      "ruleOverrides": [],
+      "grantedTags": [
+        "stance:hearing_the_air"
+      ]
+    }
+  }
+}

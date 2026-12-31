@@ -45,11 +45,12 @@ export const DnD35ManeuverStrikeProfileSchema = z.object({
   bypassesAllDrAndHardness: z.boolean().default(false),
   allowStructuralTarget: z.boolean().default(false),
   attackRoutineMode: z
-    .enum(['single', 'dual_weapon', 'full_attack', 'double_full_attack', 'iterative_avalanche'])
+    .enum(['single', 'dual_weapon', 'full_attack', 'double_full_attack', 'two_highest_bab', 'iterative_avalanche'])
     .default('single'),
   attackPenaltyAll: z.number().int().optional(),
   attackBonusAll: z.number().int().optional(),
   multiTargetMode: z.enum(['single', 'up_to_two_in_reach', 'all_in_reach']).default('single'),
+  adjacentOnly: z.boolean().default(false),
   chargeProfile: DnD35ChargeProfileSchema.optional(),
   onHitTargetStatus: z
     .discriminatedUnion('kind', [
@@ -130,6 +131,18 @@ export const DnD35ManeuverStrikeProfileSchema = z.object({
   aoeSaveEffect: z.enum(['negates', 'half', 'partial', 'none']).optional(),
   aoeSaveDcBonus: z.number().int().optional(),
   aoeExcludeAllyTags: z.boolean().optional(),
+  aoeUseMeleeAttackRollAsReflexDc: z.boolean().optional(),
+  aoeIncludeFullWeaponDamage: z.boolean().optional(),
+  targetManufacturedWeaponOnly: z.boolean().optional(),
+  willHalfPenaltyBundle: z
+    .object({
+      statusId: z.string(),
+      displayName: z.string(),
+      durationRounds: z.number().int().positive().default(10),
+      failedSaveModifiers: z.array(DnD35DeclarativeModifierSchema).default([]),
+      passedSaveModifiers: z.array(DnD35DeclarativeModifierSchema).default([])
+    })
+    .optional(),
   rangedTouchAttack: z.boolean().optional(),
   convertsAllWeaponDamageType: DnD35DamageTypeSchema.optional(),
   saveType: DnD35SaveTypeSchema.optional(),
@@ -174,8 +187,9 @@ export type DnD35ManeuverStanceProfile = z.infer<typeof DnD35ManeuverStanceProfi
 
 /** Declarative Boost maneuver duration, weapon riders, and self-buff descriptor. */
 export const DnD35ManeuverBoostProfileSchema = z.object({
-  duration: z.enum(['end_of_turn', '1_round']).default('end_of_turn'),
+  duration: z.enum(['end_of_turn', '1_round', 'encounter']).default('end_of_turn'),
   weaponStrikeRiders: z.array(DnD35WeaponStrikeRiderSchema).default([]),
+  reactiveTriggers: z.array(DnD35ReactiveCombatTriggerSchema).default([]),
   effectBundle: DnD35EffectBundleSchema.optional(),
   grantedTags: z.array(z.string()).default([]),
   statusSummary: z.string().optional(),
@@ -203,6 +217,7 @@ export const DnD35CounterTriggerWindowSchema = z.enum([
   'before_melee_attack',
   'before_any_attack',
   'on_enemy_adjacent_move',
+  'on_enemy_provokes_aoo',
   'on_enemy_spell_cast',
   'on_skill_check'
 ]);
@@ -238,6 +253,9 @@ export const DnD35ManeuverCounterProfileSchema = z.object({
   rerollResolutionMode: z.enum(['replace', 'take_higher']).optional(),
   allyRangeFt: z.number().int().nonnegative().optional(),
   allyAcBonusMode: z.enum(['flat', 'shield_plus_flat', 'attack_roll']).optional(),
+  requireArmedMeleeAttack: z.boolean().default(false),
+  opposedAttackRoll: z.boolean().default(false),
+  redirectToAdjacentTarget: z.boolean().default(false),
   statusDurationRounds: z.number().int().positive().default(1),
   effectBundle: DnD35EffectBundleSchema.optional(),
   effectUnits: z.array(DnD35SpellEffectUnitSchema).default([])

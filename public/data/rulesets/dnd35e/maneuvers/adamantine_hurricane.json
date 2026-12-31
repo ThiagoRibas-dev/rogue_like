@@ -1,0 +1,25 @@
+{
+  "adamantine_hurricane": {
+    "id": "adamantine_hurricane",
+    "name": "Adamantine Hurricane",
+    "sourceOrigin": "non_srd",
+    "discipline": "iron_heart",
+    "level": 8,
+    "maneuverType": "strike",
+    "classification": "ex",
+    "actionCost": "standard",
+    "range": "melee_attack",
+    "prerequisites": {
+      "type": "min_discipline_maneuvers",
+      "discipline": "iron_heart",
+      "minCount": 3
+    },
+    "description": "Make two melee attacks at your highest attack bonus with a +4 bonus against each adjacent opponent you threaten (Tome of Battle p. 66).",
+    "strikeProfile": {
+      "attackRoutineMode": "two_highest_bab",
+      "multiTargetMode": "all_in_reach",
+      "adjacentOnly": true,
+      "attackBonusAll": 4
+    }
+  }
+}

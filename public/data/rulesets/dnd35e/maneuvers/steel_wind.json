@@ -1,0 +1,18 @@
+{
+  "steel_wind": {
+    "id": "steel_wind",
+    "name": "Steel Wind",
+    "sourceOrigin": "non_srd",
+    "discipline": "iron_heart",
+    "level": 1,
+    "maneuverType": "strike",
+    "classification": "ex",
+    "actionCost": "standard",
+    "range": "melee_attack",
+    "description": "Make two melee attacks, each against a different foe that you threaten, resolving each attack separately (Tome of Battle p. 69).",
+    "strikeProfile": {
+      "attackRoutineMode": "single",
+      "multiTargetMode": "up_to_two_in_reach"
+    }
+  }
+}

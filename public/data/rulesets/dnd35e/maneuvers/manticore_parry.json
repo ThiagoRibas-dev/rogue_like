@@ -1,0 +1,26 @@
+{
+  "manticore_parry": {
+    "id": "manticore_parry",
+    "name": "Manticore Parry",
+    "sourceOrigin": "non_srd",
+    "discipline": "iron_heart",
+    "level": 6,
+    "maneuverType": "counter",
+    "classification": "ex",
+    "actionCost": "immediate",
+    "range": "personal",
+    "prerequisites": {
+      "type": "min_discipline_maneuvers",
+      "discipline": "iron_heart",
+      "minCount": 2
+    },
+    "description": "Attempt to parry an enemy's armed melee attack with an opposed melee attack roll. If your roll exceeds the attacker's roll, redirect the attack against an adjacent target of your choice using the attacker's original roll (Tome of Battle p. 68).",
+    "counterProfile": {
+      "counterKind": "deflect_or_redirect_attack",
+      "triggerWindows": ["before_melee_attack"],
+      "requireArmedMeleeAttack": true,
+      "opposedAttackRoll": true,
+      "redirectToAdjacentTarget": true
+    }
+  }
+}

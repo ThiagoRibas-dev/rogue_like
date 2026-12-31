@@ -1,0 +1,36 @@
+{
+  "battle_leaders_charge": {
+    "id": "battle_leaders_charge",
+    "name": "Battle Leader's Charge",
+    "sourceOrigin": "non_srd",
+    "discipline": "white_raven",
+    "level": 2,
+    "maneuverType": "strike",
+    "classification": "ex",
+    "actionCost": "full_round",
+    "range": "melee_attack",
+    "description": "Charge an opponent without provoking attacks of opportunity for movement; if your charge attack hits, it deals an extra 10 points of damage (Tome of Battle p. 90).",
+    "prerequisites": {
+      "type": "and",
+      "children": [
+        { "type": "min_initiator_level", "minLevel": 3 },
+        { "type": "min_discipline_maneuvers", "discipline": "white_raven", "minCount": 1 }
+      ]
+    },
+    "strikeProfile": {
+      "bypassesAllDrAndHardness": false,
+      "allowStructuralTarget": false,
+      "chargeProfile": {
+        "id": "battle_leaders_charge",
+        "name": "Battle Leader's Charge",
+        "attackBonus": 2,
+        "acPenalty": -2,
+        "damageMultiplier": 1,
+        "damageBonus": 10,
+        "maxPathTurns": 0,
+        "minTurnDistanceFt": 10,
+        "noAoO": true
+      }
+    }
+  }
+}

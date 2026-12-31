@@ -1,0 +1,43 @@
+{
+  "clarion_call": {
+    "id": "clarion_call",
+    "name": "Clarion Call",
+    "sourceOrigin": "non_srd",
+    "discipline": "white_raven",
+    "level": 7,
+    "maneuverType": "boost",
+    "classification": "ex",
+    "actionCost": "swift",
+    "range": "fixed",
+    "rangeFt": 60,
+    "aoeShape": "burst",
+    "aoeRadiusFt": 60,
+    "description": "Initiate as a swift action after reducing an opponent to fewer than 0 HP with a melee attack. All allies within 60 feet who can see and hear you can immediately make one melee attack at their highest attack bonus or take a single move action (Tome of Battle p. 90).",
+    "prerequisites": {
+      "type": "and",
+      "children": [
+        { "type": "min_initiator_level", "minLevel": 13 },
+        { "type": "min_discipline_maneuvers", "discipline": "white_raven", "minCount": 3 }
+      ]
+    },
+    "initiationCondition": {
+      "selfTagsAny": [
+        "self:dropped_foe_this_turn"
+      ]
+    },
+    "boostProfile": {
+      "duration": "end_of_turn",
+      "targetScope": "allies_in_radius",
+      "rangeFt": 60
+    },
+    "effectUnits": [
+      {
+        "unitId": "clarion_call_burst",
+        "type": "ally_immediate_attack_or_move",
+        "targetRole": "primary_target",
+        "excludeSelf": true,
+        "maxAllies": 8
+      }
+    ]
+  }
+}

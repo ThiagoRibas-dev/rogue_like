@@ -1,0 +1,28 @@
+{
+  "insightful_strike_greater": {
+    "id": "insightful_strike_greater",
+    "name": "Insightful Strike, Greater",
+    "sourceOrigin": "non_srd",
+    "discipline": "diamond_mind",
+    "level": 6,
+    "maneuverType": "strike",
+    "classification": "ex",
+    "actionCost": "standard",
+    "range": "melee_attack",
+    "description": "Make a melee attack; on a hit, deal damage equal to twice the result of a Concentration check instead of normal weapon damage (Tome of Battle p. 64).",
+    "prerequisites": {
+      "type": "min_discipline_maneuvers",
+      "discipline": "diamond_mind",
+      "minCount": 2
+    },
+    "strikeProfile": {
+      "bypassesAllDrAndHardness": false,
+      "allowStructuralTarget": false,
+      "skillReplacesDamage": {
+        "skillId": "concentration",
+        "multiplier": 2,
+        "flatBonus": 0
+      }
+    }
+  }
+}

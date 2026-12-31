@@ -1,0 +1,24 @@
+{
+  "avalanche_of_blades": {
+    "id": "avalanche_of_blades",
+    "name": "Avalanche of Blades",
+    "sourceOrigin": "non_srd",
+    "discipline": "diamond_mind",
+    "level": 7,
+    "maneuverType": "strike",
+    "classification": "ex",
+    "actionCost": "full_round",
+    "range": "melee_attack",
+    "description": "Make a melee attack against a single foe; each hit allows another attack at a cumulative -4 penalty until you miss or the foe drops below 0 HP (Tome of Battle p. 62).",
+    "prerequisites": {
+      "type": "min_discipline_maneuvers",
+      "discipline": "diamond_mind",
+      "minCount": 3
+    },
+    "strikeProfile": {
+      "bypassesAllDrAndHardness": false,
+      "allowStructuralTarget": false,
+      "attackRoutineMode": "iterative_avalanche"
+    }
+  }
+}

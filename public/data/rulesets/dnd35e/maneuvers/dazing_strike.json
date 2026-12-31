@@ -1,0 +1,38 @@
+{
+  "dazing_strike": {
+    "id": "dazing_strike",
+    "name": "Dazing Strike",
+    "sourceOrigin": "non_srd",
+    "discipline": "iron_heart",
+    "level": 5,
+    "maneuverType": "strike",
+    "classification": "ex",
+    "actionCost": "standard",
+    "range": "melee_attack",
+    "saveType": "fort",
+    "saveEffect": "partial",
+    "saveDcAbility": "str",
+    "prerequisites": {
+      "type": "min_discipline_maneuvers",
+      "discipline": "iron_heart",
+      "minCount": 2
+    },
+    "description": "Make a single melee attack. On a hit, the target takes normal damage and must succeed on a Fortitude save (DC 15 + Str modifier) or be dazed for 1 round (Tome of Battle p. 66).",
+    "strikeProfile": {
+      "attackRoutineMode": "single"
+    },
+    "effectUnits": [
+      {
+        "unitId": "dazing_strike_daze",
+        "type": "condition",
+        "targetRole": "primary_target",
+        "conditionId": "dazed",
+        "duration": "1 round",
+        "savingThrow": {
+          "saveType": "fort",
+          "effect": "negates"
+        }
+      }
+    ]
+  }
+}

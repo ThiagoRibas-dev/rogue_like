@@ -1,0 +1,32 @@
+{
+  "quicksilver_motion": {
+    "id": "quicksilver_motion",
+    "name": "Quicksilver Motion",
+    "sourceOrigin": "non_srd",
+    "discipline": "diamond_mind",
+    "level": 7,
+    "maneuverType": "boost",
+    "classification": "ex",
+    "actionCost": "swift",
+    "range": "personal",
+    "description": "Spend a swift action to immediately take a free move action (provoking attacks of opportunity as normal) (Tome of Battle p. 64).",
+    "prerequisites": {
+      "type": "min_discipline_maneuvers",
+      "discipline": "diamond_mind",
+      "minCount": 3
+    },
+    "boostProfile": {
+      "duration": "end_of_turn",
+      "targetScope": "self"
+    },
+    "effectUnits": [
+      {
+        "unitId": "quicksilver_motion_move",
+        "type": "grant_ally_action",
+        "targetRole": "caster",
+        "actionKind": "move",
+        "excludeSelf": false
+      }
+    ]
+  }
+}

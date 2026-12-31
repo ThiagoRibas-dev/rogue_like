@@ -1,0 +1,30 @@
+{
+  "diamond_nightmare_blade": {
+    "id": "diamond_nightmare_blade",
+    "name": "Diamond Nightmare Blade",
+    "sourceOrigin": "non_srd",
+    "discipline": "diamond_mind",
+    "level": 8,
+    "maneuverType": "strike",
+    "classification": "ex",
+    "actionCost": "standard",
+    "range": "melee_attack",
+    "description": "Make a Concentration check against the target's AC; on a success your melee attack deals four times normal damage, and on a failure you take a -2 penalty to the attack roll (Tome of Battle p. 62).",
+    "prerequisites": {
+      "type": "min_discipline_maneuvers",
+      "discipline": "diamond_mind",
+      "minCount": 3
+    },
+    "strikeProfile": {
+      "bypassesAllDrAndHardness": false,
+      "allowStructuralTarget": false,
+      "preAttackSkillCheck": {
+        "skillId": "concentration",
+        "dcMode": "target_ac",
+        "onSuccessFlatFooted": false,
+        "onSuccessDamageMultiplier": 4,
+        "onFailureAttackPenalty": -2
+      }
+    }
+  }
+}

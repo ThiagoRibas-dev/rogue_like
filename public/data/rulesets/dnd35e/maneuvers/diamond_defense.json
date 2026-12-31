@@ -1,0 +1,20 @@
+{
+  "diamond_defense": {
+    "id": "diamond_defense",
+    "name": "Diamond Defense",
+    "sourceOrigin": "non_srd",
+    "discipline": "diamond_mind",
+    "level": 8,
+    "maneuverType": "counter",
+    "classification": "ex",
+    "actionCost": "immediate",
+    "range": "personal",
+    "description": "Initiate before rolling a saving throw to gain a bonus on that save equal to your initiator level (Tome of Battle p. 62).",
+    "counterProfile": {
+      "counterKind": "immediate_buff_or_effect",
+      "triggerWindows": ["on_any_save"],
+      "flatBonus": 0,
+      "flatBonusScalesWithIl": true
+    }
+  }
+}

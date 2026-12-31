@@ -1,0 +1,39 @@
+{
+  "supreme_blade_parry": {
+    "id": "supreme_blade_parry",
+    "name": "Supreme Blade Parry",
+    "sourceOrigin": "non_srd",
+    "discipline": "iron_heart",
+    "level": 8,
+    "maneuverType": "stance",
+    "classification": "ex",
+    "actionCost": "swift",
+    "range": "personal",
+    "prerequisites": {
+      "type": "min_discipline_maneuvers",
+      "discipline": "iron_heart",
+      "minCount": 3
+    },
+    "description": "Gain DR 5/— against any opponent that does not catch you flat-footed while wielding a proficient weapon or armed with Improved Unarmed Strike (Tome of Battle p. 70).",
+    "stanceProfile": {
+      "modifiers": [],
+      "ruleOverrides": [],
+      "grantedTags": ["stance:supreme_blade_parry"],
+      "effectBundle": {
+        "bundleId": "sbp_bundle",
+        "name": "Supreme Blade Parry",
+        "category": "ex",
+        "usageMode": "passive",
+        "description": "DR 5/— while not flat-footed with a proficient weapon",
+        "damageReduction": {
+          "amount": 5,
+          "bypassTags": []
+        },
+        "damageReductionCondition": {
+          "selfTagsNone": ["condition:flat_footed"],
+          "selfTagsAny": ["weapon:proficient", "trait:unarmed_strike_armed"]
+        }
+      }
+    }
+  }
+}

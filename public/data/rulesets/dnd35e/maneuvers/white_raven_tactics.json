@@ -1,0 +1,36 @@
+{
+  "white_raven_tactics": {
+    "id": "white_raven_tactics",
+    "name": "White Raven Tactics",
+    "sourceOrigin": "non_srd",
+    "discipline": "white_raven",
+    "level": 3,
+    "maneuverType": "boost",
+    "classification": "ex",
+    "actionCost": "swift",
+    "range": "fixed",
+    "rangeFt": 10,
+    "description": "Select an ally within 10 feet. Her initiative count immediately becomes your initiative count minus 1, allowing her to act again if she has already acted this round (Tome of Battle p. 94).",
+    "prerequisites": {
+      "type": "and",
+      "children": [
+        { "type": "min_initiator_level", "minLevel": 5 },
+        { "type": "min_discipline_maneuvers", "discipline": "white_raven", "minCount": 1 }
+      ]
+    },
+    "boostProfile": {
+      "duration": "end_of_turn",
+      "targetScope": "ally",
+      "rangeFt": 10
+    },
+    "effectUnits": [
+      {
+        "unitId": "wrt_shift",
+        "type": "initiative_shift",
+        "targetRole": "primary_target",
+        "setToCasterInitiativeMinusOne": true,
+        "grantImmediateTurnRefresh": true
+      }
+    ]
+  }
+}

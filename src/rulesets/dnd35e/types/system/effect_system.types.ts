@@ -861,6 +861,7 @@ export const DnD35PassiveAuraSchema = z.object({
   /** Which creatures within radiusFt receive this aura's modifiers/tags (default 'allies'). */
   recipientScope: z.enum(['allies', 'enemies', 'all']).default('allies'),
   requiresDesignatedLeader: z.boolean().default(false),
+  excludeSourceActorFromTargetGrants: z.boolean().default(false),
   sourceCondition: DnD35ModifierTagConditionSchema.optional(),
   modifiers: z.array(DnD35DeclarativeModifierSchema).default([]),
   grantedTags: z.array(z.string()).default([])
@@ -1059,6 +1060,9 @@ export const DnD35WeaponStrikeRiderSchema = z.discriminatedUnion('kind', [
     grantedTags: z.array(z.string()).default([]),
     damageReduction: DnD35DamageReductionSchema.optional(),
     excludeSourceActorFromTargetGrants: z.boolean().default(false),
+    triggerOnMiss: z.boolean().default(false),
+    suppressTargetAoOImmediately: z.boolean().default(false),
+    oncePerEncounterPerTarget: z.boolean().default(false),
     attackerCondition: DnD35ModifierTagConditionSchema.optional(),
     targetCondition: DnD35ModifierTagConditionSchema.optional(),
     weaponCondition: DnD35ModifierTagConditionSchema.optional()
@@ -1071,6 +1075,15 @@ export const DnD35WeaponStrikeRiderSchema = z.discriminatedUnion('kind', [
     throwDistanceFt: z.number().int().nonnegative().default(0),
     applyProne: z.boolean().default(true),
     provokesAoO: z.boolean().default(false),
+    weaponCondition: DnD35ModifierTagConditionSchema.optional()
+  }),
+  z.object({
+    kind: z.literal('opposed_disarm'),
+    id: z.string(),
+    checkBonus: z.number().int().default(0),
+    provokesAoO: z.boolean().default(false),
+    noCounterDisarm: z.boolean().default(true),
+    requireDamageDealt: z.boolean().default(true),
     weaponCondition: DnD35ModifierTagConditionSchema.optional()
   })
 ]);
@@ -1092,7 +1105,16 @@ export const DnD35ChargeProfileSchema = z.object({
   noAoO: z.boolean().optional(),
   flyDuringCharge: z.boolean().optional(),
   ignoreDifficultTerrain: z.boolean().optional(),
-  bullRushOnHit: z.boolean().optional()
+  bullRushOnHit: z.boolean().optional(),
+  coordinatedAlliesCharge: z
+    .object({
+      allyRadiusFt: z.number().int().positive().default(30),
+      allyBonusDamage: z.number().int().default(25),
+      bonusAttackPerCharger: z.number().int().default(2),
+      alliesNoAoO: z.boolean().default(true),
+      dualHitStunRounds: z.number().int().positive().default(1)
+    })
+    .optional()
 });
 export type DnD35ChargeProfile = z.infer<typeof DnD35ChargeProfileSchema>;
 
@@ -1619,6 +1641,10 @@ export const DnD35ReactiveCombatTriggerSchema = z.discriminatedUnion('kind', [
     kind: z.literal('on_hit_allies_free_step'),
     rangeFt: z.number().int().nonnegative().default(30),
     stepFt: z.number().int().positive().default(5)
+  }),
+  z.object({
+    kind: z.literal('on_first_melee_hit_free_attack_other_target'),
+    maxPerInitiation: z.number().int().positive().default(1)
   })
 ]);
 export type DnD35ReactiveCombatTrigger = z.infer<typeof DnD35ReactiveCombatTriggerSchema>;
@@ -1767,6 +1793,7 @@ export const DnD35EffectBundleSchema = z.object({
   energyResistances: z.record(z.string(), z.number().int().nonnegative()).default({}),
   energyAbsorption: z.record(z.string(), z.number().int().nonnegative()).default({}),
   damageReduction: DnD35DamageReductionSchema.optional(),
+  damageReductionCondition: DnD35ModifierTagConditionSchema.optional(),
   abilityDamageAbsorption: DnD35AbilityDamageAbsorptionSchema.optional(),
   interactionWards: z.array(DnD35InteractionWardSchema).default([]),
   spellResistance: z.number().int().nonnegative().optional(),

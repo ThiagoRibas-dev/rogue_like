@@ -1,0 +1,49 @@
+{
+  "lions_roar": {
+    "id": "lions_roar",
+    "name": "Lion's Roar",
+    "sourceOrigin": "non_srd",
+    "discipline": "white_raven",
+    "level": 3,
+    "maneuverType": "boost",
+    "classification": "ex",
+    "actionCost": "swift",
+    "range": "fixed",
+    "rangeFt": 60,
+    "aoeShape": "burst",
+    "aoeRadiusFt": 60,
+    "description": "Initiate as a swift action after reducing an opponent to fewer than 0 HP. You and allies within 60 feet gain a +5 morale bonus on damage rolls for 1 round (Tome of Battle p. 91).",
+    "prerequisites": {
+      "type": "and",
+      "children": [
+        { "type": "min_initiator_level", "minLevel": 5 },
+        { "type": "min_discipline_maneuvers", "discipline": "white_raven", "minCount": 1 }
+      ]
+    },
+    "initiationCondition": {
+      "selfTagsAny": [
+        "self:dropped_foe_this_turn"
+      ]
+    },
+    "boostProfile": {
+      "duration": "1_round",
+      "targetScope": "allies_in_radius",
+      "rangeFt": 60,
+      "effectBundle": {
+        "bundleId": "lions_roar_bundle",
+        "name": "Lion's Roar",
+        "category": "ex",
+        "usageMode": "passive",
+        "description": "+5 morale bonus on damage rolls",
+        "modifiers": [
+          {
+            "id": "lions_roar_dmg",
+            "target": "damage",
+            "value": 5,
+            "type": "morale"
+          }
+        ]
+      }
+    }
+  }
+}

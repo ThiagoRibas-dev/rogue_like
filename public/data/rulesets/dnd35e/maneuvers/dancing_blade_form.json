@@ -1,0 +1,34 @@
+{
+  "dancing_blade_form": {
+    "id": "dancing_blade_form",
+    "name": "Dancing Blade Form",
+    "sourceOrigin": "non_srd",
+    "discipline": "iron_heart",
+    "level": 5,
+    "maneuverType": "stance",
+    "classification": "ex",
+    "actionCost": "swift",
+    "range": "personal",
+    "prerequisites": {
+      "type": "min_discipline_maneuvers",
+      "discipline": "iron_heart",
+      "minCount": 2
+    },
+    "description": "During your turn, your melee reach increases by 5 feet. Your reach is not improved when it is not your turn (Tome of Battle p. 66).",
+    "stanceProfile": {
+      "modifiers": [
+        {
+          "id": "dancing_blade_form_reach",
+          "target": "melee_reach_ft",
+          "value": 5,
+          "type": "untyped",
+          "condition": {
+            "selfTagsAny": ["self:on_turn"]
+          }
+        }
+      ],
+      "ruleOverrides": [],
+      "grantedTags": ["stance:dancing_blade_form"]
+    }
+  }
+}

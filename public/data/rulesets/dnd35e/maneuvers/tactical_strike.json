@@ -1,0 +1,33 @@
+{
+  "tactical_strike": {
+    "id": "tactical_strike",
+    "name": "Tactical Strike",
+    "sourceOrigin": "non_srd",
+    "discipline": "white_raven",
+    "level": 2,
+    "maneuverType": "strike",
+    "classification": "ex",
+    "actionCost": "standard",
+    "range": "melee_attack",
+    "description": "Make a single melee attack dealing +2d6 extra damage; on a hit, each ally adjacent to the target can take an immediate 5-foot step that does not provoke attacks of opportunity (Tome of Battle p. 93).",
+    "prerequisites": {
+      "type": "and",
+      "children": [
+        { "type": "min_initiator_level", "minLevel": 3 },
+        { "type": "min_discipline_maneuvers", "discipline": "white_raven", "minCount": 1 }
+      ]
+    },
+    "strikeProfile": {
+      "extraDamageDice": "2d6",
+      "bypassesAllDrAndHardness": false,
+      "allowStructuralTarget": false,
+      "reactiveTriggers": [
+        {
+          "kind": "on_hit_allies_free_step",
+          "rangeFt": 10,
+          "stepFt": 5
+        }
+      ]
+    }
+  }
+}

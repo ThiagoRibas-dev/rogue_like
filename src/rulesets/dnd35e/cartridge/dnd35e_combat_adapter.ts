@@ -32,6 +32,7 @@ import { resolveAttackRoll } from '../combat/attack_roll.ts';
 import { executeCombatStrikeExchange, type StrikeManeuverOverlay } from '../combat/combat_exchange_pipeline.ts';
 import { canExecuteWhirlwindAttack, resolveWhirlwindTargets } from '../combat/cleave_whirlwind.ts';
 import { evaluateOffTurnImmediateReactions } from '../combat/immediate_reactions.ts';
+import { evaluateAttackMartialCounters } from '../combat/maneuver_counter_units.ts';
 import { queueAndProcessStrikeDamage, runAllyAttackInterceptPhase } from '../combat/strike_shared_phases.ts';
 import { getDnD35eActorSkillModifier } from '../skills/trade_social_checks.ts';
 import { canExecuteTrampleMountFollowup } from '../companions/ride_mount_tactics.ts';
@@ -171,7 +172,13 @@ export function resolveDnD35eMeleeAttack(
     readonly forceSingleStrike?: boolean | undefined;
     readonly dualWeaponStrike?: boolean | undefined;
     readonly attackRoutineMode?:
-      'single' | 'dual_weapon' | 'full_attack' | 'double_full_attack' | 'iterative_avalanche' | undefined;
+      | 'single'
+      | 'dual_weapon'
+      | 'full_attack'
+      | 'double_full_attack'
+      | 'two_highest_bab'
+      | 'iterative_avalanche'
+      | undefined;
     readonly strikeOverlay?: StrikeManeuverOverlay | undefined;
     readonly allowStructuralTarget?: boolean | undefined;
     readonly forcedAttackRoll?: number | undefined;
@@ -563,6 +570,7 @@ export function resolveDnD35eMeleeAttack(
   }
 
   let anyStrikeAttempted = false;
+  const initialDefenderHp = effectiveTargetFighter.hp;
   let defenderHpRemaining = effectiveTargetFighter.hp;
   let cleavesUsedThisTurn = 0;
   const hitsByNaturalWeaponId: Record<string, number> = {};
@@ -724,6 +732,21 @@ export function resolveDnD35eMeleeAttack(
     }
   }
 
+  const postDefFighterCheck = getComponent(runningState, effectiveDefenderId, ComponentType.Fighter) as
+    FighterComponent | undefined;
+  const liveDefHp = postDefFighterCheck?.hp ?? defenderHpRemaining;
+  if (initialDefenderHp >= 0 && liveDefHp < 0 && isHostile(runningState, attackerId, effectiveDefenderId)) {
+    const killerDnd = getDnD35EntityData(runningState, attackerId);
+    const killerBudget = killerDnd.actionBudget ?? hydrateEntityRoundActionBudget(runningState, attackerId);
+    runningState = setDnD35EntityData(runningState, attackerId, {
+      ...killerDnd,
+      actionBudget: {
+        ...killerBudget,
+        droppedFoeThisTurn: true
+      }
+    });
+  }
+
   return {
     state: runningState,
     success: anyStrikeAttempted
@@ -768,7 +791,8 @@ export function resolveMovementProvokedAttacksOfOpportunity(
     const candPos = getComponent(state, candId, ComponentType.Position) as PositionComponent | undefined;
     if (!candFighter || candFighter.hp <= 0 || !candPos || !isHostile(state, moverId, candId)) continue;
     const reachCheck = isTargetWithinMeleeReach(state, candId, moverId, undefined, {
-      targetPosOverride: { x: fromPos.x, y: fromPos.y, z: fromZ }
+      targetPosOverride: { x: fromPos.x, y: fromPos.y, z: fromZ },
+      excludeTurnOnlyReach: true
     });
     if (!reachCheck.inReach) continue;
 
@@ -799,16 +823,51 @@ export function resolveMovementProvokedAttacksOfOpportunity(
     return { state, struckByReactorIds: [] };
   }
 
-  const ordered = filterAndOrderAoOReactors('movement', provokerBudget, candidates);
-  if (ordered.lifoReactorIds.length === 0) {
-    return { state, struckByReactorIds: [] };
+  let runningState = state;
+  const struckByReactorIds: EntityId[] = [];
+
+  for (const cand of candidates) {
+    const liveMover = getComponent(runningState, moverId, ComponentType.Fighter) as FighterComponent | undefined;
+    if (!liveMover || liveMover.hp <= 0) break;
+    const candReactorId = cand.reactorId as EntityId;
+    if (candReactorId === moverId || !isHostile(runningState, moverId, candReactorId)) continue;
+    const rapidRes = evaluateAttackMartialCounters({
+      state: runningState,
+      defenderId: candReactorId,
+      attackerId: moverId,
+      triggerWindow: 'on_enemy_provokes_aoo',
+      allowAutoPausePrompt: false,
+      hooks: {
+        resolveMeleeAttackBonus: (s, rId) => {
+          const ev = evaluateDnD35eEntityDAG(s, rId);
+          return ev?.attackRoutine.strikes[0]?.attackBonus ?? ev?.dagResult.effectiveBab ?? 0;
+        },
+        resolveSkillBonus: getDnD35eActorSkillModifier,
+        resolveShieldAcBonus: resolveActorShieldAcBonus,
+        executeCounterAttack: (s, rId, tId) => {
+          const res = resolveDnD35eMeleeAttack(
+            s,
+            { type: IntentType.MeleeAttack, entityId: rId, defenderId: tId },
+            { forceSingleStrike: true, skipActionBudgetCheck: true, skipOffTurnReactions: true, enforceReach: true }
+          );
+          return { state: processDnD35eDamage(res.state), success: res.success };
+        },
+        executeTouchCounterAttack: executeDnD35eTouchCounterAttack,
+        applyImmediateBuffEffect: applyImmediateManeuverBuffEffect
+      }
+    });
+    runningState = rapidRes.state;
   }
 
-  let runningState = setDnD35EntityData(state, moverId, {
+  const ordered = filterAndOrderAoOReactors('movement', provokerBudget, candidates);
+  if (ordered.lifoReactorIds.length === 0) {
+    return { state: runningState, struckByReactorIds };
+  }
+
+  runningState = setDnD35EntityData(runningState, moverId, {
     ...moverData,
     actionBudget: ordered.updatedProvokerBudget
   });
-  const struckByReactorIds: EntityId[] = [];
 
   for (const reactorNum of ordered.lifoReactorIds) {
     const reactorId = reactorNum as EntityId;

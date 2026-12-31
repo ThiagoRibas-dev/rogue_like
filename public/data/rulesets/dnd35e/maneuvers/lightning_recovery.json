@@ -1,0 +1,26 @@
+{
+  "lightning_recovery": {
+    "id": "lightning_recovery",
+    "name": "Lightning Recovery",
+    "sourceOrigin": "non_srd",
+    "discipline": "iron_heart",
+    "level": 4,
+    "maneuverType": "counter",
+    "classification": "ex",
+    "actionCost": "immediate",
+    "range": "personal",
+    "prerequisites": {
+      "type": "min_discipline_maneuvers",
+      "discipline": "iron_heart",
+      "minCount": 2
+    },
+    "description": "If one of your melee attacks misses, initiate this counter to reroll that attack roll with a +2 bonus (Tome of Battle p. 68).",
+    "counterProfile": {
+      "counterKind": "reroll_attack_or_save",
+      "triggerWindows": ["before_melee_attack"],
+      "rerollRollKind": "attack",
+      "rerollResolutionMode": "replace",
+      "flatBonus": 2
+    }
+  }
+}

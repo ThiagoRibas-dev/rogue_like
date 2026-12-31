@@ -1,0 +1,23 @@
+{
+  "insightful_strike": {
+    "id": "insightful_strike",
+    "name": "Insightful Strike",
+    "sourceOrigin": "non_srd",
+    "discipline": "diamond_mind",
+    "level": 3,
+    "maneuverType": "strike",
+    "classification": "ex",
+    "actionCost": "standard",
+    "range": "melee_attack",
+    "description": "Make a melee attack; on a hit, deal damage equal to the result of a Concentration check instead of normal weapon damage (Tome of Battle p. 63).",
+    "strikeProfile": {
+      "bypassesAllDrAndHardness": false,
+      "allowStructuralTarget": false,
+      "skillReplacesDamage": {
+        "skillId": "concentration",
+        "multiplier": 1,
+        "flatBonus": 0
+      }
+    }
+  }
+}

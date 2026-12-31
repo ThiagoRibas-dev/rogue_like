@@ -65,6 +65,7 @@ const REACTION_TRIGGER_LABELS: Readonly<Record<ImmediateReactionTrigger, string>
   before_melee_attack: 'React: Melee',
   before_any_attack: 'React: Any Atk',
   on_enemy_adjacent_move: 'React: Adj Move',
+  on_enemy_provokes_aoo: 'React: Provokes AoO',
   on_enemy_spell_cast: 'React: Spell Cast',
   on_will_save: 'React: Will Save',
   on_fort_save: 'React: Fort Save',

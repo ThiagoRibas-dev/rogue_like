@@ -343,13 +343,30 @@ function hasGeneralBackingMechanics(
     const sp = strikeProfile as Record<string, unknown>;
     if (
       (typeof sp['extraDamageDice'] === 'string' && sp['extraDamageDice'].length > 0) ||
+      (typeof sp['extraFlatDamage'] === 'number' && sp['extraFlatDamage'] !== 0) ||
+      (typeof sp['damageMultiplier'] === 'number' && sp['damageMultiplier'] !== 1) ||
+      (typeof sp['attackBonusAll'] === 'number' && sp['attackBonusAll'] !== 0) ||
+      (typeof sp['attackPenaltyAll'] === 'number' && sp['attackPenaltyAll'] !== 0) ||
+      (typeof sp['attackRoutineMode'] === 'string' && sp['attackRoutineMode'] !== 'single') ||
+      (typeof sp['multiTargetMode'] === 'string' && sp['multiTargetMode'] !== 'single') ||
       (typeof sp['aoeDamageDice'] === 'string' && sp['aoeDamageDice'].length > 0) ||
       sp['bypassesAllDrAndHardness'] === true ||
+      sp['touchAttackOnly'] === true ||
       sp['rangedTouchAttack'] === true ||
+      sp['dealsNoHpDamage'] === true ||
+      sp['targetManufacturedWeaponOnly'] === true ||
+      sp['aoeUseMeleeAttackRollAsReflexDc'] === true ||
+      sp['aoeIncludeFullWeaponDamage'] === true ||
       (typeof sp['convertsAllWeaponDamageType'] === 'string' && sp['convertsAllWeaponDamageType'].length > 0) ||
+      nonEmptyObject(sp['chargeProfile']) ||
+      nonEmptyObject(sp['skillReplacesDamage']) ||
+      nonEmptyObject(sp['woundedTargetBonusDice']) ||
+      nonEmptyObject(sp['postHitAoe']) ||
+      nonEmptyObject(sp['willHalfPenaltyBundle']) ||
       nonEmptyObject(sp['onHitTargetStatus']) ||
       nonEmptyObject(sp['onHitHeal']) ||
       nonEmptyArray(sp['weaponStrikeRiders']) ||
+      nonEmptyArray(sp['reactiveTriggers']) ||
       nonEmptyObject(sp['preAttackSkillCheck']) ||
       nonEmptyObject(sp['dualWeaponStrike'])
     ) {

@@ -1,5 +1,5 @@
 import { addComponent, getComponent } from '../../../core/ecs/ecs_core.ts';
-import { DND35E_TAG_PREFIX, DND35E_TRAIT_TAG } from '../constants/protocol_keys.constants.ts';
+import { DND35E_STAT_TARGET, DND35E_TAG_PREFIX, DND35E_TRAIT_TAG } from '../constants/protocol_keys.constants.ts';
 import type {
   ActorComponent,
   FighterComponent,
@@ -291,7 +291,10 @@ export function resolveActorMeleeReachBand(
   state: Readonly<GameState>,
   actorId: EntityId,
   precomputedEval?: ReturnType<typeof evaluateDnD35eEntityDAG>,
-  options?: { readonly primaryStrikeOnly?: boolean | undefined }
+  options?: {
+    readonly primaryStrikeOnly?: boolean | undefined;
+    readonly excludeTurnOnlyReach?: boolean | undefined;
+  }
 ): ActorMeleeReachBand {
   const evalRes = precomputedEval ?? evaluateDnD35eEntityDAG(state as GameState, actorId);
   const dndData = evalRes?.dndData ?? getDnD35EntityData(state as GameState, actorId);
@@ -300,19 +303,29 @@ export function resolveActorMeleeReachBand(
   const isLongAnatomy = dndData.anatomyBodyPlan === 'quadruped' || dndData.anatomyBodyPlan === 'serpentine';
   const baseNaturalReachFt = isLongAnatomy ? metrics.naturalReachLongFt : metrics.naturalReachTallFt;
   const allModifiers = evalRes?.statModifiers ?? dndData.statModifiers ?? [];
+  const rawSelfTags = evalRes?.selfTags ?? [];
+  const reachSelfTags =
+    options?.excludeTurnOnlyReach === true ? rawSelfTags.filter((t) => t !== 'self:on_turn') : rawSelfTags;
   const naturalReachBonusFt = resolveTypedModifiers(
     allModifiers.filter((m) => m.targetStat === 'natural_weapon_reach'),
-    { selfTags: evalRes?.selfTags ?? [] }
+    { selfTags: reachSelfTags }
   );
+  const meleeReachMods = allModifiers.filter((m) => m.targetStat === DND35E_STAT_TARGET.MeleeReachFt);
+  const maneuverReachMods = meleeReachMods.filter((m) => m.sourcePath?.startsWith('maneuver:') === true);
+  const nonManeuverReachMods = meleeReachMods.filter((m) => m.sourcePath?.startsWith('maneuver:') !== true);
+  const maneuverReachBonusFt = Math.min(5, resolveTypedModifiers(maneuverReachMods, { selfTags: reachSelfTags }));
+  const nonManeuverReachBonusFt = resolveTypedModifiers(nonManeuverReachMods, { selfTags: reachSelfTags });
+  const extraMeleeReachFt = maneuverReachBonusFt + nonManeuverReachBonusFt;
   const naturalReachFt = Math.max(0, baseNaturalReachFt + naturalReachBonusFt);
 
   const strikes = evalRes?.attackRoutine.strikes ?? [];
   if (strikes.length === 0) {
-    return { naturalReachFt, maxReachFt: naturalReachFt, strikesAdjacent: true };
+    const combinedNatural = Math.max(0, naturalReachFt + extraMeleeReachFt);
+    return { naturalReachFt: combinedNatural, maxReachFt: combinedNatural, strikesAdjacent: true };
   }
   if (options?.primaryStrikeOnly) {
     const primary = strikes[0]!;
-    const maxReachFt =
+    const baseMaxReachFt =
       naturalReachFt === 0
         ? primary.strikesAdjacent === false
           ? FEET_PER_GRID_SQUARE
@@ -320,7 +333,7 @@ export function resolveActorMeleeReachBand(
         : Math.max(naturalReachFt, primary.reachFt ?? naturalReachFt);
     return {
       naturalReachFt,
-      maxReachFt,
+      maxReachFt: Math.max(0, baseMaxReachFt + extraMeleeReachFt),
       strikesAdjacent: primary.strikesAdjacent ?? true
     };
   }
@@ -336,7 +349,7 @@ export function resolveActorMeleeReachBand(
     if (sReach > maxReachFt) maxReachFt = sReach;
     if (s.strikesAdjacent !== false) strikesAdjacent = true;
   }
-  return { naturalReachFt, maxReachFt, strikesAdjacent };
+  return { naturalReachFt, maxReachFt: Math.max(0, maxReachFt + extraMeleeReachFt), strikesAdjacent };
 }
 
 /**
@@ -370,6 +383,7 @@ export function isTargetWithinMeleeReach(
   precomputedAttackerEval?: ReturnType<typeof evaluateDnD35eEntityDAG>,
   options?: {
     readonly primaryStrikeOnly?: boolean | undefined;
+    readonly excludeTurnOnlyReach?: boolean | undefined;
     readonly strikeReachFtOverride?: number | undefined;
     readonly strikesAdjacentOverride?: boolean | undefined;
     readonly targetPosOverride?:
@@ -384,7 +398,8 @@ export function isTargetWithinMeleeReach(
           strikesAdjacent: options.strikesAdjacentOverride ?? true
         }
       : resolveActorMeleeReachBand(state, attackerId, precomputedAttackerEval, {
-          primaryStrikeOnly: options?.primaryStrikeOnly
+          primaryStrikeOnly: options?.primaryStrikeOnly,
+          excludeTurnOnlyReach: options?.excludeTurnOnlyReach
         });
   const atkPos = getComponent(state as GameState, attackerId, ComponentType.Position) as PositionComponent | undefined;
   const tgtPos = getComponent(state as GameState, targetId, ComponentType.Position) as PositionComponent | undefined;

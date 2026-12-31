@@ -321,6 +321,9 @@ export function evaluateDeclarativeWeaponStrikeRiders(
         tripThrows.push(rider);
         break;
       }
+      case 'opposed_disarm':
+        // Executed directly with live combat maneuver state inside `strike_declarative_rider_apply.ts`.
+        break;
       default:
         return assertNever(rider);
     }

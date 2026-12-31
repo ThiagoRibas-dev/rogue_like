@@ -1,0 +1,27 @@
+{
+  "finishing_move": {
+    "id": "finishing_move",
+    "name": "Finishing Move",
+    "sourceOrigin": "non_srd",
+    "discipline": "iron_heart",
+    "level": 7,
+    "maneuverType": "strike",
+    "classification": "ex",
+    "actionCost": "standard",
+    "range": "melee_attack",
+    "prerequisites": {
+      "type": "min_discipline_maneuvers",
+      "discipline": "iron_heart",
+      "minCount": 3
+    },
+    "description": "Make a melee attack that deals an extra 4d6 damage, or 6d6 against a wounded target, or 14d6 against a target at half HP or less (Tome of Battle p. 67).",
+    "strikeProfile": {
+      "attackRoutineMode": "single",
+      "extraDamageDice": "4d6",
+      "woundedTargetBonusDice": {
+        "woundedDice": "2d6",
+        "belowHalfHpDice": "10d6"
+      }
+    }
+  }
+}

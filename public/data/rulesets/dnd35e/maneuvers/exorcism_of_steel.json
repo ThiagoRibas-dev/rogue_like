@@ -1,0 +1,47 @@
+{
+  "exorcism_of_steel": {
+    "id": "exorcism_of_steel",
+    "name": "Exorcism of Steel",
+    "sourceOrigin": "non_srd",
+    "discipline": "iron_heart",
+    "level": 3,
+    "maneuverType": "strike",
+    "classification": "ex",
+    "actionCost": "standard",
+    "range": "melee_attack",
+    "saveType": "will",
+    "saveEffect": "half",
+    "saveDcAbility": "str",
+    "prerequisites": {
+      "type": "min_discipline_maneuvers",
+      "discipline": "iron_heart",
+      "minCount": 1
+    },
+    "description": "Attack your opponent's manufactured weapon without provoking attacks of opportunity. On a hit, the foe takes a -4 penalty on melee damage rolls for 1 minute (Will half, DC 13 + Str modifier) (Tome of Battle p. 67).",
+    "strikeProfile": {
+      "dealsNoHpDamage": true,
+      "targetManufacturedWeaponOnly": true,
+      "willHalfPenaltyBundle": {
+        "statusId": "exorcism_of_steel_penalty",
+        "displayName": "Exorcism of Steel",
+        "durationRounds": 10,
+        "failedSaveModifiers": [
+          {
+            "id": "eos_fail",
+            "target": "damage",
+            "value": -4,
+            "type": "untyped"
+          }
+        ],
+        "passedSaveModifiers": [
+          {
+            "id": "eos_pass",
+            "target": "damage",
+            "value": -2,
+            "type": "untyped"
+          }
+        ]
+      }
+    }
+  }
+}

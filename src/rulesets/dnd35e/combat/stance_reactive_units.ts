@@ -47,6 +47,7 @@ import { resolveActorSavingThrow } from './saving_throw_resolver.ts';
 const DROP_AOE_FALLBACK_RADIUS_FT = 30;
 const ON_DROP_AOE_TRIGGER_PREFIX = 'drop_foe_aoo:';
 const ON_MISS_FREE_STEP_TRIGGER_PREFIX = 'on_miss_free_step:';
+const FIRST_HIT_CLEAVE_TRIGGER_PREFIX = 'first_hit_cleave:';
 const MAX_ON_MISS_FREE_STEPS_PER_ROUND = 1;
 const BASE_DROP_EFFECT_SAVE_DC = 10;
 const FREE_STEP_BLOCKING_CONDITIONS: ReadonlySet<string> = new Set([
@@ -78,6 +79,7 @@ export interface ReactiveTriggerDispatchContext {
   readonly attackerId: EntityId;
   readonly defenderId?: EntityId | undefined;
   readonly isOpportunistReaction?: boolean | undefined;
+  readonly sourceId?: string | undefined;
   readonly sysContent: DnD35SystemContent | undefined;
   readonly executeFreeAttack?: ((state: GameState, actorId: EntityId, targetId: EntityId) => GameState) | undefined;
 }
@@ -474,5 +476,44 @@ export const REACTIVE_COMBAT_TRIGGER_UNITS: {
   on_drop_foe_effect: {
     event: 'on_drop_foe',
     execute: executeOnDropFoeEffect
+  },
+  on_first_melee_hit_free_attack_other_target: {
+    event: 'on_hit_allies',
+    execute: (trigger, ctx) => {
+      if (ctx.isOpportunistReaction === true || !ctx.executeFreeAttack) return ctx.state;
+      const attackerEval = evaluateDnD35eEntityDAG(ctx.state, ctx.attackerId);
+      if (!attackerEval || !attackerEval.canAttack || attackerEval.attackRoutine.strikes.length === 0) {
+        return ctx.state;
+      }
+      const doctrine = getComponent(ctx.state, ctx.attackerId, ComponentType.TacticalDoctrine) as
+        TacticalDoctrineComponent | undefined;
+      const latchKey = `${FIRST_HIT_CLEAVE_TRIGGER_PREFIX}${ctx.sourceId ?? ctx.ownerId}`;
+      if (!canUseTriggeredReactionThisRound(doctrine, latchKey, trigger.maxPerInitiation)) return ctx.state;
+      const altTarget = ctx.state.entities.find((candId) => {
+        if (candId === ctx.attackerId || candId === ctx.defenderId) return false;
+        const f = getComponent(ctx.state, candId, ComponentType.Fighter) as FighterComponent | undefined;
+        return Boolean(
+          f &&
+          f.hp > 0 &&
+          isHostile(ctx.state, ctx.attackerId, candId) &&
+          canAttackHarmTarget(ctx.state, ctx.attackerId, candId, AttackDeliveryKind.SingleTarget, {
+            isOffensive: true,
+            allowSelfHit: false,
+            isExplicitTarget: true
+          }) &&
+          isTargetWithinMeleeReach(ctx.state, ctx.attackerId, candId, attackerEval).inReach
+        );
+      });
+      if (altTarget === undefined) return ctx.state;
+      const latchedState = addComponent(ctx.state, ctx.attackerId, incrementTriggeredReactionUse(doctrine, latchKey));
+      const atkName = resolveEntityDisplayName(latchedState, ctx.attackerId, 'Attacker');
+      const targetName = resolveEntityDisplayName(latchedState, altTarget, 'enemy');
+      const loggedState = addMessage(
+        latchedState,
+        `${atkName} follows through with a free strike against ${targetName}!`,
+        MessageLogCategory.CombatHit
+      );
+      return ctx.executeFreeAttack(loggedState, ctx.attackerId, altTarget);
+    }
   }
 };

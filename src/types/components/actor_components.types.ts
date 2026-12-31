@@ -905,6 +905,7 @@ export type ImmediateReactionTrigger =
   | 'before_melee_attack'
   | 'before_any_attack'
   | 'on_enemy_adjacent_move'
+  | 'on_enemy_provokes_aoo'
   | 'on_enemy_spell_cast'
   | 'on_will_save'
   | 'on_fort_save'

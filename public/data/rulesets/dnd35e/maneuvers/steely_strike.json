@@ -1,0 +1,39 @@
+{
+  "steely_strike": {
+    "id": "steely_strike",
+    "name": "Steely Strike",
+    "sourceOrigin": "non_srd",
+    "discipline": "iron_heart",
+    "level": 1,
+    "maneuverType": "strike",
+    "classification": "ex",
+    "actionCost": "standard",
+    "range": "melee_attack",
+    "description": "Make a single melee attack with a +4 bonus on the attack roll. All opponents other than the one you attacked gain a +4 bonus on attack rolls against you for 1 round (Tome of Battle p. 69).",
+    "strikeProfile": {
+      "attackRoutineMode": "single",
+      "attackBonusAll": 4,
+      "weaponStrikeRiders": [
+        {
+          "kind": "apply_status_bundle",
+          "id": "steely_strike_vuln",
+          "target": "attacker",
+          "statusId": "steely_strike_vuln",
+          "displayName": "Steely Strike",
+          "durationRounds": 1,
+          "polarity": "debuff",
+          "excludeSourceActorFromTargetGrants": true,
+          "triggerOnMiss": true,
+          "modifiers": [
+            {
+              "id": "steely_strike_atk_vs_self",
+              "target": "target_grants_attacker_attack_bonus",
+              "value": 4,
+              "type": "untyped"
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

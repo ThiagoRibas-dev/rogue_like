@@ -1,0 +1,31 @@
+{
+  "moment_of_alacrity": {
+    "id": "moment_of_alacrity",
+    "name": "Moment of Alacrity",
+    "sourceOrigin": "non_srd",
+    "discipline": "diamond_mind",
+    "level": 6,
+    "maneuverType": "boost",
+    "classification": "ex",
+    "actionCost": "swift",
+    "range": "personal",
+    "description": "Improve your initiative count by 20 for the rest of the encounter (Tome of Battle p. 64).",
+    "prerequisites": {
+      "type": "min_discipline_maneuvers",
+      "discipline": "diamond_mind",
+      "minCount": 2
+    },
+    "boostProfile": {
+      "duration": "encounter",
+      "targetScope": "self"
+    },
+    "effectUnits": [
+      {
+        "unitId": "moment_of_alacrity_init",
+        "type": "initiative_shift",
+        "targetRole": "caster",
+        "bonus": 20
+      }
+    ]
+  }
+}

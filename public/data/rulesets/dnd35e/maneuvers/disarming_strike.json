@@ -1,0 +1,27 @@
+{
+  "disarming_strike": {
+    "id": "disarming_strike",
+    "name": "Disarming Strike",
+    "sourceOrigin": "non_srd",
+    "discipline": "iron_heart",
+    "level": 2,
+    "maneuverType": "strike",
+    "classification": "ex",
+    "actionCost": "standard",
+    "range": "melee_attack",
+    "description": "Make a single melee attack. If it hits and deals damage, you can also attempt to disarm your opponent without provoking attacks of opportunity or risking a counter-disarm (Tome of Battle p. 67).",
+    "strikeProfile": {
+      "attackRoutineMode": "single",
+      "weaponStrikeRiders": [
+        {
+          "kind": "opposed_disarm",
+          "id": "disarming_strike_disarm",
+          "checkBonus": 0,
+          "provokesAoO": false,
+          "noCounterDisarm": true,
+          "requireDamageDealt": true
+        }
+      ]
+    }
+  }
+}

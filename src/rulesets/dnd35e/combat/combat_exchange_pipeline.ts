@@ -49,6 +49,7 @@ import {
   type QueuedDelayedSecondarySaveRider,
   type QueuedSustainedWeaponDamageRider
 } from './declarative_strike_riders.ts';
+import { applyMissOnlyDeclarativeWeaponRiders } from './strike_declarative_rider_apply.ts';
 import {
   applyOnHitDamageAndDeclarativeRiders,
   collectAttackerWeaponStrikeRidersAndBypassTags
@@ -425,9 +426,22 @@ export function executeCombatStrikeExchange(params: StrikeExchangeParams): Strik
   });
 
   if (!rollPhase.hit) {
+    const missRiderState =
+      attackerWeaponRiders.length > 0
+        ? applyMissOnlyDeclarativeWeaponRiders({
+            state: rollPhase.state,
+            attackerId,
+            defenderId,
+            attackerSelfTags: liveAttackerSelfTags,
+            defenderSelfTags,
+            strikeWeaponTags,
+            ...(params.attackEffectTags !== undefined ? { effectTags: params.attackEffectTags } : {}),
+            attackerWeaponRiders
+          })
+        : rollPhase.state;
     return {
       state: syncTacticalOptionLedgerForStrike({
-        state: rollPhase.state,
+        state: missRiderState,
         attackerId,
         defenderId,
         hit: false,
@@ -584,12 +598,36 @@ export function executeCombatStrikeExchange(params: StrikeExchangeParams): Strik
       extraTriggers: params.strikeOverlay?.reactiveTriggers
     });
   }
+  const runFreeSingleStrike = (s: GameState, actorId: EntityId, targetId: EntityId): GameState => {
+    const atkEval = evaluateDnD35eEntityDAG(s, actorId);
+    const defEval = evaluateDnD35eEntityDAG(s, targetId);
+    const freeStrike = atkEval?.attackRoutine.strikes[0];
+    if (!atkEval || !defEval || !freeStrike) return s;
+    return executeCombatStrikeExchange({
+      state: s,
+      attackerId: actorId,
+      defenderId: targetId,
+      strike: freeStrike,
+      strikeIndex: 0,
+      totalStrikes: 1,
+      attackerData: atkEval.dndData,
+      defenderData: defEval.dndData,
+      attackerSelfTags: atkEval.selfTags,
+      defenderSelfTags: defEval.selfTags,
+      attackerEval: atkEval,
+      defenderEval: defEval,
+      defenderHpRemaining: (getComponent(s, targetId, ComponentType.Fighter) as { hp: number } | undefined)?.hp ?? 1,
+      cleavesUsedThisTurn: 0,
+      isOpportunistReaction: true
+    }).state;
+  };
   runningState = resolveOnHitAllyStepTriggers({
     state: runningState,
     attackerId,
     defenderId,
     isReactiveFollowup: params.isOpportunistReaction,
-    extraTriggers: params.strikeOverlay?.reactiveTriggers
+    extraTriggers: params.strikeOverlay?.reactiveTriggers,
+    executeFreeAttack: runFreeSingleStrike
   });
 
   const followup = finalizePostHitStrikeFollowup({
@@ -636,30 +674,7 @@ export function executeCombatStrikeExchange(params: StrikeExchangeParams): Strik
       attackerId,
       defenderId,
       extraTriggers: params.strikeOverlay?.reactiveTriggers,
-      executeFreeAttack: (s, actorId, targetId) => {
-        const atkEval = evaluateDnD35eEntityDAG(s, actorId);
-        const defEval = evaluateDnD35eEntityDAG(s, targetId);
-        const freeStrike = atkEval?.attackRoutine.strikes[0];
-        if (!atkEval || !defEval || !freeStrike) return s;
-        return executeCombatStrikeExchange({
-          state: s,
-          attackerId: actorId,
-          defenderId: targetId,
-          strike: freeStrike,
-          strikeIndex: 0,
-          totalStrikes: 1,
-          attackerData: atkEval.dndData,
-          defenderData: defEval.dndData,
-          attackerSelfTags: atkEval.selfTags,
-          defenderSelfTags: defEval.selfTags,
-          attackerEval: atkEval,
-          defenderEval: defEval,
-          defenderHpRemaining:
-            (getComponent(s, targetId, ComponentType.Fighter) as { hp: number } | undefined)?.hp ?? 1,
-          cleavesUsedThisTurn: 0,
-          isOpportunistReaction: true
-        }).state;
-      }
+      executeFreeAttack: runFreeSingleStrike
     });
   }
   const ledgerState = syncTacticalOptionLedgerForStrike({

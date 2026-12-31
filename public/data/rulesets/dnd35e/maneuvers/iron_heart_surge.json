@@ -1,0 +1,49 @@
+{
+  "iron_heart_surge": {
+    "id": "iron_heart_surge",
+    "name": "Iron Heart Surge",
+    "sourceOrigin": "non_srd",
+    "discipline": "iron_heart",
+    "level": 3,
+    "maneuverType": "utility",
+    "classification": "ex",
+    "actionCost": "standard",
+    "range": "personal",
+    "prerequisites": {
+      "type": "min_discipline_maneuvers",
+      "discipline": "iron_heart",
+      "minCount": 1
+    },
+    "description": "End one spell, effect, or condition currently affecting you with a duration of 1 or more rounds, and gain a +2 morale bonus on attack rolls until the end of your next turn (Tome of Battle p. 68).",
+    "utilityProfile": {
+      "targetScope": "self",
+      "duration": "2 rounds",
+      "effectBundle": {
+        "bundleId": "ihs_bundle",
+        "name": "Iron Heart Surge",
+        "category": "ex",
+        "usageMode": "passive",
+        "description": "+2 morale bonus on attack rolls",
+        "modifiers": [
+          {
+            "id": "ihs_attack",
+            "target": "attack",
+            "value": 2,
+            "type": "morale"
+          }
+        ]
+      }
+    },
+    "effectUnits": [
+      {
+        "unitId": "ihs_cleanse",
+        "type": "cleanse_conditions",
+        "targetRole": "caster",
+        "maxCount": 1,
+        "includeConditions": true,
+        "includeDebuffStatuses": true,
+        "excludeInstantaneousOrPermanent": true
+      }
+    ]
+  }
+}

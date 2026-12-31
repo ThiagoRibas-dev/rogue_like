@@ -889,7 +889,8 @@ export const DND35E_STAT_TARGET = {
   DivinationWardDc: 'divination_ward_dc',
   ExtraFiveFootStepsPerRound: 'extra_five_foot_steps_per_round',
   FreeCountersPerRound: 'free_counters_per_round',
-  TakeElevenUsesPerRound: 'take_eleven_uses_per_round'
+  TakeElevenUsesPerRound: 'take_eleven_uses_per_round',
+  MeleeReachFt: 'melee_reach_ft'
 } as const;
 
 /** Canonical D&D 3.5e spatial suppression field tags (`FieldComponent.fieldId` / effect IDs). */
