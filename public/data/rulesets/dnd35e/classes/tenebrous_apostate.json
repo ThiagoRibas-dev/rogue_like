@@ -1,0 +1,264 @@
+{
+  "tenebrous_apostate": {
+    "id": "tenebrous_apostate",
+    "name": "Tenebrous Apostate",
+    "sourceOrigin": "non_srd",
+    "isPrestige": true,
+    "maxLevel": 5,
+    "hitDieSides": 8,
+    "skillPointsPerLevel": 2,
+    "grantsLiteracy": true,
+    "classSkills": [
+      "bluff",
+      "concentration",
+      "craft",
+      "diplomacy",
+      "gather_information",
+      "intimidate",
+      "knowledge_arcana",
+      "knowledge_history",
+      "knowledge_religion",
+      "knowledge_planes",
+      "profession",
+      "sense_motive"
+    ],
+    "castingMode": "none",
+    "castingTradition": "none",
+    "prerequisites": {
+      "type": "and",
+      "children": [
+        {
+          "type": "min_scaling_pool",
+          "poolId": "effective_binder_level",
+          "minValue": 7
+        },
+        {
+          "type": "min_scaling_pool",
+          "poolId": "turn_undead",
+          "minValue": 1
+        }
+      ]
+    },
+    "featureDetails": {
+      "ta_soul_binding_advancement": {
+        "id": "ta_soul_binding_advancement",
+        "name": "Soul Binding Advancement",
+        "category": "caster_advancement",
+        "description": "Stacks with Binder levels at Tenebrous Apostate levels 2–5 (4/5, Tome of Magic p. 63).",
+        "scalingPoolContribution": {
+          "poolId": "effective_binder_level",
+          "amount": 1
+        }
+      },
+      "ta_divine_advancement": {
+        "id": "ta_divine_advancement",
+        "name": "Spellcasting Advancement (Divine)",
+        "category": "caster_advancement",
+        "description": "Advances an existing divine spellcasting class at Tenebrous Apostate levels 2–5 (4/5, Tome of Magic p. 63)."
+      },
+      "eternal_bondage": {
+        "id": "eternal_bondage",
+        "name": "Eternal Bondage (Ex)",
+        "category": "ex",
+        "description": "Constantly bound to Tenebrous without summoning him; cannot bind a different vestige in his place (Tome of Magic p. 63).",
+        "ruleOverrides": [],
+        "grantedTags": [
+          "pact:bound_vestige",
+          "pact:eternal_tenebrous"
+        ]
+      },
+      "tenebrouss_rebuke": {
+        "id": "tenebrouss_rebuke",
+        "name": "Tenebrous's Rebuke (Su)",
+        "category": "su",
+        "usageMode": "activated",
+        "description": "Spend a turn/rebuke attempt to deal (turn) or heal (rebuke) 1d6 per effective turning level to undead within 30 ft (Will half; Tome of Magic p. 63).",
+        "resourcePool": {
+          "poolId": "tenebrouss_rebuke",
+          "maxBase": 1,
+          "unlimitedUses": true,
+          "actionCost": "standard",
+          "poolAction": {
+            "kind": "aoe_damage_burst",
+            "rangeFt": 30,
+            "damageDiePerLevel": "d6",
+            "levelSource": "class_level",
+            "levelSourceId": "tenebrous_apostate",
+            "damageType": "negative",
+            "saveType": "will",
+            "saveDcFormula": "10_plus_level_plus_ability",
+            "saveAbility": "cha",
+            "saveHalfDamage": true,
+            "targetCondition": {
+              "targetTagsAny": [
+                "type:undead"
+              ]
+            }
+          }
+        }
+      },
+      "visage_of_the_dead": {
+        "id": "visage_of_the_dead",
+        "name": "Visage of the Dead (Su)",
+        "category": "su",
+        "description": "+1 dodge AC, +1 circumstance bonus on Escape Artist and Intimidate, and mindless undead ignore you unless ordered (Tome of Magic p. 63).",
+        "modifiers": [
+          {
+            "id": "ta_visage_ac",
+            "target": "ac",
+            "value": 1,
+            "type": "dodge"
+          },
+          {
+            "id": "ta_visage_ea",
+            "target": "skill:escape_artist",
+            "value": 1,
+            "type": "circumstance"
+          },
+          {
+            "id": "ta_visage_intim",
+            "target": "skill:intimidate",
+            "value": 1,
+            "type": "circumstance"
+          }
+        ],
+        "grantedTags": []
+      },
+      "destroy_empower_undead": {
+        "id": "destroy_empower_undead",
+        "name": "Destroy/Empower Undead (Su)",
+        "category": "su",
+        "description": "Spend two turn/rebuke attempts as a standard action to double Tenebrous's Rebuke against mindless undead (Tome of Magic p. 64).",
+        "milestoneOfFeatureId": "tenebrouss_rebuke",
+        "ruleOverrides": []
+      },
+      "ta_umbral_body": {
+        "id": "ta_umbral_body",
+        "name": "Umbral Body (Su)",
+        "category": "su",
+        "usageMode": "activated",
+        "description": "1/day, transform into pure darkness for 2 × class level rounds (as umbral body mystery; Tome of Magic p. 64).",
+        "resourcePool": {
+          "poolId": "ta_umbral_body",
+          "maxBase": 1,
+          "refreshCycle": "rest_8h",
+          "actionCost": "standard",
+          "poolAction": {
+            "kind": "status_buff",
+            "statusId": "umbral_body_active",
+            "durationRounds": 8,
+            "grantedTags": [
+              "subtype:incorporeal"
+            ]
+          }
+        }
+      },
+      "blast_of_the_void": {
+        "id": "blast_of_the_void",
+        "name": "Blast of the Void (Su)",
+        "category": "su",
+        "usageMode": "activated",
+        "description": "1/day, spend a turn/rebuke attempt to deal 1d8 per effective turning level to living creatures in a 30-ft cone (Tome of Magic p. 64).",
+        "resourcePool": {
+          "poolId": "blast_of_the_void",
+          "maxBase": 1,
+          "refreshCycle": "rest_8h",
+          "actionCost": "standard",
+          "poolAction": {
+            "kind": "aoe_damage_burst",
+            "rangeFt": 30,
+            "damageDiePerLevel": "d8",
+            "levelSource": "class_level",
+            "levelSourceId": "tenebrous_apostate",
+            "damageType": "negative",
+            "saveType": "will",
+            "saveDcFormula": "10_plus_level_plus_ability",
+            "saveAbility": "cha",
+            "saveHalfDamage": true
+          }
+        }
+      }
+    },
+    "progression": [
+      {
+        "level": 1,
+        "bab": 0,
+        "fortSave": 2,
+        "refSave": 0,
+        "willSave": 2,
+        "features": [
+          "eternal_bondage",
+          "tenebrouss_rebuke"
+        ]
+      },
+      {
+        "level": 2,
+        "bab": 1,
+        "fortSave": 3,
+        "refSave": 0,
+        "willSave": 3,
+        "advancesSpellcasting": "divine",
+        "advancesSubsystems": [
+          "pact_binding",
+          "divine"
+        ],
+        "features": [
+          "ta_soul_binding_advancement",
+          "ta_divine_advancement",
+          "visage_of_the_dead"
+        ]
+      },
+      {
+        "level": 3,
+        "bab": 2,
+        "fortSave": 3,
+        "refSave": 1,
+        "willSave": 3,
+        "advancesSpellcasting": "divine",
+        "advancesSubsystems": [
+          "pact_binding",
+          "divine"
+        ],
+        "features": [
+          "ta_soul_binding_advancement",
+          "ta_divine_advancement",
+          "destroy_empower_undead"
+        ]
+      },
+      {
+        "level": 4,
+        "bab": 3,
+        "fortSave": 4,
+        "refSave": 1,
+        "willSave": 4,
+        "advancesSpellcasting": "divine",
+        "advancesSubsystems": [
+          "pact_binding",
+          "divine"
+        ],
+        "features": [
+          "ta_soul_binding_advancement",
+          "ta_divine_advancement",
+          "ta_umbral_body"
+        ]
+      },
+      {
+        "level": 5,
+        "bab": 3,
+        "fortSave": 4,
+        "refSave": 1,
+        "willSave": 4,
+        "advancesSpellcasting": "divine",
+        "advancesSubsystems": [
+          "pact_binding",
+          "divine"
+        ],
+        "features": [
+          "ta_soul_binding_advancement",
+          "ta_divine_advancement",
+          "blast_of_the_void"
+        ]
+      }
+    ]
+  }
+}

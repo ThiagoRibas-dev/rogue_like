@@ -1,0 +1,40 @@
+{
+  "lore_of_the_world": {
+    "id": "lore_of_the_world",
+    "name": "Lore of the World",
+    "sourceOrigin": "non_srd",
+    "lexicon": "perfected_map",
+    "level": 3,
+    "speakingTime": "standard",
+    "rangeFt": 20,
+    "areaRadiusFt": 20,
+    "hasReversedForm": false,
+    "normalEffect": {
+      "summary": "Communes with the earth, trees, water, and wind in a 20-ft-radius spread centered on you as stone tell (CL = truenamer level) for 1 minute, and reveals the direction and distance to the nearest named location within 1 mile.",
+      "targetScope": "area",
+      "saveType": "none",
+      "saveEffect": "none",
+      "allowsSpellResistance": false,
+      "duration": "1 minute",
+      "spellEffectUnits": [
+        {
+          "unitId": "lore_of_the_world_locate",
+          "targetRole": "caster",
+          "type": "information_query",
+          "queryKind": "locate_target",
+          "rangeFt": 5280,
+          "revealTargetLore": true
+        },
+        {
+          "unitId": "lore_of_the_world_survey",
+          "targetRole": "caster",
+          "type": "information_query",
+          "queryKind": "wilderness_survey",
+          "rangeFt": 20,
+          "revealTargetLore": true
+        }
+      ]
+    },
+    "description": "3rd-level Perfected Map utterance questioning the surrounding landscape for secrets and distant landmarks (Tome of Magic p. 256)."
+  }
+}

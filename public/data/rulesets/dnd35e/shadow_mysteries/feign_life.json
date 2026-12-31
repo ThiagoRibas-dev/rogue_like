@@ -1,0 +1,69 @@
+{
+  "feign_life": {
+    "id": "feign_life",
+    "name": "Feign Life",
+    "sourceOrigin": "non_srd",
+    "category": "initiate",
+    "level": 5,
+    "pathId": "dark_reflections",
+    "stepIndex": 1,
+    "prerequisiteMysteryId": "shadow_evocation",
+    "castingTime": "standard",
+    "rangeType": "medium",
+    "targetScope": "area",
+    "duration": "1 round/level",
+    "saveType": "none",
+    "saveEffect": "none",
+    "allowsSpellResistance": false,
+    "description": "Animates one Small object per caster level with shadowstuff (as animate objects), granting the animated constructs concealment (Tome of Magic p. 145).",
+    "spellEffectUnits": [
+      {
+        "type": "summon",
+        "unitId": "feign_life_animate",
+        "targetRole": "primary_target",
+        "summonPool": [
+          {
+            "raceId": "animated_object",
+            "countDice": "1",
+            "minCasterLevel": 1
+          }
+        ],
+        "durationRoundsScaling": {
+          "baseValue": 0,
+          "perCL": 1,
+          "clStepInterval": 1,
+          "startAboveCL": 0,
+          "minCap": 1
+        },
+        "ephemeralFlankerOnly": false
+      },
+      {
+        "type": "stat_bundle",
+        "unitId": "feign_life_concealment",
+        "targetRole": "secondary_ally",
+        "effectBundle": {
+          "bundleId": "feign_life_bundle",
+          "name": "Feign Life Concealment",
+          "category": "trait",
+          "usageMode": "passive",
+          "modifiers": [
+            {
+              "id": "feign_life_miss_chance",
+              "target": "miss_chance",
+              "value": 20,
+              "type": "untyped"
+            }
+          ],
+          "ruleOverrides": [],
+          "grantedTags": [
+            "shadow:feign_life"
+          ],
+          "immunities": [],
+          "vulnerabilities": [],
+          "energyResistances": {},
+          "activatedAbilities": []
+        }
+      }
+    ]
+  }
+}

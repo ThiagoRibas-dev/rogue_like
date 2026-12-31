@@ -1,0 +1,40 @@
+{
+  "energy_vortex": {
+    "id": "energy_vortex",
+    "name": "Energy Vortex",
+    "sourceOrigin": "non_srd",
+    "lexicon": "perfected_map",
+    "level": 2,
+    "speakingTime": "standard",
+    "rangeFt": 100,
+    "areaRadiusFt": 20,
+    "hasReversedForm": false,
+    "normalEffect": {
+      "summary": "Fills a 20-ft-radius spread with swirling acid, cold, electricity, or fire (chosen when spoken) for 1 minute. Creatures take 2d6 damage initially and 2d6 at the start of each of their turns in the area.",
+      "targetScope": "area",
+      "saveType": "none",
+      "saveEffect": "none",
+      "allowsSpellResistance": true,
+      "duration": "1 minute",
+      "spellEffectUnits": [
+        {
+          "unitId": "energy_vortex_field",
+          "targetRole": "area_occupant",
+          "type": "spatial_field",
+          "fieldType": "energy_vortex",
+          "radiusFt": 20,
+          "anchorToCaster": false,
+          "blocksLoS": false,
+          "blocksLoE": false,
+          "suppressedTags": [],
+          "hazardDamage": {
+            "dice": "2d6",
+            "damageType": "fire",
+            "triggerOn": ["enter", "turn_start"]
+          }
+        }
+      ]
+    },
+    "description": "2nd-level Perfected Map utterance turning the air into a swirling vortex of elemental energy (Tome of Magic p. 256)."
+  }
+}

@@ -1,0 +1,329 @@
+{
+  "fiendbinder": {
+    "id": "fiendbinder",
+    "name": "Fiendbinder",
+    "sourceOrigin": "non_srd",
+    "isPrestige": true,
+    "maxLevel": 10,
+    "hitDieSides": 6,
+    "skillPointsPerLevel": 2,
+    "grantsLiteracy": true,
+    "classSkills": [
+      "concentration",
+      "craft",
+      "diplomacy",
+      "heal",
+      "knowledge_arcana",
+      "knowledge_history",
+      "knowledge_religion",
+      "knowledge_planes",
+      "profession",
+      "spellcraft",
+      "truespeak"
+    ],
+    "castingMode": "none",
+    "castingTradition": "none",
+    "prerequisites": {
+      "type": "min_spell_level",
+      "tradition": "any",
+      "minSpellLevel": 4
+    },
+    "featureDetails": {
+      "fb_spellcasting_advancement": {
+        "id": "fb_spellcasting_advancement",
+        "name": "Spellcasting Advancement",
+        "category": "caster_advancement",
+        "description": "Advances an existing spellcasting class at levels 2, 3, 4, 6, 7, 8, and 10 (7/10, Tome of Magic p. 220)."
+      },
+      "bind_fiend": {
+        "id": "bind_fiend",
+        "name": "Bind Fiend (Su)",
+        "category": "su",
+        "description": "Perform an 8-hour ritual to bind a fiend using its truename and command it with standard-action Truespeak checks (Tome of Magic p. 220).",
+        "ruleOverrides": [],
+        "grantedTags": [
+          "feature:bind_fiend"
+        ]
+      },
+      "call_forth_fiend": {
+        "id": "call_forth_fiend",
+        "name": "Call Forth Fiend (Sp)",
+        "category": "sp",
+        "usageMode": "activated",
+        "description": "1/day standard action Truespeak check (DC 15 + 2*CR): call a loyal fiend for 1 round per Fiendbinder level (Tome of Magic p. 221).",
+        "resourcePool": {
+          "poolId": "call_forth_fiend",
+          "maxBase": 1,
+          "refreshCycle": "rest_8h",
+          "actionCost": "standard",
+          "poolAction": {
+            "kind": "cast_sla_spell",
+            "spellId": "summon_monster_iv",
+            "casterLevelSource": "class_level",
+            "scalingAbility": "cha"
+          }
+        }
+      },
+      "bind_tormented_soul": {
+        "id": "bind_tormented_soul",
+        "name": "Bind Tormented Soul (Su)",
+        "category": "su",
+        "usageMode": "activated",
+        "description": "1/day swift action (DC 30 Truespeak): act normally even at 0 or negative HP for 3 rounds, then fatigued (Tome of Magic p. 221).",
+        "resourcePool": {
+          "poolId": "bind_tormented_soul",
+          "maxBase": 1,
+          "refreshCycle": "rest_8h",
+          "actionCost": "swift",
+          "poolAction": {
+            "kind": "status_buff",
+            "statusId": "bind_tormented_soul_active",
+            "durationRounds": 3,
+            "grantedTags": [],
+            "onExpireConditionId": "fatigued",
+            "onExpireDurationRounds": 600
+          }
+        }
+      },
+      "gift_of_the_archfiend": {
+        "id": "gift_of_the_archfiend",
+        "name": "Gift of the Archfiend (Su)",
+        "category": "su",
+        "usageMode": "activated",
+        "description": "1/day standard action (DC 35 Truespeak): gain baatezu or tanar'ri traits (DR 5, darkvision 60 ft, immunities/resistances) for class level minutes (Tome of Magic p. 222).",
+        "resourcePool": {
+          "poolId": "gift_of_the_archfiend",
+          "maxBase": 1,
+          "refreshCycle": "rest_8h",
+          "actionCost": "standard",
+          "poolAction": {
+            "kind": "status_buff",
+            "statusId": "gift_of_the_archfiend_active",
+            "durationRounds": 90,
+            "modifiers": [
+              {
+                "id": "fb_archfiend_dv",
+                "target": "sense_range:darkvision",
+                "value": 60,
+                "type": "untyped"
+              },
+              {
+                "id": "fb_archfiend_acid_res",
+                "target": "energy_resistance:acid",
+                "value": 10,
+                "type": "untyped"
+              },
+              {
+                "id": "fb_archfiend_cold_res",
+                "target": "energy_resistance:cold",
+                "value": 10,
+                "type": "untyped"
+              }
+            ],
+            "grantedTags": [
+              "immune:poison",
+              "trait:see_in_darkness"
+            ]
+          }
+        }
+      },
+      "double_command": {
+        "id": "double_command",
+        "name": "Double Command (Ex)",
+        "category": "ex",
+        "description": "Give two sequential commands to one bound fiend (+5 DC) or command two bound fiends as a single standard action (Tome of Magic p. 222).",
+        "ruleOverrides": [],
+        "grantedTags": [
+          "feature:double_command"
+        ]
+      },
+      "archfiends_favor": {
+        "id": "archfiends_favor",
+        "name": "Archfiend's Favor (Su)",
+        "category": "su",
+        "description": "Bonus equal to half Fiendbinder level (+5 at 10th) on Charisma-based checks dealing with demons and devils (Tome of Magic p. 222).",
+        "modifiers": [
+          {
+            "id": "fb_archfiends_favor_diplo",
+            "target": "skill:diplomacy",
+            "value": 5,
+            "type": "untyped",
+            "condition": {
+              "targetTagsAny": [
+                "subtype:baatezu",
+                "subtype:tanarri",
+                "subtype:evil"
+              ]
+            }
+          },
+          {
+            "id": "fb_archfiends_favor_intim",
+            "target": "skill:intimidate",
+            "value": 5,
+            "type": "untyped",
+            "condition": {
+              "targetTagsAny": [
+                "subtype:baatezu",
+                "subtype:tanarri",
+                "subtype:evil"
+              ]
+            }
+          }
+        ]
+      },
+      "summon_fiends": {
+        "id": "summon_fiends",
+        "name": "Summon Fiends (Sp)",
+        "category": "sp",
+        "usageMode": "activated",
+        "description": "1/day full-round action: summon a baatezu legion (1d6 bone devils / 1d4 barbed devils) or tanar'ri horde (1d6 vrocks / 1d4 hezrous) (Tome of Magic p. 222).",
+        "resourcePool": {
+          "poolId": "summon_fiends",
+          "maxBase": 1,
+          "refreshCycle": "rest_8h",
+          "actionCost": "full_round",
+          "poolAction": {
+            "kind": "cast_sla_spell",
+            "spellId": "summon_monster_ix",
+            "casterLevelSource": "total_hd",
+            "scalingAbility": "cha"
+          }
+        }
+      }
+    },
+    "progression": [
+      {
+        "level": 1,
+        "bab": 0,
+        "fortSave": 0,
+        "refSave": 0,
+        "willSave": 2,
+        "features": [
+          "bind_fiend"
+        ]
+      },
+      {
+        "level": 2,
+        "bab": 1,
+        "fortSave": 0,
+        "refSave": 0,
+        "willSave": 3,
+        "advancesSpellcasting": "any",
+        "advancesSubsystems": [
+          "any_spellcasting"
+        ],
+        "features": [
+          "fb_spellcasting_advancement"
+        ]
+      },
+      {
+        "level": 3,
+        "bab": 1,
+        "fortSave": 1,
+        "refSave": 1,
+        "willSave": 3,
+        "advancesSpellcasting": "any",
+        "advancesSubsystems": [
+          "any_spellcasting"
+        ],
+        "features": [
+          "fb_spellcasting_advancement",
+          "call_forth_fiend"
+        ]
+      },
+      {
+        "level": 4,
+        "bab": 2,
+        "fortSave": 1,
+        "refSave": 1,
+        "willSave": 4,
+        "advancesSpellcasting": "any",
+        "advancesSubsystems": [
+          "any_spellcasting"
+        ],
+        "features": [
+          "fb_spellcasting_advancement"
+        ]
+      },
+      {
+        "level": 5,
+        "bab": 2,
+        "fortSave": 1,
+        "refSave": 1,
+        "willSave": 4,
+        "features": [
+          "bind_tormented_soul"
+        ]
+      },
+      {
+        "level": 6,
+        "bab": 3,
+        "fortSave": 2,
+        "refSave": 2,
+        "willSave": 5,
+        "advancesSpellcasting": "any",
+        "advancesSubsystems": [
+          "any_spellcasting"
+        ],
+        "features": [
+          "fb_spellcasting_advancement"
+        ]
+      },
+      {
+        "level": 7,
+        "bab": 3,
+        "fortSave": 2,
+        "refSave": 2,
+        "willSave": 5,
+        "advancesSpellcasting": "any",
+        "advancesSubsystems": [
+          "any_spellcasting"
+        ],
+        "features": [
+          "fb_spellcasting_advancement"
+        ]
+      },
+      {
+        "level": 8,
+        "bab": 4,
+        "fortSave": 2,
+        "refSave": 2,
+        "willSave": 6,
+        "advancesSpellcasting": "any",
+        "advancesSubsystems": [
+          "any_spellcasting"
+        ],
+        "features": [
+          "fb_spellcasting_advancement"
+        ]
+      },
+      {
+        "level": 9,
+        "bab": 4,
+        "fortSave": 3,
+        "refSave": 3,
+        "willSave": 6,
+        "features": [
+          "gift_of_the_archfiend",
+          "double_command"
+        ]
+      },
+      {
+        "level": 10,
+        "bab": 5,
+        "fortSave": 3,
+        "refSave": 3,
+        "willSave": 7,
+        "advancesSpellcasting": "any",
+        "advancesSubsystems": [
+          "any_spellcasting"
+        ],
+        "features": [
+          "fb_spellcasting_advancement",
+          "archfiends_favor",
+          "summon_fiends"
+        ]
+      }
+    ]
+  }
+}

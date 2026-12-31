@@ -1,0 +1,34 @@
+{
+  "shadow_surge": {
+    "id": "shadow_surge",
+    "name": "Shadow Surge",
+    "sourceOrigin": "non_srd",
+    "category": "master",
+    "level": 9,
+    "pathId": "heart_and_soul",
+    "stepIndex": 2,
+    "prerequisiteMysteryId": "soul_puppet",
+    "castingTime": "standard",
+    "rangeType": "close",
+    "targetScope": "area",
+    "areaRadiusFt": 30,
+    "duration": "1 round",
+    "saveType": "will",
+    "saveEffect": "negates",
+    "allowsSpellResistance": true,
+    "description": "Sends nearby souls plummeting into darkness, dominating up to 1 living creature/CL within 30 ft of each other as dominate monster for 1 round (Will negates; Tome of Magic p. 151).",
+    "spellEffectUnits": [
+      {
+        "type": "condition",
+        "unitId": "shadow_surge_dominate",
+        "targetRole": "area_occupant",
+        "savingThrow": {
+          "saveType": "will",
+          "effect": "negates"
+        },
+        "conditionId": "dominated",
+        "duration": "1 round"
+      }
+    ]
+  }
+}

@@ -1,0 +1,53 @@
+{
+  "tomb_of_night": {
+    "id": "tomb_of_night",
+    "name": "Tomb of Night",
+    "sourceOrigin": "non_srd",
+    "category": "master",
+    "level": 8,
+    "pathId": "ebon_walls",
+    "stepIndex": 1,
+    "prerequisiteMysteryId": "prison_of_night",
+    "castingTime": "standard",
+    "rangeType": "close",
+    "targetScope": "enemy",
+    "duration": "1 round/level",
+    "saveType": "fort",
+    "saveEffect": "partial",
+    "allowsSpellResistance": true,
+    "description": "Functions as prison of night, except it deals 3d6 cold damage per round and imposes 1 negative level on a failed Fort save to escape (Tome of Magic p. 153).",
+    "spellEffectUnits": [
+      {
+        "type": "condition",
+        "unitId": "tomb_of_night_trap",
+        "targetRole": "primary_target",
+        "savingThrow": {
+          "saveType": "fort",
+          "effect": "negates"
+        },
+        "conditionId": "immobilized",
+        "duration": "1 round/level",
+        "eachRoundSaveRetry": true
+      },
+      {
+        "type": "damage",
+        "unitId": "tomb_of_night_cold",
+        "targetRole": "primary_target",
+        "dice": "3d6",
+        "damageType": "cold",
+        "isNonlethal": false
+      },
+      {
+        "type": "energy_drain",
+        "unitId": "tomb_of_night_neg_level",
+        "targetRole": "primary_target",
+        "savingThrow": {
+          "saveType": "fort",
+          "effect": "negates"
+        },
+        "dice": "1",
+        "isPermanent": false
+      }
+    ]
+  }
+}

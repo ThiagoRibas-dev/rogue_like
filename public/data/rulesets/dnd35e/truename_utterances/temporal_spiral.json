@@ -1,0 +1,57 @@
+{
+  "temporal_spiral": {
+    "id": "temporal_spiral",
+    "name": "Temporal Spiral",
+    "sourceOrigin": "non_srd",
+    "lexicon": "evolving_mind",
+    "level": 3,
+    "speakingTime": "standard",
+    "rangeFt": 60,
+    "hasReversedForm": true,
+    "normalEffect": {
+      "summary": "Grants the target an additional move action in the current round (lost if not used before the end of your next turn).",
+      "targetScope": "ally",
+      "saveType": "none",
+      "saveEffect": "none",
+      "allowsSpellResistance": true,
+      "duration": "1 round",
+      "effectBundle": {
+        "bundleId": "temporal_spiral_normal_bundle",
+        "name": "Temporal Spiral",
+        "category": "trait",
+        "usageMode": "passive",
+        "modifiers": [],
+        "ruleOverrides": [],
+        "grantedTags": [
+          "truename:temporal_spiral",
+          "action:extra_move"
+        ],
+        "immunities": [],
+        "vulnerabilities": [],
+        "energyResistances": {},
+        "activatedAbilities": []
+      },
+      "spellEffectUnits": []
+    },
+    "reversedEffect": {
+      "summary": "Target must succeed on a Will save or be dazed for 3 rounds.",
+      "targetScope": "enemy",
+      "saveType": "will",
+      "saveEffect": "negates",
+      "allowsSpellResistance": true,
+      "duration": "3 rounds",
+      "spellEffectUnits": [
+        {
+          "type": "condition",
+          "unitId": "temporal_spiral_dazed",
+          "targetRole": "primary_target",
+          "conditionId": "dazed",
+          "duration": "3 rounds",
+          "eachRoundSaveRetry": false,
+          "curesConditions": []
+        }
+      ]
+    },
+    "description": "3rd-level Evolving Mind utterance granting an extra move action, or dazing a foe for 3 rounds when reversed (Tome of Magic)."
+  }
+}

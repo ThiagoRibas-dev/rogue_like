@@ -1,0 +1,48 @@
+{
+  "shadow_time": {
+    "id": "shadow_time",
+    "name": "Shadow Time",
+    "sourceOrigin": "non_srd",
+    "category": "master",
+    "level": 9,
+    "pathId": "dark_metamorphosis",
+    "stepIndex": 2,
+    "prerequisiteMysteryId": "umbral_body",
+    "castingTime": "standard",
+    "rangeType": "personal",
+    "targetScope": "self",
+    "duration": "1d4+4 rounds",
+    "saveType": "none",
+    "saveEffect": "none",
+    "allowsSpellResistance": false,
+    "description": "Functions as time stop, except you gain 1d4+4 rounds of apparent time (Tome of Magic p. 151).",
+    "spellEffectUnits": [
+      {
+        "type": "initiative_shift",
+        "unitId": "shadow_time_stop",
+        "targetRole": "caster",
+        "grantImmediateTurnRefresh": true
+      },
+      {
+        "type": "stat_bundle",
+        "unitId": "shadow_time_buff",
+        "targetRole": "caster",
+        "effectBundle": {
+          "bundleId": "shadow_time_bundle",
+          "name": "Shadow Time",
+          "category": "trait",
+          "usageMode": "passive",
+          "modifiers": [],
+          "ruleOverrides": [],
+          "grantedTags": [
+            "shadow:shadow_time"
+          ],
+          "immunities": [],
+          "vulnerabilities": [],
+          "energyResistances": {},
+          "activatedAbilities": []
+        }
+      }
+    ]
+  }
+}

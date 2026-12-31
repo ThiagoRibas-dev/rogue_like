@@ -597,7 +597,7 @@ describe('Milestone 208: Unified DeedReactionRule Engine, Orthogonal Fame/Infamy
     // Save v5 round-trip + v4 rejection
     const serialized = serializeGameState(state);
     expect(serialized.saveSchemaVersion).toBe(CURRENT_SAVE_SCHEMA_VERSION);
-    expect(CURRENT_SAVE_SCHEMA_VERSION).toBe(5);
+    expect(CURRENT_SAVE_SCHEMA_VERSION).toBe(6);
     expect(() => deserializeGameState({ ...serialized, saveSchemaVersion: 4 }, state.campaign, 'dnd35e-crypt')).toThrow(
       IncompatibleSaveVersionError
     );

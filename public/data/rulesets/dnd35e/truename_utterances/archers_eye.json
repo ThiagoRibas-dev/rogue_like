@@ -1,0 +1,73 @@
+{
+  "archers_eye": {
+    "id": "archers_eye",
+    "name": "Archer's Eye",
+    "sourceOrigin": "non_srd",
+    "lexicon": "evolving_mind",
+    "level": 2,
+    "speakingTime": "standard",
+    "rangeFt": 60,
+    "hasReversedForm": true,
+    "normalEffect": {
+      "summary": "Target's ranged attacks ignore penalties for concealment for 5 rounds.",
+      "targetScope": "ally",
+      "saveType": "none",
+      "saveEffect": "none",
+      "allowsSpellResistance": true,
+      "duration": "5 rounds",
+      "effectBundle": {
+        "bundleId": "archers_eye_normal_bundle",
+        "name": "Archer's Eye",
+        "category": "trait",
+        "usageMode": "passive",
+        "modifiers": [],
+        "ruleOverrides": [],
+        "grantedTags": [
+          "truename:archers_eye"
+        ],
+        "immunities": [],
+        "vulnerabilities": [],
+        "energyResistances": {},
+        "activatedAbilities": []
+      },
+      "spellEffectUnits": []
+    },
+    "reversedEffect": {
+      "summary": "Duplicates the effect of protection from arrows on the target for 5 rounds (DR 10/magic against ranged weapons).",
+      "targetScope": "ally",
+      "saveType": "none",
+      "saveEffect": "none",
+      "allowsSpellResistance": true,
+      "duration": "5 rounds",
+      "effectBundle": {
+        "bundleId": "archers_eye_reversed_bundle",
+        "name": "Archer's Eye (Reversed)",
+        "category": "trait",
+        "usageMode": "passive",
+        "modifiers": [
+          {
+            "id": "archers_eye_rev_dr",
+            "target": "dr",
+            "value": 10,
+            "type": "untyped",
+            "effectTags": [
+              "ranged",
+              "nonmagical"
+            ]
+          }
+        ],
+        "ruleOverrides": [],
+        "grantedTags": [
+          "truename:archers_eye_reversed",
+          "spell:protection_from_arrows"
+        ],
+        "immunities": [],
+        "vulnerabilities": [],
+        "energyResistances": {},
+        "activatedAbilities": []
+      },
+      "spellEffectUnits": []
+    },
+    "description": "2nd-level Evolving Mind utterance letting ranged attacks ignore concealment, or duplicating protection from arrows when reversed (Tome of Magic)."
+  }
+}

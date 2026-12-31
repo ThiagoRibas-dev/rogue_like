@@ -1,0 +1,100 @@
+{
+  "astaroth_fallen": {
+    "id": "astaroth_fallen",
+    "name": "Astaroth",
+    "title": "The Unjustly Fallen",
+    "sourceOrigin": "non_srd",
+    "level": 4,
+    "bindingDc": 22,
+    "signDescription": "Your skin yellows and you emit a foul, unwashed odor.",
+    "influenceDescription": "You cannot admit any fault, acknowledge any mistake, or make reparations or apologies for any wrong.",
+    "grantedTags": ["vestige:astaroth_fallen", "angelic_lore"],
+    "modifiers": [
+      {
+        "id": "astaroth_fallen_bluff",
+        "target": "skill:bluff",
+        "value": 4,
+        "type": "competence"
+      },
+      {
+        "id": "astaroth_fallen_diplomacy",
+        "target": "skill:diplomacy",
+        "value": 4,
+        "type": "competence"
+      },
+      {
+        "id": "astaroth_fallen_intimidate",
+        "target": "skill:intimidate",
+        "value": 4,
+        "type": "competence"
+      },
+      {
+        "id": "astaroth_fallen_craft",
+        "target": "skill:craft",
+        "value": 4,
+        "type": "competence"
+      }
+    ],
+    "ruleOverrides": [],
+    "grantedAbilities": [
+      {
+        "abilityId": "astaroths_breath",
+        "name": "Astaroth's Breath",
+        "abilityType": "su",
+        "actionCost": "standard",
+        "cooldownRounds": 5,
+        "rangeFt": 60,
+        "areaRadiusFt": 60,
+        "targetScope": "area",
+        "duration": "1d4+1 rounds",
+        "saveType": "fort",
+        "saveEffect": "partial",
+        "allowsSpellResistance": false,
+        "description": "60-ft cone of foul gas: nauseated 1 round and sickened 1d4 rounds on failed Fort save, or sickened 1 round on success (5-round cooldown).",
+        "spellEffectUnits": [
+          {
+            "type": "condition",
+            "unitId": "astaroth_breath_nauseated",
+            "targetRole": "area_occupant",
+            "conditionId": "nauseated",
+            "durationRoundsScaling": {
+              "baseValue": 1,
+              "perCL": 0,
+              "clStepInterval": 1,
+              "startAboveCL": 0
+            }
+          }
+        ]
+      },
+      {
+        "abilityId": "word_of_astaroth",
+        "name": "Word of Astaroth",
+        "abilityType": "sp",
+        "actionCost": "standard",
+        "cooldownRounds": 5,
+        "rangeFt": 30,
+        "targetScope": "enemy",
+        "duration": "1 hour/level",
+        "saveType": "will",
+        "saveEffect": "negates",
+        "allowsSpellResistance": true,
+        "description": "Makes a suggestion as the spell (5-round cooldown; max targets equal to Cha bonus).",
+        "spellEffectUnits": [
+          {
+            "type": "condition",
+            "unitId": "word_of_astaroth_charmed",
+            "targetRole": "primary_target",
+            "conditionId": "charmed",
+            "durationRoundsScaling": {
+              "baseValue": 10,
+              "perCL": 0,
+              "clStepInterval": 1,
+              "startAboveCL": 0
+            }
+          }
+        ]
+      }
+    ],
+    "description": "4th-level vestige granting Angelic Lore, Astaroth's Breath, Honeyed Tongue, Master Craftsman, and Word of Astaroth."
+  }
+}

@@ -1,0 +1,91 @@
+{
+  "zagan": {
+    "id": "zagan",
+    "name": "Zagan",
+    "title": "Duke of Disappointment",
+    "sourceOrigin": "non_srd",
+    "level": 6,
+    "bindingDc": 25,
+    "specialRequirementDescription": "You must kowtow before Zagan's seal, prostrating yourself and addressing him as a deity.",
+    "signDescription": "You gain a lisp and speak in a sibilant manner.",
+    "influenceDescription": "You become domineering and aggressive, must slay any snake or snakelike being you meet, and deface representations of snakes other than Zagan.",
+    "grantedTags": [
+      "vestige:zagan",
+      "feat:improved_grapple",
+      "scent",
+      "ability:constrict"
+    ],
+    "modifiers": [
+      {
+        "id": "zagan_snake_bane_attack",
+        "target": "attack_roll",
+        "value": 2,
+        "type": "untyped",
+        "condition": {
+          "targetTagsAny": [
+            "type:snake",
+            "type:yuan_ti",
+            "type:naga"
+          ]
+        }
+      },
+      {
+        "id": "zagan_scent_range",
+        "target": "sense_range:scent",
+        "value": 30,
+        "type": "untyped"
+      }
+    ],
+    "ruleOverrides": [],
+    "grantedAbilities": [
+      {
+        "abilityId": "aversion",
+        "name": "Aversion",
+        "abilityType": "su",
+        "actionCost": "standard",
+        "cooldownRounds": 5,
+        "rangeFt": 30,
+        "targetScope": "enemy",
+        "duration": "5 rounds",
+        "saveType": "will",
+        "saveEffect": "negates",
+        "allowsSpellResistance": false,
+        "description": "Compulsion forcing a creature within 30 ft to stay at least 20 ft away from you, snakes, and yuan-ti for 5 rounds or suffer -4 Dexterity (mind-affecting; 5-round cooldown).",
+        "spellEffectUnits": [
+          {
+            "type": "ability_harm",
+            "unitId": "zagan_aversion_dex_penalty",
+            "targetRole": "primary_target",
+            "ability": "dex",
+            "harmKind": "penalty",
+            "dice": "4"
+          }
+        ]
+      },
+      {
+        "abilityId": "constrict",
+        "name": "Constrict",
+        "abilityType": "su",
+        "actionCost": "free",
+        "cooldownRounds": 0,
+        "rangeFt": 5,
+        "targetScope": "enemy",
+        "duration": "instantaneous",
+        "saveType": "none",
+        "saveEffect": "none",
+        "allowsSpellResistance": false,
+        "description": "Deal 1d8 + 1.5x Str damage on a successful grapple check in addition to normal unarmed damage (lethal).",
+        "spellEffectUnits": [
+          {
+            "type": "damage",
+            "unitId": "zagan_constrict_dmg",
+            "targetRole": "primary_target",
+            "dice": "1d8",
+            "damageType": "bludgeoning"
+          }
+        ]
+      }
+    ],
+    "description": "6th-level vestige granting Aversion, Improved Grapple, Scent, Constrict, and Snake Bane (Tome of Magic / Pact Magic)."
+  }
+}

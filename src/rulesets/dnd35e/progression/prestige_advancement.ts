@@ -171,7 +171,7 @@ export function getEligiblePrestigeAdvancementSlots(
  * @returns Total effective level in this class's subsystem progression.
  */
 export function computeEffectiveSubsystemClassLevel(
-  tracks: ReadonlyArray<HitDieTrack>,
+  tracks: ReadonlyArray<Pick<HitDieTrack, 'trackId' | 'levels'>>,
   baseClassDef: DnD35ClassDefinition,
   classRegistry: Readonly<Record<string, DnD35ClassDefinition>>,
   levelHistory?: ReadonlyArray<DnD35CharacterLevelRecord>,

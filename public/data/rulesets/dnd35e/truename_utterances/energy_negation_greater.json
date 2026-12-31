@@ -1,0 +1,86 @@
+{
+  "energy_negation_greater": {
+    "id": "energy_negation_greater",
+    "name": "Energy Negation, Greater",
+    "sourceOrigin": "non_srd",
+    "lexicon": "evolving_mind",
+    "level": 5,
+    "speakingTime": "standard",
+    "rangeFt": 60,
+    "hasReversedForm": true,
+    "normalEffect": {
+      "summary": "Grants the target immunity to one chosen energy type (acid, cold, electricity, fire, or sonic) for 5 rounds.",
+      "targetScope": "ally",
+      "saveType": "none",
+      "saveEffect": "none",
+      "allowsSpellResistance": true,
+      "duration": "5 rounds",
+      "spellEffectUnits": [
+        {
+          "type": "stat_bundle",
+          "unitId": "energy_negation_greater_immunity",
+          "targetRole": "primary_target",
+          "effectBundle": {
+            "bundleId": "energy_negation_greater_normal_bundle",
+            "name": "Energy Negation, Greater",
+            "category": "trait",
+            "usageMode": "passive",
+            "modifiers": [],
+            "ruleOverrides": [],
+            "grantedTags": [
+              "truename:energy_negation_greater"
+            ],
+            "immunities": [],
+            "vulnerabilities": [],
+            "energyResistances": {},
+            "activatedAbilities": []
+          },
+          "chosenEnergyResistance": {
+            "tiers": [
+              {
+                "minCl": 1,
+                "value": 999
+              }
+            ],
+            "mode": "absorption",
+            "defaultElement": "fire",
+            "allowedElements": [
+              "acid",
+              "cold",
+              "electricity",
+              "fire",
+              "sonic"
+            ]
+          }
+        }
+      ]
+    },
+    "reversedEffect": {
+      "summary": "Wreathes the target in acid, cold, electricity, or fire for 5 rounds; adjacent melee attackers who damage the target take 20 energy damage.",
+      "targetScope": "ally",
+      "saveType": "none",
+      "saveEffect": "none",
+      "allowsSpellResistance": true,
+      "duration": "5 rounds",
+      "spellEffectUnits": [
+        {
+          "type": "retaliation_rider",
+          "unitId": "energy_negation_greater_retaliation",
+          "targetRole": "primary_target",
+          "triggerCondition": "melee_adjacent",
+          "dice": "0d6",
+          "flatBonusScaling": {
+            "baseValue": 20,
+            "perCL": 0,
+            "clStepInterval": 1,
+            "startAboveCL": 0
+          },
+          "damageType": "fire",
+          "bypassesDr": true,
+          "maxUsesPerRound": 10
+        }
+      ]
+    },
+    "description": "5th-level Evolving Mind utterance granting immunity to one energy type, or wreathing an ally in retaliatory energy when reversed (Tome of Magic)."
+  }
+}

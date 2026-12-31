@@ -1,0 +1,75 @@
+{
+  "speed_of_the_zephyr": {
+    "id": "speed_of_the_zephyr",
+    "name": "Speed of the Zephyr",
+    "sourceOrigin": "non_srd",
+    "lexicon": "evolving_mind",
+    "level": 2,
+    "speakingTime": "standard",
+    "rangeFt": 60,
+    "hasReversedForm": true,
+    "normalEffect": {
+      "summary": "Increases target's base speed by 20 feet for 5 rounds, allowing it to walk on unstable surfaces and run across vertical walls during a move action.",
+      "targetScope": "ally",
+      "saveType": "none",
+      "saveEffect": "none",
+      "allowsSpellResistance": true,
+      "duration": "5 rounds",
+      "effectBundle": {
+        "bundleId": "speed_of_the_zephyr_normal_bundle",
+        "name": "Speed of the Zephyr",
+        "category": "trait",
+        "usageMode": "passive",
+        "modifiers": [
+          {
+            "id": "speed_of_the_zephyr_speed_bonus",
+            "target": "speed",
+            "value": 20,
+            "type": "untyped"
+          }
+        ],
+        "ruleOverrides": [],
+        "grantedTags": [
+          "truename:speed_of_the_zephyr"
+        ],
+        "immunities": [],
+        "vulnerabilities": [],
+        "energyResistances": {},
+        "activatedAbilities": []
+      },
+      "spellEffectUnits": []
+    },
+    "reversedEffect": {
+      "summary": "Reduces the target's base speed by 10 feet for 5 rounds.",
+      "targetScope": "enemy",
+      "saveType": "none",
+      "saveEffect": "none",
+      "allowsSpellResistance": true,
+      "duration": "5 rounds",
+      "effectBundle": {
+        "bundleId": "speed_of_the_zephyr_reversed_bundle",
+        "name": "Speed of the Zephyr (Reversed)",
+        "category": "trait",
+        "usageMode": "passive",
+        "modifiers": [
+          {
+            "id": "speed_of_the_zephyr_speed_penalty",
+            "target": "speed",
+            "value": -10,
+            "type": "untyped"
+          }
+        ],
+        "ruleOverrides": [],
+        "grantedTags": [
+          "truename:speed_of_the_zephyr_reversed"
+        ],
+        "immunities": [],
+        "vulnerabilities": [],
+        "energyResistances": {},
+        "activatedAbilities": []
+      },
+      "spellEffectUnits": []
+    },
+    "description": "2nd-level Evolving Mind utterance granting +20 ft speed and surface walking, or reducing speed by 10 ft when reversed (Tome of Magic)."
+  }
+}

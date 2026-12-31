@@ -1,0 +1,36 @@
+{
+  "dusk_and_dawn": {
+    "id": "dusk_and_dawn",
+    "name": "Dusk and Dawn",
+    "sourceOrigin": "non_srd",
+    "category": "apprentice",
+    "level": 1,
+    "pathId": "shutters_and_clouds",
+    "stepIndex": 0,
+    "castingTime": "standard",
+    "rangeType": "close",
+    "targetScope": "area",
+    "areaRadiusFt": 20,
+    "duration": "10 minutes/level",
+    "saveType": "none",
+    "saveEffect": "none",
+    "allowsSpellResistance": false,
+    "description": "Blankets a 20-ft.-radius emanation in shadowy illumination, lightening darkness or dimming bright light (darkvision penetrates normally; Tome of Magic p. 144).",
+    "spellEffectUnits": [
+      {
+        "type": "spatial_field",
+        "unitId": "dusk_and_dawn_field",
+        "targetRole": "area_occupant",
+        "fieldType": "dusk_and_dawn",
+        "radiusFt": 20,
+        "anchorToCaster": false,
+        "illuminationOverride": {
+          "level": "shadowy",
+          "spellLevel": 1,
+          "descriptors": ["darkness", "light"],
+          "yieldsToDescriptors": []
+        }
+      }
+    ]
+  }
+}

@@ -1,0 +1,54 @@
+{
+  "eurynome": {
+    "id": "eurynome",
+    "name": "Eurynome",
+    "title": "Mother of the Material",
+    "sourceOrigin": "non_srd",
+    "level": 4,
+    "bindingDc": 21,
+    "specialRequirementDescription": "Eurynome hates Amon and will not answer your call if you are already bound to him.",
+    "signDescription": "Your skin becomes clammy and leaves moist prints on objects you touch.",
+    "influenceDescription": "You are paranoid and ungrateful, and must not attack a foe unless an ally has already done so.",
+    "grantedTags": [
+      "vestige:eurynome",
+      "animal_friend",
+      "water_walk"
+    ],
+    "modifiers": [
+      {
+        "id": "eurynome_dr",
+        "target": "damage_reduction",
+        "value": 2,
+        "type": "untyped"
+      }
+    ],
+    "ruleOverrides": [],
+    "grantedAbilities": [
+      {
+        "abilityId": "poison_blood",
+        "name": "Poison Blood",
+        "abilityType": "su",
+        "actionCost": "none",
+        "cooldownRounds": 0,
+        "rangeFt": 0,
+        "targetScope": "self",
+        "duration": "passive",
+        "saveType": "fort",
+        "saveEffect": "negates",
+        "allowsSpellResistance": false,
+        "description": "Creatures that bite or swallow you take 1d6 poison damage on a failed Fortitude save.",
+        "spellEffectUnits": [
+          {
+            "type": "retaliation_rider",
+            "unitId": "eurynome_poison_blood_rider",
+            "targetRole": "caster",
+            "dice": "1d6",
+            "damageType": "untyped",
+            "triggerOn": "melee_hit"
+          }
+        ]
+      }
+    ],
+    "description": "4th-level vestige granting Animal Friend, DR 2/lawful, Eurynome's Maul, Poison Blood, and Water Dancing (Tome of Magic p. 33)."
+  }
+}

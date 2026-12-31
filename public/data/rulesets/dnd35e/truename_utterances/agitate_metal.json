@@ -1,0 +1,43 @@
+{
+  "agitate_metal": {
+    "id": "agitate_metal",
+    "name": "Agitate Metal",
+    "sourceOrigin": "non_srd",
+    "lexicon": "crafted_tool",
+    "level": 2,
+    "speakingTime": "standard",
+    "rangeFt": 30,
+    "hasReversedForm": false,
+    "normalEffect": {
+      "summary": "Heats or chills targeted metal equipment as heat metal or chill metal (CL = truenamer level), glowing red or blue for 7 rounds. Choose fire (heat) or cold (chill) when speaking the utterance.",
+      "targetScope": "object",
+      "saveType": "will",
+      "saveEffect": "negates",
+      "allowsSpellResistance": true,
+      "duration": "7 rounds",
+      "spellEffectUnits": [
+        {
+          "unitId": "agitate_metal_overlay",
+          "targetRole": "primary_target",
+          "type": "item_overlay",
+          "targetItemFilter": "item",
+          "emitsTargetItemTag": "truename:agitated_metal"
+        },
+        {
+          "unitId": "agitate_metal_damage",
+          "targetRole": "primary_target",
+          "type": "damage",
+          "dice": "1d4",
+          "damageType": "fire",
+          "isNonlethal": false,
+          "metamagicScalable": false,
+          "savingThrow": {
+            "saveType": "will",
+            "effect": "negates"
+          }
+        }
+      ]
+    },
+    "description": "2nd-level Crafted Tool utterance rapidly heating or chilling metal equipment as heat metal or chill metal (Tome of Magic p. 252)."
+  }
+}

@@ -1,0 +1,65 @@
+{
+  "breath_of_cleansing": {
+    "id": "breath_of_cleansing",
+    "name": "Breath of Cleansing",
+    "sourceOrigin": "non_srd",
+    "lexicon": "evolving_mind",
+    "level": 4,
+    "speakingTime": "standard",
+    "rangeFt": 60,
+    "hasReversedForm": true,
+    "normalEffect": {
+      "summary": "Grants the target a second saving throw at the same DC to end an ongoing spell, spell-like, or supernatural effect and clear its conditions.",
+      "targetScope": "ally",
+      "saveType": "none",
+      "saveEffect": "none",
+      "allowsSpellResistance": true,
+      "duration": "1 round",
+      "effectBundle": {
+        "bundleId": "breath_of_cleansing_normal_bundle",
+        "name": "Breath of Cleansing",
+        "category": "trait",
+        "usageMode": "passive",
+        "modifiers": [],
+        "ruleOverrides": [],
+        "grantedTags": [
+          "truename:breath_of_cleansing"
+        ],
+        "immunities": [],
+        "vulnerabilities": [],
+        "energyResistances": {},
+        "activatedAbilities": []
+      },
+      "spellEffectUnits": [
+        {
+          "type": "dispel",
+          "unitId": "breath_of_cleansing_clear",
+          "targetRole": "primary_target",
+          "maxCasterLevelBonus": 10,
+          "revokesPathPrefix": "spell:",
+          "ignoresUndispellable": false
+        }
+      ]
+    },
+    "reversedEffect": {
+      "summary": "Fills the target with caustic, toxic air; Fortitude negates or the target is nauseated for 1 round.",
+      "targetScope": "enemy",
+      "saveType": "fort",
+      "saveEffect": "negates",
+      "allowsSpellResistance": true,
+      "duration": "1 round",
+      "spellEffectUnits": [
+        {
+          "type": "condition",
+          "unitId": "breath_of_cleansing_nauseated",
+          "targetRole": "primary_target",
+          "conditionId": "nauseated",
+          "duration": "1 round",
+          "eachRoundSaveRetry": false,
+          "curesConditions": []
+        }
+      ]
+    },
+    "description": "4th-level Evolving Mind utterance granting a second save against ongoing magic, or nauseating a foe when reversed (Tome of Magic)."
+  }
+}

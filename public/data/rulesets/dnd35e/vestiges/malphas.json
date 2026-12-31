@@ -1,0 +1,93 @@
+{
+  "malphas": {
+    "id": "malphas",
+    "name": "Malphas",
+    "title": "The Turnfeather",
+    "sourceOrigin": "non_srd",
+    "level": 2,
+    "bindingDc": 15,
+    "signDescription": "Your teeth and tongue turn black.",
+    "influenceDescription": "You fall in love too easily and must employ poison against your foes at every opportunity when you have access to it.",
+    "grantedTags": [
+      "vestige:malphas",
+      "ability:poison_use"
+    ],
+    "modifiers": [
+      {
+        "id": "malphas_sudden_strike",
+        "target": "sudden_strike_dice",
+        "value": 1,
+        "type": "untyped"
+      }
+    ],
+    "ruleOverrides": [
+      {
+        "id": "malphas_poison_use_safe",
+        "ruleKey": "safe_poison_application",
+        "value": true,
+        "priority": 10
+      }
+    ],
+    "grantedAbilities": [
+      {
+        "abilityId": "birds_eye_viewing",
+        "name": "Bird's Eye Viewing",
+        "abilityType": "su",
+        "actionCost": "standard",
+        "cooldownRounds": 0,
+        "rangeFt": 30,
+        "targetScope": "self",
+        "duration": "until dismissed",
+        "saveType": "none",
+        "saveEffect": "none",
+        "allowsSpellResistance": false,
+        "description": "Summon a raven or dove under your control whose senses you share (max one at a time).",
+        "spellEffectUnits": [],
+        "effectBundle": {
+          "bundleId": "malphas_birds_eye_bundle",
+          "name": "Bird's Eye Viewing",
+          "category": "su",
+          "usageMode": "passive",
+          "modifiers": [
+            {
+              "id": "malphas_bird_spot",
+              "target": "skill:spot",
+              "value": 4,
+              "type": "competence"
+            }
+          ]
+        }
+      },
+      {
+        "abilityId": "invisibility",
+        "name": "Invisibility",
+        "abilityType": "su",
+        "actionCost": "full_round",
+        "cooldownRounds": 5,
+        "rangeFt": 0,
+        "targetScope": "self",
+        "duration": "1 round/EBL",
+        "saveType": "none",
+        "saveEffect": "none",
+        "allowsSpellResistance": false,
+        "description": "Become invisible as the invisibility spell for 1 round per EBL (5-round cooldown after returning to visibility; faster action cost at higher EBL).",
+        "spellEffectUnits": [
+          {
+            "type": "condition",
+            "unitId": "malphas_invisibility_cond",
+            "targetRole": "caster",
+            "conditionId": "invisible",
+            "durationRoundsScaling": {
+              "baseValue": 0,
+              "perCL": 1,
+              "clStepInterval": 1,
+              "startAboveCL": 0,
+              "minCap": 1
+            }
+          }
+        ]
+      }
+    ],
+    "description": "2nd-level vestige granting Bird's Eye Viewing, Invisibility, Poison Use, and Sudden Strike (Tome of Magic / Pact Magic)."
+  }
+}

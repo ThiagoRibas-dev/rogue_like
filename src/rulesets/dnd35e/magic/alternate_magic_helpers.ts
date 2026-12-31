@@ -1,6 +1,6 @@
 /**
  * @file Shared alternate-magic execution helpers (spatial field suppression checks and
- * declarative `spellEffectUnits` / `effectBundle` delivery through `spell_cast_effects.ts`).
+ * declarative `spellEffectUnits` / `effectBundle` delivery through `capability_effect_bridge.ts`).
  */
 
 import { getComponent, queryEntities } from '../../../core/ecs/ecs_core.ts';
@@ -15,6 +15,7 @@ import {
 } from '../../../types/components.types.ts';
 import type { EntityId, GameState } from '../../../types/game-state.types.ts';
 import { isHostile } from '../../../utils/faction.ts';
+import { executeUnifiedCapabilityEffects } from '../capabilities/capability_effect_bridge.ts';
 import { processDnD35eDamage } from '../cartridge/dnd35e_combat_adapter.ts';
 import { resolveActorSaveModifierFromDAG } from '../combat/save_modifier_helper.ts';
 import { resolveActorSavingThrow } from '../combat/saving_throw_resolver.ts';
@@ -25,9 +26,8 @@ import { getDnD35EntityData } from '../srd_registry.ts';
 import { type CapabilityClassification } from '../types/dnd35e.types.ts';
 import { type DnD35SystemContent } from '../types/dnd35e_system.types.ts';
 import type { DnD35EffectBundle } from '../types/system/effect_system.types.ts';
-import type { DnD35SpellDefinition, DnD35SpellEffectUnit } from '../types/system/spell_system.types.ts';
+import type { DnD35SpellEffectUnit } from '../types/system/spell_system.types.ts';
 import { resolveEffectiveResistanceAgainstEffect, rollResistancePenetrationCheck } from './resistance_resolver.ts';
-import { applyResolvedSpellEffectsToTarget } from './spell_cast_effects.ts';
 
 /** Parameters for resolving targets and applying declarative effect bundles from alternate magic. */
 export interface DeclarativeMagicDispatchParams {
@@ -143,62 +143,45 @@ export function applyDeclarativeMagicEffects(params: DeclarativeMagicDispatchPar
 
   const casterDnd = getDnD35EntityData(runningState, params.casterId);
   const totalBab = aggregateProgressionChassis(casterDnd.tracks, 0, casterDnd.levelAdjustment ?? 0).totalBab;
-  const synthSpell: DnD35SpellDefinition = {
-    id: params.effectId,
-    name: params.displayName,
-    sourceOrigin: 'non_srd',
-    description: params.displayName,
-    level: params.level,
-    levelByClass: {},
-    levelByDomain: {},
-    levelByAccessTag: {},
-    school: 'universal',
-    descriptors: [],
-    classification: params.classification,
-    castingTime: 'standard',
-    range: 'close',
-    duration: params.duration,
-    components: {
-      verbal: false,
-      somatic: false,
-      material: false,
-      focus: false,
-      divineFocus: false,
-      xpCost: 0,
-      sacrifice: false,
-      corrupt: false,
-      casterCosts: []
-    },
-    allowsSpellResistance: params.allowsSpellResistance,
-    aoeShape: params.areaRadiusFt ? 'burst' : 'single',
-    aoeRadiusFt: params.areaRadiusFt ?? 0,
-    effectUnits: [...params.units],
-    ...(params.effectBundle !== undefined ? { effectBundle: params.effectBundle } : {}),
-    tags: []
-  };
 
   let hitCount = 0;
   let blockedBySrCount = 0;
   const castId = `alt_${runningState.globalTurn}_${params.effectId}`;
+  const baseDescriptor = {
+    id: params.effectId,
+    name: params.displayName,
+    level: params.level,
+    school: 'universal',
+    classification: params.classification,
+    actionCost: 'standard' as const,
+    rangeType: 'close' as const,
+    duration: params.duration,
+    allowsResistance: params.allowsSpellResistance,
+    aoeShape: params.areaRadiusFt ? ('burst' as const) : ('single' as const),
+    aoeRadiusFt: params.areaRadiusFt ?? 0
+  };
 
   if (fieldUnits.length > 0) {
-    runningState = applyResolvedSpellEffectsToTarget({
+    runningState = executeUnifiedCapabilityEffects({
       state: runningState,
       casterId: params.casterId,
-      targetId: params.casterId,
-      targetPos: params.targetPos,
-      spell: synthSpell,
-      units: fieldUnits,
       casterLevel: params.casterLevel,
+      targetPos: params.targetPos,
+      targetIds: [],
+      descriptor: {
+        ...baseDescriptor,
+        saveType: 'none',
+        saveEffect: 'none',
+        effectUnits: fieldUnits
+      },
       castId,
-      metamagic: {},
+      effectiveSaveDc: params.saveDc,
       casterAbilityMod: params.casterAbilityMod,
       totalBab,
-      saveResultByUnitId: {},
-      sysContent: params.sysContent,
       ...(params.statusIdOverride !== undefined ? { statusIdOverride: params.statusIdOverride } : {}),
-      ...(params.sourcePathOverride !== undefined ? { sourcePathOverride: params.sourcePathOverride } : {})
-    });
+      ...(params.sourcePathOverride !== undefined ? { sourcePathOverride: params.sourcePathOverride } : {}),
+      ...(params.sysContent !== undefined ? { sysContent: params.sysContent } : {})
+    }).state;
     hitCount += 1;
   }
 
@@ -255,23 +238,28 @@ export function applyDeclarativeMagicEffects(params: DeclarativeMagicDispatchPar
       }
     }
 
-    runningState = applyResolvedSpellEffectsToTarget({
+    runningState = executeUnifiedCapabilityEffects({
       state: runningState,
       casterId: params.casterId,
-      targetId: tid,
-      targetPos: params.targetPos,
-      spell: synthSpell,
-      units: effectiveTargetUnits,
       casterLevel: params.casterLevel,
+      targetPos: params.targetPos,
+      targetIds: [tid],
+      descriptor: {
+        ...baseDescriptor,
+        saveType: 'none',
+        saveEffect: 'none',
+        effectUnits: effectiveTargetUnits,
+        ...(params.effectBundle !== undefined ? { effectBundle: params.effectBundle } : {})
+      },
       castId,
-      metamagic: {},
+      effectiveSaveDc: params.saveDc,
       casterAbilityMod: params.casterAbilityMod,
       totalBab,
-      saveResultByUnitId,
-      sysContent: params.sysContent,
+      saveResultByTargetId: { [String(tid)]: saveResultByUnitId },
       ...(params.statusIdOverride !== undefined ? { statusIdOverride: params.statusIdOverride } : {}),
-      ...(params.sourcePathOverride !== undefined ? { sourcePathOverride: params.sourcePathOverride } : {})
-    });
+      ...(params.sourcePathOverride !== undefined ? { sourcePathOverride: params.sourcePathOverride } : {}),
+      ...(params.sysContent !== undefined ? { sysContent: params.sysContent } : {})
+    }).state;
     hitCount += 1;
   }
 

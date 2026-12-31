@@ -1,0 +1,56 @@
+{
+  "haagenti": {
+    "id": "haagenti",
+    "name": "Haagenti",
+    "title": "Mother of Minotaurs",
+    "sourceOrigin": "non_srd",
+    "level": 2,
+    "bindingDc": 17,
+    "specialRequirementDescription": "To summon Haagenti, you must be either Large or able to speak Giant.",
+    "signDescription": "Your features become less appealing while still recognizable, and your bulk expands until you weigh half again as much as normal.",
+    "influenceDescription": "You feel ashamed and bashful around beautiful creatures and must show deference to any creature you perceive as more attractive or charismatic than yourself.",
+    "grantedTags": [
+      "vestige:haagenti",
+      "proficiency:shields",
+      "proficiency:tower_shield",
+      "proficiency:battleaxe",
+      "proficiency:greataxe",
+      "proficiency:handaxe",
+      "proficiency:throwing_axe"
+    ],
+    "modifiers": [],
+    "ruleOverrides": [],
+    "grantedAbilities": [
+      {
+        "abilityId": "confusing_touch",
+        "name": "Confusing Touch",
+        "abilityType": "su",
+        "actionCost": "standard",
+        "cooldownRounds": 5,
+        "rangeFt": 5,
+        "targetScope": "enemy",
+        "duration": "1 round/3 EBL",
+        "saveType": "will",
+        "saveEffect": "negates",
+        "allowsSpellResistance": false,
+        "description": "Melee touch attack that confuses the target for 1 round per 3 effective binder levels unless it succeeds on a Will save (functions as maze at EBL 19+; 5-round cooldown).",
+        "spellEffectUnits": [
+          {
+            "type": "condition",
+            "unitId": "haagenti_confusing_touch_cond",
+            "targetRole": "primary_target",
+            "conditionId": "confused",
+            "durationRoundsScaling": {
+              "baseValue": 1,
+              "perCL": 1,
+              "clStepInterval": 3,
+              "startAboveCL": 0,
+              "minCap": 1
+            }
+          }
+        ]
+      }
+    ],
+    "description": "2nd-level vestige granting Confusing Touch, Immunity to Transformation, Shield Proficiency, and Axe Proficiencies (Tome of Magic / Pact Magic)."
+  }
+}

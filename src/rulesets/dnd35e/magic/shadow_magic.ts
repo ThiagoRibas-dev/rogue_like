@@ -17,8 +17,9 @@ import { consumeActionCostFromBudget } from '../action_economy.ts';
 import { DND35E_SHADOW_MAGIC_KEY, DND35E_STAT_TARGET } from '../constants/protocol_keys.constants.ts';
 import { getCapabilityUnit } from '../modifiers/capability_units.ts';
 import { resolveTypedModifiers } from '../modifiers/stacking_engine.ts';
+import { computeEffectiveSubsystemClassLevel } from '../progression/prestige_advancement.ts';
 import { getDnD35EntityData, setDnD35EntityData } from '../srd_registry.ts';
-import type { DnD35EntityData, HitDieTrack } from '../types/dnd35e.types.ts';
+import type { DnD35CharacterLevelRecord, DnD35EntityData, HitDieTrack } from '../types/dnd35e.types.ts';
 import { type DnD35SystemContent, getDnD35SystemContent } from '../types/dnd35e_system.types.ts';
 import type {
   DnD35ClassShadowMagicProfile,
@@ -113,9 +114,12 @@ export const SHADOW_MYSTERY_CATEGORY_UNITS: Readonly<Record<DnD35ShadowMysteryCa
   }
 };
 
-/** Resolves total class level across classes with `shadowMagicProfile` and returns its profile. */
+/** Resolves total class level across classes with `shadowMagicProfile` (including prestige advancement) and returns its profile. */
 export function resolveShadowcasterClassState(
-  dndData: { readonly tracks: ReadonlyArray<Pick<HitDieTrack, 'trackId' | 'levels'>> },
+  dndData: {
+    readonly tracks: ReadonlyArray<Pick<HitDieTrack, 'trackId' | 'levels'>>;
+    readonly levelHistory?: ReadonlyArray<DnD35CharacterLevelRecord> | undefined;
+  },
   sysContent: DnD35SystemContent | null | undefined
 ): {
   readonly shadowcasterLevel: number;
@@ -128,8 +132,14 @@ export function resolveShadowcasterClassState(
   for (const track of dndData.tracks) {
     if (track.levels <= 0) continue;
     const cls = sysContent?.classes?.[track.trackId];
-    if (cls?.shadowMagicProfile) {
-      level += track.levels;
+    if (cls?.shadowMagicProfile && sysContent?.classes) {
+      level += computeEffectiveSubsystemClassLevel(
+        dndData.tracks,
+        cls,
+        sysContent.classes,
+        dndData.levelHistory,
+        'shadow_magic'
+      );
       classId = cls.id;
       profile = cls.shadowMagicProfile;
     }

@@ -1,0 +1,97 @@
+{
+  "strike_of_might": {
+    "id": "strike_of_might",
+    "name": "Strike of Might",
+    "sourceOrigin": "non_srd",
+    "lexicon": "evolving_mind",
+    "level": 2,
+    "speakingTime": "standard",
+    "rangeFt": 60,
+    "hasReversedForm": true,
+    "normalEffect": {
+      "summary": "Target's next single weapon damage roll before the end of the next round deals +10 bonus damage (not multiplied on crits).",
+      "targetScope": "ally",
+      "saveType": "none",
+      "saveEffect": "none",
+      "allowsSpellResistance": true,
+      "duration": "1 round",
+      "spellEffectUnits": [
+        {
+          "type": "discharge_buff",
+          "unitId": "strike_of_might_bonus",
+          "targetRole": "primary_target",
+          "triggerWindows": [
+            "before_any_attack"
+          ],
+          "durationRoundsAfterDischarge": 0,
+          "actionCost": "free",
+          "effectBundle": {
+            "bundleId": "strike_of_might_normal_bundle",
+            "name": "Strike of Might",
+            "category": "trait",
+            "usageMode": "passive",
+            "modifiers": [
+              {
+                "id": "strike_of_might_dmg_bonus",
+                "target": "damage",
+                "value": 10,
+                "type": "untyped"
+              }
+            ],
+            "ruleOverrides": [],
+            "grantedTags": [
+              "truename:strike_of_might"
+            ],
+            "immunities": [],
+            "vulnerabilities": [],
+            "energyResistances": {},
+            "activatedAbilities": []
+          }
+        }
+      ]
+    },
+    "reversedEffect": {
+      "summary": "Target's next single weapon damage roll before the end of the next round deals 5 fewer points of damage (minimum 0).",
+      "targetScope": "enemy",
+      "saveType": "none",
+      "saveEffect": "none",
+      "allowsSpellResistance": true,
+      "duration": "1 round",
+      "spellEffectUnits": [
+        {
+          "type": "discharge_buff",
+          "unitId": "strike_of_might_penalty",
+          "targetRole": "primary_target",
+          "triggerWindows": [
+            "before_any_attack"
+          ],
+          "durationRoundsAfterDischarge": 0,
+          "actionCost": "free",
+          "effectBundle": {
+            "bundleId": "strike_of_might_reversed_bundle",
+            "name": "Strike of Might (Reversed)",
+            "category": "trait",
+            "usageMode": "passive",
+            "modifiers": [
+              {
+                "id": "strike_of_might_dmg_penalty",
+                "target": "damage",
+                "value": -5,
+                "type": "untyped"
+              }
+            ],
+            "ruleOverrides": [],
+            "grantedTags": [
+              "truename:strike_of_might_reversed"
+            ],
+            "immunities": [],
+            "vulnerabilities": [],
+            "energyResistances": {},
+            "activatedAbilities": []
+          }
+        }
+      ]
+    },
+    "description": "2nd-level Evolving Mind utterance adding +10 damage to the next weapon hit, or subtracting 5 damage when reversed (Tome of Magic)."
+  }
+}

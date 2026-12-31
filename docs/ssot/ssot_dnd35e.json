@@ -3691,6 +3691,23 @@
       "Do not hardcode maneuver IDs in runtime resolvers outside system_content_maneuver_ids.ts."
     ]
   },
+  "src/rulesets/dnd35e/system_content_tom_ids.ts": {
+    "domain": "D&D 3.5e: Content Loading & Validation",
+    "tier": "tier2_cartridge",
+    "responsibility": "Canonical D&D 3.5e Tome of Magic ID catalogs (Vestiges, Shadow Mysteries, Truename Utterances) imported by system_content_files.ts.",
+    "canonicalEntryPoints": [
+      "VESTIGE_IDS",
+      "SHADOW_MYSTERY_IDS",
+      "TRUENAME_UTTERANCE_IDS"
+    ],
+    "ownershipBoundary": {
+      "includes": "VESTIGE_IDS, SHADOW_MYSTERY_IDS, and TRUENAME_UTTERANCE_IDS string registries.",
+      "excludes": "Schema validation or pact/shadow/truename runtime resolution."
+    },
+    "antiPatterns": [
+      "Do not hardcode Tome of Magic IDs in runtime resolvers outside system_content_tom_ids.ts."
+    ]
+  },
   "src/rulesets/dnd35e/system_content_psionic_ids.ts": {
     "domain": "D&D 3.5e: Cartridge Adapters, Core & Validation",
     "tier": "tier2_cartridge",

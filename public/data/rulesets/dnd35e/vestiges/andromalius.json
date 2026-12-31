@@ -1,0 +1,73 @@
+{
+  "andromalius": {
+    "id": "andromalius",
+    "name": "Andromalius",
+    "title": "The Repentant Rogue",
+    "sourceOrigin": "non_srd",
+    "level": 3,
+    "bindingDc": 20,
+    "specialRequirementDescription": "Place two different nonmagical items similar to those Andromalius holds within his seal when summoning him.",
+    "signDescription": "You gain an extra digit on each limb, preventing you from wearing normal gloves or gauntlets.",
+    "influenceDescription": "You become a mischievous prankster, yet Andromalius forbids theft or taking stolen goods.",
+    "grantedTags": ["vestige:andromalius", "see_invisibility"],
+    "modifiers": [
+      {
+        "id": "andromalius_sense_motive",
+        "target": "skill:sense_motive",
+        "value": 4,
+        "type": "untyped"
+      },
+      {
+        "id": "andromalius_appraise",
+        "target": "skill:appraise",
+        "value": 4,
+        "type": "untyped"
+      },
+      {
+        "id": "andromalius_spot_vs_disguise",
+        "target": "skill:spot",
+        "value": 4,
+        "type": "untyped"
+      },
+      {
+        "id": "andromalius_sneak_attack",
+        "target": "sneak_attack_dice",
+        "value": 2,
+        "type": "untyped"
+      }
+    ],
+    "ruleOverrides": [],
+    "grantedAbilities": [
+      {
+        "abilityId": "jesters_mirth",
+        "name": "Jester's Mirth",
+        "abilityType": "su",
+        "actionCost": "standard",
+        "cooldownRounds": 5,
+        "rangeFt": 30,
+        "targetScope": "enemy",
+        "duration": "1 round/level",
+        "saveType": "will",
+        "saveEffect": "negates",
+        "allowsSpellResistance": false,
+        "description": "Causes an opponent to break into uncontrollable laughter as Tasha's hideous laughter (5-round cooldown).",
+        "spellEffectUnits": [
+          {
+            "type": "condition",
+            "unitId": "andromalius_mirth_prone",
+            "targetRole": "primary_target",
+            "conditionId": "prone",
+            "eachRoundSaveRetry": true,
+            "durationRoundsScaling": {
+              "baseValue": 1,
+              "perCL": 1,
+              "clStepInterval": 1,
+              "startAboveCL": 0
+            }
+          }
+        ]
+      }
+    ],
+    "description": "3rd-level vestige granting Jester's Mirth, Locate Item, See the Unseen, Sense Trickery, and Sneak Attack (+2d6, scaling) (Tome of Magic p. 25)."
+  }
+}

@@ -1,0 +1,35 @@
+{
+  "rapid_recovery": {
+    "id": "rapid_recovery",
+    "name": "Rapid Recovery",
+    "sourceOrigin": "third_party",
+    "featCategory": "general",
+    "description": "You can activate the abilities granted by your favored vestige once every 4 rounds rather than once every 5 rounds. May be taken multiple times for different favored vestiges (Tome of Magic p. 74).",
+    "isFighterBonusFeat": false,
+    "repeatable": {
+      "mode": "targeted"
+    },
+    "prerequisites": {
+      "type": "has_feat",
+      "featId": "favored_vestige"
+    },
+    "modifiers": [
+      {
+        "id": "rapid_recovery_cooldown",
+        "target": "vestige_cooldown_rounds",
+        "value": -1,
+        "type": "untyped"
+      }
+    ],
+    "effectBundle": {
+      "bundleId": "feat_rapid_recovery",
+      "name": "Rapid Recovery",
+      "category": "feat",
+      "usageMode": "passive",
+      "grantedTags": [
+        "feat:rapid_recovery",
+        "pact:rapid_recovery"
+      ]
+    }
+  }
+}

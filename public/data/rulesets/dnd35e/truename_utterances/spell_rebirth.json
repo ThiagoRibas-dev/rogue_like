@@ -1,0 +1,55 @@
+{
+  "spell_rebirth": {
+    "id": "spell_rebirth",
+    "name": "Spell Rebirth",
+    "sourceOrigin": "non_srd",
+    "lexicon": "evolving_mind",
+    "level": 4,
+    "speakingTime": "standard",
+    "rangeFt": 60,
+    "hasReversedForm": true,
+    "normalEffect": {
+      "summary": "Restores a spell effect on the target that was dispelled or dismissed within the last round, resuming it with its remaining duration.",
+      "targetScope": "ally",
+      "saveType": "none",
+      "saveEffect": "none",
+      "allowsSpellResistance": true,
+      "duration": "instantaneous",
+      "effectBundle": {
+        "bundleId": "spell_rebirth_normal_bundle",
+        "name": "Spell Rebirth",
+        "category": "trait",
+        "usageMode": "passive",
+        "modifiers": [],
+        "ruleOverrides": [],
+        "grantedTags": [
+          "truename:spell_rebirth"
+        ],
+        "immunities": [],
+        "vulnerabilities": [],
+        "energyResistances": {},
+        "activatedAbilities": []
+      },
+      "spellEffectUnits": []
+    },
+    "reversedEffect": {
+      "summary": "Dispels the spell with the highest caster level currently affecting the target.",
+      "targetScope": "enemy",
+      "saveType": "none",
+      "saveEffect": "none",
+      "allowsSpellResistance": true,
+      "duration": "instantaneous",
+      "spellEffectUnits": [
+        {
+          "type": "dispel",
+          "unitId": "spell_rebirth_dispel",
+          "targetRole": "primary_target",
+          "maxCasterLevelBonus": 20,
+          "revokesPathPrefix": "spell:",
+          "ignoresUndispellable": false
+        }
+      ]
+    },
+    "description": "4th-level Evolving Mind utterance restoring a recently dispelled effect, or dispelling the highest-CL spell on a foe when reversed (Tome of Magic)."
+  }
+}

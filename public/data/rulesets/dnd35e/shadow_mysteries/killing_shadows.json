@@ -1,0 +1,44 @@
+{
+  "killing_shadows": {
+    "id": "killing_shadows",
+    "name": "Killing Shadows",
+    "sourceOrigin": "non_srd",
+    "category": "apprentice",
+    "level": 3,
+    "pathId": "eyes_of_darkness",
+    "stepIndex": 2,
+    "prerequisiteMysteryId": "piercing_sight",
+    "castingTime": "standard",
+    "rangeType": "fixed_ft",
+    "rangeFt": 30,
+    "targetScope": "area",
+    "areaRadiusFt": 30,
+    "duration": "instantaneous",
+    "saveType": "will",
+    "saveEffect": "half",
+    "allowsSpellResistance": true,
+    "description": "Projects a 30-ft. cone of darkness dealing 1d8 damage per caster level (max 10d8; Will half; Tome of Magic p. 146).",
+    "spellEffectUnits": [
+      {
+        "type": "damage",
+        "unitId": "killing_shadows_dmg",
+        "targetRole": "area_occupant",
+        "dice": "1d8",
+        "diceCountScaling": {
+          "baseValue": 0,
+          "perCL": 1,
+          "clStepInterval": 1,
+          "startAboveCL": 0,
+          "minCap": 1,
+          "maxCap": 10
+        },
+        "damageType": "untyped",
+        "isNonlethal": false,
+        "savingThrow": {
+          "saveType": "will",
+          "effect": "half"
+        }
+      }
+    ]
+  }
+}

@@ -1,0 +1,43 @@
+{
+  "improved_binding": {
+    "id": "improved_binding",
+    "name": "Improved Binding",
+    "sourceOrigin": "third_party",
+    "featCategory": "general",
+    "description": "Your effective binder level is 2 higher than normal for the purpose of determining the level of vestige you can bind (Tome of Magic p. 74).",
+    "isFighterBonusFeat": false,
+    "prerequisites": {
+      "type": "and",
+      "children": [
+        {
+          "type": "min_scaling_pool",
+          "poolId": "effective_binder_level",
+          "minValue": 1
+        },
+        {
+          "type": "min_skill_ranks",
+          "skillId": "intimidate",
+          "minRanks": 4
+        }
+      ]
+    },
+    "modifiers": [
+      {
+        "id": "improved_binding_ebl",
+        "target": "effective_binder_level:max_vestige_level",
+        "value": 2,
+        "type": "untyped"
+      }
+    ],
+    "effectBundle": {
+      "bundleId": "feat_improved_binding",
+      "name": "Improved Binding",
+      "category": "feat",
+      "usageMode": "passive",
+      "grantedTags": [
+        "feat:improved_binding",
+        "pact:improved_binding"
+      ]
+    }
+  }
+}

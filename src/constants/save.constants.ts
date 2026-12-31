@@ -1,8 +1,8 @@
 /** Current version of the `SerializedGameState` persistence schema. Bump whenever serialized shapes change. */
-export const CURRENT_SAVE_SCHEMA_VERSION = 5 as const;
+export const CURRENT_SAVE_SCHEMA_VERSION = 6 as const;
 
 /** Minimum `SerializedGameState.saveSchemaVersion` accepted by the loader; older saves are cleanly rejected. */
-export const MIN_SUPPORTED_SAVE_SCHEMA_VERSION = 5 as const;
+export const MIN_SUPPORTED_SAVE_SCHEMA_VERSION = 6 as const;
 
 /** Current version of the `DeceasedActorArchiveRecord` persistence schema. */
 export const CURRENT_ARCHIVE_SCHEMA_VERSION = 1 as const;

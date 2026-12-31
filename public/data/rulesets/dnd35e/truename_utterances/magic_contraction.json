@@ -1,0 +1,82 @@
+{
+  "magic_contraction": {
+    "id": "magic_contraction",
+    "name": "Magic Contraction",
+    "sourceOrigin": "non_srd",
+    "lexicon": "evolving_mind",
+    "level": 4,
+    "speakingTime": "standard",
+    "rangeFt": 60,
+    "hasReversedForm": true,
+    "normalEffect": {
+      "summary": "Grants the target spell resistance equal to 11 + your truenamer level for 5 rounds.",
+      "targetScope": "ally",
+      "saveType": "none",
+      "saveEffect": "none",
+      "allowsSpellResistance": true,
+      "duration": "5 rounds",
+      "spellEffectUnits": [
+        {
+          "type": "stat_bundle",
+          "unitId": "magic_contraction_sr",
+          "targetRole": "primary_target",
+          "effectBundle": {
+            "bundleId": "magic_contraction_normal_bundle",
+            "name": "Magic Contraction",
+            "category": "trait",
+            "usageMode": "passive",
+            "modifiers": [
+              {
+                "id": "magic_contraction_sr_mod",
+                "target": "spell_resistance",
+                "value": 11,
+                "type": "untyped"
+              }
+            ],
+            "ruleOverrides": [],
+            "grantedTags": [
+              "truename:magic_contraction"
+            ],
+            "immunities": [],
+            "vulnerabilities": [],
+            "energyResistances": {},
+            "activatedAbilities": []
+          },
+          "statScalingRules": {
+            "spell_resistance": {
+              "baseValue": 11,
+              "perCL": 1,
+              "clStepInterval": 1,
+              "startAboveCL": 0
+            }
+          }
+        }
+      ]
+    },
+    "reversedEffect": {
+      "summary": "Target applies Empower Spell to any spell it casts for 5 rounds without increasing spell level or preparing it ahead of time.",
+      "targetScope": "ally",
+      "saveType": "none",
+      "saveEffect": "none",
+      "allowsSpellResistance": true,
+      "duration": "5 rounds",
+      "effectBundle": {
+        "bundleId": "magic_contraction_reversed_bundle",
+        "name": "Magic Contraction (Reversed)",
+        "category": "trait",
+        "usageMode": "passive",
+        "modifiers": [],
+        "ruleOverrides": [],
+        "grantedTags": [
+          "truename:magic_contraction_reversed"
+        ],
+        "immunities": [],
+        "vulnerabilities": [],
+        "energyResistances": {},
+        "activatedAbilities": []
+      },
+      "spellEffectUnits": []
+    },
+    "description": "4th-level Evolving Mind utterance granting SR 11 + truenamer level, or free Empower Spell when reversed (Tome of Magic)."
+  }
+}

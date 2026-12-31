@@ -1,0 +1,33 @@
+{
+  "soul_puppet": {
+    "id": "soul_puppet",
+    "name": "Soul Puppet",
+    "sourceOrigin": "non_srd",
+    "category": "master",
+    "level": 8,
+    "pathId": "heart_and_soul",
+    "stepIndex": 1,
+    "prerequisiteMysteryId": "dark_soul",
+    "castingTime": "standard",
+    "rangeType": "touch",
+    "targetScope": "enemy",
+    "duration": "1 day/level",
+    "saveType": "will",
+    "saveEffect": "negates",
+    "allowsSpellResistance": true,
+    "description": "Extends tendrils of shadow into a living creature's soul on a touch, controlling it as dominate monster for 1 day/level (Will negates; Tome of Magic p. 152).",
+    "spellEffectUnits": [
+      {
+        "type": "condition",
+        "unitId": "soul_puppet_dominate",
+        "targetRole": "primary_target",
+        "savingThrow": {
+          "saveType": "will",
+          "effect": "negates"
+        },
+        "conditionId": "dominated",
+        "duration": "1 day/level"
+      }
+    ]
+  }
+}

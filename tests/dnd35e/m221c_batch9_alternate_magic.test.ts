@@ -306,7 +306,7 @@ describe('Milestone 221C-D — Batch 9 Alternate Class Magic Live Pipelines (Gap
       return setDnD35EntityData(st, id, {
         ...d,
         knownTruenameUtterancesByClass: {
-          truenamer: ['word_of_nurturing_minor', 'fortify_armour', 'fog_from_the_void']
+          truenamer: ['word_of_nurturing_minor', 'fortify_armor', 'fog_from_the_void']
         }
       });
     };
@@ -315,7 +315,7 @@ describe('Milestone 221C-D — Batch 9 Alternate Class Magic Live Pipelines (Gap
 
     // Lexicon DCs: Evolving Mind 15 + 2*1 = 17, Crafted Tool 25, Perfected Map 25 + 5*1 = 30
     expect(computeTruespeakDc(state, pid, sys.truenameUtterances['word_of_nurturing_minor']!, { targetId: allyId }).dc).toBe(17);
-    expect(computeTruespeakDc(state, pid, sys.truenameUtterances['fortify_armour']!).dc).toBe(25);
+    expect(computeTruespeakDc(state, pid, sys.truenameUtterances['fortify_armor']!).dc).toBe(25);
     expect(computeTruespeakDc(state, pid, sys.truenameUtterances['fog_from_the_void']!).dc).toBe(30);
 
     // Failed Truespeak roll does NOT increment Law of Resistance
@@ -363,7 +363,7 @@ describe('Milestone 221C-D — Batch 9 Alternate Class Magic Live Pipelines (Gap
     });
     silentState = addComponent(silentState, fieldEid, { type: ComponentType.Position, x: 5, y: 5, z: 0 });
     const silencedCast = reciteTruenameUtterance(runActorTurnStart({ ...silentState, globalTurn: 2 }, pid), pid, { x: 5, y: 5 }, {
-      utteranceId: 'fortify_armour',
+      utteranceId: 'fortify_armor',
       forcedTruespeakRoll: 20
     });
     expect(silencedCast.success).toBe(false);
@@ -560,7 +560,7 @@ describe('Milestone 221C-D — Batch 9 Alternate Class Magic Live Pipelines (Gap
     tnState = createLiveHero(tnState, tnPid, 'truenamer', { x: 2, y: 2 }, 'player', { str: 10, dex: 12, con: 14, int: 20, wis: 10, cha: 16 }, { truespeak: 4 });
     tnState = setDnD35EntityData(tnState, tnPid, {
       ...getDnD35EntityData(tnState, tnPid),
-      knownTruenameUtterancesByClass: { truenamer: ['fortify_armour'] },
+      knownTruenameUtterancesByClass: { truenamer: ['fortify_armor'] },
       statModifiers: [
         ...(getDnD35EntityData(tnState, tnPid).statModifiers ?? []),
         {
@@ -577,7 +577,7 @@ describe('Milestone 221C-D — Batch 9 Alternate Class Magic Live Pipelines (Gap
       runActorTurnStart(tnState, tnPid),
       tnPid,
       { x: tnPos.x, y: tnPos.y },
-      { verb: DND35E_TRUENAME_KEY.VerbReciteUtterance, spellId: 'fortify_armour', slotId: 'normal' }
+      { verb: DND35E_TRUENAME_KEY.VerbReciteUtterance, spellId: 'fortify_armor', slotId: 'normal' }
     );
     expect(aimedUtterance?.success).toBe(true);
   });

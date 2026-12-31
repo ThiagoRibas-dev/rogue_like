@@ -1,0 +1,332 @@
+{
+  "noctumancer": {
+    "id": "noctumancer",
+    "name": "Noctumancer",
+    "sourceOrigin": "non_srd",
+    "isPrestige": true,
+    "maxLevel": 10,
+    "hitDieSides": 4,
+    "skillPointsPerLevel": 2,
+    "grantsLiteracy": true,
+    "classSkills": [
+      "concentration",
+      "craft",
+      "knowledge_arcana",
+      "knowledge_planes",
+      "profession",
+      "spellcraft"
+    ],
+    "castingMode": "none",
+    "castingTradition": "none",
+    "prerequisites": {
+      "type": "and",
+      "children": [
+        {
+          "type": "min_class_level",
+          "classId": "shadowcaster",
+          "minLevel": 3
+        },
+        {
+          "type": "min_spell_level",
+          "tradition": "arcane",
+          "minSpellLevel": 2
+        }
+      ]
+    },
+    "featureDetails": {
+      "nm_shadow_magic_advancement": {
+        "id": "nm_shadow_magic_advancement",
+        "name": "Mysteries Advancement (Shadow Magic)",
+        "category": "caster_advancement",
+        "description": "Advances an existing mystery-using class at every Noctumancer level (10/10, Tome of Magic p. 125)."
+      },
+      "nm_arcane_advancement": {
+        "id": "nm_arcane_advancement",
+        "name": "Spellcasting Advancement (Arcane)",
+        "category": "caster_advancement",
+        "description": "Advances an existing arcane spellcasting class at every Noctumancer level (10/10, Tome of Magic p. 125)."
+      },
+      "capture_magics_shadow": {
+        "id": "capture_magics_shadow",
+        "name": "Capture Magic's Shadow (Su)",
+        "category": "su",
+        "description": "After dispelling an enemy mystery or spell, add half its level (min 1) to caster level on your next mystery or spell next round (Tome of Magic p. 125).",
+        "ruleOverrides": [],
+        "grantedTags": [
+          "feature:capture_magics_shadow"
+        ]
+      },
+      "innate_counterspell": {
+        "id": "innate_counterspell",
+        "name": "Innate Counterspell (Su)",
+        "category": "su",
+        "usageMode": "activated",
+        "description": "Counter a spell or mystery as an immediate action by expending an equal or higher slot (1/day at 2nd, 2/day at 5th, 3/day at 8th; Tome of Magic p. 125).",
+        "resourcePool": {
+          "poolId": "innate_counterspell",
+          "maxBase": 0,
+          "maxByClassLevel": {
+            "1": 0,
+            "2": 1,
+            "3": 1,
+            "4": 1,
+            "5": 2,
+            "6": 2,
+            "7": 2,
+            "8": 3,
+            "9": 3,
+            "10": 3
+          },
+          "refreshCycle": "rest_8h",
+          "actionCost": "immediate",
+          "poolAction": {
+            "kind": "status_buff",
+            "statusId": "innate_counterspell_ready",
+            "durationRounds": 1,
+            "grantedTags": []
+          }
+        }
+      },
+      "innate_counterspell_retain": {
+        "id": "innate_counterspell_retain",
+        "name": "Innate Counterspell (Retain Power) (Su)",
+        "category": "su",
+        "description": "Successful innate counterspell restores a spell slot or mystery use of half the countered level (min 1; Tome of Magic p. 125).",
+        "milestoneOfFeatureId": "innate_counterspell",
+        "ruleOverrides": [],
+        "grantedTags": [
+          "feature:innate_counterspell_retain"
+        ]
+      },
+      "eldritch_disruption": {
+        "id": "eldritch_disruption",
+        "name": "Eldritch Disruption (Su)",
+        "category": "su",
+        "usageMode": "activated",
+        "description": "3/day standard action within 60 ft (Will negates DC 10 + class level + Cha mod): -4 penalty to target caster level for 1 minute (Tome of Magic p. 126).",
+        "resourcePool": {
+          "poolId": "eldritch_disruption",
+          "maxBase": 3,
+          "refreshCycle": "rest_8h",
+          "actionCost": "standard",
+          "poolAction": {
+            "kind": "status_buff",
+            "statusId": "eldritch_disruption_debuff",
+            "targetMode": "chosen_enemy",
+            "rangeFt": 60,
+            "durationRounds": 10,
+            "modifiers": [
+              {
+                "id": "nm_disruption_cl",
+                "target": "caster_level",
+                "value": -4,
+                "type": "untyped"
+              }
+            ]
+          }
+        }
+      },
+      "eldritch_vortex": {
+        "id": "eldritch_vortex",
+        "name": "Eldritch Vortex (Su)",
+        "category": "su",
+        "usageMode": "activated",
+        "description": "1/day, emit a 20-ft radius burst for 1 minute imposing -4 caster level on other creatures within (Tome of Magic p. 126).",
+        "resourcePool": {
+          "poolId": "eldritch_vortex",
+          "maxBase": 1,
+          "refreshCycle": "rest_8h",
+          "actionCost": "standard",
+          "poolAction": {
+            "kind": "status_buff",
+            "statusId": "eldritch_vortex_aura",
+            "durationRounds": 10,
+            "grantedTags": [
+              "aura:eldritch_vortex_20ft"
+            ]
+          }
+        }
+      },
+      "shadows_persistence": {
+        "id": "shadows_persistence",
+        "name": "Shadow's Persistence (Su)",
+        "category": "su",
+        "description": "Gain 1-minute immunity to any spell or mystery captured or countered via Capture Magic's Shadow or Innate Counterspell (Tome of Magic p. 126).",
+        "ruleOverrides": [],
+        "grantedTags": [
+          "feature:shadows_persistence"
+        ]
+      }
+    },
+    "progression": [
+      {
+        "level": 1,
+        "bab": 0,
+        "fortSave": 2,
+        "refSave": 0,
+        "willSave": 2,
+        "advancesSpellcasting": "arcane",
+        "advancesSubsystems": [
+          "shadow_magic",
+          "arcane"
+        ],
+        "features": [
+          "nm_shadow_magic_advancement",
+          "nm_arcane_advancement",
+          "capture_magics_shadow"
+        ]
+      },
+      {
+        "level": 2,
+        "bab": 1,
+        "fortSave": 3,
+        "refSave": 0,
+        "willSave": 3,
+        "advancesSpellcasting": "arcane",
+        "advancesSubsystems": [
+          "shadow_magic",
+          "arcane"
+        ],
+        "features": [
+          "nm_shadow_magic_advancement",
+          "nm_arcane_advancement",
+          "innate_counterspell"
+        ]
+      },
+      {
+        "level": 3,
+        "bab": 1,
+        "fortSave": 3,
+        "refSave": 1,
+        "willSave": 3,
+        "advancesSpellcasting": "arcane",
+        "advancesSubsystems": [
+          "shadow_magic",
+          "arcane"
+        ],
+        "features": [
+          "nm_shadow_magic_advancement",
+          "nm_arcane_advancement"
+        ]
+      },
+      {
+        "level": 4,
+        "bab": 2,
+        "fortSave": 4,
+        "refSave": 1,
+        "willSave": 4,
+        "advancesSpellcasting": "arcane",
+        "advancesSubsystems": [
+          "shadow_magic",
+          "arcane"
+        ],
+        "features": [
+          "nm_shadow_magic_advancement",
+          "nm_arcane_advancement"
+        ]
+      },
+      {
+        "level": 5,
+        "bab": 2,
+        "fortSave": 4,
+        "refSave": 1,
+        "willSave": 4,
+        "advancesSpellcasting": "arcane",
+        "advancesSubsystems": [
+          "shadow_magic",
+          "arcane"
+        ],
+        "features": [
+          "nm_shadow_magic_advancement",
+          "nm_arcane_advancement",
+          "innate_counterspell"
+        ]
+      },
+      {
+        "level": 6,
+        "bab": 3,
+        "fortSave": 5,
+        "refSave": 2,
+        "willSave": 5,
+        "advancesSpellcasting": "arcane",
+        "advancesSubsystems": [
+          "shadow_magic",
+          "arcane"
+        ],
+        "features": [
+          "nm_shadow_magic_advancement",
+          "nm_arcane_advancement",
+          "eldritch_disruption"
+        ]
+      },
+      {
+        "level": 7,
+        "bab": 3,
+        "fortSave": 5,
+        "refSave": 2,
+        "willSave": 5,
+        "advancesSpellcasting": "arcane",
+        "advancesSubsystems": [
+          "shadow_magic",
+          "arcane"
+        ],
+        "features": [
+          "nm_shadow_magic_advancement",
+          "nm_arcane_advancement",
+          "innate_counterspell_retain"
+        ]
+      },
+      {
+        "level": 8,
+        "bab": 4,
+        "fortSave": 6,
+        "refSave": 2,
+        "willSave": 6,
+        "advancesSpellcasting": "arcane",
+        "advancesSubsystems": [
+          "shadow_magic",
+          "arcane"
+        ],
+        "features": [
+          "nm_shadow_magic_advancement",
+          "nm_arcane_advancement",
+          "innate_counterspell"
+        ]
+      },
+      {
+        "level": 9,
+        "bab": 4,
+        "fortSave": 6,
+        "refSave": 3,
+        "willSave": 6,
+        "advancesSpellcasting": "arcane",
+        "advancesSubsystems": [
+          "shadow_magic",
+          "arcane"
+        ],
+        "features": [
+          "nm_shadow_magic_advancement",
+          "nm_arcane_advancement"
+        ]
+      },
+      {
+        "level": 10,
+        "bab": 5,
+        "fortSave": 7,
+        "refSave": 3,
+        "willSave": 7,
+        "advancesSpellcasting": "arcane",
+        "advancesSubsystems": [
+          "shadow_magic",
+          "arcane"
+        ],
+        "features": [
+          "nm_shadow_magic_advancement",
+          "nm_arcane_advancement",
+          "eldritch_vortex",
+          "shadows_persistence"
+        ]
+      }
+    ]
+  }
+}

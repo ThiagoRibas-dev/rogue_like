@@ -1,0 +1,49 @@
+{
+  "truth_revealed": {
+    "id": "truth_revealed",
+    "name": "Truth Revealed",
+    "sourceOrigin": "non_srd",
+    "category": "master",
+    "level": 7,
+    "pathId": "eyes_of_the_night_sky",
+    "stepIndex": 0,
+    "castingTime": "standard",
+    "rangeType": "personal",
+    "targetScope": "self",
+    "duration": "1 min/level",
+    "saveType": "none",
+    "saveEffect": "none",
+    "allowsSpellResistance": false,
+    "description": "Grants true seeing instantly; by concentrating 1-3 rounds on a creature or object you can also gain detect alignment, detect magic, detect thoughts, discern lies, fear/love/name, or recent actions (Will negates, SR applies; Tome of Magic p. 153).",
+    "spellEffectUnits": [
+      {
+        "type": "information_query",
+        "unitId": "truth_revealed_detect",
+        "targetRole": "caster",
+        "queryKind": "detect_hidden",
+        "rangeFt": 120,
+        "revealTargetLore": true
+      },
+      {
+        "type": "stat_bundle",
+        "unitId": "truth_revealed_true_seeing",
+        "targetRole": "caster",
+        "effectBundle": {
+          "bundleId": "truth_revealed_bundle",
+          "name": "Truth Revealed",
+          "category": "trait",
+          "usageMode": "passive",
+          "modifiers": [],
+          "ruleOverrides": [
+            { "id": "truth_revealed_ts", "ruleKey": "see_invisibility_active", "value": true, "priority": 10 }
+          ],
+          "grantedTags": ["shadow:truth_revealed", "trait:true_seeing"],
+          "immunities": [],
+          "vulnerabilities": [],
+          "energyResistances": {},
+          "activatedAbilities": []
+        }
+      }
+    ]
+  }
+}

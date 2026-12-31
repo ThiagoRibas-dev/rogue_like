@@ -1,0 +1,40 @@
+{
+  "deny_passage": {
+    "id": "deny_passage",
+    "name": "Deny Passage",
+    "sourceOrigin": "non_srd",
+    "lexicon": "perfected_map",
+    "level": 4,
+    "speakingTime": "standard",
+    "rangeFt": 100,
+    "areaRadiusFt": 20,
+    "hasReversedForm": false,
+    "normalEffect": {
+      "summary": "Wards a 20-ft-radius spread with intangible crimson bars for 1 minute, forbidding chosen creatures from entering or leaving unless permitted as an immediate action (as protection from evil without alignment restriction).",
+      "targetScope": "area",
+      "saveType": "none",
+      "saveEffect": "none",
+      "allowsSpellResistance": true,
+      "duration": "1 minute",
+      "spellEffectUnits": [
+        {
+          "unitId": "deny_passage_field",
+          "targetRole": "area_occupant",
+          "type": "spatial_field",
+          "fieldType": "deny_passage_ward",
+          "radiusFt": 20,
+          "anchorToCaster": false,
+          "blocksLoS": false,
+          "blocksLoE": true,
+          "suppressedTags": [],
+          "coverGeometry": {
+            "coverTier": "total",
+            "blocksLoS": false,
+            "blocksLoE": true
+          }
+        }
+      ]
+    },
+    "description": "4th-level Perfected Map utterance barring entry or exit with crimson truename wards (Tome of Magic p. 255)."
+  }
+}

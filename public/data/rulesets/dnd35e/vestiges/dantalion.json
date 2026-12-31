@@ -1,0 +1,48 @@
+{
+  "dantalion": {
+    "id": "dantalion",
+    "name": "Dantalion",
+    "title": "The Star Emperor",
+    "sourceOrigin": "non_srd",
+    "level": 5,
+    "bindingDc": 25,
+    "signDescription": "One of Dantalion's faces appears on your torso, opening to reveal a starry void when you use a granted ability.",
+    "influenceDescription": "You become aloof and stately, and must attempt to read the thoughts of any leader within 100 ft.",
+    "grantedTags": ["vestige:dantalion"],
+    "modifiers": [
+      {
+        "id": "dantalion_knowledge",
+        "target": "skill:knowledge",
+        "value": 8,
+        "type": "untyped"
+      }
+    ],
+    "ruleOverrides": [],
+    "grantedAbilities": [
+      {
+        "abilityId": "thought_travel",
+        "name": "Thought Travel",
+        "abilityType": "su",
+        "actionCost": "standard",
+        "cooldownRounds": 5,
+        "rangeFt": 50,
+        "targetScope": "self",
+        "duration": "instantaneous",
+        "saveType": "none",
+        "saveEffect": "none",
+        "allowsSpellResistance": false,
+        "description": "Teleports you to any visible space within 5 ft per EBL (5-round cooldown).",
+        "spellEffectUnits": [
+          {
+            "type": "planar_transit",
+            "unitId": "dantalion_thought_travel_tp",
+            "targetRole": "caster",
+            "transitKind": "short_range_teleport",
+            "maxRangeFt": 50
+          }
+        ]
+      }
+    ],
+    "description": "5th-level vestige granting Awe of Dantalion, Dantalion Knows (+8 Knowledge), Read Thoughts, and Thought Travel (Tome of Magic p. 31)."
+  }
+}

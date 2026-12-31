@@ -1,0 +1,75 @@
+{
+  "hidden_truth": {
+    "id": "hidden_truth",
+    "name": "Hidden Truth",
+    "sourceOrigin": "non_srd",
+    "lexicon": "evolving_mind",
+    "level": 2,
+    "speakingTime": "standard",
+    "rangeFt": 60,
+    "hasReversedForm": true,
+    "normalEffect": {
+      "summary": "Grants the target a +10 bonus on a single Knowledge check (usable untrained) or bardic knowledge/lore check.",
+      "targetScope": "ally",
+      "saveType": "none",
+      "saveEffect": "none",
+      "allowsSpellResistance": true,
+      "duration": "instantaneous",
+      "effectBundle": {
+        "bundleId": "hidden_truth_normal_bundle",
+        "name": "Hidden Truth",
+        "category": "trait",
+        "usageMode": "passive",
+        "modifiers": [
+          {
+            "id": "hidden_truth_knowledge_bonus",
+            "target": "skill_knowledge",
+            "value": 10,
+            "type": "untyped"
+          }
+        ],
+        "ruleOverrides": [],
+        "grantedTags": [
+          "truename:hidden_truth"
+        ],
+        "immunities": [],
+        "vulnerabilities": [],
+        "energyResistances": {},
+        "activatedAbilities": []
+      },
+      "spellEffectUnits": []
+    },
+    "reversedEffect": {
+      "summary": "Grants the target a +10 bonus on a single Bluff check made within 1 round.",
+      "targetScope": "ally",
+      "saveType": "none",
+      "saveEffect": "none",
+      "allowsSpellResistance": true,
+      "duration": "1 round",
+      "effectBundle": {
+        "bundleId": "hidden_truth_reversed_bundle",
+        "name": "Hidden Truth (Reversed)",
+        "category": "trait",
+        "usageMode": "passive",
+        "modifiers": [
+          {
+            "id": "hidden_truth_bluff_bonus",
+            "target": "skill_bluff",
+            "value": 10,
+            "type": "untyped"
+          }
+        ],
+        "ruleOverrides": [],
+        "grantedTags": [
+          "truename:hidden_truth_reversed"
+        ],
+        "immunities": [],
+        "vulnerabilities": [],
+        "energyResistances": {},
+        "activatedAbilities": []
+      },
+      "spellEffectUnits": []
+    },
+    "description": "2nd-level Evolving Mind utterance granting +10 to a Knowledge check or +10 to a Bluff check when reversed (Tome of Magic)."
+  }
+}

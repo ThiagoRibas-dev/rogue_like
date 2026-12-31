@@ -1,0 +1,58 @@
+{
+  "karsus": {
+    "id": "karsus",
+    "name": "Karsus",
+    "title": "Hubris in the Blood",
+    "sourceOrigin": "non_srd",
+    "level": 3,
+    "bindingDc": 25,
+    "specialRequirementDescription": "Must not be within an active spell, must have 5 ranks in Knowledge (arcana) or Spellcraft, and must not be bound to Amon.",
+    "signDescription": "You bleed excessively from wounds, releasing a sanguine flood even from minor scratches without taking extra damage.",
+    "influenceDescription": "You become arrogant and must make Bluff or Intimidate checks rather than Diplomacy checks to influence others.",
+    "grantedTags": [
+      "vestige:karsus",
+      "use_spell_trigger_as_wizard"
+    ],
+    "modifiers": [
+      {
+        "id": "karsus_heavy_magic_dc",
+        "target": "magic_item_save_dc",
+        "value": 2,
+        "type": "untyped"
+      },
+      {
+        "id": "karsus_senses_range",
+        "target": "sense_range:detect_magic",
+        "value": 30,
+        "type": "untyped"
+      }
+    ],
+    "ruleOverrides": [],
+    "grantedAbilities": [
+      {
+        "abilityId": "karsus_touch",
+        "name": "Karsus's Touch",
+        "abilityType": "su",
+        "actionCost": "standard",
+        "cooldownRounds": 5,
+        "rangeFt": 5,
+        "targetScope": "single_creature",
+        "duration": "instantaneous",
+        "saveType": "none",
+        "saveEffect": "none",
+        "allowsSpellResistance": false,
+        "description": "Melee touch attack producing a dispel magic effect (max +20 check; usable EBL times/day; 5-round cooldown). Suppresses touched magic items for 1d4 rounds.",
+        "spellEffectUnits": [
+          {
+            "type": "condition",
+            "unitId": "karsus_touch_dispel",
+            "targetRole": "primary_target",
+            "conditionId": "dispelled",
+            "duration": "instantaneous"
+          }
+        ]
+      }
+    ],
+    "description": "3rd-level vestige granting Heavy Magic, Karsus's Senses, Karsus's Touch, and Karsus's Will (Tome of Magic / Pact Magic)."
+  }
+}

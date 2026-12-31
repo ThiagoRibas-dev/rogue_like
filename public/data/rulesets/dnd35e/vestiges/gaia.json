@@ -1,0 +1,123 @@
+{
+  "gaia": {
+    "id": "gaia",
+    "name": "Gaia",
+    "title": "Soul of the Land",
+    "sourceOrigin": "non_srd",
+    "level": 9,
+    "isEpic": true,
+    "bindingDc": 35,
+    "specialRequirementDescription": "You must summon Gaia outdoors where you can see the sky.",
+    "signDescription": "Your hair, eyes, and skin take on a greenish hue.",
+    "influenceDescription": "Never allow cruelty toward living creatures in your presence, and seek every opportunity to destroy aberrations, constructs, oozes, and undead.",
+    "grantedTags": [
+      "vestige:gaia",
+      "scent",
+      "track",
+      "polyglot",
+      "speak_with_animals",
+      "speak_with_plants"
+    ],
+    "modifiers": [
+      {
+        "id": "gaia_darkvision",
+        "target": "sense_range:darkvision",
+        "value": 999,
+        "type": "untyped"
+      },
+      {
+        "id": "gaia_blindsight",
+        "target": "sense_range:blindsight",
+        "value": 120,
+        "type": "untyped"
+      },
+      {
+        "id": "gaia_tremorsense",
+        "target": "sense_range:tremorsense",
+        "value": 60,
+        "type": "untyped"
+      },
+      {
+        "id": "gaia_regeneration",
+        "target": "regeneration",
+        "value": 5,
+        "type": "untyped"
+      },
+      {
+        "id": "gaia_fury_ac",
+        "target": "ac",
+        "value": 4,
+        "type": "untyped",
+        "condition": {
+          "targetTagsAny": [
+            "type:aberration",
+            "type:construct",
+            "type:ooze",
+            "type:undead"
+          ]
+        }
+      },
+      {
+        "id": "gaia_fury_dc",
+        "target": "spell_dc",
+        "value": 4,
+        "type": "untyped",
+        "condition": {
+          "targetTagsAny": [
+            "type:aberration",
+            "type:construct",
+            "type:ooze",
+            "type:undead"
+          ]
+        }
+      }
+    ],
+    "ruleOverrides": [],
+    "grantedAbilities": [
+      {
+        "abilityId": "elemental_fortitude",
+        "name": "Elemental Fortitude",
+        "abilityType": "su",
+        "actionCost": "full_round",
+        "cooldownRounds": 5,
+        "rangeFt": 0,
+        "targetScope": "self",
+        "duration": "until changed",
+        "saveType": "none",
+        "saveEffect": "none",
+        "allowsSpellResistance": false,
+        "description": "Choose acid, cold, fire, or electricity to gain immunity to that element; may switch once every 5 rounds.",
+        "spellEffectUnits": [
+          {
+            "type": "stat_bundle",
+            "unitId": "gaia_elemental_fortitude_buff",
+            "targetRole": "caster",
+            "effectBundle": {
+              "bundleId": "gaia_elemental_fortitude_bundle",
+              "name": "Elemental Fortitude",
+              "category": "trait",
+              "usageMode": "passive",
+              "modifiers": [
+                {
+                  "id": "gaia_elem_resist",
+                  "target": "energy_resistance:fire",
+                  "value": 999,
+                  "type": "untyped"
+                }
+              ],
+              "ruleOverrides": [],
+              "grantedTags": [
+                "vestige:gaia_elemental_fortitude"
+              ],
+              "immunities": [],
+              "vulnerabilities": [],
+              "energyResistances": {},
+              "activatedAbilities": []
+            }
+          }
+        ]
+      }
+    ],
+    "description": "Epic vestige granting Earth's Fury, Earthsense, Earth's Voice, Elemental Fortitude, and Planetary Healing."
+  }
+}

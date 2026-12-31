@@ -1,0 +1,52 @@
+{
+  "shadow_evocation_greater": {
+    "id": "shadow_evocation_greater",
+    "name": "Shadow Evocation, Greater",
+    "sourceOrigin": "non_srd",
+    "category": "initiate",
+    "level": 6,
+    "pathId": "dark_reflections",
+    "stepIndex": 2,
+    "prerequisiteMysteryId": "feign_life",
+    "castingTime": "standard",
+    "rangeType": "medium",
+    "targetScope": "area",
+    "areaRadiusFt": 20,
+    "duration": "instantaneous",
+    "saveType": "will",
+    "saveEffect": "partial",
+    "allowsSpellResistance": true,
+    "description": "Functions as greater shadow evocation, mimicking an evocation spell of 6th level or lower (60% real on disbelief; Tome of Magic p. 150).",
+    "spellEffectUnits": [
+      {
+        "type": "damage",
+        "unitId": "shadow_evocation_greater_dmg",
+        "targetRole": "area_occupant",
+        "savingThrow": {
+          "saveType": "will",
+          "effect": "disbelief"
+        },
+        "dice": "1d6",
+        "diceCountScaling": {
+          "baseValue": 0,
+          "perCL": 1,
+          "clStepInterval": 1,
+          "startAboveCL": 0,
+          "minCap": 1,
+          "maxCap": 15
+        },
+        "damageType": "untyped",
+        "isNonlethal": false
+      },
+      {
+        "type": "grant_temporary_sla",
+        "unitId": "shadow_evocation_greater_mimic",
+        "targetRole": "caster",
+        "maxSpellLevel": 6,
+        "usesPerSpell": 1,
+        "casterLevelFormula": "caster",
+        "defaultSpellIds": []
+      }
+    ]
+  }
+}

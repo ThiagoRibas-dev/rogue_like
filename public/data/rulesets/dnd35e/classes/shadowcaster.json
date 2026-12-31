@@ -44,7 +44,15 @@
         "id": "fundamentals_of_shadow",
         "name": "Fundamentals of Shadow (Su)",
         "category": "su",
-        "description": "Begins with three 0-level supernatural fundamentals (3/day each, DC 10 + Cha mod); becomes unlimited at 14th level (Tome of Magic p. 112)."
+        "description": "Begins with three 0-level supernatural fundamentals (3/day each, DC 10 + Cha mod); becomes unlimited at 14th level (Tome of Magic p. 112).",
+        "scalingPoolContribution": {
+          "poolId": "shadow_fundamental_uses",
+          "amount": 1
+        },
+        "grantedTags": [
+          "feature:fundamentals_of_shadow",
+          "feature:fundamentals_of_shadow"
+        ]
       },
       "apprentice_mysteries": {
         "id": "apprentice_mysteries",

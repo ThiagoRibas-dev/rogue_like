@@ -1,0 +1,87 @@
+{
+  "mystic_rampart": {
+    "id": "mystic_rampart",
+    "name": "Mystic Rampart",
+    "sourceOrigin": "non_srd",
+    "lexicon": "evolving_mind",
+    "level": 6,
+    "speakingTime": "standard",
+    "rangeFt": 60,
+    "hasReversedForm": true,
+    "normalEffect": {
+      "summary": "Grants the target DR 5/-- and a +5 bonus on saving throws for 5 rounds.",
+      "targetScope": "ally",
+      "saveType": "none",
+      "saveEffect": "none",
+      "allowsSpellResistance": true,
+      "duration": "5 rounds",
+      "effectBundle": {
+        "bundleId": "mystic_rampart_normal_bundle",
+        "name": "Mystic Rampart",
+        "category": "trait",
+        "usageMode": "passive",
+        "modifiers": [
+          {
+            "id": "mystic_rampart_dr",
+            "target": "dr",
+            "value": 5,
+            "type": "untyped"
+          },
+          {
+            "id": "mystic_rampart_saves",
+            "target": "saves",
+            "value": 5,
+            "type": "untyped"
+          }
+        ],
+        "ruleOverrides": [],
+        "grantedTags": [
+          "truename:mystic_rampart"
+        ],
+        "immunities": [],
+        "vulnerabilities": [],
+        "energyResistances": {},
+        "activatedAbilities": []
+      },
+      "spellEffectUnits": []
+    },
+    "reversedEffect": {
+      "summary": "Imposes a -5 penalty to Armor Class and on saving throws for 5 rounds.",
+      "targetScope": "enemy",
+      "saveType": "none",
+      "saveEffect": "none",
+      "allowsSpellResistance": true,
+      "duration": "5 rounds",
+      "effectBundle": {
+        "bundleId": "mystic_rampart_reversed_bundle",
+        "name": "Mystic Rampart (Reversed)",
+        "category": "trait",
+        "usageMode": "passive",
+        "modifiers": [
+          {
+            "id": "mystic_rampart_ac_penalty",
+            "target": "ac",
+            "value": -5,
+            "type": "untyped"
+          },
+          {
+            "id": "mystic_rampart_saves_penalty",
+            "target": "saves",
+            "value": -5,
+            "type": "untyped"
+          }
+        ],
+        "ruleOverrides": [],
+        "grantedTags": [
+          "truename:mystic_rampart_reversed"
+        ],
+        "immunities": [],
+        "vulnerabilities": [],
+        "energyResistances": {},
+        "activatedAbilities": []
+      },
+      "spellEffectUnits": []
+    },
+    "description": "6th-level Evolving Mind utterance granting DR 5/-- and +5 saves, or imposing -5 AC and -5 saves when reversed (Tome of Magic)."
+  }
+}

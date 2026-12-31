@@ -1,0 +1,89 @@
+{
+  "abysm": {
+    "id": "abysm",
+    "name": "Abysm",
+    "title": "The Schismed",
+    "sourceOrigin": "non_srd",
+    "level": 8,
+    "bindingDc": 34,
+    "signDescription": "Your fingernails and toenails become crystal, and you sweat gem dust like a maenad.",
+    "influenceDescription": "Your speech becomes disconnected as many voices speak through you, and you may not use a psicrystal while bound.",
+    "grantedTags": ["vestige:abysm", "psionic_creature"],
+    "modifiers": [
+      {
+        "id": "abysm_power_points",
+        "target": "power_points",
+        "value": 21,
+        "type": "untyped"
+      }
+    ],
+    "ruleOverrides": [],
+    "grantedAbilities": [
+      {
+        "abilityId": "abysm_energy_missile",
+        "name": "Overpower: Energy Missile",
+        "abilityType": "sp",
+        "actionCost": "standard",
+        "cooldownRounds": 5,
+        "rangeFt": 100,
+        "targetScope": "enemy",
+        "duration": "instantaneous",
+        "saveType": "ref",
+        "saveEffect": "half",
+        "allowsSpellResistance": true,
+        "description": "Manifests energy missile as a psion using your effective binder level, dealing electricity damage.",
+        "spellEffectUnits": [
+          {
+            "type": "damage",
+            "unitId": "abysm_energy_missile_dmg",
+            "targetRole": "primary_target",
+            "dice": "3d6",
+            "damageType": "electricity"
+          }
+        ]
+      },
+      {
+        "abilityId": "abysm_animal_affinity",
+        "name": "Overpower: Animal Affinity",
+        "abilityType": "sp",
+        "actionCost": "standard",
+        "cooldownRounds": 5,
+        "rangeFt": 0,
+        "targetScope": "self",
+        "duration": "1 min./level",
+        "saveType": "none",
+        "saveEffect": "none",
+        "allowsSpellResistance": false,
+        "description": "Manifests animal affinity, granting a +4 enhancement bonus to Strength.",
+        "spellEffectUnits": [
+          {
+            "type": "stat_bundle",
+            "unitId": "abysm_animal_affinity_buff",
+            "targetRole": "caster",
+            "effectBundle": {
+              "bundleId": "abysm_animal_affinity_bundle",
+              "name": "Animal Affinity",
+              "category": "trait",
+              "usageMode": "passive",
+              "modifiers": [
+                {
+                  "id": "abysm_animal_affinity_str",
+                  "target": "str",
+                  "value": 4,
+                  "type": "enhancement"
+                }
+              ],
+              "ruleOverrides": [],
+              "grantedTags": ["vestige:abysm_animal_affinity"],
+              "immunities": [],
+              "vulnerabilities": [],
+              "energyResistances": {},
+              "activatedAbilities": []
+            }
+          }
+        ]
+      }
+    ],
+    "description": "8th-level vestige of a shattered psionic mythal granting 21 power points and psionic powers (read thoughts, animal affinity, energy missile, psionic levitate, clairvoyant sense, and astral construct)."
+  }
+}

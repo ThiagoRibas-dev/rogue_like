@@ -1,0 +1,54 @@
+{
+  "warp_spell": {
+    "id": "warp_spell",
+    "name": "Warp Spell",
+    "sourceOrigin": "non_srd",
+    "category": "initiate",
+    "level": 4,
+    "pathId": "black_magic",
+    "stepIndex": 0,
+    "castingTime": "immediate",
+    "rangeType": "close",
+    "targetScope": "enemy",
+    "duration": "instantaneous",
+    "saveType": "will",
+    "saveEffect": "negates",
+    "allowsSpellResistance": false,
+    "description": "Used as an immediate action to counter an enemy's spell or mystery on an opposed CL check; on success, counters it and grants one additional use of an apprentice-path mystery within 1 hour (Tome of Magic p. 155).",
+    "spellEffectUnits": [
+      {
+        "type": "discharge_buff",
+        "unitId": "warp_spell_counter",
+        "targetRole": "caster",
+        "triggerWindows": [
+          "on_enemy_spell_cast"
+        ],
+        "durationRoundsAfterDischarge": 1,
+        "actionCost": "immediate",
+        "effectBundle": {
+          "bundleId": "warp_spell_bundle",
+          "name": "Warp Spell",
+          "category": "trait",
+          "usageMode": "passive",
+          "modifiers": [],
+          "ruleOverrides": [],
+          "grantedTags": [
+            "shadow:warp_spell"
+          ],
+          "immunities": [],
+          "vulnerabilities": [],
+          "energyResistances": {},
+          "activatedAbilities": []
+        }
+      },
+      {
+        "type": "dispel",
+        "unitId": "warp_spell_dispel",
+        "targetRole": "primary_target",
+        "maxCasterLevelBonus": 20,
+        "revokesPathPrefix": "spell:",
+        "ignoresUndispellable": false
+      }
+    ]
+  }
+}

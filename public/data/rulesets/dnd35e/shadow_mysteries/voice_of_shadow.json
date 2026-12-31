@@ -1,0 +1,32 @@
+{
+  "voice_of_shadow": {
+    "id": "voice_of_shadow",
+    "name": "Voice of Shadow",
+    "sourceOrigin": "non_srd",
+    "category": "apprentice",
+    "level": 1,
+    "pathId": "ebon_whispers",
+    "stepIndex": 0,
+    "castingTime": "standard",
+    "rangeType": "close",
+    "targetScope": "enemy",
+    "duration": "1 round",
+    "saveType": "will",
+    "saveEffect": "negates",
+    "allowsSpellResistance": true,
+    "description": "Delivers a shadowy command as the command spell, or as a necromancy effect dazing undead or constructs for 1 round (Will negates; Tome of Magic p. 153).",
+    "spellEffectUnits": [
+      {
+        "type": "condition",
+        "unitId": "voice_of_shadow_daze",
+        "targetRole": "primary_target",
+        "savingThrow": {
+          "saveType": "will",
+          "effect": "negates"
+        },
+        "conditionId": "dazed",
+        "duration": "1 round"
+      }
+    ]
+  }
+}

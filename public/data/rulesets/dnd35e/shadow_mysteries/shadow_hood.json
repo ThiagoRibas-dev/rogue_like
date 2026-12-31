@@ -1,0 +1,55 @@
+{
+  "shadow_hood": {
+    "id": "shadow_hood",
+    "name": "Shadow Hood",
+    "sourceOrigin": "non_srd",
+    "category": "fundamental",
+    "level": 0,
+    "stepIndex": 0,
+    "castingTime": "standard",
+    "rangeType": "close",
+    "targetScope": "enemy",
+    "duration": "1 round/level",
+    "saveType": "will",
+    "saveEffect": "negates",
+    "allowsSpellResistance": false,
+    "description": "Swirling tendrils of shadow distract one foe, imposing a -1 penalty on attack rolls and Dexterity-based checks (Will negates; Tome of Magic p. 149).",
+    "spellEffectUnits": [
+      {
+        "type": "stat_bundle",
+        "unitId": "shadow_hood_penalty_unit",
+        "targetRole": "primary_target",
+        "savingThrow": {
+          "saveType": "will",
+          "effect": "negates"
+        },
+        "effectBundle": {
+          "bundleId": "shadow_hood_bundle",
+          "name": "Shadow Hood",
+          "category": "trait",
+          "usageMode": "passive",
+          "modifiers": [
+            {
+              "id": "shadow_hood_attack_penalty",
+              "target": "attack",
+              "value": -1,
+              "type": "untyped"
+            },
+            {
+              "id": "shadow_hood_dex_check_penalty",
+              "target": "dex_checks",
+              "value": -1,
+              "type": "untyped"
+            }
+          ],
+          "ruleOverrides": [],
+          "grantedTags": ["shadow:shadow_hood"],
+          "immunities": [],
+          "vulnerabilities": [],
+          "energyResistances": {},
+          "activatedAbilities": []
+        }
+      }
+    ]
+  }
+}

@@ -1,0 +1,49 @@
+{
+  "shockwave": {
+    "id": "shockwave",
+    "name": "Shockwave",
+    "sourceOrigin": "non_srd",
+    "lexicon": "perfected_map",
+    "level": 1,
+    "speakingTime": "standard",
+    "rangeFt": 100,
+    "areaRadiusFt": 20,
+    "hasReversedForm": false,
+    "normalEffect": {
+      "summary": "Sends a violent pulse through the air in a 20-ft-radius spread; creatures must succeed on a Fortitude save or be knocked prone and take 1d4 points of nonlethal damage (stability bonuses apply).",
+      "targetScope": "area",
+      "saveType": "fort",
+      "saveEffect": "negates",
+      "allowsSpellResistance": true,
+      "duration": "1 round",
+      "spellEffectUnits": [
+        {
+          "unitId": "shockwave_damage",
+          "targetRole": "area_occupant",
+          "type": "damage",
+          "dice": "1d4",
+          "damageType": "bludgeoning",
+          "isNonlethal": true,
+          "metamagicScalable": false,
+          "savingThrow": {
+            "saveType": "fort",
+            "effect": "negates"
+          }
+        },
+        {
+          "unitId": "shockwave_prone",
+          "targetRole": "area_occupant",
+          "type": "condition",
+          "conditionId": "prone",
+          "eachRoundSaveRetry": false,
+          "curesConditions": [],
+          "savingThrow": {
+            "saveType": "fort",
+            "effect": "negates"
+          }
+        }
+      ]
+    },
+    "description": "1st-level Perfected Map utterance unleashing a concussive air pulse that knocks foes prone (Tome of Magic p. 256)."
+  }
+}

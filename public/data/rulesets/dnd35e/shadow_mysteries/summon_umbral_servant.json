@@ -1,0 +1,41 @@
+{
+  "summon_umbral_servant": {
+    "id": "summon_umbral_servant",
+    "name": "Summon Umbral Servant",
+    "sourceOrigin": "non_srd",
+    "category": "master",
+    "level": 7,
+    "pathId": "shadow_calling",
+    "stepIndex": 0,
+    "castingTime": "full_round",
+    "rangeType": "close",
+    "targetScope": "area",
+    "duration": "1 round/level",
+    "saveType": "none",
+    "saveEffect": "none",
+    "allowsSpellResistance": false,
+    "description": "Summons one Huge, two Large, or four Medium or smaller shadow elementals to serve you for 1 round/level (Tome of Magic p. 153).",
+    "spellEffectUnits": [
+      {
+        "type": "summon",
+        "unitId": "summon_umbral_servant_call",
+        "targetRole": "primary_target",
+        "summonPool": [
+          {
+            "raceId": "shadow",
+            "countDice": "1",
+            "minCasterLevel": 13
+          }
+        ],
+        "durationRoundsScaling": {
+          "baseValue": 0,
+          "perCL": 1,
+          "clStepInterval": 1,
+          "startAboveCL": 0,
+          "minCap": 1
+        },
+        "ephemeralFlankerOnly": false
+      }
+    ]
+  }
+}

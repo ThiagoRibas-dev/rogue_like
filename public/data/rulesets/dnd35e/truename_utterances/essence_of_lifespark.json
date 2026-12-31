@@ -1,0 +1,65 @@
+{
+  "essence_of_lifespark": {
+    "id": "essence_of_lifespark",
+    "name": "Essence of Lifespark",
+    "sourceOrigin": "non_srd",
+    "lexicon": "evolving_mind",
+    "level": 5,
+    "speakingTime": "standard",
+    "rangeFt": 60,
+    "hasReversedForm": true,
+    "normalEffect": {
+      "summary": "Dispels one negative level and restores one drained experience level if lost within 1 day per truenamer level.",
+      "targetScope": "ally",
+      "saveType": "none",
+      "saveEffect": "none",
+      "allowsSpellResistance": true,
+      "duration": "instantaneous",
+      "effectBundle": {
+        "bundleId": "essence_of_lifespark_normal_bundle",
+        "name": "Essence of Lifespark",
+        "category": "trait",
+        "usageMode": "passive",
+        "modifiers": [],
+        "ruleOverrides": [],
+        "grantedTags": [
+          "truename:essence_of_lifespark"
+        ],
+        "immunities": [],
+        "vulnerabilities": [],
+        "energyResistances": {},
+        "activatedAbilities": []
+      },
+      "spellEffectUnits": [
+        {
+          "type": "condition",
+          "unitId": "essence_of_lifespark_cure",
+          "targetRole": "primary_target",
+          "conditionId": "none",
+          "eachRoundSaveRetry": false,
+          "curesConditions": [
+            "negative_level"
+          ]
+        }
+      ]
+    },
+    "reversedEffect": {
+      "summary": "Bestows one negative level on the target (-1 on attacks, saves, skill/ability checks, effective level, and loses highest spell/slot).",
+      "targetScope": "enemy",
+      "saveType": "none",
+      "saveEffect": "none",
+      "allowsSpellResistance": true,
+      "duration": "instantaneous",
+      "spellEffectUnits": [
+        {
+          "type": "energy_drain",
+          "unitId": "essence_of_lifespark_drain",
+          "targetRole": "primary_target",
+          "dice": "1",
+          "isPermanent": false
+        }
+      ]
+    },
+    "description": "5th-level Evolving Mind utterance removing one negative level, or inflicting one negative level when reversed (Tome of Magic)."
+  }
+}

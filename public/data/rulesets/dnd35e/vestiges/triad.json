@@ -1,0 +1,169 @@
+{
+  "triad": {
+    "id": "triad",
+    "name": "The Triad",
+    "sourceOrigin": "non_srd",
+    "level": 6,
+    "bindingDc": 26,
+    "specialRequirementDescription": "Will not bind with anyone who has any connection to the Plane of Shadow (feat, class ability, or other association).",
+    "signDescription": "Your facial features cycle each hour between an inquisitive young man (Gorn), a concerned woman (Rujsha), and a bearded man (Mintar).",
+    "influenceDescription": "Your demeanor shifts with your current face; when encountering beings influenced by shadow, you must face them first in combat or avoid them outside combat.",
+    "grantedTags": [
+      "vestige:triad",
+      "psionic_creature",
+      "ability:bardic_knowledge",
+      "proficiency:simple",
+      "proficiency:martial",
+      "proficiency:exotic"
+    ],
+    "modifiers": [
+      {
+        "id": "triad_power_points",
+        "target": "pool:power_points",
+        "value": 15,
+        "type": "untyped"
+      },
+      {
+        "id": "triad_psicraft",
+        "target": "skill:psicraft",
+        "value": 5,
+        "type": "untyped"
+      },
+      {
+        "id": "triad_diplomacy",
+        "target": "skill:diplomacy",
+        "value": 5,
+        "type": "untyped"
+      },
+      {
+        "id": "triad_sense_motive",
+        "target": "skill:sense_motive",
+        "value": 5,
+        "type": "untyped"
+      }
+    ],
+    "ruleOverrides": [],
+    "grantedAbilities": [
+      {
+        "abilityId": "smite_evil",
+        "name": "Smite Evil",
+        "abilityType": "su",
+        "actionCost": "free",
+        "cooldownRounds": 5,
+        "rangeFt": 5,
+        "targetScope": "enemy",
+        "duration": "instantaneous",
+        "saveType": "none",
+        "saveEffect": "none",
+        "allowsSpellResistance": false,
+        "description": "3/day, add Cha bonus to attack roll and deal +1 damage per EBL against an evil creature (5-round cooldown).",
+        "spellEffectUnits": [
+          {
+            "type": "damage",
+            "unitId": "triad_smite_evil_dmg",
+            "targetRole": "primary_target",
+            "dice": "1d1",
+            "flatBonusScaling": {
+              "baseValue": 0,
+              "perCL": 1,
+              "clStepInterval": 1,
+              "startAboveCL": 0,
+              "minCap": 1
+            },
+            "damageType": "untyped"
+          }
+        ]
+      },
+      {
+        "abilityId": "call_to_mind",
+        "name": "Call to Mind",
+        "abilityType": "sp",
+        "actionCost": "standard",
+        "cooldownRounds": 0,
+        "rangeFt": 0,
+        "targetScope": "self",
+        "duration": "instantaneous",
+        "saveType": "none",
+        "saveEffect": "none",
+        "allowsSpellResistance": false,
+        "description": "Manifest call to mind as a psion using EBL as manifester level.",
+        "spellEffectUnits": [],
+        "effectBundle": {
+          "bundleId": "triad_call_to_mind_bundle",
+          "name": "Call to Mind",
+          "category": "sp",
+          "usageMode": "passive",
+          "modifiers": [
+            {
+              "id": "triad_call_to_mind_know",
+              "target": "skill:knowledge_arcana",
+              "value": 4,
+              "type": "competence"
+            }
+          ]
+        }
+      },
+      {
+        "abilityId": "empathy",
+        "name": "Empathy",
+        "abilityType": "sp",
+        "actionCost": "standard",
+        "cooldownRounds": 0,
+        "rangeFt": 30,
+        "targetScope": "area",
+        "areaRadiusFt": 30,
+        "duration": "concentration",
+        "saveType": "none",
+        "saveEffect": "none",
+        "allowsSpellResistance": false,
+        "description": "Manifest empathy as a psion using EBL as manifester level.",
+        "spellEffectUnits": [],
+        "effectBundle": {
+          "bundleId": "triad_empathy_bundle",
+          "name": "Empathy",
+          "category": "sp",
+          "usageMode": "passive",
+          "modifiers": [
+            {
+              "id": "triad_empathy_sm",
+              "target": "skill:sense_motive",
+              "value": 2,
+              "type": "insight"
+            }
+          ]
+        }
+      },
+      {
+        "abilityId": "detect_hostile_intent",
+        "name": "Detect Hostile Intent",
+        "abilityType": "sp",
+        "actionCost": "standard",
+        "cooldownRounds": 0,
+        "rangeFt": 30,
+        "targetScope": "area",
+        "areaRadiusFt": 30,
+        "duration": "10 min/EBL",
+        "saveType": "none",
+        "saveEffect": "none",
+        "allowsSpellResistance": false,
+        "description": "Manifest detect hostile intent as a psion using EBL as manifester level.",
+        "spellEffectUnits": [],
+        "effectBundle": {
+          "bundleId": "triad_detect_hostile_bundle",
+          "name": "Detect Hostile Intent",
+          "category": "sp",
+          "usageMode": "passive",
+          "modifiers": [
+            {
+              "id": "triad_detect_hostile_init",
+              "target": "initiative",
+              "value": 2,
+              "type": "insight"
+            }
+          ]
+        }
+      }
+    ],
+    "description": "6th-level vestige granting Psionic Boon (+15 PP), Gorn's Knowledge, Rujsha's Justice (Smite Evil), and Mintar's Honor (all weapon proficiencies) (Tome of Magic / Pact Magic)."
+  }
+}

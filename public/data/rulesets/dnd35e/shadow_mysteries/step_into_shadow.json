@@ -1,0 +1,29 @@
+{
+  "step_into_shadow": {
+    "id": "step_into_shadow",
+    "name": "Step Into Shadow",
+    "sourceOrigin": "non_srd",
+    "category": "initiate",
+    "level": 4,
+    "pathId": "ebon_roads",
+    "stepIndex": 0,
+    "castingTime": "standard",
+    "rangeType": "long",
+    "targetScope": "self",
+    "duration": "instantaneous",
+    "saveType": "none",
+    "saveEffect": "none",
+    "allowsSpellResistance": false,
+    "description": "Transports you and touched willing creatures through the Plane of Shadow as dimension door (400 ft + 40 ft/level; Tome of Magic p. 152).",
+    "spellEffectUnits": [
+      {
+        "type": "planar_transit",
+        "unitId": "step_into_shadow_transit",
+        "targetRole": "caster",
+        "transitKind": "short_range_teleport",
+        "maxRangeFt": 400,
+        "endsCasterTurnAfterTransit": true
+      }
+    ]
+  }
+}

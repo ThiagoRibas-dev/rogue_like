@@ -80,12 +80,6 @@
       "targetMilestone": "M256"
     },
     {
-      "key": "classes/binder.binder_bonus_feat#prose_only_feature",
-      "category": "deferred-mechanic",
-      "rationale": "Deferred M238 feature: 7 of 8 Tome of Magic Binder bonus feats are not yet authored in feats/.",
-      "targetMilestone": "M255.2"
-    },
-    {
       "key": "classes/dragon_disciple.dd_breath_weapon_2d8#prose_only_feature",
       "category": "deferred-mechanic",
       "rationale": "Deferred M239 feature: 2d8 dragon-heritage breath weapon pending selectable dragon heritage binding.",
@@ -248,12 +242,6 @@
       "targetMilestone": "M256"
     },
     {
-      "key": "classes/shadowcaster.fundamentals_of_shadow#prose_only_feature",
-      "category": "deferred-mechanic",
-      "rationale": "Deferred M238 feature pending full Tome of Magic fundamentals catalog and 14th-level unlimited scaling.",
-      "targetMilestone": "M255.2"
-    },
-    {
       "key": "classes/shadowdancer.shadow_illusion#prose_only_feature",
       "category": "deferred-mechanic",
       "rationale": "Deferred M239 SLA pending silent_image spell authoring.",
@@ -342,48 +330,6 @@
       "category": "deferred-mechanic",
       "rationale": "Deferred M238 Incarnum feature: unlocks non-item-occupying Totem chakra bind with +1 essentia capacity.",
       "targetMilestone": "M255.3"
-    },
-    {
-      "key": "classes/truenamer.bonus_recitation_feat#prose_only_feature",
-      "category": "deferred-mechanic",
-      "rationale": "Deferred M238 Tome of Magic feature: bonus Recitation feat selection pending Tome of Magic Recitation feats.",
-      "targetMilestone": "M255.2"
-    },
-    {
-      "key": "classes/truenamer.knowledge_focus#prose_only_feature",
-      "category": "deferred-mechanic",
-      "rationale": "Deferred M238 Tome of Magic feature: permanent +3 bonus on a player-chosen Knowledge skill.",
-      "targetMilestone": "M255.2"
-    },
-    {
-      "key": "classes/truenamer.known_personal_truename#prose_only_feature",
-      "category": "deferred-mechanic",
-      "rationale": "Deferred M238 Tome of Magic feature: personal truename tracking (+4 Truespeak checks to speak own truename).",
-      "targetMilestone": "M255.2"
-    },
-    {
-      "key": "classes/truenamer.see_the_named#prose_only_feature",
-      "category": "deferred-mechanic",
-      "rationale": "Deferred M238 Tome of Magic feature: 1/day Truespeak-checked scrying on a creature whose personal truename is known.",
-      "targetMilestone": "M255.2"
-    },
-    {
-      "key": "classes/truenamer.sending_truename#prose_only_feature",
-      "category": "deferred-mechanic",
-      "rationale": "Deferred M238 Tome of Magic feature: 3/day Truespeak-checked long-distance contact to a known personal truename.",
-      "targetMilestone": "M255.2"
-    },
-    {
-      "key": "classes/truenamer.speak_unto_the_masses#prose_only_feature",
-      "category": "deferred-mechanic",
-      "rationale": "Deferred M238 Tome of Magic feature: multi-target utterance expansion within 30 ft (+2 DC per extra creature).",
-      "targetMilestone": "M255.2"
-    },
-    {
-      "key": "classes/truenamer.truename_research#prose_only_feature",
-      "category": "deferred-mechanic",
-      "rationale": "Deferred M238 Tome of Magic feature: grants Truename Research bonus feat at 6th level (not yet authored in feats/).",
-      "targetMilestone": "M255.2"
     },
     {
       "key": "classes/urbansavant.urban_savvy#prose_only_feature",

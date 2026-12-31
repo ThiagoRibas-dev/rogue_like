@@ -1,0 +1,73 @@
+{
+  "umbral_body": {
+    "id": "umbral_body",
+    "name": "Umbral Body",
+    "sourceOrigin": "non_srd",
+    "category": "master",
+    "level": 8,
+    "pathId": "dark_metamorphosis",
+    "stepIndex": 1,
+    "prerequisiteMysteryId": "ephemeral_image",
+    "castingTime": "standard",
+    "rangeType": "personal",
+    "targetScope": "self",
+    "duration": "1 round/level",
+    "saveType": "none",
+    "saveEffect": "none",
+    "allowsSpellResistance": false,
+    "description": "Transforms you into a being of shadow, granting the incorporeal subtype and all associated traits for 1 round/level (Tome of Magic p. 154).",
+    "spellEffectUnits": [
+      {
+        "type": "stat_bundle",
+        "unitId": "umbral_body_form",
+        "targetRole": "caster",
+        "effectBundle": {
+          "bundleId": "umbral_body_bundle",
+          "name": "Umbral Body",
+          "category": "trait",
+          "usageMode": "passive",
+          "modifiers": [
+            {
+              "id": "umbral_body_miss_chance",
+              "target": "miss_chance",
+              "value": 50,
+              "type": "untyped"
+            }
+          ],
+          "ruleOverrides": [],
+          "grantedTags": [
+            "shadow:umbral_body",
+            "subtype:incorporeal"
+          ],
+          "immunities": [],
+          "vulnerabilities": [],
+          "energyResistances": {},
+          "activatedAbilities": []
+        }
+      }
+    ],
+    "effectBundle": {
+      "bundleId": "umbral_body_effect",
+      "name": "Umbral Body",
+      "category": "trait",
+      "usageMode": "passive",
+      "modifiers": [
+        {
+          "id": "umbral_body_miss_eff",
+          "target": "miss_chance",
+          "value": 50,
+          "type": "untyped"
+        }
+      ],
+      "ruleOverrides": [],
+      "grantedTags": [
+        "shadow:umbral_body",
+        "subtype:incorporeal"
+      ],
+      "immunities": [],
+      "vulnerabilities": [],
+      "energyResistances": {},
+      "activatedAbilities": []
+    }
+  }
+}

@@ -1,0 +1,59 @@
+{
+  "cabiri": {
+    "id": "cabiri",
+    "name": "Cabiri",
+    "title": "The Watching Master",
+    "sourceOrigin": "non_srd",
+    "level": 4,
+    "bindingDc": 18,
+    "specialRequirementDescription": "Cabiri requires that his seal be drawn with blood, outside at night or during a solar eclipse.",
+    "signDescription": "An additional eye appears on your forehead, equidistant from your other eyes.",
+    "influenceDescription": "You gain +4 insight on Will saves vs. figments, suffer -4 on Will saves vs. patterns, and cannot avert or close your eyes against gaze attacks.",
+    "grantedTags": ["vestige:cabiri", "low_light_vision"],
+    "modifiers": [
+      {
+        "id": "cabiri_darkvision",
+        "target": "sense_range:darkvision",
+        "value": 60,
+        "type": "untyped"
+      },
+      {
+        "id": "cabiri_scrying_dc",
+        "target": "spell_dc",
+        "value": 10,
+        "type": "untyped",
+        "condition": {
+          "effectTagsAny": ["subschool:scrying"]
+        }
+      }
+    ],
+    "ruleOverrides": [],
+    "grantedAbilities": [
+      {
+        "abilityId": "visions_of_terror",
+        "name": "Visions of Terror",
+        "abilityType": "sp",
+        "actionCost": "standard",
+        "cooldownRounds": 5,
+        "rangeFt": 100,
+        "targetScope": "enemy",
+        "duration": "instantaneous",
+        "saveType": "will",
+        "saveEffect": "negates",
+        "allowsSpellResistance": true,
+        "description": "Casts phantasmal killer 3/day (CL = effective binder level).",
+        "spellEffectUnits": [
+          {
+            "type": "save_or_die",
+            "unitId": "cabiri_visions_sod",
+            "targetRole": "primary_target",
+            "onFailOutcome": "dead",
+            "onSavePartialDamageDice": "3d6",
+            "onSaveDamageType": "untyped"
+          }
+        ]
+      }
+    ],
+    "description": "4th-level vestige granting Arcane Eye, Far-seeing Gaze (+10 scrying DC), Seer in Darkness, and Visions of Terror (phantasmal killer 3/day)."
+  }
+}

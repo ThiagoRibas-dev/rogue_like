@@ -1,0 +1,87 @@
+{
+  "knights_puissance_greater": {
+    "id": "knights_puissance_greater",
+    "name": "Knight's Puissance, Greater",
+    "sourceOrigin": "non_srd",
+    "lexicon": "evolving_mind",
+    "level": 6,
+    "speakingTime": "standard",
+    "rangeFt": 60,
+    "hasReversedForm": true,
+    "normalEffect": {
+      "summary": "Grants the target a +5 bonus on attack rolls and damage rolls for 5 rounds.",
+      "targetScope": "ally",
+      "saveType": "none",
+      "saveEffect": "none",
+      "allowsSpellResistance": true,
+      "duration": "5 rounds",
+      "effectBundle": {
+        "bundleId": "knights_puissance_greater_normal_bundle",
+        "name": "Knight's Puissance, Greater",
+        "category": "trait",
+        "usageMode": "passive",
+        "modifiers": [
+          {
+            "id": "knights_puissance_greater_atk_bonus",
+            "target": "attack",
+            "value": 5,
+            "type": "untyped"
+          },
+          {
+            "id": "knights_puissance_greater_dmg_bonus",
+            "target": "damage",
+            "value": 5,
+            "type": "untyped"
+          }
+        ],
+        "ruleOverrides": [],
+        "grantedTags": [
+          "truename:knights_puissance_greater"
+        ],
+        "immunities": [],
+        "vulnerabilities": [],
+        "energyResistances": {},
+        "activatedAbilities": []
+      },
+      "spellEffectUnits": []
+    },
+    "reversedEffect": {
+      "summary": "Imposes a -5 penalty on attack rolls and damage rolls for 5 rounds.",
+      "targetScope": "enemy",
+      "saveType": "none",
+      "saveEffect": "none",
+      "allowsSpellResistance": true,
+      "duration": "5 rounds",
+      "effectBundle": {
+        "bundleId": "knights_puissance_greater_reversed_bundle",
+        "name": "Knight's Puissance, Greater (Reversed)",
+        "category": "trait",
+        "usageMode": "passive",
+        "modifiers": [
+          {
+            "id": "knights_puissance_greater_atk_penalty",
+            "target": "attack",
+            "value": -5,
+            "type": "untyped"
+          },
+          {
+            "id": "knights_puissance_greater_dmg_penalty",
+            "target": "damage",
+            "value": -5,
+            "type": "untyped"
+          }
+        ],
+        "ruleOverrides": [],
+        "grantedTags": [
+          "truename:knights_puissance_greater_reversed"
+        ],
+        "immunities": [],
+        "vulnerabilities": [],
+        "energyResistances": {},
+        "activatedAbilities": []
+      },
+      "spellEffectUnits": []
+    },
+    "description": "6th-level Evolving Mind utterance granting +5 attack and damage, or imposing -5 attack and damage when reversed (Tome of Magic)."
+  }
+}

@@ -1,0 +1,69 @@
+{
+  "perceive_the_unseen": {
+    "id": "perceive_the_unseen",
+    "name": "Perceive the Unseen",
+    "sourceOrigin": "non_srd",
+    "lexicon": "evolving_mind",
+    "level": 2,
+    "speakingTime": "standard",
+    "rangeFt": 60,
+    "hasReversedForm": true,
+    "normalEffect": {
+      "summary": "Grants the target the use of the Blind-Fight feat for 5 rounds.",
+      "targetScope": "ally",
+      "saveType": "none",
+      "saveEffect": "none",
+      "allowsSpellResistance": true,
+      "duration": "5 rounds",
+      "effectBundle": {
+        "bundleId": "perceive_the_unseen_normal_bundle",
+        "name": "Perceive the Unseen",
+        "category": "trait",
+        "usageMode": "passive",
+        "modifiers": [],
+        "ruleOverrides": [],
+        "grantedTags": [
+          "truename:perceive_the_unseen",
+          "feat:blind_fight"
+        ],
+        "immunities": [],
+        "vulnerabilities": [],
+        "energyResistances": {},
+        "activatedAbilities": []
+      },
+      "spellEffectUnits": []
+    },
+    "reversedEffect": {
+      "summary": "Grants the target concealment (20% miss chance) for 5 rounds as enemies instinctively glance away.",
+      "targetScope": "ally",
+      "saveType": "none",
+      "saveEffect": "none",
+      "allowsSpellResistance": true,
+      "duration": "5 rounds",
+      "effectBundle": {
+        "bundleId": "perceive_the_unseen_reversed_bundle",
+        "name": "Perceive the Unseen (Reversed)",
+        "category": "trait",
+        "usageMode": "passive",
+        "modifiers": [
+          {
+            "id": "perceive_the_unseen_concealment",
+            "target": "miss_chance",
+            "value": 20,
+            "type": "circumstance"
+          }
+        ],
+        "ruleOverrides": [],
+        "grantedTags": [
+          "truename:perceive_the_unseen_reversed"
+        ],
+        "immunities": [],
+        "vulnerabilities": [],
+        "energyResistances": {},
+        "activatedAbilities": []
+      },
+      "spellEffectUnits": []
+    },
+    "description": "2nd-level Evolving Mind utterance granting Blind-Fight, or concealment when reversed (Tome of Magic)."
+  }
+}

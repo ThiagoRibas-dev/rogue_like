@@ -1,0 +1,50 @@
+{
+  "keen_weapon": {
+    "id": "keen_weapon",
+    "name": "Keen Weapon",
+    "sourceOrigin": "non_srd",
+    "lexicon": "crafted_tool",
+    "level": 1,
+    "speakingTime": "standard",
+    "rangeFt": 30,
+    "hasReversedForm": false,
+    "normalEffect": {
+      "summary": "Functions as keen edge (CL = truenamer level) on any targeted weapon (including bludgeoning weapons), doubling its critical threat range for 5 rounds.",
+      "targetScope": "object",
+      "saveType": "none",
+      "saveEffect": "none",
+      "allowsSpellResistance": false,
+      "duration": "5 rounds",
+      "spellEffectUnits": [
+        {
+          "unitId": "keen_weapon_overlay",
+          "targetRole": "primary_target",
+          "type": "item_overlay",
+          "targetItemFilter": "weapon",
+          "emitsTargetItemTag": "truename:keen_weapon",
+          "effectBundle": {
+            "bundleId": "keen_weapon_bundle",
+            "name": "Keen Weapon",
+            "category": "trait",
+            "usageMode": "passive",
+            "modifiers": [
+              {
+                "id": "keen_weapon_threat_expansion",
+                "target": "crit_threat_doubling",
+                "value": 1,
+                "type": "threat_expansion"
+              }
+            ],
+            "ruleOverrides": [],
+            "grantedTags": ["truename:keen_weapon"],
+            "immunities": [],
+            "vulnerabilities": [],
+            "energyResistances": {},
+            "activatedAbilities": []
+          }
+        }
+      ]
+    },
+    "description": "1st-level Crafted Tool utterance doubling the critical threat range of any weapon for 5 rounds (Tome of Magic p. 253)."
+  }
+}

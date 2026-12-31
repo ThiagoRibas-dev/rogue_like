@@ -1,0 +1,56 @@
+{
+  "dahlver_nar": {
+    "id": "dahlver_nar",
+    "name": "Dahlver-nar",
+    "title": "The Tortured One",
+    "sourceOrigin": "non_srd",
+    "level": 2,
+    "bindingDc": 17,
+    "signDescription": "Several small teeth grow from your scalp.",
+    "influenceDescription": "You shift rapidly between distraction and extreme focus, and may undertake no task requiring more than 1 round of concentration.",
+    "grantedTags": [
+      "vestige:dahlver_nar"
+    ],
+    "modifiers": [
+      {
+        "id": "dahlver_nar_natural_armor",
+        "target": "ac",
+        "value": 1,
+        "type": "natural_armor_enhancement"
+      }
+    ],
+    "ruleOverrides": [],
+    "grantedAbilities": [
+      {
+        "abilityId": "maddening_moan",
+        "name": "Maddening Moan",
+        "abilityType": "su",
+        "actionCost": "standard",
+        "cooldownRounds": 5,
+        "rangeFt": 30,
+        "areaRadiusFt": 30,
+        "targetScope": "area",
+        "duration": "1 round",
+        "saveType": "will",
+        "saveEffect": "negates",
+        "allowsSpellResistance": false,
+        "description": "Emits a sonic moan dazing all creatures within a 30-ft spread for 1 round unless they succeed on a Will save (5-round cooldown).",
+        "spellEffectUnits": [
+          {
+            "type": "condition",
+            "unitId": "dahlver_nar_moan_daze",
+            "targetRole": "area_occupant",
+            "conditionId": "dazed",
+            "durationRoundsScaling": {
+              "baseValue": 1,
+              "perCL": 0,
+              "clStepInterval": 1,
+              "startAboveCL": 0
+            }
+          }
+        ]
+      }
+    ],
+    "description": "2nd-level vestige granting Mad Soul, Maddening Moan, Natural Armor (+1/2 Con bonus), and Shield Self (Tome of Magic p. 30)."
+  }
+}

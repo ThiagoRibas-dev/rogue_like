@@ -1,0 +1,38 @@
+{
+  "bolster": {
+    "id": "bolster",
+    "name": "Bolster",
+    "sourceOrigin": "non_srd",
+    "category": "initiate",
+    "level": 4,
+    "pathId": "body_and_soul",
+    "stepIndex": 0,
+    "castingTime": "standard",
+    "rangeType": "touch",
+    "targetScope": "ally",
+    "duration": "10 min/level",
+    "saveType": "will",
+    "saveEffect": "negates",
+    "allowsSpellResistance": true,
+    "description": "Links the target to the Plane of Shadow, granting 5 temporary hit points per Hit Die (max 75 temp HP; Tome of Magic p. 142).",
+    "spellEffectUnits": [
+      {
+        "type": "healing",
+        "unitId": "bolster_temp_hp",
+        "targetRole": "primary_target",
+        "dice": "5d1",
+        "flatBonusScaling": {
+          "baseValue": 0,
+          "perCL": 5,
+          "clStepInterval": 1,
+          "startAboveCL": 0,
+          "minCap": 5,
+          "maxCap": 75
+        },
+        "requiresRangedTouchForHostile": false,
+        "invertsForUndead": false,
+        "isTemporaryHp": true
+      }
+    ]
+  }
+}

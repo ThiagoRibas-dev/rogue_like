@@ -1,0 +1,122 @@
+{
+  "vanus": {
+    "id": "vanus",
+    "name": "Vanus",
+    "title": "The Reviled One",
+    "sourceOrigin": "non_srd",
+    "level": 6,
+    "bindingDc": 29,
+    "specialRequirementDescription": "Seal must not be drawn within sight of a doorway or window; if Vanus sees one, the binding aborts for three days.",
+    "signDescription": "A boil containing a swimming maggot appears on your body; if broken, it reforms elsewhere.",
+    "influenceDescription": "You revel at every opportunity, must join in celebrations you see, and must spend a full-round action crowing upon achieving victory in combat.",
+    "grantedTags": [
+      "vestige:vanus"
+    ],
+    "modifiers": [
+      {
+        "id": "vanus_listen",
+        "target": "skill:listen",
+        "value": 5,
+        "type": "untyped"
+      },
+      {
+        "id": "vanus_listen_vs_evil",
+        "target": "skill:listen",
+        "value": 5,
+        "type": "untyped",
+        "condition": {
+          "targetTagsAny": [
+            "alignment:evil"
+          ]
+        }
+      }
+    ],
+    "ruleOverrides": [],
+    "grantedAbilities": [
+      {
+        "abilityId": "fear_aura",
+        "name": "Fear Aura",
+        "abilityType": "su",
+        "actionCost": "free",
+        "cooldownRounds": 0,
+        "rangeFt": 10,
+        "targetScope": "area",
+        "areaRadiusFt": 10,
+        "duration": "1/2 EBL rounds",
+        "saveType": "will",
+        "saveEffect": "negates",
+        "allowsSpellResistance": false,
+        "description": "Enemies within 10 ft must succeed on a Will save (DC 10 + 1/2 EBL + Cha mod) or become shaken or frightened for 1/2 EBL rounds (mind-affecting fear).",
+        "spellEffectUnits": [
+          {
+            "type": "condition",
+            "unitId": "vanus_fear_aura_cond",
+            "targetRole": "area_occupant",
+            "conditionId": "frightened",
+            "durationRoundsScaling": {
+              "baseValue": 1,
+              "perCL": 1,
+              "clStepInterval": 2,
+              "startAboveCL": 0,
+              "minCap": 1
+            }
+          }
+        ]
+      },
+      {
+        "abilityId": "free_ally",
+        "name": "Free Ally",
+        "abilityType": "su",
+        "actionCost": "standard",
+        "cooldownRounds": 5,
+        "rangeFt": 100,
+        "targetScope": "ally",
+        "duration": "end of turn",
+        "saveType": "none",
+        "saveEffect": "none",
+        "allowsSpellResistance": false,
+        "description": "Grant an ally within 5 ft per EBL freedom of movement or gaseous form plus an immediate move action (or free from imprisonment; 5-round cooldown).",
+        "spellEffectUnits": [],
+        "effectBundle": {
+          "bundleId": "vanus_free_ally_bundle",
+          "name": "Free Ally",
+          "category": "trait",
+          "usageMode": "passive",
+          "modifiers": [],
+          "ruleOverrides": [],
+          "grantedTags": [
+            "freedom_of_movement"
+          ],
+          "immunities": [],
+          "vulnerabilities": [],
+          "energyResistances": {},
+          "activatedAbilities": []
+        }
+      },
+      {
+        "abilityId": "noble_disdain",
+        "name": "Noble Disdain",
+        "abilityType": "su",
+        "actionCost": "free",
+        "cooldownRounds": 0,
+        "rangeFt": 30,
+        "targetScope": "enemy",
+        "duration": "instantaneous",
+        "saveType": "none",
+        "saveEffect": "none",
+        "allowsSpellResistance": false,
+        "description": "Deal +1d6 damage with weapon attacks against foes with fewer Hit Dice than yourself.",
+        "spellEffectUnits": [
+          {
+            "type": "damage",
+            "unitId": "vanus_noble_disdain_dmg",
+            "targetRole": "primary_target",
+            "dice": "1d6",
+            "damageType": "untyped"
+          }
+        ]
+      }
+    ],
+    "description": "6th-level vestige granting Fear Aura, Free Ally, Noble Disdain, and Vanus's Ears (+5/+10 Listen) (Tome of Magic / Pact Magic)."
+  }
+}

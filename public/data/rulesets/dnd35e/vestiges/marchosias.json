@@ -1,0 +1,104 @@
+{
+  "marchosias": {
+    "id": "marchosias",
+    "name": "Marchosias",
+    "title": "King of Killers",
+    "sourceOrigin": "non_srd",
+    "level": 7,
+    "bindingDc": 30,
+    "specialRequirementDescription": "You must have committed an evil act for which you have not apologized, atoned, or made reparations.",
+    "signDescription": "The pupils of your eyes glow with a red-orange light (DC 12 Spot check to notice).",
+    "influenceDescription": "You become debonair and sly and must use the death attack granted by Marchosias against any foe you catch unawares.",
+    "grantedTags": [
+      "vestige:marchosias",
+      "ability:death_attack"
+    ],
+    "modifiers": [
+      {
+        "id": "marchosias_hide",
+        "target": "skill:hide",
+        "value": 16,
+        "type": "competence"
+      },
+      {
+        "id": "marchosias_move_silently",
+        "target": "skill:move_silently",
+        "value": 16,
+        "type": "competence"
+      }
+    ],
+    "ruleOverrides": [],
+    "grantedAbilities": [
+      {
+        "abilityId": "death_attack",
+        "name": "Death Attack",
+        "abilityType": "su",
+        "actionCost": "standard",
+        "cooldownRounds": 3,
+        "rangeFt": 5,
+        "targetScope": "enemy",
+        "duration": "instantaneous",
+        "saveType": "fort",
+        "saveEffect": "negates",
+        "allowsSpellResistance": false,
+        "description": "After studying a target for 3 rounds, a melee sneak attack can kill or paralyze it on a failed Fortitude save (paralyzed 1d6 + EBL rounds).",
+        "spellEffectUnits": [
+          {
+            "type": "condition",
+            "unitId": "marchosias_death_attack_paralyze",
+            "targetRole": "primary_target",
+            "conditionId": "paralyzed",
+            "duration": "1d6 + EBL rounds"
+          }
+        ]
+      },
+      {
+        "abilityId": "fiery_retribution",
+        "name": "Fiery Retribution",
+        "abilityType": "su",
+        "actionCost": "free",
+        "cooldownRounds": 0,
+        "rangeFt": 30,
+        "targetScope": "enemy",
+        "duration": "instantaneous",
+        "saveType": "none",
+        "saveEffect": "none",
+        "allowsSpellResistance": false,
+        "description": "Deal an extra 3d6 fire damage when striking an opponent capable of sneak attack, sudden strike, or skirmish damage.",
+        "spellEffectUnits": [
+          {
+            "type": "damage",
+            "unitId": "marchosias_fiery_retribution_dmg",
+            "targetRole": "primary_target",
+            "dice": "3d6",
+            "damageType": "fire"
+          }
+        ]
+      },
+      {
+        "abilityId": "smoke_form",
+        "name": "Smoke Form",
+        "abilityType": "su",
+        "actionCost": "standard",
+        "cooldownRounds": 5,
+        "rangeFt": 0,
+        "targetScope": "self",
+        "duration": "until dismissed",
+        "saveType": "none",
+        "saveEffect": "none",
+        "allowsSpellResistance": false,
+        "description": "Assume gaseous form at will as a standard action; 5-round cooldown after returning to normal form.",
+        "spellEffectUnits": [
+          {
+            "type": "condition",
+            "unitId": "marchosias_smoke_form_cond",
+            "targetRole": "caster",
+            "conditionId": "gaseous",
+            "duration": "until dismissed"
+          }
+        ]
+      }
+    ],
+    "description": "7th-level vestige granting Death Attack, Fiery Retribution, Smoke Form, and Silent and Sure (+16 Hide/Move Silently) (Tome of Magic / Pact Magic)."
+  }
+}

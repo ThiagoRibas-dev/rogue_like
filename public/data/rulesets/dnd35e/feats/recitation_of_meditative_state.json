@@ -1,0 +1,51 @@
+{
+  "recitation_of_meditative_state": {
+    "id": "recitation_of_meditative_state",
+    "name": "Recitation of Meditative State",
+    "sourceOrigin": "third_party",
+    "featCategory": "general",
+    "description": "Successfully making this recitation as a full-round action dispels any fear, rage, despair, or other emotion-based effects on you (Tome of Magic p. 230).",
+    "isFighterBonusFeat": false,
+    "prerequisites": {
+      "type": "and",
+      "children": [
+        {
+          "type": "min_skill_ranks",
+          "skillId": "truespeak",
+          "minRanks": 9
+        },
+        {
+          "type": "has_tag",
+          "tag": "truename:knows_own"
+        },
+        {
+          "type": "min_class_level",
+          "classId": "truenamer",
+          "minLevel": 1
+        }
+      ]
+    },
+    "ruleOverrides": [],
+    "activatedAbilities": [
+      {
+        "abilityId": "recitation_of_meditative_state",
+        "name": "Recitation of Meditative State",
+        "actionCost": "full_round",
+        "grantedOverlayTurns": 1,
+        "grantedOverlayTags": [
+          "recitation:meditative_state",
+          "immune:fear"
+        ]
+      }
+    ],
+    "effectBundle": {
+      "bundleId": "feat_recitation_of_meditative_state",
+      "name": "Recitation of Meditative State",
+      "category": "feat",
+      "usageMode": "activated",
+      "grantedTags": [
+        "feat:recitation"
+      ]
+    }
+  }
+}

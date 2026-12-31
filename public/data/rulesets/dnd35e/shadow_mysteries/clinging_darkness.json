@@ -1,0 +1,44 @@
+{
+  "clinging_darkness": {
+    "id": "clinging_darkness",
+    "name": "Clinging Darkness",
+    "sourceOrigin": "non_srd",
+    "category": "apprentice",
+    "level": 3,
+    "pathId": "dark_terrain",
+    "stepIndex": 2,
+    "prerequisiteMysteryId": "black_fire",
+    "castingTime": "standard",
+    "rangeType": "close",
+    "targetScope": "area",
+    "areaRadiusFt": 20,
+    "duration": "1 minute/level",
+    "saveType": "ref",
+    "saveEffect": "negates",
+    "allowsSpellResistance": true,
+    "description": "Fills a 20-ft.-radius emanation with writhing shadows that immobilize creatures failing a Reflex save; immobilized creatures retry each round as a full-round action (Tome of Magic p. 143).",
+    "spellEffectUnits": [
+      {
+        "type": "spatial_field",
+        "unitId": "clinging_darkness_field",
+        "targetRole": "area_occupant",
+        "fieldType": "clinging_darkness",
+        "radiusFt": 20,
+        "anchorToCaster": false,
+        "movementCostMultiplier": 2
+      },
+      {
+        "type": "condition",
+        "unitId": "clinging_darkness_immobilized",
+        "targetRole": "area_occupant",
+        "savingThrow": {
+          "saveType": "ref",
+          "effect": "negates"
+        },
+        "conditionId": "entangled",
+        "duration": "1 minute/level",
+        "eachRoundSaveRetry": true
+      }
+    ]
+  }
+}

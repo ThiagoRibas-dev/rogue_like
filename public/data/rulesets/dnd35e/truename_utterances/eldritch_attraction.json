@@ -1,0 +1,79 @@
+{
+  "eldritch_attraction": {
+    "id": "eldritch_attraction",
+    "name": "Eldritch Attraction",
+    "sourceOrigin": "non_srd",
+    "lexicon": "evolving_mind",
+    "level": 5,
+    "speakingTime": "standard",
+    "rangeFt": 60,
+    "hasReversedForm": true,
+    "normalEffect": {
+      "summary": "Pulls the target up to 40 feet closer to you along an intangible blue tether; provokes attacks of opportunity. DC +2 per size above Medium.",
+      "targetScope": "enemy",
+      "saveType": "will",
+      "saveEffect": "negates",
+      "allowsSpellResistance": true,
+      "duration": "instantaneous",
+      "effectBundle": {
+        "bundleId": "eldritch_attraction_normal_bundle",
+        "name": "Eldritch Attraction (Pull)",
+        "category": "trait",
+        "usageMode": "passive",
+        "modifiers": [],
+        "ruleOverrides": [],
+        "grantedTags": [
+          "truename:eldritch_attraction"
+        ],
+        "immunities": [],
+        "vulnerabilities": [],
+        "energyResistances": {},
+        "activatedAbilities": []
+      },
+      "spellEffectUnits": [
+        {
+          "type": "planar_transit",
+          "unitId": "eldritch_attraction_pull_unit",
+          "targetRole": "primary_target",
+          "transitKind": "short_range_teleport",
+          "maxRangeFt": 40,
+          "endsCasterTurnAfterTransit": false
+        }
+      ]
+    },
+    "reversedEffect": {
+      "summary": "Repels the target up to 40 feet away from you with intangible energy; provokes attacks of opportunity. DC +2 per size above Medium.",
+      "targetScope": "enemy",
+      "saveType": "will",
+      "saveEffect": "negates",
+      "allowsSpellResistance": true,
+      "duration": "instantaneous",
+      "effectBundle": {
+        "bundleId": "eldritch_attraction_reversed_bundle",
+        "name": "Eldritch Attraction (Push)",
+        "category": "trait",
+        "usageMode": "passive",
+        "modifiers": [],
+        "ruleOverrides": [],
+        "grantedTags": [
+          "truename:eldritch_attraction_reversed"
+        ],
+        "immunities": [],
+        "vulnerabilities": [],
+        "energyResistances": {},
+        "activatedAbilities": []
+      },
+      "spellEffectUnits": [
+        {
+          "type": "planar_transit",
+          "unitId": "eldritch_attraction_push_unit",
+          "targetRole": "primary_target",
+          "transitKind": "short_range_teleport",
+          "maxRangeFt": 40,
+          "endsCasterTurnAfterTransit": false
+        }
+      ]
+    },
+    "description": "5th-level Evolving Mind utterance pulling a target up to 40 feet toward you, or repelling it away when reversed (Tome of Magic)."
+  }
+}

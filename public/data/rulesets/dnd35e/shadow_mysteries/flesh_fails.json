@@ -1,0 +1,31 @@
+{
+  "flesh_fails": {
+    "id": "flesh_fails",
+    "name": "Flesh Fails",
+    "sourceOrigin": "non_srd",
+    "category": "apprentice",
+    "level": 2,
+    "pathId": "touch_of_twilight",
+    "stepIndex": 1,
+    "prerequisiteMysteryId": "life_fades",
+    "castingTime": "standard",
+    "rangeType": "touch",
+    "targetScope": "enemy",
+    "duration": "instantaneous",
+    "saveType": "none",
+    "saveEffect": "none",
+    "allowsSpellResistance": true,
+    "description": "Deals 4 points of Strength damage, 4 points of Dexterity damage, or 2 points of Constitution damage (chosen on casting) on a successful touch (Tome of Magic p. 146).",
+    "spellEffectUnits": [
+      {
+        "type": "ability_harm",
+        "unitId": "flesh_fails_str_dmg",
+        "targetRole": "primary_target",
+        "ability": "str",
+        "harmKind": "damage",
+        "dice": "4",
+        "minimumScore": 0
+      }
+    ]
+  }
+}

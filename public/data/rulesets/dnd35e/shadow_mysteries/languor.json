@@ -1,0 +1,53 @@
+{
+  "languor": {
+    "id": "languor",
+    "name": "Languor",
+    "sourceOrigin": "non_srd",
+    "category": "initiate",
+    "level": 5,
+    "pathId": "body_and_soul",
+    "stepIndex": 1,
+    "prerequisiteMysteryId": "bolster",
+    "castingTime": "standard",
+    "rangeType": "close",
+    "targetScope": "enemy",
+    "areaRadiusFt": 30,
+    "duration": "1 round/2 levels",
+    "saveType": "will",
+    "saveEffect": "negates",
+    "allowsSpellResistance": true,
+    "description": "Weighs down foes with shadowstuff, functioning either as slow (1 creature/CL within 30 ft) or hold monster (1 creature; Will negates; Tome of Magic p. 147).",
+    "spellEffectUnits": [
+      {
+        "type": "condition",
+        "unitId": "languor_slow",
+        "targetRole": "primary_target",
+        "savingThrow": {
+          "saveType": "will",
+          "effect": "negates"
+        },
+        "conditionId": "slowed",
+        "duration": "1 round/2 levels",
+        "durationRoundsScaling": {
+          "baseValue": 0,
+          "perCL": 1,
+          "clStepInterval": 2,
+          "startAboveCL": 0,
+          "minCap": 1
+        }
+      },
+      {
+        "type": "condition",
+        "unitId": "languor_hold",
+        "targetRole": "primary_target",
+        "savingThrow": {
+          "saveType": "will",
+          "effect": "negates"
+        },
+        "conditionId": "paralyzed",
+        "duration": "1 round/2 levels",
+        "eachRoundSaveRetry": true
+      }
+    ]
+  }
+}

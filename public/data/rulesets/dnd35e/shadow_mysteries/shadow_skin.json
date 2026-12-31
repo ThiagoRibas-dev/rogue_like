@@ -1,0 +1,67 @@
+{
+  "shadow_skin": {
+    "id": "shadow_skin",
+    "name": "Shadow Skin",
+    "sourceOrigin": "non_srd",
+    "category": "apprentice",
+    "level": 2,
+    "pathId": "shutters_and_clouds",
+    "stepIndex": 1,
+    "prerequisiteMysteryId": "dusk_and_dawn",
+    "castingTime": "immediate",
+    "rangeType": "personal",
+    "targetScope": "self",
+    "duration": "1 round",
+    "saveType": "none",
+    "saveEffect": "none",
+    "allowsSpellResistance": false,
+    "description": "As an immediate action, raises semisolid shadows granting DR scaling with caster level (5/magic at CL 1-4, 10/magic at CL 5-9, 10/silver at CL 10-14, 15/silver at CL 15-19, 15/- at CL 20) until the next turn (Tome of Magic p. 150).",
+    "spellEffectUnits": [
+      {
+        "type": "stat_bundle",
+        "unitId": "shadow_skin_dr_unit",
+        "targetRole": "caster",
+        "effectBundle": {
+          "bundleId": "shadow_skin_bundle",
+          "name": "Shadow Skin",
+          "category": "trait",
+          "usageMode": "passive",
+          "modifiers": [
+            {
+              "id": "shadow_skin_dr",
+              "target": "damage_reduction",
+              "value": 5,
+              "type": "untyped"
+            }
+          ],
+          "ruleOverrides": [],
+          "grantedTags": ["shadow:shadow_skin"],
+          "immunities": [],
+          "vulnerabilities": [],
+          "energyResistances": {},
+          "activatedAbilities": []
+        }
+      }
+    ],
+    "effectBundle": {
+      "bundleId": "shadow_skin_passive_bundle",
+      "name": "Shadow Skin",
+      "category": "trait",
+      "usageMode": "passive",
+      "modifiers": [
+        {
+          "id": "shadow_skin_dr_base",
+          "target": "damage_reduction",
+          "value": 5,
+          "type": "untyped"
+        }
+      ],
+      "ruleOverrides": [],
+      "grantedTags": ["shadow:shadow_skin"],
+      "immunities": [],
+      "vulnerabilities": [],
+      "energyResistances": {},
+      "activatedAbilities": []
+    }
+  }
+}

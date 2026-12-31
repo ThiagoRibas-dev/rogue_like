@@ -1,0 +1,57 @@
+{
+  "recitation_of_the_fortified_state": {
+    "id": "recitation_of_the_fortified_state",
+    "name": "Recitation of the Fortified State",
+    "sourceOrigin": "third_party",
+    "featCategory": "general",
+    "description": "Gain a natural armor bonus equal to one-third your truenamer level until the start of your next turn; extendable for up to 1 minute with total defense actions (Tome of Magic p. 230).",
+    "isFighterBonusFeat": false,
+    "prerequisites": {
+      "type": "and",
+      "children": [
+        {
+          "type": "min_skill_ranks",
+          "skillId": "truespeak",
+          "minRanks": 9
+        },
+        {
+          "type": "has_tag",
+          "tag": "truename:knows_own"
+        },
+        {
+          "type": "min_class_level",
+          "classId": "truenamer",
+          "minLevel": 1
+        }
+      ]
+    },
+    "activatedAbilities": [
+      {
+        "abilityId": "recitation_of_the_fortified_state",
+        "name": "Recitation of the Fortified State",
+        "actionCost": "full_round",
+        "grantedOverlayTurns": 1,
+        "grantedOverlayModifiers": [
+          {
+            "id": "recitation_fortified_nat_armor",
+            "target": "ac",
+            "value": 3,
+            "type": "natural_armor"
+          }
+        ],
+        "grantedOverlayTags": [
+          "recitation:fortified_state_active"
+        ]
+      }
+    ],
+    "effectBundle": {
+      "bundleId": "feat_recitation_of_the_fortified_state",
+      "name": "Recitation of the Fortified State",
+      "category": "feat",
+      "usageMode": "activated",
+      "grantedTags": [
+        "feat:recitation"
+      ]
+    }
+  }
+}

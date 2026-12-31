@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
-  "rulesetFilesScanned": 2038,
+  "rulesetFilesScanned": 2245,
   "rulesetDirCount": 21,
   "rulesetTopLevelCount": 12,
-  "unitsEvaluated": 2796,
+  "unitsEvaluated": 3118,
   "campaignsScanned": [
     "default",
     "dnd35e-crypt",
@@ -12,8 +12,8 @@
     "shroudgarde"
   ],
   "totalsByClassification": {
-    "wired": 2612,
-    "prose-only": 65,
+    "wired": 2943,
+    "prose-only": 56,
     "tag-or-schema-mismatch": 0,
     "missing-reference": 0,
     "intentionally-narrative": 119
@@ -21,7 +21,7 @@
   "totalsByMilestone": {
     "M236": 0,
     "M237": 0,
-    "M238": 38,
+    "M238": 29,
     "M239": 27,
     "M240": 0,
     "M241": 0,
@@ -37,23 +37,23 @@
     "M251": 0
   },
   "totalsByRemediation": {
-    "json-only": 64,
+    "json-only": 55,
     "engine-primitive-gap": 0,
     "schema-or-tag-alignment": 0,
     "cross-campaign-drift": 0,
     "manual-review": 1
   },
-  "allowlistedFindingsCount": 65,
+  "allowlistedFindingsCount": 56,
   "blockingFindingsCount": 0,
   "blockingCampaignDriftCount": 0,
   "registrySummaries": [
     {
       "registry": "classes",
-      "fileCount": 66,
-      "unitsScanned": 689,
+      "fileCount": 81,
+      "unitsScanned": 819,
       "countsByClassification": {
-        "wired": 565,
-        "prose-only": 65,
+        "wired": 704,
+        "prose-only": 56,
         "tag-or-schema-mismatch": 0,
         "missing-reference": 0,
         "intentionally-narrative": 59
@@ -181,10 +181,10 @@
     },
     {
       "registry": "feats",
-      "fileCount": 370,
-      "unitsScanned": 370,
+      "fileCount": 385,
+      "unitsScanned": 385,
       "countsByClassification": {
-        "wired": 367,
+        "wired": 382,
         "prose-only": 0,
         "tag-or-schema-mismatch": 0,
         "missing-reference": 0,
@@ -301,10 +301,10 @@
     },
     {
       "registry": "shadow_mysteries",
-      "fileCount": 3,
-      "unitsScanned": 3,
+      "fileCount": 69,
+      "unitsScanned": 69,
       "countsByClassification": {
-        "wired": 3,
+        "wired": 69,
         "prose-only": 0,
         "tag-or-schema-mismatch": 0,
         "missing-reference": 0,
@@ -421,10 +421,10 @@
     },
     {
       "registry": "truename_utterances",
-      "fileCount": 3,
-      "unitsScanned": 3,
+      "fileCount": 65,
+      "unitsScanned": 65,
       "countsByClassification": {
-        "wired": 3,
+        "wired": 65,
         "prose-only": 0,
         "tag-or-schema-mismatch": 0,
         "missing-reference": 0,
@@ -433,10 +433,10 @@
     },
     {
       "registry": "vestiges",
-      "fileCount": 2,
-      "unitsScanned": 2,
+      "fileCount": 51,
+      "unitsScanned": 51,
       "countsByClassification": {
-        "wired": 2,
+        "wired": 51,
         "prose-only": 0,
         "tag-or-schema-mismatch": 0,
         "missing-reference": 0,
@@ -570,20 +570,6 @@
       "code": "prose_only_feature",
       "message": "Class feature \"beguiler.surprise_casting_move\" describes mechanics (combat_maneuver, action_economy) with no backing modifiers, ruleOverrides, tags, or poolAction.",
       "evidence": "Feint as a move action for Surprise Casting."
-    },
-    {
-      "id": "M238|classes|binder|binder_bonus_feat|prose_only_feature",
-      "milestone": "M238",
-      "registry": "classes",
-      "file": "rulesets/dnd35e/classes/binder.json",
-      "entryId": "binder",
-      "subKey": "binder_bonus_feat",
-      "classification": "prose-only",
-      "confidence": "high",
-      "remediation": "json-only",
-      "code": "prose_only_feature",
-      "message": "Class feature \"binder.binder_bonus_feat\" describes mechanics (bonus_or_penalty) with no backing modifiers, ruleOverrides, tags, or poolAction.",
-      "evidence": "Gains a bonus feat from the Binder bonus feat list."
     },
     {
       "id": "M238|classes|duskblade|arcane_attunement|prose_only_feature",
@@ -754,20 +740,6 @@
       "evidence": "Use Perform checks to produce magical effects once per day per Jester level."
     },
     {
-      "id": "M238|classes|shadowcaster|fundamentals_of_shadow|prose_only_feature",
-      "milestone": "M238",
-      "registry": "classes",
-      "file": "rulesets/dnd35e/classes/shadowcaster.json",
-      "entryId": "shadowcaster",
-      "subKey": "fundamentals_of_shadow",
-      "classification": "prose-only",
-      "confidence": "high",
-      "remediation": "json-only",
-      "code": "prose_only_feature",
-      "message": "Class feature \"shadowcaster.fundamentals_of_shadow\" describes mechanics (dc_check, usage_cadence) with no backing modifiers, ruleOverrides, tags, or poolAction.",
-      "evidence": "Begins with three 0-level supernatural fundamentals (3/day each, DC 10 + Cha mod); becomes unlimited at 14th level (Tome of Magic p. 112)."
-    },
-    {
       "id": "M238|classes|soulborn|incarnum_defense|prose_only_feature",
       "milestone": "M238",
       "registry": "classes",
@@ -878,104 +850,6 @@
       "code": "prose_only_feature",
       "message": "Class feature \"totemist.totem_chakra_bind\" describes mechanics (numeric_modifier) with no backing modifiers, ruleOverrides, tags, or poolAction.",
       "evidence": "Unlock your Totem chakra bind (does not occupy a magic item slot) and increase the Essentia capacity of any soulmeld bound to your Totem cha"
-    },
-    {
-      "id": "M238|classes|truenamer|bonus_recitation_feat|prose_only_feature",
-      "milestone": "M238",
-      "registry": "classes",
-      "file": "rulesets/dnd35e/classes/truenamer.json",
-      "entryId": "truenamer",
-      "subKey": "bonus_recitation_feat",
-      "classification": "prose-only",
-      "confidence": "high",
-      "remediation": "json-only",
-      "code": "prose_only_feature",
-      "message": "Class feature \"truenamer.bonus_recitation_feat\" describes mechanics (bonus_or_penalty) with no backing modifiers, ruleOverrides, tags, or poolAction.",
-      "evidence": "Gains a bonus Recitation feat at 8th and 15th level."
-    },
-    {
-      "id": "M238|classes|truenamer|knowledge_focus|prose_only_feature",
-      "milestone": "M238",
-      "registry": "classes",
-      "file": "rulesets/dnd35e/classes/truenamer.json",
-      "entryId": "truenamer",
-      "subKey": "knowledge_focus",
-      "classification": "prose-only",
-      "confidence": "high",
-      "remediation": "json-only",
-      "code": "prose_only_feature",
-      "message": "Class feature \"truenamer.knowledge_focus\" describes mechanics (numeric_modifier, bonus_or_penalty) with no backing modifiers, ruleOverrides, tags, or poolAction.",
-      "evidence": "Gains a permanent +3 bonus on a chosen Knowledge skill."
-    },
-    {
-      "id": "M238|classes|truenamer|known_personal_truename|prose_only_feature",
-      "milestone": "M238",
-      "registry": "classes",
-      "file": "rulesets/dnd35e/classes/truenamer.json",
-      "entryId": "truenamer",
-      "subKey": "known_personal_truename",
-      "classification": "prose-only",
-      "confidence": "high",
-      "remediation": "json-only",
-      "code": "prose_only_feature",
-      "message": "Class feature \"truenamer.known_personal_truename\" describes mechanics (numeric_modifier, dc_check, bonus_or_penalty) with no backing modifiers, ruleOverrides, tags, or poolAction.",
-      "evidence": "Knows their own personal truename (+4 bonus on Truespeak checks to speak it, DC 15 + 2*HD + 2)."
-    },
-    {
-      "id": "M238|classes|truenamer|see_the_named|prose_only_feature",
-      "milestone": "M238",
-      "registry": "classes",
-      "file": "rulesets/dnd35e/classes/truenamer.json",
-      "entryId": "truenamer",
-      "subKey": "see_the_named",
-      "classification": "prose-only",
-      "confidence": "high",
-      "remediation": "json-only",
-      "code": "prose_only_feature",
-      "message": "Class feature \"truenamer.see_the_named\" describes mechanics (usage_cadence) with no backing modifiers, ruleOverrides, tags, or poolAction.",
-      "evidence": "Once per day can scry on a creature whose personal truename is known via a Truespeak check."
-    },
-    {
-      "id": "M238|classes|truenamer|sending_truename|prose_only_feature",
-      "milestone": "M238",
-      "registry": "classes",
-      "file": "rulesets/dnd35e/classes/truenamer.json",
-      "entryId": "truenamer",
-      "subKey": "sending_truename",
-      "classification": "prose-only",
-      "confidence": "high",
-      "remediation": "json-only",
-      "code": "prose_only_feature",
-      "message": "Class feature \"truenamer.sending_truename\" describes mechanics (dc_check, usage_cadence) with no backing modifiers, ruleOverrides, tags, or poolAction.",
-      "evidence": "Three times per day can contact a known personal truename via a Truespeak check (DC 15 + 2*CR)."
-    },
-    {
-      "id": "M238|classes|truenamer|speak_unto_the_masses|prose_only_feature",
-      "milestone": "M238",
-      "registry": "classes",
-      "file": "rulesets/dnd35e/classes/truenamer.json",
-      "entryId": "truenamer",
-      "subKey": "speak_unto_the_masses",
-      "classification": "prose-only",
-      "confidence": "high",
-      "remediation": "json-only",
-      "code": "prose_only_feature",
-      "message": "Class feature \"truenamer.speak_unto_the_masses\" describes mechanics (numeric_modifier, speed_or_range) with no backing modifiers, ruleOverrides, tags, or poolAction.",
-      "evidence": "Affects multiple creatures of the same type within 30 ft (+2 DC per extra creature beyond the first)."
-    },
-    {
-      "id": "M238|classes|truenamer|truename_research|prose_only_feature",
-      "milestone": "M238",
-      "registry": "classes",
-      "file": "rulesets/dnd35e/classes/truenamer.json",
-      "entryId": "truenamer",
-      "subKey": "truename_research",
-      "classification": "prose-only",
-      "confidence": "high",
-      "remediation": "json-only",
-      "code": "prose_only_feature",
-      "message": "Class feature \"truenamer.truename_research\" describes mechanics (bonus_or_penalty) with no backing modifiers, ruleOverrides, tags, or poolAction.",
-      "evidence": "Gains Truename Research as a bonus feat at 6th level."
     },
     {
       "id": "M239|classes|arcane_archer|arrow_of_death|prose_only_feature",

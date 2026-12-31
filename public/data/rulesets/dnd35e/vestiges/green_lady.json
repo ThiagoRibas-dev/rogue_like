@@ -1,0 +1,82 @@
+{
+  "green_lady": {
+    "id": "green_lady",
+    "name": "The Green Lady",
+    "sourceOrigin": "non_srd",
+    "level": 2,
+    "bindingDc": 17,
+    "specialRequirementDescription": "Must draw The Green Lady's seal within sight of a graveyard or any site sacred to Wee Jas.",
+    "signDescription": "Your eyes turn emerald green and glow faintly, and faint shimmers of green energy periodically ripple over your body.",
+    "influenceDescription": "You become haughty and elitist, must make at least one attempt to turn or rebuke any undead you encounter before attacking it, and avoid situations that would soil your clothing or skin.",
+    "grantedTags": [
+      "vestige:green_lady",
+      "arcane_knack",
+      "use_spell_trigger_as_wizard"
+    ],
+    "modifiers": [
+      {
+        "id": "green_lady_charisma",
+        "target": "cha",
+        "value": 2,
+        "type": "untyped"
+      },
+      {
+        "id": "green_lady_effective_turning_level",
+        "target": "effective_turning_level",
+        "value": 1,
+        "type": "untyped"
+      }
+    ],
+    "ruleOverrides": [],
+    "grantedAbilities": [
+      {
+        "abilityId": "turn_rebuke_undead",
+        "name": "Turn/Rebuke Undead",
+        "abilityType": "su",
+        "actionCost": "standard",
+        "cooldownRounds": 5,
+        "rangeFt": 60,
+        "targetScope": "area",
+        "areaRadiusFt": 60,
+        "duration": "instantaneous",
+        "saveType": "none",
+        "saveEffect": "none",
+        "allowsSpellResistance": false,
+        "description": "Turn or rebuke undead as a cleric of your effective binder level (5-round cooldown).",
+        "spellEffectUnits": [
+          {
+            "type": "condition",
+            "unitId": "green_lady_turn_undead",
+            "targetRole": "area_occupant",
+            "conditionId": "turned",
+            "duration": "10 rounds"
+          }
+        ]
+      },
+      {
+        "abilityId": "gift_of_magic",
+        "name": "Gift of Magic",
+        "abilityType": "sp",
+        "actionCost": "standard",
+        "cooldownRounds": 5,
+        "rangeFt": 30,
+        "targetScope": "enemy",
+        "duration": "instantaneous",
+        "saveType": "none",
+        "saveEffect": "none",
+        "allowsSpellResistance": true,
+        "description": "Use one chosen 1st-level wizard spell at will as a spell-like ability with caster level equal to your effective binder level (5-round cooldown).",
+        "spellEffectUnits": [
+          {
+            "type": "damage",
+            "unitId": "green_lady_gift_of_magic_bolt",
+            "targetRole": "primary_target",
+            "dice": "1d4+1",
+            "damageType": "force"
+          }
+        ]
+      }
+    ],
+    "description": "2nd-level vestige granting Turn/Rebuke Undead, +2 Charisma, Arcane Knack, Gift of Magic, and Lore of Magic (Tome of Magic / Pact Magic)."
+  }
+}

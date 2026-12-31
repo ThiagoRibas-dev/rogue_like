@@ -539,7 +539,7 @@ describe('Milestone 245 — Skills, Skill Tricks & Alternate Subsystems Parity',
     expect(sys.shadowMysteries!['arrow_of_dusk']!.sourceOrigin).toBe('non_srd');
     expect(sys.shadowMysteries!['life_fades']!.sourceOrigin).toBe('non_srd');
     expect(sys.shadowMysteries!['steel_shadows']!.sourceOrigin).toBe('non_srd');
-    expect(sys.truenameUtterances!['fortify_armour']!.sourceOrigin).toBe('non_srd');
+    expect(sys.truenameUtterances!['fortify_armor']!.sourceOrigin).toBe('non_srd');
     expect(sys.truenameUtterances!['fog_from_the_void']!.sourceOrigin).toBe('non_srd');
     expect(sys.truenameUtterances!['word_of_nurturing_minor']!.sourceOrigin).toBe('non_srd');
 
@@ -590,7 +590,7 @@ describe('Milestone 245 — Skills, Skill Tricks & Alternate Subsystems Parity',
     expect(nabDag.ruleOverrides?.some((r) => r.ruleKey === 'allow_take10_under_stress')).toBe(true);
   });
 
-  it('Shadow Magic & Truename Utterances: arrow_of_dusk nonlethal, life_fades nonlethal+fatigued, fortify_armour 25% fort, fog_from_the_void field on empty tile, word_of_nurturing_minor FH3', () => {
+  it('Shadow Magic & Truename Utterances: arrow_of_dusk nonlethal, life_fades nonlethal+fatigued, fortify_armor 25% fort, fog_from_the_void field on empty tile, word_of_nurturing_minor FH3', () => {
     let state = buildM245Arena();
     const sc = spawnActor(
       state,
@@ -622,7 +622,7 @@ describe('Milestone 245 — Skills, Skill Tricks & Alternate Subsystems Parity',
     state = syncActorResourcePoolsComponent(state, sc.id, getDnD35EntityData(state, sc.id), sys);
     state = setDnD35EntityData(state, tn.id, {
       ...getDnD35EntityData(state, tn.id),
-      knownTruenameUtterancesByClass: { truenamer: ['fortify_armour', 'fog_from_the_void', 'word_of_nurturing_minor'] }
+      knownTruenameUtterancesByClass: { truenamer: ['fortify_armor', 'fog_from_the_void', 'word_of_nurturing_minor'] }
     });
     state = syncActorResourcePoolsComponent(state, tn.id, getDnD35EntityData(state, tn.id), sys);
     state = onDnD35eActorTurnStart(state, sc.id);
@@ -641,9 +641,9 @@ describe('Milestone 245 — Skills, Skill Tricks & Alternate Subsystems Parity',
     const lfPass = castShadowMystery(state, sc.id, { x: 6, y: 5 }, { mysteryId: 'life_fades', forcedSaveRoll: 20 });
     expect(getDnD35EntityData(lfPass.state, foe.id).conditions).not.toContain('fatigued');
 
-    // fortify_armour: 25% Light Fortification
+    // fortify_armor: 25% Light Fortification
     const faRes = reciteTruenameUtterance(state, tn.id, { x: 5, y: 7 }, {
-      utteranceId: 'fortify_armour',
+      utteranceId: 'fortify_armor',
       targetId: tn.id,
       forcedTruespeakRoll: 20
     });

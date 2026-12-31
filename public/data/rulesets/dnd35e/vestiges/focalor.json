@@ -1,0 +1,76 @@
+{
+  "focalor": {
+    "id": "focalor",
+    "name": "Focalor",
+    "title": "Prince of Tears",
+    "sourceOrigin": "non_srd",
+    "level": 3,
+    "bindingDc": 20,
+    "specialRequirementDescription": "Focalor's seal must be drawn with a liquid medium.",
+    "signDescription": "Your eyes constantly weep regardless of your mood or thoughts.",
+    "influenceDescription": "You feel grief and rarely smile; whenever you kill a creature, you must speak a few words of sorrow when you next have a peaceful moment.",
+    "grantedTags": ["vestige:focalor", "water_breathing"],
+    "modifiers": [],
+    "ruleOverrides": [],
+    "grantedAbilities": [
+      {
+        "abilityId": "focalors_breath",
+        "name": "Focalor's Breath",
+        "abilityType": "su",
+        "actionCost": "standard",
+        "cooldownRounds": 5,
+        "rangeFt": 30,
+        "targetScope": "enemy",
+        "duration": "1 round",
+        "saveType": "fort",
+        "saveEffect": "negates",
+        "allowsSpellResistance": false,
+        "description": "Exhales at a living target within 30 ft, blinding it for 1 round unless it succeeds on a Fortitude save (5-round cooldown).",
+        "spellEffectUnits": [
+          {
+            "type": "condition",
+            "unitId": "focalor_breath_blind",
+            "targetRole": "primary_target",
+            "conditionId": "blinded",
+            "durationRoundsScaling": {
+              "baseValue": 1,
+              "perCL": 0,
+              "clStepInterval": 1,
+              "startAboveCL": 0
+            }
+          }
+        ]
+      },
+      {
+        "abilityId": "lightning_strike",
+        "name": "Lightning Strike",
+        "abilityType": "su",
+        "actionCost": "standard",
+        "cooldownRounds": 0,
+        "rangeFt": 100,
+        "targetScope": "enemy",
+        "duration": "instantaneous",
+        "saveType": "ref",
+        "saveEffect": "half",
+        "allowsSpellResistance": false,
+        "description": "Calls down a bolt of lightning dealing 3d6 electricity damage (+1d6 per 3 EBL above 5th); Reflex half.",
+        "spellEffectUnits": [
+          {
+            "type": "damage",
+            "unitId": "focalor_lightning_dmg",
+            "targetRole": "primary_target",
+            "dice": "1d6",
+            "diceCountScaling": {
+              "baseValue": 3,
+              "perCL": 1,
+              "clStepInterval": 3,
+              "startAboveCL": 5
+            },
+            "damageType": "electricity"
+          }
+        ]
+      }
+    ],
+    "description": "3rd-level vestige granting Aura of Sadness, Focalor's Breath, Lightning Strike, and Water Breathing (Tome of Magic p. 34)."
+  }
+}

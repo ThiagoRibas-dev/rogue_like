@@ -1,0 +1,81 @@
+{
+  "sight_obscured": {
+    "id": "sight_obscured",
+    "name": "Sight Obscured",
+    "sourceOrigin": "non_srd",
+    "category": "fundamental",
+    "level": 0,
+    "stepIndex": 0,
+    "castingTime": "standard",
+    "rangeType": "touch",
+    "targetScope": "ally",
+    "duration": "1 round/level",
+    "saveType": "will",
+    "saveEffect": "negates",
+    "allowsSpellResistance": true,
+    "description": "Cloaks the subject in subtly shifting shadow, granting a +5 circumstance bonus on Hide, Sleight of Hand, and other concealing action checks (Tome of Magic p. 151).",
+    "spellEffectUnits": [
+      {
+        "type": "stat_bundle",
+        "unitId": "sight_obscured_bonus_unit",
+        "targetRole": "primary_target",
+        "savingThrow": {
+          "saveType": "will",
+          "effect": "harmless"
+        },
+        "effectBundle": {
+          "bundleId": "sight_obscured_bundle",
+          "name": "Sight Obscured",
+          "category": "trait",
+          "usageMode": "passive",
+          "modifiers": [
+            {
+              "id": "sight_obscured_hide",
+              "target": "skill:hide",
+              "value": 5,
+              "type": "circumstance"
+            },
+            {
+              "id": "sight_obscured_sleight_of_hand",
+              "target": "skill:sleight_of_hand",
+              "value": 5,
+              "type": "circumstance"
+            }
+          ],
+          "ruleOverrides": [],
+          "grantedTags": ["shadow:sight_obscured"],
+          "immunities": [],
+          "vulnerabilities": [],
+          "energyResistances": {},
+          "activatedAbilities": []
+        }
+      }
+    ],
+    "effectBundle": {
+      "bundleId": "sight_obscured_passive_bundle",
+      "name": "Sight Obscured",
+      "category": "trait",
+      "usageMode": "passive",
+      "modifiers": [
+        {
+          "id": "sight_obscured_hide_base",
+          "target": "skill:hide",
+          "value": 5,
+          "type": "circumstance"
+        },
+        {
+          "id": "sight_obscured_sleight_of_hand_base",
+          "target": "skill:sleight_of_hand",
+          "value": 5,
+          "type": "circumstance"
+        }
+      ],
+      "ruleOverrides": [],
+      "grantedTags": ["shadow:sight_obscured"],
+      "immunities": [],
+      "vulnerabilities": [],
+      "energyResistances": {},
+      "activatedAbilities": []
+    }
+  }
+}

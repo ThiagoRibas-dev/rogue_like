@@ -1,0 +1,60 @@
+{
+  "voyage_into_shadow": {
+    "id": "voyage_into_shadow",
+    "name": "Voyage Into Shadow",
+    "sourceOrigin": "non_srd",
+    "category": "initiate",
+    "level": 6,
+    "pathId": "ebon_roads",
+    "stepIndex": 2,
+    "prerequisiteMysteryId": "pass_into_shadow",
+    "castingTime": "standard",
+    "rangeType": "touch",
+    "targetScope": "ally",
+    "duration": "1 hour/level",
+    "saveType": "will",
+    "saveEffect": "negates",
+    "allowsSpellResistance": true,
+    "description": "Functions as shadow walk at double speed on the Plane of Shadow; a DC 30 Knowledge (the planes) check allows exact arrival (Tome of Magic p. 155).",
+    "spellEffectUnits": [
+      {
+        "type": "planar_transit",
+        "unitId": "voyage_into_shadow_transit",
+        "targetRole": "primary_target",
+        "savingThrow": {
+          "saveType": "will",
+          "effect": "negates"
+        },
+        "transitKind": "long_range_teleport",
+        "endsCasterTurnAfterTransit": false
+      },
+      {
+        "type": "stat_bundle",
+        "unitId": "voyage_into_shadow_speed",
+        "targetRole": "primary_target",
+        "effectBundle": {
+          "bundleId": "voyage_into_shadow_bundle",
+          "name": "Voyage Into Shadow",
+          "category": "trait",
+          "usageMode": "passive",
+          "modifiers": [
+            {
+              "id": "voyage_into_shadow_speed_mult",
+              "target": "travel_speed_multiplier",
+              "value": 2,
+              "type": "untyped"
+            }
+          ],
+          "ruleOverrides": [],
+          "grantedTags": [
+            "shadow:voyage_into_shadow"
+          ],
+          "immunities": [],
+          "vulnerabilities": [],
+          "energyResistances": {},
+          "activatedAbilities": []
+        }
+      }
+    ]
+  }
+}

@@ -1,0 +1,31 @@
+{
+  "carpet_of_shadow": {
+    "id": "carpet_of_shadow",
+    "name": "Carpet of Shadow",
+    "sourceOrigin": "non_srd",
+    "category": "apprentice",
+    "level": 1,
+    "pathId": "dark_terrain",
+    "stepIndex": 0,
+    "castingTime": "standard",
+    "rangeType": "close",
+    "targetScope": "area",
+    "areaRadiusFt": 10,
+    "duration": "1 minute/level",
+    "saveType": "none",
+    "saveEffect": "none",
+    "allowsSpellResistance": false,
+    "description": "Superimposes irregular shadow terrain over one 5-ft. square per caster level, making affected squares difficult terrain costing double movement (Tome of Magic p. 143).",
+    "spellEffectUnits": [
+      {
+        "type": "spatial_field",
+        "unitId": "carpet_of_shadow_field",
+        "targetRole": "area_occupant",
+        "fieldType": "carpet_of_shadow",
+        "radiusFt": 10,
+        "anchorToCaster": false,
+        "movementCostMultiplier": 2
+      }
+    ]
+  }
+}

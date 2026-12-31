@@ -170,7 +170,7 @@ describe('Phase 53 / Milestone 201: Registry Foundations, Save Versioning & Psyc
 
     const v5Payload = serializeGameState(state);
     expect(v5Payload.saveSchemaVersion).toBe(CURRENT_SAVE_SCHEMA_VERSION);
-    expect(CURRENT_SAVE_SCHEMA_VERSION).toBe(5);
+    expect(CURRENT_SAVE_SCHEMA_VERSION).toBe(6);
     expect(measureSaveSizeBytes(v5Payload)).toBeGreaterThan(100);
 
     // Strict save schema version gate: v0 (missing), v1, v2, v3, v4, and future v999 payloads MUST be rejected cleanly.

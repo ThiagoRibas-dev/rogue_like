@@ -1,0 +1,54 @@
+{
+  "unveil": {
+    "id": "unveil",
+    "name": "Unveil",
+    "sourceOrigin": "non_srd",
+    "category": "initiate",
+    "level": 6,
+    "pathId": "veil_of_shadows",
+    "stepIndex": 2,
+    "prerequisiteMysteryId": "curtain_of_shadows",
+    "castingTime": "standard",
+    "rangeType": "touch",
+    "targetScope": "ally",
+    "duration": "instantaneous",
+    "saveType": "will",
+    "saveEffect": "negates",
+    "allowsSpellResistance": true,
+    "description": "Tears away the shadows of adverse conditions, ending ability damage, blinded, confused, dazed, dazzled, deafened, diseased, exhausted, fatigued, immobilized, insanity, nauseated, sickened, stunned, poisoned, and curses (Tome of Magic p. 154).",
+    "spellEffectUnits": [
+      {
+        "type": "condition",
+        "unitId": "unveil_cure_conditions",
+        "targetRole": "primary_target",
+        "conditionId": "none",
+        "curesConditions": [
+          "blinded",
+          "confused",
+          "dazed",
+          "dazzled",
+          "deafened",
+          "diseased",
+          "exhausted",
+          "fatigued",
+          "immobilized",
+          "insanity",
+          "nauseated",
+          "sickened",
+          "stunned",
+          "poisoned",
+          "cursed"
+        ]
+      },
+      {
+        "type": "cleanse_conditions",
+        "unitId": "unveil_cleanse_debuffs",
+        "targetRole": "primary_target",
+        "maxCount": 16,
+        "includeConditions": true,
+        "includeDebuffStatuses": true,
+        "excludeInstantaneousOrPermanent": false
+      }
+    ]
+  }
+}

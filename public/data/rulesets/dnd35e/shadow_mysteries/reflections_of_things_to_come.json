@@ -1,0 +1,111 @@
+{
+  "reflections_of_things_to_come": {
+    "id": "reflections_of_things_to_come",
+    "name": "Reflections of Things to Come",
+    "sourceOrigin": "non_srd",
+    "category": "master",
+    "level": 9,
+    "pathId": "eyes_of_the_night_sky",
+    "stepIndex": 2,
+    "prerequisiteMysteryId": "far_sight",
+    "castingTime": "standard",
+    "rangeType": "personal",
+    "targetScope": "self",
+    "duration": "10 min/level",
+    "saveType": "none",
+    "saveEffect": "none",
+    "allowsSpellResistance": false,
+    "description": "Grants uncanny dodge, +10 insight to initiative (always act in a surprise round), and +4 insight to AC; may be discharged as an immediate action to force an attack to miss or reroll a failed save (Tome of Magic p. 149).",
+    "spellEffectUnits": [
+      {
+        "type": "stat_bundle",
+        "unitId": "reflections_of_things_to_come_passive",
+        "targetRole": "caster",
+        "effectBundle": {
+          "bundleId": "reflections_of_things_to_come_bundle",
+          "name": "Reflections of Things to Come",
+          "category": "trait",
+          "usageMode": "passive",
+          "modifiers": [
+            {
+              "id": "reflections_ac_insight",
+              "target": "ac",
+              "value": 4,
+              "type": "insight"
+            },
+            {
+              "id": "reflections_init_insight",
+              "target": "initiative",
+              "value": 10,
+              "type": "insight"
+            }
+          ],
+          "ruleOverrides": [],
+          "grantedTags": [
+            "shadow:reflections_of_things_to_come",
+            "feature:uncanny_dodge"
+          ],
+          "immunities": [],
+          "vulnerabilities": [],
+          "energyResistances": {},
+          "activatedAbilities": []
+        }
+      },
+      {
+        "type": "discharge_buff",
+        "unitId": "reflections_of_things_to_come_discharge",
+        "targetRole": "caster",
+        "triggerWindows": [
+          "before_any_attack",
+          "on_any_save"
+        ],
+        "durationRoundsAfterDischarge": 0,
+        "actionCost": "immediate",
+        "effectBundle": {
+          "bundleId": "reflections_discharge_bundle",
+          "name": "Reflections Discharge",
+          "category": "trait",
+          "usageMode": "passive",
+          "modifiers": [],
+          "ruleOverrides": [],
+          "grantedTags": [
+            "shadow:reflections_discharge"
+          ],
+          "immunities": [],
+          "vulnerabilities": [],
+          "energyResistances": {},
+          "activatedAbilities": []
+        }
+      }
+    ],
+    "effectBundle": {
+      "bundleId": "reflections_of_things_to_come_effect",
+      "name": "Reflections of Things to Come",
+      "category": "trait",
+      "usageMode": "passive",
+      "modifiers": [
+        {
+          "id": "reflections_ac_eff",
+          "target": "ac",
+          "value": 4,
+          "type": "insight"
+        },
+        {
+          "id": "reflections_init_eff",
+          "target": "initiative",
+          "value": 10,
+          "type": "insight"
+        }
+      ],
+      "ruleOverrides": [],
+      "grantedTags": [
+        "shadow:reflections_of_things_to_come",
+        "feature:uncanny_dodge"
+      ],
+      "immunities": [],
+      "vulnerabilities": [],
+      "energyResistances": {},
+      "activatedAbilities": []
+    }
+  }
+}

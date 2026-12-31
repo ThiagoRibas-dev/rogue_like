@@ -1,0 +1,30 @@
+{
+  "shadows_fade": {
+    "id": "shadows_fade",
+    "name": "Shadows Fade",
+    "sourceOrigin": "non_srd",
+    "category": "initiate",
+    "level": 4,
+    "pathId": "unbinding_shade",
+    "stepIndex": 0,
+    "castingTime": "standard",
+    "rangeType": "medium",
+    "targetScope": "area",
+    "areaRadiusFt": 20,
+    "duration": "instantaneous",
+    "saveType": "none",
+    "saveEffect": "none",
+    "allowsSpellResistance": false,
+    "description": "Cancels active magic by merging it with its shadow reflection, functioning as dispel magic (max +10 CL check; Tome of Magic p. 151).",
+    "spellEffectUnits": [
+      {
+        "type": "dispel",
+        "unitId": "shadows_fade_dispel",
+        "targetRole": "primary_target",
+        "maxCasterLevelBonus": 10,
+        "revokesPathPrefix": "spell:",
+        "ignoresUndispellable": false
+      }
+    ]
+  }
+}

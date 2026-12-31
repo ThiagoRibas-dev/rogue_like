@@ -1,0 +1,35 @@
+{
+  "favored_vestige_focus": {
+    "id": "favored_vestige_focus",
+    "name": "Favored Vestige Focus",
+    "sourceOrigin": "third_party",
+    "featCategory": "general",
+    "description": "The DC of each supernatural ability granted by your favored vestige increases by 1. May be taken multiple times for different favored vestiges (Tome of Magic p. 73).",
+    "isFighterBonusFeat": false,
+    "repeatable": {
+      "mode": "targeted"
+    },
+    "prerequisites": {
+      "type": "has_feat",
+      "featId": "favored_vestige"
+    },
+    "modifiers": [
+      {
+        "id": "favored_vestige_focus_dc",
+        "target": "vestige_ability_save_dc",
+        "value": 1,
+        "type": "untyped"
+      }
+    ],
+    "effectBundle": {
+      "bundleId": "feat_favored_vestige_focus",
+      "name": "Favored Vestige Focus",
+      "category": "feat",
+      "usageMode": "passive",
+      "grantedTags": [
+        "feat:favored_vestige_focus",
+        "pact:favored_vestige_focus"
+      ]
+    }
+  }
+}

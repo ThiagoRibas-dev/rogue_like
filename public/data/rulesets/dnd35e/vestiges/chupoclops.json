@@ -1,0 +1,67 @@
+{
+  "chupoclops": {
+    "id": "chupoclops",
+    "name": "Chupoclops",
+    "title": "Harbinger of Forever",
+    "sourceOrigin": "non_srd",
+    "level": 6,
+    "bindingDc": 25,
+    "specialRequirementDescription": "Draw Chupoclops's seal with grave soil or place a sentient corpse on it; Chupoclops refuses to answer if you are bound to Amon.",
+    "signDescription": "Your lower jaw enlarges and two long, pointed tusks grow upward from it.",
+    "influenceDescription": "You are pessimistic and must voluntarily fail all saving throws against fear effects and morale penalties.",
+    "grantedTags": [
+      "vestige:chupoclops",
+      "ghost_touch_attacks",
+      "pounce",
+      "deathwatch"
+    ],
+    "modifiers": [
+      {
+        "id": "chupoclops_soulsense",
+        "target": "sense_range:blindsense",
+        "value": 10,
+        "type": "untyped"
+      }
+    ],
+    "ruleOverrides": [],
+    "grantedNaturalWeapons": [
+      {
+        "id": "chupoclops_poison_bite",
+        "name": "Poison Bite",
+        "naturalType": "bite",
+        "damageDice": "1d4",
+        "damageType": "piercing",
+        "isPrimary": true,
+        "count": 1,
+        "critThreatMin": 20,
+        "critMultiplier": 2,
+        "requiresUnsuppressedSign": true
+      }
+    ],
+    "grantedAbilities": [
+      {
+        "abilityId": "ethereal_watcher",
+        "name": "Ethereal Watcher",
+        "abilityType": "su",
+        "actionCost": "move",
+        "cooldownRounds": 5,
+        "rangeFt": 0,
+        "targetScope": "self",
+        "duration": "until action",
+        "saveType": "none",
+        "saveEffect": "none",
+        "allowsSpellResistance": false,
+        "description": "Become ethereal as ethereal jaunt until you take an action (5-round cooldown after returning).",
+        "spellEffectUnits": [
+          {
+            "type": "planar_transit",
+            "unitId": "chupoclops_ethereal",
+            "targetRole": "caster",
+            "transitKind": "ethereal_jaunt"
+          }
+        ]
+      }
+    ],
+    "description": "6th-level vestige granting Aura of Despair, Ethereal Watcher, Ghost Touch, Poison Bite, Pounce, and Soulsense (Tome of Magic p. 29)."
+  }
+}

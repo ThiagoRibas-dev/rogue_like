@@ -1,0 +1,51 @@
+{
+  "recitation_of_the_sanguine_state": {
+    "id": "recitation_of_the_sanguine_state",
+    "name": "Recitation of the Sanguine State",
+    "sourceOrigin": "third_party",
+    "featCategory": "general",
+    "description": "Purges all poisons from your body as if neutralize poison had been cast on you (Tome of Magic p. 230).",
+    "isFighterBonusFeat": false,
+    "prerequisites": {
+      "type": "and",
+      "children": [
+        {
+          "type": "min_skill_ranks",
+          "skillId": "truespeak",
+          "minRanks": 9
+        },
+        {
+          "type": "has_tag",
+          "tag": "truename:knows_own"
+        },
+        {
+          "type": "min_class_level",
+          "classId": "truenamer",
+          "minLevel": 1
+        }
+      ]
+    },
+    "ruleOverrides": [],
+    "activatedAbilities": [
+      {
+        "abilityId": "recitation_of_the_sanguine_state",
+        "name": "Recitation of the Sanguine State",
+        "actionCost": "full_round",
+        "grantedOverlayTurns": 1,
+        "grantedOverlayTags": [
+          "recitation:sanguine_state_active",
+          "immune:poison"
+        ]
+      }
+    ],
+    "effectBundle": {
+      "bundleId": "feat_recitation_of_the_sanguine_state",
+      "name": "Recitation of the Sanguine State",
+      "category": "feat",
+      "usageMode": "activated",
+      "grantedTags": [
+        "feat:recitation"
+      ]
+    }
+  }
+}

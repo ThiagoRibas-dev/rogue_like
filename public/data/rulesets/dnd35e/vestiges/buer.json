@@ -1,0 +1,79 @@
+{
+  "buer": {
+    "id": "buer",
+    "name": "Buer",
+    "title": "Grandmother Huntress",
+    "sourceOrigin": "non_srd",
+    "level": 4,
+    "bindingDc": 20,
+    "specialRequirementDescription": "Buer requires that her seal be drawn outdoors.",
+    "signDescription": "Your feet turn into satyr's hooves, preventing you from wearing normal boots or shoes.",
+    "influenceDescription": "You suffer momentary memory lapses, your first melee attack against non-animal/non-vermin living foes must be nonlethal, and you may not make coup de grace attacks.",
+    "grantedTags": [
+      "vestige:buer",
+      "immune:disease",
+      "immune:poison",
+      "track"
+    ],
+    "modifiers": [
+      {
+        "id": "buer_heal",
+        "target": "skill:heal",
+        "value": 4,
+        "type": "untyped"
+      },
+      {
+        "id": "buer_knowledge_nature",
+        "target": "skill:knowledge_nature",
+        "value": 4,
+        "type": "untyped"
+      },
+      {
+        "id": "buer_survival",
+        "target": "skill:survival",
+        "value": 4,
+        "type": "untyped"
+      },
+      {
+        "id": "buer_fast_healing",
+        "target": "fast_healing",
+        "value": 1,
+        "type": "untyped"
+      }
+    ],
+    "ruleOverrides": [],
+    "grantedAbilities": [
+      {
+        "abilityId": "healing_gift",
+        "name": "Healing Gift",
+        "abilityType": "su",
+        "actionCost": "full_round",
+        "cooldownRounds": 5,
+        "rangeFt": 5,
+        "targetScope": "ally",
+        "duration": "instantaneous",
+        "saveType": "none",
+        "saveEffect": "none",
+        "allowsSpellResistance": false,
+        "description": "Full-round touch heals 1d8 + 1/EBL (max +10) HP (5-round cooldown) or harms undead.",
+        "spellEffectUnits": [
+          {
+            "type": "healing",
+            "unitId": "buer_healing_gift_unit",
+            "targetRole": "primary_target",
+            "dice": "1d8",
+            "flatBonusScaling": {
+              "baseValue": 0,
+              "perCL": 1,
+              "clStepInterval": 1,
+              "startAboveCL": 0,
+              "maxCap": 10
+            },
+            "harmsUndead": true
+          }
+        ]
+      }
+    ],
+    "description": "4th-level vestige granting Buer's Knowledge, Buer's Purity, Delay Diseases and Poisons, Fast Healing (1–5), Healing Gift, and Track (Tome of Magic p. 28)."
+  }
+}

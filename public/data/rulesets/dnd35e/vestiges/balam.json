@@ -1,0 +1,64 @@
+{
+  "balam": {
+    "id": "balam",
+    "name": "Balam",
+    "title": "The Bitter Angel",
+    "sourceOrigin": "non_srd",
+    "level": 5,
+    "bindingDc": 25,
+    "specialRequirementDescription": "Deal 1 point of slashing damage to yourself or another sentient creature and place a drop of blood within Balam's seal.",
+    "signDescription": "Your voice becomes both hollow and guttural.",
+    "influenceDescription": "You distrust devotees of deities and must spit on the floor and utter an invective whenever entering a temple or holy/unholy site.",
+    "grantedTags": [
+      "vestige:balam",
+      "weapon_finesse"
+    ],
+    "modifiers": [
+      {
+        "id": "balam_prescience_init",
+        "target": "initiative",
+        "value": 1,
+        "type": "insight"
+      },
+      {
+        "id": "balam_prescience_ref",
+        "target": "save_ref",
+        "value": 1,
+        "type": "insight"
+      },
+      {
+        "id": "balam_prescience_ac",
+        "target": "ac",
+        "value": 1,
+        "type": "insight"
+      }
+    ],
+    "ruleOverrides": [],
+    "grantedAbilities": [
+      {
+        "abilityId": "icy_glare",
+        "name": "Icy Glare",
+        "abilityType": "su",
+        "actionCost": "standard",
+        "cooldownRounds": 0,
+        "rangeFt": 30,
+        "targetScope": "enemy",
+        "duration": "instantaneous",
+        "saveType": "will",
+        "saveEffect": "negates",
+        "allowsSpellResistance": false,
+        "description": "Gaze attack dealing 2d6 cold damage unless the target succeeds on a Will save.",
+        "spellEffectUnits": [
+          {
+            "type": "damage",
+            "unitId": "balam_icy_glare_dmg",
+            "targetRole": "primary_target",
+            "dice": "2d6",
+            "damageType": "cold"
+          }
+        ]
+      }
+    ],
+    "description": "5th-level vestige granting Balam's Cunning, Icy Glare, Prescience (+1 insight per 4 EBL to init, Ref, AC), and Weapon Finesse (Tome of Magic p. 27)."
+  }
+}

@@ -5,6 +5,7 @@ import { ITEM_IDS } from './system_content_item_ids.ts';
 import { MANEUVER_IDS } from './system_content_maneuver_ids.ts';
 import { PSIONIC_POWER_IDS } from './system_content_psionic_ids.ts';
 import { SPELL_IDS } from './system_content_spell_ids.ts';
+import { SHADOW_MYSTERY_IDS, TRUENAME_UTTERANCE_IDS, VESTIGE_IDS } from './system_content_tom_ids.ts';
 import { CONDITION_IDS, RACE_IDS } from './system_content_world_ids.ts';
 
 const DOMAIN_IDS: ReadonlyArray<string> = [
@@ -198,16 +199,6 @@ const DEITY_IDS: ReadonlyArray<string> = [
   'wee_jas',
   'yondalla',
   'zuoken'
-];
-
-const VESTIGE_IDS: ReadonlyArray<string> = ['amon', 'naberius'];
-
-const SHADOW_MYSTERY_IDS: ReadonlyArray<string> = ['steel_shadows', 'life_fades', 'arrow_of_dusk'];
-
-const TRUENAME_UTTERANCE_IDS: ReadonlyArray<string> = [
-  'word_of_nurturing_minor',
-  'fortify_armour',
-  'fog_from_the_void'
 ];
 
 const DISEASE_IDS: ReadonlyArray<string> = [

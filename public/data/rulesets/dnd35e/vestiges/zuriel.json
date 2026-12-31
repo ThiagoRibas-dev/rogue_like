@@ -1,0 +1,153 @@
+{
+  "zuriel": {
+    "id": "zuriel",
+    "name": "Zuriel",
+    "title": "The Bronze God",
+    "sourceOrigin": "non_srd",
+    "level": 9,
+    "isEpic": true,
+    "bindingDc": 35,
+    "specialRequirementDescription": "You cannot bind Zuriel if you are evil-aligned.",
+    "requiresAlignmentIn": [
+      "LG",
+      "NG",
+      "CG",
+      "LN",
+      "N",
+      "CN"
+    ],
+    "signDescription": "Your skin takes on a bronze sheen, your muscles tighten, and your posture becomes proud and upright.",
+    "influenceDescription": "You must intercede for threatened innocents, slay githyanki on sight, and never retreat if doing so would endanger innocents.",
+    "grantedTags": [
+      "vestige:zuriel",
+      "epic_vestige"
+    ],
+    "modifiers": [
+      {
+        "id": "zuriel_pact_augmentation_multiplier",
+        "target": "pact_augmentation_multiplier",
+        "value": 2,
+        "type": "untyped"
+      }
+    ],
+    "ruleOverrides": [],
+    "grantedAbilities": [
+      {
+        "abilityId": "bronze_body",
+        "name": "Bronze Body",
+        "abilityType": "su",
+        "actionCost": "swift",
+        "cooldownRounds": 5,
+        "rangeFt": 0,
+        "targetScope": "self",
+        "duration": "EBL rounds/day",
+        "saveType": "none",
+        "saveEffect": "none",
+        "allowsSpellResistance": false,
+        "description": "Activate a Tenser's transformation effect for up to EBL rounds/day (swift action at start of turn; 5-round cooldown after ending).",
+        "spellEffectUnits": [],
+        "effectBundle": {
+          "bundleId": "zuriel_bronze_body_bundle",
+          "name": "Bronze Body",
+          "category": "trait",
+          "usageMode": "passive",
+          "modifiers": [
+            {
+              "id": "zuriel_bb_str",
+              "target": "str",
+              "value": 4,
+              "type": "enhancement"
+            },
+            {
+              "id": "zuriel_bb_dex",
+              "target": "dex",
+              "value": 4,
+              "type": "enhancement"
+            },
+            {
+              "id": "zuriel_bb_con",
+              "target": "con",
+              "value": 4,
+              "type": "enhancement"
+            },
+            {
+              "id": "zuriel_bb_na",
+              "target": "ac",
+              "value": 4,
+              "type": "natural_armor"
+            },
+            {
+              "id": "zuriel_bb_fort",
+              "target": "save_fort",
+              "value": 5,
+              "type": "competence"
+            }
+          ],
+          "ruleOverrides": [],
+          "grantedTags": [
+            "proficiency:simple",
+            "proficiency:martial"
+          ],
+          "immunities": [],
+          "vulnerabilities": [],
+          "energyResistances": {},
+          "activatedAbilities": []
+        }
+      },
+      {
+        "abilityId": "forceful_speed_of_thought",
+        "name": "Forceful Speed of Thought",
+        "abilityType": "sp",
+        "actionCost": "swift",
+        "cooldownRounds": 5,
+        "rangeFt": 100,
+        "targetScope": "enemy",
+        "duration": "instantaneous",
+        "saveType": "none",
+        "saveEffect": "none",
+        "allowsSpellResistance": true,
+        "description": "Use quickened empowered maximized magic missile, quickened wall of force, or quickened forcecage (max one active; cannot use during Bronze Body; 5-round cooldown).",
+        "spellEffectUnits": [
+          {
+            "type": "damage",
+            "unitId": "zuriel_force_missile_dmg",
+            "targetRole": "primary_target",
+            "dice": "5d4+5",
+            "damageType": "force"
+          }
+        ]
+      },
+      {
+        "abilityId": "ultimate_sacrifice",
+        "name": "Ultimate Sacrifice",
+        "abilityType": "su",
+        "actionCost": "immediate",
+        "cooldownRounds": 0,
+        "rangeFt": 100,
+        "targetScope": "ally",
+        "duration": "instantaneous",
+        "saveType": "none",
+        "saveEffect": "none",
+        "allowsSpellResistance": false,
+        "description": "As an immediate action, absorb all damage suffered by a single visible willing ally from one attack, spell, power, or ability.",
+        "spellEffectUnits": [
+          {
+            "type": "healing",
+            "unitId": "zuriel_ultimate_sacrifice_ward",
+            "targetRole": "primary_target",
+            "dice": "4d8",
+            "invertsForUndead": false,
+            "flatBonusScaling": {
+              "baseValue": 0,
+              "perCL": 1,
+              "clStepInterval": 1,
+              "startAboveCL": 0,
+              "minCap": 1
+            }
+          }
+        ]
+      }
+    ],
+    "description": "Epic vestige granting Bronze Body (Tenser's transformation), Forceful Speed of Thought, Pact Fortification (doubles pact augmentations), and Ultimate Sacrifice (Tome of Magic / Pact Magic)."
+  }
+}

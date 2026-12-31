@@ -1,0 +1,46 @@
+{
+  "congress_of_shadows": {
+    "id": "congress_of_shadows",
+    "name": "Congress of Shadows",
+    "sourceOrigin": "non_srd",
+    "category": "apprentice",
+    "level": 2,
+    "pathId": "ebon_whispers",
+    "stepIndex": 1,
+    "prerequisiteMysteryId": "voice_of_shadow",
+    "castingTime": "standard",
+    "rangeType": "long",
+    "targetScope": "ally",
+    "duration": "instantaneous",
+    "saveType": "will",
+    "saveEffect": "negates",
+    "allowsSpellResistance": true,
+    "description": "Sends a telepathic message of up to 5 words plus 1 per caster level to a living creature within 1 mile/level, allowing an equal-length reply (Tome of Magic p. 143).",
+    "spellEffectUnits": [
+      {
+        "type": "stat_bundle",
+        "unitId": "congress_of_shadows_unit",
+        "targetRole": "primary_target",
+        "savingThrow": {
+          "saveType": "will",
+          "effect": "harmless"
+        },
+        "effectBundle": {
+          "bundleId": "congress_of_shadows_bundle",
+          "name": "Congress of Shadows",
+          "category": "trait",
+          "usageMode": "passive",
+          "modifiers": [],
+          "ruleOverrides": [],
+          "grantedTags": [
+            "shadow:congress_of_shadows"
+          ],
+          "immunities": [],
+          "vulnerabilities": [],
+          "energyResistances": {},
+          "activatedAbilities": []
+        }
+      }
+    ]
+  }
+}

@@ -1,0 +1,80 @@
+{
+  "primus": {
+    "id": "primus",
+    "name": "Primus",
+    "title": "The One and the Prime",
+    "sourceOrigin": "non_srd",
+    "level": 3,
+    "bindingDc": 24,
+    "specialRequirementDescription": "Refuses to appear before a binder already bound to Tenebrous; if previously bound to Tenebrous, seal must be drawn in bright light.",
+    "signDescription": "Dozens of small patches of skin on your arms and legs become gold, silver, and bronze geometric plates.",
+    "influenceDescription": "You become ruthlessly practical and must not knowingly break any law or disobey the direct order of any lawful authority.",
+    "grantedTags": [
+      "vestige:primus"
+    ],
+    "modifiers": [
+      {
+        "id": "primus_divine_structure_attack",
+        "target": "attack_roll",
+        "value": 1,
+        "type": "competence"
+      },
+      {
+        "id": "primus_divine_structure_saves",
+        "target": "save_all",
+        "value": 1,
+        "type": "competence"
+      }
+    ],
+    "ruleOverrides": [],
+    "grantedAbilities": [
+      {
+        "abilityId": "lawful_attacks",
+        "name": "Lawful Attacks",
+        "abilityType": "su",
+        "actionCost": "free",
+        "cooldownRounds": 0,
+        "rangeFt": 5,
+        "targetScope": "enemy",
+        "duration": "while bound",
+        "saveType": "none",
+        "saveEffect": "none",
+        "allowsSpellResistance": false,
+        "description": "Melee and ranged attacks count as lawful for overcoming DR and deal +1d6 damage to chaotic creatures.",
+        "spellEffectUnits": [
+          {
+            "type": "damage",
+            "unitId": "primus_lawful_attacks_dmg",
+            "targetRole": "primary_target",
+            "dice": "1d6",
+            "damageType": "untyped"
+          }
+        ]
+      },
+      {
+        "abilityId": "primus_order",
+        "name": "Primus's Order",
+        "abilityType": "su",
+        "actionCost": "standard",
+        "cooldownRounds": 5,
+        "rangeFt": 100,
+        "targetScope": "enemy",
+        "duration": "1d4 rounds",
+        "saveType": "will",
+        "saveEffect": "negates",
+        "allowsSpellResistance": false,
+        "description": "Issue a command effect within 100 ft (non-language, bypasses mind-affecting immunity). Failed targets also cannot see or hear you for 1d4 rounds (5-round cooldown).",
+        "spellEffectUnits": [
+          {
+            "type": "condition",
+            "unitId": "primus_order_cond",
+            "targetRole": "primary_target",
+            "conditionId": "commanded",
+            "duration": "1d4 rounds"
+          }
+        ]
+      }
+    ],
+    "description": "3rd-level vestige granting Divine Structure, Lawful Attacks (+1d6 vs chaotic), and Primus's Order (Tome of Magic / Pact Magic)."
+  }
+}

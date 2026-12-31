@@ -626,6 +626,8 @@ export const DND35E_RULE_KEY = {
   SuppressMoveAction: 'suppress_move_action',
   SuppressStandardAction: 'suppress_standard_action',
   AlwaysRunningJump: 'always_running_jump',
+  KnownPersonalTruename: 'known_personal_truename',
+  SpeakUntoTheMasses: 'speak_unto_the_masses',
   IgnoreGrappledAttackPenalty: 'ignore_grappled_attack_penalty',
   GrappleAllowOneHandedWeapon: 'grapple_allow_one_handed_weapon',
   ProvokesAooOnAttackOtherThanSource: 'provokes_aoo_on_attack_other_than_source',

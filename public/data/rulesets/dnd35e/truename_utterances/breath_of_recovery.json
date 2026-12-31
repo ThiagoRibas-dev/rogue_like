@@ -1,0 +1,66 @@
+{
+  "breath_of_recovery": {
+    "id": "breath_of_recovery",
+    "name": "Breath of Recovery",
+    "sourceOrigin": "non_srd",
+    "lexicon": "evolving_mind",
+    "level": 6,
+    "speakingTime": "standard",
+    "rangeFt": 60,
+    "hasReversedForm": true,
+    "normalEffect": {
+      "summary": "Immediately ends ability damage, blinded, confused, dazed, dazzled, deafened, diseased, exhausted, fatigued, feebleminded, insanity, nauseated, sickened, stunned, and poisoned.",
+      "targetScope": "ally",
+      "saveType": "none",
+      "saveEffect": "none",
+      "allowsSpellResistance": true,
+      "duration": "instantaneous",
+      "spellEffectUnits": [
+        {
+          "type": "condition",
+          "unitId": "breath_of_recovery_cure",
+          "targetRole": "primary_target",
+          "conditionId": "none",
+          "eachRoundSaveRetry": false,
+          "curesConditions": [
+            "ability_damage",
+            "blinded",
+            "confused",
+            "dazed",
+            "dazzled",
+            "deafened",
+            "diseased",
+            "exhausted",
+            "fatigued",
+            "feebleminded",
+            "insanity",
+            "nauseated",
+            "sickened",
+            "stunned",
+            "poisoned"
+          ]
+        }
+      ]
+    },
+    "reversedEffect": {
+      "summary": "Freezes the target's life energy; Fortitude negates or the target is paralyzed for 1 round.",
+      "targetScope": "enemy",
+      "saveType": "fort",
+      "saveEffect": "negates",
+      "allowsSpellResistance": true,
+      "duration": "1 round",
+      "spellEffectUnits": [
+        {
+          "type": "condition",
+          "unitId": "breath_of_recovery_paralyzed",
+          "targetRole": "primary_target",
+          "conditionId": "paralyzed",
+          "duration": "1 round",
+          "eachRoundSaveRetry": false,
+          "curesConditions": []
+        }
+      ]
+    },
+    "description": "6th-level Evolving Mind utterance purging severe adverse conditions, or paralyzing a foe when reversed (Tome of Magic)."
+  }
+}

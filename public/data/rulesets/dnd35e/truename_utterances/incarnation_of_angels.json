@@ -1,0 +1,68 @@
+{
+  "incarnation_of_angels": {
+    "id": "incarnation_of_angels",
+    "name": "Incarnation of Angels",
+    "sourceOrigin": "non_srd",
+    "lexicon": "evolving_mind",
+    "level": 3,
+    "speakingTime": "standard",
+    "rangeFt": 60,
+    "hasReversedForm": true,
+    "normalEffect": {
+      "summary": "Target gains the celestial creature template for 5 rounds (smite evil usable 1/day).",
+      "targetScope": "ally",
+      "saveType": "none",
+      "saveEffect": "none",
+      "allowsSpellResistance": true,
+      "duration": "5 rounds",
+      "effectBundle": {
+        "bundleId": "incarnation_of_angels_normal_bundle",
+        "name": "Incarnation of Angels",
+        "category": "trait",
+        "usageMode": "passive",
+        "modifiers": [],
+        "ruleOverrides": [],
+        "grantedTags": [
+          "truename:incarnation_of_angels"
+        ],
+        "immunities": [],
+        "vulnerabilities": [],
+        "energyResistances": {
+          "acid": 5,
+          "cold": 5,
+          "electricity": 5
+        },
+        "activatedAbilities": []
+      },
+      "spellEffectUnits": []
+    },
+    "reversedEffect": {
+      "summary": "Target gains the fiendish creature template for 5 rounds (smite good usable 1/day).",
+      "targetScope": "ally",
+      "saveType": "none",
+      "saveEffect": "none",
+      "allowsSpellResistance": true,
+      "duration": "5 rounds",
+      "effectBundle": {
+        "bundleId": "incarnation_of_angels_reversed_bundle",
+        "name": "Incarnation of Angels (Reversed)",
+        "category": "trait",
+        "usageMode": "passive",
+        "modifiers": [],
+        "ruleOverrides": [],
+        "grantedTags": [
+          "truename:incarnation_of_angels_reversed"
+        ],
+        "immunities": [],
+        "vulnerabilities": [],
+        "energyResistances": {
+          "cold": 5,
+          "fire": 5
+        },
+        "activatedAbilities": []
+      },
+      "spellEffectUnits": []
+    },
+    "description": "3rd-level Evolving Mind utterance granting the celestial template, or the fiendish template when reversed (Tome of Magic)."
+  }
+}

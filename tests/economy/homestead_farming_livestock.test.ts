@@ -591,7 +591,7 @@ describe('Phase 54 / Milestone 210: Homestead, Settlement Spine, Policies, Farmi
     state = foundOrBindAreaSettlement(state, { areaId: 'safe_hub', name: 'Hearthstead', ownerEntityId: playerId }).state;
     const v5Save = serializeGameState(state);
     expect(v5Save.saveSchemaVersion).toBe(CURRENT_SAVE_SCHEMA_VERSION);
-    expect(CURRENT_SAVE_SCHEMA_VERSION).toBe(5);
+    expect(CURRENT_SAVE_SCHEMA_VERSION).toBe(6);
 
     expect(() =>
       deserializeGameState({ ...structuredClone(v5Save), saveSchemaVersion: 4 }, state.campaign, 'default')

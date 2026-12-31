@@ -1,0 +1,71 @@
+{
+  "leraje": {
+    "id": "leraje",
+    "name": "Leraje",
+    "title": "The Green Herald",
+    "sourceOrigin": "non_srd",
+    "level": 1,
+    "bindingDc": 15,
+    "specialRequirementDescription": "Must break an arrow crafted by an elf while calling out Leraje's name and title; must not be bound to Amon.",
+    "signDescription": "You look sickly and diseased, with sallow, pockmarked skin.",
+    "influenceDescription": "You become quiet and unassuming and must not attack any elf or creature of elven blood.",
+    "grantedTags": [
+      "vestige:leraje",
+      "feat:precise_shot",
+      "proficiency:longbow",
+      "proficiency:shortbow",
+      "proficiency:composite_longbow",
+      "proficiency:composite_shortbow",
+      "low_light_vision"
+    ],
+    "modifiers": [
+      {
+        "id": "leraje_hide",
+        "target": "skill:hide",
+        "value": 4,
+        "type": "competence"
+      },
+      {
+        "id": "leraje_bow_attack_competence",
+        "target": "attack_roll",
+        "value": 1,
+        "type": "competence",
+        "condition": {
+          "effectTagsAny": [
+            "weapon:longbow",
+            "weapon:shortbow",
+            "weapon:composite_longbow",
+            "weapon:composite_shortbow"
+          ]
+        }
+      }
+    ],
+    "ruleOverrides": [],
+    "grantedAbilities": [
+      {
+        "abilityId": "ricochet",
+        "name": "Ricochet",
+        "abilityType": "su",
+        "actionCost": "standard",
+        "cooldownRounds": 0,
+        "rangeFt": 100,
+        "targetScope": "enemy",
+        "duration": "instantaneous",
+        "saveType": "none",
+        "saveEffect": "none",
+        "allowsSpellResistance": false,
+        "description": "Make a single ranged attack roll applied against the AC of two adjacent targets; extra precision damage applies to only one designated target.",
+        "spellEffectUnits": [
+          {
+            "type": "damage",
+            "unitId": "leraje_ricochet_dmg",
+            "targetRole": "primary_target",
+            "dice": "1d8",
+            "damageType": "piercing"
+          }
+        ]
+      }
+    ],
+    "description": "1st-level vestige granting +4 Hide, Low-Light Vision, Precise Shot, Ricochet, and Bow Proficiencies (Tome of Magic / Pact Magic)."
+  }
+}

@@ -1,0 +1,40 @@
+{
+  "sharp_shadows": {
+    "id": "sharp_shadows",
+    "name": "Sharp Shadows",
+    "sourceOrigin": "non_srd",
+    "category": "apprentice",
+    "level": 3,
+    "pathId": "cloak_of_shadows",
+    "stepIndex": 2,
+    "prerequisiteMysteryId": "sight_eclipsed",
+    "castingTime": "standard",
+    "rangeType": "personal",
+    "targetScope": "self",
+    "duration": "1 minute/level",
+    "saveType": "none",
+    "saveEffect": "none",
+    "allowsSpellResistance": true,
+    "description": "Cloaks the Shadowcaster in spikes of darkness; adjacent creatures striking with natural or non-reach melee weapons take 1d6+1/CL (max +15) nonmagical damage (Tome of Magic p. 150).",
+    "spellEffectUnits": [
+      {
+        "type": "retaliation_rider",
+        "unitId": "sharp_shadows_retaliation",
+        "targetRole": "caster",
+        "triggerCondition": "melee_adjacent",
+        "dice": "1d6",
+        "flatBonusScaling": {
+          "baseValue": 0,
+          "perCL": 1,
+          "clStepInterval": 1,
+          "startAboveCL": 0,
+          "minCap": 1,
+          "maxCap": 15
+        },
+        "damageType": "piercing",
+        "bypassesDr": false,
+        "maxUsesPerRound": 1
+      }
+    ]
+  }
+}

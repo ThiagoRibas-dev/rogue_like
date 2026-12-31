@@ -1,0 +1,58 @@
+{
+  "eligor": {
+    "id": "eligor",
+    "name": "Eligor",
+    "title": "Dragon's Slayer",
+    "sourceOrigin": "non_srd",
+    "level": 7,
+    "bindingDc": 30,
+    "signDescription": "One of your hands becomes thickly scaled, matching the color of Eligor's mount.",
+    "influenceDescription": "You pity outcasts and must attack human, elf, or dragon foes in preference to all others.",
+    "grantedTags": [
+      "vestige:eligor",
+      "ride_by_attack",
+      "spirited_charge"
+    ],
+    "modifiers": [
+      {
+        "id": "eligor_strength",
+        "target": "str",
+        "value": 4,
+        "type": "untyped"
+      },
+      {
+        "id": "eligor_natural_armor",
+        "target": "ac",
+        "value": 3,
+        "type": "natural_armor_enhancement"
+      }
+    ],
+    "ruleOverrides": [],
+    "grantedAbilities": [
+      {
+        "abilityId": "chromatic_strike",
+        "name": "Chromatic Strike",
+        "abilityType": "su",
+        "actionCost": "free",
+        "cooldownRounds": 0,
+        "rangeFt": 5,
+        "targetScope": "enemy",
+        "duration": "1 attack",
+        "saveType": "none",
+        "saveEffect": "none",
+        "allowsSpellResistance": false,
+        "description": "Charges your next melee attack with 1d6 extra acid, cold, electricity, or fire damage.",
+        "spellEffectUnits": [
+          {
+            "type": "damage",
+            "unitId": "eligor_chromatic_strike_dmg",
+            "targetRole": "primary_target",
+            "dice": "1d6",
+            "damageType": "fire"
+          }
+        ]
+      }
+    ],
+    "description": "7th-level vestige granting Chromatic Strike, Eligor's Skill in the Saddle, Eligor's Strength (+4 Str), Eligor's Resilience (+3 to +5 natural armor), and Heavy Armor Proficiency (Tome of Magic p. 33)."
+  }
+}

@@ -1,0 +1,161 @@
+{
+  "bereft": {
+    "id": "bereft",
+    "name": "Bereft",
+    "sourceOrigin": "non_srd",
+    "isPrestige": true,
+    "maxLevel": 5,
+    "hitDieSides": 6,
+    "skillPointsPerLevel": 2,
+    "grantsLiteracy": true,
+    "classSkills": [
+      "concentration",
+      "intimidate",
+      "knowledge_arcana",
+      "knowledge_history",
+      "knowledge_planes",
+      "listen",
+      "sense_motive",
+      "speak_language",
+      "truespeak"
+    ],
+    "castingMode": "none",
+    "castingTradition": "none",
+    "prerequisites": {
+      "type": "has_tag",
+      "tag": "ritual:renaming"
+    },
+    "featureDetails": {
+      "obscure_personal_truename": {
+        "id": "obscure_personal_truename",
+        "name": "Obscure Personal Truename (Ex)",
+        "category": "ex",
+        "description": "Receives Obscure Personal Truename as a bonus feat upon entering Bereft (Tome of Magic p. 208).",
+        "grantedFeats": ["obscure_personal_truename"],
+        "grantedTags": ["feature:obscure_personal_truename"]
+      },
+      "syllable_of_detachment": {
+        "id": "syllable_of_detachment",
+        "name": "Syllable of Detachment (Sp)",
+        "category": "sp",
+        "usageMode": "activated",
+        "description": "Truespeak check vs target within 60 ft: target takes -2 penalty on attacks, saves, and checks for class level rounds (Tome of Magic p. 208).",
+        "resourcePool": {
+          "poolId": "syllable_of_detachment",
+          "maxBase": 1,
+          "unlimitedUses": true,
+          "actionCost": "standard",
+          "poolAction": {
+            "kind": "status_buff",
+            "statusId": "syllable_of_detachment_debuff",
+            "targetMode": "chosen_enemy",
+            "rangeFt": 60,
+            "durationRounds": 5,
+            "modifiers": [
+              { "id": "bereft_detach_atk", "target": "attack", "value": -2, "type": "untyped" },
+              { "id": "bereft_detach_save", "target": "all_saves", "value": -2, "type": "untyped" }
+            ]
+          }
+        }
+      },
+      "syllable_of_affliction": {
+        "id": "syllable_of_affliction",
+        "name": "Syllable of Affliction (Sp)",
+        "category": "sp",
+        "usageMode": "activated",
+        "description": "Truespeak check vs target within 60 ft (Will negates DC 10 + class level + Cha mod): erases sight, hearing, smell, or touch for class level rounds (Tome of Magic p. 208).",
+        "resourcePool": {
+          "poolId": "syllable_of_affliction",
+          "maxBase": 1,
+          "unlimitedUses": true,
+          "actionCost": "standard",
+          "poolAction": {
+            "kind": "status_buff",
+            "statusId": "syllable_of_affliction_debuff",
+            "targetMode": "chosen_enemy",
+            "rangeFt": 60,
+            "durationRounds": 5,
+            "grantedTags": ["condition:blinded", "truename:sensory_erased"]
+          }
+        }
+      },
+      "syllable_of_exile": {
+        "id": "syllable_of_exile",
+        "name": "Syllable of Exile (Sp)",
+        "category": "sp",
+        "usageMode": "activated",
+        "description": "Truespeak check vs target within 60 ft: traps target in a maze pocket dimension for 1 round (Tome of Magic p. 209).",
+        "resourcePool": {
+          "poolId": "syllable_of_exile",
+          "maxBase": 1,
+          "unlimitedUses": true,
+          "actionCost": "standard",
+          "poolAction": {
+            "kind": "status_buff",
+            "statusId": "syllable_of_exile_trapped",
+            "targetMode": "chosen_enemy",
+            "rangeFt": 60,
+            "durationRounds": 1,
+            "grantedTags": ["status:extradimensional_maze"]
+          }
+        }
+      },
+      "syllable_of_dissolution": {
+        "id": "syllable_of_dissolution",
+        "name": "Syllable of Dissolution (Sp)",
+        "category": "sp",
+        "usageMode": "activated",
+        "description": "Truespeak check vs target within 60 ft: deals 8d6 untyped damage by unmaking physical essence (Tome of Magic p. 209).",
+        "resourcePool": {
+          "poolId": "syllable_of_dissolution",
+          "maxBase": 1,
+          "unlimitedUses": true,
+          "actionCost": "standard",
+          "poolAction": {
+            "kind": "ranged_touch_ray",
+            "rangeFt": 60,
+            "damageDice": "8d6",
+            "damageType": "untyped"
+          }
+        }
+      },
+      "syllable_of_enervation": {
+        "id": "syllable_of_enervation",
+        "name": "Syllable of Enervation (Sp)",
+        "category": "sp",
+        "usageMode": "activated",
+        "description": "Truespeak check vs target within 60 ft: inflicts 2 negative levels with no initial save (Fort DC 15 + Cha mod after 24h; Tome of Magic p. 209).",
+        "resourcePool": {
+          "poolId": "syllable_of_enervation",
+          "maxBase": 1,
+          "unlimitedUses": true,
+          "actionCost": "standard",
+          "poolAction": {
+            "kind": "status_buff",
+            "statusId": "syllable_of_enervation_neg_levels",
+            "targetMode": "chosen_enemy",
+            "rangeFt": 60,
+            "durationRounds": 100,
+            "modifiers": [
+              { "id": "bereft_enervation_neg", "target": "negative_levels", "value": 2, "type": "untyped" }
+            ]
+          }
+        }
+      },
+      "word_of_unmaking": {
+        "id": "word_of_unmaking",
+        "name": "Word of Unmaking (Sp)",
+        "category": "sp",
+        "description": "Full-round touch Truespeak check on a corpse (100 XP): prevents raising or animation except via ritual of renaming + true resurrection (Tome of Magic p. 209).",
+        "grantedTags": ["feature:word_of_unmaking"]
+      }
+    },
+    "progression": [
+      { "level": 1, "bab": 0, "fortSave": 0, "refSave": 0, "willSave": 2, "features": ["obscure_personal_truename", "syllable_of_detachment"] },
+      { "level": 2, "bab": 1, "fortSave": 0, "refSave": 0, "willSave": 3, "features": ["syllable_of_affliction"] },
+      { "level": 3, "bab": 2, "fortSave": 1, "refSave": 1, "willSave": 3, "features": ["syllable_of_exile"] },
+      { "level": 4, "bab": 3, "fortSave": 1, "refSave": 1, "willSave": 4, "features": ["syllable_of_dissolution"] },
+      { "level": 5, "bab": 3, "fortSave": 1, "refSave": 1, "willSave": 4, "features": ["syllable_of_enervation", "word_of_unmaking"] }
+    ]
+  }
+}

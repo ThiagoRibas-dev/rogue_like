@@ -1,0 +1,43 @@
+{
+  "rebuild_item": {
+    "id": "rebuild_item",
+    "name": "Rebuild Item",
+    "sourceOrigin": "non_srd",
+    "lexicon": "crafted_tool",
+    "level": 3,
+    "speakingTime": "standard",
+    "rangeFt": 5,
+    "hasReversedForm": false,
+    "normalEffect": {
+      "summary": "Instantly restores an item destroyed within the last round to full hit points, retaining all magical properties. Cannot restore artifacts or items destroyed more than 1 round ago.",
+      "targetScope": "object",
+      "saveType": "none",
+      "saveEffect": "none",
+      "allowsSpellResistance": false,
+      "duration": "instantaneous",
+      "spellEffectUnits": [
+        {
+          "unitId": "rebuild_item_overlay",
+          "targetRole": "primary_target",
+          "type": "item_overlay",
+          "targetItemFilter": "item",
+          "emitsTargetItemTag": "truename:rebuilt_item"
+        }
+      ],
+      "effectBundle": {
+        "bundleId": "rebuild_item_bundle",
+        "name": "Rebuild Item",
+        "category": "trait",
+        "usageMode": "passive",
+        "modifiers": [],
+        "ruleOverrides": [],
+        "grantedTags": ["truename:rebuilt_item"],
+        "immunities": [],
+        "vulnerabilities": [],
+        "energyResistances": {},
+        "activatedAbilities": []
+      }
+    },
+    "description": "3rd-level Crafted Tool utterance reconstituting a recently destroyed item with its magic intact (Tome of Magic p. 253)."
+  }
+}

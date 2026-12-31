@@ -1,0 +1,61 @@
+{
+  "desharis": {
+    "id": "desharis",
+    "name": "Desharis",
+    "title": "The Sprawling Soul",
+    "sourceOrigin": "non_srd",
+    "level": 6,
+    "bindingDc": 27,
+    "specialRequirementDescription": "If more than a day has passed since you last bound Desharis, his seal may only be drawn in a village or larger city.",
+    "signDescription": "Your eyes turn to glass, showing moving silhouettes of a busy street behind them.",
+    "influenceDescription": "You cannot stand to be alone, oppose splitting the party, and seek out social gatherings.",
+    "grantedTags": ["vestige:desharis", "city_dweller", "tongues_humanoid"],
+    "modifiers": [
+      {
+        "id": "desharis_gather_info",
+        "target": "skill:gather_information",
+        "value": 6,
+        "type": "competence"
+      },
+      {
+        "id": "desharis_knowledge_local",
+        "target": "skill:knowledge_local",
+        "value": 6,
+        "type": "competence"
+      }
+    ],
+    "ruleOverrides": [],
+    "grantedAbilities": [
+      {
+        "abilityId": "smite_natural_soul",
+        "name": "Smite Natural Soul",
+        "abilityType": "su",
+        "actionCost": "free",
+        "cooldownRounds": 5,
+        "rangeFt": 5,
+        "targetScope": "enemy",
+        "duration": "instantaneous",
+        "saveType": "none",
+        "saveEffect": "none",
+        "allowsSpellResistance": false,
+        "description": "Smites an animal, elemental, fey, or plant, adding Cha bonus to attack and +1 damage per EBL (5-round cooldown).",
+        "spellEffectUnits": [
+          {
+            "type": "damage",
+            "unitId": "desharis_smite_dmg",
+            "targetRole": "primary_target",
+            "dice": "1d1",
+            "flatBonusScaling": {
+              "baseValue": 0,
+              "perCL": 1,
+              "clStepInterval": 1,
+              "startAboveCL": 0
+            },
+            "damageType": "untyped"
+          }
+        ]
+      }
+    ],
+    "description": "6th-level vestige granting City-Dweller, Infinite Doors, Language of the City, Smite Natural Soul, and Spirits of the City."
+  }
+}

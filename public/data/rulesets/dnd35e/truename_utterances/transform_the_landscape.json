@@ -1,0 +1,36 @@
+{
+  "transform_the_landscape": {
+    "id": "transform_the_landscape",
+    "name": "Transform the Landscape",
+    "sourceOrigin": "non_srd",
+    "lexicon": "perfected_map",
+    "level": 2,
+    "speakingTime": "standard",
+    "rangeFt": 100,
+    "areaRadiusFt": 20,
+    "hasReversedForm": false,
+    "normalEffect": {
+      "summary": "Temporarily creates difficult terrain (without obscuring LoS or granting cover) or smooths existing difficult terrain (rubble, undergrowth) in a 20-ft-radius spread for 1 minute.",
+      "targetScope": "area",
+      "saveType": "none",
+      "saveEffect": "none",
+      "allowsSpellResistance": false,
+      "duration": "1 minute",
+      "spellEffectUnits": [
+        {
+          "unitId": "transform_the_landscape_field",
+          "targetRole": "area_occupant",
+          "type": "spatial_field",
+          "fieldType": "difficult_terrain",
+          "radiusFt": 20,
+          "anchorToCaster": false,
+          "blocksLoS": false,
+          "blocksLoE": false,
+          "movementCostMultiplier": 2,
+          "suppressedTags": []
+        }
+      ]
+    },
+    "description": "2nd-level Perfected Map utterance creating or smoothing difficult terrain across a 20-ft-radius spread (Tome of Magic p. 256)."
+  }
+}

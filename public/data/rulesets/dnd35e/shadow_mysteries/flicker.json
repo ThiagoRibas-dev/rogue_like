@@ -1,0 +1,62 @@
+{
+  "flicker": {
+    "id": "flicker",
+    "name": "Flicker",
+    "sourceOrigin": "non_srd",
+    "category": "apprentice",
+    "level": 3,
+    "pathId": "ebon_whispers",
+    "stepIndex": 2,
+    "prerequisiteMysteryId": "congress_of_shadows",
+    "castingTime": "immediate",
+    "rangeType": "personal",
+    "targetScope": "self",
+    "duration": "1 round/level",
+    "saveType": "will",
+    "saveEffect": "negates",
+    "allowsSpellResistance": true,
+    "description": "Once per round as an immediate action, teleports up to 5 ft. per two caster levels; casting in response to an attack grants a 50% miss chance (Tome of Magic p. 146).",
+    "spellEffectUnits": [
+      {
+        "type": "planar_transit",
+        "unitId": "flicker_transit",
+        "targetRole": "caster",
+        "transitKind": "short_range_teleport",
+        "maxRangeFt": 25,
+        "endsCasterTurnAfterTransit": false,
+        "durationRoundsScaling": {
+          "baseValue": 0,
+          "perCL": 1,
+          "clStepInterval": 1,
+          "startAboveCL": 0,
+          "minCap": 1
+        }
+      },
+      {
+        "type": "stat_bundle",
+        "unitId": "flicker_miss_chance_unit",
+        "targetRole": "caster",
+        "effectBundle": {
+          "bundleId": "flicker_bundle",
+          "name": "Flicker",
+          "category": "trait",
+          "usageMode": "passive",
+          "modifiers": [
+            {
+              "id": "flicker_miss_chance",
+              "target": "miss_chance",
+              "value": 50,
+              "type": "circumstance"
+            }
+          ],
+          "ruleOverrides": [],
+          "grantedTags": ["shadow:flicker"],
+          "immunities": [],
+          "vulnerabilities": [],
+          "energyResistances": {},
+          "activatedAbilities": []
+        }
+      }
+    ]
+  }
+}

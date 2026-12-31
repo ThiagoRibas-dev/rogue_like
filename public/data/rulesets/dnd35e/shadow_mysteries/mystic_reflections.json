@@ -1,0 +1,56 @@
+{
+  "mystic_reflections": {
+    "id": "mystic_reflections",
+    "name": "Mystic Reflections",
+    "sourceOrigin": "non_srd",
+    "category": "fundamental",
+    "level": 0,
+    "stepIndex": 0,
+    "castingTime": "standard",
+    "rangeType": "personal",
+    "targetScope": "self",
+    "areaRadiusFt": 30,
+    "duration": "1 round/level",
+    "saveType": "none",
+    "saveEffect": "none",
+    "allowsSpellResistance": false,
+    "description": "Peers into the Plane of Shadow to function like detect magic out to 30 feet (Tome of Magic p. 148).",
+    "spellEffectUnits": [
+      {
+        "type": "stat_bundle",
+        "unitId": "mystic_reflections_sense_unit",
+        "targetRole": "caster",
+        "effectBundle": {
+          "bundleId": "mystic_reflections_bundle",
+          "name": "Mystic Reflections",
+          "category": "trait",
+          "usageMode": "passive",
+          "modifiers": [],
+          "ruleOverrides": [],
+          "grantedTags": [
+            "shadow:mystic_reflections"
+          ],
+          "immunities": [],
+          "vulnerabilities": [],
+          "energyResistances": {},
+          "activatedAbilities": []
+        }
+      }
+    ],
+    "effectBundle": {
+      "bundleId": "mystic_reflections_passive_bundle",
+      "name": "Mystic Reflections",
+      "category": "trait",
+      "usageMode": "passive",
+      "modifiers": [],
+      "ruleOverrides": [],
+      "grantedTags": [
+        "shadow:mystic_reflections"
+      ],
+      "immunities": [],
+      "vulnerabilities": [],
+      "energyResistances": {},
+      "activatedAbilities": []
+    }
+  }
+}

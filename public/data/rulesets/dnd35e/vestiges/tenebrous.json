@@ -1,0 +1,146 @@
+{
+  "tenebrous": {
+    "id": "tenebrous",
+    "name": "Tenebrous",
+    "title": "The Shadow That Was",
+    "sourceOrigin": "non_srd",
+    "level": 4,
+    "bindingDc": 21,
+    "specialRequirementDescription": "Must draw Tenebrous's seal at night or in an area of deep shadow with little or no daylight exposure.",
+    "signDescription": "You seem to stand in shadow even on the brightest day, and your shadow never extends more than a few feet.",
+    "influenceDescription": "You feel detached and abandoned and must never be the first to act in combat (delay if your initiative is highest).",
+    "grantedTags": [
+      "vestige:tenebrous",
+      "trait:see_in_darkness"
+    ],
+    "modifiers": [
+      {
+        "id": "tenebrous_effective_turning_level",
+        "target": "effective_turning_level",
+        "value": 1,
+        "type": "untyped"
+      }
+    ],
+    "ruleOverrides": [
+      {
+        "id": "tenebrous_see_in_darkness",
+        "ruleKey": "suppress_target_darkness_concealment",
+        "value": true,
+        "priority": 10
+      }
+    ],
+    "grantedAbilities": [
+      {
+        "abilityId": "deeper_darkness",
+        "name": "Deeper Darkness",
+        "abilityType": "su",
+        "actionCost": "standard",
+        "cooldownRounds": 0,
+        "rangeFt": 0,
+        "targetScope": "area",
+        "areaRadiusFt": 60,
+        "duration": "until dismissed",
+        "saveType": "none",
+        "saveEffect": "none",
+        "allowsSpellResistance": false,
+        "description": "Cloak the area around you in deeper darkness with unlimited duration (adjustable by 10 ft as a move action).",
+        "spellEffectUnits": [
+          {
+            "type": "spatial_field",
+            "unitId": "tenebrous_deeper_darkness_field",
+            "targetRole": "area_occupant",
+            "fieldType": "darkness",
+            "radiusFt": 60,
+            "anchorToCaster": true,
+            "blocksLoS": true,
+            "illuminationOverride": {
+              "level": "darkness",
+              "spellLevel": 3,
+              "descriptors": [
+                "darkness"
+              ],
+              "yieldsToDescriptors": []
+            }
+          }
+        ]
+      },
+      {
+        "abilityId": "touch_of_the_void",
+        "name": "Touch of the Void",
+        "abilityType": "su",
+        "actionCost": "swift",
+        "cooldownRounds": 5,
+        "rangeFt": 5,
+        "targetScope": "enemy",
+        "duration": "1 attack",
+        "saveType": "none",
+        "saveEffect": "none",
+        "allowsSpellResistance": false,
+        "description": "Charge your next melee attack (or whole round at EBL 11+) with 1d8 cold damage plus 1d8 per 4 EBL beyond 7th (5-round cooldown).",
+        "spellEffectUnits": [
+          {
+            "type": "damage",
+            "unitId": "tenebrous_touch_of_the_void_dmg",
+            "targetRole": "primary_target",
+            "dice": "1d8",
+            "diceCountScaling": {
+              "baseValue": 1,
+              "perCL": 1,
+              "clStepInterval": 4,
+              "startAboveCL": 7,
+              "minCap": 1
+            },
+            "damageType": "cold"
+          }
+        ]
+      },
+      {
+        "abilityId": "turn_rebuke_undead",
+        "name": "Turn/Rebuke Undead",
+        "abilityType": "su",
+        "actionCost": "standard",
+        "cooldownRounds": 5,
+        "rangeFt": 60,
+        "targetScope": "area",
+        "areaRadiusFt": 60,
+        "duration": "instantaneous",
+        "saveType": "none",
+        "saveEffect": "none",
+        "allowsSpellResistance": false,
+        "description": "Turn or rebuke undead as a cleric of your effective binder level (5-round cooldown).",
+        "spellEffectUnits": [
+          {
+            "type": "condition",
+            "unitId": "tenebrous_turn_undead",
+            "targetRole": "area_occupant",
+            "conditionId": "turned",
+            "duration": "10 rounds"
+          }
+        ]
+      },
+      {
+        "abilityId": "vessel_of_emptiness",
+        "name": "Vessel of Emptiness",
+        "abilityType": "su",
+        "actionCost": "immediate",
+        "cooldownRounds": 5,
+        "rangeFt": 0,
+        "targetScope": "self",
+        "duration": "1 round/EBL",
+        "saveType": "none",
+        "saveEffect": "none",
+        "allowsSpellResistance": false,
+        "description": "Use the flicker shadow magic mystery 1/day (2/day at EBL 13, 3/day at EBL 19).",
+        "spellEffectUnits": [
+          {
+            "type": "planar_transit",
+            "unitId": "tenebrous_vessel_flicker",
+            "targetRole": "caster",
+            "transitKind": "blink"
+          }
+        ]
+      }
+    ],
+    "description": "4th-level vestige granting Deeper Darkness, See in Darkness, Touch of the Void, Turn/Rebuke Undead, and Vessel of Emptiness (Tome of Magic / Pact Magic)."
+  }
+}

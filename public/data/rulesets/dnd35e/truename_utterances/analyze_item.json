@@ -1,0 +1,32 @@
+{
+  "analyze_item": {
+    "id": "analyze_item",
+    "name": "Analyze Item",
+    "sourceOrigin": "non_srd",
+    "lexicon": "crafted_tool",
+    "level": 2,
+    "speakingTime": "standard",
+    "rangeFt": 5,
+    "hasReversedForm": false,
+    "normalEffect": {
+      "summary": "Identifies all magical properties, activation methods, and remaining charges of one touched item (or one active spell affecting it, highest level first). Does not function on artifacts.",
+      "targetScope": "object",
+      "saveType": "none",
+      "saveEffect": "none",
+      "allowsSpellResistance": false,
+      "duration": "1 round",
+      "spellEffectUnits": [
+        {
+          "unitId": "analyze_item_query",
+          "targetRole": "primary_target",
+          "type": "information_query",
+          "queryKind": "identify_items",
+          "rangeFt": 5,
+          "maxItems": 1,
+          "revealTargetLore": true
+        }
+      ]
+    },
+    "description": "2nd-level Crafted Tool utterance discerning the magical properties and active spells on a touched object (Tome of Magic p. 252)."
+  }
+}

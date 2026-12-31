@@ -1,0 +1,63 @@
+{
+  "accelerated_attack": {
+    "id": "accelerated_attack",
+    "name": "Accelerated Attack",
+    "sourceOrigin": "non_srd",
+    "lexicon": "evolving_mind",
+    "level": 3,
+    "speakingTime": "standard",
+    "rangeFt": 60,
+    "hasReversedForm": true,
+    "normalEffect": {
+      "summary": "Target gains the use of the Spring Attack feat for 1 round, leaving translucent afterimages as it moves.",
+      "targetScope": "ally",
+      "saveType": "none",
+      "saveEffect": "none",
+      "allowsSpellResistance": true,
+      "duration": "1 round",
+      "effectBundle": {
+        "bundleId": "accelerated_attack_normal_bundle",
+        "name": "Accelerated Attack",
+        "category": "trait",
+        "usageMode": "passive",
+        "modifiers": [],
+        "ruleOverrides": [],
+        "grantedTags": [
+          "truename:accelerated_attack",
+          "feat:spring_attack"
+        ],
+        "immunities": [],
+        "vulnerabilities": [],
+        "energyResistances": {},
+        "activatedAbilities": []
+      },
+      "spellEffectUnits": []
+    },
+    "reversedEffect": {
+      "summary": "Target spellcaster may make a Concentration check (DC 20 + spell level, or 25 + spell level defensively) to cast a standard-action spell and move up to its speed as a single standard action.",
+      "targetScope": "creature",
+      "saveType": "none",
+      "saveEffect": "none",
+      "allowsSpellResistance": true,
+      "duration": "1 round",
+      "effectBundle": {
+        "bundleId": "accelerated_attack_reversed_bundle",
+        "name": "Accelerated Attack (Reversed)",
+        "category": "trait",
+        "usageMode": "passive",
+        "modifiers": [],
+        "ruleOverrides": [],
+        "grantedTags": [
+          "truename:accelerated_attack_reversed",
+          "truename:cast_and_move"
+        ],
+        "immunities": [],
+        "vulnerabilities": [],
+        "energyResistances": {},
+        "activatedAbilities": []
+      },
+      "spellEffectUnits": []
+    },
+    "description": "3rd-level Evolving Mind utterance granting Spring Attack or allowing a spellcaster to cast while moving (Tome of Magic)."
+  }
+}

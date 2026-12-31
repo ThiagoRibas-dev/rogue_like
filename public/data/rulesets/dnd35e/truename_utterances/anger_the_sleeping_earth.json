@@ -1,0 +1,55 @@
+{
+  "anger_the_sleeping_earth": {
+    "id": "anger_the_sleeping_earth",
+    "name": "Anger the Sleeping Earth",
+    "sourceOrigin": "non_srd",
+    "lexicon": "perfected_map",
+    "level": 4,
+    "speakingTime": "standard",
+    "rangeFt": 100,
+    "areaRadiusFt": 20,
+    "hasReversedForm": false,
+    "normalEffect": {
+      "summary": "Causes the earth to tremble and quake violently as an earthquake spell (CL = truenamer level) within a 20-ft-radius spread for 1 round.",
+      "targetScope": "area",
+      "saveType": "ref",
+      "saveEffect": "partial",
+      "allowsSpellResistance": false,
+      "duration": "1 round",
+      "spellEffectUnits": [
+        {
+          "unitId": "anger_the_sleeping_earth_field",
+          "targetRole": "area_occupant",
+          "type": "spatial_field",
+          "fieldType": "earthquake",
+          "radiusFt": 20,
+          "anchorToCaster": false,
+          "blocksLoS": false,
+          "blocksLoE": false,
+          "movementCostMultiplier": 2,
+          "slipperyBalanceDc": 15,
+          "triggerSlipOnTurnStart": true,
+          "suppressedTags": [],
+          "hazardDamage": {
+            "dice": "8d6",
+            "damageType": "bludgeoning",
+            "saveType": "ref",
+            "saveEffect": "half",
+            "triggerOn": ["enter", "turn_start"]
+          }
+        },
+        {
+          "unitId": "anger_the_sleeping_earth_sculpt",
+          "targetRole": "primary_target",
+          "type": "terrain_sculpt",
+          "sculptMode": "carve",
+          "requiredSourceTags": [],
+          "targetTileId": "rubble_floor",
+          "fallbackTileTags": [],
+          "radiusTiles": 4
+        }
+      ]
+    },
+    "description": "4th-level Perfected Map utterance shaking the ground violently as earthquake (Tome of Magic p. 255)."
+  }
+}

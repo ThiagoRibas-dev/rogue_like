@@ -1,0 +1,51 @@
+{
+  "recitation_of_vital_state": {
+    "id": "recitation_of_vital_state",
+    "name": "Recitation of Vital State",
+    "sourceOrigin": "third_party",
+    "featCategory": "general",
+    "description": "Frees your body of active and incubating disease, whether ordinary or supernatural (Tome of Magic p. 230).",
+    "isFighterBonusFeat": false,
+    "prerequisites": {
+      "type": "and",
+      "children": [
+        {
+          "type": "min_skill_ranks",
+          "skillId": "truespeak",
+          "minRanks": 6
+        },
+        {
+          "type": "has_tag",
+          "tag": "truename:knows_own"
+        },
+        {
+          "type": "min_class_level",
+          "classId": "truenamer",
+          "minLevel": 1
+        }
+      ]
+    },
+    "ruleOverrides": [],
+    "activatedAbilities": [
+      {
+        "abilityId": "recitation_of_vital_state",
+        "name": "Recitation of Vital State",
+        "actionCost": "full_round",
+        "grantedOverlayTurns": 1,
+        "grantedOverlayTags": [
+          "recitation:vital_state_active",
+          "immune:disease"
+        ]
+      }
+    ],
+    "effectBundle": {
+      "bundleId": "feat_recitation_of_vital_state",
+      "name": "Recitation of Vital State",
+      "category": "feat",
+      "usageMode": "activated",
+      "grantedTags": [
+        "feat:recitation"
+      ]
+    }
+  }
+}

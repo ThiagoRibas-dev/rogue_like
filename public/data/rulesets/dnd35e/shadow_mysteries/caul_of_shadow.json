@@ -1,0 +1,75 @@
+{
+  "caul_of_shadow": {
+    "id": "caul_of_shadow",
+    "name": "Caul of Shadow",
+    "sourceOrigin": "non_srd",
+    "category": "fundamental",
+    "level": 1,
+    "stepIndex": 0,
+    "castingTime": "standard",
+    "rangeType": "personal",
+    "targetScope": "self",
+    "duration": "1 minute/level",
+    "saveType": "none",
+    "saveEffect": "none",
+    "allowsSpellResistance": false,
+    "description": "Surrounds the Shadowcaster with whirling semisolid shadows granting a +1 deflection bonus to AC, plus +1 per six caster levels (max +4; Tome of Magic p. 143).",
+    "spellEffectUnits": [
+      {
+        "type": "stat_bundle",
+        "unitId": "caul_of_shadow_ac_unit",
+        "targetRole": "caster",
+        "effectBundle": {
+          "bundleId": "caul_of_shadow_bundle",
+          "name": "Caul of Shadow",
+          "category": "trait",
+          "usageMode": "passive",
+          "modifiers": [
+            {
+              "id": "caul_of_shadow_deflection",
+              "target": "ac",
+              "value": 1,
+              "type": "deflection"
+            }
+          ],
+          "ruleOverrides": [],
+          "grantedTags": ["shadow:caul_of_shadow"],
+          "immunities": [],
+          "vulnerabilities": [],
+          "energyResistances": {},
+          "activatedAbilities": []
+        },
+        "statScalingRules": {
+          "ac": {
+            "baseValue": 1,
+            "perCL": 1,
+            "clStepInterval": 6,
+            "startAboveCL": 0,
+            "minCap": 1,
+            "maxCap": 4
+          }
+        }
+      }
+    ],
+    "effectBundle": {
+      "bundleId": "caul_of_shadow_passive_bundle",
+      "name": "Caul of Shadow",
+      "category": "trait",
+      "usageMode": "passive",
+      "modifiers": [
+        {
+          "id": "caul_of_shadow_deflection_base",
+          "target": "ac",
+          "value": 1,
+          "type": "deflection"
+        }
+      ],
+      "ruleOverrides": [],
+      "grantedTags": ["shadow:caul_of_shadow"],
+      "immunities": [],
+      "vulnerabilities": [],
+      "energyResistances": {},
+      "activatedAbilities": []
+    }
+  }
+}

@@ -1,0 +1,91 @@
+{
+  "zceryll": {
+    "id": "zceryll",
+    "name": "Zceryll",
+    "title": "The Star Spawn",
+    "sourceOrigin": "non_srd",
+    "level": 6,
+    "bindingDc": 25,
+    "signDescription": "Your eyes appear as circular mirrors, and living creatures in your peripheral vision look twisted and tentacled.",
+    "influenceDescription": "Never admit you need help or are weaker than anyone else; treat weaker creatures with scorn, especially young women and spontaneous spellcasters.",
+    "grantedTags": [
+      "vestige:zceryll",
+      "feat:mindsight"
+    ],
+    "modifiers": [
+      {
+        "id": "zceryll_telepathy_range",
+        "target": "sense_range:telepathy",
+        "value": 100,
+        "type": "untyped"
+      },
+      {
+        "id": "zceryll_save_vs_mind_affecting",
+        "target": "save_all",
+        "value": 2,
+        "type": "untyped",
+        "condition": {
+          "effectTagsAny": [
+            "descriptor:mind_affecting"
+          ]
+        }
+      }
+    ],
+    "ruleOverrides": [],
+    "grantedAbilities": [
+      {
+        "abilityId": "bolts_of_madness",
+        "name": "Bolts of Madness",
+        "abilityType": "su",
+        "actionCost": "standard",
+        "cooldownRounds": 5,
+        "rangeFt": 100,
+        "targetScope": "enemy",
+        "duration": "1d3 rounds",
+        "saveType": "will",
+        "saveEffect": "negates",
+        "allowsSpellResistance": false,
+        "description": "Fire a ray (range 100 ft + 10 ft/EBL) that dazes the target for 1d3 rounds on a failed Will save (5-round cooldown).",
+        "spellEffectUnits": [
+          {
+            "type": "condition",
+            "unitId": "zceryll_bolts_daze",
+            "targetRole": "primary_target",
+            "conditionId": "dazed",
+            "duration": "1d3 rounds"
+          }
+        ]
+      },
+      {
+        "abilityId": "summon_alien",
+        "name": "Summon Alien",
+        "abilityType": "su",
+        "actionCost": "full_round",
+        "cooldownRounds": 5,
+        "rangeFt": 30,
+        "targetScope": "ally",
+        "duration": "1 round/EBL",
+        "saveType": "none",
+        "saveEffect": "none",
+        "allowsSpellResistance": false,
+        "description": "Summon any creature from the summon monster list available to a sorcerer of your EBL, applying the pseudonatural template (5-round cooldown).",
+        "spellEffectUnits": [
+          {
+            "type": "summon",
+            "unitId": "zceryll_summon_alien_unit",
+            "targetRole": "caster",
+            "ephemeralFlankerOnly": true,
+            "summonPool": [
+              {
+                "raceId": "fire_elemental_small",
+                "countDice": "1",
+                "minCasterLevel": 1
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "description": "6th-level vestige granting Alien Form (pseudonatural), Alien Mind, Bolts of Madness, Summon Alien, and Telepathy 100 ft + Mindsight (Tome of Magic / Pact Magic)."
+  }
+}

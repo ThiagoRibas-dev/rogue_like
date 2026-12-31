@@ -1,0 +1,126 @@
+{
+  "acererak": {
+    "id": "acererak",
+    "name": "Acererak",
+    "title": "The Devourer",
+    "sourceOrigin": "non_srd",
+    "level": 5,
+    "bindingDc": 25,
+    "specialRequirementDescription": "You must place a gem about the size of a human tooth or eye in the center of Acererak's seal.",
+    "signDescription": "A gem replaces one of your teeth.",
+    "influenceDescription": "You evince a strong hunger for influence and primacy, seizing any opportunity to fill a void in power.",
+    "grantedTags": [
+      "vestige:acererak",
+      "immune:cold",
+      "immune:electricity",
+      "negative_energy_affinity",
+      "healed_by_negative_energy"
+    ],
+    "modifiers": [
+      {
+        "id": "acererak_cold_immunity",
+        "target": "energy_resistance:cold",
+        "value": 999,
+        "type": "untyped"
+      },
+      {
+        "id": "acererak_electricity_immunity",
+        "target": "energy_resistance:electricity",
+        "value": 999,
+        "type": "untyped"
+      }
+    ],
+    "ruleOverrides": [],
+    "grantedAbilities": [
+      {
+        "abilityId": "paralyzing_touch",
+        "name": "Paralyzing Touch",
+        "abilityType": "su",
+        "actionCost": "standard",
+        "cooldownRounds": 5,
+        "rangeFt": 5,
+        "targetScope": "enemy",
+        "duration": "1 round/2 levels",
+        "saveType": "fort",
+        "saveEffect": "negates",
+        "allowsSpellResistance": false,
+        "description": "Touch attack paralyzes a living foe for 1/2 effective binder level rounds unless it succeeds on a Fortitude save (5-round cooldown).",
+        "spellEffectUnits": [
+          {
+            "type": "condition",
+            "unitId": "acererak_paralyze",
+            "targetRole": "primary_target",
+            "conditionId": "paralyzed",
+            "eachRoundSaveRetry": true,
+            "durationRoundsScaling": {
+              "baseValue": 1,
+              "perCL": 1,
+              "clStepInterval": 2,
+              "startAboveCL": 2,
+              "minCap": 1
+            }
+          }
+        ]
+      },
+      {
+        "abilityId": "hide_from_undead",
+        "name": "Hide from Undead",
+        "abilityType": "su",
+        "actionCost": "standard",
+        "cooldownRounds": 0,
+        "rangeFt": 0,
+        "targetScope": "self",
+        "duration": "10 min./level",
+        "saveType": "none",
+        "saveEffect": "none",
+        "allowsSpellResistance": false,
+        "description": "Become undetectable to undead as the hide from undead spell.",
+        "spellEffectUnits": [
+          {
+            "type": "stat_bundle",
+            "unitId": "acererak_hide_undead_tag",
+            "targetRole": "caster",
+            "effectBundle": {
+              "bundleId": "acererak_hide_undead_bundle",
+              "name": "Hide from Undead",
+              "category": "trait",
+              "usageMode": "passive",
+              "modifiers": [],
+              "ruleOverrides": [],
+              "grantedTags": [
+                "hidden_from_undead"
+              ],
+              "immunities": [],
+              "vulnerabilities": [],
+              "energyResistances": {},
+              "activatedAbilities": []
+            }
+          }
+        ]
+      },
+      {
+        "abilityId": "speak_with_dead",
+        "name": "Speak with Dead",
+        "abilityType": "sp",
+        "actionCost": "standard",
+        "cooldownRounds": 0,
+        "rangeFt": 10,
+        "targetScope": "single_creature",
+        "duration": "1 min./level",
+        "saveType": "will",
+        "saveEffect": "negates",
+        "allowsSpellResistance": false,
+        "description": "Question the dead at will as though using the speak with dead spell.",
+        "spellEffectUnits": [
+          {
+            "type": "corpse_commune",
+            "unitId": "acererak_speak_dead",
+            "targetRole": "primary_target",
+            "maxQuestions": 3
+          }
+        ]
+      }
+    ],
+    "description": "5th-level vestige of the demilich granting Lich's Energy Immunities, Undead Healing, Paralyzing Touch, Hide from Undead, Detect Undead, and Speak with Dead (Tome of Magic p. 20)."
+  }
+}

@@ -1,0 +1,109 @@
+{
+  "otiax": {
+    "id": "otiax",
+    "name": "Otiax",
+    "title": "The Key to the Gate",
+    "sourceOrigin": "non_srd",
+    "level": 5,
+    "bindingDc": 25,
+    "signDescription": "You are surrounded by thin wisps of light blue fog even in the strongest wind.",
+    "influenceDescription": "You grow agitated around unopened doors or gates and must use any key you see to open its corresponding lock.",
+    "grantedTags": [
+      "vestige:otiax",
+      "feat:combat_reflexes"
+    ],
+    "modifiers": [
+      {
+        "id": "otiax_concealing_mist",
+        "target": "miss_chance",
+        "value": 20,
+        "type": "untyped"
+      }
+    ],
+    "ruleOverrides": [],
+    "grantedAbilities": [
+      {
+        "abilityId": "air_blast",
+        "name": "Air Blast",
+        "abilityType": "su",
+        "actionCost": "standard",
+        "cooldownRounds": 0,
+        "rangeFt": 10,
+        "targetScope": "enemy",
+        "duration": "instantaneous",
+        "saveType": "none",
+        "saveEffect": "none",
+        "allowsSpellResistance": false,
+        "description": "Melee touch attack with 10-ft reach dealing 2d6 bludgeoning damage (no Str bonus); requires unsuppressed sign.",
+        "spellEffectUnits": [
+          {
+            "type": "damage",
+            "unitId": "otiax_air_blast_dmg",
+            "targetRole": "primary_target",
+            "dice": "2d6",
+            "damageType": "bludgeoning"
+          }
+        ]
+      },
+      {
+        "abilityId": "open_portal",
+        "name": "Open Portal",
+        "abilityType": "su",
+        "actionCost": "swift",
+        "cooldownRounds": 0,
+        "rangeFt": 100,
+        "targetScope": "single_creature",
+        "duration": "instantaneous",
+        "saveType": "none",
+        "saveEffect": "none",
+        "allowsSpellResistance": false,
+        "description": "Open (but not close) a door, chest, or container within 10 ft per EBL as open/close.",
+        "spellEffectUnits": [],
+        "effectBundle": {
+          "bundleId": "otiax_open_portal_bundle",
+          "name": "Open Portal",
+          "category": "su",
+          "usageMode": "passive",
+          "modifiers": [
+            {
+              "id": "otiax_open_portal_bonus",
+              "target": "skill:open_lock",
+              "value": 4,
+              "type": "competence"
+            }
+          ]
+        }
+      },
+      {
+        "abilityId": "unlock",
+        "name": "Unlock",
+        "abilityType": "su",
+        "actionCost": "full_round",
+        "cooldownRounds": 5,
+        "rangeFt": 5,
+        "targetScope": "single_creature",
+        "duration": "instantaneous",
+        "saveType": "none",
+        "saveEffect": "none",
+        "allowsSpellResistance": false,
+        "description": "Unlock a touched lock whose Open Lock DC is <= 2 x EBL (5-round cooldown).",
+        "spellEffectUnits": [],
+        "effectBundle": {
+          "bundleId": "otiax_unlock_bundle",
+          "name": "Unlock",
+          "category": "su",
+          "usageMode": "passive",
+          "modifiers": [
+            {
+              "id": "otiax_unlock_bonus",
+              "target": "skill:open_lock",
+              "value": 10,
+              "type": "competence"
+            }
+          ]
+        }
+      }
+    ],
+    "description": "5th-level vestige granting Air Blast, Combat Reflexes, Concealing Mist (20% miss chance), Open Portal, and Unlock (Tome of Magic / Pact Magic)."
+  }
+}

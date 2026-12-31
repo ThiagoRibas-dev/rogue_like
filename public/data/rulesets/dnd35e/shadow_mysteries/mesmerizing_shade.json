@@ -1,0 +1,63 @@
+{
+  "mesmerizing_shade": {
+    "id": "mesmerizing_shade",
+    "name": "Mesmerizing Shade",
+    "sourceOrigin": "non_srd",
+    "category": "apprentice",
+    "level": 1,
+    "pathId": "umbral_mind",
+    "stepIndex": 0,
+    "castingTime": "standard",
+    "rangeType": "close",
+    "targetScope": "enemy",
+    "duration": "1 round",
+    "saveType": "will",
+    "saveEffect": "partial",
+    "allowsSpellResistance": true,
+    "description": "Distracts and dazes one living creature for 1 round; a successful Will save negates the daze but still imposes a -1 penalty on attack rolls, checks, and saves (Tome of Magic p. 147).",
+    "spellEffectUnits": [
+      {
+        "type": "condition",
+        "unitId": "mesmerizing_shade_daze",
+        "targetRole": "primary_target",
+        "savingThrow": {
+          "saveType": "will",
+          "effect": "negates"
+        },
+        "conditionId": "dazed",
+        "duration": "1 round"
+      },
+      {
+        "type": "stat_bundle",
+        "unitId": "mesmerizing_shade_penalty",
+        "targetRole": "primary_target",
+        "effectBundle": {
+          "bundleId": "mesmerizing_shade_bundle",
+          "name": "Mesmerizing Shade",
+          "category": "trait",
+          "usageMode": "passive",
+          "modifiers": [
+            {
+              "id": "mesmerizing_shade_atk_penalty",
+              "target": "attack",
+              "value": -1,
+              "type": "untyped"
+            },
+            {
+              "id": "mesmerizing_shade_save_penalty",
+              "target": "saves",
+              "value": -1,
+              "type": "untyped"
+            }
+          ],
+          "ruleOverrides": [],
+          "grantedTags": ["shadow:mesmerizing_shade"],
+          "immunities": [],
+          "vulnerabilities": [],
+          "energyResistances": {},
+          "activatedAbilities": []
+        }
+      }
+    ]
+  }
+}

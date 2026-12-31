@@ -1,0 +1,51 @@
+{
+  "thoughts_of_shadow": {
+    "id": "thoughts_of_shadow",
+    "name": "Thoughts of Shadow",
+    "sourceOrigin": "non_srd",
+    "category": "apprentice",
+    "level": 2,
+    "pathId": "umbral_mind",
+    "stepIndex": 1,
+    "prerequisiteMysteryId": "mesmerizing_shade",
+    "castingTime": "standard",
+    "rangeType": "touch",
+    "targetScope": "ally",
+    "duration": "1 minute/level",
+    "saveType": "will",
+    "saveEffect": "negates",
+    "allowsSpellResistance": true,
+    "description": "Grants a +4 enhancement bonus to Intelligence, Wisdom, or Charisma (chosen on casting) for 1 minute per caster level (Tome of Magic p. 152).",
+    "spellEffectUnits": [
+      {
+        "type": "stat_bundle",
+        "unitId": "thoughts_of_shadow_buff_unit",
+        "targetRole": "primary_target",
+        "savingThrow": {
+          "saveType": "will",
+          "effect": "harmless"
+        },
+        "effectBundle": {
+          "bundleId": "thoughts_of_shadow_bundle",
+          "name": "Thoughts of Shadow",
+          "category": "trait",
+          "usageMode": "passive",
+          "modifiers": [
+            {
+              "id": "thoughts_of_shadow_int",
+              "target": "int",
+              "value": 4,
+              "type": "enhancement"
+            }
+          ],
+          "ruleOverrides": [],
+          "grantedTags": ["shadow:thoughts_of_shadow"],
+          "immunities": [],
+          "vulnerabilities": [],
+          "energyResistances": {},
+          "activatedAbilities": []
+        }
+      }
+    ]
+  }
+}

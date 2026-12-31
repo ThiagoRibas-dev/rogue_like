@@ -1,0 +1,75 @@
+{
+  "universal_aptitude": {
+    "id": "universal_aptitude",
+    "name": "Universal Aptitude",
+    "sourceOrigin": "non_srd",
+    "lexicon": "evolving_mind",
+    "level": 1,
+    "speakingTime": "standard",
+    "rangeFt": 60,
+    "hasReversedForm": true,
+    "normalEffect": {
+      "summary": "Grants the target a +5 bonus on all skill checks for 5 rounds.",
+      "targetScope": "ally",
+      "saveType": "none",
+      "saveEffect": "none",
+      "allowsSpellResistance": true,
+      "duration": "5 rounds",
+      "effectBundle": {
+        "bundleId": "universal_aptitude_normal_bundle",
+        "name": "Universal Aptitude",
+        "category": "trait",
+        "usageMode": "passive",
+        "modifiers": [
+          {
+            "id": "universal_aptitude_skills_bonus",
+            "target": "skills",
+            "value": 5,
+            "type": "untyped"
+          }
+        ],
+        "ruleOverrides": [],
+        "grantedTags": [
+          "truename:universal_aptitude"
+        ],
+        "immunities": [],
+        "vulnerabilities": [],
+        "energyResistances": {},
+        "activatedAbilities": []
+      },
+      "spellEffectUnits": []
+    },
+    "reversedEffect": {
+      "summary": "Imposes a -5 penalty on all skill checks for 5 rounds.",
+      "targetScope": "enemy",
+      "saveType": "none",
+      "saveEffect": "none",
+      "allowsSpellResistance": true,
+      "duration": "5 rounds",
+      "effectBundle": {
+        "bundleId": "universal_aptitude_reversed_bundle",
+        "name": "Universal Aptitude (Reversed)",
+        "category": "trait",
+        "usageMode": "passive",
+        "modifiers": [
+          {
+            "id": "universal_aptitude_skills_penalty",
+            "target": "skills",
+            "value": -5,
+            "type": "untyped"
+          }
+        ],
+        "ruleOverrides": [],
+        "grantedTags": [
+          "truename:universal_aptitude_reversed"
+        ],
+        "immunities": [],
+        "vulnerabilities": [],
+        "energyResistances": {},
+        "activatedAbilities": []
+      },
+      "spellEffectUnits": []
+    },
+    "description": "1st-level Evolving Mind utterance granting +5 to all skill checks, or imposing -5 when reversed (Tome of Magic)."
+  }
+}

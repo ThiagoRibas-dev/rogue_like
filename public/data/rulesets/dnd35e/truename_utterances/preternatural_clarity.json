@@ -1,0 +1,82 @@
+{
+  "preternatural_clarity": {
+    "id": "preternatural_clarity",
+    "name": "Preternatural Clarity",
+    "sourceOrigin": "non_srd",
+    "lexicon": "evolving_mind",
+    "level": 5,
+    "speakingTime": "standard",
+    "rangeFt": 60,
+    "hasReversedForm": true,
+    "normalEffect": {
+      "summary": "Once within 5 rounds as an immediate action, target gains a +5 insight bonus on one attack roll, opposed ability/skill check, or saving throw.",
+      "targetScope": "ally",
+      "saveType": "none",
+      "saveEffect": "none",
+      "allowsSpellResistance": true,
+      "duration": "5 rounds or until discharged",
+      "spellEffectUnits": [
+        {
+          "type": "discharge_buff",
+          "unitId": "preternatural_clarity_insight",
+          "targetRole": "primary_target",
+          "triggerWindows": [
+            "before_any_attack",
+            "on_any_save",
+            "on_skill_check"
+          ],
+          "durationRoundsAfterDischarge": 0,
+          "actionCost": "immediate",
+          "effectBundle": {
+            "bundleId": "preternatural_clarity_normal_bundle",
+            "name": "Preternatural Clarity",
+            "category": "trait",
+            "usageMode": "passive",
+            "modifiers": [
+              {
+                "id": "preternatural_clarity_attack",
+                "target": "attack",
+                "value": 5,
+                "type": "insight"
+              },
+              {
+                "id": "preternatural_clarity_saves",
+                "target": "saves",
+                "value": 5,
+                "type": "insight"
+              }
+            ],
+            "ruleOverrides": [],
+            "grantedTags": [
+              "truename:preternatural_clarity"
+            ],
+            "immunities": [],
+            "vulnerabilities": [],
+            "energyResistances": {},
+            "activatedAbilities": []
+          }
+        }
+      ]
+    },
+    "reversedEffect": {
+      "summary": "Target must succeed on a Will save or become confused for 5 rounds.",
+      "targetScope": "enemy",
+      "saveType": "will",
+      "saveEffect": "negates",
+      "allowsSpellResistance": true,
+      "duration": "5 rounds",
+      "spellEffectUnits": [
+        {
+          "type": "condition",
+          "unitId": "preternatural_clarity_confused",
+          "targetRole": "primary_target",
+          "conditionId": "confused",
+          "duration": "5 rounds",
+          "eachRoundSaveRetry": false,
+          "curesConditions": []
+        }
+      ]
+    },
+    "description": "5th-level Evolving Mind utterance granting a dischargeable +5 insight bonus, or confusing a foe when reversed (Tome of Magic)."
+  }
+}

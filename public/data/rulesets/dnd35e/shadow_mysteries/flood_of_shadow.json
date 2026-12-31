@@ -1,0 +1,71 @@
+{
+  "flood_of_shadow": {
+    "id": "flood_of_shadow",
+    "name": "Flood of Shadow",
+    "sourceOrigin": "non_srd",
+    "category": "initiate",
+    "level": 6,
+    "pathId": "black_magic",
+    "stepIndex": 2,
+    "prerequisiteMysteryId": "echo_spell",
+    "castingTime": "standard",
+    "rangeType": "close",
+    "targetScope": "area",
+    "areaRadiusFt": 20,
+    "duration": "10 min/level",
+    "saveType": "none",
+    "saveEffect": "none",
+    "allowsSpellResistance": false,
+    "description": "Inundates a 20-ft.-radius spread with shadow energy; non-shadow spells require a Spellcraft check (DC 15 + spell level) or fail, while mysteries and shadow spells are empowered by +50% (Tome of Magic p. 146).",
+    "spellEffectUnits": [
+      {
+        "type": "spatial_field",
+        "unitId": "flood_of_shadow_field",
+        "targetRole": "area_occupant",
+        "fieldType": "flood_of_shadow",
+        "radiusFt": 20,
+        "anchorToCaster": false,
+        "blocksLoS": false,
+        "blocksLoE": false,
+        "suppressedTags": [
+          "spellcasting:non_shadow"
+        ],
+        "illuminationOverride": {
+          "level": "shadowy",
+          "spellLevel": 6,
+          "descriptors": [
+            "darkness"
+          ],
+          "yieldsToDescriptors": []
+        }
+      },
+      {
+        "type": "stat_bundle",
+        "unitId": "flood_of_shadow_empower",
+        "targetRole": "area_occupant",
+        "effectBundle": {
+          "bundleId": "flood_of_shadow_bundle",
+          "name": "Flood of Shadow",
+          "category": "trait",
+          "usageMode": "passive",
+          "modifiers": [
+            {
+              "id": "flood_of_shadow_empower_mod",
+              "target": "shadow_spell_empower_percent",
+              "value": 50,
+              "type": "untyped"
+            }
+          ],
+          "ruleOverrides": [],
+          "grantedTags": [
+            "shadow:flood_of_shadow"
+          ],
+          "immunities": [],
+          "vulnerabilities": [],
+          "energyResistances": {},
+          "activatedAbilities": []
+        }
+      }
+    ]
+  }
+}

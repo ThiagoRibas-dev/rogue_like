@@ -1,0 +1,64 @@
+{
+  "vision_sharpened": {
+    "id": "vision_sharpened",
+    "name": "Vision Sharpened",
+    "sourceOrigin": "non_srd",
+    "lexicon": "evolving_mind",
+    "level": 3,
+    "speakingTime": "standard",
+    "rangeFt": 60,
+    "hasReversedForm": true,
+    "normalEffect": {
+      "summary": "Grants the target the effect of see invisibility for 5 rounds.",
+      "targetScope": "ally",
+      "saveType": "none",
+      "saveEffect": "none",
+      "allowsSpellResistance": true,
+      "duration": "5 rounds",
+      "effectBundle": {
+        "bundleId": "vision_sharpened_normal_bundle",
+        "name": "Vision Sharpened",
+        "category": "trait",
+        "usageMode": "passive",
+        "modifiers": [],
+        "ruleOverrides": [
+          {
+            "id": "vision_sharpened_see_invis",
+            "ruleKey": "see_invisibility_active",
+            "value": true,
+            "priority": 10
+          }
+        ],
+        "grantedTags": [
+          "truename:vision_sharpened",
+          "see_invisibility_active"
+        ],
+        "immunities": [],
+        "vulnerabilities": [],
+        "energyResistances": {},
+        "activatedAbilities": []
+      },
+      "spellEffectUnits": []
+    },
+    "reversedEffect": {
+      "summary": "Duplicates the effect of an invisibility spell on the target for 5 rounds.",
+      "targetScope": "ally",
+      "saveType": "none",
+      "saveEffect": "none",
+      "allowsSpellResistance": true,
+      "duration": "5 rounds",
+      "spellEffectUnits": [
+        {
+          "type": "condition",
+          "unitId": "vision_sharpened_invisible",
+          "targetRole": "primary_target",
+          "conditionId": "invisible",
+          "duration": "5 rounds",
+          "eachRoundSaveRetry": false,
+          "curesConditions": []
+        }
+      ]
+    },
+    "description": "3rd-level Evolving Mind utterance granting see invisibility, or duplicating invisibility when reversed (Tome of Magic)."
+  }
+}

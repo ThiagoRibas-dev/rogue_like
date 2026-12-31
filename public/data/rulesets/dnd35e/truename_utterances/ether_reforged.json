@@ -1,0 +1,54 @@
+{
+  "ether_reforged": {
+    "id": "ether_reforged",
+    "name": "Ether Reforged",
+    "sourceOrigin": "non_srd",
+    "lexicon": "evolving_mind",
+    "level": 6,
+    "speakingTime": "standard",
+    "rangeFt": 60,
+    "hasReversedForm": true,
+    "normalEffect": {
+      "summary": "Target gains full benefit from its armor, weapons, spells, and abilities against both corporeal and incorporeal creatures.",
+      "targetScope": "ally",
+      "saveType": "none",
+      "saveEffect": "none",
+      "allowsSpellResistance": true,
+      "duration": "instantaneous",
+      "effectBundle": {
+        "bundleId": "ether_reforged_normal_bundle",
+        "name": "Ether Reforged",
+        "category": "trait",
+        "usageMode": "passive",
+        "modifiers": [],
+        "ruleOverrides": [],
+        "grantedTags": [
+          "truename:ether_reforged"
+        ],
+        "immunities": [],
+        "vulnerabilities": [],
+        "energyResistances": {},
+        "activatedAbilities": []
+      },
+      "spellEffectUnits": []
+    },
+    "reversedEffect": {
+      "summary": "Renders the target ethereal, as the ethereal jaunt spell.",
+      "targetScope": "ally",
+      "saveType": "none",
+      "saveEffect": "none",
+      "allowsSpellResistance": true,
+      "duration": "instantaneous",
+      "spellEffectUnits": [
+        {
+          "type": "planar_transit",
+          "unitId": "ether_reforged_jaunt",
+          "targetRole": "primary_target",
+          "transitKind": "ethereal_jaunt",
+          "endsCasterTurnAfterTransit": false
+        }
+      ]
+    },
+    "description": "6th-level Evolving Mind utterance letting an ally strike and block incorporeal foes normally, or sending an ally ethereal when reversed (Tome of Magic)."
+  }
+}

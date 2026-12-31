@@ -1,0 +1,74 @@
+{
+  "sensory_focus": {
+    "id": "sensory_focus",
+    "name": "Sensory Focus",
+    "sourceOrigin": "non_srd",
+    "lexicon": "evolving_mind",
+    "level": 5,
+    "speakingTime": "standard",
+    "rangeFt": 60,
+    "hasReversedForm": true,
+    "normalEffect": {
+      "summary": "Grants the target blindsight and the effect of true seeing for 1 round.",
+      "targetScope": "ally",
+      "saveType": "none",
+      "saveEffect": "none",
+      "allowsSpellResistance": true,
+      "duration": "1 round",
+      "effectBundle": {
+        "bundleId": "sensory_focus_normal_bundle",
+        "name": "Sensory Focus",
+        "category": "trait",
+        "usageMode": "passive",
+        "modifiers": [],
+        "ruleOverrides": [
+          {
+            "id": "sensory_focus_true_seeing",
+            "ruleKey": "see_invisibility_active",
+            "value": true,
+            "priority": 10
+          }
+        ],
+        "grantedTags": [
+          "truename:sensory_focus",
+          "blindsight",
+          "trait:true_seeing"
+        ],
+        "immunities": [],
+        "vulnerabilities": [],
+        "energyResistances": {},
+        "activatedAbilities": []
+      },
+      "spellEffectUnits": []
+    },
+    "reversedEffect": {
+      "summary": "Target must succeed on a Fortitude save or be both blinded and deafened for 3 rounds.",
+      "targetScope": "enemy",
+      "saveType": "fort",
+      "saveEffect": "negates",
+      "allowsSpellResistance": true,
+      "duration": "3 rounds",
+      "spellEffectUnits": [
+        {
+          "type": "condition",
+          "unitId": "sensory_focus_blinded",
+          "targetRole": "primary_target",
+          "conditionId": "blinded",
+          "duration": "3 rounds",
+          "eachRoundSaveRetry": false,
+          "curesConditions": []
+        },
+        {
+          "type": "condition",
+          "unitId": "sensory_focus_deafened",
+          "targetRole": "primary_target",
+          "conditionId": "deafened",
+          "duration": "3 rounds",
+          "eachRoundSaveRetry": false,
+          "curesConditions": []
+        }
+      ]
+    },
+    "description": "5th-level Evolving Mind utterance granting blindsight and true seeing, or blinding and deafening a foe when reversed (Tome of Magic)."
+  }
+}

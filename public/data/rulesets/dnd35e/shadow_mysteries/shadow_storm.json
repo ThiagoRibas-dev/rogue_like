@@ -1,0 +1,87 @@
+{
+  "shadow_storm": {
+    "id": "shadow_storm",
+    "name": "Shadow Storm",
+    "sourceOrigin": "non_srd",
+    "category": "initiate",
+    "level": 6,
+    "pathId": "elemental_shadows",
+    "stepIndex": 2,
+    "prerequisiteMysteryId": "dark_air_or_water",
+    "castingTime": "standard",
+    "rangeType": "medium",
+    "targetScope": "enemy",
+    "areaRadiusFt": 30,
+    "duration": "instantaneous",
+    "saveType": "ref",
+    "saveEffect": "half",
+    "allowsSpellResistance": true,
+    "description": "Unleashes a blast of shadow electricity and cold dealing 1d6 damage/CL (max 20d6, half electricity and half cold) to a primary target, arcing to 1 secondary target/CL (max 20) within 30 ft for half damage (Reflex half; Tome of Magic p. 151).",
+    "spellEffectUnits": [
+      {
+        "type": "damage",
+        "unitId": "shadow_storm_primary_elec",
+        "targetRole": "primary_target",
+        "dice": "1d6",
+        "diceCountScaling": {
+          "baseValue": 0,
+          "perCL": 0.5,
+          "clStepInterval": 1,
+          "startAboveCL": 0,
+          "minCap": 1,
+          "maxCap": 10
+        },
+        "damageType": "electricity",
+        "isNonlethal": false
+      },
+      {
+        "type": "damage",
+        "unitId": "shadow_storm_primary_cold",
+        "targetRole": "primary_target",
+        "dice": "1d6",
+        "diceCountScaling": {
+          "baseValue": 0,
+          "perCL": 0.5,
+          "clStepInterval": 1,
+          "startAboveCL": 0,
+          "minCap": 1,
+          "maxCap": 10
+        },
+        "damageType": "cold",
+        "isNonlethal": false
+      },
+      {
+        "type": "damage",
+        "unitId": "shadow_storm_secondary_elec",
+        "targetRole": "secondary_enemy",
+        "dice": "1d6",
+        "diceCountScaling": {
+          "baseValue": 0,
+          "perCL": 0.25,
+          "clStepInterval": 1,
+          "startAboveCL": 0,
+          "minCap": 1,
+          "maxCap": 5
+        },
+        "damageType": "electricity",
+        "isNonlethal": false
+      },
+      {
+        "type": "damage",
+        "unitId": "shadow_storm_secondary_cold",
+        "targetRole": "secondary_enemy",
+        "dice": "1d6",
+        "diceCountScaling": {
+          "baseValue": 0,
+          "perCL": 0.25,
+          "clStepInterval": 1,
+          "startAboveCL": 0,
+          "minCap": 1,
+          "maxCap": 5
+        },
+        "damageType": "cold",
+        "isNonlethal": false
+      }
+    ]
+  }
+}

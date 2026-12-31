@@ -1,0 +1,109 @@
+{
+  "tkhaluuljin": {
+    "id": "tkhaluuljin",
+    "name": "Tkhaluuljin",
+    "title": "The Cephalopocalypse",
+    "sourceOrigin": "non_srd",
+    "level": 9,
+    "isEpic": true,
+    "bindingDc": 35,
+    "signDescription": "Your veins appear spidery and pronounced, emitting a pulsing magenta light.",
+    "influenceDescription": "You can never pass up an opportunity to eat and must consume five times your normal amount of food.",
+    "grantedTags": [
+      "vestige:tkhaluuljin",
+      "epic_vestige",
+      "feat:flyby_attack",
+      "feat:hover",
+      "feat:wingover"
+    ],
+    "modifiers": [
+      {
+        "id": "tkhaluuljin_fly_speed",
+        "target": "speed:fly",
+        "value": 150,
+        "type": "untyped"
+      }
+    ],
+    "ruleOverrides": [],
+    "grantedAbilities": [
+      {
+        "abilityId": "aura_of_madness",
+        "name": "Aura of Madness",
+        "abilityType": "su",
+        "actionCost": "standard",
+        "cooldownRounds": 5,
+        "rangeFt": 10,
+        "targetScope": "area",
+        "areaRadiusFt": 10,
+        "duration": "1 round/5 EBL",
+        "saveType": "will",
+        "saveEffect": "negates",
+        "allowsSpellResistance": false,
+        "description": "Project a 10-ft aura forcing living creatures to make a Will save or be confused for 1 round per 5 caster levels (mind-affecting; 5-round cooldown to reactivate).",
+        "spellEffectUnits": [
+          {
+            "type": "condition",
+            "unitId": "tkhaluuljin_madness_cond",
+            "targetRole": "area_occupant",
+            "conditionId": "confused",
+            "durationRoundsScaling": {
+              "baseValue": 1,
+              "perCL": 1,
+              "clStepInterval": 5,
+              "startAboveCL": 0,
+              "minCap": 1
+            }
+          }
+        ]
+      },
+      {
+        "abilityId": "mind_blast",
+        "name": "Mind Blast",
+        "abilityType": "su",
+        "actionCost": "standard",
+        "cooldownRounds": 5,
+        "rangeFt": 120,
+        "targetScope": "area",
+        "areaRadiusFt": 120,
+        "duration": "12 rounds",
+        "saveType": "will",
+        "saveEffect": "negates",
+        "allowsSpellResistance": false,
+        "description": "Release a 120-ft cone mind blast; creatures failing a Will save are stunned for 12 rounds (5-round cooldown).",
+        "spellEffectUnits": [
+          {
+            "type": "condition",
+            "unitId": "tkhaluuljin_mind_blast_stun",
+            "targetRole": "area_occupant",
+            "conditionId": "stunned",
+            "duration": "12 rounds"
+          }
+        ]
+      },
+      {
+        "abilityId": "sphere_of_annihilation",
+        "name": "Sphere of Annihilation",
+        "abilityType": "su",
+        "actionCost": "full_round",
+        "cooldownRounds": 5,
+        "rangeFt": 60,
+        "targetScope": "enemy",
+        "duration": "EBL rounds/day",
+        "saveType": "none",
+        "saveEffect": "none",
+        "allowsSpellResistance": false,
+        "description": "Summon a sphere of annihilation for up to EBL rounds/day (use Cha in place of Int for control checks; immune to own sphere; 5-round cooldown).",
+        "spellEffectUnits": [
+          {
+            "type": "damage",
+            "unitId": "tkhaluuljin_sphere_dmg",
+            "targetRole": "primary_target",
+            "dice": "40d6",
+            "damageType": "untyped"
+          }
+        ]
+      }
+    ],
+    "description": "Epic vestige granting Aura of Madness, Flight of the Alien (150 ft perfect), Mind Blast, and Sphere of Annihilation (Tome of Magic / Pact Magic)."
+  }
+}

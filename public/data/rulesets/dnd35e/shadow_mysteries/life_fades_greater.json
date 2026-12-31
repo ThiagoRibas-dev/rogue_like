@@ -1,0 +1,60 @@
+{
+  "life_fades_greater": {
+    "id": "life_fades_greater",
+    "name": "Life Fades, Greater",
+    "sourceOrigin": "non_srd",
+    "category": "master",
+    "level": 7,
+    "pathId": "breath_of_twilight",
+    "stepIndex": 0,
+    "castingTime": "standard",
+    "rangeType": "close",
+    "targetScope": "area",
+    "areaRadiusFt": 20,
+    "duration": "instantaneous",
+    "saveType": "fort",
+    "saveEffect": "partial",
+    "allowsSpellResistance": true,
+    "description": "Draining shadows erupt in a 20-ft.-radius spread, dealing 1d6 nonlethal damage/CL (max 20d6) and exhausting living creatures for 1 round/CL (Fort save halves damage and reduces exhaustion to fatigue; Tome of Magic p. 147).",
+    "spellEffectUnits": [
+      {
+        "type": "damage",
+        "unitId": "life_fades_greater_dmg",
+        "targetRole": "area_occupant",
+        "savingThrow": {
+          "saveType": "fort",
+          "effect": "half"
+        },
+        "dice": "1d6",
+        "diceCountScaling": {
+          "baseValue": 0,
+          "perCL": 1,
+          "clStepInterval": 1,
+          "startAboveCL": 0,
+          "minCap": 1,
+          "maxCap": 20
+        },
+        "damageType": "untyped",
+        "isNonlethal": true
+      },
+      {
+        "type": "condition",
+        "unitId": "life_fades_greater_exhausted",
+        "targetRole": "area_occupant",
+        "savingThrow": {
+          "saveType": "fort",
+          "effect": "partial"
+        },
+        "conditionId": "exhausted",
+        "duration": "1 round/level",
+        "durationRoundsScaling": {
+          "baseValue": 0,
+          "perCL": 1,
+          "clStepInterval": 1,
+          "startAboveCL": 0,
+          "minCap": 1
+        }
+      }
+    ]
+  }
+}

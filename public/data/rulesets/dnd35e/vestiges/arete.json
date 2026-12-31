@@ -1,0 +1,63 @@
+{
+  "arete": {
+    "id": "arete",
+    "name": "Arete",
+    "title": "The First Elan",
+    "sourceOrigin": "non_srd",
+    "level": 4,
+    "bindingDc": 21,
+    "specialRequirementDescription": "Arete will not answer your summons if you are already bound to Chupoclops or Eurynome.",
+    "signDescription": "Your body's colors become slightly off and too vivid, and your skin becomes faultless and poreless.",
+    "influenceDescription": "You feel neither hunger nor fatigue, though you still suffer their penalties, and must research Arete when researching lore.",
+    "grantedTags": [
+      "vestige:arete",
+      "psionic_creature"
+    ],
+    "modifiers": [
+      {
+        "id": "arete_power_points",
+        "target": "power_points",
+        "value": 13,
+        "type": "untyped"
+      },
+      {
+        "id": "arete_resistance_bonus",
+        "target": "save_fort",
+        "value": 4,
+        "type": "resistance"
+      },
+      {
+        "id": "arete_dr",
+        "target": "damage_reduction",
+        "value": 5,
+        "type": "untyped"
+      }
+    ],
+    "ruleOverrides": [],
+    "grantedAbilities": [
+      {
+        "abilityId": "arete_body_adjustment",
+        "name": "Repletion: Body Adjustment",
+        "abilityType": "sp",
+        "actionCost": "standard",
+        "cooldownRounds": 5,
+        "rangeFt": 0,
+        "targetScope": "self",
+        "duration": "instantaneous",
+        "saveType": "none",
+        "saveEffect": "none",
+        "allowsSpellResistance": false,
+        "description": "Manifests body adjustment to heal 1d12 points of damage.",
+        "spellEffectUnits": [
+          {
+            "type": "healing",
+            "unitId": "arete_body_adjust_heal",
+            "targetRole": "caster",
+            "dice": "1d12"
+          }
+        ]
+      }
+    ],
+    "description": "4th-level vestige granting 13 power points, +4 resistance bonus to one saving throw, DR 5/-, and Repletion (body adjustment, body purification, sustenance)."
+  }
+}

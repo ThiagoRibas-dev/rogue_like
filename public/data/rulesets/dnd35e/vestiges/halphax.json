@@ -1,0 +1,124 @@
+{
+  "halphax": {
+    "id": "halphax",
+    "name": "Halphax",
+    "title": "The Angel in the Angle",
+    "sourceOrigin": "non_srd",
+    "level": 8,
+    "bindingDc": 32,
+    "specialRequirementDescription": "Halphax's seal must be drawn inside a building, in a corner of the structure.",
+    "signDescription": "Your body takes on the appearance of cracked stone.",
+    "influenceDescription": "You lose any normal sense of shame or embarrassment, but if someone threatens a hostage you care about, you must accede to the hostage taker's demands.",
+    "grantedTags": [
+      "vestige:halphax"
+    ],
+    "modifiers": [
+      {
+        "id": "halphax_dr_adamantine",
+        "target": "damage_reduction:adamantine",
+        "value": 10,
+        "type": "untyped"
+      },
+      {
+        "id": "halphax_profession_siege_engineer",
+        "target": "skill:profession_siege_engineer",
+        "value": 16,
+        "type": "competence"
+      },
+      {
+        "id": "halphax_knowledge_architecture",
+        "target": "skill:knowledge_architecture_and_engineering",
+        "value": 16,
+        "type": "competence"
+      }
+    ],
+    "ruleOverrides": [],
+    "grantedAbilities": [
+      {
+        "abilityId": "imprison",
+        "name": "Imprison",
+        "abilityType": "su",
+        "actionCost": "standard",
+        "cooldownRounds": 3,
+        "rangeFt": 5,
+        "targetScope": "enemy",
+        "duration": "1 round/EBL",
+        "saveType": "fort",
+        "saveEffect": "negates",
+        "allowsSpellResistance": false,
+        "description": "Melee touch attack that imprisons a foe deep in the earth for rounds equal to your effective binder level unless it succeeds on a Fortitude save (max one creature imprisoned; 1d4-round cooldown on save).",
+        "spellEffectUnits": [
+          {
+            "type": "condition",
+            "unitId": "halphax_imprison_cond",
+            "targetRole": "primary_target",
+            "conditionId": "imprisoned",
+            "durationRoundsScaling": {
+              "baseValue": 0,
+              "perCL": 1,
+              "clStepInterval": 1,
+              "startAboveCL": 0,
+              "minCap": 1
+            }
+          }
+        ]
+      },
+      {
+        "abilityId": "iron_wall",
+        "name": "Iron Wall",
+        "abilityType": "su",
+        "actionCost": "standard",
+        "cooldownRounds": 5,
+        "rangeFt": 60,
+        "targetScope": "area",
+        "duration": "1 minute",
+        "saveType": "none",
+        "saveEffect": "none",
+        "allowsSpellResistance": false,
+        "description": "Creates a vertical iron wall as wall of iron that lasts 1 minute (5-round cooldown).",
+        "spellEffectUnits": [
+          {
+            "type": "spatial_field",
+            "unitId": "halphax_iron_wall_field",
+            "targetRole": "area_occupant",
+            "fieldType": "iron_wall",
+            "radiusFt": 10,
+            "blocksLoS": true,
+            "blocksLoE": true,
+            "coverGeometry": {
+              "coverTier": "total",
+              "blocksLoS": true,
+              "blocksLoE": true
+            }
+          }
+        ]
+      },
+      {
+        "abilityId": "secure_shelter",
+        "name": "Secure Shelter",
+        "abilityType": "su",
+        "actionCost": "standard",
+        "cooldownRounds": 5,
+        "rangeFt": 60,
+        "targetScope": "area",
+        "duration": "until dismissed",
+        "saveType": "none",
+        "saveEffect": "none",
+        "allowsSpellResistance": false,
+        "description": "Summons a sturdy stone tower as Leomund's secure shelter within 60 feet (max one standing; 5-round cooldown after dismissal).",
+        "spellEffectUnits": [
+          {
+            "type": "spatial_field",
+            "unitId": "halphax_secure_shelter_field",
+            "targetRole": "area_occupant",
+            "fieldType": "secure_shelter",
+            "radiusFt": 15,
+            "blocksLoS": false,
+            "blocksLoE": false
+          }
+        ]
+      }
+    ],
+    "description": "8th-level vestige granting DR 10/adamantine, Halphax's Knowledge, Imprison, Iron Wall, and Secure Shelter (Tome of Magic / Pact Magic)."
+  }
+}

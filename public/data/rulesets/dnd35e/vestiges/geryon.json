@@ -1,0 +1,103 @@
+{
+  "geryon": {
+    "id": "geryon",
+    "name": "Geryon",
+    "title": "The Deposed Lord",
+    "sourceOrigin": "non_srd",
+    "level": 5,
+    "bindingDc": 25,
+    "specialRequirementDescription": "You must have at least 5 ranks in Knowledge (religion) or Knowledge (the planes).",
+    "signDescription": "Two extra pairs of devilish eyes with green lids and yellow, catlike irises open on your head.",
+    "influenceDescription": "You become overly trusting of allies; making a Sense Motive check or using mind-reading/lie-detection rebels against Geryon's influence.",
+    "grantedTags": [
+      "vestige:geryon",
+      "all_around_vision",
+      "see_in_darkness"
+    ],
+    "modifiers": [
+      {
+        "id": "geryon_spot",
+        "target": "skill:spot",
+        "value": 4,
+        "type": "untyped"
+      },
+      {
+        "id": "geryon_search",
+        "target": "skill:search",
+        "value": 4,
+        "type": "untyped"
+      }
+    ],
+    "ruleOverrides": [],
+    "grantedAbilities": [
+      {
+        "abilityId": "acidic_gaze",
+        "name": "Acidic Gaze",
+        "abilityType": "su",
+        "actionCost": "standard",
+        "cooldownRounds": 0,
+        "rangeFt": 30,
+        "areaRadiusFt": 30,
+        "targetScope": "area",
+        "duration": "instantaneous",
+        "saveType": "will",
+        "saveEffect": "negates",
+        "allowsSpellResistance": false,
+        "description": "Gaze attack dealing 2d6 acid damage to opponents within 30 ft unless they succeed on a Will save.",
+        "spellEffectUnits": [
+          {
+            "type": "damage",
+            "unitId": "geryon_acidic_gaze_dmg",
+            "targetRole": "area_occupant",
+            "dice": "2d6",
+            "damageType": "acid"
+          }
+        ]
+      },
+      {
+        "abilityId": "swift_flight",
+        "name": "Swift Flight",
+        "abilityType": "su",
+        "actionCost": "swift",
+        "cooldownRounds": 5,
+        "rangeFt": 0,
+        "targetScope": "self",
+        "duration": "1 round",
+        "saveType": "none",
+        "saveEffect": "none",
+        "allowsSpellResistance": false,
+        "description": "Grants a 60-ft fly speed with perfect maneuverability for 1 round (5-round cooldown).",
+        "spellEffectUnits": [
+          {
+            "type": "stat_bundle",
+            "unitId": "geryon_swift_flight_buff",
+            "targetRole": "caster",
+            "effectBundle": {
+              "bundleId": "geryon_swift_flight_bundle",
+              "name": "Swift Flight",
+              "category": "trait",
+              "usageMode": "passive",
+              "modifiers": [
+                {
+                  "id": "geryon_fly_speed",
+                  "target": "speed:fly",
+                  "value": 60,
+                  "type": "untyped"
+                }
+              ],
+              "ruleOverrides": [],
+              "grantedTags": [
+                "flying"
+              ],
+              "immunities": [],
+              "vulnerabilities": [],
+              "energyResistances": {},
+              "activatedAbilities": []
+            }
+          }
+        ]
+      }
+    ],
+    "description": "5th-level vestige granting Acidic Gaze, All-Around Vision, See in Darkness, and Swift Flight (Tome of Magic p. 36)."
+  }
+}

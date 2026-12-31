@@ -1,0 +1,89 @@
+{
+  "aura_of_shade": {
+    "id": "aura_of_shade",
+    "name": "Aura of Shade",
+    "sourceOrigin": "non_srd",
+    "category": "initiate",
+    "level": 4,
+    "pathId": "elemental_shadows",
+    "stepIndex": 0,
+    "castingTime": "standard",
+    "rangeType": "touch",
+    "targetScope": "ally",
+    "duration": "1 round/level",
+    "saveType": "will",
+    "saveEffect": "negates",
+    "allowsSpellResistance": true,
+    "description": "Surrounds the target with protective shadow that absorbs up to 12 cold damage per caster level (max 120), grants immunity to normal cold extremes, and adds +1d6 cold damage to melee weapon and natural attacks (Tome of Magic p. 142).",
+    "spellEffectUnits": [
+      {
+        "type": "stat_bundle",
+        "unitId": "aura_of_shade_buff",
+        "targetRole": "primary_target",
+        "effectBundle": {
+          "bundleId": "aura_of_shade_bundle",
+          "name": "Aura of Shade",
+          "category": "trait",
+          "usageMode": "passive",
+          "modifiers": [
+            {
+              "id": "aura_of_shade_cold_dmg",
+              "target": "melee_damage_dice_cold",
+              "value": 6,
+              "type": "untyped"
+            }
+          ],
+          "ruleOverrides": [],
+          "grantedTags": [
+            "shadow:aura_of_shade"
+          ],
+          "immunities": [],
+          "vulnerabilities": [],
+          "energyResistances": {
+            "cold": 12
+          },
+          "activatedAbilities": []
+        },
+        "chosenEnergyResistance": {
+          "scaling": {
+            "baseValue": 0,
+            "perCL": 12,
+            "clStepInterval": 1,
+            "startAboveCL": 0,
+            "minCap": 12,
+            "maxCap": 120
+          },
+          "mode": "absorption",
+          "defaultElement": "cold",
+          "allowedElements": [
+            "cold"
+          ]
+        }
+      }
+    ],
+    "effectBundle": {
+      "bundleId": "aura_of_shade_effect",
+      "name": "Aura of Shade",
+      "category": "trait",
+      "usageMode": "passive",
+      "modifiers": [
+        {
+          "id": "aura_of_shade_cold_strike",
+          "target": "melee_damage_dice_cold",
+          "value": 6,
+          "type": "untyped"
+        }
+      ],
+      "ruleOverrides": [],
+      "grantedTags": [
+        "shadow:aura_of_shade"
+      ],
+      "immunities": [],
+      "vulnerabilities": [],
+      "energyResistances": {
+        "cold": 12
+      },
+      "activatedAbilities": []
+    }
+  }
+}

@@ -1,0 +1,85 @@
+{
+  "ahazu": {
+    "id": "ahazu",
+    "name": "Ahazu",
+    "title": "The Seizer",
+    "sourceOrigin": "non_srd",
+    "level": 3,
+    "bindingDc": 20,
+    "specialRequirementDescription": "You must draw Ahazu's seal on the surface of one of the Pools of Darkness in the Wells of Darkness (73rd layer of the Abyss).",
+    "signDescription": "Your skin becomes cold to the touch, and the inside of your mouth is cloaked in absolute darkness that periodically expels black smoke.",
+    "influenceDescription": "Ahazu's avarice compels you to steal small precious objects and imprison enemies alive rather than let them escape.",
+    "grantedTags": ["vestige:ahazu", "immune:mind_affecting"],
+    "modifiers": [
+      {
+        "id": "ahazu_blindsight",
+        "target": "sense_range:blindsight",
+        "value": 30,
+        "type": "untyped"
+      }
+    ],
+    "ruleOverrides": [],
+    "grantedAbilities": [
+      {
+        "abilityId": "ahazus_abduction",
+        "name": "Ahazu's Abduction",
+        "abilityType": "su",
+        "actionCost": "standard",
+        "cooldownRounds": 0,
+        "rangeFt": 30,
+        "targetScope": "enemy",
+        "duration": "1 round",
+        "saveType": "will",
+        "saveEffect": "negates",
+        "allowsSpellResistance": false,
+        "description": "Shunts a creature within 30 ft into the void for 1 round unless it succeeds on a Will save.",
+        "spellEffectUnits": [
+          {
+            "type": "condition",
+            "unitId": "ahazu_abduction_daze",
+            "targetRole": "primary_target",
+            "conditionId": "dazed",
+            "durationRoundsScaling": {
+              "baseValue": 1,
+              "perCL": 0,
+              "clStepInterval": 1,
+              "startAboveCL": 0
+            }
+          }
+        ]
+      },
+      {
+        "abilityId": "ahazus_touch",
+        "name": "Ahazu's Touch",
+        "abilityType": "sp",
+        "actionCost": "standard",
+        "cooldownRounds": 5,
+        "rangeFt": 5,
+        "targetScope": "enemy",
+        "duration": "instantaneous",
+        "saveType": "will",
+        "saveEffect": "half",
+        "allowsSpellResistance": true,
+        "description": "Produces an unholy blight effect on a touched creature (5-round cooldown).",
+        "spellEffectUnits": [
+          {
+            "type": "damage",
+            "unitId": "ahazu_touch_dmg",
+            "targetRole": "primary_target",
+            "dice": "1d8",
+            "diceCountScaling": {
+              "baseValue": 0,
+              "perCL": 1,
+              "clStepInterval": 2,
+              "startAboveCL": 0,
+              "minCap": 1,
+              "maxCap": 5
+            },
+            "damageType": "untyped"
+          }
+        ]
+      }
+    ],
+    "description": "3rd-level vestige granting Ahazu's Abduction, Ahazu's Touch, Blindsight (5 ft/EBL, max 100 ft), and Void Mind."
+  }
+}

@@ -1,0 +1,205 @@
+{
+  "witch_slayer": {
+    "id": "witch_slayer",
+    "name": "Witch Slayer",
+    "sourceOrigin": "non_srd",
+    "isPrestige": true,
+    "maxLevel": 5,
+    "hitDieSides": 8,
+    "skillPointsPerLevel": 4,
+    "grantsLiteracy": true,
+    "classSkills": [
+      "bluff",
+      "concentration",
+      "craft",
+      "decipher_script",
+      "gather_information",
+      "intimidate",
+      "knowledge_arcana",
+      "knowledge_history",
+      "knowledge_local",
+      "knowledge_religion",
+      "knowledge_planes",
+      "listen",
+      "profession",
+      "search",
+      "sense_motive",
+      "spellcraft",
+      "spot",
+      "survival"
+    ],
+    "castingMode": "none",
+    "castingTradition": "none",
+    "prerequisites": {
+      "type": "min_bab",
+      "minBab": 5
+    },
+    "featureDetails": {
+      "smite_spirit_sharer": {
+        "id": "smite_spirit_sharer",
+        "name": "Smite Spirit Sharer (Su)",
+        "category": "su",
+        "usageMode": "activated",
+        "description": "1/day per class level: smite a binder with a bound vestige or possessed creature (+Cha mod attack, +class level damage; Tome of Magic p. 67).",
+        "resourcePool": {
+          "poolId": "smite_spirit_sharer",
+          "maxBase": 0,
+          "maxByClassLevel": {
+            "1": 1,
+            "2": 2,
+            "3": 3,
+            "4": 4,
+            "5": 5
+          },
+          "refreshCycle": "rest_8h",
+          "actionCost": "free",
+          "poolAction": {
+            "kind": "arm_smite",
+            "smiteProfile": {
+              "smiteId": "smite_spirit_sharer",
+              "name": "Smite Spirit Sharer",
+              "armedStatusId": "smite_spirit_sharer_armed",
+              "poolId": "smite_spirit_sharer",
+              "attackAbility": "cha",
+              "damageScalingSource": "class_level",
+              "damageScalingId": "witch_slayer",
+              "targetCondition": {
+                "targetTagsAny": [
+                  "pact:bound_vestige",
+                  "condition:possessed"
+                ]
+              }
+            }
+          }
+        }
+      },
+      "ws_mettle": {
+        "id": "ws_mettle",
+        "name": "Mettle (Su)",
+        "category": "su",
+        "description": "On a successful Fortitude or Will save that would normally yield a partial effect, negate the effect completely (Tome of Magic p. 67).",
+        "ruleOverrides": [
+          {
+            "id": "ws_mettle_rule",
+            "ruleKey": "mettle_fort_will_negate",
+            "value": true,
+            "priority": 10
+          }
+        ],
+        "grantedTags": [
+          "feature:mettle"
+        ]
+      },
+      "locate_possession": {
+        "id": "locate_possession",
+        "name": "Locate Possession (Su)",
+        "category": "su",
+        "usageMode": "activated",
+        "description": "Detect presence/location of possessing minds within a 60-ft cone by concentrating (Tome of Magic p. 67).",
+        "resourcePool": {
+          "poolId": "locate_possession",
+          "maxBase": 1,
+          "unlimitedUses": true,
+          "actionCost": "standard",
+          "poolAction": {
+            "kind": "sense_overlay",
+            "statusId": "witch_slayer_locate_possession",
+            "senseType": "blindsense",
+            "rangeFt": 60,
+            "durationMinutesPerHd": 1
+          }
+        }
+      },
+      "ws_slippery_mind": {
+        "id": "ws_slippery_mind",
+        "name": "Slippery Mind (Ex)",
+        "category": "ex",
+        "description": "Attempt a second saving throw 1 round later against failed enchantment effects (Tome of Magic p. 67).",
+        "grantedTags": [
+          "feature:slippery_mind",
+          "trait:slippery_mind"
+        ],
+        "nextRoundSaveRetry": {
+          "requiredTagsAny": [
+            "enchantment"
+          ]
+        }
+      },
+      "momentary_disjunction": {
+        "id": "momentary_disjunction",
+        "name": "Momentary Disjunction (Su)",
+        "category": "su",
+        "usageMode": "activated",
+        "description": "Swift action within 30 ft (5-round cooldown, Will DC 20 + Cha mod): suppress target's Sp/Su/spells for 1 round (Tome of Magic p. 67).",
+        "resourcePool": {
+          "poolId": "momentary_disjunction",
+          "maxBase": 1,
+          "unlimitedUses": true,
+          "actionCost": "swift",
+          "poolAction": {
+            "kind": "status_buff",
+            "statusId": "momentary_disjunction_suppressed",
+            "targetMode": "chosen_enemy",
+            "rangeFt": 30,
+            "durationRounds": 1,
+            "grantedTags": [
+              "condition:antimagic_suppressed"
+            ]
+          }
+        }
+      }
+    },
+    "progression": [
+      {
+        "level": 1,
+        "bab": 1,
+        "fortSave": 2,
+        "refSave": 0,
+        "willSave": 2,
+        "features": [
+          "smite_spirit_sharer"
+        ]
+      },
+      {
+        "level": 2,
+        "bab": 2,
+        "fortSave": 3,
+        "refSave": 0,
+        "willSave": 3,
+        "features": [
+          "ws_mettle"
+        ]
+      },
+      {
+        "level": 3,
+        "bab": 3,
+        "fortSave": 3,
+        "refSave": 1,
+        "willSave": 3,
+        "features": [
+          "locate_possession"
+        ]
+      },
+      {
+        "level": 4,
+        "bab": 4,
+        "fortSave": 4,
+        "refSave": 1,
+        "willSave": 4,
+        "features": [
+          "ws_slippery_mind"
+        ]
+      },
+      {
+        "level": 5,
+        "bab": 5,
+        "fortSave": 4,
+        "refSave": 1,
+        "willSave": 4,
+        "features": [
+          "momentary_disjunction"
+        ]
+      }
+    ]
+  }
+}

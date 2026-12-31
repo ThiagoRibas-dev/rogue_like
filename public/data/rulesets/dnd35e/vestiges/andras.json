@@ -1,0 +1,91 @@
+{
+  "andras": {
+    "id": "andras",
+    "name": "Andras",
+    "title": "The Gray Knight",
+    "sourceOrigin": "non_srd",
+    "level": 4,
+    "bindingDc": 22,
+    "signDescription": "You sprout two useless, gray-feathered wings from your back.",
+    "influenceDescription": "You become listless and emotionally remote, dropping items and withdrawing from melee after 10 rounds of battle.",
+    "grantedTags": [
+      "vestige:andras",
+      "improved_critical_all"
+    ],
+    "modifiers": [
+      {
+        "id": "andras_ride_bonus",
+        "target": "skill:ride",
+        "value": 8,
+        "type": "untyped"
+      },
+      {
+        "id": "andras_crit_threat_expansion",
+        "target": "crit_threat_expansion",
+        "value": 1,
+        "type": "threat_expansion"
+      }
+    ],
+    "ruleOverrides": [],
+    "grantedAbilities": [
+      {
+        "abilityId": "smite_good_or_evil",
+        "name": "Smite Good or Evil",
+        "abilityType": "su",
+        "actionCost": "free",
+        "cooldownRounds": 5,
+        "rangeFt": 5,
+        "targetScope": "enemy",
+        "duration": "instantaneous",
+        "saveType": "none",
+        "saveEffect": "none",
+        "allowsSpellResistance": false,
+        "description": "Smite a good or evil creature with a single melee attack, adding Cha bonus to attack and +1 damage per EBL (5-round cooldown).",
+        "spellEffectUnits": [
+          {
+            "type": "damage",
+            "unitId": "andras_smite_dmg",
+            "targetRole": "primary_target",
+            "dice": "1d1",
+            "flatBonusScaling": {
+              "baseValue": 0,
+              "perCL": 1,
+              "clStepInterval": 1,
+              "startAboveCL": 0
+            },
+            "damageType": "untyped"
+          }
+        ]
+      },
+      {
+        "abilityId": "sow_discord",
+        "name": "Sow Discord",
+        "abilityType": "su",
+        "actionCost": "standard",
+        "cooldownRounds": 5,
+        "rangeFt": 30,
+        "targetScope": "enemy",
+        "duration": "1 round",
+        "saveType": "will",
+        "saveEffect": "negates",
+        "allowsSpellResistance": false,
+        "description": "Forces an enemy to attack a random ally within reach on its next action unless it succeeds on a Will save (5-round cooldown).",
+        "spellEffectUnits": [
+          {
+            "type": "condition",
+            "unitId": "andras_sow_discord_confused",
+            "targetRole": "primary_target",
+            "conditionId": "confused",
+            "durationRoundsScaling": {
+              "baseValue": 1,
+              "perCL": 0,
+              "clStepInterval": 1,
+              "startAboveCL": 0
+            }
+          }
+        ]
+      }
+    ],
+    "description": "4th-level vestige granting Weapon Proficiency, Mount, Saddle Sure (+8 Ride), Smite Good or Evil, Sow Discord, and Sure Blows (Tome of Magic p. 23)."
+  }
+}

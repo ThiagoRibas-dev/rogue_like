@@ -1,0 +1,43 @@
+{
+  "afraid_of_the_dark": {
+    "id": "afraid_of_the_dark",
+    "name": "Afraid of the Dark",
+    "sourceOrigin": "non_srd",
+    "category": "apprentice",
+    "level": 3,
+    "pathId": "umbral_mind",
+    "stepIndex": 2,
+    "prerequisiteMysteryId": "thoughts_of_shadow",
+    "castingTime": "standard",
+    "rangeType": "medium",
+    "targetScope": "enemy",
+    "duration": "instantaneous",
+    "saveType": "will",
+    "saveEffect": "half",
+    "allowsSpellResistance": true,
+    "description": "Conjures a twisted shadow reflection that unerringly deals 1d6+1 per four caster levels (max +5) Wisdom damage to one living creature (Will half; Tome of Magic p. 142).",
+    "spellEffectUnits": [
+      {
+        "type": "ability_harm",
+        "unitId": "afraid_of_the_dark_wis_dmg",
+        "targetRole": "primary_target",
+        "ability": "wis",
+        "harmKind": "damage",
+        "dice": "1d6",
+        "flatBonusScaling": {
+          "baseValue": 0,
+          "perCL": 1,
+          "clStepInterval": 4,
+          "startAboveCL": 0,
+          "minCap": 0,
+          "maxCap": 5
+        },
+        "minimumScore": 0,
+        "savingThrow": {
+          "saveType": "will",
+          "effect": "half"
+        }
+      }
+    ]
+  }
+}

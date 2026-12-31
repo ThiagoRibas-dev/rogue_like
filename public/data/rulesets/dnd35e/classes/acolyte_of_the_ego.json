@@ -1,0 +1,256 @@
+{
+  "acolyte_of_the_ego": {
+    "id": "acolyte_of_the_ego",
+    "name": "Acolyte of the Ego",
+    "sourceOrigin": "non_srd",
+    "isPrestige": true,
+    "maxLevel": 10,
+    "hitDieSides": 8,
+    "skillPointsPerLevel": 4,
+    "grantsLiteracy": true,
+    "classSkills": [
+      "concentration",
+      "diplomacy",
+      "intimidate",
+      "knowledge_arcana",
+      "knowledge_history",
+      "knowledge_planes",
+      "perform",
+      "speak_language",
+      "truespeak"
+    ],
+    "castingMode": "none",
+    "castingTradition": "none",
+    "prerequisites": {
+      "type": "has_tag",
+      "tag": "type:humanoid"
+    },
+    "featureDetails": {
+      "aote_known_personal_truename": {
+        "id": "aote_known_personal_truename",
+        "name": "Known Personal Truename",
+        "category": "ex",
+        "description": "Knows personal truename (+4 bonus on Truespeak checks to speak it; DC 15 + 2*HD + 2, Tome of Magic p. 204).",
+        "modifiers": [
+          {
+            "id": "aote_personal_truename_bonus",
+            "target": "skill:truespeak",
+            "value": 4,
+            "type": "untyped",
+            "condition": {
+              "effectTagsAny": [
+                "truename:personal"
+              ]
+            }
+          }
+        ],
+        "grantedTags": [
+          "truename:personal_known"
+        ]
+      },
+      "morphic_cadence": {
+        "id": "morphic_cadence",
+        "name": "Morphic Cadence (Sp)",
+        "category": "sp",
+        "usageMode": "activated",
+        "description": "Learns morphic cadences at even levels (2nd, 4th, 6th, 8th, 10th) to alter personal reality via Truespeak (Tome of Magic p. 204).",
+        "resourcePool": {
+          "poolId": "morphic_cadence",
+          "maxBase": 1,
+          "unlimitedUses": true,
+          "actionCost": "standard",
+          "poolAction": {
+            "kind": "status_buff",
+            "statusId": "morphic_cadence_active",
+            "durationRounds": 10,
+            "modifiers": [
+              {
+                "id": "aote_cadence_sr",
+                "target": "spell_resistance",
+                "value": 17,
+                "type": "untyped"
+              },
+              {
+                "id": "aote_cadence_luck_saves",
+                "target": "all_saves",
+                "value": 1,
+                "type": "luck"
+              }
+            ],
+            "grantedTags": [
+              "truename:morphic_cadence_active"
+            ]
+          }
+        }
+      },
+      "resonant_voice": {
+        "id": "resonant_voice",
+        "name": "Resonant Voice (Su)",
+        "category": "su",
+        "description": "Take +5 DC on personal truename Truespeak check to treat class level as 3 higher for morphic cadences (Tome of Magic p. 205).",
+        "ruleOverrides": [],
+        "grantedTags": [
+          "feature:resonant_voice"
+        ]
+      },
+      "cadence_mastery": {
+        "id": "cadence_mastery",
+        "name": "Cadence Mastery (Su)",
+        "category": "su",
+        "description": "Speak personal truename with multiple morphic cadences simultaneously (+5 Truespeak DC per extra cadence, Tome of Magic p. 205).",
+        "ruleOverrides": [],
+        "grantedTags": [
+          "feature:cadence_mastery"
+        ]
+      },
+      "alter_personal_truename_4": {
+        "id": "alter_personal_truename_4",
+        "name": "Alter Personal Truename (-4) (Su)",
+        "category": "su",
+        "description": "Others suffer a -4 penalty on Truespeak checks to utter your personal truename (Tome of Magic p. 205).",
+        "modifiers": [
+          {
+            "id": "aote_alter_truename_4_mod",
+            "target": "incoming_truespeak_dc",
+            "value": 4,
+            "type": "untyped"
+          }
+        ],
+        "grantedTags": [
+          "feature:alter_personal_truename"
+        ]
+      },
+      "alter_personal_truename_8": {
+        "id": "alter_personal_truename_8",
+        "name": "Alter Personal Truename (-8) (Su)",
+        "category": "su",
+        "description": "Others suffer a -8 penalty on Truespeak checks to utter your personal truename (Tome of Magic p. 205).",
+        "modifiers": [
+          {
+            "id": "aote_alter_truename_8_mod",
+            "target": "incoming_truespeak_dc",
+            "value": 8,
+            "type": "untyped"
+          }
+        ],
+        "grantedTags": [
+          "feature:alter_personal_truename_greater"
+        ]
+      },
+      "aote_recitation_feat": {
+        "id": "aote_recitation_feat",
+        "name": "Bonus Recitation Feat",
+        "category": "bonus_feat",
+        "description": "Grants a bonus recitation feat at 7th level (Tome of Magic p. 205).",
+        "bonusFeatAllowedTags": [
+          "recitation"
+        ],
+        "bonusFeatSlotCategory": "general"
+      }
+    },
+    "progression": [
+      {
+        "level": 1,
+        "bab": 1,
+        "fortSave": 2,
+        "refSave": 0,
+        "willSave": 0,
+        "features": [
+          "aote_known_personal_truename"
+        ]
+      },
+      {
+        "level": 2,
+        "bab": 2,
+        "fortSave": 3,
+        "refSave": 0,
+        "willSave": 0,
+        "features": [
+          "morphic_cadence"
+        ]
+      },
+      {
+        "level": 3,
+        "bab": 3,
+        "fortSave": 3,
+        "refSave": 1,
+        "willSave": 1,
+        "features": [
+          "resonant_voice"
+        ]
+      },
+      {
+        "level": 4,
+        "bab": 4,
+        "fortSave": 4,
+        "refSave": 1,
+        "willSave": 1,
+        "features": [
+          "morphic_cadence"
+        ]
+      },
+      {
+        "level": 5,
+        "bab": 5,
+        "fortSave": 4,
+        "refSave": 1,
+        "willSave": 1,
+        "features": [
+          "cadence_mastery"
+        ]
+      },
+      {
+        "level": 6,
+        "bab": 6,
+        "fortSave": 5,
+        "refSave": 2,
+        "willSave": 2,
+        "features": [
+          "morphic_cadence"
+        ]
+      },
+      {
+        "level": 7,
+        "bab": 7,
+        "fortSave": 5,
+        "refSave": 2,
+        "willSave": 2,
+        "bonusFeatSlot": true,
+        "features": [
+          "alter_personal_truename_4",
+          "aote_recitation_feat"
+        ]
+      },
+      {
+        "level": 8,
+        "bab": 8,
+        "fortSave": 6,
+        "refSave": 2,
+        "willSave": 2,
+        "features": [
+          "morphic_cadence"
+        ]
+      },
+      {
+        "level": 9,
+        "bab": 9,
+        "fortSave": 6,
+        "refSave": 3,
+        "willSave": 3,
+        "features": [
+          "alter_personal_truename_8"
+        ]
+      },
+      {
+        "level": 10,
+        "bab": 10,
+        "fortSave": 7,
+        "refSave": 3,
+        "willSave": 3,
+        "features": [
+          "morphic_cadence"
+        ]
+      }
+    ]
+  }
+}

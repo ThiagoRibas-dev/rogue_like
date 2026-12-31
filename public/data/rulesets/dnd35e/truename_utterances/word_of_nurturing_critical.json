@@ -1,0 +1,63 @@
+{
+  "word_of_nurturing_critical": {
+    "id": "word_of_nurturing_critical",
+    "name": "Word of Nurturing, Critical",
+    "sourceOrigin": "non_srd",
+    "lexicon": "evolving_mind",
+    "level": 5,
+    "speakingTime": "standard",
+    "rangeFt": 60,
+    "hasReversedForm": true,
+    "normalEffect": {
+      "summary": "Grants Fast Healing 15 to a creature for 5 rounds.",
+      "targetScope": "ally",
+      "saveType": "none",
+      "saveEffect": "none",
+      "allowsSpellResistance": true,
+      "duration": "5 rounds",
+      "effectBundle": {
+        "bundleId": "word_of_nurturing_critical_bundle",
+        "name": "Word of Nurturing, Critical",
+        "category": "trait",
+        "usageMode": "passive",
+        "modifiers": [
+          {
+            "id": "word_of_nurturing_critical_fh",
+            "target": "fast_healing",
+            "value": 15,
+            "type": "untyped"
+          }
+        ],
+        "ruleOverrides": [],
+        "grantedTags": [
+          "truename:word_of_nurturing_critical"
+        ],
+        "immunities": [],
+        "vulnerabilities": [],
+        "energyResistances": {},
+        "activatedAbilities": []
+      },
+      "spellEffectUnits": []
+    },
+    "reversedEffect": {
+      "summary": "Deals 8d6 damage to the target, plus another 8d6 damage at the end of your next turn if you concentrate for 1 round.",
+      "targetScope": "enemy",
+      "saveType": "none",
+      "saveEffect": "none",
+      "allowsSpellResistance": true,
+      "duration": "instantaneous and concentration, up to 1 round",
+      "spellEffectUnits": [
+        {
+          "type": "damage",
+          "unitId": "word_of_nurturing_critical_harm",
+          "targetRole": "primary_target",
+          "dice": "8d6",
+          "damageType": "untyped",
+          "isNonlethal": false,
+          "metamagicScalable": false
+        }
+      ]
+    },
+    "description": "5th-level Evolving Mind utterance granting Fast Healing 15, or dealing 8d6 damage (+8d6 with concentration) when reversed (Tome of Magic)."
+  }
+}

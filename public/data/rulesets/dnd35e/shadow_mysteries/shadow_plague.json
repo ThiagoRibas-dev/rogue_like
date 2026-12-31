@@ -1,0 +1,46 @@
+{
+  "shadow_plague": {
+    "id": "shadow_plague",
+    "name": "Shadow Plague",
+    "sourceOrigin": "non_srd",
+    "category": "master",
+    "level": 8,
+    "pathId": "shadow_calling",
+    "stepIndex": 1,
+    "prerequisiteMysteryId": "summon_umbral_servant",
+    "castingTime": "standard",
+    "rangeType": "medium",
+    "targetScope": "area",
+    "areaRadiusFt": 20,
+    "duration": "1 round/level",
+    "saveType": "ref",
+    "saveEffect": "half",
+    "allowsSpellResistance": false,
+    "description": "Functions as incendiary cloud, creating a billowing cloud of shadowstuff that deals 4d6 cold damage per round (Reflex half; Tome of Magic p. 150).",
+    "spellEffectUnits": [
+      {
+        "type": "spatial_field",
+        "unitId": "shadow_plague_cloud",
+        "targetRole": "area_occupant",
+        "fieldType": "shadow_plague_cloud",
+        "radiusFt": 20,
+        "anchorToCaster": false,
+        "blocksLoS": true,
+        "blocksLoE": false,
+        "obscurementProfile": {
+          "kind": "magical_visual",
+          "closeRangeFt": 5,
+          "closeRangeConcealmentPercent": 20,
+          "distantConcealmentPercent": 50
+        },
+        "hazardDamage": {
+          "dice": "4d6",
+          "damageType": "cold",
+          "saveType": "ref",
+          "saveEffect": "half",
+          "triggerOn": ["enter", "turn_start"]
+        }
+      }
+    ]
+  }
+}

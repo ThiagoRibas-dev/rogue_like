@@ -1,0 +1,43 @@
+{
+  "suppress_weapon": {
+    "id": "suppress_weapon",
+    "name": "Suppress Weapon",
+    "sourceOrigin": "non_srd",
+    "lexicon": "crafted_tool",
+    "level": 3,
+    "speakingTime": "standard",
+    "rangeFt": 30,
+    "hasReversedForm": false,
+    "normalEffect": {
+      "summary": "Prevents a weapon's energy-based special abilities (such as flaming or frost) from dealing extra energy damage for 5 rounds. Adding +5 to the Truespeak DC also suppresses energy burst abilities.",
+      "targetScope": "object",
+      "saveType": "none",
+      "saveEffect": "none",
+      "allowsSpellResistance": false,
+      "duration": "5 rounds",
+      "spellEffectUnits": [
+        {
+          "unitId": "suppress_weapon_overlay",
+          "targetRole": "primary_target",
+          "type": "item_overlay",
+          "targetItemFilter": "weapon",
+          "emitsTargetItemTag": "truename:suppressed_weapon_energy",
+          "effectBundle": {
+            "bundleId": "suppress_weapon_bundle",
+            "name": "Suppress Weapon",
+            "category": "trait",
+            "usageMode": "passive",
+            "modifiers": [],
+            "ruleOverrides": [],
+            "grantedTags": ["truename:suppressed_weapon_energy"],
+            "immunities": [],
+            "vulnerabilities": [],
+            "energyResistances": {},
+            "activatedAbilities": []
+          }
+        }
+      ]
+    },
+    "description": "3rd-level Crafted Tool utterance shutting down a weapon's energy special abilities for 5 rounds (Tome of Magic p. 254)."
+  }
+}

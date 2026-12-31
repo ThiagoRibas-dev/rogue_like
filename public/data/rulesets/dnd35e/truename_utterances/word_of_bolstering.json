@@ -1,0 +1,53 @@
+{
+  "word_of_bolstering": {
+    "id": "word_of_bolstering",
+    "name": "Word of Bolstering",
+    "sourceOrigin": "non_srd",
+    "lexicon": "evolving_mind",
+    "level": 4,
+    "speakingTime": "standard",
+    "rangeFt": 60,
+    "hasReversedForm": true,
+    "normalEffect": {
+      "summary": "Cures 1d6 points of ability damage or ability drain to one ability score.",
+      "targetScope": "ally",
+      "saveType": "none",
+      "saveEffect": "none",
+      "allowsSpellResistance": true,
+      "duration": "instantaneous",
+      "spellEffectUnits": [
+        {
+          "type": "healing",
+          "unitId": "word_of_bolstering_restore",
+          "targetRole": "primary_target",
+          "dice": "1d6",
+          "requiresRangedTouchForHostile": false,
+          "invertsForUndead": false,
+          "isTemporaryHp": false,
+          "metamagicScalable": false
+        }
+      ]
+    },
+    "reversedEffect": {
+      "summary": "Target takes a -1d6 penalty to a chosen physical ability score (Str, Dex, or Con) for 5 rounds (minimum score 1).",
+      "targetScope": "enemy",
+      "saveType": "none",
+      "saveEffect": "none",
+      "allowsSpellResistance": true,
+      "duration": "5 rounds",
+      "spellEffectUnits": [
+        {
+          "type": "ability_harm",
+          "unitId": "word_of_bolstering_weaken",
+          "targetRole": "primary_target",
+          "ability": "str",
+          "harmKind": "penalty",
+          "dice": "1d6",
+          "minimumScore": 1,
+          "metamagicScalable": false
+        }
+      ]
+    },
+    "description": "4th-level Evolving Mind utterance curing 1d6 ability damage/drain, or penalizing a physical ability score by 1d6 when reversed (Tome of Magic)."
+  }
+}

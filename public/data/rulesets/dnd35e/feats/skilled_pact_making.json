@@ -1,0 +1,43 @@
+{
+  "skilled_pact_making": {
+    "id": "skilled_pact_making",
+    "name": "Skilled Pact Making",
+    "sourceOrigin": "third_party",
+    "featCategory": "general",
+    "description": "You gain a +4 bonus on binding checks (Tome of Magic p. 75).",
+    "isFighterBonusFeat": false,
+    "prerequisites": {
+      "type": "and",
+      "children": [
+        {
+          "type": "min_scaling_pool",
+          "poolId": "effective_binder_level",
+          "minValue": 1
+        },
+        {
+          "type": "min_base_save",
+          "save": "will",
+          "minValue": 4
+        }
+      ]
+    },
+    "modifiers": [
+      {
+        "id": "skilled_pact_making_bonus",
+        "target": "pact_binding_check",
+        "value": 4,
+        "type": "untyped"
+      }
+    ],
+    "effectBundle": {
+      "bundleId": "feat_skilled_pact_making",
+      "name": "Skilled Pact Making",
+      "category": "feat",
+      "usageMode": "passive",
+      "grantedTags": [
+        "feat:skilled_pact_making",
+        "pact:skilled_pact_making"
+      ]
+    }
+  }
+}

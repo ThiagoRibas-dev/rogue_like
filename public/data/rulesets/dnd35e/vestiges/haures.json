@@ -1,0 +1,87 @@
+{
+  "haures": {
+    "id": "haures",
+    "name": "Haures",
+    "title": "The Dreaming Duke",
+    "sourceOrigin": "non_srd",
+    "level": 6,
+    "bindingDc": 25,
+    "signDescription": "Your palms are where the backs of your hands should be, as on a rakshasa.",
+    "influenceDescription": "You become eccentric, talking to yourself and imaginary friends, and must not voluntarily enter the area of an illusion you have disbelieved.",
+    "grantedTags": [
+      "vestige:haures",
+      "immune:mind_affecting",
+      "mind_blank",
+      "ignore_difficult_terrain",
+      "move_through_enemies"
+    ],
+    "modifiers": [
+      {
+        "id": "haures_aoo_miss_chance",
+        "target": "miss_chance_vs_aoo",
+        "value": 50,
+        "type": "untyped"
+      }
+    ],
+    "ruleOverrides": [
+      {
+        "id": "haures_incorporeal_movement",
+        "ruleKey": "ignore_difficult_terrain:all",
+        "value": true,
+        "priority": 10
+      }
+    ],
+    "grantedAbilities": [
+      {
+        "abilityId": "major_image",
+        "name": "Major Image",
+        "abilityType": "su",
+        "actionCost": "standard",
+        "cooldownRounds": 5,
+        "rangeFt": 100,
+        "targetScope": "area",
+        "areaRadiusFt": 20,
+        "duration": "concentration + 3 rounds",
+        "saveType": "will",
+        "saveEffect": "negates",
+        "allowsSpellResistance": false,
+        "description": "Creates an illusion at will as major image (caster level equals EBL; Will disbelief; 5-round cooldown).",
+        "spellEffectUnits": [
+          {
+            "type": "spatial_field",
+            "unitId": "haures_major_image_field",
+            "targetRole": "area_occupant",
+            "fieldType": "major_image",
+            "radiusFt": 20,
+            "blocksLoS": true,
+            "blocksLoE": false
+          }
+        ]
+      },
+      {
+        "abilityId": "phantasmal_killer",
+        "name": "Phantasmal Killer",
+        "abilityType": "su",
+        "actionCost": "standard",
+        "cooldownRounds": 5,
+        "rangeFt": 100,
+        "targetScope": "enemy",
+        "duration": "instantaneous",
+        "saveType": "will",
+        "saveEffect": "negates",
+        "allowsSpellResistance": false,
+        "description": "Functions as phantasmal killer with range 10 ft per EBL (Will then Fortitude save; 5-round cooldown).",
+        "spellEffectUnits": [
+          {
+            "type": "damage",
+            "unitId": "haures_phantasmal_killer_dmg",
+            "targetRole": "primary_target",
+            "dice": "3d6",
+            "damageType": "untyped"
+          }
+        ]
+      }
+    ],
+    "description": "6th-level vestige granting Inaccessible Mind, Incorporeal Movement, Major Image, and Phantasmal Killer (Tome of Magic / Pact Magic)."
+  }
+}

@@ -1,0 +1,60 @@
+{
+  "kas": {
+    "id": "kas",
+    "name": "Kas",
+    "title": "The Bloody Handed",
+    "sourceOrigin": "non_srd",
+    "level": 4,
+    "bindingDc": 25,
+    "signDescription": "An angry catlike eye opens in the palm of each of your hands, weeping blood for 10 rounds whenever you use Kas's powers.",
+    "influenceDescription": "You act warm and affectionate toward others, must kill any follower of Vecna or undead creature encountered, and must betray an ally within the first hour of binding.",
+    "grantedTags": [
+      "vestige:kas",
+      "proficiency:bastard_sword",
+      "proficiency:longsword",
+      "proficiency:short_sword",
+      "crit_undead_allowed"
+    ],
+    "modifiers": [
+      {
+        "id": "kas_bluff",
+        "target": "skill:bluff",
+        "value": 4,
+        "type": "competence"
+      },
+      {
+        "id": "kas_fortification",
+        "target": "fortification",
+        "value": 25,
+        "type": "untyped"
+      }
+    ],
+    "ruleOverrides": [],
+    "grantedAbilities": [
+      {
+        "abilityId": "blinding_strike",
+        "name": "Blinding Strike",
+        "abilityType": "su",
+        "actionCost": "free",
+        "cooldownRounds": 0,
+        "rangeFt": 5,
+        "targetScope": "enemy",
+        "duration": "permanent",
+        "saveType": "will",
+        "saveEffect": "negates",
+        "allowsSpellResistance": false,
+        "description": "When you score a critical hit, the target must succeed on a Will save (DC 10 + 1/2 EBL + Cha mod) or be permanently blinded. Affects undead as well.",
+        "spellEffectUnits": [
+          {
+            "type": "condition",
+            "unitId": "kas_blinding_strike_cond",
+            "targetRole": "primary_target",
+            "conditionId": "blinded",
+            "duration": "permanent"
+          }
+        ]
+      }
+    ],
+    "description": "4th-level vestige granting Blinding Strike, +4 Bluff, Kas's Protection (25% fortification / 100% vs undead), Undead Reaper, and Sword Proficiencies (Tome of Magic / Pact Magic)."
+  }
+}

@@ -1,0 +1,53 @@
+{
+  "ronove": {
+    "id": "ronove",
+    "name": "Ronove",
+    "title": "The Iron Maiden",
+    "sourceOrigin": "non_srd",
+    "level": 1,
+    "bindingDc": 15,
+    "specialRequirementDescription": "Ronove's seal must be drawn in the soil under the sky.",
+    "signDescription": "Your face settles into a fixed frown (successful pact) or smile (failed pact) regardless of your actual emotions.",
+    "influenceDescription": "You constantly feel the need to prove your worth and must consume neither food nor beverages (including potions) while bound.",
+    "grantedTags": [
+      "vestige:ronove",
+      "feat:improved_unarmed_strike",
+      "ability:feather_fall"
+    ],
+    "modifiers": [
+      {
+        "id": "ronove_sprint_speed",
+        "target": "speed:land",
+        "value": 10,
+        "type": "enhancement"
+      }
+    ],
+    "ruleOverrides": [],
+    "grantedAbilities": [
+      {
+        "abilityId": "far_hand",
+        "name": "Far Hand",
+        "abilityType": "su",
+        "actionCost": "standard",
+        "cooldownRounds": 5,
+        "rangeFt": 100,
+        "targetScope": "enemy",
+        "duration": "instantaneous",
+        "saveType": "none",
+        "saveEffect": "none",
+        "allowsSpellResistance": false,
+        "description": "Telekinetically manipulate an unattended object (swift action) or push a creature dealing 1d6 force damage and initiating a bull rush (standard action, 5-round cooldown).",
+        "spellEffectUnits": [
+          {
+            "type": "damage",
+            "unitId": "ronove_far_hand_dmg",
+            "targetRole": "primary_target",
+            "dice": "1d6",
+            "damageType": "force"
+          }
+        ]
+      }
+    ],
+    "description": "1st-level vestige granting Cold Iron and Magic Attacks, Far Hand, Feather Fall, Ronove's Fists, and Sprint (+10 ft speed) (Tome of Magic / Pact Magic)."
+  }
+}

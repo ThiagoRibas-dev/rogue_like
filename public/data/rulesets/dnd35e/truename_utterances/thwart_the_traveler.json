@@ -1,0 +1,35 @@
+{
+  "thwart_the_traveler": {
+    "id": "thwart_the_traveler",
+    "name": "Thwart the Traveler",
+    "sourceOrigin": "non_srd",
+    "lexicon": "perfected_map",
+    "level": 3,
+    "speakingTime": "standard",
+    "rangeFt": 100,
+    "areaRadiusFt": 20,
+    "hasReversedForm": false,
+    "normalEffect": {
+      "summary": "Prevents all extradimensional travel in a 20-ft-radius spread for 1 minute as dimensional lock (CL = truenamer level).",
+      "targetScope": "area",
+      "saveType": "none",
+      "saveEffect": "none",
+      "allowsSpellResistance": true,
+      "duration": "1 minute",
+      "spellEffectUnits": [
+        {
+          "unitId": "thwart_the_traveler_field",
+          "targetRole": "area_occupant",
+          "type": "spatial_field",
+          "fieldType": "dimensional_lock",
+          "radiusFt": 20,
+          "anchorToCaster": false,
+          "blocksLoS": false,
+          "blocksLoE": false,
+          "suppressedTags": ["teleportation", "extradimensional", "planar_transit"]
+        }
+      ]
+    },
+    "description": "3rd-level Perfected Map utterance blocking extradimensional travel as dimensional lock (Tome of Magic p. 256)."
+  }
+}

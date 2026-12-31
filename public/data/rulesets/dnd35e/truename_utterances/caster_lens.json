@@ -1,0 +1,87 @@
+{
+  "caster_lens": {
+    "id": "caster_lens",
+    "name": "Caster Lens",
+    "sourceOrigin": "non_srd",
+    "lexicon": "evolving_mind",
+    "level": 4,
+    "speakingTime": "standard",
+    "rangeFt": 60,
+    "hasReversedForm": true,
+    "normalEffect": {
+      "summary": "Increases the target's caster level or manifester level by 2 for 3 rounds across all spellcasting and manifesting classes.",
+      "targetScope": "ally",
+      "saveType": "none",
+      "saveEffect": "none",
+      "allowsSpellResistance": true,
+      "duration": "3 rounds",
+      "effectBundle": {
+        "bundleId": "caster_lens_normal_bundle",
+        "name": "Caster Lens",
+        "category": "trait",
+        "usageMode": "passive",
+        "modifiers": [
+          {
+            "id": "caster_lens_cl_bonus",
+            "target": "caster_level",
+            "value": 2,
+            "type": "untyped"
+          },
+          {
+            "id": "caster_lens_ml_bonus",
+            "target": "manifester_level",
+            "value": 2,
+            "type": "untyped"
+          }
+        ],
+        "ruleOverrides": [],
+        "grantedTags": [
+          "truename:caster_lens"
+        ],
+        "immunities": [],
+        "vulnerabilities": [],
+        "energyResistances": {},
+        "activatedAbilities": []
+      },
+      "spellEffectUnits": []
+    },
+    "reversedEffect": {
+      "summary": "Decreases the target's caster level or manifester level by 2 for 3 rounds across all spellcasting and manifesting classes.",
+      "targetScope": "enemy",
+      "saveType": "none",
+      "saveEffect": "none",
+      "allowsSpellResistance": true,
+      "duration": "3 rounds",
+      "effectBundle": {
+        "bundleId": "caster_lens_reversed_bundle",
+        "name": "Caster Lens (Reversed)",
+        "category": "trait",
+        "usageMode": "passive",
+        "modifiers": [
+          {
+            "id": "caster_lens_cl_penalty",
+            "target": "caster_level",
+            "value": -2,
+            "type": "untyped"
+          },
+          {
+            "id": "caster_lens_ml_penalty",
+            "target": "manifester_level",
+            "value": -2,
+            "type": "untyped"
+          }
+        ],
+        "ruleOverrides": [],
+        "grantedTags": [
+          "truename:caster_lens_reversed"
+        ],
+        "immunities": [],
+        "vulnerabilities": [],
+        "energyResistances": {},
+        "activatedAbilities": []
+      },
+      "spellEffectUnits": []
+    },
+    "description": "4th-level Evolving Mind utterance boosting or reducing caster/manifester level by 2 (Tome of Magic)."
+  }
+}

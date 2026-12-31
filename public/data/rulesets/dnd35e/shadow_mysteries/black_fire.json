@@ -1,0 +1,38 @@
+{
+  "black_fire": {
+    "id": "black_fire",
+    "name": "Black Fire",
+    "sourceOrigin": "non_srd",
+    "category": "apprentice",
+    "level": 2,
+    "pathId": "dark_terrain",
+    "stepIndex": 1,
+    "prerequisiteMysteryId": "carpet_of_shadow",
+    "castingTime": "standard",
+    "rangeType": "close",
+    "targetScope": "area",
+    "areaRadiusFt": 10,
+    "duration": "1 round/level",
+    "saveType": "ref",
+    "saveEffect": "negates",
+    "allowsSpellResistance": true,
+    "description": "Ignites a shapeable curtain of cold black flame dealing 1d6 cold damage per two caster levels to creatures entering or starting turns in affected squares (Ref negates; Tome of Magic p. 142).",
+    "spellEffectUnits": [
+      {
+        "type": "spatial_field",
+        "unitId": "black_fire_field",
+        "targetRole": "area_occupant",
+        "fieldType": "black_fire",
+        "radiusFt": 10,
+        "anchorToCaster": false,
+        "hazardDamage": {
+          "dice": "1d6",
+          "damageType": "cold",
+          "saveType": "ref",
+          "saveEffect": "negates",
+          "triggerOn": ["enter", "turn_start"]
+        }
+      }
+    ]
+  }
+}

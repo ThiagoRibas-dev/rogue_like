@@ -1,0 +1,50 @@
+{
+  "consume_essence": {
+    "id": "consume_essence",
+    "name": "Consume Essence",
+    "sourceOrigin": "non_srd",
+    "category": "master",
+    "level": 9,
+    "pathId": "ebon_walls",
+    "stepIndex": 2,
+    "prerequisiteMysteryId": "tomb_of_night",
+    "castingTime": "standard",
+    "rangeType": "touch",
+    "targetScope": "enemy",
+    "duration": "instantaneous",
+    "saveType": "will",
+    "saveEffect": "negates",
+    "allowsSpellResistance": true,
+    "description": "Peels away the target's shadow; on a failed Will save the target dies, immediately returning to life as a dark creature under your control for 1 round/level before dying again (Tome of Magic p. 143).",
+    "spellEffectUnits": [
+      {
+        "type": "save_or_die",
+        "unitId": "consume_essence_death",
+        "targetRole": "primary_target",
+        "savingThrow": {
+          "saveType": "will",
+          "effect": "negates"
+        },
+        "onFailOutcome": "dead"
+      },
+      {
+        "type": "condition",
+        "unitId": "consume_essence_control",
+        "targetRole": "primary_target",
+        "savingThrow": {
+          "saveType": "will",
+          "effect": "negates"
+        },
+        "conditionId": "dominated",
+        "duration": "1 round/level",
+        "durationRoundsScaling": {
+          "baseValue": 0,
+          "perCL": 1,
+          "clStepInterval": 1,
+          "startAboveCL": 0,
+          "minCap": 1
+        }
+      }
+    ]
+  }
+}

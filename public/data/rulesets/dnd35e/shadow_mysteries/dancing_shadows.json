@@ -1,0 +1,53 @@
+{
+  "dancing_shadows": {
+    "id": "dancing_shadows",
+    "name": "Dancing Shadows",
+    "sourceOrigin": "non_srd",
+    "category": "apprentice",
+    "level": 3,
+    "pathId": "shutters_and_clouds",
+    "stepIndex": 2,
+    "prerequisiteMysteryId": "shadow_skin",
+    "castingTime": "standard",
+    "rangeType": "touch",
+    "targetScope": "ally",
+    "duration": "1 round/level",
+    "saveType": "will",
+    "saveEffect": "negates",
+    "allowsSpellResistance": true,
+    "description": "Grants 1 creature per 5 levels concealment (20% miss chance), or total concealment (50% miss chance) when cast on a single subject; defeated by true seeing/truth revealed but not see invisibility/piercing sight (Tome of Magic p. 143).",
+    "spellEffectUnits": [
+      {
+        "type": "stat_bundle",
+        "unitId": "dancing_shadows_concealment_unit",
+        "targetRole": "primary_target",
+        "savingThrow": {
+          "saveType": "will",
+          "effect": "harmless"
+        },
+        "effectBundle": {
+          "bundleId": "dancing_shadows_bundle",
+          "name": "Dancing Shadows",
+          "category": "trait",
+          "usageMode": "passive",
+          "modifiers": [
+            {
+              "id": "dancing_shadows_miss_chance",
+              "target": "miss_chance",
+              "value": 50,
+              "type": "circumstance"
+            }
+          ],
+          "ruleOverrides": [],
+          "grantedTags": [
+            "shadow:dancing_shadows"
+          ],
+          "immunities": [],
+          "vulnerabilities": [],
+          "energyResistances": {},
+          "activatedAbilities": []
+        }
+      }
+    ]
+  }
+}

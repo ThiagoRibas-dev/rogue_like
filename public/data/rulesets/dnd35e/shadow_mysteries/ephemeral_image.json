@@ -1,0 +1,56 @@
+{
+  "ephemeral_image": {
+    "id": "ephemeral_image",
+    "name": "Ephemeral Image",
+    "sourceOrigin": "non_srd",
+    "category": "master",
+    "level": 7,
+    "pathId": "dark_metamorphosis",
+    "stepIndex": 0,
+    "castingTime": "standard",
+    "rangeType": "medium",
+    "targetScope": "self",
+    "duration": "1 min/level",
+    "saveType": "none",
+    "saveEffect": "none",
+    "allowsSpellResistance": false,
+    "description": "Projects a hazy shadow duplicate of yourself functioning as project image; the image gains concealment unless in direct sunlight or daylight (Tome of Magic p. 145).",
+    "spellEffectUnits": [
+      {
+        "type": "decoy_pool",
+        "unitId": "ephemeral_image_decoy",
+        "targetRole": "caster",
+        "countDice": "1",
+        "maxCount": 1,
+        "piercedByVisualSight": false
+      },
+      {
+        "type": "stat_bundle",
+        "unitId": "ephemeral_image_concealment",
+        "targetRole": "caster",
+        "effectBundle": {
+          "bundleId": "ephemeral_image_bundle",
+          "name": "Ephemeral Image",
+          "category": "trait",
+          "usageMode": "passive",
+          "modifiers": [
+            {
+              "id": "ephemeral_image_miss_chance",
+              "target": "miss_chance",
+              "value": 20,
+              "type": "untyped"
+            }
+          ],
+          "ruleOverrides": [],
+          "grantedTags": [
+            "shadow:ephemeral_image"
+          ],
+          "immunities": [],
+          "vulnerabilities": [],
+          "energyResistances": {},
+          "activatedAbilities": []
+        }
+      }
+    ]
+  }
+}

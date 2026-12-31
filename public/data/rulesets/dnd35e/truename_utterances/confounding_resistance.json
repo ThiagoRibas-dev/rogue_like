@@ -1,0 +1,74 @@
+{
+  "confounding_resistance": {
+    "id": "confounding_resistance",
+    "name": "Confounding Resistance",
+    "sourceOrigin": "non_srd",
+    "lexicon": "evolving_mind",
+    "level": 4,
+    "speakingTime": "standard",
+    "rangeFt": 60,
+    "hasReversedForm": true,
+    "normalEffect": {
+      "summary": "For 5 rounds, whenever the target succeeds on a saving throw against an effect with a partial or half effect on a save, the target negates the effect completely.",
+      "targetScope": "ally",
+      "saveType": "none",
+      "saveEffect": "none",
+      "allowsSpellResistance": true,
+      "duration": "5 rounds",
+      "effectBundle": {
+        "bundleId": "confounding_resistance_normal_bundle",
+        "name": "Confounding Resistance",
+        "category": "trait",
+        "usageMode": "passive",
+        "modifiers": [],
+        "ruleOverrides": [],
+        "grantedTags": [
+          "truename:confounding_resistance"
+        ],
+        "immunities": [],
+        "vulnerabilities": [],
+        "energyResistances": {},
+        "activatedAbilities": []
+      },
+      "spellEffectUnits": []
+    },
+    "reversedEffect": {
+      "summary": "Degrades improved evasion to evasion, suppresses evasion, or imposes a -2 penalty on saving throws if the target has neither.",
+      "targetScope": "enemy",
+      "saveType": "none",
+      "saveEffect": "none",
+      "allowsSpellResistance": true,
+      "duration": "5 rounds",
+      "effectBundle": {
+        "bundleId": "confounding_resistance_reversed_bundle",
+        "name": "Confounding Resistance (Reversed)",
+        "category": "trait",
+        "usageMode": "passive",
+        "modifiers": [
+          {
+            "id": "confounding_resistance_save_penalty",
+            "target": "saves",
+            "value": -2,
+            "type": "untyped",
+            "condition": {
+              "selfTagsNone": [
+                "ability:evasion",
+                "ability:improved_evasion"
+              ]
+            }
+          }
+        ],
+        "ruleOverrides": [],
+        "grantedTags": [
+          "truename:confounding_resistance_reversed"
+        ],
+        "immunities": [],
+        "vulnerabilities": [],
+        "energyResistances": {},
+        "activatedAbilities": []
+      },
+      "spellEffectUnits": []
+    },
+    "description": "4th-level Evolving Mind utterance turning partial saves into total negation, or stripping evasion / penalizing saves (Tome of Magic)."
+  }
+}

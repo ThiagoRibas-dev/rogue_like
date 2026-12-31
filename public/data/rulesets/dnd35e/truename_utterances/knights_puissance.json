@@ -1,0 +1,75 @@
+{
+  "knights_puissance": {
+    "id": "knights_puissance",
+    "name": "Knight's Puissance",
+    "sourceOrigin": "non_srd",
+    "lexicon": "evolving_mind",
+    "level": 1,
+    "speakingTime": "standard",
+    "rangeFt": 60,
+    "hasReversedForm": true,
+    "normalEffect": {
+      "summary": "Grants the target a +2 bonus on attack rolls for 5 rounds.",
+      "targetScope": "ally",
+      "saveType": "none",
+      "saveEffect": "none",
+      "allowsSpellResistance": true,
+      "duration": "5 rounds",
+      "effectBundle": {
+        "bundleId": "knights_puissance_normal_bundle",
+        "name": "Knight's Puissance",
+        "category": "trait",
+        "usageMode": "passive",
+        "modifiers": [
+          {
+            "id": "knights_puissance_atk_bonus",
+            "target": "attack",
+            "value": 2,
+            "type": "untyped"
+          }
+        ],
+        "ruleOverrides": [],
+        "grantedTags": [
+          "truename:knights_puissance"
+        ],
+        "immunities": [],
+        "vulnerabilities": [],
+        "energyResistances": {},
+        "activatedAbilities": []
+      },
+      "spellEffectUnits": []
+    },
+    "reversedEffect": {
+      "summary": "Imposes a -2 penalty on attack rolls for 5 rounds.",
+      "targetScope": "enemy",
+      "saveType": "none",
+      "saveEffect": "none",
+      "allowsSpellResistance": true,
+      "duration": "5 rounds",
+      "effectBundle": {
+        "bundleId": "knights_puissance_reversed_bundle",
+        "name": "Knight's Puissance (Reversed)",
+        "category": "trait",
+        "usageMode": "passive",
+        "modifiers": [
+          {
+            "id": "knights_puissance_atk_penalty",
+            "target": "attack",
+            "value": -2,
+            "type": "untyped"
+          }
+        ],
+        "ruleOverrides": [],
+        "grantedTags": [
+          "truename:knights_puissance_reversed"
+        ],
+        "immunities": [],
+        "vulnerabilities": [],
+        "energyResistances": {},
+        "activatedAbilities": []
+      },
+      "spellEffectUnits": []
+    },
+    "description": "1st-level Evolving Mind utterance granting +2 attack rolls or imposing -2 attack rolls when reversed (Tome of Magic)."
+  }
+}

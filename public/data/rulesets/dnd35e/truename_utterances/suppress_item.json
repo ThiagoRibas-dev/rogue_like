@@ -1,0 +1,38 @@
+{
+  "suppress_item": {
+    "id": "suppress_item",
+    "name": "Suppress Item",
+    "sourceOrigin": "non_srd",
+    "lexicon": "crafted_tool",
+    "level": 4,
+    "speakingTime": "standard",
+    "rangeFt": 60,
+    "hasReversedForm": false,
+    "normalEffect": {
+      "summary": "Prevents all magical properties of one magic item from functioning while you concentrate (up to 5 rounds) and keep it within 60 ft. Otherwise functions as dispel magic targeting a magic item.",
+      "targetScope": "object",
+      "saveType": "none",
+      "saveEffect": "none",
+      "allowsSpellResistance": false,
+      "duration": "1 round, or concentration, up to 5 rounds",
+      "spellEffectUnits": [
+        {
+          "unitId": "suppress_item_dispel",
+          "targetRole": "primary_target",
+          "type": "dispel",
+          "maxCasterLevelBonus": 10,
+          "revokesPathPrefix": "item:",
+          "ignoresUndispellable": false
+        },
+        {
+          "unitId": "suppress_item_overlay",
+          "targetRole": "primary_target",
+          "type": "item_overlay",
+          "targetItemFilter": "item",
+          "emitsTargetItemTag": "truename:suppressed_item"
+        }
+      ]
+    },
+    "description": "4th-level Crafted Tool utterance temporarily suppressing a single magic item's properties (Tome of Magic p. 254)."
+  }
+}

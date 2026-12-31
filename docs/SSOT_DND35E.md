@@ -13,7 +13,7 @@
 - [D&D 3.5e: Combat, Maneuvers & Damage (1 files)](#d-d-3-5e-combat-maneuvers-damage)
 - [D&D 3.5e: Companions, Leadership & Mounts (14 files)](#d-d-3-5e-companions-leadership-mounts)
 - [D&D 3.5e: Constants, Protocol Keys & Registries (1 files)](#d-d-3-5e-constants-protocol-keys-registries)
-- [D&D 3.5e: Content Loading & Validation (1 files)](#d-d-3-5e-content-loading-validation)
+- [D&D 3.5e: Content Loading & Validation (2 files)](#d-d-3-5e-content-loading-validation)
 - [D&D 3.5e: Declarative Wish / Miracle / Reality Revision (2 files)](#d-d-3-5e-declarative-wish-miracle-reality-revision)
 - [D&D 3.5e: Effect Permanence, Dismissal & Trigger-Release (1 files)](#d-d-3-5e-effect-permanence-dismissal-trigger-release)
 - [D&D 3.5e: Equipment, Materials & Crafting (1 files)](#d-d-3-5e-equipment-materials-crafting)
@@ -257,11 +257,12 @@
 
 ## D&D 3.5e: Content Loading & Validation
 
-**Modules in this domain:** 1
+**Modules in this domain:** 2
 
 | File | Tier | Responsibility | Canonical Entry Points | Ownership Boundary (Includes / Excludes) | Anti-Patterns |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | `src/rulesets/dnd35e/system_content_maneuver_ids.ts` | `tier2_cartridge` | Canonical D&D 3.5e Martial Maneuver ID catalog imported by system_content_files.ts. | `MANEUVER_IDS` | **Includes:** Alphabetical array of maneuver JSON IDs loaded by system_content_files.ts.<br>**Excludes:** Maneuver schema validation or combat initiation logic. | • Do not hardcode maneuver IDs in runtime resolvers outside system_content_maneuver_ids.ts. |
+| `src/rulesets/dnd35e/system_content_tom_ids.ts` | `tier2_cartridge` | Canonical D&D 3.5e Tome of Magic ID catalogs (Vestiges, Shadow Mysteries, Truename Utterances) imported by system_content_files.ts. | `VESTIGE_IDS`, `SHADOW_MYSTERY_IDS`, `TRUENAME_UTTERANCE_IDS` | **Includes:** VESTIGE_IDS, SHADOW_MYSTERY_IDS, and TRUENAME_UTTERANCE_IDS string registries.<br>**Excludes:** Schema validation or pact/shadow/truename runtime resolution. | • Do not hardcode Tome of Magic IDs in runtime resolvers outside system_content_tom_ids.ts. |
 
 ## D&D 3.5e: Declarative Wish / Miracle / Reality Revision
 

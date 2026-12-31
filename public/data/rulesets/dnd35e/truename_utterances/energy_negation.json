@@ -1,0 +1,86 @@
+{
+  "energy_negation": {
+    "id": "energy_negation",
+    "name": "Energy Negation",
+    "sourceOrigin": "non_srd",
+    "lexicon": "evolving_mind",
+    "level": 3,
+    "speakingTime": "standard",
+    "rangeFt": 60,
+    "hasReversedForm": true,
+    "normalEffect": {
+      "summary": "Grants the target resistance 10 to one chosen energy type (acid, cold, electricity, fire, or sonic) for 5 rounds.",
+      "targetScope": "ally",
+      "saveType": "none",
+      "saveEffect": "none",
+      "allowsSpellResistance": true,
+      "duration": "5 rounds",
+      "spellEffectUnits": [
+        {
+          "type": "stat_bundle",
+          "unitId": "energy_negation_resist",
+          "targetRole": "primary_target",
+          "effectBundle": {
+            "bundleId": "energy_negation_normal_bundle",
+            "name": "Energy Negation",
+            "category": "trait",
+            "usageMode": "passive",
+            "modifiers": [],
+            "ruleOverrides": [],
+            "grantedTags": [
+              "truename:energy_negation"
+            ],
+            "immunities": [],
+            "vulnerabilities": [],
+            "energyResistances": {},
+            "activatedAbilities": []
+          },
+          "chosenEnergyResistance": {
+            "tiers": [
+              {
+                "minCl": 1,
+                "value": 10
+              }
+            ],
+            "mode": "resistance",
+            "defaultElement": "fire",
+            "allowedElements": [
+              "acid",
+              "cold",
+              "electricity",
+              "fire",
+              "sonic"
+            ]
+          }
+        }
+      ]
+    },
+    "reversedEffect": {
+      "summary": "Imbues the target's skin with acid, cold, electricity, or fire, dealing 2d6 points of energy damage each round for 5 rounds.",
+      "targetScope": "enemy",
+      "saveType": "none",
+      "saveEffect": "none",
+      "allowsSpellResistance": true,
+      "duration": "5 rounds",
+      "spellEffectUnits": [
+        {
+          "type": "damage",
+          "unitId": "energy_negation_burn",
+          "targetRole": "primary_target",
+          "dice": "2d6",
+          "damageType": "fire",
+          "isNonlethal": false,
+          "metamagicScalable": false,
+          "ongoingBurnOnFailedSave": {
+            "damageDice": "2d6",
+            "damageType": "fire",
+            "durationRounds": 5,
+            "statusId": "burning",
+            "displayName": "Energy Negation (Reversed)"
+          }
+        }
+      ]
+    },
+    "description": "3rd-level Evolving Mind utterance granting energy resistance 10, or dealing 2d6 energy damage per round when reversed (Tome of Magic)."
+  }
+}

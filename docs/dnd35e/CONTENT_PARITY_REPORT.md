@@ -4,17 +4,17 @@
 
 ## 1. Executive Summary
 
-- **Ruleset files scanned:** **2038** JSON files across **21** subdirectories + **12** top-level files (`public/data/rulesets/dnd35e/`).
-- **Units evaluated:** **2796** (class `featureDetails` entries scored individually).
-- **Actionable findings (raw):** **65** (**65** allowlisted deferred/narrative, **0** unallowlisted blocking)
+- **Ruleset files scanned:** **2245** JSON files across **21** subdirectories + **12** top-level files (`public/data/rulesets/dnd35e/`).
+- **Units evaluated:** **3118** (class `featureDetails` entries scored individually).
+- **Actionable findings (raw):** **56** (**56** allowlisted deferred/narrative, **0** unallowlisted blocking)
 - **Campaigns scanned:** **5** (`default`, `dnd35e-crypt`, `megacampaign`, `realms-of-shroudgarde`, `shroudgarde`) — **34** drift records across Tiers A–C (**0** blocking Tier A + Tier C).
 
 ### Classification Totals (Unit-Level)
 
 | Classification | Units |
 | --- | ---: |
-| `wired` | 2612 |
-| `prose-only` | 65 |
+| `wired` | 2943 |
+| `prose-only` | 56 |
 | `tag-or-schema-mismatch` | 0 |
 | `missing-reference` | 0 |
 | `intentionally-narrative` | 119 |
@@ -23,7 +23,7 @@
 
 | Remediation Triage | Findings |
 | --- | ---: |
-| Pure JSON Fixes (`json-only`) | 64 |
+| Pure JSON Fixes (`json-only`) | 55 |
 | Engine Primitive Gaps (`engine-primitive-gap`) | 0 |
 | Schema & Tag Alignment (`schema-or-tag-alignment`) | 0 |
 | Cross-Campaign Drift (`cross-campaign-drift`) | 0 |
@@ -33,7 +33,7 @@
 
 | Registry / File | Files | Units | `wired` | `prose-only` | `tag-or-schema-mismatch` | `missing-reference` | `intentionally-narrative` |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| `classes` | 66 | 689 | 565 | 65 | 0 | 0 | 59 |
+| `classes` | 81 | 819 | 704 | 56 | 0 | 0 | 59 |
 | `command_authority.json` | 1 | 5 | 5 | 0 | 0 | 0 | 0 |
 | `conditions` | 48 | 48 | 48 | 0 | 0 | 0 | 0 |
 | `crafting_rules.json` | 1 | 1 | 1 | 0 | 0 | 0 | 0 |
@@ -44,7 +44,7 @@
 | `domains` | 22 | 22 | 20 | 0 | 0 | 0 | 2 |
 | `effects.json` | 1 | 6 | 6 | 0 | 0 | 0 | 0 |
 | `familiars.json` | 1 | 2 | 2 | 0 | 0 | 0 | 0 |
-| `feats` | 370 | 370 | 367 | 0 | 0 | 0 | 3 |
+| `feats` | 385 | 385 | 382 | 0 | 0 | 0 | 3 |
 | `item_enhancements.json` | 1 | 38 | 38 | 0 | 0 | 0 | 0 |
 | `items` | 308 | 308 | 254 | 0 | 0 | 0 | 54 |
 | `leadership.json` | 1 | 2 | 2 | 0 | 0 | 0 | 0 |
@@ -54,7 +54,7 @@
 | `races` | 179 | 179 | 179 | 0 | 0 | 0 | 0 |
 | `reincarnate_tables.json` | 1 | 1 | 1 | 0 | 0 | 0 | 0 |
 | `settlement_categories.json` | 1 | 8 | 8 | 0 | 0 | 0 | 0 |
-| `shadow_mysteries` | 3 | 3 | 3 | 0 | 0 | 0 | 0 |
+| `shadow_mysteries` | 69 | 69 | 69 | 0 | 0 | 0 | 0 |
 | `skill_tricks` | 1 | 1 | 1 | 0 | 0 | 0 | 0 |
 | `skills` | 56 | 56 | 55 | 0 | 0 | 0 | 1 |
 | `soulmelds` | 4 | 4 | 4 | 0 | 0 | 0 | 0 |
@@ -64,8 +64,8 @@
 | `status.json` | 1 | 43 | 43 | 0 | 0 | 0 | 0 |
 | `subtypes` | 25 | 25 | 25 | 0 | 0 | 0 | 0 |
 | `templates` | 16 | 16 | 16 | 0 | 0 | 0 | 0 |
-| `truename_utterances` | 3 | 3 | 3 | 0 | 0 | 0 | 0 |
-| `vestiges` | 2 | 2 | 2 | 0 | 0 | 0 | 0 |
+| `truename_utterances` | 65 | 65 | 65 | 0 | 0 | 0 | 0 |
+| `vestiges` | 51 | 51 | 51 | 0 | 0 | 0 | 0 |
 
 ## 3. Phase 65 Milestone Backlog Overview (`M236`–`M251`)
 
@@ -73,7 +73,7 @@
 | --- | --- | ---: | ---: | ---: | ---: | ---: |
 | **M236** | Foundation Taxonomy, Domains, Deities & Ruleset Tables | 0 | 0 | 0 | 0 | 0 |
 | **M237** | Core 11 PHB Classes Parity | 0 | 0 | 0 | 0 | 0 |
-| **M238** | Non-PHB Base Classes Parity | 38 | 0 | 0 | 38 | 0 |
+| **M238** | Non-PHB Base Classes Parity | 29 | 0 | 0 | 29 | 0 |
 | **M239** | Prestige Classes Parity | 27 | 0 | 0 | 26 | 1 |
 | **M240** | Humanoid Races Parity | 0 | 0 | 0 | 0 | 0 |
 | **M241** | Non-Dragon Monster Races Parity | 0 | 0 | 0 | 0 | 0 |
@@ -98,11 +98,11 @@ _0 automated findings — perform manual SRD spot-check during milestone audit._
 
 _0 automated findings — perform manual SRD spot-check during milestone audit._
 
-### M238 — Non-PHB Base Classes Parity (38 findings)
+### M238 — Non-PHB Base Classes Parity (29 findings)
 
-#### Pure JSON Fixes (38)
+#### Pure JSON Fixes (29)
 
-<details><summary>Show all 38 pure json fixes findings</summary>
+<details><summary>Show all 29 pure json fixes findings</summary>
 
 | Entry | Classification | Confidence | Code | Details |
 | --- | --- | --- | --- | --- |
@@ -115,7 +115,6 @@ _0 automated findings — perform manual SRD spot-check during milestone audit._
 | `classes/beguiler.cloaked_casting_sr_2` | `prose-only` | `high` | `prose_only_feature` | Class feature "beguiler.cloaked_casting_sr_2" describes mechanics (numeric_modifier) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `+2 caster level check to overcome SR against targets denied Dexterity to AC.`)* |
 | `classes/beguiler.surprise_casting` | `prose-only` | `high` | `prose_only_feature` | Class feature "beguiler.surprise_casting" describes mechanics (bonus_or_penalty, combat_maneuver, action_economy) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Feint as a standard action to deny target Dexterity bonus against your next spel`)* |
 | `classes/beguiler.surprise_casting_move` | `prose-only` | `high` | `prose_only_feature` | Class feature "beguiler.surprise_casting_move" describes mechanics (combat_maneuver, action_economy) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Feint as a move action for Surprise Casting.`)* |
-| `classes/binder.binder_bonus_feat` | `prose-only` | `high` | `prose_only_feature` | Class feature "binder.binder_bonus_feat" describes mechanics (bonus_or_penalty) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Gains a bonus feat from the Binder bonus feat list.`)* |
 | `classes/duskblade.arcane_attunement` | `prose-only` | `high` | `prose_only_feature` | Class feature "duskblade.arcane_attunement" describes mechanics (usage_cadence) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Use minor utility SLAs 3 + Int modifier times per day.`)* |
 | `classes/duskblade.quick_cast` | `prose-only` | `high` | `prose_only_feature` | Class feature "duskblade.quick_cast" describes mechanics (action_economy) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Cast one spell per use as a swift action.`)* |
 | `classes/duskblade.spell_power_2` | `prose-only` | `high` | `prose_only_feature` | Class feature "duskblade.spell_power_2" describes mechanics (numeric_modifier, bonus_or_penalty) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `+2 bonus on checks to overcome SR after a successful melee hit.`)* |
@@ -128,7 +127,6 @@ _0 automated findings — perform manual SRD spot-check during milestone audit._
 | `classes/incarnate.perfect_meldshaper` | `prose-only` | `high` | `prose_only_feature` | Class feature "incarnate.perfect_meldshaper" describes mechanics (usage_cadence) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Once per day treat all soulmelds as invested at maximum capacity.`)* |
 | `classes/incarnate.rapid_meldshaping` | `prose-only` | `high` | `prose_only_feature` | Class feature "incarnate.rapid_meldshaping" describes mechanics (action_economy) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Unshape and reshape one soulmeld as a full-round action.`)* |
 | `classes/jesterbase.jesters_performance` | `prose-only` | `high` | `prose_only_feature` | Class feature "jesterbase.jesters_performance" describes mechanics (usage_cadence) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Use Perform checks to produce magical effects once per day per Jester level.`)* |
-| `classes/shadowcaster.fundamentals_of_shadow` | `prose-only` | `high` | `prose_only_feature` | Class feature "shadowcaster.fundamentals_of_shadow" describes mechanics (dc_check, usage_cadence) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Begins with three 0-level supernatural fundamentals (3/day each, DC 10 + Cha mod`)* |
 | `classes/soulborn.incarnum_defense` | `prose-only` | `high` | `prose_only_feature` | Class feature "soulborn.incarnum_defense" describes mechanics (immunity, bonus_or_penalty) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Gain an alignment-keyed immunity (fear for LG, paralysis for CG, exhaustion for`)* |
 | `classes/soulborn.share_incarnum_defense` | `prose-only` | `high` | `prose_only_feature` | Class feature "soulborn.share_incarnum_defense" describes mechanics (immunity) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Share your Incarnum Defense immunity with adjacent allies.`)* |
 | `classes/soulknife.bladewind` | `prose-only` | `high` | `prose_only_feature` | Class feature "soulknife.bladewind" describes mechanics (bonus_or_penalty, action_economy) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Strike all adjacent foes with a mind blade at your highest base attack bonus as`)* |
@@ -137,13 +135,6 @@ _0 automated findings — perform manual SRD spot-check during milestone audit._
 | `classes/spellthief.steal_spell_grace` | `prose-only` | `high` | `prose_only_feature` | Class feature "spellthief.steal_spell_grace" describes mechanics (dice_expression, saving_throw, bonus_or_penalty, combat_rule) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Sacrifice 1d6 Sneak Attack damage to borrow a target's spell-related saving thro`)* |
 | `classes/totemist.rebind_totem_soulmeld` | `prose-only` | `high` | `prose_only_feature` | Class feature "totemist.rebind_totem_soulmeld" describes mechanics (usage_cadence, action_economy) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `As a full-round action once per day, unbind your Totem soulmeld and bind another`)* |
 | `classes/totemist.totem_chakra_bind` | `prose-only` | `high` | `prose_only_feature` | Class feature "totemist.totem_chakra_bind" describes mechanics (numeric_modifier) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Unlock your Totem chakra bind (does not occupy a magic item slot) and increase t`)* |
-| `classes/truenamer.bonus_recitation_feat` | `prose-only` | `high` | `prose_only_feature` | Class feature "truenamer.bonus_recitation_feat" describes mechanics (bonus_or_penalty) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Gains a bonus Recitation feat at 8th and 15th level.`)* |
-| `classes/truenamer.knowledge_focus` | `prose-only` | `high` | `prose_only_feature` | Class feature "truenamer.knowledge_focus" describes mechanics (numeric_modifier, bonus_or_penalty) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Gains a permanent +3 bonus on a chosen Knowledge skill.`)* |
-| `classes/truenamer.known_personal_truename` | `prose-only` | `high` | `prose_only_feature` | Class feature "truenamer.known_personal_truename" describes mechanics (numeric_modifier, dc_check, bonus_or_penalty) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Knows their own personal truename (+4 bonus on Truespeak checks to speak it, DC`)* |
-| `classes/truenamer.see_the_named` | `prose-only` | `high` | `prose_only_feature` | Class feature "truenamer.see_the_named" describes mechanics (usage_cadence) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Once per day can scry on a creature whose personal truename is known via a Trues`)* |
-| `classes/truenamer.sending_truename` | `prose-only` | `high` | `prose_only_feature` | Class feature "truenamer.sending_truename" describes mechanics (dc_check, usage_cadence) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Three times per day can contact a known personal truename via a Truespeak check`)* |
-| `classes/truenamer.speak_unto_the_masses` | `prose-only` | `high` | `prose_only_feature` | Class feature "truenamer.speak_unto_the_masses" describes mechanics (numeric_modifier, speed_or_range) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Affects multiple creatures of the same type within 30 ft (+2 DC per extra creatu`)* |
-| `classes/truenamer.truename_research` | `prose-only` | `high` | `prose_only_feature` | Class feature "truenamer.truename_research" describes mechanics (bonus_or_penalty) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Gains Truename Research as a bonus feat at 6th level.`)* |
 
 </details>
 
@@ -305,7 +296,6 @@ _None detected._
 
 | Target Milestone | Allowlisted Deferred Entries |
 | --- | ---: |
-| `M255.2` | 9 |
 | `M255.3` | 11 |
 | `M255.4` | 3 |
 | `M256` | 42 |

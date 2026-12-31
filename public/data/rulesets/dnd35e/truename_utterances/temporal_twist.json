@@ -1,0 +1,63 @@
+{
+  "temporal_twist": {
+    "id": "temporal_twist",
+    "name": "Temporal Twist",
+    "sourceOrigin": "non_srd",
+    "lexicon": "evolving_mind",
+    "level": 2,
+    "speakingTime": "standard",
+    "rangeFt": 60,
+    "hasReversedForm": true,
+    "normalEffect": {
+      "summary": "Target may immediately make one melee or ranged attack (does not stack with other extra-attack effects in the same round).",
+      "targetScope": "ally",
+      "saveType": "none",
+      "saveEffect": "none",
+      "allowsSpellResistance": true,
+      "duration": "instantaneous",
+      "effectBundle": {
+        "bundleId": "temporal_twist_normal_bundle",
+        "name": "Temporal Twist",
+        "category": "trait",
+        "usageMode": "passive",
+        "modifiers": [
+          {
+            "id": "temporal_twist_extra_attack",
+            "target": "extra_full_bab_attacks",
+            "value": 1,
+            "type": "haste"
+          }
+        ],
+        "ruleOverrides": [],
+        "grantedTags": [
+          "truename:temporal_twist"
+        ],
+        "immunities": [],
+        "vulnerabilities": [],
+        "energyResistances": {},
+        "activatedAbilities": []
+      },
+      "spellEffectUnits": []
+    },
+    "reversedEffect": {
+      "summary": "Target must succeed on a Will save or be dazed for 1 round.",
+      "targetScope": "enemy",
+      "saveType": "will",
+      "saveEffect": "negates",
+      "allowsSpellResistance": true,
+      "duration": "1 round",
+      "spellEffectUnits": [
+        {
+          "type": "condition",
+          "unitId": "temporal_twist_dazed",
+          "targetRole": "primary_target",
+          "conditionId": "dazed",
+          "duration": "1 round",
+          "eachRoundSaveRetry": false,
+          "curesConditions": []
+        }
+      ]
+    },
+    "description": "2nd-level Evolving Mind utterance granting an immediate single attack, or dazing a foe for 1 round when reversed (Tome of Magic)."
+  }
+}

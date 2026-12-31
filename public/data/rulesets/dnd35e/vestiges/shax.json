@@ -1,0 +1,102 @@
+{
+  "shax": {
+    "id": "shax",
+    "name": "Shax",
+    "title": "Sea Sister",
+    "sourceOrigin": "non_srd",
+    "level": 6,
+    "bindingDc": 26,
+    "specialRequirementDescription": "Must draw Shax's seal within sight of a pond, stream, or larger body of water.",
+    "signDescription": "A scar runs around the circumference of your neck as though your head had been lopped off and reattached.",
+    "influenceDescription": "You become possessive and stingy about territory and must demand compensation or tax for any service or use of your territory.",
+    "grantedTags": [
+      "vestige:shax",
+      "immune:electricity",
+      "trait:natural_swimmer"
+    ],
+    "modifiers": [
+      {
+        "id": "shax_swim_racial",
+        "target": "skill:swim",
+        "value": 8,
+        "type": "racial"
+      }
+    ],
+    "ruleOverrides": [
+      {
+        "id": "shax_swim_take10",
+        "ruleKey": "allow_take10_under_stress",
+        "value": true,
+        "priority": 10,
+        "condition": {
+          "effectTagsAny": [
+            "skill:swim"
+          ]
+        }
+      }
+    ],
+    "grantedAbilities": [
+      {
+        "abilityId": "freedom_of_movement",
+        "name": "Freedom of Movement",
+        "abilityType": "su",
+        "actionCost": "swift",
+        "cooldownRounds": 5,
+        "rangeFt": 0,
+        "targetScope": "self",
+        "duration": "1 round",
+        "saveType": "none",
+        "saveEffect": "none",
+        "allowsSpellResistance": false,
+        "description": "Gain freedom of movement for 1 round as a swift action (5-round cooldown).",
+        "spellEffectUnits": [],
+        "effectBundle": {
+          "bundleId": "shax_freedom_of_movement_bundle",
+          "name": "Freedom of Movement",
+          "category": "trait",
+          "usageMode": "passive",
+          "modifiers": [],
+          "ruleOverrides": [],
+          "grantedTags": [
+            "freedom_of_movement"
+          ],
+          "immunities": [],
+          "vulnerabilities": [],
+          "energyResistances": {},
+          "activatedAbilities": []
+        }
+      },
+      {
+        "abilityId": "storm_strike",
+        "name": "Storm Strike",
+        "abilityType": "su",
+        "actionCost": "swift",
+        "cooldownRounds": 0,
+        "rangeFt": 5,
+        "targetScope": "enemy",
+        "duration": "1 attack",
+        "saveType": "none",
+        "saveEffect": "none",
+        "allowsSpellResistance": false,
+        "description": "Charge your next melee attack or touch attack to deal +1d6 electricity and +1d6 sonic damage.",
+        "spellEffectUnits": [
+          {
+            "type": "damage",
+            "unitId": "shax_storm_strike_elec",
+            "targetRole": "primary_target",
+            "dice": "1d6",
+            "damageType": "electricity"
+          },
+          {
+            "type": "damage",
+            "unitId": "shax_storm_strike_sonic",
+            "targetRole": "primary_target",
+            "dice": "1d6",
+            "damageType": "sonic"
+          }
+        ]
+      }
+    ],
+    "description": "6th-level vestige granting Freedom of Movement, Immunity to Electricity, Storm Strike, and Swim Speed (Tome of Magic / Pact Magic)."
+  }
+}

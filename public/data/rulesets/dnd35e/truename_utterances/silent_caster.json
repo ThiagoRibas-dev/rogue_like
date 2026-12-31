@@ -1,0 +1,56 @@
+{
+  "silent_caster": {
+    "id": "silent_caster",
+    "name": "Silent Caster",
+    "sourceOrigin": "non_srd",
+    "lexicon": "evolving_mind",
+    "level": 2,
+    "speakingTime": "standard",
+    "rangeFt": 60,
+    "hasReversedForm": true,
+    "normalEffect": {
+      "summary": "Target applies Silent Spell to any spell it casts for 1 round without increasing spell level or preparing it ahead of time.",
+      "targetScope": "ally",
+      "saveType": "none",
+      "saveEffect": "none",
+      "allowsSpellResistance": true,
+      "duration": "1 round",
+      "effectBundle": {
+        "bundleId": "silent_caster_normal_bundle",
+        "name": "Silent Caster",
+        "category": "trait",
+        "usageMode": "passive",
+        "modifiers": [],
+        "ruleOverrides": [],
+        "grantedTags": [
+          "truename:silent_caster"
+        ],
+        "immunities": [],
+        "vulnerabilities": [],
+        "energyResistances": {},
+        "activatedAbilities": []
+      },
+      "spellEffectUnits": []
+    },
+    "reversedEffect": {
+      "summary": "Will negates; silences the target for 1 round, preventing speech and verbal-component spells while auto-succeeding on Move Silently.",
+      "targetScope": "enemy",
+      "saveType": "will",
+      "saveEffect": "negates",
+      "allowsSpellResistance": true,
+      "duration": "1 round",
+      "spellEffectUnits": [
+        {
+          "type": "condition",
+          "unitId": "silent_caster_silenced",
+          "targetRole": "primary_target",
+          "conditionId": "silenced",
+          "duration": "1 round",
+          "eachRoundSaveRetry": false,
+          "curesConditions": []
+        }
+      ]
+    },
+    "description": "2nd-level Evolving Mind utterance granting free Silent Spell, or silencing a target when reversed (Tome of Magic)."
+  }
+}

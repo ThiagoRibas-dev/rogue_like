@@ -1,0 +1,61 @@
+{
+  "aym": {
+    "id": "aym",
+    "name": "Aym",
+    "title": "Queen Avarice",
+    "sourceOrigin": "non_srd",
+    "level": 1,
+    "bindingDc": 15,
+    "signDescription": "You bear a star-shaped brand on the palm of your left hand or on your forehead.",
+    "influenceDescription": "You become stingy and greedy, and must give a coin to every dwarf you meet within 10 rounds of learning their name.",
+    "grantedTags": [
+      "vestige:aym",
+      "dwarven_step",
+      "improved_sunder",
+      "ruinous_attack"
+    ],
+    "modifiers": [
+      {
+        "id": "aym_fire_resistance",
+        "target": "energy_resistance:fire",
+        "value": 10,
+        "type": "untyped"
+      }
+    ],
+    "ruleOverrides": [
+      {
+        "id": "aym_dwarven_step_no_armor_slow",
+        "ruleKey": "ignore_medium_armor_speed_penalty",
+        "value": true,
+        "priority": 10
+      }
+    ],
+    "grantedAbilities": [
+      {
+        "abilityId": "halo_of_fire",
+        "name": "Halo of Fire",
+        "abilityType": "su",
+        "actionCost": "standard",
+        "cooldownRounds": 0,
+        "rangeFt": 0,
+        "targetScope": "self",
+        "duration": "at will",
+        "saveType": "none",
+        "saveEffect": "none",
+        "allowsSpellResistance": false,
+        "description": "Shrouds yourself in flame dealing 1d6 fire damage to melee attackers and on melee touch attacks.",
+        "spellEffectUnits": [
+          {
+            "type": "retaliation_rider",
+            "unitId": "aym_halo_retaliation",
+            "targetRole": "caster",
+            "dice": "1d6",
+            "damageType": "fire",
+            "triggerOn": "melee_hit"
+          }
+        ]
+      }
+    ],
+    "description": "1st-level vestige granting Dwarven Step, Halo of Fire, Improved Sunder, Medium Armor Proficiency, Fire Resistance 10, and Ruinous Attack (Tome of Magic p. 26)."
+  }
+}

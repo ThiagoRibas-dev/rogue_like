@@ -1,0 +1,57 @@
+{
+  "curtain_of_shadows": {
+    "id": "curtain_of_shadows",
+    "name": "Curtain of Shadows",
+    "sourceOrigin": "non_srd",
+    "category": "initiate",
+    "level": 5,
+    "pathId": "veil_of_shadows",
+    "stepIndex": 1,
+    "prerequisiteMysteryId": "shadow_vision",
+    "castingTime": "standard",
+    "rangeType": "close",
+    "targetScope": "area",
+    "areaRadiusFt": 10,
+    "duration": "1 min/level",
+    "saveType": "none",
+    "saveEffect": "none",
+    "allowsSpellResistance": false,
+    "description": "Creates a wall of frigid shadow blocking line of sight and dealing 1d6 cold damage per caster level (max 15d6) to any creature passing through it (Tome of Magic p. 143).",
+    "spellEffectUnits": [
+      {
+        "type": "spatial_field",
+        "unitId": "curtain_of_shadows_wall",
+        "targetRole": "area_occupant",
+        "fieldType": "shadow_wall",
+        "radiusFt": 10,
+        "anchorToCaster": false,
+        "blocksLoS": true,
+        "blocksLoE": false,
+        "coverGeometry": {
+          "coverTier": "total",
+          "blocksLoS": true,
+          "blocksLoE": false
+        },
+        "illuminationOverride": {
+          "level": "darkness",
+          "spellLevel": 5,
+          "descriptors": ["darkness"],
+          "yieldsToDescriptors": []
+        },
+        "hazardDamage": {
+          "dice": "1d6",
+          "flatBonusScaling": {
+            "baseValue": 0,
+            "perCL": 1,
+            "clStepInterval": 1,
+            "startAboveCL": 0,
+            "minCap": 1,
+            "maxCap": 15
+          },
+          "damageType": "cold",
+          "triggerOn": ["enter", "turn_start"]
+        }
+      }
+    ]
+  }
+}

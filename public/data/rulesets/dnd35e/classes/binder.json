@@ -76,8 +76,20 @@
       "binder_bonus_feat": {
         "id": "binder_bonus_feat",
         "name": "Bonus Feat",
-        "category": "ex",
-        "description": "Gains a bonus feat from the Binder bonus feat list."
+        "category": "bonus_feat",
+        "description": "Gains a bonus feat from the Binder bonus feat list.",
+        "bonusFeatPool": [
+          "expel_vestige",
+          "favored_vestige",
+          "favored_vestige_focus",
+          "ignore_special_requirements",
+          "improved_binding",
+          "rapid_pact_making",
+          "rapid_recovery",
+          "skilled_pact_making",
+          "sudden_ability_focus"
+        ],
+        "bonusFeatPoolIgnorePrerequisites": false
       },
       "soul_guardian_fear": {
         "id": "soul_guardian_fear",

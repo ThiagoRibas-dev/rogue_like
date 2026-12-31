@@ -17,6 +17,7 @@ import {
   DND35E_STAT_TARGET
 } from '../constants/protocol_keys.constants.ts';
 import { resolveTypedModifiers } from '../modifiers/stacking_engine.ts';
+import { computeEffectiveSubsystemClassLevel } from '../progression/prestige_advancement.ts';
 import type { DnD35EntityData, NaturalWeaponDescriptor, StatModifier } from '../types/dnd35e.types.ts';
 import type { DnD35RuleOverrideEntry, DnD35SystemContent } from '../types/dnd35e_system.types.ts';
 import type { DnD35PactAugmentationId, DnD35VestigeDefinition } from '../types/system/pact_magic_system.types.ts';
@@ -72,15 +73,36 @@ export function resolveEffectiveBinderLevel(
   let maxBoundVestiges = 0;
   let canSuppressSign = actorHasFeatOrClassRuleOverride(dndData, sysContent, DND35E_PACT_KEY.SuppressSignRule);
 
+  const maxVestigeLevelModBonus = resolveTypedModifiers(
+    (dndData.statModifiers ?? []).filter((m) => m.targetStat === `${DND35E_PACT_KEY.EblPoolId}:max_vestige_level`)
+  );
+
   for (const t of dndData.tracks) {
     if (t.levels <= 0) continue;
-    const profile = sysContent?.classes?.[t.trackId]?.pactBinderProfile;
-    if (!profile) continue;
-    const lvlEbl = profile.eblFormula === 'half' ? Math.floor(t.levels / 2) : t.levels;
+    const clsDef = sysContent?.classes?.[t.trackId];
+    const profile = clsDef?.pactBinderProfile;
+    if (!clsDef || !profile || !sysContent?.classes) continue;
+    const effLevels = computeEffectiveSubsystemClassLevel(
+      dndData.tracks,
+      clsDef,
+      sysContent.classes,
+      dndData.levelHistory,
+      'pact_binding'
+    );
+    const lvlEbl = profile.eblFormula === 'half' ? Math.floor(effLevels / 2) : effLevels;
     trackEbl += lvlEbl;
-    const lvlKey = String(t.levels);
-    maxVestigeLevel = Math.max(maxVestigeLevel, profile.maxVestigeLevelByClassLevel[lvlKey] ?? 0);
-    maxBoundVestiges = Math.max(maxBoundVestiges, profile.maxBoundVestigesByClassLevel[lvlKey] ?? 1);
+    const maxLevelTableCap = Math.max(
+      1,
+      ...Object.keys(profile.maxVestigeLevelByClassLevel).map((k) => Number.parseInt(k, 10) || 1)
+    );
+    const maxBoundTableCap = Math.max(
+      1,
+      ...Object.keys(profile.maxBoundVestigesByClassLevel).map((k) => Number.parseInt(k, 10) || 1)
+    );
+    const vestigeLvlKey = String(Math.min(Math.max(1, effLevels + maxVestigeLevelModBonus), maxLevelTableCap));
+    const boundCountKey = String(Math.min(Math.max(1, effLevels), maxBoundTableCap));
+    maxVestigeLevel = Math.max(maxVestigeLevel, profile.maxVestigeLevelByClassLevel[vestigeLvlKey] ?? 0);
+    maxBoundVestiges = Math.max(maxBoundVestiges, profile.maxBoundVestigesByClassLevel[boundCountKey] ?? 1);
     if (t.levels >= profile.canSuppressSignMinLevel) canSuppressSign = true;
   }
 

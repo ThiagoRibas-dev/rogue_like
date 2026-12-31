@@ -1,0 +1,51 @@
+{
+  "shadow_evocation": {
+    "id": "shadow_evocation",
+    "name": "Shadow Evocation",
+    "sourceOrigin": "non_srd",
+    "category": "initiate",
+    "level": 4,
+    "pathId": "dark_reflections",
+    "stepIndex": 0,
+    "castingTime": "standard",
+    "rangeType": "medium",
+    "targetScope": "area",
+    "areaRadiusFt": 20,
+    "duration": "instantaneous",
+    "saveType": "will",
+    "saveEffect": "partial",
+    "allowsSpellResistance": true,
+    "description": "Functions as shadow evocation, mimicking an evocation spell of 4th level or lower (20% real on disbelief; Tome of Magic p. 150).",
+    "spellEffectUnits": [
+      {
+        "type": "damage",
+        "unitId": "shadow_evocation_dmg",
+        "targetRole": "area_occupant",
+        "savingThrow": {
+          "saveType": "will",
+          "effect": "disbelief"
+        },
+        "dice": "1d6",
+        "diceCountScaling": {
+          "baseValue": 0,
+          "perCL": 1,
+          "clStepInterval": 1,
+          "startAboveCL": 0,
+          "minCap": 1,
+          "maxCap": 10
+        },
+        "damageType": "untyped",
+        "isNonlethal": false
+      },
+      {
+        "type": "grant_temporary_sla",
+        "unitId": "shadow_evocation_mimic",
+        "targetRole": "caster",
+        "maxSpellLevel": 4,
+        "usesPerSpell": 1,
+        "casterLevelFormula": "caster",
+        "defaultSpellIds": []
+      }
+    ]
+  }
+}

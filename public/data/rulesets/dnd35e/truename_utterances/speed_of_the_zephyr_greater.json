@@ -1,0 +1,88 @@
+{
+  "speed_of_the_zephyr_greater": {
+    "id": "speed_of_the_zephyr_greater",
+    "name": "Speed of the Zephyr, Greater",
+    "sourceOrigin": "non_srd",
+    "lexicon": "evolving_mind",
+    "level": 3,
+    "speakingTime": "standard",
+    "rangeFt": 60,
+    "hasReversedForm": true,
+    "normalEffect": {
+      "summary": "Duplicates the effect of a haste spell on the target for 3 rounds (+1 attack, +1 dodge AC/Ref, +30 ft speed, extra full-BAB attack).",
+      "targetScope": "ally",
+      "saveType": "none",
+      "saveEffect": "none",
+      "allowsSpellResistance": true,
+      "duration": "3 rounds",
+      "effectBundle": {
+        "bundleId": "speed_of_the_zephyr_greater_normal_bundle",
+        "name": "Speed of the Zephyr, Greater",
+        "category": "trait",
+        "usageMode": "passive",
+        "modifiers": [
+          {
+            "id": "speed_of_the_zephyr_greater_atk",
+            "target": "attack",
+            "value": 1,
+            "type": "untyped"
+          },
+          {
+            "id": "speed_of_the_zephyr_greater_ac",
+            "target": "ac",
+            "value": 1,
+            "type": "dodge"
+          },
+          {
+            "id": "speed_of_the_zephyr_greater_ref",
+            "target": "ref",
+            "value": 1,
+            "type": "dodge"
+          },
+          {
+            "id": "speed_of_the_zephyr_greater_speed",
+            "target": "speed",
+            "value": 30,
+            "type": "enhancement"
+          },
+          {
+            "id": "speed_of_the_zephyr_greater_extra_atk",
+            "target": "extra_full_bab_attacks",
+            "value": 1,
+            "type": "haste"
+          }
+        ],
+        "ruleOverrides": [],
+        "grantedTags": [
+          "truename:speed_of_the_zephyr_greater",
+          "spell:haste"
+        ],
+        "immunities": [],
+        "vulnerabilities": [],
+        "energyResistances": {},
+        "activatedAbilities": []
+      },
+      "spellEffectUnits": []
+    },
+    "reversedEffect": {
+      "summary": "Duplicates the effect of a slow spell on the target for 3 rounds.",
+      "targetScope": "enemy",
+      "saveType": "none",
+      "saveEffect": "none",
+      "allowsSpellResistance": true,
+      "duration": "3 rounds",
+      "spellEffectUnits": [
+        {
+          "type": "condition",
+          "unitId": "speed_of_the_zephyr_greater_slow",
+          "targetRole": "primary_target",
+          "conditionId": "slowed",
+          "duration": "3 rounds",
+          "eachRoundSaveRetry": false,
+          "curesConditions": []
+        }
+      ]
+    },
+    "description": "3rd-level Evolving Mind utterance duplicating haste, or slow when reversed (Tome of Magic)."
+  }
+}

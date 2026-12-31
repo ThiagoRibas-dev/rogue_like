@@ -1,0 +1,32 @@
+{
+  "ignore_special_requirements": {
+    "id": "ignore_special_requirements",
+    "name": "Ignore Special Requirements",
+    "sourceOrigin": "third_party",
+    "featCategory": "general",
+    "description": "You can ignore the special requirements of vestiges with which you make pacts (Tome of Magic p. 73).",
+    "isFighterBonusFeat": false,
+    "prerequisites": {
+      "type": "min_scaling_pool",
+      "poolId": "effective_binder_level",
+      "minValue": 1
+    },
+    "ruleOverrides": [
+      {
+        "id": "ignore_vestige_special_requirements",
+        "ruleKey": "ignore_vestige_special_requirements",
+        "value": true
+      }
+    ],
+    "effectBundle": {
+      "bundleId": "feat_ignore_special_requirements",
+      "name": "Ignore Special Requirements",
+      "category": "feat",
+      "usageMode": "passive",
+      "grantedTags": [
+        "feat:ignore_special_requirements",
+        "pact:ignore_special_requirements"
+      ]
+    }
+  }
+}

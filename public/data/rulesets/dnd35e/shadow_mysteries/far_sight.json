@@ -1,0 +1,49 @@
+{
+  "far_sight": {
+    "id": "far_sight",
+    "name": "Far Sight",
+    "sourceOrigin": "non_srd",
+    "category": "master",
+    "level": 8,
+    "pathId": "eyes_of_the_night_sky",
+    "stepIndex": 1,
+    "prerequisiteMysteryId": "truth_revealed",
+    "castingTime": "standard",
+    "rangeType": "personal",
+    "targetScope": "self",
+    "duration": "1 min/level",
+    "saveType": "will",
+    "saveEffect": "negates",
+    "allowsSpellResistance": true,
+    "description": "Functions as greater scrying through any shadow, and also allows you to see the subject's true essence as truth revealed (Tome of Magic p. 145).",
+    "spellEffectUnits": [
+      {
+        "type": "information_query",
+        "unitId": "far_sight_scry",
+        "targetRole": "caster",
+        "queryKind": "remote_perception",
+        "revealTargetLore": true
+      },
+      {
+        "type": "stat_bundle",
+        "unitId": "far_sight_true_seeing",
+        "targetRole": "caster",
+        "effectBundle": {
+          "bundleId": "far_sight_bundle",
+          "name": "Far Sight",
+          "category": "trait",
+          "usageMode": "passive",
+          "modifiers": [],
+          "ruleOverrides": [
+            { "id": "far_sight_ts", "ruleKey": "see_invisibility_active", "value": true, "priority": 10 }
+          ],
+          "grantedTags": ["shadow:far_sight", "trait:true_seeing"],
+          "immunities": [],
+          "vulnerabilities": [],
+          "energyResistances": {},
+          "activatedAbilities": []
+        }
+      }
+    ]
+  }
+}

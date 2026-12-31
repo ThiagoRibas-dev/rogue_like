@@ -769,7 +769,7 @@ describe('Phase 54 / Milestone 206: WitnessedDeed SPOC, Diegetic Morality, Secre
 
     const serialized = serializeGameState(state);
     expect(serialized.saveSchemaVersion).toBe(CURRENT_SAVE_SCHEMA_VERSION);
-    expect(CURRENT_SAVE_SCHEMA_VERSION).toBe(5);
+    expect(CURRENT_SAVE_SCHEMA_VERSION).toBe(6);
     expect(() =>
       deserializeGameState({ ...serialized, saveSchemaVersion: 4 }, base.campaign, 'dnd35e-crypt')
     ).toThrow(IncompatibleSaveVersionError);

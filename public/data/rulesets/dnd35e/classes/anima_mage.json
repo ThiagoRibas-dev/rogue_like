@@ -1,0 +1,318 @@
+{
+  "anima_mage": {
+    "id": "anima_mage",
+    "name": "Anima Mage",
+    "sourceOrigin": "non_srd",
+    "isPrestige": true,
+    "maxLevel": 10,
+    "hitDieSides": 4,
+    "skillPointsPerLevel": 2,
+    "grantsLiteracy": true,
+    "classSkills": [
+      "bluff",
+      "concentration",
+      "craft",
+      "decipher_script",
+      "diplomacy",
+      "intimidate",
+      "knowledge_arcana",
+      "knowledge_history",
+      "knowledge_planes",
+      "knowledge_religion",
+      "profession",
+      "spellcraft"
+    ],
+    "castingMode": "none",
+    "castingTradition": "none",
+    "prerequisites": {
+      "type": "and",
+      "children": [
+        {
+          "type": "min_feat_count",
+          "featCategory": "metamagic",
+          "minCount": 1
+        },
+        {
+          "type": "min_spell_level",
+          "tradition": "arcane",
+          "minSpellLevel": 2
+        },
+        {
+          "type": "min_scaling_pool",
+          "poolId": "effective_binder_level",
+          "minValue": 3
+        }
+      ]
+    },
+    "featureDetails": {
+      "am_soul_binding_advancement": {
+        "id": "am_soul_binding_advancement",
+        "name": "Soul Binding Advancement",
+        "category": "caster_advancement",
+        "description": "Stacks with Binder levels for effective binder level, vestige level cap, and binding check bonus (10/10, Tome of Magic p. 50).",
+        "scalingPoolContribution": {
+          "poolId": "effective_binder_level",
+          "amount": 1
+        }
+      },
+      "am_arcane_advancement": {
+        "id": "am_arcane_advancement",
+        "name": "Spellcasting Advancement (Arcane)",
+        "category": "caster_advancement",
+        "description": "Advances an existing arcane spellcasting class at every Anima Mage level (10/10, Tome of Magic p. 50)."
+      },
+      "exploit_vestige": {
+        "id": "exploit_vestige",
+        "name": "Exploit Vestige (Su)",
+        "category": "su",
+        "description": "Forego one granted ability of a bound vestige before binding (-5 binding check) to gain 1 bonus arcane spell slot of any castable level on a good pact (Tome of Magic p. 50).",
+        "ruleOverrides": [],
+        "grantedTags": [
+          "feature:exploit_vestige"
+        ]
+      },
+      "vestigial_awareness": {
+        "id": "vestigial_awareness",
+        "name": "Vestigial Awareness (Su)",
+        "category": "su",
+        "description": "Gain +2 bonus on initiative checks while bound via a good pact with a vestige (Tome of Magic p. 51).",
+        "activationCondition": {
+          "selfTagsAll": [
+            "pact:bound_vestige"
+          ]
+        },
+        "modifiers": [
+          {
+            "id": "am_vestigial_awareness_init",
+            "target": "initiative",
+            "value": 2,
+            "type": "untyped"
+          }
+        ]
+      },
+      "vestige_metamagic": {
+        "id": "vestige_metamagic",
+        "name": "Vestige Metamagic (Su)",
+        "category": "su",
+        "usageMode": "activated",
+        "description": "As a swift action, suppress one bound vestige's powers for 5 rounds to apply any owned metamagic feat to a spell without raising slot level (1/day at 5th, 2/day at 7th, 3/day at 9th; Tome of Magic p. 51).",
+        "resourcePool": {
+          "poolId": "vestige_metamagic",
+          "maxBase": 0,
+          "maxByClassLevel": {
+            "1": 0,
+            "2": 0,
+            "3": 0,
+            "4": 0,
+            "5": 1,
+            "6": 1,
+            "7": 2,
+            "8": 2,
+            "9": 3,
+            "10": 3
+          },
+          "refreshCycle": "rest_8h",
+          "actionCost": "swift",
+          "poolAction": {
+            "kind": "status_buff",
+            "statusId": "vestige_metamagic_ready",
+            "durationRounds": 1,
+            "modifiers": [],
+            "grantedTags": []
+          }
+        }
+      },
+      "vestige_casting": {
+        "id": "vestige_casting",
+        "name": "Vestige Casting (Su)",
+        "category": "su",
+        "usageMode": "activated",
+        "description": "1/day, cast any spell as an immediate action with free Silent Spell and Still Spell applied (Tome of Magic p. 51).",
+        "resourcePool": {
+          "poolId": "vestige_casting",
+          "maxBase": 1,
+          "refreshCycle": "rest_8h",
+          "actionCost": "immediate",
+          "poolAction": {
+            "kind": "status_buff",
+            "statusId": "vestige_casting_active",
+            "durationRounds": 1,
+            "freeMetamagicNextSpell": {
+              "metamagicFeatId": "silent_spell",
+              "tradition": "arcane"
+            },
+            "grantedTags": []
+          }
+        }
+      }
+    },
+    "progression": [
+      {
+        "level": 1,
+        "bab": 0,
+        "fortSave": 0,
+        "refSave": 0,
+        "willSave": 2,
+        "advancesSpellcasting": "arcane",
+        "advancesSubsystems": [
+          "pact_binding",
+          "arcane"
+        ],
+        "features": [
+          "am_soul_binding_advancement",
+          "am_arcane_advancement"
+        ]
+      },
+      {
+        "level": 2,
+        "bab": 1,
+        "fortSave": 0,
+        "refSave": 0,
+        "willSave": 3,
+        "advancesSpellcasting": "arcane",
+        "advancesSubsystems": [
+          "pact_binding",
+          "arcane"
+        ],
+        "features": [
+          "am_soul_binding_advancement",
+          "am_arcane_advancement",
+          "exploit_vestige"
+        ]
+      },
+      {
+        "level": 3,
+        "bab": 1,
+        "fortSave": 1,
+        "refSave": 1,
+        "willSave": 3,
+        "advancesSpellcasting": "arcane",
+        "advancesSubsystems": [
+          "pact_binding",
+          "arcane"
+        ],
+        "features": [
+          "am_soul_binding_advancement",
+          "am_arcane_advancement",
+          "vestigial_awareness"
+        ]
+      },
+      {
+        "level": 4,
+        "bab": 2,
+        "fortSave": 1,
+        "refSave": 1,
+        "willSave": 4,
+        "advancesSpellcasting": "arcane",
+        "advancesSubsystems": [
+          "pact_binding",
+          "arcane"
+        ],
+        "features": [
+          "am_soul_binding_advancement",
+          "am_arcane_advancement"
+        ]
+      },
+      {
+        "level": 5,
+        "bab": 2,
+        "fortSave": 1,
+        "refSave": 1,
+        "willSave": 4,
+        "advancesSpellcasting": "arcane",
+        "advancesSubsystems": [
+          "pact_binding",
+          "arcane"
+        ],
+        "features": [
+          "am_soul_binding_advancement",
+          "am_arcane_advancement",
+          "vestige_metamagic"
+        ]
+      },
+      {
+        "level": 6,
+        "bab": 3,
+        "fortSave": 2,
+        "refSave": 2,
+        "willSave": 5,
+        "advancesSpellcasting": "arcane",
+        "advancesSubsystems": [
+          "pact_binding",
+          "arcane"
+        ],
+        "features": [
+          "am_soul_binding_advancement",
+          "am_arcane_advancement"
+        ]
+      },
+      {
+        "level": 7,
+        "bab": 3,
+        "fortSave": 2,
+        "refSave": 2,
+        "willSave": 5,
+        "advancesSpellcasting": "arcane",
+        "advancesSubsystems": [
+          "pact_binding",
+          "arcane"
+        ],
+        "features": [
+          "am_soul_binding_advancement",
+          "am_arcane_advancement",
+          "vestige_metamagic"
+        ]
+      },
+      {
+        "level": 8,
+        "bab": 4,
+        "fortSave": 2,
+        "refSave": 2,
+        "willSave": 6,
+        "advancesSpellcasting": "arcane",
+        "advancesSubsystems": [
+          "pact_binding",
+          "arcane"
+        ],
+        "features": [
+          "am_soul_binding_advancement",
+          "am_arcane_advancement"
+        ]
+      },
+      {
+        "level": 9,
+        "bab": 4,
+        "fortSave": 3,
+        "refSave": 3,
+        "willSave": 6,
+        "advancesSpellcasting": "arcane",
+        "advancesSubsystems": [
+          "pact_binding",
+          "arcane"
+        ],
+        "features": [
+          "am_soul_binding_advancement",
+          "am_arcane_advancement",
+          "vestige_metamagic"
+        ]
+      },
+      {
+        "level": 10,
+        "bab": 5,
+        "fortSave": 3,
+        "refSave": 3,
+        "willSave": 7,
+        "advancesSpellcasting": "arcane",
+        "advancesSubsystems": [
+          "pact_binding",
+          "arcane"
+        ],
+        "features": [
+          "am_soul_binding_advancement",
+          "am_arcane_advancement",
+          "vestige_casting"
+        ]
+      }
+    ]
+  }
+}

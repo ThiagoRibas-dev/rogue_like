@@ -1,0 +1,54 @@
+{
+  "ward_of_peace": {
+    "id": "ward_of_peace",
+    "name": "Ward of Peace",
+    "sourceOrigin": "non_srd",
+    "lexicon": "evolving_mind",
+    "level": 5,
+    "speakingTime": "standard",
+    "rangeFt": 60,
+    "hasReversedForm": true,
+    "normalEffect": {
+      "summary": "Opponents cannot strike or directly target the warded creature with attacks or targeted spells for 5 rounds (ends if the target attacks).",
+      "targetScope": "ally",
+      "saveType": "none",
+      "saveEffect": "none",
+      "allowsSpellResistance": true,
+      "duration": "5 rounds",
+      "effectBundle": {
+        "bundleId": "ward_of_peace_normal_bundle",
+        "name": "Ward of Peace",
+        "category": "trait",
+        "usageMode": "passive",
+        "modifiers": [],
+        "ruleOverrides": [],
+        "grantedTags": [
+          "truename:ward_of_peace"
+        ],
+        "immunities": [],
+        "vulnerabilities": [],
+        "energyResistances": {},
+        "activatedAbilities": []
+      },
+      "spellEffectUnits": []
+    },
+    "reversedEffect": {
+      "summary": "Will negates; banishes the target into an extradimensional pocket for concentration up to 5 rounds before returning it.",
+      "targetScope": "enemy",
+      "saveType": "will",
+      "saveEffect": "negates",
+      "allowsSpellResistance": true,
+      "duration": "concentration, up to 5 rounds",
+      "spellEffectUnits": [
+        {
+          "type": "save_or_die",
+          "unitId": "ward_of_peace_banish",
+          "targetRole": "primary_target",
+          "onFailOutcome": "banished",
+          "durationFormula": "5 rounds"
+        }
+      ]
+    },
+    "description": "5th-level Evolving Mind utterance preventing direct attacks against an ally, or banishing a foe to a pocket void when reversed (Tome of Magic)."
+  }
+}

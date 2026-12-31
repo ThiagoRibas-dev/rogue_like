@@ -1,0 +1,43 @@
+{
+  "army_of_shadow": {
+    "id": "army_of_shadow",
+    "name": "Army of Shadow",
+    "sourceOrigin": "non_srd",
+    "category": "master",
+    "level": 9,
+    "pathId": "shadow_calling",
+    "stepIndex": 2,
+    "prerequisiteMysteryId": "shadow_plague",
+    "castingTime": "full_round",
+    "rangeType": "close",
+    "targetScope": "area",
+    "areaRadiusFt": 30,
+    "duration": "1 min/level",
+    "saveType": "none",
+    "saveEffect": "none",
+    "allowsSpellResistance": false,
+    "description": "Tears open a dark rift to summon one elder, two greater, four Huge, or eight Large shadow elementals for 1 min/level (Tome of Magic p. 141).",
+    "spellEffectUnits": [
+      {
+        "type": "summon",
+        "unitId": "army_of_shadow_call",
+        "targetRole": "primary_target",
+        "summonPool": [
+          {
+            "raceId": "shadow",
+            "countDice": "4",
+            "minCasterLevel": 17
+          }
+        ],
+        "durationRoundsScaling": {
+          "baseValue": 0,
+          "perCL": 10,
+          "clStepInterval": 1,
+          "startAboveCL": 0,
+          "minCap": 10
+        },
+        "ephemeralFlankerOnly": false
+      }
+    ]
+  }
+}

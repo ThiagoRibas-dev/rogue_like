@@ -69,43 +69,138 @@
         "id": "known_personal_truename",
         "name": "Known Personal Truename",
         "category": "ex",
-        "description": "Knows their own personal truename (+4 bonus on Truespeak checks to speak it, DC 15 + 2*HD + 2)."
+        "description": "Knows their own personal truename (+4 bonus on Truespeak checks to speak it, DC 15 + 2*HD + 2).",
+        "ruleOverrides": [
+          {
+            "id": "truenamer_known_personal_truename",
+            "ruleKey": "known_personal_truename",
+            "value": true
+          }
+        ],
+        "grantedTags": [
+          "truename:knows_own"
+        ]
       },
       "knowledge_focus": {
         "id": "knowledge_focus",
         "name": "Knowledge Focus (Ex)",
         "category": "ex",
-        "description": "Gains a permanent +3 bonus on a chosen Knowledge skill."
+        "description": "Gains a permanent +3 bonus on a chosen Knowledge skill.",
+        "parameterizedChoice": {
+          "kind": "explicit_list",
+          "replaceToken": "{choice}",
+          "options": [
+            "knowledge_arcana",
+            "knowledge_architecture",
+            "knowledge_dungeoneering",
+            "knowledge_geography",
+            "knowledge_history",
+            "knowledge_local",
+            "knowledge_nature",
+            "knowledge_nobility",
+            "knowledge_planes",
+            "knowledge_psionics",
+            "knowledge_religion"
+          ],
+          "excludePriorChoicesFromFeatureIds": [
+            "knowledge_focus"
+          ],
+          "label": "Knowledge Focus"
+        },
+        "modifiers": [
+          {
+            "id": "knowledge_focus_{choice}",
+            "target": "skill:{choice}",
+            "value": 3,
+            "type": "untyped"
+          }
+        ],
+        "grantedTags": [
+          "feature:knowledge_focus:{choice}"
+        ]
       },
       "truename_research": {
         "id": "truename_research",
         "name": "Truename Research",
         "category": "ex",
-        "description": "Gains Truename Research as a bonus feat at 6th level."
+        "description": "Gains Truename Research as a bonus feat at 6th level.",
+        "grantedFeats": [
+          "truename_research"
+        ]
       },
       "bonus_recitation_feat": {
         "id": "bonus_recitation_feat",
         "name": "Bonus Recitation Feat",
-        "category": "ex",
-        "description": "Gains a bonus Recitation feat at 8th and 15th level."
+        "category": "bonus_feat",
+        "description": "Gains a bonus Recitation feat at 8th and 15th level.",
+        "bonusFeatPool": [
+          "recitation_of_meditative_state",
+          "recitation_of_mindful_state",
+          "recitation_of_the_fortified_state",
+          "recitation_of_the_sanguine_state",
+          "recitation_of_vital_state"
+        ],
+        "bonusFeatPoolIgnorePrerequisites": false
       },
       "see_the_named": {
         "id": "see_the_named",
         "name": "See the Named (Su)",
         "category": "su",
-        "description": "Once per day can scry on a creature whose personal truename is known via a Truespeak check."
+        "usageMode": "activated",
+        "description": "Once per day can scry on a creature whose personal truename is known via a Truespeak check.",
+        "resourcePool": {
+          "poolId": "see_the_named",
+          "maxBase": 1,
+          "refreshCycle": "rest_8h",
+          "actionCost": "standard",
+          "poolTags": [
+            "pool:see_the_named",
+            "truename:scrying"
+          ],
+          "poolAction": {
+            "kind": "proximity_sense_sweep",
+            "senseType": "blindsight",
+            "rangeFt": 60
+          }
+        }
       },
       "sending_truename": {
         "id": "sending_truename",
         "name": "Sending (Su)",
         "category": "su",
-        "description": "Three times per day can contact a known personal truename via a Truespeak check (DC 15 + 2*CR)."
+        "usageMode": "activated",
+        "description": "Three times per day can contact a known personal truename via a Truespeak check (DC 15 + 2*CR).",
+        "resourcePool": {
+          "poolId": "sending_truename",
+          "maxBase": 3,
+          "refreshCycle": "rest_8h",
+          "actionCost": "standard",
+          "poolTags": [
+            "pool:sending_truename",
+            "truename:sending"
+          ],
+          "poolAction": {
+            "kind": "sense_overlay",
+            "senseType": "blindsense",
+            "rangeFt": 120,
+            "durationMinutesPerHd": 1,
+            "statusId": "sending_truename_active",
+            "grantsSelfTag": "truename:sending_active"
+          }
+        }
       },
       "speak_unto_the_masses": {
         "id": "speak_unto_the_masses",
         "name": "Speak unto the Masses (Su)",
         "category": "su",
-        "description": "Affects multiple creatures of the same type within 30 ft (+2 DC per extra creature beyond the first)."
+        "description": "Affects multiple creatures of the same type within 30 ft (+2 DC per extra creature beyond the first).",
+        "ruleOverrides": [
+          {
+            "id": "truenamer_speak_unto_the_masses",
+            "ruleKey": "speak_unto_the_masses",
+            "value": true
+          }
+        ]
       },
       "say_my_name": {
         "id": "say_my_name",

@@ -1,0 +1,57 @@
+{
+  "sight_eclipsed": {
+    "id": "sight_eclipsed",
+    "name": "Sight Eclipsed",
+    "sourceOrigin": "non_srd",
+    "category": "apprentice",
+    "level": 2,
+    "pathId": "cloak_of_shadows",
+    "stepIndex": 1,
+    "prerequisiteMysteryId": "steel_shadows",
+    "castingTime": "standard",
+    "rangeType": "personal",
+    "targetScope": "self",
+    "duration": "1 round/level",
+    "saveType": "none",
+    "saveEffect": "none",
+    "allowsSpellResistance": false,
+    "description": "Shifts light away into the Plane of Shadow, allowing the Shadowcaster to attempt Hide checks even while being observed (Tome of Magic p. 151).",
+    "spellEffectUnits": [
+      {
+        "type": "stat_bundle",
+        "unitId": "sight_eclipsed_hide_unit",
+        "targetRole": "caster",
+        "effectBundle": {
+          "bundleId": "sight_eclipsed_bundle",
+          "name": "Sight Eclipsed",
+          "category": "trait",
+          "usageMode": "passive",
+          "modifiers": [],
+          "ruleOverrides": [],
+          "grantedTags": [
+            "shadow:sight_eclipsed"
+          ],
+          "immunities": [],
+          "vulnerabilities": [],
+          "energyResistances": {},
+          "activatedAbilities": []
+        }
+      }
+    ],
+    "effectBundle": {
+      "bundleId": "sight_eclipsed_passive_bundle",
+      "name": "Sight Eclipsed",
+      "category": "trait",
+      "usageMode": "passive",
+      "modifiers": [],
+      "ruleOverrides": [],
+      "grantedTags": [
+        "shadow:sight_eclipsed"
+      ],
+      "immunities": [],
+      "vulnerabilities": [],
+      "energyResistances": {},
+      "activatedAbilities": []
+    }
+  }
+}

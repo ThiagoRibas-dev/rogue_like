@@ -1,0 +1,73 @@
+{
+  "piercing_sight": {
+    "id": "piercing_sight",
+    "name": "Piercing Sight",
+    "sourceOrigin": "non_srd",
+    "category": "apprentice",
+    "level": 2,
+    "pathId": "eyes_of_darkness",
+    "stepIndex": 1,
+    "prerequisiteMysteryId": "bend_perspective",
+    "castingTime": "standard",
+    "rangeType": "personal",
+    "targetScope": "self",
+    "duration": "1 minute/level",
+    "saveType": "none",
+    "saveEffect": "none",
+    "allowsSpellResistance": false,
+    "description": "Allows the Shadowcaster to see invisible and ethereal creatures and objects as see invisibility, and grants darkvision out to 60 feet (Tome of Magic p. 148).",
+    "spellEffectUnits": [
+      {
+        "type": "stat_bundle",
+        "unitId": "piercing_sight_unit",
+        "targetRole": "caster",
+        "effectBundle": {
+          "bundleId": "piercing_sight_bundle",
+          "name": "Piercing Sight",
+          "category": "trait",
+          "usageMode": "passive",
+          "modifiers": [
+            {
+              "id": "piercing_sight_darkvision",
+              "target": "darkvision_ft",
+              "value": 60,
+              "type": "untyped"
+            }
+          ],
+          "ruleOverrides": [],
+          "grantedTags": [
+            "shadow:piercing_sight",
+            "see_invisibility_active"
+          ],
+          "immunities": [],
+          "vulnerabilities": [],
+          "energyResistances": {},
+          "activatedAbilities": []
+        }
+      }
+    ],
+    "effectBundle": {
+      "bundleId": "piercing_sight_passive_bundle",
+      "name": "Piercing Sight",
+      "category": "trait",
+      "usageMode": "passive",
+      "modifiers": [
+        {
+          "id": "piercing_sight_darkvision_base",
+          "target": "darkvision_ft",
+          "value": 60,
+          "type": "untyped"
+        }
+      ],
+      "ruleOverrides": [],
+      "grantedTags": [
+        "shadow:piercing_sight",
+        "see_invisibility_active"
+      ],
+      "immunities": [],
+      "vulnerabilities": [],
+      "energyResistances": {},
+      "activatedAbilities": []
+    }
+  }
+}

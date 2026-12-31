@@ -1,0 +1,55 @@
+{
+  "liquid_night": {
+    "id": "liquid_night",
+    "name": "Liquid Night",
+    "sourceOrigin": "non_srd",
+    "category": "fundamental",
+    "level": 1,
+    "stepIndex": 0,
+    "castingTime": "standard",
+    "rangeType": "touch",
+    "targetScope": "self",
+    "duration": "instantaneous",
+    "saveType": "none",
+    "saveEffect": "none",
+    "allowsSpellResistance": false,
+    "description": "Conjures a small quantity of shadow ink sufficient for one page of text; it glows with red or yellow candlelight in darkness until washed away with water (Tome of Magic p. 147).",
+    "spellEffectUnits": [
+      {
+        "type": "stat_bundle",
+        "unitId": "liquid_night_ink_unit",
+        "targetRole": "caster",
+        "effectBundle": {
+          "bundleId": "liquid_night_bundle",
+          "name": "Liquid Night",
+          "category": "trait",
+          "usageMode": "passive",
+          "modifiers": [],
+          "ruleOverrides": [],
+          "grantedTags": [
+            "shadow:liquid_night"
+          ],
+          "immunities": [],
+          "vulnerabilities": [],
+          "energyResistances": {},
+          "activatedAbilities": []
+        }
+      }
+    ],
+    "effectBundle": {
+      "bundleId": "liquid_night_passive_bundle",
+      "name": "Liquid Night",
+      "category": "trait",
+      "usageMode": "passive",
+      "modifiers": [],
+      "ruleOverrides": [],
+      "grantedTags": [
+        "shadow:liquid_night"
+      ],
+      "immunities": [],
+      "vulnerabilities": [],
+      "energyResistances": {},
+      "activatedAbilities": []
+    }
+  }
+}

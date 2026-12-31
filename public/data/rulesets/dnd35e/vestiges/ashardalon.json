@@ -1,0 +1,103 @@
+{
+  "ashardalon": {
+    "id": "ashardalon",
+    "name": "Ashardalon",
+    "title": "Pyre of the Unborn",
+    "sourceOrigin": "non_srd",
+    "level": 8,
+    "bindingDc": 35,
+    "signDescription": "A patch of skin over your heart bears a deep crimson sigil of a curled red dragon.",
+    "influenceDescription": "You hunger for vengeance and must strike any foe who damages or insults you in preference to other targets.",
+    "grantedTags": [
+      "vestige:ashardalon"
+    ],
+    "modifiers": [
+      {
+        "id": "ashardalon_appraise",
+        "target": "skill:appraise",
+        "value": 8,
+        "type": "untyped"
+      },
+      {
+        "id": "ashardalon_search",
+        "target": "skill:search",
+        "value": 8,
+        "type": "untyped"
+      },
+      {
+        "id": "ashardalon_fire_resist",
+        "target": "energy_resistance:fire",
+        "value": 30,
+        "type": "untyped"
+      },
+      {
+        "id": "ashardalon_dr",
+        "target": "damage_reduction",
+        "value": 10,
+        "type": "untyped"
+      }
+    ],
+    "ruleOverrides": [],
+    "grantedAbilities": [
+      {
+        "abilityId": "ashardalons_presence",
+        "name": "Ashardalon's Presence",
+        "abilityType": "su",
+        "actionCost": "standard",
+        "cooldownRounds": 5,
+        "rangeFt": 30,
+        "areaRadiusFt": 30,
+        "targetScope": "area",
+        "duration": "1 round/level",
+        "saveType": "will",
+        "saveEffect": "partial",
+        "allowsSpellResistance": true,
+        "description": "Strikes fear into foes as the fear spell (creatures immune to frightful presence are immune).",
+        "spellEffectUnits": [
+          {
+            "type": "condition",
+            "unitId": "ashardalon_fear",
+            "targetRole": "area_occupant",
+            "conditionId": "panicked",
+            "durationRoundsScaling": {
+              "baseValue": 1,
+              "perCL": 1,
+              "clStepInterval": 1,
+              "startAboveCL": 0
+            }
+          }
+        ]
+      },
+      {
+        "abilityId": "ashardalons_vigor",
+        "name": "Ashardalon's Vigor",
+        "abilityType": "su",
+        "actionCost": "free",
+        "cooldownRounds": 0,
+        "rangeFt": 0,
+        "targetScope": "self",
+        "duration": "24 hours",
+        "saveType": "none",
+        "saveEffect": "none",
+        "allowsSpellResistance": false,
+        "description": "Grants temporary hit points equal to twice your binder level for up to 24 hours.",
+        "spellEffectUnits": [
+          {
+            "type": "healing",
+            "unitId": "ashardalon_vigor_temp_hp",
+            "targetRole": "caster",
+            "dice": "0d4",
+            "isTemporaryHp": true,
+            "flatBonusScaling": {
+              "baseValue": 0,
+              "perCL": 2,
+              "clStepInterval": 1,
+              "startAboveCL": 0
+            }
+          }
+        ]
+      }
+    ],
+    "description": "8th-level vestige granting Ashardalon's Greed, Ashardalon's Presence, Ashardalon's Vigor, and Ashardalon's Heart (DR 10/cold iron, fire resistance 30)."
+  }
+}

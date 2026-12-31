@@ -1,0 +1,74 @@
+{
+  "paimon": {
+    "id": "paimon",
+    "name": "Paimon",
+    "title": "The Dancer",
+    "sourceOrigin": "non_srd",
+    "level": 3,
+    "bindingDc": 20,
+    "signDescription": "One side of your mouth widens unnaturally and tends to remain slightly open, causing you to drool.",
+    "influenceDescription": "You become lascivious and bold and must dance (moving at half speed) whenever you hear music.",
+    "grantedTags": [
+      "vestige:paimon",
+      "proficiency:rapier",
+      "proficiency:short_sword",
+      "feat:weapon_finesse",
+      "feat:whirlwind_attack",
+      "ability:uncanny_dodge"
+    ],
+    "modifiers": [
+      {
+        "id": "paimon_dexterity",
+        "target": "dex",
+        "value": 4,
+        "type": "untyped"
+      },
+      {
+        "id": "paimon_tumble",
+        "target": "skill:tumble",
+        "value": 4,
+        "type": "untyped"
+      },
+      {
+        "id": "paimon_perform_dance",
+        "target": "skill:perform_dance",
+        "value": 4,
+        "type": "untyped"
+      }
+    ],
+    "ruleOverrides": [
+      {
+        "id": "paimon_uncanny_dodge",
+        "ruleKey": "ignore_armor_for_uncanny_dodge",
+        "value": true,
+        "priority": 10
+      }
+    ],
+    "grantedAbilities": [
+      {
+        "abilityId": "dance_of_death",
+        "name": "Dance of Death",
+        "abilityType": "su",
+        "actionCost": "full_round",
+        "cooldownRounds": 5,
+        "rangeFt": 30,
+        "targetScope": "area",
+        "duration": "instantaneous",
+        "saveType": "none",
+        "saveEffect": "none",
+        "allowsSpellResistance": false,
+        "description": "Move up to your speed and make a single attack against each creature you move past (provoking AoO normally; 5-round cooldown).",
+        "spellEffectUnits": [
+          {
+            "type": "damage",
+            "unitId": "paimon_dance_of_death_dmg",
+            "targetRole": "area_occupant",
+            "dice": "1d8",
+            "damageType": "slashing"
+          }
+        ]
+      }
+    ],
+    "description": "3rd-level vestige granting Dance of Death, +4 Dexterity, Paimon's Blades, Paimon's Skills, Uncanny Dodge, and Whirlwind Attack (Tome of Magic / Pact Magic)."
+  }
+}

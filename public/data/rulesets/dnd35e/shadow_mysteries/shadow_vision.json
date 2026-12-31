@@ -1,0 +1,50 @@
+{
+  "shadow_vision": {
+    "id": "shadow_vision",
+    "name": "Shadow Vision",
+    "sourceOrigin": "non_srd",
+    "category": "initiate",
+    "level": 4,
+    "pathId": "veil_of_shadows",
+    "stepIndex": 0,
+    "castingTime": "standard",
+    "rangeType": "medium",
+    "targetScope": "enemy",
+    "duration": "1 round/level",
+    "saveType": "will",
+    "saveEffect": "negates",
+    "allowsSpellResistance": true,
+    "description": "Overlaps the target's vision with the Plane of Shadow, imposing a -4 penalty on attacks, saves, ability checks, and skill checks, and granting the caster total concealment against the target (Will negates; Tome of Magic p. 151).",
+    "spellEffectUnits": [
+      {
+        "type": "stat_bundle",
+        "unitId": "shadow_vision_debuff",
+        "targetRole": "primary_target",
+        "savingThrow": {
+          "saveType": "will",
+          "effect": "negates"
+        },
+        "effectBundle": {
+          "bundleId": "shadow_vision_bundle",
+          "name": "Shadow Vision",
+          "category": "trait",
+          "usageMode": "passive",
+          "modifiers": [
+            { "id": "shadow_vision_attack", "target": "attack", "value": -4, "type": "untyped" },
+            { "id": "shadow_vision_fort", "target": "fort_save", "value": -4, "type": "untyped" },
+            { "id": "shadow_vision_ref", "target": "ref_save", "value": -4, "type": "untyped" },
+            { "id": "shadow_vision_will", "target": "will_save", "value": -4, "type": "untyped" },
+            { "id": "shadow_vision_skill", "target": "all_skills", "value": -4, "type": "untyped" },
+            { "id": "shadow_vision_miss_chance", "target": "miss_chance", "value": 50, "type": "untyped" }
+          ],
+          "ruleOverrides": [],
+          "grantedTags": ["shadow:shadow_vision"],
+          "immunities": [],
+          "vulnerabilities": [],
+          "energyResistances": {},
+          "activatedAbilities": []
+        }
+      }
+    ]
+  }
+}

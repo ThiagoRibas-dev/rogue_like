@@ -1,0 +1,76 @@
+{
+  "amunher_khepeshef": {
+    "id": "amunher_khepeshef",
+    "name": "Amun-her Khepeshef",
+    "title": "The Desecrated Scion",
+    "sourceOrigin": "non_srd",
+    "level": 9,
+    "isEpic": true,
+    "bindingDc": 35,
+    "specialRequirementDescription": "Only living creatures can bind Amun-her Khepeshef, and not while suffering from undead- or necromancy-inflicted level drain, negative levels, ability drain, or ability damage.",
+    "signDescription": "You take on the look of the dead: jaundiced skin, sunken cheeks, bags under the eyes, stiff movements, and a faint odor of decay.",
+    "influenceDescription": "You cannot abide undead, necromancers, or death effects, seeking every opportunity to slay undead.",
+    "grantedTags": [
+      "vestige:amunher_khepeshef",
+      "immune:fatigue",
+      "immune:exhaustion",
+      "immune:ability_damage",
+      "immune:ability_drain",
+      "immune:energy_drain",
+      "immune:death",
+      "ghost_touch_attacks"
+    ],
+    "modifiers": [
+      {
+        "id": "amunher_ac_vs_undead",
+        "target": "ac",
+        "value": 4,
+        "type": "sacred",
+        "condition": {
+          "targetTagsAny": ["type:undead"]
+        }
+      }
+    ],
+    "ruleOverrides": [
+      {
+        "id": "amunher_delay_death",
+        "ruleKey": "suppress_hp_death_threshold",
+        "value": true,
+        "priority": 10
+      }
+    ],
+    "grantedAbilities": [
+      {
+        "abilityId": "burst_of_life",
+        "name": "Burst of Life",
+        "abilityType": "su",
+        "actionCost": "standard",
+        "cooldownRounds": 5,
+        "rangeFt": 30,
+        "areaRadiusFt": 30,
+        "targetScope": "area",
+        "duration": "instantaneous",
+        "saveType": "will",
+        "saveEffect": "half",
+        "allowsSpellResistance": false,
+        "description": "30-ft burst of positive energy healing allies for 250 HP (and harming undead) plus greater restoration effects (5-round cooldown).",
+        "spellEffectUnits": [
+          {
+            "type": "healing",
+            "unitId": "amunher_burst_heal",
+            "targetRole": "secondary_ally",
+            "dice": "0d4",
+            "flatBonusScaling": {
+              "baseValue": 250,
+              "perCL": 0,
+              "clStepInterval": 1,
+              "startAboveCL": 0
+            },
+            "harmsUndead": true
+          }
+        ]
+      }
+    ],
+    "description": "Epic vestige granting Burst of Life, Delay Death, Firstborn Guardian, and Scion of War."
+  }
+}

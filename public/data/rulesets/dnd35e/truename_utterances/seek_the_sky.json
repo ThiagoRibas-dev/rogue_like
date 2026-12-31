@@ -1,0 +1,69 @@
+{
+  "seek_the_sky": {
+    "id": "seek_the_sky",
+    "name": "Seek the Sky",
+    "sourceOrigin": "non_srd",
+    "lexicon": "evolving_mind",
+    "level": 3,
+    "speakingTime": "standard",
+    "rangeFt": 60,
+    "hasReversedForm": true,
+    "normalEffect": {
+      "summary": "Target can fly as the fly spell (60 ft, good maneuverability) for 5 rounds.",
+      "targetScope": "ally",
+      "saveType": "none",
+      "saveEffect": "none",
+      "allowsSpellResistance": true,
+      "duration": "5 rounds",
+      "effectBundle": {
+        "bundleId": "seek_the_sky_normal_bundle",
+        "name": "Seek the Sky",
+        "category": "trait",
+        "usageMode": "passive",
+        "modifiers": [
+          {
+            "id": "seek_the_sky_fly_speed",
+            "target": "fly_speed",
+            "value": 60,
+            "type": "untyped"
+          }
+        ],
+        "ruleOverrides": [],
+        "grantedTags": [
+          "truename:seek_the_sky",
+          "movement:fly"
+        ],
+        "immunities": [],
+        "vulnerabilities": [],
+        "energyResistances": {},
+        "activatedAbilities": []
+      },
+      "spellEffectUnits": []
+    },
+    "reversedEffect": {
+      "summary": "Renders the target unable to fly for 5 rounds; airborne creatures float downward at 60 ft/round safely.",
+      "targetScope": "enemy",
+      "saveType": "none",
+      "saveEffect": "none",
+      "allowsSpellResistance": true,
+      "duration": "5 rounds",
+      "effectBundle": {
+        "bundleId": "seek_the_sky_reversed_bundle",
+        "name": "Seek the Sky (Reversed)",
+        "category": "trait",
+        "usageMode": "passive",
+        "modifiers": [],
+        "ruleOverrides": [],
+        "grantedTags": [
+          "truename:seek_the_sky_reversed"
+        ],
+        "immunities": [],
+        "vulnerabilities": [],
+        "energyResistances": {},
+        "activatedAbilities": []
+      },
+      "spellEffectUnits": []
+    },
+    "description": "3rd-level Evolving Mind utterance granting flight as the fly spell, or grounding a flying creature safely when reversed (Tome of Magic)."
+  }
+}

@@ -1,0 +1,36 @@
+{
+  "expel_vestige": {
+    "id": "expel_vestige",
+    "name": "Expel Vestige",
+    "sourceOrigin": "third_party",
+    "featCategory": "general",
+    "description": "Once per day, attempt to expel a bound vestige early via a new binding check. Regardless of success or failure, take a -10 penalty on your next binding check with any vestige and the next time you summon the expelled vestige (Tome of Magic p. 73).",
+    "isFighterBonusFeat": false,
+    "prerequisites": {
+      "type": "min_scaling_pool",
+      "poolId": "effective_binder_level",
+      "minValue": 1
+    },
+    "ruleOverrides": [],
+    "effectBundle": {
+      "bundleId": "feat_expel_vestige",
+      "name": "Expel Vestige",
+      "category": "feat",
+      "usageMode": "activated",
+      "grantedTags": [
+        "feat:expel_vestige",
+        "pact:can_expel"
+      ],
+      "resourcePool": {
+        "poolId": "expel_vestige",
+        "maxBase": 1,
+        "refreshCycle": "rest_8h",
+        "actionCost": "full_round",
+        "poolTags": [
+          "pool:expel_vestige",
+          "pact:expel"
+        ]
+      }
+    }
+  }
+}

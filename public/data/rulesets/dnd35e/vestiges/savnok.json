@@ -1,0 +1,89 @@
+{
+  "savnok": {
+    "id": "savnok",
+    "name": "Savnok",
+    "title": "The Instigator",
+    "sourceOrigin": "non_srd",
+    "level": 2,
+    "bindingDc": 20,
+    "specialRequirementDescription": "To summon Savnok, you must have stolen something and made neither reparations nor apology for that act.",
+    "signDescription": "A piece of an arrow appears healed over beneath your skin somewhere on your body.",
+    "influenceDescription": "You become headstrong and recalcitrant and must not remove any armor, shield, or AC-boosting item you don.",
+    "grantedTags": [
+      "vestige:savnok",
+      "proficiency:heavy_armor"
+    ],
+    "modifiers": [
+      {
+        "id": "savnok_dr_piercing",
+        "target": "damage_reduction:piercing",
+        "value": 1,
+        "type": "untyped"
+      }
+    ],
+    "ruleOverrides": [],
+    "grantedAbilities": [
+      {
+        "abilityId": "call_armor",
+        "name": "Call Armor",
+        "abilityType": "su",
+        "actionCost": "full_round",
+        "cooldownRounds": 0,
+        "rangeFt": 0,
+        "targetScope": "self",
+        "duration": "until dismissed",
+        "saveType": "none",
+        "saveEffect": "none",
+        "allowsSpellResistance": false,
+        "description": "Summon a suit of full plate armor scaling with EBL from masterwork up to +4 heavy fortification full plate.",
+        "spellEffectUnits": [],
+        "effectBundle": {
+          "bundleId": "savnok_call_armor_bundle",
+          "name": "Savnok's Called Armor",
+          "category": "trait",
+          "usageMode": "passive",
+          "modifiers": [
+            {
+              "id": "savnok_armor_ac",
+              "target": "ac",
+              "value": 8,
+              "type": "armor"
+            }
+          ],
+          "ruleOverrides": [],
+          "grantedTags": [
+            "armor:heavy"
+          ],
+          "immunities": [],
+          "vulnerabilities": [],
+          "energyResistances": {},
+          "activatedAbilities": []
+        }
+      },
+      {
+        "abilityId": "move_ally",
+        "name": "Move Ally",
+        "abilityType": "su",
+        "actionCost": "standard",
+        "cooldownRounds": 5,
+        "rangeFt": 25,
+        "targetScope": "ally",
+        "duration": "instantaneous",
+        "saveType": "none",
+        "saveEffect": "none",
+        "allowsSpellResistance": false,
+        "description": "Instantly swap positions with a willing ally within 5 ft per 2 EBL without provoking AoO (5-round cooldown).",
+        "spellEffectUnits": [
+          {
+            "type": "planar_transit",
+            "unitId": "savnok_move_ally_transit",
+            "targetRole": "primary_target",
+            "transitKind": "short_range_teleport",
+            "maxRangeFt": 25
+          }
+        ]
+      }
+    ],
+    "description": "2nd-level vestige granting Call Armor, Heavy Armor Proficiency, Move Ally, and Savnok's Armor (DR/piercing) (Tome of Magic / Pact Magic)."
+  }
+}

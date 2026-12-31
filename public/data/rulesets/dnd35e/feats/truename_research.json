@@ -1,0 +1,39 @@
+{
+  "truename_research": {
+    "id": "truename_research",
+    "name": "Truename Research",
+    "sourceOrigin": "third_party",
+    "featCategory": "general",
+    "description": "Gain a +2 bonus on Knowledge checks made to discover a creature's personal truename. In addition, the cost to research a personal truename is reduced by half (Tome of Magic p. 232).",
+    "isFighterBonusFeat": false,
+    "prerequisites": {
+      "type": "min_skill_ranks",
+      "skillId": "truespeak",
+      "minRanks": 9
+    },
+    "modifiers": [
+      {
+        "id": "truename_research_knowledge_bonus",
+        "target": "skill:knowledge",
+        "value": 2,
+        "type": "untyped",
+        "condition": {
+          "effectTagsAny": [
+            "truename:research"
+          ]
+        }
+      }
+    ],
+    "ruleOverrides": [],
+    "effectBundle": {
+      "bundleId": "feat_truename_research",
+      "name": "Truename Research",
+      "category": "feat",
+      "usageMode": "passive",
+      "grantedTags": [
+        "feat:truename_research",
+        "truename:researcher"
+      ]
+    }
+  }
+}

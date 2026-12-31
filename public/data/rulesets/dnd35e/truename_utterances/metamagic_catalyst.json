@@ -1,0 +1,43 @@
+{
+  "metamagic_catalyst": {
+    "id": "metamagic_catalyst",
+    "name": "Metamagic Catalyst",
+    "sourceOrigin": "non_srd",
+    "lexicon": "crafted_tool",
+    "level": 5,
+    "speakingTime": "standard",
+    "rangeFt": 5,
+    "hasReversedForm": false,
+    "normalEffect": {
+      "summary": "Augments a touched potion or scroll used within 1 round with Empower, Heighten (max +2 CL), Extend, or Enlarge Spell (or Widen/Maximize by adding +10 to the Truespeak DC).",
+      "targetScope": "object",
+      "saveType": "none",
+      "saveEffect": "none",
+      "allowsSpellResistance": false,
+      "duration": "1 round",
+      "spellEffectUnits": [
+        {
+          "unitId": "metamagic_catalyst_overlay",
+          "targetRole": "primary_target",
+          "type": "item_overlay",
+          "targetItemFilter": "item",
+          "emitsTargetItemTag": "truename:metamagic_catalyst"
+        }
+      ],
+      "effectBundle": {
+        "bundleId": "metamagic_catalyst_bundle",
+        "name": "Metamagic Catalyst",
+        "category": "trait",
+        "usageMode": "passive",
+        "modifiers": [],
+        "ruleOverrides": [],
+        "grantedTags": ["truename:metamagic_catalyst"],
+        "immunities": [],
+        "vulnerabilities": [],
+        "energyResistances": {},
+        "activatedAbilities": []
+      }
+    },
+    "description": "5th-level Crafted Tool utterance infusing a touched potion or scroll with a metamagic effect for 1 round (Tome of Magic p. 253)."
+  }
+}

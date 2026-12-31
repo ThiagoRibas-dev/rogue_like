@@ -1,0 +1,36 @@
+{
+  "master_the_four_winds": {
+    "id": "master_the_four_winds",
+    "name": "Master the Four Winds",
+    "sourceOrigin": "non_srd",
+    "lexicon": "perfected_map",
+    "level": 3,
+    "speakingTime": "standard",
+    "rangeFt": 100,
+    "areaRadiusFt": 20,
+    "hasReversedForm": false,
+    "normalEffect": {
+      "summary": "Bends the air within a 20-ft-radius spread as control winds (CL = truenamer level) for 1 minute, carrying the truenamer's voice across the winds.",
+      "targetScope": "area",
+      "saveType": "fort",
+      "saveEffect": "negates",
+      "allowsSpellResistance": false,
+      "duration": "1 minute",
+      "spellEffectUnits": [
+        {
+          "unitId": "master_the_four_winds_field",
+          "targetRole": "area_occupant",
+          "type": "spatial_field",
+          "fieldType": "control_winds",
+          "radiusFt": 20,
+          "anchorToCaster": false,
+          "blocksLoS": false,
+          "blocksLoE": false,
+          "movementCostMultiplier": 2,
+          "suppressedTags": ["gas", "fog"]
+        }
+      ]
+    },
+    "description": "3rd-level Perfected Map utterance commanding the wind as control winds (Tome of Magic p. 256)."
+  }
+}

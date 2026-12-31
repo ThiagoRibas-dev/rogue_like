@@ -1,0 +1,126 @@
+{
+  "ipos": {
+    "id": "ipos",
+    "name": "Ipos",
+    "title": "Prince of Fools",
+    "sourceOrigin": "non_srd",
+    "level": 6,
+    "bindingDc": 26,
+    "specialRequirementDescription": "Must have at least 5 ranks in Knowledge (arcana) and 5 ranks in either Knowledge (religion) or Knowledge (the planes).",
+    "requiresSkillRankMin": {
+      "knowledge_arcana": 5
+    },
+    "signDescription": "You grow long, black, clawlike nails.",
+    "influenceDescription": "You think highly of your intellect, show contempt toward those who question your conclusions, and must truthfully edify any creature interested in a topic you know.",
+    "grantedTags": [
+      "vestige:ipos",
+      "ability:rend",
+      "planar_attenuation"
+    ],
+    "modifiers": [
+      {
+        "id": "ipos_vestige_dc_bonus",
+        "target": "vestige_save_dc",
+        "value": 1,
+        "type": "untyped"
+      },
+      {
+        "id": "ipos_effective_binder_level_bonus",
+        "target": "effective_binder_level_for_abilities",
+        "value": 1,
+        "type": "untyped"
+      }
+    ],
+    "ruleOverrides": [],
+    "grantedNaturalWeapons": [
+      {
+        "id": "ipos_cold_iron_claws",
+        "name": "Cold Iron Claws",
+        "naturalType": "claw",
+        "damageDice": "1d6",
+        "damageType": "slashing",
+        "isPrimary": true,
+        "count": 2,
+        "critThreatMin": 20,
+        "critMultiplier": 2,
+        "requiresUnsuppressedSign": true
+      }
+    ],
+    "grantedAbilities": [
+      {
+        "abilityId": "flash_of_insight",
+        "name": "Flash of Insight",
+        "abilityType": "su",
+        "actionCost": "swift",
+        "cooldownRounds": 5,
+        "rangeFt": 0,
+        "targetScope": "self",
+        "duration": "1 round",
+        "saveType": "none",
+        "saveEffect": "none",
+        "allowsSpellResistance": false,
+        "description": "As a swift action, gain true seeing for 1 round (5-round cooldown).",
+        "spellEffectUnits": [],
+        "effectBundle": {
+          "bundleId": "ipos_flash_of_insight_bundle",
+          "name": "Flash of Insight",
+          "category": "trait",
+          "usageMode": "passive",
+          "modifiers": [
+            {
+              "id": "ipos_true_seeing_range",
+              "target": "sense_range:true_seeing",
+              "value": 120,
+              "type": "untyped"
+            }
+          ],
+          "ruleOverrides": [],
+          "grantedTags": [
+            "trait:true_seeing"
+          ],
+          "immunities": [],
+          "vulnerabilities": [],
+          "energyResistances": {},
+          "activatedAbilities": []
+        }
+      },
+      {
+        "abilityId": "planar_attenuation",
+        "name": "Planar Attenuation",
+        "abilityType": "su",
+        "actionCost": "standard",
+        "cooldownRounds": 0,
+        "rangeFt": 0,
+        "targetScope": "self",
+        "duration": "while bound",
+        "saveType": "none",
+        "saveEffect": "none",
+        "allowsSpellResistance": false,
+        "description": "Protects you from the natural environmental hazards of a chosen plane (temperature, lack of air, fumes, energy emanations); change plane as a standard action.",
+        "spellEffectUnits": [],
+        "effectBundle": {
+          "bundleId": "ipos_planar_attenuation_bundle",
+          "name": "Planar Attenuation",
+          "category": "trait",
+          "usageMode": "passive",
+          "modifiers": [],
+          "ruleOverrides": [
+            {
+              "id": "ipos_planar_attenuation_env",
+              "ruleKey": "immune_environmental_heat_cold",
+              "value": true
+            }
+          ],
+          "grantedTags": [
+            "trait:breathless"
+          ],
+          "immunities": [],
+          "vulnerabilities": [],
+          "energyResistances": {},
+          "activatedAbilities": []
+        }
+      }
+    ],
+    "description": "6th-level vestige granting Cold Iron Claws, Rend, Flash of Insight, Ipos's Influence, and Planar Attenuation (Tome of Magic / Pact Magic)."
+  }
+}

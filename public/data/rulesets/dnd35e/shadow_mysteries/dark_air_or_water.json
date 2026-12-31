@@ -1,0 +1,43 @@
+{
+  "dark_air_or_water": {
+    "id": "dark_air_or_water",
+    "name": "Dark Air or Water",
+    "sourceOrigin": "non_srd",
+    "category": "initiate",
+    "level": 5,
+    "pathId": "elemental_shadows",
+    "stepIndex": 1,
+    "prerequisiteMysteryId": "aura_of_shade",
+    "castingTime": "standard",
+    "rangeType": "long",
+    "targetScope": "area",
+    "areaRadiusFt": 40,
+    "duration": "10 min/level",
+    "saveType": "fort",
+    "saveEffect": "negates",
+    "allowsSpellResistance": false,
+    "description": "Infuses air or water with shadowstuff to function as control water or control winds (chosen at casting; Tome of Magic p. 144).",
+    "spellEffectUnits": [
+      {
+        "type": "spatial_field",
+        "unitId": "dark_air_or_water_field",
+        "targetRole": "area_occupant",
+        "fieldType": "shadow_winds_or_water",
+        "radiusFt": 40,
+        "anchorToCaster": false,
+        "blocksLoS": false,
+        "blocksLoE": false,
+        "movementCostMultiplier": 2,
+        "suppressedTags": []
+      },
+      {
+        "type": "fluid_spawn",
+        "unitId": "dark_air_or_water_fluid",
+        "targetRole": "area_occupant",
+        "fluidKind": "water",
+        "depth": 4,
+        "radiusTiles": 3
+      }
+    ]
+  }
+}

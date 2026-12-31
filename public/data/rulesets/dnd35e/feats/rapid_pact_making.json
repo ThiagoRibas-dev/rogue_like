@@ -1,0 +1,50 @@
+{
+  "rapid_pact_making": {
+    "id": "rapid_pact_making",
+    "name": "Rapid Pact Making",
+    "sourceOrigin": "third_party",
+    "featCategory": "general",
+    "description": "Once per day, you can bind a vestige as a full-round action instead of spending 1 minute (Tome of Magic p. 74).",
+    "isFighterBonusFeat": false,
+    "prerequisites": {
+      "type": "and",
+      "children": [
+        {
+          "type": "min_scaling_pool",
+          "poolId": "effective_binder_level",
+          "minValue": 1
+        },
+        {
+          "type": "min_skill_ranks",
+          "skillId": "intimidate",
+          "minRanks": 8
+        },
+        {
+          "type": "has_feat",
+          "featId": "expel_vestige"
+        }
+      ]
+    },
+    "ruleOverrides": [],
+    "effectBundle": {
+      "bundleId": "feat_rapid_pact_making",
+      "name": "Rapid Pact Making",
+      "category": "feat",
+      "usageMode": "activated",
+      "grantedTags": [
+        "feat:rapid_pact_making",
+        "pact:rapid_pact_making"
+      ],
+      "resourcePool": {
+        "poolId": "rapid_pact_making",
+        "maxBase": 1,
+        "refreshCycle": "rest_8h",
+        "actionCost": "full_round",
+        "poolTags": [
+          "pool:rapid_pact_making",
+          "pact:rapid_bind"
+        ]
+      }
+    }
+  }
+}

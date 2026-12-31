@@ -1,0 +1,86 @@
+{
+  "seek_the_sky_greater": {
+    "id": "seek_the_sky_greater",
+    "name": "Seek the Sky, Greater",
+    "sourceOrigin": "non_srd",
+    "lexicon": "evolving_mind",
+    "level": 5,
+    "speakingTime": "standard",
+    "rangeFt": 60,
+    "hasReversedForm": true,
+    "normalEffect": {
+      "summary": "Target can fly at a speed of 120 feet with perfect maneuverability for 5 rounds.",
+      "targetScope": "ally",
+      "saveType": "none",
+      "saveEffect": "none",
+      "allowsSpellResistance": true,
+      "duration": "5 rounds",
+      "effectBundle": {
+        "bundleId": "seek_the_sky_greater_normal_bundle",
+        "name": "Seek the Sky, Greater",
+        "category": "trait",
+        "usageMode": "passive",
+        "modifiers": [
+          {
+            "id": "seek_the_sky_greater_fly_speed",
+            "target": "fly_speed",
+            "value": 120,
+            "type": "untyped"
+          }
+        ],
+        "ruleOverrides": [
+          {
+            "id": "seek_the_sky_greater_fly",
+            "ruleKey": "fly_hover_in_place",
+            "value": true,
+            "priority": 10
+          }
+        ],
+        "grantedTags": [
+          "truename:seek_the_sky_greater",
+          "movement:fly"
+        ],
+        "immunities": [],
+        "vulnerabilities": [],
+        "energyResistances": {},
+        "activatedAbilities": []
+      },
+      "spellEffectUnits": []
+    },
+    "reversedEffect": {
+      "summary": "Renders a flying creature unable to fly; it immediately plummets downward, taking 1d6 falling damage per 10 feet dropped.",
+      "targetScope": "enemy",
+      "saveType": "none",
+      "saveEffect": "none",
+      "allowsSpellResistance": true,
+      "duration": "instantaneous",
+      "effectBundle": {
+        "bundleId": "seek_the_sky_greater_reversed_bundle",
+        "name": "Seek the Sky, Greater (Reversed)",
+        "category": "trait",
+        "usageMode": "passive",
+        "modifiers": [],
+        "ruleOverrides": [],
+        "grantedTags": [
+          "truename:seek_the_sky_greater_reversed"
+        ],
+        "immunities": [],
+        "vulnerabilities": [],
+        "energyResistances": {},
+        "activatedAbilities": []
+      },
+      "spellEffectUnits": [
+        {
+          "type": "damage",
+          "unitId": "seek_the_sky_greater_fall_damage",
+          "targetRole": "primary_target",
+          "dice": "1d6",
+          "damageType": "bludgeoning",
+          "isNonlethal": false,
+          "metamagicScalable": false
+        }
+      ]
+    },
+    "description": "5th-level Evolving Mind utterance granting 120 ft perfect flight, or plummeting a flying foe when reversed (Tome of Magic)."
+  }
+}

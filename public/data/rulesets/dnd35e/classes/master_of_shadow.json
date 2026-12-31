@@ -1,0 +1,288 @@
+{
+  "master_of_shadow": {
+    "id": "master_of_shadow",
+    "name": "Master of Shadow",
+    "sourceOrigin": "non_srd",
+    "isPrestige": true,
+    "maxLevel": 10,
+    "hitDieSides": 8,
+    "skillPointsPerLevel": 2,
+    "grantsLiteracy": true,
+    "classSkills": [
+      "concentration",
+      "craft",
+      "intimidate",
+      "knowledge_arcana",
+      "knowledge_religion",
+      "knowledge_planes",
+      "profession",
+      "sense_motive",
+      "spellcraft",
+      "spot"
+    ],
+    "castingMode": "none",
+    "castingTradition": "none",
+    "prerequisites": {
+      "type": "min_caster_level",
+      "minCasterLevel": 5
+    },
+    "featureDetails": {
+      "mos_shadow_magic_advancement": {
+        "id": "mos_shadow_magic_advancement",
+        "name": "Mysteries/Spellcasting Advancement",
+        "category": "caster_advancement",
+        "description": "Advances an existing mystery-casting or spellcasting class at levels 2–10 (9/10, Tome of Magic p. 121)."
+      },
+      "shadow_servant": {
+        "id": "shadow_servant",
+        "name": "Shadow Servant (Su)",
+        "category": "su",
+        "description": "Transforms shadow familiar into a Medium shadow elemental companion that grows with Master of Shadow levels (Tome of Magic p. 121).",
+        "grantedTags": [
+          "feature:shadow_servant"
+        ]
+      },
+      "masters_bidding": {
+        "id": "masters_bidding",
+        "name": "Master's Bidding (Standard Action) (Su)",
+        "category": "su",
+        "usageMode": "activated",
+        "description": "Grant shadow servant one special ability for 1 round (standard action at 1st, move at 5th, swift at 10th; Tome of Magic p. 121).",
+        "resourcePool": {
+          "poolId": "masters_bidding",
+          "maxBase": 1,
+          "unlimitedUses": true,
+          "actionCost": "standard",
+          "poolAction": {
+            "kind": "status_buff",
+            "statusId": "masters_bidding_active",
+            "durationRounds": 1,
+            "grantedTags": [
+              "companion:masters_bidding_active"
+            ]
+          }
+        }
+      },
+      "masters_bidding_move": {
+        "id": "masters_bidding_move",
+        "name": "Master's Bidding (Move Action) (Su)",
+        "category": "su",
+        "description": "Master's Bidding improves to a move action (Tome of Magic p. 121).",
+        "milestoneOfFeatureId": "masters_bidding",
+        "ruleOverrides": [],
+        "grantedTags": [
+          "feature:masters_bidding_move"
+        ]
+      },
+      "masters_bidding_swift": {
+        "id": "masters_bidding_swift",
+        "name": "Master's Bidding (Swift Action) (Su)",
+        "category": "su",
+        "description": "Master's Bidding improves to a swift action (Tome of Magic p. 121).",
+        "milestoneOfFeatureId": "masters_bidding",
+        "ruleOverrides": [],
+        "grantedTags": [
+          "feature:masters_bidding_swift"
+        ]
+      },
+      "mos_cold_resistance_5": {
+        "id": "mos_cold_resistance_5",
+        "name": "Resistance to Cold 5 (Su)",
+        "category": "su",
+        "description": "Grants cold resistance 5 (Tome of Magic p. 121).",
+        "modifiers": [
+          {
+            "id": "mos_cold_res_5",
+            "target": "energy_resistance:cold",
+            "value": 5,
+            "type": "untyped"
+          }
+        ]
+      },
+      "mos_cold_resistance_10": {
+        "id": "mos_cold_resistance_10",
+        "name": "Resistance to Cold 10 (Su)",
+        "category": "su",
+        "description": "Grants cold resistance 10 (Tome of Magic p. 121).",
+        "modifiers": [
+          {
+            "id": "mos_cold_res_10",
+            "target": "energy_resistance:cold",
+            "value": 10,
+            "type": "untyped"
+          }
+        ]
+      },
+      "mos_cold_resistance_20": {
+        "id": "mos_cold_resistance_20",
+        "name": "Resistance to Cold 20 (Su)",
+        "category": "su",
+        "description": "Grants cold resistance 20 (Tome of Magic p. 121).",
+        "modifiers": [
+          {
+            "id": "mos_cold_res_20",
+            "target": "energy_resistance:cold",
+            "value": 20,
+            "type": "untyped"
+          }
+        ]
+      },
+      "mos_cold_immunity": {
+        "id": "mos_cold_immunity",
+        "name": "Immunity to Cold (Su)",
+        "category": "su",
+        "description": "Grants immunity to cold damage (Tome of Magic p. 121).",
+        "grantedTags": [
+          "immune:cold"
+        ]
+      },
+      "rapid_shadow": {
+        "id": "rapid_shadow",
+        "name": "Rapid Shadow (Su)",
+        "category": "su",
+        "description": "Summon a replacement shadow servant 10 minutes after its death instead of 24 hours (Tome of Magic p. 121).",
+        "ruleOverrides": [],
+        "grantedTags": [
+          "feature:rapid_shadow"
+        ]
+      }
+    },
+    "progression": [
+      {
+        "level": 1,
+        "bab": 0,
+        "fortSave": 2,
+        "refSave": 0,
+        "willSave": 2,
+        "features": [
+          "shadow_servant",
+          "masters_bidding"
+        ]
+      },
+      {
+        "level": 2,
+        "bab": 1,
+        "fortSave": 3,
+        "refSave": 0,
+        "willSave": 3,
+        "advancesSubsystems": [
+          "shadow_magic"
+        ],
+        "features": [
+          "mos_shadow_magic_advancement",
+          "mos_cold_resistance_5"
+        ]
+      },
+      {
+        "level": 3,
+        "bab": 1,
+        "fortSave": 3,
+        "refSave": 1,
+        "willSave": 3,
+        "advancesSubsystems": [
+          "shadow_magic"
+        ],
+        "features": [
+          "mos_shadow_magic_advancement"
+        ]
+      },
+      {
+        "level": 4,
+        "bab": 2,
+        "fortSave": 4,
+        "refSave": 1,
+        "willSave": 4,
+        "advancesSubsystems": [
+          "shadow_magic"
+        ],
+        "features": [
+          "mos_shadow_magic_advancement",
+          "mos_cold_resistance_10"
+        ]
+      },
+      {
+        "level": 5,
+        "bab": 2,
+        "fortSave": 4,
+        "refSave": 1,
+        "willSave": 4,
+        "advancesSubsystems": [
+          "shadow_magic"
+        ],
+        "features": [
+          "mos_shadow_magic_advancement",
+          "masters_bidding_move"
+        ]
+      },
+      {
+        "level": 6,
+        "bab": 3,
+        "fortSave": 5,
+        "refSave": 2,
+        "willSave": 5,
+        "advancesSubsystems": [
+          "shadow_magic"
+        ],
+        "features": [
+          "mos_shadow_magic_advancement",
+          "mos_cold_resistance_20"
+        ]
+      },
+      {
+        "level": 7,
+        "bab": 3,
+        "fortSave": 5,
+        "refSave": 2,
+        "willSave": 5,
+        "advancesSubsystems": [
+          "shadow_magic"
+        ],
+        "features": [
+          "mos_shadow_magic_advancement"
+        ]
+      },
+      {
+        "level": 8,
+        "bab": 4,
+        "fortSave": 6,
+        "refSave": 2,
+        "willSave": 6,
+        "advancesSubsystems": [
+          "shadow_magic"
+        ],
+        "features": [
+          "mos_shadow_magic_advancement"
+        ]
+      },
+      {
+        "level": 9,
+        "bab": 4,
+        "fortSave": 6,
+        "refSave": 3,
+        "willSave": 6,
+        "advancesSubsystems": [
+          "shadow_magic"
+        ],
+        "features": [
+          "mos_shadow_magic_advancement"
+        ]
+      },
+      {
+        "level": 10,
+        "bab": 5,
+        "fortSave": 7,
+        "refSave": 3,
+        "willSave": 7,
+        "advancesSubsystems": [
+          "shadow_magic"
+        ],
+        "features": [
+          "mos_shadow_magic_advancement",
+          "mos_cold_immunity",
+          "masters_bidding_swift",
+          "rapid_shadow"
+        ]
+      }
+    ]
+  }
+}

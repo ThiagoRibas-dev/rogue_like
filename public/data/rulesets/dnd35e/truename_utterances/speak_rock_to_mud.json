@@ -1,0 +1,44 @@
+{
+  "speak_rock_to_mud": {
+    "id": "speak_rock_to_mud",
+    "name": "Speak Rock to Mud",
+    "sourceOrigin": "non_srd",
+    "lexicon": "perfected_map",
+    "level": 2,
+    "speakingTime": "standard",
+    "rangeFt": 100,
+    "areaRadiusFt": 20,
+    "hasReversedForm": false,
+    "normalEffect": {
+      "summary": "Transforms solid stone in a 20-ft-radius spread into thick, sucking mud for 1 minute as transmute rock to mud (CL = truenamer level).",
+      "targetScope": "area",
+      "saveType": "none",
+      "saveEffect": "none",
+      "allowsSpellResistance": false,
+      "duration": "1 minute",
+      "spellEffectUnits": [
+        {
+          "unitId": "speak_rock_to_mud_sculpt",
+          "targetRole": "primary_target",
+          "type": "terrain_sculpt",
+          "sculptMode": "transmute",
+          "requiredSourceTags": ["stone", "rock"],
+          "targetTileId": "mud_floor",
+          "fallbackTileTags": [],
+          "radiusTiles": 4,
+          "spawnFluidKind": "mud",
+          "spawnFluidDepth": 4
+        },
+        {
+          "unitId": "speak_rock_to_mud_fluid",
+          "targetRole": "primary_target",
+          "type": "fluid_spawn",
+          "fluidKind": "mud",
+          "depth": 4,
+          "radiusTiles": 4
+        }
+      ]
+    },
+    "description": "2nd-level Perfected Map utterance turning solid stone into viscous mud as transmute rock to mud (Tome of Magic p. 256)."
+  }
+}

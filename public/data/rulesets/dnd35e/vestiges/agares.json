@@ -1,0 +1,76 @@
+{
+  "agares": {
+    "id": "agares",
+    "name": "Agares",
+    "title": "Truth Betrayed",
+    "sourceOrigin": "non_srd",
+    "level": 4,
+    "bindingDc": 22,
+    "specialRequirementDescription": "You must draw Agares's seal upon either the earth or an expanse of unworked stone.",
+    "signDescription": "You gain a wracking cough that spews dust and small stones from your mouth.",
+    "influenceDescription": "You speak forthrightly and with confidence, cannot use the Bluff skill, and must answer direct questions truthfully.",
+    "grantedTags": ["vestige:agares", "immune:fear", "true_speech"],
+    "modifiers": [
+      {
+        "id": "agares_earth_mastery_atk",
+        "target": "attack_bonus",
+        "value": 1,
+        "type": "untyped",
+        "condition": {
+          "selfTagsNone": ["airborne"],
+          "targetTagsNone": ["airborne"]
+        }
+      },
+      {
+        "id": "agares_earth_mastery_dmg",
+        "target": "damage_bonus",
+        "value": 1,
+        "type": "untyped",
+        "condition": {
+          "selfTagsNone": ["airborne"],
+          "targetTagsNone": ["airborne"]
+        }
+      }
+    ],
+    "ruleOverrides": [],
+    "grantedAbilities": [
+      {
+        "abilityId": "earthshaking_step",
+        "name": "Earthshaking Step",
+        "abilityType": "su",
+        "actionCost": "standard",
+        "cooldownRounds": 5,
+        "rangeFt": 10,
+        "areaRadiusFt": 10,
+        "targetScope": "area",
+        "duration": "instantaneous",
+        "saveType": "ref",
+        "saveEffect": "negates",
+        "allowsSpellResistance": false,
+        "description": "Stomp on the ground, knocking every grounded creature within 10 ft prone unless it succeeds on a Reflex save (5-round cooldown).",
+        "spellEffectUnits": [
+          {
+            "type": "condition",
+            "unitId": "agares_prone",
+            "targetRole": "area_occupant",
+            "conditionId": "prone",
+            "durationRoundsScaling": {
+              "baseValue": 1,
+              "perCL": 0,
+              "clStepInterval": 1,
+              "startAboveCL": 0
+            }
+          }
+        ]
+      }
+    ],
+    "companionGrant": {
+      "id": "agares_earth_elemental",
+      "raceId": "elemental_earth_small",
+      "name": "Earth Elemental Companion",
+      "tags": ["summoned", "pact_companion", "elemental"],
+      "grantedTags": ["immune:fear"]
+    },
+    "description": "4th-level vestige granting Earth and Air Mastery, Earthshaking Step, Elemental Companion, Fear Immunity, and True Speech (Tome of Magic p. 21)."
+  }
+}

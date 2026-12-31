@@ -1,0 +1,40 @@
+{
+  "shield_of_the_landscape": {
+    "id": "shield_of_the_landscape",
+    "name": "Shield of the Landscape",
+    "sourceOrigin": "non_srd",
+    "lexicon": "perfected_map",
+    "level": 1,
+    "speakingTime": "standard",
+    "rangeFt": 20,
+    "areaRadiusFt": 20,
+    "hasReversedForm": false,
+    "normalEffect": {
+      "summary": "Reshapes natural obstacles in a 20-ft-radius spread centered on you for 1 minute, either reducing total cover to cover and removing normal cover, or raising small outcroppings providing cover to Medium or smaller creatures without hindering movement.",
+      "targetScope": "area",
+      "saveType": "none",
+      "saveEffect": "none",
+      "allowsSpellResistance": false,
+      "duration": "1 minute",
+      "spellEffectUnits": [
+        {
+          "unitId": "shield_of_the_landscape_field",
+          "targetRole": "area_occupant",
+          "type": "spatial_field",
+          "fieldType": "landscape_cover",
+          "radiusFt": 20,
+          "anchorToCaster": true,
+          "blocksLoS": false,
+          "blocksLoE": false,
+          "suppressedTags": [],
+          "coverGeometry": {
+            "coverTier": "standard",
+            "blocksLoS": false,
+            "blocksLoE": false
+          }
+        }
+      ]
+    },
+    "description": "1st-level Perfected Map utterance raising or stripping natural cover in a 20-ft-radius spread (Tome of Magic p. 256)."
+  }
+}

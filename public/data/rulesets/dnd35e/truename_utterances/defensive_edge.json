@@ -1,0 +1,75 @@
+{
+  "defensive_edge": {
+    "id": "defensive_edge",
+    "name": "Defensive Edge",
+    "sourceOrigin": "non_srd",
+    "lexicon": "evolving_mind",
+    "level": 1,
+    "speakingTime": "standard",
+    "rangeFt": 60,
+    "hasReversedForm": true,
+    "normalEffect": {
+      "summary": "Grants the target a +1 bonus to Armor Class for 5 rounds via glimpses of future blows.",
+      "targetScope": "ally",
+      "saveType": "none",
+      "saveEffect": "none",
+      "allowsSpellResistance": true,
+      "duration": "5 rounds",
+      "effectBundle": {
+        "bundleId": "defensive_edge_normal_bundle",
+        "name": "Defensive Edge",
+        "category": "trait",
+        "usageMode": "passive",
+        "modifiers": [
+          {
+            "id": "defensive_edge_ac_bonus",
+            "target": "ac",
+            "value": 1,
+            "type": "untyped"
+          }
+        ],
+        "ruleOverrides": [],
+        "grantedTags": [
+          "truename:defensive_edge"
+        ],
+        "immunities": [],
+        "vulnerabilities": [],
+        "energyResistances": {},
+        "activatedAbilities": []
+      },
+      "spellEffectUnits": []
+    },
+    "reversedEffect": {
+      "summary": "Imposes a -1 penalty to Armor Class for 5 rounds via misleading premonitions.",
+      "targetScope": "enemy",
+      "saveType": "none",
+      "saveEffect": "none",
+      "allowsSpellResistance": true,
+      "duration": "5 rounds",
+      "effectBundle": {
+        "bundleId": "defensive_edge_reversed_bundle",
+        "name": "Defensive Edge (Reversed)",
+        "category": "trait",
+        "usageMode": "passive",
+        "modifiers": [
+          {
+            "id": "defensive_edge_ac_penalty",
+            "target": "ac",
+            "value": -1,
+            "type": "untyped"
+          }
+        ],
+        "ruleOverrides": [],
+        "grantedTags": [
+          "truename:defensive_edge_reversed"
+        ],
+        "immunities": [],
+        "vulnerabilities": [],
+        "energyResistances": {},
+        "activatedAbilities": []
+      },
+      "spellEffectUnits": []
+    },
+    "description": "1st-level Evolving Mind utterance granting +1 AC or imposing -1 AC when reversed (Tome of Magic)."
+  }
+}

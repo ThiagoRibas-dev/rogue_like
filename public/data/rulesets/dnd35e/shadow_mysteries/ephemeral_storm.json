@@ -1,0 +1,35 @@
+{
+  "ephemeral_storm": {
+    "id": "ephemeral_storm",
+    "name": "Ephemeral Storm",
+    "sourceOrigin": "non_srd",
+    "category": "master",
+    "level": 9,
+    "pathId": "breath_of_twilight",
+    "stepIndex": 2,
+    "prerequisiteMysteryId": "flesh_fails_greater",
+    "castingTime": "standard",
+    "rangeType": "close",
+    "targetScope": "area",
+    "areaRadiusFt": 20,
+    "duration": "instantaneous",
+    "saveType": "fort",
+    "saveEffect": "partial",
+    "allowsSpellResistance": true,
+    "description": "Shadowy blade-like tendrils erupt around 1 living creature/2 levels (within 20 ft of each other); each must succeed on a Fort save or die, taking 5d6 damage on a successful save (Tome of Magic p. 145).",
+    "spellEffectUnits": [
+      {
+        "type": "save_or_die",
+        "unitId": "ephemeral_storm_death",
+        "targetRole": "area_occupant",
+        "savingThrow": {
+          "saveType": "fort",
+          "effect": "partial"
+        },
+        "onFailOutcome": "dead",
+        "onSavePartialDamageDice": "5d6",
+        "onSaveDamageType": "untyped"
+      }
+    ]
+  }
+}

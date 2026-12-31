@@ -1,0 +1,50 @@
+{
+  "flesh_fails_greater": {
+    "id": "flesh_fails_greater",
+    "name": "Flesh Fails, Greater",
+    "sourceOrigin": "non_srd",
+    "category": "master",
+    "level": 8,
+    "pathId": "breath_of_twilight",
+    "stepIndex": 1,
+    "prerequisiteMysteryId": "life_fades_greater",
+    "castingTime": "standard",
+    "rangeType": "close",
+    "targetScope": "area",
+    "areaRadiusFt": 20,
+    "duration": "instantaneous",
+    "saveType": "none",
+    "saveEffect": "none",
+    "allowsSpellResistance": true,
+    "description": "Infuses 1 living creature/CL in a 20-ft.-radius spread with shadowstuff, dealing 6 Strength damage, 6 Dexterity damage, or 4 Constitution damage (chosen once for all targets; no save; Tome of Magic p. 145).",
+    "spellEffectUnits": [
+      {
+        "type": "ability_harm",
+        "unitId": "flesh_fails_greater_str",
+        "targetRole": "area_occupant",
+        "ability": "str",
+        "harmKind": "damage",
+        "dice": "6",
+        "minimumScore": 0
+      },
+      {
+        "type": "ability_harm",
+        "unitId": "flesh_fails_greater_dex",
+        "targetRole": "area_occupant",
+        "ability": "dex",
+        "harmKind": "damage",
+        "dice": "6",
+        "minimumScore": 0
+      },
+      {
+        "type": "ability_harm",
+        "unitId": "flesh_fails_greater_con",
+        "targetRole": "area_occupant",
+        "ability": "con",
+        "harmKind": "damage",
+        "dice": "4",
+        "minimumScore": 0
+      }
+    ]
+  }
+}

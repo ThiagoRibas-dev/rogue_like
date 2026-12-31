@@ -1,0 +1,30 @@
+{
+  "seize_item": {
+    "id": "seize_item",
+    "name": "Seize Item",
+    "sourceOrigin": "non_srd",
+    "lexicon": "crafted_tool",
+    "level": 5,
+    "speakingTime": "standard",
+    "rangeFt": 30,
+    "hasReversedForm": false,
+    "normalEffect": {
+      "summary": "Draws an object weighing up to 50 lb to your hand (or feet if both hands are full). Attended objects require a disarm attempt using truenamer level as BAB and Int bonus for Str, with no counter-disarm; SR applies.",
+      "targetScope": "object",
+      "saveType": "none",
+      "saveEffect": "none",
+      "allowsSpellResistance": true,
+      "duration": "instantaneous",
+      "spellEffectUnits": [
+        {
+          "unitId": "seize_item_overlay",
+          "targetRole": "primary_target",
+          "type": "item_overlay",
+          "targetItemFilter": "any",
+          "emitsTargetItemTag": "truename:seized_item"
+        }
+      ]
+    },
+    "description": "5th-level Crafted Tool utterance pulling an unattended or attended object within 30 ft to your hand (Tome of Magic p. 254)."
+  }
+}

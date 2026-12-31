@@ -1,0 +1,56 @@
+{
+  "bend_perspective": {
+    "id": "bend_perspective",
+    "name": "Bend Perspective",
+    "sourceOrigin": "non_srd",
+    "category": "apprentice",
+    "level": 1,
+    "pathId": "eyes_of_darkness",
+    "stepIndex": 0,
+    "castingTime": "standard",
+    "rangeType": "personal",
+    "targetScope": "self",
+    "duration": "1 minute/level",
+    "saveType": "none",
+    "saveEffect": "none",
+    "allowsSpellResistance": false,
+    "description": "Shifts the Shadowcaster's viewpoint to any spot with line of effect within close range (25 ft. + 5 ft./2 CL), movable at 10 ft./round (Tome of Magic p. 142).",
+    "spellEffectUnits": [
+      {
+        "type": "stat_bundle",
+        "unitId": "bend_perspective_unit",
+        "targetRole": "caster",
+        "effectBundle": {
+          "bundleId": "bend_perspective_bundle",
+          "name": "Bend Perspective",
+          "category": "trait",
+          "usageMode": "passive",
+          "modifiers": [],
+          "ruleOverrides": [],
+          "grantedTags": [
+            "shadow:bend_perspective"
+          ],
+          "immunities": [],
+          "vulnerabilities": [],
+          "energyResistances": {},
+          "activatedAbilities": []
+        }
+      }
+    ],
+    "effectBundle": {
+      "bundleId": "bend_perspective_passive_bundle",
+      "name": "Bend Perspective",
+      "category": "trait",
+      "usageMode": "passive",
+      "modifiers": [],
+      "ruleOverrides": [],
+      "grantedTags": [
+        "shadow:bend_perspective"
+      ],
+      "immunities": [],
+      "vulnerabilities": [],
+      "energyResistances": {},
+      "activatedAbilities": []
+    }
+  }
+}

@@ -1,0 +1,283 @@
+{
+  "shadowblade": {
+    "id": "shadowblade",
+    "name": "Shadowblade",
+    "sourceOrigin": "non_srd",
+    "isPrestige": true,
+    "maxLevel": 10,
+    "hitDieSides": 8,
+    "skillPointsPerLevel": 2,
+    "grantsLiteracy": true,
+    "classSkills": [
+      "bluff",
+      "climb",
+      "craft",
+      "handle_animal",
+      "hide",
+      "intimidate",
+      "jump",
+      "move_silently",
+      "profession",
+      "ride",
+      "swim"
+    ],
+    "castingMode": "none",
+    "castingTradition": "none",
+    "prerequisites": {
+      "type": "min_bab",
+      "minBab": 5
+    },
+    "featureDetails": {
+      "unseen_weapon_unerring": {
+        "id": "unseen_weapon_unerring",
+        "name": "Unseen Weapon (Unerring Strike) (Su)",
+        "category": "su",
+        "usageMode": "activated",
+        "description": "1/day per class level (swift action; free action at 10th): next melee attack ignores concealment miss chance (Tome of Magic p. 129).",
+        "resourcePool": {
+          "poolId": "unseen_weapon",
+          "maxBase": 0,
+          "maxByClassLevel": {
+            "1": 1,
+            "2": 2,
+            "3": 3,
+            "4": 4,
+            "5": 5,
+            "6": 6,
+            "7": 7,
+            "8": 8,
+            "9": 9,
+            "10": 10
+          },
+          "refreshCycle": "rest_8h",
+          "actionCost": "swift",
+          "poolAction": {
+            "kind": "status_buff",
+            "statusId": "unseen_weapon_unerring_active",
+            "durationRounds": 1,
+            "grantedTags": [
+              "attack:ignore_concealment"
+            ]
+          }
+        }
+      },
+      "unseen_weapon_unexpected": {
+        "id": "unseen_weapon_unexpected",
+        "name": "Unseen Weapon (Unexpected Strike) (Su)",
+        "category": "su",
+        "description": "Unlocks Unexpected Strike: target is denied Dex bonus against next melee attack (Tome of Magic p. 129).",
+        "milestoneOfFeatureId": "unseen_weapon_unerring",
+        "grantedTags": [
+          "feature:unseen_weapon_unexpected"
+        ]
+      },
+      "unseen_weapon_ephemeral": {
+        "id": "unseen_weapon_ephemeral",
+        "name": "Unseen Weapon (Ephemeral Weapon) (Su)",
+        "category": "su",
+        "description": "Unlocks Ephemeral Weapon: next melee attack deals +2d6 extra damage (Tome of Magic p. 129).",
+        "milestoneOfFeatureId": "unseen_weapon_unerring",
+        "grantedTags": [
+          "feature:unseen_weapon_ephemeral"
+        ]
+      },
+      "unseen_weapon_shadowy": {
+        "id": "unseen_weapon_shadowy",
+        "name": "Unseen Weapon (Shadowy Strike) (Su)",
+        "category": "su",
+        "description": "Unlocks Shadowy Strike: next melee attack resolves as a melee touch attack (Tome of Magic p. 129).",
+        "milestoneOfFeatureId": "unseen_weapon_unerring",
+        "grantedTags": [
+          "feature:unseen_weapon_shadowy"
+        ]
+      },
+      "unseen_weapon_far_shadow": {
+        "id": "unseen_weapon_far_shadow",
+        "name": "Unseen Weapon (Far Shadow) (Su)",
+        "category": "su",
+        "description": "Unlocks Far Shadow: melee reach increases by 10 ft for 1 round (Tome of Magic p. 129).",
+        "milestoneOfFeatureId": "unseen_weapon_unerring",
+        "grantedTags": [
+          "feature:unseen_weapon_far_shadow"
+        ]
+      },
+      "unseen_weapon_free_action": {
+        "id": "unseen_weapon_free_action",
+        "name": "Unseen Weapon (Free Action) (Su)",
+        "category": "su",
+        "description": "Activate Unseen Weapon abilities as a free action (Tome of Magic p. 129).",
+        "milestoneOfFeatureId": "unseen_weapon_unerring",
+        "ruleOverrides": []
+      },
+      "shadow_and_stealth": {
+        "id": "shadow_and_stealth",
+        "name": "Shadow and Stealth (Su)",
+        "category": "su",
+        "description": "Circumstance bonus equal to half Shadowblade level on Hide and Move Silently checks (Tome of Magic p. 129).",
+        "modifiers": [
+          {
+            "id": "sb_stealth_hide",
+            "target": "skill:hide",
+            "value": 0,
+            "valueFormula": {
+              "kind": "class_level",
+              "classId": "shadowblade",
+              "multiplier": 0.5
+            },
+            "type": "circumstance"
+          },
+          {
+            "id": "sb_stealth_ms",
+            "target": "skill:move_silently",
+            "value": 0,
+            "valueFormula": {
+              "kind": "class_level",
+              "classId": "shadowblade",
+              "multiplier": 0.5
+            },
+            "type": "circumstance"
+          }
+        ]
+      },
+      "sb_sudden_strike": {
+        "id": "sb_sudden_strike",
+        "name": "Sudden Strike (Ex)",
+        "category": "ex",
+        "description": "Deal extra damage (+1d6 at 2nd, +1d6 every 2 levels thereafter) when target is denied Dex bonus to AC (Tome of Magic p. 129).",
+        "scalingPoolContribution": {
+          "poolId": "sudden_strike_dice",
+          "amount": 1
+        }
+      },
+      "shadow_vision": {
+        "id": "shadow_vision",
+        "name": "Shadow Vision (Su)",
+        "category": "su",
+        "description": "See clearly up to 40 ft in shadowy illumination (twice that with low-light vision; Tome of Magic p. 130).",
+        "modifiers": [
+          {
+            "id": "sb_shadow_vision_mod",
+            "target": "sense_range:low_light",
+            "value": 40,
+            "type": "untyped"
+          }
+        ]
+      },
+      "sb_see_in_darkness": {
+        "id": "sb_see_in_darkness",
+        "name": "See in Darkness (Su)",
+        "category": "su",
+        "description": "See perfectly in darkness of any kind, even deeper darkness (Tome of Magic p. 130).",
+        "grantedTags": [
+          "trait:see_in_darkness"
+        ]
+      }
+    },
+    "progression": [
+      {
+        "level": 1,
+        "bab": 0,
+        "fortSave": 2,
+        "refSave": 0,
+        "willSave": 0,
+        "features": [
+          "unseen_weapon_unerring"
+        ]
+      },
+      {
+        "level": 2,
+        "bab": 1,
+        "fortSave": 3,
+        "refSave": 0,
+        "willSave": 0,
+        "features": [
+          "shadow_and_stealth",
+          "sb_sudden_strike"
+        ]
+      },
+      {
+        "level": 3,
+        "bab": 2,
+        "fortSave": 3,
+        "refSave": 1,
+        "willSave": 1,
+        "features": [
+          "shadow_vision",
+          "unseen_weapon_unexpected"
+        ]
+      },
+      {
+        "level": 4,
+        "bab": 3,
+        "fortSave": 4,
+        "refSave": 1,
+        "willSave": 1,
+        "features": [
+          "sb_sudden_strike"
+        ]
+      },
+      {
+        "level": 5,
+        "bab": 3,
+        "fortSave": 4,
+        "refSave": 1,
+        "willSave": 1,
+        "features": [
+          "unseen_weapon_ephemeral"
+        ]
+      },
+      {
+        "level": 6,
+        "bab": 4,
+        "fortSave": 5,
+        "refSave": 2,
+        "willSave": 2,
+        "features": [
+          "sb_sudden_strike"
+        ]
+      },
+      {
+        "level": 7,
+        "bab": 5,
+        "fortSave": 5,
+        "refSave": 2,
+        "willSave": 2,
+        "features": [
+          "sb_see_in_darkness",
+          "unseen_weapon_shadowy"
+        ]
+      },
+      {
+        "level": 8,
+        "bab": 6,
+        "fortSave": 6,
+        "refSave": 2,
+        "willSave": 2,
+        "features": [
+          "sb_sudden_strike"
+        ]
+      },
+      {
+        "level": 9,
+        "bab": 6,
+        "fortSave": 6,
+        "refSave": 3,
+        "willSave": 3,
+        "features": [
+          "unseen_weapon_far_shadow"
+        ]
+      },
+      {
+        "level": 10,
+        "bab": 7,
+        "fortSave": 7,
+        "refSave": 3,
+        "willSave": 3,
+        "features": [
+          "sb_sudden_strike",
+          "unseen_weapon_free_action"
+        ]
+      }
+    ]
+  }
+}

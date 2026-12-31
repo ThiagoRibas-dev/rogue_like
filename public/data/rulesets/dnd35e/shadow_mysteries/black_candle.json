@@ -1,0 +1,48 @@
+{
+  "black_candle": {
+    "id": "black_candle",
+    "name": "Black Candle",
+    "sourceOrigin": "non_srd",
+    "category": "fundamental",
+    "level": 1,
+    "stepIndex": 0,
+    "castingTime": "standard",
+    "rangeType": "touch",
+    "targetScope": "self",
+    "areaRadiusFt": 20,
+    "duration": "1 round/level",
+    "saveType": "none",
+    "saveEffect": "none",
+    "allowsSpellResistance": false,
+    "description": "Functions like the spell light or darkness, chosen at casting time, projecting a 20-ft.-radius illumination field of bright light or shadowy darkness (Tome of Magic p. 142).",
+    "spellEffectUnits": [
+      {
+        "type": "spatial_field",
+        "unitId": "black_candle_field",
+        "targetRole": "area_occupant",
+        "fieldType": "black_candle_illumination",
+        "radiusFt": 20,
+        "anchorToCaster": false,
+        "illuminationOverride": {
+          "level": "shadowy",
+          "spellLevel": 1,
+          "descriptors": ["darkness", "light"],
+          "yieldsToDescriptors": []
+        }
+      }
+    ],
+    "effectBundle": {
+      "bundleId": "black_candle_bundle",
+      "name": "Black Candle",
+      "category": "trait",
+      "usageMode": "passive",
+      "modifiers": [],
+      "ruleOverrides": [],
+      "grantedTags": ["shadow:black_candle", "effect:illumination_choice"],
+      "immunities": [],
+      "vulnerabilities": [],
+      "energyResistances": {},
+      "activatedAbilities": []
+    }
+  }
+}

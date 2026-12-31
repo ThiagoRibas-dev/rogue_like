@@ -1,0 +1,57 @@
+{
+  "inertia_surge": {
+    "id": "inertia_surge",
+    "name": "Inertia Surge",
+    "sourceOrigin": "non_srd",
+    "lexicon": "evolving_mind",
+    "level": 1,
+    "speakingTime": "standard",
+    "rangeFt": 60,
+    "hasReversedForm": true,
+    "normalEffect": {
+      "summary": "Target acts normally regardless of magical effects that impede movement, as freedom of movement, for 1 round.",
+      "targetScope": "ally",
+      "saveType": "none",
+      "saveEffect": "none",
+      "allowsSpellResistance": true,
+      "duration": "1 round",
+      "effectBundle": {
+        "bundleId": "inertia_surge_normal_bundle",
+        "name": "Inertia Surge",
+        "category": "trait",
+        "usageMode": "passive",
+        "modifiers": [],
+        "ruleOverrides": [],
+        "grantedTags": [
+          "truename:inertia_surge",
+          "spell:freedom_of_movement"
+        ],
+        "immunities": [],
+        "vulnerabilities": [],
+        "energyResistances": {},
+        "activatedAbilities": []
+      },
+      "spellEffectUnits": []
+    },
+    "reversedEffect": {
+      "summary": "Roots the target in place for 1 round; it can take actions normally but cannot leave its current space.",
+      "targetScope": "enemy",
+      "saveType": "none",
+      "saveEffect": "none",
+      "allowsSpellResistance": true,
+      "duration": "1 round",
+      "spellEffectUnits": [
+        {
+          "type": "condition",
+          "unitId": "inertia_surge_rooted",
+          "targetRole": "primary_target",
+          "conditionId": "immobilized",
+          "duration": "1 round",
+          "eachRoundSaveRetry": false,
+          "curesConditions": []
+        }
+      ]
+    },
+    "description": "1st-level Evolving Mind utterance granting freedom of movement, or rooting a foe in place when reversed (Tome of Magic)."
+  }
+}

@@ -1,0 +1,54 @@
+{
+  "prison_of_night": {
+    "id": "prison_of_night",
+    "name": "Prison of Night",
+    "sourceOrigin": "non_srd",
+    "category": "master",
+    "level": 7,
+    "pathId": "ebon_walls",
+    "stepIndex": 0,
+    "castingTime": "standard",
+    "rangeType": "close",
+    "targetScope": "enemy",
+    "duration": "1 round/level",
+    "saveType": "fort",
+    "saveEffect": "partial",
+    "allowsSpellResistance": true,
+    "description": "Traps a Huge or smaller creature in a solid prison of shadow blocking LoS and LoE; deals 1d6 cold damage/round, and each round the target may spend a standard action to attempt a Fort save to escape or take 1d4 Con damage (Tome of Magic p. 149).",
+    "spellEffectUnits": [
+      {
+        "type": "condition",
+        "unitId": "prison_of_night_trap",
+        "targetRole": "primary_target",
+        "savingThrow": {
+          "saveType": "fort",
+          "effect": "negates"
+        },
+        "conditionId": "immobilized",
+        "duration": "1 round/level",
+        "eachRoundSaveRetry": true
+      },
+      {
+        "type": "damage",
+        "unitId": "prison_of_night_cold",
+        "targetRole": "primary_target",
+        "dice": "1d6",
+        "damageType": "cold",
+        "isNonlethal": false
+      },
+      {
+        "type": "ability_harm",
+        "unitId": "prison_of_night_con_dmg",
+        "targetRole": "primary_target",
+        "savingThrow": {
+          "saveType": "fort",
+          "effect": "negates"
+        },
+        "ability": "con",
+        "harmKind": "damage",
+        "dice": "1d4",
+        "minimumScore": 0
+      }
+    ]
+  }
+}

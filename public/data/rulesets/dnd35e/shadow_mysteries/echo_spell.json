@@ -1,0 +1,31 @@
+{
+  "echo_spell": {
+    "id": "echo_spell",
+    "name": "Echo Spell",
+    "sourceOrigin": "non_srd",
+    "category": "initiate",
+    "level": 5,
+    "pathId": "black_magic",
+    "stepIndex": 1,
+    "prerequisiteMysteryId": "warp_spell",
+    "castingTime": "standard",
+    "rangeType": "close",
+    "targetScope": "single_creature",
+    "duration": "instantaneous",
+    "saveType": "none",
+    "saveEffect": "none",
+    "allowsSpellResistance": true,
+    "description": "Repeats a spell or mystery (up to 4th level) cast within range during the previous round under your control using your CL and Cha-based DC (Tome of Magic p. 144).",
+    "spellEffectUnits": [
+      {
+        "type": "grant_temporary_sla",
+        "unitId": "echo_spell_echo",
+        "targetRole": "caster",
+        "maxSpellLevel": 4,
+        "usesPerSpell": 1,
+        "casterLevelFormula": "caster",
+        "defaultSpellIds": []
+      }
+    ]
+  }
+}

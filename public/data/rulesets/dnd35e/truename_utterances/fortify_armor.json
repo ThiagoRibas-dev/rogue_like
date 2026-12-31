@@ -1,6 +1,6 @@
 {
-  "fortify_armour": {
-    "id": "fortify_armour",
+  "fortify_armor": {
+    "id": "fortify_armor",
     "name": "Fortify Armor",
     "sourceOrigin": "non_srd",
     "lexicon": "crafted_tool",
@@ -9,7 +9,7 @@
     "rangeFt": 30,
     "hasReversedForm": false,
     "normalEffect": {
-      "summary": "Reinforces worn armor via its crafted truename, granting Light Fortification (25% chance to negate critical hits and sneak attacks) for 5 rounds.",
+      "summary": "Reinforces worn armor via its crafted truename, granting Light Fortification (25% chance to negate critical hits and sneak attacks) for 5 rounds. Increasing the Truespeak DC by +10 grants Moderate Fortification (50%) and +20 grants Heavy Fortification (100%).",
       "targetScope": "self",
       "saveType": "none",
       "saveEffect": "none",
@@ -17,12 +17,12 @@
       "duration": "5 rounds",
       "spellEffectUnits": [],
       "effectBundle": {
-        "bundleId": "fortify_armour_bundle",
+        "bundleId": "fortify_armor_bundle",
         "name": "Fortify Armor",
         "category": "trait",
         "usageMode": "passive",
         "modifiers": [
-          { "id": "fortify_armour_light", "target": "fortification", "value": 25, "type": "untyped" }
+          { "id": "fortify_armor_light", "target": "fortification", "value": 25, "type": "untyped" }
         ],
         "ruleOverrides": [],
         "grantedTags": ["truename:fortified_armor"],

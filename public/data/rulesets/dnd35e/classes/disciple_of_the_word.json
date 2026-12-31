@@ -1,0 +1,326 @@
+{
+  "disciple_of_the_word": {
+    "id": "disciple_of_the_word",
+    "name": "Disciple of the Word",
+    "sourceOrigin": "non_srd",
+    "isPrestige": true,
+    "maxLevel": 10,
+    "hitDieSides": 8,
+    "skillPointsPerLevel": 4,
+    "grantsLiteracy": true,
+    "classSkills": [
+      "balance",
+      "climb",
+      "concentration",
+      "escape_artist",
+      "jump",
+      "move_silently",
+      "truespeak",
+      "tumble"
+    ],
+    "castingMode": "none",
+    "castingTradition": "none",
+    "prerequisites": {
+      "type": "and",
+      "children": [
+        {
+          "type": "min_bab",
+          "minBab": 4
+        },
+        {
+          "type": "has_tag",
+          "tag": "feature:evasion"
+        }
+      ]
+    },
+    "featureDetails": {
+      "dotw_known_personal_truename": {
+        "id": "dotw_known_personal_truename",
+        "name": "Known Personal Truename",
+        "category": "ex",
+        "description": "Knows personal truename (+4 bonus on Truespeak checks to speak it; DC 15 + 2*HD + 2, Tome of Magic p. 216).",
+        "modifiers": [
+          {
+            "id": "dotw_personal_truename_bonus",
+            "target": "skill:truespeak",
+            "value": 4,
+            "type": "untyped",
+            "condition": {
+              "effectTagsAny": [
+                "truename:personal"
+              ]
+            }
+          }
+        ],
+        "grantedTags": [
+          "truename:personal_known"
+        ]
+      },
+      "dotw_monk_abilities": {
+        "id": "dotw_monk_abilities",
+        "name": "Monk Abilities",
+        "category": "ex",
+        "description": "Stacks Disciple of the Word levels with Monk levels for AC bonus, unarmed damage, unarmored speed, flurry of blows, and Stunning Fist uses (Tome of Magic p. 216).",
+        "classLevelStackingOverrides": [
+          {
+            "id": "dotw_monk_stacking",
+            "targetClassId": "monk",
+            "addClassIds": [
+              "disciple_of_the_word"
+            ]
+          }
+        ],
+        "grantedTags": [
+          "feature:monk_stacking"
+        ]
+      },
+      "word_of_movement_sublime": {
+        "id": "word_of_movement_sublime",
+        "name": "Word of Movement Sublime (Su)",
+        "category": "su",
+        "description": "Swift action, spend 1 Stunning Fist use to substitute Truespeak for Balance, Jump, or Tumble check (Tome of Magic p. 216).",
+        "ruleOverrides": [],
+        "grantedTags": [
+          "feature:word_of_movement_sublime"
+        ]
+      },
+      "word_of_the_stance_unyielding": {
+        "id": "word_of_the_stance_unyielding",
+        "name": "Word of the Stance Unyielding (Su)",
+        "category": "su",
+        "description": "Immediate action, spend 1 Stunning Fist use to substitute Truespeak for Strength check vs trip, bull rush, or disarm (Tome of Magic p. 216).",
+        "ruleOverrides": [],
+        "grantedTags": [
+          "feature:word_of_the_stance_unyielding"
+        ]
+      },
+      "word_of_health_restored": {
+        "id": "word_of_health_restored",
+        "name": "Word of Health Restored (Sp)",
+        "category": "sp",
+        "usageMode": "activated",
+        "description": "Full-round action, spend 1 Stunning Fist use and make a Truespeak check to heal HP equal to character level (Tome of Magic p. 216).",
+        "resourcePool": {
+          "poolId": "word_of_health_restored",
+          "maxBase": 1,
+          "unlimitedUses": true,
+          "actionCost": "full_round",
+          "poolAction": {
+            "kind": "self_heal",
+            "healFormula": "character_level",
+            "targetMode": "self"
+          }
+        }
+      },
+      "word_of_movement_perfected": {
+        "id": "word_of_movement_perfected",
+        "name": "Word of Movement Perfected (Su)",
+        "category": "su",
+        "usageMode": "activated",
+        "description": "Swift action, spend 1 Stunning Fist use (DC 25 Truespeak): +20 ft speed and water/wall walking for 1 round (Tome of Magic p. 216).",
+        "resourcePool": {
+          "poolId": "word_of_movement_perfected",
+          "maxBase": 1,
+          "unlimitedUses": true,
+          "actionCost": "swift",
+          "poolAction": {
+            "kind": "status_buff",
+            "statusId": "word_of_movement_perfected_active",
+            "durationRounds": 1,
+            "modifiers": [
+              {
+                "id": "dotw_move_perfected_speed",
+                "target": "speed:land",
+                "value": 20,
+                "type": "untyped"
+              }
+            ],
+            "grantedTags": [
+              "trait:water_breathing",
+              "trait:natural_climber"
+            ]
+          }
+        }
+      },
+      "word_of_reflexes_exalted": {
+        "id": "word_of_reflexes_exalted",
+        "name": "Word of Reflexes Exalted (Su)",
+        "category": "su",
+        "description": "Immediate action, spend 1 Stunning Fist use to substitute Truespeak for a Reflex saving throw (Tome of Magic p. 217).",
+        "ruleOverrides": [],
+        "grantedTags": [
+          "feature:word_of_reflexes_exalted"
+        ]
+      },
+      "word_of_the_strike_unstoppable": {
+        "id": "word_of_the_strike_unstoppable",
+        "name": "Word of the Strike Unstoppable (Su)",
+        "category": "su",
+        "description": "Swift action after a melee hit, spend 1 Stunning Fist use and pass a Truespeak check to bypass target DR (Tome of Magic p. 217).",
+        "ruleOverrides": [],
+        "grantedTags": [
+          "feature:word_of_the_strike_unstoppable"
+        ]
+      },
+      "word_of_the_fist_unraveling": {
+        "id": "word_of_the_fist_unraveling",
+        "name": "Word of the Fist Unraveling (Su)",
+        "category": "su",
+        "description": "Swift action after a melee hit, spend 1 Stunning Fist use to attempt targeted dispel via opposed Truespeak vs CL check (Tome of Magic p. 217).",
+        "ruleOverrides": [],
+        "grantedTags": [
+          "feature:word_of_the_fist_unraveling"
+        ]
+      },
+      "word_of_harm_avoided": {
+        "id": "word_of_harm_avoided",
+        "name": "Word of Harm Avoided (Ex)",
+        "category": "ex",
+        "usageMode": "activated",
+        "description": "1/day immediate action with free hand: spend 1 Stunning Fist use and oppose weapon attack roll with Truespeak to negate it (Tome of Magic p. 217).",
+        "resourcePool": {
+          "poolId": "word_of_harm_avoided",
+          "maxBase": 1,
+          "refreshCycle": "rest_8h",
+          "actionCost": "immediate",
+          "poolAction": {
+            "kind": "immediate_self_status",
+            "statusId": "word_of_harm_avoided_deflect",
+            "durationRounds": 1
+          }
+        }
+      },
+      "word_of_mystic_deflection": {
+        "id": "word_of_mystic_deflection",
+        "name": "Word of Mystic Deflection (Su)",
+        "category": "su",
+        "description": "Immediate action when sole target of a spell allowing SR: spend 1 Stunning Fist use and oppose CL with Truespeak to negate the spell (Tome of Magic p. 217).",
+        "ruleOverrides": [],
+        "grantedTags": [
+          "feature:word_of_mystic_deflection"
+        ]
+      },
+      "word_of_speed_unfettered": {
+        "id": "word_of_speed_unfettered",
+        "name": "Word of Speed Unfettered (Su)",
+        "category": "su",
+        "usageMode": "activated",
+        "description": "Immediate action, spend 1 Stunning Fist use (DC 50 Truespeak) to gain an immediate extra move action (Tome of Magic p. 217).",
+        "resourcePool": {
+          "poolId": "word_of_speed_unfettered",
+          "maxBase": 1,
+          "unlimitedUses": true,
+          "actionCost": "immediate",
+          "poolAction": {
+            "kind": "grant_extra_action",
+            "actionKind": "move"
+          }
+        }
+      }
+    },
+    "progression": [
+      {
+        "level": 1,
+        "bab": 0,
+        "fortSave": 2,
+        "refSave": 2,
+        "willSave": 2,
+        "features": [
+          "dotw_known_personal_truename",
+          "dotw_monk_abilities",
+          "word_of_movement_sublime"
+        ]
+      },
+      {
+        "level": 2,
+        "bab": 1,
+        "fortSave": 3,
+        "refSave": 3,
+        "willSave": 3,
+        "features": [
+          "word_of_the_stance_unyielding"
+        ]
+      },
+      {
+        "level": 3,
+        "bab": 2,
+        "fortSave": 3,
+        "refSave": 3,
+        "willSave": 3,
+        "features": [
+          "word_of_health_restored"
+        ]
+      },
+      {
+        "level": 4,
+        "bab": 3,
+        "fortSave": 4,
+        "refSave": 4,
+        "willSave": 4,
+        "features": [
+          "word_of_movement_perfected"
+        ]
+      },
+      {
+        "level": 5,
+        "bab": 3,
+        "fortSave": 4,
+        "refSave": 4,
+        "willSave": 4,
+        "features": [
+          "word_of_reflexes_exalted"
+        ]
+      },
+      {
+        "level": 6,
+        "bab": 4,
+        "fortSave": 5,
+        "refSave": 5,
+        "willSave": 5,
+        "features": [
+          "word_of_the_strike_unstoppable"
+        ]
+      },
+      {
+        "level": 7,
+        "bab": 5,
+        "fortSave": 5,
+        "refSave": 5,
+        "willSave": 5,
+        "features": [
+          "word_of_the_fist_unraveling"
+        ]
+      },
+      {
+        "level": 8,
+        "bab": 6,
+        "fortSave": 6,
+        "refSave": 6,
+        "willSave": 6,
+        "features": [
+          "word_of_harm_avoided"
+        ]
+      },
+      {
+        "level": 9,
+        "bab": 6,
+        "fortSave": 6,
+        "refSave": 6,
+        "willSave": 6,
+        "features": [
+          "word_of_mystic_deflection"
+        ]
+      },
+      {
+        "level": 10,
+        "bab": 7,
+        "fortSave": 7,
+        "refSave": 7,
+        "willSave": 7,
+        "features": [
+          "word_of_speed_unfettered"
+        ]
+      }
+    ]
+  }
+}

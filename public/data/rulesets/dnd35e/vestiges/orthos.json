@@ -1,0 +1,95 @@
+{
+  "orthos": {
+    "id": "orthos",
+    "name": "Orthos",
+    "title": "Sovereign of the Howling Dark",
+    "sourceOrigin": "non_srd",
+    "level": 8,
+    "bindingDc": 35,
+    "specialRequirementDescription": "You must summon Orthos within an area of bright illumination.",
+    "signDescription": "You always seem to be buffeted by an eerie silent breeze that no one else can feel.",
+    "influenceDescription": "You feel panicked in darkness or loud noises, must carry an active light source at least as bright as a candle, and must speak only in a whisper.",
+    "grantedTags": [
+      "vestige:orthos",
+      "blindsight"
+    ],
+    "modifiers": [
+      {
+        "id": "orthos_blindsight",
+        "target": "sense_range:blindsight",
+        "value": 30,
+        "type": "untyped"
+      },
+      {
+        "id": "orthos_displacement_miss_chance",
+        "target": "miss_chance",
+        "value": 50,
+        "type": "untyped"
+      }
+    ],
+    "ruleOverrides": [],
+    "grantedAbilities": [
+      {
+        "abilityId": "whirlwind_breath",
+        "name": "Whirlwind Breath",
+        "abilityType": "su",
+        "actionCost": "standard",
+        "cooldownRounds": 5,
+        "rangeFt": 60,
+        "targetScope": "area",
+        "areaRadiusFt": 60,
+        "duration": "instantaneous",
+        "saveType": "ref",
+        "saveEffect": "half",
+        "allowsSpellResistance": false,
+        "description": "Exhale a 60-ft cone of scouring wind dealing 1d6 damage per EBL (Reflex half; Fortitude negates prone and 1d4x10 ft knockback; 5-round cooldown).",
+        "spellEffectUnits": [
+          {
+            "type": "damage",
+            "unitId": "orthos_whirlwind_breath_dmg",
+            "targetRole": "area_occupant",
+            "dice": "1d6",
+            "diceCountScaling": {
+              "baseValue": 0,
+              "perCL": 1,
+              "clStepInterval": 1,
+              "startAboveCL": 0,
+              "minCap": 1
+            },
+            "damageType": "bludgeoning"
+          }
+        ]
+      },
+      {
+        "abilityId": "whispering_wind",
+        "name": "Whispering Wind",
+        "abilityType": "su",
+        "actionCost": "standard",
+        "cooldownRounds": 0,
+        "rangeFt": 1000,
+        "targetScope": "area",
+        "duration": "1 hour/EBL",
+        "saveType": "none",
+        "saveEffect": "none",
+        "allowsSpellResistance": false,
+        "description": "Send a message on the wind as the whispering wind spell (caster level equals EBL).",
+        "spellEffectUnits": [],
+        "effectBundle": {
+          "bundleId": "orthos_whispering_wind_bundle",
+          "name": "Whispering Wind",
+          "category": "su",
+          "usageMode": "passive",
+          "modifiers": [
+            {
+              "id": "orthos_whispering_listen",
+              "target": "skill:listen",
+              "value": 4,
+              "type": "competence"
+            }
+          ]
+        }
+      }
+    ],
+    "description": "8th-level vestige granting Blindsight 30 ft, Displacement (50% miss chance), Whirlwind Breath, and Whispering Wind (Tome of Magic / Pact Magic)."
+  }
+}

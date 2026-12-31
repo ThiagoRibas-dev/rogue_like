@@ -1,0 +1,65 @@
+{
+  "shadow_investiture": {
+    "id": "shadow_investiture",
+    "name": "Shadow Investiture",
+    "sourceOrigin": "non_srd",
+    "category": "initiate",
+    "level": 6,
+    "pathId": "body_and_soul",
+    "stepIndex": 2,
+    "prerequisiteMysteryId": "languor",
+    "castingTime": "standard",
+    "rangeType": "close",
+    "targetScope": "single_creature",
+    "duration": "1 round/level",
+    "saveType": "fort",
+    "saveEffect": "negates",
+    "allowsSpellResistance": true,
+    "description": "Infuses the target with shadow power, granting resistance to cold 15, evasion, and the ability to see in darkness including magical darkness (Tome of Magic p. 150).",
+    "spellEffectUnits": [
+      {
+        "type": "stat_bundle",
+        "unitId": "shadow_investiture_buff",
+        "targetRole": "primary_target",
+        "effectBundle": {
+          "bundleId": "shadow_investiture_bundle",
+          "name": "Shadow Investiture",
+          "category": "trait",
+          "usageMode": "passive",
+          "modifiers": [],
+          "ruleOverrides": [],
+          "grantedTags": [
+            "shadow:shadow_investiture",
+            "feature:evasion",
+            "trait:see_in_darkness"
+          ],
+          "immunities": [],
+          "vulnerabilities": [],
+          "energyResistances": {
+            "cold": 15
+          },
+          "activatedAbilities": []
+        }
+      }
+    ],
+    "effectBundle": {
+      "bundleId": "shadow_investiture_effect",
+      "name": "Shadow Investiture",
+      "category": "trait",
+      "usageMode": "passive",
+      "modifiers": [],
+      "ruleOverrides": [],
+      "grantedTags": [
+        "shadow:shadow_investiture",
+        "feature:evasion",
+        "trait:see_in_darkness"
+      ],
+      "immunities": [],
+      "vulnerabilities": [],
+      "energyResistances": {
+        "cold": 15
+      },
+      "activatedAbilities": []
+    }
+  }
+}

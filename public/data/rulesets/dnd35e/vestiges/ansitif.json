@@ -1,0 +1,67 @@
+{
+  "ansitif": {
+    "id": "ansitif",
+    "name": "Ansitif",
+    "title": "The Befouler",
+    "sourceOrigin": "non_srd",
+    "level": 7,
+    "bindingDc": 30,
+    "specialRequirementDescription": "Ansitif's seal must be drawn using the broken remains of a true deity's holy symbol.",
+    "signDescription": "Your hair and skin become blackened and scorched, as if briefly touched by fire.",
+    "influenceDescription": "You become enraged by relics dedicated to true gods and must attempt to destroy or steal any you discover.",
+    "grantedTags": ["vestige:ansitif", "immune:fire", "thrall_to_demon"],
+    "modifiers": [
+      {
+        "id": "ansitif_fire_immunity",
+        "target": "energy_resistance:fire",
+        "value": 999,
+        "type": "untyped"
+      },
+      {
+        "id": "ansitif_divine_sr",
+        "target": "spell_resistance",
+        "value": 12,
+        "type": "untyped",
+        "condition": {
+          "effectTagsAny": ["source:divine"]
+        }
+      }
+    ],
+    "ruleOverrides": [],
+    "grantedAbilities": [
+      {
+        "abilityId": "ansitif_blasphemy",
+        "name": "Blasphemy",
+        "abilityType": "sp",
+        "actionCost": "standard",
+        "cooldownRounds": 5,
+        "rangeFt": 40,
+        "areaRadiusFt": 40,
+        "targetScope": "area",
+        "duration": "instantaneous",
+        "saveType": "none",
+        "saveEffect": "none",
+        "allowsSpellResistance": true,
+        "description": "Utters a blasphemy as the spell 3/day (CL = effective binder level), dazing non-evil creatures within 40 ft.",
+        "spellEffectUnits": [
+          {
+            "type": "condition",
+            "unitId": "ansitif_blasphemy_daze",
+            "targetRole": "area_occupant",
+            "conditionId": "dazed",
+            "condition": {
+              "targetTagsNone": ["alignment:evil"]
+            },
+            "durationRoundsScaling": {
+              "baseValue": 1,
+              "perCL": 0,
+              "clStepInterval": 1,
+              "startAboveCL": 0
+            }
+          }
+        ]
+      }
+    ],
+    "description": "7th-level vestige granting Blasphemy (3/day), Divine Resistance (SR 12 + EBL vs. divine), Fire Immunity, and Thrall to Demon."
+  }
+}

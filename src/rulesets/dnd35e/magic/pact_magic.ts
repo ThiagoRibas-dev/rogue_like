@@ -72,7 +72,17 @@ export function bindVestige(
   }
   const dndData = getDnD35EntityData(state, actorId);
   const binderInfo = resolveEffectiveBinderLevel(dndData, sys);
-  if (vestige.level > binderInfo.maxVestigeLevel) {
+  if (vestige.isEpic === true && binderInfo.ebl < 21) {
+    return {
+      state: reportActorActionBlocked(state, actorId, {
+        headText: 'Epic Vestige',
+        logMessage: 'Epic vestige requires Effective Binder Level 21+.'
+      }),
+      success: false,
+      goodPact: false
+    };
+  }
+  if (vestige.isEpic !== true && vestige.level > binderInfo.maxVestigeLevel) {
     return {
       state: reportActorActionBlocked(state, actorId, {
         headText: 'Level Too Low',

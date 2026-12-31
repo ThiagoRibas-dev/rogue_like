@@ -1,0 +1,43 @@
+{
+  "transmute_weapon": {
+    "id": "transmute_weapon",
+    "name": "Transmute Weapon",
+    "sourceOrigin": "non_srd",
+    "lexicon": "crafted_tool",
+    "level": 4,
+    "speakingTime": "standard",
+    "rangeFt": 30,
+    "hasReversedForm": false,
+    "normalEffect": {
+      "summary": "Changes the material of one weapon into any chosen special material (such as adamantine, cold iron, or alchemical silver) for 5 rounds, adjusting hardness, hit points, and material properties accordingly.",
+      "targetScope": "object",
+      "saveType": "none",
+      "saveEffect": "none",
+      "allowsSpellResistance": false,
+      "duration": "5 rounds",
+      "spellEffectUnits": [
+        {
+          "unitId": "transmute_weapon_overlay",
+          "targetRole": "primary_target",
+          "type": "item_overlay",
+          "targetItemFilter": "weapon",
+          "emitsTargetItemTag": "truename:transmuted_weapon_material",
+          "effectBundle": {
+            "bundleId": "transmute_weapon_bundle",
+            "name": "Transmute Weapon",
+            "category": "trait",
+            "usageMode": "passive",
+            "modifiers": [],
+            "ruleOverrides": [],
+            "grantedTags": ["truename:transmuted_weapon_material"],
+            "immunities": [],
+            "vulnerabilities": [],
+            "energyResistances": {},
+            "activatedAbilities": []
+          }
+        }
+      ]
+    },
+    "description": "4th-level Crafted Tool utterance transforming a weapon into a chosen special material for 5 rounds (Tome of Magic p. 254)."
+  }
+}

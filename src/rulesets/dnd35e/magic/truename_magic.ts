@@ -14,7 +14,8 @@ import {
   ComponentType,
   type FighterComponent,
   type ItemComponent,
-  type PositionComponent
+  type PositionComponent,
+  type TagsComponent
 } from '../../../types/components.types.ts';
 import type { EntityId, GameState } from '../../../types/game-state.types.ts';
 import { computeAbilityModifier, computeEffectiveAbilityScore } from '../abilities.ts';
@@ -22,13 +23,17 @@ import { consumeActionCostFromBudget } from '../action_economy.ts';
 import {
   DND35E_COMPONENT_TAG,
   DND35E_FIELD_TAG,
+  DND35E_RULE_KEY,
   DND35E_STAT_TARGET,
+  DND35E_TAG_PREFIX,
   DND35E_TRUENAME_KEY
 } from '../constants/protocol_keys.constants.ts';
 import { rollD20 } from '../math/dice.ts';
 import { getCapabilityUnit } from '../modifiers/capability_units.ts';
 import { aggregateProgressionChassis } from '../progression.ts';
+import { computeEffectiveSubsystemClassLevel } from '../progression/prestige_advancement.ts';
 import { resolveActorSkillsSnapshot } from '../skills/skill_synergies.ts';
+import { measureDnD35Distance3DFt } from '../spatial/grid_geometry.ts';
 import { getDnD35EntityData, getDnD35ItemDefinition, setDnD35EntityData } from '../srd_registry.ts';
 import type { DnD35EntityData } from '../types/dnd35e.types.ts';
 import { getDnD35SystemContent, type DnD35SystemContent } from '../types/dnd35e_system.types.ts';
@@ -51,6 +56,8 @@ const PERFECTED_MAP_LEVEL_MULT = 5;
 const LAW_OF_RESISTANCE_STEP_DC = 2;
 const PERSONAL_TRUENAME_DC_MOD = 2;
 const PERSONAL_TRUENAME_CHECK_BONUS = 4;
+const SPEAK_UNTO_THE_MASSES_MAX_RANGE_FT = 30;
+const SPEAK_UNTO_THE_MASSES_DC_PER_EXTRA_TARGET = 2;
 
 /** Self-contained polymorphic unit computing base Truespeak DC for each Lexicon (*ToM* RAW). */
 export interface TruenameLexiconUnit {
@@ -98,15 +105,24 @@ export const TRUENAME_LEXICON_UNITS: Readonly<Record<DnD35TruenameLexicon, Truen
   }
 };
 
-/** Resolves total Truenamer class level across truenamer-profile tracks. */
+/** Resolves total Truenamer class level across truenamer-profile tracks (including prestige advancement). */
 export function resolveTruenamerLevel(
   dndData: DnD35EntityData,
   sysContent: DnD35SystemContent | null | undefined
 ): number {
+  if (!sysContent?.classes) return 0;
   let total = 0;
   for (const track of dndData.tracks) {
-    if (track.levels > 0 && sysContent?.classes?.[track.trackId]?.truenamerProfile) {
-      total += track.levels;
+    if (track.levels <= 0) continue;
+    const clsDef = sysContent.classes[track.trackId];
+    if (clsDef?.truenamerProfile) {
+      total += computeEffectiveSubsystemClassLevel(
+        dndData.tracks,
+        clsDef,
+        sysContent.classes,
+        dndData.levelHistory,
+        'truenaming'
+      );
     }
   }
   return total;
@@ -115,6 +131,27 @@ export function resolveTruenamerLevel(
 /** Checks Law of Sequence across ALL active entities (`truename:utterance:<utteranceId>:*`). */
 export function isBlockedByLawOfSequence(state: Readonly<GameState>, utteranceId: string): boolean {
   return hasActiveStatusPrefixAcrossEntities(state, `${DND35E_TRUENAME_KEY.UtteranceStatusPrefix}${utteranceId}:`);
+}
+
+function actorHasTruenameRuleKey(
+  dndData: DnD35EntityData,
+  sysContent: DnD35SystemContent | null | undefined,
+  ruleKey: string
+): boolean {
+  for (const track of dndData.tracks) {
+    const cls = sysContent?.classes?.[track.trackId];
+    if (!cls || track.levels <= 0) continue;
+    for (const row of cls.progression) {
+      if (row.level > track.levels) continue;
+      for (const fid of row.features ?? []) {
+        const detail = cls.featureDetails?.[fid];
+        if (detail?.ruleOverrides?.some((r) => r.ruleKey === ruleKey && r.value === true)) {
+          return true;
+        }
+      }
+    }
+  }
+  return false;
 }
 
 /** Computes Lexicon Truespeak DC + Law of Resistance (`+2/success today`) + personal truename modifiers. */
@@ -133,10 +170,15 @@ export function computeTruespeakDc(
   const baseDc = TRUENAME_LEXICON_UNITS[utterance.lexicon].computeBaseDc(state, casterId, utterance, options);
 
   const usePersonal = options?.usePersonalTruename === true;
-  const knownPersonal =
-    options?.targetId === undefined ||
-    options.targetId === casterId ||
-    (casterDnd.knownPersonalTruenameEntityIds ?? []).includes(options.targetId);
+  const isSelfTarget = options?.targetId === undefined || options.targetId === casterId;
+  const hasKnownPersonalTruenameRule = actorHasTruenameRuleKey(
+    casterDnd,
+    getDnD35SystemContent(state.campaign),
+    DND35E_RULE_KEY.KnownPersonalTruename
+  );
+  const knownPersonal = isSelfTarget
+    ? hasKnownPersonalTruenameRule || (casterDnd.knownPersonalTruenameEntityIds ?? []).includes(casterId)
+    : (casterDnd.knownPersonalTruenameEntityIds ?? []).includes(options.targetId!);
   const personalDcDelta = usePersonal ? PERSONAL_TRUENAME_DC_MOD : 0;
   const personalCheckBonus = usePersonal && knownPersonal ? PERSONAL_TRUENAME_CHECK_BONUS : 0;
 
@@ -145,6 +187,65 @@ export function computeTruespeakDc(
     personalCheckBonus,
     priorSuccessesToday: prior
   };
+}
+
+/** Extracts creature-type semantic tags (`type:*`) from an actor's `TagsComponent`, `creatureType`, and race definition. */
+function getCreatureTypeTags(state: Readonly<GameState>, entityId: EntityId): ReadonlySet<string> {
+  const rawTags = (getComponent(state, entityId, ComponentType.Tags) as TagsComponent | undefined)?.tags ?? [];
+  const types = new Set<string>();
+  for (const tag of rawTags) {
+    if (tag.startsWith(DND35E_TAG_PREFIX.Type)) {
+      types.add(tag);
+    }
+  }
+  const dnd = getDnD35EntityData(state, entityId);
+  const sys = getDnD35SystemContent(state.campaign);
+  const raceType = dnd.creatureType ?? (dnd.raceId ? sys?.races?.[dnd.raceId]?.creatureType : undefined);
+  if (raceType) {
+    types.add(`${DND35E_TAG_PREFIX.Type}${raceType.toLowerCase()}`);
+  }
+  return types;
+}
+
+/** Filters `additionalTargetIds` eligible for *Speak unto the Masses* (same `type:*` within 30 ft of primary). */
+function resolveSpeakUntoTheMassesTargets(
+  state: Readonly<GameState>,
+  casterId: EntityId,
+  primaryTargetId: EntityId | undefined,
+  additionalTargetIds: ReadonlyArray<EntityId> | undefined
+): ReadonlyArray<EntityId> {
+  if (!primaryTargetId || !additionalTargetIds || additionalTargetIds.length === 0) return [];
+  const hasRule = actorHasTruenameRuleKey(
+    getDnD35EntityData(state, casterId),
+    getDnD35SystemContent(state.campaign),
+    DND35E_RULE_KEY.SpeakUntoTheMasses
+  );
+  if (!hasRule) return [];
+
+  const primaryPos = getComponent(state, primaryTargetId, ComponentType.Position) as PositionComponent | undefined;
+  const primaryTypes = getCreatureTypeTags(state, primaryTargetId);
+  if (!primaryPos || primaryTypes.size === 0) return [];
+
+  const valid: EntityId[] = [];
+  const seen = new Set<EntityId>([primaryTargetId]);
+  for (const tid of additionalTargetIds) {
+    if (seen.has(tid)) continue;
+    seen.add(tid);
+    const pos = getComponent(state, tid, ComponentType.Position) as PositionComponent | undefined;
+    if (!pos) continue;
+    const distFt = measureDnD35Distance3DFt(primaryPos.x, primaryPos.y, primaryPos.z ?? 0, pos.x, pos.y, pos.z ?? 0);
+    if (distFt > SPEAK_UNTO_THE_MASSES_MAX_RANGE_FT) continue;
+    const targetTypes = getCreatureTypeTags(state, tid);
+    let sharesType = false;
+    for (const typeTag of targetTypes) {
+      if (primaryTypes.has(typeTag)) {
+        sharesType = true;
+        break;
+      }
+    }
+    if (sharesType) valid.push(tid);
+  }
+  return valid;
 }
 
 /** Recites an Utterance (normal or reversed), enforcing Silence, Law of Sequence, Truespeak roll, and Law of Resistance. */
@@ -156,6 +257,7 @@ export function reciteTruenameUtterance(
     readonly utteranceId: string;
     readonly reversed?: boolean | undefined;
     readonly targetId?: EntityId | undefined;
+    readonly additionalTargetIds?: ReadonlyArray<EntityId> | undefined;
     readonly targetItemEntityId?: EntityId | undefined;
     readonly usePersonalTruename?: boolean | undefined;
     readonly forcedTruespeakRoll?: number | undefined;
@@ -263,6 +365,13 @@ export function reciteTruenameUtterance(
         targetItemEntityId: options?.targetItemEntityId,
         usePersonalTruename: options?.usePersonalTruename
       });
+      const extraTargets = resolveSpeakUntoTheMassesTargets(
+        cleanState,
+        actorId,
+        options?.targetId,
+        options?.additionalTargetIds
+      );
+      const effectiveDc = dcInfo.dc + extraTargets.length * SPEAK_UNTO_THE_MASSES_DC_PER_EXTRA_TARGET;
       const intMod = computeAbilityModifier(computeEffectiveAbilityScore(dndData.abilityScores.int) ?? 10);
       const truespeakSnap = sys
         ? resolveActorSkillsSnapshot({
@@ -277,16 +386,16 @@ export function reciteTruenameUtterance(
         (truespeakSnap?.totalModifier ?? (dndData.skillRanks[DND35E_TRUENAME_KEY.SkillTruespeak] ?? 0) + intMod) +
         dcInfo.personalCheckBonus;
       const roll = rollD20(DND35E_STAT_TARGET.SkillCheck, checkMod, options?.forcedTruespeakRoll);
-      truespeakDcOut = dcInfo.dc;
+      truespeakDcOut = effectiveDc;
       truespeakTotalOut = roll.total;
 
-      if (roll.total < dcInfo.dc) {
+      if (roll.total < effectiveDc) {
         // Zone 2 (ToM p. 235): failed Truespeak spends the action but does NOT increment Law of Resistance.
         recitationSucceeded = false;
         return {
           state: addMessage(
             cleanState,
-            `${utterance.name} Truespeak check failed (${roll.total} vs DC ${dcInfo.dc}).`,
+            `${utterance.name} Truespeak check failed (${roll.total} vs DC ${effectiveDc}).`,
             MessageLogCategory.CombatMiss
           ),
           success: true
@@ -295,15 +404,13 @@ export function reciteTruenameUtterance(
 
       const truenamerLevel = Math.max(1, resolveTruenamerLevel(dndData, sys));
       const chaMod = computeAbilityModifier(computeEffectiveAbilityScore(dndData.abilityScores.cha) ?? 10);
-      const dispatched = applyDeclarativeMagicEffects({
-        state: cleanState,
+      const baseDispatch = {
         casterId: actorId,
         effectId: utteranceId,
         displayName: `${utterance.name}${plan.useReversed ? ' (Reversed)' : ''}`,
         level: utterance.level,
-        classification: 'sp',
+        classification: 'sp' as const,
         duration: plan.effectMode.duration,
-        targetPos: plan.resolvedPos,
         targetScope: plan.effectMode.targetScope,
         areaRadiusFt: utterance.areaRadiusFt,
         saveType: plan.effectMode.saveType,
@@ -319,9 +426,27 @@ export function reciteTruenameUtterance(
         sourcePathOverride: `${DND35E_TRUENAME_KEY.SourcePathPrefix}${utteranceId}`,
         ...(options?.forcedSaveRoll !== undefined ? { forcedSaveRoll: options.forcedSaveRoll } : {}),
         ...(options?.forcedSrRoll !== undefined ? { forcedSrRoll: options.forcedSrRoll } : {})
+      };
+      const dispatched = applyDeclarativeMagicEffects({
+        ...baseDispatch,
+        state: cleanState,
+        targetPos: plan.resolvedPos
       });
-      recitationSucceeded = !dispatched.noValidTarget;
-      return { state: dispatched.state, success: !dispatched.noValidTarget };
+      let runningState = dispatched.state;
+      let anyHit = !dispatched.noValidTarget;
+      for (const extraId of extraTargets) {
+        const extraPos = getComponent(runningState, extraId, ComponentType.Position) as PositionComponent | undefined;
+        if (!extraPos) continue;
+        const extraRes = applyDeclarativeMagicEffects({
+          ...baseDispatch,
+          state: runningState,
+          targetPos: { x: extraPos.x, y: extraPos.y, z: extraPos.z ?? 0 }
+        });
+        runningState = extraRes.state;
+        if (!extraRes.noValidTarget) anyHit = true;
+      }
+      recitationSucceeded = anyHit;
+      return { state: runningState, success: anyHit };
     },
     commit: (executedState) => {
       const latest = getDnD35EntityData(executedState, actorId);

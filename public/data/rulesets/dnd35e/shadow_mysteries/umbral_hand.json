@@ -1,0 +1,59 @@
+{
+  "umbral_hand": {
+    "id": "umbral_hand",
+    "name": "Umbral Hand",
+    "sourceOrigin": "non_srd",
+    "category": "fundamental",
+    "level": 1,
+    "stepIndex": 0,
+    "castingTime": "standard",
+    "rangeType": "close",
+    "targetScope": "single_creature",
+    "duration": "1 round/level",
+    "saveType": "will",
+    "saveEffect": "negates",
+    "allowsSpellResistance": false,
+    "description": "Functions like mage hand, except it can manipulate unattended objects weighing up to 5 lb./level including magic items (Will negates for magic items; Tome of Magic p. 152).",
+    "spellEffectUnits": [
+      {
+        "type": "stat_bundle",
+        "unitId": "umbral_hand_effect_unit",
+        "targetRole": "caster",
+        "savingThrow": {
+          "saveType": "will",
+          "effect": "negates"
+        },
+        "effectBundle": {
+          "bundleId": "umbral_hand_bundle",
+          "name": "Umbral Hand",
+          "category": "trait",
+          "usageMode": "passive",
+          "modifiers": [],
+          "ruleOverrides": [],
+          "grantedTags": [
+            "shadow:umbral_hand"
+          ],
+          "immunities": [],
+          "vulnerabilities": [],
+          "energyResistances": {},
+          "activatedAbilities": []
+        }
+      }
+    ],
+    "effectBundle": {
+      "bundleId": "umbral_hand_passive_bundle",
+      "name": "Umbral Hand",
+      "category": "trait",
+      "usageMode": "passive",
+      "modifiers": [],
+      "ruleOverrides": [],
+      "grantedTags": [
+        "shadow:umbral_hand"
+      ],
+      "immunities": [],
+      "vulnerabilities": [],
+      "energyResistances": {},
+      "activatedAbilities": []
+    }
+  }
+}

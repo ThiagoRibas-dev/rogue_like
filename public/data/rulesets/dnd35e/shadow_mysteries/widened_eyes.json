@@ -1,0 +1,51 @@
+{
+  "widened_eyes": {
+    "id": "widened_eyes",
+    "name": "Widened Eyes",
+    "sourceOrigin": "non_srd",
+    "category": "fundamental",
+    "level": 1,
+    "stepIndex": 0,
+    "castingTime": "standard",
+    "rangeType": "personal",
+    "targetScope": "self",
+    "duration": "10 minutes/level",
+    "saveType": "none",
+    "saveEffect": "none",
+    "allowsSpellResistance": false,
+    "description": "Grants low-light vision, stacking with existing low-light vision to see four times as far as a human in poor illumination (Tome of Magic p. 153).",
+    "spellEffectUnits": [
+      {
+        "type": "stat_bundle",
+        "unitId": "widened_eyes_sense_unit",
+        "targetRole": "caster",
+        "effectBundle": {
+          "bundleId": "widened_eyes_bundle",
+          "name": "Widened Eyes",
+          "category": "trait",
+          "usageMode": "passive",
+          "modifiers": [],
+          "ruleOverrides": [],
+          "grantedTags": ["shadow:widened_eyes", "low_light_vision"],
+          "immunities": [],
+          "vulnerabilities": [],
+          "energyResistances": {},
+          "activatedAbilities": []
+        }
+      }
+    ],
+    "effectBundle": {
+      "bundleId": "widened_eyes_passive_bundle",
+      "name": "Widened Eyes",
+      "category": "trait",
+      "usageMode": "passive",
+      "modifiers": [],
+      "ruleOverrides": [],
+      "grantedTags": ["shadow:widened_eyes", "low_light_vision"],
+      "immunities": [],
+      "vulnerabilities": [],
+      "energyResistances": {},
+      "activatedAbilities": []
+    }
+  }
+}

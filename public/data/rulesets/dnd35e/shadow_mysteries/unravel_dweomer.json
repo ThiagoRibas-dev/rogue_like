@@ -1,0 +1,40 @@
+{
+  "unravel_dweomer": {
+    "id": "unravel_dweomer",
+    "name": "Unravel Dweomer",
+    "sourceOrigin": "non_srd",
+    "category": "initiate",
+    "level": 5,
+    "pathId": "unbinding_shade",
+    "stepIndex": 1,
+    "prerequisiteMysteryId": "shadows_fade",
+    "castingTime": "standard",
+    "rangeType": "close",
+    "targetScope": "ally",
+    "areaRadiusFt": 30,
+    "duration": "instantaneous",
+    "saveType": "none",
+    "saveEffect": "none",
+    "allowsSpellResistance": false,
+    "description": "Opens a conduit to the Plane of Shadow that leaches away ongoing magic, functioning as break enchantment (Tome of Magic p. 154).",
+    "spellEffectUnits": [
+      {
+        "type": "dispel",
+        "unitId": "unravel_dweomer_dispel",
+        "targetRole": "primary_target",
+        "maxCasterLevelBonus": 15,
+        "revokesPathPrefix": "spell:",
+        "ignoresUndispellable": true
+      },
+      {
+        "type": "cleanse_conditions",
+        "unitId": "unravel_dweomer_cleanse",
+        "targetRole": "primary_target",
+        "maxCount": 4,
+        "includeConditions": true,
+        "includeDebuffStatuses": true,
+        "excludeInstantaneousOrPermanent": false
+      }
+    ]
+  }
+}

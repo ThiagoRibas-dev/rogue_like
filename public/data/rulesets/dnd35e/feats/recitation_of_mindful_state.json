@@ -1,0 +1,95 @@
+{
+  "recitation_of_mindful_state": {
+    "id": "recitation_of_mindful_state",
+    "name": "Recitation of Mindful State",
+    "sourceOrigin": "third_party",
+    "featCategory": "general",
+    "description": "Gain a competence bonus equal to one-third your truenamer level on your next Craft, Disable Device, Forgery, Open Lock, or Sleight of Hand check (Tome of Magic p. 230).",
+    "isFighterBonusFeat": false,
+    "prerequisites": {
+      "type": "and",
+      "children": [
+        {
+          "type": "min_skill_ranks",
+          "skillId": "truespeak",
+          "minRanks": 6
+        },
+        {
+          "type": "has_tag",
+          "tag": "truename:knows_own"
+        },
+        {
+          "type": "min_class_level",
+          "classId": "truenamer",
+          "minLevel": 1
+        }
+      ]
+    },
+    "modifiers": [
+      {
+        "id": "recitation_mindful_craft",
+        "target": "skill:craft",
+        "value": 2,
+        "type": "competence",
+        "condition": {
+          "selfTagsAny": [
+            "status:recitation_mindful_state"
+          ]
+        }
+      },
+      {
+        "id": "recitation_mindful_disable_device",
+        "target": "skill:disable_device",
+        "value": 2,
+        "type": "competence",
+        "condition": {
+          "selfTagsAny": [
+            "status:recitation_mindful_state"
+          ]
+        }
+      },
+      {
+        "id": "recitation_mindful_open_lock",
+        "target": "skill:open_lock",
+        "value": 2,
+        "type": "competence",
+        "condition": {
+          "selfTagsAny": [
+            "status:recitation_mindful_state"
+          ]
+        }
+      },
+      {
+        "id": "recitation_mindful_sleight_of_hand",
+        "target": "skill:sleight_of_hand",
+        "value": 2,
+        "type": "competence",
+        "condition": {
+          "selfTagsAny": [
+            "status:recitation_mindful_state"
+          ]
+        }
+      }
+    ],
+    "activatedAbilities": [
+      {
+        "abilityId": "recitation_of_mindful_state",
+        "name": "Recitation of Mindful State",
+        "actionCost": "full_round",
+        "grantedOverlayTurns": 1,
+        "grantedOverlayTags": [
+          "status:recitation_mindful_state"
+        ]
+      }
+    ],
+    "effectBundle": {
+      "bundleId": "feat_recitation_of_mindful_state",
+      "name": "Recitation of Mindful State",
+      "category": "feat",
+      "usageMode": "activated",
+      "grantedTags": [
+        "feat:recitation"
+      ]
+    }
+  }
+}

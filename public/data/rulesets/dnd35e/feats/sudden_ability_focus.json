@@ -1,0 +1,56 @@
+{
+  "sudden_ability_focus": {
+    "id": "sudden_ability_focus",
+    "name": "Sudden Ability Focus",
+    "sourceOrigin": "third_party",
+    "featCategory": "general",
+    "description": "Once per day, increase the save DC of any special ability (including vestige abilities) by 2. Stacks with Ability Focus. May be taken multiple times for additional daily uses (Tome of Magic p. 75).",
+    "isFighterBonusFeat": false,
+    "repeatable": {
+      "mode": "stacking"
+    },
+    "prerequisites": {
+      "type": "has_tag",
+      "tag": "trait:special_attack"
+    },
+    "activatedAbilities": [
+      {
+        "abilityId": "sudden_ability_focus",
+        "name": "Sudden Ability Focus",
+        "actionCost": "free",
+        "usageLimitPoolId": "sudden_ability_focus",
+        "usesPerDay": 1,
+        "grantedOverlayTurns": 1,
+        "grantedOverlayModifiers": [
+          {
+            "id": "sudden_ability_focus_dc",
+            "target": "special_ability_save_dc",
+            "value": 2,
+            "type": "untyped"
+          }
+        ],
+        "grantedOverlayTags": [
+          "feat:sudden_ability_focus_active"
+        ]
+      }
+    ],
+    "effectBundle": {
+      "bundleId": "feat_sudden_ability_focus",
+      "name": "Sudden Ability Focus",
+      "category": "feat",
+      "usageMode": "activated",
+      "grantedTags": [
+        "feat:sudden_ability_focus"
+      ],
+      "resourcePool": {
+        "poolId": "sudden_ability_focus",
+        "maxBase": 1,
+        "refreshCycle": "rest_8h",
+        "actionCost": "free",
+        "poolTags": [
+          "pool:sudden_ability_focus"
+        ]
+      }
+    }
+  }
+}

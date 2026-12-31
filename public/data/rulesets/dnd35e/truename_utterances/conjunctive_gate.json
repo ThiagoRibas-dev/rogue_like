@@ -1,0 +1,42 @@
+{
+  "conjunctive_gate": {
+    "id": "conjunctive_gate",
+    "name": "Conjunctive Gate",
+    "sourceOrigin": "non_srd",
+    "lexicon": "perfected_map",
+    "level": 4,
+    "speakingTime": "standard",
+    "rangeFt": 100,
+    "areaRadiusFt": 20,
+    "hasReversedForm": false,
+    "normalEffect": {
+      "summary": "Opens a swirling oval portal linking two planes as a gate spell (CL = truenamer level) for 1 minute.",
+      "targetScope": "area",
+      "saveType": "none",
+      "saveEffect": "none",
+      "allowsSpellResistance": false,
+      "duration": "1 minute",
+      "spellEffectUnits": [
+        {
+          "unitId": "conjunctive_gate_field",
+          "targetRole": "primary_target",
+          "type": "spatial_field",
+          "fieldType": "planar_gate",
+          "radiusFt": 20,
+          "anchorToCaster": false,
+          "blocksLoS": false,
+          "blocksLoE": false,
+          "suppressedTags": []
+        },
+        {
+          "unitId": "conjunctive_gate_transit",
+          "targetRole": "primary_target",
+          "type": "planar_transit",
+          "transitKind": "plane_shift",
+          "maxRangeFt": 100
+        }
+      ]
+    },
+    "description": "4th-level Perfected Map utterance forging a temporary interplanar portal as gate (Tome of Magic p. 255)."
+  }
+}

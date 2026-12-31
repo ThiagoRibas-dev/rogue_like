@@ -1,0 +1,36 @@
+{
+  "favored_vestige": {
+    "id": "favored_vestige",
+    "name": "Favored Vestige",
+    "sourceOrigin": "third_party",
+    "featCategory": "general",
+    "description": "Choose one vestige to which you have access. Your effective binder level increases by 1 when you use the abilities granted by your chosen vestige. May be taken multiple times for different vestiges (Tome of Magic p. 73).",
+    "isFighterBonusFeat": false,
+    "repeatable": {
+      "mode": "targeted"
+    },
+    "prerequisites": {
+      "type": "min_scaling_pool",
+      "poolId": "effective_binder_level",
+      "minValue": 1
+    },
+    "modifiers": [
+      {
+        "id": "favored_vestige_ebl",
+        "target": "effective_binder_level:favored_vestige",
+        "value": 1,
+        "type": "untyped"
+      }
+    ],
+    "effectBundle": {
+      "bundleId": "feat_favored_vestige",
+      "name": "Favored Vestige",
+      "category": "feat",
+      "usageMode": "passive",
+      "grantedTags": [
+        "feat:favored_vestige",
+        "pact:favored_vestige"
+      ]
+    }
+  }
+}

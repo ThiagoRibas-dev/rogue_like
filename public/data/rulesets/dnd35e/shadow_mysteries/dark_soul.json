@@ -1,0 +1,48 @@
+{
+  "dark_soul": {
+    "id": "dark_soul",
+    "name": "Dark Soul",
+    "sourceOrigin": "non_srd",
+    "category": "master",
+    "level": 7,
+    "pathId": "heart_and_soul",
+    "stepIndex": 0,
+    "castingTime": "standard",
+    "rangeType": "personal",
+    "targetScope": "self",
+    "areaRadiusFt": 30,
+    "duration": "1 round/level",
+    "saveType": "will",
+    "saveEffect": "negates",
+    "allowsSpellResistance": true,
+    "description": "While active, you may use a standard action each round to compel a living creature within 30 ft (Will negates) to immediately make a melee attack against a target within reach (Tome of Magic p. 144).",
+    "spellEffectUnits": [
+      {
+        "type": "condition",
+        "unitId": "dark_soul_compel",
+        "targetRole": "secondary_enemy",
+        "savingThrow": {
+          "saveType": "will",
+          "effect": "negates"
+        },
+        "conditionId": "confused",
+        "duration": "1 round"
+      }
+    ],
+    "effectBundle": {
+      "bundleId": "dark_soul_bundle",
+      "name": "Dark Soul",
+      "category": "trait",
+      "usageMode": "passive",
+      "modifiers": [],
+      "ruleOverrides": [],
+      "grantedTags": [
+        "shadow:dark_soul"
+      ],
+      "immunities": [],
+      "vulnerabilities": [],
+      "energyResistances": {},
+      "activatedAbilities": []
+    }
+  }
+}

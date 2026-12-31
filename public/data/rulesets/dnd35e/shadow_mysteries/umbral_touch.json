@@ -1,0 +1,41 @@
+{
+  "umbral_touch": {
+    "id": "umbral_touch",
+    "name": "Umbral Touch",
+    "sourceOrigin": "non_srd",
+    "category": "apprentice",
+    "level": 3,
+    "pathId": "touch_of_twilight",
+    "stepIndex": 2,
+    "prerequisiteMysteryId": "flesh_fails",
+    "castingTime": "standard",
+    "rangeType": "touch",
+    "targetScope": "enemy",
+    "duration": "1 minute/level",
+    "saveType": "fort",
+    "saveEffect": "partial",
+    "allowsSpellResistance": true,
+    "description": "Infuses one hand with shadowy energy for melee touch attacks dealing 5d6 damage and slowing the target (Fort partial), lasting 1 charge per caster level (Tome of Magic p. 152).",
+    "spellEffectUnits": [
+      {
+        "type": "damage",
+        "unitId": "umbral_touch_dmg",
+        "targetRole": "primary_target",
+        "dice": "5d6",
+        "damageType": "untyped",
+        "isNonlethal": false
+      },
+      {
+        "type": "condition",
+        "unitId": "umbral_touch_slow",
+        "targetRole": "primary_target",
+        "savingThrow": {
+          "saveType": "fort",
+          "effect": "negates"
+        },
+        "conditionId": "slowed",
+        "duration": "1 round/level"
+      }
+    ]
+  }
+}

@@ -1,0 +1,142 @@
+{
+  "brimstone_speaker": {
+    "id": "brimstone_speaker",
+    "name": "Brimstone Speaker",
+    "sourceOrigin": "non_srd",
+    "isPrestige": true,
+    "maxLevel": 10,
+    "hitDieSides": 8,
+    "skillPointsPerLevel": 2,
+    "grantsLiteracy": true,
+    "classSkills": [
+      "concentration",
+      "craft",
+      "heal",
+      "intimidate",
+      "knowledge_arcana",
+      "knowledge_history",
+      "knowledge_religion",
+      "knowledge_planes",
+      "profession",
+      "spellcraft",
+      "truespeak"
+    ],
+    "castingMode": "none",
+    "castingTradition": "none",
+    "prerequisites": {
+      "type": "and",
+      "children": [
+        {
+          "type": "min_spell_level",
+          "tradition": "divine",
+          "minSpellLevel": 2
+        },
+        {
+          "type": "or",
+          "children": [
+            { "type": "has_tag", "tag": "domain:fire" },
+            { "type": "has_tag", "tag": "domain:good" }
+          ]
+        }
+      ]
+    },
+    "featureDetails": {
+      "bs_divine_advancement": {
+        "id": "bs_divine_advancement",
+        "name": "Spellcasting Advancement (Divine)",
+        "category": "caster_advancement",
+        "description": "Advances an existing divine spellcasting class at levels 2, 4, 5, 7, 8, and 10 (6/10, Tome of Magic p. 212)."
+      },
+      "tongue_of_fire_3d6": {
+        "id": "tongue_of_fire_3d6",
+        "name": "Tongue of Fire (3d6) (Su)",
+        "category": "su",
+        "usageMode": "activated",
+        "description": "Utter truename (Truespeak DC 25) for a 20-ft line of fire dealing 3d6 damage (Reflex half DC 10 + class level + Con mod; Tome of Magic p. 212).",
+        "resourcePool": {
+          "poolId": "tongue_of_fire",
+          "maxBase": 1,
+          "unlimitedUses": true,
+          "actionCost": "standard",
+          "poolAction": {
+            "kind": "aoe_damage_burst",
+            "rangeFt": 20,
+            "fixedDamageDice": "3d6",
+            "damageType": "fire",
+            "saveType": "ref",
+            "saveDcFormula": "10_plus_level_plus_ability",
+            "saveAbility": "con",
+            "saveHalfDamage": true
+          }
+        }
+      },
+      "tongue_of_fire_5d6": {
+        "id": "tongue_of_fire_5d6",
+        "name": "Tongue of Fire (5d6) (Su)",
+        "category": "su",
+        "description": "Improves Tongue of Fire to 5d6 fire damage (Truespeak DC 30; Tome of Magic p. 212).",
+        "milestoneOfFeatureId": "tongue_of_fire_3d6",
+        "grantedTags": ["feature:tongue_of_fire_5d6"]
+      },
+      "tongue_of_fire_8d6": {
+        "id": "tongue_of_fire_8d6",
+        "name": "Tongue of Fire (8d6) (Su)",
+        "category": "su",
+        "description": "Improves Tongue of Fire to 8d6 fire damage (Truespeak DC 35; Tome of Magic p. 212).",
+        "milestoneOfFeatureId": "tongue_of_fire_3d6",
+        "grantedTags": ["feature:tongue_of_fire_8d6"]
+      },
+      "lesser_heavenly_entreaty": {
+        "id": "lesser_heavenly_entreaty",
+        "name": "Lesser Heavenly Entreaty (Sp)",
+        "category": "sp",
+        "usageMode": "activated",
+        "description": "Truespeak DC 27: summon one bralani eladrin for 1 minute (uses/day equal to class level, shared pool; Tome of Magic p. 212).",
+        "resourcePool": {
+          "poolId": "heavenly_entreaty",
+          "maxBase": 0,
+          "maxByClassLevel": {
+            "1": 0, "2": 0, "3": 3, "4": 4, "5": 5,
+            "6": 6, "7": 7, "8": 8, "9": 9, "10": 10
+          },
+          "refreshCycle": "rest_8h",
+          "actionCost": "standard",
+          "poolAction": {
+            "kind": "cast_sla_spell",
+            "spellId": "summon_monster_vi",
+            "casterLevelSource": "class_level",
+            "scalingAbility": "cha"
+          }
+        }
+      },
+      "heavenly_entreaty": {
+        "id": "heavenly_entreaty",
+        "name": "Heavenly Entreaty (Sp)",
+        "category": "sp",
+        "description": "Truespeak DC 33: adds word archon option to the shared Heavenly Entreaty pool (Tome of Magic p. 212).",
+        "milestoneOfFeatureId": "lesser_heavenly_entreaty",
+        "grantedTags": ["feature:heavenly_entreaty"]
+      },
+      "greater_heavenly_entreaty": {
+        "id": "greater_heavenly_entreaty",
+        "name": "Greater Heavenly Entreaty (Sp)",
+        "category": "sp",
+        "description": "Truespeak DC 43: adds astral deva option to the shared Heavenly Entreaty pool (Tome of Magic p. 212).",
+        "milestoneOfFeatureId": "lesser_heavenly_entreaty",
+        "grantedTags": ["feature:greater_heavenly_entreaty"]
+      }
+    },
+    "progression": [
+      { "level": 1, "bab": 0, "fortSave": 2, "refSave": 0, "willSave": 2, "features": ["tongue_of_fire_3d6"] },
+      { "level": 2, "bab": 1, "fortSave": 3, "refSave": 0, "willSave": 3, "advancesSpellcasting": "divine", "advancesSubsystems": ["divine"], "features": ["bs_divine_advancement"] },
+      { "level": 3, "bab": 2, "fortSave": 3, "refSave": 1, "willSave": 3, "features": ["lesser_heavenly_entreaty"] },
+      { "level": 4, "bab": 3, "fortSave": 4, "refSave": 1, "willSave": 4, "advancesSpellcasting": "divine", "advancesSubsystems": ["divine"], "features": ["bs_divine_advancement"] },
+      { "level": 5, "bab": 3, "fortSave": 4, "refSave": 1, "willSave": 4, "advancesSpellcasting": "divine", "advancesSubsystems": ["divine"], "features": ["bs_divine_advancement", "tongue_of_fire_5d6"] },
+      { "level": 6, "bab": 4, "fortSave": 5, "refSave": 2, "willSave": 5, "features": ["heavenly_entreaty"] },
+      { "level": 7, "bab": 5, "fortSave": 5, "refSave": 2, "willSave": 5, "advancesSpellcasting": "divine", "advancesSubsystems": ["divine"], "features": ["bs_divine_advancement"] },
+      { "level": 8, "bab": 6, "fortSave": 6, "refSave": 2, "willSave": 6, "advancesSpellcasting": "divine", "advancesSubsystems": ["divine"], "features": ["bs_divine_advancement"] },
+      { "level": 9, "bab": 6, "fortSave": 6, "refSave": 3, "willSave": 6, "features": ["greater_heavenly_entreaty"] },
+      { "level": 10, "bab": 7, "fortSave": 7, "refSave": 3, "willSave": 7, "advancesSpellcasting": "divine", "advancesSubsystems": ["divine"], "features": ["bs_divine_advancement", "tongue_of_fire_8d6"] }
+    ]
+  }
+}

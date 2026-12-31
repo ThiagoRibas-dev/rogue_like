@@ -1,7 +1,7 @@
 /**
  * @file Acyclic leaf SPOC projecting active status effects (`StatusEffectsComponent`) back to their
  * originating D&D 3.5e capability definition across Spells, Psionic Powers/PLAs, Martial Maneuvers,
- * Shadow Mysteries, and Truename Utterances (`capability_status_source.ts`).
+ * Shadow Mysteries, Truename Utterances, and Vestige Abilities (`capability_status_source.ts`).
  *
  * Kept strictly dependency-free from DAG/combat/spell resolvers so `dnd35e_dag_adapter.ts`,
  * `strike_on_hit_damage.ts`, and `capability_effect_bridge.ts` can all consume it without cycles (`lint:arch`).
@@ -9,6 +9,7 @@
 
 import {
   DND35E_MANEUVER_KEY,
+  DND35E_PACT_KEY,
   DND35E_PSIONICS_KEY,
   DND35E_SHADOW_MAGIC_KEY,
   DND35E_TRUENAME_KEY
@@ -23,7 +24,8 @@ import type {
 } from '../types/dnd35e_system.types.ts';
 
 /** Canonical D&D 3.5e active capability subsystem kind represented by a status effect. */
-export type CapabilityKind = 'spell' | 'psionic' | 'maneuver' | 'shadow_mystery' | 'truename_utterance';
+export type CapabilityKind =
+  'spell' | 'psionic' | 'maneuver' | 'shadow_mystery' | 'truename_utterance' | 'vestige_ability';
 
 /** Projected declarative capability metadata resolved from an active status `effectId` / `sourcePath`. */
 export interface ResolvedActiveStatusCapabilitySource {
@@ -44,6 +46,7 @@ export interface ResolvedActiveStatusCapabilitySource {
 const SPELL_STATUS_PREFIX = 'spell:';
 const LEGACY_PSIONIC_STATUS_PREFIX = 'psionic_';
 const MYSTERY_STATUS_PREFIX = 'mystery:';
+const VESTIGE_STATUS_PREFIX = 'vestige:';
 
 function stripPrefix(value: string, prefix: string): string | undefined {
   return value.startsWith(prefix) ? value.slice(prefix.length) : undefined;
@@ -115,7 +118,7 @@ function buildCapabilitySourceFromBundleAndUnits(params: {
 
 /**
  * Resolves an active status `effectId` (and optional `sourcePath`) to its originating D&D 3.5e
- * Spell, Psionic Power / PLA, Martial Maneuver, Shadow Mystery, or Truename Utterance definition.
+ * Spell, Psionic Power / PLA, Martial Maneuver, Shadow Mystery, Truename Utterance, or Vestige Ability definition.
  *
  * @param effectId Active status `effectId`.
  * @param sysContent Loaded D&D 3.5e system content registries.
@@ -201,7 +204,31 @@ export function resolveActiveStatusCapabilitySource(
     }
   }
 
-  // 4. Psionic Powers & PLAs (`psionic:<id>`, `pla:<id>`, `psionic_<id>`, `reactive_pr:<id>`)
+  // 4. Vestige Granted Abilities (`pact:vestige:<vestigeId>:<abilityId>` or `vestige:<vestigeId>:<abilityId>`)
+  const vestigeRaw =
+    stripPrefix(effectId, DND35E_PACT_KEY.SourcePathPrefix) ??
+    stripPrefix(effectId, VESTIGE_STATUS_PREFIX) ??
+    stripPrefix(sourcePath, DND35E_PACT_KEY.SourcePathPrefix) ??
+    stripPrefix(sourcePath, VESTIGE_STATUS_PREFIX);
+  if (vestigeRaw !== undefined) {
+    const [vestigeId, abilityId] = vestigeRaw.split(/[:/]/);
+    const vestige = vestigeId ? sysContent.vestiges?.[vestigeId] : undefined;
+    if (vestige && abilityId) {
+      const ability = vestige.grantedAbilities.find((a) => a.abilityId === abilityId);
+      if (ability) {
+        return buildCapabilitySourceFromBundleAndUnits({
+          capabilityKind: 'vestige_ability',
+          id: `${vestige.id}:${ability.abilityId}`,
+          name: ability.name,
+          classification: ability.abilityType,
+          effectBundle: ability.effectBundle,
+          effectUnits: ability.spellEffectUnits
+        });
+      }
+    }
+  }
+
+  // 5. Psionic Powers & PLAs (`psionic:<id>`, `pla:<id>`, `psionic_<id>`, `reactive_pr:<id>`)
   const isPla =
     effectId.startsWith(DND35E_PSIONICS_KEY.EffectPrefixPla) ||
     sourcePath.startsWith(DND35E_PSIONICS_KEY.EffectPrefixPla);
@@ -226,7 +253,7 @@ export function resolveActiveStatusCapabilitySource(
     }
   }
 
-  // 5. Spells & SLAs (`spell:<id>` or bare spell ID)
+  // 6. Spells & SLAs (`spell:<id>` or bare spell ID)
   const spellId =
     stripPrefix(effectId, SPELL_STATUS_PREFIX) ??
     extractLeadingSegment(stripPrefix(sourcePath, SPELL_STATUS_PREFIX)) ??
