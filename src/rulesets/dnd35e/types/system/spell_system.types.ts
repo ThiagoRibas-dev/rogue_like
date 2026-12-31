@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { ContentSourceOriginSchema, DnD35DamageTypeSchema, DnD35SaveTypeSchema } from './base_system.types.ts';
 import {
+  DnD35DeclarativeModifierSchema,
   DnD35EffectBundleSchema,
   DnD35EffectLifecycleDescriptorSchema,
   DnD35IllusionMaskProfileSchema,
@@ -159,6 +160,80 @@ export const DnD35AllMatchingSubTargetOptionSchema = z.object({
 });
 export type DnD35AllMatchingSubTargetOption = z.infer<typeof DnD35AllMatchingSubTargetOptionSchema>;
 
+/** Sub-unit union allowed inside `random_effect_table` entries (`unit` and `extraUnits`). */
+const RandomEffectTableSubUnitSchema = z.discriminatedUnion('type', [
+  SpellEffectUnitBaseSchema.extend({
+    type: z.literal('damage'),
+    dice: z.string(),
+    partialSaveDamageDice: z.string().optional(),
+    diceCountScaling: DnD35SpellScalingRuleSchema.optional(),
+    flatBonusScaling: DnD35SpellScalingRuleSchema.optional(),
+    damageType: DnD35DamageTypeSchema.default('untyped'),
+    isNonlethal: z.boolean().default(false),
+    metamagicScalable: z.boolean().default(true)
+  }),
+  SpellEffectUnitBaseSchema.extend({
+    type: z.literal('condition'),
+    conditionId: z.string(),
+    afflictionId: z.string().optional(),
+    immediateOnset: z.boolean().optional(),
+    duration: z.string().optional(),
+    durationRoundsScaling: DnD35SpellScalingRuleSchema.optional(),
+    eachRoundSaveRetry: z.boolean().default(false),
+    maxTargetHitDice: z.number().int().positive().optional(),
+    curesConditions: z.array(z.string()).default([])
+  }),
+  SpellEffectUnitBaseSchema.extend({
+    type: z.literal('save_or_die'),
+    onFailOutcome: z.enum(['dead', 'blinded', 'stunned', 'petrified', 'banished']).default('dead'),
+    minTargetCurrentHp: z.number().int().optional(),
+    maxTargetCurrentHp: z.number().int().optional(),
+    minTargetHitDice: z.number().int().positive().optional(),
+    maxTargetHitDice: z.number().int().positive().optional(),
+    durationFormula: z.string().optional(),
+    onSavePartialDamageDice: z.string().optional(),
+    onSavePartialFlatScaling: DnD35SpellScalingRuleSchema.optional(),
+    onSaveDamageType: DnD35DamageTypeSchema.optional(),
+    onSavePartialAbilityHarm: z
+      .object({
+        ability: z.enum(['str', 'dex', 'con', 'int', 'wis', 'cha']),
+        harmKind: z.enum(['penalty', 'damage', 'drain']).default('damage'),
+        dice: z.string()
+      })
+      .optional()
+  }),
+  SpellEffectUnitBaseSchema.extend({
+    type: z.literal('ability_harm'),
+    ability: z.enum(['str', 'dex', 'con', 'int', 'wis', 'cha']),
+    harmKind: z.enum(['penalty', 'damage', 'drain']).default('penalty'),
+    dice: z.string(),
+    flatBonusScaling: DnD35SpellScalingRuleSchema.optional(),
+    minimumScore: z.number().int().nonnegative().default(1),
+    metamagicScalable: z.boolean().default(true)
+  }),
+  SpellEffectUnitBaseSchema.extend({
+    type: z.literal('planar_transit'),
+    transitKind: z.enum([
+      'short_range_teleport',
+      'long_range_teleport',
+      'ethereal_jaunt',
+      'blink',
+      'astral_projection',
+      'plane_shift'
+    ]),
+    maxRangeFt: z.number().int().nonnegative().optional(),
+    endsCasterTurnAfterTransit: z.boolean().default(false),
+    durationRoundsScaling: DnD35SpellScalingRuleSchema.optional()
+  }),
+  SpellEffectUnitBaseSchema.extend({
+    type: z.literal('stat_bundle'),
+    modifiers: z.array(DnD35DeclarativeModifierSchema).default([]),
+    grantedTags: z.array(z.string()).default([]),
+    durationRounds: z.number().int().positive().optional(),
+    durationDice: z.string().optional()
+  })
+]);
+
 /** Discriminated union of modular spell effect units (`DnD35SpellEffectUnitSchema`). */
 export const DnD35SpellEffectUnitSchema = z.discriminatedUnion('type', [
   SpellEffectUnitBaseSchema.extend({
@@ -307,6 +382,7 @@ export const DnD35SpellEffectUnitSchema = z.discriminatedUnion('type', [
     type: z.literal('energy_drain'),
     dice: z.string().default('1d4'),
     durationHoursScaling: DnD35SpellScalingRuleSchema.optional(),
+    tempHpPerLevelToCaster: z.number().int().nonnegative().optional(),
     isPermanent: z.boolean().default(false)
   }),
   SpellEffectUnitBaseSchema.extend({
@@ -342,6 +418,7 @@ export const DnD35SpellEffectUnitSchema = z.discriminatedUnion('type', [
       )
       .min(1),
     durationRoundsScaling: DnD35SpellScalingRuleSchema.optional(),
+    ephemeralFlankerOnly: z.boolean().default(false),
     controlBudget: z
       .object({
         poolKey: z.string(),
@@ -598,71 +675,8 @@ export const DnD35SpellEffectUnitSchema = z.discriminatedUnion('type', [
         z.object({
           rollValues: z.array(z.number().int().positive()).min(1),
           label: z.string().optional(),
-          unit: z.discriminatedUnion('type', [
-            SpellEffectUnitBaseSchema.extend({
-              type: z.literal('damage'),
-              dice: z.string(),
-              partialSaveDamageDice: z.string().optional(),
-              diceCountScaling: DnD35SpellScalingRuleSchema.optional(),
-              flatBonusScaling: DnD35SpellScalingRuleSchema.optional(),
-              damageType: DnD35DamageTypeSchema.default('untyped'),
-              isNonlethal: z.boolean().default(false),
-              metamagicScalable: z.boolean().default(true)
-            }),
-            SpellEffectUnitBaseSchema.extend({
-              type: z.literal('condition'),
-              conditionId: z.string(),
-              afflictionId: z.string().optional(),
-              immediateOnset: z.boolean().optional(),
-              duration: z.string().optional(),
-              durationRoundsScaling: DnD35SpellScalingRuleSchema.optional(),
-              eachRoundSaveRetry: z.boolean().default(false),
-              maxTargetHitDice: z.number().int().positive().optional(),
-              curesConditions: z.array(z.string()).default([])
-            }),
-            SpellEffectUnitBaseSchema.extend({
-              type: z.literal('save_or_die'),
-              onFailOutcome: z.enum(['dead', 'blinded', 'stunned', 'petrified', 'banished']).default('dead'),
-              minTargetCurrentHp: z.number().int().optional(),
-              maxTargetCurrentHp: z.number().int().optional(),
-              minTargetHitDice: z.number().int().positive().optional(),
-              maxTargetHitDice: z.number().int().positive().optional(),
-              durationFormula: z.string().optional(),
-              onSavePartialDamageDice: z.string().optional(),
-              onSavePartialFlatScaling: DnD35SpellScalingRuleSchema.optional(),
-              onSaveDamageType: DnD35DamageTypeSchema.optional(),
-              onSavePartialAbilityHarm: z
-                .object({
-                  ability: z.enum(['str', 'dex', 'con', 'int', 'wis', 'cha']),
-                  harmKind: z.enum(['penalty', 'damage', 'drain']).default('damage'),
-                  dice: z.string()
-                })
-                .optional()
-            }),
-            SpellEffectUnitBaseSchema.extend({
-              type: z.literal('ability_harm'),
-              ability: z.enum(['str', 'dex', 'con', 'int', 'wis', 'cha']),
-              harmKind: z.enum(['penalty', 'damage', 'drain']).default('penalty'),
-              dice: z.string(),
-              flatBonusScaling: DnD35SpellScalingRuleSchema.optional(),
-              minimumScore: z.number().int().nonnegative().default(1),
-              metamagicScalable: z.boolean().default(true)
-            }),
-            SpellEffectUnitBaseSchema.extend({
-              type: z.literal('planar_transit'),
-              transitKind: z.enum([
-                'short_range_teleport',
-                'long_range_teleport',
-                'ethereal_jaunt',
-                'blink',
-                'astral_projection',
-                'plane_shift'
-              ]),
-              maxRangeFt: z.number().int().nonnegative().optional(),
-              endsCasterTurnAfterTransit: z.boolean().default(false),
-              durationRoundsScaling: DnD35SpellScalingRuleSchema.optional()
-            })
-          ])
+          unit: RandomEffectTableSubUnitSchema,
+          extraUnits: z.array(RandomEffectTableSubUnitSchema).optional()
         })
       )
       .min(1)

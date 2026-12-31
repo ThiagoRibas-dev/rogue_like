@@ -1244,7 +1244,10 @@ function applySingleSpellUnit(
     case 'ability_harm': {
       const flat = unit.flatBonusScaling ? evaluateSpellScalingRule(unit.flatBonusScaling, casterLevel) : 0;
       const expr = buildScaledDiceExpression(unit.dice, 0, flat);
-      const rawLoss = Math.max(MIN_ABILITY_SCORE_DEFAULT, evaluateDiceExpression(expr).total);
+      let rawLoss = Math.max(MIN_ABILITY_SCORE_DEFAULT, evaluateDiceExpression(expr).total);
+      if (saved && (saveEffect === 'half' || saveEffect === 'partial')) {
+        rawLoss = Math.max(1, Math.floor(rawLoss / 2));
+      }
       const targetDag = evaluateDnD35eEntityDAG(runningState, targetId);
       const targetDnd = targetDag?.dndData ?? getDnD35EntityData(runningState, targetId);
       const imm = targetDag?.dndData.immunities ?? [];

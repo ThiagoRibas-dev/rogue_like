@@ -1,0 +1,26 @@
+{
+  "fire_riposte": {
+    "id": "fire_riposte",
+    "name": "Fire Riposte",
+    "sourceOrigin": "non_srd",
+    "discipline": "desert_wind",
+    "level": 2,
+    "prerequisites": {
+      "type": "min_discipline_maneuvers",
+      "discipline": "desert_wind",
+      "minCount": 1
+    },
+    "maneuverType": "counter",
+    "classification": "su",
+    "actionCost": "immediate",
+    "range": "personal",
+    "descriptors": ["fire"],
+    "description": "When struck by a melee or natural weapon, make an immediate melee touch attack dealing 4d6 fire damage on a hit (Tome of Battle p. 53).",
+    "counterProfile": {
+      "counterKind": "counter_melee_strike",
+      "triggerWindows": ["after_melee_hit"],
+      "touchDamageDice": "4d6",
+      "touchDamageType": "fire"
+    }
+  }
+}

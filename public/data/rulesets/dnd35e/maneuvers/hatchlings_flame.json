@@ -19,6 +19,7 @@
     "descriptors": ["fire"],
     "saveType": "ref",
     "saveEffect": "half",
+    "saveDcAbility": "wis",
     "description": "Release a 30-foot cone of fire dealing 2d6 fire damage (Reflex half, Tome of Battle p. 54).",
     "strikeProfile": {
       "aoeDamageDice": "2d6",

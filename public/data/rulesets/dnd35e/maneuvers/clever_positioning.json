@@ -1,0 +1,30 @@
+{
+  "clever_positioning": {
+    "id": "clever_positioning",
+    "name": "Clever Positioning",
+    "sourceOrigin": "non_srd",
+    "discipline": "setting_sun",
+    "level": 2,
+    "maneuverType": "strike",
+    "classification": "ex",
+    "actionCost": "standard",
+    "range": "melee_attack",
+    "saveType": "ref",
+    "saveEffect": "partial",
+    "saveDcAbility": "dex",
+    "description": "Make a single melee attack. On a hit, the target takes normal damage and must succeed on a Reflex save (DC 12 + Dex) or swap positions with you (Tome of Battle p. 70).",
+    "effectUnits": [
+      {
+        "unitId": "cp_swap",
+        "type": "swap_positions",
+        "targetRole": "primary_target",
+        "requireWillingAlly": false,
+        "provokesAoO": false,
+        "savingThrow": {
+          "saveType": "ref",
+          "effect": "negates"
+        }
+      }
+    ]
+  }
+}

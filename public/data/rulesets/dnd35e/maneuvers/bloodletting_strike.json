@@ -1,0 +1,36 @@
+{
+  "bloodletting_strike": {
+    "id": "bloodletting_strike",
+    "name": "Bloodletting Strike",
+    "sourceOrigin": "non_srd",
+    "discipline": "shadow_hand",
+    "level": 5,
+    "maneuverType": "strike",
+    "classification": "ex",
+    "actionCost": "standard",
+    "range": "melee_attack",
+    "saveType": "fort",
+    "saveEffect": "partial",
+    "saveDcAbility": "wis",
+    "description": "Make a single melee attack dealing normal damage plus 4 points of Constitution damage. A successful Fortitude save (DC 15 + Wis modifier) halves the Constitution damage to 2 points (Tome of Battle p. 76).",
+    "prerequisites": {
+      "type": "min_discipline_maneuvers",
+      "discipline": "shadow_hand",
+      "minCount": 2
+    },
+    "effectUnits": [
+      {
+        "unitId": "bls_con",
+        "type": "ability_harm",
+        "targetRole": "primary_target",
+        "ability": "con",
+        "harmKind": "damage",
+        "dice": "4",
+        "savingThrow": {
+          "saveType": "fort",
+          "effect": "half"
+        }
+      }
+    ]
+  }
+}

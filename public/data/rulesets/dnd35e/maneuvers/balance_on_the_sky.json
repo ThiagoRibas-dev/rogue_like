@@ -1,0 +1,31 @@
+{
+  "balance_on_the_sky": {
+    "id": "balance_on_the_sky",
+    "name": "Balance on the Sky",
+    "sourceOrigin": "non_srd",
+    "discipline": "shadow_hand",
+    "level": 8,
+    "maneuverType": "stance",
+    "classification": "su",
+    "actionCost": "swift",
+    "range": "personal",
+    "description": "While in this stance and keeping at least one hand empty, you gain the benefit of air walk on yourself only (Tome of Battle p. 75).",
+    "prerequisites": {
+      "type": "min_discipline_maneuvers",
+      "discipline": "shadow_hand",
+      "minCount": 3
+    },
+    "initiationCondition": {
+      "selfTagsAny": [
+        "wielding:free_hand"
+      ]
+    },
+    "stanceProfile": {
+      "grantedTags": [
+        "air_walk_active",
+        "trait:walk_on_air",
+        "terrain:airborne"
+      ]
+    }
+  }
+}

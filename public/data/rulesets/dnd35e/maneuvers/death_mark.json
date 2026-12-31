@@ -1,0 +1,42 @@
+{
+  "death_mark": {
+    "id": "death_mark",
+    "name": "Death Mark",
+    "sourceOrigin": "non_srd",
+    "discipline": "desert_wind",
+    "level": 3,
+    "maneuverType": "strike",
+    "classification": "su",
+    "actionCost": "standard",
+    "range": "melee_attack",
+    "descriptors": ["fire"],
+    "saveType": "ref",
+    "saveEffect": "half",
+    "saveDcAbility": "wis",
+    "description": "Make a melee attack that causes fire to erupt from the target in a spread sized by the target creature (5 ft Small or smaller, 10 ft Medium, 20 ft Large, 30 ft Huge, 40 ft Gargantuan, 50 ft Colossal), dealing 6d6 fire damage (Reflex half, DC 13 + Wis modifier). You are immune to your own death mark (Tome of Battle p. 52).",
+    "strikeProfile": {
+      "postHitAoe": {
+        "shape": "spread",
+        "centerOn": "target",
+        "radiusFt": 10,
+        "radiusFtByTargetSize": {
+          "fine": 5,
+          "diminutive": 5,
+          "tiny": 5,
+          "small": 5,
+          "medium": 10,
+          "large": 20,
+          "huge": 30,
+          "gargantuan": 40,
+          "colossal": 50
+        },
+        "damageDice": "6d6",
+        "damageType": "fire",
+        "saveType": "ref",
+        "saveEffect": "half",
+        "excludeSelf": true,
+        "excludeAllies": false
+      }
+    }
+  }
+}

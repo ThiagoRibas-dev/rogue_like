@@ -469,6 +469,84 @@ export function applySpecialSpellUnit(params: {
     }
 
     case 'summon': {
+      const casterFaction =
+        (getComponent(runningState, casterId, ComponentType.Faction) as FactionComponent | undefined)?.factionId ??
+        'player';
+      if (unit.ephemeralFlankerOnly === true) {
+        const [sWithEnt, flankerId] = createEntity(runningState);
+        const flankerTags: ReadonlyArray<string> = ['summon:ephemeral_flanker', 'type:elemental'];
+        const flankerExpirationTurn = runningState.globalTurn + 1;
+        let nextState = addComponent(sWithEnt, flankerId, {
+          type: ComponentType.Position,
+          x: targetPos.x,
+          y: targetPos.y,
+          ...(targetPos.z !== undefined ? { z: targetPos.z } : {})
+        });
+        nextState = addComponent(nextState, flankerId, {
+          type: ComponentType.Fighter,
+          hp: 10,
+          maxHp: 10,
+          attack: 0,
+          defense: 10,
+          xp: 0,
+          level: 1,
+          xpGiven: 0
+        });
+        nextState = addComponent(nextState, flankerId, {
+          type: ComponentType.Faction,
+          factionId: casterFaction
+        });
+        nextState = addComponent(nextState, flankerId, {
+          type: ComponentType.Tags,
+          tags: flankerTags
+        });
+        nextState = addComponent(nextState, flankerId, {
+          type: ComponentType.ControllerLink,
+          controllerEntityId: casterId,
+          tags: ['summon', 'temporary_ally', 'ephemeral_flanker'],
+          stance: 'defensive',
+          expirationTurn: flankerExpirationTurn,
+          sourceCastId: castId
+        });
+        const baseBudget = hydrateEntityRoundActionBudget(nextState, flankerId);
+        const flankerDnd = getDnD35EntityData(nextState, flankerId);
+        nextState = setDnD35EntityData(nextState, flankerId, {
+          ...flankerDnd,
+          actionBudget: {
+            ...baseBudget,
+            aooRemaining: 0,
+            aooMax: 0,
+            standardRemaining: 0,
+            moveRemaining: 0,
+            movementRemainingFt: 0,
+            swiftRemaining: 0,
+            canMoveFurtherThisRound: false
+          }
+        });
+        nextState = applyStatusEffect(
+          nextState,
+          flankerId,
+          `spell:${spell.id}:ephemeral_flanker`,
+          1,
+          casterId,
+          undefined,
+          {
+            displayName: spell.name,
+            summary: 'Ephemeral flanker (cannot attack or take AoOs)',
+            polarity: 'buff',
+            color: POLARITY_COLORS.buff,
+            sourcePath: `spell:${spell.id}:${castId}/unit:${unit.unitId}`,
+            casterLevel,
+            grantedTags: flankerTags,
+            replaceExisting: true
+          }
+        );
+        return addMessage(
+          nextState,
+          `${spell.name} conjures an ephemeral flanking elemental (cannot attack or take AoOs).`,
+          MessageLogCategory.System
+        );
+      }
       const eligible = unit.summonPool.filter((entry) => casterLevel >= entry.minCasterLevel);
       const subRaceId = params.subTarget?.kind === 'spell_choice' ? params.subTarget.spellId : undefined;
       const chosen =
@@ -481,9 +559,6 @@ export function applySpecialSpellUnit(params: {
         ? evaluateSpellScalingRule(unit.durationRoundsScaling, casterLevel)
         : Math.max(1, casterLevel);
       const expirationTurn = runningState.globalTurn + durationRounds * (metamagic.extend ? 2 : 1);
-      const casterFaction =
-        (getComponent(runningState, casterId, ComponentType.Faction) as FactionComponent | undefined)?.factionId ??
-        'player';
       const raceDef = sysContent?.races?.[raceKey];
       const templateIds = chosen.templateIds ?? (chosen.templateId !== undefined ? [chosen.templateId] : []);
       const controlLinkMeta: SummonControlLinkMeta = unit.controlBudget
@@ -734,10 +809,19 @@ export function applySpecialSpellUnit(params: {
       }
       const levels = Math.max(1, evaluateDiceExpression(unit.dice).total);
       const targetDnd = getDnD35EntityData(runningState, targetId);
-      return setDnD35EntityData(runningState, targetId, {
+      let nextState = setDnD35EntityData(runningState, targetId, {
         ...targetDnd,
         negativeLevels: (targetDnd.negativeLevels ?? 0) + levels
       });
+      if (unit.tempHpPerLevelToCaster !== undefined && unit.tempHpPerLevelToCaster > 0) {
+        const grantedTempHp = levels * unit.tempHpPerLevelToCaster;
+        const casterDnd = getDnD35EntityData(nextState, casterId);
+        nextState = setDnD35EntityData(nextState, casterId, {
+          ...casterDnd,
+          tempHp: Math.max(casterDnd.tempHp, grantedTempHp)
+        });
+      }
+      return nextState;
     }
 
     case 'terrain_sculpt': {
@@ -1123,20 +1207,11 @@ export function applySpecialSpellUnit(params: {
         rolledValues = [rollA, rollB];
       }
 
-      const targetName = resolveEntityDisplayName(runningState, targetId, 'Target');
-      const spellTags = projectSpellEffectTags(spell, metamagic);
-      for (const rolledVal of rolledValues) {
-        const matchedEntry = unit.entries.find((entry) => entry.rollValues.includes(rolledVal));
-        if (!matchedEntry) continue;
-        if (matchedEntry.label !== undefined) {
-          runningState = addMessage(
-            runningState,
-            `${spell.name} strikes ${targetName} with ${matchedEntry.label}!`,
-            MessageLogCategory.CombatHit
-          );
-        }
-
-        const subUnit = matchedEntry.unit;
+      type RandomTableSubUnit = Extract<
+        DnD35SpellEffectUnit,
+        { type: 'random_effect_table' }
+      >['entries'][number]['unit'];
+      const applyRandomSubUnit = (subUnit: RandomTableSubUnit, entryLabel: string | undefined): void => {
         const subSave = subUnit.savingThrow;
         let subSaved = false;
         let subDamageMultiplier: 0 | 0.5 | 1 = 1;
@@ -1165,7 +1240,7 @@ export function applySpecialSpellUnit(params: {
 
         const subSaveEffect = subSave?.effect ?? 'negates';
         if (subSaved && (subSaveEffect === 'negates' || subSaveEffect === 'disbelief')) {
-          continue;
+          return;
         }
 
         switch (subUnit.type) {
@@ -1224,7 +1299,7 @@ export function applySpecialSpellUnit(params: {
               casterId,
               undefined,
               {
-                displayName: matchedEntry.label ?? spell.name,
+                displayName: entryLabel ?? spell.name,
                 polarity: 'debuff',
                 color: POLARITY_COLORS.debuff,
                 sourcePath: `spell:${spell.id}:${castId}/unit:${subUnit.unitId}`,
@@ -1249,7 +1324,10 @@ export function applySpecialSpellUnit(params: {
           }
           case 'ability_harm': {
             const flat = subUnit.flatBonusScaling ? evaluateSpellScalingRule(subUnit.flatBonusScaling, casterLevel) : 0;
-            const rawLoss = Math.max(1, evaluateDiceExpression(buildDice(subUnit.dice, 0, flat)).total);
+            let rawLoss = Math.max(1, evaluateDiceExpression(buildDice(subUnit.dice, 0, flat)).total);
+            if (subSaved && (subSaveEffect === 'half' || subSaveEffect === 'partial')) {
+              rawLoss = Math.max(1, Math.floor(rawLoss / 2));
+            }
             if (subUnit.harmKind === 'damage' || subUnit.harmKind === 'drain') {
               const lossRes = applyDnD35eAbilityLossToActor(
                 runningState,
@@ -1292,8 +1370,73 @@ export function applySpecialSpellUnit(params: {
             });
             break;
           }
+          case 'stat_bundle': {
+            const sourcePath = `spell:${spell.id}:${castId}/unit:${subUnit.unitId}`;
+            const rawDuration =
+              subUnit.durationRounds ??
+              (subUnit.durationDice !== undefined ? evaluateDiceExpression(subUnit.durationDice).total : 1);
+            const durationTurns =
+              Math.max(1, rawDuration) * (metamagic.extend ? EXTEND_METAMAGIC_DURATION_MULTIPLIER : 1);
+            const bundleMods: StatModifier[] = subUnit.modifiers.map((m) => ({
+              sourceId: m.id,
+              sourcePath: `${sourcePath}/${m.id}`,
+              targetStat: m.target,
+              bonusType: m.type,
+              value: m.value,
+              origin: 'spell',
+              ...(m.condition !== undefined ? { condition: m.condition } : {}),
+              ...(m.effectTags !== undefined ? { effectTags: m.effectTags } : {})
+            }));
+            if (bundleMods.length > 0) {
+              const curDnd = getDnD35EntityData(runningState, targetId);
+              const cleaned = revokeModifiersByPathPrefix(curDnd.statModifiers ?? [], sourcePath);
+              runningState = setDnD35EntityData(runningState, targetId, {
+                ...curDnd,
+                statModifiers: [...cleaned, ...bundleMods]
+              });
+            }
+            runningState = applyStatusEffect(
+              runningState,
+              targetId,
+              `spell:${spell.id}:${subUnit.unitId}`,
+              durationTurns,
+              casterId,
+              undefined,
+              {
+                displayName: entryLabel ?? spell.name,
+                polarity: bundleMods.some((m) => m.value < 0) ? 'debuff' : 'buff',
+                color: bundleMods.some((m) => m.value < 0) ? POLARITY_COLORS.debuff : POLARITY_COLORS.buff,
+                sourcePath,
+                casterLevel,
+                ...(subUnit.grantedTags.length > 0 ? { grantedTags: subUnit.grantedTags } : {}),
+                replaceExisting: true
+              }
+            );
+            break;
+          }
           default:
-            return assertNever(subUnit);
+            assertNever(subUnit);
+        }
+      };
+
+      const targetName = resolveEntityDisplayName(runningState, targetId, 'Target');
+      const spellTags = projectSpellEffectTags(spell, metamagic);
+      for (const rolledVal of rolledValues) {
+        const matchedEntry = unit.entries.find((entry) => entry.rollValues.includes(rolledVal));
+        if (!matchedEntry) continue;
+        if (matchedEntry.label !== undefined) {
+          runningState = addMessage(
+            runningState,
+            `${spell.name} strikes ${targetName} with ${matchedEntry.label}!`,
+            MessageLogCategory.CombatHit
+          );
+        }
+
+        applyRandomSubUnit(matchedEntry.unit, matchedEntry.label);
+        if (matchedEntry.extraUnits && matchedEntry.extraUnits.length > 0) {
+          for (const extraUnit of matchedEntry.extraUnits) {
+            applyRandomSubUnit(extraUnit, matchedEntry.label);
+          }
         }
       }
       return runningState;

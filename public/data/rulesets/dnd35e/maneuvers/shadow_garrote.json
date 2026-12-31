@@ -1,0 +1,41 @@
+{
+  "shadow_garrote": {
+    "id": "shadow_garrote",
+    "name": "Shadow Garrote",
+    "sourceOrigin": "non_srd",
+    "discipline": "shadow_hand",
+    "level": 3,
+    "maneuverType": "strike",
+    "classification": "su",
+    "actionCost": "standard",
+    "range": "fixed",
+    "rangeFt": 60,
+    "saveType": "fort",
+    "saveEffect": "partial",
+    "saveDcAbility": "wis",
+    "description": "Make a ranged touch attack against a living creature within 60 feet. On a hit, deal 5d6 damage and the target must succeed on a Fortitude save (DC 13 + Wis modifier) or become flat-footed until the start of its next turn (Tome of Battle p. 79).",
+    "strikeProfile": {
+      "rangedTouchAttack": true,
+      "extraDamageDice": "5d6",
+      "targetCondition": {
+        "targetTagsNone": [
+          "type:undead",
+          "type:construct"
+        ]
+      }
+    },
+    "effectUnits": [
+      {
+        "unitId": "sg_ff",
+        "type": "condition",
+        "targetRole": "primary_target",
+        "conditionId": "flat_footed",
+        "duration": "1 round",
+        "savingThrow": {
+          "saveType": "fort",
+          "effect": "negates"
+        }
+      }
+    ]
+  }
+}

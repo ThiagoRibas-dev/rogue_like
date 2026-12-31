@@ -13,19 +13,24 @@ import {
   DR_BYPASS_KEY,
   hasBypassTag
 } from '../constants/protocol_keys.constants.ts';
+import { rollD20 } from '../math/dice.ts';
 import { resolveTypedModifiers } from '../modifiers/stacking_engine.ts';
 import { SIZE_METRICS } from '../spatial/grid_geometry.ts';
 import type { DnD35DamageType, DnD35EntityData } from '../types/dnd35e.types.ts';
+import { getDnD35SystemContent } from '../types/dnd35e_system.types.ts';
 import { resolveAttackRoll, type AttackResolutionResult } from './attack_roll.ts';
 import type { DnD35ResolvedStrikeProfile } from './attack_routine.ts';
 import { finalizeStrikeAcfStateUpdates, type resolveSmiteAndChargeContext } from './combat_acf_riders.ts';
 import { resolveNaturalWeaponOnHitRiders, resolveOnDropCleaveFollowup } from './combat_exchange_phases.ts';
 import { executeDnD35eGrappleAction } from './grapple_resolver.ts';
 import { resolveMeleeHitExaltedAndAuraTriggers } from './invariant_enforcement.ts';
+import { summarizeConditionEffects } from './maneuvers_conditions.ts';
 import { applyPostStrikeRetaliationPhase } from './retaliation_resolver.ts';
-import { resolveOnMissReactiveTriggers } from './stance_reactive_triggers.ts';
+import { collectActorReactiveCombatTriggers, resolveOnMissReactiveTriggers } from './stance_reactive_triggers.ts';
+import { REACTIVE_COMBAT_TRIGGER_UNITS } from './stance_reactive_units.ts';
 import {
   isTargetImmuneToCriticalHits,
+  queueAndProcessStrikeDamage,
   resolveStrikeTargetAndDeclaredBonuses,
   runAttackRollWithDeclarativeReroll,
   runDecoyInterceptionPhase
@@ -45,6 +50,7 @@ export type StrikeRollPhaseOutcome =
       readonly targetAC: number;
       readonly targetImmuneToCrits: boolean;
       readonly rollResult: AttackResolutionResult;
+      readonly dualD20BonusTriggered?: boolean | undefined;
     };
 
 /**
@@ -82,6 +88,12 @@ export function resolveStrikeExchangeRollPhase(params: {
   readonly isReactiveFollowup?: boolean | undefined;
   readonly noStrengthBonus?: boolean | undefined;
   readonly forcedDamageRolls?: ReadonlyArray<number> | undefined;
+  readonly dualD20ChoiceBonus?:
+    | {
+        readonly bonusDice: string;
+        readonly damageType: string;
+      }
+    | undefined;
 }): StrikeRollPhaseOutcome {
   const {
     attackerId,
@@ -284,6 +296,21 @@ export function resolveStrikeExchangeRollPhase(params: {
     );
   }
 
+  let effectiveForcedAttackRoll = forcedAttackRoll;
+  let dualD20BonusTriggered = false;
+  if (params.dualD20ChoiceBonus && effectiveForcedAttackRoll === undefined && !usedTakeEleven) {
+    const d1 = rollD20('attack', 0).naturalRoll;
+    const d2 = rollD20('attack', 0).naturalRoll;
+    const d1Hits = d1 === 20 || (d1 !== 1 && d1 + effectiveRollAttackBonus >= targetAC);
+    const d2Hits = d2 === 20 || (d2 !== 1 && d2 + effectiveRollAttackBonus >= targetAC);
+    if (d1Hits && d2Hits) {
+      effectiveForcedAttackRoll = Math.min(d1, d2);
+      dualD20BonusTriggered = true;
+    } else {
+      effectiveForcedAttackRoll = Math.max(d1, d2);
+    }
+  }
+
   let rollResult = resolveAttackRoll({
     attackBonus: effectiveRollAttackBonus,
     ...(critConfirmBonus !== 0 ? { critConfirmBonus } : {}),
@@ -311,7 +338,7 @@ export function resolveStrikeExchangeRollPhase(params: {
     ...(explodingMaxDamageDice ? { explodingMaxDamageDice: true } : {}),
     ...(forcedDamageRolls !== undefined ? { forcedDamageRolls } : {}),
     ...(usedTakeEleven ? { take11OnAttackRoll: true } : {}),
-    ...(forcedAttackRoll !== undefined ? { forcedAttackRoll } : {})
+    ...(effectiveForcedAttackRoll !== undefined ? { forcedAttackRoll: effectiveForcedAttackRoll } : {})
   });
 
   const rerollPhase = runAttackRollWithDeclarativeReroll({
@@ -368,6 +395,65 @@ export function resolveStrikeExchangeRollPhase(params: {
   }
 
   if (!rollResult.hit) {
+    const missedByMissChance = rollResult.missedDueToConcealment === true || rollResult.missedDueToNonVisual === true;
+    if (missedByMissChance && !isReactiveFollowup) {
+      const defCond = summarizeConditionEffects(defenderData.conditions ?? []);
+      if (!defCond.losesDexToAC) {
+        const sysContent = getDnD35SystemContent(runningState.campaign);
+        const triggers = collectActorReactiveCombatTriggers(runningState, defenderId, sysContent);
+        const redirectTrigger = triggers.find((t) => t.kind === 'on_miss_chance_redirect');
+        if (redirectTrigger && redirectTrigger.kind === 'on_miss_chance_redirect') {
+          runningState = REACTIVE_COMBAT_TRIGGER_UNITS.on_miss_chance_redirect.execute(redirectTrigger, {
+            state: runningState,
+            ownerId: defenderId,
+            attackerId,
+            defenderId,
+            sysContent: sysContent ?? undefined,
+            executeFreeAttack: (s: GameState, atkId: EntityId, redirectTargetId: EntityId): GameState => {
+              const redirEval = evaluateDnD35eEntityDAG(s, redirectTargetId);
+              const redirAC = redirEval
+                ? effectiveIsTouch
+                  ? redirEval.dagResult.acBreakdown.touchAC
+                  : redirEval.dagResult.acBreakdown.fullAC
+                : targetAC;
+              const redirRoll = resolveAttackRoll({
+                attackBonus: effectiveRollAttackBonus,
+                ...(critConfirmBonus !== 0 ? { critConfirmBonus } : {}),
+                targetAC: redirAC,
+                weaponDice: strike.weaponDice,
+                strModifier: 0,
+                handedness: 'one_handed',
+                flatDamageBonus: effectiveFlatDamageBonus,
+                critThreatMin: strike.critThreatMin,
+                critMultiplier: strike.critMultiplier,
+                hasBlindFight,
+                ...(strike.dealsNoHpDamage === true || dealsNoHpDamage === true ? { dealsNoHpDamage: true } : {})
+              });
+              if (redirRoll.hit && redirRoll.totalDamage > 0) {
+                return queueAndProcessStrikeDamage({
+                  state: s,
+                  attackerId: atkId,
+                  defenderId: redirectTargetId,
+                  entries: [
+                    {
+                      baseAmount: redirRoll.totalDamage,
+                      tags: [
+                        'melee',
+                        strike.isEnergyAttack ? 'energy' : 'physical',
+                        strike.weaponDamageType,
+                        ...bypassTags
+                      ]
+                    }
+                  ],
+                  processImmediately: true
+                }).state;
+              }
+              return addMessage(s, `${strikeLabel} redirected attack misses!`, MessageLogCategory.CombatMiss);
+            }
+          });
+        }
+      }
+    }
     const missReason = rollResult.missedDueToNonVisual
       ? ' (Missed due to Incorporeality!)'
       : rollResult.missedDueToConcealment
@@ -396,7 +482,14 @@ export function resolveStrikeExchangeRollPhase(params: {
     return { hit: false, state: runningState };
   }
 
-  return { hit: true, state: runningState, targetAC, targetImmuneToCrits, rollResult };
+  return {
+    hit: true,
+    state: runningState,
+    targetAC,
+    targetImmuneToCrits,
+    rollResult,
+    ...(dualD20BonusTriggered ? { dualD20BonusTriggered: true } : {})
+  };
 }
 
 /**

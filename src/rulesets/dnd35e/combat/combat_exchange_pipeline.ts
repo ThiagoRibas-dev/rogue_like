@@ -26,7 +26,9 @@ import type { DnD35EntityData } from '../types/dnd35e.types.ts';
 import { executeUnifiedCapabilityEffects } from '../capabilities/capability_effect_bridge.ts';
 import { DND35E_MANEUVER_KEY } from '../constants/protocol_keys.constants.ts';
 import { resolveManeuverSaveAbilityMod, resolveManeuverStatBonus } from './maneuver_initiation_helpers.ts';
+import { resolveAttackRoll } from './attack_roll.ts';
 import { executeManeuverPostHitAoe } from './maneuver_strike_modes.ts';
+import { evaluateAttackMartialCounters } from './maneuver_counter_units.ts';
 import {
   resolveOnCritReactiveTriggers,
   resolveOnDropReactiveTriggers,
@@ -40,7 +42,7 @@ import {
 } from './combat_acf_riders.ts';
 import { resolveStrikePreAttackContext } from './combat_exchange_phases.ts';
 import { finalizePostHitStrikeFollowup, resolveStrikeExchangeRollPhase } from './combat_exchange_roll_phase.ts';
-import { runHostileWardBreakAndIncomingWardGate } from './strike_shared_phases.ts';
+import { queueAndProcessStrikeDamage, runHostileWardBreakAndIncomingWardGate } from './strike_shared_phases.ts';
 import {
   evaluateDeclarativeWeaponStrikeRiders,
   tickDelayedSecondarySaveRiders,
@@ -421,6 +423,9 @@ export function executeCombatStrikeExchange(params: StrikeExchangeParams): Strik
     ...(params.extraDefenderAcBonus !== undefined ? { extraDefenderAcBonus: params.extraDefenderAcBonus } : {}),
     ...(params.isOpportunistReaction === true ? { isReactiveFollowup: true } : {}),
     ...(params.strikeOverlay?.noStrengthBonus === true ? { noStrengthBonus: true } : {}),
+    ...(params.strikeOverlay?.dualD20ChoiceBonus !== undefined
+      ? { dualD20ChoiceBonus: params.strikeOverlay.dualD20ChoiceBonus }
+      : {}),
     ...(params.forcedDamageRolls !== undefined ? { forcedDamageRolls: params.forcedDamageRolls } : {}),
     isFlanking: preContext.isFlanking
   });
@@ -488,6 +493,10 @@ export function executeCombatStrikeExchange(params: StrikeExchangeParams): Strik
     forcedRiderSaveRoll: params.forcedRiderSaveRoll,
     psionicStrikeBonusDice,
     psionicStrikeDamageType,
+    ...(rollPhase.dualD20BonusTriggered === true ? { dualD20BonusTriggered: true } : {}),
+    ...(params.strikeOverlay?.dualD20ChoiceBonus !== undefined
+      ? { dualD20ChoiceBonus: params.strikeOverlay.dualD20ChoiceBonus }
+      : {}),
     ...(params.incomingDamageMultiplier !== undefined
       ? { incomingDamageMultiplier: params.incomingDamageMultiplier }
       : {})
@@ -652,10 +661,70 @@ export function executeCombatStrikeExchange(params: StrikeExchangeParams): Strik
     forcedRiderSaveRoll: params.forcedRiderSaveRoll
   });
 
+  let postHitState = followup.state;
+  if (!params.isOpportunistReaction && currentDefenderHp > 0) {
+    const afterHitCounterRes = evaluateAttackMartialCounters({
+      state: postHitState,
+      defenderId,
+      attackerId,
+      triggerWindow: 'after_melee_hit',
+      allowAutoPausePrompt: false,
+      hooks: {
+        executeCounterAttack: (s, rId, tId) => ({
+          state: runFreeSingleStrike(s, rId, tId),
+          success: true
+        }),
+        executeTouchCounterAttack: (s, rId, tId, damageDice, damageType) => {
+          const rEval = evaluateDnD35eEntityDAG(s, rId);
+          const tEval = evaluateDnD35eEntityDAG(s, tId);
+          if (!rEval || !tEval) return { state: s, success: false };
+          const atkBonus = rEval.attackRoutine.strikes[0]?.attackBonus ?? rEval.dagResult.effectiveBab ?? 0;
+          const touchRoll = resolveAttackRoll({
+            attackBonus: atkBonus,
+            targetAC: tEval.dagResult.acBreakdown.touchAC,
+            weaponDice: damageDice,
+            strModifier: 0,
+            handedness: 'one_handed',
+            flatDamageBonus: 0,
+            critThreatMin: 20,
+            critMultiplier: 2
+          });
+          if (!touchRoll.hit) {
+            return {
+              state: addMessage(
+                s,
+                `Touch counter misses (${touchRoll.totalAttackRoll} vs Touch AC ${tEval.dagResult.acBreakdown.touchAC})!`,
+                MessageLogCategory.CombatMiss
+              ),
+              success: true
+            };
+          }
+          const touchDmg = queueAndProcessStrikeDamage({
+            state: s,
+            attackerId: rId,
+            defenderId: tId,
+            entries: [
+              { baseAmount: Math.max(1, touchRoll.totalDamage), tags: ['melee', 'touch', 'energy', damageType] }
+            ]
+          });
+          return {
+            state: addMessage(
+              touchDmg.state,
+              `Touch counter hits for ${touchDmg.totalScaledAmount} ${damageType} damage!`,
+              MessageLogCategory.CombatHit
+            ),
+            success: true
+          };
+        }
+      }
+    });
+    postHitState = afterHitCounterRes.state;
+  }
+
   const opp =
     !params.isOpportunistReaction && currentDefenderHp > 0 && totalDealt > 0
       ? resolveOpportunistFollowups({
-          state: followup.state,
+          state: postHitState,
           primaryAttackerId: attackerId,
           defenderId,
           defenderHpRemaining: currentDefenderHp,
@@ -665,7 +734,7 @@ export function executeCombatStrikeExchange(params: StrikeExchangeParams): Strik
           strikeReactiveTriggers: params.strikeOverlay?.reactiveTriggers,
           executeStrike: executeCombatStrikeExchange
         })
-      : { state: followup.state, defenderHpRemaining: currentDefenderHp };
+      : { state: postHitState, defenderHpRemaining: currentDefenderHp };
   const foeDroppedNow = followup.foeDropped || opp.defenderHpRemaining <= 0;
   let postDropState = opp.state;
   if (foeDroppedNow && !params.isOpportunistReaction) {

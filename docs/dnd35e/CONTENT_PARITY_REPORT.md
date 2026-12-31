@@ -4,8 +4,8 @@
 
 ## 1. Executive Summary
 
-- **Ruleset files scanned:** **1902** JSON files across **21** subdirectories + **12** top-level files (`public/data/rulesets/dnd35e/`).
-- **Units evaluated:** **2574** (class `featureDetails` entries scored individually).
+- **Ruleset files scanned:** **1966** JSON files across **21** subdirectories + **12** top-level files (`public/data/rulesets/dnd35e/`).
+- **Units evaluated:** **2638** (class `featureDetails` entries scored individually).
 - **Actionable findings (raw):** **65** (**65** allowlisted deferred/narrative, **0** unallowlisted blocking)
 - **Campaigns scanned:** **5** (`default`, `dnd35e-crypt`, `megacampaign`, `realms-of-shroudgarde`, `shroudgarde`) — **34** drift records across Tiers A–C (**0** blocking Tier A + Tier C).
 
@@ -13,7 +13,7 @@
 
 | Classification | Units |
 | --- | ---: |
-| `wired` | 2390 |
+| `wired` | 2454 |
 | `prose-only` | 65 |
 | `tag-or-schema-mismatch` | 0 |
 | `missing-reference` | 0 |
@@ -48,7 +48,7 @@
 | `item_enhancements.json` | 1 | 38 | 38 | 0 | 0 | 0 | 0 |
 | `items` | 308 | 308 | 254 | 0 | 0 | 0 | 54 |
 | `leadership.json` | 1 | 2 | 2 | 0 | 0 | 0 | 0 |
-| `maneuvers` | 81 | 81 | 81 | 0 | 0 | 0 | 0 |
+| `maneuvers` | 145 | 145 | 145 | 0 | 0 | 0 | 0 |
 | `poisons` | 49 | 49 | 49 | 0 | 0 | 0 | 0 |
 | `psionic_powers` | 42 | 42 | 42 | 0 | 0 | 0 | 0 |
 | `races` | 178 | 178 | 178 | 0 | 0 | 0 | 0 |

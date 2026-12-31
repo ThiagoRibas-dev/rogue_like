@@ -1,0 +1,44 @@
+{
+  "shadow_noose": {
+    "id": "shadow_noose",
+    "name": "Shadow Noose",
+    "sourceOrigin": "non_srd",
+    "discipline": "shadow_hand",
+    "level": 6,
+    "maneuverType": "strike",
+    "classification": "su",
+    "actionCost": "standard",
+    "range": "fixed",
+    "rangeFt": 60,
+    "saveType": "fort",
+    "saveEffect": "partial",
+    "saveDcAbility": "wis",
+    "description": "Make a ranged touch attack against a flat-footed living creature within 60 feet. On a hit, deal 8d6 damage and the target must succeed on a Fortitude save (DC 16 + Wis modifier) or be stunned for 1 round (Tome of Battle p. 79).",
+    "strikeProfile": {
+      "rangedTouchAttack": true,
+      "extraDamageDice": "8d6",
+      "targetCondition": {
+        "targetTagsAll": [
+          "condition:flat_footed"
+        ],
+        "targetTagsNone": [
+          "type:undead",
+          "type:construct"
+        ]
+      }
+    },
+    "effectUnits": [
+      {
+        "unitId": "sn_stun",
+        "type": "condition",
+        "targetRole": "primary_target",
+        "conditionId": "stunned",
+        "duration": "1 round",
+        "savingThrow": {
+          "saveType": "fort",
+          "effect": "negates"
+        }
+      }
+    ]
+  }
+}

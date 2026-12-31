@@ -1063,6 +1063,8 @@ export const DnD35WeaponStrikeRiderSchema = z.discriminatedUnion('kind', [
     triggerOnMiss: z.boolean().default(false),
     suppressTargetAoOImmediately: z.boolean().default(false),
     oncePerEncounterPerTarget: z.boolean().default(false),
+    ongoingDamageDice: z.string().optional(),
+    ongoingDamageType: DnD35DamageTypeSchema.optional(),
     attackerCondition: DnD35ModifierTagConditionSchema.optional(),
     targetCondition: DnD35ModifierTagConditionSchema.optional(),
     weaponCondition: DnD35ModifierTagConditionSchema.optional()
@@ -1075,6 +1077,19 @@ export const DnD35WeaponStrikeRiderSchema = z.discriminatedUnion('kind', [
     throwDistanceFt: z.number().int().nonnegative().default(0),
     applyProne: z.boolean().default(true),
     provokesAoO: z.boolean().default(false),
+    throwDamageDice: z.string().optional(),
+    extraDistanceFtPerMarginStep: z.number().int().nonnegative().optional(),
+    extraDamageDicePerMarginStep: z.string().optional(),
+    lineCollisionDamageDice: z.string().optional(),
+    ignoreOccupiedSquaresOnThrow: z.boolean().default(false),
+    secondaryTargetCollision: z
+      .object({
+        damageDice: z.string(),
+        saveType: DnD35SaveTypeSchema.default('ref'),
+        saveDcAbility: z.enum(['str', 'dex']).default('str'),
+        applyProneOnFail: z.boolean().default(true)
+      })
+      .optional(),
     weaponCondition: DnD35ModifierTagConditionSchema.optional()
   }),
   z.object({
@@ -1113,6 +1128,15 @@ export const DnD35ChargeProfileSchema = z.object({
       bonusAttackPerCharger: z.number().int().default(2),
       alliesNoAoO: z.boolean().default(true),
       dualHitStunRounds: z.number().int().positive().default(1)
+    })
+    .optional(),
+  spawnTrailField: z
+    .object({
+      fieldId: z.string(),
+      durationRounds: z.number().int().positive().default(5),
+      inSquareDamageDice: z.string().default('6d6'),
+      adjacentDamageDice: z.string().default('3d6'),
+      damageType: DnD35DamageTypeSchema.default('fire')
     })
     .optional()
 });
@@ -1609,7 +1633,18 @@ export const DnD35ReactiveCombatTriggerSchema = z.discriminatedUnion('kind', [
   z.object({
     kind: z.literal('on_miss_vs_self_free_step'),
     stepFt: z.number().int().positive().default(5),
-    provokesAoO: z.boolean().default(false)
+    provokesAoO: z.boolean().default(false),
+    consumeAooBudget: z.boolean().default(false)
+  }),
+  z.object({
+    kind: z.literal('on_miss_chance_redirect'),
+    rangeFt: z.number().int().positive().default(5)
+  }),
+  z.object({
+    kind: z.literal('on_stationary_full_attack_aoe'),
+    radiusFt: z.number().int().positive().default(5),
+    damageDice: z.string().default('3d6'),
+    damageType: DnD35DamageTypeSchema.default('fire')
   }),
   z.object({
     kind: z.literal('on_drop_foe_free_aoo'),

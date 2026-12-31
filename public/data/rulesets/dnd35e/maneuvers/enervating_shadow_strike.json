@@ -1,0 +1,35 @@
+{
+  "enervating_shadow_strike": {
+    "id": "enervating_shadow_strike",
+    "name": "Enervating Shadow Strike",
+    "sourceOrigin": "non_srd",
+    "discipline": "shadow_hand",
+    "level": 8,
+    "maneuverType": "strike",
+    "classification": "su",
+    "actionCost": "standard",
+    "range": "melee_attack",
+    "saveType": "fort",
+    "saveEffect": "negates",
+    "saveDcAbility": "wis",
+    "description": "Make a single melee attack. On a hit, the target must succeed on a Fortitude save (DC 18 + Wis modifier) or gain 1d4 negative levels; you gain 5 temporary hit points per negative level bestowed (Tome of Battle p. 77).",
+    "prerequisites": {
+      "type": "min_discipline_maneuvers",
+      "discipline": "shadow_hand",
+      "minCount": 3
+    },
+    "effectUnits": [
+      {
+        "unitId": "ess_drain",
+        "type": "energy_drain",
+        "targetRole": "primary_target",
+        "dice": "1d4",
+        "tempHpPerLevelToCaster": 5,
+        "savingThrow": {
+          "saveType": "fort",
+          "effect": "negates"
+        }
+      }
+    ]
+  }
+}

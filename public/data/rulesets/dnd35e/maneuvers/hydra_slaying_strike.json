@@ -1,0 +1,37 @@
+{
+  "hydra_slaying_strike": {
+    "id": "hydra_slaying_strike",
+    "name": "Hydra Slaying Strike",
+    "sourceOrigin": "non_srd",
+    "discipline": "setting_sun",
+    "level": 7,
+    "maneuverType": "strike",
+    "classification": "ex",
+    "actionCost": "standard",
+    "range": "melee_attack",
+    "description": "Make a single melee attack. On a hit, the target takes normal damage and cannot make a full attack on its next turn (no save) (Tome of Battle p. 72).",
+    "prerequisites": {
+      "type": "min_discipline_maneuvers",
+      "discipline": "setting_sun",
+      "minCount": 3
+    },
+    "strikeProfile": {
+      "bypassesAllDrAndHardness": false,
+      "allowStructuralTarget": false,
+      "weaponStrikeRiders": [
+        {
+          "kind": "apply_status_bundle",
+          "id": "hss_no_full",
+          "target": "defender",
+          "statusId": "hydra_slaying_strike_no_full",
+          "displayName": "Hydra Slaying Strike",
+          "durationRounds": 1,
+          "polarity": "debuff",
+          "grantedTags": [
+            "condition:no_full_attack"
+          ]
+        }
+      ]
+    }
+  }
+}

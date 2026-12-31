@@ -1,0 +1,32 @@
+{
+  "ring_of_fire": {
+    "id": "ring_of_fire",
+    "name": "Ring of Fire",
+    "sourceOrigin": "non_srd",
+    "discipline": "desert_wind",
+    "level": 6,
+    "prerequisites": {
+      "type": "min_discipline_maneuvers",
+      "discipline": "desert_wind",
+      "minCount": 2
+    },
+    "maneuverType": "strike",
+    "classification": "su",
+    "actionCost": "full_round",
+    "range": "personal",
+    "aoeShape": "burst",
+    "aoeRadiusFt": 15,
+    "descriptors": ["fire"],
+    "saveType": "ref",
+    "saveEffect": "half",
+    "saveDcAbility": "wis",
+    "description": "Move up to twice your speed along solid ground, leaving a trail of flame; when the trail forms a closed area, an inferno erupts inside dealing 12d6 fire damage (Reflex half, DC 16 + Wis modifier) (Tome of Battle p. 55).",
+    "strikeProfile": {
+      "aoeDamageDice": "12d6",
+      "aoeDamageType": "fire",
+      "aoeSaveType": "ref",
+      "aoeSaveEffect": "half",
+      "enclosingTrailBurst": true
+    }
+  }
+}

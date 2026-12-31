@@ -8,7 +8,8 @@ import {
   DnD35DamageTypeSchema,
   type DnD35InitiatorRecoveryMode,
   DnD35InitiatorRecoveryModeSchema,
-  DnD35SaveTypeSchema
+  DnD35SaveTypeSchema,
+  SizeCategorySchema
 } from './base_system.types.ts';
 import {
   DnD35ChargeProfileSchema,
@@ -122,6 +123,7 @@ export const DnD35ManeuverStrikeProfileSchema = z.object({
       saveEffect: z.enum(['negates', 'half', 'partial', 'none']).default('half'),
       excludeSelf: z.boolean().default(true),
       excludeAllies: z.boolean().default(true),
+      radiusFtByTargetSize: z.record(SizeCategorySchema, z.number().int().positive()).optional(),
       effectUnits: z.array(DnD35SpellEffectUnitSchema).default([])
     })
     .optional(),
@@ -144,6 +146,32 @@ export const DnD35ManeuverStrikeProfileSchema = z.object({
     })
     .optional(),
   rangedTouchAttack: z.boolean().optional(),
+  targetFlatFooted: z.boolean().default(false),
+  targetCondition: DnD35ModifierTagConditionSchema.optional(),
+  extraFullBabAttacks: z.number().int().nonnegative().optional(),
+  dualD20ChoiceBonus: z
+    .object({
+      bonusDice: z.string(),
+      damageType: DnD35DamageTypeSchema
+    })
+    .optional(),
+  multiMoveThrow: z
+    .object({
+      maxSpeedMultiplier: z.number().positive().default(2),
+      stepIntervalFt: z.number().int().positive().default(10),
+      tripBonusPer5FtMoved: z.number().int().default(2)
+    })
+    .optional(),
+  pathMoveStrike: z
+    .object({
+      maxSpeedMultiplier: z.number().positive().default(1),
+      strikeAdjacentOnExit: z.boolean().default(false),
+      preserveStealth: z.boolean().default(false),
+      singleStrikeDuringMove: z.boolean().default(false)
+    })
+    .optional(),
+  bendableGroundPath: z.boolean().optional(),
+  enclosingTrailBurst: z.boolean().optional(),
   convertsAllWeaponDamageType: DnD35DamageTypeSchema.optional(),
   saveType: DnD35SaveTypeSchema.optional(),
   saveEffect: z.enum(['negates', 'half', 'partial']).optional(),
@@ -192,6 +220,7 @@ export const DnD35ManeuverBoostProfileSchema = z.object({
   reactiveTriggers: z.array(DnD35ReactiveCombatTriggerSchema).default([]),
   effectBundle: DnD35EffectBundleSchema.optional(),
   grantedTags: z.array(z.string()).default([]),
+  convertsAllWeaponDamageType: DnD35DamageTypeSchema.optional(),
   statusSummary: z.string().optional(),
   targetScope: z.enum(['self', 'ally', 'allies_in_radius', 'tile']).default('self'),
   rangeFt: z.number().int().nonnegative().optional()
@@ -215,7 +244,11 @@ export const DnD35CounterTriggerWindowSchema = z.enum([
   'on_ref_save',
   'on_any_save',
   'before_melee_attack',
+  'after_melee_hit',
   'before_any_attack',
+  'after_any_attack',
+  'on_enemy_charge_attack',
+  'before_incoming_aoo',
   'on_enemy_adjacent_move',
   'on_enemy_provokes_aoo',
   'on_enemy_spell_cast',
@@ -232,7 +265,9 @@ export const DnD35CounterKindSchema = z.enum([
   'immediate_buff_or_effect',
   'counter_melee_strike',
   'reroll_attack_or_save',
-  'deflect_or_redirect_attack'
+  'deflect_or_redirect_attack',
+  'opposed_ability_push',
+  'aoo_provoke_counter'
 ]);
 export type DnD35CounterKind = z.infer<typeof DnD35CounterKindSchema>;
 
@@ -246,7 +281,10 @@ export const DnD35ManeuverCounterProfileSchema = z.object({
   flatBonus: z.number().int().default(0),
   flatBonusScalesWithIl: z.boolean().default(false),
   extraStepFt: z.number().int().nonnegative().default(0),
-  evadeMode: z.enum(['step_away', 'adjacent_to_attacker', 'teleport']).optional(),
+  useActorSpeed: z.boolean().default(false),
+  evadeMode: z.enum(['step_away', 'adjacent_to_attacker', 'into_vacated_square', 'teleport']).optional(),
+  selfAcBonus: z.number().int().optional(),
+  reflectDamageToAttacker: z.boolean().default(false),
   touchDamageDice: z.string().optional(),
   touchDamageType: DnD35DamageTypeSchema.optional(),
   rerollRollKind: z.enum(['attack', 'save', 'both']).optional(),

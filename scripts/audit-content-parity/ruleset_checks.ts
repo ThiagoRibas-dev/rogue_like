@@ -357,7 +357,14 @@ function hasGeneralBackingMechanics(
       sp['targetManufacturedWeaponOnly'] === true ||
       sp['aoeUseMeleeAttackRollAsReflexDc'] === true ||
       sp['aoeIncludeFullWeaponDamage'] === true ||
+      sp['targetFlatFooted'] === true ||
+      (typeof sp['extraFullBabAttacks'] === 'number' && sp['extraFullBabAttacks'] > 0) ||
+      sp['bendableGroundPath'] === true ||
+      sp['enclosingTrailBurst'] === true ||
       (typeof sp['convertsAllWeaponDamageType'] === 'string' && sp['convertsAllWeaponDamageType'].length > 0) ||
+      nonEmptyObject(sp['dualD20ChoiceBonus']) ||
+      nonEmptyObject(sp['multiMoveThrow']) ||
+      nonEmptyObject(sp['pathMoveStrike']) ||
       nonEmptyObject(sp['chargeProfile']) ||
       nonEmptyObject(sp['skillReplacesDamage']) ||
       nonEmptyObject(sp['woundedTargetBonusDice']) ||

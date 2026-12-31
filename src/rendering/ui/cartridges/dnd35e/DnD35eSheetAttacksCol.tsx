@@ -63,7 +63,11 @@ const SPELL_REACTION_POLICY_PREFIX = 'spell:';
 const REACTION_TRIGGER_LABELS: Readonly<Record<ImmediateReactionTrigger, string>> = {
   off: 'React: Off',
   before_melee_attack: 'React: Melee',
+  after_melee_hit: 'React: After Hit',
   before_any_attack: 'React: Any Atk',
+  after_any_attack: 'React: After Atk',
+  on_enemy_charge_attack: 'React: Charge',
+  before_incoming_aoo: 'React: Incoming AoO',
   on_enemy_adjacent_move: 'React: Adj Move',
   on_enemy_provokes_aoo: 'React: Provokes AoO',
   on_enemy_spell_cast: 'React: Spell Cast',

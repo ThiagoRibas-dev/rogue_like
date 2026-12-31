@@ -9,6 +9,7 @@
     "classification": "su",
     "actionCost": "swift",
     "range": "personal",
+    "descriptors": ["fire"],
     "description": "Your affinity with flame grants Fire Resistance scaling with your Tumble ranks (4-8: 5, 9-13: 10, 14-18: 20, 19+: immunity to fire) (Tome of Battle p. 53).",
     "stanceProfile": {
       "modifiers": [

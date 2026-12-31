@@ -1,0 +1,46 @@
+{
+  "clinging_shadow_strike": {
+    "id": "clinging_shadow_strike",
+    "name": "Clinging Shadow Strike",
+    "sourceOrigin": "non_srd",
+    "discipline": "shadow_hand",
+    "level": 1,
+    "maneuverType": "strike",
+    "classification": "su",
+    "actionCost": "standard",
+    "range": "melee_attack",
+    "saveType": "fort",
+    "saveEffect": "partial",
+    "saveDcAbility": "wis",
+    "description": "Make a single melee attack dealing an extra 1d6 damage. The target must succeed on a Fortitude save (DC 11 + Wis modifier) or suffer a 20% miss chance on all attacks for 1 round (Tome of Battle p. 76).",
+    "strikeProfile": {
+      "extraDamageDice": "1d6"
+    },
+    "effectUnits": [
+      {
+        "unitId": "css_miss",
+        "type": "stat_bundle",
+        "targetRole": "primary_target",
+        "savingThrow": {
+          "saveType": "fort",
+          "effect": "negates"
+        },
+        "effectBundle": {
+          "bundleId": "css_bundle",
+          "name": "Clinging Shadow Strike",
+          "category": "su",
+          "usageMode": "passive",
+          "description": "20% miss chance for 1 round",
+          "modifiers": [
+            {
+              "id": "css_miss_mod",
+              "target": "outgoing_miss_chance",
+              "value": 20,
+              "type": "untyped"
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

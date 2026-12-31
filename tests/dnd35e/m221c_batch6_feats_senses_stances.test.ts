@@ -620,7 +620,18 @@ describe('Milestone 221C-B Part 1 — Batch 6 Gaps 1–9 Live Pipelines', () => 
     expect(shDag.selfTags).toContain(DND35E_MARTIAL_STANCE_TAG.Active);
     expect(shDag.selfTags).toContain(`${DND35E_MARTIAL_STANCE_TAG.DisciplinePrefix}shadow_hand`);
     expect(shDag.selfTags).toContain(`${DND35E_MARTIAL_STANCE_TAG.WieldingDisciplinePrefix}shadow_hand`);
-    expect(shDag.dagResult.concealmentMissChancePercent).toBeGreaterThanOrEqual(20);
+    // Child of Shadow (ToB p. 76) grants 20% concealment only after moving at least 10 ft this turn
+    expect(shDag.dagResult.concealmentMissChancePercent ?? 0).toBe(0);
+    const curPidData = getDnD35EntityData(state, pid);
+    state = setDnD35EntityData(state, pid, {
+      ...curPidData,
+      actionBudget: {
+        ...(curPidData.actionBudget ?? createRoundActionBudget({ dexModifier: 4 })),
+        distanceMovedThisRoundFt: 10
+      }
+    });
+    const shDagMoved = evaluateDnD35eEntityDAG(state, pid)!;
+    expect(shDagMoved.dagResult.concealmentMissChancePercent).toBeGreaterThanOrEqual(20);
     expect(shDag.ruleOverrides?.some((r) => r.ruleKey === DND35E_RULE_KEY.WeaponDamageAbilityDex)).toBe(true);
     expect(shDag.attackRoutine.strikes[0]?.flatDamageBonus).toBeGreaterThanOrEqual(4);
 

@@ -17,6 +17,7 @@ import { resolveAttackRoll, type AttackResolutionResult } from '../combat/attack
 import { resolvePrecisionDamageOnHit, resolveSneakAttackDiceCount } from '../combat/combat_acf_riders.ts';
 import { evaluateDeclarativeWeaponStrikeRiders } from '../combat/declarative_strike_riders.ts';
 import { consumeOneChargeOrDestroyActorItem } from '../combat/floor_hazard_resolver.ts';
+import { evaluateAttackMartialCounters } from '../combat/maneuver_counter_units.ts';
 import { summarizeConditionEffects } from '../combat/maneuvers_conditions.ts';
 import { resolveSplitMoveAttackEligibility } from '../combat/split_move_attack.ts';
 import { collectAttackerWeaponStrikeRidersAndBypassTags } from '../combat/strike_on_hit_damage.ts';
@@ -918,6 +919,17 @@ export function resolveDnD35eRangedAttack(
     if (remainingAmmoCounter !== undefined && (!weaponReturned || shotSnatched)) {
       remainingAmmoCounter = Math.max(0, remainingAmmoCounter - arrowsThisShot);
     }
+  }
+
+  if (shotsFired > 0) {
+    const afterAnyRes = evaluateAttackMartialCounters({
+      state: nextState,
+      defenderId: effectiveDefenderId,
+      attackerId,
+      triggerWindow: 'after_any_attack',
+      allowAutoPausePrompt: false
+    });
+    nextState = afterAnyRes.state;
   }
 
   const ammoRemainingAfter = remainingAmmoCounter ?? 0;

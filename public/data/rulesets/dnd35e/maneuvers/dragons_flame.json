@@ -1,0 +1,31 @@
+{
+  "dragons_flame": {
+    "id": "dragons_flame",
+    "name": "Dragon's Flame",
+    "sourceOrigin": "non_srd",
+    "discipline": "desert_wind",
+    "level": 5,
+    "prerequisites": {
+      "type": "min_discipline_maneuvers",
+      "discipline": "desert_wind",
+      "minCount": 2
+    },
+    "maneuverType": "strike",
+    "classification": "su",
+    "actionCost": "standard",
+    "range": "personal",
+    "aoeShape": "cone",
+    "aoeRadiusFt": 30,
+    "descriptors": ["fire"],
+    "saveType": "ref",
+    "saveEffect": "half",
+    "saveDcAbility": "wis",
+    "description": "Release a 30-foot cone of fire dealing 6d6 fire damage (Reflex half, DC 15 + Wis modifier) (Tome of Battle p. 53).",
+    "strikeProfile": {
+      "aoeDamageDice": "6d6",
+      "aoeDamageType": "fire",
+      "aoeSaveType": "ref",
+      "aoeSaveEffect": "half"
+    }
+  }
+}

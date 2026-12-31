@@ -55,6 +55,7 @@ import {
 } from '../../../types/components.types.ts';
 import type { EntityId, GameState } from '../../../types/game-state.types.ts';
 import type { EffectiveStats } from '../../../types/ruleset.types.ts';
+import { isHandWieldSlot } from '../../../utils/equipment.ts';
 import {
   type DnD35ResolvedAttackRoutine,
   evaluateTacticalDoctrineModifiers,
@@ -557,7 +558,9 @@ export function evaluateDnD35eEntityDAG(
   const surfaceLayerKey = surfaceLayer ? `${surfaceLayer.material}:${surfaceLayer.depthInches}` : '';
   const settlementSignature = projectSettlementContextTags(state).join('|');
   const hasAdjacentAlly = hasAdjacentLivingAlly(state, entityId);
-  const p1SituationalKey = `${fighter.maxHp > 0 && fighter.hp <= Math.floor(fighter.maxHp / 2) ? '1' : '0'}:${(rawDndData?.actionBudget?.distanceMovedThisRoundFt ?? 0) >= 10 ? '1' : '0'}:${rawDndData?.actionBudget?.droppedFoeThisTurn === true ? '1' : '0'}:${state.activeTurnEntityId === entityId ? '1' : '0'}`;
+  const hasFreeHandSlot =
+    equipmentRef?.slots?.some((s) => isHandWieldSlot(s) && s.equippedItem === null && s.suppressed !== true) === true;
+  const p1SituationalKey = `${fighter.maxHp > 0 && fighter.hp <= Math.floor(fighter.maxHp / 2) ? '1' : '0'}:${(rawDndData?.actionBudget?.distanceMovedThisRoundFt ?? 0) >= 10 ? '1' : '0'}:${(rawDndData?.actionBudget?.distanceMovedThisRoundFt ?? 0) >= 15 ? '1' : '0'}:${hasFreeHandSlot ? '1' : '0'}:${rawDndData?.actionBudget?.droppedFoeThisTurn === true ? '1' : '0'}:${state.activeTurnEntityId === entityId ? '1' : '0'}`;
 
   const stateCache = campaignEntityDagCache.get(state.campaign);
   const cached = stateCache?.get(entityId);
@@ -1498,7 +1501,7 @@ function evaluateDnD35eEntityDAGInternal(
   const swimSpeedStepUp = hasActiveRuleOverride(DND35E_RULE_KEY.SwimSpeedStepUp);
   const halveMovementSpeed = hasActiveRuleOverride(DND35E_RULE_KEY.HalveMovementSpeed);
   const movementSpeedFromLandMultipliers: Partial<Record<'fly' | 'swim' | 'climb' | 'burrow', number>> = {};
-  const movementSpeedFixedOverrides: Partial<Record<'fly' | 'swim' | 'climb' | 'burrow', number>> = {};
+  const movementSpeedFixedOverrides: Partial<Record<'land' | 'fly' | 'swim' | 'climb' | 'burrow', number>> = {};
   for (const ov of combinedRuleOverrides) {
     const isLandMult = ov.ruleKey.startsWith(DND35E_RULE_KEY.MovementSpeedFromLandPrefix);
     const isFixed = !isLandMult && ov.ruleKey.startsWith(DND35E_RULE_KEY.MovementSpeedFixedPrefix);
@@ -1514,13 +1517,14 @@ function evaluateDnD35eEntityDAGInternal(
       ? DND35E_RULE_KEY.MovementSpeedFromLandPrefix.length
       : DND35E_RULE_KEY.MovementSpeedFixedPrefix.length;
     const mode = ov.ruleKey.slice(prefixLen);
-    if (mode !== 'fly' && mode !== 'swim' && mode !== 'climb' && mode !== 'burrow') continue;
     if (isLandMult) {
+      if (mode !== 'fly' && mode !== 'swim' && mode !== 'climb' && mode !== 'burrow') continue;
       const prev = movementSpeedFromLandMultipliers[mode] ?? 0;
       if (ov.value > prev) {
         movementSpeedFromLandMultipliers[mode] = ov.value;
       }
     } else {
+      if (mode !== 'land' && mode !== 'fly' && mode !== 'swim' && mode !== 'climb' && mode !== 'burrow') continue;
       const prev = movementSpeedFixedOverrides[mode] ?? 0;
       if (ov.value > prev) {
         movementSpeedFixedOverrides[mode] = ov.value;
@@ -1535,10 +1539,11 @@ function evaluateDnD35eEntityDAGInternal(
     ? dndData.naturalArmorBonus + projectedTier.naturalArmorDeltaFromBase
     : dndData.naturalArmorBonus;
   const rawBaseMove = projectedTier?.movementModes ?? dndData.movementModes;
+  const baseLandSpeed = rawBaseMove?.land ?? actor?.speed ?? DND35E_DEFAULT_SPEED;
   const effectiveBaseMovementSpeeds = hasMovementFixed
     ? {
-        land: rawBaseMove?.land ?? actor?.speed ?? DND35E_DEFAULT_SPEED,
         ...(rawBaseMove ?? {}),
+        land: movementSpeedFixedOverrides.land ?? baseLandSpeed,
         ...(movementSpeedFixedOverrides.fly !== undefined
           ? { fly: Math.max(rawBaseMove?.fly ?? 0, movementSpeedFixedOverrides.fly) }
           : {}),

@@ -1,0 +1,24 @@
+{
+  "zephyr_dance": {
+    "id": "zephyr_dance",
+    "name": "Zephyr Dance",
+    "sourceOrigin": "non_srd",
+    "discipline": "desert_wind",
+    "level": 3,
+    "prerequisites": {
+      "type": "min_discipline_maneuvers",
+      "discipline": "desert_wind",
+      "minCount": 1
+    },
+    "maneuverType": "counter",
+    "classification": "ex",
+    "actionCost": "immediate",
+    "range": "personal",
+    "description": "Gain a +4 dodge bonus to AC against a single attack (Tome of Battle p. 56).",
+    "counterProfile": {
+      "counterKind": "immediate_buff_or_effect",
+      "triggerWindows": ["before_any_attack"],
+      "selfAcBonus": 4
+    }
+  }
+}

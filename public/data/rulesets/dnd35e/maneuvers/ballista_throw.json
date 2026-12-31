@@ -1,0 +1,41 @@
+{
+  "ballista_throw": {
+    "id": "ballista_throw",
+    "name": "Ballista Throw",
+    "sourceOrigin": "non_srd",
+    "discipline": "setting_sun",
+    "level": 6,
+    "maneuverType": "strike",
+    "classification": "ex",
+    "actionCost": "standard",
+    "range": "touch",
+    "aoeShape": "line",
+    "aoeRadiusFt": 60,
+    "description": "Make a melee touch attack and opposed trip attempt (+4 bonus, Str or Dex) to throw a foe in a 60-foot line; the target and all creatures in the line take 6d6 damage, and the target lands prone (Tome of Battle p. 70).",
+    "prerequisites": {
+      "type": "min_discipline_maneuvers",
+      "discipline": "setting_sun",
+      "minCount": 2
+    },
+    "strikeProfile": {
+      "bypassesAllDrAndHardness": false,
+      "allowStructuralTarget": false,
+      "touchAttackOnly": true,
+      "dealsNoHpDamage": true,
+      "weaponStrikeRiders": [
+        {
+          "kind": "opposed_trip_throw",
+          "id": "bt_throw",
+          "checkBonus": 4,
+          "allowDexForCheck": true,
+          "throwDistanceFt": 60,
+          "throwDamageDice": "6d6",
+          "lineCollisionDamageDice": "6d6",
+          "applyProne": true,
+          "provokesAoO": false,
+          "ignoreOccupiedSquaresOnThrow": true
+        }
+      ]
+    }
+  }
+}

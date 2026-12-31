@@ -1,0 +1,26 @@
+{
+  "leaping_flame": {
+    "id": "leaping_flame",
+    "name": "Leaping Flame",
+    "sourceOrigin": "non_srd",
+    "discipline": "desert_wind",
+    "level": 5,
+    "prerequisites": {
+      "type": "min_discipline_maneuvers",
+      "discipline": "desert_wind",
+      "minCount": 2
+    },
+    "maneuverType": "counter",
+    "classification": "su",
+    "actionCost": "immediate",
+    "range": "personal",
+    "descriptors": ["teleportation"],
+    "description": "After a foe resolves a melee or ranged attack against you, teleport up to 100 feet to an unoccupied square adjacent to the attacker (Tome of Battle p. 54).",
+    "counterProfile": {
+      "counterKind": "evade_step_or_teleport",
+      "triggerWindows": ["after_any_attack"],
+      "extraStepFt": 100,
+      "evadeMode": "adjacent_to_attacker"
+    }
+  }
+}

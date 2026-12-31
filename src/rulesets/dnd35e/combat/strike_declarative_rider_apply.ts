@@ -1,7 +1,12 @@
 import { addComponent, getComponent } from '../../../core/ecs/ecs_core.ts';
 import { removeAlternateFormPropertyOverlayLayers } from '../../../core/ecs/property_overlay.ts';
+import { getTileDefAt, isInMapBounds } from '../../../map/map_accessor.ts';
 import { addMessage, MessageLogCategory } from '../../../systems/message.system.ts';
-import { displaceEntityAlongVector } from '../../../systems/movement_displacement.ts';
+import {
+  displaceEntityAlongVector,
+  evaluateTileTraversal,
+  getEntityMovementModes
+} from '../../../systems/movement_displacement.ts';
 import { matchesEntityTagCondition } from '../../../systems/reaction.system.ts';
 import { applyStatusEffect } from '../../../systems/status-effect.system.ts';
 import {
@@ -16,8 +21,9 @@ import {
 } from '../../../types/components.types.ts';
 import type { EntityId, GameState } from '../../../types/game-state.types.ts';
 import { isHandWieldSlot } from '../../../utils/equipment.ts';
-import type { DnD35EntityDAGResult } from '../cartridge/dnd35e_dag_adapter.ts';
+import { evaluateDnD35eEntityDAG, type DnD35EntityDAGResult } from '../cartridge/dnd35e_dag_adapter.ts';
 import { DND35E_IMMUNITY_KEY } from '../constants/protocol_keys.constants.ts';
+import { evaluateDiceExpression } from '../math/dice.ts';
 import { hasActorImmunity } from '../semantic_tags.ts';
 import { FEET_PER_GRID_SQUARE } from '../spatial/grid_geometry.ts';
 import { getDnD35EntityData, setDnD35EntityData } from '../srd_registry.ts';
@@ -28,6 +34,8 @@ import { applyDnD35eAbilityLossToActor } from './ability_loss_helper.ts';
 import { applyConditionWithEscalation } from './condition_registry.ts';
 import { evaluateDeclarativeWeaponStrikeRiders } from './declarative_strike_riders.ts';
 import { resolveCombatManeuver } from './maneuvers_conditions.ts';
+import { resolveActorSavingThrow } from './saving_throw_resolver.ts';
+import { queueAndProcessStrikeDamage } from './strike_shared_phases.ts';
 
 function applyStatusBundleRider(
   state: GameState,
@@ -113,7 +121,15 @@ function applyStatusBundleRider(
       sourcePath,
       polarity: bundle.polarity,
       replaceExisting: true,
-      ...(bundle.grantedTags.length > 0 ? { grantedTags: bundle.grantedTags } : {})
+      ...(bundle.grantedTags.length > 0 ? { grantedTags: bundle.grantedTags } : {}),
+      ...(bundle.ongoingDamageDice !== undefined
+        ? {
+            ongoingBurn: {
+              damageDice: bundle.ongoingDamageDice,
+              damageType: bundle.ongoingDamageType ?? 'fire'
+            }
+          }
+        : {})
     }
   );
   if (bundle.oncePerEncounterPerTarget === true) {
@@ -510,6 +526,29 @@ export function applyDeclarativeWeaponStrikeRidersOnHit(params: {
       ...(forcedRiderSaveRoll !== undefined ? { forcedOpposedRolls: { rollA: forcedRiderSaveRoll, rollB: 1 } } : {})
     });
     if (tripRes.opposedSuccess) {
+      const margin = Math.max(0, tripRes.attackerTotal - tripRes.defenderTotal);
+      const marginSteps = Math.floor(margin / 5);
+
+      let throwDmg = 0;
+      if (trip.throwDamageDice !== undefined) {
+        throwDmg += Math.max(0, evaluateDiceExpression(trip.throwDamageDice).total);
+      }
+      if (trip.extraDamageDicePerMarginStep !== undefined && marginSteps > 0) {
+        for (let ms = 0; ms < marginSteps; ms++) {
+          throwDmg += Math.max(0, evaluateDiceExpression(trip.extraDamageDicePerMarginStep).total);
+        }
+      }
+      if (throwDmg > 0) {
+        newInstances.push({
+          amount: throwDmg,
+          sourceEntityId: attackerId,
+          tags: ['melee', 'physical', 'bludgeoning', ...bypassTags],
+          interaction: hitChain
+        });
+        bonusDamage += throwDmg;
+        riderText += ` + ${throwDmg} throw`;
+      }
+
       if (
         trip.applyProne &&
         !hasActorImmunity(defDndNow.immunities ?? [], defenderSelfTags, DND35E_IMMUNITY_KEY.Prone)
@@ -525,30 +564,171 @@ export function applyDeclarativeWeaponStrikeRidersOnHit(params: {
         });
         riderText += ' [PRONE]';
       }
-      if (trip.throwDistanceFt > 0) {
+
+      const effectiveThrowDistanceFt = trip.throwDistanceFt + (trip.extraDistanceFtPerMarginStep ?? 0) * marginSteps;
+      if (effectiveThrowDistanceFt > 0) {
         const atkPos = getComponent(runningState, attackerId, ComponentType.Position) as PositionComponent | undefined;
         const defPos = getComponent(runningState, defenderId, ComponentType.Position) as PositionComponent | undefined;
         if (atkPos && defPos) {
           const dx = Math.sign(defPos.x - atkPos.x);
           const dy = Math.sign(defPos.y - atkPos.y);
           if (dx !== 0 || dy !== 0) {
-            const steps = Math.max(1, Math.floor(trip.throwDistanceFt / FEET_PER_GRID_SQUARE));
-            const throwRes = displaceEntityAlongVector({
-              state: runningState,
-              entityId: defenderId,
-              maxSteps: steps,
-              dx,
-              dy,
-              context: {
-                mode: 'forced_push',
-                isForced: true,
-                provokesAoO: false,
-                sourceEntityId: attackerId
+            const steps = Math.max(1, Math.floor(effectiveThrowDistanceFt / FEET_PER_GRID_SQUARE));
+            const needsCustomRay =
+              trip.ignoreOccupiedSquaresOnThrow ||
+              trip.lineCollisionDamageDice !== undefined ||
+              trip.secondaryTargetCollision !== undefined;
+
+            if (!needsCustomRay) {
+              const throwRes = displaceEntityAlongVector({
+                state: runningState,
+                entityId: defenderId,
+                maxSteps: steps,
+                dx,
+                dy,
+                context: {
+                  mode: 'forced_push',
+                  isForced: true,
+                  provokesAoO: false,
+                  sourceEntityId: attackerId
+                }
+              });
+              runningState = throwRes.state;
+              if (throwRes.stepsMoved > 0) {
+                riderText += ` [THROWN ${throwRes.stepsMoved * FEET_PER_GRID_SQUARE}ft]`;
               }
-            });
-            runningState = throwRes.state;
-            if (throwRes.stepsMoved > 0) {
-              riderText += ` [THROWN ${throwRes.stepsMoved * FEET_PER_GRID_SQUARE}ft]`;
+            } else {
+              const findLivingOccupantAt = (tx: number, ty: number, tz: number): EntityId | undefined => {
+                for (const eid of runningState.entities) {
+                  if (eid === defenderId || eid === attackerId) continue;
+                  if (getComponent(runningState, eid, ComponentType.Death) !== undefined) continue;
+                  const f = getComponent(runningState, eid, ComponentType.Fighter) as FighterComponent | undefined;
+                  if (!f || f.hp <= 0) continue;
+                  const p = getComponent(runningState, eid, ComponentType.Position) as PositionComponent | undefined;
+                  if (!p || (p.z ?? 0) !== tz) continue;
+                  if (p.x === tx && p.y === ty) return eid;
+                }
+                return undefined;
+              };
+              const defZ = defPos.z ?? 0;
+              const defModes = getEntityMovementModes(runningState, defenderId);
+              const hitAlongLine = new Set<EntityId>();
+              let lastOpenX = defPos.x;
+              let lastOpenY = defPos.y;
+              let farthestPassableX = defPos.x;
+              let farthestPassableY = defPos.y;
+              let stepsWalked = 0;
+              let secondaryCollisionId: EntityId | undefined;
+
+              for (let s = 1; s <= steps; s++) {
+                const tx = defPos.x + dx * s;
+                const ty = defPos.y + dy * s;
+                if (!isInMapBounds(runningState.map, tx, ty)) break;
+                const tileDef = getTileDefAt(runningState, tx, ty, defZ);
+                const trav = evaluateTileTraversal(tileDef, defModes, runningState, tx, ty);
+                if (trav.passability === 'solid_obstacle') break;
+
+                const occupantId = findLivingOccupantAt(tx, ty, defZ);
+                if (occupantId !== undefined) {
+                  if (trip.lineCollisionDamageDice !== undefined && !hitAlongLine.has(occupantId)) {
+                    hitAlongLine.add(occupantId);
+                    const lineDmg = Math.max(0, evaluateDiceExpression(trip.lineCollisionDamageDice).total);
+                    if (lineDmg > 0) {
+                      runningState = queueAndProcessStrikeDamage({
+                        state: runningState,
+                        attackerId,
+                        defenderId: occupantId,
+                        entries: [{ baseAmount: lineDmg, tags: ['melee', 'physical', 'bludgeoning', 'collision'] }],
+                        processImmediately: false
+                      }).state;
+                    }
+                  }
+                  if (!trip.ignoreOccupiedSquaresOnThrow) {
+                    if (trip.secondaryTargetCollision !== undefined) {
+                      secondaryCollisionId = occupantId;
+                    }
+                    break;
+                  }
+                  farthestPassableX = tx;
+                  farthestPassableY = ty;
+                  stepsWalked = s;
+                  if (s === steps && trip.secondaryTargetCollision !== undefined) {
+                    secondaryCollisionId = occupantId;
+                  }
+                  continue;
+                }
+
+                lastOpenX = tx;
+                lastOpenY = ty;
+                farthestPassableX = tx;
+                farthestPassableY = ty;
+                stepsWalked = s;
+              }
+
+              let landX = lastOpenX;
+              let landY = lastOpenY;
+              if (
+                trip.ignoreOccupiedSquaresOnThrow &&
+                (farthestPassableX !== lastOpenX || farthestPassableY !== lastOpenY)
+              ) {
+                const occAtEnd = findLivingOccupantAt(farthestPassableX, farthestPassableY, defZ);
+                if (occAtEnd === undefined) {
+                  landX = farthestPassableX;
+                  landY = farthestPassableY;
+                }
+              }
+
+              if (secondaryCollisionId !== undefined && trip.secondaryTargetCollision !== undefined) {
+                const sec = trip.secondaryTargetCollision;
+                const secEval = evaluateDnD35eEntityDAG(runningState, secondaryCollisionId);
+                const secDc = 10 + Math.floor(attackerHdTotal / 2) + (atkAbilityMods[sec.saveDcAbility] ?? 0);
+                const secSave = resolveActorSavingThrow({
+                  state: runningState,
+                  entityId: secondaryCollisionId,
+                  saveType: sec.saveType,
+                  saveModifier: secEval?.dagResult.saves[sec.saveType] ?? 0,
+                  dc: secDc,
+                  saveEffect: 'half',
+                  sourceEntityId: attackerId,
+                  ...(forcedRiderSaveRoll !== undefined ? { forcedRoll: forcedRiderSaveRoll } : {})
+                });
+                runningState = secSave.state;
+                const rawSecDmg = Math.max(0, evaluateDiceExpression(sec.damageDice).total);
+                const secDmg = secSave.success ? Math.floor(rawSecDmg / 2) : rawSecDmg;
+                if (secDmg > 0) {
+                  runningState = queueAndProcessStrikeDamage({
+                    state: runningState,
+                    attackerId,
+                    defenderId: secondaryCollisionId,
+                    entries: [{ baseAmount: secDmg, tags: ['melee', 'physical', 'bludgeoning', 'collision'] }],
+                    processImmediately: false
+                  }).state;
+                }
+                if (!secSave.success && sec.applyProneOnFail) {
+                  const secDnd = getDnD35EntityData(runningState, secondaryCollisionId);
+                  if (!hasActorImmunity(secDnd.immunities ?? [], secEval?.selfTags ?? [], DND35E_IMMUNITY_KEY.Prone)) {
+                    const nextSecConds = applyConditionWithEscalation(
+                      secDnd.conditions ?? [],
+                      'prone',
+                      getDnD35SystemContent(runningState.campaign)?.conditionEffects
+                    );
+                    runningState = setDnD35EntityData(runningState, secondaryCollisionId, {
+                      ...secDnd,
+                      conditions: nextSecConds
+                    });
+                  }
+                }
+                riderText += ` [COLLISION ${secDmg}]`;
+              }
+
+              if (landX !== defPos.x || landY !== defPos.y) {
+                runningState = addComponent(runningState, defenderId, {
+                  ...defPos,
+                  x: landX,
+                  y: landY
+                });
+                riderText += ` [THROWN ${stepsWalked * FEET_PER_GRID_SQUARE}ft]`;
+              }
             }
           }
         }

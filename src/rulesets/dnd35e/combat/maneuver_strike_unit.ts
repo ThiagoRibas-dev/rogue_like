@@ -3,9 +3,12 @@
  * Enforces Rule #22 `Validate → Execute → Commit` with zero early commit on deferred prompts.
  */
 
-import { getComponent } from '../../../core/ecs/ecs_core.ts';
+import { addComponent, getComponent } from '../../../core/ecs/ecs_core.ts';
 import { resolveEntityDisplayName } from '../../../core/ecs/ecs_display.ts';
+import { getTileDefAt, isInMapBounds } from '../../../map/map_accessor.ts';
 import { addMessage, MessageLogCategory } from '../../../systems/message.system.ts';
+import { evaluateTileTraversal, getEntityMovementModes } from '../../../systems/movement_displacement.ts';
+import { matchesEntityTagCondition } from '../../../systems/reaction.system.ts';
 import { expendTacticalDeckCard } from '../../../systems/tactical_deck.system.ts';
 import { applyStatusEffect } from '../../../systems/status-effect.system.ts';
 import {
@@ -22,6 +25,7 @@ import { commitCapabilityActionCost, type CapabilityActionCost } from '../capabi
 import { executeUnifiedCapabilityEffects } from '../capabilities/capability_effect_bridge.ts';
 import { processDnD35eDamage, resolveDnD35eMeleeAttack } from '../cartridge/dnd35e_combat_adapter.ts';
 import { evaluateDnD35eEntityDAG } from '../cartridge/dnd35e_dag_adapter.ts';
+import { computeActorTacticalLandSpeedFt } from '../cartridge/action_budget_hydration.ts';
 import { DND35E_MANEUVER_KEY, DR_BYPASS_KEY } from '../constants/protocol_keys.constants.ts';
 import { classifyDnD35eItemRole } from '../equipment/item_role.ts';
 import { isHandWieldSlot } from '../../../utils/equipment.ts';
@@ -29,12 +33,14 @@ import { evaluateDiceExpression, rollD20 } from '../math/dice.ts';
 import { isOriginSuppressedByAntimagic } from '../modifiers/capability_units.ts';
 import { revokeModifiersByPathPrefix } from '../modifiers/provenance.ts';
 import { aggregateProgressionChassis } from '../progression.ts';
-import { isTargetWithinMeleeReach } from '../spatial/footprint_resolver.ts';
+import { isTargetWithinMeleeReach, measureFootprintToFootprintDistanceFt } from '../spatial/footprint_resolver.ts';
+import { FEET_PER_GRID_SQUARE } from '../spatial/grid_geometry.ts';
 import { getDnD35EntityData, getDnD35ItemDefinition, setDnD35EntityData } from '../srd_registry.ts';
 import type { StatModifier } from '../types/dnd35e.types.ts';
 import { resolveAoESaveTargetIds } from './aoe_save_payload_engine.ts';
 import { executeDnD35eChargeAction } from './charge_resolver.ts';
 import { resolveActorSavingThrow } from './saving_throw_resolver.ts';
+import { applyDeclarativeWeaponStrikeRidersOnHit } from './strike_declarative_rider_apply.ts';
 import type { StrikeManeuverOverlay } from './strike_on_hit_effects.ts';
 import {
   executeManeuverRangedTouchStrike,
@@ -137,16 +143,46 @@ function executeAoEStrike(
     x: 0,
     y: 0
   };
+  const excludeSelf = maneuverDef.range === 'personal' || strikeProfile?.aoeExcludeAllyTags === true;
   let targetIds = resolveAoESaveTargetIds(runningState, {
     attackerId: actorId,
-    shape: aoeShape,
+    shape: strikeProfile?.enclosingTrailBurst === true ? 'burst' : aoeShape,
     rangeFt: aoeRangeFt,
-    targetPos: options?.targetPos,
+    targetPos: strikeProfile?.bendableGroundPath === true ? (options?.targetPos ?? actorPos) : options?.targetPos,
     useGeometricShapeTiles: true,
+    ...(excludeSelf ? { excludeSelf: true } : {}),
     ...(strikeProfile?.aoeExcludeAllyTags === true ? { excludeAllies: true } : {})
   });
+  if (excludeSelf) {
+    targetIds = targetIds.filter((tid) => tid !== actorId);
+  }
   if (strikeProfile?.aoeExcludeAllyTags === true) {
-    targetIds = targetIds.filter((tid) => tid !== actorId && isHostile(runningState, actorId, tid));
+    targetIds = targetIds.filter((tid) => isHostile(runningState, actorId, tid));
+  }
+  if (strikeProfile?.enclosingTrailBurst === true || strikeProfile?.bendableGroundPath === true) {
+    const center = options?.targetPos ?? actorPos;
+    const extraIds = runningState.entities.filter((tid) => {
+      if (tid === actorId) return false;
+      if (targetIds.includes(tid)) return false;
+      if (getComponent(runningState, tid, ComponentType.Death) !== undefined) return false;
+      const f = getComponent(runningState, tid, ComponentType.Fighter) as FighterComponent | undefined;
+      const p = getComponent(runningState, tid, ComponentType.Position) as PositionComponent | undefined;
+      if (!f || f.hp <= 0 || !p) return false;
+      if (strikeProfile?.aoeExcludeAllyTags === true && !isHostile(runningState, actorId, tid)) return false;
+      return (
+        measureFootprintToFootprintDistanceFt(
+          center.x,
+          center.y,
+          1,
+          1,
+          p.x,
+          p.y,
+          p.footprintWidth ?? 1,
+          p.footprintHeight ?? 1
+        ) <= aoeRangeFt
+      );
+    });
+    if (extraIds.length > 0) targetIds = [...targetIds, ...extraIds];
   }
   const saveType = strikeProfile?.aoeSaveType ?? maneuverDef.saveType ?? 'ref';
   const rawSaveEffect = strikeProfile?.aoeSaveEffect ?? maneuverDef.saveEffect ?? 'half';
@@ -209,6 +245,228 @@ function executeAoEStrike(
   return { state: nextState, success: true };
 }
 
+function findAdjacentLivingHostile(
+  state: Readonly<GameState>,
+  actorId: EntityId,
+  actorPos: PositionComponent,
+  excluded: ReadonlySet<EntityId>
+): EntityId | undefined {
+  for (const tid of state.entities) {
+    if (tid === actorId || excluded.has(tid) || !isHostile(state, actorId, tid)) continue;
+    if (getComponent(state, tid, ComponentType.Death) !== undefined) continue;
+    const f = getComponent(state, tid, ComponentType.Fighter) as FighterComponent | undefined;
+    const p = getComponent(state, tid, ComponentType.Position) as PositionComponent | undefined;
+    if (!f || f.hp <= 0 || !p) continue;
+    const dist = measureFootprintToFootprintDistanceFt(
+      actorPos.x,
+      actorPos.y,
+      actorPos.footprintWidth ?? 1,
+      actorPos.footprintHeight ?? 1,
+      p.x,
+      p.y,
+      p.footprintWidth ?? 1,
+      p.footprintHeight ?? 1
+    );
+    if (dist <= FEET_PER_GRID_SQUARE) return tid;
+  }
+  return undefined;
+}
+
+function executeMultiMoveThrowStrike(
+  ctx: ManeuverTypeExecutionContext,
+  deckId: string,
+  initiatorLevel: number,
+  costGate: { readonly allowed: true; readonly consumedDualBoostLatch: boolean }
+): ManeuverInitiationResult {
+  const { state, actorId, maneuverDef, options } = ctx;
+  const cfg = maneuverDef.strikeProfile?.multiMoveThrow;
+  const atkPos = getComponent(state, actorId, ComponentType.Position) as PositionComponent | undefined;
+  if (!cfg || !atkPos) return { state, success: false, reason: 'Missing position.' };
+  const targetPos =
+    options?.targetPos ??
+    (ctx.targetEntityId !== undefined
+      ? (getComponent(state, ctx.targetEntityId, ComponentType.Position) as PositionComponent | undefined)
+      : undefined) ??
+    atkPos;
+  const modes = getEntityMovementModes(state, actorId);
+  const landSpeedFt = computeActorTacticalLandSpeedFt(state, actorId, modes?.land);
+  const maxSteps = Math.max(1, Math.floor((landSpeedFt * cfg.maxSpeedMultiplier) / FEET_PER_GRID_SQUARE));
+
+  let runningState = state;
+  let curPos = atkPos;
+  let movedFt = 0;
+  let lastTriggerFt = 0;
+  const thrownIds = new Set<EntityId>();
+  const riders = maneuverDef.strikeProfile?.weaponStrikeRiders ?? [];
+
+  for (let s = 0; s < maxSteps; s++) {
+    const dx = Math.sign(targetPos.x - curPos.x);
+    const dy = Math.sign(targetPos.y - curPos.y);
+    if (dx === 0 && dy === 0) break;
+    const nx = curPos.x + dx;
+    const ny = curPos.y + dy;
+    if (!isInMapBounds(runningState.map, nx, ny)) break;
+    const trav = evaluateTileTraversal(getTileDefAt(runningState, nx, ny, curPos.z ?? 0), modes, runningState, nx, ny);
+    if (trav.passability === 'solid_obstacle') break;
+    curPos = { ...curPos, x: nx, y: ny };
+    runningState = addComponent(runningState, actorId, curPos);
+    movedFt += FEET_PER_GRID_SQUARE;
+
+    if (movedFt - lastTriggerFt >= cfg.stepIntervalFt) {
+      const adjId = findAdjacentLivingHostile(runningState, actorId, curPos, thrownIds);
+      if (adjId !== undefined) {
+        lastTriggerFt = movedFt;
+        thrownIds.add(adjId);
+        const atkEval = evaluateDnD35eEntityDAG(runningState, actorId);
+        const defEval = evaluateDnD35eEntityDAG(runningState, adjId);
+        if (atkEval && defEval) {
+          const bonusFromMove = Math.floor(movedFt / FEET_PER_GRID_SQUARE) * cfg.tripBonusPer5FtMoved;
+          const boostedRiders = riders.map((r) =>
+            r.kind === 'opposed_trip_throw' ? { ...r, checkBonus: r.checkBonus + bonusFromMove } : r
+          );
+          const tripRes = applyDeclarativeWeaponStrikeRidersOnHit({
+            state: runningState,
+            attackerId: actorId,
+            defenderId: adjId,
+            attackerData: getDnD35EntityData(runningState, actorId),
+            attackerEval: atkEval,
+            defenderEval: defEval,
+            defenderSelfTags: defEval.selfTags,
+            strikeWeaponTags: ['maneuver:strike', 'touch', `discipline:${maneuverDef.discipline}`],
+            bypassTags: [],
+            hitChain: {
+              originatorEntityId: actorId,
+              frames: [{ kind: 'action', actionId: maneuverDef.id, actorId }]
+            },
+            attackerWeaponRiders: boostedRiders,
+            isCriticalConfirmed: false,
+            forcedRiderSaveRoll: options?.forcedSaveRoll,
+            newInstances: []
+          });
+          runningState = tripRes.state;
+        }
+      }
+    }
+  }
+  void initiatorLevel;
+  runningState = expendTacticalDeckCard(runningState, actorId, deckId, maneuverDef.id).state;
+  runningState = commitCapabilityActionCost(runningState, actorId, maneuverDef.actionCost as CapabilityActionCost, {
+    skipActionBudgetCheck: options?.skipActionBudgetCheck,
+    consumedDualBoostLatch: costGate.consumedDualBoostLatch
+  });
+  return { state: processDnD35eDamage(runningState), success: true };
+}
+
+function executePathMoveStrike(
+  ctx: ManeuverTypeExecutionContext,
+  deckId: string,
+  initiatorLevel: number,
+  costGate: { readonly allowed: true; readonly consumedDualBoostLatch: boolean }
+): ManeuverInitiationResult {
+  const { state, actorId, maneuverDef, options } = ctx;
+  const strikeProfile = maneuverDef.strikeProfile;
+  const cfg = strikeProfile?.pathMoveStrike;
+  const atkPos = getComponent(state, actorId, ComponentType.Position) as PositionComponent | undefined;
+  if (!cfg || !strikeProfile || !atkPos) return { state, success: false, reason: 'Missing position.' };
+  const targetPos =
+    options?.targetPos ??
+    (ctx.targetEntityId !== undefined
+      ? (getComponent(state, ctx.targetEntityId, ComponentType.Position) as PositionComponent | undefined)
+      : undefined) ??
+    atkPos;
+  const modes = getEntityMovementModes(state, actorId);
+  const landSpeedFt = computeActorTacticalLandSpeedFt(state, actorId, modes?.land);
+  const maxSteps = Math.max(1, Math.floor((landSpeedFt * cfg.maxSpeedMultiplier) / FEET_PER_GRID_SQUARE));
+
+  const strikeOverlay: StrikeManeuverOverlay = {
+    maneuverId: maneuverDef.id,
+    maneuverName: maneuverDef.name,
+    initiatorLevel,
+    disciplineId: maneuverDef.discipline,
+    level: maneuverDef.level,
+    classification: maneuverDef.classification,
+    ...(strikeProfile.extraDamageDice !== undefined ? { extraDamageDice: strikeProfile.extraDamageDice } : {}),
+    ...(strikeProfile.extraFlatDamage !== undefined ? { extraFlatDamage: strikeProfile.extraFlatDamage } : {}),
+    ...(strikeProfile.targetFlatFooted ? { targetFlatFootedForStrike: true } : {}),
+    ...(strikeProfile.weaponStrikeRiders.length ? { weaponStrikeRiders: strikeProfile.weaponStrikeRiders } : {}),
+    ...(options?.forcedSaveRoll !== undefined ? { forcedSaveRoll: options.forcedSaveRoll } : {}),
+    ...(options?.forcedDamageRolls !== undefined ? { forcedDamageRolls: options.forcedDamageRolls } : {})
+  };
+
+  let runningState = state;
+  let curPos = atkPos;
+  const struckIds = new Set<EntityId>();
+  let strikesMade = 0;
+
+  for (let s = 0; s < maxSteps; s++) {
+    if (cfg.strikeAdjacentOnExit && (!cfg.singleStrikeDuringMove || strikesMade === 0)) {
+      const adjId = findAdjacentLivingHostile(runningState, actorId, curPos, struckIds);
+      if (adjId !== undefined) {
+        struckIds.add(adjId);
+        strikesMade += 1;
+        runningState = resolveDnD35eMeleeAttack(
+          runningState,
+          { type: IntentType.MeleeAttack, entityId: actorId, defenderId: adjId },
+          {
+            skipActionBudgetCheck: true,
+            forceSingleStrike: true,
+            skipOffTurnReactions: true,
+            strikeOverlay,
+            ...(options?.forcedAttackRoll !== undefined ? { forcedAttackRoll: options.forcedAttackRoll } : {}),
+            ...(options?.forcedDamageRolls !== undefined ? { forcedDamageRolls: options.forcedDamageRolls } : {})
+          }
+        ).state;
+      }
+    }
+
+    const dx = Math.sign(targetPos.x - curPos.x);
+    const dy = Math.sign(targetPos.y - curPos.y);
+    if (dx === 0 && dy === 0) break;
+    const nx = curPos.x + dx;
+    const ny = curPos.y + dy;
+    if (!isInMapBounds(runningState.map, nx, ny)) break;
+    const trav = evaluateTileTraversal(getTileDefAt(runningState, nx, ny, curPos.z ?? 0), modes, runningState, nx, ny);
+    if (trav.passability === 'solid_obstacle') break;
+    curPos = { ...curPos, x: nx, y: ny };
+    runningState = addComponent(runningState, actorId, curPos);
+
+    if (cfg.singleStrikeDuringMove && strikesMade === 0) {
+      const targetCand = ctx.targetEntityId ?? findAdjacentLivingHostile(runningState, actorId, curPos, struckIds);
+      if (targetCand !== undefined && isTargetWithinMeleeReach(runningState, actorId, targetCand).inReach) {
+        struckIds.add(targetCand);
+        strikesMade += 1;
+        runningState = resolveDnD35eMeleeAttack(
+          runningState,
+          { type: IntentType.MeleeAttack, entityId: actorId, defenderId: targetCand },
+          {
+            skipActionBudgetCheck: true,
+            forceSingleStrike: true,
+            skipOffTurnReactions: true,
+            strikeOverlay,
+            ...(options?.forcedAttackRoll !== undefined ? { forcedAttackRoll: options.forcedAttackRoll } : {}),
+            ...(options?.forcedDamageRolls !== undefined ? { forcedDamageRolls: options.forcedDamageRolls } : {})
+          }
+        ).state;
+      }
+    }
+  }
+
+  if (cfg.preserveStealth) {
+    runningState = applyStatusEffect(runningState, actorId, 'hidden', 1, actorId, undefined, {
+      displayName: 'Hidden',
+      polarity: 'buff',
+      grantedTags: ['condition:hidden', 'concealment:stealth'],
+      replaceExisting: true
+    });
+  }
+  runningState = expendTacticalDeckCard(runningState, actorId, deckId, maneuverDef.id).state;
+  runningState = commitCapabilityActionCost(runningState, actorId, maneuverDef.actionCost as CapabilityActionCost, {
+    skipActionBudgetCheck: options?.skipActionBudgetCheck,
+    consumedDualBoostLatch: costGate.consumedDualBoostLatch
+  });
+  return { state: processDnD35eDamage(runningState), success: true };
+}
+
 /** Executes a Tome of Battle melee, charge, ranged-touch, or AoE Strike maneuver under Rule #22 `Validate → Execute → Commit`. */
 export function executeStrikeUnit(ctx: ManeuverTypeExecutionContext): ManeuverInitiationResult {
   const { state, actorId, maneuverDef, rawDnd, sysContent, targetEntityId, options } = ctx;
@@ -227,6 +485,12 @@ export function executeStrikeUnit(ctx: ManeuverTypeExecutionContext): ManeuverIn
   }
 
   const strikeProfile = maneuverDef.strikeProfile;
+  if (strikeProfile?.multiMoveThrow !== undefined) {
+    return executeMultiMoveThrowStrike(ctx, deckId, initiatorLevel, costGate);
+  }
+  if (strikeProfile?.pathMoveStrike !== undefined) {
+    return executePathMoveStrike(ctx, deckId, initiatorLevel, costGate);
+  }
   if (strikeProfile?.rangedTouchAttack === true) {
     return executeManeuverRangedTouchStrike(ctx, deckId, initiatorLevel, costGate);
   }
@@ -259,6 +523,25 @@ export function executeStrikeUnit(ctx: ManeuverTypeExecutionContext): ManeuverIn
       `Cannot initiate ${maneuverDef.name} while in Total Defense stance!`,
       MessageLogCategory.CombatMiss
     );
+  }
+
+  if (strikeProfile?.targetCondition !== undefined) {
+    const defenderEvalForCond = evaluateDnD35eEntityDAG(state, targetEntityId);
+    if (
+      !matchesEntityTagCondition(
+        strikeProfile.targetCondition,
+        defenderEvalForCond?.selfTags ?? [],
+        strikeTags,
+        attackerEval?.selfTags ?? ctx.selfTags
+      )
+    ) {
+      return blockManeuverInitiation(
+        state,
+        actorId,
+        'Invalid Target',
+        `${maneuverDef.name}: target does not meet required condition.`
+      );
+    }
   }
 
   const hasChargeProfile = strikeProfile?.chargeProfile !== undefined;
@@ -434,6 +717,9 @@ export function executeStrikeUnit(ctx: ManeuverTypeExecutionContext): ManeuverIn
       ? { convertsAllWeaponDamageType: strikeProfile.convertsAllWeaponDamageType }
       : {}),
     ...(strikeProfile?.noStrengthBonus === true ? { noStrengthBonus: true } : {}),
+    ...(strikeProfile?.dualD20ChoiceBonus !== undefined
+      ? { dualD20ChoiceBonus: strikeProfile.dualD20ChoiceBonus }
+      : {}),
     ...(strikeProfile?.skillReplacesDamage !== undefined
       ? { skillReplacesDamage: strikeProfile.skillReplacesDamage }
       : {}),
@@ -448,7 +734,7 @@ export function executeStrikeUnit(ctx: ManeuverTypeExecutionContext): ManeuverIn
     ...(strikeProfile?.touchAttackOnly === true ? { touchAttackOnly: true } : {}),
     ...(strikeProfile?.dealsNoHpDamage === true ? { dealsNoHpDamage: true } : {}),
     ...(strikeProfile?.weaponStrikeRiders?.length ? { weaponStrikeRiders: strikeProfile.weaponStrikeRiders } : {}),
-    ...(preCheck.flatFooted ? { targetFlatFootedForStrike: true } : {}),
+    ...(preCheck.flatFooted || strikeProfile?.targetFlatFooted === true ? { targetFlatFootedForStrike: true } : {}),
     ...(combinedAttackOffset !== 0 ? { attackBonusOffset: combinedAttackOffset } : {}),
     ...(options?.preferredHealRecipientId !== undefined
       ? { preferredHealRecipientId: options.preferredHealRecipientId }
@@ -523,6 +809,9 @@ export function executeStrikeUnit(ctx: ManeuverTypeExecutionContext): ManeuverIn
         skipActionBudgetCheck: true,
         forceSingleStrike: routineMode === 'single',
         ...(routineMode === 'dual_weapon' ? { dualWeaponStrike: true } : {}),
+        ...(strikeProfile?.extraFullBabAttacks !== undefined
+          ? { extraFullBabAttacks: strikeProfile.extraFullBabAttacks }
+          : {}),
         attackRoutineMode: routineMode,
         allowStructuralTarget: strikeProfile?.allowStructuralTarget ?? false,
         enforceReach: true,

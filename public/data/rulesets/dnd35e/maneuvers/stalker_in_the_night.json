@@ -1,0 +1,21 @@
+{
+  "stalker_in_the_night": {
+    "id": "stalker_in_the_night",
+    "name": "Stalker in the Night",
+    "sourceOrigin": "non_srd",
+    "discipline": "shadow_hand",
+    "level": 6,
+    "maneuverType": "strike",
+    "classification": "ex",
+    "actionCost": "full_round",
+    "range": "melee_attack",
+    "description": "Move up to your speed and make a single melee attack at any point during your movement while preserving your previous Hide and Move Silently results (Tome of Battle p. 80).",
+    "strikeProfile": {
+      "pathMoveStrike": {
+        "maxSpeedMultiplier": 1,
+        "singleStrikeDuringMove": true,
+        "preserveStealth": true
+      }
+    }
+  }
+}

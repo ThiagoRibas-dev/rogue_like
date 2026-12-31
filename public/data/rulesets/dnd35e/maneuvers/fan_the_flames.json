@@ -1,0 +1,26 @@
+{
+  "fan_the_flames": {
+    "id": "fan_the_flames",
+    "name": "Fan the Flames",
+    "sourceOrigin": "non_srd",
+    "discipline": "desert_wind",
+    "level": 3,
+    "prerequisites": {
+      "type": "min_discipline_maneuvers",
+      "discipline": "desert_wind",
+      "minCount": 1
+    },
+    "maneuverType": "strike",
+    "classification": "su",
+    "actionCost": "standard",
+    "range": "fixed",
+    "rangeFt": 30,
+    "descriptors": ["fire"],
+    "description": "Launch a ball of white-hot fire at a target within 30 feet as a ranged touch attack, dealing 6d6 fire damage on a hit (Tome of Battle p. 53).",
+    "strikeProfile": {
+      "rangedTouchAttack": true,
+      "extraDamageDice": "6d6",
+      "convertsAllWeaponDamageType": "fire"
+    }
+  }
+}

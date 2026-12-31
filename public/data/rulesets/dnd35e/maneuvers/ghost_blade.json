@@ -1,0 +1,22 @@
+{
+  "ghost_blade": {
+    "id": "ghost_blade",
+    "name": "Ghost Blade",
+    "sourceOrigin": "non_srd",
+    "discipline": "shadow_hand",
+    "level": 6,
+    "maneuverType": "strike",
+    "classification": "su",
+    "actionCost": "standard",
+    "range": "melee_attack",
+    "description": "Make a melee attack cloaked by an illusory double weapon. Your opponent is caught flat-footed against this strike (Tome of Battle p. 77).",
+    "prerequisites": {
+      "type": "min_discipline_maneuvers",
+      "discipline": "shadow_hand",
+      "minCount": 3
+    },
+    "strikeProfile": {
+      "targetFlatFooted": true
+    }
+  }
+}

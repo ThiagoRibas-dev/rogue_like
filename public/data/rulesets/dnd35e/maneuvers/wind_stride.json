@@ -1,0 +1,33 @@
+{
+  "wind_stride": {
+    "id": "wind_stride",
+    "name": "Wind Stride",
+    "sourceOrigin": "non_srd",
+    "discipline": "desert_wind",
+    "level": 1,
+    "maneuverType": "boost",
+    "classification": "ex",
+    "actionCost": "swift",
+    "range": "personal",
+    "description": "Gain a +10-foot enhancement bonus to your land speed until the end of your turn (Tome of Battle p. 56).",
+    "boostProfile": {
+      "duration": "end_of_turn",
+      "statusSummary": "+10 ft enhancement bonus to land speed",
+      "effectBundle": {
+        "bundleId": "wind_stride_bundle",
+        "name": "Wind Stride",
+        "category": "ex",
+        "usageMode": "passive",
+        "description": "+10 ft enhancement bonus to land speed",
+        "modifiers": [
+          {
+            "id": "ws_speed",
+            "target": "land_speed",
+            "value": 10,
+            "type": "enhancement"
+          }
+        ]
+      }
+    }
+  }
+}

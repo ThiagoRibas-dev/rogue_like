@@ -1,0 +1,32 @@
+{
+  "blistering_flourish": {
+    "id": "blistering_flourish",
+    "name": "Blistering Flourish",
+    "sourceOrigin": "non_srd",
+    "discipline": "desert_wind",
+    "level": 1,
+    "maneuverType": "strike",
+    "classification": "su",
+    "actionCost": "standard",
+    "range": "personal",
+    "aoeShape": "burst",
+    "aoeRadiusFt": 30,
+    "saveType": "fort",
+    "saveEffect": "negates",
+    "saveDcAbility": "wis",
+    "description": "Generate a blinding burst of flame in a 30-foot-radius burst centered on you; creatures other than you must make a Fortitude save (DC 11 + Wis modifier) or be dazzled for 1 minute (Tome of Battle p. 52).",
+    "effectUnits": [
+      {
+        "unitId": "bf_dazzle",
+        "type": "condition",
+        "targetRole": "area_occupant",
+        "conditionId": "dazzled",
+        "duration": "1 minute",
+        "savingThrow": {
+          "saveType": "fort",
+          "effect": "negates"
+        }
+      }
+    ]
+  }
+}

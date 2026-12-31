@@ -1,0 +1,39 @@
+{
+  "shifting_defense": {
+    "id": "shifting_defense",
+    "name": "Shifting Defense",
+    "sourceOrigin": "non_srd",
+    "discipline": "setting_sun",
+    "level": 5,
+    "maneuverType": "stance",
+    "classification": "ex",
+    "actionCost": "swift",
+    "range": "personal",
+    "description": "While in this stance, each time an opponent attacks you and misses, you may take an immediate 5-foot step (consuming one attack of opportunity for the round) without provoking AoOs (Tome of Battle p. 73).",
+    "prerequisites": {
+      "type": "min_discipline_maneuvers",
+      "discipline": "setting_sun",
+      "minCount": 2
+    },
+    "stanceProfile": {
+      "grantedTags": [
+        "stance:shifting_defense"
+      ],
+      "effectBundle": {
+        "bundleId": "sd_bundle",
+        "name": "Shifting Defense",
+        "category": "ex",
+        "usageMode": "passive",
+        "description": "5-ft step on missed attack consuming 1 AoO",
+        "reactiveTriggers": [
+          {
+            "kind": "on_miss_vs_self_free_step",
+            "stepFt": 5,
+            "provokesAoO": false,
+            "consumeAooBudget": true
+          }
+        ]
+      }
+    }
+  }
+}

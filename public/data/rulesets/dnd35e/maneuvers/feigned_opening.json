@@ -1,0 +1,25 @@
+{
+  "feigned_opening": {
+    "id": "feigned_opening",
+    "name": "Feigned Opening",
+    "sourceOrigin": "non_srd",
+    "discipline": "setting_sun",
+    "level": 3,
+    "maneuverType": "counter",
+    "classification": "ex",
+    "actionCost": "swift",
+    "range": "personal",
+    "description": "When an enemy makes an attack of opportunity against you, if it misses she provokes an AoO from you; if it hits, she provokes an AoO from any threatening allies (Tome of Battle p. 71).",
+    "prerequisites": {
+      "type": "min_discipline_maneuvers",
+      "discipline": "setting_sun",
+      "minCount": 1
+    },
+    "counterProfile": {
+      "counterKind": "aoo_provoke_counter",
+      "triggerWindows": [
+        "before_incoming_aoo"
+      ]
+    }
+  }
+}

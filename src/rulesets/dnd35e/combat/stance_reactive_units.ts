@@ -22,10 +22,12 @@ import {
 } from '../../../types/components.types.ts';
 import type { EntityId, GameState } from '../../../types/game-state.types.ts';
 import { isHostile } from '../../../utils/faction.ts';
+import { canMakeAttackOfOpportunity, consumeAttackOfOpportunity } from '../action_economy.ts';
 import { executeUnifiedCapabilityEffects } from '../capabilities/capability_effect_bridge.ts';
 import { evaluateDnD35eEntityDAG } from '../cartridge/dnd35e_dag_adapter.ts';
 import { DND35E_MANEUVER_KEY, DND35E_STAT_TARGET } from '../constants/protocol_keys.constants.ts';
 import { isEntityInAntimagicZone } from '../magic/antimagic_zone.ts';
+import { evaluateDiceExpression } from '../math/dice.ts';
 import { isOriginSuppressedByAntimagic } from '../modifiers/capability_units.ts';
 import { revokeModifiersByPathPrefix } from '../modifiers/provenance.ts';
 import { aggregateProgressionChassis } from '../progression.ts';
@@ -43,6 +45,7 @@ import {
 import { findBestEvadeTile } from './immediate_reactions.ts';
 import { resolveManeuverSaveAbilityMod } from './maneuver_initiation_helpers.ts';
 import { resolveActorSavingThrow } from './saving_throw_resolver.ts';
+import { queueAndProcessStrikeDamage } from './strike_shared_phases.ts';
 
 const DROP_AOE_FALLBACK_RADIUS_FT = 30;
 const ON_DROP_AOE_TRIGGER_PREFIX = 'drop_foe_aoo:';
@@ -70,7 +73,13 @@ const EMPTY_EFFECT_BUNDLE: DnD35EffectBundle = DnD35EffectBundleSchema.parse({
 });
 
 /** Lifecycle event channel on which a reactive combat trigger executes. */
-export type ReactiveCombatTriggerEvent = 'on_miss_vs_self' | 'on_crit' | 'on_hit_allies' | 'on_drop_foe';
+export type ReactiveCombatTriggerEvent =
+  | 'on_miss_vs_self'
+  | 'on_miss_chance_redirect'
+  | 'on_stationary_full_attack_aoe'
+  | 'on_crit'
+  | 'on_hit_allies'
+  | 'on_drop_foe';
 
 /** Runtime dispatch context passed to each polymorphic reactive trigger unit. */
 export interface ReactiveTriggerDispatchContext {
@@ -339,7 +348,12 @@ export const REACTIVE_COMBAT_TRIGGER_UNITS: {
       const doctrine = getComponent(ctx.state, ctx.ownerId, ComponentType.TacticalDoctrine) as
         TacticalDoctrineComponent | undefined;
       const latchKey = `${ON_MISS_FREE_STEP_TRIGGER_PREFIX}${ctx.ownerId}`;
-      if (!canUseTriggeredReactionThisRound(doctrine, latchKey, MAX_ON_MISS_FREE_STEPS_PER_ROUND)) return ctx.state;
+      const defDnd = getDnD35EntityData(ctx.state, ctx.ownerId);
+      if (trigger.consumeAooBudget === true) {
+        if (!canMakeAttackOfOpportunity(defDnd.actionBudget)) return ctx.state;
+      } else if (!canUseTriggeredReactionThisRound(doctrine, latchKey, MAX_ON_MISS_FREE_STEPS_PER_ROUND)) {
+        return ctx.state;
+      }
       const defPos = getComponent(ctx.state, ctx.ownerId, ComponentType.Position) as PositionComponent | undefined;
       const atkPos = getComponent(ctx.state, ctx.attackerId, ComponentType.Position) as PositionComponent | undefined;
       if (!defPos || !atkPos) return ctx.state;
@@ -351,7 +365,13 @@ export const REACTIVE_COMBAT_TRIGGER_UNITS: {
         Math.max(1, Math.floor(trigger.stepFt / FEET_PER_GRID_SQUARE))
       );
       if (!tile) return ctx.state;
-      const latchedState = addComponent(ctx.state, ctx.ownerId, incrementTriggeredReactionUse(doctrine, latchKey));
+      const latchedState =
+        trigger.consumeAooBudget === true && defDnd.actionBudget !== undefined
+          ? setDnD35EntityData(ctx.state, ctx.ownerId, {
+              ...defDnd,
+              actionBudget: consumeAttackOfOpportunity(defDnd.actionBudget)
+            })
+          : addComponent(ctx.state, ctx.ownerId, incrementTriggeredReactionUse(doctrine, latchKey));
       const moved = displaceEntityStep({
         state: latchedState,
         entityId: ctx.ownerId,
@@ -371,6 +391,67 @@ export const REACTIVE_COMBAT_TRIGGER_UNITS: {
         `${name} shifts ${trigger.stepFt} ft away on the missed attack!`,
         MessageLogCategory.System
       );
+    }
+  },
+  on_miss_chance_redirect: {
+    event: 'on_miss_chance_redirect',
+    execute: (trigger, ctx) => {
+      if (ctx.isOpportunistReaction === true || !ctx.executeFreeAttack) return ctx.state;
+      const ownerPos = getComponent(ctx.state, ctx.ownerId, ComponentType.Position) as PositionComponent | undefined;
+      if (!ownerPos) return ctx.state;
+      const redirectTarget = ctx.state.entities.find((candId) => {
+        if (candId === ctx.ownerId || candId === ctx.attackerId) return false;
+        if (getComponent(ctx.state, candId, ComponentType.Death) !== undefined) return false;
+        const candFighter = getComponent(ctx.state, candId, ComponentType.Fighter) as FighterComponent | undefined;
+        if (!candFighter || candFighter.hp <= 0) return false;
+        const candPos = getComponent(ctx.state, candId, ComponentType.Position) as PositionComponent | undefined;
+        return candPos !== undefined && measurePosDistFt(ownerPos, candPos) <= trigger.rangeFt;
+      });
+      if (redirectTarget === undefined) return ctx.state;
+      const ownerName = resolveEntityDisplayName(ctx.state, ctx.ownerId, 'Defender');
+      const targetName = resolveEntityDisplayName(ctx.state, redirectTarget, 'Target');
+      const logged = addMessage(
+        ctx.state,
+        `${ownerName} redirects the missed attack into ${targetName}!`,
+        MessageLogCategory.CombatHit
+      );
+      return ctx.executeFreeAttack(logged, ctx.attackerId, redirectTarget);
+    }
+  },
+  on_stationary_full_attack_aoe: {
+    event: 'on_stationary_full_attack_aoe',
+    execute: (trigger, ctx) => {
+      const atkPos = getComponent(ctx.state, ctx.attackerId, ComponentType.Position) as PositionComponent | undefined;
+      if (!atkPos) return ctx.state;
+      const targets = ctx.state.entities.filter((candId) => {
+        if (candId === ctx.attackerId) return false;
+        if (getComponent(ctx.state, candId, ComponentType.Death) !== undefined) return false;
+        const candFighter = getComponent(ctx.state, candId, ComponentType.Fighter) as FighterComponent | undefined;
+        if (!candFighter || candFighter.hp <= 0) return false;
+        if (!isHostile(ctx.state, ctx.attackerId, candId)) return false;
+        const candPos = getComponent(ctx.state, candId, ComponentType.Position) as PositionComponent | undefined;
+        return candPos !== undefined && measurePosDistFt(atkPos, candPos) <= trigger.radiusFt;
+      });
+      if (targets.length === 0) return ctx.state;
+      const rolledDmg = Math.max(1, evaluateDiceExpression(trigger.damageDice).total);
+      let runningState = ctx.state;
+      const atkName = resolveEntityDisplayName(runningState, ctx.attackerId, 'Attacker');
+      for (const targetId of targets) {
+        const dmgRes = queueAndProcessStrikeDamage({
+          state: runningState,
+          attackerId: ctx.attackerId,
+          defenderId: targetId,
+          entries: [{ baseAmount: rolledDmg, tags: ['energy', 'aoe', trigger.damageType] }]
+        });
+        runningState = dmgRes.state;
+        const tName = resolveEntityDisplayName(runningState, targetId, 'Target');
+        runningState = addMessage(
+          runningState,
+          `${atkName}'s stationary full-attack aura scorches ${tName} for ${dmgRes.totalScaledAmount} ${trigger.damageType} damage!`,
+          MessageLogCategory.CombatHit
+        );
+      }
+      return runningState;
     }
   },
   on_crit_stacking_bonus: {

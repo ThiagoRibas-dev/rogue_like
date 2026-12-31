@@ -1,4 +1,4 @@
-import { getComponent } from '../../../core/ecs/ecs_core.ts';
+import { addComponent, createEntity, getComponent, removeEntity } from '../../../core/ecs/ecs_core.ts';
 import { resolveEntityDisplayName } from '../../../core/ecs/ecs_display.ts';
 import { reportActorActionBlocked } from '../../../systems/feedback.system.ts';
 import { createInteractionChain } from '../../../systems/interaction_provenance.system.ts';
@@ -19,6 +19,7 @@ import type { TileDefinition } from '../../../types/campaign/world.ts';
 import {
   ComponentType,
   type DamageComponent,
+  type FieldComponent,
   type FighterComponent,
   type MovementModes,
   type PositionComponent,
@@ -53,6 +54,7 @@ import { DND35E_PSIONICS_KEY, DND35E_RULE_KEY, DND35E_TRAIT_TAG } from '../const
 import { resolvePsionicFocusRiders } from '../magic/metapsionic_resolver.ts';
 import { expendPsionicFocus } from '../magic/psionic_focus.ts';
 import { CHARGE_MOVEMENT_MIN_FT } from './combat_acf_riders.ts';
+import { evaluateAttackMartialCounters } from './maneuver_counter_units.ts';
 import { applyConditionWithEscalation } from './maneuvers_conditions.ts';
 import {
   evaluateSplitMoveAttackEligibility,
@@ -674,6 +676,52 @@ export function executeDnD35eChargeAction(
       ? dispRes.state
       : consumeFullRoundChargeBudget(dispRes.state, attackerId, actualDistanceMovedFt);
 
+  const trailCfg = profileOverride?.spawnTrailField;
+  if (trailCfg !== undefined && executedSteps.length > 0) {
+    const startPos = getComponent(state, attackerId, ComponentType.Position) as PositionComponent | undefined;
+    if (startPos) {
+      for (const eid of [...nextState.entities]) {
+        const fc = getComponent(nextState, eid, ComponentType.Field) as FieldComponent | undefined;
+        if (fc && fc.fieldType === trailCfg.fieldId && fc.sourceEntityId === attackerId) {
+          nextState = removeEntity(nextState, eid);
+        }
+      }
+      let tx = startPos.x;
+      let ty = startPos.y;
+      const tz = startPos.z ?? 0;
+      const trailPositions: Array<{ readonly x: number; readonly y: number }> = [{ x: tx, y: ty }];
+      for (const step of executedSteps) {
+        tx += step.dx;
+        ty += step.dy;
+        trailPositions.push({ x: tx, y: ty });
+      }
+      for (const tp of trailPositions) {
+        const [createdState, fieldId] = createEntity(nextState);
+        nextState = addComponent(createdState, fieldId, {
+          type: ComponentType.Position,
+          x: tp.x,
+          y: tp.y,
+          ...(tz !== 0 ? { z: tz } : {})
+        });
+        const fieldComp: FieldComponent = {
+          type: ComponentType.Field,
+          fieldType: trailCfg.fieldId,
+          intensity: 1,
+          duration: trailCfg.durationRounds,
+          radiusFt: 0,
+          sourceEntityId: attackerId,
+          hazardDamage: {
+            dice: trailCfg.inSquareDamageDice,
+            damageType: trailCfg.damageType,
+            triggerOn: ['enter', 'turn_start']
+          },
+          interaction: chargeChain
+        };
+        nextState = addComponent(nextState, fieldId, fieldComp);
+      }
+    }
+  }
+
   const postAtkFighter = getComponent(nextState, attackerId, ComponentType.Fighter) as FighterComponent | undefined;
   const postAtkPos = getComponent(nextState, attackerId, ComponentType.Position) as PositionComponent | undefined;
   const postDefFighter = getComponent(nextState, defenderId, ComponentType.Fighter) as FighterComponent | undefined;
@@ -745,10 +793,42 @@ export function executeDnD35eChargeAction(
     MessageLogCategory.CombatHit
   );
 
+  let chargeExtraDefenderAcBonus = options?.extraDefenderAcBonus;
+  let chargeDefenseAcFloor = options?.defenseAcFloor;
+  let chargeCounterAttackBonus = 0;
+  if (options?.skipOffTurnReactions !== true) {
+    const chargeCounterRes = evaluateAttackMartialCounters({
+      state: nextState,
+      defenderId,
+      attackerId,
+      triggerWindow: 'on_enemy_charge_attack',
+      allowAutoPausePrompt: false
+    });
+    nextState = chargeCounterRes.state;
+    if (chargeCounterRes.triggered) {
+      if (chargeCounterRes.defenseAcFloor !== undefined) {
+        chargeDefenseAcFloor =
+          chargeDefenseAcFloor !== undefined
+            ? Math.max(chargeDefenseAcFloor, chargeCounterRes.defenseAcFloor)
+            : chargeCounterRes.defenseAcFloor;
+      }
+      if (chargeCounterRes.allyAcBonus !== undefined) {
+        chargeExtraDefenderAcBonus = (chargeExtraDefenderAcBonus ?? 0) + chargeCounterRes.allyAcBonus;
+      }
+      if (chargeCounterRes.attackerAttackBonus !== undefined) {
+        chargeCounterAttackBonus += chargeCounterRes.attackerAttackBonus;
+      }
+      if (chargeCounterRes.attackNegated || chargeCounterRes.defenderTeleportedOutOfReach) {
+        return { state: nextState, success: true };
+      }
+    }
+  }
+
   const preDefHp = postDefFighter.hp;
   const preDefDamageCount =
     (getComponent(nextState, defenderId, ComponentType.Damage) as DamageComponent | undefined)?.instances.length ?? 0;
-  const chargeAttackBonusDelta = activeChargeProfile.attackBonus - DEFAULT_CHARGE_ATTACK_BONUS + coordinatedAttackBonus;
+  const chargeAttackBonusDelta =
+    activeChargeProfile.attackBonus - DEFAULT_CHARGE_ATTACK_BONUS + coordinatedAttackBonus + chargeCounterAttackBonus;
   const chargeFlatDamageBonus = profileOverride?.damageBonus ?? 0;
   const hasChargeOverlayDelta =
     chargeAttackBonusDelta !== 0 ||
@@ -806,8 +886,8 @@ export function executeDnD35eChargeAction(
       ...(grantsFullAttack ? { allowFullAttackOnCharge: true } : {}),
       ...(options?.attackRoutineMode !== undefined ? { attackRoutineMode: options.attackRoutineMode } : {}),
       ...(options?.skipOffTurnReactions === true ? { skipOffTurnReactions: true } : {}),
-      ...(options?.defenseAcFloor !== undefined ? { defenseAcFloor: options.defenseAcFloor } : {}),
-      ...(options?.extraDefenderAcBonus !== undefined ? { extraDefenderAcBonus: options.extraDefenderAcBonus } : {}),
+      ...(chargeDefenseAcFloor !== undefined ? { defenseAcFloor: chargeDefenseAcFloor } : {}),
+      ...(chargeExtraDefenderAcBonus !== undefined ? { extraDefenderAcBonus: chargeExtraDefenderAcBonus } : {}),
       ...(options?.incomingDamageMultiplier !== undefined
         ? { incomingDamageMultiplier: options.incomingDamageMultiplier }
         : {}),

@@ -1,0 +1,51 @@
+{
+  "obscuring_shadow_veil": {
+    "id": "obscuring_shadow_veil",
+    "name": "Obscuring Shadow Veil",
+    "sourceOrigin": "non_srd",
+    "discipline": "shadow_hand",
+    "level": 4,
+    "maneuverType": "strike",
+    "classification": "su",
+    "actionCost": "standard",
+    "range": "melee_attack",
+    "saveType": "fort",
+    "saveEffect": "partial",
+    "saveDcAbility": "wis",
+    "description": "Make a single melee attack dealing an extra 5d6 damage. The target must succeed on a Fortitude save (DC 14 + Wis modifier) or suffer a 50% miss chance on all attacks for 1 round (Tome of Battle p. 78).",
+    "prerequisites": {
+      "type": "min_discipline_maneuvers",
+      "discipline": "shadow_hand",
+      "minCount": 2
+    },
+    "strikeProfile": {
+      "extraDamageDice": "5d6"
+    },
+    "effectUnits": [
+      {
+        "unitId": "osv_miss",
+        "type": "stat_bundle",
+        "targetRole": "primary_target",
+        "savingThrow": {
+          "saveType": "fort",
+          "effect": "negates"
+        },
+        "effectBundle": {
+          "bundleId": "osv_bundle",
+          "name": "Obscuring Shadow Veil",
+          "category": "su",
+          "usageMode": "passive",
+          "description": "50% miss chance for 1 round",
+          "modifiers": [
+            {
+              "id": "osv_miss_mod",
+              "target": "outgoing_miss_chance",
+              "value": 50,
+              "type": "untyped"
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

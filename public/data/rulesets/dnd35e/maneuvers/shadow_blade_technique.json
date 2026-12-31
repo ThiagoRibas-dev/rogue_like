@@ -1,0 +1,20 @@
+{
+  "shadow_blade_technique": {
+    "id": "shadow_blade_technique",
+    "name": "Shadow Blade Technique",
+    "sourceOrigin": "non_srd",
+    "discipline": "shadow_hand",
+    "level": 1,
+    "maneuverType": "strike",
+    "classification": "su",
+    "actionCost": "standard",
+    "range": "melee_attack",
+    "description": "Make a single melee attack rolling 2d20 and choosing which result to use. Using the lower die result (or if both match) deals an extra 1d6 cold damage (Tome of Battle p. 78).",
+    "strikeProfile": {
+      "dualD20ChoiceBonus": {
+        "bonusDice": "1d6",
+        "damageType": "cold"
+      }
+    }
+  }
+}

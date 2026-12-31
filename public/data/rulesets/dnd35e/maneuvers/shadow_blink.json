@@ -1,0 +1,32 @@
+{
+  "shadow_blink": {
+    "id": "shadow_blink",
+    "name": "Shadow Blink",
+    "sourceOrigin": "non_srd",
+    "discipline": "shadow_hand",
+    "level": 7,
+    "maneuverType": "utility",
+    "classification": "ex",
+    "actionCost": "swift",
+    "range": "fixed",
+    "rangeFt": 50,
+    "descriptors": [
+      "teleportation"
+    ],
+    "description": "Functions as shadow jaunt, allowing you to teleport up to 50 feet to an unoccupied space within line of sight and line of effect as a swift action (Tome of Battle p. 79).",
+    "utilityProfile": {
+      "targetScope": "tile",
+      "rangeFt": 50
+    },
+    "effectUnits": [
+      {
+        "unitId": "sj_tp",
+        "type": "planar_transit",
+        "targetRole": "caster",
+        "transitKind": "short_range_teleport",
+        "maxRangeFt": 50,
+        "endsCasterTurnAfterTransit": false
+      }
+    ]
+  }
+}

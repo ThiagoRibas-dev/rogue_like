@@ -305,6 +305,12 @@ export function resolveEntitySituationalTagContext(
   if ((dndData.actionBudget?.distanceMovedThisRoundFt ?? 0) >= 10) {
     pushSituationalSelfTag('self:moved_10ft_this_turn');
   }
+  if ((dndData.actionBudget?.distanceMovedThisRoundFt ?? 0) >= 15) {
+    pushSituationalSelfTag('self:moved_15ft_this_turn');
+  }
+  if (equipment?.slots?.some((s) => isHandWieldSlot(s) && s.equippedItem === null && s.suppressed !== true)) {
+    pushSituationalSelfTag('wielding:free_hand');
+  }
   if (dndData.actionBudget?.droppedFoeThisTurn === true) {
     pushSituationalSelfTag('self:dropped_foe_this_turn');
   }

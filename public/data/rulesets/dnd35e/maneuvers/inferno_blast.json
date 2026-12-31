@@ -1,0 +1,31 @@
+{
+  "inferno_blast": {
+    "id": "inferno_blast",
+    "name": "Inferno Blast",
+    "sourceOrigin": "non_srd",
+    "discipline": "desert_wind",
+    "level": 9,
+    "prerequisites": {
+      "type": "min_discipline_maneuvers",
+      "discipline": "desert_wind",
+      "minCount": 5
+    },
+    "maneuverType": "strike",
+    "classification": "su",
+    "actionCost": "full_round",
+    "range": "personal",
+    "aoeShape": "burst",
+    "aoeRadiusFt": 60,
+    "descriptors": ["fire"],
+    "saveType": "ref",
+    "saveEffect": "half",
+    "saveDcAbility": "wis",
+    "description": "Unleash a 60-foot-radius burst of fire centered on you dealing 100 points of fire damage (Reflex half, DC 19 + Wis modifier); you are not harmed by your own inferno blast (Tome of Battle p. 54).",
+    "strikeProfile": {
+      "aoeDamageDice": "100",
+      "aoeDamageType": "fire",
+      "aoeSaveType": "ref",
+      "aoeSaveEffect": "half"
+    }
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "flashing_sun": {
+    "id": "flashing_sun",
+    "name": "Flashing Sun",
+    "sourceOrigin": "non_srd",
+    "discipline": "desert_wind",
+    "level": 2,
+    "prerequisites": {
+      "type": "min_discipline_maneuvers",
+      "discipline": "desert_wind",
+      "minCount": 1
+    },
+    "maneuverType": "strike",
+    "classification": "ex",
+    "actionCost": "full_round",
+    "range": "personal",
+    "description": "Take a full attack action and make one additional melee attack at your highest attack bonus; all attacks made this round take a -2 penalty (Tome of Battle p. 53).",
+    "strikeProfile": {
+      "attackRoutineMode": "full_attack",
+      "extraFullBabAttacks": 1,
+      "attackPenaltyAll": -2
+    }
+  }
+}

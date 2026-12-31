@@ -16,7 +16,12 @@
           "id": "child_of_shadow_concealment",
           "target": "concealment",
           "value": 20,
-          "type": "untyped"
+          "type": "untyped",
+          "condition": {
+            "selfTagsAny": [
+              "self:moved_10ft_this_turn"
+            ]
+          }
         }
       ],
       "ruleOverrides": [],

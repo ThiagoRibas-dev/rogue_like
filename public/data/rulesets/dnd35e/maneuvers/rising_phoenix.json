@@ -1,0 +1,50 @@
+{
+  "rising_phoenix": {
+    "id": "rising_phoenix",
+    "name": "Rising Phoenix",
+    "sourceOrigin": "non_srd",
+    "discipline": "desert_wind",
+    "level": 8,
+    "prerequisites": {
+      "type": "min_discipline_maneuvers",
+      "discipline": "desert_wind",
+      "minCount": 3
+    },
+    "maneuverType": "stance",
+    "classification": "su",
+    "actionCost": "swift",
+    "range": "personal",
+    "descriptors": ["fire"],
+    "description": "Hover up to 10 feet above any solid or liquid surface with a fly speed equal to your land speed (perfect maneuverability). If you hover in place and make a full attack, adjacent creatures take 3d6 fire damage (Tome of Battle p. 55).",
+    "stanceProfile": {
+      "grantedTags": ["stance:rising_phoenix", "terrain:airborne"],
+      "ruleOverrides": [
+        {
+          "id": "rising_phoenix_fly_speed",
+          "ruleKey": "movement_speed_from_land:fly",
+          "value": 1
+        },
+        {
+          "id": "rising_phoenix_hover",
+          "ruleKey": "fly_hover_in_place",
+          "value": true
+        }
+      ],
+      "effectBundle": {
+        "bundleId": "rising_phoenix_bundle",
+        "name": "Rising Phoenix",
+        "category": "su",
+        "usageMode": "passive",
+        "description": "Hover up to 10 ft; stationary full attack deals 3d6 fire to adjacent foes",
+        "reactiveTriggers": [
+          {
+            "kind": "on_stationary_full_attack_aoe",
+            "radiusFt": 5,
+            "damageDice": "3d6",
+            "damageType": "fire"
+          }
+        ]
+      }
+    }
+  }
+}

@@ -1,0 +1,36 @@
+{
+  "cloak_of_deception": {
+    "id": "cloak_of_deception",
+    "name": "Cloak of Deception",
+    "sourceOrigin": "non_srd",
+    "discipline": "shadow_hand",
+    "level": 2,
+    "maneuverType": "boost",
+    "classification": "su",
+    "actionCost": "swift",
+    "range": "personal",
+    "description": "You turn invisible as the greater invisibility spell until the end of your current turn (Tome of Battle p. 76).",
+    "boostProfile": {
+      "duration": "end_of_turn",
+      "effectBundle": {
+        "bundleId": "cod_bundle",
+        "name": "Cloak of Deception",
+        "category": "su",
+        "usageMode": "passive",
+        "description": "Invisible until end of turn",
+        "ruleOverrides": [
+          {
+            "id": "cod_invisible",
+            "ruleKey": "invisible",
+            "value": true,
+            "priority": 10
+          }
+        ],
+        "grantedTags": [
+          "invisible",
+          "greater_invisibility"
+        ]
+      }
+    }
+  }
+}

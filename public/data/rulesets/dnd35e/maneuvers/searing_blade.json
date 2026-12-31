@@ -1,0 +1,37 @@
+{
+  "searing_blade": {
+    "id": "searing_blade",
+    "name": "Searing Blade",
+    "sourceOrigin": "non_srd",
+    "discipline": "desert_wind",
+    "level": 4,
+    "prerequisites": {
+      "type": "min_discipline_maneuvers",
+      "discipline": "desert_wind",
+      "minCount": 2
+    },
+    "maneuverType": "boost",
+    "classification": "su",
+    "actionCost": "swift",
+    "range": "personal",
+    "descriptors": ["fire"],
+    "description": "Until the end of your turn, your melee attacks deal an extra 2d6 fire damage plus 1 point per initiator level (Tome of Battle p. 55).",
+    "boostProfile": {
+      "duration": "end_of_turn",
+      "statusSummary": "+2d6 + IL fire damage on melee attacks",
+      "weaponStrikeRiders": [
+        {
+          "kind": "aligned_damage",
+          "id": "searing_blade_fire",
+          "requiredTargetTagsAny": [],
+          "damageDice": "2d6",
+          "damageType": "fire",
+          "flatBonusPerCasterLevelMultiplier": 1,
+          "weaponCondition": {
+            "effectTagsNone": ["ranged", "attack:ranged"]
+          }
+        }
+      ]
+    }
+  }
+}

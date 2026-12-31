@@ -1,0 +1,37 @@
+{
+  "holocaust_cloak": {
+    "id": "holocaust_cloak",
+    "name": "Holocaust Cloak",
+    "sourceOrigin": "non_srd",
+    "discipline": "desert_wind",
+    "level": 3,
+    "prerequisites": {
+      "type": "min_discipline_maneuvers",
+      "discipline": "desert_wind",
+      "minCount": 1
+    },
+    "maneuverType": "stance",
+    "classification": "su",
+    "actionCost": "swift",
+    "range": "personal",
+    "descriptors": ["fire"],
+    "description": "While in this stance, any adjacent opponent that hits you with a melee attack takes 5 points of fire damage. Does not harm attackers using reach weapons (Tome of Battle p. 54).",
+    "stanceProfile": {
+      "grantedTags": ["stance:holocaust_cloak"]
+    },
+    "effectUnits": [
+      {
+        "unitId": "hc_retal",
+        "type": "retaliation_rider",
+        "triggerCondition": "melee_adjacent",
+        "dice": "0d1",
+        "flatBonusScaling": {
+          "baseValue": 5
+        },
+        "damageType": "fire",
+        "bypassesDr": true,
+        "maxUsesPerRound": 99
+      }
+    ]
+  }
+}

@@ -1,0 +1,31 @@
+{
+  "wyrms_flame": {
+    "id": "wyrms_flame",
+    "name": "Wyrm's Flame",
+    "sourceOrigin": "non_srd",
+    "discipline": "desert_wind",
+    "level": 8,
+    "prerequisites": {
+      "type": "min_discipline_maneuvers",
+      "discipline": "desert_wind",
+      "minCount": 3
+    },
+    "maneuverType": "strike",
+    "classification": "su",
+    "actionCost": "standard",
+    "range": "personal",
+    "aoeShape": "cone",
+    "aoeRadiusFt": 30,
+    "descriptors": ["fire"],
+    "saveType": "ref",
+    "saveEffect": "half",
+    "saveDcAbility": "wis",
+    "description": "Release a 30-foot cone of fire dealing 10d6 fire damage (Reflex half, DC 18 + Wis modifier) (Tome of Battle p. 56).",
+    "strikeProfile": {
+      "aoeDamageDice": "10d6",
+      "aoeDamageType": "fire",
+      "aoeSaveType": "ref",
+      "aoeSaveEffect": "half"
+    }
+  }
+}

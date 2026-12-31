@@ -1,0 +1,25 @@
+{
+  "desert_tempest": {
+    "id": "desert_tempest",
+    "name": "Desert Tempest",
+    "sourceOrigin": "non_srd",
+    "discipline": "desert_wind",
+    "level": 6,
+    "prerequisites": {
+      "type": "min_discipline_maneuvers",
+      "discipline": "desert_wind",
+      "minCount": 2
+    },
+    "maneuverType": "strike",
+    "classification": "ex",
+    "actionCost": "full_round",
+    "range": "personal",
+    "description": "Move up to your speed; each time you exit a square adjacent to an enemy, you may make one melee attack against that foe (once per enemy; provokes AoOs normally) (Tome of Battle p. 52).",
+    "strikeProfile": {
+      "pathMoveStrike": {
+        "maxSpeedMultiplier": 1,
+        "strikeAdjacentOnExit": true
+      }
+    }
+  }
+}

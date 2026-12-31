@@ -96,6 +96,9 @@ function buildCommittedCounterResult(params: {
       : {}),
     ...(execRes.defenseAcFloor !== undefined ? { defenseAcFloor: execRes.defenseAcFloor } : {}),
     ...(execRes.allyAcBonus !== undefined ? { allyAcBonus: execRes.allyAcBonus } : {}),
+    ...(execRes.selfAcBonus !== undefined ? { selfAcBonus: execRes.selfAcBonus } : {}),
+    ...(execRes.attackerAttackBonus !== undefined ? { attackerAttackBonus: execRes.attackerAttackBonus } : {}),
+    ...(execRes.aooProvokeCounterActive === true ? { aooProvokeCounterActive: true } : {}),
     defenderTeleportedOutOfReach: execRes.defenderTeleportedOutOfReach === true,
     attackNegated: execRes.attackNegated === true
   };
@@ -106,6 +109,7 @@ function createUnitContext(
     readonly reactorId: EntityId;
     readonly saveType?: SaveType | undefined;
     readonly attackerId?: EntityId | undefined;
+    readonly vacatedTile?: { readonly x: number; readonly y: number } | undefined;
   },
   maneuverDef: DnD35ManeuverDefinition,
   counterProfile: NonNullable<DnD35ManeuverDefinition['counterProfile']>,
@@ -125,6 +129,7 @@ function createUnitContext(
     isOnTurn,
     ...(params.saveType !== undefined ? { saveType: params.saveType } : {}),
     ...(params.attackerId !== undefined ? { attackerId: params.attackerId } : {}),
+    ...(params.vacatedTile !== undefined ? { vacatedTile: params.vacatedTile } : {}),
     ...(params.forcedNaturalRoll !== undefined ? { forcedNaturalRoll: params.forcedNaturalRoll } : {}),
     ...(params.hooks !== undefined ? { hooks: params.hooks } : {})
   };
@@ -136,6 +141,7 @@ function evaluateCounterWindow(
     readonly triggerWindow: DnD35CounterTriggerWindow;
     readonly saveType?: SaveType | undefined;
     readonly attackerId?: EntityId | undefined;
+    readonly vacatedTile?: { readonly x: number; readonly y: number } | undefined;
   }
 ): MartialCounterEvaluationResult {
   const baseNoop = EMPTY_COUNTER_RESULT(params.state);
@@ -278,7 +284,15 @@ export function evaluateAttackMartialCounters(
     readonly defenderId: EntityId;
     readonly attackerId: EntityId;
     readonly triggerWindow:
-      'before_melee_attack' | 'before_any_attack' | 'on_enemy_adjacent_move' | 'on_enemy_provokes_aoo';
+      | 'before_melee_attack'
+      | 'after_melee_hit'
+      | 'before_any_attack'
+      | 'after_any_attack'
+      | 'on_enemy_charge_attack'
+      | 'before_incoming_aoo'
+      | 'on_enemy_adjacent_move'
+      | 'on_enemy_provokes_aoo';
+    readonly vacatedTile?: { readonly x: number; readonly y: number } | undefined;
   }
 ): MartialCounterEvaluationResult {
   return evaluateCounterWindow({ ...params, reactorId: params.defenderId });

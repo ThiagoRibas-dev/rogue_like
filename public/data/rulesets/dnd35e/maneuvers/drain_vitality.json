@@ -1,0 +1,36 @@
+{
+  "drain_vitality": {
+    "id": "drain_vitality",
+    "name": "Drain Vitality",
+    "sourceOrigin": "non_srd",
+    "discipline": "shadow_hand",
+    "level": 2,
+    "maneuverType": "strike",
+    "classification": "ex",
+    "actionCost": "standard",
+    "range": "melee_attack",
+    "saveType": "fort",
+    "saveEffect": "negates",
+    "saveDcAbility": "wis",
+    "description": "Make a single melee attack. On a hit, the target must succeed on a Fortitude save (DC 12 + Wis modifier) or take 2 points of Constitution damage (Tome of Battle p. 77).",
+    "prerequisites": {
+      "type": "min_discipline_maneuvers",
+      "discipline": "shadow_hand",
+      "minCount": 1
+    },
+    "effectUnits": [
+      {
+        "unitId": "dv_con",
+        "type": "ability_harm",
+        "targetRole": "primary_target",
+        "ability": "con",
+        "harmKind": "damage",
+        "dice": "2",
+        "savingThrow": {
+          "saveType": "fort",
+          "effect": "negates"
+        }
+      }
+    ]
+  }
+}

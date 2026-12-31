@@ -1,0 +1,41 @@
+{
+  "lingering_inferno": {
+    "id": "lingering_inferno",
+    "name": "Lingering Inferno",
+    "sourceOrigin": "non_srd",
+    "discipline": "desert_wind",
+    "level": 5,
+    "prerequisites": {
+      "type": "min_discipline_maneuvers",
+      "discipline": "desert_wind",
+      "minCount": 2
+    },
+    "maneuverType": "strike",
+    "classification": "su",
+    "actionCost": "standard",
+    "range": "melee_attack",
+    "descriptors": ["fire"],
+    "description": "Make a melee attack that deals an extra 2d6 fire damage; on a hit, clinging flames deal 2d6 fire damage at the start of the target's turn for 3 rounds (Tome of Battle p. 55).",
+    "strikeProfile": {
+      "weaponStrikeRiders": [
+        {
+          "kind": "sustained_damage",
+          "id": "li_hit",
+          "damageDice": "2d6",
+          "damageType": "fire"
+        },
+        {
+          "kind": "apply_status_bundle",
+          "id": "li_burn",
+          "target": "defender",
+          "statusId": "lingering_inferno_burn",
+          "displayName": "Lingering Inferno",
+          "durationRounds": 3,
+          "polarity": "debuff",
+          "ongoingDamageDice": "2d6",
+          "ongoingDamageType": "fire"
+        }
+      ]
+    }
+  }
+}

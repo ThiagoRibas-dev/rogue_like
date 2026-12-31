@@ -7,6 +7,7 @@
 
 import { getComponent } from '../../../core/ecs/ecs_core.ts';
 import { resolveEntityDisplayName } from '../../../core/ecs/ecs_display.ts';
+import { getEntitiesAtPosition } from '../../../core/ecs/ecs_spatial.ts';
 import { addFloatingText } from '../../../systems/damage.system.ts';
 import { addMessage, MessageLogCategory } from '../../../systems/message.system.ts';
 import { displaceEntityStep } from '../../../systems/movement_displacement.ts';
@@ -20,10 +21,12 @@ import {
 } from '../../../types/components.types.ts';
 import type { EntityId, GameState } from '../../../types/game-state.types.ts';
 import { isHandWieldSlot } from '../../../utils/equipment.ts';
+import { computeAbilityModifier, computeEffectiveAbilityScore } from '../abilities.ts';
+import { computeActorTacticalLandSpeedFt } from '../cartridge/action_budget_hydration.ts';
 import { DND35E_FEATURE_TAG, DND35E_MANEUVER_KEY } from '../constants/protocol_keys.constants.ts';
 import { rollD20 } from '../math/dice.ts';
 import { isTargetWithinMeleeReach, measureFootprintToFootprintDistanceFt } from '../spatial/footprint_resolver.ts';
-import { FEET_PER_GRID_SQUARE } from '../spatial/grid_geometry.ts';
+import { FEET_PER_GRID_SQUARE, SIZE_METRICS } from '../spatial/grid_geometry.ts';
 import { getDnD35EntityData } from '../srd_registry.ts';
 import type { SaveType, StatModifier } from '../types/dnd35e.types.ts';
 import {
@@ -98,6 +101,7 @@ export interface MartialCounterUnitContext {
   readonly isOnTurn: boolean;
   readonly saveType?: SaveType | undefined;
   readonly attackerId?: EntityId | undefined;
+  readonly vacatedTile?: { readonly x: number; readonly y: number } | undefined;
   readonly forcedNaturalRoll?: number | undefined;
   readonly hooks?: MartialCounterExecutionHooks | undefined;
 }
@@ -112,6 +116,9 @@ export interface MartialCounterExecuteResult {
   readonly replacementAllowAutoFailOnOne?: boolean | undefined;
   readonly defenseAcFloor?: number | undefined;
   readonly allyAcBonus?: number | undefined;
+  readonly selfAcBonus?: number | undefined;
+  readonly attackerAttackBonus?: number | undefined;
+  readonly aooProvokeCounterActive?: boolean | undefined;
   readonly defenderTeleportedOutOfReach?: boolean | undefined;
   readonly attackNegated?: boolean | undefined;
 }
@@ -135,6 +142,9 @@ export interface MartialCounterEvaluationResult {
   readonly replacementAllowAutoFailOnOne?: boolean | undefined;
   readonly defenseAcFloor?: number | undefined;
   readonly allyAcBonus?: number | undefined;
+  readonly selfAcBonus?: number | undefined;
+  readonly attackerAttackBonus?: number | undefined;
+  readonly aooProvokeCounterActive?: boolean | undefined;
   readonly defenderTeleportedOutOfReach: boolean;
   readonly attackNegated: boolean;
 }
@@ -185,6 +195,7 @@ function findAdjacentRedirectTarget(state: GameState, reactorId: EntityId, attac
   if (!rPos) return undefined;
   const rW = Math.max(1, rPos.footprintWidth ?? 1);
   const rH = Math.max(1, rPos.footprintHeight ?? 1);
+  let fallbackAdjacent: EntityId | undefined;
   for (const candId of state.entities) {
     if (candId === reactorId || candId === attackerId) continue;
     if (getComponent(state, candId, ComponentType.Death) !== undefined) continue;
@@ -202,12 +213,44 @@ function findAdjacentRedirectTarget(state: GameState, reactorId: EntityId, attac
       Math.max(1, cPos.footprintWidth ?? 1),
       Math.max(1, cPos.footprintHeight ?? 1)
     );
-    if (distFt <= FEET_PER_GRID_SQUARE) return candId;
+    if (distFt > FEET_PER_GRID_SQUARE) continue;
+    if (isTargetWithinMeleeReach(state, attackerId, candId).inReach) {
+      return candId;
+    }
+    if (fallbackAdjacent === undefined) {
+      fallbackAdjacent = candId;
+    }
   }
-  return undefined;
+  return fallbackAdjacent;
 }
 
-/** Exhaustive polymorphic registry of all 8 Tome of Battle counter execution families. */
+function resolveEvadeMaxTiles(ctx: MartialCounterUnitContext): number {
+  const distanceFt =
+    ctx.counterProfile.useActorSpeed === true
+      ? computeActorTacticalLandSpeedFt(
+          ctx.state,
+          ctx.reactorId,
+          getDnD35EntityData(ctx.state, ctx.reactorId).movementModes?.land
+        )
+      : ctx.counterProfile.extraStepFt;
+  return Math.max(1, Math.floor(distanceFt / FEET_PER_GRID_SQUARE));
+}
+
+function isTileUnoccupiedByLivingActor(state: Readonly<GameState>, x: number, y: number, z: number): boolean {
+  const entities = getEntitiesAtPosition(state as GameState, x, y, z);
+  for (const eid of entities) {
+    if (getComponent(state, eid, ComponentType.Death) !== undefined) continue;
+    const fighter = getComponent(state, eid, ComponentType.Fighter) as FighterComponent | undefined;
+    if (fighter && fighter.hp > 0) return false;
+  }
+  return true;
+}
+
+const OPPOSED_PUSH_DISTANCE_TILES = 2;
+const OPPOSED_PUSH_SIZE_BONUS = 4;
+const OPPOSED_PUSH_LOSS_ATTACK_BONUS = 2;
+
+/** Exhaustive polymorphic registry of all 10 Tome of Battle counter execution families. */
 export const MARTIAL_COUNTER_UNITS: Readonly<Record<DnD35CounterKind, MartialCounterUnit>> = {
   skill_replaces_save: {
     kind: 'skill_replaces_save',
@@ -278,7 +321,13 @@ export const MARTIAL_COUNTER_UNITS: Readonly<Record<DnD35CounterKind, MartialCou
       const defPos = getComponent(ctx.state, ctx.reactorId, ComponentType.Position) as PositionComponent | undefined;
       const atkPos = getComponent(ctx.state, ctx.attackerId, ComponentType.Position) as PositionComponent | undefined;
       if (!defPos || !atkPos) return false;
-      const maxTiles = Math.max(1, Math.floor(ctx.counterProfile.extraStepFt / FEET_PER_GRID_SQUARE));
+      if (ctx.counterProfile.evadeMode === 'into_vacated_square') {
+        return (
+          ctx.vacatedTile !== undefined &&
+          isTileUnoccupiedByLivingActor(ctx.state, ctx.vacatedTile.x, ctx.vacatedTile.y, defPos.z ?? 0)
+        );
+      }
+      const maxTiles = resolveEvadeMaxTiles(ctx);
       if (ctx.counterProfile.evadeMode === 'adjacent_to_attacker') {
         return Boolean(ctx.hooks?.findBestApproachTile?.(ctx.state, ctx.reactorId, defPos, atkPos, maxTiles));
       }
@@ -289,7 +338,37 @@ export const MARTIAL_COUNTER_UNITS: Readonly<Record<DnD35CounterKind, MartialCou
       const defPos = getComponent(ctx.state, ctx.reactorId, ComponentType.Position) as PositionComponent | undefined;
       const atkPos = getComponent(ctx.state, ctx.attackerId, ComponentType.Position) as PositionComponent | undefined;
       if (!defPos || !atkPos) return { state: ctx.state, success: false };
-      const maxTiles = Math.max(1, Math.floor(ctx.counterProfile.extraStepFt / FEET_PER_GRID_SQUARE));
+      if (ctx.counterProfile.evadeMode === 'into_vacated_square') {
+        if (
+          ctx.vacatedTile === undefined ||
+          !isTileUnoccupiedByLivingActor(ctx.state, ctx.vacatedTile.x, ctx.vacatedTile.y, defPos.z ?? 0)
+        ) {
+          return { state: ctx.state, success: false };
+        }
+        const movedRes = displaceEntityStep({
+          state: ctx.state,
+          entityId: ctx.reactorId,
+          targetX: ctx.vacatedTile.x,
+          targetY: ctx.vacatedTile.y,
+          context: {
+            mode: 'voluntary_walk',
+            isForced: false,
+            provokesAoO: false,
+            sourceEntityId: ctx.reactorId
+          }
+        });
+        if (!movedRes.moved) return { state: ctx.state, success: false };
+        const name = resolveEntityDisplayName(movedRes.state, ctx.reactorId, 'Initiator');
+        let next = addFloatingText(movedRes.state, ctx.reactorId, 'FOLLOW!', '#74b9ff');
+        next = addMessage(
+          next,
+          `[Counter] ${name} steps into the vacated square (${ctx.vacatedTile.x}, ${ctx.vacatedTile.y}) via ${ctx.maneuverDef.name}!`,
+          MessageLogCategory.System
+        );
+        const stillInReach = isTargetWithinMeleeReach(next, ctx.attackerId, ctx.reactorId).inReach;
+        return { state: next, success: true, defenderTeleportedOutOfReach: !stillInReach };
+      }
+      const maxTiles = resolveEvadeMaxTiles(ctx);
       const isApproach = ctx.counterProfile.evadeMode === 'adjacent_to_attacker';
       const isStepAway = ctx.counterProfile.evadeMode === 'step_away';
       const tile = isApproach
@@ -324,6 +403,16 @@ export const MARTIAL_COUNTER_UNITS: Readonly<Record<DnD35CounterKind, MartialCou
     kind: 'immediate_buff_or_effect',
     canTrigger: () => true,
     execute: (ctx) => {
+      if (ctx.counterProfile.selfAcBonus !== undefined) {
+        const selfAcBonus = ctx.counterProfile.selfAcBonus;
+        const actorName = resolveEntityDisplayName(ctx.state, ctx.reactorId, 'Initiator');
+        const next = addMessage(
+          ctx.state,
+          `[Counter] ${actorName} uses ${ctx.maneuverDef.name} (+${selfAcBonus} dodge AC against this attack)!`,
+          MessageLogCategory.System
+        );
+        return { state: next, success: true, allyAcBonus: selfAcBonus, selfAcBonus };
+      }
       const effectiveBonus = resolveEffectiveCounterFlatBonus(ctx.counterProfile, ctx.initiatorLevel);
       if (ctx.counterProfile.allyAcBonusMode === 'shield_plus_flat') {
         const shieldAc =
@@ -469,6 +558,15 @@ export const MARTIAL_COUNTER_UNITS: Readonly<Record<DnD35CounterKind, MartialCou
         `[Counter] ${actorName} deflects the incoming attack with ${ctx.maneuverDef.name}!`,
         MessageLogCategory.CombatMiss
       );
+      if (ctx.counterProfile.reflectDamageToAttacker === true && ctx.hooks?.executeCounterAttack) {
+        const atkName = resolveEntityDisplayName(next, ctx.attackerId, 'Attacker');
+        const reflectRes = ctx.hooks.executeCounterAttack(next, ctx.attackerId, ctx.attackerId);
+        next = addMessage(
+          reflectRes.state,
+          `[Counter] ${actorName} turns ${atkName}'s own blow back against them via ${ctx.maneuverDef.name}!`,
+          MessageLogCategory.CombatHit
+        );
+      }
       if (ctx.counterProfile.redirectToAdjacentTarget === true && ctx.hooks?.executeCounterAttack) {
         const redirectTargetId = findAdjacentRedirectTarget(next, ctx.reactorId, ctx.attackerId);
         if (redirectTargetId !== undefined) {
@@ -482,6 +580,97 @@ export const MARTIAL_COUNTER_UNITS: Readonly<Record<DnD35CounterKind, MartialCou
         }
       }
       return { state: next, success: true, attackNegated: true };
+    }
+  },
+  opposed_ability_push: {
+    kind: 'opposed_ability_push',
+    canTrigger: (ctx) => ctx.attackerId !== undefined,
+    execute: (ctx) => {
+      if (ctx.attackerId === undefined) return { state: ctx.state, success: false };
+      const reactorData = getDnD35EntityData(ctx.state, ctx.reactorId);
+      const attackerData = getDnD35EntityData(ctx.state, ctx.attackerId);
+      const reactorSizeRank = SIZE_METRICS[reactorData.sizeCategory ?? 'medium']?.rankIndex ?? 0;
+      const attackerSizeRank = SIZE_METRICS[attackerData.sizeCategory ?? 'medium']?.rankIndex ?? 0;
+      const rStrMod = computeAbilityModifier(computeEffectiveAbilityScore(reactorData.abilityScores.str));
+      const rDexMod = computeAbilityModifier(computeEffectiveAbilityScore(reactorData.abilityScores.dex));
+      const rStrTotal = rStrMod + (reactorSizeRank > attackerSizeRank ? OPPOSED_PUSH_SIZE_BONUS : 0);
+      const rDexTotal = rDexMod + (reactorSizeRank < attackerSizeRank ? OPPOSED_PUSH_SIZE_BONUS : 0);
+      const useStr = rStrTotal >= rDexTotal;
+      const reactorBonus =
+        (useStr ? rStrTotal : rDexTotal) + resolveEffectiveCounterFlatBonus(ctx.counterProfile, ctx.initiatorLevel);
+      const aStrMod = computeAbilityModifier(computeEffectiveAbilityScore(attackerData.abilityScores.str));
+      const aDexMod = computeAbilityModifier(computeEffectiveAbilityScore(attackerData.abilityScores.dex));
+      const attackerBonus = useStr
+        ? aStrMod + (attackerSizeRank > reactorSizeRank ? OPPOSED_PUSH_SIZE_BONUS : 0)
+        : aDexMod + (attackerSizeRank < reactorSizeRank ? OPPOSED_PUSH_SIZE_BONUS : 0);
+      const abilityLabel = useStr ? 'Str' : 'Dex';
+      const reactorRoll = rollD20('ability_check', reactorBonus, ctx.forcedNaturalRoll);
+      const attackerRoll = rollD20('ability_check', attackerBonus);
+      const actorName = resolveEntityDisplayName(ctx.state, ctx.reactorId, 'Initiator');
+      const attackerName = resolveEntityDisplayName(ctx.state, ctx.attackerId, 'Attacker');
+
+      if (reactorRoll.total < attackerRoll.total) {
+        const lossState = addMessage(
+          ctx.state,
+          `[Counter] ${actorName} loses the ${abilityLabel} check for ${ctx.maneuverDef.name} (${reactorRoll.total} vs ${attackerRoll.total}); ${attackerName} gains +${OPPOSED_PUSH_LOSS_ATTACK_BONUS} on the charge attack!`,
+          MessageLogCategory.CombatMiss
+        );
+        return {
+          state: lossState,
+          success: true,
+          attackNegated: false,
+          attackerAttackBonus: OPPOSED_PUSH_LOSS_ATTACK_BONUS
+        };
+      }
+
+      let next = ctx.state;
+      const rPos = getComponent(next, ctx.reactorId, ComponentType.Position) as PositionComponent | undefined;
+      const aPos = getComponent(next, ctx.attackerId, ComponentType.Position) as PositionComponent | undefined;
+      if (rPos && aPos) {
+        const stepX = Math.sign(aPos.x - rPos.x);
+        const stepY = Math.sign(aPos.y - rPos.y);
+        if (stepX !== 0 || stepY !== 0) {
+          for (let step = 0; step < OPPOSED_PUSH_DISTANCE_TILES; step++) {
+            const curPos = getComponent(next, ctx.attackerId, ComponentType.Position) as PositionComponent | undefined;
+            if (!curPos) break;
+            const pushed = displaceEntityStep({
+              state: next,
+              entityId: ctx.attackerId,
+              targetX: curPos.x + stepX,
+              targetY: curPos.y + stepY,
+              context: {
+                mode: 'forced_push',
+                isForced: true,
+                provokesAoO: false,
+                sourceEntityId: ctx.reactorId
+              }
+            });
+            if (!pushed.moved) break;
+            next = pushed.state;
+          }
+        }
+      }
+      next = addFloatingText(next, ctx.attackerId, 'REPELLED!', '#74b9ff');
+      next = addMessage(
+        next,
+        `[Counter] ${actorName} wins the ${abilityLabel} check for ${ctx.maneuverDef.name} (${reactorRoll.total} vs ${attackerRoll.total}), negating the attack and pushing ${attackerName} back 10 ft!`,
+        MessageLogCategory.System
+      );
+      return { state: next, success: true, attackNegated: true };
+    }
+  },
+  aoo_provoke_counter: {
+    kind: 'aoo_provoke_counter',
+    canTrigger: (ctx) => ctx.attackerId !== undefined,
+    execute: (ctx) => {
+      if (ctx.attackerId === undefined) return { state: ctx.state, success: false };
+      const actorName = resolveEntityDisplayName(ctx.state, ctx.reactorId, 'Initiator');
+      const next = addMessage(
+        ctx.state,
+        `[Counter] ${actorName} baits the incoming AoO with ${ctx.maneuverDef.name}!`,
+        MessageLogCategory.System
+      );
+      return { state: next, success: true, aooProvokeCounterActive: true };
     }
   }
 };

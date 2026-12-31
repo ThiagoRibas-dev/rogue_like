@@ -1,0 +1,39 @@
+{
+  "one_with_shadow": {
+    "id": "one_with_shadow",
+    "name": "One with Shadow",
+    "sourceOrigin": "non_srd",
+    "discipline": "shadow_hand",
+    "level": 8,
+    "maneuverType": "counter",
+    "classification": "ex",
+    "actionCost": "immediate",
+    "range": "personal",
+    "description": "As an immediate action, you become incorporeal along with your gear until the beginning of your next turn (Tome of Battle p. 78).",
+    "prerequisites": {
+      "type": "min_discipline_maneuvers",
+      "discipline": "shadow_hand",
+      "minCount": 3
+    },
+    "counterProfile": {
+      "counterKind": "immediate_buff_or_effect",
+      "triggerWindows": [
+        "before_any_attack",
+        "before_melee_attack"
+      ],
+      "statusDurationRounds": 1,
+      "effectBundle": {
+        "bundleId": "ows_bundle",
+        "name": "One with Shadow",
+        "category": "ex",
+        "usageMode": "passive",
+        "description": "Incorporeal until next turn",
+        "grantedTags": [
+          "subtype:incorporeal",
+          "trait:incorporeal",
+          "condition:incorporeal"
+        ]
+      }
+    }
+  }
+}

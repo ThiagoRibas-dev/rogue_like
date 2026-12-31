@@ -1,0 +1,47 @@
+{
+  "step_of_the_dancing_moth": {
+    "id": "step_of_the_dancing_moth",
+    "name": "Step of the Dancing Moth",
+    "sourceOrigin": "non_srd",
+    "discipline": "shadow_hand",
+    "level": 5,
+    "maneuverType": "stance",
+    "classification": "ex",
+    "actionCost": "swift",
+    "range": "personal",
+    "description": "You walk up to 5 feet above the ground at a fixed speed of 20 feet, ignoring difficult terrain and stealth speed penalties, though you cannot run (Tome of Battle p. 80).",
+    "prerequisites": {
+      "type": "min_discipline_maneuvers",
+      "discipline": "shadow_hand",
+      "minCount": 2
+    },
+    "stanceProfile": {
+      "ruleOverrides": [
+        {
+          "id": "sotdm_ignore_difficult_terrain",
+          "ruleKey": "ignore_difficult_terrain:all",
+          "value": true
+        },
+        {
+          "id": "sotdm_fixed_land_speed",
+          "ruleKey": "movement_speed_fixed:land",
+          "value": 20
+        },
+        {
+          "id": "sotdm_cannot_run",
+          "ruleKey": "cannot_run",
+          "value": true
+        },
+        {
+          "id": "sotdm_ignore_stealth_speed_penalty",
+          "ruleKey": "ignore_stealth_speed_penalty",
+          "value": true
+        }
+      ],
+      "grantedTags": [
+        "terrain:airborne",
+        "trait:walk_on_air"
+      ]
+    }
+  }
+}

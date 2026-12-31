@@ -54,6 +54,7 @@ export interface StrikeManeuverOverlay {
   readonly convertsAllWeaponDamageType?: string | undefined;
   readonly noStrengthBonus?: boolean | undefined;
   readonly bypassDamageReductionTypes?: ReadonlyArray<string> | undefined;
+  readonly dualD20ChoiceBonus?: { readonly bonusDice: string; readonly damageType: string } | undefined;
   readonly skillReplacesDamage?: DnD35ManeuverStrikeProfile['skillReplacesDamage'] | undefined;
   readonly woundedTargetBonusDice?: DnD35ManeuverStrikeProfile['woundedTargetBonusDice'] | undefined;
   readonly postHitAoe?: DnD35ManeuverStrikeProfile['postHitAoe'] | undefined;

@@ -1,0 +1,37 @@
+{
+  "ghostly_defense": {
+    "id": "ghostly_defense",
+    "name": "Ghostly Defense",
+    "sourceOrigin": "non_srd",
+    "discipline": "setting_sun",
+    "level": 8,
+    "maneuverType": "stance",
+    "classification": "ex",
+    "actionCost": "swift",
+    "range": "personal",
+    "description": "While in this stance, whenever an opponent's melee or ranged attack misses you due to a miss chance (such as concealment), you may redirect it to another eligible target adjacent to you (Tome of Battle p. 72).",
+    "prerequisites": {
+      "type": "min_discipline_maneuvers",
+      "discipline": "setting_sun",
+      "minCount": 3
+    },
+    "stanceProfile": {
+      "grantedTags": [
+        "stance:ghostly_defense"
+      ],
+      "effectBundle": {
+        "bundleId": "gd_bundle",
+        "name": "Ghostly Defense",
+        "category": "ex",
+        "usageMode": "passive",
+        "description": "Redirect attacks missed due to miss chance to adjacent target",
+        "reactiveTriggers": [
+          {
+            "kind": "on_miss_chance_redirect",
+            "rangeFt": 5
+          }
+        ]
+      }
+    }
+  }
+}

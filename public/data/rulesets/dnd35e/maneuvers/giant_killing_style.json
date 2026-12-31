@@ -1,0 +1,44 @@
+{
+  "giant_killing_style": {
+    "id": "giant_killing_style",
+    "name": "Giant Killing Style",
+    "sourceOrigin": "non_srd",
+    "discipline": "setting_sun",
+    "level": 3,
+    "maneuverType": "stance",
+    "classification": "ex",
+    "actionCost": "swift",
+    "range": "personal",
+    "description": "While in this stance, gain a +2 bonus on attack rolls and a +4 bonus on damage rolls against opponents of a larger size category than yours (Tome of Battle p. 72).",
+    "prerequisites": {
+      "type": "min_discipline_maneuvers",
+      "discipline": "setting_sun",
+      "minCount": 1
+    },
+    "stanceProfile": {
+      "grantedTags": [
+        "stance:giant_killing_style"
+      ],
+      "modifiers": [
+        {
+          "id": "gks_atk",
+          "target": "attack",
+          "value": 2,
+          "type": "untyped",
+          "condition": {
+            "targetSizeLargerThanSelf": true
+          }
+        },
+        {
+          "id": "gks_dmg",
+          "target": "damage",
+          "value": 4,
+          "type": "untyped",
+          "condition": {
+            "targetSizeLargerThanSelf": true
+          }
+        }
+      ]
+    }
+  }
+}

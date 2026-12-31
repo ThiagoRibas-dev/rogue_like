@@ -1,0 +1,35 @@
+{
+  "searing_charge": {
+    "id": "searing_charge",
+    "name": "Searing Charge",
+    "sourceOrigin": "non_srd",
+    "discipline": "desert_wind",
+    "level": 4,
+    "prerequisites": {
+      "type": "min_discipline_maneuvers",
+      "discipline": "desert_wind",
+      "minCount": 1
+    },
+    "maneuverType": "strike",
+    "classification": "su",
+    "actionCost": "full_round",
+    "range": "personal",
+    "descriptors": ["fire"],
+    "description": "Charge an opponent while flying at your base land speed with perfect maneuverability, dealing an extra 5d6 fire damage on a hit (Tome of Battle p. 55).",
+    "strikeProfile": {
+      "chargeProfile": {
+        "id": "searing_charge",
+        "name": "Searing Charge",
+        "flyDuringCharge": true
+      },
+      "weaponStrikeRiders": [
+        {
+          "kind": "sustained_damage",
+          "id": "searing_charge_fire",
+          "damageDice": "5d6",
+          "damageType": "fire"
+        }
+      ]
+    }
+  }
+}

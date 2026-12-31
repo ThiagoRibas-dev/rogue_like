@@ -1,0 +1,35 @@
+{
+  "salamander_charge": {
+    "id": "salamander_charge",
+    "name": "Salamander Charge",
+    "sourceOrigin": "non_srd",
+    "discipline": "desert_wind",
+    "level": 7,
+    "prerequisites": {
+      "type": "min_discipline_maneuvers",
+      "discipline": "desert_wind",
+      "minCount": 3
+    },
+    "maneuverType": "strike",
+    "classification": "su",
+    "actionCost": "full_round",
+    "range": "personal",
+    "descriptors": ["fire"],
+    "description": "Charge up to double your speed without line restrictions or difficult terrain penalties, leaving a wall of fire for 5 rounds that deals 6d6 fire damage in its squares and 3d6 adjacent (Tome of Battle p. 55).",
+    "strikeProfile": {
+      "chargeProfile": {
+        "id": "salamander_charge",
+        "name": "Salamander Charge",
+        "ignoreDifficultTerrain": true,
+        "maxPathTurns": 99,
+        "spawnTrailField": {
+          "fieldId": "wall_of_fire",
+          "durationRounds": 5,
+          "inSquareDamageDice": "6d6",
+          "adjacentDamageDice": "3d6",
+          "damageType": "fire"
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,32 @@
+{
+  "shadow_jaunt": {
+    "id": "shadow_jaunt",
+    "name": "Shadow Jaunt",
+    "sourceOrigin": "non_srd",
+    "discipline": "shadow_hand",
+    "level": 2,
+    "maneuverType": "utility",
+    "classification": "ex",
+    "actionCost": "standard",
+    "range": "fixed",
+    "rangeFt": 50,
+    "descriptors": [
+      "teleportation"
+    ],
+    "description": "You disappear in a cloud of darkness and teleport up to 50 feet away to an unoccupied space within line of sight and line of effect (Tome of Battle p. 79).",
+    "utilityProfile": {
+      "targetScope": "tile",
+      "rangeFt": 50
+    },
+    "effectUnits": [
+      {
+        "unitId": "sj_tp",
+        "type": "planar_transit",
+        "targetRole": "caster",
+        "transitKind": "short_range_teleport",
+        "maxRangeFt": 50,
+        "endsCasterTurnAfterTransit": false
+      }
+    ]
+  }
+}

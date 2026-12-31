@@ -1,0 +1,33 @@
+{
+  "firesnake": {
+    "id": "firesnake",
+    "name": "Firesnake",
+    "sourceOrigin": "non_srd",
+    "discipline": "desert_wind",
+    "level": 4,
+    "prerequisites": {
+      "type": "min_discipline_maneuvers",
+      "discipline": "desert_wind",
+      "minCount": 2
+    },
+    "maneuverType": "strike",
+    "classification": "su",
+    "actionCost": "standard",
+    "range": "fixed",
+    "rangeFt": 60,
+    "aoeShape": "line",
+    "aoeRadiusFt": 60,
+    "descriptors": ["fire"],
+    "saveType": "ref",
+    "saveEffect": "half",
+    "saveDcAbility": "wis",
+    "description": "Send a 60-foot bendable line of fire along the ground starting in an adjacent square; each creature entered takes 6d6 fire damage once (Reflex half, DC 14 + Wis modifier) (Tome of Battle p. 53).",
+    "strikeProfile": {
+      "aoeDamageDice": "6d6",
+      "aoeDamageType": "fire",
+      "aoeSaveType": "ref",
+      "aoeSaveEffect": "half",
+      "bendableGroundPath": true
+    }
+  }
+}

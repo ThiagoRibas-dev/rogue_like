@@ -1,8 +1,8 @@
-# Implementation Plan — Task 255.1b-1: Tome of Battle Discipline Batch 1 — Core Martial Trio (53 Entries + P1–P6 Reusable Primitives)
+# Implementation Plan — Task 255.1b-2: Tome of Battle Discipline Batch 2 — Elemental & Shadow Trio (64 Entries + B1–B7 Primitives)
 
-> **Phase:** Phase 2 — Implementation Plan Pass (Concrete Schemas, SPOC Wiring & 53-Entry Authoring Spec)
-> **Confirmed Research:** `docs/research_notes.md` (all 6 reusable primitive clusters P1–P6 approved; `diamond_defense` verified prerequisite-free per ToB RAW; all 10 existing entries verified clean).
-> **Scope:** Wire reusable engine primitive clusters **P1–P6**, author all **53** remaining official maneuvers & stances across **Iron Heart** (19), **Diamond Mind** (19), and **White Raven** (15), register them in `system_content_maneuver_ids.ts`, and verify with authentic live-pipeline tests + full 8-stage `.\verify.bat`.
+> **Phase:** Phase 2 — Implementation Plan Pass (Concrete Schemas, SPOC Wiring & 64-Entry Authoring Spec)
+> **Confirmed Research:** `docs/research_notes.md` (`searing_blade` authored as `actionCost: "swift"` per ToB Boost rules/table; all 7 reusable primitive clusters **B1–B7** approved).
+> **Scope:** Wire reusable engine primitive clusters **B1–B7**, author all **64** remaining official maneuvers & stances across **Desert Wind** (24), **Shadow Hand** (22), and **Setting Sun** (18), polish 3 existing JSONs (`child_of_shadow`, `flame_s_blessing`, `hatchlings_flame`), register all 64 new IDs in `system_content_maneuver_ids.ts` (`81` → `145`), and verify with authentic live-pipeline tests + full 8-stage `.\verify.bat`.
 
 ---
 
@@ -13,185 +13,179 @@
 - [x] **Declarative Purity, Generic Mechanism & Canonical Schema Audit** (§3)
 - [x] **Cascading Effects & Dependency Check (`lint:arch` Safe)** (§4)
 - [x] **Authentic Live-Pipeline Test Strategy** (§5)
-- [x] **Task-Specific Planning Considerations *(Self-Extending)*** (§6 — 5 implementation traps resolved)
+- [x] **Task-Specific Planning Considerations *(Self-Extending)*** (§6 — 5 concrete implementation traps resolved)
 
 ---
 
-## 1. Concrete Architecture & Primitive Specifications (Clusters P1–P6)
+## 1. Concrete Architecture & Primitive Specifications (Clusters B1–B7)
 
-All 6 clusters compose strictly onto existing Tier 1 Console (`StatusEffectsComponent`, `PositionComponent`, `TacticalDoctrineComponent`, `TacticalDeckComponent`) and Tier 2 D&D 3.5e SPOCs (`semantic_tags_context.ts`, `dnd35e_dag_adapter.ts`, `footprint_resolver.ts`, `dnd35e_passive_aura_helper.ts`, `strike_declarative_rider_apply.ts`, `maneuver_strike_unit.ts`, `maneuver_counter_registry.ts`, `charge_resolver.ts`, `spell_cast_units.ts`, `stance_reactive_units.ts`). **Zero Tier 1 Console schema changes are required.**
+### Cluster B1 — Core Strike/Boost Gaps & Unconditional Turn-Start DoT
+1. **`ability_harm` save-for-half/partial (`src/rulesets/dnd35e/magic/spell_cast_effects.ts`)**:
+   - In `case 'ability_harm'`, when `saved && (saveEffect === 'half' || saveEffect === 'partial')`, halve `rawLoss`: `Math.max(1, Math.floor(rawLoss / 2))`. Unlocks `bloodletting_strike`, `strength_draining_strike`, and `five_shadow_creeping_ice_enervation_strike`.
+2. **`strikeProfile.targetCondition` & `self:moved_15ft_this_turn` (`maneuver_system.types.ts`, `maneuver_strike_unit.ts`, `maneuver_strike_modes.ts`, `semantic_tags_context.ts`)**:
+   - Add `targetCondition: DnD35ModifierTagConditionSchema.optional()` on `DnD35ManeuverStrikeProfileSchema`.
+   - Validate against target's `selfTags` in Validate step (Rule #22 — before card expend / action budget commit!) in both melee `executeStrikeUnit` and ranged `executeManeuverRangedTouchStrike`. Unlocks `death_in_the_dark`, `hand_of_death`, `shadow_garrote`, `shadow_noose`.
+   - Emit `'self:moved_15ft_this_turn'` in `semantic_tags_context.ts` (and include in `dnd35e_dag_adapter.ts` `p1SituationalKey`) when `(actionBudget?.distanceMovedThisRoundFt ?? 0) >= 15` (gates `devastating_throw` via `initiationCondition`).
+3. **`strikeProfile.targetFlatFooted`, Ranged Touch `'untyped'` Default & Boost `convertsAllWeaponDamageType` (`maneuver_system.types.ts`, `maneuver_strike_unit.ts`, `maneuver_strike_modes.ts`, `strike_on_hit_damage.ts`)**:
+   - Add `targetFlatFooted: z.boolean().default(false)` on `DnD35ManeuverStrikeProfileSchema` → forwarded to `strikeOverlay.targetFlatFootedForStrike`. Unlocks `ghost_blade`.
+   - In `executeManeuverRangedTouchStrike`, default `dmgType` to `'untyped'` (instead of `'fire'`) when neither `convertsAllWeaponDamageType` nor `aoeDamageType` is set. Unlocks `shadow_garrote` & `shadow_noose`.
+   - Add `convertsAllWeaponDamageType: DnD35DamageTypeSchema.optional()` on `DnD35ManeuverBoostProfileSchema` (projected via `capability_status_source.ts` into `strike_on_hit_damage.ts`). Unlocks `burning_brand`.
+4. **`extraFullBabAttacks` & `suppress_full_attack` (`maneuver_system.types.ts`, `protocol_keys.constants.ts`, `dnd35e_melee_helpers.ts`, `maneuver_strike_unit.ts`)**:
+   - Add `extraFullBabAttacks: z.number().int().nonnegative().optional()` on `DnD35ManeuverStrikeProfileSchema` (appends `N` copies of the primary highest-BAB strike onto `full_attack` in `prepareMeleeAttackCombatantsAndBudget`). Unlocks `flashing_sun`.
+   - Add `SuppressFullAttack: 'suppress_full_attack'` to `DND35E_RULE_KEY`; in `prepareMeleeAttackCombatantsAndBudget`, when attacker has `suppress_full_attack === true`, clamp `full_attack` to a single strike (`[strikes[0]]`). Unlocks `hydra_slaying_strike`.
+5. **Unconditional Multi-Round Start-of-Turn DoT (`actor_components.types.ts`, `effect_system.types.ts`, `strike_declarative_rider_apply.ts`, `dnd35e_lifecycle_adapter.ts`)**:
+   - Add optional `ongoingDamageDice?: string | undefined` and `ongoingDamageType?: string | undefined` to Tier 1 `ActiveStatusEffect` and `apply_status_bundle` in `DnD35WeaponStrikeRiderSchema`.
+   - In `onDnD35eActorTurnStart`, tick active status effects carrying `ongoingDamageDice` by rolling damage and queuing a `DamageInstance` of `ongoingDamageType`. Unlocks `lingering_inferno` (and reusable for all burn/bleed/acid DoTs).
 
-### Cluster P1 — Turn & Combat Semantic Tags + Reach Stat Modifier
-1. **`src/rulesets/dnd35e/constants/protocol_keys.constants.ts`**:
-   - Add `MeleeReachFt: 'melee_reach_ft'` to `DND35E_STAT_TARGET`.
-   - Add semantic tag constants (or emit cleanly via `semantic_tags_context.ts`):
-     - `self:below_half_hp` — emitted when `fighter.hp <= Math.floor(fighter.maxHp / 2)` (`maxHp > 0`).
-     - `self:moved_10ft_this_turn` — emitted when `actionBudget.distanceMovedThisRoundFt >= 10` OR `actionBudget.moved10FtLastTurn === true` (persisted across end-of-turn until start of actor's **next** turn, per *Absolute Steel* / Skirmish RAW).
-     - `self:dropped_foe_this_turn` — emitted when `actionBudget.droppedFoeThisTurn === true` (set in `combat_exchange_pipeline.ts` whenever a melee hit drops a hostile target to `< 0 HP`, cleared on next turn hydration).
-     - `self:on_turn` — emitted when `isEntityCurrentlyOnTurn(state, entityId)` is true (or `actionBudget?.hasActedThisRound !== undefined && currentTurnActor === entityId`).
-2. **`src/rulesets/dnd35e/types/dnd35e.types.ts` & `src/rulesets/dnd35e/action_economy.ts` & `src/rulesets/dnd35e/cartridge/action_budget_hydration.ts`**:
-   - Add optional boolean flags on `DnD35ActionBudget`:
-     - `readonly moved10FtLastTurn?: boolean | undefined;` (carried from prior round when `prevBudget.distanceMovedThisRoundFt >= 10`, cleared at start of the actor's new turn after movement resets — actually: `distanceMovedThisRoundFt >= 10` stays true throughout the actor's turn AND off-turn until the actor's *next* turn starts, when `hydrateEntityRoundActionBudget` resets `distanceMovedThisRoundFt = 0`! So `actionBudget.distanceMovedThisRoundFt >= 10` ALREADY persists until the start of the actor's next turn — zero extra field needed for `moved10Ft`!)
-     - `readonly droppedFoeThisTurn?: boolean | undefined;` (set when attacker drops a foe to `< 0 HP`, automatically cleared to `undefined`/`false` on next round hydration).
-3. **`src/rulesets/dnd35e/spatial/footprint_resolver.ts`**:
-   - In `resolveActorMeleeReachBand`, resolve `meleeReachBonusFt` from `DND35E_STAT_TARGET.MeleeReachFt` using `{ selfTags: evalRes?.selfTags ?? [] }` (with optional `excludeTurnOnlyReach?: boolean` when resolving off-turn AoOs so `self:on_turn` is excluded off-turn!).
-   - Cap maneuver-sourced `melee_reach_ft` bonuses at `+5 ft` (standard `bonusType: 'untyped'` or dedicated `bonusType: 'maneuver_reach'` — even cleaner: use `sourcePath` prefix `maneuver:` cap `Math.min(5, maneuverReachSum)` or `bonusType: 'insight'` / `circumstance` — wait: RAW says *"You cannot stack this stance with other maneuvers to increase your reach by more than 5 feet"*, so capping maneuver-sourced `melee_reach_ft` sum to `<= 5` in `resolveActorMeleeReachBand` honors RAW without breaking non-maneuver reach spells like *Enlarge Person*!).
+### Cluster B2 — Effect Units, Size-Scaled AoE & Dual-d20 Choice
+1. **`energy_drain.tempHpPerLevelToCaster` (`spell_system.types.ts`, `spell_cast_units.ts`)**:
+   - Add optional `tempHpPerLevelToCaster: z.number().int().nonnegative().optional()` on `energy_drain`; when `> 0`, grant `levels * tempHpPerLevelToCaster` temp HP to `casterId` via `FighterComponent` / `dndData.tempHp` (`Math.max` stacking per RAW). Unlocks `enervating_shadow_strike`.
+2. **`random_effect_table` multi-unit & `stat_bundle` (`spell_system.types.ts`, `spell_cast_units.ts`)**:
+   - Allow optional `extraUnits: z.array(z.lazy(() => DnD35SpellEffectUnitSchema)).optional()` (or `units` alongside `unit`) and include `stat_bundle` in `random_effect_table` entry outcomes, executing each unit through `applySingleSpellEffectUnit`. Unlocks `five_shadow_creeping_ice_enervation_strike`.
+3. **`postHitAoe.radiusFtByTargetSize` (`maneuver_system.types.ts`, `maneuver_strike_modes.ts`)**:
+   - Add optional `radiusFtByTargetSize: z.record(SizeCategorySchema, z.number().int().positive()).optional()` on `postHitAoe`; in `executeManeuverPostHitAoe`, resolve radius from defender's effective size when present. Unlocks `death_mark`.
+4. **`dualD20ChoiceBonus` (`maneuver_system.types.ts`, `combat_exchange_roll_phase.ts`, `strike_on_hit_damage.ts`)**:
+   - Add optional `dualD20ChoiceBonus: z.object({ bonusDice: z.string(), damageType: DnD35DamageTypeSchema }).optional()` on `DnD35ManeuverStrikeProfileSchema` & `StrikeManeuverOverlay`.
+   - In `combat_exchange_roll_phase.ts`, roll 2d20 (`d1`, `d2`): if both hit `targetAC`, use the lower roll and flag `dualD20BonusTriggered = true` (+`1d6` cold); otherwise use `Math.max(d1, d2)` with normal damage. Unlocks `shadow_blade_technique`.
 
-### Cluster P2 — Aura Self-Exclusion, Stance DR, Immediate AoO Suppression & Miss/Target-Exclude Riders
-1. **`src/rulesets/dnd35e/types/system/effect_system.types.ts` & `src/rulesets/dnd35e/cartridge/dnd35e_passive_aura_helper.ts`**:
-   - Add `excludeSourceActorFromTargetGrants: z.boolean().default(false)` to `DnD35PassiveAuraSchema`.
-   - In `collectPassiveAuraContributions`, when `aura.excludeSourceActorFromTargetGrants === true` and `mod.target === 'target_grants_attacker_attack_bonus' || mod.target === 'target_grants_attacker_damage_bonus'`, attach `excludeSourceEntityId: sourceId` on the emitted `StatModifier` (already honored by `resolveTargetGrantedAttackAndDamageBonuses`!).
-2. **`src/rulesets/dnd35e/types/system/base_system.types.ts` (or `effect_system.types.ts`) & `src/rulesets/dnd35e/cartridge/dnd35e_dag_adapter.ts`**:
-   - Add optional `condition: DnD35ModifierTagConditionSchema.optional()` on `DnD35DamageReductionSchema` (so `supreme_blade_parry` can gate `DR 5/—` on `selfTagsNone: ["condition:flat_footed"]` and `selfTagsAny: ["weapon:proficient", "trait:unarmed_strike_armed"]`).
-   - In `dnd35e_dag_adapter.ts`, collect `stanceDef.stanceProfile?.effectBundle?.damageReduction` (evaluating `dr.condition` against `mergedSelfTags` if present) into `stanceDrEntries` and include them in `mergedTempDr`!
-   - Also emit `weapon:proficient` in `semantic_tags_context.ts` when the actor's equipped main-hand weapon is proficient (or unarmed + Improved Unarmed Strike via `trait:unarmed_strike_armed`).
-3. **`src/rulesets/dnd35e/combat/strike_declarative_rider_apply.ts` & `src/rulesets/dnd35e/types/system/effect_system.types.ts`**:
-   - On `apply_status_bundle` in `DnD35WeaponStrikeRiderSchema`:
-     - Add `triggerOnMiss: z.boolean().default(false)` (wired in `combat_exchange_pipeline.ts` so `steely_strike` applies its attacker debuff even on a miss!).
-     - Fix `excludeSourceActorFromTargetGrants` when `rider.target === 'attacker'`: set `excludeSourceEntityId: defenderId` (instead of `attackerId`) so `steely_strike` grants `+4` attack to all opponents **other than** the struck defender!
-     - Add `suppressTargetAoOImmediately: z.boolean().default(false)` and `oncePerEncounterPerTarget: z.boolean().default(false)` (wired in `strike_declarative_rider_apply.ts`: when `suppressTargetAoOImmediately` is true, immediately zero `defender.actionBudget.aooRemaining = 0` just like `suppress_aoo`; when `oncePerEncounterPerTarget` is true, check & apply an encounter-scoped immunity tag status `immune_rider:<rider.id>` on `StatusEffectsComponent` with duration `100` rounds / cleared on rest!).
+### Cluster B3 — Setting Sun Throw Ladder (`opposed_trip_throw` Extensions + Multi-Move Throw)
+1. **Extend `opposed_trip_throw` (`effect_system.types.ts`, `strike_declarative_rider_apply.ts`)**:
+   - Add optional fields:
+     - `throwDamageDice: z.string().optional()` (e.g. `"2d6"`, `"4d6"`, `"6d6"`, `"8d6"`)
+     - `extraDistanceFtPerMarginStep: z.number().int().nonnegative().optional()` (5 ft per 5 pts margin)
+     - `extraDamageDicePerMarginStep: z.string().optional()` (`"1d6"` per 5 pts margin for `tornado_throw`)
+     - `lineCollisionDamageDice: z.string().optional()` (60-ft line throw hitting all creatures along line for `ballista_throw`)
+     - `secondaryTargetCollision: z.object({ damageDice: z.string(), saveType: DnD35SaveTypeSchema.default('ref'), saveDcAbility: z.enum(['str', 'dex']).default('str'), applyProneOnFail: z.boolean().default(true) }).optional()` (`comet_throw`)
+     - `ignoreOccupiedSquaresOnThrow: z.boolean().default(false)` (throw over/through occupied squares to nearest open square at distance)
+   - Wire all 6 fields inside `strike_declarative_rider_apply.ts` (`tripThrows` loop), computing `margin = Math.max(0, attackerRoll - defenderRoll)` and `marginSteps = Math.floor(margin / 5)`. Unlocks `devastating_throw`, `comet_throw`, `soaring_throw`, `ballista_throw`.
+2. **`multiMoveThrow` strike profile (`maneuver_system.types.ts`, `maneuver_strike_unit.ts`)**:
+   - Add optional `multiMoveThrow: z.object({ maxSpeedMultiplier: z.number().positive().default(2), stepIntervalFt: z.number().int().positive().default(10), tripBonusPer5FtMoved: z.number().int().default(2) }).optional()` on `DnD35ManeuverStrikeProfileSchema`.
+   - Moves actor toward `targetPos` (up to `2×` land speed), executing an `opposed_trip_throw` touch attack against an adjacent hostile every `10 ft` moved with `+2` per `5 ft` moved. Unlocks `tornado_throw`.
 
-### Cluster P3 — Boost Duration `'encounter'` & Zero-Penalty Charge (`acPenalty: 0`)
-1. **`src/rulesets/dnd35e/types/system/maneuver_system.types.ts` & `src/rulesets/dnd35e/combat/maneuver_type_units.ts`**:
-   - Extend `DnD35ManeuverBoostProfileSchema.duration` to `z.enum(['end_of_turn', '1_round', 'encounter']).default('end_of_turn')`.
-   - In `executeBoostUnit`, map `'encounter'` → `'10 minutes'` (100 rounds, matching encounter-scoped status duration) so `moment_of_alacrity`'s `+20` initiative shift persists for the entire encounter.
-2. **`src/rulesets/dnd35e/combat/charge_resolver.ts`**:
-   - When `profileOverride?.acPenalty === 0` (e.g., *Bounding Assault*), do **not** apply the `-2 AC` penalty from `'charging'` (either apply a `charging_no_ac_penalty` variant or skip the `-2` AC modifier when `profile.acPenalty === 0`, while still keeping `stance:charge` / `condition:charging` tag for charge feats/triggers!).
+### Cluster B4 — Counter Trigger Windows & Redirect/Reflect Completion
+1. **4 New Reaction Trigger Windows (`actor_components.types.ts`, `maneuver_system.types.ts`, `DnD35eSheetAttacksCol.tsx`, `dnd35e_combat_adapter.ts`, `maneuver_counter_units.ts`)**:
+   - Add `'after_melee_hit'`, `'after_any_attack'`, `'on_enemy_charge_attack'`, `'before_incoming_aoo'` to `ImmediateReactionTrigger`, `DnD35CounterTriggerWindowSchema`, and `REACTION_TRIGGER_LABELS`.
+   - Wire triggers at their canonical combat sites:
+     - `'after_melee_hit'` in `combat_exchange_pipeline.ts` post-hit (`fire_riposte`).
+     - `'after_any_attack'` in `dnd35e_combat_adapter.ts` & `dnd35e_ranged_adapter.ts` post-attack (`leaping_flame`).
+     - `'on_enemy_charge_attack'` in `charge_resolver.ts` before charge strike (`counter_charge`).
+     - `'before_incoming_aoo'` in `dnd35e_combat_adapter.ts` before AoO strike (`feigned_opening`).
+2. **Counter Unit Completions (`maneuver_system.types.ts`, `maneuver_counter_registry.ts`, `maneuver_counter_units.ts`)**:
+   - `immediate_buff_or_effect`: add optional `selfAcBonus: z.number().int().optional()` (single-attack dodge AC bonus applied to `extraDefenderAcBonus`, unlocking `zephyr_dance`).
+   - `deflect_or_redirect_attack`: add `reflectDamageToAttacker: z.boolean().default(false)` (on opposed-roll win, applies attacker's own weapon damage to `attackerId` — unlocking `fools_strike`) and verify redirected target is within `attackerId`'s melee reach (`scorpion_parry`).
+   - `evade_step_or_teleport`: add `useActorSpeed: z.boolean().default(false)` and `evadeMode: 'into_vacated_square'` (stepping into foe's prior tile — unlocking `mirrored_pursuit` & `stalking_shadow`).
+   - Add `counter_charge` (`opposed_ability_push` counter kind: opposed Str/Dex with +4 size-based bonus; win negates charge + pushes foe 10 ft; loss grants foe +2 attack) and `feigned_opening` (`aoo_provoke_counter` counter kind: forces enemy to provoke AoO from self on miss or threatening allies on hit).
 
-### Cluster P4 — Strike Modes, Disarm Rider, First-Hit Cleave, Line Attack-Roll-DC & Weapon-Target Strikes
-1. **`two_highest_bab` & `adjacentOnly` (`maneuver_system.types.ts`, `dnd35e_melee_helpers.ts`, `maneuver_strike_modes.ts`)**:
-   - Add `'two_highest_bab'` to `attackRoutineMode` enum (`dnd35e_melee_helpers.ts`: duplicates the primary highest-BAB strike twice at full BAB).
-   - Add `adjacentOnly: z.boolean().default(false)` to `DnD35ManeuverStrikeProfileSchema` (`maneuver_strike_modes.ts`: filters `all_in_reach` targets to `measureFootprintDistanceFt <= 5`, used by `mithral_tornado` and `adamantine_hurricane`).
-2. **`opposed_disarm` weapon strike rider (`effect_system.types.ts`, `strike_declarative_rider_apply.ts`)**:
-   - Add `{ kind: 'opposed_disarm', id, checkBonus: 0, provokesAoO: false, noCounterDisarm: true, requireDamageDealt: true }` to `DnD35WeaponStrikeRiderSchema`.
-   - Execute in `strike_declarative_rider_apply.ts` only when `hit && (!rider.requireDamageDealt || damageDealt > 0)`, delegating opposed attack rolls directly to `resolveCombatManeuver({ maneuver: 'disarm', ... })` (`maneuvers_conditions.ts`) and dropping/unequipping the defender's main-hand weapon on success (never triggering counter-disarm when `noCounterDisarm: true`).
-3. **`on_first_melee_hit_free_attack_other_target` reactive trigger (`effect_system.types.ts`, `stance_reactive_units.ts`, `maneuver_system.types.ts`)**:
-   - Add `{ kind: 'on_first_melee_hit_free_attack_other_target', maxPerInitiation: 1 }` to `DnD35ReactiveCombatTriggerSchema` and allow optional `reactiveTriggers` on `DnD35ManeuverBoostProfileSchema` (collected alongside stance/strike reactive triggers in `stance_reactive_triggers.ts`).
-   - On the attacker's first melee hit while the boost is active, resolve 1 free single strike at highest BAB against a different threatened hostile target (`targetId !== defenderId`) and mark the boost latch consumed (via `TacticalDoctrineComponent.triggeredUsesThisRound`).
-4. **Line Attack-Roll-as-Reflex-DC Strike (`lightning_throw`) & Manufactured-Weapon Target Strike (`exorcism_of_steel`) (`maneuver_system.types.ts`, `maneuver_strike_unit.ts`)**:
-   - Add `aoeUseMeleeAttackRollAsReflexDc: z.boolean().default(false)` and `aoeIncludeFullWeaponDamage: z.boolean().default(false)` to `DnD35ManeuverStrikeProfileSchema`. In `executeAoEStrike`, when enabled: roll one melee attack roll (`1d20 + primaryStrike.attackBonus`) as the Reflex DC for every creature in the 30-ft line, and compute base damage from the equipped melee weapon's full damage (weapon dice + Str mod + flat/magic bonuses) + `aoeDamageDice` (`12d6`), Reflex half!
-   - Add `targetManufacturedWeaponOnly: z.boolean().default(false)` and `willHalfPenaltyBundle: z.object({ statusId, displayName, durationRounds, failedSaveModifiers, passedSaveModifiers }).optional()` to `DnD35ManeuverStrikeProfileSchema`: validates target holds a manufactured weapon (blocks against unarmed/natural-only creatures without expending maneuver — Rule #22!), resolves a weapon-strike roll without dealing HP damage to the wielder, and applies `failedSaveModifiers` (`-4` damage) or `passedSaveModifiers` (`-2` damage) based on the target's Will save (`DC = 10 + level + saveDcAbilityMod`)!
+### Cluster B5 — Stance Movement, Free-Hand & Reactive Hooks
+1. **Movement & Free-Hand Tags (`semantic_tags_context.ts`, `dnd35e_dag_adapter.ts`, `protocol_keys.constants.ts`)**:
+   - Emit `'wielding:free_hand'` in `semantic_tags_context.ts` when at least one `isHandWieldSlot(s)` has `equippedItem === null && !s.suppressed`.
+   - Support `movement_speed_fixed:land` in `dnd35e_dag_adapter.ts` (alongside `fly/swim/climb/burrow`).
+   - Add `CannotRun: 'cannot_run'` and `IgnoreStealthSpeedPenalty: 'ignore_stealth_speed_penalty'` to `DND35E_RULE_KEY`. Unlocks `balance_on_the_sky`, `step_of_the_dancing_moth`, `dance_of_the_spider`.
+2. **Stance Reactive Hooks (`effect_system.types.ts`, `stance_reactive_units.ts`, `combat_exchange_roll_phase.ts`, `dnd35e_combat_adapter.ts`)**:
+   - `on_miss_vs_self_free_step`: add optional `consumeAooBudget: z.boolean().default(false)` (checks & deducts `actionBudget.aooRemaining`, unlocking `shifting_defense`).
+   - Add `on_miss_chance_redirect` reactive trigger (`stance_reactive_units.ts` + miss-chance failure branch in `combat_exchange_roll_phase.ts`: redirects missed-by-concealment attack to another adjacent creature when not flat-footed, unlocking `ghostly_defense`).
+   - Add `on_stationary_full_attack_aoe` reactive trigger (`dnd35e_combat_adapter.ts` full-attack hook: when `distanceMovedThisRoundFt === 0`, deals `3d6` fire to adjacent enemies, unlocking `rising_phoenix`).
 
-### Cluster P5 — AoO-Provocation Counter Window & Real `deflect_or_redirect_attack`
-1. **`on_enemy_provokes_aoo` trigger window (`maneuver_system.types.ts`, `dnd35e_combat_adapter.ts`, `dnd35e_lifecycle_adapter.ts`)**:
-   - Add `'on_enemy_provokes_aoo'` to `DnD35CounterTriggerWindowSchema` and `ImmediateReactionTrigger` (`src/types/components/actor_components.types.ts` — generic Tier 1 trigger label).
-   - In the AoO provocation path (`dnd35e_combat_adapter.ts` `resolveMovementAoOs` / action AoO dispatch), for each threatening hostile actor when an enemy provokes an AoO, invoke `evaluateAttackMartialCounters({ triggerWindow: 'on_enemy_provokes_aoo', ... })` so `rapid_counter` triggers an immediate melee strike without consuming the actor's AoO!
-2. **Real `MARTIAL_COUNTER_UNITS.deflect_or_redirect_attack` (`maneuver_counter_registry.ts`, `maneuver_system.types.ts`, `combat_exchange_pipeline.ts`, `pending_reaction_resolver.ts`)**:
-   - Add optional `requireArmedMeleeAttack: z.boolean().default(false)`, `opposedAttackRoll: z.boolean().default(false)`, `redirectToAdjacentTarget: z.boolean().default(false)` on `DnD35ManeuverCounterProfileSchema`.
-   - In `MARTIAL_COUNTER_UNITS.deflect_or_redirect_attack`:
-     - `canTrigger`: verify `attackerId` is defined, and if `requireArmedMeleeAttack`, verify attacker has a wielded manufactured weapon (not natural/unarmed/touch).
-     - `execute`: when `opposedAttackRoll`, roll reactor's melee attack (`1d20 + resolveMeleeAttackBonus`) vs attacker's melee attack (`1d20 + attackerAttackBonus`); if reactor wins, set `attackNegated: true` and, when `redirectToAdjacentTarget`, locate another creature adjacent to the reactor (`!== reactorId && !== attackerId`) and return `redirectedToId` (or execute the redirected melee strike against that adjacent creature using the attacker's attack!).
+### Cluster B6 — Path-Movement Strikes & Fire Trails
+1. **`pathMoveStrike` (`maneuver_system.types.ts`, `maneuver_strike_unit.ts`)**:
+   - Add optional `pathMoveStrike: z.object({ maxSpeedMultiplier: z.number().positive().default(1), strikeAdjacentOnExit: z.boolean().default(false), preserveStealth: z.boolean().default(false), singleStrikeDuringMove: z.boolean().default(false) }).optional()`.
+   - Walks actor toward `targetPos` (up to `landSpeed * maxSpeedMultiplier`):
+     - `strikeAdjacentOnExit: true` (`desert_tempest`): executes 1 melee strike against each distinct hostile exited along the path.
+     - `singleStrikeDuringMove: true, preserveStealth: true` (`stalker_in_the_night`): moves to melee range of `targetEntityId`, strikes while preserving `StealthStanceState.isStealthed`, and completes remaining move.
+2. **`bendableGroundPath` & `enclosingTrailBurst` (`maneuver_system.types.ts`, `maneuver_strike_unit.ts`)**:
+   - `bendableGroundPath: z.boolean().optional()` (`firesnake`): routes a 60-ft ground-hugging path from actor toward `targetPos` (honoring difficult terrain movement cost), dealing `aoeDamageDice` (`6d6` fire, Ref half) once per creature on path.
+   - `enclosingTrailBurst: z.boolean().optional()` (`ring_of_fire`): moves up to `2×` speed around/enclosing target area and erupts `12d6` fire (Ref half) to enclosed creatures.
+3. **`chargeProfile.spawnTrailField` (`effect_system.types.ts`, `charge_resolver.ts`)**:
+   - Add optional `spawnTrailField: z.object({ fieldId: z.string(), durationRounds: z.number().int().positive().default(5), inSquareDamageDice: z.string().default('6d6'), adjacentDamageDice: z.string().default('3d6'), damageType: DnD35DamageTypeSchema.default('fire') }).optional()`.
+   - Spawns timed `FieldComponent` fire-wall tiles along every traversed charge tile (dismissible / replaced on re-initiation). Unlocks `salamander_charge`.
 
-### Cluster P6 — Immediate Ally Attack-or-Move Effect Unit & Coordinated Multi-Ally Charge
-1. **`ally_immediate_attack_or_move` effect unit (`spell_system.types.ts`, `spell_cast_units.ts`)**:
-   - Add `{ type: 'ally_immediate_attack_or_move', unitId, targetRole, excludeSelf: true, maxAllies: 8 }` to `DnD35SpellEffectUnitSchema` and `SPELL_EFFECT_UNIT_HANDLERS`.
-   - For each affected ally: if the ally currently threatens a hostile creature within melee reach, immediately execute 1 free melee attack at highest BAB (without spending an AoO, via `resolveDnD35eMeleeAttack` with `forceSingleStrike: true, skipActionBudgetCheck: true, skipOffTurnReactions: true`); otherwise credit `+1` move action onto the ally's `actionBudget` via `grantExtraActionToBudget(budget, 'move')`!
-2. **Coordinated Multi-Ally Charge (`effect_system.types.ts`, `charge_resolver.ts`)**:
-   - Add optional `coordinatedAlliesCharge: z.object({ allyRadiusFt: z.number().int().positive().default(30), allyBonusDamage: z.number().int().default(25), bonusAttackPerCharger: z.number().int().default(2), alliesNoAoO: z.boolean().default(true), dualHitStunRounds: z.number().int().positive().default(1) }).optional()` to `DnD35ChargeProfileSchema`.
-   - In `charge_resolver.ts`: when `profileOverride?.coordinatedAlliesCharge` is present:
-     - Find eligible conscious allies within `allyRadiusFt` (with an available immediate action and valid charge path to `targetId`, ignoring allied blockers on the charge path).
-     - Compute `totalChargers = 1 + chargingAllies.length` and grant `+(bonusAttackPerCharger * totalChargers)` attack bonus to the initiator and each charging ally.
-     - Execute initiator's charge (`+50` dmg, `noAoO`) + each charging ally's charge (`+25` dmg, `alliesNoAoO`, consuming their immediate action).
-     - If the target is hit by the initiator AND at least 1 charging ally, apply `stunned` for `dualHitStunRounds` (no save)!
+### Cluster B7 — Ephemeral Flanker Summon (`distracting_ember`)
+1. **`summon.ephemeralFlankerOnly` (`spell_system.types.ts`, `spell_cast_units.ts`)**:
+   - Add optional `ephemeralFlankerOnly: z.boolean().default(false)` on `summon` effect unit: spawns an allied Small fire elemental token (`duration: 1` round / cleared at end of caster's turn, threatens adjacent squares for flanking, `canAttack: false`, `aooRemaining: 0`). Unlocks `distracting_ember` without needing a full monster race sheet.
 
 ---
 
 ## 2. SPOC & Reuse Table (SPOC-First Ordering)
 
-| Operation / Concern | Canonical SPOC Unit (Reuse / Extend / Create) | Call Sites Routed Through It | Bypass / Duplication Prevented |
+| Operation / Concern | Canonical SPOC Unit | Call Sites Routed Through It | Duplication Prevented |
 | --- | --- | --- | --- |
-| Turn/HP semantic predicates | **Extend** `semantic_tags_context.ts` | `dnd35e_dag_adapter.ts`, `maneuver_initiation_helpers.ts`, `maneuver_counter_context.ts` | Zero ad-hoc HP/movement/kill checks in maneuver resolvers |
-| Melee reach with turn-only stat | **Extend** `resolveActorMeleeReachBand` (`footprint_resolver.ts`) | All melee attack, reach, and AoO checks | Zero parallel reach math for `dancing_blade_form` |
-| Stance Damage Reduction | **Extend** `dnd35e_dag_adapter.ts` (`mergedTempDr`) | All damage pipelines via `DnD35EntityData.temporaryDamageReductions` | Zero stance-only DR branches in damage resolution |
-| Free Disarm on hit | **Extend** `strike_declarative_rider_apply.ts` → **Reuse** `resolveCombatManeuver('disarm')` (`maneuvers_conditions.ts`) | All `opposed_disarm` riders | Zero duplicated disarm opposed-roll math |
-| Passive aura self-exclusion | **Extend** `collectPassiveAuraContributions` (`dnd35e_passive_aura_helper.ts`) → **Reuse** `resolveTargetGrantedAttackAndDamageBonuses` | `swarm_tactics` and any future ally-only target-debuff aura | Zero stance-ID checks in combat roll phase |
-| Deflect & redirect counter | **Complete** `MARTIAL_COUNTER_UNITS.deflect_or_redirect_attack` (`maneuver_counter_registry.ts`) | `maneuver_counter_units.ts`, `pending_reaction_resolver.ts` | Evicts stub; shared by `manticore_parry` + Batch 2 Setting Sun |
-| AoO-provoked counters | **Extend** `dnd35e_combat_adapter.ts` AoO provocation → **Reuse** `evaluateAttackMartialCounters` | Movement & action AoO provocation | Zero separate counter evaluator for `rapid_counter` |
-| Ally attack-or-move burst | **Extend** `SPELL_EFFECT_UNIT_HANDLERS` (`spell_cast_units.ts`) | `capability_effect_bridge.ts` (`clarion_call` + any spell/ability) | Zero maneuver-only boost executor |
-| Coordinated group charge | **Extend** `charge_resolver.ts` | `maneuver_strike_unit.ts` (`war_masters_charge`) | Reuses single charge geometry & strike pipeline |
-
-### Old-Brain Eviction
-- Evicts the unconditional stub in `MARTIAL_COUNTER_UNITS.deflect_or_redirect_attack` (`maneuver_counter_registry.ts:382`) with real opposed-attack-roll & adjacent-redirect logic.
+| Save-for-half ability damage | **Fix** `case 'ability_harm'` (`spell_cast_effects.ts`) | All spells & maneuvers (`bloodletting_strike`, `strength_draining_strike`, `five_shadow...`) | Zero maneuver-only ability-harm math |
+| Start-of-turn DoT ticking | **Extend** `ActiveStatusEffect` + `onDnD35eActorTurnStart` (`dnd35e_lifecycle_adapter.ts`) | `lingering_inferno` + any future burn/bleed/acid effect | Zero separate DoT ticker |
+| Setting Sun throw ladder | **Extend** `opposed_trip_throw` (`strike_declarative_rider_apply.ts`) | `mighty_throw`, `devastating_throw`, `comet_throw`, `soaring_throw`, `ballista_throw`, `tornado_throw` | One unified throw/margin/collision/line SPOC for all 6 throws |
+| Counter windows & redirect/reflect | **Extend** `MARTIAL_COUNTER_UNITS` (`maneuver_counter_registry.ts`) | `fire_riposte`, `leaping_flame`, `zephyr_dance`, `fools_strike`, `counter_charge`, `feigned_opening`, `mirrored_pursuit`, `stalking_shadow` | Zero scattered counter switches |
+| Target preconditions (`flat_footed`, living, `moved_15ft`) | **Extend** `maneuver_strike_unit.ts` / `maneuver_strike_modes.ts` (`targetCondition`) | `death_in_the_dark`, `hand_of_death`, `shadow_garrote`, `shadow_noose`, `devastating_throw` | Rule #22 Validate before commit across all targeted strikes |
+| Ranged touch & AoE strikes | **Extend** `maneuver_strike_modes.ts` / `maneuver_strike_unit.ts` | `fan_the_flames`, `shadow_garrote`, `shadow_noose`, `death_mark`, `firesnake`, `ring_of_fire` | Zero parallel AoE or ranged-touch executors |
 
 ---
 
 ## 3. Declarative Purity, Generic Mechanism & Canonical Schema Audit
 
-| Behavior | Rejected Shortcut | Chosen Generic Mechanism | Passes "New Content Mod" Litmus Test? |
-| --- | --- | --- | --- |
-| HP ≤ 50% / Moved ≥ 10 ft / Dropped foe gates | `if (maneuverId === 'iron_heart_endurance')` | Generic semantic tags (`self:below_half_hp`, `self:moved_10ft_this_turn`, `self:dropped_foe_this_turn`, `self:on_turn`) + `initiationCondition` / `condition` | **Yes** |
-| Turn-only +5 ft reach (`dancing_blade_form`) | Hardcoded stance check in reach check | `DND35E_STAT_TARGET.MeleeReachFt` `StatModifier` gated on `selfTagsAny: ["self:on_turn"]` | **Yes** |
-| Non-flat-footed DR (`supreme_blade_parry`) | Special stance DR branch | `stanceProfile.effectBundle.damageReduction` with `condition` tag filter | **Yes** |
-| Free disarm (`disarming_strike`) | Custom strike branch | `opposed_disarm` discriminated union variant on `DnD35WeaponStrikeRiderSchema` | **Yes** |
-| Dual highest-BAB adjacent cleave (`adamantine_hurricane`) | Special maneuver handler | `attackRoutineMode: 'two_highest_bab'` + `adjacentOnly: true` | **Yes** |
-| Line attack-roll Reflex DC (`lightning_throw`) | Custom line resolver | `aoeUseMeleeAttackRollAsReflexDc` + `aoeIncludeFullWeaponDamage` on `DnD35ManeuverStrikeProfileSchema` | **Yes** |
-| Weapon-target Will-half penalty (`exorcism_of_steel`) | Custom strike branch | `targetManufacturedWeaponOnly` + `willHalfPenaltyBundle` on `DnD35ManeuverStrikeProfileSchema` | **Yes** |
-| Encounter boost duration (`moment_of_alacrity`) | Hardcoded spell duration override | `duration: 'encounter'` on `DnD35ManeuverBoostProfileSchema` | **Yes** |
-| AoO-provocation counter (`rapid_counter`) | Special AoO hook for ID | `'on_enemy_provokes_aoo'` on `DnD35CounterTriggerWindowSchema` | **Yes** |
-| Coordinated group charge (`war_masters_charge`) | Dedicated maneuver function | `coordinatedAlliesCharge` on `DnD35ChargeProfileSchema` | **Yes** |
+- Zero content-ID branches across all 64 new JSONs and all B1–B7 engine extensions.
+- Every new field on `DnD35ManeuverStrikeProfileSchema`, `DnD35ManeuverBoostProfileSchema`, `DnD35ManeuverCounterProfileSchema`, `DnD35WeaponStrikeRiderSchema`, `DnD35ChargeProfileSchema`, `DnD35ReactiveCombatTriggerSchema`, and `DnD35SpellEffectUnitSchema` is optional with safe backward-compatible defaults and passes the **"New Content Mod" Litmus Test**.
+- `searing_blade.json` authored with `actionCost: "swift"` per confirmed user ruling.
+- 3 existing JSONs polished cleanly: `child_of_shadow.json` (gated on `self:moved_10ft_this_turn`), `flame_s_blessing.json` (`descriptors: ["fire"]`), `hatchlings_flame.json` (`saveDcAbility: "wis"`).
 
 ---
 
 ## 4. Cascading Effects & Dependency Check
 
-- **Downward Dependencies (`lint:arch`):**
-  - Only 1 tiny Tier 1 type addition: `'on_enemy_provokes_aoo'` appended to `ImmediateReactionTrigger` in `src/types/components/actor_components.types.ts` (completely ruleset-agnostic tactical reaction trigger alongside `'before_melee_attack'` and `'on_enemy_adjacent_move'`).
-  - All other schema and runtime edits stay strictly within Tier 2 (`src/rulesets/dnd35e/*`) and Tier 3 (`public/data/rulesets/dnd35e/maneuvers/*.json`).
-- **Lateral & Parity Updates:**
-  - Register all 53 new IDs in `src/rulesets/dnd35e/system_content_maneuver_ids.ts` (bringing total from `28` → `81` maneuvers!).
-  - Regenerate content parity baseline/report if required by `[5d/8] lint:parity` (`bun scripts/audit-content-parity.ts --write` / check 0 findings!).
-  - Update `docs/MILESTONES.md` (check off Task 255.1b-1), `docs/ssot/ssot_dnd35e.json` (if any new `.ts` files are created — we expect 0 new `.ts` files, only extensions to existing SPOCs!), regenerate `docs/SSOT_*.md` and primitive fingerprints.
+- **Tier 1 Console (`actor_components.types.ts`):** Only 4 ruleset-agnostic reaction trigger labels (`after_melee_hit`, `after_any_attack`, `on_enemy_charge_attack`, `before_incoming_aoo`) + 2 optional JSON-serializable fields (`ongoingDamageDice`, `ongoingDamageType`) on `ActiveStatusEffect`. Zero Tier 2 imports (`lint:arch` 100% clean).
+- **Content Parity (`scripts/audit-content-parity/ruleset_checks.ts`):** Ensure all new `strikeProfile`/`boostProfile`/`counterProfile`/`stanceProfile` fields are recognized as wired mechanics so `[5d/8] lint:parity` reports **0 blocking findings** across all **1,966** files (`1,902 + 64`).
+- **Existing Test Check:** Verify `tests/dnd35e/m221c_batch6_feats_senses_stances.test.ts` with `child_of_shadow.json` gated on `self:moved_10ft_this_turn` (update test if it checks stationary concealment).
 
 ---
 
 ## 5. Authentic Live-Pipeline Test Strategy
 
-Create a new live-pipeline test file `tests/dnd35e/m255_1b_1_core_martial_trio.test.ts` exercising real character creation (`applyCharacterCreationToPlayer` / real Warblade + Swordsage + Crusader actors), real equipment, and live `executeDnD35eManeuverInitiation` / `resolveDnD35eMeleeAttack` / `resolveActorSavingThrow` / `onDnD35eActorMovementStep` pipelines across 6 focused test clusters:
-1. **Catalog & Schema Integrity (all 53 new JSONs + 10 existing):** Verifies all 63 Iron Heart / Diamond Mind / White Raven entries load cleanly from disk via `getDnD35SystemContent`, conform to `DnD35ManeuverDefinitionSchema`, match exact compendium disciplines/levels/types/prerequisites, and have zero orphaned or missing IDs.
-2. **P1 & P2 Live Tests:** `iron_heart_endurance` blocked above 50% HP and heals `2 × IL` at ≤ 50% HP; `absolute_steel` grants `+10 ft` speed and `+2` dodge AC only after moving ≥ 10 ft; `dancing_blade_form` grants `+5 ft` reach on-turn only (not off-turn AoOs); `supreme_blade_parry` grants `DR 5/—` when proficient & not flat-footed (suppressed when flat-footed); `swarm_tactics` gives `+5` attack to allies against adjacent foe without boosting the stance bearer; `steely_strike` applies `+4` attack to other enemies even on miss while excluding struck foe; `covering_strike` suppresses target AoOs immediately on hit and enforces 1/encounter/target immunity.
-3. **P3 & Diamond Mind Live Tests:** `moment_of_alacrity` persists `+20` initiative beyond 1 round; `bounding_assault` charges with `+2` attack and `0` AC penalty; `action_before_thought` / `mind_over_body` replace Ref/Fort saves with Concentration (no nat-1 fail); `emerald_razor` resolves touch AC; `insightful_strike` / `insightful_strike_greater` replace damage with 1×/2× Concentration; `ruby_nightmare_blade` / `diamond_nightmare_blade` apply 2×/4× damage; `pearl_of_black_doubt` stacks `+2` dodge AC on misses; `stance_of_alacrity` grants 1 free counter/round via Contract C; `time_stands_still` & `avalanche_of_blades` & `quicksilver_motion` & `diamond_defense` & `mind_strike` & `disrupting_blow` & `hearing_the_air`.
-4. **P4 & Iron Heart Live Tests:** `disarming_strike` triggers free disarm on damaging hit (skipped on 0-damage DR block); `adamantine_hurricane` makes 2 highest-BAB attacks at `+4` vs adjacent foes only; `mithral_tornado` hits adjacent foes at `+2`; `finishing_move` deals exact `+4d6` / `+6d6` / `+14d6` across full/wounded/≤50% HP; `scything_blade` grants 1 free attack vs another foe on first hit only; `lightning_throw` uses melee attack roll as Reflex DC across 30-ft line with full weapon damage + `12d6`; `exorcism_of_steel` rejects unarmed/natural-only targets without expending maneuver and applies `-4` (or `-2` on Will save) melee damage penalty; `iron_heart_surge`, `iron_heart_focus`, `lightning_recovery`, `steel_wind`, `dazing_strike`, `strike_of_perfect_clarity`.
-5. **P5 Counter Live Tests:** `rapid_counter` fires on `on_enemy_provokes_aoo` without spending the actor's AoO; `manticore_parry` rolls opposed melee attack and deflects/redirects an armed melee attack onto an adjacent creature (skipping natural/unarmed attacks).
-6. **P6 & White Raven Live Tests:** `lions_roar` & `clarion_call` require `self:dropped_foe_this_turn` (blocked before kill, succeed after kill); `clarion_call` grants immediate melee attack to allies in reach and extra move action to allies out of reach; `war_masters_charge` executes coordinated multi-ally charge (`+50` / `+25` dmg, `+2 × chargers` attack, no AoO, dual-hit stun); `press_the_advantage` grants 2nd 5-ft step via Contract C; `white_raven_tactics`, `order_forged_from_chaos`, `tactical_strike`, `tactics_of_the_wolf`, `flanking_maneuver`, `swarming_assault`, `battle_leaders_charge`, `war_leaders_charge`, `white_raven_hammer` (full 1-round stun, no save).
+Create `tests/dnd35e/m255_1b_2_elemental_shadow_trio.test.ts` with 7 focused live-pipeline test clusters using real `createLiveDnD35eActor` + `executeDnD35eManeuverInitiation` + `resolveDnD35eMeleeAttack` + `onDnD35eActorTurnStart`:
+1. **Catalog & Schema Integrity (all 72 Desert Wind, Shadow Hand & Setting Sun entries):** Verifies all 27 Desert Wind, 25 Shadow Hand, and 20 Setting Sun entries load cleanly from disk, pass `DnD35ManeuverDefinitionSchema`, and verify `searing_blade` is `swift` and `child_of_shadow` requires `self:moved_10ft_this_turn`.
+2. **B1 Live Tests:** `bloodletting_strike` / `strength_draining_strike` save-for-half ability damage; `death_in_the_dark` / `hand_of_death` / `shadow_garrote` / `shadow_noose` `targetCondition` Rule #22 rejection & untyped ranged touch; `ghost_blade` flat-footed strike; `burning_brand` fire conversion + reach; `flashing_sun` extra full-BAB attack; `hydra_slaying_strike` `suppress_full_attack`; `lingering_inferno` start-of-turn burn DoT ticking.
+3. **B2 Live Tests:** `enervating_shadow_strike` negative levels + 5 temp HP/level to caster; `five_shadow_creeping_ice_enervation_strike` multi-unit random effect table; `death_mark` size-scaled `postHitAoe` radius; `shadow_blade_technique` dual-d20 cold bonus.
+4. **B3 Setting Sun Throw Ladder Live Tests:** `devastating_throw` (`self:moved_15ft_this_turn` gate + 2d6 + margin), `comet_throw` (4d6 + secondary target collision), `soaring_throw` (20 ft + 8d6), `ballista_throw` (60-ft line 6d6), `tornado_throw` (multi-move throw).
+5. **B4 Counter Live Tests:** `fire_riposte` (`after_melee_hit` 4d6 touch), `leaping_flame` (`after_any_attack` teleport adjacent), `zephyr_dance` (`+4` single-attack dodge AC), `fools_strike` (reflect damage to attacker), `counter_charge` (opposed Str/Dex push), `feigned_opening` (incoming AoO counter), `mirrored_pursuit` & `stalking_shadow`.
+6. **B5 Stance Live Tests:** `holocaust_cloak` (unlimited adjacent fire retaliation), `fiery_assault`, `balance_on_the_sky` (`wielding:free_hand`), `step_of_the_dancing_moth` (`movement_speed_fixed:land` 20 ft), `shifting_defense` (AoO-budget-consuming 5-ft step), `ghostly_defense` (miss-chance redirect), `rising_phoenix` (stationary full-attack 3d6 fire).
+7. **B6 & B7 Live Tests:** `desert_tempest`, `stalker_in_the_night` (stealth preserved), `firesnake`, `ring_of_fire`, `salamander_charge` (5-rd fire-wall trail), `distracting_ember` (ephemeral flanker summon), plus `shadow_jaunt`/`shadow_stride`/`shadow_blink`, `cloak_of_deception`, `one_with_shadow`, `clever_positioning`, `giant_killing_style`, `inferno_blast`.
 
 ---
 
 ## 6. Task-Specific Planning Considerations *(Self-Extending)*
 
-1. **`combat_exchange_pipeline.ts` Ordering for `self:dropped_foe_this_turn`:**
-   - *Trap:* Damage in D&D 3.5e is queued via `damageQueue` and applied in `processDnD35eDamage`; checking `defender.hp < 0` *before* `processDnD35eDamage` would miss the kill!
-   - *Resolution:* Set `actionBudget.droppedFoeThisTurn = true` inside `processDnD35eDamage` (or the `on_drop_foe` hook in `dnd35e_combat_adapter.ts` right where `evaluateOnDropFoeStanceTriggers` already fires when `prevHp >= 0 && newHp < 0`!) — guaranteed single point of truth!
-2. **`steely_strike` Miss Handling Without Double-Triggering on Hit:**
-   - *Trap:* If `apply_status_bundle` with `triggerOnMiss: true` runs on BOTH the hit path and the miss path, a hit could apply it twice.
-   - *Resolution:* Call `applyMissOnlyDeclarativeWeaponRiders` strictly in the `!hit` branch of `combat_exchange_pipeline.ts`, keeping the existing `hit` path untouched!
-3. **`absolute_steel` Movement Persistence Until Next Turn Start:**
-   - *Trap:* If `actionBudget.distanceMovedThisRoundFt` were cleared at end-of-turn instead of next-turn start, the `+2` dodge AC would vanish during enemies' turns!
-   - *Resolution:* Verify `action_budget_hydration.ts` only resets `distanceMovedThisRoundFt` at the start of the actor's **next** turn; therefore `distanceMovedThisRoundFt >= 10` naturally stays active throughout enemies' turns until the actor's next turn starts!
-4. **`lightning_throw` Weapon Return Without Leaving Weapon Permanently Unequipped:**
-   - *Trap:* Dropping the weapon onto the end-of-line tile could lose the weapon if combat ends before end-of-round.
-   - *Resolution:* Per RAW *"At the end of your turn, the weapon returns to your hand"*, resolve the 30-ft line throw without permanently stripping the equipped weapon slot (optionally logging the throw-and-return in the combat log and checking that the actor is wielding a melee weapon in Validate step).
-5. **Preventing File Size Bloat (`AGENTS.md` §8 ~250-line rule):**
-   - *Trap:* Adding P4/P5/P6 logic to already-large files (`maneuver_strike_unit.ts`, `charge_resolver.ts`, `spell_cast_units.ts`) could push them further past guideline sizes.
-   - *Resolution:* Keep every extension compact and helper-factored (or extract a small dedicated helper if any section exceeds ~40 lines, registering any new file in `ssot_dnd35e.json`).
+1. **`executeAoEStrike` Self-Exclusion on `blistering_flourish` & `inferno_blast`:**
+   - *Trap:* Both maneuvers are `range: "personal"`, `aoeShape: "burst"`, centered on the initiator, and explicitly state the initiator is unharmed.
+   - *Resolution:* Verify `executeAoEStrike` in `maneuver_strike_unit.ts` always excludes `actorId` from burst targets!
+2. **`ability_harm` Save-for-Half Regression Safety:**
+   - *Trap:* Fixing `spell_cast_effects.ts:1244` affects existing spells with `ability_harm` + `saveEffect: 'half' | 'partial'`.
+   - *Resolution:* Halving on a successful save is strictly RAW in D&D 3.5e; run the full spell test suite to confirm 0 regressions.
+3. **`child_of_shadow.json` Live Test Compatibility:**
+   - *Trap:* `m221c_batch6_feats_senses_stances.test.ts` tests `child_of_shadow` directly.
+   - *Resolution:* Inspect lines 610-660 of that test when updating `child_of_shadow.json` and ensure the test moves ≥10 ft (or verifies both stationary = 0% and moved ≥10 ft = 20% concealment!).
+4. **Preventing File Size Bloat & Circular Imports (`lint:arch`):**
+   - *Trap:* Adding B6 path-movement strikes to `maneuver_strike_unit.ts` could push it over maintainability limits or introduce cycles with `movement_displacement.ts` / `field.system.ts`.
+   - *Resolution:* Extract path-movement strike helpers cleanly into `maneuver_strike_modes.ts` (or a small dedicated leaf helper registered in `ssot_dnd35e.json` if needed) and verify `depcruise` with 0 violations.
+5. **`settlement_demographics_cohorts.test.ts` 15s Timeout Margin:**
+   - *Trap:* Adding 64 more JSONs increases full-campaign validation time slightly under parallel test load.
+   - *Resolution:* Verify `.\verify.bat` completes cleanly with all 8/8 stages passing!
 
 ---
 
-## 7. Complete 53-Entry Manifest (Tier 3 JSONs)
+## 7. Complete 64-Entry Authoring Manifest
 
-- **Diamond Mind (19):** `action_before_thought`, `avalanche_of_blades`, `bounding_assault`, `diamond_defense`, `diamond_nightmare_blade`, `disrupting_blow`, `emerald_razor`, `hearing_the_air`, `insightful_strike`, `insightful_strike_greater`, `mind_over_body`, `mind_strike`, `moment_of_alacrity`, `pearl_of_black_doubt`, `quicksilver_motion`, `rapid_counter`, `ruby_nightmare_blade`, `stance_of_alacrity`, `time_stands_still`.
-- **Iron Heart (19):** `absolute_steel`, `adamantine_hurricane`, `dancing_blade_form`, `dazing_strike`, `disarming_strike`, `exorcism_of_steel`, `finishing_move`, `iron_heart_endurance`, `iron_heart_focus`, `iron_heart_surge`, `lightning_recovery`, `lightning_throw`, `manticore_parry`, `mithral_tornado`, `scything_blade`, `steel_wind`, `steely_strike`, `strike_of_perfect_clarity`, `supreme_blade_parry`.
-- **White Raven (15):** `battle_leaders_charge`, `clarion_call`, `covering_strike`, `flanking_maneuver`, `lions_roar`, `order_forged_from_chaos`, `press_the_advantage`, `swarm_tactics`, `swarming_assault`, `tactical_strike`, `tactics_of_the_wolf`, `war_leaders_charge`, `war_masters_charge`, `white_raven_hammer`, `white_raven_tactics`.
+- **Desert Wind (24):** `blistering_flourish`, `burning_brand`, `death_mark`, `desert_tempest`, `distracting_ember`, `dragons_flame`, `fan_the_flames`, `fiery_assault`, `fire_riposte`, `firesnake`, `flashing_sun`, `holocaust_cloak`, `inferno_blade`, `inferno_blast`, `leaping_flame`, `lingering_inferno`, `ring_of_fire`, `rising_phoenix`, `salamander_charge`, `searing_blade` (`swift`), `searing_charge`, `wind_stride`, `wyrms_flame`, `zephyr_dance`.
+- **Shadow Hand (22):** `balance_on_the_sky`, `bloodletting_strike`, `clinging_shadow_strike`, `cloak_of_deception`, `dance_of_the_spider`, `death_in_the_dark`, `drain_vitality`, `enervating_shadow_strike`, `five_shadow_creeping_ice_enervation_strike`, `ghost_blade`, `hand_of_death`, `obscuring_shadow_veil`, `one_with_shadow`, `shadow_blade_technique`, `shadow_blink`, `shadow_garrote`, `shadow_jaunt`, `shadow_noose`, `shadow_stride`, `stalker_in_the_night`, `step_of_the_dancing_moth`, `strength_draining_strike`.
+- **Setting Sun (18):** `baffling_defense`, `ballista_throw`, `clever_positioning`, `comet_throw`, `counter_charge`, `devastating_throw`, `feigned_opening`, `fools_strike`, `ghostly_defense`, `giant_killing_style`, `hydra_slaying_strike`, `mirrored_pursuit`, `scorpion_parry`, `shifting_defense`, `soaring_throw`, `stalking_shadow`, `strike_of_the_broken_shield`, `tornado_throw`.
+- **Existing JSON Polishes (3):** `child_of_shadow.json`, `flame_s_blessing.json`, `hatchlings_flame.json`.
 
 ---
 
 ## 8. Step-by-Step Execution Order
 
-1. **Step 1 — Schema & Protocol Keys Foundation (P1–P6 Schemas):** Update `actor_components.types.ts`, `protocol_keys.constants.ts`, `dnd35e.types.ts`, `base_system.types.ts`, `effect_system.types.ts`, `maneuver_system.types.ts`, `spell_system.types.ts`.
-2. **Step 2 — Parallel Engine Wiring (3 independent tracks via subagents):**
-   - *Track A (P1 + P2 + P3):* `semantic_tags_context.ts`, `footprint_resolver.ts`, `dnd35e_dag_adapter.ts`, `dnd35e_passive_aura_helper.ts`, `strike_declarative_rider_apply.ts`, `combat_exchange_pipeline.ts`, `dnd35e_combat_adapter.ts` (`droppedFoeThisTurn`), `maneuver_type_units.ts` (`'encounter'`), `charge_resolver.ts` (`acPenalty: 0`).
-   - *Track B (P4):* `dnd35e_melee_helpers.ts` (`two_highest_bab`), `maneuver_strike_modes.ts` (`adjacentOnly`), `strike_declarative_rider_apply.ts` (`opposed_disarm`), `stance_reactive_units.ts` + `stance_reactive_triggers.ts` (`on_first_melee_hit_free_attack_other_target`), `maneuver_strike_unit.ts` (`lightning_throw` + `exorcism_of_steel`).
-   - *Track C (P5 + P6):* `dnd35e_combat_adapter.ts` (`on_enemy_provokes_aoo`), `maneuver_counter_registry.ts` + `maneuver_counter_units.ts` + `pending_reaction_resolver.ts` (`deflect_or_redirect_attack`), `spell_cast_units.ts` (`ally_immediate_attack_or_move`), `charge_resolver.ts` (`coordinatedAlliesCharge`).
-3. **Step 3 — Parallel 53-JSON Authoring (3 independent discipline subagents):**
-   - *Diamond Mind* (19 JSONs), *Iron Heart* (19 JSONs), *White Raven* (15 JSONs) + update `system_content_maneuver_ids.ts`.
-4. **Step 4 — Live-Pipeline Test Suite (`m255_1b_1_core_martial_trio.test.ts`):** Author and run all 6 test clusters.
-5. **Step 5 — Parity, SSOT Sync, Milestones & 8-Stage `.\verify.bat`:** Format, regenerate SSOT docs + primitive fingerprints + content parity baseline/report, check off Task 255.1b-1 in `docs/MILESTONES.md`, and pass all 8/8 stages of `.\verify.bat` with 0 errors.
+1. **Step 1 — Schemas & Protocol Keys Foundation (B1–B7 Schemas):** Update `actor_components.types.ts`, `protocol_keys.constants.ts`, `effect_system.types.ts`, `maneuver_system.types.ts`, `spell_system.types.ts`.
+2. **Step 2 — Parallel Engine Wiring (4 disjoint tracks via subagents):**
+   - *Track A (B1 + B5 tags/DAG/DoT):* `semantic_tags_context.ts`, `dnd35e_dag_adapter.ts`, `dnd35e_lifecycle_adapter.ts`, `dnd35e_melee_helpers.ts`, `capability_status_source.ts`, `strike_on_hit_damage.ts`, `combat_exchange_roll_phase.ts`.
+   - *Track B (B2 + B7 spell/effect units):* `spell_cast_effects.ts`, `spell_cast_units.ts`.
+   - *Track C (B3 + B6 strikes/throws/charge trails):* `strike_declarative_rider_apply.ts`, `maneuver_strike_modes.ts`, `maneuver_strike_unit.ts`, `charge_resolver.ts`.
+   - *Track D (B4 + B5 counters/stances/combat hooks):* `maneuver_counter_registry.ts`, `maneuver_counter_units.ts`, `dnd35e_combat_adapter.ts`, `combat_exchange_pipeline.ts`, `stance_reactive_units.ts`, `DnD35eSheetAttacksCol.tsx`.
+3. **Step 3 — Parallel 64-JSON Authoring + 3 Polishes (3 disjoint discipline subagents):**
+   - *Desert Wind* (24 + 2 polishes), *Shadow Hand* (22 + 1 polish), *Setting Sun* (18) + update `system_content_maneuver_ids.ts` (`81` → `145`).
+4. **Step 4 — Live-Pipeline Test Suite (`m255_1b_2_elemental_shadow_trio.test.ts`):** Author and run all 7 clusters + check `m221c_batch6_feats_senses_stances.test.ts`.
+5. **Step 5 — Parity, SSOT Sync, Milestones & 8-Stage `.\verify.bat`:** Update `ruleset_checks.ts` if needed, regenerate `CONTENT_PARITY_REPORT.md` / `content_parity_baseline.json` (`1,966` files, 0 blocking), update `audit_content_parity.test.ts`, check off Task 255.1b-2 in `docs/MILESTONES.md`, sync SSOT & primitive fingerprints, and pass all 8/8 stages of `.\verify.bat`.

@@ -557,6 +557,7 @@ export const DND35E_RULE_KEY = {
   SwimSpeedFromLandMultiplier: 'movement_speed_from_land:swim',
   ClimbSpeedFromLandMultiplier: 'movement_speed_from_land:climb',
   BurrowSpeedFromLandMultiplier: 'movement_speed_from_land:burrow',
+  LandSpeedFixed: 'movement_speed_fixed:land',
   FlySpeedFixed: 'movement_speed_fixed:fly',
   SwimSpeedFixed: 'movement_speed_fixed:swim',
   ClimbSpeedFixed: 'movement_speed_fixed:climb',
@@ -615,7 +616,10 @@ export const DND35E_RULE_KEY = {
   SplitDamageWithCaster: 'split_damage_with_caster',
   FiveFootStepProvokesAoo: 'five_foot_step_provokes_aoo',
   ExplodingMaxDamageDice: 'exploding_max_damage_dice',
-  LethalSaveSurviveAt1Hp: 'lethal_save_survive_at_1hp'
+  LethalSaveSurviveAt1Hp: 'lethal_save_survive_at_1hp',
+  SuppressFullAttack: 'suppress_full_attack',
+  CannotRun: 'cannot_run',
+  IgnoreStealthSpeedPenalty: 'ignore_stealth_speed_penalty'
 } as const;
 
 /** Canonical D&D 3.5e actor ground/terrain occupation semantic tags (`terrain:*`). */

@@ -1,0 +1,45 @@
+{
+  "tornado_throw": {
+    "id": "tornado_throw",
+    "name": "Tornado Throw",
+    "sourceOrigin": "non_srd",
+    "discipline": "setting_sun",
+    "level": 9,
+    "maneuverType": "strike",
+    "classification": "ex",
+    "actionCost": "full_round",
+    "range": "melee_attack",
+    "description": "Move up to twice your speed, attempting a touch attack and opposed trip (+2 per 5 ft moved this turn, Str or Dex) after every 10 feet moved to throw foes 10 feet (+5 ft per 5 margin) prone for 2d6 (+1d6 per 5 margin) damage (Tome of Battle p. 75).",
+    "prerequisites": {
+      "type": "min_discipline_maneuvers",
+      "discipline": "setting_sun",
+      "minCount": 5
+    },
+    "strikeProfile": {
+      "bypassesAllDrAndHardness": false,
+      "allowStructuralTarget": false,
+      "touchAttackOnly": true,
+      "dealsNoHpDamage": true,
+      "multiMoveThrow": {
+        "maxSpeedMultiplier": 2,
+        "stepIntervalFt": 10,
+        "tripBonusPer5FtMoved": 2
+      },
+      "weaponStrikeRiders": [
+        {
+          "kind": "opposed_trip_throw",
+          "id": "tt_throw",
+          "checkBonus": 0,
+          "allowDexForCheck": true,
+          "throwDistanceFt": 10,
+          "extraDistanceFtPerMarginStep": 5,
+          "throwDamageDice": "2d6",
+          "extraDamageDicePerMarginStep": "1d6",
+          "applyProne": true,
+          "provokesAoO": false,
+          "ignoreOccupiedSquaresOnThrow": true
+        }
+      ]
+    }
+  }
+}

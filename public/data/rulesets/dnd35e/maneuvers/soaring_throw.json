@@ -1,0 +1,39 @@
+{
+  "soaring_throw": {
+    "id": "soaring_throw",
+    "name": "Soaring Throw",
+    "sourceOrigin": "non_srd",
+    "discipline": "setting_sun",
+    "level": 5,
+    "maneuverType": "strike",
+    "classification": "ex",
+    "actionCost": "standard",
+    "range": "touch",
+    "description": "Make a melee touch attack and opposed trip attempt (+4 bonus, Str or Dex) to throw a foe up to 20 feet (+5 ft per 5 margin) prone, dealing 8d6 damage (can throw through occupied squares without provoking AoOs) (Tome of Battle p. 74).",
+    "prerequisites": {
+      "type": "min_discipline_maneuvers",
+      "discipline": "setting_sun",
+      "minCount": 2
+    },
+    "strikeProfile": {
+      "bypassesAllDrAndHardness": false,
+      "allowStructuralTarget": false,
+      "touchAttackOnly": true,
+      "dealsNoHpDamage": true,
+      "weaponStrikeRiders": [
+        {
+          "kind": "opposed_trip_throw",
+          "id": "st_throw",
+          "checkBonus": 4,
+          "allowDexForCheck": true,
+          "throwDistanceFt": 20,
+          "extraDistanceFtPerMarginStep": 5,
+          "throwDamageDice": "8d6",
+          "applyProne": true,
+          "provokesAoO": false,
+          "ignoreOccupiedSquaresOnThrow": true
+        }
+      ]
+    }
+  }
+}

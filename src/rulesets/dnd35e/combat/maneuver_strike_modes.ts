@@ -8,6 +8,7 @@
 import { getComponent } from '../../../core/ecs/ecs_core.ts';
 import { resolveEntityDisplayName } from '../../../core/ecs/ecs_display.ts';
 import { addMessage, MessageLogCategory } from '../../../systems/message.system.ts';
+import { matchesEntityTagCondition } from '../../../systems/reaction.system.ts';
 import { expendTacticalDeckCard } from '../../../systems/tactical_deck.system.ts';
 import { ComponentType, type FighterComponent, type PositionComponent } from '../../../types/components.types.ts';
 import type { EntityId, GameState } from '../../../types/game-state.types.ts';
@@ -188,10 +189,17 @@ export function executeManeuverPostHitAoe(params: {
   const centerPos = getComponent(params.state, originEntityId, ComponentType.Position) as PositionComponent | undefined;
   if (!centerPos) return params.state;
 
+  const defenderSize =
+    postHitAoe.radiusFtByTargetSize !== undefined
+      ? evaluateDnD35eEntityDAG(params.state, centerTargetId)?.dagResult.effectiveSize
+      : undefined;
+  const effectiveRadiusFt =
+    (defenderSize !== undefined ? postHitAoe.radiusFtByTargetSize?.[defenderSize] : undefined) ?? postHitAoe.radiusFt;
+
   const candidateIds = resolveAoESaveTargetIds(params.state, {
     attackerId,
     shape: postHitAoe.shape,
-    rangeFt: postHitAoe.radiusFt,
+    rangeFt: effectiveRadiusFt,
     targetPos: centerPos,
     useGeometricShapeTiles: true,
     excludeSelf: postHitAoe.excludeSelf,
@@ -227,7 +235,7 @@ export function executeManeuverPostHitAoe(params: {
       actionCost: 'standard',
       rangeType: 'fixed',
       aoeShape: postHitAoe.shape,
-      aoeRadiusFt: postHitAoe.radiusFt,
+      aoeRadiusFt: effectiveRadiusFt,
       ...(saveType !== undefined ? { saveType } : {}),
       saveEffect,
       effectUnits: postHitAoe.effectUnits,
@@ -297,6 +305,23 @@ export function executeManeuverRangedTouchStrike(
   }
   const defenderEval = evaluateDnD35eEntityDAG(state, targetEntityId);
   const strikeTags = ['maneuver:strike', 'ranged', 'touch', `discipline:${maneuverDef.discipline}`];
+  const sp = maneuverDef.strikeProfile;
+  if (
+    sp?.targetCondition !== undefined &&
+    !matchesEntityTagCondition(
+      sp.targetCondition,
+      defenderEval?.selfTags ?? [],
+      strikeTags,
+      actorEval?.selfTags ?? ctx.selfTags
+    )
+  ) {
+    return blockManeuverInitiation(
+      state,
+      actorId,
+      'Invalid Target',
+      `${maneuverDef.name}: target does not meet required condition.`
+    );
+  }
   const dexMod = actorEval?.dagResult.effectiveAbilityModifiers.dex ?? 0;
   const totalBab = aggregateProgressionChassis(
     rawDnd.tracks,
@@ -305,8 +330,7 @@ export function executeManeuverRangedTouchStrike(
   ).totalBab;
   const atkBonus = totalBab + dexMod + resolveManeuverStatBonus(actorEval, 'maneuver_strike_attack', strikeTags);
   const touchAc = defenderEval?.dagResult.acBreakdown.touchAC ?? 10;
-  const sp = maneuverDef.strikeProfile;
-  const dmgType = sp?.convertsAllWeaponDamageType ?? sp?.aoeDamageType ?? 'fire';
+  const dmgType = sp?.convertsAllWeaponDamageType ?? sp?.aoeDamageType ?? 'untyped';
   const roll = resolveRangedTouchAttackRoll({
     attackBonus: atkBonus,
     targetTouchAC: touchAc,

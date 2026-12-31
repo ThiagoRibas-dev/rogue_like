@@ -1,0 +1,21 @@
+{
+  "counter_charge": {
+    "id": "counter_charge",
+    "name": "Counter Charge",
+    "sourceOrigin": "non_srd",
+    "discipline": "setting_sun",
+    "level": 1,
+    "maneuverType": "counter",
+    "classification": "ex",
+    "actionCost": "immediate",
+    "range": "melee_attack",
+    "description": "Before a creature makes a charge attack against you, make an opposed Strength or Dexterity check (+4 bonus if larger for Str or smaller for Dex) to negate the attack and push it up to 10 feet away; on failure, it gains +2 on its charge attack (Tome of Battle p. 71).",
+    "counterProfile": {
+      "counterKind": "opposed_ability_push",
+      "triggerWindows": [
+        "on_enemy_charge_attack"
+      ],
+      "extraStepFt": 10
+    }
+  }
+}

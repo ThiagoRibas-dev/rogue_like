@@ -1,0 +1,27 @@
+{
+  "stalking_shadow": {
+    "id": "stalking_shadow",
+    "name": "Stalking Shadow",
+    "sourceOrigin": "non_srd",
+    "discipline": "setting_sun",
+    "level": 5,
+    "maneuverType": "counter",
+    "classification": "ex",
+    "actionCost": "immediate",
+    "range": "personal",
+    "description": "When an adjacent opponent moves, take a 5-foot step into a space it vacated without provoking attacks of opportunity (Tome of Battle p. 74).",
+    "prerequisites": {
+      "type": "min_discipline_maneuvers",
+      "discipline": "setting_sun",
+      "minCount": 2
+    },
+    "counterProfile": {
+      "counterKind": "evade_step_or_teleport",
+      "triggerWindows": [
+        "on_enemy_adjacent_move"
+      ],
+      "extraStepFt": 5,
+      "evadeMode": "into_vacated_square"
+    }
+  }
+}

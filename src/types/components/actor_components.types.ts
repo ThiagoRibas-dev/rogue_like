@@ -903,7 +903,11 @@ export type WeaponGripMode = 'one_handed' | 'two_handed' | 'double_weapon_twf';
 export type ImmediateReactionTrigger =
   | 'off'
   | 'before_melee_attack'
+  | 'after_melee_hit'
   | 'before_any_attack'
+  | 'after_any_attack'
+  | 'on_enemy_charge_attack'
+  | 'before_incoming_aoo'
   | 'on_enemy_adjacent_move'
   | 'on_enemy_provokes_aoo'
   | 'on_enemy_spell_cast'

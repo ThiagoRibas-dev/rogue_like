@@ -1,0 +1,35 @@
+{
+  "distracting_ember": {
+    "id": "distracting_ember",
+    "name": "Distracting Ember",
+    "sourceOrigin": "non_srd",
+    "discipline": "desert_wind",
+    "level": 1,
+    "maneuverType": "boost",
+    "classification": "su",
+    "actionCost": "swift",
+    "range": "fixed",
+    "rangeFt": 30,
+    "description": "Conjure a Small fire elemental in any space within 30 feet until the end of your turn to threaten enemies and provide flanking; it takes no actions or attacks of opportunity (Tome of Battle p. 52).",
+    "boostProfile": {
+      "duration": "end_of_turn",
+      "targetScope": "tile",
+      "rangeFt": 30
+    },
+    "effectUnits": [
+      {
+        "unitId": "de_flanker",
+        "type": "summon",
+        "targetRole": "caster",
+        "ephemeralFlankerOnly": true,
+        "summonPool": [
+          {
+            "raceId": "fire_elemental_small",
+            "countDice": "1",
+            "minCasterLevel": 1
+          }
+        ]
+      }
+    ]
+  }
+}

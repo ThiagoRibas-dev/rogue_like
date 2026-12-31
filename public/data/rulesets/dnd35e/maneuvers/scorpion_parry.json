@@ -1,0 +1,27 @@
+{
+  "scorpion_parry": {
+    "id": "scorpion_parry",
+    "name": "Scorpion Parry",
+    "sourceOrigin": "non_srd",
+    "discipline": "setting_sun",
+    "level": 6,
+    "maneuverType": "counter",
+    "classification": "ex",
+    "actionCost": "immediate",
+    "range": "personal",
+    "description": "When an opponent attacks you, make an opposed attack roll; if you win, redirect the attack to a creature adjacent to you within your opponent's threatened area using the original attack roll (Tome of Battle p. 73).",
+    "prerequisites": {
+      "type": "min_discipline_maneuvers",
+      "discipline": "setting_sun",
+      "minCount": 2
+    },
+    "counterProfile": {
+      "counterKind": "deflect_or_redirect_attack",
+      "triggerWindows": [
+        "before_melee_attack"
+      ],
+      "opposedAttackRoll": true,
+      "redirectToAdjacentTarget": true
+    }
+  }
+}

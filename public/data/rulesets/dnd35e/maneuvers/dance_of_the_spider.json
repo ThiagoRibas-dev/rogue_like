@@ -1,0 +1,39 @@
+{
+  "dance_of_the_spider": {
+    "id": "dance_of_the_spider",
+    "name": "Dance of the Spider",
+    "sourceOrigin": "non_srd",
+    "discipline": "shadow_hand",
+    "level": 3,
+    "maneuverType": "stance",
+    "classification": "ex",
+    "actionCost": "swift",
+    "range": "personal",
+    "description": "While in this stance, you gain a benefit similar to spider climb, gaining a climb speed of 20 feet and +8 racial bonus to Climb, but you cannot run while climbing (Tome of Battle p. 76).",
+    "stanceProfile": {
+      "modifiers": [
+        {
+          "id": "dots_climb",
+          "target": "skill:climb",
+          "value": 8,
+          "type": "racial"
+        }
+      ],
+      "ruleOverrides": [
+        {
+          "id": "dots_climb_speed",
+          "ruleKey": "movement_speed_fixed:climb",
+          "value": 20
+        },
+        {
+          "id": "dots_cannot_run",
+          "ruleKey": "cannot_run",
+          "value": true
+        }
+      ],
+      "grantedTags": [
+        "trait:natural_climber"
+      ]
+    }
+  }
+}

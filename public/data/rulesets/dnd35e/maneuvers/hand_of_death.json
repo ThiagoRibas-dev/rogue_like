@@ -1,0 +1,39 @@
+{
+  "hand_of_death": {
+    "id": "hand_of_death",
+    "name": "Hand of Death",
+    "sourceOrigin": "non_srd",
+    "discipline": "shadow_hand",
+    "level": 4,
+    "maneuverType": "strike",
+    "classification": "ex",
+    "actionCost": "standard",
+    "range": "touch",
+    "saveType": "fort",
+    "saveEffect": "negates",
+    "saveDcAbility": "wis",
+    "description": "Make a melee touch attack against a flat-footed opponent. On a hit, the target must succeed on a Fortitude save (DC 14 + Wis modifier) or be paralyzed for 1d3 rounds (Tome of Battle p. 78).",
+    "strikeProfile": {
+      "touchAttackOnly": true,
+      "dealsNoHpDamage": true,
+      "targetCondition": {
+        "targetTagsAll": [
+          "condition:flat_footed"
+        ]
+      }
+    },
+    "effectUnits": [
+      {
+        "unitId": "hod_paralyze",
+        "type": "condition",
+        "targetRole": "primary_target",
+        "conditionId": "paralyzed",
+        "duration": "1d3 rounds",
+        "savingThrow": {
+          "saveType": "fort",
+          "effect": "negates"
+        }
+      }
+    ]
+  }
+}

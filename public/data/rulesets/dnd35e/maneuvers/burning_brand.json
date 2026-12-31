@@ -1,0 +1,34 @@
+{
+  "burning_brand": {
+    "id": "burning_brand",
+    "name": "Burning Brand",
+    "sourceOrigin": "non_srd",
+    "discipline": "desert_wind",
+    "level": 2,
+    "maneuverType": "boost",
+    "classification": "su",
+    "actionCost": "swift",
+    "range": "personal",
+    "descriptors": ["fire"],
+    "description": "Until the end of your turn, your weapon transforms into a burning brand that increases your melee reach by 5 feet and converts your melee damage to fire damage (Tome of Battle p. 52).",
+    "boostProfile": {
+      "duration": "end_of_turn",
+      "convertsAllWeaponDamageType": "fire",
+      "effectBundle": {
+        "bundleId": "burning_brand_bundle",
+        "name": "Burning Brand",
+        "category": "su",
+        "usageMode": "passive",
+        "description": "+5 ft melee reach; attacks deal fire damage",
+        "modifiers": [
+          {
+            "id": "bb_reach",
+            "target": "melee_reach_ft",
+            "value": 5,
+            "type": "untyped"
+          }
+        ]
+      }
+    }
+  }
+}

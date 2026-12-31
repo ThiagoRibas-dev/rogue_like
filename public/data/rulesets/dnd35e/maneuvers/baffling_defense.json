@@ -1,0 +1,26 @@
+{
+  "baffling_defense": {
+    "id": "baffling_defense",
+    "name": "Baffling Defense",
+    "sourceOrigin": "non_srd",
+    "discipline": "setting_sun",
+    "level": 2,
+    "maneuverType": "counter",
+    "classification": "ex",
+    "actionCost": "immediate",
+    "range": "personal",
+    "description": "When an opponent attacks you, replace your AC with the result of a Sense Motive check against that single attack (cannot be used while flat-footed) (Tome of Battle p. 70).",
+    "prerequisites": {
+      "type": "min_discipline_maneuvers",
+      "discipline": "setting_sun",
+      "minCount": 1
+    },
+    "counterProfile": {
+      "counterKind": "skill_replaces_ac",
+      "triggerWindows": [
+        "before_any_attack"
+      ],
+      "skillId": "sense_motive"
+    }
+  }
+}

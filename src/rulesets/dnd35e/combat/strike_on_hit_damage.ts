@@ -348,6 +348,13 @@ export function applyOnHitDamageAndDeclarativeRiders(params: {
   readonly psionicStrikeBonusDice?: string | undefined;
   readonly psionicStrikeDamageType?: string | undefined;
   readonly incomingDamageMultiplier?: number | undefined;
+  readonly dualD20BonusTriggered?: boolean | undefined;
+  readonly dualD20ChoiceBonus?:
+    | {
+        readonly bonusDice: string;
+        readonly damageType: string;
+      }
+    | undefined;
 }): {
   readonly state: GameState;
   readonly multipliedBaseDamage: number;
@@ -383,6 +390,28 @@ export function applyOnHitDamageAndDeclarativeRiders(params: {
   } = params;
 
   let runningState = params.state;
+  const sysContent = getDnD35SystemContent(runningState.campaign);
+  let activeBoostConvertedDamageType: string | undefined;
+  if (!strikeOverlay?.convertsAllWeaponDamageType && sysContent) {
+    const statusComp = getComponent(runningState, attackerId, ComponentType.StatusEffects) as
+      StatusEffectsComponent | undefined;
+    if (statusComp && statusComp.activeEffects.length > 0) {
+      const suspended = collectSuspendedStatusSets(statusComp.activeEffects);
+      const inAntimagic = isEntityInAntimagicZone(runningState, attackerId);
+      for (const eff of statusComp.activeEffects) {
+        if (eff.duration <= 0 && eff.isPermanent !== true) continue;
+        const statusDef = runningState.campaign.status[eff.baseStatusId ?? eff.effectId];
+        if (isStatusEffectSuspended(eff, statusDef, suspended)) continue;
+        const capSrc = resolveActiveStatusCapabilitySource(eff.effectId, sysContent, { sourcePath: eff.sourcePath });
+        if (!capSrc || !capSrc.convertsAllWeaponDamageType) continue;
+        if (getCapabilityUnit(capSrc.classification).isSuppressedInAntimagic(inAntimagic)) continue;
+        activeBoostConvertedDamageType = capSrc.convertsAllWeaponDamageType;
+        break;
+      }
+    }
+  }
+  const effectiveConvertedDamageType = strikeOverlay?.convertsAllWeaponDamageType ?? activeBoostConvertedDamageType;
+
   const nat20SmiteBonus =
     smiteCtx.doubleBonusDamageOnNat20WithoutConfirm &&
     rollResult.naturalAttackRoll === 20 &&
@@ -391,8 +420,8 @@ export function applyOnHitDamageAndDeclarativeRiders(params: {
       : 0;
   let effectiveBaseDamage = rollResult.totalDamage;
   let effectiveWeaponDamageType = weaponDamageType;
-  if (strikeOverlay?.convertsAllWeaponDamageType) {
-    effectiveWeaponDamageType = strikeOverlay.convertsAllWeaponDamageType;
+  if (effectiveConvertedDamageType) {
+    effectiveWeaponDamageType = effectiveConvertedDamageType;
   }
   if (strikeOverlay?.skillReplacesDamage) {
     const sk = strikeOverlay.skillReplacesDamage;
@@ -416,8 +445,7 @@ export function applyOnHitDamageAndDeclarativeRiders(params: {
   const unarmedNonlethalTags = isUnarmedStrike && !dealsLethalUnarmed ? [DND35E_DAMAGE_MODE_TAG.Nonlethal] : [];
   const replacedPhysicalDamageTags: ReadonlySet<string> = new Set(['bludgeoning', 'piercing', 'slashing']);
   const convertedBaseBypassTags =
-    strikeOverlay?.convertsAllWeaponDamageType !== undefined &&
-    !replacedPhysicalDamageTags.has(strikeOverlay.convertsAllWeaponDamageType)
+    effectiveConvertedDamageType !== undefined && !replacedPhysicalDamageTags.has(effectiveConvertedDamageType)
       ? bypassTags.filter((t) => !replacedPhysicalDamageTags.has(t))
       : bypassTags;
 
@@ -428,7 +456,7 @@ export function applyOnHitDamageAndDeclarativeRiders(params: {
       sourceEntityId: attackerId,
       tags: [
         'melee',
-        strike.isEnergyAttack || strikeOverlay?.convertsAllWeaponDamageType ? 'energy' : 'physical',
+        strike.isEnergyAttack || effectiveConvertedDamageType ? 'energy' : 'physical',
         effectiveWeaponDamageType,
         ...convertedBaseBypassTags,
         ...unarmedNonlethalTags
@@ -439,6 +467,22 @@ export function applyOnHitDamageAndDeclarativeRiders(params: {
 
   let riderText = smiteCtx.smiteDamageBonus > 0 ? ` [Smite +${smiteCtx.smiteDamageBonus}]` : '';
   let totalRiderDamage = 0;
+
+  if (params.dualD20BonusTriggered === true && params.dualD20ChoiceBonus) {
+    const dualBonusDmg = Math.max(0, evaluateDiceExpression(params.dualD20ChoiceBonus.bonusDice).total);
+    if (dualBonusDmg > 0) {
+      const dualDmgType = params.dualD20ChoiceBonus.damageType;
+      const isEnergy = ['fire', 'cold', 'electricity', 'acid', 'sonic'].includes(dualDmgType);
+      newInstances.push({
+        amount: dualBonusDmg,
+        sourceEntityId: attackerId,
+        tags: ['melee', isEnergy ? 'energy' : 'physical', dualDmgType, ...convertedBaseBypassTags],
+        interaction: hitChain
+      });
+      totalRiderDamage += dualBonusDmg;
+      riderText += ` + ${dualBonusDmg} ${dualDmgType}`;
+    }
+  }
 
   if (psionicStrikeBonusDice) {
     const psiExtra = Math.max(0, evaluateDiceExpression(psionicStrikeBonusDice).total);
@@ -454,8 +498,7 @@ export function applyOnHitDamageAndDeclarativeRiders(params: {
     }
   }
 
-  const effectiveDamageCategoryTag =
-    strike.isEnergyAttack || strikeOverlay?.convertsAllWeaponDamageType ? 'energy' : 'physical';
+  const effectiveDamageCategoryTag = strike.isEnergyAttack || effectiveConvertedDamageType ? 'energy' : 'physical';
 
   if (strikeOverlay?.extraDamageDice) {
     const maneuverExtra = Math.max(0, evaluateCompoundDiceExpression(strikeOverlay.extraDamageDice));
@@ -536,7 +579,6 @@ export function applyOnHitDamageAndDeclarativeRiders(params: {
     nonFlatFootedDeniedDex ||
     (defenderCond.losesDexToAC && !defenderHasUncanny);
 
-  const sysContent = getDnD35SystemContent(runningState.campaign);
   const sneakDiceCount = resolveSneakAttackDiceCount(attackerData, attackerSelfTags, attackerEval.statModifiers);
   const allSneakRiders = collectActiveSneakAttackRiders(
     attackerData,

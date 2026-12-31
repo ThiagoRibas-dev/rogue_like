@@ -1,0 +1,41 @@
+{
+  "death_in_the_dark": {
+    "id": "death_in_the_dark",
+    "name": "Death in the Dark",
+    "sourceOrigin": "non_srd",
+    "discipline": "shadow_hand",
+    "level": 7,
+    "maneuverType": "strike",
+    "classification": "ex",
+    "actionCost": "standard",
+    "range": "melee_attack",
+    "saveType": "fort",
+    "saveEffect": "partial",
+    "saveDcAbility": "wis",
+    "description": "Make a single melee attack against a flat-footed target vulnerable to critical hits. On a hit, deal normal damage plus 15d6 damage (Fortitude DC 17 + Wis modifier reduces extra damage to 5d6) (Tome of Battle p. 76).",
+    "strikeProfile": {
+      "targetCondition": {
+        "targetTagsAll": [
+          "condition:flat_footed"
+        ],
+        "targetTagsNone": [
+          "immune:critical_hits"
+        ]
+      }
+    },
+    "effectUnits": [
+      {
+        "unitId": "ditd_dmg",
+        "type": "damage",
+        "targetRole": "primary_target",
+        "dice": "15d6",
+        "partialSaveDamageDice": "5d6",
+        "damageType": "untyped",
+        "savingThrow": {
+          "saveType": "fort",
+          "effect": "partial"
+        }
+      }
+    ]
+  }
+}

@@ -1,0 +1,36 @@
+{
+  "strength_draining_strike": {
+    "id": "strength_draining_strike",
+    "name": "Strength Draining Strike",
+    "sourceOrigin": "non_srd",
+    "discipline": "shadow_hand",
+    "level": 3,
+    "maneuverType": "strike",
+    "classification": "su",
+    "actionCost": "standard",
+    "range": "melee_attack",
+    "saveType": "fort",
+    "saveEffect": "partial",
+    "saveDcAbility": "wis",
+    "description": "Make a single melee attack dealing normal melee damage plus 4 points of Strength damage. A successful Fortitude save (DC 13 + Wis modifier) halves the Strength damage (Tome of Battle p. 80).",
+    "prerequisites": {
+      "type": "min_discipline_maneuvers",
+      "discipline": "shadow_hand",
+      "minCount": 1
+    },
+    "effectUnits": [
+      {
+        "unitId": "sds_str",
+        "type": "ability_harm",
+        "targetRole": "primary_target",
+        "ability": "str",
+        "harmKind": "damage",
+        "dice": "4",
+        "savingThrow": {
+          "saveType": "fort",
+          "effect": "half"
+        }
+      }
+    ]
+  }
+}

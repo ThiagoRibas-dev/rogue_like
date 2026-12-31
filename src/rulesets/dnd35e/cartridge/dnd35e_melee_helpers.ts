@@ -8,7 +8,12 @@ import { consumeStandardActionFromBudget } from '../action_economy.ts';
 import type { DnD35ResolvedStrikeProfile } from '../combat/attack_routine.ts';
 import type { StrikeManeuverOverlay } from '../combat/combat_exchange_pipeline.ts';
 import { applySrdObjectAttackDamage } from '../combat/object_durability_resolver.ts';
-import { DND35E_TRAIT_TAG, DR_BYPASS_KEY, hasBypassTag } from '../constants/protocol_keys.constants.ts';
+import {
+  DND35E_RULE_KEY,
+  DND35E_TRAIT_TAG,
+  DR_BYPASS_KEY,
+  hasBypassTag
+} from '../constants/protocol_keys.constants.ts';
 import { evaluateDiceExpression } from '../math/dice.ts';
 import { projectDnD35ActorSemanticTags, resolveEntitySituationalTagContext } from '../semantic_tags.ts';
 import { getDnD35EntityData, resolveDamageTypeFromTags, setDnD35EntityData } from '../srd_registry.ts';
@@ -137,6 +142,7 @@ export function prepareMeleeAttackCombatantsAndBudget(params: {
     | 'iterative_avalanche'
     | undefined;
   readonly skipActionBudgetCheck: boolean | undefined;
+  readonly extraFullBabAttacks?: number | undefined;
   readonly attackerEffectTags?: ReadonlyArray<string> | undefined;
   readonly defenderEffectTags?: ReadonlyArray<string> | undefined;
 }): { readonly ok: false; readonly state: GameState } | PreparedMeleeCombatantsAndBudget {
@@ -148,6 +154,7 @@ export function prepareMeleeAttackCombatantsAndBudget(params: {
     dualWeaponStrike,
     attackRoutineMode,
     skipActionBudgetCheck,
+    extraFullBabAttacks,
     attackerEffectTags,
     defenderEffectTags
   } = params;
@@ -286,6 +293,26 @@ export function prepareMeleeAttackCombatantsAndBudget(params: {
     strikes = [...(firstPrimary ? [firstPrimary] : []), ...(firstOffhand ? [firstOffhand] : [])];
   } else {
     strikes = isFullAttack ? attackerEval.attackRoutine.strikes : attackerEval.attackRoutine.strikes.slice(0, 1);
+  }
+
+  const suppressFullAttack =
+    attackerEval.ruleOverrides?.some((r) => r.ruleKey === DND35E_RULE_KEY.SuppressFullAttack && r.value === true) ===
+      true || attackerEval.selfTags.includes('condition:no_full_attack');
+  if (isFullAttack && suppressFullAttack && strikes.length > 1) {
+    strikes = [strikes[0]!];
+  } else if (
+    isFullAttack &&
+    !suppressFullAttack &&
+    extraFullBabAttacks !== undefined &&
+    extraFullBabAttacks > 0 &&
+    strikes.length > 0
+  ) {
+    const primaryStrike = strikes[0]!;
+    const extras: DnD35ResolvedStrikeProfile[] = [];
+    for (let i = 0; i < extraFullBabAttacks; i++) {
+      extras.push(primaryStrike);
+    }
+    strikes = [...strikes, ...extras];
   }
 
   if (strikes.length === 0) {

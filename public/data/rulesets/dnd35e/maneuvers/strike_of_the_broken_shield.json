@@ -1,0 +1,40 @@
+{
+  "strike_of_the_broken_shield": {
+    "id": "strike_of_the_broken_shield",
+    "name": "Strike of the Broken Shield",
+    "sourceOrigin": "non_srd",
+    "discipline": "setting_sun",
+    "level": 4,
+    "maneuverType": "strike",
+    "classification": "ex",
+    "actionCost": "standard",
+    "range": "melee_attack",
+    "saveType": "ref",
+    "saveEffect": "partial",
+    "saveDcAbility": "str",
+    "description": "Make a single melee attack dealing an extra 4d6 damage. The target must succeed on a Reflex save (DC 14 + Str) or become flat-footed until the start of its next turn (Tome of Battle p. 74).",
+    "prerequisites": {
+      "type": "min_discipline_maneuvers",
+      "discipline": "setting_sun",
+      "minCount": 2
+    },
+    "strikeProfile": {
+      "bypassesAllDrAndHardness": false,
+      "allowStructuralTarget": false,
+      "extraDamageDice": "4d6"
+    },
+    "effectUnits": [
+      {
+        "unitId": "sotbs_ff",
+        "type": "condition",
+        "targetRole": "primary_target",
+        "conditionId": "flat_footed",
+        "duration": "1 round",
+        "savingThrow": {
+          "saveType": "ref",
+          "effect": "negates"
+        }
+      }
+    ]
+  }
+}

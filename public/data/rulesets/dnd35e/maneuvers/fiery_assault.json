@@ -1,0 +1,34 @@
+{
+  "fiery_assault": {
+    "id": "fiery_assault",
+    "name": "Fiery Assault",
+    "sourceOrigin": "non_srd",
+    "discipline": "desert_wind",
+    "level": 6,
+    "prerequisites": {
+      "type": "min_discipline_maneuvers",
+      "discipline": "desert_wind",
+      "minCount": 2
+    },
+    "maneuverType": "stance",
+    "classification": "su",
+    "actionCost": "swift",
+    "range": "personal",
+    "descriptors": ["fire"],
+    "description": "While in this stance, every melee attack you make deals an extra 1d6 points of fire damage (Tome of Battle p. 53).",
+    "stanceProfile": {
+      "grantedTags": ["stance:fiery_assault"],
+      "weaponStrikeRiders": [
+        {
+          "kind": "sustained_damage",
+          "id": "fa_fire",
+          "damageDice": "1d6",
+          "damageType": "fire",
+          "weaponCondition": {
+            "effectTagsNone": ["ranged", "attack:ranged"]
+          }
+        }
+      ]
+    }
+  }
+}

@@ -38,6 +38,7 @@ export interface ResolvedActiveStatusCapabilitySource {
   readonly immunities: ReadonlyArray<string>;
   readonly energyResistances: Readonly<Record<string, number>>;
   readonly grantedTags: ReadonlyArray<string>;
+  readonly convertsAllWeaponDamageType?: string | undefined;
 }
 
 const SPELL_STATUS_PREFIX = 'spell:';
@@ -63,6 +64,7 @@ function buildCapabilitySourceFromBundleAndUnits(params: {
   readonly extraRuleOverrides?: ReadonlyArray<DnD35RuleOverrideEntry> | undefined;
   readonly extraWeaponStrikeRiders?: ReadonlyArray<DnD35WeaponStrikeRider> | undefined;
   readonly extraGrantedTags?: ReadonlyArray<string> | undefined;
+  readonly convertsAllWeaponDamageType?: string | undefined;
 }): ResolvedActiveStatusCapabilitySource {
   const units = params.effectUnits ?? [];
   const ruleOverrides: DnD35RuleOverrideEntry[] = [
@@ -104,7 +106,10 @@ function buildCapabilitySourceFromBundleAndUnits(params: {
     weaponStrikeRiders,
     immunities: Array.from(new Set(immunities)),
     energyResistances,
-    grantedTags: Array.from(new Set(grantedTags))
+    grantedTags: Array.from(new Set(grantedTags)),
+    ...(params.convertsAllWeaponDamageType !== undefined
+      ? { convertsAllWeaponDamageType: params.convertsAllWeaponDamageType }
+      : {})
   };
 }
 
@@ -149,7 +154,10 @@ export function resolveActiveStatusCapabilitySource(
           ...(man.strikeProfile?.weaponStrikeRiders ?? []),
           ...(man.boostProfile?.weaponStrikeRiders ?? [])
         ],
-        extraGrantedTags: [...(man.stanceProfile?.grantedTags ?? []), ...(man.boostProfile?.grantedTags ?? [])]
+        extraGrantedTags: [...(man.stanceProfile?.grantedTags ?? []), ...(man.boostProfile?.grantedTags ?? [])],
+        ...(man.boostProfile?.convertsAllWeaponDamageType !== undefined
+          ? { convertsAllWeaponDamageType: man.boostProfile.convertsAllWeaponDamageType }
+          : {})
       });
     }
   }
