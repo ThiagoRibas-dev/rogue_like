@@ -58,6 +58,7 @@ import { executeWishLikeEffect } from './wish_effect_resolver.ts';
 import { type DeferredEnemySpellCastContext, evaluateReactiveCounterspellInterrupt } from './counterspell_interrupt.ts';
 import { resolveSpellEffectiveCasterLevel } from './spell_modifiers.ts';
 import { resolveAttackRoll } from '../combat/attack_roll.ts';
+import { resolveTargetCritImmunity } from '../combat/crit_immunity.ts';
 import { consumeActionCostFromBudget } from '../action_economy.ts';
 import { resolveEffectiveItemDefinition } from '../equipment/item_inheritance.ts';
 import { resolveActorMagicItemActivation } from '../equipment/magic_item_activation.ts';
@@ -551,7 +552,7 @@ export function executeDnD35eSpellCast(
     castContext.convertedSpellId !== undefined &&
     casterDag.dndData.spontaneousDomainId !== undefined &&
     spell.levelByDomain?.[casterDag.dndData.spontaneousDomainId] !== undefined;
-  let effectiveCastingTime = castContext.actionTimeOverride ?? spell.castingTime;
+  let effectiveCastingTime = subPlan.overrideCastingTime ?? castContext.actionTimeOverride ?? spell.castingTime;
   if (!isSla && hasRapidSpontaneousDomainCasting && isSpontaneousDomainConversion) {
     if (effectiveCastingTime === 'full_round' || effectiveCastingTime === '1_round') {
       effectiveCastingTime = 'standard';
@@ -2208,7 +2209,12 @@ export function executeActiveSpellRayAttack(
   const touchAc = targetDag?.dagResult.acBreakdown.touchAC ?? DND35E_BASE_AC;
   const scaledDiceCount = ray.diceCountScaling ? evaluateSpellScalingRule(ray.diceCountScaling, entry.casterLevel) : 0;
   const weaponDice = buildScaledDiceExpression(ray.damageDice, scaledDiceCount, 0);
-  const targetImmuneToCrits = (targetDag?.dndData.immunities ?? []).includes(DND35E_IMMUNITY_KEY.CriticalHits);
+  const targetImmuneToCrits = resolveTargetCritImmunity({
+    attackerSelfTags: casterDag.selfTags,
+    targetSelfTags: targetDag?.selfTags,
+    targetImmunities: targetDag?.dndData.immunities,
+    mode: 'crit'
+  }).effectiveImmune;
 
   const rollRes = resolveAttackRoll({
     attackBonus: rangedTouchBonus,

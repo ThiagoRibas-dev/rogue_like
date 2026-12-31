@@ -579,6 +579,12 @@ export interface DnD35BoundVestigeState {
   readonly disobedienceCount: number;
   readonly cooldownEndsTurnByAbilityId?: Readonly<Record<string, number>> | undefined;
   readonly activeAugmentations?: ReadonlyArray<string> | undefined;
+  /** Turn until which all passive and active powers of this vestige are suppressed (e.g. *Vestige Metamagic*). */
+  readonly suppressedUntilTurn?: number | undefined;
+  /** Granted ability ID foregone at binding time via *Exploit Vestige*. */
+  readonly exploitedAbilityId?: string | undefined;
+  /** When `true`, the vestige remains permanently bound and cannot expire or be expelled (e.g. *Eternal Bondage*). */
+  readonly isPermanent?: boolean | undefined;
 }
 
 /** Active concentration tracking payload stored on `DnD35EntityData.activeConcentration` (`B3.3`). */

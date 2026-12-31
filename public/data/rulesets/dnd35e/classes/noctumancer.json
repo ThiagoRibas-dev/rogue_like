@@ -51,7 +51,14 @@
         "name": "Capture Magic's Shadow (Su)",
         "category": "su",
         "description": "After dispelling an enemy mystery or spell, add half its level (min 1) to caster level on your next mystery or spell next round (Tome of Magic p. 125).",
-        "ruleOverrides": [],
+        "ruleOverrides": [
+          {
+            "id": "nm_capture_magics_shadow_rule",
+            "ruleKey": "dispel_capture_cl_bonus",
+            "value": true,
+            "priority": 10
+          }
+        ],
         "grantedTags": [
           "feature:capture_magics_shadow"
         ]
@@ -62,6 +69,14 @@
         "category": "su",
         "usageMode": "activated",
         "description": "Counter a spell or mystery as an immediate action by expending an equal or higher slot (1/day at 2nd, 2/day at 5th, 3/day at 8th; Tome of Magic p. 125).",
+        "ruleOverrides": [
+          {
+            "id": "nm_innate_counterspell_rule",
+            "ruleKey": "innate_counterspell_any_slot",
+            "value": true,
+            "priority": 10
+          }
+        ],
         "resourcePool": {
           "poolId": "innate_counterspell",
           "maxBase": 0,
@@ -93,7 +108,14 @@
         "category": "su",
         "description": "Successful innate counterspell restores a spell slot or mystery use of half the countered level (min 1; Tome of Magic p. 125).",
         "milestoneOfFeatureId": "innate_counterspell",
-        "ruleOverrides": [],
+        "ruleOverrides": [
+          {
+            "id": "nm_innate_counterspell_retain_rule",
+            "ruleKey": "counterspell_retain_half_slot",
+            "value": true,
+            "priority": 10
+          }
+        ],
         "grantedTags": [
           "feature:innate_counterspell_retain"
         ]
@@ -152,7 +174,14 @@
         "name": "Shadow's Persistence (Su)",
         "category": "su",
         "description": "Gain 1-minute immunity to any spell or mystery captured or countered via Capture Magic's Shadow or Innate Counterspell (Tome of Magic p. 126).",
-        "ruleOverrides": [],
+        "ruleOverrides": [
+          {
+            "id": "nm_shadows_persistence_rule",
+            "ruleKey": "counterspell_grant_spell_immunity",
+            "value": true,
+            "priority": 10
+          }
+        ],
         "grantedTags": [
           "feature:shadows_persistence"
         ]

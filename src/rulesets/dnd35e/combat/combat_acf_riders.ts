@@ -20,10 +20,10 @@ import {
   DND35E_RULE_KEY,
   DND35E_SCALING_POOL_KEY,
   DND35E_STATUS_TAG,
-  DND35E_TAG_PREFIX,
   DND35E_TRAIT_TAG
 } from '../constants/protocol_keys.constants.ts';
 import { resolveTypedModifiers } from '../modifiers/stacking_engine.ts';
+import { resolveTargetCritImmunity } from './crit_immunity.ts';
 import { getPoolActionDescriptor } from './pool_action_descriptors.ts';
 import { resolveEffectiveDomainLevel } from '../progression.ts';
 import type { AbilityId, DnD35EntityData, StatModifier } from '../types/dnd35e.types.ts';
@@ -349,13 +349,12 @@ export function resolvePrecisionDamageOnHit(params: {
   const hasCritImmuneBypass =
     targetImmuneToCrits &&
     !fortificationNegated &&
-    targetSelfTags !== undefined &&
-    targetSelfTags.length > 0 &&
-    attackerSelfTags.some((tag) => {
-      if (!tag.startsWith(DND35E_TAG_PREFIX.SneakBypassCritImmunePrefix)) return false;
-      const bypassTag = tag.slice(DND35E_TAG_PREFIX.SneakBypassCritImmunePrefix.length);
-      return targetSelfTags.includes(bypassTag);
-    });
+    resolveTargetCritImmunity({
+      baseImmuneOverride: true,
+      attackerSelfTags,
+      targetSelfTags,
+      mode: 'sneak'
+    }).bypassed;
 
   const sacrifice = Math.max(0, Math.floor(sacrificedSneakDice ?? 0));
   if ((targetImmuneToCrits || fortificationNegated) && !hasCritImmuneBypass) {

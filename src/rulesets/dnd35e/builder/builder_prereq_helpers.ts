@@ -113,6 +113,9 @@ export function countFeatsByCategoryAndTag(
     if (featDef.featCategory !== undefined) {
       seenCategories.add(featDef.featCategory);
     }
+    if (featDef.metamagicDescriptor !== undefined) {
+      seenCategories.add('metamagic');
+    }
     for (const tag of featDef.effectBundle?.grantedTags ?? []) {
       seenTags.add(tag);
       if (tag.startsWith('feat_category:')) {

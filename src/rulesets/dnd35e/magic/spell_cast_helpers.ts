@@ -432,6 +432,7 @@ export interface MetamagicSubstitutionPlan {
   readonly noCastingTimeIncreaseFeatIds?: ReadonlySet<string> | undefined;
   readonly poolSpends: ReadonlyArray<{ readonly poolId: string; readonly amount: number; readonly label: string }>;
   readonly consumedStatusEffectIds?: ReadonlyArray<string> | undefined;
+  readonly overrideCastingTime?: 'swift' | 'immediate' | undefined;
   readonly rodConsumeEntityId?: EntityId | undefined;
   readonly rodNextCharges?: number | undefined;
   readonly rodName?: string | undefined;
@@ -678,6 +679,7 @@ export function planMetamagicSubstitutions(
   }
 
   const consumedStatusEffectIds: string[] = [];
+  let overrideCastingTime: 'swift' | 'immediate' | undefined;
   const casterStatuses = getComponent(state, casterId, ComponentType.StatusEffects) as
     StatusEffectsComponent | undefined;
   for (const eff of casterStatuses?.activeEffects ?? []) {
@@ -694,12 +696,47 @@ export function planMetamagicSubstitutions(
     if (freeGrant.maxSpellLevel !== undefined && baseSpellLevel > freeGrant.maxSpellLevel) {
       continue;
     }
-    if (!featIds.includes(freeGrant.metamagicFeatId)) {
-      featIds.push(freeGrant.metamagicFeatId);
+    let appliedAny = false;
+    if (freeGrant.metamagicFeatId !== undefined) {
+      if (!featIds.includes(freeGrant.metamagicFeatId)) {
+        featIds.push(freeGrant.metamagicFeatId);
+      }
+      slotFree.add(freeGrant.metamagicFeatId);
+      noCastingTimeIncreaseFeatIds.add(freeGrant.metamagicFeatId);
+      appliedAny = true;
     }
-    slotFree.add(freeGrant.metamagicFeatId);
-    noCastingTimeIncreaseFeatIds.add(freeGrant.metamagicFeatId);
-    consumedStatusEffectIds.push(eff.effectId);
+    if (freeGrant.metamagicFeatIds !== undefined) {
+      for (const fid of freeGrant.metamagicFeatIds) {
+        if (!featIds.includes(fid)) {
+          featIds.push(fid);
+        }
+        slotFree.add(fid);
+        noCastingTimeIncreaseFeatIds.add(fid);
+        appliedAny = true;
+      }
+    }
+    if (freeGrant.anyOwnedMetamagic === true) {
+      const ownedFeats = dndData.feats ?? [];
+      const requestedOwned = rawFeatIds.find((fid) => {
+        if (!ownedFeats.includes(fid)) return false;
+        return sysContent?.feats?.[fid]?.metamagicDescriptor !== undefined;
+      });
+      if (requestedOwned !== undefined) {
+        if (!featIds.includes(requestedOwned)) {
+          featIds.push(requestedOwned);
+        }
+        slotFree.add(requestedOwned);
+        noCastingTimeIncreaseFeatIds.add(requestedOwned);
+        appliedAny = true;
+      }
+    }
+    if (freeGrant.overrideCastingTime !== undefined) {
+      overrideCastingTime = freeGrant.overrideCastingTime;
+      appliedAny = true;
+    }
+    if (appliedAny) {
+      consumedStatusEffectIds.push(eff.effectId);
+    }
   }
 
   return {
@@ -709,6 +746,7 @@ export function planMetamagicSubstitutions(
     noCastingTimeIncreaseFeatIds,
     poolSpends,
     ...(consumedStatusEffectIds.length > 0 ? { consumedStatusEffectIds } : {}),
+    ...(overrideCastingTime !== undefined ? { overrideCastingTime } : {}),
     ...(castContext.metamagicRodEntityId !== undefined ? { rodConsumeEntityId: castContext.metamagicRodEntityId } : {}),
     ...(rodNextCharges !== undefined ? { rodNextCharges } : {}),
     ...(rodName !== undefined ? { rodName } : {})

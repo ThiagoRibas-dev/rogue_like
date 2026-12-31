@@ -32,6 +32,7 @@ import {
   type TacticalDoctrineComponent
 } from '../../../types/components.types.ts';
 import type { EntityId, GameState } from '../../../types/game-state.types.ts';
+import { computeAbilityModifier, computeEffectiveAbilityScore } from '../abilities.ts';
 import { resolveActiveStatusCapabilitySource } from '../capabilities/capability_status_source.ts';
 import { isEntityCurrentlyOnTurn } from '../cartridge/action_budget_hydration.ts';
 import { DND35E_MANEUVER_KEY, DND35E_STAT_TARGET } from '../constants/protocol_keys.constants.ts';
@@ -42,6 +43,8 @@ import { isEntityInAntimagicZone } from '../magic/antimagic_zone.ts';
 import { isOriginSuppressedByAntimagic } from '../modifiers/capability_units.ts';
 import { resolveDynamicModifierValues } from '../modifiers/dynamic_formulas.ts';
 import { resolveTypedModifiers } from '../modifiers/stacking_engine.ts';
+import { rollD20 } from '../math/dice.ts';
+import { resolveActorSkillsSnapshot } from '../skills.ts';
 import { projectDnD35ActorSemanticTags } from '../semantic_tags.ts';
 import { getDnD35EntityData, getDnD35ItemsRegistry } from '../srd_registry.ts';
 import type { BonusType, SaveType, StatModifier } from '../types/dnd35e.types.ts';
@@ -135,6 +138,9 @@ export interface PreRollSubstitutionResult {
   readonly state: GameState;
   readonly substituted: boolean;
   readonly substitutedValue?: number | undefined;
+  /** When `substituteSkillId` triggers, the complete `1d20 + skillMod` total replacing the entire roll. */
+  readonly substitutedTotal?: number | undefined;
+  readonly substitutedSkillId?: string | undefined;
   readonly suppressCriticalThreat?: boolean | undefined;
   readonly sourceName?: string | undefined;
   readonly specId?: string | undefined;
@@ -329,7 +335,7 @@ export function tryConsumePreRollSubstitution(req: PreRollSubstitutionRequest): 
         matchesRollSubstitutionSpec(c.spec, req, 'before_roll', getSelfTags) &&
         canAffordRollSubstitutionCadence(req.state, req.entityId, c.spec)
     )
-    .sort((a, b) => b.spec.substituteValue - a.spec.substituteValue);
+    .sort((a, b) => (b.spec.substituteValue ?? 0) - (a.spec.substituteValue ?? 0));
 
   const chosen = eligible[0];
   if (!chosen) return { state: req.state, substituted: false };
@@ -338,15 +344,60 @@ export function tryConsumePreRollSubstitution(req: PreRollSubstitutionRequest): 
   if (!consumed.consumed) return { state: req.state, substituted: false };
 
   const actorName = resolveEntityDisplayName(consumed.state, req.entityId, `Actor #${req.entityId}`);
+  if (chosen.spec.substituteSkillId !== undefined) {
+    const dndData = getDnD35EntityData(consumed.state, req.entityId);
+    const abModOf = (ab: 'str' | 'dex' | 'con' | 'int' | 'wis' | 'cha'): number => {
+      const score = computeEffectiveAbilityScore(dndData.abilityScores[ab]);
+      return score === null ? 0 : computeAbilityModifier(score);
+    };
+    const skillDef = sysContent?.skills?.[chosen.spec.substituteSkillId];
+    const keyAb = skillDef?.keyAbility ?? 'int';
+    const abMod = abModOf(keyAb);
+    const snapshot = resolveActorSkillsSnapshot({
+      skillRanks: dndData.skillRanks,
+      effectiveAbilityModifiers: {
+        str: abModOf('str'),
+        dex: abModOf('dex'),
+        con: abModOf('con'),
+        int: abModOf('int'),
+        wis: abModOf('wis'),
+        cha: abModOf('cha')
+      },
+      armorCheckPenalty: 0,
+      skillRegistry: sysContent?.skills ?? {},
+      statModifiers: dndData.statModifiers ?? []
+    });
+    const skillMod =
+      snapshot[chosen.spec.substituteSkillId]?.totalModifier ??
+      (dndData.skillRanks[chosen.spec.substituteSkillId] ?? 0) + abMod;
+    const rolled = rollD20('skill_check', skillMod);
+    const nextState = addMessage(
+      consumed.state,
+      `${chosen.sourceName}: ${actorName} substitutes ${chosen.spec.substituteSkillId} (${rolled.total}) on ${req.rollKind.replace(/_/g, ' ')}.`,
+      MessageLogCategory.System
+    );
+    return {
+      state: nextState,
+      substituted: true,
+      substitutedValue: rolled.naturalRoll,
+      substitutedTotal: rolled.total,
+      substitutedSkillId: chosen.spec.substituteSkillId,
+      suppressCriticalThreat: chosen.spec.suppressCriticalThreat,
+      sourceName: chosen.sourceName,
+      specId: chosen.spec.id
+    };
+  }
+
+  const fixedValue = chosen.spec.substituteValue ?? 10;
   const nextState = addMessage(
     consumed.state,
-    `${chosen.sourceName}: ${actorName} substitutes a natural ${chosen.spec.substituteValue} on ${req.rollKind.replace(/_/g, ' ')}.`,
+    `${chosen.sourceName}: ${actorName} substitutes a natural ${fixedValue} on ${req.rollKind.replace(/_/g, ' ')}.`,
     MessageLogCategory.System
   );
   return {
     state: nextState,
     substituted: true,
-    substitutedValue: chosen.spec.substituteValue,
+    substitutedValue: fixedValue,
     suppressCriticalThreat: chosen.spec.suppressCriticalThreat,
     sourceName: chosen.sourceName,
     specId: chosen.spec.id
@@ -375,11 +426,12 @@ export function tryApplyPostRollSubstitution(req: PostRollSubstitutionRequest): 
   const eligible = candidates
     .filter(
       (c) =>
+        c.spec.substituteValue !== undefined &&
         req.initialNaturalRoll < c.spec.substituteValue &&
         matchesRollSubstitutionSpec(c.spec, req, 'after_roll_if_lower', getSelfTags) &&
         canAffordRollSubstitutionCadence(req.state, req.entityId, c.spec)
     )
-    .sort((a, b) => b.spec.substituteValue - a.spec.substituteValue);
+    .sort((a, b) => (b.spec.substituteValue ?? 0) - (a.spec.substituteValue ?? 0));
 
   const chosen = eligible[0];
   if (!chosen) {
@@ -391,16 +443,17 @@ export function tryApplyPostRollSubstitution(req: PostRollSubstitutionRequest): 
     return { state: req.state, substituted: false, naturalRoll: req.initialNaturalRoll };
   }
 
+  const replacedVal = chosen.spec.substituteValue ?? req.initialNaturalRoll;
   const actorName = resolveEntityDisplayName(consumed.state, req.entityId, `Actor #${req.entityId}`);
   const nextState = addMessage(
     consumed.state,
-    `${chosen.sourceName}: ${actorName} replaces natural ${req.initialNaturalRoll} with ${chosen.spec.substituteValue} on ${req.rollKind.replace(/_/g, ' ')}.`,
+    `${chosen.sourceName}: ${actorName} replaces natural ${req.initialNaturalRoll} with ${replacedVal} on ${req.rollKind.replace(/_/g, ' ')}.`,
     MessageLogCategory.System
   );
   return {
     state: nextState,
     substituted: true,
-    naturalRoll: chosen.spec.substituteValue,
+    naturalRoll: replacedVal,
     suppressCriticalThreat: chosen.spec.suppressCriticalThreat,
     sourceName: chosen.sourceName,
     specId: chosen.spec.id

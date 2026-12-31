@@ -48,9 +48,11 @@ import { evaluateDiceExpression } from '../math/dice.ts';
 import { evaluateDnD35eEntityDAG } from '../cartridge/dnd35e_dag_adapter.ts';
 import { applyDnD35eAbilityLossToActor } from '../combat/ability_loss_helper.ts';
 import { applyConditionWithEscalation } from '../combat/condition_registry.ts';
+import { resolveTargetCritImmunity } from '../combat/crit_immunity.ts';
 import { resolveActorSavingThrow } from '../combat/saving_throw_resolver.ts';
 import { spawnSummonedRaceActor } from '../companions.ts';
 import { enforceSummonControlBudget, type SummonControlLinkMeta } from '../companions/companion_spawning.ts';
+import { applyCaptureAndPersistenceRewards } from './counterspell_interrupt.ts';
 import { executeDnD35ePlanarTransit } from './planar_transit_resolver.ts';
 import { resolveEffectiveResistanceAgainstEffect } from './resistance_resolver.ts';
 import { resolveDnD35eCorpseCommuneUnit, resolveDnD35eResurrectionUnit } from './resurrection_resolver.ts';
@@ -459,6 +461,18 @@ export function applySpecialSpellUnit(params: {
         }
 
         runningState = syncDnD35eActorSpatialFootprint(runningState, targetId);
+        const casterDagAfterDispel = evaluateDnD35eEntityDAG(runningState, casterId);
+        const dispelledSpellIds = Array.from(dispelledRoots)
+          .map((r) => r.split(':')[1])
+          .filter((id): id is string => id !== undefined && id.length > 0);
+        const maxDispelledLvl = Math.max(1, ...dispelledSpellIds.map((id) => sysContent?.spells?.[id]?.level ?? 1));
+        runningState = applyCaptureAndPersistenceRewards({
+          state: runningState,
+          actorId: casterId,
+          capturedSpellIds: dispelledSpellIds,
+          maxCapturedSpellLevel: maxDispelledLvl,
+          ruleOverrides: casterDagAfterDispel?.ruleOverrides
+        });
         runningState = addMessage(
           runningState,
           `${spell.name} dispels ${totalDispelled} active spell effect(s)!`,
@@ -691,7 +705,12 @@ export function applySpecialSpellUnit(params: {
           targetModifiers: targetDag.statModifiers,
           targetSelfTags: targetDag.selfTags
         }).effectiveResistance,
-        targetImmuneToCrits: targetDnd.immunities.includes('critical_hits'),
+        targetImmuneToCrits: resolveTargetCritImmunity({
+          attackerSelfTags: evaluateDnD35eEntityDAG(runningState, casterId)?.selfTags,
+          targetSelfTags: targetDag.selfTags,
+          targetImmunities: targetDnd.immunities,
+          mode: 'crit'
+        }).effectiveImmune,
         targetConcealmentPercent: spellStrikePerception.visualConcealmentPercent,
         ...(spellStrikePerception.nonVisualMissChancePercent > 0
           ? { targetNonVisualMissChancePercent: spellStrikePerception.nonVisualMissChancePercent }

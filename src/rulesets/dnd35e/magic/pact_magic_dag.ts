@@ -58,6 +58,32 @@ export function actorHasFeatOrClassRuleOverride(
   return false;
 }
 
+/** Checks whether an actor holds a given tag via a feat or class feature `grantedTags`. */
+export function actorHasFeatOrClassGrantedTag(
+  dndData: DnD35EntityData,
+  sysContent: DnD35SystemContent | null | undefined,
+  tag: string
+): boolean {
+  if (!sysContent) return false;
+  for (const rawFeatId of dndData.feats ?? []) {
+    const baseId = rawFeatId.split(':')[0]!;
+    const fDef = sysContent.feats?.[rawFeatId] ?? sysContent.feats?.[baseId];
+    if (fDef?.effectBundle?.grantedTags?.includes(tag)) return true;
+  }
+  for (const track of dndData.tracks) {
+    if (track.levels <= 0) continue;
+    const cls = sysContent.classes?.[track.trackId];
+    if (!cls) continue;
+    for (const row of cls.progression) {
+      if (row.level > track.levels) continue;
+      for (const fid of row.features) {
+        if (cls.featureDetails?.[fid]?.grantedTags?.includes(tag)) return true;
+      }
+    }
+  }
+  return false;
+}
+
 /** Resolves total Effective Binder Level (EBL) from tracks, `scalingPools`, and modifiers. */
 export function resolveEffectiveBinderLevel(
   dndData: DnD35EntityData,
@@ -162,7 +188,7 @@ export function collectActorPactMagicDAGContributions(
   sysContent: DnD35SystemContent | null | undefined,
   currentTurn: number
 ): ActorPactMagicDAGContributions {
-  const active = (dndData.boundVestiges ?? []).filter((b) => b.expiresAtTurn > currentTurn);
+  const active = (dndData.boundVestiges ?? []).filter((b) => b.isPermanent === true || b.expiresAtTurn > currentTurn);
   if (active.length === 0) {
     return { grantedTags: [], modifiers: [], ruleOverrides: [], grantedNaturalWeapons: [] };
   }
@@ -173,6 +199,7 @@ export function collectActorPactMagicDAGContributions(
   const grantedNaturalWeapons: NaturalWeaponDescriptor[] = [];
 
   for (const bound of active) {
+    if (bound.suppressedUntilTurn !== undefined && bound.suppressedUntilTurn > currentTurn) continue;
     const vestige = sysContent?.vestiges?.[bound.vestigeId];
     if (!vestige) continue;
     const prefix = `${DND35E_PACT_KEY.SourcePathPrefix}${vestige.id}`;

@@ -3708,6 +3708,36 @@
       "Do not hardcode Tome of Magic IDs in runtime resolvers outside system_content_tom_ids.ts."
     ]
   },
+  "src/rulesets/dnd35e/magic/energy_affinity.ts": {
+    "domain": "D&D 3.5e: Magic & Spellcasting",
+    "tier": "tier2_cartridge",
+    "responsibility": "Single point of contact (SPOC) determining whether an actor has negative-energy affinity (healed by negative energy, harmed by positive-energy healing).",
+    "canonicalEntryPoints": [
+      "hasNegativeEnergyAffinity"
+    ],
+    "ownershipBoundary": {
+      "includes": "Positive/negative energy affinity predicate shared by damage and healing spell units.",
+      "excludes": "HP mutation, dice rolling, or spell target enumeration."
+    },
+    "antiPatterns": [
+      "Do not inline creatureType === 'undead' energy inversion checks in spell resolvers."
+    ]
+  },
+  "src/rulesets/dnd35e/combat/crit_immunity.ts": {
+    "domain": "D&D 3.5e: Combat & Action Resolution",
+    "tier": "tier2_cartridge",
+    "responsibility": "Single point of contact (SPOC) evaluating critical-hit and precision/sneak immunity bypass tags (crit_bypass_immune:*, sneak_bypass_crit_immune:*).",
+    "canonicalEntryPoints": [
+      "resolveTargetCritImmunity"
+    ],
+    "ownershipBoundary": {
+      "includes": "Critical-hit and sneak-attack immunity bypass evaluation across melee, ranged, and spell strikes.",
+      "excludes": "Attack roll execution, fortification rolls, or damage queueing."
+    },
+    "antiPatterns": [
+      "Do not check immunities.includes('critical_hits') directly without passing through resolveTargetCritImmunity or isTargetImmuneToCriticalHits."
+    ]
+  },
   "src/rulesets/dnd35e/system_content_psionic_ids.ts": {
     "domain": "D&D 3.5e: Cartridge Adapters, Core & Validation",
     "tier": "tier2_cartridge",

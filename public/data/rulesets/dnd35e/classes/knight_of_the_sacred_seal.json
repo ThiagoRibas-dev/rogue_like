@@ -82,7 +82,14 @@
         "name": "Patron Vestige (Su)",
         "category": "su",
         "description": "Select one previously bound vestige as patron; never risk a poor pact with it (Tome of Magic p. 54).",
-        "ruleOverrides": [],
+        "ruleOverrides": [
+          {
+            "id": "kotss_patron_vestige_rule",
+            "ruleKey": "auto_succeed_patron_binding",
+            "value": true,
+            "priority": 10
+          }
+        ],
         "grantedTags": [
           "feature:patron_vestige"
         ]

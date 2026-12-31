@@ -45,9 +45,17 @@
         "name": "Favored of Dantalion (Ex)",
         "category": "ex",
         "description": "Automatically succeed on binding checks with Dantalion and suppress or show Dantalion's sign at will (Tome of Magic p. 59).",
-        "ruleOverrides": [],
+        "ruleOverrides": [
+          {
+            "id": "sod_favored_dantalion_rule",
+            "ruleKey": "auto_succeed_patron_binding",
+            "value": true,
+            "priority": 10
+          }
+        ],
         "grantedTags": [
-          "feature:favored_of_dantalion"
+          "feature:favored_of_dantalion",
+          "patron_vestige:dantalion"
         ]
       },
       "scholarship_of_dantalion": {

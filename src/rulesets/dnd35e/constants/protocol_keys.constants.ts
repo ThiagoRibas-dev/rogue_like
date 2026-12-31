@@ -106,6 +106,7 @@ export const DND35E_TAG_PREFIX = {
   WeaponBypassPrefix: 'weapon_bypass:',
   UnarmedBypassPrefix: 'unarmed_bypass:',
   Form: 'form:',
+  CritBypassImmunePrefix: 'crit_bypass_immune:',
   SneakBypassCritImmunePrefix: 'sneak_bypass_crit_immune:',
   AgeCategory: 'age_category:',
   AgeCategoryRank: 'age_category_rank:',
@@ -642,7 +643,15 @@ export const DND35E_RULE_KEY = {
   IgnoreArmorForUncannyDodge: 'ignore_armor_for_uncanny_dodge',
   IgnoreAcpSkills: 'ignore_acp_skills',
   AllowUntrainedSkillPrefixes: 'allow_untrained_skill_prefixes',
-  SkillFloorByClassLevel: 'skill_floor_by_class_level'
+  SkillFloorByClassLevel: 'skill_floor_by_class_level',
+  ExploitVestigeBonusSlot: 'exploit_vestige_bonus_slot',
+  InnateCounterspellAnySlot: 'innate_counterspell_any_slot',
+  CounterspellRetainHalfSlot: 'counterspell_retain_half_slot',
+  DispelCaptureClBonus: 'dispel_capture_cl_bonus',
+  CounterspellGrantSpellImmunity: 'counterspell_grant_spell_immunity',
+  AutoSucceedPatronBinding: 'auto_succeed_patron_binding',
+  RapidPactMaking: 'rapid_pact_making',
+  EternalBondage: 'eternal_bondage'
 } as const;
 
 /** Canonical D&D 3.5e actor ground/terrain occupation semantic tags (`terrain:*`). */
@@ -905,6 +914,7 @@ export const DND35E_STAT_TARGET = {
   Damage: 'damage',
   Ac: 'ac',
   Initiative: 'initiative',
+  CasterLevel: 'caster_level',
   AbilityDamageHealingPerRound: 'ability_damage_healing_per_round',
   AbilityDrainHealingPerHour: 'ability_drain_healing_per_hour',
   TargetGrantsAttackerAttackBonus: 'target_grants_attacker_attack_bonus',

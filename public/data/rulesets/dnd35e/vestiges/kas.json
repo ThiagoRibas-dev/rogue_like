@@ -13,7 +13,8 @@
       "proficiency:bastard_sword",
       "proficiency:longsword",
       "proficiency:short_sword",
-      "crit_undead_allowed"
+      "crit_bypass_immune:type:undead",
+      "sneak_bypass_crit_immune:type:undead"
     ],
     "modifiers": [
       {

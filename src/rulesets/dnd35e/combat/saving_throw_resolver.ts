@@ -771,6 +771,7 @@ export function resolveActorSavingThrow(params: ActorSavingThrowParams): ActorSa
     params.hasMettle ?? (isFortOrWillPartialEffect ? actorHasDeclarativeMettle(runningState, params.entityId) : false);
 
   let effectiveForcedNaturalRoll = params.forcedNaturalRoll;
+  let preSubSkillTotal: number | undefined;
   if (effectiveForcedNaturalRoll === undefined) {
     const preSub = tryConsumePreRollSubstitution({
       state: runningState,
@@ -780,7 +781,10 @@ export function resolveActorSavingThrow(params: ActorSavingThrowParams): ActorSa
       ...(effectiveEffectTags !== undefined ? { effectTags: effectiveEffectTags } : {})
     });
     runningState = preSub.state;
-    if (preSub.substituted && preSub.substitutedValue !== undefined) {
+    if (preSub.substituted && preSub.substitutedTotal !== undefined) {
+      preSubSkillTotal = preSub.substitutedTotal;
+      effectiveForcedNaturalRoll = preSub.substitutedValue;
+    } else if (preSub.substituted && preSub.substitutedValue !== undefined) {
       effectiveForcedNaturalRoll = preSub.substitutedValue;
     }
   }
@@ -796,6 +800,20 @@ export function resolveActorSavingThrow(params: ActorSavingThrowParams): ActorSa
     hasMettle,
     ...(effectiveForcedNaturalRoll !== undefined ? { forcedNaturalRoll: effectiveForcedNaturalRoll } : {})
   });
+  if (preSubSkillTotal !== undefined) {
+    const skillSuccess = preSubSkillTotal >= params.dc;
+    rawInitial = {
+      ...rawInitial,
+      total: preSubSkillTotal,
+      success: skillSuccess,
+      damageMultiplier:
+        skillSuccess && ((isReflexHalfDamageEffect && resolvedEvasionTier !== undefined) || hasMettle)
+          ? 0
+          : skillSuccess && (isReflexHalfDamageEffect || isFortOrWillPartialEffect)
+            ? 0.5
+            : 1
+    };
+  }
 
   if (effectiveForcedNaturalRoll === undefined) {
     const postSub = tryApplyPostRollSubstitution({

@@ -1,144 +1,166 @@
-# Implementation Plan — Task 255.2: Tome of Magic Full Catalogs, Engine Bridge, Base-Class Parity, 15 PrCs & Canonical Schema Cleanup
+# Phase 2 Implementation Plan — Task 255.2-ext: Tome of Magic Deep Engine Primitives
 
-> **Phase:** Phase 2 — Implementation Plan Pass (Concrete Schemas, SPOC Wiring, Complete Authoring Manifest & Execution Order)
-> **Confirmed Research:** `docs/research_notes.md`
-> **User Decisions Confirmed:**
-> - **Q1:** Author **all vestiges** (**51** total: 47 non-Epic Levels 1–8 + 4 Epic vestiges, extending `DnD35VestigeDefinitionSchema` with `isEpic: boolean` + `level: 1..9` for clean Epic representation).
-> - **Q2:** Author **all 15 Tome of Magic Prestige Classes** (downloaded from `new.dndtools.org` into `docs/dnd35e/corpus/compendium/classes/prestige/tome_of_magic/`).
-> - **Q3:** **No backwards compatibility** — rename `fortify_armour.json` → `fortify_armor.json` (`id: "fortify_armor"`), update all references, purge old ID, and bump `CURRENT_SAVE_SCHEMA_VERSION` / `MIN_SUPPORTED_SAVE_SCHEMA_VERSION` (`5 → 6`) in `src/constants/save.constants.ts`.
->
-> **Total Scope Summary:**
-> - **Engine SPOC consolidation & prestige advancement** (5 targeted `.ts` files + `save.constants.ts` + `system_content_tom_ids.ts`).
-> - **Vestiges (`vestiges/`):** **51** total (2 existing polished/kept + **49** new).
-> - **Shadow Mysteries (`shadow_mysteries/`):** **69** total (3 existing + **66** new).
-> - **Truename Utterances (`truename_utterances/`):** **65** total (2 existing + `fortify_armor` renamed + **62** new).
-> - **Tome of Magic Feats (`feats/`):** **15** new feats needed for the `binder_bonus_feat`, `bonus_recitation_feat`, and `truename_research` allowlist rows (plus any PrC prerequisite feats).
-> - **Tome of Magic Prestige Classes (`classes/`):** **15** new PrCs.
-> - **Base Class Parity (`binder.json`, `shadowcaster.json`, `truenamer.json`):** Wire & prune all **9** `M255.2` allowlist rows in `docs/dnd35e/content_parity_allowlist.json`.
+> **Status:** Awaiting explicit user approval before editing codebase files.
+> **Confirmed Research Decisions:**
+> - **Q1 = Option A (Everything):** Wire all Bucket A pure-JSON PrC/feat upgrades (~22 features) + all 5 reusable Tier 2 primitives in Bucket B (Negative-Energy Affinity, Crit/Precision Immunity Bypass, Extended Free-Metamagic + Bound-Vestige Lifecycle, Reactive Counterspell & Dispel Rewards, and Pool-Funded Skill-for-Roll Substitution) + clean wiring of remaining ToM PrCs, feats, and vestiges (*Acererak*, *Kas*, *Gaia*).
+> - **Q2 = Yes:** `case 'damage'` with `damageType === 'negative'` in `spell_cast_effects.ts` heals actors matching `hasNegativeEnergyAffinity`, symmetrical with `invertsForUndead` on `healing`.
+> - **Q3 = Sure:** Keep `CURRENT_SAVE_SCHEMA_VERSION = 6` (all additions are strictly additive optional fields).
 
 ---
 
-## Phase 2 Planning Checklist
+## 1. Phase 2 Architectural Checklists
 
-- [x] **Re-Evaluate Console-First Composition & Polymorphic Units Against Concrete Design** (§1)
-- [x] **SPOC & Reuse Table (SPOC-First Step Ordering + Old-Brain Eviction)** (§2)
-- [x] **Declarative Purity, Generic Mechanism & Canonical Schema Audit** (§3)
-- [x] **Cascading Effects & Dependency Check (`lint:arch` Safe)** (§4)
-- [x] **Authentic Live-Pipeline Test Strategy** (§5)
-- [x] **Task-Specific Planning Considerations *(Self-Extending)*** (§6 — 5 concrete traps resolved)
+### [x] 1. Re-Evaluate Console-First Composition & Polymorphic Units Against Concrete Design
+- **Tier 1 Console Extensions (`src/types/components/actor_components.types.ts`, `src/systems/status/status_apply.ts`):**
+  - Extend `ActiveStatusFreeMetamagicGrant` with optional `metamagicFeatIds?: ReadonlyArray<string>`, `anyOwnedMetamagic?: boolean`, and `overrideCastingTime?: 'swift' | 'immediate'` (making `metamagicFeatId` optional when `metamagicFeatIds` or `anyOwnedMetamagic` is set).
+  - Add optional `immuneCapabilityIds?: ReadonlyArray<string>` to `ActiveStatusEffect` (reusable by *Shadow's Persistence*, *Spell Immunity*, *Spellblade*, etc.).
+  - **Reuse contract:** Tier 1 stores and serializes these plain JSON payloads on `StatusEffectsComponent` and merges them in `status_apply.ts` without interpreting D&D 3.5e metamagic or spell rules.
+  - **Explicit non-goals:** Tier 1 never evaluates metamagic slot math, energy polarity, or vestige bindings.
+- **Tier 2 Cartridge SPOCs (composed on Tier 1 `TagsComponent`, `StatusEffectsComponent`, `ResourcePoolComponent`, `runValidatedAction`):**
+  1. `src/rulesets/dnd35e/magic/energy_affinity.ts` (**New leaf SPOC**): `hasNegativeEnergyAffinity(dndData, selfTags)` — single source of truth for positive/negative energy inversion.
+  2. `src/rulesets/dnd35e/combat/crit_immunity.ts` (**New leaf SPOC**): `resolveTargetCritImmunity(params)` — single source of truth for critical-hit & sneak-attack immunity bypass (`crit_bypass_immune:<tag>`, `sneak_bypass_crit_immune:<tag>`, `*` wildcard).
+  3. `src/rulesets/dnd35e/magic/pact_magic.ts` + `pact_magic_dag.ts` (**Extended SPOCs**): `suppressBoundVestige`, `expelBoundVestige`, `exploitVestigeOnBind`, `suppressedUntilTurn`, `exploitedAbilityId`, `isPermanent`, auto-succeed patron binding via `RuleOverride` / `parameterizedChoice`.
+  4. `src/rulesets/dnd35e/magic/spell_cast_helpers.ts` + `spell_cast_resolver.ts` (**Extended SPOCs**): multi-feat & `anyOwnedMetamagic` free metamagic, `overrideCastingTime` action-cost override, and `immuneCapabilityIds` target immunity guard.
+  5. `src/rulesets/dnd35e/magic/counterspell_interrupt.ts` + `spell_cast_effects.ts` (**Extended SPOCs**): `innate_counterspell_any_slot` equal-or-higher slot matching, `counterspell_retain_half_slot` slot restoration, `dispel_capture_cl_bonus` post-dispel/counter CL buff, and `counterspell_grant_spell_immunity` 1-min `immuneCapabilityIds` status.
+  6. `src/rulesets/dnd35e/combat/roll_intervention.ts` (**Extended SPOC**): `substituteSkillId` on `DnD35RollSubstitutionSpec` (with existing `cadence: 'resource_pool'`, `poolId`, `costPerUse`) so saves and skill checks can substitute a live rolled skill check (e.g., Truespeak funded by `stunning_fist`).
 
----
+### [x] 2. SPOC & Reuse Table
 
-## 1. Engine & Schema Changes (Step 1 — Foundation)
-
-### 1.1 Tier 1 Console
-- **Zero new Tier 1 files or components.**
-- Bump `CURRENT_SAVE_SCHEMA_VERSION = 6 as const` and `MIN_SUPPORTED_SAVE_SCHEMA_VERSION = 6 as const` in `src/constants/save.constants.ts` (per Q3 schema break removing `fortify_armour`).
-
-### 1.2 Vestige Schema Support for Epic Vestiges (`src/rulesets/dnd35e/types/system/pact_magic_system.types.ts`)
-- Change `level: z.number().int().min(1).max(8)` → `level: z.number().int().min(1).max(9)` and add `isEpic: z.boolean().default(false)` on `DnD35VestigeDefinitionSchema` so the 4 Epic vestiges (*Amun-her Khepeshef*, *Gaia*, *Tkhaluuljin*, *Zuriel*) validate cleanly with `level: 9, isEpic: true`.
-- In `bindVestige` (`pact_magic.ts`), reject binding an Epic vestige unless the actor has `effectiveBinderLevel >= 21` (standard Epic rule) or a matching override.
-
-### 1.3 Unify `alternate_magic_helpers.ts` → `capability_effect_bridge.ts`
-- Refactor `applyDeclarativeMagicEffects` in `src/rulesets/dnd35e/magic/alternate_magic_helpers.ts` to delegate synthetic-spell creation and effect delivery through `executeUnifiedCapabilityEffects` (`src/rulesets/dnd35e/capabilities/capability_effect_bridge.ts`) instead of maintaining a parallel `synthSpell` + `applyResolvedSpellEffectsToTarget` loop.
-- Preserve existing SR penetration check, `processDnD35eDamage`, and `{ state, hitCount, blockedBySrCount, noValidTarget }` return shape so all existing Pact/Shadow/Truename callers and tests remain seamless.
-
-### 1.4 Extend `capability_status_source.ts` with `vestige_ability`
-- Add `'vestige_ability'` to `CapabilityKind` in `src/rulesets/dnd35e/capabilities/capability_status_source.ts` so active status effects carrying `vestige:` / `pact:vestige:` prefixes project `effectBundle`, `effectUnits`, `ruleOverrides`, `weaponStrikeRiders`, `immunities`, `energyResistances`, and `grantedTags` identically to Spells, Psionics, Maneuvers, Mysteries, and Utterances.
-
-### 1.5 Wire `prestige_advancement.ts` into All 3 ToM Level Resolvers
-- **`pact_magic_dag.ts` (`resolveEffectiveBinderLevel`):** Add prestige advancement levels targeting `'pact_binding'` (via `resolvePrestigeAdvancementBonus` from `prestige_advancement.ts`) to total EBL.
-- **`shadow_magic.ts` (`resolveShadowcasterClassState`):** Add prestige advancement levels targeting `'shadow_magic'` to `shadowcasterLevel` (advancing Spell → SLA → Su progression & unlimited fundamentals at 14th).
-- **`truename_magic.ts` (`resolveTruenamerLevel`):** Add prestige advancement levels targeting `'truenaming'` to total Truenamer level.
-- Zero PrC-ID checks anywhere — *Anima Mage*, *Knight of the Sacred Seal*, *Tenebrous Apostate*, *Noctumancer*, *Child of Night*, *Master of Shadow*, *Shadowsmith*, *Bereft*, *Brimstone Speaker*, etc. all advance automatically via `advancedPrestigeTargets`.
-
-### 1.6 Wire `speak_unto_the_masses` & `known_personal_truename` (`src/rulesets/dnd35e/magic/truename_magic.ts`)
-- When `actor` has `ruleOverride: 'speak_unto_the_masses'` (boolean `true`), allow `reciteTruenameUtterance` to accept optional `additionalTargetIds` (same `type:*` creature-type tag, within `30 ft`), adding `+2` DC per extra target beyond the first and delivering the utterance effect to all targeted creatures.
-- Honor `ruleOverride: 'known_personal_truename'` cleanly when computing personal truename bonus in `computeTruespeakDc`.
-- Register `KnownPersonalTruename: 'known_personal_truename'` and `SpeakUntoTheMasses: 'speak_unto_the_masses'` in `DND35E_RULE_KEY` (`protocol_keys.constants.ts`).
-
-### 1.7 Registry Extraction (`src/rulesets/dnd35e/system_content_tom_ids.ts`)
-- Extract `VESTIGE_IDS` (**51**), `SHADOW_MYSTERY_IDS` (**69**), and `TRUENAME_UTTERANCE_IDS` (**65**) from `system_content_files.ts` into `src/rulesets/dnd35e/system_content_tom_ids.ts` (mirroring `system_content_maneuver_ids.ts`).
-- Register all 15 new ToM PrC IDs in `system_content_class_ids.ts` and the 15 new ToM feat IDs in `system_content_feat_ids_*.ts`.
-
-### 1.8 Purge `fortify_armour` → `fortify_armor`
-- Rename `public/data/rulesets/dnd35e/truename_utterances/fortify_armour.json` → `fortify_armor.json` with key & `"id": "fortify_armor"`.
-- Update `system_content_tom_ids.ts`, `tests/dnd35e/m221c_batch9_alternate_magic.test.ts`, and `tests/dnd35e/m245_skills_subsystems_parity.test.ts`.
-- Bump save schema version `5 → 6` in `src/constants/save.constants.ts`.
-
----
-
-## 2. SPOC & Reuse Table (SPOC-First Ordering)
-
-| Operation / Concern | Canonical SPOC Unit | Call Sites Routed Through It | Duplication / Bypass Prevented |
+| Operation / Concern | Canonical SPOC Unit (Reuse / Extend / Create) | Call Sites Routed Through It | Bypass / Duplication Prevented |
 | --- | --- | --- | --- |
-| Alternate-magic effect delivery | **Consolidate** `alternate_magic_helpers.ts` → `capability_effect_bridge.ts` | `pact_magic.ts`, `shadow_magic.ts`, `truename_magic.ts` | Removes parallel synthetic-spell loop |
-| Active Vestige buff/rider/Antimagic projection | **Extend** `capability_status_source.ts` (`vestige_ability`) | `dnd35e_dag_adapter.ts`, `strike_on_hit_damage.ts` | Matches Spell/Psionic/Maneuver/Mystery/Utterance projection |
-| Prestige class level stacking | **Reuse** `prestige_advancement.ts` | `pact_magic_dag.ts`, `shadow_magic.ts`, `truename_magic.ts` | Zero hardcoded PrC-ID level checks |
-| Multi-target utterance expansion | **Extend** `truename_magic.ts` + Tier 1 `collectTargetsInScope` | `speak_unto_the_masses` | Zero separate AoE utterance pipeline |
-| Canonical ID lists | **Create** `system_content_tom_ids.ts` | `system_content_files.ts` | Keeps `system_content_files.ts` small and mirrors `system_content_maneuver_ids.ts` |
-| `fortify_armor` naming | **Purge & Rename** (`save.constants.ts` v6) | `truename_utterances/fortify_armor.json`, tests | Zero alias sprawl |
+| Positive/Negative energy inversion | **Create** `hasNegativeEnergyAffinity` (`src/rulesets/dnd35e/magic/energy_affinity.ts`) | `spell_cast_effects.ts` (`case 'healing'` & `case 'damage'`) | Eliminates inline `isUndead` check in `healing` and fixes missing `negative` damage healing on undead / *Acererak* |
+| Critical-hit & precision immunity bypass | **Create** `resolveTargetCritImmunity` (`src/rulesets/dnd35e/combat/crit_immunity.ts`) | `combat_exchange_roll_phase.ts`, `dnd35e_ranged_adapter.ts`, `combat_acf_riders.ts`, `spell_cast_effects.ts`, `spell_cast_resolver.ts`, `spell_cast_units.ts` | Eliminates 6 divergent `immunities.includes('critical_hits')` checks and unifies `crit_bypass_immune:` + `sneak_bypass_crit_immune:` |
+| Free metamagic & casting-time override | **Extend** `planMetamagicSubstitutions` & `consumeSpellActionBudget` (`spell_cast_helpers.ts`, `spell_cast_resolver.ts`) | `pool_units_buffs_healing.ts` (`status_buff`), `spell_cast_resolver.ts` | Prevents bespoke *Anima Mage* metamagic/casting code paths |
+| Bound vestige suppression / expulsion / exploitation | **Extend** `pact_magic.ts` & `pact_magic_dag.ts` (`suppressBoundVestige`, `expelBoundVestige`) | `pool_units_buffs_healing.ts` (`status_buff` with `suppressBoundVestigeRounds`), `executeVestigeGrantedAbility`, `collectActorPactMagicDAGContributions`, `bindVestige` | Prevents suppressed vests or exploited abilities from leaking passive stats or active abilities |
+| Reactive counterspell & dispel rewards | **Extend** `counterspell_interrupt.ts` & `spell_cast_effects.ts` (`case 'dispel'`) | `findBestCounterspellSlot`, `commitCounterspellSlotReaction`, `evaluateReactiveCounterspellInterrupt`, `spell_cast_effects.ts` | Prevents parallel *Noctumancer* counterspell system; reuses Tier 1 reaction prompts & `ActiveStatusEffect.immuneCapabilityIds` |
+| Pool-funded skill-for-roll substitution | **Extend** `tryConsumePreRollSubstitution` (`roll_intervention.ts`) | `saves.ts`, `skills.ts` / `skill_verb_helpers.ts` | Prevents bespoke *Disciple of the Word* Truespeak-for-save/skill branches |
 
----
+### [x] 3. Declarative Purity, Generic Mechanism & Canonical Schema Audit
 
-## 3. Declarative Purity, Generic Mechanism & Canonical Schema Audit
-
-| Behavior | Rejected Shortcut | Chosen Generic / JSON Mechanism | Passes "New Content Mod" Litmus Test? |
+| Behavior | Rejected Specific Branch / Shortcut | Chosen Generic / Polymorphic Mechanism | Passes "New Content Mod" Litmus Test? |
 | --- | --- | --- | --- |
-| Vestige/Mystery/Utterance execution | Per-entry `.ts` handlers | `spellEffectUnits` + `effectBundle` + `capability_effect_bridge.ts` | Yes |
-| 15 ToM PrC subsystem progression | `if (trackId === 'anima_mage')` | `prestige_advancement.ts` (`pact_binding`, `shadow_magic`, `truenaming` + dual spellcasting) | Yes |
-| 4 Epic Vestiges | Separate epic registry or ignoring them | `isEpic: true, level: 9` on `DnD35VestigeDefinitionSchema` | Yes |
-| `binder_bonus_feat` & `bonus_recitation_feat` | Hardcoded feat allowlists in `.ts` | `bonusFeatPool` + 15 authored feat JSONs | Yes |
-| `truenamer.knowledge_focus` | Custom skill branch | Generic `parameterizedChoice` (`+3` untyped Knowledge bonus) | Yes |
-| `truenamer.see_the_named` / `sending_truename` | Hardcoded class ability switches | Declarative `poolAction` (`1/day`, `3/day`) | Yes |
-| `truenamer.speak_unto_the_masses` / `known_personal_truename` | `if (hasClassFeature(...))` | Canonical `DND35E_RULE_KEY` booleans | Yes |
+| *Acererak* Undead Healing | `if (vestigeId === 'acererak')` | `grantedTags: ["negative_energy_affinity"]` read by `hasNegativeEnergyAffinity` | **Yes** |
+| *Kas* & *Gaia* Crit/Precision Bypass | `if (vestigeId === 'kas' \|\| vestigeId === 'gaia')` | `grantedTags: ["crit_bypass_immune:type:undead", "sneak_bypass_crit_immune:type:undead"]` (`DND35E_TAG_PREFIX.CritBypassImmunePrefix`) | **Yes** |
+| *Anima Mage* Vestige Metamagic & Casting | `if (classId === 'anima_mage')` | `poolAction` (`suppressBoundVestigeRounds: 5`, `freeMetamagicNextSpell: { anyOwnedMetamagic: true }` / `{ metamagicFeatIds: ['silent_spell','still_spell'], overrideCastingTime: 'immediate' }`) + `ruleKey: "exploit_vestige_bonus_slot"` | **Yes** |
+| *Noctumancer* Counterspell & Capture | `if (classId === 'noctumancer')` | `ruleOverrides`: `innate_counterspell_any_slot`, `counterspell_retain_half_slot`, `dispel_capture_cl_bonus`, `counterspell_grant_spell_immunity` | **Yes** |
+| *Disciple of the Word* Truespeak Substitutions | `if (classId === 'disciple_of_the_word')` | `DnD35RollSubstitutionSpec` with `substituteSkillId: "truespeak"`, `cadence: "resource_pool"`, `poolId: "stunning_fist"` | **Yes** |
+| *Knight of the Sacred Seal* Patron & *Scion of Dantalion* Favored | `if (classId === 'scion_of_dantalion')` | `ruleKey: "auto_succeed_patron_binding"` + `autoSucceedBindingVestigeIds` / `parameterizedChoice` | **Yes** |
+
+### [x] 4. Cascading Effects & Dependency Check
+- **Downward dependency (`lint:arch`):**
+  - `energy_affinity.ts` and `crit_immunity.ts` are pure leaf modules importing only `protocol_keys.constants.ts` and `dnd35e.types.ts` — zero cycles possible.
+  - `pact_magic.ts` already imports `pact_magic_dag.ts`; `pool_units_buffs_healing.ts` can safely call `suppressBoundVestige` from `pact_magic.ts` (verify `depcruise` stays 0 cycles).
+- **SSOT Registry:** Register both new files (`src/rulesets/dnd35e/magic/energy_affinity.ts` and `src/rulesets/dnd35e/combat/crit_immunity.ts`) in `docs/ssot/ssot_dnd35e.json` and regenerate `docs/SSOT_DND35E.md` via `bun scripts/map-codebase.ts`.
+- **Content Parity Audit (`lint:parity`):** Register every new `DND35E_RULE_KEY` and `DND35E_TAG_PREFIX.CritBypassImmunePrefix` in `protocol_keys.constants.ts` (and verify `scripts/audit-content-parity/src_consumer_index.ts` indexes them so `tag-or-schema=0` and `blocking=0`).
+
+### [x] 5. Authentic Live-Pipeline Test Strategy
+- Create `tests/dnd35e/m255_2_ext_tom_deep_primitives.test.ts` testing every primitive end-to-end through live character creation (`applyCharacterCreationToPlayer`), chronological level-ups (`applyLevelUpToActor`), live `bindVestige`, live `executePoolAbility`, live `resolveSpellCast`, live `evaluateReactiveCounterspellInterrupt`, live `resolveMeleeAttackExchange`, and live `resolveSavingThrow`:
+  1. **Cluster 1 (Negative-Energy Affinity):** *Acererak* bound to living Binder heals from `negative` damage spell (*Inflict*) and takes `positive` damage from `healing` spell (*Cure*); standard living actor behaves normally.
+  2. **Cluster 2 (Crit & Precision Immunity Bypass):** *Kas*-bound actor confirms critical hit & deals Sneak Attack against Undead (`immunity: critical_hits`); *Gaia*-bound actor confirms critical hit against Construct/Ooze/Undead; unbuffed attacker cannot crit them.
+  3. **Cluster 3 (Anima Mage & Pact Lifecycle):**
+     - *Vestige Metamagic* suppresses bound vestige for 5 rounds (passive tags/mods disappear in DAG and `executeVestigeGrantedAbility` is blocked), arms `anyOwnedMetamagic`, and lets next spell apply *Empower Spell* at 0 slot bump.
+     - *Vestige Casting* casts a standard-action spell as an immediate action with free `silent_spell` + `still_spell`.
+     - *Exploit Vestige* (`-5` binding check) foregoes 1 granted ability (blocked when executed) and grants +1 bonus arcane spell slot on Good Pact.
+     - *Expel Vestige* removes a bound vestige early; *Tenebrous Apostate* `eternal_bondage` keeps Tenebrous permanently bound; *Scion of Dantalion* auto-succeeds Dantalion binding.
+  4. **Cluster 4 (Noctumancer Counterspell & Dispel Rewards):**
+     - *Innate Counterspell* counters an enemy spell by expending any equal-or-higher slot; *Retain Power* restores a half-level slot; *Capture Magic's Shadow* grants `+floor(level/2)` CL buff on next cast; *Shadow's Persistence* grants 1-minute `immuneCapabilityIds` blocking a second cast of the same spell!
+  5. **Cluster 5 (Disciple of the Word Skill Substitution):**
+     - *Word of Reflexes Exalted* spends 1 `stunning_fist` charge via `roll_intervention.ts` to substitute a live `truespeak` roll for a Reflex saving throw; *Word of Movement Sublime* substitutes `truespeak` for Jump/Tumble/Balance.
+  6. **Cluster 6 (Bucket A JSON Parity & Live Verification):**
+     - Verify `child_of_night` (`poison`/`disease` immunity, `trait:breathless`), `master_of_shadow` (`cold` immunity), `shadowblade` (`sense:see_in_darkness`, `unseen_weapon_*` pools), `knight_of_the_sacred_seal` (`aligned_strike`), `fiendbinder` (`bind_tormented_soul`), `recitation_of_the_sanguine_state`, `recitation_of_the_fortified_state`, and `sudden_ability_focus`.
+
+### [x] 6. Task-Specific Planning Considerations *(Self-Extending)*
+1. **Negative-energy damage healing cap & dead targets:** When `case 'damage'` inverts `damageType === 'negative'` to heal a `hasNegativeEnergyAffinity` target, route through `healEntity` (or clamp to `fighter.maxHp` and skip `fighter.hp <= 0` dead targets) and respect `saved && saveEffect === 'half'` (willing targets can forego saves as normal).
+2. **`anyOwnedMetamagic` validation:** In `planMetamagicSubstitutions`, when `freeGrant.anyOwnedMetamagic === true`, only waive slot level increase for metamagic feats the caster **actually owns** in `casterDnd.feats` and explicitly requested in `castContext.metamagicFeatIds` (waiving the first requested owned metamagic feat, not blindly applying every metamagic feat on the sheet!).
+3. **Skill substitution return value in `saves.ts`:** `tryConsumePreRollSubstitution` currently returns `substitutedValue` (a d20 natural roll 1–20). For `substituteSkillId` (where Truespeak replaces the **entire** save/check total, not just the d20 die), return `substitutedTotal?: number` alongside `substitutedValue?: number` so `saves.ts` / `skills.ts` uses `substitutedTotal` directly as the final roll total (with natural 1/20 auto-fail/succeed disabled since skill checks don't auto-fail on 1 per D&D 3.5e RAW!).
+4. **Preventing regression in existing undead damage tests:** Before editing `spell_cast_effects.ts`, grep `tests/` for `'negative'` + `undead` to verify no test assumes negative-energy spells damage undead.
 
 ---
 
-## 4. Cascading Effects & Dependency Check
+## 2. Step-by-Step Execution Plan & Concrete Integration Snippets
 
-- **`lint:arch` safety:** `capability_status_source.ts` remains strictly acyclic; `alternate_magic_helpers.ts` → `capability_effect_bridge.ts` is strictly downward/lateral within `magic/` & `capabilities/`.
-- **Save schema bump (`5 → 6`):** Check any test asserting `CURRENT_SAVE_SCHEMA_VERSION === 5` and update to `6`.
-- **Content Parity Audit (`[5d/8] lint:parity`):**
-  - Confirm `scripts/audit-content-parity/ruleset_checks.ts` recognizes `vestiges` (`grantedAbilities`, `modifiers`, `ruleOverrides`, `grantedTags`, `grantedNaturalWeapons`, `companionGrant`), `shadow_mysteries` (`spellEffectUnits`, `effectBundle`), and `truename_utterances` (`normalEffect`, `reversedEffect`) as wired mechanics with **0 blocking findings**.
-  - Prune all **9** `M255.2` allowlist rows from `docs/dnd35e/content_parity_allowlist.json`.
-  - Update expected file count in `tests/scripts/audit_content_parity.test.ts` after authoring all new JSONs.
-- **SSOT Sync:** Register `src/rulesets/dnd35e/system_content_tom_ids.ts` in `docs/ssot/ssot_dnd35e.json` and regenerate `docs/SSOT_*.md` via `bun scripts/map-codebase.ts`.
+### Step 1 — Canonical Tier 1 & Tier 2 Leaf SPOCs + Protocol Keys
+1. **`src/types/components/actor_components.types.ts` & `src/systems/status/status_apply.ts`:**
+   - Extend `ActiveStatusFreeMetamagicGrant` (`metamagicFeatId?`, `metamagicFeatIds?`, `anyOwnedMetamagic?`, `overrideCastingTime?`).
+   - Add `immuneCapabilityIds?: ReadonlyArray<string>` to `ActiveStatusEffect` and pass it through `applyStatusEffect` options.
+2. **`src/rulesets/dnd35e/constants/protocol_keys.constants.ts`:**
+   - Add `DND35E_TAG_PREFIX.CritBypassImmunePrefix: 'crit_bypass_immune:'`.
+   - Add `DND35E_RULE_KEY` entries:
+     - `ExploitVestigeBonusSlot: 'exploit_vestige_bonus_slot'`
+     - `InnateCounterspellAnySlot: 'innate_counterspell_any_slot'`
+     - `CounterspellRetainHalfSlot: 'counterspell_retain_half_slot'`
+     - `DispelCaptureClBonus: 'dispel_capture_cl_bonus'`
+     - `CounterspellGrantSpellImmunity: 'counterspell_grant_spell_immunity'`
+     - `AutoSucceedPatronBinding: 'auto_succeed_patron_binding'`
+     - `RapidPactMaking: 'rapid_pact_making'`
+     - `EternalBondage: 'eternal_bondage'`
+3. **`src/rulesets/dnd35e/magic/energy_affinity.ts` (New Leaf SPOC):**
+   ```ts
+   export function hasNegativeEnergyAffinity(
+     dndData: Pick<DnD35EntityData, 'creatureType'>,
+     selfTags: ReadonlyArray<string>
+   ): boolean {
+     return (
+       dndData.creatureType === 'undead' ||
+       selfTags.includes(DND35E_CREATURE_TYPE_TAG.Undead) ||
+       selfTags.includes('undead') ||
+       selfTags.includes('negative_energy_affinity') ||
+       selfTags.includes('healed_by_negative_energy')
+     );
+   }
+   ```
+4. **`src/rulesets/dnd35e/combat/crit_immunity.ts` (New Leaf SPOC):**
+   ```ts
+   export function resolveTargetCritImmunity(params: {
+     readonly attackerSelfTags?: ReadonlyArray<string> | undefined;
+     readonly targetSelfTags?: ReadonlyArray<string> | undefined;
+     readonly targetImmunities?: ReadonlyArray<string> | undefined;
+     readonly mode?: 'crit' | 'sneak' | undefined;
+   }): { readonly immune: boolean; readonly bypassed: boolean }
+   ```
+   - Checks `targetImmunities.includes('critical_hits')` (or `type:undead` / `type:construct` / `type:ooze` / `type:elemental` / `type:plant` if immune); if immune, checks attacker tags matching `crit_bypass_immune:<targetTag>` (or `sneak_bypass_crit_immune:<targetTag>` when `mode === 'sneak'`, plus `*` wildcard).
 
----
+### Step 2 — Wire SPOCs into Combat, Magic, Pact & Roll-Intervention Resolvers
+1. **Negative-Energy Affinity (`src/rulesets/dnd35e/magic/spell_cast_effects.ts`):**
+   - Route `case 'healing'` (`invertsForUndead`) through `hasNegativeEnergyAffinity`.
+   - In `case 'damage'`, when `unit.damageType === 'negative'` and `hasNegativeEnergyAffinity(targetDnd, targetSelfTags)` is true, heal the target via `healEntity` (clamped to `maxHp`, respecting `saved && saveEffect === 'half'`) instead of calling `queueDamageOnEntity`.
+2. **Crit & Precision Immunity Bypass:**
+   - Route `combat_exchange_roll_phase.ts`, `dnd35e_ranged_adapter.ts`, `combat_acf_riders.ts`, `spell_cast_effects.ts`, `spell_cast_resolver.ts`, and `spell_cast_units.ts` through `resolveTargetCritImmunity`.
+3. **Extended Free-Metamagic & `immuneCapabilityIds` (`spell_cast_helpers.ts`, `spell_cast_resolver.ts`, `pool_units_buffs_healing.ts`, `effect_system.types.ts`):**
+   - Support `metamagicFeatIds`, `anyOwnedMetamagic`, and `overrideCastingTime` in `DnD35PoolActionDescriptorSchema` (`status_buff`), `planMetamagicSubstitutions`, and `consumeSpellActionBudget`.
+   - In `spell_cast_resolver.ts` / `spell_cast_effects.ts`, skip effect application on any target carrying an active status whose `immuneCapabilityIds` includes `spell.id` (logging immunity clearly).
+4. **Pact Magic Lifecycle (`dnd35e.types.ts`, `pact_magic.ts`, `pact_magic_dag.ts`, `pool_units_buffs_healing.ts`):**
+   - Add optional `suppressedUntilTurn`, `exploitedAbilityId`, `isPermanent` to `DnD35BoundVestigeState`.
+   - In `pact_magic_dag.ts`, skip vestiges with `suppressedUntilTurn !== undefined && suppressedUntilTurn > currentTurn` and treat `isPermanent === true` as never expiring.
+   - In `pact_magic.ts`:
+     - Block `executeVestigeGrantedAbility` when vestige is suppressed or `bound.exploitedAbilityId === abilityId`.
+     - Add `suppressBoundVestige(state, actorId, vestigeId, durationRounds)` (callable from `status_buff` `poolAction` when `suppressBoundVestigeRounds > 0`, picking the first active unsuppressed vestige if `vestigeId` omitted).
+     - Add `expelBoundVestige(state, actorId, vestigeId)` (Rule #22 validated, re-rolls binding check to clear a non-permanent vestige).
+     - Extend `bindVestige` options with `exploitAbilityId?: string` (`-5` check, grants +1 bonus arcane spell slot on Good Pact when `exploit_vestige_bonus_slot` rule override is present), `autoSucceed` when `auto_succeed_patron_binding` matches, and `rapidPact` ignoring rushed `-10` when `rapid_pact_making` is present.
+5. **Counterspell & Dispel Rewards (`counterspell_interrupt.ts`, `spell_cast_effects.ts`):**
+   - In `findBestCounterspellSlot`: when `hasInnateCounterspellAnySlot` (`innate_counterspell_any_slot` + available `innate_counterspell` pool charge), allow any slot of level `>= targetSpell.level`.
+   - In `commitCounterspellSlotReaction`: consume `innate_counterspell` charge if used; if `counterspell_retain_half_slot`, restore 1 expended slot of level `max(1, Math.floor(targetSpell.level / 2))`; if `dispel_capture_cl_bonus`, apply 1-round `+max(1, Math.floor(targetSpell.level / 2))` `caster_level` status buff; if `counterspell_grant_spell_immunity`, apply 10-round status with `immuneCapabilityIds: [targetSpell.id]`.
+   - In `spell_cast_effects.ts` (`case 'dispel'`): when a dispel removes at least one enemy spell/mystery, trigger `dispel_capture_cl_bonus` and `counterspell_grant_spell_immunity` on the caster identically!
+6. **Pool-Funded Skill-for-Roll Substitution (`effect_system.types.ts`, `roll_intervention.ts`, `saves.ts`, `skills.ts`):**
+   - Add `substituteSkillId: z.string().optional()` to `DnD35RollSubstitutionSpecSchema` (and make `substituteValue` optional).
+   - In `tryConsumePreRollSubstitution`: when `spec.substituteSkillId` is set, compute the live skill modifier via `evaluateDnD35eEntityDAG`, roll `1d20 + skillMod`, deduct `spec.poolId` (`spec.costPerUse`), and return `{ substituted: true, substitutedTotal: skillRollTotal }`.
+   - Honor `substitutedTotal` in `saves.ts` (`resolveSavingThrow`) and `skill_verb_helpers.ts` / `skills.ts`.
 
-## 5. Authentic Live-Pipeline Test Strategy
+### Step 3 — Update Tier 3 ToM JSONs (Bucket A + Bucket B)
+- **Vestiges:**
+  - `kas.json`: Replace unwired `"crit_undead_allowed"` with `"crit_bypass_immune:type:undead"` and `"sneak_bypass_crit_immune:type:undead"`.
+  - `gaia.json`: Add `"crit_bypass_immune:type:aberration"`, `"crit_bypass_immune:type:construct"`, `"crit_bypass_immune:type:ooze"`, `"crit_bypass_immune:type:undead"` (and matching `sneak_bypass_crit_immune:` tags).
+  - `acererak.json`: Already carries `"negative_energy_affinity"` and `"healed_by_negative_energy"` — now live-wired!
+- **ToM Prestige Classes (Bucket A + B):**
+  - `anima_mage.json`: Wire `exploit_vestige`, `vestige_metamagic` (`suppressBoundVestigeRounds: 5`, `freeMetamagicNextSpell: { anyOwnedMetamagic: true, tradition: "arcane" }`), and `vestige_casting` (`metamagicFeatIds: ["silent_spell", "still_spell"]`, `overrideCastingTime: "immediate"`).
+  - `noctumancer.json`: Wire `capture_magics_shadow`, `innate_counterspell`, `innate_counterspell_retain`, `shadows_persistence`.
+  - `disciple_of_the_word.json`: Wire `word_of_movement_sublime`, `word_of_reflexes_exalted` (via `rollSubstitutions` `substituteSkillId: "truespeak"`, `poolId: "stunning_fist"`), and remaining combat words onto existing `poolAction`s (`ignore_dr`, `dispel`, `immediate_self_status`).
+  - `child_of_night.json`, `master_of_shadow.json`, `shadowblade.json`, `knight_of_the_sacred_seal.json`, `fiendbinder.json`, `brimstone_speaker.json`, `bereft.json`, `acolyte_of_the_ego.json`, `scion_of_dantalion.json`, `tenebrous_apostate.json`, `shadowsmith.json`: Wire all Bucket A + Pact/Summon/Item-Overlay upgrades cleanly with zero dead tokens.
+- **ToM Feats:**
+  - `expel_vestige.json`, `rapid_pact_making.json`, `sudden_ability_focus.json`, `recitation_of_the_fortified_state.json`, `recitation_of_the_sanguine_state.json`: Wire onto their corresponding `ruleOverrides` / `poolAction`s.
 
-Create `tests/dnd35e/m255_2_tome_of_magic_catalogs.test.ts` with 6 focused live-pipeline clusters using real `createLiveDnD35eActor` + `bindVestige` + `castShadowMystery` + `reciteTruenameUtterance`:
-1. **Full Catalog & Schema Integrity:** Loads and Zod-validates all **51** vestiges (47 non-Epic + 4 Epic), **69** shadow mysteries (9 Fundamentals + 60 path mysteries across 20 paths with valid `prerequisiteMysteryId` chains), **65** truename utterances (all 3 Lexicons, confirming `fortify_armor` exists and `fortify_armour` is purged), **15** new ToM feats, and **15** new ToM PrCs.
-2. **Unified Execution Bridge & Status Projection:** Verifies `applyDeclarativeMagicEffects` routes through `capability_effect_bridge.ts` and `capability_status_source.ts` projects `vestige_ability`, `shadow_mystery`, and `truename_utterance` statuses (incl. Antimagic suppression).
-3. **Prestige Advancement Across All 3 Subsystems:** Verifies *Anima Mage* advances both arcane CL & Binder EBL, *Noctumancer* advances both arcane CL & Shadowcaster level (Spell→SLA→Su), and *Bereft*/*Brimstone Speaker* advance Truenamer level generically.
-4. **All 9 `M255.2` Base-Class Features Live:** Verifies Binder bonus feats, Shadowcaster fundamentals (3/day → unlimited at 14th), Truenamer `truename_research`, `bonus_recitation_feat`, `knowledge_focus`, `known_personal_truename` (`+4` check), `see_the_named` (`1/day`), `sending_truename` (`3/day`), and `speak_unto_the_masses` (same-type multi-target, `+2` DC per extra creature).
-5. **Representative Subsystem Execution:** Live `bindVestige` (Good/Poor pact, Suppress Sign, Epic level-21 gate), `castShadowMystery` (path prerequisite gating, Spell/SLA/Su modes), and `reciteTruenameUtterance` (all 3 Lexicons, Law of Resistance, Law of Sequence, Normal & Reversed).
-6. **Save/Load Round-Trip & Schema v6:** Verifies `CURRENT_SAVE_SCHEMA_VERSION === 6`, active bound vestiges, and old `fortify_armour` purge.
-
----
-
-## 6. Task-Specific Planning Considerations *(Self-Extending)*
-
-1. **Epic Vestige Binding Gate (`level: 9, isEpic: true`):** Must reject non-Epic binders (`ebl < 21`) with a clear diagnostic message rather than silently binding.
-2. **Shadow Mystery Path Prerequisite Integrity:** Every Apprentice/Initiate/Master path has 3 ordered mysteries (`stepIndex: 0, 1, 2`). Every `stepIndex > 0` mystery must reference the exact `id` of `stepIndex - 1` in `prerequisiteMysteryId` so `run-validator.ts` and `shadow_magic.ts` agree 100%.
-3. **Save Schema v6 Test Ripple:** Grep `tests/` for `CURRENT_SAVE_SCHEMA_VERSION` or hardcoded `saveSchemaVersion: 5` right after bumping `save.constants.ts`.
-4. **Parity Classification for Pure-Utility Entries:** Every vestige, shadow mystery, and truename utterance must have real backing `spellEffectUnits`, `effectBundle`, `modifiers`, `ruleOverrides`, or `grantedTags` matching its SRD mechanics so `audit-content-parity` classifies all 185 entries as `wired` (0 prose-only / 0 tag-or-schema / 0 missing-ref).
-5. **Parallel Subagent Sharding:** Because this pass authors **185 + 15 + 15 = 215** JSONs (182 net new + 3 base class updates + 1 rename), shard cleanly into disjoint subagents so every single file is carefully authored from its exact compendium `.md` source without truncation or shortcuts:
-   - *Track 1 (Engine):* `save.constants.ts`, `protocol_keys.constants.ts`, `pact_magic_system.types.ts`, `pact_magic.ts`, `pact_magic_dag.ts`, `alternate_magic_helpers.ts`, `capability_status_source.ts`, `shadow_magic.ts`, `truename_magic.ts`.
-   - *Track 2 (Vestiges Batch A — 25 new, A–G)* & *Track 3 (Vestiges Batch B — 24 new, H–Z incl. 4 Epic)*
-   - *Track 4 (Shadow Mysteries — Fundamentals + Apprentice, 28 new)* & *Track 5 (Shadow Mysteries — Initiate + Master, 38 new)*
-   - *Track 6 (Truename Utterances — Evolving Mind, 42 new)* & *Track 7 (Truename Utterances — Crafted Tool + Perfected Map, 20 new + `fortify_armor` rename)*
-   - *Track 8 (15 ToM Feats + 3 Base Class JSON updates)*
-   - *Track 9 (15 ToM Prestige Classes)*
-
----
-
-## 7. Step-by-Step Execution Order
-
-1. **Step 1 — Engine SPOC Consolidation, Prestige Advancement & Schema v6** (Track 1)
-2. **Step 2 — Parallel JSON Authoring** (Tracks 2–9: Vestiges, Shadow Mysteries, Truename Utterances, 15 Feats + 3 Base Classes, 15 PrCs) + register IDs in `system_content_tom_ids.ts`, `system_content_files.ts`, `system_content_class_ids.ts`, `system_content_feat_ids_*.ts`.
-3. **Step 3 — Zod Bulk Validation:** Run a single `bun -e` validation script checking 100% of vestiges (`51/51`), shadow mysteries (`69/69`), truename utterances (`65/65`), new feats (`15/15`), and new PrCs (`15/15`).
-4. **Step 4 — Allowlist Pruning, Parity Check & Live-Pipeline Tests:** Prune all **9** `M255.2` rows from `content_parity_allowlist.json`, update `m221c_batch9`, `m245`, `audit_content_parity.test.ts`, and create `tests/dnd35e/m255_2_tome_of_magic_catalogs.test.ts`.
-5. **Step 5 — SSOT Sync, Milestones & Full 8-Stage `.\verify.bat`:** Update `docs/ssot/ssot_dnd35e.json`, `docs/MILESTONES.md`, run `prettier`, `map-codebase.ts`, `audit-content-parity.ts --write`, recompute primitive fingerprints, and pass all 8/8 stages of `.\verify.bat`.
+### Step 4 — Tests, Docs, SSOT & 8-Stage Verification
+- Add `tests/dnd35e/m255_2_ext_tom_deep_primitives.test.ts` (Clusters 1–6).
+- Register `energy_affinity.ts` and `crit_immunity.ts` in `docs/ssot/ssot_dnd35e.json` and regenerate `docs/SSOT_DND35E.md`.
+- Check off **Task 255.2-ext** (and clean up the stale Task 255.2 sub-bullets) in `docs/MILESTONES.md`.
+- Run `bun scripts/audit-content-parity.ts --write` (confirm `blocking=0, tag-or-schema=0`), refresh primitive fingerprints, and pass all 8 stages of `.\verify.bat`.

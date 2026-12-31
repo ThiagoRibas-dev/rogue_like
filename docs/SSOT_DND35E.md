@@ -9,6 +9,7 @@
 - [D&D 3.5e: Cartridge Adapters, Core & Validation (59 files)](#d-d-3-5e-cartridge-adapters-core-validation)
 - [D&D 3.5e: Cartridge Hooks & Adapters (8 files)](#d-d-3-5e-cartridge-hooks-adapters)
 - [D&D 3.5e: Character Builder, Progression & Ledger (32 files)](#d-d-3-5e-character-builder-progression-ledger)
+- [D&D 3.5e: Combat & Action Resolution (1 files)](#d-d-3-5e-combat-action-resolution)
 - [D&D 3.5e: Combat & Tactical Action Resolution (24 files)](#d-d-3-5e-combat-tactical-action-resolution)
 - [D&D 3.5e: Combat, Maneuvers & Damage (1 files)](#d-d-3-5e-combat-maneuvers-damage)
 - [D&D 3.5e: Companions, Leadership & Mounts (14 files)](#d-d-3-5e-companions-leadership-mounts)
@@ -27,6 +28,7 @@
 - [D&D 3.5e: Layer 3 — Spatial Geometry & Senses (10 files)](#d-d-3-5e-layer-3-spatial-geometry-senses)
 - [D&D 3.5e: Layer 5 — Combat, Maneuvers & Damage (59 files)](#d-d-3-5e-layer-5-combat-maneuvers-damage)
 - [D&D 3.5e: Layer 6 — Vancian Magic & Fields (22 files)](#d-d-3-5e-layer-6-vancian-magic-fields)
+- [D&D 3.5e: Magic & Spellcasting (1 files)](#d-d-3-5e-magic-spellcasting)
 - [D&D 3.5e: Magic of Incarnum & Chakra Binds (4 files)](#d-d-3-5e-magic-of-incarnum-chakra-binds)
 - [D&D 3.5e: Magic, Spellbooks & Psionics (6 files)](#d-d-3-5e-magic-spellbooks-psionics)
 - [D&D 3.5e: Magic, Spells, Psionics & Effects (8 files)](#d-d-3-5e-magic-spells-psionics-effects)
@@ -186,6 +188,14 @@
 | `src/rulesets/dnd35e/progression/ledger_resource_pools.ts` | `tier2_cartridge` | Hydrates ComponentType.ResourcePool from active class features and domains that explicitly declare resourcePool definitions, preserving remaining charges across rebuilds. | `resolveResourcePoolActionCost`, `buildActorResourcePoolsComponent`, `syncActorResourcePoolsComponent` | **Includes:** Pure implementation and exports for src/rulesets/dnd35e/progression/ledger_resource_pools.ts.<br>**Excludes:** Passive scalingPool progression math or UI hotbar projection. | • Do not project passive scalingPools into ResourcePoolComponent entries. |
 | `src/rulesets/dnd35e/progression/prestige_advancement.ts` | `tier2_cartridge` | Computes effective subsystem levels (spellcasting, psionics, martial maneuvers, shadow mysteries, truename utterances, binding, meldshaping) when Prestige Classes advance existing base classes. | `getClassLevelRow`, `buildHitDieTrackFromClass`, `PrestigeAdvancementSlot`, `resolveRowSubsystemSlotKeys`, `getEligiblePrestigeAdvancementSlots`, `computeEffectiveSubsystemClassLevel`, `computeEffectiveClassCastingLevel` | **Includes:** Generic multi-subsystem prestige advancement slot resolution and effective level computation.<br>**Excludes:** Class-specific spell list filtering or UI step rendering. | • Do not add spellcasting-only prestige advancement helpers outside prestige_advancement.ts. |
 | `src/rulesets/dnd35e/progression/xp_expenditure.ts` | `tier2_cartridge` | Canonical SPOC enforcing D&D 3.5e XP expenditure floors for costly spells, rituals, and item crafting so actors can never drop below their current character level's minimum XP threshold. | `evaluateAndSpendDnD35eXp` | **Includes:** SRD level XP floor calculation and atomic FighterComponent.xp validation and deduction.<br>**Excludes:** XP award distribution from combat or quests (owned by class_features_xp.ts). | • Never subtract spell or crafting XP costs directly from FighterComponent.xp without routing through evaluateAndSpendDnD35eXp. |
+
+## D&D 3.5e: Combat & Action Resolution
+
+**Modules in this domain:** 1
+
+| File | Tier | Responsibility | Canonical Entry Points | Ownership Boundary (Includes / Excludes) | Anti-Patterns |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| `src/rulesets/dnd35e/combat/crit_immunity.ts` | `tier2_cartridge` | Single point of contact (SPOC) evaluating critical-hit and precision/sneak immunity bypass tags (crit_bypass_immune:*, sneak_bypass_crit_immune:*). | `resolveTargetCritImmunity` | **Includes:** Critical-hit and sneak-attack immunity bypass evaluation across melee, ranged, and spell strikes.<br>**Excludes:** Attack roll execution, fortification rolls, or damage queueing. | • Do not check immunities.includes('critical_hits') directly without passing through resolveTargetCritImmunity or isTargetImmuneToCriticalHits. |
 
 ## D&D 3.5e: Combat & Tactical Action Resolution
 
@@ -465,6 +475,14 @@
 | `src/rulesets/dnd35e/magic/spellbook_slots.ts` | `tier2_cartridge` | Computes Level 0..9 slot matrices, ability bonus slots, specialist school slots, domain bonus slots, and spontaneous conversion targets. | `isActorDomainSpellAtLevel`, `collectActorDomainSpellIds`, `computeClassLevelSlotSummaries`, `reconcilePreparedSlots`, `resolveEligibleSpontaneousDomainIds`, `resolveActiveSpontaneousConversionModes`, `canPrepareSpellInDomainSlot`, `getSpontaneousConversionTargets` | **Includes:** Pure implementation and exports for src/rulesets/dnd35e/magic/spellbook_slots.ts.<br>**Excludes:** External state mutation or unrelated subsystem logic. | • Do not duplicate or bypass exports from src/rulesets/dnd35e/magic/spellbook_slots.ts. |
 | `src/rulesets/dnd35e/magic/spellcasting.ts` | `tier2_cartridge` | Minimum ability score base (`10 + spellLevel`) required to cast a spell of that level. | `CapabilityRuleDescriptor`, `CAPABILITY_RULES`, `PreparedSpellSlot`, `canCastSpellOfLevel`, `computeBonusSpellSlots`, `convertPreparedSlotSpontaneously`, `CastResolutionParams`, `CastResolutionResult` | **Includes:** Pure implementation and exports for src/rulesets/dnd35e/magic/spellcasting.ts.<br>**Excludes:** External state mutation or unrelated subsystem logic. | • Do not duplicate or bypass exports from src/rulesets/dnd35e/magic/spellcasting.ts. |
 | `src/rulesets/dnd35e/magic/target_category_filter.ts` | `tier2_cartridge` | Evaluates composable validTargetCategories filters (allegiance and structural entity kinds), spell AoE target enumeration, and friendly-fire prediction. | `isOffensiveDnD35Spell`, `matchesTargetCategoryFilter`, `enumerateSpellTargets`, `predictSpellAoEVictims` | **Includes:** Pure implementation and exports for src/rulesets/dnd35e/magic/target_category_filter.ts.<br>**Excludes:** External state mutation or unrelated subsystem logic. | • Do not duplicate or bypass exports from src/rulesets/dnd35e/magic/target_category_filter.ts. |
+
+## D&D 3.5e: Magic & Spellcasting
+
+**Modules in this domain:** 1
+
+| File | Tier | Responsibility | Canonical Entry Points | Ownership Boundary (Includes / Excludes) | Anti-Patterns |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| `src/rulesets/dnd35e/magic/energy_affinity.ts` | `tier2_cartridge` | Single point of contact (SPOC) determining whether an actor has negative-energy affinity (healed by negative energy, harmed by positive-energy healing). | `hasNegativeEnergyAffinity` | **Includes:** Positive/negative energy affinity predicate shared by damage and healing spell units.<br>**Excludes:** HP mutation, dice rolling, or spell target enumeration. | • Do not inline creatureType === 'undead' energy inversion checks in spell resolvers. |
 
 ## D&D 3.5e: Magic of Incarnum & Chakra Binds
 

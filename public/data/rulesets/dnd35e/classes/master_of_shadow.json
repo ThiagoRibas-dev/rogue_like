@@ -132,6 +132,14 @@
         "name": "Immunity to Cold (Su)",
         "category": "su",
         "description": "Grants immunity to cold damage (Tome of Magic p. 121).",
+        "modifiers": [
+          {
+            "id": "mos_cold_imm_mod",
+            "target": "energy_resistance:cold",
+            "value": 999,
+            "type": "untyped"
+          }
+        ],
         "grantedTags": [
           "immune:cold"
         ]

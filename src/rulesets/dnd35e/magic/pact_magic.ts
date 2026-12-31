@@ -13,7 +13,12 @@ import { ComponentType, type PositionComponent } from '../../../types/components
 import type { EntityId, GameState } from '../../../types/game-state.types.ts';
 import { computeAbilityModifier, computeEffectiveAbilityScore } from '../abilities.ts';
 import { consumeActionCostFromBudget } from '../action_economy.ts';
-import { DND35E_COMPONENT_TAG, DND35E_FIELD_TAG, DND35E_PACT_KEY } from '../constants/protocol_keys.constants.ts';
+import {
+  DND35E_COMPONENT_TAG,
+  DND35E_FIELD_TAG,
+  DND35E_PACT_KEY,
+  DND35E_RULE_KEY
+} from '../constants/protocol_keys.constants.ts';
 import { rollD20 } from '../math/dice.ts';
 import { getCapabilityUnit } from '../modifiers/capability_units.ts';
 import { resolveTypedModifiers } from '../modifiers/stacking_engine.ts';
@@ -28,12 +33,15 @@ import {
 } from './alternate_magic_helpers.ts';
 import { isEntityInAntimagicZone } from './antimagic_zone.ts';
 import {
+  actorHasFeatOrClassGrantedTag,
+  actorHasFeatOrClassRuleOverride,
   checkVestigeSpecialRequirements,
   resolveEffectiveBinderLevel,
   syncVestigeGrantedCompanion
 } from './pact_magic_dag.ts';
 
 const RUSHED_BINDING_PENALTY = -10;
+const EXPLOIT_VESTIGE_PENALTY = -5;
 const MIN_VESTIGE_COOLDOWN_WHEN_SET = 1;
 
 /** Binds a Vestige via full ritual or rushed full-round binding (`-10` penalty), lasting 24 in-game hours. */
@@ -43,7 +51,10 @@ export function bindVestige(
   vestigeId: string,
   options?: {
     readonly rushed?: boolean | undefined;
+    readonly rapidPact?: boolean | undefined;
     readonly suppressSign?: boolean | undefined;
+    readonly exploitAbilityId?: string | undefined;
+    readonly isPermanent?: boolean | undefined;
     readonly augmentations?: ReadonlyArray<DnD35PactAugmentationId> | undefined;
     readonly forcedBindingRoll?: number | undefined;
   }
@@ -101,7 +112,9 @@ export function bindVestige(
     };
   }
 
-  const activeExisting = (dndData.boundVestiges ?? []).filter((b) => b.expiresAtTurn > state.globalTurn);
+  const activeExisting = (dndData.boundVestiges ?? []).filter(
+    (b) => b.isPermanent === true || b.expiresAtTurn > state.globalTurn
+  );
   const nonTarget = activeExisting.filter((b) => b.vestigeId !== vestigeId);
   if (nonTarget.length >= binderInfo.maxBoundVestiges) {
     return {
@@ -135,9 +148,22 @@ export function bindVestige(
   const featCheckBonus = resolveTypedModifiers(
     (dndData.statModifiers ?? []).filter((m) => m.targetStat === DND35E_PACT_KEY.PactBindingCheckStat)
   );
-  const checkMod = binderInfo.ebl + chaMod + featCheckBonus + (options?.rushed === true ? RUSHED_BINDING_PENALTY : 0);
+  const hasRapidPact =
+    options?.rapidPact === true && actorHasFeatOrClassRuleOverride(dndData, sys, DND35E_RULE_KEY.RapidPactMaking);
+  const hasExploit =
+    options?.exploitAbilityId !== undefined &&
+    vestige.grantedAbilities.some((a) => a.abilityId === options.exploitAbilityId) &&
+    actorHasFeatOrClassRuleOverride(dndData, sys, DND35E_RULE_KEY.ExploitVestigeBonusSlot);
+  const effectiveRushedPenalty = options?.rushed === true && !hasRapidPact ? RUSHED_BINDING_PENALTY : 0;
+  const effectiveExploitPenalty = hasExploit ? EXPLOIT_VESTIGE_PENALTY : 0;
+  const checkMod = binderInfo.ebl + chaMod + featCheckBonus + effectiveRushedPenalty + effectiveExploitPenalty;
   const roll = rollD20('caster_level_check', checkMod, options?.forcedBindingRoll);
-  const goodPact = roll.total >= vestige.bindingDc;
+  const autoSucceedPatron =
+    actorHasFeatOrClassRuleOverride(dndData, sys, DND35E_RULE_KEY.AutoSucceedPatronBinding) &&
+    (dndData.classFeatureChoiceValues?.['patron_vestige'] === vestigeId ||
+      dndData.classFeatureChoiceValues?.['favored_vestige'] === vestigeId ||
+      actorHasFeatOrClassGrantedTag(dndData, sys, `patron_vestige:${vestigeId}`));
+  const goodPact = autoSucceedPatron || roll.total >= vestige.bindingDc;
   const signSuppressed = goodPact && binderInfo.canSuppressSign && options?.suppressSign === true;
   const expiresAtTurn = runningState.globalTurn + Math.max(1, getTurnsPerDay(runningState));
   const entry: DnD35BoundVestigeState = {
@@ -147,12 +173,34 @@ export function bindVestige(
     goodPact,
     signSuppressed,
     disobedienceCount: 0,
+    ...(hasExploit && options?.exploitAbilityId ? { exploitedAbilityId: options.exploitAbilityId } : {}),
+    ...(options?.isPermanent === true ? { isPermanent: true } : {}),
     ...(options?.augmentations && options.augmentations.length > 0
       ? { activeAugmentations: [...options.augmentations] }
       : {})
   };
+  let nextSpellbooks = getDnD35EntityData(runningState, actorId).spellbooksByClass;
+  if (hasExploit && goodPact && nextSpellbooks) {
+    for (const [clsId, book] of Object.entries(nextSpellbooks)) {
+      if (book.castingTradition !== 'arcane') continue;
+      const lvlKey = String(Math.max(1, book.maxCastableSpellLevel));
+      const curPerDay = book.spellsPerDay[lvlKey] ?? 0;
+      nextSpellbooks = {
+        ...nextSpellbooks,
+        [clsId]: {
+          ...book,
+          spellsPerDay: { ...book.spellsPerDay, [lvlKey]: curPerDay + 1 }
+        }
+      };
+      break;
+    }
+  }
   const latest = getDnD35EntityData(runningState, actorId);
-  runningState = setDnD35EntityData(runningState, actorId, { ...latest, boundVestiges: [...nonTarget, entry] });
+  runningState = setDnD35EntityData(runningState, actorId, {
+    ...latest,
+    ...(nextSpellbooks !== undefined ? { spellbooksByClass: nextSpellbooks } : {}),
+    boundVestiges: [...nonTarget, entry]
+  });
   runningState = syncVestigeGrantedCompanion(runningState, actorId, vestige, expiresAtTurn, sys);
   runningState = addMessage(
     runningState,
@@ -224,9 +272,27 @@ export function executeVestigeGrantedAbility(
     validate: (cleanState) => {
       const dndData = getDnD35EntityData(cleanState, actorId);
       const bound = (dndData.boundVestiges ?? []).find(
-        (b) => b.vestigeId === vestigeId && b.expiresAtTurn > cleanState.globalTurn
+        (b) => b.vestigeId === vestigeId && (b.isPermanent === true || b.expiresAtTurn > cleanState.globalTurn)
       );
       if (!bound) return { ok: false, state: cleanState };
+      if (bound.suppressedUntilTurn !== undefined && bound.suppressedUntilTurn > cleanState.globalTurn) {
+        return {
+          ok: false,
+          state: reportActorActionBlocked(cleanState, actorId, {
+            headText: 'Suppressed',
+            logMessage: `${ability.name}: ${vestige.name}'s powers are currently suppressed.`
+          })
+        };
+      }
+      if (bound.exploitedAbilityId === abilityId) {
+        return {
+          ok: false,
+          state: reportActorActionBlocked(cleanState, actorId, {
+            headText: 'Exploited',
+            logMessage: `${ability.name}: Foregone via Exploit Vestige.`
+          })
+        };
+      }
       if (
         getCapabilityUnit(ability.abilityType).isSuppressedInAntimagic(isEntityInAntimagicZone(cleanState, actorId))
       ) {
@@ -339,4 +405,97 @@ export function executeVestigeGrantedAbility(
       });
     }
   });
+}
+
+/**
+ * Temporarily suppresses all passive and active powers of a bound vestige for `durationRounds`
+ * (e.g., *Anima Mage* *Vestige Metamagic*, Tome of Magic p. 51). If `vestigeId` is omitted,
+ * suppresses the first active unsuppressed bound vestige.
+ */
+export function suppressBoundVestige(
+  state: GameState,
+  actorId: EntityId,
+  durationRounds: number,
+  vestigeId?: string
+): { readonly state: GameState; readonly success: boolean; readonly suppressedVestigeId?: string | undefined } {
+  if (durationRounds <= 0) return { state, success: false };
+  const dndData = getDnD35EntityData(state, actorId);
+  const boundList = dndData.boundVestiges ?? [];
+  const targetIdx = boundList.findIndex(
+    (b) =>
+      (b.isPermanent === true || b.expiresAtTurn > state.globalTurn) &&
+      (b.suppressedUntilTurn === undefined || b.suppressedUntilTurn <= state.globalTurn) &&
+      (vestigeId === undefined || b.vestigeId === vestigeId)
+  );
+  if (targetIdx < 0) return { state, success: false };
+  const target = boundList[targetIdx]!;
+  const updated = [...boundList];
+  updated[targetIdx] = { ...target, suppressedUntilTurn: state.globalTurn + durationRounds };
+  return {
+    state: setDnD35EntityData(state, actorId, { ...dndData, boundVestiges: updated }),
+    success: true,
+    suppressedVestigeId: target.vestigeId
+  };
+}
+
+/**
+ * Attempts to expel a non-permanent bound vestige early (*Expel Vestige* feat, Tome of Magic p. 73).
+ * Uses strict Validate → Execute → Commit (`AGENTS.md` Rule #22).
+ */
+export function expelBoundVestige(
+  state: GameState,
+  actorId: EntityId,
+  vestigeId: string,
+  options?: { readonly forcedBindingRoll?: number | undefined }
+): { readonly state: GameState; readonly success: boolean; readonly expelled: boolean } {
+  const sys = getDnD35SystemContent(state.campaign);
+  const vestige = sys?.vestiges?.[vestigeId];
+  if (!vestige) return { state, success: false, expelled: false };
+
+  const dndData = getDnD35EntityData(state, actorId);
+  const bound = (dndData.boundVestiges ?? []).find(
+    (b) => b.vestigeId === vestigeId && (b.isPermanent === true || b.expiresAtTurn > state.globalTurn)
+  );
+  if (!bound || bound.isPermanent === true) {
+    return {
+      state: reportActorActionBlocked(state, actorId, {
+        headText: bound?.isPermanent ? 'Permanent Bond' : 'Not Bound',
+        logMessage: bound?.isPermanent
+          ? `${vestige.name} is permanently bound and cannot be expelled.`
+          : `${vestige.name} is not currently bound.`
+      }),
+      success: false,
+      expelled: false
+    };
+  }
+
+  const binderInfo = resolveEffectiveBinderLevel(dndData, sys);
+  const chaScore = computeEffectiveAbilityScore(dndData.abilityScores.cha);
+  const chaMod = chaScore === null ? 0 : computeAbilityModifier(chaScore);
+  const featCheckBonus = resolveTypedModifiers(
+    (dndData.statModifiers ?? []).filter((m) => m.targetStat === DND35E_PACT_KEY.PactBindingCheckStat)
+  );
+  const roll = rollD20('caster_level_check', binderInfo.ebl + chaMod + featCheckBonus, options?.forcedBindingRoll);
+  const expelled = roll.total >= vestige.bindingDc;
+  if (!expelled) {
+    return {
+      state: addMessage(
+        state,
+        `Failed to expel ${vestige.name} (${roll.total} vs DC ${vestige.bindingDc}).`,
+        MessageLogCategory.System
+      ),
+      success: true,
+      expelled: false
+    };
+  }
+  const remaining = (dndData.boundVestiges ?? []).filter((b) => b.vestigeId !== vestigeId);
+  return {
+    state: addMessage(
+      setDnD35EntityData(state, actorId, { ...dndData, boundVestiges: remaining }),
+      `Expelled ${vestige.name} (${roll.total} vs DC ${vestige.bindingDc}).`,
+      MessageLogCategory.System
+    ),
+    success: true,
+    expelled: true
+  };
 }

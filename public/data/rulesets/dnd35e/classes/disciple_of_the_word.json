@@ -79,6 +79,31 @@
         "name": "Word of Movement Sublime (Su)",
         "category": "su",
         "description": "Swift action, spend 1 Stunning Fist use to substitute Truespeak for Balance, Jump, or Tumble check (Tome of Magic p. 216).",
+        "effectBundle": {
+          "bundleId": "dotw_word_of_movement_sublime_bundle",
+          "name": "Word of Movement Sublime",
+          "category": "su",
+          "usageMode": "triggered",
+          "rollSubstitutions": [
+            {
+              "id": "dotw_sub_movement_skills",
+              "label": "Word of Movement Sublime",
+              "substituteSkillId": "truespeak",
+              "eligibleRollKinds": [
+                "skill"
+              ],
+              "skillIds": [
+                "balance",
+                "jump",
+                "tumble"
+              ],
+              "timing": "before_roll",
+              "cadence": "resource_pool",
+              "poolId": "stunning_fist",
+              "costPerUse": 1
+            }
+          ]
+        },
         "ruleOverrides": [],
         "grantedTags": [
           "feature:word_of_movement_sublime"
@@ -147,6 +172,29 @@
         "name": "Word of Reflexes Exalted (Su)",
         "category": "su",
         "description": "Immediate action, spend 1 Stunning Fist use to substitute Truespeak for a Reflex saving throw (Tome of Magic p. 217).",
+        "effectBundle": {
+          "bundleId": "dotw_word_of_reflexes_exalted_bundle",
+          "name": "Word of Reflexes Exalted",
+          "category": "su",
+          "usageMode": "triggered",
+          "rollSubstitutions": [
+            {
+              "id": "dotw_sub_reflex_save",
+              "label": "Word of Reflexes Exalted",
+              "substituteSkillId": "truespeak",
+              "eligibleRollKinds": [
+                "save"
+              ],
+              "saveTypes": [
+                "ref"
+              ],
+              "timing": "before_roll",
+              "cadence": "resource_pool",
+              "poolId": "stunning_fist",
+              "costPerUse": 1
+            }
+          ]
+        },
         "ruleOverrides": [],
         "grantedTags": [
           "feature:word_of_reflexes_exalted"

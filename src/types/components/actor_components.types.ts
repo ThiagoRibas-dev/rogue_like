@@ -419,6 +419,8 @@ export interface ActiveStatusEffect {
   readonly grantedNaturalWeapons?: ReadonlyArray<ActiveStatusNaturalWeaponGrant> | undefined;
   /** One-shot free metamagic application consumed by the bearer's next qualifying spell cast. */
   readonly freeMetamagicNextSpell?: ActiveStatusFreeMetamagicGrant | undefined;
+  /** Temporary immunity to specific capability/spell IDs (e.g. *Shadow's Persistence*, *Spell Immunity*). */
+  readonly immuneCapabilityIds?: ReadonlyArray<string> | undefined;
   /** Generic expiry consequence converting a stored `featurePhases[featureId].storedValue` into ability damage/drain (and optional undead rise on 0). */
   readonly onExpireStoredPhaseAbilityLoss?: ActiveStatusExpireStoredPhaseAbilityLoss | undefined;
 }
@@ -440,7 +442,10 @@ export interface ActiveStatusNaturalWeaponGrant {
 
 /** Pure JSON-serializable one-shot free metamagic grant carried by an `ActiveStatusEffect`. */
 export interface ActiveStatusFreeMetamagicGrant {
-  readonly metamagicFeatId: string;
+  readonly metamagicFeatId?: string | undefined;
+  readonly metamagicFeatIds?: ReadonlyArray<string> | undefined;
+  readonly anyOwnedMetamagic?: boolean | undefined;
+  readonly overrideCastingTime?: 'swift' | 'immediate' | undefined;
   readonly maxSpellLevel?: number | undefined;
   readonly tradition?: 'arcane' | 'divine' | 'any' | undefined;
 }

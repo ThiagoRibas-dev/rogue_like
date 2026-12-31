@@ -61,7 +61,14 @@
         "name": "Eternal Bondage (Ex)",
         "category": "ex",
         "description": "Constantly bound to Tenebrous without summoning him; cannot bind a different vestige in his place (Tome of Magic p. 63).",
-        "ruleOverrides": [],
+        "ruleOverrides": [
+          {
+            "id": "ta_eternal_bondage_rule",
+            "ruleKey": "eternal_bondage",
+            "value": true,
+            "priority": 10
+          }
+        ],
         "grantedTags": [
           "pact:bound_vestige",
           "pact:eternal_tenebrous"

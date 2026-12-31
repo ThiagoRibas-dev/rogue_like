@@ -52,9 +52,11 @@ import {
   DR_BYPASS_KEY
 } from '../constants/protocol_keys.constants.ts';
 import { resolveAttackRoll } from '../combat/attack_roll.ts';
+import { resolveTargetCritImmunity } from '../combat/crit_immunity.ts';
 import { applyConditionWithEscalation } from '../combat/condition_registry.ts';
 import { evaluateSimpleDurationRounds } from '../combat/item_overlay_triggers.ts';
 import { applyDnD35eHealingToActor } from '../combat/maneuver_healing.ts';
+import { hasNegativeEnergyAffinity } from './energy_affinity.ts';
 import { tryExecuteDeclarativeRollReroll } from '../combat/roll_intervention.ts';
 import { resolveEffectiveItemDefinition } from '../equipment/item_inheritance.ts';
 import { evaluateDiceExpression } from '../math/dice.ts';
@@ -608,6 +610,21 @@ function applySingleSpellUnit(
 ): GameState {
   const { casterId, targetId, targetPos, spell, casterLevel, castId, metamagic, sysContent } = ctx;
   let runningState = ctx.state;
+  const targetStatusesForCapImm = getComponent(runningState, targetId, ComponentType.StatusEffects) as
+    StatusEffectsComponent | undefined;
+  const isImmuneToCapability = (targetStatusesForCapImm?.activeEffects ?? []).some(
+    (eff) =>
+      (eff.duration > 0 || eff.isPermanent === true) &&
+      eff.immuneCapabilityIds !== undefined &&
+      eff.immuneCapabilityIds.includes(spell.id)
+  );
+  if (isImmuneToCapability) {
+    return addMessage(
+      runningState,
+      `${resolveEntityDisplayName(runningState, targetId, 'Target')} is immune to ${spell.name}!`,
+      MessageLogCategory.CombatMiss
+    );
+  }
   const saveEffect = unit.savingThrow?.effect ?? spell.savingThrow?.effect ?? 'negates';
 
   if (saved && (saveEffect === 'negates' || saveEffect === 'disbelief')) {
@@ -707,6 +724,15 @@ function applySingleSpellUnit(
             unit.isNonlethal ? [...deliveryTags, DND35E_DAMAGE_MODE_TAG.Nonlethal] : deliveryTags
           );
         }
+      } else if (unit.damageType === 'negative') {
+        const targetDnd = getDnD35EntityData(runningState, targetId);
+        const targetDag = evaluateDnD35eEntityDAG(runningState, targetId);
+        if (hasNegativeEnergyAffinity(targetDnd, targetDag?.selfTags ?? [])) {
+          const healRes = applyDnD35eHealingToActor(runningState, targetId, totalAmt);
+          runningState = healRes.state;
+        } else {
+          runningState = queueDamageOnEntity(runningState, targetId, casterId, totalAmt, unit.damageType, bypassTags);
+        }
       } else {
         runningState = queueDamageOnEntity(runningState, targetId, casterId, totalAmt, unit.damageType, bypassTags);
       }
@@ -761,7 +787,8 @@ function applySingleSpellUnit(
         targetDnd.creatureType === 'undead' ||
         (targetDag?.selfTags.includes(DND35E_CREATURE_TYPE_TAG.Undead) ?? false) ||
         (targetDag?.selfTags.includes('undead') ?? false);
-      if (isUndead && unit.invertsForUndead) {
+      const hasNegAffinity = hasNegativeEnergyAffinity(targetDnd, targetDag?.selfTags ?? []);
+      if (hasNegAffinity && unit.invertsForUndead) {
         let totalHostileDmg = 0;
         if (unit.requiresRangedTouchForHostile && isHostile(runningState, casterId, targetId)) {
           const casterDag = evaluateDnD35eEntityDAG(runningState, casterId);
@@ -770,8 +797,14 @@ function applySingleSpellUnit(
           const rayAtkBonus =
             casterDag !== undefined ? casterDag.dagResult.attackBonus - strMod + dexMod : ctx.totalBab + dexMod;
           const touchAc = targetDag?.dagResult.acBreakdown.touchAC ?? BASE_TOUCH_AC;
-          const targetImmuneToCrits =
-            isUndead || (targetDag?.dndData.immunities ?? []).includes(DND35E_IMMUNITY_KEY.CriticalHits);
+          const targetImmuneToCrits = resolveTargetCritImmunity({
+            attackerSelfTags: casterDag?.selfTags,
+            targetSelfTags: targetDag?.selfTags,
+            targetImmunities: targetDag?.dndData.immunities,
+            baseImmuneOverride:
+              isUndead || (targetDag?.dndData.immunities ?? []).includes(DND35E_IMMUNITY_KEY.CriticalHits),
+            mode: 'crit'
+          }).effectiveImmune;
           let hitCount = 0;
           for (let p = 0; p < projectiles; p++) {
             const rollRes = resolveAttackRoll({

@@ -576,11 +576,15 @@ export const DnD35PoolActionDescriptorSchema = z.discriminatedUnion('kind', [
     grantedNaturalWeapons: z.array(NaturalWeaponDescriptorSchema).optional(),
     freeMetamagicNextSpell: z
       .object({
-        metamagicFeatId: z.string().min(1),
+        metamagicFeatId: z.string().min(1).optional(),
+        metamagicFeatIds: z.array(z.string().min(1)).optional(),
+        anyOwnedMetamagic: z.boolean().optional(),
+        overrideCastingTime: z.enum(['swift', 'immediate']).optional(),
         maxSpellLevel: z.number().int().min(0).max(9).optional(),
         tradition: z.enum(['arcane', 'divine', 'any']).default('any')
       })
       .optional(),
+    suppressBoundVestigeRounds: z.number().int().positive().optional(),
     onExpireStoredPhaseAbilityLoss: z
       .object({
         featureId: z.string().min(1),
@@ -2030,7 +2034,9 @@ export const DnD35RollKindSchema = z.enum([
 export const DnD35RollSubstitutionSpecSchema = z.object({
   id: z.string(),
   label: z.string().optional(),
-  substituteValue: z.number().int().min(1).max(20),
+  substituteValue: z.number().int().min(1).max(20).optional(),
+  /** Optional skill ID whose live `1d20 + skillMod` roll replaces the entire target roll total. */
+  substituteSkillId: z.string().min(1).optional(),
   eligibleRollKinds: z.array(DnD35RollKindSchema).min(1),
   saveTypes: z.array(DnD35SaveTypeSchema).optional(),
   skillIds: z.array(z.string()).optional(),
@@ -2256,6 +2262,7 @@ export const DnD35ClassFeatureDetailSchema = z.object({
   grantedSubtypes: z.array(z.string()).optional(),
   milestoneOfFeatureId: z.string().optional(),
   nextRoundSaveRetry: DnD35NextRoundSaveRetrySchema.optional(),
+  effectBundle: DnD35EffectBundleSchema.optional(),
   parameterizedChoice: z
     .object({
       kind: z.enum(['martial_discipline', 'explicit_list']),

@@ -478,6 +478,7 @@ export function resolveActorSkillCheckWithReactions(
   const dischargedEffectIds: ReadonlyArray<string> = dischargeRes.dischargedEffectIds;
 
   let effectiveForcedD20 = forcedD20;
+  let preSubSkillTotal: number | undefined;
   if (takeMode === 'roll' && effectiveForcedD20 === undefined) {
     const preSub = tryConsumePreRollSubstitution({
       state: nextState,
@@ -487,7 +488,10 @@ export function resolveActorSkillCheckWithReactions(
       ...(effectTags !== undefined ? { effectTags } : {})
     });
     nextState = preSub.state;
-    if (preSub.substituted && preSub.substitutedValue !== undefined) {
+    if (preSub.substituted && preSub.substitutedTotal !== undefined) {
+      preSubSkillTotal = preSub.substitutedTotal;
+      effectiveForcedD20 = preSub.substitutedValue;
+    } else if (preSub.substituted && preSub.substitutedValue !== undefined) {
       effectiveForcedD20 = preSub.substitutedValue;
     }
   }
@@ -502,6 +506,16 @@ export function resolveActorSkillCheckWithReactions(
     effectiveForcedD20,
     extraModifiers
   );
+  if (preSubSkillTotal !== undefined) {
+    evalRes = {
+      ...evalRes,
+      check: {
+        ...evalRes.check,
+        totalRoll: preSubSkillTotal,
+        success: dc !== undefined ? preSubSkillTotal >= dc : evalRes.check.success
+      }
+    };
+  }
 
   if (takeMode === 'roll' && evalRes.check.allowed && effectiveForcedD20 === undefined) {
     const postSub = tryApplyPostRollSubstitution({

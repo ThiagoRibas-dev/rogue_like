@@ -168,6 +168,14 @@
         "name": "See in Darkness (Su)",
         "category": "su",
         "description": "See perfectly in darkness of any kind, even deeper darkness (Tome of Magic p. 130).",
+        "modifiers": [
+          {
+            "id": "sb_see_in_darkness_dv",
+            "target": "sense_range:darkvision",
+            "value": 120,
+            "type": "untyped"
+          }
+        ],
         "grantedTags": [
           "trait:see_in_darkness"
         ]

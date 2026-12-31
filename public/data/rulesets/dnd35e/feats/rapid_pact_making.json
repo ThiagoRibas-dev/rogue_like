@@ -31,6 +31,14 @@
       "name": "Rapid Pact Making",
       "category": "feat",
       "usageMode": "activated",
+      "ruleOverrides": [
+        {
+          "id": "feat_rapid_pact_making_rule",
+          "ruleKey": "rapid_pact_making",
+          "value": true,
+          "priority": 10
+        }
+      ],
       "grantedTags": [
         "feat:rapid_pact_making",
         "pact:rapid_pact_making"

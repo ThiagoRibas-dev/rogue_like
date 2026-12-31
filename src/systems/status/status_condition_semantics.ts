@@ -88,6 +88,7 @@ export interface ActiveStatusEffectMetadata {
   readonly sharedSquareAnchorEntityId?: EntityId | undefined;
   readonly grantedNaturalWeapons?: ReadonlyArray<ActiveStatusNaturalWeaponGrant> | undefined;
   readonly freeMetamagicNextSpell?: ActiveStatusFreeMetamagicGrant | undefined;
+  readonly immuneCapabilityIds?: ReadonlyArray<string> | undefined;
   readonly onExpireStoredPhaseAbilityLoss?: ActiveStatusExpireStoredPhaseAbilityLoss | undefined;
 }
 

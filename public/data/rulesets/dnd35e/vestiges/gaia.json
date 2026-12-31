@@ -16,7 +16,15 @@
       "track",
       "polyglot",
       "speak_with_animals",
-      "speak_with_plants"
+      "speak_with_plants",
+      "crit_bypass_immune:type:aberration",
+      "crit_bypass_immune:type:construct",
+      "crit_bypass_immune:type:ooze",
+      "crit_bypass_immune:type:undead",
+      "sneak_bypass_crit_immune:type:aberration",
+      "sneak_bypass_crit_immune:type:construct",
+      "sneak_bypass_crit_immune:type:ooze",
+      "sneak_bypass_crit_immune:type:undead"
     ],
     "modifiers": [
       {

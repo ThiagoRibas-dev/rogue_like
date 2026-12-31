@@ -66,7 +66,14 @@
         "name": "Exploit Vestige (Su)",
         "category": "su",
         "description": "Forego one granted ability of a bound vestige before binding (-5 binding check) to gain 1 bonus arcane spell slot of any castable level on a good pact (Tome of Magic p. 50).",
-        "ruleOverrides": [],
+        "ruleOverrides": [
+          {
+            "id": "am_exploit_vestige_rule",
+            "ruleKey": "exploit_vestige_bonus_slot",
+            "value": true,
+            "priority": 10
+          }
+        ],
         "grantedTags": [
           "feature:exploit_vestige"
         ]
@@ -117,6 +124,11 @@
             "kind": "status_buff",
             "statusId": "vestige_metamagic_ready",
             "durationRounds": 1,
+            "suppressBoundVestigeRounds": 5,
+            "freeMetamagicNextSpell": {
+              "anyOwnedMetamagic": true,
+              "tradition": "arcane"
+            },
             "modifiers": [],
             "grantedTags": []
           }
@@ -138,7 +150,11 @@
             "statusId": "vestige_casting_active",
             "durationRounds": 1,
             "freeMetamagicNextSpell": {
-              "metamagicFeatId": "silent_spell",
+              "metamagicFeatIds": [
+                "silent_spell",
+                "still_spell"
+              ],
+              "overrideCastingTime": "immediate",
               "tradition": "arcane"
             },
             "grantedTags": []

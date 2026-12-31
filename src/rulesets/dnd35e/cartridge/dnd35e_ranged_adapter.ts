@@ -475,7 +475,9 @@ export function resolveDnD35eRangedAttack(
     options.isFullAttack !== true &&
     options.distanceFt <= maxPrecisionRangeFt;
   const rangedPrecisionPoolDice = attackerEval.dndData.scalingPools?.['ranged_precision_dice'] ?? 0;
-  const defenderCritImmune = isTargetImmuneToCriticalHits(defenderEval.dndData, defenderEval.selfTags);
+  const defenderCritImmune = isTargetImmuneToCriticalHits(defenderEval.dndData, defenderEval.selfTags, {
+    attackerSelfTags: attackerEval.selfTags
+  });
   const canApplyRangedPrecision =
     rangedPrecisionActive && rangedPrecisionPoolDice > 0 && !defenderCritImmune && effectiveConcealmentPercent === 0;
 

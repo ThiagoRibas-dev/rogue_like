@@ -219,7 +219,8 @@ export function resolveStrikeExchangeRollPhase(params: {
     !bypassTags.includes('ghost_touch') &&
     !hasBypassTag(bypassTags, DR_BYPASS_KEY.Incorporeal);
   const targetImmuneToCrits = isTargetImmuneToCriticalHits(defenderData, defenderSelfTags, {
-    isIncorporealWithoutGhostTouch
+    isIncorporealWithoutGhostTouch,
+    attackerSelfTags
   });
 
   const strikeBonuses = resolveStrikeTargetAndDeclaredBonuses({

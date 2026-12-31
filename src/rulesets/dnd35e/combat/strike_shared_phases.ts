@@ -14,6 +14,7 @@ import type { EntityId, GameState } from '../../../types/game-state.types.ts';
 import { processDnD35eDamage } from '../cartridge/dnd35e_damage_processor.ts';
 import type { DnD35EntityDAGResult } from '../cartridge/dnd35e_dag_adapter.ts';
 import { DND35E_IMMUNITY_KEY, DND35E_TAG_PREFIX } from '../constants/protocol_keys.constants.ts';
+import { resolveTargetCritImmunity } from './crit_immunity.ts';
 import { resolveTargetGrantedAttackAndDamageBonuses } from '../modifiers/stacking_engine.ts';
 import { hasActorImmunity } from '../semantic_tags.ts';
 import type { DnD35EntityData, StatModifier } from '../types/dnd35e.types.ts';
@@ -251,17 +252,27 @@ export function runDecoyInterceptionPhase(params: {
 export function isTargetImmuneToCriticalHits(
   defenderData: DnD35EntityData,
   defenderSelfTags: ReadonlyArray<string>,
-  options?: { readonly isIncorporealWithoutGhostTouch?: boolean | undefined }
+  options?: {
+    readonly isIncorporealWithoutGhostTouch?: boolean | undefined;
+    readonly attackerSelfTags?: ReadonlyArray<string> | undefined;
+  }
 ): boolean {
-  return (
+  const baseImmune =
     defenderData.abilityScores?.con?.base === null ||
     hasActorImmunity(defenderData.immunities ?? [], defenderSelfTags, DND35E_IMMUNITY_KEY.CriticalHits) ||
     defenderSelfTags.includes(`${DND35E_TAG_PREFIX.Type}elemental`) ||
     defenderSelfTags.includes(`${DND35E_TAG_PREFIX.Type}ooze`) ||
     defenderSelfTags.includes(`${DND35E_TAG_PREFIX.Type}plant`) ||
     defenderSelfTags.includes(`${DND35E_TAG_PREFIX.Subtype}swarm`) ||
-    options?.isIncorporealWithoutGhostTouch === true
-  );
+    options?.isIncorporealWithoutGhostTouch === true;
+  if (!baseImmune) return false;
+  if (!options?.attackerSelfTags || options.attackerSelfTags.length === 0) return true;
+  return resolveTargetCritImmunity({
+    baseImmuneOverride: true,
+    attackerSelfTags: options.attackerSelfTags,
+    targetSelfTags: defenderSelfTags,
+    mode: 'crit'
+  }).effectiveImmune;
 }
 
 /** Individual damage entry accepted by `queueAndProcessStrikeDamage`. */

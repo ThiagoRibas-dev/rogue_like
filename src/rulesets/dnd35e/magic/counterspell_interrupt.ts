@@ -7,6 +7,7 @@
 
 import { getComponent } from '../../../core/ecs/ecs_core.ts';
 import { resolveEntityDisplayName } from '../../../core/ecs/ecs_display.ts';
+import { consumeResourcePool } from '../../../core/ecs/ecs_lifecycle.ts';
 import {
   clearPreArmedReactionPolicy,
   isPlayerOrCompanionReactor,
@@ -14,10 +15,12 @@ import {
   resolveReactionPolicyMode
 } from '../../../systems/combat/reaction_prompt.ts';
 import { addMessage, MessageLogCategory } from '../../../systems/message.system.ts';
+import { applyStatusEffect } from '../../../systems/status-effect.system.ts';
 import {
   ComponentType,
   type FighterComponent,
   type PositionComponent,
+  type ResourcePoolComponent,
   type TacticalDoctrineComponent
 } from '../../../types/components.types.ts';
 import { type EntityId, type GameState, type PendingReactionDeferredContext } from '../../../types/game-state.types.ts';
@@ -33,7 +36,8 @@ import { validateImmediateOrSwiftAction } from '../combat/reaction_orchestrator.
 import { resolveSkillCheck } from '../skills.ts';
 import { evaluateSpatialCoverInState } from '../spatial/cover_senses.ts';
 import { getDnD35EntityData, setDnD35EntityData } from '../srd_registry.ts';
-import { DND35E_RULE_KEY, DND35E_TRAIT_TAG } from '../constants/protocol_keys.constants.ts';
+import { DND35E_RULE_KEY, DND35E_STAT_TARGET, DND35E_TRAIT_TAG } from '../constants/protocol_keys.constants.ts';
+import { revokeModifiersByPathPrefix } from '../modifiers/provenance.ts';
 import type { DnD35ClassSpellbookState } from '../types/dnd35e.types.ts';
 import type { DnD35SystemContent } from '../types/dnd35e_system.types.ts';
 import type { DnD35SpellDefinition } from '../types/system/spell_system.types.ts';
@@ -42,6 +46,87 @@ import { computeClassLevelSlotSummaries, reconcilePreparedSlots } from './spellb
 
 /** Base Spellcraft DC required to identify an incoming enemy spell for counterspelling (PHB p. 82 & 170). */
 export const SPELLCRAFT_COUNTERSPELL_BASE_DC = 15;
+
+const INNATE_COUNTERSPELL_POOL_ID = 'innate_counterspell';
+const CAPTURE_MAGICS_SHADOW_SOURCE_PATH = 'status:capture_magics_shadow';
+const CAPTURE_MAGICS_SHADOW_STATUS_ID = 'capture_magics_shadow_buff';
+const CAPTURE_MAGICS_SHADOW_DURATION_ROUNDS = 2;
+const SHADOWS_PERSISTENCE_STATUS_PREFIX = 'shadows_persistence:';
+const SHADOWS_PERSISTENCE_DURATION_ROUNDS = 10;
+
+/**
+ * Canonical SPOC applying *Capture Magic's Shadow* (`dispel_capture_cl_bonus`) and
+ * *Shadow's Persistence* (`counterspell_grant_spell_immunity`) rewards after a successful
+ * counterspell or dispel. Revokes prior `status:capture_magics_shadow` modifiers before
+ * applying the refreshed CL bonus so repeated triggers replace cleanly instead of stacking.
+ */
+export function applyCaptureAndPersistenceRewards(params: {
+  readonly state: GameState;
+  readonly actorId: EntityId;
+  readonly capturedSpellIds: ReadonlyArray<string>;
+  readonly maxCapturedSpellLevel: number;
+  readonly capturedDisplayName?: string | undefined;
+  readonly ruleOverrides: ReadonlyArray<{ readonly ruleKey: string; readonly value: unknown }> | undefined;
+}): GameState {
+  const { actorId, capturedSpellIds, maxCapturedSpellLevel, capturedDisplayName, ruleOverrides } = params;
+  let nextState = params.state;
+  const hasCaptureCl =
+    ruleOverrides?.some((r) => r.ruleKey === DND35E_RULE_KEY.DispelCaptureClBonus && r.value === true) ?? false;
+  if (hasCaptureCl) {
+    const bonusCl = Math.max(1, Math.floor(maxCapturedSpellLevel / 2));
+    const latestDnd = getDnD35EntityData(nextState, actorId);
+    const cleanedMods = revokeModifiersByPathPrefix(latestDnd.statModifiers ?? [], CAPTURE_MAGICS_SHADOW_SOURCE_PATH);
+    nextState = setDnD35EntityData(nextState, actorId, {
+      ...latestDnd,
+      statModifiers: [
+        ...cleanedMods,
+        {
+          targetStat: DND35E_STAT_TARGET.CasterLevel,
+          value: bonusCl,
+          bonusType: 'untyped',
+          sourceId: 'capture_magics_shadow',
+          sourcePath: CAPTURE_MAGICS_SHADOW_SOURCE_PATH
+        }
+      ]
+    });
+    nextState = applyStatusEffect(
+      nextState,
+      actorId,
+      CAPTURE_MAGICS_SHADOW_STATUS_ID,
+      CAPTURE_MAGICS_SHADOW_DURATION_ROUNDS,
+      actorId,
+      undefined,
+      {
+        displayName: "Capture Magic's Shadow",
+        sourcePath: CAPTURE_MAGICS_SHADOW_SOURCE_PATH,
+        replaceExisting: true,
+        polarity: 'buff'
+      }
+    );
+  }
+  const hasPersistence =
+    ruleOverrides?.some((r) => r.ruleKey === DND35E_RULE_KEY.CounterspellGrantSpellImmunity && r.value === true) ??
+    false;
+  if (hasPersistence && capturedSpellIds.length > 0) {
+    const primaryId = capturedSpellIds[0]!;
+    nextState = applyStatusEffect(
+      nextState,
+      actorId,
+      `${SHADOWS_PERSISTENCE_STATUS_PREFIX}${primaryId}`,
+      SHADOWS_PERSISTENCE_DURATION_ROUNDS,
+      actorId,
+      undefined,
+      {
+        displayName: capturedDisplayName ? `Shadow's Persistence (${capturedDisplayName})` : "Shadow's Persistence",
+        sourcePath: `status:${SHADOWS_PERSISTENCE_STATUS_PREFIX}${primaryId}`,
+        replaceExisting: true,
+        polarity: 'buff',
+        immuneCapabilityIds: [...capturedSpellIds]
+      }
+    );
+  }
+  return nextState;
+}
 
 /** Deferred enemy spell payload supplied by `spell_cast_resolver` when an interactive counterspell prompt may pause execution. */
 export type DeferredEnemySpellCastContext = Extract<
@@ -53,6 +138,38 @@ interface SelectedCounterSlot {
   readonly classId: string;
   readonly counterSpellId: string;
   readonly updatedBook: DnD35ClassSpellbookState;
+  readonly usedInnateCounterspell?: boolean | undefined;
+}
+
+function hasInnateCounterspellAvailable(state: GameState, reactorId: EntityId, hasRule: boolean): boolean {
+  if (!hasRule) return false;
+  const pools = getComponent(state, reactorId, ComponentType.ResourcePool) as ResourcePoolComponent | undefined;
+  return (pools?.pools?.[INNATE_COUNTERSPELL_POOL_ID]?.current ?? 0) > 0;
+}
+
+function restoreHalfLevelSpellSlot(book: DnD35ClassSpellbookState, targetSpellLevel: number): DnD35ClassSpellbookState {
+  const restoreLvl = Math.max(1, Math.floor(targetSpellLevel / 2));
+  if (book.castingMode === 'prepared' && book.preparedSlots && book.preparedSlots.length > 0) {
+    const idx = book.preparedSlots.findIndex((s) => s.expended && s.spellLevel <= restoreLvl);
+    if (idx < 0) return book;
+    const nextSlots = [...book.preparedSlots];
+    const slot = nextSlots[idx]!;
+    nextSlots[idx] = { ...slot, expended: false };
+    const preparedSpellIds = nextSlots
+      .filter((s) => s.preparedSpellId !== undefined && !s.expended)
+      .map((s) => s.preparedSpellId!);
+    return { ...book, preparedSlots: nextSlots, preparedSpellIds };
+  }
+  const lvlKey = String(restoreLvl);
+  const used = book.spontaneousSlotsUsedByLevel?.[lvlKey] ?? 0;
+  if (used <= 0) return book;
+  return {
+    ...book,
+    spontaneousSlotsUsedByLevel: {
+      ...(book.spontaneousSlotsUsedByLevel ?? {}),
+      [lvlKey]: used - 1
+    }
+  };
 }
 
 function findBestCounterspellSlot(
@@ -61,7 +178,8 @@ function findBestCounterspellSlot(
   targetSpell: DnD35SpellDefinition,
   hasImprovedCounterspell: boolean,
   sysContent: DnD35SystemContent | undefined,
-  preferredCounterSpellId?: string
+  preferredCounterSpellId?: string,
+  allowAnyEqualOrHigherSlot = false
 ): SelectedCounterSlot | undefined {
   const reactorDnd = getDnD35EntityData(state, reactorId);
   const spellbooks = reactorDnd.spellbooksByClass ?? {};
@@ -86,7 +204,7 @@ function findBestCounterspellSlot(
         if (preferredCounterSpellId && slot.preparedSpellId !== preferredCounterSpellId) continue;
         const candSpell = sysContent?.spells?.[slot.preparedSpellId];
         const isDispel = candSpell?.effectUnits.some((u) => u.type === 'dispel') === true;
-        const ok = resolveCounterspellAttempt(slot.preparedSpellId, targetSpell.id, {
+        const standardOk = resolveCounterspellAttempt(slot.preparedSpellId, targetSpell.id, {
           isUniversalCounterspell: isDispel,
           hasImprovedCounterspell,
           reactorSchool: candSpell?.school,
@@ -94,18 +212,20 @@ function findBestCounterspellSlot(
           reactorLevel: candSpell?.level ?? slot.spellLevel,
           targetLevel: targetSpell.level
         });
-        if (!ok) continue;
+        const innateOk = !standardOk && allowAnyEqualOrHigherSlot && slot.spellLevel >= targetSpell.level;
+        if (!standardOk && !innateOk) continue;
 
         const nextSlots = [...slots];
         nextSlots[i] = { ...slot, expended: true };
         const preparedSpellIds = nextSlots
           .filter((s) => s.preparedSpellId !== undefined && !s.expended)
           .map((s) => s.preparedSpellId!);
-        const priority = slot.preparedSpellId === targetSpell.id ? 0 : isDispel ? 1 : 2;
+        const priority = slot.preparedSpellId === targetSpell.id ? 0 : isDispel ? 1 : standardOk ? 2 : 3;
         candidates.push({
           classId,
           counterSpellId: slot.preparedSpellId,
           updatedBook: { ...rawBook, preparedSlots: nextSlots, preparedSpellIds },
+          ...(innateOk ? { usedInnateCounterspell: true } : {}),
           priority
         });
       }
@@ -123,7 +243,7 @@ function findBestCounterspellSlot(
       if (maxDaily <= 0 || used >= maxDaily) continue;
 
       const isDispel = candSpell?.effectUnits.some((u) => u.type === 'dispel') === true;
-      const ok = resolveCounterspellAttempt(knownId, targetSpell.id, {
+      const standardOk = resolveCounterspellAttempt(knownId, targetSpell.id, {
         isUniversalCounterspell: isDispel,
         hasImprovedCounterspell,
         reactorSchool: candSpell?.school,
@@ -131,9 +251,10 @@ function findBestCounterspellSlot(
         reactorLevel: spellLvl,
         targetLevel: targetSpell.level
       });
-      if (!ok) continue;
+      const innateOk = !standardOk && allowAnyEqualOrHigherSlot && spellLvl >= targetSpell.level;
+      if (!standardOk && !innateOk) continue;
 
-      const priority = knownId === targetSpell.id ? 0 : isDispel ? 1 : 2;
+      const priority = knownId === targetSpell.id ? 0 : isDispel ? 1 : standardOk ? 2 : 3;
       candidates.push({
         classId,
         counterSpellId: knownId,
@@ -141,6 +262,7 @@ function findBestCounterspellSlot(
           ...rawBook,
           spontaneousSlotsUsedByLevel: { ...(rawBook.spontaneousSlotsUsedByLevel ?? {}), [lvlKey]: used + 1 }
         },
+        ...(innateOk ? { usedInnateCounterspell: true } : {}),
         priority
       });
     }
@@ -180,24 +302,50 @@ export function commitCounterspellSlotReaction(params: {
       (r) => r.ruleKey === DND35E_RULE_KEY.CounterspellSameSchoolHigherLevel && r.value === true
     ) ??
       false);
+  const hasInnateRule =
+    reactorDag.ruleOverrides?.some(
+      (r) => r.ruleKey === DND35E_RULE_KEY.InnateCounterspellAnySlot && r.value === true
+    ) ?? false;
+  const allowAnySlot = hasInnateCounterspellAvailable(state, reactorId, hasInnateRule);
   const selectedSlot = findBestCounterspellSlot(
     state,
     reactorId,
     targetSpell,
     hasImproved,
     sysContent,
-    params.preferredCounterSpellId
+    params.preferredCounterSpellId,
+    allowAnySlot
   );
   if (!selectedSlot) return { state, countered: false };
+
+  const hasRetain =
+    reactorDag.ruleOverrides?.some(
+      (r) => r.ruleKey === DND35E_RULE_KEY.CounterspellRetainHalfSlot && r.value === true
+    ) ?? false;
+  const finalBook =
+    hasRetain && selectedSlot.usedInnateCounterspell === true
+      ? restoreHalfLevelSpellSlot(selectedSlot.updatedBook, targetSpell.level)
+      : selectedSlot.updatedBook;
 
   const rawCandDnd = getDnD35EntityData(state, reactorId);
   let nextState = setDnD35EntityData(state, reactorId, {
     ...rawCandDnd,
     spellbooksByClass: {
       ...(rawCandDnd.spellbooksByClass ?? {}),
-      [selectedSlot.classId]: selectedSlot.updatedBook
+      [selectedSlot.classId]: finalBook
     },
     ...(immCheck.nextBudget !== undefined ? { actionBudget: immCheck.nextBudget } : {})
+  });
+  if (selectedSlot.usedInnateCounterspell === true) {
+    nextState = consumeResourcePool(nextState, reactorId, INNATE_COUNTERSPELL_POOL_ID, 1).state;
+  }
+  nextState = applyCaptureAndPersistenceRewards({
+    state: nextState,
+    actorId: reactorId,
+    capturedSpellIds: [targetSpell.id],
+    maxCapturedSpellLevel: targetSpell.level,
+    capturedDisplayName: targetSpell.name,
+    ruleOverrides: reactorDag.ruleOverrides
   });
   nextState = clearCounterspellPreArmed(nextState, reactorId);
 
@@ -264,7 +412,18 @@ export function evaluateReactiveCounterspellInterrupt(
         (r) => r.ruleKey === DND35E_RULE_KEY.CounterspellSameSchoolHigherLevel && r.value === true
       ) ??
         false);
-    const selectedSlot = findBestCounterspellSlot(state, candId, spell, hasImproved, sysContent);
+    const hasInnateRule =
+      candDag.ruleOverrides?.some((r) => r.ruleKey === DND35E_RULE_KEY.InnateCounterspellAnySlot && r.value === true) ??
+      false;
+    const selectedSlot = findBestCounterspellSlot(
+      state,
+      candId,
+      spell,
+      hasImproved,
+      sysContent,
+      undefined,
+      hasInnateCounterspellAvailable(state, candId, hasInnateRule)
+    );
     if (!selectedSlot) continue;
 
     const spellcraftDc = SPELLCRAFT_COUNTERSPELL_BASE_DC + spell.level;

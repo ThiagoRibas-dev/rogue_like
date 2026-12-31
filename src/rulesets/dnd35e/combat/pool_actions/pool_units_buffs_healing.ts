@@ -32,6 +32,7 @@ import { enforceSummonControlBudget, spawnSummonedRaceActor } from '../../compan
 import { DND35E_IMMUNITY_KEY } from '../../constants/protocol_keys.constants.ts';
 import { parseParameterizedFeatId } from '../../effect_bundle.ts';
 import { applyNegativeLevelsToActor } from '../../level_ledger.ts';
+import { suppressBoundVestige } from '../../magic/pact_magic.ts';
 import { evaluateDiceExpression, rollD20 } from '../../math/dice.ts';
 import { resolveDynamicModifierValues } from '../../modifiers/dynamic_formulas.ts';
 import { revokeModifiersByPathPrefix } from '../../modifiers/provenance.ts';
@@ -703,6 +704,22 @@ export const statusBuffUnit: PoolActionUnit<'status_buff'> = {
         };
       }
     }
+    if (action.suppressBoundVestigeRounds !== undefined && action.suppressBoundVestigeRounds > 0) {
+      const hasUnsuppressedVestige = (dndData.boundVestiges ?? []).some(
+        (b) =>
+          (b.isPermanent === true || b.expiresAtTurn > state.globalTurn) &&
+          (b.suppressedUntilTurn === undefined || b.suppressedUntilTurn <= state.globalTurn)
+      );
+      if (!hasUnsuppressedVestige) {
+        return {
+          ok: false,
+          state: reportActorActionBlocked(state, actorId, {
+            headText: 'No Bound Vestige',
+            logMessage: `${label}: Requires an active unsuppressed bound vestige.`
+          })
+        };
+      }
+    }
     return { ok: true, recipientId: recId };
   },
   execute: ({ state, actorId, poolId, label, action, options }) => {
@@ -809,6 +826,12 @@ export const statusBuffUnit: PoolActionUnit<'status_buff'> = {
         ? { onExpireSuppressedByTags: action.onExpireSuppressedByTags }
         : {})
     });
+    if (action.suppressBoundVestigeRounds !== undefined && action.suppressBoundVestigeRounds > 0) {
+      const supRes = suppressBoundVestige(nextState, actorId, action.suppressBoundVestigeRounds);
+      if (supRes.success) {
+        nextState = supRes.state;
+      }
+    }
     if (action.onExpireStoredPhaseAbilityLoss !== undefined) {
       const existingDoc = getComponent(nextState, recipientId, ComponentType.TacticalDoctrine);
       nextState = addComponent(

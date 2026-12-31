@@ -713,6 +713,24 @@ export function collectActorEffectBundles(
     }
   }
 
+  for (const track of dndData.tracks ?? []) {
+    if (track.levels <= 0) continue;
+    const clsDef = sysContent.classes[track.trackId];
+    if (!clsDef?.featureDetails) continue;
+    const seenFeatures = new Set<string>();
+    for (const row of clsDef.progression) {
+      if (row.level > track.levels) continue;
+      for (const fid of row.features) {
+        if (seenFeatures.has(fid)) continue;
+        seenFeatures.add(fid);
+        const fDetail = clsDef.featureDetails[fid];
+        if (fDetail?.effectBundle) {
+          push(fDetail.effectBundle, `class:${track.trackId}/feature:${fid}`);
+        }
+      }
+    }
+  }
+
   return out;
 }
 

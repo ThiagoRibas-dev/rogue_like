@@ -77,6 +77,7 @@ const ACTIVE_STATUS_PAYLOAD_KEYS = {
   sharedSquareAnchorEntityId: true,
   grantedNaturalWeapons: true,
   freeMetamagicNextSpell: true,
+  immuneCapabilityIds: true,
   onExpireStoredPhaseAbilityLoss: true
 } as const satisfies Record<keyof ActiveStatusPayloadMetadata, true>;
 
