@@ -1,0 +1,397 @@
+{
+  "bloodstorm_blade": {
+    "id": "bloodstorm_blade",
+    "name": "Bloodstorm Blade",
+    "sourceOrigin": "non_srd",
+    "isPrestige": true,
+    "maxLevel": 10,
+    "hitDieSides": 12,
+    "skillPointsPerLevel": 4,
+    "grantsLiteracy": true,
+    "classSkills": [
+      "balance",
+      "climb",
+      "concentration",
+      "craft",
+      "intimidate",
+      "jump",
+      "martial_lore",
+      "spot",
+      "swim",
+      "tumble"
+    ],
+    "castingMode": "none",
+    "castingTradition": "none",
+    "prerequisites": {
+      "type": "and",
+      "children": [
+        {
+          "type": "min_skill_ranks",
+          "skillId": "balance",
+          "minRanks": 8
+        },
+        {
+          "type": "has_feat",
+          "featId": "point_blank_shot"
+        },
+        {
+          "type": "min_discipline_maneuvers",
+          "discipline": "iron_heart",
+          "maneuverTypes": [
+            "strike"
+          ],
+          "minCount": 1
+        },
+        {
+          "type": "min_discipline_maneuvers",
+          "discipline": "iron_heart",
+          "maneuverTypes": [
+            "stance"
+          ],
+          "minCount": 1
+        }
+      ]
+    },
+    "featureDetails": {
+      "bsb_throw_anything": {
+        "id": "bsb_throw_anything",
+        "name": "Throw Anything",
+        "category": "ex",
+        "description": "Gain Throw Anything as a bonus feat (Tome of Battle p. 101).",
+        "grantedFeats": [
+          "throw_anything"
+        ]
+      },
+      "bsb_weapon_aptitude": {
+        "id": "bsb_weapon_aptitude",
+        "name": "Weapon Aptitude",
+        "category": "ex",
+        "description": "Levels stack with Warblade for Fighter-only feat qualification (combined level -2 applied once).",
+        "effectiveClassLevelContribution": {
+          "targetClassId": "fighter",
+          "offset": -2,
+          "minClassLevel": 1,
+          "stackGroupId": "weapon_aptitude_fighter"
+        }
+      },
+      "returning_attacks": {
+        "id": "returning_attacks",
+        "name": "Returning Attacks",
+        "category": "ex",
+        "usageMode": "activated",
+        "description": "Expend an Iron Heart maneuver to treat thrown weapons as having the returning property until your next turn.",
+        "resourcePool": {
+          "poolId": "returning_attacks",
+          "maxBase": 1,
+          "unlimitedUses": true,
+          "actionCost": "free",
+          "poolAction": {
+            "kind": "expend_maneuver_action",
+            "payloadKind": "grant_returning_buff",
+            "disciplines": [
+              "iron_heart"
+            ],
+            "maneuverTypes": [
+              "strike",
+              "boost",
+              "counter"
+            ],
+            "statusId": "bsb_returning_attacks_active",
+            "durationRounds": 1,
+            "actionCost": "free"
+          }
+        }
+      },
+      "martial_throw": {
+        "id": "martial_throw",
+        "name": "Martial Throw",
+        "category": "ex",
+        "description": "Initiate single-target Iron Heart strikes using a thrown weapon.",
+        "ruleOverrides": [
+          {
+            "id": "bsb_martial_throw_rule",
+            "ruleKey": "allow_thrown_discipline_strikes",
+            "value": "iron_heart"
+          }
+        ]
+      },
+      "thunderous_throw": {
+        "id": "thunderous_throw",
+        "name": "Thunderous Throw",
+        "category": "ex",
+        "usageMode": "activated",
+        "description": "As a swift action, treat thrown attacks as melee attacks for attack bonus, Strength damage, and Power Attack until your next turn.",
+        "resourcePool": {
+          "poolId": "thunderous_throw",
+          "maxBase": 1,
+          "unlimitedUses": true,
+          "actionCost": "swift",
+          "poolAction": {
+            "kind": "status_buff",
+            "statusId": "bsb_thunderous_throw_active",
+            "durationRounds": 1,
+            "ruleOverrides": [
+              {
+                "id": "bsb_thunderous_throw_rule",
+                "ruleKey": "treat_thrown_as_melee",
+                "value": true
+              }
+            ]
+          }
+        }
+      },
+      "bsb_fighter_bonus_feat_3": {
+        "id": "bsb_fighter_bonus_feat_3",
+        "name": "Bonus Fighter Feat",
+        "category": "bonus_feat",
+        "bonusFeatSlotCategory": "fighter_bonus",
+        "description": "Gain a bonus feat selected from the Fighter bonus feat list."
+      },
+      "bsb_fighter_bonus_feat_6": {
+        "id": "bsb_fighter_bonus_feat_6",
+        "name": "Bonus Fighter Feat",
+        "category": "bonus_feat",
+        "bonusFeatSlotCategory": "fighter_bonus",
+        "description": "Gain a bonus feat selected from the Fighter bonus feat list."
+      },
+      "bsb_fighter_bonus_feat_9": {
+        "id": "bsb_fighter_bonus_feat_9",
+        "name": "Bonus Fighter Feat",
+        "category": "bonus_feat",
+        "bonusFeatSlotCategory": "fighter_bonus",
+        "description": "Gain a bonus feat selected from the Fighter bonus feat list."
+      },
+      "lightning_ricochet": {
+        "id": "lightning_ricochet",
+        "name": "Lightning Ricochet",
+        "category": "ex",
+        "description": "Thrown weapons return immediately after each attack as a free action, enabling full iterative thrown attacks.",
+        "ruleOverrides": [
+          {
+            "id": "bsb_lightning_ricochet_rule",
+            "ruleKey": "immediate_thrown_return",
+            "value": true
+          }
+        ]
+      },
+      "blood_wind_ricochet": {
+        "id": "blood_wind_ricochet",
+        "name": "Blood Wind Ricochet",
+        "category": "ex",
+        "usageMode": "activated",
+        "description": "Expend an Iron Heart maneuver to unleash a full thrown attack bouncing between distinct targets.",
+        "resourcePool": {
+          "poolId": "blood_wind_ricochet",
+          "maxBase": 1,
+          "unlimitedUses": true,
+          "actionCost": "full_round",
+          "poolAction": {
+            "kind": "expend_maneuver_action",
+            "payloadKind": "ricochet_full_attack",
+            "disciplines": [
+              "iron_heart"
+            ],
+            "maneuverTypes": [
+              "strike",
+              "boost"
+            ],
+            "statusId": "bsb_ricochet_active",
+            "durationRounds": 1,
+            "actionCost": "full_round"
+          }
+        }
+      },
+      "eye_of_the_storm": {
+        "id": "eye_of_the_storm",
+        "name": "Eye of the Storm",
+        "category": "ex",
+        "usageMode": "activated",
+        "description": "Subsume an Iron Heart stance to gain +4 AC against ranged attacks.",
+        "resourcePool": {
+          "poolId": "eye_of_the_storm",
+          "maxBase": 1,
+          "unlimitedUses": true,
+          "actionCost": "swift",
+          "poolAction": {
+            "kind": "stance_subsumption",
+            "overrideId": "eye_of_the_storm",
+            "statusId": "bsb_eye_of_the_storm_active",
+            "requiredDisciplines": [
+              "iron_heart"
+            ],
+            "modifiers": [
+              {
+                "id": "bsb_eye_storm_ranged_ac",
+                "target": "ac",
+                "value": 4,
+                "type": "untyped",
+                "condition": {
+                  "effectTagsAny": [
+                    "ranged"
+                  ]
+                }
+              }
+            ],
+            "actionCost": "swift"
+          }
+        }
+      },
+      "blood_rain": {
+        "id": "blood_rain",
+        "name": "Blood Rain",
+        "category": "ex",
+        "usageMode": "activated",
+        "description": "Subsume an Iron Heart stance so thrown weapon hits inflict bleeding wounds dealing 3 damage per round until healed.",
+        "resourcePool": {
+          "poolId": "blood_rain",
+          "maxBase": 1,
+          "unlimitedUses": true,
+          "actionCost": "swift",
+          "poolAction": {
+            "kind": "stance_subsumption",
+            "overrideId": "blood_rain",
+            "statusId": "bsb_blood_rain_stance",
+            "requiredDisciplines": [
+              "iron_heart"
+            ],
+            "grantedTags": [
+              "effect:blood_rain_stance"
+            ],
+            "actionCost": "swift"
+          }
+        }
+      },
+      "blade_storm": {
+        "id": "blade_storm",
+        "name": "Blade Storm",
+        "category": "ex",
+        "usageMode": "activated",
+        "description": "Expend an Iron Heart strike to make one thrown attack at full BAB against every chosen target within range.",
+        "resourcePool": {
+          "poolId": "blade_storm",
+          "maxBase": 1,
+          "unlimitedUses": true,
+          "actionCost": "full_round",
+          "poolAction": {
+            "kind": "expend_maneuver_action",
+            "payloadKind": "blade_storm_all_targets",
+            "disciplines": [
+              "iron_heart"
+            ],
+            "maneuverTypes": [
+              "strike"
+            ],
+            "statusId": "bsb_blade_storm_active",
+            "durationRounds": 1,
+            "actionCost": "full_round"
+          }
+        }
+      }
+    },
+    "progression": [
+      {
+        "level": 1,
+        "bab": 1,
+        "fortSave": 2,
+        "refSave": 0,
+        "willSave": 0,
+        "features": [
+          "bsb_throw_anything",
+          "bsb_weapon_aptitude",
+          "returning_attacks"
+        ]
+      },
+      {
+        "level": 2,
+        "bab": 2,
+        "fortSave": 3,
+        "refSave": 0,
+        "willSave": 0,
+        "features": [
+          "martial_throw",
+          "thunderous_throw"
+        ]
+      },
+      {
+        "level": 3,
+        "bab": 3,
+        "fortSave": 3,
+        "refSave": 1,
+        "willSave": 1,
+        "features": [
+          "bsb_fighter_bonus_feat_6"
+        ]
+      },
+      {
+        "level": 4,
+        "bab": 4,
+        "fortSave": 4,
+        "refSave": 1,
+        "willSave": 1,
+        "features": [
+          "lightning_ricochet"
+        ]
+      },
+      {
+        "level": 5,
+        "bab": 5,
+        "fortSave": 4,
+        "refSave": 1,
+        "willSave": 1,
+        "features": [
+          "blood_wind_ricochet"
+        ]
+      },
+      {
+        "level": 6,
+        "bab": 6,
+        "fortSave": 5,
+        "refSave": 2,
+        "willSave": 2,
+        "features": [
+          "bsb_fighter_bonus_feat_9"
+        ]
+      },
+      {
+        "level": 7,
+        "bab": 7,
+        "fortSave": 5,
+        "refSave": 2,
+        "willSave": 2,
+        "features": [
+          "eye_of_the_storm"
+        ]
+      },
+      {
+        "level": 8,
+        "bab": 8,
+        "fortSave": 6,
+        "refSave": 2,
+        "willSave": 2,
+        "features": [
+          "blood_rain"
+        ]
+      },
+      {
+        "level": 9,
+        "bab": 9,
+        "fortSave": 6,
+        "refSave": 3,
+        "willSave": 3,
+        "features": [
+          "bsb_fighter_bonus_feat_3"
+        ]
+      },
+      {
+        "level": 10,
+        "bab": 10,
+        "fortSave": 7,
+        "refSave": 3,
+        "willSave": 3,
+        "features": [
+          "blade_storm"
+        ]
+      }
+    ]
+  }
+}

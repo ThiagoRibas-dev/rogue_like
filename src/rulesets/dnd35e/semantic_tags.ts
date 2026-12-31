@@ -521,6 +521,15 @@ export function projectDnD35ActorSemanticTags(
     for (const cTag of comp.tags) {
       tags.add(`has_companion:${cTag}`);
     }
+    const isAwaitingRespawn = comp.awaitingRespawnSinceDay !== undefined || comp.awaitingRespawnUntilTurn !== undefined;
+    const isManifestedAway = comp.manifestedAwayUntilTurn !== undefined && comp.manifestedAwayUntilTurn > 0;
+    const isEntityDeadOrMissing =
+      comp.entityId !== undefined &&
+      situationalContext?.liveAliveCompanionEntityIds !== undefined &&
+      !situationalContext.liveAliveCompanionEntityIds.has(comp.entityId);
+    if (!isAwaitingRespawn && !isManifestedAway && !isEntityDeadOrMissing) {
+      tags.add(`companion:${comp.id}:active`);
+    }
   }
 
   for (const t of existingTags) {
@@ -532,6 +541,9 @@ export function projectDnD35ActorSemanticTags(
   if (situationalContext?.doctrine) {
     for (const stanceTag of projectConsoleStanceSelfTags(situationalContext.doctrine)) {
       tags.add(stanceTag);
+    }
+    for (const [featureId, phaseState] of Object.entries(situationalContext.doctrine.featurePhases ?? {})) {
+      tags.add(`phase:${featureId}:${phaseState.phase}`);
     }
     const activeStances = resolveActiveMartialStancesFromDoctrine(
       situationalContext.doctrine,

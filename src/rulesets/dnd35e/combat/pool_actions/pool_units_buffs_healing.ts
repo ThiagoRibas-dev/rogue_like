@@ -5,6 +5,7 @@ import { addFloatingText } from '../../../../systems/damage.system.ts';
 import { reportActorActionBlocked } from '../../../../systems/feedback.system.ts';
 import { addMessage, MessageLogCategory } from '../../../../systems/message.system.ts';
 import { matchesEntityTagCondition } from '../../../../systems/reaction.system.ts';
+import { setFeaturePhaseState } from '../../../../systems/stance.system.ts';
 import { applyStatusEffect } from '../../../../systems/status-effect.system.ts';
 import { getTurnsPerDay } from '../../../../systems/world_clock.system.ts';
 import {
@@ -486,6 +487,46 @@ export const spellSlotSacrificeBuffUnit: PoolActionUnit<'spell_slot_sacrifice_bu
           bypassTags: action.drBypassTags
         }
       ];
+    } else if (action.effectKind === 'armed_strike_attack_and_dice') {
+      const atkVal = action.attackBonus ?? 4;
+      const diceCount = plan.slotLevel * (action.bonusDicePerSlotLevel ?? 1);
+      const diceSides = action.bonusDiceSides ?? 10;
+      const avgBonus = Math.floor(diceCount * ((diceSides + 1) / 2));
+      nextMods = [
+        ...nextMods,
+        {
+          targetStat: 'attack',
+          value: atkVal,
+          bonusType: action.bonusType,
+          sourceId: `${poolId}:${action.statusId}:attack`,
+          sourcePath,
+          origin: 'su',
+          condition: {
+            effectTagsAny: [
+              'attack_source:manufactured_primary',
+              'attack_source:manufactured_offhand',
+              'attack_source:natural_primary',
+              'attack_source:natural_secondary'
+            ]
+          }
+        },
+        {
+          targetStat: 'strike_damage',
+          value: avgBonus,
+          bonusType: action.bonusType,
+          sourceId: `${poolId}:${action.statusId}:damage`,
+          sourcePath,
+          origin: 'su',
+          condition: {
+            effectTagsAny: [
+              'attack_source:manufactured_primary',
+              'attack_source:manufactured_offhand',
+              'attack_source:natural_primary',
+              'attack_source:natural_secondary'
+            ]
+          }
+        }
+      ];
     } else {
       nextMods = [
         ...nextMods,
@@ -520,10 +561,16 @@ export const spellSlotSacrificeBuffUnit: PoolActionUnit<'spell_slot_sacrifice_bu
       replaceExisting: true,
       polarity: 'buff'
     });
+    const detailText =
+      action.effectKind === 'damage_reduction'
+        ? `DR ${magnitude}/${action.drBypassTags.join(', ')}`
+        : action.effectKind === 'armed_strike_attack_and_dice'
+          ? `+${action.attackBonus ?? 4} attack and +${plan.slotLevel * (action.bonusDicePerSlotLevel ?? 1)}d${action.bonusDiceSides ?? 10} damage`
+          : `+${magnitude} melee damage`;
     return {
       state: addMessage(
         nextState,
-        `${label}: Sacrificed level ${plan.slotLevel} slot for ${action.effectKind === 'damage_reduction' ? `DR ${magnitude}/${action.drBypassTags.join(', ')}` : `+${magnitude} melee damage`} (${durationRounds} rounds).`,
+        `${label}: Sacrificed level ${plan.slotLevel} slot for ${detailText} (${durationRounds} rounds).`,
         MessageLogCategory.System
       ),
       success: true
@@ -731,6 +778,7 @@ export const statusBuffUnit: PoolActionUnit<'status_buff'> = {
       sourceId: `${poolId}:${m.id}`,
       sourcePath: `${sourcePath}/${m.id}`,
       origin: 'su',
+      ...(action.excludeSourceActor === true ? { excludeSourceEntityId: actorId } : {}),
       ...(m.effectTags !== undefined ? { effectTags: m.effectTags } : {}),
       ...(m.condition !== undefined ? { condition: m.condition } : {})
     }));
@@ -745,15 +793,34 @@ export const statusBuffUnit: PoolActionUnit<'status_buff'> = {
       displayName: label,
       sourcePath,
       replaceExisting: true,
-      polarity: 'buff',
+      polarity: action.targetMode === 'chosen_enemy' ? 'debuff' : 'buff',
       ...(action.isPermanent === true ? { isPermanent: true } : {}),
       ...(action.grantedTags.length > 0 ? { grantedTags: action.grantedTags } : {}),
+      ...(action.grantedNaturalWeapons !== undefined && action.grantedNaturalWeapons.length > 0
+        ? { grantedNaturalWeapons: action.grantedNaturalWeapons }
+        : {}),
+      ...(action.freeMetamagicNextSpell !== undefined ? { freeMetamagicNextSpell: action.freeMetamagicNextSpell } : {}),
+      ...(action.onExpireStoredPhaseAbilityLoss !== undefined
+        ? { onExpireStoredPhaseAbilityLoss: action.onExpireStoredPhaseAbilityLoss }
+        : {}),
       ...(action.onExpireConditionId !== undefined ? { onExpireConditionId: action.onExpireConditionId } : {}),
       ...(action.onExpireDurationRounds !== undefined ? { onExpireDurationRounds: action.onExpireDurationRounds } : {}),
       ...(action.onExpireSuppressedByTags !== undefined
         ? { onExpireSuppressedByTags: action.onExpireSuppressedByTags }
         : {})
     });
+    if (action.onExpireStoredPhaseAbilityLoss !== undefined) {
+      const existingDoc = getComponent(nextState, recipientId, ComponentType.TacticalDoctrine);
+      nextState = addComponent(
+        nextState,
+        recipientId,
+        setFeaturePhaseState(existingDoc, action.onExpireStoredPhaseAbilityLoss.featureId, {
+          phase: 'active',
+          armedTurn: nextState.globalTurn || 0,
+          storedValue: 0
+        })
+      );
+    }
     if (action.includeGrantedAbilityModInDuration === true && action.abilityDurationStat !== undefined) {
       const postDag = evaluateDnD35eEntityDAG(nextState, recipientId);
       const postAbMod = postDag?.dagResult.effectiveAbilityModifiers[action.abilityDurationStat] ?? abDurMod;

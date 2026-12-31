@@ -348,7 +348,8 @@ export const aoeDamageBurstUnit: PoolActionUnit<'aoe_damage_burst'> = {
     } else {
       burstLevel = getEffectiveActorLevel(dndData);
     }
-    const rolledDmg = evaluateDiceExpression(`${burstLevel}${action.damageDiePerLevel}`).total;
+    const diceExpr = action.fixedDamageDice ?? `${burstLevel}${action.damageDiePerLevel}`;
+    const rolledDmg = evaluateDiceExpression(diceExpr).total;
     const abMod = dag?.dagResult.effectiveAbilityModifiers[action.saveAbility] ?? 0;
     const saveDc =
       action.saveDcFormula === '10_plus_half_level_plus_ability'
@@ -362,7 +363,7 @@ export const aoeDamageBurstUnit: PoolActionUnit<'aoe_damage_burst'> = {
 
     let nextState = addMessage(
       state,
-      `${label}: Releases ${burstLevel}${action.damageDiePerLevel} ${action.damageType} burst (${rolledDmg} raw, DC ${saveDc} ${action.saveType.toUpperCase()}) within ${effectiveRangeFt} ft.`,
+      `${label}: Releases ${diceExpr} ${action.damageType} burst (${rolledDmg} raw, DC ${saveDc} ${action.saveType.toUpperCase()}) within ${effectiveRangeFt} ft.`,
       MessageLogCategory.CombatHit
     );
     if (!actorPos) return { state: nextState, success: true };
@@ -442,6 +443,21 @@ export const aoeDamageBurstUnit: PoolActionUnit<'aoe_damage_burst'> = {
           amount: dmg,
           sourceEntityId: actorId,
           tags: damageBypassTags
+        });
+      }
+      if (action.proneOnFail === true && !saved) {
+        const sysContent = getDnD35SystemContent(nextState.campaign);
+        const candDnd = getDnD35EntityData(nextState, candId);
+        nextState = setDnD35EntityData(nextState, candId, {
+          ...candDnd,
+          conditions: applyConditionWithEscalation(candDnd.conditions ?? [], 'prone', sysContent?.conditionEffects)
+        });
+        nextState = applyStatusEffect(nextState, candId, 'prone', 100, actorId, undefined, {
+          displayName: 'Prone',
+          linkedConditionId: 'prone',
+          isPermanent: true,
+          polarity: 'debuff',
+          replaceExisting: true
         });
       }
     }
@@ -1015,7 +1031,13 @@ export const meleeSaveOrEffectUnit: PoolActionUnit<'melee_save_or_effect'> = {
       return { state: processDnD35eDamage(nextState), success: true };
     }
 
-    if (action.conditionId) {
+    if (action.effectKind === 'status' && action.statusId) {
+      nextState = applyStatusEffect(nextState, targetId, action.statusId, action.durationRounds, actorId, undefined, {
+        displayName: label,
+        polarity: 'debuff',
+        replaceExisting: true
+      });
+    } else if (action.conditionId) {
       const sysContent = getDnD35SystemContent(nextState.campaign);
       const rawTargetDnd = getDnD35EntityData(nextState, targetId);
       const condId = action.conditionId as DnD35ConditionId;

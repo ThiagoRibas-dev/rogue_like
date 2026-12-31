@@ -299,16 +299,16 @@ export function canAffordActionCost(
 }
 
 /**
- * Grants an extra Move, Standard, or Full-Round action onto an actor's round budget
- * (e.g., *Belt of Battle* charges).
+ * Grants an extra Move, Standard, Full-Round, or Swift action onto an actor's round budget
+ * (e.g., *Belt of Battle* charges, *Divine Impetus*).
  *
  * @param budget Current `DnD35ActionBudget`.
- * @param actionKind Kind of extra action granted (`'move' | 'standard' | 'full_round'`).
+ * @param actionKind Kind of extra action granted (`'move' | 'standard' | 'full_round' | 'swift'`).
  * @returns Updated `DnD35ActionBudget`.
  */
 export function grantExtraActionToBudget(
   budget: DnD35ActionBudget,
-  actionKind: 'move' | 'standard' | 'full_round'
+  actionKind: 'move' | 'standard' | 'full_round' | 'swift'
 ): DnD35ActionBudget {
   switch (actionKind) {
     case 'move':
@@ -322,6 +322,8 @@ export function grantExtraActionToBudget(
         moveRemaining: budget.moveRemaining + 1,
         canMoveFurtherThisRound: true
       };
+    case 'swift':
+      return { ...budget, swiftRemaining: budget.swiftRemaining + 1 };
   }
 }
 

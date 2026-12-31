@@ -263,9 +263,38 @@ export function evaluatePrerequisiteAST(node: PrerequisiteNode, context: Prerequ
     case 'min_initiator_level':
       return (context.initiatorLevel ?? 0) >= node.minLevel;
     case 'min_discipline_maneuvers': {
+      const entries = context.knownManeuverEntries;
+      if (entries !== undefined) {
+        let matched = 0;
+        for (const entry of entries) {
+          if (node.discipline !== undefined && entry.discipline !== node.discipline) continue;
+          if (
+            node.disciplinesAny !== undefined &&
+            node.disciplinesAny.length > 0 &&
+            !node.disciplinesAny.includes(entry.discipline)
+          ) {
+            continue;
+          }
+          if (node.excludeStances === true && entry.maneuverType === 'stance') continue;
+          if (
+            node.maneuverTypes !== undefined &&
+            node.maneuverTypes.length > 0 &&
+            !node.maneuverTypes.includes(entry.maneuverType as 'strike' | 'boost' | 'counter' | 'stance')
+          ) {
+            continue;
+          }
+          if (node.minManeuverLevel !== undefined && entry.level < node.minManeuverLevel) continue;
+          matched += 1;
+        }
+        return matched >= node.minCount;
+      }
       const counts = context.knownManeuverCountByDiscipline ?? {};
       if (node.discipline !== undefined) {
         return (counts[node.discipline] ?? 0) >= node.minCount;
+      }
+      if (node.disciplinesAny !== undefined && node.disciplinesAny.length > 0) {
+        const sum = node.disciplinesAny.reduce((acc, d) => acc + (counts[d] ?? 0), 0);
+        return sum >= node.minCount;
       }
       const totalKnown = Object.values(counts).reduce((sum, c) => sum + c, 0);
       return totalKnown >= node.minCount;

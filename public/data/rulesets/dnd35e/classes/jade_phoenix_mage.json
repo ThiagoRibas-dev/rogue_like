@@ -1,0 +1,532 @@
+{
+  "jade_phoenix_mage": {
+    "id": "jade_phoenix_mage",
+    "name": "Jade Phoenix Mage",
+    "sourceOrigin": "non_srd",
+    "isPrestige": true,
+    "maxLevel": 10,
+    "hitDieSides": 6,
+    "skillPointsPerLevel": 2,
+    "grantsLiteracy": true,
+    "classSkills": [
+      "concentration",
+      "craft",
+      "diplomacy",
+      "intimidate",
+      "jump",
+      "knowledge_arcana",
+      "knowledge_history",
+      "martial_lore",
+      "sense_motive",
+      "spellcraft"
+    ],
+    "castingMode": "none",
+    "castingTradition": "none",
+    "prerequisites": {
+      "type": "and",
+      "children": [
+        {
+          "type": "min_skill_ranks",
+          "skillId": "concentration",
+          "minRanks": 9
+        },
+        {
+          "type": "min_skill_ranks",
+          "skillId": "knowledge_arcana",
+          "minRanks": 2
+        },
+        {
+          "type": "min_spell_level",
+          "tradition": "arcane",
+          "minSpellLevel": 2
+        },
+        {
+          "type": "min_discipline_maneuvers",
+          "disciplinesAny": [
+            "desert_wind",
+            "devoted_spirit",
+            "diamond_mind",
+            "iron_heart",
+            "setting_sun",
+            "shadow_hand",
+            "stone_dragon",
+            "tiger_claw",
+            "white_raven"
+          ],
+          "maneuverTypes": [
+            "strike"
+          ],
+          "minCount": 1
+        },
+        {
+          "type": "min_discipline_maneuvers",
+          "disciplinesAny": [
+            "desert_wind",
+            "devoted_spirit",
+            "diamond_mind",
+            "iron_heart",
+            "setting_sun",
+            "shadow_hand",
+            "stone_dragon",
+            "tiger_claw",
+            "white_raven"
+          ],
+          "maneuverTypes": [
+            "stance"
+          ],
+          "minCount": 1
+        }
+      ]
+    },
+    "initiatorProfile": {
+      "deckId": "jade_phoenix_mage_attaches",
+      "disciplines": [
+        "desert_wind",
+        "devoted_spirit"
+      ],
+      "fullInitiatorProgression": true,
+      "initiatorLevelMode": "full_prestige",
+      "deckMode": "attaches_to_existing",
+      "maneuversKnownByLevel": {
+        "1": 1,
+        "2": 1,
+        "3": 2,
+        "4": 2,
+        "5": 3,
+        "6": 3,
+        "7": 4,
+        "8": 4,
+        "9": 5,
+        "10": 5
+      },
+      "maneuversReadiedByLevel": {
+        "1": 0,
+        "2": 0,
+        "3": 0,
+        "4": 0,
+        "5": 1,
+        "6": 1,
+        "7": 1,
+        "8": 1,
+        "9": 1,
+        "10": 2
+      },
+      "stancesKnownByLevel": {
+        "1": 1,
+        "2": 1,
+        "3": 1,
+        "4": 1,
+        "5": 1,
+        "6": 2,
+        "7": 2,
+        "8": 2,
+        "9": 2,
+        "10": 2
+      },
+      "swapManeuverAtLevels": []
+    },
+    "featureDetails": {
+      "jpm_martial_advancement": {
+        "id": "jpm_martial_advancement",
+        "name": "Martial Advancement (Jade Phoenix Mage)",
+        "category": "caster_advancement",
+        "description": "Adds full Initiator Level progression and Desert Wind/Devoted Spirit maneuvers attached to an existing initiator class (Tome of Battle p. 113)."
+      },
+      "jpm_arcane_advancement": {
+        "id": "jpm_arcane_advancement",
+        "name": "Spellcasting Advancement (Arcane)",
+        "category": "caster_advancement",
+        "description": "Advances an existing arcane spellcasting class at Jade Phoenix Mage levels 2–5 and 7–10 (8/10 progression)."
+      },
+      "arcane_wrath": {
+        "id": "arcane_wrath",
+        "name": "Arcane Wrath",
+        "category": "su",
+        "usageMode": "activated",
+        "description": "As a swift action, sacrifice an arcane spell slot of level N to gain +4 on attack and +Nd10 damage on your next single attack or martial strike before next turn.",
+        "resourcePool": {
+          "poolId": "arcane_wrath",
+          "maxBase": 1,
+          "unlimitedUses": true,
+          "actionCost": "swift",
+          "poolAction": {
+            "kind": "spell_slot_sacrifice_buff",
+            "effectKind": "armed_strike_attack_and_dice",
+            "statusId": "jpm_arcane_wrath_active",
+            "minSlotLevel": 1,
+            "attackBonus": 4,
+            "bonusDicePerSlotLevel": 1,
+            "bonusDiceSides": 10,
+            "durationRounds": 1
+          }
+        }
+      },
+      "rite_of_waking": {
+        "id": "rite_of_waking",
+        "name": "Rite of Waking",
+        "category": "ex",
+        "description": "Gain +2 on Knowledge checks, make Knowledge checks untrained, and gain +2 on saving throws against death and fear effects.",
+        "modifiers": [
+          {
+            "id": "jpm_rite_knowledge_arcana",
+            "target": "skill:knowledge_arcana",
+            "value": 2,
+            "type": "untyped"
+          },
+          {
+            "id": "jpm_rite_knowledge_history",
+            "target": "skill:knowledge_history",
+            "value": 2,
+            "type": "untyped"
+          },
+          {
+            "id": "jpm_rite_death_fear_save",
+            "target": "all_saves",
+            "value": 2,
+            "type": "untyped",
+            "condition": {
+              "effectTagsAny": [
+                "death",
+                "fear"
+              ]
+            }
+          }
+        ],
+        "ruleOverrides": [
+          {
+            "id": "jpm_untrained_knowledge",
+            "ruleKey": "allow_untrained_skill_prefixes",
+            "value": "knowledge_"
+          }
+        ]
+      },
+      "mystic_phoenix_stance": {
+        "id": "mystic_phoenix_stance",
+        "name": "Mystic Phoenix Stance",
+        "category": "su",
+        "usageMode": "activated",
+        "description": "Subsume a stance to gain +1 caster level and +2 dodge AC; optionally burn an arcane spell slot N for DR min(10, 2xN)/evil.",
+        "resourcePool": {
+          "poolId": "mystic_phoenix_stance",
+          "maxBase": 1,
+          "unlimitedUses": true,
+          "actionCost": "swift",
+          "poolAction": {
+            "kind": "stance_subsumption",
+            "overrideId": "mystic_phoenix",
+            "statusId": "jpm_mystic_phoenix_stance",
+            "requiredDisciplines": [
+              "desert_wind",
+              "devoted_spirit"
+            ],
+            "optionalSpellSlotBurn": {
+              "tradition": "arcane",
+              "minSlotLevel": 1,
+              "drPerSlotLevel": 2,
+              "maxDr": 10,
+              "drBypassTags": [
+                "evil"
+              ],
+              "durationRounds": 10
+            },
+            "modifiers": [
+              {
+                "id": "jpm_mp_ac",
+                "target": "ac",
+                "value": 2,
+                "type": "dodge"
+              },
+              {
+                "id": "jpm_mp_cl",
+                "target": "caster_level",
+                "value": 1,
+                "type": "untyped"
+              }
+            ],
+            "actionCost": "swift"
+          }
+        }
+      },
+      "empowering_strike": {
+        "id": "empowering_strike",
+        "name": "Empowering Strike",
+        "category": "su",
+        "usageMode": "activated",
+        "description": "1/encounter, after hitting with a martial strike, your next arcane spell cast before the end of your next turn is Empowered for free.",
+        "resourcePool": {
+          "poolId": "empowering_strike",
+          "maxBase": 1,
+          "refreshCycle": "encounter",
+          "actionCost": "free",
+          "poolAction": {
+            "kind": "status_buff",
+            "statusId": "jpm_empowering_strike_ready",
+            "durationRounds": 2,
+            "freeMetamagicNextSpell": {
+              "metamagicFeatId": "empower_spell",
+              "tradition": "arcane"
+            }
+          }
+        }
+      },
+      "firebird_stance": {
+        "id": "firebird_stance",
+        "name": "Firebird Stance",
+        "category": "su",
+        "usageMode": "activated",
+        "description": "Subsume a stance to gain +3 caster level and optionally burn an arcane spell slot for a 10-ft emerald fire aura.",
+        "resourcePool": {
+          "poolId": "firebird_stance",
+          "maxBase": 1,
+          "unlimitedUses": true,
+          "actionCost": "swift",
+          "poolAction": {
+            "kind": "stance_subsumption",
+            "overrideId": "firebird",
+            "statusId": "jpm_firebird_stance",
+            "requiredDisciplines": [
+              "desert_wind",
+              "devoted_spirit"
+            ],
+            "optionalSpellSlotBurn": {
+              "tradition": "arcane",
+              "minSlotLevel": 1,
+              "auraDamageDicePerSlot": "1d6",
+              "auraRadiusFt": 10,
+              "durationRounds": 10
+            },
+            "modifiers": [
+              {
+                "id": "jpm_fb_cl",
+                "target": "caster_level",
+                "value": 3,
+                "type": "untyped"
+              }
+            ],
+            "actionCost": "swift"
+          }
+        }
+      },
+      "jade_phoenix_master": {
+        "id": "jade_phoenix_master",
+        "name": "Jade Phoenix Master",
+        "category": "su",
+        "description": "Sense fellow Jade Phoenix Masters and channel ancestral emerald lore.",
+        "grantedTags": [
+          "feature:jade_phoenix_master"
+        ]
+      },
+      "quickening_strike": {
+        "id": "quickening_strike",
+        "name": "Quickening Strike",
+        "category": "su",
+        "usageMode": "activated",
+        "description": "1/encounter, after hitting with a martial strike, your next arcane spell (5th level or lower) before end of next turn is Quickened for free.",
+        "resourcePool": {
+          "poolId": "quickening_strike",
+          "maxBase": 1,
+          "refreshCycle": "encounter",
+          "actionCost": "free",
+          "poolAction": {
+            "kind": "status_buff",
+            "statusId": "jpm_quickening_strike_ready",
+            "durationRounds": 2,
+            "freeMetamagicNextSpell": {
+              "metamagicFeatId": "quicken_spell",
+              "maxSpellLevel": 5,
+              "tradition": "arcane"
+            }
+          }
+        }
+      },
+      "emerald_immolation": {
+        "id": "emerald_immolation",
+        "name": "Emerald Immolation",
+        "category": "su",
+        "usageMode": "activated",
+        "description": "1/week, detonate in a 20-ft burst of emerald fire (20d6 half fire/half untyped, Reflex half), then reform from ash in 1d6 rounds with full HP and cured afflictions, dazed 1 round.",
+        "resourcePool": {
+          "poolId": "emerald_immolation",
+          "maxBase": 1,
+          "refreshCycle": "weekly",
+          "actionCost": "standard",
+          "poolAction": {
+            "kind": "immolation_nova",
+            "radiusFt": 20,
+            "damageDice": "20d6",
+            "saveAbility": "int",
+            "baseDc": 19,
+            "reformationDelayDice": "1d6",
+            "postReformStatusId": "dazed",
+            "postReformStatusDurationTurns": 1,
+            "actionCost": "standard"
+          }
+        }
+      }
+    },
+    "progression": [
+      {
+        "level": 1,
+        "bab": 1,
+        "fortSave": 2,
+        "refSave": 0,
+        "willSave": 0,
+        "advancesSubsystems": [
+          "martial_initiator"
+        ],
+        "features": [
+          "jpm_martial_advancement",
+          "arcane_wrath",
+          "rite_of_waking"
+        ]
+      },
+      {
+        "level": 2,
+        "bab": 2,
+        "fortSave": 3,
+        "refSave": 0,
+        "willSave": 0,
+        "advancesSpellcasting": "arcane",
+        "advancesSubsystems": [
+          "arcane",
+          "martial_initiator"
+        ],
+        "features": [
+          "jpm_arcane_advancement",
+          "jpm_martial_advancement",
+          "mystic_phoenix_stance"
+        ]
+      },
+      {
+        "level": 3,
+        "bab": 3,
+        "fortSave": 3,
+        "refSave": 1,
+        "willSave": 1,
+        "advancesSpellcasting": "arcane",
+        "advancesSubsystems": [
+          "arcane",
+          "martial_initiator"
+        ],
+        "features": [
+          "jpm_arcane_advancement",
+          "jpm_martial_advancement"
+        ]
+      },
+      {
+        "level": 4,
+        "bab": 4,
+        "fortSave": 4,
+        "refSave": 1,
+        "willSave": 1,
+        "advancesSpellcasting": "arcane",
+        "advancesSubsystems": [
+          "arcane",
+          "martial_initiator"
+        ],
+        "features": [
+          "jpm_arcane_advancement",
+          "jpm_martial_advancement",
+          "empowering_strike"
+        ]
+      },
+      {
+        "level": 5,
+        "bab": 5,
+        "fortSave": 4,
+        "refSave": 1,
+        "willSave": 1,
+        "advancesSpellcasting": "arcane",
+        "advancesSubsystems": [
+          "arcane",
+          "martial_initiator"
+        ],
+        "features": [
+          "jpm_arcane_advancement",
+          "jpm_martial_advancement"
+        ]
+      },
+      {
+        "level": 6,
+        "bab": 6,
+        "fortSave": 5,
+        "refSave": 2,
+        "willSave": 2,
+        "advancesSubsystems": [
+          "martial_initiator"
+        ],
+        "features": [
+          "jpm_martial_advancement",
+          "firebird_stance",
+          "jade_phoenix_master"
+        ]
+      },
+      {
+        "level": 7,
+        "bab": 7,
+        "fortSave": 5,
+        "refSave": 2,
+        "willSave": 2,
+        "advancesSpellcasting": "arcane",
+        "advancesSubsystems": [
+          "arcane",
+          "martial_initiator"
+        ],
+        "features": [
+          "jpm_arcane_advancement",
+          "jpm_martial_advancement"
+        ]
+      },
+      {
+        "level": 8,
+        "bab": 8,
+        "fortSave": 6,
+        "refSave": 2,
+        "willSave": 2,
+        "advancesSpellcasting": "arcane",
+        "advancesSubsystems": [
+          "arcane",
+          "martial_initiator"
+        ],
+        "features": [
+          "jpm_arcane_advancement",
+          "jpm_martial_advancement",
+          "quickening_strike"
+        ]
+      },
+      {
+        "level": 9,
+        "bab": 9,
+        "fortSave": 6,
+        "refSave": 3,
+        "willSave": 3,
+        "advancesSpellcasting": "arcane",
+        "advancesSubsystems": [
+          "arcane",
+          "martial_initiator"
+        ],
+        "features": [
+          "jpm_arcane_advancement",
+          "jpm_martial_advancement"
+        ]
+      },
+      {
+        "level": 10,
+        "bab": 10,
+        "fortSave": 7,
+        "refSave": 3,
+        "willSave": 3,
+        "advancesSpellcasting": "arcane",
+        "advancesSubsystems": [
+          "arcane",
+          "martial_initiator"
+        ],
+        "features": [
+          "jpm_arcane_advancement",
+          "jpm_martial_advancement",
+          "emerald_immolation"
+        ]
+      }
+    ]
+  }
+}

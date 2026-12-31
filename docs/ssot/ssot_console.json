@@ -5488,6 +5488,27 @@
       "Do not hardcode ruleset skill formulas inside src/systems/sound.system.ts."
     ]
   },
+  "src/systems/reformation.system.ts": {
+    "domain": "Core Console: ECS Systems & Simulation",
+    "tier": "tier1_console",
+    "responsibility": "Ruleset-agnostic delayed reformation/respawn queue and immediate out-of-sequence extra turn helper.",
+    "canonicalEntryPoints": [
+      "PendingReformationProcessOptions",
+      "ImmediateExtraTurnOptions",
+      "schedulePendingReformation",
+      "isEntityPendingReformation",
+      "collectPendingReformationEntityIds",
+      "processPendingReformations",
+      "grantImmediateExtraTurn"
+    ],
+    "ownershipBoundary": {
+      "includes": "Queueing, inspecting, serializing, and processing PendingReformationRecord entries plus refreshing turn readiness without mutating initiative order.",
+      "excludes": "Ruleset-specific template definitions or death/Game Over UI."
+    },
+    "antiPatterns": [
+      "Never import ruleset modules into src/systems/reformation.system.ts; supply template conversion via options.applyTemplate."
+    ]
+  },
   "src/systems/stance.system.ts": {
     "domain": "Core Console: ECS Systems & Simulation",
     "tier": "tier1_console",

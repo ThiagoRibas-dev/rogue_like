@@ -177,7 +177,8 @@ export const RACE_IDS: ReadonlyArray<string> = [
   'vrock',
   'djinni',
   'efreeti',
-  'janni'
+  'janni',
+  'blade_guide'
 ];
 
 /** Canonical D&D 3.5e Condition IDs loaded from `public/data/rulesets/dnd35e/conditions/<id>.json`. */

@@ -1,7 +1,13 @@
 import { addComponent, getComponent } from '../core/ecs/ecs_core.ts';
 import type { CampaignData } from '../types/campaign.types.ts';
 import { TacticalDoctrineComponentSchema } from '../types/campaign/vocabularies.ts';
-import { ComponentType, type TacticalDoctrineComponent, type WeaponGripMode } from '../types/components.types.ts';
+import {
+  ComponentType,
+  type FeaturePhaseState,
+  type StanceSubsumptionState,
+  type TacticalDoctrineComponent,
+  type WeaponGripMode
+} from '../types/components.types.ts';
 import type { EntityId, GameState } from '../types/game-state.types.ts';
 import { pruneStatusEffectsMissingRequiredStance } from './status-effect.system.ts';
 
@@ -174,9 +180,17 @@ export function projectConsoleStanceSelfTags(
 ): ReadonlyArray<string> {
   const tags = new Set<string>();
   const explicitGroups = doctrine?.activeStanceGroups ?? {};
+  const subsumptions = doctrine?.stanceSubsumptions ?? {};
 
   for (const [groupId, stanceIds] of Object.entries(explicitGroups)) {
+    const activeSub = subsumptions[groupId];
+    if (activeSub) {
+      tags.add(`stance:subsumption:${activeSub.overrideId}`);
+    }
     for (const stanceId of stanceIds) {
+      if (activeSub && activeSub.subsumedStanceId === stanceId && activeSub.keepSubsumedActive !== true) {
+        continue;
+      }
       tags.add(`stance:${groupId}:${stanceId}`);
       const matchingOpt = availableOptions.find((o) => o.groupId === groupId && o.stanceId === stanceId);
       if (matchingOpt?.grantsSelfTag) {
@@ -201,6 +215,205 @@ export function projectConsoleStanceSelfTags(
   }
 
   return Array.from(tags);
+}
+
+/**
+ * Enters a Tier 1 stance subsumption overlay in `groupId`, suppressing the subsumed stance's
+ * projected tags unless `subsumption.keepSubsumedActive === true`.
+ *
+ * @param doctrine Existing `TacticalDoctrineComponent` (or undefined).
+ * @param groupId Stance group identifier whose active stance is being subsumed.
+ * @param subsumption Overlay state describing the subsuming stance.
+ * @returns Updated `TacticalDoctrineComponent`.
+ */
+export function enterStanceSubsumption(
+  doctrine: TacticalDoctrineComponent | undefined,
+  groupId: string,
+  subsumption: StanceSubsumptionState
+): TacticalDoctrineComponent {
+  const nextSubsumptions: Record<string, StanceSubsumptionState> = {
+    ...(doctrine?.stanceSubsumptions ?? {}),
+    [groupId]: subsumption
+  };
+  return {
+    type: ComponentType.TacticalDoctrine,
+    ...(doctrine ?? {}),
+    stanceSubsumptions: nextSubsumptions
+  };
+}
+
+/**
+ * Exits an active Tier 1 stance subsumption overlay in `groupId`, restoring the subsumed stance's tags.
+ *
+ * @param doctrine Existing `TacticalDoctrineComponent` (or undefined).
+ * @param groupId Stance group identifier to release.
+ * @returns Updated doctrine component and the removed subsumption entry (if any).
+ */
+export function exitStanceSubsumption(
+  doctrine: TacticalDoctrineComponent | undefined,
+  groupId: string
+): {
+  readonly doctrine: TacticalDoctrineComponent | undefined;
+  readonly removed: StanceSubsumptionState | undefined;
+} {
+  const existing = doctrine?.stanceSubsumptions?.[groupId];
+  if (!doctrine || !existing) {
+    return { doctrine, removed: undefined };
+  }
+  const nextSubsumptions: Record<string, StanceSubsumptionState> = { ...(doctrine.stanceSubsumptions ?? {}) };
+  delete nextSubsumptions[groupId];
+  const hasRemaining = Object.keys(nextSubsumptions).length > 0;
+  const baseWithoutSub: TacticalDoctrineComponent = { ...doctrine, type: ComponentType.TacticalDoctrine };
+  if (hasRemaining) {
+    return {
+      doctrine: { ...baseWithoutSub, stanceSubsumptions: nextSubsumptions },
+      removed: existing
+    };
+  }
+  const { stanceSubsumptions: _dropped, ...rest } = baseWithoutSub;
+  return {
+    doctrine: { ...rest, type: ComponentType.TacticalDoctrine },
+    removed: existing
+  };
+}
+
+/**
+ * Enforces `maxMoveFtPerTurn` on any active stance subsumption overlay.
+ * Automatically clears overlays whose movement cap is exceeded by `distanceMovedFt`.
+ *
+ * @param doctrine Actor's `TacticalDoctrineComponent`.
+ * @param distanceMovedFt Total feet moved by the actor during this turn.
+ * @returns Updated doctrine component and array of broken subsumption overlays.
+ */
+export function enforceStanceSubsumptionMovementCap(
+  doctrine: TacticalDoctrineComponent | undefined,
+  distanceMovedFt: number
+): {
+  readonly doctrine: TacticalDoctrineComponent | undefined;
+  readonly broken: ReadonlyArray<StanceSubsumptionState>;
+} {
+  const active = doctrine?.stanceSubsumptions;
+  if (!doctrine || !active) {
+    return { doctrine, broken: [] };
+  }
+  const broken: StanceSubsumptionState[] = [];
+  const kept: Record<string, StanceSubsumptionState> = {};
+  for (const [groupId, sub] of Object.entries(active)) {
+    if (sub.maxMoveFtPerTurn !== undefined && distanceMovedFt > sub.maxMoveFtPerTurn) {
+      broken.push(sub);
+    } else {
+      kept[groupId] = sub;
+    }
+  }
+  if (broken.length === 0) {
+    return { doctrine, broken };
+  }
+  const base: TacticalDoctrineComponent = { ...doctrine, type: ComponentType.TacticalDoctrine };
+  if (Object.keys(kept).length > 0) {
+    return { doctrine: { ...base, stanceSubsumptions: kept }, broken };
+  }
+  const { stanceSubsumptions: _dropped, ...rest } = base;
+  return { doctrine: { ...rest, type: ComponentType.TacticalDoctrine }, broken };
+}
+
+/**
+ * Sets or updates a generic multi-phase or charged ability state on `TacticalDoctrineComponent.featurePhases`.
+ *
+ * @param doctrine Existing `TacticalDoctrineComponent` (or undefined).
+ * @param featureId Stable identifier for the phased ability.
+ * @param phaseState Serializable phase state to store.
+ * @returns Updated `TacticalDoctrineComponent`.
+ */
+export function setFeaturePhaseState(
+  doctrine: TacticalDoctrineComponent | undefined,
+  featureId: string,
+  phaseState: FeaturePhaseState
+): TacticalDoctrineComponent {
+  return {
+    type: ComponentType.TacticalDoctrine,
+    ...(doctrine ?? {}),
+    featurePhases: {
+      ...(doctrine?.featurePhases ?? {}),
+      [featureId]: phaseState
+    }
+  };
+}
+
+/**
+ * Reads a generic multi-phase or charged ability state from `TacticalDoctrineComponent.featurePhases`.
+ *
+ * @param doctrine Actor's `TacticalDoctrineComponent`.
+ * @param featureId Stable identifier for the phased ability.
+ * @returns Stored `FeaturePhaseState`, or undefined.
+ */
+export function getFeaturePhaseState(
+  doctrine: TacticalDoctrineComponent | undefined,
+  featureId: string
+): FeaturePhaseState | undefined {
+  return doctrine?.featurePhases?.[featureId];
+}
+
+/**
+ * Clears a generic multi-phase or charged ability state from `TacticalDoctrineComponent.featurePhases`.
+ *
+ * @param doctrine Existing `TacticalDoctrineComponent`.
+ * @param featureId Stable identifier for the phased ability.
+ * @returns Updated `TacticalDoctrineComponent` (or undefined if input was undefined).
+ */
+export function clearFeaturePhaseState(
+  doctrine: TacticalDoctrineComponent | undefined,
+  featureId: string
+): TacticalDoctrineComponent | undefined {
+  if (!doctrine?.featurePhases || doctrine.featurePhases[featureId] === undefined) {
+    return doctrine;
+  }
+  const nextPhases: Record<string, FeaturePhaseState> = { ...doctrine.featurePhases };
+  delete nextPhases[featureId];
+  const base: TacticalDoctrineComponent = { ...doctrine, type: ComponentType.TacticalDoctrine };
+  if (Object.keys(nextPhases).length > 0) {
+    return { ...base, featurePhases: nextPhases };
+  }
+  const { featurePhases: _dropped, ...rest } = base;
+  return { ...rest, type: ComponentType.TacticalDoctrine };
+}
+
+/**
+ * Advances any `featurePhases` entry declaring `cyclePhases` (length > 1) to its next phase
+ * when `currentTurn > entry.armedTurn`, updating `armedTurn` to `currentTurn`.
+ *
+ * @param doctrine Existing `TacticalDoctrineComponent` (or undefined).
+ * @param currentTurn Current global turn number.
+ * @returns Updated `TacticalDoctrineComponent` if any phase cycled, otherwise the original reference.
+ */
+export function advanceAlternatingFeaturePhases(
+  doctrine: TacticalDoctrineComponent | undefined,
+  currentTurn: number
+): TacticalDoctrineComponent | undefined {
+  const phases = doctrine?.featurePhases;
+  if (!doctrine || !phases) return doctrine;
+
+  let changed = false;
+  const nextPhases: Record<string, FeaturePhaseState> = { ...phases };
+  for (const [featureId, entry] of Object.entries(phases)) {
+    const cycle = entry.cyclePhases;
+    if (!cycle || cycle.length <= 1) continue;
+    if (currentTurn <= entry.armedTurn) continue;
+    const currentIdx = cycle.indexOf(entry.phase);
+    const nextPhase = cycle[(currentIdx + 1) % cycle.length]!;
+    nextPhases[featureId] = {
+      ...entry,
+      phase: nextPhase,
+      armedTurn: currentTurn
+    };
+    changed = true;
+  }
+
+  if (!changed) return doctrine;
+  return {
+    ...doctrine,
+    type: ComponentType.TacticalDoctrine,
+    featurePhases: nextPhases
+  };
 }
 
 /**

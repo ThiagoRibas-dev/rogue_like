@@ -22,9 +22,10 @@
 - [D&D 3.5e: Layer 1 — Math, Bonus Stacking & Stat DAG (9 files)](#d-d-3-5e-layer-1-math-bonus-stacking-stat-dag)
 - [D&D 3.5e: Layer 2 — Modifiers, Stacking & DAG (1 files)](#d-d-3-5e-layer-2-modifiers-stacking-dag)
 - [D&D 3.5e: Layer 3 — Families & Tiered Synthesis (1 files)](#d-d-3-5e-layer-3-families-tiered-synthesis)
+- [D&D 3.5e: Layer 3 — Progression & Character Builder (1 files)](#d-d-3-5e-layer-3-progression-character-builder)
 - [D&D 3.5e: Layer 3 — Skills & Social Systems (1 files)](#d-d-3-5e-layer-3-skills-social-systems)
 - [D&D 3.5e: Layer 3 — Spatial Geometry & Senses (10 files)](#d-d-3-5e-layer-3-spatial-geometry-senses)
-- [D&D 3.5e: Layer 5 — Combat, Maneuvers & Damage (58 files)](#d-d-3-5e-layer-5-combat-maneuvers-damage)
+- [D&D 3.5e: Layer 5 — Combat, Maneuvers & Damage (59 files)](#d-d-3-5e-layer-5-combat-maneuvers-damage)
 - [D&D 3.5e: Layer 6 — Vancian Magic & Fields (22 files)](#d-d-3-5e-layer-6-vancian-magic-fields)
 - [D&D 3.5e: Magic of Incarnum & Chakra Binds (4 files)](#d-d-3-5e-magic-of-incarnum-chakra-binds)
 - [D&D 3.5e: Magic, Spellbooks & Psionics (6 files)](#d-d-3-5e-magic-spellbooks-psionics)
@@ -336,6 +337,14 @@
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | `src/rulesets/dnd35e/families/tiered_race_synthesizer.ts` | `tier2_cartridge` | Generic data-driven race tier synthesizer resolving default progression stage tables and synthesizing stats from creatureType templates without dragon/elemental branching. | `resolveRaceDefaultStageTableId`, `synthesizeRaceFromProgressionTier` | **Includes:** Generic progression-tier race stage table lookup and stat/movement synthesis.<br>**Excludes:** Hardcoding family/creature-type IDs outside Tier 3 JSON definitions. | • Never add if (raceDef.creatureType === 'dragon' || 'elemental') branches in spawn or builder hydrators. |
 
+## D&D 3.5e: Layer 3 — Progression & Character Builder
+
+**Modules in this domain:** 1
+
+| File | Tier | Responsibility | Canonical Entry Points | Ownership Boundary (Includes / Excludes) | Anti-Patterns |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| `src/rulesets/dnd35e/progression/effective_class_levels.ts` | `tier2_cartridge` | Canonical SPOC computing effective class levels for prerequisite evaluation with stackGroupId deduplication. | `computeEffectiveClassLevelsForPrereqs` | **Includes:** Summing base class tracks and grouping effectiveClassLevelContribution entries by (targetClassId, stackGroupId).<br>**Excludes:** Modifier/ruleOverride dynamic formula resolution (owned by modifiers/dynamic_formulas.ts). | • Never duplicate effectiveClassLevelContribution loops across builder prerequisite contexts. |
+
 ## D&D 3.5e: Layer 3 — Skills & Social Systems
 
 **Modules in this domain:** 1
@@ -363,7 +372,7 @@
 
 ## D&D 3.5e: Layer 5 — Combat, Maneuvers & Damage
 
-**Modules in this domain:** 58
+**Modules in this domain:** 59
 
 | File | Tier | Responsibility | Canonical Entry Points | Ownership Boundary (Includes / Excludes) | Anti-Patterns |
 | :--- | :--- | :--- | :--- | :--- | :--- |
@@ -401,6 +410,7 @@
 | `src/rulesets/dnd35e/combat/pool_actions/pool_units_buffs_healing.ts` | `tier2_cartridge` | Self-contained buff, healing, Wild Shape, reserve, negative-level, and animate-corpse PoolActionUnit implementations. | `aoeAllyBuffUnit`, `selfHealUnit`, `spellSlotSacrificeBuffUnit`, `modalAllocationBuffUnit`, `statusBuffUnit`, `shedNegativeLevelWillUnit`, `aoeRemoveNegativeLevelsTurningUnit`, `armDeclaredRollBonusUnit`, `wildShapeUnit`, `reserveSaveOrConditionUnit`, `conSacrificeTouchHealUnit`, `animateCorpseZoneUnit` | **Includes:** Buff, healing, transformation, and reserve PoolActionUnit validate/execute handlers.<br>**Excludes:** Combat burst/smite units, subsystem units, or pool charge deductions. | • Never commit resource costs inside execute; return failure diagnostics cleanly for Rule #22. |
 | `src/rulesets/dnd35e/combat/pool_actions/pool_units_combat.ts` | `tier2_cartridge` | Self-contained combat PoolActionUnit implementations (Turn/Rebuke Undead, AoE bursts, smite, rays, touch attacks, breath modes, immediate reactions/interceptions). | `turnOrRebukeUndeadUnit`, `aoeDamageBurstUnit`, `armSmiteUnit`, `rangedTouchRayUnit`, `meleeTouchHpThresholdDeathUnit`, `meleeSaveOrEffectUnit`, `breathWeaponModeUnit`, `toggleMetaBreathUnit`, `rollRerollUnit`, `immediateSelfStatusUnit`, `immediateEvadeTeleportUnit`, `allyAttackInterceptUnit`, `lethalStabilizeInterceptUnit` | **Includes:** Combat/tactical/reaction PoolActionUnit validate/execute handlers.<br>**Excludes:** Buff/healing units, subsystem units, or top-level pool fuel commits. | • Never mutate pool charges or action budgets inside individual PoolActionUnit handlers; rely on pool_ability_resolver's runValidatedAction commit phase. |
 | `src/rulesets/dnd35e/combat/pool_actions/pool_units_subsystems.ts` | `tier2_cartridge` | Self-contained subsystem PoolActionUnit implementations (senses, social attacks, taint, incarnum, mindblade, rituals, psionic focus, maneuver recovery, SLA casting). | `senseOverlayUnit`, `proximitySenseSweepUnit`, `opposedSocialAttackUnit`, `modifyTaintUnit`, `essentiaCapacityOverrideUnit`, `manifestWeaponActionUnit`, `reshapeSoulmeldUnit`, `performRitualUnit`, `gainPsionicFocusUnit`, `recoverSingleManeuverUnit`, `castSlaSpellUnit` | **Includes:** Cross-subsystem PoolActionUnit validate/execute handlers delegating to their owning resolvers.<br>**Excludes:** Direct duplication of incarnum/psionics/maneuver/SLA resolution logic. | • Keep handlers thin and delegate subsystem math to their canonical module. |
+| `src/rulesets/dnd35e/combat/pool_actions/pool_units_tob_prc.ts` | `tier2_cartridge` | Self-contained polymorphic PoolActionUnit implementations for stance subsumption, maneuver-fuel actions, extra action grants, phased touch abilities, reactive ward charges, temporary maneuver/enemy training, immolation reformation novas, immediate extra turns, and temporary terrain pillars. | `stanceSubsumptionUnit`, `expendManeuverActionUnit`, `grantExtraActionUnit`, `phasedTouchAbilityUnit`, `reactiveWardChargeUnit`, `temporaryManeuverOrEnemyTrainingUnit`, `immolationNovaUnit`, `immediateExtraTurnUnit`, `createTerrainPillarUnit` | **Includes:** Validate/execute handlers for generic pool actions introduced for Tome of Battle prestige classes.<br>**Excludes:** Content-ID branches or direct resource-pool deduction outside pool_ability_resolver. | • Never commit resource charges or action budgets inside execute; compose onto Tier 1 stance/reformation/construction primitives. |
 | `src/rulesets/dnd35e/combat/reaction_orchestrator.ts` | `tier2_cartridge` | Composes on Tier 1 reaction_prompt.ts to provide Validate/Commit swift & immediate action budget helpers and polymorphic INCOMING_REACTION_POOL_UNITS dispatch across evade teleport, self status, and ally attack intercept. | `IncomingReactionPoolKind`, `ImmediateOrSwiftCostKind`, `ImmediateActionCheckResult`, `validateImmediateOrSwiftAction`, `commitValidatedActionBudget`, `isIncomingReactionPoolKind`, `INCOMING_REACTION_POOL_UNITS` | **Includes:** Immediate/swift action budget validate-vs-commit split and polymorphic incoming-attack reaction pool unit registry.<br>**Excludes:** Tier 1 PendingReactionPrompt emission (owned by src/systems/combat/reaction_prompt.ts) and spell counterspelling. | • Never mutate actionBudget before verifying resource-pool sufficiency for immediate reactions; use validateImmediateOrSwiftAction followed by commitValidatedActionBudget. |
 | `src/rulesets/dnd35e/combat/retaliation_resolver.ts` | `tier2_cartridge` | Resolves target-side retaliatory reaction shields (e.g., Blade Tempest reactive lash) when an actor is struck in melee, enforcing distance and per-round quotas. | `ActiveRetaliationRiderEntry`, `RetaliationResolutionResult`, `resolveRetaliationRiders` | **Includes:** Pure implementation and exports for src/rulesets/dnd35e/combat/retaliation_resolver.ts.<br>**Excludes:** External state mutation or unrelated subsystem logic. | • Do not duplicate or bypass exports from src/rulesets/dnd35e/combat/retaliation_resolver.ts. |
 | `src/rulesets/dnd35e/combat/save_modifier_helper.ts` | `tier2_cartridge` | DAG-backed saving throw modifier SPOC unifying Fort/Ref/Will reads across spells, psionics, and pool abilities. | `resolveActorSaveModifierFromDAG` | **Includes:** Reading resolved actor save bonuses from the live modifier DAG with contextual tags.<br>**Excludes:** Rolling saves or applying save success/failure payloads. | • Never recompute base+ability save totals inline when DAG resolution is available. |

@@ -625,13 +625,27 @@ export function processAITurn(state: GameState, entityId: EntityId): { intent: I
   let nextState = sanitizeCompanionControllerLink(state, entityId);
   const controllerLink = getComponent(nextState, entityId, ComponentType.ControllerLink) as
     ControllerLinkComponent | undefined;
+  const entityTagsPreCheck =
+    (getComponent(nextState, entityId, ComponentType.Tags) as TagsComponent | undefined)?.tags ?? [];
+  const isNonCombatantActor =
+    entityTagsPreCheck.includes('trait:non_combatant') ||
+    (controllerLink?.tags?.includes('trait:non_combatant') ?? false);
+  const isOffensiveAiIntent = (candidate: Intent): boolean =>
+    candidate.type === IntentType.MeleeAttack ||
+    candidate.type === IntentType.FireAimed ||
+    (candidate.type === IntentType.UseAbility && isOffensiveUseAbilityIntent(nextState, candidate));
+
   if (
     controllerLink?.gambits &&
     controllerLink.gambits.length > 0 &&
     resolveCompanionStanceProfile(controllerLink.stance).evaluatesGambits
   ) {
     const gambitDirective = evaluateCompanionGambits(nextState, entityId);
-    if (gambitDirective?.immediateIntent && canActorPerformIntent(nextState, gambitDirective.immediateIntent)) {
+    if (
+      gambitDirective?.immediateIntent &&
+      !(isNonCombatantActor && isOffensiveAiIntent(gambitDirective.immediateIntent)) &&
+      canActorPerformIntent(nextState, gambitDirective.immediateIntent)
+    ) {
       return { intent: gambitDirective.immediateIntent, state: nextState };
     }
   }
@@ -736,12 +750,8 @@ export function processAITurn(state: GameState, entityId: EntityId): { intent: I
     const intent = behaviorRes.intent;
 
     if (intent !== null) {
-      if (condSem.blocksAttacks) {
-        if (
-          intent.type === IntentType.MeleeAttack ||
-          intent.type === IntentType.FireAimed ||
-          (intent.type === IntentType.UseAbility && isOffensiveUseAbilityIntent(nextState, intent))
-        ) {
+      if (condSem.blocksAttacks || isNonCombatantActor) {
+        if (isOffensiveAiIntent(intent)) {
           continue;
         }
         if (intent.type === IntentType.Move) {

@@ -1,6 +1,7 @@
 import { computeAbilityModifier, computeEffectiveAbilityScore } from '../abilities.ts';
 import {
   collectActorTacticalDeckPolicies,
+  collectKnownManeuverPrereqEntries,
   computeActorInitiatorLevel,
   computeClassInitiatorLevel,
   countKnownManeuversByDiscipline
@@ -12,6 +13,7 @@ import {
   buildHitDieTrackFromClass,
   collectClassFeaturesUpToLevel
 } from '../progression.ts';
+import { computeEffectiveClassLevelsForPrereqs } from '../progression/effective_class_levels.ts';
 import { collectClassChoiceFeats } from '../progression/ledger_choices.ts';
 import { evaluateRacialModifiers } from '../races.ts';
 import { projectDnD35ActorSemanticTags, resolveActorAgeCategoryProjection } from '../semantic_tags.ts';
@@ -151,33 +153,14 @@ export function buildPostLevelUpPrerequisiteContext(
   }
   const deduplicatedFeats = Array.from(new Set(simulatedFeats));
 
-  const classLevels: Record<string, number> = {};
-  let characterLevel = 0;
-  for (const track of simulatedTracks) {
-    if (track.levels > 0) {
-      characterLevel += track.levels;
-      if (track.trackCategory !== 'racial_hd') {
-        classLevels[track.trackId] = (classLevels[track.trackId] ?? 0) + track.levels;
-      }
-    }
-  }
-  for (const track of simulatedTracks) {
-    if (track.levels <= 0) continue;
-    const tDef = sysContent.classes[track.trackId];
-    if (!tDef) continue;
-    const features = collectClassFeaturesUpToLevel(tDef, track.levels, [
-      ...(dndData.selectedAcfs ?? []),
-      ...(choice.selectedAcfs ?? [])
-    ]);
-    for (const fId of features) {
-      const contrib = tDef.featureDetails[fId]?.effectiveClassLevelContribution;
-      if (!contrib || track.levels < contrib.minClassLevel) continue;
-      const computed = Math.max(0, track.levels + contrib.offset);
-      const existing = classLevels[contrib.targetClassId] ?? 0;
-      classLevels[contrib.targetClassId] = existing + computed;
-    }
-  }
-  characterLevel = Math.max(1, characterLevel);
+  const classLevels = computeEffectiveClassLevelsForPrereqs(simulatedTracks, sysContent.classes, [
+    ...(dndData.selectedAcfs ?? []),
+    ...(choice.selectedAcfs ?? [])
+  ]);
+  const characterLevel = Math.max(
+    1,
+    simulatedTracks.reduce((sum, t) => sum + (t.levels > 0 ? t.levels : 0), 0)
+  );
   const featCounts = countFeatsByCategoryAndTag(deduplicatedFeats, sysContent);
 
   const profs = collectActorProficiencies(
@@ -284,6 +267,20 @@ export function buildPostLevelUpPrerequisiteContext(
     }),
     ...(dndData.affiliations !== undefined ? { affiliations: dndData.affiliations } : {}),
     knownManeuverCountByDiscipline: countKnownManeuversByDiscipline(
+      {
+        knownManeuvers: Array.from(
+          new Set([
+            ...(dndData.knownManeuvers ?? []).filter((id) => id !== choice.swappedManeuver?.removeId),
+            ...accumulatedManeuversThisLevel
+          ])
+        ),
+        knownStances: Array.from(new Set([...(dndData.knownStances ?? []), ...accumulatedStancesThisLevel])),
+        feats: deduplicatedFeats
+      },
+      sysContent.maneuvers,
+      sysContent.feats
+    ),
+    knownManeuverEntries: collectKnownManeuverPrereqEntries(
       {
         knownManeuvers: Array.from(
           new Set([

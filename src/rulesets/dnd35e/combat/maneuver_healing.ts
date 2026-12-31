@@ -185,10 +185,21 @@ export function applyDnD35eHealingToActor(
   }
 
   const fighterAfter = getComponent(nextState, targetId, ComponentType.Fighter) as FighterComponent | undefined;
-  if (fighterAfter && fighterAfter.hp >= effectiveMaxHp) {
-    const statuses = getComponent(nextState, targetId, ComponentType.StatusEffects) as
-      StatusEffectsComponent | undefined;
-    const clearIds = (statuses?.activeEffects ?? []).filter((e) => e.clearOnFullHp === true).map((e) => e.effectId);
+  const statusesAfterHeal = getComponent(nextState, targetId, ComponentType.StatusEffects) as
+    StatusEffectsComponent | undefined;
+  if (statusesAfterHeal && statusesAfterHeal.activeEffects.length > 0) {
+    const reachedFullHp = fighterAfter !== undefined && fighterAfter.hp >= effectiveMaxHp;
+    const clearIds = statusesAfterHeal.activeEffects
+      .filter((e) => {
+        if (reachedFullHp && e.clearOnFullHp === true) return true;
+        if (splitRes.hpRestored <= 0) return false;
+        const statusDef = nextState.campaign?.status?.[e.baseStatusId ?? e.effectId];
+        return (
+          e.grantedTags?.includes('effect:clears_on_heal') === true ||
+          statusDef?.tags?.includes('effect:clears_on_heal') === true
+        );
+      })
+      .map((e) => e.effectId);
     for (const effectId of clearIds) {
       nextState = removeStatusEffect(nextState, targetId, effectId);
     }

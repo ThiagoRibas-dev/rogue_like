@@ -6,6 +6,7 @@
 
 import { getComponent, addComponent } from '../../../core/ecs/ecs_core.ts';
 import { consumeResourcePool } from '../../../core/ecs/ecs_lifecycle.ts';
+import { removeStatusEffect } from '../../../systems/status/status_mutation_helpers.ts';
 import {
   ComponentType,
   type EquipmentComponent,
@@ -13,7 +14,8 @@ import {
   type InventoryComponent,
   type ItemComponent,
   type PositionComponent,
-  type ResourcePoolComponent
+  type ResourcePoolComponent,
+  type StatusEffectsComponent
 } from '../../../types/components.types.ts';
 import type { EntityId, GameState, SubTargetRef } from '../../../types/game-state.types.ts';
 import { isHostile } from '../../../utils/faction.ts';
@@ -429,6 +431,7 @@ export interface MetamagicSubstitutionPlan {
   readonly slotFreeFeatIds: ReadonlySet<string>;
   readonly noCastingTimeIncreaseFeatIds?: ReadonlySet<string> | undefined;
   readonly poolSpends: ReadonlyArray<{ readonly poolId: string; readonly amount: number; readonly label: string }>;
+  readonly consumedStatusEffectIds?: ReadonlyArray<string> | undefined;
   readonly rodConsumeEntityId?: EntityId | undefined;
   readonly rodNextCharges?: number | undefined;
   readonly rodName?: string | undefined;
@@ -674,19 +677,45 @@ export function planMetamagicSubstitutions(
     }
   }
 
+  const consumedStatusEffectIds: string[] = [];
+  const casterStatuses = getComponent(state, casterId, ComponentType.StatusEffects) as
+    StatusEffectsComponent | undefined;
+  for (const eff of casterStatuses?.activeEffects ?? []) {
+    if (eff.duration <= 0 && eff.isPermanent !== true) continue;
+    const freeGrant = eff.freeMetamagicNextSpell;
+    if (!freeGrant) continue;
+    if (
+      freeGrant.tradition !== undefined &&
+      freeGrant.tradition !== 'any' &&
+      freeGrant.tradition !== book.castingTradition
+    ) {
+      continue;
+    }
+    if (freeGrant.maxSpellLevel !== undefined && baseSpellLevel > freeGrant.maxSpellLevel) {
+      continue;
+    }
+    if (!featIds.includes(freeGrant.metamagicFeatId)) {
+      featIds.push(freeGrant.metamagicFeatId);
+    }
+    slotFree.add(freeGrant.metamagicFeatId);
+    noCastingTimeIncreaseFeatIds.add(freeGrant.metamagicFeatId);
+    consumedStatusEffectIds.push(eff.effectId);
+  }
+
   return {
     ok: true,
     effectiveMetamagicFeatIds: featIds,
     slotFreeFeatIds: slotFree,
     noCastingTimeIncreaseFeatIds,
     poolSpends,
+    ...(consumedStatusEffectIds.length > 0 ? { consumedStatusEffectIds } : {}),
     ...(castContext.metamagicRodEntityId !== undefined ? { rodConsumeEntityId: castContext.metamagicRodEntityId } : {}),
     ...(rodNextCharges !== undefined ? { rodNextCharges } : {}),
     ...(rodName !== undefined ? { rodName } : {})
   };
 }
 
-/** Commits planned DMM pool spends and Metamagic Rod charge consumption onto `GameState`. */
+/** Commits planned DMM pool spends, Metamagic Rod charge consumption, and consumed free-metamagic statuses onto `GameState`. */
 export function commitMetamagicSubstitutions(
   state: GameState,
   casterId: EntityId,
@@ -695,6 +724,9 @@ export function commitMetamagicSubstitutions(
   let nextState = state;
   for (const spend of plan.poolSpends) {
     nextState = consumeResourcePool(nextState, casterId, spend.poolId, spend.amount).state;
+  }
+  for (const effId of plan.consumedStatusEffectIds ?? []) {
+    nextState = removeStatusEffect(nextState, casterId, effId);
   }
   if (plan.rodConsumeEntityId !== undefined && plan.rodNextCharges !== undefined) {
     const rodComp = getComponent(nextState, plan.rodConsumeEntityId, ComponentType.Item) as ItemComponent | undefined;

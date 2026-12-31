@@ -9,13 +9,15 @@ import {
   collectSuspendedStatusSets,
   isStatusEffectSuspended
 } from '../../../systems/status/status_condition_semantics.ts';
+import { setFeaturePhaseState } from '../../../systems/stance.system.ts';
 import {
   ComponentType,
   type DamageComponent,
   type FighterComponent,
   type InteractionChain,
   type StatusEffectsComponent,
-  type StructuralComponent
+  type StructuralComponent,
+  type TacticalDoctrineComponent
 } from '../../../types/components.types.ts';
 import { GameEventType } from '../../../types/events.types.ts';
 import type { EntityId, GameState } from '../../../types/game-state.types.ts';
@@ -302,6 +304,41 @@ export function processDnD35eDamage(
               }
             };
           });
+        }
+        const defenderDoc = getComponent(nextState, entityId, ComponentType.TacticalDoctrine) as
+          TacticalDoctrineComponent | undefined;
+        if (defenderDoc?.featurePhases) {
+          const currentTurn = nextState.globalTurn ?? 0;
+          let updatedDoc: TacticalDoctrineComponent = defenderDoc;
+          let wardCharged = false;
+          for (const [featureId, phaseEntry] of Object.entries(defenderDoc.featurePhases)) {
+            if (phaseEntry.phase !== 'ward_active') continue;
+            if (phaseEntry.expiresTurn !== undefined && currentTurn > phaseEntry.expiresTurn) continue;
+            const triggerKind = phaseEntry.reactiveTriggerKind;
+            const triggeredByResist =
+              triggerKind === 'on_energy_resist' &&
+              mitigated.resistanceAbsorbed > 0 &&
+              (!phaseEntry.reactiveTriggerDamageType || phaseEntry.reactiveTriggerDamageType === dmgType);
+            const triggeredByHit = triggerKind === 'on_hit_taken' && mitigated.finalDamage > 0;
+            if (!triggeredByResist && !triggeredByHit) continue;
+            updatedDoc = setFeaturePhaseState(updatedDoc, featureId, {
+              ...phaseEntry,
+              phase: 'charged',
+              armedTurn: currentTurn,
+              expiresTurn: currentTurn + 2
+            });
+            wardCharged = true;
+            if (triggeredByHit && phaseEntry.reactiveWardStatusId && updatedActiveEffects) {
+              const filtered = updatedActiveEffects.filter((eff) => eff.effectId !== phaseEntry.reactiveWardStatusId);
+              if (filtered.length !== updatedActiveEffects.length) {
+                updatedActiveEffects = filtered;
+                absorptionModified = true;
+              }
+            }
+          }
+          if (wardCharged) {
+            nextState = addComponent(nextState, entityId, updatedDoc);
+          }
         }
         const isExplicitNonlethal =
           inst.tags.includes(DND35E_IMMUNITY_KEY.Nonlethal) || inst.tags.includes(DND35E_DAMAGE_MODE_TAG.Nonlethal);

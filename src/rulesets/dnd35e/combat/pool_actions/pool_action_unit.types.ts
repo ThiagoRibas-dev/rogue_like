@@ -323,11 +323,11 @@ export function resolveBonusTypeByAlignment(
   return isEvil ? map.evil : map.other;
 }
 
-/** Resolves a self / chosen-ally / self-or-ally recipient target within range. */
+/** Resolves a self / chosen-ally / self-or-ally / chosen-enemy recipient target within range. */
 export function resolvePoolRecipientTarget(
   state: GameState,
   actorId: EntityId,
-  targetMode: 'self' | 'chosen_ally' | 'self_or_chosen_ally',
+  targetMode: 'self' | 'chosen_ally' | 'self_or_chosen_ally' | 'chosen_enemy',
   rangeFt: number,
   explicitTargetId?: EntityId,
   options?: { readonly allowDyingAlly?: boolean | undefined }
@@ -348,6 +348,15 @@ export function resolvePoolRecipientTarget(
     }
   }
 
+  if (targetMode === 'chosen_enemy') {
+    if (explicitTargetId === undefined) {
+      return { valid: false, reason: 'Requires an explicit enemy target.' };
+    }
+    if (explicitTargetId === actorId) {
+      return { valid: false, reason: 'Must target an enemy rather than yourself.' };
+    }
+  }
+
   const candidateId = explicitTargetId ?? actorId;
   if (candidateId === actorId) {
     return { valid: true, recipientId: actorId };
@@ -359,14 +368,21 @@ export function resolvePoolRecipientTarget(
   if (!fighter || isDead || (options?.allowDyingAlly !== true && fighter.hp <= 0)) {
     return { valid: false, reason: 'Selected target is not alive.' };
   }
-  if (isHostile(state, actorId, candidateId)) {
+  const targetIsHostile = isHostile(state, actorId, candidateId);
+  if (targetMode === 'chosen_enemy') {
+    if (!targetIsHostile) {
+      return { valid: false, reason: 'Must target a hostile creature with this ability.' };
+    }
+  } else if (targetIsHostile) {
     return { valid: false, reason: 'Cannot target a hostile creature with this ability.' };
   }
 
   const actorPos = getComponent(state, actorId, ComponentType.Position) as PositionComponent | undefined;
   const candPos = getComponent(state, candidateId, ComponentType.Position) as PositionComponent | undefined;
   if (actorPos && candPos) {
-    const effectiveRangeFt = resolveEffectivePoolActionRangeFt(state, actorId, rangeFt, ['pool_action:ally_target']);
+    const effectiveRangeFt = resolveEffectivePoolActionRangeFt(state, actorId, rangeFt, [
+      targetMode === 'chosen_enemy' ? 'pool_action:enemy_target' : 'pool_action:ally_target'
+    ]);
     const distFt = measureFootprintToFootprintDistanceFt(
       actorPos.x,
       actorPos.y,

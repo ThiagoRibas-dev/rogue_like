@@ -1,302 +1,283 @@
-# Implementation Plan — Task 255.1b-3: Tome of Battle Discipline Batch 3 — Brute & Devotion Trio (63 Remaining + 5 Existing Polishes + C1–C8 Primitives)
+# Phase 2 Implementation Plan — Milestone 255, Task 255.1b-4: Remaining Official Tome of Battle Prestige Classes (7 PrCs)
 
-> **Phase:** Phase 2 — Implementation Plan Pass (Concrete Schemas, SPOC Wiring & 63-Entry Authoring Spec)
-> **Confirmed Research:** `docs/research_notes.md` with all 4 user decisions locked in:
-> 1. **Q1:** Enforce `relation:alignment_differs` strictly on all 5 Devoted Spirit alignment-gated strikes, defaulting unaligned/unspecified actors to True Neutral (`neutral / neutral`).
-> 2. **Q2:** Wire `divine_surge_greater` voluntary Con sacrifice as a variable tactical dial (`TacticalDoctrineComponent.settings` + `ManeuverInitiationOptions`, matching Power Attack).
-> 3. **Q3:** `aura_of_tyranny` deals 2 real attributed damage to every living non-hostile ally within 10 ft via `DamageComponent` + `processDnD35eDamage` (can kill allies; naturally interacts with NPC provocation/hostility systems).
-> 4. **Q4:** Deliver all 8 reusable primitive clusters (**C1–C8**), all **63** remaining maneuvers/stances, and all **5** existing polishes in one unified pass, completing **208 / 208 (100%)** official Tome of Battle maneuvers & stances.
-
----
-
-## Phase 2 Planning Checklist
-
-- [x] **Re-Evaluate Console-First Composition & Polymorphic Units Against Concrete Design** (§1)
-- [x] **SPOC & Reuse Table (SPOC-First Step Ordering + Old-Brain Eviction)** (§2)
-- [x] **Declarative Purity, Generic Mechanism & Canonical Schema Audit** (§3)
-- [x] **Cascading Effects & Dependency Check (`lint:arch` Safe)** (§4)
-- [x] **Authentic Live-Pipeline Test Strategy** (§5)
-- [x] **Task-Specific Planning Considerations *(Self-Extending)*** (§6 — 5 concrete implementation traps resolved)
+> **Status:** Phase 2 — Implementation Plan Pass (awaiting explicit User approval before editing any codebase files).
+>
+> **Confirmed Decisions from Phase 1 (`./docs/research_notes.md`):**
+> - **Q1 (*Divine Impetus*):** Strict RAW — free action + 1 Turn/Rebuke Undead → `+1` swift action this round, no artificial 1/round cap (bounded naturally by Turn Undead pool).
+> - **Q2 (*Blade Guide*):** Proper spawned incorporeal Fine companion entity (`HP = master max HP`, `AC 18`, `Fly 30 ft perfect`, inherits master's base saves, `respawnPolicy: '1d6_rounds'`) via `companionGrant` + `races/blade_guide.json`.
+> - **Q3 (*Balance of Light and Dark* Con-0 outcome):** NPCs hitting 0 Con rise as hostile vampires (`vampire.json` template without sunlight vulnerability) via `pendingReformations`; PCs hitting 0 Con trigger normal PC death / Game Over with a dedicated narrative log message.
+> - **Q4 (Batching):** All 7 official Tome of Battle Prestige Classes + shared Tier 1/Tier 2 primitives + `throw_anything.json` + `blade_guide.json` + authentic live-pipeline tests in one cohesive Milestone 255.1b-4 execution.
 
 ---
 
-## 1. Concrete Architecture & Primitive Specifications (Clusters C1–C8)
+## 1. Re-Evaluation of Console-First Composition & Polymorphic Units
 
-### Tier 1 Console Primitives (Step 1a — Ruleset-Agnostic Foundation)
-1. **`ActiveStatusEffect` Lifecycle & Shared-Square Anchor (`src/types/components/actor_components.types.ts`, `src/systems/status/status_condition_semantics.ts`, `src/systems/status-effect.system.ts`)**:
-   - Add two optional, pure JSON-serializable fields to `ActiveStatusEffect` and `ActiveStatusEffectMetadata`:
-     ```ts
-     /** When true, this status effect is automatically removed once the bearer is healed to full HP. */
-     readonly clearOnFullHp?: boolean | undefined;
-     /** Optional host entity ID whose footprint this actor is permitted to share (e.g. underfoot tactics). */
-     readonly sharedSquareAnchorEntityId?: EntityId | undefined;
-     ```
-   - **Reuse contract:** Any ruleset can attach `clearOnFullHp: true` to grievous wounds or `sharedSquareAnchorEntityId` to underfoot/riding-in-square effects. **Non-goal:** Tier 1 does NOT compute D&D 3.5e cover (`+4 AC`) or AoOs.
-2. **Opt-In Shared-Square Overlap (`src/systems/movement_footprint.ts`)**:
-   - In `evaluateFootprintOccupancy`, check whether `moverId` (or `otherId`) holds an active `StatusEffectsComponent` entry with `sharedSquareAnchorEntityId === otherId` (or `=== moverId`). When present and `!otherProfile.isCompletelyFillingSpace`, classify `otherId` into `friendlyShareIds` instead of `meleeTargetId` so the occupant can occupy/remain in the host's square cleanly without breaking normal collision.
+Every new mechanic is designed from Tier 1 Console down to Tier 3 JSON so callers invoke generic primitives and self-contained polymorphic units (`POOL_ACTION_UNITS[kind].validate / .execute`) with **zero** class-ID, PrC-ID, or discipline-ID branches in `.ts`.
 
----
+### 1.1 Tier 1 Console Primitives (`src/types/`, `src/systems/`, `src/core/save.ts`)
 
-### Cluster C1 — Alignment Diffing, Conditional Charges, Save-DC Modes, Voluntary Con Sacrifice & Strike Riders
-1. **Relational Alignment Tag (`src/rulesets/dnd35e/constants/protocol_keys.constants.ts`, `src/rulesets/dnd35e/magic/spell_cast_helpers.ts`, `src/rulesets/dnd35e/combat/maneuver_strike_unit.ts`)**:
-   - Add `DND35E_RELATION_TAG.AlignmentDiffers = 'relation:alignment_differs'` and `DND35E_RELATION_TAG.AlignmentSame = 'relation:alignment_same'`.
-   - In `buildCasterTargetRelationalTags(state, casterId, targetId)`:
-     ```ts
-     const cAlign = casterDnd.alignment ?? { lawChaos: 'neutral', goodEvil: 'neutral' };
-     const tAlign = targetDnd.alignment ?? { lawChaos: 'neutral', goodEvil: 'neutral' };
-     const differs = cAlign.lawChaos !== tAlign.lawChaos || cAlign.goodEvil !== tAlign.goodEvil;
-     tags.push(differs ? DND35E_RELATION_TAG.AlignmentDiffers : DND35E_RELATION_TAG.AlignmentSame);
-     ```
-   - Project `buildCasterTargetRelationalTags(state, actorId, targetId)` into `effectTags` when evaluating `strikeProfile.targetCondition`, `onHitHeal.targetCondition`, `postHitAoe.targetCondition`, and `weaponStrikeRiders` conditions. Unlocks `crusaders_strike`, `revitalizing_strike`, `rallying_strike`, `castigating_strike`, `strike_of_righteous_vitality`.
-2. **Conditional Charge Bonuses & Conditional Riders (`effect_system.types.ts`, `maneuver_system.types.ts`, `charge_resolver.ts`, `strike_on_hit_damage.ts`, `strike_declarative_rider_apply.ts`)**:
-   - Add optional `conditionalTargetBonuses` on `chargeProfile` and `strikeProfile`:
-     ```ts
-     conditionalTargetBonuses: z.array(z.object({
-       targetCondition: DnD35ModifierTagConditionSchema,
-       attackBonus: z.number().int().default(0),
-       extraDamageDice: z.string().optional(),
-       damageType: DnD35DamageTypeSchema.optional()
-     })).optional()
-     ```
-   - Add optional `targetCondition: DnD35ModifierTagConditionSchema.optional()` on `apply_status_bundle` in `DnD35WeaponStrikeRiderSchema` (so `doom_charge`/`radiant_charge`/`law_bearer`/`tide_of_chaos` only grant DR/AC/concealment on hit vs opposing alignment, and `stone_vise`/`crushing_vise` only immobilize targets on `terrain:solid_ground`).
-   - Also allows `stone_dragons_fury` to grant `+4d6` against `targetTagsAny: ['type:construct', 'target:object']` (`allowStructuralTarget: true`).
-3. **Initiation Self-Status & Voluntary Con Sacrifice Dial (`maneuver_system.types.ts`, `maneuver_strike_unit.ts`, `maneuver_type_units.ts`, `combat_exchange_roll_phase.ts`)**:
-   - Add `onInitiateSelfStatusBundle: DnD35WeaponStrikeRiderSchema.optional()` (applied to initiator before the attack roll so `-4 AC` on `rabid_wolf_strike`/`rabid_bear_strike` and `flat_footed` on `divine_surge_greater` apply even on a miss).
-   - Add `voluntaryConSacrifice` on `DnD35ManeuverStrikeProfileSchema`:
-     ```ts
-     voluntaryConSacrifice: z.object({
-       settingKey: z.string(),
-       maxByInitiatorLevel: z.boolean().default(true),
-       attackBonusPerPoint: z.number().int().default(1),
-       extraDamageDicePerPoint: z.string().default('2d8')
-     }).optional()
-     ```
-   - Reads `options?.voluntaryConSacrificeAmount ?? doctrine.settings?.[settingKey] ?? 0`, clamps to `0..Math.min(il, Math.max(0, effectiveCon - 1))` (or `0` if Con is null/immune), applies that Con damage via `applyDnD35eAbilityLossToActor` in Execute/Commit, and injects `+N` attack & `+(2N)d8` damage into the strike overlay. Unlocks `divine_surge_greater`.
-4. **Dynamic Save DC Modes, Ability Damage, Speed Reduction, Crit-Confirm & Instant-Death Riders (`effect_system.types.ts`, `strike_declarative_rider_apply.ts`, `combat_exchange_roll_phase.ts`, `action_budget_hydration.ts`, `maneuver_healing.ts`)**:
-   - Extend `DnD35WeaponStrikeRiderSchema`:
-     - On `apply_status_bundle`: optional `clearOnFullHp`, `immuneIfCritImmune`, `durationEqualsCritMultiplierOnCrit`, `saveDcMode: z.enum(['standard', 'damage_dealt', 'pre_attack_skill_roll']).default('standard')`, `saveHalfSpeedPenaltyFt: z.number().int().nonnegative().optional()`, `sharedSquareWithAttacker: z.boolean().optional()`.
-     - Add `ability_damage` rider kind (or extend `crit_gated_save` with `saveType: 'none'` + `saveEffect: 'negates' | 'half'` + `saveHalfSpeedPenaltyStatusId`):
-       - `bonesplitting_strike` (`2` Con, no save), `mountain_tombstone_strike` (`2d6` Con, no save), `hamstring_attack` (`1d8` Dex + `-10 ft` speed 1 min; Fort `17+Str` halves both Dex dmg and speed penalty to `-5 ft`).
-     - Add `save_or_die_or_bonus_damage` rider kind (Fort `19+Str`; fail → instant death `-10 HP` unless `immuneIfCritImmune`; save → `+20d6` bonus damage): unlocks `feral_death_blow`.
-   - Add `DND35E_STAT_TARGET.TargetGrantsAttackerCritConfirmBonus = 'target_grants_attacker_crit_confirm_bonus'` (resolved in `combat_exchange_roll_phase.ts` crit confirm roll, mirroring `target_grants_attacker_attack_bonus`). Coupled with `clearOnFullHp: true` pruned in `applyDnD35eHealingToActor` when `updatedHp >= maxHp`, this unlocks `bonecrusher`.
-   - All-mode speed penalty (`speed_all` targetStat evaluated in `computeActorTacticalLandSpeedFt` + `dnd35e_dag_adapter.ts` fly/swim/climb/burrow speeds): when a flying target's effective fly speed hits `0` from `entangling_blade`, apply ground descent/falling check (`z -> 0` + fall damage if airborne).
-5. **`onHitHeal` Scope & `Heal`-Spell Restoration (`maneuver_system.types.ts`, `maneuver_healing.ts`, `strike_on_hit_effects.ts`)**:
-   - Extend `onHitHeal.targetScope` with `'all_allies'` (heals self + every living non-hostile ally within `rangeFt` — unlocks `rallying_strike`).
-   - Add optional `targetCondition: DnD35ModifierTagConditionSchema.optional()` on `onHitHeal` (checked against target tags + relational tags).
-   - Add optional `fullHealSpellRestoration: z.object({ hpPerCharacterLevel: z.number().int().default(10), maxHealCap: z.number().int().default(150), cureConditionIds: z.array(z.string()).default(['blinded', 'confused', 'dazed', 'dazzled', 'deafened', 'diseased', 'exhausted', 'fatigued', 'feebleminded', 'insane', 'nauseated', 'sickened', 'stunned', 'poisoned']), cureAbilityDamage: z.boolean().default(true) }).optional()`: heals `Math.min(maxHealCap, characterLevel * hpPerCharacterLevel)`, cures listed conditions/ability damage via existing restoration helpers. Unlocks `strike_of_righteous_vitality`.
+1. **Stance Subsumption Overlay (`TacticalDoctrineComponent` + `src/systems/stance.system.ts`)**
+   - **Reuse Contract:** Any ruleset with modal stances can temporarily forgo an active stance in `activeStanceGroups[groupId]` to project an alternate stance/status (`stanceSubsumptions[groupId]`), automatically suppressing the subsumed stance's tags unless `keepSubsumedActive === true` (used by *Indomitable Redoubt*), enforcing optional per-turn movement caps (`maxMoveFtPerTurn`), and restoring the original stance when released or broken.
+   - **Explicit Non-Goals:** Tier 1 never validates D&D disciplines, stone/earth ground tiles, or spell-slot burns; Tier 2 validates preconditions before invoking `enterStanceSubsumption` / `exitStanceSubsumption`.
+   ```ts
+   // src/types/components/actor_components.types.ts
+   export interface StanceSubsumptionState {
+     readonly overrideId: string;
+     readonly subsumedStanceId: string;
+     readonly keepSubsumedActive?: boolean | undefined;
+     readonly startedTurn: number;
+     readonly statusId?: string | undefined;
+     readonly maxMoveFtPerTurn?: number | undefined;
+     readonly cannotReactivateUntilTurn?: number | undefined;
+   }
 
----
+   export interface FeaturePhaseState {
+     readonly phase: string;
+     readonly armedTurn: number;
+     readonly expiresTurn?: number | undefined;
+     readonly storedValue?: number | undefined;
+     readonly cooldownUntilTurn?: number | undefined;
+   }
+   ```
+   Added as optional fields on `TacticalDoctrineComponent` (and mirrored in `TacticalDoctrineComponentSchema` in `src/types/campaign/vocabularies.ts` so old saves deserialize cleanly):
+   - `readonly stanceSubsumptions?: Readonly<Record<string, StanceSubsumptionState>> | undefined;`
+   - `readonly featurePhases?: Readonly<Record<string, FeaturePhaseState>> | undefined;`
 
-### Cluster C2 — Action-Budget Suppression, Per-Weapon Extra Attacks, Rend Fix & Take-11 SPOC
-1. **`suppress_move_action` & `suppress_standard_action` (`protocol_keys.constants.ts`, `action_economy.ts`, `action_budget_hydration.ts`)**:
-   - Add `SuppressMoveAction: 'suppress_move_action'` and `SuppressStandardAction: 'suppress_standard_action'` to `DND35E_RULE_KEY`.
-   - In `createRoundActionBudget` & `hydrateEntityRoundActionBudget`:
-     - If `suppressMoveAction === true`: set `moveRemaining = 0` (also prevents full-round actions that require standard+move).
-     - If `suppressStandardAction === true`: set `standardRemaining = 0`.
-   - Unlocks `overwhelming_mountain_strike` and `irresistible_mountain_strike`.
-2. **Per-Weapon Full-BAB Extra Attacks (`protocol_keys.constants.ts`, `full_attack_sequence.ts`, `attack_routine.ts`)**:
-   - Add `DND35E_STAT_TARGET.ExtraPerWeaponFullBabAttacks = 'extra_per_weapon_full_bab_attacks'`.
-   - In `resolveActorAttackRoutine`, resolve `extraPerWeapon = resolveTypedModifiers(...)`:
-     - Adds `extraPerWeapon` to `extraPrimaryFullBabAttacks`.
-     - If `hasOffHand === true`, ALSO adds `extraPerWeapon` full-BAB off-hand strikes (`extraOffHandFullBabAttacks` in `buildFullAttackSequence`, using `options.totalBab + nonBabMod + twfOffHandPenalty`).
-     - Total extra attacks naturally equal `extraPerWeapon` (1 weapon) or `2 * extraPerWeapon` (2 weapons) — giving `+1` / max `2` for `dancing_mongoose` and `+2` / max `4` for `raging_mongoose`!
-3. **`rendProfile` Bug Fix (`src/rulesets/dnd35e/cartridge/dnd35e_combat_adapter.ts:717`)**:
-   - Fix negative-Str bug when `rend.strMultiplier === 0`:
-     ```ts
-     const strBonus =
-       rend.strMultiplier === 0 ? 0 : strMod > 0 ? dndFloor(strMod * rend.strMultiplier) : strMod;
-     ```
-   - Unlocks `girallon_windmill_flesh_rip` cleanly (paired with `initiationCondition: { selfTagsAll: ['wielding:two_weapons'] }`).
-4. **Take-11 Unified SPOC (`src/rulesets/dnd35e/combat/roll_intervention.ts`, `combat_exchange_roll_phase.ts`, `saving_throw_resolver.ts`, `skills.ts`)**:
-   - Extract `tryConsumeTakeElevenUse(state, actorId, statModifiers, selfTags): { state: GameState; used: boolean }` into `roll_intervention.ts` (consuming `DND35E_MANEUVER_KEY.TakeElevenReactionKey` against `DND35E_STAT_TARGET.TakeElevenUsesPerRound`).
-   - Route `combat_exchange_roll_phase.ts` (attacks), `saving_throw_resolver.ts` (saves), and actor skill-check wrapper (`skill_verb_helpers.ts` / `maneuver_strike_unit.ts` pre-attack checks) through this SPOC. Unlocks full RAW `aura_of_perfect_order`.
+2. **Generic Multi-Phase Feature Tracker (`TacticalDoctrineComponent.featurePhases` + `src/systems/stance.system.ts`)**
+   - **Reuse Contract:** Pure JSON-serializable map tracking alternating/charged ability states (`setFeaturePhaseState`, `getFeaturePhaseState`, `clearFeaturePhaseState`, `advanceAlternatingFeaturePhasesAtTurnStart`) for *Touch of the Shadow Sun* (negative→positive), *Child of Shadow and Light* (light↔darkness), *Flame of the Shadow Sun* (cold resist triggered → fire bolt armed), *Void of the Shadow Sun* (hit while active → 8d6 cold burst armed + 1-round cooldown), and *Balance of Light and Dark* (accumulated `storedValue` of bestowed negative levels).
+   - **Explicit Non-Goals:** No callbacks, timers, or ruleset payloads inside `FeaturePhaseState`; flat primitives only to keep Ring-2 & save snapshots tiny.
+
+3. **Delayed Reformation / Respawn Queue (`GameState.pendingReformations` + `src/systems/reformation.system.ts`)**
+   - **Reuse Contract:** Ruleset-agnostic queue of temporarily destroyed/banished actors awaiting scheduled reformation on a future turn (`schedulePendingReformation`, `isEntityPendingReformation`, `processPendingReformations`). Supports both self-reformation (*Emerald Immolation* in `1d6` rounds with full HP/condition restoration + `dazed` 1 round) and delayed template-conversion rise (*Balance of Light and Dark* NPC vampire rise in `1d4` days). Preserves entity off-board without triggering PC Game Over while `reformationKind === 'self_reformation'`.
+   - **Explicit Non-Goals:** Does not replace `deceasedActors` archival for permanent death; only holds actors actively scheduled to reform.
+   ```ts
+   // src/types/game-state.types.ts
+   export interface PendingReformationRecord {
+     readonly reformationId: string;
+     readonly entityId: EntityId;
+     readonly areaId: string;
+     readonly x: number;
+     readonly y: number;
+     readonly z?: number | undefined;
+     readonly reformsAtTurn: number;
+     readonly kind: 'self_reformation' | 'undead_rise';
+     readonly restoreFullHp?: boolean | undefined;
+     readonly clearConditionIds?: ReadonlyArray<string> | undefined;
+     readonly postReformStatusId?: string | undefined;
+     readonly postReformStatusDurationTurns?: number | undefined;
+     readonly applyTemplateId?: string | undefined;
+     readonly suppressTemplateTags?: ReadonlyArray<string> | undefined;
+     readonly setFactionId?: string | undefined;
+     readonly setAlignment?: string | undefined;
+     readonly logMessage?: string | undefined;
+   }
+   ```
+   Persisted as optional `pendingReformations?: ReadonlyArray<PendingReformationRecord> | undefined` on both `GameState` and `SerializedGameState`, wired in `src/core/save.ts` (including `computeSafeNextEntityId`).
+
+4. **Immediate Out-of-Sequence Extra Turn (`src/systems/reformation.system.ts` or `src/systems/turn_order.system.ts`)**
+   - **Reuse Contract:** Clean Tier 1 helper `grantImmediateExtraTurn(state, actorId, { preserveInitiativeOrder: boolean })` that refreshes an actor's turn readiness / RTwP cooldown immediately without mutating their initiative order when `preserveInitiativeOrder === true` (*Island in Time*), and shares turn-refresh bookkeeping with `initiative_shift` (*White Raven Tactics*).
+   - **Explicit Non-Goals:** No nested multi-round time-bubble simulation; strictly a single immediate turn refresh.
 
 ---
 
-### Cluster C3 — Stance Move-Cap, Turn-End Ally Drain, Shared-Hit Heal, Immortal Fortitude Polish & Reactive Hooks
-1. **Movement-Ended Stances (`maneuver_system.types.ts`, `dnd35e_lifecycle_adapter.ts`)**:
-   - Add optional `maxMoveFtBeforeEnd: z.number().int().nonnegative().optional()` on `DnD35ManeuverStanceProfileSchema`.
-   - In `onDnD35eActorMovementStep`, compute step distance `stepFt = Math.max(Math.abs(toPos.x - fromPos.x), Math.abs(toPos.y - fromPos.y)) * 5` and cumulative round movement `Math.max(stepFt, moverBudget?.distanceMovedThisRoundFt ?? 0)`. If an active martial stance declares `maxMoveFtBeforeEnd` and movement exceeds it (including forced displacement!), automatically deactivate that stance from `TacticalDoctrineComponent.activeStanceGroups.martial_stance` and log `[Stance Ended]`.
-   - Unlocks `stonefoot_stance` (polish), `roots_of_the_mountain`, `giants_stance`, `strength_of_stone`.
-2. **End-of-Turn Ally Drain (`maneuver_system.types.ts`, `dnd35e_lifecycle_adapter.ts`)**:
-   - Add optional `endOfTurnAllyDrain: z.object({ radiusFt: z.number().int().positive(), damagePerAlly: z.number().int().positive(), healPerAlly: z.number().int().positive(), damageType: DnD35DamageTypeSchema.default('untyped') }).optional()` on `DnD35ManeuverStanceProfileSchema`.
-   - In `onDnD35eActorTurnEnd(state, entityId)`, for any active stance with `endOfTurnAllyDrain`, find all living non-hostile allies (`otherId !== entityId && !isHostile(state, entityId, otherId) && fighter.hp > 0`) within `radiusFt`, enqueue a real `DamageComponent` (`amount: damagePerAlly`, `sourceEntityId: entityId`, `damageType`) and run `processDnD35eDamage`, then heal `entityId` for `drainedCount * healPerAlly` via `applyDnD35eHealingToActor`. Per **Q3**, this can kill allies and triggers existing friendly-fire attitude/hostility shifts automatically! Unlocks `aura_of_tyranny`.
-3. **Ally-Shared Target-Conditioned On-Hit Heal (`maneuver_system.types.ts`, `maneuver_healing.ts`, `combat_exchange_pipeline.ts`)**:
-   - Extend `stanceProfile.onMeleeHitHeal` with optional `targetCondition: DnD35ModifierTagConditionSchema.optional()` and `sharedWithAlliesWithinFt: z.number().int().positive().optional()` (when either the stance bearer OR an ally within `sharedWithAlliesWithinFt` lands a melee hit against a target matching `targetCondition`, BOTH the stance bearer and the ally heal `healAmount` HP — or bearer heals when striking alone). Unlocks `aura_of_triumph`.
-4. **Immortal Fortitude Polish (`maneuver_system.types.ts`, `lethal_interception.ts`)**:
-   - Add optional `lethalSaveSurviveConfig: z.object({ triggerAtHpOrBelow: z.number().int().default(0), dcMode: z.enum(['damage', 'negative_hp']).default('negative_hp'), maxAttemptsBeforeEndStance: z.number().int().positive().optional() }).optional()` on `DnD35ManeuverStanceProfileSchema`.
-   - Track attempt count on `dndData.stanceLethalSaveAttempts?: Readonly<Record<string, number>>` (cleared when stance is exited/re-entered). In `lethal_interception.ts`, when `lethal_save_survive_at_1hp` is active with `lethalSaveSurviveConfig`: trigger at `params.newHp <= config.triggerAtHpOrBelow`, roll Fort vs `DC = Math.max(1, -params.newHp)` (when `dcMode === 'negative_hp'`), survive at `1 HP` on success, and automatically deactivate the stance after `maxAttemptsBeforeEndStance` (`3`) attempts. Unlocks exact RAW `immortal_fortitude`.
-5. **Nearby-Foe-Drop AoO, Speed-Capped Free Step & Drop Counter (`effect_system.types.ts`, `dnd35e.types.ts`, `stance_reactive_units.ts`, `dnd35e_combat_adapter.ts`, `maneuver_type_units.ts`)**:
-   - Add `foesDroppedThisTurnCount?: number | undefined` on `DnD35ActionBudget` (incremented alongside `droppedFoeThisTurn: true` in `dnd35e_combat_adapter.ts:798`, plus `lastDroppedFoeEntityId?: EntityId`). Used by `fountain_of_blood` boost (`+1d6` to dropped foe + 30-ft Will DC `14 + Str + (count - 1)` shaken 1 min).
-   - Extend `on_drop_foe_free_aoo` with optional `triggerRadiusFt: z.number().int().positive().optional()` and `triggerOnAnyAttackerDrop: z.boolean().default(false)`: in `dnd35e_combat_adapter.ts` when any foe drops to `<= -1 HP`, notify all living combatants within `triggerRadiusFt` holding this stance so they consume 1 AoO and strike a threatened foe. Unlocks `prey_on_the_weak`.
-   - Add `on_melee_hit_free_step` reactive trigger unit in `stance_reactive_units.ts`: on successful melee hit, permits a 5-ft step (no AoO from struck foe) tracked in `actionBudget.freeStepsTakenFt` capped by `computeActorTacticalLandSpeedFt`. Unlocks `wolf_pack_tactics`.
+### 1.2 Tier 2 Cartridge Primitives & Polymorphic Pool Units (`src/rulesets/dnd35e/`)
+
+1. **Extended `min_discipline_maneuvers` Prerequisite AST (`prerequisite_schema.types.ts`, `prerequisites.ts`, `initiator.ts`, `builder_*_prereq_context.ts`)**
+   ```ts
+   z.object({
+     type: z.literal('min_discipline_maneuvers'),
+     discipline: z.string().optional(),
+     disciplinesAny: z.array(z.string().min(1)).optional(),
+     maneuverTypes: z.array(z.enum(['strike', 'boost', 'counter', 'stance'])).optional(),
+     excludeStances: z.boolean().optional(),
+     minManeuverLevel: z.number().int().min(1).max(9).optional(),
+     minCount: z.number().int().positive()
+   })
+   ```
+   `PrerequisiteEvalContext` gains `knownManeuverEntries?: ReadonlyArray<{ id: string; discipline: string; maneuverType: string; level: number }>` built by a shared helper `collectKnownManeuverPrereqEntries` in `combat/initiator.ts` (100% backward-compatible with existing `knownManeuverCountByDiscipline`).
+
+2. **Consolidated `effectiveClassLevelContribution` with `stackGroupId` (`progression/effective_class_levels.ts`)**
+   - Consolidates duplicated loops from `builder_prereq_context.ts` and `builder_levelup_prereq_context.ts` into one SPOC function `computeEffectiveClassLevelsForPrereqs(tracks, activeFeaturesByTrack, classRegistry)`.
+   - Adds optional `stackGroupId?: string` to `effectiveClassLevelContribution`: tracks sharing the same `(targetClassId, stackGroupId)` sum their class levels first and apply `offset` **once** (so Warblade 5 + Bloodstorm Blade 3 with `stackGroupId: "weapon_aptitude_fighter", offset: -2` yields effective Fighter level `6`, not `4`!).
+
+3. **Class-Feature `classLevelStackingOverrides` (`effect_system.types.ts`, `modifiers/dynamic_formulas.ts`, `monk.json`)**
+   - Adds `classLevelStackingOverrides: z.array(DnD35ClassLevelStackingOverrideSchema).default([])` to `DnD35ClassFeatureDetailSchema` and extends `resolveEffectiveStackedClassLevel()` in `dynamic_formulas.ts` to collect overrides from active, unsuppressed class features in addition to feats.
+   - Adds optional `effectiveClassId?: string` on `DnD35RuleOverrideEntrySchema` so `unarmed_base_medium_dice` in `monk.json` (and `shadow_sun_ninja.json`) checks `resolveEffectiveStackedClassLevel('monk', ...)` cleanly.
+   - Updates `monk.json` `monk_ac_bonus` (`+1 per 5 monk levels` via `level_matrix` using `class_level: 'monk'` + `sameSourceStackKey: 'monk_unarmored_ac_level_bonus'`) and `fast_movement` to scale via `class_level: 'monk'` so Shadow Sun Ninja stacks seamlessly with Monk (and grants AC bonus + unarmed damage + Stunning Fist scaling even at 0 Monk levels without double-counting).
+
+4. **Extended `companionGrant` (`effect_system.types.ts`, `dnd35e.types.ts`, `companion_sync.ts`, `companion_respawn.ts`, `semantic_tags.ts`)**
+   - `hpFormula`: `'own' | 'half_master_max_hp' | 'equal_master_max_hp'`
+   - `respawnPolicy`: `'none' | 'next_dawn' | '1d6_rounds'`
+   - `DnD35CompanionEntry`: adds `awaitingRespawnUntilTurn?: number | undefined` and `manifestedAwayUntilTurn?: number | undefined`.
+   - `companion_respawn.ts`: adds `processPendingRoundCompanionRespawns(state)` (called in turn tick) rolling deterministic `1d6` via `rng` when a `'1d6_rounds'` companion dies/leaves LoE, and respawning it via `syncActorCompanionsAndFamiliars`.
+   - `semantic_tags.ts`: projects `companion:<id>:active` (e.g. `companion:eb_blade_guide:active`) onto master when the companion entity is alive, in the same area, within LoE/range, and not temporarily manifested away — so all 7 Eternal Blade guide-dependent abilities gate declaratively via `selfTagsAll: ["companion:eb_blade_guide:active"]`!
+
+5. **Action Economy Swift Action Grant (`action_economy.ts`)**
+   - Extends `grantExtraActionToBudget(budget, actionKind)` to accept `'move' | 'standard' | 'full_round' | 'swift'`, incrementing `swiftRemaining: budget.swiftRemaining + 1`.
+
+6. **Generic Combat, Thrown-Weapon, Skill, and Metamagic Rule Overrides (`protocol_keys.constants.ts` + SPOC resolvers)**
+   - **Attack Routine (`attack_routine.ts` + `full_attack_sequence.ts`):**
+     - `offhand_full_str_damage` (`ruleOverride`, conditional via `matchesEntityTagCondition` on `strikeEffectTags` e.g. `wielding_discipline:tiger_claw` / `weapon:dagger`) → off-hand strike uses `1.0× STR` (*Claws of the Beast*).
+     - `twf_penalty_reduction` (`ruleOverride` numeric value, conditional on wielding matching weapons) → reduces `twfPrimaryPenalty` & `twfOffHandPenalty` toward `0` (*Superior Two-Weapon Fighting*).
+     - Status-granted temporary `naturalWeapons` on active `StatusEffect` → merged into `filteredNaturals` during DAG/attack-routine evaluation (*Shifting* grows 2 primary `1d4` claws).
+     - `ignore_all_dr` (`ruleOverride` on attacker against designated opponent / rest of turn) → adds `bypass_all_dr` (*Guided Strike*).
+     - `self_blind_counter_blind` (`ruleOverride`) → when both attacker and target are blinded, ignore own blindness miss/attack penalty, grant `+4` melee attack/damage, and apply `-2` Stunning Fist save penalty (*Darkness within Light*).
+     - `excludeSourceActorFromPenalty: boolean` on `StatModifier` → skips applying a debuff on a defender when `attackerId === mod.sourceEntityId` (*Tactical Insight*: `-Int` AC vs allies' attacks only).
+   - **Ranged / Thrown (`weapon_profile_parser.ts`, `dnd35e_ranged_adapter.ts`, `maneuver_strike_units.ts`):**
+     - `throw_melee_weapons_as_thrown` (`ruleOverride` from `throw_anything.json`) → melee weapons can be thrown with 10-ft range increment and 0 improvised penalty.
+     - `treat_thrown_as_melee` (`ruleOverride` from *Thunderous Throw* swift status) → thrown attacks use melee attack bonus (STR), 1.5× STR for 2H weapons, apply Power Attack doctrine damage, and preserve range/cover/into-melee penalties.
+     - `immediate_thrown_return` (`ruleOverride` from *Lightning Ricochet*) → thrown weapon returns immediately as a free action after each shot, enabling full iterative thrown attacks.
+     - `allow_thrown_discipline_strikes` (`ruleOverride` with `value: "iron_heart"` in `maneuver_strike_units.ts`) → allows single-target strikes of that discipline to be initiated with a thrown weapon (*Martial Throw*).
+     - `ignore_armor_for_uncanny_dodge` (`ruleOverride` conditioned on `companion:eb_blade_guide:active`) → preserves Uncanny Dodge / Improved Uncanny Dodge in medium/heavy armor (*Armored Uncanny Dodge*).
+   - **Skills (`skills.ts` + `skills/skill_synergies.ts` + `dnd35e_dag_adapter.ts`):**
+     - Consolidate `resolveEffectiveSkillAcp` and `canAttemptSkillUntrained` helper shared by both `resolveSkillCheck` and `resolveActorSkillsSnapshot`.
+     - `ignore_acp_skills` (`ruleOverride`, e.g. `"hide"` for *Armored Stealth*).
+     - `allow_untrained_skill_prefixes` (`ruleOverride`, e.g. `"knowledge_"` for *Rite of Waking*).
+     - `skill_check_floor_formula` (`ruleOverride` / `parameterizedChoice` for *Eternal Knowledge*: chosen Knowledge skills gain rank floor = `classLevel` of Eternal Blade so guide rolls `EB level + Int mod`).
+   - **Metamagic (`spell_cast_helpers.ts` + `maneuver_strike_units.ts`):**
+     - Status payload `freeMetamagicNextSpell: { metamagicFeatId: string; maxSpellLevel?: number; tradition?: 'arcane' | 'divine'; expiresEndOfNextTurn: boolean }` armed automatically via on-hit trigger status (`onMartialStrikeHitArmFreeMetamagic` — 1/encounter pool!) and auto-consumed on next qualifying spell cast (*Empowering Strike* → free Empower Spell; *Quickening Strike* → free Quicken Spell on ≤L5 arcane spell).
+
+7. **New Self-Contained Polymorphic Pool Action Units (`src/rulesets/dnd35e/combat/pool_actions/pool_units_tob_prc.ts` registered in `POOL_ACTION_UNITS`)**
+   All units strictly enforce **Rule 22 (Validate → Execute → Commit)**:
+   - `stance_subsumption`: Validates actor is in an active martial stance matching `requiredDisciplines` (and optional `requiredTileTags` e.g. stone/earth), optionally sacrifices an arcane spell slot (`optionalSpellSlotBurn` for *Mystic Phoenix Stance* DR `min(10, 2*N)/evil` and *Firebird Stance* 1-min 10-ft `Nd6` half-fire/half-untyped Reflex aura), checks `keepSubsumedIfTag` (*Indomitable Redoubt*), and enters Tier 1 `stanceSubsumptions` + applies stance status. Also handles clean toggle-off / resume base stance.
+   - `expend_maneuver_action`: Validates & expends a readied/granted maneuver matching `{ disciplines, maneuverTypes }` from `TacticalDeckComponent` to execute declarative payloads:
+     - `pouncing_dual_strike` (*Pouncing Strike*: 1 attack each with 2 weapons at full BAB as standard action or end of charge)
+     - `rending_bonus_damage` (*Rending Claws*: `+2d6` bonus when shifting + hitting with 2 Tiger Claw/dagger weapons)
+     - `grant_returning_buff` (*Returning Attacks*: thrown weapon gains `returning` for the turn)
+     - `ricochet_full_attack` (*Blood Wind Ricochet*: full thrown attack where each shot targets a distinct enemy with range/cover measured from previous target, weapon returns)
+     - `blade_storm_all_targets` (*Blade Storm*: 1 thrown attack at full BAB against every chosen target in range)
+   - `grant_extra_action`: Spends pool/fuel (`pool:turn_undead_equivalent`) and calls `grantExtraActionToBudget(budget, actionKind)` (*Divine Impetus* → `'swift'`).
+   - `phased_touch_ability`: Manages two-phase alternating abilities via Tier 1 `featurePhases` (*Touch of the Shadow Sun*: Phase 1 standard melee touch `unarmedBaseDice + Wis` negative energy [heals undead], stores damage dealt and locks Phase 1 until Phase 2 healing touch [standard, or swift on willing target] heals stored amount).
+   - `reactive_ward_charge`: Arms a reactive defense status (*Flame of the Shadow Sun* immediate Cold Resist 10 → next turn swift 60-ft `2d6` fire ray; *Void of the Shadow Sun* swift `+2` deflection AC → if hit, drops bonus + 1-round cooldown & arms next-turn standard 30-ft `8d6` cold Fort-half burst).
+   - `temporary_maneuver_or_enemy_training`: *Eternal Training* modal choice (1/encounter, requires `companion:eb_blade_guide:active`): either (a) `+Int` insight attack & damage vs chosen creature type for encounter, OR (b) temporarily adds 1 qualifying Diamond Mind or Devoted Spirit maneuver to `TacticalDeckComponent` (immediately granted for Crusader, recoverable during encounter, pruned at encounter end).
+   - `immolation_nova`: *Emerald Immolation* (1/week): 20-ft radius `20d6` (half fire / half untyped, Reflex half `DC 19 + castAbilityMod`), extraplanar creatures failing Reflex must pass Will save or be dismissed, then schedules `PendingReformationRecord` (`1d6` rounds later, full heal + cures ability damage/drain/blindness/deafness/disease/paralysis/poison, applies `dazed` 1 round).
+   - `immediate_extra_turn`: *Island in Time* (1/encounter immediate action, requires `companion:eb_blade_guide:active`, disallowed during own turn): calls Tier 1 `grantImmediateExtraTurn(state, actorId, { preserveInitiativeOrder: true })`.
+   - `create_terrain_pillar`: *Dragon's Tooth* (standard, 60 ft, earth/stone): creates 5- or 10-ft stone pillar via `sculptTerrainVoxel`, occupant Reflex `DC 10 + 1/2 charLvl + Str` or prone, dismissible as standard action; also supports *Crashing Mountain Juggernaut* (if started turn in Mountain Fortress Stance → end stance, adjacent foes DC 15 Balance ignoring stability or prone + charge with `+2d6` damage).
+
+   Plus small extension to existing `spell_slot_sacrifice_buff` unit in `pool_units_buffs_healing.ts`:
+   - Add `effectKind: 'armed_strike_attack_and_dice'` (*Arcane Wrath*: swift burn arcane slot `N` → `+4` attack + `+Nd10` damage on next single attack or martial strike before next turn).
 
 ---
 
-### Cluster C4 — Reach-Scoped Passive Auras & AoO-Provocation Hooks
-1. **Reach-Scoped Aura & Source-Excluded Attack Penalty (`effect_system.types.ts`, `dnd35e_passive_aura_helper.ts`, `combat_exchange_roll_phase.ts`)**:
-   - Add optional `radiusMode: z.enum(['fixed', 'melee_reach']).default('fixed')` on `DnD35PassiveAuraSchema`. When `'melee_reach'`, `collectPassiveAuraContributions` checks `isTargetWithinMeleeReach(state, sourceId, entityId).inReach`.
-   - Extend `excludeSourceActorFromTargetGrants` in `dnd35e_passive_aura_helper.ts` to also tag `attack` / `melee_attack` modifiers with `excludeSourceEntityId: sourceId`, and honor `m.excludeSourceEntityId !== defenderId` in `combat_exchange_roll_phase.ts` when summing attacker modifiers!
-   - Unlocks `iron_guards_glare` (`-4` attack vs anyone other than stance bearer) and `roots_of_the_mountain` (`-10` Tumble in threatened space).
-2. **`provokes_aoo_on_attack_other_than_source` (`protocol_keys.constants.ts`, `dnd35e_combat_adapter.ts`)**:
-   - Add `DND35E_RULE_KEY.ProvokesAooOnAttackOtherThanSource = 'provokes_aoo_on_attack_other_than_source'`.
-   - In `resolveDnD35eMeleeAttack` (before executing strikes), if the attacker has an active status effect granting this rule override with `sourceEntityId !== defenderId`, and `sourceEntityId` is alive, threatens `attackerId`, and has `canMakeAttackOfOpportunity`, immediately resolve an AoO from `sourceEntityId` against `attackerId`!
-   - Unlocks `defensive_rebuke` (1-rd boost attaching an on-hit rider applying this 1-rd status to every foe hit).
-3. **`thicket_of_blades` Withdraw Coverage (`dnd35e_lifecycle_adapter.ts`)**:
-   - Confirm `FiveFootStepProvokesAoo` already fires for 5-ft steps (lines 937–964) and also fires when `displacementContext?.mode === 'withdraw'` (suppressing the normal safe-first-square Withdraw exemption).
+## 2. SPOC & Reuse Table
 
----
+| Operation / Concern | Canonical SPOC Unit (Reuse / Extend / Create) | Call Sites Routed Through It | Bypass / Duplication Prevented |
+| :--- | :--- | :--- | :--- |
+| **Effective Class Level Prereq Stacking** | **Create (Consolidate)** `computeEffectiveClassLevelsForPrereqs` in `src/rulesets/dnd35e/progression/effective_class_levels.ts` | `builder_prereq_context.ts`, `builder_levelup_prereq_context.ts`, `builder_draft_prereq_context.ts` | Eliminates duplicated `effectiveClassLevelContribution` loops and prevents double-applying Warblade/Bloodstorm Blade `-2` Fighter offset |
+| **Stacked Class Level in Modifiers & RuleOverrides** | **Extend** `resolveEffectiveStackedClassLevel` in `src/rulesets/dnd35e/modifiers/dynamic_formulas.ts` | `monk.json`, `shadow_sun_ninja.json`, `warblade.json`, all feat/class `level_matrix` & `minClassLevel` checks | Prevents bespoke `if (hasShadowSunNinja)` math for Monk AC/unarmed/speed/flurry |
+| **Discipline/Type/Level Maneuver Prereqs** | **Extend** `evaluatePrerequisiteAST` (`prerequisites.ts`) + `collectKnownManeuverPrereqEntries` (`combat/initiator.ts`) | All 7 ToB PrCs + all existing ToB maneuvers/feats | Prevents hand-rolled PrC prerequisite checks outside the AST |
+| **Stance Subsumption & Multi-Phase Tracking** | **Extend** Tier 1 `src/systems/stance.system.ts` (`enterStanceSubsumption`, `exitStanceSubsumption`, `setFeaturePhaseState`) | `stance_subsumption`, `phased_touch_ability`, `reactive_ward_charge`, `turn.system.ts`, `semantic_tags.ts` | Prevents 6 PrC stances & 4 SSN abilities from inventing ad-hoc component fields |
+| **Delayed Reformation / Respawn** | **Create** Tier 1 `src/systems/reformation.system.ts` + **Extend** `companion_respawn.ts` (`1d6_rounds`) | `immolation_nova`, `balance_of_light_and_dark` expiry hook, `turn.system.ts`, `damage_pipeline_death.ts`, `core/save.ts` | Prevents Emerald Immolation from triggering Game Over and unifies companion/self reformation |
+| **Maneuver Expenditure as Feature Fuel** | **Extend** `src/rulesets/dnd35e/combat/maneuver_stance_helpers.ts` (`expendTacticalDeckManeuverByFilter`) | `expend_maneuver_action` (Bloodclaw Master & Bloodstorm Blade) | Prevents raw mutation of `TacticalDeckComponent.decks` across callers |
+| **Skill ACP Negation / Untrained / Rank Floor** | **Consolidate & Extend** `resolveEffectiveSkillAcp` & `canAttemptSkillUntrained` shared by `skills.ts` and `skill_synergies.ts` | `resolveSkillCheck`, `resolveActorSkillsSnapshot`, `dnd35e_dag_adapter.ts` | Fixes existing ACP/trainedOnly duplication between snapshot and live check |
+| **Action Economy `+1 Swift Action`** | **Extend** `grantExtraActionToBudget` in `src/rulesets/dnd35e/action_economy.ts` | `grant_extra_action` (*Divine Impetus*) | Prevents direct mutation of `DnD35ActionBudget.swiftRemaining` |
+| **Thrown-as-Melee & Multi-Target Thrown** | **Extend** `weapon_profile_parser.ts`, `dnd35e_ranged_adapter.ts`, `maneuver_strike_units.ts` | `throw_anything`, `thunderous_throw`, `lightning_ricochet`, `martial_throw`, `blood_wind_ricochet`, `blade_storm` | Reuses canonical ranged attack pipeline (range increments, cover, concealment, crit, DR, riders) |
+| **Spell Slot Burn & Free Metamagic** | **Extend** `spellSlotSacrificeBuffUnit` (`pool_units_buffs_healing.ts`) & `spell_cast_helpers.ts` | *Arcane Wrath*, *Mystic Phoenix Stance*, *Firebird Stance*, *Empowering Strike*, *Quickening Strike* | Reuses existing Ordained Champion & Sudden Metamagic SPOCs |
 
-### Cluster C5 — Shield Counter & Grapple/Constrict/Wolverine
-1. **Shield-Bash Attack-Negating Counter (`maneuver_system.types.ts`, `maneuver_counter_registry.ts`, `maneuver_counter_units.ts`)**:
-   - Extend `counter_melee_strike` (or add `shield_bash_negate` fields on `counter_melee_strike`): `requireShieldEquipped: z.boolean().default(false)`, `attackPenalty: z.number().int().default(0)`, `negatesTriggeringAttackOnHit: z.boolean().default(false)`.
-   - Validates shield equipped (Rule #22), makes a melee shield bash at `attackPenalty` (`-2`), and sets `attackNegated: true` on hit! Unlocks `shield_counter`.
-2. **Stance/Bundle Constrict (`maneuver_system.types.ts`, `grapple_resolver.ts`)**:
-   - Add optional `constrictProfile: z.object({ damageDice: z.string(), strMultiplier: z.number().nonnegative().default(1.5), damageType: DnD35DamageTypeSchema.default('bludgeoning') }).optional()` on `DnD35ManeuverStanceProfileSchema`.
-   - In `executeDnD35eGrappleAction` (`grapple_resolver.ts`), upon `opposedSuccess`, evaluate active martial stances for `constrictProfile`, roll `damageDice + dndFloor(strMod * strMultiplier)` bludgeoning damage, and apply via `DamageComponent` + `processDnD35eDamage`. Unlocks `crushing_weight_of_the_mountain`.
-3. **Grapple Weapon & Penalty Overrides (`protocol_keys.constants.ts`, `condition_registry.ts`, `attack_routine.ts`)**:
-   - Add `DND35E_RULE_KEY.IgnoreGrappledAttackPenalty = 'ignore_grappled_attack_penalty'` and `DND35E_RULE_KEY.GrappleAllowOneHandedWeapon = 'grapple_allow_one_handed_weapon'`.
-   - Honor `ignore_grappled_attack_penalty` when building/applying `grappled` condition attack penalty (`-4` suppressed) and `grapple_allow_one_handed_weapon` when validating melee attacks while grappled. Unlocks `wolverine_stance` (paired with conditional `+4` damage when `selfTagsAll: ['condition:grappled']` and `targetSizeLargerThanSelf: true`).
-
----
-
-### Cluster C6 — Charge Bull-Rush, Overrun, Trample & Quake AoE
-1. **Bull-Rush Charge (`effect_system.types.ts`, `charge_resolver.ts`)**:
-   - Extend `chargeProfile` with `bullRushOnly: z.boolean().default(false)`, `bullRushNoAoo: z.boolean().default(false)`, `bullRushDamageDice: z.string().optional()`, `bullRushDamageStrMult: z.number().nonnegative().default(1)`, `noFollowAfterPush: z.boolean().default(true)`.
-   - In `charge_resolver.ts`, when `bullRushOnly` is true, skip movement AoOs if `bullRushNoAoo`, skip weapon attack, and invoke `resolveBullRushImpact` (`bull_rush_resolver.ts`); on Str-check win, deal `bullRushDamageDice + dndFloor(strMod * bullRushDamageStrMult)` bludgeoning damage and push defender back without following. Unlocks `charging_minotaur`.
-2. **Live Overrun Boost (`maneuver_system.types.ts`, `maneuver_type_units.ts`)**:
-   - Add optional `overrunBoostProfile: z.object({ strCheckBonus: z.number().int().default(4), provokesNoAoo: z.boolean().default(true), cannotBeKnockedProneOnFailure: z.boolean().default(true) }).optional()` on `DnD35ManeuverBoostProfileSchema`.
-   - When initiated with a target (`boulder_roll`, `actionCost: 'full_round'`), executes `executeDnD35eCombatManeuverAction({ maneuver: 'overrun', overrides: { opposedBonus: 4, provokesAoO: false } })`, moving through target's square and knocking defender prone on win, never knocking initiator prone on fail. Unlocks `boulder_roll`.
-3. **Trample Path-Move Strike (`maneuver_system.types.ts`, `maneuver_strike_unit.ts`)**:
-   - Add optional `trampleMoveStrike: z.object({ maxSpeedMultiplier: z.number().positive().default(2), damageDice: z.string(), strMultiplier: z.number().nonnegative().default(1.5), damageType: DnD35DamageTypeSchema.default('bludgeoning'), saveType: DnD35SaveTypeSchema.default('ref'), saveDcAbility: z.enum(['str', 'dex']).default('str'), maxTargetSizeRelative: z.enum(['same_or_smaller', 'smaller']).default('same_or_smaller') }).optional()` on `DnD35ManeuverStrikeProfileSchema`.
-   - Walks actor toward `targetPos` (up to `2×` land speed), passing through and trampling each distinct hostile of `size <= self` once per round for `2d6 + 1.5× Str` bludgeoning (Ref DC `10 + level + Str` half). Unlocks `mountain_avalanche`.
-4. **Knockback-Prone with Dice Squares & Size DC Mod (`effect_system.types.ts`, `strike_declarative_rider_apply.ts`)**:
-   - Extend `knockback_on_hit` with `pushDistanceDice: z.string().optional()` (rolled squares × 5 ft), `applyProneOnFail: z.boolean().default(false)`, `relativeSizeSaveMod: z.number().int().default(0)` (`-2` smaller / `+2` larger), `provokesNoAoo: z.boolean().default(true)`. Unlocks `colossus_strike`.
-5. **Ground-Quake AoE Extensions (`maneuver_system.types.ts`, `maneuver_strike_modes.ts`)**:
-   - Add optional `aoeIgnoreWalls: z.boolean().default(false)`, `aoeIncludeAllies: z.boolean().default(false)`, `aoeTargetCondition: DnD35ModifierTagConditionSchema.optional()` on `DnD35ManeuverStrikeProfileSchema`. Unlocks `earthstrike_quake` (20-ft self-centered burst, ignores walls, hits grounded allies & foes, Ref `18+Str` or prone).
-
----
-
-### Cluster C7 — Jump Boost Movement & Aerial Strike Extensions
-1. **Swift Jump Movement Boost (`maneuver_system.types.ts`, `maneuver_type_units.ts`)**:
-   - Add optional `jumpBoostMove: z.object({ provokesAoo: z.boolean().default(true) }).optional()` on `DnD35ManeuverBoostProfileSchema`.
-   - Rolls a Jump skill check (honoring `always_running_jump` from `leaping_dragon_stance`!), computes horizontal jump distance (`Math.max(5, Math.floor(jumpTotal / 5) * 5)` ft — halved if not running and lacking `always_running_jump`), and displaces actor toward `targetPos` up to that distance (provoking AoOs if `provokesAoo`). Unlocks `sudden_leap`.
-2. **`always_running_jump` Rule Override (`protocol_keys.constants.ts`, `skills/specialized_skill_checks.ts`)**:
-   - Add `DND35E_RULE_KEY.AlwaysRunningJump = 'always_running_jump'` so Jump distance calculations treat every jump as having a 20-ft running start. Unlocks `leaping_dragon_stance` (+10 enhancement `skill:jump` + `always_running_jump`).
-3. **`preAttackSkillCheck` Aerial Strike Extensions (`maneuver_system.types.ts`, `maneuver_strike_unit.ts`, `combat_exchange_roll_phase.ts`)**:
-   - Extend `preAttackSkillCheck` with:
-     - `onSuccessCritConfirmBonus: z.number().int().optional()` (`claw_at_the_moon`: `+4` crit confirm)
-     - `onSuccessLandAdjacentToTargetMaxFt: z.number().int().positive().optional()` (`death_from_above`: leap over target, land adjacent within 20 ft of start, target flat-footed, `+4d6`)
-     - `jumpOverTarget: z.boolean().optional()` (`swooping_dragon_strike`: Jump check clears target height; success → no AoO, target loses Dex to AC, `+10d6`, Fort `DC = Jump roll` or stunned 1 rd; fail → land adjacent provoking AoO + normal attack)
-
----
-
-### Cluster C8 — Shared-Square Occupancy (`wolf_climbs_the_mountain`)
-1. **Underfoot Occupancy Strike Mode (`maneuver_system.types.ts`, `maneuver_strike_unit.ts`, `dnd35e_combat_adapter.ts`, `dnd35e_lifecycle_adapter.ts`)**:
-   - Add `occupyLargerTargetSquare: z.boolean().default(false)` on `DnD35ManeuverStrikeProfileSchema`.
-   - Validate step: target must satisfy `targetSizeLargerThanSelf` (`targetCondition`).
-   - Execute step: displaces initiator into target's footprint without provoking AoO, applies a timed status effect carrying `sharedSquareAnchorEntityId: targetId` + `grantedTags: ['status:shared_square_cover']` (providing `+4` cover AC against all attacks including `targetId` in `combat_exchange_roll_phase.ts`), and resolves the `+5d6` melee strike.
-   - Lifecycle step (`onDnD35eActorMovementStep`): whenever an actor moves who is the `sharedSquareAnchorEntityId` of any living occupant, trigger an AoO from the occupant against the host and clear the shared-square status (leaving the occupant behind in the vacated square per RAW!). Unlocks `wolf_climbs_the_mountain`.
-
----
-
-## 2. SPOC & Reuse Table (SPOC-First Ordering)
-
-| Step | Operation / Concern | Canonical SPOC Unit | Call Sites Routed Through It | Duplication Prevented |
-| :-: | --- | --- | --- | --- |
-| **1** | Full-HP status pruning & shared-square occupancy | **Extend** `ActiveStatusEffect` (`actor_components.types.ts`) + `evaluateFootprintOccupancy` (`movement_footprint.ts`) + `applyDnD35eHealingToActor` (`maneuver_healing.ts`) | `bonecrusher`, `wolf_climbs_the_mountain`, future grievous wounds / underfoot feats | Zero ad-hoc occupancy bypasses or duplicate HP-clear hooks |
-| **2** | Relational alignment diffing (`relation:alignment_differs`) | **Extend** `buildCasterTargetRelationalTags` (`spell_cast_helpers.ts`) | `crusaders_strike`, `revitalizing_strike`, `rallying_strike`, `castigating_strike`, `strike_of_righteous_vitality`, future alignment-gated spells | One canonical alignment-axis comparison (unaligned → Neutral) |
-| **3** | Action-budget suppression & per-weapon extra attacks | **Extend** `action_budget_hydration.ts` + `attack_routine.ts` + `full_attack_sequence.ts` | `overwhelming_mountain_strike`, `irresistible_mountain_strike`, `dancing_mongoose`, `raging_mongoose` | Automatically propagates to hotbar, Turn-Based, and RTwP |
-| **4** | Take-11 across attacks, saves, skills | **Extract** `tryConsumeTakeElevenUse` (`roll_intervention.ts`) | `combat_exchange_roll_phase.ts`, `saving_throw_resolver.ts`, `maneuver_strike_unit.ts` / `skill_verb_helpers.ts` | Single per-round counter shared across all 3 d20 roll types |
-| **5** | Stance move-cap, turn-end drain, Immortal Fortitude & reactive hooks | **Extend** `dnd35e_lifecycle_adapter.ts`, `lethal_interception.ts`, `stance_reactive_units.ts`, `maneuver_healing.ts` | 4 Stone Dragon stances, `aura_of_tyranny`, `aura_of_triumph`, `immortal_fortitude`, `prey_on_the_weak`, `wolf_pack_tactics`, `fountain_of_blood` | Zero duplicate movement or turn-end tickers |
-| **6** | Reach-scoped auras, AoO-provoke debuff, Shield Counter & Grapple Constrict | **Extend** `dnd35e_passive_aura_helper.ts`, `dnd35e_combat_adapter.ts`, `maneuver_counter_registry.ts`, `grapple_resolver.ts` | `iron_guards_glare`, `roots_of_the_mountain`, `defensive_rebuke`, `thicket_of_blades`, `shield_counter`, `crushing_weight_of_the_mountain`, `wolverine_stance` | Reuses existing passive aura WeakMap cache & grapple pipeline |
-| **7** | Charge Bull-Rush, Overrun, Trample, Jump Move & Aerial Strikes | **Extend** `charge_resolver.ts`, `maneuver_type_units.ts`, `maneuver_strike_unit.ts`, `maneuver_strike_modes.ts`, `strike_declarative_rider_apply.ts` | `charging_minotaur`, `boulder_roll`, `mountain_avalanche`, `colossus_strike`, `earthstrike_quake`, `sudden_leap`, `claw_at_the_moon`, `death_from_above`, `swooping_dragon_strike`, `wolf_climbs_the_mountain` | Composes onto `resolveBullRushImpact` & `COMBAT_MANEUVER_UNITS.overrun` |
-| **8** | 63 new Tier 3 JSONs + 5 existing polishes + registry & parity | `public/data/rulesets/dnd35e/maneuvers/*.json` + `system_content_maneuver_ids.ts` | `145` → `208` complete Tome of Battle registry | 100% data-driven content |
+*(Step 1 of implementation builds/consolidates all Tier 1 & Tier 2 SPOC units before authoring any PrC JSON or feature callers.)*
 
 ---
 
 ## 3. Declarative Purity, Generic Mechanism & Canonical Schema Audit
 
-| Behavior | Rejected Specific Branch / Shortcut | Chosen Generic / Polymorphic / JSON Mechanism | Passes "New Content Mod" Litmus Test? |
-| --- | --- | --- | :-: |
-| Devoted Spirit differing-alignment heal/castigate | `if (maneuverId === 'crusaders_strike')` | `relation:alignment_differs` emitted by `buildCasterTargetRelationalTags` + `targetCondition` | ✅ Yes |
-| Stone Dragon `> 5 ft` ends stance | `if (discipline === 'stone_dragon')` | `stanceProfile.maxMoveFtBeforeEnd: 5` enforced in `onDnD35eActorMovementStep` | ✅ Yes |
-| Greater Divine Surge Con sacrifice | Hardcoded Con-drain prompt for one ID | `strikeProfile.voluntaryConSacrifice` + `TacticalDoctrineComponent.settings[settingKey]` | ✅ Yes |
-| Aura of Tyranny ally drain | Hardcoded `aura_of_tyranny` check in turn end | `stanceProfile.endOfTurnAllyDrain` dispatching through `DamageComponent` + `processDnD35eDamage` | ✅ Yes |
-| Iron Guard's Glare `-4` vs allies | Custom aura loop | `passiveAura.radiusMode: 'melee_reach'` + `excludeSourceActorFromTargetGrants: true` | ✅ Yes |
-| Dancing/Raging Mongoose per-weapon attacks | `if (boostId === 'raging_mongoose')` | `StatModifier` `targetStat: 'extra_per_weapon_full_bab_attacks'` (`+1` / `+2`) | ✅ Yes |
-| Bonecrusher crit-confirm until full HP | Custom debuff ID check in healing | `target_grants_attacker_crit_confirm_bonus` + `ActiveStatusEffect.clearOnFullHp: true` | ✅ Yes |
-| Wolf Climbs the Mountain underfoot cover | Custom position hack | `occupyLargerTargetSquare` + `ActiveStatusEffect.sharedSquareAnchorEntityId` | ✅ Yes |
-| Overwhelming/Irresistible Mountain action denial | Ad-hoc skip-action flag | `DND35E_RULE_KEY.SuppressMoveAction` / `SuppressStandardAction` in `action_budget_hydration.ts` | ✅ Yes |
-
-- **Hot-Loop Discipline:** Zero uncached Zod `.parse()` in combat, DAG, movement, or render loops; `passiveAura` continues using `WeakMap` caching in `dnd35e_passive_aura_helper.ts` (`computePassiveAuraSourcesCacheSignature` already includes actor positions, which covers `melee_reach` auras!).
+| Behavior | Rejected Specific Branch / Imperative Shortcut | Chosen Generic / Polymorphic Unit / JSON Mechanism | Passes "New Content Mod" Litmus Test? |
+| :--- | :--- | :--- | :--- |
+| **6 Stance-Subsuming PrC Abilities** (*Eye of the Storm*, *Blood Rain*, *Mountain Fortress*, *Mystic Phoenix*, *Firebird*, *Child of Shadow & Light*) | 6 bespoke `if (featureId === ...)` stance switches | Single `poolAction.kind: 'stance_subsumption'` unit + Tier 1 `TacticalDoctrineComponent.stanceSubsumptions` + declarative `statusId`, `requiredDisciplines`, `keepSubsumedIfTag`, `maxMoveFtPerTurn`, `alternatingTurnPhases` | **Yes** |
+| **Bloodclaw Master *Claws of the Beast* & *Superior TWF*** | `if (hasFeature('claws_of_the_beast'))` in `attack_routine.ts` | Generic `ruleOverrides`: `offhand_full_str_damage` & `twf_penalty_reduction` gated by `condition.effectTagsAny: ['wielding_discipline:tiger_claw', 'weapon:dagger']` | **Yes** |
+| **Bloodstorm Blade *Weapon Aptitude* & *Throw Anything* / *Thunderous Throw* / *Lightning Ricochet* / *Martial Throw*** | `if (classId === 'bloodstorm_blade')` checks in ranged/builder code | `effectiveClassLevelContribution.stackGroupId`, `ruleOverrides`: `throw_melee_weapons_as_thrown`, `treat_thrown_as_melee`, `immediate_thrown_return`, `allow_thrown_discipline_strikes` | **Yes** |
+| **Shadow Sun Ninja *Monk Abilities* Stacking** | `const effMonk = monkLvl + ssnLvl` hardcoded in `monk` resolvers | Generic `classLevelStackingOverrides` on class features (`resolveEffectiveStackedClassLevel`) + `monk_effective_level` scaling + `sameSourceStackKey` deduplication | **Yes** |
+| **Eternal Blade *Blade Guide* Presence Gating** | `if (hasLivingBladeGuide(state, actor))` scattered across 7 features | Generic `companionGrant` (`hpFormula: 'equal_master_max_hp'`, `respawnPolicy: '1d6_rounds'`) projecting `companion:<id>:active` semantic tag checked by `condition.selfTagsAll` | **Yes** |
+| **Ruby Knight Vindicator *Armored Stealth*, JPM *Rite of Waking*, EB *Eternal Knowledge*** | Hardcoded skill exceptions for Hide / Knowledge in `skills.ts` | Generic `ruleOverrides`: `ignore_acp_skills`, `allow_untrained_skill_prefixes`, `skill_floor_by_class_level` | **Yes** |
+| **JPM *Empowering Strike* & *Quickening Strike*** | Hardcoded `if (isJadePhoenixMage)` inside `spell_cast_helpers.ts` | Generic status payload `freeMetamagicNextSpell` armed by declarative `onMartialStrikeHit` trigger | **Yes** |
+| **Schema Validation Discipline** | Runtime Zod `.parse()` inside combat/DAG loops | Validate at load/edit boundaries only (`DnD35SystemContentSchema`); runtime reads typed interfaces | **Yes** |
 
 ---
 
-## 4. Cascading Effects & Dependency Check (`lint:arch` Safe)
+## 4. Cascading Effects & Dependency Check
 
-- **Downward Dependency Verification:**
-  - `src/types/components/actor_components.types.ts` (Tier 1 Types) ← imported by `src/systems/movement_footprint.ts` & `src/rulesets/dnd35e/...` (strictly acyclic).
-  - `src/rulesets/dnd35e/combat/roll_intervention.ts` (leaf combat helper) ← imported by `combat_exchange_roll_phase.ts`, `saving_throw_resolver.ts`, `skill_verb_helpers.ts` (strictly acyclic — `saving_throw_resolver.ts` already imports `roll_intervention.ts` at line 55!).
-  - `src/rulesets/dnd35e/magic/spell_cast_helpers.ts` (`buildCasterTargetRelationalTags`): check if `maneuver_strike_unit.ts` can import it without cycle; if `spell_cast_helpers.ts` pulls in combat modules, extract `computeAlignmentRelationalTags(casterDnd, targetDnd)` into a tiny leaf helper or `semantic_tags_context.ts` so BOTH `spell_cast_helpers.ts` and `maneuver_strike_unit.ts` call it with zero cycles! *(Resolved in §6.2 below!)*
-- **Existing Test Audits Identified Before Coding:**
-  - `tests/dnd35e/combat/tome_of_battle_maneuvers.test.ts:673` (`revitalizing_strike`): Crusader is Lawful Good; default foe is Neutral → `LG != TN` → `relation:alignment_differs` is **true** (zero regression!).
-  - `tests/dnd35e/m245_skills_subsystems_parity.test.ts:349` (`stonefoot_stance`): Stationary test (`0 ft` moved) → `maxMoveFtBeforeEnd: 5` causes zero regression!
-  - `tests/dnd35e/m245_skills_subsystems_parity.test.ts:462` (`wolf_fang_strike`): Explicitly asserts `wolf_fang_strike` is blocked without two weapons → keep existing `wielding:two_weapons` requirement intact so this test remains green, while ensuring the 2nd strike stops if the 1st drops the foe to `<= -1 HP`!
-- **Parity & Baseline Sync:**
-  - Register all 63 new IDs alphabetically in `src/rulesets/dnd35e/system_content_maneuver_ids.ts` (`145` → `208`).
-  - Update `tests/dnd35e/content_parity_baseline.json` / `audit_content_parity.test.ts` count (`1,966` → `2,029`) and `docs/MILESTONES.md` (`255.1b` marked 100% complete at 208/208).
-  - Run `bun scripts/map-codebase.ts` if any new `.ts` file is added (otherwise verify 0 SSOT parity errors).
+- **Downward Dependencies (`lint:arch`):**
+  - `src/types/components/actor_components.types.ts` & `src/types/game-state.types.ts` import only Tier 1 types (zero `systems/` or `rulesets/` imports).
+  - `src/systems/reformation.system.ts` & `src/systems/stance.system.ts` import only `core/ecs`, `core/rng`, `types/`, `constants/` (zero `rulesets/` imports).
+  - `src/rulesets/dnd35e/progression/effective_class_levels.ts` & `combat/pool_actions/pool_units_tob_prc.ts` stay strictly inside Tier 2 Cartridge.
+- **Save-Schema Compatibility:**
+  - All new fields (`stanceSubsumptions`, `featurePhases`, `pendingReformations`, `awaitingRespawnUntilTurn`, `manifestedAwayUntilTurn`) are optional with safe defaults (`undefined` / `{}` / `[]`), so pre-existing saves deserialize without migration errors.
+  - `src/core/save.ts` serializes/deserializes `pendingReformations` and collects its `entityId`s in `computeSafeNextEntityId`.
+- **Content Registries & Parity (`scripts/run-validator.ts` & `scripts/audit-content-parity`):**
+  - Register all 7 classes in `src/rulesets/dnd35e/system_content_class_ids.ts`, `throw_anything` in `system_content_feat_ids_r_to_z.ts`, and `blade_guide` in `system_content_race_ids.ts`.
+  - Register all new `ruleKey`s and semantic tags in `src/rulesets/dnd35e/constants/protocol_keys.constants.ts` and ensure every feature in all 7 class JSONs has structured mechanical backing recognized by `scripts/audit-content-parity/ruleset_checks.ts` (0 prose-only, 0 tag-mismatch, 0 missing-reference findings).
+- **SSOT Sync:**
+  - Add any new `.ts` files (`src/systems/reformation.system.ts`, `src/rulesets/dnd35e/progression/effective_class_levels.ts`, `src/rulesets/dnd35e/combat/pool_actions/pool_units_tob_prc.ts`) to `docs/ssot/ssot_*.json` and regenerate `docs/SSOT_*.md` via `bun scripts/map-codebase.ts`.
 
 ---
 
-## 5. Authentic Live-Pipeline Test Strategy
+## 5. Step-by-Step Implementation Roadmap
 
-Create **`tests/dnd35e/combat/tob_batch3_brute_devotion.test.ts`** using real `applyCharacterCreationToPlayer`, chronological `applyLevelUpToActor` (Crusader / Warblade / Swordsage), real equipped weapons/shields, and live hooks (`executeDnD35eManeuverInitiation`, `resolveDnD35eMeleeAttack`, `onDnD35eActorMovementStep`, `onDnD35eActorTurnEnd`, `executeDnD35eGrappleAction`, `applyDnD35eHealingToActor`, `resolveActorSavingThrow`), verifying every cluster end-to-end:
+### Step 1 — Tier 1 Console Primitives & Save Parity
+1. `src/types/components/actor_components.types.ts` & `src/types/campaign/vocabularies.ts`: Add `StanceSubsumptionState`, `FeaturePhaseState`, and optional `stanceSubsumptions` / `featurePhases` on `TacticalDoctrineComponent` + Zod schema.
+2. `src/systems/stance.system.ts`: Add `enterStanceSubsumption`, `exitStanceSubsumption`, `enforceStanceSubsumptionMovementCap`, `setFeaturePhaseState`, `getFeaturePhaseState`, `clearFeaturePhaseState`; update `projectConsoleStanceSelfTags` to respect active subsumption (suppress subsumed stance tags unless `keepSubsumedActive === true` and emit `stance:subsumption:<overrideId>`).
+3. `src/types/game-state.types.ts`, `src/systems/reformation.system.ts` (new), `src/core/save.ts`: Add `PendingReformationRecord`, `GameState.pendingReformations`, `schedulePendingReformation`, `isEntityPendingReformation`, `processPendingReformations`, and `grantImmediateExtraTurn`; hook `processPendingReformations` into turn advancement (`src/systems/turn.system.ts`) and ensure `isEntityPendingReformation` prevents permanent PC Game Over while self-reforming.
 
-1. **Registry Integrity & 208/208 Coverage:** All 208 maneuvers load cleanly through `loadCampaign`, pass Zod validation & `dnd35e_validator`, and every Stone Dragon entry carries `terrain:solid_ground`.
-2. **Cluster C1 (Alignment, Conditional Charges, Riders & Healing):**
-   - `crusaders_strike` / `rallying_strike` / `castigating_strike` / `strike_of_righteous_vitality` enforce `relation:alignment_differs` (LG vs TN passes; TN vs TN blocks healing/aligned burst), `rallying_strike` heals all allies within 30 ft, `strike_of_righteous_vitality` restores `10 HP/level (max 150)` + clears conditions/ability dmg.
-   - `doom_charge` / `law_bearer` / `radiant_charge` / `tide_of_chaos` apply bonus dice & post-hit defense only against opposing alignment.
-   - `divine_surge_greater` reads tactical dial Con sacrifice (`0` base `+6d8`; `3` Con → `+3` atk, `+12d8` total extra dmg, `3` Con dmg, flat-footed even on miss).
-   - `daunting_strike` (`DC = damage dealt`), `bonecrusher` (`+10` crit confirm cleared upon healing to full HP), `bonesplitting_strike` / `mountain_tombstone_strike` (no-save Con dmg), `hamstring_attack` (Fort half on BOTH Dex dmg & speed penalty), `entangling_blade` (`-20 ft` speed + airborne fall), `stone_vise` / `crushing_vise` (`immobilized`), `flesh_ripper` (crit-multiplier duration), `feral_death_blow` (Fort fail → `-10 HP`; Fort save → `+20d6`; crit-immune immune to death).
-3. **Cluster C2 (Action Suppression, Mongoose Extra Attacks, Rend Fix & Take-11):**
-   - `overwhelming_mountain_strike` zeroes `moveRemaining`; `irresistible_mountain_strike` zeroes `standardRemaining`.
-   - `dancing_mongoose` (+1/weapon: +1 single, +2 TWF) & `raging_mongoose` (+2/weapon: +2 single, +4 TWF).
-   - `girallon_windmill_flesh_rip` deals `8d6` on 2 hits and does NOT subtract negative Str mod when `strMod < 0`.
-   - `aura_of_perfect_order` takes 11 once/round on attacks, saves, OR skill checks (and cannot be used twice in the same round).
-4. **Cluster C3 (Move-Cap Stances, Aura of Tyranny, Aura of Triumph, Immortal Fortitude & Tiger Claw Hooks):**
-   - Moving `> 5 ft` ends `stonefoot_stance` / `roots_of_the_mountain` / `giants_stance` / `strength_of_stone`; `5 ft` step preserves them.
-   - `aura_of_tyranny` deals 2 real damage to adjacent allies on `onDnD35eActorTurnEnd`, heals initiator `1 HP/ally`, CAN kill a 2-HP ally, and stops targeting an ally that turns hostile.
-   - `aura_of_triumph` heals both initiator and ally within 10 ft for `4 HP` on melee hit vs Evil foe.
-   - `immortal_fortitude` triggers at `<= 0 HP` with `DC = |neg HP|`, restores to `1 HP` on Fort pass, and auto-ends stance after 3 attempts.
-   - `prey_on_the_weak` triggers AoO when an ALLY drops a foe within 10 ft; `fountain_of_blood` scales DC by `foesDroppedThisTurnCount`; `wolf_pack_tactics` grants speed-capped 5-ft steps on hit.
-5. **Cluster C4 & C5 (Threatened Auras, Defensive Rebuke, Shield Counter, Constrict & Wolverine):**
-   - `iron_guards_glare` imposes `-4` attack vs allies (NOT vs stance bearer); `roots_of_the_mountain` imposes `-10` Tumble in reach + `DR 2/-`.
-   - `defensive_rebuke` provokes AoO from initiator when struck foe melee-attacks another ally; `thicket_of_blades` provokes on 5-ft step & Withdraw.
-   - `shield_counter` requires shield, attacks at `-2`, and negates incoming attack on hit; `shield_block` adds `shield + 4` AC to adjacent ally.
-   - `crushing_weight_of_the_mountain` deals `2d6 + 1.5× Str` constrict on grapple success; `wolverine_stance` suppresses `-4` grappled attack penalty and grants `+4` dmg vs larger grappler.
-6. **Cluster C6, C7 & C8 (Bull-Rush Charge, Overrun, Trample, Quake, Jump & Underfoot):**
-   - `charging_minotaur` charges & bull-rushes for `2d6 + Str` without AoO; `boulder_roll` executes Overrun (`+4` Str, no AoO, never knocked prone); `mountain_avalanche` tramples smaller/same-size foes along 2× path; `colossus_strike` hurls `1d4` squares + prone; `earthstrike_quake` hits grounded allies & foes ignoring walls.
-   - `sudden_leap` moves by Jump distance as swift action (`leaping_dragon_stance` adds +10 & running jump); `claw_at_the_moon` (`+4` crit confirm), `death_from_above` (leap + adjacent landing), `swooping_dragon_strike` (`DC = Jump roll` stun).
-   - `wolf_climbs_the_mountain` enters larger foe's square (no AoO), deals `+5d6`, grants `+4` cover AC against all incl. host, and provokes AoO + clears anchor when host moves away.
+### Step 2 — Tier 2 Shared SPOC Extensions & Consolidations
+1. **Prerequisites (`prerequisite_schema.types.ts`, `prerequisites.ts`, `combat/initiator.ts`, `builder_*_prereq_context.ts`):** Extend `min_discipline_maneuvers` with `disciplinesAny`, `maneuverTypes`, `excludeStances`, `minManeuverLevel`.
+2. **Effective Class Levels & Class-Feature Stacking (`progression/effective_class_levels.ts` [new], `effect_system.types.ts`, `modifiers/dynamic_formulas.ts`, `warblade.json`, `monk.json`):** Consolidate `effectiveClassLevelContribution` with `stackGroupId`; extend `resolveEffectiveStackedClassLevel` to read class-feature `classLevelStackingOverrides` and wire `monk.json` unarmed/AC/speed/flurry stacking cleanly.
+3. **Companions (`effect_system.types.ts`, `dnd35e.types.ts`, `companions/companion_sync.ts`, `companions/companion_respawn.ts`, `semantic_tags.ts`):** Add `equal_master_max_hp`, `respawnPolicy: '1d6_rounds'`, `processPendingRoundCompanionRespawns`, and `companion:<id>:active` tag projection.
+4. **Action Economy (`action_economy.ts`):** Add `'swift'` case to `grantExtraActionToBudget`.
+5. **Combat, Thrown, Skills & Metamagic SPOCs (`protocol_keys.constants.ts`, `attack_routine.ts`, `full_attack_sequence.ts`, `weapon_profile_parser.ts`, `dnd35e_ranged_adapter.ts`, `maneuver_strike_units.ts`, `maneuver_stance_helpers.ts`, `skills.ts`, `skills/skill_synergies.ts`, `spell_cast_helpers.ts`, `dnd35e_dag_adapter.ts`):**
+   - Wire `offhand_full_str_damage`, `twf_penalty_reduction`, status temporary `naturalWeapons`, `ignore_all_dr`, `self_blind_counter_blind`, `excludeSourceActorFromPenalty`.
+   - Wire `throw_melee_weapons_as_thrown`, `treat_thrown_as_melee`, `immediate_thrown_return`, `allow_thrown_discipline_strikes`, `ignore_armor_for_uncanny_dodge`.
+   - Consolidate & wire `ignore_acp_skills`, `allow_untrained_skill_prefixes`, `skill_floor_by_class_level`.
+   - Wire `freeMetamagicNextSpell` status consumption in `spell_cast_helpers.ts` and on-strike-hit arming in `maneuver_strike_units.ts`.
+   - Add `expendTacticalDeckManeuverByFilter` in `maneuver_stance_helpers.ts`.
+
+### Step 3 — Polymorphic Pool Action Units (`pool_units_tob_prc.ts` + `pool_action_registry.ts`)
+1. Add Zod descriptors for the 9 new generic `poolAction` kinds (`stance_subsumption`, `expend_maneuver_action`, `grant_extra_action`, `phased_touch_ability`, `reactive_ward_charge`, `temporary_maneuver_or_enemy_training`, `immolation_nova`, `immediate_extra_turn`, `create_terrain_pillar`) + `armed_strike_attack_and_dice` on `spell_slot_sacrifice_buff` in `effect_system.types.ts` and `pool_action_descriptors.ts`.
+2. Implement all 9 self-contained polymorphic `PoolActionUnit`s in `src/rulesets/dnd35e/combat/pool_actions/pool_units_tob_prc.ts` (strict Validate → Execute → Commit) and register them in `POOL_ACTION_UNITS` (`pool_action_registry.ts`).
+3. Hook turn-start / combat-trigger lifecycle handlers (Blood Rain start-of-turn 3 bleed cleared on any healing or Heal DC 15; Child of Shadow & Light round-start light↔darkness polarity flip; Flame/Void of the Shadow Sun reactive trigger → charge arming; Balance of Light and Dark expiry Con damage & NPC vampire rise; Mountain Fortress Stance movement-cap & adjacent Balance check).
+
+### Step 4 — Supporting Tier 3 Assets (`throw_anything.json`, `blade_guide.json`, `status.json`)
+1. `public/data/rulesets/dnd35e/feats/throw_anything.json` + register in `system_content_feat_ids_r_to_z.ts`: BAB +2, Dex 15 prereq; `ruleOverride: throw_melee_weapons_as_thrown`.
+2. `public/data/rulesets/dnd35e/races/blade_guide.json` + register in `system_content_race_ids.ts`: Fine size (+8 size AC → base AC 18), incorporeal subtype/tags, Fly 30 ft (perfect), non-combatant spirit.
+3. `public/data/rulesets/dnd35e/status.json`: Add reusable status definitions referenced by the 7 PrCs (e.g., `bcm_shifting_active`, `bsb_thunderous_throw_active`, `bsb_eye_of_the_storm_active`, `bsb_blood_rain_stance`, `bsb_blood_rain_bleed`, `ds_mountain_fortress_stance`, `eb_guided_strike_active`, `eb_defensive_insight_active`, `eb_tactical_insight_debuff`, `jpm_arcane_wrath_active`, `jpm_mystic_phoenix_stance`, `jpm_firebird_stance`, `jpm_empowering_strike_ready`, `jpm_quickening_strike_ready`, `rkv_divine_fury_active`, `ssn_flame_cold_resist`, `ssn_darkness_within_light`, `ssn_void_deflection`, `ssn_child_shadow_light_stance`, `ssn_balance_light_dark_form`).
+
+### Step 5 — Author All 7 Official Tome of Battle Prestige Classes (`public/data/rulesets/dnd35e/classes/*.json`)
+Register all 7 in `src/rulesets/dnd35e/system_content_class_ids.ts`:
+1. **`bloodclaw_master.json`** (5 lvl, Tiger Claw `attaches_to_existing`): *Shifting* (1/2/3 per day, Con+BCM rounds, +2 Str + 2 `1d4` claws + generic Shifter tag bonus), *Claws of the Beast* (full off-hand STR with daggers/TC weapons), *Superior TWF* (negates `-2` TWF penalty), *Tiger Claw Synergy* (L2 modal toggle +1 dodge AC vs +10 ft speed in TC stance; L4 +1 attack on TC strikes), *Low-Light Vision* (L3), *Pouncing Strike* (L3), *Rending Claws* (L4), *Scent* (L5).
+2. **`bloodstorm_blade.json`** (10 lvl, **no** `initiatorProfile` — non-initiator PrC): *Throw Anything* bonus feat (L1), *Weapon Aptitude* (L1, `stackGroupId: 'weapon_aptitude_fighter'`), *Returning Attacks* (L1), *Martial Throw* (L2), *Thunderous Throw* (L2), *Bonus Fighter Feat* (L3/6/9), *Lightning Ricochet* (L4), *Blood Wind Ricochet* (L5), *Eye of the Storm* (L7), *Blood Rain* (L8), *Blade Storm* (L10).
+3. **`deepstone_sentinel.json`** (5 lvl, Stone Dragon `attaches_to_existing`): *Mountain Fortress Stance* (L1), *Passwall* SLA (L1, 1/day per class level, CL = DS level), *Crashing Mountain Juggernaut* (L2), *Indomitable Redoubt* (L3, dual stance with Stone Dragon stance), *Stone Curse* (L4, immediate Will save on melee hit → 0 non-fly speed 1 round), *Dragon's Tooth* (L4, 5/10-ft pillar), *Awaken the Stone Dragon* (L5, 1/encounter swift 60-ft `12d6` + prone Reflex half ignoring stability).
+4. **`eternal_blade.json`** (10 lvl, Devoted Spirit & Diamond Mind `attaches_to_existing`): *Blade Guide* (L1 `companionGrant`), *Eternal Training* (L1/3/5/7/9 uses/day, max 1/encounter, modal enemy bonus OR temporary maneuver), *Guided Strike* (L2), *Armored Uncanny Dodge* (L3, upgrades to Improved if already owned), *Eternal Knowledge* (L4/6/8/10 parameterized Knowledge skill floor = EB level), *Defensive Insight* (L6), *Tactical Insight* (L8, `-Int` AC vs allies' attacks only), *Island in Time* (L10, 1/encounter immediate extra turn preserving initiative).
+5. **`jade_phoenix_mage.json`** (10 lvl, **Dual:** Desert Wind & Devoted Spirit `attaches_to_existing` + `arcane` 8/10 on L2–5,7–10): *Arcane Wrath* (L1), *Rite of Waking* (L1: `+2` Knowledge, untrained Knowledge, `+2` saves vs death & fear), *Mystic Phoenix Stance* (L2), *Empowering Strike* (L4), *Firebird Stance* (L6), *Jade Phoenix Master* (L6: proximity sense sweep + ritual), *Quickening Strike* (L8), *Emerald Immolation* (L10).
+6. **`ruby_knight_vindicator.json`** (10 lvl, **Dual:** Devoted Spirit, Shadow Hand, Stone Dragon, White Raven `attaches_to_existing` + `divine` 8/10 on L2–5,7–10): *Divine Recovery* (L2, swift + 1 TU → recover 1 maneuver, immediately granted for Crusader), *Armored Stealth* (L5, ignore ACP on Hide), *Divine Impetus* (L7, free + 1 TU → `+1` swift action, RAW unlimited), *Divine Fury* (L9, free + 1 TU → `+4` sacred/profane attack + `+1d10` damage on strike).
+7. **`shadow_sun_ninja.json`** (10 lvl, Setting Sun & Shadow Hand `attaches_to_existing`): *Monk Abilities* (L1, stacks with Monk via `classLevelStackingOverrides` + grants Monk AC/unarmed/Stunning Fist even at 0 Monk levels), *Touch of the Shadow Sun* (L1), *Flame of the Shadow Sun* (L2), *Light within Darkness* (L4), *Darkness within Light* (L5), *Void of the Shadow Sun* (L7), *Child of Shadow and Light* (L8), *Balance of Light and Dark* (L10).
+
+### Step 6 — Authentic Live-Pipeline Tests, Content Parity & Verification
+- Create `tests/dnd35e_tob_prestige_classes_m255.test.ts` exercising **real creation + chronological `applyLevelUpToActor` + real equipment + live Console/Cartridge hooks** across all 7 PrCs:
+  1. **Prerequisite Gate Verification:** All 7 PrCs reject missing prereqs (e.g., Iron Heart strike+stance, Stone Dragon 2+1 stance, Devoted Spirit/Diamond Mind `disciplinesAny`, JPM arcane+strike+stance, RKV Wee Jas + Turn Undead + alignment, SSN 2nd-level+ Setting Sun/Shadow Hand) and accept qualifying builds built through `applyLevelUpToActor`.
+  2. **Bloodclaw Master Live Flow:** Shifting (`+2 Str` + 2 `1d4` claws), Claws of the Beast (`1.0× Str` off-hand on paired kukris/daggers vs `0.5× Str` on non-TC shortsword), Superior TWF (`0` TWF penalty), Tiger Claw Synergy toggle (`+1` dodge AC vs `+10 ft` speed), Pouncing Strike & Rending Claws expending readied Tiger Claw maneuvers.
+  3. **Bloodstorm Blade Live Flow:** Non-initiator half-IL progression, Throw Anything throwing a greatsword at 10-ft increment, Weapon Aptitude stacking `(Warblade + BSB) - 2` once for Fighter feats, Thunderous Throw (melee STR/1.5× 2H/Power Attack on thrown shot), Lightning Ricochet full iterative thrown attack, Blood Wind Ricochet & Blade Storm expending Iron Heart strike, Blood Rain bleed cleared by healing.
+  4. **Deepstone Sentinel Live Flow:** Mountain Fortress Stance subsuming Stone Dragon stance + ending if moving >5 ft, Indomitable Redoubt keeping Stone Dragon stance active concurrently, Passwall SLA uses/day, Crashing Mountain Juggernaut, Stone Curse Will save → 0 non-fly speed, Dragon's Tooth pillar creation + dismissal, Awaken the Stone Dragon `12d6` + prone ignoring stability.
+  5. **Eternal Blade Live Flow:** Blade Guide spawned via `companionGrant` (`HP = master`, `AC 18`, Fine, incorporeal, Fly 30 perfect), suppressing Eternal Blade abilities when destroyed and auto-respawning in `1d6` rounds; Eternal Training (enemy insight bonus vs temporary Diamond Mind/Devoted Spirit maneuver); Guided Strike ignoring DR; Armored Uncanny Dodge in heavy plate; Eternal Knowledge rank floor; Defensive Insight & Tactical Insight (`-Int` AC for ally attacker, NOT for Eternal Blade self); Island in Time immediate extra turn preserving initiative.
+  6. **Jade Phoenix Mage Live Flow:** Dual advancement (Wizard arcane + Warblade martial initiator on L2–5,7–10), Arcane Wrath spell-slot sacrifice (`+4` atk / `+Nd10` dmg), Rite of Waking untrained Knowledge + death/fear saves, Mystic Phoenix Stance (+1 CL, +2 dodge AC, optional DR `2×N/evil`), Empowering Strike & Quickening Strike free metamagic on next arcane spell, Firebird Stance, Emerald Immolation `20d6` + extraplanar dismissal + `1d6`-round reformation without PC Game Over!
+  7. **Ruby Knight Vindicator Live Flow:** Dual advancement (Cleric divine + Crusader martial initiator), Divine Recovery (recover + immediately grant for Crusader), Armored Stealth (0 Hide ACP in full plate), Divine Impetus RAW multiple extra swift actions in one round bounded by Turn Undead pool, Divine Fury (`+4` sacred vs profane for LE RKV + `+1d10` dmg).
+  8. **Shadow Sun Ninja Live Flow:** Monk stacking (both Monk 2 / SSN 5 AND Swordsage 5 / SSN 5 with 0 Monk levels!), Touch of the Shadow Sun neg→pos alternation lock, Flame of the Shadow Sun cold resist → fire bolt charge, Light within Darkness & Darkness within Light counter-blindness, Void of the Shadow Sun hit-trigger → 8d6 cold burst + cooldown, Child of Shadow and Light round-start light↔darkness polarity flip, Balance of Light and Dark negative levels + expiry Con damage (NPC rises as hostile sunlight-immune vampire; PC hits Game Over).
+- Run `bun scripts/audit-content-parity/index.ts` (assert 0 new parity findings), `bun scripts/map-codebase.ts` (0 SSOT errors), and full 8-stage `./verify.sh`.
 
 ---
 
 ## 6. Task-Specific Planning Considerations *(Self-Extending)*
 
-1. **Preventing `lint:arch` Cycles on Alignment Relational Tags:**
-   - *Trap:* Importing `buildCasterTargetRelationalTags` from `magic/spell_cast_helpers.ts` inside `combat/maneuver_strike_unit.ts` could create a `combat ↔ magic` cycle.
-   - *Resolution:* Place a pure, zero-dependency helper `buildAlignmentRelationalTags(actorA, actorB)` in `src/rulesets/dnd35e/semantic_tags_context.ts` (already imported by both `combat/` and `magic/`), and call it from BOTH `spell_cast_helpers.ts` (`buildCasterTargetRelationalTags`) and `maneuver_strike_unit.ts` / `combat_exchange_roll_phase.ts`.
-2. **Preventing `aura_of_tyranny` Double-Kill or Unattributed Damage:**
-   - *Trap:* Directly subtracting `fighter.hp -= 2` would bypass DR, lethal interception (*Immortal Fortitude*), and friendly-fire provocation/hostility systems!
-   - *Resolution:* Enqueue a genuine `DamageComponent` (`sourceEntityId: entityId`, `damageType: 'untyped'`, `amount: 2`) and invoke `processDnD35eDamage`, letting existing lethality, vitality, and NPC friendly-fire provocation systems handle the consequences naturally.
-3. **Preventing `melee_reach` Passive Aura Stale DAG Cache:**
-   - *Trap:* If a stance bearer equips a reach weapon (changing melee reach from 5 ft → 10 ft) without moving, `computePassiveAuraSourcesCacheSignature` must invalidate cached passive aura contributions.
-   - *Resolution:* Include `equippedItemRefs` / reach-signature (or active weapon ID) in `computePassiveAuraSourcesCacheSignature` when any source aura has `radiusMode === 'melee_reach'`.
-4. **`wolf_climbs_the_mountain` Host Death / Teleport Cleanup:**
-   - *Trap:* If the larger host creature dies or teleports while an actor holds `sharedSquareAnchorEntityId: hostId`, leaving the status dangling would grant permanent `+4` cover AC in an empty square.
-   - *Resolution:* In `onDnD35eActorMovementStep` (including teleport) AND in `combat_exchange_roll_phase.ts` cover check, verify the host is still alive (`hp > 0`, no `Death` component) and still overlapping the occupant's footprint (`computeFootprintDistanceTiles === 0`); if not, treat cover as inactive and prune the stale shared-square status.
-5. **Keeping File Sizes Clean (<250–350 lines where splitting helps):**
-   - *Trap:* `maneuver_strike_unit.ts`, `strike_declarative_rider_apply.ts`, and `maneuver_type_units.ts` are already sizable from Batches 1 & 2.
-   - *Resolution:* Keep new multi-step movement strike helpers (`trampleMoveStrike`, `occupyLargerTargetSquare`, `jumpBoostMove`, `overrunBoostProfile`) cleanly modularized in a focused leaf helper `src/rulesets/dnd35e/combat/maneuver_movement_helpers.ts` (and register it in `docs/ssot/ssot_cartridge.json` + regenerate `docs/SSOT_*.md` in Phase 4) so existing files stay readable and maintainable.
+1. **Dual-Advancement Level-Up Ordering Trap (`jade_phoenix_mage` & `ruby_knight_vindicator`):**
+   - At JPM/RKV levels 3, 5, 7, 9, a single level advances **both** `arcane`/`divine` spellcasting AND `martial_initiator` (`advancesSubsystems: ["arcane", "martial_initiator"]` + `advancesSpellcasting: "arcane"`). We must verify `prestige_advancement.ts` and `builder_levelup_prereq_context.ts` apply both `advancedPrestigeTargets.arcane` (or `.divine`) and `advancedPrestigeTargets.martial_initiator` without dropping either target or double-counting caster level!
+2. **Stance Subsumption vs. `dual_stance` / *Indomitable Redoubt* Interaction:**
+   - When an actor has `dual_stance` (Warblade 20 / Master of Nine 5) and enters a subsuming stance (*Mystic Phoenix Stance*), only **one** qualifying active stance is subsumed (the other remains active). When a Deepstone Sentinel reaches L3 (*Indomitable Redoubt*), `keepSubsumedActive: true` keeps the subsumed Stone Dragon stance's benefits active simultaneously while still cleanly exiting Mountain Fortress Stance if the Sentinel moves >5 ft in a round.
+3. **Save/Load Round-Trip for `pendingReformations` & `stanceSubsumptions`:**
+   - If the player saves while reforming from *Emerald Immolation* or mid-phase of *Touch of the Shadow Sun* / *Child of Shadow and Light*, `src/core/save.ts` must preserve `pendingReformations`, `stanceSubsumptions`, and `featurePhases` verbatim and `computeSafeNextEntityId` must scan `pendingReformations` so entity IDs are never recycled.
+4. **Monk + Shadow Sun Ninja Zero-Regression Guarantee:**
+   - Existing Monk tests (`monk.json`) rely on pure Monk levels 1–20 producing exact PHB unarmed dice (`1d6` → `2d10`), AC bonus (`+0` → `+4`), fast movement (`+10` → `+60`), and flurry (`-2/-1/0`, `1/2` extra attacks). Refactoring `monk.json` to use `resolveEffectiveStackedClassLevel` must preserve 100% bit-for-bit identical output for pure Monks while adding SSN stacking cleanly.
+5. **Eternal Blade *Blade Guide* Uniqueness & Non-Combatant Invariants:**
+   - The Blade Guide must never take autonomous attack actions, never trigger AoOs on movement (`trait:no_provoke_movement_aoo`), and must update its `maxHp` / base saves whenever the Eternal Blade levels up or changes max HP (`syncActorCompanionsAndFamiliars`).
+6. **RTwP vs. Turn-Based Parity for *Island in Time* & *Emerald Immolation*:**
+   - In RTwP mode, *Island in Time* resets the Eternal Blade's action cooldown to `0` and refreshes their round budget immediately (and triggers auto-pause if the player is the Eternal Blade); *Emerald Immolation* advances `pendingReformations` cleanly on the standard global turn tick shared by both Turn-Based and RTwP modes.
+
+---
+
+**Phase 2 Gate:** Please review `./docs/implementation_plan.md` and reply to approve (or request any adjustments) before we begin Phase 3 coding!

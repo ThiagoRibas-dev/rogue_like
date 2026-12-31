@@ -71,9 +71,12 @@ function makeDefaultDescriptor<K extends PoolActionKind>(
 }
 
 function resolveAllyTargeting(
-  targetMode: 'self' | 'chosen_ally' | 'self_or_chosen_ally',
+  targetMode: 'self' | 'chosen_ally' | 'self_or_chosen_ally' | 'chosen_enemy',
   rangeFt: number
 ): PoolActionTargetingMeta {
+  if (targetMode === 'chosen_enemy') {
+    return { requiresTargetKind: 'enemy', rangeFt };
+  }
   const needsAlly = targetMode === 'chosen_ally' || targetMode === 'self_or_chosen_ally';
   return needsAlly ? { requiresTargetKind: 'ally', rangeFt } : { rangeFt };
 }
@@ -194,7 +197,25 @@ export const POOL_ACTION_DESCRIPTORS: { readonly [K in PoolActionKind]: PoolActi
   lethal_stabilize_intercept: makeDefaultDescriptor('lethal_stabilize_intercept', {
     activationSurface: 'passive_reaction',
     reactionFamily: 'lethal_stabilize_intercept'
-  })
+  }),
+  stance_subsumption: makeDefaultDescriptor('stance_subsumption', {
+    activationSurface: 'toggle',
+    isUnlimitedUsesInLedger: () => true,
+    isUnlimitedUsesAtRuntime: () => true
+  }),
+  expend_maneuver_action: makeDefaultDescriptor('expend_maneuver_action'),
+  grant_extra_action: makeDefaultDescriptor('grant_extra_action'),
+  phased_touch_ability: makeDefaultDescriptor('phased_touch_ability', {
+    isUnlimitedUsesInLedger: () => true,
+    isUnlimitedUsesAtRuntime: () => true
+  }),
+  reactive_ward_charge: makeDefaultDescriptor('reactive_ward_charge'),
+  temporary_maneuver_or_enemy_training: makeDefaultDescriptor('temporary_maneuver_or_enemy_training'),
+  immolation_nova: makeDefaultDescriptor('immolation_nova'),
+  immediate_extra_turn: makeDefaultDescriptor('immediate_extra_turn', {
+    activationSurface: 'passive_reaction'
+  }),
+  create_terrain_pillar: makeDefaultDescriptor('create_terrain_pillar')
 };
 
 /**

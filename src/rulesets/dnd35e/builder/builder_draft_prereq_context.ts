@@ -1,5 +1,6 @@
 import {
   collectActorTacticalDeckPolicies,
+  collectKnownManeuverPrereqEntries,
   computeActorInitiatorLevel,
   countKnownManeuversByDiscipline
 } from '../combat/initiator.ts';
@@ -335,6 +336,15 @@ export function buildCreationDraftPrerequisiteContext(
     }),
     ...(draft.affiliations !== undefined ? { affiliations: draft.affiliations } : {}),
     knownManeuverCountByDiscipline: countKnownManeuversByDiscipline(
+      {
+        knownManeuvers: overrideManeuvers ?? draft.selectedManeuvers ?? [],
+        knownStances: overrideStances ?? draft.selectedStances ?? [],
+        feats: allFeats
+      },
+      sysContent.maneuvers,
+      sysContent.feats
+    ),
+    knownManeuverEntries: collectKnownManeuverPrereqEntries(
       {
         knownManeuvers: overrideManeuvers ?? draft.selectedManeuvers ?? [],
         knownStances: overrideStances ?? draft.selectedStances ?? [],

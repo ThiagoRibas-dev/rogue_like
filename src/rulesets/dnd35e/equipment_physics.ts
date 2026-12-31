@@ -5,6 +5,7 @@ import {
   type EquipmentComponent,
   type EquipmentSlotInstance,
   type ItemComponent,
+  type StatusEffectsComponent,
   type TacticalDoctrineComponent
 } from '../../types/components.types.ts';
 import type { EntityId, GameState } from '../../types/game-state.types.ts';
@@ -21,7 +22,7 @@ import {
 import { resolveTypedModifiers } from './modifiers/stacking_engine.ts';
 import { getDnD35EntityData } from './srd_registry.ts';
 import type { CreatureSizeCategory, DnD35EntityData } from './types/dnd35e.types.ts';
-import type { DnD35ClassDefinition, DnD35ItemDefinition } from './types/dnd35e_system.types.ts';
+import type { DnD35ClassDefinition, DnD35ItemDefinition, DnD35RuleOverrideEntry } from './types/dnd35e_system.types.ts';
 import type { StatModifier } from './types/stats.types.ts';
 
 export * from './equipment/special_materials.ts';
@@ -40,12 +41,26 @@ export * from './equipment/weapon_profile_parser.ts';
 export function resolveAllEquippedWeaponProfiles(
   state: GameState,
   entityId: EntityId,
-  effectiveWielderSizeOverride?: CreatureSizeCategory
+  effectiveWielderSizeOverride?: CreatureSizeCategory,
+  extraRuleOverrides?: ReadonlyArray<DnD35RuleOverrideEntry>
 ): ResolvedActorWeapons {
   const rulesetComp = getComponent(state, entityId, ComponentType.RulesetData);
   const dndData = (rulesetComp?.rulesetId === 'dnd35e' ? rulesetComp.payload : getDnD35EntityData(state, entityId)) as
     Partial<DnD35EntityData> | undefined;
   const wielderSize = effectiveWielderSizeOverride ?? dndData?.sizeCategory ?? 'medium';
+
+  const statusComp = getComponent(state, entityId, ComponentType.StatusEffects) as StatusEffectsComponent | undefined;
+  const grantReturningActive =
+    statusComp?.activeEffects.some(
+      (e) =>
+        (e.duration > 0 || e.isPermanent === true) &&
+        (e.grantedTags?.includes('effect:grant_returning') === true ||
+          state.campaign.status[e.baseStatusId ?? e.effectId]?.tags?.includes('effect:grant_returning') === true)
+    ) ?? false;
+  const parseOpts = {
+    ...(extraRuleOverrides !== undefined ? { ruleOverrides: extraRuleOverrides } : {}),
+    ...(grantReturningActive ? { grantReturningActive: true } : {})
+  };
 
   const doctrine = getComponent(state, entityId, ComponentType.TacticalDoctrine) as
     TacticalDoctrineComponent | undefined;
@@ -108,7 +123,7 @@ export function resolveAllEquippedWeaponProfiles(
     };
   }
 
-  const parsedPrimary = parseEquippedItem(state, primarySlot, wielderSize, dndData);
+  const parsedPrimary = parseEquippedItem(state, primarySlot, wielderSize, dndData, parseOpts);
   if (!parsedPrimary) {
     const unarmed = buildUnarmedProfile(wielderSize, false);
     return {
@@ -236,7 +251,7 @@ export function resolveAllEquippedWeaponProfiles(
   const offHandWeapons: EquippedWeaponProfile[] = [];
   for (const slot of otherHandSlots) {
     if (slot.equippedItem !== null) {
-      const parsedOffHand = parseEquippedItem(state, slot, wielderSize, dndData);
+      const parsedOffHand = parseEquippedItem(state, slot, wielderSize, dndData, parseOpts);
       if (parsedOffHand) {
         const offHandedness =
           parsedOffHand.effectiveEffort === 'two_handed' ? 'one_handed' : parsedOffHand.effectiveEffort;

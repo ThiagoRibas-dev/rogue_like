@@ -1,6 +1,5 @@
 import { rng } from '../../core/rng.ts';
 import { rollD20 } from './math/dice.ts';
-import { dndFloor } from './math/multipliers.ts';
 import { resolveTypedModifiers } from './modifiers.ts';
 import {
   OPPOSED_CHECK_TIE_COIN_FLIP_THRESHOLD,
@@ -10,7 +9,12 @@ import {
   TAKE_20_DURATION_MULTIPLIER,
   TAKE_20_VALUE
 } from './skills/skill_constants.ts';
-import { computeSkillSynergyBonus } from './skills/skill_synergies.ts';
+import {
+  computeSkillSynergyBonus,
+  isSkillUntrainedAllowed,
+  resolveEffectiveSkillAcp,
+  resolveEffectiveSkillRankFloor
+} from './skills/skill_synergies.ts';
 
 export * from './skills/skill_constants.ts';
 export * from './skills/skill_synergies.ts';
@@ -63,13 +67,16 @@ export function getBardicKnackFloor(dndData: {
  */
 export function resolveSkillCheck(params: SkillCheckParams): SkillCheckResult {
   const rawRanks = params.rawRanks;
-  const effectiveRanks =
-    params.minSkillRanksFloor !== undefined && params.minSkillRanksFloor > 0
-      ? Math.max(rawRanks, params.minSkillRanksFloor)
-      : rawRanks;
-  const wholeRanks = dndFloor(Math.max(0, effectiveRanks));
+  const wholeRanks = resolveEffectiveSkillRankFloor(
+    params.definition.skillId,
+    rawRanks,
+    params.minSkillRanksFloor,
+    params.skillRankFloors
+  );
 
-  if (params.definition.trainedOnly && wholeRanks < 1) {
+  if (
+    !isSkillUntrainedAllowed(params.definition.skillId, params.definition.trainedOnly, wholeRanks, params.ruleOverrides)
+  ) {
     return {
       allowed: false,
       blockedReason: 'untrained_in_trained_only_skill',
@@ -128,8 +135,12 @@ export function resolveSkillCheck(params: SkillCheckParams): SkillCheckResult {
   }
 
   const synergyBonus = computeSkillSynergyBonus(params.definition.synergyFromSkills ?? [], params.allSkillRanks ?? {});
-  const acpPenaltyMagnitude = Math.abs(params.armorCheckPenalty ?? 0) * (params.definition.acpMultiplier ?? 0);
-  const acpApplied = -acpPenaltyMagnitude;
+  const acpApplied = resolveEffectiveSkillAcp(
+    params.definition.skillId,
+    params.armorCheckPenalty ?? 0,
+    params.definition.acpMultiplier ?? 0,
+    params.ruleOverrides
+  );
   const typedBonusSum = params.modifiers ? resolveTypedModifiers(params.modifiers, params.context) : 0;
 
   const totalModifier = wholeRanks + (params.keyAbilityModifier ?? 0) + synergyBonus + typedBonusSum + acpApplied;

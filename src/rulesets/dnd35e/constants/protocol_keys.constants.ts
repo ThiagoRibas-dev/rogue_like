@@ -100,6 +100,7 @@ export const DND35E_TAG_PREFIX = {
   Ability: 'ability:',
   UnarmedDamageType: 'unarmed_damage_type:',
   Tradition: 'tradition:',
+  Companion: 'companion:',
   CompanionAbility: 'companion_ability:',
   Relation: 'relation:',
   WeaponBypassPrefix: 'weapon_bypass:',
@@ -321,6 +322,8 @@ export const DND35E_TRAIT_TAG = {
   DungeonCrasher1: 'trait:dungeon_crasher_1',
   DungeonCrasher2: 'trait:dungeon_crasher_2',
   NoProvokeMovementAoo: 'trait:no_provoke_movement_aoo',
+  NonCombatant: 'trait:non_combatant',
+  ShifterShifted: 'trait:shifter_shifted',
   WaterBreathing: 'trait:water_breathing',
   Cloudwalking: 'trait:cloudwalking',
   Icewalking: 'trait:icewalking',
@@ -625,7 +628,19 @@ export const DND35E_RULE_KEY = {
   AlwaysRunningJump: 'always_running_jump',
   IgnoreGrappledAttackPenalty: 'ignore_grappled_attack_penalty',
   GrappleAllowOneHandedWeapon: 'grapple_allow_one_handed_weapon',
-  ProvokesAooOnAttackOtherThanSource: 'provokes_aoo_on_attack_other_than_source'
+  ProvokesAooOnAttackOtherThanSource: 'provokes_aoo_on_attack_other_than_source',
+  OffhandFullStrDamage: 'offhand_full_str_damage',
+  TwfPenaltyReduction: 'twf_penalty_reduction',
+  IgnoreAllDr: 'ignore_all_dr',
+  SelfBlindCounterBlind: 'self_blind_counter_blind',
+  ThrowMeleeWeaponsAsThrown: 'throw_melee_weapons_as_thrown',
+  TreatThrownAsMelee: 'treat_thrown_as_melee',
+  ImmediateThrownReturn: 'immediate_thrown_return',
+  AllowThrownDisciplineStrikes: 'allow_thrown_discipline_strikes',
+  IgnoreArmorForUncannyDodge: 'ignore_armor_for_uncanny_dodge',
+  IgnoreAcpSkills: 'ignore_acp_skills',
+  AllowUntrainedSkillPrefixes: 'allow_untrained_skill_prefixes',
+  SkillFloorByClassLevel: 'skill_floor_by_class_level'
 } as const;
 
 /** Canonical D&D 3.5e actor ground/terrain occupation semantic tags (`terrain:*`). */

@@ -415,6 +415,46 @@ export interface ActiveStatusEffect {
   readonly clearOnFullHp?: boolean | undefined;
   /** Optional host entity ID whose footprint this actor is permitted to share (e.g. underfoot tactics). */
   readonly sharedSquareAnchorEntityId?: EntityId | undefined;
+  /** Temporary natural weapon attacks granted while this status effect is active (e.g. Shifting claws). */
+  readonly grantedNaturalWeapons?: ReadonlyArray<ActiveStatusNaturalWeaponGrant> | undefined;
+  /** One-shot free metamagic application consumed by the bearer's next qualifying spell cast. */
+  readonly freeMetamagicNextSpell?: ActiveStatusFreeMetamagicGrant | undefined;
+  /** Generic expiry consequence converting a stored `featurePhases[featureId].storedValue` into ability damage/drain (and optional undead rise on 0). */
+  readonly onExpireStoredPhaseAbilityLoss?: ActiveStatusExpireStoredPhaseAbilityLoss | undefined;
+}
+
+/** Pure JSON-serializable temporary natural weapon grant carried by an `ActiveStatusEffect`. */
+export interface ActiveStatusNaturalWeaponGrant {
+  readonly id: string;
+  readonly name: string;
+  readonly naturalType: string;
+  readonly isPrimary: boolean;
+  readonly count: number;
+  readonly damageDice: string;
+  readonly damageType: string;
+  readonly critThreatMin: number;
+  readonly critMultiplier: number;
+  readonly reachFt?: number | undefined;
+  readonly limbGroupId?: string | undefined;
+}
+
+/** Pure JSON-serializable one-shot free metamagic grant carried by an `ActiveStatusEffect`. */
+export interface ActiveStatusFreeMetamagicGrant {
+  readonly metamagicFeatId: string;
+  readonly maxSpellLevel?: number | undefined;
+  readonly tradition?: 'arcane' | 'divine' | 'any' | undefined;
+}
+
+/** Pure JSON-serializable stored-phase expiry ability-loss payload carried by an `ActiveStatusEffect`. */
+export interface ActiveStatusExpireStoredPhaseAbilityLoss {
+  readonly featureId: string;
+  readonly ability: 'str' | 'dex' | 'con' | 'int' | 'wis' | 'cha';
+  readonly harmKind: 'damage' | 'drain';
+  readonly riseTemplateOnZeroId?: string | undefined;
+  readonly suppressRiseTemplateTags?: ReadonlyArray<string> | undefined;
+  readonly riseDelayDice?: string | undefined;
+  readonly riseDelayUnit?: 'rounds' | 'days' | undefined;
+  readonly riseFactionId?: string | undefined;
 }
 
 /** Pure JSON-serializable depleting illusory decoy pool stored on `ActiveStatusEffect`. */
@@ -946,6 +986,46 @@ export interface StealthStanceState {
   readonly reStealthCooldownRound: number;
 }
 
+/** Serializable periodic aura payload attached to an active stance subsumption overlay (Tier 1 Console). */
+export interface StanceSubsumptionAuraState {
+  readonly damageDice: string;
+  readonly radiusFt: number;
+  readonly saveDc: number;
+  readonly saveType: 'fort' | 'ref' | 'will';
+  readonly halfFireHalfUntyped?: boolean | undefined;
+}
+
+/** Serializable state for a temporarily subsumed stance group overlay (Tier 1 Console). */
+export interface StanceSubsumptionState {
+  readonly overrideId: string;
+  readonly subsumedStanceId: string;
+  readonly keepSubsumedActive?: boolean | undefined;
+  readonly startedTurn: number;
+  readonly statusId?: string | undefined;
+  readonly maxMoveFtPerTurn?: number | undefined;
+  readonly cannotReactivateUntilTurn?: number | undefined;
+  readonly burningAura?: StanceSubsumptionAuraState | undefined;
+}
+
+/** Serializable state for a generic multi-phase or charged ability tracker (Tier 1 Console). */
+export interface FeaturePhaseState {
+  readonly phase: string;
+  readonly armedTurn: number;
+  readonly expiresTurn?: number | undefined;
+  readonly storedValue?: number | undefined;
+  readonly cooldownUntilTurn?: number | undefined;
+  /** Optional ordered phases cycled automatically each turn start (e.g. `['light', 'darkness']`). */
+  readonly cyclePhases?: ReadonlyArray<string> | undefined;
+  /** Optional generic reactive ward trigger kind evaluated on incoming damage/mitigation. */
+  readonly reactiveTriggerKind?: 'on_energy_resist' | 'on_hit_taken' | undefined;
+  /** Optional energy type filter for `reactiveTriggerKind === 'on_energy_resist'`. */
+  readonly reactiveTriggerDamageType?: string | undefined;
+  /** Optional ward status ID removed when a reactive ward discharges into `'charged'`. */
+  readonly reactiveWardStatusId?: string | undefined;
+  /** Optional cooldown rounds applied when a reactive ward discharges. */
+  readonly cooldownRoundsOnDischarge?: number | undefined;
+}
+
 /**
  * Component storing active tactical stances and combat trade-offs (Power Attack, Combat Expertise, Fighting Defensively)
  * as well as data-driven doctrine settings, weapon grip mode, armed off-turn reaction policies, and stealth stance state.
@@ -968,6 +1048,10 @@ export interface TacticalDoctrineComponent {
   readonly reactionPolicies?: Readonly<Record<string, ImmediateReactionPolicy>> | undefined;
   /** Symmetric manual Stealth stance and 6-second check cadence state. */
   readonly stealth?: StealthStanceState | undefined;
+  /** Temporarily subsumed stance overlays keyed by stance group ID (Tier 1 Console). */
+  readonly stanceSubsumptions?: Readonly<Record<string, StanceSubsumptionState>> | undefined;
+  /** Generic multi-phase or charged ability states keyed by feature ID (Tier 1 Console). */
+  readonly featurePhases?: Readonly<Record<string, FeaturePhaseState>> | undefined;
 }
 
 /** Canonical universal need identifier shared across Adventure NPCs and Fortress colonists. */

@@ -1,0 +1,389 @@
+{
+  "bloodclaw_master": {
+    "id": "bloodclaw_master",
+    "name": "Bloodclaw Master",
+    "sourceOrigin": "non_srd",
+    "isPrestige": true,
+    "maxLevel": 5,
+    "hitDieSides": 12,
+    "skillPointsPerLevel": 4,
+    "grantsLiteracy": true,
+    "classSkills": [
+      "balance",
+      "climb",
+      "concentration",
+      "hide",
+      "intimidate",
+      "jump",
+      "martial_lore",
+      "move_silently",
+      "survival",
+      "swim",
+      "tumble"
+    ],
+    "castingMode": "none",
+    "castingTradition": "none",
+    "prerequisites": {
+      "type": "and",
+      "children": [
+        {
+          "type": "min_skill_ranks",
+          "skillId": "jump",
+          "minRanks": 9
+        },
+        {
+          "type": "has_feat",
+          "featId": "two_weapon_fighting"
+        },
+        {
+          "type": "min_discipline_maneuvers",
+          "discipline": "tiger_claw",
+          "minCount": 3
+        }
+      ]
+    },
+    "initiatorProfile": {
+      "deckId": "bloodclaw_master_attaches",
+      "disciplines": [
+        "tiger_claw"
+      ],
+      "fullInitiatorProgression": true,
+      "initiatorLevelMode": "full_prestige",
+      "deckMode": "attaches_to_existing",
+      "maneuversKnownByLevel": {
+        "1": 1,
+        "2": 1,
+        "3": 2,
+        "4": 2,
+        "5": 3
+      },
+      "maneuversReadiedByLevel": {
+        "1": 0,
+        "2": 0,
+        "3": 0,
+        "4": 1,
+        "5": 1
+      },
+      "stancesKnownByLevel": {
+        "1": 0,
+        "2": 0,
+        "3": 0,
+        "4": 0,
+        "5": 1
+      },
+      "swapManeuverAtLevels": []
+    },
+    "featureDetails": {
+      "bcm_martial_advancement": {
+        "id": "bcm_martial_advancement",
+        "name": "Martial Advancement (Bloodclaw Master)",
+        "category": "caster_advancement",
+        "description": "Adds full Initiator Level progression and Tiger Claw maneuvers attached to an existing initiator class (Tome of Battle p. 99)."
+      },
+      "bcm_shifting": {
+        "id": "bcm_shifting",
+        "name": "Shifting",
+        "category": "su",
+        "usageMode": "activated",
+        "description": "Enter a bestial shifting state for 3 + Con mod (plus BCM level) rounds, gaining +2 Strength and two 1d4 primary claw attacks (1/2/3 per day at levels 1/3/5).",
+        "resourcePool": {
+          "poolId": "bcm_shifting",
+          "maxBase": 0,
+          "maxByClassLevel": {
+            "1": 1,
+            "2": 1,
+            "3": 2,
+            "4": 2,
+            "5": 3
+          },
+          "refreshCycle": "daily",
+          "actionCost": "free",
+          "poolAction": {
+            "kind": "status_buff",
+            "statusId": "bcm_shifting_active",
+            "durationRounds": 3,
+            "abilityDurationStat": "con",
+            "minDurationRounds": 1,
+            "grantedTags": [
+              "trait:shifter_shifted"
+            ],
+            "grantedNaturalWeapons": [
+              {
+                "id": "bcm_shifting_claws",
+                "name": "Shifter Claws",
+                "naturalType": "claw",
+                "isPrimary": true,
+                "count": 2,
+                "damageDice": "1d4",
+                "damageType": "slashing"
+              }
+            ],
+            "modifiers": [
+              {
+                "id": "bcm_shifting_str",
+                "target": "ability:str",
+                "value": 2,
+                "type": "untyped"
+              }
+            ]
+          }
+        }
+      },
+      "claws_of_the_beast": {
+        "id": "claws_of_the_beast",
+        "name": "Claws of the Beast",
+        "category": "ex",
+        "description": "Add full Strength bonus to damage rolls on off-hand attacks made with Tiger Claw weapons or daggers (Tome of Battle p. 99).",
+        "ruleOverrides": [
+          {
+            "id": "bcm_offhand_full_str",
+            "ruleKey": "offhand_full_str_damage",
+            "value": true,
+            "condition": {
+              "effectTagsAny": [
+                "wielding:discipline_weapon:tiger_claw",
+                "weapon:dagger"
+              ]
+            }
+          }
+        ]
+      },
+      "superior_two_weapon_fighting": {
+        "id": "superior_two_weapon_fighting",
+        "name": "Superior Two-Weapon Fighting",
+        "category": "ex",
+        "description": "When attacking with two Tiger Claw weapons or daggers, reduce Two-Weapon Fighting attack penalties by 2 (down to 0).",
+        "ruleOverrides": [
+          {
+            "id": "bcm_superior_twf",
+            "ruleKey": "twf_penalty_reduction",
+            "value": 2,
+            "condition": {
+              "effectTagsAny": [
+                "wielding:discipline_weapon:tiger_claw",
+                "weapon:dagger"
+              ]
+            }
+          }
+        ]
+      },
+      "tiger_claw_synergy": {
+        "id": "tiger_claw_synergy",
+        "name": "Tiger Claw Synergy",
+        "category": "ex",
+        "usageMode": "activated",
+        "description": "While in a Tiger Claw stance, toggle between +1 dodge bonus to AC or +10 feet enhancement bonus to land speed (Tome of Battle p. 99).",
+        "resourcePool": {
+          "poolId": "tiger_claw_synergy_ac",
+          "maxBase": 1,
+          "unlimitedUses": true,
+          "actionCost": "free",
+          "poolAction": {
+            "kind": "status_buff",
+            "statusId": "tiger_claw_synergy_ac_active",
+            "durationRounds": 100,
+            "isPermanent": true,
+            "toggleOffIfActive": true,
+            "modifiers": [
+              {
+                "id": "bcm_tc_synergy_ac",
+                "target": "ac",
+                "value": 1,
+                "type": "dodge",
+                "condition": {
+                  "selfTagsAny": [
+                    "martial_stance:discipline:tiger_claw"
+                  ]
+                }
+              }
+            ]
+          }
+        },
+        "modifiers": [
+          {
+            "id": "bcm_tc_synergy_speed",
+            "target": "speed",
+            "value": 10,
+            "type": "enhancement",
+            "condition": {
+              "selfTagsAny": [
+                "martial_stance:discipline:tiger_claw"
+              ],
+              "selfTagsNone": [
+                "status:tiger_claw_synergy_ac_active"
+              ]
+            }
+          }
+        ]
+      },
+      "bcm_low_light_vision": {
+        "id": "bcm_low_light_vision",
+        "name": "Low-Light Vision",
+        "category": "ex",
+        "description": "Gain low-light vision.",
+        "grantedTags": [
+          "trait:low_light_vision"
+        ]
+      },
+      "pouncing_strike": {
+        "id": "pouncing_strike",
+        "name": "Pouncing Strike",
+        "category": "ex",
+        "usageMode": "activated",
+        "description": "Expend a readied Tiger Claw strike or boost to attack with two weapons at full BAB as a standard action or at the end of a charge.",
+        "resourcePool": {
+          "poolId": "pouncing_strike",
+          "maxBase": 1,
+          "unlimitedUses": true,
+          "actionCost": "standard",
+          "poolAction": {
+            "kind": "expend_maneuver_action",
+            "payloadKind": "pouncing_dual_strike",
+            "disciplines": [
+              "tiger_claw"
+            ],
+            "maneuverTypes": [
+              "strike",
+              "boost"
+            ],
+            "statusId": "bcm_pouncing_strike_active",
+            "durationRounds": 1,
+            "actionCost": "standard"
+          }
+        }
+      },
+      "tiger_claw_synergy_strikes": {
+        "id": "tiger_claw_synergy_strikes",
+        "name": "Tiger Claw Synergy (Strikes)",
+        "category": "ex",
+        "description": "Gain a +1 bonus on attack rolls when initiating Tiger Claw strikes.",
+        "modifiers": [
+          {
+            "id": "bcm_tc_strike_attack",
+            "target": "maneuver_strike_attack",
+            "value": 1,
+            "type": "untyped",
+            "condition": {
+              "effectTagsAny": [
+                "discipline:tiger_claw"
+              ]
+            }
+          }
+        ]
+      },
+      "rending_claws": {
+        "id": "rending_claws",
+        "name": "Rending Claws",
+        "category": "ex",
+        "usageMode": "activated",
+        "description": "While shifting, expend a readied Tiger Claw maneuver to deal +2d6 rending damage after hitting with two Tiger Claw weapons or daggers.",
+        "resourcePool": {
+          "poolId": "rending_claws",
+          "maxBase": 1,
+          "unlimitedUses": true,
+          "actionCost": "free",
+          "poolAction": {
+            "kind": "expend_maneuver_action",
+            "payloadKind": "rending_bonus_damage",
+            "disciplines": [
+              "tiger_claw"
+            ],
+            "maneuverTypes": [
+              "strike",
+              "boost"
+            ],
+            "bonusDamageDice": "2d6",
+            "statusId": "bcm_rending_claws_active",
+            "durationRounds": 1,
+            "actionCost": "free"
+          }
+        }
+      },
+      "bcm_scent": {
+        "id": "bcm_scent",
+        "name": "Scent",
+        "category": "ex",
+        "description": "Gain the Scent special quality.",
+        "grantedTags": [
+          "trait:scent"
+        ]
+      }
+    },
+    "progression": [
+      {
+        "level": 1,
+        "bab": 0,
+        "fortSave": 2,
+        "refSave": 2,
+        "willSave": 0,
+        "advancesSubsystems": [
+          "martial_initiator"
+        ],
+        "features": [
+          "bcm_martial_advancement",
+          "bcm_shifting",
+          "claws_of_the_beast"
+        ]
+      },
+      {
+        "level": 2,
+        "bab": 1,
+        "fortSave": 3,
+        "refSave": 3,
+        "willSave": 0,
+        "advancesSubsystems": [
+          "martial_initiator"
+        ],
+        "features": [
+          "bcm_martial_advancement",
+          "superior_two_weapon_fighting",
+          "tiger_claw_synergy"
+        ]
+      },
+      {
+        "level": 3,
+        "bab": 2,
+        "fortSave": 3,
+        "refSave": 3,
+        "willSave": 1,
+        "advancesSubsystems": [
+          "martial_initiator"
+        ],
+        "features": [
+          "bcm_martial_advancement",
+          "bcm_low_light_vision",
+          "pouncing_strike"
+        ]
+      },
+      {
+        "level": 4,
+        "bab": 3,
+        "fortSave": 4,
+        "refSave": 4,
+        "willSave": 1,
+        "advancesSubsystems": [
+          "martial_initiator"
+        ],
+        "features": [
+          "bcm_martial_advancement",
+          "tiger_claw_synergy_strikes",
+          "rending_claws"
+        ]
+      },
+      {
+        "level": 5,
+        "bab": 3,
+        "fortSave": 4,
+        "refSave": 4,
+        "willSave": 1,
+        "advancesSubsystems": [
+          "martial_initiator"
+        ],
+        "features": [
+          "bcm_martial_advancement",
+          "bcm_scent"
+        ]
+      }
+    ]
+  }
+}

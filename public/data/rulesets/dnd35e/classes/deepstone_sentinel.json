@@ -1,0 +1,332 @@
+{
+  "deepstone_sentinel": {
+    "id": "deepstone_sentinel",
+    "name": "Deepstone Sentinel",
+    "sourceOrigin": "non_srd",
+    "isPrestige": true,
+    "maxLevel": 5,
+    "hitDieSides": 10,
+    "skillPointsPerLevel": 2,
+    "grantsLiteracy": true,
+    "classSkills": [
+      "balance",
+      "climb",
+      "concentration",
+      "craft",
+      "intimidate",
+      "jump",
+      "knowledge_dungeoneering",
+      "martial_lore",
+      "sense_motive"
+    ],
+    "castingMode": "none",
+    "castingTradition": "none",
+    "prerequisites": {
+      "type": "and",
+      "children": [
+        {
+          "type": "min_bab",
+          "minBab": 10
+        },
+        {
+          "type": "min_skill_ranks",
+          "skillId": "balance",
+          "minRanks": 13
+        },
+        {
+          "type": "min_discipline_maneuvers",
+          "discipline": "stone_dragon",
+          "excludeStances": true,
+          "minCount": 2
+        },
+        {
+          "type": "min_discipline_maneuvers",
+          "discipline": "stone_dragon",
+          "maneuverTypes": [
+            "stance"
+          ],
+          "minCount": 1
+        }
+      ]
+    },
+    "initiatorProfile": {
+      "deckId": "deepstone_sentinel_attaches",
+      "disciplines": [
+        "stone_dragon"
+      ],
+      "fullInitiatorProgression": true,
+      "initiatorLevelMode": "full_prestige",
+      "deckMode": "attaches_to_existing",
+      "maneuversKnownByLevel": {
+        "1": 1,
+        "2": 1,
+        "3": 2,
+        "4": 2,
+        "5": 3
+      },
+      "maneuversReadiedByLevel": {
+        "1": 0,
+        "2": 0,
+        "3": 0,
+        "4": 0,
+        "5": 1
+      },
+      "stancesKnownByLevel": {
+        "1": 0,
+        "2": 1,
+        "3": 1,
+        "4": 1,
+        "5": 1
+      },
+      "swapManeuverAtLevels": []
+    },
+    "featureDetails": {
+      "ds_martial_advancement": {
+        "id": "ds_martial_advancement",
+        "name": "Martial Advancement (Deepstone Sentinel)",
+        "category": "caster_advancement",
+        "description": "Adds full Initiator Level progression and Stone Dragon maneuvers attached to an existing initiator class (Tome of Battle p. 105)."
+      },
+      "mountain_fortress_stance": {
+        "id": "mountain_fortress_stance",
+        "name": "Mountain Fortress Stance",
+        "category": "ex",
+        "usageMode": "activated",
+        "description": "Subsume a Stone Dragon stance to gain +2 AC and +4 vs bull rush/trip/overrun. Ends if you move more than 5 feet.",
+        "resourcePool": {
+          "poolId": "mountain_fortress_stance",
+          "maxBase": 1,
+          "unlimitedUses": true,
+          "actionCost": "swift",
+          "poolAction": {
+            "kind": "stance_subsumption",
+            "overrideId": "mountain_fortress",
+            "statusId": "ds_mountain_fortress_stance",
+            "requiredDisciplines": [
+              "stone_dragon"
+            ],
+            "keepSubsumedIfTag": "feature:indomitable_redoubt",
+            "maxMoveFtPerTurn": 5,
+            "modifiers": [
+              {
+                "id": "ds_mf_ac",
+                "target": "ac",
+                "value": 2,
+                "type": "untyped"
+              },
+              {
+                "id": "ds_mf_stability",
+                "target": "bull_rush_defense",
+                "value": 4,
+                "type": "untyped"
+              }
+            ],
+            "actionCost": "swift"
+          }
+        }
+      },
+      "ds_passwall": {
+        "id": "ds_passwall",
+        "name": "Passwall",
+        "category": "sp",
+        "usageMode": "activated",
+        "description": "Use Passwall as a spell-like ability 1/day per Deepstone Sentinel level (CL = class level).",
+        "resourcePool": {
+          "poolId": "ds_passwall",
+          "maxBase": 0,
+          "perClassLevel": 1,
+          "refreshCycle": "daily",
+          "actionCost": "standard",
+          "poolAction": {
+            "kind": "cast_sla_spell",
+            "spellId": "passwall",
+            "casterLevelSource": "class_level",
+            "classId": "deepstone_sentinel"
+          }
+        }
+      },
+      "crashing_mountain_juggernaut": {
+        "id": "crashing_mountain_juggernaut",
+        "name": "Crashing Mountain Juggernaut",
+        "category": "ex",
+        "description": "When leaving Mountain Fortress Stance to charge, adjacent foes must pass a DC 15 Balance check or fall prone, and your charge deals +2d6 damage.",
+        "grantedTags": [
+          "feature:crashing_mountain_juggernaut"
+        ],
+        "modifiers": [
+          {
+            "id": "ds_cmj_charge_damage",
+            "target": "damage",
+            "value": 7,
+            "type": "untyped",
+            "condition": {
+              "effectTagsAny": [
+                "charge"
+              ]
+            }
+          }
+        ]
+      },
+      "indomitable_redoubt": {
+        "id": "indomitable_redoubt",
+        "name": "Indomitable Redoubt",
+        "category": "ex",
+        "description": "Maintain the benefits of a subsumed Stone Dragon stance simultaneously with Mountain Fortress Stance.",
+        "grantedTags": [
+          "feature:indomitable_redoubt"
+        ]
+      },
+      "stone_curse": {
+        "id": "stone_curse",
+        "name": "Stone Curse",
+        "category": "su",
+        "usageMode": "activated",
+        "description": "As an immediate action on a melee hit, target must pass a Will save or have all non-fly speeds reduced to 0 for 1 round.",
+        "resourcePool": {
+          "poolId": "stone_curse",
+          "maxBase": 1,
+          "unlimitedUses": true,
+          "actionCost": "immediate",
+          "poolAction": {
+            "kind": "melee_save_or_effect",
+            "saveType": "will",
+            "dcBase": 10,
+            "dcAbility": "str",
+            "effectKind": "status",
+            "statusId": "ds_stone_curse_immobilized",
+            "durationRounds": 1,
+            "effectTags": [
+              "su",
+              "earth"
+            ]
+          }
+        }
+      },
+      "dragons_tooth": {
+        "id": "dragons_tooth",
+        "name": "Dragon's Tooth",
+        "category": "su",
+        "usageMode": "activated",
+        "description": "Raise a temporary stone pillar within 60 feet (Reflex DC 10 + 1/2 level + Str or prone).",
+        "resourcePool": {
+          "poolId": "dragons_tooth",
+          "maxBase": 1,
+          "unlimitedUses": true,
+          "actionCost": "standard",
+          "poolAction": {
+            "kind": "create_terrain_pillar",
+            "rangeFt": 60,
+            "tileId": "stone_wall",
+            "durationRounds": 10,
+            "saveDcBase": 10,
+            "saveAbility": "str",
+            "proneOnFail": true,
+            "actionCost": "standard"
+          }
+        }
+      },
+      "awaken_the_stone_dragon": {
+        "id": "awaken_the_stone_dragon",
+        "name": "Awaken the Stone Dragon",
+        "category": "su",
+        "usageMode": "activated",
+        "description": "Once per encounter as a swift action, shatter the earth in a 60-ft burst dealing 12d6 damage and knocking foes prone (Reflex half, ignores stability).",
+        "resourcePool": {
+          "poolId": "awaken_the_stone_dragon",
+          "maxBase": 1,
+          "refreshCycle": "encounter",
+          "actionCost": "swift",
+          "poolAction": {
+            "kind": "aoe_damage_burst",
+            "rangeFt": 60,
+            "fixedDamageDice": "12d6",
+            "damageDiePerLevel": "d6",
+            "levelSource": "character_level",
+            "damageType": "bludgeoning",
+            "saveType": "ref",
+            "saveDcFormula": "10_plus_half_level_plus_ability",
+            "saveAbility": "str",
+            "saveHalfDamage": true,
+            "proneOnFail": true,
+            "ignoreStability": true,
+            "excludeAllies": true
+          }
+        }
+      }
+    },
+    "progression": [
+      {
+        "level": 1,
+        "bab": 1,
+        "fortSave": 2,
+        "refSave": 0,
+        "willSave": 0,
+        "advancesSubsystems": [
+          "martial_initiator"
+        ],
+        "features": [
+          "ds_martial_advancement",
+          "mountain_fortress_stance",
+          "ds_passwall"
+        ]
+      },
+      {
+        "level": 2,
+        "bab": 2,
+        "fortSave": 3,
+        "refSave": 0,
+        "willSave": 0,
+        "advancesSubsystems": [
+          "martial_initiator"
+        ],
+        "features": [
+          "ds_martial_advancement",
+          "crashing_mountain_juggernaut"
+        ]
+      },
+      {
+        "level": 3,
+        "bab": 3,
+        "fortSave": 3,
+        "refSave": 1,
+        "willSave": 1,
+        "advancesSubsystems": [
+          "martial_initiator"
+        ],
+        "features": [
+          "ds_martial_advancement",
+          "indomitable_redoubt"
+        ]
+      },
+      {
+        "level": 4,
+        "bab": 4,
+        "fortSave": 4,
+        "refSave": 1,
+        "willSave": 1,
+        "advancesSubsystems": [
+          "martial_initiator"
+        ],
+        "features": [
+          "ds_martial_advancement",
+          "stone_curse",
+          "dragons_tooth"
+        ]
+      },
+      {
+        "level": 5,
+        "bab": 5,
+        "fortSave": 4,
+        "refSave": 1,
+        "willSave": 1,
+        "advancesSubsystems": [
+          "martial_initiator"
+        ],
+        "features": [
+          "ds_martial_advancement",
+          "awaken_the_stone_dragon"
+        ]
+      }
+    ]
+  }
+}

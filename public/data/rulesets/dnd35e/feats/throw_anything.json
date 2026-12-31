@@ -1,0 +1,29 @@
+{
+  "throw_anything": {
+    "id": "throw_anything",
+    "name": "Throw Anything",
+    "description": "You can throw any melee weapon with which you are proficient as a ranged weapon with a 10-foot range increment, taking no penalty for an improvised ranged weapon.",
+    "isFighterBonusFeat": true,
+    "prerequisites": {
+      "type": "and",
+      "children": [
+        {
+          "type": "min_bab",
+          "minBab": 2
+        },
+        {
+          "type": "min_ability",
+          "ability": "dex",
+          "minScore": 15
+        }
+      ]
+    },
+    "ruleOverrides": [
+      {
+        "id": "throw_melee_weapons_as_thrown",
+        "ruleKey": "throw_melee_weapons_as_thrown",
+        "value": true
+      }
+    ]
+  }
+}

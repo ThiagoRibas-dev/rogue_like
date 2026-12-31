@@ -9,6 +9,7 @@ import type { EntityId, GameState } from '../../../types/game-state.types.ts';
 import {
   buildBypassTag,
   BYPASS_TAG_PREFIX,
+  DND35E_RULE_KEY,
   DND35E_TAG_PREFIX,
   DR_BYPASS_KEY,
   MATERIAL_TAG_PREFIX
@@ -26,6 +27,7 @@ import type {
   DnD35FeatDefinition,
   DnD35ItemDefinition,
   DnD35ItemEnhancement,
+  DnD35RuleOverrideEntry,
   DnD35WeaponDamageRider
 } from '../types/dnd35e_system.types.ts';
 import { buildFeatEffectModifiers } from '../progression/ledger_modifiers.ts';
@@ -201,7 +203,11 @@ export function parseEquippedItem(
   state: GameState,
   slot: EquipmentSlotInstance,
   wielderSize: CreatureSizeCategory,
-  dndData?: Partial<DnD35EntityData>
+  dndData?: Partial<DnD35EntityData>,
+  options?: {
+    readonly ruleOverrides?: ReadonlyArray<DnD35RuleOverrideEntry> | undefined;
+    readonly grantReturningActive?: boolean | undefined;
+  }
 ): EquippedWeaponProfile | undefined {
   if (slot.equippedItem === null) return undefined;
   const itemComp = getComponent(state, slot.equippedItem, ComponentType.Item) as ItemComponent | undefined;
@@ -392,15 +398,39 @@ export function parseEquippedItem(
   );
   const damageBonus = Math.max(MIN_WEAPON_DAMAGE_BONUS, enhBonus - weaponPenalty);
   const hasReachTag = itemTags.includes('reach_10ft') || itemTags.includes('reach');
-  const rawRangeIncrementFt = weaponStats?.rangeIncrementFt ?? grantedThrownRangeFt;
+  const hasThrowMeleeAsThrown =
+    (options?.ruleOverrides?.some((r) => r.ruleKey === DND35E_RULE_KEY.ThrowMeleeWeaponsAsThrown && r.value === true) ??
+      false) ||
+    (dndData?.feats ?? []).some(
+      (fid) =>
+        sysFeats?.[fid]?.effectBundle?.ruleOverrides?.some(
+          (r) => r.ruleKey === DND35E_RULE_KEY.ThrowMeleeWeaponsAsThrown && r.value === true
+        ) === true
+    );
+  const throwAnythingRangeFt =
+    hasThrowMeleeAsThrown &&
+    nonproficiencyPenalty === 0 &&
+    weaponStats?.rangeIncrementFt === undefined &&
+    grantedThrownRangeFt === undefined &&
+    !itemTags.includes('ranged') &&
+    !itemTags.includes('weapon_ranged')
+      ? 10
+      : undefined;
+  const rawRangeIncrementFt = weaponStats?.rangeIncrementFt ?? grantedThrownRangeFt ?? throwAnythingRangeFt;
   const effectiveRangeIncrementFt =
     rawRangeIncrementFt !== undefined
       ? Math.max(5, Math.floor(rawRangeIncrementFt * rangeIncrementMultiplier))
       : undefined;
   const isThrown =
-    weaponStats?.weaponCategory === 'thrown' || itemTags.includes('thrown') || grantedThrownRangeFt !== undefined;
+    weaponStats?.weaponCategory === 'thrown' ||
+    itemTags.includes('thrown') ||
+    grantedThrownRangeFt !== undefined ||
+    throwAnythingRangeFt !== undefined;
   let isReturning =
-    weaponStats?.returning === true || enhancementsList.includes('returning') || itemTags.includes('returning');
+    options?.grantReturningActive === true ||
+    weaponStats?.returning === true ||
+    enhancementsList.includes('returning') ||
+    itemTags.includes('returning');
   if (!isReturning) {
     for (const socketId of itemComp.attachedSockets ?? []) {
       const sComp = getComponent(state, socketId, ComponentType.Item) as ItemComponent | undefined;

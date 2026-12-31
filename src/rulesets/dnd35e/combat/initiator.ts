@@ -194,16 +194,24 @@ export function computeMaxLearnableManeuverLevel(initiatorLevel: number): number
   return Math.min(MAX_MANEUVER_LEVEL, Math.floor((initiatorLevel + 1) / 2));
 }
 
+/** Minimal normalized entry describing a known maneuver or stance for prerequisite evaluation. */
+export interface KnownManeuverPrereqEntry {
+  readonly id: string;
+  readonly discipline: string;
+  readonly maneuverType: string;
+  readonly level: number;
+}
+
 /**
- * Counts how many distinct maneuvers & stances an actor knows per martial discipline
- * (combining `knownManeuvers`, `knownStances`, and any feat declaring `grantsManeuverSelection`).
+ * Collects distinct known maneuvers and stances (including maneuver-granting feats)
+ * with discipline, maneuverType, and level metadata for prerequisite evaluation.
  */
-export function countKnownManeuversByDiscipline(
+export function collectKnownManeuverPrereqEntries(
   dndData: Pick<DnD35EntityData, 'knownManeuvers' | 'knownStances' | 'feats'>,
   maneuvers: Readonly<Record<string, DnD35ManeuverDefinition>> | undefined,
   feats?: Readonly<Record<string, DnD35FeatDefinition>> | undefined
-): Readonly<Record<string, number>> {
-  if (!maneuvers) return {};
+): ReadonlyArray<KnownManeuverPrereqEntry> {
+  if (!maneuvers) return [];
   const seen = new Set<string>([...(dndData.knownManeuvers ?? []), ...(dndData.knownStances ?? [])]);
   for (const rawFeat of dndData.feats ?? []) {
     const { baseFeatId, targetId } = parseParameterizedFeatId(rawFeat);
@@ -214,11 +222,33 @@ export function countKnownManeuversByDiscipline(
     }
     seen.add(targetId);
   }
-  const counts: Record<string, number> = {};
+  const entries: KnownManeuverPrereqEntry[] = [];
   for (const mId of seen) {
     const mDef = maneuvers[mId];
     if (!mDef) continue;
-    counts[mDef.discipline] = (counts[mDef.discipline] ?? 0) + 1;
+    entries.push({
+      id: mDef.id,
+      discipline: mDef.discipline,
+      maneuverType: mDef.maneuverType,
+      level: mDef.level
+    });
+  }
+  return entries;
+}
+
+/**
+ * Counts how many distinct maneuvers & stances an actor knows per martial discipline
+ * (combining `knownManeuvers`, `knownStances`, and any feat declaring `grantsManeuverSelection`).
+ */
+export function countKnownManeuversByDiscipline(
+  dndData: Pick<DnD35EntityData, 'knownManeuvers' | 'knownStances' | 'feats'>,
+  maneuvers: Readonly<Record<string, DnD35ManeuverDefinition>> | undefined,
+  feats?: Readonly<Record<string, DnD35FeatDefinition>> | undefined
+): Readonly<Record<string, number>> {
+  const entries = collectKnownManeuverPrereqEntries(dndData, maneuvers, feats);
+  const counts: Record<string, number> = {};
+  for (const entry of entries) {
+    counts[entry.discipline] = (counts[entry.discipline] ?? 0) + 1;
   }
   return counts;
 }

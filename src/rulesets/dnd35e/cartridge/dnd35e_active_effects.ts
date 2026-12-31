@@ -1,9 +1,14 @@
-import { addComponent, getComponent, removeComponent } from '../../../core/ecs/ecs_core.ts';
+import { addComponent, getComponent, isPlayerEntity, removeComponent } from '../../../core/ecs/ecs_core.ts';
 import { resolveEntityDisplayName } from '../../../core/ecs/ecs_display.ts';
 import { addMessage, MessageLogCategory } from '../../../systems/message.system.ts';
-import { trimConsoleStanceGroupToCapacity } from '../../../systems/stance.system.ts';
+import { schedulePendingReformation } from '../../../systems/reformation.system.ts';
+import {
+  clearFeaturePhaseState,
+  getFeaturePhaseState,
+  trimConsoleStanceGroupToCapacity
+} from '../../../systems/stance.system.ts';
 import { applyStatusEffect } from '../../../systems/status-effect.system.ts';
-import { getEffectiveWorldClockConfig } from '../../../systems/world_clock.system.ts';
+import { getEffectiveWorldClockConfig, getTurnsPerDay } from '../../../systems/world_clock.system.ts';
 import {
   ComponentType,
   type ActiveStatusEffect,
@@ -11,6 +16,7 @@ import {
   type EquipmentComponent,
   type FighterComponent,
   type ItemComponent,
+  type PositionComponent,
   type PropertyOverlayComponent,
   type ResourcePoolComponent,
   type StatusEffectsComponent,
@@ -27,9 +33,11 @@ import {
 } from '../afflictions/affliction_profile.ts';
 import { formatPoisonQualitiesLabel } from '../afflictions/affliction_qualities.ts';
 import { DND35E_MANEUVER_KEY } from '../constants/protocol_keys.constants.ts';
+import { applyDnD35eAbilityLossToActor } from '../combat/ability_loss_helper.ts';
 import { evaluateLethalDamageInterception } from '../combat/lethal_interception.ts';
 import { resolveActiveMartialStanceDefinitions } from '../combat/maneuver_stance_helpers.ts';
 import { applyConditionWithEscalation, summarizeConditionEffects } from '../combat/maneuvers_conditions.ts';
+import { evaluateDiceExpression } from '../math/dice.ts';
 import { evaluateActiveSpellAuraContributions } from '../magic/spell_aura_resolver.ts';
 import { POLARITY_COLORS } from '../magic/spell_duration.ts';
 import { revokeModifiersByPathPrefix } from '../modifiers/provenance.ts';
@@ -89,7 +97,8 @@ export function onDnD35eStatusEffectExpired(
     .filter((id): id is string => id !== undefined && id.length > 0);
   const hasTempHpGrant = (expiredEffect.grantedTempHpAmount ?? 0) > 0;
   const hasModifierOrConditionPayload = Boolean(expiredEffect.sourcePath) || Boolean(expiredEffect.linkedConditionId);
-  const hasPostExpireFollowUp = Boolean(expiredEffect.onExpireConditionId);
+  const hasPostExpireFollowUp =
+    Boolean(expiredEffect.onExpireConditionId) || Boolean(expiredEffect.onExpireStoredPhaseAbilityLoss);
   const fighterBefore = getComponent(state, entityId, ComponentType.Fighter) as FighterComponent | undefined;
   const alreadyDeadBefore = getComponent(state, entityId, ComponentType.Death) !== undefined;
   const needsNegativeHpCheck = fighterBefore !== undefined && !alreadyDeadBefore && fighterBefore.hp <= 0;
@@ -265,6 +274,59 @@ export function onDnD35eStatusEffectExpired(
           replaceExisting: true
         }
       );
+    }
+  }
+
+  if (expiredEffect.onExpireStoredPhaseAbilityLoss) {
+    const spec = expiredEffect.onExpireStoredPhaseAbilityLoss;
+    const doctrine = getComponent(nextState, entityId, ComponentType.TacticalDoctrine) as
+      TacticalDoctrineComponent | undefined;
+    const phaseState = getFeaturePhaseState(doctrine, spec.featureId);
+    const storedLoss = phaseState?.storedValue ?? 0;
+    const clearedDoc = clearFeaturePhaseState(doctrine, spec.featureId);
+    if (clearedDoc) {
+      nextState = addComponent(nextState, entityId, clearedDoc);
+    }
+    if (storedLoss > 0 && getComponent(nextState, entityId, ComponentType.Death) === undefined) {
+      const sysContent = getDnD35SystemContent(nextState.campaign);
+      const lossRes = applyDnD35eAbilityLossToActor(
+        nextState,
+        entityId,
+        [{ ability: spec.ability, kind: spec.harmKind, amount: storedLoss }],
+        { ...(sysContent?.conditionEffects ? { conditionEffects: sysContent.conditionEffects } : {}) }
+      );
+      nextState = lossRes.state;
+      const actorName = resolveEntityDisplayName(nextState, entityId, `Actor #${entityId}`);
+      nextState = addMessage(
+        nextState,
+        `${actorName} suffers ${storedLoss} ${spec.ability.toUpperCase()} ${spec.harmKind} as ${expiredEffect.displayName ?? expiredEffect.effectId} expires.`,
+        MessageLogCategory.System
+      );
+
+      const diedFromLoss = getComponent(nextState, entityId, ComponentType.Death) !== undefined;
+      if (diedFromLoss && !isPlayerEntity(nextState, entityId) && spec.riseTemplateOnZeroId) {
+        const pos = getComponent(nextState, entityId, ComponentType.Position) as PositionComponent | undefined;
+        const rolledDelay = spec.riseDelayDice ? Math.max(1, evaluateDiceExpression(spec.riseDelayDice).total) : 1;
+        const turnsPerUnit = spec.riseDelayUnit === 'days' ? getTurnsPerDay(nextState) : 1;
+        const delayTurns = rolledDelay * turnsPerUnit;
+        nextState = schedulePendingReformation(nextState, {
+          reformationId: `undead_rise:${entityId}:${spec.featureId}`,
+          entityId,
+          areaId: nextState.currentAreaId,
+          x: pos?.x ?? 0,
+          y: pos?.y ?? 0,
+          ...(pos?.z !== undefined ? { z: pos.z } : {}),
+          reformsAtTurn: (nextState.globalTurn ?? 0) + delayTurns,
+          kind: 'undead_rise',
+          restoreFullHp: true,
+          applyTemplateId: spec.riseTemplateOnZeroId,
+          ...(spec.suppressRiseTemplateTags !== undefined
+            ? { suppressTemplateTags: spec.suppressRiseTemplateTags }
+            : {}),
+          setFactionId: spec.riseFactionId ?? 'hostile',
+          logMessage: `${actorName} rises from death as a ${spec.riseTemplateOnZeroId}!`
+        });
+      }
     }
   }
 

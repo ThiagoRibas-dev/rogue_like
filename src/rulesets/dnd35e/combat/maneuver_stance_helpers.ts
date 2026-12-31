@@ -6,7 +6,11 @@
 
 import { addComponent, getComponent } from '../../../core/ecs/ecs_core.ts';
 import { resolveActiveStancesInGroup, toggleConsoleStanceGroup } from '../../../systems/stance.system.ts';
-import { ComponentType, type TacticalDoctrineComponent } from '../../../types/components.types.ts';
+import {
+  ComponentType,
+  type TacticalDeckComponent,
+  type TacticalDoctrineComponent
+} from '../../../types/components.types.ts';
 import type { EntityId, GameState } from '../../../types/game-state.types.ts';
 import { DND35E_MANEUVER_KEY } from '../constants/protocol_keys.constants.ts';
 import { isEntityInAntimagicZone } from '../magic/antimagic_zone.ts';
@@ -175,4 +179,95 @@ export function deactivateMartialStanceById(state: GameState, actorId: EntityId,
     actorId,
     toggleConsoleStanceGroup(doctrine, DND35E_MANEUVER_KEY.StanceGroupMartial, stanceId, true)
   );
+}
+
+/** Filter criteria for expending a readied/granted maneuver from an actor's Tactical Deck as feature fuel. */
+export interface TacticalDeckExpendFilter {
+  readonly disciplines?: ReadonlyArray<string> | undefined;
+  readonly maneuverTypes?: ReadonlyArray<DnD35ManeuverDefinition['maneuverType']> | undefined;
+  readonly preferredManeuverId?: string | undefined;
+}
+
+/**
+ * Validates and expends a single available (granted for random-draw decks, otherwise readied) maneuver
+ * matching `filter` from the actor's `TacticalDeckComponent` without mutating caller arrays.
+ *
+ * @param state Current immutable GameState.
+ * @param actorId Actor expending a maneuver.
+ * @param filter Optional discipline/type/ID filter.
+ * @param sysContent Maneuver registry slice.
+ * @returns Success payload with updated state and expended maneuver, or failure reason.
+ */
+export function expendTacticalDeckManeuverByFilter(
+  state: GameState,
+  actorId: EntityId,
+  filter: TacticalDeckExpendFilter,
+  sysContent: MartialStanceRegistryContainer | null | undefined
+):
+  | { readonly success: true; readonly state: GameState; readonly maneuver: DnD35ManeuverDefinition }
+  | { readonly success: false; readonly reason: string } {
+  const deckComp = getComponent(state, actorId, ComponentType.TacticalDeck) as TacticalDeckComponent | undefined;
+  if (!deckComp) {
+    return { success: false, reason: 'No active martial maneuver deck available to expend.' };
+  }
+  const maneuvers = sysContent?.maneuvers;
+  if (!maneuvers) {
+    return { success: false, reason: 'Maneuver registry unavailable.' };
+  }
+
+  for (const [deckId, deck] of Object.entries(deckComp.decks)) {
+    const expendedSet = new Set(deck.expendedIds);
+    const pool = deck.refreshPolicy === 'random_draw_auto_refresh' ? deck.grantedIds : deck.readiedIds;
+    const candidates = pool.filter((mId) => !expendedSet.has(mId));
+
+    const matchCandidate = (mId: string): DnD35ManeuverDefinition | undefined => {
+      const mDef = maneuvers[mId];
+      if (!mDef || mDef.maneuverType === 'stance') return undefined;
+      if (filter.disciplines && filter.disciplines.length > 0 && !filter.disciplines.includes(mDef.discipline)) {
+        return undefined;
+      }
+      if (
+        filter.maneuverTypes &&
+        filter.maneuverTypes.length > 0 &&
+        !filter.maneuverTypes.includes(mDef.maneuverType)
+      ) {
+        return undefined;
+      }
+      return mDef;
+    };
+
+    let chosen: DnD35ManeuverDefinition | undefined;
+    if (filter.preferredManeuverId && candidates.includes(filter.preferredManeuverId)) {
+      chosen = matchCandidate(filter.preferredManeuverId);
+    }
+    if (!chosen) {
+      for (const mId of candidates) {
+        const candidateDef = matchCandidate(mId);
+        if (candidateDef) {
+          chosen = candidateDef;
+          break;
+        }
+      }
+    }
+    if (!chosen) continue;
+
+    const nextDeck = {
+      ...deck,
+      grantedIds:
+        deck.refreshPolicy === 'random_draw_auto_refresh'
+          ? deck.grantedIds.filter((id) => id !== chosen.id)
+          : deck.grantedIds,
+      expendedIds: [...deck.expendedIds, chosen.id]
+    };
+    const nextState = addComponent(state, actorId, {
+      ...deckComp,
+      decks: {
+        ...deckComp.decks,
+        [deckId]: nextDeck
+      }
+    });
+    return { success: true, state: nextState, maneuver: chosen };
+  }
+
+  return { success: false, reason: 'No qualifying readied or granted maneuver available to expend.' };
 }

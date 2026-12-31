@@ -3,8 +3,14 @@ import { addComponent, getComponent, removeComponent, isPlayerEntity } from '../
 import { resolveEntityDisplayName } from '../../../core/ecs/ecs_display.ts';
 import { computeCalendarDayFromState, refreshResourcePools } from '../../../core/ecs/ecs_lifecycle.ts';
 import { resetPointAllocationTurnFlags } from '../../../systems/point_allocation.system.ts';
+import { queueDamageInstance } from '../../../systems/combat/damage_queue.ts';
 import { addMessage, MessageLogCategory } from '../../../systems/message.system.ts';
 import { queryActiveFieldsAtPosition } from '../../../systems/field.system.ts';
+import { processPendingReformations } from '../../../systems/reformation.system.ts';
+import {
+  advanceAlternatingFeaturePhases,
+  enforceStanceSubsumptionMovementCap
+} from '../../../systems/stance.system.ts';
 import { isTileKeyInFov } from '../../../map/map_accessor.ts';
 import {
   ComponentType,
@@ -13,9 +19,10 @@ import {
   type FighterComponent,
   type PositionComponent,
   type StatusEffectsComponent,
+  type TacticalDoctrineComponent,
   type TagsComponent
 } from '../../../types/components.types.ts';
-import type { EntityId, GameState } from '../../../types/game-state.types.ts';
+import type { EntityId, GameState, PendingReformationRecord } from '../../../types/game-state.types.ts';
 import type { DisplacementContext } from '../../../types/ruleset.types.ts';
 import { matchesEntityTagCondition } from '../../../systems/reaction.system.ts';
 import { applyStatusEffect } from '../../../systems/status-effect.system.ts';
@@ -54,7 +61,11 @@ import { pruneExpiredStolenArcana } from '../combat/steal_arcana_state.ts';
 import { processPendingSaveRetryOnTurnStart, resolveActorSavingThrow } from '../combat/saving_throw_resolver.ts';
 import { evaluateDiceExpression, rollD20 } from '../math/dice.ts';
 import { dndFloor } from '../math/multipliers.ts';
-import { processPendingDawnCompanionRespawns, syncDeadCompanionRespawnMarkers } from '../companions.ts';
+import {
+  processPendingDawnCompanionRespawns,
+  processPendingRoundCompanionRespawns,
+  syncDeadCompanionRespawnMarkers
+} from '../companions.ts';
 import { handleSummonControlLostByCastId } from '../companions/companion_spawning.ts';
 import {
   DND35E_MANEUVER_KEY,
@@ -86,7 +97,9 @@ import { evaluateActorLightExposure } from '../spatial/light_exposure.ts';
 import { evaluateStealthDetection, isActorStealthed } from '../spatial/stealth_resolver.ts';
 import { evaluateActorTileHazardOccupation } from '../spatial/terrain_traversal_resolver.ts';
 import { evaluateAndRecordMonsterLore } from '../skills/monster_lore_tracker.ts';
+import { revokeModifiersByPathPrefix } from '../modifiers/provenance.ts';
 import { getDnD35EntityData, setDnD35EntityData } from '../srd_registry.ts';
+import { applyCreatureTemplate } from '../templates.ts';
 import type { DnD35ConditionId } from '../types/dnd35e.types.ts';
 import { getDnD35SystemContent } from '../types/dnd35e_system.types.ts';
 import { resolveMovementProvokedAttacksOfOpportunity } from './dnd35e_combat_adapter.ts';
@@ -557,6 +570,39 @@ export function evaluateActorFieldHazardDamage(
 }
 
 /**
+ * Applies a ruleset creature template during a Tier 1 `PendingReformationRecord` rise
+ * (e.g., *Balance of Light and Dark* vampire transformation) and strips any configured
+ * suppressed template vulnerability tags.
+ */
+function applyDnD35eReformationTemplate(state: GameState, record: PendingReformationRecord): GameState {
+  if (!record.applyTemplateId) return state;
+  const sysContent = getDnD35SystemContent(state.campaign);
+  const template = sysContent?.templates?.[record.applyTemplateId];
+  if (!template) return state;
+  const baseData = getDnD35EntityData(state, record.entityId);
+  let transformed = applyCreatureTemplate(baseData, template, {
+    enforcePrerequisites: false,
+    ...(sysContent ? { sysContent } : {})
+  });
+  if (record.suppressTemplateTags && record.suppressTemplateTags.length > 0) {
+    const suppressedSet = new Set(record.suppressTemplateTags);
+    const bareTokens = new Set(
+      record.suppressTemplateTags.map((t) => (t.includes(':') ? t.slice(t.indexOf(':') + 1) : t))
+    );
+    transformed = {
+      ...transformed,
+      subtypes: (transformed.subtypes ?? []).filter((st) => !suppressedSet.has(st) && !bareTokens.has(st)),
+      immunities: (transformed.immunities ?? []).filter((im) => !suppressedSet.has(im) && !bareTokens.has(im)),
+      vulnerabilities: (transformed.vulnerabilities ?? []).filter((v) => !suppressedSet.has(v) && !bareTokens.has(v)),
+      suppressedBundleIds: Array.from(
+        new Set([...(transformed.suppressedBundleIds ?? []), ...record.suppressTemplateTags])
+      )
+    };
+  }
+  return setDnD35EntityData(state, record.entityId, transformed);
+}
+
+/**
  * D&D 3.5e Ruleset Turn-Start hook:
  * 1. Hydrates a fresh per-entity 6-second `DnD35ActionBudget` (`hydrateEntityRoundActionBudget`).
  * 2. Evaluates active aura entry saves and water/pit occupation hazards for the actor.
@@ -567,6 +613,14 @@ export function evaluateActorFieldHazardDamage(
  */
 export function onDnD35eActorTurnStart(state: GameState, entityId: EntityId): GameState {
   let nextState = syncDnD35eActorSpatialFootprint(state, entityId);
+  nextState = processPendingRoundCompanionRespawns(nextState);
+  nextState = processPendingReformations(nextState, { applyTemplate: applyDnD35eReformationTemplate });
+  const turnStartDoctrine = getComponent(nextState, entityId, ComponentType.TacticalDoctrine) as
+    TacticalDoctrineComponent | undefined;
+  const advancedDoctrine = advanceAlternatingFeaturePhases(turnStartDoctrine, nextState.globalTurn ?? 0);
+  if (advancedDoctrine && advancedDoctrine !== turnStartDoctrine) {
+    nextState = addComponent(nextState, entityId, advancedDoctrine);
+  }
   nextState = resetPointAllocationTurnFlags(nextState, entityId);
   nextState = expireNegativeLevelGraceIfElapsed(nextState, entityId);
   nextState = evaluateActorLightExposure(nextState, entityId, 'turn_start');
@@ -806,6 +860,77 @@ export function onDnD35eActorTurnStart(state: GameState, entityId: EntityId): Ga
 
   const actorPos = getComponent(nextState, entityId, ComponentType.Position) as PositionComponent | undefined;
   if (actorPos) {
+    const auraDoctrine = getComponent(nextState, entityId, ComponentType.TacticalDoctrine) as
+      TacticalDoctrineComponent | undefined;
+    const activeSubs = auraDoctrine?.stanceSubsumptions;
+    if (activeSubs) {
+      let auraQueued = false;
+      for (const sub of Object.values(activeSubs)) {
+        const aura = sub.burningAura;
+        if (!aura) continue;
+        const totalRolled = Math.max(1, evaluateDiceExpression(aura.damageDice).total);
+        for (const otherId of [...nextState.entities]) {
+          if (otherId === entityId) continue;
+          if (!isHostile(nextState, entityId, otherId)) continue;
+          if (getComponent(nextState, otherId, ComponentType.Death) !== undefined) continue;
+          const otherPos = getComponent(nextState, otherId, ComponentType.Position) as PositionComponent | undefined;
+          const otherFighter = getComponent(nextState, otherId, ComponentType.Fighter) as FighterComponent | undefined;
+          if (!otherPos || !otherFighter || otherFighter.hp <= 0) continue;
+          const distFt = measureDnD35Distance3DFt(
+            actorPos.x,
+            actorPos.y,
+            actorPos.z ?? 0,
+            otherPos.x,
+            otherPos.y,
+            otherPos.z ?? 0
+          );
+          if (distFt > aura.radiusFt) continue;
+          const otherDag = evaluateDnD35eEntityDAG(nextState, otherId);
+          const saveMod = otherDag?.dagResult.saves[aura.saveType] ?? 0;
+          const saveRes = resolveActorSavingThrow({
+            state: nextState,
+            entityId: otherId,
+            saveType: aura.saveType,
+            saveModifier: saveMod,
+            dc: aura.saveDc,
+            saveEffect: 'half',
+            sourceEntityId: entityId,
+            effectTags: ['fire', 'su']
+          });
+          nextState = saveRes.state;
+          const dmgTotal = saveRes.success ? Math.floor(totalRolled / 2) : totalRolled;
+          if (dmgTotal <= 0) continue;
+          if (aura.halfFireHalfUntyped) {
+            const firePart = Math.floor(dmgTotal / 2);
+            const untypedPart = dmgTotal - firePart;
+            if (firePart > 0) {
+              nextState = queueDamageInstance(nextState, otherId, {
+                amount: firePart,
+                sourceEntityId: entityId,
+                tags: ['fire', 'energy', 'su']
+              });
+            }
+            if (untypedPart > 0) {
+              nextState = queueDamageInstance(nextState, otherId, {
+                amount: untypedPart,
+                sourceEntityId: entityId,
+                tags: ['untyped', 'su']
+              });
+            }
+          } else {
+            nextState = queueDamageInstance(nextState, otherId, {
+              amount: dmgTotal,
+              sourceEntityId: entityId,
+              tags: ['fire', 'energy', 'su']
+            });
+          }
+          auraQueued = true;
+        }
+      }
+      if (auraQueued) {
+        nextState = processDnD35eDamage(nextState);
+      }
+    }
     nextState = evaluateActorTileHazardOccupation(nextState, entityId, actorPos.x, actorPos.y, { isTurnStart: true });
     nextState = evaluateActorFieldHazardDamage(nextState, entityId, 'turn_start', actorPos);
   }
@@ -1001,6 +1126,38 @@ export function onDnD35eActorMovementStep(
       nextState = addMessage(
         nextState,
         `[Stance Ended] ${moverName}'s ${stanceDef.name} ends after moving more than ${maxMoveFt} ft.`,
+        MessageLogCategory.System
+      );
+    }
+  }
+  const stepDoctrine = getComponent(nextState, entityId, ComponentType.TacticalDoctrine) as
+    TacticalDoctrineComponent | undefined;
+  const subMoveCheck = enforceStanceSubsumptionMovementCap(stepDoctrine, totalMovedThisRoundFt);
+  if (subMoveCheck.broken.length > 0 && subMoveCheck.doctrine) {
+    nextState = addComponent(nextState, entityId, subMoveCheck.doctrine);
+    const moverName = resolveEntityDisplayName(nextState, entityId, 'Creature');
+    for (const brokenSub of subMoveCheck.broken) {
+      const existingStatuses = getComponent(nextState, entityId, ComponentType.StatusEffects) as
+        StatusEffectsComponent | undefined;
+      const matchingEff = existingStatuses?.activeEffects.find((e) => e.effectId === brokenSub.statusId);
+      if (matchingEff?.sourcePath) {
+        const curDnd = getDnD35EntityData(nextState, entityId);
+        const nextMods = revokeModifiersByPathPrefix(curDnd.statModifiers ?? [], matchingEff.sourcePath);
+        const nextTempDr = (curDnd.temporaryDamageReductions ?? []).filter(
+          (d) => d.sourcePath !== matchingEff.sourcePath
+        );
+        nextState = setDnD35EntityData(nextState, entityId, {
+          ...curDnd,
+          statModifiers: nextMods,
+          ...(nextTempDr.length > 0 ? { temporaryDamageReductions: nextTempDr } : {})
+        });
+      }
+      if (brokenSub.statusId) {
+        nextState = removeStatusEffect(nextState, entityId, brokenSub.statusId);
+      }
+      nextState = addMessage(
+        nextState,
+        `[Stance Ended] ${moverName}'s ${brokenSub.overrideId.replace(/_/g, ' ')} ends after moving more than ${brokenSub.maxMoveFtPerTurn ?? 0} ft.`,
         MessageLogCategory.System
       );
     }

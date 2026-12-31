@@ -1,10 +1,12 @@
-import { getComponent } from '../../../core/ecs/ecs_core.ts';
+import { addComponent, getComponent } from '../../../core/ecs/ecs_core.ts';
 import { addMessage, MessageLogCategory } from '../../../systems/message.system.ts';
+import { getFeaturePhaseState, setFeaturePhaseState } from '../../../systems/stance.system.ts';
 import {
   ComponentType,
   type FighterComponent,
   type PositionComponent,
-  type StatusEffectsComponent
+  type StatusEffectsComponent,
+  type TacticalDoctrineComponent
 } from '../../../types/components.types.ts';
 import type { EntityId, GameState } from '../../../types/game-state.types.ts';
 import { evaluateDnD35eEntityDAG, type DnD35EntityDAGResult } from '../cartridge/dnd35e_dag_adapter.ts';
@@ -17,7 +19,9 @@ import {
 } from '../constants/protocol_keys.constants.ts';
 import { rollD20 } from '../math/dice.ts';
 import { resolveTypedModifiers } from '../modifiers/stacking_engine.ts';
+import { applyNegativeLevelsToActor } from '../progression/ledger_level_drain.ts';
 import { SIZE_METRICS } from '../spatial/grid_geometry.ts';
+import { getDnD35EntityData } from '../srd_registry.ts';
 import type { DnD35DamageType, DnD35EntityData } from '../types/dnd35e.types.ts';
 import { getDnD35SystemContent } from '../types/dnd35e_system.types.ts';
 import { resolveAttackRoll, type AttackResolutionResult } from './attack_roll.ts';
@@ -310,20 +314,29 @@ export function resolveStrikeExchangeRollPhase(params: {
     excludedSourceAttackDelta = withoutExcludedAtk - withAllAtk;
   }
 
+  const hasMutualBlindAdvantage =
+    (attackerEval.ruleOverrides ?? []).some(
+      (r) => r.ruleKey === DND35E_RULE_KEY.SelfBlindCounterBlind && r.value === true
+    ) &&
+    attackerSelfTags.includes('condition:blinded') &&
+    defenderSelfTags.includes('condition:blinded');
+  const effectiveConcealmentMissChance = hasMutualBlindAdvantage ? 0 : concealmentMissChance;
   const effectiveRollAttackBonus =
     effectiveAttackBonus +
     excludedSourceAttackDelta +
     smiteCtx.smiteAttackBonus +
     strikeBonuses.armedDeclaredAttackBonus +
     targetGrantedAtkBonus +
-    (attackBonusOffset ?? 0);
+    (attackBonusOffset ?? 0) +
+    (hasMutualBlindAdvantage ? 4 : 0);
   const effectiveFlatDamageBonus =
     (noStrengthBonus === true ? 0 : strike.strDamageBonus) +
     strike.doctrineDamageBonus +
     strike.flatDamageBonus +
     smiteCtx.smiteDamageBonus +
     targetGrantedDmgBonus +
-    marginalContextualDamageBonus;
+    marginalContextualDamageBonus +
+    (hasMutualBlindAdvantage ? 4 : 0);
   const hasBlindFight = attackerEval.hasBlindFight;
   const effectiveNonVisualMiss = nonVisualMissChance ?? 0;
   const canRerollNonVisualMissChance = smiteCtx.rerollIncorporealMissChance && isIncorporealWithoutGhostTouch;
@@ -379,7 +392,7 @@ export function resolveStrikeExchangeRollPhase(params: {
     ...(defenderEval.dagResult.fortificationPercent !== undefined
       ? { fortificationPercent: defenderEval.dagResult.fortificationPercent }
       : {}),
-    ...(concealmentMissChance > 0 ? { concealmentMissChancePercent: concealmentMissChance } : {}),
+    ...(effectiveConcealmentMissChance > 0 ? { concealmentMissChancePercent: effectiveConcealmentMissChance } : {}),
     ...(effectiveNonVisualMiss > 0 ? { nonVisualMissChancePercent: effectiveNonVisualMiss } : {}),
     ...(attackerEval.dagResult.outgoingMissChancePercent !== undefined &&
     attackerEval.dagResult.outgoingMissChancePercent > 0
@@ -669,6 +682,35 @@ export function finalizePostHitStrikeFollowup(params: {
     isLethalDamage: strike.weaponId !== 'sap',
     ...(forcedRiderSaveRoll !== undefined ? { forcedSaveRoll: forcedRiderSaveRoll } : {})
   });
+
+  if (
+    attackerSelfTags.includes('effect:on_hit_negative_level') &&
+    currentDefenderHp > 0 &&
+    !defenderSelfTags.includes('type:undead') &&
+    !defenderSelfTags.includes('type:construct')
+  ) {
+    const prevDefenderNegLevels = getDnD35EntityData(runningState, defenderId).negativeLevels ?? 0;
+    runningState = applyNegativeLevelsToActor(runningState, defenderId, prevDefenderNegLevels + 1);
+    const atkStatuses = getComponent(runningState, attackerId, ComponentType.StatusEffects) as
+      StatusEffectsComponent | undefined;
+    const trackedFeatureIds = (atkStatuses?.activeEffects ?? [])
+      .filter((e) => (e.duration > 0 || e.isPermanent === true) && e.onExpireStoredPhaseAbilityLoss !== undefined)
+      .map((e) => e.onExpireStoredPhaseAbilityLoss!.featureId);
+    if (trackedFeatureIds.length > 0) {
+      let atkDoctrine = getComponent(runningState, attackerId, ComponentType.TacticalDoctrine) as
+        TacticalDoctrineComponent | undefined;
+      for (const fid of trackedFeatureIds) {
+        const curPhase = getFeaturePhaseState(atkDoctrine, fid);
+        atkDoctrine = setFeaturePhaseState(atkDoctrine, fid, {
+          ...(curPhase ?? { phase: 'active', armedTurn: runningState.globalTurn || 0 }),
+          storedValue: (curPhase?.storedValue ?? 0) + 1
+        });
+      }
+      if (atkDoctrine) {
+        runningState = addComponent(runningState, attackerId, atkDoctrine);
+      }
+    }
+  }
 
   const hasSnatch =
     attackerEval.ruleOverrides?.some((r) => r.ruleKey === DND35E_RULE_KEY.SnatchImprovedGrab && r.value === true) ===

@@ -51,6 +51,7 @@ import {
 import { collectDeceasedArchiveEntityIds, pruneDeceasedArchiveOnSave } from '../systems/deceased_archive.system.ts';
 import { collectBountyEntityIds, pruneBountiesOnSave } from '../systems/crime.system.ts';
 import { collectGenealogyEntityIds } from '../systems/lifecycle/genealogy.system.ts';
+import { collectPendingReformationEntityIds } from '../systems/reformation.system.ts';
 import { pruneExpiredRuntimeSpeciesCompatibilityRules } from '../systems/lifecycle/reproduction.system.ts';
 import { collectDemotedDeltaEntityIds, pruneDemotedDeltasOnSave } from '../systems/macro/population_bridge.ts';
 import { pruneHouseholdsOnSave } from '../systems/social/household.system.ts';
@@ -532,7 +533,10 @@ export function serializeGameState(state: GameState): SerializedGameState {
     ...(sanitized.runtimeSpeciesCompatibilityRules && sanitized.runtimeSpeciesCompatibilityRules.length > 0
       ? { runtimeSpeciesCompatibilityRules: sanitized.runtimeSpeciesCompatibilityRules }
       : {}),
-    ...(sanitized.genealogy && Object.keys(sanitized.genealogy).length > 0 ? { genealogy: sanitized.genealogy } : {})
+    ...(sanitized.genealogy && Object.keys(sanitized.genealogy).length > 0 ? { genealogy: sanitized.genealogy } : {}),
+    ...(sanitized.pendingReformations && sanitized.pendingReformations.length > 0
+      ? { pendingReformations: sanitized.pendingReformations }
+      : {})
   };
 }
 
@@ -601,6 +605,7 @@ function computeSafeNextEntityId(
     recordId(entry.entityId);
   }
   collectGenealogyEntityIds(sState.genealogy, recordId);
+  collectPendingReformationEntityIds(sState.pendingReformations, recordId);
 
   return Math.max(sState.nextEntityId, maxId + 1);
 }
@@ -920,7 +925,10 @@ export function deserializeGameState(
     ...(sState.runtimeSpeciesCompatibilityRules && sState.runtimeSpeciesCompatibilityRules.length > 0
       ? { runtimeSpeciesCompatibilityRules: sState.runtimeSpeciesCompatibilityRules }
       : {}),
-    ...(sState.genealogy && Object.keys(sState.genealogy).length > 0 ? { genealogy: sState.genealogy } : {})
+    ...(sState.genealogy && Object.keys(sState.genealogy).length > 0 ? { genealogy: sState.genealogy } : {}),
+    ...(sState.pendingReformations && sState.pendingReformations.length > 0
+      ? { pendingReformations: sState.pendingReformations }
+      : {})
   };
 
   setTelemetryStore(stateWithoutIndex.telemetry);

@@ -58,5 +58,12 @@ export const CLASS_IDS: ReadonlyArray<string> = [
   'ronin',
   'skullclanhunter',
   'urbansavant',
-  'wonderworker'
+  'wonderworker',
+  'bloodclaw_master',
+  'bloodstorm_blade',
+  'deepstone_sentinel',
+  'eternal_blade',
+  'jade_phoenix_mage',
+  'ruby_knight_vindicator',
+  'shadow_sun_ninja'
 ];

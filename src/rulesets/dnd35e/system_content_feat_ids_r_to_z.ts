@@ -95,6 +95,7 @@ export const FEAT_IDS_R_TO_Z: ReadonlyArray<string> = [
   'tainted_fury',
   'tempting_fate',
   'thri_kreen_carapace',
+  'throw_anything',
   'tiger_blooded',
   'touch_of_golden_ice',
   'touch_of_taint',

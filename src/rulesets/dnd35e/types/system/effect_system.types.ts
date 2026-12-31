@@ -249,6 +249,7 @@ export const DnD35RuleOverrideEntrySchema = z.object({
   value: z.union([z.boolean(), z.number(), z.string(), DnD35MagicItemCasterClassOverrideSchema]),
   priority: z.number().int().default(10),
   minClassLevel: z.number().int().positive().optional(),
+  effectiveClassId: z.string().min(1).optional(),
   condition: DnD35ModifierTagConditionSchema.optional()
 });
 export type DnD35RuleOverrideEntry = z.infer<typeof DnD35RuleOverrideEntrySchema>;
@@ -456,6 +457,7 @@ export const DnD35PoolActionDescriptorSchema = z.discriminatedUnion('kind', [
     kind: z.literal('aoe_damage_burst'),
     rangeFt: z.number().int().positive(),
     damageDiePerLevel: z.string().default('d6'),
+    fixedDamageDice: z.string().optional(),
     levelSource: z.enum(['scaling_pool', 'class_level', 'character_level']).default('scaling_pool'),
     levelSourceId: z.string().optional(),
     damageType: DnD35DamageTypeSchema.default('positive'),
@@ -465,6 +467,8 @@ export const DnD35PoolActionDescriptorSchema = z.discriminatedUnion('kind', [
       .default('10_plus_level_plus_ability'),
     saveAbility: z.enum(['str', 'dex', 'con', 'int', 'wis', 'cha']).default('cha'),
     saveHalfDamage: z.boolean().default(true),
+    proneOnFail: z.boolean().optional(),
+    ignoreStability: z.boolean().optional(),
     targetCondition: DnD35ModifierTagConditionSchema.optional(),
     ignoreIncorporealMiss: z.boolean().default(true),
     subtractTargetStat: z.string().optional(),
@@ -507,8 +511,11 @@ export const DnD35PoolActionDescriptorSchema = z.discriminatedUnion('kind', [
     durationSource: z.enum(['class_level', 'fixed']).default('class_level'),
     durationSourceId: z.string().optional(),
     fixedDurationRounds: z.number().int().positive().optional(),
-    effectKind: z.enum(['damage_reduction', 'melee_damage_bonus']),
+    effectKind: z.enum(['damage_reduction', 'melee_damage_bonus', 'armed_strike_attack_and_dice']),
     valueBaseOffset: z.number().int().default(1),
+    attackBonus: z.number().int().optional(),
+    bonusDicePerSlotLevel: z.number().int().positive().optional(),
+    bonusDiceSides: z.number().int().positive().optional(),
     drBypassTags: z.array(z.string()).default(['chaotic']),
     bonusType: DnD35BonusTypeSchema.default('untyped'),
     statusId: z.string()
@@ -547,7 +554,8 @@ export const DnD35PoolActionDescriptorSchema = z.discriminatedUnion('kind', [
     modifiers: z.array(DnD35DeclarativeModifierSchema).default([]),
     ruleOverrides: z.array(DnD35RuleOverrideEntrySchema).default([]),
     grantedTags: z.array(z.string()).default([]),
-    targetMode: z.enum(['self', 'chosen_ally', 'self_or_chosen_ally']).default('self'),
+    targetMode: z.enum(['self', 'chosen_ally', 'self_or_chosen_ally', 'chosen_enemy']).default('self'),
+    excludeSourceActor: z.boolean().optional(),
     rangeFt: z.number().int().positive().default(30),
     bonusTypeByAlignment: z
       .object({
@@ -565,6 +573,26 @@ export const DnD35PoolActionDescriptorSchema = z.discriminatedUnion('kind', [
     preventReactivateIfActive: z.boolean().optional(),
     blockedBySelfTagsAny: z.array(z.string()).optional(),
     includeGrantedAbilityModInDuration: z.boolean().optional(),
+    grantedNaturalWeapons: z.array(NaturalWeaponDescriptorSchema).optional(),
+    freeMetamagicNextSpell: z
+      .object({
+        metamagicFeatId: z.string().min(1),
+        maxSpellLevel: z.number().int().min(0).max(9).optional(),
+        tradition: z.enum(['arcane', 'divine', 'any']).default('any')
+      })
+      .optional(),
+    onExpireStoredPhaseAbilityLoss: z
+      .object({
+        featureId: z.string().min(1),
+        ability: z.enum(['str', 'dex', 'con', 'int', 'wis', 'cha']),
+        harmKind: z.enum(['damage', 'drain']).default('damage'),
+        riseTemplateOnZeroId: z.string().min(1).optional(),
+        suppressRiseTemplateTags: z.array(z.string().min(1)).optional(),
+        riseDelayDice: z.string().min(1).optional(),
+        riseDelayUnit: z.enum(['rounds', 'days']).default('days'),
+        riseFactionId: z.string().min(1).optional()
+      })
+      .optional(),
     onExpireConditionId: z.string().optional(),
     onExpireDurationRounds: z.number().int().positive().optional(),
     onExpireSuppressedByTags: z.array(z.string()).optional()
@@ -830,8 +858,9 @@ export const DnD35PoolActionDescriptorSchema = z.discriminatedUnion('kind', [
     dcLevelDivisor: z.number().positive().default(1),
     dcClassId: z.string().optional(),
     dcAbility: z.enum(['str', 'dex', 'con', 'int', 'wis', 'cha']).default('wis'),
-    effectKind: z.enum(['death', 'condition']).default('death'),
+    effectKind: z.enum(['death', 'condition', 'status']).default('death'),
     conditionId: z.string().optional(),
+    statusId: z.string().optional(),
     durationRounds: z.number().int().positive().default(1),
     effectTags: z.array(z.string()).default([]),
     targetCondition: DnD35ModifierTagConditionSchema.optional()
@@ -849,6 +878,120 @@ export const DnD35PoolActionDescriptorSchema = z.discriminatedUnion('kind', [
     minPreviousHp: z.number().int().default(1),
     autoStabilize: z.boolean().default(true),
     actionCost: z.enum(['none', 'free', 'immediate']).default('immediate')
+  }),
+  z.object({
+    kind: z.literal('stance_subsumption'),
+    overrideId: z.string().min(1),
+    statusId: z.string().min(1),
+    stanceGroupId: z.string().min(1).default('martial_stance'),
+    requiredDisciplines: z.array(z.string().min(1)).default([]),
+    keepSubsumedIfTag: z.string().min(1).optional(),
+    maxMoveFtPerTurn: z.number().nonnegative().optional(),
+    optionalSpellSlotBurn: z
+      .object({
+        tradition: z.enum(['arcane', 'divine', 'any']).default('arcane'),
+        minSlotLevel: z.number().int().min(1).max(9).default(1),
+        drPerSlotLevel: z.number().int().positive().optional(),
+        maxDr: z.number().int().positive().optional(),
+        drBypassTags: z.array(z.string()).default(['evil']),
+        auraDamageDicePerSlot: z.string().optional(),
+        auraRadiusFt: z.number().int().positive().optional(),
+        durationRounds: z.number().int().positive().optional()
+      })
+      .optional(),
+    alternatingTurnPhases: z.array(z.string().min(1)).optional(),
+    grantedTags: z.array(z.string()).default([]),
+    modifiers: z.array(DnD35DeclarativeModifierSchema).default([]),
+    ruleOverrides: z.array(DnD35RuleOverrideEntrySchema).default([]),
+    actionCost: z.enum(['free', 'swift', 'immediate', 'standard']).default('swift')
+  }),
+  z.object({
+    kind: z.literal('expend_maneuver_action'),
+    payloadKind: z.enum([
+      'pouncing_dual_strike',
+      'rending_bonus_damage',
+      'grant_returning_buff',
+      'ricochet_full_attack',
+      'blade_storm_all_targets'
+    ]),
+    disciplines: z.array(z.string().min(1)).default([]),
+    maneuverTypes: z.array(z.enum(['strike', 'boost', 'counter'])).default([]),
+    statusId: z.string().optional(),
+    bonusDamageDice: z.string().optional(),
+    durationRounds: z.number().int().positive().default(1),
+    rangeFt: z.number().int().positive().default(60),
+    actionCost: z.enum(['free', 'swift', 'standard', 'full_round']).default('standard')
+  }),
+  z.object({
+    kind: z.literal('grant_extra_action'),
+    grantedActionKind: z.enum(['move', 'standard', 'full_round', 'swift']).default('swift'),
+    actionCost: z.enum(['none', 'free', 'swift']).default('free')
+  }),
+  z.object({
+    kind: z.literal('phased_touch_ability'),
+    featureId: z.string().min(1),
+    phaseOneKind: z.enum(['negative_energy_damage']).default('negative_energy_damage'),
+    phaseTwoKind: z.enum(['heal_stored_amount']).default('heal_stored_amount'),
+    baseDice: z.string().default('1d6'),
+    addAbilityMod: z.enum(['str', 'dex', 'con', 'int', 'wis', 'cha']).optional(),
+    actionCost: z.enum(['standard', 'swift', 'free']).default('standard')
+  }),
+  z.object({
+    kind: z.literal('reactive_ward_charge'),
+    featureId: z.string().min(1),
+    wardStatusId: z.string().min(1),
+    wardDurationRounds: z.number().int().positive().default(2),
+    triggerKind: z.enum(['on_energy_resist', 'on_hit_taken']).optional(),
+    triggerDamageType: z.string().min(1).optional(),
+    chargedStatusId: z.string().min(1).optional(),
+    chargedDamageDice: z.string().optional(),
+    chargedDamageType: z.string().optional(),
+    chargedRangeFt: z.number().int().positive().default(60),
+    chargedRadiusFt: z.number().int().nonnegative().default(0),
+    chargedSaveType: z.enum(['fort', 'ref', 'will']).optional(),
+    cooldownRounds: z.number().int().nonnegative().default(0),
+    actionCost: z.enum(['immediate', 'swift', 'standard', 'free']).default('swift')
+  }),
+  z.object({
+    kind: z.literal('temporary_maneuver_or_enemy_training'),
+    featureId: z.string().min(1),
+    allowedDisciplines: z.array(z.string().min(1)).default([]),
+    statusId: z.string().min(1),
+    requiredSelfTag: z.string().min(1).optional(),
+    bonusAbility: z.enum(['str', 'dex', 'con', 'int', 'wis', 'cha']).default('int'),
+    durationRounds: z.number().int().positive().default(10),
+    actionCost: z.enum(['free', 'swift', 'standard']).default('swift')
+  }),
+  z.object({
+    kind: z.literal('immolation_nova'),
+    radiusFt: z.number().int().positive().default(20),
+    damageDice: z.string().default('20d6'),
+    saveAbility: z.enum(['int', 'wis', 'cha']).default('int'),
+    baseDc: z.number().int().default(19),
+    reformationDelayDice: z.string().default('1d6'),
+    postReformStatusId: z.string().default('dazed'),
+    postReformStatusDurationTurns: z.number().int().positive().default(1),
+    clearConditionIds: z
+      .array(z.string())
+      .default(['ability_damage', 'ability_drain', 'blinded', 'deafened', 'diseased', 'paralyzed', 'poisoned']),
+    actionCost: z.enum(['standard', 'full_round']).default('standard')
+  }),
+  z.object({
+    kind: z.literal('immediate_extra_turn'),
+    requiredSelfTag: z.string().min(1).optional(),
+    preserveInitiativeOrder: z.boolean().default(true),
+    disallowDuringOwnTurn: z.boolean().default(true),
+    actionCost: z.enum(['immediate', 'free']).default('immediate')
+  }),
+  z.object({
+    kind: z.literal('create_terrain_pillar'),
+    rangeFt: z.number().int().positive().default(60),
+    tileId: z.string().min(1).default('stone_wall'),
+    durationRounds: z.number().int().positive().default(10),
+    saveDcBase: z.number().int().default(10),
+    saveAbility: z.enum(['str', 'dex', 'con', 'int', 'wis', 'cha']).default('str'),
+    proneOnFail: z.boolean().default(true),
+    actionCost: z.enum(['standard', 'swift']).default('standard')
   })
 ]);
 export type DnD35PoolActionDescriptor = z.infer<typeof DnD35PoolActionDescriptorSchema>;
@@ -2006,6 +2149,7 @@ export const DnD35ClassFeatureDetailSchema = z.object({
     .optional(),
   modifiers: z.array(DnD35DeclarativeModifierSchema).default([]),
   ruleOverrides: z.array(DnD35RuleOverrideEntrySchema).default([]),
+  classLevelStackingOverrides: z.array(DnD35ClassLevelStackingOverrideSchema).default([]),
   grantedTags: z.array(z.string()).default([]),
   grantedLanguages: z.array(z.string()).default([]),
   ageCategoryProjection: z
@@ -2030,7 +2174,8 @@ export const DnD35ClassFeatureDetailSchema = z.object({
     .object({
       targetClassId: z.string().min(1),
       offset: z.number().int().default(0),
-      minClassLevel: z.number().int().min(1).default(1)
+      minClassLevel: z.number().int().min(1).default(1),
+      stackGroupId: z.string().min(1).optional()
     })
     .optional(),
   grantsChoiceKind: z.enum(['domains', 'favored_enemy', 'combat_style', 'special_ability']).optional(),
@@ -2070,8 +2215,8 @@ export const DnD35ClassFeatureDetailSchema = z.object({
       templateIds: z.array(z.string()).default([]),
       inheritMasterBaseSaves: z.boolean().default(false),
       effectiveHdMode: z.enum(['own', 'master_total_hd']).default('own'),
-      hpFormula: z.enum(['own', 'half_master_max_hp']).default('own'),
-      respawnPolicy: z.enum(['none', 'next_dawn']).default('none'),
+      hpFormula: z.enum(['own', 'half_master_max_hp', 'equal_master_max_hp']).default('own'),
+      respawnPolicy: z.enum(['none', 'next_dawn', '1d6_rounds']).default('none'),
       grantedTags: z.array(z.string()).default([])
     })
     .optional(),

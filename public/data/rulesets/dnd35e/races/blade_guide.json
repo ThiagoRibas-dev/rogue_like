@@ -1,0 +1,81 @@
+{
+  "blade_guide": {
+    "id": "blade_guide",
+    "name": "Blade Guide",
+    "isPlayableRace": false,
+    "creatureType": "outsider",
+    "subtypes": [
+      "incorporeal"
+    ],
+    "size": "fine",
+    "baseLandSpeedFt": 0,
+    "movementModes": {
+      "land": 0,
+      "fly": 30,
+      "maneuverability": "perfect"
+    },
+    "unencumberedSpeedInHeavyArmor": false,
+    "abilityAdjustments": {
+      "str": null,
+      "dex": 0,
+      "con": 0,
+      "int": 0,
+      "wis": 0,
+      "cha": 0
+    },
+    "defaultAbilityScores": {
+      "str": null,
+      "dex": 10,
+      "con": 10,
+      "int": 10,
+      "wis": 10,
+      "cha": 10
+    },
+    "naturalArmorBonus": 0,
+    "rhdProgression": {
+      "baseHdCount": 1,
+      "saveCurveOverrides": {
+        "fortCurve": "good",
+        "refCurve": "good",
+        "willCurve": "good"
+      },
+      "tiers": []
+    },
+    "defaultClassLevels": [],
+    "levelAdjustment": 0,
+    "favoredClass": "any",
+    "bonusFeatAtFirstLevel": false,
+    "extraSkillPointsFirstLevel": 0,
+    "extraSkillPointsPerLevel": 0,
+    "energyResistances": {},
+    "immunities": [],
+    "vulnerabilities": [],
+    "conditionalModifiers": [],
+    "traitBundles": [
+      {
+        "bundleId": "blade_guide_spirit_traits",
+        "name": "Blade Guide Spirit Traits",
+        "category": "su",
+        "grantedTags": [
+          "trait:no_provoke_movement_aoo",
+          "trait:non_combatant"
+        ]
+      }
+    ],
+    "companionTags": [
+      "blade_guide"
+    ],
+    "weaponFamiliarityIds": [],
+    "automaticLanguages": [
+      "common"
+    ],
+    "naturalWeapons": [],
+    "armorBonus": 0,
+    "shieldBonus": 0,
+    "feats": [],
+    "skillRanks": {},
+    "hasPounce": false,
+    "singleActionsOnly": false,
+    "cr": 0
+  }
+}

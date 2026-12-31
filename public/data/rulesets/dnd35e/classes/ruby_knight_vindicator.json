@@ -1,0 +1,396 @@
+{
+  "ruby_knight_vindicator": {
+    "id": "ruby_knight_vindicator",
+    "name": "Ruby Knight Vindicator",
+    "sourceOrigin": "non_srd",
+    "isPrestige": true,
+    "maxLevel": 10,
+    "hitDieSides": 8,
+    "skillPointsPerLevel": 4,
+    "grantsLiteracy": true,
+    "classSkills": [
+      "balance",
+      "climb",
+      "concentration",
+      "diplomacy",
+      "hide",
+      "intimidate",
+      "jump",
+      "knowledge_religion",
+      "martial_lore",
+      "sense_motive",
+      "spellcraft",
+      "tumble"
+    ],
+    "castingMode": "none",
+    "castingTradition": "none",
+    "prerequisites": {
+      "type": "and",
+      "children": [
+        {
+          "type": "alignment_in",
+          "allowedAlignments": [
+            "LG",
+            "LN",
+            "LE"
+          ]
+        },
+        {
+          "type": "has_tag",
+          "tag": "deity:wee_jas"
+        },
+        {
+          "type": "min_skill_ranks",
+          "skillId": "hide",
+          "minRanks": 4
+        },
+        {
+          "type": "min_skill_ranks",
+          "skillId": "intimidate",
+          "minRanks": 4
+        },
+        {
+          "type": "min_skill_ranks",
+          "skillId": "knowledge_religion",
+          "minRanks": 8
+        },
+        {
+          "type": "min_scaling_pool",
+          "poolId": "turn_undead_effective_level",
+          "minValue": 1
+        },
+        {
+          "type": "min_discipline_maneuvers",
+          "discipline": "devoted_spirit",
+          "maneuverTypes": [
+            "strike"
+          ],
+          "minCount": 1
+        },
+        {
+          "type": "min_discipline_maneuvers",
+          "discipline": "devoted_spirit",
+          "maneuverTypes": [
+            "stance"
+          ],
+          "minCount": 1
+        }
+      ]
+    },
+    "initiatorProfile": {
+      "deckId": "ruby_knight_vindicator_attaches",
+      "disciplines": [
+        "devoted_spirit",
+        "shadow_hand",
+        "stone_dragon",
+        "white_raven"
+      ],
+      "fullInitiatorProgression": true,
+      "initiatorLevelMode": "full_prestige",
+      "deckMode": "attaches_to_existing",
+      "maneuversKnownByLevel": {
+        "1": 1,
+        "2": 1,
+        "3": 2,
+        "4": 2,
+        "5": 3,
+        "6": 3,
+        "7": 4,
+        "8": 4,
+        "9": 5,
+        "10": 5
+      },
+      "maneuversReadiedByLevel": {
+        "1": 0,
+        "2": 0,
+        "3": 0,
+        "4": 0,
+        "5": 1,
+        "6": 1,
+        "7": 1,
+        "8": 1,
+        "9": 1,
+        "10": 2
+      },
+      "stancesKnownByLevel": {
+        "1": 1,
+        "2": 1,
+        "3": 1,
+        "4": 1,
+        "5": 1,
+        "6": 2,
+        "7": 2,
+        "8": 2,
+        "9": 2,
+        "10": 2
+      },
+      "swapManeuverAtLevels": []
+    },
+    "featureDetails": {
+      "rkv_martial_advancement": {
+        "id": "rkv_martial_advancement",
+        "name": "Martial Advancement (Ruby Knight Vindicator)",
+        "category": "caster_advancement",
+        "description": "Adds full Initiator Level progression and Devoted Spirit/Shadow Hand/Stone Dragon/White Raven maneuvers (Tome of Battle p. 122)."
+      },
+      "rkv_divine_advancement": {
+        "id": "rkv_divine_advancement",
+        "name": "Spellcasting Advancement (Divine)",
+        "category": "caster_advancement",
+        "description": "Advances an existing divine spellcasting class at Ruby Knight Vindicator levels 2–5 and 7–10 (8/10 progression)."
+      },
+      "divine_recovery": {
+        "id": "divine_recovery",
+        "name": "Divine Recovery",
+        "category": "su",
+        "usageMode": "activated",
+        "description": "As a swift action, expend 1 Turn/Rebuke Undead attempt to recover 1 expended maneuver (immediately granted for Crusaders).",
+        "resourcePool": {
+          "poolId": "divine_recovery",
+          "maxBase": 1,
+          "unlimitedUses": true,
+          "fuelPoolTag": "turn_undead_equivalent",
+          "actionCost": "swift",
+          "poolAction": {
+            "kind": "recover_single_maneuver",
+            "focusCost": 0,
+            "ppPerManeuverLevel": 0
+          }
+        }
+      },
+      "armored_stealth": {
+        "id": "armored_stealth",
+        "name": "Armored Stealth",
+        "category": "ex",
+        "description": "Ignore armor check penalties from armor on Hide checks (Tome of Battle p. 123).",
+        "ruleOverrides": [
+          {
+            "id": "rkv_ignore_acp_hide",
+            "ruleKey": "ignore_acp_skills",
+            "value": "hide"
+          }
+        ]
+      },
+      "divine_impetus": {
+        "id": "divine_impetus",
+        "name": "Divine Impetus",
+        "category": "su",
+        "usageMode": "activated",
+        "description": "As a free action, spend 1 Turn/Rebuke Undead attempt to gain an additional swift action this round (RAW: no 1/round cap).",
+        "resourcePool": {
+          "poolId": "divine_impetus",
+          "maxBase": 1,
+          "unlimitedUses": true,
+          "fuelPoolTag": "turn_undead_equivalent",
+          "actionCost": "free",
+          "poolAction": {
+            "kind": "grant_extra_action",
+            "grantedActionKind": "swift",
+            "actionCost": "free"
+          }
+        }
+      },
+      "divine_fury": {
+        "id": "divine_fury",
+        "name": "Divine Fury",
+        "category": "su",
+        "usageMode": "activated",
+        "description": "As a free action, spend 1 Turn/Rebuke Undead attempt to gain +4 sacred (or profane if evil) attack bonus and +1d10 damage on your next strike.",
+        "resourcePool": {
+          "poolId": "divine_fury",
+          "maxBase": 1,
+          "unlimitedUses": true,
+          "fuelPoolTag": "turn_undead_equivalent",
+          "actionCost": "free",
+          "poolAction": {
+            "kind": "status_buff",
+            "statusId": "rkv_divine_fury_active",
+            "durationRounds": 1,
+            "bonusTypeByAlignment": {
+              "evil": "profane",
+              "other": "sacred"
+            },
+            "modifiers": [
+              {
+                "id": "rkv_divine_fury_attack",
+                "target": "attack",
+                "value": 4,
+                "type": "sacred",
+                "bonusTypeByAlignment": {
+                  "evil": "profane",
+                  "other": "sacred"
+                }
+              },
+              {
+                "id": "rkv_divine_fury_damage",
+                "target": "strike_damage",
+                "value": 5,
+                "type": "untyped"
+              }
+            ]
+          }
+        }
+      }
+    },
+    "progression": [
+      {
+        "level": 1,
+        "bab": 1,
+        "fortSave": 2,
+        "refSave": 0,
+        "willSave": 0,
+        "advancesSubsystems": [
+          "martial_initiator"
+        ],
+        "features": [
+          "rkv_martial_advancement"
+        ]
+      },
+      {
+        "level": 2,
+        "bab": 2,
+        "fortSave": 3,
+        "refSave": 0,
+        "willSave": 0,
+        "advancesSpellcasting": "divine",
+        "advancesSubsystems": [
+          "divine",
+          "martial_initiator"
+        ],
+        "features": [
+          "rkv_divine_advancement",
+          "rkv_martial_advancement",
+          "divine_recovery"
+        ]
+      },
+      {
+        "level": 3,
+        "bab": 3,
+        "fortSave": 3,
+        "refSave": 1,
+        "willSave": 1,
+        "advancesSpellcasting": "divine",
+        "advancesSubsystems": [
+          "divine",
+          "martial_initiator"
+        ],
+        "features": [
+          "rkv_divine_advancement",
+          "rkv_martial_advancement"
+        ]
+      },
+      {
+        "level": 4,
+        "bab": 4,
+        "fortSave": 4,
+        "refSave": 1,
+        "willSave": 1,
+        "advancesSpellcasting": "divine",
+        "advancesSubsystems": [
+          "divine",
+          "martial_initiator"
+        ],
+        "features": [
+          "rkv_divine_advancement",
+          "rkv_martial_advancement"
+        ]
+      },
+      {
+        "level": 5,
+        "bab": 5,
+        "fortSave": 4,
+        "refSave": 1,
+        "willSave": 1,
+        "advancesSpellcasting": "divine",
+        "advancesSubsystems": [
+          "divine",
+          "martial_initiator"
+        ],
+        "features": [
+          "rkv_divine_advancement",
+          "rkv_martial_advancement",
+          "armored_stealth"
+        ]
+      },
+      {
+        "level": 6,
+        "bab": 6,
+        "fortSave": 5,
+        "refSave": 2,
+        "willSave": 2,
+        "advancesSubsystems": [
+          "martial_initiator"
+        ],
+        "features": [
+          "rkv_martial_advancement"
+        ]
+      },
+      {
+        "level": 7,
+        "bab": 7,
+        "fortSave": 5,
+        "refSave": 2,
+        "willSave": 2,
+        "advancesSpellcasting": "divine",
+        "advancesSubsystems": [
+          "divine",
+          "martial_initiator"
+        ],
+        "features": [
+          "rkv_divine_advancement",
+          "rkv_martial_advancement",
+          "divine_impetus"
+        ]
+      },
+      {
+        "level": 8,
+        "bab": 8,
+        "fortSave": 6,
+        "refSave": 2,
+        "willSave": 2,
+        "advancesSpellcasting": "divine",
+        "advancesSubsystems": [
+          "divine",
+          "martial_initiator"
+        ],
+        "features": [
+          "rkv_divine_advancement",
+          "rkv_martial_advancement"
+        ]
+      },
+      {
+        "level": 9,
+        "bab": 9,
+        "fortSave": 6,
+        "refSave": 3,
+        "willSave": 3,
+        "advancesSpellcasting": "divine",
+        "advancesSubsystems": [
+          "divine",
+          "martial_initiator"
+        ],
+        "features": [
+          "rkv_divine_advancement",
+          "rkv_martial_advancement",
+          "divine_fury"
+        ]
+      },
+      {
+        "level": 10,
+        "bab": 10,
+        "fortSave": 7,
+        "refSave": 3,
+        "willSave": 3,
+        "advancesSpellcasting": "divine",
+        "advancesSubsystems": [
+          "divine",
+          "martial_initiator"
+        ],
+        "features": [
+          "rkv_divine_advancement",
+          "rkv_martial_advancement"
+        ]
+      }
+    ]
+  }
+}

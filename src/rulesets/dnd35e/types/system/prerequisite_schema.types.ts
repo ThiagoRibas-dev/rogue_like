@@ -120,6 +120,10 @@ export const PrerequisiteNodeSchema: z.ZodType<PrerequisiteNode> = z.lazy(() =>
     z.object({
       type: z.literal('min_discipline_maneuvers'),
       discipline: z.string().optional(),
+      disciplinesAny: z.array(z.string().min(1)).optional(),
+      maneuverTypes: z.array(z.enum(['strike', 'boost', 'counter', 'stance'])).optional(),
+      excludeStances: z.boolean().optional(),
+      minManeuverLevel: z.number().int().min(1).max(9).optional(),
       minCount: z.number().int().positive()
     }),
     z.object({

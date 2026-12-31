@@ -671,10 +671,12 @@ export interface DnD35CompanionEntry {
   readonly inheritMasterBaseSaves?: boolean | undefined;
   readonly effectiveHdMode?: 'own' | 'master_total_hd' | undefined;
   readonly effectiveCohortEcl?: number | undefined;
-  readonly hpFormula?: 'own' | 'half_master_max_hp' | undefined;
-  readonly respawnPolicy?: 'none' | 'next_dawn' | undefined;
+  readonly hpFormula?: 'own' | 'half_master_max_hp' | 'equal_master_max_hp' | undefined;
+  readonly respawnPolicy?: 'none' | 'next_dawn' | '1d6_rounds' | undefined;
   readonly awaitingRespawnSinceDay?: number | undefined;
   readonly awaitingRespawnSinceHour?: number | undefined;
+  readonly awaitingRespawnUntilTurn?: number | undefined;
+  readonly manifestedAwayUntilTurn?: number | undefined;
   readonly grantedTags?: ReadonlyArray<string> | undefined;
   readonly scalingSourceClassId?: string | undefined;
 }

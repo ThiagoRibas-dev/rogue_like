@@ -4,8 +4,8 @@
 
 ## 1. Executive Summary
 
-- **Ruleset files scanned:** **2029** JSON files across **21** subdirectories + **12** top-level files (`public/data/rulesets/dnd35e/`).
-- **Units evaluated:** **2701** (class `featureDetails` entries scored individually).
+- **Ruleset files scanned:** **2038** JSON files across **21** subdirectories + **12** top-level files (`public/data/rulesets/dnd35e/`).
+- **Units evaluated:** **2796** (class `featureDetails` entries scored individually).
 - **Actionable findings (raw):** **65** (**65** allowlisted deferred/narrative, **0** unallowlisted blocking)
 - **Campaigns scanned:** **5** (`default`, `dnd35e-crypt`, `megacampaign`, `realms-of-shroudgarde`, `shroudgarde`) — **34** drift records across Tiers A–C (**0** blocking Tier A + Tier C).
 
@@ -13,7 +13,7 @@
 
 | Classification | Units |
 | --- | ---: |
-| `wired` | 2517 |
+| `wired` | 2612 |
 | `prose-only` | 65 |
 | `tag-or-schema-mismatch` | 0 |
 | `missing-reference` | 0 |
@@ -33,7 +33,7 @@
 
 | Registry / File | Files | Units | `wired` | `prose-only` | `tag-or-schema-mismatch` | `missing-reference` | `intentionally-narrative` |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| `classes` | 59 | 624 | 500 | 65 | 0 | 0 | 59 |
+| `classes` | 66 | 689 | 565 | 65 | 0 | 0 | 59 |
 | `command_authority.json` | 1 | 5 | 5 | 0 | 0 | 0 | 0 |
 | `conditions` | 48 | 48 | 48 | 0 | 0 | 0 | 0 |
 | `crafting_rules.json` | 1 | 1 | 1 | 0 | 0 | 0 | 0 |
@@ -44,14 +44,14 @@
 | `domains` | 22 | 22 | 20 | 0 | 0 | 0 | 2 |
 | `effects.json` | 1 | 6 | 6 | 0 | 0 | 0 | 0 |
 | `familiars.json` | 1 | 2 | 2 | 0 | 0 | 0 | 0 |
-| `feats` | 369 | 369 | 366 | 0 | 0 | 0 | 3 |
+| `feats` | 370 | 370 | 367 | 0 | 0 | 0 | 3 |
 | `item_enhancements.json` | 1 | 38 | 38 | 0 | 0 | 0 | 0 |
 | `items` | 308 | 308 | 254 | 0 | 0 | 0 | 54 |
 | `leadership.json` | 1 | 2 | 2 | 0 | 0 | 0 | 0 |
 | `maneuvers` | 208 | 208 | 208 | 0 | 0 | 0 | 0 |
 | `poisons` | 49 | 49 | 49 | 0 | 0 | 0 | 0 |
 | `psionic_powers` | 42 | 42 | 42 | 0 | 0 | 0 | 0 |
-| `races` | 178 | 178 | 178 | 0 | 0 | 0 | 0 |
+| `races` | 179 | 179 | 179 | 0 | 0 | 0 | 0 |
 | `reincarnate_tables.json` | 1 | 1 | 1 | 0 | 0 | 0 | 0 |
 | `settlement_categories.json` | 1 | 8 | 8 | 0 | 0 | 0 | 0 |
 | `shadow_mysteries` | 3 | 3 | 3 | 0 | 0 | 0 | 0 |
@@ -61,7 +61,7 @@
 | `species_compatibility.json` | 1 | 15 | 15 | 0 | 0 | 0 | 0 |
 | `spells` | 552 | 552 | 552 | 0 | 0 | 0 | 0 |
 | `stage_tables.json` | 1 | 19 | 19 | 0 | 0 | 0 | 0 |
-| `status.json` | 1 | 15 | 15 | 0 | 0 | 0 | 0 |
+| `status.json` | 1 | 43 | 43 | 0 | 0 | 0 | 0 |
 | `subtypes` | 25 | 25 | 25 | 0 | 0 | 0 | 0 |
 | `templates` | 16 | 16 | 16 | 0 | 0 | 0 | 0 |
 | `truename_utterances` | 3 | 3 | 3 | 0 | 0 | 0 | 0 |

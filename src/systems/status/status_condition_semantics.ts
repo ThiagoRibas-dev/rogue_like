@@ -15,8 +15,11 @@ import {
   type ActiveStatusEffect,
   type ActiveStatusIllusionMask,
   type ActiveStatusDeclaredRollBonus,
+  type ActiveStatusExpireStoredPhaseAbilityLoss,
+  type ActiveStatusFreeMetamagicGrant,
   type ActiveStatusModifierEntry,
   type ActiveStatusMovementStepDamage,
+  type ActiveStatusNaturalWeaponGrant,
   type ActiveStatusOngoingBurn,
   type ActiveStatusTriggerRelease,
   type ResourceRefreshCycle,
@@ -83,6 +86,9 @@ export interface ActiveStatusEffectMetadata {
   readonly illusionMask?: ActiveStatusIllusionMask | undefined;
   readonly clearOnFullHp?: boolean | undefined;
   readonly sharedSquareAnchorEntityId?: EntityId | undefined;
+  readonly grantedNaturalWeapons?: ReadonlyArray<ActiveStatusNaturalWeaponGrant> | undefined;
+  readonly freeMetamagicNextSpell?: ActiveStatusFreeMetamagicGrant | undefined;
+  readonly onExpireStoredPhaseAbilityLoss?: ActiveStatusExpireStoredPhaseAbilityLoss | undefined;
 }
 
 /** Built-in Console condition flag semantics extended declaratively via `campaign.conditionFlags`. */

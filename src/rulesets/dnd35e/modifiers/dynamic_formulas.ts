@@ -277,22 +277,49 @@ export function resolveEffectiveStackedClassLevel(
   sysContent?: DnD35SystemContent | null
 ): number {
   let lvl = dndData.tracks.find((t) => t.trackId === baseClassId)?.levels ?? 0;
-  if (!sysContent?.feats || !dndData.feats?.length) {
+  if (!sysContent) {
     return lvl;
   }
 
   const suppressedIds = dndData.suppressedBundleIds ?? [];
   const activeOverrides: DnD35ClassLevelStackingOverride[] = [];
-  for (const rawFeatId of dndData.feats) {
-    const { baseFeatId } = parseParameterizedFeatId(rawFeatId);
-    if (suppressedIds.includes(rawFeatId) || suppressedIds.includes(baseFeatId)) continue;
-    const featDef = sysContent.feats[rawFeatId] ?? sysContent.feats[baseFeatId];
-    if (!featDef) continue;
-    if (featDef.invariantProfile && suppressedIds.includes(featDef.invariantProfile.trackId)) continue;
-    activeOverrides.push(
-      ...(featDef.classLevelStackingOverrides ?? []),
-      ...(featDef.effectBundle?.classLevelStackingOverrides ?? [])
-    );
+  if (sysContent.feats && dndData.feats?.length) {
+    for (const rawFeatId of dndData.feats) {
+      const { baseFeatId } = parseParameterizedFeatId(rawFeatId);
+      if (suppressedIds.includes(rawFeatId) || suppressedIds.includes(baseFeatId)) continue;
+      const featDef = sysContent.feats[rawFeatId] ?? sysContent.feats[baseFeatId];
+      if (!featDef) continue;
+      if (featDef.invariantProfile && suppressedIds.includes(featDef.invariantProfile.trackId)) continue;
+      activeOverrides.push(
+        ...(featDef.classLevelStackingOverrides ?? []),
+        ...(featDef.effectBundle?.classLevelStackingOverrides ?? [])
+      );
+    }
+  }
+  if (sysContent.classes) {
+    const selectedAcfs = new Set(dndData.selectedAcfs ?? []);
+    for (const track of dndData.tracks) {
+      if (track.levels <= 0) continue;
+      const classDef = sysContent.classes[track.trackId];
+      if (!classDef) continue;
+      const replacedFeatures = new Set<string>();
+      for (const acf of classDef.acfSwaps ?? []) {
+        if (selectedAcfs.has(acf.acfId)) {
+          replacedFeatures.add(acf.replacesFeature);
+          for (const rep of acf.alsoReplacesFeatures) replacedFeatures.add(rep);
+        }
+      }
+      for (const lvlRow of classDef.progression) {
+        if (lvlRow.level > track.levels) continue;
+        for (const fId of lvlRow.features) {
+          if (suppressedIds.includes(fId) || replacedFeatures.has(fId)) continue;
+          const detail = classDef.featureDetails[fId];
+          if (!detail?.classLevelStackingOverrides?.length) continue;
+          if (detail.invariantProfile && suppressedIds.includes(detail.invariantProfile.trackId)) continue;
+          activeOverrides.push(...detail.classLevelStackingOverrides);
+        }
+      }
+    }
   }
   if (activeOverrides.length === 0) {
     return lvl;

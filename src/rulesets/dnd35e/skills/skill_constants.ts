@@ -135,6 +135,8 @@ export interface SkillCheckParams {
   readonly forcedNaturalRoll?: number;
   readonly allowTake10UnderStress?: boolean | undefined;
   readonly minSkillRanksFloor?: number | undefined;
+  readonly ruleOverrides?: ReadonlyArray<{ readonly ruleKey: string; readonly value: unknown }> | undefined;
+  readonly skillRankFloors?: Readonly<Record<string, number>> | undefined;
   readonly context?: StatQueryContext | undefined;
 }
 

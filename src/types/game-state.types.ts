@@ -552,6 +552,32 @@ export interface GameState {
   readonly runtimeSpeciesCompatibilityRules?: ReadonlyArray<RuntimeSpeciesCompatibilityRuleEntry> | undefined;
   /** Immutable biological parentage DAG persisting across death, unloading, and severed social bonds (`Task 222.6`). */
   readonly genealogy?: Readonly<Record<string, GenealogyRecord>> | undefined;
+  /** Ruleset-agnostic queue of destroyed/banished actors awaiting scheduled reformation or undead rise. */
+  readonly pendingReformations?: ReadonlyArray<PendingReformationRecord> | undefined;
+}
+
+/**
+ * Serializable record representing a temporarily destroyed/banished actor awaiting scheduled
+ * reformation (e.g. self-reformation after immolation) or delayed template-conversion rise.
+ */
+export interface PendingReformationRecord {
+  readonly reformationId: string;
+  readonly entityId: EntityId;
+  readonly areaId: string;
+  readonly x: number;
+  readonly y: number;
+  readonly z?: number | undefined;
+  readonly reformsAtTurn: number;
+  readonly kind: 'self_reformation' | 'undead_rise';
+  readonly restoreFullHp?: boolean | undefined;
+  readonly clearConditionIds?: ReadonlyArray<string> | undefined;
+  readonly postReformStatusId?: string | undefined;
+  readonly postReformStatusDurationTurns?: number | undefined;
+  readonly applyTemplateId?: string | undefined;
+  readonly suppressTemplateTags?: ReadonlyArray<string> | undefined;
+  readonly setFactionId?: string | undefined;
+  readonly setAlignment?: string | undefined;
+  readonly logMessage?: string | undefined;
 }
 
 /**
@@ -655,4 +681,5 @@ export interface SerializedGameState {
   readonly lineageHistory?: ReadonlyArray<LegacyLineageEntry> | undefined;
   readonly runtimeSpeciesCompatibilityRules?: ReadonlyArray<RuntimeSpeciesCompatibilityRuleEntry> | undefined;
   readonly genealogy?: Readonly<Record<string, GenealogyRecord>> | undefined;
+  readonly pendingReformations?: ReadonlyArray<PendingReformationRecord> | undefined;
 }

@@ -6768,6 +6768,44 @@
       "Never mutate pool charges or action budgets inside individual PoolActionUnit handlers; rely on pool_ability_resolver's runValidatedAction commit phase."
     ]
   },
+  "src/rulesets/dnd35e/combat/pool_actions/pool_units_tob_prc.ts": {
+    "domain": "D&D 3.5e: Layer 5 — Combat, Maneuvers & Damage",
+    "tier": "tier2_cartridge",
+    "responsibility": "Self-contained polymorphic PoolActionUnit implementations for stance subsumption, maneuver-fuel actions, extra action grants, phased touch abilities, reactive ward charges, temporary maneuver/enemy training, immolation reformation novas, immediate extra turns, and temporary terrain pillars.",
+    "canonicalEntryPoints": [
+      "stanceSubsumptionUnit",
+      "expendManeuverActionUnit",
+      "grantExtraActionUnit",
+      "phasedTouchAbilityUnit",
+      "reactiveWardChargeUnit",
+      "temporaryManeuverOrEnemyTrainingUnit",
+      "immolationNovaUnit",
+      "immediateExtraTurnUnit",
+      "createTerrainPillarUnit"
+    ],
+    "ownershipBoundary": {
+      "includes": "Validate/execute handlers for generic pool actions introduced for Tome of Battle prestige classes.",
+      "excludes": "Content-ID branches or direct resource-pool deduction outside pool_ability_resolver."
+    },
+    "antiPatterns": [
+      "Never commit resource charges or action budgets inside execute; compose onto Tier 1 stance/reformation/construction primitives."
+    ]
+  },
+  "src/rulesets/dnd35e/progression/effective_class_levels.ts": {
+    "domain": "D&D 3.5e: Layer 3 — Progression & Character Builder",
+    "tier": "tier2_cartridge",
+    "responsibility": "Canonical SPOC computing effective class levels for prerequisite evaluation with stackGroupId deduplication.",
+    "canonicalEntryPoints": [
+      "computeEffectiveClassLevelsForPrereqs"
+    ],
+    "ownershipBoundary": {
+      "includes": "Summing base class tracks and grouping effectiveClassLevelContribution entries by (targetClassId, stackGroupId).",
+      "excludes": "Modifier/ruleOverride dynamic formula resolution (owned by modifiers/dynamic_formulas.ts)."
+    },
+    "antiPatterns": [
+      "Never duplicate effectiveClassLevelContribution loops across builder prerequisite contexts."
+    ]
+  },
   "src/rulesets/dnd35e/combat/pool_actions/pool_units_buffs_healing.ts": {
     "domain": "D&D 3.5e: Layer 5 — Combat, Maneuvers & Damage",
     "tier": "tier2_cartridge",

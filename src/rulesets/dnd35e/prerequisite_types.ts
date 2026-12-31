@@ -85,6 +85,10 @@ export type PrerequisiteNode =
   | {
       readonly type: 'min_discipline_maneuvers';
       readonly discipline?: string | undefined;
+      readonly disciplinesAny?: ReadonlyArray<string> | undefined;
+      readonly maneuverTypes?: ReadonlyArray<'strike' | 'boost' | 'counter' | 'stance'> | undefined;
+      readonly excludeStances?: boolean | undefined;
+      readonly minManeuverLevel?: number | undefined;
       readonly minCount: number;
     }
   | {
@@ -165,6 +169,14 @@ export interface PrerequisiteEvalContext {
   readonly targetId?: string | undefined;
   readonly initiatorLevel?: number | undefined;
   readonly knownManeuverCountByDiscipline?: Readonly<Record<string, number>> | undefined;
+  readonly knownManeuverEntries?:
+    | ReadonlyArray<{
+        readonly id: string;
+        readonly discipline: string;
+        readonly maneuverType: string;
+        readonly level: number;
+      }>
+    | undefined;
   readonly tacticalDeckPolicies?: ReadonlyArray<DnD35InitiatorRecoveryMode> | undefined;
   readonly movementSpeedsFt?:
     Readonly<Partial<Record<'land' | 'fly' | 'swim' | 'climb' | 'burrow', number>>> | undefined;

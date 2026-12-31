@@ -1,3 +1,4 @@
+import { DND35E_RULE_KEY } from '../constants/protocol_keys.constants.ts';
 import { buildConditionStatModifiers } from '../combat/condition_registry.ts';
 import { computeAbilityModifier, computeEffectiveAbilityScore } from '../abilities.ts';
 import { dndFloor } from '../math/multipliers.ts';
@@ -182,9 +183,71 @@ export interface ResolveActorSkillsSnapshotParams {
   readonly conditions?: ReadonlyArray<string> | undefined;
   readonly armorCheckPenalty?: number | undefined;
   readonly minSkillRanksFloor?: number | undefined;
+  readonly ruleOverrides?: ReadonlyArray<{ readonly ruleKey: string; readonly value: unknown }> | undefined;
+  readonly skillRankFloors?: Readonly<Record<string, number>> | undefined;
   readonly skillRegistry?: Readonly<Record<string, DnD35SkillDefinition>> | undefined;
   readonly conditionRegistry?: Readonly<Record<string, DnD35ConditionDefinition>> | undefined;
   readonly context?: StatQueryContext | undefined;
+}
+
+/**
+ * Shared SPOC helper computing effective Armor Check Penalty applied to `skillId`,
+ * honoring declarative `ignore_acp_skills` rule overrides (e.g. *Armored Stealth*).
+ */
+export function resolveEffectiveSkillAcp(
+  skillId: string,
+  armorCheckPenalty: number,
+  acpMultiplier: number,
+  ruleOverrides?: ReadonlyArray<{ readonly ruleKey: string; readonly value: unknown }>
+): number {
+  if (acpMultiplier <= 0 || armorCheckPenalty === 0) return 0;
+  if (ruleOverrides) {
+    for (const ro of ruleOverrides) {
+      if (ro.ruleKey !== DND35E_RULE_KEY.IgnoreAcpSkills) continue;
+      if (ro.value === skillId || ro.value === '*' || ro.value === true) return 0;
+    }
+  }
+  return -Math.abs(armorCheckPenalty) * acpMultiplier;
+}
+
+/**
+ * Shared SPOC helper determining whether `skillId` may be attempted untrained despite `trainedOnly: true`,
+ * honoring declarative `allow_untrained_skill_prefixes` rule overrides (e.g. *Rite of Waking*).
+ */
+export function isSkillUntrainedAllowed(
+  skillId: string,
+  trainedOnly: boolean,
+  wholeRanks: number,
+  ruleOverrides?: ReadonlyArray<{ readonly ruleKey: string; readonly value: unknown }>
+): boolean {
+  if (!trainedOnly || wholeRanks >= 1) return true;
+  if (!ruleOverrides) return false;
+  for (const ro of ruleOverrides) {
+    if (ro.ruleKey !== DND35E_RULE_KEY.AllowUntrainedSkillPrefixes || typeof ro.value !== 'string') continue;
+    if (skillId.startsWith(ro.value) || ro.value === '*') return true;
+  }
+  return false;
+}
+
+/**
+ * Shared SPOC helper resolving effective whole ranks for `skillId`, taking the max of raw ranks,
+ * global `minSkillRanksFloor` (e.g. Bardic Knack), and per-skill `skillRankFloors` (e.g. *Eternal Knowledge*).
+ */
+export function resolveEffectiveSkillRankFloor(
+  skillId: string,
+  rawRanks: number,
+  minSkillRanksFloor?: number,
+  skillRankFloors?: Readonly<Record<string, number>>
+): number {
+  let effective = rawRanks;
+  if (minSkillRanksFloor !== undefined && minSkillRanksFloor > 0) {
+    effective = Math.max(effective, minSkillRanksFloor);
+  }
+  const perSkillFloor = skillRankFloors?.[skillId];
+  if (perSkillFloor !== undefined && perSkillFloor > 0) {
+    effective = Math.max(effective, perSkillFloor);
+  }
+  return dndFloor(Math.max(0, effective));
 }
 
 /**
@@ -204,6 +267,8 @@ export function resolveActorSkillsSnapshot(
     conditions = [],
     armorCheckPenalty = 0,
     minSkillRanksFloor,
+    ruleOverrides,
+    skillRankFloors,
     skillRegistry = {},
     conditionRegistry,
     context
@@ -239,15 +304,13 @@ export function resolveActorSkillsSnapshot(
   for (const skillId of allSkillIds) {
     const def = skillRegistry[skillId];
     const rawRanks = skillRanks[skillId] ?? 0;
-    const flooredInput =
-      minSkillRanksFloor !== undefined && minSkillRanksFloor > 0 ? Math.max(rawRanks, minSkillRanksFloor) : rawRanks;
-    const effectiveRanks = dndFloor(Math.max(0, flooredInput));
+    const effectiveRanks = resolveEffectiveSkillRankFloor(skillId, rawRanks, minSkillRanksFloor, skillRankFloors);
     const baseKeyAbility: AbilityId = def?.keyAbility ?? 'int';
     const keyAbility: AbilityId = skillId === 'concentration' && isConNonability ? 'cha' : baseKeyAbility;
     const keyAbilityModifier = effectiveAbilityModifiers[keyAbility] ?? 0;
     const synergyBonus = computeSkillSynergyBonus(def?.synergyFromSkills ?? [], skillRanks);
     const acpMultiplier = def?.acpMultiplier ?? 0;
-    const acpApplied = -Math.abs(armorCheckPenalty) * acpMultiplier;
+    const acpApplied = resolveEffectiveSkillAcp(skillId, armorCheckPenalty, acpMultiplier, ruleOverrides);
 
     const specificMods = statModifiers.filter((m) => isSpecificSkillTarget(m.targetStat, skillId));
     const specificCondMods = missingConditionMods.filter((m) => isSpecificSkillTarget(m.targetStat, skillId));

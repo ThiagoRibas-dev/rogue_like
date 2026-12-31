@@ -75,6 +75,32 @@
                 "load:light"
               ]
             }
+          },
+          {
+            "id": "monk_unarmored_level_ac",
+            "target": "ac",
+            "value": 0,
+            "sameSourceStackKey": "monk_unarmored_ac_level_bonus",
+            "valueFormula": {
+              "kind": "level_matrix",
+              "source": "class_level",
+              "sourceId": "monk",
+              "valuesByLevel": {
+                "1": 0,
+                "5": 1,
+                "10": 2,
+                "15": 3,
+                "20": 4
+              }
+            },
+            "type": "untyped",
+            "condition": {
+              "selfTagsAll": [
+                "armor:none",
+                "shield:none",
+                "load:light"
+              ]
+            }
           }
         ]
       },
@@ -165,6 +191,7 @@
             "id": "monk_unarmed_base_medium_dice_4",
             "ruleKey": "unarmed_base_medium_dice",
             "value": "1d8",
+            "effectiveClassId": "monk",
             "minClassLevel": 4,
             "priority": 20
           },
@@ -172,6 +199,7 @@
             "id": "monk_unarmed_base_medium_dice_8",
             "ruleKey": "unarmed_base_medium_dice",
             "value": "1d10",
+            "effectiveClassId": "monk",
             "minClassLevel": 8,
             "priority": 30
           },
@@ -179,6 +207,7 @@
             "id": "monk_unarmed_base_medium_dice_12",
             "ruleKey": "unarmed_base_medium_dice",
             "value": "2d6",
+            "effectiveClassId": "monk",
             "minClassLevel": 12,
             "priority": 40
           },
@@ -186,6 +215,7 @@
             "id": "monk_unarmed_base_medium_dice_16",
             "ruleKey": "unarmed_base_medium_dice",
             "value": "2d8",
+            "effectiveClassId": "monk",
             "minClassLevel": 16,
             "priority": 50
           },
@@ -193,6 +223,7 @@
             "id": "monk_unarmed_base_medium_dice_20",
             "ruleKey": "unarmed_base_medium_dice",
             "value": "2d10",
+            "effectiveClassId": "monk",
             "minClassLevel": 20,
             "priority": 60
           }
@@ -459,6 +490,7 @@
             "id": "monk_ac_lvl5",
             "target": "ac",
             "value": 1,
+            "sameSourceStackKey": "monk_unarmored_ac_level_bonus",
             "type": "untyped",
             "condition": {
               "selfTagsAll": [
@@ -585,7 +617,8 @@
           {
             "id": "monk_ac_lvl10",
             "target": "ac",
-            "value": 1,
+            "value": 2,
+            "sameSourceStackKey": "monk_unarmored_ac_level_bonus",
             "type": "untyped",
             "condition": {
               "selfTagsAll": [
@@ -738,7 +771,8 @@
           {
             "id": "monk_ac_lvl15",
             "target": "ac",
-            "value": 1,
+            "value": 3,
+            "sameSourceStackKey": "monk_unarmored_ac_level_bonus",
             "type": "untyped",
             "condition": {
               "selfTagsAll": [
@@ -866,7 +900,8 @@
           {
             "id": "monk_ac_lvl20",
             "target": "ac",
-            "value": 1,
+            "value": 4,
+            "sameSourceStackKey": "monk_unarmored_ac_level_bonus",
             "type": "untyped",
             "condition": {
               "selfTagsAll": [

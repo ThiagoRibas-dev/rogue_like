@@ -1,6 +1,7 @@
 import { addComponent, createEntity, getComponent } from '../../../core/ecs/ecs_core.ts';
 import { addMessage, MessageLogCategory } from '../../../systems/message.system.ts';
 import { canUseTriggeredReactionThisRound, incrementTriggeredReactionUse } from '../../../systems/stance.system.ts';
+import { applyStatusEffect } from '../../../systems/status/status_apply.ts';
 import { rng } from '../../../core/rng.ts';
 import {
   ComponentType,
@@ -164,6 +165,9 @@ export function resolveDnD35eRangedAttack(
     readonly useManyshot?: boolean | undefined;
     readonly shotOnTheRunMove?:
       { readonly movedBeforeFt: number; readonly moveAfterFt: number; readonly maxSpeedFt: number } | undefined;
+    readonly extraAttackBonus?: number | undefined;
+    readonly extraFlatDamage?: number | undefined;
+    readonly extraDamageDice?: string | undefined;
   }
 ): DnD35eRangedAttackResult {
   const makeAbortResult = (
@@ -429,7 +433,12 @@ export function resolveDnD35eRangedAttack(
 
   const strMod = attackerEval.dagResult.effectiveAbilityModifiers.str;
   const dexMod = attackerEval.dagResult.effectiveAbilityModifiers.dex;
-  const baseRangedAttackBonus = attackerEval.dagResult.attackBonus - strMod + dexMod;
+  const treatThrownAsMelee =
+    options.weaponCategory === 'thrown' &&
+    rules.some((r) => r.ruleKey === DND35E_RULE_KEY.TreatThrownAsMelee && r.value === true);
+  const baseRangedAttackBonus = treatThrownAsMelee
+    ? attackerEval.dagResult.attackBonus
+    : attackerEval.dagResult.attackBonus - strMod + dexMod;
   const pbsBonus = isPointBlank ? pointBlankRuleBonus : 0;
   const rawMountedPenalty =
     options.mountMoveState === 'run'
@@ -444,7 +453,9 @@ export function resolveDnD35eRangedAttack(
 
   let effectiveStrDamageBonus = 0;
   if (options.weaponCategory === 'thrown') {
-    effectiveStrDamageBonus = strMod;
+    const isTwoHandedThrown =
+      treatThrownAsMelee && attackerEval.resolvedWeapons?.primaryWeapon.handedness === 'two_handed';
+    effectiveStrDamageBonus = isTwoHandedThrown ? Math.floor(strMod * 1.5) : strMod;
   } else if (options.weaponCategory === 'projectile') {
     if (strMod < 0) {
       effectiveStrDamageBonus = strMod;
@@ -542,9 +553,13 @@ export function resolveDnD35eRangedAttack(
     firingIntoMeleePenalty +
     mountedAttackPenalty +
     strikeBonuses.targetGrantedAttackBonus +
-    initialUnseenStatus.unseenAttackBonus;
+    initialUnseenStatus.unseenAttackBonus +
+    (options.extraAttackBonus ?? 0);
   const flatRangedDamageBonus =
-    pbsBonus + (attackerEval.dagResult.damageBonus - strMod) + strikeBonuses.targetGrantedDamageBonus;
+    pbsBonus +
+    (attackerEval.dagResult.damageBonus - strMod) +
+    strikeBonuses.targetGrantedDamageBonus +
+    (options.extraFlatDamage ?? 0);
   const armedBonusValue = strikeBonuses.armedDeclaredAttackBonus;
   const effectiveAttackBonus = totalAttackBonus + armedBonusValue;
   const baseTargetAC = defenderEval.dagResult.acBreakdown.fullAC + effectiveCoverAcBonus;
@@ -565,9 +580,13 @@ export function resolveDnD35eRangedAttack(
           defenderEval
         })
       : initialUnseenStatus;
+  const hasImmediateReturn =
+    options.weaponCategory === 'thrown' &&
+    (rules.some((r) => r.ruleKey === DND35E_RULE_KEY.ImmediateThrownReturn && r.value === true) ||
+      attackerEval.selfTags.includes('effect:grant_returning'));
   const weaponReturned =
     options.weaponCategory === 'thrown' &&
-    (options.returning ?? attackerEval.resolvedWeapons?.primaryWeapon.isReturning === true);
+    (hasImmediateReturn || options.returning || attackerEval.resolvedWeapons?.primaryWeapon.isReturning === true);
 
   let remainingAmmoCounter = effectiveAmmoRemaining;
   let shotsFired = 0;
@@ -732,6 +751,9 @@ export function resolveDnD35eRangedAttack(
     if (shotHit && canApplyRangedPrecision && shotIdx === 0) {
       precisionBonus = Math.max(0, evaluateDiceExpression(`${rangedPrecisionPoolDice}d8`).total);
       rangedPrecisionDiceUsed = rangedPrecisionPoolDice;
+    }
+    if (shotHit && options.extraDamageDice) {
+      precisionBonus += Math.max(0, evaluateDiceExpression(options.extraDamageDice).total);
     }
     let sneakAttackBonus = 0;
     if (shotHit && sneakDiceCount > 0 && isPointBlank) {
@@ -919,6 +941,19 @@ export function resolveDnD35eRangedAttack(
     if (remainingAmmoCounter !== undefined && (!weaponReturned || shotSnatched)) {
       remainingAmmoCounter = Math.max(0, remainingAmmoCounter - arrowsThisShot);
     }
+  }
+
+  if (
+    options.weaponCategory === 'thrown' &&
+    hitsCount > 0 &&
+    attackerEval.selfTags.includes('effect:blood_rain_stance')
+  ) {
+    nextState = applyStatusEffect(nextState, effectiveDefenderId, 'bsb_blood_rain_bleed', 100, attackerId, undefined, {
+      displayName: 'Blood Rain Bleed',
+      isPermanent: true,
+      polarity: 'debuff',
+      grantedTags: ['effect:clears_on_heal']
+    });
   }
 
   if (shotsFired > 0) {

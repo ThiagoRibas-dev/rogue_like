@@ -54,7 +54,7 @@ describe('Milestone 235 — Content-Parity Scanner & Baseline Report', () => {
     expect(audit.baseline.schemaVersion).toBe(1);
     expect(audit.baseline.rulesetDirCount).toBe(21);
     expect(audit.baseline.rulesetTopLevelCount).toBe(12);
-    expect(audit.baseline.rulesetFilesScanned).toBe(2029);
+    expect(audit.baseline.rulesetFilesScanned).toBe(2038);
     expect(audit.baseline.campaignsScanned).toEqual([
       'default',
       'dnd35e-crypt',

@@ -162,7 +162,8 @@
         "effectiveClassLevelContribution": {
           "targetClassId": "fighter",
           "offset": -2,
-          "minClassLevel": 3
+          "minClassLevel": 3,
+          "stackGroupId": "weapon_aptitude_fighter"
         }
       },
       "uncanny_dodge": {

@@ -59,6 +59,7 @@ export const OPEN_DYNAMIC_TAG_PREFIXES: ReadonlySet<string> = new Set<string>([
   'class:',
   'class_selection:',
   'classification:',
+  'companion:',
   'companion_ability:',
   'component:',
   'condition:',

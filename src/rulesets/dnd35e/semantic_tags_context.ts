@@ -52,6 +52,8 @@ export interface SituationalTagContext {
   readonly environmentContextTags?: ReadonlyArray<string> | undefined;
   readonly hasAdjacentAlly?: boolean | undefined;
   readonly inAntimagicField?: boolean | undefined;
+  /** Live alive companion entity IDs in the current area (used to verify companion:<id>:active). */
+  readonly liveAliveCompanionEntityIds?: ReadonlySet<number> | undefined;
 }
 
 /**
@@ -366,6 +368,20 @@ export function resolveEntitySituationalTagContext(
     }
   }
 
+  let liveAliveCompanionEntityIds: Set<number> | undefined;
+  if ((dndData.companions?.length ?? 0) > 0) {
+    liveAliveCompanionEntityIds = new Set<number>();
+    for (const comp of dndData.companions ?? []) {
+      if (comp.entityId === undefined) continue;
+      const cid = comp.entityId as EntityId;
+      const cFighter = getComponent(state, cid, ComponentType.Fighter) as FighterComponent | undefined;
+      const cDead = getComponent(state, cid, ComponentType.Death) !== undefined;
+      if (state.entities.includes(cid) && cFighter !== undefined && cFighter.hp > 0 && !cDead) {
+        liveAliveCompanionEntityIds.add(comp.entityId);
+      }
+    }
+  }
+
   return {
     armorCategory,
     hasShield,
@@ -381,6 +397,7 @@ export function resolveEntitySituationalTagContext(
     ...(activeStatusGrantedTags.length > 0 ? { activeStatusGrantedTags } : {}),
     ...(activePoolIds.length > 0 ? { activePoolIds } : {}),
     ...(hasAdjacentAlly ? { hasAdjacentAlly: true } : {}),
-    ...(inAntimagicField ? { inAntimagicField: true } : {})
+    ...(inAntimagicField ? { inAntimagicField: true } : {}),
+    ...(liveAliveCompanionEntityIds !== undefined ? { liveAliveCompanionEntityIds } : {})
   };
 }

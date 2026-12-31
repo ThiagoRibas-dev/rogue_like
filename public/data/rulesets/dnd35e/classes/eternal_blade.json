@@ -1,0 +1,477 @@
+{
+  "eternal_blade": {
+    "id": "eternal_blade",
+    "name": "Eternal Blade",
+    "sourceOrigin": "non_srd",
+    "isPrestige": true,
+    "maxLevel": 10,
+    "hitDieSides": 10,
+    "skillPointsPerLevel": 2,
+    "grantsLiteracy": true,
+    "classSkills": [
+      "balance",
+      "concentration",
+      "craft",
+      "diplomacy",
+      "intimidate",
+      "jump",
+      "knowledge_history",
+      "martial_lore",
+      "ride",
+      "sense_motive",
+      "tumble"
+    ],
+    "castingMode": "none",
+    "castingTradition": "none",
+    "prerequisites": {
+      "type": "and",
+      "children": [
+        {
+          "type": "race_in",
+          "allowedRaces": [
+            "elf",
+            "drow",
+            "fire_elf",
+            "arctic_elf",
+            "desert_elf",
+            "jungle_elf",
+            "ua_aquatic_elf"
+          ]
+        },
+        {
+          "type": "min_bab",
+          "minBab": 10
+        },
+        {
+          "type": "has_feat",
+          "featId": "weapon_focus"
+        },
+        {
+          "type": "min_discipline_maneuvers",
+          "disciplinesAny": [
+            "devoted_spirit",
+            "diamond_mind"
+          ],
+          "minCount": 2
+        }
+      ]
+    },
+    "initiatorProfile": {
+      "deckId": "eternal_blade_attaches",
+      "disciplines": [
+        "devoted_spirit",
+        "diamond_mind"
+      ],
+      "fullInitiatorProgression": true,
+      "initiatorLevelMode": "full_prestige",
+      "deckMode": "attaches_to_existing",
+      "maneuversKnownByLevel": {
+        "1": 1,
+        "2": 1,
+        "3": 2,
+        "4": 2,
+        "5": 3,
+        "6": 3,
+        "7": 4,
+        "8": 4,
+        "9": 5,
+        "10": 5
+      },
+      "maneuversReadiedByLevel": {
+        "1": 0,
+        "2": 0,
+        "3": 1,
+        "4": 1,
+        "5": 1,
+        "6": 2,
+        "7": 2,
+        "8": 2,
+        "9": 3,
+        "10": 3
+      },
+      "stancesKnownByLevel": {
+        "1": 0,
+        "2": 0,
+        "3": 0,
+        "4": 1,
+        "5": 1,
+        "6": 1,
+        "7": 1,
+        "8": 1,
+        "9": 1,
+        "10": 1
+      },
+      "swapManeuverAtLevels": []
+    },
+    "featureDetails": {
+      "eb_martial_advancement": {
+        "id": "eb_martial_advancement",
+        "name": "Martial Advancement (Eternal Blade)",
+        "category": "caster_advancement",
+        "description": "Adds full Initiator Level progression and Devoted Spirit/Diamond Mind maneuvers attached to an existing initiator class (Tome of Battle p. 109)."
+      },
+      "eb_blade_guide": {
+        "id": "eb_blade_guide",
+        "name": "Blade Guide",
+        "category": "su",
+        "description": "Summon an incorporeal Fine ancestral spirit companion (HP equal to master max HP, AC 18, Fly 30 ft perfect, inherits master base saves; respawns in 1d6 rounds if destroyed).",
+        "companionGrant": {
+          "id": "eb_blade_guide",
+          "raceId": "blade_guide",
+          "name": "Blade Guide",
+          "tags": [
+            "blade_guide",
+            "spirit"
+          ],
+          "templateIds": [],
+          "inheritMasterBaseSaves": true,
+          "effectiveHdMode": "master_total_hd",
+          "hpFormula": "equal_master_max_hp",
+          "respawnPolicy": "1d6_rounds",
+          "grantedTags": [
+            "trait:no_provoke_movement_aoo",
+            "trait:non_combatant"
+          ]
+        }
+      },
+      "eternal_training": {
+        "id": "eternal_training",
+        "name": "Eternal Training",
+        "category": "ex",
+        "usageMode": "activated",
+        "description": "1/encounter (1/2/3/4/5 per day at levels 1/3/5/7/9), while Blade Guide is active, gain +Int insight attack/damage vs chosen foe type OR temporarily unlock a Diamond Mind or Devoted Spirit maneuver.",
+        "resourcePool": {
+          "poolId": "eternal_training",
+          "maxBase": 0,
+          "maxByClassLevel": {
+            "1": 1,
+            "2": 1,
+            "3": 2,
+            "4": 2,
+            "5": 3,
+            "6": 3,
+            "7": 4,
+            "8": 4,
+            "9": 5,
+            "10": 5
+          },
+          "refreshCycle": "daily",
+          "actionCost": "swift",
+          "poolAction": {
+            "kind": "temporary_maneuver_or_enemy_training",
+            "featureId": "eternal_training",
+            "allowedDisciplines": [
+              "diamond_mind",
+              "devoted_spirit"
+            ],
+            "statusId": "eb_eternal_training_active",
+            "requiredSelfTag": "companion:eb_blade_guide:active",
+            "bonusAbility": "int",
+            "durationRounds": 10,
+            "actionCost": "swift"
+          }
+        }
+      },
+      "guided_strike": {
+        "id": "guided_strike",
+        "name": "Guided Strike",
+        "category": "ex",
+        "usageMode": "activated",
+        "description": "As a swift action while Blade Guide is active, ignore all Damage Reduction for the rest of the turn.",
+        "resourcePool": {
+          "poolId": "guided_strike",
+          "maxBase": 1,
+          "unlimitedUses": true,
+          "actionCost": "swift",
+          "poolAction": {
+            "kind": "status_buff",
+            "statusId": "eb_guided_strike_active",
+            "durationRounds": 1,
+            "ruleOverrides": [
+              {
+                "id": "eb_guided_strike_ignore_dr",
+                "ruleKey": "ignore_all_dr",
+                "value": true,
+                "condition": {
+                  "selfTagsAll": [
+                    "companion:eb_blade_guide:active"
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      },
+      "armored_uncanny_dodge": {
+        "id": "armored_uncanny_dodge",
+        "name": "Armored Uncanny Dodge",
+        "category": "ex",
+        "description": "While Blade Guide is active, retain Uncanny Dodge (or Improved Uncanny Dodge) even in medium or heavy armor.",
+        "grantedTags": [
+          "feature:uncanny_dodge"
+        ],
+        "upgradeOnDuplicateFeatureId": "improved_uncanny_dodge",
+        "ruleOverrides": [
+          {
+            "id": "eb_armored_ud_rule",
+            "ruleKey": "ignore_armor_for_uncanny_dodge",
+            "value": true,
+            "condition": {
+              "selfTagsAll": [
+                "companion:eb_blade_guide:active"
+              ]
+            }
+          }
+        ]
+      },
+      "eternal_knowledge": {
+        "id": "eternal_knowledge",
+        "name": "Eternal Knowledge",
+        "category": "ex",
+        "description": "While Blade Guide is active, treat selected Knowledge skills as having rank floor equal to your Eternal Blade class level.",
+        "ruleOverrides": [
+          {
+            "id": "eb_eternal_knowledge_floor",
+            "ruleKey": "skill_floor_by_class_level",
+            "value": "knowledge_*:eternal_blade",
+            "condition": {
+              "selfTagsAll": [
+                "companion:eb_blade_guide:active"
+              ]
+            }
+          }
+        ]
+      },
+      "defensive_insight": {
+        "id": "defensive_insight",
+        "name": "Defensive Insight",
+        "category": "ex",
+        "usageMode": "activated",
+        "description": "As an immediate action while Blade Guide is active, add your Intelligence bonus as a dodge bonus to AC until your next turn.",
+        "resourcePool": {
+          "poolId": "defensive_insight",
+          "maxBase": 1,
+          "unlimitedUses": true,
+          "actionCost": "immediate",
+          "poolAction": {
+            "kind": "status_buff",
+            "statusId": "eb_defensive_insight_active",
+            "durationRounds": 1,
+            "modifiers": [
+              {
+                "id": "eb_def_insight_ac",
+                "target": "ac",
+                "value": 0,
+                "valueFormula": {
+                  "kind": "ability_modifier",
+                  "ability": "int",
+                  "minZero": true
+                },
+                "type": "dodge",
+                "condition": {
+                  "selfTagsAll": [
+                    "companion:eb_blade_guide:active"
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      },
+      "tactical_insight": {
+        "id": "tactical_insight",
+        "name": "Tactical Insight",
+        "category": "ex",
+        "usageMode": "activated",
+        "description": "Expose a foe's flaws so allies (excluding yourself) gain your Int bonus effectively against its AC.",
+        "resourcePool": {
+          "poolId": "tactical_insight",
+          "maxBase": 1,
+          "unlimitedUses": true,
+          "actionCost": "swift",
+          "poolAction": {
+            "kind": "status_buff",
+            "statusId": "eb_tactical_insight_debuff",
+            "targetMode": "chosen_enemy",
+            "excludeSourceActor": true,
+            "durationRounds": 1,
+            "modifiers": [
+              {
+                "id": "eb_tac_insight_attack_grant",
+                "target": "target_grants_attacker_attack_bonus",
+                "value": 0,
+                "valueFormula": {
+                  "kind": "ability_modifier",
+                  "ability": "int",
+                  "minZero": true,
+                  "multiplier": 1
+                },
+                "type": "insight"
+              }
+            ]
+          }
+        }
+      },
+      "island_in_time": {
+        "id": "island_in_time",
+        "name": "Island in Time",
+        "category": "ex",
+        "usageMode": "activated",
+        "description": "1/encounter as an immediate action (not during your own turn) while Blade Guide is active, immediately take an extra turn without altering initiative order.",
+        "resourcePool": {
+          "poolId": "island_in_time",
+          "maxBase": 1,
+          "refreshCycle": "encounter",
+          "actionCost": "immediate",
+          "poolAction": {
+            "kind": "immediate_extra_turn",
+            "requiredSelfTag": "companion:eb_blade_guide:active",
+            "preserveInitiativeOrder": true,
+            "disallowDuringOwnTurn": true,
+            "actionCost": "immediate"
+          }
+        }
+      }
+    },
+    "progression": [
+      {
+        "level": 1,
+        "bab": 1,
+        "fortSave": 2,
+        "refSave": 0,
+        "willSave": 0,
+        "advancesSubsystems": [
+          "martial_initiator"
+        ],
+        "features": [
+          "eb_martial_advancement",
+          "eb_blade_guide",
+          "eternal_training"
+        ]
+      },
+      {
+        "level": 2,
+        "bab": 2,
+        "fortSave": 3,
+        "refSave": 0,
+        "willSave": 0,
+        "advancesSubsystems": [
+          "martial_initiator"
+        ],
+        "features": [
+          "eb_martial_advancement",
+          "guided_strike"
+        ]
+      },
+      {
+        "level": 3,
+        "bab": 3,
+        "fortSave": 3,
+        "refSave": 1,
+        "willSave": 1,
+        "advancesSubsystems": [
+          "martial_initiator"
+        ],
+        "features": [
+          "eb_martial_advancement",
+          "armored_uncanny_dodge"
+        ]
+      },
+      {
+        "level": 4,
+        "bab": 4,
+        "fortSave": 4,
+        "refSave": 1,
+        "willSave": 1,
+        "advancesSubsystems": [
+          "martial_initiator"
+        ],
+        "features": [
+          "eb_martial_advancement",
+          "eternal_knowledge"
+        ]
+      },
+      {
+        "level": 5,
+        "bab": 5,
+        "fortSave": 4,
+        "refSave": 1,
+        "willSave": 1,
+        "advancesSubsystems": [
+          "martial_initiator"
+        ],
+        "features": [
+          "eb_martial_advancement"
+        ]
+      },
+      {
+        "level": 6,
+        "bab": 6,
+        "fortSave": 5,
+        "refSave": 2,
+        "willSave": 2,
+        "advancesSubsystems": [
+          "martial_initiator"
+        ],
+        "features": [
+          "eb_martial_advancement",
+          "defensive_insight"
+        ]
+      },
+      {
+        "level": 7,
+        "bab": 7,
+        "fortSave": 5,
+        "refSave": 2,
+        "willSave": 2,
+        "advancesSubsystems": [
+          "martial_initiator"
+        ],
+        "features": [
+          "eb_martial_advancement"
+        ]
+      },
+      {
+        "level": 8,
+        "bab": 8,
+        "fortSave": 6,
+        "refSave": 2,
+        "willSave": 2,
+        "advancesSubsystems": [
+          "martial_initiator"
+        ],
+        "features": [
+          "eb_martial_advancement",
+          "tactical_insight"
+        ]
+      },
+      {
+        "level": 9,
+        "bab": 9,
+        "fortSave": 6,
+        "refSave": 3,
+        "willSave": 3,
+        "advancesSubsystems": [
+          "martial_initiator"
+        ],
+        "features": [
+          "eb_martial_advancement"
+        ]
+      },
+      {
+        "level": 10,
+        "bab": 10,
+        "fortSave": 7,
+        "refSave": 3,
+        "willSave": 3,
+        "advancesSubsystems": [
+          "martial_initiator"
+        ],
+        "features": [
+          "eb_martial_advancement",
+          "island_in_time"
+        ]
+      }
+    ]
+  }
+}

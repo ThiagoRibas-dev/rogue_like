@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
-  "rulesetFilesScanned": 2029,
+  "rulesetFilesScanned": 2038,
   "rulesetDirCount": 21,
   "rulesetTopLevelCount": 12,
-  "unitsEvaluated": 2701,
+  "unitsEvaluated": 2796,
   "campaignsScanned": [
     "default",
     "dnd35e-crypt",
@@ -12,7 +12,7 @@
     "shroudgarde"
   ],
   "totalsByClassification": {
-    "wired": 2517,
+    "wired": 2612,
     "prose-only": 65,
     "tag-or-schema-mismatch": 0,
     "missing-reference": 0,
@@ -49,10 +49,10 @@
   "registrySummaries": [
     {
       "registry": "classes",
-      "fileCount": 59,
-      "unitsScanned": 624,
+      "fileCount": 66,
+      "unitsScanned": 689,
       "countsByClassification": {
-        "wired": 500,
+        "wired": 565,
         "prose-only": 65,
         "tag-or-schema-mismatch": 0,
         "missing-reference": 0,
@@ -181,10 +181,10 @@
     },
     {
       "registry": "feats",
-      "fileCount": 369,
-      "unitsScanned": 369,
+      "fileCount": 370,
+      "unitsScanned": 370,
       "countsByClassification": {
-        "wired": 366,
+        "wired": 367,
         "prose-only": 0,
         "tag-or-schema-mismatch": 0,
         "missing-reference": 0,
@@ -265,10 +265,10 @@
     },
     {
       "registry": "races",
-      "fileCount": 178,
-      "unitsScanned": 178,
+      "fileCount": 179,
+      "unitsScanned": 179,
       "countsByClassification": {
-        "wired": 178,
+        "wired": 179,
         "prose-only": 0,
         "tag-or-schema-mismatch": 0,
         "missing-reference": 0,
@@ -386,9 +386,9 @@
     {
       "registry": "status.json",
       "fileCount": 1,
-      "unitsScanned": 15,
+      "unitsScanned": 43,
       "countsByClassification": {
-        "wired": 15,
+        "wired": 43,
         "prose-only": 0,
         "tag-or-schema-mismatch": 0,
         "missing-reference": 0,

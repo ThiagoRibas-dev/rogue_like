@@ -11,6 +11,7 @@ export { syncActorCompanionsAndFamiliars } from './companions/companion_sync.ts'
 
 export {
   processPendingDawnCompanionRespawns,
+  processPendingRoundCompanionRespawns,
   syncDeadCompanionRespawnMarkers
 } from './companions/companion_respawn.ts';
 

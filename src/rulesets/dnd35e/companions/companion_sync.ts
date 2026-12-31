@@ -115,11 +115,13 @@ function syncSingleCompanionEntry(
   const masterMaxHp = masterFighter?.maxHp ?? 6;
   const masterBab = masterFighter?.attack ?? 0;
   const computedHp =
-    entry.hpFormula === 'half_master_max_hp'
-      ? Math.max(1, Math.floor(masterMaxHp / 2))
-      : isFamiliar
-        ? Math.max(dagStats.maxHp, Math.max(1, Math.floor(masterMaxHp / 2)))
-        : dagStats.maxHp;
+    entry.hpFormula === 'equal_master_max_hp'
+      ? Math.max(1, masterMaxHp)
+      : entry.hpFormula === 'half_master_max_hp'
+        ? Math.max(1, Math.floor(masterMaxHp / 2))
+        : isFamiliar
+          ? Math.max(dagStats.maxHp, Math.max(1, Math.floor(masterMaxHp / 2)))
+          : dagStats.maxHp;
 
   const upsertRes = upsertLinkedServantActor(state, masterEntityId, masterPos, entry.tags, entry.grantedTags ?? [], {
     name: entry.name ?? `${raceDef.name}${isFamiliar ? ' Familiar' : ''}`,
@@ -167,7 +169,7 @@ function syncSingleCompanionEntry(
   if (latestMaster.companions?.some((c) => c.id === entry.id)) {
     const updatedList = latestMaster.companions.map((c): DnD35CompanionEntry => {
       if (c.id !== entry.id) return c;
-      const { awaitingRespawnSinceDay: _d, awaitingRespawnSinceHour: _h, ...rest } = c;
+      const { awaitingRespawnSinceDay: _d, awaitingRespawnSinceHour: _h, awaitingRespawnUntilTurn: _t, ...rest } = c;
       return { ...rest, entityId: upsertRes.entityId };
     });
     return setDnD35EntityData(stateAfterMasterUpdate, masterEntityId, { ...latestMaster, companions: updatedList });
@@ -208,7 +210,7 @@ export function syncActorCompanionsAndFamiliars(state: GameState, masterEntityId
   let nextState = state;
   const sysContent = getDnD35SystemContent(nextState.campaign);
   for (const entry of entries) {
-    if (entry.awaitingRespawnSinceDay !== undefined) continue;
+    if (entry.awaitingRespawnSinceDay !== undefined || entry.awaitingRespawnUntilTurn !== undefined) continue;
     if (entry.tags.some((t) => forfeitedTagSet.has(t))) continue;
     const raceDef = getDnD35Race(sysContent as unknown as Record<string, unknown> | undefined, entry.raceId);
     if (raceDef) {

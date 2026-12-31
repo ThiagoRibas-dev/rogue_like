@@ -439,8 +439,18 @@ export function resolveActorAttackRoutine(params: {
         );
         if (hasDexBonusDmg) bonusDexDamage = params.dexModifier;
       }
-      const strDmg =
-        !isOffHand && wpn.cannotTwoHandStr && strikeHandedness === 'two_handed'
+      const hasOffhandFullStr =
+        isOffHand &&
+        params.ruleOverrides?.some(
+          (ro) =>
+            ro.ruleKey === DND35E_RULE_KEY.OffhandFullStrDamage &&
+            ro.value === true &&
+            (!ro.condition ||
+              matchesEntityTagCondition(ro.condition, params.targetTags, strikeEffectTags, params.selfTags))
+        ) === true;
+      const strDmg = hasOffhandFullStr
+        ? computeHandednessStrDamage(dmgAbilityOverrideMod, 'one_handed')
+        : !isOffHand && wpn.cannotTwoHandStr && strikeHandedness === 'two_handed'
           ? computeHandednessStrDamage(dmgAbilityOverrideMod, 'one_handed')
           : computeHandednessStrDamage(dmgAbilityOverrideMod, strikeHandedness);
       const doctrineDmg = computeStrikeDoctrineDamageBonus(
@@ -477,19 +487,30 @@ export function resolveActorAttackRoutine(params: {
             .filter((t) => t.startsWith(DND35E_TAG_PREFIX.UnarmedBypassPrefix))
             .map((t) => t.slice(DND35E_TAG_PREFIX.UnarmedBypassPrefix.length))
         : [];
+      const hasIgnoreAllDr =
+        params.ruleOverrides?.some(
+          (ro) =>
+            ro.ruleKey === DND35E_RULE_KEY.IgnoreAllDr &&
+            ro.value === true &&
+            (!ro.condition ||
+              matchesEntityTagCondition(ro.condition, params.targetTags, strikeEffectTags, params.selfTags))
+        ) === true;
       const drReduceTag = strikeDrPenetration > 0 ? [`dr_reduce:${strikeDrPenetration}`] : [];
+      const bypassAllDrTag = hasIgnoreAllDr ? [DR_BYPASS_KEY.All] : [];
       const strikeBypassTags =
         hasMagicWeaponTag ||
         extraWeaponBypassTags.length > 0 ||
         extraUnarmedBypassTags.length > 0 ||
-        drReduceTag.length > 0
+        drReduceTag.length > 0 ||
+        bypassAllDrTag.length > 0
           ? Array.from(
               new Set([
                 ...wpn.bypassTags,
                 ...(hasMagicWeaponTag ? [DR_BYPASS_KEY.Magic] : []),
                 ...extraWeaponBypassTags,
                 ...extraUnarmedBypassTags,
-                ...drReduceTag
+                ...drReduceTag,
+                ...bypassAllDrTag
               ])
             )
           : wpn.bypassTags;

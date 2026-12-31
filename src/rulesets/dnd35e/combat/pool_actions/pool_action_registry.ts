@@ -50,7 +50,19 @@ import {
   senseOverlayUnit
 } from './pool_units_subsystems.ts';
 
-/** Exhaustive typed registry mapping all 36 `PoolAction['kind']` values to their self-contained polymorphic unit. */
+import {
+  createTerrainPillarUnit,
+  expendManeuverActionUnit,
+  grantExtraActionUnit,
+  immediateExtraTurnUnit,
+  immolationNovaUnit,
+  phasedTouchAbilityUnit,
+  reactiveWardChargeUnit,
+  stanceSubsumptionUnit,
+  temporaryManeuverOrEnemyTrainingUnit
+} from './pool_units_tob_prc.ts';
+
+/** Exhaustive typed registry mapping all `PoolAction['kind']` values to their self-contained polymorphic unit. */
 export const POOL_ACTION_UNITS: { readonly [K in PoolActionKind]: PoolActionUnit<K> } = {
   turn_or_rebuke_undead: turnOrRebukeUndeadUnit,
   aoe_damage_burst: aoeDamageBurstUnit,
@@ -87,7 +99,16 @@ export const POOL_ACTION_UNITS: { readonly [K in PoolActionKind]: PoolActionUnit
   cast_sla_spell: castSlaSpellUnit,
   melee_save_or_effect: meleeSaveOrEffectUnit,
   ally_attack_intercept: allyAttackInterceptUnit,
-  lethal_stabilize_intercept: lethalStabilizeInterceptUnit
+  lethal_stabilize_intercept: lethalStabilizeInterceptUnit,
+  stance_subsumption: stanceSubsumptionUnit,
+  expend_maneuver_action: expendManeuverActionUnit,
+  grant_extra_action: grantExtraActionUnit,
+  phased_touch_ability: phasedTouchAbilityUnit,
+  reactive_ward_charge: reactiveWardChargeUnit,
+  temporary_maneuver_or_enemy_training: temporaryManeuverOrEnemyTrainingUnit,
+  immolation_nova: immolationNovaUnit,
+  immediate_extra_turn: immediateExtraTurnUnit,
+  create_terrain_pillar: createTerrainPillarUnit
 };
 
 /**

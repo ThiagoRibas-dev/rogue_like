@@ -1,5 +1,7 @@
+import { matchesEntityTagCondition } from '../../../systems/reaction.system.ts';
 import { appendSourcePath } from '../modifiers.ts';
 import { collectClassFeaturesUpToLevel } from '../progression.ts';
+import { resolveEffectiveStackedClassLevelFromTracks } from './effective_class_levels.ts';
 import {
   evaluateEffectBundle,
   isActivationConditionMet,
@@ -344,7 +346,20 @@ export function collectActiveClassAndDomainRuleOverrides(
         const detail = resolveClassFeatureParameterizedDetail(rawDetail, classFeatureChoiceValues?.[featureId]);
         if (!isActivationConditionMet(detail.activationCondition, activeSelfTags)) continue;
         for (const ro of detail.ruleOverrides) {
-          if (ro.minClassLevel !== undefined && track.levels < ro.minClassLevel) continue;
+          if (ro.minClassLevel !== undefined) {
+            const effectiveLvl =
+              ro.effectiveClassId !== undefined
+                ? resolveEffectiveStackedClassLevelFromTracks(
+                    ro.effectiveClassId,
+                    [ro.ruleKey, ro.id],
+                    tracks,
+                    classRegistry,
+                    selectedAcfs,
+                    suppressedBundleIds
+                  )
+                : track.levels;
+            if (effectiveLvl < ro.minClassLevel) continue;
+          }
           overrides.push(ro);
         }
       }
@@ -422,33 +437,52 @@ export interface ResolvedActiveCombatRules {
  */
 export function buildCombatRuleOverridesFromActiveRules(
   ruleOverrides: ReadonlyArray<DnD35RuleOverrideEntry>,
-  offHandIsLight: boolean
+  offHandIsLight: boolean,
+  context?: {
+    readonly selfTags?: ReadonlyArray<string> | undefined;
+    readonly effectTags?: ReadonlyArray<string> | undefined;
+  }
 ): ResolvedActiveCombatRules {
+  const isRuleActiveInContext = (r: DnD35RuleOverrideEntry): boolean => {
+    if (!r.condition) return true;
+    if (!context) return true;
+    return matchesEntityTagCondition(r.condition, undefined, context.effectTags, context.selfTags);
+  };
+
   const hasWeaponFinesse = ruleOverrides.some(
-    (r) => r.ruleKey === 'use_dex_for_light_finesse_melee_attack' && r.value === true
+    (r) => r.ruleKey === 'use_dex_for_light_finesse_melee_attack' && r.value === true && isRuleActiveInContext(r)
   );
-  const hasBlindFight = ruleOverrides.some((r) => r.ruleKey === 'reroll_concealment_miss_chance' && r.value === true);
+  const hasBlindFight = ruleOverrides.some(
+    (r) => r.ruleKey === 'reroll_concealment_miss_chance' && r.value === true && isRuleActiveInContext(r)
+  );
   const hasCleave = ruleOverrides.some(
-    (r) => (r.ruleKey === 'cleave_followup_on_drop' || r.ruleKey === 'cleave_extra_attack_on_drop') && r.value === true
+    (r) =>
+      (r.ruleKey === 'cleave_followup_on_drop' || r.ruleKey === 'cleave_extra_attack_on_drop') &&
+      r.value === true &&
+      isRuleActiveInContext(r)
   );
   const hasGreatCleave = ruleOverrides.some(
     (r) =>
-      (r.ruleKey === 'great_cleave_unlimited_on_drop' || r.ruleKey === 'great_cleave_unlimited') && r.value === true
+      (r.ruleKey === 'great_cleave_unlimited_on_drop' || r.ruleKey === 'great_cleave_unlimited') &&
+      r.value === true &&
+      isRuleActiveInContext(r)
   );
   const hasExoticWeaponProficiency = ruleOverrides.some(
-    (r) => r.ruleKey === 'exotic_weapon_proficiency' && r.value === true
+    (r) => r.ruleKey === 'exotic_weapon_proficiency' && r.value === true && isRuleActiveInContext(r)
   );
   const chargeIgnoresDifficultTerrain = ruleOverrides.some(
-    (r) => r.ruleKey === 'charge_ignores_difficult_terrain' && r.value === true
+    (r) => r.ruleKey === 'charge_ignores_difficult_terrain' && r.value === true && isRuleActiveInContext(r)
   );
 
   let secondaryNaturalPenalty: number | undefined;
   let baseTwfPrimary: number | undefined;
   let baseTwfOffHand: number | undefined;
   let twfLightBonus = 0;
+  let twfPenaltyReduction = 0;
   let extraOffHandAttacks = 0;
 
   for (const r of ruleOverrides) {
+    if (!isRuleActiveInContext(r)) continue;
     if (typeof r.value === 'number') {
       if (r.ruleKey === 'secondary_natural_penalty' || r.ruleKey === 'secondary_natural_attack_penalty') {
         secondaryNaturalPenalty =
@@ -461,6 +495,8 @@ export function buildCombatRuleOverridesFromActiveRules(
         twfLightBonus = Math.max(twfLightBonus, r.value);
       } else if (r.ruleKey === 'extra_offhand_attacks') {
         extraOffHandAttacks = Math.max(extraOffHandAttacks, r.value);
+      } else if (r.ruleKey === 'twf_penalty_reduction' && r.value > 0) {
+        twfPenaltyReduction += r.value;
       }
     } else if (r.ruleKey === 'twf_penalty_reduction' && r.value === true) {
       baseTwfPrimary =
@@ -471,8 +507,26 @@ export function buildCombatRuleOverridesFromActiveRules(
   }
 
   const lightBonus = offHandIsLight ? (twfLightBonus > 0 ? twfLightBonus : 2) : 0;
-  const twfPrimaryPenalty = baseTwfPrimary !== undefined ? baseTwfPrimary + lightBonus : undefined;
-  const twfOffHandPenalty = baseTwfOffHand !== undefined ? baseTwfOffHand + lightBonus : undefined;
+  const resolvedBasePrimary =
+    baseTwfPrimary !== undefined
+      ? baseTwfPrimary + lightBonus
+      : twfPenaltyReduction > 0
+        ? offHandIsLight
+          ? -4
+          : -6
+        : undefined;
+  const resolvedBaseOffHand =
+    baseTwfOffHand !== undefined
+      ? baseTwfOffHand + lightBonus
+      : twfPenaltyReduction > 0
+        ? offHandIsLight
+          ? -8
+          : -10
+        : undefined;
+  const twfPrimaryPenalty =
+    resolvedBasePrimary !== undefined ? Math.min(0, resolvedBasePrimary + twfPenaltyReduction) : undefined;
+  const twfOffHandPenalty =
+    resolvedBaseOffHand !== undefined ? Math.min(0, resolvedBaseOffHand + twfPenaltyReduction) : undefined;
 
   return {
     hasWeaponFinesse,

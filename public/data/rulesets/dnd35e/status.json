@@ -236,5 +236,249 @@
     "detrimental": false,
     "perTurnHeal": 2,
     "tags": ["effect:healing"]
+  },
+  "bcm_shifting_active": {
+    "id": "bcm_shifting_active",
+    "name": "Shifting",
+    "description": "Bestial shifting form granted by Bloodclaw Master.",
+    "color": "#dc2626",
+    "detrimental": false,
+    "tags": ["effect:shifting", "trait:shifter_shifted"]
+  },
+  "bsb_thunderous_throw_active": {
+    "id": "bsb_thunderous_throw_active",
+    "name": "Thunderous Throw",
+    "description": "Thrown weapon strikes count as melee attacks until your next turn.",
+    "color": "#b91c1c",
+    "detrimental": false,
+    "tags": ["effect:thunderous_throw"]
+  },
+  "bsb_eye_of_the_storm_active": {
+    "id": "bsb_eye_of_the_storm_active",
+    "name": "Eye of the Storm",
+    "description": "Subsumed Iron Heart stance deflecting incoming ranged attacks.",
+    "color": "#64748b",
+    "detrimental": false,
+    "tags": ["effect:eye_of_the_storm", "stance:subsumption:eye_of_the_storm"]
+  },
+  "bsb_blood_rain_stance": {
+    "id": "bsb_blood_rain_stance",
+    "name": "Blood Rain Stance",
+    "description": "Subsumes an Iron Heart stance; thrown weapon hits inflict persistent bleeding wounds.",
+    "color": "#991b1b",
+    "detrimental": false,
+    "tags": ["effect:blood_rain_stance", "stance:subsumption:blood_rain"]
+  },
+  "bsb_blood_rain_bleed": {
+    "id": "bsb_blood_rain_bleed",
+    "name": "Bleeding Wound",
+    "description": "Loses 3 HP at the start of each turn until healed or treated with DC 15 Heal.",
+    "color": "#7f1d1d",
+    "detrimental": true,
+    "perTurnDamage": 3,
+    "tags": ["effect:bleed", "effect:clears_on_heal"]
+  },
+  "ds_mountain_fortress_stance": {
+    "id": "ds_mountain_fortress_stance",
+    "name": "Mountain Fortress Stance",
+    "description": "Rooted stone sentinel stance active; ends if you move beyond one square.",
+    "color": "#78716c",
+    "detrimental": false,
+    "tags": ["effect:mountain_fortress", "stance:subsumption:mountain_fortress"]
+  },
+  "eb_guided_strike_active": {
+    "id": "eb_guided_strike_active",
+    "name": "Guided Strike",
+    "description": "Blade guide reveals every flaw in the foe's defenses this turn.",
+    "color": "#0ea5e9",
+    "detrimental": false,
+    "tags": ["effect:guided_strike"]
+  },
+  "eb_defensive_insight_active": {
+    "id": "eb_defensive_insight_active",
+    "name": "Defensive Insight",
+    "description": "Blade guide heightens defensive awareness until your next turn.",
+    "color": "#38bdf8",
+    "detrimental": false,
+    "tags": ["effect:defensive_insight"]
+  },
+  "eb_tactical_insight_debuff": {
+    "id": "eb_tactical_insight_debuff",
+    "name": "Tactical Insight",
+    "description": "Exposes flaws in the target's guard, lowering its AC against allies' attacks.",
+    "color": "#0284c7",
+    "detrimental": true,
+    "tags": ["effect:tactical_insight"]
+  },
+  "jpm_arcane_wrath_active": {
+    "id": "jpm_arcane_wrath_active",
+    "name": "Arcane Wrath",
+    "description": "Arcane energy channeled into the next martial strike or weapon attack.",
+    "color": "#10b981",
+    "detrimental": false,
+    "tags": ["effect:arcane_wrath"]
+  },
+  "jpm_mystic_phoenix_stance": {
+    "id": "jpm_mystic_phoenix_stance",
+    "name": "Mystic Phoenix Stance",
+    "description": "Subsumed stance channeling emerald mystic phoenix power.",
+    "color": "#059669",
+    "detrimental": false,
+    "tags": ["effect:mystic_phoenix_stance", "stance:subsumption:mystic_phoenix"]
+  },
+  "jpm_firebird_stance": {
+    "id": "jpm_firebird_stance",
+    "name": "Firebird Stance",
+    "description": "Subsumed stance channeling emerald firebird power.",
+    "color": "#f97316",
+    "detrimental": false,
+    "tags": ["effect:firebird_stance", "stance:subsumption:firebird"]
+  },
+  "jpm_empowering_strike_ready": {
+    "id": "jpm_empowering_strike_ready",
+    "name": "Empowering Strike Ready",
+    "description": "Next qualifying arcane spell cast before end of next turn is Empowered without increasing slot level.",
+    "color": "#34d399",
+    "detrimental": false,
+    "tags": ["effect:empowering_strike_ready"]
+  },
+  "jpm_quickening_strike_ready": {
+    "id": "jpm_quickening_strike_ready",
+    "name": "Quickening Strike Ready",
+    "description": "Next qualifying arcane spell (5th level or lower) before end of next turn is Quickened without increasing slot level.",
+    "color": "#a7f3d0",
+    "detrimental": false,
+    "tags": ["effect:quickening_strike_ready"]
+  },
+  "rkv_divine_fury_active": {
+    "id": "rkv_divine_fury_active",
+    "name": "Divine Fury",
+    "description": "Sacred or profane fervor empowers the next martial strike.",
+    "color": "#be123c",
+    "detrimental": false,
+    "tags": ["effect:divine_fury"]
+  },
+  "ssn_flame_cold_resist": {
+    "id": "ssn_flame_cold_resist",
+    "name": "Flame of the Shadow Sun",
+    "description": "Grants Cold Resistance 10; absorbing cold charges a retaliatory fire bolt.",
+    "color": "#ea580c",
+    "detrimental": false,
+    "tags": ["effect:flame_of_the_shadow_sun"],
+    "customStatModifiers": [
+      {
+        "id": "ssn_flame_cold_resist_10",
+        "targetStat": "energy_resistance:cold",
+        "value": 10,
+        "bonusType": "untyped",
+        "category": "general"
+      }
+    ]
+  },
+  "ssn_darkness_within_light": {
+    "id": "ssn_darkness_within_light",
+    "name": "Darkness within Light",
+    "description": "Mutual sightlessness turns to advantage in close quarters.",
+    "color": "#4b5563",
+    "detrimental": false,
+    "tags": ["effect:darkness_within_light"]
+  },
+  "ssn_void_deflection": {
+    "id": "ssn_void_deflection",
+    "name": "Void of the Shadow Sun",
+    "description": "Grants +2 deflection AC; if struck, discharges to arm an 8d6 cold burst.",
+    "color": "#312e81",
+    "detrimental": false,
+    "tags": ["effect:void_of_the_shadow_sun"],
+    "customStatModifiers": [
+      {
+        "id": "ssn_void_deflection_ac",
+        "targetStat": "ac",
+        "value": 2,
+        "bonusType": "deflection",
+        "category": "general"
+      }
+    ]
+  },
+  "ssn_child_shadow_light_stance": {
+    "id": "ssn_child_shadow_light_stance",
+    "name": "Child of Shadow and Light",
+    "description": "Alternates each round between radiant light and engulfing shadow.",
+    "color": "#6366f1",
+    "detrimental": false,
+    "tags": ["effect:child_of_shadow_and_light", "stance:subsumption:child_shadow_light"]
+  },
+  "ssn_balance_light_dark_form": {
+    "id": "ssn_balance_light_dark_form",
+    "name": "Balance of Light and Dark",
+    "description": "Living shadow form channeling negative energy while active.",
+    "color": "#1e1b4b",
+    "detrimental": false,
+    "tags": ["effect:balance_light_dark", "effect:on_hit_negative_level"]
+  },
+  "bcm_pouncing_strike_active": {
+    "id": "bcm_pouncing_strike_active",
+    "name": "Pouncing Strike",
+    "description": "Channeling Tiger Claw momentum into a dual-weapon pouncing strike.",
+    "color": "#dc2626",
+    "detrimental": false,
+    "tags": ["effect:pouncing_strike"]
+  },
+  "bcm_rending_claws_active": {
+    "id": "bcm_rending_claws_active",
+    "name": "Rending Claws",
+    "description": "Savage shifted claws tear deeply into a struck foe.",
+    "color": "#b91c1c",
+    "detrimental": false,
+    "tags": ["effect:rending_claws"]
+  },
+  "tiger_claw_synergy_ac_active": {
+    "id": "tiger_claw_synergy_ac_active",
+    "name": "Tiger Claw Synergy (Dodge)",
+    "description": "Focuses Tiger Claw stance posture defensively toward evasion.",
+    "color": "#f59e0b",
+    "detrimental": false,
+    "tags": ["status:tiger_claw_synergy_ac_active"]
+  },
+  "bsb_returning_attacks_active": {
+    "id": "bsb_returning_attacks_active",
+    "name": "Returning Attacks",
+    "description": "Thrown weapons immediately return to hand as if enchanted with the returning property.",
+    "color": "#ef4444",
+    "detrimental": false,
+    "tags": ["effect:grant_returning"]
+  },
+  "bsb_ricochet_active": {
+    "id": "bsb_ricochet_active",
+    "name": "Blood Wind Ricochet",
+    "description": "Unleashing a ricocheting volley of thrown attacks across multiple targets.",
+    "color": "#991b1b",
+    "detrimental": false,
+    "tags": ["effect:blood_wind_ricochet"]
+  },
+  "bsb_blade_storm_active": {
+    "id": "bsb_blade_storm_active",
+    "name": "Blade Storm",
+    "description": "Hurling a storm of returning weapons at every foe in range.",
+    "color": "#7f1d1d",
+    "detrimental": false,
+    "tags": ["effect:blade_storm"]
+  },
+  "eb_eternal_training_active": {
+    "id": "eb_eternal_training_active",
+    "name": "Eternal Training",
+    "description": "Guided by the ancestral blade spirit with heightened martial clarity.",
+    "color": "#38bdf8",
+    "detrimental": false,
+    "tags": ["effect:eternal_training"]
+  },
+  "ds_stone_curse_immobilized": {
+    "id": "ds_stone_curse_immobilized",
+    "name": "Stone Curse",
+    "description": "Petrifying weight pins all non-fly movement speeds to 0 for 1 round.",
+    "color": "#78716c",
+    "detrimental": true,
+    "conditionFlags": ["immobilized"],
+    "tags": ["condition:immobilized", "effect:stone_curse"]
   }
 }

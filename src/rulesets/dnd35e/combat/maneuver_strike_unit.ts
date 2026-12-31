@@ -26,8 +26,9 @@ import { commitCapabilityActionCost, type CapabilityActionCost } from '../capabi
 import { executeUnifiedCapabilityEffects } from '../capabilities/capability_effect_bridge.ts';
 import { processDnD35eDamage, resolveDnD35eMeleeAttack } from '../cartridge/dnd35e_combat_adapter.ts';
 import { evaluateDnD35eEntityDAG } from '../cartridge/dnd35e_dag_adapter.ts';
+import { resolveDnD35eRangedAttack } from '../cartridge/dnd35e_ranged_adapter.ts';
 import { computeActorTacticalLandSpeedFt } from '../cartridge/action_budget_hydration.ts';
-import { DND35E_MANEUVER_KEY, DR_BYPASS_KEY } from '../constants/protocol_keys.constants.ts';
+import { DND35E_MANEUVER_KEY, DND35E_RULE_KEY, DR_BYPASS_KEY } from '../constants/protocol_keys.constants.ts';
 import { classifyDnD35eItemRole } from '../equipment/item_role.ts';
 import { isHandWieldSlot } from '../../../utils/equipment.ts';
 import { evaluateDiceExpression, rollD20 } from '../math/dice.ts';
@@ -600,15 +601,38 @@ export function executeStrikeUnit(ctx: ManeuverTypeExecutionContext): ManeuverIn
   }
 
   const hasChargeProfile = strikeProfile?.chargeProfile !== undefined;
+  let thrownStrikeDelivery:
+    { readonly distanceFt: number; readonly rangeIncrementFt: number; readonly weaponDice: string } | undefined;
   if (!hasChargeProfile) {
     const reachCheck = isTargetWithinMeleeReach(state, actorId, targetEntityId, attackerEval);
     if (!reachCheck.inReach) {
-      return blockManeuverInitiation(
-        state,
-        actorId,
-        'Out of Reach',
-        `${maneuverDef.name}: target is out of melee reach (${reachCheck.distanceFt} ft; reach ${reachCheck.band.maxReachFt} ft).`
+      const primaryWpn = attackerEval?.resolvedWeapons?.primaryWeapon;
+      const allowThrownMatch = (attackerEval?.ruleOverrides ?? []).some(
+        (r) =>
+          r.ruleKey === DND35E_RULE_KEY.AllowThrownDisciplineStrikes &&
+          (r.value === true || r.value === '*' || r.value === maneuverDef.discipline)
       );
+      const thrownRangeInc = primaryWpn?.rangeIncrementFt;
+      if (
+        allowThrownMatch &&
+        primaryWpn?.isThrown === true &&
+        thrownRangeInc !== undefined &&
+        thrownRangeInc > 0 &&
+        reachCheck.distanceFt <= thrownRangeInc * 5
+      ) {
+        thrownStrikeDelivery = {
+          distanceFt: reachCheck.distanceFt,
+          rangeIncrementFt: thrownRangeInc,
+          weaponDice: primaryWpn.weaponDice
+        };
+      } else {
+        return blockManeuverInitiation(
+          state,
+          actorId,
+          'Out of Reach',
+          `${maneuverDef.name}: target is out of melee reach (${reachCheck.distanceFt} ft; reach ${reachCheck.band.maxReachFt} ft).`
+        );
+      }
     }
   }
 
@@ -993,6 +1017,43 @@ export function executeStrikeUnit(ctx: ManeuverTypeExecutionContext): ManeuverIn
       consumedDualBoostLatch: costGate.consumedDualBoostLatch
     });
     return { state: processDnD35eDamage(runningState), success: true };
+  }
+
+  if (thrownStrikeDelivery !== undefined) {
+    const primaryWpn = attackerEval?.resolvedWeapons?.primaryWeapon;
+    const rangedRes = resolveDnD35eRangedAttack(workingState, actorId, targetEntityId, {
+      distanceFt: thrownStrikeDelivery.distanceFt,
+      rangeIncrementFt: thrownStrikeDelivery.rangeIncrementFt,
+      weaponCategory: 'thrown',
+      weaponDice: thrownStrikeDelivery.weaponDice,
+      ...(primaryWpn?.weaponDamageType !== undefined ? { damageType: primaryWpn.weaponDamageType } : {}),
+      ...(primaryWpn?.critThreatMin !== undefined ? { critThreatMin: primaryWpn.critThreatMin } : {}),
+      ...(primaryWpn?.critMultiplier !== undefined ? { critMultiplier: primaryWpn.critMultiplier } : {}),
+      ...(primaryWpn?.isReturning === true ? { returning: true } : {}),
+      forceSingleShot: true,
+      ...(combinedAttackOffset !== 0 ? { extraAttackBonus: combinedAttackOffset } : {}),
+      ...(extraFlatDamage !== 0 ? { extraFlatDamage } : {}),
+      ...(effectiveExtraDamageDice !== undefined ? { extraDamageDice: effectiveExtraDamageDice } : {}),
+      ...(options?.forcedAttackRoll !== undefined ? { forcedAttackRoll: options.forcedAttackRoll } : {})
+    });
+    if (!rangedRes.allowed) return { state, success: false };
+    let thrownState = rangedRes.state;
+    if (pendingConSacrificePts > 0) {
+      thrownState = applyDnD35eAbilityLossToActor(
+        thrownState,
+        actorId,
+        [{ ability: 'con', kind: 'damage', amount: pendingConSacrificePts }],
+        { killerId: actorId }
+      ).state;
+    }
+    thrownState = applySelfBundle(thrownState);
+    if (preCheck.log !== undefined) thrownState = addMessage(thrownState, preCheck.log.text, preCheck.log.category);
+    thrownState = expendTacticalDeckCard(thrownState, actorId, deckId, maneuverDef.id).state;
+    thrownState = commitCapabilityActionCost(thrownState, actorId, maneuverDef.actionCost as CapabilityActionCost, {
+      skipActionBudgetCheck: options?.skipActionBudgetCheck,
+      consumedDualBoostLatch: costGate.consumedDualBoostLatch
+    });
+    return { state: processDnD35eDamage(thrownState), success: true };
   }
 
   const targetList = resolveStrikeMultiTargets(

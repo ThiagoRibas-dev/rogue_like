@@ -1,13 +1,15 @@
 import { computeAbilityModifier, computeEffectiveAbilityScore } from '../abilities.ts';
 import {
   collectActorTacticalDeckPolicies,
+  collectKnownManeuverPrereqEntries,
   computeActorInitiatorLevel,
   countKnownManeuversByDiscipline
 } from '../combat/initiator.ts';
 import { buildFeatCountsAsMap, isActorPsionicCreature, type PrerequisiteEvalContext } from '../prerequisites.ts';
 import { computeActorManifesterLevel } from '../magic/psionics_scaling.ts';
 import { evaluateRacialModifiers } from '../races.ts';
-import { aggregateProgressionChassis, collectClassFeaturesUpToLevel } from '../progression.ts';
+import { aggregateProgressionChassis } from '../progression.ts';
+import { computeEffectiveClassLevelsForPrereqs } from '../progression/effective_class_levels.ts';
 import { projectDnD35ActorSemanticTags, resolveActorAgeCategoryProjection } from '../semantic_tags.ts';
 import type { AbilityId, DnD35EntityData } from '../types/dnd35e.types.ts';
 import type { DnD35ClassDefinition, DnD35SystemContent } from '../types/dnd35e_system.types.ts';
@@ -65,30 +67,11 @@ export function buildPrerequisiteContextForActor(
     sysContent?.feats
   );
 
-  const classLevels: Record<string, number> = {};
-  let characterLevel = 0;
-  for (const track of dndData.tracks) {
-    if (track.levels > 0) {
-      characterLevel += track.levels;
-      if (track.trackCategory !== 'racial_hd') {
-        classLevels[track.trackId] = (classLevels[track.trackId] ?? 0) + track.levels;
-      }
-    }
-  }
-  for (const track of dndData.tracks) {
-    if (track.levels <= 0) continue;
-    const tDef = classRegistry[track.trackId];
-    if (!tDef) continue;
-    const features = collectClassFeaturesUpToLevel(tDef, track.levels, dndData.selectedAcfs ?? []);
-    for (const fId of features) {
-      const contrib = tDef.featureDetails[fId]?.effectiveClassLevelContribution;
-      if (!contrib || track.levels < contrib.minClassLevel) continue;
-      const computed = Math.max(0, track.levels + contrib.offset);
-      const existing = classLevels[contrib.targetClassId] ?? 0;
-      classLevels[contrib.targetClassId] = existing + computed;
-    }
-  }
-  characterLevel = Math.max(1, characterLevel);
+  const classLevels = computeEffectiveClassLevelsForPrereqs(dndData.tracks, classRegistry, dndData.selectedAcfs ?? []);
+  const characterLevel = Math.max(
+    1,
+    dndData.tracks.reduce((sum, t) => sum + (t.levels > 0 ? t.levels : 0), 0)
+  );
   const featCounts = countFeatsByCategoryAndTag(dndData.feats, sysContent);
 
   const profs = collectActorProficiencies(
@@ -164,6 +147,7 @@ export function buildPrerequisiteContextForActor(
     }),
     ...(dndData.affiliations !== undefined ? { affiliations: dndData.affiliations } : {}),
     knownManeuverCountByDiscipline: countKnownManeuversByDiscipline(dndData, sysContent?.maneuvers, sysContent?.feats),
+    knownManeuverEntries: collectKnownManeuverPrereqEntries(dndData, sysContent?.maneuvers, sysContent?.feats),
     tacticalDeckPolicies: collectActorTacticalDeckPolicies(dndData.tracks, classRegistry),
     effectiveSpellResistance: computeEffectiveSpellResistanceForPrereqs({
       baseSpellResistance: dndData.spellResistance,

@@ -19,7 +19,14 @@ import {
   type SchemeComponent,
   type AgreementComponent
 } from '../types/components.types.ts';
-import { getComponent, removeEntity, addComponent, getPlayerEntityId, isPlayerEntity } from '../core/ecs/ecs_core.ts';
+import {
+  getComponent,
+  removeComponent,
+  removeEntity,
+  addComponent,
+  getPlayerEntityId,
+  isPlayerEntity
+} from '../core/ecs/ecs_core.ts';
 import { resolveEntityDisplayName } from '../core/ecs/ecs_display.ts';
 import { spawnItem } from '../core/ecs/ecs_item_promoter.ts';
 import {
@@ -53,6 +60,7 @@ import { pruneDeadActorFromColonyRoles } from './labor/settlement.system.ts';
 import { recordCohortMemberDeath } from './macro/population_bridge.ts';
 import { pruneDeadActorFromHouseholds } from './social/household.system.ts';
 import { recordSocialTargetDeath } from './social/social_graph.system.ts';
+import { isEntityPendingReformation } from './reformation.system.ts';
 
 /**
  * Removes non-positioned inventory orphans and unpositioned merchant stock entities when an entity dies.
@@ -108,6 +116,11 @@ export function processDeathSystem(state: GameState): GameState {
     if (!deathComp) continue;
 
     const isPlayer = isPlayerEntity(nextState, entityId);
+    if (isEntityPendingReformation(nextState, entityId, 'self_reformation')) {
+      nextState = removeComponent(nextState, entityId, ComponentType.Death);
+      removeActor(entityId);
+      continue;
+    }
     const fighter = getComponent(nextState, entityId, ComponentType.Fighter);
 
     const name = resolveEntityDisplayName(nextState, entityId, 'Someone');

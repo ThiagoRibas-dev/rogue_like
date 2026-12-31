@@ -40,6 +40,7 @@ import { processStatusEffectsTick, resolveActorConditionSemantics } from './stat
 import { advanceTacticalDecksAtTurnEnd, ensureActorDecksInitialized } from './tactical_deck.system.ts';
 import { processTraps } from './trigger.system.ts';
 import { applyElapsedWorldHours } from './world_clock.system.ts';
+import { processPendingReformations } from './reformation.system.ts';
 
 /** Canonical ordering contract for Tier 1 Console turn-start lifecycle phases. */
 export const TURN_WINDOW_START_PHASES = [
@@ -147,6 +148,7 @@ export function runActorTurnStart(state: GameState, entityId: EntityId): GameSta
     const prevGlobalTurn = nextState.globalTurn || 0;
     nextState = processTier3GlobalCadence(nextState, true);
     nextState = applyElapsedWorldHours(nextState, prevGlobalTurn, nextState.globalTurn || 0);
+    nextState = processPendingReformations(nextState);
     nextState = processLedgerSystem(nextState, true);
   }
 

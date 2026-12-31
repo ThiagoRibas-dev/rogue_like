@@ -74,7 +74,10 @@ const ACTIVE_STATUS_PAYLOAD_KEYS = {
   onMovementStepDamage: true,
   illusionMask: true,
   clearOnFullHp: true,
-  sharedSquareAnchorEntityId: true
+  sharedSquareAnchorEntityId: true,
+  grantedNaturalWeapons: true,
+  freeMetamagicNextSpell: true,
+  onExpireStoredPhaseAbilityLoss: true
 } as const satisfies Record<keyof ActiveStatusPayloadMetadata, true>;
 
 const ACTIVE_STATUS_PAYLOAD_KEY_LIST = Object.keys(ACTIVE_STATUS_PAYLOAD_KEYS) as ReadonlyArray<

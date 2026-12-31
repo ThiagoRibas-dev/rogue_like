@@ -516,13 +516,21 @@ export function resolveActorStunningFistAttempt(params: {
   const totalHd = getEffectiveActorLevel(attackerDnd);
   const wisMod = attackerDag.dagResult.effectiveAbilityModifiers.wis;
   const dcMods = (attackerDag.statModifiers ?? []).filter((m) => m.targetStat === 'special_ability_save_dc');
+  const mutualBlindDcBonus =
+    (attackerDag.ruleOverrides ?? []).some(
+      (r) => r.ruleKey === DND35E_RULE_KEY.SelfBlindCounterBlind && r.value === true
+    ) &&
+    attackerDag.selfTags.includes('condition:blinded') &&
+    defenderDag.selfTags.includes('condition:blinded')
+      ? 2
+      : 0;
   const specialAbilityDcBonus =
-    dcMods.length > 0
+    (dcMods.length > 0
       ? resolveTypedModifiers(dcMods, {
           selfTags: attackerDag.selfTags,
           effectTags: ['ability:stunning_fist']
         })
-      : 0;
+      : 0) + mutualBlindDcBonus;
 
   if (!hasStunningFist) {
     return {

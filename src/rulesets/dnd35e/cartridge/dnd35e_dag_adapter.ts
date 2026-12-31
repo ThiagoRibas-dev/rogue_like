@@ -137,7 +137,7 @@ import {
   buildSkillRankThresholdModifiers,
   resolveActorSkillsSnapshot
 } from '../skills/skill_synergies.ts';
-import { getDnD35EntityData, getEquippedItemBonuses } from '../srd_registry.ts';
+import { getDnD35EntityData, getDnD35ItemsRegistry, getEquippedItemBonuses } from '../srd_registry.ts';
 import type {
   DnD35ConditionId,
   DnD35EntityData,
@@ -1636,7 +1636,15 @@ function evaluateDnD35eEntityDAGInternal(
       (!combinedRuleOverrides.some((r) => r.ruleKey === 'loses_dex_to_ac' && r.value === true) &&
         (!mergedSelfTags.includes('self:balancing') ||
           mergedSelfTags.includes(DND35E_TRAIT_TAG.BalanceUncannyFlatFooted))) ||
-      mergedSelfTags.includes(DND35E_FEATURE_TAG.UncannyDodge),
+      (mergedSelfTags.includes(DND35E_FEATURE_TAG.UncannyDodge) &&
+        (!mergedSelfTags.includes('armor:heavy') ||
+          combinedRuleOverrides.some(
+            (r) =>
+              r.ruleKey === DND35E_RULE_KEY.IgnoreArmorForUncannyDodge &&
+              r.value === true &&
+              (!r.condition ||
+                matchesEntityTagCondition(r.condition, contextOverride?.targetTags, undefined, mergedSelfTags))
+          ))),
     ...(saveAbilityOverrides !== undefined ? { saveAbilityOverrides } : {}),
     ...(allowFlyInMediumArmorOrLoad ? { allowFlyInMediumArmorOrLoad: true } : {}),
     ...(swimSpeedStepUp ? { swimSpeedStepUp: true } : {}),
@@ -1720,6 +1728,33 @@ function evaluateDnD35eEntityDAGInternal(
       : [])
   ];
 
+  const skillRankFloors: Record<string, number> = {};
+  for (const ro of combinedRuleOverrides) {
+    if (ro.ruleKey !== DND35E_RULE_KEY.SkillFloorByClassLevel || typeof ro.value !== 'string') continue;
+    if (
+      ro.condition &&
+      !matchesEntityTagCondition(ro.condition, contextOverride?.targetTags, undefined, mergedSelfTags)
+    ) {
+      continue;
+    }
+    const colonIdx = ro.value.indexOf(':');
+    if (colonIdx <= 0) continue;
+    const rawSkillSpec = ro.value.slice(0, colonIdx);
+    const classId = ro.value.slice(colonIdx + 1);
+    const classLvl = dndData.tracks.find((t) => t.trackId === classId)?.levels ?? 0;
+    if (classLvl <= 0) continue;
+    if (rawSkillSpec.endsWith('*')) {
+      const prefix = rawSkillSpec.slice(0, -1);
+      const matchingSkillIds = Object.keys(sysContent?.skills ?? {}).filter((sid) => sid.startsWith(prefix));
+      for (const sid of matchingSkillIds) {
+        if (classLvl > (skillRankFloors[sid] ?? 0)) {
+          skillRankFloors[sid] = classLvl;
+        }
+      }
+    } else if (classLvl > (skillRankFloors[rawSkillSpec] ?? 0)) {
+      skillRankFloors[rawSkillSpec] = classLvl;
+    }
+  }
   const resolvedSkills = resolveActorSkillsSnapshot({
     skillRanks: dndData.skillRanks ?? {},
     effectiveAbilityModifiers: dagResult.effectiveAbilityModifiers,
@@ -1728,6 +1763,8 @@ function evaluateDnD35eEntityDAGInternal(
     conditions: effectiveConditions,
     armorCheckPenalty: effectiveAcp,
     minSkillRanksFloor: getBardicKnackFloor(dndData),
+    ruleOverrides: combinedRuleOverrides,
+    ...(Object.keys(skillRankFloors).length > 0 ? { skillRankFloors } : {}),
     skillRegistry: sysContent?.skills,
     conditionRegistry: sysContent?.conditionEffects,
     context: dagContext
@@ -1750,17 +1787,46 @@ function evaluateDnD35eEntityDAGInternal(
     }
   }
 
-  const finalWeapons =
-    dagResult.effectiveSize === dndData.sizeCategory
-      ? resolvedWeapons
-      : resolveAllEquippedWeaponProfiles(state, entityId, dagResult.effectiveSize);
+  const finalWeapons = resolveAllEquippedWeaponProfiles(
+    state,
+    entityId,
+    dagResult.effectiveSize,
+    combinedRuleOverrides
+  );
+  const statusGrantedNaturalWeapons = (statusComp?.activeEffects ?? []).flatMap((eff) =>
+    eff.duration > 0 || eff.isPermanent === true
+      ? (eff.grantedNaturalWeapons ?? []).map((nw) => ({
+          id: nw.id,
+          name: nw.name,
+          naturalType: nw.naturalType as Parameters<typeof buildActorNaturalWeaponLimbs>[5] extends
+            ReadonlyArray<infer U> | undefined
+            ? U extends { readonly naturalType: infer NT }
+              ? NT
+              : never
+            : never,
+          isPrimary: nw.isPrimary,
+          count: nw.count,
+          damageDice: nw.damageDice,
+          damageType: nw.damageType as Parameters<typeof buildActorNaturalWeaponLimbs>[5] extends
+            ReadonlyArray<infer U> | undefined
+            ? U extends { readonly damageType: infer DT }
+              ? DT
+              : never
+            : never,
+          critThreatMin: nw.critThreatMin,
+          critMultiplier: nw.critMultiplier,
+          ...(nw.reachFt !== undefined ? { reachFt: nw.reachFt } : {}),
+          ...(nw.limbGroupId !== undefined ? { limbGroupId: nw.limbGroupId } : {})
+        }))
+      : []
+  );
   const naturalLimbs = buildActorNaturalWeaponLimbs(
     state,
     entityId,
     dndData,
     dagResult.effectiveSize,
     resolvedExtraModifiers,
-    [...incarnumContrib.grantedNaturalWeapons, ...pactContrib.grantedNaturalWeapons]
+    [...incarnumContrib.grantedNaturalWeapons, ...pactContrib.grantedNaturalWeapons, ...statusGrantedNaturalWeapons]
   );
 
   const strMod = dagResult.effectiveAbilityModifiers.str;
@@ -1770,7 +1836,22 @@ function evaluateDnD35eEntityDAGInternal(
 
   const offHandIsLight =
     finalWeapons.offHandWeapons.length > 0 && finalWeapons.offHandWeapons.every((w) => w.handedness === 'light');
-  const activeCombatRules = buildCombatRuleOverridesFromActiveRules(combinedRuleOverrides, offHandIsLight);
+  const equippedWeaponEffectTags: string[] = [];
+  const mergedItemsForCombatRules = getDnD35ItemsRegistry(state.campaign);
+  for (const wpn of [finalWeapons.primaryWeapon, ...finalWeapons.offHandWeapons]) {
+    if (!wpn.isArmed) continue;
+    if (wpn.baseWeaponId) equippedWeaponEffectTags.push(`${DND35E_TAG_PREFIX.Weapon}${wpn.baseWeaponId}`);
+    if (wpn.weaponItemId) equippedWeaponEffectTags.push(`${DND35E_TAG_PREFIX.Weapon}${wpn.weaponItemId}`);
+    const wpnDef = wpn.weaponItemId ? mergedItemsForCombatRules[wpn.weaponItemId] : undefined;
+    for (const disc of collectWeaponDisciplineTags(wpnDef, wpn.baseWeaponId, wpn.weaponItemId)) {
+      equippedWeaponEffectTags.push(`${DND35E_MARTIAL_STANCE_TAG.WieldingDisciplinePrefix}${disc}`);
+    }
+  }
+  const activeCombatRules = buildCombatRuleOverridesFromActiveRules(combinedRuleOverrides, offHandIsLight, {
+    selfTags: mergedSelfTags,
+    ...(equippedWeaponEffectTags.length > 0 ? { effectTags: Array.from(new Set(equippedWeaponEffectTags)) } : {}),
+    ...(contextOverride?.targetTags !== undefined ? { targetTags: contextOverride.targetTags } : {})
+  });
 
   const effectiveTotalBab = babEqualsCharacterLevel
     ? Math.max(rawChassis.totalBab, rawChassis.totalHD)

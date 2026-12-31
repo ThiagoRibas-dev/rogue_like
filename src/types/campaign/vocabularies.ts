@@ -243,6 +243,46 @@ export const TacticalDoctrineComponentSchema = z.object({
       nextStealthCheckRound: z.number().int(),
       reStealthCooldownRound: z.number().int()
     })
+    .optional(),
+  stanceSubsumptions: z
+    .record(
+      z.string().min(1),
+      z.object({
+        overrideId: z.string().min(1),
+        subsumedStanceId: z.string().min(1),
+        keepSubsumedActive: z.boolean().optional(),
+        startedTurn: z.number().int(),
+        statusId: z.string().min(1).optional(),
+        maxMoveFtPerTurn: z.number().nonnegative().optional(),
+        cannotReactivateUntilTurn: z.number().int().optional(),
+        burningAura: z
+          .object({
+            damageDice: z.string().min(1),
+            radiusFt: z.number().int().positive(),
+            saveDc: z.number().int(),
+            saveType: z.enum(['fort', 'ref', 'will']),
+            halfFireHalfUntyped: z.boolean().optional()
+          })
+          .optional()
+      })
+    )
+    .optional(),
+  featurePhases: z
+    .record(
+      z.string().min(1),
+      z.object({
+        phase: z.string().min(1),
+        armedTurn: z.number().int(),
+        expiresTurn: z.number().int().optional(),
+        storedValue: z.number().optional(),
+        cooldownUntilTurn: z.number().int().optional(),
+        cyclePhases: z.array(z.string().min(1)).optional(),
+        reactiveTriggerKind: z.enum(['on_energy_resist', 'on_hit_taken']).optional(),
+        reactiveTriggerDamageType: z.string().min(1).optional(),
+        reactiveWardStatusId: z.string().min(1).optional(),
+        cooldownRoundsOnDischarge: z.number().int().nonnegative().optional()
+      })
+    )
     .optional()
 });
 
