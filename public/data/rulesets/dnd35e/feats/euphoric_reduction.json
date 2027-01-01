@@ -1,0 +1,30 @@
+{
+  "euphoric_reduction": {
+    "id": "euphoric_reduction",
+    "name": "Euphoric Reduction",
+    "sourceOrigin": "non_srd",
+    "isFighterBonusFeat": false,
+    "featCategory": "psionic",
+    "prerequisites": {
+      "type": "and",
+      "children": [
+        {
+          "type": "is_psionic_creature"
+        },
+        {
+          "type": "has_tag",
+          "tag": "feature:wild_surge"
+        }
+      ]
+    },
+    "description": "**When you trigger your surging euphoria, you can choose to channel it into a concentrated boost of physical resilience. Instead of",
+    "modifiers": [
+      {
+        "id": "euphoric_red",
+        "target": "enervation_damage_reduction",
+        "value": 4,
+        "type": "untyped"
+      }
+    ]
+  }
+}

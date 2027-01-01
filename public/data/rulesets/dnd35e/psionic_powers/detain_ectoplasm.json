@@ -39,6 +39,7 @@
     "allowExtraXpSpend": false,
     "restoresSpentXp": false,
     "effectUnits": [],
-    "description": "The creatures, objects, and effects in the area disappear with an audible pop. As dismiss ectoplasm (EPH 94), except that when you do away with creatures, objects, or effects composed of ectoplasm, you psionically reserve the constituent ectoplasm for later use with your own m..."
+    "description": "The creatures, objects, and effects in the area disappear with an audible pop. As dismiss ectoplasm (EPH 94), except that when you do away with creatures, objects, or effects composed of ectoplasm, you psionically reserve the constituent ectoplasm for later use with your own m...",
+    "appliesStatusId": "entangled"
   }
 }

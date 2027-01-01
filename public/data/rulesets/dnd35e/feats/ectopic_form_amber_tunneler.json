@@ -1,0 +1,22 @@
+{
+  "ectopic_form_amber_tunneler": {
+    "id": "ectopic_form_amber_tunneler",
+    "name": "Ectopic Form Amber Tunneler",
+    "sourceOrigin": "non_srd",
+    "isFighterBonusFeat": false,
+    "featCategory": "psionic",
+    "prerequisites": {
+      "type": "min_manifester_level",
+      "minManifesterLevel": 1
+    },
+    "description": "**When you create an astral construct using this form, you give it short, powerful legs that can be used for digging in the ground at",
+    "modifiers": [
+      {
+        "id": "ectopic_amber_hp",
+        "target": "summoned_creature:max_hp",
+        "value": 5,
+        "type": "untyped"
+      }
+    ]
+  }
+}

@@ -37,7 +37,23 @@
     "xpCost": 0,
     "allowExtraXpSpend": false,
     "restoresSpentXp": false,
-    "effectUnits": [],
+    "effectUnits": [
+      {
+        "unitId": "metamorphosis_form",
+        "type": "form_overlay",
+        "targetRole": "caster",
+        "overlayMode": "polymorph",
+        "maxHitDiceScaling": {
+          "base": 0,
+          "perClStep": 1,
+          "stepSize": 1,
+          "cap": 15
+        },
+        "grantsExAbilities": true,
+        "grantsSuAbilities": false,
+        "freeActionFormShift": false
+      }
+    ],
     "description": "You assume the form of a creature of the same type as your normal form, or any other type except construct, elemental, outsider, and undead. The assumed form can have as many Hit Dice as your manifester level, to a maximum of 15. You can’t assume a form smaller than Fine, nor can you assume an incorporeal, ectoplasmic,..."
   }
 }

@@ -1,0 +1,35 @@
+{
+  "telepathic_affinity": {
+    "id": "telepathic_affinity",
+    "name": "Telepathic Affinity",
+    "sourceOrigin": "non_srd",
+    "isFighterBonusFeat": false,
+    "featCategory": "psionic",
+    "description": "** A psionic entity takes up residence within your flesh. The entity grants you the following psi-like ability:",
+    "effectBundle": {
+      "bundleId": "feat_telepathic_affinity",
+      "name": "Telepathic Affinity",
+      "category": "feat",
+      "usageMode": "passive",
+      "grantedTags": [
+        "host_feat"
+      ],
+      "plaGrants": [
+        {
+          "powerId": "mindlink",
+          "usesPerDay": 1,
+          "manifesterLevelSource": "half_hd",
+          "scalingAbility": "cha",
+          "sharedPoolId": "host_telepathic_affinity"
+        },
+        {
+          "powerId": "missive",
+          "usesPerDay": 1,
+          "manifesterLevelSource": "half_hd",
+          "scalingAbility": "cha",
+          "sharedPoolId": "host_telepathic_affinity"
+        }
+      ]
+    }
+  }
+}

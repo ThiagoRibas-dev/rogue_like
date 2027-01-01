@@ -35,6 +35,15 @@
       "discipline:clairsentience",
       "effect:plane_negative_energy"
     ],
-    "description": "You can detect the aura that surrounds undead creatures. Furthermore, you can detect the aura that emanates from negative energy effects, whether instantaneous or ongoing. The amount of information revealed depends on how long you study a particular area."
+    "description": "You can detect the aura that surrounds undead creatures. Furthermore, you can detect the aura that emanates from negative energy effects, whether instantaneous or ongoing. The amount of information revealed depends on how long you study a particular area.",
+    "effectUnits": [
+      {
+        "unitId": "stygian_discernment_query",
+        "type": "information_query",
+        "targetRole": "primary_target",
+        "queryKind": "creature_lore",
+        "revealTargetLore": true
+      }
+    ]
   }
 }

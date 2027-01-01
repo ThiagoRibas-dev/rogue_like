@@ -25,7 +25,14 @@
     "healDieSides": 12,
     "baseDurationRounds": 0,
     "durationPerMlRounds": 100,
-    "modifiers": [],
+    "modifiers": [
+      {
+        "id": "pfs_save",
+        "target": "save_all",
+        "value": 8,
+        "type": "resistance"
+      }
+    ],
     "grantedTags": [
       "effect:protection_from_spells_psionic",
       "discipline:psychometabolism"

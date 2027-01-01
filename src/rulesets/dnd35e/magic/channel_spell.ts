@@ -41,7 +41,7 @@ import {
 import { applyResolvedSpellEffectsToTarget } from './spell_cast_effects.ts';
 import { expendCasterSpellSlot, summarizeMetamagic } from './spell_cast_helpers.ts';
 import { evaluateSpellEffectUnitsForTarget, projectSpellEffectTags } from './spell_effects.ts';
-import { resolveSpellEffectiveCasterLevel } from './spell_modifiers.ts';
+import { resolveResistancePenetrationModifierBonus, resolveSpellEffectiveCasterLevel } from './spell_modifiers.ts';
 import { resolveCastPipeline } from './spellcasting.ts';
 
 const CHANNEL_SPELL_SOURCE_PREFIX = 'spell:channel_spell';
@@ -481,9 +481,9 @@ export function dischargeChanneledSpellOnHit(
     effectTags: spellEffectTags
   }).effectiveResistance;
   if (spell.allowsSpellResistance && targetSr > 0 && defenderId !== attackerId) {
-    const srPenMods = casterMods.filter((m) => m.targetStat === 'caster_level_check_vs_sr');
-    const srPenBonus = resolveTypedModifiers(srPenMods, {
-      selfTags: attackerDag?.selfTags,
+    const srPenBonus = resolveResistancePenetrationModifierBonus({
+      modifiers: casterMods,
+      selfTags: attackerDag?.selfTags ?? [],
       targetTags: defenderDag?.selfTags,
       effectTags: spellEffectTags
     });
@@ -700,9 +700,9 @@ export function dischargeImbuedTouchSpellOnHit(
   }).effectiveResistance;
 
   if (spell.allowsSpellResistance && targetSr > 0 && defenderId !== attackerId) {
-    const srPenMods = casterMods.filter((m) => m.targetStat === 'caster_level_check_vs_sr');
-    const srPenBonus = resolveTypedModifiers(srPenMods, {
-      selfTags: attackerDag?.selfTags,
+    const srPenBonus = resolveResistancePenetrationModifierBonus({
+      modifiers: casterMods,
+      selfTags: attackerDag?.selfTags ?? [],
       targetTags: defenderDag?.selfTags,
       effectTags: spellEffectTags
     });

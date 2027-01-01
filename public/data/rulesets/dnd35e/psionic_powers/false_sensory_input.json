@@ -31,6 +31,7 @@
       "ppPerStep": 2,
       "summaryText": "For every 2 additional power points you spend, this power can affect an additional target. Any additional target cannot be more than 15 feet from another target of the power."
     },
-    "description": "You have a limited ability to falsify one of the subject's senses. The subject thinks she sees, hears, smells, tastes, or feels something other than what her senses actually report."
+    "description": "You have a limited ability to falsify one of the subject's senses. The subject thinks she sees, hears, smells, tastes, or feels something other than what her senses actually report.",
+    "appliesStatusId": "confused"
   }
 }

@@ -25,31 +25,31 @@
     "modifiers": [
       {
         "id": "ea_acid",
-        "target": "resist:acid",
+        "target": "energy_resistance:acid",
         "value": 10,
         "type": "untyped"
       },
       {
         "id": "ea_cold",
-        "target": "resist:cold",
+        "target": "energy_resistance:cold",
         "value": 10,
         "type": "untyped"
       },
       {
         "id": "ea_elec",
-        "target": "resist:electricity",
+        "target": "energy_resistance:electricity",
         "value": 10,
         "type": "untyped"
       },
       {
         "id": "ea_fire",
-        "target": "resist:fire",
+        "target": "energy_resistance:fire",
         "value": 10,
         "type": "untyped"
       },
       {
         "id": "ea_sonic",
-        "target": "resist:sonic",
+        "target": "energy_resistance:sonic",
         "value": 10,
         "type": "untyped"
       }

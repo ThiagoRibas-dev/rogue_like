@@ -1,0 +1,38 @@
+{
+  "half_giant_stomp": {
+    "id": "half_giant_stomp",
+    "name": "Half Giant Stomp",
+    "sourceOrigin": "non_srd",
+    "isFighterBonusFeat": false,
+    "featCategory": "psionic",
+    "prerequisites": {
+      "type": "and",
+      "children": [
+        {
+          "type": "is_psionic_creature"
+        },
+        {
+          "type": "race_in",
+          "allowedRaces": [
+            "half_giant"
+          ]
+        }
+      ]
+    },
+    "description": "** You can use the stomp granted by your half-giant heritage three times per day.",
+    "effectBundle": {
+      "bundleId": "feat_half_giant_stomp",
+      "name": "Half-Giant Stomp",
+      "category": "feat",
+      "usageMode": "passive",
+      "plaGrants": [
+        {
+          "powerId": "stomp",
+          "usesPerDay": 2,
+          "manifesterLevelSource": "half_hd",
+          "scalingAbility": "cha"
+        }
+      ]
+    }
+  }
+}

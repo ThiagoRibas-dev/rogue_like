@@ -36,7 +36,74 @@
     "xpCost": 0,
     "allowExtraXpSpend": false,
     "restoresSpentXp": false,
-    "effectUnits": [],
+    "effectUnits": [
+      {
+        "unitId": "moment_of_prescience_psionic_buff",
+        "type": "discharge_buff",
+        "targetRole": "caster",
+        "triggerWindows": [
+          "before_any_attack",
+          "on_any_save",
+          "on_skill_check"
+        ],
+        "durationRoundsAfterDischarge": 1,
+        "actionCost": "free",
+        "effectBundle": {
+          "bundleId": "moment_of_prescience_psionic",
+          "name": "Moment of Prescience",
+          "category": "sp",
+          "usageMode": "passive",
+          "description": "",
+          "modifiers": [
+            {
+              "id": "mop_atk",
+              "target": "attack",
+              "value": 15,
+              "type": "insight"
+            },
+            {
+              "id": "mop_save",
+              "target": "save_all",
+              "value": 15,
+              "type": "insight"
+            }
+          ],
+          "mountModifiers": [],
+          "ruleOverrides": [],
+          "grantedTags": [],
+          "grantedFeats": [],
+          "virtualFeatGrants": [],
+          "classSkillsAdded": [],
+          "immunities": [],
+          "vulnerabilities": [],
+          "energyResistances": {},
+          "energyAbsorption": {},
+          "interactionWards": [],
+          "activatedAbilities": [],
+          "specialAttacks": [],
+          "proximityAuras": [],
+          "weaponStrikeRiders": [],
+          "incomingDamageRiders": [],
+          "incomingDamageMultipliers": [],
+          "grantedLanguages": [],
+          "poolActionCostOverrides": [],
+          "performanceEligibilityOverrides": [],
+          "performanceDurationModifiers": [],
+          "grantedSocialActions": [],
+          "sneakAttackRiders": [],
+          "tacticalOptions": [],
+          "spellListExpansions": [],
+          "skillActionCostOverrides": [],
+          "substanceDetectionProfiles": [],
+          "skillSubstitutions": [],
+          "classLevelStackingOverrides": [],
+          "reactiveTriggers": [],
+          "rollSubstitutions": [],
+          "plaGrants": [],
+          "additionalManifestedWeaponForms": []
+        }
+      }
+    ],
     "description": "As the moment of prescience spell, except as noted here."
   }
 }

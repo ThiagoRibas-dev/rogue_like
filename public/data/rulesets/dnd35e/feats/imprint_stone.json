@@ -1,0 +1,20 @@
+{
+  "imprint_stone": {
+    "id": "imprint_stone",
+    "name": "Imprint Stone",
+    "sourceOrigin": "non_srd",
+    "isFighterBonusFeat": false,
+    "featCategory": "item_creation",
+    "prerequisites": {
+      "type": "min_manifester_level",
+      "minManifesterLevel": 1
+    },
+    "description": "Imprint any psionic power you know into a single-use power stone (XPH p. 47).",
+    "itemCreationProfile": {
+      "kind": "power_stone",
+      "baseGpFactor": 12.5,
+      "xpDivisor": 25,
+      "minXpCost": 1
+    }
+  }
+}

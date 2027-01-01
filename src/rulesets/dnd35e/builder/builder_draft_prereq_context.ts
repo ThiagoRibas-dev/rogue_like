@@ -6,7 +6,7 @@ import {
 } from '../combat/initiator.ts';
 import { isActivationConditionMet, parseParameterizedFeatId } from '../effect_bundle.ts';
 import { resolveDragonTierSnapshot } from '../families/dragon_tier_effects.ts';
-import { computeActorManifesterLevel } from '../magic/psionics_scaling.ts';
+import { collectActorPsiLikeAbilities, computeActorManifesterLevel } from '../magic/psionics_scaling.ts';
 import { buildFeatCountsAsMap, isActorPsionicCreature, type PrerequisiteEvalContext } from '../prerequisites.ts';
 import { buildHitDieTrackFromClass, collectClassFeaturesUpToLevel } from '../progression.ts';
 import { collectClassChoiceFeats } from '../progression/ledger_choices.ts';
@@ -282,13 +282,13 @@ export function buildCreationDraftPrerequisiteContext(
     const tpl = sysContent.templates?.[tplId];
     if (tpl) pushUnlockedPlas(tpl.plaUnlocksByHd, tpl.templateId);
   }
-  const simulatedManifesterLevel = computeActorManifesterLevel(
-    {
-      tracks: simulatedTracks,
-      ...(draftPlaList.length > 0 ? { psiLikeAbilities: draftPlaList } : {})
-    },
-    sysContent
-  );
+  const simulatedActorForPsionics = {
+    tracks: simulatedTracks,
+    feats: allFeats,
+    ...(draftPlaList.length > 0 ? { psiLikeAbilities: draftPlaList } : {})
+  };
+  const effectiveDraftPlas = collectActorPsiLikeAbilities(simulatedActorForPsionics, sysContent);
+  const simulatedManifesterLevel = computeActorManifesterLevel(simulatedActorForPsionics, sysContent);
 
   return {
     abilityScores,
@@ -331,7 +331,7 @@ export function buildCreationDraftPrerequisiteContext(
     manifesterLevel: simulatedManifesterLevel,
     isPsionicCreature: isActorPsionicCreature({
       manifesterLevel: simulatedManifesterLevel,
-      psiLikeAbilityCount: draftPlaList.length,
+      psiLikeAbilityCount: effectiveDraftPlas.length,
       tags: finalActiveTags
     }),
     ...(draft.affiliations !== undefined ? { affiliations: draft.affiliations } : {}),

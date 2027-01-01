@@ -46,6 +46,15 @@
       "xpCostPerStep": 0,
       "summaryText": "You can augment this power in one or both of the following ways. 1\\. If you spend 2 additional power points, you can have the subject perceive one of your senses instead of the other way around. 2\\. If you spend 4 additi"
     },
-    "description": "You perceive what the subject creature perceives using its sight, hearing, taste, or smell. Only one sense is linked, and you cannot switch between senses with the same manifestation. You make any skill checks involving senses, such as [Spot](../../../skills/skillsAll."
+    "description": "You perceive what the subject creature perceives using its sight, hearing, taste, or smell. Only one sense is linked, and you cannot switch between senses with the same manifestation. You make any skill checks involving senses, such as [Spot](../../../skills/skillsAll.",
+    "effectUnits": [
+      {
+        "unitId": "sense_link_query",
+        "type": "information_query",
+        "targetRole": "primary_target",
+        "queryKind": "remote_perception",
+        "rangeFt": 100
+      }
+    ]
   }
 }

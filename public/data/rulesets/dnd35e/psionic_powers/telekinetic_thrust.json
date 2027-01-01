@@ -15,7 +15,7 @@
     "saveEffect": "negates",
     "allowsPowerResistance": true,
     "scalingAbility": "int",
-    "damageDice": "1d6",
+    "damageDice": "3d6",
     "damageType": "bludgeoning",
     "baseDurationRounds": 1,
     "augmentation": {

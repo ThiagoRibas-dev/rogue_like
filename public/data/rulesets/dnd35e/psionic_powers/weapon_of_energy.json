@@ -22,7 +22,6 @@
     "damageDieSides": 6,
     "baseHealDiceCount": 0,
     "healDieSides": 12,
-    "appliesStatusId": "impaired",
     "baseDurationRounds": 0,
     "durationPerMlRounds": 1,
     "modifiers": [],
@@ -31,6 +30,62 @@
       "effect:combat_energy_weapon",
       "effect:weapon_of_energy"
     ],
-    "description": "As [claw of energy](powersAllCore.html#claw-of-energy), except this power can be manifested on a touched weapon. This power’s subtype is the same as the type of energy infused in the touched weapon."
+    "description": "As [claw of energy](powersAllCore.html#claw-of-energy), except this power can be manifested on a touched weapon. This power’s subtype is the same as the type of energy infused in the touched weapon.",
+    "effectUnits": [
+      {
+        "unitId": "weapon_of_energy_overlay",
+        "type": "item_overlay",
+        "targetRole": "primary_target",
+        "targetItemFilter": "weapon",
+        "effectBundle": {
+          "bundleId": "weapon_of_energy_bundle",
+          "name": "Weapon of Energy",
+          "category": "sp",
+          "usageMode": "passive",
+          "description": "",
+          "modifiers": [
+            {
+              "id": "woe_dmg",
+              "target": "damage",
+              "value": 3,
+              "type": "untyped"
+            }
+          ],
+          "mountModifiers": [],
+          "ruleOverrides": [],
+          "grantedTags": [],
+          "grantedFeats": [],
+          "virtualFeatGrants": [],
+          "classSkillsAdded": [],
+          "immunities": [],
+          "vulnerabilities": [],
+          "energyResistances": {},
+          "energyAbsorption": {},
+          "interactionWards": [],
+          "activatedAbilities": [],
+          "specialAttacks": [],
+          "proximityAuras": [],
+          "weaponStrikeRiders": [],
+          "incomingDamageRiders": [],
+          "incomingDamageMultipliers": [],
+          "grantedLanguages": [],
+          "poolActionCostOverrides": [],
+          "performanceEligibilityOverrides": [],
+          "performanceDurationModifiers": [],
+          "grantedSocialActions": [],
+          "sneakAttackRiders": [],
+          "tacticalOptions": [],
+          "spellListExpansions": [],
+          "skillActionCostOverrides": [],
+          "substanceDetectionProfiles": [],
+          "skillSubstitutions": [],
+          "classLevelStackingOverrides": [],
+          "reactiveTriggers": [],
+          "rollSubstitutions": [],
+          "plaGrants": [],
+          "additionalManifestedWeaponForms": []
+        }
+      }
+    ]
   }
 }

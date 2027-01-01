@@ -1,0 +1,18 @@
+{
+  "overchannel": {
+    "id": "overchannel",
+    "name": "Overchannel",
+    "sourceOrigin": "non_srd",
+    "isFighterBonusFeat": false,
+    "featCategory": "psionic",
+    "description": "Boost your manifester level by +1 to +3 by taking self-inflicted feedback damage (XPH p. 48).",
+    "modifiers": [
+      {
+        "id": "overchannel_cap",
+        "target": "overchannel_max_ml_boost",
+        "value": 1,
+        "type": "untyped"
+      }
+    ]
+  }
+}

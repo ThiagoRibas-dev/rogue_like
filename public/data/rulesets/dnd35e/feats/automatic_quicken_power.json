@@ -1,0 +1,28 @@
+{
+  "automatic_quicken_power": {
+    "id": "automatic_quicken_power",
+    "name": "Automatic Quicken Power",
+    "sourceOrigin": "non_srd",
+    "isFighterBonusFeat": false,
+    "featCategory": "metapsionic",
+    "prerequisites": {
+      "type": "and",
+      "children": [
+        {
+          "type": "has_feat",
+          "featId": "quicken_power"
+        },
+        {
+          "type": "min_manifester_level",
+          "minManifesterLevel": 21
+        }
+      ]
+    },
+    "description": "** You can manifest all 1st-level powers as quickened powers without expending your psionic focus (though you must be psionically",
+    "metapsionicDescriptor": {
+      "ppFee": 0,
+      "focusCost": 0,
+      "actionOverride": "swift"
+    }
+  }
+}

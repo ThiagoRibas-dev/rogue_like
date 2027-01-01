@@ -29,7 +29,14 @@
     "appliesStatusId": "dazed",
     "baseDurationRounds": 0,
     "durationPerMlRounds": 10,
-    "modifiers": [],
+    "modifiers": [
+      {
+        "id": "telempathic_proj_diplomacy",
+        "target": "skill:diplomacy",
+        "value": 4,
+        "type": "circumstance"
+      }
+    ],
     "grantedTags": [
       "discipline:telepathy",
       "effect:charm",

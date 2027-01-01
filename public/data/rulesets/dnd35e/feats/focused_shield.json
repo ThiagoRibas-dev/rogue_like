@@ -1,0 +1,26 @@
+{
+  "focused_shield": {
+    "id": "focused_shield",
+    "name": "Focused Shield",
+    "sourceOrigin": "non_srd",
+    "isFighterBonusFeat": false,
+    "featCategory": "psionic",
+    "prerequisites": {
+      "type": "is_psionic_creature"
+    },
+    "description": "**While you are psionically focused and holding a ready shield with which you are proficient, the AC bonus provided by your shield",
+    "modifiers": [
+      {
+        "id": "foc_shield_ac",
+        "target": "ac",
+        "value": 1,
+        "type": "shield",
+        "condition": {
+          "selfTagsAll": [
+            "status:psionically_focused"
+          ]
+        }
+      }
+    ]
+  }
+}

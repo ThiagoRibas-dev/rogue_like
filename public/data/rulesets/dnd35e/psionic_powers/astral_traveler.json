@@ -40,7 +40,15 @@
     "xpCost": 0,
     "allowExtraXpSpend": false,
     "restoresSpentXp": false,
-    "effectUnits": [],
+    "effectUnits": [
+      {
+        "unitId": "astral_traveler_transit",
+        "type": "planar_transit",
+        "targetRole": "primary_target",
+        "transitKind": "astral_projection",
+        "endsCasterTurnAfterTransit": false
+      }
+    ],
     "description": "This power allows you or a creature you touch to participate in an astral caravan created through use of the astral caravan power."
   }
 }

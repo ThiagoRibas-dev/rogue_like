@@ -56,7 +56,7 @@ import { evaluateSpellTurningInterception } from './spell_turning.ts';
 import { applyPermanenceToActiveEffect } from './effect_lifecycle_resolver.ts';
 import { executeWishLikeEffect } from './wish_effect_resolver.ts';
 import { type DeferredEnemySpellCastContext, evaluateReactiveCounterspellInterrupt } from './counterspell_interrupt.ts';
-import { resolveSpellEffectiveCasterLevel } from './spell_modifiers.ts';
+import { resolveResistancePenetrationModifierBonus, resolveSpellEffectiveCasterLevel } from './spell_modifiers.ts';
 import { resolveAttackRoll } from '../combat/attack_roll.ts';
 import { resolveTargetCritImmunity } from '../combat/crit_immunity.ts';
 import { consumeActionCostFromBudget } from '../action_economy.ts';
@@ -361,7 +361,6 @@ export function executeDnD35eSpellCast(
             ...(castingTradition !== undefined && castingTradition !== 'none' ? { castingTradition } : {})
           });
   const dcMods = casterMods.filter((m) => m.targetStat === 'spell_save_dc' || m.targetStat === 'spell_dc');
-  const srPenMods = casterMods.filter((m) => m.targetStat === 'caster_level_check_vs_sr');
   const sanctumLevelDelta = meta.locationCondition?.requiresSanctum
     ? casterDag.dndData.sanctumAreaId === state.currentAreaId
       ? meta.locationCondition.inSanctumEffectiveLevelDelta
@@ -372,7 +371,8 @@ export function executeDnD35eSpellCast(
       selfTags: casterDag.selfTags,
       effectTags: spellEffectTags
     }) + sanctumLevelDelta;
-  const spellPenetrationBonus = resolveTypedModifiers(srPenMods, {
+  const spellPenetrationBonus = resolveResistancePenetrationModifierBonus({
+    modifiers: casterMods,
     selfTags: casterDag.selfTags,
     effectTags: spellEffectTags
   });
@@ -978,7 +978,6 @@ function resolveSpellDeliveryAfterCounterspell(params: {
     ...(params.isSla === true ? { classificationOverride: 'sp' } : {})
   });
   const dcMods = casterMods.filter((m) => m.targetStat === 'spell_save_dc' || m.targetStat === 'spell_dc');
-  const srPenMods = casterMods.filter((m) => m.targetStat === 'caster_level_check_vs_sr');
 
   let sculptAoeOverride:
     | {
@@ -1322,7 +1321,8 @@ function resolveSpellDeliveryAfterCounterspell(params: {
         targetSr > 0 &&
         (targetId !== casterId || isReflected || params.allowSelfTarget === true)
       ) {
-        const targetSrPenBonus = resolveTypedModifiers(srPenMods, {
+        const targetSrPenBonus = resolveResistancePenetrationModifierBonus({
+          modifiers: casterMods,
           selfTags: casterDag.selfTags,
           targetTags: targetDag?.selfTags,
           effectTags: targetEffectTags
@@ -2148,11 +2148,11 @@ export function executeActiveSpellRayAttack(
     }).effectiveResistance;
     if (targetSr > 0) {
       const casterMods = casterDag.statModifiers ?? casterDag.dndData.statModifiers ?? [];
-      const srPenMods = casterMods.filter((m) => m.targetStat === 'caster_level_check_vs_sr');
       const armedClBonus = consumeArmedDeclaredRollBonus(runningState, actorId, 'caster_level_check');
       runningState = armedClBonus.state;
       const penBonus =
-        resolveTypedModifiers(srPenMods, {
+        resolveResistancePenetrationModifierBonus({
+          modifiers: casterMods,
           selfTags: casterDag.selfTags,
           targetTags: targetDag.selfTags,
           effectTags: spellEffectTags

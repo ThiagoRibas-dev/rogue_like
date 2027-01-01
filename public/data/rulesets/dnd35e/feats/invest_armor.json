@@ -1,0 +1,26 @@
+{
+  "invest_armor": {
+    "id": "invest_armor",
+    "name": "Invest Armor",
+    "sourceOrigin": "non_srd",
+    "isFighterBonusFeat": false,
+    "featCategory": "psionic",
+    "prerequisites": {
+      "type": "is_psionic_creature"
+    },
+    "description": "** You can expend your psionic focus to increase the armor bonus of the armor that you’re wearing by 3. Using this feat is an",
+    "modifiers": [
+      {
+        "id": "invest_armor_dr",
+        "target": "dr",
+        "value": 5,
+        "type": "untyped",
+        "condition": {
+          "selfTagsAll": [
+            "status:psionically_focused"
+          ]
+        }
+      }
+    ]
+  }
+}

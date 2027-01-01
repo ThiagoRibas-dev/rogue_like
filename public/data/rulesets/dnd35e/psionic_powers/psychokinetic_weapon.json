@@ -46,7 +46,68 @@
       "xpCostPerStep": 0,
       "summaryText": "You can augment this power in one or both of the following ways. - 1. For every 3 additional power points you spend, you can add a +1 insight bonus to the psychokinetic weapon’s attack bonus. - 2. For every additional po"
     },
-    "effectUnits": [],
+    "effectUnits": [
+      {
+        "unitId": "psychokinetic_weapon_overlay",
+        "type": "item_overlay",
+        "targetRole": "primary_target",
+        "targetItemFilter": "weapon",
+        "effectBundle": {
+          "bundleId": "psychokinetic_weapon_bundle",
+          "name": "Psychokinetic Weapon",
+          "category": "sp",
+          "usageMode": "passive",
+          "description": "",
+          "modifiers": [
+            {
+              "id": "pkw_atk",
+              "target": "attack",
+              "value": 2,
+              "type": "enhancement"
+            },
+            {
+              "id": "pkw_dmg",
+              "target": "damage",
+              "value": 2,
+              "type": "untyped"
+            }
+          ],
+          "mountModifiers": [],
+          "ruleOverrides": [],
+          "grantedTags": [],
+          "grantedFeats": [],
+          "virtualFeatGrants": [],
+          "classSkillsAdded": [],
+          "immunities": [],
+          "vulnerabilities": [],
+          "energyResistances": {},
+          "energyAbsorption": {},
+          "interactionWards": [],
+          "activatedAbilities": [],
+          "specialAttacks": [],
+          "proximityAuras": [],
+          "weaponStrikeRiders": [],
+          "incomingDamageRiders": [],
+          "incomingDamageMultipliers": [],
+          "grantedLanguages": [],
+          "poolActionCostOverrides": [],
+          "performanceEligibilityOverrides": [],
+          "performanceDurationModifiers": [],
+          "grantedSocialActions": [],
+          "sneakAttackRiders": [],
+          "tacticalOptions": [],
+          "spellListExpansions": [],
+          "skillActionCostOverrides": [],
+          "substanceDetectionProfiles": [],
+          "skillSubstitutions": [],
+          "classLevelStackingOverrides": [],
+          "reactiveTriggers": [],
+          "rollSubstitutions": [],
+          "plaGrants": [],
+          "additionalManifestedWeaponForms": []
+        }
+      }
+    ],
     "description": "The blade dances and twirls before you, becoming a whirling scythe of death as it moves of its own accord. You animate an unattended weapon or weapon in your possession, causing it to attack foes seemingly of its own volition. Once animated, the weapon attacks your opponents to the best of its ability and psychokinetic..."
   }
 }

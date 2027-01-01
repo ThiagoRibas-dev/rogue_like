@@ -1,0 +1,27 @@
+{
+  "stygian_archon": {
+    "id": "stygian_archon",
+    "name": "Stygian Archon",
+    "sourceOrigin": "non_srd",
+    "isFighterBonusFeat": false,
+    "featCategory": "psionic",
+    "prerequisites": {
+      "type": "min_manifester_level",
+      "minManifesterLevel": 5
+    },
+    "description": "** To use this feat, you must maintain your psionic focus. When manifesting a power that utilizes, disrupts, or detects negative",
+    "modifiers": [
+      {
+        "id": "stygian_archon_dc",
+        "target": "save_dc",
+        "value": 1,
+        "type": "profane",
+        "condition": {
+          "effectTagsAny": [
+            "classification:psionic"
+          ]
+        }
+      }
+    ]
+  }
+}

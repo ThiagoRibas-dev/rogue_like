@@ -1,0 +1,38 @@
+{
+  "maenad_scream": {
+    "id": "maenad_scream",
+    "name": "Maenad Scream",
+    "sourceOrigin": "non_srd",
+    "isFighterBonusFeat": false,
+    "featCategory": "psionic",
+    "prerequisites": {
+      "type": "and",
+      "children": [
+        {
+          "type": "is_psionic_creature"
+        },
+        {
+          "type": "race_in",
+          "allowedRaces": [
+            "maenad"
+          ]
+        }
+      ]
+    },
+    "description": "** You can use the energy ray (sonic) psi-like ability granted by your maenad heritage three times per day.",
+    "effectBundle": {
+      "bundleId": "feat_maenad_scream",
+      "name": "Maenad Scream",
+      "category": "feat",
+      "usageMode": "passive",
+      "plaGrants": [
+        {
+          "powerId": "energy_ray",
+          "usesPerDay": 2,
+          "manifesterLevelSource": "half_hd",
+          "scalingAbility": "cha"
+        }
+      ]
+    }
+  }
+}

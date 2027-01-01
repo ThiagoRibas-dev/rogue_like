@@ -25,7 +25,20 @@
     "healDieSides": 12,
     "baseDurationRounds": 0,
     "durationPerMlRounds": 10,
-    "modifiers": [],
+    "modifiers": [
+      {
+        "id": "inspire_mount_str",
+        "target": "str",
+        "value": 2,
+        "type": "enhancement"
+      },
+      {
+        "id": "inspire_mount_speed",
+        "target": "speed_all",
+        "value": 10,
+        "type": "enhancement"
+      }
+    ],
     "grantedTags": [
       "effect:inspire_mount",
       "discipline:psychometabolism"

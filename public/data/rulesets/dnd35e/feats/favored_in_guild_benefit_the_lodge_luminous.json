@@ -1,0 +1,28 @@
+{
+  "favored_in_guild_benefit_the_lodge_luminous": {
+    "id": "favored_in_guild_benefit_the_lodge_luminous",
+    "name": "Favored In Guild Benefit The Lodge Luminous",
+    "sourceOrigin": "non_srd",
+    "isFighterBonusFeat": false,
+    "featCategory": "general",
+    "prerequisites": {
+      "type": "has_feat",
+      "featId": "favored_in_guild"
+    },
+    "description": "(THE LODGE LUMINOUS) []",
+    "modifiers": [
+      {
+        "id": "ll_spot",
+        "target": "skill:spot",
+        "value": 2,
+        "type": "circumstance"
+      },
+      {
+        "id": "ll_sm",
+        "target": "skill:sense_motive",
+        "value": 2,
+        "type": "circumstance"
+      }
+    ]
+  }
+}

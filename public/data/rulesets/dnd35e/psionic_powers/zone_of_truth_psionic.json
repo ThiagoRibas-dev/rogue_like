@@ -37,6 +37,18 @@
       "effect:field_zone_effect",
       "effect:zone_of_truth_psionic"
     ],
-    "description": "As zone of truth (PH 303), except as noted here."
+    "description": "As zone of truth (PH 303), except as noted here.",
+    "effectUnits": [
+      {
+        "unitId": "zone_of_truth_psionic_field",
+        "type": "spatial_field",
+        "targetRole": "primary_target",
+        "fieldType": "zone_of_truth",
+        "radiusFt": 20,
+        "suppressedTags": [
+          "deception"
+        ]
+      }
+    ]
   }
 }

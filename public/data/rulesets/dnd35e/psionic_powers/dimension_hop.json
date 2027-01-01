@@ -46,7 +46,16 @@
       "xpCostPerStep": 0,
       "summaryText": "For every additional power point you spend, you can move an additional 5 feet."
     },
-    "effectUnits": [],
+    "effectUnits": [
+      {
+        "unitId": "dimension_hop_transit",
+        "type": "planar_transit",
+        "targetRole": "caster",
+        "transitKind": "short_range_teleport",
+        "maxRangeFt": 10,
+        "endsCasterTurnAfterTransit": false
+      }
+    ],
     "description": "With a soft chime, you disappear and reappear nearby. You instantly move to an unoccupied square up to 10 feet away within line of sight."
   }
 }

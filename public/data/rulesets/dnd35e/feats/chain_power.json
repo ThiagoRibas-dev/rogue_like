@@ -1,0 +1,19 @@
+{
+  "chain_power": {
+    "id": "chain_power",
+    "name": "Chain Power",
+    "sourceOrigin": "non_srd",
+    "isFighterBonusFeat": false,
+    "featCategory": "metapsionic",
+    "prerequisites": {
+      "type": "min_manifester_level",
+      "minManifesterLevel": 1
+    },
+    "description": "Expend psionic focus and +6 PP to arc a single-target power to secondary foes (XPH p. 44).",
+    "metapsionicDescriptor": {
+      "ppFee": 6,
+      "focusCost": 1,
+      "chainSecondaryTargets": 5
+    }
+  }
+}

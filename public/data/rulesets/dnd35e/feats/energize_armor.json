@@ -1,0 +1,26 @@
+{
+  "energize_armor": {
+    "id": "energize_armor",
+    "name": "Energize Armor",
+    "sourceOrigin": "non_srd",
+    "isFighterBonusFeat": false,
+    "featCategory": "psionic",
+    "prerequisites": {
+      "type": "is_psionic_creature"
+    },
+    "description": "** You can expend your psionic focus to infuse your armor with psychic energy. This gives you resistance 10 against the next attack",
+    "modifiers": [
+      {
+        "id": "energize_armor_res",
+        "target": "energy_resistance:fire",
+        "value": 10,
+        "type": "untyped",
+        "condition": {
+          "selfTagsAll": [
+            "status:psionically_focused"
+          ]
+        }
+      }
+    ]
+  }
+}

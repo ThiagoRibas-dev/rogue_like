@@ -1,0 +1,33 @@
+{
+  "host_focus": {
+    "id": "host_focus",
+    "name": "Host Focus",
+    "sourceOrigin": "non_srd",
+    "isFighterBonusFeat": false,
+    "featCategory": "psionic",
+    "description": "** You can use one of the two psi-like abilities granted by your host feat one extra time each day. For example, if you have the",
+    "modifiers": [
+      {
+        "id": "host_focus_will",
+        "target": "save:will",
+        "value": 2,
+        "type": "insight"
+      },
+      {
+        "id": "host_focus_conc",
+        "target": "skill:concentration",
+        "value": 2,
+        "type": "insight"
+      }
+    ],
+    "effectBundle": {
+      "bundleId": "feat_host_focus",
+      "name": "Host Focus",
+      "category": "feat",
+      "usageMode": "passive",
+      "grantedTags": [
+        "host_feat"
+      ]
+    }
+  }
+}

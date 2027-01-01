@@ -33,7 +33,16 @@
     "xpCost": 0,
     "allowExtraXpSpend": false,
     "restoresSpentXp": false,
-    "effectUnits": [],
+    "effectUnits": [
+      {
+        "unitId": "discern_lies_psionic_query",
+        "type": "information_query",
+        "targetRole": "primary_target",
+        "queryKind": "surface_thoughts",
+        "rangeFt": 40,
+        "revealTargetLore": true
+      }
+    ],
     "description": "A thin blue and gold strand connects your forehead with that of your target. As discern lies (PH 221), except as noted here."
   }
 }

@@ -39,7 +39,16 @@
     "xpCost": 0,
     "allowExtraXpSpend": false,
     "restoresSpentXp": false,
-    "effectUnits": [],
+    "effectUnits": [
+      {
+        "unitId": "apopsi_drain",
+        "type": "resource_pool_delta",
+        "targetRole": "primary_target",
+        "poolId": "power_points",
+        "mode": "drain",
+        "dice": "4d6"
+      }
+    ],
     "description": "By using this power, you delete 1d4 powers permanently from the subject’s mind. You specify the level of each power, and the DM randomly determines which of the subject’s powers is actually deleted."
   }
 }

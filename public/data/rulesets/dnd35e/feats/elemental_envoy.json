@@ -1,0 +1,22 @@
+{
+  "elemental_envoy": {
+    "id": "elemental_envoy",
+    "name": "Elemental Envoy",
+    "sourceOrigin": "non_srd",
+    "isFighterBonusFeat": false,
+    "featCategory": "psionic",
+    "prerequisites": {
+      "type": "min_manifester_level",
+      "minManifesterLevel": 1
+    },
+    "description": "**When you are able to acquire a new psicrystal. you can select an elemental steward instead. The type of steward—emberling",
+    "modifiers": [
+      {
+        "id": "elem_envoy_res",
+        "target": "energy_resistance:fire",
+        "value": 5,
+        "type": "untyped"
+      }
+    ]
+  }
+}

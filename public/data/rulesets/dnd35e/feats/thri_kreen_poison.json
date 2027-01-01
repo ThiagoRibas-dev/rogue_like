@@ -1,0 +1,37 @@
+{
+  "thri_kreen_poison": {
+    "id": "thri_kreen_poison",
+    "name": "Thri Kreen Poison",
+    "sourceOrigin": "non_srd",
+    "isFighterBonusFeat": false,
+    "featCategory": "psionic",
+    "prerequisites": {
+      "type": "and",
+      "children": [
+        {
+          "type": "is_psionic_creature"
+        },
+        {
+          "type": "race_in",
+          "allowedRaces": [
+            "thri_kreen"
+          ]
+        }
+      ]
+    },
+    "description": "** Your adherence to a slightly modified sleep cycle and change in diet pays off—you can secrete venom more often. You can use",
+    "modifiers": [
+      {
+        "id": "tk_poison_dc",
+        "target": "save_dc",
+        "value": 2,
+        "type": "untyped",
+        "condition": {
+          "effectTagsAny": [
+            "poison"
+          ]
+        }
+      }
+    ]
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "expanded_knowledge": {
+    "id": "expanded_knowledge",
+    "name": "Expanded Knowledge",
+    "sourceOrigin": "non_srd",
+    "isFighterBonusFeat": false,
+    "featCategory": "psionic",
+    "repeatable": {
+      "mode": "targeted",
+      "targetCategory": "power"
+    },
+    "prerequisites": {
+      "type": "min_manifester_level",
+      "minManifesterLevel": 3
+    },
+    "description": "Learn one additional power from any class list up to 1 level below your highest known power (XPH p. 46).",
+    "grantsPsionicPowerSelection": {
+      "maxPowerLevelOffsetFromHighestKnown": -1,
+      "allowAnyClassList": true,
+      "bonusPowerPoints": 0
+    }
+  }
+}

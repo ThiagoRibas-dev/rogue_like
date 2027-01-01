@@ -25,7 +25,25 @@
     "healDieSides": 12,
     "baseDurationRounds": 0,
     "durationPerMlRounds": 600,
-    "modifiers": [],
+    "modifiers": [
+      {
+        "id": "cotb_atk",
+        "target": "attack",
+        "value": 1,
+        "type": "enhancement",
+        "condition": {
+          "effectTagsAny": [
+            "natural"
+          ]
+        }
+      },
+      {
+        "id": "cotb_dmg",
+        "target": "strike_damage",
+        "value": 3,
+        "type": "untyped"
+      }
+    ],
     "grantedTags": [
       "discipline:psychometabolism",
       "counter_magic",

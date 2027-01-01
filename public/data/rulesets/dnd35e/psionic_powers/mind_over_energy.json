@@ -27,7 +27,38 @@
     "healDieSides": 12,
     "baseDurationRounds": 0,
     "durationPerMlRounds": 1,
-    "modifiers": [],
+    "modifiers": [
+      {
+        "id": "moe_fire",
+        "target": "energy_resistance:fire",
+        "value": 30,
+        "type": "untyped"
+      },
+      {
+        "id": "moe_cold",
+        "target": "energy_resistance:cold",
+        "value": 30,
+        "type": "untyped"
+      },
+      {
+        "id": "moe_elec",
+        "target": "energy_resistance:electricity",
+        "value": 30,
+        "type": "untyped"
+      },
+      {
+        "id": "moe_acid",
+        "target": "energy_resistance:acid",
+        "value": 30,
+        "type": "untyped"
+      },
+      {
+        "id": "moe_sonic",
+        "target": "energy_resistance:sonic",
+        "value": 30,
+        "type": "untyped"
+      }
+    ],
     "grantedTags": [
       "effect:mind_over_energy",
       "discipline:psychometabolism"

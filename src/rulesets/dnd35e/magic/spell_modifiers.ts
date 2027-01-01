@@ -9,6 +9,62 @@ import { projectSpellEffectTags } from './spell_effects.ts';
 const SUMMONED_CREATURE_STAT_PREFIX = 'summoned_creature:';
 
 /**
+ * Canonical Tier 2 SPOC evaluating level modifiers matching `targetStats`, honoring
+ * `capByActorMetric === 'total_hd'` so bonuses such as *Practiced Spellcaster* and
+ * *Practiced Manifester* cannot raise `baseLevel` above `totalHd`.
+ */
+export function resolveHdCappedLevelBonus(params: {
+  readonly baseLevel: number;
+  readonly totalHd?: number | undefined;
+  readonly modifiers: ReadonlyArray<StatModifier>;
+  readonly targetStats: ReadonlyArray<string>;
+  readonly selfTags?: ReadonlyArray<string> | undefined;
+  readonly targetTags?: ReadonlyArray<string> | undefined;
+  readonly effectTags?: ReadonlyArray<string> | undefined;
+}): number {
+  const matching = params.modifiers.filter((m) => params.targetStats.includes(m.targetStat));
+  if (matching.length === 0) return params.baseLevel;
+  const queryCtx = {
+    selfTags: params.selfTags,
+    targetTags: params.targetTags,
+    effectTags: params.effectTags
+  };
+  const hdCappedMods = matching.filter((m) => m.capByActorMetric === 'total_hd');
+  const uncappedMods = matching.filter((m) => m.capByActorMetric !== 'total_hd');
+  const cappedBonus = hdCappedMods.length > 0 ? resolveTypedModifiers(hdCappedMods, queryCtx) : 0;
+  const afterCapped =
+    params.totalHd !== undefined && cappedBonus > 0
+      ? Math.max(params.baseLevel, Math.min(params.totalHd, params.baseLevel + cappedBonus))
+      : params.baseLevel + cappedBonus;
+  const uncappedBonus = uncappedMods.length > 0 ? resolveTypedModifiers(uncappedMods, queryCtx) : 0;
+  return afterCapped + uncappedBonus;
+}
+
+/**
+ * Canonical Tier 2 SPOC summing DAG `caster_level_check_vs_sr` (and optional
+ * `manifester_level_check_vs_pr`) penetration modifiers for Spell/Power Resistance checks.
+ */
+export function resolveResistancePenetrationModifierBonus(params: {
+  readonly modifiers: ReadonlyArray<StatModifier>;
+  readonly selfTags: ReadonlyArray<string>;
+  readonly targetTags?: ReadonlyArray<string> | undefined;
+  readonly effectTags?: ReadonlyArray<string> | undefined;
+  readonly includePsionicStat?: boolean | undefined;
+}): number {
+  const stats =
+    params.includePsionicStat === true
+      ? ['caster_level_check_vs_sr', 'manifester_level_check_vs_pr']
+      : ['caster_level_check_vs_sr'];
+  const penMods = params.modifiers.filter((m) => stats.includes(m.targetStat));
+  if (penMods.length === 0) return 0;
+  return resolveTypedModifiers(penMods, {
+    selfTags: params.selfTags,
+    ...(params.targetTags !== undefined ? { targetTags: params.targetTags } : {}),
+    ...(params.effectTags !== undefined ? { effectTags: params.effectTags } : {})
+  });
+}
+
+/**
  * Resolves the effective Caster Level for a spell by evaluating any `targetStat === 'caster_level'`
  * modifiers on the caster against the spell's projected `effectTags` (e.g. Good/Healing/Fire Domain +1 CL).
  *
@@ -31,31 +87,21 @@ export function resolveSpellEffectiveCasterLevel(
     readonly castingTradition?: 'arcane' | 'divine' | 'none' | undefined;
   }
 ): number {
-  const clMods = casterModifiers.filter((m) => m.targetStat === 'caster_level');
-  if (clMods.length === 0) return baseCasterLevel;
-
   const baseEffectTags = projectSpellEffectTags(spell, context?.metamagic, {
     ...(context?.castingTradition !== undefined ? { castingTradition: context.castingTradition } : {})
   });
   const effectTags = context?.castingClassId
     ? [...baseEffectTags, `casting_class:${context.castingClassId}`]
     : baseEffectTags;
-  const queryCtx = {
+  return resolveHdCappedLevelBonus({
+    baseLevel: baseCasterLevel,
+    totalHd: context?.actorTotalHd,
+    modifiers: casterModifiers,
+    targetStats: ['caster_level'],
     selfTags: context?.casterSelfTags,
     targetTags: context?.targetTags,
     effectTags
-  };
-
-  const hdCappedMods = clMods.filter((m) => m.capByActorMetric === 'total_hd');
-  const uncappedMods = clMods.filter((m) => m.capByActorMetric !== 'total_hd');
-
-  const cappedBonus = hdCappedMods.length > 0 ? resolveTypedModifiers(hdCappedMods, queryCtx) : 0;
-  const afterCapped =
-    context?.actorTotalHd !== undefined && cappedBonus > 0
-      ? Math.max(baseCasterLevel, Math.min(context.actorTotalHd, baseCasterLevel + cappedBonus))
-      : baseCasterLevel + cappedBonus;
-  const uncappedBonus = uncappedMods.length > 0 ? resolveTypedModifiers(uncappedMods, queryCtx) : 0;
-  return afterCapped + uncappedBonus;
+  });
 }
 
 /**

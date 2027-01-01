@@ -1,0 +1,22 @@
+{
+  "improved_psicrystal": {
+    "id": "improved_psicrystal",
+    "name": "Improved Psicrystal",
+    "sourceOrigin": "non_srd",
+    "isFighterBonusFeat": false,
+    "featCategory": "psionic",
+    "prerequisites": {
+      "type": "has_feat",
+      "featId": "psicrystal_affinity"
+    },
+    "description": "Gain a second psicrystal personality bonus (XPH p. 47).",
+    "modifiers": [
+      {
+        "id": "imp_psicrystal_will",
+        "target": "save:will",
+        "value": 2,
+        "type": "untyped"
+      }
+    ]
+  }
+}

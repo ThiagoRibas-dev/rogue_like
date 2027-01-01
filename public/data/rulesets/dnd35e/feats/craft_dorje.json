@@ -1,0 +1,20 @@
+{
+  "craft_dorje": {
+    "id": "craft_dorje",
+    "name": "Craft Dorje",
+    "sourceOrigin": "non_srd",
+    "isFighterBonusFeat": false,
+    "featCategory": "item_creation",
+    "prerequisites": {
+      "type": "min_manifester_level",
+      "minManifesterLevel": 5
+    },
+    "description": "Create dorjes holding 50 charges of a psionic power of 4th level or lower (XPH p. 44).",
+    "itemCreationProfile": {
+      "kind": "dorje",
+      "baseGpFactor": 375,
+      "xpDivisor": 25,
+      "minXpCost": 1
+    }
+  }
+}

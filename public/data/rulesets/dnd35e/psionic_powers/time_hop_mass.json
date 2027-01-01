@@ -22,7 +22,7 @@
     "damageDieSides": 6,
     "baseHealDiceCount": 0,
     "healDieSides": 12,
-    "appliesStatusId": "removed_from_time",
+    "appliesStatusId": "paralyzed",
     "baseDurationRounds": 0,
     "durationPerMlRounds": 600,
     "modifiers": [],

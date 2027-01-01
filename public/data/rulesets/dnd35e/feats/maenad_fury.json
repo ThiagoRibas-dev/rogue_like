@@ -1,0 +1,32 @@
+{
+  "maenad_fury": {
+    "id": "maenad_fury",
+    "name": "Maenad Fury",
+    "sourceOrigin": "non_srd",
+    "isFighterBonusFeat": false,
+    "featCategory": "psionic",
+    "prerequisites": {
+      "type": "and",
+      "children": [
+        {
+          "type": "is_psionic_creature"
+        },
+        {
+          "type": "race_in",
+          "allowedRaces": [
+            "maenad"
+          ]
+        }
+      ]
+    },
+    "description": "** You can use the outburst racial trait granted by your maenad heritage three times per day.",
+    "modifiers": [
+      {
+        "id": "maenad_fury_str",
+        "target": "str",
+        "value": 2,
+        "type": "morale"
+      }
+    ]
+  }
+}

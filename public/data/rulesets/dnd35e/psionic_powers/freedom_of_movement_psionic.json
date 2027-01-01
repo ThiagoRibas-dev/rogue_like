@@ -22,7 +22,14 @@
     "scalingAbility": "int",
     "baseDurationRounds": 100,
     "durationPerMlRounds": 0,
-    "modifiers": [],
+    "modifiers": [
+      {
+        "id": "fom_grapple",
+        "target": "skill:escape_artist",
+        "value": 20,
+        "type": "circumstance"
+      }
+    ],
     "grantedTags": [
       "freedom_of_movement_active",
       "immune:paralysis",

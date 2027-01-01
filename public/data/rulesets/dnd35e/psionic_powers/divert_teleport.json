@@ -27,6 +27,16 @@
       "effect:divert_teleport",
       "effect:anti_teleport"
     ],
-    "description": "Similar to detect teleportation, except that you know the intended destination, and you can divert the final destination of any teleportation attempt made by others within the area. This is an immediate action. You can manifest this power even if it is not your turn."
+    "description": "Similar to detect teleportation, except that you know the intended destination, and you can divert the final destination of any teleportation attempt made by others within the area. This is an immediate action. You can manifest this power even if it is not your turn.",
+    "effectUnits": [
+      {
+        "unitId": "divert_teleport_transit",
+        "type": "planar_transit",
+        "targetRole": "primary_target",
+        "transitKind": "short_range_teleport",
+        "maxRangeFt": 60,
+        "endsCasterTurnAfterTransit": false
+      }
+    ]
   }
 }

@@ -1,0 +1,28 @@
+{
+  "favored_in_guild_benefit_diamond_knights": {
+    "id": "favored_in_guild_benefit_diamond_knights",
+    "name": "Favored In Guild Benefit Diamond Knights",
+    "sourceOrigin": "non_srd",
+    "isFighterBonusFeat": false,
+    "featCategory": "general",
+    "prerequisites": {
+      "type": "has_feat",
+      "featId": "favored_in_guild"
+    },
+    "description": "(DIAMOND KNIGHTS) []",
+    "modifiers": [
+      {
+        "id": "dk_psicraft",
+        "target": "skill:psicraft",
+        "value": 2,
+        "type": "circumstance"
+      },
+      {
+        "id": "dk_know_psi",
+        "target": "skill:knowledge_psionics",
+        "value": 2,
+        "type": "circumstance"
+      }
+    ]
+  }
+}

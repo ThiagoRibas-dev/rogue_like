@@ -8,6 +8,7 @@ import {
   type CharacterCreationDraft,
   computeCreationDraftEclSummary,
   computeFirstLevelFeatSlotBudget,
+  computeSelectedFeatsBonusSkillPoints,
   getEffectiveClassSkillIds,
   getSkillMaxRanks,
   isFeatAllowedInSlot,
@@ -119,13 +120,14 @@ export function sanitizeDraftOnRaceOrClassChange(
   const intAdj = eclSummary.combinedAbilityAdjustments.int;
   const intMod = computeAbilityModifier(draft.baseAbilityScores.int + intAdj);
   const totalHd = eclSummary.totalHd;
-  const budget = calculateLevelSkillPointBudget(
-    classDef.skillPointsPerLevel,
-    intMod,
-    true,
-    raceDef.extraSkillPointsFirstLevel,
-    raceDef.extraSkillPointsPerLevel
-  );
+  const budget =
+    calculateLevelSkillPointBudget(
+      classDef.skillPointsPerLevel,
+      intMod,
+      true,
+      raceDef.extraSkillPointsFirstLevel,
+      raceDef.extraSkillPointsPerLevel
+    ) + computeSelectedFeatsBonusSkillPoints(draft.selectedFeats, sysContent);
 
   const clampedRanks: Record<string, number> = {};
   for (const [skillId, ranks] of Object.entries(draft.skillRanks)) {

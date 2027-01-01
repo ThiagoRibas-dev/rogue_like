@@ -31,6 +31,35 @@
       "ppPerStep": 2,
       "summaryText": "For every 2 additional power points you spend, you have a chance to summon one additional elemental steward. Each additional steward you attempt to summon has a 50% chance of appearing. All elemental stewards must be of the same kind."
     },
-    "description": "Choose one of the four kinds of elemental stewards (page 130): emberling (fire), geodite (sonic), arctine (cold), or tempestan (electricity). The kind you choose appears where you designate and acts immediately, on your turn. It attacks your opponents to the best of its ability."
+    "description": "Choose one of the four kinds of elemental stewards (page 130): emberling (fire), geodite (sonic), arctine (cold), or tempestan (electricity). The kind you choose appears where you designate and acts immediately, on your turn. It attacks your opponents to the best of its ability.",
+    "effectUnits": [
+      {
+        "unitId": "elemental_steward_summon",
+        "type": "summon",
+        "targetRole": "primary_target",
+        "summonPool": [
+          {
+            "raceId": "elemental_fire",
+            "countDice": "1",
+            "minCasterLevel": 1
+          },
+          {
+            "raceId": "elemental_earth",
+            "countDice": "1",
+            "minCasterLevel": 1
+          },
+          {
+            "raceId": "elemental_water",
+            "countDice": "1",
+            "minCasterLevel": 1
+          },
+          {
+            "raceId": "elemental_air",
+            "countDice": "1",
+            "minCasterLevel": 1
+          }
+        ]
+      }
+    ]
   }
 }

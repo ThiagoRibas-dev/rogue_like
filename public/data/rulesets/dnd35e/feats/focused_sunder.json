@@ -1,0 +1,28 @@
+{
+  "focused_sunder": {
+    "id": "focused_sunder",
+    "name": "Focused Sunder",
+    "sourceOrigin": "non_srd",
+    "isFighterBonusFeat": true,
+    "featCategory": "psionic",
+    "prerequisites": {
+      "type": "and",
+      "children": [
+        {
+          "type": "min_ability",
+          "ability": "str",
+          "minScore": 13
+        },
+        {
+          "type": "is_psionic_creature"
+        }
+      ]
+    },
+    "description": "Expend psionic focus to ignore half an object hardness when sundering (XPH p. 46).",
+    "psionicFocusRider": {
+      "trigger": "on_weapon_strike",
+      "focusCost": 1,
+      "ignoreHardnessBonus": 0.5
+    }
+  }
+}

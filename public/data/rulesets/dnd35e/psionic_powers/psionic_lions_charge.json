@@ -25,9 +25,17 @@
     "healDieSides": 12,
     "baseDurationRounds": 0,
     "durationPerMlRounds": 0,
-    "modifiers": [],
+    "modifiers": [
+      {
+        "id": "lions_charge_atk",
+        "target": "charge_attack",
+        "value": 2,
+        "type": "circumstance"
+      }
+    ],
     "grantedTags": [
-      "effect:combat_pounce"
+      "effect:combat_pounce",
+      "trait:pounce"
     ],
     "dropHpToNegativeOneOnFailedSave": false,
     "halvesIncomingMagicOrPsionicDamage": false,

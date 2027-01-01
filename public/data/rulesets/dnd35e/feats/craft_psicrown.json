@@ -1,0 +1,20 @@
+{
+  "craft_psicrown": {
+    "id": "craft_psicrown",
+    "name": "Craft Psicrown",
+    "sourceOrigin": "non_srd",
+    "isFighterBonusFeat": false,
+    "featCategory": "item_creation",
+    "prerequisites": {
+      "type": "min_manifester_level",
+      "minManifesterLevel": 12
+    },
+    "description": "Create psicrowns imbued with psionic powers fueled by a shared power point pool (XPH p. 44).",
+    "itemCreationProfile": {
+      "kind": "psicrown",
+      "baseGpFactor": 375,
+      "xpDivisor": 25,
+      "minXpCost": 1
+    }
+  }
+}

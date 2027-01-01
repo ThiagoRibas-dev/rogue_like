@@ -1,0 +1,20 @@
+{
+  "craft_cognizance_crystal": {
+    "id": "craft_cognizance_crystal",
+    "name": "Craft Cognizance Crystal",
+    "sourceOrigin": "non_srd",
+    "isFighterBonusFeat": false,
+    "featCategory": "item_creation",
+    "prerequisites": {
+      "type": "min_manifester_level",
+      "minManifesterLevel": 3
+    },
+    "description": "Create cognizance crystals that store extra power points (XPH p. 44).",
+    "itemCreationProfile": {
+      "kind": "cognizance_crystal",
+      "baseGpFactor": 500,
+      "xpDivisor": 25,
+      "minXpCost": 1
+    }
+  }
+}

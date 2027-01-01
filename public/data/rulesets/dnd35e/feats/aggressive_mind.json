@@ -1,0 +1,35 @@
+{
+  "aggressive_mind": {
+    "id": "aggressive_mind",
+    "name": "Aggressive Mind",
+    "sourceOrigin": "non_srd",
+    "isFighterBonusFeat": false,
+    "featCategory": "psionic",
+    "description": "** A psionic entity takes up residence within your flesh. The entity grants you the following psi-like ability: Psi-Like Ability:",
+    "effectBundle": {
+      "bundleId": "feat_aggressive_mind",
+      "name": "Aggressive Mind",
+      "category": "feat",
+      "usageMode": "passive",
+      "grantedTags": [
+        "host_feat"
+      ],
+      "plaGrants": [
+        {
+          "powerId": "deja_vu",
+          "usesPerDay": 1,
+          "manifesterLevelSource": "half_hd",
+          "scalingAbility": "cha",
+          "sharedPoolId": "host_aggressive_mind"
+        },
+        {
+          "powerId": "stomp",
+          "usesPerDay": 1,
+          "manifesterLevelSource": "half_hd",
+          "scalingAbility": "cha",
+          "sharedPoolId": "host_aggressive_mind"
+        }
+      ]
+    }
+  }
+}

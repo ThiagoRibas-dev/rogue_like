@@ -24,6 +24,7 @@ import {
   DND35E_SLA_KEY
 } from '../../../../rulesets/dnd35e/constants/protocol_keys.constants.ts';
 import { resolveActorBreathWeaponModes } from '../../../../rulesets/dnd35e/families/dragon_tier_effects.ts';
+import { collectActorPsiLikeAbilities } from '../../../../rulesets/dnd35e/magic/psionics_scaling.ts';
 import { aggregateProgressionChassis } from '../../../../rulesets/dnd35e/progression.ts';
 import { getDnD35EntityData } from '../../../../rulesets/dnd35e/srd_registry.ts';
 import {
@@ -194,7 +195,7 @@ export const dnd35eUIDefinition: CartridgeUIDefinition = {
         return (
           Object.keys(dndData.spellbooksByClass ?? {}).length > 0 ||
           (dndData.shapedSoulmelds?.length ?? 0) > 0 ||
-          (dndData.psiLikeAbilities?.length ?? 0) > 0 ||
+          collectActorPsiLikeAbilities(dndData, sys).length > 0 ||
           Object.keys(dndData.knownPsionicPowersByClass ?? {}).length > 0 ||
           resolveActorBreathWeaponModes(dndData, sys).modes.length > 0
         );
@@ -213,7 +214,7 @@ export const dnd35eUIDefinition: CartridgeUIDefinition = {
         return (
           Object.keys(dndData.spellbooksByClass ?? {}).length > 0 ||
           (dndData.shapedSoulmelds?.length ?? 0) > 0 ||
-          (dndData.psiLikeAbilities?.length ?? 0) > 0 ||
+          collectActorPsiLikeAbilities(dndData, sys).length > 0 ||
           Object.keys(dndData.knownPsionicPowersByClass ?? {}).length > 0 ||
           resolveActorBreathWeaponModes(dndData, sys).modes.length > 0
         );

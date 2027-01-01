@@ -24,7 +24,14 @@
     "scalingAbility": "int",
     "baseDurationRounds": 1,
     "durationPerMlRounds": 0,
-    "modifiers": [],
+    "modifiers": [
+      {
+        "id": "eidetic_lock_conc",
+        "target": "skill:concentration",
+        "value": 4,
+        "type": "insight"
+      }
+    ],
     "grantedTags": [
       "effect:memory_lock",
       "status:eidetic_lock"

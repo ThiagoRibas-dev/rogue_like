@@ -36,7 +36,15 @@
     "xpCost": 0,
     "allowExtraXpSpend": false,
     "restoresSpentXp": false,
-    "effectUnits": [],
+    "effectUnits": [
+      {
+        "unitId": "prevenom_weapon_overlay",
+        "type": "item_overlay",
+        "targetRole": "primary_target",
+        "targetItemFilter": "weapon",
+        "emitsTargetItemTag": "weapon:prevenom"
+      }
+    ],
     "description": "As prevenom, except your weapon gains the poison coating as long as it remains in your grip."
   }
 }

@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
-  "rulesetFilesScanned": 2801,
+  "rulesetFilesScanned": 2961,
   "rulesetDirCount": 22,
   "rulesetTopLevelCount": 12,
-  "unitsEvaluated": 3845,
+  "unitsEvaluated": 4005,
   "campaignsScanned": [
     "default",
     "dnd35e-crypt",
@@ -12,7 +12,7 @@
     "shroudgarde"
   ],
   "totalsByClassification": {
-    "wired": 3681,
+    "wired": 3841,
     "prose-only": 45,
     "tag-or-schema-mismatch": 0,
     "missing-reference": 0,
@@ -181,10 +181,10 @@
     },
     {
       "registry": "feats",
-      "fileCount": 406,
-      "unitsScanned": 406,
+      "fileCount": 566,
+      "unitsScanned": 566,
       "countsByClassification": {
-        "wired": 403,
+        "wired": 563,
         "prose-only": 0,
         "tag-or-schema-mismatch": 0,
         "missing-reference": 0,

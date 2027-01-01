@@ -36,7 +36,37 @@
     "xpCost": 0,
     "allowExtraXpSpend": false,
     "restoresSpentXp": false,
-    "effectUnits": [],
+    "effectUnits": [
+      {
+        "unitId": "overland_flight_psionic_fly",
+        "type": "stat_bundle",
+        "targetRole": "caster",
+        "effectBundle": {
+          "bundleId": "overland_flight_psionic_bundle",
+          "name": "Overland Flight, Psionic",
+          "category": "trait",
+          "usageMode": "passive",
+          "modifiers": [],
+          "ruleOverrides": [
+            {
+              "id": "overland_flight_psionic_can_fly",
+              "ruleKey": "can_fly",
+              "value": true
+            },
+            {
+              "id": "overland_flight_psionic_speed",
+              "ruleKey": "movement_speed_fixed:fly",
+              "value": 40,
+              "priority": 10
+            }
+          ],
+          "grantedTags": [
+            "flight:average",
+            "fly_active"
+          ]
+        }
+      }
+    ],
     "description": "As the overland flight spell, except as noted here."
   }
 }

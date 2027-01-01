@@ -1,0 +1,42 @@
+{
+  "dwarven_urgrosh_mind_blade": {
+    "id": "dwarven_urgrosh_mind_blade",
+    "name": "Dwarven Urgrosh Mind Blade",
+    "sourceOrigin": "non_srd",
+    "isFighterBonusFeat": false,
+    "featCategory": "psionic",
+    "prerequisites": {
+      "type": "and",
+      "children": [
+        {
+          "type": "is_psionic_creature"
+        },
+        {
+          "type": "has_tag",
+          "tag": "feature:shape_mind_blade"
+        }
+      ]
+    },
+    "description": "** Any rime you wish to reshape your mind blade using your shape mind blade class feature, you can add the dwarven urgosh to your",
+    "effectBundle": {
+      "bundleId": "feat_dwarven_urgrosh_mind_blade",
+      "name": "Dwarven Urgrosh Mind Blade",
+      "category": "feat",
+      "usageMode": "passive",
+      "additionalManifestedWeaponForms": [
+        {
+          "formId": "dwarven_urgrosh",
+          "name": "Dwarven Urgrosh Mind Blade",
+          "targetStackingGroupId": "mind_blade",
+          "damageDice": "1d8",
+          "damageType": "slashing",
+          "critThreatMin": 20,
+          "critMultiplier": 3,
+          "isLight": false,
+          "allowsDualWieldRuleKey": true,
+          "attackMode": "melee"
+        }
+      ]
+    }
+  }
+}

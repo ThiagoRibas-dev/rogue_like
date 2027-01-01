@@ -25,6 +25,21 @@
       "fission_active",
       "effect:summon_duplicate_self"
     ],
-    "description": "You can divide yourself, creating a duplicate that comes into existence 5 feet away. Your duplicate thinks and acts exactly as you do and follows your orders, although it will not do anything you wouldn't do yourself."
+    "description": "You can divide yourself, creating a duplicate that comes into existence 5 feet away. Your duplicate thinks and acts exactly as you do and follows your orders, although it will not do anything you wouldn't do yourself.",
+    "effectUnits": [
+      {
+        "unitId": "fission_summon",
+        "type": "summon",
+        "targetRole": "primary_target",
+        "summonPool": [
+          {
+            "raceId": "shadow",
+            "templateId": "phrenic",
+            "countDice": "1",
+            "minCasterLevel": 1
+          }
+        ]
+      }
+    ]
   }
 }

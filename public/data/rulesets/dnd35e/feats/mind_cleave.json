@@ -1,0 +1,30 @@
+{
+  "mind_cleave": {
+    "id": "mind_cleave",
+    "name": "Mind Cleave",
+    "sourceOrigin": "non_srd",
+    "isFighterBonusFeat": false,
+    "featCategory": "psionic",
+    "prerequisites": {
+      "type": "and",
+      "children": [
+        {
+          "type": "is_psionic_creature"
+        },
+        {
+          "type": "has_tag",
+          "tag": "feature:mind_blade"
+        }
+      ]
+    },
+    "description": "** If you deal a creature enough damage to make it fall (typically by dropping it to below 0 hit points or killing it) with your mind",
+    "modifiers": [
+      {
+        "id": "mind_cleave_dmg",
+        "target": "strike_damage",
+        "value": 1,
+        "type": "untyped"
+      }
+    ]
+  }
+}

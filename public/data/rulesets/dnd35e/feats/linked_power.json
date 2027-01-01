@@ -1,0 +1,19 @@
+{
+  "linked_power": {
+    "id": "linked_power",
+    "name": "Linked Power",
+    "sourceOrigin": "non_srd",
+    "isFighterBonusFeat": false,
+    "featCategory": "metapsionic",
+    "prerequisites": {
+      "type": "min_manifester_level",
+      "minManifesterLevel": 1
+    },
+    "description": "** To use this feat. you must expend your psionic focus. Manifesting a power altered by this feat means that you must choose two",
+    "metapsionicDescriptor": {
+      "ppFee": 0,
+      "focusCost": 1,
+      "linkSecondaryPowerIdSupported": true
+    }
+  }
+}

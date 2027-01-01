@@ -1,0 +1,26 @@
+{
+  "focused_skill_user": {
+    "id": "focused_skill_user",
+    "name": "Focused Skill User",
+    "sourceOrigin": "non_srd",
+    "isFighterBonusFeat": false,
+    "featCategory": "psionic",
+    "prerequisites": {
+      "type": "is_psionic_creature"
+    },
+    "description": "**When you first take this teat, choose three skills in which you have ranks. While you are psionically focused, you gain a +2",
+    "modifiers": [
+      {
+        "id": "foc_skill_conc",
+        "target": "skill:concentration",
+        "value": 2,
+        "type": "untyped",
+        "condition": {
+          "selfTagsAll": [
+            "status:psionically_focused"
+          ]
+        }
+      }
+    ]
+  }
+}

@@ -38,7 +38,20 @@
     "xpCost": 0,
     "allowExtraXpSpend": false,
     "restoresSpentXp": false,
-    "effectUnits": [],
+    "effectUnits": [
+      {
+        "unitId": "control_light_field",
+        "type": "spatial_field",
+        "targetRole": "primary_target",
+        "fieldType": "control_light",
+        "radiusFt": 20,
+        "obscurementProfile": {
+          "kind": "magical_visual",
+          "closeRangeConcealmentPercent": 20,
+          "distantConcealmentPercent": 20
+        }
+      }
+    ],
     "description": "By manipulating the ambient light level, you can decrease or increase the illumination of an area."
   }
 }

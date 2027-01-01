@@ -1,0 +1,28 @@
+{
+  "return_shot": {
+    "id": "return_shot",
+    "name": "Return Shot",
+    "sourceOrigin": "non_srd",
+    "isFighterBonusFeat": true,
+    "featCategory": "psionic",
+    "prerequisites": {
+      "type": "and",
+      "children": [
+        {
+          "type": "min_ability",
+          "ability": "dex",
+          "minScore": 13
+        },
+        {
+          "type": "is_psionic_creature"
+        }
+      ]
+    },
+    "description": "Expend psionic focus to deflect and return a ranged attack back at its attacker (XPH p. 51).",
+    "psionicFocusRider": {
+      "trigger": "on_ranged_deflect",
+      "focusCost": 1,
+      "deflectRangedAttack": true
+    }
+  }
+}

@@ -3,6 +3,7 @@ import { resolveActiveProgressionTier } from './families/progression_tier_lookup
 import { collectClassChoiceFeats } from './progression/ledger_choices.ts';
 import {
   applyFeatGrantedManeuversAndClassSkills,
+  applyFeatGrantedPsionicPowers,
   rebuildActorLedgerStatModifiers,
   syncClassGrantedCompanionsFromTracks
 } from './progression/ledger_companion_and_mods.ts';
@@ -202,6 +203,7 @@ export function rebuildActorStateFromLevelHistory(
     sel.stancesList,
     sysContent
   );
+  applyFeatGrantedPsionicPowers(sel.rebuiltFeats, sel.knownPsionicPowersByClass, nextTracks, sysContent);
 
   const modResult = rebuildActorLedgerStatModifiers({
     currentData,

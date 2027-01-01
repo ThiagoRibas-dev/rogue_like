@@ -1,0 +1,30 @@
+{
+  "enervation_endurance": {
+    "id": "enervation_endurance",
+    "name": "Enervation Endurance",
+    "sourceOrigin": "non_srd",
+    "isFighterBonusFeat": false,
+    "featCategory": "psionic",
+    "prerequisites": {
+      "type": "and",
+      "children": [
+        {
+          "type": "is_psionic_creature"
+        },
+        {
+          "type": "has_tag",
+          "tag": "feature:wild_surge"
+        }
+      ]
+    },
+    "description": "** Repeated exposure to wild surges and their debilitating aftereffects has increased your resistance to psychic enervation, from now",
+    "modifiers": [
+      {
+        "id": "enervation_endurance_red",
+        "target": "enervation_damage_reduction",
+        "value": 2,
+        "type": "untyped"
+      }
+    ]
+  }
+}

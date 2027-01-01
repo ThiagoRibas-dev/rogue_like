@@ -1,0 +1,37 @@
+{
+  "half_giant_thunderer": {
+    "id": "half_giant_thunderer",
+    "name": "Half Giant Thunderer",
+    "sourceOrigin": "non_srd",
+    "isFighterBonusFeat": false,
+    "featCategory": "psionic",
+    "prerequisites": {
+      "type": "and",
+      "children": [
+        {
+          "type": "is_psionic_creature"
+        },
+        {
+          "type": "race_in",
+          "allowedRaces": [
+            "half_giant"
+          ]
+        }
+      ]
+    },
+    "description": "**When you use the stomp ability granted by your half-giant heritage, your manifester level is equal to your character level.",
+    "modifiers": [
+      {
+        "id": "hg_thunderer_dc",
+        "target": "save_dc",
+        "value": 2,
+        "type": "racial",
+        "condition": {
+          "effectTagsAny": [
+            "classification:psionic"
+          ]
+        }
+      }
+    ]
+  }
+}

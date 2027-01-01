@@ -1,0 +1,21 @@
+{
+  "mental_juggernaut": {
+    "id": "mental_juggernaut",
+    "name": "Mental Juggernaut",
+    "sourceOrigin": "non_srd",
+    "isFighterBonusFeat": false,
+    "featCategory": "psionic",
+    "prerequisites": {
+      "type": "is_psionic_creature"
+    },
+    "description": "** As an immediate action, you can expend your psionic focus to ignore the consequences of a failed save against any power, psi-like",
+    "modifiers": [
+      {
+        "id": "mental_jugg_will",
+        "target": "save:will",
+        "value": 2,
+        "type": "untyped"
+      }
+    ]
+  }
+}

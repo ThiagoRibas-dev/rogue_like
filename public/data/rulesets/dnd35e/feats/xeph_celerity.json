@@ -1,0 +1,32 @@
+{
+  "xeph_celerity": {
+    "id": "xeph_celerity",
+    "name": "Xeph Celerity",
+    "sourceOrigin": "srd",
+    "isFighterBonusFeat": false,
+    "featCategory": "psionic",
+    "prerequisites": {
+      "type": "and",
+      "children": [
+        {
+          "type": "is_psionic_creature"
+        },
+        {
+          "type": "race_in",
+          "allowedRaces": [
+            "xeph"
+          ]
+        }
+      ]
+    },
+    "description": "** As a swift action, you can expend one or more of your daily uses of burst granted by your xeph heritage to gain one extra arrack",
+    "modifiers": [
+      {
+        "id": "xeph_cel_init",
+        "target": "initiative",
+        "value": 2,
+        "type": "insight"
+      }
+    ]
+  }
+}

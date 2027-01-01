@@ -1,0 +1,38 @@
+{
+  "wild_talent_celare": {
+    "id": "wild_talent_celare",
+    "name": "Wild Talent Celare",
+    "sourceOrigin": "non_srd",
+    "isFighterBonusFeat": false,
+    "featCategory": "psionic",
+    "description": "** You gain the psionic subtype. As a psionic character, you gain a reserve of 1 power point and qualify for psionic feats,",
+    "effectBundle": {
+      "bundleId": "feat_wild_talent_celare",
+      "name": "Wild Talent (Celare)",
+      "category": "feat",
+      "usageMode": "passive",
+      "plaGrants": [
+        {
+          "powerId": "concealing_amorpha",
+          "usesPerDay": 1,
+          "manifesterLevelSource": "half_hd",
+          "scalingAbility": "cha"
+        }
+      ],
+      "grantedTags": [
+        "trait:naturally_psionic",
+        "subtype:psionic"
+      ],
+      "resourcePool": {
+        "poolId": "power_points",
+        "maxBase": 2,
+        "refreshCycle": "rest_8h",
+        "actionCost": "free",
+        "poolTags": [
+          "psionic",
+          "pool:psionic"
+        ]
+      }
+    }
+  }
+}

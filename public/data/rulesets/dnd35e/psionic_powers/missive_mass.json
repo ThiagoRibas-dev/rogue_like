@@ -29,7 +29,14 @@
     "healDieSides": 12,
     "baseDurationRounds": 1,
     "durationPerMlRounds": 0,
-    "modifiers": [],
+    "modifiers": [
+      {
+        "id": "missive_mass_diplomacy",
+        "target": "skill:diplomacy",
+        "value": 2,
+        "type": "circumstance"
+      }
+    ],
     "grantedTags": [
       "effect:telepathy_active"
     ],

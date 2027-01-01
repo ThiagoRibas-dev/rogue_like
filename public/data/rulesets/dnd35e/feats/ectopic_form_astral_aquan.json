@@ -1,0 +1,22 @@
+{
+  "ectopic_form_astral_aquan": {
+    "id": "ectopic_form_astral_aquan",
+    "name": "Ectopic Form Astral Aquan",
+    "sourceOrigin": "non_srd",
+    "isFighterBonusFeat": false,
+    "featCategory": "psionic",
+    "prerequisites": {
+      "type": "min_manifester_level",
+      "minManifesterLevel": 1
+    },
+    "description": "**When you create an astral construct using this form, you shape it into an eel with two tentacles protruding from its mouth. The",
+    "modifiers": [
+      {
+        "id": "ectopic_aquan_hp",
+        "target": "summoned_creature:max_hp",
+        "value": 5,
+        "type": "untyped"
+      }
+    ]
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "dire_stun": {
+    "id": "dire_stun",
+    "name": "Dire Stun",
+    "sourceOrigin": "non_srd",
+    "isFighterBonusFeat": true,
+    "featCategory": "psionic",
+    "prerequisites": {
+      "type": "and",
+      "children": [
+        {
+          "type": "is_psionic_creature"
+        },
+        {
+          "type": "min_ability",
+          "ability": "wis",
+          "minScore": 13
+        }
+      ]
+    },
+    "description": "**When you use a lurk augment to deal a stunning strike, the save DC against the stun is increased by 2, and the stun duration is",
+    "psionicFocusRider": {
+      "trigger": "on_weapon_strike",
+      "focusCost": 1,
+      "saveDcBonus": 2
+    }
+  }
+}

@@ -1,0 +1,31 @@
+{
+  "improved_overchannel": {
+    "id": "improved_overchannel",
+    "name": "Improved Overchannel",
+    "sourceOrigin": "non_srd",
+    "isFighterBonusFeat": false,
+    "featCategory": "psionic",
+    "prerequisites": {
+      "type": "and",
+      "children": [
+        {
+          "type": "has_feat",
+          "featId": "overchannel"
+        },
+        {
+          "type": "min_manifester_level",
+          "minManifesterLevel": 5
+        }
+      ]
+    },
+    "description": "**While manifesting a power, you can increase your effective manifester level to a value up to twice your actual manifester level,",
+    "modifiers": [
+      {
+        "id": "imp_overchannel_cap",
+        "target": "overchannel_max_ml_boost",
+        "value": 1,
+        "type": "untyped"
+      }
+    ]
+  }
+}

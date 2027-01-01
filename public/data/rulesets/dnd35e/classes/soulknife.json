@@ -111,7 +111,7 @@
           "refreshCycle": "round",
           "actionCost": "move",
           "unlimitedUses": true,
-          "poolTags": ["mind_blade"],
+          "poolTags": ["mind_blade", "psychic_strike"],
           "poolAction": {
             "kind": "manifest_weapon_action",
             "subAction": "charge_psychic_strike"

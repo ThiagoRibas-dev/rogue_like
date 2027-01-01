@@ -51,7 +51,16 @@
       "xpCostPerStep": 0,
       "summaryText": "If you spend 2 additional power points, you can manifest this power as a swift action."
     },
-    "effectUnits": [],
+    "effectUnits": [
+      {
+        "unitId": "my_light_field",
+        "type": "spatial_field",
+        "targetRole": "caster",
+        "fieldType": "light_cone",
+        "radiusFt": 20,
+        "anchorToCaster": true
+      }
+    ],
     "description": "Your eyes beam forth a 20-foot cone of light. You and other creatures can see normally in the light. If you walk into an area filled with psionic or magical darkness, my light goes dark while you stay within that area. If my light is used in conjunction with elfsight, the cone of light extends out to 40 feet instead of..."
   }
 }

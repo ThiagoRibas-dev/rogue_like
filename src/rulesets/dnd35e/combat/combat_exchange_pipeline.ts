@@ -13,7 +13,7 @@ import type { EntityId, GameState } from '../../../types/game-state.types.ts';
 import { evaluateDnD35eEntityDAG, type DnD35EntityDAGResult } from '../cartridge/dnd35e_dag_adapter.ts';
 import { DND35E_COMBAT_EFFECT_TAG, DND35E_RULE_KEY, DND35E_STATUS_TAG } from '../constants/protocol_keys.constants.ts';
 import { isAttackBlockedByPlanarPhase } from '../magic/planar_transit_resolver.ts';
-import { resolvePsionicFocusRiders } from '../magic/metapsionic_resolver.ts';
+import { resolveFocusRiderBypassTags, resolvePsionicFocusRiders } from '../magic/metapsionic_resolver.ts';
 import { expendPsionicFocus } from '../magic/psionic_focus.ts';
 import { getDnD35ItemDefinition, getDnD35EntityData, setDnD35EntityData } from '../srd_registry.ts';
 import { breakActorStealth } from '../spatial/stealth_resolver.ts';
@@ -309,6 +309,9 @@ export function executeCombatStrikeExchange(params: StrikeExchangeParams): Strik
 
   let psionicStrikeBonusDice: string | undefined;
   let psionicStrikeDamageType: string | undefined;
+  let psionicResolveAsTouch = false;
+  let psionicConDamageOnHit = 0;
+  let psionicExtraBypassTags: ReadonlyArray<string> = [];
   if ((attackerData.armedPsionicFocusRiderFeatIds?.length ?? 0) > 0) {
     const strikeRider = resolvePsionicFocusRiders(
       attackerData,
@@ -329,9 +332,14 @@ export function executeCombatStrikeExchange(params: StrikeExchangeParams): Strik
         runningState = expFocus.state;
         psionicStrikeBonusDice = strikeRider.bonusDamageDice;
         psionicStrikeDamageType = strikeRider.damageType;
+        psionicResolveAsTouch = strikeRider.resolveAsTouchAttack;
+        psionicConDamageOnHit = strikeRider.conDamageOnHit;
+        psionicExtraBypassTags = resolveFocusRiderBypassTags(strikeRider, attackerData.alignment);
       }
     }
   }
+  const effectiveBypassTags =
+    psionicExtraBypassTags.length > 0 ? Array.from(new Set([...bypassTags, ...psionicExtraBypassTags])) : bypassTags;
 
   const attackerDoctrine = getComponent(runningState, attackerId, ComponentType.TacticalDoctrine) as
     TacticalDoctrineComponent | undefined;
@@ -398,7 +406,7 @@ export function executeCombatStrikeExchange(params: StrikeExchangeParams): Strik
     attackerId,
     defenderId,
     strike,
-    bypassTags,
+    bypassTags: effectiveBypassTags,
     strikeLabel: preContext.strikeLabel,
     effectiveAttackBonus: preContext.effectiveAttackBonus,
     concealmentMissChance: preContext.concealmentMissChance,
@@ -412,7 +420,7 @@ export function executeCombatStrikeExchange(params: StrikeExchangeParams): Strik
     isDecisiveStrike,
     forcedAttackRoll: params.forcedAttackRoll,
     ...(params.forcedDecoyRoll !== undefined ? { forcedDecoyRoll: params.forcedDecoyRoll } : {}),
-    ...(params.strikeOverlay?.touchAttackOnly === true ? { touchAttackOnly: true } : {}),
+    ...(params.strikeOverlay?.touchAttackOnly === true || psionicResolveAsTouch ? { touchAttackOnly: true } : {}),
     ...(params.strikeOverlay?.dealsNoHpDamage === true ? { dealsNoHpDamage: true } : {}),
     ...(params.strikeOverlay?.targetFlatFootedForStrike === true ? { targetFlatFootedForStrike: true } : {}),
     ...(preContext.attackerUnseenByDefender === true ? { attackerUnseenByDefender: true } : {}),
@@ -477,7 +485,7 @@ export function executeCombatStrikeExchange(params: StrikeExchangeParams): Strik
     strike,
     strikeDmgMult,
     weaponDamageType,
-    bypassTags,
+    bypassTags: effectiveBypassTags,
     hitChain,
     attackerData: liveAttackerData,
     defenderData,
@@ -499,6 +507,7 @@ export function executeCombatStrikeExchange(params: StrikeExchangeParams): Strik
     forcedRiderSaveRoll: params.forcedRiderSaveRoll,
     psionicStrikeBonusDice,
     psionicStrikeDamageType,
+    ...(psionicConDamageOnHit > 0 ? { psionicConDamageOnHit } : {}),
     ...(rollPhase.dualD20BonusTriggered === true ? { dualD20BonusTriggered: true } : {}),
     ...(params.strikeOverlay?.dualD20ChoiceBonus !== undefined
       ? { dualD20ChoiceBonus: params.strikeOverlay.dualD20ChoiceBonus }

@@ -17,7 +17,14 @@
     "scalingAbility": "con",
     "baseDurationRounds": 0,
     "durationPerMlRounds": 100,
-    "modifiers": [],
+    "modifiers": [
+      {
+        "id": "breathless_fort",
+        "target": "save:fort",
+        "value": 4,
+        "type": "resistance"
+      }
+    ],
     "description": "Alters your body so you no longer need to breathe and cannot be harmed by inhaled substances for 10 min/level.",
     "grantedTags": [
       "breathless_active",

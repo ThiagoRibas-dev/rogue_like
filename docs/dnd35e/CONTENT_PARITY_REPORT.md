@@ -4,8 +4,8 @@
 
 ## 1. Executive Summary
 
-- **Ruleset files scanned:** **2801** JSON files across **22** subdirectories + **12** top-level files (`public/data/rulesets/dnd35e/`).
-- **Units evaluated:** **3845** (class `featureDetails` entries scored individually).
+- **Ruleset files scanned:** **2961** JSON files across **22** subdirectories + **12** top-level files (`public/data/rulesets/dnd35e/`).
+- **Units evaluated:** **4005** (class `featureDetails` entries scored individually).
 - **Actionable findings (raw):** **45** (**45** allowlisted deferred/narrative, **0** unallowlisted blocking)
 - **Campaigns scanned:** **5** (`default`, `dnd35e-crypt`, `megacampaign`, `realms-of-shroudgarde`, `shroudgarde`) — **34** drift records across Tiers A–C (**0** blocking Tier A + Tier C).
 
@@ -13,7 +13,7 @@
 
 | Classification | Units |
 | --- | ---: |
-| `wired` | 3681 |
+| `wired` | 3841 |
 | `prose-only` | 45 |
 | `tag-or-schema-mismatch` | 0 |
 | `missing-reference` | 0 |
@@ -44,7 +44,7 @@
 | `domains` | 22 | 22 | 20 | 0 | 0 | 0 | 2 |
 | `effects.json` | 1 | 6 | 6 | 0 | 0 | 0 | 0 |
 | `familiars.json` | 1 | 2 | 2 | 0 | 0 | 0 | 0 |
-| `feats` | 406 | 406 | 403 | 0 | 0 | 0 | 3 |
+| `feats` | 566 | 566 | 563 | 0 | 0 | 0 | 3 |
 | `item_enhancements.json` | 1 | 38 | 38 | 0 | 0 | 0 | 0 |
 | `items` | 308 | 308 | 254 | 0 | 0 | 0 | 54 |
 | `leadership.json` | 1 | 2 | 2 | 0 | 0 | 0 | 0 |

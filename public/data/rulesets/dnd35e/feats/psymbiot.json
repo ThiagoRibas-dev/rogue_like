@@ -1,0 +1,27 @@
+{
+  "psymbiot": {
+    "id": "psymbiot",
+    "name": "Psymbiot",
+    "sourceOrigin": "non_srd",
+    "isFighterBonusFeat": false,
+    "featCategory": "psionic",
+    "prerequisites": {
+      "type": "is_psionic_creature"
+    },
+    "description": "**When you are psionically focused and one or more psionic characters or creatures with a manifester level of 3rd or higher stands",
+    "modifiers": [
+      {
+        "id": "psymbiot_dip",
+        "target": "skill:diplomacy",
+        "value": 2,
+        "type": "circumstance"
+      },
+      {
+        "id": "psymbiot_sm",
+        "target": "skill:sense_motive",
+        "value": 2,
+        "type": "circumstance"
+      }
+    ]
+  }
+}

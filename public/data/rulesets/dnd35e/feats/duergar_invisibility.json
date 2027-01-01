@@ -1,0 +1,38 @@
+{
+  "duergar_invisibility": {
+    "id": "duergar_invisibility",
+    "name": "Duergar Invisibility",
+    "sourceOrigin": "non_srd",
+    "isFighterBonusFeat": false,
+    "featCategory": "psionic",
+    "prerequisites": {
+      "type": "and",
+      "children": [
+        {
+          "type": "is_psionic_creature"
+        },
+        {
+          "type": "race_in",
+          "allowedRaces": [
+            "duergar"
+          ]
+        }
+      ]
+    },
+    "description": "** You can use the invisibility psi-like ability granted by your duergar heritage a total of three times per day.",
+    "effectBundle": {
+      "bundleId": "feat_duergar_invisibility",
+      "name": "Duergar Invisibility",
+      "category": "feat",
+      "usageMode": "passive",
+      "plaGrants": [
+        {
+          "powerId": "concealing_amorpha",
+          "usesPerDay": 1,
+          "manifesterLevelSource": "half_hd",
+          "scalingAbility": "cha"
+        }
+      ]
+    }
+  }
+}

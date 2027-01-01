@@ -1,0 +1,32 @@
+{
+  "elan_repletion_enhanced": {
+    "id": "elan_repletion_enhanced",
+    "name": "Elan Repletion Enhanced",
+    "sourceOrigin": "non_srd",
+    "isFighterBonusFeat": false,
+    "featCategory": "psionic",
+    "prerequisites": {
+      "type": "and",
+      "children": [
+        {
+          "type": "is_psionic_creature"
+        },
+        {
+          "type": "race_in",
+          "allowedRaces": [
+            "elan"
+          ]
+        }
+      ]
+    },
+    "description": "** You never need to eat or drink again, and instead you rely entirely on your psionic metabolism to provide optimum nutrition and",
+    "modifiers": [
+      {
+        "id": "elan_rep_fort",
+        "target": "save:fort",
+        "value": 2,
+        "type": "racial"
+      }
+    ]
+  }
+}

@@ -31,6 +31,15 @@
       "ppPerStep": 1,
       "summaryText": "For every additional power point you spend, the bonus on your dispel check increases by 2 (to a maximum bonus of +20 for a 5-point expenditure)."
     },
-    "description": "You can use dispel psionics to end ongoing powers that have been manifested on a creature or object, to temporarily suppress the psionic abilities of a psionic item, or to end ongoing powers (or at least their effects) within an area."
+    "description": "You can use dispel psionics to end ongoing powers that have been manifested on a creature or object, to temporarily suppress the psionic abilities of a psionic item, or to end ongoing powers (or at least their effects) within an area.",
+    "effectUnits": [
+      {
+        "unitId": "dispel_psionics_unit",
+        "type": "dispel",
+        "targetRole": "primary_target",
+        "maxCasterLevelBonus": 10,
+        "revokesPathPrefix": "psionic:"
+      }
+    ]
   }
 }

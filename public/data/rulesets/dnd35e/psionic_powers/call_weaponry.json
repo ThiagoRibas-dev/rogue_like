@@ -27,7 +27,20 @@
     "healDieSides": 12,
     "baseDurationRounds": 0,
     "durationPerMlRounds": 10,
-    "modifiers": [],
+    "modifiers": [
+      {
+        "id": "call_weaponry_atk",
+        "target": "attack",
+        "value": 1,
+        "type": "enhancement"
+      },
+      {
+        "id": "call_weaponry_dmg",
+        "target": "damage",
+        "value": 1,
+        "type": "enhancement"
+      }
+    ],
     "grantedTags": [
       "discipline:psychoportation",
       "teleportation",

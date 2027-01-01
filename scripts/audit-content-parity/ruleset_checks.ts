@@ -182,6 +182,8 @@ function hasEffectBundleMechanics(bundle: unknown, actionBackedPoolIds?: Readonl
     nonEmptyArray(b['skillSubstitutions']) ||
     nonEmptyArray(b['classLevelStackingOverrides']) ||
     nonEmptyArray(b['interactionWards']) ||
+    nonEmptyArray(b['plaGrants']) ||
+    nonEmptyArray(b['additionalManifestedWeaponForms']) ||
     nonEmptyObject(b['abilityDamageAbsorption']) ||
     (typeof b['spellResistance'] === 'number' && b['spellResistance'] > 0) ||
     (typeof b['essentiaPoolBonus'] === 'number' && b['essentiaPoolBonus'] !== 0) ||
@@ -309,6 +311,9 @@ function hasGeneralBackingMechanics(
     'performanceEligibilityOverrides',
     'performanceDurationModifiers',
     'grantsSoulmeldSelection',
+    'grantsPsionicPowerSelection',
+    'plaGrants',
+    'additionalManifestedWeaponForms',
     'tacticalOptions',
     'grantedSocialActions',
     'skillSubstitutions',

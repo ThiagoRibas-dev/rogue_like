@@ -7,7 +7,7 @@ import {
   countKnownManeuversByDiscipline
 } from '../combat/initiator.ts';
 import { buildFeatCountsAsMap, isActorPsionicCreature, type PrerequisiteEvalContext } from '../prerequisites.ts';
-import { computeActorManifesterLevel } from '../magic/psionics_scaling.ts';
+import { collectActorPsiLikeAbilities, computeActorManifesterLevel } from '../magic/psionics_scaling.ts';
 import {
   aggregateProgressionChassis,
   buildHitDieTrackFromClass,
@@ -262,7 +262,7 @@ export function buildPostLevelUpPrerequisiteContext(
     isPsionicCreature: isActorPsionicCreature({
       manifesterLevel: computeActorManifesterLevel(simulatedDndForTags, sysContent),
       scalingPools: dndData.scalingPools,
-      psiLikeAbilityCount: dndData.psiLikeAbilities?.length,
+      psiLikeAbilityCount: collectActorPsiLikeAbilities(simulatedDndForTags, sysContent).length,
       tags: activeTags
     }),
     ...(dndData.affiliations !== undefined ? { affiliations: dndData.affiliations } : {}),

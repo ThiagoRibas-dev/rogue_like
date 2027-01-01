@@ -1,0 +1,22 @@
+{
+  "improved_combat_manifestation": {
+    "id": "improved_combat_manifestation",
+    "name": "Improved Combat Manifestation",
+    "sourceOrigin": "non_srd",
+    "isFighterBonusFeat": false,
+    "featCategory": "psionic",
+    "prerequisites": {
+      "type": "has_feat",
+      "featId": "combat_manifestation"
+    },
+    "description": "** You gain a bonus equal to one-half your manifester level on Concentration checks made to manifest a power, use a psi-like ability,",
+    "modifiers": [
+      {
+        "id": "icm_conc",
+        "target": "skill:concentration",
+        "value": 4,
+        "type": "untyped"
+      }
+    ]
+  }
+}

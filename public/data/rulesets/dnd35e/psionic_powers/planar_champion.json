@@ -48,7 +48,21 @@
       "xpCostPerStep": 0,
       "summaryText": "For every 6 additional power points you spend, you summon one additional champion of the same type."
     },
-    "effectUnits": [],
+    "effectUnits": [
+      {
+        "unitId": "planar_champion_summon",
+        "type": "summon",
+        "targetRole": "primary_target",
+        "summonPool": [
+          {
+            "raceId": "bearded_devil",
+            "templateId": "celestial",
+            "countDice": "1",
+            "minCasterLevel": 1
+          }
+        ]
+      }
+    ],
     "description": "The shimmer of a silver aura (or a cloud of foul gray smoke) heralds the arrival of a fantastic extraplanar being. When you manifest this power, you must choose whether to call a champion of good (a sibyllic guardian, page 135) or a champion of evil (a cerebrilith, EPH 193). The power gains the good or evil descriptor,..."
   }
 }

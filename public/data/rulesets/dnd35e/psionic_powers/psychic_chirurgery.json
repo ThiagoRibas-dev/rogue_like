@@ -38,7 +38,17 @@
     "xpCost": 0,
     "allowExtraXpSpend": false,
     "restoresSpentXp": false,
-    "effectUnits": [],
-    "description": ""
+    "effectUnits": [
+      {
+        "unitId": "psychic_chirurgery_cleanse",
+        "type": "cleanse_conditions",
+        "targetRole": "primary_target",
+        "maxCount": 10,
+        "includeConditions": true,
+        "includeDebuffStatuses": true,
+        "excludeInstantaneousOrPermanent": false
+      }
+    ],
+    "description": "Repairs any psychic damage, removes instantaneous or permanent compulsions/charms/psionic effects, or permanently transfers knowledge of a psionic power you know to another manifester."
   }
 }

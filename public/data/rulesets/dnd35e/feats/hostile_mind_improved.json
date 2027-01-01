@@ -1,0 +1,22 @@
+{
+  "hostile_mind_improved": {
+    "id": "hostile_mind_improved",
+    "name": "Hostile Mind Improved",
+    "sourceOrigin": "non_srd",
+    "isFighterBonusFeat": false,
+    "featCategory": "general",
+    "prerequisites": {
+      "type": "has_feat",
+      "featId": "hostile_mind"
+    },
+    "description": "**Whenever you are subject to a power from the telepathy discipline (regardless of whether the power is harmful or beneficial to",
+    "modifiers": [
+      {
+        "id": "hostile_mind_imp_will",
+        "target": "save:will",
+        "value": 2,
+        "type": "untyped"
+      }
+    ]
+  }
+}

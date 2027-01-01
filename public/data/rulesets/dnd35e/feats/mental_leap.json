@@ -1,0 +1,36 @@
+{
+  "mental_leap": {
+    "id": "mental_leap",
+    "name": "Mental Leap",
+    "sourceOrigin": "non_srd",
+    "isFighterBonusFeat": false,
+    "featCategory": "psionic",
+    "prerequisites": {
+      "type": "and",
+      "children": [
+        {
+          "type": "min_ability",
+          "ability": "str",
+          "minScore": 13
+        },
+        {
+          "type": "is_psionic_creature"
+        }
+      ]
+    },
+    "description": "Expend psionic focus to gain a +10 bonus on a Jump check (XPH p. 48).",
+    "modifiers": [
+      {
+        "id": "mental_leap_jump",
+        "target": "skill:jump",
+        "value": 10,
+        "type": "circumstance",
+        "condition": {
+          "selfTagsAll": [
+            "status:psionically_focused"
+          ]
+        }
+      }
+    ]
+  }
+}

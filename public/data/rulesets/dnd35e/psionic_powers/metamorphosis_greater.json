@@ -35,7 +35,23 @@
     "xpCost": 200,
     "allowExtraXpSpend": false,
     "restoresSpentXp": false,
-    "effectUnits": [],
-    "description": ""
+    "effectUnits": [
+      {
+        "unitId": "metamorphosis_greater_form",
+        "type": "form_overlay",
+        "targetRole": "caster",
+        "overlayMode": "shapechange",
+        "maxHitDiceScaling": {
+          "base": 0,
+          "perClStep": 1,
+          "stepSize": 1,
+          "cap": 25
+        },
+        "grantsExAbilities": true,
+        "grantsSuAbilities": true,
+        "freeActionFormShift": true
+      }
+    ],
+    "description": "As metamorphosis, but allows assuming the form of any nonunique creature or object from Fine to Colossal size up to your manifester level in HD (max 25 HD), including incorporeal and gaseous forms, and granting supernatural abilities."
   }
 }

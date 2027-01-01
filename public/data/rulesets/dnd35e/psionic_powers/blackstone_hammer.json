@@ -49,7 +49,68 @@
       "xpCostPerStep": 0,
       "summaryText": "For every 2 additional power points you spend, you can invest the weapon with an additional charge. Each additional charge allows the weapon to be used one more time before the blackstone hammer effect is discharged."
     },
-    "effectUnits": [],
+    "effectUnits": [
+      {
+        "unitId": "blackstone_hammer_overlay",
+        "type": "item_overlay",
+        "targetRole": "primary_target",
+        "targetItemFilter": "weapon",
+        "effectBundle": {
+          "bundleId": "blackstone_hammer_bundle",
+          "name": "Blackstone Hammer",
+          "category": "sp",
+          "usageMode": "passive",
+          "description": "",
+          "modifiers": [
+            {
+              "id": "bh_atk",
+              "target": "attack",
+              "value": 2,
+              "type": "enhancement"
+            },
+            {
+              "id": "bh_dmg",
+              "target": "damage",
+              "value": 4,
+              "type": "enhancement"
+            }
+          ],
+          "mountModifiers": [],
+          "ruleOverrides": [],
+          "grantedTags": [],
+          "grantedFeats": [],
+          "virtualFeatGrants": [],
+          "classSkillsAdded": [],
+          "immunities": [],
+          "vulnerabilities": [],
+          "energyResistances": {},
+          "energyAbsorption": {},
+          "interactionWards": [],
+          "activatedAbilities": [],
+          "specialAttacks": [],
+          "proximityAuras": [],
+          "weaponStrikeRiders": [],
+          "incomingDamageRiders": [],
+          "incomingDamageMultipliers": [],
+          "grantedLanguages": [],
+          "poolActionCostOverrides": [],
+          "performanceEligibilityOverrides": [],
+          "performanceDurationModifiers": [],
+          "grantedSocialActions": [],
+          "sneakAttackRiders": [],
+          "tacticalOptions": [],
+          "spellListExpansions": [],
+          "skillActionCostOverrides": [],
+          "substanceDetectionProfiles": [],
+          "skillSubstitutions": [],
+          "classLevelStackingOverrides": [],
+          "reactiveTriggers": [],
+          "rollSubstitutions": [],
+          "plaGrants": [],
+          "additionalManifestedWeaponForms": []
+        }
+      }
+    ],
     "description": "negates; see text Power Resistance: No (object, harmless) and Yes; see text Power Points: 11 You alter the nature of one weapon and create a psychic conduit between it and the power of the terrible blackstone gigant."
   }
 }

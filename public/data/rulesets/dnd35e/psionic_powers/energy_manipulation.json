@@ -23,7 +23,7 @@
     "modifiers": [
       {
         "id": "em_resist",
-        "target": "resist:fire",
+        "target": "energy_resistance:fire",
         "value": 10,
         "type": "untyped"
       }

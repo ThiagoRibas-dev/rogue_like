@@ -1,0 +1,21 @@
+{
+  "gestalt_anchor": {
+    "id": "gestalt_anchor",
+    "name": "Gestalt Anchor",
+    "sourceOrigin": "non_srd",
+    "isFighterBonusFeat": false,
+    "featCategory": "psionic",
+    "prerequisites": {
+      "type": "is_psionic_creature"
+    },
+    "description": "**While you are psionically focused and within 60 feet of an ally that serves as a host or who is a kalashtar, you and all host or",
+    "modifiers": [
+      {
+        "id": "gestalt_anchor_will",
+        "target": "save:will",
+        "value": 2,
+        "type": "morale"
+      }
+    ]
+  }
+}

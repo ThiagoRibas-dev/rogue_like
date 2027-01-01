@@ -49,6 +49,7 @@
       "summaryText": "For every 3 additional power points you spend, this power�s save DC increases by 1, and the power can affect an additional target. Any additional target cannot be more than 15 feet from another target of the power."
     },
     "effectUnits": [],
-    "description": "Contrarian urge forces its target to do the opposite of its general intent for a few seconds."
+    "description": "Contrarian urge forces its target to do the opposite of its general intent for a few seconds.",
+    "appliesStatusId": "confused"
   }
 }

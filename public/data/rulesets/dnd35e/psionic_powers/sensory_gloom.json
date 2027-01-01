@@ -22,7 +22,7 @@
     "damageDieSides": 6,
     "baseHealDiceCount": 0,
     "healDieSides": 12,
-    "appliesStatusId": "deafened",
+    "appliesStatusId": "blinded",
     "baseDurationRounds": 0,
     "durationPerMlRounds": 1,
     "modifiers": [],

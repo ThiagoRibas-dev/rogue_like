@@ -1,0 +1,38 @@
+{
+  "githyanki_charm": {
+    "id": "githyanki_charm",
+    "name": "Githyanki Charm",
+    "sourceOrigin": "non_srd",
+    "isFighterBonusFeat": false,
+    "featCategory": "psionic",
+    "prerequisites": {
+      "type": "and",
+      "children": [
+        {
+          "type": "is_psionic_creature"
+        },
+        {
+          "type": "race_in",
+          "allowedRaces": [
+            "githyanki"
+          ]
+        }
+      ]
+    },
+    "description": "** You can expend one or more of your daily uses of the psionic daze psi-like ability granted by your githyanki heritage to instead",
+    "effectBundle": {
+      "bundleId": "feat_githyanki_charm",
+      "name": "Githyanki Charm",
+      "category": "feat",
+      "usageMode": "passive",
+      "plaGrants": [
+        {
+          "powerId": "charm_psionic",
+          "usesPerDay": 1,
+          "manifesterLevelSource": "half_hd",
+          "scalingAbility": "cha"
+        }
+      ]
+    }
+  }
+}

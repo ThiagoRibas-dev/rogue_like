@@ -50,7 +50,16 @@
       "xpCostPerStep": 0,
       "summaryText": "For every additional power point you spend, you can increase the radius of the area by 10 feet."
     },
-    "effectUnits": [],
+    "effectUnits": [
+      {
+        "unitId": "psychometry_query",
+        "type": "information_query",
+        "targetRole": "primary_target",
+        "queryKind": "wilderness_survey",
+        "rangeFt": 60,
+        "revealTargetLore": true
+      }
+    ],
     "description": "Beneath the scrutiny of your measuring eye, images of the past stream across the wavering landscape. You can see images of creatures that have come into the area in the recent past. Upon manifesting this power in a given area, you can see all that has happened in the recent past. You get a general feel for who has been..."
   }
 }

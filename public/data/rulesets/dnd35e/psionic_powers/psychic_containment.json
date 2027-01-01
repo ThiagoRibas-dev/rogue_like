@@ -52,7 +52,16 @@
       "xpCostPerStep": 0,
       "summaryText": "For each additional power point you spend, you can affect one additional psionic creature."
     },
-    "effectUnits": [],
+    "effectUnits": [
+      {
+        "unitId": "psychic_containment_drain",
+        "type": "resource_pool_delta",
+        "targetRole": "primary_target",
+        "poolId": "power_points",
+        "mode": "drain",
+        "dice": "2d4"
+      }
+    ],
     "description": "A feeling of hopelessness overcomes your enemy as you erect a barrier in his mind. You can temporarily prevent a psionic creature from using its psionics or psilike abilities. Reaching into its mind, you build a wall between its ego and the rest of its psyche. (Any powers already active continue to work unless concentr..."
   }
 }

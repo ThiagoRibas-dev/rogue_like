@@ -26,7 +26,14 @@
     "healDieSides": 12,
     "baseDurationRounds": 0,
     "durationPerMlRounds": 10,
-    "modifiers": [],
+    "modifiers": [
+      {
+        "id": "animal_affinity_str",
+        "target": "str",
+        "value": 4,
+        "type": "enhancement"
+      }
+    ],
     "grantedTags": [
       "discipline:psychometabolism",
       "psychic_link"

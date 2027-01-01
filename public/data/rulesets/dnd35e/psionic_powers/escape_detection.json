@@ -21,7 +21,14 @@
     "scalingAbility": "int",
     "baseDurationRounds": 0,
     "durationPerMlRounds": 600,
-    "modifiers": [],
+    "modifiers": [
+      {
+        "id": "escape_detection_will",
+        "target": "save:will",
+        "value": 4,
+        "type": "resistance"
+      }
+    ],
     "grantedTags": [
       "escape_detection_active",
       "effect:anti_clairsentience",

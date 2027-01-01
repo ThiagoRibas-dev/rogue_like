@@ -35,7 +35,15 @@
     "xpCost": 0,
     "allowExtraXpSpend": false,
     "restoresSpentXp": false,
-    "effectUnits": [],
+    "effectUnits": [
+      {
+        "unitId": "metafaculty_query",
+        "type": "information_query",
+        "targetRole": "caster",
+        "queryKind": "creature_lore",
+        "revealTargetLore": true
+      }
+    ],
     "description": "You elevate your mind to a near-universal consciousness, cogitating countless impressions and predictions involving any creature you have seen before, whether personally or by means of another power such as remote viewing. This process gives you an uncannily accurate vision of the creature’s nature, activities, and whe..."
   }
 }

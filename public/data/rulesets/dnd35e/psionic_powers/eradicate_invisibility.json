@@ -32,6 +32,15 @@
       "ppPerStep": 1,
       "summaryText": "For every additional power point you spend, this power's range and the radius of the burst in which it functions both increase by 5 feet."
     },
-    "description": "You radiate a psychokinetic burst that disrupts and negates all types of invisibility (though this power can't negate the effect of cloud mind). Any creature that fails its save to avoid the effect loses its invisibility."
+    "description": "You radiate a psychokinetic burst that disrupts and negates all types of invisibility (though this power can't negate the effect of cloud mind). Any creature that fails its save to avoid the effect loses its invisibility.",
+    "effectUnits": [
+      {
+        "unitId": "eradicate_invis_cleanse",
+        "type": "dispel",
+        "targetRole": "primary_target",
+        "maxCasterLevelBonus": 10,
+        "revokesPathPrefix": "spell:invisibility"
+      }
+    ]
   }
 }

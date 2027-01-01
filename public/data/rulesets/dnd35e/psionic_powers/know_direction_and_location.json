@@ -36,7 +36,15 @@
     "xpCost": 0,
     "allowExtraXpSpend": false,
     "restoresSpentXp": false,
-    "effectUnits": [],
+    "effectUnits": [
+      {
+        "unitId": "know_dir_query",
+        "type": "information_query",
+        "targetRole": "caster",
+        "queryKind": "route_guidance",
+        "rangeFt": 100
+      }
+    ],
     "description": "You generally know where you are. This power is useful to characters who end up at unfamiliar destinations after teleporting, using a gate, or traveling to or from other planes of existence. The power reveals general information about your location as a feeling or presentiment. The information is usually no more detail..."
   }
 }

@@ -40,7 +40,7 @@
       },
       {
         "id": "dex_bonus_2",
-        "target": "ability_dex",
+        "target": "dex",
         "value": 2,
         "type": "size"
       }

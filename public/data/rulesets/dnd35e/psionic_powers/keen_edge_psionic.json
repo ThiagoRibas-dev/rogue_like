@@ -36,7 +36,15 @@
     "xpCost": 0,
     "allowExtraXpSpend": false,
     "restoresSpentXp": false,
-    "effectUnits": [],
+    "effectUnits": [
+      {
+        "unitId": "keen_edge_psionic_overlay",
+        "type": "item_overlay",
+        "targetRole": "primary_target",
+        "targetItemFilter": "weapon",
+        "emitsTargetItemTag": "weapon:keen"
+      }
+    ],
     "description": "As the keen edge spell, except as noted here."
   }
 }

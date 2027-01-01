@@ -52,6 +52,7 @@
       "summaryText": "For every 2 additional power points you spend, the power’s save DC increases by 1."
     },
     "effectUnits": [],
-    "description": "A brain-bending burst of swirling light detonates over your foes. You broadcast a telepathic cacophony calculated to snap the minds of those caught within the area. Affected subjects undergo a psychotic break and begin to attack the nearest creature (for this purpose, a psicrystal doesn’t count as a creature). Any psyc..."
+    "description": "A brain-bending burst of swirling light detonates over your foes. You broadcast a telepathic cacophony calculated to snap the minds of those caught within the area. Affected subjects undergo a psychotic break and begin to attack the nearest creature (for this purpose, a psicrystal doesn’t count as a creature). Any psyc...",
+    "appliesStatusId": "confused"
   }
 }

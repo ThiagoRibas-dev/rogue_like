@@ -1,0 +1,22 @@
+{
+  "privileged_energy": {
+    "id": "privileged_energy",
+    "name": "Privileged Energy",
+    "sourceOrigin": "non_srd",
+    "isFighterBonusFeat": false,
+    "featCategory": "psionic",
+    "prerequisites": {
+      "type": "min_manifester_level",
+      "minManifesterLevel": 1
+    },
+    "description": "** Choose one type of energy to become your privileged energy: cold, electricity, fire, or sonic. Any time you manifest a power that",
+    "modifiers": [
+      {
+        "id": "privileged_energy_dmg",
+        "target": "power_damage",
+        "value": 1,
+        "type": "untyped"
+      }
+    ]
+  }
+}

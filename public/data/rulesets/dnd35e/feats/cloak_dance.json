@@ -1,0 +1,33 @@
+{
+  "cloak_dance": {
+    "id": "cloak_dance",
+    "name": "Cloak Dance",
+    "sourceOrigin": "non_srd",
+    "isFighterBonusFeat": false,
+    "featCategory": "combat",
+    "prerequisites": {
+      "type": "and",
+      "children": [
+        {
+          "type": "min_skill_ranks",
+          "skillId": "hide",
+          "minRanks": 10
+        },
+        {
+          "type": "min_skill_ranks",
+          "skillId": "perform",
+          "minRanks": 5
+        }
+      ]
+    },
+    "description": "Gain 20% concealment (or 50% as a full-round action) by swirling your cloak (XPH p. 44).",
+    "modifiers": [
+      {
+        "id": "cloak_dance_miss",
+        "target": "miss_chance",
+        "value": 20,
+        "type": "untyped"
+      }
+    ]
+  }
+}

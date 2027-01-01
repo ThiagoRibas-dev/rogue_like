@@ -26,6 +26,15 @@
       "effect:divination",
       "effect:future_insight"
     ],
-    "description": "As the divination spell, except as noted here."
+    "description": "As the divination spell, except as noted here.",
+    "effectUnits": [
+      {
+        "unitId": "divination_psionic_query",
+        "type": "information_query",
+        "targetRole": "caster",
+        "queryKind": "quest_omen",
+        "revealTargetLore": true
+      }
+    ]
   }
 }

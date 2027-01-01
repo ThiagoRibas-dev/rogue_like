@@ -8,6 +8,10 @@ import { isClassProgressionBlocked } from '../combat/invariant_scaling.ts';
 import { parseParameterizedFeatId, resolveParameterizedClassFeatureOptions } from '../effect_bundle.ts';
 import { evaluatePrerequisiteAST, type PrerequisiteEvalContext } from '../prerequisites.ts';
 import {
+  computeActorHighestManifestablePowerLevel,
+  computeMaxAllowedBonusPowerLevel
+} from '../magic/psionics_scaling.ts';
+import {
   aggregateProgressionChassis,
   collectClassFeaturesUpToLevel,
   computeEffectiveClassCastingLevel,
@@ -20,6 +24,7 @@ import {
   calculateLevelSkillPointBudget,
   calculateSkillAllocationCost,
   computeLevelUpFeatSlots,
+  computeSelectedFeatsBonusSkillPoints,
   getEffectiveClassSkillIds,
   isFeatAllowedInSlot,
   resolveClassOrRacialHdDefinition,
@@ -224,13 +229,14 @@ export function validateLevelUpStep(
     let effInt = computeEffectiveAbilityScore(dndData.abilityScores.int);
     if (choice.abilityScoreIncrease === 'int' && effInt !== null) effInt += 1;
     const intMod = computeAbilityModifier(effInt);
-    const budget = calculateLevelSkillPointBudget(
-      classDef.skillPointsPerLevel,
-      intMod,
-      false,
-      0,
-      raceDef?.extraSkillPointsPerLevel ?? 0
-    );
+    const budget =
+      calculateLevelSkillPointBudget(
+        classDef.skillPointsPerLevel,
+        intMod,
+        false,
+        0,
+        raceDef?.extraSkillPointsPerLevel ?? 0
+      ) + computeSelectedFeatsBonusSkillPoints(choice.selectedFeats, sysContent);
     const activeLevelClassSkills = Array.from(
       new Set([
         ...getEffectiveClassSkillIds(classDef, dndData.domains ?? [], sysContent),
@@ -314,6 +320,32 @@ export function validateLevelUpStep(
       }
       if (featDef.grantsSoulmeldSelection !== undefined && targetId && !sysContent.soulmelds?.[targetId]) {
         return { valid: false, reason: `Unknown soulmeld target "${targetId}" for feat ${featDef.name}.` };
+      }
+      if (featDef.grantsPsionicPowerSelection !== undefined && targetId) {
+        const powerDef = sysContent.psionicPowers?.[targetId];
+        if (!powerDef) {
+          return { valid: false, reason: `Unknown psionic power target "${targetId}" for feat ${featDef.name}.` };
+        }
+        const projectedTracks = existingTrack
+          ? dndData.tracks.map((t) => ({
+              trackId: t.trackId,
+              levels: t.trackId === classDef.id ? nextClassLevel : t.levels
+            }))
+          : [
+              ...dndData.tracks.map((t) => ({ trackId: t.trackId, levels: t.levels })),
+              { trackId: classDef.id, levels: 1 }
+            ];
+        const highestManifestable = computeActorHighestManifestablePowerLevel(
+          { tracks: projectedTracks, levelHistory: dndData.levelHistory },
+          sysContent
+        );
+        const maxLv = computeMaxAllowedBonusPowerLevel(featDef.grantsPsionicPowerSelection, highestManifestable);
+        if (maxLv !== undefined && powerDef.level > maxLv) {
+          return {
+            valid: false,
+            reason: `Psionic power ${powerDef.name} (level ${powerDef.level}) exceeds ${featDef.name} limit (max level ${maxLv}).`
+          };
+        }
       }
       const ctx = buildPostLevelUpPrerequisiteContext(
         dndData,

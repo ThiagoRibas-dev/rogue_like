@@ -29,7 +29,25 @@
     "healDieSides": 12,
     "baseDurationRounds": 0,
     "durationPerMlRounds": 10,
-    "modifiers": [],
+    "modifiers": [
+      {
+        "id": "metaconcert_ml",
+        "target": "manifester_level",
+        "value": 2,
+        "type": "insight"
+      },
+      {
+        "id": "metaconcert_dc",
+        "target": "save_dc",
+        "value": 2,
+        "type": "insight",
+        "condition": {
+          "effectTagsAny": [
+            "classification:psionic"
+          ]
+        }
+      }
+    ],
     "grantedTags": [
       "effect:metaconcert",
       "discipline:telepathy",

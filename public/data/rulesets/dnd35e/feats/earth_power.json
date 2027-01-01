@@ -1,0 +1,26 @@
+{
+  "earth_power": {
+    "id": "earth_power",
+    "name": "Earth Power",
+    "sourceOrigin": "non_srd",
+    "isFighterBonusFeat": false,
+    "featCategory": "psionic",
+    "prerequisites": {
+      "type": "is_psionic_creature"
+    },
+    "description": "** As long as you are psionically focused and",
+    "modifiers": [
+      {
+        "id": "earth_power_pp",
+        "target": "resource_pool_max:power_points",
+        "value": 1,
+        "type": "untyped",
+        "condition": {
+          "selfTagsAll": [
+            "status:psionically_focused"
+          ]
+        }
+      }
+    ]
+  }
+}

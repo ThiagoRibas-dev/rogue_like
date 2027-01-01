@@ -1,0 +1,33 @@
+{
+  "fell_shot": {
+    "id": "fell_shot",
+    "name": "Fell Shot",
+    "sourceOrigin": "non_srd",
+    "isFighterBonusFeat": true,
+    "featCategory": "psionic",
+    "prerequisites": {
+      "type": "and",
+      "children": [
+        {
+          "type": "min_ability",
+          "ability": "dex",
+          "minScore": 13
+        },
+        {
+          "type": "has_feat",
+          "featId": "psionic_shot"
+        },
+        {
+          "type": "min_bab",
+          "minBab": 5
+        }
+      ]
+    },
+    "description": "Expend psionic focus to resolve a ranged attack as a touch attack (XPH p. 46).",
+    "psionicFocusRider": {
+      "trigger": "on_weapon_strike",
+      "focusCost": 1,
+      "resolveAsTouchAttack": true
+    }
+  }
+}

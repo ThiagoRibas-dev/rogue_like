@@ -53,7 +53,17 @@
       "xpCostPerStep": 0,
       "summaryText": "For every 3 additional power points you spend, the subject gains 2 additional power points."
     },
-    "effectUnits": [],
+    "effectUnits": [
+      {
+        "unitId": "bestow_power_restore",
+        "type": "resource_pool_delta",
+        "targetRole": "primary_target",
+        "poolId": "power_points",
+        "mode": "restore",
+        "dice": "2",
+        "allowExceedMax": false
+      }
+    ],
     "description": "You link your mind with another psionic creature’s mind, creating a brief conduit through which mental energy can be shared."
   }
 }

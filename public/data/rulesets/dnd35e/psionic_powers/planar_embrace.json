@@ -28,7 +28,20 @@
     "healDieSides": 12,
     "baseDurationRounds": 0,
     "durationPerMlRounds": 1,
-    "modifiers": [],
+    "modifiers": [
+      {
+        "id": "planar_embrace_dr",
+        "target": "dr",
+        "value": 5,
+        "type": "untyped"
+      },
+      {
+        "id": "planar_embrace_pr",
+        "target": "spell_resistance",
+        "value": 10,
+        "type": "untyped"
+      }
+    ],
     "grantedTags": [
       "effect:movement_fly"
     ],

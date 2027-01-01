@@ -25,7 +25,19 @@
     "healDieSides": 12,
     "baseDurationRounds": 0,
     "durationPerMlRounds": 1,
-    "modifiers": [],
+    "modifiers": [
+      {
+        "id": "perfect_archery_ratk",
+        "target": "attack",
+        "value": 2,
+        "type": "insight",
+        "condition": {
+          "effectTagsAny": [
+            "ranged"
+          ]
+        }
+      }
+    ],
     "grantedTags": [
       "effect:perfect_archery",
       "discipline:clairsentience"

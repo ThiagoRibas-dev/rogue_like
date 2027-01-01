@@ -26,7 +26,20 @@
     "healDieSides": 12,
     "baseDurationRounds": 0,
     "durationPerMlRounds": 1,
-    "modifiers": [],
+    "modifiers": [
+      {
+        "id": "psychofeedback_str",
+        "target": "str",
+        "value": 4,
+        "type": "enhancement"
+      },
+      {
+        "id": "psychofeedback_dex",
+        "target": "dex",
+        "value": -2,
+        "type": "untyped"
+      }
+    ],
     "grantedTags": [
       "effect:psychofeedback",
       "discipline:psychometabolism"

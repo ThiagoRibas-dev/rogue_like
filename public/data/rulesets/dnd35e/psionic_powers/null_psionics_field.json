@@ -36,7 +36,22 @@
     "xpCost": 0,
     "allowExtraXpSpend": false,
     "restoresSpentXp": false,
-    "effectUnits": [],
+    "effectUnits": [
+      {
+        "unitId": "null_psionics_field_unit",
+        "type": "spatial_field",
+        "targetRole": "caster",
+        "fieldType": "antimagic_field",
+        "radiusFt": 10,
+        "anchorToCaster": true,
+        "suppressedTags": [
+          "psionic",
+          "magic",
+          "spell",
+          "supernatural"
+        ]
+      }
+    ],
     "description": "An invisible barrier surrounds you and moves with you. The space within this barrier is impervious to most psionic effects, including powers, psi-like abilities, and supernatural abilities. Likewise, it prevents the functioning of any psionic items or powers within its confines. A null psionics field suppresses any pow..."
   }
 }

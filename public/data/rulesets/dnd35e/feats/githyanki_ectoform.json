@@ -1,0 +1,38 @@
+{
+  "githyanki_ectoform": {
+    "id": "githyanki_ectoform",
+    "name": "Githyanki Ectoform",
+    "sourceOrigin": "non_srd",
+    "isFighterBonusFeat": false,
+    "featCategory": "psionic",
+    "prerequisites": {
+      "type": "and",
+      "children": [
+        {
+          "type": "is_psionic_creature"
+        },
+        {
+          "type": "race_in",
+          "allowedRaces": [
+            "githyanki"
+          ]
+        }
+      ]
+    },
+    "description": "** You can expend one or more of your daily uses of the concealing amorpha psi-like ability granted by your githyanki heritage to",
+    "effectBundle": {
+      "bundleId": "feat_githyanki_ectoform",
+      "name": "Githyanki Ectoform",
+      "category": "feat",
+      "usageMode": "passive",
+      "plaGrants": [
+        {
+          "powerId": "concealing_amorpha",
+          "usesPerDay": 1,
+          "manifesterLevelSource": "half_hd",
+          "scalingAbility": "cha"
+        }
+      ]
+    }
+  }
+}

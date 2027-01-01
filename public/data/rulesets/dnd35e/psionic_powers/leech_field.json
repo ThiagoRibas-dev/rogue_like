@@ -47,7 +47,16 @@
       "xpCostPerStep": 0,
       "summaryText": "For every 2 additional power points you spend, this power’s duration increases by 1 minute."
     },
-    "effectUnits": [],
+    "effectUnits": [
+      {
+        "unitId": "leech_field_transfer",
+        "type": "resource_pool_delta",
+        "targetRole": "primary_target",
+        "poolId": "power_points",
+        "mode": "transfer_to_caster",
+        "dice": "1d6"
+      }
+    ],
     "description": "You raise a field of potentiality that drains the vitality from powers that you successfully save against. When you succeed on a saving throw to negate the effect of a foe’s power on you, and the power is one that leech field is effective against (see below), your body erupts in a brief flash of crackling dark energy."
   }
 }

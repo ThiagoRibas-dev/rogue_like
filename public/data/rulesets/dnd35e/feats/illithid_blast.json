@@ -1,0 +1,31 @@
+{
+  "illithid_blast": {
+    "id": "illithid_blast",
+    "name": "Illithid Blast",
+    "sourceOrigin": "non_srd",
+    "isFighterBonusFeat": false,
+    "featCategory": "psionic",
+    "prerequisites": {
+      "type": "has_feat",
+      "featId": "illithid_heritage"
+    },
+    "description": "** Once per day as a standard action that requires the expenditure of your psionic focus, you can channel power points into a mind",
+    "effectBundle": {
+      "bundleId": "feat_illithid_blast",
+      "name": "Illithid Blast",
+      "category": "feat",
+      "usageMode": "passive",
+      "grantedTags": [
+        "illithid_heritage"
+      ],
+      "plaGrants": [
+        {
+          "powerId": "mind_thrust",
+          "usesPerDay": 1,
+          "manifesterLevelSource": "total_hd",
+          "scalingAbility": "cha"
+        }
+      ]
+    }
+  }
+}

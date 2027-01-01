@@ -26,6 +26,15 @@
       "status:ethereal",
       "effect:planar_ethereal"
     ],
-    "description": "As the ethereal jaunt spell, except as noted here."
+    "description": "As the ethereal jaunt spell, except as noted here.",
+    "effectUnits": [
+      {
+        "unitId": "ethereal_jaunt_psionic_transit",
+        "type": "planar_transit",
+        "targetRole": "caster",
+        "transitKind": "ethereal_jaunt",
+        "endsCasterTurnAfterTransit": false
+      }
+    ]
   }
 }

@@ -1,0 +1,31 @@
+{
+  "dorje_mastery": {
+    "id": "dorje_mastery",
+    "name": "Dorje Mastery",
+    "sourceOrigin": "non_srd",
+    "isFighterBonusFeat": false,
+    "featCategory": "psionic",
+    "prerequisites": {
+      "type": "and",
+      "children": [
+        {
+          "type": "has_feat",
+          "featId": "craft_dorje"
+        },
+        {
+          "type": "min_manifester_level",
+          "minManifesterLevel": 5
+        }
+      ]
+    },
+    "description": "**When you use a dorje, the power manifested is treated ay if it were augmented by 4 additional power points. If the power cannot be",
+    "modifiers": [
+      {
+        "id": "dorje_mastery_ml",
+        "target": "manifester_level",
+        "value": 2,
+        "type": "untyped"
+      }
+    ]
+  }
+}

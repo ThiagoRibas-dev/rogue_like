@@ -25,7 +25,6 @@
     "damageDieSides": 6,
     "baseHealDiceCount": 0,
     "healDieSides": 12,
-    "appliesStatusId": "impaired",
     "baseDurationRounds": 0,
     "durationPerMlRounds": 1,
     "modifiers": [],
@@ -47,6 +46,8 @@
       "xpCostPerStep": 0,
       "summaryText": "For every additional power point you spend, the weight limit of the target increases by 25 pounds."
     },
-    "description": "You move an object by concentrating your mind upon its current location and then the location you desire, creating a sustained force. You can move an object weighing no more than 250 pounds up to 20 feet per round."
+    "description": "You move an object by concentrating your mind upon its current location and then the location you desire, creating a sustained force. You can move an object weighing no more than 250 pounds up to 20 feet per round.",
+    "damageDice": "2d6",
+    "damageType": "force"
   }
 }

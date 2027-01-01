@@ -42,6 +42,7 @@
     "allowExtraXpSpend": false,
     "restoresSpentXp": false,
     "effectUnits": [],
-    "description": ""
+    "description": "Implants the totality of your psyche into a touched Medium or smaller humanoid (Will negates). After one week, the subject transforms into a mental duplicate of you with your alignment, memories, and powers (at lower level).",
+    "appliesStatusId": "dominated"
   }
 }

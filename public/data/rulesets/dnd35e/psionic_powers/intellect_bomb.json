@@ -36,6 +36,8 @@
     "allowExtraXpSpend": false,
     "restoresSpentXp": false,
     "effectUnits": [],
-    "description": ""
+    "description": "Causes a living creature with an Intelligence score to suffer explosive psychic trauma (Will negates or dies/takes massive damage); its bursting mind unleashes a 20-ft.-radius psychic detonation dealing 10d6 damage (Reflex half) to nearby creatures.",
+    "damageDice": "10d6",
+    "damageType": "untyped"
   }
 }

@@ -263,7 +263,8 @@ export const DnD35FeatRepeatableSchema = z.object({
       'maneuver',
       'stance',
       'soulmeld',
-      'discipline'
+      'discipline',
+      'power'
     ])
     .optional(),
   weaponProficiencyFilter: z.enum(['simple', 'martial', 'exotic']).optional(),
@@ -425,6 +426,14 @@ export const DnD35FeatDefinitionSchema = z.object({
     .object({
       allowAnyClassList: z.boolean().default(true),
       bonusShapedSlot: z.boolean().default(true)
+    })
+    .optional(),
+  grantsPsionicPowerSelection: z
+    .object({
+      maxPowerLevel: z.number().int().min(1).max(9).optional(),
+      maxPowerLevelOffsetFromHighestKnown: z.number().int().max(0).optional(),
+      allowAnyClassList: z.boolean().default(true),
+      bonusPowerPoints: z.number().int().nonnegative().default(0)
     })
     .optional(),
   metamagicDescriptor: DnD35MetamagicDescriptorSchema.optional(),

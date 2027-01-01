@@ -36,7 +36,16 @@
     "xpCost": 0,
     "allowExtraXpSpend": false,
     "restoresSpentXp": false,
-    "effectUnits": [],
+    "effectUnits": [
+      {
+        "unitId": "phase_door_psionic_transit",
+        "type": "planar_transit",
+        "targetRole": "caster",
+        "transitKind": "short_range_teleport",
+        "maxRangeFt": 25,
+        "endsCasterTurnAfterTransit": false
+      }
+    ],
     "description": "As the phase door spell, except as noted here. This power is subject to dispel psionics."
   }
 }

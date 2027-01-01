@@ -25,7 +25,14 @@
     "healDieSides": 12,
     "baseDurationRounds": 0,
     "durationPerMlRounds": 600,
-    "modifiers": [],
+    "modifiers": [
+      {
+        "id": "anchored_nav_survival",
+        "target": "skill:survival",
+        "value": 10,
+        "type": "insight"
+      }
+    ],
     "grantedTags": [
       "discipline:clairsentience",
       "teleportation",

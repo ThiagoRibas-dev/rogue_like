@@ -30,6 +30,7 @@ import {
   DND35E_VECTOR_TAG
 } from '../constants/protocol_keys.constants.ts';
 import { isActivationConditionMet, parseParameterizedFeatId, resolveFeatEffectBundle } from '../effect_bundle.ts';
+import { collectActorPsiLikeAbilities } from '../magic/psionics_scaling.ts';
 import { FEAR_SAVE_EFFECT_TAGS, normalizeSaveTargetStat } from '../modifiers/dag_helpers.ts';
 import { evaluateAbilityModifierFormula, resolveDynamicModifierValues } from '../modifiers/dynamic_formulas.ts';
 import { resolveTypedModifiers } from '../modifiers/stacking_engine.ts';
@@ -507,7 +508,7 @@ function trySubstituteWillForPsionicSave(
   const dndData = getDnD35EntityData(state, entityId);
   const hasPsionicCapacity =
     Object.values(dndData.knownPsionicPowersByClass ?? {}).some((l) => l.length > 0) ||
-    (dndData.psiLikeAbilities?.length ?? 0) > 0 ||
+    collectActorPsiLikeAbilities(dndData, sysContent).length > 0 ||
     (dndData.scalingPools?.[DND35E_PSIONICS_KEY.PowerPointsPoolId] ?? 0) > 0;
   if (hasPsionicCapacity) return { state, saveType, saveModifier };
 

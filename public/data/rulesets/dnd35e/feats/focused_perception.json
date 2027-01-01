@@ -1,0 +1,37 @@
+{
+  "focused_perception": {
+    "id": "focused_perception",
+    "name": "Focused Perception",
+    "sourceOrigin": "non_srd",
+    "isFighterBonusFeat": false,
+    "featCategory": "psionic",
+    "prerequisites": {
+      "type": "is_psionic_creature"
+    },
+    "description": "** You must expend your psionic locus to use this feat. When you expend your psionic locus, you gain blindsense out to 60 feet for 1",
+    "modifiers": [
+      {
+        "id": "foc_perc_spot",
+        "target": "skill:spot",
+        "value": 2,
+        "type": "untyped",
+        "condition": {
+          "selfTagsAll": [
+            "status:psionically_focused"
+          ]
+        }
+      },
+      {
+        "id": "foc_perc_listen",
+        "target": "skill:listen",
+        "value": 2,
+        "type": "untyped",
+        "condition": {
+          "selfTagsAll": [
+            "status:psionically_focused"
+          ]
+        }
+      }
+    ]
+  }
+}

@@ -22,7 +22,6 @@
     "damageDieSides": 6,
     "baseHealDiceCount": 0,
     "healDieSides": 12,
-    "appliesStatusId": "impaired",
     "baseDurationRounds": 0,
     "durationPerMlRounds": 1,
     "modifiers": [],
@@ -31,6 +30,8 @@
       "effect:plane_negative_energy",
       "effect:stygian_disruption"
     ],
-    "description": "You give a weapon the disruption special ability in addition to any other properties it has. A weapon of disruption is the bane of all undead."
+    "description": "You give a weapon the disruption special ability in addition to any other properties it has. A weapon of disruption is the bane of all undead.",
+    "damageDice": "4d6",
+    "damageType": "negative"
   }
 }

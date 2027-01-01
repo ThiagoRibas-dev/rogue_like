@@ -25,13 +25,13 @@
     "modifiers": [
       {
         "id": "endure_cold",
-        "target": "resist:cold",
+        "target": "energy_resistance:cold",
         "value": 5,
         "type": "untyped"
       },
       {
         "id": "endure_fire",
-        "target": "resist:fire",
+        "target": "energy_resistance:fire",
         "value": 5,
         "type": "untyped"
       }

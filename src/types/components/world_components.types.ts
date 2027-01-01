@@ -275,6 +275,15 @@ export interface FieldComponent {
   readonly illusionMask?: FieldIllusionMask | undefined;
   /** Optional declarative per-step physical or spell-trigger hazard hydrated from `FieldDefinition.stepHazard`. */
   readonly stepHazard?: FieldStepHazard | undefined;
+  /** Optional declarative resource-pool surcharge imposed on actors activating matching pools inside this field. */
+  readonly inboundResourceSurcharge?: FieldInboundResourceSurcharge | undefined;
+}
+
+/** Plain JSON-serializable spatial resource-pool surcharge descriptor attached to a `FieldComponent`. */
+export interface FieldInboundResourceSurcharge {
+  readonly poolId: string;
+  readonly surchargeAmount: number;
+  readonly excludeSource?: boolean | undefined;
 }
 
 /** Plain JSON-serializable per-entry / per-turn hazard damage descriptor attached to a `FieldComponent`. */

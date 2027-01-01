@@ -37,7 +37,15 @@
     "xpCost": 0,
     "allowExtraXpSpend": false,
     "restoresSpentXp": false,
-    "effectUnits": [],
+    "effectUnits": [
+      {
+        "unitId": "clairvoyant_sense_query",
+        "type": "information_query",
+        "targetRole": "primary_target",
+        "queryKind": "remote_perception",
+        "rangeFt": 200
+      }
+    ],
     "description": "You can see and hear a distant location almost as if you were there. You don’t need line of sight or line of effect, but the locale must be known-a place familiar to you or an obvious one, such as behind a door, around a corner, or in a grove of trees."
   }
 }

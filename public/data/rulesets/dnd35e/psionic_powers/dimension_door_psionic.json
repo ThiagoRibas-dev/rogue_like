@@ -50,7 +50,16 @@
       "xpCostPerStep": 0,
       "summaryText": "If you spend 6 additional power points, you can manifest this power as a move action."
     },
-    "effectUnits": [],
+    "effectUnits": [
+      {
+        "unitId": "dimension_door_psionic_transit",
+        "type": "planar_transit",
+        "targetRole": "caster",
+        "transitKind": "short_range_teleport",
+        "maxRangeFt": 400,
+        "endsCasterTurnAfterTransit": true
+      }
+    ],
     "description": "As the dimension door spell, except as noted here."
   }
 }

@@ -35,7 +35,22 @@
     "xpCost": 0,
     "allowExtraXpSpend": false,
     "restoresSpentXp": false,
-    "effectUnits": [],
+    "effectUnits": [
+      {
+        "unitId": "psychic_vampire_drain",
+        "type": "resource_pool_delta",
+        "targetRole": "primary_target",
+        "poolId": "power_points",
+        "mode": "drain",
+        "dice": "2",
+        "flatBonusScaling": {
+          "base": 0,
+          "perClStep": 2,
+          "stepSize": 1,
+          "cap": 30
+        }
+      }
+    ],
     "description": "This power shrouds your hand or a natural weapon you possess with darkness that you can use to drain an opponent’s power. If you manifest this power to affect your hand, the next successful melee touch attack you make (if the victim fails its Fortitude save) drains 2 power points from your foe for every manifester leve..."
   }
 }

@@ -1,0 +1,22 @@
+{
+  "dual_dorje": {
+    "id": "dual_dorje",
+    "name": "Dual Dorje",
+    "sourceOrigin": "non_srd",
+    "isFighterBonusFeat": false,
+    "featCategory": "psionic",
+    "prerequisites": {
+      "type": "has_feat",
+      "featId": "craft_dorje"
+    },
+    "description": "** As a full-round action, you can wield and activate a dorje in each hand (if you have both hands free), with one designated as your",
+    "modifiers": [
+      {
+        "id": "dual_dorje_use",
+        "target": "skill:use_psionic_device",
+        "value": 2,
+        "type": "competence"
+      }
+    ]
+  }
+}

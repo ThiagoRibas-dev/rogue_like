@@ -1,0 +1,27 @@
+{
+  "wounding_attack": {
+    "id": "wounding_attack",
+    "name": "Wounding Attack",
+    "sourceOrigin": "non_srd",
+    "isFighterBonusFeat": true,
+    "featCategory": "psionic",
+    "prerequisites": {
+      "type": "and",
+      "children": [
+        {
+          "type": "is_psionic_creature"
+        },
+        {
+          "type": "min_bab",
+          "minBab": 8
+        }
+      ]
+    },
+    "description": "Expend psionic focus to deal 1 point of Constitution damage with a melee attack (XPH p. 52).",
+    "psionicFocusRider": {
+      "trigger": "on_weapon_strike",
+      "focusCost": 1,
+      "conDamageOnHit": 1
+    }
+  }
+}

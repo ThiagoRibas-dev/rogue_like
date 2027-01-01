@@ -1,0 +1,32 @@
+{
+  "elan_retainment": {
+    "id": "elan_retainment",
+    "name": "Elan Retainment",
+    "sourceOrigin": "non_srd",
+    "isFighterBonusFeat": false,
+    "featCategory": "psionic",
+    "prerequisites": {
+      "type": "and",
+      "children": [
+        {
+          "type": "is_psionic_creature"
+        },
+        {
+          "type": "race_in",
+          "allowedRaces": [
+            "elan"
+          ]
+        }
+      ]
+    },
+    "description": "** Once per day as an immediate action, you can spend 3 power points to maintain your psionic focus, even it you have just taken an",
+    "modifiers": [
+      {
+        "id": "elan_ret_conc",
+        "target": "skill:concentration",
+        "value": 2,
+        "type": "racial"
+      }
+    ]
+  }
+}

@@ -26,7 +26,10 @@ import {
   DND35E_MANEUVER_KEY,
   DND35E_PSIONICS_KEY
 } from '../../../../rulesets/dnd35e/constants/protocol_keys.constants.ts';
-import { resolvePsionicPowerScale } from '../../../../rulesets/dnd35e/magic/psionics_scaling.ts';
+import {
+  collectActorPsiLikeAbilities,
+  resolvePsionicPowerScale
+} from '../../../../rulesets/dnd35e/magic/psionics_scaling.ts';
 import { resolveEffectiveResistanceAgainstEffect } from '../../../../rulesets/dnd35e/magic/resistance_resolver.ts';
 import { aggregateProgressionChassis } from '../../../../rulesets/dnd35e/progression.ts';
 import {
@@ -142,7 +145,7 @@ export function DnD35eSheetAttacksCol({
 
   const pools = poolComp?.pools ?? {};
   const ppPool = pools[DND35E_PSIONICS_KEY.PowerPointsPoolId];
-  const plaEntries = dndData.psiLikeAbilities ?? [];
+  const plaEntries = collectActorPsiLikeAbilities(dndData, sysContent);
   const activePoolKeys = Object.keys(pools).filter(
     (k) =>
       k !== DND35E_PSIONICS_KEY.PowerPointsPoolId &&

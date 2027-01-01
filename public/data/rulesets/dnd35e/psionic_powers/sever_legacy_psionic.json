@@ -43,6 +43,15 @@
       "xpCostPerStep": 0,
       "summaryText": "For every 2 additional power points you spend, this power’s range increases by 5 feet and its save DC increases by 1."
     },
-    "description": "As the sever legacy spell (see above), except as noted here. Other than by again performing the legacy rituals to regain lost feats, this effect can be negated by miracle, psychic chirurgery, reality revision, or wish."
+    "description": "As the sever legacy spell (see above), except as noted here. Other than by again performing the legacy rituals to regain lost feats, this effect can be negated by miracle, psychic chirurgery, reality revision, or wish.",
+    "effectUnits": [
+      {
+        "unitId": "sever_legacy_dispel",
+        "type": "dispel",
+        "targetRole": "primary_target",
+        "maxCasterLevelBonus": 15,
+        "revokesPathPrefix": "legacy:"
+      }
+    ]
   }
 }

@@ -17,7 +17,19 @@
     "scalingAbility": "con",
     "baseDurationRounds": 0,
     "durationPerMlRounds": 600,
-    "modifiers": [],
+    "modifiers": [
+      {
+        "id": "adapt_body_env_fort",
+        "target": "fort",
+        "value": 4,
+        "type": "circumstance",
+        "condition": {
+          "effectTagsAny": [
+            "environmental"
+          ]
+        }
+      }
+    ],
     "description": "Your body automatically adapts to hostile underwater, extreme heat/cold, or airless environments and halves continuous environmental energy damage (1 hr/level).",
     "grantedTags": [
       "adapt_body_active",

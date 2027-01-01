@@ -1,0 +1,24 @@
+{
+  "antipsionic_magic": {
+    "id": "antipsionic_magic",
+    "name": "Antipsionic Magic",
+    "sourceOrigin": "non_srd",
+    "isFighterBonusFeat": false,
+    "featCategory": "general",
+    "description": "Gain a +2 bonus on caster level checks to penetrate power resistance and +2 on saves vs powers (CPsi p. 49).",
+    "modifiers": [
+      {
+        "id": "antipsi_sr",
+        "target": "caster_level_check_vs_sr",
+        "value": 2,
+        "type": "untyped"
+      },
+      {
+        "id": "antipsi_save",
+        "target": "save_all",
+        "value": 2,
+        "type": "untyped"
+      }
+    ]
+  }
+}

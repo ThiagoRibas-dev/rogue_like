@@ -1,0 +1,20 @@
+{
+  "craft_universal_item": {
+    "id": "craft_universal_item",
+    "name": "Craft Universal Item",
+    "sourceOrigin": "non_srd",
+    "isFighterBonusFeat": false,
+    "featCategory": "item_creation",
+    "prerequisites": {
+      "type": "min_manifester_level",
+      "minManifesterLevel": 3
+    },
+    "description": "Create universal psionic items (XPH p. 44).",
+    "itemCreationProfile": {
+      "kind": "universal_item",
+      "baseGpFactor": 500,
+      "xpDivisor": 25,
+      "minXpCost": 1
+    }
+  }
+}

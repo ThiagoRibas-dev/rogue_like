@@ -27,7 +27,20 @@
     "healDieSides": 12,
     "baseDurationRounds": 0,
     "durationPerMlRounds": 100,
-    "modifiers": [],
+    "modifiers": [
+      {
+        "id": "body_eq_balance",
+        "target": "skill:balance",
+        "value": 10,
+        "type": "circumstance"
+      },
+      {
+        "id": "body_eq_move_silently",
+        "target": "skill:move_silently",
+        "value": 4,
+        "type": "circumstance"
+      }
+    ],
     "grantedTags": [
       "discipline:psychometabolism",
       "aerial"

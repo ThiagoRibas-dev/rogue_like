@@ -25,10 +25,18 @@
     "healDieSides": 12,
     "baseDurationRounds": 0,
     "durationPerMlRounds": 1,
-    "modifiers": [],
+    "modifiers": [
+      {
+        "id": "scent_survival",
+        "target": "skill:survival",
+        "value": 4,
+        "type": "competence"
+      }
+    ],
     "grantedTags": [
       "effect:sense_scent",
-      "effect:divination_identify"
+      "effect:divination_identify",
+      "trait:scent"
     ],
     "dropHpToNegativeOneOnFailedSave": false,
     "halvesIncomingMagicOrPsionicDamage": false,

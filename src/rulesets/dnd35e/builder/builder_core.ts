@@ -99,6 +99,28 @@ export function calculateLevelSkillPointBudget(
 }
 
 /**
+ * Sums immediate `bonus_skill_points` modifiers granted by feats selected at the current creation
+ * or level-up step (e.g., *Open Minded* granting +5 skill points immediately).
+ */
+export function computeSelectedFeatsBonusSkillPoints(
+  selectedFeatIds: ReadonlyArray<string>,
+  sysContent: Pick<DnD35SystemContent, 'feats'>
+): number {
+  let bonus = 0;
+  for (const rawId of selectedFeatIds) {
+    const baseId = rawId.includes(':') ? rawId.slice(0, rawId.indexOf(':')) : rawId;
+    const feat = sysContent.feats[rawId] ?? sysContent.feats[baseId];
+    if (!feat) continue;
+    for (const mod of [...feat.modifiers, ...(feat.effectBundle?.modifiers ?? [])]) {
+      if (mod.target === 'bonus_skill_points' && mod.value > 0) {
+        bonus += mod.value;
+      }
+    }
+  }
+  return bonus;
+}
+
+/**
  * Computes the maximum allowed skill ranks for a skill at a given total Hit Dice.
  */
 export function getSkillMaxRanks(totalHd: number, isClassSkill: boolean): number {

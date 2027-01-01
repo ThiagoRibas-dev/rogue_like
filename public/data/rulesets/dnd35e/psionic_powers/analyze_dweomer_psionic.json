@@ -33,7 +33,17 @@
     "xpCost": 0,
     "allowExtraXpSpend": false,
     "restoresSpentXp": false,
-    "effectUnits": [],
+    "effectUnits": [
+      {
+        "unitId": "analyze_dweomer_psionic_query",
+        "type": "information_query",
+        "targetRole": "primary_target",
+        "queryKind": "identify_items",
+        "rangeFt": 40,
+        "maxItems": 10,
+        "revealTargetLore": true
+      }
+    ],
     "description": "You indicate the object, and with a bright flash of light, you understand it. As analyze dweomer (PH 197), except as noted here."
   }
 }

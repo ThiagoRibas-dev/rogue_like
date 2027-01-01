@@ -1,0 +1,36 @@
+{
+  "inquisitor": {
+    "id": "inquisitor",
+    "name": "Inquisitor",
+    "sourceOrigin": "non_srd",
+    "isFighterBonusFeat": false,
+    "featCategory": "psionic",
+    "prerequisites": {
+      "type": "and",
+      "children": [
+        {
+          "type": "min_ability",
+          "ability": "wis",
+          "minScore": 13
+        },
+        {
+          "type": "is_psionic_creature"
+        }
+      ]
+    },
+    "description": "Expend psionic focus to gain a +10 bonus on a Sense Motive check (XPH p. 47).",
+    "modifiers": [
+      {
+        "id": "inquisitor_sm",
+        "target": "skill:sense_motive",
+        "value": 10,
+        "type": "circumstance",
+        "condition": {
+          "selfTagsAll": [
+            "status:psionically_focused"
+          ]
+        }
+      }
+    ]
+  }
+}

@@ -1,0 +1,30 @@
+{
+  "enhanced_beneficence": {
+    "id": "enhanced_beneficence",
+    "name": "Enhanced Beneficence",
+    "sourceOrigin": "non_srd",
+    "isFighterBonusFeat": false,
+    "featCategory": "psionic",
+    "prerequisites": {
+      "type": "and",
+      "children": [
+        {
+          "type": "is_psionic_creature"
+        },
+        {
+          "type": "has_tag",
+          "tag": "feature:psychic_aura"
+        }
+      ]
+    },
+    "description": "** The radius of your psychic aura increases by 5 feet (the radius of your aura would be 10 feet at 1st level, instead of 5",
+    "modifiers": [
+      {
+        "id": "enhanced_beneficence_ml",
+        "target": "manifester_level",
+        "value": 1,
+        "type": "insight"
+      }
+    ]
+  }
+}

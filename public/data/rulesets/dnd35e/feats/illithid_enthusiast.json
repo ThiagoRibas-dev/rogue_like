@@ -1,0 +1,39 @@
+{
+  "illithid_enthusiast": {
+    "id": "illithid_enthusiast",
+    "name": "Illithid Enthusiast",
+    "sourceOrigin": "non_srd",
+    "isFighterBonusFeat": false,
+    "featCategory": "psionic",
+    "prerequisites": {
+      "type": "has_feat",
+      "featId": "illithid_heritage"
+    },
+    "description": "** After you successfully affect a foe with a compulsion power, you gain a morale bonus equal to one- half the number of power points",
+    "modifiers": [
+      {
+        "id": "illithid_enth_pp",
+        "target": "resource_pool_max:power_points",
+        "value": 0,
+        "type": "untyped",
+        "valueFormula": {
+          "kind": "feat_count",
+          "tagsAny": [
+            "illithid_heritage"
+          ],
+          "multiplier": 2,
+          "flatOffset": 0
+        }
+      }
+    ],
+    "effectBundle": {
+      "bundleId": "feat_illithid_enthusiast",
+      "name": "Illithid Enthusiast",
+      "category": "feat",
+      "usageMode": "passive",
+      "grantedTags": [
+        "illithid_heritage"
+      ]
+    }
+  }
+}

@@ -36,7 +36,19 @@
     "xpCost": 0,
     "allowExtraXpSpend": false,
     "restoresSpentXp": false,
-    "effectUnits": [],
+    "effectUnits": [
+      {
+        "unitId": "dismissal_psionic_sod",
+        "type": "save_or_die",
+        "targetRole": "primary_target",
+        "savingThrow": {
+          "saveType": "will",
+          "effect": "negates"
+        },
+        "allowsSpellResistance": true,
+        "onFailOutcome": "banished"
+      }
+    ],
     "description": "As the dismissal spell, except as noted here."
   }
 }

@@ -349,7 +349,14 @@ export const DnD35SpellEffectUnitSchema = z.discriminatedUnion('type', [
           .default(['enter', 'turn_start'])
       })
       .optional(),
-    illusionMaskProfile: DnD35IllusionMaskProfileSchema.optional()
+    illusionMaskProfile: DnD35IllusionMaskProfileSchema.optional(),
+    inboundResourceSurcharge: z
+      .object({
+        poolId: z.string().min(1),
+        surchargeAmount: z.number().int().positive(),
+        excludeSource: z.boolean().optional()
+      })
+      .optional()
   }),
   SpellEffectUnitBaseSchema.extend({
     type: z.literal('retaliation_rider'),
@@ -703,6 +710,17 @@ export const DnD35SpellEffectUnitSchema = z.discriminatedUnion('type', [
     type: z.literal('ally_immediate_attack_or_move'),
     excludeSelf: z.boolean().default(true),
     maxAllies: z.number().int().positive().default(8)
+  }),
+  SpellEffectUnitBaseSchema.extend({
+    type: z.literal('resource_pool_delta'),
+    poolId: z.string().min(1).default('power_points'),
+    mode: z.enum(['drain', 'restore', 'transfer_to_caster', 'give_from_caster']).default('drain'),
+    dice: z.string().default('0'),
+    flatBonusScaling: DnD35SpellScalingRuleSchema.optional(),
+    transferRatio: z.number().min(0).max(2).default(1),
+    recipientPoolId: z.string().min(1).optional(),
+    allowExceedMax: z.boolean().default(false),
+    saveHalf: z.boolean().default(false)
   })
 ]);
 export type DnD35SpellEffectUnit = z.infer<typeof DnD35SpellEffectUnitSchema>;

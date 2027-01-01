@@ -21,7 +21,14 @@
     "scalingAbility": "int",
     "baseDurationRounds": 0,
     "durationPerMlRounds": 0,
-    "modifiers": [],
+    "modifiers": [
+      {
+        "id": "fab_gt_craft",
+        "target": "skill:craft",
+        "value": 20,
+        "type": "competence"
+      }
+    ],
     "grantedTags": [
       "effect:fabricate_greater",
       "effect:utility_instant_crafting"

@@ -1,0 +1,38 @@
+{
+  "duergar_expansion": {
+    "id": "duergar_expansion",
+    "name": "Duergar Expansion",
+    "sourceOrigin": "non_srd",
+    "isFighterBonusFeat": false,
+    "featCategory": "psionic",
+    "prerequisites": {
+      "type": "and",
+      "children": [
+        {
+          "type": "is_psionic_creature"
+        },
+        {
+          "type": "race_in",
+          "allowedRaces": [
+            "duergar"
+          ]
+        }
+      ]
+    },
+    "description": "** You can use the expansion psi-like ability granted by your duergar heritage a total of three times per day.",
+    "effectBundle": {
+      "bundleId": "feat_duergar_expansion",
+      "name": "Duergar Expansion",
+      "category": "feat",
+      "usageMode": "passive",
+      "plaGrants": [
+        {
+          "powerId": "expansion",
+          "usesPerDay": 1,
+          "manifesterLevelSource": "half_hd",
+          "scalingAbility": "cha"
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "sidestep_charge": {
+    "id": "sidestep_charge",
+    "name": "Sidestep Charge",
+    "sourceOrigin": "non_srd",
+    "isFighterBonusFeat": true,
+    "featCategory": "combat",
+    "prerequisites": {
+      "type": "min_ability",
+      "ability": "dex",
+      "minScore": 13
+    },
+    "description": "Gain a +4 dodge bonus to AC against charging opponents and make an AoO if they miss (XPH p. 51).",
+    "modifiers": [
+      {
+        "id": "sidestep_ac",
+        "target": "ac",
+        "value": 4,
+        "type": "dodge"
+      }
+    ]
+  }
+}

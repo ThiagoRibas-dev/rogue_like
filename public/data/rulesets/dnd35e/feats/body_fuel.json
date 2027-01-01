@@ -1,0 +1,21 @@
+{
+  "body_fuel": {
+    "id": "body_fuel",
+    "name": "Body Fuel",
+    "sourceOrigin": "non_srd",
+    "isFighterBonusFeat": false,
+    "featCategory": "psionic",
+    "prerequisites": {
+      "type": "is_psionic_creature"
+    },
+    "description": "Burn ability score points to recover 2 power points per 3 ability points burned (XPH p. 43).",
+    "modifiers": [
+      {
+        "id": "body_fuel_pp",
+        "target": "resource_pool_max:power_points",
+        "value": 2,
+        "type": "untyped"
+      }
+    ]
+  }
+}

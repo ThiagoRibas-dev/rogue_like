@@ -40,7 +40,15 @@
     "xpCost": 0,
     "allowExtraXpSpend": false,
     "restoresSpentXp": false,
-    "effectUnits": [],
+    "effectUnits": [
+      {
+        "unitId": "co_opt_conc_dispel",
+        "type": "dispel",
+        "targetRole": "primary_target",
+        "maxCasterLevelBonus": 15,
+        "revokesPathPrefix": "psionic:"
+      }
+    ],
     "description": "You take over control of a power that was manifested by the subject and that must be maintained through concentration."
   }
 }

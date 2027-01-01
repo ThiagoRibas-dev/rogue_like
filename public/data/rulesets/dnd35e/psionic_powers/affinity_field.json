@@ -38,7 +38,16 @@
     "xpCost": 0,
     "allowExtraXpSpend": false,
     "restoresSpentXp": false,
-    "effectUnits": [],
+    "effectUnits": [
+      {
+        "unitId": "affinity_field_zone",
+        "type": "spatial_field",
+        "targetRole": "caster",
+        "fieldType": "affinity_field",
+        "radiusFt": 20,
+        "anchorToCaster": true
+      }
+    ],
     "description": "You create an affinity feedback loop with all creatures within the area. While the duration lasts, affected creatures take all damage (including ability damage) as you do and heal all wounds as you do."
   }
 }

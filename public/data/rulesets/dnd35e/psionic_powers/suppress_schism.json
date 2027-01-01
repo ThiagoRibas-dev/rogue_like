@@ -28,7 +28,7 @@
     "modifiers": [
       {
         "id": "suppress_schism_all_saves",
-        "target": "all_saves",
+        "target": "save_all",
         "value": 2,
         "type": "untyped"
       }

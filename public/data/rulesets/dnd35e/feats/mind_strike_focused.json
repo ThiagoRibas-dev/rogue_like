@@ -1,0 +1,27 @@
+{
+  "mind_strike_focused": {
+    "id": "mind_strike_focused",
+    "name": "Mind Strike Focused",
+    "sourceOrigin": "non_srd",
+    "isFighterBonusFeat": false,
+    "featCategory": "psionic",
+    "prerequisites": {
+      "type": "and",
+      "children": [
+        {
+          "type": "is_psionic_creature"
+        },
+        {
+          "type": "has_tag",
+          "tag": "feature:psychic_strike"
+        }
+      ]
+    },
+    "description": "** If you expend your psionic focus when you imbue your mind blade with a psychic strike, the destructive energy instilled in your",
+    "psionicFocusRider": {
+      "trigger": "on_weapon_strike",
+      "focusCost": 1,
+      "bonusDamageDice": "1d8"
+    }
+  }
+}

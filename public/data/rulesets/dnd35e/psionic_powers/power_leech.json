@@ -38,7 +38,16 @@
     "xpCost": 0,
     "allowExtraXpSpend": false,
     "restoresSpentXp": false,
-    "effectUnits": [],
+    "effectUnits": [
+      {
+        "unitId": "power_leech_transfer",
+        "type": "resource_pool_delta",
+        "targetRole": "primary_target",
+        "poolId": "power_points",
+        "mode": "transfer_to_caster",
+        "dice": "1d6"
+      }
+    ],
     "description": "Your brow erupts with an arc of crackling dark energy that connects with your foe, draining it of 1d6 power points and adding 1 of those points to your reserve (unless that gain would cause you to exceed your maximum). The drain continues in each round you maintain concentration while the subject of the drain remains i..."
   }
 }

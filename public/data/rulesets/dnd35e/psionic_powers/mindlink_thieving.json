@@ -50,7 +50,16 @@
       "xpCostPerStep": 0,
       "summaryText": "For every 2 additional power points you spend, this power’s save DC increases by 1."
     },
-    "effectUnits": [],
+    "effectUnits": [
+      {
+        "unitId": "mindlink_thieving_query",
+        "type": "information_query",
+        "targetRole": "primary_target",
+        "queryKind": "surface_thoughts",
+        "rangeFt": 40,
+        "revealTargetLore": true
+      }
+    ],
     "description": "As mindlink, except that if the target is a psionic character or creature that knows powers, you can temporarily borrow a power of your choice (you are aware of what powers the subject knows, up to the highest level of power you can manifest). Borrowing the subject’s power is a separate standard action that provokes an..."
   }
 }

@@ -1,0 +1,33 @@
+{
+  "deep_impact": {
+    "id": "deep_impact",
+    "name": "Deep Impact",
+    "sourceOrigin": "non_srd",
+    "isFighterBonusFeat": true,
+    "featCategory": "psionic",
+    "prerequisites": {
+      "type": "and",
+      "children": [
+        {
+          "type": "min_ability",
+          "ability": "str",
+          "minScore": 13
+        },
+        {
+          "type": "has_feat",
+          "featId": "psionic_weapon"
+        },
+        {
+          "type": "min_bab",
+          "minBab": 5
+        }
+      ]
+    },
+    "description": "Expend psionic focus to resolve a single melee attack as a touch attack (XPH p. 45).",
+    "psionicFocusRider": {
+      "trigger": "on_weapon_strike",
+      "focusCost": 1,
+      "resolveAsTouchAttack": true
+    }
+  }
+}

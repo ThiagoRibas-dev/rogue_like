@@ -1,0 +1,32 @@
+{
+  "metamorphic_transfer": {
+    "id": "metamorphic_transfer",
+    "name": "Metamorphic Transfer",
+    "sourceOrigin": "non_srd",
+    "isFighterBonusFeat": false,
+    "featCategory": "psionic",
+    "prerequisites": {
+      "type": "and",
+      "children": [
+        {
+          "type": "min_ability",
+          "ability": "wis",
+          "minScore": 13
+        },
+        {
+          "type": "min_manifester_level",
+          "minManifesterLevel": 5
+        }
+      ]
+    },
+    "description": "Gain one supernatural ability of an assumed form up to 3 times per day (XPH p. 48).",
+    "modifiers": [
+      {
+        "id": "meta_transfer_will",
+        "target": "save:will",
+        "value": 1,
+        "type": "insight"
+      }
+    ]
+  }
+}

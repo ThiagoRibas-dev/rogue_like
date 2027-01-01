@@ -9,6 +9,10 @@ import { isAlignmentWithinOneStep } from '../combat/invariant_scaling.ts';
 import { DND35E_CP_PER_GP, DND35E_DEFAULT_CURRENCY_CONFIG } from '../currency.ts';
 import { parseParameterizedFeatId, resolveParameterizedClassFeatureOptions } from '../effect_bundle.ts';
 import { evaluatePrerequisiteAST, type PrerequisiteEvalContext } from '../prerequisites.ts';
+import {
+  computeActorHighestManifestablePowerLevel,
+  computeMaxAllowedBonusPowerLevel
+} from '../magic/psionics_scaling.ts';
 import { canLearnShadowMystery } from '../magic/shadow_magic.ts';
 import { collectClassFeaturesUpToLevel } from '../progression.ts';
 import type { DnD35SystemContent } from '../types/dnd35e_system.types.ts';
@@ -19,6 +23,7 @@ import {
   type CharacterCreationDraft,
   computeCustomKitCostCp,
   computeFirstLevelFeatSlotBudget,
+  computeSelectedFeatsBonusSkillPoints,
   getEffectiveClassSkillIds,
   isFeatAllowedInSlot,
   MAX_CHARACTER_NAME_LENGTH,
@@ -220,13 +225,14 @@ export function validateCharacterCreationStep(
   if (stepId === 'skills') {
     if (!raceDef || !classDef) return { valid: false, reason: 'Select race and class first.' };
     const intMod = computeAbilityModifier(draft.baseAbilityScores.int + (raceDef.abilityAdjustments.int ?? 0));
-    const budget = calculateLevelSkillPointBudget(
-      classDef.skillPointsPerLevel,
-      intMod,
-      true,
-      raceDef.extraSkillPointsFirstLevel,
-      raceDef.extraSkillPointsPerLevel
-    );
+    const budget =
+      calculateLevelSkillPointBudget(
+        classDef.skillPointsPerLevel,
+        intMod,
+        true,
+        raceDef.extraSkillPointsFirstLevel,
+        raceDef.extraSkillPointsPerLevel
+      ) + computeSelectedFeatsBonusSkillPoints(draft.selectedFeats, sysContent);
     const classSkills = getEffectiveClassSkillIds(classDef, draft.domains, sysContent, draft.selectedFeats);
     const spent = calculateSkillAllocationCost(draft.skillRanks, classSkills);
     if (spent > budget) return { valid: false, reason: `Skill points overspent (${spent}/${budget}).` };
@@ -268,6 +274,25 @@ export function validateCharacterCreationStep(
       }
       if (featDef.grantsSoulmeldSelection !== undefined && targetId && !sysContent.soulmelds?.[targetId]) {
         return { valid: false, reason: `Unknown soulmeld target "${targetId}" for feat ${featDef.name}.` };
+      }
+      if (featDef.grantsPsionicPowerSelection !== undefined && targetId) {
+        const powerDef = sysContent.psionicPowers?.[targetId];
+        if (!powerDef) {
+          return { valid: false, reason: `Unknown psionic power target "${targetId}" for feat ${featDef.name}.` };
+        }
+        const highestManifestable = computeActorHighestManifestablePowerLevel(
+          {
+            tracks: [{ trackId: classDef.id, levels: 1 }]
+          },
+          sysContent
+        );
+        const maxLv = computeMaxAllowedBonusPowerLevel(featDef.grantsPsionicPowerSelection, highestManifestable);
+        if (maxLv !== undefined && powerDef.level > maxLv) {
+          return {
+            valid: false,
+            reason: `Psionic power ${powerDef.name} (level ${powerDef.level}) exceeds ${featDef.name} limit (max level ${maxLv}).`
+          };
+        }
       }
       const baseCtx = buildCreationDraftPrerequisiteContext(draft, sysContent, accumulatedFeats);
       if (featDef.repeatable?.mode !== 'stacking' && baseCtx.feats.includes(featId)) {

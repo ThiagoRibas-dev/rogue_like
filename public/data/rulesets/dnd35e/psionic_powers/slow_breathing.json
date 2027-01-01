@@ -29,7 +29,7 @@
     "modifiers": [
       {
         "id": "slow_breathing_all_saves",
-        "target": "all_saves",
+        "target": "save_all",
         "value": 4,
         "type": "competence"
       }

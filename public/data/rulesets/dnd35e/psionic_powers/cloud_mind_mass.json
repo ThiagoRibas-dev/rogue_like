@@ -12,22 +12,22 @@
     "basePpCost": 11,
     "manifestingTime": "standard",
     "rangeType": "close",
-    "areaShape": "single",
-    "targetScope": "creature",
+    "areaShape": "burst_self",
+    "targetScope": "area_enemies",
     "descriptors": [
       "mind-affecting"
     ],
-    "saveType": "none",
-    "saveEffect": "none",
+    "saveType": "will",
+    "saveEffect": "negates",
     "saveModifierBonus": 0,
-    "allowsPowerResistance": false,
+    "allowsPowerResistance": true,
     "scalingAbility": "int",
     "baseDamageDiceCount": 0,
     "damageDieSides": 6,
     "baseHealDiceCount": 0,
     "healDieSides": 12,
-    "baseDurationRounds": 1,
-    "durationPerMlRounds": 0,
+    "baseDurationRounds": 0,
+    "durationPerMlRounds": 10,
     "modifiers": [],
     "grantedTags": [
       "discipline:telepathy",
@@ -40,6 +40,8 @@
     "allowExtraXpSpend": false,
     "restoresSpentXp": false,
     "effectUnits": [],
-    "description": "As cloud mind, except as noted above. Each creature is affected individually."
+    "description": "As cloud mind, except as noted above. Each creature is affected individually.",
+    "appliesStatusId": "invisible",
+    "areaRadiusFt": 30
   }
 }

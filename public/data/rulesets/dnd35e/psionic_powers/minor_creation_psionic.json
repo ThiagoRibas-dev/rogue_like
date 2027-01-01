@@ -27,7 +27,14 @@
     "healDieSides": 12,
     "baseDurationRounds": 0,
     "durationPerMlRounds": 600,
-    "modifiers": [],
+    "modifiers": [
+      {
+        "id": "minor_creation_craft",
+        "target": "skill:craft",
+        "value": 6,
+        "type": "circumstance"
+      }
+    ],
     "grantedTags": [
       "effect:minor_creation_psionic",
       "discipline:metacreativity"

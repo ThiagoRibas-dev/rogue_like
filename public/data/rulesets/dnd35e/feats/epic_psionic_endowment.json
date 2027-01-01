@@ -1,0 +1,30 @@
+{
+  "epic_psionic_endowment": {
+    "id": "epic_psionic_endowment",
+    "name": "Epic Psionic Endowment",
+    "sourceOrigin": "non_srd",
+    "isFighterBonusFeat": false,
+    "featCategory": "psionic",
+    "prerequisites": {
+      "type": "has_feat",
+      "featId": "greater_psionic_endowment"
+    },
+    "description": "** You can expend your psionic focus and add 1 to the save DC of a power you manifest. This bonus stacks with the bonuses from",
+    "modifiers": [
+      {
+        "id": "epic_psi_endow_dc",
+        "target": "save_dc",
+        "value": 2,
+        "type": "untyped",
+        "condition": {
+          "selfTagsAll": [
+            "status:psionically_focused"
+          ],
+          "effectTagsAny": [
+            "classification:psionic"
+          ]
+        }
+      }
+    ]
+  }
+}

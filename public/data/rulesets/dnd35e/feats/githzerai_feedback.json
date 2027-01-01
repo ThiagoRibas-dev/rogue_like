@@ -1,0 +1,38 @@
+{
+  "githzerai_feedback": {
+    "id": "githzerai_feedback",
+    "name": "Githzerai Feedback",
+    "sourceOrigin": "non_srd",
+    "isFighterBonusFeat": false,
+    "featCategory": "psionic",
+    "prerequisites": {
+      "type": "and",
+      "children": [
+        {
+          "type": "is_psionic_creature"
+        },
+        {
+          "type": "race_in",
+          "allowedRaces": [
+            "githzerai"
+          ]
+        }
+      ]
+    },
+    "description": "** You can expend one or more of your daily uses of the inertia armor psi-like ability granted by your githzerai heritage to instead",
+    "effectBundle": {
+      "bundleId": "feat_githzerai_feedback",
+      "name": "Githzerai Feedback",
+      "category": "feat",
+      "usageMode": "passive",
+      "plaGrants": [
+        {
+          "powerId": "inertial_armor",
+          "usesPerDay": 1,
+          "manifesterLevelSource": "half_hd",
+          "scalingAbility": "cha"
+        }
+      ]
+    }
+  }
+}

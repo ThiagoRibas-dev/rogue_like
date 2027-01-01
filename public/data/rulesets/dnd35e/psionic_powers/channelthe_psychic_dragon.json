@@ -30,7 +30,7 @@
     "modifiers": [
       {
         "id": "resist_cold",
-        "target": "resist_cold",
+        "target": "energy_resistance:cold",
         "value": 5,
         "type": "untyped"
       }

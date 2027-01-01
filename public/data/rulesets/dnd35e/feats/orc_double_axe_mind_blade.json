@@ -1,0 +1,42 @@
+{
+  "orc_double_axe_mind_blade": {
+    "id": "orc_double_axe_mind_blade",
+    "name": "Orc Double Axe Mind Blade",
+    "sourceOrigin": "non_srd",
+    "isFighterBonusFeat": false,
+    "featCategory": "psionic",
+    "prerequisites": {
+      "type": "and",
+      "children": [
+        {
+          "type": "is_psionic_creature"
+        },
+        {
+          "type": "has_tag",
+          "tag": "feature:shape_mind_blade"
+        }
+      ]
+    },
+    "description": "** Any time you wish to reshape your mind blade using your shape mind blade class feature, you can add the ore double axe to your",
+    "effectBundle": {
+      "bundleId": "feat_orc_double_axe_mind_blade",
+      "name": "Orc Double Axe Mind Blade",
+      "category": "feat",
+      "usageMode": "passive",
+      "additionalManifestedWeaponForms": [
+        {
+          "formId": "orc_double_axe",
+          "name": "Orc Double Axe Mind Blade",
+          "targetStackingGroupId": "mind_blade",
+          "damageDice": "1d8",
+          "damageType": "slashing",
+          "critThreatMin": 20,
+          "critMultiplier": 3,
+          "isLight": false,
+          "allowsDualWieldRuleKey": true,
+          "attackMode": "melee"
+        }
+      ]
+    }
+  }
+}

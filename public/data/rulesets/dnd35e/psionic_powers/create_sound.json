@@ -40,7 +40,15 @@
     "xpCost": 0,
     "allowExtraXpSpend": false,
     "restoresSpentXp": false,
-    "effectUnits": [],
+    "effectUnits": [
+      {
+        "unitId": "create_sound_field",
+        "type": "spatial_field",
+        "targetRole": "primary_target",
+        "fieldType": "create_sound",
+        "radiusFt": 15
+      }
+    ],
     "description": "You create a volume of sound that rises, recedes, approaches, or remains at a fixed place."
   }
 }

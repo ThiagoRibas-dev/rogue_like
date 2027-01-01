@@ -38,7 +38,25 @@
     "xpCost": 0,
     "allowExtraXpSpend": false,
     "restoresSpentXp": false,
-    "effectUnits": [],
+    "effectUnits": [
+      {
+        "unitId": "affinity_field_pain_zone",
+        "type": "spatial_field",
+        "targetRole": "caster",
+        "fieldType": "affinity_field_pain",
+        "radiusFt": 20,
+        "anchorToCaster": true,
+        "hazardDamage": {
+          "dice": "2d6",
+          "damageType": "untyped",
+          "saveType": "fort",
+          "saveEffect": "half",
+          "triggerOn": [
+            "turn_start"
+          ]
+        }
+      }
+    ],
     "description": "Your eyes burn with an intense red glow, and for a moment both you and your target are sheathed in a translucent red shimmer."
   }
 }

@@ -38,7 +38,18 @@
     "xpCost": 0,
     "allowExtraXpSpend": false,
     "restoresSpentXp": false,
-    "effectUnits": [],
+    "effectUnits": [
+      {
+        "unitId": "chaos_fissure_field",
+        "type": "spatial_field",
+        "targetRole": "primary_target",
+        "fieldType": "chaos_fissure",
+        "radiusFt": 20,
+        "suppressedTags": [
+          "law"
+        ]
+      }
+    ],
     "description": "The area you indicate roils with the force of chaos. The air shivers with flashes of light and moans with discordant notes."
   }
 }

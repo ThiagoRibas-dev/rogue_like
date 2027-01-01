@@ -1,0 +1,30 @@
+{
+  "volatile_leech": {
+    "id": "volatile_leech",
+    "name": "Volatile Leech",
+    "sourceOrigin": "non_srd",
+    "isFighterBonusFeat": false,
+    "featCategory": "psionic",
+    "prerequisites": {
+      "type": "and",
+      "children": [
+        {
+          "type": "is_psionic_creature"
+        },
+        {
+          "type": "has_tag",
+          "tag": "feature:volatile_mind"
+        }
+      ]
+    },
+    "description": "**While you are psionically focused and have not consciously lowered your volatile mind ability, you absorb extra power points that",
+    "modifiers": [
+      {
+        "id": "volatile_leech_red",
+        "target": "enervation_damage_reduction",
+        "value": 2,
+        "type": "untyped"
+      }
+    ]
+  }
+}

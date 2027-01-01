@@ -25,7 +25,14 @@
     "healDieSides": 12,
     "baseDurationRounds": 0,
     "durationPerMlRounds": 1,
-    "modifiers": [],
+    "modifiers": [
+      {
+        "id": "cotv_dmg",
+        "target": "strike_damage",
+        "value": 2,
+        "type": "untyped"
+      }
+    ],
     "grantedTags": [
       "discipline:psychometabolism",
       "natural_armament",

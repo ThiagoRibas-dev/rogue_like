@@ -347,6 +347,7 @@ export function applyOnHitDamageAndDeclarativeRiders(params: {
   readonly forcedRiderSaveRoll: number | undefined;
   readonly psionicStrikeBonusDice?: string | undefined;
   readonly psionicStrikeDamageType?: string | undefined;
+  readonly psionicConDamageOnHit?: number | undefined;
   readonly incomingDamageMultiplier?: number | undefined;
   readonly dualD20BonusTriggered?: boolean | undefined;
   readonly dualD20ChoiceBonus?:
@@ -386,6 +387,7 @@ export function applyOnHitDamageAndDeclarativeRiders(params: {
     forcedRiderSaveRoll,
     psionicStrikeBonusDice,
     psionicStrikeDamageType,
+    psionicConDamageOnHit,
     incomingDamageMultiplier
   } = params;
 
@@ -495,6 +497,19 @@ export function applyOnHitDamageAndDeclarativeRiders(params: {
       });
       totalRiderDamage += psiExtra;
       riderText += ` + ${psiExtra} (Psionic Weapon)`;
+    }
+  }
+  if (psionicConDamageOnHit !== undefined && psionicConDamageOnHit > 0) {
+    const conLoss = applyDnD35eAbilityLossToActor(
+      runningState,
+      defenderId,
+      [{ ability: 'con', kind: 'damage', amount: psionicConDamageOnHit }],
+      { killerId: attackerId }
+    );
+    runningState = conLoss.state;
+    const appliedCon = conLoss.applied.reduce((sum, entry) => sum + entry.amount, 0);
+    if (appliedCon > 0) {
+      riderText += ` [Wounding Attack: ${appliedCon} CON dmg]`;
     }
   }
 

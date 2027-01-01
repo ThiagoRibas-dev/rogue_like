@@ -25,10 +25,18 @@
     "appliesStatusId": "invisible",
     "baseDurationRounds": 0,
     "durationPerMlRounds": 100,
-    "modifiers": [],
+    "modifiers": [
+      {
+        "id": "see_invis_spot",
+        "target": "skill:spot",
+        "value": 20,
+        "type": "insight"
+      }
+    ],
     "grantedTags": [
       "discipline:clairsentience",
-      "effect:vision_see_invisible"
+      "effect:vision_see_invisible",
+      "see_invisibility_active"
     ],
     "augmentation": {
       "ppPerStep": 2,

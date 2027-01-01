@@ -27,7 +27,14 @@
     "healDieSides": 12,
     "baseDurationRounds": 0,
     "durationPerMlRounds": 1,
-    "modifiers": [],
+    "modifiers": [
+      {
+        "id": "power_claws_dmg",
+        "target": "strike_damage",
+        "value": 3,
+        "type": "untyped"
+      }
+    ],
     "grantedTags": [
       "effect:power_claws",
       "discipline:psychokinesis",

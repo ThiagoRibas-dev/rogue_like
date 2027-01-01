@@ -21,7 +21,14 @@
     "scalingAbility": "int",
     "baseDurationRounds": 10,
     "durationPerMlRounds": 0,
-    "modifiers": [],
+    "modifiers": [
+      {
+        "id": "far_hand_sleight",
+        "target": "skill:sleight_of_hand",
+        "value": 4,
+        "type": "circumstance"
+      }
+    ],
     "grantedTags": [
       "effect:telekinesis_minor",
       "effect:utility_remote_manipulate"

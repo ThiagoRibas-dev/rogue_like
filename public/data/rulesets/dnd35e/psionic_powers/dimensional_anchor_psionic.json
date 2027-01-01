@@ -35,7 +35,56 @@
     "xpCost": 0,
     "allowExtraXpSpend": false,
     "restoresSpentXp": false,
-    "effectUnits": [],
+    "effectUnits": [
+      {
+        "unitId": "dimensional_anchor_psionic_ward",
+        "type": "stat_bundle",
+        "targetRole": "primary_target",
+        "effectBundle": {
+          "bundleId": "dimensional_anchor_psionic",
+          "name": "Dimensional Anchor",
+          "category": "sp",
+          "usageMode": "passive",
+          "description": "",
+          "modifiers": [],
+          "mountModifiers": [],
+          "ruleOverrides": [],
+          "grantedTags": [
+            "status:dimensional_anchor"
+          ],
+          "grantedFeats": [],
+          "virtualFeatGrants": [],
+          "classSkillsAdded": [],
+          "immunities": [],
+          "vulnerabilities": [],
+          "energyResistances": {},
+          "energyAbsorption": {},
+          "interactionWards": [],
+          "activatedAbilities": [],
+          "specialAttacks": [],
+          "proximityAuras": [],
+          "weaponStrikeRiders": [],
+          "incomingDamageRiders": [],
+          "incomingDamageMultipliers": [],
+          "grantedLanguages": [],
+          "poolActionCostOverrides": [],
+          "performanceEligibilityOverrides": [],
+          "performanceDurationModifiers": [],
+          "grantedSocialActions": [],
+          "sneakAttackRiders": [],
+          "tacticalOptions": [],
+          "spellListExpansions": [],
+          "skillActionCostOverrides": [],
+          "substanceDetectionProfiles": [],
+          "skillSubstitutions": [],
+          "classLevelStackingOverrides": [],
+          "reactiveTriggers": [],
+          "rollSubstitutions": [],
+          "plaGrants": [],
+          "additionalManifestedWeaponForms": []
+        }
+      }
+    ],
     "description": "As the dimensional anchor spell, except as noted here."
   }
 }

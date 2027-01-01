@@ -1,0 +1,22 @@
+{
+  "power_specialization": {
+    "id": "power_specialization",
+    "name": "Power Specialization",
+    "sourceOrigin": "non_srd",
+    "isFighterBonusFeat": false,
+    "featCategory": "psionic",
+    "prerequisites": {
+      "type": "min_manifester_level",
+      "minManifesterLevel": 1
+    },
+    "description": "Deal +2 damage with rays and targeted damage powers (CPsi p. 57).",
+    "modifiers": [
+      {
+        "id": "power_spec_dmg",
+        "target": "power_damage",
+        "value": 2,
+        "type": "untyped"
+      }
+    ]
+  }
+}

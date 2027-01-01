@@ -1,0 +1,35 @@
+{
+  "spiritual_force": {
+    "id": "spiritual_force",
+    "name": "Spiritual Force",
+    "sourceOrigin": "non_srd",
+    "isFighterBonusFeat": false,
+    "featCategory": "psionic",
+    "description": "** You can expend your psionic focus to add your Charisma bonus (it any) to the damage you deal with your mind blade. This effect",
+    "effectBundle": {
+      "bundleId": "feat_spiritual_force",
+      "name": "Spiritual Force",
+      "category": "feat",
+      "usageMode": "passive",
+      "grantedTags": [
+        "host_feat"
+      ],
+      "plaGrants": [
+        {
+          "powerId": "thicken_skin",
+          "usesPerDay": 1,
+          "manifesterLevelSource": "half_hd",
+          "scalingAbility": "cha",
+          "sharedPoolId": "host_spiritual_force"
+        },
+        {
+          "powerId": "vigor",
+          "usesPerDay": 1,
+          "manifesterLevelSource": "half_hd",
+          "scalingAbility": "cha",
+          "sharedPoolId": "host_spiritual_force"
+        }
+      ]
+    }
+  }
+}

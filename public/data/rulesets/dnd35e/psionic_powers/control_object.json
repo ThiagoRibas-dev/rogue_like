@@ -35,6 +35,8 @@
     "allowExtraXpSpend": false,
     "restoresSpentXp": false,
     "effectUnits": [],
-    "description": "You telekinetically “bring to life” an inanimate object. Though it is not actually alive, the object moves under your control."
+    "description": "You telekinetically “bring to life” an inanimate object. Though it is not actually alive, the object moves under your control.",
+    "damageDice": "1d6",
+    "damageType": "bludgeoning"
   }
 }

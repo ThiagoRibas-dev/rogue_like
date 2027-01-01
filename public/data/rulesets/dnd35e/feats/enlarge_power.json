@@ -1,0 +1,19 @@
+{
+  "enlarge_power": {
+    "id": "enlarge_power",
+    "name": "Enlarge Power",
+    "sourceOrigin": "non_srd",
+    "isFighterBonusFeat": false,
+    "featCategory": "metapsionic",
+    "prerequisites": {
+      "type": "min_manifester_level",
+      "minManifesterLevel": 1
+    },
+    "description": "Expend psionic focus and +2 PP to double a power range (XPH p. 46).",
+    "metapsionicDescriptor": {
+      "ppFee": 2,
+      "focusCost": 1,
+      "rangeMultiplier": 2
+    }
+  }
+}

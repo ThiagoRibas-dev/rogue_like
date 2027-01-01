@@ -5,6 +5,7 @@
 
 import { addComponent, createEntity, getComponent, removeComponent } from '../../../core/ecs/ecs_core.ts';
 import { resolveEntityDisplayName } from '../../../core/ecs/ecs_display.ts';
+import { adjustResourcePoolCharge, transferResourcePoolCharge } from '../../../core/ecs/ecs_lifecycle.ts';
 import { spawnEntity } from '../../../core/ecs/ecs_spawner.ts';
 import { getTileDefAt, getTileIdAt, isInMapBounds } from '../../../map/map_accessor.ts';
 import { scheduleTimedTerrainRevert, sculptTerrainVoxel } from '../../../systems/construction.system.ts';
@@ -244,7 +245,10 @@ export function applySpecialSpellUnit(params: {
         ...(unit.obscurementProfile !== undefined ? { obscurementProfile: unit.obscurementProfile } : {}),
         ...(unit.interactionWards.length > 0 ? { interactionWards: unit.interactionWards } : {}),
         ...(fieldHazardDamage !== undefined ? { hazardDamage: fieldHazardDamage } : {}),
-        ...(fieldIllusionMask !== undefined ? { illusionMask: fieldIllusionMask } : {})
+        ...(fieldIllusionMask !== undefined ? { illusionMask: fieldIllusionMask } : {}),
+        ...(unit.inboundResourceSurcharge !== undefined
+          ? { inboundResourceSurcharge: unit.inboundResourceSurcharge }
+          : {})
       };
       let nextState = addComponent(sWithEnt, fieldEntityId, {
         type: ComponentType.Position,
@@ -1659,6 +1663,79 @@ export function applySpecialSpellUnit(params: {
         `${spell.name} grants ${targetName} an extra move action (no enemy in melee reach).`,
         MessageLogCategory.System
       );
+      return runningState;
+    }
+
+    case 'resource_pool_delta': {
+      const saveEffect = unit.savingThrow?.effect ?? 'negates';
+      if (saved && !unit.saveHalf && saveEffect === 'negates') {
+        return runningState;
+      }
+      const rolledBase =
+        unit.dice !== '0' && unit.dice.trim().length > 0 ? Math.max(0, evaluateDiceExpression(unit.dice).total) : 0;
+      const scaledBonus =
+        unit.flatBonusScaling !== undefined
+          ? Math.max(0, evaluateSpellScalingRule(unit.flatBonusScaling, casterLevel))
+          : 0;
+      const rawAmount = rolledBase + scaledBonus;
+      const amount = saved && unit.saveHalf ? Math.floor(rawAmount / 2) : rawAmount;
+      if (amount <= 0) return runningState;
+
+      const targetName = resolveEntityDisplayName(runningState, targetId, 'Target');
+      const poolLabel = unit.poolId.replace(/_/g, ' ');
+      if (unit.mode === 'drain') {
+        const res = adjustResourcePoolCharge(runningState, targetId, unit.poolId, -amount);
+        const drained = Math.max(0, -res.appliedDelta);
+        if (drained > 0) {
+          runningState = addMessage(
+            res.state,
+            `${spell.name} drains ${drained} ${poolLabel} from ${targetName}.`,
+            MessageLogCategory.System
+          );
+        }
+        return runningState;
+      }
+      if (unit.mode === 'restore') {
+        const res = adjustResourcePoolCharge(runningState, targetId, unit.poolId, amount, {
+          allowExceedMax: unit.allowExceedMax
+        });
+        const restored = Math.max(0, res.appliedDelta);
+        if (restored > 0) {
+          runningState = addMessage(
+            res.state,
+            `${spell.name} restores ${restored} ${poolLabel} to ${targetName}.`,
+            MessageLogCategory.System
+          );
+        }
+        return runningState;
+      }
+      if (unit.mode === 'transfer_to_caster') {
+        const res = transferResourcePoolCharge(runningState, targetId, casterId, unit.poolId, amount, {
+          transferRatio: unit.transferRatio,
+          ...(unit.recipientPoolId !== undefined ? { recipientPoolId: unit.recipientPoolId } : {}),
+          allowExceedMax: unit.allowExceedMax
+        });
+        if (res.drained > 0) {
+          runningState = addMessage(
+            res.state,
+            `${spell.name} siphons ${res.drained} ${poolLabel} from ${targetName} (+${res.credited} gained).`,
+            MessageLogCategory.System
+          );
+        }
+        return runningState;
+      }
+      const giveRes = transferResourcePoolCharge(runningState, casterId, targetId, unit.poolId, amount, {
+        transferRatio: unit.transferRatio,
+        ...(unit.recipientPoolId !== undefined ? { recipientPoolId: unit.recipientPoolId } : {}),
+        allowExceedMax: unit.allowExceedMax
+      });
+      if (giveRes.drained > 0) {
+        runningState = addMessage(
+          giveRes.state,
+          `${spell.name} transfers ${giveRes.drained} ${poolLabel} to ${targetName} (+${giveRes.credited}).`,
+          MessageLogCategory.System
+        );
+      }
       return runningState;
     }
 

@@ -1,0 +1,23 @@
+{
+  "hostile_mind": {
+    "id": "hostile_mind",
+    "name": "Hostile Mind",
+    "sourceOrigin": "non_srd",
+    "isFighterBonusFeat": false,
+    "featCategory": "general",
+    "prerequisites": {
+      "type": "min_ability",
+      "ability": "cha",
+      "minScore": 15
+    },
+    "description": "Deal 2d6 damage to creatures attempting to target you with a telepathy power (XPH p. 47).",
+    "modifiers": [
+      {
+        "id": "hostile_mind_will",
+        "target": "save:will",
+        "value": 2,
+        "type": "untyped"
+      }
+    ]
+  }
+}

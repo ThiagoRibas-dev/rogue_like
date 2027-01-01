@@ -35,7 +35,16 @@
     "xpCost": 0,
     "allowExtraXpSpend": false,
     "restoresSpentXp": false,
-    "effectUnits": [],
+    "effectUnits": [
+      {
+        "unitId": "identify_psionic_query",
+        "type": "information_query",
+        "targetRole": "primary_target",
+        "queryKind": "identify_items",
+        "maxItems": 1,
+        "revealTargetLore": true
+      }
+    ],
     "description": "As the identify spell, except as noted here. This power is used to identify the abilities of psionic items."
   }
 }

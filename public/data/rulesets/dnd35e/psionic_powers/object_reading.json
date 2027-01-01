@@ -46,7 +46,16 @@
       "xpCostPerStep": 0,
       "summaryText": "For every additional power point you spend, this power’s maximum duration increases by 10 minutes."
     },
-    "effectUnits": [],
+    "effectUnits": [
+      {
+        "unitId": "object_reading_query",
+        "type": "information_query",
+        "targetRole": "primary_target",
+        "queryKind": "identify_items",
+        "maxItems": 1,
+        "revealTargetLore": true
+      }
+    ],
     "description": "You can learn details of an inanimate object’s previous owner. Objects accumulate psychic impressions left by their previous owners, which can be read by use of this power. The amount of information revealed depends on how long you study a particular object. 1st Minute: Last owner’s race. 2nd Minute: Last owner’s gende..."
   }
 }

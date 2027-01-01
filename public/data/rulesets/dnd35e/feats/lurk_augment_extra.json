@@ -1,0 +1,30 @@
+{
+  "lurk_augment_extra": {
+    "id": "lurk_augment_extra",
+    "name": "Lurk Augment Extra",
+    "sourceOrigin": "non_srd",
+    "isFighterBonusFeat": false,
+    "featCategory": "psionic",
+    "prerequisites": {
+      "type": "and",
+      "children": [
+        {
+          "type": "is_psionic_creature"
+        },
+        {
+          "type": "has_tag",
+          "tag": "feature:lurk_augment"
+        }
+      ]
+    },
+    "description": "** You can use your lurk augment class feature three more times each day.",
+    "modifiers": [
+      {
+        "id": "lurk_aug_extra_pp",
+        "target": "resource_pool_max:lurk_augment",
+        "value": 3,
+        "type": "untyped"
+      }
+    ]
+  }
+}

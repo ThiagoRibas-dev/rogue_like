@@ -54,7 +54,21 @@
       "xpCostPerStep": 0,
       "summaryText": "For every 4 additional power points you spend, this power’s range and the radius of its area both increase by 5 feet."
     },
-    "effectUnits": [],
+    "effectUnits": [
+      {
+        "unitId": "catapsi_field",
+        "type": "spatial_field",
+        "targetRole": "caster",
+        "fieldType": "catapsi",
+        "radiusFt": 30,
+        "anchorToCaster": true,
+        "inboundResourceSurcharge": {
+          "poolId": "power_points",
+          "surchargeAmount": 2,
+          "excludeSource": true
+        }
+      }
+    ],
     "description": "By manifesting this power, you generate psychic static, interfering with the ability of other psionic characters to manifest their powers or use psi-like abilities (you are not affected by your own catapsi manifestation)."
   }
 }

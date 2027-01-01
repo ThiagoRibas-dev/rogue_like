@@ -26,7 +26,11 @@ import {
   resolvePoolFuelSpec as resolvePoolActionFuelSpec
 } from '../combat/pool_action_descriptors.ts';
 import { buildShadowMysteryPoolDefinitions } from '../magic/shadow_magic.ts';
-import { computeActorPsionicsSummary } from '../magic/psionics_scaling.ts';
+import {
+  collectActorPsiLikeAbilities,
+  computeActorPsionicsSummary,
+  resolvePlaResourcePoolId
+} from '../magic/psionics_scaling.ts';
 import { parseParameterizedFeatId } from '../effect_bundle.ts';
 import {
   BREATH_WEAPON_POOL_PREFIX,
@@ -986,7 +990,7 @@ export function buildActorResourcePoolsComponent(
       current: resolvePreservedPoolCurrent(previousPoolComp?.pools[rp.poolId], combinedMax),
       max: combinedMax,
       resetOnRest: rp.refreshCycle === 'rest_8h' || rp.refreshCycle === 'short_rest',
-      label: featDef.name,
+      label: existing?.label ?? featDef.name,
       refreshCycle: rp.refreshCycle,
       ...(rp.actionCost !== undefined ? { actionCost: rp.actionCost } : {}),
       ...(rp.icon !== undefined ? { icon: rp.icon } : {}),
@@ -1131,16 +1135,21 @@ export function buildActorResourcePoolsComponent(
     };
   }
 
-  for (const pla of dndData.psiLikeAbilities ?? []) {
+  for (const pla of collectActorPsiLikeAbilities(dndData, sysContent)) {
     const powerDef = sysContent.psionicPowers?.[pla.powerId];
     if (!powerDef || pla.usesPerDay <= 0) continue;
-    const poolId = `${DND35E_PSIONICS_KEY.PsiLikeAbilityPoolPrefix}${pla.powerId}`;
+    const poolId = resolvePlaResourcePoolId(pla);
     registerPoolMeta(poolId, [DND35E_PSIONICS_KEY.PoolTagPsionic, DND35E_PSIONICS_KEY.PoolTagPsiLikeAbility]);
+    const existingMax = pools[poolId]?.max ?? 0;
+    const effectiveMax = Math.max(existingMax, pla.usesPerDay);
+    const labelBase = pla.sharedPoolId
+      ? pla.sharedPoolId.replace(/_/g, ' ').replace(/\b\w/g, (ch) => ch.toUpperCase())
+      : powerDef.name;
     pools[poolId] = {
-      current: resolvePreservedPoolCurrent(previousPoolComp?.pools[poolId], pla.usesPerDay),
-      max: pla.usesPerDay,
+      current: resolvePreservedPoolCurrent(previousPoolComp?.pools[poolId], effectiveMax),
+      max: effectiveMax,
       resetOnRest: true,
-      label: `${powerDef.name} (PLA)`,
+      label: `${labelBase} (PLA)`,
       refreshCycle: 'rest_8h',
       actionCost: powerDef.manifestingTime,
       icon: '🧠'
@@ -1278,7 +1287,7 @@ export function buildActorResourcePoolsComponent(
 
   const hasPsionicReserve =
     pools[DND35E_PSIONICS_KEY.PowerPointsPoolId] !== undefined ||
-    (dndData.psiLikeAbilities?.length ?? 0) > 0 ||
+    collectActorPsiLikeAbilities(dndData, sysContent).length > 0 ||
     (dndData.scalingPools?.[DND35E_PSIONICS_KEY.ManifesterLevelPoolId] ?? 0) > 0 ||
     (dndData.scalingPools?.[DND35E_PSIONICS_KEY.PowerPointsPoolId] ?? 0) > 0;
   if (hasPsionicReserve && pools[DND35E_PSIONICS_KEY.PsionicFocusPoolId] === undefined) {

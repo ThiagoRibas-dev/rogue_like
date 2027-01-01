@@ -1,0 +1,43 @@
+{
+  "thri_kreen_claw": {
+    "id": "thri_kreen_claw",
+    "name": "Thri Kreen Claw",
+    "sourceOrigin": "non_srd",
+    "isFighterBonusFeat": false,
+    "featCategory": "psionic",
+    "prerequisites": {
+      "type": "and",
+      "children": [
+        {
+          "type": "is_psionic_creature"
+        },
+        {
+          "type": "race_in",
+          "allowedRaces": [
+            "thri_kreen"
+          ]
+        }
+      ]
+    },
+    "description": "** Extra practice and hard work are rewarded. You can use your metaphysical claw psi-like ability a total of three times per day.",
+    "modifiers": [
+      {
+        "id": "tk_claw_atk",
+        "target": "attack",
+        "value": 1,
+        "type": "untyped",
+        "condition": {
+          "effectTagsAny": [
+            "natural"
+          ]
+        }
+      },
+      {
+        "id": "tk_claw_dmg",
+        "target": "strike_damage",
+        "value": 1,
+        "type": "untyped"
+      }
+    ]
+  }
+}

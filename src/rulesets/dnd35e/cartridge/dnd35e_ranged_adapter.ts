@@ -14,6 +14,7 @@ import {
   type TacticalDoctrineComponent
 } from '../../../types/components.types.ts';
 import type { EntityId, GameState } from '../../../types/game-state.types.ts';
+import { applyDnD35eAbilityLossToActor } from '../combat/ability_loss_helper.ts';
 import { resolveAttackRoll, type AttackResolutionResult } from '../combat/attack_roll.ts';
 import { resolvePrecisionDamageOnHit, resolveSneakAttackDiceCount } from '../combat/combat_acf_riders.ts';
 import { evaluateDeclarativeWeaponStrikeRiders } from '../combat/declarative_strike_riders.ts';
@@ -34,11 +35,18 @@ import {
 } from '../combat/strike_shared_phases.ts';
 import { matchesEntityTagCondition } from '../../../systems/reaction.system.ts';
 import { DND35E_COMBAT_EFFECT_TAG, DND35E_RULE_KEY } from '../constants/protocol_keys.constants.ts';
+import { resolveFocusRiderBypassTags, resolvePsionicFocusRiders } from '../magic/metapsionic_resolver.ts';
+import { expendPsionicFocus } from '../magic/psionic_focus.ts';
 import { evaluateDiceExpression } from '../math/dice.ts';
 import { resolveTypedModifiers } from '../modifiers/stacking_engine.ts';
 import { aggregateProgressionChassis, getIterativeBabSequence } from '../progression.ts';
 import { resolveEffectiveItemDefinition } from '../equipment/item_inheritance.ts';
-import { getDnD35EntityData, getDnD35ItemDefinition, getDnD35ItemsRegistry } from '../srd_registry.ts';
+import {
+  getDnD35EntityData,
+  getDnD35ItemDefinition,
+  getDnD35ItemsRegistry,
+  setDnD35EntityData
+} from '../srd_registry.ts';
 import { evaluateUnseenAttackerStatus, resolveActorCombatConcealment } from '../spatial/sense_resolver.ts';
 import type { AbilityId, DnD35DamageType } from '../types/dnd35e.types.ts';
 import { getDnD35SystemContent } from '../types/dnd35e_system.types.ts';
@@ -575,6 +583,41 @@ export function resolveDnD35eRangedAttack(
   }
 
   let nextState = activeState;
+  let rangedFocusBonusDice: string | undefined;
+  let rangedFocusDamageType: string | undefined;
+  let rangedFocusResolveAsTouch = false;
+  let rangedFocusConDamage = 0;
+  let rangedFocusExtraBypassTags: ReadonlyArray<string> = [];
+  if ((attackerEval.dndData.armedPsionicFocusRiderFeatIds?.length ?? 0) > 0) {
+    const rRider = resolvePsionicFocusRiders(
+      attackerEval.dndData,
+      sysContent,
+      'on_weapon_strike',
+      attackerEval.dndData.armedPsionicFocusRiderFeatIds
+    );
+    const remainingArmed = attackerEval.dndData.armedPsionicFocusRiderFeatIds!.filter(
+      (id) => !rRider.appliedFeatIds.includes(id)
+    );
+    nextState = setDnD35EntityData(nextState, attackerId, {
+      ...getDnD35EntityData(nextState, attackerId),
+      armedPsionicFocusRiderFeatIds: remainingArmed.length > 0 ? remainingArmed : undefined
+    });
+    if (rRider.totalFocusCost > 0) {
+      const expFocus = expendPsionicFocus(nextState, attackerId, rRider.totalFocusCost);
+      if (expFocus.success) {
+        nextState = expFocus.state;
+        rangedFocusBonusDice = rRider.bonusDamageDice;
+        rangedFocusDamageType = rRider.damageType;
+        rangedFocusResolveAsTouch = rRider.resolveAsTouchAttack;
+        rangedFocusConDamage = rRider.conDamageOnHit;
+        rangedFocusExtraBypassTags = resolveFocusRiderBypassTags(rRider, attackerEval.dndData.alignment);
+      }
+    }
+  }
+  const effectiveRangedBypassTags =
+    rangedFocusExtraBypassTags.length > 0
+      ? Array.from(new Set([...rangedBypassTags, ...rangedFocusExtraBypassTags]))
+      : rangedBypassTags;
   const strikeBonuses = resolveStrikeTargetAndDeclaredBonuses({
     state: nextState,
     attackerId,
@@ -600,7 +643,8 @@ export function resolveDnD35eRangedAttack(
     (options.extraFlatDamage ?? 0);
   const armedBonusValue = strikeBonuses.armedDeclaredAttackBonus;
   const effectiveAttackBonus = totalAttackBonus + armedBonusValue;
-  const effectiveTouch = options.isTouchAttack === true || activeMw?.attackMode === 'ranged_touch';
+  const effectiveTouch =
+    options.isTouchAttack === true || activeMw?.attackMode === 'ranged_touch' || rangedFocusResolveAsTouch;
   const baseTargetAC =
     (effectiveTouch ? defenderEval.dagResult.acBreakdown.touchAC : defenderEval.dagResult.acBreakdown.fullAC) +
     effectiveCoverAcBonus;
@@ -858,8 +902,30 @@ export function resolveDnD35eRangedAttack(
           ...(effectiveIncomingDamageMultiplier !== undefined
             ? { incomingDamageMultiplier: effectiveIncomingDamageMultiplier }
             : {}),
-          tags: [DND35E_COMBAT_EFFECT_TAG.Ranged, 'physical', options.damageType ?? 'piercing', ...rangedBypassTags]
+          tags: [
+            DND35E_COMBAT_EFFECT_TAG.Ranged,
+            'physical',
+            options.damageType ?? 'piercing',
+            ...effectiveRangedBypassTags
+          ]
         });
+      }
+      if (shotIdx === 0 && rangedFocusBonusDice) {
+        const focusExtra = Math.max(0, evaluateDiceExpression(rangedFocusBonusDice).total);
+        if (focusExtra > 0) {
+          damageEntries.push({
+            baseAmount: focusExtra,
+            ...(effectiveIncomingDamageMultiplier !== undefined
+              ? { incomingDamageMultiplier: effectiveIncomingDamageMultiplier }
+              : {}),
+            tags: [
+              DND35E_COMBAT_EFFECT_TAG.Ranged,
+              'psionic',
+              rangedFocusDamageType ?? 'untyped',
+              ...effectiveRangedBypassTags
+            ]
+          });
+        }
       }
       if (riderAlignedBonus > 0) {
         damageEntries.push({
@@ -867,7 +933,7 @@ export function resolveDnD35eRangedAttack(
           ...(effectiveIncomingDamageMultiplier !== undefined
             ? { incomingDamageMultiplier: effectiveIncomingDamageMultiplier }
             : {}),
-          tags: [DND35E_COMBAT_EFFECT_TAG.Ranged, riderAlignedDamageType, ...rangedBypassTags]
+          tags: [DND35E_COMBAT_EFFECT_TAG.Ranged, riderAlignedDamageType, ...effectiveRangedBypassTags]
         });
       }
       if (damageEntries.length > 0) {
@@ -880,6 +946,14 @@ export function resolveDnD35eRangedAttack(
         });
         nextState = dmgBatch.state;
         cumulativeDamage += dmgBatch.totalScaledAmount;
+      }
+      if (shotIdx === 0 && rangedFocusConDamage > 0) {
+        nextState = applyDnD35eAbilityLossToActor(
+          nextState,
+          effectiveDefenderId,
+          [{ ability: 'con', kind: 'damage', amount: rangedFocusConDamage }],
+          { killerId: attackerId }
+        ).state;
       }
     }
 

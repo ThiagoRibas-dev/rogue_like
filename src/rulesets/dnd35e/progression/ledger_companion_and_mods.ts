@@ -125,6 +125,28 @@ export function applyFeatGrantedManeuversAndClassSkills(
   return Array.from(grantedClassSkillsSet);
 }
 
+/** Collects feat-granted psionic powers (`grantsPsionicPowerSelection`, e.g. Expanded Knowledge / Hidden Talent). */
+export function applyFeatGrantedPsionicPowers(
+  rebuiltFeats: ReadonlyArray<string>,
+  knownPsionicPowersByClass: Record<string, string[]>,
+  tracks: ReadonlyArray<HitDieTrack>,
+  sysContent: DnD35SystemContent
+): void {
+  const manifesterTrackId = tracks.find(
+    (t) => t.levels > 0 && sysContent.classes?.[t.trackId]?.psionicProfile !== undefined
+  )?.trackId;
+  for (const rawFeat of rebuiltFeats) {
+    const parsed = parseParameterizedFeatId(rawFeat);
+    const featDef = sysContent.feats?.[rawFeat] ?? sysContent.feats?.[parsed.baseFeatId];
+    const grantSpec = featDef?.grantsPsionicPowerSelection;
+    if (!grantSpec || !parsed.targetId) continue;
+    if (!sysContent.psionicPowers?.[parsed.targetId]) continue;
+    const bucketId = manifesterTrackId ?? 'innate';
+    const list = (knownPsionicPowersByClass[bucketId] ??= []);
+    if (!list.includes(parsed.targetId)) list.push(parsed.targetId);
+  }
+}
+
 /** Rebuilds all Horizon-2 class, domain, choice, feat, skill, negative-level, and HD-tiered modifiers. */
 export function rebuildActorLedgerStatModifiers(params: {
   readonly currentData: DnD35EntityData;

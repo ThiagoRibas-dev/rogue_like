@@ -1,0 +1,44 @@
+{
+  "illithid_compulsion": {
+    "id": "illithid_compulsion",
+    "name": "Illithid Compulsion",
+    "sourceOrigin": "non_srd",
+    "isFighterBonusFeat": false,
+    "featCategory": "psionic",
+    "prerequisites": {
+      "type": "has_feat",
+      "featId": "illithid_heritage"
+    },
+    "description": "** Your manifester level for compulsion powers increases by one. You also add 1 to the save DCs of all psionic powers you manifest",
+    "modifiers": [
+      {
+        "id": "illithid_comp_dc",
+        "target": "save_dc",
+        "value": 0,
+        "type": "untyped",
+        "valueFormula": {
+          "kind": "feat_count",
+          "tagsAny": [
+            "illithid_heritage"
+          ],
+          "multiplier": 1,
+          "flatOffset": 0
+        },
+        "condition": {
+          "effectTagsAny": [
+            "classification:psionic"
+          ]
+        }
+      }
+    ],
+    "effectBundle": {
+      "bundleId": "feat_illithid_compulsion",
+      "name": "Illithid Compulsion",
+      "category": "feat",
+      "usageMode": "passive",
+      "grantedTags": [
+        "illithid_heritage"
+      ]
+    }
+  }
+}

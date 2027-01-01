@@ -1,0 +1,20 @@
+{
+  "craft_psionic_arms_and_armor": {
+    "id": "craft_psionic_arms_and_armor",
+    "name": "Craft Psionic Arms And Armor",
+    "sourceOrigin": "non_srd",
+    "isFighterBonusFeat": false,
+    "featCategory": "item_creation",
+    "prerequisites": {
+      "type": "min_manifester_level",
+      "minManifesterLevel": 5
+    },
+    "description": "Create psionic weapons, armor, and shields (XPH p. 44).",
+    "itemCreationProfile": {
+      "kind": "psionic_arms_and_armor",
+      "baseGpFactor": 1000,
+      "xpDivisor": 25,
+      "minXpCost": 1
+    }
+  }
+}

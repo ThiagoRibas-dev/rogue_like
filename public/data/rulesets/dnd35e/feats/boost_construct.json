@@ -1,0 +1,22 @@
+{
+  "boost_construct": {
+    "id": "boost_construct",
+    "name": "Boost Construct",
+    "sourceOrigin": "non_srd",
+    "isFighterBonusFeat": false,
+    "featCategory": "psionic",
+    "prerequisites": {
+      "type": "min_manifester_level",
+      "minManifesterLevel": 1
+    },
+    "description": "Grant every astral construct you create one extra menu option (CPsi p. 49).",
+    "modifiers": [
+      {
+        "id": "boost_construct_hp",
+        "target": "summoned_creature:max_hp",
+        "value": 10,
+        "type": "untyped"
+      }
+    ]
+  }
+}

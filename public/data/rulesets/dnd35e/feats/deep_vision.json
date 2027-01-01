@@ -1,0 +1,26 @@
+{
+  "deep_vision": {
+    "id": "deep_vision",
+    "name": "Deep Vision",
+    "sourceOrigin": "non_srd",
+    "isFighterBonusFeat": false,
+    "featCategory": "psionic",
+    "prerequisites": {
+      "type": "is_psionic_creature"
+    },
+    "description": "**While you are psionically focused, the effective distance of your natural darkvision increases by 30 feet.",
+    "modifiers": [
+      {
+        "id": "deep_vision_dv",
+        "target": "sense_range:darkvision",
+        "value": 30,
+        "type": "untyped",
+        "condition": {
+          "selfTagsAll": [
+            "status:psionically_focused"
+          ]
+        }
+      }
+    ]
+  }
+}

@@ -24,7 +24,6 @@
     "damageDieSides": 6,
     "baseHealDiceCount": 0,
     "healDieSides": 12,
-    "appliesStatusId": "impaired",
     "baseDurationRounds": 0,
     "durationPerMlRounds": 10,
     "modifiers": [],
@@ -34,6 +33,22 @@
       "effect:psychokinesis_telekinesis",
       "effect:telekinetic_sphere_psionic"
     ],
-    "description": "As the telekinetic sphere spell, except as noted here."
+    "description": "As the telekinetic sphere spell, except as noted here.",
+    "effectUnits": [
+      {
+        "unitId": "telekinetic_sphere_psionic_field",
+        "type": "spatial_field",
+        "targetRole": "primary_target",
+        "fieldType": "telekinetic_sphere",
+        "radiusFt": 10,
+        "blocksLoS": false,
+        "blocksLoE": true,
+        "coverGeometry": {
+          "coverTier": "total",
+          "blocksLoS": false,
+          "blocksLoE": true
+        }
+      }
+    ]
   }
 }

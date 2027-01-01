@@ -1,0 +1,26 @@
+{
+  "deflective_armor": {
+    "id": "deflective_armor",
+    "name": "Deflective Armor",
+    "sourceOrigin": "non_srd",
+    "isFighterBonusFeat": false,
+    "featCategory": "psionic",
+    "prerequisites": {
+      "type": "is_psionic_creature"
+    },
+    "description": "**While you are psionically focused and wearing",
+    "modifiers": [
+      {
+        "id": "deflective_armor_touch",
+        "target": "touch_ac",
+        "value": 4,
+        "type": "untyped",
+        "condition": {
+          "selfTagsAll": [
+            "status:psionically_focused"
+          ]
+        }
+      }
+    ]
+  }
+}

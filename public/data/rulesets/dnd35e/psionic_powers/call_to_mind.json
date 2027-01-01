@@ -28,7 +28,14 @@
     "healDieSides": 12,
     "baseDurationRounds": 1,
     "durationPerMlRounds": 0,
-    "modifiers": [],
+    "modifiers": [
+      {
+        "id": "call_to_mind_know",
+        "target": "skill:knowledge_arcana",
+        "value": 4,
+        "type": "competence"
+      }
+    ],
     "grantedTags": [
       "discipline:telepathy",
       "descriptor:mind-affecting",

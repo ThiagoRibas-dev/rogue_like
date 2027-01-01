@@ -35,6 +35,15 @@
       "effect:link_sensory_share",
       "effect:sense_link_forced"
     ],
-    "description": "As [sense link](#sense-link), except you can use this power on any creature (willing or unwilling), and this power can’t be augmented."
+    "description": "As [sense link](#sense-link), except you can use this power on any creature (willing or unwilling), and this power can’t be augmented.",
+    "effectUnits": [
+      {
+        "unitId": "sense_link_forced_query",
+        "type": "information_query",
+        "targetRole": "primary_target",
+        "queryKind": "remote_perception",
+        "rangeFt": 100
+      }
+    ]
   }
 }

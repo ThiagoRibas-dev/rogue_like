@@ -51,7 +51,15 @@
       "xpCostPerStep": 0,
       "summaryText": "For every additional power point you spend, you can retain the stolen power for 1 additional round before you must use it or lose access to it."
     },
-    "effectUnits": [],
+    "effectUnits": [
+      {
+        "unitId": "power_thief_query",
+        "type": "information_query",
+        "targetRole": "primary_target",
+        "queryKind": "creature_lore",
+        "revealTargetLore": true
+      }
+    ],
     "description": "You reach into a psionics-using creature’s mind and extract the knowledge of one of its available powers. When you use this power, you steal one of the subject creature’s available powers, but you must use it quickly or lose it. If the target fails its save, you gain the use of one of its powers, and it loses power poi..."
   }
 }

@@ -47,7 +47,18 @@
       "xpCostPerStep": 0,
       "summaryText": "If you spend 6 additional power points, you can manifest this power as a swift action."
     },
-    "effectUnits": [],
+    "effectUnits": [
+      {
+        "unitId": "perfect_riposte_rider",
+        "type": "retaliation_rider",
+        "targetRole": "primary_target",
+        "triggerCondition": "melee_adjacent",
+        "dice": "1d8",
+        "damageType": "slashing",
+        "bypassesDr": false,
+        "maxUsesPerRound": 1
+      }
+    ],
     "description": "You form a perfect bond with your melee weapon. Once per round, as long as you hold the weapon with which you are bonded, you can make an attack of opportunity against any creature that attacks you with a melee weapon or natural attack and misses, provided that the attacking creature is within your threatened area. You..."
   }
 }

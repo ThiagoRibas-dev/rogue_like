@@ -1,0 +1,22 @@
+{
+  "greater_power_specialization": {
+    "id": "greater_power_specialization",
+    "name": "Greater Power Specialization",
+    "sourceOrigin": "non_srd",
+    "isFighterBonusFeat": false,
+    "featCategory": "psionic",
+    "prerequisites": {
+      "type": "has_feat",
+      "featId": "power_specialization"
+    },
+    "description": "Deal an additional +2 damage on energy/damage powers with your specialty discipline (CPsi p. 53).",
+    "modifiers": [
+      {
+        "id": "gps_dmg",
+        "target": "power_damage",
+        "value": 2,
+        "type": "untyped"
+      }
+    ]
+  }
+}

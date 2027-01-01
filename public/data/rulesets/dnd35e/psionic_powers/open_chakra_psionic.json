@@ -27,7 +27,14 @@
     "healDieSides": 12,
     "baseDurationRounds": 14400,
     "durationPerMlRounds": 0,
-    "modifiers": [],
+    "modifiers": [
+      {
+        "id": "open_chakra_essentia",
+        "target": "skill:concentration",
+        "value": 2,
+        "type": "insight"
+      }
+    ],
     "grantedTags": [
       "effect:incarnum_open_chakra"
     ],

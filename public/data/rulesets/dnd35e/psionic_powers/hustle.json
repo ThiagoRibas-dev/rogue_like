@@ -26,6 +26,15 @@
       "hustle_active",
       "action:extra_move_action"
     ],
-    "description": "You gain an additional move action in the current round. Taking a full round's worth of attacks and then using this power to move away from your foe does provoke attacks of opportunity."
+    "description": "You gain an additional move action in the current round. Taking a full round's worth of attacks and then using this power to move away from your foe does provoke attacks of opportunity.",
+    "effectUnits": [
+      {
+        "unitId": "hustle_move_action",
+        "type": "grant_ally_action",
+        "targetRole": "caster",
+        "actionKind": "move",
+        "excludeSelf": false
+      }
+    ]
   }
 }

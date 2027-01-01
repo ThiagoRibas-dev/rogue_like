@@ -48,7 +48,15 @@
       "xpCostPerStep": 0,
       "summaryText": "If you spend 8 additional power points, you can emulate clairvoyant sense in conjunction with either telekinetic force, telekinetic maneuver, or telekinetic thrust, but this power’s duration expires as soon as any of the noted telekinetic p"
     },
-    "effectUnits": [],
+    "effectUnits": [
+      {
+        "unitId": "clairtangent_hand_query",
+        "type": "information_query",
+        "targetRole": "primary_target",
+        "queryKind": "remote_perception",
+        "rangeFt": 100
+      }
+    ],
     "description": "You can emulate a far hand effect at any distance while simultaneously emulating clairvoyant sense to target your far hand; see the appropriate power descriptions."
   }
 }

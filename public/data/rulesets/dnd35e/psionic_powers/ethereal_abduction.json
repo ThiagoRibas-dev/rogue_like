@@ -30,6 +30,19 @@
       "ppPerStep": 1,
       "summaryText": "For every additional power point you spend, you can affect one additional creature."
     },
-    "description": "You can force another creature and its equipment onto the Ethereal Plane. Until the duration expires, the creature is stuck on the Ethereal Plane unless it has another way of leaving."
+    "description": "You can force another creature and its equipment onto the Ethereal Plane. Until the duration expires, the creature is stuck on the Ethereal Plane unless it has another way of leaving.",
+    "effectUnits": [
+      {
+        "unitId": "ethereal_abduction_banish",
+        "type": "save_or_die",
+        "targetRole": "primary_target",
+        "savingThrow": {
+          "saveType": "will",
+          "effect": "negates"
+        },
+        "allowsSpellResistance": true,
+        "onFailOutcome": "banished"
+      }
+    ]
   }
 }

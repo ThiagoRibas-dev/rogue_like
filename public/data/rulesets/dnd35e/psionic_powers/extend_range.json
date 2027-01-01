@@ -21,7 +21,19 @@
     "scalingAbility": "int",
     "baseDurationRounds": 0,
     "durationPerMlRounds": 1,
-    "modifiers": [],
+    "modifiers": [
+      {
+        "id": "extend_range_atk",
+        "target": "attack",
+        "value": 2,
+        "type": "circumstance",
+        "condition": {
+          "effectTagsAny": [
+            "ranged"
+          ]
+        }
+      }
+    ],
     "grantedTags": [
       "extend_range_active",
       "weapon:extended_range_increment"

@@ -48,7 +48,15 @@
       "xpCostPerStep": 0,
       "summaryText": "If you spend 2 additional power points, this power can affect a natural weapon. (The weapon is considered to be attended, which means that its possessor is allowed a save)."
     },
-    "effectUnits": [],
+    "effectUnits": [
+      {
+        "unitId": "deaden_blow_overlay",
+        "type": "item_overlay",
+        "targetRole": "primary_target",
+        "targetItemFilter": "weapon",
+        "emitsTargetItemTag": "weapon:nonlethal"
+      }
+    ],
     "description": "Ectoplasm issues forth from your fingertips, sheathing the weapon you touch in a rubbery gray cocoon."
   }
 }

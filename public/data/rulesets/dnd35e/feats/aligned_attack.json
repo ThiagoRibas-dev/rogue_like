@@ -1,0 +1,28 @@
+{
+  "aligned_attack": {
+    "id": "aligned_attack",
+    "name": "Aligned Attack",
+    "sourceOrigin": "non_srd",
+    "isFighterBonusFeat": true,
+    "featCategory": "psionic",
+    "prerequisites": {
+      "type": "and",
+      "children": [
+        {
+          "type": "is_psionic_creature"
+        },
+        {
+          "type": "min_bab",
+          "minBab": 6
+        }
+      ]
+    },
+    "description": "Expend psionic focus to align your weapon attack for DR bypass and +1d6 damage (XPH p. 43).",
+    "psionicFocusRider": {
+      "trigger": "on_weapon_strike",
+      "focusCost": 1,
+      "bonusDamageDice": "1d6",
+      "alignmentDamageBypass": "self_alignment"
+    }
+  }
+}

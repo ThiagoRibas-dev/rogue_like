@@ -49,6 +49,8 @@
       "summaryText": "For every additional power point you spend, this power’s damage increases by 1d6 points. For each extra 2d6 points of damage, this power’s save DC increases by 1 and your manifester level increases by 1 for the purpose of overcoming power r"
     },
     "effectUnits": [],
-    "description": "You psychoportively disperse minuscule portions of the subject, dealing 9d6 points of damage."
+    "description": "You psychoportively disperse minuscule portions of the subject, dealing 9d6 points of damage.",
+    "damageDice": "9d6",
+    "damageType": "untyped"
   }
 }

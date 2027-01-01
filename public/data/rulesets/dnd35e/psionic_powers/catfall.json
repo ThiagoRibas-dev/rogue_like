@@ -27,7 +27,14 @@
     "healDieSides": 12,
     "baseDurationRounds": 0,
     "durationPerMlRounds": 1,
-    "modifiers": [],
+    "modifiers": [
+      {
+        "id": "catfall_tumble",
+        "target": "skill:tumble",
+        "value": 10,
+        "type": "circumstance"
+      }
+    ],
     "grantedTags": [
       "discipline:psychoportation",
       "teleportation",
@@ -50,7 +57,30 @@
       "xpCostPerStep": 0,
       "summaryText": "For every additional power point you spend, this power reduces your damage as if the fall were an additional 10 feet shorter."
     },
-    "effectUnits": [],
+    "effectUnits": [
+      {
+        "unitId": "catfall_safe_landing",
+        "type": "stat_bundle",
+        "targetRole": "caster",
+        "effectBundle": {
+          "bundleId": "catfall_bundle",
+          "name": "Catfall",
+          "category": "trait",
+          "usageMode": "passive",
+          "modifiers": [],
+          "ruleOverrides": [
+            {
+              "id": "catfall_immune_fall",
+              "ruleKey": "immune_falling_damage",
+              "value": true
+            }
+          ],
+          "grantedTags": [
+            "catfall_active"
+          ]
+        }
+      }
+    ],
     "description": "You recover instantly from a fall and can absorb some damage from falling. You land on your feet no matter how far you fall, and you take damage as if the fall were 10 feet shorter than it actually is."
   }
 }

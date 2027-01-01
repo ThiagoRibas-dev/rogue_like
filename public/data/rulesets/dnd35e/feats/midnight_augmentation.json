@@ -1,0 +1,47 @@
+{
+  "midnight_augmentation": {
+    "id": "midnight_augmentation",
+    "name": "Midnight Augmentation",
+    "sourceOrigin": "non_srd",
+    "isFighterBonusFeat": false,
+    "featCategory": "incarnum",
+    "prerequisites": {
+      "type": "and",
+      "children": [
+        {
+          "type": "min_ability",
+          "ability": "con",
+          "minScore": 13
+        },
+        {
+          "type": "min_manifester_level",
+          "minManifesterLevel": 1
+        }
+      ]
+    },
+    "description": "** Once per day, you can invest essentia into this feat and choose a particular psionic power that you know. If you expend your",
+    "essentiaPoolBonus": 1,
+    "essentiaReceptacle": {
+      "receptacleId": "feat:midnight_augmentation",
+      "label": "Midnight Augmentation",
+      "lockUntilRest": true,
+      "capacityBonus": 0,
+      "perPointModifiers": [
+        {
+          "id": "midnight_aug_pp",
+          "target": "resource_pool_max:power_points",
+          "value": 0,
+          "type": "untyped",
+          "valueFormula": {
+            "kind": "allocated_points",
+            "poolId": "essentia",
+            "receptacleId": "feat:midnight_augmentation",
+            "multiplier": 1,
+            "flatOffset": 0
+          }
+        }
+      ],
+      "perPointTags": []
+    }
+  }
+}

@@ -27,7 +27,14 @@
     "healDieSides": 12,
     "baseDurationRounds": 0,
     "durationPerMlRounds": 1,
-    "modifiers": [],
+    "modifiers": [
+      {
+        "id": "concealing_amorpha_gt_miss",
+        "target": "miss_chance",
+        "value": 50,
+        "type": "untyped"
+      }
+    ],
     "grantedTags": [
       "discipline:metacreativity",
       "concealment"

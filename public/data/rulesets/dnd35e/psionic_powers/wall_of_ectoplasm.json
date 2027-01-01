@@ -24,7 +24,6 @@
     "damageDieSides": 6,
     "baseHealDiceCount": 0,
     "healDieSides": 12,
-    "appliesStatusId": "ethereal",
     "baseDurationRounds": 0,
     "durationPerMlRounds": 10,
     "modifiers": [],

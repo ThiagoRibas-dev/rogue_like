@@ -32,6 +32,61 @@
       "summaryText": "For every 2 additional power points you spend, this power's save DC increases by 1.",
       "saveDcBonusPerStep": 1
     },
-    "description": "You can use another's psionic or metapsionic feats for yourself. You make a melee touch attack against a target."
+    "description": "You can use another's psionic or metapsionic feats for yourself. You make a melee touch attack against a target.",
+    "effectUnits": [
+      {
+        "unitId": "feat_leech_buff",
+        "type": "stat_bundle",
+        "targetRole": "caster",
+        "effectBundle": {
+          "bundleId": "feat_leech_bonus",
+          "name": "Feat Leech",
+          "category": "sp",
+          "usageMode": "passive",
+          "description": "",
+          "modifiers": [
+            {
+              "id": "feat_leech_ml",
+              "target": "manifester_level",
+              "value": 1,
+              "type": "insight"
+            }
+          ],
+          "mountModifiers": [],
+          "ruleOverrides": [],
+          "grantedTags": [],
+          "grantedFeats": [],
+          "virtualFeatGrants": [],
+          "classSkillsAdded": [],
+          "immunities": [],
+          "vulnerabilities": [],
+          "energyResistances": {},
+          "energyAbsorption": {},
+          "interactionWards": [],
+          "activatedAbilities": [],
+          "specialAttacks": [],
+          "proximityAuras": [],
+          "weaponStrikeRiders": [],
+          "incomingDamageRiders": [],
+          "incomingDamageMultipliers": [],
+          "grantedLanguages": [],
+          "poolActionCostOverrides": [],
+          "performanceEligibilityOverrides": [],
+          "performanceDurationModifiers": [],
+          "grantedSocialActions": [],
+          "sneakAttackRiders": [],
+          "tacticalOptions": [],
+          "spellListExpansions": [],
+          "skillActionCostOverrides": [],
+          "substanceDetectionProfiles": [],
+          "skillSubstitutions": [],
+          "classLevelStackingOverrides": [],
+          "reactiveTriggers": [],
+          "rollSubstitutions": [],
+          "plaGrants": [],
+          "additionalManifestedWeaponForms": []
+        }
+      }
+    ]
   }
 }

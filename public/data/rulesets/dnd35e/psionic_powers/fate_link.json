@@ -30,6 +30,8 @@
       "summaryText": "For every 2 additional power points you spend, this power's save DC increases by 1.",
       "saveDcBonusPerStep": 1
     },
-    "description": "You temporarily link the fates of any two creatures, if both fail their saving throws. If either linked creature experiences pain, both feel it. When one loses hit points, the other loses the same amount. If one takes nonlethal damage, so does the other."
+    "description": "You temporarily link the fates of any two creatures, if both fail their saving throws. If either linked creature experiences pain, both feel it. When one loses hit points, the other loses the same amount. If one takes nonlethal damage, so does the other.",
+    "damageDice": "2d6",
+    "damageType": "untyped"
   }
 }

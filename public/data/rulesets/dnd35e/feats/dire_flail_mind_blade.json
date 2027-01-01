@@ -1,0 +1,42 @@
+{
+  "dire_flail_mind_blade": {
+    "id": "dire_flail_mind_blade",
+    "name": "Dire Flail Mind Blade",
+    "sourceOrigin": "non_srd",
+    "isFighterBonusFeat": false,
+    "featCategory": "psionic",
+    "prerequisites": {
+      "type": "and",
+      "children": [
+        {
+          "type": "is_psionic_creature"
+        },
+        {
+          "type": "has_tag",
+          "tag": "feature:shape_mind_blade"
+        }
+      ]
+    },
+    "description": "** Any time you wish to reshape your mind blade using your shape mind blade class feature, you can add the dire flail to your shape",
+    "effectBundle": {
+      "bundleId": "feat_dire_flail_mind_blade",
+      "name": "Dire Flail Mind Blade",
+      "category": "feat",
+      "usageMode": "passive",
+      "additionalManifestedWeaponForms": [
+        {
+          "formId": "dire_flail",
+          "name": "Dire Flail Mind Blade",
+          "targetStackingGroupId": "mind_blade",
+          "damageDice": "1d8",
+          "damageType": "bludgeoning",
+          "critThreatMin": 20,
+          "critMultiplier": 2,
+          "isLight": false,
+          "allowsDualWieldRuleKey": true,
+          "attackMode": "melee"
+        }
+      ]
+    }
+  }
+}

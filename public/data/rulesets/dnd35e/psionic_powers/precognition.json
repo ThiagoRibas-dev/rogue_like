@@ -25,7 +25,26 @@
     "healDieSides": 12,
     "baseDurationRounds": 0,
     "durationPerMlRounds": 100,
-    "modifiers": [],
+    "modifiers": [
+      {
+        "id": "precog_ac",
+        "target": "ac",
+        "value": 2,
+        "type": "insight"
+      },
+      {
+        "id": "precog_save",
+        "target": "save_all",
+        "value": 2,
+        "type": "insight"
+      },
+      {
+        "id": "precog_atk",
+        "target": "attack",
+        "value": 2,
+        "type": "insight"
+      }
+    ],
     "grantedTags": [
       "effect:incarnum_essentia_invest"
     ],

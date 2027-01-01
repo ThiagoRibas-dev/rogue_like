@@ -37,6 +37,8 @@
     "allowExtraXpSpend": false,
     "restoresSpentXp": false,
     "effectUnits": [],
-    "description": "You can excite the structure of a nonpsionic, nonmagical object, heating it to the point of combustion over time. The agitation grows more intense in the second and third rounds after you manifest the power, as described below. 1st Round: Readily flammable material (paper, dry grass, tinder, torches) ignites. Skin redd..."
+    "description": "You can excite the structure of a nonpsionic, nonmagical object, heating it to the point of combustion over time. The agitation grows more intense in the second and third rounds after you manifest the power, as described below. 1st Round: Readily flammable material (paper, dry grass, tinder, torches) ignites. Skin redd...",
+    "damageDice": "1d6",
+    "damageType": "fire"
   }
 }

@@ -1,0 +1,21 @@
+{
+  "volatile_escalation": {
+    "id": "volatile_escalation",
+    "name": "Volatile Escalation",
+    "sourceOrigin": "non_srd",
+    "isFighterBonusFeat": false,
+    "featCategory": "psionic",
+    "prerequisites": {
+      "type": "is_psionic_creature"
+    },
+    "description": "**While you are psionically focused and have not consciously lowered your volatile mind ability, the number of power points it costs",
+    "modifiers": [
+      {
+        "id": "volatile_esc_ml",
+        "target": "manifester_level",
+        "value": 1,
+        "type": "untyped"
+      }
+    ]
+  }
+}

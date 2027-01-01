@@ -660,11 +660,13 @@ export interface DnD35ActorSpellLikeAbilityEntry {
   readonly sourceId: string;
 }
 
-/** Unlocked Psi-Like Ability grant stored on an actor (e.g., from Phrenic Creature HD scaling). */
+/** Unlocked Psi-Like Ability grant stored on an actor (e.g., from Phrenic Creature HD scaling, racial, or Host feats). */
 export interface DnD35ActorPsiLikeAbilityEntry {
   readonly powerId: string;
   readonly usesPerDay: number;
-  readonly manifesterLevelSource: 'total_hd' | 'class_level';
+  readonly sharedPoolId?: string | undefined;
+  readonly manifesterLevelSource: 'total_hd' | 'half_hd' | 'class_level' | 'fixed';
+  readonly fixedManifesterLevel?: number | undefined;
   readonly scalingAbility: AbilityId;
   readonly sourceId: string;
 }

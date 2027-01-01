@@ -1,0 +1,38 @@
+{
+  "maenad_deafening_scream": {
+    "id": "maenad_deafening_scream",
+    "name": "Maenad Deafening Scream",
+    "sourceOrigin": "non_srd",
+    "isFighterBonusFeat": false,
+    "featCategory": "psionic",
+    "prerequisites": {
+      "type": "and",
+      "children": [
+        {
+          "type": "is_psionic_creature"
+        },
+        {
+          "type": "race_in",
+          "allowedRaces": [
+            "maenad"
+          ]
+        }
+      ]
+    },
+    "description": "**Whenever you use the energy ray (sonic) ability granted by your maenad heritage, you deal an extra 1 point of damage per die.",
+    "effectBundle": {
+      "bundleId": "feat_maenad_deafening_scream",
+      "name": "Maenad Deafening Scream",
+      "category": "feat",
+      "usageMode": "passive",
+      "plaGrants": [
+        {
+          "powerId": "energy_push",
+          "usesPerDay": 1,
+          "manifesterLevelSource": "half_hd",
+          "scalingAbility": "cha"
+        }
+      ]
+    }
+  }
+}

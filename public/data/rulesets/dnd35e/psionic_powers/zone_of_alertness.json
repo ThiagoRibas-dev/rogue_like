@@ -31,7 +31,20 @@
     "appliesStatusId": "dazed",
     "baseDurationRounds": 0,
     "durationPerMlRounds": 10,
-    "modifiers": [],
+    "modifiers": [
+      {
+        "id": "zoa_spot",
+        "target": "skill:spot",
+        "value": 4,
+        "type": "insight"
+      },
+      {
+        "id": "zoa_listen",
+        "target": "skill:listen",
+        "value": 4,
+        "type": "insight"
+      }
+    ],
     "grantedTags": [
       "discipline:telepathy",
       "effect:compulsion",

@@ -29,7 +29,7 @@
     "modifiers": [
       {
         "id": "speed_bonus",
-        "target": "speed_ft",
+        "target": "speed_all",
         "value": 10,
         "type": "enhancement"
       }

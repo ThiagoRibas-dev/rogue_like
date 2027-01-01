@@ -1,0 +1,32 @@
+{
+  "elan_resilience_enhanced": {
+    "id": "elan_resilience_enhanced",
+    "name": "Elan Resilience Enhanced",
+    "sourceOrigin": "non_srd",
+    "isFighterBonusFeat": false,
+    "featCategory": "psionic",
+    "prerequisites": {
+      "type": "and",
+      "children": [
+        {
+          "type": "is_psionic_creature"
+        },
+        {
+          "type": "race_in",
+          "allowedRaces": [
+            "elan"
+          ]
+        }
+      ]
+    },
+    "description": "** As an immediate action, you can reduce the damage you are about to take by 4 points for every 1 power point spent.",
+    "modifiers": [
+      {
+        "id": "elan_res_dr",
+        "target": "dr",
+        "value": 2,
+        "type": "untyped"
+      }
+    ]
+  }
+}

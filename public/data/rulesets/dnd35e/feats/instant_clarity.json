@@ -1,0 +1,31 @@
+{
+  "instant_clarity": {
+    "id": "instant_clarity",
+    "name": "Instant Clarity",
+    "sourceOrigin": "non_srd",
+    "isFighterBonusFeat": false,
+    "featCategory": "psionic",
+    "prerequisites": {
+      "type": "is_psionic_creature"
+    },
+    "description": "** You can take a swift action to become psionically focused after successfully initiating a martial strike. You can use this ability",
+    "modifiers": [
+      {
+        "id": "instant_clarity_conc",
+        "target": "skill:concentration",
+        "value": 2,
+        "type": "insight"
+      }
+    ],
+    "effectBundle": {
+      "bundleId": "feat_instant_clarity",
+      "name": "Instant Clarity",
+      "category": "feat",
+      "usageMode": "passive",
+      "grantedTags": [
+        "feat:instant_clarity",
+        "instant_focus_recovery_on_strike"
+      ]
+    }
+  }
+}

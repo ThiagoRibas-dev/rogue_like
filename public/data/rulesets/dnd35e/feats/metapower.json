@@ -1,0 +1,19 @@
+{
+  "metapower": {
+    "id": "metapower",
+    "name": "Metapower",
+    "sourceOrigin": "non_srd",
+    "isFighterBonusFeat": false,
+    "featCategory": "metapsionic",
+    "prerequisites": {
+      "type": "min_manifester_level",
+      "minManifesterLevel": 1
+    },
+    "description": "** You choose one power known to you to become permanently modified by one metapsionic feat you know. The cost of modifying your",
+    "metapsionicDescriptor": {
+      "ppFee": 0,
+      "focusCost": 0,
+      "ppFeeReductionForBoundPower": 2
+    }
+  }
+}

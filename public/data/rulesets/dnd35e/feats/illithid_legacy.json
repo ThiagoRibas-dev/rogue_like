@@ -1,0 +1,39 @@
+{
+  "illithid_legacy": {
+    "id": "illithid_legacy",
+    "name": "Illithid Legacy",
+    "sourceOrigin": "non_srd",
+    "isFighterBonusFeat": false,
+    "featCategory": "psionic",
+    "prerequisites": {
+      "type": "has_feat",
+      "featId": "illithid_heritage"
+    },
+    "description": "** You know more powers because of the illithid heritage you possess. Add psionic charm and read thoughts to your list of powers",
+    "effectBundle": {
+      "bundleId": "feat_illithid_legacy",
+      "name": "Illithid Legacy",
+      "category": "feat",
+      "usageMode": "passive",
+      "grantedTags": [
+        "illithid_heritage"
+      ],
+      "plaGrants": [
+        {
+          "powerId": "charm_psionic",
+          "usesPerDay": 1,
+          "manifesterLevelSource": "half_hd",
+          "scalingAbility": "cha",
+          "sharedPoolId": "illithid_legacy_pool"
+        },
+        {
+          "powerId": "read_thoughts",
+          "usesPerDay": 1,
+          "manifesterLevelSource": "half_hd",
+          "scalingAbility": "cha",
+          "sharedPoolId": "illithid_legacy_pool"
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,38 @@
+{
+  "dromite_barrier": {
+    "id": "dromite_barrier",
+    "name": "Dromite Barrier",
+    "sourceOrigin": "non_srd",
+    "isFighterBonusFeat": false,
+    "featCategory": "psionic",
+    "prerequisites": {
+      "type": "and",
+      "children": [
+        {
+          "type": "is_psionic_creature"
+        },
+        {
+          "type": "race_in",
+          "allowedRaces": [
+            "dromite"
+          ]
+        }
+      ]
+    },
+    "description": "** You can use one (or more) of your energy ray uses for the day to create a wall of energy of your chosen energy type. When you use",
+    "effectBundle": {
+      "bundleId": "feat_dromite_barrier",
+      "name": "Dromite Barrier",
+      "category": "feat",
+      "usageMode": "passive",
+      "plaGrants": [
+        {
+          "powerId": "energy_wall",
+          "usesPerDay": 1,
+          "manifesterLevelSource": "half_hd",
+          "scalingAbility": "cha"
+        }
+      ]
+    }
+  }
+}

@@ -1592,6 +1592,41 @@ export const DnD35EssentiaReceptacleDescriptorSchema = z.object({
 });
 export type DnD35EssentiaReceptacleDescriptor = z.infer<typeof DnD35EssentiaReceptacleDescriptorSchema>;
 
+/** Reusable manifested weapon form schema (used by class profiles and feat `additionalManifestedWeaponForms`). */
+export const DnD35ManifestedWeaponFormSchema = z.object({
+  formId: z.string(),
+  name: z.string(),
+  damageDice: z.string(),
+  damageType: DnD35DamageTypeSchema.default('slashing'),
+  critThreatMin: z.number().int().min(15).max(20).default(19),
+  critMultiplier: z.number().int().min(2).max(4).default(2),
+  isLight: z.boolean().default(false),
+  allowsDualWieldRuleKey: z.boolean().default(false),
+  attackMode: z.enum(['melee', 'ranged', 'ranged_touch']).default('melee'),
+  rangeIncrementFt: z.number().int().positive().optional(),
+  maxReachFt: z.number().int().positive().optional(),
+  damageAbilityOverride: z.enum(['str', 'dex', 'con', 'int', 'wis', 'cha']).optional()
+});
+export type DnD35ManifestedWeaponForm = z.infer<typeof DnD35ManifestedWeaponFormSchema>;
+
+/** Declarative additional form unlocked on an existing manifested weapon stacking group (e.g. exotic Mind Blade feats). */
+export const DnD35AdditionalManifestedWeaponFormSchema = DnD35ManifestedWeaponFormSchema.extend({
+  targetStackingGroupId: z.string().min(1).default('mind_blade')
+});
+export type DnD35AdditionalManifestedWeaponForm = z.infer<typeof DnD35AdditionalManifestedWeaponFormSchema>;
+
+/** Declarative Psi-Like Ability grant attachable to any `DnD35EffectBundle` (with optional `sharedPoolId`). */
+export const DnD35PlaGrantDescriptorSchema = z.object({
+  powerId: z.string().min(1),
+  usesPerDay: z.number().int().positive().default(1),
+  sharedPoolId: z.string().min(1).optional(),
+  manifesterLevelSource: z.enum(['total_hd', 'half_hd', 'class_level', 'fixed']).default('half_hd'),
+  fixedManifesterLevel: z.number().int().positive().optional(),
+  scalingAbility: z.enum(['str', 'dex', 'con', 'int', 'wis', 'cha']).default('cha'),
+  minHd: z.number().int().positive().optional()
+});
+export type DnD35PlaGrantDescriptor = z.infer<typeof DnD35PlaGrantDescriptorSchema>;
+
 /** Declarative Soulknife / Call Weaponry manifested weapon profile (`Gap 11`). */
 export const DnD35ManifestedWeaponProfileSchema = z.object({
   id: z.string(),
@@ -1599,24 +1634,7 @@ export const DnD35ManifestedWeaponProfileSchema = z.object({
   formActionCost: z.enum(['move', 'standard', 'free', 'swift']).default('move'),
   psychicStrikeActionCost: z.enum(['move', 'standard', 'free', 'swift']).default('move'),
   defaultFormId: z.string(),
-  forms: z
-    .array(
-      z.object({
-        formId: z.string(),
-        name: z.string(),
-        damageDice: z.string(),
-        damageType: DnD35DamageTypeSchema.default('slashing'),
-        critThreatMin: z.number().int().min(15).max(20).default(19),
-        critMultiplier: z.number().int().min(2).max(4).default(2),
-        isLight: z.boolean().default(false),
-        allowsDualWieldRuleKey: z.boolean().default(false),
-        attackMode: z.enum(['melee', 'ranged', 'ranged_touch']).default('melee'),
-        rangeIncrementFt: z.number().int().positive().optional(),
-        maxReachFt: z.number().int().positive().optional(),
-        damageAbilityOverride: z.enum(['str', 'dex', 'con', 'int', 'wis', 'cha']).optional()
-      })
-    )
-    .min(1),
+  forms: z.array(DnD35ManifestedWeaponFormSchema).min(1),
   enhancementByClassLevel: z.record(z.string(), z.number().int().nonnegative()).default({}),
   psychicStrikeDiceByClassLevel: z.record(z.string(), z.number().int().nonnegative()).default({}),
   scalingPoolId: z.string().optional(),
@@ -1645,6 +1663,13 @@ export const DnD35ItemCreationProfileSchema = z.object({
     'epic_scroll',
     'martial_script',
     'psionic_tattoo',
+    'power_stone',
+    'dorje',
+    'cognizance_crystal',
+    'psicrown',
+    'psionic_arms_and_armor',
+    'psionic_construct',
+    'universal_item',
     'sanctified_relic',
     'potion',
     'magic_arms_and_armor',
@@ -2145,7 +2170,9 @@ export const DnD35EffectBundleSchema = z.object({
   onMovementStepDamage: DnD35MovementStepDamageSchema.optional(),
   illusionMaskProfile: DnD35IllusionMaskProfileSchema.optional(),
   reactiveTriggers: z.array(DnD35ReactiveCombatTriggerSchema).default([]),
-  rollSubstitutions: z.array(DnD35RollSubstitutionSpecSchema).default([])
+  rollSubstitutions: z.array(DnD35RollSubstitutionSpecSchema).default([]),
+  plaGrants: z.array(DnD35PlaGrantDescriptorSchema).default([]),
+  additionalManifestedWeaponForms: z.array(DnD35AdditionalManifestedWeaponFormSchema).default([])
 });
 export type DnD35EffectBundle = z.infer<typeof DnD35EffectBundleSchema>;
 

@@ -38,7 +38,15 @@
     "xpCost": 0,
     "allowExtraXpSpend": false,
     "restoresSpentXp": false,
-    "effectUnits": [],
+    "effectUnits": [
+      {
+        "unitId": "detect_remote_viewing_query",
+        "type": "information_query",
+        "targetRole": "caster",
+        "queryKind": "detect_hidden",
+        "rangeFt": 40
+      }
+    ],
     "description": "You immediately become aware of any attempt to observe you by means of a clairsentience (scrying) power or divination (scrying) spell."
   }
 }

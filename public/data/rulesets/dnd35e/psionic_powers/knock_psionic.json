@@ -26,7 +26,14 @@
     "healDieSides": 12,
     "baseDurationRounds": 0,
     "durationPerMlRounds": 0,
-    "modifiers": [],
+    "modifiers": [
+      {
+        "id": "knock_open_lock",
+        "target": "skill:open_lock",
+        "value": 20,
+        "type": "competence"
+      }
+    ],
     "grantedTags": [
       "effect:knock_psionic",
       "discipline:psychoportation"

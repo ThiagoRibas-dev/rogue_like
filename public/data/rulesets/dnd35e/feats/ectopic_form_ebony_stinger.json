@@ -1,0 +1,22 @@
+{
+  "ectopic_form_ebony_stinger": {
+    "id": "ectopic_form_ebony_stinger",
+    "name": "Ectopic Form Ebony Stinger",
+    "sourceOrigin": "non_srd",
+    "isFighterBonusFeat": false,
+    "featCategory": "psionic",
+    "prerequisites": {
+      "type": "min_manifester_level",
+      "minManifesterLevel": 1
+    },
+    "description": "**When you create an astral construct using this form, you shape a large hooked tail tipped with a barbed stinger. Each of the",
+    "modifiers": [
+      {
+        "id": "ectopic_ebony_dmg",
+        "target": "summoned_creature:damage",
+        "value": 2,
+        "type": "untyped"
+      }
+    ]
+  }
+}

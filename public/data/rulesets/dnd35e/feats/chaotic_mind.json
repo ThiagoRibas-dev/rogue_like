@@ -1,0 +1,23 @@
+{
+  "chaotic_mind": {
+    "id": "chaotic_mind",
+    "name": "Chaotic Mind",
+    "sourceOrigin": "non_srd",
+    "isFighterBonusFeat": false,
+    "featCategory": "psionic",
+    "prerequisites": {
+      "type": "min_ability",
+      "ability": "cha",
+      "minScore": 15
+    },
+    "description": "Creatures with the chaotic subtype or mind-affecting powers suffer a +2 DC penalty against you (XPH p. 44).",
+    "modifiers": [
+      {
+        "id": "chaotic_mind_will",
+        "target": "save:will",
+        "value": 2,
+        "type": "untyped"
+      }
+    ]
+  }
+}

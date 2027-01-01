@@ -1,0 +1,22 @@
+{
+  "skin_of_the_construct": {
+    "id": "skin_of_the_construct",
+    "name": "Skin Of The Construct",
+    "sourceOrigin": "non_srd",
+    "isFighterBonusFeat": false,
+    "featCategory": "psionic",
+    "prerequisites": {
+      "type": "min_manifester_level",
+      "minManifesterLevel": 1
+    },
+    "description": "** If you expend your psionic focus, you can fuse the essence of an astral construct that you have personally manifested with your",
+    "modifiers": [
+      {
+        "id": "skin_construct_na",
+        "target": "natural_armor",
+        "value": 2,
+        "type": "untyped"
+      }
+    ]
+  }
+}

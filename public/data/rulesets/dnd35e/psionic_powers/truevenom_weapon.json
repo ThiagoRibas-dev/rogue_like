@@ -23,7 +23,6 @@
     "damageDieSides": 6,
     "baseHealDiceCount": 0,
     "healDieSides": 12,
-    "appliesStatusId": "poisoned",
     "baseDurationRounds": 1,
     "durationPerMlRounds": 0,
     "modifiers": [],
@@ -32,6 +31,15 @@
       "effect:creation",
       "effect:combat_poison_weapon"
     ],
-    "description": "As [truevenom](#truevenom), except your weapon gains the poison coating as long as it remains in your grip, until the effect is discharged, or until the duration expires, whichever occurs first."
+    "description": "As [truevenom](#truevenom), except your weapon gains the poison coating as long as it remains in your grip, until the effect is discharged, or until the duration expires, whichever occurs first.",
+    "effectUnits": [
+      {
+        "unitId": "truevenom_weapon_overlay",
+        "type": "item_overlay",
+        "targetRole": "primary_target",
+        "targetItemFilter": "weapon",
+        "emitsTargetItemTag": "weapon:truevenom"
+      }
+    ]
   }
 }

@@ -35,7 +35,11 @@ import {
   resolveSoulmeldEssentiaCapacity,
   resolveSoulmeldTeleportProfile
 } from '../magic/incarnum.ts';
-import { resolvePsionicPowerScale } from '../magic/psionics_scaling.ts';
+import {
+  collectActorPsiLikeAbilities,
+  resolvePlaResourcePoolId,
+  resolvePsionicPowerScale
+} from '../magic/psionics_scaling.ts';
 import {
   buildSlaEffectId,
   collectActorMetaSlaFeats,
@@ -564,7 +568,7 @@ export function buildDnD35eQuickcastModel(
 
   const poolComp = getComponent(state, playerId, ComponentType.ResourcePool) as ResourcePoolComponent | undefined;
   const ppPool = poolComp?.pools[DND35E_PSIONICS_KEY.PowerPointsPoolId];
-  const plaEntries = dndData.psiLikeAbilities ?? [];
+  const plaEntries = collectActorPsiLikeAbilities(dndData, sys);
   const knownPsionicClassEntries = Object.entries(dndData.knownPsionicPowersByClass ?? {}).flatMap(([, ids]) => ids);
   const psionicsPowersReg = sys?.psionicPowers ?? {};
   let psionics: QuickcastPsionicsSection | undefined;
@@ -577,7 +581,7 @@ export function buildDnD35eQuickcastModel(
     for (const pla of plaEntries) {
       const powerDef = psionicsPowersReg[pla.powerId];
       if (!powerDef) continue;
-      const scale = resolvePsionicPowerScale(dndData, powerDef, { isPsiLikeAbility: true });
+      const scale = resolvePsionicPowerScale(dndData, powerDef, { isPsiLikeAbility: true, sysContent: sys });
       maxObservedMl = Math.max(maxObservedMl, scale.manifesterLevel);
       const explicitPlaAug = augmentMap[pla.powerId] ?? dndData.plaSelectedAugmentPpByPowerId?.[pla.powerId];
       const maxPlaAug = Math.max(0, scale.manifesterLevel - powerDef.basePpCost);
@@ -585,10 +589,11 @@ export function buildDnD35eQuickcastModel(
         explicitPlaAug !== undefined
           ? resolvePsionicPowerScale(dndData, powerDef, {
               isPsiLikeAbility: true,
-              requestedAugmentPp: Math.min(maxPlaAug, explicitPlaAug)
+              requestedAugmentPp: Math.min(maxPlaAug, explicitPlaAug),
+              sysContent: sys
             })
           : scale;
-      const poolEntry = poolComp?.pools[`${DND35E_PSIONICS_KEY.PsiLikeAbilityPoolPrefix}${pla.powerId}`];
+      const poolEntry = poolComp?.pools[resolvePlaResourcePoolId(pla)];
       const rem = poolEntry?.current ?? pla.usesPerDay;
       const maxU = poolEntry?.max ?? pla.usesPerDay;
       const canAct = canAffordActionCost(dndData.actionBudget, powerDef.manifestingTime);

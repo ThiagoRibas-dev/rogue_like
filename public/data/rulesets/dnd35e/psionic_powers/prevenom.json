@@ -26,7 +26,14 @@
     "healDieSides": 12,
     "baseDurationRounds": 0,
     "durationPerMlRounds": 10,
-    "modifiers": [],
+    "modifiers": [
+      {
+        "id": "prevenom_dmg",
+        "target": "strike_damage",
+        "value": 2,
+        "type": "untyped"
+      }
+    ],
     "grantedTags": [
       "effect:natural_weapon_claws"
     ],

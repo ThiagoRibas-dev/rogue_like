@@ -1,0 +1,19 @@
+{
+  "phrenic_leech": {
+    "id": "phrenic_leech",
+    "name": "Phrenic Leech",
+    "sourceOrigin": "non_srd",
+    "isFighterBonusFeat": false,
+    "featCategory": "metapsionic",
+    "prerequisites": {
+      "type": "min_manifester_level",
+      "minManifesterLevel": 1
+    },
+    "description": "** You must expend your psionic focus to use this feat. This metapsionic alteration can be used with any power that targets a single",
+    "metapsionicDescriptor": {
+      "ppFee": 2,
+      "focusCost": 1,
+      "drainPpOnHitDice": "1d6"
+    }
+  }
+}

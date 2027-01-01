@@ -47,7 +47,16 @@
       "xpCostPerStep": 0,
       "summaryText": "See above."
     },
-    "effectUnits": [],
+    "effectUnits": [
+      {
+        "unitId": "control_air_field",
+        "type": "spatial_field",
+        "targetRole": "primary_target",
+        "fieldType": "wind_zone",
+        "radiusFt": 40,
+        "movementCostMultiplier": 2
+      }
+    ],
     "description": "You have some control over wind speed and direction. The speed of the wind within the area of this power can be increased or decreased by up to 10 miles per hour."
   }
 }

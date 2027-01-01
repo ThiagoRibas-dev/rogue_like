@@ -29,7 +29,14 @@
     "healDieSides": 12,
     "baseDurationRounds": 1,
     "durationPerMlRounds": 0,
-    "modifiers": [],
+    "modifiers": [
+      {
+        "id": "missive_sense_motive",
+        "target": "skill:sense_motive",
+        "value": 1,
+        "type": "circumstance"
+      }
+    ],
     "grantedTags": [
       "effect:telepathy_active"
     ],

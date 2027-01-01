@@ -48,7 +48,19 @@
       "xpCostPerStep": 0,
       "summaryText": "For every 2 additional power points you spend, this power’s save DC increases by 1 and your manifester level increases by 1 for the purpose of overcoming power resistance."
     },
-    "effectUnits": [],
+    "effectUnits": [
+      {
+        "unitId": "banishment_psionic_sod",
+        "type": "save_or_die",
+        "targetRole": "primary_target",
+        "savingThrow": {
+          "saveType": "will",
+          "effect": "negates"
+        },
+        "allowsSpellResistance": true,
+        "onFailOutcome": "banished"
+      }
+    ],
     "description": "As the banishment spell, except as noted here. Psions gain no benefit from presenting objects or substances that the target hates, fears, or otherwise opposes."
   }
 }

@@ -50,7 +50,15 @@
       "xpCostPerStep": 0,
       "summaryText": "If you spend 2 additional power points, this power’s range increases to Medium (100 ft. + 10 ft./level)."
     },
-    "effectUnits": [],
+    "effectUnits": [
+      {
+        "unitId": "detect_teleportation_query",
+        "type": "information_query",
+        "targetRole": "caster",
+        "queryKind": "detect_hidden",
+        "rangeFt": 40
+      }
+    ],
     "description": "You sense the use of any effects of the teleportation subdiscipline within the area. You sense the use of these powers whether or not you have line of sight or line of effect (although a force effect prevents this detection)."
   }
 }

@@ -28,7 +28,14 @@
     "healDieSides": 12,
     "baseDurationRounds": 0,
     "durationPerMlRounds": 100,
-    "modifiers": [],
+    "modifiers": [
+      {
+        "id": "levitate_dodge",
+        "target": "ac",
+        "value": 1,
+        "type": "circumstance"
+      }
+    ],
     "grantedTags": [
       "effect:movement_levitate"
     ],

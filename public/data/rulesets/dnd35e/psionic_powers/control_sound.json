@@ -38,7 +38,18 @@
     "xpCost": 0,
     "allowExtraXpSpend": false,
     "restoresSpentXp": false,
-    "effectUnits": [],
+    "effectUnits": [
+      {
+        "unitId": "control_sound_field",
+        "type": "spatial_field",
+        "targetRole": "primary_target",
+        "fieldType": "control_sound",
+        "radiusFt": 20,
+        "suppressedTags": [
+          "sonic"
+        ]
+      }
+    ],
     "description": "You shape and alter existing sounds. You can target one sound, such as a person speaking or singing, or a group of related sounds, such as the patter of many raindrops or the tramp of soldiers passing by."
   }
 }

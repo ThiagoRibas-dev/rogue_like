@@ -762,10 +762,17 @@ export const DND35E_PSIONICS_KEY = {
   EffectMetaDelimiter: '|meta=',
   WildSurgeMaxBoostStat: 'wild_surge_max_boost',
   WildSurgeEffectiveLevelBonusStat: 'wild_surge_effective_level',
+  OverchannelMaxMlBoostStat: 'overchannel_max_ml_boost',
+  OverchannelDamageNegatedStat: 'overchannel_damage_negated',
+  EnervationDamageReductionStat: 'enervation_damage_reduction',
+  PostponeEnervationRoundsStat: 'postpone_enervation_rounds',
+  MetapsionicTagBurrowing: 'metapsionic:burrowing',
   StanceGroupPsychicAura: 'psychic_aura',
   MaxConcurrentPsychicAurasStat: 'max_concurrent_psychic_auras',
   StatusSurgingEuphoria: 'surging_euphoria',
-  StatusDazed: 'dazed'
+  StatusPostponedEnervation: 'postponed_enervation',
+  StatusDazed: 'dazed',
+  PowerDamageStat: 'power_damage'
 } as const;
 
 /** Canonical D&D 3.5e Spell-Like Ability (SLA) pool & action constants (`Wave 221B`). */

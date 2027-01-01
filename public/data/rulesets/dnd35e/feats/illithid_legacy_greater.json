@@ -1,0 +1,39 @@
+{
+  "illithid_legacy_greater": {
+    "id": "illithid_legacy_greater",
+    "name": "Illithid Legacy Greater",
+    "sourceOrigin": "non_srd",
+    "isFighterBonusFeat": false,
+    "featCategory": "psionic",
+    "prerequisites": {
+      "type": "has_feat",
+      "featId": "illithid_legacy"
+    },
+    "description": "** You know more powers because of your illithid heritage. Add dispel psionics and psionic dominate to your list of powers known.",
+    "effectBundle": {
+      "bundleId": "feat_illithid_legacy_greater",
+      "name": "Illithid Legacy, Greater",
+      "category": "feat",
+      "usageMode": "passive",
+      "grantedTags": [
+        "illithid_heritage"
+      ],
+      "plaGrants": [
+        {
+          "powerId": "psionic_dominate",
+          "usesPerDay": 1,
+          "manifesterLevelSource": "half_hd",
+          "scalingAbility": "cha",
+          "sharedPoolId": "illithid_legacy_gt_pool"
+        },
+        {
+          "powerId": "plane_shift_psionic",
+          "usesPerDay": 1,
+          "manifesterLevelSource": "half_hd",
+          "scalingAbility": "cha",
+          "sharedPoolId": "illithid_legacy_gt_pool"
+        }
+      ]
+    }
+  }
+}

@@ -27,7 +27,14 @@
     "healDieSides": 12,
     "baseDurationRounds": 0,
     "durationPerMlRounds": 600,
-    "modifiers": [],
+    "modifiers": [
+      {
+        "id": "darkvision_range",
+        "target": "sense_range:darkvision",
+        "value": 60,
+        "type": "enhancement"
+      }
+    ],
     "grantedTags": [
       "discipline:clairsentience",
       "darkvision",

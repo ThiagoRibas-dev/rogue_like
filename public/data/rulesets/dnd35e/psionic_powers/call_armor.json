@@ -27,7 +27,14 @@
     "healDieSides": 12,
     "baseDurationRounds": 0,
     "durationPerMlRounds": 10,
-    "modifiers": [],
+    "modifiers": [
+      {
+        "id": "call_armor_ac",
+        "target": "ac",
+        "value": 4,
+        "type": "armor"
+      }
+    ],
     "grantedTags": [
       "discipline:psychoportation",
       "teleportation",

@@ -1,11 +1,16 @@
 import { validateActorManeuverAndStanceSelections, validateManeuverGrantingFeats } from '../combat/initiator.ts';
 import { isClassProgressionBlocked } from '../combat/invariant_scaling.ts';
+import {
+  computeActorHighestManifestablePowerLevel,
+  computeMaxAllowedBonusPowerLevel
+} from '../magic/psionics_scaling.ts';
 import { canLearnShadowMystery, computeShadowcasterPathBonusFeats } from '../magic/shadow_magic.ts';
 import { evaluatePrerequisiteAST } from '../prerequisites.ts';
 import { aggregateProgressionChassis, collectClassFeaturesUpToLevel } from '../progression.ts';
 import { resolveDnD35eRulesetOptions } from '../srd_registry.ts';
 import type { DnD35EntityData, HitDieTrack } from '../types/dnd35e.types.ts';
 import type { DnD35ClassDefinition, DnD35SystemContent } from '../types/dnd35e_system.types.ts';
+import { parseParameterizedFeatId } from '../effect_bundle.ts';
 import type { LevelUpChoice } from './builder_core.ts';
 import { buildOwnedFeatAcquisitionLevelMap, computeLevelUpFeatSlots } from './builder_feats.ts';
 import { buildPostLevelUpPrerequisiteContext, buildPrerequisiteContextForActor } from './builder_validation.ts';
@@ -265,8 +270,40 @@ export function validateLevelUpFeatsAndManeuvers(
     }
   }
 
+  const simulatedPostTracks = dndData.tracks.some((t) => t.trackId === classDef.id)
+    ? dndData.tracks.map((t) => ({ trackId: t.trackId, levels: t.trackId === classDef.id ? nextClassLevel : t.levels }))
+    : [
+        ...dndData.tracks.map((t) => ({ trackId: t.trackId, levels: t.levels })),
+        { trackId: classDef.id, levels: nextClassLevel }
+      ];
+  const simulatedHighestPowerLevel = computeActorHighestManifestablePowerLevel(
+    { tracks: simulatedPostTracks, levelHistory: dndData.levelHistory },
+    sysContent
+  );
+
   const accumulatedFeatsForValidation: string[] = [];
   for (const rawFeat of choice.selectedFeats) {
+    const { baseFeatId, targetId } = parseParameterizedFeatId(rawFeat);
+    const featDef = sysContent.feats?.[rawFeat] ?? sysContent.feats?.[baseFeatId];
+    if (featDef?.grantsPsionicPowerSelection && targetId) {
+      const powerDef = sysContent.psionicPowers?.[targetId];
+      if (!powerDef) {
+        return {
+          valid: false,
+          errorReason: `${featDef.name} requires a valid psionic power target (got "${targetId}").`
+        };
+      }
+      const maxAllowed = computeMaxAllowedBonusPowerLevel(
+        featDef.grantsPsionicPowerSelection,
+        simulatedHighestPowerLevel
+      );
+      if (maxAllowed !== undefined && powerDef.level > maxAllowed) {
+        return {
+          valid: false,
+          errorReason: `${featDef.name} can only select powers up to level ${Math.max(0, maxAllowed)} ("${powerDef.name}" is level ${powerDef.level}).`
+        };
+      }
+    }
     const featPrereqCtx = buildPostLevelUpPrerequisiteContext(
       dndData,
       choice,

@@ -24,7 +24,6 @@
     "damageDieSides": 6,
     "baseHealDiceCount": 0,
     "healDieSides": 12,
-    "appliesStatusId": "impaired",
     "baseDurationRounds": 1,
     "durationPerMlRounds": 0,
     "modifiers": [],
@@ -46,6 +45,15 @@
       "xpCostPerStep": 0,
       "summaryText": "For every additional power point you spend, the weight limit of the target increases by 10 pounds."
     },
-    "description": "You automatically teleport an item you can see within range directly to your hand. If the object is in the possession of an opponent, it comes to your hand if your opponent fails a Will save."
+    "description": "You automatically teleport an item you can see within range directly to your hand. If the object is in the possession of an opponent, it comes to your hand if your opponent fails a Will save.",
+    "effectUnits": [
+      {
+        "unitId": "retrieve_query",
+        "type": "information_query",
+        "targetRole": "primary_target",
+        "queryKind": "locate_target",
+        "rangeFt": 100
+      }
+    ]
   }
 }

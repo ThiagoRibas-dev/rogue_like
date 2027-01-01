@@ -1,0 +1,39 @@
+{
+  "illithid_skin": {
+    "id": "illithid_skin",
+    "name": "Illithid Skin",
+    "sourceOrigin": "non_srd",
+    "isFighterBonusFeat": false,
+    "featCategory": "psionic",
+    "prerequisites": {
+      "type": "has_feat",
+      "featId": "illithid_heritage"
+    },
+    "description": "** Your natural armor bonus increases by 1.",
+    "modifiers": [
+      {
+        "id": "illithid_skin_na",
+        "target": "natural_armor",
+        "value": 0,
+        "type": "untyped",
+        "valueFormula": {
+          "kind": "feat_count",
+          "tagsAny": [
+            "illithid_heritage"
+          ],
+          "multiplier": 1,
+          "flatOffset": 0
+        }
+      }
+    ],
+    "effectBundle": {
+      "bundleId": "feat_illithid_skin",
+      "name": "Illithid Skin",
+      "category": "feat",
+      "usageMode": "passive",
+      "grantedTags": [
+        "illithid_heritage"
+      ]
+    }
+  }
+}

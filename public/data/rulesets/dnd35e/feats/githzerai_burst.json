@@ -1,0 +1,38 @@
+{
+  "githzerai_burst": {
+    "id": "githzerai_burst",
+    "name": "Githzerai Burst",
+    "sourceOrigin": "non_srd",
+    "isFighterBonusFeat": false,
+    "featCategory": "psionic",
+    "prerequisites": {
+      "type": "and",
+      "children": [
+        {
+          "type": "is_psionic_creature"
+        },
+        {
+          "type": "race_in",
+          "allowedRaces": [
+            "githzerai"
+          ]
+        }
+      ]
+    },
+    "description": "** You can expend one or more of your daily uses of the cat fall psi-like ability granted by your githzerai heritage to instead gain",
+    "effectBundle": {
+      "bundleId": "feat_githzerai_burst",
+      "name": "Githzerai Burst",
+      "category": "feat",
+      "usageMode": "passive",
+      "plaGrants": [
+        {
+          "powerId": "burst",
+          "usesPerDay": 3,
+          "manifesterLevelSource": "half_hd",
+          "scalingAbility": "cha"
+        }
+      ]
+    }
+  }
+}

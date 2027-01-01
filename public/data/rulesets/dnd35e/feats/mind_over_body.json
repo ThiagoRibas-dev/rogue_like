@@ -1,0 +1,23 @@
+{
+  "mind_over_body": {
+    "id": "mind_over_body",
+    "name": "Mind Over Body",
+    "sourceOrigin": "non_srd",
+    "isFighterBonusFeat": false,
+    "featCategory": "general",
+    "prerequisites": {
+      "type": "min_ability",
+      "ability": "con",
+      "minScore": 13
+    },
+    "description": "You heal ability damage and ability burn",
+    "modifiers": [
+      {
+        "id": "mob_fort",
+        "target": "save:fort",
+        "value": 1,
+        "type": "untyped"
+      }
+    ]
+  }
+}

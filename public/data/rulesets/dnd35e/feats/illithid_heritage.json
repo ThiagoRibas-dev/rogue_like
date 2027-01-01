@@ -1,0 +1,27 @@
+{
+  "illithid_heritage": {
+    "id": "illithid_heritage",
+    "name": "Illithid Heritage",
+    "sourceOrigin": "non_srd",
+    "isFighterBonusFeat": false,
+    "featCategory": "psionic",
+    "description": "** You gain Intimidate as a class skill. In addition, you gain a bonus on saving throws against spells, powers, spell-like abilities,",
+    "modifiers": [
+      {
+        "id": "illithid_her_will",
+        "target": "save:will",
+        "value": 2,
+        "type": "racial"
+      }
+    ],
+    "effectBundle": {
+      "bundleId": "feat_illithid_heritage",
+      "name": "Illithid Heritage",
+      "category": "feat",
+      "usageMode": "passive",
+      "grantedTags": [
+        "illithid_heritage"
+      ]
+    }
+  }
+}

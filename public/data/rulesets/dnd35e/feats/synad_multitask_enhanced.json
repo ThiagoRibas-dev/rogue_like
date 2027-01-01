@@ -1,0 +1,32 @@
+{
+  "synad_multitask_enhanced": {
+    "id": "synad_multitask_enhanced",
+    "name": "Synad Multitask Enhanced",
+    "sourceOrigin": "non_srd",
+    "isFighterBonusFeat": false,
+    "featCategory": "psionic",
+    "prerequisites": {
+      "type": "and",
+      "children": [
+        {
+          "type": "is_psionic_creature"
+        },
+        {
+          "type": "race_in",
+          "allowedRaces": [
+            "synad"
+          ]
+        }
+      ]
+    },
+    "description": "** You gain one additional use per day of your multitask racial trait. You can spend 1 power point to gain a swift action that you",
+    "modifiers": [
+      {
+        "id": "synad_multi_init",
+        "target": "initiative",
+        "value": 2,
+        "type": "racial"
+      }
+    ]
+  }
+}

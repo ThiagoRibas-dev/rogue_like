@@ -32,7 +32,20 @@
     "xpCost": 0,
     "allowExtraXpSpend": false,
     "restoresSpentXp": false,
-    "effectUnits": [],
+    "effectUnits": [
+      {
+        "unitId": "animate_plants_psionic_summon",
+        "type": "summon",
+        "targetRole": "primary_target",
+        "summonPool": [
+          {
+            "raceId": "stone_golem",
+            "countDice": "1",
+            "minCasterLevel": 1
+          }
+        ]
+      }
+    ],
     "description": "The sweet scent of freshly cut grass and the rustle of leaves herald the kinetic force you instill in living plants."
   }
 }

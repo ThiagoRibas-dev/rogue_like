@@ -1,0 +1,35 @@
+{
+  "defensive_shell": {
+    "id": "defensive_shell",
+    "name": "Defensive Shell",
+    "sourceOrigin": "non_srd",
+    "isFighterBonusFeat": false,
+    "featCategory": "psionic",
+    "description": "** A psionic entity takes up residence within your flesh. The entity grants you the following psi-like ability:",
+    "effectBundle": {
+      "bundleId": "feat_defensive_shell",
+      "name": "Defensive Shell",
+      "category": "feat",
+      "usageMode": "passive",
+      "grantedTags": [
+        "host_feat"
+      ],
+      "plaGrants": [
+        {
+          "powerId": "empty_mind",
+          "usesPerDay": 1,
+          "manifesterLevelSource": "half_hd",
+          "scalingAbility": "cha",
+          "sharedPoolId": "host_defensive_shell"
+        },
+        {
+          "powerId": "force_screen",
+          "usesPerDay": 1,
+          "manifesterLevelSource": "half_hd",
+          "scalingAbility": "cha",
+          "sharedPoolId": "host_defensive_shell"
+        }
+      ]
+    }
+  }
+}

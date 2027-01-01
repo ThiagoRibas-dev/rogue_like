@@ -1,0 +1,19 @@
+{
+  "burrowing_power": {
+    "id": "burrowing_power",
+    "name": "Burrowing Power",
+    "sourceOrigin": "non_srd",
+    "isFighterBonusFeat": false,
+    "featCategory": "metapsionic",
+    "prerequisites": {
+      "type": "min_manifester_level",
+      "minManifesterLevel": 1
+    },
+    "description": "Expend psionic focus and +2 PP to allow a power to pierce solid barriers and cover (XPH p. 43).",
+    "metapsionicDescriptor": {
+      "ppFee": 2,
+      "focusCost": 1,
+      "burrowThroughCover": true
+    }
+  }
+}

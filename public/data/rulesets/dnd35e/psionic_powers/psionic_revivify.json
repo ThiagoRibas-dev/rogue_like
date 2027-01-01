@@ -51,7 +51,19 @@
       "xpCostPerStep": 0,
       "summaryText": "For every 100 additional experience points that both you and the subject pay, the manifestation of this power can be delayed by 1 additional round."
     },
-    "effectUnits": [],
-    "description": ""
+    "effectUnits": [
+      {
+        "unitId": "psionic_revivify_res",
+        "type": "resurrection",
+        "targetRole": "primary_target",
+        "maxDeadTurnsBase": 1,
+        "requiresIntactCorpse": true,
+        "requiresAnyRemains": true,
+        "levelLoss": 0,
+        "level1ConLoss": 0,
+        "restoredHpPolicy": "minus_one_stable"
+      }
+    ],
+    "description": "Reconnects the psyche of a creature dead for no more than 1 round with its body, restoring it to life with -1 HP (stable) and no level loss."
   }
 }

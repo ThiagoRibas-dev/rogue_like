@@ -1,0 +1,29 @@
+{
+  "craft_psionic_construct": {
+    "id": "craft_psionic_construct",
+    "name": "Craft Psionic Construct",
+    "sourceOrigin": "non_srd",
+    "isFighterBonusFeat": false,
+    "featCategory": "item_creation",
+    "prerequisites": {
+      "type": "and",
+      "children": [
+        {
+          "type": "has_feat",
+          "featId": "craft_psionic_arms_and_armor"
+        },
+        {
+          "type": "has_feat",
+          "featId": "craft_universal_item"
+        }
+      ]
+    },
+    "description": "Create astral construct vessels and psionic golems (XPH p. 44).",
+    "itemCreationProfile": {
+      "kind": "psionic_construct",
+      "baseGpFactor": 1000,
+      "xpDivisor": 25,
+      "minXpCost": 1
+    }
+  }
+}

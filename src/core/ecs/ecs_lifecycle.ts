@@ -238,6 +238,116 @@ export function consumeResourcePool(
 }
 
 /**
+ * Applies a clamped numeric delta to a named resource pool on `entityId` (`delta > 0` restores up to
+ * `max` unless `allowExceedMax` is true; `delta < 0` drains down to `0`).
+ * Ruleset-agnostic Tier 1 primitive composable across mana, PP, Ki, Inspiration, and stamina pools.
+ *
+ * @param state Current GameState.
+ * @param entityId Target entity ID.
+ * @param poolId Resource pool identifier (bare or namespaced `actor:*` / `item:*`).
+ * @param delta Signed integer charge delta.
+ * @param options Optional clamping controls.
+ * @returns Updated state along with previous, next, and actually applied delta.
+ */
+export function adjustResourcePoolCharge(
+  state: GameState,
+  entityId: EntityId,
+  poolId: string,
+  delta: number,
+  options?: { readonly allowExceedMax?: boolean | undefined }
+): {
+  readonly state: GameState;
+  readonly appliedDelta: number;
+  readonly previousCurrent: number;
+  readonly nextCurrent: number;
+} {
+  const poolComp = getComponent(state, entityId, ComponentType.ResourcePool) as ResourcePoolComponent | undefined;
+  const resolved = resolveResourcePoolEntry(state, entityId, poolId);
+  if (!poolComp || !resolved) {
+    return { state, appliedDelta: 0, previousCurrent: 0, nextCurrent: 0 };
+  }
+  const previousCurrent = resolved.entry.current;
+  const rawNext = previousCurrent + Math.trunc(delta);
+  const nextCurrent =
+    options?.allowExceedMax === true ? Math.max(0, rawNext) : Math.max(0, Math.min(resolved.entry.max, rawNext));
+  const appliedDelta = nextCurrent - previousCurrent;
+  if (appliedDelta === 0) {
+    return { state, appliedDelta: 0, previousCurrent, nextCurrent };
+  }
+  const nextState = addComponent(state, entityId, {
+    ...poolComp,
+    pools: {
+      ...poolComp.pools,
+      [resolved.resolvedKey]: {
+        ...resolved.entry,
+        current: nextCurrent
+      }
+    }
+  });
+  return { state: nextState, appliedDelta, previousCurrent, nextCurrent };
+}
+
+/**
+ * Atomically drains up to `amount` charges from `sourceId`'s `poolId` and credits
+ * `floor(drained * transferRatio)` to `recipientId`'s `recipientPoolId ?? poolId`.
+ * Strictly Validate -> Commit: returns unchanged `state` with `success: false` if source lacks pool
+ * or cannot satisfy `requireFullAmount`.
+ *
+ * @param state Current GameState.
+ * @param sourceId Entity losing charges.
+ * @param recipientId Entity receiving charges.
+ * @param poolId Source resource pool identifier.
+ * @param amount Non-negative integer amount requested to transfer.
+ * @param options Optional target pool, ratio, strictness, and max-cap overrides.
+ * @returns Updated state with exact `drained`, `credited`, and `success` counts.
+ */
+export function transferResourcePoolCharge(
+  state: GameState,
+  sourceId: EntityId,
+  recipientId: EntityId,
+  poolId: string,
+  amount: number,
+  options?: {
+    readonly recipientPoolId?: string | undefined;
+    readonly transferRatio?: number | undefined;
+    readonly requireFullAmount?: boolean | undefined;
+    readonly allowExceedMax?: boolean | undefined;
+  }
+): { readonly state: GameState; readonly drained: number; readonly credited: number; readonly success: boolean } {
+  const reqAmount = Math.max(0, Math.floor(amount));
+  if (reqAmount === 0) {
+    return { state, drained: 0, credited: 0, success: true };
+  }
+  const srcResolved = resolveResourcePoolEntry(state, sourceId, poolId);
+  if (!srcResolved) {
+    return { state, drained: 0, credited: 0, success: false };
+  }
+  if (options?.requireFullAmount === true && srcResolved.entry.current < reqAmount) {
+    return { state, drained: 0, credited: 0, success: false };
+  }
+  const drainRes = adjustResourcePoolCharge(state, sourceId, poolId, -reqAmount);
+  const drained = Math.max(0, -drainRes.appliedDelta);
+  if (drained === 0) {
+    return { state, drained: 0, credited: 0, success: false };
+  }
+  const ratio = Math.max(0, options?.transferRatio ?? 1);
+  const creditAmount = Math.floor(drained * ratio);
+  if (creditAmount <= 0 || recipientId === sourceId) {
+    return { state: drainRes.state, drained, credited: 0, success: true };
+  }
+  const destPoolId = options?.recipientPoolId ?? poolId;
+  const creditRes = adjustResourcePoolCharge(drainRes.state, recipientId, destPoolId, creditAmount, {
+    ...(options?.allowExceedMax !== undefined ? { allowExceedMax: options.allowExceedMax } : {})
+  });
+  return {
+    state: creditRes.state,
+    drained,
+    credited: Math.max(0, creditRes.appliedDelta),
+    success: true
+  };
+}
+
+/**
  * Refreshes all resource pools on an entity matching the specified refresh cycle.
  * `'daily'` pools refresh strictly once per calendar-day rollover (`currentDay > lastRefreshedDay`)
  * rather than on every `'rest_8h'` cycle.

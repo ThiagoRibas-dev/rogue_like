@@ -1,0 +1,19 @@
+{
+  "knockdown_power": {
+    "id": "knockdown_power",
+    "name": "Knockdown Power",
+    "sourceOrigin": "non_srd",
+    "isFighterBonusFeat": false,
+    "featCategory": "metapsionic",
+    "prerequisites": {
+      "type": "min_manifester_level",
+      "minManifesterLevel": 1
+    },
+    "description": "** To use this teat, you must expend your psionic focus. Knockdown Power knocks any creature caught in its area prone if the target",
+    "metapsionicDescriptor": {
+      "ppFee": 2,
+      "focusCost": 1,
+      "proneOnDamage": true
+    }
+  }
+}

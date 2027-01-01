@@ -25,7 +25,20 @@
     "healDieSides": 12,
     "baseDurationRounds": 0,
     "durationPerMlRounds": 10,
-    "modifiers": [],
+    "modifiers": [
+      {
+        "id": "pfe_ac",
+        "target": "ac",
+        "value": 2,
+        "type": "deflection"
+      },
+      {
+        "id": "pfe_save",
+        "target": "save_all",
+        "value": 2,
+        "type": "resistance"
+      }
+    ],
     "grantedTags": [
       "effect:ward_alignment_hedge"
     ],

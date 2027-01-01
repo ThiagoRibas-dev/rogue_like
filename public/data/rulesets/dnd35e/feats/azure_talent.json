@@ -1,0 +1,36 @@
+{
+  "azure_talent": {
+    "id": "azure_talent",
+    "name": "Azure Talent",
+    "sourceOrigin": "non_srd",
+    "isFighterBonusFeat": false,
+    "featCategory": "incarnum",
+    "prerequisites": {
+      "type": "is_psionic_creature"
+    },
+    "description": "** Once per day, you can invest essentia into this feat. You gain bonus power points equal to twice the invested essentia. Once the",
+    "essentiaPoolBonus": 1,
+    "essentiaReceptacle": {
+      "receptacleId": "feat:azure_talent",
+      "label": "Azure Talent (+2 PP/essentia)",
+      "lockUntilRest": true,
+      "capacityBonus": 0,
+      "perPointModifiers": [
+        {
+          "id": "azure_talent_pp",
+          "target": "resource_pool_max:power_points",
+          "value": 0,
+          "type": "untyped",
+          "valueFormula": {
+            "kind": "allocated_points",
+            "poolId": "essentia",
+            "receptacleId": "feat:azure_talent",
+            "multiplier": 2,
+            "flatOffset": 0
+          }
+        }
+      ],
+      "perPointTags": []
+    }
+  }
+}

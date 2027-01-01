@@ -1,0 +1,38 @@
+{
+  "githzerai_link": {
+    "id": "githzerai_link",
+    "name": "Githzerai Link",
+    "sourceOrigin": "non_srd",
+    "isFighterBonusFeat": false,
+    "featCategory": "psionic",
+    "prerequisites": {
+      "type": "and",
+      "children": [
+        {
+          "type": "is_psionic_creature"
+        },
+        {
+          "type": "race_in",
+          "allowedRaces": [
+            "githzerai"
+          ]
+        }
+      ]
+    },
+    "description": "** You can expend one or more of your daily uses or the psionic daze psi-like ability granted by your githzerai heritage to instead",
+    "effectBundle": {
+      "bundleId": "feat_githzerai_link",
+      "name": "Githzerai Link",
+      "category": "feat",
+      "usageMode": "passive",
+      "plaGrants": [
+        {
+          "powerId": "mindlink",
+          "usesPerDay": 1,
+          "manifesterLevelSource": "half_hd",
+          "scalingAbility": "cha"
+        }
+      ]
+    }
+  }
+}

@@ -31,7 +31,7 @@
             },
             {
               "id": "protective_ward_saves",
-              "target": "all_saves",
+              "target": "save_all",
               "value": 2,
               "type": "sacred"
             }

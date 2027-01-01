@@ -1,0 +1,18 @@
+{
+  "dazzling_energy": {
+    "id": "dazzling_energy",
+    "name": "Dazzling Energy",
+    "sourceOrigin": "non_srd",
+    "isFighterBonusFeat": false,
+    "featCategory": "psionic",
+    "prerequisites": {
+      "type": "is_psionic_creature"
+    },
+    "description": "**When you manifest an energy power that specifies a single target in conjunction with your chosen energy (cold, electricity, fire,",
+    "psionicFocusRider": {
+      "trigger": "on_manifest_power",
+      "focusCost": 1,
+      "dazzleRoundsOnEnergyPower": 1
+    }
+  }
+}

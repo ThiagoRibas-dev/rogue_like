@@ -1,0 +1,38 @@
+{
+  "githzerai_knock": {
+    "id": "githzerai_knock",
+    "name": "Githzerai Knock",
+    "sourceOrigin": "non_srd",
+    "isFighterBonusFeat": false,
+    "featCategory": "psionic",
+    "prerequisites": {
+      "type": "and",
+      "children": [
+        {
+          "type": "is_psionic_creature"
+        },
+        {
+          "type": "race_in",
+          "allowedRaces": [
+            "githzerai"
+          ]
+        }
+      ]
+    },
+    "description": "** You can expend one or more of your daily uses of the concussion blast psi-like ability granted by your githzerai heritage to",
+    "effectBundle": {
+      "bundleId": "feat_githzerai_knock",
+      "name": "Githzerai Knock",
+      "category": "feat",
+      "usageMode": "passive",
+      "plaGrants": [
+        {
+          "powerId": "knock_psionic",
+          "usesPerDay": 1,
+          "manifesterLevelSource": "half_hd",
+          "scalingAbility": "cha"
+        }
+      ]
+    }
+  }
+}

@@ -5,10 +5,68 @@
 
 import { computeAbilityModifier, computeEffectiveAbilityScore } from '../abilities.ts';
 import { DND35E_PSIONICS_KEY } from '../constants/protocol_keys.constants.ts';
+import { parseParameterizedFeatId } from '../effect_bundle.ts';
 import { aggregateProgressionChassis } from '../progression.ts';
 import { computeEffectiveSubsystemClassLevel } from '../progression/prestige_advancement.ts';
-import type { AbilityId, DnD35EntityData } from '../types/dnd35e.types.ts';
+import type { AbilityId, DnD35ActorPsiLikeAbilityEntry, DnD35EntityData } from '../types/dnd35e.types.ts';
 import type { DnD35PsionicPowerDefinition, DnD35SystemContent } from '../types/dnd35e_system.types.ts';
+
+/**
+ * Resolves the canonical `ResourcePoolComponent` key (`'pla:<sharedPoolId | powerId>'`) backing a PLA entry.
+ */
+export function resolvePlaResourcePoolId(entry: {
+  readonly powerId: string;
+  readonly sharedPoolId?: string | undefined;
+}): string {
+  return `${DND35E_PSIONICS_KEY.PsiLikeAbilityPoolPrefix}${entry.sharedPoolId ?? entry.powerId}`;
+}
+
+/**
+ * Collects all effective Psi-Like Abilities granted to an actor across `dndData.psiLikeAbilities`
+ * (races/templates) and active feat `effectBundle.plaGrants` (`[Host]`, `[Psionic, Racial]`,
+ * `illithid_legacy`, `wild_talent_*`), honoring `minHd` and `suppressedBundleIds`.
+ */
+export function collectActorPsiLikeAbilities(
+  dndData: Partial<DnD35EntityData>,
+  sysContent?: Partial<Pick<DnD35SystemContent, 'feats' | 'psionicPowers'>> | null
+): ReadonlyArray<DnD35ActorPsiLikeAbilityEntry> {
+  const tracks = dndData.tracks ?? [];
+  const totalHd = Math.max(1, aggregateProgressionChassis(tracks, 0, dndData.levelAdjustment ?? 0).totalHD);
+  const suppressed = dndData.suppressedBundleIds ?? [];
+  const plaMap = new Map<string, DnD35ActorPsiLikeAbilityEntry>();
+
+  for (const existing of dndData.psiLikeAbilities ?? []) {
+    plaMap.set(existing.powerId, existing);
+  }
+
+  if (sysContent?.feats) {
+    for (const rawFeatId of dndData.feats ?? []) {
+      const { baseFeatId } = parseParameterizedFeatId(rawFeatId);
+      if (suppressed.includes(rawFeatId) || suppressed.includes(baseFeatId)) continue;
+      const featDef = sysContent.feats[rawFeatId] ?? sysContent.feats[baseFeatId];
+      const grants = featDef?.effectBundle?.plaGrants;
+      if (!featDef || !grants || grants.length === 0) continue;
+      for (const grant of grants) {
+        if (grant.minHd !== undefined && totalHd < grant.minHd) continue;
+        if (sysContent.psionicPowers && !sysContent.psionicPowers[grant.powerId]) continue;
+        const prev = plaMap.get(grant.powerId);
+        const sharedPoolId = grant.sharedPoolId ?? prev?.sharedPoolId;
+        const fixedManifesterLevel = grant.fixedManifesterLevel ?? prev?.fixedManifesterLevel;
+        plaMap.set(grant.powerId, {
+          powerId: grant.powerId,
+          usesPerDay: prev ? Math.max(prev.usesPerDay, grant.usesPerDay) : grant.usesPerDay,
+          ...(sharedPoolId !== undefined ? { sharedPoolId } : {}),
+          manifesterLevelSource: grant.manifesterLevelSource,
+          ...(fixedManifesterLevel !== undefined ? { fixedManifesterLevel } : {}),
+          scalingAbility: grant.scalingAbility,
+          sourceId: featDef.id
+        });
+      }
+    }
+  }
+
+  return Array.from(plaMap.values());
+}
 
 function lookupNumericAtLevel(matrix: Readonly<Record<string, number>>, lvl: number): number {
   let best = -1;
@@ -112,6 +170,58 @@ export function computeActorPsionicsSummary(
     overallManifesterLevel,
     manifesterLevelByClassList
   };
+}
+
+/**
+ * Computes the highest psionic power level an actor can currently learn from their manifesting
+ * class tracks (including PrC `'psionics'` advancement), returning `0` when non-manifesting.
+ */
+export function computeActorHighestManifestablePowerLevel(
+  dndData: {
+    readonly tracks?: ReadonlyArray<{ readonly trackId: string; readonly levels: number }> | undefined;
+    readonly levelHistory?: DnD35EntityData['levelHistory'] | undefined;
+  },
+  sysContent?: Pick<DnD35SystemContent, 'classes'> | null
+): number {
+  if (!sysContent?.classes) return 0;
+  let highest = 0;
+  const tracks = dndData.tracks ?? [];
+  for (const track of tracks) {
+    if (track.levels <= 0) continue;
+    const cls = sysContent.classes[track.trackId];
+    const ppProfile = cls?.psionicProfile;
+    if (!cls || !ppProfile) continue;
+    const effClassLevel = computeEffectiveSubsystemClassLevel(
+      tracks,
+      cls,
+      sysContent.classes,
+      dndData.levelHistory,
+      'psionics'
+    );
+    const maxAtLvl = lookupNumericAtLevel(ppProfile.maxPowerLevelByClassLevel, effClassLevel);
+    if (maxAtLvl > highest) highest = maxAtLvl;
+  }
+  return highest;
+}
+
+/**
+ * Computes the maximum power level eligible for a `grantsPsionicPowerSelection` feat
+ * (honoring both absolute `maxPowerLevel` and `maxPowerLevelOffsetFromHighestKnown`).
+ * Returns `undefined` if unbounded, or a number (`<= 0` means no power is eligible).
+ */
+export function computeMaxAllowedBonusPowerLevel(
+  selection: {
+    readonly maxPowerLevel?: number | undefined;
+    readonly maxPowerLevelOffsetFromHighestKnown?: number | undefined;
+  },
+  highestManifestablePowerLevel: number
+): number | undefined {
+  let cap: number | undefined = selection.maxPowerLevel;
+  if (selection.maxPowerLevelOffsetFromHighestKnown !== undefined) {
+    const offsetCap = highestManifestablePowerLevel + selection.maxPowerLevelOffsetFromHighestKnown;
+    cap = cap === undefined ? offsetCap : Math.min(cap, offsetCap);
+  }
+  return cap;
 }
 
 /** Resolved manifesting class track metadata for a specific power manifestation. */
@@ -338,17 +448,18 @@ export interface ResolvedPsionicPowerScale {
  */
 export function computeActorManifesterLevel(
   dndData: Partial<DnD35EntityData>,
-  sysContent?: Pick<DnD35SystemContent, 'classes'> | null
+  sysContent?: Partial<Pick<DnD35SystemContent, 'classes' | 'feats' | 'psionicPowers'>> | null
 ): number {
   const tracks = dndData.tracks ?? [];
   const totalHd = aggregateProgressionChassis(tracks, 0, dndData.levelAdjustment ?? 0).totalHD;
-  const summary = computeActorPsionicsSummary(dndData, sysContent);
+  const summary = computeActorPsionicsSummary(dndData, sysContent?.classes ? { classes: sysContent.classes } : null);
   const explicitMlPool = Math.max(0, dndData.scalingPools?.[DND35E_PSIONICS_KEY.ManifesterLevelPoolId] ?? 0);
-  const hasPla = (dndData.psiLikeAbilities?.length ?? 0) > 0;
-  if (summary.overallManifesterLevel <= 0 && explicitMlPool <= 0 && !hasPla) {
+  const hasPla = collectActorPsiLikeAbilities(dndData, sysContent).length > 0;
+  const hasInnateKnown = (dndData.knownPsionicPowersByClass?.innate?.length ?? 0) > 0;
+  if (summary.overallManifesterLevel <= 0 && explicitMlPool <= 0 && !hasPla && !hasInnateKnown) {
     return 0;
   }
-  return Math.max(1, summary.overallManifesterLevel, explicitMlPool, hasPla ? totalHd : 0);
+  return Math.max(1, summary.overallManifesterLevel, explicitMlPool, hasPla ? totalHd : 0, hasInnateKnown ? 1 : 0);
 }
 
 /**
@@ -373,13 +484,25 @@ export function resolvePsionicPowerScale(
 ): ResolvedPsionicPowerScale {
   const tracks = dndData.tracks ?? [];
   const totalHd = Math.max(1, aggregateProgressionChassis(tracks, 0, dndData.levelAdjustment ?? 0).totalHD);
-  const plaEntry = dndData.psiLikeAbilities?.find((p) => p.powerId === powerDef.id);
+  const plaList = collectActorPsiLikeAbilities(
+    dndData,
+    options?.sysContent as Partial<Pick<DnD35SystemContent, 'feats' | 'psionicPowers'>> | null | undefined
+  );
+  const plaEntry = plaList.find((p) => p.powerId === powerDef.id);
   const isPla = options?.isPsiLikeAbility ?? false;
   const resolvedTrack = !isPla
     ? resolvePowerManifestingClassTrack(dndData, powerDef, options?.sysContent, options?.manifestingClassId)
     : undefined;
+  const plaMl =
+    plaEntry?.manifesterLevelSource === 'fixed'
+      ? Math.max(1, plaEntry.fixedManifesterLevel ?? 1)
+      : plaEntry?.manifesterLevelSource === 'half_hd'
+        ? Math.max(1, Math.floor(totalHd / 2))
+        : plaEntry?.manifesterLevelSource === 'class_level'
+          ? Math.max(1, computeActorManifesterLevel(dndData, options?.sysContent))
+          : totalHd;
   const actorMl = isPla
-    ? totalHd
+    ? plaMl
     : resolvedTrack && resolvedTrack.manifesterLevel > 0
       ? resolvedTrack.manifesterLevel
       : computeActorManifesterLevel(dndData, options?.sysContent);

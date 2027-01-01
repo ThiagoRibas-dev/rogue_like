@@ -1,0 +1,31 @@
+{
+  "illithid_extraction": {
+    "id": "illithid_extraction",
+    "name": "Illithid Extraction",
+    "sourceOrigin": "non_srd",
+    "isFighterBonusFeat": false,
+    "featCategory": "psionic",
+    "prerequisites": {
+      "type": "has_feat",
+      "featId": "illithid_grapple"
+    },
+    "description": "** You have fully embraced your illithid heritage and have developed a taste for the brains of other living creatures. You can",
+    "modifiers": [
+      {
+        "id": "illithid_ext_dmg",
+        "target": "strike_damage",
+        "value": 2,
+        "type": "untyped"
+      }
+    ],
+    "effectBundle": {
+      "bundleId": "feat_illithid_extraction",
+      "name": "Illithid Extraction",
+      "category": "feat",
+      "usageMode": "passive",
+      "grantedTags": [
+        "illithid_heritage"
+      ]
+    }
+  }
+}

@@ -18,6 +18,10 @@ import {
   countBaseFeatOccurrences
 } from '../../../../rulesets/dnd35e/combat/initiator.ts';
 import { getCanonicalBaseWeapons } from '../../../../rulesets/dnd35e/equipment_physics.ts';
+import {
+  computeActorHighestManifestablePowerLevel,
+  computeMaxAllowedBonusPowerLevel
+} from '../../../../rulesets/dnd35e/magic/psionics_scaling.ts';
 import { evaluatePrerequisiteAST, type PrerequisiteEvalContext } from '../../../../rulesets/dnd35e/prerequisites.ts';
 import {
   type DnD35FeatDefinition,
@@ -150,8 +154,17 @@ export function getFeatTargetOptions(
     return CANONICAL_SPECIAL_ATTACKS;
   }
   if (tCat === 'class') {
+    const allFeatMods = [...(feat.modifiers ?? []), ...(feat.effectBundle?.modifiers ?? [])];
+    const targetsManifester = allFeatMods.some((m) => m.target === 'manifester_level');
+    const targetsCaster = allFeatMods.some((m) => m.target === 'caster_level');
     return Object.values(sys.classes ?? {})
-      .filter((c) => c.castingMode !== 'none' && c.castingTradition !== 'none')
+      .filter((c) => {
+        const isCaster = c.castingMode !== 'none' && c.castingTradition !== 'none';
+        const isManifester = c.psionicProfile !== undefined;
+        if (targetsManifester && !targetsCaster) return isManifester;
+        if (targetsCaster && !targetsManifester) return isCaster;
+        return isCaster || isManifester;
+      })
       .map((c) => c.id);
   }
   if (tCat === 'metamagic_feat') {
@@ -186,6 +199,22 @@ export function getFeatTargetOptions(
     return Object.values(sys.soulmelds ?? {})
       .sort((a, b) => a.name.localeCompare(b.name))
       .map((m) => m.id);
+  }
+  if (tCat === 'power') {
+    const selection = feat.grantsPsionicPowerSelection;
+    let maxAllowedLevel: number | undefined;
+    if (selection) {
+      const simulatedTracks = Object.entries(prereqCtx?.classLevels ?? {}).map(([trackId, levels]) => ({
+        trackId,
+        levels
+      }));
+      const highestManifestable = computeActorHighestManifestablePowerLevel({ tracks: simulatedTracks }, sys);
+      maxAllowedLevel = computeMaxAllowedBonusPowerLevel(selection, highestManifestable);
+    }
+    return Object.values(sys.psionicPowers ?? {})
+      .filter((p) => maxAllowedLevel === undefined || p.level <= maxAllowedLevel)
+      .sort((a, b) => a.level - b.level || a.name.localeCompare(b.name))
+      .map((p) => p.id);
   }
   if (repeatable?.allowedTargets && repeatable.allowedTargets.length > 0) {
     return repeatable.allowedTargets;

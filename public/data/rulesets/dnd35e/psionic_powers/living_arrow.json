@@ -25,7 +25,30 @@
     "healDieSides": 12,
     "baseDurationRounds": 0,
     "durationPerMlRounds": 1,
-    "modifiers": [],
+    "modifiers": [
+      {
+        "id": "living_arrow_atk",
+        "target": "attack",
+        "value": 2,
+        "type": "enhancement",
+        "condition": {
+          "effectTagsAny": [
+            "ranged"
+          ]
+        }
+      },
+      {
+        "id": "living_arrow_dmg",
+        "target": "damage",
+        "value": 2,
+        "type": "enhancement",
+        "condition": {
+          "effectTagsAny": [
+            "ranged"
+          ]
+        }
+      }
+    ],
     "grantedTags": [
       "effect:living_arrow",
       "discipline:metacreativity"

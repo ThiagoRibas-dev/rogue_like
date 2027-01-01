@@ -18,7 +18,7 @@
     "saveEffect": "negates",
     "allowsPowerResistance": true,
     "scalingAbility": "cha",
-    "appliesStatusId": "forced_flee",
+    "appliesStatusId": "frightened",
     "baseDurationRounds": 0,
     "durationPerMlRounds": 600,
     "modifiers": [

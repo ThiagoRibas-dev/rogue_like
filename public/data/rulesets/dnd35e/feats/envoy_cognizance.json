@@ -1,0 +1,28 @@
+{
+  "envoy_cognizance": {
+    "id": "envoy_cognizance",
+    "name": "Envoy Cognizance",
+    "sourceOrigin": "non_srd",
+    "isFighterBonusFeat": false,
+    "featCategory": "psionic",
+    "prerequisites": {
+      "type": "has_feat",
+      "featId": "elemental_envoy"
+    },
+    "description": "** Because you have chosen to replace your psicrystal with an elemental steward —either an emberling (fire), a geodite (sonic),",
+    "modifiers": [
+      {
+        "id": "envoy_cog_spot",
+        "target": "skill:spot",
+        "value": 2,
+        "type": "competence"
+      },
+      {
+        "id": "envoy_cog_listen",
+        "target": "skill:listen",
+        "value": 2,
+        "type": "competence"
+      }
+    ]
+  }
+}

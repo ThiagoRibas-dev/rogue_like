@@ -1,0 +1,23 @@
+{
+  "mental_resistance": {
+    "id": "mental_resistance",
+    "name": "Mental Resistance",
+    "sourceOrigin": "non_srd",
+    "isFighterBonusFeat": false,
+    "featCategory": "general",
+    "prerequisites": {
+      "type": "min_ability",
+      "ability": "wis",
+      "minScore": 13
+    },
+    "description": "Gain a +3 bonus on saves against mind-affecting spells and powers (XPH p. 48).",
+    "modifiers": [
+      {
+        "id": "mental_res_will",
+        "target": "save:will",
+        "value": 3,
+        "type": "untyped"
+      }
+    ]
+  }
+}

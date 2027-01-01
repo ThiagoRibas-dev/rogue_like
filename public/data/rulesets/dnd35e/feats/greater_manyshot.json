@@ -1,0 +1,37 @@
+{
+  "greater_manyshot": {
+    "id": "greater_manyshot",
+    "name": "Greater Manyshot",
+    "sourceOrigin": "non_srd",
+    "isFighterBonusFeat": true,
+    "featCategory": "combat",
+    "prerequisites": {
+      "type": "and",
+      "children": [
+        {
+          "type": "min_ability",
+          "ability": "dex",
+          "minScore": 17
+        },
+        {
+          "type": "min_bab",
+          "minBab": 6
+        }
+      ]
+    },
+    "description": "Fire multiple arrows independently as a standard action with precision damage on each (XPH p. 47).",
+    "modifiers": [
+      {
+        "id": "gt_manyshot_ratk",
+        "target": "attack",
+        "value": 1,
+        "type": "circumstance",
+        "condition": {
+          "effectTagsAny": [
+            "ranged"
+          ]
+        }
+      }
+    ]
+  }
+}

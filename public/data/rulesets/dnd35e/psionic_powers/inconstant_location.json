@@ -50,7 +50,16 @@
       "xpCostPerStep": 0,
       "summaryText": "For every additional power point you spend, the duration of this power is extended for 1 round."
     },
-    "effectUnits": [],
+    "effectUnits": [
+      {
+        "unitId": "inconstant_location_transit",
+        "type": "planar_transit",
+        "targetRole": "caster",
+        "transitKind": "blink",
+        "maxRangeFt": 30,
+        "endsCasterTurnAfterTransit": false
+      }
+    ],
     "description": "You transport yourself around the battlefield, making it hard for your enemies to pin you down. At the beginning of your turn, as a swift action, you can teleport yourself to any other space to which you have line of sight, so long as that space is no farther than you could move in normal move action. (A swift action i..."
   }
 }

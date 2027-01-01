@@ -1,0 +1,35 @@
+{
+  "lurk_augment_ranged": {
+    "id": "lurk_augment_ranged",
+    "name": "Lurk Augment Ranged",
+    "sourceOrigin": "non_srd",
+    "isFighterBonusFeat": false,
+    "featCategory": "psionic",
+    "prerequisites": {
+      "type": "and",
+      "children": [
+        {
+          "type": "is_psionic_creature"
+        },
+        {
+          "type": "has_tag",
+          "tag": "feature:lurk_augment"
+        }
+      ]
+    },
+    "description": "** You can apply the following lurk augments to your ranged attack: Additional sneak attack, solid strike, ignore concealment, mental",
+    "modifiers": [
+      {
+        "id": "lurk_aug_ranged_atk",
+        "target": "attack",
+        "value": 1,
+        "type": "circumstance",
+        "condition": {
+          "effectTagsAny": [
+            "ranged"
+          ]
+        }
+      }
+    ]
+  }
+}

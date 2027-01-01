@@ -1352,6 +1352,7 @@ function applySingleSpellUnit(
     case 'grant_ally_action':
     case 'cleanse_conditions':
     case 'ally_immediate_attack_or_move':
+    case 'resource_pool_delta':
       return applySpecialSpellUnit({
         state: runningState,
         casterId,

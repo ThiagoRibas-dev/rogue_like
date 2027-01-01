@@ -475,6 +475,8 @@ export function resolveFeatEffectBundle(featDef: DnD35FeatDefinition, targetId?:
         classLevelStackingOverrides: featDef.classLevelStackingOverrides ?? [],
         reactiveTriggers: [],
         rollSubstitutions: [],
+        plaGrants: [],
+        additionalManifestedWeaponForms: [],
         ...(featDef.essentiaPoolBonus !== undefined ? { essentiaPoolBonus: featDef.essentiaPoolBonus } : {}),
         ...(featDef.essentiaPoolBonusIfMeldshaper !== undefined
           ? { essentiaPoolBonusIfMeldshaper: featDef.essentiaPoolBonusIfMeldshaper }
@@ -551,6 +553,12 @@ export function resolveFeatEffectBundle(featDef: DnD35FeatDefinition, targetId?:
             ...(mod.condition ?? {}),
             effectTagsAll
           }
+        };
+      }
+      if (mod.target === 'manifester_level') {
+        return {
+          ...mod,
+          target: `manifester_level:${targetId}`
         };
       }
     } else if (isWeaponTargeted) {

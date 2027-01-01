@@ -48,7 +48,16 @@
       "xpCostPerStep": 0,
       "summaryText": "If you spend 4 additional power points, you can manifest this power as a move action."
     },
-    "effectUnits": [],
+    "effectUnits": [
+      {
+        "unitId": "dimension_slide_transit",
+        "type": "planar_transit",
+        "targetRole": "caster",
+        "transitKind": "short_range_teleport",
+        "maxRangeFt": 60,
+        "endsCasterTurnAfterTransit": false
+      }
+    ],
     "description": "You instantly transfer yourself from your current location to any other spot within range to which you have line of sight."
   }
 }

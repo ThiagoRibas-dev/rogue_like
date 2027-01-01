@@ -1,0 +1,27 @@
+{
+  "strength_of_two": {
+    "id": "strength_of_two",
+    "name": "Strength Of Two",
+    "sourceOrigin": "non_srd",
+    "isFighterBonusFeat": false,
+    "featCategory": "psionic",
+    "description": "** As long as you are psionically focused and possess at least 1 power point, you receive a +1 insight bonus on Will saves. As an",
+    "modifiers": [
+      {
+        "id": "strength_of_two_will",
+        "target": "save:will",
+        "value": 2,
+        "type": "morale"
+      }
+    ],
+    "effectBundle": {
+      "bundleId": "feat_strength_of_two",
+      "name": "Strength of Two",
+      "category": "feat",
+      "usageMode": "passive",
+      "grantedTags": [
+        "host_feat"
+      ]
+    }
+  }
+}

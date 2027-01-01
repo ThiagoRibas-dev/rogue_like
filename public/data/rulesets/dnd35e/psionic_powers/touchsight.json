@@ -29,7 +29,7 @@
     "modifiers": [
       {
         "id": "touchsight_touchsight_radius",
-        "target": "blindsight_ft",
+        "target": "sense_range:blindsight",
         "value": 60,
         "type": "untyped"
       }

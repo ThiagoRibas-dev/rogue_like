@@ -1,0 +1,38 @@
+{
+  "dromite_ray": {
+    "id": "dromite_ray",
+    "name": "Dromite Ray",
+    "sourceOrigin": "non_srd",
+    "isFighterBonusFeat": false,
+    "featCategory": "psionic",
+    "prerequisites": {
+      "type": "and",
+      "children": [
+        {
+          "type": "is_psionic_creature"
+        },
+        {
+          "type": "race_in",
+          "allowedRaces": [
+            "dromite"
+          ]
+        }
+      ]
+    },
+    "description": "** You can use the energy ray granted by your dromite heritage two more times per day.",
+    "effectBundle": {
+      "bundleId": "feat_dromite_ray",
+      "name": "Dromite Ray",
+      "category": "feat",
+      "usageMode": "passive",
+      "plaGrants": [
+        {
+          "powerId": "energy_ray",
+          "usesPerDay": 2,
+          "manifesterLevelSource": "half_hd",
+          "scalingAbility": "cha"
+        }
+      ]
+    }
+  }
+}

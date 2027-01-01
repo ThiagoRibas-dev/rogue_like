@@ -1,0 +1,19 @@
+{
+  "widen_power": {
+    "id": "widen_power",
+    "name": "Widen Power",
+    "sourceOrigin": "non_srd",
+    "isFighterBonusFeat": false,
+    "featCategory": "metapsionic",
+    "prerequisites": {
+      "type": "min_manifester_level",
+      "minManifesterLevel": 1
+    },
+    "description": "Expend psionic focus and +4 PP to double the burst, emanation, or spread area of a power (XPH p. 52).",
+    "metapsionicDescriptor": {
+      "ppFee": 4,
+      "focusCost": 1,
+      "areaMultiplier": 2
+    }
+  }
+}

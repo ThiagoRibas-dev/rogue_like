@@ -1,0 +1,32 @@
+{
+  "elan_resistance_enhanced": {
+    "id": "elan_resistance_enhanced",
+    "name": "Elan Resistance Enhanced",
+    "sourceOrigin": "non_srd",
+    "isFighterBonusFeat": false,
+    "featCategory": "psionic",
+    "prerequisites": {
+      "type": "and",
+      "children": [
+        {
+          "type": "is_psionic_creature"
+        },
+        {
+          "type": "race_in",
+          "allowedRaces": [
+            "elan"
+          ]
+        }
+      ]
+    },
+    "description": "** As an immediate action, you can spend 1 power point to gain a +6 racial bonus on saving throws until the beginning of your next",
+    "modifiers": [
+      {
+        "id": "elan_resist_save",
+        "target": "save_all",
+        "value": 2,
+        "type": "racial"
+      }
+    ]
+  }
+}

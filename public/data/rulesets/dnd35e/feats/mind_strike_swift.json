@@ -1,0 +1,34 @@
+{
+  "mind_strike_swift": {
+    "id": "mind_strike_swift",
+    "name": "Mind Strike Swift",
+    "sourceOrigin": "non_srd",
+    "isFighterBonusFeat": false,
+    "featCategory": "psionic",
+    "prerequisites": {
+      "type": "and",
+      "children": [
+        {
+          "type": "is_psionic_creature"
+        },
+        {
+          "type": "has_tag",
+          "tag": "feature:psychic_strike"
+        }
+      ]
+    },
+    "description": "** Once per day, you can charge your mind blade with a psychic strike as a swift action.",
+    "poolActionCostOverrides": [
+      {
+        "id": "mind_strike_swift_action",
+        "targetPoolTagsAny": [
+          "psychic_strike"
+        ],
+        "targetPoolActionKindsAny": [
+          "manifest_weapon_action"
+        ],
+        "overrideActionCost": "swift"
+      }
+    ]
+  }
+}

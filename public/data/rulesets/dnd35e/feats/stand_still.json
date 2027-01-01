@@ -1,0 +1,28 @@
+{
+  "stand_still": {
+    "id": "stand_still",
+    "name": "Stand Still",
+    "sourceOrigin": "non_srd",
+    "isFighterBonusFeat": true,
+    "featCategory": "combat",
+    "prerequisites": {
+      "type": "min_ability",
+      "ability": "str",
+      "minScore": 13
+    },
+    "description": "Halt an opponent moving through your threatened area on a failed Reflex save (XPH p. 51).",
+    "modifiers": [
+      {
+        "id": "stand_still_aoo",
+        "target": "attack",
+        "value": 2,
+        "type": "circumstance",
+        "condition": {
+          "effectTagsAny": [
+            "attack:aoo"
+          ]
+        }
+      }
+    ]
+  }
+}

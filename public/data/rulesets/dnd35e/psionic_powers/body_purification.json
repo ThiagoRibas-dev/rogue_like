@@ -49,7 +49,16 @@
       "xpCostPerStep": 0,
       "summaryText": "For every additional power point you spend, this power heals 1 additional point of damage to the same ability score."
     },
-    "effectUnits": [],
+    "effectUnits": [
+      {
+        "unitId": "body_purification_cleanse",
+        "type": "cleanse_conditions",
+        "targetRole": "caster",
+        "maxCount": 2,
+        "includeConditions": true,
+        "includeDebuffStatuses": true
+      }
+    ],
     "description": "You restore up to 2 points of damage to a single ability score. You cannot use body purification to heal ability drain."
   }
 }

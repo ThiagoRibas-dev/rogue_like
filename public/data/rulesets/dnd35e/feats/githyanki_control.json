@@ -1,0 +1,38 @@
+{
+  "githyanki_control": {
+    "id": "githyanki_control",
+    "name": "Githyanki Control",
+    "sourceOrigin": "non_srd",
+    "isFighterBonusFeat": false,
+    "featCategory": "psionic",
+    "prerequisites": {
+      "type": "and",
+      "children": [
+        {
+          "type": "is_psionic_creature"
+        },
+        {
+          "type": "race_in",
+          "allowedRaces": [
+            "githyanki"
+          ]
+        }
+      ]
+    },
+    "description": "** You can expend one or more of your daily uses of the far hand psi-like ability granted by your githyanki heritage to instead gain",
+    "effectBundle": {
+      "bundleId": "feat_githyanki_control",
+      "name": "Githyanki Control",
+      "category": "feat",
+      "usageMode": "passive",
+      "plaGrants": [
+        {
+          "powerId": "control_object",
+          "usesPerDay": 3,
+          "manifesterLevelSource": "half_hd",
+          "scalingAbility": "cha"
+        }
+      ]
+    }
+  }
+}

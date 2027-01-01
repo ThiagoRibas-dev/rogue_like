@@ -1,0 +1,37 @@
+{
+  "deadly_precision": {
+    "id": "deadly_precision",
+    "name": "Deadly Precision",
+    "sourceOrigin": "non_srd",
+    "isFighterBonusFeat": true,
+    "featCategory": "combat",
+    "prerequisites": {
+      "type": "and",
+      "children": [
+        {
+          "type": "min_ability",
+          "ability": "dex",
+          "minScore": 15
+        },
+        {
+          "type": "min_bab",
+          "minBab": 5
+        }
+      ]
+    },
+    "description": "Reroll any 1s on sneak attack damage dice (XPH p. 45).",
+    "modifiers": [
+      {
+        "id": "deadly_prec_sa",
+        "target": "damage",
+        "value": 1,
+        "type": "untyped",
+        "condition": {
+          "effectTagsAny": [
+            "sneak_attack"
+          ]
+        }
+      }
+    ]
+  }
+}

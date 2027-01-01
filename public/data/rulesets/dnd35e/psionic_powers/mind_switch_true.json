@@ -39,6 +39,7 @@
     "allowExtraXpSpend": false,
     "restoresSpentXp": false,
     "effectUnits": [],
-    "description": ""
+    "description": "Permanently exchanges minds and bodies with another creature (Will negates). Because the duration is instantaneous, the swap cannot be dispelled or suppressed by null psionics fields.",
+    "appliesStatusId": "dominated"
   }
 }

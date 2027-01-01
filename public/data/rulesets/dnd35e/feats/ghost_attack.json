@@ -1,0 +1,27 @@
+{
+  "ghost_attack": {
+    "id": "ghost_attack",
+    "name": "Ghost Attack",
+    "sourceOrigin": "non_srd",
+    "isFighterBonusFeat": true,
+    "featCategory": "psionic",
+    "prerequisites": {
+      "type": "and",
+      "children": [
+        {
+          "type": "is_psionic_creature"
+        },
+        {
+          "type": "min_bab",
+          "minBab": 3
+        }
+      ]
+    },
+    "description": "Expend psionic focus to bypass incorporeal miss chance for one attack (XPH p. 47).",
+    "psionicFocusRider": {
+      "trigger": "on_weapon_strike",
+      "focusCost": 1,
+      "bypassIncorporealMissChance": true
+    }
+  }
+}

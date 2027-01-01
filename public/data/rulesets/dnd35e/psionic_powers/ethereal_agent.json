@@ -28,6 +28,15 @@
       "effect:sense_ethereal_scout",
       "effect:planar_ethereal"
     ],
-    "description": "You create an ethereal psionic sensor, vaguely humanoid and ominous in stature, that relays visual information. You can summon an ethereal agent at any point you can see."
+    "description": "You create an ethereal psionic sensor, vaguely humanoid and ominous in stature, that relays visual information. You can summon an ethereal agent at any point you can see.",
+    "effectUnits": [
+      {
+        "unitId": "ethereal_agent_query",
+        "type": "information_query",
+        "targetRole": "primary_target",
+        "queryKind": "remote_perception",
+        "rangeFt": 200
+      }
+    ]
   }
 }

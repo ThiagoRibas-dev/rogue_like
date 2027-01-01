@@ -1,0 +1,28 @@
+{
+  "practiced_manifester": {
+    "id": "practiced_manifester",
+    "name": "Practiced Manifester",
+    "sourceOrigin": "non_srd",
+    "isFighterBonusFeat": false,
+    "featCategory": "psionic",
+    "repeatable": {
+      "mode": "targeted",
+      "targetCategory": "class"
+    },
+    "prerequisites": {
+      "type": "min_skill_ranks",
+      "skillId": "psicraft",
+      "minRanks": 4
+    },
+    "description": "** Your manifester level for the chosen manifesting class increases by four. This benefit cant increase your manifester level higher",
+    "modifiers": [
+      {
+        "id": "practiced_manifester_ml",
+        "target": "manifester_level",
+        "value": 4,
+        "type": "untyped",
+        "capByActorMetric": "total_hd"
+      }
+    ]
+  }
+}

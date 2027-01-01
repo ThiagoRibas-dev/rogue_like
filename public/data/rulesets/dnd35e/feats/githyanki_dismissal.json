@@ -1,0 +1,38 @@
+{
+  "githyanki_dismissal": {
+    "id": "githyanki_dismissal",
+    "name": "Githyanki Dismissal",
+    "sourceOrigin": "non_srd",
+    "isFighterBonusFeat": false,
+    "featCategory": "psionic",
+    "prerequisites": {
+      "type": "and",
+      "children": [
+        {
+          "type": "is_psionic_creature"
+        },
+        {
+          "type": "race_in",
+          "allowedRaces": [
+            "githyanki"
+          ]
+        }
+      ]
+    },
+    "description": "** You can expend one or more of your daily uses of the dimension door psi-like ability granted by your githyanki heritage to instead",
+    "effectBundle": {
+      "bundleId": "feat_githyanki_dismissal",
+      "name": "Githyanki Dismissal",
+      "category": "feat",
+      "usageMode": "passive",
+      "plaGrants": [
+        {
+          "powerId": "dismissal_psionic",
+          "usesPerDay": 1,
+          "manifesterLevelSource": "half_hd",
+          "scalingAbility": "cha"
+        }
+      ]
+    }
+  }
+}

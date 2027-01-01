@@ -1,0 +1,39 @@
+{
+  "hidden_talent": {
+    "id": "hidden_talent",
+    "name": "Hidden Talent",
+    "sourceOrigin": "non_srd",
+    "isFighterBonusFeat": false,
+    "featCategory": "psionic",
+    "repeatable": {
+      "mode": "targeted",
+      "targetCategory": "power"
+    },
+    "description": "Your latent power of psionics flares to life, conferring",
+    "grantsPsionicPowerSelection": {
+      "maxPowerLevel": 1,
+      "allowAnyClassList": true,
+      "bonusPowerPoints": 2
+    },
+    "effectBundle": {
+      "bundleId": "feat:hidden_talent",
+      "name": "Hidden Talent",
+      "category": "feat",
+      "usageMode": "passive",
+      "grantedTags": [
+        "trait:naturally_psionic",
+        "subtype:psionic"
+      ],
+      "resourcePool": {
+        "poolId": "power_points",
+        "maxBase": 2,
+        "refreshCycle": "rest_8h",
+        "actionCost": "free",
+        "poolTags": [
+          "psionic",
+          "pool:psionic"
+        ]
+      }
+    }
+  }
+}

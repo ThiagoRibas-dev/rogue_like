@@ -50,7 +50,15 @@
       "xpCostPerStep": 0,
       "summaryText": "If you spend 2 additional power points, this power weaves a quasi-real filmy membrane around yourself and all those adjacent to each other in the caravan (being linked by hand is not required if this membrane is used). You remain visible wi"
     },
-    "effectUnits": [],
+    "effectUnits": [
+      {
+        "unitId": "astral_caravan_transit",
+        "type": "planar_transit",
+        "targetRole": "caster",
+        "transitKind": "astral_projection",
+        "endsCasterTurnAfterTransit": false
+      }
+    ],
     "description": "You lead a caravan into the Astral Plane, leaving the Material Plane behind. Since the Astral Plane touches upon other planes, you can travel astrally to any of these other planes as you wish, but only if you know your way (see below)."
   }
 }

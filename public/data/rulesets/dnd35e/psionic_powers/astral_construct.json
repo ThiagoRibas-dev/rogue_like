@@ -49,7 +49,21 @@
       "xpCostPerStep": 0,
       "summaryText": "For every 2 additional power points you spend, the level of the astral construct increases by one."
     },
-    "effectUnits": [],
+    "effectUnits": [
+      {
+        "unitId": "astral_construct_summon",
+        "type": "summon",
+        "targetRole": "primary_target",
+        "summonPool": [
+          {
+            "raceId": "flesh_golem",
+            "templateId": "phrenic",
+            "countDice": "1",
+            "minCasterLevel": 1
+          }
+        ]
+      }
+    ],
     "description": "This power creates one 1st-level astral construct of solidified ectoplasm that attacks your enemies."
   }
 }

@@ -1,0 +1,33 @@
+{
+  "unavoidable_strike": {
+    "id": "unavoidable_strike",
+    "name": "Unavoidable Strike",
+    "sourceOrigin": "non_srd",
+    "isFighterBonusFeat": true,
+    "featCategory": "psionic",
+    "prerequisites": {
+      "type": "and",
+      "children": [
+        {
+          "type": "min_ability",
+          "ability": "str",
+          "minScore": 13
+        },
+        {
+          "type": "has_feat",
+          "featId": "psionic_fist"
+        },
+        {
+          "type": "min_bab",
+          "minBab": 5
+        }
+      ]
+    },
+    "description": "Expend psionic focus to resolve an unarmed strike or natural weapon attack as a touch attack (XPH p. 51).",
+    "psionicFocusRider": {
+      "trigger": "on_weapon_strike",
+      "focusCost": 1,
+      "resolveAsTouchAttack": true
+    }
+  }
+}

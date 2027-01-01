@@ -27,7 +27,26 @@
     "healDieSides": 12,
     "baseDurationRounds": 0,
     "durationPerMlRounds": 10,
-    "modifiers": [],
+    "modifiers": [
+      {
+        "id": "iron_body_str",
+        "target": "str",
+        "value": 6,
+        "type": "enhancement"
+      },
+      {
+        "id": "iron_body_dex",
+        "target": "dex",
+        "value": -6,
+        "type": "untyped"
+      },
+      {
+        "id": "iron_body_dr",
+        "target": "dr",
+        "value": 15,
+        "type": "untyped"
+      }
+    ],
     "grantedTags": [
       "effect:iron_body_psionic",
       "discipline:metacreativity"

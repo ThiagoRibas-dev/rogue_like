@@ -1,0 +1,22 @@
+{
+  "talented": {
+    "id": "talented",
+    "name": "Talented",
+    "sourceOrigin": "non_srd",
+    "isFighterBonusFeat": false,
+    "featCategory": "psionic",
+    "prerequisites": {
+      "type": "has_feat",
+      "featId": "overchannel"
+    },
+    "description": "Negate feedback damage from Overchannel on powers of 3rd level or lower (XPH p. 51).",
+    "modifiers": [
+      {
+        "id": "talented_neg",
+        "target": "overchannel_damage_negated",
+        "value": 1,
+        "type": "untyped"
+      }
+    ]
+  }
+}

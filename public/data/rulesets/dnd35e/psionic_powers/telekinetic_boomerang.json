@@ -23,10 +23,21 @@
     "damageDieSides": 6,
     "baseHealDiceCount": 0,
     "healDieSides": 12,
-    "appliesStatusId": "impaired",
     "baseDurationRounds": 0,
     "durationPerMlRounds": 1,
-    "modifiers": [],
+    "modifiers": [
+      {
+        "id": "tk_boomerang_atk",
+        "target": "attack",
+        "value": 2,
+        "type": "enhancement",
+        "condition": {
+          "effectTagsAny": [
+            "ranged"
+          ]
+        }
+      }
+    ],
     "grantedTags": [
       "discipline:psychokinesis",
       "effect:psychokinesis_telekinesis",

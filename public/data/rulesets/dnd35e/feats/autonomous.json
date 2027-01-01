@@ -1,0 +1,24 @@
+{
+  "autonomous": {
+    "id": "autonomous",
+    "name": "Autonomous",
+    "sourceOrigin": "non_srd",
+    "isFighterBonusFeat": false,
+    "featCategory": "skill",
+    "description": "+2 bonus on Autohypnosis and Psicraft checks (XPH p. 43).",
+    "modifiers": [
+      {
+        "id": "auto_autohyp",
+        "target": "skill:autohypnosis",
+        "value": 2,
+        "type": "untyped"
+      },
+      {
+        "id": "auto_psicraft",
+        "target": "skill:psicraft",
+        "value": 2,
+        "type": "untyped"
+      }
+    ]
+  }
+}

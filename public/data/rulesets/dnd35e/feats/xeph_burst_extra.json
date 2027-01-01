@@ -1,0 +1,32 @@
+{
+  "xeph_burst_extra": {
+    "id": "xeph_burst_extra",
+    "name": "Xeph Burst Extra",
+    "sourceOrigin": "srd",
+    "isFighterBonusFeat": false,
+    "featCategory": "psionic",
+    "prerequisites": {
+      "type": "and",
+      "children": [
+        {
+          "type": "is_psionic_creature"
+        },
+        {
+          "type": "race_in",
+          "allowedRaces": [
+            "xeph"
+          ]
+        }
+      ]
+    },
+    "description": "** You can use the burst ability granted by your xeph heritage a total of three times per day.",
+    "modifiers": [
+      {
+        "id": "xeph_burst_spd",
+        "target": "speed_all",
+        "value": 10,
+        "type": "racial"
+      }
+    ]
+  }
+}

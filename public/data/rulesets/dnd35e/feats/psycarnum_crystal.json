@@ -1,0 +1,23 @@
+{
+  "psycarnum_crystal": {
+    "id": "psycarnum_crystal",
+    "name": "Psycarnum Crystal",
+    "sourceOrigin": "non_srd",
+    "isFighterBonusFeat": false,
+    "featCategory": "incarnum",
+    "prerequisites": {
+      "type": "has_feat",
+      "featId": "psicrystal_affinity"
+    },
+    "description": "** As long as your psicrystal is within arm’s reach, you gain 1 bonus point of essentia. * See the Expanded Psionics",
+    "essentiaPoolBonus": 1,
+    "modifiers": [
+      {
+        "id": "psycarnum_crystal_ac",
+        "target": "ac",
+        "value": 1,
+        "type": "insight"
+      }
+    ]
+  }
+}

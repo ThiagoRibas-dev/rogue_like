@@ -15,7 +15,18 @@
       }
     ],
     "prerequisites": {
-      "type": "is_psionic_creature"
+      "type": "and",
+      "children": [
+        {
+          "type": "is_psionic_creature"
+        },
+        {
+          "type": "race_in",
+          "allowedRaces": [
+            "thri_kreen"
+          ]
+        }
+      ]
     }
   }
 }

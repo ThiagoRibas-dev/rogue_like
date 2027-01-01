@@ -31,7 +31,20 @@
     "healDieSides": 12,
     "baseDurationRounds": 0,
     "durationPerMlRounds": 1,
-    "modifiers": [],
+    "modifiers": [
+      {
+        "id": "incite_bravery_will",
+        "target": "save:will",
+        "value": 2,
+        "type": "morale"
+      },
+      {
+        "id": "incite_bravery_atk",
+        "target": "attack",
+        "value": 1,
+        "type": "morale"
+      }
+    ],
     "grantedTags": [
       "immune:fear"
     ],

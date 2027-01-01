@@ -1,0 +1,36 @@
+{
+  "up_the_walls": {
+    "id": "up_the_walls",
+    "name": "Up The Walls",
+    "sourceOrigin": "non_srd",
+    "isFighterBonusFeat": false,
+    "featCategory": "psionic",
+    "prerequisites": {
+      "type": "and",
+      "children": [
+        {
+          "type": "min_ability",
+          "ability": "wis",
+          "minScore": 13
+        },
+        {
+          "type": "is_psionic_creature"
+        }
+      ]
+    },
+    "description": "While psionically focused, take part of your move action vertically along walls (XPH p. 51).",
+    "modifiers": [
+      {
+        "id": "up_the_walls_climb",
+        "target": "skill:climb",
+        "value": 10,
+        "type": "circumstance",
+        "condition": {
+          "selfTagsAll": [
+            "status:psionically_focused"
+          ]
+        }
+      }
+    ]
+  }
+}

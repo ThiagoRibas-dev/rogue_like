@@ -25,7 +25,26 @@
     "healDieSides": 12,
     "baseDurationRounds": 0,
     "durationPerMlRounds": 600,
-    "modifiers": [],
+    "modifiers": [
+      {
+        "id": "precog_gt_ac",
+        "target": "ac",
+        "value": 4,
+        "type": "insight"
+      },
+      {
+        "id": "precog_gt_save",
+        "target": "save_all",
+        "value": 4,
+        "type": "insight"
+      },
+      {
+        "id": "precog_gt_atk",
+        "target": "attack",
+        "value": 4,
+        "type": "insight"
+      }
+    ],
     "grantedTags": [
       "effect:precognition_greater",
       "discipline:clairsentience"

@@ -1,0 +1,22 @@
+{
+  "ectopic_form_anathemic_carapace": {
+    "id": "ectopic_form_anathemic_carapace",
+    "name": "Ectopic Form Anathemic Carapace",
+    "sourceOrigin": "non_srd",
+    "isFighterBonusFeat": false,
+    "featCategory": "psionic",
+    "prerequisites": {
+      "type": "min_manifester_level",
+      "minManifesterLevel": 1
+    },
+    "description": "**When you create an astral construct using this form, you imbue it with latent energy that is unleashed in a destructive burst when",
+    "modifiers": [
+      {
+        "id": "ectopic_anathemic_ac",
+        "target": "summoned_creature:ac",
+        "value": 2,
+        "type": "untyped"
+      }
+    ]
+  }
+}

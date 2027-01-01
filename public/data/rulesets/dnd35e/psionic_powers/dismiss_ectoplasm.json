@@ -38,7 +38,15 @@
     "xpCost": 0,
     "allowExtraXpSpend": false,
     "restoresSpentXp": false,
-    "effectUnits": [],
+    "effectUnits": [
+      {
+        "unitId": "dismiss_ectoplasm_dispel",
+        "type": "dispel",
+        "targetRole": "primary_target",
+        "maxCasterLevelBonus": 10,
+        "revokesPathPrefix": "psionic:"
+      }
+    ],
     "description": "You dismiss creatures, objects, or effects composed of ectoplasm, such as astral constructs or the ectoplasmic cocoon power, or that were formerly composed of ectoplasm, such as items created by metacreativity (creation) powers."
   }
 }

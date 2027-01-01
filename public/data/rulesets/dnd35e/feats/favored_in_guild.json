@@ -1,0 +1,24 @@
+{
+  "favored_in_guild": {
+    "id": "favored_in_guild",
+    "name": "Favored In Guild",
+    "sourceOrigin": "non_srd",
+    "isFighterBonusFeat": false,
+    "featCategory": "general",
+    "description": "** As an active and necessary member of your guild, select one of your guild’s associated skills. As long as you remain a",
+    "modifiers": [
+      {
+        "id": "guild_dip",
+        "target": "skill:diplomacy",
+        "value": 2,
+        "type": "circumstance"
+      },
+      {
+        "id": "guild_gather",
+        "target": "skill:gather_information",
+        "value": 2,
+        "type": "circumstance"
+      }
+    ]
+  }
+}

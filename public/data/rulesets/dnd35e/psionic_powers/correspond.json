@@ -40,7 +40,15 @@
     "xpCost": 0,
     "allowExtraXpSpend": false,
     "restoresSpentXp": false,
-    "effectUnits": [],
+    "effectUnits": [
+      {
+        "unitId": "correspond_query",
+        "type": "information_query",
+        "targetRole": "primary_target",
+        "queryKind": "surface_thoughts",
+        "rangeFt": 500
+      }
+    ],
     "description": "You forge a passive mental link with a creature with which you have previously had physical or mental contact."
   }
 }

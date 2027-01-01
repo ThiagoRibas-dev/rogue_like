@@ -1,0 +1,18 @@
+{
+  "open_minded": {
+    "id": "open_minded",
+    "name": "Open Minded",
+    "sourceOrigin": "non_srd",
+    "isFighterBonusFeat": false,
+    "featCategory": "general",
+    "description": "** You immediately gain 5 skill points. Spend these skill points as normal. You cannot exceed the normal maximum ranks for your level in any skill.",
+    "modifiers": [
+      {
+        "id": "open_minded_skills",
+        "target": "bonus_skill_points",
+        "value": 5,
+        "type": "untyped"
+      }
+    ]
+  }
+}

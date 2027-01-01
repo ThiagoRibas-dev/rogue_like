@@ -39,7 +39,16 @@
     "xpCost": 50,
     "allowExtraXpSpend": false,
     "restoresSpentXp": false,
-    "effectUnits": [],
-    "description": ""
+    "effectUnits": [
+      {
+        "unitId": "psychic_reformation_cleanse",
+        "type": "cleanse_conditions",
+        "targetRole": "primary_target",
+        "maxCount": 3,
+        "includeConditions": true,
+        "includeDebuffStatuses": true
+      }
+    ],
+    "description": "Lets the subject reselect its most recently gained skill points, feat, and powers known from previous level-ups by spending 50 XP per level revised."
   }
 }

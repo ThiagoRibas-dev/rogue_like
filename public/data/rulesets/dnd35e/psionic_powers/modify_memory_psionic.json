@@ -40,6 +40,7 @@
     "allowExtraXpSpend": false,
     "restoresSpentXp": false,
     "effectUnits": [],
-    "description": "As the modify memory spell, except as noted here."
+    "description": "As the modify memory spell, except as noted here.",
+    "appliesStatusId": "fascinated"
   }
 }

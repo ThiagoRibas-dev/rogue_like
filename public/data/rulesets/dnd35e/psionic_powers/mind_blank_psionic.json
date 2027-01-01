@@ -28,11 +28,20 @@
     "healDieSides": 12,
     "baseDurationRounds": 1,
     "durationPerMlRounds": 0,
-    "modifiers": [],
+    "modifiers": [
+      {
+        "id": "mind_blank_will",
+        "target": "save:will",
+        "value": 8,
+        "type": "resistance"
+      }
+    ],
     "grantedTags": [
       "effect:mind_blank_psionic",
       "discipline:telepathy",
-      "descriptor:mind_affecting"
+      "descriptor:mind_affecting",
+      "mind_blank_active",
+      "immune:mind_affecting"
     ],
     "dropHpToNegativeOneOnFailedSave": false,
     "halvesIncomingMagicOrPsionicDamage": false,

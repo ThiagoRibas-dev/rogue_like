@@ -1,0 +1,31 @@
+{
+  "illithid_grapple": {
+    "id": "illithid_grapple",
+    "name": "Illithid Grapple",
+    "sourceOrigin": "non_srd",
+    "isFighterBonusFeat": false,
+    "featCategory": "psionic",
+    "prerequisites": {
+      "type": "has_feat",
+      "featId": "illithid_heritage"
+    },
+    "description": "** You gain a natural tentacle attack. If you can use weapons, you retain that ability, as well as any other natural weapons you",
+    "modifiers": [
+      {
+        "id": "illithid_grapple_bonus",
+        "target": "grapple",
+        "value": 2,
+        "type": "untyped"
+      }
+    ],
+    "effectBundle": {
+      "bundleId": "feat_illithid_grapple",
+      "name": "Illithid Grapple",
+      "category": "feat",
+      "usageMode": "passive",
+      "grantedTags": [
+        "illithid_heritage"
+      ]
+    }
+  }
+}

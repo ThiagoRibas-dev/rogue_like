@@ -98,6 +98,11 @@ function collectActorManifestedWeaponProfiles(
     });
   }
 
+  const extraForms: Array<{
+    readonly targetStackingGroupId: string;
+    readonly form: DnD35ManifestedWeaponProfile['forms'][number];
+  }> = [];
+
   for (const rawFeat of dndData.feats ?? []) {
     const { baseFeatId } = parseParameterizedFeatId(rawFeat);
     if (suppressed.includes(rawFeat) || suppressed.includes(baseFeatId)) continue;
@@ -111,9 +116,33 @@ function collectActorManifestedWeaponProfiles(
       );
       results.push({ profile: prof, effectiveLevel: totalHd });
     }
+    for (const extra of fDef.effectBundle?.additionalManifestedWeaponForms ?? []) {
+      const { targetStackingGroupId, ...form } = extra;
+      extraForms.push({ targetStackingGroupId, form });
+    }
   }
 
-  return results;
+  if (extraForms.length === 0) return results;
+
+  return results.map((cand) => {
+    const groupKey = cand.profile.stackingGroupId ?? cand.profile.id;
+    const existingIds = new Set(cand.profile.forms.map((f) => f.formId));
+    const added = extraForms
+      .filter(
+        (e) =>
+          (e.targetStackingGroupId === groupKey || e.targetStackingGroupId === cand.profile.id) &&
+          !existingIds.has(e.form.formId)
+      )
+      .map((e) => e.form);
+    if (added.length === 0) return cand;
+    return {
+      ...cand,
+      profile: {
+        ...cand.profile,
+        forms: [...cand.profile.forms, ...added]
+      }
+    };
+  });
 }
 
 /** Resolves the active `DnD35ManifestedWeaponProfile` and effective class level from an actor's classes/feats. */

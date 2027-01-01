@@ -22,10 +22,22 @@
     "damageDieSides": 6,
     "baseHealDiceCount": 0,
     "healDieSides": 12,
-    "appliesStatusId": "impaired",
     "baseDurationRounds": 0,
     "durationPerMlRounds": 10,
-    "modifiers": [],
+    "modifiers": [
+      {
+        "id": "stygian_ward_save",
+        "target": "save_all",
+        "value": 4,
+        "type": "resistance"
+      },
+      {
+        "id": "stygian_ward_neg",
+        "target": "energy_resistance:negative",
+        "value": 15,
+        "type": "untyped"
+      }
+    ],
     "grantedTags": [
       "discipline:psychometabolism",
       "effect:plane_negative_energy",
