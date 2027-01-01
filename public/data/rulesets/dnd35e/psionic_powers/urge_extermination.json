@@ -37,11 +37,11 @@
       }
     ],
     "grantedTags": [
-      "psionic_discipline:telepathy",
-      "psionic_subdiscipline:compulsion",
+      "discipline:telepathy",
+      "effect:compulsion",
       "descriptor:mind_affecting",
-      "compulsion:mind_affecting",
-      "power_effect:urge_extermination"
+      "effect:compulsion_mind_affecting",
+      "effect:urge_extermination"
     ],
     "augmentation": {
       "ppPerStep": 1,

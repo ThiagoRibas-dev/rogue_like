@@ -32,9 +32,9 @@
     "durationPerMlRounds": 600,
     "modifiers": [],
     "grantedTags": [
-      "psionic_discipline:clairsentience",
+      "discipline:clairsentience",
       "descriptor:electricity",
-      "divination:scry_or_query"
+      "effect:divination_scry_or_query"
     ],
     "effectUnits": [
       {

@@ -1,0 +1,19 @@
+{
+  "maximize_power": {
+    "id": "maximize_power",
+    "name": "Maximize Power",
+    "sourceOrigin": "srd",
+    "featCategory": "metapsionic",
+    "description": "Expend your psionic focus and pay +4 PP to maximize all variable numeric effects of a power (XPH p. 48).",
+    "isFighterBonusFeat": false,
+    "prerequisites": {
+      "type": "min_manifester_level",
+      "minManifesterLevel": 1
+    },
+    "metapsionicDescriptor": {
+      "ppFee": 4,
+      "focusCost": 1,
+      "maximizeDice": true
+    }
+  }
+}

@@ -24,7 +24,7 @@
     "durationPerMlRounds": 0,
     "modifiers": [],
     "grantedTags": [
-      "zone:energy_nullification_field",
+      "effect:zone_energy_nullification_field",
       "aura:energy_suppression"
     ],
     "description": "An invisible field of energy surrounds you. This power functions like null psionics field, but applies only to powers with the energy descriptor you choose when you first manifest this power: cold, electricity, fire, or sonic."

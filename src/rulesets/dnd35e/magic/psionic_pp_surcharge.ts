@@ -29,14 +29,16 @@ export interface InboundPpSurchargeResult {
 export function applyInboundPpSurcharge(
   state: GameState,
   casterId: EntityId,
-  targetId: EntityId
+  targetId: EntityId,
+  effectTags?: ReadonlyArray<string>
 ): InboundPpSurchargeResult {
   if (targetId === casterId) return { state, negated: false, surcharge: 0, drained: 0 };
   const targetDag = evaluateDnD35eEntityDAG(state, targetId);
   const surcharge = Math.max(
     0,
     resolveTypedModifiers(
-      (targetDag?.statModifiers ?? []).filter((m) => m.targetStat === DND35E_PSIONICS_KEY.InboundPpSurchargeStat)
+      (targetDag?.statModifiers ?? []).filter((m) => m.targetStat === DND35E_PSIONICS_KEY.InboundPpSurchargeStat),
+      effectTags ? { effectTags } : undefined
     )
   );
   if (surcharge <= 0) return { state, negated: false, surcharge: 0, drained: 0 };

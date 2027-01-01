@@ -34,8 +34,8 @@
       }
     ],
     "grantedTags": [
-      "psionic_discipline:psychometabolism",
-      "link:damage_share"
+      "discipline:psychometabolism",
+      "effect:link_damage_share"
     ],
     "augmentation": {
       "ppPerStep": 2,

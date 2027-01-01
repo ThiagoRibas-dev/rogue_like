@@ -27,10 +27,10 @@
     "durationPerMlRounds": 10,
     "modifiers": [],
     "grantedTags": [
-      "sense:scent",
+      "effect:sense_scent",
       "form:metamorphosis",
       "effect:creation",
-      "natural_weapon:claws"
+      "effect:natural_weapon_claws"
     ],
     "dropHpToNegativeOneOnFailedSave": false,
     "halvesIncomingMagicOrPsionicDamage": false,

@@ -1,0 +1,43 @@
+{
+  "law": {
+    "id": "law",
+    "name": "Law",
+    "sourceOrigin": "non_srd",
+    "description": "Projects cosmic order, discipline, and inexorable regularity across thought and matter.",
+    "grantedPowerDescription": "While psionically focused, you manifest powers with the lawful descriptor at +1 manifester level.",
+    "grantedPowerBundle": {
+      "bundleId": "mantle_power_law",
+      "name": "Law Mantle Granted Power",
+      "category": "domain_power",
+      "usageMode": "passive",
+      "description": "Grants +1 manifester level on lawful powers while psionically focused.",
+      "modifiers": [
+        {
+          "id": "law_mantle_ml",
+          "target": "manifester_level",
+          "value": 1,
+          "type": "untyped",
+          "condition": {
+            "selfTagsAll": ["status:psionically_focused"],
+            "effectTagsAny": ["descriptor:lawful"]
+          }
+        }
+      ],
+      "ruleOverrides": [],
+      "grantedTags": ["mantle:law", "aura:alignment_law"]
+    },
+    "classSkillsAdded": [],
+    "grantedTags": ["mantle:law"],
+    "powersByLevel": {
+      "1": ["force_screen"],
+      "2": ["zone_of_truth_psionic"],
+      "3": ["dispel_psionics"],
+      "4": ["dimensional_anchor_psionic"],
+      "5": ["tower_of_iron_will"],
+      "6": ["aura_alteration"],
+      "7": ["mind_blank_psionic"],
+      "8": ["bend_reality"],
+      "9": ["reality_revision"]
+    }
+  }
+}

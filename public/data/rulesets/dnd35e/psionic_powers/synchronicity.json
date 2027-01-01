@@ -34,9 +34,9 @@
       }
     ],
     "grantedTags": [
-      "psionic_discipline:clairsentience",
+      "discipline:clairsentience",
       "action:readied_standard",
-      "power_effect:synchronicity"
+      "effect:synchronicity"
     ],
     "augmentation": {
       "ppPerStep": 2,

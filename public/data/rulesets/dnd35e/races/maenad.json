@@ -50,14 +50,7 @@
         "usageMode": "passive",
         "description": "Maenads gain 2 bonus power points at 1st level (XPH p. 14).",
         "grantedTags": ["trait:naturally_psionic"],
-        "modifiers": [
-          {
-            "id": "maenad_bonus_pp",
-            "target": "bonus_power_points",
-            "value": 2,
-            "type": "racial"
-          }
-        ],
+        "modifiers": [],
         "ruleOverrides": []
       },
       {
@@ -66,7 +59,7 @@
         "category": "ex",
         "usageMode": "activated",
         "description": "Once per day for up to 4 rounds, a maenad can take a -2 penalty to Intelligence and Wisdom to gain a +2 bonus to Strength.",
-        "grantedTags": ["trait:maenad_outburst"],
+        "grantedTags": ["feature:maenad_outburst"],
         "modifiers": [],
         "ruleOverrides": [],
         "resourcePool": {

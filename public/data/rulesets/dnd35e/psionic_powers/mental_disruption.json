@@ -33,7 +33,7 @@
     "durationPerMlRounds": 0,
     "modifiers": [],
     "grantedTags": [
-      "power:mental_disruption",
+      "effect:mental_disruption",
       "discipline:telepathy",
       "descriptor:mind_affecting"
     ],

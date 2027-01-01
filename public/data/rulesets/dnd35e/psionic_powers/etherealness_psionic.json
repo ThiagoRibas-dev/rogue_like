@@ -25,7 +25,7 @@
     "grantedTags": [
       "etherealness_active",
       "status:ethereal",
-      "planar:ethereal"
+      "effect:planar_ethereal"
     ],
     "description": "As the etherealness spell, except as noted here."
   }

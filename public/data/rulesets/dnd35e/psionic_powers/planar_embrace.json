@@ -30,7 +30,7 @@
     "durationPerMlRounds": 1,
     "modifiers": [],
     "grantedTags": [
-      "movement:fly"
+      "effect:movement_fly"
     ],
     "dropHpToNegativeOneOnFailedSave": false,
     "halvesIncomingMagicOrPsionicDamage": false,

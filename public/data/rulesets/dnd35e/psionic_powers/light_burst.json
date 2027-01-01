@@ -30,7 +30,7 @@
     "durationPerMlRounds": 0,
     "modifiers": [],
     "grantedTags": [
-      "power:light_burst",
+      "effect:light_burst",
       "discipline:psychokinesis"
     ],
     "dropHpToNegativeOneOnFailedSave": false,

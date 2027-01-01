@@ -28,7 +28,7 @@
     "durationPerMlRounds": 1,
     "modifiers": [],
     "grantedTags": [
-      "power:psychofeedback",
+      "effect:psychofeedback",
       "discipline:psychometabolism"
     ],
     "dropHpToNegativeOneOnFailedSave": false,

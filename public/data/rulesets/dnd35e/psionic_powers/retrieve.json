@@ -29,10 +29,10 @@
     "durationPerMlRounds": 0,
     "modifiers": [],
     "grantedTags": [
-      "psionic_discipline:psychoportation",
-      "psionic_subdiscipline:teleportation",
-      "psychoportation:retrieve_item",
-      "power_effect:retrieve"
+      "discipline:psychoportation",
+      "effect:teleportation",
+      "effect:psychoportation_retrieve_item",
+      "effect:retrieve"
     ],
     "augmentation": {
       "ppPerStep": 1,

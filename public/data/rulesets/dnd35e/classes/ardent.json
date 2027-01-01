@@ -63,7 +63,16 @@
         "id": "dominant_ideal",
         "name": "Dominant Ideal",
         "category": "su",
-        "description": "At 10th level, an ardent designates one primary mantle as her dominant ideal, reducing metapsionic PP costs on powers from that mantle."
+        "description": "At 10th level, an ardent designates one primary mantle as her dominant ideal, boosting manifesting power and reducing metapsionic PP costs on powers from that mantle (Complete Psionic p. 7).",
+        "grantedTags": ["feature:dominant_ideal"],
+        "modifiers": [
+          {
+            "id": "dominant_ideal_ml_bonus",
+            "target": "manifester_level",
+            "value": 1,
+            "type": "untyped"
+          }
+        ]
       }
     },
     "progression": [

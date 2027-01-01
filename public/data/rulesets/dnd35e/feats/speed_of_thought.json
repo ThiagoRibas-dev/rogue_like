@@ -1,0 +1,29 @@
+{
+  "speed_of_thought": {
+    "id": "speed_of_thought",
+    "name": "Speed of Thought",
+    "sourceOrigin": "srd",
+    "featCategory": "psionic",
+    "description": "As long as you are psionically focused and not wearing heavy armor, you gain a +10-foot insight bonus to your speed (XPH p. 50).",
+    "isFighterBonusFeat": true,
+    "prerequisites": {
+      "type": "and",
+      "children": [
+        { "type": "is_psionic_creature" },
+        { "type": "min_ability", "ability": "wis", "minScore": 13 }
+      ]
+    },
+    "modifiers": [
+      {
+        "id": "speed_of_thought_bonus",
+        "target": "speed",
+        "value": 10,
+        "type": "insight",
+        "condition": {
+          "selfTagsAll": ["status:psionically_focused"],
+          "selfTagsNone": ["armor:heavy"]
+        }
+      }
+    ]
+  }
+}

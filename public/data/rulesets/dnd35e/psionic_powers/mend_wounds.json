@@ -28,7 +28,7 @@
     "durationPerMlRounds": 0,
     "modifiers": [],
     "grantedTags": [
-      "power:mend_wounds",
+      "effect:mend_wounds",
       "discipline:psychometabolism"
     ],
     "dropHpToNegativeOneOnFailedSave": false,

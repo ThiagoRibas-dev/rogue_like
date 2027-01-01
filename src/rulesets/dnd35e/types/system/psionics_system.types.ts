@@ -155,9 +155,12 @@ export type DnD35PlaUnlockEntry = z.infer<typeof DnD35PlaUnlockEntrySchema>;
 export const DnD35PsionicClassProfileSchema = z.object({
   manifesterListId: z.string().min(1),
   governingAbility: z.enum(['int', 'wis', 'cha']),
+  manifesterLevelFormula: z.enum(['full', 'class_minus_4', 'half']).default('full'),
+  disciplineSpecializationRequired: z.boolean().default(false),
   powerPointsByClassLevel: z.record(z.string(), z.number().int().nonnegative()).default({}),
   powersKnownByClassLevel: z.record(z.string(), z.number().int().nonnegative()).default({}),
   maxPowerLevelByClassLevel: z.record(z.string(), z.number().int().min(0).max(9)).default({}),
+  uniquePowersPerDayByClassLevel: z.record(z.string(), z.number().int().nonnegative()).optional(),
   bonusPowerPointsFromAbility: z.boolean().default(true),
   specialtyDisciplines: z.array(DnD35PsionicDisciplineSchema).default([]),
   usesMantles: z.boolean().default(false)

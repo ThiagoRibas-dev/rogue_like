@@ -5,6 +5,9 @@
     "sourceOrigin": "srd",
     "discipline": "psychoportation",
     "level": 5,
+    "levelByClass": {
+      "nomad": 5
+    },
     "basePpCost": 9,
     "manifestingTime": "standard",
     "rangeType": "long",

@@ -35,7 +35,7 @@
       }
     ],
     "grantedTags": [
-      "power:inertial_barrier",
+      "effect:inertial_barrier",
       "discipline:psychokinesis"
     ],
     "dropHpToNegativeOneOnFailedSave": false,

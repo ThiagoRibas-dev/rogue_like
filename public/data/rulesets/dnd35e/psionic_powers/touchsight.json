@@ -35,8 +35,8 @@
       }
     ],
     "grantedTags": [
-      "psionic_discipline:psychometabolism",
-      "vision:blindsight"
+      "discipline:psychometabolism",
+      "effect:vision_blindsight"
     ],
     "augmentation": {
       "ppPerStep": 2,

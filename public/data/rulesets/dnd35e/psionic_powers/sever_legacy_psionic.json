@@ -28,8 +28,8 @@
     "durationPerMlRounds": 0,
     "modifiers": [],
     "grantedTags": [
-      "psionic_discipline:telepathy",
-      "power_effect:sever_legacy_psionic"
+      "discipline:telepathy",
+      "effect:sever_legacy_psionic"
     ],
     "augmentation": {
       "ppPerStep": 2,

@@ -38,8 +38,8 @@
     ],
     "grantedTags": [
       "dragon_hearted_active",
-      "trait:energy_immunity_red_or_white",
-      "trait:energy_vulnerability_opposite"
+      "effect:energy_immunity_red_or_white",
+      "effect:energy_vulnerability_opposite"
     ],
     "augmentation": {
       "ppPerStep": 4,

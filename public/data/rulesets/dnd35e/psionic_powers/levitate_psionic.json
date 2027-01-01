@@ -30,7 +30,7 @@
     "durationPerMlRounds": 100,
     "modifiers": [],
     "grantedTags": [
-      "movement:levitate"
+      "effect:movement_levitate"
     ],
     "dropHpToNegativeOneOnFailedSave": false,
     "halvesIncomingMagicOrPsionicDamage": false,

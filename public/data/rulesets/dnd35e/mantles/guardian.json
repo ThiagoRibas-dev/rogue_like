@@ -1,0 +1,42 @@
+{
+  "guardian": {
+    "id": "guardian",
+    "name": "Guardian",
+    "sourceOrigin": "non_srd",
+    "description": "Embodies steadfast vigilance, shielding allies and interposing against incoming strikes.",
+    "grantedPowerDescription": "While psionically focused, you gain a +1 competence bonus to Armor Class and saving throws.",
+    "grantedPowerBundle": {
+      "bundleId": "mantle_power_guardian",
+      "name": "Guardian Mantle Granted Power",
+      "category": "domain_power",
+      "usageMode": "passive",
+      "description": "Grants +1 competence bonus to AC while psionically focused.",
+      "modifiers": [
+        {
+          "id": "guardian_mantle_ac",
+          "target": "ac",
+          "value": 1,
+          "type": "competence",
+          "condition": {
+            "selfTagsAll": ["status:psionically_focused"]
+          }
+        }
+      ],
+      "ruleOverrides": [],
+      "grantedTags": ["mantle:guardian"]
+    },
+    "classSkillsAdded": [],
+    "grantedTags": ["mantle:guardian"],
+    "powersByLevel": {
+      "1": ["thicken_skin"],
+      "2": ["damp_power"],
+      "3": ["mental_barrier"],
+      "4": ["wall_of_ectoplasm"],
+      "5": ["adapt_body"],
+      "6": ["dispelling_buffer"],
+      "7": ["intellect_fortress"],
+      "8": ["mind_blank_psionic"],
+      "9": ["timeless_body"]
+    }
+  }
+}

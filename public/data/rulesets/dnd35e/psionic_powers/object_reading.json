@@ -27,7 +27,7 @@
     "durationPerMlRounds": 0,
     "modifiers": [],
     "grantedTags": [
-      "divination:identify"
+      "effect:divination_identify"
     ],
     "dropHpToNegativeOneOnFailedSave": false,
     "halvesIncomingMagicOrPsionicDamage": false,

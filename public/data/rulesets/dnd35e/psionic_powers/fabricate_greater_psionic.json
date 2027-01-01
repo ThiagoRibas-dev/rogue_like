@@ -24,7 +24,7 @@
     "modifiers": [],
     "grantedTags": [
       "effect:fabricate_greater",
-      "utility:instant_crafting"
+      "effect:utility_instant_crafting"
     ],
     "description": "As psionic fabricate, except ten times as much material is affected by the power."
   }

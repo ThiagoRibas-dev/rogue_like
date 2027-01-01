@@ -23,7 +23,7 @@
     "modifiers": [],
     "grantedTags": [
       "fission_active",
-      "summon:duplicate_self"
+      "effect:summon_duplicate_self"
     ],
     "description": "You can divide yourself, creating a duplicate that comes into existence 5 feet away. Your duplicate thinks and acts exactly as you do and follows your orders, although it will not do anything you wouldn't do yourself."
   }

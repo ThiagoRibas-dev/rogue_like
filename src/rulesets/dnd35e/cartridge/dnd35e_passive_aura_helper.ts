@@ -391,7 +391,27 @@ export function collectPassiveAuraContributions(
           if (distFt > reachFt) continue;
         } else {
           const distFt = measureFootprintToFootprintDistance3DFt(sourcePos, targetPos);
-          if (distFt > aura.radiusFt) continue;
+          const effectiveRadiusFt =
+            aura.radiusFormula !== undefined
+              ? Math.max(
+                  aura.radiusFt,
+                  resolveDynamicModifierValues(
+                    [
+                      {
+                        targetStat: 'custom',
+                        value: aura.radiusFt,
+                        bonusType: 'untyped',
+                        sourceId: aura.auraId,
+                        origin: 'su',
+                        valueFormula: aura.radiusFormula
+                      }
+                    ],
+                    sourceDnd,
+                    sysContent
+                  )[0]?.value ?? aura.radiusFt
+                )
+              : aura.radiusFt;
+          if (distFt > effectiveRadiusFt) continue;
         }
       }
 

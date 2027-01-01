@@ -1,0 +1,40 @@
+{
+  "repose": {
+    "id": "repose",
+    "name": "Repose",
+    "sourceOrigin": "non_srd",
+    "description": "Embraces stillness, serenity, and peaceful equilibrium against turmoil and fatigue (Complete Psionic).",
+    "grantedPowerDescription": "While psionically focused, you gain a +2 bonus on Concentration checks and Fortitude saves against fatigue and exhaustion.",
+    "grantedPowerBundle": {
+      "bundleId": "mantle_power_repose",
+      "name": "Repose Mantle Granted Power",
+      "category": "domain_power",
+      "usageMode": "passive",
+      "description": "Grants +2 Concentration while psionically focused.",
+      "modifiers": [
+        {
+          "id": "repose_mantle_concentration",
+          "target": "skill:concentration",
+          "value": 2,
+          "type": "untyped",
+          "condition": {
+            "selfTagsAll": ["status:psionically_focused"]
+          }
+        }
+      ],
+      "ruleOverrides": [],
+      "grantedTags": ["mantle:repose"]
+    },
+    "classSkillsAdded": [],
+    "grantedTags": ["mantle:repose"],
+    "powersByLevel": {
+      "1": ["empty_mind", "catfall"],
+      "2": ["serenity", "sustenance"],
+      "3": ["body_purification"],
+      "5": ["adapt_body"],
+      "6": ["restoration_psionic"],
+      "7": ["mind_blank_personal"],
+      "9": ["timeless_body"]
+    }
+  }
+}

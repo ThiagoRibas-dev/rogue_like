@@ -3753,6 +3753,21 @@
       "Do not check immunities.includes('critical_hits') directly without passing through resolveTargetCritImmunity or isTargetImmuneToCriticalHits."
     ]
   },
+  "src/rulesets/dnd35e/system_content_mantle_ids.ts": {
+    "domain": "D&D 3.5e: Cartridge Adapters, Core & Validation",
+    "tier": "tier2_cartridge",
+    "responsibility": "Canonical Complete Psionic Mantle ID catalog for modular mantles JSON loading.",
+    "canonicalEntryPoints": [
+      "MANTLE_IDS"
+    ],
+    "ownershipBoundary": {
+      "includes": "Pure implementation and exports for src/rulesets/dnd35e/system_content_mantle_ids.ts.",
+      "excludes": "External state mutation or unrelated subsystem logic."
+    },
+    "antiPatterns": [
+      "Do not duplicate or bypass exports from src/rulesets/dnd35e/system_content_mantle_ids.ts."
+    ]
+  },
   "src/rulesets/dnd35e/system_content_psionic_ids.ts": {
     "domain": "D&D 3.5e: Cartridge Adapters, Core & Validation",
     "tier": "tier2_cartridge",

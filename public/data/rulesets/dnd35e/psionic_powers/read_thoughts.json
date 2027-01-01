@@ -31,9 +31,9 @@
     "durationPerMlRounds": 10,
     "modifiers": [],
     "grantedTags": [
-      "psionic_discipline:telepathy",
+      "discipline:telepathy",
       "descriptor:mind_affecting",
-      "divination:scry_or_query"
+      "effect:divination_scry_or_query"
     ],
     "effectUnits": [
       {

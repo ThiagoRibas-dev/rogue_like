@@ -30,7 +30,7 @@
     "durationPerMlRounds": 0,
     "modifiers": [],
     "grantedTags": [
-      "power:psychic_reformation",
+      "effect:psychic_reformation",
       "discipline:telepathy",
       "descriptor:mind_affecting"
     ],

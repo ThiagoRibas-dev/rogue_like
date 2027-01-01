@@ -29,9 +29,9 @@
     "durationPerMlRounds": 0,
     "modifiers": [],
     "grantedTags": [
-      "psionic_discipline:psychometabolism",
+      "discipline:psychometabolism",
       "effect:negative_energy",
-      "plane:negative_energy"
+      "effect:plane_negative_energy"
     ],
     "effectUnits": [
       {

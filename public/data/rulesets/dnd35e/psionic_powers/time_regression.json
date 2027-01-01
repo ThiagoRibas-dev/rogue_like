@@ -33,9 +33,9 @@
       }
     ],
     "grantedTags": [
-      "psionic_discipline:psychoportation",
-      "time:rewind",
-      "power_effect:time_regression"
+      "discipline:psychoportation",
+      "effect:time_rewind",
+      "effect:time_regression"
     ],
     "description": "You can regress apparent time 1 round into the past. In effect, you “replay” the previous round of activity. The power regresses time to the point along the time stream just prior to your previous turn, undoing the effects of everyone else’s actions in the meantime."
   }

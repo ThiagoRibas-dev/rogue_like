@@ -30,7 +30,7 @@
     "modifiers": [],
     "grantedTags": [
       "effect:variable_energy",
-      "area:burst_40ft"
+      "effect:area_burst_40ft"
     ],
     "augmentation": {
       "ppPerStep": 1,

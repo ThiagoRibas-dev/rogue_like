@@ -633,7 +633,8 @@ describe('Phase 51 — Phase E.2 (M197.2): Full Incarnum UI (Quickcast, Sheet Pa
     const sys = getDnD35SystemContent(campaign)!;
 
     const featOpts = getFeatTargetOptions(sys, sys.feats['shape_soulmeld']!);
-    expect(featOpts).toEqual(['blink_shirt', 'girallon_arms', 'incarnate_avatar', 'unicorn_horn']);
+    expect(featOpts).toHaveLength(67);
+    expect(featOpts).toEqual(expect.arrayContaining(['blink_shirt', 'girallon_arms', 'incarnate_avatar', 'unicorn_horn']));
 
     const builderDraft: CharacterCreationDraft = {
       characterName: 'Totemist Novice',

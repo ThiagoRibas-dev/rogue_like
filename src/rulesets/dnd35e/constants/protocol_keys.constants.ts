@@ -623,6 +623,7 @@ export const DND35E_RULE_KEY = {
   ExplodingMaxDamageDice: 'exploding_max_damage_dice',
   LethalSaveSurviveAt1Hp: 'lethal_save_survive_at_1hp',
   SuppressFullAttack: 'suppress_full_attack',
+  PsionicZeroPpCost: 'psionic_zero_pp_cost',
   CannotRun: 'cannot_run',
   IgnoreStealthSpeedPenalty: 'ignore_stealth_speed_penalty',
   SuppressMoveAction: 'suppress_move_action',
@@ -758,7 +759,13 @@ export const DND35E_PSIONICS_KEY = {
   TagPsionicallyFocused: 'status:psionically_focused',
   InboundPpSurchargeStat: 'inbound_psionic_pp_surcharge',
   MetapsionicTagTransdimensional: 'metapsionic:transdimensional',
-  EffectMetaDelimiter: '|meta='
+  EffectMetaDelimiter: '|meta=',
+  WildSurgeMaxBoostStat: 'wild_surge_max_boost',
+  WildSurgeEffectiveLevelBonusStat: 'wild_surge_effective_level',
+  StanceGroupPsychicAura: 'psychic_aura',
+  MaxConcurrentPsychicAurasStat: 'max_concurrent_psychic_auras',
+  StatusSurgingEuphoria: 'surging_euphoria',
+  StatusDazed: 'dazed'
 } as const;
 
 /** Canonical D&D 3.5e Spell-Like Ability (SLA) pool & action constants (`Wave 221B`). */

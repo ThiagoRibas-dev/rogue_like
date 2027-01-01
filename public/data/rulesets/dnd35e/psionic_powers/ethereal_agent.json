@@ -25,8 +25,8 @@
     "modifiers": [],
     "grantedTags": [
       "ethereal_agent_active",
-      "sense:ethereal_scout",
-      "planar:ethereal"
+      "effect:sense_ethereal_scout",
+      "effect:planar_ethereal"
     ],
     "description": "You create an ethereal psionic sensor, vaguely humanoid and ominous in stature, that relays visual information. You can summon an ethereal agent at any point you can see."
   }

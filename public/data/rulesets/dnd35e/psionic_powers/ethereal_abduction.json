@@ -24,7 +24,7 @@
     "modifiers": [],
     "grantedTags": [
       "effect:ethereal_abduction",
-      "planar:ethereal_transit"
+      "effect:planar_ethereal_transit"
     ],
     "augmentation": {
       "ppPerStep": 1,

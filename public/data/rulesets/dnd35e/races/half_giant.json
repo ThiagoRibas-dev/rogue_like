@@ -39,7 +39,7 @@
         "value": 2,
         "type": "racial",
         "condition": {
-          "effectTagsAny": ["descriptor:fire", "damage_type:fire"]
+          "effectTagsAny": ["descriptor:fire", "fire"]
         }
       }
     ],
@@ -61,14 +61,7 @@
         "usageMode": "passive",
         "description": "Half-giants gain 2 bonus power points at 1st level (XPH p. 12).",
         "grantedTags": ["trait:naturally_psionic"],
-        "modifiers": [
-          {
-            "id": "half_giant_bonus_pp",
-            "target": "bonus_power_points",
-            "value": 2,
-            "type": "racial"
-          }
-        ],
+        "modifiers": [],
         "ruleOverrides": []
       },
       {
@@ -77,15 +70,16 @@
         "category": "ex",
         "usageMode": "passive",
         "description": "A half-giant is treated as one size category larger whenever advantageous for opposed checks, grapple, bull rush, and wielding larger weapons (XPH p. 12).",
-        "grantedTags": ["trait:powerful_build"],
-        "modifiers": [],
-        "ruleOverrides": [
+        "grantedTags": ["feature:powerful_build"],
+        "modifiers": [
           {
-            "id": "half_giant_powerful_build_override",
-            "ruleKey": "powerful_build",
-            "value": true
+            "id": "half_giant_powerful_build_weapon_size",
+            "target": "weapon_damage_size_step",
+            "value": 1,
+            "type": "size"
           }
-        ]
+        ],
+        "ruleOverrides": []
       }
     ],
     "weaponFamiliarityIds": [],

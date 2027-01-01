@@ -28,7 +28,7 @@
     "durationPerMlRounds": 0,
     "modifiers": [],
     "grantedTags": [
-      "summon:ectoplasmic_swarm",
+      "effect:summon_ectoplasmic_swarm",
       "effect:distraction"
     ],
     "augmentation": {

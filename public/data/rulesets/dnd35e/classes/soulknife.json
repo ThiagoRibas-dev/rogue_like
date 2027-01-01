@@ -70,7 +70,8 @@
       },
       "psychicStrikeDiceByClassLevel": {
         "1": 0, "3": 1, "7": 2, "11": 3, "15": 4, "19": 5
-      }
+      },
+      "stackingGroupId": "mind_blade"
     },
     "featureDetails": {
       "wild_talent": {
@@ -91,7 +92,7 @@
           "refreshCycle": "round",
           "actionCost": "move",
           "unlimitedUses": true,
-          "poolTags": ["mind_blade"],
+          "poolTags": ["mind_blade", "manifest_mind_blade"],
           "poolAction": {
             "kind": "manifest_weapon_action",
             "subAction": "materialize",
@@ -141,6 +142,15 @@
             "ruleKey": "free_draw_manifested_weapon",
             "value": true
           }
+        ],
+        "poolActionCostOverrides": [
+          {
+            "id": "free_draw_manifest_cost",
+            "targetPoolTagsAny": ["manifest_mind_blade"],
+            "targetPoolActionKindsAny": ["manifest_weapon_action"],
+            "overrideActionCost": "free",
+            "maxUsesPerRound": 1
+          }
         ]
       },
       "shape_mind_blade": {
@@ -180,7 +190,15 @@
             "kind": "manifest_weapon_action",
             "subAction": "bladewind"
           }
-        }
+        },
+        "ruleOverrides": [
+          {
+            "id": "soulknife_bladewind_whirlwind",
+            "ruleKey": "whirlwind_full_attack",
+            "value": true,
+            "condition": { "selfTagsAll": ["weapon:mind_blade"] }
+          }
+        ]
       },
       "psychic_strike_3d8": {
         "id": "psychic_strike_3d8",

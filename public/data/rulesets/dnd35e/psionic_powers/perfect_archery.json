@@ -27,7 +27,7 @@
     "durationPerMlRounds": 1,
     "modifiers": [],
     "grantedTags": [
-      "power:perfect_archery",
+      "effect:perfect_archery",
       "discipline:clairsentience"
     ],
     "dropHpToNegativeOneOnFailedSave": false,

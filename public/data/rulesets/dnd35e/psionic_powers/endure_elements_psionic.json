@@ -38,7 +38,7 @@
     ],
     "grantedTags": [
       "endure_elements_active",
-      "trait:temperature_adapted"
+      "effect:temperature_adapted"
     ],
     "description": "As endure elements (PH 226), except as noted here."
   }

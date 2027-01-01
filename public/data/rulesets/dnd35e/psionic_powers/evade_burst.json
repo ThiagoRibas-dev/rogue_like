@@ -32,7 +32,7 @@
     ],
     "grantedTags": [
       "evade_burst_active",
-      "trait:evasion"
+      "feature:evasion"
     ],
     "immediateReaction": {
       "triggerWindows": [

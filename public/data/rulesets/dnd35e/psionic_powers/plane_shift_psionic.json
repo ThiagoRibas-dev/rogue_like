@@ -1,0 +1,50 @@
+{
+  "plane_shift_psionic": {
+    "id": "plane_shift_psionic",
+    "name": "Plane Shift, Psionic",
+    "sourceOrigin": "srd",
+    "discipline": "psychoportation",
+    "subdiscipline": "teleportation",
+    "level": 5,
+    "levelByClass": {
+      "psion": 5,
+      "wilder": 5
+    },
+    "basePpCost": 9,
+    "manifestingTime": "standard",
+    "rangeType": "touch",
+    "areaShape": "single",
+    "targetScope": "creature",
+    "descriptors": [],
+    "saveType": "will",
+    "saveEffect": "negates",
+    "allowsPowerResistance": true,
+    "scalingAbility": "int",
+    "baseDamageDiceCount": 0,
+    "damageDieSides": 6,
+    "baseHealDiceCount": 0,
+    "healDieSides": 12,
+    "baseDurationRounds": 1,
+    "durationPerMlRounds": 0,
+    "modifiers": [],
+    "grantedTags": [
+      "discipline:psychoportation",
+      "effect:teleportation",
+      "planar"
+    ],
+    "planarTransit": {
+      "transitKind": "plane_shift",
+      "endsCasterTurnAfterTransit": false
+    },
+    "effectUnits": [
+      {
+        "unitId": "plane_shift_psionic_transit",
+        "type": "planar_transit",
+        "targetRole": "primary_target",
+        "transitKind": "plane_shift",
+        "endsCasterTurnAfterTransit": false
+      }
+    ],
+    "description": "As the plane shift spell, except as noted here. Transports yourself and willing companions to another plane of existence, or forces an unwilling target away (Will negates)."
+  }
+}

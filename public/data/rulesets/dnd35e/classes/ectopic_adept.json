@@ -58,7 +58,7 @@
           "radiusFt": 30,
           "includeSelf": false,
           "recipientScope": "allies",
-          "sourceCondition": { "targetTagsAny": ["type:construct", "trait:astral_construct"] },
+          "sourceCondition": { "targetTagsAny": ["type:construct", "feature:astral_construct"] },
           "modifiers": [
             { "id": "ea_rc_na", "target": "ac", "value": 2, "type": "natural_armor" },
             { "id": "ea_rc_fort", "target": "save:fort", "value": 2, "type": "untyped" }

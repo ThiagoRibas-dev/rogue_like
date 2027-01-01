@@ -1,0 +1,38 @@
+{
+  "time": {
+    "id": "time",
+    "name": "Time",
+    "sourceOrigin": "non_srd",
+    "description": "Bends perception and subjective duration to anticipate threats and act out of sequence (Complete Psionic).",
+    "grantedPowerDescription": "While psionically focused, you gain a +2 bonus on initiative checks.",
+    "grantedPowerBundle": {
+      "bundleId": "mantle_power_time",
+      "name": "Time Mantle Granted Power",
+      "category": "domain_power",
+      "usageMode": "passive",
+      "description": "Grants +2 bonus on initiative checks while psionically focused.",
+      "modifiers": [
+        {
+          "id": "time_mantle_initiative",
+          "target": "initiative",
+          "value": 2,
+          "type": "untyped",
+          "condition": {
+            "selfTagsAll": ["status:psionically_focused"]
+          }
+        }
+      ],
+      "ruleOverrides": [],
+      "grantedTags": ["mantle:time"]
+    },
+    "classSkillsAdded": [],
+    "grantedTags": ["mantle:time"],
+    "powersByLevel": {
+      "1": ["deceleration", "deja_vu"],
+      "3": ["time_hop"],
+      "5": ["anticipatory_strike", "temporal_reiteration"],
+      "6": ["time_hop_mass", "temporal_acceleration"],
+      "9": ["timeless_body", "time_regression"]
+    }
+  }
+}

@@ -27,8 +27,8 @@
     "durationPerMlRounds": 1,
     "modifiers": [],
     "grantedTags": [
-      "psionic_discipline:telepathy",
-      "dispel:psionic"
+      "discipline:telepathy",
+      "effect:dispel_psionic"
     ],
     "augmentation": {
       "ppPerStep": 2,

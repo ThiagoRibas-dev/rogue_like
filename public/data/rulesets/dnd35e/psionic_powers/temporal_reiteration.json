@@ -33,9 +33,9 @@
       }
     ],
     "grantedTags": [
-      "psionic_discipline:psychoportation",
-      "time:extend_duration",
-      "power_effect:temporal_reiteration"
+      "discipline:psychoportation",
+      "effect:time_extend_duration",
+      "effect:temporal_reiteration"
     ],
     "augmentation": {
       "ppPerStep": 4,

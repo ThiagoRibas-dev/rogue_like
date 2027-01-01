@@ -28,7 +28,7 @@
     "modifiers": [],
     "grantedTags": [
       "effect:variable_energy",
-      "area:spread_20ft"
+      "effect:area_spread_20ft"
     ],
     "augmentation": {
       "ppPerStep": 1,

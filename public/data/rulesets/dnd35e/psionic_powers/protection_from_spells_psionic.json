@@ -27,7 +27,7 @@
     "durationPerMlRounds": 100,
     "modifiers": [],
     "grantedTags": [
-      "power:protection_from_spells_psionic",
+      "effect:protection_from_spells_psionic",
       "discipline:psychometabolism"
     ],
     "dropHpToNegativeOneOnFailedSave": false,

@@ -32,6 +32,7 @@
     "psionicProfile": {
       "manifesterListId": "psion",
       "governingAbility": "int",
+      "disciplineSpecializationRequired": true,
       "powerPointsByClassLevel": {
         "1": 2, "2": 6, "3": 11, "4": 17, "5": 25,
         "6": 35, "7": 46, "8": 58, "9": 72, "10": 88,
@@ -66,7 +67,21 @@
         "id": "psion_discipline",
         "name": "Discipline",
         "category": "ex",
-        "description": "Every psion must decide at 1st level which psionic discipline he will specialize in (Seer, Shaper, Kineticist, Egoist, Nomad, or Telepath; XPH p. 20)."
+        "description": "Every psion must decide at 1st level which psionic discipline he will specialize in (Seer, Shaper, Kineticist, Egoist, Nomad, or Telepath; XPH p. 20).",
+        "parameterizedChoice": {
+          "kind": "explicit_list",
+          "replaceToken": "{choice}",
+          "options": [
+            "clairsentience",
+            "metacreativity",
+            "psychokinesis",
+            "psychometabolism",
+            "psychoportation",
+            "telepathy"
+          ],
+          "label": "Psionic Discipline"
+        },
+        "grantedTags": ["feature:psion_discipline"]
       },
       "psion_bonus_feat": {
         "id": "psion_bonus_feat",

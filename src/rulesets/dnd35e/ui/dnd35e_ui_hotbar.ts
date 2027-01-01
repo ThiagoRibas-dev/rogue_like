@@ -66,6 +66,7 @@ import {
   type DnD35ClassDefinition,
   type DnD35EffectBundle,
   type DnD35FeatDefinition,
+  type DnD35PsionicMantleDefinition,
   type DnD35SkillDefinition,
   getDnD35SystemContent,
   getLastLoadedDnD35SystemContent
@@ -103,7 +104,8 @@ export function buildActorStanceModes(
   auraStanceOptions?: ReadonlyArray<ConsoleStanceGroupOption>,
   sysClasses?: Readonly<Record<string, DnD35ClassDefinition>>,
   canToggle2HGrip = false,
-  selfTags?: ReadonlyArray<string>
+  selfTags?: ReadonlyArray<string>,
+  sysMantles?: Readonly<Record<string, DnD35PsionicMantleDefinition>>
 ): ReadonlyArray<UIStanceModeEntry> {
   const modes: UIStanceModeEntry[] = [];
   const addedModeIds = new Set<string>();
@@ -151,6 +153,7 @@ export function buildActorStanceModes(
   }
 
   const activeGroups = doctrine?.activeStanceGroups ?? {};
+  const effectiveSelfTags = selfTags ?? (dndData.activeClassFeatures ?? []).map((f) => `feature:${f}`);
   const effectiveClasses = sysClasses ?? getLastLoadedDnD35SystemContent()?.classes;
   for (const featureId of dndData.activeClassFeatures ?? []) {
     for (const track of dndData.tracks ?? []) {
@@ -159,6 +162,7 @@ export function buildActorStanceModes(
       const classLevel = Math.max(1, track.levels);
       for (const act of detail.activatedAbilities ?? []) {
         if (act.minClassLevel !== undefined && classLevel < act.minClassLevel) continue;
+        if (act.requiredSelfTagsAny && !act.requiredSelfTagsAny.some((t) => effectiveSelfTags.includes(t))) continue;
         const label = act.shortLabel ?? act.name;
         const tooltip = act.description ?? act.name;
         if (act.doctrineToggleKey === 'decisiveStrike') {
@@ -188,6 +192,26 @@ export function buildActorStanceModes(
       ...(featDef?.effectBundle?.activatedAbilities ?? [])
     ];
     for (const act of featAbilities) {
+      if (act.requiredSelfTagsAny && !act.requiredSelfTagsAny.some((t) => effectiveSelfTags.includes(t))) continue;
+      if (act.toggleGroup) {
+        const activeList = activeGroups[act.toggleGroup] ?? [];
+        const isActive = activeList.length > 0 ? activeList.includes(act.abilityId) : act.isDefaultInGroup === true;
+        addMode(
+          act.abilityId,
+          act.shortLabel ?? act.name,
+          isActive,
+          act.description ?? `${act.name} (${act.toggleGroup})`,
+          act.toggleGroup
+        );
+      }
+    }
+  }
+
+  const effectiveMantles = sysMantles ?? getLastLoadedDnD35SystemContent()?.mantles;
+  for (const mantleId of dndData.mantles ?? []) {
+    const mantleDef = effectiveMantles?.[mantleId];
+    for (const act of mantleDef?.grantedPowerBundle?.activatedAbilities ?? []) {
+      if (act.requiredSelfTagsAny && !act.requiredSelfTagsAny.some((t) => effectiveSelfTags.includes(t))) continue;
       if (act.toggleGroup) {
         const activeList = activeGroups[act.toggleGroup] ?? [];
         const isActive = activeList.length > 0 ? activeList.includes(act.abilityId) : act.isDefaultInGroup === true;

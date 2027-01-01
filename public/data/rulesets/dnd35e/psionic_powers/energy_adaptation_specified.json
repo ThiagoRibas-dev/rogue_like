@@ -32,7 +32,7 @@
     ],
     "grantedTags": [
       "energy_adaptation_specified_active",
-      "trait:energy_resistance_chosen"
+      "effect:energy_resistance_chosen"
     ],
     "augmentation": {
       "ppPerStep": 4,

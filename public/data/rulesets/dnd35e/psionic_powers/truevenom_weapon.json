@@ -28,9 +28,9 @@
     "durationPerMlRounds": 0,
     "modifiers": [],
     "grantedTags": [
-      "psionic_discipline:psychometabolism",
-      "psionic_subdiscipline:creation",
-      "combat:poison_weapon"
+      "discipline:psychometabolism",
+      "effect:creation",
+      "effect:combat_poison_weapon"
     ],
     "description": "As [truevenom](#truevenom), except your weapon gains the poison coating as long as it remains in your grip, until the effect is discharged, or until the duration expires, whichever occurs first."
   }

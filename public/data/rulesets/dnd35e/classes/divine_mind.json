@@ -26,55 +26,318 @@
     "proficiencies": {
       "weapons": ["simple", "martial"],
       "armor": ["light", "medium", "heavy"],
-      "shields": ["shields", "tower"]
+      "shields": ["shields"]
     },
     "psionicProfile": {
       "manifesterListId": "divine_mind",
       "governingAbility": "wis",
+      "manifesterLevelFormula": "class_minus_4",
       "powerPointsByClassLevel": {
-        "1": 0, "2": 0, "3": 0, "4": 0, "5": 2,
-        "6": 6, "7": 11, "8": 15, "9": 19, "10": 23,
-        "11": 27, "12": 35, "13": 43, "14": 51, "15": 59,
-        "16": 67, "17": 79, "18": 91, "19": 103, "20": 127
+        "1": 0, "2": 1, "3": 2, "4": 3, "5": 4,
+        "6": 6, "7": 8, "8": 10, "9": 12, "10": 14,
+        "11": 18, "12": 22, "13": 26, "14": 30, "15": 35,
+        "16": 40, "17": 45, "18": 50, "19": 55, "20": 62
       },
       "powersKnownByClassLevel": {
         "1": 0, "2": 0, "3": 0, "4": 0, "5": 1,
-        "6": 2, "7": 3, "8": 4, "9": 5, "10": 6,
-        "11": 7, "12": 8, "13": 9, "14": 10, "15": 11,
-        "16": 12, "17": 13, "18": 14, "19": 15, "20": 16
+        "6": 2, "7": 2, "8": 3, "9": 3, "10": 4,
+        "11": 4, "12": 5, "13": 5, "14": 6, "15": 6,
+        "16": 7, "17": 7, "18": 8, "19": 8, "20": 9
       },
       "maxPowerLevelByClassLevel": {
         "1": 0, "2": 0, "3": 0, "4": 0, "5": 1,
-        "6": 1, "7": 2, "8": 2, "9": 2, "10": 3,
-        "11": 3, "12": 3, "13": 4, "14": 4, "15": 4,
-        "16": 5, "17": 5, "18": 5, "19": 6, "20": 6
+        "6": 1, "7": 1, "8": 2, "9": 2, "10": 2,
+        "11": 3, "12": 3, "13": 3, "14": 4, "15": 4,
+        "16": 4, "17": 5, "18": 5, "19": 5, "20": 6
       },
       "bonusPowerPointsFromAbility": true,
       "specialtyDisciplines": [],
       "usesMantles": true
     },
     "featureDetails": {
+      "wild_talent": {
+        "id": "wild_talent",
+        "name": "Wild Talent",
+        "category": "ex",
+        "description": "A divine mind gains Wild Talent as a bonus feat at 1st level (Complete Psionic p. 9).",
+        "grantedTags": ["trait:naturally_psionic"]
+      },
       "psychic_aura": {
         "id": "psychic_aura",
         "name": "Psychic Aura",
         "category": "su",
-        "description": "Projects a psionic aura granting attack, defense, or perception bonuses to allies within range (Complete Psionic p. 9).",
+        "description": "Projects a psionic aura granting attack, defense, or perception bonuses to allies within 5 ft (scales +5 ft every 2 levels from 3rd to 50 ft at 19th, Complete Psionic p. 9).",
+        "modifiers": [
+          {
+            "id": "psychic_aura_max_concurrent_base",
+            "target": "max_concurrent_psychic_auras",
+            "value": 1,
+            "type": "untyped"
+          }
+        ],
+        "grantedTags": ["feature:psychic_aura"]
+      },
+      "psychic_aura_attack": {
+        "id": "psychic_aura_attack",
+        "name": "Psychic Aura: Attack",
+        "category": "su",
+        "description": "Allies within your aura gain a +1 morale bonus on attack and damage rolls (+1 per 5 class levels).",
+        "milestoneOfFeatureId": "psychic_aura",
+        "activatedAbilities": [
+          {
+            "abilityId": "attack",
+            "name": "Psychic Aura: Attack",
+            "shortLabel": "Aura: Attack",
+            "actionCost": "swift",
+            "toggleGroup": "psychic_aura",
+            "isDefaultInGroup": true,
+            "grantsSelfTag": "stance:psychic_aura:attack",
+            "description": "Project Psychic Aura: Attack (+1 morale to attack & damage, +1 per 5 Divine Mind levels)."
+          }
+        ],
         "passiveAura": {
-          "auraId": "divine_mind_psychic_aura",
+          "auraId": "divine_mind_psychic_aura_attack",
           "radiusFt": 5,
+          "radiusFormula": {
+            "kind": "level_matrix",
+            "source": "class_level",
+            "sourceId": "divine_mind",
+            "valuesByLevel": {
+              "1": 5, "2": 5, "3": 10, "4": 10, "5": 15, "6": 15, "7": 20, "8": 20, "9": 25, "10": 25,
+              "11": 30, "12": 30, "13": 35, "14": 35, "15": 40, "16": 40, "17": 45, "18": 45, "19": 50, "20": 50
+            },
+            "defaultValue": 5
+          },
           "radiusMode": "fixed",
           "includeSelf": true,
           "recipientScope": "allies",
+          "sourceCondition": { "selfTagsAll": ["stance:psychic_aura:attack"] },
           "modifiers": [
             {
-              "id": "psychic_aura_morale_ac",
-              "target": "ac",
-              "value": 1,
+              "id": "psychic_aura_attack_atk",
+              "target": "attack",
+              "value": 0,
+              "valueFormula": {
+                "kind": "level_matrix",
+                "source": "class_level",
+                "sourceId": "divine_mind",
+                "valuesByLevel": {
+                  "1": 1, "2": 1, "3": 1, "4": 1,
+                  "5": 2, "6": 2, "7": 2, "8": 2, "9": 2,
+                  "10": 3, "11": 3, "12": 3, "13": 3, "14": 3,
+                  "15": 4, "16": 4, "17": 4, "18": 4, "19": 4,
+                  "20": 5
+                },
+                "defaultValue": 1
+              },
+              "type": "morale"
+            },
+            {
+              "id": "psychic_aura_attack_dmg",
+              "target": "damage",
+              "value": 0,
+              "valueFormula": {
+                "kind": "level_matrix",
+                "source": "class_level",
+                "sourceId": "divine_mind",
+                "valuesByLevel": {
+                  "1": 1, "2": 1, "3": 1, "4": 1,
+                  "5": 2, "6": 2, "7": 2, "8": 2, "9": 2,
+                  "10": 3, "11": 3, "12": 3, "13": 3, "14": 3,
+                  "15": 4, "16": 4, "17": 4, "18": 4, "19": 4,
+                  "20": 5
+                },
+                "defaultValue": 1
+              },
               "type": "morale"
             }
           ],
           "grantedTags": ["aura:psychic_aura"]
         }
+      },
+      "psychic_aura_defense": {
+        "id": "psychic_aura_defense",
+        "name": "Psychic Aura: Defense",
+        "category": "su",
+        "description": "Allies within your aura gain a +1 morale bonus to AC (+1 per 5 class levels).",
+        "milestoneOfFeatureId": "psychic_aura",
+        "activatedAbilities": [
+          {
+            "abilityId": "defense",
+            "name": "Psychic Aura: Defense",
+            "shortLabel": "Aura: Defense",
+            "actionCost": "swift",
+            "toggleGroup": "psychic_aura",
+            "grantsSelfTag": "stance:psychic_aura:defense",
+            "description": "Project Psychic Aura: Defense (+1 morale to AC, +1 per 5 Divine Mind levels)."
+          }
+        ],
+        "passiveAura": {
+          "auraId": "divine_mind_psychic_aura_defense",
+          "radiusFt": 5,
+          "radiusFormula": {
+            "kind": "level_matrix",
+            "source": "class_level",
+            "sourceId": "divine_mind",
+            "valuesByLevel": {
+              "1": 5, "2": 5, "3": 10, "4": 10, "5": 15, "6": 15, "7": 20, "8": 20, "9": 25, "10": 25,
+              "11": 30, "12": 30, "13": 35, "14": 35, "15": 40, "16": 40, "17": 45, "18": 45, "19": 50, "20": 50
+            },
+            "defaultValue": 5
+          },
+          "radiusMode": "fixed",
+          "includeSelf": true,
+          "recipientScope": "allies",
+          "sourceCondition": { "selfTagsAll": ["stance:psychic_aura:defense"] },
+          "modifiers": [
+            {
+              "id": "psychic_aura_defense_ac",
+              "target": "ac",
+              "value": 0,
+              "valueFormula": {
+                "kind": "level_matrix",
+                "source": "class_level",
+                "sourceId": "divine_mind",
+                "valuesByLevel": {
+                  "1": 1, "2": 1, "3": 1, "4": 1,
+                  "5": 2, "6": 2, "7": 2, "8": 2, "9": 2,
+                  "10": 3, "11": 3, "12": 3, "13": 3, "14": 3,
+                  "15": 4, "16": 4, "17": 4, "18": 4, "19": 4,
+                  "20": 5
+                },
+                "defaultValue": 1
+              },
+              "type": "morale"
+            }
+          ],
+          "grantedTags": ["aura:psychic_aura"]
+        }
+      },
+      "psychic_aura_perception": {
+        "id": "psychic_aura_perception",
+        "name": "Psychic Aura: Perception",
+        "category": "su",
+        "description": "Allies within your aura gain a +2 morale bonus on Initiative, Listen, and Spot checks (+1 per 5 class levels).",
+        "milestoneOfFeatureId": "psychic_aura",
+        "activatedAbilities": [
+          {
+            "abilityId": "perception",
+            "name": "Psychic Aura: Perception",
+            "shortLabel": "Aura: Percept",
+            "actionCost": "swift",
+            "toggleGroup": "psychic_aura",
+            "grantsSelfTag": "stance:psychic_aura:perception",
+            "description": "Project Psychic Aura: Perception (+2 morale to Initiative, Listen & Spot, +1 per 5 Divine Mind levels)."
+          }
+        ],
+        "passiveAura": {
+          "auraId": "divine_mind_psychic_aura_perception",
+          "radiusFt": 5,
+          "radiusFormula": {
+            "kind": "level_matrix",
+            "source": "class_level",
+            "sourceId": "divine_mind",
+            "valuesByLevel": {
+              "1": 5, "2": 5, "3": 10, "4": 10, "5": 15, "6": 15, "7": 20, "8": 20, "9": 25, "10": 25,
+              "11": 30, "12": 30, "13": 35, "14": 35, "15": 40, "16": 40, "17": 45, "18": 45, "19": 50, "20": 50
+            },
+            "defaultValue": 5
+          },
+          "radiusMode": "fixed",
+          "includeSelf": true,
+          "recipientScope": "allies",
+          "sourceCondition": { "selfTagsAll": ["stance:psychic_aura:perception"] },
+          "modifiers": [
+            {
+              "id": "psychic_aura_perception_init",
+              "target": "initiative",
+              "value": 0,
+              "valueFormula": {
+                "kind": "level_matrix",
+                "source": "class_level",
+                "sourceId": "divine_mind",
+                "valuesByLevel": {
+                  "1": 2, "2": 2, "3": 2, "4": 2,
+                  "5": 3, "6": 3, "7": 3, "8": 3, "9": 3,
+                  "10": 4, "11": 4, "12": 4, "13": 4, "14": 4,
+                  "15": 5, "16": 5, "17": 5, "18": 5, "19": 5,
+                  "20": 6
+                },
+                "defaultValue": 2
+              },
+              "type": "morale"
+            },
+            {
+              "id": "psychic_aura_perception_listen",
+              "target": "skill:listen",
+              "value": 0,
+              "valueFormula": {
+                "kind": "level_matrix",
+                "source": "class_level",
+                "sourceId": "divine_mind",
+                "valuesByLevel": {
+                  "1": 2, "2": 2, "3": 2, "4": 2,
+                  "5": 3, "6": 3, "7": 3, "8": 3, "9": 3,
+                  "10": 4, "11": 4, "12": 4, "13": 4, "14": 4,
+                  "15": 5, "16": 5, "17": 5, "18": 5, "19": 5,
+                  "20": 6
+                },
+                "defaultValue": 2
+              },
+              "type": "morale"
+            },
+            {
+              "id": "psychic_aura_perception_spot",
+              "target": "skill:spot",
+              "value": 0,
+              "valueFormula": {
+                "kind": "level_matrix",
+                "source": "class_level",
+                "sourceId": "divine_mind",
+                "valuesByLevel": {
+                  "1": 2, "2": 2, "3": 2, "4": 2,
+                  "5": 3, "6": 3, "7": 3, "8": 3, "9": 3,
+                  "10": 4, "11": 4, "12": 4, "13": 4, "14": 4,
+                  "15": 5, "16": 5, "17": 5, "18": 5, "19": 5,
+                  "20": 6
+                },
+                "defaultValue": 2
+              },
+              "type": "morale"
+            }
+          ],
+          "grantedTags": ["aura:psychic_aura"]
+        }
+      },
+      "psychic_aura_second": {
+        "id": "psychic_aura_second",
+        "name": "Psychic Aura (Second Aura)",
+        "category": "su",
+        "description": "At 10th level, a divine mind can maintain two psychic auras simultaneously.",
+        "milestoneOfFeatureId": "psychic_aura",
+        "modifiers": [
+          {
+            "id": "psychic_aura_max_concurrent_2",
+            "target": "max_concurrent_psychic_auras",
+            "value": 1,
+            "type": "untyped"
+          }
+        ]
+      },
+      "psychic_aura_third": {
+        "id": "psychic_aura_third",
+        "name": "Psychic Aura (Third Aura)",
+        "category": "su",
+        "description": "At 20th level, a divine mind can maintain three psychic auras simultaneously.",
+        "milestoneOfFeatureId": "psychic_aura",
+        "modifiers": [
+          {
+            "id": "psychic_aura_max_concurrent_3",
+            "target": "max_concurrent_psychic_auras",
+            "value": 1,
+            "type": "untyped"
+          }
+        ]
       },
       "psionic_mantles": {
         "id": "psionic_mantles",
@@ -87,7 +350,7 @@
         "id": "divine_grace",
         "name": "Divine Grace",
         "category": "su",
-        "description": "At 4th level, a divine mind gains a bonus equal to her Wisdom modifier (minimum +0) on all saving throws.",
+        "description": "At 4th level, a divine mind gains a bonus equal to his Charisma modifier (minimum +0) on all saving throws.",
         "modifiers": [
           {
             "id": "divine_mind_grace",
@@ -95,7 +358,7 @@
             "value": 0,
             "valueFormula": {
               "kind": "ability_modifier",
-              "ability": "wis",
+              "ability": "cha",
               "minZero": true
             },
             "type": "untyped"
@@ -104,7 +367,7 @@
       }
     },
     "progression": [
-      { "level": 1, "bab": 0, "fortSave": 2, "refSave": 0, "willSave": 2, "features": ["psychic_aura", "psionic_mantles"] },
+      { "level": 1, "bab": 0, "fortSave": 2, "refSave": 0, "willSave": 2, "features": ["wild_talent", "psychic_aura", "psychic_aura_attack", "psychic_aura_defense", "psychic_aura_perception", "psionic_mantles"] },
       { "level": 2, "bab": 1, "fortSave": 3, "refSave": 0, "willSave": 3, "features": [] },
       { "level": 3, "bab": 2, "fortSave": 3, "refSave": 1, "willSave": 3, "features": [] },
       { "level": 4, "bab": 3, "fortSave": 4, "refSave": 1, "willSave": 4, "features": ["divine_grace"] },
@@ -113,7 +376,7 @@
       { "level": 7, "bab": 5, "fortSave": 5, "refSave": 2, "willSave": 5, "features": [] },
       { "level": 8, "bab": 6, "fortSave": 6, "refSave": 2, "willSave": 6, "features": [] },
       { "level": 9, "bab": 6, "fortSave": 6, "refSave": 3, "willSave": 6, "features": [] },
-      { "level": 10, "bab": 7, "fortSave": 7, "refSave": 3, "willSave": 7, "features": [] },
+      { "level": 10, "bab": 7, "fortSave": 7, "refSave": 3, "willSave": 7, "features": ["psychic_aura_second"] },
       { "level": 11, "bab": 8, "fortSave": 7, "refSave": 3, "willSave": 7, "features": [] },
       { "level": 12, "bab": 9, "fortSave": 8, "refSave": 4, "willSave": 8, "features": ["psionic_mantles"] },
       { "level": 13, "bab": 9, "fortSave": 8, "refSave": 4, "willSave": 8, "features": [] },
@@ -123,7 +386,7 @@
       { "level": 17, "bab": 12, "fortSave": 10, "refSave": 5, "willSave": 10, "features": [] },
       { "level": 18, "bab": 13, "fortSave": 11, "refSave": 6, "willSave": 11, "features": [] },
       { "level": 19, "bab": 14, "fortSave": 11, "refSave": 6, "willSave": 11, "features": [] },
-      { "level": 20, "bab": 15, "fortSave": 12, "refSave": 6, "willSave": 12, "features": [] }
+      { "level": 20, "bab": 15, "fortSave": 12, "refSave": 6, "willSave": 12, "features": ["psychic_aura_third"] }
     ]
   }
 }

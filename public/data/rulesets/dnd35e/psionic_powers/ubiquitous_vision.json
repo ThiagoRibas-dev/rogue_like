@@ -41,9 +41,9 @@
       }
     ],
     "grantedTags": [
-      "psionic_discipline:clairsentience",
-      "vision:all_around",
-      "immunity:flanking"
+      "discipline:clairsentience",
+      "effect:vision_all_around",
+      "immune:flanking"
     ],
     "description": "You have metaphoric “eyes in the back of your head,” and on the sides and top as well, granting you benefits in specific situations. In effect, you have a 360-degree sphere of sight, allowing you a perfect view of creatures that might otherwise flank you."
   }

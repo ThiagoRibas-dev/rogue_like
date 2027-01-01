@@ -30,7 +30,7 @@
     "durationPerMlRounds": 0,
     "modifiers": [],
     "grantedTags": [
-      "movement:phase",
+      "effect:movement_phase",
       "effect:illumination"
     ],
     "dropHpToNegativeOneOnFailedSave": false,

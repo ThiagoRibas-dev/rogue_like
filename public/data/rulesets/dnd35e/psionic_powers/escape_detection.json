@@ -24,8 +24,8 @@
     "modifiers": [],
     "grantedTags": [
       "escape_detection_active",
-      "trait:anti_clairsentience",
-      "trait:anti_scrying"
+      "effect:anti_clairsentience",
+      "effect:anti_scrying"
     ],
     "description": "You (plus all your gear and any objects you carry) become difficult to detect by clairsentience powers such as clairvoyant sense, remote viewing, and psionic true seeing."
   }

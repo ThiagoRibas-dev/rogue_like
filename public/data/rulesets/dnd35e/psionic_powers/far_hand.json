@@ -24,7 +24,7 @@
     "modifiers": [],
     "grantedTags": [
       "effect:telekinesis_minor",
-      "utility:remote_manipulate"
+      "effect:utility_remote_manipulate"
     ],
     "augmentation": {
       "ppPerStep": 2,

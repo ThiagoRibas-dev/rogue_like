@@ -30,12 +30,12 @@
     "powersByLevel": {
       "1": ["adrenaline_boost"],
       "2": ["body_adjustment"],
-      "3": ["hostile_empathic_transfer"],
+      "3": ["empathic_transfer_hostile"],
       "4": ["energy_adaptation"],
       "5": ["psychofeedback"],
       "6": ["dispelling_buffer"],
       "7": ["energy_conversion"],
-      "8": ["greater_teleport"],
+      "8": ["teleport_psionic_greater"],
       "9": ["assimilate"]
     }
   }

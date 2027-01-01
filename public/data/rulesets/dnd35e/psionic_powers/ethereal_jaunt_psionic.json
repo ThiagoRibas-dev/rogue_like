@@ -24,7 +24,7 @@
     "grantedTags": [
       "ethereal_jaunt_active",
       "status:ethereal",
-      "planar:ethereal"
+      "effect:planar_ethereal"
     ],
     "description": "As the ethereal jaunt spell, except as noted here."
   }

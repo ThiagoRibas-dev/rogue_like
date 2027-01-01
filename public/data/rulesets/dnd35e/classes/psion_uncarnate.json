@@ -71,7 +71,7 @@
             "kind": "status_buff",
             "statusId": "incorporeal",
             "durationRounds": 5,
-            "grantedTags": ["subtype:incorporeal", "trait:incorporeal_form"]
+            "grantedTags": ["subtype:incorporeal", "trait:incorporeal"]
           }
         }
       },
@@ -90,7 +90,7 @@
         "name": "Parting the Veil (Su)",
         "category": "su",
         "description": "See and interact freely with incorporeal and ethereal creatures.",
-        "grantedTags": ["sense:see_incorporeal", "feature:ghost_touch_powers"]
+        "grantedTags": ["feature:parting_the_veil", "feature:ghost_touch_powers"]
       },
       "pu_assume_likeness": {
         "id": "pu_assume_likeness",
@@ -107,7 +107,7 @@
         "name": "Uncarnate (Ex)",
         "category": "ex",
         "description": "You permanently become an incorporeal creature of pure psionic energy (XPH p. 150).",
-        "grantedTags": ["subtype:incorporeal", "trait:permanently_incorporeal", "immunity:nonmagical_physical"]
+        "grantedTags": ["subtype:incorporeal", "feature:uncarnate_form", "feature:uncarnate_immunity"]
       }
     },
     "progression": [

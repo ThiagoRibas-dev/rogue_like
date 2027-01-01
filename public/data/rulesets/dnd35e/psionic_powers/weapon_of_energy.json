@@ -27,9 +27,9 @@
     "durationPerMlRounds": 1,
     "modifiers": [],
     "grantedTags": [
-      "psionic_discipline:psychokinesis",
-      "combat:energy_weapon",
-      "power_effect:weapon_of_energy"
+      "discipline:psychokinesis",
+      "effect:combat_energy_weapon",
+      "effect:weapon_of_energy"
     ],
     "description": "As [claw of energy](powersAllCore.html#claw-of-energy), except this power can be manifested on a touched weapon. This power’s subtype is the same as the type of energy infused in the touched weapon."
   }

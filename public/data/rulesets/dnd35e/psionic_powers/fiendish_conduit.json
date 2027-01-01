@@ -30,7 +30,7 @@
     "modifiers": [],
     "grantedTags": [
       "effect:negative_energy_conduit",
-      "heals:undead"
+      "effect:heals_undead"
     ],
     "augmentation": {
       "ppPerStep": 1,

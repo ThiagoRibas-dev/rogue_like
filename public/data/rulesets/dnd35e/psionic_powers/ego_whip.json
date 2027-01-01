@@ -30,7 +30,7 @@
     "durationPerMlRounds": 0,
     "modifiers": [],
     "grantedTags": [
-      "ability_damage:cha",
+      "effect:ability_damage_cha",
       "effect:ego_whip"
     ],
     "augmentation": {

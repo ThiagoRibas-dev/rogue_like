@@ -35,7 +35,7 @@
       }
     ],
     "grantedTags": [
-      "power:mighty_spring",
+      "effect:mighty_spring",
       "discipline:psychokinesis"
     ],
     "dropHpToNegativeOneOnFailedSave": false,

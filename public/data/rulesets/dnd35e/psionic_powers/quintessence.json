@@ -34,11 +34,11 @@
       }
     ],
     "grantedTags": [
-      "psionic_discipline:metacreativity",
-      "psionic_subdiscipline:creation",
-      "creation:quintessence",
-      "time:stasis",
-      "power_effect:quintessence"
+      "discipline:metacreativity",
+      "effect:creation",
+      "effect:creation_quintessence",
+      "effect:time_stasis",
+      "effect:quintessence"
     ],
     "description": "You collapse a bit of time from the continuum, forming a 1-ounce dollop of thick, gooey material called quintessence. This substance shimmers like a silver mirror when viewed from some angles but is transparent from other viewpoints."
   }

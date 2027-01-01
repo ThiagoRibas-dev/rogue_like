@@ -64,7 +64,7 @@
         "name": "Enemy Sense (Su)",
         "category": "su",
         "description": "Sense the presence of aberrations within 60 ft even through concealment.",
-        "grantedTags": ["sense:detect_aberrations_60"]
+        "grantedTags": ["feature:enemy_sense"]
       },
       "is_brain_nausea": {
         "id": "is_brain_nausea",
@@ -102,7 +102,7 @@
         "name": "Cerebral Blind (Su)",
         "category": "su",
         "description": "Protected from all clairsentience, divination, and telepathic detection as nondetection.",
-        "grantedTags": ["immunity:divination_detection", "status:mind_blank_lite"]
+        "grantedTags": ["immune:divination", "status:mind_blank_lite"]
       },
       "is_breach_power_resistance": {
         "id": "is_breach_power_resistance",
@@ -119,7 +119,7 @@
         "name": "Cerebral Immunity (Su)",
         "category": "su",
         "description": "Gain immunity to all mind-affecting spells, powers, and abilities.",
-        "grantedTags": ["immunity:mind_affecting"]
+        "grantedTags": ["immune:mind_affecting"]
       },
       "is_blast_feedback": {
         "id": "is_blast_feedback",

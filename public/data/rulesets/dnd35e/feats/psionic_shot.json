@@ -1,0 +1,23 @@
+{
+  "psionic_shot": {
+    "id": "psionic_shot",
+    "name": "Psionic Shot",
+    "sourceOrigin": "srd",
+    "featCategory": "psionic",
+    "description": "Expend your psionic focus to deal +2d6 extra damage on a ranged attack (XPH p. 50).",
+    "isFighterBonusFeat": true,
+    "prerequisites": {
+      "type": "and",
+      "children": [
+        { "type": "is_psionic_creature" },
+        { "type": "has_feat", "featId": "point_blank_shot" }
+      ]
+    },
+    "psionicFocusRider": {
+      "trigger": "on_weapon_strike",
+      "focusCost": 1,
+      "bonusDamageDice": "2d6",
+      "damageType": "untyped"
+    }
+  }
+}

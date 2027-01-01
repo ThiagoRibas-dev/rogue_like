@@ -263,20 +263,36 @@ export function resolveDnD35eMeleeAttack(
     };
   }
 
+  const preAttackerEval = evaluateDnD35eEntityDAG(state, attackerId);
+
   if (options?.enforceReach === true) {
-    const reachCheck = isTargetWithinMeleeReach(state, attackerId, defenderId);
-    if (!reachCheck.inReach) {
-      return {
-        state: reportActorActionBlocked(state, attackerId, {
-          headText: 'Out of Reach',
-          logMessage: `Target is out of melee reach (${reachCheck.distanceFt} ft; reach ${reachCheck.band.maxReachFt} ft).`
-        }),
-        success: false
-      };
+    const primaryStrike = preAttackerEval?.attackRoutine.strikes[0];
+    if (primaryStrike?.isRanged === true && primaryStrike.rangeIncrementFt !== undefined) {
+      const distCheck = isTargetWithinMeleeReach(state, attackerId, defenderId, preAttackerEval);
+      const maxRangedFt = primaryStrike.rangeIncrementFt * 10;
+      if (distCheck.distanceFt > maxRangedFt) {
+        return {
+          state: reportActorActionBlocked(state, attackerId, {
+            headText: 'Out of Range',
+            logMessage: `Target is out of ranged attack range (${distCheck.distanceFt} ft; max ${maxRangedFt} ft).`
+          }),
+          success: false
+        };
+      }
+    } else {
+      const reachCheck = isTargetWithinMeleeReach(state, attackerId, defenderId, preAttackerEval);
+      if (!reachCheck.inReach) {
+        return {
+          state: reportActorActionBlocked(state, attackerId, {
+            headText: 'Out of Reach',
+            logMessage: `Target is out of melee reach (${reachCheck.distanceFt} ft; reach ${reachCheck.band.maxReachFt} ft).`
+          }),
+          success: false
+        };
+      }
     }
   }
 
-  const preAttackerEval = evaluateDnD35eEntityDAG(state, attackerId);
   if (preAttackerEval && !preAttackerEval.canAttack) {
     return {
       state: reportActorActionBlocked(state, attackerId, {
@@ -582,7 +598,10 @@ export function resolveDnD35eMeleeAttack(
         projectedPoolBalances.set(strike.volleyPoolId, remaining - 1);
       }
     }
-    if ((options?.enforceReach === true || prep.isFullAttack) && strike.isRanged !== true) {
+    if (
+      (options?.enforceReach === true || prep.isFullAttack) &&
+      (strike.isRanged !== true || strike.rangeIncrementFt === undefined)
+    ) {
       const strikeReachCheck = isTargetWithinMeleeReach(
         prep.runningState,
         attackerId,

@@ -37,6 +37,7 @@ const DOMAIN_IDS: ReadonlyArray<string> = [
 
 const SKILL_IDS: ReadonlyArray<string> = [
   'appraise',
+  'autohypnosis',
   'balance',
   'bluff',
   'climb',

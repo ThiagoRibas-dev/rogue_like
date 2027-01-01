@@ -28,7 +28,7 @@
     "durationPerMlRounds": 1,
     "modifiers": [],
     "grantedTags": [
-      "power:larval_flayers",
+      "effect:larval_flayers",
       "discipline:psychoportation"
     ],
     "dropHpToNegativeOneOnFailedSave": false,

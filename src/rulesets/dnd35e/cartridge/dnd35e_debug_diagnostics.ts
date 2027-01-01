@@ -196,9 +196,13 @@ export function restoreDnD35eActorResourcesForDebug(state: GameState, entityId: 
   }
 
   const nextConditions = (dndData.conditions ?? []).filter((c) => c !== 'fatigued' && c !== 'exhausted');
-  const { rapidShapedSoulmeldIds: _clearedRapid, ...dndWithoutRapid } = dndData;
+  const {
+    rapidShapedSoulmeldIds: _clearedRapid,
+    eruditeManifestedUniquePowerIdsToday: _clearedErudite,
+    ...dndWithoutDailyTrackers
+  } = dndData;
   const updatedDndData: DnD35EntityData = {
-    ...dndWithoutRapid,
+    ...dndWithoutDailyTrackers,
     abilityScores: restoredAbilities,
     nonlethalDamage: 0,
     isStable: true,

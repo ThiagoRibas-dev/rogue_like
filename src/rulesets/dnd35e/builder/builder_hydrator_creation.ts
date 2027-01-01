@@ -243,7 +243,16 @@ export function applyCharacterCreationToPlayer(
         addedSkillRanks: hdIdx === 1 ? draft.skillRanks : {},
         selectedFeats: hdIdx === 1 ? draft.selectedFeats : [],
         selectedAcfs: [],
-        learnedSpells: []
+        learnedSpells: [],
+        ...(hdIdx === 1 && draft.selectedPsionicPowers && draft.selectedPsionicPowers.length > 0
+          ? {
+              selectedPsionicPowers: [...draft.selectedPsionicPowers],
+              selectedPsionicPowersByClass: { [classDef.id]: [...draft.selectedPsionicPowers] }
+            }
+          : {}),
+        ...(hdIdx === 1 && draft.selectedMantles && draft.selectedMantles.length > 0
+          ? { selectedMantles: [...draft.selectedMantles] }
+          : {})
       });
     }
   } else {
@@ -288,6 +297,15 @@ export function applyCharacterCreationToPlayer(
       ...(draft.animalCompanionId !== undefined ? { animalCompanionId: draft.animalCompanionId } : {}),
       ...(draft.classFeatureChoiceValues !== undefined && Object.keys(draft.classFeatureChoiceValues).length > 0
         ? { classFeatureChoiceValues: draft.classFeatureChoiceValues }
+        : {}),
+      ...(draft.selectedPsionicPowers !== undefined && draft.selectedPsionicPowers.length > 0
+        ? {
+            selectedPsionicPowers: [...draft.selectedPsionicPowers],
+            selectedPsionicPowersByClass: { [classDef.id]: [...draft.selectedPsionicPowers] }
+          }
+        : {}),
+      ...(draft.selectedMantles !== undefined && draft.selectedMantles.length > 0
+        ? { selectedMantles: [...draft.selectedMantles] }
         : {})
     });
   }
@@ -343,6 +361,10 @@ export function applyCharacterCreationToPlayer(
     ...(draft.selectedShadowMysteries && draft.selectedShadowMysteries.length > 0
       ? { knownShadowMysteriesByClass: { [classDef.id]: [...draft.selectedShadowMysteries] } }
       : {}),
+    ...(draft.selectedPsionicPowers && draft.selectedPsionicPowers.length > 0
+      ? { knownPsionicPowersByClass: { [classDef.id]: [...draft.selectedPsionicPowers] } }
+      : {}),
+    ...(draft.selectedMantles && draft.selectedMantles.length > 0 ? { mantles: [...draft.selectedMantles] } : {}),
     weaponDice: draft.equipmentMode === 'custom' ? '1d3' : equipPkg.weaponDice,
     weaponDamageType: draft.equipmentMode === 'custom' ? 'bludgeoning' : equipPkg.weaponDamageType,
     armorBonus: draft.equipmentMode === 'custom' ? 0 : equipPkg.armorBonus,

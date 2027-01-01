@@ -28,7 +28,7 @@
     "durationPerMlRounds": 600,
     "modifiers": [],
     "grantedTags": [
-      "power:overland_flight_psionic",
+      "effect:overland_flight_psionic",
       "discipline:psychoportation"
     ],
     "dropHpToNegativeOneOnFailedSave": false,

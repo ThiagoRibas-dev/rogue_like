@@ -34,10 +34,10 @@
       }
     ],
     "grantedTags": [
-      "psionic_discipline:clairsentience",
-      "concealment:sequester",
-      "immunity:scrying",
-      "power_effect:sequester_psionic"
+      "discipline:clairsentience",
+      "effect:concealment_sequester",
+      "status:sequestered",
+      "effect:sequester_psionic"
     ],
     "description": "As the sequester spell, except as noted here. XP Cost: 75 XP."
   }

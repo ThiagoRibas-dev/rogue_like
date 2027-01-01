@@ -28,7 +28,7 @@
     "durationPerMlRounds": 1,
     "modifiers": [],
     "grantedTags": [
-      "psionic_discipline:psychometabolism"
+      "discipline:psychometabolism"
     ],
     "augmentation": {
       "ppPerStep": 2,

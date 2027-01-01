@@ -32,7 +32,7 @@
     ],
     "grantedTags": [
       "evade_breath_active",
-      "trait:evasion_vs_breath"
+      "effect:evasion_vs_breath"
     ],
     "immediateReaction": {
       "triggerWindows": [

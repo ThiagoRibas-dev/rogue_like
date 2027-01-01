@@ -245,6 +245,8 @@ export function rebuildActorStateFromLevelHistory(
     readiedManeuversByClass: oldReadiedByClass,
     featManeuverClassBindings: oldFeatBindings,
     grantedClassSkills: _oldGrantedClassSkills,
+    knownPsionicPowersByClass: oldKnownPsionicPowersByClass,
+    mantles: oldMantles,
     ...baseCurrentData
   } = tierSyncedCurrentData;
 
@@ -260,6 +262,9 @@ export function rebuildActorStateFromLevelHistory(
     ...(oldFeatBindings ?? {}),
     ...sel.featManeuverClassBindings
   };
+  const rebuiltPsionicPowersByClass =
+    levelHistory.length > 0 ? sel.knownPsionicPowersByClass : (oldKnownPsionicPowersByClass ?? {});
+  const rebuiltMantles = levelHistory.length > 0 ? sel.mantlesList : (oldMantles ?? []);
 
   return syncAppliedTemplatesForTotalHd(
     {
@@ -289,6 +294,10 @@ export function rebuildActorStateFromLevelHistory(
       ...(grantedClassSkills.length > 0 ? { grantedClassSkills } : {}),
       knownSpells: Array.from(sel.spellsSet),
       spellbooksByClass,
+      ...(Object.keys(rebuiltPsionicPowersByClass).length > 0
+        ? { knownPsionicPowersByClass: rebuiltPsionicPowersByClass }
+        : {}),
+      ...(rebuiltMantles.length > 0 ? { mantles: rebuiltMantles } : {}),
       scalingPools: featurePoolSummary.scalingPools,
       activeClassFeatures: featurePoolSummary.activeFeatureIds,
       levelHistory,

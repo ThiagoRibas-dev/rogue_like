@@ -1,0 +1,39 @@
+{
+  "elements_fire": {
+    "id": "elements_fire",
+    "name": "Fire (Elemental)",
+    "sourceOrigin": "non_srd",
+    "description": "Attunes the manifester to roaring flame, heat, and destructive combustion (Complete Psionic Elemental Variant Mantle).",
+    "grantedPowerDescription": "While psionically focused, your melee attacks deal an extra 1 point of fire damage.",
+    "grantedPowerBundle": {
+      "bundleId": "mantle_power_elements_fire",
+      "name": "Fire Mantle Granted Power",
+      "category": "domain_power",
+      "usageMode": "passive",
+      "description": "Melee attacks deal +1 damage while psionically focused.",
+      "modifiers": [
+        {
+          "id": "elements_fire_melee_dmg",
+          "target": "damage",
+          "value": 1,
+          "type": "untyped",
+          "condition": {
+            "selfTagsAll": ["status:psionically_focused"]
+          }
+        }
+      ],
+      "ruleOverrides": [],
+      "grantedTags": ["mantle:elements_fire"]
+    },
+    "classSkillsAdded": [],
+    "grantedTags": ["mantle:elements_fire"],
+    "powersByLevel": {
+      "1": ["control_flames"],
+      "2": ["energy_emanation"],
+      "3": ["energy_burst", "energy_wall"],
+      "5": ["energy_current", "fiery_discorporation"],
+      "6": ["energy_barrage"],
+      "7": ["energy_wave"]
+    }
+  }
+}

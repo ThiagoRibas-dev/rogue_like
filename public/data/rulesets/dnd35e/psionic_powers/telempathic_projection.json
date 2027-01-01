@@ -31,10 +31,10 @@
     "durationPerMlRounds": 10,
     "modifiers": [],
     "grantedTags": [
-      "psionic_discipline:telepathy",
-      "psionic_subdiscipline:charm",
+      "discipline:telepathy",
+      "effect:charm",
       "descriptor:mind_affecting",
-      "power_effect:telempathic_projection"
+      "effect:telempathic_projection"
     ],
     "description": "You alter the subject’s mood, adjusting its attitude toward you by one step in a positive direction. For instance, an unfriendly creature can be made indifferent, or a hostile creature unfriendly. You can grant a +4 bonus on your own (or others’) [Bluff](../../.."
   }

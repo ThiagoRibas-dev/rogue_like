@@ -1,0 +1,29 @@
+{
+  "psionic_dodge": {
+    "id": "psionic_dodge",
+    "name": "Psionic Dodge",
+    "sourceOrigin": "srd",
+    "featCategory": "psionic",
+    "description": "While psionically focused, you gain a +1 dodge bonus to Armor Class (XPH p. 49).",
+    "isFighterBonusFeat": true,
+    "prerequisites": {
+      "type": "and",
+      "children": [
+        { "type": "is_psionic_creature" },
+        { "type": "min_ability", "ability": "dex", "minScore": 13 },
+        { "type": "has_feat", "featId": "dodge" }
+      ]
+    },
+    "modifiers": [
+      {
+        "id": "psionic_dodge_ac",
+        "target": "ac",
+        "value": 1,
+        "type": "dodge",
+        "condition": {
+          "selfTagsAll": ["status:psionically_focused"]
+        }
+      }
+    ]
+  }
+}

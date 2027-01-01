@@ -27,8 +27,8 @@
     "durationPerMlRounds": 100,
     "modifiers": [],
     "grantedTags": [
-      "psionic_discipline:clairsentience",
-      "divination:scry_or_query"
+      "discipline:clairsentience",
+      "effect:divination_scry_or_query"
     ],
     "effectUnits": [
       {

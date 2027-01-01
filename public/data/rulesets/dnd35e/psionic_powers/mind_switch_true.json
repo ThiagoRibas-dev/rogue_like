@@ -29,7 +29,7 @@
     "durationPerMlRounds": 0,
     "modifiers": [],
     "grantedTags": [
-      "power:mind_switch_true",
+      "effect:mind_switch_true",
       "discipline:telepathy",
       "descriptor:mind_affecting"
     ],

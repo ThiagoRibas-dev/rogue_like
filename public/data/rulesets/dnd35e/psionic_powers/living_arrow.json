@@ -27,7 +27,7 @@
     "durationPerMlRounds": 1,
     "modifiers": [],
     "grantedTags": [
-      "power:living_arrow",
+      "effect:living_arrow",
       "discipline:metacreativity"
     ],
     "dropHpToNegativeOneOnFailedSave": false,

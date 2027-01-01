@@ -39,12 +39,12 @@
     "powersByLevel": {
       "1": ["dimension_swap"],
       "2": ["hustle"],
-      "3": ["psionic_fly"],
+      "3": ["fly_psionic"],
       "4": ["freedom_of_movement_psionic"],
       "5": ["psionic_teleport"],
       "6": ["evade_burst"],
       "7": ["divert_teleport"],
-      "8": ["greater_teleport"],
+      "8": ["teleport_psionic_greater"],
       "9": ["dream_travel"]
     }
   }

@@ -1,0 +1,42 @@
+{
+  "knowledge": {
+    "id": "knowledge",
+    "name": "Knowledge",
+    "sourceOrigin": "non_srd",
+    "description": "Unlocks universal lore, cosmic memory, and penetrating clairsentience.",
+    "grantedPowerDescription": "While psionically focused, you gain a +2 competence bonus on Knowledge (psionics) checks and add Knowledge skills as class skills.",
+    "grantedPowerBundle": {
+      "bundleId": "mantle_power_knowledge",
+      "name": "Knowledge Mantle Granted Power",
+      "category": "domain_power",
+      "usageMode": "passive",
+      "description": "Grants +2 competence bonus on Knowledge (psionics) checks while psionically focused.",
+      "modifiers": [
+        {
+          "id": "knowledge_mantle_psionics",
+          "target": "skill:knowledge_psionics",
+          "value": 2,
+          "type": "competence",
+          "condition": {
+            "selfTagsAll": ["status:psionically_focused"]
+          }
+        }
+      ],
+      "ruleOverrides": [],
+      "grantedTags": ["mantle:knowledge"]
+    },
+    "classSkillsAdded": ["knowledge_arcana", "knowledge_history", "knowledge_planes", "knowledge_psionics", "knowledge_religion"],
+    "grantedTags": ["mantle:knowledge"],
+    "powersByLevel": {
+      "1": ["call_to_mind"],
+      "2": ["object_reading"],
+      "3": ["sensitivity_to_psychic_impressions"],
+      "4": ["clairvoyant_sense"],
+      "5": ["remote_viewing"],
+      "6": ["aura_sight"],
+      "7": ["divination_psionic"],
+      "8": ["hypercognition"],
+      "9": ["metafaculty"]
+    }
+  }
+}

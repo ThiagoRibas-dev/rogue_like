@@ -30,10 +30,10 @@
     "durationPerMlRounds": 1,
     "modifiers": [],
     "grantedTags": [
-      "psionic_discipline:psychokinesis",
+      "discipline:psychokinesis",
       "descriptor:force",
-      "psychokinesis:telekinesis",
-      "power_effect:telekinetic_force"
+      "effect:psychokinesis_telekinesis",
+      "effect:telekinetic_force"
     ],
     "augmentation": {
       "ppPerStep": 1,

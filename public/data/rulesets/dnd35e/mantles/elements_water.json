@@ -1,0 +1,40 @@
+{
+  "elements_water": {
+    "id": "elements_water",
+    "name": "Water (Elemental)",
+    "sourceOrigin": "non_srd",
+    "description": "Attunes the manifester to flowing tides, cold, and relentless adaptability (Complete Psionic Elemental Variant Mantle).",
+    "grantedPowerDescription": "While psionically focused, you gain a swim speed equal to your base land speed.",
+    "grantedPowerBundle": {
+      "bundleId": "mantle_power_elements_water",
+      "name": "Water Mantle Granted Power",
+      "category": "domain_power",
+      "usageMode": "passive",
+      "description": "Grants +8 racial bonus on Swim checks while psionically focused.",
+      "modifiers": [
+        {
+          "id": "elements_water_swim",
+          "target": "skill:swim",
+          "value": 8,
+          "type": "racial",
+          "condition": {
+            "selfTagsAll": ["status:psionically_focused"]
+          }
+        }
+      ],
+      "ruleOverrides": [],
+      "grantedTags": ["mantle:elements_water"]
+    },
+    "classSkillsAdded": [],
+    "grantedTags": ["mantle:elements_water"],
+    "powersByLevel": {
+      "1": ["float", "control_object"],
+      "2": ["body_equilibrium"],
+      "3": ["energy_lance"],
+      "4": ["energy_flash"],
+      "5": ["energy_current"],
+      "6": ["breath_of_the_black_dragon"],
+      "8": ["true_metabolism"]
+    }
+  }
+}

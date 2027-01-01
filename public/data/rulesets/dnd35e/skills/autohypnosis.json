@@ -1,0 +1,45 @@
+{
+  "autohypnosis": {
+    "id": "autohypnosis",
+    "name": "Autohypnosis",
+    "keyAbility": "wis",
+    "trainedOnly": true,
+    "acpMultiplier": 0,
+    "retryAllowed": true,
+    "take10Allowed": true,
+    "take20Allowed": false,
+    "synergyFromSkills": [],
+    "synergyNotes": "Ignore caltrop wounds, resist dying, resist fear, resist poison, tolerate poison, willpower (XPH p. 36).",
+    "actions": [
+      {
+        "actionId": "resist_fear",
+        "name": "Resist Fear",
+        "actionCost": "none",
+        "dc": 15,
+        "description": "Make a DC 15 Autohypnosis check to gain a +4 morale bonus on your next saving throw against fear.",
+        "onSuccessModifiers": [
+          {
+            "id": "autohypnosis_resist_fear",
+            "target": "saves",
+            "value": 4,
+            "type": "morale",
+            "condition": {
+              "effectTagsAny": ["descriptor:fear", "fear"]
+            }
+          }
+        ],
+        "onSuccessRuleOverrides": []
+      },
+      {
+        "actionId": "willpower",
+        "name": "Willpower",
+        "actionCost": "none",
+        "dc": 20,
+        "description": "Make a DC 20 Autohypnosis check when reduced to 0 hit points to remain staggered without taking further damage from strenuous actions.",
+        "onSuccessModifiers": [],
+        "onSuccessRuleOverrides": []
+      }
+    ],
+    "rankThresholdModifiers": []
+  }
+}

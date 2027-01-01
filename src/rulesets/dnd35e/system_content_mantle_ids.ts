@@ -2,4 +2,39 @@
  * Canonical registry of Complete Psionic mantle JSON file IDs (`public/data/rulesets/dnd35e/mantles/<id>.json`).
  * Extracted from `system_content_files.ts` to keep per-file line counts focused and modular.
  */
-export const MANTLE_IDS: ReadonlyArray<string> = [];
+export const MANTLE_IDS: ReadonlyArray<string> = [
+  'chaos',
+  'communication',
+  'conflict',
+  'consumption',
+  'corruption_and_madness',
+  'creation',
+  'death',
+  'deception',
+  'destruction',
+  'elements',
+  'elements_air',
+  'elements_earth',
+  'elements_fire',
+  'elements_water',
+  'energy',
+  'evil',
+  'fate',
+  'force',
+  'freedom',
+  'good',
+  'guardian',
+  'justice',
+  'knowledge',
+  'law',
+  'life',
+  'light_and_darkness',
+  'magic',
+  'mental_power',
+  'natural_world',
+  'pain_and_suffering',
+  'physical_power',
+  'repose',
+  'the_planes',
+  'time'
+];

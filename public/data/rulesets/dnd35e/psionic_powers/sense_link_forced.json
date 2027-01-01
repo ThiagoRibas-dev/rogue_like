@@ -30,10 +30,10 @@
     "durationPerMlRounds": 0,
     "modifiers": [],
     "grantedTags": [
-      "psionic_discipline:telepathy",
+      "discipline:telepathy",
       "descriptor:mind_affecting",
-      "link:sensory_share",
-      "power_effect:sense_link_forced"
+      "effect:link_sensory_share",
+      "effect:sense_link_forced"
     ],
     "description": "As [sense link](#sense-link), except you can use this power on any creature (willing or unwilling), and this power can’t be augmented."
   }

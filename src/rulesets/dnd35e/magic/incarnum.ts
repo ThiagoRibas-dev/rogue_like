@@ -256,8 +256,7 @@ export function computeActorMeldshapingSummary(
       totalEssentia += lookupNumericClassMatrix(mp.essentiaByClassLevel, effLevels);
       rawClassShapedTotal += matrixShaped;
       maxAbilityCap = Math.max(maxAbilityCap, abilityCap);
-      shapedLimitByClassList[mp.meldshaperListId] =
-        (shapedLimitByClassList[mp.meldshaperListId] ?? 0) + matrixShaped;
+      shapedLimitByClassList[mp.meldshaperListId] = (shapedLimitByClassList[mp.meldshaperListId] ?? 0) + matrixShaped;
       meldshaperLevelByClassList[mp.meldshaperListId] = Math.max(
         meldshaperLevelByClassList[mp.meldshaperListId] ?? 0,
         effLevels
@@ -527,9 +526,7 @@ export function syncActorIncarnumState(
     const lockedReceptacleIds: string[] = [];
     for (const rec of summary.extraReceptacles) {
       const scopedRecTarget = `${DND35E_INCARNUM_KEY.EssentiaCapacityPrefix}${rec.receptacleId}`;
-      const scopedRecBonus = resolveTypedModifiers(
-        allStatModifiers.filter((m) => m.targetStat === scopedRecTarget)
-      );
+      const scopedRecBonus = resolveTypedModifiers(allStatModifiers.filter((m) => m.targetStat === scopedRecTarget));
       capacityByReceptacle[rec.receptacleId] = Math.max(
         0,
         summary.baseEssentiaCapacity + rec.capacityBonus + globalCapBonus + scopedRecBonus

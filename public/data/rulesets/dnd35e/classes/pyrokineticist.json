@@ -19,9 +19,11 @@
     ],
     "castingMode": "none",
     "castingTradition": "none",
+    "allowedAlignments": ["CG", "CN", "CE"],
     "prerequisites": {
       "type": "and",
       "children": [
+        { "type": "alignment_in", "allowedAlignments": ["CG", "CN", "CE"] },
         { "type": "min_skill_ranks", "skillId": "concentration", "minRanks": 8 },
         { "type": "min_skill_ranks", "skillId": "knowledge_psionics", "minRanks": 2 },
         { "type": "is_psionic_creature" }
@@ -42,10 +44,12 @@
           "critThreatMin": 20,
           "critMultiplier": 2,
           "isLight": false,
-          "allowsDualWieldRuleKey": false
+          "allowsDualWieldRuleKey": false,
+          "attackMode": "ranged_touch",
+          "maxReachFt": 15
         }
       ],
-      "enhancementByClassLevel": { "1": 0, "5": 1, "9": 2 },
+      "enhancementByClassLevel": { "1": 0 },
       "psychicStrikeDiceByClassLevel": { "1": 0 }
     },
     "featureDetails": {
@@ -74,8 +78,14 @@
         "name": "Hand Afire (Ps)",
         "category": "sp",
         "description": "Wreathe your hands in flame, dealing +2d6 fire damage with unarmed strikes.",
-        "modifiers": [
-          { "id": "pk_hand_afire_dmg", "target": "bonus_damage_fire", "value": 7, "type": "untyped", "condition": { "effectTagsAny": ["weapon:unarmed"] } }
+        "weaponStrikeRiders": [
+          {
+            "kind": "sustained_damage",
+            "id": "pk_hand_afire_burn",
+            "damageDice": "2d6",
+            "damageType": "fire",
+            "weaponCondition": { "effectTagsAny": ["weapon:unarmed"] }
+          }
         ],
         "grantedTags": ["feature:hand_afire"]
       },
@@ -83,14 +93,21 @@
         "id": "pk_fire_adaptation",
         "name": "Fire Adaptation (Ex)",
         "category": "ex",
-        "description": "Gain +4 bonus on saves against fire effects and resistance to fire 10 (increases to fire resistance 20 at 7th level).",
+        "description": "Gain +4 bonus on saves against fire effects and resistance to fire 10 (increases to +8 and fire resistance 20 at 7th level).",
         "modifiers": [
           {
             "id": "pk_fire_adapt_save",
             "target": "save:all",
-            "value": 4,
+            "value": 0,
+            "valueFormula": {
+              "kind": "level_matrix",
+              "source": "class_level",
+              "sourceId": "pyrokineticist",
+              "valuesByLevel": { "2": 4, "3": 4, "4": 4, "5": 4, "6": 4, "7": 8, "8": 8, "9": 8, "10": 8 },
+              "defaultValue": 0
+            },
             "type": "untyped",
-            "condition": { "effectTagsAny": ["descriptor:fire", "damage:fire"] }
+            "condition": { "effectTagsAny": ["descriptor:fire", "fire"] }
           },
           {
             "id": "pk_fire_adapt_res",
@@ -134,10 +151,16 @@
         "id": "pk_weapon_afire",
         "name": "Weapon Afire (Ps)",
         "category": "sp",
-        "description": "Any weapon you wield gains the flaming burst property (+1d6 fire damage on hits).",
+        "description": "Any weapon you wield deals an extra 2d6 points of fire damage on a successful hit.",
         "grantedTags": ["feature:weapon_afire"],
-        "modifiers": [
-          { "id": "pk_weapon_afire_dmg", "target": "bonus_damage_fire", "value": 4, "type": "untyped" }
+        "weaponStrikeRiders": [
+          {
+            "kind": "sustained_damage",
+            "id": "pk_weapon_afire_burn",
+            "damageDice": "2d6",
+            "damageType": "fire",
+            "weaponCondition": { "selfTagsNone": ["feature:greater_weapon_afire"] }
+          }
         ]
       },
       "pk_nimbus": {
@@ -145,41 +168,57 @@
         "name": "Nimbus (Ps)",
         "category": "sp",
         "usageMode": "activated",
-        "description": "Sheathe yourself in roaring flames for 10 rounds, granting +4 Charisma, +2 deflection AC, and damaging adjacent foes.",
+        "description": "Sheathe yourself in roaring flames for 1 minute per level, gaining +4 Charisma, DR 5/magic, and dealing 2d6 fire damage on melee touch or to melee attackers.",
+        "damageReduction": {
+          "amount": 5,
+          "bypassTags": ["magic"]
+        },
         "resourcePool": {
           "poolId": "pyro_nimbus",
-          "maxBase": 3,
+          "maxBase": 1,
           "refreshCycle": "rest_8h",
-          "actionCost": "standard",
+          "actionCost": "move",
           "poolTags": ["psionic", "fire"],
           "poolAction": {
             "kind": "status_buff",
             "statusId": "pyro_nimbus_active",
             "durationRounds": 10,
             "modifiers": [
-              { "id": "pk_nimbus_cha", "target": "ability:cha", "value": 4, "type": "enhancement" },
-              { "id": "pk_nimbus_ac", "target": "ac", "value": 2, "type": "deflection" }
+              { "id": "pk_nimbus_cha", "target": "ability:cha", "value": 4, "type": "enhancement" }
             ],
             "grantedTags": ["aura:fire_shield_warm"]
           }
-        },
-        "passiveAura": {
-          "auraId": "pyro_nimbus_aura",
-          "radiusFt": 5,
-          "includeSelf": false,
-          "recipientScope": "enemies",
-          "sourceCondition": { "selfTagsAny": ["aura:fire_shield_warm"] },
-          "modifiers": [
-            { "id": "pk_nimbus_burn", "target": "ongoing_fire_damage", "value": 7, "type": "untyped" }
-          ]
         }
+      },
+      "pk_fear_no_fire": {
+        "id": "pk_fear_no_fire",
+        "name": "Fear No Fire (Ex)",
+        "category": "ex",
+        "description": "Fire resistance improves to 20 and saving throw bonus against fire and heat effects improves to +8 (XPH p. 152).",
+        "milestoneOfFeatureId": "pk_fire_adaptation"
+      },
+      "pk_greater_weapon_afire": {
+        "id": "pk_greater_weapon_afire",
+        "name": "Greater Weapon Afire (Ps)",
+        "category": "sp",
+        "description": "Hand Afire and Weapon Afire deal 4d6 fire damage instead of 2d6 (XPH p. 152).",
+        "milestoneOfFeatureId": "pk_weapon_afire",
+        "grantedTags": ["feature:greater_weapon_afire"],
+        "weaponStrikeRiders": [
+          {
+            "kind": "sustained_damage",
+            "id": "pk_greater_weapon_afire_burn",
+            "damageDice": "4d6",
+            "damageType": "fire"
+          }
+        ]
       },
       "pk_conflagration": {
         "id": "pk_conflagration",
         "name": "Conflagration (Ps)",
         "category": "sp",
         "usageMode": "activated",
-        "description": "1/day unleash a massive burst of flame in a 30-ft radius dealing 15d6 fire damage (Reflex half).",
+        "description": "1/day unleash a massive burst of flame in a 30-ft radius dealing 15d6 fire damage (Reflex half, DC 15 + Cha mod).",
         "resourcePool": {
           "poolId": "pyro_conflagration",
           "maxBase": 1,
@@ -207,8 +246,8 @@
       { "level": 4, "bab": 3, "fortSave": 4, "refSave": 4, "willSave": 1, "features": ["pk_weapon_afire"] },
       { "level": 5, "bab": 3, "fortSave": 4, "refSave": 4, "willSave": 1, "features": ["pk_nimbus"] },
       { "level": 6, "bab": 4, "fortSave": 5, "refSave": 5, "willSave": 2, "features": [] },
-      { "level": 7, "bab": 5, "fortSave": 5, "refSave": 5, "willSave": 2, "features": [] },
-      { "level": 8, "bab": 6, "fortSave": 6, "refSave": 6, "willSave": 2, "features": [] },
+      { "level": 7, "bab": 5, "fortSave": 5, "refSave": 5, "willSave": 2, "features": ["pk_fear_no_fire"] },
+      { "level": 8, "bab": 6, "fortSave": 6, "refSave": 6, "willSave": 2, "features": ["pk_greater_weapon_afire"] },
       { "level": 9, "bab": 6, "fortSave": 6, "refSave": 6, "willSave": 3, "features": [] },
       { "level": 10, "bab": 7, "fortSave": 7, "refSave": 7, "willSave": 3, "features": ["pk_conflagration"] }
     ]

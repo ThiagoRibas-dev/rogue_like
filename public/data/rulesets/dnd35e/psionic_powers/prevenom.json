@@ -28,7 +28,7 @@
     "durationPerMlRounds": 10,
     "modifiers": [],
     "grantedTags": [
-      "natural_weapon:claws"
+      "effect:natural_weapon_claws"
     ],
     "dropHpToNegativeOneOnFailedSave": false,
     "halvesIncomingMagicOrPsionicDamage": false,

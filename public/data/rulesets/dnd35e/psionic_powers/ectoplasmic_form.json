@@ -31,8 +31,8 @@
     ],
     "grantedTags": [
       "ectoplasmic_form_active",
-      "trait:gaseous_form",
-      "movement:fly"
+      "status:gaseous_form",
+      "effect:movement_fly"
     ],
     "description": "You and all your gear become a partially translucent mass of rippling ectoplasm that generally conforms to your normal shape. You gain damage reduction 10/psionics, and you gain immunity to poison and critical hits."
   }

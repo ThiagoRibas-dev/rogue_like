@@ -35,8 +35,8 @@
       }
     ],
     "grantedTags": [
-      "psionic_discipline:psychoportation",
-      "movement:skate"
+      "discipline:psychoportation",
+      "effect:movement_skate"
     ],
     "description": "You, another willing creature, or an unattended object can slide along solid ground as if on smooth ice. If you manifest skate on yourself or another creature, the subject of the power retains equilibrium by mental desire alone, allowing her to gracefully skate along the groun..."
   }

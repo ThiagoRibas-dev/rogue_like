@@ -45,7 +45,13 @@
           "stackGroupId": "mind_blade"
         },
         "classLevelStackingOverrides": [
-          { "sourceClassId": "illumine_soul", "targetClassId": "soulknife", "scope": "mind_blade", "multiplier": 1, "offset": 0 }
+          {
+            "id": "il_stack_soulknife",
+            "targetClassId": "soulknife",
+            "addClassIds": ["illumine_soul"],
+            "targetScopeTagsAny": [],
+            "minSourceClassLevel": 1
+          }
         ],
         "grantedTags": ["feature:soulknife_stacking"]
       },
@@ -93,7 +99,7 @@
         "name": "Positive Energy Conduit (Su)",
         "category": "su",
         "description": "Gain immunity to negative levels and energy drain effects, and +4 sacred bonus on saves against death effects.",
-        "grantedTags": ["immunity:energy_drain", "immunity:negative_levels"],
+        "grantedTags": ["immune:energy_drain"],
         "modifiers": [
           {
             "id": "il_pec_death",

@@ -47,7 +47,7 @@
     ],
     "grantedTags": [
       "empathy_active",
-      "sense:surface_emotions"
+      "effect:sense_surface_emotions"
     ],
     "augmentation": {
       "ppPerStep": 2,

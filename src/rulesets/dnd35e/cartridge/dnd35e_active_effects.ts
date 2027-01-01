@@ -32,7 +32,7 @@ import {
   resolveAfflictionPresetByKind
 } from '../afflictions/affliction_profile.ts';
 import { formatPoisonQualitiesLabel } from '../afflictions/affliction_qualities.ts';
-import { DND35E_MANEUVER_KEY } from '../constants/protocol_keys.constants.ts';
+import { DND35E_MANEUVER_KEY, DND35E_PSIONICS_KEY } from '../constants/protocol_keys.constants.ts';
 import { applyDnD35eAbilityLossToActor } from '../combat/ability_loss_helper.ts';
 import { evaluateLethalDamageInterception } from '../combat/lethal_interception.ts';
 import { resolveActiveMartialStanceDefinitions } from '../combat/maneuver_stance_helpers.ts';
@@ -586,6 +586,44 @@ export function projectDnD35eActiveEffects(
       isPermanent: true,
       summary: stanceDef.description,
       sourceLabel: 'Stance',
+      color: POLARITY_COLORS.buff
+    });
+  }
+
+  const doctrine = getComponent(state, entityId, ComponentType.TacticalDoctrine) as
+    TacticalDoctrineComponent | undefined;
+  const activePsychicAuras = doctrine?.activeStanceGroups?.[DND35E_PSIONICS_KEY.StanceGroupPsychicAura] ?? [];
+  for (const auraStanceId of activePsychicAuras) {
+    const entryId = `${DND35E_PSIONICS_KEY.StanceGroupPsychicAura}:${auraStanceId}`;
+    if (results.some((r) => r.id === entryId)) continue;
+    let label = auraStanceId.replace(/_/g, ' ');
+    let summary = 'Active psychic aura';
+    for (const track of dndData.tracks ?? []) {
+      const cls = sysContent?.classes?.[track.trackId];
+      for (const detail of Object.values(cls?.featureDetails ?? {})) {
+        const match = (detail.activatedAbilities ?? []).find((a) => a.abilityId === auraStanceId);
+        if (match) {
+          label = match.name;
+          summary = match.description ?? match.name;
+        }
+      }
+    }
+    for (const mantleId of dndData.mantles ?? []) {
+      const mantle = sysContent?.mantles?.[mantleId];
+      const match = (mantle?.grantedPowerBundle?.activatedAbilities ?? []).find((a) => a.abilityId === auraStanceId);
+      if (match) {
+        label = match.name;
+        summary = match.description ?? match.name;
+      }
+    }
+    results.push({
+      id: entryId,
+      label,
+      polarity: 'buff',
+      isPermanent: true,
+      isAura: true,
+      summary,
+      sourceLabel: 'Aura',
       color: POLARITY_COLORS.buff
     });
   }

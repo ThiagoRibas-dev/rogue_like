@@ -7,7 +7,7 @@ import { computeAbilityModifier, computeEffectiveAbilityScore } from '../abiliti
 import { DND35E_PSIONICS_KEY } from '../constants/protocol_keys.constants.ts';
 import { aggregateProgressionChassis } from '../progression.ts';
 import { computeEffectiveSubsystemClassLevel } from '../progression/prestige_advancement.ts';
-import type { DnD35EntityData } from '../types/dnd35e.types.ts';
+import type { AbilityId, DnD35EntityData } from '../types/dnd35e.types.ts';
 import type { DnD35PsionicPowerDefinition, DnD35SystemContent } from '../types/dnd35e_system.types.ts';
 
 function lookupNumericAtLevel(matrix: Readonly<Record<string, number>>, lvl: number): number {
@@ -56,24 +56,32 @@ export function computeActorPsionicsSummary(
       if (!cls) continue;
       const ppProfile = cls.psionicProfile;
       if (ppProfile) {
-        const effMl = computeEffectiveSubsystemClassLevel(
+        const effClassLevel = computeEffectiveSubsystemClassLevel(
           tracks,
           cls,
           sysContent.classes,
           dndData.levelHistory,
           'psionics'
         );
-        overallManifesterLevel = Math.max(overallManifesterLevel, effMl);
-        manifesterLevelByClassList[ppProfile.manifesterListId] = Math.max(
-          manifesterLevelByClassList[ppProfile.manifesterListId] ?? 0,
-          effMl
-        );
-        basePowerPoints += lookupNumericAtLevel(ppProfile.powerPointsByClassLevel, effMl);
-        if (ppProfile.bonusPowerPointsFromAbility && dndData.abilityScores) {
-          const score = computeEffectiveAbilityScore(dndData.abilityScores[ppProfile.governingAbility]);
-          const abMod = score === null ? 0 : computeAbilityModifier(score);
-          if (abMod > 0) {
-            bonusPowerPoints += Math.floor((abMod * effMl) / 2);
+        const effMl =
+          ppProfile.manifesterLevelFormula === 'class_minus_4'
+            ? Math.max(0, effClassLevel - 4)
+            : ppProfile.manifesterLevelFormula === 'half'
+              ? Math.floor(effClassLevel / 2)
+              : effClassLevel;
+        basePowerPoints += lookupNumericAtLevel(ppProfile.powerPointsByClassLevel, effClassLevel);
+        if (effMl > 0) {
+          overallManifesterLevel = Math.max(overallManifesterLevel, effMl);
+          manifesterLevelByClassList[ppProfile.manifesterListId] = Math.max(
+            manifesterLevelByClassList[ppProfile.manifesterListId] ?? 0,
+            effMl
+          );
+          if (ppProfile.bonusPowerPointsFromAbility && dndData.abilityScores) {
+            const score = computeEffectiveAbilityScore(dndData.abilityScores[ppProfile.governingAbility]);
+            const abMod = score === null ? 0 : computeAbilityModifier(score);
+            if (abMod > 0) {
+              bonusPowerPoints += Math.floor((abMod * effMl) / 2);
+            }
           }
         }
         continue;
@@ -106,23 +114,148 @@ export function computeActorPsionicsSummary(
   };
 }
 
+/** Resolved manifesting class track metadata for a specific power manifestation. */
+export interface ResolvedPowerManifestingTrack {
+  readonly classId: string;
+  readonly classLevel: number;
+  readonly manifesterLevel: number;
+  readonly governingAbility: AbilityId;
+}
+
+type PsionicScalingSysContent = Pick<DnD35SystemContent, 'classes'> & Partial<Pick<DnD35SystemContent, 'mantles'>>;
+
+function computeTrackManifestingSnapshot(
+  dndData: Partial<DnD35EntityData>,
+  classId: string,
+  sysContent: PsionicScalingSysContent
+): ResolvedPowerManifestingTrack | undefined {
+  const tracks = dndData.tracks ?? [];
+  const track = tracks.find((t) => t.trackId === classId && t.levels > 0);
+  if (!track) return undefined;
+  const cls = sysContent.classes[classId];
+  const ppProfile = cls?.psionicProfile;
+  if (!cls || !ppProfile) return undefined;
+  const effClassLevel = computeEffectiveSubsystemClassLevel(
+    tracks,
+    cls,
+    sysContent.classes,
+    dndData.levelHistory,
+    'psionics'
+  );
+  const effMl =
+    ppProfile.manifesterLevelFormula === 'class_minus_4'
+      ? Math.max(0, effClassLevel - 4)
+      : ppProfile.manifesterLevelFormula === 'half'
+        ? Math.floor(effClassLevel / 2)
+        : effClassLevel;
+  return {
+    classId: cls.id,
+    classLevel: effClassLevel,
+    manifesterLevel: effMl,
+    governingAbility: ppProfile.governingAbility
+  };
+}
+
+function actorKnowsPowerViaMantle(
+  dndData: Partial<DnD35EntityData>,
+  powerId: string,
+  sysContent: PsionicScalingSysContent
+): boolean {
+  if (!sysContent.mantles || !dndData.mantles?.length) return false;
+  return dndData.mantles.some((mantleId) => {
+    const mantle = sysContent.mantles?.[mantleId];
+    return (
+      mantle?.powersByLevel !== undefined && Object.values(mantle.powersByLevel).some((ids) => ids.includes(powerId))
+    );
+  });
+}
+
+/**
+ * Resolves the actor's primary manifesting class track for a specific power (XPH p. 64):
+ * 1. Explicit `manifestingClassId` if provided and owned;
+ * 2. Owned manifesting tracks that explicitly know `powerDef.id` in `knownPsionicPowersByClass`
+ *    (preventing cross-class ML leaks and Erudite/Psion daily-cap collisions);
+ * 3. Owned `usesMantles` tracks (Ardent / Divine Mind) whose owned mantles contain `powerDef.id`;
+ * 4. Fallback to owned manifesting tracks matching `powerDef.levelByClass` (for legacy actors/monsters).
+ */
+export function resolvePowerManifestingClassTrack(
+  dndData: Partial<DnD35EntityData>,
+  powerDef: DnD35PsionicPowerDefinition,
+  sysContent?: PsionicScalingSysContent | null,
+  manifestingClassId?: string
+): ResolvedPowerManifestingTrack | undefined {
+  if (!sysContent?.classes) return undefined;
+  if (manifestingClassId !== undefined) {
+    const explicit = computeTrackManifestingSnapshot(dndData, manifestingClassId, sysContent);
+    if (explicit) return explicit;
+  }
+
+  const tracks = dndData.tracks ?? [];
+  const knownByClass = dndData.knownPsionicPowersByClass ?? {};
+  const pickHighestMl = (
+    candidates: ReadonlyArray<ResolvedPowerManifestingTrack>
+  ): ResolvedPowerManifestingTrack | undefined => {
+    let best: ResolvedPowerManifestingTrack | undefined;
+    for (const c of candidates) {
+      if (!best || c.manifesterLevel > best.manifesterLevel) best = c;
+    }
+    return best;
+  };
+
+  // Tier 1: Owned manifesting classes that explicitly know this power
+  const knownCandidates: ResolvedPowerManifestingTrack[] = [];
+  for (const track of tracks) {
+    if (track.levels <= 0) continue;
+    const knownList = knownByClass[track.trackId];
+    if (!knownList || !knownList.includes(powerDef.id)) continue;
+    const snap = computeTrackManifestingSnapshot(dndData, track.trackId, sysContent);
+    if (snap) knownCandidates.push(snap);
+  }
+  const bestKnown = pickHighestMl(knownCandidates);
+  if (bestKnown) return bestKnown;
+
+  // Tier 2: Owned mantle-using classes when an owned mantle grants this power
+  if (actorKnowsPowerViaMantle(dndData, powerDef.id, sysContent)) {
+    const mantleCandidates: ResolvedPowerManifestingTrack[] = [];
+    for (const track of tracks) {
+      if (track.levels <= 0) continue;
+      const cls = sysContent.classes[track.trackId];
+      if (!cls?.psionicProfile?.usesMantles) continue;
+      const snap = computeTrackManifestingSnapshot(dndData, track.trackId, sysContent);
+      if (snap) mantleCandidates.push(snap);
+    }
+    const bestMantle = pickHighestMl(mantleCandidates);
+    if (bestMantle) return bestMantle;
+  }
+
+  // Tier 3: Fallback to levelByClass list matching (legacy actors / monsters without knownPsionicPowersByClass)
+  const powerLists = powerDef.levelByClass ?? {};
+  const listCandidates: ResolvedPowerManifestingTrack[] = [];
+  for (const track of tracks) {
+    if (track.levels <= 0) continue;
+    const cls = sysContent.classes[track.trackId];
+    const ppProfile = cls?.psionicProfile;
+    if (!cls || !ppProfile) continue;
+    if (powerLists[ppProfile.manifesterListId] === undefined && powerLists[cls.id] === undefined) continue;
+    const snap = computeTrackManifestingSnapshot(dndData, track.trackId, sysContent);
+    if (snap) listCandidates.push(snap);
+  }
+  return pickHighestMl(listCandidates);
+}
+
 /**
  * Resolves the effective Manifester Level for manifesting a specific power (XPH p. 64):
- * uses the highest ML among the actor's classes whose `manifesterListId` appears in `powerDef.levelByClass`,
- * falling back to `computeActorManifesterLevel`.
+ * delegates to `resolvePowerManifestingClassTrack` so known-power ownership and mantle classes
+ * are honored, falling back to `computeActorManifesterLevel`.
  */
 export function resolvePowerManifesterLevel(
   dndData: Partial<DnD35EntityData>,
   powerDef: DnD35PsionicPowerDefinition,
-  sysContent?: Pick<DnD35SystemContent, 'classes'> | null
+  sysContent?: PsionicScalingSysContent | null,
+  manifestingClassId?: string
 ): number {
-  const summary = computeActorPsionicsSummary(dndData, sysContent);
-  let best = 0;
-  for (const listId of Object.keys(powerDef.levelByClass ?? {})) {
-    const ml = summary.manifesterLevelByClassList[listId] ?? 0;
-    if (ml > best) best = ml;
-  }
-  if (best > 0) return best;
+  const track = resolvePowerManifestingClassTrack(dndData, powerDef, sysContent, manifestingClassId);
+  if (track && track.manifesterLevel > 0) return track.manifesterLevel;
   return computeActorManifesterLevel(dndData, sysContent);
 }
 
@@ -180,6 +313,8 @@ function parseBasePsionicEffectId(effectId: string): ParsedPsionicEffectId | und
 /** Computed effective Manifester Level, Power Point expenditure cap, Save DC, and Augmentation steps. */
 export interface ResolvedPsionicPowerScale {
   readonly manifesterLevel: number;
+  readonly governingAbility: AbilityId;
+  readonly manifestingClassId?: string | undefined;
   readonly basePpCost: number;
   readonly augmentPpSpent: number;
   readonly effectiveTotalPp: number;
@@ -196,7 +331,10 @@ export interface ResolvedPsionicPowerScale {
 }
 
 /**
- * Canonical leaf SPOC computing an actor's effective Manifester Level (`0` when non-psionic).
+ * Canonical leaf SPOC computing an actor's effective Manifester Level (`0` when the actor has no
+ * manifesting class levels, explicit `manifester_level` pool, or Psi-Like Abilities).
+ * Note: Power Point pools alone (Wild Talent, Soulknife, Elan) do NOT grant a Manifester Level,
+ * and manifested class powers always resolve their specific class's ML via `resolvePowerManifestingClassTrack`.
  */
 export function computeActorManifesterLevel(
   dndData: Partial<DnD35EntityData>,
@@ -206,24 +344,18 @@ export function computeActorManifesterLevel(
   const totalHd = aggregateProgressionChassis(tracks, 0, dndData.levelAdjustment ?? 0).totalHD;
   const summary = computeActorPsionicsSummary(dndData, sysContent);
   const explicitMlPool = Math.max(0, dndData.scalingPools?.[DND35E_PSIONICS_KEY.ManifesterLevelPoolId] ?? 0);
-  const explicitPpPool = Math.max(0, dndData.scalingPools?.[DND35E_PSIONICS_KEY.PowerPointsPoolId] ?? 0);
   const hasPla = (dndData.psiLikeAbilities?.length ?? 0) > 0;
-  if (
-    summary.overallManifesterLevel <= 0 &&
-    summary.totalPowerPoints <= 0 &&
-    explicitMlPool <= 0 &&
-    explicitPpPool <= 0 &&
-    !hasPla
-  ) {
+  if (summary.overallManifesterLevel <= 0 && explicitMlPool <= 0 && !hasPla) {
     return 0;
   }
   return Math.max(1, summary.overallManifesterLevel, explicitMlPool, hasPla ? totalHd : 0);
 }
 
 /**
- * Resolves an actor's effective Manifester Level (`totalHD` for Phrenic PLAs per XPH p. 205,
- * max of `totalHD` or `manifesterLevelOverride`), XPH augmentation cap (`basePp + augment <= ML`),
- * Save DC (`10 + power.level + abilityMod + augSteps * saveDcBonusPerStep`), and scaled outputs.
+ * Resolves an actor's effective Manifester Level (`totalHD` for Phrenic/racial PLAs per XPH p. 205,
+ * class ML + `bonusManifesterLevel` + `wildSurgeBoost` for manifested powers), XPH augmentation cap
+ * (`basePp + augment <= ML`), Save DC (`10 + power.level + governingAbilityMod + augSteps * saveDcBonusPerStep`),
+ * and scaled outputs.
  */
 export function resolvePsionicPowerScale(
   dndData: Partial<DnD35EntityData>,
@@ -233,32 +365,49 @@ export function resolvePsionicPowerScale(
     readonly requestedAugmentPp?: number | undefined;
     readonly metapsionicPpFee?: number | undefined;
     readonly manifesterLevelOverride?: number | undefined;
-    readonly sysContent?: Pick<DnD35SystemContent, 'classes'> | null | undefined;
+    readonly bonusManifesterLevel?: number | undefined;
+    readonly wildSurgeBoost?: number | undefined;
+    readonly manifestingClassId?: string | undefined;
+    readonly sysContent?: PsionicScalingSysContent | null | undefined;
   }
 ): ResolvedPsionicPowerScale {
   const tracks = dndData.tracks ?? [];
   const totalHd = Math.max(1, aggregateProgressionChassis(tracks, 0, dndData.levelAdjustment ?? 0).totalHD);
   const plaEntry = dndData.psiLikeAbilities?.find((p) => p.powerId === powerDef.id);
-  const actorMl = resolvePowerManifesterLevel(dndData, powerDef, options?.sysContent);
-  const manifesterLevel = Math.max(1, options?.manifesterLevelOverride ?? (actorMl > 0 ? actorMl : totalHd));
-
   const isPla = options?.isPsiLikeAbility ?? false;
+  const resolvedTrack = !isPla
+    ? resolvePowerManifestingClassTrack(dndData, powerDef, options?.sysContent, options?.manifestingClassId)
+    : undefined;
+  const actorMl = isPla
+    ? totalHd
+    : resolvedTrack && resolvedTrack.manifesterLevel > 0
+      ? resolvedTrack.manifesterLevel
+      : computeActorManifesterLevel(dndData, options?.sysContent);
+  const wildSurgeBoost = isPla ? 0 : Math.max(0, Math.floor(options?.wildSurgeBoost ?? 0));
+  const bonusMl = isPla ? 0 : Math.max(0, Math.floor(options?.bonusManifesterLevel ?? 0));
+  const baseManifesterLevel = Math.max(1, options?.manifesterLevelOverride ?? (actorMl > 0 ? actorMl : totalHd));
+  const manifesterLevel = baseManifesterLevel + bonusMl + wildSurgeBoost;
+
   const metaFee = Math.max(0, options?.metapsionicPpFee ?? 0);
-  const maxAugmentBudget = Math.max(0, manifesterLevel - powerDef.basePpCost - metaFee);
+  const freeSurgePp = wildSurgeBoost;
+  const maxPaidAugmentBudget = Math.max(0, manifesterLevel - powerDef.basePpCost - metaFee - freeSurgePp);
   const explicitAug =
     options?.requestedAugmentPp ?? (isPla ? dndData.plaSelectedAugmentPpByPowerId?.[powerDef.id] : undefined);
-  const requestedAug =
-    isPla && explicitAug === undefined ? maxAugmentBudget : Math.max(0, Math.floor(explicitAug ?? 0));
-  const exceedsManifesterCap = powerDef.basePpCost + requestedAug + metaFee > manifesterLevel;
-  const augmentPpSpent = Math.min(requestedAug, maxAugmentBudget);
+  const requestedPaidAug =
+    isPla && explicitAug === undefined ? maxPaidAugmentBudget : Math.max(0, Math.floor(explicitAug ?? 0));
+  const exceedsManifesterCap = powerDef.basePpCost + requestedPaidAug + metaFee + freeSurgePp > manifesterLevel;
+  const paidAugmentPpSpent = Math.min(requestedPaidAug, maxPaidAugmentBudget);
+  const augmentPpSpent = paidAugmentPpSpent + freeSurgePp;
   const effectiveTotalPp = powerDef.basePpCost + augmentPpSpent + metaFee;
-  const ppSpentFromPool = isPla ? 0 : effectiveTotalPp;
+  const ppSpentFromPool = isPla ? 0 : powerDef.basePpCost + paidAugmentPpSpent + metaFee;
 
   const aug = powerDef.augmentation;
   const augmentSteps = aug ? Math.floor(augmentPpSpent / aug.ppPerStep) : 0;
 
-  const abId = plaEntry?.scalingAbility ?? powerDef.scalingAbility;
-  const score = dndData.abilityScores ? computeEffectiveAbilityScore(dndData.abilityScores[abId]) : 10;
+  const governingAbility: AbilityId = isPla
+    ? (plaEntry?.scalingAbility ?? powerDef.scalingAbility)
+    : (resolvedTrack?.governingAbility ?? powerDef.scalingAbility);
+  const score = dndData.abilityScores ? computeEffectiveAbilityScore(dndData.abilityScores[governingAbility]) : 10;
   const abMod = score === null ? 0 : computeAbilityModifier(score);
   const saveDc = BASE_POWER_DC + powerDef.level + abMod + augmentSteps * (aug?.saveDcBonusPerStep ?? 0);
 
@@ -275,6 +424,8 @@ export function resolvePsionicPowerScale(
 
   return {
     manifesterLevel,
+    governingAbility,
+    ...(resolvedTrack ? { manifestingClassId: resolvedTrack.classId } : {}),
     basePpCost: powerDef.basePpCost,
     augmentPpSpent,
     effectiveTotalPp,

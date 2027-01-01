@@ -1,0 +1,31 @@
+{
+  "elements_air": {
+    "id": "elements_air",
+    "name": "Air (Elemental)",
+    "sourceOrigin": "non_srd",
+    "description": "Attunes the manifester to wind, storms, and the weightless sky (Complete Psionic Elemental Variant Mantle).",
+    "grantedPowerDescription": "While psionically focused, you can treat any fall as if the distance were 20 feet less.",
+    "grantedPowerBundle": {
+      "bundleId": "mantle_power_elements_air",
+      "name": "Air Mantle Granted Power",
+      "category": "domain_power",
+      "usageMode": "passive",
+      "description": "Treat falls as 20 feet shorter while psionically focused.",
+      "modifiers": [],
+      "ruleOverrides": [],
+      "grantedTags": ["mantle:elements_air", "feature:air_mantle_slow_fall"]
+    },
+    "classSkillsAdded": [],
+    "grantedTags": ["mantle:elements_air"],
+    "powersByLevel": {
+      "1": ["deflection_field"],
+      "2": ["control_air"],
+      "3": ["telekinetic_thrust"],
+      "4": ["fly_psionic"],
+      "5": ["telekinetic_buffer"],
+      "6": ["overland_flight_psionic"],
+      "7": ["ethereal_jaunt_psionic"],
+      "9": ["tornado_blast"]
+    }
+  }
+}

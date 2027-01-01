@@ -34,7 +34,7 @@
       }
     ],
     "grantedTags": [
-      "power:immovability",
+      "effect:immovability",
       "discipline:psychometabolism"
     ],
     "dropHpToNegativeOneOnFailedSave": false,

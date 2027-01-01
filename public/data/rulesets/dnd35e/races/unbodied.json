@@ -41,14 +41,7 @@
     "energyResistances": {},
     "immunities": [],
     "vulnerabilities": [],
-    "conditionalModifiers": [
-      {
-        "id": "unbodied_hide_bluff",
-        "target": "skill:bluff",
-        "value": 4,
-        "type": "racial"
-      }
-    ],
+    "conditionalModifiers": [],
     "traitBundles": [
       {
         "bundleId": "unbodied_naturally_psionic",
@@ -56,15 +49,8 @@
         "category": "ex",
         "usageMode": "passive",
         "description": "Unbodied are incorporeal beings of pure thought with innate psionic power (XPH p. 216).",
-        "grantedTags": ["trait:naturally_psionic", "trait:incorporeal", "trait:telepathy_100"],
-        "modifiers": [
-          {
-            "id": "unbodied_bonus_pp",
-            "target": "bonus_power_points",
-            "value": 4,
-            "type": "racial"
-          }
-        ],
+        "grantedTags": ["trait:naturally_psionic", "trait:incorporeal", "trait:telepathy"],
+        "modifiers": [],
         "ruleOverrides": []
       },
       {
@@ -72,9 +58,16 @@
         "name": "Assume Likeness",
         "category": "su",
         "usageMode": "activated",
-        "description": "An unbodied can assume the likeness of any Small, Medium, or Large creature as a standard action.",
-        "grantedTags": ["trait:assume_likeness"],
-        "modifiers": [],
+        "description": "An unbodied can assume the likeness of any Small, Medium, or Large creature as a standard action (+4 racial bonus on Bluff checks).",
+        "grantedTags": ["feature:assume_likeness"],
+        "modifiers": [
+          {
+            "id": "unbodied_hide_bluff",
+            "target": "skill:bluff",
+            "value": 4,
+            "type": "racial"
+          }
+        ],
         "ruleOverrides": []
       }
     ],

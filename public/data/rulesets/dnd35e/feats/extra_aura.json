@@ -1,0 +1,23 @@
+{
+  "extra_aura": {
+    "id": "extra_aura",
+    "name": "Extra Aura",
+    "sourceOrigin": "non_srd",
+    "featCategory": "psionic",
+    "description": "You can maintain one additional psychic aura simultaneously (Complete Psionic).",
+    "isFighterBonusFeat": false,
+    "prerequisites": {
+      "type": "min_class_level",
+      "classId": "divine_mind",
+      "minLevel": 1
+    },
+    "modifiers": [
+      {
+        "id": "extra_aura_cap",
+        "target": "max_concurrent_psychic_auras",
+        "value": 1,
+        "type": "untyped"
+      }
+    ]
+  }
+}

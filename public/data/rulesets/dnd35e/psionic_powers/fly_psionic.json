@@ -30,7 +30,7 @@
     ],
     "grantedTags": [
       "fly_psionic_active",
-      "movement:fly"
+      "effect:movement_fly"
     ],
     "description": "As the fly spell, except as noted here."
   }

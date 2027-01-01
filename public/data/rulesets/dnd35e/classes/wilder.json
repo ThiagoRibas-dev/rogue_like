@@ -65,19 +65,52 @@
         "name": "Wild Surge",
         "category": "su",
         "description": "A wilder can boost manifester level by +1 (scaling to +6 at 19th level) when manifesting a power, risking psychic enervation (XPH p. 30).",
-        "grantedTags": ["feature:wild_surge"]
+        "grantedTags": ["feature:wild_surge"],
+        "modifiers": [
+          {
+            "id": "wild_surge_max_boost_mod",
+            "target": "wild_surge_max_boost",
+            "value": 0,
+            "valueFormula": {
+              "kind": "level_matrix",
+              "source": "class_level",
+              "sourceId": "wilder",
+              "valuesByLevel": {
+                "1": 1, "2": 1,
+                "3": 2, "4": 2, "5": 2, "6": 2,
+                "7": 3, "8": 3, "9": 3, "10": 3,
+                "11": 4, "12": 4, "13": 4, "14": 4,
+                "15": 5, "16": 5, "17": 5, "18": 5,
+                "19": 6, "20": 6
+              },
+              "defaultValue": 0
+            },
+            "type": "untyped"
+          },
+          {
+            "id": "wild_surge_effective_level_mod",
+            "target": "wild_surge_effective_level",
+            "value": 0,
+            "valueFormula": {
+              "kind": "class_level",
+              "classId": "wilder"
+            },
+            "type": "untyped"
+          }
+        ]
       },
       "psychic_enervation": {
         "id": "psychic_enervation",
         "name": "Psychic Enervation",
         "category": "ex",
-        "description": "Whenever a wilder uses wild surge, there is a 5% chance per surge bonus that she is dazed for 1 round and loses power points equal to her wilder level."
+        "description": "Whenever a wilder uses wild surge, there is a 5% chance per surge bonus that she is dazed for 1 round and loses power points equal to her wilder level.",
+        "grantedTags": ["feature:psychic_enervation"]
       },
       "elude_touch": {
         "id": "elude_touch",
         "name": "Elude Touch",
         "category": "ex",
-        "description": "A wilder adds her Charisma bonus (if positive, capped by wilder level) to her touch AC (XPH p. 30).",
+        "description": "A wilder adds her Charisma bonus (if positive, capped by wilder level) to her touch AC, not exceeding normal AC (XPH p. 30).",
         "modifiers": [
           {
             "id": "elude_touch_ac",
@@ -97,13 +130,91 @@
         "id": "surging_euphoria",
         "name": "Surging Euphoria",
         "category": "ex",
-        "description": "When a wilder successfully uses wild surge without suffering psychic enervation, she gains a +1 morale bonus on attack rolls, damage rolls, and saving throws (scales to +2 at 12th and +3 at 20th)."
+        "description": "When a wilder successfully uses wild surge without suffering psychic enervation, she gains a +1 morale bonus on attack rolls, damage rolls, and saving throws (scales to +2 at 12th and +3 at 20th).",
+        "grantedTags": ["feature:surging_euphoria"],
+        "modifiers": [
+          {
+            "id": "surging_euphoria_attack",
+            "target": "attack",
+            "value": 0,
+            "valueFormula": {
+              "kind": "level_matrix",
+              "source": "class_level",
+              "sourceId": "wilder",
+              "valuesByLevel": {
+                "4": 1, "5": 1, "6": 1, "7": 1, "8": 1, "9": 1, "10": 1, "11": 1,
+                "12": 2, "13": 2, "14": 2, "15": 2, "16": 2, "17": 2, "18": 2, "19": 2,
+                "20": 3
+              },
+              "defaultValue": 0
+            },
+            "type": "morale",
+            "condition": { "selfTagsAny": ["status:surging_euphoria"] }
+          },
+          {
+            "id": "surging_euphoria_damage",
+            "target": "damage",
+            "value": 0,
+            "valueFormula": {
+              "kind": "level_matrix",
+              "source": "class_level",
+              "sourceId": "wilder",
+              "valuesByLevel": {
+                "4": 1, "5": 1, "6": 1, "7": 1, "8": 1, "9": 1, "10": 1, "11": 1,
+                "12": 2, "13": 2, "14": 2, "15": 2, "16": 2, "17": 2, "18": 2, "19": 2,
+                "20": 3
+              },
+              "defaultValue": 0
+            },
+            "type": "morale",
+            "condition": { "selfTagsAny": ["status:surging_euphoria"] }
+          },
+          {
+            "id": "surging_euphoria_saves",
+            "target": "saves",
+            "value": 0,
+            "valueFormula": {
+              "kind": "level_matrix",
+              "source": "class_level",
+              "sourceId": "wilder",
+              "valuesByLevel": {
+                "4": 1, "5": 1, "6": 1, "7": 1, "8": 1, "9": 1, "10": 1, "11": 1,
+                "12": 2, "13": 2, "14": 2, "15": 2, "16": 2, "17": 2, "18": 2, "19": 2,
+                "20": 3
+              },
+              "defaultValue": 0
+            },
+            "type": "morale",
+            "condition": { "selfTagsAny": ["status:surging_euphoria"] }
+          }
+        ]
       },
       "volatile_mind": {
         "id": "volatile_mind",
         "name": "Volatile Mind",
         "category": "ex",
-        "description": "Telepathy powers targeting the wilder cost extra power points to manifest (+1 PP at 5th, scaling by +1 every 4 levels)."
+        "description": "Telepathy powers targeting the wilder cost extra power points to manifest (+1 PP at 5th, scaling by +1 every 4 levels).",
+        "modifiers": [
+          {
+            "id": "volatile_mind_surcharge",
+            "target": "inbound_psionic_pp_surcharge",
+            "value": 0,
+            "valueFormula": {
+              "kind": "level_matrix",
+              "source": "class_level",
+              "sourceId": "wilder",
+              "valuesByLevel": {
+                "5": 1, "6": 1, "7": 1, "8": 1,
+                "9": 2, "10": 2, "11": 2, "12": 2,
+                "13": 3, "14": 3, "15": 3, "16": 3,
+                "17": 4, "18": 4, "19": 4, "20": 4
+              },
+              "defaultValue": 0
+            },
+            "type": "untyped",
+            "condition": { "effectTagsAny": ["discipline:telepathy"] }
+          }
+        ]
       }
     },
     "progression": [

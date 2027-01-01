@@ -28,7 +28,7 @@
     "durationPerMlRounds": 10,
     "modifiers": [],
     "grantedTags": [
-      "power:power_resistance",
+      "effect:power_resistance",
       "discipline:clairsentience"
     ],
     "dropHpToNegativeOneOnFailedSave": false,

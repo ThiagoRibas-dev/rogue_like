@@ -40,7 +40,7 @@
       }
     ],
     "grantedTags": [
-      "power:metaphysical_weapon",
+      "effect:metaphysical_weapon",
       "discipline:metacreativity"
     ],
     "dropHpToNegativeOneOnFailedSave": false,

@@ -28,7 +28,7 @@
     "durationPerMlRounds": 0,
     "modifiers": [],
     "grantedTags": [
-      "power:moment_of_insight",
+      "effect:moment_of_insight",
       "discipline:clairsentience"
     ],
     "dropHpToNegativeOneOnFailedSave": false,

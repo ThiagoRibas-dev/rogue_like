@@ -71,7 +71,35 @@
         "name": "Chaotic Surge (Su)",
         "category": "su",
         "usageMode": "activated",
-        "description": "Channel wild planar chaos to boost your manifester level by +2 for 1 round (Complete Psionic p. 18).",
+        "description": "Channel wild planar chaos to stack with Wild Surge (+1/+2 max boost and effective level) or boost your manifester level by +2 for 1 round (Complete Psionic p. 18).",
+        "modifiers": [
+          {
+            "id": "ai_wild_surge_max_boost",
+            "target": "wild_surge_max_boost",
+            "value": 0,
+            "valueFormula": {
+              "kind": "level_matrix",
+              "source": "class_level",
+              "sourceId": "anarchic_initiate",
+              "valuesByLevel": {
+                "1": 1, "2": 1, "3": 1, "4": 1, "5": 1,
+                "6": 2, "7": 2, "8": 2, "9": 2, "10": 2
+              },
+              "defaultValue": 0
+            },
+            "type": "untyped"
+          },
+          {
+            "id": "ai_wild_surge_effective_level",
+            "target": "wild_surge_effective_level",
+            "value": 0,
+            "valueFormula": {
+              "kind": "class_level",
+              "classId": "anarchic_initiate"
+            },
+            "type": "untyped"
+          }
+        ],
         "resourcePool": {
           "poolId": "anarchic_initiate_chaotic_surge",
           "maxBase": 0,
@@ -95,7 +123,7 @@
         "name": "Clarity of Confusion (Ex)",
         "category": "ex",
         "description": "Gain immunity to confusion effects and +4 resistance bonus against mind-affecting effects from lawful creatures.",
-        "grantedTags": ["immunity:confusion"],
+        "grantedTags": ["feature:clarity_of_confusion"],
         "modifiers": [
           {
             "id": "ai_clarity_will",

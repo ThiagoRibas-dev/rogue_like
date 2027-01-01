@@ -29,10 +29,10 @@
     "durationPerMlRounds": 10,
     "modifiers": [],
     "grantedTags": [
-      "psionic_discipline:psychokinesis",
+      "discipline:psychokinesis",
       "descriptor:force",
-      "psychokinesis:telekinesis",
-      "power_effect:telekinetic_sphere_psionic"
+      "effect:psychokinesis_telekinesis",
+      "effect:telekinetic_sphere_psionic"
     ],
     "description": "As the telekinetic sphere spell, except as noted here."
   }

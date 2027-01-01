@@ -25,7 +25,7 @@
     "modifiers": [],
     "grantedTags": [
       "fiery_discorporation_active",
-      "trait:death_recovery_fire"
+      "effect:death_recovery_fire"
     ],
     "augmentation": {
       "ppPerStep": 3,

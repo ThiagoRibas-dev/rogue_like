@@ -30,7 +30,7 @@
     "durationPerMlRounds": 0,
     "modifiers": [],
     "grantedTags": [
-      "power:mindfire",
+      "effect:mindfire",
       "discipline:psychometabolism"
     ],
     "dropHpToNegativeOneOnFailedSave": false,

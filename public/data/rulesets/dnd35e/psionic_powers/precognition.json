@@ -27,7 +27,7 @@
     "durationPerMlRounds": 100,
     "modifiers": [],
     "grantedTags": [
-      "incarnum:essentia_invest"
+      "effect:incarnum_essentia_invest"
     ],
     "dropHpToNegativeOneOnFailedSave": false,
     "halvesIncomingMagicOrPsionicDamage": false,

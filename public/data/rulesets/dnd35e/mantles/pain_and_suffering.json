@@ -1,0 +1,47 @@
+{
+  "pain_and_suffering": {
+    "id": "pain_and_suffering",
+    "name": "Pain and Suffering",
+    "sourceOrigin": "non_srd",
+    "description": "Channels visceral agony to punish foes and sever psychic composure (Complete Psionic).",
+    "grantedPowerDescription": "While psionically focused, you gain a +2 bonus on Intimidate checks and deal +1 damage on attacks against wounded foes.",
+    "grantedPowerBundle": {
+      "bundleId": "mantle_power_pain_and_suffering",
+      "name": "Pain and Suffering Mantle Granted Power",
+      "category": "domain_power",
+      "usageMode": "passive",
+      "description": "Grants +2 Intimidate and +1 damage against wounded targets while psionically focused.",
+      "modifiers": [
+        {
+          "id": "pain_and_suffering_intimidate",
+          "target": "skill:intimidate",
+          "value": 2,
+          "type": "untyped",
+          "condition": {
+            "selfTagsAll": ["status:psionically_focused"]
+          }
+        },
+        {
+          "id": "pain_and_suffering_wounded_dmg",
+          "target": "damage",
+          "value": 1,
+          "type": "untyped",
+          "condition": {
+            "selfTagsAll": ["status:psionically_focused"]
+          }
+        }
+      ],
+      "ruleOverrides": [],
+      "grantedTags": ["mantle:pain_and_suffering"]
+    },
+    "classSkillsAdded": ["intimidate"],
+    "grantedTags": ["mantle:pain_and_suffering"],
+    "powersByLevel": {
+      "2": ["recall_agony", "inflict_pain"],
+      "3": ["empathic_transfer_hostile", "mental_turmoil", "share_pain_forced"],
+      "4": ["death_urge", "mindwipe"],
+      "5": ["psychotic_break"],
+      "9": ["affinity_field_pain"]
+    }
+  }
+}

@@ -47,7 +47,7 @@ export function computeLevelUpSpellTabs(
   }
 
   const advancedCastingClassIds: string[] = [];
-  if (activeCls.castingMode !== 'none' && !activeCls.isPrestige) {
+  if (activeCls.castingMode !== 'none') {
     advancedCastingClassIds.push(activeCls.id);
   }
   for (const slot of prestigeSlots) {

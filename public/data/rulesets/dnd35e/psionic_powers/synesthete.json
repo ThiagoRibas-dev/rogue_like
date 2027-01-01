@@ -42,8 +42,8 @@
       }
     ],
     "grantedTags": [
-      "psionic_discipline:psychometabolism",
-      "sense:synesthesia"
+      "discipline:psychometabolism",
+      "effect:sense_synesthesia"
     ],
     "description": "You receive one kind of sensory input when a different sense is stimulated. In particular, you can either feel light or feel sound. You can shift your stimulated sense between these two options once per round as a swift action."
   }

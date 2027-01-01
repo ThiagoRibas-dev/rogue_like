@@ -35,9 +35,9 @@
       }
     ],
     "grantedTags": [
-      "psionic_discipline:psychometabolism",
-      "plane:negative_energy",
-      "power_effect:stygian_veil"
+      "discipline:psychometabolism",
+      "effect:plane_negative_energy",
+      "effect:stygian_veil"
     ],
     "description": "You form a momentary link between yourself and the Negative Energy Plane that allows you to gain many of the traits common to undead creatures."
   }

@@ -35,8 +35,8 @@
       }
     ],
     "grantedTags": [
-      "psionic_discipline:psychometabolism",
-      "power_effect:sense_of_the_dragon_psionic"
+      "discipline:psychometabolism",
+      "effect:sense_of_the_dragon_psionic"
     ],
     "augmentation": {
       "ppPerStep": 2,

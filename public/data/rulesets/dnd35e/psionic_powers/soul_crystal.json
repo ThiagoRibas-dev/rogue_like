@@ -34,9 +34,9 @@
       }
     ],
     "grantedTags": [
-      "psionic_discipline:metacreativity",
-      "creation:soul_crystal",
-      "power_effect:soul_crystal"
+      "discipline:metacreativity",
+      "effect:creation_soul_crystal",
+      "effect:soul_crystal"
     ],
     "description": "You call into being a shard of psionic crystal and entice the soul of a powerful psion not yet born to enter the shard. You then imbue the soul crystal with a single power you know and can manifest, and a number of power points you expend from your power reserve (in addition t..."
   }

@@ -32,7 +32,7 @@
     "durationPerMlRounds": 0,
     "modifiers": [],
     "grantedTags": [
-      "psionic_discipline:clairsentience",
+      "discipline:clairsentience",
       "descriptor:death",
       "descriptor:mind_affecting"
     ],

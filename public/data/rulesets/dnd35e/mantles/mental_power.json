@@ -1,0 +1,42 @@
+{
+  "mental_power": {
+    "id": "mental_power",
+    "name": "Mental Power",
+    "sourceOrigin": "non_srd",
+    "description": "Hones pure telepathic force to shatter enemy focus and fortify the self (Complete Psionic).",
+    "grantedPowerDescription": "While psionically focused, you gain a +2 bonus on Will saving throws against mind-affecting effects.",
+    "grantedPowerBundle": {
+      "bundleId": "mantle_power_mental_power",
+      "name": "Mental Power Mantle Granted Power",
+      "category": "domain_power",
+      "usageMode": "passive",
+      "description": "Grants +2 Will save against mind-affecting effects while psionically focused.",
+      "modifiers": [
+        {
+          "id": "mental_power_mantle_will",
+          "target": "save:will",
+          "value": 2,
+          "type": "untyped",
+          "condition": {
+            "selfTagsAll": ["status:psionically_focused"],
+            "effectTagsAny": ["descriptor:mind_affecting"]
+          }
+        }
+      ],
+      "ruleOverrides": [],
+      "grantedTags": ["mantle:mental_power"]
+    },
+    "classSkillsAdded": [],
+    "grantedTags": ["mantle:mental_power"],
+    "powersByLevel": {
+      "1": ["mind_thrust"],
+      "2": ["ego_whip", "id_insinuation"],
+      "3": ["mental_barrier", "psionic_blast"],
+      "5": ["mind_probe"],
+      "6": ["cranial_deluge"],
+      "7": ["ultrablast"],
+      "8": ["mind_blank_psionic"],
+      "9": ["microcosm"]
+    }
+  }
+}

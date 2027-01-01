@@ -28,7 +28,7 @@
     "durationPerMlRounds": 0,
     "modifiers": [],
     "grantedTags": [
-      "zone:ectoplasmic_shambler",
+      "effect:zone_ectoplasmic_shambler",
       "effect:concealment_cloud"
     ],
     "description": "You fashion an ephemeral, manylegged mass of pseudo-living ectoplasm called an ectoplasmic shambler. You can direct the shambler as a free action. It has a speed of 10 feet."

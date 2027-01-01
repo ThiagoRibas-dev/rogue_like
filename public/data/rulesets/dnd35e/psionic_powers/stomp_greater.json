@@ -33,7 +33,7 @@
     "durationPerMlRounds": 0,
     "modifiers": [],
     "grantedTags": [
-      "psionic_discipline:psychokinesis"
+      "discipline:psychokinesis"
     ],
     "augmentation": {
       "ppPerStep": 2,

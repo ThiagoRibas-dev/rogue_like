@@ -30,7 +30,7 @@
     "durationPerMlRounds": 0,
     "modifiers": [],
     "grantedTags": [
-      "power:power_thief",
+      "effect:power_thief",
       "discipline:telepathy",
       "descriptor:mind_affecting"
     ],

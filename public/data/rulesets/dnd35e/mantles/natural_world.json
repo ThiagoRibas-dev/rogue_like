@@ -1,0 +1,48 @@
+{
+  "natural_world": {
+    "id": "natural_world",
+    "name": "Natural World",
+    "sourceOrigin": "non_srd",
+    "description": "Harmonizes the mind with living ecosystems, beasts, stone, and primal growth (Complete Psionic).",
+    "grantedPowerDescription": "You gain Handle Animal as a class skill, and while psionically focused you gain a +2 bonus on Knowledge (nature) and Survival checks.",
+    "grantedPowerBundle": {
+      "bundleId": "mantle_power_natural_world",
+      "name": "Natural World Mantle Granted Power",
+      "category": "domain_power",
+      "usageMode": "passive",
+      "description": "Grants +2 Knowledge (nature) and Survival while psionically focused.",
+      "modifiers": [
+        {
+          "id": "natural_world_mantle_nature",
+          "target": "skill:knowledge_nature",
+          "value": 2,
+          "type": "untyped",
+          "condition": {
+            "selfTagsAll": ["status:psionically_focused"]
+          }
+        },
+        {
+          "id": "natural_world_mantle_survival",
+          "target": "skill:survival",
+          "value": 2,
+          "type": "untyped",
+          "condition": {
+            "selfTagsAll": ["status:psionically_focused"]
+          }
+        }
+      ],
+      "ruleOverrides": [],
+      "grantedTags": ["mantle:natural_world"]
+    },
+    "classSkillsAdded": ["handle_animal"],
+    "grantedTags": ["mantle:natural_world"],
+    "powersByLevel": {
+      "1": ["stone_mind"],
+      "2": ["chameleon", "animal_affinity"],
+      "4": ["metamorphosis"],
+      "6": ["form_of_doom"],
+      "7": ["oak_body", "animate_plants_psionic"],
+      "9": ["earthquake_psionic"]
+    }
+  }
+}

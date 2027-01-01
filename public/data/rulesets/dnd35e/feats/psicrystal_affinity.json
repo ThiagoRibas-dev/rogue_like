@@ -1,0 +1,31 @@
+{
+  "psicrystal_affinity": {
+    "id": "psicrystal_affinity",
+    "name": "Psicrystal Affinity",
+    "sourceOrigin": "srd",
+    "featCategory": "psionic",
+    "description": "You gain a psicrystal fragment of your personality as a construct companion that grows with your manifester level (XPH p. 49).",
+    "isFighterBonusFeat": false,
+    "prerequisites": {
+      "type": "min_manifester_level",
+      "minManifesterLevel": 1
+    },
+    "companionAcquisition": {
+      "kind": "psicrystal",
+      "allowedCompanionIds": [
+        "psicrystal_artiste",
+        "psicrystal_bully",
+        "psicrystal_hero",
+        "psicrystal_nimble",
+        "psicrystal_resolved"
+      ]
+    },
+    "effectBundle": {
+      "bundleId": "feat:psicrystal_affinity",
+      "name": "Psicrystal Affinity",
+      "category": "feat",
+      "usageMode": "passive",
+      "grantedTags": ["feat:psicrystal_affinity", "feature:psicrystal"]
+    }
+  }
+}

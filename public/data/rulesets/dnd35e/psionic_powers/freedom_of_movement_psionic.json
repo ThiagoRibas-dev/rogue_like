@@ -25,9 +25,8 @@
     "modifiers": [],
     "grantedTags": [
       "freedom_of_movement_active",
-      "immunity:grapple",
-      "immunity:paralyzed",
-      "immunity:slow"
+      "immune:paralysis",
+      "status:freedom_of_movement"
     ],
     "description": "As the freedom of movement spell, except as noted here."
   }

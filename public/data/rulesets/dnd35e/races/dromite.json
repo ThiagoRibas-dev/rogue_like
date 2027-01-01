@@ -35,14 +35,7 @@
     },
     "immunities": [],
     "vulnerabilities": [],
-    "conditionalModifiers": [
-      {
-        "id": "dromite_spot_bonus",
-        "target": "skill:spot",
-        "value": 2,
-        "type": "racial"
-      }
-    ],
+    "conditionalModifiers": [],
     "plaUnlocksByHd": {
       "1": [
         {
@@ -61,14 +54,7 @@
         "usageMode": "passive",
         "description": "Dromites gain 1 bonus power point at 1st level (XPH p. 7).",
         "grantedTags": ["trait:naturally_psionic"],
-        "modifiers": [
-          {
-            "id": "dromite_bonus_pp",
-            "target": "bonus_power_points",
-            "value": 1,
-            "type": "racial"
-          }
-        ],
+        "modifiers": [],
         "ruleOverrides": []
       },
       {
@@ -76,17 +62,16 @@
         "name": "Chitin",
         "category": "ex",
         "usageMode": "passive",
-        "description": "Dromites possess a +3 natural armor bonus and resistance 5 to their caste energy (fire by default).",
-        "grantedTags": ["trait:dromite_chitin"],
+        "description": "Dromites possess a +3 natural armor bonus, +2 racial bonus on Spot checks, and resistance 5 to their caste energy (fire by default).",
+        "grantedTags": ["feature:dromite_chitin"],
         "modifiers": [
           {
-            "id": "dromite_natural_armor",
-            "target": "ac",
-            "value": 3,
-            "type": "natural_armor"
+            "id": "dromite_spot_bonus",
+            "target": "skill:spot",
+            "value": 2,
+            "type": "racial"
           }
         ],
-        "grantedFeats": ["blind_fight"],
         "ruleOverrides": []
       }
     ],

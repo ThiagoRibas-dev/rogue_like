@@ -69,7 +69,7 @@
         "category": "su",
         "usageMode": "passive",
         "description": "Githzerai can manifest inertial armor (+4 armor bonus to AC) continuously while psionically focused or via innate PLAs (XPH p. 199).",
-        "grantedTags": ["trait:githzerai_psionics"],
+        "grantedTags": ["feature:githzerai_psionics"],
         "modifiers": [
           {
             "id": "githzerai_inertial_ac",

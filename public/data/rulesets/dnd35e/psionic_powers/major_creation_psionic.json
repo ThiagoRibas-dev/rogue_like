@@ -29,7 +29,7 @@
     "durationPerMlRounds": 0,
     "modifiers": [],
     "grantedTags": [
-      "power:major_creation_psionic",
+      "effect:major_creation_psionic",
       "discipline:metacreativity"
     ],
     "dropHpToNegativeOneOnFailedSave": false,

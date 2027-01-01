@@ -39,7 +39,7 @@
     ],
     "grantedTags": [
       "heavy_earth_active",
-      "trait:dense_mass"
+      "effect:dense_mass"
     ],
     "description": "You create an area of strange, otherworldly gravity, causing the earth itself to seemingly pull creatures to it. Creatures in the affected area that fail their saving throws fall prone."
   }

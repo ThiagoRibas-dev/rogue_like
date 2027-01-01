@@ -1,0 +1,21 @@
+{
+  "psionic_talent": {
+    "id": "psionic_talent",
+    "name": "Psionic Talent",
+    "sourceOrigin": "srd",
+    "featCategory": "psionic",
+    "description": "When you take this feat for the first time, you gain 2 power points. Each additional time you take it, you gain an additional 1 power point plus 1 for each previous time you took this feat (XPH p. 50).",
+    "isFighterBonusFeat": false,
+    "prerequisites": {
+      "type": "is_psionic_creature"
+    },
+    "modifiers": [
+      {
+        "id": "psionic_talent_pp",
+        "target": "power_points_per_day",
+        "value": 2,
+        "type": "untyped"
+      }
+    ]
+  }
+}

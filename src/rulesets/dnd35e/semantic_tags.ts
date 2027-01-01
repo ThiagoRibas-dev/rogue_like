@@ -399,6 +399,21 @@ export function projectDnD35ActorSemanticTags(
             tags.add(gTag);
           }
         }
+        for (const act of detail.activatedAbilities ?? []) {
+          if (!act.toggleGroup || act.isDefaultInGroup !== true) continue;
+          if (act.minClassLevel !== undefined && track.levels < act.minClassLevel) continue;
+          if (
+            act.requiredSelfTagsAny &&
+            !act.requiredSelfTagsAny.some((t) => currentTagSnapshot.includes(t) || tags.has(t))
+          ) {
+            continue;
+          }
+          const explicitGroup = situationalContext?.doctrine?.activeStanceGroups?.[act.toggleGroup];
+          if (!explicitGroup || explicitGroup.length === 0) {
+            tags.add(`stance:${act.toggleGroup}:${act.abilityId}`);
+            if (act.grantsSelfTag) tags.add(act.grantsSelfTag);
+          }
+        }
       }
       if (!matchingDetailFound || anyDetailActivated) {
         tags.add(`${DND35E_TAG_PREFIX.Feature}${featId}`);
@@ -430,6 +445,9 @@ export function projectDnD35ActorSemanticTags(
     for (const gTag of domDef?.grantedPowerBundle?.grantedTags ?? []) {
       tags.add(gTag);
     }
+  }
+  for (const mantleId of dndData.mantles ?? []) {
+    tags.add(`mantle:${mantleId}`);
   }
 
   if (featRegistry) {

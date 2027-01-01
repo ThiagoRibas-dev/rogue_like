@@ -67,8 +67,13 @@
           "stackGroupId": "monk_abilities"
         },
         "classLevelStackingOverrides": [
-          { "sourceClassId": "fist_of_zuoken", "targetClassId": "monk", "scope": "unarmed_damage", "multiplier": 1, "offset": 0 },
-          { "sourceClassId": "fist_of_zuoken", "targetClassId": "monk", "scope": "ac_bonus", "multiplier": 1, "offset": 0 }
+          {
+            "id": "foz_stack_monk",
+            "targetClassId": "monk",
+            "addClassIds": ["fist_of_zuoken"],
+            "targetScopeTagsAny": [],
+            "minSourceClassLevel": 1
+          }
         ],
         "grantedTags": ["feature:monk_ability_stacking"]
       },

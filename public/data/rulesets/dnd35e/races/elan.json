@@ -40,14 +40,7 @@
         "usageMode": "passive",
         "description": "Elans gain 2 bonus power points at 1st level (XPH p. 10).",
         "grantedTags": ["trait:naturally_psionic"],
-        "modifiers": [
-          {
-            "id": "elan_bonus_pp",
-            "target": "bonus_power_points",
-            "value": 2,
-            "type": "racial"
-          }
-        ],
+        "modifiers": [],
         "ruleOverrides": []
       },
       {
@@ -56,7 +49,7 @@
         "category": "su",
         "usageMode": "passive",
         "description": "Elans can spend power points as an immediate action to gain +4 racial bonus on saving throws or reduce incoming damage by 2 per PP spent. Repletion removes the need for food and water.",
-        "grantedTags": ["trait:elan_resistance", "trait:elan_resilience", "trait:elan_repletion"],
+        "grantedTags": ["feature:elan_resistance", "feature:elan_resilience", "feature:elan_repletion"],
         "modifiers": [],
         "ruleOverrides": []
       }

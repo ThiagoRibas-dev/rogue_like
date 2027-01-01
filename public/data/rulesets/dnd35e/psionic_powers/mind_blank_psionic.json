@@ -30,7 +30,7 @@
     "durationPerMlRounds": 0,
     "modifiers": [],
     "grantedTags": [
-      "power:mind_blank_psionic",
+      "effect:mind_blank_psionic",
       "discipline:telepathy",
       "descriptor:mind_affecting"
     ],

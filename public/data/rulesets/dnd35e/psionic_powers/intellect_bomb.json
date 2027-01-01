@@ -27,7 +27,7 @@
     "durationPerMlRounds": 0,
     "modifiers": [],
     "grantedTags": [
-      "power:intellect_bomb",
+      "effect:intellect_bomb",
       "discipline:psychokinesis"
     ],
     "dropHpToNegativeOneOnFailedSave": false,

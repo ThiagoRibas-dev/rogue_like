@@ -24,7 +24,7 @@
     "modifiers": [],
     "grantedTags": [
       "effect:fabricate",
-      "utility:instant_crafting"
+      "effect:utility_instant_crafting"
     ],
     "description": "As the fabricate spell, except as noted here."
   }

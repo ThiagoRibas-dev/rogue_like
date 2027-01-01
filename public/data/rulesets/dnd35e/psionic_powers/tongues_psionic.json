@@ -36,10 +36,10 @@
       }
     ],
     "grantedTags": [
-      "psionic_discipline:telepathy",
+      "discipline:telepathy",
       "descriptor:mind_affecting",
-      "social:tongues",
-      "power_effect:tongues_psionic"
+      "effect:social_tongues",
+      "effect:tongues_psionic"
     ],
     "description": "As the tongues spell, except as noted here. This power does not enable you to speak with creatures immune to mind-affecting powers."
   }

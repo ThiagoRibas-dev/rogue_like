@@ -9,6 +9,7 @@
     "skillPointsPerLevel": 2,
     "grantsLiteracy": true,
     "classSkills": [
+      "autohypnosis",
       "concentration",
       "intimidate",
       "knowledge_history",
@@ -17,9 +18,11 @@
     ],
     "castingMode": "none",
     "castingTradition": "none",
+    "allowedAlignments": ["LG", "LN", "LE", "NG", "N", "NE"],
     "prerequisites": {
       "type": "and",
       "children": [
+        { "type": "alignment_in", "allowedAlignments": ["LG", "LN", "LE", "NG", "N", "NE"] },
         { "type": "min_bab", "minBab": 3 },
         { "type": "min_skill_ranks", "skillId": "knowledge_history", "minRanks": 2 },
         { "type": "min_skill_ranks", "skillId": "knowledge_psionics", "minRanks": 8 },
@@ -122,36 +125,44 @@
           }
         }
       },
-      "wm_enduring_body": {
-        "id": "wm_enduring_body",
-        "name": "Enduring Body (Ex)",
+      "wm_enduring_body_1": {
+        "id": "wm_enduring_body_1",
+        "name": "Enduring Body (DR 1/-)",
         "category": "ex",
-        "description": "Gain DR 1/- (increases to DR 2/- at 6th and DR 3/- at 9th level).",
-        "modifiers": [
-          {
-            "id": "wm_enduring_dr",
-            "target": "dr:untyped",
-            "value": 0,
-            "valueFormula": {
-              "kind": "level_matrix",
-              "source": "class_level",
-              "sourceId": "war_mind",
-              "valuesByLevel": { "3": 1, "4": 1, "5": 1, "6": 2, "7": 2, "8": 2, "9": 3, "10": 3 },
-              "defaultValue": 0
-            },
-            "type": "untyped"
-          }
-        ]
+        "description": "Gain DR 1/- (increases to DR 2/- at 6th and DR 3/- at 9th level, XPH p. 156).",
+        "damageReduction": {
+          "amount": 1,
+          "bypassTags": []
+        }
+      },
+      "wm_enduring_body_2": {
+        "id": "wm_enduring_body_2",
+        "name": "Enduring Body (DR 2/-)",
+        "category": "ex",
+        "description": "Damage reduction increases to DR 2/- (XPH p. 156).",
+        "milestoneOfFeatureId": "wm_enduring_body_1",
+        "damageReduction": {
+          "amount": 2,
+          "bypassTags": []
+        }
+      },
+      "wm_enduring_body_3": {
+        "id": "wm_enduring_body_3",
+        "name": "Enduring Body (DR 3/-)",
+        "category": "ex",
+        "description": "Damage reduction increases to DR 3/- (XPH p. 156).",
+        "milestoneOfFeatureId": "wm_enduring_body_1",
+        "damageReduction": {
+          "amount": 3,
+          "bypassTags": []
+        }
       },
       "wm_sweeping_strike": {
         "id": "wm_sweeping_strike",
         "name": "Sweeping Strike (Ex)",
         "category": "ex",
         "description": "Each melee attack strikes two adjacent squares you threaten simultaneously (XPH p. 156).",
-        "grantedTags": ["feature:sweeping_strike"],
-        "ruleOverrides": [
-          { "id": "wm_sweeping_strike_rule", "ruleKey": "sweeping_strike_adjacent_cleave", "value": true, "priority": 10 }
-        ]
+        "grantedTags": ["feature:sweeping_strike"]
       },
       "wm_chain_overwhelming_force": {
         "id": "wm_chain_overwhelming_force",
@@ -171,7 +182,7 @@
             "modifiers": [
               { "id": "wm_overwhelm_dmg", "target": "damage", "value": 35, "type": "untyped" }
             ],
-            "grantedTags": ["strike:overwhelming_force"]
+            "grantedTags": ["feature:overwhelming_force"]
           }
         }
       }
@@ -179,13 +190,13 @@
     "progression": [
       { "level": 1, "bab": 1, "fortSave": 2, "refSave": 2, "willSave": 0, "features": ["wm_chain_superiority"] },
       { "level": 2, "bab": 2, "fortSave": 3, "refSave": 3, "willSave": 0, "features": ["wm_chain_defensive_posture"] },
-      { "level": 3, "bab": 3, "fortSave": 3, "refSave": 3, "willSave": 1, "features": ["wm_enduring_body"] },
+      { "level": 3, "bab": 3, "fortSave": 3, "refSave": 3, "willSave": 1, "features": ["wm_enduring_body_1"] },
       { "level": 4, "bab": 4, "fortSave": 4, "refSave": 4, "willSave": 1, "features": [] },
       { "level": 5, "bab": 5, "fortSave": 4, "refSave": 4, "willSave": 1, "features": ["wm_sweeping_strike"] },
-      { "level": 6, "bab": 6, "fortSave": 5, "refSave": 5, "willSave": 2, "features": [] },
+      { "level": 6, "bab": 6, "fortSave": 5, "refSave": 5, "willSave": 2, "features": ["wm_enduring_body_2"] },
       { "level": 7, "bab": 7, "fortSave": 5, "refSave": 5, "willSave": 2, "features": [] },
       { "level": 8, "bab": 8, "fortSave": 6, "refSave": 6, "willSave": 2, "features": [] },
-      { "level": 9, "bab": 9, "fortSave": 6, "refSave": 6, "willSave": 3, "features": [] },
+      { "level": 9, "bab": 9, "fortSave": 6, "refSave": 6, "willSave": 3, "features": ["wm_enduring_body_3"] },
       { "level": 10, "bab": 10, "fortSave": 7, "refSave": 7, "willSave": 3, "features": ["wm_chain_overwhelming_force"] }
     ]
   }

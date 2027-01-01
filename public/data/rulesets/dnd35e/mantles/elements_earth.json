@@ -1,0 +1,39 @@
+{
+  "elements_earth": {
+    "id": "elements_earth",
+    "name": "Earth (Elemental)",
+    "sourceOrigin": "non_srd",
+    "description": "Attunes the manifester to stone, crystal, and unyielding stability (Complete Psionic Elemental Variant Mantle).",
+    "grantedPowerDescription": "While psionically focused, you gain a +4 bonus on Balance checks and checks to resist bull rush attempts.",
+    "grantedPowerBundle": {
+      "bundleId": "mantle_power_elements_earth",
+      "name": "Earth Mantle Granted Power",
+      "category": "domain_power",
+      "usageMode": "passive",
+      "description": "Grants +4 bonus on Balance checks while psionically focused.",
+      "modifiers": [
+        {
+          "id": "elements_earth_balance",
+          "target": "skill:balance",
+          "value": 4,
+          "type": "untyped",
+          "condition": {
+            "selfTagsAll": ["status:psionically_focused"]
+          }
+        }
+      ],
+      "ruleOverrides": [],
+      "grantedTags": ["mantle:elements_earth"]
+    },
+    "classSkillsAdded": [],
+    "grantedTags": ["mantle:elements_earth"],
+    "powersByLevel": {
+      "1": ["stomp"],
+      "2": ["earth_walk", "crystalstorm"],
+      "4": ["inertial_barrier"],
+      "5": ["hail_of_crystals", "major_creation_psionic"],
+      "7": ["eyes_of_the_basilisk"],
+      "8": ["iron_body_psionic"]
+    }
+  }
+}

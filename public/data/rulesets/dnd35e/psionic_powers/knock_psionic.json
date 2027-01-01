@@ -28,7 +28,7 @@
     "durationPerMlRounds": 0,
     "modifiers": [],
     "grantedTags": [
-      "power:knock_psionic",
+      "effect:knock_psionic",
       "discipline:psychoportation"
     ],
     "dropHpToNegativeOneOnFailedSave": false,

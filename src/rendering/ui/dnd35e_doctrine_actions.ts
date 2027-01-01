@@ -6,8 +6,10 @@
 import { addComponent, getComponent } from '../../core/ecs/ecs_core.ts';
 import { queuePlayerIntent, setGameState } from '../../core/game-loop.ts';
 import { markAllDomainsDirty, markDomainDirty, PresentationDomain } from '../../core/presentation_queue.ts';
-import { DND35E_MANEUVER_KEY } from '../../rulesets/dnd35e/constants/protocol_keys.constants.ts';
+import { evaluateDnD35eEntityDAG } from '../../rulesets/dnd35e/cartridge/dnd35e_dag_adapter.ts';
+import { DND35E_MANEUVER_KEY, DND35E_PSIONICS_KEY } from '../../rulesets/dnd35e/constants/protocol_keys.constants.ts';
 import { canToggleTwoHandedGrip } from '../../rulesets/dnd35e/equipment_physics.ts';
+import { resolveTypedModifiers } from '../../rulesets/dnd35e/modifiers/stacking_engine.ts';
 import { SHAPESHIFT_STANCE_GROUP_ID } from '../../rulesets/dnd35e/shapeshift.ts';
 import { getDnD35EntityData } from '../../rulesets/dnd35e/srd_registry.ts';
 import {
@@ -60,7 +62,28 @@ function findActorActivatedAbilityDescriptor(
       if (match) return match;
     }
   }
+  for (const mantleId of dndData.mantles ?? []) {
+    const mantle = sys.mantles?.[mantleId];
+    const match = (mantle?.grantedPowerBundle?.activatedAbilities ?? []).find((a) => a.abilityId === abilityId);
+    if (match) return match;
+  }
   return undefined;
+}
+
+function resolveGroupMaxConcurrent(state: GameState, playerId: EntityId, groupId: string): number {
+  if (groupId !== DND35E_PSIONICS_KEY.StanceGroupPsychicAura) return 1;
+  const evalRes = evaluateDnD35eEntityDAG(state, playerId);
+  const resolvedCap = evalRes
+    ? Math.floor(
+        resolveTypedModifiers(
+          (evalRes.statModifiers ?? []).filter(
+            (m) => m.targetStat === DND35E_PSIONICS_KEY.MaxConcurrentPsychicAurasStat
+          ),
+          { selfTags: evalRes.selfTags }
+        )
+      )
+    : 1;
+  return Math.max(1, resolvedCap);
 }
 
 /**
@@ -165,7 +188,14 @@ export function toggleDnD35eActorStance(
   }
 
   if (matchingMode?.groupId) {
-    const nextDoctrine = toggleConsoleStanceGroup(docComp, matchingMode.groupId, stanceId, false);
+    const maxConcurrent = resolveGroupMaxConcurrent(state, playerId, matchingMode.groupId);
+    const nextDoctrine = toggleConsoleStanceGroup(
+      docComp,
+      matchingMode.groupId,
+      stanceId,
+      maxConcurrent > 1,
+      maxConcurrent
+    );
     let nextState = updateActorTacticalDoctrine(state, playerId, {
       activeStanceGroups: nextDoctrine.activeStanceGroups
     });
@@ -183,7 +213,8 @@ export function toggleDnD35eActorStance(
     markDomainDirty(PresentationDomain.Modals);
   } else if (stanceId.includes(':')) {
     const parts = stanceId.split(':');
-    const nextDoctrine = toggleConsoleStanceGroup(docComp, parts[0]!, parts[1]!, false);
+    const maxConcurrent = resolveGroupMaxConcurrent(state, playerId, parts[0]!);
+    const nextDoctrine = toggleConsoleStanceGroup(docComp, parts[0]!, parts[1]!, maxConcurrent > 1, maxConcurrent);
     applyDoctrineUpdate(state, playerId, { activeStanceGroups: nextDoctrine.activeStanceGroups });
   }
 }

@@ -25,7 +25,7 @@
     "modifiers": [],
     "grantedTags": [
       "effect:divert_teleport",
-      "trait:anti_teleport"
+      "effect:anti_teleport"
     ],
     "description": "Similar to detect teleportation, except that you know the intended destination, and you can divert the final destination of any teleportation attempt made by others within the area. This is an immediate action. You can manifest this power even if it is not your turn."
   }

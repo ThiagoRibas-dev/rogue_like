@@ -28,9 +28,9 @@
     "durationPerMlRounds": 1,
     "modifiers": [],
     "grantedTags": [
-      "psionic_discipline:psychokinesis",
-      "psychokinesis:telekinesis",
-      "power_effect:telekinetic_boomerang"
+      "discipline:psychokinesis",
+      "effect:psychokinesis_telekinesis",
+      "effect:telekinetic_boomerang"
     ],
     "augmentation": {
       "ppPerStep": 1,

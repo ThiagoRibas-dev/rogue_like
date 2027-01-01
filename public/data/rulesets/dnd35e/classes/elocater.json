@@ -54,7 +54,7 @@
         "name": "Scorn Earth (Su)",
         "category": "su",
         "description": "Levitate inches above solid surfaces, ignoring difficult terrain and floor-triggered traps.",
-        "grantedTags": ["movement:scorn_earth", "trait:levitate_skim"],
+        "grantedTags": ["feature:scorn_earth"],
         "modifiers": [
           { "id": "el_scorn_earth_tumble", "target": "skill:tumble", "value": 2, "type": "circumstance" }
         ]
@@ -93,7 +93,7 @@
               "defaultValue": 0
             },
             "type": "insight",
-            "condition": { "targetTagsAny": ["status:flat_footed", "combat:flanked"] }
+            "condition": { "targetTagsAny": ["status:flat_footed", "target:flanked"] }
           },
           {
             "id": "el_opp_strike_dmg",
@@ -107,7 +107,7 @@
               "defaultValue": 0
             },
             "type": "insight",
-            "condition": { "targetTagsAny": ["status:flat_footed", "combat:flanked"] }
+            "condition": { "targetTagsAny": ["status:flat_footed", "target:flanked"] }
           }
         ]
       },
@@ -141,7 +141,7 @@
             "target": "attack",
             "value": 2,
             "type": "untyped",
-            "condition": { "targetTagsAny": ["combat:flanked"] }
+            "condition": { "targetTagsAny": ["target:flanked"] }
           }
         ],
         "grantedTags": ["feature:elocater_flanker"]
@@ -151,8 +151,8 @@
         "name": "Capricious Step (Ex)",
         "category": "ex",
         "description": "Take an extra 5-foot step each round.",
-        "ruleOverrides": [
-          { "id": "el_capricious_step_rule", "ruleKey": "extra_five_foot_step", "value": true, "priority": 10 }
+        "modifiers": [
+          { "id": "el_capricious_step_mod", "target": "extra_five_foot_steps_per_round", "value": 1, "type": "untyped" }
         ],
         "grantedTags": ["feature:capricious_step"]
       },

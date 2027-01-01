@@ -1,0 +1,38 @@
+{
+  "physical_power": {
+    "id": "physical_power",
+    "name": "Physical Power",
+    "sourceOrigin": "non_srd",
+    "description": "Focuses psionic vigor into extraordinary strength, endurance, and bodily resilience (Complete Psionic).",
+    "grantedPowerDescription": "While psionically focused, you gain a +2 bonus on Strength checks, including bull rush, trip, and grapple checks.",
+    "grantedPowerBundle": {
+      "bundleId": "mantle_power_physical_power",
+      "name": "Physical Power Mantle Granted Power",
+      "category": "domain_power",
+      "usageMode": "passive",
+      "description": "Grants +2 to Strength checks while psionically focused.",
+      "modifiers": [
+        {
+          "id": "physical_power_str_check",
+          "target": "ability_check:str",
+          "value": 2,
+          "type": "untyped",
+          "condition": {
+            "selfTagsAll": ["status:psionically_focused"]
+          }
+        }
+      ],
+      "ruleOverrides": [],
+      "grantedTags": ["mantle:physical_power"]
+    },
+    "classSkillsAdded": [],
+    "grantedTags": ["mantle:physical_power"],
+    "powersByLevel": {
+      "1": ["adrenaline_boost", "vigor", "expansion", "grip_of_iron"],
+      "2": ["biofeedback", "hustle"],
+      "3": ["vampiric_blade"],
+      "7": ["fission"],
+      "8": ["fusion", "true_metabolism"]
+    }
+  }
+}

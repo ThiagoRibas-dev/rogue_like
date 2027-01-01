@@ -28,9 +28,9 @@
     "durationPerMlRounds": 0,
     "modifiers": [],
     "grantedTags": [
-      "psionic_discipline:psychoportation",
-      "psionic_subdiscipline:teleportation",
-      "movement:teleport"
+      "discipline:psychoportation",
+      "effect:teleportation",
+      "effect:movement_teleport"
     ],
     "effectUnits": [
       {

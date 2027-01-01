@@ -31,7 +31,7 @@
     ],
     "grantedTags": [
       "evade_attack_active",
-      "reaction:avoid_single_attack"
+      "effect:reaction_avoid_single_attack"
     ],
     "immediateReaction": {
       "triggerWindows": [

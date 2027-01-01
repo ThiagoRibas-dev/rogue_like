@@ -80,21 +80,27 @@ describe('Phase 23: D&D 3.5e Core 11 Classes, 5 NPC Classes, Prestige Classes, A
 
     expect(baseClasses.map((c) => c.id).sort()).toEqual([
       'archivist',
+      'ardent',
       'barbarian',
       'bard',
       'beguiler',
       'binder',
       'cleric',
       'crusader',
+      'divine_mind',
       'druid',
       'duskblade',
+      'erudite',
       'favoredsoul',
       'fighter',
       'incarnate',
       'jesterbase',
+      'lurk',
       'monk',
       'mystic',
       'paladin',
+      'psion',
+      'psychic_warrior',
       'ranger',
       'rogue',
       'shadowcaster',
@@ -107,6 +113,7 @@ describe('Phase 23: D&D 3.5e Core 11 Classes, 5 NPC Classes, Prestige Classes, A
       'truenamer',
       'warblade',
       'warmage',
+      'wilder',
       'wizard'
     ]);
 
@@ -120,6 +127,7 @@ describe('Phase 23: D&D 3.5e Core 11 Classes, 5 NPC Classes, Prestige Classes, A
 
     expect(prestigeClasses.map((c) => c.id).sort()).toEqual([
       'acolyte_of_the_ego',
+      'anarchic_initiate',
       'anima_mage',
       'arcane_archer',
       'archmage',
@@ -129,17 +137,25 @@ describe('Phase 23: D&D 3.5e Core 11 Classes, 5 NPC Classes, Prestige Classes, A
       'bloodclaw_master',
       'bloodstorm_blade',
       'brimstone_speaker',
+      'cerebremancer',
       'child_of_night',
       'deepstone_sentinel',
       'disciple_of_the_word',
       'dragon_disciple',
       'duelist',
       'dwarven_defender',
+      'ebon_saint',
+      'ectopic_adept',
       'eldritch_knight',
+      'elocater',
       'eternal_blade',
       'fiendbinder',
+      'fist_of_zuoken',
+      'flayerspawn_psychic',
       'forestreeve',
       'fortunesfriend',
+      'illithid_slayer',
+      'illumine_soul',
       'incandescent_champion',
       'incarnum_blade',
       'ironsoul_forgemaster',
@@ -152,11 +168,14 @@ describe('Phase 23: D&D 3.5e Core 11 Classes, 5 NPC Classes, Prestige Classes, A
       'mamluk',
       'master_of_nine',
       'master_of_shadow',
+      'metamind',
       'mystic_theurge',
       'necrocarnate',
       'noctumancer',
       'ordained_champion',
       'orderofthebowinitiate',
+      'psion_uncarnate',
+      'pyrokineticist',
       'righteous_cohort_of_kiri_jolith',
       'ronin',
       'ruby_knight_vindicator',
@@ -167,15 +186,20 @@ describe('Phase 23: D&D 3.5e Core 11 Classes, 5 NPC Classes, Prestige Classes, A
       'shadowdancer',
       'shadowsmith',
       'skullclanhunter',
+      'soulbow',
       'soulcaster',
       'spinemeld_warrior',
+      'storm_disciple',
       'tenebrous_apostate',
+      'thrallherd',
       'totem_rager',
       'umbral_disciple',
       'urbansavant',
+      'war_mind',
       'witch_slayer',
       'witchborn_binder',
-      'wonderworker'
+      'wonderworker',
+      'zerth_cenobite'
     ]);
 
     expect(Object.keys(sys.domains).length).toBe(22);
@@ -693,7 +717,7 @@ describe('Phase 23: D&D 3.5e Core 11 Classes, 5 NPC Classes, Prestige Classes, A
 
     // 1. 67 Playable Races (14 base/monster + 3 playable dragons + 47 UA variant races + lizardfolk, troglodyte & janni) tagged with isPlayableRace === true, while monstrous races default to false
     const playableRaces = Object.values(sys.races).filter((r) => r.isPlayableRace);
-    expect(playableRaces.length).toBe(71);
+    expect(playableRaces.length).toBe(82);
     expect(sys.races['human']?.isPlayableRace).toBe(true);
     expect(sys.races['dwarf']?.isPlayableRace).toBe(true);
     expect(sys.races['tiefling']?.isPlayableRace).toBe(true);
@@ -703,8 +727,8 @@ describe('Phase 23: D&D 3.5e Core 11 Classes, 5 NPC Classes, Prestige Classes, A
     expect(sys.races['gelatinous_cube']?.isPlayableRace).toBe(false);
     expect(sys.races['beholder']?.isPlayableRace).toBe(false);
 
-    // 2. All 55 D&D skills loaded with synergies, actions, and Take 10/20 flags
-    expect(Object.keys(sys.skills).length).toBe(56);
+    // 2. All 57 D&D skills loaded with synergies, actions, and Take 10/20 flags
+    expect(Object.keys(sys.skills).length).toBe(57);
     const bluffTargets = getSkillsGrantedSynergyBy('bluff', sys.skills);
     expect(bluffTargets).toContain('diplomacy');
     expect(bluffTargets).toContain('disguise');

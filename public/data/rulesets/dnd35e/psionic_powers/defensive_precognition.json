@@ -5,6 +5,11 @@
     "sourceOrigin": "srd",
     "discipline": "clairsentience",
     "level": 1,
+    "levelByClass": {
+      "psion": 1,
+      "wilder": 1,
+      "psychic_warrior": 1
+    },
     "basePpCost": 1,
     "manifestingTime": "standard",
     "rangeType": "personal",

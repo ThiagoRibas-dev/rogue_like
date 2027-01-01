@@ -27,7 +27,7 @@
     "durationPerMlRounds": 600,
     "modifiers": [],
     "grantedTags": [
-      "power:precognition_greater",
+      "effect:precognition_greater",
       "discipline:clairsentience"
     ],
     "dropHpToNegativeOneOnFailedSave": false,

@@ -1,0 +1,42 @@
+{
+  "justice": {
+    "id": "justice",
+    "name": "Justice",
+    "sourceOrigin": "non_srd",
+    "description": "Enforces accountability, discerning truth from deceit and striking down wrongdoers.",
+    "grantedPowerDescription": "While psionically focused, you gain a +2 competence bonus on Sense Motive checks.",
+    "grantedPowerBundle": {
+      "bundleId": "mantle_power_justice",
+      "name": "Justice Mantle Granted Power",
+      "category": "domain_power",
+      "usageMode": "passive",
+      "description": "Grants +2 competence bonus on Sense Motive checks while psionically focused.",
+      "modifiers": [
+        {
+          "id": "justice_mantle_sense_motive",
+          "target": "skill:sense_motive",
+          "value": 2,
+          "type": "competence",
+          "condition": {
+            "selfTagsAll": ["status:psionically_focused"]
+          }
+        }
+      ],
+      "ruleOverrides": [],
+      "grantedTags": ["mantle:justice"]
+    },
+    "classSkillsAdded": ["sense_motive"],
+    "grantedTags": ["mantle:justice"],
+    "powersByLevel": {
+      "1": ["call_to_mind"],
+      "2": ["zone_of_truth_psionic"],
+      "3": ["touchsight"],
+      "4": ["aura_sight"],
+      "5": ["true_seeing_psionic"],
+      "6": ["dispel_psionics"],
+      "7": ["divination_psionic"],
+      "8": ["mind_blank_psionic"],
+      "9": ["metafaculty"]
+    }
+  }
+}

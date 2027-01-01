@@ -1,0 +1,24 @@
+{
+  "narrow_mind": {
+    "id": "narrow_mind",
+    "name": "Narrow Mind",
+    "sourceOrigin": "srd",
+    "featCategory": "psionic",
+    "description": "While psionically focused, you gain a +4 bonus on Concentration checks made to become psionically focused or maintain focus (XPH p. 48).",
+    "isFighterBonusFeat": false,
+    "prerequisites": {
+      "type": "is_psionic_creature"
+    },
+    "modifiers": [
+      {
+        "id": "narrow_mind_concentration",
+        "target": "skill:concentration",
+        "value": 4,
+        "type": "untyped",
+        "condition": {
+          "selfTagsAll": ["status:psionically_focused"]
+        }
+      }
+    ]
+  }
+}

@@ -87,6 +87,7 @@ export const OPEN_DYNAMIC_TAG_PREFIXES: ReadonlySet<string> = new Set<string>([
   'light_radius_ft:',
   'magic:',
   'maneuver:',
+  'mantle:',
   'martial_stance:',
   'material:',
   'metamagic_rod:',

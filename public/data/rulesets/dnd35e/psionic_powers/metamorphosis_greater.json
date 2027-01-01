@@ -27,7 +27,7 @@
     "durationPerMlRounds": 10,
     "modifiers": [],
     "grantedTags": [
-      "power:metamorphosis_greater",
+      "effect:metamorphosis_greater",
       "discipline:psychometabolism"
     ],
     "dropHpToNegativeOneOnFailedSave": false,

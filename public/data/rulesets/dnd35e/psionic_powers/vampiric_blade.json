@@ -33,8 +33,8 @@
       }
     ],
     "grantedTags": [
-      "psionic_discipline:psychometabolism",
-      "combat:vampiric_drain"
+      "discipline:psychometabolism",
+      "effect:combat_vampiric_drain"
     ],
     "description": "As [claws of the vampire](powersAllCore.html#claws-of-the-vampire), except your weapon is affected as long as it remains in your grip or until this power’s duration expires."
   }

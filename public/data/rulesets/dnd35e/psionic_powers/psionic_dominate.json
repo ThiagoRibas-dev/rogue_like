@@ -6,6 +6,9 @@
     "discipline": "telepathy",
     "subdiscipline": "compulsion",
     "level": 4,
+    "levelByClass": {
+      "telepath": 4
+    },
     "basePpCost": 7,
     "manifestingTime": "full_round",
     "rangeType": "medium",

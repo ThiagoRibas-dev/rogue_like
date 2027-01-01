@@ -30,7 +30,7 @@
     "durationPerMlRounds": 600,
     "modifiers": [],
     "grantedTags": [
-      "power:psychoportive_shelter",
+      "effect:psychoportive_shelter",
       "discipline:psychoportation"
     ],
     "dropHpToNegativeOneOnFailedSave": false,

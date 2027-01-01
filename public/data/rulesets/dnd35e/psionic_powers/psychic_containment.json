@@ -31,7 +31,7 @@
     "durationPerMlRounds": 1,
     "modifiers": [],
     "grantedTags": [
-      "power:psychic_containment",
+      "effect:psychic_containment",
       "discipline:telepathy",
       "descriptor:mind_affecting"
     ],

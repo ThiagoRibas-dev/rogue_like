@@ -34,8 +34,8 @@
       }
     ],
     "grantedTags": [
-      "psionic_discipline:psychometabolism",
-      "healing:regeneration"
+      "discipline:psychometabolism",
+      "effect:healing_regeneration"
     ],
     "description": "You are difficult to kill while this power persists. You automatically heal damage at the rate of 10 hit points per round. This power is not effective against damage from starvation, thirst, or suffocation."
   }

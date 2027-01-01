@@ -33,9 +33,9 @@
       }
     ],
     "grantedTags": [
-      "psionic_discipline:clairsentience",
-      "luck:reroll",
-      "power_effect:second_chance"
+      "discipline:clairsentience",
+      "effect:luck_reroll",
+      "effect:second_chance"
     ],
     "description": "You take a hand in influencing the probable outcomes of your immediate environment. You see the many alternative branches that reality could take in the next few seconds, and with this foreknowledge you gain the ability to reroll one attack roll, one saving throw, one ability..."
   }

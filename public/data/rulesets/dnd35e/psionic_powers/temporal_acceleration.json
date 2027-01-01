@@ -28,8 +28,8 @@
     "durationPerMlRounds": 0,
     "modifiers": [],
     "grantedTags": [
-      "psionic_discipline:psychoportation",
-      "time:extra_round"
+      "discipline:psychoportation",
+      "effect:time_extra_round"
     ],
     "augmentation": {
       "ppPerStep": 4,

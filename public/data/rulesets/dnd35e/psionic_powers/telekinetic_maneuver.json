@@ -36,10 +36,10 @@
       }
     ],
     "grantedTags": [
-      "psionic_discipline:psychokinesis",
+      "discipline:psychokinesis",
       "descriptor:force",
-      "psychokinesis:telekinesis",
-      "power_effect:telekinetic_maneuver"
+      "effect:psychokinesis_telekinesis",
+      "effect:telekinetic_maneuver"
     ],
     "augmentation": {
       "ppPerStep": 2,

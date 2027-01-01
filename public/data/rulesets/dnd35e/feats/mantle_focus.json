@@ -1,0 +1,24 @@
+{
+  "mantle_focus": {
+    "id": "mantle_focus",
+    "name": "Mantle Focus",
+    "sourceOrigin": "non_srd",
+    "featCategory": "psionic",
+    "description": "While psionically focused, you gain a +1 bonus to manifester level with powers from your chosen mantle (Complete Psionic).",
+    "isFighterBonusFeat": false,
+    "prerequisites": {
+      "type": "is_psionic_creature"
+    },
+    "modifiers": [
+      {
+        "id": "mantle_focus_ml",
+        "target": "manifester_level",
+        "value": 1,
+        "type": "untyped",
+        "condition": {
+          "selfTagsAll": ["status:psionically_focused"]
+        }
+      }
+    ]
+  }
+}

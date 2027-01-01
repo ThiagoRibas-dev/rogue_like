@@ -6,10 +6,11 @@
  */
 
 import { AttackDeliveryKind } from '../../../constants/friendly_fire.constants.ts';
-import { getComponent } from '../../../core/ecs/ecs_core.ts';
+import { getComponent, addComponent } from '../../../core/ecs/ecs_core.ts';
 import { resolveEntityDisplayName } from '../../../core/ecs/ecs_display.ts';
 import { canConsumeResourcePool, consumeResourcePool } from '../../../core/ecs/ecs_lifecycle.ts';
 import { getEntitiesAtPosition } from '../../../core/ecs/ecs_spatial.ts';
+import { rng } from '../../../core/rng.ts';
 import { CONSOLE_EFFECT_TAG } from '../../../constants/protocol_keys.constants.ts';
 import { getTileDefAt, isInMapBounds } from '../../../map/map_accessor.ts';
 import { queueDamageInstance } from '../../../systems/combat/damage_queue.ts';
@@ -55,6 +56,7 @@ import {
   evaluateDiceExpression
 } from '../math/dice.ts';
 import { revokeModifiersByPathPrefix } from '../modifiers/provenance.ts';
+import { resolveTypedModifiers } from '../modifiers/stacking_engine.ts';
 import { aggregateProgressionChassis } from '../progression.ts';
 import { evaluateAndSpendDnD35eXp, restoreSpentDnD35eXp } from '../progression/xp_expenditure.ts';
 import { measureFootprintToFootprintDistanceFt } from '../spatial/footprint_resolver.ts';
@@ -68,7 +70,11 @@ import { applyPermanenceToActiveEffect } from './effect_lifecycle_resolver.ts';
 import { computeScalingRangeTiles } from './magic_range.ts';
 import { executePlanarTransitEffect, isAttackBlockedByPlanarPhase } from './planar_transit_resolver.ts';
 import { buildDnD35eTargetingSpec, isOffensiveDnD35PsionicPower } from './target_category_filter.ts';
-import { parsePsionicEffectId, resolvePsionicPowerScale } from './psionics_scaling.ts';
+import {
+  parsePsionicEffectId,
+  resolvePowerManifestingClassTrack,
+  resolvePsionicPowerScale
+} from './psionics_scaling.ts';
 import { resolvePsionicFocusRiders, summarizeMetapsionics } from './metapsionic_resolver.ts';
 import { clearPsionicFocusOnZeroPpOrSleep, expendPsionicFocus } from './psionic_focus.ts';
 import { applyInboundPpSurcharge } from './psionic_pp_surcharge.ts';
@@ -117,6 +123,9 @@ export interface ExecutePsionicPowerOptions {
   readonly linkedTargetIds?: ReadonlyArray<EntityId> | undefined;
   readonly wishRequest?: WishEffectRequest | undefined;
   readonly manifesterLevelOverride?: number | undefined;
+  readonly manifestingClassId?: string | undefined;
+  readonly wildSurgeBoost?: number | undefined;
+  readonly forcedEnervationRoll?: number | undefined;
   readonly forcedPrRoll?: number | undefined;
   readonly forcedSaveRoll?: number | undefined;
 }
@@ -169,7 +178,8 @@ export function initiatePsionicAbilityUse(
   const scaled = resolvePsionicPowerScale(dndData, power, {
     isPsiLikeAbility: parsed.mode === 'pla',
     requestedAugmentPp: parsed.explicitAugmentPp,
-    metapsionicPpFee: initMeta.ppFee
+    metapsionicPpFee: initMeta.ppFee,
+    sysContent: sys
   });
   if (scaled.exceedsManifesterCap) {
     return {
@@ -267,10 +277,69 @@ export function executePsionicPower(
         };
       }
       const manifestAction = meta.actionOverride ?? power.manifestingTime;
+      const wildSurgeBoost = !options.isPsiLikeAbility ? Math.max(0, Math.floor(options.wildSurgeBoost ?? 0)) : 0;
+      const casterDag = !options.isPsiLikeAbility ? evaluateDnD35eEntityDAG(cleanState, casterId) : null;
+      const hasZeroPpCost =
+        !options.isPsiLikeAbility &&
+        (casterDag?.ruleOverrides?.some((r) => r.ruleKey === DND35E_RULE_KEY.PsionicZeroPpCost && r.value === true) ??
+          false);
+      let wildSurgeEffectiveLevel = 0;
+      if (wildSurgeBoost > 0) {
+        const maxWildSurgeBoost = Math.max(
+          0,
+          Math.floor(
+            resolveTypedModifiers(
+              (casterDag?.statModifiers ?? []).filter(
+                (m) => m.targetStat === DND35E_PSIONICS_KEY.WildSurgeMaxBoostStat
+              ),
+              { selfTags: casterDag?.selfTags ?? [] }
+            )
+          )
+        );
+        if (maxWildSurgeBoost <= 0 || wildSurgeBoost > maxWildSurgeBoost) {
+          return {
+            ok: false,
+            state: reportActorActionBlocked(cleanState, casterId, {
+              headText: 'Invalid Wild Surge',
+              logMessage: `${power.name}: Wild Surge +${wildSurgeBoost} exceeds maximum Wild Surge (+${maxWildSurgeBoost}).`,
+              dedupeKey: `${casterId}:psionics:${power.id}:wild_surge`
+            })
+          };
+        }
+        wildSurgeEffectiveLevel = Math.max(
+          0,
+          Math.floor(
+            resolveTypedModifiers(
+              (casterDag?.statModifiers ?? []).filter(
+                (m) => m.targetStat === DND35E_PSIONICS_KEY.WildSurgeEffectiveLevelBonusStat
+              ),
+              { selfTags: casterDag?.selfTags ?? [] }
+            )
+          )
+        );
+      }
+
+      const bonusManifesterLevel = !options.isPsiLikeAbility
+        ? Math.max(
+            0,
+            Math.floor(
+              resolveTypedModifiers(
+                (casterDag?.statModifiers ?? []).filter(
+                  (m) => m.targetStat === DND35E_PSIONICS_KEY.ManifesterLevelPoolId
+                ),
+                { selfTags: casterDag?.selfTags ?? [] }
+              )
+            )
+          )
+        : 0;
       const scaled = resolvePsionicPowerScale(casterDnd, power, {
         isPsiLikeAbility: options.isPsiLikeAbility,
         requestedAugmentPp: options.requestedAugmentPp,
         metapsionicPpFee: meta.ppFee,
+        bonusManifesterLevel,
+        wildSurgeBoost,
+        manifestingClassId: options.manifestingClassId,
+        sysContent: sys,
         manifesterLevelOverride:
           options.manifesterLevelOverride ??
           (stolenPower !== undefined ? stolenPower.casterOrManifesterLevel : undefined)
@@ -282,6 +351,35 @@ export function executePsionicPower(
         stolenPower !== undefined &&
         !options.isPsiLikeAbility &&
         (!knownCasterPowers.includes(power.id) || (poolComp?.pools[poolId]?.current ?? 0) < scaled.ppSpentFromPool);
+
+      const manifestingTrack = resolvePowerManifestingClassTrack(casterDnd, power, sys, options.manifestingClassId);
+      const manifestingClassDef = manifestingTrack ? sys.classes[manifestingTrack.classId] : undefined;
+      const uniqueCapMap = manifestingClassDef?.psionicProfile?.uniquePowersPerDayByClassLevel;
+      let trackUniquePowerId: string | undefined;
+      if (uniqueCapMap && manifestingTrack && !options.isPsiLikeAbility && !useStolenPower && !options.bypassCost) {
+        let uniqueCap = 0;
+        let bestLvl = -1;
+        for (const [k, v] of Object.entries(uniqueCapMap)) {
+          const n = Number(k);
+          if (!Number.isNaN(n) && n <= manifestingTrack.classLevel && n > bestLvl) {
+            bestLvl = n;
+            uniqueCap = v;
+          }
+        }
+        const usedIds = casterDnd.eruditeManifestedUniquePowerIdsToday ?? [];
+        if (uniqueCap > 0 && !usedIds.includes(power.id) && usedIds.length >= uniqueCap) {
+          return {
+            ok: false,
+            state: reportActorActionBlocked(cleanState, casterId, {
+              headText: 'Unique Power Limit',
+              logMessage: `${power.name}: Daily unique powers per day limit (${uniqueCap}) reached for ${manifestingClassDef?.name ?? manifestingTrack.classId}.`,
+              dedupeKey: `${casterId}:psionics:${power.id}:unique_power_cap`
+            })
+          };
+        }
+        trackUniquePowerId = power.id;
+      }
+
       if (!useStolenPower && scaled.exceedsManifesterCap) {
         return {
           ok: false,
@@ -324,10 +422,11 @@ export function executePsionicPower(
           };
         }
       }
-      const chargeCost = options.isPsiLikeAbility ? 1 : scaled.ppSpentFromPool;
+      const chargeCost = options.isPsiLikeAbility ? 1 : hasZeroPpCost ? 0 : scaled.ppSpentFromPool;
       if (
         !options.bypassCost &&
         !useStolenPower &&
+        chargeCost > 0 &&
         !canConsumeResourcePool(cleanState, casterId, poolId, chargeCost).allowed
       ) {
         return {
@@ -389,6 +488,9 @@ export function executePsionicPower(
           focusNeeded,
           manifestAction,
           scaled,
+          wildSurgeBoost,
+          wildSurgeEffectiveLevel,
+          trackUniquePowerId,
           extraXp,
           totalXpCost
         }
@@ -629,7 +731,7 @@ export function executePsionicPower(
           metamagic: mappedMetamagic,
           effectiveSaveDc: basePowerSaveDc,
           casterAbilityMod: computeAbilityModifier(
-            computeEffectiveAbilityScore(casterDnd.abilityScores[power.scalingAbility]) ?? 10
+            computeEffectiveAbilityScore(casterDnd.abilityScores[scaled.governingAbility]) ?? 10
           ),
           totalBab: casterTotalBab,
           saveResultByUnitId: {},
@@ -643,7 +745,12 @@ export function executePsionicPower(
         : undefined;
       for (const targetId of targets) {
         if (!options.isPsiLikeAbility && targetId !== casterId) {
-          const surchargeRes = applyInboundPpSurcharge(runningState, casterId, targetId);
+          const surchargeEffectTags = [
+            'psionic',
+            `discipline:${power.discipline}`,
+            ...(power.descriptors ?? []).map((d) => `descriptor:${d}`)
+          ];
+          const surchargeRes = applyInboundPpSurcharge(runningState, casterId, targetId, surchargeEffectTags);
           runningState = surchargeRes.state;
           if (surchargeRes.negated) {
             runningState = addMessage(
@@ -959,7 +1066,7 @@ export function executePsionicPower(
             metamagic: mappedMetamagic,
             effectiveSaveDc: effectivePowerSaveDc,
             casterAbilityMod: computeAbilityModifier(
-              computeEffectiveAbilityScore(casterDnd.abilityScores[power.scalingAbility]) ?? 10
+              computeEffectiveAbilityScore(casterDnd.abilityScores[scaled.governingAbility]) ?? 10
             ),
             totalBab: casterTotalBab,
             saveResultByUnitId,
@@ -990,9 +1097,83 @@ export function executePsionicPower(
         }).state;
       }
       const latestCasterDnd = getDnD35EntityData(committed, casterId);
-      if (latestCasterDnd.actionBudget) {
-        const nextBudget = consumeActionCostFromBudget(latestCasterDnd.actionBudget, plan.manifestAction).budget;
-        committed = setDnD35EntityData(committed, casterId, { ...latestCasterDnd, actionBudget: nextBudget });
+      const nextUniquePowers =
+        plan.trackUniquePowerId !== undefined &&
+        !(latestCasterDnd.eruditeManifestedUniquePowerIdsToday ?? []).includes(plan.trackUniquePowerId)
+          ? [...(latestCasterDnd.eruditeManifestedUniquePowerIdsToday ?? []), plan.trackUniquePowerId]
+          : latestCasterDnd.eruditeManifestedUniquePowerIdsToday;
+      if (latestCasterDnd.actionBudget || nextUniquePowers !== latestCasterDnd.eruditeManifestedUniquePowerIdsToday) {
+        committed = setDnD35EntityData(committed, casterId, {
+          ...latestCasterDnd,
+          ...(latestCasterDnd.actionBudget
+            ? { actionBudget: consumeActionCostFromBudget(latestCasterDnd.actionBudget, plan.manifestAction).budget }
+            : {}),
+          ...(nextUniquePowers !== undefined ? { eruditeManifestedUniquePowerIdsToday: nextUniquePowers } : {})
+        });
+      }
+
+      if (plan.wildSurgeBoost > 0 && !options.isPsiLikeAbility && !plan.useStolenPower) {
+        const enervationChancePct = plan.wildSurgeBoost * 5;
+        const d100 = options.forcedEnervationRoll ?? Math.floor(rng.getUniform() * 100) + 1;
+        if (d100 <= enervationChancePct) {
+          const drainTarget = Math.max(1, plan.wildSurgeEffectiveLevel || plan.scaled.manifesterLevel);
+          const poolComp = getComponent(committed, casterId, ComponentType.ResourcePool) as
+            ResourcePoolComponent | undefined;
+          const ppPool = poolComp?.pools[DND35E_PSIONICS_KEY.PowerPointsPoolId];
+          const ppDrained = ppPool ? Math.min(ppPool.current, drainTarget) : 0;
+          if (poolComp && ppPool && ppDrained > 0) {
+            committed = addComponent(committed, casterId, {
+              ...poolComp,
+              pools: {
+                ...poolComp.pools,
+                [DND35E_PSIONICS_KEY.PowerPointsPoolId]: { ...ppPool, current: ppPool.current - ppDrained }
+              }
+            });
+            committed = clearPsionicFocusOnZeroPpOrSleep(committed, casterId, 'zero_pp_check');
+          }
+          const curDnd = getDnD35EntityData(committed, casterId);
+          if (!(curDnd.conditions ?? []).includes('dazed')) {
+            committed = setDnD35EntityData(committed, casterId, {
+              ...curDnd,
+              conditions: [...(curDnd.conditions ?? []), 'dazed']
+            });
+          }
+          committed = applyStatusEffect(committed, casterId, DND35E_PSIONICS_KEY.StatusDazed, 1, casterId, undefined, {
+            displayName: 'Psychic Enervation (Dazed)',
+            linkedConditionId: DND35E_PSIONICS_KEY.StatusDazed,
+            polarity: 'debuff',
+            grantedTags: ['condition:dazed'],
+            replaceExisting: true
+          });
+          committed = addMessage(
+            committed,
+            `Psychic Enervation! Wild Surge (+${plan.wildSurgeBoost}) dazes the manifester for 1 round and drains ${ppDrained} PP.`,
+            MessageLogCategory.CombatMiss
+          );
+        } else {
+          const postDag = evaluateDnD35eEntityDAG(committed, casterId);
+          if (postDag?.selfTags.includes('feature:surging_euphoria')) {
+            committed = applyStatusEffect(
+              committed,
+              casterId,
+              DND35E_PSIONICS_KEY.StatusSurgingEuphoria,
+              plan.wildSurgeBoost,
+              casterId,
+              undefined,
+              {
+                displayName: 'Surging Euphoria',
+                polarity: 'buff',
+                grantedTags: [`status:${DND35E_PSIONICS_KEY.StatusSurgingEuphoria}`],
+                replaceExisting: true
+              }
+            );
+            committed = addMessage(
+              committed,
+              `Surging Euphoria empowers the manifester for ${plan.wildSurgeBoost} round(s)!`,
+              MessageLogCategory.System
+            );
+          }
+        }
       }
       return committed;
     }

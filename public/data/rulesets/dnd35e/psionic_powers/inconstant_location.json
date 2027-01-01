@@ -30,7 +30,7 @@
     "durationPerMlRounds": 0,
     "modifiers": [],
     "grantedTags": [
-      "power:inconstant_location",
+      "effect:inconstant_location",
       "discipline:psychoportation"
     ],
     "dropHpToNegativeOneOnFailedSave": false,

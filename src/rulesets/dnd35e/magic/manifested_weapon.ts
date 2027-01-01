@@ -20,6 +20,7 @@ import { parseParameterizedFeatId } from '../effect_bundle.ts';
 import { evaluateDiceExpression } from '../math/dice.ts';
 import { resolveTypedModifiers } from '../modifiers/stacking_engine.ts';
 import type { DnD35ActiveManifestedWeaponState, DnD35EntityData, StatModifier } from '../types/dnd35e.types.ts';
+import { resolveEffectiveStackedClassLevelFromTracks } from '../progression/effective_class_levels.ts';
 import {
   type DnD35ManifestedWeaponProfile,
   type DnD35SystemContent,
@@ -52,22 +53,51 @@ function lookupNumericAtLevel(matrix: Readonly<Record<string, number>>, lvl: num
   return val;
 }
 
-/** Resolves the active `DnD35ManifestedWeaponProfile` and effective class level from an actor's classes/feats. */
-function resolveActorManifestedWeaponProfile(
+interface ResolvedManifestedWeaponCandidate {
+  readonly profile: DnD35ManifestedWeaponProfile;
+  readonly effectiveLevel: number;
+}
+
+/** Collects all available `DnD35ManifestedWeaponProfile` candidates across an actor's tracks and feats, computing stacked levels. */
+function collectActorManifestedWeaponProfiles(
   dndData: DnD35EntityData,
   sysContent: DnD35SystemContent | null | undefined
-): { readonly profile: DnD35ManifestedWeaponProfile; readonly effectiveLevel: number } | undefined {
-  if (!sysContent) return undefined;
+): ReadonlyArray<ResolvedManifestedWeaponCandidate> {
+  if (!sysContent) return [];
   const suppressed = dndData.suppressedBundleIds ?? [];
+  const selectedAcfs = dndData.selectedAcfs ?? [];
+  const results: ResolvedManifestedWeaponCandidate[] = [];
+
   for (const track of dndData.tracks) {
     if (track.levels <= 0) continue;
     const cls = sysContent.classes?.[track.trackId];
     if (!cls?.manifestedWeaponProfile) continue;
-    const poolLvl = cls.manifestedWeaponProfile.scalingPoolId
-      ? (dndData.scalingPools?.[cls.manifestedWeaponProfile.scalingPoolId] ?? track.levels)
-      : track.levels;
-    return { profile: cls.manifestedWeaponProfile, effectiveLevel: Math.max(track.levels, poolLvl) };
+    const prof = cls.manifestedWeaponProfile;
+    const poolLvl = prof.scalingPoolId ? (dndData.scalingPools?.[prof.scalingPoolId] ?? track.levels) : track.levels;
+    const stackedByFeature = resolveEffectiveStackedClassLevelFromTracks(
+      track.trackId,
+      ['manifested_weapon', prof.id],
+      dndData.tracks,
+      sysContent.classes,
+      selectedAcfs,
+      suppressed
+    );
+    let groupedTrackLevels = track.levels;
+    if (prof.stackingGroupId) {
+      for (const otherTrack of dndData.tracks) {
+        if (otherTrack.trackId === track.trackId || otherTrack.levels <= 0) continue;
+        const otherProf = sysContent.classes?.[otherTrack.trackId]?.manifestedWeaponProfile;
+        if (otherProf?.stackingGroupId === prof.stackingGroupId) {
+          groupedTrackLevels += otherTrack.levels;
+        }
+      }
+    }
+    results.push({
+      profile: prof,
+      effectiveLevel: Math.max(track.levels, poolLvl, stackedByFeature, groupedTrackLevels)
+    });
   }
+
   for (const rawFeat of dndData.feats ?? []) {
     const { baseFeatId } = parseParameterizedFeatId(rawFeat);
     if (suppressed.includes(rawFeat) || suppressed.includes(baseFeatId)) continue;
@@ -79,10 +109,35 @@ function resolveActorManifestedWeaponProfile(
         1,
         dndData.tracks.reduce((s, t) => s + t.levels, 0)
       );
-      return { profile: prof, effectiveLevel: totalHd };
+      results.push({ profile: prof, effectiveLevel: totalHd });
     }
   }
-  return undefined;
+
+  return results;
+}
+
+/** Resolves the active `DnD35ManifestedWeaponProfile` and effective class level from an actor's classes/feats. */
+function resolveActorManifestedWeaponProfile(
+  dndData: DnD35EntityData,
+  sysContent: DnD35SystemContent | null | undefined,
+  preferredFormOrProfileId?: string
+): ResolvedManifestedWeaponCandidate | undefined {
+  const candidates = collectActorManifestedWeaponProfiles(dndData, sysContent);
+  if (candidates.length === 0) return undefined;
+
+  if (preferredFormOrProfileId) {
+    const byForm = candidates.find((c) => c.profile.forms.some((f) => f.formId === preferredFormOrProfileId));
+    if (byForm) return byForm;
+    const byProfile = candidates.find((c) => c.profile.id === preferredFormOrProfileId);
+    if (byProfile) return byProfile;
+  }
+
+  if (dndData.manifestedWeapon?.profileId) {
+    const byActiveProfile = candidates.find((c) => c.profile.id === dndData.manifestedWeapon?.profileId);
+    if (byActiveProfile) return byActiveProfile;
+  }
+
+  return candidates[0];
 }
 
 function hasFreeDrawRule(dndData: DnD35EntityData, sysContent: DnD35SystemContent): boolean {
@@ -94,7 +149,9 @@ function hasFreeDrawRule(dndData: DnD35EntityData, sysContent: DnD35SystemConten
     for (const fid of dndData.activeClassFeatures ?? []) {
       if (suppressed.includes(fid)) continue;
       const detail = cls.featureDetails?.[fid];
-      if (detail?.ruleOverrides?.some((r) => r.ruleKey === DND35E_RULE_KEY.FreeDrawManifestedWeapon && r.value === true)) {
+      if (
+        detail?.ruleOverrides?.some((r) => r.ruleKey === DND35E_RULE_KEY.FreeDrawManifestedWeapon && r.value === true)
+      ) {
         return true;
       }
     }
@@ -140,7 +197,8 @@ export function materializeManifestedWeapon(
   const dndData = readDndData(state, entityId);
   if (!dndData || !sysContent) return { state, success: false };
 
-  const resolved = resolveActorManifestedWeaponProfile(dndData, sysContent);
+  const preferredId = requestedFormId ?? dndData.manifestedWeapon?.formId;
+  const resolved = resolveActorManifestedWeaponProfile(dndData, sysContent, preferredId);
   if (!resolved) {
     return {
       state: addMessage(state, 'Actor has no manifested weapon capability.', MessageLogCategory.System),
@@ -149,8 +207,11 @@ export function materializeManifestedWeapon(
   }
   const { profile, effectiveLevel } = resolved;
   const twoBladed = hasTwoBladedRule(dndData, sysContent);
-  const preferredId = requestedFormId ?? dndData.manifestedWeapon?.formId ?? profile.defaultFormId;
-  const chosenForm = profile.forms.find((f) => f.formId === preferredId) ?? profile.forms[0]!;
+  const targetFormId = preferredId ?? profile.defaultFormId;
+  const chosenForm =
+    profile.forms.find((f) => f.formId === targetFormId) ??
+    profile.forms.find((f) => f.formId === profile.defaultFormId) ??
+    profile.forms[0]!;
   const allowDual = twoBladed && chosenForm.allowsDualWieldRuleKey;
 
   let nextBudget = dndData.actionBudget;
@@ -172,6 +233,11 @@ export function materializeManifestedWeapon(
 
   const enhancementBonus = lookupNumericAtLevel(profile.enhancementByClassLevel, effectiveLevel);
   const psychicStrikeDice = lookupNumericAtLevel(profile.psychicStrikeDiceByClassLevel, effectiveLevel);
+  const isMindBladeFamily = profile.id === 'mind_blade' || profile.stackingGroupId === 'mind_blade';
+  const preservePsychicStrike =
+    psychicStrikeDice > 0 &&
+    dndData.manifestedWeapon?.profileId === profile.id &&
+    dndData.manifestedWeapon?.psychicStrikeCharged === true;
   const nextWeapon: DnD35ActiveManifestedWeaponState = {
     profileId: profile.id,
     name: `${profile.name} (${chosenForm.name})`,
@@ -181,14 +247,27 @@ export function materializeManifestedWeapon(
     critThreatMin: chosenForm.critThreatMin,
     critMultiplier: chosenForm.critMultiplier,
     enhancementBonus,
-    weaponTags: [DND35E_INCARNUM_KEY.MindBladeWeaponTag, `weapon:${chosenForm.formId}`],
+    weaponTags: Array.from(
+      new Set([
+        ...(isMindBladeFamily ? [DND35E_INCARNUM_KEY.MindBladeWeaponTag] : []),
+        `weapon:${profile.id}`,
+        `weapon:${chosenForm.formId}`
+      ])
+    ),
     dualWieldMode: allowDual,
-    psychicStrikeCharged: dndData.manifestedWeapon?.psychicStrikeCharged ?? false,
+    psychicStrikeCharged: preservePsychicStrike,
     psychicStrikeDice,
-    ...(dndData.manifestedWeapon?.psychicStrikeAbilityDamageTarget !== undefined
+    ...(preservePsychicStrike && dndData.manifestedWeapon?.psychicStrikeAbilityDamageTarget !== undefined
       ? { psychicStrikeAbilityDamageTarget: dndData.manifestedWeapon.psychicStrikeAbilityDamageTarget }
       : {}),
-    activeEnhancementIds: dndData.manifestedWeapon?.activeEnhancementIds ?? []
+    activeEnhancementIds:
+      dndData.manifestedWeapon?.profileId === profile.id ? (dndData.manifestedWeapon?.activeEnhancementIds ?? []) : [],
+    ...(chosenForm.attackMode !== undefined ? { attackMode: chosenForm.attackMode } : {}),
+    ...(chosenForm.rangeIncrementFt !== undefined ? { rangeIncrementFt: chosenForm.rangeIncrementFt } : {}),
+    ...(chosenForm.maxReachFt !== undefined ? { maxReachFt: chosenForm.maxReachFt } : {}),
+    ...(chosenForm.damageAbilityOverride !== undefined
+      ? { damageAbilityOverride: chosenForm.damageAbilityOverride }
+      : {})
   };
 
   let nextState = writeDndData(state, entityId, {

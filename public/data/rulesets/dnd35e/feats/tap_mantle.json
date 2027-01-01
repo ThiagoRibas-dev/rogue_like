@@ -1,0 +1,28 @@
+{
+  "tap_mantle": {
+    "id": "tap_mantle",
+    "name": "Tap Mantle",
+    "sourceOrigin": "non_srd",
+    "featCategory": "psionic",
+    "description": "You gain a deep affinity for an additional psionic mantle and expand your daily power point reserve by 1 (Complete Psionic).",
+    "isFighterBonusFeat": false,
+    "prerequisites": {
+      "type": "is_psionic_creature"
+    },
+    "modifiers": [
+      {
+        "id": "tap_mantle_pp",
+        "target": "power_points_per_day",
+        "value": 1,
+        "type": "untyped"
+      }
+    ],
+    "effectBundle": {
+      "bundleId": "feat:tap_mantle",
+      "name": "Tap Mantle",
+      "category": "feat",
+      "usageMode": "passive",
+      "grantedTags": ["feat:tap_mantle"]
+    }
+  }
+}

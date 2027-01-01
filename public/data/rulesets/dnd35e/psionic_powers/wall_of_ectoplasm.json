@@ -29,8 +29,8 @@
     "durationPerMlRounds": 10,
     "modifiers": [],
     "grantedTags": [
-      "psionic_discipline:metacreativity",
-      "psionic_subdiscipline:creation",
+      "discipline:metacreativity",
+      "effect:creation",
       "terrain:barrier"
     ],
     "effectUnits": [

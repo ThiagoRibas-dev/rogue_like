@@ -23,7 +23,7 @@
     "modifiers": [],
     "grantedTags": [
       "fate_of_one_active",
-      "reaction:reroll_check"
+      "effect:reaction_reroll_check"
     ],
     "immediateReaction": {
       "triggerWindows": [

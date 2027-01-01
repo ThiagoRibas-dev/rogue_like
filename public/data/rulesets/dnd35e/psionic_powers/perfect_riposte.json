@@ -27,7 +27,7 @@
     "durationPerMlRounds": 1,
     "modifiers": [],
     "grantedTags": [
-      "power:perfect_riposte",
+      "effect:perfect_riposte",
       "discipline:clairsentience"
     ],
     "dropHpToNegativeOneOnFailedSave": false,

@@ -24,7 +24,7 @@
     "durationPerMlRounds": 1,
     "modifiers": [],
     "grantedTags": [
-      "summon:elemental_steward",
+      "effect:summon_elemental_steward",
       "companion:elemental"
     ],
     "augmentation": {

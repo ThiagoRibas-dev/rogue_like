@@ -40,14 +40,7 @@
         "usageMode": "passive",
         "description": "Synads gain 3 bonus power points at 1st level (Complete Psionic p. 140).",
         "grantedTags": ["trait:naturally_psionic"],
-        "modifiers": [
-          {
-            "id": "synad_bonus_pp",
-            "target": "bonus_power_points",
-            "value": 3,
-            "type": "racial"
-          }
-        ],
+        "modifiers": [],
         "ruleOverrides": []
       },
       {
@@ -56,7 +49,7 @@
         "category": "ex",
         "usageMode": "passive",
         "description": "A synad hosts three minds (overmind, collective, oracle), granting +2 racial bonus on Will saves against mind-affecting powers and spells, +2 to one Knowledge check 1/day via Collective, and +2 to initiative or AC 1/day via Oracle.",
-        "grantedTags": ["trait:synad_threefold_mind", "trait:synad_oracle", "trait:synad_collective", "trait:synad_multitask"],
+        "grantedTags": ["feature:synad_threefold_mind", "feature:synad_oracle", "feature:synad_collective", "feature:synad_multitask"],
         "modifiers": [
           {
             "id": "synad_will_vs_mind",

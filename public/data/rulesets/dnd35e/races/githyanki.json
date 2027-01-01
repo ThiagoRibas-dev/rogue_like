@@ -77,7 +77,7 @@
         "category": "sp",
         "usageMode": "passive",
         "description": "Githyanki gain power resistance equal to 5 + class levels and unlock psionics as they advance in HD (XPH p. 197).",
-        "grantedTags": ["trait:githyanki_psionics"],
+        "grantedTags": ["feature:githyanki_psionics"],
         "modifiers": [],
         "ruleOverrides": []
       }

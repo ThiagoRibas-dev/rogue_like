@@ -27,9 +27,9 @@
     "durationPerMlRounds": 10,
     "modifiers": [],
     "grantedTags": [
-      "psionic_discipline:psychometabolism",
-      "plane:negative_energy",
-      "power_effect:stygian_ward"
+      "discipline:psychometabolism",
+      "effect:plane_negative_energy",
+      "effect:stygian_ward"
     ],
     "description": "As death ward (PH 217), except as noted here."
   }

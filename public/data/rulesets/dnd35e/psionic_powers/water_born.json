@@ -34,10 +34,10 @@
       }
     ],
     "grantedTags": [
-      "psionic_discipline:psychometabolism",
-      "movement:swim",
-      "breathing:water",
-      "power_effect:water_born"
+      "discipline:psychometabolism",
+      "effect:movement_swim",
+      "effect:breathing_water",
+      "effect:water_born"
     ],
     "augmentation": {
       "ppPerStep": 1,

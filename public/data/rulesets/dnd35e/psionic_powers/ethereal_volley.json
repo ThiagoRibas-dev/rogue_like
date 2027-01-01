@@ -30,7 +30,7 @@
     "modifiers": [],
     "grantedTags": [
       "effect:ethereal_volley",
-      "trait:ghost_touch_attack"
+      "attack:ghost_touch"
     ],
     "description": "Projectiles (such as arrows and bolts) transform into missiles of pure force as they are launched at your opponents. Each projectile is treated as though it were a ghost touch weapon."
   }

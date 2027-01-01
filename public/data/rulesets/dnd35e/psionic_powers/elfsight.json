@@ -38,7 +38,7 @@
     ],
     "grantedTags": [
       "elfsight_active",
-      "sense:low_light_vision"
+      "effect:sense_low_light_vision"
     ],
     "description": "You gain low-light vision (as an elf ) for the duration of the power, as well as a +2 bonus on Search and Spot checks."
   }

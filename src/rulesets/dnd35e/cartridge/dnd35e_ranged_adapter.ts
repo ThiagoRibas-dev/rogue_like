@@ -32,6 +32,7 @@ import {
   runHostileWardBreakAndIncomingWardGate,
   type StrikeDamageEntry
 } from '../combat/strike_shared_phases.ts';
+import { matchesEntityTagCondition } from '../../../systems/reaction.system.ts';
 import { DND35E_COMBAT_EFFECT_TAG, DND35E_RULE_KEY } from '../constants/protocol_keys.constants.ts';
 import { evaluateDiceExpression } from '../math/dice.ts';
 import { resolveTypedModifiers } from '../modifiers/stacking_engine.ts';
@@ -39,7 +40,7 @@ import { aggregateProgressionChassis, getIterativeBabSequence } from '../progres
 import { resolveEffectiveItemDefinition } from '../equipment/item_inheritance.ts';
 import { getDnD35EntityData, getDnD35ItemDefinition, getDnD35ItemsRegistry } from '../srd_registry.ts';
 import { evaluateUnseenAttackerStatus, resolveActorCombatConcealment } from '../spatial/sense_resolver.ts';
-import type { DnD35DamageType } from '../types/dnd35e.types.ts';
+import type { AbilityId, DnD35DamageType } from '../types/dnd35e.types.ts';
 import { getDnD35SystemContent } from '../types/dnd35e_system.types.ts';
 import { evaluateDnD35eEntityDAG, isDnD35ActorImmuneToFlatFooted } from './dnd35e_dag_adapter.ts';
 
@@ -168,6 +169,10 @@ export function resolveDnD35eRangedAttack(
     readonly extraAttackBonus?: number | undefined;
     readonly extraFlatDamage?: number | undefined;
     readonly extraDamageDice?: string | undefined;
+    readonly useManifestedWeapon?: boolean | undefined;
+    readonly isTouchAttack?: boolean | undefined;
+    readonly damageAbilityOverride?: AbilityId | undefined;
+    readonly noAbilityDamage?: boolean | undefined;
   }
 ): DnD35eRangedAttackResult {
   const makeAbortResult = (
@@ -289,13 +294,16 @@ export function resolveDnD35eRangedAttack(
   const effectiveDefenderId = interceptPhase.effectiveDefenderId;
   const effectiveIncomingDamageMultiplier = interceptPhase.effectiveIncomingDamageMultiplier;
 
+  const preDndData = getDnD35EntityData(activeState, attackerId);
+  const activeMw = options.useManifestedWeapon === true ? preDndData.manifestedWeapon : undefined;
   const defenderData = getDnD35EntityData(activeState, effectiveDefenderId);
   const isPointBlank = options.distanceFt <= POINT_BLANK_RANGE_MAX_FT;
   const rangedEffectTags = [
     DND35E_COMBAT_EFFECT_TAG.Ranged,
     DND35E_COMBAT_EFFECT_TAG.AttackRanged,
     DND35E_COMBAT_EFFECT_TAG.WeaponRanged,
-    ...(isPointBlank ? ['range:point_blank', 'point_blank'] : [])
+    ...(isPointBlank ? ['range:point_blank', 'point_blank'] : []),
+    ...(activeMw ? activeMw.weaponTags : [])
   ];
   const isDesignatedOpponent = defenderData.designatedOpponentIds?.includes(attackerId) === true;
 
@@ -323,20 +331,22 @@ export function resolveDnD35eRangedAttack(
   const sysContent = getDnD35SystemContent(activeState.campaign);
   let equippedRangedWeaponEntityId: EntityId | undefined;
   let equippedRangedWeaponItemId: string | undefined;
-  const attackerEquip = getComponent(activeState, attackerId, ComponentType.Equipment) as
-    EquipmentComponent | undefined;
-  const mainHandSlot = attackerEquip?.slots.find(
-    (s) => (s.id === 'main_hand' || s.slotType === 'main_hand') && s.equippedItem !== null && s.suppressed !== true
-  );
-  if (mainHandSlot?.equippedItem !== null && mainHandSlot?.equippedItem !== undefined) {
-    const mhItem = getComponent(activeState, mainHandSlot.equippedItem, ComponentType.Item) as
-      ItemComponent | undefined;
-    const itemsReg = getDnD35ItemsRegistry(activeState.campaign);
-    const rawMhDef = mhItem ? itemsReg[mhItem.itemId] : undefined;
-    const mhDef = rawMhDef ? resolveEffectiveItemDefinition(rawMhDef, itemsReg, mhItem) : undefined;
-    if (mhDef?.weaponStats && (mhDef.weaponStats.rangeIncrementFt ?? 0) > 0) {
-      equippedRangedWeaponEntityId = mainHandSlot.equippedItem;
-      equippedRangedWeaponItemId = mhItem?.itemId;
+  if (!activeMw) {
+    const attackerEquip = getComponent(activeState, attackerId, ComponentType.Equipment) as
+      EquipmentComponent | undefined;
+    const mainHandSlot = attackerEquip?.slots.find(
+      (s) => (s.id === 'main_hand' || s.slotType === 'main_hand') && s.equippedItem !== null && s.suppressed !== true
+    );
+    if (mainHandSlot?.equippedItem !== null && mainHandSlot?.equippedItem !== undefined) {
+      const mhItem = getComponent(activeState, mainHandSlot.equippedItem, ComponentType.Item) as
+        ItemComponent | undefined;
+      const itemsReg = getDnD35ItemsRegistry(activeState.campaign);
+      const rawMhDef = mhItem ? itemsReg[mhItem.itemId] : undefined;
+      const mhDef = rawMhDef ? resolveEffectiveItemDefinition(rawMhDef, itemsReg, mhItem) : undefined;
+      if (mhDef?.weaponStats && (mhDef.weaponStats.rangeIncrementFt ?? 0) > 0) {
+        equippedRangedWeaponEntityId = mainHandSlot.equippedItem;
+        equippedRangedWeaponItemId = mhItem?.itemId;
+      }
     }
   }
   const {
@@ -350,8 +360,12 @@ export function resolveDnD35eRangedAttack(
     attackerSelfTags: attackerEval.selfTags,
     defenderSelfTags: defenderEval.selfTags,
     strike: {
-      ...(equippedRangedWeaponEntityId !== undefined ? { weaponEntityId: equippedRangedWeaponEntityId } : {}),
-      ...(equippedRangedWeaponItemId !== undefined ? { weaponId: equippedRangedWeaponItemId } : {}),
+      ...(activeMw
+        ? { weaponId: activeMw.formId, baseWeaponId: activeMw.profileId }
+        : {
+            ...(equippedRangedWeaponEntityId !== undefined ? { weaponEntityId: equippedRangedWeaponEntityId } : {}),
+            ...(equippedRangedWeaponItemId !== undefined ? { weaponId: equippedRangedWeaponItemId } : {})
+          }),
       isProficient: true,
       isRanged: true,
       weaponDamageType: options.damageType ?? 'piercing',
@@ -436,9 +450,24 @@ export function resolveDnD35eRangedAttack(
   const treatThrownAsMelee =
     options.weaponCategory === 'thrown' &&
     rules.some((r) => r.ruleKey === DND35E_RULE_KEY.TreatThrownAsMelee && r.value === true);
-  const baseRangedAttackBonus = treatThrownAsMelee
-    ? attackerEval.dagResult.attackBonus
-    : attackerEval.dagResult.attackBonus - strMod + dexMod;
+  let effectiveAtkAbilityMod = treatThrownAsMelee ? strMod : dexMod;
+  let bestAtkOverridePriority = -Infinity;
+  for (const ro of rules) {
+    if (ro.ruleKey !== DND35E_RULE_KEY.AttackAbilityOverride || typeof ro.value !== 'string') continue;
+    if (
+      ro.condition &&
+      !matchesEntityTagCondition(ro.condition, defenderEval.selfTags, rangedEffectTags, attackerEval.selfTags)
+    ) {
+      continue;
+    }
+    const abMod = attackerEval.dagResult.effectiveAbilityModifiers[ro.value as AbilityId];
+    if (abMod !== undefined && ro.priority >= bestAtkOverridePriority) {
+      bestAtkOverridePriority = ro.priority;
+      effectiveAtkAbilityMod = abMod;
+    }
+  }
+  const baseRangedAttackBonus =
+    attackerEval.dagResult.attackBonus - strMod + effectiveAtkAbilityMod + (activeMw?.enhancementBonus ?? 0);
   const pbsBonus = isPointBlank ? pointBlankRuleBonus : 0;
   const rawMountedPenalty =
     options.mountMoveState === 'run'
@@ -451,8 +480,14 @@ export function resolveDnD35eRangedAttack(
   );
   const mountedAttackPenalty = hasMountedArchery ? Math.trunc(rawMountedPenalty / 2) : rawMountedPenalty;
 
+  const effectiveDmgOverride = options.damageAbilityOverride ?? activeMw?.damageAbilityOverride;
+  const noAbilityDmg = options.noAbilityDamage === true || activeMw?.attackMode === 'ranged_touch';
   let effectiveStrDamageBonus = 0;
-  if (options.weaponCategory === 'thrown') {
+  if (noAbilityDmg) {
+    effectiveStrDamageBonus = 0;
+  } else if (effectiveDmgOverride !== undefined) {
+    effectiveStrDamageBonus = attackerEval.dagResult.effectiveAbilityModifiers[effectiveDmgOverride] ?? 0;
+  } else if (options.weaponCategory === 'thrown') {
     const isTwoHandedThrown =
       treatThrownAsMelee && attackerEval.resolvedWeapons?.primaryWeapon.handedness === 'two_handed';
     effectiveStrDamageBonus = isTwoHandedThrown ? Math.floor(strMod * 1.5) : strMod;
@@ -561,12 +596,18 @@ export function resolveDnD35eRangedAttack(
     pbsBonus +
     (attackerEval.dagResult.damageBonus - strMod) +
     strikeBonuses.targetGrantedDamageBonus +
+    (activeMw?.enhancementBonus ?? 0) +
     (options.extraFlatDamage ?? 0);
   const armedBonusValue = strikeBonuses.armedDeclaredAttackBonus;
   const effectiveAttackBonus = totalAttackBonus + armedBonusValue;
-  const baseTargetAC = defenderEval.dagResult.acBreakdown.fullAC + effectiveCoverAcBonus;
+  const effectiveTouch = options.isTouchAttack === true || activeMw?.attackMode === 'ranged_touch';
+  const baseTargetAC =
+    (effectiveTouch ? defenderEval.dagResult.acBreakdown.touchAC : defenderEval.dagResult.acBreakdown.fullAC) +
+    effectiveCoverAcBonus;
   const flatFootedTargetAC =
-    Math.min(defenderEval.dagResult.acBreakdown.fullAC, defenderEval.dagResult.acBreakdown.flatFootedAC) +
+    (effectiveTouch
+      ? Math.min(defenderEval.dagResult.acBreakdown.touchAC, defenderEval.dagResult.acBreakdown.flatFootedAC)
+      : Math.min(defenderEval.dagResult.acBreakdown.fullAC, defenderEval.dagResult.acBreakdown.flatFootedAC)) +
     effectiveCoverAcBonus;
   const postBreakAttackerEval =
     shotPenalties.length > 1

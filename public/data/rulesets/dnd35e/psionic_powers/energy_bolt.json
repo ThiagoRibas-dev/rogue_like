@@ -29,7 +29,7 @@
     "modifiers": [],
     "grantedTags": [
       "effect:variable_energy",
-      "area:line_120ft"
+      "effect:area_line_120ft"
     ],
     "augmentation": {
       "ppPerStep": 1,

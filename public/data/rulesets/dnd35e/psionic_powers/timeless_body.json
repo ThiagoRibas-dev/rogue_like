@@ -34,10 +34,10 @@
       }
     ],
     "grantedTags": [
-      "psionic_discipline:psychoportation",
-      "immunity:all_effects",
-      "time:stasis",
-      "power_effect:timeless_body"
+      "discipline:psychoportation",
+      "status:timeless_body",
+      "effect:time_stasis",
+      "effect:timeless_body"
     ],
     "description": "Your body ignores all harmful (and helpful) effects, beginning when you finish manifesting this power and ending at the end of your next turn. While timeless body is in effect, you are invulnerable to all attacks and powers. This power cannot be quickened."
   }

@@ -34,9 +34,9 @@
       }
     ],
     "grantedTags": [
-      "psionic_discipline:metacreativity",
-      "psionic_subdiscipline:creation",
-      "power_effect:true_creation"
+      "discipline:metacreativity",
+      "effect:creation",
+      "effect:true_creation"
     ],
     "description": "As [psionic major creation](powersAllCore.html#major-creation-psionic), except items created are enduring and cannot be negated by dispelling magic or negating powers. For all intents and purposes, these items are completely real."
   }

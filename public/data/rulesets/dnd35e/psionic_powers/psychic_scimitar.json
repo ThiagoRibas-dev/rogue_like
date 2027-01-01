@@ -38,7 +38,7 @@
       }
     ],
     "grantedTags": [
-      "power:psychic_scimitar",
+      "effect:psychic_scimitar",
       "discipline:psychometabolism"
     ],
     "dropHpToNegativeOneOnFailedSave": false,

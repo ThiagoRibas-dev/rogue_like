@@ -1,0 +1,43 @@
+{
+  "good": {
+    "id": "good",
+    "name": "Good",
+    "sourceOrigin": "non_srd",
+    "description": "Channels benevolent psionic energy to shield the innocent and oppose evil.",
+    "grantedPowerDescription": "While psionically focused, you manifest powers with the good descriptor at +1 manifester level.",
+    "grantedPowerBundle": {
+      "bundleId": "mantle_power_good",
+      "name": "Good Mantle Granted Power",
+      "category": "domain_power",
+      "usageMode": "passive",
+      "description": "Grants +1 manifester level on good powers while psionically focused.",
+      "modifiers": [
+        {
+          "id": "good_mantle_ml",
+          "target": "manifester_level",
+          "value": 1,
+          "type": "untyped",
+          "condition": {
+            "selfTagsAll": ["status:psionically_focused"],
+            "effectTagsAny": ["descriptor:good"]
+          }
+        }
+      ],
+      "ruleOverrides": [],
+      "grantedTags": ["mantle:good", "aura:alignment_good"]
+    },
+    "classSkillsAdded": [],
+    "grantedTags": ["mantle:good"],
+    "powersByLevel": {
+      "1": ["protection_from_evil_psionic"],
+      "2": ["empathic_transfer"],
+      "3": ["dispel_psionics"],
+      "4": ["energy_adaptation"],
+      "5": ["plane_shift_psionic"],
+      "6": ["aura_alteration"],
+      "7": ["restoration_psionic"],
+      "8": ["mind_blank_psionic"],
+      "9": ["reality_revision"]
+    }
+  }
+}

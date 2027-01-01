@@ -24,14 +24,14 @@
         }
       ],
       "ruleOverrides": [],
-      "grantedTags": ["mantle:evil", "alignment_aura:evil"]
+      "grantedTags": ["mantle:evil", "aura:alignment_evil"]
     },
     "classSkillsAdded": [],
     "grantedTags": ["mantle:evil"],
     "powersByLevel": {
       "1": ["demoralize"],
       "2": ["inflict_pain"],
-      "3": ["hostile_empathic_transfer"],
+      "3": ["empathic_transfer_hostile"],
       "4": ["death_urge"],
       "5": ["psychic_crush"],
       "6": ["aura_alteration"],

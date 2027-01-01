@@ -35,8 +35,8 @@
       }
     ],
     "grantedTags": [
-      "psionic_discipline:psychokinesis",
-      "psychokinesis:telekinesis"
+      "discipline:psychokinesis",
+      "effect:psychokinesis_telekinesis"
     ],
     "augmentation": {
       "ppPerStep": 4,

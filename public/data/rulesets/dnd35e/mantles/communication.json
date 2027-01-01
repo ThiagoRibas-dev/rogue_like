@@ -30,7 +30,7 @@
     "powersByLevel": {
       "1": ["mindlink"],
       "2": ["aversion"],
-      "3": ["hostile_empathic_transfer"],
+      "3": ["empathic_transfer_hostile"],
       "4": ["psionic_dominate"],
       "5": ["mind_probe"],
       "6": ["co_opt_concentration"],

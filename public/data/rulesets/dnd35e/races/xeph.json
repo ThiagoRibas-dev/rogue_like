@@ -56,14 +56,7 @@
         "usageMode": "passive",
         "description": "Xephs gain 1 bonus power point at 1st level (XPH p. 15).",
         "grantedTags": ["trait:naturally_psionic"],
-        "modifiers": [
-          {
-            "id": "xeph_bonus_pp",
-            "target": "bonus_power_points",
-            "value": 1,
-            "type": "racial"
-          }
-        ],
+        "modifiers": [],
         "ruleOverrides": []
       },
       {
@@ -72,7 +65,7 @@
         "category": "su",
         "usageMode": "activated",
         "description": "Three times per day, a xeph can increase its speed by +10 ft (+20 ft at 5th HD, +30 ft at 9th HD) for 3 rounds.",
-        "grantedTags": ["trait:xeph_burst"],
+        "grantedTags": ["feature:xeph_burst"],
         "modifiers": [],
         "ruleOverrides": [],
         "resourcePool": {

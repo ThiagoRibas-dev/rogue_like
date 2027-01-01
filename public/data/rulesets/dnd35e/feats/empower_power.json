@@ -1,0 +1,19 @@
+{
+  "empower_power": {
+    "id": "empower_power",
+    "name": "Empower Power",
+    "sourceOrigin": "srd",
+    "featCategory": "metapsionic",
+    "description": "Expend your psionic focus and pay +2 PP to increase all variable numeric effects of a power by 50% (XPH p. 46).",
+    "isFighterBonusFeat": false,
+    "prerequisites": {
+      "type": "min_manifester_level",
+      "minManifesterLevel": 1
+    },
+    "metapsionicDescriptor": {
+      "ppFee": 2,
+      "focusCost": 1,
+      "damageMultiplier": 1.5
+    }
+  }
+}

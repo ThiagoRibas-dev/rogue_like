@@ -27,6 +27,12 @@ export function buildLevelUpRecordAndUpdatedHistory(
       for (const spId of spList) flatLearnedSpells.add(spId);
     }
   }
+  const flatSelectedPsionicPowers = new Set<string>(choice.selectedPsionicPowers ?? []);
+  if (choice.selectedPsionicPowersByClass) {
+    for (const pList of Object.values(choice.selectedPsionicPowersByClass)) {
+      for (const pId of pList) flatSelectedPsionicPowers.add(pId);
+    }
+  }
 
   const newRecord: DnD35CharacterLevelRecord = {
     characterLevel: nextCharLevel,
@@ -105,6 +111,13 @@ export function buildLevelUpRecordAndUpdatedHistory(
       : {}),
     ...(choice.classFeatureChoiceValues !== undefined && Object.keys(choice.classFeatureChoiceValues).length > 0
       ? { classFeatureChoiceValues: choice.classFeatureChoiceValues }
+      : {}),
+    ...(flatSelectedPsionicPowers.size > 0 ? { selectedPsionicPowers: Array.from(flatSelectedPsionicPowers) } : {}),
+    ...(choice.selectedPsionicPowersByClass !== undefined && Object.keys(choice.selectedPsionicPowersByClass).length > 0
+      ? { selectedPsionicPowersByClass: choice.selectedPsionicPowersByClass }
+      : {}),
+    ...(choice.selectedMantles !== undefined && choice.selectedMantles.length > 0
+      ? { selectedMantles: choice.selectedMantles }
       : {})
   };
 
@@ -116,6 +129,7 @@ export function buildLevelUpRecordAndUpdatedHistory(
       if (track.trackCategory === 'racial_hd' || sysContent.classes[track.trackId]) {
         const isRhd = track.trackCategory === 'racial_hd' || sysContent.classes[track.trackId] === undefined;
         for (let l = 1; l <= track.levels; l++) {
+          const isFirst = synthesized.length === 0;
           synthesized.push({
             characterLevel: charLvl++,
             classId: track.trackId,
@@ -125,7 +139,13 @@ export function buildLevelUpRecordAndUpdatedHistory(
             addedSkillRanks: {},
             selectedFeats: [],
             selectedAcfs: [],
-            learnedSpells: []
+            learnedSpells: [],
+            ...(isFirst &&
+            dndData.knownPsionicPowersByClass &&
+            Object.keys(dndData.knownPsionicPowersByClass).length > 0
+              ? { selectedPsionicPowersByClass: dndData.knownPsionicPowersByClass }
+              : {}),
+            ...(isFirst && dndData.mantles && dndData.mantles.length > 0 ? { selectedMantles: dndData.mantles } : {})
           });
         }
       }

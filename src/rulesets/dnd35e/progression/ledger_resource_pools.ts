@@ -496,6 +496,18 @@ export function resolveEffectivePoolActionCost(
       overrides.push(...(dom.grantedPowerBundle.poolActionCostOverrides ?? []));
     }
   }
+  for (const track of dndData.tracks) {
+    if (track.levels <= 0) continue;
+    const cls = effectiveSys.classes?.[track.trackId];
+    if (!cls) continue;
+    const activeFids = collectClassFeaturesUpToLevel(cls, track.levels, dndData.selectedAcfs ?? []);
+    for (const fid of activeFids) {
+      if (suppressedIds.includes(fid)) continue;
+      const detail = cls.featureDetails?.[fid];
+      if (!detail?.poolActionCostOverrides?.length) continue;
+      overrides.push(...detail.poolActionCostOverrides);
+    }
+  }
 
   if (overrides.length === 0) {
     return { actionCost: baseCost };

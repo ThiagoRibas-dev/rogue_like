@@ -342,6 +342,7 @@ export const DnD35ActivatedAbilityDescriptorSchema = z.object({
   toggleGroup: z.string().optional(),
   doctrineToggleKey: z.enum(['decisiveStrike', 'whirlingFrenzy']).optional(),
   grantsSelfTag: z.string().optional(),
+  requiredSelfTagsAny: z.array(z.string()).optional(),
   isDefaultInGroup: z.boolean().optional(),
   validTargetCategories: z.array(DnD35TargetCategorySchema).optional(),
   formOverlay: DnD35FormOverlayDescriptorSchema.optional(),
@@ -1016,6 +1017,7 @@ export type DnD35PoolActionDescriptor = z.infer<typeof DnD35PoolActionDescriptor
 export const DnD35PassiveAuraSchema = z.object({
   auraId: z.string(),
   radiusFt: z.number().int().positive(),
+  radiusFormula: DnD35ModifierValueFormulaSchema.optional(),
   radiusMode: z.enum(['fixed', 'melee_reach']).default('fixed'),
   includeSelf: z.boolean().default(true),
   /** Which creatures within radiusFt receive this aura's modifiers/tags (default 'allies'). */
@@ -1607,14 +1609,19 @@ export const DnD35ManifestedWeaponProfileSchema = z.object({
         critThreatMin: z.number().int().min(15).max(20).default(19),
         critMultiplier: z.number().int().min(2).max(4).default(2),
         isLight: z.boolean().default(false),
-        allowsDualWieldRuleKey: z.boolean().default(false)
+        allowsDualWieldRuleKey: z.boolean().default(false),
+        attackMode: z.enum(['melee', 'ranged', 'ranged_touch']).default('melee'),
+        rangeIncrementFt: z.number().int().positive().optional(),
+        maxReachFt: z.number().int().positive().optional(),
+        damageAbilityOverride: z.enum(['str', 'dex', 'con', 'int', 'wis', 'cha']).optional()
       })
     )
     .min(1),
   enhancementByClassLevel: z.record(z.string(), z.number().int().nonnegative()).default({}),
   psychicStrikeDiceByClassLevel: z.record(z.string(), z.number().int().nonnegative()).default({}),
   scalingPoolId: z.string().optional(),
-  essentiaReceptacleId: z.string().optional()
+  essentiaReceptacleId: z.string().optional(),
+  stackingGroupId: z.string().optional()
 });
 export type DnD35ManifestedWeaponProfile = z.infer<typeof DnD35ManifestedWeaponProfileSchema>;
 
@@ -2185,6 +2192,7 @@ export const DnD35ClassFeatureDetailSchema = z.object({
   upgradeOnDuplicateFeatureId: z.string().optional(),
   scalingPoolContribution: DnD35ScalingPoolContributionSchema.optional(),
   resourcePool: DnD35ResourcePoolDescriptorSchema.optional(),
+  poolActionCostOverrides: z.array(DnD35PoolActionCostOverrideSchema).default([]),
   bonusFeatPool: z.array(z.string()).optional(),
   bonusFeatPoolIgnorePrerequisites: z.boolean().optional(),
   bonusFeatAllowedCategories: z.array(z.string().min(1)).optional(),

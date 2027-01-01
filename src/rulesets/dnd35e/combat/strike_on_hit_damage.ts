@@ -652,8 +652,14 @@ export function applyOnHitDamageAndDeclarativeRiders(params: {
     riderText += riderLabel;
   }
 
-  if (attackerData.manifestedWeapon && (strike.baseWeaponId === 'mind_blade' || strike.weaponId === 'mind_blade')) {
-    if (attackerData.manifestedWeapon.psychicStrikeCharged) {
+  if (
+    attackerData.manifestedWeapon &&
+    (strike.baseWeaponId === 'mind_blade' ||
+      strike.weaponId === 'mind_blade' ||
+      strike.baseWeaponId === attackerData.manifestedWeapon.profileId ||
+      strike.weaponId === attackerData.manifestedWeapon.formId)
+  ) {
+    if (attackerData.manifestedWeapon.psychicStrikeCharged && attackerData.manifestedWeapon.psychicStrikeDice > 0) {
       const psRes = consumeManifestedWeaponPsychicStrikeOnHit(runningState, attackerId, defenderSelfTags);
       runningState = psRes.state;
       if (psRes.abilityDamageTarget !== undefined && psRes.diceUsed > 0) {

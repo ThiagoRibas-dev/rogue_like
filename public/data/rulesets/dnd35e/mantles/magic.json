@@ -1,0 +1,48 @@
+{
+  "magic": {
+    "id": "magic",
+    "name": "Magic",
+    "sourceOrigin": "non_srd",
+    "description": "Bridges psionic discipline with arcane and divine theory, illuminating magical dweomers (Complete Psionic).",
+    "grantedPowerDescription": "While psionically focused, you gain a +2 bonus on Psicraft and Spellcraft checks to identify magical or psionic effects.",
+    "grantedPowerBundle": {
+      "bundleId": "mantle_power_magic",
+      "name": "Magic Mantle Granted Power",
+      "category": "domain_power",
+      "usageMode": "passive",
+      "description": "Grants +2 to Spellcraft and Psicraft checks while psionically focused.",
+      "modifiers": [
+        {
+          "id": "magic_mantle_spellcraft",
+          "target": "skill:spellcraft",
+          "value": 2,
+          "type": "untyped",
+          "condition": {
+            "selfTagsAll": ["status:psionically_focused"]
+          }
+        },
+        {
+          "id": "magic_mantle_psicraft",
+          "target": "skill:psicraft",
+          "value": 2,
+          "type": "untyped",
+          "condition": {
+            "selfTagsAll": ["status:psionically_focused"]
+          }
+        }
+      ],
+      "ruleOverrides": [],
+      "grantedTags": ["mantle:magic"]
+    },
+    "classSkillsAdded": ["use_magic_device"],
+    "grantedTags": ["mantle:magic"],
+    "powersByLevel": {
+      "1": ["detect_psionics"],
+      "3": ["dispel_psionics"],
+      "5": ["dispelling_buffer", "power_resistance"],
+      "6": ["analyze_dweomer_psionic", "null_psionics_field"],
+      "8": ["protection_from_spells_psionic", "bend_reality"],
+      "9": ["reality_revision"]
+    }
+  }
+}

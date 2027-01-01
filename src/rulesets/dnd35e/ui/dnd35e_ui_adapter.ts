@@ -167,11 +167,20 @@ export class DnD35UIAdapter implements ICartridgeUIAdapter {
     const spellStanceOptions = collectActiveSpellStanceOptions(statusComp, sys ?? undefined);
     const combinedStanceOptions = [...(auraContrib?.stanceGroupOptions ?? []), ...spellStanceOptions];
     const allow2HGrip = state && entityId !== undefined ? canToggleTwoHandedGrip(state, entityId) : false;
-    let stanceSelfTags: string[] | undefined;
+    const stanceSelfTagsList: string[] = [
+      ...(dndData.activeClassFeatures ?? []).map((f) => `feature:${f}`),
+      ...(dndData.mantles ?? []).map((m) => `mantle:${m}`),
+      ...(dndData.feats ?? []).map((f) => `feat:${f}`)
+    ];
+    for (const eff of statusComp?.activeEffects ?? []) {
+      stanceSelfTagsList.push(`status:${eff.effectId}`);
+      for (const gt of eff.grantedTags ?? []) {
+        stanceSelfTagsList.push(gt);
+      }
+    }
     if (state && entityId !== undefined) {
       const equipComp = getComponent(state, entityId, ComponentType.Equipment) as EquipmentComponent | undefined;
       if (equipComp) {
-        stanceSelfTags = [];
         const itemsReg = getDnD35ItemsRegistry(state.campaign);
         for (const slot of equipComp.slots) {
           if (slot.equippedItem === null || slot.suppressed === true) continue;
@@ -179,15 +188,16 @@ export class DnD35UIAdapter implements ICartridgeUIAdapter {
           if (!ic) continue;
           const def = itemsReg[ic.itemId];
           if (def?.category === 'weapon') {
-            stanceSelfTags.push(`wielding:${def.id}`);
-            if (def.baseItemId) stanceSelfTags.push(`wielding:${def.baseItemId}`);
+            stanceSelfTagsList.push(`wielding:${def.id}`);
+            if (def.baseItemId) stanceSelfTagsList.push(`wielding:${def.baseItemId}`);
             for (const disc of collectWeaponDisciplineTags(def, def.baseItemId, def.id)) {
-              stanceSelfTags.push(`${DND35E_MARTIAL_STANCE_TAG.WieldingDisciplinePrefix}${disc}`);
+              stanceSelfTagsList.push(`${DND35E_MARTIAL_STANCE_TAG.WieldingDisciplinePrefix}${disc}`);
             }
           }
         }
       }
     }
+    const stanceSelfTags = stanceSelfTagsList.length > 0 ? stanceSelfTagsList : undefined;
     return {
       activeBank,
       totalBanks: TOTAL_HOTBAR_BANKS,
@@ -200,7 +210,8 @@ export class DnD35UIAdapter implements ICartridgeUIAdapter {
         combinedStanceOptions,
         sys?.classes,
         allow2HGrip,
-        stanceSelfTags
+        stanceSelfTags,
+        sys?.mantles
       ),
       slots: buildActorHotbarSlots(dndData, state, entityId, resourcePools),
       actionPips: buildActorActionPips(dndData)

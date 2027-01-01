@@ -31,7 +31,7 @@
     ],
     "grantedTags": [
       "dispelling_buffer_active",
-      "trait:dispel_resistance"
+      "effect:dispel_resistance"
     ],
     "description": "You create a psychokinetic shield around the subject that improves the chance that any powers affecting the subject will resist a dispel psionics power (or a dispel magic spell) or a negation effect that targets a specific power (such as shatter mind blank)."
   }

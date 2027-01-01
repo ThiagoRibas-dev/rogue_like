@@ -34,9 +34,9 @@
       }
     ],
     "grantedTags": [
-      "psionic_discipline:telepathy",
+      "discipline:telepathy",
       "companion:transfer_concentration",
-      "power_effect:solicit_psicrystal"
+      "effect:solicit_psicrystal"
     ],
     "augmentation": {
       "ppPerStep": 1,

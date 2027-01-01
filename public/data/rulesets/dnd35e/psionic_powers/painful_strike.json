@@ -27,7 +27,7 @@
     "durationPerMlRounds": 1,
     "modifiers": [],
     "grantedTags": [
-      "power:painful_strike",
+      "effect:painful_strike",
       "discipline:psychometabolism"
     ],
     "dropHpToNegativeOneOnFailedSave": false,

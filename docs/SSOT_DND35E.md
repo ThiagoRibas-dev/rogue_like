@@ -6,7 +6,7 @@
 
 - [D&D 3.5e: Alternate Magic Shared Delivery SPOC (1 files)](#d-d-3-5e-alternate-magic-shared-delivery-spoc)
 - [D&D 3.5e: Aura & Custom Substance Detection (2 files)](#d-d-3-5e-aura-custom-substance-detection)
-- [D&D 3.5e: Cartridge Adapters, Core & Validation (59 files)](#d-d-3-5e-cartridge-adapters-core-validation)
+- [D&D 3.5e: Cartridge Adapters, Core & Validation (60 files)](#d-d-3-5e-cartridge-adapters-core-validation)
 - [D&D 3.5e: Cartridge Hooks & Adapters (8 files)](#d-d-3-5e-cartridge-hooks-adapters)
 - [D&D 3.5e: Character Builder, Progression & Ledger (32 files)](#d-d-3-5e-character-builder-progression-ledger)
 - [D&D 3.5e: Combat & Action Resolution (1 files)](#d-d-3-5e-combat-action-resolution)
@@ -71,7 +71,7 @@
 
 ## D&D 3.5e: Cartridge Adapters, Core & Validation
 
-**Modules in this domain:** 59
+**Modules in this domain:** 60
 
 | File | Tier | Responsibility | Canonical Entry Points | Ownership Boundary (Includes / Excludes) | Anti-Patterns |
 | :--- | :--- | :--- | :--- | :--- | :--- |
@@ -125,6 +125,7 @@
 | `src/rulesets/dnd35e/system_content_item_ids_a_to_h.ts` | `tier2_cartridge` | Alphabetical item ID shard (A-H) aggregated by system_content_item_ids.ts. | `ITEM_IDS_A_TO_H` | **Includes:** Readonly array of canonical A-H item IDs.<br>**Excludes:** Item loading or resolution logic. | • Import ITEM_IDS from system_content_item_ids.ts outside shard aggregation. |
 | `src/rulesets/dnd35e/system_content_item_ids_i_to_z.ts` | `tier2_cartridge` | Alphabetical item ID shard (I-Z) aggregated by system_content_item_ids.ts. | `ITEM_IDS_I_TO_Z` | **Includes:** Readonly array of canonical I-Z item IDs.<br>**Excludes:** Item loading or resolution logic. | • Import ITEM_IDS from system_content_item_ids.ts outside shard aggregation. |
 | `src/rulesets/dnd35e/system_content_item_ids.ts` | `tier2_cartridge` | Canonical SRD Item ID catalog aggregating A-H and I-Z shards for modular D&D 3.5e item JSON loading. | `ITEM_IDS` | **Includes:** Pure implementation and exports for src/rulesets/dnd35e/system_content_item_ids.ts.<br>**Excludes:** External state mutation or unrelated subsystem logic. | • Do not duplicate or bypass exports from src/rulesets/dnd35e/system_content_item_ids.ts. |
+| `src/rulesets/dnd35e/system_content_mantle_ids.ts` | `tier2_cartridge` | Canonical Complete Psionic Mantle ID catalog for modular mantles JSON loading. | `MANTLE_IDS` | **Includes:** Pure implementation and exports for src/rulesets/dnd35e/system_content_mantle_ids.ts.<br>**Excludes:** External state mutation or unrelated subsystem logic. | • Do not duplicate or bypass exports from src/rulesets/dnd35e/system_content_mantle_ids.ts. |
 | `src/rulesets/dnd35e/system_content_psionic_ids.ts` | `tier2_cartridge` | Canonical D&D 3.5e Psionic Power ID catalog for modular psionic_powers JSON loading. | `PSIONIC_POWER_IDS`, `DnD35PsionicPowerId` | **Includes:** Pure implementation and exports for src/rulesets/dnd35e/system_content_psionic_ids.ts.<br>**Excludes:** External state mutation or unrelated subsystem logic. | • Do not duplicate or bypass exports from src/rulesets/dnd35e/system_content_psionic_ids.ts. |
 | `src/rulesets/dnd35e/system_content_spell_ids_a_to_b.ts` | `tier2_cartridge` | Alphabetical spell ID shard (A-B) aggregated by system_content_spell_ids.ts. | `SPELL_IDS_A_TO_B` | **Includes:** Readonly array of canonical A-B spell IDs.<br>**Excludes:** Spell loading or resolution logic. | • Import SPELL_IDS from system_content_spell_ids.ts outside shard aggregation. |
 | `src/rulesets/dnd35e/system_content_spell_ids_c_to_h.ts` | `tier2_cartridge` | Alphabetical spell ID shard (C-H) aggregated by system_content_spell_ids.ts. | `SPELL_IDS_C_TO_H` | **Includes:** Readonly array of canonical C-H spell IDs.<br>**Excludes:** Spell loading or resolution logic. | • Import SPELL_IDS from system_content_spell_ids.ts outside shard aggregation. |

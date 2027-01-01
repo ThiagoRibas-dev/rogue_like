@@ -64,7 +64,7 @@
         "modifiers": [
           {
             "id": "mm_cog_pp",
-            "target": "power_points_max",
+            "target": "power_points_per_day",
             "value": 0,
             "valueFormula": {
               "kind": "level_matrix",

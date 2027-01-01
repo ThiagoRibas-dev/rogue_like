@@ -30,7 +30,7 @@
     "durationPerMlRounds": 14400,
     "modifiers": [],
     "grantedTags": [
-      "power:modify_memory_psionic",
+      "effect:modify_memory_psionic",
       "discipline:telepathy",
       "descriptor:mind_affecting"
     ],

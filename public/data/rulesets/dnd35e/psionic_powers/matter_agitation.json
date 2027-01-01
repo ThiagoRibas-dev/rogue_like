@@ -28,7 +28,7 @@
     "durationPerMlRounds": 0,
     "modifiers": [],
     "grantedTags": [
-      "power:matter_agitation",
+      "effect:matter_agitation",
       "discipline:psychokinesis"
     ],
     "dropHpToNegativeOneOnFailedSave": false,

@@ -33,7 +33,7 @@
     "durationPerMlRounds": 0,
     "modifiers": [],
     "grantedTags": [
-      "power:primal_fear",
+      "effect:primal_fear",
       "discipline:telepathy",
       "descriptor:mind_affecting"
     ],

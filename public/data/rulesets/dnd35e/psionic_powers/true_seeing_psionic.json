@@ -34,9 +34,9 @@
       }
     ],
     "grantedTags": [
-      "psionic_discipline:clairsentience",
-      "vision:true_seeing",
-      "power_effect:true_seeing_psionic"
+      "discipline:clairsentience",
+      "effect:vision_true_seeing",
+      "effect:true_seeing_psionic"
     ],
     "description": "As the true seeing spell, except as noted here."
   }

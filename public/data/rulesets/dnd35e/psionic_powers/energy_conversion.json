@@ -55,7 +55,7 @@
     ],
     "grantedTags": [
       "energy_conversion_active",
-      "trait:energy_absorb_and_release"
+      "effect:energy_absorb_and_release"
     ],
     "description": "As energy adaptation, except that instead of radiating away energy as light, you store up the energy and can later discharge it as a ray. To discharge a ray requires a standard action. You can choose to fire any number of rays during the power's duration."
   }

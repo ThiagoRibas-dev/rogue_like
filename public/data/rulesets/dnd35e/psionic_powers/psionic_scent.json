@@ -27,8 +27,8 @@
     "durationPerMlRounds": 1,
     "modifiers": [],
     "grantedTags": [
-      "sense:scent",
-      "divination:identify"
+      "effect:sense_scent",
+      "effect:divination_identify"
     ],
     "dropHpToNegativeOneOnFailedSave": false,
     "halvesIncomingMagicOrPsionicDamage": false,

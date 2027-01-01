@@ -33,9 +33,9 @@
       }
     ],
     "grantedTags": [
-      "psionic_discipline:psychoportation",
-      "movement:spider_climb",
-      "power_effect:wall_walker"
+      "discipline:psychoportation",
+      "effect:movement_spider_climb",
+      "effect:wall_walker"
     ],
     "description": "You can walk on vertical surfaces or even traverse ceilings (you need not make [Climb](../../../skills/skillsAll.html#climb) checks to traverse these surfaces)."
   }

@@ -28,8 +28,8 @@
     "durationPerMlRounds": 0,
     "modifiers": [],
     "grantedTags": [
-      "psionic_discipline:clairsentience",
-      "divination:trace_teleport"
+      "discipline:clairsentience",
+      "effect:divination_trace_teleport"
     ],
     "augmentation": {
       "ppPerStep": 2,

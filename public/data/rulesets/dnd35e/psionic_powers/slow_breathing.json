@@ -35,8 +35,8 @@
       }
     ],
     "grantedTags": [
-      "psionic_discipline:psychometabolism",
-      "survival:slow_breathing"
+      "discipline:psychometabolism",
+      "effect:survival_slow_breathing"
     ],
     "description": "You reduce the need for oxygen in your body, increasing your ability to become acclimated to the thin air of high altitude. You gain a +4 competence bonus on saving throws against altitude sickness (see page 90 of the Dungeon Master’s Guide)."
   }

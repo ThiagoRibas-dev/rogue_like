@@ -35,9 +35,9 @@
       }
     ],
     "grantedTags": [
-      "psionic_discipline:psychometabolism",
-      "time:suspended_animation",
-      "power_effect:suspend_life"
+      "discipline:psychometabolism",
+      "effect:time_suspended_animation",
+      "effect:suspend_life"
     ],
     "description": "You can place yourself into a trance so deep that you are almost in suspended animation. Even powers that detect life or thought are incapable of determining that you are alive. While you are suspended, you are aware of your surroundings."
   }

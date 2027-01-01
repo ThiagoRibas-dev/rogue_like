@@ -31,11 +31,11 @@
     "durationPerMlRounds": 600,
     "modifiers": [],
     "grantedTags": [
-      "psionic_discipline:telepathy",
-      "psionic_subdiscipline:compulsion",
+      "discipline:telepathy",
+      "effect:compulsion",
       "descriptor:mind_affecting",
       "descriptor:language_dependent",
-      "compulsion:mind_affecting"
+      "effect:compulsion_mind_affecting"
     ],
     "augmentation": {
       "ppPerStep": 2,

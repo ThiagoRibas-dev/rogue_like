@@ -36,7 +36,7 @@
       }
     ],
     "grantedTags": [
-      "power:mental_barrier",
+      "effect:mental_barrier",
       "discipline:clairsentience"
     ],
     "dropHpToNegativeOneOnFailedSave": false,

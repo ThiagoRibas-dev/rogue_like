@@ -35,8 +35,8 @@
       }
     ],
     "grantedTags": [
-      "psionic_discipline:psychometabolism",
-      "power_effect:urban_strider"
+      "discipline:psychometabolism",
+      "effect:urban_strider"
     ],
     "augmentation": {
       "ppPerStep": 1,

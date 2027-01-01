@@ -31,7 +31,7 @@
     "durationPerMlRounds": 0,
     "modifiers": [],
     "grantedTags": [
-      "power:mind_blank_personal",
+      "effect:mind_blank_personal",
       "discipline:telepathy",
       "descriptor:mind_affecting"
     ],

@@ -35,8 +35,8 @@
       }
     ],
     "grantedTags": [
-      "psionic_discipline:metacreativity",
-      "power_effect:revitalize_legacy_psionic"
+      "discipline:metacreativity",
+      "effect:revitalize_legacy_psionic"
     ],
     "augmentation": {
       "ppPerStep": 4,

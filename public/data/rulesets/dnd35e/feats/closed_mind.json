@@ -1,0 +1,21 @@
+{
+  "closed_mind": {
+    "id": "closed_mind",
+    "name": "Closed Mind",
+    "sourceOrigin": "srd",
+    "featCategory": "general",
+    "description": "You get a +2 bonus on all saving throws against psionic powers and psi-like abilities (XPH p. 44).",
+    "isFighterBonusFeat": false,
+    "modifiers": [
+      {
+        "id": "closed_mind_saves",
+        "target": "saves",
+        "value": 2,
+        "type": "untyped",
+        "condition": {
+          "effectTagsAny": ["source:psionic", "psionic"]
+        }
+      }
+    ]
+  }
+}

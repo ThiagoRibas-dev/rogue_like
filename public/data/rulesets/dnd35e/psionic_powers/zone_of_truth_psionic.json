@@ -31,11 +31,11 @@
     "durationPerMlRounds": 10,
     "modifiers": [],
     "grantedTags": [
-      "psionic_discipline:telepathy",
-      "psionic_subdiscipline:compulsion",
+      "discipline:telepathy",
+      "effect:compulsion",
       "descriptor:mind_affecting",
-      "field:zone_effect",
-      "power_effect:zone_of_truth_psionic"
+      "effect:field_zone_effect",
+      "effect:zone_of_truth_psionic"
     ],
     "description": "As zone of truth (PH 303), except as noted here."
   }

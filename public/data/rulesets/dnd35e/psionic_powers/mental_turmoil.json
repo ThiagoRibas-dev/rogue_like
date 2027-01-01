@@ -31,7 +31,7 @@
     "durationPerMlRounds": 0,
     "modifiers": [],
     "grantedTags": [
-      "power:mental_turmoil",
+      "effect:mental_turmoil",
       "discipline:telepathy",
       "descriptor:mind_affecting"
     ],

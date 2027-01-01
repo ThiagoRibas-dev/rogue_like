@@ -34,10 +34,10 @@
       }
     ],
     "grantedTags": [
-      "psionic_discipline:psychoportation",
-      "psionic_subdiscipline:teleportation",
-      "contingency:teleport_trigger",
-      "power_effect:teleport_trigger"
+      "discipline:psychoportation",
+      "effect:teleportation",
+      "effect:contingency_teleport_trigger",
+      "effect:teleport_trigger"
     ],
     "description": "You specify a situation that triggers your automatic manifestation of a [psionic teleport](#teleport-psionic), taking you to a predetermined location. You must know the psionic teleport power and have sufficient power points to manifest it when the specified situation occurs."
   }

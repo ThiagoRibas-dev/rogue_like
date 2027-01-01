@@ -25,7 +25,7 @@
     "modifiers": [],
     "grantedTags": [
       "effect:false_sensory_input",
-      "illusion:mind_affecting"
+      "effect:illusion_mind_affecting"
     ],
     "augmentation": {
       "ppPerStep": 2,

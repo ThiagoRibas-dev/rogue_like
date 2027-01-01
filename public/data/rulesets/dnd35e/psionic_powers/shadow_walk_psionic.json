@@ -26,9 +26,9 @@
     "durationPerMlRounds": 600,
     "modifiers": [],
     "grantedTags": [
-      "psionic_discipline:psychoportation",
-      "plane:shadow",
-      "movement:planar_travel"
+      "discipline:psychoportation",
+      "effect:plane_shadow",
+      "effect:movement_planar_travel"
     ],
     "effectUnits": [
       {

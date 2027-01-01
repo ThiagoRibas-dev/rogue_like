@@ -28,7 +28,7 @@
     "durationPerMlRounds": 1,
     "modifiers": [],
     "grantedTags": [
-      "power:moment_of_prescience_psionic",
+      "effect:moment_of_prescience_psionic",
       "discipline:clairsentience"
     ],
     "dropHpToNegativeOneOnFailedSave": false,

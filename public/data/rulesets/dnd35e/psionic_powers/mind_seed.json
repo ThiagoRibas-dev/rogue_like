@@ -31,7 +31,7 @@
     "durationPerMlRounds": 0,
     "modifiers": [],
     "grantedTags": [
-      "power:mind_seed",
+      "effect:mind_seed",
       "discipline:telepathy",
       "descriptor:evil",
       "descriptor:mind_affecting"

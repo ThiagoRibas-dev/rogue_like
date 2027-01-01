@@ -25,7 +25,7 @@
     "durationPerMlRounds": 1,
     "modifiers": [],
     "grantedTags": [
-      "zone:grease_surface",
+      "effect:zone_grease_surface",
       "effect:slip_surface"
     ],
     "description": "As the grease spell, except as noted here. Sometimes this power is referred to as ectoplasmic sheen."

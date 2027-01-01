@@ -29,7 +29,7 @@
     "durationPerMlRounds": 1,
     "modifiers": [],
     "grantedTags": [
-      "power:power_claws",
+      "effect:power_claws",
       "discipline:psychokinesis",
       "descriptor:force"
     ],

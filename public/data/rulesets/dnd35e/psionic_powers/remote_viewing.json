@@ -28,9 +28,9 @@
     "durationPerMlRounds": 10,
     "modifiers": [],
     "grantedTags": [
-      "psionic_discipline:clairsentience",
-      "psionic_subdiscipline:scrying",
-      "divination:scry_or_query"
+      "discipline:clairsentience",
+      "effect:scrying",
+      "effect:divination_scry_or_query"
     ],
     "effectUnits": [
       {

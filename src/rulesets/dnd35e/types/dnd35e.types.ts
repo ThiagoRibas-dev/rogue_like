@@ -116,6 +116,9 @@ export interface DnD35CharacterLevelRecord {
   readonly featManeuverClassBindings?: Readonly<Record<string, string>> | undefined;
   readonly sacrificedSpellSlotsByClass?: Readonly<Record<string, Readonly<Record<string, number>>>> | undefined;
   readonly bonusSpellSlotsByClass?: Readonly<Record<string, Readonly<Record<string, number>>>> | undefined;
+  readonly selectedPsionicPowers?: ReadonlyArray<string> | undefined;
+  readonly selectedPsionicPowersByClass?: Readonly<Record<string, ReadonlyArray<string>>> | undefined;
+  readonly selectedMantles?: ReadonlyArray<string> | undefined;
 }
 
 /** Kind of spell slot available in D&D 3.5e Grimoires. */
@@ -281,6 +284,7 @@ export interface DnD35EntityData {
   readonly metaSlaLastRefreshedDay?: number | undefined;
   readonly psiLikeAbilities?: ReadonlyArray<DnD35ActorPsiLikeAbilityEntry> | undefined;
   readonly knownPsionicPowersByClass?: Readonly<Record<string, ReadonlyArray<string>>> | undefined;
+  readonly eruditeManifestedUniquePowerIdsToday?: ReadonlyArray<string> | undefined;
   readonly senses?: SensoryProfile | undefined;
   readonly movementModes?: MovementModes | undefined;
   readonly naturalWeapons?: ReadonlyArray<NaturalWeaponDescriptor> | undefined;
@@ -537,6 +541,10 @@ export interface DnD35ActiveManifestedWeaponState {
   readonly psychicStrikeDice: number;
   readonly psychicStrikeAbilityDamageTarget?: 'int' | 'wis' | 'cha' | undefined;
   readonly activeEnhancementIds: ReadonlyArray<string>;
+  readonly attackMode?: 'melee' | 'ranged' | 'ranged_touch' | undefined;
+  readonly rangeIncrementFt?: number | undefined;
+  readonly maxReachFt?: number | undefined;
+  readonly damageAbilityOverride?: AbilityId | undefined;
 }
 
 /** Stolen spell/power/effect/resistance ledger entry stored on `DnD35EntityData.stolenArcana` (`Gap 13`). */

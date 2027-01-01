@@ -71,7 +71,6 @@ const SUBSYSTEM_SLOT_LABEL: Readonly<Record<PrestigeAdvancementSlotKey, string>>
 };
 
 function isClassEligibleForSubsystemSlot(cls: DnD35ClassDefinition, slotKey: PrestigeAdvancementSlotKey): boolean {
-  if (cls.isPrestige) return false;
   switch (slotKey) {
     case 'arcane':
       return cls.castingMode !== 'none' && cls.castingTradition === 'arcane';
@@ -128,15 +127,18 @@ export function resolveRowSubsystemSlotKeys(
 }
 
 /**
- * Resolves the required base subsystem class selection slots for a Prestige Class at `nextPrcLevel`
+ * Resolves the required subsystem class selection slots for a Prestige Class at `nextPrcLevel`
  * across all D&D 3.5e subsystems (`arcane`, `divine`, `any_spellcasting`, `martial_initiator`,
  * `psionics`, `shadow_magic`, `pact_binding`, `truenaming`, `incarnum`).
+ *
+ * Includes both base classes and standalone-progression Prestige Classes (e.g. Assassin, Blackguard,
+ * War Mind, Fist of Zuoken) while preventing a Prestige Class from advancing itself.
  *
  * @param tracks Owned HitDieTracks on the actor prior to or including the level.
  * @param prcDef Prestige Class definition.
  * @param nextPrcLevel Target class level in the Prestige Class (1..maxLevel).
  * @param classRegistry Full class registry.
- * @returns Array of advancement slots requiring a target base class.
+ * @returns Array of advancement slots requiring a target subsystem class.
  */
 export function getEligiblePrestigeAdvancementSlots(
   tracks: ReadonlyArray<{ readonly trackId: string; readonly levels: number }>,
@@ -149,25 +151,25 @@ export function getEligiblePrestigeAdvancementSlots(
   const slotKeys = resolveRowSubsystemSlotKeys(row);
   if (slotKeys.length === 0) return [];
 
-  const ownedBaseClasses = tracks
-    .filter((t) => t.levels > 0)
+  const ownedOtherClasses = tracks
+    .filter((t) => t.levels > 0 && t.trackId !== prcDef.id)
     .map((t) => classRegistry[t.trackId])
-    .filter((c): c is DnD35ClassDefinition => c !== undefined && !c.isPrestige);
+    .filter((c): c is DnD35ClassDefinition => c !== undefined);
 
   return slotKeys.map((slotKey) => ({
     slotKey,
     label: SUBSYSTEM_SLOT_LABEL[slotKey],
-    eligibleClassIds: ownedBaseClasses.filter((c) => isClassEligibleForSubsystemSlot(c, slotKey)).map((c) => c.id)
+    eligibleClassIds: ownedOtherClasses.filter((c) => isClassEligibleForSubsystemSlot(c, slotKey)).map((c) => c.id)
   }));
 }
 
 /**
- * Computes the effective subsystem class level for a base class across all tracks,
- * adding base class levels plus any levels in Prestige Classes whose `advancedPrestigeTargets`
- * (or auto-inferred single eligible slot) advance that base class.
+ * Computes the effective subsystem class level for a standalone subsystem class across all tracks,
+ * adding the class's own levels plus any levels in other Prestige Classes whose `advancedPrestigeTargets`
+ * (or auto-inferred single eligible slot) advance that class.
  *
  * @param tracks All active tracks on the actor.
- * @param baseClassDef The base class definition.
+ * @param baseClassDef The standalone class definition (base class or standalone-progression Prestige Class).
  * @param classRegistry The full class registry.
  * @param levelHistory Optional chronological level history with explicit Prestige target choices.
  * @param subsystemKey Optional specific slot key to filter matches against.
@@ -188,7 +190,6 @@ export function computeEffectiveSubsystemClassLevel(
       effectiveLevel += track.levels;
       continue;
     }
-    if (baseClassDef.isPrestige) continue;
     const prcDef = classRegistry[track.trackId];
     if (!prcDef || !prcDef.isPrestige) continue;
     for (let lvl = 1; lvl <= track.levels; lvl++) {

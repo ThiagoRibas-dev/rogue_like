@@ -27,7 +27,7 @@
     "durationPerMlRounds": 10,
     "modifiers": [],
     "grantedTags": [
-      "power:inspire_mount",
+      "effect:inspire_mount",
       "discipline:psychometabolism"
     ],
     "dropHpToNegativeOneOnFailedSave": false,

@@ -27,9 +27,9 @@
     "durationPerMlRounds": 1,
     "modifiers": [],
     "grantedTags": [
-      "psionic_discipline:psychometabolism",
-      "plane:negative_energy",
-      "power_effect:stygian_disruption"
+      "discipline:psychometabolism",
+      "effect:plane_negative_energy",
+      "effect:stygian_disruption"
     ],
     "description": "You give a weapon the disruption special ability in addition to any other properties it has. A weapon of disruption is the bane of all undead."
   }

@@ -27,8 +27,8 @@
     "durationPerMlRounds": 100,
     "modifiers": [],
     "grantedTags": [
-      "psionic_discipline:clairsentience",
-      "vision:see_invisible"
+      "discipline:clairsentience",
+      "effect:vision_see_invisible"
     ],
     "augmentation": {
       "ppPerStep": 2,

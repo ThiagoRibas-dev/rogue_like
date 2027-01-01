@@ -182,7 +182,18 @@ export const RACE_IDS: ReadonlyArray<string> = [
   'djinni',
   'efreeti',
   'janni',
-  'blade_guide'
+  'blade_guide',
+  'blue',
+  'dromite',
+  'elan',
+  'githyanki',
+  'githzerai',
+  'half_giant',
+  'maenad',
+  'synad',
+  'thri_kreen',
+  'unbodied',
+  'xeph'
 ];
 
 /** Canonical D&D 3.5e Condition IDs loaded from `public/data/rulesets/dnd35e/conditions/<id>.json`. */

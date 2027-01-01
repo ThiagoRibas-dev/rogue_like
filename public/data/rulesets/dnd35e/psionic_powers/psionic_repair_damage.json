@@ -28,7 +28,7 @@
     "durationPerMlRounds": 0,
     "modifiers": [],
     "grantedTags": [
-      "power:psionic_repair_damage",
+      "effect:psionic_repair_damage",
       "discipline:metacreativity"
     ],
     "dropHpToNegativeOneOnFailedSave": false,

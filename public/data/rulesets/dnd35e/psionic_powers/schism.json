@@ -35,11 +35,11 @@
       }
     ],
     "grantedTags": [
-      "psionic_discipline:telepathy",
+      "discipline:telepathy",
       "descriptor:mind_affecting",
-      "mind:split_consciousness",
+      "effect:mind_split_consciousness",
       "action:extra_mental_standard",
-      "power_effect:schism"
+      "effect:schism"
     ],
     "description": "Your mind splits into two independent parts. Each part functions in complete autonomy, like two characters in one body. Your new “second mind” does not control your body physically but is free to take one standard action in each round if the action is purely mental (such as ma..."
   }

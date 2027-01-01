@@ -277,7 +277,10 @@ export function evaluateDnD35ActorStatDAG(input: DnD35ActorStatDAGInput): DnD35R
   const isAgainstIncorporealTouch =
     stageContext.againstIncorporealTouch === true ||
     stageContext.effectTags?.includes('attack:incorporeal_touch') === true;
-  const rawTouchAcResolution = resolveTypedModifiersWithBreakdown(allAcModifiers, {
+  const touchAcOnlyMods = modsByStat['touch_ac'] ?? [];
+  const touchAcModifiers: StatModifier[] =
+    touchAcOnlyMods.length > 0 ? [...allAcModifiers, ...touchAcOnlyMods] : allAcModifiers;
+  const rawTouchAcResolution = resolveTypedModifiersWithBreakdown(touchAcModifiers, {
     ...stageContext,
     ignoreArmorAndNatural: true,
     ...(isAgainstIncorporealTouch ? { againstIncorporealTouch: true } : {})
@@ -295,9 +298,11 @@ export function evaluateDnD35ActorStatDAG(input: DnD35ActorStatDAGInput): DnD35R
     stageContext
   );
 
+  const computedFullAc = DND35E_BASE_AC + effectiveDexMod + acResolution.total;
+  const computedRawTouchAc = DND35E_BASE_AC + effectiveDexMod + touchAcResolution.total;
   const acBreakdown: ACBreakdownDTO = {
-    fullAC: DND35E_BASE_AC + effectiveDexMod + acResolution.total,
-    touchAC: DND35E_BASE_AC + effectiveDexMod + touchAcResolution.total,
+    fullAC: computedFullAc,
+    touchAC: touchAcOnlyMods.length > 0 ? Math.min(computedFullAc, computedRawTouchAc) : computedRawTouchAc,
     flatFootedAC: DND35E_BASE_AC + flatFootedDex + flatFootedAcResolution.total,
     footAC: DND35E_BASE_AC + effectiveDexMod + footAcResolution.total,
     baseAC: DND35E_BASE_AC,

@@ -29,7 +29,7 @@
     "modifiers": [],
     "grantedTags": [
       "effect:variable_energy",
-      "zone:energy_wall"
+      "effect:zone_energy_wall"
     ],
     "description": "Upon manifesting this power, you choose cold, electricity, fire, or sonic. You create an immobile sheet of energy of the chosen type formed out of unstable ectoplasm."
   }

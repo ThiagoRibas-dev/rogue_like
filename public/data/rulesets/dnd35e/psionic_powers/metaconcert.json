@@ -31,7 +31,7 @@
     "durationPerMlRounds": 10,
     "modifiers": [],
     "grantedTags": [
-      "power:metaconcert",
+      "effect:metaconcert",
       "discipline:telepathy",
       "descriptor:mind_affecting"
     ],

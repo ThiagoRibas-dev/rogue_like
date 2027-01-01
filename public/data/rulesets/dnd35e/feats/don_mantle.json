@@ -1,0 +1,28 @@
+{
+  "don_mantle": {
+    "id": "don_mantle",
+    "name": "Don Mantle",
+    "sourceOrigin": "non_srd",
+    "featCategory": "psionic",
+    "description": "You can temporarily channel the granted ability of a mantle you have access to even while unfocused (Complete Psionic).",
+    "isFighterBonusFeat": false,
+    "prerequisites": {
+      "type": "is_psionic_creature"
+    },
+    "modifiers": [
+      {
+        "id": "don_mantle_knowledge",
+        "target": "skill:knowledge_psionics",
+        "value": 2,
+        "type": "untyped"
+      }
+    ],
+    "effectBundle": {
+      "bundleId": "feat:don_mantle",
+      "name": "Don Mantle",
+      "category": "feat",
+      "usageMode": "passive",
+      "grantedTags": ["feat:don_mantle"]
+    }
+  }
+}

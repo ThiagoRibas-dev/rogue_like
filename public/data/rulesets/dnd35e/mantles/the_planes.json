@@ -1,0 +1,50 @@
+{
+  "the_planes": {
+    "id": "the_planes",
+    "name": "The Planes",
+    "sourceOrigin": "non_srd",
+    "description": "Navigates the Astral, Ethereal, and Outer Planes through psychoportative mastery (Complete Psionic).",
+    "grantedPowerDescription": "While psionically focused, you gain a +2 bonus on Knowledge (the planes) checks and +1 manifester level on psychoportation powers.",
+    "grantedPowerBundle": {
+      "bundleId": "mantle_power_the_planes",
+      "name": "The Planes Mantle Granted Power",
+      "category": "domain_power",
+      "usageMode": "passive",
+      "description": "Grants +2 Knowledge (the planes) and +1 manifester level on psychoportation powers while psionically focused.",
+      "modifiers": [
+        {
+          "id": "the_planes_knowledge",
+          "target": "skill:knowledge_the_planes",
+          "value": 2,
+          "type": "untyped",
+          "condition": {
+            "selfTagsAll": ["status:psionically_focused"]
+          }
+        },
+        {
+          "id": "the_planes_psychoportation_ml",
+          "target": "manifester_level",
+          "value": 1,
+          "type": "untyped",
+          "condition": {
+            "selfTagsAll": ["status:psionically_focused"],
+            "effectTagsAny": ["discipline:psychoportation"]
+          }
+        }
+      ],
+      "ruleOverrides": [],
+      "grantedTags": ["mantle:the_planes"]
+    },
+    "classSkillsAdded": ["knowledge_the_planes"],
+    "grantedTags": ["mantle:the_planes"],
+    "powersByLevel": {
+      "1": ["astral_traveler", "dimension_hop"],
+      "2": ["dimension_swap"],
+      "4": ["dimensional_anchor_psionic", "dismissal_psionic"],
+      "5": ["plane_shift_psionic"],
+      "6": ["banishment_psionic"],
+      "7": ["ethereal_jaunt_psionic"],
+      "9": ["etherealness_psionic"]
+    }
+  }
+}

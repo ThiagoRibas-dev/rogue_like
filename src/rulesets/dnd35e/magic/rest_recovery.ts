@@ -258,10 +258,14 @@ export function applyEightHourRestToActor(
     nextConditions = [...nextConditions, 'fatigued'];
   }
 
-  const { rapidShapedSoulmeldIds: _clearedRapid, ...dndWithoutRapid } = dndData;
+  const {
+    rapidShapedSoulmeldIds: _clearedRapid,
+    eruditeManifestedUniquePowerIdsToday: _clearedErudite,
+    ...dndWithoutDailyTrackers
+  } = dndData;
   const activeVestiges = (dndData.boundVestiges ?? []).filter((b) => b.expiresAtTurn > nextState.globalTurn);
   let updatedDndData: DnD35EntityData = {
-    ...dndWithoutRapid,
+    ...dndWithoutDailyTrackers,
     abilityScores: healedAbilities,
     conditions: nextConditions,
     ...(dndData.boundVestiges !== undefined ? { boundVestiges: activeVestiges } : {}),

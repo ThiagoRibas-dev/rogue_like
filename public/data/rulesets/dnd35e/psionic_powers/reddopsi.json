@@ -26,8 +26,8 @@
     "durationPerMlRounds": 100,
     "modifiers": [],
     "grantedTags": [
-      "psionic_discipline:psychokinesis",
-      "ward:power_turning"
+      "discipline:psychokinesis",
+      "effect:ward_power_turning"
     ],
     "effectUnits": [
       {

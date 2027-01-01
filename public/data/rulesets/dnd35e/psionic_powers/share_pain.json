@@ -34,8 +34,8 @@
       }
     ],
     "grantedTags": [
-      "psionic_discipline:psychometabolism",
-      "link:damage_share"
+      "discipline:psychometabolism",
+      "effect:link_damage_share"
     ],
     "description": "This power creates a psychometabolic connection between you and a willing subject so that some of your wounds are transferred to the subject. You take half damage from all attacks that deal hit point damage to you, and the subject takes the remainder."
   }

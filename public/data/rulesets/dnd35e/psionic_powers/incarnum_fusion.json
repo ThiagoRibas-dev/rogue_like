@@ -35,8 +35,8 @@
       }
     ],
     "grantedTags": [
-      "natural_weapon:claws",
-      "incarnum:essentia_invest"
+      "effect:natural_weapon_claws",
+      "effect:incarnum_essentia_invest"
     ],
     "dropHpToNegativeOneOnFailedSave": false,
     "halvesIncomingMagicOrPsionicDamage": false,

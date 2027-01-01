@@ -27,8 +27,8 @@
     "durationPerMlRounds": 600,
     "modifiers": [],
     "grantedTags": [
-      "psionic_discipline:psychoportation",
-      "time:stasis_hop"
+      "discipline:psychoportation",
+      "effect:time_stasis_hop"
     ],
     "augmentation": {
       "ppPerStep": 1,

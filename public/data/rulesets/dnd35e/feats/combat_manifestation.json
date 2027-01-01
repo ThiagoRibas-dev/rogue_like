@@ -1,0 +1,18 @@
+{
+  "combat_manifestation": {
+    "id": "combat_manifestation",
+    "name": "Combat Manifestation",
+    "sourceOrigin": "srd",
+    "featCategory": "psionic",
+    "description": "You get a +4 bonus on Concentration checks made to manifest a power or use a psi-like ability while on the defensive or while grappled (XPH p. 44).",
+    "isFighterBonusFeat": false,
+    "modifiers": [
+      {
+        "id": "combat_manifestation_concentration",
+        "target": "skill:concentration",
+        "value": 4,
+        "type": "untyped"
+      }
+    ]
+  }
+}

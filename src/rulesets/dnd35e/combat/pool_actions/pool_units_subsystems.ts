@@ -506,6 +506,15 @@ export const manifestWeaponActionUnit: PoolActionUnit<'manifest_weapon_action'> 
           })
         };
       }
+      if (dnd.manifestedWeapon.attackMode !== undefined && dnd.manifestedWeapon.attackMode !== 'melee') {
+        return {
+          ok: false,
+          state: reportActorActionBlocked(state, actorId, {
+            headText: 'Melee Only',
+            logMessage: `${label}: Bladewind requires a melee Mind Blade form.`
+          })
+        };
+      }
     }
     return { ok: true };
   },
@@ -524,7 +533,6 @@ export const manifestWeaponActionUnit: PoolActionUnit<'manifest_weapon_action'> 
     if (action.subAction === 'bladewind') {
       const res = executeWhirlwindFullAttack(state, actorId, {
         skipActionBudgetCheck: true,
-        skipFeatCheck: true,
         ...(options?.forcedAttackerRoll !== undefined ? { forcedAttackRoll: options.forcedAttackerRoll } : {})
       });
       return {

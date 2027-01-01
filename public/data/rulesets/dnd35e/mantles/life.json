@@ -1,0 +1,42 @@
+{
+  "life": {
+    "id": "life",
+    "name": "Life",
+    "sourceOrigin": "non_srd",
+    "description": "Restores broken flesh, mends vitality, and wards off death.",
+    "grantedPowerDescription": "While psionically focused, you gain a +2 competence bonus on Heal checks.",
+    "grantedPowerBundle": {
+      "bundleId": "mantle_power_life",
+      "name": "Life Mantle Granted Power",
+      "category": "domain_power",
+      "usageMode": "passive",
+      "description": "Grants +2 competence bonus on Heal checks while psionically focused.",
+      "modifiers": [
+        {
+          "id": "life_mantle_heal",
+          "target": "skill:heal",
+          "value": 2,
+          "type": "competence",
+          "condition": {
+            "selfTagsAll": ["status:psionically_focused"]
+          }
+        }
+      ],
+      "ruleOverrides": [],
+      "grantedTags": ["mantle:life"]
+    },
+    "classSkillsAdded": ["heal"],
+    "grantedTags": ["mantle:life"],
+    "powersByLevel": {
+      "1": ["vigor"],
+      "2": ["body_purification"],
+      "3": ["body_adjustment"],
+      "4": ["empathic_transfer"],
+      "5": ["psionic_revivify"],
+      "6": ["restore_extremity"],
+      "7": ["restoration_psionic"],
+      "8": ["true_metabolism"],
+      "9": ["psychic_chirurgery"]
+    }
+  }
+}

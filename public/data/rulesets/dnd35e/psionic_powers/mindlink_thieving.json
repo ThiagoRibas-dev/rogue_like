@@ -29,7 +29,7 @@
     "durationPerMlRounds": 100,
     "modifiers": [],
     "grantedTags": [
-      "power:mindlink_thieving",
+      "effect:mindlink_thieving",
       "discipline:telepathy",
       "descriptor:mind_affecting"
     ],

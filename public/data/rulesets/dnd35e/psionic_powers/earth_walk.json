@@ -32,8 +32,8 @@
     ],
     "grantedTags": [
       "earth_walk_active",
-      "movement:earth_glide",
-      "trait:stone_step"
+      "effect:movement_earth_glide",
+      "effect:stone_step"
     ],
     "augmentation": {
       "ppPerStep": 6,

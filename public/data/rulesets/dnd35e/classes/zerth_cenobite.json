@@ -60,8 +60,13 @@
           "stackGroupId": "monk_abilities"
         },
         "classLevelStackingOverrides": [
-          { "sourceClassId": "zerth_cenobite", "targetClassId": "monk", "scope": "unarmed_damage", "multiplier": 1, "offset": 0 },
-          { "sourceClassId": "zerth_cenobite", "targetClassId": "monk", "scope": "ac_bonus", "multiplier": 1, "offset": 0 }
+          {
+            "id": "zc_stack_monk",
+            "targetClassId": "monk",
+            "addClassIds": ["zerth_cenobite"],
+            "targetScopeTagsAny": [],
+            "minSourceClassLevel": 1
+          }
         ],
         "grantedTags": ["feature:monk_ability_stacking"]
       },
@@ -97,7 +102,7 @@
                 "type": "untyped"
               }
             ],
-            "grantedTags": ["strike:temporal_strike"]
+            "grantedTags": ["feature:temporal_strike"]
           }
         }
       },

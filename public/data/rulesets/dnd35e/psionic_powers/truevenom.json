@@ -27,8 +27,8 @@
     "durationPerMlRounds": 10,
     "modifiers": [],
     "grantedTags": [
-      "psionic_discipline:psychometabolism",
-      "combat:poison_weapon"
+      "discipline:psychometabolism",
+      "effect:combat_poison_weapon"
     ],
     "description": "If you have a claw attack (either from an actual natural weapon or from an effect such as [claws of the beast](powersAllCore.html#claws-of-the-beast)), you can use this power to produce a horrible poison that coats one of your claws."
   }

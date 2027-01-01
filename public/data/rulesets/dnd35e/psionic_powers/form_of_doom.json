@@ -42,7 +42,7 @@
     ],
     "grantedTags": [
       "form_of_doom_active",
-      "natural_weapon:tentacles",
+      "effect:natural_weapon_tentacles",
       "aura:frightful_presence"
     ],
     "augmentation": {

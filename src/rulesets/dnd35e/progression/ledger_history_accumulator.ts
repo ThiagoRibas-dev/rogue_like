@@ -26,6 +26,8 @@ export interface LevelHistoryAccumulatedSelections {
   readonly featManeuverClassBindings: Record<string, string>;
   readonly explicitReadiedManeuvers: ReadonlyArray<string> | undefined;
   readonly classFeatureChoiceValues: Readonly<Record<string, string>>;
+  readonly knownPsionicPowersByClass: Record<string, string[]>;
+  readonly mantlesList: string[];
 }
 
 /** Rebuilt tracks & Dragon RHD tier snapshot from chronological `levelHistory`. */
@@ -119,9 +121,12 @@ export function accumulateLevelHistorySelections(
   const readiedManeuversByClass: Record<string, string[]> = {};
   const featManeuverClassBindings: Record<string, string> = {};
   const classFeatureChoiceValues: Record<string, string> = {};
+  const knownPsionicPowersByClass: Record<string, string[]> = {};
+  const mantlesList: string[] = [];
   let explicitReadiedManeuvers: ReadonlyArray<string> | undefined;
 
   const standaloneInitiatorOrder: string[] = [];
+  const standaloneManifesterOrder: string[] = [];
 
   for (const rec of levelHistory) {
     for (const [sId, delta] of Object.entries(rec.addedSkillRanks)) {
@@ -195,6 +200,34 @@ export function accumulateLevelHistorySelections(
         readiedManeuversByClass[targetInitiatorClassId] = [...rec.readiedManeuvers];
       }
     }
+
+    const recPsionicProf = rec.entryKind !== 'racial_hd' ? sysContent.classes[rec.classId]?.psionicProfile : undefined;
+    if (recPsionicProf !== undefined && !standaloneManifesterOrder.includes(rec.classId)) {
+      standaloneManifesterOrder.push(rec.classId);
+    }
+    const coveredPsionicByClass = new Set<string>();
+    if (rec.selectedPsionicPowersByClass) {
+      for (const [pClsId, pList] of Object.entries(rec.selectedPsionicPowersByClass)) {
+        const dst = (knownPsionicPowersByClass[pClsId] ??= []);
+        for (const pId of pList) {
+          coveredPsionicByClass.add(pId);
+          if (!dst.includes(pId)) dst.push(pId);
+        }
+      }
+    }
+    const flatPsionicTargetClassId =
+      (recPsionicProf !== undefined ? rec.classId : undefined) ??
+      rec.advancedPrestigeTargets?.psionics ??
+      standaloneManifesterOrder[0] ??
+      rec.classId;
+    for (const pId of rec.selectedPsionicPowers ?? []) {
+      if (coveredPsionicByClass.has(pId)) continue;
+      const dst = (knownPsionicPowersByClass[flatPsionicTargetClassId] ??= []);
+      if (!dst.includes(pId)) dst.push(pId);
+    }
+    for (const mId of rec.selectedMantles ?? []) {
+      if (!mantlesList.includes(mId)) mantlesList.push(mId);
+    }
   }
 
   return {
@@ -209,7 +242,9 @@ export function accumulateLevelHistorySelections(
     readiedManeuversByClass,
     featManeuverClassBindings,
     classFeatureChoiceValues,
-    explicitReadiedManeuvers
+    explicitReadiedManeuvers,
+    knownPsionicPowersByClass,
+    mantlesList
   };
 }
 

@@ -31,7 +31,7 @@
     ],
     "grantedTags": [
       "ecto_protection_active",
-      "construct:reinforced_ectoplasm"
+      "effect:construct_reinforced_ectoplasm"
     ],
     "augmentation": {
       "ppPerStep": 2,

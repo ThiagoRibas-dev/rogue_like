@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
-  "rulesetFilesScanned": 2322,
-  "rulesetDirCount": 21,
+  "rulesetFilesScanned": 2801,
+  "rulesetDirCount": 22,
   "rulesetTopLevelCount": 12,
-  "unitsEvaluated": 3271,
+  "unitsEvaluated": 3845,
   "campaignsScanned": [
     "default",
     "dnd35e-crypt",
@@ -12,8 +12,8 @@
     "shroudgarde"
   ],
   "totalsByClassification": {
-    "wired": 3104,
-    "prose-only": 48,
+    "wired": 3681,
+    "prose-only": 45,
     "tag-or-schema-mismatch": 0,
     "missing-reference": 0,
     "intentionally-narrative": 119
@@ -21,7 +21,7 @@
   "totalsByMilestone": {
     "M236": 0,
     "M237": 0,
-    "M238": 21,
+    "M238": 18,
     "M239": 27,
     "M240": 0,
     "M241": 0,
@@ -37,23 +37,23 @@
     "M251": 0
   },
   "totalsByRemediation": {
-    "json-only": 47,
+    "json-only": 44,
     "engine-primitive-gap": 0,
     "schema-or-tag-alignment": 0,
     "cross-campaign-drift": 0,
     "manual-review": 1
   },
-  "allowlistedFindingsCount": 48,
+  "allowlistedFindingsCount": 45,
   "blockingFindingsCount": 0,
   "blockingCampaignDriftCount": 0,
   "registrySummaries": [
     {
       "registry": "classes",
-      "fileCount": 91,
-      "unitsScanned": 905,
+      "fileCount": 115,
+      "unitsScanned": 1024,
       "countsByClassification": {
-        "wired": 798,
-        "prose-only": 48,
+        "wired": 920,
+        "prose-only": 45,
         "tag-or-schema-mismatch": 0,
         "missing-reference": 0,
         "intentionally-narrative": 59
@@ -181,10 +181,10 @@
     },
     {
       "registry": "feats",
-      "fileCount": 385,
-      "unitsScanned": 385,
+      "fileCount": 406,
+      "unitsScanned": 406,
       "countsByClassification": {
-        "wired": 382,
+        "wired": 403,
         "prose-only": 0,
         "tag-or-schema-mismatch": 0,
         "missing-reference": 0,
@@ -240,6 +240,18 @@
       }
     },
     {
+      "registry": "mantles",
+      "fileCount": 34,
+      "unitsScanned": 34,
+      "countsByClassification": {
+        "wired": 34,
+        "prose-only": 0,
+        "tag-or-schema-mismatch": 0,
+        "missing-reference": 0,
+        "intentionally-narrative": 0
+      }
+    },
+    {
       "registry": "poisons",
       "fileCount": 49,
       "unitsScanned": 49,
@@ -253,10 +265,10 @@
     },
     {
       "registry": "psionic_powers",
-      "fileCount": 42,
-      "unitsScanned": 42,
+      "fileCount": 430,
+      "unitsScanned": 430,
       "countsByClassification": {
-        "wired": 42,
+        "wired": 430,
         "prose-only": 0,
         "tag-or-schema-mismatch": 0,
         "missing-reference": 0,
@@ -265,10 +277,10 @@
     },
     {
       "registry": "races",
-      "fileCount": 183,
-      "unitsScanned": 183,
+      "fileCount": 194,
+      "unitsScanned": 194,
       "countsByClassification": {
-        "wired": 183,
+        "wired": 194,
         "prose-only": 0,
         "tag-or-schema-mismatch": 0,
         "missing-reference": 0,
@@ -325,10 +337,10 @@
     },
     {
       "registry": "skills",
-      "fileCount": 56,
-      "unitsScanned": 56,
+      "fileCount": 57,
+      "unitsScanned": 57,
       "countsByClassification": {
-        "wired": 55,
+        "wired": 56,
         "prose-only": 0,
         "tag-or-schema-mismatch": 0,
         "missing-reference": 0,
@@ -682,48 +694,6 @@
       "code": "prose_only_feature",
       "message": "Class feature \"jesterbase.jesters_performance\" describes mechanics (usage_cadence) with no backing modifiers, ruleOverrides, tags, or poolAction.",
       "evidence": "Use Perform checks to produce magical effects once per day per Jester level."
-    },
-    {
-      "id": "M238|classes|soulknife|bladewind|prose_only_feature",
-      "milestone": "M238",
-      "registry": "classes",
-      "file": "rulesets/dnd35e/classes/soulknife.json",
-      "entryId": "soulknife",
-      "subKey": "bladewind",
-      "classification": "prose-only",
-      "confidence": "high",
-      "remediation": "json-only",
-      "code": "prose_only_feature",
-      "message": "Class feature \"soulknife.bladewind\" describes mechanics (bonus_or_penalty, action_economy) with no backing modifiers, ruleOverrides, tags, or poolAction.",
-      "evidence": "Strike all adjacent foes with a mind blade at your highest base attack bonus as a full-round action."
-    },
-    {
-      "id": "M238|classes|soulknife|free_draw|prose_only_feature",
-      "milestone": "M238",
-      "registry": "classes",
-      "file": "rulesets/dnd35e/classes/soulknife.json",
-      "entryId": "soulknife",
-      "subKey": "free_draw",
-      "classification": "prose-only",
-      "confidence": "high",
-      "remediation": "json-only",
-      "code": "prose_only_feature",
-      "message": "Class feature \"soulknife.free_draw\" describes mechanics (action_economy) with no backing modifiers, ruleOverrides, tags, or poolAction.",
-      "evidence": "Materialize your mind blade as a free action once per round."
-    },
-    {
-      "id": "M238|classes|soulknife|knife_to_the_soul|prose_only_feature",
-      "milestone": "M238",
-      "registry": "classes",
-      "file": "rulesets/dnd35e/classes/soulknife.json",
-      "entryId": "soulknife",
-      "subKey": "knife_to_the_soul",
-      "classification": "prose-only",
-      "confidence": "high",
-      "remediation": "json-only",
-      "code": "prose_only_feature",
-      "message": "Class feature \"soulknife.knife_to_the_soul\" describes mechanics (healing_or_damage) with no backing modifiers, ruleOverrides, tags, or poolAction.",
-      "evidence": "Trade psychic strike dice for Intelligence, Wisdom, or Charisma damage on hit."
     },
     {
       "id": "M238|classes|spellthief|steal_spell_grace|prose_only_feature",

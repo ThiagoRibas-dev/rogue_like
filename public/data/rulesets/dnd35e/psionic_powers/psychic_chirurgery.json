@@ -29,7 +29,7 @@
     "durationPerMlRounds": 0,
     "modifiers": [],
     "grantedTags": [
-      "power:psychic_chirurgery",
+      "effect:psychic_chirurgery",
       "discipline:telepathy",
       "descriptor:mind_affecting"
     ],

@@ -28,9 +28,9 @@
     "durationPerMlRounds": 0,
     "modifiers": [],
     "grantedTags": [
-      "psionic_discipline:psychometabolism",
-      "psionic_subdiscipline:healing",
-      "healing:restoration"
+      "discipline:psychometabolism",
+      "effect:healing",
+      "effect:healing_restoration"
     ],
     "effectUnits": [
       {

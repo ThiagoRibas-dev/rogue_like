@@ -40,16 +40,13 @@
     "vulnerabilities": [],
     "conditionalModifiers": [
       {
-        "id": "thri_kreen_jump",
-        "target": "skill:jump",
-        "value": 30,
-        "type": "racial"
-      },
-      {
         "id": "thri_kreen_hide_sandy",
         "target": "skill:hide",
         "value": 4,
-        "type": "racial"
+        "type": "racial",
+        "condition": {
+          "selfTagsAny": ["terrain:desert", "env:desert"]
+        }
       }
     ],
     "plaUnlocksByHd": {
@@ -78,14 +75,7 @@
         "usageMode": "passive",
         "description": "Thri-kreen gain 1 bonus power point at 1st level (XPH p. 14).",
         "grantedTags": ["trait:naturally_psionic"],
-        "modifiers": [
-          {
-            "id": "thri_kreen_bonus_pp",
-            "target": "bonus_power_points",
-            "value": 1,
-            "type": "racial"
-          }
-        ],
+        "modifiers": [],
         "ruleOverrides": []
       },
       {
@@ -93,17 +83,16 @@
         "name": "Multiple Limbs",
         "category": "ex",
         "usageMode": "passive",
-        "description": "Thri-kreen have four arms and +3 natural armor, plus a venomous bite and four claws.",
-        "grantedTags": ["trait:multiple_limbs"],
+        "description": "Thri-kreen have four arms, +3 natural armor, a +30 racial bonus on Jump checks, a venomous bite, and four claws.",
+        "grantedTags": ["feature:multiple_limbs"],
         "modifiers": [
           {
-            "id": "thri_kreen_natural_armor",
-            "target": "ac",
-            "value": 3,
-            "type": "natural_armor"
+            "id": "thri_kreen_jump",
+            "target": "skill:jump",
+            "value": 30,
+            "type": "racial"
           }
         ],
-        "grantedFeats": ["deflect_arrows"],
         "ruleOverrides": []
       }
     ],
@@ -111,18 +100,26 @@
     "automaticLanguages": ["common", "thri_kreen"],
     "naturalWeapons": [
       {
-        "name": "claw",
+        "id": "claw",
+        "name": "Claw",
+        "naturalType": "claw",
+        "isPrimary": true,
         "count": 4,
-        "dice": "1d4",
+        "damageDice": "1d4",
         "damageType": "slashing",
-        "isPrimary": true
+        "critThreatMin": 20,
+        "critMultiplier": 2
       },
       {
-        "name": "bite",
+        "id": "bite",
+        "name": "Bite",
+        "naturalType": "bite",
+        "isPrimary": false,
         "count": 1,
-        "dice": "1d4",
+        "damageDice": "1d4",
         "damageType": "piercing",
-        "isPrimary": false
+        "critThreatMin": 20,
+        "critMultiplier": 2
       }
     ],
     "feats": ["deflect_arrows"],

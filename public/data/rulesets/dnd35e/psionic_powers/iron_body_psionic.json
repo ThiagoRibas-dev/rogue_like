@@ -29,7 +29,7 @@
     "durationPerMlRounds": 10,
     "modifiers": [],
     "grantedTags": [
-      "power:iron_body_psionic",
+      "effect:iron_body_psionic",
       "discipline:metacreativity"
     ],
     "dropHpToNegativeOneOnFailedSave": false,

@@ -28,7 +28,7 @@
     "durationPerMlRounds": 0,
     "modifiers": [],
     "grantedTags": [
-      "power:prevenom_weapon",
+      "effect:prevenom_weapon",
       "discipline:psychometabolism"
     ],
     "dropHpToNegativeOneOnFailedSave": false,

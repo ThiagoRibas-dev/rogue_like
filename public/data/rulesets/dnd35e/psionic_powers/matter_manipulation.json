@@ -28,7 +28,7 @@
     "durationPerMlRounds": 0,
     "modifiers": [],
     "grantedTags": [
-      "power:matter_manipulation",
+      "effect:matter_manipulation",
       "discipline:metacreativity"
     ],
     "dropHpToNegativeOneOnFailedSave": false,

@@ -1,0 +1,24 @@
+{
+  "power_penetration": {
+    "id": "power_penetration",
+    "name": "Power Penetration",
+    "sourceOrigin": "srd",
+    "featCategory": "psionic",
+    "description": "While psionically focused, you gain a +4 bonus on manifester level checks made to overcome a creature's power resistance (XPH p. 49).",
+    "isFighterBonusFeat": false,
+    "prerequisites": {
+      "type": "is_psionic_creature"
+    },
+    "modifiers": [
+      {
+        "id": "power_penetration_pr_check",
+        "target": "caster_level_check_vs_sr",
+        "value": 4,
+        "type": "untyped",
+        "condition": {
+          "selfTagsAll": ["status:psionically_focused"]
+        }
+      }
+    ]
+  }
+}

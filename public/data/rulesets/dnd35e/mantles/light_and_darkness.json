@@ -1,0 +1,39 @@
+{
+  "light_and_darkness": {
+    "id": "light_and_darkness",
+    "name": "Light and Darkness",
+    "sourceOrigin": "non_srd",
+    "description": "Commands radiance and gloom, tempering vision and shadow alike (Complete Psionic).",
+    "grantedPowerDescription": "While psionically focused, you treat spells and powers with the light or darkness descriptor as if your manifester level were 1 higher.",
+    "grantedPowerBundle": {
+      "bundleId": "mantle_power_light_and_darkness",
+      "name": "Light and Darkness Mantle Granted Power",
+      "category": "domain_power",
+      "usageMode": "passive",
+      "description": "Grants +1 manifester level on light and darkness powers while psionically focused.",
+      "modifiers": [
+        {
+          "id": "light_and_darkness_mantle_ml",
+          "target": "manifester_level",
+          "value": 1,
+          "type": "untyped",
+          "condition": {
+            "selfTagsAll": ["status:psionically_focused"],
+            "effectTagsAny": ["descriptor:light", "descriptor:darkness"]
+          }
+        }
+      ],
+      "ruleOverrides": [],
+      "grantedTags": ["mantle:light_and_darkness"]
+    },
+    "classSkillsAdded": [],
+    "grantedTags": ["mantle:light_and_darkness"],
+    "powersByLevel": {
+      "1": ["control_light"],
+      "2": ["claws_of_darkness", "darkvision_psionic"],
+      "4": ["light_beam"],
+      "5": ["shadow_walk_psionic"],
+      "8": ["shadow_body", "light_burst"]
+    }
+  }
+}

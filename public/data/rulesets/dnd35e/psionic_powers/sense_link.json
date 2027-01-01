@@ -30,9 +30,9 @@
     "durationPerMlRounds": 10,
     "modifiers": [],
     "grantedTags": [
-      "psionic_discipline:telepathy",
+      "discipline:telepathy",
       "descriptor:mind_affecting",
-      "link:sensory_share"
+      "effect:link_sensory_share"
     ],
     "augmentation": {
       "ppPerStep": 2,

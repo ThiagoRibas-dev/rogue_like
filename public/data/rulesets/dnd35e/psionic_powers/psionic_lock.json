@@ -28,7 +28,7 @@
     "durationPerMlRounds": 14400,
     "modifiers": [],
     "grantedTags": [
-      "power:psionic_lock",
+      "effect:psionic_lock",
       "discipline:psychoportation"
     ],
     "dropHpToNegativeOneOnFailedSave": false,

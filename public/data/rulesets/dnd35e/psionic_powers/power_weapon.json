@@ -29,7 +29,7 @@
     "durationPerMlRounds": 0,
     "modifiers": [],
     "grantedTags": [
-      "power:power_weapon",
+      "effect:power_weapon",
       "discipline:psychokinesis",
       "descriptor:force"
     ],

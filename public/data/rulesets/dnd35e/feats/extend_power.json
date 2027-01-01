@@ -1,0 +1,19 @@
+{
+  "extend_power": {
+    "id": "extend_power",
+    "name": "Extend Power",
+    "sourceOrigin": "srd",
+    "featCategory": "metapsionic",
+    "description": "Expend your psionic focus and pay +2 PP to double the duration of a manifested power (XPH p. 46).",
+    "isFighterBonusFeat": false,
+    "prerequisites": {
+      "type": "min_manifester_level",
+      "minManifesterLevel": 1
+    },
+    "metapsionicDescriptor": {
+      "ppFee": 2,
+      "focusCost": 1,
+      "extendDurationMultiplier": 2
+    }
+  }
+}

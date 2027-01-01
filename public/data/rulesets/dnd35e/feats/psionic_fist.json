@@ -1,0 +1,23 @@
+{
+  "psionic_fist": {
+    "id": "psionic_fist",
+    "name": "Psionic Fist",
+    "sourceOrigin": "srd",
+    "featCategory": "psionic",
+    "description": "Expend your psionic focus to deal +2d6 extra damage with an unarmed strike or natural weapon attack (XPH p. 50).",
+    "isFighterBonusFeat": true,
+    "prerequisites": {
+      "type": "and",
+      "children": [
+        { "type": "is_psionic_creature" },
+        { "type": "min_ability", "ability": "str", "minScore": 13 }
+      ]
+    },
+    "psionicFocusRider": {
+      "trigger": "on_weapon_strike",
+      "focusCost": 1,
+      "bonusDamageDice": "2d6",
+      "damageType": "untyped"
+    }
+  }
+}

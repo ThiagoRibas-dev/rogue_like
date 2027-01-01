@@ -96,6 +96,8 @@ export interface CharacterCreationDraft {
   readonly readiedManeuvers?: ReadonlyArray<string> | undefined;
   readonly selectedSoulmelds?: ReadonlyArray<string> | undefined;
   readonly selectedShadowMysteries?: ReadonlyArray<string> | undefined;
+  readonly selectedPsionicPowers?: ReadonlyArray<string> | undefined;
+  readonly selectedMantles?: ReadonlyArray<string> | undefined;
   readonly classFeatureChoiceValues?: Readonly<Record<string, string>> | undefined;
   readonly primaryAmbitionId?: string | undefined;
 }
@@ -134,6 +136,9 @@ export interface LevelUpChoice {
   readonly classFeatureChoiceValues?: Readonly<Record<string, string>> | undefined;
   readonly selectedSoulmelds?: ReadonlyArray<string> | undefined;
   readonly selectedShadowMysteries?: ReadonlyArray<string> | undefined;
+  readonly selectedPsionicPowers?: ReadonlyArray<string> | undefined;
+  readonly selectedPsionicPowersByClass?: Readonly<Record<string, ReadonlyArray<string>>> | undefined;
+  readonly selectedMantles?: ReadonlyArray<string> | undefined;
   readonly sacrificedSpellSlotsByClass?: Readonly<Record<string, Readonly<Record<string, number>>>> | undefined;
   readonly bonusSpellSlotsByClass?: Readonly<Record<string, Readonly<Record<string, number>>>> | undefined;
 }

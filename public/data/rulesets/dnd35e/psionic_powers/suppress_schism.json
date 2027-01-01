@@ -34,10 +34,10 @@
       }
     ],
     "grantedTags": [
-      "psionic_discipline:psychokinesis",
-      "mind:split_consciousness",
+      "discipline:psychokinesis",
+      "effect:mind_split_consciousness",
       "action:extra_mental_standard",
-      "dispel:psionic"
+      "effect:dispel_psionic"
     ],
     "augmentation": {
       "ppPerStep": 2,

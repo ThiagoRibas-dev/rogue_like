@@ -36,9 +36,9 @@
       }
     ],
     "grantedTags": [
-      "psionic_discipline:psychoportation",
+      "discipline:psychoportation",
       "descriptor:evil",
-      "power_effect:shadow_eft"
+      "effect:shadow_eft"
     ],
     "augmentation": {
       "ppPerStep": 4,

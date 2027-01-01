@@ -24,7 +24,7 @@
         }
       ],
       "ruleOverrides": [],
-      "grantedTags": ["mantle:chaos", "alignment_aura:chaos"]
+      "grantedTags": ["mantle:chaos", "aura:alignment_chaos"]
     },
     "classSkillsAdded": [],
     "grantedTags": ["mantle:chaos"],
@@ -33,7 +33,7 @@
       "2": ["id_insinuation"],
       "3": ["dispel_psionics"],
       "4": ["energy_adaptation"],
-      "5": ["psionic_plane_shift"],
+      "5": ["plane_shift_psionic"],
       "6": ["aura_alteration"],
       "7": ["insanity"],
       "8": ["recall_death"],

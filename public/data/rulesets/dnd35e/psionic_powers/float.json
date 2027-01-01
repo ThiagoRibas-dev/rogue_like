@@ -32,7 +32,7 @@
     ],
     "grantedTags": [
       "float_active",
-      "movement:buoyancy"
+      "effect:movement_buoyancy"
     ],
     "description": "You mentally support yourself in water or similar liquid. You can swim at a speed of 10 feet using the power alone, or use it to boost your swim speed by 10 feet."
   }

@@ -34,11 +34,11 @@
       }
     ],
     "grantedTags": [
-      "psionic_discipline:psychometabolism",
-      "vision:true_seeing",
+      "discipline:psychometabolism",
+      "effect:vision_true_seeing",
       "form:living_shadow",
-      "damage_reduction:magic",
-      "power_effect:shadow_body"
+      "effect:damage_reduction_magic",
+      "effect:shadow_body"
     ],
     "description": "Your body and all your equipment are subsumed by your shadow. As a living shadow, you blend perfectly into any other shadow and vanish in darkness. You appear as an unattached shadow in areas of full light."
   }

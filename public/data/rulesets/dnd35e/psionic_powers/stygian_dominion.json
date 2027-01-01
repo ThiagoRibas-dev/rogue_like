@@ -35,9 +35,9 @@
       }
     ],
     "grantedTags": [
-      "psionic_discipline:psychometabolism",
-      "plane:negative_energy",
-      "power_effect:stygian_dominion"
+      "discipline:psychometabolism",
+      "effect:plane_negative_energy",
+      "effect:stygian_dominion"
     ],
     "augmentation": {
       "ppPerStep": 2,
