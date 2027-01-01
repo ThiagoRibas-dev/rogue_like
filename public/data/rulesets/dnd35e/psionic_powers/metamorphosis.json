@@ -1,0 +1,43 @@
+{
+  "metamorphosis": {
+    "id": "metamorphosis",
+    "name": "Metamorphosis",
+    "sourceOrigin": "non_srd",
+    "discipline": "psychometabolism",
+    "level": 4,
+    "levelByClass": {
+      "egoist": 4
+    },
+    "basePpCost": 7,
+    "manifestingTime": "standard",
+    "rangeType": "personal",
+    "areaShape": "single",
+    "targetScope": "self",
+    "descriptors": [],
+    "saveType": "none",
+    "saveEffect": "none",
+    "saveModifierBonus": 0,
+    "allowsPowerResistance": false,
+    "scalingAbility": "int",
+    "baseDamageDiceCount": 0,
+    "damageDieSides": 6,
+    "baseHealDiceCount": 0,
+    "healDieSides": 12,
+    "baseDurationRounds": 0,
+    "durationPerMlRounds": 10,
+    "modifiers": [],
+    "grantedTags": [
+      "sense:scent",
+      "form:metamorphosis",
+      "effect:creation",
+      "natural_weapon:claws"
+    ],
+    "dropHpToNegativeOneOnFailedSave": false,
+    "halvesIncomingMagicOrPsionicDamage": false,
+    "xpCost": 0,
+    "allowExtraXpSpend": false,
+    "restoresSpentXp": false,
+    "effectUnits": [],
+    "description": "You assume the form of a creature of the same type as your normal form, or any other type except construct, elemental, outsider, and undead. The assumed form can have as many Hit Dice as your manifester level, to a maximum of 15. You can’t assume a form smaller than Fine, nor can you assume an incorporeal, ectoplasmic,..."
+  }
+}

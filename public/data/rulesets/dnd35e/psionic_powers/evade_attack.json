@@ -1,0 +1,51 @@
+{
+  "evade_attack": {
+    "id": "evade_attack",
+    "name": "Evade Attack",
+    "sourceOrigin": "non_srd",
+    "discipline": "psychoportation",
+    "level": 2,
+    "levelByClass": {
+      "lurk": 2,
+      "nomad": 2
+    },
+    "basePpCost": 3,
+    "manifestingTime": "immediate",
+    "rangeType": "personal",
+    "areaShape": "single",
+    "targetScope": "self",
+    "descriptors": [],
+    "saveType": "none",
+    "saveEffect": "none",
+    "allowsPowerResistance": false,
+    "scalingAbility": "int",
+    "baseDurationRounds": 0,
+    "durationPerMlRounds": 0,
+    "modifiers": [
+      {
+        "id": "evade_attack_ac",
+        "target": "ac",
+        "value": 4,
+        "type": "dodge"
+      }
+    ],
+    "grantedTags": [
+      "evade_attack_active",
+      "reaction:avoid_single_attack"
+    ],
+    "immediateReaction": {
+      "triggerWindows": [
+        "on_incoming_psionic_or_spell"
+      ],
+      "saveBonusBase": 0,
+      "bonusType": "dodge",
+      "durationRounds": 1,
+      "floatingText": "Evade Attack!"
+    },
+    "augmentation": {
+      "ppPerStep": 4,
+      "summaryText": "If you spend 4 additional power points, you can attempt to avoid one successful regular attack made against you (instead of an attack of opportunity). To successfully evade a regular attack, you must make a manifester level check (1d20 + your manifester level,"
+    },
+    "description": "A shimmering, translucent blue sphere blinks into existence around you, remaining intact just long enough to deflect an attack of opportunity."
+  }
+}

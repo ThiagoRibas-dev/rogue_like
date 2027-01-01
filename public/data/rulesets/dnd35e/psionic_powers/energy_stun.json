@@ -1,0 +1,42 @@
+{
+  "energy_stun": {
+    "id": "energy_stun",
+    "name": "Energy Stun",
+    "sourceOrigin": "srd",
+    "discipline": "psychokinesis",
+    "level": 2,
+    "levelByClass": {
+      "psion": 2,
+      "wilder": 2
+    },
+    "basePpCost": 3,
+    "manifestingTime": "standard",
+    "rangeType": "close",
+    "areaShape": "single",
+    "areaRadiusFt": 5,
+    "targetScope": "area_enemies",
+    "descriptors": [],
+    "saveType": "ref",
+    "saveEffect": "half",
+    "allowsPowerResistance": true,
+    "scalingAbility": "int",
+    "damageDice": "1d6",
+    "damageType": "electricity",
+    "baseDamageDiceCount": 1,
+    "damageDieSides": 6,
+    "appliesStatusId": "stunned",
+    "baseDurationRounds": 0,
+    "durationPerMlRounds": 0,
+    "modifiers": [],
+    "grantedTags": [
+      "effect:variable_energy"
+    ],
+    "augmentation": {
+      "ppPerStep": 1,
+      "summaryText": "For every additional power point you spend, this power's damage increases by one die (d6) and its save DC increases by 1.",
+      "damageDicePerStep": 1,
+      "saveDcBonusPerStep": 1
+    },
+    "description": "Upon manifesting this power, you choose cold, electricity, fire, or sonic. You release a powerful stroke of the chosen energy type that encircles all creatures in the area, dealing 1d6 points of damage to each of them."
+  }
+}

@@ -1,0 +1,50 @@
+{
+  "synesthete": {
+    "id": "synesthete",
+    "name": "Synesthete",
+    "sourceOrigin": "non_srd",
+    "discipline": "psychometabolism",
+    "level": 1,
+    "levelByClass": {
+      "psion": 1,
+      "wilder": 1,
+      "psychic_warrior": 1
+    },
+    "basePpCost": 1,
+    "manifestingTime": "standard",
+    "rangeType": "personal",
+    "areaShape": "single",
+    "targetScope": "self",
+    "descriptors": [],
+    "saveType": "none",
+    "saveEffect": "none",
+    "allowsPowerResistance": false,
+    "scalingAbility": "int",
+    "baseDamageDiceCount": 0,
+    "damageDieSides": 6,
+    "baseHealDiceCount": 0,
+    "healDieSides": 12,
+    "appliesStatusId": "blinded",
+    "baseDurationRounds": 0,
+    "durationPerMlRounds": 100,
+    "modifiers": [
+      {
+        "id": "synesthete_spot_bonus",
+        "target": "skill:spot",
+        "value": 4,
+        "type": "circumstance"
+      },
+      {
+        "id": "synesthete_listen_bonus",
+        "target": "skill:listen",
+        "value": 4,
+        "type": "circumstance"
+      }
+    ],
+    "grantedTags": [
+      "psionic_discipline:psychometabolism",
+      "sense:synesthesia"
+    ],
+    "description": "You receive one kind of sensory input when a different sense is stimulated. In particular, you can either feel light or feel sound. You can shift your stimulated sense between these two options once per round as a swift action."
+  }
+}

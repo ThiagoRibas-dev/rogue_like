@@ -1,0 +1,40 @@
+{
+  "protection_from_evil_psionic": {
+    "id": "protection_from_evil_psionic",
+    "name": "Protection from Evil, Psionic",
+    "sourceOrigin": "non_srd",
+    "discipline": "telepathy",
+    "level": 1,
+    "levelByClass": {
+      "good": 1
+    },
+    "basePpCost": 1,
+    "manifestingTime": "standard",
+    "rangeType": "touch",
+    "areaShape": "single",
+    "targetScope": "ally",
+    "descriptors": [],
+    "saveType": "will",
+    "saveEffect": "negates",
+    "saveModifierBonus": 0,
+    "allowsPowerResistance": false,
+    "scalingAbility": "int",
+    "baseDamageDiceCount": 0,
+    "damageDieSides": 6,
+    "baseHealDiceCount": 0,
+    "healDieSides": 12,
+    "baseDurationRounds": 0,
+    "durationPerMlRounds": 10,
+    "modifiers": [],
+    "grantedTags": [
+      "ward:alignment_hedge"
+    ],
+    "dropHpToNegativeOneOnFailedSave": false,
+    "halvesIncomingMagicOrPsionicDamage": false,
+    "xpCost": 0,
+    "allowExtraXpSpend": false,
+    "restoresSpentXp": false,
+    "effectUnits": [],
+    "description": "Your target glows with a soft light; a sighing sound is barely audible, and then fades. As protection from evil (PH 266), except as noted here."
+  }
+}

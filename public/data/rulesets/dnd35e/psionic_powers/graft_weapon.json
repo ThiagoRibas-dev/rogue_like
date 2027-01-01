@@ -1,0 +1,43 @@
+{
+  "graft_weapon": {
+    "id": "graft_weapon",
+    "name": "Graft Weapon",
+    "sourceOrigin": "srd",
+    "discipline": "psychometabolism",
+    "level": 3,
+    "levelByClass": {
+      "psychic_warrior": 3
+    },
+    "basePpCost": 5,
+    "manifestingTime": "standard",
+    "rangeType": "personal",
+    "areaShape": "single",
+    "targetScope": "self",
+    "descriptors": [],
+    "saveType": "none",
+    "saveEffect": "none",
+    "allowsPowerResistance": false,
+    "scalingAbility": "wis",
+    "baseDurationRounds": 14400,
+    "durationPerMlRounds": 0,
+    "modifiers": [
+      {
+        "id": "graft_weapon_atk",
+        "target": "attack",
+        "value": 1,
+        "type": "enhancement"
+      },
+      {
+        "id": "graft_weapon_dmg",
+        "target": "damage",
+        "value": 1,
+        "type": "enhancement"
+      }
+    ],
+    "grantedTags": [
+      "graft_weapon_active",
+      "weapon:natural_treated"
+    ],
+    "description": "You attach any melee weapon you can use in one hand - mundane, psionic, or magical - onto the end of one of your arms. The weapon becomes a natural extension of your arm, and that hand blends seamlessly into the shaft, hilt, or head of the weapon."
+  }
+}

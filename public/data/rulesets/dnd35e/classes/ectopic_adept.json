@@ -1,0 +1,99 @@
+{
+  "ectopic_adept": {
+    "id": "ectopic_adept",
+    "name": "Ectopic Adept",
+    "sourceOrigin": "non_srd",
+    "isPrestige": true,
+    "maxLevel": 5,
+    "hitDieSides": 4,
+    "skillPointsPerLevel": 2,
+    "grantsLiteracy": true,
+    "classSkills": [
+      "concentration",
+      "craft",
+      "knowledge_psionics",
+      "profession",
+      "psicraft"
+    ],
+    "castingMode": "none",
+    "castingTradition": "none",
+    "prerequisites": {
+      "type": "and",
+      "children": [
+        { "type": "min_skill_ranks", "skillId": "concentration", "minRanks": 8 },
+        { "type": "min_skill_ranks", "skillId": "knowledge_psionics", "minRanks": 8 },
+        { "type": "min_manifester_level", "minManifesterLevel": 5 }
+      ]
+    },
+    "featureDetails": {
+      "ea_psionic_advancement": {
+        "id": "ea_psionic_advancement",
+        "name": "Manifesting Advancement (Psionics)",
+        "category": "caster_advancement",
+        "description": "Advances an existing psionic manifesting class at levels 1, 2, 3, and 5 (4/5, Complete Psionic p. 25)."
+      },
+      "ea_ectopic_form": {
+        "id": "ea_ectopic_form",
+        "name": "Ectopic Form (Ex)",
+        "category": "ex",
+        "description": "Master specialized astral construct blueprints, granting +1 insight bonus to manifester level on metacreativity powers.",
+        "modifiers": [
+          {
+            "id": "ea_ectopic_ml",
+            "target": "manifester_level",
+            "value": 1,
+            "type": "insight",
+            "condition": { "effectTagsAny": ["discipline:metacreativity"] }
+          }
+        ],
+        "grantedTags": ["feature:ectopic_form"]
+      },
+      "ea_resilient_construct": {
+        "id": "ea_resilient_construct",
+        "name": "Resilient Construct (Ex)",
+        "category": "ex",
+        "description": "Your astral constructs and summoned ectoplasmic allies within 30 ft gain +2 natural armor and +2 Fortitude.",
+        "passiveAura": {
+          "auraId": "ea_resilient_construct_aura",
+          "radiusFt": 30,
+          "includeSelf": false,
+          "recipientScope": "allies",
+          "sourceCondition": { "targetTagsAny": ["type:construct", "trait:astral_construct"] },
+          "modifiers": [
+            { "id": "ea_rc_na", "target": "ac", "value": 2, "type": "natural_armor" },
+            { "id": "ea_rc_fort", "target": "save:fort", "value": 2, "type": "untyped" }
+          ]
+        }
+      },
+      "ea_double_construction": {
+        "id": "ea_double_construction",
+        "name": "Double Construction (Su)",
+        "category": "su",
+        "usageMode": "activated",
+        "description": "1/day shape two astral constructs or empower your next metacreativity power with +2 manifester level.",
+        "resourcePool": {
+          "poolId": "ectopic_adept_double_construction",
+          "maxBase": 1,
+          "refreshCycle": "rest_8h",
+          "actionCost": "swift",
+          "poolAction": {
+            "kind": "status_buff",
+            "statusId": "double_construction_active",
+            "durationRounds": 1,
+            "modifiers": [
+              { "id": "ea_dc_ml", "target": "manifester_level", "value": 2, "type": "insight" }
+            ],
+            "grantedTags": ["feature:double_construction_ready"]
+          }
+        }
+      }
+    },
+    "progression": [
+      { "level": 1, "bab": 0, "fortSave": 0, "refSave": 0, "willSave": 2, "advancesSubsystems": ["psionics"], "features": ["ea_psionic_advancement", "ea_ectopic_form"] },
+      { "level": 2, "bab": 1, "fortSave": 0, "refSave": 0, "willSave": 3, "advancesSubsystems": ["psionics"], "features": ["ea_psionic_advancement"] },
+      { "level": 3, "bab": 1, "fortSave": 1, "refSave": 1, "willSave": 3, "advancesSubsystems": ["psionics"], "features": ["ea_psionic_advancement", "ea_resilient_construct"] },
+      { "level": 4, "bab": 2, "fortSave": 1, "refSave": 1, "willSave": 4, "features": [] },
+      { "level": 5, "bab": 2, "fortSave": 1, "refSave": 1, "willSave": 4, "advancesSubsystems": ["psionics"], "features": ["ea_psionic_advancement", "ea_double_construction"] }
+    ]
+  }
+}

@@ -1,0 +1,54 @@
+{
+  "animal_affinity": {
+    "id": "animal_affinity",
+    "name": "Animal Affinity",
+    "sourceOrigin": "srd",
+    "discipline": "psychometabolism",
+    "level": 2,
+    "levelByClass": {
+      "egoist": 2,
+      "psychic_warrior": 2
+    },
+    "basePpCost": 3,
+    "manifestingTime": "standard",
+    "rangeType": "personal",
+    "areaShape": "single",
+    "targetScope": "self",
+    "descriptors": [],
+    "saveType": "none",
+    "saveEffect": "none",
+    "saveModifierBonus": 0,
+    "allowsPowerResistance": false,
+    "scalingAbility": "int",
+    "baseDamageDiceCount": 0,
+    "damageDieSides": 6,
+    "baseHealDiceCount": 0,
+    "healDieSides": 12,
+    "baseDurationRounds": 0,
+    "durationPerMlRounds": 10,
+    "modifiers": [],
+    "grantedTags": [
+      "discipline:psychometabolism",
+      "psychic_link"
+    ],
+    "dropHpToNegativeOneOnFailedSave": false,
+    "halvesIncomingMagicOrPsionicDamage": false,
+    "xpCost": 0,
+    "allowExtraXpSpend": false,
+    "restoresSpentXp": false,
+    "augmentation": {
+      "ppPerStep": 5,
+      "damageDicePerStep": 0,
+      "damageFlatPerStep": 0,
+      "healDicePerStep": 0,
+      "modifierValuePerStep": 0,
+      "durationRoundsPerStep": 0,
+      "saveDcBonusPerStep": 0,
+      "grantedPrPerStep": 0,
+      "xpCostPerStep": 0,
+      "summaryText": "For every 5 additional power points you spend, this power grants a +4 enhancement bonus to another ability."
+    },
+    "effectUnits": [],
+    "description": "You forge a psychometabolic affinity with an idealized animal form, thereby boosting one of your ability scores (choose either Strength, Dexterity, Constitution, Intelligence, Wisdom, or Charisma)."
+  }
+}

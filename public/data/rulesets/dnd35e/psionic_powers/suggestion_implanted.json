@@ -1,0 +1,53 @@
+{
+  "suggestion_implanted": {
+    "id": "suggestion_implanted",
+    "name": "Suggestion, Implanted",
+    "sourceOrigin": "non_srd",
+    "discipline": "telepathy",
+    "subdiscipline": "compulsion",
+    "level": 4,
+    "levelByClass": {
+      "psion": 4,
+      "wilder": 4
+    },
+    "basePpCost": 7,
+    "manifestingTime": "standard",
+    "rangeType": "close",
+    "areaShape": "single",
+    "targetScope": "hostile",
+    "descriptors": [
+      "mind_affecting"
+    ],
+    "saveType": "will",
+    "saveEffect": "negates",
+    "allowsPowerResistance": true,
+    "scalingAbility": "int",
+    "baseDamageDiceCount": 0,
+    "damageDieSides": 6,
+    "baseHealDiceCount": 0,
+    "healDieSides": 12,
+    "appliesStatusId": "charmed",
+    "baseDurationRounds": 0,
+    "durationPerMlRounds": 14400,
+    "modifiers": [],
+    "grantedTags": [
+      "psionic_discipline:telepathy",
+      "psionic_subdiscipline:compulsion",
+      "descriptor:mind_affecting",
+      "compulsion:mind_affecting"
+    ],
+    "augmentation": {
+      "ppPerStep": 2,
+      "damageDicePerStep": 0,
+      "damageFlatPerStep": 0,
+      "healDicePerStep": 0,
+      "modifierValuePerStep": 0,
+      "durationRoundsPerStep": 0,
+      "saveDcBonusPerStep": 0,
+      "grantedPrPerStep": 0,
+      "xpCostPerStep": 0,
+      "summaryText": "For every 2 additional power points you spend, this power can affect an additional target. Each additional target must be within 15 feet of another target of the power. All targets must receive the same triggering instru"
+    },
+    "description": "This power is nearly identical to suggestion (PH 285), with a few important differences. When this power is manifested, you implant a telepathic suggestion in the mind of the subject and establish a set of circumstances that trigger the suggestion."
+  }
+}

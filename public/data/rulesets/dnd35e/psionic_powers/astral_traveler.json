@@ -1,0 +1,46 @@
+{
+  "astral_traveler": {
+    "id": "astral_traveler",
+    "name": "Astral Traveler",
+    "sourceOrigin": "srd",
+    "discipline": "psychoportation",
+    "level": 1,
+    "levelByClass": {
+      "psion": 1,
+      "wilder": 1,
+      "psychic_warrior": 1
+    },
+    "basePpCost": 1,
+    "manifestingTime": "full_round",
+    "rangeType": "touch",
+    "areaShape": "single",
+    "targetScope": "ally",
+    "descriptors": [],
+    "saveType": "will",
+    "saveEffect": "negates",
+    "saveModifierBonus": 0,
+    "allowsPowerResistance": true,
+    "scalingAbility": "int",
+    "baseDamageDiceCount": 0,
+    "damageDieSides": 6,
+    "baseHealDiceCount": 0,
+    "healDieSides": 12,
+    "baseDurationRounds": 1,
+    "durationPerMlRounds": 0,
+    "modifiers": [],
+    "grantedTags": [
+      "discipline:psychoportation",
+      "teleportation",
+      "telepathic",
+      "natural_armament",
+      "psychic_link"
+    ],
+    "dropHpToNegativeOneOnFailedSave": false,
+    "halvesIncomingMagicOrPsionicDamage": false,
+    "xpCost": 0,
+    "allowExtraXpSpend": false,
+    "restoresSpentXp": false,
+    "effectUnits": [],
+    "description": "This power allows you or a creature you touch to participate in an astral caravan created through use of the astral caravan power."
+  }
+}

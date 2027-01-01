@@ -1,0 +1,37 @@
+{
+  "hypercognition": {
+    "id": "hypercognition",
+    "name": "Hypercognition",
+    "sourceOrigin": "srd",
+    "discipline": "clairsentience",
+    "level": 8,
+    "levelByClass": {
+      "seer": 8
+    },
+    "basePpCost": 15,
+    "manifestingTime": "free",
+    "rangeType": "personal",
+    "areaShape": "single",
+    "targetScope": "self",
+    "descriptors": [],
+    "saveType": "none",
+    "saveEffect": "none",
+    "allowsPowerResistance": false,
+    "scalingAbility": "int",
+    "baseDurationRounds": 0,
+    "durationPerMlRounds": 0,
+    "modifiers": [
+      {
+        "id": "hypercognition_knowledge",
+        "target": "skill_all",
+        "value": 4,
+        "type": "insight"
+      }
+    ],
+    "grantedTags": [
+      "hypercognition_active",
+      "effect:instant_deduction"
+    ],
+    "description": "You make lightning-fast deductions based on only the slightest clue, pattern, or scrap of memory resident in your mind. You can make reasonable statements about a person, place, or object, seemingly from very little knowledge."
+  }
+}

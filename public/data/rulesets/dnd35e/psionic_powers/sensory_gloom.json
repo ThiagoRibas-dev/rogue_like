@@ -1,0 +1,46 @@
+{
+  "sensory_gloom": {
+    "id": "sensory_gloom",
+    "name": "Sensory Gloom",
+    "sourceOrigin": "non_srd",
+    "discipline": "psychometabolism",
+    "level": 1,
+    "levelByClass": {
+      "lurk": 1
+    },
+    "basePpCost": 1,
+    "manifestingTime": "standard",
+    "rangeType": "close",
+    "areaShape": "single",
+    "targetScope": "hostile",
+    "descriptors": [],
+    "saveType": "fort",
+    "saveEffect": "negates",
+    "allowsPowerResistance": true,
+    "scalingAbility": "int",
+    "baseDamageDiceCount": 0,
+    "damageDieSides": 6,
+    "baseHealDiceCount": 0,
+    "healDieSides": 12,
+    "appliesStatusId": "deafened",
+    "baseDurationRounds": 0,
+    "durationPerMlRounds": 1,
+    "modifiers": [],
+    "grantedTags": [
+      "psionic_discipline:psychometabolism"
+    ],
+    "augmentation": {
+      "ppPerStep": 2,
+      "damageDicePerStep": 0,
+      "damageFlatPerStep": 0,
+      "healDicePerStep": 0,
+      "modifierValuePerStep": 0,
+      "durationRoundsPerStep": 0,
+      "saveDcBonusPerStep": 1,
+      "grantedPrPerStep": 0,
+      "xpCostPerStep": 0,
+      "summaryText": "You can augment this power in one or both of the following ways. - 1\\. For every 2 additional power points you spend, you can affect one additional sense simultaneously. You can affect a total of four senses. - 2\\. For e"
+    },
+    "description": "You override your target’s nervous system and partially shut down one of its senses. You choose which sense to affect when manifesting this power. Each obscured sense has a different effect on the foe. Sight: The target’s vision is hampered."
+  }
+}

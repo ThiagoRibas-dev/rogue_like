@@ -1,0 +1,41 @@
+{
+  "claw_of_energy": {
+    "id": "claw_of_energy",
+    "name": "Claw of Energy",
+    "sourceOrigin": "srd",
+    "discipline": "psychokinesis",
+    "level": 4,
+    "levelByClass": {
+      "psychic_warrior": 4
+    },
+    "basePpCost": 7,
+    "manifestingTime": "standard",
+    "rangeType": "personal",
+    "areaShape": "single",
+    "targetScope": "self",
+    "descriptors": [],
+    "saveType": "none",
+    "saveEffect": "none",
+    "saveModifierBonus": 0,
+    "allowsPowerResistance": false,
+    "scalingAbility": "wis",
+    "baseDamageDiceCount": 0,
+    "damageDieSides": 6,
+    "baseHealDiceCount": 0,
+    "healDieSides": 12,
+    "baseDurationRounds": 0,
+    "durationPerMlRounds": 1,
+    "modifiers": [],
+    "grantedTags": [
+      "discipline:psychokinesis",
+      "natural_armament"
+    ],
+    "dropHpToNegativeOneOnFailedSave": false,
+    "halvesIncomingMagicOrPsionicDamage": false,
+    "xpCost": 0,
+    "allowExtraXpSpend": false,
+    "restoresSpentXp": false,
+    "effectUnits": [],
+    "description": "If you have a claw attack (either from an actual natural weapon or from an effect such as claws of the beast), you can use this power to energize that weapon."
+  }
+}

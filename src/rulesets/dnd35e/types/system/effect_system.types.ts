@@ -817,8 +817,11 @@ export const DnD35PoolActionDescriptorSchema = z.discriminatedUnion('kind', [
   }),
   z.object({
     kind: z.literal('manifest_weapon_action'),
-    subAction: z.enum(['materialize', 'reshape', 'charge_psychic_strike', 'dismiss']).default('materialize'),
-    formId: z.string().optional()
+    subAction: z
+      .enum(['materialize', 'reshape', 'charge_psychic_strike', 'dismiss', 'bladewind', 'knife_to_the_soul'])
+      .default('materialize'),
+    formId: z.string().optional(),
+    abilityTarget: z.enum(['int', 'wis', 'cha']).optional()
   }),
   z.object({
     kind: z.literal('reshape_soulmeld'),

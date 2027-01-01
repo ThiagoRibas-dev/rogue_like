@@ -1,0 +1,55 @@
+{
+  "speak_with_dead_psionic": {
+    "id": "speak_with_dead_psionic",
+    "name": "Speak with Dead, Psionic",
+    "sourceOrigin": "non_srd",
+    "discipline": "clairsentience",
+    "level": 3,
+    "levelByClass": {
+      "death": 3,
+      "lurk": 3
+    },
+    "basePpCost": 5,
+    "manifestingTime": "full_round",
+    "rangeType": "touch",
+    "areaShape": "single",
+    "targetScope": "hostile",
+    "descriptors": [],
+    "saveType": "will",
+    "saveEffect": "negates",
+    "allowsPowerResistance": false,
+    "scalingAbility": "int",
+    "baseDamageDiceCount": 0,
+    "damageDieSides": 6,
+    "baseHealDiceCount": 0,
+    "healDieSides": 12,
+    "baseDurationRounds": 0,
+    "durationPerMlRounds": 10,
+    "modifiers": [],
+    "grantedTags": [
+      "psionic_discipline:clairsentience",
+      "divination:scry_or_query"
+    ],
+    "augmentation": {
+      "ppPerStep": 4,
+      "damageDicePerStep": 0,
+      "damageFlatPerStep": 0,
+      "healDicePerStep": 0,
+      "modifierValuePerStep": 0,
+      "durationRoundsPerStep": 0,
+      "saveDcBonusPerStep": 0,
+      "grantedPrPerStep": 0,
+      "xpCostPerStep": 0,
+      "summaryText": "For every 4 additional power points you spend, you can ask one additional question."
+    },
+    "effectUnits": [
+      {
+        "unitId": "speak_with_dead_psionic_query",
+        "type": "information_query",
+        "targetRole": "primary_target",
+        "queryKind": "creature_lore"
+      }
+    ],
+    "description": "A death knell rings mournfully and a brackish ectoplasm seeps from your fingers, dripping on the corpse you seek to query. The fluid is quickly absorbed into the corpse’s rotting form, and it groans. As speak with dead (PH 281), except as noted here."
+  }
+}

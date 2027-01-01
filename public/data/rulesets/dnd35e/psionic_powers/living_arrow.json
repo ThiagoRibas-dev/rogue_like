@@ -1,0 +1,53 @@
+{
+  "living_arrow": {
+    "id": "living_arrow",
+    "name": "Living Arrow",
+    "sourceOrigin": "non_srd",
+    "discipline": "metacreativity",
+    "level": 5,
+    "levelByClass": {
+      "psychic_warrior": 5
+    },
+    "basePpCost": 9,
+    "manifestingTime": "standard",
+    "rangeType": "touch",
+    "areaShape": "single",
+    "targetScope": "hostile",
+    "descriptors": [],
+    "saveType": "will",
+    "saveEffect": "negates",
+    "saveModifierBonus": 0,
+    "allowsPowerResistance": true,
+    "scalingAbility": "wis",
+    "baseDamageDiceCount": 0,
+    "damageDieSides": 6,
+    "baseHealDiceCount": 0,
+    "healDieSides": 12,
+    "baseDurationRounds": 0,
+    "durationPerMlRounds": 1,
+    "modifiers": [],
+    "grantedTags": [
+      "power:living_arrow",
+      "discipline:metacreativity"
+    ],
+    "dropHpToNegativeOneOnFailedSave": false,
+    "halvesIncomingMagicOrPsionicDamage": false,
+    "xpCost": 0,
+    "allowExtraXpSpend": false,
+    "restoresSpentXp": false,
+    "augmentation": {
+      "ppPerStep": 2,
+      "damageDicePerStep": 0,
+      "damageFlatPerStep": 0,
+      "healDicePerStep": 0,
+      "modifierValuePerStep": 0,
+      "durationRoundsPerStep": 0,
+      "saveDcBonusPerStep": 0,
+      "grantedPrPerStep": 0,
+      "xpCostPerStep": 0,
+      "summaryText": "You can augment this power in one or both of the following ways. - 1. For every additional 3 power points you spend, you can launch an additional living arrow each round (assuming you have multiple attacks per round with"
+    },
+    "effectUnits": [],
+    "description": "When you manifest living arrow, you give a semblance of life to the projectiles you shoot at your foes (often arrows fired from a bow, but crossbow bolts, sling stones, and other projectile weapons are also subject to this power). The power affects the first projectile you fire each round, granting it semisentience and..."
+  }
+}

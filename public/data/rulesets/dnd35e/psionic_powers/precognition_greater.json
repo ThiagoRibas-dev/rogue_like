@@ -1,0 +1,41 @@
+{
+  "precognition_greater": {
+    "id": "precognition_greater",
+    "name": "Precognition, Greater",
+    "sourceOrigin": "non_srd",
+    "discipline": "clairsentience",
+    "level": 6,
+    "levelByClass": {
+      "seer": 6
+    },
+    "basePpCost": 11,
+    "manifestingTime": "full_round",
+    "rangeType": "personal",
+    "areaShape": "single",
+    "targetScope": "self",
+    "descriptors": [],
+    "saveType": "none",
+    "saveEffect": "none",
+    "saveModifierBonus": 0,
+    "allowsPowerResistance": false,
+    "scalingAbility": "int",
+    "baseDamageDiceCount": 0,
+    "damageDieSides": 6,
+    "baseHealDiceCount": 0,
+    "healDieSides": 12,
+    "baseDurationRounds": 0,
+    "durationPerMlRounds": 600,
+    "modifiers": [],
+    "grantedTags": [
+      "power:precognition_greater",
+      "discipline:clairsentience"
+    ],
+    "dropHpToNegativeOneOnFailedSave": false,
+    "halvesIncomingMagicOrPsionicDamage": false,
+    "xpCost": 0,
+    "allowExtraXpSpend": false,
+    "restoresSpentXp": false,
+    "effectUnits": [],
+    "description": "As precognition, except as noted here. You gain a +4 insight bonus instead of a +2 bonus."
+  }
+}

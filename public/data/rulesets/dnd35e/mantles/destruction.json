@@ -1,0 +1,42 @@
+{
+  "destruction": {
+    "id": "destruction",
+    "name": "Destruction",
+    "sourceOrigin": "non_srd",
+    "description": "Unleashes raw kinetic annihilation that shatters armor, stone, and spirit.",
+    "grantedPowerDescription": "While psionically focused, you gain a +2 bonus on melee damage rolls against objects or while expending focus on a smite.",
+    "grantedPowerBundle": {
+      "bundleId": "mantle_power_destruction",
+      "name": "Destruction Mantle Granted Power",
+      "category": "domain_power",
+      "usageMode": "passive",
+      "description": "Grants +2 damage bonus while psionically focused.",
+      "modifiers": [
+        {
+          "id": "destruction_mantle_damage",
+          "target": "damage",
+          "value": 2,
+          "type": "morale",
+          "condition": {
+            "selfTagsAll": ["status:psionically_focused"]
+          }
+        }
+      ],
+      "ruleOverrides": [],
+      "grantedTags": ["mantle:destruction"]
+    },
+    "classSkillsAdded": [],
+    "grantedTags": ["mantle:destruction"],
+    "powersByLevel": {
+      "1": ["dissolving_touch"],
+      "2": ["swarm_of_crystals"],
+      "3": ["energy_burst"],
+      "4": ["telekinetic_thrust"],
+      "5": ["shatter_mind_blank"],
+      "6": ["disintegrate_psionic"],
+      "7": ["energy_wave"],
+      "8": ["ultrablast"],
+      "9": ["tornado_blast"]
+    }
+  }
+}

@@ -1,0 +1,92 @@
+{
+  "ardent": {
+    "id": "ardent",
+    "name": "Ardent",
+    "sourceOrigin": "non_srd",
+    "allowedAlignments": ["LG", "NG", "CG", "LN", "N", "CN", "LE", "NE", "CE"],
+    "isPrestige": false,
+    "maxLevel": 20,
+    "hitDieSides": 6,
+    "skillPointsPerLevel": 2,
+    "classSkills": [
+      "autohypnosis",
+      "concentration",
+      "craft",
+      "diplomacy",
+      "heal",
+      "knowledge_psionics",
+      "knowledge_religion",
+      "profession",
+      "psicraft"
+    ],
+    "castingMode": "none",
+    "castingTradition": "none",
+    "proficiencies": {
+      "weapons": ["simple", "martial"],
+      "armor": ["light", "medium", "heavy"],
+      "shields": ["shields"]
+    },
+    "psionicProfile": {
+      "manifesterListId": "ardent",
+      "governingAbility": "wis",
+      "powerPointsByClassLevel": {
+        "1": 2, "2": 6, "3": 11, "4": 17, "5": 25,
+        "6": 35, "7": 46, "8": 58, "9": 72, "10": 88,
+        "11": 106, "12": 126, "13": 147, "14": 170, "15": 195,
+        "16": 221, "17": 250, "18": 280, "19": 311, "20": 343
+      },
+      "powersKnownByClassLevel": {
+        "1": 2, "2": 3, "3": 4, "4": 5, "5": 6,
+        "6": 7, "7": 8, "8": 9, "9": 10, "10": 11,
+        "11": 12, "12": 13, "13": 14, "14": 15, "15": 16,
+        "16": 17, "17": 18, "18": 19, "19": 20, "20": 21
+      },
+      "maxPowerLevelByClassLevel": {
+        "1": 1, "2": 1, "3": 2, "4": 2, "5": 3,
+        "6": 3, "7": 4, "8": 4, "9": 5, "10": 5,
+        "11": 6, "12": 6, "13": 7, "14": 7, "15": 8,
+        "16": 8, "17": 9, "18": 9, "19": 9, "20": 9
+      },
+      "bonusPowerPointsFromAbility": true,
+      "specialtyDisciplines": [],
+      "usesMantles": true
+    },
+    "featureDetails": {
+      "psionic_mantles": {
+        "id": "psionic_mantles",
+        "name": "Psionic Mantles",
+        "category": "su",
+        "description": "An ardent selects two primary psionic mantles at 1st level and gains additional secondary mantles at 2nd, 5th, 10th, and 15th levels (Complete Psionic p. 5).",
+        "grantedTags": ["feature:psionic_mantles"]
+      },
+      "dominant_ideal": {
+        "id": "dominant_ideal",
+        "name": "Dominant Ideal",
+        "category": "su",
+        "description": "At 10th level, an ardent designates one primary mantle as her dominant ideal, reducing metapsionic PP costs on powers from that mantle."
+      }
+    },
+    "progression": [
+      { "level": 1, "bab": 0, "fortSave": 0, "refSave": 0, "willSave": 2, "features": ["psionic_mantles"] },
+      { "level": 2, "bab": 1, "fortSave": 0, "refSave": 0, "willSave": 3, "features": ["psionic_mantles"] },
+      { "level": 3, "bab": 2, "fortSave": 1, "refSave": 1, "willSave": 3, "features": [] },
+      { "level": 4, "bab": 3, "fortSave": 1, "refSave": 1, "willSave": 4, "features": [] },
+      { "level": 5, "bab": 3, "fortSave": 1, "refSave": 1, "willSave": 4, "features": ["psionic_mantles"] },
+      { "level": 6, "bab": 4, "fortSave": 2, "refSave": 2, "willSave": 5, "features": [] },
+      { "level": 7, "bab": 5, "fortSave": 2, "refSave": 2, "willSave": 5, "features": [] },
+      { "level": 8, "bab": 6, "fortSave": 2, "refSave": 2, "willSave": 6, "features": [] },
+      { "level": 9, "bab": 6, "fortSave": 3, "refSave": 3, "willSave": 6, "features": [] },
+      { "level": 10, "bab": 7, "fortSave": 3, "refSave": 3, "willSave": 7, "features": ["psionic_mantles", "dominant_ideal"] },
+      { "level": 11, "bab": 8, "fortSave": 3, "refSave": 3, "willSave": 7, "features": [] },
+      { "level": 12, "bab": 9, "fortSave": 4, "refSave": 4, "willSave": 8, "features": [] },
+      { "level": 13, "bab": 9, "fortSave": 4, "refSave": 4, "willSave": 8, "features": [] },
+      { "level": 14, "bab": 10, "fortSave": 4, "refSave": 4, "willSave": 9, "features": [] },
+      { "level": 15, "bab": 11, "fortSave": 5, "refSave": 5, "willSave": 9, "features": ["psionic_mantles"] },
+      { "level": 16, "bab": 12, "fortSave": 5, "refSave": 5, "willSave": 10, "features": [] },
+      { "level": 17, "bab": 12, "fortSave": 5, "refSave": 5, "willSave": 10, "features": [] },
+      { "level": 18, "bab": 13, "fortSave": 6, "refSave": 6, "willSave": 11, "features": [] },
+      { "level": 19, "bab": 14, "fortSave": 6, "refSave": 6, "willSave": 11, "features": [] },
+      { "level": 20, "bab": 15, "fortSave": 6, "refSave": 6, "willSave": 12, "features": [] }
+    ]
+  }
+}

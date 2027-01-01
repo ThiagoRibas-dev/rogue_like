@@ -1,0 +1,44 @@
+{
+  "suspend_life": {
+    "id": "suspend_life",
+    "name": "Suspend Life",
+    "sourceOrigin": "non_srd",
+    "discipline": "psychometabolism",
+    "level": 6,
+    "levelByClass": {
+      "psion": 6,
+      "wilder": 6,
+      "psychic_warrior": 6
+    },
+    "basePpCost": 11,
+    "manifestingTime": "standard",
+    "rangeType": "personal",
+    "areaShape": "single",
+    "targetScope": "self",
+    "descriptors": [],
+    "saveType": "none",
+    "saveEffect": "none",
+    "allowsPowerResistance": false,
+    "scalingAbility": "int",
+    "baseDamageDiceCount": 0,
+    "damageDieSides": 6,
+    "baseHealDiceCount": 0,
+    "healDieSides": 12,
+    "baseDurationRounds": 1,
+    "durationPerMlRounds": 0,
+    "modifiers": [
+      {
+        "id": "suspend_life_focus_aura",
+        "target": "fort_save",
+        "value": 3,
+        "type": "insight"
+      }
+    ],
+    "grantedTags": [
+      "psionic_discipline:psychometabolism",
+      "time:suspended_animation",
+      "power_effect:suspend_life"
+    ],
+    "description": "You can place yourself into a trance so deep that you are almost in suspended animation. Even powers that detect life or thought are incapable of determining that you are alive. While you are suspended, you are aware of your surroundings."
+  }
+}

@@ -1,0 +1,41 @@
+{
+  "energy_claw": {
+    "id": "energy_claw",
+    "name": "Energy Claw",
+    "sourceOrigin": "non_srd",
+    "discipline": "metacreativity",
+    "subdiscipline": "creation",
+    "level": 7,
+    "levelByClass": {
+      "psion": 7,
+      "wilder": 7
+    },
+    "basePpCost": 13,
+    "manifestingTime": "standard",
+    "rangeType": "medium",
+    "areaShape": "single",
+    "targetScope": "self",
+    "descriptors": [],
+    "saveType": "none",
+    "saveEffect": "none",
+    "allowsPowerResistance": true,
+    "scalingAbility": "int",
+    "damageDice": "1d6",
+    "damageType": "fire",
+    "baseDamageDiceCount": 1,
+    "damageDieSides": 6,
+    "baseDurationRounds": 0,
+    "durationPerMlRounds": 1,
+    "modifiers": [],
+    "grantedTags": [
+      "effect:variable_energy",
+      "weapon:energy_claw"
+    ],
+    "augmentation": {
+      "ppPerStep": 1,
+      "summaryText": "For every additional power point you spend, the claw gains a +1 bonus on its touch attack and grapple checks. For every 2 power points you spend, the energy damage dealt to a grappled opponent increases by 1d6 points.",
+      "modifierValuePerStep": 1
+    },
+    "description": "You target one opponent within range to be grappled by a Large claw made of energy (cold, electricity, fire, or sonic). An energy claw gets one grapple attack per round. It has a +12 bonus on its touch attack and a grapple check modifier of 17 + your Int modifier."
+  }
+}

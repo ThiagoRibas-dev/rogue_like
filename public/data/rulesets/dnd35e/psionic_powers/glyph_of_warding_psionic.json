@@ -1,0 +1,40 @@
+{
+  "glyph_of_warding_psionic": {
+    "id": "glyph_of_warding_psionic",
+    "name": "Glyph of Warding, Psionic",
+    "sourceOrigin": "non_srd",
+    "discipline": "metacreativity",
+    "level": 3,
+    "levelByClass": {
+      "psion": 3,
+      "wilder": 3
+    },
+    "basePpCost": 5,
+    "manifestingTime": "full_round",
+    "rangeType": "touch",
+    "areaShape": "single",
+    "targetScope": "area_enemies",
+    "descriptors": [],
+    "saveType": "none",
+    "saveEffect": "none",
+    "allowsPowerResistance": true,
+    "scalingAbility": "int",
+    "damageDice": "5d8",
+    "damageType": "untyped",
+    "baseDamageDiceCount": 5,
+    "damageDieSides": 8,
+    "baseDurationRounds": 0,
+    "durationPerMlRounds": 0,
+    "modifiers": [],
+    "grantedTags": [
+      "zone:glyph_of_warding",
+      "effect:trap_ward"
+    ],
+    "augmentation": {
+      "ppPerStep": 2,
+      "summaryText": "For every 2 additional power points you spend, the power deals an additional 1d10 points of damage. For each additional 2d10 points of damage, the power's save DC increases by 1.",
+      "saveDcBonusPerStep": 1
+    },
+    "description": "As glyph of warding (PH 236), except as noted here."
+  }
+}

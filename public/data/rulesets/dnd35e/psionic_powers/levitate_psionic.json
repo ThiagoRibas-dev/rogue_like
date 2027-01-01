@@ -1,0 +1,43 @@
+{
+  "levitate_psionic": {
+    "id": "levitate_psionic",
+    "name": "Levitate, Psionic",
+    "sourceOrigin": "non_srd",
+    "discipline": "psychoportation",
+    "level": 2,
+    "levelByClass": {
+      "nomad": 2,
+      "psion": 2,
+      "wilder": 2,
+      "psychic_warrior": 2
+    },
+    "basePpCost": 3,
+    "manifestingTime": "standard",
+    "rangeType": "personal",
+    "areaShape": "single",
+    "targetScope": "self",
+    "descriptors": [],
+    "saveType": "none",
+    "saveEffect": "none",
+    "saveModifierBonus": 0,
+    "allowsPowerResistance": true,
+    "scalingAbility": "int",
+    "baseDamageDiceCount": 0,
+    "damageDieSides": 6,
+    "baseHealDiceCount": 0,
+    "healDieSides": 12,
+    "baseDurationRounds": 0,
+    "durationPerMlRounds": 100,
+    "modifiers": [],
+    "grantedTags": [
+      "movement:levitate"
+    ],
+    "dropHpToNegativeOneOnFailedSave": false,
+    "halvesIncomingMagicOrPsionicDamage": false,
+    "xpCost": 0,
+    "allowExtraXpSpend": false,
+    "restoresSpentXp": false,
+    "effectUnits": [],
+    "description": "As the levitate spell, except as noted here. Special: When a psion, wilder, or a psychic warrior manifests this power, the target is the manifester (not a willing creature or an object)."
+  }
+}

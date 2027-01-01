@@ -1,0 +1,41 @@
+{
+  "psychic_vampire": {
+    "id": "psychic_vampire",
+    "name": "Psychic Vampire",
+    "sourceOrigin": "non_srd",
+    "discipline": "psychometabolism",
+    "level": 4,
+    "levelByClass": {
+      "egoist": 4,
+      "psychic_warrior": 4
+    },
+    "basePpCost": 7,
+    "manifestingTime": "standard",
+    "rangeType": "touch",
+    "areaShape": "single",
+    "targetScope": "hostile",
+    "descriptors": [],
+    "saveType": "fort",
+    "saveEffect": "negates",
+    "saveModifierBonus": 0,
+    "allowsPowerResistance": true,
+    "scalingAbility": "int",
+    "baseDamageDiceCount": 0,
+    "damageDieSides": 6,
+    "baseHealDiceCount": 0,
+    "healDieSides": 12,
+    "baseDurationRounds": 0,
+    "durationPerMlRounds": 0,
+    "modifiers": [],
+    "grantedTags": [
+      "effect:pp_drain"
+    ],
+    "dropHpToNegativeOneOnFailedSave": false,
+    "halvesIncomingMagicOrPsionicDamage": false,
+    "xpCost": 0,
+    "allowExtraXpSpend": false,
+    "restoresSpentXp": false,
+    "effectUnits": [],
+    "description": "This power shrouds your hand or a natural weapon you possess with darkness that you can use to drain an opponent’s power. If you manifest this power to affect your hand, the next successful melee touch attack you make (if the victim fails its Fortitude save) drains 2 power points from your foe for every manifester leve..."
+  }
+}

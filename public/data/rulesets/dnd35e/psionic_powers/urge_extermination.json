@@ -1,0 +1,60 @@
+{
+  "urge_extermination": {
+    "id": "urge_extermination",
+    "name": "Urge Extermination",
+    "sourceOrigin": "non_srd",
+    "discipline": "telepathy",
+    "subdiscipline": "compulsion",
+    "level": 9,
+    "levelByClass": {
+      "psion": 9,
+      "wilder": 9
+    },
+    "basePpCost": 17,
+    "manifestingTime": "standard",
+    "rangeType": "close",
+    "areaShape": "single",
+    "targetScope": "creature",
+    "descriptors": [
+      "mind_affecting"
+    ],
+    "saveType": "none",
+    "saveEffect": "none",
+    "allowsPowerResistance": true,
+    "scalingAbility": "int",
+    "baseDamageDiceCount": 0,
+    "damageDieSides": 6,
+    "baseHealDiceCount": 0,
+    "healDieSides": 12,
+    "baseDurationRounds": 1,
+    "durationPerMlRounds": 0,
+    "modifiers": [
+      {
+        "id": "urge_extermination_focus_aura",
+        "target": "will_save",
+        "value": 4,
+        "type": "insight"
+      }
+    ],
+    "grantedTags": [
+      "psionic_discipline:telepathy",
+      "psionic_subdiscipline:compulsion",
+      "descriptor:mind_affecting",
+      "compulsion:mind_affecting",
+      "power_effect:urge_extermination"
+    ],
+    "augmentation": {
+      "ppPerStep": 1,
+      "damageDicePerStep": 0,
+      "damageFlatPerStep": 0,
+      "healDicePerStep": 0,
+      "modifierValuePerStep": 0,
+      "durationRoundsPerStep": 0,
+      "saveDcBonusPerStep": 0,
+      "grantedPrPerStep": 0,
+      "xpCostPerStep": 0,
+      "summaryText": "For every additional power point you spend, you can affect a creature with 10 more hit points. For example, if you spend 2 additional power points when manifesting urge extermination, you can affect one living creature w"
+    },
+    "description": "You issue a psychic command that instantly kills one creature of your choice by shutting down its mind. Creatures with more than 90 hit points are unaffected by urge extermination."
+  }
+}

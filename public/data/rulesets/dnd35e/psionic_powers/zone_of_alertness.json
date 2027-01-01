@@ -1,0 +1,56 @@
+{
+  "zone_of_alertness": {
+    "id": "zone_of_alertness",
+    "name": "Zone of Alertness",
+    "sourceOrigin": "non_srd",
+    "discipline": "telepathy",
+    "subdiscipline": "compulsion",
+    "level": 2,
+    "levelByClass": {
+      "lurk": 2,
+      "psion": 2,
+      "wilder": 2
+    },
+    "basePpCost": 3,
+    "manifestingTime": "standard",
+    "rangeType": "fixed_ft",
+    "rangeFt": 10,
+    "areaShape": "single",
+    "targetScope": "hostile",
+    "descriptors": [
+      "mind_affecting"
+    ],
+    "saveType": "will",
+    "saveEffect": "negates",
+    "allowsPowerResistance": true,
+    "scalingAbility": "int",
+    "baseDamageDiceCount": 0,
+    "damageDieSides": 6,
+    "baseHealDiceCount": 0,
+    "healDieSides": 12,
+    "appliesStatusId": "dazed",
+    "baseDurationRounds": 0,
+    "durationPerMlRounds": 10,
+    "modifiers": [],
+    "grantedTags": [
+      "psionic_discipline:telepathy",
+      "psionic_subdiscipline:compulsion",
+      "descriptor:mind_affecting",
+      "field:zone_effect",
+      "power_effect:zone_of_alertness"
+    ],
+    "augmentation": {
+      "ppPerStep": 2,
+      "damageDicePerStep": 0,
+      "damageFlatPerStep": 0,
+      "healDicePerStep": 0,
+      "modifierValuePerStep": 0,
+      "durationRoundsPerStep": 0,
+      "saveDcBonusPerStep": 0,
+      "grantedPrPerStep": 0,
+      "xpCostPerStep": 0,
+      "summaryText": "You can augment this power in one or more of the following ways. - 1\\. If you spend 4 additional power points, you can increase the duration of this power to 10 minutes per level. - 2\\. If you spend 6 additional power po"
+    },
+    "description": "If you or any ally within 10 feet of you is aware of a particular danger, you all are. If one person included in this power is not flat-footed, none of you are. You and the allies you select gain a bonus on Spot and Listen checks equal to the number of linked allies in range."
+  }
+}

@@ -1,0 +1,38 @@
+{
+  "protection_from_good_psionic": {
+    "id": "protection_from_good_psionic",
+    "name": "Protection from Good, Psionic",
+    "sourceOrigin": "non_srd",
+    "discipline": "telepathy",
+    "level": 1,
+    "levelByClass": {},
+    "basePpCost": 1,
+    "manifestingTime": "standard",
+    "rangeType": "close",
+    "areaShape": "single",
+    "targetScope": "creature",
+    "descriptors": [],
+    "saveType": "none",
+    "saveEffect": "none",
+    "saveModifierBonus": 0,
+    "allowsPowerResistance": false,
+    "scalingAbility": "int",
+    "baseDamageDiceCount": 0,
+    "damageDieSides": 6,
+    "baseHealDiceCount": 0,
+    "healDieSides": 12,
+    "baseDurationRounds": 1,
+    "durationPerMlRounds": 0,
+    "modifiers": [],
+    "grantedTags": [
+      "ward:alignment_hedge"
+    ],
+    "dropHpToNegativeOneOnFailedSave": false,
+    "halvesIncomingMagicOrPsionicDamage": false,
+    "xpCost": 0,
+    "allowExtraXpSpend": false,
+    "restoresSpentXp": false,
+    "effectUnits": [],
+    "description": "As psionic protection from evil (see above), except as noted here."
+  }
+}

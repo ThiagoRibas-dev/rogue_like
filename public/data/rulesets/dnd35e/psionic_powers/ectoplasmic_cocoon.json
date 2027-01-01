@@ -1,0 +1,36 @@
+{
+  "ectoplasmic_cocoon": {
+    "id": "ectoplasmic_cocoon",
+    "name": "Ectoplasmic Cocoon",
+    "sourceOrigin": "srd",
+    "discipline": "metacreativity",
+    "level": 3,
+    "levelByClass": {
+      "shaper": 3
+    },
+    "basePpCost": 5,
+    "manifestingTime": "standard",
+    "rangeType": "medium",
+    "areaShape": "single",
+    "targetScope": "hostile",
+    "descriptors": [],
+    "saveType": "ref",
+    "saveEffect": "negates",
+    "allowsPowerResistance": false,
+    "scalingAbility": "int",
+    "appliesStatusId": "helpless",
+    "baseDurationRounds": 0,
+    "durationPerMlRounds": 1,
+    "modifiers": [],
+    "grantedTags": [
+      "status:entangled",
+      "effect:ectoplasmic_cocoon"
+    ],
+    "augmentation": {
+      "ppPerStep": 2,
+      "summaryText": "You can augment this power in one or both of the following ways. 1\\. For every 2 additional power points you spend, this power's save DC increases by 1. 2\\. For every 2 additional power points you spend, this power can affect a target one size category larger.",
+      "saveDcBonusPerStep": 1
+    },
+    "description": "You draw writhing strands of ectoplasm from the Astral Plane that wrap up the subject like a mummy. The subject can still breathe but is otherwise helpless, unable to see outside the cocoon, speak, or take any physical actions."
+  }
+}

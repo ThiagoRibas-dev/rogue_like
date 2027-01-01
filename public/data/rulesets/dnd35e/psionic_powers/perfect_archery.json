@@ -1,0 +1,53 @@
+{
+  "perfect_archery": {
+    "id": "perfect_archery",
+    "name": "Perfect Archery",
+    "sourceOrigin": "non_srd",
+    "discipline": "clairsentience",
+    "level": 3,
+    "levelByClass": {
+      "psychic_warrior": 3
+    },
+    "basePpCost": 5,
+    "manifestingTime": "swift",
+    "rangeType": "personal",
+    "areaShape": "single",
+    "targetScope": "self",
+    "descriptors": [],
+    "saveType": "none",
+    "saveEffect": "none",
+    "saveModifierBonus": 0,
+    "allowsPowerResistance": false,
+    "scalingAbility": "wis",
+    "baseDamageDiceCount": 0,
+    "damageDieSides": 6,
+    "baseHealDiceCount": 0,
+    "healDieSides": 12,
+    "baseDurationRounds": 0,
+    "durationPerMlRounds": 1,
+    "modifiers": [],
+    "grantedTags": [
+      "power:perfect_archery",
+      "discipline:clairsentience"
+    ],
+    "dropHpToNegativeOneOnFailedSave": false,
+    "halvesIncomingMagicOrPsionicDamage": false,
+    "xpCost": 0,
+    "allowExtraXpSpend": false,
+    "restoresSpentXp": false,
+    "augmentation": {
+      "ppPerStep": 1,
+      "damageDicePerStep": 0,
+      "damageFlatPerStep": 0,
+      "healDicePerStep": 0,
+      "modifierValuePerStep": 0,
+      "durationRoundsPerStep": 1,
+      "saveDcBonusPerStep": 0,
+      "grantedPrPerStep": 0,
+      "xpCostPerStep": 0,
+      "summaryText": "For every additional power point you spend, this power�s duration increases by 1 round."
+    },
+    "effectUnits": [],
+    "description": "While this power is manifested, you do not provoke attacks of opportunity for firing ranged weapons."
+  }
+}

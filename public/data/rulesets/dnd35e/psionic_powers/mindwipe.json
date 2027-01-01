@@ -1,0 +1,57 @@
+{
+  "mindwipe": {
+    "id": "mindwipe",
+    "name": "Mindwipe",
+    "sourceOrigin": "non_srd",
+    "discipline": "telepathy",
+    "level": 4,
+    "levelByClass": {
+      "psion": 4,
+      "wilder": 4
+    },
+    "basePpCost": 7,
+    "manifestingTime": "standard",
+    "rangeType": "close",
+    "areaShape": "single",
+    "targetScope": "hostile",
+    "descriptors": [
+      "mind_affecting"
+    ],
+    "saveType": "fort",
+    "saveEffect": "negates",
+    "saveModifierBonus": 0,
+    "allowsPowerResistance": true,
+    "scalingAbility": "int",
+    "baseDamageDiceCount": 0,
+    "damageDieSides": 6,
+    "baseHealDiceCount": 0,
+    "healDieSides": 12,
+    "baseDurationRounds": 0,
+    "durationPerMlRounds": 0,
+    "modifiers": [],
+    "grantedTags": [
+      "power:mindwipe",
+      "discipline:telepathy",
+      "descriptor:mind_affecting"
+    ],
+    "dropHpToNegativeOneOnFailedSave": false,
+    "halvesIncomingMagicOrPsionicDamage": false,
+    "xpCost": 0,
+    "allowExtraXpSpend": false,
+    "restoresSpentXp": false,
+    "augmentation": {
+      "ppPerStep": 2,
+      "damageDicePerStep": 0,
+      "damageFlatPerStep": 0,
+      "healDicePerStep": 0,
+      "modifierValuePerStep": 0,
+      "durationRoundsPerStep": 0,
+      "saveDcBonusPerStep": 1,
+      "grantedPrPerStep": 0,
+      "xpCostPerStep": 0,
+      "summaryText": "You can manifest this power in one or both of the following ways. 1. For every 2 additional power points you spend, this power’s save DC increases by 1. 2. For every 3 additional power points you spend, this power bestow"
+    },
+    "effectUnits": [],
+    "description": "You partially wipe your victim’s mind of past experiences, bestowing two negative levels upon it. If the subject has at least as many negative levels as Hit Dice, it dies. For each negative level it gains, a psionic creature loses knowledge of one power from its highest available level, and a number of power points fro..."
+  }
+}

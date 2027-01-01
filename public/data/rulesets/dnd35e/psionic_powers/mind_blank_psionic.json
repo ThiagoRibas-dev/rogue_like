@@ -1,0 +1,45 @@
+{
+  "mind_blank_psionic": {
+    "id": "mind_blank_psionic",
+    "name": "Mind Blank, Psionic",
+    "sourceOrigin": "non_srd",
+    "discipline": "telepathy",
+    "level": 8,
+    "levelByClass": {
+      "psion": 8,
+      "wilder": 8
+    },
+    "basePpCost": 15,
+    "manifestingTime": "standard",
+    "rangeType": "close",
+    "areaShape": "single",
+    "targetScope": "ally",
+    "descriptors": [
+      "mind_affecting"
+    ],
+    "saveType": "will",
+    "saveEffect": "negates",
+    "saveModifierBonus": 0,
+    "allowsPowerResistance": true,
+    "scalingAbility": "int",
+    "baseDamageDiceCount": 0,
+    "damageDieSides": 6,
+    "baseHealDiceCount": 0,
+    "healDieSides": 12,
+    "baseDurationRounds": 1,
+    "durationPerMlRounds": 0,
+    "modifiers": [],
+    "grantedTags": [
+      "power:mind_blank_psionic",
+      "discipline:telepathy",
+      "descriptor:mind_affecting"
+    ],
+    "dropHpToNegativeOneOnFailedSave": false,
+    "halvesIncomingMagicOrPsionicDamage": false,
+    "xpCost": 0,
+    "allowExtraXpSpend": false,
+    "restoresSpentXp": false,
+    "effectUnits": [],
+    "description": "The subject is protected from all devices, powers, and spells that detect, influence, or read emotions or thoughts. This power protects against powers with the mind-affecting or scrying descriptors. Psionic mind blank even foils bend reality, limited wish, miracle, reality revision, and wish when they are used in such"
+  }
+}

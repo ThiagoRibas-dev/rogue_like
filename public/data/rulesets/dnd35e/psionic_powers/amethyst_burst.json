@@ -1,0 +1,60 @@
+{
+  "amethyst_burst": {
+    "id": "amethyst_burst",
+    "name": "AMETHYST BURST",
+    "sourceOrigin": "non_srd",
+    "discipline": "metacreativity",
+    "subdiscipline": "creation",
+    "level": 2,
+    "levelByClass": {
+      "psion": 2,
+      "wilder": 2
+    },
+    "basePpCost": 3,
+    "manifestingTime": "standard",
+    "rangeType": "close",
+    "areaShape": "burst_self",
+    "areaRadiusFt": 20,
+    "targetScope": "area_all",
+    "descriptors": [
+      "force"
+    ],
+    "saveType": "ref",
+    "saveEffect": "half",
+    "saveModifierBonus": 0,
+    "allowsPowerResistance": false,
+    "scalingAbility": "int",
+    "damageType": "force",
+    "baseDamageDiceCount": 2,
+    "damageDieSides": 6,
+    "baseHealDiceCount": 0,
+    "healDieSides": 12,
+    "baseDurationRounds": 1,
+    "durationPerMlRounds": 0,
+    "modifiers": [],
+    "grantedTags": [
+      "discipline:metacreativity",
+      "descriptor:force",
+      "aerial"
+    ],
+    "dropHpToNegativeOneOnFailedSave": false,
+    "halvesIncomingMagicOrPsionicDamage": false,
+    "xpCost": 0,
+    "allowExtraXpSpend": false,
+    "restoresSpentXp": false,
+    "augmentation": {
+      "ppPerStep": 2,
+      "damageDicePerStep": 1,
+      "damageFlatPerStep": 0,
+      "healDicePerStep": 0,
+      "modifierValuePerStep": 0,
+      "durationRoundsPerStep": 0,
+      "saveDcBonusPerStep": 1,
+      "grantedPrPerStep": 0,
+      "xpCostPerStep": 0,
+      "summaryText": "For every 2 additional power points you spend, this power’s damage increases by 1d6 points, and the power’s save DC increases by 1."
+    },
+    "effectUnits": [],
+    "description": "You form a mole of psionic energy in your chest, wrapping lairs of crystalline ectoplasm around it."
+  }
+}

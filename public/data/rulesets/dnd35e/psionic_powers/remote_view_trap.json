@@ -1,0 +1,49 @@
+{
+  "remote_view_trap": {
+    "id": "remote_view_trap",
+    "name": "Remote View Trap",
+    "sourceOrigin": "non_srd",
+    "discipline": "clairsentience",
+    "level": 6,
+    "levelByClass": {
+      "psion": 6,
+      "wilder": 6
+    },
+    "basePpCost": 11,
+    "manifestingTime": "standard",
+    "rangeType": "personal",
+    "areaShape": "single",
+    "targetScope": "self",
+    "descriptors": [
+      "electricity"
+    ],
+    "saveType": "will",
+    "saveEffect": "half",
+    "allowsPowerResistance": false,
+    "scalingAbility": "int",
+    "damageDice": "8d6",
+    "damageType": "electricity",
+    "baseDamageDiceCount": 8,
+    "damageDieSides": 6,
+    "baseHealDiceCount": 0,
+    "healDieSides": 12,
+    "appliesStatusId": "invisible",
+    "baseDurationRounds": 0,
+    "durationPerMlRounds": 600,
+    "modifiers": [],
+    "grantedTags": [
+      "psionic_discipline:clairsentience",
+      "descriptor:electricity",
+      "divination:scry_or_query"
+    ],
+    "effectUnits": [
+      {
+        "unitId": "remote_view_trap_query",
+        "type": "information_query",
+        "targetRole": "primary_target",
+        "queryKind": "remote_perception"
+      }
+    ],
+    "description": "When others use [clairvoyant sense](powersAllCore.html#clairvoyant-sense), [remote viewing](powersAllCore.html#remote-viewing), or other means of scrying you from afar, your prepared trap gives them a nasty surprise. If the scryer fails its saving throw, you are undetected."
+  }
+}

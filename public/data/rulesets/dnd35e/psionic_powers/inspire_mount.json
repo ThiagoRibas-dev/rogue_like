@@ -1,0 +1,53 @@
+{
+  "inspire_mount": {
+    "id": "inspire_mount",
+    "name": "Inspire Mount",
+    "sourceOrigin": "non_srd",
+    "discipline": "psychometabolism",
+    "level": 1,
+    "levelByClass": {
+      "psychic_warrior": 1
+    },
+    "basePpCost": 1,
+    "manifestingTime": "standard",
+    "rangeType": "touch",
+    "areaShape": "single",
+    "targetScope": "ally",
+    "descriptors": [],
+    "saveType": "will",
+    "saveEffect": "negates",
+    "saveModifierBonus": 0,
+    "allowsPowerResistance": true,
+    "scalingAbility": "wis",
+    "baseDamageDiceCount": 0,
+    "damageDieSides": 6,
+    "baseHealDiceCount": 0,
+    "healDieSides": 12,
+    "baseDurationRounds": 0,
+    "durationPerMlRounds": 10,
+    "modifiers": [],
+    "grantedTags": [
+      "power:inspire_mount",
+      "discipline:psychometabolism"
+    ],
+    "dropHpToNegativeOneOnFailedSave": false,
+    "halvesIncomingMagicOrPsionicDamage": false,
+    "xpCost": 0,
+    "allowExtraXpSpend": false,
+    "restoresSpentXp": false,
+    "augmentation": {
+      "ppPerStep": 1,
+      "damageDicePerStep": 0,
+      "damageFlatPerStep": 0,
+      "healDicePerStep": 0,
+      "modifierValuePerStep": 0,
+      "durationRoundsPerStep": 0,
+      "saveDcBonusPerStep": 0,
+      "grantedPrPerStep": 0,
+      "xpCostPerStep": 0,
+      "summaryText": "You can augment this power in one or both of the following ways. - 1. If you spend 6 additional power points, you can manifest this power as an immediate action. - 2. If you spend 6 additional power points, you can incre"
+    },
+    "effectUnits": [],
+    "description": "Your mount is enveloped in a golden radiance as you infuse it with strength, stamina, and speed. While your mount enjoys the benefit of this power, its speed increases by 20 feet. Furthermore, you can make a Ride check to negate a hit on your mount as though you had theMounted Combat feat. If you already possess this f..."
+  }
+}

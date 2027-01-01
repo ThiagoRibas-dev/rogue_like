@@ -1,0 +1,59 @@
+{
+  "daze_psionic": {
+    "id": "daze_psionic",
+    "name": "Daze, Psionic",
+    "sourceOrigin": "srd",
+    "discipline": "telepathy",
+    "subdiscipline": "compulsion",
+    "level": 1,
+    "levelByClass": {
+      "psion": 1,
+      "wilder": 1
+    },
+    "basePpCost": 1,
+    "manifestingTime": "standard",
+    "rangeType": "close",
+    "areaShape": "single",
+    "targetScope": "hostile",
+    "descriptors": [
+      "mind-affecting"
+    ],
+    "saveType": "will",
+    "saveEffect": "negates",
+    "saveModifierBonus": 0,
+    "allowsPowerResistance": true,
+    "scalingAbility": "int",
+    "baseDamageDiceCount": 0,
+    "damageDieSides": 6,
+    "baseHealDiceCount": 0,
+    "healDieSides": 12,
+    "appliesStatusId": "dazed",
+    "baseDurationRounds": 1,
+    "durationPerMlRounds": 0,
+    "modifiers": [],
+    "grantedTags": [
+      "discipline:telepathy",
+      "descriptor:mind-affecting",
+      "telepathic"
+    ],
+    "dropHpToNegativeOneOnFailedSave": false,
+    "halvesIncomingMagicOrPsionicDamage": false,
+    "xpCost": 0,
+    "allowExtraXpSpend": false,
+    "restoresSpentXp": false,
+    "augmentation": {
+      "ppPerStep": 1,
+      "damageDicePerStep": 0,
+      "damageFlatPerStep": 0,
+      "healDicePerStep": 0,
+      "modifierValuePerStep": 0,
+      "durationRoundsPerStep": 0,
+      "saveDcBonusPerStep": 0,
+      "grantedPrPerStep": 0,
+      "xpCostPerStep": 0,
+      "summaryText": "For every additional power point you spend, this power can affect a target that has Hit Dice equal to 4 + the additional points."
+    },
+    "effectUnits": [],
+    "description": "As the daze spell, except as noted here."
+  }
+}

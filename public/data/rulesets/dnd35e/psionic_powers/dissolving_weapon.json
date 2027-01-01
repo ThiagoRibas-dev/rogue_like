@@ -1,0 +1,36 @@
+{
+  "dissolving_weapon": {
+    "id": "dissolving_weapon",
+    "name": "Dissolving Weapon",
+    "sourceOrigin": "srd",
+    "discipline": "psychometabolism",
+    "level": 2,
+    "levelByClass": {
+      "psychic_warrior": 2
+    },
+    "basePpCost": 3,
+    "manifestingTime": "standard",
+    "rangeType": "personal",
+    "areaShape": "single",
+    "targetScope": "self",
+    "descriptors": [
+      "acid"
+    ],
+    "saveType": "none",
+    "saveEffect": "none",
+    "allowsPowerResistance": false,
+    "scalingAbility": "wis",
+    "damageDice": "4d6",
+    "damageType": "acid",
+    "baseDamageDiceCount": 4,
+    "damageDieSides": 6,
+    "baseDurationRounds": 0,
+    "durationPerMlRounds": 0,
+    "modifiers": [],
+    "grantedTags": [
+      "weapon_acid_coat",
+      "dissolving_weapon_active"
+    ],
+    "description": "As dissolving touch, except your weapon is charged with acid until you make a successful attack."
+  }
+}

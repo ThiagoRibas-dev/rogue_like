@@ -1,0 +1,35 @@
+{
+  "far_hand": {
+    "id": "far_hand",
+    "name": "Far Hand",
+    "sourceOrigin": "srd",
+    "discipline": "psychokinesis",
+    "level": 1,
+    "levelByClass": {
+      "psion": 1,
+      "wilder": 1
+    },
+    "basePpCost": 1,
+    "manifestingTime": "standard",
+    "rangeType": "close",
+    "areaShape": "single",
+    "targetScope": "creature",
+    "descriptors": [],
+    "saveType": "none",
+    "saveEffect": "none",
+    "allowsPowerResistance": false,
+    "scalingAbility": "int",
+    "baseDurationRounds": 10,
+    "durationPerMlRounds": 0,
+    "modifiers": [],
+    "grantedTags": [
+      "effect:telekinesis_minor",
+      "utility:remote_manipulate"
+    ],
+    "augmentation": {
+      "ppPerStep": 2,
+      "summaryText": "You can augment this power in one or both of the following ways. 1\\. For every 2 additional power points you spend, this power's range increases by 5 feet. 2\\. For every additional power point you spend, the weight limit of the target increases by 2 pounds."
+    },
+    "description": "You can mentally lift and move an object at will from a distance. As a move action, you can propel the object as far as 15 feet in any direction, though the power ends if the distance between you and the object exceeds the power's range."
+  }
+}

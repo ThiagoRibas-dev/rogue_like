@@ -1,0 +1,44 @@
+{
+  "teleportation_circle_psionic": {
+    "id": "teleportation_circle_psionic",
+    "name": "Teleportation Circle, Psionic",
+    "sourceOrigin": "non_srd",
+    "discipline": "psychoportation",
+    "subdiscipline": "teleportation",
+    "level": 9,
+    "levelByClass": {
+      "nomad": 9
+    },
+    "basePpCost": 17,
+    "manifestingTime": "full_round",
+    "rangeType": "personal",
+    "areaShape": "single",
+    "targetScope": "self",
+    "descriptors": [],
+    "saveType": "none",
+    "saveEffect": "none",
+    "allowsPowerResistance": true,
+    "scalingAbility": "int",
+    "baseDamageDiceCount": 0,
+    "damageDieSides": 6,
+    "baseHealDiceCount": 0,
+    "healDieSides": 12,
+    "baseDurationRounds": 0,
+    "durationPerMlRounds": 100,
+    "modifiers": [],
+    "grantedTags": [
+      "psionic_discipline:psychoportation",
+      "psionic_subdiscipline:teleportation",
+      "movement:teleport"
+    ],
+    "effectUnits": [
+      {
+        "unitId": "teleportation_circle_psionic_transit",
+        "type": "planar_transit",
+        "targetRole": "primary_target",
+        "transitKind": "long_range_teleport"
+      }
+    ],
+    "description": "As the teleportation circle spell, except as noted here."
+  }
+}

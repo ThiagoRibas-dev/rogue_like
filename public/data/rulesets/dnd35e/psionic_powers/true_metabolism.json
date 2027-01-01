@@ -1,0 +1,42 @@
+{
+  "true_metabolism": {
+    "id": "true_metabolism",
+    "name": "True Metabolism",
+    "sourceOrigin": "non_srd",
+    "discipline": "psychometabolism",
+    "level": 8,
+    "levelByClass": {
+      "psion": 8,
+      "wilder": 8
+    },
+    "basePpCost": 15,
+    "manifestingTime": "full_round",
+    "rangeType": "personal",
+    "areaShape": "single",
+    "targetScope": "self",
+    "descriptors": [],
+    "saveType": "none",
+    "saveEffect": "none",
+    "allowsPowerResistance": false,
+    "scalingAbility": "int",
+    "baseDamageDiceCount": 0,
+    "damageDieSides": 6,
+    "baseHealDiceCount": 0,
+    "healDieSides": 12,
+    "baseDurationRounds": 0,
+    "durationPerMlRounds": 10,
+    "modifiers": [
+      {
+        "id": "true_metabolism_regen",
+        "target": "fast_healing",
+        "value": 10,
+        "type": "untyped"
+      }
+    ],
+    "grantedTags": [
+      "psionic_discipline:psychometabolism",
+      "healing:regeneration"
+    ],
+    "description": "You are difficult to kill while this power persists. You automatically heal damage at the rate of 10 hit points per round. This power is not effective against damage from starvation, thirst, or suffocation."
+  }
+}

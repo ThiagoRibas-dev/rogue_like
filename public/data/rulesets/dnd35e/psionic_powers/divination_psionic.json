@@ -1,0 +1,31 @@
+{
+  "divination_psionic": {
+    "id": "divination_psionic",
+    "name": "Divination, Psionic",
+    "sourceOrigin": "srd",
+    "discipline": "clairsentience",
+    "level": 4,
+    "levelByClass": {
+      "psion": 4,
+      "wilder": 4
+    },
+    "basePpCost": 7,
+    "manifestingTime": "full_round",
+    "rangeType": "personal",
+    "areaShape": "single",
+    "targetScope": "self",
+    "descriptors": [],
+    "saveType": "none",
+    "saveEffect": "none",
+    "allowsPowerResistance": false,
+    "scalingAbility": "int",
+    "baseDurationRounds": 0,
+    "durationPerMlRounds": 0,
+    "modifiers": [],
+    "grantedTags": [
+      "effect:divination",
+      "trait:future_insight"
+    ],
+    "description": "As the divination spell, except as noted here."
+  }
+}

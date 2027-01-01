@@ -1,0 +1,60 @@
+{
+  "disable": {
+    "id": "disable",
+    "name": "Disable",
+    "sourceOrigin": "srd",
+    "discipline": "telepathy",
+    "subdiscipline": "compulsion",
+    "level": 1,
+    "levelByClass": {
+      "psion": 1,
+      "wilder": 1
+    },
+    "basePpCost": 1,
+    "manifestingTime": "standard",
+    "rangeType": "fixed_ft",
+    "rangeFt": 20,
+    "areaShape": "cone",
+    "targetScope": "area_all",
+    "descriptors": [
+      "mind-affecting"
+    ],
+    "saveType": "will",
+    "saveEffect": "negates",
+    "saveModifierBonus": 0,
+    "allowsPowerResistance": true,
+    "scalingAbility": "int",
+    "baseDamageDiceCount": 0,
+    "damageDieSides": 6,
+    "baseHealDiceCount": 0,
+    "healDieSides": 12,
+    "appliesStatusId": "helpless",
+    "baseDurationRounds": 0,
+    "durationPerMlRounds": 10,
+    "modifiers": [],
+    "grantedTags": [
+      "discipline:telepathy",
+      "descriptor:mind-affecting",
+      "telepathic"
+    ],
+    "dropHpToNegativeOneOnFailedSave": false,
+    "halvesIncomingMagicOrPsionicDamage": false,
+    "xpCost": 0,
+    "allowExtraXpSpend": false,
+    "restoresSpentXp": false,
+    "augmentation": {
+      "ppPerStep": 2,
+      "damageDicePerStep": 0,
+      "damageFlatPerStep": 0,
+      "healDicePerStep": 0,
+      "modifierValuePerStep": 0,
+      "durationRoundsPerStep": 0,
+      "saveDcBonusPerStep": 1,
+      "grantedPrPerStep": 0,
+      "xpCostPerStep": 0,
+      "summaryText": "For every 2 additional power points you spend, this power’s range increases by 5 feet and its save DC increases by 1. In addition, for every additional power point you spend to increase the range and the save DC, this power can affect targe"
+    },
+    "effectUnits": [],
+    "description": "You broadcast a mental compulsion that convinces one or more creatures of 4 Hit Dice or less that they are disabled."
+  }
+}

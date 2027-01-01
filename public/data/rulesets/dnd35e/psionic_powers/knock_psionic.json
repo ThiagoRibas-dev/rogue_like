@@ -1,0 +1,42 @@
+{
+  "knock_psionic": {
+    "id": "knock_psionic",
+    "name": "Knock, Psionic",
+    "sourceOrigin": "non_srd",
+    "discipline": "psychoportation",
+    "level": 2,
+    "levelByClass": {
+      "psion": 2,
+      "wilder": 2
+    },
+    "basePpCost": 3,
+    "manifestingTime": "standard",
+    "rangeType": "medium",
+    "areaShape": "single",
+    "targetScope": "creature",
+    "descriptors": [],
+    "saveType": "none",
+    "saveEffect": "none",
+    "saveModifierBonus": 0,
+    "allowsPowerResistance": false,
+    "scalingAbility": "int",
+    "baseDamageDiceCount": 0,
+    "damageDieSides": 6,
+    "baseHealDiceCount": 0,
+    "healDieSides": 12,
+    "baseDurationRounds": 0,
+    "durationPerMlRounds": 0,
+    "modifiers": [],
+    "grantedTags": [
+      "power:knock_psionic",
+      "discipline:psychoportation"
+    ],
+    "dropHpToNegativeOneOnFailedSave": false,
+    "halvesIncomingMagicOrPsionicDamage": false,
+    "xpCost": 0,
+    "allowExtraXpSpend": false,
+    "restoresSpentXp": false,
+    "effectUnits": [],
+    "description": "As the knock spell, except as noted here."
+  }
+}

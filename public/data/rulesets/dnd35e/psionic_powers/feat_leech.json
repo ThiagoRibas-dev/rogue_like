@@ -1,0 +1,37 @@
+{
+  "feat_leech": {
+    "id": "feat_leech",
+    "name": "Feat Leech",
+    "sourceOrigin": "srd",
+    "discipline": "clairsentience",
+    "level": 2,
+    "levelByClass": {
+      "psion": 2,
+      "wilder": 2,
+      "psychic_warrior": 2
+    },
+    "basePpCost": 3,
+    "manifestingTime": "standard",
+    "rangeType": "touch",
+    "areaShape": "single",
+    "targetScope": "hostile",
+    "descriptors": [],
+    "saveType": "will",
+    "saveEffect": "negates",
+    "allowsPowerResistance": true,
+    "scalingAbility": "int",
+    "baseDurationRounds": 10,
+    "durationPerMlRounds": 0,
+    "modifiers": [],
+    "grantedTags": [
+      "effect:feat_leech",
+      "effect:borrow_psionic_feat"
+    ],
+    "augmentation": {
+      "ppPerStep": 2,
+      "summaryText": "For every 2 additional power points you spend, this power's save DC increases by 1.",
+      "saveDcBonusPerStep": 1
+    },
+    "description": "You can use another's psionic or metapsionic feats for yourself. You make a melee touch attack against a target."
+  }
+}

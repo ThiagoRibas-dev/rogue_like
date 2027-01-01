@@ -1,0 +1,42 @@
+{
+  "matter_manipulation": {
+    "id": "matter_manipulation",
+    "name": "Matter Manipulation",
+    "sourceOrigin": "non_srd",
+    "discipline": "metacreativity",
+    "level": 8,
+    "levelByClass": {
+      "psion": 8,
+      "wilder": 8
+    },
+    "basePpCost": 15,
+    "manifestingTime": "standard",
+    "rangeType": "close",
+    "areaShape": "single",
+    "targetScope": "creature",
+    "descriptors": [],
+    "saveType": "none",
+    "saveEffect": "none",
+    "saveModifierBonus": 0,
+    "allowsPowerResistance": true,
+    "scalingAbility": "int",
+    "baseDamageDiceCount": 0,
+    "damageDieSides": 6,
+    "baseHealDiceCount": 0,
+    "healDieSides": 12,
+    "baseDurationRounds": 0,
+    "durationPerMlRounds": 0,
+    "modifiers": [],
+    "grantedTags": [
+      "power:matter_manipulation",
+      "discipline:metacreativity"
+    ],
+    "dropHpToNegativeOneOnFailedSave": false,
+    "halvesIncomingMagicOrPsionicDamage": false,
+    "xpCost": 250,
+    "allowExtraXpSpend": false,
+    "restoresSpentXp": false,
+    "effectUnits": [],
+    "description": ""
+  }
+}

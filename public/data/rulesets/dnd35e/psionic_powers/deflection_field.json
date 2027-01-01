@@ -1,0 +1,53 @@
+{
+  "deflection_field": {
+    "id": "deflection_field",
+    "name": "DEFLECTION FIELD",
+    "sourceOrigin": "non_srd",
+    "discipline": "psychokinesis",
+    "level": 1,
+    "levelByClass": {
+      "psion": 1,
+      "wilder": 1,
+      "psychic_warrior": 1
+    },
+    "basePpCost": 1,
+    "manifestingTime": "swift",
+    "rangeType": "personal",
+    "areaShape": "single",
+    "targetScope": "self",
+    "descriptors": [
+      "force"
+    ],
+    "saveType": "none",
+    "saveEffect": "none",
+    "saveModifierBonus": 0,
+    "allowsPowerResistance": false,
+    "scalingAbility": "int",
+    "baseDamageDiceCount": 0,
+    "damageDieSides": 6,
+    "baseHealDiceCount": 0,
+    "healDieSides": 12,
+    "baseDurationRounds": 0,
+    "durationPerMlRounds": 10,
+    "modifiers": [
+      {
+        "id": "ac_bonus_0",
+        "target": "ac",
+        "value": 4,
+        "type": "deflection"
+      }
+    ],
+    "grantedTags": [
+      "discipline:psychokinesis",
+      "descriptor:force",
+      "natural_armament"
+    ],
+    "dropHpToNegativeOneOnFailedSave": false,
+    "halvesIncomingMagicOrPsionicDamage": false,
+    "xpCost": 0,
+    "allowExtraXpSpend": false,
+    "restoresSpentXp": false,
+    "effectUnits": [],
+    "description": "A shimmering band of energy hums as it spins and twirls, protecting you from each incoming attack."
+  }
+}

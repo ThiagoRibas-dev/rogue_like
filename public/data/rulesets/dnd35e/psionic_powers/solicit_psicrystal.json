@@ -1,0 +1,55 @@
+{
+  "solicit_psicrystal": {
+    "id": "solicit_psicrystal",
+    "name": "Solicit Psicrystal",
+    "sourceOrigin": "non_srd",
+    "discipline": "telepathy",
+    "level": 3,
+    "levelByClass": {
+      "psion": 3,
+      "wilder": 3
+    },
+    "basePpCost": 5,
+    "manifestingTime": "swift",
+    "rangeType": "close",
+    "areaShape": "single",
+    "targetScope": "creature",
+    "descriptors": [],
+    "saveType": "none",
+    "saveEffect": "none",
+    "allowsPowerResistance": false,
+    "scalingAbility": "int",
+    "baseDamageDiceCount": 0,
+    "damageDieSides": 6,
+    "baseHealDiceCount": 0,
+    "healDieSides": 12,
+    "baseDurationRounds": 0,
+    "durationPerMlRounds": 1,
+    "modifiers": [
+      {
+        "id": "solicit_psicrystal_focus_aura",
+        "target": "will_save",
+        "value": 2,
+        "type": "insight"
+      }
+    ],
+    "grantedTags": [
+      "psionic_discipline:telepathy",
+      "companion:transfer_concentration",
+      "power_effect:solicit_psicrystal"
+    ],
+    "augmentation": {
+      "ppPerStep": 1,
+      "damageDicePerStep": 0,
+      "damageFlatPerStep": 0,
+      "healDicePerStep": 0,
+      "modifierValuePerStep": 0,
+      "durationRoundsPerStep": 1,
+      "saveDcBonusPerStep": 0,
+      "grantedPrPerStep": 0,
+      "xpCostPerStep": 0,
+      "summaryText": "For every additional power point you spend, this power’s maximum duration increases by 1 round."
+    },
+    "description": "Your psicrystal takes over the responsibility of maintaining concentration on any single power you have manifested and are concentrating on. While maintaining this concentration, the psicrystal is limited to move actions in each round, as normal."
+  }
+}

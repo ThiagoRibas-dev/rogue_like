@@ -1,0 +1,39 @@
+{
+  "telekinetic_sphere_psionic": {
+    "id": "telekinetic_sphere_psionic",
+    "name": "Telekinetic Sphere, Psionic",
+    "sourceOrigin": "non_srd",
+    "discipline": "psychokinesis",
+    "level": 8,
+    "levelByClass": {
+      "kineticist": 8
+    },
+    "basePpCost": 15,
+    "manifestingTime": "standard",
+    "rangeType": "close",
+    "areaShape": "single",
+    "targetScope": "hostile",
+    "descriptors": [
+      "force"
+    ],
+    "saveType": "ref",
+    "saveEffect": "negates",
+    "allowsPowerResistance": true,
+    "scalingAbility": "int",
+    "baseDamageDiceCount": 0,
+    "damageDieSides": 6,
+    "baseHealDiceCount": 0,
+    "healDieSides": 12,
+    "appliesStatusId": "impaired",
+    "baseDurationRounds": 0,
+    "durationPerMlRounds": 10,
+    "modifiers": [],
+    "grantedTags": [
+      "psionic_discipline:psychokinesis",
+      "descriptor:force",
+      "psychokinesis:telekinesis",
+      "power_effect:telekinetic_sphere_psionic"
+    ],
+    "description": "As the telekinetic sphere spell, except as noted here."
+  }
+}

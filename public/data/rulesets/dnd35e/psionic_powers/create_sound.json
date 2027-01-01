@@ -1,0 +1,46 @@
+{
+  "create_sound": {
+    "id": "create_sound",
+    "name": "Create Sound",
+    "sourceOrigin": "srd",
+    "discipline": "metacreativity",
+    "subdiscipline": "creation",
+    "level": 1,
+    "levelByClass": {
+      "psion": 1,
+      "wilder": 1
+    },
+    "basePpCost": 1,
+    "manifestingTime": "standard",
+    "rangeType": "close",
+    "areaShape": "single",
+    "targetScope": "creature",
+    "descriptors": [
+      "sonic"
+    ],
+    "saveType": "none",
+    "saveEffect": "none",
+    "saveModifierBonus": 0,
+    "allowsPowerResistance": false,
+    "scalingAbility": "int",
+    "baseDamageDiceCount": 0,
+    "damageDieSides": 6,
+    "baseHealDiceCount": 0,
+    "healDieSides": 12,
+    "baseDurationRounds": 0,
+    "durationPerMlRounds": 1,
+    "modifiers": [],
+    "grantedTags": [
+      "discipline:metacreativity",
+      "descriptor:sonic",
+      "counter_magic"
+    ],
+    "dropHpToNegativeOneOnFailedSave": false,
+    "halvesIncomingMagicOrPsionicDamage": false,
+    "xpCost": 0,
+    "allowExtraXpSpend": false,
+    "restoresSpentXp": false,
+    "effectUnits": [],
+    "description": "You create a volume of sound that rises, recedes, approaches, or remains at a fixed place."
+  }
+}

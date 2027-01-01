@@ -1,0 +1,129 @@
+{
+  "divine_mind": {
+    "id": "divine_mind",
+    "name": "Divine Mind",
+    "sourceOrigin": "non_srd",
+    "allowedAlignments": ["LG", "NG", "CG", "LN", "N", "CN", "LE", "NE", "CE"],
+    "isPrestige": false,
+    "maxLevel": 20,
+    "hitDieSides": 10,
+    "skillPointsPerLevel": 2,
+    "classSkills": [
+      "autohypnosis",
+      "climb",
+      "concentration",
+      "craft",
+      "jump",
+      "knowledge_psionics",
+      "knowledge_religion",
+      "profession",
+      "psicraft",
+      "ride",
+      "swim"
+    ],
+    "castingMode": "none",
+    "castingTradition": "none",
+    "proficiencies": {
+      "weapons": ["simple", "martial"],
+      "armor": ["light", "medium", "heavy"],
+      "shields": ["shields", "tower"]
+    },
+    "psionicProfile": {
+      "manifesterListId": "divine_mind",
+      "governingAbility": "wis",
+      "powerPointsByClassLevel": {
+        "1": 0, "2": 0, "3": 0, "4": 0, "5": 2,
+        "6": 6, "7": 11, "8": 15, "9": 19, "10": 23,
+        "11": 27, "12": 35, "13": 43, "14": 51, "15": 59,
+        "16": 67, "17": 79, "18": 91, "19": 103, "20": 127
+      },
+      "powersKnownByClassLevel": {
+        "1": 0, "2": 0, "3": 0, "4": 0, "5": 1,
+        "6": 2, "7": 3, "8": 4, "9": 5, "10": 6,
+        "11": 7, "12": 8, "13": 9, "14": 10, "15": 11,
+        "16": 12, "17": 13, "18": 14, "19": 15, "20": 16
+      },
+      "maxPowerLevelByClassLevel": {
+        "1": 0, "2": 0, "3": 0, "4": 0, "5": 1,
+        "6": 1, "7": 2, "8": 2, "9": 2, "10": 3,
+        "11": 3, "12": 3, "13": 4, "14": 4, "15": 4,
+        "16": 5, "17": 5, "18": 5, "19": 6, "20": 6
+      },
+      "bonusPowerPointsFromAbility": true,
+      "specialtyDisciplines": [],
+      "usesMantles": true
+    },
+    "featureDetails": {
+      "psychic_aura": {
+        "id": "psychic_aura",
+        "name": "Psychic Aura",
+        "category": "su",
+        "description": "Projects a psionic aura granting attack, defense, or perception bonuses to allies within range (Complete Psionic p. 9).",
+        "passiveAura": {
+          "auraId": "divine_mind_psychic_aura",
+          "radiusFt": 5,
+          "radiusMode": "fixed",
+          "includeSelf": true,
+          "recipientScope": "allies",
+          "modifiers": [
+            {
+              "id": "psychic_aura_morale_ac",
+              "target": "ac",
+              "value": 1,
+              "type": "morale"
+            }
+          ],
+          "grantedTags": ["aura:psychic_aura"]
+        }
+      },
+      "psionic_mantles": {
+        "id": "psionic_mantles",
+        "name": "Psionic Mantles",
+        "category": "su",
+        "description": "A divine mind accesses one psionic mantle at 1st level and additional mantles at 6th and 12th levels (Complete Psionic p. 11).",
+        "grantedTags": ["feature:psionic_mantles"]
+      },
+      "divine_grace": {
+        "id": "divine_grace",
+        "name": "Divine Grace",
+        "category": "su",
+        "description": "At 4th level, a divine mind gains a bonus equal to her Wisdom modifier (minimum +0) on all saving throws.",
+        "modifiers": [
+          {
+            "id": "divine_mind_grace",
+            "target": "saves",
+            "value": 0,
+            "valueFormula": {
+              "kind": "ability_modifier",
+              "ability": "wis",
+              "minZero": true
+            },
+            "type": "untyped"
+          }
+        ]
+      }
+    },
+    "progression": [
+      { "level": 1, "bab": 0, "fortSave": 2, "refSave": 0, "willSave": 2, "features": ["psychic_aura", "psionic_mantles"] },
+      { "level": 2, "bab": 1, "fortSave": 3, "refSave": 0, "willSave": 3, "features": [] },
+      { "level": 3, "bab": 2, "fortSave": 3, "refSave": 1, "willSave": 3, "features": [] },
+      { "level": 4, "bab": 3, "fortSave": 4, "refSave": 1, "willSave": 4, "features": ["divine_grace"] },
+      { "level": 5, "bab": 3, "fortSave": 4, "refSave": 1, "willSave": 4, "features": [] },
+      { "level": 6, "bab": 4, "fortSave": 5, "refSave": 2, "willSave": 5, "features": ["psionic_mantles"] },
+      { "level": 7, "bab": 5, "fortSave": 5, "refSave": 2, "willSave": 5, "features": [] },
+      { "level": 8, "bab": 6, "fortSave": 6, "refSave": 2, "willSave": 6, "features": [] },
+      { "level": 9, "bab": 6, "fortSave": 6, "refSave": 3, "willSave": 6, "features": [] },
+      { "level": 10, "bab": 7, "fortSave": 7, "refSave": 3, "willSave": 7, "features": [] },
+      { "level": 11, "bab": 8, "fortSave": 7, "refSave": 3, "willSave": 7, "features": [] },
+      { "level": 12, "bab": 9, "fortSave": 8, "refSave": 4, "willSave": 8, "features": ["psionic_mantles"] },
+      { "level": 13, "bab": 9, "fortSave": 8, "refSave": 4, "willSave": 8, "features": [] },
+      { "level": 14, "bab": 10, "fortSave": 9, "refSave": 4, "willSave": 9, "features": [] },
+      { "level": 15, "bab": 11, "fortSave": 9, "refSave": 5, "willSave": 9, "features": [] },
+      { "level": 16, "bab": 12, "fortSave": 10, "refSave": 5, "willSave": 10, "features": [] },
+      { "level": 17, "bab": 12, "fortSave": 10, "refSave": 5, "willSave": 10, "features": [] },
+      { "level": 18, "bab": 13, "fortSave": 11, "refSave": 6, "willSave": 11, "features": [] },
+      { "level": 19, "bab": 14, "fortSave": 11, "refSave": 6, "willSave": 11, "features": [] },
+      { "level": 20, "bab": 15, "fortSave": 12, "refSave": 6, "willSave": 12, "features": [] }
+    ]
+  }
+}

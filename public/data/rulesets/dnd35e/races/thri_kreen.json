@@ -1,0 +1,133 @@
+{
+  "thri_kreen": {
+    "id": "thri_kreen",
+    "name": "Thri-Kreen",
+    "sourceOrigin": "srd",
+    "isPlayableRace": true,
+    "creatureType": "monstrous_humanoid",
+    "subtypes": ["psionic"],
+    "size": "medium",
+    "baseLandSpeedFt": 40,
+    "unencumberedSpeedInHeavyArmor": false,
+    "abilityAdjustments": {
+      "str": 2,
+      "dex": 4,
+      "con": 0,
+      "int": -2,
+      "wis": 2,
+      "cha": -4
+    },
+    "darkvisionFt": 60,
+    "naturalArmorBonus": 3,
+    "racialHitDice": {
+      "count": 2,
+      "hitDieSides": 8,
+      "babCurve": "full",
+      "fortCurve": "poor",
+      "refCurve": "good",
+      "willCurve": "good",
+      "skillPointsPerLevel": 2
+    },
+    "defaultClassLevels": [],
+    "levelAdjustment": 2,
+    "favoredClass": "ranger",
+    "bonusFeatAtFirstLevel": false,
+    "extraSkillPointsFirstLevel": 0,
+    "extraSkillPointsPerLevel": 0,
+    "powerPointsBonus": 1,
+    "energyResistances": {},
+    "immunities": ["sleep"],
+    "vulnerabilities": [],
+    "conditionalModifiers": [
+      {
+        "id": "thri_kreen_jump",
+        "target": "skill:jump",
+        "value": 30,
+        "type": "racial"
+      },
+      {
+        "id": "thri_kreen_hide_sandy",
+        "target": "skill:hide",
+        "value": 4,
+        "type": "racial"
+      }
+    ],
+    "plaUnlocksByHd": {
+      "1": [
+        {
+          "powerId": "chameleon",
+          "usesPerDay": 3,
+          "manifesterLevelSource": "total_hd",
+          "scalingAbility": "wis"
+        }
+      ],
+      "3": [
+        {
+          "powerId": "adrenaline_boost",
+          "usesPerDay": 1,
+          "manifesterLevelSource": "total_hd",
+          "scalingAbility": "wis"
+        }
+      ]
+    },
+    "traitBundles": [
+      {
+        "bundleId": "thri_kreen_naturally_psionic",
+        "name": "Naturally Psionic",
+        "category": "ex",
+        "usageMode": "passive",
+        "description": "Thri-kreen gain 1 bonus power point at 1st level (XPH p. 14).",
+        "grantedTags": ["trait:naturally_psionic"],
+        "modifiers": [
+          {
+            "id": "thri_kreen_bonus_pp",
+            "target": "bonus_power_points",
+            "value": 1,
+            "type": "racial"
+          }
+        ],
+        "ruleOverrides": []
+      },
+      {
+        "bundleId": "thri_kreen_multiple_limbs",
+        "name": "Multiple Limbs",
+        "category": "ex",
+        "usageMode": "passive",
+        "description": "Thri-kreen have four arms and +3 natural armor, plus a venomous bite and four claws.",
+        "grantedTags": ["trait:multiple_limbs"],
+        "modifiers": [
+          {
+            "id": "thri_kreen_natural_armor",
+            "target": "ac",
+            "value": 3,
+            "type": "natural_armor"
+          }
+        ],
+        "grantedFeats": ["deflect_arrows"],
+        "ruleOverrides": []
+      }
+    ],
+    "weaponFamiliarityIds": [],
+    "automaticLanguages": ["common", "thri_kreen"],
+    "naturalWeapons": [
+      {
+        "name": "claw",
+        "count": 4,
+        "dice": "1d4",
+        "damageType": "slashing",
+        "isPrimary": true
+      },
+      {
+        "name": "bite",
+        "count": 1,
+        "dice": "1d4",
+        "damageType": "piercing",
+        "isPrimary": false
+      }
+    ],
+    "feats": ["deflect_arrows"],
+    "skillRanks": {},
+    "hasPounce": false,
+    "singleActionsOnly": false
+  }
+}

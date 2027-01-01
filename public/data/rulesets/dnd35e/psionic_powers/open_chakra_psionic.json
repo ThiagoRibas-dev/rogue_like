@@ -1,0 +1,54 @@
+{
+  "open_chakra_psionic": {
+    "id": "open_chakra_psionic",
+    "name": "Open Chakra, Psionic",
+    "sourceOrigin": "non_srd",
+    "discipline": "psychometabolism",
+    "level": 4,
+    "levelByClass": {
+      "psion": 4,
+      "wilder": 4,
+      "psychic_warrior": 4
+    },
+    "basePpCost": 7,
+    "manifestingTime": "standard",
+    "rangeType": "touch",
+    "areaShape": "single",
+    "targetScope": "ally",
+    "descriptors": [],
+    "saveType": "will",
+    "saveEffect": "negates",
+    "saveModifierBonus": 0,
+    "allowsPowerResistance": true,
+    "scalingAbility": "int",
+    "baseDamageDiceCount": 0,
+    "damageDieSides": 6,
+    "baseHealDiceCount": 0,
+    "healDieSides": 12,
+    "baseDurationRounds": 14400,
+    "durationPerMlRounds": 0,
+    "modifiers": [],
+    "grantedTags": [
+      "incarnum:open_chakra"
+    ],
+    "dropHpToNegativeOneOnFailedSave": false,
+    "halvesIncomingMagicOrPsionicDamage": false,
+    "xpCost": 0,
+    "allowExtraXpSpend": false,
+    "restoresSpentXp": false,
+    "augmentation": {
+      "ppPerStep": 1,
+      "damageDicePerStep": 0,
+      "damageFlatPerStep": 0,
+      "healDicePerStep": 0,
+      "modifierValuePerStep": 0,
+      "durationRoundsPerStep": 0,
+      "saveDcBonusPerStep": 0,
+      "grantedPrPerStep": 0,
+      "xpCostPerStep": 0,
+      "summaryText": "If you spend 6 additional power points, you can open the subject’s arms, brow, or shoulders chakra. If you spend 10 additional power points, you can open the subject’s throat or waist chakra."
+    },
+    "effectUnits": [],
+    "description": "You use your psionic powers to pry open one chakra, allowing a creature to form a chakra bind that it otherwise could not. You can open a creature’s crown, feet, or hands chakra with this power. A creature benefiting from this power can bind a soulmeld or magic item to his opened chakra just as if he had gained the abi..."
+  }
+}

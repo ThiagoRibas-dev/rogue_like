@@ -1,0 +1,43 @@
+{
+  "fiendish_conduit": {
+    "id": "fiendish_conduit",
+    "name": "Fiendish Conduit",
+    "sourceOrigin": "non_srd",
+    "discipline": "psychokinesis",
+    "level": 5,
+    "levelByClass": {
+      "evil": 5
+    },
+    "basePpCost": 9,
+    "manifestingTime": "standard",
+    "rangeType": "close",
+    "areaShape": "single",
+    "targetScope": "area_all",
+    "descriptors": [],
+    "saveType": "ref",
+    "saveEffect": "half",
+    "allowsPowerResistance": true,
+    "scalingAbility": "cha",
+    "damageDice": "9d6",
+    "damageType": "negative",
+    "baseDamageDiceCount": 9,
+    "damageDieSides": 6,
+    "healDice": "9d6",
+    "baseHealDiceCount": 9,
+    "healDieSides": 6,
+    "baseDurationRounds": 0,
+    "durationPerMlRounds": 0,
+    "modifiers": [],
+    "grantedTags": [
+      "effect:negative_energy_conduit",
+      "heals:undead"
+    ],
+    "augmentation": {
+      "ppPerStep": 1,
+      "damageDicePerStep": 1,
+      "healDicePerStep": 1,
+      "summaryText": "+1d6 negative energy damage (or undead healing) per additional PP."
+    },
+    "description": "As celestial conduit (page 80), except the link you form is between yourself and the Negative Energy Plane, and the ectoplasmic line formed is composed of negative energy."
+  }
+}

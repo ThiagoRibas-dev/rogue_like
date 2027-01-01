@@ -1,0 +1,53 @@
+{
+  "strength_of_my_enemy": {
+    "id": "strength_of_my_enemy",
+    "name": "Strength of My Enemy",
+    "sourceOrigin": "non_srd",
+    "discipline": "psychometabolism",
+    "level": 2,
+    "levelByClass": {
+      "psychic_warrior": 2
+    },
+    "basePpCost": 3,
+    "manifestingTime": "standard",
+    "rangeType": "personal",
+    "areaShape": "single",
+    "targetScope": "self",
+    "descriptors": [],
+    "saveType": "none",
+    "saveEffect": "none",
+    "allowsPowerResistance": false,
+    "scalingAbility": "wis",
+    "baseDamageDiceCount": 0,
+    "damageDieSides": 6,
+    "baseHealDiceCount": 0,
+    "healDieSides": 12,
+    "baseDurationRounds": 0,
+    "durationPerMlRounds": 1,
+    "modifiers": [
+      {
+        "id": "strength_of_my_enemy_focus_aura",
+        "target": "fort_save",
+        "value": 1,
+        "type": "insight"
+      }
+    ],
+    "grantedTags": [
+      "psionic_discipline:psychometabolism",
+      "power_effect:strength_of_my_enemy"
+    ],
+    "augmentation": {
+      "ppPerStep": 3,
+      "damageDicePerStep": 0,
+      "damageFlatPerStep": 0,
+      "healDicePerStep": 0,
+      "modifierValuePerStep": 2,
+      "durationRoundsPerStep": 0,
+      "saveDcBonusPerStep": 0,
+      "grantedPrPerStep": 0,
+      "xpCostPerStep": 0,
+      "summaryText": "You can augment this power in one or both of the following ways. 1\\. For every 3 additional power points you spend, the maximum enhancement bonus you can add to your Strength increases by 2. 2\\. If you spend 6 additional"
+    },
+    "description": "You gain the ability to siphon away your enemy’s strength for your own use. One of your natural or manufactured weapons becomes the instrument of your desire, and deals 1 point of Strength damage on each successful hit."
+  }
+}

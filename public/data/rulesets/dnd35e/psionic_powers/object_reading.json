@@ -1,0 +1,52 @@
+{
+  "object_reading": {
+    "id": "object_reading",
+    "name": "Object Reading",
+    "sourceOrigin": "non_srd",
+    "discipline": "clairsentience",
+    "level": 2,
+    "levelByClass": {
+      "seer": 2
+    },
+    "basePpCost": 3,
+    "manifestingTime": "full_round",
+    "rangeType": "touch",
+    "areaShape": "single",
+    "targetScope": "creature",
+    "descriptors": [],
+    "saveType": "none",
+    "saveEffect": "none",
+    "saveModifierBonus": 0,
+    "allowsPowerResistance": true,
+    "scalingAbility": "int",
+    "baseDamageDiceCount": 0,
+    "damageDieSides": 6,
+    "baseHealDiceCount": 0,
+    "healDieSides": 12,
+    "baseDurationRounds": 1,
+    "durationPerMlRounds": 0,
+    "modifiers": [],
+    "grantedTags": [
+      "divination:identify"
+    ],
+    "dropHpToNegativeOneOnFailedSave": false,
+    "halvesIncomingMagicOrPsionicDamage": false,
+    "xpCost": 0,
+    "allowExtraXpSpend": false,
+    "restoresSpentXp": false,
+    "augmentation": {
+      "ppPerStep": 1,
+      "damageDicePerStep": 0,
+      "damageFlatPerStep": 0,
+      "healDicePerStep": 0,
+      "modifierValuePerStep": 0,
+      "durationRoundsPerStep": 0,
+      "saveDcBonusPerStep": 0,
+      "grantedPrPerStep": 0,
+      "xpCostPerStep": 0,
+      "summaryText": "For every additional power point you spend, this power’s maximum duration increases by 10 minutes."
+    },
+    "effectUnits": [],
+    "description": "You can learn details of an inanimate object’s previous owner. Objects accumulate psychic impressions left by their previous owners, which can be read by use of this power. The amount of information revealed depends on how long you study a particular object. 1st Minute: Last owner’s race. 2nd Minute: Last owner’s gende..."
+  }
+}

@@ -1,0 +1,62 @@
+{
+  "biofeedback": {
+    "id": "biofeedback",
+    "name": "Biofeedback",
+    "sourceOrigin": "srd",
+    "discipline": "psychometabolism",
+    "level": 1,
+    "levelByClass": {
+      "psion": 2,
+      "wilder": 2,
+      "psychic_warrior": 1
+    },
+    "basePpCost": 1,
+    "manifestingTime": "standard",
+    "rangeType": "personal",
+    "areaShape": "single",
+    "targetScope": "self",
+    "descriptors": [],
+    "saveType": "none",
+    "saveEffect": "none",
+    "saveModifierBonus": 0,
+    "allowsPowerResistance": false,
+    "scalingAbility": "int",
+    "baseDamageDiceCount": 0,
+    "damageDieSides": 6,
+    "baseHealDiceCount": 0,
+    "healDieSides": 12,
+    "baseDurationRounds": 0,
+    "durationPerMlRounds": 10,
+    "modifiers": [
+      {
+        "id": "damage_reduction",
+        "target": "dr",
+        "value": 2,
+        "type": "untyped"
+      }
+    ],
+    "grantedTags": [
+      "discipline:psychometabolism",
+      "damage_reduction"
+    ],
+    "dropHpToNegativeOneOnFailedSave": false,
+    "halvesIncomingMagicOrPsionicDamage": false,
+    "xpCost": 0,
+    "allowExtraXpSpend": false,
+    "restoresSpentXp": false,
+    "augmentation": {
+      "ppPerStep": 3,
+      "damageDicePerStep": 0,
+      "damageFlatPerStep": 0,
+      "healDicePerStep": 0,
+      "modifierValuePerStep": 1,
+      "durationRoundsPerStep": 0,
+      "saveDcBonusPerStep": 0,
+      "grantedPrPerStep": 0,
+      "xpCostPerStep": 0,
+      "summaryText": "For every 3 additional power points you spend, your damage reduction increases by 1."
+    },
+    "effectUnits": [],
+    "description": "You can toughen your body against wounds, lessening their impact. During the duration of this power, you gain damage reduction 2/-."
+  }
+}

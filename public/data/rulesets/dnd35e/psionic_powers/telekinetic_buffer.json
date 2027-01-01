@@ -1,0 +1,55 @@
+{
+  "telekinetic_buffer": {
+    "id": "telekinetic_buffer",
+    "name": "Telekinetic Buffer",
+    "sourceOrigin": "non_srd",
+    "discipline": "psychokinesis",
+    "level": 5,
+    "levelByClass": {
+      "psion": 5,
+      "wilder": 5
+    },
+    "basePpCost": 9,
+    "manifestingTime": "standard",
+    "rangeType": "fixed_ft",
+    "rangeFt": 15,
+    "areaShape": "single",
+    "targetScope": "creature",
+    "descriptors": [],
+    "saveType": "none",
+    "saveEffect": "none",
+    "allowsPowerResistance": true,
+    "scalingAbility": "int",
+    "baseDamageDiceCount": 0,
+    "damageDieSides": 6,
+    "baseHealDiceCount": 0,
+    "healDieSides": 12,
+    "baseDurationRounds": 0,
+    "durationPerMlRounds": 1,
+    "modifiers": [
+      {
+        "id": "telekinetic_buffer_ac",
+        "target": "ac",
+        "value": 4,
+        "type": "armor"
+      }
+    ],
+    "grantedTags": [
+      "psionic_discipline:psychokinesis",
+      "psychokinesis:telekinesis"
+    ],
+    "augmentation": {
+      "ppPerStep": 4,
+      "damageDicePerStep": 0,
+      "damageFlatPerStep": 0,
+      "healDicePerStep": 0,
+      "modifierValuePerStep": 0,
+      "durationRoundsPerStep": 0,
+      "saveDcBonusPerStep": 0,
+      "grantedPrPerStep": 0,
+      "xpCostPerStep": 0,
+      "summaryText": "You can augment this power in one or both of the following ways. - 1\\. For every 4 additional power points you spend, you increase the size of creature that can be affected by this power by one size category. - 2\\. If yo"
+    },
+    "description": "A telekinetic field surrounds you, appearing between you and other creatures. You decide the size of the buffer at the time of manifestation (either 0 feet, 5 feet, 10 feet, or 15 feet)."
+  }
+}

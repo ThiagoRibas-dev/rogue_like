@@ -1,0 +1,43 @@
+{
+  "crystallize": {
+    "id": "crystallize",
+    "name": "Crystallize",
+    "sourceOrigin": "srd",
+    "discipline": "metacreativity",
+    "level": 6,
+    "levelByClass": {
+      "shaper": 6
+    },
+    "basePpCost": 11,
+    "manifestingTime": "standard",
+    "rangeType": "medium",
+    "areaShape": "single",
+    "targetScope": "hostile",
+    "descriptors": [],
+    "saveType": "fort",
+    "saveEffect": "negates",
+    "saveModifierBonus": 0,
+    "allowsPowerResistance": true,
+    "scalingAbility": "int",
+    "baseDamageDiceCount": 0,
+    "damageDieSides": 6,
+    "baseHealDiceCount": 0,
+    "healDieSides": 12,
+    "baseDurationRounds": 0,
+    "durationPerMlRounds": 100,
+    "modifiers": [],
+    "grantedTags": [
+      "discipline:metacreativity",
+      "divination",
+      "counter_magic",
+      "psychic_link"
+    ],
+    "dropHpToNegativeOneOnFailedSave": false,
+    "halvesIncomingMagicOrPsionicDamage": false,
+    "xpCost": 0,
+    "allowExtraXpSpend": false,
+    "restoresSpentXp": false,
+    "effectUnits": [],
+    "description": "You seed the subject’s flesh with supersaturated crystal. In an eyeblink, the subject’s form seems to freeze over, as its flesh and fluids are instantly crystallized."
+  }
+}

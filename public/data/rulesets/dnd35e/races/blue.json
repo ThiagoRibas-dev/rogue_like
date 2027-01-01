@@ -1,0 +1,76 @@
+{
+  "blue": {
+    "id": "blue",
+    "name": "Blue",
+    "sourceOrigin": "srd",
+    "isPlayableRace": true,
+    "creatureType": "humanoid",
+    "subtypes": ["goblinoid", "psionic"],
+    "size": "small",
+    "baseLandSpeedFt": 30,
+    "unencumberedSpeedInHeavyArmor": false,
+    "abilityAdjustments": {
+      "str": -2,
+      "dex": 2,
+      "con": 0,
+      "int": 2,
+      "wis": 0,
+      "cha": -2
+    },
+    "darkvisionFt": 60,
+    "rhdProgression": {
+      "baseHdCount": 0,
+      "tiers": []
+    },
+    "defaultClassLevels": [],
+    "levelAdjustment": 1,
+    "favoredClass": "psion",
+    "bonusFeatAtFirstLevel": false,
+    "extraSkillPointsFirstLevel": 0,
+    "extraSkillPointsPerLevel": 0,
+    "powerPointsBonus": 1,
+    "energyResistances": {},
+    "immunities": [],
+    "vulnerabilities": [],
+    "conditionalModifiers": [
+      {
+        "id": "blue_move_silently",
+        "target": "skill:move_silently",
+        "value": 4,
+        "type": "racial"
+      },
+      {
+        "id": "blue_ride",
+        "target": "skill:ride",
+        "value": 4,
+        "type": "racial"
+      }
+    ],
+    "traitBundles": [
+      {
+        "bundleId": "blue_naturally_psionic",
+        "name": "Naturally Psionic",
+        "category": "ex",
+        "usageMode": "passive",
+        "description": "Blues gain 1 bonus power point at 1st level (XPH p. 188).",
+        "grantedTags": ["trait:naturally_psionic"],
+        "modifiers": [
+          {
+            "id": "blue_bonus_pp",
+            "target": "bonus_power_points",
+            "value": 1,
+            "type": "racial"
+          }
+        ],
+        "ruleOverrides": []
+      }
+    ],
+    "weaponFamiliarityIds": [],
+    "automaticLanguages": ["common", "goblin"],
+    "naturalWeapons": [],
+    "feats": [],
+    "skillRanks": {},
+    "hasPounce": false,
+    "singleActionsOnly": false
+  }
+}

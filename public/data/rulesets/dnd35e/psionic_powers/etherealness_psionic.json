@@ -1,0 +1,32 @@
+{
+  "etherealness_psionic": {
+    "id": "etherealness_psionic",
+    "name": "Etherealness, Psionic",
+    "sourceOrigin": "srd",
+    "discipline": "psychoportation",
+    "level": 9,
+    "levelByClass": {
+      "psion": 9,
+      "wilder": 9
+    },
+    "basePpCost": 17,
+    "manifestingTime": "standard",
+    "rangeType": "touch",
+    "areaShape": "single",
+    "targetScope": "ally",
+    "descriptors": [],
+    "saveType": "none",
+    "saveEffect": "none",
+    "allowsPowerResistance": true,
+    "scalingAbility": "int",
+    "baseDurationRounds": 10,
+    "durationPerMlRounds": 0,
+    "modifiers": [],
+    "grantedTags": [
+      "etherealness_active",
+      "status:ethereal",
+      "planar:ethereal"
+    ],
+    "description": "As the etherealness spell, except as noted here."
+  }
+}

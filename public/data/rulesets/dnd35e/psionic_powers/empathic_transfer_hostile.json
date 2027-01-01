@@ -1,0 +1,43 @@
+{
+  "empathic_transfer_hostile": {
+    "id": "empathic_transfer_hostile",
+    "name": "Empathic Transfer, Hostile",
+    "sourceOrigin": "srd",
+    "discipline": "telepathy",
+    "level": 3,
+    "levelByClass": {
+      "telepath": 3,
+      "psychic_warrior": 3
+    },
+    "basePpCost": 5,
+    "manifestingTime": "standard",
+    "rangeType": "touch",
+    "areaShape": "single",
+    "targetScope": "hostile",
+    "descriptors": [
+      "mind_affecting"
+    ],
+    "saveType": "will",
+    "saveEffect": "half",
+    "allowsPowerResistance": true,
+    "scalingAbility": "int",
+    "damageDice": "5d10",
+    "damageType": "untyped",
+    "baseDamageDiceCount": 5,
+    "damageDieSides": 10,
+    "healDice": "5d10",
+    "baseHealDiceCount": 5,
+    "healDieSides": 10,
+    "baseDurationRounds": 0,
+    "durationPerMlRounds": 0,
+    "modifiers": [],
+    "grantedTags": [
+      "effect:life_drain_transfer"
+    ],
+    "augmentation": {
+      "ppPerStep": 6,
+      "summaryText": "You can augment this power in one or both of the following ways. 1\\. For every additional power point you spend, you can transfer an additional 10 points of damage (maximum 90 points per manifestation). 2\\. If you spend 6 additional power points, this power af"
+    },
+    "description": "You transfer your hurt to another. When you manifest this power and then make a successful touch attack, you can transfer 50 points of damage (or less, if you choose) from yourself to the touched creature."
+  }
+}

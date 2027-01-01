@@ -1,0 +1,43 @@
+{
+  "stygian_weapon": {
+    "id": "stygian_weapon",
+    "name": "Stygian Weapon",
+    "sourceOrigin": "non_srd",
+    "discipline": "psychometabolism",
+    "level": 2,
+    "levelByClass": {
+      "lurk": 2,
+      "psychic_warrior": 2
+    },
+    "basePpCost": 3,
+    "manifestingTime": "swift",
+    "rangeType": "touch",
+    "areaShape": "single",
+    "targetScope": "creature",
+    "descriptors": [],
+    "saveType": "none",
+    "saveEffect": "none",
+    "allowsPowerResistance": true,
+    "scalingAbility": "wis",
+    "baseDamageDiceCount": 0,
+    "damageDieSides": 6,
+    "baseHealDiceCount": 0,
+    "healDieSides": 12,
+    "baseDurationRounds": 1,
+    "durationPerMlRounds": 0,
+    "modifiers": [
+      {
+        "id": "stygian_weapon_focus_aura",
+        "target": "fort_save",
+        "value": 1,
+        "type": "insight"
+      }
+    ],
+    "grantedTags": [
+      "psionic_discipline:psychometabolism",
+      "plane:negative_energy",
+      "power_effect:stygian_weapon"
+    ],
+    "description": "You form a momentary link between yourself and the Negative Energy Plane, allowing you to empower your weapon with fell energy. One melee attack you make in this round is infused with negative energy."
+  }
+}

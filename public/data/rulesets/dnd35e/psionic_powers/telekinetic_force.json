@@ -1,0 +1,52 @@
+{
+  "telekinetic_force": {
+    "id": "telekinetic_force",
+    "name": "Telekinetic Force",
+    "sourceOrigin": "non_srd",
+    "discipline": "psychokinesis",
+    "level": 3,
+    "levelByClass": {
+      "psion": 3,
+      "wilder": 3
+    },
+    "basePpCost": 5,
+    "manifestingTime": "standard",
+    "rangeType": "medium",
+    "areaShape": "single",
+    "targetScope": "hostile",
+    "descriptors": [
+      "force"
+    ],
+    "saveType": "will",
+    "saveEffect": "negates",
+    "allowsPowerResistance": true,
+    "scalingAbility": "int",
+    "baseDamageDiceCount": 0,
+    "damageDieSides": 6,
+    "baseHealDiceCount": 0,
+    "healDieSides": 12,
+    "appliesStatusId": "impaired",
+    "baseDurationRounds": 0,
+    "durationPerMlRounds": 1,
+    "modifiers": [],
+    "grantedTags": [
+      "psionic_discipline:psychokinesis",
+      "descriptor:force",
+      "psychokinesis:telekinesis",
+      "power_effect:telekinetic_force"
+    ],
+    "augmentation": {
+      "ppPerStep": 1,
+      "damageDicePerStep": 0,
+      "damageFlatPerStep": 0,
+      "healDicePerStep": 0,
+      "modifierValuePerStep": 0,
+      "durationRoundsPerStep": 0,
+      "saveDcBonusPerStep": 0,
+      "grantedPrPerStep": 0,
+      "xpCostPerStep": 0,
+      "summaryText": "For every additional power point you spend, the weight limit of the target increases by 25 pounds."
+    },
+    "description": "You move an object by concentrating your mind upon its current location and then the location you desire, creating a sustained force. You can move an object weighing no more than 250 pounds up to 20 feet per round."
+  }
+}

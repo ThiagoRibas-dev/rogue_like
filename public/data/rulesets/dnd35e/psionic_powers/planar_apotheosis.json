@@ -1,0 +1,57 @@
+{
+  "planar_apotheosis": {
+    "id": "planar_apotheosis",
+    "name": "Planar Apotheosis",
+    "sourceOrigin": "non_srd",
+    "discipline": "psychometabolism",
+    "level": 4,
+    "levelByClass": {
+      "evil": 4,
+      "good": 4,
+      "psion": 4,
+      "wilder": 4,
+      "psychic_warrior": 4
+    },
+    "basePpCost": 7,
+    "manifestingTime": "standard",
+    "rangeType": "personal",
+    "areaShape": "single",
+    "targetScope": "self",
+    "descriptors": [],
+    "saveType": "none",
+    "saveEffect": "none",
+    "saveModifierBonus": 0,
+    "allowsPowerResistance": false,
+    "scalingAbility": "int",
+    "baseDamageDiceCount": 0,
+    "damageDieSides": 6,
+    "baseHealDiceCount": 0,
+    "healDieSides": 12,
+    "baseDurationRounds": 0,
+    "durationPerMlRounds": 1,
+    "modifiers": [],
+    "grantedTags": [
+      "sense:darkvision"
+    ],
+    "dropHpToNegativeOneOnFailedSave": false,
+    "grantedPrFormulaBase": 5,
+    "halvesIncomingMagicOrPsionicDamage": false,
+    "xpCost": 0,
+    "allowExtraXpSpend": false,
+    "restoresSpentXp": false,
+    "augmentation": {
+      "ppPerStep": 1,
+      "damageDicePerStep": 0,
+      "damageFlatPerStep": 0,
+      "healDicePerStep": 0,
+      "modifierValuePerStep": 0,
+      "durationRoundsPerStep": 0,
+      "saveDcBonusPerStep": 0,
+      "grantedPrPerStep": 0,
+      "xpCostPerStep": 0,
+      "summaryText": "If you spend 6 additional power points, you can increase the duration to 10 minutes per level."
+    },
+    "effectUnits": [],
+    "description": "A silver (or black) halo appears above your head, revealing your connection to the Outer Planes. When you manifest this power, you choose between celestial apotheosis or fiendish apotheosis. The power gains the good or evil descriptor, respectively. If you are good-aligned, you must choose celestial, and if you are evi..."
+  }
+}

@@ -1,0 +1,33 @@
+{
+  "eyes_of_the_basilisk": {
+    "id": "eyes_of_the_basilisk",
+    "name": "Eyes of the Basilisk",
+    "sourceOrigin": "non_srd",
+    "discipline": "psychometabolism",
+    "level": 7,
+    "levelByClass": {
+      "psion": 7,
+      "wilder": 7
+    },
+    "basePpCost": 13,
+    "manifestingTime": "standard",
+    "rangeType": "fixed_ft",
+    "rangeFt": 30,
+    "areaShape": "single",
+    "targetScope": "hostile",
+    "descriptors": [],
+    "saveType": "fort",
+    "saveEffect": "negates",
+    "allowsPowerResistance": true,
+    "scalingAbility": "int",
+    "appliesStatusId": "paralyzed",
+    "baseDurationRounds": 0,
+    "durationPerMlRounds": 1,
+    "modifiers": [],
+    "grantedTags": [
+      "effect:petrifying_gaze",
+      "aura:gaze_attack"
+    ],
+    "description": "Your look turns one creature per round to stone permanently. Once each round, you can choose to look at a creature as a standard action. The creature must succeed on a Fortitude saving throw or be turned to stone."
+  }
+}

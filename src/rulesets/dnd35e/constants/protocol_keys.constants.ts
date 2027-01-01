@@ -526,6 +526,7 @@ export const DND35E_RULE_KEY = {
   TaintImmunity: 'taint_immunity',
   TaintUseChaThresholds: 'taint_use_cha_thresholds',
   TwoBladedMindBlade: 'two_bladed_mind_blade',
+  FreeDrawManifestedWeapon: 'free_draw_manifested_weapon',
   AllowTake10ManifesterLevelCheck: 'allow_take10_manifester_level_check',
   BabEqualsCharacterLevel: 'bab_equals_character_level',
   SaveAbilityOverrideFort: 'save_ability_override:fort',

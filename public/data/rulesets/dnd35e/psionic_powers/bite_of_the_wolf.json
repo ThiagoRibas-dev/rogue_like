@@ -1,0 +1,42 @@
+{
+  "bite_of_the_wolf": {
+    "id": "bite_of_the_wolf",
+    "name": "Bite of the Wolf",
+    "sourceOrigin": "srd",
+    "discipline": "psychometabolism",
+    "level": 1,
+    "levelByClass": {
+      "psychic_warrior": 1
+    },
+    "basePpCost": 1,
+    "manifestingTime": "standard",
+    "rangeType": "personal",
+    "areaShape": "single",
+    "targetScope": "self",
+    "descriptors": [],
+    "saveType": "none",
+    "saveEffect": "none",
+    "saveModifierBonus": 0,
+    "allowsPowerResistance": false,
+    "scalingAbility": "wis",
+    "damageType": "untyped",
+    "baseDamageDiceCount": 1,
+    "damageDieSides": 8,
+    "baseHealDiceCount": 0,
+    "healDieSides": 12,
+    "baseDurationRounds": 0,
+    "durationPerMlRounds": 10,
+    "modifiers": [],
+    "grantedTags": [
+      "discipline:psychometabolism",
+      "natural_armament"
+    ],
+    "dropHpToNegativeOneOnFailedSave": false,
+    "halvesIncomingMagicOrPsionicDamage": false,
+    "xpCost": 0,
+    "allowExtraXpSpend": false,
+    "restoresSpentXp": false,
+    "effectUnits": [],
+    "description": "Your posture becomes stooped forward, and you grow a muzzle complete with fangs. You gain one bite attack each round, instead of or in addition to any other attacks you have, that deals 1d8 points of damage (assuming you are a Medium creature) when it hits."
+  }
+}

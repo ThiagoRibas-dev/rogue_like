@@ -1,0 +1,62 @@
+{
+  "channelthe_psychic_dragon": {
+    "id": "channelthe_psychic_dragon",
+    "name": "CHANNELTHE PSYCHIC DRAGON",
+    "sourceOrigin": "non_srd",
+    "discipline": "psychometabolism",
+    "level": 1,
+    "levelByClass": {
+      "psion": 1,
+      "wilder": 1,
+      "psychic_warrior": 1
+    },
+    "basePpCost": 1,
+    "manifestingTime": "swift",
+    "rangeType": "personal",
+    "areaShape": "single",
+    "targetScope": "self",
+    "descriptors": [],
+    "saveType": "none",
+    "saveEffect": "none",
+    "saveModifierBonus": 0,
+    "allowsPowerResistance": false,
+    "scalingAbility": "int",
+    "baseDamageDiceCount": 0,
+    "damageDieSides": 6,
+    "baseHealDiceCount": 0,
+    "healDieSides": 12,
+    "baseDurationRounds": 0,
+    "durationPerMlRounds": 10,
+    "modifiers": [
+      {
+        "id": "resist_cold",
+        "target": "resist_cold",
+        "value": 5,
+        "type": "untyped"
+      }
+    ],
+    "grantedTags": [
+      "discipline:psychometabolism",
+      "telepathic"
+    ],
+    "dropHpToNegativeOneOnFailedSave": false,
+    "halvesIncomingMagicOrPsionicDamage": false,
+    "xpCost": 0,
+    "allowExtraXpSpend": false,
+    "restoresSpentXp": false,
+    "augmentation": {
+      "ppPerStep": 1,
+      "damageDicePerStep": 0,
+      "damageFlatPerStep": 0,
+      "healDicePerStep": 0,
+      "modifierValuePerStep": 0,
+      "durationRoundsPerStep": 0,
+      "saveDcBonusPerStep": 0,
+      "grantedPrPerStep": 0,
+      "xpCostPerStep": 0,
+      "summaryText": "If you spend an additional 2 power points, you instead draw upon the powers of sapphire dragons (Monster Manual II 84). Instead of gaining the abilities noted above, you gain a +5 competence bonus on Climb checks and resistance to electrici"
+    },
+    "effectUnits": [],
+    "description": "In your mind’s eye, you picture a dragon made of gemstone. You pour psionic energy into this image, constantly refining its every detail."
+  }
+}

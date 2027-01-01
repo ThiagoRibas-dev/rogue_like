@@ -1,0 +1,47 @@
+{
+  "time_hop_mass": {
+    "id": "time_hop_mass",
+    "name": "Time Hop, Mass",
+    "sourceOrigin": "non_srd",
+    "discipline": "psychoportation",
+    "level": 8,
+    "levelByClass": {
+      "nomad": 8
+    },
+    "basePpCost": 15,
+    "manifestingTime": "standard",
+    "rangeType": "close",
+    "areaShape": "single",
+    "targetScope": "ally",
+    "descriptors": [],
+    "saveType": "none",
+    "saveEffect": "none",
+    "allowsPowerResistance": false,
+    "scalingAbility": "int",
+    "baseDamageDiceCount": 0,
+    "damageDieSides": 6,
+    "baseHealDiceCount": 0,
+    "healDieSides": 12,
+    "appliesStatusId": "removed_from_time",
+    "baseDurationRounds": 0,
+    "durationPerMlRounds": 600,
+    "modifiers": [],
+    "grantedTags": [
+      "psionic_discipline:psychoportation",
+      "time:stasis_hop"
+    ],
+    "augmentation": {
+      "ppPerStep": 1,
+      "damageDicePerStep": 0,
+      "damageFlatPerStep": 0,
+      "healDicePerStep": 0,
+      "modifierValuePerStep": 0,
+      "durationRoundsPerStep": 0,
+      "saveDcBonusPerStep": 0,
+      "grantedPrPerStep": 0,
+      "xpCostPerStep": 0,
+      "summaryText": "If you spend 6 additional power points, you can manifest this power as an immediate action."
+    },
+    "description": "As time hop, except you can affect any number of willing subjects in range, including yourself. You can choose which creatures are affected by the power."
+  }
+}

@@ -1,0 +1,39 @@
+{
+  "ectoplasmic_form": {
+    "id": "ectoplasmic_form",
+    "name": "Ectoplasmic Form",
+    "sourceOrigin": "srd",
+    "discipline": "psychometabolism",
+    "level": 3,
+    "levelByClass": {
+      "egoist": 3,
+      "psychic_warrior": 3
+    },
+    "basePpCost": 5,
+    "manifestingTime": "standard",
+    "rangeType": "personal",
+    "areaShape": "single",
+    "targetScope": "self",
+    "descriptors": [],
+    "saveType": "none",
+    "saveEffect": "none",
+    "allowsPowerResistance": false,
+    "scalingAbility": "int",
+    "baseDurationRounds": 10,
+    "durationPerMlRounds": 0,
+    "modifiers": [
+      {
+        "id": "ecto_form_dr",
+        "target": "dr",
+        "value": 10,
+        "type": "untyped"
+      }
+    ],
+    "grantedTags": [
+      "ectoplasmic_form_active",
+      "trait:gaseous_form",
+      "movement:fly"
+    ],
+    "description": "You and all your gear become a partially translucent mass of rippling ectoplasm that generally conforms to your normal shape. You gain damage reduction 10/psionics, and you gain immunity to poison and critical hits."
+  }
+}

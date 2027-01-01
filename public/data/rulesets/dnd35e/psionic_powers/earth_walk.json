@@ -1,0 +1,44 @@
+{
+  "earth_walk": {
+    "id": "earth_walk",
+    "name": "Earth Walk",
+    "sourceOrigin": "non_srd",
+    "discipline": "psychometabolism",
+    "level": 2,
+    "levelByClass": {
+      "psion": 2,
+      "wilder": 2,
+      "psychic_warrior": 2
+    },
+    "basePpCost": 3,
+    "manifestingTime": "standard",
+    "rangeType": "personal",
+    "areaShape": "single",
+    "targetScope": "self",
+    "descriptors": [],
+    "saveType": "none",
+    "saveEffect": "none",
+    "allowsPowerResistance": false,
+    "scalingAbility": "int",
+    "baseDurationRounds": 10,
+    "durationPerMlRounds": 0,
+    "modifiers": [
+      {
+        "id": "earth_walk_balance",
+        "target": "skill:balance",
+        "value": 4,
+        "type": "circumstance"
+      }
+    ],
+    "grantedTags": [
+      "earth_walk_active",
+      "movement:earth_glide",
+      "trait:stone_step"
+    ],
+    "augmentation": {
+      "ppPerStep": 6,
+      "summaryText": "If you spend 6 additional power points, you can manifest this power as a swift action."
+    },
+    "description": "You create a perfect mental bond with stone, allowing you to move over it with uncanny ease. While this power is in effect, you can climb stone and earthen surfaces at your current land speed."
+  }
+}

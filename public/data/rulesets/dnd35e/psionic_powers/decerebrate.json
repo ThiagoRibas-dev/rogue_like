@@ -1,0 +1,45 @@
+{
+  "decerebrate": {
+    "id": "decerebrate",
+    "name": "Decerebrate",
+    "sourceOrigin": "srd",
+    "discipline": "psychoportation",
+    "level": 7,
+    "levelByClass": {
+      "psion": 7,
+      "wilder": 7
+    },
+    "basePpCost": 13,
+    "manifestingTime": "standard",
+    "rangeType": "close",
+    "areaShape": "single",
+    "targetScope": "hostile",
+    "descriptors": [
+      "teleportation"
+    ],
+    "saveType": "fort",
+    "saveEffect": "negates",
+    "saveModifierBonus": 0,
+    "allowsPowerResistance": true,
+    "scalingAbility": "int",
+    "baseDamageDiceCount": 0,
+    "damageDieSides": 6,
+    "baseHealDiceCount": 0,
+    "healDieSides": 12,
+    "baseDurationRounds": 1,
+    "durationPerMlRounds": 0,
+    "modifiers": [],
+    "grantedTags": [
+      "discipline:psychoportation",
+      "descriptor:teleportation",
+      "teleportation"
+    ],
+    "dropHpToNegativeOneOnFailedSave": false,
+    "halvesIncomingMagicOrPsionicDamage": false,
+    "xpCost": 0,
+    "allowExtraXpSpend": false,
+    "restoresSpentXp": false,
+    "effectUnits": [],
+    "description": "With decerebrate, you selectively remove a portion of the subject’s brain stem. The creature loses all cerebral function, vision, hearing, and other sensory abilities, and all voluntary motor activity."
+  }
+}

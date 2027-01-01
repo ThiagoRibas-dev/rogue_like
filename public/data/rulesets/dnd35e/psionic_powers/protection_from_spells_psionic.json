@@ -1,0 +1,53 @@
+{
+  "protection_from_spells_psionic": {
+    "id": "protection_from_spells_psionic",
+    "name": "Protection from Spells, Psionic",
+    "sourceOrigin": "non_srd",
+    "discipline": "psychometabolism",
+    "level": 8,
+    "levelByClass": {
+      "magic": 8
+    },
+    "basePpCost": 15,
+    "manifestingTime": "standard",
+    "rangeType": "touch",
+    "areaShape": "single",
+    "targetScope": "ally",
+    "descriptors": [],
+    "saveType": "will",
+    "saveEffect": "negates",
+    "saveModifierBonus": 0,
+    "allowsPowerResistance": true,
+    "scalingAbility": "int",
+    "baseDamageDiceCount": 0,
+    "damageDieSides": 6,
+    "baseHealDiceCount": 0,
+    "healDieSides": 12,
+    "baseDurationRounds": 0,
+    "durationPerMlRounds": 100,
+    "modifiers": [],
+    "grantedTags": [
+      "power:protection_from_spells_psionic",
+      "discipline:psychometabolism"
+    ],
+    "dropHpToNegativeOneOnFailedSave": false,
+    "halvesIncomingMagicOrPsionicDamage": false,
+    "xpCost": 0,
+    "allowExtraXpSpend": false,
+    "restoresSpentXp": false,
+    "augmentation": {
+      "ppPerStep": 4,
+      "damageDicePerStep": 0,
+      "damageFlatPerStep": 0,
+      "healDicePerStep": 0,
+      "modifierValuePerStep": 0,
+      "durationRoundsPerStep": 0,
+      "saveDcBonusPerStep": 0,
+      "grantedPrPerStep": 0,
+      "xpCostPerStep": 0,
+      "summaryText": "For every 4 additional power points you spend, you can protect an additional creature."
+    },
+    "effectUnits": [],
+    "description": "As you touch the creature, the smell of burned paper fills the air. As protection from spells (PH 266), except as noted here."
+  }
+}

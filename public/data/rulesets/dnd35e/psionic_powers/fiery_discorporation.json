@@ -1,0 +1,36 @@
+{
+  "fiery_discorporation": {
+    "id": "fiery_discorporation",
+    "name": "Fiery Discorporation",
+    "sourceOrigin": "srd",
+    "discipline": "psychokinesis",
+    "level": 5,
+    "levelByClass": {
+      "kineticist": 5
+    },
+    "basePpCost": 9,
+    "manifestingTime": "immediate",
+    "rangeType": "personal",
+    "areaShape": "single",
+    "targetScope": "self",
+    "descriptors": [
+      "fire"
+    ],
+    "saveType": "none",
+    "saveEffect": "none",
+    "allowsPowerResistance": false,
+    "scalingAbility": "int",
+    "baseDurationRounds": 0,
+    "durationPerMlRounds": 0,
+    "modifiers": [],
+    "grantedTags": [
+      "fiery_discorporation_active",
+      "trait:death_recovery_fire"
+    ],
+    "augmentation": {
+      "ppPerStep": 3,
+      "summaryText": "For every 3 additional power points you spend, you gain a +1 bonus on your Will save to determine whether you discorporate."
+    },
+    "description": "You use your mastery of energy to cheat death. If you are within 30 feet of an open flame, you can use this power. Any damage that would reduce you to 0 hit points or lower instead has a chance to discorporate you."
+  }
+}

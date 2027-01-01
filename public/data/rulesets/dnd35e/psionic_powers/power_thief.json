@@ -1,0 +1,57 @@
+{
+  "power_thief": {
+    "id": "power_thief",
+    "name": "Power Thief",
+    "sourceOrigin": "non_srd",
+    "discipline": "telepathy",
+    "subdiscipline": "compulsion",
+    "level": 7,
+    "levelByClass": {
+      "consumption": 7
+    },
+    "basePpCost": 13,
+    "manifestingTime": "standard",
+    "rangeType": "close",
+    "areaShape": "single",
+    "targetScope": "hostile",
+    "descriptors": [
+      "mind_affecting"
+    ],
+    "saveType": "will",
+    "saveEffect": "negates",
+    "saveModifierBonus": 0,
+    "allowsPowerResistance": true,
+    "scalingAbility": "int",
+    "baseDamageDiceCount": 0,
+    "damageDieSides": 6,
+    "baseHealDiceCount": 0,
+    "healDieSides": 12,
+    "baseDurationRounds": 0,
+    "durationPerMlRounds": 0,
+    "modifiers": [],
+    "grantedTags": [
+      "power:power_thief",
+      "discipline:telepathy",
+      "descriptor:mind_affecting"
+    ],
+    "dropHpToNegativeOneOnFailedSave": false,
+    "halvesIncomingMagicOrPsionicDamage": false,
+    "xpCost": 0,
+    "allowExtraXpSpend": false,
+    "restoresSpentXp": false,
+    "augmentation": {
+      "ppPerStep": 1,
+      "damageDicePerStep": 0,
+      "damageFlatPerStep": 0,
+      "healDicePerStep": 0,
+      "modifierValuePerStep": 0,
+      "durationRoundsPerStep": 0,
+      "saveDcBonusPerStep": 0,
+      "grantedPrPerStep": 0,
+      "xpCostPerStep": 0,
+      "summaryText": "For every additional power point you spend, you can retain the stolen power for 1 additional round before you must use it or lose access to it."
+    },
+    "effectUnits": [],
+    "description": "You reach into a psionics-using creature’s mind and extract the knowledge of one of its available powers. When you use this power, you steal one of the subject creature’s available powers, but you must use it quickly or lose it. If the target fails its save, you gain the use of one of its powers, and it loses power poi..."
+  }
+}

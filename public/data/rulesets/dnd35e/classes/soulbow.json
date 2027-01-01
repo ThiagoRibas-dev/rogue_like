@@ -1,0 +1,161 @@
+{
+  "soulbow": {
+    "id": "soulbow",
+    "name": "Soulbow",
+    "sourceOrigin": "non_srd",
+    "isPrestige": true,
+    "maxLevel": 10,
+    "hitDieSides": 10,
+    "skillPointsPerLevel": 4,
+    "grantsLiteracy": true,
+    "classSkills": [
+      "climb",
+      "concentration",
+      "craft",
+      "hide",
+      "jump",
+      "listen",
+      "move_silently",
+      "profession",
+      "spot",
+      "tumble"
+    ],
+    "castingMode": "none",
+    "castingTradition": "none",
+    "prerequisites": {
+      "type": "and",
+      "children": [
+        { "type": "min_class_level", "classId": "soulknife", "minLevel": 2 }
+      ]
+    },
+    "manifestedWeaponProfile": {
+      "id": "mind_arrow",
+      "name": "Mind Arrow",
+      "formActionCost": "free",
+      "psychicStrikeActionCost": "move",
+      "defaultFormId": "mind_arrow",
+      "forms": [
+        {
+          "formId": "mind_arrow",
+          "name": "Mind Arrow",
+          "damageDice": "1d8",
+          "damageType": "piercing",
+          "critThreatMin": 20,
+          "critMultiplier": 3,
+          "isLight": false,
+          "allowsDualWieldRuleKey": false
+        }
+      ],
+      "enhancementByClassLevel": { "1": 1, "3": 2, "5": 3, "7": 4, "9": 5 },
+      "psychicStrikeDiceByClassLevel": { "1": 0 }
+    },
+    "featureDetails": {
+      "sb_mind_arrow": {
+        "id": "sb_mind_arrow",
+        "name": "Mind Arrow (Su)",
+        "category": "su",
+        "usageMode": "activated",
+        "description": "Generate and fire semisolid arrows of pure psychic energy as a free action (1d8 piercing, x3 crit, Complete Psionic p. 36).",
+        "resourcePool": {
+          "poolId": "soulbow_mind_arrow",
+          "maxBase": 1,
+          "refreshCycle": "round",
+          "actionCost": "free",
+          "unlimitedUses": true,
+          "poolTags": ["mind_blade", "ranged"],
+          "poolAction": {
+            "kind": "manifest_weapon_action",
+            "subAction": "materialize",
+            "formId": "mind_arrow"
+          }
+        },
+        "modifiers": [
+          {
+            "id": "sb_wis_to_damage",
+            "target": "damage",
+            "value": 0,
+            "valueFormula": { "kind": "ability_modifier", "ability": "wis", "minZero": true },
+            "type": "untyped",
+            "condition": { "effectTagsAny": ["weapon:mind_arrow", "weapon:ranged"] }
+          }
+        ]
+      },
+      "sb_bonus_ranged_feat": {
+        "id": "sb_bonus_ranged_feat",
+        "name": "Bonus Feat (Combat/Ranged)",
+        "category": "bonus_feat",
+        "description": "Gain a bonus combat or ranged feat at levels 1, 3, 5, 7, and 9.",
+        "bonusFeatSlotCategory": "fighter_bonus"
+      },
+      "sb_close_combat_shot": {
+        "id": "sb_close_combat_shot",
+        "name": "Close Combat Shot (Ex)",
+        "category": "ex",
+        "description": "Firing mind arrows in threatened squares does not provoke attacks of opportunity.",
+        "ruleOverrides": [
+          { "id": "sb_close_shot_rule", "ruleKey": "ranged_no_aoo_in_melee", "value": true, "priority": 10 }
+        ],
+        "grantedTags": ["feature:close_combat_shot"]
+      },
+      "sb_phase_arrow": {
+        "id": "sb_phase_arrow",
+        "name": "Phase Arrow (Su)",
+        "category": "su",
+        "usageMode": "activated",
+        "description": "1/day fire a mind arrow that passes through solid obstacles and armor bonuses as a ranged touch attack.",
+        "resourcePool": {
+          "poolId": "soulbow_phase_arrow",
+          "maxBase": 1,
+          "refreshCycle": "rest_8h",
+          "actionCost": "standard",
+          "poolTags": ["mind_blade", "ranged"],
+          "poolAction": {
+            "kind": "ranged_touch_ray",
+            "rangeFt": 110,
+            "dicePerTwoHd": 1,
+            "maxDice": 10,
+            "dieSides": 8,
+            "damageType": "piercing"
+          }
+        }
+      },
+      "sb_hail_of_arrows": {
+        "id": "sb_hail_of_arrows",
+        "name": "Hail of Arrows (Su)",
+        "category": "su",
+        "usageMode": "activated",
+        "description": "1/day unleash a volley of mind arrows striking all enemies within 30 ft (Reflex half).",
+        "resourcePool": {
+          "poolId": "soulbow_hail_of_arrows",
+          "maxBase": 1,
+          "refreshCycle": "rest_8h",
+          "actionCost": "standard",
+          "poolTags": ["mind_blade", "ranged"],
+          "poolAction": {
+            "kind": "aoe_damage_burst",
+            "rangeFt": 30,
+            "fixedDamageDice": "8d8",
+            "damageType": "piercing",
+            "saveType": "ref",
+            "saveDcFormula": "10_plus_level_plus_ability",
+            "saveAbility": "wis",
+            "saveHalfDamage": true,
+            "excludeAllies": true
+          }
+        }
+      }
+    },
+    "progression": [
+      { "level": 1, "bab": 0, "fortSave": 0, "refSave": 2, "willSave": 2, "bonusFeatSlot": true, "features": ["sb_mind_arrow", "sb_bonus_ranged_feat"] },
+      { "level": 2, "bab": 1, "fortSave": 0, "refSave": 3, "willSave": 3, "features": ["sb_close_combat_shot"] },
+      { "level": 3, "bab": 2, "fortSave": 1, "refSave": 3, "willSave": 3, "bonusFeatSlot": true, "features": ["sb_bonus_ranged_feat"] },
+      { "level": 4, "bab": 3, "fortSave": 1, "refSave": 4, "willSave": 4, "features": [] },
+      { "level": 5, "bab": 3, "fortSave": 1, "refSave": 4, "willSave": 4, "bonusFeatSlot": true, "features": ["sb_bonus_ranged_feat"] },
+      { "level": 6, "bab": 4, "fortSave": 2, "refSave": 5, "willSave": 5, "features": ["sb_phase_arrow"] },
+      { "level": 7, "bab": 5, "fortSave": 2, "refSave": 5, "willSave": 5, "bonusFeatSlot": true, "features": ["sb_bonus_ranged_feat"] },
+      { "level": 8, "bab": 6, "fortSave": 2, "refSave": 6, "willSave": 6, "features": [] },
+      { "level": 9, "bab": 6, "fortSave": 3, "refSave": 6, "willSave": 6, "bonusFeatSlot": true, "features": ["sb_bonus_ranged_feat"] },
+      { "level": 10, "bab": 7, "fortSave": 3, "refSave": 7, "willSave": 7, "features": ["sb_hail_of_arrows"] }
+    ]
+  }
+}

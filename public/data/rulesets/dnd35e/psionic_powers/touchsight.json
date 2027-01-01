@@ -1,0 +1,55 @@
+{
+  "touchsight": {
+    "id": "touchsight",
+    "name": "Touchsight",
+    "sourceOrigin": "non_srd",
+    "discipline": "psychometabolism",
+    "level": 3,
+    "levelByClass": {
+      "psion": 3,
+      "wilder": 3
+    },
+    "basePpCost": 5,
+    "manifestingTime": "standard",
+    "rangeType": "personal",
+    "areaShape": "single",
+    "targetScope": "self",
+    "descriptors": [],
+    "saveType": "none",
+    "saveEffect": "none",
+    "allowsPowerResistance": false,
+    "scalingAbility": "int",
+    "baseDamageDiceCount": 0,
+    "damageDieSides": 6,
+    "baseHealDiceCount": 0,
+    "healDieSides": 12,
+    "appliesStatusId": "invisible",
+    "baseDurationRounds": 0,
+    "durationPerMlRounds": 10,
+    "modifiers": [
+      {
+        "id": "touchsight_touchsight_radius",
+        "target": "blindsight_ft",
+        "value": 60,
+        "type": "untyped"
+      }
+    ],
+    "grantedTags": [
+      "psionic_discipline:psychometabolism",
+      "vision:blindsight"
+    ],
+    "augmentation": {
+      "ppPerStep": 2,
+      "damageDicePerStep": 0,
+      "damageFlatPerStep": 0,
+      "healDicePerStep": 0,
+      "modifierValuePerStep": 0,
+      "durationRoundsPerStep": 0,
+      "saveDcBonusPerStep": 0,
+      "grantedPrPerStep": 0,
+      "xpCostPerStep": 0,
+      "summaryText": "For every 2 additional power points you spend, the radius of your touchsight field increases by 10 feet."
+    },
+    "description": "You generate a subtle telekinetic field of mental contact, allowing you to “feel” your surroundings even in total darkness or when your sight would otherwise be obscured by your physical environment. Your touchsight field emanates from you out to 60 feet."
+  }
+}

@@ -1,0 +1,45 @@
+{
+  "psychic_reformation": {
+    "id": "psychic_reformation",
+    "name": "Psychic Reformation",
+    "sourceOrigin": "non_srd",
+    "discipline": "telepathy",
+    "level": 4,
+    "levelByClass": {
+      "psion": 4,
+      "wilder": 4
+    },
+    "basePpCost": 7,
+    "manifestingTime": "full_round",
+    "rangeType": "close",
+    "areaShape": "single",
+    "targetScope": "creature",
+    "descriptors": [
+      "mind_affecting"
+    ],
+    "saveType": "none",
+    "saveEffect": "none",
+    "saveModifierBonus": 0,
+    "allowsPowerResistance": false,
+    "scalingAbility": "int",
+    "baseDamageDiceCount": 0,
+    "damageDieSides": 6,
+    "baseHealDiceCount": 0,
+    "healDieSides": 12,
+    "baseDurationRounds": 0,
+    "durationPerMlRounds": 0,
+    "modifiers": [],
+    "grantedTags": [
+      "power:psychic_reformation",
+      "discipline:telepathy",
+      "descriptor:mind_affecting"
+    ],
+    "dropHpToNegativeOneOnFailedSave": false,
+    "halvesIncomingMagicOrPsionicDamage": false,
+    "xpCost": 50,
+    "allowExtraXpSpend": false,
+    "restoresSpentXp": false,
+    "effectUnits": [],
+    "description": ""
+  }
+}

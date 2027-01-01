@@ -1,0 +1,45 @@
+{
+  "call_to_mind": {
+    "id": "call_to_mind",
+    "name": "Call to Mind",
+    "sourceOrigin": "srd",
+    "discipline": "telepathy",
+    "level": 1,
+    "levelByClass": {
+      "psion": 1,
+      "wilder": 1
+    },
+    "basePpCost": 1,
+    "manifestingTime": "full_round",
+    "rangeType": "personal",
+    "areaShape": "single",
+    "targetScope": "self",
+    "descriptors": [
+      "mind-affecting"
+    ],
+    "saveType": "none",
+    "saveEffect": "none",
+    "saveModifierBonus": 0,
+    "allowsPowerResistance": false,
+    "scalingAbility": "int",
+    "baseDamageDiceCount": 0,
+    "damageDieSides": 6,
+    "baseHealDiceCount": 0,
+    "healDieSides": 12,
+    "baseDurationRounds": 1,
+    "durationPerMlRounds": 0,
+    "modifiers": [],
+    "grantedTags": [
+      "discipline:telepathy",
+      "descriptor:mind-affecting",
+      "telepathic"
+    ],
+    "dropHpToNegativeOneOnFailedSave": false,
+    "halvesIncomingMagicOrPsionicDamage": false,
+    "xpCost": 0,
+    "allowExtraXpSpend": false,
+    "restoresSpentXp": false,
+    "effectUnits": [],
+    "description": "By meditating on a subject, you can recall natural memories and knowledge otherwise inaccessible to you."
+  }
+}

@@ -1,0 +1,48 @@
+{
+  "steadfast_perception": {
+    "id": "steadfast_perception",
+    "name": "Steadfast Perception",
+    "sourceOrigin": "non_srd",
+    "discipline": "clairsentience",
+    "level": 4,
+    "levelByClass": {
+      "psychic_warrior": 4
+    },
+    "basePpCost": 7,
+    "manifestingTime": "standard",
+    "rangeType": "personal",
+    "areaShape": "single",
+    "targetScope": "self",
+    "descriptors": [],
+    "saveType": "none",
+    "saveEffect": "none",
+    "allowsPowerResistance": false,
+    "scalingAbility": "wis",
+    "baseDamageDiceCount": 0,
+    "damageDieSides": 6,
+    "baseHealDiceCount": 0,
+    "healDieSides": 12,
+    "baseDurationRounds": 0,
+    "durationPerMlRounds": 100,
+    "modifiers": [
+      {
+        "id": "steadfast_perception_spot_bonus",
+        "target": "skill:spot",
+        "value": 6,
+        "type": "insight"
+      },
+      {
+        "id": "steadfast_perception_search_bonus",
+        "target": "skill:search",
+        "value": 6,
+        "type": "insight"
+      }
+    ],
+    "grantedTags": [
+      "psionic_discipline:clairsentience",
+      "immunity:visual_deception",
+      "sense:true_sight_bonus"
+    ],
+    "description": "Your vision cannot be distracted or misled, granting you immunity to all figments and glamers (such as [invisibility](../../spells/spells/spellsAllCore.html#invisibility)). Moreover, your [Spot](../../../skills/skillsAll.html#spot) and [Search](../../../skills/skillsAll."
+  }
+}

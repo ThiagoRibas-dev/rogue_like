@@ -1,0 +1,52 @@
+{
+  "greater_glory": {
+    "id": "greater_glory",
+    "name": "Greater Glory",
+    "sourceOrigin": "non_srd",
+    "discipline": "psychometabolism",
+    "level": 8,
+    "levelByClass": {
+      "good": 8
+    },
+    "basePpCost": 15,
+    "manifestingTime": "standard",
+    "rangeType": "fixed_ft",
+    "rangeFt": 20,
+    "areaShape": "single",
+    "targetScope": "ally",
+    "descriptors": [
+      "good"
+    ],
+    "saveType": "none",
+    "saveEffect": "none",
+    "allowsPowerResistance": true,
+    "scalingAbility": "cha",
+    "baseDurationRounds": 0,
+    "durationPerMlRounds": 1,
+    "modifiers": [
+      {
+        "id": "greater_glory_atk",
+        "target": "attack",
+        "value": 2,
+        "type": "morale"
+      },
+      {
+        "id": "greater_glory_dmg",
+        "target": "damage",
+        "value": 2,
+        "type": "morale"
+      },
+      {
+        "id": "greater_glory_saves",
+        "target": "saves",
+        "value": 2,
+        "type": "morale"
+      }
+    ],
+    "grantedTags": [
+      "greater_glory_active",
+      "aura:heroic_inspiration"
+    ],
+    "description": "You cause pure light to surround good creatures near you, bathing them in a holy radiance that gives them great power when combating the forces of evil. When you manifest this power, you give any good creatures near you the ability to combat evil more effectively."
+  }
+}

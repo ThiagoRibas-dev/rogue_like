@@ -1,0 +1,54 @@
+{
+  "stygian_erasure": {
+    "id": "stygian_erasure",
+    "name": "Stygian Erasure",
+    "sourceOrigin": "non_srd",
+    "discipline": "psychometabolism",
+    "level": 2,
+    "levelByClass": {
+      "psychic_warrior": 2
+    },
+    "basePpCost": 3,
+    "manifestingTime": "standard",
+    "rangeType": "personal",
+    "areaShape": "single",
+    "targetScope": "self",
+    "descriptors": [],
+    "saveType": "none",
+    "saveEffect": "none",
+    "allowsPowerResistance": false,
+    "scalingAbility": "wis",
+    "baseDamageDiceCount": 0,
+    "damageDieSides": 6,
+    "baseHealDiceCount": 0,
+    "healDieSides": 12,
+    "baseDurationRounds": 1,
+    "durationPerMlRounds": 0,
+    "modifiers": [
+      {
+        "id": "stygian_erasure_focus_aura",
+        "target": "fort_save",
+        "value": 1,
+        "type": "insight"
+      }
+    ],
+    "grantedTags": [
+      "psionic_discipline:psychometabolism",
+      "plane:negative_energy",
+      "power_effect:stygian_erasure"
+    ],
+    "augmentation": {
+      "ppPerStep": 2,
+      "damageDicePerStep": 0,
+      "damageFlatPerStep": 0,
+      "healDicePerStep": 0,
+      "modifierValuePerStep": 0,
+      "durationRoundsPerStep": 0,
+      "saveDcBonusPerStep": 0,
+      "grantedPrPerStep": 0,
+      "xpCostPerStep": 0,
+      "summaryText": "For every 2 additional power points you spend, you can remove one additional negative level."
+    },
+    "description": "When you manifest this power, you form a temporary bond with the Positive Energy Plane that removes one negative level you possess. Stygian erasure does not restore lost levels."
+  }
+}

@@ -1,0 +1,39 @@
+{
+  "float": {
+    "id": "float",
+    "name": "Float",
+    "sourceOrigin": "srd",
+    "discipline": "psychoportation",
+    "level": 1,
+    "levelByClass": {
+      "psion": 1,
+      "wilder": 1,
+      "psychic_warrior": 1
+    },
+    "basePpCost": 1,
+    "manifestingTime": "standard",
+    "rangeType": "personal",
+    "areaShape": "single",
+    "targetScope": "self",
+    "descriptors": [],
+    "saveType": "none",
+    "saveEffect": "none",
+    "allowsPowerResistance": false,
+    "scalingAbility": "int",
+    "baseDurationRounds": 0,
+    "durationPerMlRounds": 1,
+    "modifiers": [
+      {
+        "id": "float_swim",
+        "target": "skill:swim",
+        "value": 4,
+        "type": "circumstance"
+      }
+    ],
+    "grantedTags": [
+      "float_active",
+      "movement:buoyancy"
+    ],
+    "description": "You mentally support yourself in water or similar liquid. You can swim at a speed of 10 feet using the power alone, or use it to boost your swim speed by 10 feet."
+  }
+}

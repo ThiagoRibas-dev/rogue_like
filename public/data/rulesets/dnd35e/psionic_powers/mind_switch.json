@@ -1,0 +1,56 @@
+{
+  "mind_switch": {
+    "id": "mind_switch",
+    "name": "Mind Switch",
+    "sourceOrigin": "non_srd",
+    "discipline": "telepathy",
+    "level": 6,
+    "levelByClass": {
+      "telepath": 6
+    },
+    "basePpCost": 11,
+    "manifestingTime": "full_round",
+    "rangeType": "close",
+    "areaShape": "single",
+    "targetScope": "hostile",
+    "descriptors": [
+      "mind_affecting"
+    ],
+    "saveType": "will",
+    "saveEffect": "negates",
+    "saveModifierBonus": 0,
+    "allowsPowerResistance": true,
+    "scalingAbility": "int",
+    "baseDamageDiceCount": 0,
+    "damageDieSides": 6,
+    "baseHealDiceCount": 0,
+    "healDieSides": 12,
+    "appliesStatusId": "petrified",
+    "baseDurationRounds": 0,
+    "durationPerMlRounds": 100,
+    "modifiers": [],
+    "grantedTags": [
+      "effect:revivify",
+      "effect:mind_switch"
+    ],
+    "dropHpToNegativeOneOnFailedSave": false,
+    "halvesIncomingMagicOrPsionicDamage": false,
+    "xpCost": 100,
+    "allowExtraXpSpend": false,
+    "restoresSpentXp": false,
+    "augmentation": {
+      "ppPerStep": 2,
+      "damageDicePerStep": 0,
+      "damageFlatPerStep": 0,
+      "healDicePerStep": 0,
+      "modifierValuePerStep": 0,
+      "durationRoundsPerStep": 0,
+      "saveDcBonusPerStep": 1,
+      "grantedPrPerStep": 0,
+      "xpCostPerStep": 0,
+      "summaryText": "For every 2 additional power points you spend, this power’s save DC increases by 1."
+    },
+    "effectUnits": [],
+    "description": "You can attempt to take control of a nearby living creature, forcing your mind (and soul) into its body, and its mind into your body. You can target any creature whose Hit Dice are equal to or less than your manifester level. You possess the target’s body and force the creature’s mind into your body unless it succeeds"
+  }
+}

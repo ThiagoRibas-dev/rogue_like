@@ -1,0 +1,39 @@
+{
+  "discern_lies_psionic": {
+    "id": "discern_lies_psionic",
+    "name": "DISCERN LIES, PSIONIC",
+    "sourceOrigin": "non_srd",
+    "discipline": "clairsentience",
+    "level": 1,
+    "levelByClass": {},
+    "basePpCost": 7,
+    "manifestingTime": "standard",
+    "rangeType": "close",
+    "areaShape": "single",
+    "targetScope": "hostile",
+    "descriptors": [],
+    "saveType": "will",
+    "saveEffect": "negates",
+    "saveModifierBonus": 0,
+    "allowsPowerResistance": false,
+    "scalingAbility": "cha",
+    "baseDamageDiceCount": 0,
+    "damageDieSides": 6,
+    "baseHealDiceCount": 0,
+    "healDieSides": 12,
+    "baseDurationRounds": 0,
+    "durationPerMlRounds": 1,
+    "modifiers": [],
+    "grantedTags": [
+      "discipline:clairsentience",
+      "divination"
+    ],
+    "dropHpToNegativeOneOnFailedSave": false,
+    "halvesIncomingMagicOrPsionicDamage": false,
+    "xpCost": 0,
+    "allowExtraXpSpend": false,
+    "restoresSpentXp": false,
+    "effectUnits": [],
+    "description": "A thin blue and gold strand connects your forehead with that of your target. As discern lies (PH 221), except as noted here."
+  }
+}

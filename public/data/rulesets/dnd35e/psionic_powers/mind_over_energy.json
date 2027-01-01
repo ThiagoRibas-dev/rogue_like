@@ -1,0 +1,43 @@
+{
+  "mind_over_energy": {
+    "id": "mind_over_energy",
+    "name": "Mind Over Energy",
+    "sourceOrigin": "non_srd",
+    "discipline": "psychometabolism",
+    "level": 6,
+    "levelByClass": {
+      "psion": 6,
+      "wilder": 6,
+      "psychic_warrior": 6
+    },
+    "basePpCost": 11,
+    "manifestingTime": "standard",
+    "rangeType": "personal",
+    "areaShape": "single",
+    "targetScope": "self",
+    "descriptors": [],
+    "saveType": "none",
+    "saveEffect": "none",
+    "saveModifierBonus": 0,
+    "allowsPowerResistance": false,
+    "scalingAbility": "int",
+    "baseDamageDiceCount": 0,
+    "damageDieSides": 6,
+    "baseHealDiceCount": 0,
+    "healDieSides": 12,
+    "baseDurationRounds": 0,
+    "durationPerMlRounds": 1,
+    "modifiers": [],
+    "grantedTags": [
+      "power:mind_over_energy",
+      "discipline:psychometabolism"
+    ],
+    "dropHpToNegativeOneOnFailedSave": false,
+    "halvesIncomingMagicOrPsionicDamage": false,
+    "xpCost": 0,
+    "allowExtraXpSpend": false,
+    "restoresSpentXp": false,
+    "effectUnits": [],
+    "description": "You mentally reinforce your living tissue with pure psionic will, gaining immunity to the energy type you choose for the duration of the power: cold, electricity, fire, or sonic."
+  }
+}

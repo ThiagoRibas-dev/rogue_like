@@ -1,0 +1,47 @@
+{
+  "rage_of_the_remorhaz": {
+    "id": "rage_of_the_remorhaz",
+    "name": "Rage of the Remorhaz",
+    "sourceOrigin": "non_srd",
+    "discipline": "psychometabolism",
+    "level": 6,
+    "levelByClass": {
+      "psychic_warrior": 6
+    },
+    "basePpCost": 11,
+    "manifestingTime": "standard",
+    "rangeType": "personal",
+    "areaShape": "single",
+    "targetScope": "self",
+    "descriptors": [],
+    "saveType": "none",
+    "saveEffect": "none",
+    "allowsPowerResistance": false,
+    "scalingAbility": "wis",
+    "damageDice": "4d6",
+    "damageType": "fire",
+    "baseDamageDiceCount": 4,
+    "damageDieSides": 6,
+    "baseHealDiceCount": 0,
+    "healDieSides": 12,
+    "baseDurationRounds": 0,
+    "durationPerMlRounds": 1,
+    "modifiers": [],
+    "grantedTags": [
+      "psionic_discipline:psychometabolism"
+    ],
+    "augmentation": {
+      "ppPerStep": 2,
+      "damageDicePerStep": 1,
+      "damageFlatPerStep": 1,
+      "healDicePerStep": 0,
+      "modifierValuePerStep": 0,
+      "durationRoundsPerStep": 0,
+      "saveDcBonusPerStep": 1,
+      "grantedPrPerStep": 0,
+      "xpCostPerStep": 0,
+      "summaryText": "For every 2 additional power points you spend, the power deals an additional 1d6 points of damage. For each additional 2d6 points of damage, the power’s save DC increases by 1."
+    },
+    "description": "Your skin pulses, generating a heat so intense that anything touching your body takes 4d6 points of fire damage. Creatures striking you with natural attacks or unarmed attacks are subject to this damage as well."
+  }
+}

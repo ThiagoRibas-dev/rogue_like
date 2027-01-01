@@ -1,0 +1,51 @@
+{
+  "sense_link": {
+    "id": "sense_link",
+    "name": "Sense Link",
+    "sourceOrigin": "non_srd",
+    "discipline": "telepathy",
+    "level": 1,
+    "levelByClass": {
+      "psion": 1,
+      "wilder": 1
+    },
+    "basePpCost": 1,
+    "manifestingTime": "standard",
+    "rangeType": "medium",
+    "areaShape": "single",
+    "targetScope": "creature",
+    "descriptors": [
+      "mind_affecting"
+    ],
+    "saveType": "none",
+    "saveEffect": "none",
+    "allowsPowerResistance": false,
+    "scalingAbility": "int",
+    "baseDamageDiceCount": 0,
+    "damageDieSides": 6,
+    "baseHealDiceCount": 0,
+    "healDieSides": 12,
+    "appliesStatusId": "blinded",
+    "baseDurationRounds": 0,
+    "durationPerMlRounds": 10,
+    "modifiers": [],
+    "grantedTags": [
+      "psionic_discipline:telepathy",
+      "descriptor:mind_affecting",
+      "link:sensory_share"
+    ],
+    "augmentation": {
+      "ppPerStep": 2,
+      "damageDicePerStep": 0,
+      "damageFlatPerStep": 0,
+      "healDicePerStep": 0,
+      "modifierValuePerStep": 0,
+      "durationRoundsPerStep": 0,
+      "saveDcBonusPerStep": 0,
+      "grantedPrPerStep": 0,
+      "xpCostPerStep": 0,
+      "summaryText": "You can augment this power in one or both of the following ways. 1\\. If you spend 2 additional power points, you can have the subject perceive one of your senses instead of the other way around. 2\\. If you spend 4 additi"
+    },
+    "description": "You perceive what the subject creature perceives using its sight, hearing, taste, or smell. Only one sense is linked, and you cannot switch between senses with the same manifestation. You make any skill checks involving senses, such as [Spot](../../../skills/skillsAll."
+  }
+}

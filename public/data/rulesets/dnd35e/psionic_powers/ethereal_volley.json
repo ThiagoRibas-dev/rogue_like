@@ -1,0 +1,37 @@
+{
+  "ethereal_volley": {
+    "id": "ethereal_volley",
+    "name": "Ethereal Volley",
+    "sourceOrigin": "non_srd",
+    "discipline": "psychokinesis",
+    "level": 2,
+    "levelByClass": {
+      "force": 3,
+      "psychic_warrior": 2
+    },
+    "basePpCost": 5,
+    "manifestingTime": "standard",
+    "rangeType": "close",
+    "areaShape": "single",
+    "targetScope": "hostile",
+    "descriptors": [
+      "force"
+    ],
+    "saveType": "none",
+    "saveEffect": "none",
+    "allowsPowerResistance": false,
+    "scalingAbility": "wis",
+    "damageDice": "1d6",
+    "damageType": "force",
+    "baseDamageDiceCount": 1,
+    "damageDieSides": 6,
+    "baseDurationRounds": 100,
+    "durationPerMlRounds": 0,
+    "modifiers": [],
+    "grantedTags": [
+      "effect:ethereal_volley",
+      "trait:ghost_touch_attack"
+    ],
+    "description": "Projectiles (such as arrows and bolts) transform into missiles of pure force as they are launched at your opponents. Each projectile is treated as though it were a ghost touch weapon."
+  }
+}

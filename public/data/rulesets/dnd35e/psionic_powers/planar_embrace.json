@@ -1,0 +1,43 @@
+{
+  "planar_embrace": {
+    "id": "planar_embrace",
+    "name": "Planar Embrace",
+    "sourceOrigin": "non_srd",
+    "discipline": "psychometabolism",
+    "level": 6,
+    "levelByClass": {
+      "evil": 6,
+      "good": 6,
+      "psion": 8,
+      "wilder": 8
+    },
+    "basePpCost": 15,
+    "manifestingTime": "full_round",
+    "rangeType": "personal",
+    "areaShape": "single",
+    "targetScope": "self",
+    "descriptors": [],
+    "saveType": "none",
+    "saveEffect": "none",
+    "saveModifierBonus": 0,
+    "allowsPowerResistance": false,
+    "scalingAbility": "int",
+    "baseDamageDiceCount": 0,
+    "damageDieSides": 6,
+    "baseHealDiceCount": 0,
+    "healDieSides": 12,
+    "baseDurationRounds": 0,
+    "durationPerMlRounds": 1,
+    "modifiers": [],
+    "grantedTags": [
+      "movement:fly"
+    ],
+    "dropHpToNegativeOneOnFailedSave": false,
+    "halvesIncomingMagicOrPsionicDamage": false,
+    "xpCost": 0,
+    "allowExtraXpSpend": false,
+    "restoresSpentXp": false,
+    "effectUnits": [],
+    "description": "- You receive spell-like abilities appropriate to a half- celestial or half-fiend that has Hit Dice equal to one-half your manifester level. For instance, if you’re a 13th-level psion, you receive spell- like abilities as if you were a 6 HD creature with the appropriate template. - If you chose half-celestial, you gain..."
+  }
+}

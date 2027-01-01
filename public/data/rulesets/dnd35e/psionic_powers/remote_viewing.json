@@ -1,0 +1,45 @@
+{
+  "remote_viewing": {
+    "id": "remote_viewing",
+    "name": "Remote Viewing",
+    "sourceOrigin": "non_srd",
+    "discipline": "clairsentience",
+    "subdiscipline": "scrying",
+    "level": 4,
+    "levelByClass": {
+      "seer": 4
+    },
+    "basePpCost": 7,
+    "manifestingTime": "full_round",
+    "rangeType": "close",
+    "areaShape": "single",
+    "targetScope": "hostile",
+    "descriptors": [],
+    "saveType": "will",
+    "saveEffect": "negates",
+    "allowsPowerResistance": true,
+    "scalingAbility": "int",
+    "baseDamageDiceCount": 0,
+    "damageDieSides": 6,
+    "baseHealDiceCount": 0,
+    "healDieSides": 12,
+    "appliesStatusId": "invisible",
+    "baseDurationRounds": 0,
+    "durationPerMlRounds": 10,
+    "modifiers": [],
+    "grantedTags": [
+      "psionic_discipline:clairsentience",
+      "psionic_subdiscipline:scrying",
+      "divination:scry_or_query"
+    ],
+    "effectUnits": [
+      {
+        "unitId": "remote_viewing_query",
+        "type": "information_query",
+        "targetRole": "primary_target",
+        "queryKind": "remote_perception"
+      }
+    ],
+    "description": "You send your mind across space and dimensions, forming it into a quasireal viewpoint from which you can see and hear some creature located at any distance from you, even if planar boundaries separate you."
+  }
+}

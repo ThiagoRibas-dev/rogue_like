@@ -1,0 +1,44 @@
+{
+  "detain_ectoplasm": {
+    "id": "detain_ectoplasm",
+    "name": "DETAIN ECTOPLASM",
+    "sourceOrigin": "non_srd",
+    "discipline": "metacreativity",
+    "level": 5,
+    "levelByClass": {
+      "psion": 5,
+      "wilder": 5
+    },
+    "basePpCost": 9,
+    "manifestingTime": "standard",
+    "rangeType": "medium",
+    "areaShape": "burst_self",
+    "areaRadiusFt": 30,
+    "targetScope": "area_all",
+    "descriptors": [],
+    "saveType": "will",
+    "saveEffect": "negates",
+    "saveModifierBonus": 0,
+    "allowsPowerResistance": false,
+    "scalingAbility": "int",
+    "baseDamageDiceCount": 0,
+    "damageDieSides": 6,
+    "baseHealDiceCount": 0,
+    "healDieSides": 12,
+    "baseDurationRounds": 1,
+    "durationPerMlRounds": 0,
+    "modifiers": [],
+    "grantedTags": [
+      "discipline:metacreativity",
+      "summon",
+      "counter_magic"
+    ],
+    "dropHpToNegativeOneOnFailedSave": false,
+    "halvesIncomingMagicOrPsionicDamage": false,
+    "xpCost": 0,
+    "allowExtraXpSpend": false,
+    "restoresSpentXp": false,
+    "effectUnits": [],
+    "description": "The creatures, objects, and effects in the area disappear with an audible pop. As dismiss ectoplasm (EPH 94), except that when you do away with creatures, objects, or effects composed of ectoplasm, you psionically reserve the constituent ectoplasm for later use with your own m..."
+  }
+}

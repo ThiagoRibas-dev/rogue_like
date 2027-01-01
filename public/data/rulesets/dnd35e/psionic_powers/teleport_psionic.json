@@ -1,0 +1,44 @@
+{
+  "teleport_psionic": {
+    "id": "teleport_psionic",
+    "name": "Teleport, Psionic",
+    "sourceOrigin": "non_srd",
+    "discipline": "psychoportation",
+    "subdiscipline": "teleportation",
+    "level": 5,
+    "levelByClass": {
+      "nomad": 5
+    },
+    "basePpCost": 9,
+    "manifestingTime": "standard",
+    "rangeType": "personal",
+    "areaShape": "single",
+    "targetScope": "self",
+    "descriptors": [],
+    "saveType": "none",
+    "saveEffect": "none",
+    "allowsPowerResistance": false,
+    "scalingAbility": "int",
+    "baseDamageDiceCount": 0,
+    "damageDieSides": 6,
+    "baseHealDiceCount": 0,
+    "healDieSides": 12,
+    "baseDurationRounds": 1,
+    "durationPerMlRounds": 0,
+    "modifiers": [],
+    "grantedTags": [
+      "psionic_discipline:psychoportation",
+      "psionic_subdiscipline:teleportation",
+      "movement:teleport"
+    ],
+    "effectUnits": [
+      {
+        "unitId": "teleport_psionic_transit",
+        "type": "planar_transit",
+        "targetRole": "primary_target",
+        "transitKind": "long_range_teleport"
+      }
+    ],
+    "description": "As the teleport spell, except as noted here."
+  }
+}

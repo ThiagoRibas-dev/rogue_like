@@ -1,0 +1,192 @@
+{
+  "war_mind": {
+    "id": "war_mind",
+    "name": "War Mind",
+    "sourceOrigin": "srd",
+    "isPrestige": true,
+    "maxLevel": 10,
+    "hitDieSides": 10,
+    "skillPointsPerLevel": 2,
+    "grantsLiteracy": true,
+    "classSkills": [
+      "concentration",
+      "intimidate",
+      "knowledge_history",
+      "knowledge_psionics",
+      "psicraft"
+    ],
+    "castingMode": "none",
+    "castingTradition": "none",
+    "prerequisites": {
+      "type": "and",
+      "children": [
+        { "type": "min_bab", "minBab": 3 },
+        { "type": "min_skill_ranks", "skillId": "knowledge_history", "minRanks": 2 },
+        { "type": "min_skill_ranks", "skillId": "knowledge_psionics", "minRanks": 8 },
+        { "type": "is_psionic_creature" }
+      ]
+    },
+    "psionicProfile": {
+      "manifesterListId": "psychic_warrior",
+      "governingAbility": "wis",
+      "powerPointsByClassLevel": {
+        "1": 2, "2": 5, "3": 9, "4": 14, "5": 20, "6": 28, "7": 37, "8": 47, "9": 58, "10": 70
+      },
+      "powersKnownByClassLevel": {
+        "1": 1, "2": 2, "3": 2, "4": 3, "5": 3, "6": 4, "7": 4, "8": 5, "9": 5, "10": 6
+      },
+      "maxPowerLevelByClassLevel": {
+        "1": 1, "2": 1, "3": 2, "4": 2, "5": 3, "6": 3, "7": 4, "8": 4, "9": 5, "10": 5
+      },
+      "bonusPowerPointsFromAbility": true,
+      "specialtyDisciplines": ["psychometabolism"],
+      "usesMantles": false
+    },
+    "featureDetails": {
+      "wm_chain_superiority": {
+        "id": "wm_chain_superiority",
+        "name": "Chain of Personal Superiority (Ex)",
+        "category": "ex",
+        "usageMode": "activated",
+        "description": "3/day for 1 minute (10 rounds), gain +2 insight bonus to Strength and Constitution (+4 at 7th level, XPH p. 155).",
+        "resourcePool": {
+          "poolId": "war_mind_chain_superiority",
+          "maxBase": 3,
+          "refreshCycle": "rest_8h",
+          "actionCost": "free",
+          "poolAction": {
+            "kind": "status_buff",
+            "statusId": "chain_of_personal_superiority",
+            "durationRounds": 10,
+            "modifiers": [
+              {
+                "id": "wm_sup_str",
+                "target": "ability:str",
+                "value": 0,
+                "valueFormula": {
+                  "kind": "level_matrix",
+                  "source": "class_level",
+                  "sourceId": "war_mind",
+                  "valuesByLevel": { "1": 2, "2": 2, "3": 2, "4": 2, "5": 2, "6": 2, "7": 4, "8": 4, "9": 4, "10": 4 },
+                  "defaultValue": 2
+                },
+                "type": "insight"
+              },
+              {
+                "id": "wm_sup_con",
+                "target": "ability:con",
+                "value": 0,
+                "valueFormula": {
+                  "kind": "level_matrix",
+                  "source": "class_level",
+                  "sourceId": "war_mind",
+                  "valuesByLevel": { "1": 2, "2": 2, "3": 2, "4": 2, "5": 2, "6": 2, "7": 4, "8": 4, "9": 4, "10": 4 },
+                  "defaultValue": 2
+                },
+                "type": "insight"
+              }
+            ]
+          }
+        }
+      },
+      "wm_chain_defensive_posture": {
+        "id": "wm_chain_defensive_posture",
+        "name": "Chain of Defensive Posture (Ex)",
+        "category": "ex",
+        "usageMode": "activated",
+        "description": "3/day for 1 minute (10 rounds), gain +2 insight bonus to AC (+4 at 8th level, XPH p. 155).",
+        "resourcePool": {
+          "poolId": "war_mind_chain_defensive_posture",
+          "maxBase": 3,
+          "refreshCycle": "rest_8h",
+          "actionCost": "free",
+          "poolAction": {
+            "kind": "status_buff",
+            "statusId": "chain_of_defensive_posture",
+            "durationRounds": 10,
+            "modifiers": [
+              {
+                "id": "wm_def_ac",
+                "target": "ac",
+                "value": 0,
+                "valueFormula": {
+                  "kind": "level_matrix",
+                  "source": "class_level",
+                  "sourceId": "war_mind",
+                  "valuesByLevel": { "2": 2, "3": 2, "4": 2, "5": 2, "6": 2, "7": 2, "8": 4, "9": 4, "10": 4 },
+                  "defaultValue": 2
+                },
+                "type": "insight"
+              }
+            ]
+          }
+        }
+      },
+      "wm_enduring_body": {
+        "id": "wm_enduring_body",
+        "name": "Enduring Body (Ex)",
+        "category": "ex",
+        "description": "Gain DR 1/- (increases to DR 2/- at 6th and DR 3/- at 9th level).",
+        "modifiers": [
+          {
+            "id": "wm_enduring_dr",
+            "target": "dr:untyped",
+            "value": 0,
+            "valueFormula": {
+              "kind": "level_matrix",
+              "source": "class_level",
+              "sourceId": "war_mind",
+              "valuesByLevel": { "3": 1, "4": 1, "5": 1, "6": 2, "7": 2, "8": 2, "9": 3, "10": 3 },
+              "defaultValue": 0
+            },
+            "type": "untyped"
+          }
+        ]
+      },
+      "wm_sweeping_strike": {
+        "id": "wm_sweeping_strike",
+        "name": "Sweeping Strike (Ex)",
+        "category": "ex",
+        "description": "Each melee attack strikes two adjacent squares you threaten simultaneously (XPH p. 156).",
+        "grantedTags": ["feature:sweeping_strike"],
+        "ruleOverrides": [
+          { "id": "wm_sweeping_strike_rule", "ruleKey": "sweeping_strike_adjacent_cleave", "value": true, "priority": 10 }
+        ]
+      },
+      "wm_chain_overwhelming_force": {
+        "id": "wm_chain_overwhelming_force",
+        "name": "Chain of Overwhelming Force (Su)",
+        "category": "su",
+        "usageMode": "activated",
+        "description": "1/day empower your next melee strike with +10d6 bonus damage.",
+        "resourcePool": {
+          "poolId": "war_mind_overwhelming_force",
+          "maxBase": 1,
+          "refreshCycle": "rest_8h",
+          "actionCost": "free",
+          "poolAction": {
+            "kind": "status_buff",
+            "statusId": "chain_of_overwhelming_force_ready",
+            "durationRounds": 1,
+            "modifiers": [
+              { "id": "wm_overwhelm_dmg", "target": "damage", "value": 35, "type": "untyped" }
+            ],
+            "grantedTags": ["strike:overwhelming_force"]
+          }
+        }
+      }
+    },
+    "progression": [
+      { "level": 1, "bab": 1, "fortSave": 2, "refSave": 2, "willSave": 0, "features": ["wm_chain_superiority"] },
+      { "level": 2, "bab": 2, "fortSave": 3, "refSave": 3, "willSave": 0, "features": ["wm_chain_defensive_posture"] },
+      { "level": 3, "bab": 3, "fortSave": 3, "refSave": 3, "willSave": 1, "features": ["wm_enduring_body"] },
+      { "level": 4, "bab": 4, "fortSave": 4, "refSave": 4, "willSave": 1, "features": [] },
+      { "level": 5, "bab": 5, "fortSave": 4, "refSave": 4, "willSave": 1, "features": ["wm_sweeping_strike"] },
+      { "level": 6, "bab": 6, "fortSave": 5, "refSave": 5, "willSave": 2, "features": [] },
+      { "level": 7, "bab": 7, "fortSave": 5, "refSave": 5, "willSave": 2, "features": [] },
+      { "level": 8, "bab": 8, "fortSave": 6, "refSave": 6, "willSave": 2, "features": [] },
+      { "level": 9, "bab": 9, "fortSave": 6, "refSave": 6, "willSave": 3, "features": [] },
+      { "level": 10, "bab": 10, "fortSave": 7, "refSave": 7, "willSave": 3, "features": ["wm_chain_overwhelming_force"] }
+    ]
+  }
+}

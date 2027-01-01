@@ -1,0 +1,130 @@
+{
+  "storm_disciple": {
+    "id": "storm_disciple",
+    "name": "Storm Disciple",
+    "sourceOrigin": "non_srd",
+    "isPrestige": true,
+    "maxLevel": 5,
+    "hitDieSides": 8,
+    "skillPointsPerLevel": 4,
+    "grantsLiteracy": true,
+    "classSkills": [
+      "climb",
+      "concentration",
+      "craft",
+      "intimidate",
+      "jump",
+      "knowledge_nature",
+      "knowledge_psionics",
+      "listen",
+      "psicraft",
+      "spot",
+      "survival"
+    ],
+    "castingMode": "none",
+    "castingTradition": "none",
+    "prerequisites": {
+      "type": "and",
+      "children": [
+        { "type": "min_bab", "minBab": 4 },
+        { "type": "min_skill_ranks", "skillId": "concentration", "minRanks": 8 },
+        { "type": "min_skill_ranks", "skillId": "knowledge_psionics", "minRanks": 4 },
+        { "type": "min_manifester_level", "minManifesterLevel": 3 }
+      ]
+    },
+    "featureDetails": {
+      "sd_psionic_advancement": {
+        "id": "sd_psionic_advancement",
+        "name": "Manifesting Advancement (Psionics)",
+        "category": "caster_advancement",
+        "description": "Advances an existing psionic manifesting class at every Storm Disciple level (5/5, Complete Psionic p. 40)."
+      },
+      "sd_electricity_aura": {
+        "id": "sd_electricity_aura",
+        "name": "Aura of Lightning (Su)",
+        "category": "su",
+        "description": "Gain resistance to electricity 10 (20 at 4th level) and crackle with electric energy harming adjacent foes.",
+        "modifiers": [
+          {
+            "id": "sd_elec_res",
+            "target": "energy_resistance:electricity",
+            "value": 0,
+            "valueFormula": {
+              "kind": "level_matrix",
+              "source": "class_level",
+              "sourceId": "storm_disciple",
+              "valuesByLevel": { "1": 10, "2": 10, "3": 10, "4": 20, "5": 20 },
+              "defaultValue": 10
+            },
+            "type": "untyped"
+          }
+        ],
+        "passiveAura": {
+          "auraId": "sd_lightning_aura",
+          "radiusFt": 5,
+          "includeSelf": false,
+          "recipientScope": "enemies",
+          "modifiers": [
+            { "id": "sd_aura_shock", "target": "ongoing_electricity_damage", "value": 4, "type": "untyped" }
+          ]
+        }
+      },
+      "sd_lightning_charge": {
+        "id": "sd_lightning_charge",
+        "name": "Lightning Charge (Su)",
+        "category": "su",
+        "usageMode": "activated",
+        "description": "Surge forward with a jolt of thunder and lightning, granting +2 attack, +20 ft speed, and +2d6 electricity damage for 1 round.",
+        "resourcePool": {
+          "poolId": "storm_disciple_lightning_charge",
+          "maxBase": 3,
+          "refreshCycle": "rest_8h",
+          "actionCost": "swift",
+          "poolTags": ["psionic", "electricity"],
+          "poolAction": {
+            "kind": "status_buff",
+            "statusId": "lightning_charge_active",
+            "durationRounds": 1,
+            "modifiers": [
+              { "id": "sd_lc_atk", "target": "attack", "value": 2, "type": "enhancement" },
+              { "id": "sd_lc_spd", "target": "speed", "value": 20, "type": "enhancement" },
+              { "id": "sd_lc_dmg", "target": "bonus_damage_electricity", "value": 7, "type": "untyped" }
+            ]
+          }
+        }
+      },
+      "sd_thunder_burst": {
+        "id": "sd_thunder_burst",
+        "name": "Thunder Burst (Su)",
+        "category": "su",
+        "usageMode": "activated",
+        "description": "1/day unleash a shockwave of lightning and thunder in a 20-ft radius dealing 8d6 electricity damage (Reflex half).",
+        "resourcePool": {
+          "poolId": "storm_disciple_thunder_burst",
+          "maxBase": 1,
+          "refreshCycle": "rest_8h",
+          "actionCost": "standard",
+          "poolTags": ["psionic", "electricity"],
+          "poolAction": {
+            "kind": "aoe_damage_burst",
+            "rangeFt": 20,
+            "fixedDamageDice": "8d6",
+            "damageType": "electricity",
+            "saveType": "ref",
+            "saveDcFormula": "10_plus_level_plus_ability",
+            "saveAbility": "wis",
+            "saveHalfDamage": true,
+            "excludeAllies": true
+          }
+        }
+      }
+    },
+    "progression": [
+      { "level": 1, "bab": 0, "fortSave": 2, "refSave": 2, "willSave": 0, "advancesSubsystems": ["psionics"], "features": ["sd_psionic_advancement", "sd_electricity_aura"] },
+      { "level": 2, "bab": 1, "fortSave": 3, "refSave": 3, "willSave": 0, "advancesSubsystems": ["psionics"], "features": ["sd_psionic_advancement", "sd_lightning_charge"] },
+      { "level": 3, "bab": 2, "fortSave": 3, "refSave": 3, "willSave": 1, "advancesSubsystems": ["psionics"], "features": ["sd_psionic_advancement"] },
+      { "level": 4, "bab": 3, "fortSave": 4, "refSave": 4, "willSave": 1, "advancesSubsystems": ["psionics"], "features": ["sd_psionic_advancement"] },
+      { "level": 5, "bab": 3, "fortSave": 4, "refSave": 4, "willSave": 1, "advancesSubsystems": ["psionics"], "features": ["sd_psionic_advancement", "sd_thunder_burst"] }
+    ]
+  }
+}

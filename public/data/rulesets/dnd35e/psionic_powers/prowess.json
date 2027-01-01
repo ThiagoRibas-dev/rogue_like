@@ -1,0 +1,52 @@
+{
+  "prowess": {
+    "id": "prowess",
+    "name": "Prowess",
+    "sourceOrigin": "non_srd",
+    "discipline": "clairsentience",
+    "level": 2,
+    "levelByClass": {
+      "psychic_warrior": 2
+    },
+    "basePpCost": 3,
+    "manifestingTime": "immediate",
+    "rangeType": "personal",
+    "areaShape": "single",
+    "targetScope": "self",
+    "descriptors": [],
+    "saveType": "none",
+    "saveEffect": "none",
+    "saveModifierBonus": 0,
+    "allowsPowerResistance": false,
+    "scalingAbility": "wis",
+    "baseDamageDiceCount": 0,
+    "damageDieSides": 6,
+    "baseHealDiceCount": 0,
+    "healDieSides": 12,
+    "baseDurationRounds": 0,
+    "durationPerMlRounds": 0,
+    "modifiers": [],
+    "grantedTags": [
+      "power:prowess",
+      "discipline:clairsentience"
+    ],
+    "dropHpToNegativeOneOnFailedSave": false,
+    "halvesIncomingMagicOrPsionicDamage": false,
+    "xpCost": 0,
+    "allowExtraXpSpend": false,
+    "restoresSpentXp": false,
+    "immediateReaction": {
+      "triggerWindows": [
+        "on_incoming_psionic_or_spell"
+      ],
+      "saveBonusBase": 0,
+      "bonusType": "untyped",
+      "grantedPrBase": 0,
+      "grantedPrBonus": 0,
+      "halvesIncomingMagicOrPsionicDamage": false,
+      "durationRounds": 1
+    },
+    "effectUnits": [],
+    "description": "If an enemy provokes an attack of opportunity from you, you can make the attack even if you’ve already taken your allotted number of attacks of opportunity this round (usually one). You can manifest this power instantly, quickly enough to gain an extra attack of opportunity in the same round. Manifesting this power is"
+  }
+}

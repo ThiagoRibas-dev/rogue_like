@@ -1,0 +1,61 @@
+{
+  "cerebral_phantasm": {
+    "id": "cerebral_phantasm",
+    "name": "CEREBRAL PHANTASM",
+    "sourceOrigin": "non_srd",
+    "discipline": "telepathy",
+    "level": 3,
+    "levelByClass": {
+      "psion": 3,
+      "wilder": 3
+    },
+    "basePpCost": 5,
+    "manifestingTime": "standard",
+    "rangeType": "medium",
+    "areaShape": "single",
+    "targetScope": "hostile",
+    "descriptors": [
+      "fear",
+      "mind-affecting"
+    ],
+    "saveType": "will",
+    "saveEffect": "negates",
+    "saveModifierBonus": 0,
+    "allowsPowerResistance": true,
+    "scalingAbility": "int",
+    "damageType": "untyped",
+    "baseDamageDiceCount": 3,
+    "damageDieSides": 6,
+    "baseHealDiceCount": 0,
+    "healDieSides": 12,
+    "appliesStatusId": "dazed",
+    "baseDurationRounds": 1,
+    "durationPerMlRounds": 0,
+    "modifiers": [],
+    "grantedTags": [
+      "discipline:telepathy",
+      "descriptor:fear",
+      "descriptor:mind-affecting",
+      "telepathic"
+    ],
+    "dropHpToNegativeOneOnFailedSave": false,
+    "halvesIncomingMagicOrPsionicDamage": false,
+    "xpCost": 0,
+    "allowExtraXpSpend": false,
+    "restoresSpentXp": false,
+    "augmentation": {
+      "ppPerStep": 2,
+      "damageDicePerStep": 0,
+      "damageFlatPerStep": 0,
+      "healDicePerStep": 0,
+      "modifierValuePerStep": 0,
+      "durationRoundsPerStep": 0,
+      "saveDcBonusPerStep": 1,
+      "grantedPrPerStep": 0,
+      "xpCostPerStep": 0,
+      "summaryText": "For every 2 additional power points you spend, the power’s save DC increases by 1."
+    },
+    "effectUnits": [],
+    "description": "A dark flash in the corner of your subconscious awakens inner demons of the target’s mind."
+  }
+}

@@ -1,0 +1,45 @@
+{
+  "endure_elements_psionic": {
+    "id": "endure_elements_psionic",
+    "name": "Endure Elements, Psionic",
+    "sourceOrigin": "non_srd",
+    "discipline": "psychometabolism",
+    "level": 1,
+    "levelByClass": {
+      "psion": 1,
+      "wilder": 1,
+      "psychic_warrior": 1
+    },
+    "basePpCost": 1,
+    "manifestingTime": "standard",
+    "rangeType": "touch",
+    "areaShape": "single",
+    "targetScope": "self",
+    "descriptors": [],
+    "saveType": "will",
+    "saveEffect": "negates",
+    "allowsPowerResistance": true,
+    "scalingAbility": "int",
+    "baseDurationRounds": 14400,
+    "durationPerMlRounds": 0,
+    "modifiers": [
+      {
+        "id": "endure_cold",
+        "target": "resist:cold",
+        "value": 5,
+        "type": "untyped"
+      },
+      {
+        "id": "endure_fire",
+        "target": "resist:fire",
+        "value": 5,
+        "type": "untyped"
+      }
+    ],
+    "grantedTags": [
+      "endure_elements_active",
+      "trait:temperature_adapted"
+    ],
+    "description": "As endure elements (PH 226), except as noted here."
+  }
+}

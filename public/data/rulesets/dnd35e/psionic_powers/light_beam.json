@@ -1,0 +1,56 @@
+{
+  "light_beam": {
+    "id": "light_beam",
+    "name": "Light Beam",
+    "sourceOrigin": "non_srd",
+    "discipline": "psychokinesis",
+    "level": 4,
+    "levelByClass": {
+      "light_and_darkness": 4
+    },
+    "basePpCost": 7,
+    "manifestingTime": "standard",
+    "rangeType": "fixed_ft",
+    "rangeFt": 120,
+    "areaShape": "single",
+    "targetScope": "hostile",
+    "descriptors": [],
+    "saveType": "ref",
+    "saveEffect": "half",
+    "saveModifierBonus": 0,
+    "allowsPowerResistance": true,
+    "scalingAbility": "int",
+    "damageDice": "5d6",
+    "damageType": "untyped",
+    "baseDamageDiceCount": 5,
+    "damageDieSides": 6,
+    "baseHealDiceCount": 0,
+    "healDieSides": 12,
+    "baseDurationRounds": 0,
+    "durationPerMlRounds": 0,
+    "modifiers": [],
+    "grantedTags": [
+      "movement:phase",
+      "effect:illumination"
+    ],
+    "dropHpToNegativeOneOnFailedSave": false,
+    "halvesIncomingMagicOrPsionicDamage": false,
+    "xpCost": 0,
+    "allowExtraXpSpend": false,
+    "restoresSpentXp": false,
+    "augmentation": {
+      "ppPerStep": 1,
+      "damageDicePerStep": 1,
+      "damageFlatPerStep": 0,
+      "healDicePerStep": 0,
+      "modifierValuePerStep": 0,
+      "durationRoundsPerStep": 0,
+      "saveDcBonusPerStep": 0,
+      "grantedPrPerStep": 0,
+      "xpCostPerStep": 0,
+      "summaryText": "For every additional power point you spend, this power deals an additional 1d6 points of damage."
+    },
+    "effectUnits": [],
+    "description": "A ribbon of flashing light of coruscating darkness flies from your hand. Upon manifesting this power, you choose light, shadow, or darkness. You release a powerful line of the chosen type that deals 5d6 points of damage to every creature or object within the area. The beam begins at your fingertips. Light: A beam of th..."
+  }
+}

@@ -1,0 +1,42 @@
+{
+  "second_chance": {
+    "id": "second_chance",
+    "name": "Second Chance",
+    "sourceOrigin": "non_srd",
+    "discipline": "clairsentience",
+    "level": 5,
+    "levelByClass": {
+      "seer": 5
+    },
+    "basePpCost": 9,
+    "manifestingTime": "standard",
+    "rangeType": "personal",
+    "areaShape": "single",
+    "targetScope": "self",
+    "descriptors": [],
+    "saveType": "none",
+    "saveEffect": "none",
+    "allowsPowerResistance": false,
+    "scalingAbility": "int",
+    "baseDamageDiceCount": 0,
+    "damageDieSides": 6,
+    "baseHealDiceCount": 0,
+    "healDieSides": 12,
+    "baseDurationRounds": 0,
+    "durationPerMlRounds": 1,
+    "modifiers": [
+      {
+        "id": "second_chance_focus_aura",
+        "target": "skill:spot",
+        "value": 3,
+        "type": "insight"
+      }
+    ],
+    "grantedTags": [
+      "psionic_discipline:clairsentience",
+      "luck:reroll",
+      "power_effect:second_chance"
+    ],
+    "description": "You take a hand in influencing the probable outcomes of your immediate environment. You see the many alternative branches that reality could take in the next few seconds, and with this foreknowledge you gain the ability to reroll one attack roll, one saving throw, one ability..."
+  }
+}

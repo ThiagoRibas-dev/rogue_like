@@ -1,0 +1,39 @@
+{
+  "empathic_transfer": {
+    "id": "empathic_transfer",
+    "name": "Empathic Transfer",
+    "sourceOrigin": "srd",
+    "discipline": "psychometabolism",
+    "level": 2,
+    "levelByClass": {
+      "egoist": 2,
+      "psychic_warrior": 2
+    },
+    "basePpCost": 3,
+    "manifestingTime": "standard",
+    "rangeType": "touch",
+    "areaShape": "single",
+    "targetScope": "ally",
+    "descriptors": [],
+    "saveType": "none",
+    "saveEffect": "none",
+    "allowsPowerResistance": true,
+    "scalingAbility": "int",
+    "healDice": "2d10",
+    "baseHealDiceCount": 2,
+    "healDieSides": 10,
+    "baseDurationRounds": 0,
+    "durationPerMlRounds": 0,
+    "modifiers": [],
+    "grantedTags": [
+      "effect:empathic_transfer",
+      "effect:heal_transfer"
+    ],
+    "augmentation": {
+      "ppPerStep": 1,
+      "summaryText": "For every additional power point you spend, you can heal an additional 2d10 points of damage (to a maximum of 10d10 points per manifestation).",
+      "healDicePerStep": 1
+    },
+    "description": "You heal another creature's wounds, transferring some of its damage to yourself. When you manifest this power, you can heal as much as 2d10 points of damage. The target regains a number of hit points equal to the dice result, and you lose hit points equal to half of that amount."
+  }
+}

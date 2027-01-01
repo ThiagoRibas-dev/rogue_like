@@ -1,0 +1,44 @@
+{
+  "detect_remote_viewing": {
+    "id": "detect_remote_viewing",
+    "name": "Detect Remote Viewing",
+    "sourceOrigin": "srd",
+    "discipline": "clairsentience",
+    "level": 4,
+    "levelByClass": {
+      "psion": 4,
+      "wilder": 4
+    },
+    "basePpCost": 7,
+    "manifestingTime": "standard",
+    "rangeType": "fixed_ft",
+    "rangeFt": 40,
+    "areaShape": "burst_self",
+    "areaRadiusFt": 40,
+    "targetScope": "area_all",
+    "descriptors": [],
+    "saveType": "none",
+    "saveEffect": "none",
+    "saveModifierBonus": 0,
+    "allowsPowerResistance": false,
+    "scalingAbility": "int",
+    "baseDamageDiceCount": 0,
+    "damageDieSides": 6,
+    "baseHealDiceCount": 0,
+    "healDieSides": 12,
+    "baseDurationRounds": 14400,
+    "durationPerMlRounds": 0,
+    "modifiers": [],
+    "grantedTags": [
+      "discipline:clairsentience",
+      "divination"
+    ],
+    "dropHpToNegativeOneOnFailedSave": false,
+    "halvesIncomingMagicOrPsionicDamage": false,
+    "xpCost": 0,
+    "allowExtraXpSpend": false,
+    "restoresSpentXp": false,
+    "effectUnits": [],
+    "description": "You immediately become aware of any attempt to observe you by means of a clairsentience (scrying) power or divination (scrying) spell."
+  }
+}

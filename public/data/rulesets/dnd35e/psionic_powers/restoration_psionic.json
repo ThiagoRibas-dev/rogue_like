@@ -1,0 +1,50 @@
+{
+  "restoration_psionic": {
+    "id": "restoration_psionic",
+    "name": "Restoration, Psionic",
+    "sourceOrigin": "non_srd",
+    "discipline": "psychometabolism",
+    "subdiscipline": "healing",
+    "level": 6,
+    "levelByClass": {
+      "egoist": 6
+    },
+    "basePpCost": 11,
+    "manifestingTime": "standard",
+    "rangeType": "touch",
+    "areaShape": "single",
+    "targetScope": "hostile",
+    "descriptors": [],
+    "saveType": "will",
+    "saveEffect": "negates",
+    "allowsPowerResistance": true,
+    "scalingAbility": "int",
+    "baseDamageDiceCount": 0,
+    "damageDieSides": 6,
+    "baseHealDiceCount": 0,
+    "healDieSides": 12,
+    "appliesStatusId": "fatigued",
+    "baseDurationRounds": 1,
+    "durationPerMlRounds": 0,
+    "modifiers": [],
+    "grantedTags": [
+      "psionic_discipline:psychometabolism",
+      "psionic_subdiscipline:healing",
+      "healing:restoration"
+    ],
+    "effectUnits": [
+      {
+        "unitId": "restoration_psionic_cleanse",
+        "type": "cleanse_conditions",
+        "targetRole": "primary_target",
+        "conditionTags": [
+          "ability_damage",
+          "negative_level",
+          "fatigued",
+          "exhausted"
+        ]
+      }
+    ],
+    "description": "This power cures all [ability damage](../../../basic/abilitiesAndConditions.html#ability-damaged), and it restores all points [drained](../../../basic/abilitiesAndConditions.html#ability-drained) from a single ability score (your choice if more than one score is drained)."
+  }
+}

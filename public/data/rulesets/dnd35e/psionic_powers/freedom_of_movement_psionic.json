@@ -1,0 +1,34 @@
+{
+  "freedom_of_movement_psionic": {
+    "id": "freedom_of_movement_psionic",
+    "name": "Freedom of Movement, Psionic",
+    "sourceOrigin": "srd",
+    "discipline": "psychoportation",
+    "level": 4,
+    "levelByClass": {
+      "psion": 4,
+      "wilder": 4,
+      "psychic_warrior": 4
+    },
+    "basePpCost": 7,
+    "manifestingTime": "standard",
+    "rangeType": "personal",
+    "areaShape": "single",
+    "targetScope": "self",
+    "descriptors": [],
+    "saveType": "none",
+    "saveEffect": "none",
+    "allowsPowerResistance": false,
+    "scalingAbility": "int",
+    "baseDurationRounds": 100,
+    "durationPerMlRounds": 0,
+    "modifiers": [],
+    "grantedTags": [
+      "freedom_of_movement_active",
+      "immunity:grapple",
+      "immunity:paralyzed",
+      "immunity:slow"
+    ],
+    "description": "As the freedom of movement spell, except as noted here."
+  }
+}

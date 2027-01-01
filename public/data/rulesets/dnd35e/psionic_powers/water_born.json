@@ -1,0 +1,56 @@
+{
+  "water_born": {
+    "id": "water_born",
+    "name": "Water-Born",
+    "sourceOrigin": "non_srd",
+    "discipline": "psychometabolism",
+    "level": 3,
+    "levelByClass": {
+      "egoist": 3,
+      "psychic_warrior": 3
+    },
+    "basePpCost": 5,
+    "manifestingTime": "standard",
+    "rangeType": "personal",
+    "areaShape": "single",
+    "targetScope": "self",
+    "descriptors": [],
+    "saveType": "none",
+    "saveEffect": "none",
+    "allowsPowerResistance": false,
+    "scalingAbility": "int",
+    "baseDamageDiceCount": 0,
+    "damageDieSides": 6,
+    "baseHealDiceCount": 0,
+    "healDieSides": 12,
+    "baseDurationRounds": 0,
+    "durationPerMlRounds": 600,
+    "modifiers": [
+      {
+        "id": "water_born_focus_aura",
+        "target": "fort_save",
+        "value": 2,
+        "type": "insight"
+      }
+    ],
+    "grantedTags": [
+      "psionic_discipline:psychometabolism",
+      "movement:swim",
+      "breathing:water",
+      "power_effect:water_born"
+    ],
+    "augmentation": {
+      "ppPerStep": 1,
+      "damageDicePerStep": 0,
+      "damageFlatPerStep": 0,
+      "healDicePerStep": 0,
+      "modifierValuePerStep": 0,
+      "durationRoundsPerStep": 0,
+      "saveDcBonusPerStep": 0,
+      "grantedPrPerStep": 0,
+      "xpCostPerStep": 0,
+      "summaryText": "By spending an additional 2 power points, you can adapt your body to survive even in the terrible lightless depths of the ocean trenches, becoming immune to the pressure damage. This does not, however, grant you the abil"
+    },
+    "description": "You gain the aquatic subtype and a swim speed equal to your base land speed. In this form you are perfectly amphibious, capable of breathing air or water equally."
+  }
+}

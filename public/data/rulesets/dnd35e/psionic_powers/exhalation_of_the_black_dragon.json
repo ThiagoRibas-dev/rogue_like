@@ -1,0 +1,39 @@
+{
+  "exhalation_of_the_black_dragon": {
+    "id": "exhalation_of_the_black_dragon",
+    "name": "Exhalation of the Black Dragon",
+    "sourceOrigin": "srd",
+    "discipline": "psychometabolism",
+    "level": 3,
+    "levelByClass": {
+      "psychic_warrior": 3
+    },
+    "basePpCost": 5,
+    "manifestingTime": "standard",
+    "rangeType": "close",
+    "areaShape": "cone",
+    "areaRadiusFt": 30,
+    "targetScope": "area_enemies",
+    "descriptors": [
+      "acid"
+    ],
+    "saveType": "ref",
+    "saveEffect": "half",
+    "allowsPowerResistance": true,
+    "scalingAbility": "wis",
+    "damageDice": "3d6",
+    "damageType": "acid",
+    "baseDamageDiceCount": 3,
+    "damageDieSides": 6,
+    "baseDurationRounds": 0,
+    "durationPerMlRounds": 0,
+    "modifiers": [],
+    "grantedTags": [],
+    "augmentation": {
+      "ppPerStep": 2,
+      "summaryText": "For every 2 additional power points you spend, this power's damage increases by 1d6 points.",
+      "damageDicePerStep": 1
+    },
+    "description": "You spit forth vitriolic acid, originating from your mouth, at your target. If you succeed on a ranged touch attack, the target takes 3d6 points of acid damage."
+  }
+}

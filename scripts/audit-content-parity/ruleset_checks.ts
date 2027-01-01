@@ -426,6 +426,7 @@ function routeValidatorPath(path: string, sys: DnD35SystemContent): {
     feats: 'feats',
     maneuvers: 'maneuvers',
     psionicPowers: 'psionic_powers',
+    mantles: 'mantles',
     vestiges: 'vestiges',
     shadowMysteries: 'shadow_mysteries',
     truenameUtterances: 'truename_utterances',

@@ -1,0 +1,60 @@
+{
+  "primal_fear": {
+    "id": "primal_fear",
+    "name": "Primal Fear",
+    "sourceOrigin": "non_srd",
+    "discipline": "telepathy",
+    "level": 1,
+    "levelByClass": {
+      "corruption_and_madness": 1,
+      "psion": 1,
+      "wilder": 1,
+      "psychic_warrior": 1
+    },
+    "basePpCost": 1,
+    "manifestingTime": "swift",
+    "rangeType": "medium",
+    "areaShape": "single",
+    "targetScope": "hostile",
+    "descriptors": [
+      "mind_affecting"
+    ],
+    "saveType": "will",
+    "saveEffect": "negates",
+    "saveModifierBonus": 0,
+    "allowsPowerResistance": true,
+    "scalingAbility": "int",
+    "baseDamageDiceCount": 0,
+    "damageDieSides": 6,
+    "baseHealDiceCount": 0,
+    "healDieSides": 12,
+    "appliesStatusId": "shaken",
+    "baseDurationRounds": 1,
+    "durationPerMlRounds": 0,
+    "modifiers": [],
+    "grantedTags": [
+      "power:primal_fear",
+      "discipline:telepathy",
+      "descriptor:mind_affecting"
+    ],
+    "dropHpToNegativeOneOnFailedSave": false,
+    "halvesIncomingMagicOrPsionicDamage": false,
+    "xpCost": 0,
+    "allowExtraXpSpend": false,
+    "restoresSpentXp": false,
+    "augmentation": {
+      "ppPerStep": 1,
+      "damageDicePerStep": 0,
+      "damageFlatPerStep": 0,
+      "healDicePerStep": 0,
+      "modifierValuePerStep": 0,
+      "durationRoundsPerStep": 0,
+      "saveDcBonusPerStep": 0,
+      "grantedPrPerStep": 0,
+      "xpCostPerStep": 0,
+      "summaryText": "For every additional power point you spend, you can designate an additional target for the spell."
+    },
+    "effectUnits": [],
+    "description": "When you look at your foe, images of terror blossom in its mind— images only it can see. Primal fear slips past the target’s mental defenses to blast his subconscious mind with pure visceral terror. The victim can’t even describe what he saw, but he is shaken for 1 round. This effect doesn’t stack with other fear effec..."
+  }
+}

@@ -1,0 +1,57 @@
+{
+  "psionic_revivify": {
+    "id": "psionic_revivify",
+    "name": "Psionic Revivify",
+    "sourceOrigin": "non_srd",
+    "discipline": "psychometabolism",
+    "subdiscipline": "healing",
+    "level": 5,
+    "levelByClass": {
+      "egoist": 5
+    },
+    "basePpCost": 9,
+    "manifestingTime": "standard",
+    "rangeType": "touch",
+    "areaShape": "single",
+    "targetScope": "creature",
+    "descriptors": [
+      "good"
+    ],
+    "saveType": "none",
+    "saveEffect": "none",
+    "saveModifierBonus": 0,
+    "allowsPowerResistance": true,
+    "scalingAbility": "int",
+    "baseDamageDiceCount": 0,
+    "damageDieSides": 6,
+    "baseHealDiceCount": 0,
+    "healDieSides": 12,
+    "baseDurationRounds": 0,
+    "durationPerMlRounds": 0,
+    "modifiers": [],
+    "grantedTags": [
+      "power:psionic_revivify",
+      "discipline:psychometabolism",
+      "descriptor:good"
+    ],
+    "dropHpToNegativeOneOnFailedSave": false,
+    "halvesIncomingMagicOrPsionicDamage": false,
+    "xpCost": 200,
+    "allowExtraXpSpend": false,
+    "restoresSpentXp": false,
+    "augmentation": {
+      "ppPerStep": 1,
+      "damageDicePerStep": 0,
+      "damageFlatPerStep": 0,
+      "healDicePerStep": 0,
+      "modifierValuePerStep": 0,
+      "durationRoundsPerStep": 0,
+      "saveDcBonusPerStep": 0,
+      "grantedPrPerStep": 0,
+      "xpCostPerStep": 0,
+      "summaryText": "For every 100 additional experience points that both you and the subject pay, the manifestation of this power can be delayed by 1 additional round."
+    },
+    "effectUnits": [],
+    "description": ""
+  }
+}

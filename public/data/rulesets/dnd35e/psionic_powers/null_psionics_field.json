@@ -1,0 +1,42 @@
+{
+  "null_psionics_field": {
+    "id": "null_psionics_field",
+    "name": "Null Psionics Field",
+    "sourceOrigin": "non_srd",
+    "discipline": "psychokinesis",
+    "level": 6,
+    "levelByClass": {
+      "kineticist": 6
+    },
+    "basePpCost": 11,
+    "manifestingTime": "standard",
+    "rangeType": "fixed_ft",
+    "rangeFt": 10,
+    "areaShape": "burst_self",
+    "areaRadiusFt": 10,
+    "targetScope": "area_all",
+    "descriptors": [],
+    "saveType": "none",
+    "saveEffect": "none",
+    "saveModifierBonus": 0,
+    "allowsPowerResistance": false,
+    "scalingAbility": "int",
+    "baseDamageDiceCount": 0,
+    "damageDieSides": 6,
+    "baseHealDiceCount": 0,
+    "healDieSides": 12,
+    "baseDurationRounds": 0,
+    "durationPerMlRounds": 100,
+    "modifiers": [],
+    "grantedTags": [
+      "aura:psionic_suppression"
+    ],
+    "dropHpToNegativeOneOnFailedSave": false,
+    "halvesIncomingMagicOrPsionicDamage": false,
+    "xpCost": 0,
+    "allowExtraXpSpend": false,
+    "restoresSpentXp": false,
+    "effectUnits": [],
+    "description": "An invisible barrier surrounds you and moves with you. The space within this barrier is impervious to most psionic effects, including powers, psi-like abilities, and supernatural abilities. Likewise, it prevents the functioning of any psionic items or powers within its confines. A null psionics field suppresses any pow..."
+  }
+}

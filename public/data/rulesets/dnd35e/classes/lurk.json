@@ -1,0 +1,143 @@
+{
+  "lurk": {
+    "id": "lurk",
+    "name": "Lurk",
+    "sourceOrigin": "non_srd",
+    "allowedAlignments": ["LG", "NG", "CG", "LN", "N", "CN", "LE", "NE", "CE"],
+    "isPrestige": false,
+    "maxLevel": 20,
+    "hitDieSides": 6,
+    "skillPointsPerLevel": 4,
+    "classSkills": [
+      "autohypnosis",
+      "bluff",
+      "climb",
+      "concentration",
+      "craft",
+      "diplomacy",
+      "disable_device",
+      "disguise",
+      "escape_artist",
+      "gather_information",
+      "hide",
+      "jump",
+      "knowledge_psionics",
+      "listen",
+      "move_silently",
+      "open_lock",
+      "profession",
+      "psicraft",
+      "search",
+      "sense_motive",
+      "sleight_of_hand",
+      "spot",
+      "swim",
+      "tumble",
+      "use_psionic_device"
+    ],
+    "castingMode": "none",
+    "castingTradition": "none",
+    "proficiencies": {
+      "weapons": ["simple", "hand_crossbow", "rapier", "sap", "shortbow", "short_sword"],
+      "armor": ["light"],
+      "shields": []
+    },
+    "psionicProfile": {
+      "manifesterListId": "lurk",
+      "governingAbility": "int",
+      "powerPointsByClassLevel": {
+        "1": 1, "2": 2, "3": 4, "4": 6, "5": 9,
+        "6": 12, "7": 16, "8": 20, "9": 25, "10": 31,
+        "11": 37, "12": 44, "13": 52, "14": 60, "15": 69,
+        "16": 79, "17": 89, "18": 100, "19": 113, "20": 127
+      },
+      "powersKnownByClassLevel": {
+        "1": 1, "2": 2, "3": 3, "4": 4, "5": 5,
+        "6": 6, "7": 7, "8": 8, "9": 9, "10": 10,
+        "11": 11, "12": 12, "13": 13, "14": 14, "15": 15,
+        "16": 16, "17": 17, "18": 18, "19": 19, "20": 20
+      },
+      "maxPowerLevelByClassLevel": {
+        "1": 1, "2": 1, "3": 1, "4": 2, "5": 2,
+        "6": 2, "7": 3, "8": 3, "9": 3, "10": 4,
+        "11": 4, "12": 4, "13": 5, "14": 5, "15": 5,
+        "16": 6, "17": 6, "18": 6, "19": 6, "20": 6
+      },
+      "bonusPowerPointsFromAbility": true,
+      "specialtyDisciplines": [],
+      "usesMantles": false
+    },
+    "featureDetails": {
+      "lurk_augment": {
+        "id": "lurk_augment",
+        "name": "Lurk Augment",
+        "category": "su",
+        "description": "A lurk can expend psionic focus or power points to add psychic sneak attack damage, mental assault, or sensory disruptions to attacks (Complete Psionic p. 15).",
+        "resourcePool": {
+          "poolId": "lurk_augment",
+          "maxBase": 1,
+          "perClassLevel": 1,
+          "abilityModStat": "int",
+          "refreshCycle": "rest_8h",
+          "actionCost": "swift"
+        }
+      },
+      "psionic_sneak_attack": {
+        "id": "psionic_sneak_attack",
+        "name": "Psionic Sneak Attack",
+        "category": "ex",
+        "description": "A lurk deals +1d6 sneak attack damage while psionically focused (scales by +1d6 every 5 levels).",
+        "modifiers": [
+          {
+            "id": "lurk_sneak_attack_1d6",
+            "target": "sneak_attack_dice",
+            "value": 1,
+            "type": "untyped"
+          }
+        ]
+      },
+      "evasion": {
+        "id": "evasion",
+        "name": "Evasion",
+        "category": "ex",
+        "description": "On a successful Reflex save against an attack that normally deals half damage, a lurk takes no damage.",
+        "ruleOverrides": [
+          {
+            "id": "lurk_evasion",
+            "ruleKey": "evasion",
+            "value": true
+          }
+        ]
+      },
+      "slippery_mind": {
+        "id": "slippery_mind",
+        "name": "Slippery Mind",
+        "category": "ex",
+        "description": "If a lurk fails a Will save against an enchantment effect, she may attempt the save again 1 round later.",
+        "grantedTags": ["trait:slippery_mind"]
+      }
+    },
+    "progression": [
+      { "level": 1, "bab": 0, "fortSave": 0, "refSave": 2, "willSave": 2, "features": ["lurk_augment"] },
+      { "level": 2, "bab": 1, "fortSave": 0, "refSave": 3, "willSave": 3, "features": ["psionic_sneak_attack"] },
+      { "level": 3, "bab": 2, "fortSave": 1, "refSave": 3, "willSave": 3, "features": [] },
+      { "level": 4, "bab": 3, "fortSave": 1, "refSave": 4, "willSave": 4, "features": [] },
+      { "level": 5, "bab": 3, "fortSave": 1, "refSave": 4, "willSave": 4, "features": [] },
+      { "level": 6, "bab": 4, "fortSave": 2, "refSave": 5, "willSave": 5, "features": ["evasion"] },
+      { "level": 7, "bab": 5, "fortSave": 2, "refSave": 5, "willSave": 5, "features": ["psionic_sneak_attack"] },
+      { "level": 8, "bab": 6, "fortSave": 2, "refSave": 6, "willSave": 6, "features": [] },
+      { "level": 9, "bab": 6, "fortSave": 3, "refSave": 6, "willSave": 6, "features": [] },
+      { "level": 10, "bab": 7, "fortSave": 3, "refSave": 7, "willSave": 7, "features": [] },
+      { "level": 11, "bab": 8, "fortSave": 3, "refSave": 7, "willSave": 7, "features": [] },
+      { "level": 12, "bab": 9, "fortSave": 4, "refSave": 8, "willSave": 8, "features": ["psionic_sneak_attack"] },
+      { "level": 13, "bab": 9, "fortSave": 4, "refSave": 8, "willSave": 8, "features": [] },
+      { "level": 14, "bab": 10, "fortSave": 4, "refSave": 9, "willSave": 9, "features": ["slippery_mind"] },
+      { "level": 15, "bab": 11, "fortSave": 5, "refSave": 9, "willSave": 9, "features": [] },
+      { "level": 16, "bab": 12, "fortSave": 5, "refSave": 10, "willSave": 10, "features": [] },
+      { "level": 17, "bab": 12, "fortSave": 5, "refSave": 10, "willSave": 10, "features": ["psionic_sneak_attack"] },
+      { "level": 18, "bab": 13, "fortSave": 6, "refSave": 11, "willSave": 11, "features": [] },
+      { "level": 19, "bab": 14, "fortSave": 6, "refSave": 11, "willSave": 11, "features": [] },
+      { "level": 20, "bab": 15, "fortSave": 6, "refSave": 12, "willSave": 12, "features": [] }
+    ]
+  }
+}

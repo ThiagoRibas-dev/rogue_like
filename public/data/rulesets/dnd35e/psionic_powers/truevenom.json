@@ -1,0 +1,35 @@
+{
+  "truevenom": {
+    "id": "truevenom",
+    "name": "Truevenom",
+    "sourceOrigin": "non_srd",
+    "discipline": "psychometabolism",
+    "level": 4,
+    "levelByClass": {
+      "psychic_warrior": 4
+    },
+    "basePpCost": 7,
+    "manifestingTime": "swift",
+    "rangeType": "personal",
+    "areaShape": "single",
+    "targetScope": "self",
+    "descriptors": [],
+    "saveType": "none",
+    "saveEffect": "none",
+    "allowsPowerResistance": false,
+    "scalingAbility": "wis",
+    "baseDamageDiceCount": 0,
+    "damageDieSides": 6,
+    "baseHealDiceCount": 0,
+    "healDieSides": 12,
+    "appliesStatusId": "poisoned",
+    "baseDurationRounds": 0,
+    "durationPerMlRounds": 10,
+    "modifiers": [],
+    "grantedTags": [
+      "psionic_discipline:psychometabolism",
+      "combat:poison_weapon"
+    ],
+    "description": "If you have a claw attack (either from an actual natural weapon or from an effect such as [claws of the beast](powersAllCore.html#claws-of-the-beast)), you can use this power to produce a horrible poison that coats one of your claws."
+  }
+}

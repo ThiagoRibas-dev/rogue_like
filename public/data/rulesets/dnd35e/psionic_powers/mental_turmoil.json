@@ -1,0 +1,58 @@
+{
+  "mental_turmoil": {
+    "id": "mental_turmoil",
+    "name": "Mental Turmoil",
+    "sourceOrigin": "non_srd",
+    "discipline": "telepathy",
+    "subdiscipline": "compulsion",
+    "level": 3,
+    "levelByClass": {
+      "corruption_and_madness": 3,
+      "pain_and_suffering": 3
+    },
+    "basePpCost": 5,
+    "manifestingTime": "standard",
+    "rangeType": "close",
+    "areaShape": "single",
+    "targetScope": "hostile",
+    "descriptors": [
+      "mind_affecting"
+    ],
+    "saveType": "will",
+    "saveEffect": "negates",
+    "saveModifierBonus": 0,
+    "allowsPowerResistance": true,
+    "scalingAbility": "int",
+    "baseDamageDiceCount": 0,
+    "damageDieSides": 6,
+    "baseHealDiceCount": 0,
+    "healDieSides": 12,
+    "baseDurationRounds": 1,
+    "durationPerMlRounds": 0,
+    "modifiers": [],
+    "grantedTags": [
+      "power:mental_turmoil",
+      "discipline:telepathy",
+      "descriptor:mind_affecting"
+    ],
+    "dropHpToNegativeOneOnFailedSave": false,
+    "halvesIncomingMagicOrPsionicDamage": false,
+    "xpCost": 0,
+    "allowExtraXpSpend": false,
+    "restoresSpentXp": false,
+    "augmentation": {
+      "ppPerStep": 2,
+      "damageDicePerStep": 0,
+      "damageFlatPerStep": 0,
+      "healDicePerStep": 0,
+      "modifierValuePerStep": 0,
+      "durationRoundsPerStep": 0,
+      "saveDcBonusPerStep": 1,
+      "grantedPrPerStep": 0,
+      "xpCostPerStep": 0,
+      "summaryText": "For every 2 additional power points you spend, the power’s save DC increases by 1 and the power can affect an additional target. Any additional target must be within 15 feet of another target of the power."
+    },
+    "effectUnits": [],
+    "description": "Your target’s body stiffens as it feels you set barriers inside its mind. You set a mental barrier in the target’s mind, preventing it from using abilities that require mental calm. While under the effect of this power, the target can not use any Charisma-, Dexterity-, or Intelligence-based skills (except for Balance,"
+  }
+}

@@ -1,0 +1,32 @@
+{
+  "energy_nullification_field": {
+    "id": "energy_nullification_field",
+    "name": "Energy Nullification Field",
+    "sourceOrigin": "non_srd",
+    "discipline": "psychokinesis",
+    "level": 5,
+    "levelByClass": {
+      "kineticist": 5
+    },
+    "basePpCost": 9,
+    "manifestingTime": "standard",
+    "rangeType": "fixed_ft",
+    "rangeFt": 10,
+    "areaShape": "burst_self",
+    "areaRadiusFt": 20,
+    "targetScope": "self",
+    "descriptors": [],
+    "saveType": "none",
+    "saveEffect": "none",
+    "allowsPowerResistance": true,
+    "scalingAbility": "int",
+    "baseDurationRounds": 100,
+    "durationPerMlRounds": 0,
+    "modifiers": [],
+    "grantedTags": [
+      "zone:energy_nullification_field",
+      "aura:energy_suppression"
+    ],
+    "description": "An invisible field of energy surrounds you. This power functions like null psionics field, but applies only to powers with the energy descriptor you choose when you first manifest this power: cold, electricity, fire, or sonic."
+  }
+}

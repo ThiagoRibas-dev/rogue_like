@@ -1,0 +1,49 @@
+{
+  "tornado_blast": {
+    "id": "tornado_blast",
+    "name": "Tornado Blast",
+    "sourceOrigin": "non_srd",
+    "discipline": "psychokinesis",
+    "level": 9,
+    "levelByClass": {
+      "kineticist": 9
+    },
+    "basePpCost": 17,
+    "manifestingTime": "full_round",
+    "rangeType": "long",
+    "areaShape": "burst_self",
+    "areaRadiusFt": 40,
+    "targetScope": "area_enemies",
+    "descriptors": [],
+    "saveType": "ref",
+    "saveEffect": "half",
+    "allowsPowerResistance": false,
+    "scalingAbility": "int",
+    "damageDice": "8d6",
+    "damageType": "untyped",
+    "baseDamageDiceCount": 8,
+    "damageDieSides": 6,
+    "baseHealDiceCount": 0,
+    "healDieSides": 12,
+    "appliesStatusId": "prone",
+    "baseDurationRounds": 1,
+    "durationPerMlRounds": 0,
+    "modifiers": [],
+    "grantedTags": [
+      "psionic_discipline:psychokinesis"
+    ],
+    "augmentation": {
+      "ppPerStep": 1,
+      "damageDicePerStep": 2,
+      "damageFlatPerStep": 1,
+      "healDicePerStep": 0,
+      "modifierValuePerStep": 0,
+      "durationRoundsPerStep": 0,
+      "saveDcBonusPerStep": 1,
+      "grantedPrPerStep": 0,
+      "xpCostPerStep": 0,
+      "summaryText": "For every additional power point you spend, this power’s area damage (not the damage from direct contact dealt to a specific creature) increases by 1d6 points (to a maximum of 24d6 points). For each extra 2d6 points of d"
+    },
+    "description": "You induce the formation of a slender vortex of fiercely swirling air. When you manifest it, a vortex of air visibly and audibly snakes out from your outstretched hand."
+  }
+}

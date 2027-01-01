@@ -1,0 +1,42 @@
+{
+  "energy_bolt": {
+    "id": "energy_bolt",
+    "name": "Energy Bolt",
+    "sourceOrigin": "srd",
+    "discipline": "psychokinesis",
+    "level": 3,
+    "levelByClass": {
+      "psion": 3,
+      "wilder": 3
+    },
+    "basePpCost": 5,
+    "manifestingTime": "standard",
+    "rangeType": "fixed_ft",
+    "rangeFt": 120,
+    "areaShape": "single",
+    "targetScope": "area_enemies",
+    "descriptors": [],
+    "saveType": "ref",
+    "saveEffect": "half",
+    "allowsPowerResistance": true,
+    "scalingAbility": "int",
+    "damageDice": "5d6",
+    "damageType": "electricity",
+    "baseDamageDiceCount": 5,
+    "damageDieSides": 6,
+    "baseDurationRounds": 0,
+    "durationPerMlRounds": 0,
+    "modifiers": [],
+    "grantedTags": [
+      "effect:variable_energy",
+      "area:line_120ft"
+    ],
+    "augmentation": {
+      "ppPerStep": 1,
+      "summaryText": "For every additional power point you spend, this power's damage increases by one die (d6). For each extra two dice of damage, this power's save DC increases by 1.",
+      "damageDicePerStep": 1,
+      "saveDcBonusPerStep": 1
+    },
+    "description": "Upon manifesting this power, you choose cold, electricity, fire, or sonic. You release a powerful stroke of energy of the chosen type that deals 5d6 points of damage to every creature or object within the area. The beam begins at your fingertips."
+  }
+}

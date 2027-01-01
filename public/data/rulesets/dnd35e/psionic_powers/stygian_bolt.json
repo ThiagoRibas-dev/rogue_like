@@ -1,0 +1,58 @@
+{
+  "stygian_bolt": {
+    "id": "stygian_bolt",
+    "name": "Stygian Bolt",
+    "sourceOrigin": "non_srd",
+    "discipline": "psychometabolism",
+    "level": 6,
+    "levelByClass": {
+      "psion": 6,
+      "wilder": 6
+    },
+    "basePpCost": 11,
+    "manifestingTime": "standard",
+    "rangeType": "fixed_ft",
+    "rangeFt": 120,
+    "areaShape": "burst_self",
+    "areaRadiusFt": 120,
+    "targetScope": "area_enemies",
+    "descriptors": [],
+    "saveType": "ref",
+    "saveEffect": "negates",
+    "allowsPowerResistance": true,
+    "scalingAbility": "int",
+    "baseDamageDiceCount": 0,
+    "damageDieSides": 6,
+    "baseHealDiceCount": 0,
+    "healDieSides": 12,
+    "baseDurationRounds": 1,
+    "durationPerMlRounds": 0,
+    "modifiers": [],
+    "grantedTags": [
+      "psionic_discipline:psychometabolism",
+      "effect:negative_energy",
+      "plane:negative_energy"
+    ],
+    "augmentation": {
+      "ppPerStep": 4,
+      "damageDicePerStep": 0,
+      "damageFlatPerStep": 0,
+      "healDicePerStep": 1,
+      "modifierValuePerStep": 5,
+      "durationRoundsPerStep": 0,
+      "saveDcBonusPerStep": 0,
+      "grantedPrPerStep": 0,
+      "xpCostPerStep": 0,
+      "summaryText": "For every 4 additional power points you spend, the power bestows an additional 1d4 negative levels, and affected undead gain 2d4×5 additional temporary hit points."
+    },
+    "effectUnits": [
+      {
+        "unitId": "stygian_bolt_energy_drain",
+        "type": "energy_drain",
+        "targetRole": "primary_target",
+        "negativeLevelsFormula": "1d4"
+      }
+    ],
+    "description": "Reaching across the planes, you form a momentary link between yourself and the Negative Energy Plane. Drawing on your temporary stygian channel, you discharge a powerful bolt that extends from your outstretched hand. Anyone caught in the area gains 1d4 negative levels."
+  }
+}

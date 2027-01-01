@@ -1,0 +1,78 @@
+{
+  "oak_body": {
+    "id": "oak_body",
+    "name": "Oak Body",
+    "sourceOrigin": "non_srd",
+    "discipline": "psychometabolism",
+    "level": 5,
+    "levelByClass": {
+      "psion": 7,
+      "wilder": 7,
+      "psychic_warrior": 5
+    },
+    "basePpCost": 9,
+    "manifestingTime": "standard",
+    "rangeType": "personal",
+    "areaShape": "single",
+    "targetScope": "self",
+    "descriptors": [],
+    "saveType": "none",
+    "saveEffect": "none",
+    "saveModifierBonus": 0,
+    "allowsPowerResistance": false,
+    "scalingAbility": "int",
+    "baseDamageDiceCount": 0,
+    "damageDieSides": 6,
+    "baseHealDiceCount": 0,
+    "healDieSides": 12,
+    "baseDurationRounds": 0,
+    "durationPerMlRounds": 10,
+    "modifiers": [
+      {
+        "id": "oak_body_str",
+        "target": "str",
+        "value": 4,
+        "type": "enhancement"
+      },
+      {
+        "id": "oak_body_dr",
+        "target": "dr",
+        "value": 10,
+        "type": "untyped"
+      },
+      {
+        "id": "oak_body_natural_armor",
+        "target": "natural_armor",
+        "value": 5,
+        "type": "natural_armor_enhancement"
+      }
+    ],
+    "grantedTags": [
+      "immune:poison",
+      "immune:disease",
+      "immune:stun",
+      "immune:ability_damage",
+      "immune:fire",
+      "immune:cold"
+    ],
+    "dropHpToNegativeOneOnFailedSave": false,
+    "halvesIncomingMagicOrPsionicDamage": false,
+    "xpCost": 0,
+    "allowExtraXpSpend": false,
+    "restoresSpentXp": false,
+    "augmentation": {
+      "ppPerStep": 1,
+      "damageDicePerStep": 0,
+      "damageFlatPerStep": 0,
+      "healDicePerStep": 0,
+      "modifierValuePerStep": 0,
+      "durationRoundsPerStep": 0,
+      "saveDcBonusPerStep": 0,
+      "grantedPrPerStep": 0,
+      "xpCostPerStep": 0,
+      "summaryText": "For every additional power point you spend, this power’s duration increases by 1 minute."
+    },
+    "effectUnits": [],
+    "description": "This power transforms your body into living oak, which grants you several advantages. You gain damage reduction 10/ slashing and a +5 bonus to natural armor that overlaps (does not stack with) any natural armor bonus you may already have. You are immune to ability damage, blindness, deafness, disease, drowning, poison,..."
+  }
+}

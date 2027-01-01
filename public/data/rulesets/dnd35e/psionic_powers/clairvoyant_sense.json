@@ -1,0 +1,43 @@
+{
+  "clairvoyant_sense": {
+    "id": "clairvoyant_sense",
+    "name": "Clairvoyant Sense",
+    "sourceOrigin": "srd",
+    "discipline": "clairsentience",
+    "subdiscipline": "scrying",
+    "level": 2,
+    "levelByClass": {
+      "seer": 2
+    },
+    "basePpCost": 3,
+    "manifestingTime": "standard",
+    "rangeType": "close",
+    "areaShape": "single",
+    "targetScope": "creature",
+    "descriptors": [],
+    "saveType": "none",
+    "saveEffect": "none",
+    "saveModifierBonus": 0,
+    "allowsPowerResistance": false,
+    "scalingAbility": "int",
+    "baseDamageDiceCount": 0,
+    "damageDieSides": 6,
+    "baseHealDiceCount": 0,
+    "healDieSides": 12,
+    "baseDurationRounds": 0,
+    "durationPerMlRounds": 10,
+    "modifiers": [],
+    "grantedTags": [
+      "discipline:clairsentience",
+      "darkvision",
+      "divination"
+    ],
+    "dropHpToNegativeOneOnFailedSave": false,
+    "halvesIncomingMagicOrPsionicDamage": false,
+    "xpCost": 0,
+    "allowExtraXpSpend": false,
+    "restoresSpentXp": false,
+    "effectUnits": [],
+    "description": "You can see and hear a distant location almost as if you were there. You don’t need line of sight or line of effect, but the locale must be known-a place familiar to you or an obvious one, such as behind a door, around a corner, or in a grove of trees."
+  }
+}

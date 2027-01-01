@@ -1,0 +1,42 @@
+{
+  "share_pain": {
+    "id": "share_pain",
+    "name": "Share Pain",
+    "sourceOrigin": "non_srd",
+    "discipline": "psychometabolism",
+    "level": 2,
+    "levelByClass": {
+      "psion": 2,
+      "wilder": 2
+    },
+    "basePpCost": 3,
+    "manifestingTime": "standard",
+    "rangeType": "touch",
+    "areaShape": "single",
+    "targetScope": "ally",
+    "descriptors": [],
+    "saveType": "none",
+    "saveEffect": "none",
+    "allowsPowerResistance": false,
+    "scalingAbility": "int",
+    "baseDamageDiceCount": 0,
+    "damageDieSides": 6,
+    "baseHealDiceCount": 0,
+    "healDieSides": 12,
+    "baseDurationRounds": 0,
+    "durationPerMlRounds": 600,
+    "modifiers": [
+      {
+        "id": "share_pain_damage_share_pct",
+        "target": "damage_redirect_pct",
+        "value": 50,
+        "type": "untyped"
+      }
+    ],
+    "grantedTags": [
+      "psionic_discipline:psychometabolism",
+      "link:damage_share"
+    ],
+    "description": "This power creates a psychometabolic connection between you and a willing subject so that some of your wounds are transferred to the subject. You take half damage from all attacks that deal hit point damage to you, and the subject takes the remainder."
+  }
+}

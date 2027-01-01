@@ -1,0 +1,41 @@
+{
+  "energy_push": {
+    "id": "energy_push",
+    "name": "Energy Push",
+    "sourceOrigin": "srd",
+    "discipline": "psychokinesis",
+    "level": 2,
+    "levelByClass": {
+      "psion": 2,
+      "wilder": 2
+    },
+    "basePpCost": 3,
+    "manifestingTime": "standard",
+    "rangeType": "medium",
+    "areaShape": "single",
+    "targetScope": "hostile",
+    "descriptors": [],
+    "saveType": "ref",
+    "saveEffect": "half",
+    "allowsPowerResistance": true,
+    "scalingAbility": "int",
+    "damageDice": "2d6",
+    "damageType": "force",
+    "baseDamageDiceCount": 2,
+    "damageDieSides": 6,
+    "baseDurationRounds": 0,
+    "durationPerMlRounds": 0,
+    "modifiers": [],
+    "grantedTags": [
+      "effect:variable_energy",
+      "effect:bull_rush_push"
+    ],
+    "augmentation": {
+      "ppPerStep": 2,
+      "summaryText": "For every 2 additional power points you spend, this power's damage increases by one die (d6) and its save DC increases by 1. The damage increase applies to both the initial blast and any damage from impact with an object.",
+      "damageDicePerStep": 1,
+      "saveDcBonusPerStep": 1
+    },
+    "description": "Upon manifesting this power, you choose cold, electricity, fire, or sonic. You project a solid blast of energy of the chosen type at a target, dealing it 2d6 points of damage."
+  }
+}

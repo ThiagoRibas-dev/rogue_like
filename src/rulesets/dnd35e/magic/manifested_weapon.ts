@@ -85,6 +85,31 @@ function resolveActorManifestedWeaponProfile(
   return undefined;
 }
 
+function hasFreeDrawRule(dndData: DnD35EntityData, sysContent: DnD35SystemContent): boolean {
+  const suppressed = dndData.suppressedBundleIds ?? [];
+  for (const track of dndData.tracks) {
+    if (track.levels <= 0) continue;
+    const cls = sysContent.classes?.[track.trackId];
+    if (!cls) continue;
+    for (const fid of dndData.activeClassFeatures ?? []) {
+      if (suppressed.includes(fid)) continue;
+      const detail = cls.featureDetails?.[fid];
+      if (detail?.ruleOverrides?.some((r) => r.ruleKey === DND35E_RULE_KEY.FreeDrawManifestedWeapon && r.value === true)) {
+        return true;
+      }
+    }
+  }
+  for (const rawFeat of dndData.feats ?? []) {
+    const { baseFeatId } = parseParameterizedFeatId(rawFeat);
+    if (suppressed.includes(rawFeat) || suppressed.includes(baseFeatId)) continue;
+    const fDef = sysContent.feats?.[rawFeat] ?? sysContent.feats?.[baseFeatId];
+    if (!fDef) continue;
+    const rules = [...(fDef.ruleOverrides ?? []), ...(fDef.effectBundle?.ruleOverrides ?? [])];
+    if (rules.some((r) => r.ruleKey === DND35E_RULE_KEY.FreeDrawManifestedWeapon && r.value === true)) return true;
+  }
+  return false;
+}
+
 function hasTwoBladedRule(dndData: DnD35EntityData, sysContent: DnD35SystemContent): boolean {
   const suppressed = dndData.suppressedBundleIds ?? [];
   for (const rawFeat of dndData.feats ?? []) {
@@ -130,7 +155,8 @@ export function materializeManifestedWeapon(
 
   let nextBudget = dndData.actionBudget;
   if (options?.consumeAction && nextBudget) {
-    const costRes = consumeActionCostFromBudget(nextBudget, profile.formActionCost);
+    const effectiveCost = hasFreeDrawRule(dndData, sysContent) ? 'free' : profile.formActionCost;
+    const costRes = consumeActionCostFromBudget(nextBudget, effectiveCost);
     if (!costRes.allowed) {
       return {
         state: addMessage(
@@ -159,6 +185,9 @@ export function materializeManifestedWeapon(
     dualWieldMode: allowDual,
     psychicStrikeCharged: dndData.manifestedWeapon?.psychicStrikeCharged ?? false,
     psychicStrikeDice,
+    ...(dndData.manifestedWeapon?.psychicStrikeAbilityDamageTarget !== undefined
+      ? { psychicStrikeAbilityDamageTarget: dndData.manifestedWeapon.psychicStrikeAbilityDamageTarget }
+      : {}),
     activeEnhancementIds: dndData.manifestedWeapon?.activeEnhancementIds ?? []
   };
 
@@ -225,13 +254,53 @@ export function dismissManifestedWeapon(state: GameState, entityId: EntityId): G
 }
 
 /**
+ * Configures *Knife to the Soul*: trades charged Psychic Strike dice for Int, Wis, or Cha ability damage on hit.
+ */
+export function armManifestedWeaponAbilityDamageTrade(
+  state: GameState,
+  entityId: EntityId,
+  abilityTarget: 'int' | 'wis' | 'cha'
+): { readonly state: GameState; readonly success: boolean } {
+  const dndData = readDndData(state, entityId);
+  const mw = dndData?.manifestedWeapon;
+  if (!dndData || !mw) {
+    return {
+      state: addMessage(
+        state,
+        'Materialize a manifested weapon before using Knife to the Soul.',
+        MessageLogCategory.System
+      ),
+      success: false
+    };
+  }
+  const updated: DnD35ActiveManifestedWeaponState = {
+    ...mw,
+    psychicStrikeAbilityDamageTarget: abilityTarget
+  };
+  const nextState = writeDndData(state, entityId, { ...dndData, manifestedWeapon: updated });
+  return {
+    state: addMessage(
+      nextState,
+      `${mw.name} attuned to deal ${abilityTarget.toUpperCase()} damage with Psychic Strike.`,
+      MessageLogCategory.System
+    ),
+    success: true
+  };
+}
+
+/**
  * Discharges an active Psychic Strike charge on a manifested-weapon hit against non-mindless targets.
  */
 export function consumeManifestedWeaponPsychicStrikeOnHit(
   state: GameState,
   attackerId: EntityId,
   defenderTags: ReadonlyArray<string>
-): { readonly state: GameState; readonly bonusDamage: number; readonly diceUsed: number } {
+): {
+  readonly state: GameState;
+  readonly bonusDamage: number;
+  readonly diceUsed: number;
+  readonly abilityDamageTarget?: 'int' | 'wis' | 'cha' | undefined;
+} {
   const dndData = readDndData(state, attackerId);
   const mw = dndData?.manifestedWeapon;
   if (!dndData || !mw || !mw.psychicStrikeCharged || mw.psychicStrikeDice <= 0) {
@@ -245,12 +314,16 @@ export function consumeManifestedWeaponPsychicStrikeOnHit(
       t === `${DND35E_TAG_PREFIX.Type}ooze` ||
       t === `${DND35E_TAG_PREFIX.Type}plant`
   );
+  const { psychicStrikeAbilityDamageTarget: abilityTarget, ...restMw } = mw;
   const nextState = writeDndData(state, attackerId, {
     ...dndData,
-    manifestedWeapon: { ...mw, psychicStrikeCharged: false }
+    manifestedWeapon: { ...restMw, psychicStrikeCharged: false }
   });
   if (isMindlessOrImmune) {
     return { state: nextState, bonusDamage: 0, diceUsed: 0 };
+  }
+  if (abilityTarget !== undefined) {
+    return { state: nextState, bonusDamage: 0, diceUsed: mw.psychicStrikeDice, abilityDamageTarget: abilityTarget };
   }
   const dmg = Math.max(0, evaluateDiceExpression(`${mw.psychicStrikeDice}d8`).total);
   return { state: nextState, bonusDamage: dmg, diceUsed: mw.psychicStrikeDice };

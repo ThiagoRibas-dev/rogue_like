@@ -1,0 +1,42 @@
+{
+  "force": {
+    "id": "force",
+    "name": "Force",
+    "sourceOrigin": "non_srd",
+    "description": "Solidifies pure telekinetic willpower into unyielding shields and crushing blows.",
+    "grantedPowerDescription": "While psionically focused, you gain a +1 deflection bonus to Armor Class.",
+    "grantedPowerBundle": {
+      "bundleId": "mantle_power_force",
+      "name": "Force Mantle Granted Power",
+      "category": "domain_power",
+      "usageMode": "passive",
+      "description": "Grants +1 deflection bonus to AC while psionically focused.",
+      "modifiers": [
+        {
+          "id": "force_mantle_ac",
+          "target": "ac",
+          "value": 1,
+          "type": "deflection",
+          "condition": {
+            "selfTagsAll": ["status:psionically_focused"]
+          }
+        }
+      ],
+      "ruleOverrides": [],
+      "grantedTags": ["mantle:force"]
+    },
+    "classSkillsAdded": [],
+    "grantedTags": ["mantle:force"],
+    "powersByLevel": {
+      "1": ["force_screen"],
+      "2": ["inertial_armor"],
+      "3": ["telekinetic_thrust"],
+      "4": ["inertial_barrier"],
+      "5": ["telekinetic_maneuver"],
+      "6": ["dispelling_buffer"],
+      "7": ["energy_wave"],
+      "8": ["telekinetic_sphere_psionic"],
+      "9": ["tornado_blast"]
+    }
+  }
+}

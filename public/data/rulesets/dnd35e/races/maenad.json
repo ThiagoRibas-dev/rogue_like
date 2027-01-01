@@ -1,0 +1,115 @@
+{
+  "maenad": {
+    "id": "maenad",
+    "name": "Maenad",
+    "sourceOrigin": "srd",
+    "isPlayableRace": true,
+    "creatureType": "humanoid",
+    "subtypes": ["maenad", "psionic"],
+    "size": "medium",
+    "baseLandSpeedFt": 30,
+    "unencumberedSpeedInHeavyArmor": false,
+    "abilityAdjustments": {
+      "str": 0,
+      "dex": 0,
+      "con": 0,
+      "int": 0,
+      "wis": 0,
+      "cha": 0
+    },
+    "rhdProgression": {
+      "baseHdCount": 0,
+      "tiers": []
+    },
+    "defaultClassLevels": [],
+    "levelAdjustment": 0,
+    "favoredClass": "wilder",
+    "bonusFeatAtFirstLevel": false,
+    "extraSkillPointsFirstLevel": 0,
+    "extraSkillPointsPerLevel": 0,
+    "powerPointsBonus": 2,
+    "energyResistances": {},
+    "immunities": [],
+    "vulnerabilities": [],
+    "conditionalModifiers": [],
+    "plaUnlocksByHd": {
+      "1": [
+        {
+          "powerId": "energy_current",
+          "usesPerDay": 1,
+          "manifesterLevelSource": "total_hd",
+          "scalingAbility": "cha"
+        }
+      ]
+    },
+    "traitBundles": [
+      {
+        "bundleId": "maenad_naturally_psionic",
+        "name": "Naturally Psionic",
+        "category": "ex",
+        "usageMode": "passive",
+        "description": "Maenads gain 2 bonus power points at 1st level (XPH p. 14).",
+        "grantedTags": ["trait:naturally_psionic"],
+        "modifiers": [
+          {
+            "id": "maenad_bonus_pp",
+            "target": "bonus_power_points",
+            "value": 2,
+            "type": "racial"
+          }
+        ],
+        "ruleOverrides": []
+      },
+      {
+        "bundleId": "maenad_outburst",
+        "name": "Outburst",
+        "category": "ex",
+        "usageMode": "activated",
+        "description": "Once per day for up to 4 rounds, a maenad can take a -2 penalty to Intelligence and Wisdom to gain a +2 bonus to Strength.",
+        "grantedTags": ["trait:maenad_outburst"],
+        "modifiers": [],
+        "ruleOverrides": [],
+        "resourcePool": {
+          "poolId": "maenad_outburst",
+          "maxBase": 1,
+          "refreshCycle": "rest_8h",
+          "actionCost": "free",
+          "poolAction": {
+            "kind": "status_buff",
+            "statusId": "maenad_outburst",
+            "durationRounds": 4,
+            "modifiers": [
+              {
+                "id": "outburst_str",
+                "target": "ability:str",
+                "value": 2,
+                "type": "untyped"
+              },
+              {
+                "id": "outburst_int",
+                "target": "ability:int",
+                "value": -2,
+                "type": "untyped"
+              },
+              {
+                "id": "outburst_wis",
+                "target": "ability:wis",
+                "value": -2,
+                "type": "untyped"
+              }
+            ],
+            "ruleOverrides": [],
+            "grantedTags": ["status:maenad_outburst"]
+          }
+        }
+      }
+    ],
+    "weaponFamiliarityIds": [],
+    "automaticLanguages": ["common", "maenad"],
+    "naturalWeapons": [],
+    "feats": [],
+    "skillRanks": {},
+    "hasPounce": false,
+    "singleActionsOnly": false
+  }
+}

@@ -1,0 +1,42 @@
+{
+  "overland_flight_psionic": {
+    "id": "overland_flight_psionic",
+    "name": "Overland Flight, Psionic",
+    "sourceOrigin": "non_srd",
+    "discipline": "psychoportation",
+    "level": 6,
+    "levelByClass": {
+      "psion": 6,
+      "wilder": 6
+    },
+    "basePpCost": 11,
+    "manifestingTime": "standard",
+    "rangeType": "personal",
+    "areaShape": "single",
+    "targetScope": "self",
+    "descriptors": [],
+    "saveType": "none",
+    "saveEffect": "none",
+    "saveModifierBonus": 0,
+    "allowsPowerResistance": false,
+    "scalingAbility": "int",
+    "baseDamageDiceCount": 0,
+    "damageDieSides": 6,
+    "baseHealDiceCount": 0,
+    "healDieSides": 12,
+    "baseDurationRounds": 0,
+    "durationPerMlRounds": 600,
+    "modifiers": [],
+    "grantedTags": [
+      "power:overland_flight_psionic",
+      "discipline:psychoportation"
+    ],
+    "dropHpToNegativeOneOnFailedSave": false,
+    "halvesIncomingMagicOrPsionicDamage": false,
+    "xpCost": 0,
+    "allowExtraXpSpend": false,
+    "restoresSpentXp": false,
+    "effectUnits": [],
+    "description": "As the overland flight spell, except as noted here."
+  }
+}

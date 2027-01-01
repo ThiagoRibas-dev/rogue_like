@@ -1,0 +1,42 @@
+{
+  "consumption": {
+    "id": "consumption",
+    "name": "Consumption",
+    "sourceOrigin": "non_srd",
+    "description": "Devours vitality, energy, and psychic strength from surrounding creatures.",
+    "grantedPowerDescription": "While psionically focused, you heal 1 hit point whenever you spend power points on a mantle power (up to half your level per round).",
+    "grantedPowerBundle": {
+      "bundleId": "mantle_power_consumption",
+      "name": "Consumption Mantle Granted Power",
+      "category": "domain_power",
+      "usageMode": "passive",
+      "description": "Grants +1 competence bonus on Fortitude saves against energy drain and starvation while focused.",
+      "modifiers": [
+        {
+          "id": "consumption_mantle_fort",
+          "target": "save:fort",
+          "value": 1,
+          "type": "competence",
+          "condition": {
+            "selfTagsAll": ["status:psionically_focused"]
+          }
+        }
+      ],
+      "ruleOverrides": [],
+      "grantedTags": ["mantle:consumption"]
+    },
+    "classSkillsAdded": [],
+    "grantedTags": ["mantle:consumption"],
+    "powersByLevel": {
+      "1": ["adrenaline_boost"],
+      "2": ["body_adjustment"],
+      "3": ["hostile_empathic_transfer"],
+      "4": ["energy_adaptation"],
+      "5": ["psychofeedback"],
+      "6": ["dispelling_buffer"],
+      "7": ["energy_conversion"],
+      "8": ["greater_teleport"],
+      "9": ["assimilate"]
+    }
+  }
+}

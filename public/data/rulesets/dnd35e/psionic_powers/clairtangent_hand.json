@@ -1,0 +1,54 @@
+{
+  "clairtangent_hand": {
+    "id": "clairtangent_hand",
+    "name": "Clairtangent Hand",
+    "sourceOrigin": "srd",
+    "discipline": "clairsentience",
+    "subdiscipline": "scrying",
+    "level": 5,
+    "levelByClass": {
+      "seer": 5
+    },
+    "basePpCost": 9,
+    "manifestingTime": "standard",
+    "rangeType": "close",
+    "areaShape": "single",
+    "targetScope": "creature",
+    "descriptors": [],
+    "saveType": "none",
+    "saveEffect": "none",
+    "saveModifierBonus": 0,
+    "allowsPowerResistance": false,
+    "scalingAbility": "int",
+    "baseDamageDiceCount": 0,
+    "damageDieSides": 6,
+    "baseHealDiceCount": 0,
+    "healDieSides": 12,
+    "baseDurationRounds": 0,
+    "durationPerMlRounds": 10,
+    "modifiers": [],
+    "grantedTags": [
+      "discipline:clairsentience",
+      "divination"
+    ],
+    "dropHpToNegativeOneOnFailedSave": false,
+    "halvesIncomingMagicOrPsionicDamage": false,
+    "xpCost": 0,
+    "allowExtraXpSpend": false,
+    "restoresSpentXp": false,
+    "augmentation": {
+      "ppPerStep": 1,
+      "damageDicePerStep": 0,
+      "damageFlatPerStep": 0,
+      "healDicePerStep": 0,
+      "modifierValuePerStep": 0,
+      "durationRoundsPerStep": 0,
+      "saveDcBonusPerStep": 0,
+      "grantedPrPerStep": 0,
+      "xpCostPerStep": 0,
+      "summaryText": "If you spend 8 additional power points, you can emulate clairvoyant sense in conjunction with either telekinetic force, telekinetic maneuver, or telekinetic thrust, but this power’s duration expires as soon as any of the noted telekinetic p"
+    },
+    "effectUnits": [],
+    "description": "You can emulate a far hand effect at any distance while simultaneously emulating clairvoyant sense to target your far hand; see the appropriate power descriptions."
+  }
+}

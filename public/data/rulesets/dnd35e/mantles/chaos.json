@@ -1,0 +1,43 @@
+{
+  "chaos": {
+    "id": "chaos",
+    "name": "Chaos",
+    "sourceOrigin": "non_srd",
+    "description": "Embodies cosmic randomness, unpredictability, and the turbulent power of chaotic planes.",
+    "grantedPowerDescription": "Once per day you can expend your psionic focus to treat one attack roll, saving throw, or skill check as chaotic-aligned (+1 manifester level on chaotic powers while focused).",
+    "grantedPowerBundle": {
+      "bundleId": "mantle_power_chaos",
+      "name": "Chaos Mantle Granted Power",
+      "category": "domain_power",
+      "usageMode": "passive",
+      "description": "Grants +1 manifester level on chaotic powers while psionically focused.",
+      "modifiers": [
+        {
+          "id": "chaos_mantle_ml",
+          "target": "manifester_level",
+          "value": 1,
+          "type": "untyped",
+          "condition": {
+            "selfTagsAll": ["status:psionically_focused"],
+            "effectTagsAny": ["descriptor:chaotic"]
+          }
+        }
+      ],
+      "ruleOverrides": [],
+      "grantedTags": ["mantle:chaos", "alignment_aura:chaos"]
+    },
+    "classSkillsAdded": [],
+    "grantedTags": ["mantle:chaos"],
+    "powersByLevel": {
+      "1": ["matter_agitation"],
+      "2": ["id_insinuation"],
+      "3": ["dispel_psionics"],
+      "4": ["energy_adaptation"],
+      "5": ["psionic_plane_shift"],
+      "6": ["aura_alteration"],
+      "7": ["insanity"],
+      "8": ["recall_death"],
+      "9": ["reality_revision"]
+    }
+  }
+}

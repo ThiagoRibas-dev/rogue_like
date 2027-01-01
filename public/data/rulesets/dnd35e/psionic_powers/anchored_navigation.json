@@ -1,0 +1,56 @@
+{
+  "anchored_navigation": {
+    "id": "anchored_navigation",
+    "name": "Anchored Navigation",
+    "sourceOrigin": "srd",
+    "discipline": "clairsentience",
+    "level": 4,
+    "levelByClass": {
+      "seer": 4
+    },
+    "basePpCost": 7,
+    "manifestingTime": "standard",
+    "rangeType": "personal",
+    "areaShape": "single",
+    "targetScope": "self",
+    "descriptors": [],
+    "saveType": "none",
+    "saveEffect": "none",
+    "saveModifierBonus": 0,
+    "allowsPowerResistance": false,
+    "scalingAbility": "int",
+    "baseDamageDiceCount": 0,
+    "damageDieSides": 6,
+    "baseHealDiceCount": 0,
+    "healDieSides": 12,
+    "baseDurationRounds": 0,
+    "durationPerMlRounds": 600,
+    "modifiers": [],
+    "grantedTags": [
+      "discipline:clairsentience",
+      "teleportation",
+      "divination",
+      "telepathic",
+      "psychic_link"
+    ],
+    "dropHpToNegativeOneOnFailedSave": false,
+    "halvesIncomingMagicOrPsionicDamage": false,
+    "xpCost": 0,
+    "allowExtraXpSpend": false,
+    "restoresSpentXp": false,
+    "augmentation": {
+      "ppPerStep": 1,
+      "damageDicePerStep": 0,
+      "damageFlatPerStep": 0,
+      "healDicePerStep": 0,
+      "modifierValuePerStep": 0,
+      "durationRoundsPerStep": 0,
+      "saveDcBonusPerStep": 0,
+      "grantedPrPerStep": 0,
+      "xpCostPerStep": 0,
+      "summaryText": "If you spend 6 additional power points, the effect of this power extends across all planar boundaries."
+    },
+    "effectUnits": [],
+    "description": "You know where you are in relation to a fixed starting point, which is essential for setting up a mishap-free teleport beacon."
+  }
+}

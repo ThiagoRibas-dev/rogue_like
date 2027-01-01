@@ -1,0 +1,35 @@
+{
+  "extend_range": {
+    "id": "extend_range",
+    "name": "Extend Range",
+    "sourceOrigin": "non_srd",
+    "discipline": "psychokinesis",
+    "level": 1,
+    "levelByClass": {
+      "lurk": 1,
+      "psychic_warrior": 1
+    },
+    "basePpCost": 1,
+    "manifestingTime": "swift",
+    "rangeType": "touch",
+    "areaShape": "single",
+    "targetScope": "self",
+    "descriptors": [],
+    "saveType": "none",
+    "saveEffect": "none",
+    "allowsPowerResistance": true,
+    "scalingAbility": "int",
+    "baseDurationRounds": 0,
+    "durationPerMlRounds": 1,
+    "modifiers": [],
+    "grantedTags": [
+      "extend_range_active",
+      "weapon:extended_range_increment"
+    ],
+    "augmentation": {
+      "ppPerStep": 4,
+      "summaryText": "For every 4 additional power points you spend, you can increase the base range increment of the weapon by another 100 percent For example, if you spend a total of 5 power points, you can triple the range increment of a weapon. For a total of 9 power points, yo"
+    },
+    "description": "When using a ranged or thrown weapon, you can empower the weapon to provide a telekinetic thrust so that it travels farther with greater accuracy. When manifesting extend range, you can double the range increment of a weapon you hold."
+  }
+}

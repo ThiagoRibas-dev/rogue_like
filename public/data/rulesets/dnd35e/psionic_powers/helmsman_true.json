@@ -1,0 +1,41 @@
+{
+  "helmsman_true": {
+    "id": "helmsman_true",
+    "name": "Helmsman, True",
+    "sourceOrigin": "non_srd",
+    "discipline": "clairsentience",
+    "level": 6,
+    "levelByClass": {
+      "seer": 6
+    },
+    "basePpCost": 11,
+    "manifestingTime": "standard",
+    "rangeType": "personal",
+    "areaShape": "single",
+    "targetScope": "self",
+    "descriptors": [],
+    "saveType": "none",
+    "saveEffect": "none",
+    "allowsPowerResistance": false,
+    "scalingAbility": "int",
+    "baseDurationRounds": 0,
+    "durationPerMlRounds": 600,
+    "modifiers": [
+      {
+        "id": "helmsman_true_pilot",
+        "target": "skill:profession_sailor",
+        "value": 10,
+        "type": "insight"
+      }
+    ],
+    "grantedTags": [
+      "helmsman_true_active",
+      "effect:true_vehicle_control"
+    ],
+    "augmentation": {
+      "ppPerStep": 1,
+      "summaryText": "As helmsman."
+    },
+    "description": "As helmsman, save that your understanding and communion with the ship has reached truly unearthly levels. At this level of understanding, your mind merges with the nascent sentience of the ship's spirit, allowing you to form a powerful gestalt understanding with it."
+  }
+}

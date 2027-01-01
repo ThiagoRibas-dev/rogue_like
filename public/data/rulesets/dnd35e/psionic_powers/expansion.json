@@ -1,0 +1,53 @@
+{
+  "expansion": {
+    "id": "expansion",
+    "name": "Expansion",
+    "sourceOrigin": "srd",
+    "discipline": "psychometabolism",
+    "level": 1,
+    "levelByClass": {
+      "psychic_warrior": 1
+    },
+    "basePpCost": 1,
+    "manifestingTime": "standard",
+    "rangeType": "personal",
+    "areaShape": "single",
+    "targetScope": "self",
+    "descriptors": [],
+    "saveType": "none",
+    "saveEffect": "none",
+    "allowsPowerResistance": false,
+    "scalingAbility": "wis",
+    "baseDurationRounds": 1,
+    "durationPerMlRounds": 0,
+    "modifiers": [
+      {
+        "id": "expansion_size_step",
+        "target": "size_step",
+        "value": 1,
+        "type": "size_step"
+      },
+      {
+        "id": "expansion_str",
+        "target": "str",
+        "value": 2,
+        "type": "size"
+      },
+      {
+        "id": "expansion_dex",
+        "target": "dex",
+        "value": -2,
+        "type": "size"
+      }
+    ],
+    "grantedTags": [
+      "expansion_active",
+      "size:increased"
+    ],
+    "augmentation": {
+      "ppPerStep": 6,
+      "summaryText": "You can augment this power in one or more of the following ways. 1\\. If you spend 6 additional power points, this power increases your size by two size categories instead of one. You gain a +4 size bonus to Strength, a -4 size penalty to Dexterity (to a minimu"
+    },
+    "description": "This power causes instant growth, doubling your height, length, and width and multiplying your weight by 8. This increase changes your size category to the next larger one."
+  }
+}

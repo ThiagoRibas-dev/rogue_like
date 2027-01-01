@@ -1,0 +1,43 @@
+{
+  "ego_whip": {
+    "id": "ego_whip",
+    "name": "Ego Whip",
+    "sourceOrigin": "srd",
+    "discipline": "telepathy",
+    "level": 2,
+    "levelByClass": {
+      "psion": 2,
+      "wilder": 2
+    },
+    "basePpCost": 3,
+    "manifestingTime": "standard",
+    "rangeType": "medium",
+    "areaShape": "single",
+    "targetScope": "hostile",
+    "descriptors": [
+      "mind_affecting"
+    ],
+    "saveType": "will",
+    "saveEffect": "half",
+    "allowsPowerResistance": true,
+    "scalingAbility": "int",
+    "damageDice": "1d4",
+    "damageType": "untyped",
+    "baseDamageDiceCount": 1,
+    "damageDieSides": 4,
+    "appliesStatusId": "dazed",
+    "baseDurationRounds": 0,
+    "durationPerMlRounds": 0,
+    "modifiers": [],
+    "grantedTags": [
+      "ability_damage:cha",
+      "effect:ego_whip"
+    ],
+    "augmentation": {
+      "ppPerStep": 4,
+      "summaryText": "For every 4 additional power points you spend, this power's Charisma damage increases by 1d4 points and its save DC increases by 2.",
+      "damageDicePerStep": 1
+    },
+    "description": "Your rapid mental lashings assault the ego of your enemy, debilitating its confidence. The target takes 1d4 points of Charisma damage, or half that amount (minimum 1 point) on a successful save. A target that fails its save is also dazed for 1 round."
+  }
+}

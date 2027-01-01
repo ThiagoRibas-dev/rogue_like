@@ -1,0 +1,38 @@
+{
+  "dispelling_buffer": {
+    "id": "dispelling_buffer",
+    "name": "Dispelling Buffer",
+    "sourceOrigin": "srd",
+    "discipline": "psychokinesis",
+    "level": 6,
+    "levelByClass": {
+      "kineticist": 6,
+      "psychic_warrior": 6
+    },
+    "basePpCost": 11,
+    "manifestingTime": "standard",
+    "rangeType": "personal",
+    "areaShape": "single",
+    "targetScope": "ally",
+    "descriptors": [],
+    "saveType": "none",
+    "saveEffect": "none",
+    "allowsPowerResistance": true,
+    "scalingAbility": "int",
+    "baseDurationRounds": 0,
+    "durationPerMlRounds": 600,
+    "modifiers": [
+      {
+        "id": "dispel_dc_buffer",
+        "target": "dispel_dc",
+        "value": 5,
+        "type": "untyped"
+      }
+    ],
+    "grantedTags": [
+      "dispelling_buffer_active",
+      "trait:dispel_resistance"
+    ],
+    "description": "You create a psychokinetic shield around the subject that improves the chance that any powers affecting the subject will resist a dispel psionics power (or a dispel magic spell) or a negation effect that targets a specific power (such as shatter mind blank)."
+  }
+}

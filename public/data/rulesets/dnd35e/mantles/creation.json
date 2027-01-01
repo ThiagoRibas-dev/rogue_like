@@ -1,0 +1,42 @@
+{
+  "creation": {
+    "id": "creation",
+    "name": "Creation",
+    "sourceOrigin": "non_srd",
+    "description": "Shapes astral ectoplasm into durable constructs, tools, and fortifications.",
+    "grantedPowerDescription": "You gain a +2 competence bonus on Craft checks while psionically focused and manifest metacreativity powers at +1 manifester level.",
+    "grantedPowerBundle": {
+      "bundleId": "mantle_power_creation",
+      "name": "Creation Mantle Granted Power",
+      "category": "domain_power",
+      "usageMode": "passive",
+      "description": "Grants +2 competence bonus on Craft checks while focused.",
+      "modifiers": [
+        {
+          "id": "creation_mantle_craft",
+          "target": "skill:craft",
+          "value": 2,
+          "type": "competence",
+          "condition": {
+            "selfTagsAll": ["status:psionically_focused"]
+          }
+        }
+      ],
+      "ruleOverrides": [],
+      "grantedTags": ["mantle:creation"]
+    },
+    "classSkillsAdded": ["craft"],
+    "grantedTags": ["mantle:creation"],
+    "powersByLevel": {
+      "1": ["astral_construct"],
+      "2": ["swarm_of_crystals"],
+      "3": ["concealing_amorpha_greater"],
+      "4": ["wall_of_ectoplasm"],
+      "5": ["ectoplasmic_shambler"],
+      "6": ["fabricate_psionic"],
+      "7": ["divert_teleport"],
+      "8": ["astral_seed"],
+      "9": ["genesis"]
+    }
+  }
+}

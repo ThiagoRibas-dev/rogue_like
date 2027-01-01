@@ -1,0 +1,52 @@
+{
+  "psychokinetic_weapon": {
+    "id": "psychokinetic_weapon",
+    "name": "Psychokinetic Weapon",
+    "sourceOrigin": "non_srd",
+    "discipline": "psychokinesis",
+    "level": 4,
+    "levelByClass": {
+      "psychic_warrior": 4
+    },
+    "basePpCost": 7,
+    "manifestingTime": "standard",
+    "rangeType": "close",
+    "areaShape": "single",
+    "targetScope": "creature",
+    "descriptors": [],
+    "saveType": "none",
+    "saveEffect": "none",
+    "saveModifierBonus": 0,
+    "allowsPowerResistance": true,
+    "scalingAbility": "wis",
+    "baseDamageDiceCount": 0,
+    "damageDieSides": 6,
+    "baseHealDiceCount": 0,
+    "healDieSides": 12,
+    "baseDurationRounds": 0,
+    "durationPerMlRounds": 1,
+    "modifiers": [],
+    "grantedTags": [
+      "movement:fly"
+    ],
+    "dropHpToNegativeOneOnFailedSave": false,
+    "halvesIncomingMagicOrPsionicDamage": false,
+    "xpCost": 0,
+    "allowExtraXpSpend": false,
+    "restoresSpentXp": false,
+    "augmentation": {
+      "ppPerStep": 3,
+      "damageDicePerStep": 0,
+      "damageFlatPerStep": 0,
+      "healDicePerStep": 0,
+      "modifierValuePerStep": 0,
+      "durationRoundsPerStep": 0,
+      "saveDcBonusPerStep": 0,
+      "grantedPrPerStep": 0,
+      "xpCostPerStep": 0,
+      "summaryText": "You can augment this power in one or both of the following ways. - 1. For every 3 additional power points you spend, you can add a +1 insight bonus to the psychokinetic weapon’s attack bonus. - 2. For every additional po"
+    },
+    "effectUnits": [],
+    "description": "The blade dances and twirls before you, becoming a whirling scythe of death as it moves of its own accord. You animate an unattended weapon or weapon in your possession, causing it to attack foes seemingly of its own volition. Once animated, the weapon attacks your opponents to the best of its ability and psychokinetic..."
+  }
+}

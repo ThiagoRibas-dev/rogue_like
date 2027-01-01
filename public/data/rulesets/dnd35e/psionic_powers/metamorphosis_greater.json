@@ -1,0 +1,41 @@
+{
+  "metamorphosis_greater": {
+    "id": "metamorphosis_greater",
+    "name": "Metamorphosis, Greater",
+    "sourceOrigin": "non_srd",
+    "discipline": "psychometabolism",
+    "level": 9,
+    "levelByClass": {
+      "egoist": 9
+    },
+    "basePpCost": 17,
+    "manifestingTime": "standard",
+    "rangeType": "personal",
+    "areaShape": "single",
+    "targetScope": "self",
+    "descriptors": [],
+    "saveType": "none",
+    "saveEffect": "none",
+    "saveModifierBonus": 0,
+    "allowsPowerResistance": false,
+    "scalingAbility": "int",
+    "baseDamageDiceCount": 0,
+    "damageDieSides": 6,
+    "baseHealDiceCount": 0,
+    "healDieSides": 12,
+    "baseDurationRounds": 0,
+    "durationPerMlRounds": 10,
+    "modifiers": [],
+    "grantedTags": [
+      "power:metamorphosis_greater",
+      "discipline:psychometabolism"
+    ],
+    "dropHpToNegativeOneOnFailedSave": false,
+    "halvesIncomingMagicOrPsionicDamage": false,
+    "xpCost": 200,
+    "allowExtraXpSpend": false,
+    "restoresSpentXp": false,
+    "effectUnits": [],
+    "description": ""
+  }
+}

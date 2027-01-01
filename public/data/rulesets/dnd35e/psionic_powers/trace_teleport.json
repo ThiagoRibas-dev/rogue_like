@@ -1,0 +1,57 @@
+{
+  "trace_teleport": {
+    "id": "trace_teleport",
+    "name": "Trace Teleport",
+    "sourceOrigin": "non_srd",
+    "discipline": "clairsentience",
+    "level": 4,
+    "levelByClass": {
+      "psion": 4,
+      "wilder": 4
+    },
+    "basePpCost": 7,
+    "manifestingTime": "standard",
+    "rangeType": "close",
+    "areaShape": "burst_self",
+    "areaRadiusFt": 20,
+    "targetScope": "area_all",
+    "descriptors": [],
+    "saveType": "none",
+    "saveEffect": "none",
+    "allowsPowerResistance": false,
+    "scalingAbility": "int",
+    "baseDamageDiceCount": 0,
+    "damageDieSides": 6,
+    "baseHealDiceCount": 0,
+    "healDieSides": 12,
+    "baseDurationRounds": 1,
+    "durationPerMlRounds": 0,
+    "modifiers": [],
+    "grantedTags": [
+      "psionic_discipline:clairsentience",
+      "divination:trace_teleport"
+    ],
+    "augmentation": {
+      "ppPerStep": 2,
+      "damageDicePerStep": 0,
+      "damageFlatPerStep": 0,
+      "healDicePerStep": 0,
+      "modifierValuePerStep": 0,
+      "durationRoundsPerStep": 0,
+      "saveDcBonusPerStep": 0,
+      "grantedPrPerStep": 0,
+      "xpCostPerStep": 0,
+      "summaryText": "If you spend 2 additional power points, this power’s range increases to Medium (100 ft. + 10 ft./level)."
+    },
+    "effectUnits": [
+      {
+        "unitId": "trace_teleport_query",
+        "type": "information_query",
+        "targetRole": "caster",
+        "queryKind": "locate_target",
+        "rangeFt": 100
+      }
+    ],
+    "description": "As [detect teleportation](powersAllCore.html#detect-teleportation), except you can trace the destination of any psionic or magical teleportation made by others within this power’s area within the last minute."
+  }
+}

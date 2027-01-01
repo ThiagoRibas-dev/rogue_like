@@ -1,0 +1,54 @@
+{
+  "deaden_blow": {
+    "id": "deaden_blow",
+    "name": "DEADEN BLOW",
+    "sourceOrigin": "non_srd",
+    "discipline": "metacreativity",
+    "level": 1,
+    "levelByClass": {
+      "lurk": 1,
+      "psychic_warrior": 1
+    },
+    "basePpCost": 3,
+    "manifestingTime": "swift",
+    "rangeType": "close",
+    "areaShape": "single",
+    "targetScope": "hostile",
+    "descriptors": [],
+    "saveType": "will",
+    "saveEffect": "negates",
+    "saveModifierBonus": 0,
+    "allowsPowerResistance": true,
+    "scalingAbility": "int",
+    "baseDamageDiceCount": 0,
+    "damageDieSides": 6,
+    "baseHealDiceCount": 0,
+    "healDieSides": 12,
+    "baseDurationRounds": 0,
+    "durationPerMlRounds": 1,
+    "modifiers": [],
+    "grantedTags": [
+      "discipline:metacreativity",
+      "natural_armament"
+    ],
+    "dropHpToNegativeOneOnFailedSave": false,
+    "halvesIncomingMagicOrPsionicDamage": false,
+    "xpCost": 0,
+    "allowExtraXpSpend": false,
+    "restoresSpentXp": false,
+    "augmentation": {
+      "ppPerStep": 1,
+      "damageDicePerStep": 0,
+      "damageFlatPerStep": 0,
+      "healDicePerStep": 0,
+      "modifierValuePerStep": 0,
+      "durationRoundsPerStep": 0,
+      "saveDcBonusPerStep": 0,
+      "grantedPrPerStep": 0,
+      "xpCostPerStep": 0,
+      "summaryText": "If you spend 2 additional power points, this power can affect a natural weapon. (The weapon is considered to be attended, which means that its possessor is allowed a save)."
+    },
+    "effectUnits": [],
+    "description": "Ectoplasm issues forth from your fingertips, sheathing the weapon you touch in a rubbery gray cocoon."
+  }
+}

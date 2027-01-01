@@ -1,0 +1,40 @@
+{
+  "sense_link_forced": {
+    "id": "sense_link_forced",
+    "name": "Sense Link, Forced",
+    "sourceOrigin": "non_srd",
+    "discipline": "telepathy",
+    "level": 2,
+    "levelByClass": {
+      "psion": 2,
+      "wilder": 2
+    },
+    "basePpCost": 3,
+    "manifestingTime": "standard",
+    "rangeType": "close",
+    "areaShape": "single",
+    "targetScope": "hostile",
+    "descriptors": [
+      "mind_affecting"
+    ],
+    "saveType": "will",
+    "saveEffect": "negates",
+    "allowsPowerResistance": true,
+    "scalingAbility": "int",
+    "baseDamageDiceCount": 0,
+    "damageDieSides": 6,
+    "baseHealDiceCount": 0,
+    "healDieSides": 12,
+    "appliesStatusId": "dazed",
+    "baseDurationRounds": 1,
+    "durationPerMlRounds": 0,
+    "modifiers": [],
+    "grantedTags": [
+      "psionic_discipline:telepathy",
+      "descriptor:mind_affecting",
+      "link:sensory_share",
+      "power_effect:sense_link_forced"
+    ],
+    "description": "As [sense link](#sense-link), except you can use this power on any creature (willing or unwilling), and this power can’t be augmented."
+  }
+}

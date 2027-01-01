@@ -1,0 +1,55 @@
+{
+  "stygian_touch": {
+    "id": "stygian_touch",
+    "name": "Stygian Touch",
+    "sourceOrigin": "non_srd",
+    "discipline": "psychometabolism",
+    "level": 6,
+    "levelByClass": {
+      "psychic_warrior": 6
+    },
+    "basePpCost": 11,
+    "manifestingTime": "standard",
+    "rangeType": "touch",
+    "areaShape": "single",
+    "targetScope": "hostile",
+    "descriptors": [],
+    "saveType": "fort",
+    "saveEffect": "negates",
+    "allowsPowerResistance": true,
+    "scalingAbility": "wis",
+    "baseDamageDiceCount": 0,
+    "damageDieSides": 6,
+    "baseHealDiceCount": 0,
+    "healDieSides": 12,
+    "baseDurationRounds": 1,
+    "durationPerMlRounds": 0,
+    "modifiers": [],
+    "grantedTags": [
+      "psionic_discipline:psychometabolism",
+      "effect:negative_energy",
+      "plane:negative_energy"
+    ],
+    "augmentation": {
+      "ppPerStep": 2,
+      "damageDicePerStep": 0,
+      "damageFlatPerStep": 0,
+      "healDicePerStep": 0,
+      "modifierValuePerStep": 0,
+      "durationRoundsPerStep": 0,
+      "saveDcBonusPerStep": 0,
+      "grantedPrPerStep": 0,
+      "xpCostPerStep": 0,
+      "summaryText": "For every 2 additional power points you spend, a negative level you bestow on a particular melee touch attack that you designate lasts for 24 hours."
+    },
+    "effectUnits": [
+      {
+        "unitId": "stygian_touch_energy_drain",
+        "type": "energy_drain",
+        "targetRole": "primary_target",
+        "negativeLevelsFormula": "1"
+      }
+    ],
+    "description": "You form a momentary link between yourself and the Negative Energy Plane, allowing you to suffuse your hands with negative energy so that your touch weakens the life force of living creatures."
+  }
+}

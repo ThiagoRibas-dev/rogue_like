@@ -1,0 +1,56 @@
+{
+  "dimension_twister": {
+    "id": "dimension_twister",
+    "name": "DIMENSION TWISTER",
+    "sourceOrigin": "non_srd",
+    "discipline": "psychoportation",
+    "subdiscipline": "teleportation",
+    "level": 3,
+    "levelByClass": {
+      "psion": 3,
+      "wilder": 3
+    },
+    "basePpCost": 5,
+    "manifestingTime": "standard",
+    "rangeType": "close",
+    "areaShape": "single",
+    "targetScope": "hostile",
+    "descriptors": [],
+    "saveType": "will",
+    "saveEffect": "negates",
+    "saveModifierBonus": 0,
+    "allowsPowerResistance": true,
+    "scalingAbility": "int",
+    "damageType": "untyped",
+    "baseDamageDiceCount": 5,
+    "damageDieSides": 6,
+    "baseHealDiceCount": 0,
+    "healDieSides": 12,
+    "baseDurationRounds": 1,
+    "durationPerMlRounds": 0,
+    "modifiers": [],
+    "grantedTags": [
+      "discipline:psychoportation",
+      "teleportation"
+    ],
+    "dropHpToNegativeOneOnFailedSave": false,
+    "halvesIncomingMagicOrPsionicDamage": false,
+    "xpCost": 0,
+    "allowExtraXpSpend": false,
+    "restoresSpentXp": false,
+    "augmentation": {
+      "ppPerStep": 2,
+      "damageDicePerStep": 0,
+      "damageFlatPerStep": 0,
+      "healDicePerStep": 0,
+      "modifierValuePerStep": 0,
+      "durationRoundsPerStep": 0,
+      "saveDcBonusPerStep": 0,
+      "grantedPrPerStep": 0,
+      "xpCostPerStep": 0,
+      "summaryText": "You can augment this power in one or more of the following ways. - 1\\. For every 2 additional power points you spend, you can affect a creature of one size category larger, or double the weight of an object to be affected. - 2\\. For every 2"
+    },
+    "effectUnits": [],
+    "description": "Your foe is sucked down a vortex of shimmering silver energy, only to appear at a nearby location, hurt and twisted by the passage."
+  }
+}

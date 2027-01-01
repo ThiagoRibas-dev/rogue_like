@@ -1,0 +1,43 @@
+{
+  "conflict": {
+    "id": "conflict",
+    "name": "Conflict",
+    "sourceOrigin": "non_srd",
+    "description": "Channels martial focus and psychic battle prowess into deadly weapon mastery.",
+    "grantedPowerDescription": "You gain Weapon Focus as a bonus feat with one weapon of your choice.",
+    "grantedPowerBundle": {
+      "bundleId": "mantle_power_conflict",
+      "name": "Conflict Mantle Granted Power",
+      "category": "domain_power",
+      "usageMode": "passive",
+      "description": "Grants Weapon Focus as a bonus feat.",
+      "modifiers": [
+        {
+          "id": "conflict_mantle_attack",
+          "target": "attack",
+          "value": 1,
+          "type": "untyped",
+          "condition": {
+            "selfTagsAll": ["status:psionically_focused"]
+          }
+        }
+      ],
+      "grantedFeats": ["weapon_focus"],
+      "ruleOverrides": [],
+      "grantedTags": ["mantle:conflict"]
+    },
+    "classSkillsAdded": [],
+    "grantedTags": ["mantle:conflict"],
+    "powersByLevel": {
+      "1": ["prescience_offensive"],
+      "2": ["metaphysical_weapon"],
+      "3": ["dimension_swap"],
+      "4": ["weapon_of_energy"],
+      "5": ["psychofeedback"],
+      "6": ["aura_alteration"],
+      "7": ["energy_wave"],
+      "8": ["recall_death"],
+      "9": ["affinity_field"]
+    }
+  }
+}

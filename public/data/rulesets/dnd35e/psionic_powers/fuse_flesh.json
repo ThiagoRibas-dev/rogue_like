@@ -1,0 +1,38 @@
+{
+  "fuse_flesh": {
+    "id": "fuse_flesh",
+    "name": "Fuse Flesh",
+    "sourceOrigin": "srd",
+    "discipline": "psychometabolism",
+    "level": 6,
+    "levelByClass": {
+      "psion": 6,
+      "wilder": 6
+    },
+    "basePpCost": 11,
+    "manifestingTime": "standard",
+    "rangeType": "touch",
+    "areaShape": "single",
+    "targetScope": "hostile",
+    "descriptors": [],
+    "saveType": "fort",
+    "saveEffect": "negates",
+    "allowsPowerResistance": true,
+    "scalingAbility": "int",
+    "appliesStatusId": "helpless",
+    "baseDurationRounds": 0,
+    "durationPerMlRounds": 1,
+    "modifiers": [],
+    "grantedTags": [
+      "effect:fuse_flesh",
+      "status:blinded",
+      "status:deafened"
+    ],
+    "augmentation": {
+      "ppPerStep": 2,
+      "summaryText": "For every 2 additional power points you spend, this power's save DC increases by 1.",
+      "saveDcBonusPerStep": 1
+    },
+    "description": "You cause the touched subject's flesh to ripple, grow together, and fuse into a nearly seamless whole. The subject is forced into a fetal position (if humanoid), with only the vaguest outline of its folded arms and legs visible below the all-encompassing wave of flesh."
+  }
+}

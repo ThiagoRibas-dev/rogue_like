@@ -1,0 +1,56 @@
+{
+  "claws_of_darkness": {
+    "id": "claws_of_darkness",
+    "name": "CLAWS OF DARKNESS",
+    "sourceOrigin": "non_srd",
+    "discipline": "psychometabolism",
+    "level": 1,
+    "levelByClass": {},
+    "basePpCost": 3,
+    "manifestingTime": "standard",
+    "rangeType": "personal",
+    "areaShape": "single",
+    "targetScope": "self",
+    "descriptors": [
+      "darkness"
+    ],
+    "saveType": "none",
+    "saveEffect": "none",
+    "saveModifierBonus": 0,
+    "allowsPowerResistance": false,
+    "scalingAbility": "cha",
+    "damageType": "cold",
+    "baseDamageDiceCount": 1,
+    "damageDieSides": 4,
+    "baseHealDiceCount": 0,
+    "healDieSides": 12,
+    "appliesStatusId": "grappled",
+    "baseDurationRounds": 0,
+    "durationPerMlRounds": 1,
+    "modifiers": [],
+    "grantedTags": [
+      "discipline:psychometabolism",
+      "descriptor:darkness",
+      "natural_armament"
+    ],
+    "dropHpToNegativeOneOnFailedSave": false,
+    "halvesIncomingMagicOrPsionicDamage": false,
+    "xpCost": 0,
+    "allowExtraXpSpend": false,
+    "restoresSpentXp": false,
+    "augmentation": {
+      "ppPerStep": 1,
+      "damageDicePerStep": 0,
+      "damageFlatPerStep": 0,
+      "healDicePerStep": 0,
+      "modifierValuePerStep": 0,
+      "durationRoundsPerStep": 0,
+      "saveDcBonusPerStep": 0,
+      "grantedPrPerStep": 0,
+      "xpCostPerStep": 0,
+      "summaryText": "You can augment this power in one or both of the following ways. - 1\\. By spending additional power points, you can create larger, sharper, and more deadly claws, as shown on the table below. Every 2 additional power points you spend to inc"
+    },
+    "effectUnits": [],
+    "description": "You draw material from the Plane of Shadow. Your hands and forearms elongate and change shape into featureless claws of inky blackness."
+  }
+}

@@ -1,0 +1,43 @@
+{
+  "elements": {
+    "id": "elements",
+    "name": "Elements",
+    "sourceOrigin": "non_srd",
+    "description": "Attunes the manifester to earth, air, fire, and water.",
+    "grantedPowerDescription": "While psionically focused, you gain a +1 bonus on saving throws against elemental energy effects.",
+    "grantedPowerBundle": {
+      "bundleId": "mantle_power_elements",
+      "name": "Elements Mantle Granted Power",
+      "category": "domain_power",
+      "usageMode": "passive",
+      "description": "Grants +1 competence bonus on saves against fire, cold, electricity, or acid while focused.",
+      "modifiers": [
+        {
+          "id": "elements_mantle_save",
+          "target": "saves",
+          "value": 1,
+          "type": "competence",
+          "condition": {
+            "selfTagsAll": ["status:psionically_focused"],
+            "effectTagsAny": ["descriptor:fire", "descriptor:cold", "descriptor:electricity", "descriptor:acid"]
+          }
+        }
+      ],
+      "ruleOverrides": [],
+      "grantedTags": ["mantle:elements"]
+    },
+    "classSkillsAdded": [],
+    "grantedTags": ["mantle:elements"],
+    "powersByLevel": {
+      "1": ["matter_agitation"],
+      "2": ["energy_push"],
+      "3": ["energy_bolt"],
+      "4": ["energy_adaptation"],
+      "5": ["adapt_body"],
+      "6": ["breath_of_the_black_dragon"],
+      "7": ["energy_wave"],
+      "8": ["iron_body_psionic"],
+      "9": ["tornado_blast"]
+    }
+  }
+}

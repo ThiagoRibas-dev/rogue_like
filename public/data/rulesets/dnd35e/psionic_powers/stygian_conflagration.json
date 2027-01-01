@@ -1,0 +1,57 @@
+{
+  "stygian_conflagration": {
+    "id": "stygian_conflagration",
+    "name": "Stygian Conflagration",
+    "sourceOrigin": "non_srd",
+    "discipline": "psychometabolism",
+    "level": 9,
+    "levelByClass": {
+      "psion": 9,
+      "wilder": 9
+    },
+    "basePpCost": 17,
+    "manifestingTime": "standard",
+    "rangeType": "medium",
+    "areaShape": "burst_self",
+    "areaRadiusFt": 20,
+    "targetScope": "area_enemies",
+    "descriptors": [],
+    "saveType": "fort",
+    "saveEffect": "partial",
+    "allowsPowerResistance": true,
+    "scalingAbility": "int",
+    "baseDamageDiceCount": 0,
+    "damageDieSides": 6,
+    "baseHealDiceCount": 0,
+    "healDieSides": 12,
+    "baseDurationRounds": 1,
+    "durationPerMlRounds": 0,
+    "modifiers": [],
+    "grantedTags": [
+      "psionic_discipline:psychometabolism",
+      "effect:negative_energy",
+      "plane:negative_energy"
+    ],
+    "augmentation": {
+      "ppPerStep": 2,
+      "damageDicePerStep": 0,
+      "damageFlatPerStep": 0,
+      "healDicePerStep": 0,
+      "modifierValuePerStep": 5,
+      "durationRoundsPerStep": 0,
+      "saveDcBonusPerStep": 0,
+      "grantedPrPerStep": 0,
+      "xpCostPerStep": 0,
+      "summaryText": "For every 2 additional power points you spend, the power bestows one additional negative level, and affected undead gain 5 additional temporary hit points."
+    },
+    "effectUnits": [
+      {
+        "unitId": "stygian_conflagration_energy_drain",
+        "type": "energy_drain",
+        "targetRole": "primary_target",
+        "negativeLevelsFormula": "1d4"
+      }
+    ],
+    "description": "You psionically reach across the planes to form a temporary bond with the Negative Energy Plane. Drawing deeply on your link, you ignite a pillar of black flame that rises from the ground into the sky. Each creature caught in the area of effect gains 1d4 negative levels."
+  }
+}

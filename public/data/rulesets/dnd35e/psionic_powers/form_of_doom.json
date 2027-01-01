@@ -1,0 +1,54 @@
+{
+  "form_of_doom": {
+    "id": "form_of_doom",
+    "name": "Form of Doom",
+    "sourceOrigin": "srd",
+    "discipline": "psychometabolism",
+    "level": 6,
+    "levelByClass": {
+      "psychic_warrior": 6
+    },
+    "basePpCost": 11,
+    "manifestingTime": "standard",
+    "rangeType": "personal",
+    "areaShape": "single",
+    "targetScope": "self",
+    "descriptors": [],
+    "saveType": "none",
+    "saveEffect": "none",
+    "allowsPowerResistance": false,
+    "scalingAbility": "wis",
+    "baseDurationRounds": 0,
+    "durationPerMlRounds": 1,
+    "modifiers": [
+      {
+        "id": "fod_natural_armor",
+        "target": "natural_armor",
+        "value": 5,
+        "type": "enhancement"
+      },
+      {
+        "id": "fod_str",
+        "target": "str",
+        "value": 4,
+        "type": "enhancement"
+      },
+      {
+        "id": "fod_fear_aura",
+        "target": "skill:intimidate",
+        "value": 4,
+        "type": "circumstance"
+      }
+    ],
+    "grantedTags": [
+      "form_of_doom_active",
+      "natural_weapon:tentacles",
+      "aura:frightful_presence"
+    ],
+    "augmentation": {
+      "ppPerStep": 1,
+      "summaryText": "For every additional power point you spend, this power's duration increases by 2 rounds."
+    },
+    "description": "You wrench from your subconscious a terrifying visage of deadly hunger and become one with it. You are transformed into a nightmarish version of yourself, complete with an ooze-sleek skin coating, lashing tentacles, and a fright-inducing countenance."
+  }
+}

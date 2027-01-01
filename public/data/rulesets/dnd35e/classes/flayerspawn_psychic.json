@@ -1,0 +1,123 @@
+{
+  "flayerspawn_psychic": {
+    "id": "flayerspawn_psychic",
+    "name": "Flayerspawn Psychic",
+    "sourceOrigin": "non_srd",
+    "isPrestige": true,
+    "maxLevel": 10,
+    "hitDieSides": 6,
+    "skillPointsPerLevel": 4,
+    "grantsLiteracy": true,
+    "classSkills": [
+      "bluff",
+      "concentration",
+      "diplomacy",
+      "intimidate",
+      "knowledge_dungeoneering",
+      "knowledge_psionics",
+      "listen",
+      "psicraft",
+      "sense_motive",
+      "spot"
+    ],
+    "castingMode": "none",
+    "castingTradition": "none",
+    "prerequisites": {
+      "type": "and",
+      "children": [
+        { "type": "min_skill_ranks", "skillId": "concentration", "minRanks": 8 },
+        { "type": "min_skill_ranks", "skillId": "knowledge_psionics", "minRanks": 8 },
+        { "type": "min_manifester_level", "minManifesterLevel": 5 }
+      ]
+    },
+    "featureDetails": {
+      "fp_psionic_advancement": {
+        "id": "fp_psionic_advancement",
+        "name": "Manifesting Advancement (Psionics)",
+        "category": "caster_advancement",
+        "description": "Advances an existing psionic manifesting class at levels 1, 2, 3, 4, 6, 7, 8, 9, and 10 (9/10, Complete Psionic p. 28)."
+      },
+      "fp_illithid_heritage_bonus": {
+        "id": "fp_illithid_heritage_bonus",
+        "name": "Illithid Legacy (Ex)",
+        "category": "ex",
+        "description": "Gain +2 racial bonus on Intimidate and Sense Motive checks as your aberrant lineage awakens.",
+        "modifiers": [
+          { "id": "fp_legacy_intimidate", "target": "skill:intimidate", "value": 2, "type": "racial" },
+          { "id": "fp_legacy_sense_motive", "target": "skill:sense_motive", "value": 2, "type": "racial" }
+        ],
+        "grantedTags": ["heritage:illithid"]
+      },
+      "fp_mind_blast": {
+        "id": "fp_mind_blast",
+        "name": "Mind Blast (Ps)",
+        "category": "sp",
+        "usageMode": "activated",
+        "description": "Unleash a 30-ft cone of psychic shock that damages and overwhelms hostile minds (Will half, Complete Psionic p. 29).",
+        "resourcePool": {
+          "poolId": "flayerspawn_mind_blast",
+          "maxBase": 0,
+          "maxByClassLevel": { "2": 1, "3": 1, "4": 2, "5": 2, "6": 2, "7": 3, "8": 3, "9": 3, "10": 4 },
+          "refreshCycle": "rest_8h",
+          "actionCost": "standard",
+          "poolTags": ["psionic"],
+          "poolAction": {
+            "kind": "aoe_damage_burst",
+            "rangeFt": 30,
+            "fixedDamageDice": "6d6",
+            "damageType": "force",
+            "saveType": "will",
+            "saveDcFormula": "10_plus_level_plus_ability",
+            "saveAbility": "cha",
+            "saveHalfDamage": true,
+            "excludeAllies": true
+          }
+        }
+      },
+      "fp_aberrant_resistance": {
+        "id": "fp_aberrant_resistance",
+        "name": "Aberrant Resistance (Ex)",
+        "category": "ex",
+        "description": "Gain +2 natural armor and +2 resistance bonus on Will saves against mind-affecting effects.",
+        "modifiers": [
+          { "id": "fp_na", "target": "ac", "value": 2, "type": "natural_armor" },
+          {
+            "id": "fp_will_res",
+            "target": "save:will",
+            "value": 2,
+            "type": "resistance",
+            "condition": { "effectTagsAny": ["descriptor:mind_affecting"] }
+          }
+        ]
+      },
+      "fp_telepathic_dominance": {
+        "id": "fp_telepathic_dominance",
+        "name": "Telepathic Dominance (Su)",
+        "category": "su",
+        "description": "Your telepathy powers gain +2 insight bonus to save DCs.",
+        "modifiers": [
+          {
+            "id": "fp_telepathy_dc",
+            "target": "power_save_dc",
+            "value": 2,
+            "type": "insight",
+            "condition": { "effectTagsAny": ["discipline:telepathy"] }
+          }
+        ],
+        "grantedTags": ["feature:telepathic_dominance"]
+      }
+    },
+    "progression": [
+      { "level": 1, "bab": 0, "fortSave": 0, "refSave": 0, "willSave": 2, "advancesSubsystems": ["psionics"], "features": ["fp_psionic_advancement", "fp_illithid_heritage_bonus"] },
+      { "level": 2, "bab": 1, "fortSave": 0, "refSave": 0, "willSave": 3, "advancesSubsystems": ["psionics"], "features": ["fp_psionic_advancement", "fp_mind_blast"] },
+      { "level": 3, "bab": 1, "fortSave": 1, "refSave": 1, "willSave": 3, "advancesSubsystems": ["psionics"], "features": ["fp_psionic_advancement"] },
+      { "level": 4, "bab": 2, "fortSave": 1, "refSave": 1, "willSave": 4, "advancesSubsystems": ["psionics"], "features": ["fp_psionic_advancement"] },
+      { "level": 5, "bab": 2, "fortSave": 1, "refSave": 1, "willSave": 4, "features": ["fp_aberrant_resistance"] },
+      { "level": 6, "bab": 3, "fortSave": 2, "refSave": 2, "willSave": 5, "advancesSubsystems": ["psionics"], "features": ["fp_psionic_advancement"] },
+      { "level": 7, "bab": 3, "fortSave": 2, "refSave": 2, "willSave": 5, "advancesSubsystems": ["psionics"], "features": ["fp_psionic_advancement"] },
+      { "level": 8, "bab": 4, "fortSave": 2, "refSave": 2, "willSave": 6, "advancesSubsystems": ["psionics"], "features": ["fp_psionic_advancement"] },
+      { "level": 9, "bab": 4, "fortSave": 3, "refSave": 3, "willSave": 6, "advancesSubsystems": ["psionics"], "features": ["fp_psionic_advancement"] },
+      { "level": 10, "bab": 5, "fortSave": 3, "refSave": 3, "willSave": 7, "advancesSubsystems": ["psionics"], "features": ["fp_psionic_advancement", "fp_telepathic_dominance"] }
+    ]
+  }
+}

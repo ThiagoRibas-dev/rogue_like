@@ -1,0 +1,46 @@
+{
+  "detect_psionics": {
+    "id": "detect_psionics",
+    "name": "Detect Psionics",
+    "sourceOrigin": "srd",
+    "discipline": "clairsentience",
+    "level": 1,
+    "levelByClass": {
+      "psion": 1,
+      "wilder": 1,
+      "psychic_warrior": 1
+    },
+    "basePpCost": 1,
+    "manifestingTime": "standard",
+    "rangeType": "fixed_ft",
+    "rangeFt": 60,
+    "areaShape": "cone",
+    "targetScope": "area_all",
+    "descriptors": [],
+    "saveType": "none",
+    "saveEffect": "none",
+    "saveModifierBonus": 0,
+    "allowsPowerResistance": false,
+    "scalingAbility": "int",
+    "baseDamageDiceCount": 0,
+    "damageDieSides": 6,
+    "baseHealDiceCount": 0,
+    "healDieSides": 12,
+    "appliesStatusId": "dazed",
+    "baseDurationRounds": 0,
+    "durationPerMlRounds": 10,
+    "modifiers": [],
+    "grantedTags": [
+      "discipline:clairsentience",
+      "divination",
+      "aerial"
+    ],
+    "dropHpToNegativeOneOnFailedSave": false,
+    "halvesIncomingMagicOrPsionicDamage": false,
+    "xpCost": 0,
+    "allowExtraXpSpend": false,
+    "restoresSpentXp": false,
+    "effectUnits": [],
+    "description": "You detect psionic auras. A psionic aura is given off by any active or permanent power, or during the use of any psionic feat."
+  }
+}

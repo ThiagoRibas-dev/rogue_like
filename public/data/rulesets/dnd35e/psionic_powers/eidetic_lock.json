@@ -1,0 +1,38 @@
+{
+  "eidetic_lock": {
+    "id": "eidetic_lock",
+    "name": "Eidetic Lock",
+    "sourceOrigin": "non_srd",
+    "discipline": "telepathy",
+    "subdiscipline": "compulsion",
+    "level": 1,
+    "levelByClass": {
+      "psion": 1,
+      "wilder": 1
+    },
+    "basePpCost": 1,
+    "manifestingTime": "standard",
+    "rangeType": "touch",
+    "areaShape": "single",
+    "targetScope": "hostile",
+    "descriptors": [
+      "mind_affecting"
+    ],
+    "saveType": "will",
+    "saveEffect": "negates",
+    "allowsPowerResistance": true,
+    "scalingAbility": "int",
+    "baseDurationRounds": 1,
+    "durationPerMlRounds": 0,
+    "modifiers": [],
+    "grantedTags": [
+      "effect:memory_lock",
+      "status:eidetic_lock"
+    ],
+    "augmentation": {
+      "ppPerStep": 4,
+      "summaryText": "If you spend 4 additional power points, the duration of the power becomes instantaneous. The information becomes permanently locked in the creature's mind."
+    },
+    "description": "You can telepathically embed an image or a short passage of text into the long-term memory of a single creature. The creature can, any time within the duration of the power, thoroughly describe the image or recite the passage verbatim."
+  }
+}

@@ -1,0 +1,89 @@
+{
+  "unbodied": {
+    "id": "unbodied",
+    "name": "Unbodied",
+    "sourceOrigin": "srd",
+    "isPlayableRace": true,
+    "creatureType": "monstrous_humanoid",
+    "subtypes": ["incorporeal", "psionic"],
+    "size": "medium",
+    "baseLandSpeedFt": 0,
+    "movementModes": {
+      "flyFt": 30,
+      "flyManeuverability": "perfect"
+    },
+    "unencumberedSpeedInHeavyArmor": false,
+    "abilityAdjustments": {
+      "str": null,
+      "dex": 2,
+      "con": 2,
+      "int": 4,
+      "wis": 4,
+      "cha": 4
+    },
+    "darkvisionFt": 60,
+    "racialHitDice": {
+      "count": 4,
+      "hitDieSides": 8,
+      "babCurve": "full",
+      "fortCurve": "poor",
+      "refCurve": "good",
+      "willCurve": "good",
+      "skillPointsPerLevel": 2
+    },
+    "defaultClassLevels": [],
+    "levelAdjustment": 4,
+    "favoredClass": "psion",
+    "bonusFeatAtFirstLevel": false,
+    "extraSkillPointsFirstLevel": 0,
+    "extraSkillPointsPerLevel": 0,
+    "powerPointsBonus": 4,
+    "energyResistances": {},
+    "immunities": [],
+    "vulnerabilities": [],
+    "conditionalModifiers": [
+      {
+        "id": "unbodied_hide_bluff",
+        "target": "skill:bluff",
+        "value": 4,
+        "type": "racial"
+      }
+    ],
+    "traitBundles": [
+      {
+        "bundleId": "unbodied_naturally_psionic",
+        "name": "Naturally Psionic",
+        "category": "ex",
+        "usageMode": "passive",
+        "description": "Unbodied are incorporeal beings of pure thought with innate psionic power (XPH p. 216).",
+        "grantedTags": ["trait:naturally_psionic", "trait:incorporeal", "trait:telepathy_100"],
+        "modifiers": [
+          {
+            "id": "unbodied_bonus_pp",
+            "target": "bonus_power_points",
+            "value": 4,
+            "type": "racial"
+          }
+        ],
+        "ruleOverrides": []
+      },
+      {
+        "bundleId": "unbodied_assume_likeness",
+        "name": "Assume Likeness",
+        "category": "su",
+        "usageMode": "activated",
+        "description": "An unbodied can assume the likeness of any Small, Medium, or Large creature as a standard action.",
+        "grantedTags": ["trait:assume_likeness"],
+        "modifiers": [],
+        "ruleOverrides": []
+      }
+    ],
+    "weaponFamiliarityIds": [],
+    "automaticLanguages": ["common", "undercommon"],
+    "naturalWeapons": [],
+    "feats": [],
+    "skillRanks": {},
+    "hasPounce": false,
+    "singleActionsOnly": false
+  }
+}

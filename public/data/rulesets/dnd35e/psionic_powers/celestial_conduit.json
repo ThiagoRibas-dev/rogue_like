@@ -1,0 +1,57 @@
+{
+  "celestial_conduit": {
+    "id": "celestial_conduit",
+    "name": "CELESTIAL CONDUIT",
+    "sourceOrigin": "non_srd",
+    "discipline": "psychokinesis",
+    "level": 5,
+    "levelByClass": {
+      "psion": 5,
+      "wilder": 5
+    },
+    "basePpCost": 9,
+    "manifestingTime": "standard",
+    "rangeType": "fixed_ft",
+    "rangeFt": 120,
+    "areaShape": "single",
+    "targetScope": "creature",
+    "descriptors": [],
+    "saveType": "ref",
+    "saveEffect": "negates",
+    "saveModifierBonus": 0,
+    "allowsPowerResistance": true,
+    "scalingAbility": "int",
+    "damageType": "untyped",
+    "baseDamageDiceCount": 9,
+    "damageDieSides": 6,
+    "baseHealDiceCount": 0,
+    "healDieSides": 12,
+    "baseDurationRounds": 1,
+    "durationPerMlRounds": 0,
+    "modifiers": [],
+    "grantedTags": [
+      "discipline:psychokinesis",
+      "summon",
+      "psychic_link"
+    ],
+    "dropHpToNegativeOneOnFailedSave": false,
+    "halvesIncomingMagicOrPsionicDamage": false,
+    "xpCost": 0,
+    "allowExtraXpSpend": false,
+    "restoresSpentXp": false,
+    "augmentation": {
+      "ppPerStep": 1,
+      "damageDicePerStep": 0,
+      "damageFlatPerStep": 0,
+      "healDicePerStep": 0,
+      "modifierValuePerStep": 0,
+      "durationRoundsPerStep": 0,
+      "saveDcBonusPerStep": 1,
+      "grantedPrPerStep": 0,
+      "xpCostPerStep": 0,
+      "summaryText": "For every additional power point you spend, the power deals an additional 1d6 points of damage (1d6+2 against undead), and the power’s save DC increases by 1."
+    },
+    "effectUnits": [],
+    "description": "Your hands seem to shift and change into pure ectoplasm as a stream of radiant energy pulses outward from them."
+  }
+}

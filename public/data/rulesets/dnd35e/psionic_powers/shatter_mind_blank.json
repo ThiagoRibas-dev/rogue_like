@@ -1,0 +1,45 @@
+{
+  "shatter_mind_blank": {
+    "id": "shatter_mind_blank",
+    "name": "Shatter Mind Blank",
+    "sourceOrigin": "non_srd",
+    "discipline": "telepathy",
+    "level": 5,
+    "levelByClass": {
+      "psion": 5,
+      "wilder": 5
+    },
+    "basePpCost": 9,
+    "manifestingTime": "standard",
+    "rangeType": "fixed_ft",
+    "rangeFt": 30,
+    "areaShape": "burst_self",
+    "areaRadiusFt": 30,
+    "targetScope": "area_enemies",
+    "descriptors": [],
+    "saveType": "will",
+    "saveEffect": "negates",
+    "allowsPowerResistance": true,
+    "scalingAbility": "int",
+    "baseDamageDiceCount": 0,
+    "damageDieSides": 6,
+    "baseHealDiceCount": 0,
+    "healDieSides": 12,
+    "baseDurationRounds": 1,
+    "durationPerMlRounds": 0,
+    "modifiers": [],
+    "grantedTags": [
+      "psionic_discipline:telepathy",
+      "dispel:psionic"
+    ],
+    "effectUnits": [
+      {
+        "unitId": "shatter_mind_blank_dispel",
+        "type": "dispel",
+        "targetRole": "primary_target",
+        "mode": "targeted"
+      }
+    ],
+    "description": "This power can negate a [psionic mind blank](powersAllCore.html#mind-blank-psionic) or a [personal mind blank](powersAllCore.html#mind-blank-personal) affecting the target."
+  }
+}

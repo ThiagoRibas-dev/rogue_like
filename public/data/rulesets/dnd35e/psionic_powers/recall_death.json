@@ -1,0 +1,42 @@
+{
+  "recall_death": {
+    "id": "recall_death",
+    "name": "Recall Death",
+    "sourceOrigin": "non_srd",
+    "discipline": "clairsentience",
+    "level": 8,
+    "levelByClass": {
+      "psion": 8,
+      "wilder": 8
+    },
+    "basePpCost": 15,
+    "manifestingTime": "standard",
+    "rangeType": "close",
+    "areaShape": "single",
+    "targetScope": "hostile",
+    "descriptors": [
+      "death",
+      "mind_affecting"
+    ],
+    "saveType": "will",
+    "saveEffect": "partial",
+    "allowsPowerResistance": false,
+    "scalingAbility": "int",
+    "damageDice": "5d6",
+    "damageType": "untyped",
+    "baseDamageDiceCount": 5,
+    "damageDieSides": 6,
+    "baseHealDiceCount": 0,
+    "healDieSides": 12,
+    "baseDurationRounds": 1,
+    "durationPerMlRounds": 0,
+    "modifiers": [],
+    "grantedTags": [
+      "psionic_discipline:clairsentience",
+      "descriptor:death",
+      "descriptor:mind_affecting"
+    ],
+    "dropHpToNegativeOneOnFailedSave": true,
+    "description": "As [recall agony](#recall-agony), except the wounds revealed by folding the fourth dimension are potentially fatal. If the target fails its Will save. it dies. If the save succeeds, the target instead takes 5d6 points of damage."
+  }
+}

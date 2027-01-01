@@ -1,0 +1,36 @@
+{
+  "earthquake_psionic": {
+    "id": "earthquake_psionic",
+    "name": "Earthquake, Psionic",
+    "sourceOrigin": "non_srd",
+    "discipline": "psychokinesis",
+    "level": 9,
+    "levelByClass": {
+      "natural_world": 9
+    },
+    "basePpCost": 17,
+    "manifestingTime": "standard",
+    "rangeType": "long",
+    "areaShape": "single",
+    "areaRadiusFt": 80,
+    "targetScope": "area_all",
+    "descriptors": [],
+    "saveType": "none",
+    "saveEffect": "none",
+    "allowsPowerResistance": false,
+    "scalingAbility": "cha",
+    "damageDice": "8d6",
+    "damageType": "bludgeoning",
+    "baseDamageDiceCount": 8,
+    "damageDieSides": 6,
+    "appliesStatusId": "prone",
+    "baseDurationRounds": 1,
+    "durationPerMlRounds": 0,
+    "modifiers": [],
+    "grantedTags": [
+      "effect:earthquake",
+      "terrain:rubble"
+    ],
+    "description": "As earthquake (PH 225), except as noted here."
+  }
+}

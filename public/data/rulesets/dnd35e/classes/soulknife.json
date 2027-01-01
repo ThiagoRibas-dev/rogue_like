@@ -134,7 +134,14 @@
         "id": "free_draw",
         "name": "Free Draw",
         "category": "su",
-        "description": "Materialize your mind blade as a free action once per round."
+        "description": "Materialize your mind blade as a free action once per round.",
+        "ruleOverrides": [
+          {
+            "id": "free_draw_mind_blade",
+            "ruleKey": "free_draw_manifested_weapon",
+            "value": true
+          }
+        ]
       },
       "shape_mind_blade": {
         "id": "shape_mind_blade",
@@ -160,7 +167,20 @@
         "id": "bladewind",
         "name": "Bladewind",
         "category": "su",
-        "description": "Strike all adjacent foes with a mind blade at your highest base attack bonus as a full-round action."
+        "usageMode": "activated",
+        "description": "Strike all adjacent foes with a mind blade at your highest base attack bonus as a full-round action.",
+        "resourcePool": {
+          "poolId": "bladewind",
+          "maxBase": 1,
+          "refreshCycle": "round",
+          "actionCost": "full_round",
+          "unlimitedUses": true,
+          "poolTags": ["mind_blade"],
+          "poolAction": {
+            "kind": "manifest_weapon_action",
+            "subAction": "bladewind"
+          }
+        }
       },
       "psychic_strike_3d8": {
         "id": "psychic_strike_3d8",
@@ -180,7 +200,21 @@
         "id": "knife_to_the_soul",
         "name": "Knife to the Soul",
         "category": "su",
-        "description": "Trade psychic strike dice for Intelligence, Wisdom, or Charisma damage on hit."
+        "usageMode": "activated",
+        "description": "Trade psychic strike dice for Intelligence, Wisdom, or Charisma damage on hit.",
+        "resourcePool": {
+          "poolId": "knife_to_the_soul",
+          "maxBase": 1,
+          "refreshCycle": "round",
+          "actionCost": "free",
+          "unlimitedUses": true,
+          "poolTags": ["mind_blade"],
+          "poolAction": {
+            "kind": "manifest_weapon_action",
+            "subAction": "knife_to_the_soul",
+            "abilityTarget": "int"
+          }
+        }
       },
       "psychic_strike_4d8": {
         "id": "psychic_strike_4d8",

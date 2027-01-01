@@ -1,0 +1,42 @@
+{
+  "fate": {
+    "id": "fate",
+    "name": "Fate",
+    "sourceOrigin": "non_srd",
+    "description": "Perceives threads of probability and steers outcomes through prescience.",
+    "grantedPowerDescription": "Once per day while psionically focused, you can gain a +1 luck bonus on saving throws and attack rolls.",
+    "grantedPowerBundle": {
+      "bundleId": "mantle_power_fate",
+      "name": "Fate Mantle Granted Power",
+      "category": "domain_power",
+      "usageMode": "passive",
+      "description": "Grants +1 luck bonus on saving throws while psionically focused.",
+      "modifiers": [
+        {
+          "id": "fate_mantle_saves",
+          "target": "saves",
+          "value": 1,
+          "type": "luck",
+          "condition": {
+            "selfTagsAll": ["status:psionically_focused"]
+          }
+        }
+      ],
+      "ruleOverrides": [],
+      "grantedTags": ["mantle:fate"]
+    },
+    "classSkillsAdded": [],
+    "grantedTags": ["mantle:fate"],
+    "powersByLevel": {
+      "1": ["defensive_precognition"],
+      "2": ["precognition_offensive"],
+      "3": ["danger_sense"],
+      "4": ["remote_viewing"],
+      "5": ["contingency_psionic"],
+      "6": ["precognition_greater"],
+      "7": ["moment_of_prescience"],
+      "8": ["bend_reality"],
+      "9": ["reality_revision"]
+    }
+  }
+}

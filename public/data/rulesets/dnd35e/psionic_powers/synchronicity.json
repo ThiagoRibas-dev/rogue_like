@@ -1,0 +1,55 @@
+{
+  "synchronicity": {
+    "id": "synchronicity",
+    "name": "Synchronicity",
+    "sourceOrigin": "non_srd",
+    "discipline": "clairsentience",
+    "level": 1,
+    "levelByClass": {
+      "psion": 1,
+      "wilder": 1
+    },
+    "basePpCost": 1,
+    "manifestingTime": "standard",
+    "rangeType": "personal",
+    "areaShape": "single",
+    "targetScope": "self",
+    "descriptors": [],
+    "saveType": "none",
+    "saveEffect": "none",
+    "allowsPowerResistance": false,
+    "scalingAbility": "int",
+    "baseDamageDiceCount": 0,
+    "damageDieSides": 6,
+    "baseHealDiceCount": 0,
+    "healDieSides": 12,
+    "baseDurationRounds": 1,
+    "durationPerMlRounds": 0,
+    "modifiers": [
+      {
+        "id": "synchronicity_focus_aura",
+        "target": "skill:spot",
+        "value": 1,
+        "type": "insight"
+      }
+    ],
+    "grantedTags": [
+      "psionic_discipline:clairsentience",
+      "action:readied_standard",
+      "power_effect:synchronicity"
+    ],
+    "augmentation": {
+      "ppPerStep": 2,
+      "damageDicePerStep": 0,
+      "damageFlatPerStep": 0,
+      "healDicePerStep": 0,
+      "modifierValuePerStep": 0,
+      "durationRoundsPerStep": 0,
+      "saveDcBonusPerStep": 0,
+      "grantedPrPerStep": 0,
+      "xpCostPerStep": 0,
+      "summaryText": "If you spend 2 additional power points, you do not need to specify the standard action you are readying. In effect, you can take your normal move action and then take any standard action at some later point in the round,"
+    },
+    "description": "You gain a brief glimpse into the future that allows you to arrange a coincidence of events. When you manifest this power, you can ready a standard action (without spending an action to do so) and use it whenever you choose during the next round."
+  }
+}

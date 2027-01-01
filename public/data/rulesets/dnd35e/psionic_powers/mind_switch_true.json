@@ -1,0 +1,44 @@
+{
+  "mind_switch_true": {
+    "id": "mind_switch_true",
+    "name": "Mind Switch, True",
+    "sourceOrigin": "non_srd",
+    "discipline": "telepathy",
+    "level": 9,
+    "levelByClass": {
+      "telepath": 9
+    },
+    "basePpCost": 17,
+    "manifestingTime": "full_round",
+    "rangeType": "close",
+    "areaShape": "single",
+    "targetScope": "hostile",
+    "descriptors": [
+      "mind_affecting"
+    ],
+    "saveType": "will",
+    "saveEffect": "negates",
+    "saveModifierBonus": 0,
+    "allowsPowerResistance": true,
+    "scalingAbility": "int",
+    "baseDamageDiceCount": 0,
+    "damageDieSides": 6,
+    "baseHealDiceCount": 0,
+    "healDieSides": 12,
+    "baseDurationRounds": 0,
+    "durationPerMlRounds": 0,
+    "modifiers": [],
+    "grantedTags": [
+      "power:mind_switch_true",
+      "discipline:telepathy",
+      "descriptor:mind_affecting"
+    ],
+    "dropHpToNegativeOneOnFailedSave": false,
+    "halvesIncomingMagicOrPsionicDamage": false,
+    "xpCost": 10000,
+    "allowExtraXpSpend": false,
+    "restoresSpentXp": false,
+    "effectUnits": [],
+    "description": ""
+  }
+}

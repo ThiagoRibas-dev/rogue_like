@@ -1,0 +1,42 @@
+{
+  "deception": {
+    "id": "deception",
+    "name": "Deception",
+    "sourceOrigin": "non_srd",
+    "description": "Conceals intent, alters perception, and blinds enemies to truth.",
+    "grantedPowerDescription": "You gain Bluff and Disguise as class skills and a +2 competence bonus on Bluff checks while psionically focused.",
+    "grantedPowerBundle": {
+      "bundleId": "mantle_power_deception",
+      "name": "Deception Mantle Granted Power",
+      "category": "domain_power",
+      "usageMode": "passive",
+      "description": "Grants +2 competence bonus on Bluff checks while focused.",
+      "modifiers": [
+        {
+          "id": "deception_mantle_bluff",
+          "target": "skill:bluff",
+          "value": 2,
+          "type": "competence",
+          "condition": {
+            "selfTagsAll": ["status:psionically_focused"]
+          }
+        }
+      ],
+      "ruleOverrides": [],
+      "grantedTags": ["mantle:deception"]
+    },
+    "classSkillsAdded": ["bluff", "disguise"],
+    "grantedTags": ["mantle:deception"],
+    "powersByLevel": {
+      "1": ["conceal_thoughts"],
+      "2": ["chameleon"],
+      "3": ["false_sensory_input"],
+      "4": ["cloud_mind"],
+      "5": ["escape_detection"],
+      "6": ["aura_alteration"],
+      "7": ["shadow_body"],
+      "8": ["bend_reality"],
+      "9": ["microcosm"]
+    }
+  }
+}

@@ -1,0 +1,56 @@
+{
+  "psychoportive_shelter": {
+    "id": "psychoportive_shelter",
+    "name": "Psychoportive Shelter",
+    "sourceOrigin": "non_srd",
+    "discipline": "psychoportation",
+    "level": 2,
+    "levelByClass": {
+      "psion": 2,
+      "wilder": 2
+    },
+    "basePpCost": 3,
+    "manifestingTime": "full_round",
+    "rangeType": "fixed_ft",
+    "rangeFt": 10,
+    "areaShape": "single",
+    "targetScope": "creature",
+    "descriptors": [],
+    "saveType": "none",
+    "saveEffect": "none",
+    "saveModifierBonus": 0,
+    "allowsPowerResistance": false,
+    "scalingAbility": "int",
+    "baseDamageDiceCount": 0,
+    "damageDieSides": 6,
+    "baseHealDiceCount": 0,
+    "healDieSides": 12,
+    "appliesStatusId": "invisible",
+    "baseDurationRounds": 0,
+    "durationPerMlRounds": 600,
+    "modifiers": [],
+    "grantedTags": [
+      "power:psychoportive_shelter",
+      "discipline:psychoportation"
+    ],
+    "dropHpToNegativeOneOnFailedSave": false,
+    "halvesIncomingMagicOrPsionicDamage": false,
+    "xpCost": 0,
+    "allowExtraXpSpend": false,
+    "restoresSpentXp": false,
+    "augmentation": {
+      "ppPerStep": 1,
+      "damageDicePerStep": 0,
+      "damageFlatPerStep": 0,
+      "healDicePerStep": 0,
+      "modifierValuePerStep": 0,
+      "durationRoundsPerStep": 0,
+      "saveDcBonusPerStep": 0,
+      "grantedPrPerStep": 0,
+      "xpCostPerStep": 0,
+      "summaryText": "For every additional power point you spend, the shelter can hold one additional creature of any size."
+    },
+    "effectUnits": [],
+    "description": "A distortion in the space around you heralds the creation of an extradimensional pocket whose entrance appears as a faint shimmer in the air. You mentally grab an adjacent bubble of empty extradimensional space and stretch it so that it connects locally. The shelter has a single entrance on the plane on which it was cr..."
+  }
+}

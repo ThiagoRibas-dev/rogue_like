@@ -1,0 +1,54 @@
+{
+  "temporal_reiteration": {
+    "id": "temporal_reiteration",
+    "name": "Temporal Reiteration",
+    "sourceOrigin": "non_srd",
+    "discipline": "psychoportation",
+    "level": 5,
+    "levelByClass": {
+      "nomad": 5
+    },
+    "basePpCost": 9,
+    "manifestingTime": "swift",
+    "rangeType": "personal",
+    "areaShape": "single",
+    "targetScope": "self",
+    "descriptors": [],
+    "saveType": "none",
+    "saveEffect": "none",
+    "allowsPowerResistance": false,
+    "scalingAbility": "int",
+    "baseDamageDiceCount": 0,
+    "damageDieSides": 6,
+    "baseHealDiceCount": 0,
+    "healDieSides": 12,
+    "baseDurationRounds": 1,
+    "durationPerMlRounds": 0,
+    "modifiers": [
+      {
+        "id": "temporal_reiteration_focus_aura",
+        "target": "will_save",
+        "value": 3,
+        "type": "insight"
+      }
+    ],
+    "grantedTags": [
+      "psionic_discipline:psychoportation",
+      "time:extend_duration",
+      "power_effect:temporal_reiteration"
+    ],
+    "augmentation": {
+      "ppPerStep": 4,
+      "damageDicePerStep": 0,
+      "damageFlatPerStep": 0,
+      "healDicePerStep": 0,
+      "modifierValuePerStep": 0,
+      "durationRoundsPerStep": 0,
+      "saveDcBonusPerStep": 0,
+      "grantedPrPerStep": 0,
+      "xpCostPerStep": 0,
+      "summaryText": "For every 4 additional power points you spend, you can share the power’s effect with one additional person who is within 30 feet of you at the time you manifest the power."
+    },
+    "description": "Within its time-defying flames, you gain a moment of stasis. The past round does not count as time spent from the duration of ongoing effects on you such as rage, spell duration, and poison. Manifesting this power effectively increases their duration for you by 1 round."
+  }
+}

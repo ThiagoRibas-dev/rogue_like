@@ -1,0 +1,44 @@
+{
+  "affinity_field": {
+    "id": "affinity_field",
+    "name": "Affinity Field",
+    "sourceOrigin": "srd",
+    "discipline": "psychometabolism",
+    "level": 9,
+    "levelByClass": {
+      "psion": 9,
+      "wilder": 9
+    },
+    "basePpCost": 17,
+    "manifestingTime": "standard",
+    "rangeType": "fixed_ft",
+    "rangeFt": 20,
+    "areaShape": "burst_self",
+    "areaRadiusFt": 20,
+    "targetScope": "area_all",
+    "descriptors": [],
+    "saveType": "fort",
+    "saveEffect": "negates",
+    "saveModifierBonus": 0,
+    "allowsPowerResistance": true,
+    "scalingAbility": "int",
+    "baseDamageDiceCount": 0,
+    "damageDieSides": 6,
+    "baseHealDiceCount": 0,
+    "healDieSides": 12,
+    "baseDurationRounds": 0,
+    "durationPerMlRounds": 1,
+    "modifiers": [],
+    "grantedTags": [
+      "discipline:psychometabolism",
+      "psychic_link"
+    ],
+    "dropHpToNegativeOneOnFailedSave": false,
+    "halvesIncomingMagicOrPsionicDamage": false,
+    "xpCost": 0,
+    "allowExtraXpSpend": false,
+    "restoresSpentXp": false,
+    "effectUnits": [],
+    "description": "You create an affinity feedback loop with all creatures within the area. While the duration lasts, affected creatures take all damage (including ability damage) as you do and heal all wounds as you do."
+  }
+}

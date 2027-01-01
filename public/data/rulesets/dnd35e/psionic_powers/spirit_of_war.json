@@ -1,0 +1,42 @@
+{
+  "spirit_of_war": {
+    "id": "spirit_of_war",
+    "name": "Spirit of War",
+    "sourceOrigin": "non_srd",
+    "discipline": "telepathy",
+    "level": 8,
+    "levelByClass": {
+      "conflict": 8
+    },
+    "basePpCost": 15,
+    "manifestingTime": "standard",
+    "rangeType": "fixed_ft",
+    "rangeFt": 40,
+    "areaShape": "burst_self",
+    "areaRadiusFt": 40,
+    "targetScope": "area_allies",
+    "descriptors": [],
+    "saveType": "none",
+    "saveEffect": "none",
+    "allowsPowerResistance": false,
+    "scalingAbility": "cha",
+    "baseDamageDiceCount": 0,
+    "damageDieSides": 6,
+    "baseHealDiceCount": 0,
+    "healDieSides": 12,
+    "baseDurationRounds": 0,
+    "durationPerMlRounds": 1,
+    "modifiers": [
+      {
+        "id": "spirit_of_war_attack_roll",
+        "target": "attack_roll",
+        "value": 4,
+        "type": "competence"
+      }
+    ],
+    "grantedTags": [
+      "psionic_discipline:telepathy"
+    ],
+    "description": "You emanate an aura that grants you and your allies within the area several benefits. First, affected creatures gain a +4 competence bonus on attack rolls and damage rolls."
+  }
+}

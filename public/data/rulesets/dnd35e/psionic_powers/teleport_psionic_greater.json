@@ -1,0 +1,45 @@
+{
+  "teleport_psionic_greater": {
+    "id": "teleport_psionic_greater",
+    "name": "Teleport, Psionic Greater",
+    "sourceOrigin": "non_srd",
+    "discipline": "psychoportation",
+    "subdiscipline": "teleportation",
+    "level": 8,
+    "levelByClass": {
+      "psion": 8,
+      "wilder": 8
+    },
+    "basePpCost": 15,
+    "manifestingTime": "standard",
+    "rangeType": "close",
+    "areaShape": "single",
+    "targetScope": "creature",
+    "descriptors": [],
+    "saveType": "none",
+    "saveEffect": "none",
+    "allowsPowerResistance": false,
+    "scalingAbility": "int",
+    "baseDamageDiceCount": 0,
+    "damageDieSides": 6,
+    "baseHealDiceCount": 0,
+    "healDieSides": 12,
+    "baseDurationRounds": 1,
+    "durationPerMlRounds": 0,
+    "modifiers": [],
+    "grantedTags": [
+      "psionic_discipline:psychoportation",
+      "psionic_subdiscipline:teleportation",
+      "movement:teleport"
+    ],
+    "effectUnits": [
+      {
+        "unitId": "teleport_psionic_greater_transit",
+        "type": "planar_transit",
+        "targetRole": "primary_target",
+        "transitKind": "long_range_teleport"
+      }
+    ],
+    "description": "As the greater teleport spell, except as noted here."
+  }
+}

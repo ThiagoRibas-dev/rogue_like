@@ -1,0 +1,41 @@
+{
+  "realized_potential": {
+    "id": "realized_potential",
+    "name": "Realized Potential",
+    "sourceOrigin": "non_srd",
+    "discipline": "clairsentience",
+    "level": 3,
+    "levelByClass": {
+      "psion": 3,
+      "wilder": 3
+    },
+    "basePpCost": 5,
+    "manifestingTime": "standard",
+    "rangeType": "touch",
+    "areaShape": "single",
+    "targetScope": "hostile",
+    "descriptors": [],
+    "saveType": "will",
+    "saveEffect": "negates",
+    "allowsPowerResistance": false,
+    "scalingAbility": "int",
+    "baseDamageDiceCount": 0,
+    "damageDieSides": 6,
+    "baseHealDiceCount": 0,
+    "healDieSides": 12,
+    "baseDurationRounds": 0,
+    "durationPerMlRounds": 1,
+    "modifiers": [
+      {
+        "id": "realized_potential_attack_roll",
+        "target": "attack_roll",
+        "value": 1,
+        "type": "competence"
+      }
+    ],
+    "grantedTags": [
+      "psionic_discipline:clairsentience"
+    ],
+    "description": "The target receives a vision of her own future, gaining deeper insight into her abilities, but only temporarily. For the duration of this power, the character gains a +1 competence bonus on attack rolls and saving throws, and a +2 competence bonus on skill checks made using sk..."
+  }
+}

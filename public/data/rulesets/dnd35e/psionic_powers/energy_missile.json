@@ -1,0 +1,40 @@
+{
+  "energy_missile": {
+    "id": "energy_missile",
+    "name": "Energy Missile",
+    "sourceOrigin": "srd",
+    "discipline": "psychokinesis",
+    "level": 2,
+    "levelByClass": {
+      "kineticist": 2
+    },
+    "basePpCost": 3,
+    "manifestingTime": "standard",
+    "rangeType": "medium",
+    "areaShape": "single",
+    "targetScope": "area_enemies",
+    "descriptors": [],
+    "saveType": "ref",
+    "saveEffect": "half",
+    "allowsPowerResistance": true,
+    "scalingAbility": "int",
+    "damageDice": "3d6",
+    "damageType": "fire",
+    "baseDamageDiceCount": 3,
+    "damageDieSides": 6,
+    "baseDurationRounds": 0,
+    "durationPerMlRounds": 0,
+    "modifiers": [],
+    "grantedTags": [
+      "effect:variable_energy",
+      "effect:multi_target_missile"
+    ],
+    "augmentation": {
+      "ppPerStep": 1,
+      "summaryText": "For every additional power point you spend, this power's damage increases by one die (d6) and its save DC increases by 1.",
+      "damageDicePerStep": 1,
+      "saveDcBonusPerStep": 1
+    },
+    "description": "Upon manifesting this power, you choose cold, electricity, fire, or sonic. You release a powerful missile of energy of the chosen type at your foe. The missile deals 3d6 points of damage to each creature or object you target, to the maximum of five targets."
+  }
+}

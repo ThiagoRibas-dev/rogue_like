@@ -1,0 +1,42 @@
+{
+  "energy_wave": {
+    "id": "energy_wave",
+    "name": "Energy Wave",
+    "sourceOrigin": "srd",
+    "discipline": "psychokinesis",
+    "level": 7,
+    "levelByClass": {
+      "psion": 7,
+      "wilder": 7
+    },
+    "basePpCost": 13,
+    "manifestingTime": "standard",
+    "rangeType": "fixed_ft",
+    "rangeFt": 120,
+    "areaShape": "cone",
+    "areaRadiusFt": 120,
+    "targetScope": "area_enemies",
+    "descriptors": [],
+    "saveType": "ref",
+    "saveEffect": "half",
+    "allowsPowerResistance": true,
+    "scalingAbility": "int",
+    "damageDice": "13d6",
+    "damageType": "fire",
+    "baseDamageDiceCount": 13,
+    "damageDieSides": 6,
+    "baseDurationRounds": 0,
+    "durationPerMlRounds": 0,
+    "modifiers": [],
+    "grantedTags": [
+      "effect:variable_energy"
+    ],
+    "augmentation": {
+      "ppPerStep": 1,
+      "summaryText": "For every additional power point you spend, this power's damage increases by one die (d6). For each extra two dice of damage, this power's save DC increases by 1.",
+      "damageDicePerStep": 1,
+      "saveDcBonusPerStep": 1
+    },
+    "description": "Upon manifesting this power, you choose cold, electricity, fire, or sonic. You create a flood of energy of the chosen type out of unstable ectoplasm that deals 13d6 points of damage to each creature and object in the area."
+  }
+}

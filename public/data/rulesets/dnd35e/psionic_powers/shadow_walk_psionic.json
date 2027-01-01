@@ -1,0 +1,43 @@
+{
+  "shadow_walk_psionic": {
+    "id": "shadow_walk_psionic",
+    "name": "Shadow Walk, Psionic",
+    "sourceOrigin": "non_srd",
+    "discipline": "psychoportation",
+    "level": 5,
+    "levelByClass": {
+      "light_and_darkness": 5
+    },
+    "basePpCost": 9,
+    "manifestingTime": "standard",
+    "rangeType": "touch",
+    "areaShape": "single",
+    "targetScope": "hostile",
+    "descriptors": [],
+    "saveType": "will",
+    "saveEffect": "negates",
+    "allowsPowerResistance": true,
+    "scalingAbility": "int",
+    "baseDamageDiceCount": 0,
+    "damageDieSides": 6,
+    "baseHealDiceCount": 0,
+    "healDieSides": 12,
+    "baseDurationRounds": 0,
+    "durationPerMlRounds": 600,
+    "modifiers": [],
+    "grantedTags": [
+      "psionic_discipline:psychoportation",
+      "plane:shadow",
+      "movement:planar_travel"
+    ],
+    "effectUnits": [
+      {
+        "unitId": "shadow_walk_psionic_transit",
+        "type": "planar_transit",
+        "targetRole": "primary_target",
+        "transitKind": "plane_shift"
+      }
+    ],
+    "description": "As shadow walk (PH 277), except as noted here."
+  }
+}

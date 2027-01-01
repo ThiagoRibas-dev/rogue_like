@@ -1,0 +1,56 @@
+{
+  "crystalstorm": {
+    "id": "crystalstorm",
+    "name": "CRYSTALSTORM",
+    "sourceOrigin": "non_srd",
+    "discipline": "metacreativity",
+    "subdiscipline": "creation",
+    "level": 2,
+    "levelByClass": {
+      "psion": 2,
+      "wilder": 2
+    },
+    "basePpCost": 3,
+    "manifestingTime": "standard",
+    "rangeType": "close",
+    "areaShape": "single",
+    "targetScope": "hostile",
+    "descriptors": [],
+    "saveType": "fort",
+    "saveEffect": "partial",
+    "saveModifierBonus": 0,
+    "allowsPowerResistance": false,
+    "scalingAbility": "int",
+    "damageType": "slashing",
+    "baseDamageDiceCount": 2,
+    "damageDieSides": 4,
+    "baseHealDiceCount": 0,
+    "healDieSides": 12,
+    "baseDurationRounds": 1,
+    "durationPerMlRounds": 0,
+    "modifiers": [],
+    "grantedTags": [
+      "discipline:metacreativity",
+      "damage_reduction"
+    ],
+    "dropHpToNegativeOneOnFailedSave": false,
+    "halvesIncomingMagicOrPsionicDamage": false,
+    "xpCost": 0,
+    "allowExtraXpSpend": false,
+    "restoresSpentXp": false,
+    "augmentation": {
+      "ppPerStep": 1,
+      "damageDicePerStep": 0,
+      "damageFlatPerStep": 0,
+      "healDicePerStep": 0,
+      "modifierValuePerStep": 0,
+      "durationRoundsPerStep": 0,
+      "saveDcBonusPerStep": 0,
+      "grantedPrPerStep": 0,
+      "xpCostPerStep": 0,
+      "summaryText": "You can augment this power in one or both of the following ways. - 1\\. For every additional power point you spend, the shards deal an additional 1d4 points of damage. - 2\\. For every 2 additional power points you spend, the shards deal an a"
+    },
+    "effectUnits": [],
+    "description": "Thousands of razor-sharp crystal shards spray in a thick ray from your hand toward your foe."
+  }
+}

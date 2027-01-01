@@ -1,0 +1,57 @@
+{
+  "call_armor": {
+    "id": "call_armor",
+    "name": "CALL ARMOR",
+    "sourceOrigin": "non_srd",
+    "discipline": "psychoportation",
+    "subdiscipline": "teleportation",
+    "level": 1,
+    "levelByClass": {
+      "psychic_warrior": 1
+    },
+    "basePpCost": 1,
+    "manifestingTime": "standard",
+    "rangeType": "fixed_ft",
+    "rangeFt": 0,
+    "areaShape": "single",
+    "targetScope": "creature",
+    "descriptors": [],
+    "saveType": "none",
+    "saveEffect": "none",
+    "saveModifierBonus": 0,
+    "allowsPowerResistance": false,
+    "scalingAbility": "wis",
+    "baseDamageDiceCount": 0,
+    "damageDieSides": 6,
+    "baseHealDiceCount": 0,
+    "healDieSides": 12,
+    "baseDurationRounds": 0,
+    "durationPerMlRounds": 10,
+    "modifiers": [],
+    "grantedTags": [
+      "discipline:psychoportation",
+      "teleportation",
+      "telepathic",
+      "natural_armament"
+    ],
+    "dropHpToNegativeOneOnFailedSave": false,
+    "halvesIncomingMagicOrPsionicDamage": false,
+    "xpCost": 0,
+    "allowExtraXpSpend": false,
+    "restoresSpentXp": false,
+    "augmentation": {
+      "ppPerStep": 4,
+      "damageDicePerStep": 0,
+      "damageFlatPerStep": 0,
+      "healDicePerStep": 0,
+      "modifierValuePerStep": 0,
+      "durationRoundsPerStep": 0,
+      "saveDcBonusPerStep": 0,
+      "grantedPrPerStep": 0,
+      "xpCostPerStep": 0,
+      "summaryText": "You can augment this power in one or both of the following ways. - 1\\. For every 4 additional power points you spend, the item’s enhancement bonus to Armor Class improves by 1. For example, if you spend 15 power points, you call a shield or"
+    },
+    "effectUnits": [],
+    "description": "Armor appears on your body, answering your mental call. You call a suit of armor or a shield to you, seemingly from thin air."
+  }
+}

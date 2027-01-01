@@ -1,0 +1,139 @@
+{
+  "ebon_saint": {
+    "id": "ebon_saint",
+    "name": "Ebon Saint",
+    "sourceOrigin": "non_srd",
+    "isPrestige": true,
+    "maxLevel": 5,
+    "hitDieSides": 6,
+    "skillPointsPerLevel": 6,
+    "grantsLiteracy": true,
+    "classSkills": [
+      "balance",
+      "bluff",
+      "climb",
+      "concentration",
+      "disguise",
+      "escape_artist",
+      "gather_information",
+      "hide",
+      "jump",
+      "knowledge_psionics",
+      "listen",
+      "move_silently",
+      "open_lock",
+      "psicraft",
+      "search",
+      "sense_motive",
+      "sleight_of_hand",
+      "spot",
+      "tumble"
+    ],
+    "castingMode": "none",
+    "castingTradition": "none",
+    "prerequisites": {
+      "type": "and",
+      "children": [
+        { "type": "min_bab", "minBab": 3 },
+        { "type": "min_skill_ranks", "skillId": "hide", "minRanks": 8 },
+        { "type": "min_skill_ranks", "skillId": "move_silently", "minRanks": 8 },
+        { "type": "is_psionic_creature" }
+      ]
+    },
+    "featureDetails": {
+      "es_dire_strike": {
+        "id": "es_dire_strike",
+        "name": "Dire Strike (Ex)",
+        "category": "ex",
+        "description": "Your sneak attacks and psychic strikes gain +1d6 precision damage (+2d6 at 4th level, Complete Psionic p. 22).",
+        "modifiers": [
+          {
+            "id": "es_dire_strike_dmg",
+            "target": "sneak_attack_dice",
+            "value": 0,
+            "valueFormula": {
+              "kind": "level_matrix",
+              "source": "class_level",
+              "sourceId": "ebon_saint",
+              "valuesByLevel": { "1": 1, "2": 1, "3": 1, "4": 2, "5": 2 },
+              "defaultValue": 1
+            },
+            "type": "untyped"
+          }
+        ],
+        "grantedTags": ["feature:dire_strike"]
+      },
+      "es_thought_theft": {
+        "id": "es_thought_theft",
+        "name": "Thought Theft (Su)",
+        "category": "su",
+        "usageMode": "activated",
+        "description": "After landing a Dire Strike, siphon secrets from the target's mind for +4 insight bonus on attacks and AC against them.",
+        "resourcePool": {
+          "poolId": "ebon_saint_thought_theft",
+          "maxBase": 3,
+          "refreshCycle": "rest_8h",
+          "actionCost": "free",
+          "poolAction": {
+            "kind": "status_buff",
+            "statusId": "thought_theft_insight",
+            "durationRounds": 5,
+            "modifiers": [
+              { "id": "es_tt_atk", "target": "attack", "value": 4, "type": "insight" },
+              { "id": "es_tt_ac", "target": "ac", "value": 4, "type": "insight" }
+            ]
+          }
+        }
+      },
+      "es_shadow_step": {
+        "id": "es_shadow_step",
+        "name": "Shadow Step (Su)",
+        "category": "su",
+        "usageMode": "activated",
+        "description": "Blink up to 15 ft through shadows as an immediate action to evade danger.",
+        "resourcePool": {
+          "poolId": "ebon_saint_shadow_step",
+          "maxBase": 3,
+          "refreshCycle": "rest_8h",
+          "actionCost": "immediate",
+          "poolAction": {
+            "kind": "immediate_evade_teleport",
+            "maxRangeTiles": 3,
+            "floatingText": "Shadow Step!"
+          }
+        }
+      },
+      "es_mind_shatter": {
+        "id": "es_mind_shatter",
+        "name": "Mind Shatter (Su)",
+        "category": "su",
+        "usageMode": "activated",
+        "description": "Sacrifice your Dire Strike bonus damage to unleash a psychic blast staggering nearby foes.",
+        "resourcePool": {
+          "poolId": "ebon_saint_mind_shatter",
+          "maxBase": 2,
+          "refreshCycle": "rest_8h",
+          "actionCost": "standard",
+          "poolAction": {
+            "kind": "aoe_damage_burst",
+            "rangeFt": 15,
+            "fixedDamageDice": "4d6",
+            "damageType": "force",
+            "saveType": "will",
+            "saveDcFormula": "10_plus_level_plus_ability",
+            "saveAbility": "int",
+            "saveHalfDamage": true,
+            "excludeAllies": true
+          }
+        }
+      }
+    },
+    "progression": [
+      { "level": 1, "bab": 0, "fortSave": 0, "refSave": 2, "willSave": 2, "features": ["es_dire_strike"] },
+      { "level": 2, "bab": 1, "fortSave": 0, "refSave": 3, "willSave": 3, "features": ["es_thought_theft"] },
+      { "level": 3, "bab": 2, "fortSave": 1, "refSave": 3, "willSave": 3, "features": ["es_shadow_step"] },
+      { "level": 4, "bab": 3, "fortSave": 1, "refSave": 4, "willSave": 4, "features": [] },
+      { "level": 5, "bab": 3, "fortSave": 1, "refSave": 4, "willSave": 4, "features": ["es_mind_shatter"] }
+    ]
+  }
+}

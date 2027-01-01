@@ -1,0 +1,35 @@
+{
+  "fate_link": {
+    "id": "fate_link",
+    "name": "Fate Link",
+    "sourceOrigin": "srd",
+    "discipline": "clairsentience",
+    "level": 3,
+    "levelByClass": {
+      "seer": 3
+    },
+    "basePpCost": 5,
+    "manifestingTime": "standard",
+    "rangeType": "close",
+    "areaShape": "single",
+    "targetScope": "hostile",
+    "descriptors": [],
+    "saveType": "will",
+    "saveEffect": "negates",
+    "allowsPowerResistance": true,
+    "scalingAbility": "int",
+    "baseDurationRounds": 100,
+    "durationPerMlRounds": 0,
+    "modifiers": [],
+    "grantedTags": [
+      "effect:fate_link",
+      "aura:shared_damage_link"
+    ],
+    "augmentation": {
+      "ppPerStep": 2,
+      "summaryText": "For every 2 additional power points you spend, this power's save DC increases by 1.",
+      "saveDcBonusPerStep": 1
+    },
+    "description": "You temporarily link the fates of any two creatures, if both fail their saving throws. If either linked creature experiences pain, both feel it. When one loses hit points, the other loses the same amount. If one takes nonlethal damage, so does the other."
+  }
+}

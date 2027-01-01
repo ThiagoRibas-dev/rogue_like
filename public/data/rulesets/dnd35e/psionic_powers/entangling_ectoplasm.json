@@ -1,0 +1,37 @@
+{
+  "entangling_ectoplasm": {
+    "id": "entangling_ectoplasm",
+    "name": "Entangling Ectoplasm",
+    "sourceOrigin": "srd",
+    "discipline": "metacreativity",
+    "subdiscipline": "creation",
+    "level": 1,
+    "levelByClass": {
+      "psion": 1,
+      "wilder": 1
+    },
+    "basePpCost": 1,
+    "manifestingTime": "standard",
+    "rangeType": "close",
+    "areaShape": "single",
+    "targetScope": "hostile",
+    "descriptors": [],
+    "saveType": "none",
+    "saveEffect": "none",
+    "allowsPowerResistance": false,
+    "scalingAbility": "int",
+    "appliesStatusId": "entangled",
+    "baseDurationRounds": 5,
+    "durationPerMlRounds": 0,
+    "modifiers": [],
+    "grantedTags": [
+      "effect:entangling_ectoplasm",
+      "delivery:ranged_touch"
+    ],
+    "augmentation": {
+      "ppPerStep": 2,
+      "summaryText": "For every 2 additional power points you spend, this power can affect a target one size category larger."
+    },
+    "description": "You draw forth a glob of ectoplasmic goo from the Astral Plane and immediately throw it as a ranged touch attack at any creature in range. On a successful hit, the subject is covered in goo and becomes entangled. The goo evaporates at the end of the power's duration."
+  }
+}

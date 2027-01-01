@@ -1,0 +1,33 @@
+{
+  "ethereal_agent": {
+    "id": "ethereal_agent",
+    "name": "Ethereal Agent",
+    "sourceOrigin": "non_srd",
+    "discipline": "clairsentience",
+    "level": 5,
+    "levelByClass": {
+      "lurk": 5,
+      "psion": 5,
+      "wilder": 5
+    },
+    "basePpCost": 9,
+    "manifestingTime": "full_round",
+    "rangeType": "unlimited",
+    "areaShape": "single",
+    "targetScope": "self",
+    "descriptors": [],
+    "saveType": "none",
+    "saveEffect": "none",
+    "allowsPowerResistance": false,
+    "scalingAbility": "int",
+    "baseDurationRounds": 100,
+    "durationPerMlRounds": 0,
+    "modifiers": [],
+    "grantedTags": [
+      "ethereal_agent_active",
+      "sense:ethereal_scout",
+      "planar:ethereal"
+    ],
+    "description": "You create an ethereal psionic sensor, vaguely humanoid and ominous in stature, that relays visual information. You can summon an ethereal agent at any point you can see."
+  }
+}

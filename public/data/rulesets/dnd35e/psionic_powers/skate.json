@@ -1,0 +1,43 @@
+{
+  "skate": {
+    "id": "skate",
+    "name": "Skate",
+    "sourceOrigin": "non_srd",
+    "discipline": "psychoportation",
+    "level": 1,
+    "levelByClass": {
+      "psion": 1,
+      "wilder": 1,
+      "psychic_warrior": 1
+    },
+    "basePpCost": 1,
+    "manifestingTime": "standard",
+    "rangeType": "personal",
+    "areaShape": "single",
+    "targetScope": "self",
+    "descriptors": [],
+    "saveType": "none",
+    "saveEffect": "none",
+    "allowsPowerResistance": true,
+    "scalingAbility": "int",
+    "baseDamageDiceCount": 0,
+    "damageDieSides": 6,
+    "baseHealDiceCount": 0,
+    "healDieSides": 12,
+    "baseDurationRounds": 0,
+    "durationPerMlRounds": 10,
+    "modifiers": [
+      {
+        "id": "skate_speed_bonus",
+        "target": "speed",
+        "value": 15,
+        "type": "enhancement"
+      }
+    ],
+    "grantedTags": [
+      "psionic_discipline:psychoportation",
+      "movement:skate"
+    ],
+    "description": "You, another willing creature, or an unattended object can slide along solid ground as if on smooth ice. If you manifest skate on yourself or another creature, the subject of the power retains equilibrium by mental desire alone, allowing her to gracefully skate along the groun..."
+  }
+}

@@ -1,0 +1,49 @@
+{
+  "incarnum_fusion": {
+    "id": "incarnum_fusion",
+    "name": "Incarnum Fusion",
+    "sourceOrigin": "non_srd",
+    "discipline": "metacreativity",
+    "level": 3,
+    "levelByClass": {
+      "psychic_warrior": 3,
+      "shaper": 4
+    },
+    "basePpCost": 5,
+    "manifestingTime": "swift",
+    "rangeType": "personal",
+    "areaShape": "single",
+    "targetScope": "self",
+    "descriptors": [],
+    "saveType": "none",
+    "saveEffect": "none",
+    "saveModifierBonus": 0,
+    "allowsPowerResistance": false,
+    "scalingAbility": "int",
+    "baseDamageDiceCount": 0,
+    "damageDieSides": 6,
+    "baseHealDiceCount": 0,
+    "healDieSides": 12,
+    "baseDurationRounds": 0,
+    "durationPerMlRounds": 1,
+    "modifiers": [
+      {
+        "id": "incarnum_fusion_dr",
+        "target": "dr",
+        "value": 2,
+        "type": "untyped"
+      }
+    ],
+    "grantedTags": [
+      "natural_weapon:claws",
+      "incarnum:essentia_invest"
+    ],
+    "dropHpToNegativeOneOnFailedSave": false,
+    "halvesIncomingMagicOrPsionicDamage": false,
+    "xpCost": 0,
+    "allowExtraXpSpend": false,
+    "restoresSpentXp": false,
+    "effectUnits": [],
+    "description": "You gain damage reduction 2/adamantine, and your claws are treated as weapons of your alignment for the purpose of overcoming damage reduction. Claws created by means of the power claws of the beast, or a similar spell or effect, can be affected by this power if you do not otherwise possess natural claw attacks. Essent..."
+  }
+}

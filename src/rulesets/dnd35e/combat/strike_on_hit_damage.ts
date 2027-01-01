@@ -656,7 +656,15 @@ export function applyOnHitDamageAndDeclarativeRiders(params: {
     if (attackerData.manifestedWeapon.psychicStrikeCharged) {
       const psRes = consumeManifestedWeaponPsychicStrikeOnHit(runningState, attackerId, defenderSelfTags);
       runningState = psRes.state;
-      if (psRes.bonusDamage > 0) {
+      if (psRes.abilityDamageTarget !== undefined && psRes.diceUsed > 0) {
+        runningState = applyDnD35eAbilityLossToActor(runningState, defenderId, [
+          {
+            ability: psRes.abilityDamageTarget,
+            amount: psRes.diceUsed,
+            kind: 'damage'
+          }
+        ]).state;
+      } else if (psRes.bonusDamage > 0) {
         newInstances.push({
           amount: psRes.bonusDamage,
           sourceEntityId: attackerId,

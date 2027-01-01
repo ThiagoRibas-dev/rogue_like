@@ -1,0 +1,72 @@
+{
+  "compression": {
+    "id": "compression",
+    "name": "Compression",
+    "sourceOrigin": "srd",
+    "discipline": "psychometabolism",
+    "level": 1,
+    "levelByClass": {
+      "psychic_warrior": 1
+    },
+    "basePpCost": 1,
+    "manifestingTime": "standard",
+    "rangeType": "personal",
+    "areaShape": "single",
+    "targetScope": "self",
+    "descriptors": [],
+    "saveType": "none",
+    "saveEffect": "none",
+    "saveModifierBonus": 0,
+    "allowsPowerResistance": false,
+    "scalingAbility": "wis",
+    "baseDamageDiceCount": 0,
+    "damageDieSides": 6,
+    "baseHealDiceCount": 0,
+    "healDieSides": 12,
+    "baseDurationRounds": 0,
+    "durationPerMlRounds": 1,
+    "modifiers": [
+      {
+        "id": "ac_bonus_0",
+        "target": "ac",
+        "value": 1,
+        "type": "size"
+      },
+      {
+        "id": "attack_bonus_1",
+        "target": "attack_bonus",
+        "value": 1,
+        "type": "size"
+      },
+      {
+        "id": "dex_bonus_2",
+        "target": "ability_dex",
+        "value": 2,
+        "type": "size"
+      }
+    ],
+    "grantedTags": [
+      "discipline:psychometabolism",
+      "natural_armament"
+    ],
+    "dropHpToNegativeOneOnFailedSave": false,
+    "halvesIncomingMagicOrPsionicDamage": false,
+    "xpCost": 0,
+    "allowExtraXpSpend": false,
+    "restoresSpentXp": false,
+    "augmentation": {
+      "ppPerStep": 1,
+      "damageDicePerStep": 0,
+      "damageFlatPerStep": 0,
+      "healDicePerStep": 0,
+      "modifierValuePerStep": 0,
+      "durationRoundsPerStep": 0,
+      "saveDcBonusPerStep": 0,
+      "grantedPrPerStep": 0,
+      "xpCostPerStep": 0,
+      "summaryText": "You can augment this power in one or more of the following ways. 1\\. If you spend 6 additional power points, this power decreases your size by two size categories. You gain a +4 size bonus to Dexterity, a -4 size penalty to Strength (to a m"
+    },
+    "effectUnits": [],
+    "description": "This power causes instant diminution, halving your height, length, and width and dividing your weight by 8."
+  }
+}

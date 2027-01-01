@@ -1,0 +1,43 @@
+{
+  "empower_weapon": {
+    "id": "empower_weapon",
+    "name": "Empower Weapon",
+    "sourceOrigin": "non_srd",
+    "discipline": "psychometabolism",
+    "level": 5,
+    "levelByClass": {
+      "psychic_warrior": 5
+    },
+    "basePpCost": 9,
+    "manifestingTime": "full_round",
+    "rangeType": "touch",
+    "areaShape": "single",
+    "targetScope": "self",
+    "descriptors": [],
+    "saveType": "will",
+    "saveEffect": "negates",
+    "allowsPowerResistance": true,
+    "scalingAbility": "wis",
+    "baseDurationRounds": 0,
+    "durationPerMlRounds": 0,
+    "modifiers": [
+      {
+        "id": "empower_weapon_atk",
+        "target": "attack",
+        "value": 1,
+        "type": "enhancement"
+      },
+      {
+        "id": "empower_weapon_dmg",
+        "target": "damage",
+        "value": 1,
+        "type": "enhancement"
+      }
+    ],
+    "grantedTags": [
+      "empower_weapon_active",
+      "weapon:psionically_charged"
+    ],
+    "description": "You can store one power that you can manifest in a weapon of your choice. Only one such power can be stored in a weapon at a time; you cannot have more than one empowered weapon at any given time. You can store a power costing up to your manifester level minus 4."
+  }
+}

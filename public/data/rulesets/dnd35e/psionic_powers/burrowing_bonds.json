@@ -1,0 +1,58 @@
+{
+  "burrowing_bonds": {
+    "id": "burrowing_bonds",
+    "name": "BURROWING BONDS",
+    "sourceOrigin": "non_srd",
+    "discipline": "metacreativity",
+    "subdiscipline": "creation",
+    "level": 4,
+    "levelByClass": {
+      "shaper": 4
+    },
+    "basePpCost": 7,
+    "manifestingTime": "standard",
+    "rangeType": "medium",
+    "areaShape": "single",
+    "targetScope": "hostile",
+    "descriptors": [],
+    "saveType": "ref",
+    "saveEffect": "negates",
+    "saveModifierBonus": 0,
+    "allowsPowerResistance": false,
+    "scalingAbility": "int",
+    "damageType": "untyped",
+    "baseDamageDiceCount": 3,
+    "damageDieSides": 6,
+    "baseHealDiceCount": 0,
+    "healDieSides": 12,
+    "appliesStatusId": "bound",
+    "baseDurationRounds": 0,
+    "durationPerMlRounds": 1,
+    "modifiers": [],
+    "grantedTags": [
+      "discipline:metacreativity",
+      "telepathic",
+      "psychic_link",
+      "damage_reduction"
+    ],
+    "dropHpToNegativeOneOnFailedSave": false,
+    "halvesIncomingMagicOrPsionicDamage": false,
+    "xpCost": 0,
+    "allowExtraXpSpend": false,
+    "restoresSpentXp": false,
+    "augmentation": {
+      "ppPerStep": 2,
+      "damageDicePerStep": 1,
+      "damageFlatPerStep": 0,
+      "healDicePerStep": 0,
+      "modifierValuePerStep": 0,
+      "durationRoundsPerStep": 0,
+      "saveDcBonusPerStep": 0,
+      "grantedPrPerStep": 0,
+      "xpCostPerStep": 0,
+      "summaryText": "You can augment this power in one or more of the following ways. - 1\\. For every 2 additional power points you spend, this power’s save DC and the DCs to break loose increase by 1. - 2\\. For every 2 additional power points you spend, this p"
+    },
+    "effectUnits": [],
+    "description": "A pealing chime accompanies the appearance of a long, slender, malleable shaft of crystal."
+  }
+}

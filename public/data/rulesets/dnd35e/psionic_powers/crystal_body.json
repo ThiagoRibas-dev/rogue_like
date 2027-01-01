@@ -1,0 +1,50 @@
+{
+  "crystal_body": {
+    "id": "crystal_body",
+    "name": "CRYSTAL BODY",
+    "sourceOrigin": "non_srd",
+    "discipline": "metacreativity",
+    "subdiscipline": "creation",
+    "level": 5,
+    "levelByClass": {
+      "psion": 5,
+      "wilder": 5
+    },
+    "basePpCost": 13,
+    "manifestingTime": "standard",
+    "rangeType": "personal",
+    "areaShape": "single",
+    "targetScope": "self",
+    "descriptors": [],
+    "saveType": "none",
+    "saveEffect": "none",
+    "saveModifierBonus": 0,
+    "allowsPowerResistance": false,
+    "scalingAbility": "int",
+    "baseDamageDiceCount": 0,
+    "damageDieSides": 6,
+    "baseHealDiceCount": 0,
+    "healDieSides": 12,
+    "baseDurationRounds": 0,
+    "durationPerMlRounds": 1,
+    "modifiers": [
+      {
+        "id": "damage_reduction",
+        "target": "dr",
+        "value": 5,
+        "type": "untyped"
+      }
+    ],
+    "grantedTags": [
+      "discipline:metacreativity",
+      "damage_reduction"
+    ],
+    "dropHpToNegativeOneOnFailedSave": false,
+    "halvesIncomingMagicOrPsionicDamage": false,
+    "xpCost": 0,
+    "allowExtraXpSpend": false,
+    "restoresSpentXp": false,
+    "effectUnits": [],
+    "description": "You visualize your heart pumping blood through your body, then slowing, then stopping, and finally turning into a cut diamond."
+  }
+}

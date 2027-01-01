@@ -1,0 +1,40 @@
+{
+  "stygian_discernment": {
+    "id": "stygian_discernment",
+    "name": "Stygian Discernment",
+    "sourceOrigin": "non_srd",
+    "discipline": "clairsentience",
+    "level": 1,
+    "levelByClass": {
+      "death": 1,
+      "psion": 1,
+      "wilder": 1,
+      "psychic_warrior": 1
+    },
+    "basePpCost": 1,
+    "manifestingTime": "standard",
+    "rangeType": "fixed_ft",
+    "rangeFt": 60,
+    "areaShape": "cone",
+    "areaRadiusFt": 30,
+    "targetScope": "area_all",
+    "descriptors": [],
+    "saveType": "none",
+    "saveEffect": "none",
+    "allowsPowerResistance": false,
+    "scalingAbility": "int",
+    "baseDamageDiceCount": 0,
+    "damageDieSides": 6,
+    "baseHealDiceCount": 0,
+    "healDieSides": 12,
+    "appliesStatusId": "stunned",
+    "baseDurationRounds": 0,
+    "durationPerMlRounds": 10,
+    "modifiers": [],
+    "grantedTags": [
+      "psionic_discipline:clairsentience",
+      "plane:negative_energy"
+    ],
+    "description": "You can detect the aura that surrounds undead creatures. Furthermore, you can detect the aura that emanates from negative energy effects, whether instantaneous or ongoing. The amount of information revealed depends on how long you study a particular area."
+  }
+}

@@ -1,0 +1,42 @@
+{
+  "corruption_and_madness": {
+    "id": "corruption_and_madness",
+    "name": "Corruption and Madness",
+    "sourceOrigin": "non_srd",
+    "description": "Turns sanity inside out, afflicting foes with dread, warping thoughts, and unnatural decay.",
+    "grantedPowerDescription": "While psionically focused, you gain a +2 bonus on Intimidate checks and +1 save DC on fear effects.",
+    "grantedPowerBundle": {
+      "bundleId": "mantle_power_corruption_and_madness",
+      "name": "Corruption and Madness Mantle Granted Power",
+      "category": "domain_power",
+      "usageMode": "passive",
+      "description": "Grants +2 competence bonus on Intimidate checks while focused.",
+      "modifiers": [
+        {
+          "id": "corruption_mantle_intimidate",
+          "target": "skill:intimidate",
+          "value": 2,
+          "type": "competence",
+          "condition": {
+            "selfTagsAll": ["status:psionically_focused"]
+          }
+        }
+      ],
+      "ruleOverrides": [],
+      "grantedTags": ["mantle:corruption_and_madness"]
+    },
+    "classSkillsAdded": ["intimidate"],
+    "grantedTags": ["mantle:corruption_and_madness"],
+    "powersByLevel": {
+      "1": ["demoralize"],
+      "2": ["brain_lock"],
+      "3": ["crisis_of_breath"],
+      "4": ["inflict_pain"],
+      "5": ["psychic_crush"],
+      "6": ["co_opt_concentration"],
+      "7": ["insanity"],
+      "8": ["mind_seed"],
+      "9": ["microcosm"]
+    }
+  }
+}

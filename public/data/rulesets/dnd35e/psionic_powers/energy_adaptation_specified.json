@@ -1,0 +1,43 @@
+{
+  "energy_adaptation_specified": {
+    "id": "energy_adaptation_specified",
+    "name": "Energy Adaptation, Specified",
+    "sourceOrigin": "srd",
+    "discipline": "psychometabolism",
+    "level": 2,
+    "levelByClass": {
+      "psion": 2,
+      "wilder": 2,
+      "psychic_warrior": 2
+    },
+    "basePpCost": 3,
+    "manifestingTime": "standard",
+    "rangeType": "personal",
+    "areaShape": "single",
+    "targetScope": "self",
+    "descriptors": [],
+    "saveType": "none",
+    "saveEffect": "none",
+    "allowsPowerResistance": false,
+    "scalingAbility": "int",
+    "baseDurationRounds": 0,
+    "durationPerMlRounds": 100,
+    "modifiers": [
+      {
+        "id": "eas_chosen",
+        "target": "resist:fire",
+        "value": 10,
+        "type": "untyped"
+      }
+    ],
+    "grantedTags": [
+      "energy_adaptation_specified_active",
+      "trait:energy_resistance_chosen"
+    ],
+    "augmentation": {
+      "ppPerStep": 4,
+      "summaryText": "If you spend 4 additional power points, you can manifest this power as an immediate action."
+    },
+    "description": "As energy adaptation, except you must choose one type of energy to which you gain resistance when this power is manifested. This power's subtype is the same as the type of damage it protects against."
+  }
+}

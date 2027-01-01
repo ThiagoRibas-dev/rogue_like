@@ -1,0 +1,43 @@
+{
+  "distracting_shout": {
+    "id": "distracting_shout",
+    "name": "Distracting Shout",
+    "sourceOrigin": "non_srd",
+    "discipline": "psychometabolism",
+    "level": 2,
+    "levelByClass": {
+      "chaos": 2,
+      "psychic_warrior": 2
+    },
+    "basePpCost": 3,
+    "manifestingTime": "standard",
+    "rangeType": "fixed_ft",
+    "rangeFt": 15,
+    "areaShape": "cone",
+    "targetScope": "area_enemies",
+    "descriptors": [
+      "mind_affecting"
+    ],
+    "saveType": "will",
+    "saveEffect": "negates",
+    "allowsPowerResistance": true,
+    "scalingAbility": "wis",
+    "damageDice": "1d6",
+    "damageType": "sonic",
+    "baseDamageDiceCount": 1,
+    "damageDieSides": 6,
+    "appliesStatusId": "dazed",
+    "baseDurationRounds": 0,
+    "durationPerMlRounds": 0,
+    "modifiers": [],
+    "grantedTags": [
+      "effect:concentration_disrupt",
+      "sonic_shout"
+    ],
+    "augmentation": {
+      "ppPerStep": 4,
+      "summaryText": "If you spend 4 additional power points, the area of the power is transformed into a 15-foot burst."
+    },
+    "description": "Your shout distracts your enemies. Starting from your square, the power of your shout extends in a 15-foot cone. Any creature caught in the area that fails a saving throw is momentarily distracted."
+  }
+}

@@ -1,0 +1,35 @@
+{
+  "ethereal_abduction": {
+    "id": "ethereal_abduction",
+    "name": "Ethereal Abduction",
+    "sourceOrigin": "non_srd",
+    "discipline": "psychoportation",
+    "level": 6,
+    "levelByClass": {
+      "psion": 6,
+      "wilder": 6
+    },
+    "basePpCost": 11,
+    "manifestingTime": "standard",
+    "rangeType": "close",
+    "areaShape": "single",
+    "targetScope": "hostile",
+    "descriptors": [],
+    "saveType": "will",
+    "saveEffect": "negates",
+    "allowsPowerResistance": true,
+    "scalingAbility": "int",
+    "baseDurationRounds": 0,
+    "durationPerMlRounds": 1,
+    "modifiers": [],
+    "grantedTags": [
+      "effect:ethereal_abduction",
+      "planar:ethereal_transit"
+    ],
+    "augmentation": {
+      "ppPerStep": 1,
+      "summaryText": "For every additional power point you spend, you can affect one additional creature."
+    },
+    "description": "You can force another creature and its equipment onto the Ethereal Plane. Until the duration expires, the creature is stuck on the Ethereal Plane unless it has another way of leaving."
+  }
+}

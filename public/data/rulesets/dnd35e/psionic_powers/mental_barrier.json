@@ -1,0 +1,73 @@
+{
+  "mental_barrier": {
+    "id": "mental_barrier",
+    "name": "Mental Barrier",
+    "sourceOrigin": "non_srd",
+    "discipline": "clairsentience",
+    "level": 3,
+    "levelByClass": {
+      "psion": 3,
+      "wilder": 3,
+      "psychic_warrior": 3
+    },
+    "basePpCost": 5,
+    "manifestingTime": "immediate",
+    "rangeType": "personal",
+    "areaShape": "single",
+    "targetScope": "self",
+    "descriptors": [],
+    "saveType": "none",
+    "saveEffect": "none",
+    "saveModifierBonus": 0,
+    "allowsPowerResistance": false,
+    "scalingAbility": "int",
+    "baseDamageDiceCount": 0,
+    "damageDieSides": 6,
+    "baseHealDiceCount": 0,
+    "healDieSides": 12,
+    "baseDurationRounds": 1,
+    "durationPerMlRounds": 0,
+    "modifiers": [
+      {
+        "id": "mental_barrier_ac",
+        "target": "ac",
+        "value": 4,
+        "type": "deflection"
+      }
+    ],
+    "grantedTags": [
+      "power:mental_barrier",
+      "discipline:clairsentience"
+    ],
+    "dropHpToNegativeOneOnFailedSave": false,
+    "halvesIncomingMagicOrPsionicDamage": false,
+    "xpCost": 0,
+    "allowExtraXpSpend": false,
+    "restoresSpentXp": false,
+    "augmentation": {
+      "ppPerStep": 1,
+      "damageDicePerStep": 0,
+      "damageFlatPerStep": 0,
+      "healDicePerStep": 0,
+      "modifierValuePerStep": 0,
+      "durationRoundsPerStep": 1,
+      "saveDcBonusPerStep": 0,
+      "grantedPrPerStep": 0,
+      "xpCostPerStep": 0,
+      "summaryText": "You can augment this power in one or both of the following ways. 1. If you spend 4 additional power points, the deflection bonus to Armor Class increases by 1. 2. For every additional power point you spend, this power’s "
+    },
+    "immediateReaction": {
+      "triggerWindows": [
+        "on_incoming_psionic_or_spell"
+      ],
+      "saveBonusBase": 4,
+      "bonusType": "deflection",
+      "grantedPrBase": 0,
+      "grantedPrBonus": 0,
+      "halvesIncomingMagicOrPsionicDamage": false,
+      "durationRounds": 1
+    },
+    "effectUnits": [],
+    "description": "You project a field of improbability around yourself, creating a fleeting protective shell. You gain a +4 deflection bonus to Armor Class. You can manifest this power instantly, quickly enough to gain its benefits in an emergency. Manifesting the power is an immediate action. You can use this power even when it’s not y..."
+  }
+}

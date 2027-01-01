@@ -1,0 +1,37 @@
+{
+  "truevenom_weapon": {
+    "id": "truevenom_weapon",
+    "name": "Truevenom Weapon",
+    "sourceOrigin": "non_srd",
+    "discipline": "psychometabolism",
+    "subdiscipline": "creation",
+    "level": 4,
+    "levelByClass": {
+      "psychic_warrior": 4
+    },
+    "basePpCost": 7,
+    "manifestingTime": "standard",
+    "rangeType": "touch",
+    "areaShape": "single",
+    "targetScope": "creature",
+    "descriptors": [],
+    "saveType": "none",
+    "saveEffect": "none",
+    "allowsPowerResistance": false,
+    "scalingAbility": "wis",
+    "baseDamageDiceCount": 0,
+    "damageDieSides": 6,
+    "baseHealDiceCount": 0,
+    "healDieSides": 12,
+    "appliesStatusId": "poisoned",
+    "baseDurationRounds": 1,
+    "durationPerMlRounds": 0,
+    "modifiers": [],
+    "grantedTags": [
+      "psionic_discipline:psychometabolism",
+      "psionic_subdiscipline:creation",
+      "combat:poison_weapon"
+    ],
+    "description": "As [truevenom](#truevenom), except your weapon gains the poison coating as long as it remains in your grip, until the effect is discharged, or until the duration expires, whichever occurs first."
+  }
+}

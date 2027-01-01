@@ -1,0 +1,56 @@
+{
+  "mindfire": {
+    "id": "mindfire",
+    "name": "Mindfire",
+    "sourceOrigin": "non_srd",
+    "discipline": "psychometabolism",
+    "level": 3,
+    "levelByClass": {
+      "psion": 3,
+      "wilder": 3
+    },
+    "basePpCost": 5,
+    "manifestingTime": "standard",
+    "rangeType": "touch",
+    "areaShape": "single",
+    "targetScope": "hostile",
+    "descriptors": [],
+    "saveType": "fort",
+    "saveEffect": "negates",
+    "saveModifierBonus": 0,
+    "allowsPowerResistance": true,
+    "scalingAbility": "int",
+    "damageDice": "1d4",
+    "damageType": "fire",
+    "baseDamageDiceCount": 1,
+    "damageDieSides": 4,
+    "baseHealDiceCount": 0,
+    "healDieSides": 12,
+    "baseDurationRounds": 0,
+    "durationPerMlRounds": 0,
+    "modifiers": [],
+    "grantedTags": [
+      "power:mindfire",
+      "discipline:psychometabolism"
+    ],
+    "dropHpToNegativeOneOnFailedSave": false,
+    "halvesIncomingMagicOrPsionicDamage": false,
+    "xpCost": 0,
+    "allowExtraXpSpend": false,
+    "restoresSpentXp": false,
+    "augmentation": {
+      "ppPerStep": 3,
+      "damageDicePerStep": 0,
+      "damageFlatPerStep": 0,
+      "healDicePerStep": 0,
+      "modifierValuePerStep": 0,
+      "durationRoundsPerStep": 0,
+      "saveDcBonusPerStep": 0,
+      "grantedPrPerStep": 0,
+      "xpCostPerStep": 0,
+      "summaryText": "For every 3 additional power points you spend, the disease deals 1 additional point of Intelligence damage, and the save DC (for the power and the disease) increases by 1."
+    },
+    "effectUnits": [],
+    "description": "A gust of warm air wafts the odor of sickness and death across the area. If the target fails her saving throw, she contracts mindfire. The disease has no incubation period; the victim immediately takes 1d4 points of Intelligence damage. Each day thereafter, the victim must succeed on a Fortitude saving throw (DC equal"
+  }
+}

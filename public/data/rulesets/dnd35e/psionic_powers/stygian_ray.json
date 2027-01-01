@@ -1,0 +1,46 @@
+{
+  "stygian_ray": {
+    "id": "stygian_ray",
+    "name": "Stygian Ray",
+    "sourceOrigin": "non_srd",
+    "discipline": "psychometabolism",
+    "level": 2,
+    "levelByClass": {
+      "death": 2,
+      "psion": 2,
+      "wilder": 2
+    },
+    "basePpCost": 3,
+    "manifestingTime": "standard",
+    "rangeType": "close",
+    "areaShape": "single",
+    "targetScope": "ally",
+    "descriptors": [],
+    "saveType": "none",
+    "saveEffect": "none",
+    "allowsPowerResistance": true,
+    "scalingAbility": "int",
+    "baseDamageDiceCount": 0,
+    "damageDieSides": 6,
+    "baseHealDiceCount": 0,
+    "healDieSides": 12,
+    "appliesStatusId": "stunned",
+    "baseDurationRounds": 1,
+    "durationPerMlRounds": 0,
+    "modifiers": [],
+    "grantedTags": [
+      "psionic_discipline:psychometabolism",
+      "effect:negative_energy",
+      "plane:negative_energy"
+    ],
+    "effectUnits": [
+      {
+        "unitId": "stygian_ray_energy_drain",
+        "type": "energy_drain",
+        "targetRole": "primary_target",
+        "negativeLevelsFormula": "1d4"
+      }
+    ],
+    "description": "You form a momentary link between yourself and the Negative Energy Plane, allowing you to release a black ray that suppresses the life force of any living creature it strikes. You must make a ranged touch attack to hit."
+  }
+}

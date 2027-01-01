@@ -1,0 +1,39 @@
+{
+  "hungry_touch": {
+    "id": "hungry_touch",
+    "name": "Hungry Touch",
+    "sourceOrigin": "non_srd",
+    "discipline": "psychometabolism",
+    "level": 1,
+    "levelByClass": {
+      "consumption": 1
+    },
+    "basePpCost": 1,
+    "manifestingTime": "standard",
+    "rangeType": "touch",
+    "areaShape": "single",
+    "targetScope": "hostile",
+    "descriptors": [],
+    "saveType": "will",
+    "saveEffect": "half",
+    "allowsPowerResistance": true,
+    "scalingAbility": "cha",
+    "damageDice": "3d6",
+    "damageType": "negative",
+    "baseDamageDiceCount": 3,
+    "damageDieSides": 6,
+    "baseDurationRounds": 0,
+    "durationPerMlRounds": 0,
+    "modifiers": [],
+    "grantedTags": [
+      "hungry_touch_active",
+      "effect:pp_drain"
+    ],
+    "augmentation": {
+      "ppPerStep": 2,
+      "summaryText": "For every 2 additional power points you spend, the power deals an additional 1d6 points of damage, and the power's save DC increases by 1.",
+      "saveDcBonusPerStep": 1
+    },
+    "description": "On a successful touch attack, you deal 1d6 points of damage to the target creature and gain temporary hit points equal to the amount of damage dealt. The target can attempt a Fortitude save to take half damage and negate your hit point gain."
+  }
+}

@@ -1,0 +1,216 @@
+{
+  "pyrokineticist": {
+    "id": "pyrokineticist",
+    "name": "Pyrokineticist",
+    "sourceOrigin": "srd",
+    "isPrestige": true,
+    "maxLevel": 10,
+    "hitDieSides": 8,
+    "skillPointsPerLevel": 2,
+    "grantsLiteracy": true,
+    "classSkills": [
+      "climb",
+      "concentration",
+      "craft",
+      "intimidate",
+      "jump",
+      "knowledge_psionics",
+      "psicraft"
+    ],
+    "castingMode": "none",
+    "castingTradition": "none",
+    "prerequisites": {
+      "type": "and",
+      "children": [
+        { "type": "min_skill_ranks", "skillId": "concentration", "minRanks": 8 },
+        { "type": "min_skill_ranks", "skillId": "knowledge_psionics", "minRanks": 2 },
+        { "type": "is_psionic_creature" }
+      ]
+    },
+    "manifestedWeaponProfile": {
+      "id": "fire_lash",
+      "name": "Fire Lash",
+      "formActionCost": "move",
+      "psychicStrikeActionCost": "move",
+      "defaultFormId": "fire_lash",
+      "forms": [
+        {
+          "formId": "fire_lash",
+          "name": "Fire Lash",
+          "damageDice": "1d8",
+          "damageType": "fire",
+          "critThreatMin": 20,
+          "critMultiplier": 2,
+          "isLight": false,
+          "allowsDualWieldRuleKey": false
+        }
+      ],
+      "enhancementByClassLevel": { "1": 0, "5": 1, "9": 2 },
+      "psychicStrikeDiceByClassLevel": { "1": 0 }
+    },
+    "featureDetails": {
+      "pk_fire_lash": {
+        "id": "pk_fire_lash",
+        "name": "Fire Lash (Ps)",
+        "category": "sp",
+        "usageMode": "activated",
+        "description": "Manifest a 15-foot whip of pure flame that deals 1d8 fire damage on a ranged touch attack (XPH p. 151).",
+        "resourcePool": {
+          "poolId": "pyro_fire_lash",
+          "maxBase": 1,
+          "refreshCycle": "round",
+          "actionCost": "move",
+          "unlimitedUses": true,
+          "poolTags": ["psionic", "fire"],
+          "poolAction": {
+            "kind": "manifest_weapon_action",
+            "subAction": "materialize",
+            "formId": "fire_lash"
+          }
+        }
+      },
+      "pk_hand_afire": {
+        "id": "pk_hand_afire",
+        "name": "Hand Afire (Ps)",
+        "category": "sp",
+        "description": "Wreathe your hands in flame, dealing +2d6 fire damage with unarmed strikes.",
+        "modifiers": [
+          { "id": "pk_hand_afire_dmg", "target": "bonus_damage_fire", "value": 7, "type": "untyped", "condition": { "effectTagsAny": ["weapon:unarmed"] } }
+        ],
+        "grantedTags": ["feature:hand_afire"]
+      },
+      "pk_fire_adaptation": {
+        "id": "pk_fire_adaptation",
+        "name": "Fire Adaptation (Ex)",
+        "category": "ex",
+        "description": "Gain +4 bonus on saves against fire effects and resistance to fire 10 (increases to fire resistance 20 at 7th level).",
+        "modifiers": [
+          {
+            "id": "pk_fire_adapt_save",
+            "target": "save:all",
+            "value": 4,
+            "type": "untyped",
+            "condition": { "effectTagsAny": ["descriptor:fire", "damage:fire"] }
+          },
+          {
+            "id": "pk_fire_adapt_res",
+            "target": "energy_resistance:fire",
+            "value": 0,
+            "valueFormula": {
+              "kind": "level_matrix",
+              "source": "class_level",
+              "sourceId": "pyrokineticist",
+              "valuesByLevel": { "2": 10, "3": 10, "4": 10, "5": 10, "6": 10, "7": 20, "8": 20, "9": 20, "10": 20 },
+              "defaultValue": 0
+            },
+            "type": "untyped"
+          }
+        ]
+      },
+      "pk_bolt_of_fire": {
+        "id": "pk_bolt_of_fire",
+        "name": "Bolt of Fire (Ps)",
+        "category": "sp",
+        "usageMode": "activated",
+        "description": "Hurl a searing bolt of flame at a target within 60 ft as a ranged touch attack (1d6 fire damage per class level).",
+        "resourcePool": {
+          "poolId": "pyro_bolt_of_fire",
+          "maxBase": 1,
+          "refreshCycle": "round",
+          "actionCost": "standard",
+          "unlimitedUses": true,
+          "poolTags": ["psionic", "fire"],
+          "poolAction": {
+            "kind": "ranged_touch_ray",
+            "rangeFt": 60,
+            "dicePerTwoHd": 1,
+            "maxDice": 10,
+            "dieSides": 6,
+            "damageType": "fire"
+          }
+        }
+      },
+      "pk_weapon_afire": {
+        "id": "pk_weapon_afire",
+        "name": "Weapon Afire (Ps)",
+        "category": "sp",
+        "description": "Any weapon you wield gains the flaming burst property (+1d6 fire damage on hits).",
+        "grantedTags": ["feature:weapon_afire"],
+        "modifiers": [
+          { "id": "pk_weapon_afire_dmg", "target": "bonus_damage_fire", "value": 4, "type": "untyped" }
+        ]
+      },
+      "pk_nimbus": {
+        "id": "pk_nimbus",
+        "name": "Nimbus (Ps)",
+        "category": "sp",
+        "usageMode": "activated",
+        "description": "Sheathe yourself in roaring flames for 10 rounds, granting +4 Charisma, +2 deflection AC, and damaging adjacent foes.",
+        "resourcePool": {
+          "poolId": "pyro_nimbus",
+          "maxBase": 3,
+          "refreshCycle": "rest_8h",
+          "actionCost": "standard",
+          "poolTags": ["psionic", "fire"],
+          "poolAction": {
+            "kind": "status_buff",
+            "statusId": "pyro_nimbus_active",
+            "durationRounds": 10,
+            "modifiers": [
+              { "id": "pk_nimbus_cha", "target": "ability:cha", "value": 4, "type": "enhancement" },
+              { "id": "pk_nimbus_ac", "target": "ac", "value": 2, "type": "deflection" }
+            ],
+            "grantedTags": ["aura:fire_shield_warm"]
+          }
+        },
+        "passiveAura": {
+          "auraId": "pyro_nimbus_aura",
+          "radiusFt": 5,
+          "includeSelf": false,
+          "recipientScope": "enemies",
+          "sourceCondition": { "selfTagsAny": ["aura:fire_shield_warm"] },
+          "modifiers": [
+            { "id": "pk_nimbus_burn", "target": "ongoing_fire_damage", "value": 7, "type": "untyped" }
+          ]
+        }
+      },
+      "pk_conflagration": {
+        "id": "pk_conflagration",
+        "name": "Conflagration (Ps)",
+        "category": "sp",
+        "usageMode": "activated",
+        "description": "1/day unleash a massive burst of flame in a 30-ft radius dealing 15d6 fire damage (Reflex half).",
+        "resourcePool": {
+          "poolId": "pyro_conflagration",
+          "maxBase": 1,
+          "refreshCycle": "rest_8h",
+          "actionCost": "standard",
+          "poolTags": ["psionic", "fire"],
+          "poolAction": {
+            "kind": "aoe_damage_burst",
+            "rangeFt": 30,
+            "fixedDamageDice": "15d6",
+            "damageType": "fire",
+            "saveType": "ref",
+            "saveDcFormula": "10_plus_level_plus_ability",
+            "saveAbility": "cha",
+            "saveHalfDamage": true,
+            "excludeAllies": true
+          }
+        }
+      }
+    },
+    "progression": [
+      { "level": 1, "bab": 0, "fortSave": 2, "refSave": 2, "willSave": 0, "features": ["pk_fire_lash"] },
+      { "level": 2, "bab": 1, "fortSave": 3, "refSave": 3, "willSave": 0, "features": ["pk_hand_afire", "pk_fire_adaptation"] },
+      { "level": 3, "bab": 2, "fortSave": 3, "refSave": 3, "willSave": 1, "features": ["pk_bolt_of_fire"] },
+      { "level": 4, "bab": 3, "fortSave": 4, "refSave": 4, "willSave": 1, "features": ["pk_weapon_afire"] },
+      { "level": 5, "bab": 3, "fortSave": 4, "refSave": 4, "willSave": 1, "features": ["pk_nimbus"] },
+      { "level": 6, "bab": 4, "fortSave": 5, "refSave": 5, "willSave": 2, "features": [] },
+      { "level": 7, "bab": 5, "fortSave": 5, "refSave": 5, "willSave": 2, "features": [] },
+      { "level": 8, "bab": 6, "fortSave": 6, "refSave": 6, "willSave": 2, "features": [] },
+      { "level": 9, "bab": 6, "fortSave": 6, "refSave": 6, "willSave": 3, "features": [] },
+      { "level": 10, "bab": 7, "fortSave": 7, "refSave": 7, "willSave": 3, "features": ["pk_conflagration"] }
+    ]
+  }
+}

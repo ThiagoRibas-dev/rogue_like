@@ -1,0 +1,31 @@
+{
+  "fabricate_greater_psionic": {
+    "id": "fabricate_greater_psionic",
+    "name": "Fabricate, Greater Psionic",
+    "sourceOrigin": "srd",
+    "discipline": "metacreativity",
+    "subdiscipline": "creation",
+    "level": 6,
+    "levelByClass": {
+      "shaper": 6
+    },
+    "basePpCost": 11,
+    "manifestingTime": "standard",
+    "rangeType": "close",
+    "areaShape": "single",
+    "targetScope": "creature",
+    "descriptors": [],
+    "saveType": "none",
+    "saveEffect": "none",
+    "allowsPowerResistance": false,
+    "scalingAbility": "int",
+    "baseDurationRounds": 0,
+    "durationPerMlRounds": 0,
+    "modifiers": [],
+    "grantedTags": [
+      "effect:fabricate_greater",
+      "utility:instant_crafting"
+    ],
+    "description": "As psionic fabricate, except ten times as much material is affected by the power."
+  }
+}

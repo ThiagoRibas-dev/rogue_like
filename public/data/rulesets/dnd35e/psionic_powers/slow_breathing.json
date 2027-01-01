@@ -1,0 +1,43 @@
+{
+  "slow_breathing": {
+    "id": "slow_breathing",
+    "name": "Slow Breathing",
+    "sourceOrigin": "non_srd",
+    "discipline": "psychometabolism",
+    "level": 1,
+    "levelByClass": {
+      "psion": 1,
+      "wilder": 1,
+      "psychic_warrior": 1
+    },
+    "basePpCost": 1,
+    "manifestingTime": "standard",
+    "rangeType": "personal",
+    "areaShape": "single",
+    "targetScope": "self",
+    "descriptors": [],
+    "saveType": "none",
+    "saveEffect": "none",
+    "allowsPowerResistance": false,
+    "scalingAbility": "int",
+    "baseDamageDiceCount": 0,
+    "damageDieSides": 6,
+    "baseHealDiceCount": 0,
+    "healDieSides": 12,
+    "baseDurationRounds": 0,
+    "durationPerMlRounds": 600,
+    "modifiers": [
+      {
+        "id": "slow_breathing_all_saves",
+        "target": "all_saves",
+        "value": 4,
+        "type": "competence"
+      }
+    ],
+    "grantedTags": [
+      "psionic_discipline:psychometabolism",
+      "survival:slow_breathing"
+    ],
+    "description": "You reduce the need for oxygen in your body, increasing your ability to become acclimated to the thin air of high altitude. You gain a +4 competence bonus on saving throws against altitude sickness (see page 90 of the Dungeon Master’s Guide)."
+  }
+}

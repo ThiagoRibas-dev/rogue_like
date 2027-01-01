@@ -7,7 +7,9 @@ import {
 } from './base_system.types.ts';
 import {
   DnD35DeclarativeModifierSchema,
+  DnD35EffectBundleSchema,
   DnD35EffectLifecycleDescriptorSchema,
+  DnD35PassiveAuraSchema,
   DnD35PlanarTransitDescriptorSchema,
   DnD35WishLikeDescriptorSchema
 } from './effect_system.types.ts';
@@ -62,6 +64,7 @@ export const DnD35PsionicPowerDefinitionSchema = z.object({
   discipline: DnD35PsionicDisciplineSchema,
   subdiscipline: z.string().optional(),
   level: z.number().int().min(1).max(9),
+  levelByClass: z.record(z.string(), z.number().int().min(1).max(9)).default({}),
   basePpCost: z.number().int().positive(),
   manifestingTime: DnD35ActiveActionCostSchema.default('standard'),
   rangeType: z.enum(['personal', 'touch', 'close', 'medium', 'long', 'fixed_ft', 'unlimited']).default('close'),
@@ -147,3 +150,31 @@ export const DnD35PlaUnlockEntrySchema = z.object({
   scalingAbility: z.enum(['str', 'dex', 'con', 'int', 'wis', 'cha']).default('cha')
 });
 export type DnD35PlaUnlockEntry = z.infer<typeof DnD35PlaUnlockEntrySchema>;
+
+/** Declarative Psionic manifesting profile attached to a psionic base class (`classes/<id>.json`). */
+export const DnD35PsionicClassProfileSchema = z.object({
+  manifesterListId: z.string().min(1),
+  governingAbility: z.enum(['int', 'wis', 'cha']),
+  powerPointsByClassLevel: z.record(z.string(), z.number().int().nonnegative()).default({}),
+  powersKnownByClassLevel: z.record(z.string(), z.number().int().nonnegative()).default({}),
+  maxPowerLevelByClassLevel: z.record(z.string(), z.number().int().min(0).max(9)).default({}),
+  bonusPowerPointsFromAbility: z.boolean().default(true),
+  specialtyDisciplines: z.array(DnD35PsionicDisciplineSchema).default([]),
+  usesMantles: z.boolean().default(false)
+});
+export type DnD35PsionicClassProfile = z.infer<typeof DnD35PsionicClassProfileSchema>;
+
+/** Zod schema for a self-contained Complete Psionic Mantle definition (`mantles/<id>.json`). */
+export const DnD35PsionicMantleDefinitionSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  sourceOrigin: ContentSourceOriginSchema.default('non_srd'),
+  description: z.string(),
+  grantedPowerDescription: z.string(),
+  grantedPowerBundle: DnD35EffectBundleSchema.optional(),
+  passiveAura: DnD35PassiveAuraSchema.optional(),
+  classSkillsAdded: z.array(z.string()).default([]),
+  grantedTags: z.array(z.string()).default([]),
+  powersByLevel: z.record(z.string(), z.array(z.string())).default({})
+});
+export type DnD35PsionicMantleDefinition = z.infer<typeof DnD35PsionicMantleDefinitionSchema>;

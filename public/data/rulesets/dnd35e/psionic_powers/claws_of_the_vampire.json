@@ -1,0 +1,42 @@
+{
+  "claws_of_the_vampire": {
+    "id": "claws_of_the_vampire",
+    "name": "Claws of the Vampire",
+    "sourceOrigin": "srd",
+    "discipline": "psychometabolism",
+    "level": 3,
+    "levelByClass": {
+      "psychic_warrior": 3
+    },
+    "basePpCost": 5,
+    "manifestingTime": "standard",
+    "rangeType": "personal",
+    "areaShape": "single",
+    "targetScope": "self",
+    "descriptors": [],
+    "saveType": "none",
+    "saveEffect": "none",
+    "saveModifierBonus": 0,
+    "allowsPowerResistance": false,
+    "scalingAbility": "wis",
+    "baseDamageDiceCount": 0,
+    "damageDieSides": 6,
+    "baseHealDiceCount": 0,
+    "healDieSides": 12,
+    "baseDurationRounds": 0,
+    "durationPerMlRounds": 1,
+    "modifiers": [],
+    "grantedTags": [
+      "discipline:psychometabolism",
+      "natural_armament",
+      "psychic_link"
+    ],
+    "dropHpToNegativeOneOnFailedSave": false,
+    "halvesIncomingMagicOrPsionicDamage": false,
+    "xpCost": 0,
+    "allowExtraXpSpend": false,
+    "restoresSpentXp": false,
+    "effectUnits": [],
+    "description": "If you have a claw attack (either from an actual natural weapon or from an effect such as claws of the beast), you can use this power to change the nature of that weapon."
+  }
+}

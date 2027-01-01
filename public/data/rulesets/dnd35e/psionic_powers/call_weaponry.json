@@ -1,0 +1,57 @@
+{
+  "call_weaponry": {
+    "id": "call_weaponry",
+    "name": "Call Weaponry",
+    "sourceOrigin": "srd",
+    "discipline": "psychoportation",
+    "subdiscipline": "teleportation",
+    "level": 1,
+    "levelByClass": {
+      "psychic_warrior": 1
+    },
+    "basePpCost": 1,
+    "manifestingTime": "standard",
+    "rangeType": "fixed_ft",
+    "rangeFt": 0,
+    "areaShape": "single",
+    "targetScope": "creature",
+    "descriptors": [],
+    "saveType": "none",
+    "saveEffect": "none",
+    "saveModifierBonus": 0,
+    "allowsPowerResistance": false,
+    "scalingAbility": "wis",
+    "baseDamageDiceCount": 0,
+    "damageDieSides": 6,
+    "baseHealDiceCount": 0,
+    "healDieSides": 12,
+    "baseDurationRounds": 0,
+    "durationPerMlRounds": 10,
+    "modifiers": [],
+    "grantedTags": [
+      "discipline:psychoportation",
+      "teleportation",
+      "natural_armament",
+      "damage_reduction"
+    ],
+    "dropHpToNegativeOneOnFailedSave": false,
+    "halvesIncomingMagicOrPsionicDamage": false,
+    "xpCost": 0,
+    "allowExtraXpSpend": false,
+    "restoresSpentXp": false,
+    "augmentation": {
+      "ppPerStep": 4,
+      "damageDicePerStep": 0,
+      "damageFlatPerStep": 0,
+      "healDicePerStep": 0,
+      "modifierValuePerStep": 0,
+      "durationRoundsPerStep": 0,
+      "saveDcBonusPerStep": 0,
+      "grantedPrPerStep": 0,
+      "xpCostPerStep": 0,
+      "summaryText": "For every 4 additional power points you spend, this power improves the weapon’s enhancement bonus on attack rolls and damage rolls by 1."
+    },
+    "effectUnits": [],
+    "description": "You call a weapon “from thin air” into your waiting hand (actually, it is a real weapon hailing from another location in space and time)."
+  }
+}

@@ -1,0 +1,55 @@
+{
+  "concussive_detonation": {
+    "id": "concussive_detonation",
+    "name": "CONCUSSIVE DETONATION",
+    "sourceOrigin": "non_srd",
+    "discipline": "psychokinesis",
+    "level": 1,
+    "levelByClass": {},
+    "basePpCost": 11,
+    "manifestingTime": "standard",
+    "rangeType": "medium",
+    "areaShape": "burst_self",
+    "areaRadiusFt": 20,
+    "targetScope": "area_all",
+    "descriptors": [
+      "force"
+    ],
+    "saveType": "ref",
+    "saveEffect": "half",
+    "saveModifierBonus": 0,
+    "allowsPowerResistance": true,
+    "scalingAbility": "cha",
+    "damageType": "force",
+    "baseDamageDiceCount": 6,
+    "damageDieSides": 6,
+    "baseHealDiceCount": 0,
+    "healDieSides": 12,
+    "baseDurationRounds": 1,
+    "durationPerMlRounds": 0,
+    "modifiers": [],
+    "grantedTags": [
+      "discipline:psychokinesis",
+      "descriptor:force"
+    ],
+    "dropHpToNegativeOneOnFailedSave": false,
+    "halvesIncomingMagicOrPsionicDamage": false,
+    "xpCost": 0,
+    "allowExtraXpSpend": false,
+    "restoresSpentXp": false,
+    "augmentation": {
+      "ppPerStep": 1,
+      "damageDicePerStep": 0,
+      "damageFlatPerStep": 0,
+      "healDicePerStep": 0,
+      "modifierValuePerStep": 0,
+      "durationRoundsPerStep": 0,
+      "saveDcBonusPerStep": 1,
+      "grantedPrPerStep": 0,
+      "xpCostPerStep": 0,
+      "summaryText": "For every additional power point you spend, the detonation deals an additional 1d6 points of damage. For every additional 2d6 points of damage, the powers save DC increases by 1."
+    },
+    "effectUnits": [],
+    "description": "A loud, echoing boom accompanies the burst of force you create. You create a massive burst of telekinetic force that deals 6d6 points of force damage to all creatures and unattended objects in its area."
+  }
+}

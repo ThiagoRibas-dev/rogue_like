@@ -1,0 +1,43 @@
+{
+  "sensitivity_to_psychic_impressions": {
+    "id": "sensitivity_to_psychic_impressions",
+    "name": "Sensitivity to Psychic Impressions",
+    "sourceOrigin": "non_srd",
+    "discipline": "clairsentience",
+    "level": 2,
+    "levelByClass": {
+      "seer": 2
+    },
+    "basePpCost": 3,
+    "manifestingTime": "full_round",
+    "rangeType": "close",
+    "areaShape": "burst_self",
+    "areaRadiusFt": 20,
+    "targetScope": "area_all",
+    "descriptors": [],
+    "saveType": "none",
+    "saveEffect": "none",
+    "allowsPowerResistance": false,
+    "scalingAbility": "int",
+    "baseDamageDiceCount": 0,
+    "damageDieSides": 6,
+    "baseHealDiceCount": 0,
+    "healDieSides": 12,
+    "baseDurationRounds": 0,
+    "durationPerMlRounds": 100,
+    "modifiers": [],
+    "grantedTags": [
+      "psionic_discipline:clairsentience",
+      "divination:scry_or_query"
+    ],
+    "effectUnits": [
+      {
+        "unitId": "sensitivity_to_psychic_impressions_query",
+        "type": "information_query",
+        "targetRole": "primary_target",
+        "queryKind": "creature_lore"
+      }
+    ],
+    "description": "You gain historical vision in a given location. Rooms, streets, tunnels, and other discrete locations accumulate psychic impressions left by powerful emotions experienced in a given area. These impressions offer you a picture of the location’s past."
+  }
+}

@@ -1,0 +1,31 @@
+{
+  "ethereal_jaunt_psionic": {
+    "id": "ethereal_jaunt_psionic",
+    "name": "Ethereal Jaunt, Psionic",
+    "sourceOrigin": "srd",
+    "discipline": "psychoportation",
+    "level": 7,
+    "levelByClass": {
+      "nomad": 7
+    },
+    "basePpCost": 13,
+    "manifestingTime": "standard",
+    "rangeType": "personal",
+    "areaShape": "single",
+    "targetScope": "self",
+    "descriptors": [],
+    "saveType": "none",
+    "saveEffect": "none",
+    "allowsPowerResistance": false,
+    "scalingAbility": "int",
+    "baseDurationRounds": 0,
+    "durationPerMlRounds": 1,
+    "modifiers": [],
+    "grantedTags": [
+      "ethereal_jaunt_active",
+      "status:ethereal",
+      "planar:ethereal"
+    ],
+    "description": "As the ethereal jaunt spell, except as noted here."
+  }
+}

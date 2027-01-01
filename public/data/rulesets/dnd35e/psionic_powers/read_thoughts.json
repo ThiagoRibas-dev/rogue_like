@@ -1,0 +1,48 @@
+{
+  "read_thoughts": {
+    "id": "read_thoughts",
+    "name": "Read Thoughts",
+    "sourceOrigin": "non_srd",
+    "discipline": "telepathy",
+    "level": 2,
+    "levelByClass": {
+      "telepath": 2
+    },
+    "basePpCost": 3,
+    "manifestingTime": "standard",
+    "rangeType": "fixed_ft",
+    "rangeFt": 60,
+    "areaShape": "cone",
+    "areaRadiusFt": 30,
+    "targetScope": "area_enemies",
+    "descriptors": [
+      "mind_affecting"
+    ],
+    "saveType": "will",
+    "saveEffect": "negates",
+    "allowsPowerResistance": false,
+    "scalingAbility": "int",
+    "baseDamageDiceCount": 0,
+    "damageDieSides": 6,
+    "baseHealDiceCount": 0,
+    "healDieSides": 12,
+    "appliesStatusId": "stunned",
+    "baseDurationRounds": 0,
+    "durationPerMlRounds": 10,
+    "modifiers": [],
+    "grantedTags": [
+      "psionic_discipline:telepathy",
+      "descriptor:mind_affecting",
+      "divination:scry_or_query"
+    ],
+    "effectUnits": [
+      {
+        "unitId": "read_thoughts_query",
+        "type": "information_query",
+        "targetRole": "primary_target",
+        "queryKind": "surface_thoughts"
+      }
+    ],
+    "description": "You know the surface thoughts of the mind of any creature in the area that fails a Will save. A target that succeeds on its save is not affected by this manifestation of the power, even if it leaves the area and then reenters the area before the duration expires."
+  }
+}

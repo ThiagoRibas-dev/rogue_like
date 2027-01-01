@@ -1,0 +1,41 @@
+{
+  "extend_reach": {
+    "id": "extend_reach",
+    "name": "Extend Reach",
+    "sourceOrigin": "non_srd",
+    "discipline": "psychokinesis",
+    "level": 2,
+    "levelByClass": {
+      "lurk": 2,
+      "psychic_warrior": 2
+    },
+    "basePpCost": 3,
+    "manifestingTime": "swift",
+    "rangeType": "touch",
+    "areaShape": "single",
+    "targetScope": "self",
+    "descriptors": [],
+    "saveType": "none",
+    "saveEffect": "none",
+    "allowsPowerResistance": true,
+    "scalingAbility": "int",
+    "baseDurationRounds": 1,
+    "durationPerMlRounds": 0,
+    "modifiers": [
+      {
+        "id": "extend_reach_ft",
+        "target": "reach",
+        "value": 5,
+        "type": "untyped"
+      }
+    ],
+    "grantedTags": [
+      "extend_reach_active"
+    ],
+    "augmentation": {
+      "ppPerStep": 1,
+      "summaryText": "For every additional power point you spend, the duration increases by 1 round."
+    },
+    "description": "You cause a telekinetic extension to form as you strike with your weapon, granting you greater reach in combat. When you manifest this power, your weapon becomes a reach weapon, extending its reach by 5 feet."
+  }
+}

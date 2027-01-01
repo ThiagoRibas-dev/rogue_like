@@ -1,0 +1,56 @@
+{
+  "light_burst": {
+    "id": "light_burst",
+    "name": "Light Burst",
+    "sourceOrigin": "non_srd",
+    "discipline": "psychokinesis",
+    "level": 8,
+    "levelByClass": {
+      "light_and_darkness": 8
+    },
+    "basePpCost": 15,
+    "manifestingTime": "standard",
+    "rangeType": "long",
+    "areaShape": "burst_self",
+    "areaRadiusFt": 80,
+    "targetScope": "area_enemies",
+    "descriptors": [],
+    "saveType": "ref",
+    "saveEffect": "partial",
+    "saveModifierBonus": 0,
+    "allowsPowerResistance": true,
+    "scalingAbility": "int",
+    "damageDice": "15d6",
+    "damageType": "untyped",
+    "baseDamageDiceCount": 15,
+    "damageDieSides": 6,
+    "baseHealDiceCount": 0,
+    "healDieSides": 12,
+    "baseDurationRounds": 0,
+    "durationPerMlRounds": 0,
+    "modifiers": [],
+    "grantedTags": [
+      "power:light_burst",
+      "discipline:psychokinesis"
+    ],
+    "dropHpToNegativeOneOnFailedSave": false,
+    "halvesIncomingMagicOrPsionicDamage": false,
+    "xpCost": 0,
+    "allowExtraXpSpend": false,
+    "restoresSpentXp": false,
+    "augmentation": {
+      "ppPerStep": 1,
+      "damageDicePerStep": 1,
+      "damageFlatPerStep": 0,
+      "healDicePerStep": 0,
+      "modifierValuePerStep": 0,
+      "durationRoundsPerStep": 0,
+      "saveDcBonusPerStep": 1,
+      "grantedPrPerStep": 0,
+      "xpCostPerStep": 0,
+      "summaryText": "For every additional power point you spend, the power deals an additional 1d6 points of damage. For each additional 2d6 points of damage, the power’s save DC increases by 1."
+    },
+    "effectUnits": [],
+    "description": "You point and a bright flash of light fills the area you indicate. As sunburst (PH 289), except as noted here. Light burst deals 15d6 points of damage to undead creatures."
+  }
+}

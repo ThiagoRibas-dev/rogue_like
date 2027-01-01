@@ -1,0 +1,44 @@
+{
+  "dismiss_ectoplasm": {
+    "id": "dismiss_ectoplasm",
+    "name": "Dismiss Ectoplasm",
+    "sourceOrigin": "srd",
+    "discipline": "metacreativity",
+    "level": 3,
+    "levelByClass": {
+      "psion": 3,
+      "wilder": 3
+    },
+    "basePpCost": 5,
+    "manifestingTime": "standard",
+    "rangeType": "medium",
+    "areaShape": "burst_self",
+    "areaRadiusFt": 30,
+    "targetScope": "area_all",
+    "descriptors": [],
+    "saveType": "will",
+    "saveEffect": "negates",
+    "saveModifierBonus": 0,
+    "allowsPowerResistance": false,
+    "scalingAbility": "int",
+    "baseDamageDiceCount": 0,
+    "damageDieSides": 6,
+    "baseHealDiceCount": 0,
+    "healDieSides": 12,
+    "baseDurationRounds": 1,
+    "durationPerMlRounds": 0,
+    "modifiers": [],
+    "grantedTags": [
+      "discipline:metacreativity",
+      "summon",
+      "counter_magic"
+    ],
+    "dropHpToNegativeOneOnFailedSave": false,
+    "halvesIncomingMagicOrPsionicDamage": false,
+    "xpCost": 0,
+    "allowExtraXpSpend": false,
+    "restoresSpentXp": false,
+    "effectUnits": [],
+    "description": "You dismiss creatures, objects, or effects composed of ectoplasm, such as astral constructs or the ectoplasmic cocoon power, or that were formerly composed of ectoplasm, such as items created by metacreativity (creation) powers."
+  }
+}

@@ -1,0 +1,41 @@
+{
+  "energy_manipulation": {
+    "id": "energy_manipulation",
+    "name": "Energy Manipulation",
+    "sourceOrigin": "non_srd",
+    "discipline": "psychokinesis",
+    "level": 5,
+    "levelByClass": {
+      "energy": 5
+    },
+    "basePpCost": 9,
+    "manifestingTime": "standard",
+    "rangeType": "close",
+    "areaShape": "single",
+    "targetScope": "self",
+    "descriptors": [],
+    "saveType": "none",
+    "saveEffect": "none",
+    "allowsPowerResistance": true,
+    "scalingAbility": "cha",
+    "baseDurationRounds": 1,
+    "durationPerMlRounds": 0,
+    "modifiers": [
+      {
+        "id": "em_resist",
+        "target": "resist:fire",
+        "value": 10,
+        "type": "untyped"
+      }
+    ],
+    "grantedTags": [
+      "effect:variable_energy",
+      "effect:energy_manipulation"
+    ],
+    "augmentation": {
+      "ppPerStep": 6,
+      "summaryText": "If you spend 6 additional power points, you can manifest and trigger this ability as an immediate action instead of as a standard action (thus eliminating the need to manifest the power and use it within the following round)."
+    },
+    "description": "You can manipulate an existing source of energy or an ally's ability to deal energy damage (cold, fire, electricity, or sonic). Once you have manifested this power, you can trigger the powers effect as an immediate action at any point during its duration."
+  }
+}

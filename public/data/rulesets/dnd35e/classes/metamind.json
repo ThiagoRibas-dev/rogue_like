@@ -1,0 +1,121 @@
+{
+  "metamind": {
+    "id": "metamind",
+    "name": "Metamind",
+    "sourceOrigin": "srd",
+    "isPrestige": true,
+    "maxLevel": 10,
+    "hitDieSides": 4,
+    "skillPointsPerLevel": 2,
+    "grantsLiteracy": true,
+    "classSkills": [
+      "bluff",
+      "concentration",
+      "craft",
+      "knowledge_psionics",
+      "psicraft"
+    ],
+    "castingMode": "none",
+    "castingTradition": "none",
+    "prerequisites": {
+      "type": "and",
+      "children": [
+        { "type": "min_skill_ranks", "skillId": "knowledge_psionics", "minRanks": 8 },
+        { "type": "min_skill_ranks", "skillId": "psicraft", "minRanks": 4 },
+        { "type": "has_feat", "featId": "psicrystal_containment" },
+        { "type": "min_manifester_level", "minManifesterLevel": 3 }
+      ]
+    },
+    "featureDetails": {
+      "mm_psionic_advancement": {
+        "id": "mm_psionic_advancement",
+        "name": "Manifesting Advancement (Psionics)",
+        "category": "caster_advancement",
+        "description": "Advances an existing psionic manifesting class at levels 2, 4, 6, 8, and 10 (5/10, XPH p. 146)."
+      },
+      "mm_free_manifesting": {
+        "id": "mm_free_manifesting",
+        "name": "Free Manifesting (Su)",
+        "category": "su",
+        "usageMode": "activated",
+        "description": "3/day manifest a low-level power without expending Power Points.",
+        "resourcePool": {
+          "poolId": "metamind_free_manifesting",
+          "maxBase": 3,
+          "refreshCycle": "rest_8h",
+          "actionCost": "free",
+          "poolTags": ["psionic"],
+          "poolAction": {
+            "kind": "status_buff",
+            "statusId": "metamind_free_manifest_active",
+            "durationRounds": 1,
+            "modifiers": [
+              { "id": "mm_free_ml", "target": "manifester_level", "value": 1, "type": "insight" }
+            ],
+            "grantedTags": ["feature:free_manifesting_ready"]
+          }
+        }
+      },
+      "mm_cognizance_psicrystal": {
+        "id": "mm_cognizance_psicrystal",
+        "name": "Cognizance Psicrystal (Ex)",
+        "category": "ex",
+        "description": "Your psicrystal serves as a cognizance crystal storing bonus Power Points (+5 PP at 3rd, +7 at 5th, +9 at 7th, +11 at 9th).",
+        "modifiers": [
+          {
+            "id": "mm_cog_pp",
+            "target": "power_points_max",
+            "value": 0,
+            "valueFormula": {
+              "kind": "level_matrix",
+              "source": "class_level",
+              "sourceId": "metamind",
+              "valuesByLevel": { "3": 5, "4": 5, "5": 7, "6": 7, "7": 9, "8": 9, "9": 11, "10": 11 },
+              "defaultValue": 0
+            },
+            "type": "untyped"
+          }
+        ],
+        "grantedTags": ["feature:cognizance_psicrystal"]
+      },
+      "mm_font_of_power": {
+        "id": "mm_font_of_power",
+        "name": "Font of Power (Ps)",
+        "category": "sp",
+        "usageMode": "activated",
+        "description": "Once per day for 1 minute (10 rounds), manifest powers without expending Power Points.",
+        "resourcePool": {
+          "poolId": "metamind_font_of_power",
+          "maxBase": 1,
+          "refreshCycle": "rest_8h",
+          "actionCost": "standard",
+          "poolTags": ["psionic"],
+          "poolAction": {
+            "kind": "status_buff",
+            "statusId": "metamind_font_of_power_active",
+            "durationRounds": 10,
+            "modifiers": [
+              { "id": "mm_font_ml", "target": "manifester_level", "value": 2, "type": "insight" }
+            ],
+            "ruleOverrides": [
+              { "id": "mm_font_free_pp", "ruleKey": "psionic_zero_pp_cost", "value": true, "priority": 20 }
+            ],
+            "grantedTags": ["status:font_of_power"]
+          }
+        }
+      }
+    },
+    "progression": [
+      { "level": 1, "bab": 0, "fortSave": 0, "refSave": 0, "willSave": 2, "features": ["mm_free_manifesting"] },
+      { "level": 2, "bab": 1, "fortSave": 0, "refSave": 0, "willSave": 3, "advancesSubsystems": ["psionics"], "features": ["mm_psionic_advancement"] },
+      { "level": 3, "bab": 1, "fortSave": 1, "refSave": 1, "willSave": 3, "features": ["mm_cognizance_psicrystal"] },
+      { "level": 4, "bab": 2, "fortSave": 1, "refSave": 1, "willSave": 4, "advancesSubsystems": ["psionics"], "features": ["mm_psionic_advancement"] },
+      { "level": 5, "bab": 2, "fortSave": 1, "refSave": 1, "willSave": 4, "features": [] },
+      { "level": 6, "bab": 3, "fortSave": 2, "refSave": 2, "willSave": 5, "advancesSubsystems": ["psionics"], "features": ["mm_psionic_advancement"] },
+      { "level": 7, "bab": 3, "fortSave": 2, "refSave": 2, "willSave": 5, "features": [] },
+      { "level": 8, "bab": 4, "fortSave": 2, "refSave": 2, "willSave": 6, "advancesSubsystems": ["psionics"], "features": ["mm_psionic_advancement"] },
+      { "level": 9, "bab": 4, "fortSave": 3, "refSave": 3, "willSave": 6, "features": [] },
+      { "level": 10, "bab": 5, "fortSave": 3, "refSave": 3, "willSave": 7, "advancesSubsystems": ["psionics"], "features": ["mm_psionic_advancement", "mm_font_of_power"] }
+    ]
+  }
+}

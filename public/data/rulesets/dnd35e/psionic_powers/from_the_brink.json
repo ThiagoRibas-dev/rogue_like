@@ -1,0 +1,38 @@
+{
+  "from_the_brink": {
+    "id": "from_the_brink",
+    "name": "From the Brink",
+    "sourceOrigin": "non_srd",
+    "discipline": "psychometabolism",
+    "subdiscipline": "healing",
+    "level": 2,
+    "levelByClass": {
+      "life": 2
+    },
+    "basePpCost": 3,
+    "manifestingTime": "immediate",
+    "rangeType": "close",
+    "areaShape": "single",
+    "targetScope": "ally",
+    "descriptors": [],
+    "saveType": "will",
+    "saveEffect": "negates",
+    "allowsPowerResistance": false,
+    "scalingAbility": "cha",
+    "healDice": "2d8",
+    "baseHealDiceCount": 2,
+    "healDieSides": 8,
+    "baseDurationRounds": 0,
+    "durationPerMlRounds": 0,
+    "modifiers": [],
+    "grantedTags": [
+      "effect:stabilize_and_heal",
+      "effect:prevent_death"
+    ],
+    "augmentation": {
+      "ppPerStep": 1,
+      "summaryText": "For every additional power point you spend, the target regains 1 hit point, restoring it up to a maximum of 1 hit point. For example, Kalar sees his ally Phenn drop in combat, reduced to -5 hit points. Kalar can manifest this power to stabilize Phenn at a dist"
+    },
+    "description": "When you manifest this power, you automatically stabilize the target."
+  }
+}

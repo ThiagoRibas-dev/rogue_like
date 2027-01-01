@@ -1,0 +1,45 @@
+{
+  "quintessence": {
+    "id": "quintessence",
+    "name": "Quintessence",
+    "sourceOrigin": "non_srd",
+    "discipline": "metacreativity",
+    "subdiscipline": "creation",
+    "level": 4,
+    "levelByClass": {
+      "shaper": 4
+    },
+    "basePpCost": 7,
+    "manifestingTime": "full_round",
+    "rangeType": "personal",
+    "areaShape": "single",
+    "targetScope": "self",
+    "descriptors": [],
+    "saveType": "none",
+    "saveEffect": "none",
+    "allowsPowerResistance": false,
+    "scalingAbility": "int",
+    "baseDamageDiceCount": 0,
+    "damageDieSides": 6,
+    "baseHealDiceCount": 0,
+    "healDieSides": 12,
+    "baseDurationRounds": 1,
+    "durationPerMlRounds": 0,
+    "modifiers": [
+      {
+        "id": "quintessence_focus_aura",
+        "target": "will_save",
+        "value": 2,
+        "type": "insight"
+      }
+    ],
+    "grantedTags": [
+      "psionic_discipline:metacreativity",
+      "psionic_subdiscipline:creation",
+      "creation:quintessence",
+      "time:stasis",
+      "power_effect:quintessence"
+    ],
+    "description": "You collapse a bit of time from the continuum, forming a 1-ounce dollop of thick, gooey material called quintessence. This substance shimmers like a silver mirror when viewed from some angles but is transparent from other viewpoints."
+  }
+}

@@ -1,0 +1,47 @@
+{
+  "see_invisibility_psionic": {
+    "id": "see_invisibility_psionic",
+    "name": "See Invisibility, Psionic",
+    "sourceOrigin": "non_srd",
+    "discipline": "clairsentience",
+    "level": 2,
+    "levelByClass": {
+      "lurk": 2
+    },
+    "basePpCost": 3,
+    "manifestingTime": "standard",
+    "rangeType": "personal",
+    "areaShape": "single",
+    "targetScope": "self",
+    "descriptors": [],
+    "saveType": "none",
+    "saveEffect": "none",
+    "allowsPowerResistance": false,
+    "scalingAbility": "int",
+    "baseDamageDiceCount": 0,
+    "damageDieSides": 6,
+    "baseHealDiceCount": 0,
+    "healDieSides": 12,
+    "appliesStatusId": "invisible",
+    "baseDurationRounds": 0,
+    "durationPerMlRounds": 100,
+    "modifiers": [],
+    "grantedTags": [
+      "psionic_discipline:clairsentience",
+      "vision:see_invisible"
+    ],
+    "augmentation": {
+      "ppPerStep": 2,
+      "damageDicePerStep": 0,
+      "damageFlatPerStep": 0,
+      "healDicePerStep": 0,
+      "modifierValuePerStep": 0,
+      "durationRoundsPerStep": 0,
+      "saveDcBonusPerStep": 0,
+      "grantedPrPerStep": 0,
+      "xpCostPerStep": 0,
+      "summaryText": "For every 2 additional power points you spend, you can include one additional willing creature, allowing it to see what you see. You must be touching the additional subject(s) when you manifest this augmented version."
+    },
+    "description": "As see invisibility (PH 275), except as noted here."
+  }
+}

@@ -1,0 +1,99 @@
+{
+  "half_giant": {
+    "id": "half_giant",
+    "name": "Half-Giant",
+    "sourceOrigin": "srd",
+    "isPlayableRace": true,
+    "creatureType": "giant",
+    "subtypes": ["psionic"],
+    "size": "medium",
+    "baseLandSpeedFt": 30,
+    "unencumberedSpeedInHeavyArmor": false,
+    "abilityAdjustments": {
+      "str": 2,
+      "dex": -2,
+      "con": 2,
+      "int": 0,
+      "wis": 0,
+      "cha": 0
+    },
+    "lowLightVision": true,
+    "rhdProgression": {
+      "baseHdCount": 0,
+      "tiers": []
+    },
+    "defaultClassLevels": [],
+    "levelAdjustment": 1,
+    "favoredClass": "psychic_warrior",
+    "bonusFeatAtFirstLevel": false,
+    "extraSkillPointsFirstLevel": 0,
+    "extraSkillPointsPerLevel": 0,
+    "powerPointsBonus": 2,
+    "energyResistances": {},
+    "immunities": [],
+    "vulnerabilities": [],
+    "conditionalModifiers": [
+      {
+        "id": "half_giant_fire_acclimated",
+        "target": "saves",
+        "value": 2,
+        "type": "racial",
+        "condition": {
+          "effectTagsAny": ["descriptor:fire", "damage_type:fire"]
+        }
+      }
+    ],
+    "plaUnlocksByHd": {
+      "1": [
+        {
+          "powerId": "grip_of_iron",
+          "usesPerDay": 1,
+          "manifesterLevelSource": "total_hd",
+          "scalingAbility": "cha"
+        }
+      ]
+    },
+    "traitBundles": [
+      {
+        "bundleId": "half_giant_naturally_psionic",
+        "name": "Naturally Psionic",
+        "category": "ex",
+        "usageMode": "passive",
+        "description": "Half-giants gain 2 bonus power points at 1st level (XPH p. 12).",
+        "grantedTags": ["trait:naturally_psionic"],
+        "modifiers": [
+          {
+            "id": "half_giant_bonus_pp",
+            "target": "bonus_power_points",
+            "value": 2,
+            "type": "racial"
+          }
+        ],
+        "ruleOverrides": []
+      },
+      {
+        "bundleId": "half_giant_powerful_build",
+        "name": "Powerful Build",
+        "category": "ex",
+        "usageMode": "passive",
+        "description": "A half-giant is treated as one size category larger whenever advantageous for opposed checks, grapple, bull rush, and wielding larger weapons (XPH p. 12).",
+        "grantedTags": ["trait:powerful_build"],
+        "modifiers": [],
+        "ruleOverrides": [
+          {
+            "id": "half_giant_powerful_build_override",
+            "ruleKey": "powerful_build",
+            "value": true
+          }
+        ]
+      }
+    ],
+    "weaponFamiliarityIds": [],
+    "automaticLanguages": ["common", "giant"],
+    "naturalWeapons": [],
+    "feats": [],
+    "skillRanks": {},
+    "hasPounce": false,
+    "singleActionsOnly": false
+  }
+}

@@ -1,0 +1,41 @@
+{
+  "intellect_bomb": {
+    "id": "intellect_bomb",
+    "name": "Intellect Bomb",
+    "sourceOrigin": "non_srd",
+    "discipline": "psychokinesis",
+    "level": 9,
+    "levelByClass": {
+      "destruction": 9
+    },
+    "basePpCost": 17,
+    "manifestingTime": "standard",
+    "rangeType": "close",
+    "areaShape": "single",
+    "targetScope": "hostile",
+    "descriptors": [],
+    "saveType": "ref",
+    "saveEffect": "half",
+    "saveModifierBonus": 0,
+    "allowsPowerResistance": true,
+    "scalingAbility": "int",
+    "baseDamageDiceCount": 0,
+    "damageDieSides": 6,
+    "baseHealDiceCount": 0,
+    "healDieSides": 12,
+    "baseDurationRounds": 0,
+    "durationPerMlRounds": 0,
+    "modifiers": [],
+    "grantedTags": [
+      "power:intellect_bomb",
+      "discipline:psychokinesis"
+    ],
+    "dropHpToNegativeOneOnFailedSave": false,
+    "halvesIncomingMagicOrPsionicDamage": false,
+    "xpCost": 0,
+    "allowExtraXpSpend": false,
+    "restoresSpentXp": false,
+    "effectUnits": [],
+    "description": ""
+  }
+}

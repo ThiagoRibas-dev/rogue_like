@@ -1,0 +1,44 @@
+{
+  "stygian_veil": {
+    "id": "stygian_veil",
+    "name": "Stygian Veil",
+    "sourceOrigin": "non_srd",
+    "discipline": "psychometabolism",
+    "level": 8,
+    "levelByClass": {
+      "death": 8,
+      "psion": 8,
+      "wilder": 8
+    },
+    "basePpCost": 15,
+    "manifestingTime": "standard",
+    "rangeType": "personal",
+    "areaShape": "single",
+    "targetScope": "self",
+    "descriptors": [],
+    "saveType": "none",
+    "saveEffect": "none",
+    "allowsPowerResistance": false,
+    "scalingAbility": "int",
+    "baseDamageDiceCount": 0,
+    "damageDieSides": 6,
+    "baseHealDiceCount": 0,
+    "healDieSides": 12,
+    "baseDurationRounds": 0,
+    "durationPerMlRounds": 10,
+    "modifiers": [
+      {
+        "id": "stygian_veil_focus_aura",
+        "target": "fort_save",
+        "value": 4,
+        "type": "insight"
+      }
+    ],
+    "grantedTags": [
+      "psionic_discipline:psychometabolism",
+      "plane:negative_energy",
+      "power_effect:stygian_veil"
+    ],
+    "description": "You form a momentary link between yourself and the Negative Energy Plane that allows you to gain many of the traits common to undead creatures."
+  }
+}

@@ -1,0 +1,49 @@
+{
+  "restore_extremity": {
+    "id": "restore_extremity",
+    "name": "Restore Extremity",
+    "sourceOrigin": "non_srd",
+    "discipline": "psychometabolism",
+    "subdiscipline": "healing",
+    "level": 5,
+    "levelByClass": {
+      "egoist": 5
+    },
+    "basePpCost": 9,
+    "manifestingTime": "standard",
+    "rangeType": "touch",
+    "areaShape": "single",
+    "targetScope": "hostile",
+    "descriptors": [],
+    "saveType": "will",
+    "saveEffect": "half",
+    "allowsPowerResistance": true,
+    "scalingAbility": "int",
+    "baseDamageDiceCount": 0,
+    "damageDieSides": 6,
+    "baseHealDiceCount": 0,
+    "healDieSides": 12,
+    "baseDurationRounds": 1,
+    "durationPerMlRounds": 0,
+    "modifiers": [],
+    "grantedTags": [
+      "psionic_discipline:psychometabolism",
+      "psionic_subdiscipline:healing",
+      "healing:restoration"
+    ],
+    "effectUnits": [
+      {
+        "unitId": "restore_extremity_cleanse",
+        "type": "cleanse_conditions",
+        "targetRole": "primary_target",
+        "conditionTags": [
+          "ability_damage",
+          "negative_level",
+          "fatigued",
+          "exhausted"
+        ]
+      }
+    ],
+    "description": "You restore a severed extremity to a creature that has lost a digit, hand, arm, leg, or even its head. This power does not restore life, but it returns a lost extremity to a living or dead creature if the creature is otherwise mostly intact."
+  }
+}

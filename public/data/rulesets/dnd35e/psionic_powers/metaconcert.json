@@ -1,0 +1,58 @@
+{
+  "metaconcert": {
+    "id": "metaconcert",
+    "name": "Metaconcert",
+    "sourceOrigin": "non_srd",
+    "discipline": "telepathy",
+    "level": 5,
+    "levelByClass": {
+      "psychic_warrior": 5,
+      "telepath": 5
+    },
+    "basePpCost": 9,
+    "manifestingTime": "full_round",
+    "rangeType": "fixed_ft",
+    "rangeFt": 20,
+    "areaShape": "single",
+    "targetScope": "ally",
+    "descriptors": [
+      "mind_affecting"
+    ],
+    "saveType": "none",
+    "saveEffect": "none",
+    "saveModifierBonus": 0,
+    "allowsPowerResistance": false,
+    "scalingAbility": "int",
+    "baseDamageDiceCount": 0,
+    "damageDieSides": 6,
+    "baseHealDiceCount": 0,
+    "healDieSides": 12,
+    "baseDurationRounds": 0,
+    "durationPerMlRounds": 10,
+    "modifiers": [],
+    "grantedTags": [
+      "power:metaconcert",
+      "discipline:telepathy",
+      "descriptor:mind_affecting"
+    ],
+    "dropHpToNegativeOneOnFailedSave": false,
+    "halvesIncomingMagicOrPsionicDamage": false,
+    "xpCost": 0,
+    "allowExtraXpSpend": false,
+    "restoresSpentXp": false,
+    "augmentation": {
+      "ppPerStep": 1,
+      "damageDicePerStep": 0,
+      "damageFlatPerStep": 0,
+      "healDicePerStep": 0,
+      "modifierValuePerStep": 0,
+      "durationRoundsPerStep": 0,
+      "saveDcBonusPerStep": 0,
+      "grantedPrPerStep": 0,
+      "xpCostPerStep": 0,
+      "summaryText": "For every additional power point you spend, this power’s duration increases by 1 minute."
+    },
+    "effectUnits": [],
+    "description": "You link your psychic might with other psionic creatures, creating an entity more powerful than the sum of its parts. When you manifest this power, a number of power points you designate flows from each participant into a collective pool. One individual is chosen as the metaconcert conductor by mutual consent of the ot..."
+  }
+}

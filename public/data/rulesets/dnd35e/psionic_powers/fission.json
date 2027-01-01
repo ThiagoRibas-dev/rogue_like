@@ -1,0 +1,30 @@
+{
+  "fission": {
+    "id": "fission",
+    "name": "Fission",
+    "sourceOrigin": "srd",
+    "discipline": "psychometabolism",
+    "level": 7,
+    "levelByClass": {
+      "egoist": 7
+    },
+    "basePpCost": 13,
+    "manifestingTime": "standard",
+    "rangeType": "personal",
+    "areaShape": "single",
+    "targetScope": "self",
+    "descriptors": [],
+    "saveType": "none",
+    "saveEffect": "none",
+    "allowsPowerResistance": false,
+    "scalingAbility": "int",
+    "baseDurationRounds": 0,
+    "durationPerMlRounds": 1,
+    "modifiers": [],
+    "grantedTags": [
+      "fission_active",
+      "summon:duplicate_self"
+    ],
+    "description": "You can divide yourself, creating a duplicate that comes into existence 5 feet away. Your duplicate thinks and acts exactly as you do and follows your orders, although it will not do anything you wouldn't do yourself."
+  }
+}

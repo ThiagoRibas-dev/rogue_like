@@ -1,0 +1,51 @@
+{
+  "dark_despair": {
+    "id": "dark_despair",
+    "name": "DARK DESPAIR",
+    "sourceOrigin": "non_srd",
+    "discipline": "psychometabolism",
+    "level": 1,
+    "levelByClass": {},
+    "basePpCost": 15,
+    "manifestingTime": "standard",
+    "rangeType": "fixed_ft",
+    "rangeFt": 10,
+    "areaShape": "burst_self",
+    "areaRadiusFt": 10,
+    "targetScope": "area_all",
+    "descriptors": [
+      "evil"
+    ],
+    "saveType": "none",
+    "saveEffect": "none",
+    "saveModifierBonus": 0,
+    "allowsPowerResistance": true,
+    "scalingAbility": "cha",
+    "baseDamageDiceCount": 0,
+    "damageDieSides": 6,
+    "baseHealDiceCount": 0,
+    "healDieSides": 12,
+    "baseDurationRounds": 0,
+    "durationPerMlRounds": 1,
+    "modifiers": [
+      {
+        "id": "ac_bonus_0",
+        "target": "ac",
+        "value": 2,
+        "type": "insight"
+      }
+    ],
+    "grantedTags": [
+      "discipline:psychometabolism",
+      "descriptor:evil",
+      "natural_armament"
+    ],
+    "dropHpToNegativeOneOnFailedSave": false,
+    "halvesIncomingMagicOrPsionicDamage": false,
+    "xpCost": 0,
+    "allowExtraXpSpend": false,
+    "restoresSpentXp": false,
+    "effectUnits": [],
+    "description": "Good foes near you hear the dark wailing of lost souls. When you manifest this power, you gain a dark aura that confers several benefits, especially while fighting good creatures."
+  }
+}

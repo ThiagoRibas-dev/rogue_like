@@ -1,0 +1,54 @@
+{
+  "larval_flayers": {
+    "id": "larval_flayers",
+    "name": "Larval Flayers",
+    "sourceOrigin": "non_srd",
+    "discipline": "psychoportation",
+    "level": 2,
+    "levelByClass": {
+      "psion": 2,
+      "wilder": 2
+    },
+    "basePpCost": 3,
+    "manifestingTime": "full_round",
+    "rangeType": "close",
+    "areaShape": "single",
+    "targetScope": "creature",
+    "descriptors": [],
+    "saveType": "none",
+    "saveEffect": "none",
+    "saveModifierBonus": 0,
+    "allowsPowerResistance": false,
+    "scalingAbility": "int",
+    "baseDamageDiceCount": 0,
+    "damageDieSides": 6,
+    "baseHealDiceCount": 0,
+    "healDieSides": 12,
+    "baseDurationRounds": 0,
+    "durationPerMlRounds": 1,
+    "modifiers": [],
+    "grantedTags": [
+      "power:larval_flayers",
+      "discipline:psychoportation"
+    ],
+    "dropHpToNegativeOneOnFailedSave": false,
+    "halvesIncomingMagicOrPsionicDamage": false,
+    "xpCost": 0,
+    "allowExtraXpSpend": false,
+    "restoresSpentXp": false,
+    "augmentation": {
+      "ppPerStep": 2,
+      "damageDicePerStep": 0,
+      "damageFlatPerStep": 0,
+      "healDicePerStep": 0,
+      "modifierValuePerStep": 0,
+      "durationRoundsPerStep": 0,
+      "saveDcBonusPerStep": 0,
+      "grantedPrPerStep": 0,
+      "xpCostPerStep": 0,
+      "summaryText": "You can augment this power in one or both of the following ways. - 1. For every 2 additional power points you spend, you can call one additional larval flayer. - 2. For every 2 additional power points you spend, one of t"
+    },
+    "effectUnits": [],
+    "description": "A sick tearing noise heralds the arrival of several eyeless, squiggling creatures that resemble tadpoles, each a full 2 feet in length. Their small, lampreylike mouths are obscured by a disquieting mass of tentacles. This power calls 1d3 psionic creatures known as larval flayers (page 133). The larval flayers appear wh..."
+  }
+}

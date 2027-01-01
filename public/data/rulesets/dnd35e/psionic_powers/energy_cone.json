@@ -1,0 +1,41 @@
+{
+  "energy_cone": {
+    "id": "energy_cone",
+    "name": "Energy Cone",
+    "sourceOrigin": "srd",
+    "discipline": "psychokinesis",
+    "level": 3,
+    "levelByClass": {
+      "kineticist": 3
+    },
+    "basePpCost": 5,
+    "manifestingTime": "standard",
+    "rangeType": "fixed_ft",
+    "rangeFt": 60,
+    "areaShape": "cone",
+    "areaRadiusFt": 60,
+    "targetScope": "area_enemies",
+    "descriptors": [],
+    "saveType": "ref",
+    "saveEffect": "half",
+    "allowsPowerResistance": true,
+    "scalingAbility": "int",
+    "damageDice": "5d6",
+    "damageType": "cold",
+    "baseDamageDiceCount": 5,
+    "damageDieSides": 6,
+    "baseDurationRounds": 0,
+    "durationPerMlRounds": 0,
+    "modifiers": [],
+    "grantedTags": [
+      "effect:variable_energy"
+    ],
+    "augmentation": {
+      "ppPerStep": 1,
+      "summaryText": "For every additional power point you spend, this power's damage increases by one die (d6). For each extra two dice of damage, this power's save DC increases by 1.",
+      "damageDicePerStep": 1,
+      "saveDcBonusPerStep": 1
+    },
+    "description": "Upon manifesting this power, you choose cold, electricity, fire, or sonic. You create a cone of energy of the chosen type, extending outward from your hand, that deals 5d6 points of damage to every creature or object within the area."
+  }
+}

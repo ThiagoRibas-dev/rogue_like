@@ -1,0 +1,40 @@
+{
+  "energy_barrage": {
+    "id": "energy_barrage",
+    "name": "Energy Barrage",
+    "sourceOrigin": "non_srd",
+    "discipline": "psychokinesis",
+    "level": 6,
+    "levelByClass": {
+      "psion": 6,
+      "wilder": 6
+    },
+    "basePpCost": 11,
+    "manifestingTime": "standard",
+    "rangeType": "medium",
+    "areaShape": "single",
+    "targetScope": "area_enemies",
+    "descriptors": [],
+    "saveType": "ref",
+    "saveEffect": "half",
+    "allowsPowerResistance": false,
+    "scalingAbility": "int",
+    "damageDice": "5d6",
+    "damageType": "fire",
+    "baseDamageDiceCount": 5,
+    "damageDieSides": 6,
+    "baseDurationRounds": 0,
+    "durationPerMlRounds": 0,
+    "modifiers": [],
+    "grantedTags": [
+      "effect:variable_energy",
+      "effect:multi_blast"
+    ],
+    "augmentation": {
+      "ppPerStep": 4,
+      "summaryText": "For every 4 additional power points you spend, each explosion deals an additional 1d6 points of damage, and the power's save DC increases by 1.",
+      "saveDcBonusPerStep": 1
+    },
+    "description": "Upon manifesting this power, you choose cold, electricity, fire, or sonic. You create three explosions of energy of the chosen type. Each explosion deals 5d6 points of damage to every creature or object within each specified area. The explosions create almost no pressure."
+  }
+}

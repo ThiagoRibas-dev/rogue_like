@@ -1,0 +1,42 @@
+{
+  "reddopsi": {
+    "id": "reddopsi",
+    "name": "Reddopsi",
+    "sourceOrigin": "non_srd",
+    "discipline": "psychokinesis",
+    "level": 7,
+    "levelByClass": {
+      "kineticist": 7
+    },
+    "basePpCost": 13,
+    "manifestingTime": "standard",
+    "rangeType": "personal",
+    "areaShape": "single",
+    "targetScope": "self",
+    "descriptors": [],
+    "saveType": "none",
+    "saveEffect": "none",
+    "allowsPowerResistance": false,
+    "scalingAbility": "int",
+    "baseDamageDiceCount": 0,
+    "damageDieSides": 6,
+    "baseHealDiceCount": 0,
+    "healDieSides": 12,
+    "baseDurationRounds": 0,
+    "durationPerMlRounds": 100,
+    "modifiers": [],
+    "grantedTags": [
+      "psionic_discipline:psychokinesis",
+      "ward:power_turning"
+    ],
+    "effectUnits": [
+      {
+        "unitId": "reddopsi_turning",
+        "type": "spell_turning_pool",
+        "targetRole": "caster",
+        "levelsBase": 4
+      }
+    ],
+    "description": "When you manifest reddopsi, powers targeted against you rebound to affect the original manifester. This effect reverses powers that have only you as a target (except [dispel psionics](powersAllCore.html#dispel-psionics) and similar powers or effects)."
+  }
+}

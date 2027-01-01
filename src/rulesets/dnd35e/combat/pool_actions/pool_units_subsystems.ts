@@ -17,6 +17,7 @@ import { DND35E_INCARNUM_KEY } from '../../constants/protocol_keys.constants.ts'
 import { parseParameterizedFeatId } from '../../effect_bundle.ts';
 import { executeSoulmeldReshape, rebindActorChakraSoulmeld } from '../../magic/incarnum.ts';
 import {
+  armManifestedWeaponAbilityDamageTrade,
   chargeManifestedWeaponPsychicStrike,
   dismissManifestedWeapon,
   materializeManifestedWeapon
@@ -35,6 +36,7 @@ import { executeProximitySenseSweep, executeSenseOverlayPoolAction } from '../..
 import { getDnD35EntityData, setDnD35EntityData } from '../../srd_registry.ts';
 import type { DnD35ConditionId, StatModifier } from '../../types/dnd35e.types.ts';
 import { type DnD35ChakraId, getDnD35SystemContent } from '../../types/dnd35e_system.types.ts';
+import { executeWhirlwindFullAttack } from '../../cartridge/dnd35e_combat_adapter.ts';
 import { applyConditionWithEscalation } from '../condition_registry.ts';
 import { recoverSingleMartialManeuver } from '../maneuver_resolver.ts';
 import { resolveActorSavingThrow } from '../saving_throw_resolver.ts';
@@ -492,13 +494,47 @@ export const rebindChakraSoulmeldUnit: PoolActionUnit<'rebind_chakra_soulmeld'> 
 
 export const manifestWeaponActionUnit: PoolActionUnit<'manifest_weapon_action'> = {
   kind: 'manifest_weapon_action',
-  execute: ({ state, actorId, action, options }) => {
+  validate: ({ state, actorId, label, action }) => {
+    if (action.subAction === 'bladewind') {
+      const dnd = getDnD35EntityData(state, actorId);
+      if (!dnd.manifestedWeapon) {
+        return {
+          ok: false,
+          state: reportActorActionBlocked(state, actorId, {
+            headText: 'No Mind Blade',
+            logMessage: `${label}: Materialize a manifested weapon before using Bladewind.`
+          })
+        };
+      }
+    }
+    return { ok: true };
+  },
+  execute: ({ state, actorId, label, action, options }) => {
     if (action.subAction === 'charge_psychic_strike') {
       const res = chargeManifestedWeaponPsychicStrike(state, actorId);
       return { state: res.state, success: res.success };
     }
     if (action.subAction === 'dismiss') {
       return { state: dismissManifestedWeapon(state, actorId), success: true };
+    }
+    if (action.subAction === 'knife_to_the_soul') {
+      const res = armManifestedWeaponAbilityDamageTrade(state, actorId, action.abilityTarget ?? 'int');
+      return { state: res.state, success: res.success };
+    }
+    if (action.subAction === 'bladewind') {
+      const res = executeWhirlwindFullAttack(state, actorId, {
+        skipActionBudgetCheck: true,
+        skipFeatCheck: true,
+        ...(options?.forcedAttackerRoll !== undefined ? { forcedAttackRoll: options.forcedAttackerRoll } : {})
+      });
+      return {
+        state: addMessage(
+          res.state,
+          `${label}: Bladewind swept ${res.struckTargetIds.length} adjacent foe(s).`,
+          res.struckTargetIds.length > 0 ? MessageLogCategory.CombatHit : MessageLogCategory.System
+        ),
+        success: res.allowed
+      };
     }
     const res = materializeManifestedWeapon(state, actorId, options?.formId ?? action.formId);
     return { state: res.state, success: res.success };

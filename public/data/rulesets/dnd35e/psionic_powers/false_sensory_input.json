@@ -1,0 +1,36 @@
+{
+  "false_sensory_input": {
+    "id": "false_sensory_input",
+    "name": "False Sensory Input",
+    "sourceOrigin": "srd",
+    "discipline": "telepathy",
+    "level": 3,
+    "levelByClass": {
+      "telepath": 3
+    },
+    "basePpCost": 5,
+    "manifestingTime": "full_round",
+    "rangeType": "long",
+    "areaShape": "single",
+    "targetScope": "hostile",
+    "descriptors": [
+      "mind_affecting"
+    ],
+    "saveType": "will",
+    "saveEffect": "negates",
+    "allowsPowerResistance": true,
+    "scalingAbility": "int",
+    "baseDurationRounds": 10,
+    "durationPerMlRounds": 0,
+    "modifiers": [],
+    "grantedTags": [
+      "effect:false_sensory_input",
+      "illusion:mind_affecting"
+    ],
+    "augmentation": {
+      "ppPerStep": 2,
+      "summaryText": "For every 2 additional power points you spend, this power can affect an additional target. Any additional target cannot be more than 15 feet from another target of the power."
+    },
+    "description": "You have a limited ability to falsify one of the subject's senses. The subject thinks she sees, hears, smells, tastes, or feels something other than what her senses actually report."
+  }
+}

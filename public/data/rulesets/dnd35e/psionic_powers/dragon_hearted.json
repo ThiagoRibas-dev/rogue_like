@@ -1,0 +1,50 @@
+{
+  "dragon_hearted": {
+    "id": "dragon_hearted",
+    "name": "Dragon Hearted",
+    "sourceOrigin": "non_srd",
+    "discipline": "psychometabolism",
+    "level": 4,
+    "levelByClass": {
+      "psion": 4,
+      "wilder": 4,
+      "psychic_warrior": 4
+    },
+    "basePpCost": 5,
+    "manifestingTime": "standard",
+    "rangeType": "personal",
+    "areaShape": "single",
+    "targetScope": "self",
+    "descriptors": [],
+    "saveType": "none",
+    "saveEffect": "none",
+    "allowsPowerResistance": false,
+    "scalingAbility": "int",
+    "baseDurationRounds": 0,
+    "durationPerMlRounds": 10,
+    "modifiers": [
+      {
+        "id": "dragon_heart_resist_choice",
+        "target": "resist:fire",
+        "value": 30,
+        "type": "untyped"
+      },
+      {
+        "id": "dragon_heart_cold_choice",
+        "target": "resist:cold",
+        "value": 30,
+        "type": "untyped"
+      }
+    ],
+    "grantedTags": [
+      "dragon_hearted_active",
+      "trait:energy_immunity_red_or_white",
+      "trait:energy_vulnerability_opposite"
+    ],
+    "augmentation": {
+      "ppPerStep": 4,
+      "summaryText": "If you spend 4 additional power points, you can manifest this power as an immediate action."
+    },
+    "description": "Your skin takes on a reddish hue, and you feel a chill sweep through your body. You can choose to emulate the heart of a red dragon or a white dragon. If you choose white, you gain immunity to cold and vulnerability to fire."
+  }
+}

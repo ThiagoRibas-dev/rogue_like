@@ -1,0 +1,31 @@
+{
+  "hustle": {
+    "id": "hustle",
+    "name": "Hustle",
+    "sourceOrigin": "srd",
+    "discipline": "psychometabolism",
+    "level": 2,
+    "levelByClass": {
+      "egoist": 3,
+      "psychic_warrior": 2
+    },
+    "basePpCost": 3,
+    "manifestingTime": "swift",
+    "rangeType": "personal",
+    "areaShape": "single",
+    "targetScope": "self",
+    "descriptors": [],
+    "saveType": "none",
+    "saveEffect": "none",
+    "allowsPowerResistance": false,
+    "scalingAbility": "int",
+    "baseDurationRounds": 0,
+    "durationPerMlRounds": 0,
+    "modifiers": [],
+    "grantedTags": [
+      "hustle_active",
+      "action:extra_move_action"
+    ],
+    "description": "You gain an additional move action in the current round. Taking a full round's worth of attacks and then using this power to move away from your foe does provoke attacks of opportunity."
+  }
+}

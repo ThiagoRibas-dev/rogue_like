@@ -1,0 +1,40 @@
+{
+  "energy_retort": {
+    "id": "energy_retort",
+    "name": "Energy Retort",
+    "sourceOrigin": "srd",
+    "discipline": "psychokinesis",
+    "level": 3,
+    "levelByClass": {
+      "psion": 3,
+      "wilder": 3
+    },
+    "basePpCost": 5,
+    "manifestingTime": "standard",
+    "rangeType": "personal",
+    "areaShape": "single",
+    "targetScope": "self",
+    "descriptors": [],
+    "saveType": "fort",
+    "saveEffect": "half",
+    "allowsPowerResistance": true,
+    "scalingAbility": "int",
+    "damageDice": "4d6",
+    "damageType": "fire",
+    "baseDamageDiceCount": 4,
+    "damageDieSides": 6,
+    "baseDurationRounds": 10,
+    "durationPerMlRounds": 0,
+    "modifiers": [],
+    "grantedTags": [
+      "energy_retort_active",
+      "effect:variable_energy",
+      "aura:retributive_ectoplasm"
+    ],
+    "augmentation": {
+      "ppPerStep": 1,
+      "summaryText": "For every additional power point you spend, this power's duration increases by 1 minute."
+    },
+    "description": "Upon manifesting this power, you choose cold, electricity, fire, or sonic. You weave a field of potential energy of the chosen type around your body."
+  }
+}

@@ -6,8 +6,125 @@
 import { computeAbilityModifier, computeEffectiveAbilityScore } from '../abilities.ts';
 import { DND35E_PSIONICS_KEY } from '../constants/protocol_keys.constants.ts';
 import { aggregateProgressionChassis } from '../progression.ts';
+import { computeEffectiveSubsystemClassLevel } from '../progression/prestige_advancement.ts';
 import type { DnD35EntityData } from '../types/dnd35e.types.ts';
 import type { DnD35PsionicPowerDefinition, DnD35SystemContent } from '../types/dnd35e_system.types.ts';
+
+function lookupNumericAtLevel(matrix: Readonly<Record<string, number>>, lvl: number): number {
+  let best = -1;
+  let val = 0;
+  for (const [k, v] of Object.entries(matrix)) {
+    const n = Number(k);
+    if (!Number.isNaN(n) && n <= lvl && n > best) {
+      best = n;
+      val = v;
+    }
+  }
+  return val;
+}
+
+/**
+ * Computed actor psionics summary honoring XPH p. 18 bonus power points and XPH p. 64
+ * multiclass rules (shared PP pool, per-class Manifester Level + attached PrC advancement).
+ */
+export interface ActorPsionicsSummary {
+  readonly basePowerPoints: number;
+  readonly bonusPowerPoints: number;
+  readonly totalPowerPoints: number;
+  readonly overallManifesterLevel: number;
+  readonly manifesterLevelByClassList: Readonly<Record<string, number>>;
+}
+
+/**
+ * Computes an actor's combined psionic Power Points (base + governing ability bonus PP per XPH p. 18)
+ * and separate per-class Manifester Levels (XPH p. 64) including PrC `'psionics'` advancement.
+ */
+export function computeActorPsionicsSummary(
+  dndData: Partial<DnD35EntityData>,
+  sysContent?: Pick<DnD35SystemContent, 'classes'> | null
+): ActorPsionicsSummary {
+  const tracks = dndData.tracks ?? [];
+  let basePowerPoints = 0;
+  let bonusPowerPoints = 0;
+  let overallManifesterLevel = 0;
+  const manifesterLevelByClassList: Record<string, number> = {};
+
+  if (sysContent?.classes) {
+    for (const track of tracks) {
+      if (track.levels <= 0) continue;
+      const cls = sysContent.classes[track.trackId];
+      if (!cls) continue;
+      const ppProfile = cls.psionicProfile;
+      if (ppProfile) {
+        const effMl = computeEffectiveSubsystemClassLevel(
+          tracks,
+          cls,
+          sysContent.classes,
+          dndData.levelHistory,
+          'psionics'
+        );
+        overallManifesterLevel = Math.max(overallManifesterLevel, effMl);
+        manifesterLevelByClassList[ppProfile.manifesterListId] = Math.max(
+          manifesterLevelByClassList[ppProfile.manifesterListId] ?? 0,
+          effMl
+        );
+        basePowerPoints += lookupNumericAtLevel(ppProfile.powerPointsByClassLevel, effMl);
+        if (ppProfile.bonusPowerPointsFromAbility && dndData.abilityScores) {
+          const score = computeEffectiveAbilityScore(dndData.abilityScores[ppProfile.governingAbility]);
+          const abMod = score === null ? 0 : computeAbilityModifier(score);
+          if (abMod > 0) {
+            bonusPowerPoints += Math.floor((abMod * effMl) / 2);
+          }
+        }
+        continue;
+      }
+      const hasLegacyPsionicPool = Object.values(cls.featureDetails ?? {}).some(
+        (detail) =>
+          detail.scalingPoolContribution?.poolId === DND35E_PSIONICS_KEY.PowerPointsPoolId ||
+          detail.scalingPoolContribution?.poolId === DND35E_PSIONICS_KEY.ManifesterLevelPoolId ||
+          detail.resourcePool?.poolId === DND35E_PSIONICS_KEY.PowerPointsPoolId
+      );
+      if (hasLegacyPsionicPool) {
+        const effMl = computeEffectiveSubsystemClassLevel(
+          tracks,
+          cls,
+          sysContent.classes,
+          dndData.levelHistory,
+          'psionics'
+        );
+        overallManifesterLevel = Math.max(overallManifesterLevel, effMl);
+      }
+    }
+  }
+
+  return {
+    basePowerPoints,
+    bonusPowerPoints,
+    totalPowerPoints: basePowerPoints + bonusPowerPoints,
+    overallManifesterLevel,
+    manifesterLevelByClassList
+  };
+}
+
+/**
+ * Resolves the effective Manifester Level for manifesting a specific power (XPH p. 64):
+ * uses the highest ML among the actor's classes whose `manifesterListId` appears in `powerDef.levelByClass`,
+ * falling back to `computeActorManifesterLevel`.
+ */
+export function resolvePowerManifesterLevel(
+  dndData: Partial<DnD35EntityData>,
+  powerDef: DnD35PsionicPowerDefinition,
+  sysContent?: Pick<DnD35SystemContent, 'classes'> | null
+): number {
+  const summary = computeActorPsionicsSummary(dndData, sysContent);
+  let best = 0;
+  for (const listId of Object.keys(powerDef.levelByClass ?? {})) {
+    const ml = summary.manifesterLevelByClassList[listId] ?? 0;
+    if (ml > best) best = ml;
+  }
+  if (best > 0) return best;
+  return computeActorManifesterLevel(dndData, sysContent);
+}
 
 const BASE_POWER_DC = 10;
 
@@ -87,32 +204,20 @@ export function computeActorManifesterLevel(
 ): number {
   const tracks = dndData.tracks ?? [];
   const totalHd = aggregateProgressionChassis(tracks, 0, dndData.levelAdjustment ?? 0).totalHD;
-  let psionicClassLevelSum = 0;
-
-  if (sysContent?.classes) {
-    for (const track of tracks) {
-      if (track.levels <= 0) continue;
-      const cls = sysContent.classes[track.trackId];
-      if (!cls) continue;
-      const hasPsionicPool = Object.values(cls.featureDetails ?? {}).some(
-        (detail) =>
-          detail.scalingPoolContribution?.poolId === DND35E_PSIONICS_KEY.PowerPointsPoolId ||
-          detail.scalingPoolContribution?.poolId === DND35E_PSIONICS_KEY.ManifesterLevelPoolId ||
-          detail.resourcePool?.poolId === DND35E_PSIONICS_KEY.PowerPointsPoolId
-      );
-      if (hasPsionicPool) {
-        psionicClassLevelSum += track.levels;
-      }
-    }
-  }
-
+  const summary = computeActorPsionicsSummary(dndData, sysContent);
   const explicitMlPool = Math.max(0, dndData.scalingPools?.[DND35E_PSIONICS_KEY.ManifesterLevelPoolId] ?? 0);
   const explicitPpPool = Math.max(0, dndData.scalingPools?.[DND35E_PSIONICS_KEY.PowerPointsPoolId] ?? 0);
   const hasPla = (dndData.psiLikeAbilities?.length ?? 0) > 0;
-  if (psionicClassLevelSum <= 0 && explicitMlPool <= 0 && explicitPpPool <= 0 && !hasPla) {
+  if (
+    summary.overallManifesterLevel <= 0 &&
+    summary.totalPowerPoints <= 0 &&
+    explicitMlPool <= 0 &&
+    explicitPpPool <= 0 &&
+    !hasPla
+  ) {
     return 0;
   }
-  return Math.max(1, psionicClassLevelSum, explicitMlPool, hasPla ? totalHd : 0);
+  return Math.max(1, summary.overallManifesterLevel, explicitMlPool, hasPla ? totalHd : 0);
 }
 
 /**
@@ -134,7 +239,7 @@ export function resolvePsionicPowerScale(
   const tracks = dndData.tracks ?? [];
   const totalHd = Math.max(1, aggregateProgressionChassis(tracks, 0, dndData.levelAdjustment ?? 0).totalHD);
   const plaEntry = dndData.psiLikeAbilities?.find((p) => p.powerId === powerDef.id);
-  const actorMl = computeActorManifesterLevel(dndData, options?.sysContent);
+  const actorMl = resolvePowerManifesterLevel(dndData, powerDef, options?.sysContent);
   const manifesterLevel = Math.max(1, options?.manifesterLevelOverride ?? (actorMl > 0 ? actorMl : totalHd));
 
   const isPla = options?.isPsiLikeAbility ?? false;

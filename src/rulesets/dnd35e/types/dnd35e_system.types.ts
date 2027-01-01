@@ -85,7 +85,9 @@ import { DnD35SpellDefinitionSchema } from './system/spell_system.types.ts';
 export * from './system/psionics_system.types.ts';
 import {
   DnD35MetapsionicDescriptorSchema,
+  DnD35PsionicClassProfileSchema,
   DnD35PsionicFocusRiderSchema,
+  DnD35PsionicMantleDefinitionSchema,
   DnD35PsionicPowerDefinitionSchema
 } from './system/psionics_system.types.ts';
 
@@ -191,6 +193,7 @@ export const DnD35ClassDefinitionSchema = z.object({
   manifestedWeaponProfile: DnD35ManifestedWeaponProfileSchema.optional(),
   stealArcanaProfile: DnD35StealArcanaProfileSchema.optional(),
   pactBinderProfile: DnD35ClassPactBinderProfileSchema.optional(),
+  psionicProfile: DnD35PsionicClassProfileSchema.optional(),
   shadowMagicProfile: DnD35ClassShadowMagicProfileSchema.optional(),
   truenamerProfile: DnD35ClassTruenamerProfileSchema.optional()
 });
@@ -737,6 +740,7 @@ export const DnD35SystemContentSchema = z.object({
   maneuvers: z.record(z.string(), DnD35ManeuverDefinitionSchema).default({}),
   soulmelds: z.record(z.string(), DnD35SoulmeldDefinitionSchema).default({}),
   psionicPowers: z.record(z.string(), DnD35PsionicPowerDefinitionSchema).default({}),
+  mantles: z.record(z.string(), DnD35PsionicMantleDefinitionSchema).default({}),
   vestiges: z.record(z.string(), DnD35VestigeDefinitionSchema).default({}),
   shadowMysteries: z.record(z.string(), DnD35ShadowMysteryDefinitionSchema).default({}),
   truenameUtterances: z.record(z.string(), DnD35TruenameUtteranceDefinitionSchema).default({}),

@@ -1,0 +1,93 @@
+{
+  "githyanki": {
+    "id": "githyanki",
+    "name": "Githyanki",
+    "sourceOrigin": "srd",
+    "isPlayableRace": true,
+    "creatureType": "humanoid",
+    "subtypes": ["extraplanar", "psionic"],
+    "size": "medium",
+    "baseLandSpeedFt": 30,
+    "unencumberedSpeedInHeavyArmor": false,
+    "abilityAdjustments": {
+      "str": 0,
+      "dex": 2,
+      "con": 2,
+      "int": 0,
+      "wis": -2,
+      "cha": 0
+    },
+    "darkvisionFt": 60,
+    "rhdProgression": {
+      "baseHdCount": 0,
+      "tiers": []
+    },
+    "defaultClassLevels": [],
+    "levelAdjustment": 2,
+    "favoredClass": "fighter",
+    "bonusFeatAtFirstLevel": false,
+    "extraSkillPointsFirstLevel": 0,
+    "extraSkillPointsPerLevel": 0,
+    "powerResistanceFormula": {
+      "base": 5,
+      "perHitDie": 1
+    },
+    "energyResistances": {},
+    "immunities": [],
+    "vulnerabilities": [],
+    "conditionalModifiers": [],
+    "plaUnlocksByHd": {
+      "1": [
+        {
+          "powerId": "conceal_thoughts",
+          "usesPerDay": 3,
+          "manifesterLevelSource": "total_hd",
+          "scalingAbility": "cha"
+        }
+      ],
+      "6": [
+        {
+          "powerId": "dimension_swap",
+          "usesPerDay": 3,
+          "manifesterLevelSource": "total_hd",
+          "scalingAbility": "cha"
+        }
+      ],
+      "9": [
+        {
+          "powerId": "telekinetic_thrust",
+          "usesPerDay": 3,
+          "manifesterLevelSource": "total_hd",
+          "scalingAbility": "cha"
+        }
+      ],
+      "12": [
+        {
+          "powerId": "psionic_teleport",
+          "usesPerDay": 1,
+          "manifesterLevelSource": "total_hd",
+          "scalingAbility": "cha"
+        }
+      ]
+    },
+    "traitBundles": [
+      {
+        "bundleId": "githyanki_psionics",
+        "name": "Githyanki Psionics",
+        "category": "sp",
+        "usageMode": "passive",
+        "description": "Githyanki gain power resistance equal to 5 + class levels and unlock psionics as they advance in HD (XPH p. 197).",
+        "grantedTags": ["trait:githyanki_psionics"],
+        "modifiers": [],
+        "ruleOverrides": []
+      }
+    ],
+    "weaponFamiliarityIds": [],
+    "automaticLanguages": ["common", "gith"],
+    "naturalWeapons": [],
+    "feats": [],
+    "skillRanks": {},
+    "hasPounce": false,
+    "singleActionsOnly": false
+  }
+}

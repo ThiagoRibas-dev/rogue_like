@@ -1,0 +1,42 @@
+{
+  "empathic_feedback": {
+    "id": "empathic_feedback",
+    "name": "Empathic Feedback",
+    "sourceOrigin": "srd",
+    "discipline": "telepathy",
+    "level": 3,
+    "levelByClass": {
+      "psion": 4,
+      "wilder": 4,
+      "psychic_warrior": 3
+    },
+    "basePpCost": 5,
+    "manifestingTime": "standard",
+    "rangeType": "personal",
+    "areaShape": "single",
+    "targetScope": "self",
+    "descriptors": [
+      "mind_affecting"
+    ],
+    "saveType": "none",
+    "saveEffect": "none",
+    "allowsPowerResistance": false,
+    "scalingAbility": "int",
+    "damageDice": "1d4",
+    "damageType": "untyped",
+    "baseDamageDiceCount": 1,
+    "damageDieSides": 4,
+    "baseDurationRounds": 100,
+    "durationPerMlRounds": 0,
+    "modifiers": [],
+    "grantedTags": [
+      "empathic_feedback_active",
+      "aura:damage_reflection"
+    ],
+    "augmentation": {
+      "ppPerStep": 1,
+      "summaryText": "For every additional power point you spend, this power's damage potential increases by 1 point."
+    },
+    "description": "You empathically share your pain and suffering with your attacker. Each time a creature strikes you in melee, it takes damage equal to the amount it dealt to you or 5 points, whichever is less."
+  }
+}

@@ -1,0 +1,64 @@
+{
+  "suppress_schism": {
+    "id": "suppress_schism",
+    "name": "Suppress Schism",
+    "sourceOrigin": "non_srd",
+    "discipline": "psychokinesis",
+    "level": 5,
+    "levelByClass": {
+      "psion": 5,
+      "wilder": 5
+    },
+    "basePpCost": 9,
+    "manifestingTime": "standard",
+    "rangeType": "close",
+    "areaShape": "single",
+    "targetScope": "hostile",
+    "descriptors": [],
+    "saveType": "will",
+    "saveEffect": "partial",
+    "allowsPowerResistance": true,
+    "scalingAbility": "int",
+    "baseDamageDiceCount": 0,
+    "damageDieSides": 6,
+    "baseHealDiceCount": 0,
+    "healDieSides": 12,
+    "baseDurationRounds": 1,
+    "durationPerMlRounds": 0,
+    "modifiers": [
+      {
+        "id": "suppress_schism_all_saves",
+        "target": "all_saves",
+        "value": 2,
+        "type": "untyped"
+      }
+    ],
+    "grantedTags": [
+      "psionic_discipline:psychokinesis",
+      "mind:split_consciousness",
+      "action:extra_mental_standard",
+      "dispel:psionic"
+    ],
+    "augmentation": {
+      "ppPerStep": 2,
+      "damageDicePerStep": 0,
+      "damageFlatPerStep": 0,
+      "healDicePerStep": 0,
+      "modifierValuePerStep": 0,
+      "durationRoundsPerStep": 0,
+      "saveDcBonusPerStep": 0,
+      "grantedPrPerStep": 0,
+      "xpCostPerStep": 0,
+      "summaryText": "For every 2 additional power points you spend, the DC of the Will save increases by 1."
+    },
+    "effectUnits": [
+      {
+        "unitId": "suppress_schism_dispel",
+        "type": "dispel",
+        "targetRole": "primary_target",
+        "mode": "targeted"
+      }
+    ],
+    "description": "Suppress schism interferes with powers and effects from the telepathy discipline. When you manifest this power, you make a dispel check (1d20 + your manifester level, maximum +15) against each ongoing telepathy power in effect on the target creature."
+  }
+}

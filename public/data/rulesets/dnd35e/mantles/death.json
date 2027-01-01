@@ -1,0 +1,43 @@
+{
+  "death": {
+    "id": "death",
+    "name": "Death",
+    "sourceOrigin": "non_srd",
+    "description": "Command over mortality, entropy, and the passage between life and the grave.",
+    "grantedPowerDescription": "While psionically focused, you can expend focus to stabilize a dying creature or add +1 save DC on death effects.",
+    "grantedPowerBundle": {
+      "bundleId": "mantle_power_death",
+      "name": "Death Mantle Granted Power",
+      "category": "domain_power",
+      "usageMode": "passive",
+      "description": "Grants +1 competence bonus on saves against death effects while psionically focused.",
+      "modifiers": [
+        {
+          "id": "death_mantle_save",
+          "target": "saves",
+          "value": 1,
+          "type": "competence",
+          "condition": {
+            "selfTagsAll": ["status:psionically_focused"],
+            "effectTagsAny": ["descriptor:death"]
+          }
+        }
+      ],
+      "ruleOverrides": [],
+      "grantedTags": ["mantle:death"]
+    },
+    "classSkillsAdded": [],
+    "grantedTags": ["mantle:death"],
+    "powersByLevel": {
+      "1": ["mind_thrust"],
+      "2": ["recall_agony"],
+      "3": ["crisis_of_breath"],
+      "4": ["death_urge"],
+      "5": ["psychic_crush"],
+      "6": ["breath_of_the_black_dragon"],
+      "7": ["crisis_of_life"],
+      "8": ["recall_death"],
+      "9": ["assimilate"]
+    }
+  }
+}

@@ -295,6 +295,8 @@ export interface DnD35EntityData {
   readonly selectedAcfs?: ReadonlyArray<string> | undefined;
   readonly domains?: ReadonlyArray<string> | undefined;
   readonly baseDomains?: ReadonlyArray<string> | undefined;
+  /** Active Complete Psionic mantle IDs selected by an Ardent or Divine Mind. */
+  readonly mantles?: ReadonlyArray<string> | undefined;
   readonly domainGrantSources?: Readonly<Record<string, string>> | undefined;
   readonly favoredEnemyGrantSources?: Readonly<Record<string, string>> | undefined;
   readonly tradedDomainPowers?: ReadonlyArray<string> | undefined;
@@ -533,6 +535,7 @@ export interface DnD35ActiveManifestedWeaponState {
   readonly dualWieldMode: boolean;
   readonly psychicStrikeCharged: boolean;
   readonly psychicStrikeDice: number;
+  readonly psychicStrikeAbilityDamageTarget?: 'int' | 'wis' | 'cha' | undefined;
   readonly activeEnhancementIds: ReadonlyArray<string>;
 }
 

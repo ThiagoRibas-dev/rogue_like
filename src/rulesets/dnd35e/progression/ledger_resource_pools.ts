@@ -26,6 +26,7 @@ import {
   resolvePoolFuelSpec as resolvePoolActionFuelSpec
 } from '../combat/pool_action_descriptors.ts';
 import { buildShadowMysteryPoolDefinitions } from '../magic/shadow_magic.ts';
+import { computeActorPsionicsSummary } from '../magic/psionics_scaling.ts';
 import { parseParameterizedFeatId } from '../effect_bundle.ts';
 import {
   BREATH_WEAPON_POOL_PREFIX,
@@ -1200,6 +1201,22 @@ export function buildActorResourcePoolsComponent(
   }
 
   const combinedPoolModifiers = [...(dndData.statModifiers ?? []), ...(itemPoolContext?.modifiers ?? [])];
+  const psionicsSummary = computeActorPsionicsSummary(dndData, sysContent);
+  if (psionicsSummary.totalPowerPoints > 0 && pools[DND35E_PSIONICS_KEY.PowerPointsPoolId] === undefined) {
+    registerPoolMeta(DND35E_PSIONICS_KEY.PowerPointsPoolId, [DND35E_PSIONICS_KEY.PoolTagPsionic]);
+    pools[DND35E_PSIONICS_KEY.PowerPointsPoolId] = {
+      current: resolvePreservedPoolCurrent(
+        previousPoolComp?.pools[DND35E_PSIONICS_KEY.PowerPointsPoolId],
+        psionicsSummary.totalPowerPoints
+      ),
+      max: psionicsSummary.totalPowerPoints,
+      resetOnRest: true,
+      label: 'Power Points',
+      refreshCycle: 'rest_8h',
+      actionCost: 'free',
+      icon: '💠'
+    };
+  }
   const orderedForPp = Array.from(new Set([...Object.keys(pools), DND35E_PSIONICS_KEY.PowerPointsPoolId]));
   const ppBonus = resolvePoolModifierBonus(
     DND35E_PSIONICS_KEY.PowerPointsPoolId,

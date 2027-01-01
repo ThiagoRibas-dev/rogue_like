@@ -1115,6 +1115,7 @@ export function executeWhirlwindFullAttack(
   attackerId: EntityId,
   options?: {
     readonly skipActionBudgetCheck?: boolean | undefined;
+    readonly skipFeatCheck?: boolean | undefined;
     readonly forcedAttackRoll?: number | undefined;
   }
 ): {
@@ -1124,7 +1125,10 @@ export function executeWhirlwindFullAttack(
   readonly reason?: string | undefined;
 } {
   const attackerEval = evaluateDnD35eEntityDAG(state, attackerId);
-  if (!attackerEval || !canExecuteWhirlwindAttack(attackerEval.ruleOverrides, attackerEval.selfTags)) {
+  if (
+    !attackerEval ||
+    (!options?.skipFeatCheck && !canExecuteWhirlwindAttack(attackerEval.ruleOverrides, attackerEval.selfTags))
+  ) {
     return {
       state: reportActorActionBlocked(state, attackerId, {
         headText: 'Requires Whirlwind Attack',

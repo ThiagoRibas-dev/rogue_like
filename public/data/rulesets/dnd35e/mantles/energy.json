@@ -1,0 +1,38 @@
+{
+  "energy": {
+    "id": "energy",
+    "name": "Energy",
+    "sourceOrigin": "non_srd",
+    "description": "Harnesses volatile psionic energy across fire, cold, electricity, and sonic frequencies.",
+    "grantedPowerDescription": "While psionically focused, you gain energy resistance 2 to fire, cold, electricity, and sonic.",
+    "grantedPowerBundle": {
+      "bundleId": "mantle_power_energy",
+      "name": "Energy Mantle Granted Power",
+      "category": "domain_power",
+      "usageMode": "passive",
+      "description": "Grants energy resistance 2 to fire, cold, electricity, and sonic.",
+      "modifiers": [],
+      "energyResistances": {
+        "fire": 2,
+        "cold": 2,
+        "electricity": 2,
+        "sonic": 2
+      },
+      "ruleOverrides": [],
+      "grantedTags": ["mantle:energy"]
+    },
+    "classSkillsAdded": [],
+    "grantedTags": ["mantle:energy"],
+    "powersByLevel": {
+      "1": ["energy_ray"],
+      "2": ["energy_missile"],
+      "3": ["energy_burst"],
+      "4": ["energy_current"],
+      "5": ["energy_adaptation"],
+      "6": ["energy_retort"],
+      "7": ["energy_conversion"],
+      "8": ["energy_wave"],
+      "9": ["tornado_blast"]
+    }
+  }
+}

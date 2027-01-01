@@ -1,0 +1,37 @@
+{
+  "eradicate_invisibility": {
+    "id": "eradicate_invisibility",
+    "name": "Eradicate Invisibility",
+    "sourceOrigin": "srd",
+    "discipline": "psychokinesis",
+    "level": 3,
+    "levelByClass": {
+      "psion": 3,
+      "wilder": 3
+    },
+    "basePpCost": 5,
+    "manifestingTime": "standard",
+    "rangeType": "fixed_ft",
+    "rangeFt": 50,
+    "areaShape": "burst_self",
+    "areaRadiusFt": 50,
+    "targetScope": "area_enemies",
+    "descriptors": [],
+    "saveType": "ref",
+    "saveEffect": "negates",
+    "allowsPowerResistance": false,
+    "scalingAbility": "int",
+    "baseDurationRounds": 0,
+    "durationPerMlRounds": 0,
+    "modifiers": [],
+    "grantedTags": [
+      "effect:purge_invisibility",
+      "effect:reveal_hidden"
+    ],
+    "augmentation": {
+      "ppPerStep": 1,
+      "summaryText": "For every additional power point you spend, this power's range and the radius of the burst in which it functions both increase by 5 feet."
+    },
+    "description": "You radiate a psychokinetic burst that disrupts and negates all types of invisibility (though this power can't negate the effect of cloud mind). Any creature that fails its save to avoid the effect loses its invisibility."
+  }
+}

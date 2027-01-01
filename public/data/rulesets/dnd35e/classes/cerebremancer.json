@@ -1,0 +1,70 @@
+{
+  "cerebremancer": {
+    "id": "cerebremancer",
+    "name": "Cerebremancer",
+    "sourceOrigin": "srd",
+    "isPrestige": true,
+    "maxLevel": 10,
+    "hitDieSides": 4,
+    "skillPointsPerLevel": 2,
+    "grantsLiteracy": true,
+    "classSkills": [
+      "concentration",
+      "craft",
+      "decipher_script",
+      "knowledge_arcana",
+      "knowledge_psionics",
+      "profession",
+      "psicraft",
+      "spellcraft"
+    ],
+    "castingMode": "none",
+    "castingTradition": "none",
+    "prerequisites": {
+      "type": "and",
+      "children": [
+        { "type": "min_skill_ranks", "skillId": "knowledge_arcana", "minRanks": 6 },
+        { "type": "min_skill_ranks", "skillId": "knowledge_psionics", "minRanks": 6 },
+        { "type": "min_spell_level", "tradition": "arcane", "minSpellLevel": 2 },
+        { "type": "min_manifester_level", "minManifesterLevel": 3 }
+      ]
+    },
+    "featureDetails": {
+      "cm_arcane_advancement": {
+        "id": "cm_arcane_advancement",
+        "name": "Spellcasting Advancement (Arcane)",
+        "category": "caster_advancement",
+        "description": "Advances an existing arcane spellcasting class at every Cerebremancer level (10/10, XPH p. 141)."
+      },
+      "cm_psionic_advancement": {
+        "id": "cm_psionic_advancement",
+        "name": "Manifesting Advancement (Psionics)",
+        "category": "caster_advancement",
+        "description": "Advances an existing psionic manifesting class at every Cerebremancer level (10/10, XPH p. 141)."
+      },
+      "cm_dual_insight": {
+        "id": "cm_dual_insight",
+        "name": "Dual-Discipline Insight (Ex)",
+        "category": "ex",
+        "description": "Gain +2 insight bonus on Spellcraft and Psicraft checks by blending arcane and psionic theory.",
+        "modifiers": [
+          { "id": "cm_insight_spellcraft", "target": "skill:spellcraft", "value": 2, "type": "insight" },
+          { "id": "cm_insight_psicraft", "target": "skill:psicraft", "value": 2, "type": "insight" }
+        ],
+        "grantedTags": ["feature:cerebremancer_dual_insight"]
+      }
+    },
+    "progression": [
+      { "level": 1, "bab": 0, "fortSave": 0, "refSave": 0, "willSave": 2, "advancesSpellcasting": "arcane", "advancesSubsystems": ["arcane", "psionics"], "features": ["cm_arcane_advancement", "cm_psionic_advancement", "cm_dual_insight"] },
+      { "level": 2, "bab": 1, "fortSave": 0, "refSave": 0, "willSave": 3, "advancesSpellcasting": "arcane", "advancesSubsystems": ["arcane", "psionics"], "features": ["cm_arcane_advancement", "cm_psionic_advancement"] },
+      { "level": 3, "bab": 1, "fortSave": 1, "refSave": 1, "willSave": 3, "advancesSpellcasting": "arcane", "advancesSubsystems": ["arcane", "psionics"], "features": ["cm_arcane_advancement", "cm_psionic_advancement"] },
+      { "level": 4, "bab": 2, "fortSave": 1, "refSave": 1, "willSave": 4, "advancesSpellcasting": "arcane", "advancesSubsystems": ["arcane", "psionics"], "features": ["cm_arcane_advancement", "cm_psionic_advancement"] },
+      { "level": 5, "bab": 2, "fortSave": 1, "refSave": 1, "willSave": 4, "advancesSpellcasting": "arcane", "advancesSubsystems": ["arcane", "psionics"], "features": ["cm_arcane_advancement", "cm_psionic_advancement"] },
+      { "level": 6, "bab": 3, "fortSave": 2, "refSave": 2, "willSave": 5, "advancesSpellcasting": "arcane", "advancesSubsystems": ["arcane", "psionics"], "features": ["cm_arcane_advancement", "cm_psionic_advancement"] },
+      { "level": 7, "bab": 3, "fortSave": 2, "refSave": 2, "willSave": 5, "advancesSpellcasting": "arcane", "advancesSubsystems": ["arcane", "psionics"], "features": ["cm_arcane_advancement", "cm_psionic_advancement"] },
+      { "level": 8, "bab": 4, "fortSave": 2, "refSave": 2, "willSave": 6, "advancesSpellcasting": "arcane", "advancesSubsystems": ["arcane", "psionics"], "features": ["cm_arcane_advancement", "cm_psionic_advancement"] },
+      { "level": 9, "bab": 4, "fortSave": 3, "refSave": 3, "willSave": 6, "advancesSpellcasting": "arcane", "advancesSubsystems": ["arcane", "psionics"], "features": ["cm_arcane_advancement", "cm_psionic_advancement"] },
+      { "level": 10, "bab": 5, "fortSave": 3, "refSave": 3, "willSave": 7, "advancesSpellcasting": "arcane", "advancesSubsystems": ["arcane", "psionics"], "features": ["cm_arcane_advancement", "cm_psionic_advancement"] }
+    ]
+  }
+}

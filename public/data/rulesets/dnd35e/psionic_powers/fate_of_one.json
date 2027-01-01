@@ -1,0 +1,41 @@
+{
+  "fate_of_one": {
+    "id": "fate_of_one",
+    "name": "Fate of One",
+    "sourceOrigin": "srd",
+    "discipline": "clairsentience",
+    "level": 7,
+    "levelByClass": {
+      "seer": 7
+    },
+    "basePpCost": 13,
+    "manifestingTime": "immediate",
+    "rangeType": "personal",
+    "areaShape": "single",
+    "targetScope": "self",
+    "descriptors": [],
+    "saveType": "none",
+    "saveEffect": "none",
+    "allowsPowerResistance": false,
+    "scalingAbility": "int",
+    "baseDurationRounds": 0,
+    "durationPerMlRounds": 0,
+    "modifiers": [],
+    "grantedTags": [
+      "fate_of_one_active",
+      "reaction:reroll_check"
+    ],
+    "immediateReaction": {
+      "triggerWindows": [
+        "on_fort_save",
+        "on_ref_save",
+        "on_will_save"
+      ],
+      "saveBonusBase": 2,
+      "bonusType": "luck",
+      "durationRounds": 1,
+      "floatingText": "Fate of One!"
+    },
+    "description": "Your limited omniscience allows you to reroll a saving throw, attack roll, or skill check. Whatever the result of the reroll, you must use it even if it is worse than the original roll. You can manifest this power instantly, quickly enough to gain its benefits in an emergency."
+  }
+}

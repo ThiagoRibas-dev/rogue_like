@@ -1,0 +1,42 @@
+{
+  "phase_door_psionic": {
+    "id": "phase_door_psionic",
+    "name": "Phase Door, Psionic",
+    "sourceOrigin": "non_srd",
+    "discipline": "psychoportation",
+    "level": 7,
+    "levelByClass": {
+      "psion": 7,
+      "wilder": 7
+    },
+    "basePpCost": 13,
+    "manifestingTime": "standard",
+    "rangeType": "fixed_ft",
+    "rangeFt": 0,
+    "areaShape": "single",
+    "targetScope": "creature",
+    "descriptors": [],
+    "saveType": "none",
+    "saveEffect": "none",
+    "saveModifierBonus": 0,
+    "allowsPowerResistance": false,
+    "scalingAbility": "int",
+    "baseDamageDiceCount": 0,
+    "damageDieSides": 6,
+    "baseHealDiceCount": 0,
+    "healDieSides": 12,
+    "baseDurationRounds": 1,
+    "durationPerMlRounds": 0,
+    "modifiers": [],
+    "grantedTags": [
+      "movement:phase"
+    ],
+    "dropHpToNegativeOneOnFailedSave": false,
+    "halvesIncomingMagicOrPsionicDamage": false,
+    "xpCost": 0,
+    "allowExtraXpSpend": false,
+    "restoresSpentXp": false,
+    "effectUnits": [],
+    "description": "As the phase door spell, except as noted here. This power is subject to dispel psionics."
+  }
+}

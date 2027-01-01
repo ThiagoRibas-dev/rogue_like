@@ -1,0 +1,49 @@
+{
+  "touch_of_health": {
+    "id": "touch_of_health",
+    "name": "Touch of Health",
+    "sourceOrigin": "non_srd",
+    "discipline": "psychometabolism",
+    "subdiscipline": "healing",
+    "level": 1,
+    "levelByClass": {
+      "life": 1
+    },
+    "basePpCost": 1,
+    "manifestingTime": "standard",
+    "rangeType": "touch",
+    "areaShape": "single",
+    "targetScope": "hostile",
+    "descriptors": [],
+    "saveType": "will",
+    "saveEffect": "half",
+    "allowsPowerResistance": true,
+    "scalingAbility": "wis",
+    "baseDamageDiceCount": 0,
+    "damageDieSides": 6,
+    "healDice": "1d8",
+    "baseHealDiceCount": 1,
+    "healDieSides": 8,
+    "baseDurationRounds": 1,
+    "durationPerMlRounds": 0,
+    "modifiers": [],
+    "grantedTags": [
+      "psionic_discipline:psychometabolism",
+      "psionic_subdiscipline:healing",
+      "healing:pool"
+    ],
+    "augmentation": {
+      "ppPerStep": 1,
+      "damageDicePerStep": 0,
+      "damageFlatPerStep": 0,
+      "healDicePerStep": 0,
+      "modifierValuePerStep": 0,
+      "durationRoundsPerStep": 0,
+      "saveDcBonusPerStep": 0,
+      "grantedPrPerStep": 0,
+      "xpCostPerStep": 0,
+      "summaryText": "For every additional power point you spend, you can cure 2 additional points of damage to a target creature, or deal 2 additional points of damage to undead."
+    },
+    "description": "With a touch, you channel positive energy to cure 2 points of damage to a target creature. If used against an undead creature, touch of health instead deals 2 points of damage. An undead creature can attempt a Will save for half damage."
+  }
+}

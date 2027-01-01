@@ -1,0 +1,45 @@
+{
+  "elfsight": {
+    "id": "elfsight",
+    "name": "Elfsight",
+    "sourceOrigin": "srd",
+    "discipline": "psychometabolism",
+    "level": 1,
+    "levelByClass": {
+      "psion": 2,
+      "wilder": 2,
+      "psychic_warrior": 1
+    },
+    "basePpCost": 1,
+    "manifestingTime": "standard",
+    "rangeType": "personal",
+    "areaShape": "single",
+    "targetScope": "self",
+    "descriptors": [],
+    "saveType": "none",
+    "saveEffect": "none",
+    "allowsPowerResistance": false,
+    "scalingAbility": "int",
+    "baseDurationRounds": 0,
+    "durationPerMlRounds": 600,
+    "modifiers": [
+      {
+        "id": "elfsight_spot",
+        "target": "skill:spot",
+        "value": 2,
+        "type": "untyped"
+      },
+      {
+        "id": "elfsight_search",
+        "target": "skill:search",
+        "value": 2,
+        "type": "untyped"
+      }
+    ],
+    "grantedTags": [
+      "elfsight_active",
+      "sense:low_light_vision"
+    ],
+    "description": "You gain low-light vision (as an elf ) for the duration of the power, as well as a +2 bonus on Search and Spot checks."
+  }
+}

@@ -1,0 +1,43 @@
+{
+  "true_seeing_psionic": {
+    "id": "true_seeing_psionic",
+    "name": "True Seeing, Psionic",
+    "sourceOrigin": "non_srd",
+    "discipline": "clairsentience",
+    "level": 5,
+    "levelByClass": {
+      "psion": 5,
+      "wilder": 5
+    },
+    "basePpCost": 9,
+    "manifestingTime": "standard",
+    "rangeType": "personal",
+    "areaShape": "single",
+    "targetScope": "self",
+    "descriptors": [],
+    "saveType": "none",
+    "saveEffect": "none",
+    "allowsPowerResistance": false,
+    "scalingAbility": "int",
+    "baseDamageDiceCount": 0,
+    "damageDieSides": 6,
+    "baseHealDiceCount": 0,
+    "healDieSides": 12,
+    "baseDurationRounds": 0,
+    "durationPerMlRounds": 10,
+    "modifiers": [
+      {
+        "id": "true_seeing_psionic_focus_aura",
+        "target": "skill:spot",
+        "value": 3,
+        "type": "insight"
+      }
+    ],
+    "grantedTags": [
+      "psionic_discipline:clairsentience",
+      "vision:true_seeing",
+      "power_effect:true_seeing_psionic"
+    ],
+    "description": "As the true seeing spell, except as noted here."
+  }
+}

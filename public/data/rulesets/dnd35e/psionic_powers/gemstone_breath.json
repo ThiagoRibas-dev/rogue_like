@@ -1,0 +1,39 @@
+{
+  "gemstone_breath": {
+    "id": "gemstone_breath",
+    "name": "Gemstone Breath",
+    "sourceOrigin": "non_srd",
+    "discipline": "psychokinesis",
+    "level": 4,
+    "levelByClass": {
+      "psion": 4,
+      "wilder": 4
+    },
+    "basePpCost": 7,
+    "manifestingTime": "swift",
+    "rangeType": "fixed_ft",
+    "rangeFt": 30,
+    "areaShape": "cone",
+    "areaRadiusFt": 30,
+    "targetScope": "area_enemies",
+    "descriptors": [],
+    "saveType": "ref",
+    "saveEffect": "half",
+    "allowsPowerResistance": true,
+    "scalingAbility": "int",
+    "damageDice": "5d6",
+    "damageType": "force",
+    "baseDamageDiceCount": 5,
+    "damageDieSides": 6,
+    "baseDurationRounds": 0,
+    "durationPerMlRounds": 1,
+    "modifiers": [],
+    "grantedTags": [],
+    "augmentation": {
+      "ppPerStep": 1,
+      "summaryText": "if you spend an additional 2 power points, you instead gain a breath weapon similar to that of a sapphire dragon (Monster Manual II 84), and the save DC increases by 1. This breath weapon takes the form of a 30-foot cone that deals 4d6 points of sonic damage a",
+      "saveDcBonusPerStep": 1
+    },
+    "description": "You channel mental power into your lungs, feeling it swirl and radiate as you transform the air inside you into a powerful psionic force, struggling to burst forth from your lips."
+  }
+}

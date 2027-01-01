@@ -1,0 +1,36 @@
+{
+  "energy_wall": {
+    "id": "energy_wall",
+    "name": "Energy Wall",
+    "sourceOrigin": "srd",
+    "discipline": "metacreativity",
+    "subdiscipline": "creation",
+    "level": 3,
+    "levelByClass": {
+      "psion": 3,
+      "wilder": 3
+    },
+    "basePpCost": 5,
+    "manifestingTime": "standard",
+    "rangeType": "medium",
+    "areaShape": "single",
+    "targetScope": "area_all",
+    "descriptors": [],
+    "saveType": "fort",
+    "saveEffect": "half",
+    "allowsPowerResistance": false,
+    "scalingAbility": "int",
+    "damageDice": "2d6",
+    "damageType": "fire",
+    "baseDamageDiceCount": 2,
+    "damageDieSides": 6,
+    "baseDurationRounds": 1,
+    "durationPerMlRounds": 0,
+    "modifiers": [],
+    "grantedTags": [
+      "effect:variable_energy",
+      "zone:energy_wall"
+    ],
+    "description": "Upon manifesting this power, you choose cold, electricity, fire, or sonic. You create an immobile sheet of energy of the chosen type formed out of unstable ectoplasm."
+  }
+}

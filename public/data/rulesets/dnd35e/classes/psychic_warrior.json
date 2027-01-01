@@ -1,0 +1,87 @@
+{
+  "psychic_warrior": {
+    "id": "psychic_warrior",
+    "name": "Psychic Warrior",
+    "sourceOrigin": "srd",
+    "allowedAlignments": ["LG", "NG", "CG", "LN", "N", "CN", "LE", "NE", "CE"],
+    "isPrestige": false,
+    "maxLevel": 20,
+    "hitDieSides": 8,
+    "skillPointsPerLevel": 2,
+    "classSkills": [
+      "autohypnosis",
+      "climb",
+      "concentration",
+      "craft",
+      "jump",
+      "knowledge_psionics",
+      "profession",
+      "ride",
+      "search",
+      "swim"
+    ],
+    "castingMode": "none",
+    "castingTradition": "none",
+    "proficiencies": {
+      "weapons": ["simple", "martial"],
+      "armor": ["light", "medium", "heavy"],
+      "shields": ["shields"]
+    },
+    "psionicProfile": {
+      "manifesterListId": "psychic_warrior",
+      "governingAbility": "wis",
+      "powerPointsByClassLevel": {
+        "1": 0, "2": 1, "3": 3, "4": 5, "5": 7,
+        "6": 11, "7": 15, "8": 19, "9": 23, "10": 27,
+        "11": 35, "12": 43, "13": 51, "14": 59, "15": 67,
+        "16": 79, "17": 91, "18": 103, "19": 115, "20": 127
+      },
+      "powersKnownByClassLevel": {
+        "1": 1, "2": 2, "3": 3, "4": 4, "5": 5,
+        "6": 6, "7": 7, "8": 8, "9": 9, "10": 10,
+        "11": 11, "12": 12, "13": 13, "14": 14, "15": 15,
+        "16": 16, "17": 17, "18": 18, "19": 19, "20": 20
+      },
+      "maxPowerLevelByClassLevel": {
+        "1": 1, "2": 1, "3": 1, "4": 2, "5": 2,
+        "6": 2, "7": 3, "8": 3, "9": 3, "10": 4,
+        "11": 4, "12": 4, "13": 5, "14": 5, "15": 5,
+        "16": 6, "17": 6, "18": 6, "19": 6, "20": 6
+      },
+      "bonusPowerPointsFromAbility": true,
+      "specialtyDisciplines": [],
+      "usesMantles": false
+    },
+    "featureDetails": {
+      "psychic_warrior_bonus_feat": {
+        "id": "psychic_warrior_bonus_feat",
+        "name": "Bonus Feat",
+        "category": "ex",
+        "description": "At 1st, 2nd, 5th, and every three levels thereafter (8th, 11th, 14th, 17th, 20th), a psychic warrior gains a bonus fighter or psionic feat (XPH p. 25).",
+        "bonusFeatPool": ["fighter_bonus_feat", "psionic_feat"]
+      }
+    },
+    "progression": [
+      { "level": 1, "bab": 0, "fortSave": 2, "refSave": 0, "willSave": 0, "features": ["psychic_warrior_bonus_feat"] },
+      { "level": 2, "bab": 1, "fortSave": 3, "refSave": 0, "willSave": 0, "features": ["psychic_warrior_bonus_feat"] },
+      { "level": 3, "bab": 2, "fortSave": 3, "refSave": 1, "willSave": 1, "features": [] },
+      { "level": 4, "bab": 3, "fortSave": 4, "refSave": 1, "willSave": 1, "features": [] },
+      { "level": 5, "bab": 3, "fortSave": 4, "refSave": 1, "willSave": 1, "features": ["psychic_warrior_bonus_feat"] },
+      { "level": 6, "bab": 4, "fortSave": 5, "refSave": 2, "willSave": 2, "features": [] },
+      { "level": 7, "bab": 5, "fortSave": 5, "refSave": 2, "willSave": 2, "features": [] },
+      { "level": 8, "bab": 6, "fortSave": 6, "refSave": 2, "willSave": 2, "features": ["psychic_warrior_bonus_feat"] },
+      { "level": 9, "bab": 6, "fortSave": 6, "refSave": 3, "willSave": 3, "features": [] },
+      { "level": 10, "bab": 7, "fortSave": 7, "refSave": 3, "willSave": 3, "features": [] },
+      { "level": 11, "bab": 8, "fortSave": 7, "refSave": 3, "willSave": 3, "features": ["psychic_warrior_bonus_feat"] },
+      { "level": 12, "bab": 9, "fortSave": 8, "refSave": 4, "willSave": 4, "features": [] },
+      { "level": 13, "bab": 9, "fortSave": 8, "refSave": 4, "willSave": 4, "features": [] },
+      { "level": 14, "bab": 10, "fortSave": 9, "refSave": 4, "willSave": 4, "features": ["psychic_warrior_bonus_feat"] },
+      { "level": 15, "bab": 11, "fortSave": 9, "refSave": 5, "willSave": 5, "features": [] },
+      { "level": 16, "bab": 12, "fortSave": 10, "refSave": 5, "willSave": 5, "features": [] },
+      { "level": 17, "bab": 12, "fortSave": 10, "refSave": 5, "willSave": 5, "features": ["psychic_warrior_bonus_feat"] },
+      { "level": 18, "bab": 13, "fortSave": 11, "refSave": 6, "willSave": 6, "features": [] },
+      { "level": 19, "bab": 14, "fortSave": 11, "refSave": 6, "willSave": 6, "features": [] },
+      { "level": 20, "bab": 15, "fortSave": 12, "refSave": 6, "willSave": 6, "features": ["psychic_warrior_bonus_feat"] }
+    ]
+  }
+}

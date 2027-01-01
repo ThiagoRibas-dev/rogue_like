@@ -1,0 +1,62 @@
+{
+  "energy_conversion": {
+    "id": "energy_conversion",
+    "name": "Energy Conversion",
+    "sourceOrigin": "srd",
+    "discipline": "psychometabolism",
+    "level": 7,
+    "levelByClass": {
+      "psion": 7,
+      "wilder": 7
+    },
+    "basePpCost": 13,
+    "manifestingTime": "standard",
+    "rangeType": "personal",
+    "areaShape": "single",
+    "targetScope": "self",
+    "descriptors": [],
+    "saveType": "none",
+    "saveEffect": "none",
+    "allowsPowerResistance": true,
+    "scalingAbility": "int",
+    "baseDurationRounds": 100,
+    "durationPerMlRounds": 0,
+    "modifiers": [
+      {
+        "id": "ec_acid",
+        "target": "resist:acid",
+        "value": 10,
+        "type": "untyped"
+      },
+      {
+        "id": "ec_cold",
+        "target": "resist:cold",
+        "value": 10,
+        "type": "untyped"
+      },
+      {
+        "id": "ec_elec",
+        "target": "resist:electricity",
+        "value": 10,
+        "type": "untyped"
+      },
+      {
+        "id": "ec_fire",
+        "target": "resist:fire",
+        "value": 10,
+        "type": "untyped"
+      },
+      {
+        "id": "ec_sonic",
+        "target": "resist:sonic",
+        "value": 10,
+        "type": "untyped"
+      }
+    ],
+    "grantedTags": [
+      "energy_conversion_active",
+      "trait:energy_absorb_and_release"
+    ],
+    "description": "As energy adaptation, except that instead of radiating away energy as light, you store up the energy and can later discharge it as a ray. To discharge a ray requires a standard action. You can choose to fire any number of rays during the power's duration."
+  }
+}

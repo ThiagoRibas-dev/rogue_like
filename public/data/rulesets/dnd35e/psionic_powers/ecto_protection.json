@@ -1,0 +1,43 @@
+{
+  "ecto_protection": {
+    "id": "ecto_protection",
+    "name": "Ecto Protection",
+    "sourceOrigin": "srd",
+    "discipline": "metacreativity",
+    "level": 1,
+    "levelByClass": {
+      "psion": 1,
+      "wilder": 1
+    },
+    "basePpCost": 1,
+    "manifestingTime": "standard",
+    "rangeType": "close",
+    "areaShape": "single",
+    "targetScope": "ally",
+    "descriptors": [],
+    "saveType": "none",
+    "saveEffect": "none",
+    "allowsPowerResistance": false,
+    "scalingAbility": "int",
+    "baseDurationRounds": 10,
+    "durationPerMlRounds": 0,
+    "modifiers": [
+      {
+        "id": "ecto_prot_dispel_dc",
+        "target": "dispel_dc",
+        "value": 1,
+        "type": "untyped"
+      }
+    ],
+    "grantedTags": [
+      "ecto_protection_active",
+      "construct:reinforced_ectoplasm"
+    ],
+    "augmentation": {
+      "ppPerStep": 2,
+      "summaryText": "For every 2 additional power points you spend, your bonus on manifester level checks to protect your astral construct increases by 1, and your astral construct's bonus on its saving throw to resist dismiss ectoplasm increases by 1.",
+      "modifierValuePerStep": 1
+    },
+    "description": "This power reinforces an astral construct created by the astral construct power, giving you a +1 bonus on any manifester level checks you make to protect it against dispel psionics or a similar effect, and a +1 bonus on its saving throw to resist dismiss ectoplasm."
+  }
+}

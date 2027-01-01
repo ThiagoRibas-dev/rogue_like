@@ -1,0 +1,42 @@
+{
+  "zone_of_truth_psionic": {
+    "id": "zone_of_truth_psionic",
+    "name": "Zone of Truth, Psionic",
+    "sourceOrigin": "non_srd",
+    "discipline": "telepathy",
+    "subdiscipline": "compulsion",
+    "level": 2,
+    "levelByClass": {
+      "justice": 2
+    },
+    "basePpCost": 3,
+    "manifestingTime": "standard",
+    "rangeType": "close",
+    "areaShape": "burst_self",
+    "areaRadiusFt": 20,
+    "targetScope": "area_enemies",
+    "descriptors": [
+      "mind_affecting"
+    ],
+    "saveType": "will",
+    "saveEffect": "negates",
+    "allowsPowerResistance": true,
+    "scalingAbility": "cha",
+    "baseDamageDiceCount": 0,
+    "damageDieSides": 6,
+    "baseHealDiceCount": 0,
+    "healDieSides": 12,
+    "appliesStatusId": "dazed",
+    "baseDurationRounds": 0,
+    "durationPerMlRounds": 10,
+    "modifiers": [],
+    "grantedTags": [
+      "psionic_discipline:telepathy",
+      "psionic_subdiscipline:compulsion",
+      "descriptor:mind_affecting",
+      "field:zone_effect",
+      "power_effect:zone_of_truth_psionic"
+    ],
+    "description": "As zone of truth (PH 303), except as noted here."
+  }
+}

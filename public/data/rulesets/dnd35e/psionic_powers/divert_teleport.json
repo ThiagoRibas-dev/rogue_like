@@ -1,0 +1,32 @@
+{
+  "divert_teleport": {
+    "id": "divert_teleport",
+    "name": "Divert Teleport",
+    "sourceOrigin": "srd",
+    "discipline": "psychoportation",
+    "subdiscipline": "teleportation",
+    "level": 7,
+    "levelByClass": {
+      "psion": 7,
+      "wilder": 7
+    },
+    "basePpCost": 13,
+    "manifestingTime": "immediate",
+    "rangeType": "medium",
+    "areaShape": "single",
+    "targetScope": "area_enemies",
+    "descriptors": [],
+    "saveType": "will",
+    "saveEffect": "negates",
+    "allowsPowerResistance": true,
+    "scalingAbility": "int",
+    "baseDurationRounds": 100,
+    "durationPerMlRounds": 0,
+    "modifiers": [],
+    "grantedTags": [
+      "effect:divert_teleport",
+      "trait:anti_teleport"
+    ],
+    "description": "Similar to detect teleportation, except that you know the intended destination, and you can divert the final destination of any teleportation attempt made by others within the area. This is an immediate action. You can manifest this power even if it is not your turn."
+  }
+}

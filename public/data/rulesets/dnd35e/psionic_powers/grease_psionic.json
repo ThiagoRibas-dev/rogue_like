@@ -1,0 +1,33 @@
+{
+  "grease_psionic": {
+    "id": "grease_psionic",
+    "name": "Grease, Psionic",
+    "sourceOrigin": "srd",
+    "discipline": "metacreativity",
+    "subdiscipline": "creation",
+    "level": 1,
+    "levelByClass": {
+      "psion": 1,
+      "wilder": 1
+    },
+    "basePpCost": 1,
+    "manifestingTime": "standard",
+    "rangeType": "close",
+    "areaShape": "single",
+    "targetScope": "area_all",
+    "descriptors": [],
+    "saveType": "ref",
+    "saveEffect": "negates",
+    "allowsPowerResistance": false,
+    "scalingAbility": "int",
+    "appliesStatusId": "prone",
+    "baseDurationRounds": 0,
+    "durationPerMlRounds": 1,
+    "modifiers": [],
+    "grantedTags": [
+      "zone:grease_surface",
+      "effect:slip_surface"
+    ],
+    "description": "As the grease spell, except as noted here. Sometimes this power is referred to as ectoplasmic sheen."
+  }
+}

@@ -1,0 +1,51 @@
+{
+  "freedom": {
+    "id": "freedom",
+    "name": "Freedom",
+    "sourceOrigin": "non_srd",
+    "description": "Breaks bindings, expands mobility, and grants swift escapes across space.",
+    "grantedPowerDescription": "While psionically focused, your base land speed increases by +10 feet and you gain +2 competence on Escape Artist checks.",
+    "grantedPowerBundle": {
+      "bundleId": "mantle_power_freedom",
+      "name": "Freedom Mantle Granted Power",
+      "category": "domain_power",
+      "usageMode": "passive",
+      "description": "Grants +10 ft speed bonus while psionically focused.",
+      "modifiers": [
+        {
+          "id": "freedom_mantle_speed",
+          "target": "speed",
+          "value": 10,
+          "type": "untyped",
+          "condition": {
+            "selfTagsAll": ["status:psionically_focused"]
+          }
+        },
+        {
+          "id": "freedom_mantle_escape",
+          "target": "skill:escape_artist",
+          "value": 2,
+          "type": "competence",
+          "condition": {
+            "selfTagsAll": ["status:psionically_focused"]
+          }
+        }
+      ],
+      "ruleOverrides": [],
+      "grantedTags": ["mantle:freedom"]
+    },
+    "classSkillsAdded": ["escape_artist"],
+    "grantedTags": ["mantle:freedom"],
+    "powersByLevel": {
+      "1": ["dimension_swap"],
+      "2": ["hustle"],
+      "3": ["psionic_fly"],
+      "4": ["freedom_of_movement_psionic"],
+      "5": ["psionic_teleport"],
+      "6": ["evade_burst"],
+      "7": ["divert_teleport"],
+      "8": ["greater_teleport"],
+      "9": ["dream_travel"]
+    }
+  }
+}

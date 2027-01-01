@@ -82,11 +82,14 @@ function isClassEligibleForSubsystemSlot(cls: DnD35ClassDefinition, slotKey: Pre
     case 'martial_initiator':
       return cls.initiatorProfile !== undefined && cls.initiatorProfile.deckMode !== 'attaches_to_existing';
     case 'psionics':
-      return Object.values(cls.featureDetails ?? {}).some(
-        (detail) =>
-          detail.scalingPoolContribution?.poolId === DND35E_PSIONICS_KEY.PowerPointsPoolId ||
-          detail.scalingPoolContribution?.poolId === DND35E_PSIONICS_KEY.ManifesterLevelPoolId ||
-          detail.resourcePool?.poolId === DND35E_PSIONICS_KEY.PowerPointsPoolId
+      return (
+        cls.psionicProfile !== undefined ||
+        Object.values(cls.featureDetails ?? {}).some(
+          (detail) =>
+            detail.scalingPoolContribution?.poolId === DND35E_PSIONICS_KEY.PowerPointsPoolId ||
+            detail.scalingPoolContribution?.poolId === DND35E_PSIONICS_KEY.ManifesterLevelPoolId ||
+            detail.resourcePool?.poolId === DND35E_PSIONICS_KEY.PowerPointsPoolId
+        )
       );
     case 'shadow_magic':
       return cls.shadowMagicProfile !== undefined;

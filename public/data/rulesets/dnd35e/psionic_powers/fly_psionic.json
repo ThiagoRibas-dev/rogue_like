@@ -1,0 +1,37 @@
+{
+  "fly_psionic": {
+    "id": "fly_psionic",
+    "name": "Fly, Psionic",
+    "sourceOrigin": "srd",
+    "discipline": "psychoportation",
+    "level": 4,
+    "levelByClass": {
+      "nomad": 4
+    },
+    "basePpCost": 7,
+    "manifestingTime": "standard",
+    "rangeType": "personal",
+    "areaShape": "single",
+    "targetScope": "self",
+    "descriptors": [],
+    "saveType": "none",
+    "saveEffect": "none",
+    "allowsPowerResistance": false,
+    "scalingAbility": "int",
+    "baseDurationRounds": 10,
+    "durationPerMlRounds": 0,
+    "modifiers": [
+      {
+        "id": "fly_speed_override",
+        "target": "fly_speed",
+        "value": 60,
+        "type": "enhancement"
+      }
+    ],
+    "grantedTags": [
+      "fly_psionic_active",
+      "movement:fly"
+    ],
+    "description": "As the fly spell, except as noted here."
+  }
+}

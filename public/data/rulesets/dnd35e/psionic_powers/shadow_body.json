@@ -1,0 +1,45 @@
+{
+  "shadow_body": {
+    "id": "shadow_body",
+    "name": "Shadow Body",
+    "sourceOrigin": "non_srd",
+    "discipline": "psychometabolism",
+    "level": 8,
+    "levelByClass": {
+      "psion": 8,
+      "wilder": 8
+    },
+    "basePpCost": 15,
+    "manifestingTime": "standard",
+    "rangeType": "personal",
+    "areaShape": "single",
+    "targetScope": "self",
+    "descriptors": [],
+    "saveType": "none",
+    "saveEffect": "none",
+    "allowsPowerResistance": false,
+    "scalingAbility": "int",
+    "baseDamageDiceCount": 0,
+    "damageDieSides": 6,
+    "baseHealDiceCount": 0,
+    "healDieSides": 12,
+    "baseDurationRounds": 0,
+    "durationPerMlRounds": 10,
+    "modifiers": [
+      {
+        "id": "shadow_body_focus_aura",
+        "target": "fort_save",
+        "value": 4,
+        "type": "insight"
+      }
+    ],
+    "grantedTags": [
+      "psionic_discipline:psychometabolism",
+      "vision:true_seeing",
+      "form:living_shadow",
+      "damage_reduction:magic",
+      "power_effect:shadow_body"
+    ],
+    "description": "Your body and all your equipment are subsumed by your shadow. As a living shadow, you blend perfectly into any other shadow and vanish in darkness. You appear as an unattached shadow in areas of full light."
+  }
+}

@@ -1,0 +1,58 @@
+{
+  "distract": {
+    "id": "distract",
+    "name": "Distract",
+    "sourceOrigin": "srd",
+    "discipline": "telepathy",
+    "level": 1,
+    "levelByClass": {
+      "psion": 1,
+      "wilder": 1,
+      "psychic_warrior": 1
+    },
+    "basePpCost": 1,
+    "manifestingTime": "standard",
+    "rangeType": "close",
+    "areaShape": "single",
+    "targetScope": "hostile",
+    "descriptors": [
+      "mind_affecting"
+    ],
+    "saveType": "will",
+    "saveEffect": "negates",
+    "allowsPowerResistance": true,
+    "scalingAbility": "int",
+    "baseDurationRounds": 10,
+    "durationPerMlRounds": 0,
+    "modifiers": [
+      {
+        "id": "distract_listen",
+        "target": "skill:listen",
+        "value": -4,
+        "type": "untyped"
+      },
+      {
+        "id": "distract_spot",
+        "target": "skill:spot",
+        "value": -4,
+        "type": "untyped"
+      },
+      {
+        "id": "distract_search",
+        "target": "skill:search",
+        "value": -4,
+        "type": "untyped"
+      },
+      {
+        "id": "distract_sense_motive",
+        "target": "skill:sense_motive",
+        "value": -4,
+        "type": "untyped"
+      }
+    ],
+    "grantedTags": [
+      "status:distracted"
+    ],
+    "description": "You cause your subject's mind to wander, distracting her. Subjects under the effect of distract make all Listen, Spot, Search, and Sense Motive checks at a -4 penalty."
+  }
+}

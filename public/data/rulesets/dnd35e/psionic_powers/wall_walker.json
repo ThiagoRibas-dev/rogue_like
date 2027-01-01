@@ -1,0 +1,42 @@
+{
+  "wall_walker": {
+    "id": "wall_walker",
+    "name": "Wall Walker",
+    "sourceOrigin": "non_srd",
+    "discipline": "psychoportation",
+    "level": 2,
+    "levelByClass": {
+      "psychic_warrior": 2
+    },
+    "basePpCost": 3,
+    "manifestingTime": "standard",
+    "rangeType": "personal",
+    "areaShape": "single",
+    "targetScope": "self",
+    "descriptors": [],
+    "saveType": "none",
+    "saveEffect": "none",
+    "allowsPowerResistance": false,
+    "scalingAbility": "wis",
+    "baseDamageDiceCount": 0,
+    "damageDieSides": 6,
+    "baseHealDiceCount": 0,
+    "healDieSides": 12,
+    "baseDurationRounds": 0,
+    "durationPerMlRounds": 10,
+    "modifiers": [
+      {
+        "id": "wall_walker_focus_aura",
+        "target": "will_save",
+        "value": 1,
+        "type": "insight"
+      }
+    ],
+    "grantedTags": [
+      "psionic_discipline:psychoportation",
+      "movement:spider_climb",
+      "power_effect:wall_walker"
+    ],
+    "description": "You can walk on vertical surfaces or even traverse ceilings (you need not make [Climb](../../../skills/skillsAll.html#climb) checks to traverse these surfaces)."
+  }
+}

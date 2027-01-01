@@ -76,6 +76,7 @@ import { DND35E_GAZE_DEFENSE_STANCE_OPTIONS, resolveActorGazeDefenseMode } from 
 import { collectActiveSpellStanceOptions } from '../magic/spell_effects.ts';
 import { collectActorIncarnumDAGContributions } from '../magic/incarnum.ts';
 import { collectActorPactMagicDAGContributions } from '../magic/pact_magic_dag.ts';
+import { evaluateEffectBundle } from '../effect_bundle.ts';
 import { resolveShadowcasterClassState } from '../magic/shadow_magic.ts';
 import { resolveTruenamerLevel } from '../magic/truename_magic.ts';
 import { isActorTaintImmune, resolveActorTaintSummary } from '../magic/taint_summary.ts';
@@ -915,6 +916,33 @@ function evaluateDnD35eEntityDAGInternal(
   );
   const incarnumContrib = collectActorIncarnumDAGContributions(dndData, sysContent, preItemTags);
   const pactContrib = collectActorPactMagicDAGContributions(dndData, sysContent, state.globalTurn ?? 0);
+  const mantleModifiers: StatModifier[] = [];
+  const mantleGrantedTags: string[] = [];
+  const mantleRuleOverrides: DnD35RuleOverrideEntry[] = [];
+  const mantleImmunities: string[] = [];
+  if (!inAntimagicField && sysContent?.mantles) {
+    for (const mantleId of dndData.mantles ?? []) {
+      if (suppressedIds.includes(mantleId)) continue;
+      const mantleDef = sysContent.mantles[mantleId];
+      if (!mantleDef) continue;
+      for (const t of mantleDef.grantedTags ?? []) {
+        if (!mantleGrantedTags.includes(t)) mantleGrantedTags.push(t);
+      }
+      if (!mantleDef.grantedPowerBundle) continue;
+      const evalMantle = evaluateEffectBundle(
+        mantleDef.grantedPowerBundle,
+        `mantle:${mantleId}`,
+        suppressedIds,
+        preItemTags
+      );
+      mantleModifiers.push(...evalMantle.statModifiers);
+      for (const t of evalMantle.grantedTags) {
+        if (!mantleGrantedTags.includes(t)) mantleGrantedTags.push(t);
+      }
+      mantleRuleOverrides.push(...evalMantle.ruleOverrides);
+      mantleImmunities.push(...evalMantle.immunities);
+    }
+  }
   const auraContrib = evaluateActiveSpellAuraContributions(state, entityId, preItemTags);
   const passiveAuraContrib = collectPassiveAuraContributions(state, entityId, sysContent);
   const passiveAuraModifiers = passiveAuraContrib.modifiers;
@@ -933,6 +961,7 @@ function evaluateDnD35eEntityDAGInternal(
     ...itemContrib.modifiers,
     ...incarnumContrib.modifiers,
     ...pactContrib.modifiers,
+    ...mantleModifiers,
     ...auraContrib.modifiers,
     ...passiveAuraModifiers,
     ...renownModifiers,
@@ -1148,6 +1177,7 @@ function evaluateDnD35eEntityDAGInternal(
       ...(inAntimagicField ? itemContrib.mundaneGrantedTags : itemContrib.grantedTags),
       ...(inAntimagicField ? [] : incarnumContrib.grantedTags),
       ...(inAntimagicField ? [] : pactContrib.grantedTags),
+      ...(inAntimagicField ? [] : mantleGrantedTags),
       ...(inAntimagicField ? [] : auraContrib.grantedTags),
       ...(resolveShadowcasterClassState(dndData, sysContent).shadowcasterLevel > 0
         ? [DND35E_SHADOW_MAGIC_KEY.TagShadowcaster]
@@ -1394,6 +1424,7 @@ function evaluateDnD35eEntityDAGInternal(
     ...raceAndTemplateRuleOverrides,
     ...itemContrib.ruleOverrides,
     ...incarnumContrib.ruleOverrides,
+    ...mantleRuleOverrides,
     ...pactContrib.ruleOverrides,
     ...statusSpellRuleOverrides,
     ...condRuleOverrides,
@@ -1952,7 +1983,7 @@ function evaluateDnD35eEntityDAGInternal(
   const mergedSubtypes = Array.from(new Set([...(dndData.subtypes ?? []), ...classGrantedSubtypes]));
 
   const effectiveItemImmunities = inAntimagicField ? itemContrib.mundaneImmunities : itemContrib.immunities;
-  const effectiveIncarnumImmunities = inAntimagicField ? [] : incarnumContrib.immunities;
+  const effectiveIncarnumImmunities = inAntimagicField ? [] : [...incarnumContrib.immunities, ...mantleImmunities];
   const effectiveStatusSpellImmunities = inAntimagicField ? [] : statusSpellImmunities;
   const creatureTypeAndSubtypeImmunities: string[] = [];
   if (sysContent) {

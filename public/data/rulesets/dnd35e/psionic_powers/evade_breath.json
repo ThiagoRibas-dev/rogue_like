@@ -1,0 +1,52 @@
+{
+  "evade_breath": {
+    "id": "evade_breath",
+    "name": "Evade Breath",
+    "sourceOrigin": "non_srd",
+    "discipline": "psychometabolism",
+    "level": 2,
+    "levelByClass": {
+      "psion": 4,
+      "wilder": 4,
+      "psychic_warrior": 2
+    },
+    "basePpCost": 3,
+    "manifestingTime": "immediate",
+    "rangeType": "personal",
+    "areaShape": "single",
+    "targetScope": "self",
+    "descriptors": [],
+    "saveType": "none",
+    "saveEffect": "none",
+    "allowsPowerResistance": false,
+    "scalingAbility": "int",
+    "baseDurationRounds": 0,
+    "durationPerMlRounds": 0,
+    "modifiers": [
+      {
+        "id": "evade_breath_ref",
+        "target": "save_ref",
+        "value": 4,
+        "type": "insight"
+      }
+    ],
+    "grantedTags": [
+      "evade_breath_active",
+      "trait:evasion_vs_breath"
+    ],
+    "immediateReaction": {
+      "triggerWindows": [
+        "on_ref_save"
+      ],
+      "saveBonusBase": 4,
+      "bonusType": "insight",
+      "durationRounds": 1,
+      "floatingText": "Evade Breath!"
+    },
+    "augmentation": {
+      "ppPerStep": 4,
+      "summaryText": "If you spend 4 additional power points, you take only half damage on a failed Reflex save."
+    },
+    "description": "A sheen of false flesh falls away from you'a false echo designed to protect you from dragon breath. You throw off a faux ectoplasmic shell, allowing you to slide out of range of a breath weapon."
+  }
+}

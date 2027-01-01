@@ -1,0 +1,147 @@
+{
+  "anarchic_initiate": {
+    "id": "anarchic_initiate",
+    "name": "Anarchic Initiate",
+    "sourceOrigin": "non_srd",
+    "isPrestige": true,
+    "maxLevel": 10,
+    "hitDieSides": 6,
+    "skillPointsPerLevel": 4,
+    "grantsLiteracy": true,
+    "classSkills": [
+      "balance",
+      "bluff",
+      "concentration",
+      "escape_artist",
+      "hide",
+      "intimidate",
+      "knowledge_planes",
+      "knowledge_psionics",
+      "listen",
+      "psicraft",
+      "sense_motive",
+      "spot",
+      "tumble",
+      "use_psionic_device"
+    ],
+    "castingMode": "none",
+    "castingTradition": "none",
+    "allowedAlignments": ["CG", "CN", "CE"],
+    "prerequisites": {
+      "type": "and",
+      "children": [
+        { "type": "alignment_in", "allowedAlignments": ["CG", "CN", "CE"] },
+        { "type": "min_skill_ranks", "skillId": "knowledge_planes", "minRanks": 8 },
+        { "type": "min_skill_ranks", "skillId": "knowledge_psionics", "minRanks": 8 },
+        { "type": "min_manifester_level", "minManifesterLevel": 5 }
+      ]
+    },
+    "featureDetails": {
+      "ai_psionic_advancement": {
+        "id": "ai_psionic_advancement",
+        "name": "Manifesting Advancement (Psionics)",
+        "category": "caster_advancement",
+        "description": "Advances an existing psionic manifesting class at every Anarchic Initiate level (10/10, Complete Psionic p. 17)."
+      },
+      "ai_anarchic_grace": {
+        "id": "ai_anarchic_grace",
+        "name": "Anarchic Grace (Su)",
+        "category": "su",
+        "description": "Add your Charisma bonus (minimum +0) as an insight bonus to AC and Reflex saves against lawful effects (increases at 5th level).",
+        "modifiers": [
+          {
+            "id": "ai_grace_ac",
+            "target": "ac",
+            "value": 0,
+            "valueFormula": { "kind": "ability_modifier", "ability": "cha", "minZero": true },
+            "type": "insight",
+            "condition": { "targetTagsAny": ["alignment:lawful"] }
+          },
+          {
+            "id": "ai_grace_ref",
+            "target": "save:ref",
+            "value": 2,
+            "type": "insight"
+          }
+        ],
+        "grantedTags": ["feature:anarchic_grace"]
+      },
+      "ai_chaotic_surge": {
+        "id": "ai_chaotic_surge",
+        "name": "Chaotic Surge (Su)",
+        "category": "su",
+        "usageMode": "activated",
+        "description": "Channel wild planar chaos to boost your manifester level by +2 for 1 round (Complete Psionic p. 18).",
+        "resourcePool": {
+          "poolId": "anarchic_initiate_chaotic_surge",
+          "maxBase": 0,
+          "maxByClassLevel": { "1": 1, "2": 1, "3": 2, "4": 2, "5": 3, "6": 3, "7": 4, "8": 4, "9": 5, "10": 5 },
+          "refreshCycle": "rest_8h",
+          "actionCost": "free",
+          "poolTags": ["psionic"],
+          "poolAction": {
+            "kind": "status_buff",
+            "statusId": "chaotic_surge_active",
+            "durationRounds": 1,
+            "modifiers": [
+              { "id": "ai_surge_ml", "target": "manifester_level", "value": 2, "type": "untyped" }
+            ],
+            "grantedTags": ["status:chaotic_surge"]
+          }
+        }
+      },
+      "ai_clarity_of_confusion": {
+        "id": "ai_clarity_of_confusion",
+        "name": "Clarity of Confusion (Ex)",
+        "category": "ex",
+        "description": "Gain immunity to confusion effects and +4 resistance bonus against mind-affecting effects from lawful creatures.",
+        "grantedTags": ["immunity:confusion"],
+        "modifiers": [
+          {
+            "id": "ai_clarity_will",
+            "target": "save:will",
+            "value": 4,
+            "type": "resistance",
+            "condition": { "effectTagsAny": ["descriptor:mind_affecting"] }
+          }
+        ]
+      },
+      "ai_planar_breach": {
+        "id": "ai_planar_breach",
+        "name": "Planar Breach (Su)",
+        "category": "su",
+        "usageMode": "activated",
+        "description": "Tear open a rift to Limbo, dealing 6d6 force/chaotic damage to enemies within 30 ft (Will half).",
+        "resourcePool": {
+          "poolId": "anarchic_initiate_planar_breach",
+          "maxBase": 1,
+          "refreshCycle": "rest_8h",
+          "actionCost": "standard",
+          "poolAction": {
+            "kind": "aoe_damage_burst",
+            "rangeFt": 30,
+            "fixedDamageDice": "6d6",
+            "damageType": "force",
+            "saveType": "will",
+            "saveDcFormula": "10_plus_level_plus_ability",
+            "saveAbility": "cha",
+            "saveHalfDamage": true,
+            "excludeAllies": true
+          }
+        }
+      }
+    },
+    "progression": [
+      { "level": 1, "bab": 0, "fortSave": 0, "refSave": 2, "willSave": 2, "advancesSubsystems": ["psionics"], "features": ["ai_psionic_advancement", "ai_anarchic_grace", "ai_chaotic_surge"] },
+      { "level": 2, "bab": 1, "fortSave": 0, "refSave": 3, "willSave": 3, "advancesSubsystems": ["psionics"], "features": ["ai_psionic_advancement"] },
+      { "level": 3, "bab": 2, "fortSave": 1, "refSave": 3, "willSave": 3, "advancesSubsystems": ["psionics"], "features": ["ai_psionic_advancement"] },
+      { "level": 4, "bab": 3, "fortSave": 1, "refSave": 4, "willSave": 4, "advancesSubsystems": ["psionics"], "features": ["ai_psionic_advancement", "ai_clarity_of_confusion"] },
+      { "level": 5, "bab": 3, "fortSave": 1, "refSave": 4, "willSave": 4, "advancesSubsystems": ["psionics"], "features": ["ai_psionic_advancement"] },
+      { "level": 6, "bab": 4, "fortSave": 2, "refSave": 5, "willSave": 5, "advancesSubsystems": ["psionics"], "features": ["ai_psionic_advancement"] },
+      { "level": 7, "bab": 5, "fortSave": 2, "refSave": 5, "willSave": 5, "advancesSubsystems": ["psionics"], "features": ["ai_psionic_advancement"] },
+      { "level": 8, "bab": 6, "fortSave": 2, "refSave": 6, "willSave": 6, "advancesSubsystems": ["psionics"], "features": ["ai_psionic_advancement"] },
+      { "level": 9, "bab": 6, "fortSave": 3, "refSave": 6, "willSave": 6, "advancesSubsystems": ["psionics"], "features": ["ai_psionic_advancement"] },
+      { "level": 10, "bab": 7, "fortSave": 3, "refSave": 7, "willSave": 7, "advancesSubsystems": ["psionics"], "features": ["ai_psionic_advancement", "ai_planar_breach"] }
+    ]
+  }
+}

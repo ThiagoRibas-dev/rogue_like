@@ -260,24 +260,6 @@
       "targetMilestone": "M256"
     },
     {
-      "key": "classes/soulknife.bladewind#prose_only_feature",
-      "category": "deferred-mechanic",
-      "rationale": "Deferred M238 XPH feature: full-round whirlwind melee strike against all adjacent foes with a mind blade.",
-      "targetMilestone": "M255.3"
-    },
-    {
-      "key": "classes/soulknife.free_draw#prose_only_feature",
-      "category": "deferred-mechanic",
-      "rationale": "Deferred M238 XPH feature: materialize a mind blade as a free action once per round.",
-      "targetMilestone": "M255.3"
-    },
-    {
-      "key": "classes/soulknife.knife_to_the_soul#prose_only_feature",
-      "category": "deferred-mechanic",
-      "rationale": "Deferred M238 XPH feature: trade psychic strike dice for Int/Wis/Cha ability damage on hit.",
-      "targetMilestone": "M255.3"
-    },
-    {
       "key": "classes/spellthief.steal_spell_grace#prose_only_feature",
       "category": "deferred-mechanic",
       "rationale": "Deferred M238 feature: sacrifice 1d6 Sneak Attack damage to borrow a target's spell-related save bonus.",

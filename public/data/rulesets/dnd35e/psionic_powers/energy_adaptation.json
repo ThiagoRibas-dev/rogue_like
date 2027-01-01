@@ -1,0 +1,67 @@
+{
+  "energy_adaptation": {
+    "id": "energy_adaptation",
+    "name": "Energy Adaptation",
+    "sourceOrigin": "srd",
+    "discipline": "psychometabolism",
+    "level": 4,
+    "levelByClass": {
+      "psion": 4,
+      "wilder": 4,
+      "psychic_warrior": 4
+    },
+    "basePpCost": 7,
+    "manifestingTime": "standard",
+    "rangeType": "personal",
+    "areaShape": "single",
+    "targetScope": "self",
+    "descriptors": [],
+    "saveType": "none",
+    "saveEffect": "none",
+    "allowsPowerResistance": false,
+    "scalingAbility": "int",
+    "baseDurationRounds": 100,
+    "durationPerMlRounds": 0,
+    "modifiers": [
+      {
+        "id": "ea_acid",
+        "target": "resist:acid",
+        "value": 10,
+        "type": "untyped"
+      },
+      {
+        "id": "ea_cold",
+        "target": "resist:cold",
+        "value": 10,
+        "type": "untyped"
+      },
+      {
+        "id": "ea_elec",
+        "target": "resist:electricity",
+        "value": 10,
+        "type": "untyped"
+      },
+      {
+        "id": "ea_fire",
+        "target": "resist:fire",
+        "value": 10,
+        "type": "untyped"
+      },
+      {
+        "id": "ea_sonic",
+        "target": "resist:sonic",
+        "value": 10,
+        "type": "untyped"
+      }
+    ],
+    "grantedTags": [
+      "energy_adaptation_active",
+      "trait:energy_resistance_all"
+    ],
+    "augmentation": {
+      "ppPerStep": 4,
+      "summaryText": "If you spend 4 additional power points, you can manifest this power as an immediate action."
+    },
+    "description": "Your body assimilates some of the effect of an energy attack and converts it to harmless light. You gain resistance 10 against any attack that deals acid, cold, electricity, fire, or sonic damage."
+  }
+}

@@ -1,0 +1,46 @@
+{
+  "heavy_earth": {
+    "id": "heavy_earth",
+    "name": "Heavy Earth",
+    "sourceOrigin": "non_srd",
+    "discipline": "psychometabolism",
+    "level": 3,
+    "levelByClass": {
+      "psion": 3,
+      "wilder": 3
+    },
+    "basePpCost": 5,
+    "manifestingTime": "standard",
+    "rangeType": "fixed_ft",
+    "rangeFt": 20,
+    "areaShape": "burst_self",
+    "areaRadiusFt": 20,
+    "targetScope": "self",
+    "descriptors": [],
+    "saveType": "fort",
+    "saveEffect": "negates",
+    "allowsPowerResistance": true,
+    "scalingAbility": "int",
+    "baseDurationRounds": 0,
+    "durationPerMlRounds": 0,
+    "modifiers": [
+      {
+        "id": "heavy_earth_str",
+        "target": "str",
+        "value": 2,
+        "type": "enhancement"
+      },
+      {
+        "id": "heavy_earth_grapple",
+        "target": "grapple",
+        "value": 4,
+        "type": "circumstance"
+      }
+    ],
+    "grantedTags": [
+      "heavy_earth_active",
+      "trait:dense_mass"
+    ],
+    "description": "You create an area of strange, otherworldly gravity, causing the earth itself to seemingly pull creatures to it. Creatures in the affected area that fail their saving throws fall prone."
+  }
+}

@@ -1,0 +1,41 @@
+{
+  "helmsman": {
+    "id": "helmsman",
+    "name": "Helmsman",
+    "sourceOrigin": "non_srd",
+    "discipline": "clairsentience",
+    "level": 2,
+    "levelByClass": {
+      "seer": 2
+    },
+    "basePpCost": 3,
+    "manifestingTime": "standard",
+    "rangeType": "personal",
+    "areaShape": "single",
+    "targetScope": "self",
+    "descriptors": [],
+    "saveType": "none",
+    "saveEffect": "none",
+    "allowsPowerResistance": false,
+    "scalingAbility": "int",
+    "baseDurationRounds": 0,
+    "durationPerMlRounds": 600,
+    "modifiers": [
+      {
+        "id": "helmsman_pilot",
+        "target": "skill:profession_sailor",
+        "value": 4,
+        "type": "insight"
+      }
+    ],
+    "grantedTags": [
+      "helmsman_active",
+      "effect:vehicle_control"
+    ],
+    "augmentation": {
+      "ppPerStep": 2,
+      "summaryText": "You can augment this power in one of three ways: - 1\\. For every 2 additional power points spent, you gain a bonus equal to one-half your manifester level for one other skill of your choice: Balance, Climb, Craft (woodworking), or Use Rope. This bonus only app"
+    },
+    "description": "When you manifest this power, you become more in tune with the ship around you. There is a sudden muting of all the normal shipboard noises in your vicinity when it is activated, as though the ship were suddenly holding its breath."
+  }
+}

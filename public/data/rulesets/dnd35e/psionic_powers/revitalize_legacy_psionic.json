@@ -1,0 +1,55 @@
+{
+  "revitalize_legacy_psionic": {
+    "id": "revitalize_legacy_psionic",
+    "name": "Revitalize Legacy, Psionic",
+    "sourceOrigin": "non_srd",
+    "discipline": "metacreativity",
+    "level": 3,
+    "levelByClass": {
+      "psion": 3,
+      "wilder": 3,
+      "psychic_warrior": 3
+    },
+    "basePpCost": 5,
+    "manifestingTime": "standard",
+    "rangeType": "touch",
+    "areaShape": "single",
+    "targetScope": "creature",
+    "descriptors": [],
+    "saveType": "none",
+    "saveEffect": "none",
+    "allowsPowerResistance": false,
+    "scalingAbility": "int",
+    "baseDamageDiceCount": 0,
+    "damageDieSides": 6,
+    "baseHealDiceCount": 0,
+    "healDieSides": 12,
+    "baseDurationRounds": 0,
+    "durationPerMlRounds": 600,
+    "modifiers": [
+      {
+        "id": "revitalize_legacy_psionic_focus_aura",
+        "target": "will_save",
+        "value": 2,
+        "type": "insight"
+      }
+    ],
+    "grantedTags": [
+      "psionic_discipline:metacreativity",
+      "power_effect:revitalize_legacy_psionic"
+    ],
+    "augmentation": {
+      "ppPerStep": 4,
+      "damageDicePerStep": 0,
+      "damageFlatPerStep": 0,
+      "healDicePerStep": 0,
+      "modifierValuePerStep": 0,
+      "durationRoundsPerStep": 0,
+      "saveDcBonusPerStep": 0,
+      "grantedPrPerStep": 0,
+      "xpCostPerStep": 0,
+      "summaryText": "You can augment this power in one of the following ways. - 1\\. If you spend 4 additional power points (9 total), you regain one daily use of a chosen lesser ability. - 2\\. If you spend 12 additional power points (17 tota"
+    },
+    "description": "As the least revitalize legacy spell (see above), except as noted here. To manifest this power, you must be holding, wearing, or wielding your legacy item."
+  }
+}

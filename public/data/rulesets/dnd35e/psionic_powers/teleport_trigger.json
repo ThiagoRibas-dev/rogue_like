@@ -1,0 +1,44 @@
+{
+  "teleport_trigger": {
+    "id": "teleport_trigger",
+    "name": "Teleport Trigger",
+    "sourceOrigin": "non_srd",
+    "discipline": "psychoportation",
+    "subdiscipline": "teleportation",
+    "level": 5,
+    "levelByClass": {
+      "nomad": 5
+    },
+    "basePpCost": 9,
+    "manifestingTime": "standard",
+    "rangeType": "personal",
+    "areaShape": "single",
+    "targetScope": "self",
+    "descriptors": [],
+    "saveType": "none",
+    "saveEffect": "none",
+    "allowsPowerResistance": false,
+    "scalingAbility": "int",
+    "baseDamageDiceCount": 0,
+    "damageDieSides": 6,
+    "baseHealDiceCount": 0,
+    "healDieSides": 12,
+    "baseDurationRounds": 0,
+    "durationPerMlRounds": 600,
+    "modifiers": [
+      {
+        "id": "teleport_trigger_focus_aura",
+        "target": "will_save",
+        "value": 3,
+        "type": "insight"
+      }
+    ],
+    "grantedTags": [
+      "psionic_discipline:psychoportation",
+      "psionic_subdiscipline:teleportation",
+      "contingency:teleport_trigger",
+      "power_effect:teleport_trigger"
+    ],
+    "description": "You specify a situation that triggers your automatic manifestation of a [psionic teleport](#teleport-psionic), taking you to a predetermined location. You must know the psionic teleport power and have sufficient power points to manifest it when the specified situation occurs."
+  }
+}

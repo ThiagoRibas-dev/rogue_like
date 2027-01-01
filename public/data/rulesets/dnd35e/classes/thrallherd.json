@@ -1,0 +1,85 @@
+{
+  "thrallherd": {
+    "id": "thrallherd",
+    "name": "Thrallherd",
+    "sourceOrigin": "srd",
+    "isPrestige": true,
+    "maxLevel": 10,
+    "hitDieSides": 4,
+    "skillPointsPerLevel": 2,
+    "grantsLiteracy": true,
+    "classSkills": [
+      "bluff",
+      "concentration",
+      "diplomacy",
+      "gather_information",
+      "intimidate",
+      "knowledge_psionics",
+      "psicraft",
+      "sense_motive"
+    ],
+    "castingMode": "none",
+    "castingTradition": "none",
+    "prerequisites": {
+      "type": "and",
+      "children": [
+        { "type": "min_skill_ranks", "skillId": "diplomacy", "minRanks": 4 },
+        { "type": "min_skill_ranks", "skillId": "knowledge_psionics", "minRanks": 8 },
+        { "type": "min_manifester_level", "minManifesterLevel": 5 }
+      ]
+    },
+    "featureDetails": {
+      "th_psionic_advancement": {
+        "id": "th_psionic_advancement",
+        "name": "Manifesting Advancement (Psionics)",
+        "category": "caster_advancement",
+        "description": "Advances an existing psionic manifesting class at levels 2 through 10 (9/10, XPH p. 154)."
+      },
+      "th_thrallherd": {
+        "id": "th_thrallherd",
+        "name": "Thrallherd (Ex)",
+        "category": "ex",
+        "description": "Psychically attract a devoted thrall (as a cohort) and loyal believers scaled by your Thrallherd level and Charisma.",
+        "grantedTags": ["feature:thrallherd_cohort", "feature:thrallherd_believers"],
+        "modifiers": [
+          { "id": "th_diplomacy_bonus", "target": "skill:diplomacy", "value": 2, "type": "insight" },
+          { "id": "th_bluff_bonus", "target": "skill:bluff", "value": 2, "type": "insight" }
+        ]
+      },
+      "th_alluring_voice": {
+        "id": "th_alluring_voice",
+        "name": "Alluring Voice (Su)",
+        "category": "su",
+        "description": "Your telepathic presence grants +2 insight bonus to the save DCs of your telepathy powers and charm/compulsion effects.",
+        "modifiers": [
+          {
+            "id": "th_alluring_dc",
+            "target": "power_save_dc",
+            "value": 2,
+            "type": "insight",
+            "condition": { "effectTagsAny": ["discipline:telepathy", "descriptor:mind_affecting"] }
+          }
+        ]
+      },
+      "th_twofold_master": {
+        "id": "th_twofold_master",
+        "name": "Twofold Master (Ex)",
+        "category": "ex",
+        "description": "At 10th level, you attract a second devoted thrall simultaneously.",
+        "grantedTags": ["feature:thrallherd_twofold_master"]
+      }
+    },
+    "progression": [
+      { "level": 1, "bab": 0, "fortSave": 0, "refSave": 0, "willSave": 2, "features": ["th_thrallherd"] },
+      { "level": 2, "bab": 1, "fortSave": 0, "refSave": 0, "willSave": 3, "advancesSubsystems": ["psionics"], "features": ["th_psionic_advancement"] },
+      { "level": 3, "bab": 1, "fortSave": 1, "refSave": 1, "willSave": 3, "advancesSubsystems": ["psionics"], "features": ["th_psionic_advancement"] },
+      { "level": 4, "bab": 2, "fortSave": 1, "refSave": 1, "willSave": 4, "advancesSubsystems": ["psionics"], "features": ["th_psionic_advancement"] },
+      { "level": 5, "bab": 2, "fortSave": 1, "refSave": 1, "willSave": 4, "advancesSubsystems": ["psionics"], "features": ["th_psionic_advancement", "th_alluring_voice"] },
+      { "level": 6, "bab": 3, "fortSave": 2, "refSave": 2, "willSave": 5, "advancesSubsystems": ["psionics"], "features": ["th_psionic_advancement"] },
+      { "level": 7, "bab": 3, "fortSave": 2, "refSave": 2, "willSave": 5, "advancesSubsystems": ["psionics"], "features": ["th_psionic_advancement"] },
+      { "level": 8, "bab": 4, "fortSave": 2, "refSave": 2, "willSave": 6, "advancesSubsystems": ["psionics"], "features": ["th_psionic_advancement"] },
+      { "level": 9, "bab": 4, "fortSave": 3, "refSave": 3, "willSave": 6, "advancesSubsystems": ["psionics"], "features": ["th_psionic_advancement"] },
+      { "level": 10, "bab": 5, "fortSave": 3, "refSave": 3, "willSave": 7, "advancesSubsystems": ["psionics"], "features": ["th_psionic_advancement", "th_twofold_master"] }
+    ]
+  }
+}

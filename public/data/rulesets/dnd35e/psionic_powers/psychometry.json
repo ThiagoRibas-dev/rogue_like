@@ -1,0 +1,56 @@
+{
+  "psychometry": {
+    "id": "psychometry",
+    "name": "Psychometry",
+    "sourceOrigin": "non_srd",
+    "discipline": "clairsentience",
+    "level": 6,
+    "levelByClass": {
+      "knowledge": 6,
+      "psion": 6,
+      "wilder": 6
+    },
+    "basePpCost": 11,
+    "manifestingTime": "full_round",
+    "rangeType": "fixed_ft",
+    "rangeFt": 10,
+    "areaShape": "burst_self",
+    "areaRadiusFt": 10,
+    "targetScope": "area_all",
+    "descriptors": [],
+    "saveType": "none",
+    "saveEffect": "none",
+    "saveModifierBonus": 0,
+    "allowsPowerResistance": false,
+    "scalingAbility": "int",
+    "baseDamageDiceCount": 0,
+    "damageDieSides": 6,
+    "baseHealDiceCount": 0,
+    "healDieSides": 12,
+    "baseDurationRounds": 1,
+    "durationPerMlRounds": 0,
+    "modifiers": [],
+    "grantedTags": [
+      "divination:psychometry"
+    ],
+    "dropHpToNegativeOneOnFailedSave": false,
+    "halvesIncomingMagicOrPsionicDamage": false,
+    "xpCost": 0,
+    "allowExtraXpSpend": false,
+    "restoresSpentXp": false,
+    "augmentation": {
+      "ppPerStep": 1,
+      "damageDicePerStep": 0,
+      "damageFlatPerStep": 0,
+      "healDicePerStep": 0,
+      "modifierValuePerStep": 0,
+      "durationRoundsPerStep": 0,
+      "saveDcBonusPerStep": 0,
+      "grantedPrPerStep": 0,
+      "xpCostPerStep": 0,
+      "summaryText": "For every additional power point you spend, you can increase the radius of the area by 10 feet."
+    },
+    "effectUnits": [],
+    "description": "Beneath the scrutiny of your measuring eye, images of the past stream across the wavering landscape. You can see images of creatures that have come into the area in the recent past. Upon manifesting this power in a given area, you can see all that has happened in the recent past. You get a general feel for who has been..."
+  }
+}

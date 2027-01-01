@@ -1,0 +1,72 @@
+{
+  "elan": {
+    "id": "elan",
+    "name": "Elan",
+    "sourceOrigin": "srd",
+    "isPlayableRace": true,
+    "creatureType": "aberration",
+    "subtypes": ["psionic"],
+    "size": "medium",
+    "baseLandSpeedFt": 30,
+    "unencumberedSpeedInHeavyArmor": false,
+    "abilityAdjustments": {
+      "str": 0,
+      "dex": 0,
+      "con": 0,
+      "int": 0,
+      "wis": 0,
+      "cha": -2
+    },
+    "rhdProgression": {
+      "baseHdCount": 0,
+      "tiers": []
+    },
+    "defaultClassLevels": [],
+    "levelAdjustment": 0,
+    "favoredClass": "psion",
+    "bonusFeatAtFirstLevel": false,
+    "extraSkillPointsFirstLevel": 0,
+    "extraSkillPointsPerLevel": 0,
+    "powerPointsBonus": 2,
+    "energyResistances": {},
+    "immunities": [],
+    "vulnerabilities": [],
+    "conditionalModifiers": [],
+    "traitBundles": [
+      {
+        "bundleId": "elan_naturally_psionic",
+        "name": "Naturally Psionic",
+        "category": "ex",
+        "usageMode": "passive",
+        "description": "Elans gain 2 bonus power points at 1st level (XPH p. 10).",
+        "grantedTags": ["trait:naturally_psionic"],
+        "modifiers": [
+          {
+            "id": "elan_bonus_pp",
+            "target": "bonus_power_points",
+            "value": 2,
+            "type": "racial"
+          }
+        ],
+        "ruleOverrides": []
+      },
+      {
+        "bundleId": "elan_resilience_resistance",
+        "name": "Elan Resilience & Resistance",
+        "category": "su",
+        "usageMode": "passive",
+        "description": "Elans can spend power points as an immediate action to gain +4 racial bonus on saving throws or reduce incoming damage by 2 per PP spent. Repletion removes the need for food and water.",
+        "grantedTags": ["trait:elan_resistance", "trait:elan_resilience", "trait:elan_repletion"],
+        "modifiers": [],
+        "ruleOverrides": []
+      }
+    ],
+    "weaponFamiliarityIds": [],
+    "automaticLanguages": ["common"],
+    "naturalWeapons": [],
+    "feats": [],
+    "skillRanks": {},
+    "hasPounce": false,
+    "singleActionsOnly": false
+  }
+}

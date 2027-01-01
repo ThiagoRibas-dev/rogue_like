@@ -1,0 +1,37 @@
+{
+  "hail_of_crystals": {
+    "id": "hail_of_crystals",
+    "name": "Hail of Crystals",
+    "sourceOrigin": "srd",
+    "discipline": "metacreativity",
+    "subdiscipline": "creation",
+    "level": 5,
+    "levelByClass": {
+      "shaper": 5
+    },
+    "basePpCost": 9,
+    "manifestingTime": "standard",
+    "rangeType": "medium",
+    "areaShape": "single",
+    "areaRadiusFt": 20,
+    "targetScope": "area_enemies",
+    "descriptors": [],
+    "saveType": "ref",
+    "saveEffect": "half",
+    "allowsPowerResistance": false,
+    "scalingAbility": "int",
+    "damageDice": "9d4",
+    "damageType": "slashing",
+    "baseDamageDiceCount": 9,
+    "damageDieSides": 4,
+    "baseDurationRounds": 0,
+    "durationPerMlRounds": 0,
+    "modifiers": [],
+    "grantedTags": [],
+    "augmentation": {
+      "ppPerStep": 1,
+      "summaryText": "For every additional power point you spend, this power's damage from the explosion of the crystal increases by 1d4 points."
+    },
+    "description": "A tiny ectoplasmic crystal emanates from your outstretched hand and rapidly expands to a 2-foot-diameter ball of crystal as it speeds toward the location you designate. You can choose to aim this crystal at a single target or at a specific point in space (a grid intersection)."
+  }
+}

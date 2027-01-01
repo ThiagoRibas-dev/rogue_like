@@ -1,0 +1,36 @@
+{
+  "weapon_of_energy": {
+    "id": "weapon_of_energy",
+    "name": "Weapon of Energy",
+    "sourceOrigin": "non_srd",
+    "discipline": "psychokinesis",
+    "level": 4,
+    "levelByClass": {
+      "psychic_warrior": 4
+    },
+    "basePpCost": 7,
+    "manifestingTime": "standard",
+    "rangeType": "touch",
+    "areaShape": "single",
+    "targetScope": "hostile",
+    "descriptors": [],
+    "saveType": "fort",
+    "saveEffect": "negates",
+    "allowsPowerResistance": false,
+    "scalingAbility": "wis",
+    "baseDamageDiceCount": 0,
+    "damageDieSides": 6,
+    "baseHealDiceCount": 0,
+    "healDieSides": 12,
+    "appliesStatusId": "impaired",
+    "baseDurationRounds": 0,
+    "durationPerMlRounds": 1,
+    "modifiers": [],
+    "grantedTags": [
+      "psionic_discipline:psychokinesis",
+      "combat:energy_weapon",
+      "power_effect:weapon_of_energy"
+    ],
+    "description": "As [claw of energy](powersAllCore.html#claw-of-energy), except this power can be manifested on a touched weapon. This power’s subtype is the same as the type of energy infused in the touched weapon."
+  }
+}

@@ -1,0 +1,38 @@
+{
+  "animate_plants_psionic": {
+    "id": "animate_plants_psionic",
+    "name": "ANIMATE PLANTS, PSIONIC",
+    "sourceOrigin": "non_srd",
+    "discipline": "psychokinesis",
+    "level": 1,
+    "levelByClass": {},
+    "basePpCost": 13,
+    "manifestingTime": "standard",
+    "rangeType": "close",
+    "areaShape": "single",
+    "targetScope": "creature",
+    "descriptors": [],
+    "saveType": "none",
+    "saveEffect": "none",
+    "saveModifierBonus": 0,
+    "allowsPowerResistance": false,
+    "scalingAbility": "cha",
+    "baseDamageDiceCount": 0,
+    "damageDieSides": 6,
+    "baseHealDiceCount": 0,
+    "healDieSides": 12,
+    "baseDurationRounds": 0,
+    "durationPerMlRounds": 1,
+    "modifiers": [],
+    "grantedTags": [
+      "discipline:psychokinesis"
+    ],
+    "dropHpToNegativeOneOnFailedSave": false,
+    "halvesIncomingMagicOrPsionicDamage": false,
+    "xpCost": 0,
+    "allowExtraXpSpend": false,
+    "restoresSpentXp": false,
+    "effectUnits": [],
+    "description": "The sweet scent of freshly cut grass and the rustle of leaves herald the kinetic force you instill in living plants."
+  }
+}

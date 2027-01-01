@@ -1,0 +1,41 @@
+{
+  "vampiric_blade": {
+    "id": "vampiric_blade",
+    "name": "Vampiric Blade",
+    "sourceOrigin": "non_srd",
+    "discipline": "psychometabolism",
+    "level": 3,
+    "levelByClass": {
+      "psychic_warrior": 3
+    },
+    "basePpCost": 5,
+    "manifestingTime": "standard",
+    "rangeType": "personal",
+    "areaShape": "single",
+    "targetScope": "self",
+    "descriptors": [],
+    "saveType": "none",
+    "saveEffect": "none",
+    "allowsPowerResistance": false,
+    "scalingAbility": "wis",
+    "baseDamageDiceCount": 0,
+    "damageDieSides": 6,
+    "baseHealDiceCount": 0,
+    "healDieSides": 12,
+    "baseDurationRounds": 0,
+    "durationPerMlRounds": 1,
+    "modifiers": [
+      {
+        "id": "vampiric_blade_lifesteal_pct",
+        "target": "lifesteal_pct",
+        "value": 50,
+        "type": "untyped"
+      }
+    ],
+    "grantedTags": [
+      "psionic_discipline:psychometabolism",
+      "combat:vampiric_drain"
+    ],
+    "description": "As [claws of the vampire](powersAllCore.html#claws-of-the-vampire), except your weapon is affected as long as it remains in your grip or until this power’s duration expires."
+  }
+}

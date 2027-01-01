@@ -1,0 +1,42 @@
+{
+  "time_regression": {
+    "id": "time_regression",
+    "name": "Time Regression",
+    "sourceOrigin": "non_srd",
+    "discipline": "psychoportation",
+    "level": 9,
+    "levelByClass": {
+      "nomad": 9
+    },
+    "basePpCost": 17,
+    "manifestingTime": "standard",
+    "rangeType": "personal",
+    "areaShape": "single",
+    "targetScope": "self",
+    "descriptors": [],
+    "saveType": "none",
+    "saveEffect": "none",
+    "allowsPowerResistance": false,
+    "scalingAbility": "int",
+    "baseDamageDiceCount": 0,
+    "damageDieSides": 6,
+    "baseHealDiceCount": 0,
+    "healDieSides": 12,
+    "baseDurationRounds": 1,
+    "durationPerMlRounds": 0,
+    "modifiers": [
+      {
+        "id": "time_regression_focus_aura",
+        "target": "will_save",
+        "value": 4,
+        "type": "insight"
+      }
+    ],
+    "grantedTags": [
+      "psionic_discipline:psychoportation",
+      "time:rewind",
+      "power_effect:time_regression"
+    ],
+    "description": "You can regress apparent time 1 round into the past. In effect, you “replay” the previous round of activity. The power regresses time to the point along the time stream just prior to your previous turn, undoing the effects of everyone else’s actions in the meantime."
+  }
+}

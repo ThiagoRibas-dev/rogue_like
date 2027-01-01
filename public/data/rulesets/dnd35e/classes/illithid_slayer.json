@@ -1,0 +1,162 @@
+{
+  "illithid_slayer": {
+    "id": "illithid_slayer",
+    "name": "Illithid Slayer",
+    "sourceOrigin": "srd",
+    "isPrestige": true,
+    "maxLevel": 10,
+    "hitDieSides": 8,
+    "skillPointsPerLevel": 4,
+    "grantsLiteracy": true,
+    "classSkills": [
+      "bluff",
+      "concentration",
+      "knowledge_dungeoneering",
+      "listen",
+      "psicraft",
+      "sense_motive",
+      "spot",
+      "survival"
+    ],
+    "castingMode": "none",
+    "castingTradition": "none",
+    "prerequisites": {
+      "type": "and",
+      "children": [
+        { "type": "min_bab", "minBab": 4 },
+        { "type": "min_skill_ranks", "skillId": "knowledge_dungeoneering", "minRanks": 4 },
+        { "type": "has_feat", "featId": "track" },
+        { "type": "is_psionic_creature" }
+      ]
+    },
+    "featureDetails": {
+      "is_psionic_advancement": {
+        "id": "is_psionic_advancement",
+        "name": "Manifesting Advancement (Psionics)",
+        "category": "caster_advancement",
+        "description": "Advances an existing psionic manifesting class at levels 2 through 10 (9/10, XPH p. 145)."
+      },
+      "is_favored_enemy_illithid": {
+        "id": "is_favored_enemy_illithid",
+        "name": "Favored Enemy: Aberration (Illithid) (Ex)",
+        "category": "ex",
+        "description": "Gain +2 bonus on Bluff, Listen, Sense Motive, Spot, Survival, and weapon damage against aberrations (+2 at 1st, +4 at 4th, +6 at 7th, +8 at 10th).",
+        "modifiers": [
+          {
+            "id": "is_fe_damage",
+            "target": "damage",
+            "value": 0,
+            "valueFormula": {
+              "kind": "level_matrix",
+              "source": "class_level",
+              "sourceId": "illithid_slayer",
+              "valuesByLevel": { "1": 2, "2": 2, "3": 2, "4": 4, "5": 4, "6": 4, "7": 6, "8": 6, "9": 6, "10": 8 },
+              "defaultValue": 2
+            },
+            "type": "untyped",
+            "condition": { "targetTagsAny": ["type:aberration", "race:mind_flayer"] }
+          }
+        ],
+        "grantedTags": ["feature:favored_enemy_aberration"]
+      },
+      "is_enemy_sense": {
+        "id": "is_enemy_sense",
+        "name": "Enemy Sense (Su)",
+        "category": "su",
+        "description": "Sense the presence of aberrations within 60 ft even through concealment.",
+        "grantedTags": ["sense:detect_aberrations_60"]
+      },
+      "is_brain_nausea": {
+        "id": "is_brain_nausea",
+        "name": "Brain Nausea (Su)",
+        "category": "su",
+        "description": "Gain +4 resistance bonus on saves against mind blast and compulsion effects from aberrations.",
+        "modifiers": [
+          {
+            "id": "is_brain_nausea_will",
+            "target": "save:will",
+            "value": 4,
+            "type": "resistance",
+            "condition": { "effectTagsAny": ["descriptor:mind_affecting", "effect:mind_blast"] }
+          }
+        ],
+        "grantedTags": ["feature:brain_nausea"]
+      },
+      "is_lucid_buffer": {
+        "id": "is_lucid_buffer",
+        "name": "Lucid Buffer (Ex)",
+        "category": "ex",
+        "description": "Gain +4 competence bonus on saving throws against all compulsions and mind-affecting effects.",
+        "modifiers": [
+          {
+            "id": "is_lucid_buffer_will",
+            "target": "save:will",
+            "value": 4,
+            "type": "competence",
+            "condition": { "effectTagsAny": ["descriptor:mind_affecting", "subschool:compulsion"] }
+          }
+        ]
+      },
+      "is_cerebral_blind": {
+        "id": "is_cerebral_blind",
+        "name": "Cerebral Blind (Su)",
+        "category": "su",
+        "description": "Protected from all clairsentience, divination, and telepathic detection as nondetection.",
+        "grantedTags": ["immunity:divination_detection", "status:mind_blank_lite"]
+      },
+      "is_breach_power_resistance": {
+        "id": "is_breach_power_resistance",
+        "name": "Breach Power Resistance (Su)",
+        "category": "su",
+        "description": "Melee hits lower a target's power resistance by 1 for 1 round.",
+        "grantedTags": ["feature:breach_power_resistance"],
+        "modifiers": [
+          { "id": "is_breach_pr_pen", "target": "manifester_level_check", "value": 2, "type": "insight" }
+        ]
+      },
+      "is_cerebral_immunity": {
+        "id": "is_cerebral_immunity",
+        "name": "Cerebral Immunity (Su)",
+        "category": "su",
+        "description": "Gain immunity to all mind-affecting spells, powers, and abilities.",
+        "grantedTags": ["immunity:mind_affecting"]
+      },
+      "is_blast_feedback": {
+        "id": "is_blast_feedback",
+        "name": "Blast Feedback (Su)",
+        "category": "su",
+        "usageMode": "activated",
+        "description": "Channel psychic feedback against nearby aberrations and hostile minds.",
+        "resourcePool": {
+          "poolId": "illithid_slayer_blast_feedback",
+          "maxBase": 3,
+          "refreshCycle": "rest_8h",
+          "actionCost": "immediate",
+          "poolAction": {
+            "kind": "aoe_damage_burst",
+            "rangeFt": 30,
+            "fixedDamageDice": "5d6",
+            "damageType": "force",
+            "saveType": "will",
+            "saveDcFormula": "10_plus_level_plus_ability",
+            "saveAbility": "wis",
+            "saveHalfDamage": true,
+            "excludeAllies": true
+          }
+        }
+      }
+    },
+    "progression": [
+      { "level": 1, "bab": 1, "fortSave": 0, "refSave": 0, "willSave": 2, "features": ["is_favored_enemy_illithid", "is_enemy_sense"] },
+      { "level": 2, "bab": 2, "fortSave": 0, "refSave": 0, "willSave": 3, "advancesSubsystems": ["psionics"], "features": ["is_psionic_advancement", "is_brain_nausea"] },
+      { "level": 3, "bab": 3, "fortSave": 1, "refSave": 1, "willSave": 3, "advancesSubsystems": ["psionics"], "features": ["is_psionic_advancement", "is_lucid_buffer"] },
+      { "level": 4, "bab": 4, "fortSave": 1, "refSave": 1, "willSave": 4, "advancesSubsystems": ["psionics"], "features": ["is_psionic_advancement"] },
+      { "level": 5, "bab": 5, "fortSave": 1, "refSave": 1, "willSave": 4, "advancesSubsystems": ["psionics"], "features": ["is_psionic_advancement"] },
+      { "level": 6, "bab": 6, "fortSave": 2, "refSave": 2, "willSave": 5, "advancesSubsystems": ["psionics"], "features": ["is_psionic_advancement", "is_cerebral_blind"] },
+      { "level": 7, "bab": 7, "fortSave": 2, "refSave": 2, "willSave": 5, "advancesSubsystems": ["psionics"], "features": ["is_psionic_advancement"] },
+      { "level": 8, "bab": 8, "fortSave": 2, "refSave": 2, "willSave": 6, "advancesSubsystems": ["psionics"], "features": ["is_psionic_advancement", "is_breach_power_resistance"] },
+      { "level": 9, "bab": 9, "fortSave": 3, "refSave": 3, "willSave": 6, "advancesSubsystems": ["psionics"], "features": ["is_psionic_advancement", "is_cerebral_immunity"] },
+      { "level": 10, "bab": 10, "fortSave": 3, "refSave": 3, "willSave": 7, "advancesSubsystems": ["psionics"], "features": ["is_psionic_advancement", "is_blast_feedback"] }
+    ]
+  }
+}

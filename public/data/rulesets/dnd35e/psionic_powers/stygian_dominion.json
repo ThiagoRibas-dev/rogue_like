@@ -1,0 +1,56 @@
+{
+  "stygian_dominion": {
+    "id": "stygian_dominion",
+    "name": "Stygian Dominion",
+    "sourceOrigin": "non_srd",
+    "discipline": "psychometabolism",
+    "level": 5,
+    "levelByClass": {
+      "death": 5,
+      "psion": 5,
+      "wilder": 5
+    },
+    "basePpCost": 9,
+    "manifestingTime": "full_round",
+    "rangeType": "medium",
+    "areaShape": "single",
+    "targetScope": "creature",
+    "descriptors": [],
+    "saveType": "none",
+    "saveEffect": "none",
+    "allowsPowerResistance": true,
+    "scalingAbility": "int",
+    "baseDamageDiceCount": 0,
+    "damageDieSides": 6,
+    "baseHealDiceCount": 0,
+    "healDieSides": 12,
+    "baseDurationRounds": 0,
+    "durationPerMlRounds": 600,
+    "modifiers": [
+      {
+        "id": "stygian_dominion_focus_aura",
+        "target": "fort_save",
+        "value": 3,
+        "type": "insight"
+      }
+    ],
+    "grantedTags": [
+      "psionic_discipline:psychometabolism",
+      "plane:negative_energy",
+      "power_effect:stygian_dominion"
+    ],
+    "augmentation": {
+      "ppPerStep": 2,
+      "damageDicePerStep": 0,
+      "damageFlatPerStep": 0,
+      "healDicePerStep": 0,
+      "modifierValuePerStep": 0,
+      "durationRoundsPerStep": 0,
+      "saveDcBonusPerStep": 0,
+      "grantedPrPerStep": 0,
+      "xpCostPerStep": 0,
+      "summaryText": "If you spend 2 additional power points, you can attempt to assume control of an intelligent undead. In this case, the undead gets a Will saving throw to resist the attempt. If the save fails, you control the undead’s bod"
+    },
+    "description": "You can assume control over the body of a mindless undead creature, such as a skeleton or zombie. You can target any creature whose Hit Dice are equal to or less than your manifester level."
+  }
+}

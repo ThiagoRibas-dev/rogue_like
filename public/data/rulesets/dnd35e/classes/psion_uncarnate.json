@@ -1,0 +1,126 @@
+{
+  "psion_uncarnate": {
+    "id": "psion_uncarnate",
+    "name": "Psion Uncarnate",
+    "sourceOrigin": "srd",
+    "isPrestige": true,
+    "maxLevel": 10,
+    "hitDieSides": 4,
+    "skillPointsPerLevel": 2,
+    "grantsLiteracy": true,
+    "classSkills": [
+      "concentration",
+      "craft",
+      "knowledge_psionics",
+      "profession",
+      "psicraft"
+    ],
+    "castingMode": "none",
+    "castingTradition": "none",
+    "prerequisites": {
+      "type": "and",
+      "children": [
+        { "type": "min_skill_ranks", "skillId": "concentration", "minRanks": 8 },
+        { "type": "min_skill_ranks", "skillId": "knowledge_psionics", "minRanks": 8 },
+        { "type": "min_skill_ranks", "skillId": "psicraft", "minRanks": 8 },
+        { "type": "min_manifester_level", "minManifesterLevel": 5 },
+        { "type": "has_feat", "featId": "psionic_body" }
+      ]
+    },
+    "featureDetails": {
+      "pu_psionic_advancement": {
+        "id": "pu_psionic_advancement",
+        "name": "Manifesting Advancement (Psionics)",
+        "category": "caster_advancement",
+        "description": "Advances an existing psionic manifesting class at levels 2, 3, 5, 6, 8, and 9 (6/10, XPH p. 148)."
+      },
+      "pu_matter_bound": {
+        "id": "pu_matter_bound",
+        "name": "Matter-Bound (Ex)",
+        "category": "ex",
+        "description": "Your growing detachment from flesh grants +1 deflection AC per 3 class levels.",
+        "modifiers": [
+          {
+            "id": "pu_matter_bound_ac",
+            "target": "ac",
+            "value": 0,
+            "valueFormula": {
+              "kind": "level_matrix",
+              "source": "class_level",
+              "sourceId": "psion_uncarnate",
+              "valuesByLevel": { "1": 1, "2": 1, "3": 1, "4": 2, "5": 2, "6": 2, "7": 3, "8": 3, "9": 3, "10": 4 },
+              "defaultValue": 1
+            },
+            "type": "deflection"
+          }
+        ]
+      },
+      "pu_shed_body": {
+        "id": "pu_shed_body",
+        "name": "Shed Body (Su)",
+        "category": "su",
+        "usageMode": "activated",
+        "description": "Become incorporeal for 5 rounds, gaining deflection AC and immunity to nonmagical physical attacks.",
+        "resourcePool": {
+          "poolId": "psion_uncarnate_shed_body",
+          "maxBase": 0,
+          "maxByClassLevel": { "1": 1, "2": 1, "3": 2, "4": 2, "5": 3, "6": 3, "7": 4, "8": 4, "9": 5, "10": 99 },
+          "refreshCycle": "rest_8h",
+          "actionCost": "standard",
+          "poolAction": {
+            "kind": "status_buff",
+            "statusId": "incorporeal",
+            "durationRounds": 5,
+            "grantedTags": ["subtype:incorporeal", "trait:incorporeal_form"]
+          }
+        }
+      },
+      "pu_uncarnate_armor": {
+        "id": "pu_uncarnate_armor",
+        "name": "Uncarnate Armor (Su)",
+        "category": "su",
+        "description": "Physical attacks suffer an additional miss chance and your deflection AC improves against corporeal foes.",
+        "modifiers": [
+          { "id": "pu_armor_miss", "target": "miss_chance", "value": 20, "type": "untyped" }
+        ],
+        "grantedTags": ["feature:uncarnate_armor"]
+      },
+      "pu_parting_the_veil": {
+        "id": "pu_parting_the_veil",
+        "name": "Parting the Veil (Su)",
+        "category": "su",
+        "description": "See and interact freely with incorporeal and ethereal creatures.",
+        "grantedTags": ["sense:see_incorporeal", "feature:ghost_touch_powers"]
+      },
+      "pu_assume_likeness": {
+        "id": "pu_assume_likeness",
+        "name": "Assume Likeness (Su)",
+        "category": "su",
+        "description": "Gain +4 circumstance bonus on Disguise and Bluff checks by reshaping your psychic form.",
+        "modifiers": [
+          { "id": "pu_likeness_disguise", "target": "skill:disguise", "value": 4, "type": "circumstance" },
+          { "id": "pu_likeness_bluff", "target": "skill:bluff", "value": 4, "type": "circumstance" }
+        ]
+      },
+      "pu_uncarnate_form": {
+        "id": "pu_uncarnate_form",
+        "name": "Uncarnate (Ex)",
+        "category": "ex",
+        "description": "You permanently become an incorporeal creature of pure psionic energy (XPH p. 150).",
+        "grantedTags": ["subtype:incorporeal", "trait:permanently_incorporeal", "immunity:nonmagical_physical"]
+      }
+    },
+    "progression": [
+      { "level": 1, "bab": 0, "fortSave": 0, "refSave": 0, "willSave": 2, "features": ["pu_matter_bound", "pu_shed_body"] },
+      { "level": 2, "bab": 1, "fortSave": 0, "refSave": 0, "willSave": 3, "advancesSubsystems": ["psionics"], "features": ["pu_psionic_advancement"] },
+      { "level": 3, "bab": 1, "fortSave": 1, "refSave": 1, "willSave": 3, "advancesSubsystems": ["psionics"], "features": ["pu_psionic_advancement", "pu_uncarnate_armor"] },
+      { "level": 4, "bab": 2, "fortSave": 1, "refSave": 1, "willSave": 4, "features": ["pu_parting_the_veil"] },
+      { "level": 5, "bab": 2, "fortSave": 1, "refSave": 1, "willSave": 4, "advancesSubsystems": ["psionics"], "features": ["pu_psionic_advancement"] },
+      { "level": 6, "bab": 3, "fortSave": 2, "refSave": 2, "willSave": 5, "advancesSubsystems": ["psionics"], "features": ["pu_psionic_advancement", "pu_assume_likeness"] },
+      { "level": 7, "bab": 3, "fortSave": 2, "refSave": 2, "willSave": 5, "features": [] },
+      { "level": 8, "bab": 4, "fortSave": 2, "refSave": 2, "willSave": 6, "advancesSubsystems": ["psionics"], "features": ["pu_psionic_advancement"] },
+      { "level": 9, "bab": 4, "fortSave": 3, "refSave": 3, "willSave": 6, "advancesSubsystems": ["psionics"], "features": ["pu_psionic_advancement"] },
+      { "level": 10, "bab": 5, "fortSave": 3, "refSave": 3, "willSave": 7, "features": ["pu_uncarnate_form"] }
+    ]
+  }
+}

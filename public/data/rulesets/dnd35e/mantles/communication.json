@@ -1,0 +1,42 @@
+{
+  "communication": {
+    "id": "communication",
+    "name": "Communication",
+    "sourceOrigin": "non_srd",
+    "description": "Grants mastery over minds, telepathic speech, and diplomatic persuasion.",
+    "grantedPowerDescription": "You gain a +2 competence bonus on Diplomacy checks while psionically focused.",
+    "grantedPowerBundle": {
+      "bundleId": "mantle_power_communication",
+      "name": "Communication Mantle Granted Power",
+      "category": "domain_power",
+      "usageMode": "passive",
+      "description": "Grants +2 competence bonus on Diplomacy checks while psionically focused.",
+      "modifiers": [
+        {
+          "id": "communication_mantle_diplomacy",
+          "target": "skill:diplomacy",
+          "value": 2,
+          "type": "competence",
+          "condition": {
+            "selfTagsAll": ["status:psionically_focused"]
+          }
+        }
+      ],
+      "ruleOverrides": [],
+      "grantedTags": ["mantle:communication"]
+    },
+    "classSkillsAdded": ["diplomacy"],
+    "grantedTags": ["mantle:communication"],
+    "powersByLevel": {
+      "1": ["mindlink"],
+      "2": ["aversion"],
+      "3": ["hostile_empathic_transfer"],
+      "4": ["psionic_dominate"],
+      "5": ["mind_probe"],
+      "6": ["co_opt_concentration"],
+      "7": ["insanity"],
+      "8": ["mind_seed"],
+      "9": ["microcosm"]
+    }
+  }
+}

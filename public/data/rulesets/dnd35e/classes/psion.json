@@ -1,0 +1,102 @@
+{
+  "psion": {
+    "id": "psion",
+    "name": "Psion",
+    "sourceOrigin": "srd",
+    "allowedAlignments": ["LG", "NG", "CG", "LN", "N", "CN", "LE", "NE", "CE"],
+    "isPrestige": false,
+    "maxLevel": 20,
+    "hitDieSides": 4,
+    "skillPointsPerLevel": 2,
+    "classSkills": [
+      "concentration",
+      "craft",
+      "knowledge_arcana",
+      "knowledge_dungeoneering",
+      "knowledge_history",
+      "knowledge_local",
+      "knowledge_nature",
+      "knowledge_planes",
+      "knowledge_psionics",
+      "knowledge_religion",
+      "profession",
+      "psicraft"
+    ],
+    "castingMode": "none",
+    "castingTradition": "none",
+    "proficiencies": {
+      "weapons": ["club", "dagger", "heavy_crossbow", "light_crossbow", "quarterstaff", "shortspear"],
+      "armor": [],
+      "shields": []
+    },
+    "psionicProfile": {
+      "manifesterListId": "psion",
+      "governingAbility": "int",
+      "powerPointsByClassLevel": {
+        "1": 2, "2": 6, "3": 11, "4": 17, "5": 25,
+        "6": 35, "7": 46, "8": 58, "9": 72, "10": 88,
+        "11": 106, "12": 126, "13": 147, "14": 170, "15": 195,
+        "16": 221, "17": 250, "18": 280, "19": 311, "20": 343
+      },
+      "powersKnownByClassLevel": {
+        "1": 3, "2": 5, "3": 7, "4": 9, "5": 11,
+        "6": 13, "7": 15, "8": 17, "9": 19, "10": 21,
+        "11": 22, "12": 24, "13": 25, "14": 27, "15": 28,
+        "16": 30, "17": 31, "18": 33, "19": 34, "20": 36
+      },
+      "maxPowerLevelByClassLevel": {
+        "1": 1, "2": 1, "3": 2, "4": 2, "5": 3,
+        "6": 3, "7": 4, "8": 4, "9": 5, "10": 5,
+        "11": 6, "12": 6, "13": 7, "14": 7, "15": 8,
+        "16": 8, "17": 9, "18": 9, "19": 9, "20": 9
+      },
+      "bonusPowerPointsFromAbility": true,
+      "specialtyDisciplines": [
+        "clairsentience",
+        "metacreativity",
+        "psychokinesis",
+        "psychometabolism",
+        "psychoportation",
+        "telepathy"
+      ],
+      "usesMantles": false
+    },
+    "featureDetails": {
+      "psion_discipline": {
+        "id": "psion_discipline",
+        "name": "Discipline",
+        "category": "ex",
+        "description": "Every psion must decide at 1st level which psionic discipline he will specialize in (Seer, Shaper, Kineticist, Egoist, Nomad, or Telepath; XPH p. 20)."
+      },
+      "psion_bonus_feat": {
+        "id": "psion_bonus_feat",
+        "name": "Bonus Feat",
+        "category": "ex",
+        "description": "A psion gains a bonus psionic feat, metapsionic feat, or psionic item creation feat at 1st, 5th, 10th, 15th, and 20th level (XPH p. 20).",
+        "bonusFeatPool": ["psionic_feat", "metapsionic_feat", "psionic_item_creation"]
+      }
+    },
+    "progression": [
+      { "level": 1, "bab": 0, "fortSave": 0, "refSave": 0, "willSave": 2, "features": ["psion_discipline", "psion_bonus_feat"] },
+      { "level": 2, "bab": 1, "fortSave": 0, "refSave": 0, "willSave": 3, "features": [] },
+      { "level": 3, "bab": 1, "fortSave": 1, "refSave": 1, "willSave": 3, "features": [] },
+      { "level": 4, "bab": 2, "fortSave": 1, "refSave": 1, "willSave": 4, "features": [] },
+      { "level": 5, "bab": 2, "fortSave": 1, "refSave": 1, "willSave": 4, "features": ["psion_bonus_feat"] },
+      { "level": 6, "bab": 3, "fortSave": 2, "refSave": 2, "willSave": 5, "features": [] },
+      { "level": 7, "bab": 3, "fortSave": 2, "refSave": 2, "willSave": 5, "features": [] },
+      { "level": 8, "bab": 4, "fortSave": 2, "refSave": 2, "willSave": 6, "features": [] },
+      { "level": 9, "bab": 4, "fortSave": 3, "refSave": 3, "willSave": 6, "features": [] },
+      { "level": 10, "bab": 5, "fortSave": 3, "refSave": 3, "willSave": 7, "features": ["psion_bonus_feat"] },
+      { "level": 11, "bab": 5, "fortSave": 3, "refSave": 3, "willSave": 7, "features": [] },
+      { "level": 12, "bab": 6, "fortSave": 4, "refSave": 4, "willSave": 8, "features": [] },
+      { "level": 13, "bab": 6, "fortSave": 4, "refSave": 4, "willSave": 8, "features": [] },
+      { "level": 14, "bab": 7, "fortSave": 4, "refSave": 4, "willSave": 9, "features": [] },
+      { "level": 15, "bab": 7, "fortSave": 5, "refSave": 5, "willSave": 9, "features": ["psion_bonus_feat"] },
+      { "level": 16, "bab": 8, "fortSave": 5, "refSave": 5, "willSave": 10, "features": [] },
+      { "level": 17, "bab": 8, "fortSave": 5, "refSave": 5, "willSave": 10, "features": [] },
+      { "level": 18, "bab": 9, "fortSave": 6, "refSave": 6, "willSave": 11, "features": [] },
+      { "level": 19, "bab": 9, "fortSave": 6, "refSave": 6, "willSave": 11, "features": [] },
+      { "level": 20, "bab": 10, "fortSave": 6, "refSave": 6, "willSave": 12, "features": ["psion_bonus_feat"] }
+    ]
+  }
+}

@@ -156,6 +156,19 @@ function collectSourcePassiveAuras(
     }
   }
 
+  for (const mantleId of sourceDnd.mantles ?? []) {
+    if (suppressed.includes(mantleId)) continue;
+    const mantleDef = sysContent.mantles?.[mantleId];
+    if (!mantleDef) continue;
+    if (mantleDef.passiveAura) {
+      results.push({ kindPrefix: 'aura:mantle', aura: mantleDef.passiveAura });
+    }
+    const mantleBundleAura = mantleDef.grantedPowerBundle?.passiveAura;
+    if (mantleBundleAura && !suppressed.includes(mantleDef.grantedPowerBundle?.bundleId ?? '')) {
+      results.push({ kindPrefix: 'aura:mantle', aura: mantleBundleAura });
+    }
+  }
+
   if (equipment) {
     const mergedItems = getDnD35ItemsRegistry(state.campaign);
     for (const slot of equipment.slots) {

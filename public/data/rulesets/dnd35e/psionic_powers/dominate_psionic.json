@@ -1,0 +1,38 @@
+{
+  "dominate_psionic": {
+    "id": "dominate_psionic",
+    "name": "Dominate, Psionic",
+    "sourceOrigin": "srd",
+    "discipline": "telepathy",
+    "subdiscipline": "compulsion",
+    "level": 4,
+    "levelByClass": {
+      "telepath": 4
+    },
+    "basePpCost": 7,
+    "manifestingTime": "full_round",
+    "rangeType": "medium",
+    "areaShape": "single",
+    "targetScope": "hostile",
+    "descriptors": [
+      "mind_affecting"
+    ],
+    "saveType": "will",
+    "saveEffect": "negates",
+    "allowsPowerResistance": true,
+    "scalingAbility": "int",
+    "appliesStatusId": "dominated",
+    "baseDurationRounds": 1,
+    "durationPerMlRounds": 1,
+    "modifiers": [],
+    "grantedTags": [
+      "effect:dominate",
+      "compulsion:telepathic_control"
+    ],
+    "augmentation": {
+      "ppPerStep": 2,
+      "summaryText": "You can augment this power in one or more of the following ways. 1\\. If you spend 2 additional power points, this power can also affect an animal, fey, giant, magical beast, or monstrous humanoid. 2\\. If you spend 4 additional power points, this power can also"
+    },
+    "description": "As the dominate person spell, except as noted here."
+  }
+}

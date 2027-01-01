@@ -1,0 +1,46 @@
+{
+  "tongues_psionic": {
+    "id": "tongues_psionic",
+    "name": "Tongues, Psionic",
+    "sourceOrigin": "non_srd",
+    "discipline": "telepathy",
+    "level": 2,
+    "levelByClass": {
+      "psion": 2,
+      "wilder": 2
+    },
+    "basePpCost": 3,
+    "manifestingTime": "standard",
+    "rangeType": "personal",
+    "areaShape": "single",
+    "targetScope": "self",
+    "descriptors": [
+      "mind_affecting"
+    ],
+    "saveType": "none",
+    "saveEffect": "none",
+    "allowsPowerResistance": false,
+    "scalingAbility": "int",
+    "baseDamageDiceCount": 0,
+    "damageDieSides": 6,
+    "baseHealDiceCount": 0,
+    "healDieSides": 12,
+    "baseDurationRounds": 0,
+    "durationPerMlRounds": 100,
+    "modifiers": [
+      {
+        "id": "tongues_psionic_focus_aura",
+        "target": "will_save",
+        "value": 1,
+        "type": "insight"
+      }
+    ],
+    "grantedTags": [
+      "psionic_discipline:telepathy",
+      "descriptor:mind_affecting",
+      "social:tongues",
+      "power_effect:tongues_psionic"
+    ],
+    "description": "As the tongues spell, except as noted here. This power does not enable you to speak with creatures immune to mind-affecting powers."
+  }
+}

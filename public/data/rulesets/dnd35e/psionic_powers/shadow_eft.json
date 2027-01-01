@@ -1,0 +1,57 @@
+{
+  "shadow_eft": {
+    "id": "shadow_eft",
+    "name": "Shadow Eft",
+    "sourceOrigin": "non_srd",
+    "discipline": "psychoportation",
+    "level": 4,
+    "levelByClass": {
+      "psion": 4,
+      "wilder": 4
+    },
+    "basePpCost": 7,
+    "manifestingTime": "full_round",
+    "rangeType": "close",
+    "areaShape": "single",
+    "targetScope": "creature",
+    "descriptors": [
+      "evil"
+    ],
+    "saveType": "none",
+    "saveEffect": "none",
+    "allowsPowerResistance": false,
+    "scalingAbility": "int",
+    "baseDamageDiceCount": 0,
+    "damageDieSides": 6,
+    "baseHealDiceCount": 0,
+    "healDieSides": 12,
+    "baseDurationRounds": 0,
+    "durationPerMlRounds": 1,
+    "modifiers": [
+      {
+        "id": "shadow_eft_focus_aura",
+        "target": "will_save",
+        "value": 2,
+        "type": "insight"
+      }
+    ],
+    "grantedTags": [
+      "psionic_discipline:psychoportation",
+      "descriptor:evil",
+      "power_effect:shadow_eft"
+    ],
+    "augmentation": {
+      "ppPerStep": 4,
+      "damageDicePerStep": 0,
+      "damageFlatPerStep": 0,
+      "healDicePerStep": 0,
+      "modifierValuePerStep": 0,
+      "durationRoundsPerStep": 0,
+      "saveDcBonusPerStep": 0,
+      "grantedPrPerStep": 0,
+      "xpCostPerStep": 0,
+      "summaryText": "You can augment this power in one or both of the following ways. - 1\\. For every 4 additional power points you spend, you summon one additional shadow eft. - 2\\. For every 2 additional power points you spend, one shadow "
+    },
+    "description": "A deep tone presages the appearance of an awful shape made half of bone and half of black so concentrated it has taken on form. It looks like a faceless, wingless demon. Its bony claws are long and tipped with the void."
+  }
+}

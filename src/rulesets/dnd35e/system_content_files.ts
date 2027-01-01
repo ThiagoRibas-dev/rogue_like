@@ -3,6 +3,7 @@ import { CLASS_IDS } from './system_content_class_ids.ts';
 import { FEAT_IDS } from './system_content_feat_ids.ts';
 import { ITEM_IDS } from './system_content_item_ids.ts';
 import { MANEUVER_IDS } from './system_content_maneuver_ids.ts';
+import { MANTLE_IDS } from './system_content_mantle_ids.ts';
 import { PSIONIC_POWER_IDS } from './system_content_psionic_ids.ts';
 import { SPELL_IDS } from './system_content_spell_ids.ts';
 import { SHADOW_MYSTERY_IDS, TRUENAME_UTTERANCE_IDS, VESTIGE_IDS } from './system_content_tom_ids.ts';
@@ -291,6 +292,7 @@ export const DND35E_SYSTEM_CONTENT_FILES: ReadonlyArray<RulesetSystemFileDescrip
   ...FEAT_IDS.map((id) => ({ key: 'feats', filename: `feats/${id}.json` })),
   ...MANEUVER_IDS.map((id) => ({ key: 'maneuvers', filename: `maneuvers/${id}.json` })),
   ...PSIONIC_POWER_IDS.map((id) => ({ key: 'psionicPowers', filename: `psionic_powers/${id}.json` })),
+  ...MANTLE_IDS.map((id) => ({ key: 'mantles', filename: `mantles/${id}.json` })),
   ...VESTIGE_IDS.map((id) => ({ key: 'vestiges', filename: `vestiges/${id}.json` })),
   ...SHADOW_MYSTERY_IDS.map((id) => ({ key: 'shadowMysteries', filename: `shadow_mysteries/${id}.json` })),
   ...TRUENAME_UTTERANCE_IDS.map((id) => ({ key: 'truenameUtterances', filename: `truename_utterances/${id}.json` })),

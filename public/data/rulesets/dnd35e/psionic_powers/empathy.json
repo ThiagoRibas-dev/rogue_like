@@ -1,0 +1,58 @@
+{
+  "empathy": {
+    "id": "empathy",
+    "name": "Empathy",
+    "sourceOrigin": "srd",
+    "discipline": "telepathy",
+    "level": 1,
+    "levelByClass": {
+      "psion": 1,
+      "wilder": 1
+    },
+    "basePpCost": 1,
+    "manifestingTime": "standard",
+    "rangeType": "fixed_ft",
+    "rangeFt": 30,
+    "areaShape": "burst_self",
+    "areaRadiusFt": 30,
+    "targetScope": "self",
+    "descriptors": [
+      "mind_affecting"
+    ],
+    "saveType": "none",
+    "saveEffect": "none",
+    "allowsPowerResistance": false,
+    "scalingAbility": "int",
+    "baseDurationRounds": 10,
+    "durationPerMlRounds": 0,
+    "modifiers": [
+      {
+        "id": "empathy_sense_motive",
+        "target": "skill:sense_motive",
+        "value": 2,
+        "type": "insight"
+      },
+      {
+        "id": "empathy_bluff",
+        "target": "skill:bluff",
+        "value": 2,
+        "type": "insight"
+      },
+      {
+        "id": "empathy_diplomacy",
+        "target": "skill:diplomacy",
+        "value": 2,
+        "type": "insight"
+      }
+    ],
+    "grantedTags": [
+      "empathy_active",
+      "sense:surface_emotions"
+    ],
+    "augmentation": {
+      "ppPerStep": 2,
+      "summaryText": "You can augment this power in one or both of the following ways. 1\\. For every additional power point you spend, this power's range and the radius of its area increases by 5 feet. 2\\. If you spend 2 additional power points, this power's maximum duration increa"
+    },
+    "description": "You detect the surface emotions of any creature you can see that is in the power's area. You can sense basic needs, drives, and emotions."
+  }
+}

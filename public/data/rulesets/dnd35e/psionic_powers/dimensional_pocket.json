@@ -1,0 +1,55 @@
+{
+  "dimensional_pocket": {
+    "id": "dimensional_pocket",
+    "name": "DIMENSIONAL POCKET",
+    "sourceOrigin": "non_srd",
+    "discipline": "psychoportation",
+    "level": 1,
+    "levelByClass": {
+      "lurk": 1
+    },
+    "basePpCost": 1,
+    "manifestingTime": "standard",
+    "rangeType": "touch",
+    "areaShape": "single",
+    "targetScope": "creature",
+    "descriptors": [],
+    "saveType": "none",
+    "saveEffect": "none",
+    "saveModifierBonus": 0,
+    "allowsPowerResistance": false,
+    "scalingAbility": "int",
+    "baseDamageDiceCount": 0,
+    "damageDieSides": 6,
+    "baseHealDiceCount": 0,
+    "healDieSides": 12,
+    "appliesStatusId": "invisible",
+    "baseDurationRounds": 0,
+    "durationPerMlRounds": 600,
+    "modifiers": [],
+    "grantedTags": [
+      "discipline:psychoportation",
+      "teleportation",
+      "counter_magic"
+    ],
+    "dropHpToNegativeOneOnFailedSave": false,
+    "halvesIncomingMagicOrPsionicDamage": false,
+    "xpCost": 0,
+    "allowExtraXpSpend": false,
+    "restoresSpentXp": false,
+    "augmentation": {
+      "ppPerStep": 1,
+      "damageDicePerStep": 0,
+      "damageFlatPerStep": 0,
+      "healDicePerStep": 0,
+      "modifierValuePerStep": 0,
+      "durationRoundsPerStep": 0,
+      "saveDcBonusPerStep": 0,
+      "grantedPrPerStep": 0,
+      "xpCostPerStep": 0,
+      "summaryText": "You can augment this power in one or both of the following ways. - 1\\. For every additional power point you spend, you can store an additional pound per level (but still only one object). - 2\\. If you spend 2 additional power points, you ga"
+    },
+    "effectUnits": [],
+    "description": "With a touch of your hand, a small object is sent into safekeeping. Your touch transfers an unattended object to an extradimensional pocket hidden in the palm of your hand."
+  }
+}

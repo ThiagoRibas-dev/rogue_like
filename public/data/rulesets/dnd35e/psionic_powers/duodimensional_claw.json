@@ -1,0 +1,37 @@
+{
+  "duodimensional_claw": {
+    "id": "duodimensional_claw",
+    "name": "Duodimensional Claw",
+    "sourceOrigin": "srd",
+    "discipline": "psychometabolism",
+    "level": 3,
+    "levelByClass": {
+      "psychic_warrior": 3
+    },
+    "basePpCost": 5,
+    "manifestingTime": "standard",
+    "rangeType": "personal",
+    "areaShape": "single",
+    "targetScope": "self",
+    "descriptors": [],
+    "saveType": "none",
+    "saveEffect": "none",
+    "allowsPowerResistance": false,
+    "scalingAbility": "wis",
+    "baseDurationRounds": 100,
+    "durationPerMlRounds": 0,
+    "modifiers": [
+      {
+        "id": "duodimensional_crit_range",
+        "target": "crit_threat_bonus",
+        "value": 1,
+        "type": "untyped"
+      }
+    ],
+    "grantedTags": [
+      "duodimensional_claw_active",
+      "weapon:keen_natural"
+    ],
+    "description": "If you have a claw attack (either from an actual natural weapon or from an effect such as claws of the beast), you can use this power to improve that weapon. One of your claws becomes two-dimensional, making it razorsharp."
+  }
+}

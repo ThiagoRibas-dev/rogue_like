@@ -1,0 +1,50 @@
+{
+  "stomp": {
+    "id": "stomp",
+    "name": "Stomp",
+    "sourceOrigin": "non_srd",
+    "discipline": "psychokinesis",
+    "level": 1,
+    "levelByClass": {
+      "psychic_warrior": 1
+    },
+    "basePpCost": 1,
+    "manifestingTime": "standard",
+    "rangeType": "fixed_ft",
+    "rangeFt": 20,
+    "areaShape": "cone",
+    "areaRadiusFt": 30,
+    "targetScope": "area_enemies",
+    "descriptors": [],
+    "saveType": "ref",
+    "saveEffect": "negates",
+    "allowsPowerResistance": false,
+    "scalingAbility": "wis",
+    "damageDice": "1d4",
+    "damageType": "bludgeoning",
+    "baseDamageDiceCount": 1,
+    "damageDieSides": 4,
+    "baseHealDiceCount": 0,
+    "healDieSides": 12,
+    "appliesStatusId": "prone",
+    "baseDurationRounds": 1,
+    "durationPerMlRounds": 0,
+    "modifiers": [],
+    "grantedTags": [
+      "psionic_discipline:psychokinesis"
+    ],
+    "augmentation": {
+      "ppPerStep": 1,
+      "damageDicePerStep": 0,
+      "damageFlatPerStep": 1,
+      "healDicePerStep": 0,
+      "modifierValuePerStep": 0,
+      "durationRoundsPerStep": 0,
+      "saveDcBonusPerStep": 0,
+      "grantedPrPerStep": 0,
+      "xpCostPerStep": 0,
+      "summaryText": "For every additional power point you spend, this power’s nonlethal damage increases by 1d4 points."
+    },
+    "description": "Your foot stomp precipitates a psychokinetic shock wave that travels along the ground, toppling creatures and loose objects. The shock wave affects only creatures standing on the ground within the power’s area."
+  }
+}

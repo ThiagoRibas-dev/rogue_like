@@ -1,0 +1,109 @@
+{
+  "xeph": {
+    "id": "xeph",
+    "name": "Xeph",
+    "sourceOrigin": "srd",
+    "isPlayableRace": true,
+    "creatureType": "humanoid",
+    "subtypes": ["psionic", "xeph"],
+    "size": "medium",
+    "baseLandSpeedFt": 30,
+    "unencumberedSpeedInHeavyArmor": false,
+    "abilityAdjustments": {
+      "str": -2,
+      "dex": 2,
+      "con": 0,
+      "int": 0,
+      "wis": 0,
+      "cha": 0
+    },
+    "darkvisionFt": 60,
+    "rhdProgression": {
+      "baseHdCount": 0,
+      "tiers": []
+    },
+    "defaultClassLevels": [],
+    "levelAdjustment": 0,
+    "favoredClass": "soulknife",
+    "bonusFeatAtFirstLevel": false,
+    "extraSkillPointsFirstLevel": 0,
+    "extraSkillPointsPerLevel": 0,
+    "powerPointsBonus": 1,
+    "energyResistances": {},
+    "immunities": [],
+    "vulnerabilities": [],
+    "conditionalModifiers": [
+      {
+        "id": "xeph_save_vs_powers_spells",
+        "target": "saves",
+        "value": 1,
+        "type": "racial",
+        "condition": {
+          "effectTagsAny": [
+            "classification:spell",
+            "classification:sp",
+            "classification:power",
+            "classification:pla"
+          ]
+        }
+      }
+    ],
+    "traitBundles": [
+      {
+        "bundleId": "xeph_naturally_psionic",
+        "name": "Naturally Psionic",
+        "category": "ex",
+        "usageMode": "passive",
+        "description": "Xephs gain 1 bonus power point at 1st level (XPH p. 15).",
+        "grantedTags": ["trait:naturally_psionic"],
+        "modifiers": [
+          {
+            "id": "xeph_bonus_pp",
+            "target": "bonus_power_points",
+            "value": 1,
+            "type": "racial"
+          }
+        ],
+        "ruleOverrides": []
+      },
+      {
+        "bundleId": "xeph_burst",
+        "name": "Burst",
+        "category": "su",
+        "usageMode": "activated",
+        "description": "Three times per day, a xeph can increase its speed by +10 ft (+20 ft at 5th HD, +30 ft at 9th HD) for 3 rounds.",
+        "grantedTags": ["trait:xeph_burst"],
+        "modifiers": [],
+        "ruleOverrides": [],
+        "resourcePool": {
+          "poolId": "xeph_burst",
+          "maxBase": 3,
+          "refreshCycle": "rest_8h",
+          "actionCost": "free",
+          "poolAction": {
+            "kind": "status_buff",
+            "statusId": "xeph_burst",
+            "durationRounds": 3,
+            "modifiers": [
+              {
+                "id": "xeph_burst_speed",
+                "target": "speed",
+                "value": 10,
+                "type": "racial"
+              }
+            ],
+            "ruleOverrides": [],
+            "grantedTags": ["status:xeph_burst"]
+          }
+        }
+      }
+    ],
+    "weaponFamiliarityIds": [],
+    "automaticLanguages": ["common", "xeph"],
+    "naturalWeapons": [],
+    "feats": [],
+    "skillRanks": {},
+    "hasPounce": false,
+    "singleActionsOnly": false
+  }
+}

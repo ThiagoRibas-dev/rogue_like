@@ -1,0 +1,44 @@
+{
+  "sequester_psionic": {
+    "id": "sequester_psionic",
+    "name": "Sequester, Psionic",
+    "sourceOrigin": "non_srd",
+    "discipline": "clairsentience",
+    "level": 7,
+    "levelByClass": {
+      "psion": 7,
+      "wilder": 7
+    },
+    "basePpCost": 13,
+    "manifestingTime": "standard",
+    "rangeType": "touch",
+    "areaShape": "single",
+    "targetScope": "creature",
+    "descriptors": [],
+    "saveType": "none",
+    "saveEffect": "none",
+    "allowsPowerResistance": false,
+    "scalingAbility": "int",
+    "baseDamageDiceCount": 0,
+    "damageDieSides": 6,
+    "baseHealDiceCount": 0,
+    "healDieSides": 12,
+    "baseDurationRounds": 0,
+    "durationPerMlRounds": 14400,
+    "modifiers": [
+      {
+        "id": "sequester_psionic_focus_aura",
+        "target": "skill:spot",
+        "value": 4,
+        "type": "insight"
+      }
+    ],
+    "grantedTags": [
+      "psionic_discipline:clairsentience",
+      "concealment:sequester",
+      "immunity:scrying",
+      "power_effect:sequester_psionic"
+    ],
+    "description": "As the sequester spell, except as noted here. XP Cost: 75 XP."
+  }
+}

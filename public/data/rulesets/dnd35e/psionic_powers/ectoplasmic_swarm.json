@@ -1,0 +1,40 @@
+{
+  "ectoplasmic_swarm": {
+    "id": "ectoplasmic_swarm",
+    "name": "Ectoplasmic Swarm",
+    "sourceOrigin": "non_srd",
+    "discipline": "metacreativity",
+    "subdiscipline": "creation",
+    "level": 4,
+    "levelByClass": {
+      "psion": 4,
+      "wilder": 4
+    },
+    "basePpCost": 7,
+    "manifestingTime": "full_round",
+    "rangeType": "close",
+    "areaShape": "single",
+    "targetScope": "area_enemies",
+    "descriptors": [],
+    "saveType": "none",
+    "saveEffect": "none",
+    "allowsPowerResistance": false,
+    "scalingAbility": "int",
+    "damageDice": "2d6",
+    "damageType": "untyped",
+    "baseDamageDiceCount": 2,
+    "damageDieSides": 6,
+    "baseDurationRounds": 2,
+    "durationPerMlRounds": 0,
+    "modifiers": [],
+    "grantedTags": [
+      "summon:ectoplasmic_swarm",
+      "effect:distraction"
+    ],
+    "augmentation": {
+      "ppPerStep": 2,
+      "summaryText": "If you spend 2 additional power points, you can call the swarm so that it shares a space with creatures already present."
+    },
+    "description": "You summon an ectoplasmic swarm (page 129) that attacks all other creatures within its area. If no living creatures are within its area, the swarm attacks or pursues the nearest creature. You have no control over its target or direction of travel."
+  }
+}
