@@ -1,98 +1,95 @@
-# Phase 2 Implementation Plan — Task 255.3a: Magic of Incarnum Full Catalog, Engine Bridge, 10 PrCs & 4 Races
+# Phase 2 Implementation Plan — Task 255.3b: Expanded Psionics Handbook (XPH) & Complete Psionic (CPsi) Full Catalogs
 
-> **Status:** Awaiting explicit user approval before editing codebase files.
-> **Confirmed Research Decisions:**
-> - **Q1 = Yes:** Split `Task 255.3` in `docs/MILESTONES.md` into **Task 255.3a (Magic of Incarnum)** and **Task 255.3b (Expanded Psionics & Complete Psionic)**.
-> - **Q2 = Include Races:** Author all **4** Magic of Incarnum races (*Azurin*, *Duskling*, *Rilkan*, *Skarn*) alongside all **67** official MoI soulmelds (63 new + 4 existing), all **10** MoI Prestige Classes, and all **8** Incarnum `M255.3` allowlist features.
-> - **Q3 = Everything (for Task 255.3b):** Recorded in `docs/MILESTONES.md` under `Task 255.3b` (430+ XPH/CPsi powers, 3 XPH + CPsi base classes, 9 XPH + 8 CPsi PrCs, 3 Soulknife allowlist rows).
+## 1. Confirmed Decisions from Phase 1
+- **Q1 (Scope):** Author **everything** from both *Expanded Psionics Handbook (XPH)* and *Complete Psionic (CPsi)*:
+  - **388 new Psionic Powers** (`42` existing → **`430` total**)
+  - **29 Complete Psionic Mantles** (new self-contained `mantles/` registry)
+  - **7 new Base Classes** (`psion`, `psychic_warrior`, `wilder`, `ardent`, `divine_mind`, `erudite`, `lurk`) + **`soulknife`** parity (`bladewind`, `free_draw`, `knife_to_the_soul`, pruning the final **3** `M255.3` allowlist rows: `48 → 45`)
+  - **17 new Prestige Classes** (`9` XPH + `8` CPsi)
+  - **11 new Playable Psionic Races** (`10` XPH + `synad` from CPsi; `duergar` already exists)
+  - **136 new Psionic & Metapsionic Feats** (`62` XPH + `74` CPsi, bringing total feats `385 → 521`)
+- **Q2 (Mantles):** Dedicated self-contained `public/data/rulesets/dnd35e/mantles/` registry mirroring `domains/`, reusing `DnD35EffectBundleSchema` and `DnD35PassiveAuraSchema`.
+- **Q3 (Execution Order):** Wire all reusable Tier 2 primitives first (**Step 1**), then author all Tier 3 content en-masse via parallel subagent batches (**Steps 2–6**), followed by live-pipeline tests and full 8-stage verification (**Step 7**).
 
 ---
 
-## 1. Phase 2 Architectural Checklists
+## 2. Phase 2 Checklist Audits
 
-### [x] 1. Re-Evaluate Console-First Composition & Polymorphic Units Against Concrete Design
-- **Tier 1 Console Reuse (Zero New Components):**
-  - Soulmeld essentia pools remain composed on Tier 1 `PointAllocationComponent` (`point_allocation.system.ts`), physical chakra locks on `syncEquipmentSlotOverlayLocks` (`equipment_slots.ts`), active timed buffs on `StatusEffectsComponent`, and fallible actions on `runValidatedAction` (`action_transaction.ts`).
-  - **Explicit non-goals:** Do not add any Incarnum-specific fields to Tier 1 components or `GameState`.
-- **Tier 2 Cartridge SPOCs:**
-  1. `src/rulesets/dnd35e/capabilities/capability_status_source.ts` (**Extend**): Add `'soulmeld_ability'` to `CapabilityKind` and project active soulmeld-granted status effects via `DND35E_INCARNUM_KEY.EffectPrefixSoulmeld`.
-  2. `src/rulesets/dnd35e/magic/incarnum.ts` (**Extend**):
-     - Route `computeActorMeldshapingSummary` through `computeEffectiveSubsystemClassLevel(..., 'incarnum')` (`prestige_advancement.ts`) so all meldshaping PrCs stack meldshaper level, soulmelds shaped, essentia pool, chakra binds, and unlocked chakras seamlessly.
-     - Honor `essentia_capacity` / `essentia_capacity:<listId>` `StatModifier`s in `resolveSoulmeldEssentiaCapacity` (powering *Incarnate* `expanded_soulmeld_capacity_1`/`_2` via Rule #17 `StatModifier`s).
-     - Honor `DND35E_RULE_KEY.PerfectMeldshaperMaxEssentia` in `collectActorIncarnumDAGContributions` so *Perfect Meldshaper* treats all shaped soulmelds as invested at maximum capacity for 1 round.
-     - Add `executeSoulmeldGrantedAbility(state, actorId, soulmeldId, abilityId, targetPos)` routing through `executeUnifiedCapabilityEffects` (`capability_effect_bridge.ts`) with Antimagic gating (`su`/`sp`) and meldshaper save DC (`10 + investedEssentia + Con mod`).
-     - Add Rule #22 validated `rapidReshapeSoulmeld(state, actorId, unshapeMeldId, shapeMeldId)` and `rebindTotemSoulmeld(state, actorId, targetMeldId)`.
-  3. `src/rulesets/dnd35e/system_content_soulmeld_ids.ts` (**Create**): Extract canonical `SOULMELD_IDS` array (67 entries) out of `system_content_files.ts` (matching `system_content_tom_ids.ts` & `system_content_maneuver_ids.ts`).
+### 2.1 Console-First Composition & Polymorphic Units Re-Check
+- **Tier 1 Console:** Zero new Tier 1 primitives required — `ResourcePoolComponent` (`power_points`, `psionic_focus`, `pla:*`), `StatusEffectsComponent`, `runValidatedAction`, and `applyStatusEffect` already cover all psionic pool/buff/action lifecycles.
+- **Tier 2 Cartridge:**
+  - `psionicProfile` on `DnD35ClassDefinitionSchema` composes directly onto `prestige_advancement.ts` (`'psionics'`) and `ledger_resource_pools.ts` (`power_points`).
+  - `DnD35PsionicMantleDefinitionSchema` composes directly onto `evaluateEffectBundle` (`dnd35e_dag_adapter.ts`, `semantic_tags.ts`) and `dnd35e_passive_aura_helper.ts`.
+  - Soulknife's `free_draw`, `bladewind`, and `knife_to_the_soul` compose onto `manifested_weapon.ts`, `combat_exchange_pipeline.ts`, and `applyDnD35eAbilityLossToActor` via polymorphic `manifest_weapon_action`.
+- **Explicit Non-Goals:** No bespoke per-power `.ts` handlers, no separate `advancedPsionicClassId` field (must use `advancedPrestigeTargets.psionics`), and no legacy fallback reads.
 
-### [x] 2. SPOC & Reuse Table
+### 2.2 SPOC & Reuse Table
 
 | Operation / Concern | Canonical SPOC Unit (Reuse / Extend / Create) | Call Sites Routed Through It | Bypass / Duplication Prevented |
 | --- | --- | --- | --- |
-| Soulmeld active ability execution | **Extend** `incarnum.ts` (`executeSoulmeldGrantedAbility`) → **Reuse** `executeUnifiedCapabilityEffects` (`capability_effect_bridge.ts`) | All active soulmeld/chakra abilities across 67 soulmelds | Eliminates bespoke per-soulmeld TS handlers |
-| Active soulmeld status projection | **Extend** `capability_status_source.ts` (`'soulmeld_ability'`) | `dnd35e_dag_adapter.ts`, `strike_on_hit_damage.ts`, `roll_intervention.ts` | Prevents soulmeld status buffs from being invisible to DAG/Antimagic |
-| Incarnum prestige advancement | **Reuse** `computeEffectiveSubsystemClassLevel(..., 'incarnum')` (`prestige_advancement.ts`) | `computeActorMeldshapingSummary` in `incarnum.ts` | Prevents separate PrC meldshaper tracking fields |
-| Essentia capacity bonuses | **Extend** `resolveSoulmeldEssentiaCapacity` (`incarnum.ts`) | `syncActorIncarnumState`, `collectActorIncarnumDAGContributions` | Expresses `expanded_soulmeld_capacity_1`/`_2` as countable `StatModifier`s (Rule #17) |
-| Soulmeld ID registry | **Create** `system_content_soulmeld_ids.ts` | `system_content_files.ts` | Keeps `system_content_files.ts` lean and SSOT-registered |
+| **Per-Class ML & Shared PP Pool** | Extend `src/rulesets/dnd35e/magic/psionics_scaling.ts` (`computeActorPsionicsSummary`, `resolvePowerManifesterLevel`) | `ledger_resource_pools.ts`, `psionics_resolver.ts`, `dnd35e_quickcast_model.ts` | Prevents naive `track.levels` summing across multiclass psionic classes & enforces XPH p. 64 + p. 18 bonus PP |
+| **Prestige Psionic Advancement** | Extend `src/rulesets/dnd35e/progression/prestige_advancement.ts` (`'psionics'` slot) | `psionics_scaling.ts`, `builder_levelup_*` | Prevents bespoke PrC ML math for all 17 psionic PrCs |
+| **Psionic Mantle Projection** | Reuse `evaluateEffectBundle` + `dnd35e_passive_aura_helper.ts` + `semantic_tags.ts` | `dnd35e_dag_adapter.ts`, `dnd35e_passive_aura_helper.ts`, `semantic_tags.ts` | Zero separate mantle-effect engine; mirrors `domains/` |
+| **Psionic Power Execution** | Reuse `psionics_resolver.ts` + `capability_effect_bridge.ts` | All 430 powers & PLAs | Zero parallel power-effect engine |
+| **Manifested Weapon Actions** | Extend `src/rulesets/dnd35e/magic/manifested_weapon.ts` + `manifest_weapon_action` unit | `soulknife.json` (`free_draw`, `bladewind`, `knife_to_the_soul`) + `soulbow.json` | Eliminates all 3 `M255.3` Soulknife allowlist stubs |
 
-### [x] 3. Declarative Purity, Generic Mechanism & Canonical Schema Audit
+### 2.3 Declarative Purity & "New Content Mod" Litmus Test
 
-| Behavior | Rejected Specific Branch / Shortcut | Chosen Generic / Polymorphic Mechanism | Passes "New Content Mod" Litmus Test? |
+| Behavior | Rejected Specific Branch / Shortcut | Chosen Generic / Polymorphic / JSON Mechanism | Passes Litmus Test? |
 | --- | --- | --- | --- |
-| `incarnate.expanded_soulmeld_capacity_1`/`_2` | `if (classId === 'incarnate' && level >= 3)` | `StatModifier` on `essentia_capacity` (`+1` at Lv3, `+1` at Lv15 = `+2` total) | **Yes** |
-| `incarnate.perfect_meldshaper` | `if (hasStatus('perfect_meldshaper'))` | `poolAction: status_buff` + `RuleOverride` `perfect_meldshaper_max_essentia` | **Yes** |
-| `incarnate.rapid_meldshaping` | Hardcoded class check | Rule #22 `rapidReshapeSoulmeld` consuming `rapid_meldshaping` pool + full-round action | **Yes** |
-| `soulborn.incarnum_defense` & `share_incarnum_defense` | `if (classId === 'soulborn') switch (alignment)` | Conditional `effectBundle` / `modifiers` + `grantedTags` gated on `alignment:LG` / `CG` / `LE` / `CE` + `status_buff` ally share | **Yes** |
-| `totemist.totem_chakra_bind` & `rebind_totem_soulmeld` | Hardcoded class check | `meldshaperProfile.bonusCapacityByChakraAtLevel` + `ruleKey: 'totem_chakra_bind_unlocked'` + Rule #22 `rebindTotemSoulmeld` | **Yes** |
-| 67 Soulmelds active powers & chakra binds | Custom TS functions per soulmeld | `DnD35SoulmeldGrantedAbilitySchema` (`spellEffectUnits`, `effectBundle`, `requiresBoundChakra?`) via `executeUnifiedCapabilityEffects` | **Yes** |
+| Psionic class PP & ML progression | `if (classId === 'psion' \|\| classId === 'wilder')` | `cls.psionicProfile` (`powerPointsByClassLevel`, `governingAbility`, `bonusPowerPointsFromAbility`) | Yes |
+| Psionic PrC manifesting advancement | Hardcoded PrC list or `advancedPsionicClassId` | `advancesSubsystems: { psionics: ... }` + `advancedPrestigeTargets.psionics` | Yes |
+| Ardent / Divine Mind Mantles | Hardcoded mantle switch inside class features | Self-contained `mantles/*.json` registry (`grantedPowerBundle`, `passiveAura`, `powersByLevel`) | Yes |
+| Soulknife Free Draw / Bladewind / Knife to the Soul | `if (hasFeature('free_draw'))` | `DND35E_RULE_KEY.FreeDrawManifestedWeapon` + `manifest_weapon_action` (`bladewind` / `knife_to_the_soul`) | Yes |
 
-### [x] 4. Cascading Effects & Dependency Check
-- **Downward dependency (`lint:arch`):**
-  - `incarnum.ts` imports `executeUnifiedCapabilityEffects` from `../capabilities/capability_effect_bridge.ts` and `computeEffectiveSubsystemClassLevel` from `../progression/prestige_advancement.ts` — verify zero `depcruise` cycles (`capability_effect_bridge.ts` does NOT import `incarnum.ts`).
-- **SSOT Registry:** Register `src/rulesets/dnd35e/system_content_soulmeld_ids.ts` in `docs/ssot/ssot_dnd35e.json` and regenerate `docs/SSOT_DND35E.md`.
-- **Content Parity Audit (`lint:parity`):**
-  - Prune all **8** Incarnum `M255.3` rows from `docs/dnd35e/content_parity_allowlist.json` (`56 → 48`, leaving 3 `soulknife` rows + 3 `M255.4` + 42 `M256`).
-  - Update test count assertions in `tests/scripts/audit_content_parity.test.ts`, `tests/dnd35e/character_builder/cartridge_pyramid.test.ts` (`81 → 91` classes), and `tests/dnd35e/character_builder/classes_builder.test.ts` (`47 → 57` PrCs).
-- **Save Schema:** Strictly additive optional fields (`grantedAbilities` on soulmeld JSON, no save component changes) → keep `CURRENT_SAVE_SCHEMA_VERSION = 6`.
+### 2.4 Cascading Effects & Dependency Check
+- **Downward Dependencies (`lint:arch`):** `psionics_scaling.ts` stays an acyclic leaf (imports only `abilities.ts`, `protocol_keys.constants.ts`, `progression.ts`, `prestige_advancement.ts`, and `types/`). `manifested_weapon.ts` stays below `pool_units_subsystems.ts`; `bladewind` combat exchange runs in `pool_units_subsystems.ts` (which already sits at the combat layer) so `manifested_weapon.ts` does NOT import `combat_exchange_pipeline.ts`!
+- **Parity Scanner (`scripts/audit-content-parity/`):** Register `mantles` directory in `ruleset_checks.ts` so all 29 mantles are automatically parity-audited.
+- **SSOT (`docs/ssot/ssot_dnd35e.json`):** Register `src/rulesets/dnd35e/system_content_mantle_ids.ts` and regenerate `docs/SSOT_DND35E.md`.
+- **Tests:** Update registry count assertions in `cartridge_pyramid.test.ts`, `classes_builder.test.ts`, and `audit_content_parity.test.ts` (updating negative calibration target from `soulknife.bladewind` to an `M255.4`/`M256` allowlisted feature).
 
-### [x] 5. Authentic Live-Pipeline Test Strategy
-- Create `tests/dnd35e/m255_3a_magic_of_incarnum_catalogs.test.ts`:
-  1. **Cluster 1 (Catalog & Schema Parity):** Loads & Zod-validates all **67** soulmelds, all **10** MoI PrCs, and all **4** MoI races (*Azurin*, *Duskling*, *Rilkan*, *Skarn* with `+1` essentia pool).
-  2. **Cluster 2 (Unified Bridge & Status Projection):** Executes a soulmeld-granted active ability through `executeSoulmeldGrantedAbility` (`capability_effect_bridge.ts`), verifies Antimagic suppression on `[Su]`, and verifies `resolveActiveStatusCapabilitySource` projects `'soulmeld_ability'`.
-  3. **Cluster 3 (Prestige Advancement):** Levels a live `incarnate` + `wizard` into `soulcaster` and `totemist` + `barbarian` into `totem_rager` and verifies `computeActorMeldshapingSummary` advances meldshaper soulmelds, essentia, and chakra binds via `prestige_advancement.ts`.
-  4. **Cluster 4 (All 8 Incarnum Allowlist Features Live):**
-     - `incarnate`: `expanded_soulmeld_capacity_1` (+1) / `_2` (+2), `perfect_meldshaper` (max capacity override), `rapid_meldshaping` (`rapidReshapeSoulmeld` Rule #22).
-     - `soulborn`: `incarnum_defense` (LG fear immunity vs CE ability-penalty immunity) & `share_incarnum_defense`.
-     - `totemist`: `totem_chakra_bind` (+1 capacity on Totem) & `rebind_totem_soulmeld` (`rebindTotemSoulmeld` Rule #22).
+### 2.5 Authentic Live-Pipeline Test Strategy
+Author `tests/dnd35e/m255_3b_psionics_full_catalogs.test.ts` exercising real `createLiveDnD35eActor` + chronological `applyLevelUpToActor`:
+1. **Cluster 1 — Full Catalog Zod & Zero-Hollowness Audit:** All 430 powers, 29 mantles, 7 new base classes, 17 new PrCs, 11 new races, and 136 new feats load and pass Zod with zero hollow entries.
+2. **Cluster 2 — Dual-Progression PrC (`Psion 3 / Wizard 3 → Cerebremancer 1`):** Proves `prestige_advancement.ts` advances BOTH `'arcane'` and `'psionics'` simultaneously, increasing PP + bonus PP + Psion ML.
+3. **Cluster 3 — Multiclass Psionic Characters (XPH p. 64, `Psion 3 / Psychic Warrior 2`):** Proves shared `power_points` pool stacks PP from both classes + governing abilities while `manifesterLevelByClassList` stays separate (`psion: 3`, `psychic_warrior: 2`).
+4. **Cluster 4 — Self-Contained Mantles (`Ardent` / `Divine Mind`):** Proves `mantles/` `grantedPowerBundle` and `passiveAura` project cleanly into live DAG & nearby allies.
+5. **Cluster 5 — Soulknife Parity (`free_draw`, `bladewind`, `knife_to_the_soul`):** Proves free-action materialization, full-round adjacent-foe sweep hitting multiple enemies, and Psychic Strike ability-damage discharge via `applyDnD35eAbilityLossToActor`.
 
-### [x] 6. Task-Specific Planning Considerations *(Self-Extending)*
-1. **Zero unregistered tokens in 67 soulmelds & 10 PrCs:** Every authored JSON must use only registered `DND35E_RULE_KEY`s, canonical `grantedTags` namespaces, and valid `DnD35SpellEffectUnitSchema` / `DnD35EffectBundleSchema` fields so `lint:parity` stays at `tag-or-schema=0, missing-ref=0, blocking=0`.
-2. **Parallel subagent authoring for the 63 soulmelds, 10 PrCs, and 4 races:** Split authoring cleanly into 4 non-overlapping parallel tracks after the engine bridge lands (Track A: 32 Incarnate/Soulborn soulmelds; Track B: 31 Totemist/Necrocarnum soulmelds; Track C: 10 MoI PrCs; Track D: 4 MoI races + 3 updated base classes + allowlist prune), then audit and verify everything centrally.
-3. **Essentia scaling on soulmeld modifiers:** `incarnum.ts` already supports `perEssentia` / `essentia_invested:<meldId>` dynamic modifier scaling — verify exact formula field name in `incarnum.ts` before authoring so every soulmeld's essentia scaling resolves live in DAG!
+### 2.6 Task-Specific Planning Considerations *(Self-Extending)*
+1. **Acyclic `bladewind` Placement:** `manifested_weapon.ts` is imported by low-level combat/DAG modules; putting the `bladewind` attack-loop execution inside `manifestWeaponActionUnit` (`pool_units_subsystems.ts`) calling `resolveDnD35eAttackExchange` avoids any circular dependency with `combat_exchange_pipeline.ts`.
+2. **`knife_to_the_soul` State Field:** Adding an optional `psychicStrikeAbilityDamageTarget?: 'int' | 'wis' | 'cha'` on `DnD35ActiveManifestedWeaponState` (plain JSON-serializable string) lets `manifest_weapon_action` (`knife_to_the_soul`) arm the mental-damage trade cleanly, and `strike_on_hit_damage.ts` / `manifested_weapon.ts` discharge it via `applyDnD35eAbilityLossToActor` with zero save/ECS purity issues.
+3. **Power Authoring Consistency Across 388 Powers:** All 430 power markdowns are already on disk in `docs/dnd35e/corpus/compendium/psionics/powers/`. Each of the 4 parallel power-authoring subagents will read the exact markdown files in its alphabetical slice, extract RAW `discipline`, `levelByClass`, `basePpCost`, `manifestingTime`, `rangeType`, `saveType`, `allowsPowerResistance`, `augmentation`, and real mechanical payloads (`damageDice`, `healDice`, `modifiers`, `grantedTags`, `appliesStatusId`, `effectUnits`, etc.), and validate its slice against `DnD35PsionicPowerDefinitionSchema` before reporting back.
+4. **PrC Prerequisite Integrity:** All 17 PrCs must reference only valid existing or newly authored feat IDs, skill IDs, and `minManifesterLevel` / `minPowerLevel` prerequisites verified by `scripts/run-validator.ts`.
 
 ---
 
-## 2. Step-by-Step Execution Plan
+## 3. Execution Steps
 
-### Step 1 — Engine Bridge, Schemas & Protocol Keys
-1. **`src/rulesets/dnd35e/constants/protocol_keys.constants.ts`:** Add `DND35E_RULE_KEY.PerfectMeldshaperMaxEssentia: 'perfect_meldshaper_max_essentia'` and `DND35E_RULE_KEY.TotemChakraBindUnlocked: 'totem_chakra_bind_unlocked'`.
-2. **`src/rulesets/dnd35e/types/system/incarnum_system.types.ts`:** Add optional `grantedAbilities` array (`abilityId`, `name`, `abilityType: 'su' | 'sp' | 'ex'`, `actionCost`, `rangeFt`, `targetScope`, `areaRadiusFt?`, `duration`, `saveType`, `saveEffect`, `allowsSpellResistance`, `requiresBoundChakra?`, `spellEffectUnits`, `effectBundle?`, `description`) to `DnD35SoulmeldDefinitionSchema`.
-3. **`src/rulesets/dnd35e/capabilities/capability_status_source.ts`:** Add `'soulmeld_ability'` to `CapabilityKind` and project `soulmeld:<id>/<abilityId>` statuses.
-4. **`src/rulesets/dnd35e/magic/incarnum.ts`:**
-   - Wire `computeEffectiveSubsystemClassLevel(..., 'incarnum')` in `computeActorMeldshapingSummary`.
-   - Wire `essentia_capacity` `StatModifier`s in `resolveSoulmeldEssentiaCapacity`.
-   - Wire `perfect_meldshaper_max_essentia` in `collectActorIncarnumDAGContributions`.
-   - Add `executeSoulmeldGrantedAbility`, `rapidReshapeSoulmeld`, and `rebindTotemSoulmeld`.
+### Step 1 — Engine Primitives, Mantles Registry & Soulknife Parity (Main Agent)
+- `src/rulesets/dnd35e/constants/protocol_keys.constants.ts`: Add `FreeDrawManifestedWeapon: 'free_draw_manifested_weapon'` to `DND35E_RULE_KEY`.
+- `src/rulesets/dnd35e/types/system/psionics_system.types.ts`: Add `DnD35PsionicClassProfileSchema`, `DnD35PsionicMantleDefinitionSchema`, and `levelByClass` on `DnD35PsionicPowerDefinitionSchema`.
+- `src/rulesets/dnd35e/types/dnd35e_system.types.ts` & `src/rulesets/dnd35e/types/dnd35e.types.ts`: Wire `psionicProfile` on `DnD35ClassDefinitionSchema`, `mantles` on `DnD35SystemContentSchema`, and `mantles?: ReadonlyArray<string>` + `psychicStrikeAbilityDamageTarget` on `DnD35EntityData` / `DnD35ActiveManifestedWeaponState`.
+- `src/rulesets/dnd35e/types/system/effect_system.types.ts`: Extend `manifest_weapon_action.subAction` with `'bladewind' | 'knife_to_the_soul'` and optional `abilityTarget?: 'int' | 'wis' | 'cha'`.
+- `src/rulesets/dnd35e/progression/prestige_advancement.ts`, `src/rulesets/dnd35e/magic/psionics_scaling.ts`, `src/rulesets/dnd35e/progression/ledger_resource_pools.ts`, `src/rulesets/dnd35e/magic/psionics_resolver.ts`: Wire `computeActorPsionicsSummary`, `resolvePowerManifesterLevel`, `'psionics'` PrC advancement, and XPH p. 18 bonus PP + XPH p. 64 multiclass rules.
+- `src/rulesets/dnd35e/cartridge/dnd35e_dag_adapter.ts`, `src/rulesets/dnd35e/cartridge/dnd35e_passive_aura_helper.ts`, `src/rulesets/dnd35e/semantic_tags.ts`: Project `dndData.mantles` `grantedPowerBundle` and `passiveAura`.
+- `src/rulesets/dnd35e/magic/manifested_weapon.ts`, `src/rulesets/dnd35e/combat/pool_actions/pool_units_subsystems.ts`, `src/rulesets/dnd35e/combat/strike_on_hit_damage.ts`, `public/data/rulesets/dnd35e/classes/soulknife.json`: Wire `free_draw`, `bladewind`, and `knife_to_the_soul`; prune final **3** `M255.3` rows from `docs/dnd35e/content_parity_allowlist.json`.
+- `scripts/audit-content-parity/ruleset_checks.ts`: Include `mantles` directory in parity scanner.
 
-### Step 2 — Registries & Parallel Content Authoring
-1. Create `src/rulesets/dnd35e/system_content_soulmeld_ids.ts` (all 67 IDs), wire into `system_content_files.ts`, add 10 MoI PrC IDs to `system_content_class_ids.ts`, and add 4 MoI race IDs (`azurin`, `duskling`, `rilkan`, `skarn`) to `system_content_world_ids.ts`.
-2. Author in parallel:
-   - **63 new soulmelds** in `public/data/rulesets/dnd35e/soulmelds/` (completing all **67** official MoI soulmelds).
-   - **10 new MoI PrCs** in `public/data/rulesets/dnd35e/classes/`.
-   - **4 new MoI races** in `public/data/rulesets/dnd35e/races/`.
-   - Update `incarnate.json`, `soulborn.json`, and `totemist.json` to wire all **8** Incarnum `M255.3` allowlist features, and prune those **8** rows from `docs/dnd35e/content_parity_allowlist.json` (`56 → 48`).
+### Step 2 — Parallel Batch 1: 29 Complete Psionic Mantles + 7 Base Classes + 11 Psionic Races
+- Author all **29** CPsi mantles in `public/data/rulesets/dnd35e/mantles/*.json` + `src/rulesets/dnd35e/system_content_mantle_ids.ts`.
+- Author **7** base classes (`psion`, `psychic_warrior`, `wilder`, `ardent`, `divine_mind`, `erudite`, `lurk`) + **11** races (`dromite`, `elan`, `githyanki`, `githzerai`, `half_giant`, `maenad`, `thri_kreen`, `xeph`, `blue`, `unbodied`, `synad`).
 
-### Step 3 — Tests, Docs, SSOT & 8-Stage Verification
-1. Update `docs/MILESTONES.md` to split `Task 255.3` into `Task 255.3a` (checked off upon completion) and `Task 255.3b` (Expanded Psionics & Complete Psionic).
-2. Register `system_content_soulmeld_ids.ts` in `docs/ssot/ssot_dnd35e.json` and run `bun scripts/map-codebase.ts`.
-3. Add `tests/dnd35e/m255_3a_magic_of_incarnum_catalogs.test.ts` (Clusters 1–4) and update class/parity count tests.
-4. Run `bun scripts/audit-content-parity.ts --write` (confirm `blocking=0, tag-or-schema=0`), refresh primitive fingerprints, and pass all 8 stages of `.\verify.bat`.
+### Step 3 — Parallel Batch 2: 17 Psionic Prestige Classes (9 XPH + 8 CPsi)
+- Author all **17** PrCs in `public/data/rulesets/dnd35e/classes/*.json` using `prestige_advancement.ts` (`'psionics'` + dual slots where RAW).
+
+### Step 4 — Parallel Batches 3A–3D: 388 New Psionic Powers (4 × ~97 Powers)
+- 4 parallel subagents author all **388** missing powers from `docs/dnd35e/corpus/compendium/psionics/powers/` into `public/data/rulesets/dnd35e/psionic_powers/*.json`, then update `src/rulesets/dnd35e/system_content_psionic_ids.ts` (430 total).
+
+### Step 5 — Parallel Batches 4A–4B: 136 New XPH & Complete Psionic Feats (62 XPH + 74 CPsi)
+- 2 parallel subagents author all **62** missing XPH feats and **74** missing CPsi feats into `public/data/rulesets/dnd35e/feats/*.json`, then register in `system_content_feat_ids_*.ts`.
+
+### Step 6 — Registries, SSOT, Parity Baseline, Live Tests & 8-Stage Verification
+- Register all new IDs in `system_content_*.ts` & `docs/ssot/ssot_dnd35e.json`, regenerate `docs/SSOT_DND35E.md`, refresh `CONTENT_PARITY_REPORT.md` / `content_parity_baseline.json`.
+- Author `tests/dnd35e/m255_3b_psionics_full_catalogs.test.ts`, update count assertions in `cartridge_pyramid.test.ts`, `classes_builder.test.ts`, and `audit_content_parity.test.ts`.
+- Update `docs/MILESTONES.md` (check off Task 255.3b) and run full verification (`tsc`, `lint`, `lint:arch`, `lint:parity`, `bun test`, `build`, `scripts/run-validator.ts`).
